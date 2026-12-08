@@ -3139,6 +3139,12 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .fb-ansicht-platz { position: relative; }
 .fb-ansicht text.fb-masszahl { pointer-events: auto; cursor: pointer; } .fb-ansicht text.fb-masszahl:hover { fill: var(--akzent); text-decoration: underline; }
 .fb-masseingabe { position: absolute; transform: translate(-50%, -50%); z-index: 2; }
+/* Türbauer: Ansicht der Tür, Schritte mit Nummer */
+.tb-ansicht { display: flex; justify-content: center; } .tb-ansicht svg { max-width: 100%; height: auto; max-height: 60vh; }
+.tb-ergebnis .fb-kennzahlen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tb-schritt { display: flex; flex-direction: column; gap: calc(6 * var(--px)); padding: calc(8 * var(--px)) 0; border-top: 1px solid var(--rand); }
+.tb-nr { display: flex; align-items: center; gap: calc(8 * var(--px)); font-size: calc(13 * var(--px)); }
+.tb-nr i { font-style: normal; width: calc(20 * var(--px)); height: calc(20 * var(--px)); border-radius: 50%; background: var(--akzent); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: calc(11 * var(--px)); }
 .fb-kopf { margin: 0; font-size: calc(14 * var(--px)); }
 .fb-zeile { display: flex; flex-direction: column; gap: calc(4 * var(--px)); } .fb-titel { font-size: calc(12 * var(--px)); color: var(--text-still); }
 .fb-vorlagen { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(64 * var(--px)), 1fr)); gap: calc(6 * var(--px)); }

@@ -49,7 +49,7 @@ import { hinweis } from './unterbau/meldungen';
 import type { Anpassung } from './baukasten/anpassung';
 import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen, lvBefehle, lvReiter, lvVon, setLvReiter } from './avakopf';
 import { KatasterHolen } from './kataster';
-import { FensterErgebnis, Fensterbau } from './fensterbau';
+import { ElementBau, ElementErgebnis } from './tuerbau';
 import { FENSTER_SAETZE, TUER_SAETZE, TuerlisteOben, ersteListe, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
 import { AUSSTATTUNG, gattungVon, type Gattung } from '../module/ava/tueren';
 import { Detailkarte, inEigenemFenster } from './baukasten/detailkarte';
@@ -444,7 +444,8 @@ const ANPASSUNG: Record<string, Anpassung> = {
   zeit_einstellung: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_einstellung" /> },
   partnerportal: { kartenZusatz: () => <PartnerportalStand /> },
   // Fenster- & Türliste: jedes Element bauen wie in Schüco Polyplan (Typ, Form, Teilung, Öffnung je Feld) – Entscheidung 06.12.2026
-  tuer: { kartenSeite: (z) => <FensterErgebnis zeile={z} />, kartenEinschub: { 'Maße': (z) => <Fensterbau zeile={z} /> } },   // Ansicht neben den Angaben, Werkzeuge gleich nach den Maßen
+  // Türen (08.12.2026): Türbauer statt Fensterbau – zwei Bauer (Innen-/Außentür), Normmaß nach DIN 18101, Zubehör als eigene Positionen
+  tuer: { kartenSeite: (z) => <ElementErgebnis zeile={z} />, kartenEinschub: { 'Maße': (z) => <ElementBau zeile={z} /> } },   // Ansicht neben den Angaben, Werkzeuge gleich nach den Maßen
   zeit_person: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_person" /> },
   // Kataloge: eigene Preise unter jeder Position (Positionsdatenbank und eigene)
   position: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },

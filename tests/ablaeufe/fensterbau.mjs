@@ -76,7 +76,7 @@ ok(S.lv_position.some((x) => !x.geloescht && /Rohbaumaße \(Maueröffnung\)/.tes
   await zahl.click(); const ein = an2.locator('.fb-masseingabe'); await ein.waitFor(); await ein.fill('1250'); await ein.press('Enter'); await w.waitForTimeout(500);
   ok(Number((await f01()).werte.b) === 1250 && await an2.locator('text.fb-masszahl', { hasText: /^1\.250/ }).count() === 1, 'Breite in der Kette geändert: 1.250');
   // Rückgängig im eigenen Fenster (Wunsch 07.12.2026): Knopf „Zurück“ und Strg+Z
-  await w.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Zurück' }).click(); await w.waitForTimeout(500);
+  await w.getByRole('button', { name: 'Zurück', exact: true }).click();   // im Kopf der Karte (08.12.2026: keine eigene Menüleiste mehr) await w.waitForTimeout(500);
   ok(Number((await f01()).werte.b) === 1230, 'eigenes Fenster: „Zurück“ nimmt die Breite zurück');
   await w.locator('.fb-ansicht .fb-feld').first().click(); const vorher = (await f01()).werte.aufbau;
   await fb2.getByRole('radiogroup', { name: 'Öffnungsart' }).locator('[role=radio][aria-checked=false]').first().click(); await w.waitForTimeout(400);

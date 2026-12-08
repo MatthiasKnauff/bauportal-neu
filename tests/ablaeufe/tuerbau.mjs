@@ -1,0 +1,60 @@
+// Türbauer (Entscheidung 08.12.2026): Türen Schritt für Schritt zusammenstellen – Innentür und Außentür als zwei Bauer, Normmaß nach
+// DIN 18101 aus dem Rohbaumaß, Zubehör als Häkchen (im LV eigene Positionen), Ansicht von der Bandseite. Läuft nach ava.mjs + tueren.mjs (Liste mit T01).
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1700, height: 1100 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor();
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
+await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(400);
+const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const t01 = () => snap().then((S) => S.tuer.find((x) => !x.geloescht && x.werte.nr === 'T01'));
+const bef = (werte) => t01().then((t) => a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'tuer', art: 'aendern', objektId: t.id, werte }] } }));
+await bef({ art: 'Innentür', b: 885, h: 2130, flg: null, din: 'DIN L', tuerbau: null, ausstattung: null, beschlag: null });
+await a.locator('.platz-mitte tbody tr', { hasText: 'T01' }).first().locator('td').nth(2).click(); await a.waitForTimeout(600);
+const tb = a.locator('.platz-rechts .tuerbau'), erg = a.locator('.platz-rechts .tb-ergebnis');
+ok(await tb.count() === 1 && /Innentür zusammenstellen/.test(await tb.innerText()), 'Karte der Tür: Türbauer für die Innentür');
+ok((await tb.locator('.tb-schritt .tb-nr').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim().replace(/ – .*/, '')).join('|') === '1 Türart|2 Flügel und Anschlag|3 Türblatt|4 Lichtausschnitt|5 Zarge|6 Beschlag|7 Anforderungen|8 Zubehör', 'acht Schritte der Innentür – ' + (await tb.locator('.tb-nr').allInnerTexts()).join('|').replace(/\s+/g, ' '));
+ok(await a.locator('.platz-rechts .fb-feldkarte').count() === 0 && await a.locator('.platz-rechts').getByRole('radiogroup', { name: 'Form' }).count() === 0, 'kein Fensterbau mehr an der Tür (keine Teilung, keine Form)');
+// Normmaß aus dem Rohbaumaß
+{ const k = (await erg.locator('.fb-kennzahlen').innerText()).replace(/\s+/g, ' ');
+  ok(/Rohbaumaß 885 × 2\.130 mm/.test(k) && /Baurichtmaß \(DIN 18101\) 875 × 2\.125 mm/.test(k) && /Türblatt gefälzt 860 × 2\.110 mm/.test(k) && /Zargenfalzmaß 841 × 2\.108 mm/.test(k) && /lichter Durchgang ca\. 811 × 2\.093 mm/.test(k), 'Normmaß nach DIN 18101: ' + k);
+  ok(await erg.locator('svg').count() === 1 && /DIN L/.test(await erg.locator('svg').innerHTML()), 'Ansicht von der Bandseite mit DIN L'); }
+// Normbreite wählen setzt das Rohbaumaß auf die Wandöffnung
+await tb.getByRole('radiogroup', { name: 'Normbreite (Baurichtmaß, mm)' }).getByRole('radio', { name: '1.000', exact: true }).click(); await a.waitForTimeout(400);
+ok((await t01()).werte.b === 1010 && /Baurichtmaß \(DIN 18101\) 1\.000 × 2\.125/.test((await erg.locator('.fb-kennzahlen').innerText()).replace(/\s+/g, ' ')), 'Normbreite 1000 → Rohbaumaß 1010');
+// Abweichung vom Normmaß wird gesagt
+await bef({ b: 950 }); await a.waitForTimeout(500);
+ok(/weicht vom Normmaß ab: Breite \+65 mm/.test(await erg.innerText()), 'Öffnung 950: Hinweis auf die Abweichung');
+await bef({ b: 885 }); await a.waitForTimeout(400);
+// Schritte: Lichtausschnitt (Türbau + Häkchen), stumpf, Zarge, Zubehör
+await tb.getByRole('radiogroup', { name: 'Lichtausschnitt', exact: true }).getByRole('radio', { name: 'DIN-Lichtausschnitt' }).click(); await a.waitForTimeout(400);
+{ const w = (await t01()).werte; ok(w.tuerbau === '{"la":"din"}' && /licht/.test(w.ausstattung ?? ''), 'Lichtausschnitt: im Türbau gemerkt, Häkchen gesetzt – ' + w.tuerbau + ' / ' + w.ausstattung); }
+await tb.getByRole('radiogroup', { name: 'Kante' }).getByRole('radio', { name: 'stumpf einschlagend' }).click(); await a.waitForTimeout(400);
+ok(/Türblatt stumpf 834 × 2\.097 mm/.test((await erg.locator('.fb-kennzahlen').innerText()).replace(/\s+/g, ' ')), 'stumpf: Türblatt 834 × 2097');
+await tb.getByRole('radiogroup', { name: 'Zarge' }).getByRole('radio', { name: 'Holz-Umfassungszarge' }).click(); await a.waitForTimeout(300);
+await tb.getByRole('radiogroup', { name: 'Garnitur' }).getByRole('radio', { name: 'Drücker/Drücker Edelstahl' }).click(); await a.waitForTimeout(300);
+await tb.getByRole('checkbox', { name: 'Obentürschließer' }).click(); await a.waitForTimeout(300);
+await tb.getByRole('checkbox', { name: 'Türstopper' }).click(); await a.waitForTimeout(400);
+{ const w = (await t01()).werte; ok(w.zarge === 'Holz-Umfassungszarge' && w.beschlag === 'Drücker/Drücker Edelstahl' && ['licht', 'otsch', 'stopper'].every((x) => w.ausstattung.split(',').includes(x)), 'Zarge, Garnitur und Zubehör gespeichert – ' + w.ausstattung); }
+// noch einmal auf die gewählte Kachel nimmt die Wahl zurück
+await tb.getByRole('radiogroup', { name: 'Garnitur' }).getByRole('radio', { name: 'Drücker/Drücker Edelstahl' }).click(); await a.waitForTimeout(400);
+ok(!(await t01()).werte.beschlag, 'zweiter Klick: Garnitur wieder leer');
+await a.screenshot({ path: '/tmp/pruef/tuerbau-innen.png' });
+// Rückgängig holt die Garnitur zurück (jede Wahl ist ein Befehl)
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Zurück' }).click(); await a.waitForTimeout(500);
+ok((await t01()).werte.beschlag === 'Drücker/Drücker Edelstahl', 'Rückgängig: Garnitur wieder da');
+// Außentür: der andere Bauer
+await tb.getByRole('radiogroup', { name: 'Art' }).getByRole('radio', { name: 'Innentür', exact: true }).waitFor();
+await bef({ art: 'Haustür', b: 1260, h: 2260, tuerbau: null, ausstattung: null }); await a.waitForTimeout(600);
+ok(/Außentür zusammenstellen/.test(await tb.innerText()) && await tb.getByRole('radiogroup', { name: 'Seitenteil' }).count() === 1 && await tb.getByRole('radiogroup', { name: 'Normbreite (Baurichtmaß, mm)' }).count() === 0, 'Haustür: Bauer für Außentüren (Seitenteil, kein DIN-18101-Maß)');
+await tb.getByRole('radiogroup', { name: 'Seitenteil' }).getByRole('radio', { name: 'rechts' }).click(); await a.waitForTimeout(300);
+await tb.getByRole('radiogroup', { name: 'Modell' }).getByRole('radio', { name: 'Lisenen (waagerechte Nuten)' }).click(); await a.waitForTimeout(300);
+await tb.getByRole('radiogroup', { name: 'Garnitur' }).getByRole('radio', { name: 'Stoßgriff außen / Drücker innen' }).click(); await a.waitForTimeout(400);
+{ const w = (await t01()).werte; ok(w.tuerbau === '{"modell":"lisenen","seitenteil":"rechts"}' && /seitenteil/.test(w.ausstattung), 'Außentür: Seitenteil und Modell im Türbau – ' + w.tuerbau);
+  ok(/Rahmenaußenmaß ca\. 1\.240 × 2\.250 mm/.test((await erg.locator('.fb-kennzahlen').innerText()).replace(/\s+/g, ' ')), 'Außentür: Rahmenaußenmaß statt Normmaß'); }
+await a.screenshot({ path: '/tmp/pruef/tuerbau-aussen.png' });
+ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+await br.close();

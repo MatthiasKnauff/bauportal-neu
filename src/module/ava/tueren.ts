@@ -6,6 +6,7 @@
 import type { Werte } from '../../kern/modell';
 import { abdruck, type LvZeilePlan } from './lvplan';
 import { alsSvg, aufbauSchluessel, aufbauText, aufbauVon, inMm } from './fensterbau';
+import { ZUBEHOER_ALLE, ZUBEHOER_TEXT, bauerVon, normText, normmass, tuerSvg, tuerbauVon, tuerbauZeilen, zubehoerVon } from './tuerbau';
 import { zubehoerDerListe, zubehoerPositionen, zubehoerVorbemerkung, type Gebaeudedaten, type ZubehoerArt } from './fensterzubehoer';
 
 type E = { id: string; werte: Werte };
@@ -17,11 +18,12 @@ export const TUER_WERTE: Record<string, { wert: string; titel: string }[]> = {
   art: o('Innentür', 'Fenster', 'Fenstertür', 'Nebeneingangstür', 'Haustür', 'Außentür', 'Wohnungseingangstür', 'Funktionstür', 'Brandschutztür', 'Rauchschutztür', 'Schallschutztür', 'Schiebetür', 'Ganzglastür', 'Stahltür', 'Tor'),
   flg: o('1-flg.', '2-flg.', '2-flg. ungleich', 'Schiebetür', 'Pendeltür'), din: o('DIN L', 'DIN R', 'oben'),
   brand: o('T30', 'T30-RS', 'T90', 'T90-RS', 'RS', 'EI2 30', 'EI2 90', 'G30'), schall: o('27 dB', '32 dB', '37 dB', '42 dB', '47 dB'), rc: o('RC2', 'RC3', 'RC4'), klima: o('I', 'II', 'III'),
-  zarge: o('Stahl-Umfassungszarge', 'Stahl-Eckzarge', 'Stahl-Blockzarge', 'Holz-Umfassungszarge', 'Holz-Blockzarge', 'Alu-Rahmen', 'Ganzglas-Beschläge', 'zargenlos (flächenbündig)'),
-  blatt: o('Röhrenspan', 'Vollspan', 'Stahl doppelwandig', 'Alu-Rahmen mit Füllung', 'Ganzglas ESG', 'Holz massiv', 'Brandschutzeinlage'),
-  oberfl: o('CPL', 'HPL', 'Lack weiß', 'Lack RAL nach Wahl', 'Furnier', 'pulverbeschichtet', 'grundiert'),
-  glas: o('Klarglas VSG', 'Satinato ESG', 'Brandschutzglas', 'Drahtglas'),
-  schloss: o('BB', 'PZ', 'WC', 'Panik', 'Motorschloss', 'ohne'), beschlag: o('Drücker/Drücker Edelstahl', 'Drücker/Knauf', 'Stoßgriff', 'Muschelgriff', 'Drücker/Drücker Alu'),
+  zarge: o('Stahl-Umfassungszarge', 'Stahl-Eckzarge', 'Stahl-Blockzarge', 'Holz-Umfassungszarge', 'Holz-Blockzarge', 'Alu-Rahmen', 'Kunststoff-Rahmen', 'Holz-Rahmen', 'Holz-Alu-Rahmen', 'Stahl-Rahmen thermisch getrennt', 'Ganzglas-Beschläge', 'zargenlos (flächenbündig)'),
+  blatt: o('Röhrenspan', 'Vollspan', 'Stahl doppelwandig', 'Alu-Rahmen mit Füllung', 'flügelüberdeckende Füllung', 'Ganzglas ESG', 'Holz massiv', 'Brandschutzeinlage'),
+  oberfl: o('CPL', 'HPL', 'Lack weiß', 'Lack RAL nach Wahl', 'Furnier', 'Dekorfolie', 'pulverbeschichtet', 'grundiert'),
+  glas: o('Klarglas VSG', 'Satinato ESG', 'Satinato', 'Ornamentglas', 'Wärmeschutzglas 3-fach', 'Wärmeschutzglas 3-fach, VSG', 'Brandschutzglas', 'Drahtglas'),
+  schloss: o('BB', 'PZ', 'PZ Mehrfachverriegelung', 'WC', 'Panik', 'Motorschloss', 'ohne'),
+  beschlag: o('Drücker/Drücker Edelstahl', 'Drücker/Knauf', 'Stoßgriff', 'Muschelgriff', 'Drücker/Drücker Alu', 'Stoßgriff außen / Drücker innen', 'Knauf außen / Drücker innen'),
 };
 /** Welche Arten Fenster sind (Fensterbau, Zubehör, Brüstung) – alle anderen und eigene Arten sind Türen (Zarge, Türblatt, Schloss …). Wunsch 07.12.2026: nur passende Angaben zeigen. */
 export const FENSTER_ARTEN = ['Fenster', 'Fenstertür'];
@@ -44,7 +46,9 @@ export const AUSSTATTUNG: { wert: string; titel: string }[] = [['licht', 'Lichta
   ['sa', 'Schließanlage'], ['stopper', 'Türstopper'], ['kanten', 'Kantenschutz'], ['nass', 'Feuchtraum']].map(([wert, titel]) => ({ wert: wert!, titel: titel! }));
 
 /** Wo die Tür sitzt – gehört nicht zur Ausführung (zwei Türen mit gleicher Ausführung an verschiedenen Orten sind eine Position). */
-const ORT = new Set(['nr', 'geschoss', 'raum', 'raumname', 'zu', 'bem', 'anzahl', 'liste', 'projekt', 'bauteil', 'reihe', 'aufbau', 'zubehoer']);   // Zubehör: eigene Positionen, nicht Teil der Ausführung
+const ORT = new Set(['nr', 'geschoss', 'raum', 'raumname', 'zu', 'bem', 'anzahl', 'liste', 'projekt', 'bauteil', 'reihe', 'aufbau', 'zubehoer']);
+/** Ist das Häkchen der Ausstattung bei dieser Zeile Zubehör mit eigener Position? (nur Türen) */
+const istZubehoer = (w: Werte, a: string) => !istFensterArt(w.art) && ZUBEHOER_ALLE.has(a);   // Zubehör: eigene Positionen, nicht Teil der Ausführung
 /** Merkmale in der Reihenfolge der LV-Texte. */
 const MERKMALE: [string, string][] = [['art', 'Typ'], ['flg', 'Flügel'], ['din', 'Öffnungsrichtung'], ['bruestung', 'Brüstungshöhe'],
   ['wand', 'Wanddicke'], ['zarge', 'Zarge'], ['blatt', 'Türblatt'],
@@ -71,7 +75,10 @@ export function tuerGruppe(w: Werte): (typeof GRUPPEN)[number] {
 /** Die Ausführung einer Tür als Text (alles außer dem Ort) – gleiche Ausführung, gleiche Position. */
 export function ausfuehrung(w: Werte, dinTrennen = true): string {
   // der Aufbau (Fensterbau) zählt ohne seine Kennungen: gleich gebaute Fenster sind eine Position
-  return (w.aufbau ? `${aufbauSchluessel(aufbauVon(w))}|` : '') + JSON.stringify(Object.keys(w).filter((k) => !ORT.has(k) && (dinTrennen || k !== 'din') && w[k] !== null && w[k] !== '' && w[k] !== false).sort().map((k) => [k, k === 'ausstattung' ? [...ausstattung(w)].sort().join(',') : w[k]]));
+  // Türen (Türbauer, 08.12.2026): kein Fensterbau; Zubehör (Türstopper, Obentürschließer …) sind eigene Positionen und zählen nicht zur Ausführung
+  const tuer = !istFensterArt(w.art);
+  return (w.aufbau && !tuer ? `${aufbauSchluessel(aufbauVon(w))}|` : '') + JSON.stringify(Object.keys(w).filter((k) => !ORT.has(k) && (dinTrennen || k !== 'din') && w[k] !== null && w[k] !== '' && w[k] !== false).sort()
+    .map((k) => [k, k === 'ausstattung' ? [...ausstattung(w)].filter((a) => !tuer || !ZUBEHOER_ALLE.has(a)).sort().join(',') : w[k]]).filter(([, v]) => v !== ''));
 }
 const zeileMerkmal = (k: string, titel: string, v: string) => `${titel}: ${k === 'din' ? ({ 'DIN L': 'L', 'DIN R': 'R' } as Record<string, string>)[v] ?? v : k === 'bruestung' ? mass(v) : k === 'brand' ? v.replace('-', '') : v}`;
 
@@ -79,7 +86,7 @@ const zeileMerkmal = (k: string, titel: string, v: string) => `${titel}: ${k ===
 function systemText(gruppe: string, gemeinsam: Werte, zubehoer: string[] = []): string {
   const z: string[] = [];
   for (const [k, titel] of MERKMALE.slice(1)) if (k in gemeinsam && !['din', 'brand', 'art'].includes(k)) z.push(zeileMerkmal(k, titel, t(gemeinsam, k)));
-  for (const a of AUSSTATTUNG) if (ausstattung(gemeinsam).has(a.wert) && !(JA_NEIN[gruppe] ?? []).includes(a.wert)) z.push(a.titel);
+  for (const a of AUSSTATTUNG) if (ausstattung(gemeinsam).has(a.wert) && !(JA_NEIN[gruppe] ?? []).includes(a.wert) && !(gruppe !== 'Fenster' && ZUBEHOER_ALLE.has(a.wert))) z.push(a.titel);
   // Fenster (Entscheidung 06.12.2026): die Maße sind Rohbaumaße – einmal hier, nicht in jeder Position
   if (gruppe === 'Fenster') z.unshift(ROHBAU);
   z.push(...zubehoer);   // Zeilen der Vorbemerkung: Fensterbänke, Rollläden, Sonnenschutz …
@@ -92,11 +99,17 @@ function positionsText(liste: E[], gemeinsam: Werte, gruppe: string): string {
   if (raeume.length) z.push(`Raum: ${raeume.join(', ')}`);
   z.push(zeileMerkmal('art', 'Typ', t(w, 'art')));
   if (t(w, 'b') || t(w, 'h')) z.push(`Maße (bxh): ${mass(w.b) || '?'}x${mass(w.h) || '?'}`);
-  if (w.aufbau) z.push(aufbauText(aufbauVon(w)), 'Ausführung nach Ansicht (von innen gesehen).');
+  const tuer = !istFensterArt(w.art);
+  if (w.aufbau && !tuer) z.push(aufbauText(aufbauVon(w)), 'Ausführung nach Ansicht (von innen gesehen).');
+  if (tuer) {   // Türbauer: Normmaß nach DIN 18101 aus dem Rohbaumaß (nur Innentüren, wenn die Öffnung zur Norm passt), dazu Kante, Lichtausschnitt, Seitenteil …
+    const n = bauerVon(w.art) === 'innen' ? normmass(w.b, w.h, w.flg, tuerbauVon(w).kante) : null;
+    if (n?.passt) z.push(normText(n, tuerbauVon(w).kante));
+    z.push(...tuerbauZeilen(w));
+  }
   for (const [k, titel] of MERKMALE.slice(1)) if (t(w, k) && (k === 'din' || k === 'brand' || !(k in gemeinsam))) z.push(zeileMerkmal(k, titel, t(w, k)));
   const hat = ausstattung(w);
   for (const k of JA_NEIN[gruppe] ?? []) z.push(`${AUSSTATTUNG.find((a) => a.wert === k)!.titel}: ${hat.has(k) ? 'ja' : 'nein'}`);
-  for (const a of AUSSTATTUNG) if (hat.has(a.wert) && !(JA_NEIN[gruppe] ?? []).includes(a.wert) && !ausstattung(gemeinsam).has(a.wert)) z.push(a.titel);
+  for (const a of AUSSTATTUNG) if (hat.has(a.wert) && !(JA_NEIN[gruppe] ?? []).includes(a.wert) && !ausstattung(gemeinsam).has(a.wert) && !istZubehoer(w, a.wert)) z.push(a.titel);
   z.push(...[...new Set(liste.map((x) => t(x.werte, 'bem')).filter(Boolean))].sort());
   return z.join('\n');
 }
@@ -119,7 +132,7 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
     // gemeinsam: was alle Türen der Gruppe gleich haben (ohne Typ, Maße, Anschlag) – nur, wenn es mehrere Ausführungen gibt
     const gemeinsam: Werte = {};
     if (je.size > 1 && !lang) {
-      const schluessel = new Set(T.flatMap((x) => Object.keys(x.werte)).filter((k) => !ORT.has(k) && !['din', 'b', 'h', 'art', 'typ'].includes(k)));
+      const schluessel = new Set(T.flatMap((x) => Object.keys(x.werte)).filter((k) => !ORT.has(k) && !['din', 'b', 'h', 'art', 'typ', 'tuerbau'].includes(k)));
       for (const k of schluessel) {
         const w0 = k === 'ausstattung' ? null : t(T[0]!.werte, k);
         if (k === 'ausstattung') { const alle = [...ausstattung(T[0]!.werte)].filter((a) => T.every((x) => ausstattung(x.werte).has(a))); if (alle.length) gemeinsam.ausstattung = alle.join(','); }
@@ -139,8 +152,15 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
         langtext: positionsText(zeilen, gemeinsam, gruppe), menge: zeilen.reduce((s, x) => s + Math.max(1, Math.round(Number(x.werte.anzahl ?? 1)) || 1), 0), einheit: 'St',
         herkunft: zeilen.map((x) => x.id),
         // die Ansicht steht in der Position (Entscheidung 06.12.2026) – wo ein Aufbau gebaut ist
-        ...(w.aufbau ? { skizze: alsSvg(aufbauVon(w), inMm(w.b), inMm(w.h), 220, false, `p${abdruck(k)}`) } : {}),
+        ...(gruppe === 'Fenster' ? (w.aufbau ? { skizze: alsSvg(aufbauVon(w), inMm(w.b), inMm(w.h), 220, false, `p${abdruck(k)}`) } : {})
+          : inMm(w.b) && inMm(w.h) ? { skizze: tuerSvg(w, 200, true, `p${abdruck(k)}`) } : {}),   // Türen: Ansicht aus dem Türbauer, sobald die Maße stehen
       });
+    }
+    // Zubehör der Türen (Türbauer, 08.12.2026): je Art eine eigene Position – Menge = Türen, die es haben
+    if (gruppe !== 'Fenster') for (const zk of [...ZUBEHOER_ALLE]) {
+      const mit = T.filter((x) => zubehoerVon(x.werte).includes(zk)); if (!mit.length) continue;
+      aus.push({ schluessel: `${listeId}|${gruppe}|zub|${zk}`, art: 'normal', kurztext: ZUBEHOER_TEXT[zk]!.kurz, langtext: `${ZUBEHOER_TEXT[zk]!.lang}\nEinbauposition: ${mit.map((x) => t(x.werte, 'nr') || '?').join(', ')}`,
+        menge: mit.reduce((s, x) => s + Math.max(1, Math.round(Number(x.werte.anzahl ?? 1)) || 1), 0), einheit: 'St', herkunft: mit.map((x) => x.id) });
     }
     // Zubehör je Ausführung (Fensterbänke, Rollläden …): Menge aus den Fenstern, Nummer und Preis aus den Katalogen
     if (gruppe === 'Fenster') for (const z of zubehoerPositionen(zubehoer, T, gebaeude)) aus.push({ schluessel: `${listeId}|${gruppe}|zub|${z.k}|${z.j}`, art: 'normal', kurztext: z.kurztext,

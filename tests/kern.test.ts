@@ -2031,12 +2031,14 @@ test('Fenster- & Türliste: gleiche Ausführung = eine Position, Systembeschreib
   assert.deepEqual(plan.map((z) => [z.art, z.kurztext, z.menge]), [
     ['titel', 'Fenster', null], ['hinweis', 'Systembeschreibung Fenster', null], ['normal', 'Fenster gemäß vorangegangener Systembeschreibung', 2],
     ['titel', 'Innentüren', null], ['hinweis', 'Systembeschreibung Innentüren', null],
-    ['normal', 'Innentür gemäß vorangegangener Systembeschreibung', 2], ['normal', 'Innentür gemäß vorangegangener Systembeschreibung', 1]]);
+    ['normal', 'Innentür gemäß vorangegangener Systembeschreibung', 2], ['normal', 'Innentür gemäß vorangegangener Systembeschreibung', 1],
+    ['normal', 'Türstopper', 3]], 'Zubehör der Türen ist eine eigene Position (Türbauer, 08.12.2026)');
+  assert.ok(!/Türstopper/.test(plan.filter((z) => z.kurztext.startsWith('Innentür')).map((z) => z.langtext).join()) && !/Türstopper/.test(plan.find((z) => z.kurztext === 'Systembeschreibung Innentüren')!.langtext), 'Zubehör steht nicht mehr im Text der Tür');
   const innen = plan.filter((z) => z.art === 'normal' && z.herkunft.includes('1'))[0]!;
   assert.match(innen.langtext, /Einbauposition: T01, T02\nRaum: Bad, Flur\nTyp: Innentür\nMaße \(bxh\): 0,885x2,135/);
   assert.match(innen.langtext, /Lichtausschnitt: ja/);
   assert.match(plan.find((z) => z.kurztext === 'Systembeschreibung Innentüren')!.langtext, /Zarge: Stahl-Umfassungszarge\nTürblatt: Röhrenspan/, 'Gemeinsames steht in der Systembeschreibung');
-  assert.equal(t.tuerenInsLv(T, 'L', false).filter((z) => z.art === 'normal').length, 2, 'links/rechts nicht getrennt');
+  assert.equal(t.tuerenInsLv(T, 'L', false).filter((z) => z.art === 'normal' && !z.schluessel.includes('|zub|')).length, 2, 'links/rechts nicht getrennt');
   // Abgleich: LV hat den alten Stand
   const lv = plan.map((z, i) => ({ id: `p${i}`, werte: { quelle: z.schluessel, art: z.art, kurztext: z.kurztext, langtext: z.langtext, menge: z.menge } as Werte }));
   const neu = t.tuerenInsLv([...T.slice(0, 2), T[3]!, tuer('5', { nr: 'T05', art: 'Innentür', din: 'DIN L', b: 885, h: 2135, zarge: 'Stahl-Umfassungszarge', blatt: 'Röhrenspan', ausstattung: 'licht,stopper' })], 'L');
@@ -3820,4 +3822,44 @@ test('Freigabe Bauzeitenplan: mehrere Gewerke; alte Freigaben mit einem Gewerk g
   assert.deepEqual(nur.zeilen.map((x) => [x.id, x.ebene]), [['a', 0], ['b', 0]]);
   assert.equal(nur.links.length, 1);
   assert.equal(f.planFuerPartner(plan, f.OPTIONEN_AB_WERK).zeilen.length, 4, 'keins gewählt: alle');
+});
+
+test('Türbauer: Normmaß nach DIN 18101 aus dem Rohbaumaß, zwei Bauer, Zubehör als eigene Positionen, Ansicht', async () => {
+  const b = await import('../src/module/ava/tuerbau');
+  const { tuerenInsLv, ausfuehrung } = await import('../src/module/ava/tueren');
+  // Wandöffnung 885 × 2130 → Baurichtmaß 875 × 2125, Türblatt gefälzt 860 × 2110, Zargenfalz 841 × 2108, lichter Durchgang 811 × 2093
+  assert.deepEqual(b.normmass(885, 2130), { brm: { b: 875, h: 2125 }, wand: { b: 885, h: 2130 }, blatt: { b: 860, h: 2110 }, falz: { b: 841, h: 2108 }, licht: { b: 811, h: 2093 }, abweichung: { b: 0, h: 0 }, passt: true });
+  assert.deepEqual(b.normmass(0.885, 2.005, '1-flg.', 'stumpf')!.blatt, { b: 834, h: 1972 }, 'Maße in m, stumpfes Türblatt');
+  assert.deepEqual([b.normmass(950, 2130)!.brm.b, b.normmass(950, 2130)!.abweichung.b, b.normmass(950, 2130)!.passt], [875, 65, false], 'Öffnung zwischen zwei Normbreiten: die kleinere, mit Abweichung');
+  assert.equal(b.normmass(882, 2128)!.passt, true, '5 mm Luft');
+  assert.equal(b.normmass(1760, 2130, '2-flg.')!.brm.b, 1750, 'zweiflügelig: eigene Reihe');
+  assert.equal(b.normmass(500, 2130), null, 'kleiner als jede Normtür');
+  assert.equal(b.normText(b.normmass(885, 2130)!), 'Baurichtmaß 875 × 2125 mm (DIN 18101), Türblatt gefälzt 860 × 2110 mm');
+  assert.deepEqual(['Innentür', 'Brandschutztür', 'Haustür', 'Nebeneingangstür', 'Außentür', 'Fenster', ''].map(b.bauerVon), ['innen', 'innen', 'aussen', 'aussen', 'aussen', null, 'innen']);
+  assert.equal(b.maulweite(0.145), 145); assert.equal(b.maulweite(14.5), 145); assert.equal(b.maulweite(145), 145);
+  // Wahl: Feld der Liste bzw. Türbau mit den passenden Häkchen
+  const la = b.SCHRITTE.innen.find((s) => s.k === 'licht')!.felder[0]!;
+  const w1 = b.wahlSetzen({ ausstattung: 'stopper' }, la, 'din');
+  assert.deepEqual(w1, { tuerbau: '{"la":"din"}', ausstattung: 'stopper,licht' });
+  assert.deepEqual(b.wahlSetzen({ ...w1 }, la, ''), { tuerbau: null, ausstattung: 'stopper' }, 'Wahl zurückgenommen: Feld leer, Häkchen weg');
+  assert.equal(b.wertVon({}, b.SCHRITTE.innen.find((s) => s.k === 'blatt')!.felder[0]!), 'gefaelzt', 'gefälzt ist die Vorgabe');
+  assert.deepEqual(b.tuerbauZeilen({ tuerbau: '{"kante":"stumpf","la":"din","oberlicht":true,"seitenteil":"links"}' }), ['Kante: stumpf einschlagend', 'Lichtausschnitt: DIN-Lichtausschnitt', 'Seitenteil: links, verglast', 'Oberlicht: verglast']);
+  // LV: gleiche Tür mit und ohne Obentürschließer = eine Position; Zubehör je Art eine Position mit Menge und Einbauposition
+  const tuer = (id: string, w: Record<string, unknown>) => ({ id, werte: { liste: 'L', art: 'Innentür', din: 'DIN L', b: 885, h: 2130, zarge: 'Holz-Umfassungszarge', ...w } as Werte });
+  const T = [tuer('1', { nr: 'T01', ausstattung: 'otsch,stopper', tuerbau: '{"la":"din"}' }), tuer('2', { nr: 'T02', ausstattung: 'stopper', tuerbau: '{"la":"din"}', anzahl: 2 }), tuer('3', { nr: 'T03', art: 'Haustür', b: 1135, h: 2260, ausstattung: 'eoeff', tuerbau: '{"seitenteil":"rechts"}' })];
+  assert.equal(ausfuehrung(T[0]!.werte), ausfuehrung(T[1]!.werte), 'Zubehör zählt nicht zur Ausführung');
+  const plan = tuerenInsLv(T, 'L', { lang: true });
+  assert.deepEqual(plan.map((z) => [z.art, z.kurztext, z.menge]), [['titel', 'Außentüren', null], ['normal', 'Haustür 1135 × 2260', 1], ['normal', 'Elektrischer Türöffner', 1],
+    ['titel', 'Innentüren', null], ['normal', 'Innentür 885 × 2130', 3], ['normal', 'Obentürschließer', 1], ['normal', 'Türstopper', 3]]);
+  const innen = plan.find((z) => z.kurztext === 'Innentür 885 × 2130')!;
+  assert.match(innen.langtext, /Baurichtmaß 875 × 2125 mm \(DIN 18101\), Türblatt gefälzt 860 × 2110 mm\nLichtausschnitt: DIN-Lichtausschnitt/);
+  assert.ok(innen.skizze?.startsWith('<svg') && innen.skizze.includes('DIN L'), 'Ansicht der Tür in der Position');
+  assert.match(plan.find((z) => z.kurztext === 'Türstopper')!.langtext, /Einbauposition: T01, T02$/);
+  const haus = plan.find((z) => z.kurztext.startsWith('Haustür'))!;
+  assert.ok(/Seitenteil: rechts, verglast/.test(haus.langtext) && !/DIN 18101/.test(haus.langtext), 'Außentür: kein Normmaß nach DIN 18101');
+  // Ansicht: zweiflügelig zeichnet zwei Blätter, Schiebetür ohne Bänder
+  const blaetter = (svg: string) => (svg.match(/stroke-width="1.1"/g) ?? []).length;
+  assert.equal(blaetter(b.tuerSvg({ art: 'Innentür', b: 885, h: 2130 })), 1);
+  assert.equal(blaetter(b.tuerSvg({ art: 'Innentür', flg: '2-flg.', b: 1760, h: 2130 })), 2);
+  assert.ok(!b.tuerSvg({ art: 'Schiebetür', flg: 'Schiebetür', b: 885, h: 2130 }).includes('fill="#666"'), 'Schiebetür ohne Bänder');
 });

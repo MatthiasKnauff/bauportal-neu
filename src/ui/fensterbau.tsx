@@ -47,7 +47,8 @@ export function FensterAnsicht(p: { z: Zeichnung; kennung: string; hoehe?: numbe
   );
 }
 
-function Wahl<T extends string>(p: { titel: string; werte: [T, string][]; wert: T; gesperrt?: boolean; onWert: (w: T) => void }): JSX.Element {
+/** Eine Zeile zum Anklicken: Titel und Auswahl als Chips – auch für den Türbauer (ui/tuerbau.tsx). */
+export function Wahl<T extends string>(p: { titel: string; werte: [T, string][]; wert: T; gesperrt?: boolean; onWert: (w: T) => void }): JSX.Element {
   return (
     <div class="fb-zeile"><span class="fb-titel">{p.titel}</span>
       <div class="wahl-chips" role="radiogroup" aria-label={p.titel}>

@@ -217,7 +217,7 @@ export const tuerliste: ObjektModell = {
 const tw = (name: string, titel: string, gruppe: string, breite = 110, inListe = false) => ({ name, titel, art: 'auswahl' as const, optionen: TUER_WERTE[name]!, eigeneWerte: true, inListe, spalte: true, breite, gruppe });   // in der Türliste ist jedes Merkmal eine Spalte (wie bisher)
 export const tuer: ObjektModell = {
   name: 'tuer', titel: 'Tür / Fenster', titelMehrzahl: 'Türen und Fenster', anzeigeFeld: 'nr', ersatzName: ['raumname', 'art'], sortierFeld: 'nr',
-  eingeklappt: ['Ausführung', 'Hinweis'],   // selten Gebrauchtes zu (Entscheidung 07.12.2026)
+  eingeklappt: ['Ausführung', 'Anforderungen', 'Beschlag', 'Ausstattung', 'Hinweis'],   // selten Gebrauchtes zu (07.12.2026); bei Türen wählt man im Türbauer – die Felder bleiben für eigene Werte (08.12.2026)
   projektFeld: 'projekt', rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
@@ -243,6 +243,8 @@ export const tuer: ObjektModell = {
     { name: 'bauteil', titel: 'Bauteil im Gebäudemodell', art: 'verweis', ziel: 'bauteil', gruppe: 'Herkunft', nurLesen: true },   // kommt aus der Übernahme – nur als Vermerk (Wunsch 07.12.2026)
     // Fensterbau (06.12.2026): Elementtyp, Form und Teilung als JSON (module/ava/fensterbau.ts) – gebaut in der Karte, nicht als Spalte
     { name: 'aufbau', titel: 'Aufbau (Teilung und Öffnung)', art: 'text', verborgen: true, grenze: 20000 },
+    // Türbauer (08.12.2026): was nur Ansicht und Text brauchen – Kante, Lichtausschnitt, Seitenteil, Oberlicht, Modell (module/ava/tuerbau.ts)
+    { name: 'tuerbau', titel: 'Türbau (Ansicht)', art: 'text', verborgen: true, grenze: 500 },
     // Zubehör (06.12.2026): je Zeile der Vorbemerkung der Liste die gewählte Ausführung (module/ava/fensterzubehoer.ts)
     { name: 'zubehoer', titel: 'Zubehör', art: 'text', verborgen: true, grenze: 2000 },
   ],

@@ -12,6 +12,7 @@ import { springeZu } from './sprung';
 import { RaumWahl, raeumeVon } from './raumwahl';
 import { tuerPruefen } from '../module/ava/tuerpruefung';
 import { gattungVon, quellenId, type Gattung } from '../module/ava/tueren';
+import { normmass } from '../module/ava/tuerbau';
 import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { ZubehoerDialog } from './fensterzubehoer';
@@ -34,27 +35,56 @@ function masse(t: unknown): { b?: number; h?: number; bruestung?: number } {
   return { ...(m ? { b: Number(m[1]), h: Number(m[2]) } : {}), ...(br ? { bruestung: Number(br[1]) } : {}) };
 }
 
-/** Türen und Fenster des Gebäudemodells (gewählte Version) in die Liste – nur die, die noch nicht drinstehen. */
+/** Vorschlag aus dem Gebäudemodell (Entscheidung 08.12.2026): Türen bzw. Fenster der gewählten Version, die noch nicht in der Liste
+ *  stehen – zum Abhaken in einem Fenster, übernommen wird erst mit „Übernehmen“. */
+interface ModellZeile { bauteil: string; name: string; werte: Zeile['werte']; hinweis: string }
+const [vorschlag, setVorschlag] = createSignal<{ projekt: string; liste?: string; g: Gattung; zeilen: ModellZeile[] } | null>(null);
 export function ausDemModell(projekt: string, listeGewaehlt: string | undefined, g: Gattung): void {
   const bauteile = modellBauteile(projekt).filter((b) => b.werte.art === (g === 'fenster' ? 'fenster' : 'tuer'));
   if (!bauteile.length) { hinweis(`Im Gebäudemodell gibt es keine ${NAME[g].eintraege} (IFC einlesen oder Bauteile anlegen).`, { art: 'fehler' }); return; }
-  const befehle: Vorlage[] = [];
-  let liste = listeGewaehlt ?? listenVon(projekt)[0]?.id;
-  if (!liste) { liste = neueKennung(); befehle.push({ objekt: 'tuerliste', art: 'anlegen', objektId: liste, werte: { projekt, name: 'Fenster- & Türliste' } }); }
-  const schon = new Set(lebende('tuer').filter((t) => t.werte.liste === liste).map((t) => t.werte.bauteil));
+  const liste = listeGewaehlt ?? listenVon(projekt)[0]?.id;
+  const schon = new Set(liste ? lebende('tuer').filter((t) => t.werte.liste === liste).map((t) => t.werte.bauteil) : []);
   const geschoss = (id: unknown) => String(sicht.geschoss?.[String(id ?? '')]?.werte.name ?? '');
   const neu = bauteile.filter((b) => !schon.has(b.id)).sort((a, b) => geschoss(a.werte.geschoss).localeCompare(geschoss(b.werte.geschoss), 'de', { numeric: true }) || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
   if (!neu.length) { hinweis(`Alle ${NAME[g].eintraege} des Gebäudemodells stehen schon in der Liste.`); return; }
-  const zaehler = { F: tuerenVon(liste).filter((t) => /^F/i.test(String(t.werte.nr ?? ''))).length, T: tuerenVon(liste).filter((t) => /^T/i.test(String(t.werte.nr ?? ''))).length };
-  for (const b of neu) {
-    const fenster = b.werte.art === 'fenster', k = fenster ? 'F' : 'T';
-    befehle.push({ objekt: 'tuer', art: 'anlegen', objektId: neueKennung(), werte: {
-      projekt, liste, bauteil: b.id, nr: `${k}${String(++zaehler[k]).padStart(2, '0')}`, geschoss: geschoss(b.werte.geschoss), anzahl: Number(b.werte.menge ?? 1) || 1,
-      art: fenster ? 'Fenster' : b.werte.lage === 'aussen' ? 'Außentür' : 'Innentür', ...masse(b.werte.abmessung),
-    } });
-  }
-  ausfuehrenMehrere(befehle, `${neu.length} ${NAME[g].eintraege} aus dem Gebäudemodell`);
-  hinweis(`${neu.length} ${neu.length === 1 ? (g === 'fenster' ? 'Fenster' : 'Tür') : NAME[g].eintraege} aus dem Gebäudemodell übernommen – Ausführung jetzt in der Liste ergänzen.`);
+  setVorschlag({ projekt, liste, g, zeilen: neu.map((b) => {
+    const fenster = b.werte.art === 'fenster', aussen = b.werte.lage === 'aussen', m = masse(b.werte.abmessung);
+    // Türen: Normmaß nach DIN 18101 aus dem Rohbaumaß des Modells als Hinweis (Innentüren)
+    const n = !fenster && !aussen && m.b && m.h ? normmass(m.b, m.h) : null;
+    return { bauteil: b.id, name: String(b.werte.name ?? ''), hinweis: n ? (n.passt ? `Normmaß ${n.brm.b} × ${n.brm.h}` : `Sondermaß (nächstes Normmaß ${n.brm.b} × ${n.brm.h})`) : '',
+      werte: { projekt, bauteil: b.id, geschoss: geschoss(b.werte.geschoss), anzahl: Number(b.werte.menge ?? 1) || 1, art: fenster ? 'Fenster' : aussen ? 'Außentür' : 'Innentür', ...m } };
+  }) });
+}
+/** Das Fenster dazu: alle vorgeschlagen (angehakt), abwählen, was nicht in die Liste soll. */
+function ModellVorschlag(p: { v: NonNullable<ReturnType<typeof vorschlag>>; zu: () => void }) {
+  const n = NAME[p.v.g];
+  const [gewaehlt, setGewaehlt] = createSignal(new Set(p.v.zeilen.map((z) => z.bauteil)));
+  const um = (id: string) => { const s = new Set(gewaehlt()); if (s.has(id)) s.delete(id); else s.add(id); setGewaehlt(s); };
+  const mass = (w: Zeile['werte']) => (w.b && w.h ? `${String(w.b).replace('.', ',')} × ${String(w.h).replace('.', ',')} m` : '–');
+  const uebernehmen = () => {
+    const befehle: Vorlage[] = [];
+    let liste = p.v.liste;
+    if (!liste) { liste = neueKennung(); befehle.push({ objekt: 'tuerliste', art: 'anlegen', objektId: liste, werte: { projekt: p.v.projekt, name: 'Fenster- & Türliste' } }); }
+    const da = p.v.liste ? tuerenVon(p.v.liste) : [];
+    const zaehler = { F: da.filter((t) => /^F/i.test(String(t.werte.nr ?? ''))).length, T: da.filter((t) => /^T/i.test(String(t.werte.nr ?? ''))).length };
+    const neu = p.v.zeilen.filter((z) => gewaehlt().has(z.bauteil));
+    for (const z of neu) { const k = z.werte.art === 'Fenster' ? 'F' : 'T';
+      befehle.push({ objekt: 'tuer', art: 'anlegen', objektId: neueKennung(), werte: { ...z.werte, liste, nr: `${k}${String(++zaehler[k]).padStart(2, '0')}` } }); }
+    ausfuehrenMehrere(befehle, `${neu.length} ${n.eintraege} aus dem Gebäudemodell`);
+    hinweis(`${neu.length} ${neu.length === 1 ? (p.v.g === 'fenster' ? 'Fenster' : 'Tür') : n.eintraege} aus dem Gebäudemodell übernommen – Ausführung jetzt in der Liste ergänzen.`);
+    p.zu();
+  };
+  return (
+    <Dialog titel={`${n.eintraege} aus dem Gebäudemodell`} breit onAbbrechen={p.zu}
+      knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.zu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!gewaehlt().size} onClick={uebernehmen}>{gewaehlt().size} übernehmen</button></>}>
+      <p class="still-text">Vorschlag aus dem Gebäudemodell: {p.v.zeilen.length} {n.eintraege}, die noch nicht in der Liste stehen. Abwählen, was nicht übernommen werden soll – Art, Maße und Ausführung lassen sich danach in der Liste ändern.</p>
+      <div class="tl-raeume" role="group" aria-label={`${n.eintraege} des Gebäudemodells`}>
+        <label class="haken-zeile"><input type="checkbox" checked={gewaehlt().size === p.v.zeilen.length} onChange={(e) => setGewaehlt(new Set(e.currentTarget.checked ? p.v.zeilen.map((z) => z.bauteil) : []))} /> <b>Alle</b></label>
+        <For each={p.v.zeilen}>{(z) => <label class="haken-zeile"><input type="checkbox" checked={gewaehlt().has(z.bauteil)} onChange={() => um(z.bauteil)} />
+          <span><b>{z.name || String(z.werte.art)}</b> <span class="still-text">{[z.werte.geschoss, z.werte.art, mass(z.werte), Number(z.werte.anzahl) > 1 ? `${String(z.werte.anzahl)} Stück` : '', z.hinweis].filter(Boolean).join(' · ')}</span></span></label>}</For>
+      </div>
+    </Dialog>
+  );
 }
 
 const quelle = (liste: string, g: Gattung) => tuerQuelle(sicht.tuerliste![liste]!, g);
@@ -152,6 +182,7 @@ export function TuerlisteOben(p: { projekt: string; gattung: Gattung }) {
   const befunde = createMemo(() => befundeVon(liste(), g()));
   const warnungen = () => warnungenVon(liste(), g());
   return (<>
+    <Show when={vorschlag()} keyed>{(v) => <ModellVorschlag v={v} zu={() => setVorschlag(null)} />}</Show>
     <Show when={raeumeOffen() && liste()}><AusRaeumen projekt={p.projekt} liste={liste()!} zu={() => setRaeumeOffen(false)} /></Show>
     <Show when={pruefOffen()}>
       <Dialog titel={`Plausibilität der ${NAME[g()].liste}`} onAbbrechen={() => setPruefOffen(null)} knoepfe={<button class="knopf" onClick={() => setPruefOffen(null)}>Schließen</button>}>
