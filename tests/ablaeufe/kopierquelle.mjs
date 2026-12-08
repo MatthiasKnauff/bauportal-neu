@@ -80,6 +80,20 @@ ok(await kq.getByRole('radiogroup', { name: 'Neubau oder Altbau' }).count() === 
   ok(!fehler.length && await kq.locator('.kb-pos[data-qid]').count() >= 0, 'EP „< 100000“: Zahlenfilter ohne Fehler');
   await ep.fill(''); await kq.locator('.filterkasten > .filter-x').first().click(); await a.waitForTimeout(600); }
 ok(!/überall/.test(await kq.locator('.katalogbaum').innerText()), '„Suchen in“ entfällt (Entwurf 08.12.2026)');
+// Spalten wählen und ordnen wie in jeder Tabelle (Baustein Spaltenwahl, Rechtsklick auf den Kopf) – 08.12.2026
+{ const kopf = kq.locator('.kb-spalten').first(), feld = a.getByRole('dialog', { name: 'Spalten' });
+  await kq.getByLabel('Kurztext filtern').fill('Q3'); await a.waitForTimeout(900);
+  const zellen = () => kq.locator('.kb-pos[data-qid]').first().locator('> span').count();
+  const vorher = await zellen();
+  await kopf.click({ button: 'right', position: { x: 60, y: 8 } }); await feld.waitFor();
+  ok(await feld.getByLabel('Kurztext').isDisabled(), 'Spaltenfeld: Kurztext bleibt immer');
+  await feld.getByLabel('Gewerk').uncheck(); await a.waitForTimeout(200);
+  const k1 = (await kopf.innerText()).replace(/\s+/g, ' ');
+  ok(!/Gewerk/.test(k1) && await kq.getByLabel('Gewerk filtern').count() === 0 && await zellen() === vorher - 1, 'Gewerk ausgeblendet: Kopf, Filterzeile und Zeilen – ' + k1);
+  const bk = await kq.locator('.kb-pos[data-qid] .kb-text').first().boundingBox(); ok(bk.width > 80, `Kurztext nutzt den Platz (${Math.round(bk.width)} px)`);
+  await feld.getByRole('button', { name: 'Standard' }).click(); await a.waitForTimeout(200);
+  ok(/OZ Kurztext.*Gewerk EH EP N\/A/.test((await kopf.innerText()).replace(/\s+/g, ' ')), '„Standard“ stellt die Spalten wieder her');
+  await feld.getByRole('button', { name: 'Spalten schließen' }).click(); await kq.getByLabel('Kurztext filtern').fill(''); await a.waitForTimeout(700); }
 // Filterkästen wie in jeder Liste, kompakt: Enter hält das Getippte als „Kurztext enthält …“ fest, „-Wort“ als NICHT; ✕ nimmt den Kasten weg
 { const feld = kq.getByRole('combobox', { name: /durchsuchen/ }), kasten = kq.locator('.filterkasten');
   await feld.fill('Putz'); await feld.press('Enter'); await a.waitForTimeout(700);

@@ -12,10 +12,15 @@ import { holen as gemerkt, merken } from './unterbau/speicher';
 import { hinweis } from './unterbau/meldungen';
 import { Haken, type Auswahl } from './baukasten/auswahl';
 import { Filterkaesten, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
+import { spaltenwahl } from './baukasten/spalten';
+import { Spaltenfeld } from './baukasten/spaltenfeld';
 
 export type Katalogzeile = { id: string; werte: Werte };
 type Ast = { pfad: string[]; anzahl: number };
 const N = 'katalogposition', SEITE = 200;
+/** Spalten der Positionszeilen; spur: Breite im Raster (Kurztext und Gewerk teilen sich den Rest) */
+const SPALTEN = [{ name: 'oz', titel: 'OZ', spur: 'calc(66 * var(--px))' }, { name: 'kurz', titel: 'Kurztext', spur: 'minmax(calc(90 * var(--px)), 1.5fr)' }, { name: 'gewerk', titel: 'Gewerk', spur: 'minmax(0, .7fr)' },
+  { name: 'eh', titel: 'EH', spur: 'calc(32 * var(--px))' }, { name: 'ep', titel: 'EP', spur: 'calc(64 * var(--px))' }, { name: 'bau', titel: 'N/A', spur: 'calc(22 * var(--px))' }];
 const holen = async <T,>(adresse: string): Promise<T> => { const r = await fetch(adresse, { credentials: 'same-origin' }); if (!r.ok) throw new Error(String(r.status)); return (await r.json()) as T; };
 const schluessel = (pfad: string[]) => pfad.join('\u001f');
 /** Zwischenspeicher je Gewerk (wie bisher): einmal geladen, öffnet es danach sofort – solange die Seite offen ist, auch nach dem Wechsel der Quelle.
@@ -115,14 +120,26 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
     let b = enthaeltDazu(bed(), 'f:kurz', t); if (nicht) { const i = b.gruppen.findIndex((g) => g.art === 'f:kurz'); b = nichtWechseln(b, i, b.gruppen[i]!.werte.length - 1); }
     setEingabe(''); filtern(b); };
   let liste!: HTMLDivElement;
+  // Spalten wählen und ordnen: derselbe Baustein wie in jeder Tabelle (Spaltenwahl, Rechtsklick auf den Kopf oder Ziehen) – Kurztext bleibt immer
+  const spw = spaltenwahl('bp_spalten_katalogbaum', SPALTEN.map((x) => ({ name: x.name, titel: x.titel, inListe: true, fest: x.name === 'kurz' })));
+  const [spFeld, setSpFeld] = createSignal<{ x: number; y: number } | null>(null);
+  const raster = () => ['calc(20 * var(--px))', ...spw.sichtbare().map((x) => SPALTEN.find((y) => y.name === x.name)!.spur)].join(' ');
+  const zelle = (n: string, z: Katalogzeile) => n === 'oz' ? <span class="kb-oz">{String(z.werte.code ?? '')}</span>
+    : n === 'kurz' ? <span class="kb-text"><span>{String(z.werte.kurz ?? '')}</span><Show when={z.werte.grundtext && z.werte.grundtext !== z.werte.kurz}><small>{String(z.werte.grundtext)}</small></Show></span>
+      : n === 'gewerk' ? <span class="kb-gw" title={String(z.werte.gruppe ?? z.werte.bereich ?? '')}>{String(z.werte.gruppe ?? z.werte.bereich ?? '')}</span>
+        : n === 'eh' ? <span class="kb-eh">{String(z.werte.einheit ?? '')}</span>
+          : n === 'ep' ? <span class="kb-ep">{((x) => (x == null ? '' : geld(x)))(p.preis(z.werte))}</span>
+            : <span class="kb-bau" title={String(z.werte.bau ?? '')}>{bauKurz(z.werte)}</span>;
+  const kopfzelle = (n: string, titel: string) => (
+    <span class={n === 'gewerk' ? 'kb-gw' : n === 'ep' ? 'kb-ep' : n === 'bau' ? 'kb-bau' : n === 'kurz' ? 'kb-kopftext' : undefined} title={n === 'bau' ? 'Neubau / Altbau' : undefined} {...spw.ziehbar(n)}>{titel}
+      <Show when={n === 'kurz' && !treffer() && auf().size}><span class="ebenen"><button type="button" title="Alle Gewerke zuklappen" onClick={() => { setAuf(new Set<string>()); merke(); }}>1</button></span></Show></span>);
+  const filterzelle = (n: string) => n === 'oz' ? filterFeld('code', 'OZ') : n === 'kurz' ? filterFeld('kurz', 'Kurztext') : n === 'gewerk' ? filterFeld('gruppe', 'Gewerk')
+    : n === 'eh' ? filterFeld('einheit', 'EH', '') : n === 'ep' ? filterFeld(epFeld(), 'EP', '< 100')
+      : <button type="button" class="kb-bauwahl" title="Neubau / Altbau – Klick wechselt: alle → nur Neubau → nur Altbau" aria-label="Neubau oder Altbau" onClick={() => { setBau(bau() === '' ? 'neubau' : bau() === 'neubau' ? 'altbau' : ''); merke(); }}>{bau() === 'neubau' ? 'N' : bau() === 'altbau' ? 'A' : '·'}</button>;
   const position = (z: Katalogzeile, tiefe: number) => (
     <div role="listitem" class="kb-pos" data-qid={z.id} classList={{ an: p.auswahl.hat(z.id) }} style={{ '--tiefe': tiefe }} onClick={(e) => p.klick(e, z.id)} onDblClick={() => p.onDoppel(z)} onPointerDown={(e) => p.ziehen?.(e, z.id)}>
       <Haken auswahl={p.auswahl} id={z.id} name="Position" reihe={p.reihe} />
-      <span class="kb-oz">{String(z.werte.code ?? '')}</span>
-      <span class="kb-text"><span>{String(z.werte.kurz ?? '')}</span><Show when={z.werte.grundtext && z.werte.grundtext !== z.werte.kurz}><small>{String(z.werte.grundtext)}</small></Show></span>
-      <span class="kb-gw" title={String(z.werte.gruppe ?? z.werte.bereich ?? '')}>{String(z.werte.gruppe ?? z.werte.bereich ?? '')}</span>
-      <span class="kb-eh">{String(z.werte.einheit ?? '')}</span><span class="kb-ep">{((x) => (x == null ? '' : geld(x)))(p.preis(z.werte))}</span>
-      <span class="kb-bau" title={String(z.werte.bau ?? '')}>{bauKurz(z.werte)}</span>
+      <For each={spw.sichtbare()}>{(x) => zelle(x.name, z)}</For>
     </div>);
   return (
     <div class="katalogbaum">
@@ -134,12 +151,10 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
       </div>
       <Filterkaesten bedingung={bed()} arten={FILTERARTEN} onAendern={filtern} />
       {p.aktionen}
-      <div class="kb-liste" role="list" aria-label={`Katalog ${p.katalog}`} ref={liste}>
+      <div class="kb-liste" role="list" aria-label={`Katalog ${p.katalog}`} ref={liste} style={{ '--kb-raster': raster() }}>
         {/* Tabellenkopf wie bisher */}
-        <div class="kb-pos kb-spalten" style={{ '--tiefe': treffer() ? 0 : 1 }}><span /><span>OZ</span><span class="kb-kopftext">Kurztext
-          <Show when={!treffer() && auf().size}><span class="ebenen"><button type="button" title="Alle Gewerke zuklappen" onClick={() => { setAuf(new Set<string>()); merke(); }}>1</button></span></Show></span><span class="kb-gw">Gewerk</span><span>EH</span><span class="kb-ep">EP</span><span class="kb-bau" title="Neubau / Altbau">N/A</span></div>
-        <div class="kb-pos kb-spalten kb-filterzeile" style={{ '--tiefe': treffer() ? 0 : 1 }}><span />{filterFeld('code', 'OZ')}{filterFeld('kurz', 'Kurztext')}{filterFeld('gruppe', 'Gewerk')}{filterFeld('einheit', 'EH', '')}{filterFeld(epFeld(), 'EP', '< 100')}
-          <button type="button" class="kb-bauwahl" title="Neubau / Altbau – Klick wechselt: alle → nur Neubau → nur Altbau" aria-label="Neubau oder Altbau" onClick={() => { setBau(bau() === '' ? 'neubau' : bau() === 'neubau' ? 'altbau' : ''); merke(); }}>{bau() === 'neubau' ? 'N' : bau() === 'altbau' ? 'A' : '·'}</button></div>
+        <div class="kb-pos kb-spalten" style={{ '--tiefe': treffer() ? 0 : 1 }} title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setSpFeld({ x: e.clientX, y: e.clientY }); }}><span /><For each={spw.sichtbare()}>{(x) => kopfzelle(x.name, x.titel)}</For></div>
+        <div class="kb-pos kb-spalten kb-filterzeile" style={{ '--tiefe': treffer() ? 0 : 1 }}><span /><For each={spw.sichtbare()}>{(x) => filterzelle(x.name)}</For></div>
         <Show when={treffer()} fallback={
           <For each={bereiche()}>{(b) => <>
             <Show when={bereiche().length > 1}><div class="kb-bereich">{b}</div></Show>
@@ -166,6 +181,7 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
           </>}
         </Show>
       </div>
+      <Show when={spFeld()}>{(o) => <Spaltenfeld spalten={spw} ort={o()} onZu={() => setSpFeld(null)} />}</Show>
     </div>
   );
 }

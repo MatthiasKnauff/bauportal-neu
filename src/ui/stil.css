@@ -2054,7 +2054,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .kb-gewerk:hover { background: var(--akzent-hell); } .kb-gewerk .kb-text { flex: 1; min-width: 0; }
 .kb-zahl { color: var(--text-still); font-variant-numeric: tabular-nums; font-size: calc(12 * var(--px)); }
 /* Positionen: der Haken deutlich rechts der Pfeile des Baums (Wunsch 07.12.2026: Baum weiter links, Positionen weiter rechts) */
-.kb-pos { display: grid; grid-template-columns: calc(20 * var(--px)) calc(66 * var(--px)) minmax(calc(90 * var(--px)), 1.5fr) minmax(0, .7fr) calc(32 * var(--px)) calc(64 * var(--px)) calc(22 * var(--px)); gap: calc(6 * var(--px)); align-items: start;
+.kb-pos { display: grid; grid-template-columns: var(--kb-raster, calc(20 * var(--px)) 1fr); gap: calc(6 * var(--px)); align-items: start;
   padding: calc(5 * var(--px)) calc(6 * var(--px)) calc(5 * var(--px)) calc(var(--tiefe, 0) * 32 * var(--px) + 4 * var(--px)); border-bottom: 1px solid var(--rand); cursor: pointer; font-size: calc(13 * var(--px)); }
 .kb-pos:hover { background: var(--still-hell); } .kb-pos.an { background: var(--akzent-hell); }
 /* Tabellenkopf über dem Baum (wie bisher OZ · Kurztext · EH · EP), bleibt beim Rollen stehen */
