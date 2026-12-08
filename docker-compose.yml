@@ -4,7 +4,7 @@
 # Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:test-2b76ec0
+    image: ghcr.io/matthiasknauff/bauportal-neu:test-63e72f4
     container_name: ${INSTANZ:-bauportal-test}
     restart: unless-stopped
     depends_on:
@@ -41,18 +41,21 @@ services:
 
   # Dateidienst: spricht mit dem Dateiserver. Nur für die App erreichbar (kein Port nach außen), merkt sich nichts.
   dateidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:test-2b76ec0
+    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:test-63e72f4
     container_name: ${INSTANZ:-bauportal-test}-dateidienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
+      DATEISERVER_IP: ${DATEISERVER_IP:-}   # nur mit VPN-Tunnel: Erreichbarkeit für Verwaltung → Ablage & Server
       TZ: Europe/Berlin
+    volumes:
+      - tunnel:/tunnel:ro
 
   # Tunnel zum Büronetz (08.12.2026): läuft das Bauportal außer Haus (Cloud), verbindet er den Dateidienst per WireGuard mit der FRITZ!Box
   # des Büros – im Netz des Dateidienstes, nur die Adresse des Dateiservers geht hindurch. Ohne WG_KONFIG (WireGuard-Datei der FRITZ!Box,
   # base64; trägt die Deploy-Automatik ein) ist er aus.
   tunnel:
-    image: ghcr.io/matthiasknauff/bauportal-neu-tunnel:test-2b76ec0
+    image: ghcr.io/matthiasknauff/bauportal-neu-tunnel:test-63e72f4
     container_name: ${INSTANZ:-bauportal-test}-tunnel
     restart: unless-stopped
     network_mode: service:dateidienst
@@ -61,6 +64,8 @@ services:
       WG_KONFIG: ${WG_KONFIG:-}
       DATEISERVER_IP: ${DATEISERVER_IP:-}
       TZ: Europe/Berlin
+    volumes:
+      - tunnel:/tunnel   # Stand für den Dateidienst
 
   # Bauportal Office (wie bisher): Collabora Online bearbeitet Word-, Excel-, PowerPoint- und OpenDocument-Dateien im Browser.
   # Kein Port nach außen – die App reicht /office (Seiten und WebSocket) hierher weiter. Dateien holt und speichert der Editor nur
@@ -147,7 +152,7 @@ services:
 
   # IFC-Dienst: liest IFC-Dateien für das Gebäudemodell. Nur für die App erreichbar, merkt sich nichts.
   ifcdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:test-2b76ec0
+    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:test-63e72f4
     container_name: ${INSTANZ:-bauportal-test}-ifcdienst
     restart: unless-stopped
     environment:
@@ -156,7 +161,7 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:test-2b76ec0
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:test-63e72f4
     container_name: ${INSTANZ:-bauportal-test}-druckdienst
     restart: unless-stopped
     environment:
@@ -166,7 +171,7 @@ services:
   # KI-Ausgang: die eine Stelle, die mit einer KI spricht (Ollama im Büro oder Anbieter außerhalb). Nur für die App
   # erreichbar, merkt sich nichts. Ohne eingerichtete KI-Anbindung (Verwaltung → KI) geht hier nichts hinaus.
   kidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:test-2b76ec0
+    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:test-63e72f4
     container_name: ${INSTANZ:-bauportal-test}-kidienst
     restart: unless-stopped
     environment:
@@ -188,6 +193,8 @@ volumes:
     name: ${INSTANZ:-bauportal-test}
   datenbank:
     name: ${INSTANZ:-bauportal-test}-db
+  tunnel:
+    name: ${INSTANZ:-bauportal-test}-tunnel
   # bisherige Volumes (bis 05.12.2026 nach VOLUME_NAME aus dem Portainer-Stack benannt) – nur noch für den einmaligen Umzug gelesen
   alt-daten:
     name: ${VOLUME_NAME:-${INSTANZ:-bauportal-test}-alt}
