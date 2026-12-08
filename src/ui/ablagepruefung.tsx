@@ -22,7 +22,7 @@ import { FUND_ARTEN, type Ergebnis, type Fund, type FundArt, type Zeitraum } fro
 
 interface Antwort {
   stand: { laeuft: boolean; start: string; prozent: number; text: string; dateien: number; fehler: string; halt: boolean };
-  ergebnis: Ergebnis | null; ok: string[]; erledigt: string[]; zurueck: number; ausfuehren: boolean;
+  ergebnis: Ergebnis | null; /** Stand der Vorabsuche ('' = keine) */ vorab: string; ok: string[]; erledigt: string[]; zurueck: number; ausfuehren: boolean;
 }
 const zeitText = (z: string) => (z ? new Date(z).toLocaleString('de', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 const tag = (z: string) => (z ? new Date(z).toLocaleDateString('de') : '');
@@ -51,7 +51,9 @@ export function AblageAufraeumen() {
   const seitText = () => (zr() === 'frei' ? tag(ab() ? `${ab()}T00:00:00` : '') : ZEITEN.find(([k]) => k === zr())?.[1].replace(/^1 /, 'seit 1 ') ?? '');
   const umfang = () => `${alle() ? 'Alle Projekte' : `${gewaehlt().length} ${gewaehlt().length === 1 ? 'Projekt' : 'Projekte'}`} · geändert ${zr() === 'frei' ? `seit ${seitText()}` : seitText()}`
     + `${nurGeaendert() ? ' · nur Ordner mit Änderungen' : ' · alle Ordner'}${tief() ? ' · mit Inhalten' : ''}`;
-  const starten = () => void tun('/api/ablagepruefung/start', { zeitraum: zr(), ab: ab(), projekte: alle() ? [] : gewaehlt(), nurGeaendert: nurGeaendert(), tief: tief() });
+  const starten = (frisch = false) => void tun('/api/ablagepruefung/start', { zeitraum: zr(), ab: ab(), projekte: alle() ? [] : gewaehlt(), nurGeaendert: nurGeaendert(), tief: tief(), frisch });
+  /** Die Vorabsuche (nachts oder die letzte Suche über alles) ist höchstens 24 Stunden alt und passt zur Auswahl: Sie wird übernommen. */
+  const vorabGilt = () => { const v = d()?.vorab; return !!v && Date.now() - Date.parse(v) <= 24 * 3600000 && alle() && nurGeaendert() && zr() !== 'alles'; };
 
   // einmal je Antwort gerechnet (bei Tausenden Funden fror die Seite ein, 07.12.2026): Funde, „Kein Problem“, ausgeführt, je Ordner
   const ok = createMemo(() => new Set(d()?.ok ?? [])), erledigt = createMemo(() => new Set(d()?.erledigt ?? []));
@@ -142,8 +144,12 @@ export function AblageAufraeumen() {
             <span><b>Tiefe Suche</b> – liest auch die Inhalte (Text in PDF, Word, Excel, Mails; keine Texterkennung): Projektnummer im Dokument passt nicht zum Ordner, Rechnung im Ordner der Ausschreibung … dauert länger.</span></label>
           <div class="reihe ab-los">
             <span class="still-text klein-text">{umfang()}</span>
-            <button type="button" class="knopf haupt" disabled={a().stand.laeuft || (!alle() && !gewaehlt().length) || (zr() === 'frei' && !ab())} onClick={starten}>Suchen</button>
+            <button type="button" class="knopf haupt" disabled={a().stand.laeuft || (!alle() && !gewaehlt().length) || (zr() === 'frei' && !ab())} onClick={() => starten()}>Suchen</button>
           </div>
+          <Show when={vorabGilt() && !a().stand.laeuft}><div class="reihe ab-los">
+            <span class="still-text klein-text">Die Vorabsuche von {zeitText(a().vorab)} wird übernommen: Gelesen werden nur die Ordner, in denen sich im Zeitraum etwas getan hat. Was danach auf dem Dateiserver geändert wurde, fehlt dabei.</span>
+            <button type="button" class="knopf klein" onClick={() => starten(true)}>Alles neu lesen</button>
+          </div></Show>
           <Show when={a().stand.laeuft}>
             <Fortschritt titel="Suche läuft" prozent={a().stand.prozent} start={a().stand.start}
               text={`${a().stand.text}${a().stand.dateien ? ` · ${a().stand.dateien.toLocaleString('de')} Dateien gelesen` : ''} · läuft im Hintergrund weiter, auch wenn die Seite zu ist`}
@@ -155,7 +161,7 @@ export function AblageAufraeumen() {
           <div class="ab-kopf">
             <h2>Geänderte Ordner</h2>
             <span class="still-text klein-text">{zeitText(e().zeit)}{e().wer ? ` · ${e().wer}` : ''}{e().seit ? ` · seit ${tag(e().seit!)}` : ''}
-              {' '}· {e().geaendert.length} {e().geaendert.length === 1 ? 'Ordner' : 'Ordner'} geändert{e().uebersprungen ? ` · ${e().uebersprungen} ohne Änderung übersprungen` : ''}
+              {' '}· {e().geaendert.length} {e().geaendert.length === 1 ? 'Ordner' : 'Ordner'} geändert{e().uebersprungen ? ` · ${e().uebersprungen} ohne Änderung übersprungen` : ''}{e().vorab ? ` · ${e().vorab!.ordner} davon aus der Vorabsuche von ${zeitText(e().vorab!.zeit)} übernommen` : ''}
               {' '}· {e().dateien.toLocaleString('de')} Dateien, {groesse(e().bytes)} · {Math.max(1, Math.round(e().dauer / 60))} Min.{e().angehalten ? ' · angehalten – nicht ausgewertet' : ''}</span>
           </div>
           <Show when={e().fehlt.length}><details class="klein-text"><summary>{e().fehlt.length} Ordner nicht (ganz) gelesen</summary><For each={e().fehlt}>{(x) => <div class="still-text">{x}</div>}</For></details></Show>

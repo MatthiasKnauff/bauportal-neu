@@ -59,3 +59,19 @@ await new Promise((r) => setTimeout(r, 1100)); writeFileSync(`${SMB}/${ordner}/$
 await ruf('/api/ablagepruefung/start', { projekte: [projekt], zeitraum: 'tag' });
 for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, 1000)); d = (await ruf('/api/ablagepruefung')).d; if (!d.stand.laeuft) break; }
 ok(d.ergebnis.funde.ort.some((f) => f.schluessel === ka) && !d.ok.includes(ka), 'Datei geändert: der Fund ist wieder da');
+
+// Vorabsuche (08.12.2026): eine höchstens 24 Stunden alte Suche über alles sagt, in welchen Ordnern sich etwas getan hat – die anderen
+// liest die nächste Suche nicht neu; „Alles neu lesen“ liest doch alles
+const warten = async () => { for (let i = 0; i < 90; i++) { await new Promise((r) => setTimeout(r, 1000)); d = (await ruf('/api/ablagepruefung')).d; if (!d.stand.laeuft) break; } return d; };
+await ruf('/api/ablagepruefung/start', { zeitraum: 'tag' }); let v = await warten();
+const gelesen = v.ergebnis.dateien;
+ok(!v.ergebnis.vorab && v.vorab && v.ergebnis.uebersprungen >= 1, 'Suche über alles: selbst gelesen, die Vorabsuche ist gemerkt');
+writeFileSync(`${SMB}/${ordner}/Pläne/Nachtrag.pdf`, 'neu');
+await ruf('/api/ablagepruefung/start', { zeitraum: 'tag' }); v = await warten();
+ok(v.ergebnis.vorab?.ordner >= 1 && v.ergebnis.dateien < gelesen && v.ergebnis.geaendert.some((g) => g.ordner === ordner && g.dateien >= 1),
+  `zweite Suche: Ordner ohne Änderung aus der Vorabsuche übernommen (${v.ergebnis.vorab?.ordner}), gelesen ${v.ergebnis.dateien} statt ${gelesen} Dateien`);
+ok(v.ergebnis.funde.doppelt.some((f) => f.zeilen.some((z) => z.pfad.startsWith(ordner + '/'))), 'die Funde im geänderten Ordner sind dieselben');
+await ruf('/api/ablagepruefung/start', { zeitraum: 'tag', frisch: true }); v = await warten();
+ok(!v.ergebnis.vorab && v.ergebnis.dateien >= gelesen, '„Alles neu lesen“ liest wieder alles');
+await ruf('/api/ablagepruefung/start', { zeitraum: 'tag', nurGeaendert: false }); v = await warten();
+ok(!v.ergebnis.vorab, 'ohne „nur in Ordnern mit Änderungen“ wird nichts übernommen');

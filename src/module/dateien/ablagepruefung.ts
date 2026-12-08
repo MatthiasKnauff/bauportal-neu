@@ -33,7 +33,7 @@ export interface Fund { schluessel: string; titel: string; text: string; zeilen:
 export interface Geaendert { ordner: string; dateien: number; zuletzt: string; funde: number }
 export interface Auswertung { funde: Record<FundArt, Fund[]>; anzahl: Record<FundArt, number>; geaendert: Geaendert[]; uebersprungen: number }
 /** Was eine Untersuchung gespeichert hat (Verwaltung → Ablage aufräumen). */
-export interface Ergebnis extends Auswertung { zeit: string; wer: string; bereich: 'alles' | 'projekt' | 'auswahl'; seit?: string; ordner: number; dateien: number; bytes: number; dauer: number; fehlt: string[]; angehalten: boolean; nurGeaendert?: boolean; tief?: boolean }
+export interface Ergebnis extends Auswertung { zeit: string; wer: string; bereich: 'alles' | 'projekt' | 'auswahl'; seit?: string; ordner: number; dateien: number; bytes: number; dauer: number; fehlt: string[]; angehalten: boolean; /** aus der Vorabsuche übernommen: ihr Stand und wie viele Ordner nicht neu gelesen wurden */ vorab?: { zeit: string; ordner: number }; nurGeaendert?: boolean; tief?: boolean }
 
 /** Ordner, die nie mitzählen (Papierkörbe, frühere Fassungen, Systemordner). */
 const AUSSEN = new Set(['$recycle.bin', '#recycle', '@eadir', '.snapshot', 'system volume information', PAPIERKORB.toLowerCase(), FASSUNGEN.toLowerCase(), 'papierkorb']);

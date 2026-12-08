@@ -14,6 +14,7 @@ import type { Db } from './db';
 import { dienst, ordnerDesProjekts, sauber, zugang } from './ablage';
 import { TEXT_ARTEN, auswerten, gleicheGroesse, haupt, mitzaehlen, seitAus, zeitVon, type Datei, type Ergebnis, type Fund } from '../module/dateien/ablagepruefung';
 import type { Schritt, SchritteAusfuehren } from './ablage';
+import { zeitBerlin } from '../kern/datum';
 import { vorlageFinden } from '../module/projekte/projektordner';
 import { ordnerInDerAblage } from './sicherung';
 
@@ -23,6 +24,12 @@ const ERGEBNIS = 'ablagepruefung.ergebnis', OK = 'ablagepruefung.ok', ERLEDIGT =
 /** Die laufende Suche (Auftrag und wer) – sie überlebt einen Neustart des Servers (Update) und läuft danach von vorn weiter (07.12.2026:
  *  „Ablage aufräumen ist wieder tot“ – der Fortschritt lag nur im Speicher, ein Neustart nahm die Suche still mit). */
 const LAUF = 'ablagepruefung.lauf';
+/** Vorabsuche (08.12.2026): je Ordner der ersten Ebene die jüngste Änderung, Stand `zeit`. Sie entsteht bei jeder vollständig gelesenen Suche
+ *  über alle Projekte und nachts von selbst. Ist sie höchstens 24 Stunden alt, liest die nächste Suche nur die Ordner, in denen sich im
+ *  Zeitraum überhaupt etwas getan hat – die anderen kennt sie schon. */
+const VORAB = 'ablagepruefung.vorab';
+interface Vorab { zeit: string; zuletzt: Record<string, string> }
+const VORAB_GILT = 24 * 3600000, NACHTS = '02:30';
 /** „Kein Problem“: Schlüssel → jüngste Änderung des Funds beim Abhaken (danach geändert: der Fund kommt wieder; leer: für immer, wie bisher) */
 type Ok = Record<string, string>;
 let stand: Stand = { laeuft: false, start: '', prozent: 0, text: '', dateien: 0, fehler: '', halt: false };
@@ -39,7 +46,8 @@ interface Liste { dateien: Datei[]; ordner: string[]; ordnerzeit?: Record<string
 const alle = async (z: unknown, pfad: string) => (await (await dienst('/alle', { zugang: z, pfad }, 300000)).json()) as Liste;
 
 /** Die Untersuchung selbst (läuft im Hintergrund weiter, auch wenn die Seite zu ist). */
-interface Auftrag { projekte: string[]; seit: string; nurGeaendert: boolean; tief: boolean }
+/** frisch: alles neu lesen, auch wenn eine Vorabsuche da ist · nurVorab: die nächtliche Vorabsuche (liest nur, wertet nicht aus) */
+interface Auftrag { projekte: string[]; seit: string; nurGeaendert: boolean; tief: boolean; frisch?: boolean; nurVorab?: boolean }
 async function durchfuehren(db: Db, wer: string, auf: Auftrag): Promise<void> {
   const { seit } = auf;
   const t0 = Date.now(), z = await zugang(db);
@@ -65,11 +73,20 @@ async function durchfuehren(db: Db, wer: string, auf: Auftrag): Promise<void> {
   // Ordner der Projektvorlage: ihre leeren Ordner sind gewollt
   const vorlageOrdner = vorlageFinden(oben.filter((e) => e.ordner).map((e) => e.name));
   const vorlage = vorlageOrdner ? (await alle(z, vorlageOrdner).catch(() => ({ ordner: [] as string[] }))).ordner : [];
+  // Vorabsuche übernehmen: nur „alle Projekte“, „nur in Ordnern mit Änderungen“ und ein Zeitraum – sonst braucht die Auswertung jeden Ordner
+  const alles = !auf.projekte.length, vorab = await lies<Vorab | null>(db, VORAB, null);
+  const uebernehmen = alles && !auf.frisch && !auf.nurVorab && auf.nurGeaendert && !!seit && !!vorab && Date.now() - Date.parse(vorab.zeit) <= VORAB_GILT ? vorab : null;
+  /** bekannt und ohne Änderung im Zeitraum – und seit der Vorabsuche auch am Ordner selbst nichts geändert */
+  const bekannt = (o: string) => !!uebernehmen && o in uebernehmen.zuletzt && uebernehmen.zuletzt[o]! < seit && (ordnerzeit[o] ?? '') <= uebernehmen.zeit;
+  const zuletzt: Record<string, string> = {};
+  let uebernommen = 0;
   for (const [i, o] of ziele.entries()) {
     if (stand.halt) break;
+    if (bekannt(o)) { ordner.push(o); uebernommen++; continue; }
     stand = { ...stand, prozent: Math.round((70 * i) / Math.max(1, ziele.length)), text: `Lese ${o}` };
     try {
       const l = await alle(z, o);
+      if (!l.abgeschnitten) zuletzt[o] = new Date(l.dateien.reduce((m, d) => (mitzaehlen(`${o}/${d.pfad}`) ? Math.max(m, zeitVon(d)) : m), 0)).toISOString();
       ordner.push(o, ...l.ordner.map((x) => `${o}/${x}`));
       for (const d of l.dateien) dateien.push({ pfad: `${o}/${d.pfad}`, groesse: d.groesse, geaendert: d.geaendert, erstellt: d.erstellt });
       for (const [x, t] of Object.entries(l.ordnerzeit ?? {})) ordnerzeit[`${o}/${x}`] = t;
@@ -78,6 +95,9 @@ async function durchfuehren(db: Db, wer: string, auf: Auftrag): Promise<void> {
     stand.dateien = dateien.length;
     await warte(PAUSE);
   }
+  // Vorabsuche merken: nur, wenn alles selbst gelesen wurde (nichts übernommen – sonst würde eine alte Suche immer weitergereicht)
+  if (alles && !uebernehmen && !stand.halt) await setze(db, VORAB, { zeit: new Date(t0).toISOString(), zuletzt } satisfies Vorab);
+  if (auf.nurVorab) return;
   // Prüfsummen nur, wo die Größe gleich ist – 200 je Anfrage
   const summen = new Map<string, string>();
   const kandidaten = stand.halt ? [] : gleicheGroesse(dateien.filter((d) => mitzaehlen(d.pfad)), seit).flat();
@@ -107,7 +127,8 @@ async function durchfuehren(db: Db, wer: string, auf: Auftrag): Promise<void> {
     : auswerten({ dateien, ordner, summen, vorlage, ordnerzeit, seit, eigene: [await ordnerInDerAblage(db)].filter((x): x is string => !!x), nurEiner: auf.projekte.length > 0,
       nurGeaendert: auf.nurGeaendert, ordnerProjekt, texte: auf.tief ? texte : undefined, projekte: projekte.map((p) => ({ nummer: p.nummer ?? '', name: p.name, archiviert: p.status === 'archiviert', ordner: p.ordner ?? '' })) });
   const e: Ergebnis = { ...a, zeit: new Date().toISOString(), wer, bereich: auf.projekte.length === 1 ? 'projekt' : auf.projekte.length ? 'auswahl' : 'alles', seit, nurGeaendert: auf.nurGeaendert, tief: auf.tief, ordner: ziele.length, dateien: dateien.length,
-    bytes: dateien.reduce((s, d) => s + d.groesse, 0), dauer: Math.round((Date.now() - t0) / 1000), fehlt, angehalten };
+    bytes: dateien.reduce((s, d) => s + d.groesse, 0), dauer: Math.round((Date.now() - t0) / 1000), fehlt, angehalten,
+    ...(uebernehmen && uebernommen ? { vorab: { zeit: uebernehmen.zeit, ordner: uebernommen } } : {}) };
   await setze(db, ERGEBNIS, e);
   await setze(db, ERLEDIGT, []);
 }
@@ -126,7 +147,7 @@ export function ablagepruefungRouten(app: FastifyInstance, db: Db, e: { nurAngem
     // ein Ergebnis von vor dem Umbau (07.12.2026, ohne „geänderte Ordner“) passt nicht mehr zur Seite – dann neu suchen
     const roh = await lies<Ergebnis | null>(db, ERGEBNIS, null), ergebnis = roh && Array.isArray(roh.geaendert) ? roh : null, ok = await okLesen(db);
     const aus = ergebnis ? Object.values(ergebnis.funde).flat().filter((f) => istOk(ok, f)).map((f) => f.schluessel) : [];
-    return { stand, ergebnis, ok: aus, erledigt: await lies<string[]>(db, ERLEDIGT, []), zurueck: (await lies<{ schritte: Schritt[] }>(db, ZURUECK, { schritte: [] })).schritte.length, ausfuehren: e.umgebung !== 'test' };
+    return { stand, ergebnis, vorab: (await lies<Vorab | null>(db, VORAB, null))?.zeit ?? '', ok: aus, erledigt: await lies<string[]>(db, ERLEDIGT, []), zurueck: (await lies<{ schritte: Schritt[] }>(db, ZURUECK, { schritte: [] })).schritte.length, ausfuehren: e.umgebung !== 'test' };
   };
   const starten = async (wer: string, auf: Auftrag, text = 'Beginne …') => {
     stand = { laeuft: true, start: new Date().toISOString(), prozent: 0, text, dateien: 0, fehler: '', halt: false };
@@ -138,16 +159,26 @@ export function ablagepruefungRouten(app: FastifyInstance, db: Db, e: { nurAngem
   // nach einem Neustart: die unterbrochene Suche wieder aufnehmen
   setTimeout(() => void lies<{ wer: string; auf: Auftrag } | null>(db, LAUF, null).then((l) => (l && !stand.laeuft ? starten(l.wer, l.auf, 'Nach dem Neustart des Servers fortgesetzt …') : undefined))
     .catch((x: Error) => console.error('Ablage aufräumen:', x)), 3000).unref?.();
+  // nachts die Vorabsuche (08.12.2026): liest einmal alles, damit die Suche am Tag nur noch die geänderten Ordner lesen muss
+  const nachts = setInterval(() => void (async () => {
+    if (stand.laeuft || zeitBerlin(new Date().toISOString()).slice(-5) !== NACHTS) return;
+    const v = await lies<Vorab | null>(db, VORAB, null);
+    if (v && Date.now() - Date.parse(v.zeit) < 3600000) return;   // gerade erst gelesen
+    if (!(await zugang(db).then(() => true, () => false))) return;   // Ablage nicht eingerichtet
+    await starten('', { projekte: [], seit: '', nurGeaendert: false, tief: false, nurVorab: true }, 'Nächtliche Vorabsuche …');
+  })().catch((x: Error) => console.error('Ablage aufräumen (Vorabsuche):', x)), 30000);
+  nachts.unref?.();
+  app.addHook('onClose', async () => clearInterval(nachts));
   app.get('/api/ablagepruefung', { preHandler: e.nurAngemeldet }, async (req) => { nurAdmin(req); return antwort(); });
   app.post('/api/ablagepruefung/start', { preHandler: e.nurAngemeldet }, async (req) => {
     nurAdmin(req);
     if (stand.laeuft) throw new Ablehnung('Die Untersuchung läuft schon');
-    const b = (req.body ?? {}) as { projekt?: unknown; projekte?: unknown; zeitraum?: unknown; ab?: unknown; nurGeaendert?: unknown; tief?: unknown };
+    const b = (req.body ?? {}) as { projekt?: unknown; projekte?: unknown; zeitraum?: unknown; ab?: unknown; nurGeaendert?: unknown; tief?: unknown; frisch?: unknown };
     const projekte = (Array.isArray(b.projekte) ? b.projekte : typeof b.projekt === 'string' && b.projekt ? [b.projekt] : []).filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/.test(x));
     const seit = seitAus(b.zeitraum ?? 'alles', b.ab);
     if (seit === null) throw new Ablehnung('Bitte ein Datum wählen, ab dem untersucht werden soll');
     await zugang(db);   // Ablage nicht eingerichtet: gleich sagen, nicht erst im Hintergrund
-    await starten(req.benutzer!.name ?? '', { projekte, seit, nurGeaendert: b.nurGeaendert !== false, tief: b.tief === true });
+    await starten(req.benutzer!.name ?? '', { projekte, seit, nurGeaendert: b.nurGeaendert !== false, tief: b.tief === true, frisch: b.frisch === true });
     return antwort();
   });
   app.post('/api/ablagepruefung/halt', { preHandler: e.nurAngemeldet }, async (req) => { nurAdmin(req); if (stand.laeuft) stand.halt = true; return antwort(); });
