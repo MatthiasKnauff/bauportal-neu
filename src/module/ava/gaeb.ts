@@ -6,7 +6,7 @@
 import { alleText, kind, xmlLesen, xmlText, type XmlKnoten } from '../../kern/xml';
 import { frageAus, gaebFeld, gaebText, gaebZusammen } from '../../kern/textergaenzung';
 import { antwortenAus } from './bieterangaben';
-import { istHinweis, istZuschlag, zuschlagAuf } from '../../kern/lvarten';
+import { bezuege, istHinweis, istZuschlag, zuschlagAuf } from '../../kern/lvarten';
 import type { Werte } from '../../kern/modell';
 import { nachOz } from '../../kern/oz';
 import { heuteIso } from '../../kern/datum';
@@ -19,6 +19,8 @@ export interface GaebPosten {
   angaben?: string;                // Antworten der Bieter:in auf die Textergänzungen (X84), „Frage: Antwort; …“
   antworten?: string[];            // beim Schreiben (X86): je Bietertextergänzung die Antwort der beauftragten Firma
   zuschlagAuf?: string[];          // Zuschlagsposition (MarkupItem): Kennungen der Positionen, auf die der Satz (ep, %) gerechnet wird
+  bezug?: string;                  // Wiederholungsbeschreibung (RefDescr „Rep“): Kennung (beim Schreiben: OZ) der Bezugsposition; bezugsZiel: RefDescr „Ref“
+  bezugsZiel?: boolean;
 }
 export interface GaebLv { dp: string; projekt: string; name: string; bieter: string; posten: GaebPosten[]; format?: '2000' }   // format: GAEB DA 2000 (sonst DA XML)
 
@@ -99,7 +101,8 @@ export function gaebLesen(quelle: string): GaebLv {
             if (/^(yes|true|1)$/i.test(alleText(kind(it, 'LumpSumItem')))) art = 'pauschal';
             const menge = zahl(alleText(kind(it, 'Qty')) || alleText(kind(it, 'QtySplit', 'Qty')));
             const kennung = it.attr.ID || `oz:${oz}`;
-            posten.push({ kennung, oz, art, kurztext: kurz || 'Position', langtext: lang !== kurz ? lang : '', menge, einheit: alleText(kind(it, 'QU')), ep: zahl(alleText(kind(it, 'UP'))), angaben: bieterangaben(d) });
+            const ref = /^rep$/i.test(alleText(kind(it, 'RefDescr'))) ? kind(it, 'RefRNo')?.attr.IDRef : undefined;
+            posten.push({ kennung, oz, art, kurztext: kurz || 'Position', langtext: lang !== kurz ? lang : '', menge, einheit: alleText(kind(it, 'QU')), ep: zahl(alleText(kind(it, 'UP'))), angaben: bieterangaben(d), ...(ref ? { bezug: ref } : {}) });
             imTitel.set(titel, [...(imTitel.get(titel) ?? []), kennung]);
             if (/^(yes|true|1)$/i.test(alleText(kind(it, 'MarkupIt')))) markiert.push(kennung);
           } else if (it.name === 'MarkupItem') {
@@ -256,7 +259,7 @@ export function gaebSchreiben(lv: { projekt: string; name: string; nummer: strin
     }
     if (istHinweis(x.art)) return `<Remark ID="${id()}"><Description><CompleteText><DetailTxt><Text>${p(x.langtext || x.kurztext)}</Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt>${p(x.kurztext)}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Remark>`;
     const ep = dp === '83' ? null : preis?.(x.oz) ?? null;
-    return `<Item ID="${pid.get(x.oz) ?? id()}" RNoPart="${xmlText(teil(x.oz, vorne))}">${x.art === 'bedarf' ? '<Provis>WithoutTotal</Provis>' : ''}${x.art === 'pauschal' ? '<LumpSumItem>Yes</LumpSumItem>' : ''}${x.art === 'alternativ' ? '<ALNGroupNo>1</ALNGroupNo><ALNSerNo>1</ALNSerNo>' : ''}`
+    return `<Item ID="${pid.get(x.oz) ?? id()}" RNoPart="${xmlText(teil(x.oz, vorne))}">${x.art === 'bedarf' ? '<Provis>WithoutTotal</Provis>' : ''}${x.art === 'pauschal' ? '<LumpSumItem>Yes</LumpSumItem>' : ''}${x.art === 'alternativ' ? '<ALNGroupNo>1</ALNGroupNo><ALNSerNo>1</ALNSerNo>' : ''}${x.bezugsZiel ? '<RefDescr>Ref</RefDescr>' : ''}${x.bezug && pid.has(x.bezug) ? `<RefDescr>Rep</RefDescr><RefRNo IDRef="${pid.get(x.bezug)}"/>` : ''}`
       + `<Qty>${x.menge ?? 0}</Qty><QU>${xmlText(gaebEinheit(x.einheit))}</QU>${ep != null ? `<UP>${ep.toFixed(2)}</UP>` : ''}`
       + `<Description><CompleteText><DetailTxt><Text>${x.langtext ? gaebText(x.langtext, dp === '83' ? [] : x.antworten) : p(x.kurztext)}</Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt>${p(x.kurztext)}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>`;
   };
@@ -281,11 +284,12 @@ export function lvAlsX86(lv: Werte, positionen: { id: string; werte: Werte }[], 
 }
 function lvAlsGaeb(lv: Werte, positionen: { id: string; werte: Werte }[], projekt: string, dp: '83' | '86', ep?: (q: { id: string; werte: Werte }) => number | null,
   angaben?: (q: { id: string; werte: Werte }) => string | undefined): { xml: string; name: string } {
-  const pos = nachOz(positionen);
+  const pos = nachOz(positionen), bez = bezuege(pos);
   const oz = new Map(pos.map((x) => [x.id, String(x.werte.oz ?? '')])), preis = new Map(pos.map((x) => [String(x.werte.oz ?? ''), ep?.(x) ?? null]));
   const posten = pos.map((x): Omit<GaebPosten, 'kennung'> => ({ oz: String(x.werte.oz ?? ''), art: (x.werte.art || 'normal') as GaebPosten['art'], kurztext: String(x.werte.kurztext ?? ''),
     langtext: String(x.werte.langtext ?? ''), menge: x.werte.menge == null ? null : Number(x.werte.menge), einheit: String(x.werte.einheit ?? ''), ep: null,
     ...(angaben ? { antworten: antwortenAus(String(x.werte.langtext ?? ''), angaben(x)) } : {}),
+    ...(bez.zu(x.id) ? { bezug: String(bez.zu(x.id)!.werte.oz ?? '') } : {}), ...(bez.istBezug(x.id) ? { bezugsZiel: true } : {}),
     ...(istZuschlag(x.werte.art) ? { zuschlagAuf: zuschlagAuf(x.werte).map((id) => oz.get(id) ?? '').filter(Boolean) } : {}) }));
   return { xml: gaebSchreiben({ projekt, name: String(lv.name ?? ''), nummer: String(lv.nummer ?? '') }, posten, dp, dp === '83' ? undefined : (o) => preis.get(o) ?? null),
     name: `${nummerUndName(lv) || 'LV'}.X${dp}` };

@@ -1327,6 +1327,26 @@ test('GAEB DA XML: schreiben und wieder lesen (X83 ohne, X84 mit Preisen)', asyn
   assert.equal(g.gaebLesen(antwort).posten[1]!.angaben, 'Fabrikat: Brillux; Typ: Caparol X');
 });
 
+test('LV: Bezugs- und Wiederholungsbeschreibung (GAEB 4.4.4) – Regeln, Kennzeichnung, GAEB hin und zurück', async () => {
+  const { bezuege } = await import('../src/kern/lvarten');
+  const g = await import('../src/module/ava/gaeb');
+  const P = (id: string, oz: string, w: Werte = {}) => ({ id, werte: { oz, art: 'normal', kurztext: id, menge: 1, einheit: 'm²', ...w } as Werte });
+  const pos = [P('t', '01', { art: 'titel' }), P('a', '01.0010', { langtext: 'Wand streichen, weiß' }), P('b', '01.0020', { bezug: 'a', langtext: 'Farbton hellgrau' }),
+    P('c', '01.0030', { bezug: 'b' }), P('d', '01.0040', { bezug: 'a', einheit: 'm' }), P('e', '01.0005', { bezug: 'a' }), P('f', '01.0050', { bezug: 'weg' })];
+  const sortiert = [...pos].sort((x, y) => String(x.werte.oz).localeCompare(String(y.werte.oz)));
+  const b = bezuege(sortiert);
+  assert.equal(b.kennzeichen('b'), 'Wiederholungsbeschreibung zu 01.0010, jedoch'); assert.equal(b.kennzeichen('a'), 'Bezugsbeschreibung'); assert.equal(b.kennzeichen('t'), '');
+  assert.match(b.hinweis('c'), /selbst eine Wiederholungsbeschreibung/); assert.match(b.hinweis('d'), /Einheit/); assert.match(b.hinweis('e'), /vor dieser Position/); assert.match(b.hinweis('f'), /nicht mehr/);
+  assert.equal(b.kennzeichen('c') + b.kennzeichen('d') + b.kennzeichen('e') + b.kennzeichen('f'), '', 'ungültiger Bezug: keine Kennzeichnung');
+  const x = g.lvAlsX83({ nummer: '034', name: 'Maler' }, pos, 'Haus A').xml;
+  assert.match(x, /<Item ID="(P_\d+)" RNoPart="0010"><RefDescr>Ref<\/RefDescr>/, 'Bezugsposition: RefDescr Ref');
+  const ziel = /<Item ID="(P_\d+)" RNoPart="0010">/.exec(x)![1];
+  assert.ok(x.includes(`RNoPart="0020"><RefDescr>Rep</RefDescr><RefRNo IDRef="${ziel}"/><Qty>`), 'Wiederholung: RefDescr Rep mit RefRNo auf die Bezugsposition, vor der Menge');
+  assert.equal((x.match(/<RefDescr>Rep/g) ?? []).length, 1, 'nur der gültige Bezug geht in die Datei');
+  const zurueck = g.gaebLesen(x).posten;
+  assert.equal(zurueck.find((q) => q.oz === '01.0020')!.bezug, zurueck.find((q) => q.oz === '01.0010')!.kennung, 'gelesen: Bezug zeigt auf die Kennung der Bezugsposition');
+});
+
 test('Ausschreibung: Rechenleiter einer Abschlagsrechnung (Nachlass, USt, Einbehalt, bisherige Zahlungen)', async () => {
   const r = await import('../src/module/ava/rechnung');
   const re = [{ id: 'a', werte: { datum: '2026-05-01', betrag: 10000, geprueft: 9000, einbehalt: 5 } }, { id: 'b', werte: { datum: '2026-06-01', betrag: 20000, einbehalt: 5 } }] as { id: string; werte: Record<string, string | number> }[];

@@ -89,6 +89,10 @@ const opts = await a.locator('[role="option"]').allInnerTexts();
 ok(opts.some((t) => /Wand 24/.test(t)) && !opts.some((t) => /Malerarbeiten|Anstrich|Spachtel/i.test(t)), `Bezug: nur dieses LV (${opts.length} zur Wahl)`);
 await a.keyboard.press('Escape'); await a.waitForTimeout(200);
 ok(await fenster.isVisible(), 'Esc schließt nur die offene Auswahl, nicht das Fenster');
+// Bezug wie GAEB (08.12.2026): Wiederholungsbeschreibung – die Karte sagt, was Ausdruck und GAEB daraus machen
+await feld('Bezug auf Position').locator('button, input').first().click(); await a.waitForTimeout(300);
+await a.locator('[role="option"]', { hasText: 'Wand 24' }).first().click(); await a.waitForTimeout(500);
+ok(await karte.getByText('Wiederholungsbeschreibung zu 01.0010, jedoch').count() === 1, 'Bezug gewählt: Hinweis „Wiederholungsbeschreibung zu 01.0010, jedoch“');
 await reiter('Allgemein');
 await karte.locator('textarea').first().click({ button: 'right' }); await a.waitForTimeout(200);
 ok(await a.getByRole('menuitem', { name: 'Bietertextergänzung einfügen …' }).count() === 1, 'Fenster: Kontextmenü am Langtext bietet die Bietertextergänzung (wie in der Zeile)');
@@ -131,6 +135,7 @@ fs.writeFileSync('/tmp/pruef/posweiteres.pdf', await r.body());
 const h = execFileSync('pdftotext', ['-layout', '/tmp/pruef/posweiteres.pdf', '-']).toString();
 execFileSync('pdfimages', ['-list', '/tmp/pruef/posweiteres.pdf']).toString().split('\n').length > 3 ? ok(true, 'Ausdruck: Bild der Position im PDF') : ok(false, 'Ausdruck: Bild der Position im PDF');
 ok(/Wand 24 \[S\]/.test(h) && /Position entfällt/.test(h) && /mit Gesamtpreis/.test(h), 'Ausdruck: [S], entfällt, mit Gesamtpreis');
+ok(/Bezugsbeschreibung/.test(h) && /Wiederholungsbeschreibung zu 01\.0010, jedoch/.test(h), 'Ausdruck: Bezugsbeschreibung und Wiederholungsbeschreibung gekennzeichnet');
 // Löschen an der Position (Wunsch 07.12.2026): × an der Kachel – liegt das Original im Projektordner, geht es dort in den Papierkorb
 await eig('Wand 24'); await reiter('Fotos & Dokumente');
 { const n0 = await karte.locator('.pos-bilder .dok-kachel').count();

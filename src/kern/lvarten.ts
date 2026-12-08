@@ -40,3 +40,36 @@ export function mengeVon<T extends E>(q: T, alle: ReadonlyMap<string, T>, menge:
   }
   return s / 100;
 }
+
+// ---------- Bezugs- und Wiederholungsbeschreibung (GAEB DA XML, Fachdokumentation 4.4.4) ----------
+// Eine Position mit „Bezug auf Position“ ist eine Wiederholungsbeschreibung: Ihr Langtext nennt nur, was gegenüber der Bezugsposition
+// anders ist. Die Kennzeichnungen „Bezugsbeschreibung“ und „Wiederholungsbeschreibung zu …, jedoch“ setzt das Programm (Druck, GAEB).
+// Regeln des GAEB: die Bezugsposition steht davor, ist selbst keine Wiederholung und hat dieselbe Einheit. Die eine Stelle dafür.
+export interface Bezuege {
+  /** gültige Bezugsposition einer Wiederholungsbeschreibung */
+  zu: (id: string) => E | undefined;
+  /** wird auf diese Position (gültig) Bezug genommen? */
+  istBezug: (id: string) => boolean;
+  /** Kennzeichnung über dem Langtext – leer, wenn die Position weder Bezug noch Wiederholung ist */
+  kennzeichen: (id: string) => string;
+  /** warum der eingetragene Bezug nicht gilt – leer, wenn alles passt */
+  hinweis: (id: string) => string;
+}
+/** positionen: in der Reihenfolge des LV (nachOz). */
+export function bezuege(positionen: E[]): Bezuege {
+  const stelle = new Map(positionen.map((p, i) => [p.id, i])), alle = nachKennung(positionen);
+  const zu = new Map<string, E>(), hinweis = new Map<string, string>(), ziele = new Set<string>();
+  for (const p of positionen) {
+    const b = String(p.werte.bezug ?? ''); if (!b || istText(p.werte.art)) continue;
+    const z = alle.get(b), oz = String(z?.werte.oz ?? '');
+    const eh = (y: E) => String(y.werte.einheit ?? '').trim().toLowerCase();
+    const warum = !z || istText(z.werte.art) ? 'Die Bezugsposition gibt es in diesem LV nicht mehr.'
+      : z.id === p.id ? 'Eine Position kann sich nicht auf sich selbst beziehen.'
+      : z.werte.bezug ? `Pos. ${oz} ist selbst eine Wiederholungsbeschreibung – Bezug nur auf eine vollständig beschriebene Position.`
+      : stelle.get(z.id)! > stelle.get(p.id)! ? `Die Bezugsposition ${oz} muss im LV vor dieser Position stehen.`
+      : eh(z) !== eh(p) && eh(z) && eh(p) ? `Die Einheit muss dieselbe sein wie bei der Bezugsposition ${oz} (${String(z.werte.einheit)}).` : '';
+    if (warum) hinweis.set(p.id, warum); else { zu.set(p.id, z!); ziele.add(z!.id); }
+  }
+  return { zu: (id) => zu.get(id), istBezug: (id) => ziele.has(id), hinweis: (id) => hinweis.get(id) ?? '',
+    kennzeichen: (id) => (zu.has(id) ? `Wiederholungsbeschreibung zu ${String(zu.get(id)!.werte.oz ?? '')}, jedoch` : ziele.has(id) ? 'Bezugsbeschreibung' : '') };
+}

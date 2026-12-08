@@ -49,6 +49,7 @@ export function avaRouten(app: FastifyInstance, e: { db: Db; register: Modulregi
       if (!lvDa) liste.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'gaeb', objekt: 'lv', art: 'anlegen', objektId: lvId, werte: { projekt: q.projekt!, name: d.name || 'LV aus GAEB', nummer: '', status: 'bearbeitung' } });
       await abgleichen('lv_position', d.posten.map((x, i) => ({ kennung: x.kennung, werte: () => ({ oz: x.oz, art: x.art, kurztext: x.kurztext, langtext: x.langtext, menge: x.menge, einheit: x.einheit, ep: x.ep, reihe: i + 1,
         // Zuschlag: die Positionen über ihre Kennung aus der Datei – nach dem ersten Durchgang kennt der Abgleich ihre Kennung hier
+        ...(x.bezug ? { bezug: abgleicherOrt.lv_position?.get(x.bezug) ?? null } : {}),
         ...(x.art === 'zuschlag' ? { zuschlag_auf: (x.zuschlagAuf ?? []).map((k) => abgleicherOrt.lv_position?.get(k)).filter(Boolean).join(',') || null } : {}) }) })),
         (k) => k !== '');
       hinweise.push(lvDa ? `Abgleich mit dem LV „${lvDa.name}“: Positionen aus der Datei ersetzen die früher eingelesenen; von Hand Geändertes bleibt.` : `Neues LV „${d.name || 'LV aus GAEB'}“.`);

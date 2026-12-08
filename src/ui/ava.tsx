@@ -37,7 +37,7 @@ import { positionZeigen } from './lvzeigen';
 import { zahlText } from './lvbearbeiten';
 import { DokumentListe, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { groesse } from './ordnerfenster';
-import { istText, istZuschlag, zuschlagAuf } from '../kern/lvarten';
+import { bezuege, istText, istZuschlag, zuschlagAuf } from '../kern/lvarten';
 import { LAEUFE, fragenText, laufText, offeneAntworten, sammelText, sammelWerte, textMerken, vorab, type Lauf } from '../module/ava/bieterversand';
 import { BieterTabelle, adresseVon, anredeVonAngebot, datum } from './bietertabelle';
 import { STUFEN, lvLage } from '../module/ava/lvlage';
@@ -194,6 +194,17 @@ export function LvDetailsUnten(p: { zeile: Zeile }): JSX.Element {
     <Show when={lvBefehle()}><div class="reihe"><button type="button" class="knopf klein" title="Alle Angaben der Position: Texte, Kostengruppen, Positionsart, Rechenweg der Menge, Fotos" onClick={() => lvBefehle()?.eigenschaften(p.zeile.id)}>Details bearbeiten …</button></div></Show>
     <Show when={!istText(p.zeile.werte.art)}><fieldset data-gruppe="Nachtrag"><legend>Nachtrag</legend><PositionSchalter pos={p.zeile} nur="nachtrag" /></fieldset></Show>
   </Show>;
+}
+
+/** Unter „Bezug auf Position“ (GAEB: Bezugs- und Wiederholungsbeschreibung): was Ausdruck und GAEB daraus machen – oder warum der Bezug nicht gilt. */
+export function BezugHinweis(p: { pos: Zeile }): JSX.Element {
+  // die Karte kann einen noch nicht gespeicherten Stand zeigen (Fenster „Eigenschaften“, OK speichert) – der zählt hier
+  const b = createMemo(() => bezuege(allePositionenVon(String(p.pos.werte.lv ?? '')).map((q) => (q.id === p.pos.id ? p.pos : q))));
+  return (<>
+    <Show when={b().hinweis(p.pos.id)}><p class="lvu-warn">{b().hinweis(p.pos.id)} Der Bezug steht so nicht im Ausdruck und nicht in der GAEB-Datei.</p></Show>
+    <Show when={b().zu(p.pos.id)}><p class="still-text klein-text">Im Ausdruck und in GAEB: „{b().kennzeichen(p.pos.id)}“ – der Langtext nennt nur, was anders ist.</p></Show>
+    <Show when={b().istBezug(p.pos.id)}><p class="still-text klein-text">Auf diese Position nehmen andere Bezug – sie steht als „Bezugsbeschreibung“ im Ausdruck und in GAEB.</p></Show>
+  </>);
 }
 
 /** Karte einer Zuschlagsposition (wie bisher Art Z): auf welche Positionen des LV der Satz gerechnet wird – zum Ankreuzen. */
