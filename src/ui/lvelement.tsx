@@ -5,13 +5,13 @@
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { abgleichen, quelleVon, skizzeFuer, standVon, type LvZeilePlan } from '../module/ava/lvplan';
-import { gattungVon, quelleLesen, type Gattung } from '../module/ava/tueren';
+import { gattungVon, quelleLesen, textRueckfluss, type Gattung } from '../module/ava/tueren';
 import { istText } from '../kern/lvarten';
 import { skizzeImg } from '../kern/druck';
 import { ausfuehren, ausfuehrenMehrere, nachEigenemSchritt, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { karteOeffnen } from './unterbau/kartendialog';
-import { direktPlan, direktSchluessel, tuerQuelle } from './lvquelle';
+import { direktPlan, direktSchluessel, tuerPlan, tuerQuelle } from './lvquelle';
 import { ersteListe, gewaehlteListe, neueZeileVorgabe, tuerenVon } from './tuerliste';
 
 /** Woher die Position kommt: Fenster oder Tür – oder nichts davon. Billig (nur der Schlüssel), für das Kennzeichen in jeder Zeile des LV. */
@@ -68,6 +68,30 @@ nachEigenemSchritt.add(({ wieder }) => {
     return abgleichen([{ ...z, schluessel: String(p.werte.quelle) }], [p], quelleVon(p)).aendern.map((a) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: a.id, werte: { ...a.werte, ...neu } }));
   });
   if (befehle.length) queueMicrotask(() => ausfuehrenMehrere(befehle, 'Position folgt dem Element'));
+});
+
+// Rückfluss (Wunsch 09.12.2026): Wer im LV im Text einer Fenster- oder Türposition eine Merkmalszeile ändert („Einbruchhemmung: RC3“,
+// „Seitenteil: rechts, verglast, Breite 900 mm“), ändert das Element – in Liste, Bauer und Ansicht. Steht die Position für mehrere
+// Elemente, gilt es für alle. Der Text der Position bleibt, wie er getippt wurde (auch freie Zeilen); ihr Stand zeigt danach auf den
+// neuen Plan, damit das Abgleichen ihn nicht wieder überschreibt.
+nachEigenemSchritt.add(({ wieder }) => {
+  for (const v of wieder) {
+    if (v.objekt !== 'lv_position' || v.art !== 'aendern' || typeof v.werte?.langtext !== 'string') continue;
+    const p = sicht.lv_position?.[v.objektId]; if (!p || p.geloescht || !darf('tuer', 'schreiben')) continue;
+    const e = elementeVon(p), erstes = e?.ids[0] ? sicht.tuer?.[e.ids[0]] : undefined; if (!e?.plan || !erstes) continue;
+    const w = textRueckfluss(e.plan.langtext, String(p.werte.langtext ?? ''), erstes.werte); if (!w) continue;
+    queueMicrotask(() => {
+      const ersatz = new Map(e.ids.map((id) => [id, { ...sicht.tuer![id]!.werte, ...w }]));
+      const direkt = direktElement(p), liste = sicht.tuerliste?.[String(erstes.werte.liste ?? '')];
+      const z = direkt ? direktPlan({ id: direkt.id, werte: ersatz.get(direkt.id)! }, gattungVon(ersatz.get(direkt.id)!))
+        : liste ? tuerPlan(liste, e.g, ersatz).find((x) => x.art === 'normal' && x.herkunft.includes(e.ids[0]!) && !x.schluessel.includes('|zub|')) : undefined;
+      // derselbe Schlüssel schon an einer anderen Position dieses LV (die Ausführung gibt es dort schon): den Schlüssel lassen, das Abgleichen führt zusammen
+      const frei = z && !Object.values(sicht.lv_position ?? {}).some((q) => q.id !== p.id && !q.geloescht && q.werte.lv === p.werte.lv && q.werte.quelle === z.schluessel);
+      ausfuehrenMehrere([...e.ids.map((id) => ({ objekt: 'tuer', art: 'aendern' as const, objektId: id, werte: w })),
+        ...(z ? [{ objekt: 'lv_position', art: 'aendern' as const, objektId: p.id, werte: { ...(frei ? { quelle: z.schluessel } : {}), quelle_stand: standVon(z), skizze: skizzeFuer(z, p.werte) || null } }] : [])],
+      `${e.g === 'fenster' ? 'Fenster' : 'Tür'} ${e.ids.map(nr).join(', ')}: aus dem LV-Text geändert`);
+    });
+  }
 });
 
 /** Unter „Fotos & Dokumente“ der Position: Ansicht, Elemente, Bearbeiten. */

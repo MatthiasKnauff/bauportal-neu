@@ -67,6 +67,16 @@ await eig.getByLabel('Ansicht im LV zeigen').uncheck(); await a.waitForTimeout(5
   S2 = await snap(); p2 = S2.lv_position.find((x) => x.id === frei);
   ok(/Haustür/.test(p2.werte.langtext) && /14351/.test(p2.werte.langtext), 'im Türbauer auf Haustür: der Text der Position folgt');
   await a.locator('.schwebefenster').getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
+  // Rückfluss (09.12.2026): im LV-Text die Maße ändern – die Tür in der Liste bekommt sie, der getippte Text (auch eine freie Zeile) bleibt
+  { await z.locator('.lvt-text').first().dblclick(); await a.waitForTimeout(700);
+    await a.locator('.schwebefenster').getByRole('tab', { name: 'Allgemein' }).click(); await a.waitForTimeout(300);
+    const ta = a.locator('.schwebefenster textarea').first(), alt = await ta.inputValue();
+    await ta.fill(alt.replace(/Maße \(bxh\): [^\n]+/, 'Maße (bxh): 1,1x2,13') + '\nBauseits: Vordach'); await ta.press('Tab'); await a.waitForTimeout(300);
+    await a.waitForTimeout(900); await a.locator('.schwebefenster').getByRole('button', { name: 'Schließen', exact: true }).click(); await a.waitForTimeout(500);
+    const S4 = await snap(), p4 = S4.lv_position.find((x) => x.id === frei), t4 = S4.tuer.find((x) => x.id === p4.werte.quelle.split('#')[0]);
+    ok(Number(t4.werte.b) === 1100, 'Rückfluss: Breite aus dem LV-Text steht an der Tür (' + t4.werte.b + ')');
+    ok(/Bauseits: Vordach/.test(p4.werte.langtext) && /1,1x2,13/.test(p4.werte.langtext), 'der getippte Text bleibt – auch die freie Zeile');
+    ok(/>1100</.test(p4.werte.skizze), 'die Ansicht der Position zeigt das neue Maß'); }
   // die Liste nimmt das Element nicht noch einmal ins LV
   await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(500);
   const ab = menue.getByRole('button', { name: /abgleichen/ }); if (await ab.count()) { await ab.click(); await a.waitForTimeout(700); }

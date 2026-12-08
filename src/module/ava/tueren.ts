@@ -6,7 +6,7 @@
 import type { Werte } from '../../kern/modell';
 import { abdruck, type LvZeilePlan } from './lvplan';
 import { alsSvg, aufbauSchluessel, aufbauText, aufbauVon, inMm } from './fensterbau';
-import { ZUBEHOER_ALLE, ZUBEHOER_TEXT, bauerVon, normText, normmass, tuerSvg, tuerbauVon, tuerbauZeilen, zubehoerVon } from './tuerbau';
+import { ZUBEHOER_ALLE, ZUBEHOER_TEXT, bauerVon, normText, normmass, tuerSvg, tuerbauAusZeilen, tuerbauText, tuerbauVon, tuerbauZeilen, zubehoerVon } from './tuerbau';
 import { zubehoerDerListe, zubehoerPositionen, zubehoerVorbemerkung, type Gebaeudedaten, type ZubehoerArt } from './fensterzubehoer';
 
 type E = { id: string; werte: Werte };
@@ -113,6 +113,25 @@ function positionsText(liste: E[], gemeinsam: Werte, gruppe: string): string {
   for (const a of AUSSTATTUNG) if (hat.has(a.wert) && !(JA_NEIN[gruppe] ?? []).includes(a.wert) && !ausstattung(gemeinsam).has(a.wert) && !istZubehoer(w, a.wert)) z.push(a.titel);
   z.push(...[...new Set(liste.map((x) => t(x.werte, 'bem')).filter(Boolean))].sort());
   return z.join('\n');
+}
+
+/** Zeilen „Merkmal: Wert“ eines Positionstexts (das erste „: “ trennt). */
+const merkmaleAus = (text: string): Map<string, string> => new Map(text.split('\n').flatMap((z) => { const i = z.indexOf(': '); return i > 0 ? [[z.slice(0, i).trim(), z.slice(i + 2).trim()] as [string, string]] : []; }));
+/** Rückfluss aus dem LV (Wunsch 09.12.2026): Wer im Text einer Fenster- oder Türposition eine Merkmalszeile ändert, ändert das Element.
+ *  alt: der Text, wie ihn die Liste erzeugt; neu: der Text der Position. Gibt die Werte, die am Element zu ändern sind – nur für Zeilen,
+ *  die sich geändert haben und zu einem Feld der Liste oder des Türbaus gehören; freier Text bleibt eine Sache der Position. */
+export function textRueckfluss(alt: string, neu: string, werte: Werte): Werte | null {
+  const a = merkmaleAus(alt), n = merkmaleAus(neu), w: Werte = {};
+  for (const [k, titel] of MERKMALE) {
+    if ((a.get(titel) ?? '') === (n.get(titel) ?? '')) continue;
+    const v = n.get(titel) ?? '';
+    w[k] = !v ? null : k === 'din' ? (/^(DIN\s*)?L/i.test(v) ? 'DIN L' : /^(DIN\s*)?R/i.test(v) ? 'DIN R' : v) : v;
+  }
+  const mA = a.get('Maße (bxh)') ?? '', mN = n.get('Maße (bxh)') ?? '';
+  if (mA !== mN) { const m = /^\s*([\d.,]+)\s*[x×]\s*([\d.,]+)/.exec(mN); const zahl = (x: string) => { const q = Number(x.replace(/\./g, '').replace(',', '.')); return q > 20 ? q : Math.round(q * 1000); };   // wie eingetragen: m oder mm
+    if (m) { if (zahl(m[1]!) !== inMm(werte.b)) w.b = zahl(m[1]!); if (zahl(m[2]!) !== inMm(werte.h)) w.h = zahl(m[2]!); } }
+  if (!istFensterArt(w.art ?? werte.art)) { const bau = tuerbauAusZeilen(a, n, tuerbauVon(werte)); if (bau) w.tuerbau = tuerbauText(bau); }
+  return Object.keys(w).length ? w : null;
 }
 
 /** Türen → Zeilen fürs LV, je Gruppe: Titel, Systembeschreibung (Hinweistext), Positionen „… gemäß vorangegangener Systembeschreibung“. */

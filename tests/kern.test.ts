@@ -1372,6 +1372,24 @@ test('LV-Ausdruck: Ansichten der Fenster und Türen – wie an der Position, all
   assert.deepEqual([skizzeFuer(z, {}), skizzeFuer(z, { skizze_mass: 'nein' }), skizzeFuer({ ...z, massVorgabe: false }, {}), skizzeFuer({ ...z, massVorgabe: false }, { skizze_mass: 'ja' })], ['mit', 'ohne', 'ohne', 'mit']);
 });
 
+test('Fenster- & Türliste: Rückfluss aus dem LV-Text – geänderte Merkmalszeilen ändern das Element, freier Text nicht', async () => {
+  const t = await import('../src/module/ava/tueren');
+  const tb = await import('../src/module/ava/tuerbau');
+  const w: Werte = { nr: 'T01', art: 'Haustür', b: 2100, h: 2500, din: 'DIN L', rc: 'RC2', zarge: 'Alu-Rahmen', tuerbau: JSON.stringify({ seitenteil: 'rechts', stB: 800, oberlicht: true }) };
+  const alt = t.tuerenInsLv([{ id: 'a', werte: w }], 'L#tuer', { lang: true }).find((x) => x.art === 'normal')!.langtext;
+  assert.match(alt, /Einbruchhemmung: RC2/); assert.match(alt, /Seitenteil: rechts, verglast, Breite 800 mm/);
+  assert.equal(t.textRueckfluss(alt, alt, w), null, 'unverändert: nichts');
+  assert.equal(t.textRueckfluss(alt, `${alt}\nBauseits: Anschluss an die Klingelanlage`, w), null, 'freie Zeile: bleibt Sache der Position');
+  const neu = alt.replace('Einbruchhemmung: RC2', 'Einbruchhemmung: RC3').replace('Breite 800 mm', 'Breite 950 mm').replace('Seitenteil: rechts, verglast', 'Seitenteil: links, geschlossen mit Paneel').replace(/Öffnungsrichtung: L/, 'Öffnungsrichtung: R').replace(/Maße \(bxh\): [^\n]+/, 'Maße (bxh): 2,2x2,5');
+  const r = t.textRueckfluss(alt, neu, w)!;
+  assert.equal(r.rc, 'RC3'); assert.equal(r.din, 'DIN R'); assert.equal(r.b, 2200); assert.equal('h' in r, false, 'gleiche Höhe: bleibt');
+  assert.deepEqual(tb.tuerbauVon({ ...w, ...r }), { oberlicht: true, seitenteil: 'links', stB: 950, stf: 'paneel' });
+  // die Runde schließt sich: der Text aus dem geänderten Element nennt die neuen Werte
+  const danach = t.tuerenInsLv([{ id: 'a', werte: { ...w, ...r } }], 'L#tuer', { lang: true }).find((x) => x.art === 'normal')!.langtext;
+  assert.match(danach, /Einbruchhemmung: RC3/); assert.match(danach, /Seitenteil: links, geschlossen mit wärmegedämmtem Paneel, Breite 950 mm/); assert.equal(t.textRueckfluss(danach, danach, { ...w, ...r }), null);
+  assert.equal(t.textRueckfluss(alt, alt.replace(/\nZarge: [^\n]+/, ''), w)!.zarge, null, 'Zeile gelöscht: Feld leer');
+});
+
 test('LV: Bezugs- und Wiederholungsbeschreibung (GAEB 4.4.4) – Regeln, Kennzeichnung, GAEB hin und zurück', async () => {
   const { bezuege } = await import('../src/kern/lvarten');
   const g = await import('../src/module/ava/gaeb');

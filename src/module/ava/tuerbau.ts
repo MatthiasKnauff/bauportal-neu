@@ -183,6 +183,27 @@ export function tuerbauZeilen(werte: Werte): string[] {
   if (bauerVon(werte.art) === 'aussen') z.push('Außentür nach DIN EN 14351-1 mit CE-Kennzeichnung; Schlagregendichtheit, Luftdurchlässigkeit und Windlast nach Lage des Gebäudes mit Prüfzeugnis');
   return z;
 }
+/** Rückweg zu tuerbauZeilen (09.12.2026): Zeilen „Merkmal: Wert“, die im LV geändert wurden, zurück in den Türbau. alt/neu: Merkmal → Wert
+ *  aus dem erzeugten und dem geänderten Text. Gibt den geänderten Türbau – oder null, wenn keine seiner Zeilen anders ist. */
+export function tuerbauAusZeilen(alt: Map<string, string>, neu: Map<string, string>, vorher: Tuerbau): Tuerbau | null {
+  const x: Tuerbau = { ...vorher }; let anders = false;
+  const geaendert = (k: string) => (alt.get(k) ?? '') !== (neu.get(k) ?? '');
+  const wert = (liste: Wahl[], text: string) => liste.find((o) => (o.titel ?? o.wert).toLowerCase() === text.trim().toLowerCase())?.wert;
+  const zahl = (text: string, vor: RegExp) => { const m = vor.exec(text); return m ? Math.round(Number(m[1]!.replace(/\./g, '').replace(',', '.'))) || undefined : undefined; };
+  if (geaendert('Kante')) { anders = true; x.kante = /stumpf/i.test(neu.get('Kante') ?? '') ? 'stumpf' : undefined; }
+  if (geaendert('Modell')) { const v = wert(MODELLE, neu.get('Modell') ?? ''); if (v !== undefined || !neu.has('Modell')) { anders = true; x.modell = v || undefined; } }
+  if (geaendert('Lichtausschnitt')) { const v = wert(LICHTAUSSCHNITTE, neu.get('Lichtausschnitt') ?? ''); if (v !== undefined || !neu.has('Lichtausschnitt')) { anders = true; x.la = v || undefined; } }
+  if (geaendert('Seitenteil')) {
+    const tx = neu.get('Seitenteil'); anders = true;
+    if (!tx) { x.seitenteil = undefined; x.stB = undefined; x.stf = undefined; if (x.brief === 'st') { x.brief = undefined; x.bk = undefined; } }
+    else { const seite = /beid/i.test(tx) ? 'beide' : /links/i.test(tx) ? 'links' : /rechts/i.test(tx) ? 'rechts' : x.seitenteil; if (seite) x.seitenteil = seite;
+      x.stf = /paneel|geschlossen/i.test(tx) ? 'paneel' : undefined; const b = zahl(tx, /Breite\s+(?:je\s+)?([\d.,]+)\s*mm/i); if (b) x.stB = b; }
+  }
+  if (geaendert('Oberlicht')) { const tx = neu.get('Oberlicht'); anders = true; if (!tx) { x.oberlicht = undefined; x.olH = undefined; } else { x.oberlicht = true; const h = zahl(tx, /Höhe\s+([\d.,]+)\s*mm/i); if (h) x.olH = h; } }
+  if (geaendert('Briefkastenanlage im Seitenteil')) { const n = zahl(neu.get('Briefkastenanlage im Seitenteil') ?? '', /mit\s+(\d+)\s+Brief/i); if (n) { anders = true; x.bk = n; } }
+  if (geaendert('Wärmeschutz')) { const m = /Ud\s*≤\s*([\d.,]+)/.exec(neu.get('Wärmeschutz') ?? ''); anders = true; x.ud = m ? m[1]!.replace('.', ',') : undefined; }
+  return anders ? x : null;
+}
 /** Zubehör einer Tür (angehakt und für ihren Bauer als eigene Position vorgesehen). */
 export function zubehoerVon(werte: Werte): string[] {
   const b = bauerVon(werte.art); if (!b) return [];
