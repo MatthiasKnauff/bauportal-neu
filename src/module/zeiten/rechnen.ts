@@ -41,7 +41,7 @@ export interface Tag { tag: string; kommen: string; gehen: string; pause: number
 /** Pausen eines Tages als Zeiträume (Minuten) aus dem Feld „pausen“ – null: keine gesetzt (dann gilt die Vorgabe). */
 export function pausenLesen(t: unknown): [number, number][] | null {
   if (t == null || t === '') return null;
-  try { const v = JSON.parse(String(t)) as unknown; return Array.isArray(v) ? (v as unknown[]).filter((x): x is [number, number] => Array.isArray(x) && x.length === 2 && Number.isFinite(x[0]) && Number.isFinite(x[1]) && (x[1] as number) > (x[0] as number)).slice(0, 6).sort((a, b) => a[0] - b[0]) : null; } catch { return null; }
+  const v = jsonAus<unknown>(t, null); return Array.isArray(v) ? (v as unknown[]).filter((x): x is [number, number] => Array.isArray(x) && x.length === 2 && Number.isFinite(x[0]) && Number.isFinite(x[1]) && (x[1] as number) > (x[0] as number)).slice(0, 6).sort((a, b) => a[0] - b[0]) : null;
 }
 export interface Eintrag { id?: string; von: string; bis: string; projekt: string; art: string; notiz: string; quelle: string }
 

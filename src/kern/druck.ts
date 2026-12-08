@@ -9,7 +9,7 @@ import type { Feld, ObjektModell, Wert, Werte } from './modell';
 import { nachOz } from './oz';
 import { skizzenEinsetzen, type Angeheftet, type BildAdresse } from './skizze';
 import { istHinweis, istZuschlag, mengeVon, merktext, nachKennung, zaehltZurSumme, zuschlagAuf } from './lvarten';
-import { geld, mitProjektnummer } from './werttext';
+import { geld, mitProjektnummer, jsonAus } from './werttext';
 import { htmlText as sicher } from './xml';
 import { KARTE_CSS, karteHtml, kartenMass, angabenAn, legendeWo, type KartenDruck } from './kartendruck';
 
@@ -181,8 +181,8 @@ export interface Layout { id: string; name: string; grundlage: string; felder: L
 export const LAYOUT = 'layout:';
 /** Ein gespeichertes Layout (Werte des Eintrags „drucklayout“) – Unlesbares fällt weg. */
 export function layoutAus(id: string, w: Werte): Layout {
-  let felder: Layoutfeld[] = [];
-  try { const f = JSON.parse(String(w.felder ?? '[]')); if (Array.isArray(f)) felder = f.filter((x) => x && typeof x.id === 'string' && ['text', 'logo', 'linie'].includes(x.art) && [x.x, x.y, x.w, x.h].every((n) => typeof n === 'number' && Number.isFinite(n))); } catch { /* leer */ }
+  const f = jsonAus<unknown>(w.felder, []);
+  const felder: Layoutfeld[] = Array.isArray(f) ? f.filter((x) => x && typeof x.id === 'string' && ['text', 'logo', 'linie'].includes(x.art) && [x.x, x.y, x.w, x.h].every((n) => typeof n === 'number' && Number.isFinite(n))) : [];
   const oben = Number(w.inhalt_oben), folge = Number(w.folge_oben);
   return { id, name: String(w.name ?? ''), grundlage: String(w.grundlage ?? ''), felder, inhaltOben: Number.isFinite(oben) && oben > 0 ? oben : undefined,
     folgeOben: Number.isFinite(folge) && folge > 0 ? folge : undefined,

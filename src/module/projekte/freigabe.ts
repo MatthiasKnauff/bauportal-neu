@@ -2,6 +2,7 @@
 // gleich. Bauzeitenplan wie bisher: Fortschritt an/aus, Meilensteine an/aus, nur bestimmte Gewerke (08.12.2026: mehrere).
 import type { Werte } from '../../kern/modell';
 import type { Plan } from '../bauzeitenplan/plan';
+import { jsonAus } from '../../kern/werttext';
 
 /** Was zu sehen ist (Bauzeitenplan): ab Werk mit Fortschritt und Meilensteinen, alle Gewerke. */
 export interface Freigabeoptionen { fortschritt: boolean; meilensteine: boolean; /** nur diese Gewerke – leer: alle */ gewerke: string[] }
@@ -11,8 +12,7 @@ export const OPTIONEN_AB_WERK: Freigabeoptionen = { fortschritt: true, meilenste
 export interface Planquelle { vorgaenge: { id: string; werte: Werte }[]; links: { id: string; werte: Werte }[]; zeitplan: Werte; frei: { id: string; werte: Werte }[] }
 
 export function freigabeOptionen(f: Werte): Freigabeoptionen {
-  let o: Partial<Freigabeoptionen> & { gewerk?: unknown } = {};   // gewerk: Freigaben bis 08.12.2026 kannten nur ein Gewerk
-  try { o = JSON.parse(String(f.optionen || '{}')) as typeof o; } catch { /* ab Werk */ }
+  const o = jsonAus<Partial<Freigabeoptionen> & { gewerk?: unknown }>(f.optionen, {});   // gewerk: Freigaben bis 08.12.2026 kannten nur ein Gewerk
   return { fortschritt: o.fortschritt !== false, meilensteine: o.meilensteine !== false, 
     gewerke: Array.isArray(o.gewerke) ? o.gewerke.filter((g): g is string => typeof g === 'string' && !!g) : typeof o.gewerk === 'string' && o.gewerk ? [o.gewerk] : [] };
 }

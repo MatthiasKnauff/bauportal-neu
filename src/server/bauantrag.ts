@@ -25,7 +25,7 @@ import { ausfertigungen } from '../module/bauantrag/anschreiben';
 
 import { BAUANTRAG_EINSTELLUNG_ID } from '../module/bauantrag/beipackzettel';
 import { dateiGroessePruefen } from './dokument';
-import { nummerUndName } from '../kern/werttext';
+import { nummerUndName, jsonAus } from '../kern/werttext';
 
 const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'vordrucke');
 const datei = (sha: string) => path.join(ordner(), `${sha}.pdf`);
@@ -37,8 +37,7 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
     if (!KENNUNG.test(id)) throw new Ablehnung('Diesen Vordruck gibt es nicht');
     const r = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select datei, seiten from o_vordruck where id = $1 and not geloescht', [id])).rows[0] as { datei?: string; seiten?: string } | undefined);
     if (!r?.datei || !SHA.test(r.datei) || !existsSync(datei(r.datei))) throw new Ablehnung('Diesen Vordruck gibt es nicht');
-    let seiten: [number, number][] = [];
-    try { seiten = JSON.parse(r.seiten ?? '[]') as [number, number][]; } catch { /* ältere Einträge ohne Seitengrößen: A4 */ }
+    const seiten = jsonAus<[number, number][]>(r.seiten, []);   // ältere Einträge ohne Seitengrößen: A4
     return { pdf: readFileSync(datei(r.datei)), seiten };
   };
   const lies = async (req: FastifyRequest) => (await vordruckLesen(req, (req.params as { id: string }).id)).pdf;

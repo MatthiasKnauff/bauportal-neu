@@ -39,7 +39,7 @@ export function paketReihe(stuecke: Stueck[], gespeichert: string[]): string[] {
 /** Titel der Trennblätter: gespeichert („“ = Standard) – immer fünf. */
 export const trennTitel = (gespeichert: string[], nr: number) => (gespeichert[nr - 1] ?? '').trim() || TRENNBLAETTER[nr - 1]!;
 export const trennListe = (roh: unknown): string[] => { const x = jsonAus<unknown>(roh, []); return Array.isArray(x) ? x.map((t) => (typeof t === 'string' ? t : '')).slice(0, 5) : []; };
-export const schluesselListe = (roh: unknown): string[] => { try { const x = JSON.parse(String(roh ?? '[]')) as unknown; return Array.isArray(x) ? x.filter((t): t is string => typeof t === 'string').slice(0, 300) : []; } catch { return []; } };
+export const schluesselListe = (roh: unknown): string[] => { const x = jsonAus<unknown>(roh, []); return Array.isArray(x) ? x.filter((t): t is string => typeof t === 'string').slice(0, 300) : []; };
 
 /** Was wirklich ins Paket kommt: die eingeschalteten Stücke in Reihenfolge, Trennblätter nur mit mindestens einem Stück dahinter
  *  (durchgezählt 1, 2, 3 … wie sie im Paket stehen). */

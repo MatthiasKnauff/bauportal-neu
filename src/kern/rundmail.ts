@@ -7,6 +7,7 @@
 
 import { xmlText as esc } from './xml';
 import { istKennung } from './modell';
+import { jsonAus } from './werttext';
 
 export interface Meldung {
   k: string;                         // Kennung in der Mail
@@ -28,8 +29,7 @@ const t = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
 
 /** Die Meldungen aus dem gespeicherten Feld (JSON) – geprüft und gekürzt; Unbrauchbares fällt weg. */
 export function meldungenLesen(roh: unknown): Meldung[] {
-  let l: unknown;
-  try { l = typeof roh === 'string' ? (roh ? JSON.parse(roh) : []) : roh; } catch { return []; }
+  const l = jsonAus<unknown>(roh, []);
   if (!Array.isArray(l)) return [];
   return l.slice(0, HOECHSTENS).filter((m): m is Record<string, unknown> => !!m && typeof m === 'object').map((m): Meldung => ({
     k: t(m.k, 40) || Math.random().toString(36).slice(2, 12), quelle: m.quelle === 'neu' ? 'neu' : 'frei', nid: t(m.nid, 80),
