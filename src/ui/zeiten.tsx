@@ -24,6 +24,7 @@ import { feldAendern } from './baukasten/detailkarte';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektId, projektName } from './projekt';
 import { appOeffnen } from './sprung';
+import { druckOeffnen } from './druck';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { holen, merken, vergessen } from './unterbau/speicher';
 import { Ablage, Ausschnitt, Zeitstrahl, bereichVon, type StrahlMehrere, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
@@ -515,7 +516,8 @@ function Monat(_: Mitte) {
               <td>{abwName[String(a.werte.art)]} {kurzTag(String(a.werte.von))}{a.werte.bis !== a.werte.von ? `–${kurzTag(String(a.werte.bis))}` : ''}
                 <div class="still-text klein-text">{statusText(a)}{a.werte.antwort ? ` · ${String(a.werte.antwort)}` : ''}</div></td>
               <td class="z"><Show when={(a.werte.status === 'offen' || (a.werte.status === 'genehmigt' && String(a.werte.von) > heuteIso())) && !a.werte.rueckzug}>
-                <button type="button" class="knopf klein" onClick={() => zurueckziehen(a)}>{a.werte.status === 'offen' ? 'Zurückziehen' : 'Zurückziehen erbitten'}</button></Show></td>
+                <button type="button" class="knopf klein" onClick={() => zurueckziehen(a)}>{a.werte.status === 'offen' ? 'Zurückziehen' : 'Zurückziehen erbitten'}</button></Show>
+                <button type="button" class="knopf klein still" title="Urlaubsantrag als PDF – drucken, senden, ablegen" onClick={() => druckOeffnen('zeiten.antrag', a.id)}>PDF …</button></td>
             </tr>}</For></tbody></table></Show>
         </section>
       </div>

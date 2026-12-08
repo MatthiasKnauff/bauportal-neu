@@ -3863,3 +3863,17 @@ test('Türbauer: Normmaß nach DIN 18101 aus dem Rohbaumaß, zwei Bauer, Zubehö
   assert.equal(blaetter(b.tuerSvg({ art: 'Innentür', flg: '2-flg.', b: 1760, h: 2130 })), 2);
   assert.ok(!b.tuerSvg({ art: 'Schiebetür', flg: 'Schiebetür', b: 885, h: 2130 }).includes('fill="#666"'), 'Schiebetür ohne Bänder');
 });
+
+test('Druckwerk: Urlaubsantrag – Angaben, Entscheidung, Unterschriften; druckt die Person selbst', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { mit, gast } = await leute(db);
+    const als = (w: Absender, rolle: string) => ({ ...w, anmeldename: w.name, rolle: rolleId(rolle), admin: rolle === 'admin' });
+    const a = randomUUID();
+    await tun(db, mit, { objekt: 'zeit_antrag', art: 'anlegen', objektId: a, werte: { benutzer: mit.id, von: '2026-12-21', bis: '2026-12-31', art: 'urlaub', tage: 6, vertretung: 'leitung', status: 'offen' } });
+    const s = await seiteBauen(db, register, als(mit, 'mitarbeiter'), 'zeiten.antrag', a);
+    for (const t of ['>Urlaubsantrag</h1>', '<dd>Urlaub</dd>', '21.12.2026', '31.12.2026', '<dd>6</dd>', '<dd>beantragt</dd>', 'Antragsteller:in', 'Vorgesetzte:r']) assert.ok(s.html.includes(t), t);
+    assert.ok(s.name.startsWith('Urlaubsantrag mit'), s.name);
+    await assert.rejects(seiteBauen(db, register, als(gast, 'gast'), 'zeiten.antrag', a), Ablehnung, 'fremder Antrag: kein Ausdruck');
+  } finally { await weg(); }
+});

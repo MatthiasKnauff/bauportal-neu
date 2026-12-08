@@ -134,6 +134,17 @@ export const zeiten: Beipackzettel = {
   braucht: ['projekte', 'verwaltung'],
   handy: 'eigen',
   objekte: [zeitTag, zeitEintrag, zeitAntrag, zeitPerson, zeitEinstellung, vorortEinstellung, vorortBesuch, zeitLauf],
+  // Urlaubsantrag als PDF (Wunsch 08.12.2026): Angaben, Stand der Entscheidung, Unterschriften – für die Personalakte oder zum Vorlegen auf Papier
+  ausdrucke: [{
+    id: 'zeiten.antrag', titel: 'Urlaubsantrag', objekt: 'zeit_antrag', dateiname: 'Urlaubsantrag {benutzer} {von}', fuss: '{buero} · Urlaubsantrag {benutzer}',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Urlaubsantrag', unter: '{benutzer} · {heute}' },
+      { id: 'angaben', art: 'felder', felder: ['art', 'von', 'bis', 'tage', 'vertretung', 'notiz'], einspaltig: true, titel: 'Antrag' },
+      { id: 'entscheidung', art: 'felder', felder: ['status', 'entschieden_von', 'entschieden', 'antwort'], einspaltig: true, titel: 'Entscheidung' },
+      { id: 'unterschrift', art: 'unterschriften', parteien: ['Antragsteller:in', 'Vorgesetzte:r'] },
+    ],
+  }],
   ansichten: [
     { id: 'tag', titel: 'Mein Tag', abschnitt: 'Zeiten', zeichen: 'uhr', objekt: 'zeit_eintrag',
       hilfe: 'Kommen, Gehen und Pause des Tages und die Zeiten je Projekt und Tätigkeit (Leistungsphase).\n\nZeiten eintippen wie „8“, „830“ oder „8:30“ – sie werden auf den Takt des Büros gerundet; überschneiden sie sich, behält die zuletzt geänderte ihre Zeit. Ohne Kommen und Gehen gelten die erste und letzte Zeit, ohne Pause die Lücken ab 15 Minuten, mindestens die gesetzliche Pause (über 6 Stunden 30, über 9 Stunden 45 Minuten).\n\nGezählt wird erst, was bestätigt ist. „Bestätigen“ hält den Tag fest; „Noch einmal bearbeiten“ öffnet ihn wieder.' },
