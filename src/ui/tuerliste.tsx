@@ -23,7 +23,7 @@ import { holen, merken } from './unterbau/speicher';
 
 const listenVon = (projekt: string) => lebende('tuerliste').filter((z) => z.werte.projekt === projekt).sort((a, b) => String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
 /** Einträge einer Liste – mit Gattung nur die Fenster bzw. nur die Türen (Fensterliste und Türliste getrennt, Entscheidung 07.12.2026). */
-const tuerenVon = (liste: string, g?: Gattung) => lebende('tuer').filter((z) => z.werte.liste === liste && (!g || gattungVon(z.werte) === g));
+export const tuerenVon = (liste: string, g?: Gattung) => lebende('tuer').filter((z) => z.werte.liste === liste && (!g || gattungVon(z.werte) === g));
 /** Fenster- bzw. Türliste: Name der Gattung für Texte */
 const NAME: Record<Gattung, { liste: string; eintraege: string; lv: string }> = { fenster: { liste: 'Fensterliste', eintraege: 'Fenster', lv: 'Fenster' }, tuer: { liste: 'Türliste', eintraege: 'Türen', lv: 'Türen' } };
 /** LVs, in denen schon Zeilen aus den Fenstern bzw. Türen dieser Liste stehen. */

@@ -51,5 +51,27 @@ await eig.getByLabel('Ansicht im LV zeigen').uncheck(); await a.waitForTimeout(5
   await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(400);
   const ab = menue.getByRole('button', { name: /abgleichen/ }); if (await ab.count()) { await ab.click(); await a.waitForTimeout(600); }
   const nach = (await pos()).find((p) => p.id === ohne[0].id); ok(nach.werte.ohne_skizze === true && !!nach.werte.skizze, 'nach dem Abgleichen: bleibt „nicht im LV“, die Ansicht selbst folgt weiter der Liste'); }
+// Knopf „Tür …“ an einer freien Position (Wunsch 08.12.2026): Element entsteht in der Türliste, hängt direkt an der Position, der Türbauer geht auf – Text und Ansicht folgen
+{ const S = await snap(), lvId = (await pos())[0].werte.lv, lv = S.lv.find((x) => x.id === lvId), frei = crypto.randomUUID(), vorher = S.tuer.filter((x) => !x.geloescht).length;
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv_position', art: 'anlegen', objektId: frei, werte: { projekt: lv.werte.projekt, lv: lvId, oz: '99.0010', art: 'normal', kurztext: 'Freie Position für eine Tür', menge: 1 } }] } });
+  await a.getByRole('tab', { name: /Leistungsverzeichnis|LV bearbeiten/ }).first().click(); await a.waitForTimeout(1500);
+  const z = a.locator('.platz-mitte .lvt-zeile', { hasText: 'Freie Position für eine Tür' }).first(); await z.scrollIntoViewIfNeeded();
+  await z.locator('.lvt-text').first().dblclick(); await a.waitForTimeout(700);
+  const e2 = a.locator('.schwebefenster');
+  ok(await e2.getByRole('button', { name: 'Fenster …' }).count() === 1 && await e2.getByRole('button', { name: 'Tür …' }).count() === 1, 'freie Position: Knöpfe „Fenster …“ und „Tür …“ in den Eigenschaften');
+  await e2.getByRole('button', { name: 'Tür …' }).click(); await a.waitForTimeout(900);
+  let S2 = await snap(), p2 = S2.lv_position.find((x) => x.id === frei), neu = S2.tuer.filter((x) => !x.geloescht);
+  ok(neu.length === vorher + 1 && /#tuer\|element$/.test(p2.werte.quelle ?? '') && String(p2.werte.skizze ?? '').startsWith('<svg') && /Einbauposition/.test(p2.werte.langtext ?? ''), 'Tür angelegt, hängt an der Position – Text und Ansicht stehen (' + p2.werte.quelle + ')');
+  ok(await a.locator('.schwebefenster .tuerbau').count() === 1, 'der Türbauer ist offen');
+  await a.locator('.schwebefenster .tuerbau').getByRole('radiogroup', { name: 'Bauer' }).getByRole('radio', { name: 'Haustür / Außentür' }).click(); await a.waitForTimeout(900);
+  S2 = await snap(); p2 = S2.lv_position.find((x) => x.id === frei);
+  ok(/Haustür/.test(p2.werte.langtext) && /14351/.test(p2.werte.langtext), 'im Türbauer auf Haustür: der Text der Position folgt');
+  await a.locator('.schwebefenster').getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
+  // die Liste nimmt das Element nicht noch einmal ins LV
+  await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(500);
+  const ab = menue.getByRole('button', { name: /abgleichen/ }); if (await ab.count()) { await ab.click(); await a.waitForTimeout(700); }
+  const S3 = await snap(), el = p2.werte.quelle.split('#')[0];
+  const elNr = S3.tuer.find((x) => x.id === el).werte.nr, nennt = (x) => new RegExp(`Einbauposition: [^\\n]*\\b${elNr}\\b`).test(x.werte.langtext ?? '');
+  ok(S3.lv_position.filter((x) => !x.geloescht && x.werte.art === 'normal' && Number(x.werte.menge) > 0 && nennt(x)).map((x) => x.id).join() === frei, 'Abgleichen aus der Liste legt für das Element keine zweite Position an'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

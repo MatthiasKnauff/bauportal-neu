@@ -52,8 +52,18 @@ export function gebaeudedaten(projekt: string): Gebaeudedaten {
 /** Fenster bzw. Türen einer Liste als Quelle (getrennt, Entscheidung 07.12.2026). */
 export const tuerQuelle = (liste: Zeile, g: Gattung): LvQuelle => ({
   id: quellenId(liste.id, g), titel: `${g === 'fenster' ? 'den Fenstern' : 'den Türen'} der ${String(liste.werte.name ?? 'Liste')}`,
-  plan: () => tuerenInsLv(lebende('tuer').filter((z) => z.werte.liste === liste.id && gattungVon(z.werte) === g), quellenId(liste.id, g), insLvArt(sicht.tuerliste?.[liste.id]?.werte ?? liste.werte, gebaeudedaten(String(liste.werte.projekt ?? '')))),
+  // ohne die Elemente, die direkt an einer LV-Position hängen (Knopf „Fenster“/„Tür“ an der Position): die haben ihre Position schon
+  plan: () => { const direkt = direktElemente(); return tuerenInsLv(lebende('tuer').filter((z) => z.werte.liste === liste.id && gattungVon(z.werte) === g && !direkt.has(z.id)), quellenId(liste.id, g), insLvArt(sicht.tuerliste?.[liste.id]?.werte ?? liste.werte, gebaeudedaten(String(liste.werte.projekt ?? '')))); },
 });
+/** Schlüssel einer Position, die direkt für ein Element steht: „<Element>#<Gattung>|element“ – quelleVon ist dann „<Element>#<Gattung>“. */
+export const direktSchluessel = (element: string, g: Gattung) => `${quellenId(element, g)}|element`;
+/** Die Elemente, die direkt an einer lebenden LV-Position hängen. */
+export const direktElemente = (): Set<string> => new Set(lebende('lv_position').filter((p) => String(p.werte.quelle ?? '').endsWith('|element')).map((p) => String(p.werte.quelle).split('#')[0]!));
+/** Die Planzeile eines direkt angehängten Elements: Text und Ansicht wie in der ausführlichen Textform der Liste. */
+export function direktPlan(element: { id: string; werte: Zeile['werte'] }, g: Gattung): LvZeilePlan | undefined {
+  const z = tuerenInsLv([element], quellenId(element.id, g), { lang: true, dinTrennen: true }).find((x) => x.art === 'normal');
+  return z && { ...z, schluessel: direktSchluessel(element.id, g) };
+}
 /** Alle Quellen, die ein LV des Projekts speisen können. */
 export const quellenVon = (projekt: string): LvQuelle[] => [modellQuelle(projekt), ...lebende('tuerliste').filter((l) => l.werte.projekt === projekt).flatMap((l) => [tuerQuelle(l, 'fenster'), tuerQuelle(l, 'tuer')])];
 
