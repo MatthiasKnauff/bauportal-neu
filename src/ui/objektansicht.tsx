@@ -377,6 +377,7 @@ export function ObjektAnsicht(p: {
           </div>
         }
         detailsTitel={(karte() && objektname(m, karte()!.werte)) || m.titel}
+        detailsReiter={reiterRechts ? { titel: reiterRechts.reiter.map((r) => r.titel), wahl: reiterRechts.wahl, onWahl: reiterRechts.onWahl } : undefined}
         detailsHinweis={a.ohneDetails ? undefined : hinweisRechts}
         details={a.ohneDetails ? undefined : karte() ? (a.details ? a.details(karte()!, () => rahmen.heftzweckeRechts(), standardKarte) : standardKarte())
           : a.detailsOhneWahl?.(() => rahmen.heftzweckeRechts()) ?? (reiterRechts && (!handy() || reiterRechts.wahl()) ? hinweisMitReitern() : undefined)} />

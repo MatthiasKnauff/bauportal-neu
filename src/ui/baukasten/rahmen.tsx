@@ -124,6 +124,8 @@ export function Rahmen(p: {
   baumZuerst?: boolean;                     // Baum bzw. eigene Darstellung links über den Ansichten der App
   inhalt: JSX.Element;
   details?: JSX.Element; detailsTitel?: string;
+  /** Stellschraube: die Reiter der rechten Seite (ohne „Details“) – zugeklappt steht je Reiter eine Lasche an der Schiene (wie im alten Portal, 08.12.2026) */
+  detailsReiter?: { titel: string[]; wahl: () => string | null | undefined; onWahl: (t: string | null) => void };
   detailsHinweis?: string;                  // ohne Details: was rechts zu tun ist (am großen Bildschirm; rechts bleibt so immer da)
   steuer?: (s: RahmenSteuer) => void;
 }) {
@@ -203,7 +205,11 @@ export function Rahmen(p: {
   const SchieneRechts = () => (
     <nav class="schiene rechts" aria-label="Details – zugeklappt">
       {heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}
-      <button type="button" class="schiene-senk an" title="Einblenden" onMouseEnter={() => setRechtsSchwebt(true)} onClick={() => setRechtsSchwebt(true)}><span>{p.detailsTitel ?? 'Details'}</span></button>
+      <Show when={p.detailsReiter} fallback={
+        <button type="button" class="schiene-senk an" title="Einblenden" onMouseEnter={() => setRechtsSchwebt(true)} onClick={() => setRechtsSchwebt(true)}><span>{p.detailsTitel ?? 'Details'}</span></button>}>{(r) => (
+        <For each={[null, ...r().titel]}>{(t) => { const zeigen = () => { r().onWahl(t); setRechtsSchwebt(true); };
+          return <button type="button" class="schiene-senk lasche" classList={{ an: (r().wahl() ?? null) === t }} title={`${t ?? 'Details'} einblenden`} onMouseEnter={zeigen} onClick={zeigen}><span>{t ?? 'Details'}</span></button>; }}</For>)}
+      </Show>
     </nav>);
   const rechtsInhalt = () => p.details ?? (
     <Kartenrahmen klasse="karte-hinweis" label="Details" titel="Details" heftzwecke={heftzweckeRechts()}>

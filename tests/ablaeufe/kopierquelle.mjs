@@ -125,5 +125,12 @@ await a.screenshot({ path: '/tmp/pruef/kopierquelle.png' });
   else { const unter = a.getByRole('menuitem', { name: /Neu/ }); await unter.first().hover(); await a.waitForTimeout(200); ok(false, 'Kontextmenü: ' + (await a.locator('.kontextmenue').innerText()).replace(/\s+/g, ' ')); }
   await a.keyboard.press('Escape');
   }
+// rechte Seite zugeklappt (08.12.2026, wie im alten Portal): je Reiter eine Lasche an der Schiene – ein Klick zeigt genau diesen Reiter
+{ await a.locator('.platz-rechts').getByRole('button', { name: /^Lösen – blendet/ }).first().click(); await a.waitForTimeout(400);
+  const laschen = a.locator('.schiene.rechts .schiene-senk'); const namen = (await laschen.allInnerTexts()).map((x) => x.trim());
+  ok(JSON.stringify(namen) === '["Details","Kataloge","Bauteile"]', 'Schiene rechts: Laschen ' + namen.join(' · '));
+  { const r = await laschen.nth(0).boundingBox(); await a.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 4 }); } await a.locator('.platz-rechts.schwebend').waitFor();
+  ok(await a.locator('.platz-rechts.schwebend [role=tab][aria-selected=true]').innerText() === 'Details', 'Maus auf die Lasche „Details“: eingeblendet mit diesem Reiter');
+  await a.locator('.platz-rechts.schwebend').getByRole('button', { name: 'Anheften' }).first().click(); await a.waitForTimeout(300); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();
