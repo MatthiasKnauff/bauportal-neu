@@ -68,7 +68,7 @@ export function Preisspiegel(m: Mitte): JSX.Element {
   // wie bisher geplant: die Telefonnotizen der Bieter:in im Tooltip über ihrem Namen (die letzten drei)
   const telefon = (a: Zeile) => { const n = lebende('telefonnotiz').filter((x) => x.werte.angebot === a.id).sort((x, y) => String(y.werte.zeit ?? '').localeCompare(String(x.werte.zeit ?? ''))).slice(0, 3);
     return n.length ? `\nTelefonnotizen:\n${n.map((x) => `${datumText(String(x.werte.zeit ?? '').slice(0, 10))} ${String(x.werte.text ?? '')}`).join('\n')}` : ''; };
-  const fragtNachAngaben = createMemo(() => positionen().some((q) => ergaenzungen(String(q.werte.langtext ?? '')).some((e) => e.art === 'bieter' && !e.wert.trim())));
+  const fragtNachAngaben = createMemo(() => positionen().some((q) => ergaenzungen(String(q.werte.langtext ?? '')).some((e) => e.pflicht)));
   const bieterSpalte = (a: Zeile): BaumSpalte => ({
     id: `a:${a.id}`, titel: name(a.werte.bieter), breite: 108, rechts: true, frei: true,
     kopf: () => <span class="ps-kopf-bieter" classList={{ aus: a.werte.ausgeschlossen === true, gewaehlt: psAngebot() === a.id }} role="button" tabIndex={0} title={`${a.werte.ausgeschlossen === true ? 'ausgeschlossen – nicht gewertet' : 'Klick: Angaben zum Angebot rechts'}${telefon(a)}`}

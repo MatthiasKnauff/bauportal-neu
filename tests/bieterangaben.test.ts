@@ -10,6 +10,7 @@ test('Fehlende Angaben der Bieter:in: nur Fragen ohne Vorschlag, nur bepreiste P
     { id: 'b', oz: '01.0020', langtext: `Tür. ${bieterFeld('Hersteller', 'Hörmann')}` },
     { id: 'c', oz: '01.0030', langtext: `Griff. ${bieterFeld('Fabrikat')}` },
     { id: 'd', oz: '01.0040', langtext: `Zarge. ${bieterFeld('Fabrikat')}` },
+    { id: 'e', oz: '01.0050', langtext: `Drücker. ${bieterFeld('Farbton', '', false)}` },   // freiwillig (08.12.2026): fehlt nie
   ];
   const l = fehlendeAngaben(pos, (id) => (id === 'c' ? 'FSB 1070' : undefined), (id) => id !== 'd');
   assert.deepEqual(l, [{ id: 'a', oz: '01.0010', fragen: ['Fabrikat', 'Typ'] }]);

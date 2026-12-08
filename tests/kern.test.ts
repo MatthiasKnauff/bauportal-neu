@@ -2357,6 +2357,17 @@ test('Bietertextergänzung: im Langtext, im Ausdruck und in GAEB (TextComplement
   const datei = g.gaebSchreiben({ projekt: 'P', name: 'WDVS', nummer: '1' }, [{ oz: '01', art: 'titel', kurztext: 'Fassade', langtext: '', menge: null, einheit: '', ep: null },
     { oz: '01.0010', art: 'normal', kurztext: 'WDVS', langtext: lang, menge: 100, einheit: 'm2', ep: null }], '83');
   assert.equal(g.gaebLesen(datei).posten[1]!.langtext, lang, 'GAEB hin und zurück: dieselben Felder');
+  // Pflichtangabe (08.12.2026): ohne Vorschlag Pflicht; [[Bieter?: …]] freiwillig – im Ausdruck und in GAEB „(freiwillig)“, hin und zurück
+  assert.equal(t.bieterFeld('Farbton', '', false), '[[Bieter?: Farbton]]');
+  assert.equal(t.bieterFeld('Fabrikat', 'Sto', false), '[[Bieter: Fabrikat | Sto]]', 'mit Vorschlag gibt es kein „freiwillig“');
+  const frei = 'Putz\n[[Bieter?: Farbton]] [[Bieter: Typ]]';
+  assert.deepEqual(t.ergaenzungen(frei).map((e) => [e.frage, e.pflicht]), [['Farbton', false], ['Typ', true]]);
+  assert.deepEqual(t.ergaenzungen(lang).map((e) => e.pflicht), [false, true], 'mit Vorschlag nie Pflicht');
+  assert.match(t.zumDrucken(frei), /Farbton \(freiwillig\): \.{20} Typ: \.{20}/);
+  assert.ok(t.gaebText(frei).includes('<ComplCaption><span>Farbton (freiwillig): </span></ComplCaption>'));
+  const d2 = g.gaebSchreiben({ projekt: 'P', name: 'Putz', nummer: '2' }, [{ oz: '01', art: 'titel', kurztext: 'Putz', langtext: '', menge: null, einheit: '', ep: null },
+    { oz: '01.0010', art: 'normal', kurztext: 'Putz', langtext: frei, menge: 1, einheit: 'm2', ep: null }], '83');
+  assert.equal(g.gaebLesen(d2).posten[1]!.langtext, frei, 'freiwilliges Feld übersteht GAEB');
 });
 
 test('LV: neuer Gliederungspunkt eine Ebene unter der markierten Zeile (wie bisher)', async () => {
@@ -3796,4 +3807,17 @@ test('Ersteinrichtung aus der Umgebung (Deploy-Automatik „Neues Büro“): nur
     await einrichtungAusUmgebung(db, register, { BUERO_MUSTERPROJEKT: '1' });
     assert.equal((await db.query('select count(*)::int as n from o_projekt')).rows[0].n, 1, 'nur einmal – nicht, wenn es schon Projekte gibt');
   } finally { await weg(); }
+});
+
+test('Freigabe Bauzeitenplan: mehrere Gewerke; alte Freigaben mit einem Gewerk gelten weiter', async () => {
+  const f = await import('../src/module/projekte/freigabe');
+  assert.deepEqual(f.freigabeOptionen({ optionen: '{"gewerk":"Elektro","fortschritt":false}' }), { fortschritt: false, meilensteine: true, gewerke: ['Elektro'] });
+  assert.deepEqual(f.freigabeOptionen({ optionen: '{"gewerke":["Rohbau","Elektro"]}' }).gewerke, ['Rohbau', 'Elektro']);
+  assert.deepEqual(f.freigabeOptionen({ optionen: '' }).gewerke, []);
+  const z = (id: string, gewerk: string, gruppe = false) => ({ id, gewerk, ebene: 1, dauer: 2, fortschritt: 50, termin: { gruppe } });
+  const plan = { zeilen: [z('g', '', true), z('a', 'Rohbau'), z('b', 'Elektro'), z('c', 'Maler')], links: [{ von: 'a', nach: 'b' }, { von: 'b', nach: 'c' }] } as never;
+  const nur = f.planFuerPartner(plan, { fortschritt: true, meilensteine: true, gewerke: ['Rohbau', 'Elektro'] });
+  assert.deepEqual(nur.zeilen.map((x) => [x.id, x.ebene]), [['a', 0], ['b', 0]]);
+  assert.equal(nur.links.length, 1);
+  assert.equal(f.planFuerPartner(plan, f.OPTIONEN_AB_WERK).zeilen.length, 4, 'keins gewählt: alle');
 });

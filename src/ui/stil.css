@@ -1218,6 +1218,7 @@ html[data-oben="2"][data-oben-zeigen] .abfolge { display: flex; position: fixed;
 .seitenliste-nach { padding: 0 calc(8 * var(--px)) calc(4 * var(--px)) calc(44 * var(--px)); font-size: calc(12 * var(--px)); color: var(--text-still); }
 .seitenliste-schalter { display: flex; gap: calc(6 * var(--px)); align-items: center; cursor: pointer; }
 .filtersuche { position: relative; flex: 1 1 calc(240 * var(--px)); min-width: calc(160 * var(--px)); max-width: calc(420 * var(--px)); display: flex; } .filtersuche .suche { flex: 1; width: 100%; }
+.filtersuche.flach .suche { min-height: calc(26 * var(--px)); padding: 0 calc(8 * var(--px)); font-size: calc(13 * var(--px)); }
 .filtersuche-liste { max-width: calc(380 * var(--px)); min-width: calc(260 * var(--px)); max-height: 60vh; }
 .filtersuche-liste h5 { margin: calc(6 * var(--px)) calc(8 * var(--px)) 2px; font-size: calc(10 * var(--px)); text-transform: uppercase; letter-spacing: .06em; color: var(--text-still); display: flex; align-items: center; gap: calc(6 * var(--px)); }
 .filtersuche-liste h5 i { width: calc(8 * var(--px)); height: calc(8 * var(--px)); border-radius: 50%; background: var(--f, var(--text-still)); }
@@ -2034,12 +2035,13 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .kq-optionen { display: flex; gap: calc(14 * var(--px)); font-size: calc(13 * var(--px)); color: var(--text-still); }
 .kq-optionen label { display: inline-flex; gap: calc(5 * var(--px)); align-items: center; }
 /* wie bisher (07.12.2026): Hinweis zum Wählen und „← Übernehmen“ in der Zeile der Optionen */
-.kq-optionen { align-items: center; } .kq-hinweis { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.kq-optionen { align-items: center; } .kq-hinweis { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Kataloge im LV als Katalogbaum (wie bisher, 07.12.2026): Gewerke mit Pfeil, Positionen eingerückt hinter der Pfeilspitze */
 .katalogbaum { display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-height: 0; flex: 1; }
-.kb-kopf { display: flex; gap: calc(8 * var(--px)); align-items: center; flex-wrap: wrap; } .kb-kopf .kq-suche, .kb-kopf .filtersuche { flex: 1 1 calc(200 * var(--px)); }
-/* erste Zeile: Quelle und Gewerk nebeneinander, je die halbe Breite; die Filterkästen ohne eigenen Rand; „1“ klappt alle Gewerke zu */
-.kb-zwei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .kb-zwei > * { min-width: 0; }
+.kb-kopf { display: flex; gap: calc(6 * var(--px)); align-items: center; flex-wrap: wrap; } .kb-kopf > .kq-optionen { gap: calc(6 * var(--px)); flex: none; } .kb-kopf .kq-hinweis { flex: none; }
+/* der Katalogbaum rollt selbst (nur die Liste) – Kopf, Filter und Tabellenkopf bleiben stehen */
+.kq-liste.mit-baum { overflow: hidden; display: flex; flex-direction: column; padding: 0; } .kb-kopf .kq-suche, .kb-kopf .filtersuche { flex: 3 1 calc(150 * var(--px)); max-width: none; }
+/* die Filterkästen ohne eigenen Rand; „1“ klappt alle Gewerke zu */
 .katalogbaum > .filterkaesten { padding: 0; }
 .kb-kopftext { display: flex; align-items: center; gap: calc(6 * var(--px)); }
 /* Spalten Gewerk und Neubau/Altbau (ganz hinten, ganz klein); Filterzeile unter dem Tabellenkopf – steht mit ihm fest */

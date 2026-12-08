@@ -26,9 +26,13 @@ const bauherr = await neu('Bauherr Müller');
 ok(bauherr && /^[A-Za-z0-9_-]{32}$/.test(bauherr.werte.schluessel) && bauherr.werte.art === 'mitlaufend' && bauherr.werte.gueltig_bis, 'Link angelegt: persönlicher Schlüssel, mitlaufend, mit Ablaufdatum');
 const fest = await neu('Statik Fest', async () => { await d.getByRole('radio', { name: 'fester Stand' }).click(); });
 ok(fest?.werte.art === 'fest' && JSON.parse(fest.werte.stand).vorgaenge.length === 2, 'fester Stand: die Daten von jetzt sind gespeichert');
-const elektro = await neu('Elektro Kunz', async () => { await d.locator('.auswahlliste-knopf').last().click(); await a.getByRole('option', { name: 'Elektro' }).click(); });
-ok(JSON.parse(elektro?.werte.optionen ?? '{}').gewerk === 'Elektro', 'nur ein Gewerk');
-ok((await d.locator('.freigabe-link').count()) === 3, 'Liste der Links');
+// mehrere Gewerke mit Häkchen (08.12.2026) – keins gewählt = alle
+const gw = d.getByRole('group', { name: /Nur diese Gewerke/ });
+const elektro = await neu('Elektro Kunz', async () => { await gw.getByRole('checkbox', { name: 'Elektro' }).click(); });
+ok(JSON.stringify(JSON.parse(elektro?.werte.optionen ?? '{}').gewerke) === '["Elektro"]', 'nur ein Gewerk angehakt');
+const beide = await neu('Beide Gewerke', async () => { await gw.getByRole('checkbox', { name: 'Rohbau' }).click(); });   // Elektro ist noch an
+ok(JSON.stringify(JSON.parse(beide?.werte.optionen ?? '{}').gewerke) === '["Elektro","Rohbau"]', 'zwei Gewerke angehakt – ' + beide?.werte.optionen);
+ok((await d.locator('.freigabe-link').count()) === 4, 'Liste der Links');
 
 // ohne Anmeldung: eigener Browser ohne Sitzung
 const gast = await (await br.newContext()).newPage();
@@ -37,6 +41,7 @@ ok(r.status() === 200 && (await r.headerValue('cache-control')) === 'no-store' &
 const plan = async (s) => (await gast.request.get(`${B}/partner/${s}/plan`)).text();
 ok(/Rohbauarbeiten/.test(await plan(bauherr.werte.schluessel)) && /Elektro Rohinstallation/.test(await plan(bauherr.werte.schluessel)), 'Plan zu sehen');
 ok(!/Rohbauarbeiten/.test(await plan(elektro.werte.schluessel)) && /Elektro Rohinstallation/.test(await plan(elektro.werte.schluessel)), 'nur Elektro');
+ok(/Rohbauarbeiten/.test(await plan(beide.werte.schluessel)) && /Elektro Rohinstallation/.test(await plan(beide.werte.schluessel)), 'zwei Gewerke: beide zu sehen');
 // am Handy: der Plan als Liste wie im Bauportal am Handy („Jetzt“), ohne den großen Plan
 const handy = await (await br.newContext({ viewport: { width: 390, height: 800 }, isMobile: true })).newPage();
 await handy.goto(`${B}/partner/${bauherr.werte.schluessel}`);

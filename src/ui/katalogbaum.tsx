@@ -62,7 +62,7 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
   // Filterkästen wie in jeder Liste (08.12.2026): Gewerk (Auswahl oben oder Vorschlag im Suchfeld), Kurztext „enthält …“ (Enter im Suchfeld) –
   // mit UND / ODER / NICHT. Mit Filtern steht statt des Baums die Trefferliste da.
   const [bed, setBed] = createSignal<Bedingung>(LEER);
-  const FILTERARTEN: FilterArt[] = [{ key: 'f:gruppe', titel: 'Gewerk', werte: () => [] }, { key: 'f:bereich', titel: 'Bereich', werte: () => [] }, { key: 'f:kurz', titel: 'Kurztext', werte: () => [] },
+  const FILTERARTEN: FilterArt[] = [{ key: 'f:gewerk', titel: 'Gewerk', werte: () => [] }, { key: 'f:gruppe', titel: 'Untergruppe', werte: () => [] }, { key: 'f:bereich', titel: 'Gewerk', werte: () => [] }, { key: 'f:kurz', titel: 'Kurztext', werte: () => [] },
     { key: 'f:code', titel: 'OZ', werte: () => [] }, { key: 'f:einheit', titel: 'EH', werte: () => [] }, ...['ep_von', 'ep_mittel', 'ep_bis'].map((f) => ({ key: `f:${f}`, titel: f === 'ep_von' ? 'EP tief' : f === 'ep_bis' ? 'EP hoch' : 'EP', werte: () => [] }))];
   // Filterzeile unter dem Tabellenkopf wie in jeder Tabelle (08.12.2026): Tippen filtert sofort, Enter hält es als Kasten fest; Zahlen auch als
   // „< 100“, „> 50“, „100 – 200“. Neubau/Altbau steht ganz hinten als kleine Wahl.
@@ -133,7 +133,7 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
   const kopfzelle = (n: string, titel: string) => (
     <span class={n === 'gewerk' ? 'kb-gw' : n === 'ep' ? 'kb-ep' : n === 'bau' ? 'kb-bau' : n === 'kurz' ? 'kb-kopftext' : undefined} title={n === 'bau' ? 'Neubau / Altbau' : undefined} {...spw.ziehbar(n)}>{titel}
       <Show when={n === 'kurz' && !treffer() && auf().size}><span class="ebenen"><button type="button" title="Alle Gewerke zuklappen" onClick={() => { setAuf(new Set<string>()); merke(); }}>1</button></span></Show></span>);
-  const filterzelle = (n: string) => n === 'oz' ? filterFeld('code', 'OZ') : n === 'kurz' ? filterFeld('kurz', 'Kurztext') : n === 'gewerk' ? filterFeld('gruppe', 'Gewerk')
+  const filterzelle = (n: string) => n === 'oz' ? filterFeld('code', 'OZ') : n === 'kurz' ? filterFeld('kurz', 'Kurztext') : n === 'gewerk' ? filterFeld('gewerk', 'Gewerk')
     : n === 'eh' ? filterFeld('einheit', 'EH', '') : n === 'ep' ? filterFeld(epFeld(), 'EP', '< 100')
       : <button type="button" class="kb-bauwahl" title="Neubau / Altbau – Klick wechselt: alle → nur Neubau → nur Altbau" aria-label="Neubau oder Altbau" onClick={() => { setBau(bau() === '' ? 'neubau' : bau() === 'neubau' ? 'altbau' : ''); merke(); }}>{bau() === 'neubau' ? 'N' : bau() === 'altbau' ? 'A' : '·'}</button>;
   const position = (z: Katalogzeile, tiefe: number) => (
@@ -143,14 +143,15 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
     </div>);
   return (
     <div class="katalogbaum">
-      <div class="kb-kopf kb-zwei">
+      {/* eine flache Zeile, die beim Rollen stehen bleibt (08.12.2026): Quelle · Preise · Übernehmen · Suchen (füllt den Rest; in der schmalen Seite die zweite Zeile) */}
+      <div class="kb-kopf">
         {p.vorn}
+        {p.aktionen}
         {/* Suchen wie in jeder Liste (Baustein Filtersuche): sucht beim Tippen, Vorschläge sind die Gewerke, Enter hält das Getippte als Filter fest */}
         <Filtersuche text={eingabe()} onText={tippen} arten={[gewerkArt()]} ids={() => gewerke().map((a) => schluessel(a.pfad))} onWeiter={festhalten}
-          onNehmen={(_, k, nicht) => gewerkFilter(k, nicht)} platzhalter="Suchen und filtern – z. B. Kalksandstein 17,5" name={`${p.katalog} durchsuchen`} />
+          onNehmen={(_, k, nicht) => gewerkFilter(k, nicht)} platzhalter="Suchen und filtern – z. B. Kalksandstein 17,5" name={`${p.katalog} durchsuchen`} flach />
       </div>
       <Filterkaesten bedingung={bed()} arten={FILTERARTEN} onAendern={filtern} />
-      {p.aktionen}
       <div class="kb-liste" role="list" aria-label={`Katalog ${p.katalog}`} ref={liste} style={{ '--kb-raster': raster() }}>
         {/* Tabellenkopf wie bisher */}
         <div class="kb-pos kb-spalten" style={{ '--tiefe': treffer() ? 0 : 1 }} title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setSpFeld({ x: e.clientX, y: e.clientY }); }}><span /><For each={spw.sichtbare()}>{(x) => kopfzelle(x.name, x.titel)}</For></div>

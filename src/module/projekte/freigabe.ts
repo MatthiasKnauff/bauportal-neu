@@ -1,27 +1,29 @@
 // Partnerportal: was eine Freigabe zeigt – reine Rechnung, im Browser (Vorschau beim Freigeben) und auf dem Server (server/partner.ts)
-// gleich. Bauzeitenplan wie bisher: Fortschritt an/aus, Meilensteine an/aus, nur ein Gewerk.
+// gleich. Bauzeitenplan wie bisher: Fortschritt an/aus, Meilensteine an/aus, nur bestimmte Gewerke (08.12.2026: mehrere).
 import type { Werte } from '../../kern/modell';
 import type { Plan } from '../bauzeitenplan/plan';
 
 /** Was zu sehen ist (Bauzeitenplan): ab Werk mit Fortschritt und Meilensteinen, alle Gewerke. */
-export interface Freigabeoptionen { fortschritt: boolean; meilensteine: boolean; gewerk: string }
-export const OPTIONEN_AB_WERK: Freigabeoptionen = { fortschritt: true, meilensteine: true, gewerk: '' };
+export interface Freigabeoptionen { fortschritt: boolean; meilensteine: boolean; /** nur diese Gewerke – leer: alle */ gewerke: string[] }
+export const OPTIONEN_AB_WERK: Freigabeoptionen = { fortschritt: true, meilensteine: true, gewerke: [] };
 
 /** Die gespeicherten Daten eines Bauzeitenplans (fester Stand einer Freigabe, sonst aus der Version gelesen). */
 export interface Planquelle { vorgaenge: { id: string; werte: Werte }[]; links: { id: string; werte: Werte }[]; zeitplan: Werte; frei: { id: string; werte: Werte }[] }
 
 export function freigabeOptionen(f: Werte): Freigabeoptionen {
-  let o: Partial<Freigabeoptionen> = {};
-  try { o = JSON.parse(String(f.optionen || '{}')) as Partial<Freigabeoptionen>; } catch { /* ab Werk */ }
-  return { fortschritt: o.fortschritt !== false, meilensteine: o.meilensteine !== false, gewerk: typeof o.gewerk === 'string' ? o.gewerk : '' };
+  let o: Partial<Freigabeoptionen> & { gewerk?: unknown } = {};   // gewerk: Freigaben bis 08.12.2026 kannten nur ein Gewerk
+  try { o = JSON.parse(String(f.optionen || '{}')) as typeof o; } catch { /* ab Werk */ }
+  return { fortschritt: o.fortschritt !== false, meilensteine: o.meilensteine !== false, 
+    gewerke: Array.isArray(o.gewerke) ? o.gewerke.filter((g): g is string => typeof g === 'string' && !!g) : typeof o.gewerk === 'string' && o.gewerk ? [o.gewerk] : [] };
 }
 
-/** Der Plan, wie die Partner:in ihn sieht: nur ein Gewerk (ohne Gruppen), ohne Meilensteine, ohne Fortschritt – je nach Freigabe. */
+/** Der Plan, wie die Partner:in ihn sieht: nur die gewählten Gewerke (ohne Gruppen), ohne Meilensteine, ohne Fortschritt – je nach Freigabe. */
 export function planFuerPartner(plan: Plan, o: Freigabeoptionen): Plan {
+  const nur = o.gewerke.length ? new Set(o.gewerke) : null;
   const zeilen = plan.zeilen
-    .filter((z) => !o.gewerk || (!z.termin.gruppe && z.gewerk === o.gewerk))
+    .filter((z) => !nur || (!z.termin.gruppe && nur.has(z.gewerk)))
     .filter((z) => o.meilensteine || z.termin.gruppe || z.dauer > 0)
-    .map((z) => ({ ...z, ebene: o.gewerk ? 0 : z.ebene, fortschritt: o.fortschritt ? z.fortschritt : 0 }));
+    .map((z) => ({ ...z, ebene: nur ? 0 : z.ebene, fortschritt: o.fortschritt ? z.fortschritt : 0 }));
   const da = new Set(zeilen.map((z) => z.id));
   return { ...plan, zeilen, links: plan.links.filter((l) => da.has(l.von) && da.has(l.nach)) };
 }

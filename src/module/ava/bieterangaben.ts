@@ -1,5 +1,6 @@
 // Fehlende Angaben der Bieter:innen (wie bisher, Rest der Bietertextergänzungen): fragt der Langtext nach einer Angabe (Fabrikat, Typ …)
 // ohne Vorschlag des Büros und hat die Bieter:in zu einer bepreisten Position nichts angegeben, fehlt sie – vor der Vergabe nachfordern.
+// Freiwillige Felder ([[Bieter?: …]], 08.12.2026) fehlen nie.
 // Mit Vorschlag des Büros gilt der Vorschlag als angeboten (VHB 213 Nr. 8) und fehlt nichts. Reine Rechnung.
 import { ergaenzungen } from '../../kern/textergaenzung';
 
@@ -10,7 +11,7 @@ export function fehlendeAngaben(pos: { id: string; oz: string; langtext: string 
   const aus: FehlendeAngabe[] = [];
   for (const q of pos) {
     if (!bepreist(q.id) || String(angaben(q.id) ?? '').trim()) continue;
-    const fragen = ergaenzungen(q.langtext).filter((e) => e.art === 'bieter' && !e.wert.trim()).map((e) => e.frage);
+    const fragen = ergaenzungen(q.langtext).filter((e) => e.pflicht).map((e) => e.frage);
     if (fragen.length) aus.push({ id: q.id, oz: q.oz, fragen });
   }
   return aus;

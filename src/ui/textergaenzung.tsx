@@ -29,16 +29,21 @@ export function ErgaenzungFenster() {
     <Show when={offen()}>{(o) => {
       const [frage, setFrage] = createSignal(o().alt?.frage ?? 'Angebotenes Fabrikat');
       const [vorschlag, setVorschlag] = createSignal(o().alt?.wert ?? '');
-      const ok = () => { if (!frage().trim()) return; const t = o().text; o().speichern(t.slice(0, o().anfang) + bieterFeld(frage(), vorschlag()) + t.slice(o().ende)); setOffen(null); };
+      const [pflicht, setPflicht] = createSignal(o().alt ? o().alt!.pflicht || !!o().alt!.wert : true);
+      const ok = () => { if (!frage().trim()) return; const t = o().text; o().speichern(t.slice(0, o().anfang) + bieterFeld(frage(), vorschlag(), pflicht()) + t.slice(o().ende)); setOffen(null); };
       return (
         <Dialog titel={o().alt ? 'Bietertextergänzung ändern' : 'Bietertextergänzung einfügen'} onAbbrechen={() => setOffen(null)}
           knoepfe={<><button class="knopf" onClick={() => setOffen(null)}>Abbrechen</button><button class="knopf haupt" disabled={!frage().trim()} onClick={ok}>OK</button></>}>
           <div class="formular">
-            <FeldEingabe feld={feld('frage', 'Was soll die Bieter:in angeben?')} wert={frage()} onWert={(w) => setFrage(String(w ?? ''))} />
+            <FeldEingabe feld={feld('frage', 'Was soll die Bieter:in angeben?')} wert={frage()} sofort onWert={(w) => setFrage(String(w ?? ''))} />
             <Show when={fragtNachProdukt(frage()) || vorschlag()}>
-              <FeldEingabe feld={feld('vorschlag', 'Vorschlag des Büros (erscheint mit „oder gleichwertig“, leer = ohne)')} wert={vorschlag()} onWert={(w) => setVorschlag(String(w ?? ''))} />
+              <FeldEingabe feld={feld('vorschlag', 'Vorschlag des Büros (erscheint mit „oder gleichwertig“, leer = ohne)')} wert={vorschlag()} sofort onWert={(w) => setVorschlag(String(w ?? ''))} />
             </Show>
-            <p class="still-text klein-text">Die Bieter:in füllt das Feld im Angebot aus. Lässt sie es leer, gilt der Vorschlag als angeboten.</p>
+            <label class="haken-zeile" title={vorschlag().trim() ? 'Mit Vorschlag gilt der Vorschlag als angeboten, wenn die Bieter:in nichts einträgt' : 'Fehlt die Angabe im Angebot, wird sie vor der Vergabe nachgefordert'}>
+              <input type="checkbox" checked={pflicht() && !vorschlag().trim()} disabled={!!vorschlag().trim()} onChange={(e) => setPflicht(e.currentTarget.checked)} /> Pflichtangabe</label>
+            <p class="still-text klein-text">{vorschlag().trim() ? 'Die Bieter:in füllt das Feld im Angebot aus. Lässt sie es leer, gilt der Vorschlag als angeboten.'
+              : pflicht() ? 'Die Bieter:in muss das Feld im Angebot ausfüllen – fehlt die Angabe, steht sie im Preisspiegel unter „nachfordern“.'
+                : 'Freiwillig: Die Bieter:in kann das Feld ausfüllen; fehlt die Angabe, wird nichts nachgefordert. Im LV steht „(freiwillig)“ dahinter.'}</p>
           </div>
         </Dialog>
       );

@@ -43,6 +43,22 @@ await a.getByRole('menuitem', { name: 'Bietertextergänzung einfügen …' }).cl
 const bd = a.getByRole('dialog', { name: 'Bietertextergänzung einfügen' });
 await bd.getByLabel(/Vorschlag des Büros/).fill('Sto Therm Classic'); await bd.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300);
 ok(/\[\[Bieter: Angebotenes Fabrikat \| Sto Therm Classic\]\]/.test(await ta.inputValue()), 'Kontextmenü: Bietertextergänzung mit Vorschlag eingefügt');
+// Checkbox „Pflichtangabe“ (08.12.2026): ab Werk an; aus → freiwilliges Feld [[Bieter?: …]]; mit Vorschlag gesperrt
+{ await ta.click({ position: { x: 4, y: 4 } }); await ta.click({ button: 'right', position: { x: 4, y: 4 } });   // Schreibmarke am Anfang – nicht in der Ergänzung von eben
+  await a.getByRole('menuitem', { name: 'Bietertextergänzung einfügen …' }).click();
+  const hk = bd.getByLabel('Pflichtangabe');
+  ok(await hk.isChecked() && await hk.isEnabled(), 'Pflichtangabe: ab Werk an');
+  await bd.getByLabel(/Vorschlag des Büros/).fill('X'); await a.waitForTimeout(150);
+  ok(await hk.isDisabled(), 'mit Vorschlag: Pflichtangabe gesperrt (der Vorschlag gilt)');
+  await bd.getByLabel(/Vorschlag des Büros/).fill(''); await a.waitForTimeout(150);
+  ok(await hk.isEnabled() && await hk.isChecked(), 'Vorschlag geleert: Pflichtangabe wieder an – schon beim Tippen');
+  // „Entf“ im Fenster gehört dem Feld – die markierte Zeile des LV bleibt (Fehler 08.12.2026)
+  { const vorher = await a.locator('.lvt-zeile').count(); await bd.getByLabel(/Was soll die Bieter/).press('Delete'); await a.waitForTimeout(200);
+    ok(await a.locator('.lvt-zeile').count() === vorher && !(await a.getByText('Zeile gelöscht').count()), '„Entf“ im Fenster löscht keine Zeile des LV'); }
+  await bd.getByLabel(/Was soll die Bieter/).fill('Farbton'); await hk.uncheck();
+  await bd.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300);
+  ok(/\[\[Bieter\?: Farbton\]\]/.test(await ta.inputValue()), 'ohne Pflicht: freiwilliges Feld – ' + (await ta.inputValue()).slice(-40));
+}
 
 await leiste.getByRole('button', { name: 'Vorbemerkungen' }).click(); await a.waitForTimeout(200);
 await a.locator('#lvt-vorbem').fill('Baustelle ist frei zugänglich.'); await a.locator('#lvt-vorbem').blur(); await a.waitForTimeout(300);

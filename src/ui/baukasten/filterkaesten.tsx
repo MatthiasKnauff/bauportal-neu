@@ -75,6 +75,8 @@ export function Filtersuche(p: {
   onNehmen: (art: string, w: string, nicht: boolean, umkreis?: Umkreis) => void; onWeiter: () => void; platzhalter: string; ref?: (el: HTMLInputElement) => void; name?: string;
   /** Enter ohne gewählten Vorschlag: das Getippte als „enthält …“ für die Art des ersten Vorschlags übernehmen (auch unvollständig, z. B. „tier“) */
   onEnthaelt?: (art: string, text: string) => void;
+  /** flach: niedriges Feld für schmale Köpfe (z. B. Kataloge neben dem LV) */
+  flach?: boolean;
 }) {
   const v = vorschlagsliste({ eintraege: () => flach(), nehmen: (x: Vorschlag) => nimm(x) });
   // Je Art einmal je Datenstand: welche Werte es gibt, wie oft, und ihr Titel klein geschrieben – beim Tippen wird nur noch darin
@@ -105,7 +107,7 @@ export function Filtersuche(p: {
     p.onNehmen(x.art.key, x.w, nicht()); p.onText('');
   };
   return (
-    <div class="filtersuche">
+    <div class="filtersuche" classList={{ flach: !!p.flach }}>
       <input ref={p.ref} class="suche" type="search" placeholder={p.platzhalter} aria-label={p.name ?? 'Suchen und filtern'} value={p.text} autocomplete="off" role="combobox" aria-expanded={v.offen() && flach().length > 0}
         onInput={(e) => { p.onText(e.currentTarget.value); v.getippt(); }} onFocus={v.oeffnen} onBlur={v.schliessen}
         onKeyDown={(e) => {

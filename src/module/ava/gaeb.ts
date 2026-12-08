@@ -4,7 +4,7 @@
 // Bedarfs-, Wahl- und Pauschalpositionen, Hinweistexte. Dazu GAEB DA 2000 (P81–P86, Schlüsselwort-Format mit RTF-Texten) – gelesen
 // in dieselbe Form; GAEB 90 (D83 …) bitte im anderen Programm als DA XML ausgeben.
 import { alleText, kind, xmlLesen, xmlText, type XmlKnoten } from '../../kern/xml';
-import { gaebFeld, gaebText, gaebZusammen } from '../../kern/textergaenzung';
+import { frageAus, gaebFeld, gaebText, gaebZusammen } from '../../kern/textergaenzung';
 import { antwortenAus } from './bieterangaben';
 import { istHinweis, istZuschlag, zuschlagAuf } from '../../kern/lvarten';
 import type { Werte } from '../../kern/modell';
@@ -42,7 +42,7 @@ function bieterangaben(k: XmlKnoten | undefined): string {
   const aus: string[] = []; let frage = '';
   const geh = (x: XmlKnoten) => {
     if (x.name !== 'TextComplement') { x.kinder.forEach(geh); return; }
-    const f = alleText(kind(x, 'ComplCaption')).trim().replace(/:$/, '').trim(), a = alleText(kind(x, 'ComplBody')).trim();
+    const f = frageAus(alleText(kind(x, 'ComplCaption'))).frage, a = alleText(kind(x, 'ComplBody')).trim();
     if ((x.attr.Kind ?? '').toLowerCase() !== 'bidder') { frage = f; return; }
     if (a) aus.push(`${f.toLowerCase() === 'angeboten' ? frage || 'Angeboten' : f}: ${a}`);
   };

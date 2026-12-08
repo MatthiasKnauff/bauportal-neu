@@ -46,7 +46,9 @@ export function nachschlagRouten(app: FastifyInstance, e: { db: Db; register: Mo
   /** Die Werte, wie sie hinausgehen – mit den abgeleiteten. */
   const ausgabe = (x: Abgeleitet) => `werte${x.fav ? ` || jsonb_build_object('favorit', ${x.fav})` : ''}${x.bau ? ` || jsonb_build_object('bau', ${x.bau})` : ''}`;
   /** Filter auf abgeleitete Felder gehen auf ihren Ausdruck. */
-  const abgeleitet = (x: Abgeleitet) => (f: string) => (f === 'bau' ? x.bau : f === 'favorit' && x.fav ? `(case when ${x.fav} then 'true' else 'false' end)` : undefined);
+  // „gewerk“ (Filterzeile der Kataloge, 08.12.2026): Bereich und Untergruppe zusammen – „Mauer“ trifft „012 Mauerarbeiten“ wie „012.02 Außenwände“
+  const GEWERK = `(coalesce(werte->>'bereich', '') || ' ' || coalesce(werte->>'gruppe', ''))`;
+  const abgeleitet = (x: Abgeleitet) => (f: string) => (f === 'gewerk' ? GEWERK : f === 'bau' ? x.bau : f === 'favorit' && x.fav ? `(case when ${x.fav} then 'true' else 'false' end)` : undefined);
   /** Reihenfolge: nach einer Spalte (Klick auf den Kopf, am Server – die Liste kommt seitenweise), sonst Favoriten zuerst, dann wie im Katalog. */
   const reihenfolge = (n: Nachschlag, q: { sort?: string; ab?: string }, x: Abgeleitet): string => {
     const f = n.felder.find((x) => x.name === q.sort);
@@ -85,7 +87,7 @@ export function nachschlagRouten(app: FastifyInstance, e: { db: Db; register: Mo
     if (such?.art === 'code') { werte.push(`${such.wert}%`); wo += ` and werte->>'code' like $${werte.length}`; }
     if (such?.art === 'text') { werte.push(such.wert); wo += ` and such @@ to_tsquery('german', $${werte.length})`; }
     if (x.fav && q.fav === '1') wo += ` and ${x.fav}`;   // nur die Favoriten (links „★ Favoriten“)
-    const b = bedingungLesen(q.bed), f = b ? filterSql(b, new Set(n.felder.map((f) => f.name)), werte, 'werte', abgeleitet(x)) : '';
+    const b = bedingungLesen(q.bed), f = b ? filterSql(b, new Set([...n.felder.map((f) => f.name), ...(n.felder.some((f) => f.name === 'bereich' || f.name === 'gruppe') ? ['gewerk'] : [])]), werte, 'werte', abgeleitet(x)) : '';
     if (f) wo += ` and ${f}`;
     return wo;
   };

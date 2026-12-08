@@ -16,7 +16,7 @@ import { datumText as datum, heuteIso } from '../kern/datum';
 export type FreigebenAuftrag = { projekt: string; inhalt: 'vergabe'; titel: string; lv: string; lvTitel: string } | {   // Vergabevorschlag: die Bauherr:in gibt online frei (08.12.2026)
   projekt: string; inhalt: 'bauzeitenplan'; titel: string;
   version: string;                 // die Version, aus der ein fester Stand kommt (mitlaufend zeigt immer die gültige)
-  gewerke: string[];               // zur Wahl „nur Gewerk“
+  gewerke: string[];               // zur Wahl „nur diese Gewerke“
   stand: () => Planquelle;         // die Daten für einen festen Stand
 };
 const [auftrag, setAuftrag] = createSignal<FreigebenAuftrag | null>(null);
@@ -80,9 +80,10 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
                 wert={art()} onWert={(w) => setArt(w === 'fest' ? 'fest' : 'mitlaufend')} />
               <FeldEingabe feld={{ name: 'fortschritt', titel: 'Fortschritt zeigen', art: 'ja_nein' }} wert={o().fortschritt} onWert={(w) => setO({ ...o(), fortschritt: !!w })} />
               <FeldEingabe feld={{ name: 'meilensteine', titel: 'Meilensteine zeigen', art: 'ja_nein' }} wert={o().meilensteine} onWert={(w) => setO({ ...o(), meilensteine: !!w })} />
+              {/* nur bestimmte Gewerke: Häkchen je Gewerk (Baustein Feld „mehrfach“) – keins gewählt = alle */}
               <Show when={a.gewerke.length}>
-                <FeldEingabe feld={{ name: 'gewerk', titel: 'Nur ein Gewerk', art: 'auswahl', alsListe: true, optionen: [{ wert: '', titel: 'alle Gewerke' }, ...a.gewerke.map((g) => ({ wert: g, titel: g }))] }}
-                  wert={o().gewerk} onWert={(w) => setO({ ...o(), gewerk: String(w ?? '') })} />
+                <FeldEingabe feld={{ name: 'gewerke', titel: 'Nur diese Gewerke (keins gewählt = alle)', art: 'mehrfach', optionen: a.gewerke.map((g, i) => ({ wert: String(i), titel: g })) }}
+                  wert={o().gewerke.map((g) => a.gewerke.indexOf(g)).filter((i) => i >= 0).join(',')} onWert={(w) => setO({ ...o(), gewerke: String(w ?? '').split(',').filter(Boolean).map((i) => a.gewerke[Number(i)]!).filter(Boolean) })} />
               </Show>
               </>}</Show>
             </div>

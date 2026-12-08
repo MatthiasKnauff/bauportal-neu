@@ -346,12 +346,13 @@ export function AllesOffen(p: Mitte): JSX.Element {
   return (
     <div class="alles-offen">
       <div class="nv-kopf">
-        <Show when={filterWahl().length > 1}><div class="auswahl klein" role="radiogroup" aria-label="Was zeigen">   {/* nur „Alle“ – nichts zu wählen */}
-          <For each={filterWahl()}>{(f) => <button type="button" role="radio" aria-checked={aktiv() === f.k} classList={{ aktiv: aktiv() === f.k }}
-            onClick={() => { setFilter(f.k); merken('post.offen.filter', f.k); }}>{f.titel} {alle().filter((x) => passtFilter(x, f.k)).length}</button>}</For></div></Show>
+        {/* der Umschalter Projekt/Alle steht vorn: die Filter dahinter werden mit der Wahl mehr oder weniger – er springt so nicht weg (08.12.2026) */}
         <Show when={projektId()}><div class="auswahl segment klein ao-umfang" role="radiogroup" aria-label="Welche Projekte">
           <button type="button" role="radio" aria-checked={nurProjekt()} classList={{ aktiv: nurProjekt() }} onClick={() => { setNurProjekt(true); merken('post.offen.projekt', true); }}>{String(sicht.projekt?.[projektId()!]?.werte.nummer || verweisname('projekt', projektId()!))}</button>
           <button type="button" role="radio" aria-checked={!nurProjekt()} classList={{ aktiv: !nurProjekt() }} onClick={() => { setNurProjekt(false); merken('post.offen.projekt', false); }}>Alle Projekte</button></div></Show>
+        <Show when={filterWahl().length > 1}><div class="auswahl klein" role="radiogroup" aria-label="Was zeigen">   {/* nur „Alle“ – nichts zu wählen */}
+          <For each={filterWahl()}>{(f) => <button type="button" role="radio" aria-checked={aktiv() === f.k} classList={{ aktiv: aktiv() === f.k }}
+            onClick={() => { setFilter(f.k); merken('post.offen.filter', f.k); }}>{f.titel} {alle().filter((x) => passtFilter(x, f.k)).length}</button>}</For></div></Show>
       </div>
       <div class="ao-zwei" classList={{ 'ao-je-projekt': jeProjekt() }} style={{ '--vorschlag-b': `${vorschlagB()}px` }}>
         <section class="ao-spalte" classList={{ ziel: zielLinks() }} aria-label="Vorschläge"

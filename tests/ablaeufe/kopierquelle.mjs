@@ -80,6 +80,24 @@ ok(await kq.getByRole('radiogroup', { name: 'Neubau oder Altbau' }).count() === 
   ok(!fehler.length && await kq.locator('.kb-pos[data-qid]').count() >= 0, 'EP „< 100000“: Zahlenfilter ohne Fehler');
   await ep.fill(''); await kq.locator('.filterkasten > .filter-x').first().click(); await a.waitForTimeout(600); }
 ok(!/überall/.test(await kq.locator('.katalogbaum').innerText()), '„Suchen in“ entfällt (Entwurf 08.12.2026)');
+// Filterzeile „Gewerk“ sucht in Bereich und Untergruppe (08.12.2026: „000 Baustelleneinrichtung“ ist der Bereich)
+{ const g = kq.getByLabel('Gewerk filtern'); await g.fill('Putz'); await a.waitForTimeout(900);
+  const n = await kq.locator('.kb-pos[data-qid]').count(); ok(n >= 2, 'Gewerk „Putz“ trifft den Bereich – ' + n + ' Treffer');
+  await g.fill('gibtesnicht'); await a.waitForTimeout(900);
+  ok(await kq.locator('.kb-pos[data-qid]').count() === 0, 'Gewerk ohne Treffer: leer');
+  await g.fill(''); await a.waitForTimeout(700); }
+// Kopf flach in einer Zeile und fest: nur die Liste rollt, Suchfeld und Filter bleiben oben (08.12.2026)
+{ const kopf = await kq.locator('.kb-kopf').boundingBox(), aussen = kq.locator('.kq-liste');
+  const hoch = await kq.locator('.kb-kopf').evaluate((el) => Math.max(...[...el.querySelectorAll('button, input')].map((x) => x.getBoundingClientRect().height)));
+  ok(hoch <= 28 && kopf.height <= 96, `Kopf des Katalogs flach: Felder ${Math.round(hoch)} px hoch, Kopf ${Math.round(kopf.height)} px (schmale Seite: drei niedrige Zeilen, breit: eine)`);
+  await a.setViewportSize({ width: 2100, height: 900 }); await a.waitForTimeout(300);
+  { const b = await kq.locator('.kb-kopf').boundingBox(); ok(b.height <= 34 || b.width < 620, `breite Seite: eine Zeile (${Math.round(b.height)} px bei ${Math.round(b.width)} px Breite)`); }
+  await a.setViewportSize({ width: 1600, height: 900 }); await a.waitForTimeout(300);
+  ok(await aussen.evaluate((el) => getComputedStyle(el).overflowY === 'hidden' && el.scrollHeight <= el.clientHeight + 1), 'außen rollt nichts – der Kopf kann nicht wegrollen');
+  await a.screenshot({ path: '/tmp/pruef/kqflach.png' }); }
+// „← Übernehmen“ steht links, gleich hinter der Preiswahl
+{ const u = await kq.getByRole('button', { name: '← Übernehmen' }).boundingBox(), l = await kq.locator('.kb-liste').boundingBox();
+  ok(u && l && u.x < l.x + l.width / 2, `Übernehmen links (${Math.round(u.x - l.x)} px vom Rand)`); }
 // Spalten wählen und ordnen wie in jeder Tabelle (Baustein Spaltenwahl, Rechtsklick auf den Kopf) – 08.12.2026
 { const kopf = kq.locator('.kb-spalten').first(), feld = a.getByRole('dialog', { name: 'Spalten' });
   await kq.getByLabel('Kurztext filtern').fill('Q3'); await a.waitForTimeout(900);

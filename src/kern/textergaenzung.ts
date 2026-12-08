@@ -2,31 +2,37 @@
 // Bietertextergänzungen im Langtext (wie im bisherigen Bauportal, GAEB „Textergänzung der Bieter:in“): ein Feld
 // [[Bieter: Frage]] bzw. [[Bieter: Frage | Vorschlag]] – die Bieter:in füllt es im Angebot aus (z. B. angebotenes Fabrikat).
 // Mit Vorschlag erscheint er „oder gleichwertig“; lässt die Bieter:in das Feld leer, gilt der Vorschlag als angeboten.
+// Pflichtangabe (08.12.2026): ein Feld ohne Vorschlag ist Pflicht – fehlt die Angabe, wird sie nachgefordert. Freiwillig: [[Bieter?: Frage]]
+// (im Ausdruck und in GAEB „Frage (freiwillig)“). Mit Vorschlag gilt immer der Vorschlag als angeboten.
 // Ergänzungen des Büros ([[Büro: Frage = Wert]]) legt man nicht mehr an – aus Vorlagen und GAEB bleiben sie lesbar.
 import { xmlText } from './xml';
 
-export interface Ergaenzung { anfang: number; ende: number; art: 'bieter' | 'buero'; frage: string; wert: string }
-const MUSTER = /\[\[(Bieter|Büro|Buero):\s*([^\]|=]*?)\s*(?:([|=])\s*([^\]]*?)\s*)?\]\]/g;
+export interface Ergaenzung { anfang: number; ende: number; art: 'bieter' | 'buero'; frage: string; wert: string; /** Bieter-Feld ohne Vorschlag, das ausgefüllt sein muss */ pflicht: boolean }
+const MUSTER = /\[\[(Bieter\??|Büro|Buero):\s*([^\]|=]*?)\s*(?:([|=])\s*([^\]]*?)\s*)?\]\]/g;
 
 /** Alle Ergänzungen eines Langtexts. */
 export function ergaenzungen(text: string): Ergaenzung[] {
   const aus: Ergaenzung[] = [];
-  for (const m of text.matchAll(MUSTER)) aus.push({ anfang: m.index!, ende: m.index! + m[0].length, art: m[1] === 'Bieter' ? 'bieter' : 'buero', frage: m[2]!, wert: m[4] ?? '' });
+  for (const m of text.matchAll(MUSTER)) aus.push({ anfang: m.index!, ende: m.index! + m[0].length, art: m[1]!.startsWith('Bieter') ? 'bieter' : 'buero', frage: m[2]!, wert: m[4] ?? '', pflicht: m[1] === 'Bieter' && !(m[4] ?? '').trim() });
   return aus;
 }
 /** Die Ergänzung an einer Stelle (Schreibmarke) – oder keine. */
 export const ergaenzungBei = (text: string, stelle: number) => ergaenzungen(text).find((e) => stelle >= e.anfang && stelle <= e.ende);
 /** Das Feld als Text. */
-export const bieterFeld = (frage: string, vorschlag = '') => `[[Bieter: ${frage.trim()}${vorschlag.trim() ? ` | ${vorschlag.trim()}` : ''}]]`;
+export const bieterFeld = (frage: string, vorschlag = '', pflicht = true) => `[[Bieter${pflicht || vorschlag.trim() ? '' : '?'}: ${frage.trim()}${vorschlag.trim() ? ` | ${vorschlag.trim()}` : ''}]]`;
 /** Fragt die Angabe nach Hersteller, Fabrikat oder Typ? Dann bietet sich ein Vorschlag des Büros an. */
 export const fragtNachProdukt = (frage: string) => /hersteller|fabrikat|typ\b|produkt/i.test(frage);
 /** Vorbelegung des Felds der Bieter:in: 20 Punkte (27.11.2026) – im Ausdruck und im GAEB-Feld; wer sie stehen lässt, hat nichts angegeben. */
 export const LUECKE = '.'.repeat(20);
+/** Zusatz an der Frage eines freiwilligen Felds – im Ausdruck und im Ansprechtext von GAEB */
+const FREIWILLIG = ' (freiwillig)';
+/** Ansprechtext ohne Doppelpunkt und ohne den Zusatz „(freiwillig)“ – die Frage, wie sie im Feld steht. */
+export const frageAus = (ansprechtext: string) => { const f = ansprechtext.trim().replace(/:$/, '').trim(); return f.endsWith(FREIWILLIG.trim()) ? { frage: f.slice(0, -FREIWILLIG.trim().length).trim(), freiwillig: true } : { frage: f, freiwillig: false }; };
 const nurLuecke = (t: string) => /^[.…_\s]*$/.test(t);
 /** Für den Ausdruck: „Angebotenes Fabrikat: .................... (Vorschlag: X oder gleichwertig)“. */
 export function zumDrucken(text: string, linie = LUECKE): string {
-  return text.replace(MUSTER, (_g, art: string, frage: string, _z, wert: string | undefined) => art === 'Bieter'
-    ? `${frage}: ${linie}${wert ? ` (Vorschlag: ${wert} oder gleichwertig)` : ''}`
+  return text.replace(MUSTER, (_g, art: string, frage: string, _z, wert: string | undefined) => art.startsWith('Bieter')
+    ? `${frage}${art === 'Bieter?' && !wert ? FREIWILLIG : ''}: ${linie}${wert ? ` (Vorschlag: ${wert} oder gleichwertig)` : ''}`
     : `${frage}: ${wert || linie}`);
 }
 
@@ -42,10 +48,10 @@ export function gaebText(lang: string, antworten: string[] = []): string {
     for (const m of zeile.matchAll(MUSTER)) {
       h += span(zeile.slice(pos, m.index!));
       const frage = m[2]!.trim(), w = (m[4] ?? '').trim();
-      if (m[1] === 'Bieter') {
+      if (m[1]!.startsWith('Bieter')) {
         const a = antworten[k++] ?? '';
         if (w) h += `<TextComplement Kind="Owner"><ComplCaption>${span(`${frage}: `)}</ComplCaption><ComplBody>${span(`${w} oder gleichwertig`)}</ComplBody></TextComplement>`;
-        h += `<TextComplement Kind="Bidder"><ComplCaption>${span(w ? 'Angeboten: ' : `${frage}: `)}</ComplCaption><ComplBody>${span(a || LUECKE)}</ComplBody></TextComplement>`;
+        h += `<TextComplement Kind="Bidder"><ComplCaption>${span(w ? 'Angeboten: ' : `${frage}${m[1] === 'Bieter?' ? FREIWILLIG : ''}: `)}</ComplCaption><ComplBody>${span(a || LUECKE)}</ComplBody></TextComplement>`;
       } else h += `<TextComplement Kind="Owner"><ComplCaption>${span(`${frage}: `)}</ComplCaption><ComplBody>${span(w)}</ComplBody></TextComplement>`;
       pos = m.index! + m[0].length;
     }
@@ -55,8 +61,8 @@ export function gaebText(lang: string, antworten: string[] = []): string {
 
 /** Ein gelesenes TextComplement → Feld im Langtext (Zwischenmarke, s. gaebZusammen) und die Antwort der Bieter:in. */
 export function gaebFeld(kind: string, ansprechtext: string, inhalt: string): { marke: string; antwort: string | null } {
-  const frage = ansprechtext.trim().replace(/:$/, '').trim(), body = nurLuecke(inhalt) ? '' : inhalt.trim();
-  if (kind.toLowerCase() === 'bidder') return frage.toLowerCase() === 'angeboten' ? { marke: '\u0000B\u0000', antwort: body } : { marke: `[[Bieter: ${frage}]]`, antwort: body };
+  const { frage, freiwillig } = frageAus(ansprechtext), body = nurLuecke(inhalt) ? '' : inhalt.trim();
+  if (kind.toLowerCase() === 'bidder') return frage.toLowerCase() === 'angeboten' ? { marke: '\u0000B\u0000', antwort: body } : { marke: `[[Bieter${freiwillig ? '?' : ''}: ${frage}]]`, antwort: body };
   if (/oder gleichwertig$/.test(body)) return { marke: `\u0000V${frage}\u0000${body.replace(/\s*oder gleichwertig$/, '')}\u0000`, antwort: null };
   return { marke: body ? `[[Büro: ${frage} = ${body}]]` : `[[Büro: ${frage}]]`, antwort: null };
 }

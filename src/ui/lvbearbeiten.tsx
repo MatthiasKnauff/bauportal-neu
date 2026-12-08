@@ -485,6 +485,9 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const bearbeitbareSpalten = (z: LvZeile) => spalten().map((x) => x.id).filter((x) => bearbeitbar(z, x));
   const taste = (e: KeyboardEvent) => {
     if (edit()) return;
+    // Tasten aus Fenstern und Textfeldern, die im LV stehen (Bietertextergänzung, Nummerieren, Vorbemerkungen …), gehören dem Feld –
+    // sonst löscht „Entf“ dort die markierte Zeile des LV (08.12.2026)
+    if ((e.target as HTMLElement).closest('[role="dialog"], textarea, input:not([type="checkbox"]), [contenteditable="true"]')) return;
     const l = sichtbar(), i = l.findIndex((z) => z.id === wahl.markiert()), m = l[i];
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = l[Math.max(0, Math.min(l.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; if (n) { if (e.shiftKey) wahl.erweitern(n.id); else wahl.setMarkiert(n.id); } return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); wahl.alle(); return; }
