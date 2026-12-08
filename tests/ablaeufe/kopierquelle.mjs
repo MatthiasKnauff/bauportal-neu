@@ -54,6 +54,16 @@ await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
   ok(await a.locator('.lvt-zeile[data-id]').count() === n0 + 2, `zwei auf einmal gezogen: ${n0} → ${await a.locator('.lvt-zeile[data-id]').count()}`);
   await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
   await a.locator('.lvt-zeile', { hasText: 'Decken streichen' }).first().click(); await a.waitForTimeout(200); }
+// Ziehen mit markiertem Text (Fehler 08.12.2026): war in der Liste Text markiert, zog der Browser den Text statt der Position – jetzt zieht
+// die Position, und beim Ziehen wird nichts markiert
+{ const q = kq.locator('.kq-zeile:not(.titel)').first(), n0 = await a.locator('.lvt-zeile[data-id]').count(), z = a.locator('.lvt-zeile', { hasText: 'Decken streichen' }).first();
+  await q.evaluate((el) => getSelection().selectAllChildren(el));
+  const bt = await q.locator('.kq-text').boundingBox(), bz = await z.boundingBox();
+  await a.mouse.move(bt.x + 20, bt.y + bt.height / 2); await a.mouse.down(); await a.mouse.move(bt.x + 10, bt.y + 30, { steps: 4 });
+  await a.mouse.move(bz.x + 200, bz.y + bz.height * 0.75, { steps: 8 }); await a.waitForTimeout(100); await a.mouse.up(); await a.waitForTimeout(500);
+  ok(await a.locator('.lvt-zeile[data-id]').count() === n0 + 1 && await a.evaluate(() => String(getSelection())) === '', `mit markiertem Text gezogen: ${n0} → ${await a.locator('.lvt-zeile[data-id]').count()}, nichts markiert`);
+  await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
+  await a.locator('.lvt-zeile', { hasText: 'Decken streichen' }).first().click(); await a.waitForTimeout(200); }
 // ein Katalog als Baum (wie bisher in den Katalogen)
 await kq.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /Eigene Positionen/ }).click();
 ok(await kq.getByRole('searchbox').count() === 1 && await kq.locator('.katalogbaum').count() === 1 && /Gliederung/.test(await kq.locator('.kb-kopf').first().innerText()), 'Katalog als Baum (wie bisher): Gliederung, Suchfeld');

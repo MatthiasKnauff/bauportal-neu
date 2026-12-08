@@ -88,6 +88,9 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   // Ziehen ins LV (Baustein Zeilen ziehen): die angefasste Zeile kommt zur Auswahl, alle gewählten wandern an die Einfügelinie
   const ziehen = (e: PointerEvent, id: string) => {
     const f = lvZielfeld(); if (e.button !== 0 || !f || (e.target as Element).closest('input, button, .klappe')) return;
+    // kein Markieren von Text beim Ziehen (wie im Baustein Reihenliste): mit echter Maus markierte der Browser sonst die Texte der Liste – und ein
+    // zweiter Griff in markierten Text zog dann den Text statt der Position (Fehler 08.12.2026: „Drag & Drop geht im Katalog nicht“)
+    e.preventDefault(); getSelection()?.removeAllRanges();
     zeilenZiehen<{ nach: string | null; y: number }>({ start: e, rollen: f.rollen(),
       // wie bisher: eine gewählte Zeile nimmt alle gewählten mit, eine nicht gewählte nur sich selbst
       ids: () => { if (!gewaehlt().has(id)) setGewaehlt(new Set([id])); return [...gewaehlt()]; },
