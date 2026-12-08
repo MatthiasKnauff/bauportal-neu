@@ -7,7 +7,7 @@
 import type { Modulregister } from '../kern/modul';
 import type { Werte } from '../kern/modell';
 import { wirksam } from '../kern/erben';
-import { datumText as datum } from '../kern/datum';
+import { datumText as datum, zeitBerlin } from '../kern/datum';
 import { htmlText as sicher } from '../kern/xml';
 import { gaebDekodieren, gaebLesen } from '../module/ava/gaeb';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
@@ -30,9 +30,8 @@ export interface Entwurf {
 }
 export interface Unterschrift { bild: string /* PNG, Base64 */; name: string; zeit: string }
 const LEER: Entwurf = { ep: {}, angaben: {}, zusatz: [], nachlass: null, skonto: null, skonto_tage: null, bemerkung: '', fertig: null, geaendert: null, unterschrift: null };
-const amUm = (iso: string) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' });
 /** Die Unterschrift als Bild mit Name und Zeit (Karte und Angebots-PDF). */
-const unterschriftHtml = (u: Unterschrift) => `<img class="unterschrift-bild" src="data:image/png;base64,${u.bild.replace(/[^A-Za-z0-9+/=]/g, '')}" alt="Unterschrift von ${sicher(u.name)}"><div class="unterschrift-name">${sicher(u.name)} · ${sicher(amUm(u.zeit))}</div>`;
+const unterschriftHtml = (u: Unterschrift) => `<img class="unterschrift-bild" src="data:image/png;base64,${u.bild.replace(/[^A-Za-z0-9+/=]/g, '')}" alt="Unterschrift von ${sicher(u.name)}"><div class="unterschrift-name">${sicher(u.name)} · ${sicher(zeitBerlin(u.zeit))}</div>`;
 
 export interface Lage {
   lv: Werte; lvId: string; angebot: string; positionen: { id: string; w: Werte }[];
@@ -181,7 +180,7 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
     <input type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png"${mehrere ? ' multiple' : ''} required aria-label="${titel}"></label>
     <p class="knoepfe"><button type="submit" class="zweit">Schicken</button></p></form>`;
   return `<div class="angebot"><h2>Angebot: ${sicher(String(l.lv.nummer ?? ''))} ${sicher(String(l.lv.name ?? ''))}</h2>
-    <p class="jkopf"><span>${zu ? `<b>Abgegeben am ${sicher(new Date(l.entwurf.fertig!).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' }))}</b>` : `Abgabe bis ${sicher(datum(String(f.gueltig_bis ?? '')))}${l.lv.abgabe_zeit ? `, ${sicher(String(l.lv.abgabe_zeit))}` : ''}`}</span>
+    <p class="jkopf"><span>${zu ? `<b>Abgegeben am ${sicher(zeitBerlin(l.entwurf.fertig!))}</b>` : `Abgabe bis ${sicher(datum(String(f.gueltig_bis ?? '')))}${l.lv.abgabe_zeit ? `, ${sicher(String(l.lv.abgabe_zeit))}` : ''}`}</span>
     <span>${l.einstellung.aendern === 'frist' && !zu ? 'Sie können bis zur Frist ändern – es gilt der letzte gespeicherte Stand.' : zu ? '' : 'Bis Sie „Jetzt bin ich fertig“ sagen, können Sie ändern.'}</span></p>
     ${m ? `<p class="${m[1] ? 'ok' : 'fehler'}">${m[0]}</p>` : ''}
     <section class="block"><p class="knoepfe" style="margin:0"><a class="knopf" href="/partner/${s}/quittung">PDF-Quittung (Stand jetzt)</a></p>

@@ -4,6 +4,7 @@
 // Administrator:innen in Verwaltung → Prüf-KI erzeugen (einmal angezeigt, gespeichert nur als Prüfsumme). Ein Schlüssel gilt
 // eine einstellbare Zeit (ab Werk 7 Tage). Für KIs, die keinen eigenen Kopf schicken können (Chat), gibt es einen Lese-Link
 // (Schlüssel in der Adresse, nur GET, 24 Stunden) – Ratschläge kommen dann als Text zurück und werden in der Verwaltung eingefügt.
+import { heuteBerlin } from '../kern/datum';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { REGELN, codeNetz, datenNetz, pruefen, umfeld, type Netz } from '../kern/aufbaunetz';
@@ -79,7 +80,7 @@ export function prueferRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const text = (k: string, max: number) => String(b[k] ?? '').trim().slice(0, max), id = randomUUID();
     await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'pruef_ki', objekt: 'pruefrat', art: 'anlegen', objektId: id, werte: {
       titel: text('titel', 200), text: text('text', 8000), baustein: text('baustein', 300), regel: text('regel', 100), stand: 'offen', antwort: '',
-      eingang: new Date().toLocaleDateString('sv', { timeZone: 'Europe/Berlin' }), zugang,
+      eingang: heuteBerlin(), zugang,
     } });
     return id;
   };

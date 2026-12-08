@@ -2,6 +2,7 @@
 // den eigenen Projekten zuordnen (module/post/eingang.ts) und als Übersicht ablegen – je Mail ein Eintrag „eingang“, den nur sie sieht.
 // Rechnungen, Nachträge, Angebote und Pläne werden gleich zur Aufgabe mit Frist (Prüfpflicht, eine Mail – eine Aufgabe). Gelesen wird
 // nach dem Rhythmus der Person (Mein Konto) oder auf Knopfdruck; geschrieben wird nie etwas ins Postfach.
+import { tagBerlin } from '../kern/datum';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
@@ -57,7 +58,7 @@ export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutze
     if (ich.has(m.von) || m.von === m.postfach) continue;   // selbst geschickt (auch die Kopie im Büro-Postfach)
     if (nurKenntnis(m, new Set([...ich, m.postfach])) && !angesprochen(m.suchtext || m.vorschau, namen)) continue;   // nur in CC
     const z = zuordnen(m, P, namen, gelernt); if (!z) continue;
-    const id = randomUUID(), eingang = new Date(m.zeit).toLocaleDateString('sv', { timeZone: 'Europe/Berlin' });
+    const id = randomUUID(), eingang = tagBerlin(m.zeit);
     const pp = pruefpflicht(m, z.art, eingang), aufgabe = pp ? randomUUID() : null;
     if (pp && aufgabe) {
       befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'posteingang', objekt: 'aufgabe', art: 'anlegen', objektId: aufgabe,

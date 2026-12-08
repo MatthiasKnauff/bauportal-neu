@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import type { Werte } from '../kern/modell';
-import { datumPlus, datumText, heuteIso } from '../kern/datum';
+import { datumPlus, datumText, heuteIso, tagBerlin, zeitBerlin } from '../kern/datum';
 import { angebotUebernehmen } from './partnerangebotbuero';
 import { angebotLage, quittungHtml } from './partnerangebot';
 import { pdfAus } from './druck';
@@ -153,10 +153,9 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       // Freigabe der Vergabe online: Datum und Name an das LV (wie die Freigabe auf Papier), dazu ein To-do; Rückfrage: nur das To-do
       const lv = (await db.query('select id, nummer, name from o_lv where id::text = $1 and not geloescht', [String(freigabe.ziel ?? '')])).rows[0];
       if (!lv) return true;
-      const was = [lv.nummer, lv.name].filter(Boolean).join(' '), wann = new Date(e.zeit).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' });
+      const was = [lv.nummer, lv.name].filter(Boolean).join(' '), wann = zeitBerlin(e.zeit, true);
       if (e.frei) {
-        await befehl('lv', 'aendern', String(lv.id), { vergabe_frei_am: new Date(e.zeit).toLocaleDateString('sv', { timeZone: 'Europe/Berlin' }),   // der Tag hier, nicht der in UTC (kurz nach Mitternacht)
-           vergabe_frei_durch: `${e.name} (online, ${wann})` });
+        await befehl('lv', 'aendern', String(lv.id), { vergabe_frei_am: tagBerlin(e.zeit),  vergabe_frei_durch: `${e.name} (online, ${wann})` });
         await todo(`Vergabe freigegeben: ${was}`, `${e.name} hat die Vergabe am ${wann} online freigegeben – jetzt kann beauftragt werden.`);
       } else await todo(`Rückfrage zum Vergabevorschlag ${was} von ${freigabe.name}`, e.text);
       return true;

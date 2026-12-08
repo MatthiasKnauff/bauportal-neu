@@ -22,7 +22,7 @@ import { logoDaten } from './buerodatei';
 import { heuteGeschickt, type Eingangsstelle } from './partnereingang';
 import { auftragPreise, ausFormular, eingereicht, einreichenMerken, nachtraegeVon, nachtragAusFormular, nachtragHtml, rechnungHtml } from './partnerauftrag';
 import { ANGEBOT_SKRIPT, auftragHtml, angebotHtml, angebotLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, zeichnenHtml, type Entwurf } from './partnerangebot';
-import { datumText as datum, heuteIso } from '../kern/datum';
+import { datumText as datum, heuteIso, zeitBerlin } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
 import { htmlText as sicher } from '../kern/xml';
 import { festlegen, passwortPruefen, zugang, zugangHtml, zuruecksetzenAnfordern, zuruecksetzenGilt } from './partnerpasswort';
@@ -164,12 +164,11 @@ interface Vergabeantwort { name: string; frei: boolean; text: string; zeit: stri
 async function vergabeAntwort(db: Db, freigabe: string): Promise<Vergabeantwort | null> {
   return ((await db.query("select daten from kern_partner_eingang where freigabe = $1 and art = 'vergabe' order by zeit desc limit 1", [freigabe])).rows[0]?.daten as Vergabeantwort | undefined) ?? null;
 }
-const zeitText = (iso: string) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' });
 /** Die Seite „Vergabevorschlag freigeben“: PDF ansehen, mit Namen freigeben oder eine Rückfrage stellen; danach steht dort, was gesagt wurde. */
 function vergabeHtml(s: string, f: Werte, a: Vergabeantwort | null, m: string): string {
   const titel = sicher(String((jsonAus<{ titel?: string }>(f.stand, {})).titel ?? ''));
-  const stand = a?.frei ? `<p class="hinweis"><b>Freigegeben am ${sicher(zeitText(a.zeit))} durch ${sicher(a.name)}.</b> Vielen Dank – das Büro ist benachrichtigt.</p>`
-    : a ? `<p class="hinweis">Ihre Rückfrage vom ${sicher(zeitText(a.zeit))} ist beim Büro angekommen. Sie können die Vergabe weiterhin freigeben.</p>` : '';
+  const stand = a?.frei ? `<p class="hinweis"><b>Freigegeben am ${sicher(zeitBerlin(a.zeit, true))} durch ${sicher(a.name)}.</b> Vielen Dank – das Büro ist benachrichtigt.</p>`
+    : a ? `<p class="hinweis">Ihre Rückfrage vom ${sicher(zeitBerlin(a.zeit, true))} ist beim Büro angekommen. Sie können die Vergabe weiterhin freigeben.</p>` : '';
   const fehlt = m === 'name' ? '<p class="hinweis">Bitte Ihren Namen eintragen und das Häkchen setzen.</p>' : m === 'text' ? '<p class="hinweis">Bitte die Rückfrage eintragen.</p>' : '';
   return `<div class="angebot"><h2>Vergabevorschlag${titel ? ` · ${titel}` : ''}</h2>
     <section class="block"><h3>Der Vorschlag des Büros</h3><p>Im PDF stehen die eingegangenen Angebote nach Rang, die vorgeschlagene Firma und die Begründung.</p>

@@ -7,7 +7,11 @@ export const isoVon = (d: Date) => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}
 /** Heute als JJJJ-MM-TT, nach der Uhr hier – nie über toISOString (Weltzeit: kurz nach Mitternacht wäre das noch gestern). */
 export const heuteIso = (): string => isoVon(new Date());
 /** heute in Deutschland – auf dem Server (läuft in UTC) statt heuteIso */
-export const heuteBerlin = (): string => new Date().toLocaleDateString('sv', { timeZone: 'Europe/Berlin' });
+export const heuteBerlin = (): string => tagBerlin(new Date());
+/** Der Tag eines Zeitpunkts hier (JJJJ-MM-TT) – nicht der in UTC: kurz nach Mitternacht wäre das noch gestern. */
+export function tagBerlin(zeit: Date | string): string { return new Date(zeit).toLocaleDateString('sv', { timeZone: 'Europe/Berlin' }); }
+/** Ein Zeitpunkt zum Lesen in hiesiger Zeit: „08.12.26, 00:45“ – lang: „08.12.2026, 00:45“. */
+export function zeitBerlin(zeit: Date | string, lang = false): string { return new Date(zeit).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: lang ? 'medium' : 'short', timeStyle: 'short' }); }
 const gueltig = (j: number, m: number, t: number) => { const d = new Date(j, m - 1, t); return d.getFullYear() === j && d.getMonth() === m - 1 && d.getDate() === t ? isoVon(d) : null; };
 
 /** Abstand zu einem Datum (ISO) – Tage, Wochen, Monate (Monatsende bleibt im Monat: 31.01. + 1 Monat = 28./29.02.). */

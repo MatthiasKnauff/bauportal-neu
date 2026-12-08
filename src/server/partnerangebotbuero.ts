@@ -2,7 +2,7 @@
 // (angebot_preis, wie beim Einlesen einer GAEB-Datei) und zum Stand „Online-Angebot“ an der Karte. Bei öffentlichen Ausschreibungen
 // (VOB/A) bleibt er bis zur Eröffnung liegen; „bis Fertig“ zählt dann nur, was abgegeben ist. Sonst sieht das Büro jeden Stand sofort.
 import type { Modulregister } from '../kern/modul';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, zeitBerlin } from '../kern/datum';
 import type { Db } from './db';
 import { lvEinstellung, type Entwurf } from './partnerangebot';
 import { euro } from '../kern/werttext';
@@ -27,10 +27,9 @@ export async function angebotUebernehmen(db: Db, register: Modulregister, befehl
     if (x) { if (Number(x.ep ?? NaN) !== (ep ?? NaN) || (x.angaben ?? null) !== angaben) await befehl('angebot_preis', 'aendern', String(x.id), { ep, angaben }); }
     else if (ep != null) await befehl('angebot_preis', 'anlegen', crypto.randomUUID(), { projekt: String(a.projekt), angebot: String(a.id), position: pos, ep, angaben });
   }
-  const zeit = (iso: string) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' });
   const zusatz = [...(e.zusatz ?? []).map((z) => `${z.kurztext} – ${z.menge ?? 1} ${z.einheit || 'psch'} à ${euro(z.ep)}${z.langtext ? `\n   ${z.langtext.replace(/\n/g, '\n   ')}` : ''}`), ...(e.bemerkung ? [`Bemerkung: ${e.bemerkung}`] : [])].join('\n');
   await befehl('angebot', 'aendern', String(a.id), {
-    online: e.fertig ? `abgegeben am ${zeit(e.fertig)}` : `in Arbeit – zuletzt gespeichert ${zeit(e.geaendert ?? new Date().toISOString())}`,
+    online: e.fertig ? `abgegeben am ${zeitBerlin(e.fertig)}` : `in Arbeit – zuletzt gespeichert ${zeitBerlin(e.geaendert ?? new Date().toISOString())}`,
     online_zusatz: zusatz || null, nachlass: e.nachlass ?? null, skonto: e.skonto ?? null, skonto_tage: e.skonto_tage ?? null,
     ...(e.fertig ? { eingang: e.fertig.slice(0, 10) } : {}) });
   return true;
