@@ -149,9 +149,11 @@ export function Rahmen(p: {
 
   // Am Handy stehen die Plätze nacheinander: der Baum ist dort ein eigener Schritt, unabhängig vom Zuklappen am großen Bildschirm.
   const schmal = handy;
-  // Details als bewegliches Fenster (wie bisher: jeder Bereich rechts ließ sich abdocken): rechts frei, die Details schweben über der Seite – gemerkt
-  const [rechtsFrei, setRechtsFreiRoh] = createSignal(holenText(merk('rechts_frei')) === 'ja');
-  const setRechtsFrei = (an: boolean) => { setRechtsFreiRoh(an); merkenText(merk('rechts_frei'), an ? 'ja' : 'nein'); };
+  // Details als bewegliches Fenster (wie bisher: jeder Bereich rechts ließ sich abdocken): rechts frei, die Details schweben über der Seite
+  // gemerkt je App (08.12.2026): in der Türliste gelöst heißt nicht, dass die Details auch im LV oder in den Adressen fehlen
+  const freiMerk = `bp_rahmen_${p.schluessel.split('.')[0]}_rechts_frei`;
+  const [rechtsFrei, setRechtsFreiRoh] = createSignal(holenText(freiMerk) === 'ja');
+  const setRechtsFrei = (an: boolean) => { setRechtsFreiRoh(an); merkenText(freiMerk, an ? 'ja' : 'nein'); };
   const [abgedockt, setAbgedockt] = createSignal(false);   // rechts im eigenen Browserfenster (unterbau/fensterabgleich)
   const rechtsWeg = () => (rechtsZu() || rechtsFrei()) && !schmal();   // am Handy gibt es kein Zuklappen: Details sind dort ein eigener Schritt
   // Am Handy (wie im bisherigen Bauportal): der Hauptknopf „Neu“ wandert als ＋ in die Leiste unten – nur in Apps, die dort alles können;

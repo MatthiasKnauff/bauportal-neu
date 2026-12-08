@@ -55,6 +55,8 @@ ok(true, '… und Enter öffnet sie');
 // Details als bewegliches Fenster lösen und wieder andocken (wie bisher abdocken)
 await a.locator('.platz-rechts').getByRole('button', { name: 'Als bewegliches Fenster lösen' }).first().click(); await a.waitForTimeout(300);
 ok(await a.locator('.schwebefenster .karte').count() === 1 && await a.locator('.platz-rechts:not(.schwebend)').count() === 0, 'Details als bewegliches Fenster: rechts frei, Karte schwebt');
+{ const k = await a.evaluate(() => Object.keys(localStorage).filter((x) => /rechts_frei/.test(x)));
+  ok(k.length === 1 && /^bp_rahmen_[a-z0-9]+_rechts_frei$/.test(k[0]), `gelöst wird je App gemerkt, nicht für alle (${k.join(', ')})`); }
 await a.locator('.schwebefenster').getByRole('button', { name: 'Wieder rechts andocken' }).first().click(); await a.waitForTimeout(300);
 ok(await a.locator('.schwebefenster').count() === 0, 'wieder rechts angedockt');
 await a.screenshot({ path: '/tmp/pruef/r-2.png' });
