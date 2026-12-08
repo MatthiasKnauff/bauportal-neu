@@ -8,7 +8,6 @@ import { LEER, umschalten, type Bedingung } from '../kern/filterbedingung';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Klappe } from './baukasten/baum';
 import { Zeichen } from './baukasten/zeichen';
-import { faktorVon } from './umrechnung';
 import { geld } from '../kern/werttext';
 import { holen as gemerkt, merken } from './unterbau/speicher';
 import { hinweis } from './unterbau/meldungen';
@@ -35,7 +34,7 @@ export const katalogAnzahl = (k: string) => (katalogAeste() ?? []).filter((a) =>
 /** auswahl/klick: gewählte Positionen (Baustein Auswahl, Klick wie in der Kopierquelle); onDoppel: Doppelklick (Karte der Position);
  *  onGeladen: jede geladene Zeile (für „Übernehmen“). */
 export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () => string[]; klick: (e: MouseEvent, id: string) => void; onDoppel: (z: Katalogzeile) => void;
-  onGeladen: (z: Katalogzeile[]) => void; preise: boolean;
+  onGeladen: (z: Katalogzeile[]) => void; /** Preis der Position nach der Wahl der Kopierquelle (null: keiner) */ preis: (w: Werte) => number | null;
   /** Drag & Drop ins LV (wie die übrigen Quellen) */ ziehen?: (e: PointerEvent, id: string) => void }): JSX.Element {
   const merker = `bp.katalogbaum.${p.katalog}`;
   const g = gemerkt<{ auf?: string[]; oft?: Record<string, number>; bau?: string }>(merker, {});
@@ -89,13 +88,12 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
   const haeufig = createMemo(() => gewerke().filter((a) => oft()[schluessel(a.pfad)]).sort((a, b) => oft()[schluessel(b.pfad)]! - oft()[schluessel(a.pfad)]!).slice(0, 6));
   let liste!: HTMLDivElement;
   const hin = (a: Ast) => queueMicrotask(() => liste.querySelector(`[data-ast="${CSS.escape(schluessel(a.pfad))}"]`)?.scrollIntoView({ block: 'start' }));
-  const ep = (w: Werte) => geld(w.ep_mittel == null || w.ep_mittel === '' ? null : Number(w.ep_mittel) * faktorVon(w));
   const position = (z: Katalogzeile, tiefe: number) => (
     <div role="listitem" class="kb-pos" data-qid={z.id} classList={{ an: p.auswahl.hat(z.id) }} style={{ '--tiefe': tiefe }} onClick={(e) => p.klick(e, z.id)} onDblClick={() => p.onDoppel(z)} onPointerDown={(e) => p.ziehen?.(e, z.id)}>
       <Haken auswahl={p.auswahl} id={z.id} name="Position" reihe={p.reihe} />
       <span class="kb-oz">{String(z.werte.code ?? '')}</span>
       <span class="kb-text"><span>{String(z.werte.kurz ?? '')}</span><Show when={z.werte.grundtext && z.werte.grundtext !== z.werte.kurz}><small>{String(z.werte.grundtext)}</small></Show></span>
-      <span class="kb-eh">{String(z.werte.einheit ?? '')}</span><span class="kb-ep">{p.preise ? ep(z.werte) : ''}</span>
+      <span class="kb-eh">{String(z.werte.einheit ?? '')}</span><span class="kb-ep">{((x) => (x == null ? '' : geld(x)))(p.preis(z.werte))}</span>
     </div>);
   return (
     <div class="katalogbaum">

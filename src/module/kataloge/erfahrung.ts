@@ -52,3 +52,16 @@ export function erfahrungspreise(q: Quellen, heute: string, ref: (code: string) 
 
 /** Median der eigenen Preise (ohne die Mediane der Angebote doppelt zu zählen: Aufträge und von Hand notierte). */
 export const eigenerMedian = (l: Erfahrung[]) => median(l.filter((e) => e.art !== 'median').map((e) => e.ep));
+
+/** Welcher Preis beim Übernehmen aus den Katalogen (wie bisher „Preise aus den Baudaten“): Katalog tief · mittel · hoch, Median der eigenen
+ *  Preise oder der neueste eigene – 'aus': ohne Preis. Fehlt der gewählte (keine Spanne, keine eigenen Preise), gilt der mittlere. */
+export const PREISART = { aus: 'ohne Preise', von: 'Katalog tief', mittel: 'Katalog mittel', bis: 'Katalog hoch', eigen_median: 'Median eigene', eigen_neu: 'Neuester eigener' } as const;
+export type Preisart = keyof typeof PREISART;
+export function preisNachWahl(art: Preisart, katalog: { von: number | null; mittel: number | null; bis: number | null }, eigene: Erfahrung[]): number | null {
+  if (art === 'aus') return null;
+  if (art === 'von' && katalog.von != null) return katalog.von;
+  if (art === 'bis' && katalog.bis != null) return katalog.bis;
+  if (art === 'eigen_neu' && eigene.length) return eigene[0]!.ep;
+  if (art === 'eigen_median' && eigene.length) return eigenerMedian(eigene) ?? eigene[0]!.ep;
+  return katalog.mittel;
+}

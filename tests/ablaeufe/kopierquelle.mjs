@@ -73,6 +73,15 @@ ok(/OZ\s*Kurztext\s*EH\s*EP/.test(await kq.locator('.kb-spalten').innerText()) &
   if (await gw.count()) { await gw.first().click(); await kq.locator('.kb-pos input').first().waitFor({ timeout: 8000 });
     const pfeil = await gw.first().locator('.klappe').boundingBox(), haken = await kq.locator('.kb-pos input').first().boundingBox();
     ok(haken.x > pfeil.x + pfeil.width / 2, `Positionen eingerückt hinter die Pfeilspitze (${Math.round(pfeil.x)} → ${Math.round(haken.x)})`);
+    // Preiswahl (08.12.2026): Katalog tief · mittel · hoch, eigene – „ohne Preise“ zeigt und übernimmt keinen
+    { const wahl = kq.locator('.kq-optionen .auswahlliste-knopf'), eps = () => kq.locator('.kb-pos[data-qid] .kb-ep').allInnerTexts();
+      const vorher = (await eps()).join('|');
+      await wahl.click(); const namen = await a.getByRole('option').allInnerTexts();
+      ok(['ohne Preise', 'Katalog tief', 'Katalog mittel', 'Katalog hoch', 'Median eigene', 'Neuester eigener'].every((n) => namen.some((x) => x.trim() === n)), 'Preise: ' + namen.join(' · '));
+      await a.getByRole('option', { name: 'ohne Preise' }).click(); await a.waitForTimeout(200);
+      ok((await eps()).every((x) => !x.trim()), '„ohne Preise“: keine Preise in der Liste – ' + JSON.stringify(await eps()) + ' ' + await wahl.innerText());
+      await wahl.click(); await a.getByRole('option', { name: 'Katalog mittel' }).click(); await a.waitForTimeout(200);
+      ok((await eps()).join('|') === vorher, '„Katalog mittel“ wie vorher: ' + vorher); }
     await kq.locator('.kb-pos input').first().check();
     ok(/1 Position/.test(await kq.locator('.kq-hinweis').innerText()), 'angehakt: 1 Position gewählt');
     // wie bisher (07.12.2026): Klick wählt nur diese, Strg+Klick dazu, Doppelklick zeigt die Karte der Position

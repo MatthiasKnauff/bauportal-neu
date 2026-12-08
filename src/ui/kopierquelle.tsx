@@ -10,7 +10,9 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { Ebenen, astKlappen, Klappe, Ordner } from './baukasten/baum';
 import { lvFolge } from './avakopf';
 import { lebende, sicht } from './unterbau/abgleich';
-import { faktorVon } from './umrechnung';
+import { katalogPreis } from './umrechnung';
+import { PREISART, erfahrungspreise, preisNachWahl, type Erfahrung, type Preisart } from '../module/kataloge/erfahrung';
+import { heuteIso } from '../kern/datum';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { merken as speichern, holen } from './unterbau/speicher';
 import { Dialog } from './baukasten/dialog';
@@ -33,7 +35,7 @@ const BAUM = 'katalog:baum:', KORB = 'katalog:korb';
 const baumName = (q: string) => (q.startsWith(BAUM) ? q.slice(BAUM.length) : null);
 const MERKER = 'bp.kopierquelle';
 const merken = (w: Record<string, unknown>) => speichern(MERKER, { ...gemerkt(), ...w });
-const gemerkt = (): { quelle?: string; lv?: string; mengen?: boolean; preise?: boolean } => holen(MERKER, {});
+const gemerkt = (): { quelle?: string; lv?: string; mengen?: boolean; preise?: boolean; preisart?: Preisart } => holen(MERKER, {});
 
 // Frage nach dem Übernehmen aus dem Korb – außerhalb der Kopierquelle gemerkt: das Einfügen zeichnet die rechte Seite neu
 const [korbFrage, setKorbFrage] = createSignal<string[] | null>(null);
@@ -54,6 +56,18 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const [lvWahl, setLvWahl] = createSignal<string | null>(g.lv ?? null);
   const lvId = () => (lvs().some((l) => l.id === lvWahl()) ? lvWahl() : lvs()[0]?.id ?? null);
   const [mengen, setMengen] = createSignal(g.mengen ?? true), [preise, setPreise] = createSignal(g.preise ?? true);
+  // Kataloge: welcher Preis übernommen wird (08.12.2026, wie bisher „Preise aus den Baudaten“) – gemerkt je Person
+  const [preisart, setPreisart] = createSignal<Preisart>(g.preisart && g.preisart in PREISART ? g.preisart : g.preise === false ? 'aus' : 'mittel');
+  const eigeneQuellen = createMemo(() => ({ positionen: lebende('lv_position'), angebote: lebende('angebot'), preise: lebende('angebot_preis'), lvs: sicht.lv ?? {}, hand: lebende('erfahrungspreis') }));
+  const eigeneJe = createMemo(() => { void eigeneQuellen(); return new Map<string, Erfahrung[]>(); });   // je Nr. einmal gerechnet, bis sich die Quellen ändern
+  const eigene = (w: Zeile['werte']): Erfahrung[] => {
+    const code = String(w.kennung ?? w.code ?? '').trim(), m = eigeneJe(); if (!code) return [];
+    if (!m.has(code)) m.set(code, erfahrungspreise(eigeneQuellen(), heuteIso(), () => katalogPreis(w), code).get(code) ?? []);
+    return m.get(code)!;
+  };
+  /** Preis einer Katalogposition nach der Wahl – heute (Baupreisindex, Region, eigener Lohn); eigene Preise, wie sie notiert oder vergeben wurden. */
+  const katalogEp = (w: Zeile['werte']): number | null => preisNachWahl(preisart(), { von: katalogPreis(w, 'ep_von'), mittel: katalogPreis(w), bis: katalogPreis(w, 'ep_bis') },
+    preisart().startsWith('eigen') ? eigene(w) : []);
   // Wählen wie in jeder Liste (Baustein Auswahl): Klick wählt, Strg+Klick dazu/weg, Umschalt+Klick von–bis
   const auswahl = auswahlAnlegen(), gewaehlt = auswahl.ids;
   const setGewaehlt = (s: Set<string>) => { auswahl.leeren(); s.forEach((x) => auswahl.umschalten(x)); };
@@ -83,7 +97,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   // nach dem Übernehmen aus dem Korb (wie bisher): leeren? – alles übernommen: leeren oder behalten; ein Teil: die übernommenen heraus, alles leeren oder behalten
   const nachKorb = (ids: string[]) => { if (quelle() === KORB && ids.length) setKorbFrage(ids); };
   const anzahl = () => (katalog() ? gewaehlt().size : ablage().filter((x) => !x.titel).length);
-  const ablage = (): Ablage => (katalog() ? ablageAusKatalog(liste().filter((t) => gewaehlt().has(t.id)).map((t) => t.werte), { preise: preise(), umrechnen: faktorVon })
+  const ablage = (): Ablage => (katalog() ? ablageAusKatalog(liste().filter((t) => gewaehlt().has(t.id)).map((t) => t.werte), { preis: katalogEp })
     : ablageAus(zeilen(), (id) => nachId().get(id)?.werte, [...gewaehlt()], { mengen: mengen(), preise: preise() }));
   // Ziehen ins LV (Baustein Zeilen ziehen): die angefasste Zeile kommt zur Auswahl, alle gewählten wandern an die Einfügelinie
   const ziehen = (e: PointerEvent, id: string) => {
@@ -114,7 +128,10 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
         </Show>
         <div class="kq-optionen">
           <Show when={!katalog()}><label><input type="checkbox" checked={mengen()} onChange={(e) => { setMengen(e.currentTarget.checked); merken({ mengen: e.currentTarget.checked }); }} /> Mengen</label></Show>
-          <label title={katalog() ? 'Mittlerer Preis des Katalogs, auf heute und die Region umgerechnet, als Schätzpreis' : 'Preise der Quelle als Schätzpreis'}><input type="checkbox" checked={preise()} onChange={(e) => { setPreise(e.currentTarget.checked); merken({ preise: e.currentTarget.checked }); }} /> Preise als Schätzung</label>
+          <Show when={katalog()} fallback={<label title="Preise der Quelle als Schätzpreis"><input type="checkbox" checked={preise()} onChange={(e) => { setPreise(e.currentTarget.checked); merken({ preise: e.currentTarget.checked }); }} /> Preise als Schätzung</label>}>
+            <Auswahlliste titel="Welcher Preis als Schätzpreis ins LV geht – auf heute und die Region umgerechnet; ohne Spanne oder eigene Preise gilt der mittlere" vorsatz="Preise:"
+              optionen={(Object.keys(PREISART) as Preisart[]).map((k) => ({ wert: k, titel: PREISART[k] }))} wert={preisart()} onWert={(w) => { setPreisart(w as Preisart); merken({ preisart: w as Preisart }); }} />
+          </Show>
           <span class="still-text klein-text kq-hinweis" title={HINWEIS}>{anzahl() ? `${anzahl()} ${anzahl() === 1 ? 'Position' : 'Positionen'} gewählt` : HINWEIS}</span>
           <button type="button" class="knopf klein haupt" disabled={!anzahl() && !ablage().length} title="Unter der markierten Zeile des LV einfügen (ohne Markierung ans Ende der Ebene)" onClick={uebernehmen}>← Übernehmen</button>
         </div>
@@ -139,9 +156,9 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
               <For each={liste()}>{(t) => <div role="listitem" class="kq-zeile" data-qid={t.id} classList={{ an: gewaehlt().has(t.id) }} onClick={(e) => klick(e, t.id)} onDblClick={() => doppel(t)} onPointerDown={(e) => ziehen(e, t.id)}>
                 <Haken auswahl={auswahl} id={t.id} name="Position" reihe={reihe} />
                 <span class="kq-oz">{String(t.werte.code ?? '')}</span><span class="kq-text" title={String(t.werte.grundtext ?? '')}>{String(t.werte.kurz ?? '')}</span>
-                <span class="kq-menge">{String(t.werte.einheit ?? '')}</span><span class="kq-ep">{geld(t.werte.ep_mittel == null || t.werte.ep_mittel === '' ? null : Number(t.werte.ep_mittel) * faktorVon(t.werte))}</span></div>}</For>
+                <span class="kq-menge">{String(t.werte.einheit ?? '')}</span><span class="kq-ep">{geld(katalogEp(t.werte))}</span></div>}</For>
             </Show>}>
-            {(k) => <KatalogBaum katalog={k} auswahl={auswahl} reihe={reihe} klick={klick} onDoppel={doppel} onGeladen={(z) => z.forEach((x) => geladen.set(x.id, x))} preise={preise()} ziehen={ziehen} />}
+            {(k) => <KatalogBaum katalog={k} auswahl={auswahl} reihe={reihe} klick={klick} onDoppel={doppel} onGeladen={(z) => z.forEach((x) => geladen.set(x.id, x))} preis={katalogEp} ziehen={ziehen} />}
           </Show>
         </Show>
       </div>
