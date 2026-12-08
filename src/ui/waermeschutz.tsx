@@ -1,7 +1,7 @@
 // App Wärmeschutz in der Oberfläche (wie bisher der Bauteilnachweis): Abfolge Grundlagen → Bauteile → Prüfung → Nachweis. Die Bauteile
 // zeigen auf Aufbauten des Gebäudemodells – deren Schichten (Baustoff aus dem Katalog) stehen in der Karte des Bauteils, gerechnet wird
 // beim Tippen (module/waermeschutz: physik.ts, regeln.ts, nachweis.ts). Der Nachweis (Grundlagen) entsteht beim ersten Eintragen.
-import { projektTitel as projektTitelVon } from '../kern/werttext';
+import { projektTitel as projektTitelVon, jsonAus } from '../kern/werttext';
 import { For, Show, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Wert, Werte } from '../kern/modell';
@@ -176,7 +176,7 @@ function ausMuster(m: Muster): Vorlage | null {
     return { material: String(st.werte.name ?? ''), dicke: x.d, baustoff: st.id, ...(x.gefach ? { gefach_baustoff: stoff.get(baustoffKennung(x.gefach.b))!.id, gefach_breite: x.gefach.breite, gefach_abstand: x.gefach.abstand } : {}) };
   }) };
 }
-const katalogSchichten = (k: Zeile): Werte[] => { try { const L = JSON.parse(String(k.werte.schichten || '[]')) as Werte[]; return Array.isArray(L) ? L : []; } catch { return []; } };
+const katalogSchichten = (k: Zeile): Werte[] => { const L = jsonAus<Werte[]>(k.werte.schichten, []); return Array.isArray(L) ? L : []; };
 const ausKatalog = (k: Zeile): Vorlage => ({ name: String(k.werte.name ?? ''), titel: `Aufbau „${String(k.werte.name ?? '')}“ aus dem Bauteilkatalog`, schichten: katalogSchichten(k) });
 
 const ART_VON_TYP: Record<string, string> = { wand: 'aussenwand', steildach: 'dach', flachdach: 'dach', ogd: 'decke', kellerdecke: 'decke', decke_aussen: 'decke', bodenplatte: 'bodenplatte', erdwand: 'aussenwand', innenwand: 'innenwand' };

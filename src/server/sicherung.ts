@@ -17,6 +17,7 @@ import type { Db } from './db';
 import { Dienstfehler, dienst, geheimnisLesen, geheimnisSetzen, kennwortAus, zugang, type Zugang } from './ablage';
 import { SICHERUNGSZIEL_ID } from '../module/verwaltung/beipackzettel';
 import { KENNUNG } from '../kern/modell';
+import { jsonAus } from '../kern/werttext';
 
 export const ORDNER = () => join(process.env.DATEN_PFAD ?? '/data', 'sicherung');
 /** auto: nachts · manuell: „Jetzt sichern“ · vor: vor dem Zurückspielen (wie bisher „vor-wiederherstellung“, die letzten 10 bleiben) */
@@ -67,7 +68,7 @@ export async function ordnerInDerAblage(db: Db): Promise<string | null> {
 
 const lies = async (db: Db): Promise<{ name: string; zeit: string; fehler: string }> => {
   const r = (await db.query("select wert from kern_meta where schluessel = 'sicherung.aussen'")).rows[0] as { wert: string } | undefined;
-  try { return { name: '', zeit: '', fehler: '', ...(r ? JSON.parse(r.wert) : {}) }; } catch { return { name: '', zeit: '', fehler: '' }; }
+  return { name: '', zeit: '', fehler: '', ...jsonAus<Record<string, string>>(r?.wert, {}) };
 };
 const merke = (db: Db, w: { name: string; zeit: string; fehler: string }) =>
   db.query("insert into kern_meta values ('sicherung.aussen', $1) on conflict (schluessel) do update set wert = excluded.wert", [JSON.stringify(w)]);

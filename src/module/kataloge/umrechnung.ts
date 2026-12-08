@@ -2,6 +2,7 @@
 // Baupreisindex zum Preisstand des Katalogs × Regionalfaktor des Büros. Index: Wohngebäude (Destatis, Basis 2021 = 100) aus den Katalogen.
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Indexwert } from '../gebaeudemodell/kosten';
+import { jsonAus } from '../../kern/werttext';
 
 const Q: Record<string, number> = { I: 1, II: 2, III: 3, IV: 4 };
 const wann = (x: Indexwert) => x.jahr * 10 + (Q[x.quartal] ?? 0);
@@ -45,7 +46,8 @@ export const umrechnen = (preis: unknown, u: Umrechnung): number | null =>
 export const STOFFZUSCHLAG = 0.12;
 /** Verrechnungslöhne des Büros (Entscheidung 05.12.2026): €/h je Gewerk der Positionsdatenbank, gespeichert am Büro als JSON. */
 export function loehneLesen(t: unknown): Record<string, number> {
-  try { const o = JSON.parse(String(t || '{}')) as Record<string, unknown>; return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v as number) && (v as number) > 0)); } catch { return {}; }
+  const o = jsonAus<Record<string, unknown>>(t, {});
+  return Object.fromEntries(Object.entries(typeof o === 'object' ? o : {}).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v as number) && (v as number) > 0));
 }
 /** Preis einer Katalogposition heute: mit eigenem Verrechnungslohn für das Gewerk der Lohnanteil Zeitansatz × Büro-Lohn (der ist schon von
  *  heute und aus der Region), Stoff und Gerät wie bisher über Index und Regionalfaktor; „von“ und „bis“ im selben Verhältnis zum Mittel.

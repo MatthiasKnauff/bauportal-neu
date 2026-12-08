@@ -8,9 +8,10 @@ import { QUELLE_NRW } from '../module/bauantrag/formular';
 import { ausfuehren } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { jsonAus } from '../kern/werttext';
 
 export function VordruckQuellen(p: { zeile: Zeile }): JSX.Element {
-  const liste = (): Record<string, string> => { try { const o = JSON.parse(String(p.zeile.werte.vordrucke_quellen || '{}')); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+  const liste = (): Record<string, string> => { const o = jsonAus<Record<string, string>>(p.zeile.werte.vordrucke_quellen, {}); return typeof o === 'object' ? o : {}; };
   const nrwAlt = () => String(p.zeile.werte.vordrucke_quelle ?? '').trim();
   const setzen = (land: string, url: string) => {
     const u = url.trim();

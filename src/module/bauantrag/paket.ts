@@ -2,7 +2,7 @@
 // Trennblätter teilen das Paket in Abschnitte (Titel je Antrag änderbar, ↺ zurück zum Standard); ein Trennblatt ohne Stück dahinter
 // fällt weg. Ohne gespeicherte Reihenfolge ordnet der Vorschlag: Vordrucke nach 1, Pläne und Unterlagen nach ihrem Inhalt (Lageplan
 // → 2, Bauzeichnungen → 3, Beschreibungen und Berechnungen → 4, sonst 5). Neue Stücke kommen ans Ende ihres Abschnitts. Reine Logik.
-import { ohneUmlaute } from '../../kern/werttext';
+import { ohneUmlaute, jsonAus } from '../../kern/werttext';
 
 export const TRENNBLAETTER = ['Antrag und Formulare', 'Lageplan und Katasterauszüge', 'Bauzeichnungen', 'Beschreibungen und Berechnungen', 'Nachweise und Sonstiges'];
 export const trennKey = (nr: number) => `t${nr}`;
@@ -38,7 +38,7 @@ export function paketReihe(stuecke: Stueck[], gespeichert: string[]): string[] {
 
 /** Titel der Trennblätter: gespeichert („“ = Standard) – immer fünf. */
 export const trennTitel = (gespeichert: string[], nr: number) => (gespeichert[nr - 1] ?? '').trim() || TRENNBLAETTER[nr - 1]!;
-export const trennListe = (roh: unknown): string[] => { try { const x = JSON.parse(String(roh ?? '[]')) as unknown; return Array.isArray(x) ? x.map((t) => (typeof t === 'string' ? t : '')).slice(0, 5) : []; } catch { return []; } };
+export const trennListe = (roh: unknown): string[] => { const x = jsonAus<unknown>(roh, []); return Array.isArray(x) ? x.map((t) => (typeof t === 'string' ? t : '')).slice(0, 5) : []; };
 export const schluesselListe = (roh: unknown): string[] => { try { const x = JSON.parse(String(roh ?? '[]')) as unknown; return Array.isArray(x) ? x.filter((t): t is string => typeof t === 'string').slice(0, 300) : []; } catch { return []; } };
 
 /** Was wirklich ins Paket kommt: die eingeschalteten Stücke in Reihenfolge, Trennblätter nur mit mindestens einem Stück dahinter

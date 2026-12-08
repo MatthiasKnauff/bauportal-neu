@@ -3,7 +3,7 @@
 // (Postausgang); {anrede} ersetzt der Mail-Dialog je Firma, alles andere steht hier schon fest.
 import type { Werte } from '../../kern/modell';
 import { datumText } from '../../kern/datum';
-import { nummerUndName, projektTitel } from '../../kern/werttext';
+import { nummerUndName, projektTitel, jsonAus } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export type Lauf = 'versand' | 'erinnerung' | 'nachversand' | 'absage' | 'antworten';
@@ -48,7 +48,7 @@ const werteFuer = (lv: Werte, projekt: Werte | undefined, buero: Werte | undefin
 
 /** Die für dieses LV gemerkten Texte je Lauf (mit Platzhaltern) – „Text für dieses LV merken“ im Mail-Dialog. */
 export function eigeneTexte(lv: Werte): Partial<Record<Lauf, { betreff: string; text: string }>> {
-  try { return JSON.parse(String(lv.versand_texte || '{}')) as Partial<Record<Lauf, { betreff: string; text: string }>>; } catch { return {}; }
+  return jsonAus<Partial<Record<Lauf, { betreff: string; text: string }>>>(lv.versand_texte, {});
 }
 
 /** Betreff und Text eines Laufs mit den Angaben des LV – {anrede} bleibt für den Mail-Dialog stehen. Der für das LV gemerkte Text

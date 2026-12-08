@@ -5,7 +5,7 @@
 // Daraus wird ein Stand der Kostenermittlung (Zeilen wie Bauteile: 1 psch × Betrag). Reine Rechnung: im Browser und in den Tests gleich.
 import { spaltenName, zelleBei, type Zellen } from '../../kern/tabellendatei';
 import type { Basiszeile } from './rechnen';
-import { euro } from '../../kern/werttext';
+import { euro, jsonAus } from '../../kern/werttext';
 
 /** DIN 276-1:2008-12 → DIN 276:2018-12 (3. Ebene; nur, was sich geändert hat). 700er nach Inhalt (Objektplanung, Fachplanung, Allgemeine
  *  Baunebenkosten 2018), Finanzierung 760 → KG 800. Jede Umsetzung wird gemeldet. */
@@ -112,5 +112,5 @@ export const excelMeta = (s: ExcelStand) => JSON.stringify({ datei: s.datei, bef
   war: Object.fromEntries(s.zeilen.filter((z) => z.kgAlt !== z.kg).map((z) => [z.id, z.kgAlt])) } satisfies ExcelMeta);
 export function excelMetaLesen(t: unknown): ExcelMeta | null {
   if (!t) return null;
-  try { return JSON.parse(String(t)) as ExcelMeta; } catch { return null; }
+  return jsonAus<ExcelMeta | null>(t, null);
 }

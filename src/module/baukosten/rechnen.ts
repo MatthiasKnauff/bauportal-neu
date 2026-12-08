@@ -3,7 +3,7 @@
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { aufbauPreis } from '../gebaeudemodell/baukasten';
-import { rund2 } from '../../kern/werttext';
+import { rund2, jsonAus } from '../../kern/werttext';
 
 /** Ziel-Band je Stufe (± %, von – bis): OLG Hamm, Beschluss vom 17.09.2020 – 17 U 75/19 (Kostenschätzung 30–40 %, Kostenberechnung 20–25 %,
  *  Kostenanschlag 10–15 %, jeweils bezogen auf die Kostenfeststellung). Kostenrahmen und -voranschlag dort nicht genannt: wie Schätzung bzw.
@@ -57,7 +57,7 @@ export const kostenzeilen = (basis: Basiszeile[], ansaetze: Record<string, Ansat
 /** Festgehaltener Stand einer Kostenermittlung (Feld „stand“) – null, solange keiner festgehalten ist. */
 export function standLesen(json: unknown): Basiszeile[] | null {
   if (json == null || json === '') return null;
-  try { const z = JSON.parse(String(json)) as unknown; return Array.isArray(z) ? (z as Basiszeile[]) : null; } catch { return null; }
+  const z = jsonAus<unknown>(json, null); return Array.isArray(z) ? (z as Basiszeile[]) : null;
 }
 /** Weicht das Modell vom festgehaltenen Stand ab (Bauteile, Mengen, Aufbauten, Preise)? */
 export const standGeaendert = (stand: Basiszeile[], modell: Basiszeile[]): boolean => {

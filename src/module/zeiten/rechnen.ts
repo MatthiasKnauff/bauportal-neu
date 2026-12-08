@@ -4,6 +4,7 @@
 // Gezählt wird erst, was bestätigt ist; Abwesenheiten wirken nach ihrer Art (Urlaub, Krank, Ausgleich, ohne Soll).
 import { datumText } from '../../kern/datum';
 import { feiertage, tagAus, wochentag } from '../bauzeitenplan/kalender';
+import { jsonAus } from '../../kern/werttext';
 
 /** Aus einer Spanne [von, bis] herausnehmen, was belegt ist – übrig bleiben die freien Stücke. */
 export function ohneBelegt(spanne: [number, number], belegt: Iterable<[number, number]>): [number, number][] {
@@ -205,7 +206,7 @@ export function personAus(w: Record<string, unknown> | undefined): Person {
   return { soll_woche: z('soll_woche', 40), tage: String(w.tage ?? '').replace(/[^0-6]/g, '') || '01234', urlaub: z('urlaub', 30), saldo_start: z('saldo_start', 0),
     ab: String(w.ab ?? ''), aus: !!w.aus, arbeitszeit: az, uebertrag: z('uebertrag', 0) };
 }
-export const arbeitszeitLesen = (t: unknown): Arbeitszeit => { try { const j = t ? JSON.parse(String(t)) as Arbeitszeit : null; return j && Object.keys(j).length ? j : ARBEITSZEIT_AB_WERK; } catch { return ARBEITSZEIT_AB_WERK; } };
+export const arbeitszeitLesen = (t: unknown): Arbeitszeit => { const j = jsonAus<Arbeitszeit | null>(t, null); return j && typeof j === 'object' && Object.keys(j).length ? j : ARBEITSZEIT_AB_WERK; };
 
 export const NACHWEIS_KOPF = ['Mitarbeiter:in', 'Datum', 'Tag', 'Kommen', 'Gehen', 'Pause', 'Arbeitszeit', 'Soll', 'Abwesenheit / Feiertag', 'bestätigt'];
 const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];

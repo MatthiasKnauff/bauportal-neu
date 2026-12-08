@@ -19,6 +19,7 @@ import { assistent, katalogAus, type Angaben } from '../module/bauzeitenplan/ass
 import { planMitTeilen, type TeilArt } from '../module/bauzeitenplan/teile';
 import { abgleicher, merken, type Vorschau, type Zahl } from './uebernahme';
 import { heuteIso } from '../kern/datum';
+import { jsonAus } from '../kern/werttext';
 
 export async function planLaden(db: Db, register: Modulregister, wer: Absender, version: string): Promise<{ plan: Plan; projekt: string; projektName: string; versionName: string; buero: string; projektdaten: Projektdaten; nummer: string }> {
   if (!KENNUNG.test(version)) throw new Ablehnung('Version fehlt');
@@ -45,7 +46,7 @@ export const optionen = (o: unknown): Druckoptionen => ({ ...STANDARD, ...((o &&
 export const dateiname = (l: Awaited<ReturnType<typeof planLaden>>) => `Bauzeitenplan ${l.projektName} ${l.versionName} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
 
 /** Notizen je Abschnitt des Planungsassistenten bleiben beim Übernehmen erhalten (sie stehen nur am Kalender, nicht in den Angaben). */
-function alteNotizen(json: unknown): unknown { try { return (JSON.parse(String(json || '{}')) as { notizen?: unknown }).notizen; } catch { return undefined; } }
+function alteNotizen(json: unknown): unknown { return jsonAus<{ notizen?: unknown }>(json, {}).notizen; }
 
 export function bauzeitenplanRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   app.post('/api/bauzeitenplan/pdf', { preHandler: e.nurAngemeldet }, async (req, reply) => {

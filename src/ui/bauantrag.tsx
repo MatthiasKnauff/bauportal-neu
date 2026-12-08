@@ -74,7 +74,7 @@ function antragDaten(p: Mitte) {
   const fest = (): Festgehalten | null => {
     const z = a(); if (!z || txt(z.werte.stand || 'entwurf') === 'entwurf') return null;
     const e = lebende('einreichung').filter((x) => x.werte.version === z.werte.version && x.werte.stand_json).sort((x, y) => txt(y.werte.datum).localeCompare(txt(x.werte.datum)))[0];
-    try { return e ? JSON.parse(String(e.werte.stand_json)) as Festgehalten : null; } catch { return null; }
+    return e ? jsonAus<Festgehalten | null>(e.werte.stand_json, null) : null;
   };
   const wirksam = (ziel: Ziel, feld: string): Wert | undefined => {
     const f = fest(), k = `${ziel}.${feld}`;

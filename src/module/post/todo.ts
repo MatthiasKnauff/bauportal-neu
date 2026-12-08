@@ -6,13 +6,14 @@ import type { Vorlage } from '../../kern/befehl';
 import type { Werte } from '../../kern/modell';
 import type { OffenPunkt } from './offen';
 import { personenVon } from '../../kern/personen';
+import { jsonAus } from '../../kern/werttext';
 
 /** art: was der Vorschlag war (Mangel, Weisung, Frist …) – die To-do trägt die Bezeichnung weiter (05.12.2026) */
 export interface Herkunft { key: string; objekt: string; id: string; haken?: OffenPunkt['haken']; art?: OffenPunkt['art'] }
 
 /** Herkunft einer Aufgabe lesen (Feld „herkunft“, JSON) – null bei eigenen Aufgaben. */
 export function herkunftLesen(text: unknown): Herkunft | null {
-  try { const h = JSON.parse(String(text || 'null')); return h && typeof h.key === 'string' ? h : null; } catch { return null; }
+  const h = jsonAus<Herkunft | null>(text, null); return h && typeof h.key === 'string' ? h : null;
 }
 
 /** Eigene To-dos (Aufgaben, auch die anderer für mich, und worauf ich warte) und Vorschläge; schon übernommene Vorschläge fallen weg. */

@@ -8,14 +8,14 @@ import { empfaenger } from '../bauantrag/anschreiben';
 import { ARTEN, MWST, auftragAus, rechne, satzText, ZONEN, type abrechnung } from './rechnen';
 import { BUERO_ID } from '../verwaltung/beipackzettel';
 import { HONORAR_EINSTELLUNG_ID } from './beipackzettel';
-import { euro, projektTitel } from '../../kern/werttext';
+import { euro, projektTitel, jsonAus } from '../../kern/werttext';
 
 /** Werte einer Version (honorar_version.stand) – die Felder des Auftrags zur Zeit der Version */
-export function versionsStand(w: Werte): Werte { try { const x = JSON.parse(String(w.stand || '{}')) as Werte; return x && typeof x === 'object' ? x : {}; } catch { return {}; } }
+export function versionsStand(w: Werte): Werte { const x = jsonAus<Werte>(w.stand, {}); return typeof x === 'object' ? x : {}; }
 
 /** Was an der Rechnung steht: die Abrechnung und die Grundlagen des Auftrags zur Zeit der Rechnung. */
 export type Stand = ReturnType<typeof abrechnung> & { art: string; kosten: number; zone: number; satz: number; grund: number; summeLph: number; nk_art: string; nk_p: number; umbau_p: number; mwst_p: number };
-export function standLesen(w: Werte): Stand | null { try { const x = JSON.parse(String(w.stand || '')) as Stand; return x && typeof x === 'object' && 'betrag' in x ? x : null; } catch { return null; } }
+export function standLesen(w: Werte): Stand | null { const x = jsonAus<Stand | null>(w.stand, null); return x && typeof x === 'object' && 'betrag' in x ? x : null; }
 
 const pz = (v: number) => `${(v ?? 0).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
 const zwei = (zeilen: [string, string, ('summe' | undefined)?][]): DruckTabelle => ({ spalten: [{ titel: '' }, { titel: '', rechts: true }], zeilen: zeilen.map(([a, b, art]) => ({ zellen: [a, b], ...(art ? { art } : {}) })) });

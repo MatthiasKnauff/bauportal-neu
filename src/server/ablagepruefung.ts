@@ -17,6 +17,7 @@ import type { Schritt, SchritteAusfuehren } from './ablage';
 import { zeitBerlin } from '../kern/datum';
 import { vorlageFinden } from '../module/projekte/projektordner';
 import { ordnerInDerAblage } from './sicherung';
+import { jsonAus } from '../kern/werttext';
 
 interface Stand { laeuft: boolean; start: string; prozent: number; text: string; dateien: number; fehler: string; halt: boolean }
 
@@ -38,7 +39,7 @@ const warte = (ms: number) => new Promise((r) => setTimeout(r, ms).unref?.());
 
 async function lies<T>(db: Db, k: string, leer: T): Promise<T> {
   const r = (await db.query('select wert from kern_meta where schluessel = $1', [k])).rows[0] as { wert: string } | undefined;
-  try { return r ? (JSON.parse(r.wert) as T) : leer; } catch { return leer; }
+  return jsonAus<T>(r?.wert, leer);
 }
 const setze = (db: Db, k: string, w: unknown) => db.query('insert into kern_meta values ($1, $2) on conflict (schluessel) do update set wert = excluded.wert', [k, JSON.stringify(w)]);
 

@@ -28,7 +28,7 @@ import { druckOeffnen } from './druck';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { holen, merken, vergessen } from './unterbau/speicher';
 import { Ablage, Ausschnitt, Zeitstrahl, bereichVon, type StrahlMehrere, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
-import { projektTitel } from '../kern/werttext';
+import { projektTitel, jsonAus } from '../kern/werttext';
 
 const [tag, setTag] = createSignal(heuteIso());
 const verschoben = (t: string, n: number) => new Date((tagAus(t) + n) * 864e5).toISOString().slice(0, 10);
@@ -112,7 +112,7 @@ setInterval(() => { if (tag() === heuteIso() && document.visibilityState === 'vi
 const appName = (id: string) => zustand()?.module.find((m) => m.id === id)?.name ?? id;
 /** Woher ein Vorschlag kommt – steht offen in der Liste (wie bisher). */
 const woher = (v: Vorschlag) => (v.quelle === 'vorort' ? '📍 vor Ort (Baustelle)' : v.quelle === 'fahrt' ? '≈🚗 Fahrt (geschätzt)' : `🖥 ${v.apps.map(appName).join(', ')} (${v.aktiv} Min. aktiv)`);
-const verworfenLesen = (t: string): [number, number][] => { try { const v = JSON.parse(String(tagZeile(t)?.werte.verworfen || '[]')) as [number, number][]; return Array.isArray(v) ? v : []; } catch { return []; } };
+const verworfenLesen = (t: string): [number, number][] => { const v = jsonAus<[number, number][]>(tagZeile(t)?.werte.verworfen, []); return Array.isArray(v) ? v : []; };
 
 const artName = (a: string) => ARTEN.find(([k]) => k === a)?.[1].replace(/^LPh (\d) .*/, 'LPh $1') ?? a;
 /** Kärtchen zum Hineinziehen (wie bisher): das gewählte und die Projekte der letzten zwei Wochen zuerst, dann Büro. */

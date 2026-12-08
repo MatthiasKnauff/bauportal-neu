@@ -19,6 +19,7 @@ import { Ablehnung } from './protokoll';
 import { Eingabefehler } from '../kern/modell';
 import { graphToken } from './postfach';
 import { NAME, ORDNER, stand } from './sicherung';
+import { jsonAus } from '../kern/werttext';
 
 export const GEHEIMNIS = 'sicherung.onedrive.kennwort';
 const ITER = 600000, ENDUNG = '.enc', STUECK = 32 * 327680;   // Stücke von 10 MiB (Vielfaches von 320 KiB, wie Microsoft es verlangt)
@@ -159,7 +160,7 @@ Nach einem Ausfall des Servers:\r
 export interface Onedrive { an: boolean; name: string; zeit: string; fehler: string; ziel: string; kennwort: boolean; testserver: boolean }
 const lies = async (db: Db): Promise<{ name: string; zeit: string; fehler: string }> => {
   const r = (await db.query("select wert from kern_meta where schluessel = 'sicherung.onedrive'")).rows[0] as { wert: string } | undefined;
-  try { return { name: '', zeit: '', fehler: '', ...(r ? JSON.parse(r.wert) : {}) }; } catch { return { name: '', zeit: '', fehler: '' }; }
+  return { name: '', zeit: '', fehler: '', ...jsonAus<Record<string, string>>(r?.wert, {}) };
 };
 const merke = (db: Db, w: { name: string; zeit: string; fehler: string }) =>
   db.query("insert into kern_meta values ('sicherung.onedrive', $1) on conflict (schluessel) do update set wert = excluded.wert", [JSON.stringify(w)]);
