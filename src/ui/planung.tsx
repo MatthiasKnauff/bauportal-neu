@@ -18,6 +18,7 @@ import { feldAendern } from './baukasten/detailkarte';
 import { GebaeudeTeile } from './gebaeudeschritte';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
 import { appOeffnen } from './sprung';
+import { jsonAus } from '../kern/werttext';
 
 /** Welcher Reiter rechts im Balkenplan gilt (null: Details, sonst sein Titel) – „Assistent“ in der Menüleiste springt auf „Planung“. */
 export const [planungsReiter, setPlanungsReiter] = createSignal<string | null>(null);
@@ -41,10 +42,10 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
   const darfGeb = () => darf('gebaeude', 'schreiben');
 
   // was nur den Plan betrifft: am Kalender der Version
-  const plan = createMemo((): Planteil => { try { return { takt: 'versetzt', ...(JSON.parse(String(zp()?.werte.assistent || '{}')) as Partial<Planteil>) } as Planteil; } catch { return { takt: 'versetzt' }; } });
+  const plan = createMemo((): Planteil => ({ takt: 'versetzt', ...jsonAus<Partial<Planteil>>(zp()?.werte.assistent, {}) }) as Planteil);
   const planSetzen = (n: Partial<Planteil>, titel: string) => {
     const z = zp(); if (!z) return;
-    let alt: Record<string, unknown> = {}; try { alt = JSON.parse(String(z.werte.assistent || '{}')); } catch { /* neu */ }
+    const alt = jsonAus<Record<string, unknown>>(z.werte.assistent, {});
     const neu: Record<string, unknown> = { ...alt, ...n };
     for (const [k, w] of Object.entries(n)) if (w === undefined) delete neu[k];
     ausfuehren({ objekt: 'zeitplan', art: 'aendern', objektId: z.id, werte: { assistent: JSON.stringify(neu) } }, titel);
@@ -99,9 +100,9 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
   };
   const vorlageLaden = (v: Zeile) => {
     const g = geb(), z = zp(); if (!g) return;
-    let d: { gebaeude?: Record<string, unknown>; plan?: Partial<Planteil> } = {}; try { d = JSON.parse(String(v.werte.daten || '{}')); } catch { /* leer */ }
+    const d = jsonAus<{ gebaeude?: Record<string, unknown>; plan?: Partial<Planteil> }>(v.werte.daten, {});
     const vs = [{ objekt: 'gebaeude', art: 'aendern' as const, objektId: g.id, werte: Object.fromEntries(Object.entries(d.gebaeude ?? {}).filter(([n]) => BAUWEISE().includes(n))) }];
-    if (z) { let alt: Record<string, unknown> = {}; try { alt = JSON.parse(String(z.werte.assistent || '{}')); } catch { /* neu */ }
+    if (z) { const alt = jsonAus<Record<string, unknown>>(z.werte.assistent, {});
       vs.push({ objekt: 'zeitplan', art: 'aendern' as const, objektId: z.id, werte: { assistent: JSON.stringify({ ...alt, ...(d.plan ?? {}) }) } }); }
     ausfuehrenMehrere(vs as Parameters<typeof ausfuehrenMehrere>[0], `Vorlage „${String(v.werte.name ?? '')}“ laden`);
     setVorlageFenster(null);

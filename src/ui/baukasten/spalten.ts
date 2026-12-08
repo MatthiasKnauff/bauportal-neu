@@ -3,7 +3,7 @@
 import { createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import type { Feld, ObjektModell } from '../../kern/modell';
-import { merken as speichern } from '../unterbau/speicher';
+import { holen, merken as speichern } from '../unterbau/speicher';
 import { ziehenAmFenster } from '../unterbau/ziehen';
 
 interface Stand { reihenfolge: string[]; aus: string[]; breiten: Record<string, number> }
@@ -192,7 +192,7 @@ export interface Spaltensatz { id: string; titel: string; spalten: string[] }
  *  wieder wie ab Werk (nach dem Inhalt). Gemerkt je Tabelle (schluessel) im Browser. */
 export function spaltenZiehbar(schluessel: string) {
   const k = `bp.spalten.${schluessel}`;
-  const lies = (): number[] | null => { try { const w = JSON.parse(localStorage.getItem(k) ?? 'null') as unknown; return Array.isArray(w) && w.every((x) => typeof x === 'number') ? w : null; } catch { return null; } };
+  const lies = (): number[] | null => { const w = holen<unknown>(k, null); return Array.isArray(w) && w.every((x) => typeof x === 'number') ? w : null; };
   return (t: HTMLTableElement) => {
     const koepfe = () => [...t.querySelectorAll<HTMLTableCellElement>(":scope > thead > tr:first-child > th")];
     const anwenden = (b: number[] | null) => {

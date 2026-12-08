@@ -201,8 +201,7 @@ export function konto(p: Person, land: string, T: Partial<Tag>[], heute: string,
 export function personAus(w: Record<string, unknown> | undefined): Person {
   if (!w) return { ...PERSON_AB_WERK };
   const z = (k: keyof Person, v: number) => (w[k] == null || w[k] === '' || !Number.isFinite(Number(w[k])) ? v : Number(w[k]));
-  let az: Arbeitszeit | null = null;
-  try { const j = w.arbeitszeit ? JSON.parse(String(w.arbeitszeit)) as Arbeitszeit : null; az = j && Object.keys(j).length ? j : null; } catch { az = null; }
+  const j = jsonAus<Arbeitszeit | null>(w.arbeitszeit, null), az = j && typeof j === 'object' && Object.keys(j).length ? j : null;
   return { soll_woche: z('soll_woche', 40), tage: String(w.tage ?? '').replace(/[^0-6]/g, '') || '01234', urlaub: z('urlaub', 30), saldo_start: z('saldo_start', 0),
     ab: String(w.ab ?? ''), aus: !!w.aus, arbeitszeit: az, uebertrag: z('uebertrag', 0) };
 }

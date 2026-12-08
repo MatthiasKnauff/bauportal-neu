@@ -8,6 +8,7 @@
 import type { Werte } from '../../kern/modell';
 import { htmlText } from '../../kern/xml';
 import { inMm } from './fensterbau';
+import { jsonAus } from '../../kern/werttext';
 
 export type Bauer = 'innen' | 'aussen';
 /** Was nur die Ansicht und der Text brauchen (Feld „tuerbau“). */
@@ -22,7 +23,7 @@ export function bauerVon(art: unknown): Bauer | null {
 }
 export function tuerbauVon(w: Werte): Tuerbau {
   let x: Tuerbau = {};
-  try { const y = JSON.parse(t(w, 'tuerbau') || '{}') as Tuerbau; if (y && typeof y === 'object') x = y; } catch { /* leer */ }
+  const y = jsonAus<Tuerbau | null>(t(w, 'tuerbau'), null); if (y && typeof y === 'object') x = y;
   // Häkchen „Oberlicht“ aus der Zeit vor dem Türbauer gilt weiter (ein Seitenteil braucht die Seite – das wählt man neu)
   return !x.oberlicht && t(w, 'ausstattung').split(',').map((k) => k.trim()).includes('oberlicht') ? { ...x, oberlicht: true } : x;
 }

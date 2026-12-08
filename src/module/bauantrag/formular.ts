@@ -3,7 +3,7 @@
 // Vordrucke haben sprechende Beschriftungen), welche Kästchen angekreuzt werden und welche Felder als „Angabe“ übrig bleiben.
 import { datumText as datum } from '../../kern/datum';
 import { xmlText as html } from '../../kern/xml';
-import { ohneUmlaute, euro } from '../../kern/werttext';
+import { ohneUmlaute, euro, jsonAus } from '../../kern/werttext';
 
 export interface Formularfeld { name: string; tu: string; typ: 'text' | 'kreuz' | 'wahl'; an: string; zustaende: string[]; radio: boolean; seite?: number;
   /** wo das Feld auf dem Blatt steht (Anteil der Seite, y von oben; an: Zustand dieses Kästchens) – für „Im PDF ausfüllen“ */
@@ -198,7 +198,7 @@ export const ERSATZ_NRW = 'https://recht.nrw.de/taxonomy/term/33405';   // amtli
  *  die Seite der Architektenkammer (oder die frühere Einstellung „vordrucke_quelle“); andere Länder nur, wenn eine Adresse eingetragen ist. */
 export function vordruckQuellen(quellen: unknown, nrwAlt: unknown = ''): Map<string, string> {
   let o: Record<string, unknown> = {};
-  try { const x = JSON.parse(String(quellen || '{}')); if (x && typeof x === 'object' && !Array.isArray(x)) o = x as Record<string, unknown>; } catch { /* unlesbar: keine */ }
+  const x = jsonAus<unknown>(quellen, {}); if (x && typeof x === 'object' && !Array.isArray(x)) o = x as Record<string, unknown>;
   const m = new Map<string, string>();
   for (const [land, url] of Object.entries(o)) { const u = String(url ?? '').trim(); if (/^https?:\/\//i.test(u)) m.set(land, u); }
   if (!m.has('Nordrhein-Westfalen')) m.set('Nordrhein-Westfalen', String(nrwAlt ?? '').trim() || QUELLE_NRW);

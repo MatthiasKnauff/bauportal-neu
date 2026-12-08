@@ -4,6 +4,7 @@
 // Griffseite, „+“ = Festverglasung), die Kurzbeschreibung für die Liste und der Text der LV-Position.
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import { htmlText } from '../../kern/xml';
+import { jsonAus } from '../../kern/werttext';
 
 export type Art = 'fest' | 'dk_l' | 'dk_r' | 'd_l' | 'd_r' | 'k' | 'klapp' | 's_l' | 's_r' | 'hs_l' | 'hs_r' | 'tuer_l' | 'tuer_r';
 export type Typ = 'fenster' | 'schwelle' | 'tuer' | 'hst' | 'schiebe';
@@ -77,7 +78,7 @@ function artAus(w: Record<string, unknown>, typ: Typ): Art {
 
 /** Der Aufbau einer Zeile der Fenster- & Türliste: gespeichert (Feld „aufbau“) oder aus Art, Flügel und Anschlag vorgeschlagen. */
 export function aufbauVon(w: Record<string, unknown>): Aufbau {
-  try { const a = JSON.parse(String(w.aufbau ?? '')) as Aufbau; if (a && a.feld && a.typ && a.form) return a; } catch { /* noch keiner gebaut */ }
+  const a = jsonAus<Aufbau | null>(w.aufbau, null); if (a && a.feld && a.typ && a.form) return a;
   const typ = typAusArt(w.art), art = artAus(w, typ), flg = String(w.flg ?? '');
   const zwei = flg.startsWith('2-flg');
   const feld = zwei ? (typ === 'tuer' ? T('v', [[1, B('tuer_l')], [1, B('tuer_r')]], true) : T('v', [[1, B('d_l')], [1, B('dk_r')]], true)) : B(art);

@@ -11,7 +11,7 @@ import { pruefFrist } from '../ava/aufmass';
 import { fristEnde } from '../ava/rechnung';
 import { NT_FRISTEN } from '../ava/nachtragsablauf';
 import { sichtbarBis } from './eingang';
-import { ohneUmlaute, euro0, nummerUndName } from '../../kern/werttext';
+import { ohneUmlaute, euro0, nummerUndName, jsonAus } from '../../kern/werttext';
 import type { PlanStandZeile } from '../dateien/planname';
 
 export type OffenArt = 'aufgabe' | 'erledigen' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand' | 'honorar' | 'akquise' | 'personal' | 'urlaub';
@@ -96,7 +96,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   // Herkunft einer übernommenen To-do: gemerkt beim Herüberziehen, bei älteren aus dem Eintrag im Bautagebuch
   const eintragArt = new Map(q.eintraege.map((e) => [e.id, String(e.werte.art)]));
   const herkunftArt = (text: unknown): OffenArt | undefined => {
-    let h: { art?: string; objekt?: string; id?: string } | null = null; try { h = JSON.parse(String(text || 'null')); } catch { /* keine */ }
+    const h = jsonAus<{ art?: string; objekt?: string; id?: string } | null>(text, null);
     if (!h) return undefined;
     if (h.art && h.art in OFFEN_WORT && h.art !== 'aufgabe') return h.art as OffenArt;
     const e = h.objekt === 'bericht_eintrag' && h.id ? eintragArt.get(h.id) : undefined;

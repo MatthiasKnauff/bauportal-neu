@@ -18,7 +18,7 @@ import { ausfuehren, ebenenWerte, lebende, sicht, wirksameWerte } from './unterb
 import { geerbt, istLeer } from '../kern/erben';
 import type { Wert } from '../kern/modell';
 import { darf, modell } from './unterbau/api';
-import { merken } from './unterbau/speicher';
+import { holen, merken } from './unterbau/speicher';
 import { nummerUndName } from '../kern/werttext';
 
 const [aktivesLv, setAktivesLv] = createSignal<string | null>(null);
@@ -168,7 +168,7 @@ type Kz = 'schaetzung' | 'bestes' | 'auftrag' | 'nachtraege' | 'leistung' | 'abg
 const KZ_ALLE: Kz[] = ['schaetzung', 'bestes', 'auftrag', 'nachtraege', 'leistung', 'abgerechnet'];
 const KZ_TITEL: Record<Kz, string> = { schaetzung: 'Schätzung', bestes: 'Bestes Angebot', auftrag: 'Auftrag', nachtraege: 'Nachträge beauftragt', leistung: 'Leistungsstand', abgerechnet: 'abgerechnet' };
 const KZ_MERKER = 'bp_ava_kennzahlen';
-const [kzReihe, setKzReihe] = createSignal<Kz[]>((() => { try { const l = JSON.parse(localStorage.getItem(KZ_MERKER) ?? '[]') as Kz[]; return [...l.filter((k) => KZ_ALLE.includes(k)), ...KZ_ALLE.filter((k) => !l.includes(k))]; } catch { return KZ_ALLE; } })());
+const [kzReihe, setKzReihe] = createSignal<Kz[]>((() => { const l = holen<Kz[]>(KZ_MERKER, []); return Array.isArray(l) ? [...l.filter((k) => KZ_ALLE.includes(k)), ...KZ_ALLE.filter((k) => !l.includes(k))] : KZ_ALLE; })());
 const kzSchieben = (was: Kz, wohin: Kz) => {
   if (was === wohin) return;
   const r = kzReihe().filter((k) => k !== was); r.splice(r.indexOf(wohin) + (kzReihe().indexOf(was) < kzReihe().indexOf(wohin) ? 1 : 0), 0, was);

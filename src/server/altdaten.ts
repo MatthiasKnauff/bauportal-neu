@@ -22,7 +22,7 @@ import { MIT_ERLEDIGT } from '../module/bautagebuch/beipackzettel';
 import { planUebernehmen } from './bauzeitenplan';
 import { abgleicher, merken, type Vorschau, type Zahl } from './uebernahme';
 import { bauherrZuordnen } from './grundausstattung';
-import { textVon } from '../kern/werttext';
+import { textVon, jsonAus } from '../kern/werttext';
 
 type Alt = Record<string, unknown>;
 interface Export { format?: number; tables?: Record<string, Alt[]> }
@@ -331,7 +331,7 @@ function rolleAusAlt(a: { admin?: boolean; rolle?: string }): string {
 
 /** Die Angaben, die das bisherige Bauportal je Kontakt im Feld „extra“ führt (Ansprechpartner zerlegt, Firma / Rechnung), dazu Funktion und Stichwörter. */
 function kontaktZusatz(k: Alt): Werte {
-  let x: Record<string, unknown> = {}; try { x = JSON.parse(textVon(k.extra) || '{}') as Record<string, unknown>; } catch { /* kein JSON */ }
+  const x = jsonAus<Record<string, unknown>>(textVon(k.extra), {});
   const t = (n: string) => textVon(x[n]);
   const zahl = Number(t('mitarbeiter'));
   return {

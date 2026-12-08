@@ -1,6 +1,7 @@
 // Filterbedingung (kern/filterbedingung.ts – dieselbe wie in jeder Liste) für große Kataloge am Server: als SQL über die Werte
 // der Einträge. Arten „f:<feld>“ wie in der Filterzeile der Tabelle; nur Felder des Katalogs, alles als Parameter.
 import { zahlBereich, type Bedingung } from '../kern/filterbedingung';
+import { jsonAus } from '../kern/werttext';
 
 const muster = (t: string) => `%${t.replace(/[\\%_]/g, (x) => `\\${x}`)}%`;
 
@@ -39,5 +40,5 @@ export function filterSql(b: Bedingung, felder: Set<string>, werte: unknown[], s
 /** Bedingung aus der Adresse lesen – kaputt oder zu groß: keine. */
 export function bedingungLesen(text: string | undefined): Bedingung | null {
   if (!text || text.length > 8000) return null;
-  try { const b = JSON.parse(text) as Bedingung; return Array.isArray(b?.gruppen) && Array.isArray(b?.zwischen) ? b : null; } catch { return null; }
+  const b = jsonAus<Bedingung | null>(text, null); return Array.isArray(b?.gruppen) && Array.isArray(b?.zwischen) ? b : null;
 }

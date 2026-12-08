@@ -20,7 +20,7 @@ import { rundmailFuerVersand } from './rundmail';
 import { abschaltTeile } from './abmelden';
 import { pushAn, pushSenden } from './webpush';
 import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
-import { projektTitel } from '../kern/werttext';
+import { projektTitel, jsonAus } from '../kern/werttext';
 import { mailHtml } from '../kern/signatur';
 
 
@@ -65,11 +65,11 @@ export async function anhaengeBauen(db: Db, register: Modulregister, wer: Absend
     }
     if (a.art === 'bauzeitenplan') {   // wie bisher „✉ Senden“ im Druckdialog: der Plan mit den Einstellungen des Dialogs, aus dem Stand beim Versand
       const l = await planLaden(db, register, wer, a.version);
-      aus.push({ filename: planDateiname(l), content: await pdfAus(planDruck(plandaten(l), planOptionen((() => { try { return JSON.parse(a.optionen) as unknown; } catch { return {}; } })())).html), contentType: 'application/pdf' });
+      aus.push({ filename: planDateiname(l), content: await pdfAus(planDruck(plandaten(l), planOptionen(jsonAus<unknown>(a.optionen, {}))).html), contentType: 'application/pdf' });
       continue;
     }
     if (a.art === 'druck') {
-      const s = await seiteBauen(db, register, wer, a.ausdruck, a.id, a.ohne, false, a.karte ? kartenAuftragLesen((() => { try { return JSON.parse(a.karte!) as unknown; } catch { return null; } })()) : undefined);
+      const s = await seiteBauen(db, register, wer, a.ausdruck, a.id, a.ohne, false, a.karte ? kartenAuftragLesen(jsonAus<unknown>(a.karte, null)) : undefined);
       aus.push({ filename: s.name, content: await pdfVon(s), contentType: 'application/pdf' });
       continue;
     }

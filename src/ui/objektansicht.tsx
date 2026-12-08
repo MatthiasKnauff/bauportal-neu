@@ -39,7 +39,7 @@ import { xlsxSchreiben } from '../kern/xlsx';
 import { hinweis } from './unterbau/meldungen';
 import { handy } from './unterbau/geraet';
 import { heuteIso } from '../kern/datum';
-import { holenText, merken, merkenText } from './unterbau/speicher';
+import { holen, holenText, merken, merkenText } from './unterbau/speicher';
 
 const TRENNER = '\u0001';
 
@@ -73,7 +73,7 @@ export function ObjektAnsicht(p: {
   const FORM = `bp.form.${m.name}`;
   // Sortierung je Ansicht – Tabelle und Kacheln gemeinsam (wie im bisherigen Bauportal), je Gerät gemerkt
   const SORT = `bp.sort.${p.schluessel}`;
-  const [sort, setSortRoh] = createSignal<Sortierung>((() => { try { return JSON.parse(localStorage.getItem(SORT) ?? 'null') ?? { feld: m.sortierFeld ?? m.anzeigeFeld, ab: false }; } catch { return { feld: m.sortierFeld ?? m.anzeigeFeld, ab: false }; } })());
+  const [sort, setSortRoh] = createSignal<Sortierung>(holen<Sortierung | null>(SORT, null) ?? { feld: m.sortierFeld ?? m.anzeigeFeld, ab: false });
   const setSort = (x: Sortierung) => { setSortRoh(x); merken(SORT, x); };
   const [kacheln, setKacheln] = createSignal(!!a.kachel && (() => { try { const x = localStorage.getItem(FORM); return x ? x === 'kacheln' : !!a.kachelnZuerst || handy(); } catch { return false; } })());
   // Am Handy immer Karten (Entscheidung 29.11.2026): ohne eigene Kachel des Moduls die Standardkarte aus dem Beipackzettel

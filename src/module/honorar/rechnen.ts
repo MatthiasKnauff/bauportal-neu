@@ -3,7 +3,7 @@
 // Schlussrechnung aus dem erbrachten Leistungsstand (§ 15). Die Werte der Honorartafel sind Orientierungswerte – das Honorar ist frei
 // vereinbar (seit 2021 kein verbindliches Preisrecht). Reine Rechnung, ohne Datenbank.
 import { datumText } from '../../kern/datum';
-import { rund2 } from '../../kern/werttext';
+import { rund2, jsonAus } from '../../kern/werttext';
 
 /** § 35 Abs. 1 HOAI 2021 – Honorartafel Gebäude: anrechenbare Kosten → je Honorarzone I–V (von, bis) in € netto. */
 export const TAFEL: [number, [number, number][]][] = [
@@ -80,7 +80,7 @@ export const phasenAbWerk = (): Phasen => Object.fromEntries(LPH.map(([k, , p]) 
 /** Die Phasen aus dem Feld „lph“ (JSON) – leer oder unlesbar: wie ab Werk; Unbekanntes fällt weg, Zahlen in ihren Grenzen. */
 export function phasenLesen(text: unknown): Phasen {
   let roh: Record<string, Partial<Phase>> = {};
-  try { const x = JSON.parse(String(text || '{}')); if (x && typeof x === 'object') roh = x as Record<string, Partial<Phase>>; } catch { /* wie ab Werk */ }
+  const x = jsonAus<unknown>(text, {}); if (x && typeof x === 'object') roh = x as Record<string, Partial<Phase>>;
   const leer = !Object.keys(roh).length;
   return Object.fromEntries(LPH.map(([k, , p]) => { const x = roh[k] ?? {};
     return [k, { an: leer ? true : x.an === true, p: rund2(klemme(zahl(x.p, p), 0, 100)), erbracht: Math.round(klemme(zahl(x.erbracht, 0), 0, 100) * 10) / 10, ...(x.notiz ? { notiz: String(x.notiz).slice(0, 500) } : {}) }]; }));

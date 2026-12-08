@@ -4,7 +4,7 @@
 // mit „unter“ öffnet es sich stattdessen immer unter dem Element, zu dem es gehört (wie eine Auswahlliste).
 import { Show, onCleanup, onMount, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { merken } from '../unterbau/speicher';
+import { holen, merken } from '../unterbau/speicher';
 import { Kreuz } from './kreuz';
 
 /** hg: Höhe, an der Ecke gezogen (05.12.2026 – vorher „h“, gemerkt auch ohne Ziehen; das alte gilt nicht mehr) */
@@ -24,7 +24,7 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   let feld!: HTMLDivElement;
   const merk = `bp.schwebefenster${p.schluessel ? '.' + p.schluessel : ''}`;
   const gemerkt = (): Lage => {
-    try { return JSON.parse(localStorage.getItem(merk) ?? '') as Lage; } catch { const b = p.breite ?? 460; return { x: Math.max(20, innerWidth - b - 40), y: 90 }; }
+    return holen<Lage | null>(merk, null) ?? { x: Math.max(20, innerWidth - (p.breite ?? 460) - 40), y: 90 };
   };
   /** groesse: an der Ecke gezogen – dann auch Breite und Höhe; sonst nur, wo das Fenster steht */
   const speichern = (groesse = false) => {

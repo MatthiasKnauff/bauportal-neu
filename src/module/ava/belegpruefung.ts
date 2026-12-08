@@ -8,7 +8,7 @@ import { ozSchluessel } from './aufmasslesen';
 import { BRAUCHT, abrechnungAus, epAus, leistungAus, type Abrechnung } from './freigabe';
 import { bedingungenAus, leiter } from './rechnung';
 import type { Auslese, Rahmen } from './rechnungimport';
-import { geld } from '../../kern/werttext';
+import { geld, jsonAus } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export interface Korrektur { seite: number; rahmen: Rahmen; text: string; summe?: boolean; ohneStrich?: boolean }
@@ -19,7 +19,7 @@ const mengeText = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigi
 
 /** Die Auslese einer Rechnung (beim Einlesen gemerkt) – null, wenn es keine gibt. */
 export function ausleseVon(r: E): Auslese | null {
-  try { const a = JSON.parse(String(r.werte.auslese ?? '')) as Auslese; return a && typeof a === 'object' && a.stellen ? a : null; } catch { return null; }
+  const a = jsonAus<Auslese | null>(r.werte.auslese, null); return a && typeof a === 'object' && a.stellen ? a : null;
 }
 
 /** Korrekturen und Prüfzeichen einer Rechnung im Dokument der Firma. */
