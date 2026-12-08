@@ -24,22 +24,24 @@ await a.getByText(/70\.780 Positionen/).waitFor({ timeout: 30000 });
 ok(true, 'Positionen: alle 70.780 da, ohne sie aufs Gerät zu laden');
 const Z = 'tbody tr:not([aria-hidden])';
 ok(await a.locator(Z).count() > 10, 'Tabelle zeigt die ersten Positionen');
-let t0 = Date.now(); await a.getByRole('searchbox', { name: 'Suchen' }).fill('kalksandstein 17,5');
+let t0 = Date.now(); await a.getByRole('combobox', { name: 'Suchen' }).fill('kalksandstein 17,5');
 await a.waitForFunction(() => /^\d[\d.]* Positionen?$/.test(document.querySelector('.zaehler')?.textContent ?? '') && !/70\.780/.test(document.querySelector('.zaehler')?.textContent ?? ''));
 console.log(`     Suche „kalksandstein 17,5“: ${await a.locator('.zaehler').innerText()} in ${Date.now() - t0} ms`);
 ok(Number((await a.locator('.zaehler').innerText()).split(' ')[0].replace('.', '')) > 0, 'Suche nach Wortanfängen findet Positionen');
 ok(await a.locator(`${Z} mark`).count() > 0 && /kalksandstein/i.test(await a.locator(`${Z} mark`).first().innerText()), 'Suchwörter in der Bezeichnung markiert (wie bisher)');
-await a.getByRole('searchbox', { name: 'Suchen' }).press('Enter');
-await a.getByRole('searchbox', { name: 'Suchen' }).fill('012.02');
+await a.getByRole('combobox', { name: 'Suchen' }).press('Enter');
+await a.getByRole('combobox', { name: 'Suchen' }).fill('012.02');
 await a.waitForTimeout(800);
 ok((await a.locator(Z).first().innerText()).includes('012.02'), 'Suche nach Nummer');
-await a.getByRole('searchbox', { name: 'Suchen' }).fill('');
+await a.getByRole('combobox', { name: 'Suchen' }).fill('');
 await a.getByText(/70\.780 Positionen/).waitFor();
-await a.getByRole('searchbox', { name: 'Suchen' }).focus();
-ok(/kalksandstein 17,5/.test(await a.getByRole('listbox', { name: 'zuletzt gesucht' }).innerText().catch(() => '')), 'unter dem Suchfeld: zuletzt gesucht (wie bisher)');
-await a.getByRole('listbox', { name: 'zuletzt gesucht' }).getByRole('option', { name: 'kalksandstein 17,5' }).click(); await a.waitForTimeout(600);
-ok(await a.getByRole('searchbox', { name: 'Suchen' }).inputValue() === 'kalksandstein 17,5', 'ein Klick sucht wieder danach');
-await a.getByRole('searchbox', { name: 'Suchen' }).fill(''); await a.getByText(/70\.780 Positionen/).waitFor();
+// Suchfeld wie in jeder Liste (08.12.2026, „wie bei den Adressen“): Getipptes schlägt Äste der Gliederung vor, ein Klick führt hinein
+await a.getByRole('combobox', { name: 'Suchen' }).fill('Mauerarb'); await a.waitForTimeout(500);
+{ const v = a.getByRole('listbox', { name: 'Vorschläge' }); const t = await v.innerText().catch(() => '');
+  ok(/Kataloge/i.test(t) && /Mauerarbeiten/.test(t) && /\d/.test(t), 'Vorschläge: Äste der Kataloge mit Zahl – ' + t.replace(/\s+/g, ' ').slice(0, 120));
+  await v.getByRole('option', { name: /Mauerarbeiten/ }).first().click(); await a.waitForTimeout(900);
+  ok(await a.getByRole('combobox', { name: 'Suchen' }).inputValue() === '' && await a.locator('[role=treeitem][aria-selected=true]', { hasText: 'Mauerarbeiten' }).count() === 1 && !/70\.780/.test(await a.locator('.zaehler').innerText()), 'Klick auf den Vorschlag wählt den Ast: ' + await a.locator('.zaehler').innerText());
+  await a.getByRole('treeitem', { name: /^Alle Kataloge/ }).click(); await a.getByText(/70\.780 Positionen/).waitFor(); }
 await a.locator('.platz-mitte').click({ position: { x: 5, y: 5 } }).catch(() => {});
 // wie bisher alle Kataloge in einer Liste: links „Kataloge“ mit „Alle Kataloge“; Filter wie in jeder Liste (Filterzeile, Enter → Kasten links)
 ok(await a.getByRole('treeitem', { name: /^Alle Kataloge/ }).count() === 1 && /Baupreisindex \d/.test(await a.locator('.preise-links').innerText()), 'links „Alle Kataloge“, darunter der Stand der Preise');

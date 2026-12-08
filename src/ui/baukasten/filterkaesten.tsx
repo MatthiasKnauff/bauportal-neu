@@ -14,7 +14,9 @@ export interface FilterArt { key: string; titel: string; werte: (id: string) => 
   /** Entfernung des Eintrags zur Baustelle in km (null: unbekannt) – dann lässt sich „im Umkreis von 30 km“ filtern (Ort) */
   abstand?: (id: string, um?: string) => number | null;   // vorschlagen: false – nicht im Suchfeld (eine andere Art zeigt dieselben Werte schon)
   /** Werte, die einander enthalten (z. B. „letzte 7 Tage“ ⊂ „letzte 30 Tage“): links wählt ein Klick nur diesen Wert, statt ihn dazuzunehmen (Wunsch 07.12.2026) */
-  eineWahl?: boolean }
+  eineWahl?: boolean;
+  /** Zahl hinter einem Vorschlag im Suchfeld, wenn sie nicht aus den Einträgen gezählt wird (z. B. Äste eines Katalogs, den der Server durchsucht) */
+  anzahl?: (w: string) => number }
 
 const FARBEN = ['#3b6fd8', '#2e9b57', '#8a5cc9', '#d9822b', '#c94a4a', '#22918f', '#b8902a', '#5a6b7d'];
 const farbe = (arten: FilterArt[], key: string) => FARBEN[Math.max(0, arten.findIndex((a) => a.key === key)) % FARBEN.length];
@@ -83,7 +85,7 @@ export function Filtersuche(p: {
     return p.arten.filter((art) => art.vorschlagen !== false).map((art) => {
       const z = new Map<string, number>();
       for (const id of ids) for (const w of new Set(art.werte(id))) if (w) z.set(w, (z.get(w) ?? 0) + 1);
-      return { art, werte: [...z].map(([w, n]) => ({ w, n, t: klein(art.wertTitel?.(w) ?? w) })) };
+      return { art, werte: [...z].map(([w, n]) => ({ w, n: art.anzahl?.(w) ?? n, t: klein(art.wertTitel?.(w) ?? w) })) };
     });
   });
   const liste = createMemo((): { art: FilterArt; l: [string, number][] }[] => {

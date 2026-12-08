@@ -841,7 +841,7 @@ export function AnsichtZeigen(p: { modul: Beipackzettel; ansicht: Ansicht }) {
     return <Nachschlagen schluessel={`${p.modul.id}.${p.ansicht.id}`} nachschlag={p.modul.nachschlagen!.find((n) => n.name === nn)!}
       knoepfe={[...(verbund ? baudatenKnoepfe(nn) : []), ...(ANSICHT_ANPASSUNG[`${p.modul.id}.${p.ansicht.id}`]?.knoepfe?.({}) ?? [])]}
       {...(verbund ? { filtern: true, baumTitel: 'Kataloge', alleTitel: 'Alle Kataloge', linksUnten: <PreiseLinks />, linksZuerst: true,
-        suchHinweis: 'z. B. „Kalksand 17,5“, „Fliesen 60x60“, „Wärmepumpe“ oder Code', zuletzt: true,
+        suchHinweis: 'Positionen durchsuchen und filtern – z. B. „Kalksand 17,5“ oder Code',
         // die Karte wie bisher (Kacheln tief · mittel · hoch, Langtext, Knöpfe, Kalkulation), darunter die eigenen Preise
         karte: (z: Zeile, fav: { an: boolean; umschalten?: () => void }) => <PositionKarte zeile={z} quelle={nn} favorit={fav} />,
         // Preise wie bisher: tief · mittel · hoch, jeweils der Preis heute (Baupreisindex und Regionalfaktor)

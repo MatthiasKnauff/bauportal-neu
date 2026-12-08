@@ -19,10 +19,8 @@ await a.locator(Z).nth(2).locator('.fav-stern').click();
 await a.waitForFunction(() => document.querySelector('tbody tr:not([aria-hidden]) .fav-stern.an') !== null && document.querySelectorAll('tbody tr:not([aria-hidden])')[0].querySelector('.fav-stern.an') !== null, null, { timeout: 15000 });
 console.log(`     Favorit gesetzt und neu sortiert in ${Date.now() - t0} ms`);
 ok((await a.locator(Z).first().innerText()).includes(dritte.split(' ').pop()), `★ gesetzt: steht jetzt oben (${dritte})`);
-// links: ★ Favoriten (1)
-await a.getByText('★ Favoriten').click(); await a.waitForTimeout(1200);
-ok(await zahl() >= 1 && await zahl() === await a.locator(`${Z} .fav-stern.an`).count(), `links „★ Favoriten“: nur die Favoriten (${await zahl()})`);
-await a.getByText('★ Favoriten').click(); await a.waitForTimeout(1200);
+// links kein Kasten „★ Favoriten“ mehr (08.12.2026) – der Stern an der Position bleibt, Favoriten stehen zuerst
+ok(await a.getByText('★ Favoriten').count() === 0, 'kein Kasten „★ Favoriten“ links');
 ok(await zahl() === alle, 'noch einmal: wieder alle');
 // Neubau/Altbau
 t0 = Date.now();

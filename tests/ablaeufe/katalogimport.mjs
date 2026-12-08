@@ -49,6 +49,9 @@ ok(wert > 62.5 && /Baupreisindex/.test(await a.locator('.preise-links').innerTex
 { const k = await a.locator('thead th').evaluateAll((l) => l.map((x) => [x.textContent.trim(), Math.round(x.getBoundingClientRect().right)]).filter((x) => /^(Tief|Mittel|Hoch)/.test(x[0])));
   const rand = await a.locator('.platz-mitte').first().evaluate((x) => Math.round(x.getBoundingClientRect().right)).catch(() => 1e9);
   ok(k.length === 3 && k.every((x) => x[1] <= rand), 'Spalten Tief, Mittel, Hoch sichtbar: ' + JSON.stringify(k) + ' Rand ' + rand); }
+// die Preise stehen ganz da (nicht „1.2…“): schmale Zahlenspalten werden nicht mit zusammengeschoben
+{ const eng = await a.locator('tbody tr:not([aria-hidden]) td .zahl').evaluateAll((l) => l.filter((x) => { const z = x.closest('td'); return z.scrollWidth > z.clientWidth + 1; }).length);
+  ok(eng === 0, 'kein Preis abgeschnitten (' + eng + ')'); }
 await a.locator('tbody tr:not([aria-hidden])', { hasText: 'KS-Mauerwerk' }).dblclick();
 { const f = a.locator('.schwebefenster'); await f.waitFor(); ok(/mittel/.test(await f.innerText()) && /KS-Mauerwerk/.test(await f.innerText()), 'Doppelklick: die Position als Fenster');
   await f.getByRole('button', { name: /schließen/i }).first().click(); ok(await f.count() === 0, 'Fenster wieder zu'); }

@@ -9,7 +9,7 @@ const imKorb = async () => (await (await a.request.get(B + '/api/schnappschuss')
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await zu('Kataloge'); await a.getByRole('tab', { name: 'Positionen', exact: true }).click();
-await a.getByRole('searchbox', { name: 'Suchen' }).fill('kalksandstein 17,5'); await a.waitForTimeout(1500);
+await a.getByRole('combobox', { name: 'Suchen' }).fill('kalksandstein 17,5'); await a.waitForTimeout(1500);
 const Z = a.locator('tbody tr:not([aria-hidden])');
 // an der Karte
 await Z.first().click(); await a.waitForTimeout(300);
@@ -52,7 +52,7 @@ await kq.getByRole('button', { name: '← Übernehmen' }).click(); await a.waitF
 await a.getByRole('dialog', { name: 'Korb' }).getByRole('button', { name: 'Korb leeren' }).click(); await a.waitForTimeout(400);
 ok((await imKorb()).length === 0 && /Der Korb ist leer/.test(await kq.innerText()), 'alles übernommen: Korb leeren');
 ok(await a.locator('.kopierquelle').count() === 1 && await a.getByRole('dialog').count() === 0, 'eine Kopierquelle, keine Frage mehr offen');
-await zu('Kataloge'); await a.getByRole('tab', { name: 'Positionen', exact: true }).click(); await a.getByRole('searchbox', { name: 'Suchen' }).fill('kalksandstein 17,5'); await a.waitForTimeout(1500);
+await zu('Kataloge'); await a.getByRole('tab', { name: 'Positionen', exact: true }).click(); await a.getByRole('combobox', { name: 'Suchen' }).fill('kalksandstein 17,5'); await a.waitForTimeout(1500);
 // Drag & Drop (08.12.2026): eine Zeile irgendwo in den Reiter „Korb“ ziehen – auch weit unter den Text des Korbs
 { const vor = (await imKorb()).length, z = await Z.nth(3).boundingBox(), r = await rechts.boundingBox();
   await a.mouse.move(z.x + 120, z.y + z.height / 2); await a.mouse.down(); await a.mouse.move(z.x + 160, z.y + z.height / 2 + 8, { steps: 4 });

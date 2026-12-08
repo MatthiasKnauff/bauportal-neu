@@ -252,9 +252,15 @@ export function Tabelle(p: {
   const summe = createMemo(() => gezeigt().reduce((s, f) => s + (istStreifen(f) ? 18 : spalten.breite(f)), 0));
   // Voreingestellt passen die Spalten in den Platz: zu breite werden alle im selben Verhältnis schmaler – kein waagerechtes Rollen.
   // Hat der Benutzer Breiten gezogen, gelten sie genau wie in Excel; wird die Tabelle breiter als der Platz, rollt sie waagerecht.
-  const faktor = () => (!spalten.eigeneBreiten() && platz() && summe() + haken() + nummer() > platz() && !p.festeSpalten?.length ? (platz() - haken() - nummer()) / summe() : 1);
-  const breite = () => summe() * faktor() + haken() + nummer();
-  const spaltenbreite = (f: Feld) => (istStreifen(f) ? 18 : spalten.breite(f) * faktor());
+  // Schmale Zahlenspalten (Preise, Mengen – bis 120 px) behalten dabei ihre Breite, sonst wird aus „1.234,56“ ein „1.2…“ (08.12.2026, Kataloge:
+  // Tief · Mittel · Hoch); schmaler werden die übrigen – solange denen wenigstens 40 % bleiben.
+  const starr = (f: Feld) => !istStreifen(f) && f.art === 'zahl' && spalten.breite(f) <= 120;
+  const summeStarr = createMemo(() => gezeigt().reduce((s, f) => s + (starr(f) ? spalten.breite(f) : 0), 0));
+  const eng = () => !spalten.eigeneBreiten() && !!platz() && summe() + haken() + nummer() > platz() && !p.festeSpalten?.length;
+  const schonend = () => eng() && summe() > summeStarr() && (platz() - haken() - nummer() - summeStarr()) / (summe() - summeStarr()) >= 0.4;
+  const faktor = () => (!eng() ? 1 : schonend() ? (platz() - haken() - nummer() - summeStarr()) / (summe() - summeStarr()) : (platz() - haken() - nummer()) / summe());
+  const spaltenbreite = (f: Feld) => (istStreifen(f) ? 18 : schonend() && starr(f) ? spalten.breite(f) : spalten.breite(f) * faktor());
+  const breite = () => gezeigt().reduce((s, f) => s + spaltenbreite(f), 0) + haken() + nummer();
   // feste Spalten (Stellschraube festeSpalten): bleiben beim waagerechten Rollen stehen – Abstand von links
   const links = createMemo(() => { const aus: Record<string, number> = {}; let x = haken() + nummer();
     for (const f of gezeigt()) { if (!p.festeSpalten?.includes(f.name)) break; aus[f.name] = x; x += spaltenbreite(f); } return aus; });

@@ -1,7 +1,7 @@
 // Baustein „Baum“ (Platz links): Gliederung mit Anzahl je Knoten, auf- und zuklappbar, mit Tastatur. Aussehen wie im
 // bisherigen Bauportal: Kästchen ⊞/⊟ zum Klappen, Ordner für Knoten mit Kindern. „Klappe“ und „Ordner“ nutzt auch die
 // Gliederung im Balkenplan – überall dasselbe Bild.
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, on } from 'solid-js';
 import { Zeichen } from './zeichen';
 import { zeigeMenue, type Menuepunkt } from './kontextmenue';
 
@@ -75,6 +75,17 @@ export function Baum(p: {
     setUm((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
     if (istZu) p.onAuf?.(id);
   };
+  // Wird ein Knoten von außen gewählt (z. B. über einen Vorschlag im Suchfeld), klappt der Weg zu ihm auf und er kommt ins Bild
+  let wurzel: HTMLDivElement | undefined;
+  createEffect(on(() => p.gewaehlt, (id) => {
+    if (id == null) return;
+    const weg = (l: Knoten[], vor: string[]): string[] | null => { for (const k of l) { if (k.id === id) return vor; const w = k.kinder?.length ? weg(k.kinder, [...vor, k.id]) : null; if (w) return w; } return null; };
+    const auf = (weg(p.knoten, []) ?? []).filter((x) => zu().has(x));
+    if (!auf.length) return;
+    setUm((s) => { const n = new Set(s); for (const x of auf) { if (n.has(x)) n.delete(x); else n.add(x); } return n; });
+    for (const x of auf) p.onAuf?.(x);
+    queueMicrotask(() => wurzel?.querySelector('.baum-zeile.gewaehlt')?.scrollIntoView({ block: 'nearest' }));
+  }, { defer: true }));
   // rechte Maustaste (wie bisher): die Punkte der App, dazu Auf-/Zuklappen – auch mit allem darunter
   const flach = () => { const aus: Klappknoten[] = []; const lauf = (l: Knoten[], e: number) => { for (const k of l) { aus.push({ id: k.id, ebene: e }); lauf(k.kinder ?? [], e + 1); } }; lauf(p.knoten, 0); return aus; };
   /** Alles darunter auf- bzw. zuklappen: „zu“ neu setzen und als Abweichung vom Anfang merken (oben offen, darunter zu). */
@@ -109,7 +120,7 @@ export function Baum(p: {
     }
   };
   return (
-    <div class="baum" role="tree" aria-label={p.titel} tabindex="0" onKeyDown={taste}>
+    <div class="baum" role="tree" aria-label={p.titel} tabindex="0" onKeyDown={taste} ref={wurzel}>
       <For each={sichtbar()}>{(x) => (
         <div role="treeitem" aria-selected={p.gewaehlt === x.k.id} aria-expanded={eltern(x.k) ? !zu().has(x.k.id) : undefined}
           class="baum-zeile" classList={{ gewaehlt: p.gewaehlt === x.k.id, 'baum-ziel': ziel() === x.k.id }} style={{ 'padding-left': `calc(${6 + x.tiefe * 16} * var(--px))` }} onClick={() => p.onWahl(x.k.id)} onDblClick={p.onDoppelklick ? () => { p.onWahl(x.k.id); p.onDoppelklick!(x.k.id); } : undefined} onContextMenu={(e) => menue(e, x.k)}

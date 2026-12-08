@@ -254,7 +254,7 @@ export const katalogposition: Nachschlag = {
 function positionsSpalten(felder: Feld[]): Feld[] {
   const KOPF: Record<string, string> = { kurz: 'Bezeichnung', code: 'Code', einheit: 'EH' };
   const vorn = ['kurz', 'code', 'einheit', 'kg', 'ep_von', 'ep_mittel', 'ep_bis'];
-  const mit = felder.map((f) => (KOPF[f.name] ? { ...f, kurz: KOPF[f.name] } : /^ep_/.test(f.name) ? { ...f, breite: 96 } : f));
+  const mit = felder.map((f) => (KOPF[f.name] ? { ...f, kurz: KOPF[f.name] } : /^ep_/.test(f.name) ? { ...f, breite: 112 } : f));
   return [...vorn.map((n) => mit.find((f) => f.name === n)!).filter(Boolean), ...mit.filter((f) => !vorn.includes(f.name))];
 }
 

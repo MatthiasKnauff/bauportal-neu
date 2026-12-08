@@ -12,6 +12,7 @@ import { geld } from '../kern/werttext';
 import { holen as gemerkt, merken } from './unterbau/speicher';
 import { hinweis } from './unterbau/meldungen';
 import { Haken, type Auswahl } from './baukasten/auswahl';
+import { Filtersuche, type FilterArt } from './baukasten/filterkaesten';
 
 export type Katalogzeile = { id: string; werte: Werte };
 type Ast = { pfad: string[]; anzahl: number };
@@ -85,7 +86,12 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
       p.onGeladen(r.zeilen); setTreffer(r.zeilen); setGesamt(r.gesamt);
     } catch { hinweis('Der Katalog ließ sich nicht durchsuchen – keine Verbindung zum Server?', { art: 'fehler' }); }
   };
-  const haeufig = createMemo(() => gewerke().filter((a) => oft()[schluessel(a.pfad)]).sort((a, b) => oft()[schluessel(b.pfad)]! - oft()[schluessel(a.pfad)]!).slice(0, 6));
+  // das Suchfeld: sucht kurz nach dem Tippen; die Gewerke des Katalogs sind die Vorschläge (mit der Zahl ihrer Positionen)
+  const [eingabe, setEingabe] = createSignal('');
+  let warte: ReturnType<typeof setTimeout> | undefined;
+  const tippen = (t: string) => { setEingabe(t); clearTimeout(warte); warte = setTimeout(() => void suchen(t), t.trim() ? 300 : 0); };
+  const gewerkArt = (): FilterArt => ({ key: 'gewerk', titel: 'Gewerke', werte: (k) => [k], wertTitel: (k) => { const a = gewerke().find((x) => schluessel(x.pfad) === k); return a ? titelVon(a) : k; },
+    anzahl: (k) => gewerke().find((x) => schluessel(x.pfad) === k)?.anzahl ?? 0 });
   let liste!: HTMLDivElement;
   const hin = (a: Ast) => queueMicrotask(() => liste.querySelector(`[data-ast="${CSS.escape(schluessel(a.pfad))}"]`)?.scrollIntoView({ block: 'start' }));
   const position = (z: Katalogzeile, tiefe: number) => (
@@ -104,8 +110,10 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
           haken={{ titel: 'aufgeklappt', an: (k) => auf().has(k), onHaken: (k, an) => { const a = gewerke().find((x) => schluessel(x.pfad) === k); if (a) aufklappen(a, an); } }} />
       </div>
       <div class="kb-kopf">
-        <input type="search" class="kq-suche" placeholder="Suchen – z. B. Kalksandstein 17,5 (Enter)" aria-label={`${p.katalog} durchsuchen`} value={suche()}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void suchen(e.currentTarget.value); } }} onInput={(e) => { if (!e.currentTarget.value) void suchen(''); }} />
+        {/* Suchen wie in jeder Liste (Baustein Filtersuche, 08.12.2026 „wie bei den Adressen“): sucht beim Tippen, Vorschläge klappen ein Gewerk auf */}
+        <Filtersuche text={eingabe()} onText={tippen} arten={[gewerkArt()]} ids={() => gewerke().map((a) => schluessel(a.pfad))} onWeiter={() => { clearTimeout(warte); void suchen(eingabe()); }}
+          onNehmen={(_, k) => { const a = gewerke().find((x) => schluessel(x.pfad) === k); if (a) { aufklappen(a, true); hin(a); } }}
+          platzhalter="Suchen und filtern – z. B. Kalksandstein 17,5" name={`${p.katalog} durchsuchen`} />
         <Auswahlliste titel="Suchen in" wert={wo()} optionen={[{ wert: '', titel: 'überall' }, ...gewerke().map((a) => ({ wert: schluessel(a.pfad), titel: `nur ${titelVon(a)}` }))]}
           onWert={(w) => { setWo(w); if (suche()) void suchen(suche()); }} />
         <div class="auswahl segment klein" role="radiogroup" aria-label="Neubau oder Altbau">
@@ -113,12 +121,8 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
             <button type="button" role="radio" aria-checked={bau() === w} classList={{ aktiv: bau() === w }} onClick={() => { setBau(w); merke(); }}>{t}</button>}</For>
         </div>
       </div>
-      <Show when={auf().size || haeufig().length}>
-        <div class="kb-oft">
-          <Show when={auf().size}><button type="button" class="knopf klein still" onClick={() => { setAuf(new Set<string>()); merke(); }}>⊟ Alles einklappen</button></Show>
-          <For each={haeufig()}>{(a) => <button type="button" class="chip" classList={{ aktiv: auf().has(schluessel(a.pfad)) }} title="Oft geöffnet – antippen klappt auf"
-            onClick={() => { aufklappen(a); if (auf().has(schluessel(a.pfad))) hin(a); }}>★ {titelVon(a)}</button>}</For>
-        </div>
+      <Show when={auf().size}>
+        <div class="kb-oft"><button type="button" class="knopf klein still" onClick={() => { setAuf(new Set<string>()); merke(); }}>⊟ Alles einklappen</button></div>
       </Show>
       <div class="kb-liste" role="list" aria-label={`Katalog ${p.katalog}`} ref={liste}>
         {/* Tabellenkopf wie bisher */}

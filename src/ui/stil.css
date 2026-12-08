@@ -2031,7 +2031,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .kq-optionen { align-items: center; } .kq-hinweis { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
 /* Kataloge im LV als Katalogbaum (wie bisher, 07.12.2026): Gewerke mit Pfeil, Positionen eingerückt hinter der Pfeilspitze */
 .katalogbaum { display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-height: 0; flex: 1; }
-.kb-kopf { display: flex; gap: calc(8 * var(--px)); align-items: center; flex-wrap: wrap; } .kb-kopf .kq-suche { flex: 1 1 calc(200 * var(--px)); }
+.kb-kopf { display: flex; gap: calc(8 * var(--px)); align-items: center; flex-wrap: wrap; } .kb-kopf .kq-suche, .kb-kopf .filtersuche { flex: 1 1 calc(200 * var(--px)); }
 .kb-oft { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); align-items: center; }
 .kb-liste { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--rand); }
 .kb-bereich { font-size: calc(11 * var(--px)); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-still); padding: calc(8 * var(--px)) calc(6 * var(--px)) calc(2 * var(--px)); }
@@ -3015,9 +3015,6 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .gk-hoehe { stroke: hsl(220 40% 35%); stroke-width: 0.8; fill-opacity: .75; }
 .gk-hoehe-text { font-size: calc(11 * var(--px)); text-anchor: middle; dominant-baseline: middle; fill: var(--text); paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .gk-hoehen-schalter { display: flex; gap: calc(6 * var(--px)); align-items: center; font-size: calc(13 * var(--px)); margin: calc(4 * var(--px)) 0 calc(8 * var(--px)); }
-/* Nachschlagen (Kataloge): „zuletzt gesucht“ unter dem Suchfeld, Suchwörter markiert */
-.filter-vorschlaege li.filter-vorschlaege-kopf { font-size: calc(11 * var(--px)); color: var(--text-still); text-transform: uppercase; letter-spacing: .04em; pointer-events: none; }
-.filter-vorschlaege li.filter-vorschlaege-kopf:hover { background: none; }
 /* Suchwörter markiert – überall gleich (Bautagebuch-Suche, Kataloge) */
 mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .mitte-3d-hinweis { margin: 0 0 calc(6 * var(--px)); }
