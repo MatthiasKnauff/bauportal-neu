@@ -19,7 +19,7 @@ import type { Modulregister } from '../kern/modul';
 import { einsetzen, type Druckdaten } from '../kern/druck';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { werteAus } from './druck';
-import { BUERO_VORLAGEN, buerodatei } from './buerodatei';
+import { buerodatei } from './buerodatei';
 
 import { endungVon } from '../kern/ablageordner';
 import { istKennung } from '../kern/modell';
@@ -149,13 +149,8 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     try { return { ordner: o, liste: ((await (await dienst('/liste', { zugang: await zugang(db), pfad: o })).json()) as { eintraege: Eintrag[] }).eintraege.filter((x) => !x.ordner && bearbeitbar(x.name)) }; }
     catch (err) { if (err instanceof Dienstfehler && err.status === 404) return { ordner: o, liste: [] }; throw err; }
   };
-  // dazu „Kopfbogen“ und „Geschäftsbrief“ aus dem Briefbogen des Büros (Verwaltung → Büro) – eine gleichnamige Datei im Ordner geht vor
-  const bueroVorlagen = async (liste: Eintrag[]) => {
-    const da = new Set((await db.query('select name from kern_buerodatei where name = any($1)', [BUERO_VORLAGEN.map((x) => x.datei)])).rows.map((x) => String(x.name)));
-    return BUERO_VORLAGEN.filter((v) => da.has(v.datei) && !liste.some((x) => x.name === v.name)).map((v) => ({ name: v.name, art: 'docx' }));
-  };
   const vorlagenListe: Office['vorlagen'] = async () => {
-    const v = await vorlagen(); return { ordner: v.ordner, vorlagen: [...await bueroVorlagen(v.liste), ...v.liste.map((x) => ({ name: x.name, art: OFFICE_ENDUNGEN[endungVon(x.name)] ?? '' }))] };
+    const v = await vorlagen(); return { ordner: v.ordner, vorlagen: v.liste.map((x) => ({ name: x.name, art: OFFICE_ENDUNGEN[endungVon(x.name)] ?? '' })) };
   };
   app.get('/api/office/vorlagen', { preHandler: e.nurAngemeldet }, async () => await vorlagenListe());
   app.post('/api/office/neu', { preHandler: e.nurAngemeldet }, async (req) => await neu(req.benutzer!, (req.body ?? {}) as OfficeNeu));
@@ -176,9 +171,8 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
       daten = await platzhalterEinsetzen(wer, String(b.projekt ?? ''), daten, art);
     } else if (b.vorlage) {
       const v = await vorlagen(), x = v.liste.find((y) => y.name === b.vorlage);
-      const bv = x ? undefined : BUERO_VORLAGEN.find((y) => y.name === b.vorlage), bp = bv ? await buerodatei(db, bv.datei) : null;
-      if (!x && !bp) throw new Dienstfehler('Diese Vorlage gibt es nicht mehr', 404);
-      daten = bp ?? await lesen(db, v.ordner, x!.name); art = bp ? 'docx' : endungVon(x!.name);
+      if (!x) throw new Dienstfehler('Diese Vorlage gibt es nicht mehr', 404);
+      daten = await lesen(db, v.ordner, x.name); art = endungVon(x.name);
       daten = await platzhalterEinsetzen(wer, String(b.projekt ?? ''), daten, art);
     } else {
       art = OFFICE_NEU.some((x) => x.art === b.art) ? String(b.art) : 'docx';

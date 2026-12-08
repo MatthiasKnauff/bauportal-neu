@@ -5,7 +5,7 @@
 //    Editor beide gleich behandeln. Striche legt der Editor als die Person an (Rechte der Datenbank), löschen nur eigene.
 import { heuteBerlin } from '../kern/datum';
 import type { Office, OfficeNeu } from './office';
-import { OFFICE_NEU } from '../module/dateien/office';
+import { BUERO_DOKUMENTE, OFFICE_NEU } from '../module/dateien/office';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
@@ -162,7 +162,7 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     return await e.office.oeffnen(req, req.benutzer!, b.projekt, b.pfad);
   });
   // Neue Office-Datei (Wunsch 07.12.2026): leer oder aus einer Vorlage des Büros, im gewählten Ordner – wie „＋ Neu“ in „Dateien“
-  app.get(`${PFAD}/konto/office/vorlagen`, { preHandler: nurEditor }, async () => ({ arten: OFFICE_NEU, ...await e.office.vorlagen() }));
+  app.get(`${PFAD}/konto/office/vorlagen`, { preHandler: nurEditor }, async () => ({ arten: OFFICE_NEU, buero: BUERO_DOKUMENTE, ...await e.office.vorlagen() }));
   app.post(`${PFAD}/konto/office/neu`, { preHandler: nurEditor }, async (req) => {
     const b = (req.body ?? {}) as OfficeNeu;
     if (!istKennung(b.projekt)) throw new Dienstfehler('Projekt fehlt', 400);

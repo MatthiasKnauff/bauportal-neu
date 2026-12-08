@@ -91,9 +91,12 @@ function Editor(p: { o: Offen }) {
 export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void; onFertig: (pfad: string) => void }) {
   const [art, setArt] = createSignal('docx');
   const [vorlage, setVorlage] = createSignal('');
-  // Vorlagen im Stil des Büros (Wunsch 07.12.2026): Brief, Protokoll, Aktennotiz … – Briefpapier hinterlegt oder nur seine Ränder
+  // Vorlagen im Stil des Büros (Wunsch 07.12.2026): Brief, Protokoll, Aktennotiz … – je einmal mit Briefpapier und einmal für vorgedrucktes
+  // Papier (nur die Ränder des Briefbogens); kein zweiter Schalter, der von der ersten Wahl abhängt (Wunsch 08.12.2026)
   const [buero, setBuero] = createSignal('');
   const [unterlegt, setUnterlegt] = createSignal(true);
+  const bueroKnopf = (x: (typeof BUERO_DOKUMENTE)[number], mit: boolean) => (
+    <button type="button" classList={{ an: buero() === x.id && unterlegt() === mit }} onClick={() => { setBuero(x.id); setUnterlegt(mit); setArt(x.art); setVorlage(''); }}>{x.titel}</button>);
   const bd = () => BUERO_DOKUMENTE.find((x) => x.id === buero());
   const [name, setName] = createSignal('');
   const [laeuft, setLaeuft] = createSignal(false);
@@ -114,13 +117,15 @@ export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void
         <div class="feld breit"><span>Leer</span><div class="auswahl">
           <For each={OFFICE_NEU}>{(x) => <button type="button" classList={{ an: !vorlage() && !buero() && art() === x.art }} onClick={() => { setArt(x.art); setVorlage(''); setBuero(''); }}>{x.titel}</button>}</For>
         </div></div>
-        <div class="feld breit"><span>Im Stil des Büros</span><div class="auswahl">
-          <For each={BUERO_DOKUMENTE}>{(x) => <button type="button" classList={{ an: buero() === x.id }} onClick={() => { setBuero(x.id); setArt(x.art); setVorlage(''); }}>{x.titel}</button>}</For>
+        <div class="feld breit"><span>Mit Briefpapier</span><div class="auswahl">
+          <For each={BUERO_DOKUMENTE.filter((x) => x.briefpapier)}>{(x) => bueroKnopf(x, true)}</For>
         </div></div>
-        <Show when={bd()?.briefpapier}>
-          <label class="haken-zeile breit"><input type="checkbox" checked={unterlegt()} onChange={(e) => setUnterlegt(e.currentTarget.checked)} /> Briefpapier hinterlegen
-            <span class="still-text"> – ohne: nur die Ränder des Briefbogens, zum Drucken auf vorgedrucktes Briefpapier</span></label>
-        </Show>
+        <div class="feld breit"><span title="ohne Bild – nur die Ränder des Briefbogens, zum Drucken auf vorgedrucktes Briefpapier">Für vorgedrucktes Papier</span><div class="auswahl">
+          <For each={BUERO_DOKUMENTE.filter((x) => x.briefpapier)}>{(x) => bueroKnopf(x, false)}</For>
+        </div></div>
+        <div class="feld breit"><span>Im Stil des Büros</span><div class="auswahl">
+          <For each={BUERO_DOKUMENTE.filter((x) => !x.briefpapier)}>{(x) => bueroKnopf(x, true)}</For>
+        </div></div>
         <Show when={vorlagen()?.vorlagen.length}>
           <label class="feld breit"><span>oder aus einer Büro-Vorlage</span>
             <Auswahlliste titel="Büro-Vorlage" platzhalter="keine Vorlage" optionen={[{ wert: '', titel: 'keine Vorlage' }, ...vorlagen()!.vorlagen.map((v) => ({ wert: v.name, titel: `${v.name} · ${v.art}` }))]} wert={vorlage()} onWert={(w) => { setVorlage(w ?? ''); if (w) setBuero(''); }} /></label>

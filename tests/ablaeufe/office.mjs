@@ -59,7 +59,8 @@ await bef([{ objekt: 'ablage', art: 'aendern', objektId: '00000000-0000-4000-800
   { objekt: 'projekt', art: 'aendern', objektId: p, werte: { ordner: '2026-01 Office' } }]);
 await a.request.post(B + '/api/ablage/kennwort', { data: { kennwort: 'geheim-geheim' } });
 await a.waitForTimeout(600);
-// Briefbogen des Büros (Verwaltung → Büro) → Vorlagen „Kopfbogen“ und „Geschäftsbrief“ (DIN 5008), neue Datei daraus
+// Briefbogen des Büros (Verwaltung → Büro): „Kopfbogen“ und „Geschäftsbrief“ (DIN 5008) zum Laden in der Verwaltung – unter „Neue Datei“
+// nicht noch einmal als Vorlage (08.12.2026: dort stehen Brief, Protokoll … mit Briefpapier bzw. für vorgedrucktes Papier)
 const bogen = (() => {   // kleiner Briefbogen als PDF
   const strom = 'BT /F1 20 Tf 1 0 0 1 430 790 Tm (Pruefbuero) Tj ET', t = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', `<< /Length ${strom.length} >>\nstream\n${strom}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
@@ -69,10 +70,8 @@ const bogen = (() => {   // kleiner Briefbogen als PDF
 })();
 await a.request.post(B + '/api/buero/datei/briefbogen', { headers: { 'content-type': 'application/pdf' }, data: bogen });
 const vl = await (await a.request.get(B + '/api/office/vorlagen')).json();
-ok(vl.vorlagen?.[0]?.name === 'Kopfbogen.docx' && vl.vorlagen?.[1]?.name === 'Geschäftsbrief.docx', 'Vorlagen „Kopfbogen“ und „Geschäftsbrief“ aus dem Briefbogen: ' + JSON.stringify(vl.vorlagen?.map((x) => x.name)));
-const nb = await (await a.request.post(B + '/api/office/neu', { data: { projekt: p, ordner: 'Schriftverkehr', vorlage: 'Geschäftsbrief.docx', name: 'Brief Bauamt' } })).json();
-const brief = fs.readFileSync(`${SMB}/2026-01 Office/Schriftverkehr/Brief Bauamt.docx`);
-ok(nb.pfad === 'Schriftverkehr/Brief Bauamt.docx' && fs.readFileSync(`${SMB}/2026-01 Office/Schriftverkehr/Brief Bauamt.docx`).subarray(0, 2).toString() === 'PK', 'neue Datei aus „Geschäftsbrief“: ' + JSON.stringify(nb));
+ok(Array.isArray(vl.vorlagen) && !vl.vorlagen.some((x) => /Kopfbogen|Geschäftsbrief/.test(x.name)), 'Kopfbogen und Geschäftsbrief nicht doppelt unter den Vorlagen: ' + JSON.stringify(vl.vorlagen?.map((x) => x.name)));
+const brief = Buffer.from(await (await a.request.get(B + '/api/buero/datei/geschaeftsbrief.docx')).body());
 { const { execFileSync } = await import('node:child_process'); fs.writeFileSync('/tmp/pruef/brief.docx', brief); const x = execFileSync('unzip', ['-p', '/tmp/pruef/brief.docx', 'word/document.xml']).toString();
   ok(/w:framePr[^>]*w:y="2552"/.test(x) && /\[Betreff\]/.test(x) && /Mit freundlichen Grüßen/.test(x) && /Datum:/.test(x), 'Geschäftsbrief nach DIN 5008: Anschriftfeld ab 45 mm, Informationsblock, Betreff, Gruß'); }
 
@@ -111,8 +110,9 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Pläne
 await a.getByText('Schriftverkehr').first().dblclick();
 await a.getByRole('button', { name: 'Neu', exact: true }).click();
 const d = a.getByRole('dialog', { name: 'Neue Datei' });
-ok(await d.getByRole('button', { name: 'Protokoll' }).count() === 1 && await d.getByRole('button', { name: 'Präsentation im Bürostil' }).count() === 1, 'Neue Datei: Vorlagen im Stil des Büros');
-await d.getByRole('button', { name: 'Protokoll' }).click(); ok(await d.getByLabel('Briefpapier hinterlegen').isChecked(), 'Kontrollkästchen „Briefpapier hinterlegen“');
+ok(await d.getByRole('button', { name: 'Protokoll' }).count() === 2 && await d.getByRole('button', { name: 'Präsentation im Bürostil' }).count() === 1, 'Neue Datei: Briefarten mit Briefpapier und für vorgedrucktes Papier, dazu Tabelle/Präsentation');
+await d.getByRole('button', { name: 'Protokoll' }).nth(1).click();
+ok(await d.getByRole('button', { name: 'Protokoll' }).nth(1).evaluate((e) => e.classList.contains('an')) && !(await d.getByRole('button', { name: 'Protokoll' }).first().evaluate((e) => e.classList.contains('an'))) && await d.getByLabel('Briefpapier hinterlegen').count() === 0, 'eine Wahl, kein zweiter Schalter');
 await d.getByRole('button', { name: 'Dokument', exact: true }).click();
 await d.getByLabel(/^Name/).fill('Brief an Bauherrn');
 await d.getByRole('button', { name: 'Anlegen' }).click();

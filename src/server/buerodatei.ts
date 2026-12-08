@@ -18,7 +18,6 @@ const ARTEN: Record<string, Art> = {
 };
 /** Word-Vorlagen aus dem Briefbogen in der Vorlagenliste von Office: Name dort → Bürodatei. Kopfbogen: leeres Dokument mit Kopf und
  *  Fuß des Büros; Geschäftsbrief: dazu Anschriftfeld, Informationsblock, Betreff, Anrede und Gruß nach DIN 5008 Form B. */
-export const BUERO_VORLAGEN: { name: string; datei: string }[] = [{ name: 'Kopfbogen.docx', datei: 'briefbogen.docx' }, { name: 'Geschäftsbrief.docx', datei: 'geschaeftsbrief.docx' }];
 const ABGELEITET: Record<string, string[]> = { briefbogen: ['briefbogen.docx', 'geschaeftsbrief.docx', 'briefbogen.png'] };
 
 /** Eine Bürodatei (logo, briefbogen, briefbogen.docx, briefbogen.png) – null, wenn keine da ist. */
