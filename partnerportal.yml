@@ -4,11 +4,11 @@
 # Das Partnerportal ist dasselbe Programm wie das Bauportal (Image bauportal-neu), gestartet mit BAUPORTAL_ROLLE=partnerportal:
 # nur die Partnerseiten und der Spiegel – das Bauportal schickt, was freigegeben ist, und holt die Eingänge ab.
 # Image (immer dieselbe Fassung wie das Bauportal desselben Servers) trägt die Pipeline ein; HOST_PORT und VOLUME_NAME kommen aus dem
-# Portainer-Stack. Verbunden wird im Bauportal (Verwaltung → Partnerportal → Verbinden). Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
+# Portainer-Stack; INSTANZ ersetzt den Namen der Container (weitere Büros auf einem Server, Deploy-Automatik). Verbunden wird im Bauportal (Verwaltung → Partnerportal → Verbinden). Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.128
-    container_name: partnerportal-prod
+    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.129
+    container_name: ${INSTANZ:-partnerportal-prod}
     restart: unless-stopped
     depends_on:
       db:
@@ -28,8 +28,8 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.128
-    container_name: partnerportal-prod-druckdienst
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.129
+    container_name: ${INSTANZ:-partnerportal-prod}-druckdienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-partnerportal}
@@ -37,7 +37,7 @@ services:
 
   db:
     image: postgres:18-alpine
-    container_name: partnerportal-prod-db
+    container_name: ${INSTANZ:-partnerportal-prod}-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: partnerportal

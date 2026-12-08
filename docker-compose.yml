@@ -1,10 +1,11 @@
 # Vorlage für Test- und Produktivserver.
-# Image, Umgebung und Name der Container (bauportal bzw. bauportal-test) trägt die Pipeline ein; HOST_PORT und die übrigen Variablen kommen aus dem Portainer-Stack.
+# Image, Umgebung und Name der Container (bauportal bzw. bauportal-test) trägt die Pipeline ein – INSTANZ im Stack ersetzt den Namen
+# (weitere Büros auf demselben Server, Deploy-Automatik „Neues Büro“); HOST_PORT und die übrigen Variablen kommen aus dem Portainer-Stack.
 # Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.128
-    container_name: bauportal
+    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.129
+    container_name: ${INSTANZ:-bauportal}
     restart: unless-stopped
     depends_on:
       db:
@@ -27,16 +28,37 @@ services:
       # Notfallzugang (Kennwort vergessen): setzt die Deploy-Automatik über „Zugang setzen“ nur für einen Neustart
       NOTFALL_ANMELDENAME: ${NOTFALL_ANMELDENAME:-}
       NOTFALL_KENNWORT: ${NOTFALL_KENNWORT:-}
+      NOTFALL_VORLAEUFIG: ${NOTFALL_VORLAEUFIG:-}   # 1 = Startkennwort (neues Büro): beim ersten Anmelden ein eigenes
+      # Ersteinrichtung eines neuen Büros (Deploy-Automatik): nur gesetzt, solange das Feld im Bauportal noch leer ist
+      BUERO_NAME: ${BUERO_NAME:-}
+      BUERO_KURZNAME: ${BUERO_KURZNAME:-}
+      SICHERUNG_FREIGABE: ${SICHERUNG_FREIGABE:-}
+      SICHERUNG_BENUTZER: ${SICHERUNG_BENUTZER:-}
+      SICHERUNG_KENNWORT: ${SICHERUNG_KENNWORT:-}
     volumes:
       - daten:/data
 
   # Dateidienst: spricht mit dem Dateiserver. Nur für die App erreichbar (kein Port nach außen), merkt sich nichts.
   dateidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:v0.1.128
-    container_name: bauportal-dateidienst
+    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:v0.1.129
+    container_name: ${INSTANZ:-bauportal}-dateidienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
+      TZ: Europe/Berlin
+
+  # Tunnel zum Büronetz (08.12.2026): läuft das Bauportal außer Haus (Cloud), verbindet er den Dateidienst per WireGuard mit der FRITZ!Box
+  # des Büros – im Netz des Dateidienstes, nur die Adresse des Dateiservers geht hindurch. Ohne WG_KONFIG (WireGuard-Datei der FRITZ!Box,
+  # base64; trägt die Deploy-Automatik ein) ist er aus.
+  tunnel:
+    image: ghcr.io/matthiasknauff/bauportal-neu-tunnel:v0.1.129
+    container_name: ${INSTANZ:-bauportal}-tunnel
+    restart: unless-stopped
+    network_mode: service:dateidienst
+    cap_add: [NET_ADMIN]
+    environment:
+      WG_KONFIG: ${WG_KONFIG:-}
+      DATEISERVER_IP: ${DATEISERVER_IP:-}
       TZ: Europe/Berlin
 
   # Bauportal Office (wie bisher): Collabora Online bearbeitet Word-, Excel-, PowerPoint- und OpenDocument-Dateien im Browser.
@@ -45,7 +67,7 @@ services:
   # frame_ancestors: auch der PDF-Editor (Windows-App, Seite unter tauri.localhost) darf den Editor als Reiter zeigen (05.12.2026).
   office:
     image: collabora/code:26.04.6.1.1
-    container_name: bauportal-office
+    container_name: ${INSTANZ:-bauportal}-office
     restart: unless-stopped
     cap_add: [MKNOD]
     environment:
@@ -63,7 +85,7 @@ services:
 
   db:
     image: postgres:18-alpine
-    container_name: bauportal-db
+    container_name: ${INSTANZ:-bauportal}-db
     restart: unless-stopped
     # Umzug der Volumes (Wunsch 05.12.2026: alles heißt bauportal bzw. bauportal-test): beim ersten Start mit den neuen Volumes holt
     # die Datenbank – bevor Postgres startet, die alte ist dann schon gestoppt – ihren Stand und die Dateien des Programms aus den
@@ -124,8 +146,8 @@ services:
 
   # IFC-Dienst: liest IFC-Dateien für das Gebäudemodell. Nur für die App erreichbar, merkt sich nichts.
   ifcdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:v0.1.128
-    container_name: bauportal-ifcdienst
+    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:v0.1.129
+    container_name: ${INSTANZ:-bauportal}-ifcdienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
@@ -133,8 +155,8 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.128
-    container_name: bauportal-druckdienst
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.129
+    container_name: ${INSTANZ:-bauportal}-druckdienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
@@ -143,8 +165,8 @@ services:
   # KI-Ausgang: die eine Stelle, die mit einer KI spricht (Ollama im Büro oder Anbieter außerhalb). Nur für die App
   # erreichbar, merkt sich nichts. Ohne eingerichtete KI-Anbindung (Verwaltung → KI) geht hier nichts hinaus.
   kidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:v0.1.128
-    container_name: bauportal-kidienst
+    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:v0.1.129
+    container_name: ${INSTANZ:-bauportal}-kidienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
@@ -162,11 +184,11 @@ services:
 
 volumes:
   daten:
-    name: bauportal
+    name: ${INSTANZ:-bauportal}
   datenbank:
-    name: bauportal-db
+    name: ${INSTANZ:-bauportal}-db
   # bisherige Volumes (bis 05.12.2026 nach VOLUME_NAME aus dem Portainer-Stack benannt) – nur noch für den einmaligen Umzug gelesen
   alt-daten:
-    name: ${VOLUME_NAME:-bauportal-alt}
+    name: ${VOLUME_NAME:-${INSTANZ:-bauportal}-alt}
   alt-datenbank:
-    name: ${VOLUME_NAME:-bauportal-alt}-db
+    name: ${VOLUME_NAME:-${INSTANZ:-bauportal}-alt}-db
