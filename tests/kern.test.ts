@@ -3905,6 +3905,23 @@ test('Druckwerk: Urlaubsantrag – Angaben, Entscheidung, Unterschriften; druckt
   } finally { await weg(); }
 });
 
+test('Druckwerk: Stundennachweis – Tage des Monats mit Arbeitszeit, Stunden je Projekt; nur die eigenen', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { mit, gast } = await leute(db);
+    const als = (w: Absender, rolle: string) => ({ ...w, anmeldename: w.name, rolle: rolleId(rolle), admin: rolle === 'admin' });
+    const t1 = randomUUID(), t2 = randomUUID();
+    await tun(db, mit, { objekt: 'zeit_tag', art: 'anlegen', objektId: t1, werte: { benutzer: mit.id, tag: '2026-11-03', kommen: '08:00', gehen: '16:30', pause: 30, bestaetigt: '2026-11-03' } });
+    await tun(db, mit, { objekt: 'zeit_tag', art: 'anlegen', objektId: t2, werte: { benutzer: mit.id, tag: '2026-11-04', abw: 'urlaub' } });
+    await tun(db, mit, { objekt: 'zeit_tag', art: 'anlegen', objektId: randomUUID(), werte: { benutzer: mit.id, tag: '2026-12-01', kommen: '07:00', gehen: '18:00', bestaetigt: '2026-12-01' } });
+    await tun(db, mit, { objekt: 'zeit_eintrag', art: 'anlegen', objektId: randomUUID(), werte: { benutzer: mit.id, tag: '2026-11-03', von: '08:00', bis: '12:00', art: 'lph5' } });
+    const s = await seiteBauen(db, register, als(mit, 'mitarbeiter'), 'zeiten.nachweis', t2);
+    for (const t of ['>Stundennachweis</h1>', 'November 2026', '03.11.2026', '8:00', 'Urlaub', 'ohne Projekt', '4:00', 'Mitarbeiter:in']) assert.ok(s.html.includes(t), t);
+    assert.ok(!s.html.includes('01.12.2026'), 'nur der Monat des gedruckten Tags');
+    await assert.rejects(seiteBauen(db, register, als(gast, 'gast'), 'zeiten.nachweis', t2), Ablehnung, 'fremder Tag: kein Ausdruck');
+  } finally { await weg(); }
+});
+
 test('Karte: Felder mit kartenZuerst vorn (Adressen: „Art“ ganz oben wie bisher), die Tabelle behält die Reihenfolge', () => {
   assert.deepEqual(kartenFolge([{ n: 'a' }, { n: 'b', kartenZuerst: true }, { n: 'c' }]).map((f) => f.n), ['b', 'a', 'c']);
   const k = register.modell('kontakt')!;

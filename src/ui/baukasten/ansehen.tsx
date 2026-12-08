@@ -15,7 +15,22 @@ import { herunterladen } from './herunterladen';
 /** skizze: auf dieses PDF lässt sich skizzieren (E3, 27.11.2026) – die Striche liegen als eigene Ebene darauf (Ziel, Projekt). */
 export interface Ansehbar { url: string; name: string; typ: 'bild' | 'pdf'; skizze?: { projekt: string; ziel: string } }
 const [reihe, setReihe] = createSignal<{ l: Ansehbar[]; i: number } | null>(null);
-export const ansehen = (l: Ansehbar[], start = 0, mitSkizze = false) => { if (l.length) { setReihe({ l, i: Math.max(0, Math.min(l.length - 1, start)) }); if (mitSkizze) setGleichSkizzieren(true); } };
+export const ansehen = (l: Ansehbar[], start = 0, mitSkizze = false) => {
+  if (!l.length) return;
+  const i = Math.max(0, Math.min(l.length - 1, start)), x = l[i]!;
+  // In der Windows-App (Entscheidung 08.12.2026): ein Plan aus dem Projektordner öffnet gleich im eingebauten PDF-Editor – außer zum
+  // gemeinsamen Skizzieren (Einladung), das läuft hier
+  if (!mitSkizze && 'bpDesktop' in window && x.typ === 'pdf' && x.skizze && planPfadVon(x.skizze.ziel)) { void imEditorOeffnen(x.skizze.projekt, planPfadVon(x.skizze.ziel)); return; }
+  setReihe({ l, i }); if (mitSkizze) setGleichSkizzieren(true);
+};
+/** Der Pfad eines Plans im Projektordner aus dem Ziel der Skizze („datei:<pfad>“) – leer für Dokumente und alles andere. */
+const planPfadVon = (ziel: string) => (ziel.startsWith('datei:') && !ziel.startsWith('datei:dokument/') ? ziel.slice(6) : '');
+/** Im Bauportal PDF-Editor öffnen (Wunsch 03.12.2026): Link mit Schlüssel nur für diese Datei (server/pdfeditor.ts) – in der Windows-App
+ *  fängt das Programm ihn ab und öffnet den Plan im eingebauten Editor, sonst Windows den eigenständigen Editor. */
+async function imEditorOeffnen(projekt: string, pfad: string) {
+  try { location.href = (await ruf<{ link: string }>(`/api/pdfeditor/oeffnen?projekt=${encodeURIComponent(projekt)}&pfad=${encodeURIComponent(pfad)}`)).link; }
+  catch (err) { hinweis(`Der Bauportal PDF-Editor ließ sich nicht öffnen: ${(err as Error).message}`, { art: 'fehler' }); }
+}
 /** Stellschraube: „👥 Einladen …“ beim Skizzieren – gesetzt von der App (ui/skizzeeinladen.tsx), der Baustein kennt sie nicht */
 export const [einladenBeimSkizzieren, setEinladenBeimSkizzieren] = createSignal<((e: { ziel: string; projekt: string; name: string; pfad?: string }) => void) | undefined>();
 /** gleich beim Skizzieren beginnen (Einladung zum gemeinsamen Skizzieren) */
@@ -54,12 +69,8 @@ export function Ansehen() {
   const zeichenebene = () => <Skizzenebene an={skizzieren} werkzeug={werkzeug} dicke={2.5} jePx={(a) => 1000 / a.getBoundingClientRect().width}
     striche={() => angeheftet(aufDatei()).map((x) => ({ ...x, gewaehlt: !!x.id && auswahl().has(x.id) }))} zeiger={() => zeigerAlsStriche(mit()?.zeiger() ?? [], 6)}
     onStrich={(anker, st) => { const s = skizze(); if (s) strichSpeichern(s.projekt, s.ziel, anker, st); setWerkzeug(nachStrich(werkzeug())); }} onZeigen={(anker, x, y) => mit()?.zeigen(anker, x, y)} />;
-  // Wahlweise im PDF-Editor kommentieren (Wunsch 03.12.2026): Link mit Schlüssel nur für diese Datei (server/pdfeditor.ts)
-  const imEditor = async () => {
-    const s = skizze(); if (!s) return;
-    try { location.href = (await ruf<{ link: string }>(`/api/pdfeditor/oeffnen?projekt=${encodeURIComponent(s.projekt)}&pfad=${encodeURIComponent(planPfad())}`)).link; }
-    catch (err) { hinweis(`Der Bauportal PDF-Editor ließ sich nicht öffnen: ${(err as Error).message}`, { art: 'fehler' }); }
-  };
+  // Wahlweise im PDF-Editor kommentieren
+  const imEditor = () => { const s = skizze(); if (s) void imEditorOeffnen(s.projekt, planPfad()); };
   const [frage, setFrage] = createSignal(false);
   const taste = (e: KeyboardEvent) => {
     if (!reihe()) return;
@@ -80,7 +91,7 @@ export function Ansehen() {
     herunterladen(new Blob([neu as BlobPart], { type: 'application/pdf' }), j.name.replace(/\.pdf$/i, ' (mit Skizze).pdf'));
   };
   // „In den Plan übernehmen“ (E3): das PDF mit den Kommentaren neben den Plan im Projektordner – nur für Dateien dort
-  const planPfad = () => { const z = skizze()?.ziel ?? ''; return z.startsWith('datei:') && !z.startsWith('datei:dokument/') ? z.slice(6) : ''; };
+  const planPfad = () => planPfadVon(skizze()?.ziel ?? '');
   const test = () => zustand()?.umgebung === 'test';
   const [laeuft, setLaeuft] = createSignal(false);
   const uebernehmen = async () => {
@@ -106,7 +117,7 @@ export function Ansehen() {
             <button class="knopf still auf-dunkel ohne-rand" aria-pressed={skizzieren()} title={skizzieren() ? 'Zurück zum Ansehen' : 'Auf dem PDF skizzieren'} onClick={() => setSkizzieren(!skizzieren())}>{skizzieren() ? 'Ansehen' : '✏️ Skizzieren'}</button>
           </Show>
           <Show when={kannSkizzieren() && planPfad()}>
-            <button class="knopf still auf-dunkel ohne-rand nur-breit" title="Im Bauportal PDF-Editor für Windows kommentieren – die Skizzen landen hier wie auf der Webseite" onClick={() => void imEditor()}>Im Bauportal PDF-Editor</button>
+            <button class="knopf still auf-dunkel ohne-rand nur-breit" title="Im Bauportal PDF-Editor für Windows kommentieren – die Skizzen landen hier wie auf der Webseite" onClick={imEditor}>Im Bauportal PDF-Editor</button>
           </Show>
           <span class="ansehen-zoom nur-breit-flex" role="group" aria-label="Vergrößerung">
             <button class="knopf still auf-dunkel ohne-rand" aria-label="Verkleinern" onClick={() => stufe(-1)}>−</button>

@@ -9,6 +9,8 @@ import { alsBenutzer, type Db } from './db';
 import { Ablehnung, ALLES_GESEHEN } from './protokoll';
 import { abgleicher, merken, type Vorschau } from './uebernahme';
 import { istText } from '../kern/lvarten';
+import MDBReader from 'mdb-reader';
+import { orcaText, orcaUmsetzen, type OrcaLvZeile, type OrcaPreis, type OrcaProjekt } from '../module/ava/orca';
 
 export function avaRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   app.post('/api/ava/gaeb/vorschau', { preHandler: e.nurAngemeldet, bodyLimit: 50 * 1024 * 1024 }, async (req): Promise<Vorschau> => {
@@ -56,5 +58,22 @@ export function avaRouten(app: FastifyInstance, e: { db: Db; register: Modulregi
       if (d.posten.some((x) => x.ep != null)) hinweise.push('Die Einheitspreise der Datei stehen als geschätzte EP im LV.');
       return { je, hinweise, liste };
     }));
+  });
+  // ORCA AVA (Wunsch 08.12.2026): die Projektdatei (.ava) nur lesen – Gewerke, Titel, Positionen mit Langtext und die Preise der Angebote;
+  // gespeichert wird nichts, die Datei verlässt den Server nicht (Quelle im Reiter „Kataloge“ des LV)
+  app.post('/api/ava/orca', { preHandler: e.nurAngemeldet, bodyLimit: 200 * 1024 * 1024 }, async (req): Promise<OrcaProjekt> => {
+    if (!Buffer.isBuffer(req.body) || !req.body.length) throw new Ablehnung('Die Datei fehlt');
+    let r: MDBReader;
+    try { r = new MDBReader(req.body); } catch { throw new Ablehnung('Das ist keine Projektdatei von ORCA AVA (.ava)'); }
+    const namen = new Set(r.getTableNames());
+    if (!['LV', 'EPreise', 'Texte'].every((t) => namen.has(t))) throw new Ablehnung('Das ist keine Projektdatei von ORCA AVA (.ava)');
+    const lv = r.getTable('LV').getData({ columns: ['id', 'idParent', 'Nr', 'Level', 'OZ', 'Art', 'Bez', 'LTextID', 'Menge', 'Eh', 'PosArt1', 'PosArt2'] }) as unknown as OrcaLvZeile[];
+    const preise = r.getTable('EPreise').getData({ columns: ['IDParent', 'Nr', 'Bem', 'Datum', 'Flags', 'EP', 'GP', 'Deleted'] }) as unknown as OrcaPreis[];
+    const gebraucht = new Set(lv.map((z) => z.LTextID).filter((x): x is number => !!x));
+    const texte = new Map<number, string>();
+    for (const t of r.getTable('Texte').getData({ columns: ['ID', 'LT'] }) as { ID: number; LT: Buffer | null }[]) if (gebraucht.has(t.ID)) texte.set(t.ID, orcaText(t.LT));
+    // Projektname aus den Einstellungen der Datei (DB_Options: 4 Nummer, 3 Bezeichnung)
+    const opt = namen.has('DB_Options') ? new Map((r.getTable('DB_Options').getData({ columns: ['Key', 'Value'] }) as { Key: number; Value: string | null }[]).map((o) => [o.Key, String(o.Value ?? '')])) : new Map<number, string>();
+    return orcaUmsetzen(lv, preise, texte, [opt.get(4), opt.get(3)].filter(Boolean).join(' · '));
   });
 }

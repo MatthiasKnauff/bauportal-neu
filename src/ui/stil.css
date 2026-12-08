@@ -2037,7 +2037,9 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .lv-quelle > .modell-lv { flex: 1; min-height: 0; overflow: auto; }
 .kq-kopf { display: flex; flex-direction: column; gap: calc(6 * var(--px)); padding-bottom: calc(8 * var(--px)); border-bottom: 1px solid var(--rand); }
 .kq-suche { width: 100%; }
-.kq-optionen { display: flex; gap: calc(14 * var(--px)); font-size: calc(13 * var(--px)); color: var(--text-still); }
+.kq-optionen { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)) calc(14 * var(--px)); font-size: calc(13 * var(--px)); color: var(--text-still); }
+/* Quelle ORCA: Gewerk und „Andere Datei …“ in einer Zeile */
+.kq-reihe { display: flex; gap: calc(6 * var(--px)); align-items: center; } .kq-reihe > :first-child { flex: 1 1 0; min-width: 0; }
 .kq-optionen label { display: inline-flex; gap: calc(5 * var(--px)); align-items: center; }
 /* wie bisher (07.12.2026): Hinweis zum Wählen und „← Übernehmen“ in der Zeile der Optionen */
 .kq-optionen { align-items: center; } .kq-hinweis { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

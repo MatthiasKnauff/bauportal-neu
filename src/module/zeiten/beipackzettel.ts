@@ -144,6 +144,15 @@ export const zeiten: Beipackzettel = {
       { id: 'entscheidung', art: 'felder', felder: ['status', 'entschieden_von', 'entschieden', 'antwort'], einspaltig: true, titel: 'Entscheidung' },
       { id: 'unterschrift', art: 'unterschriften', parteien: ['Antragsteller:in', 'Vorgesetzte:r'] },
     ],
+  }, {
+    // Stundennachweis je Monat (Entscheidung 08.12.2026, Zeiten → Monat): gedruckt wird ein Tag des Monats, die Tabellen rechnet nachweisdruck.ts
+    id: 'zeiten.nachweis', titel: 'Stundennachweis', objekt: 'zeit_tag', dateiname: 'Stundennachweis {benutzer} {tag}', fuss: '{buero} · Stundennachweis {benutzer}',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Stundennachweis', unter: '{benutzer} · {heute}' },
+      { id: 'zeiten', art: 'berechnet', quelle: 'zeiten.nachweis', titel: 'Arbeitszeit und Projekte' },
+      { id: 'unterschrift', art: 'unterschriften', parteien: ['Mitarbeiter:in', 'Vorgesetzte:r'] },
+    ],
   }],
   ansichten: [
     { id: 'tag', titel: 'Mein Tag', abschnitt: 'Zeiten', zeichen: 'uhr', objekt: 'zeit_eintrag',

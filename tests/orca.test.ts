@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { orcaPreis, orcaText, orcaUmsetzen, type OrcaLvZeile, type OrcaPreis } from '../src/module/ava/orca';
+
+// erfundene Daten in der Form der ORCA-Tabellen (keine echte Projektdatei im Repo)
+const z = (id: number, idParent: number, Nr: number, Art: string, Bez: string, mehr: Partial<OrcaLvZeile> = {}): OrcaLvZeile =>
+  ({ id, idParent, Nr, Level: 0, OZ: '', Art, Bez, LTextID: null, Menge: null, Eh: null, PosArt1: 0, PosArt2: 0, ...mehr });
+/** LT-Feld wie in ORCA: 14 Bytes Kopf, Zahl der Zeichen, 2 Bytes, Text in UTF-16, danach Formatierung */
+const lt = (s: string) => { const b = Buffer.alloc(18 + 2 * s.length + 8); b.writeUInt16LE(s.length, 14); b.writeUInt16LE(2, 16); b.write(s, 18, 'utf16le'); return b; };
+
+test('ORCA: Langtext aus dem LT-Feld (UTF-16, Umbrüche, Tabulatoren)', () => {
+  assert.equal(orcaText(lt('Mauerwerk abbrechen\x0bDicke\t:\t24 cm\n')), 'Mauerwerk abbrechen\nDicke : 24 cm');
+  assert.equal(orcaText(null), '');
+  assert.equal(orcaText(Buffer.alloc(10)), '');
+});
+
+test('ORCA: Gewerke mit Titeln, Positionen, Hinweistexten, Bedarf und den Preisen der Angebote', () => {
+  const lv = [z(1, -1, 1, '0', ''), z(2, 0, 1, '1', 'Rohbauarbeiten', { OZ: '13' }), z(3, 2, 2, '2', 'Mauerarbeiten', { OZ: '02' }), z(4, 2, 1, '2', 'Abbruch', { OZ: '01' }),
+    z(5, 4, 1, 'P', 'Wand abbrechen', { OZ: '1 ', LTextID: 50, Menge: 8.5, Eh: 'm²' }), z(6, 4, 2, 'P', 'Stundenlohn', { PosArt1: 4 }),
+    z(7, 3, 1, 'P', 'Sturz', { OZ: '1', Menge: 2, Eh: 'Stk', PosArt2: -1 }), z(8, 0, 2, '1', 'Gerüst', { OZ: '03' })];
+  const preise: OrcaPreis[] = [
+    { IDParent: 2, Nr: 1, Bem: 'Firma A', Datum: new Date('2026-04-14T00:00:00Z'), Flags: 16, EP: '900', GP: '900' },
+    { IDParent: 2, Nr: 2, Bem: 'Firma B', Datum: '2026-04-20', Flags: 8, EP: '700', GP: '700' },
+    { IDParent: 2, Nr: -1, Bem: '', Datum: null, Flags: 0, EP: '800', GP: '800' },
+    { IDParent: 5, Nr: 1, Bem: '', Datum: null, Flags: 0, EP: '60.5', GP: '514.25' }, { IDParent: 5, Nr: 2, Bem: '', Datum: null, Flags: 0, EP: '40', GP: '340' },
+    { IDParent: 5, Nr: -2, Bem: '', Datum: null, Flags: 0, EP: '40', GP: '340' }, { IDParent: 7, Nr: 2, Bem: '', Datum: null, Flags: 0, EP: '0', GP: '0' },
+  ];
+  const p = orcaUmsetzen(lv, preise, new Map([[50, 'Wand abbrechen\nca. 24 cm']]), 'A1 · Test');
+  assert.deepEqual(p.gewerke.map((g) => g.name), ['Rohbauarbeiten', 'Gerüst']);
+  const g = p.gewerke[0]!;
+  assert.deepEqual(g.bieter, [{ nr: 1, name: 'Firma A', datum: '2026-04-14', summe: 900, guenstig: false }, { nr: 2, name: 'Firma B', datum: '2026-04-20', summe: 700, guenstig: true }]);
+  // Reihenfolge nach Nr (Abbruch vor Mauerarbeiten), Gliederung über die laufende OZ
+  assert.deepEqual(g.zeilen.map((x) => [x.oz, x.ozOrca, x.art, x.kurztext]), [
+    ['0001', '01', 'titel', 'Abbruch'], ['0001.0001', '1', 'normal', 'Wand abbrechen'], ['0001.0002', '', 'hinweis', 'Stundenlohn'],
+    ['0002', '02', 'titel', 'Mauerarbeiten'], ['0002.0001', '1', 'bedarf', 'Sturz']]);
+  const wand = g.zeilen[1]!;
+  assert.equal(wand.langtext, 'Wand abbrechen\nca. 24 cm');
+  assert.deepEqual([wand.menge, wand.einheit, wand.preise], [8.5, 'm²', { 1: 60.5, 2: 40 }], 'nur die Preise der Bieter:innen, nicht die Auswertung (Nr < 0)');
+  assert.equal(orcaPreis(wand, 2), 40);
+  assert.equal(orcaPreis(wand, 'mittel'), 50.25);
+  assert.equal(orcaPreis(wand, 'aus'), null);
+  assert.equal(orcaPreis(g.zeilen[4]!, 2), null, 'Preis 0: kein Schätzpreis');
+  assert.equal(g.zeilen[2]!.menge, null, 'Hinweistext ohne Menge');
+});

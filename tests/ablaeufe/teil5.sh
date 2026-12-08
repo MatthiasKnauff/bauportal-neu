@@ -17,6 +17,7 @@ lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "lvspalten: $(timeout 300 n
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "lvzieh: $(timeout 300 node lvzieh.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "erben: $(timeout 300 node erben.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "kopierquelle: $(timeout 300 node kopierquelle.mjs 2>&1 | grep -cE "^FEHLT|Error")"
+lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "orca: $(timeout 300 node orca.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "bieterwahl: $(timeout 300 node bieterwahl.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "posweiteres: $(timeout 300 node posweiteres.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "lvmenue: $(timeout 300 node lvmenue.mjs 2>&1 | grep -cE "^FEHLT|Error")"

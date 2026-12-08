@@ -451,8 +451,13 @@ export function Team(p: { eintragen?: boolean }) {
   );
 }
 
-function Monat(_: Mitte) {
+function Monat(p: Mitte) {
   const erster = () => `${tag().slice(0, 7)}-01`;
+  // Stundennachweis des gezeigten Monats als PDF (Entscheidung 08.12.2026) – gedruckt wird ein eingetragener Tag des Monats (nachweisdruck.ts)
+  p.setKnoepfe([{ titel: 'Stundennachweis …', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => {
+    const m = tag().slice(0, 7), z = lebende('zeit_tag').filter((x) => String(x.werte.tag).startsWith(m)).sort((a, b) => String(a.werte.tag).localeCompare(String(b.werte.tag)))[0];
+    if (z) druckOeffnen('zeiten.nachweis', z.id); else hinweis(`Für ${MONATE[Number(m.slice(5)) - 1]} ${m.slice(0, 4)} ist noch nichts eingetragen.`);
+  } }]);
   const zellen = createMemo(() => { const a = erster(), vor = wochentag(tagAus(a)), letzter = verschoben(verschoben(a, 32), -Number(verschoben(a, 32).slice(8)));
     return [...Array<string | null>(vor).fill(null), ...tage(a, letzter)]; });
   const [wahl, setWahl] = createSignal<Set<string>>(new Set());

@@ -11,8 +11,9 @@ import { DRUCKQUELLEN as baukosten } from './baukosten/druck';
 import { DRUCKQUELLEN as waermeschutz } from './waermeschutz/nachweis';
 import { DRUCKQUELLEN as honorar } from './honorar/druck';
 import { DRUCKQUELLEN as avaZahlen } from './ava/zahlen';
+import { DRUCKQUELLEN as zeiten } from './zeiten/nachweisdruck';
 
-export const DRUCKQUELLEN: Record<string, Druckquelle> = { ...ava, ...tueren, ...lvdruck, ...abnahme, ...bauantrag, ...baukosten, ...waermeschutz, ...honorar, ...avaZahlen };
+export const DRUCKQUELLEN: Record<string, Druckquelle> = { ...ava, ...tueren, ...lvdruck, ...abnahme, ...bauantrag, ...baukosten, ...waermeschutz, ...honorar, ...avaZahlen, ...zeiten };
 
 /** Anlagen (Dokumente mit Anmerkungen, hinten im PDF) – z. B. die Rechnung der Firma mit den Korrekturen. */
 export const ANLAGEN: Record<string, Anlagequelle> = { ...avaAnlagen, ...postAnlagen };

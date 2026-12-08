@@ -5,7 +5,7 @@
 #   bash tests/ablaeufe/lauf.sh bzp.mjs    – ein einzelner Ablauf auf frischer Datenbank
 # Voraussetzungen: npm run build; PostgreSQL auf Port 5433 (Socket /tmp/pg); Playwright mit Chromium;
 # Python für die Hilfsdienste (dienste/); Katalog-Kanal als Ordner in KATALOG_KANAL_DIR (oder /tmp/pruef/kanal.txt);
-# für Ablage und IFC die Pfade in /tmp/pruef/smb.txt bzw. /tmp/pruef/ifc.txt.
+# für Ablage, IFC und ORCA die Pfade in /tmp/pruef/smb.txt, /tmp/pruef/ifc.txt bzw. /tmp/pruef/orca.txt (Projektdatei .ava).
 set -e
 HIER=$(cd "$(dirname "$0")" && pwd)
 export BP_REPO=$(cd "$HIER/../.." && pwd)
