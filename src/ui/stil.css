@@ -75,6 +75,9 @@ h1 { font-size: calc(24 * var(--px)); margin: 0; } h2 { font-size: calc(18 * var
 .kopf nav { display: flex; align-items: center; gap: calc(4 * var(--px)); flex: 1 1 auto; min-width: 0; }
 .kopf .marke { flex: none; min-height: calc(36 * var(--px)); padding: 0 calc(10 * var(--px)); border: 0; border-radius: calc(calc(8 * var(--px)) * var(--rund-bedien)); background: transparent; color: var(--auf-kopf); font-size: calc(16 * var(--px)); font-weight: 700; cursor: pointer; }
 .kopf .marke:hover { background: rgba(255,255,255,.12); }
+/* Bürologo in der Kopfleiste: so hoch wie die Schrift der Leiste verträgt, nie breiter als 160 px; einfarbig = als Maske in der Schriftfarbe */
+.kopf-logo { flex: none; height: calc(24 * var(--px)); max-width: calc(160 * var(--px)); object-fit: contain; }
+.kopf-logo.einfarbig { display: inline-block; background: currentColor; -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
 .kopf .trenner { color: var(--auf-kopf-still); }
 .kopf .modulname { padding: 0 calc(8 * var(--px)); color: color-mix(in srgb, var(--akzent) 55%, var(--auf-kopf)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kopf .status { color: var(--auf-kopf-still); }

@@ -75,6 +75,10 @@ const png = await a.screenshot({ type: 'png', clip: { x: 0, y: 0, width: 300, he
 fc = a.waitForEvent('filechooser'); await a.getByRole('button', { name: 'Logo hochladen …' }).click();
 await (await fc).setFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png });
 await a.locator('.buero-logo img').waitFor();
+// das Logo steht von selbst in der Kopfleiste (08.12.2026): eingepasst in die Höhe der Leiste, vor „Bauportal“
+{ const kl = a.locator('.kopf .marke .kopf-logo'); await kl.waitFor({ timeout: 8000 }).catch(() => {});
+  const b = await kl.boundingBox().catch(() => null), k = await a.locator('.kopf').boundingBox();
+  ok(!!b && b.height > 10 && b.height < k.height && b.width <= 170, 'Bürologo in der Kopfleiste, eingepasst: ' + JSON.stringify(b && [Math.round(b.width), Math.round(b.height)])); }
 ok((await a.request.get(B + '/api/buero/datei/logo')).ok(), 'Logo hochgeladen und abrufbar');
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

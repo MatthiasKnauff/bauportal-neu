@@ -8,6 +8,8 @@ import { Dialog } from './dialog';
 
 export function Kopfleiste(p: {
   marke: string;
+  /** Stellschraube: das Logo des Büros vor dem Namen (ui/kopflogo.tsx) */
+  logo?: JSX.Element;
   aktuell?: string;        // Name des Moduls, in dem man gerade ist – auf der Startseite leer
   aktuellId?: string; aktuellZeichen?: string;   // Kennung und Zeichen – am Handy steht statt des Namens das Zeichen der App (wie bisher)
   /** am Handy wie bisher: ↶ mit der Zahl der Schritte im Kopf, Tippen öffnet die Schritte als Blatt von unten (am Rechner steht es in der Menüleiste) */
@@ -35,7 +37,7 @@ export function Kopfleiste(p: {
   return (
     <header class="kopf">
       <nav aria-label="Wo bin ich">
-        <button class="marke" title="Zur Startseite" onClick={p.onStart}><Zeichen name="start" groesse={18} /><span class="marke-text">{p.marke}</span></button>
+        <button class="marke" title="Zur Startseite" onClick={p.onStart}><Zeichen name="start" groesse={18} />{p.logo}<span class="marke-text">{p.marke}</span></button>
         <span class="trenner" aria-hidden="true">/</span><span class="modulname" aria-current="page">{p.aktuell ?? 'Startseite'}</span>
         <Show when={p.aktuellId}>{(id) => <span class="kopf-app" title={p.aktuell} aria-hidden="true"><AppSymbol id={id()} zeichen={p.aktuellZeichen} groesse={18} /></span>}</Show>
         {p.projekt}
