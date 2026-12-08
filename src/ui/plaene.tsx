@@ -3,6 +3,7 @@
 // Pläne anhaken → Versenden an die Firmen des Projekts (passendes Gewerk vorgewählt) oder Plotauftrag an einen Plotdienst – über den
 // Mail-Baustein und die zentrale Versandstelle; jeder Versand steht in der Planversandliste (Objekt „planversand“).
 import { alleDateienLaden } from './alledateien';
+import { projektordnerKnopf } from './projektordner';
 import { projektPlaene } from './planliste';
 import { DETAILS_ALLEIN } from './baukasten/kartenrahmen';
 import { detailsEmpfangen, detailsSenden } from './unterbau/fensterabgleich';
@@ -274,6 +275,7 @@ export function PlaeneAnsicht(): JSX.Element {
           { titel: 'Ältere Stände', zeichen: 'version', gruppe: 'Ansicht', an: aeltere(), tun: () => { setAeltere(!aeltere()); merken('plaene.aeltere', aeltere()); } },
           { titel: 'Neu einlesen', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void laden(true) },
           { titel: `Ordner …${ausEigen() && aus().length ? ` (${aus().length} aus)` : ''}`, zeichen: 'dateien', gruppe: 'Ansicht', gesperrt: !daten(), tun: ordnerOeffnen },
+          ...projektordnerKnopf(projekt()?.id),
         ]}
         menueMitte={<>
           <Filtersuche text={suche()} onText={setSuche} arten={arten()} ids={() => alleZeilen().map((x) => x.id)} onNehmen={(k, w, nicht) => setBed(umschalten(bed(), k, w, nicht))} onWeiter={() => undefined}

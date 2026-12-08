@@ -8,6 +8,8 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { ausfuehren, beimServer, sicht } from './unterbau/abgleich';
 import { ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
+import { darf } from './unterbau/api';
+import type { Knopf } from './baukasten/menueleiste';
 
 interface Stand { zustand: 'neu' | 'leer' | 'dateien' | 'fertig' | 'ohne_vorlage'; pfad: string; vorlage: string; ordner: string[]; dateien: { name: string; ziel: string }[]; testserver: boolean; zugeordnet: boolean }
 
@@ -15,19 +17,30 @@ const [offen, setOffen] = createSignal<{ projekt: string; stand: Stand } | null>
 const name = (id: string) => String(sicht.projekt?.[id]?.werte.name ?? '');
 const zuordnen = (id: string, pfad: string) => ausfuehren({ objekt: 'projekt', art: 'aendern', objektId: id, werte: { ordner: pfad } }, `Ordner von „${name(id)}“ zuordnen`);
 
-/** Nach dem Anlegen eines Projekts (Anpassung „nachNeu“, Projektwahl): fragt den Dateiserver und öffnet bei Bedarf das Fenster. */
-export async function projektordnerFragen(projekt: string): Promise<void> {
+/** Nach dem Anlegen eines Projekts (Anpassung „nachNeu“, Projektwahl) – oder nachträglich über „Projektordner anlegen …“
+ *  (ausdruecklich, 08.12.2026: z. B. war die Ablage beim Anlegen noch nicht erreichbar): fragt den Dateiserver und öffnet bei Bedarf
+ *  das Fenster. Nach dem Anlegen passiert ohne Ablage still nichts (wie bisher); auf Zuruf sagt es, warum nicht. */
+export async function projektordnerFragen(projekt: string, ausdruecklich = false): Promise<void> {
   await beimServer(projekt);   // erst wenn der Server das neue Projekt kennt
   let s: Stand;
   try { s = await ruf<Stand>(`/api/ablage/projektordner?projekt=${encodeURIComponent(projekt)}`); }
-  catch { return; }   // Ablage nicht eingerichtet oder nicht erreichbar: wie bisher passiert dann nichts
+  catch (e) { if (ausdruecklich) fehlerMelden(e); return; }   // Ablage nicht eingerichtet oder nicht erreichbar
   if (s.zustand === 'fertig') {
     if (!s.zugeordnet) { zuordnen(projekt, s.pfad); hinweis(`Den Projektordner „${s.pfad}“ gibt es schon – er ist jetzt zugeordnet.`); }
+    else if (ausdruecklich) hinweis(`Das Projekt hat seinen Ordner schon: „${s.pfad}“.`);
     return;
   }
-  if (s.zustand === 'ohne_vorlage') return;
+  if (s.zustand === 'ohne_vorlage') {
+    if (ausdruecklich) hinweis('In der Freigabe gibt es keine Projektvorlage (Ordner „… Projektvorlage …“ oder Verwaltung → Ablage & Server → Projektvorlage) – den Ordner bitte von Hand anlegen und zuordnen.', { art: 'fehler' });
+    return;
+  }
   setOffen({ projekt, stand: s });
 }
+
+/** Knopf für Pläne & Dateien: solange dem Projekt kein Ordner zugeordnet ist (dieselbe Frage wie nach dem Anlegen). */
+export const projektordnerKnopf = (projekt: string | undefined): Knopf[] =>
+  (projekt && !String(sicht.projekt?.[projekt]?.werte.ordner ?? '').trim() && darf('projekt', 'schreiben')
+    ? [{ titel: 'Projektordner anlegen …', zeichen: 'dateien', gruppe: 'Ansicht', tun: () => void projektordnerFragen(projekt, true) }] : []);
 
 export function ProjektordnerFenster() {
   return <Show when={offen()}>{(o) => <Fenster projekt={o().projekt} stand={o().stand} />}</Show>;
