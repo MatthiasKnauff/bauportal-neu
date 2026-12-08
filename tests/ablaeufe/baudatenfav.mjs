@@ -30,8 +30,8 @@ await a.getByRole('button', { name: /^Altbau \/ Denkmal/ }).click(); await a.wai
 const alt = await zahl(); console.log(`     Altbau: ${alt} in ${Date.now() - t0} ms`);
 ok(alt > 0 && alt < alle, `Altbau / Denkmal: ${alt} von ${alle}`);
 await a.getByRole('button', { name: /^Altbau \/ Denkmal/ }).click(); await a.waitForTimeout(1200);
-// Sortieren am Spaltenkopf (EP, der mittlere Preis): aufsteigend, dann absteigend – über alle, nicht nur die geladene Seite
-const kopf = a.locator('thead th').filter({ hasText: /^EP/ }).first();
+// Sortieren am Spaltenkopf (Mittel, der mittlere Preis): aufsteigend, dann absteigend – über alle, nicht nur die geladene Seite
+const kopf = a.locator('thead th').filter({ hasText: /^Mittel/ }).first();
 const titel = (await kopf.innerText()).trim();
 const spalte = await kopf.evaluate((th) => [...th.parentElement.children].indexOf(th));
 const preise = async () => (await a.locator(Z).evaluateAll((l, i) => l.slice(0, 6).map((tr) => tr.children[i]?.textContent?.trim() ?? ''), spalte)).map((t) => (t && t !== '–' ? Number(t.replace(/[.\s€]/g, '').replace(',', '.')) : NaN));

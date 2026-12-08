@@ -153,7 +153,7 @@ export const position: Nachschlag = {
     { name: 'kg', titel: 'KG', art: 'text', inListe: true, breite: 60, gruppe: 'Position' },
     { name: 'grundtext', titel: 'Grundtext', art: 'langtext', gruppe: 'Langtext' },
     { name: 'langtext', titel: 'Folgetext', art: 'langtext', gruppe: 'Langtext' },
-    preis('ep_von', 'von'), preis('ep_mittel', 'Mittel'), preis('ep_bis', 'bis'),
+    preis('ep_von', 'Tief'), preis('ep_mittel', 'Mittel'), preis('ep_bis', 'Hoch'),
     { name: 'genauigkeit', titel: 'Genauigkeit', art: 'auswahl', gruppe: 'Preis (netto, je Einheit)', optionen: [
       { wert: 'A', titel: 'A – Standard' }, { wert: 'B', titel: 'B – üblich' }, { wert: 'C', titel: 'C – stark abhängig' }] },
     { name: 'preisstand', titel: 'Preisstand', art: 'text', gruppe: 'Preis (netto, je Einheit)' },
@@ -181,7 +181,7 @@ export const eigenePosition: ObjektModell = {
     { name: 'gewerk', titel: 'Gewerk', art: 'text', vorschlagen: true, spalte: true, kartenBreite: 2, gruppe: 'Position' },
     { name: 'grundtext', titel: 'Grundtext', art: 'langtext', gruppe: 'Langtext' },
     { name: 'langtext', titel: 'Folgetext', art: 'langtext', gruppe: 'Langtext' },
-    preisE('ep_von', 'von'), preisE('ep_mittel', 'Mittel'), preisE('ep_bis', 'bis'),
+    preisE('ep_von', 'Tief'), preisE('ep_mittel', 'Mittel'), preisE('ep_bis', 'Hoch'),
     { name: 'preisstand', titel: 'Preisstand (JJJJ-MM)', art: 'text', spalte: true, kartenBreite: 2, gruppe: 'Preis (netto, je Einheit)' },
     { name: 'stichworte', titel: 'Stichworte', art: 'text', gruppe: 'Hinweise' },
     { name: 'hinweis', titel: 'Hinweis für die Planung', art: 'langtext', gruppe: 'Hinweise' },
@@ -231,7 +231,7 @@ export const importposition: Nachschlag = {
     { name: 'einheit', titel: 'Einheit', art: 'text', inListe: true, breite: 64, gruppe: 'Position' },
     { name: 'kg', titel: 'KG', art: 'text', inListe: true, breite: 60, gruppe: 'Position' },
     { name: 'langtext', titel: 'Langtext', art: 'langtext', gruppe: 'Langtext' },
-    preis('ep_von', 'von'), preis('ep_mittel', 'Mittel'), preis('ep_bis', 'bis'),
+    preis('ep_von', 'Tief'), preis('ep_mittel', 'Mittel'), preis('ep_bis', 'Hoch'),
     { name: 'preisstand', titel: 'Preisstand', art: 'text', gruppe: 'Preis (netto, je Einheit)' },
     { name: 'kennung', titel: 'Kennung (Katalog:Nr.)', art: 'text', verborgen: true },   // geht als Nr. ins LV – Nummern verschiedener Kataloge bleiben getrennt
   ],
@@ -245,16 +245,16 @@ export const katalogposition: Nachschlag = {
   verbund: { kataloge: ['position', 'importposition'], objekt: { name: 'eigene_position', titel: 'Eigene Positionen des Büros', bereich: 'bereich' }, namen: { Positionen: 'Positionsdatenbank' } },
   // wie bisher: ★ Favoriten (zuerst in der Liste) und Neubau/Altbau aus den Stichworten (Altbau oder Denkmal)
   favoriten: 'baudaten_favorit', neubauAltbau: 'stichworte',
-  // in der Liste wie bisher nur der mittlere Preis (von/bis über die Spaltenwahl)
+  // in der Liste die drei Preise Tief · Mittel · Hoch (08.12.2026 – vorher nur der mittlere, die anderen über die Spaltenwahl)
   felder: [{ name: 'favorit', titel: '★', art: 'ja_nein', inListe: true, breite: 44, gruppe: 'Gliederung' },   // Favorit des Büros – steht in der Liste zuerst
     { name: 'bau', titel: 'Neubau/Altbau', art: 'auswahl', gruppe: 'Gliederung', optionen: [{ wert: 'Neubau', titel: 'Neubau' }, { wert: 'Altbau', titel: 'Altbau / Denkmal' }, { wert: 'Neubau und Altbau', titel: 'Neubau und Altbau' }] },
-    { name: 'katalog', titel: 'Katalog', art: 'text', gruppe: 'Gliederung' }, ...positionsSpalten(position.felder.filter((f) => f.name !== 'sammlung').map((f) => (f.name === 'ep_von' || f.name === 'ep_bis' ? { ...f, inListe: false } : f)))],
+    { name: 'katalog', titel: 'Katalog', art: 'text', gruppe: 'Gliederung' }, ...positionsSpalten(position.felder.filter((f) => f.name !== 'sammlung'))],
 };
-/** Spalten der Liste wie bisher: Bezeichnung · Code · EH · EP (der Preis heute) – die Bezeichnung vorn, kurze Köpfe; KG dahinter. */
+/** Spalten der Liste: Bezeichnung · Code · EH · KG · Tief · Mittel · Hoch (die Preise heute) – die Bezeichnung vorn, kurze Köpfe. */
 function positionsSpalten(felder: Feld[]): Feld[] {
-  const KOPF: Record<string, string> = { kurz: 'Bezeichnung', code: 'Code', einheit: 'EH', ep_mittel: 'EP' };
-  const vorn = ['kurz', 'code', 'einheit', 'kg', 'ep_mittel'];
-  const mit = felder.map((f) => (KOPF[f.name] ? { ...f, kurz: KOPF[f.name], ...(f.name === 'ep_mittel' ? { breite: 118 } : {}) } : f));
+  const KOPF: Record<string, string> = { kurz: 'Bezeichnung', code: 'Code', einheit: 'EH' };
+  const vorn = ['kurz', 'code', 'einheit', 'kg', 'ep_von', 'ep_mittel', 'ep_bis'];
+  const mit = felder.map((f) => (KOPF[f.name] ? { ...f, kurz: KOPF[f.name] } : /^ep_/.test(f.name) ? { ...f, breite: 96 } : f));
   return [...vorn.map((n) => mit.find((f) => f.name === n)!).filter(Boolean), ...mit.filter((f) => !vorn.includes(f.name))];
 }
 

@@ -70,4 +70,4 @@ export function PositionKarte(p: { zeile: Zeile; quelle: string; favorit?: { an:
 }
 
 /** Mittlerer Preis heute als Text für die Liste („11,80 €“, „–“ ohne Preis). */
-export const preisHeute = (w: Zeile['werte']): string => euro(katalogPreis(w));
+export const preisHeute = (w: Zeile['werte'], feld = 'ep_mittel'): string => euro(katalogPreis(w, feld));

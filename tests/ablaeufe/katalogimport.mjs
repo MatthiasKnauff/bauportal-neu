@@ -45,6 +45,13 @@ await a.locator('tbody tr:not([aria-hidden])', { hasText: 'KS-Mauerwerk' }).clic
 const mittel = /mittel\s*([\d.]+,\d{2})/.exec(await a.locator('.platz-rechts').innerText())?.[1];
 const wert = mittel ? Number(mittel.replace(/\./g, '').replace(',', '.')) : 0;
 ok(wert > 62.5 && /Baupreisindex/.test(await a.locator('.preise-links').innerText()), `Preisstand 2019-07: Karte rechnet 62,50 € auf heute um (${mittel})`);
+// Spalten Tief · Mittel · Hoch (08.12.2026) – in der Standardbreite ohne Rollen zu sehen; Doppelklick öffnet die Position als Fenster
+{ const k = await a.locator('thead th').evaluateAll((l) => l.map((x) => [x.textContent.trim(), Math.round(x.getBoundingClientRect().right)]).filter((x) => /^(Tief|Mittel|Hoch)/.test(x[0])));
+  const rand = await a.locator('.platz-mitte').first().evaluate((x) => Math.round(x.getBoundingClientRect().right)).catch(() => 1e9);
+  ok(k.length === 3 && k.every((x) => x[1] <= rand), 'Spalten Tief, Mittel, Hoch sichtbar: ' + JSON.stringify(k) + ' Rand ' + rand); }
+await a.locator('tbody tr:not([aria-hidden])', { hasText: 'KS-Mauerwerk' }).dblclick();
+{ const f = a.locator('.schwebefenster'); await f.waitFor(); ok(/mittel/.test(await f.innerText()) && /KS-Mauerwerk/.test(await f.innerText()), 'Doppelklick: die Position als Fenster');
+  await f.getByRole('button', { name: /schließen/i }).first().click(); ok(await f.count() === 0, 'Fenster wieder zu'); }
 { const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('button', { name: 'Excel', exact: true }).click()]);
   ok(/^Positionen \d{4}-\d\d-\d\d\.xlsx$/.test(dl.suggestedFilename()), 'Excel: alle gezeigten Positionen – ' + dl.suggestedFilename()); }
 await a.getByRole('tab', { name: 'Import', exact: true }).click();

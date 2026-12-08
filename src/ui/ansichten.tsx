@@ -844,8 +844,8 @@ export function AnsichtZeigen(p: { modul: Beipackzettel; ansicht: Ansicht }) {
         suchHinweis: 'z. B. „Kalksand 17,5“, „Fliesen 60x60“, „Wärmepumpe“ oder Code', zuletzt: true,
         // die Karte wie bisher (Kacheln tief · mittel · hoch, Langtext, Knöpfe, Kalkulation), darunter die eigenen Preise
         karte: (z: Zeile, fav: { an: boolean; umschalten?: () => void }) => <PositionKarte zeile={z} quelle={nn} favorit={fav} />,
-        // EP wie bisher: der Preis heute (Baupreisindex und Regionalfaktor)
-        zelle: (f: Feld, z: Zeile) => (f.name === 'ep_mittel' ? <span class="zahl">{preisHeute(z.werte)}</span> : undefined) } : {})}
+        // Preise wie bisher: tief · mittel · hoch, jeweils der Preis heute (Baupreisindex und Regionalfaktor)
+        zelle: (f: Feld, z: Zeile) => (f.name === 'ep_von' || f.name === 'ep_mittel' || f.name === 'ep_bis' ? <span class="zahl">{preisHeute(z.werte, f.name)}</span> : undefined) } : {})}
       zusatz={verbund ? (z) => <EigenePreise zeile={z} katalog={!String(z.id).startsWith('eigene_position:')} ohneHeute /> : mitKorb ? (z) => <><KorbKnopf quelle={nn} zeile={z} />{zusatz?.(z)}</> : zusatz} {...(mitKorb ? korbStellschrauben(nn) : {})} />;
   }
   return <ObjektAnsicht schluessel={`${p.modul.id}.${p.ansicht.id}`} modell={modell(p.ansicht.objekt!)} baum={p.ansicht.baum} baumZiehen={p.ansicht.baumZiehen} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(p.ansicht.objekt!, `${p.modul.id}.${p.ansicht.id}`)} fest={p.ansicht.filter ? () => p.ansicht.filter! : undefined} />;

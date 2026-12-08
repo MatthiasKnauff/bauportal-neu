@@ -16,6 +16,7 @@ import { Seitenliste } from './seitenliste';
 import { ausfuehren, lebende } from '../unterbau/abgleich';
 import { darf, neueKennung } from '../unterbau/api';
 import { Detailkarte } from './detailkarte';
+import { Schwebefenster } from './schwebefenster';
 import { ReiterOhneWahl, type KartenReiter } from './kartenrahmen';
 import { Filterkaesten, type FilterArt } from './filterkaesten';
 import { LEER, enthaeltDazu, umschalten, werteIn, type Bedingung } from '../../kern/filterbedingung';
@@ -142,6 +143,14 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
   const weiter = () => { if (!laedt && gesamt() !== null && zeilen().length < gesamt()!) void seite(zeilen().length); };
 
   const zeile = () => zeilen().find((z) => z.id === gewaehlt());
+  // Doppelklick: der Eintrag als Fenster (wie in jeder Liste, 08.12.2026) – dieselbe Karte wie rechts
+  const [schwebend, setSchwebend] = createSignal<string | null>(null);
+  const schwebZeile = createMemo(() => { const id = schwebend(); return id ? zeilen().find((z) => z.id === id) : undefined; });
+  const kartenTeile = {
+    verborgen: ['favorit'],
+    ...(p.karte ? { nurFelder: [] as string[], oben: (x: Zeile) => p.karte!(x, { an: favorit(x.id), umschalten: n.favoriten && favDarf() ? () => favoritUmschalten(x) : undefined }) } : {}),
+    zusatz: (x: Zeile) => <>{!p.karte && n.favoriten && favDarf() ? <div class="reihe"><button type="button" class="knopf klein" onClick={() => favoritUmschalten(x)}>{favorit(x.id) ? '★ Favorit' : '☆ Favorit'}</button></div> : null}{p.zusatz?.(x)}</>,
+  };
   // Excel (wie bisher der Export der Kataloge): alles, was Suche und Ast gerade zeigen, mit allen Angaben
   const excel = async () => {
     const q = mitFilter(new URLSearchParams({ suche: suche() }));
@@ -205,16 +214,17 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
         <Show when={fehler()}><p class="still-text" role="alert">{fehler()}</p></Show>
         <Tabelle modell={m} zeilen={zeilen()} gewaehlt={gewaehlt()} onWahl={(id) => { setGewaehlt(id); if (id) p.detailsReiter?.onWahl(null); }} reihenfolgeFest onEnde={weiter} zeilenMenue={menue} ziehen={ziehen}
           auswahl={auswahl} auswahlMenue={auswahl ? (e) => auswahlMenue(auswahl, befehle(), e) : undefined}
-          sort={() => sortierung() ?? { feld: '', ab: false }} onSort={(x) => setSortierung(x.feld ? x : null)} zelle={zelle} zeilenKlasse={p.zeilenKlasse} onDoppelklick={(z) => { setGewaehlt(z.id); p.detailsReiter?.onWahl(null); rahmen?.detailsZeigen(); }}
+          sort={() => sortierung() ?? { feld: '', ab: false }} onSort={(x) => setSortierung(x.feld ? x : null)} zelle={zelle} zeilenKlasse={p.zeilenKlasse} onDoppelklick={(z) => { setGewaehlt(z.id); p.detailsReiter?.onWahl(null); setSchwebend(z.id); }}
           filter={p.filtern ? entwurf() : undefined} onFilter={p.filtern ? (f, t) => setEntwurf({ ...entwurf(), [f]: t }) : undefined} onFilterFest={p.filtern ? spalteFest : undefined}
           leer={gesamt() === 0 ? (aeste().length ? 'Kein Treffer.' : `Noch keine ${n.titelMehrzahl} – sie kommen über Verwaltung → Updates.`) : 'lädt …'} />
         <Show when={auswahl}>{(aw) => <Auswahlleiste auswahl={aw()} reihe={() => zeilen().map((z) => z.id)} befehle={befehle().filter((x) => !x.nurMenue)} />}</Show>
       </>}
-      details={zeile() ? <Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen?.heftzweckeRechts()} verborgen={['favorit']}
-        {...(p.karte ? { nurFelder: [], oben: (x: Zeile) => p.karte!(x, { an: favorit(x.id), umschalten: n.favoriten && favDarf() ? () => favoritUmschalten(x) : undefined }) } : {})}
-        zusatz={(x) => <>{!p.karte && n.favoriten && favDarf() ? <div class="reihe"><button type="button" class="knopf klein" onClick={() => favoritUmschalten(x)}>{favorit(x.id) ? '★ Favorit' : '☆ Favorit'}</button></div> : null}{p.zusatz?.(x)}</>}
+      details={zeile() ? <Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen?.heftzweckeRechts()} {...kartenTeile}
         reiter={p.detailsReiter ? () => p.detailsReiter!.reiter : undefined} reiterGewaehlt={p.detailsReiter?.wahl()} onReiterGewaehlt={p.detailsReiter?.onWahl} />}</Show>
         : p.detailsReiter ? <ReiterOhneWahl hinweis={hinweisRechts} r={p.detailsReiter} heftzwecke={rahmen?.heftzweckeRechts()} fenster={rahmen?.detailsFenster} /> : undefined}
       detailsHinweis={hinweisRechts} />
+    <Show when={schwebZeile()}>{(z) => <Schwebefenster titel={String(z().werte[m.anzeigeFeld ?? ''] ?? '') || n.titel} onZu={() => setSchwebend(null)}>
+      <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen onZu={() => setSchwebend(null)} {...kartenTeile} />
+    </Schwebefenster>}</Show>
   </>);
 }
