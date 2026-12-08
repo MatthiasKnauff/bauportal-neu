@@ -25,6 +25,8 @@ export const ARTEN_JE_TYP: Record<Typ, Art[]> = { fenster: ['fest', 'dk_l', 'dk_
 export const SPROSSEN: [string, string][] = [['', 'keine'], ['0x1', '1 waagerecht'], ['1x0', '1 senkrecht'], ['1x1', 'Kreuz'], ['1x2', '2 × 3 Felder'], ['2x2', '3 × 3 Felder']];
 /** Profilmaße (mm) für die Ansicht – keine Statik, nur das Bild. */
 export const RAHMEN = 70, PFOSTEN = 80, FLUEGEL = 60, SPROSSE = 26, SCHWELLE = 25;
+// Zwischen zwei Flügeln ist der Pfosten bzw. Riegel 40 % schmaler (Wunsch 08.12.2026): dort stehen schon die beiden Flügelrahmen daneben
+export const PFOSTEN_FLUEGEL = PFOSTEN * 0.6;
 
 let zaehler = 0;
 export const neueId = () => `f${Date.now().toString(36)}${(zaehler++).toString(36)}`;
@@ -108,6 +110,10 @@ export function aufbauText(a: Aufbau): string {
   return z.join('\n');
 }
 const zusatz = (x: Blatt) => (x.fuell === 'paneel' ? ' mit Paneel' : x.sprossen ? ' mit Wiener Sprosse' : '');
+const nurFluegel = (k: Feld): boolean => (istBlatt(k) ? k.art !== 'fest' : k.teile.every((x) => nurFluegel(x.k)));
+/** Breite des Pfostens/Riegels nach dem i-ten Teil: 0 beim Stulp, schmaler zwischen zwei Flügeln, sonst voll. Die eine Stelle dafür. */
+export const stegNach = (k: Teilung, i: number): number => (k.stulp ? 0 : nurFluegel(k.teile[i]!.k) && nurFluegel(k.teile[i + 1]!.k) ? PFOSTEN_FLUEGEL : PFOSTEN);
+const stege = (k: Teilung): number => k.teile.slice(1).reduce((s2, _t, i) => s2 + stegNach(k, i), 0);
 const hatStulp = (k: Feld): boolean => !istBlatt(k) && (!!k.stulp || k.teile.some((x) => hatStulp(x.k)));
 
 // ---------------------------------------------------------------- Zeichnen
@@ -129,6 +135,62 @@ export interface Zeichnung {
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const zahl = (x: number) => Math.round(x).toLocaleString('de-DE');
 
+// ---------------------------------------------------------------- Form: Umriss als Vieleck (mm), alles innen folgt ihm
+// Rahmen, Felder, Flügel, Glas, Pfosten und Öffnungszeichen entstehen aus demselben Umriss: nach innen versetzt bzw. mit dem Rechteck
+// des Feldes geschnitten. Alle Formen sind konvex – deshalb genügt Schneiden an Halbebenen.
+type Pt = [number, number];
+const bogen = (cx: number, cy: number, r: number, von: number, bis: number, n = 48): Pt[] =>
+  Array.from({ length: n + 1 }, (_x, i) => { const w = von + (bis - von) * i / n; return [cx + r * Math.cos(w), cy - r * Math.sin(w)] as Pt; });
+/** Umriss des Elements, Ursprung oben links, y nach unten. */
+export function umrissVon(a: Aufbau, b: number, h: number): Pt[] {
+  if (a.form === 'schraeg') { const hl = Math.min(a.fm || Math.round(h * 0.6), h); return [[0, h], [b, h], [b, 0], [0, h - hl]]; }
+  if (a.form === 'rundbogen') { const r = Math.min(b / 2, h); return [[0, h], [b, h], ...bogen(b / 2, r, r, 0, Math.PI)]; }
+  if (a.form === 'segment') { const st = Math.min(a.fm || Math.round(b / 6), b / 2, h), R = (b * b / 4 + st * st) / (2 * st), w = Math.asin(b / 2 / R); return [[0, h], [b, h], ...bogen(b / 2, R, R, Math.PI / 2 - w, Math.PI / 2 + w)]; }
+  if (a.form === 'rund') { const r = Math.min(b, h) / 2; return bogen(b / 2, h / 2, r, 0, 2 * Math.PI, 96).slice(1); }
+  if (a.form === 'dreieck') return [[0, h], [b, h], [b / 2, 0]];
+  return [[0, 0], [b, 0], [b, h], [0, h]];
+}
+/** Das Vieleck an einer Halbebene schneiden: innen ist, wo f ≥ 0. */
+function halb(v: Pt[], f: (p: Pt) => number): Pt[] {
+  const aus: Pt[] = [];
+  v.forEach((p, i) => {
+    const q = v[(i + 1) % v.length]!, fp = f(p), fq = f(q);
+    if (fp >= 0) aus.push(p);
+    if ((fp >= 0) !== (fq >= 0)) { const t = fp / (fp - fq); aus.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+  });
+  return aus;
+}
+const flaecheVon = (v: Pt[]) => v.reduce((s2, p, i) => { const q = v[(i + 1) % v.length]!; return s2 + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
+/** Um d nach innen versetzt (konvex): jede Kante rückt um d nach innen. */
+function nachInnen(v: Pt[], d: number): Pt[] {
+  if (d <= 0 || v.length < 3) return v;
+  const dreh = flaecheVon(v) >= 0 ? 1 : -1;
+  let aus = v;
+  v.forEach((p, i) => {
+    const q = v[(i + 1) % v.length]!, lx = q[0] - p[0], ly = q[1] - p[1], l = Math.hypot(lx, ly); if (l < 1e-9 || aus.length < 3) return;
+    const nx = -ly / l * dreh, ny = lx / l * dreh;
+    aus = halb(aus, (t) => (t[0] - p[0]) * nx + (t[1] - p[1]) * ny - d);
+  });
+  return aus;
+}
+const imRechteck = (v: Pt[], x: number, y: number, w: number, hh: number): Pt[] =>
+  halb(halb(halb(halb(v, (p) => p[0] - x), (p) => x + w - p[0]), (p) => p[1] - y), (p) => y + hh - p[1]);
+/** Eine Strecke auf das (konvexe) Vieleck kürzen – null, wenn sie ganz außerhalb liegt. */
+function streckeIn(v: Pt[], p: Pt, q: Pt): [Pt, Pt] | null {
+  if (v.length < 3) return null;
+  const dreh = flaecheVon(v) >= 0 ? 1 : -1; let t0 = 0, t1 = 1;
+  for (let i = 0; i < v.length; i += 1) {
+    const a = v[i]!, c = v[(i + 1) % v.length]!, nx = -(c[1] - a[1]) * dreh, ny = (c[0] - a[0]) * dreh;
+    const fp = (p[0] - a[0]) * nx + (p[1] - a[1]) * ny, fq = (q[0] - a[0]) * nx + (q[1] - a[1]) * ny;
+    if (fp < 0 && fq < 0) return null;
+    if (fp < 0) t0 = Math.max(t0, fp / (fp - fq)); else if (fq < 0) t1 = Math.min(t1, fp / (fp - fq));
+  }
+  if (t0 >= t1) return null;
+  const auf = (t: number): Pt => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  return [auf(t0), auf(t1)];
+}
+const kasten = (v: Pt[]) => { const xs = v.map((p) => p[0]), ys = v.map((p) => p[1]); const x = Math.min(...xs), y = Math.min(...ys); return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }; };
+
 /** Die Ansicht von innen in einen Platz von platzB × platzH Bildpunkten; mitMass: Maßketten und Feldnummern. */
 export function zeichne(a: Aufbau, bMm: number, hMm: number, platzB: number, platzH: number, mitMass = false): Zeichnung {
   const b = Math.max(bMm || 1000, 200), h = Math.max(hMm || 1200, 200);
@@ -138,27 +200,29 @@ export function zeichne(a: Aufbau, bMm: number, hMm: number, platzB: number, pla
   const sw = mitMass ? 1 : 0.7;
   const z: Zeichnung = { breite: Math.ceil(L(b) + rand + 10), hoehe: Math.ceil(L(h) + rand + 10), rahmen: [], flaechen: [], symbole: [], linien: [], texte: [], felder: [], pfosten: [], innen: '', laengen: {}, massstab: s };
   const rect = (x: number, y: number, w: number, hh: number) => `M${r1(x)},${r1(y)} h${r1(w)} v${r1(hh)} h${r1(-w)} Z`;
-  const umriss = (i: number) => {
-    if (a.form === 'schraeg') { const hl = a.fm || Math.round(h * 0.6); return `M${P(i)},${P(h - i)} L${P(b - i)},${P(h - i)} L${P(b - i)},${P(i)} L${P(i)},${P(h - hl + i)} Z`; }
-    if (a.form === 'rundbogen') { const r = b / 2; return `M${P(i)},${P(h - i)} L${P(b - i)},${P(h - i)} L${P(b - i)},${P(r)} A${r1(L(r - i))},${r1(L(r - i))} 0 0 0 ${P(i)},${P(r)} Z`; }
-    if (a.form === 'segment') { const st = a.fm || Math.round(b / 6), R = (b * b / 4 + st * st) / (2 * st); return `M${P(i)},${P(h - i)} L${P(b - i)},${P(h - i)} L${P(b - i)},${P(st)} A${r1(L(R - i))},${r1(L(R - i))} 0 0 0 ${P(i)},${P(st)} Z`; }
-    if (a.form === 'rund') { const r = Math.min(b, h) / 2 - i, cx = b / 2, cy = h / 2; return `M${P(cx - r)},${P(cy)} A${r1(L(r))},${r1(L(r))} 0 1 0 ${P(cx + r)},${P(cy)} A${r1(L(r))},${r1(L(r))} 0 1 0 ${P(cx - r)},${P(cy)} Z`; }
-    if (a.form === 'dreieck') return `M${P(i * 1.7)},${P(h - i)} L${P(b - i * 1.7)},${P(h - i)} L${P(b / 2)},${P(i * 2.2)} Z`;
-    return rect(P(i), P(i), L(b - 2 * i), L(h - 2 * i));
-  };
-  z.rahmen.push({ d: umriss(0), fill: '#ffffff', sw }, { d: umriss(RAHMEN), fill: '#ffffff', sw });
-  z.innen = umriss(RAHMEN);
+  const aussen = umrissVon(a, b, h), innen = nachInnen(aussen, RAHMEN);
+  const pfad = (v: Pt[]) => (v.length < 3 ? '' : `M${v.map((q) => `${P(q[0])},${P(q[1])}`).join(' L')} Z`);
+  /** Fläche in mm, auf den Umriss v beschnitten – nichts, wenn sie ganz außerhalb liegt. */
+  const flaeche = (v: Pt[], fill: string, breite: number) => { const d = pfad(v); if (d) z.flaechen.push({ d, fill, sw: breite }); };
+  z.rahmen.push({ d: pfad(aussen), fill: '#ffffff', sw }, { d: pfad(innen), fill: '#ffffff', sw });
+  z.innen = pfad(innen);
   if (a.form === 'rechteck') for (const [x, y, dx, dy] of [[0, 0, 1, 1], [b, 0, -1, 1], [0, h, 1, -1], [b, h, -1, -1]] as const) z.linien.push({ x1: P(x), y1: P(y), x2: P(x + dx * RAHMEN), y2: P(y + dy * RAHMEN), sw });
   const schwelle = a.typ === 'schwelle' || a.typ === 'hst';
-  if (schwelle) z.flaechen.push({ d: rect(P(RAHMEN), P(h - RAHMEN) - L(SCHWELLE), L(b - 2 * RAHMEN), L(SCHWELLE)), fill: '#c9c9c2', sw: 0.5 });
-  const strich = (x1: number, y1: number, x2: number, y2: number, farbe = '#3a8a3a') => z.symbole.push({ x1: r1(x1), y1: r1(y1), x2: r1(x2), y2: r1(y2), sw: mitMass ? 1.2 : 0.8, farbe });
+  if (schwelle) flaeche(imRechteck(innen, RAHMEN, h - RAHMEN - SCHWELLE, b - 2 * RAHMEN, SCHWELLE), '#c9c9c2', 0.5);
+  let glasPx: Pt[] = [];   // Glas des Feldes, das gerade gezeichnet wird (Bildpunkte): Öffnungszeichen, Paneel-Linien und Griffe enden an ihm
+  const strich = (x1: number, y1: number, x2: number, y2: number, farbe = '#3a8a3a', breite = mitMass ? 1.2 : 0.8) => {
+    const t = streckeIn(glasPx, [x1, y1], [x2, y2]); if (t) z.symbole.push({ x1: r1(t[0][0]), y1: r1(t[0][1]), x2: r1(t[1][0]), y2: r1(t[1][1]), sw: breite, farbe });
+  };
   const zeichen = (art: Art, gx: number, gy: number, gw: number, gh: number) => {
     const links = art === 'dk_l' || art === 'd_l' || art === 'tuer_l', rechts = art === 'dk_r' || art === 'd_r' || art === 'tuer_r';
     // Spitze zur Griffseite: Band links → Spitze rechts
-    if (links) { strich(gx, gy, gx + gw, gy + gh / 2); strich(gx, gy + gh, gx + gw, gy + gh / 2); }
-    if (rechts) { strich(gx + gw, gy, gx, gy + gh / 2); strich(gx + gw, gy + gh, gx, gy + gh / 2); }
-    if (art === 'dk_l' || art === 'dk_r' || art === 'k') { strich(gx, gy + gh, gx + gw / 2, gy); strich(gx + gw, gy + gh, gx + gw / 2, gy); }
-    if (art === 'klapp') { strich(gx, gy, gx + gw / 2, gy + gh); strich(gx + gw, gy, gx + gw / 2, gy + gh); }
+    // wo das Glas auf halber Höhe bzw. in der Mitte wirklich endet (bei Schräge, Bogen, Dreieck nicht am Kasten): dort sitzen Spitze und Griff
+    const quer = streckeIn(glasPx, [gx - 1, gy + gh / 2], [gx + gw + 1, gy + gh / 2]), hoch = streckeIn(glasPx, [gx + gw / 2, gy - 1], [gx + gw / 2, gy + gh + 1]);
+    const xl = quer ? quer[0][0] : gx, xr = quer ? quer[1][0] : gx + gw, yo = hoch ? hoch[0][1] : gy, yu = hoch ? hoch[1][1] : gy + gh;
+    if (links) { strich(gx, gy, xr, gy + gh / 2); strich(gx, gy + gh, xr, gy + gh / 2); }
+    if (rechts) { strich(gx + gw, gy, xl, gy + gh / 2); strich(gx + gw, gy + gh, xl, gy + gh / 2); }
+    if (art === 'dk_l' || art === 'dk_r' || art === 'k') { strich(gx, gy + gh, gx + gw / 2, yo); strich(gx + gw, gy + gh, gx + gw / 2, yo); }
+    if (art === 'klapp') { strich(gx, gy, gx + gw / 2, yu); strich(gx + gw, gy, gx + gw / 2, yu); }
     if (art === 'fest') { const m = Math.min(gw, gh) * 0.09, cx = gx + gw / 2, cy = gy + gh / 2; strich(cx - m, cy, cx + m, cy, '#333'); strich(cx, cy - m, cx, cy + m, '#333'); }
     if (art.startsWith('s_') || art.startsWith('hs_')) {
       const nachRechts = art.endsWith('_r'), y = gy + gh * 0.55, a0 = gx + gw * 0.2, a1 = gx + gw * 0.8, sp = Math.min(gw, gh) * 0.07;
@@ -168,34 +232,36 @@ export function zeichne(a: Aufbau, bMm: number, hMm: number, platzB: number, pla
     }
     if (mitMass && art !== 'fest') {   // Griff (kleiner Balken) auf der Griffseite
       const gr = (x: number, y: number, w: number, hh: number) => z.flaechen.push({ d: rect(x, y, w, hh), fill: '#555', sw: 0 });
-      if (links) gr(gx + gw - 5, gy + gh / 2 - 9, 3, 18);
-      if (rechts) gr(gx + 2, gy + gh / 2 - 9, 3, 18);
-      if (art === 'k') gr(gx + gw / 2 - 9, gy + 2, 18, 3);
-      if (art === 'klapp') gr(gx + gw / 2 - 9, gy + gh - 5, 18, 3);
+      if (links) gr(xr - 5, gy + gh / 2 - 9, 3, 18);
+      if (rechts) gr(xl + 2, gy + gh / 2 - 9, 3, 18);
+      if (art === 'k') gr(gx + gw / 2 - 9, yo + 2, 18, 3);
+      if (art === 'klapp') gr(gx + gw / 2 - 9, yu - 5, 18, 3);
     }
   };
   let nr = 0;
   const blatt = (k: Blatt, x: number, y: number, w: number, hh: number) => {
     nr += 1;
     const paneel = k.fuell === 'paneel', fuell = paneel ? '#e9e3d6' : '#dff1f8', gi = k.art === 'fest' ? 0 : FLUEGEL;
-    if (k.art === 'fest') z.flaechen.push({ d: rect(P(x), P(y), L(w), L(hh)), fill: fuell, sw });
-    else z.flaechen.push({ d: rect(P(x), P(y), L(w), L(hh)), fill: '#ffffff', sw }, { d: rect(P(x + FLUEGEL), P(y + FLUEGEL), L(w - 2 * FLUEGEL), L(hh - 2 * FLUEGEL)), fill: fuell, sw });
-    const gx = x + gi, gy = y + gi, gw = w - 2 * gi, gh = hh - 2 * gi;
-    if (paneel) for (let j = 1; j < 4; j += 1) z.symbole.push({ x1: P(gx), y1: r1(P(gy) + L(gh) * j / 4), x2: r1(P(gx) + L(gw)), y2: r1(P(gy) + L(gh) * j / 4), sw: 0.5, farbe: '#a89f8a' });
+    const feld = imRechteck(innen, x, y, w, hh), glas = nachInnen(feld, gi);
+    if (k.art === 'fest') flaeche(feld, fuell, sw); else { flaeche(feld, '#ffffff', sw); flaeche(glas, fuell, sw); }
+    // Zeichen, Sprossen und Paneel-Linien im Kasten um das Glas – an der Form des Glases beschnitten
+    const { x: gx, y: gy, w: gw, h: gh } = glas.length >= 3 ? kasten(glas) : { x: x + gi, y: y + gi, w: w - 2 * gi, h: hh - 2 * gi };
+    glasPx = glas.map((q) => [P(q[0]), P(q[1])] as Pt);
+    if (paneel) for (let j = 1; j < 4; j += 1) strich(P(gx), P(gy) + L(gh) * j / 4, P(gx) + L(gw), P(gy) + L(gh) * j / 4, '#a89f8a', 0.5);
     else if (k.sprossen) {
       const [sx, sy] = k.sprossen.split('x').map(Number) as [number, number];
-      for (let j = 1; j <= sx; j += 1) z.flaechen.push({ d: rect(P(gx + gw * j / (sx + 1) - SPROSSE / 2), P(gy), L(SPROSSE), L(gh)), fill: '#ffffff', sw: 0.6 });
-      for (let j = 1; j <= sy; j += 1) z.flaechen.push({ d: rect(P(gx), P(gy + gh * j / (sy + 1) - SPROSSE / 2), L(gw), L(SPROSSE)), fill: '#ffffff', sw: 0.6 });
+      for (let j = 1; j <= sx; j += 1) flaeche(imRechteck(glas, gx + gw * j / (sx + 1) - SPROSSE / 2, gy, SPROSSE, gh), '#ffffff', 0.6);
+      for (let j = 1; j <= sy; j += 1) flaeche(imRechteck(glas, gx, gy + gh * j / (sy + 1) - SPROSSE / 2, gw, SPROSSE), '#ffffff', 0.6);
     }
     zeichen(k.art, P(gx), P(gy), L(gw), L(gh));
-    if (mitMass) z.texte.push({ x: r1(P(x + w / 2)), y: r1(P(y + hh / 2) + (k.art === 'fest' ? 18 : 5)), t: String(nr), size: 12, drehen: '', gewicht: 600 });
+    if (mitMass) z.texte.push({ x: r1(P(gx + gw / 2)), y: r1(P(gy + gh / 2) + (k.art === 'fest' ? 18 : 5)), t: String(nr), size: 12, drehen: '', gewicht: 600 });
     z.felder.push({ id: k.id, nr, x: P(x), y: P(y), w: r1(L(w)), h: r1(L(hh)) });
   };
   const oben: number[] = [];
   const baum = (k: Feld, x: number, y: number, w: number, hh: number) => {
     if (istBlatt(k)) { blatt(k, x, y, w, hh); return; }
-    const senk = k.t === 'v', n = k.teile.length, steg = k.stulp ? 0 : PFOSTEN;
-    const gesamt = (senk ? w : hh) - (n - 1) * steg, summe = k.teile.reduce((s2, t) => s2 + t.g, 0) || 1;
+    const senk = k.t === 'v', n = k.teile.length;
+    const gesamt = (senk ? w : hh) - stege(k), summe = k.teile.reduce((s2, t) => s2 + t.g, 0) || 1;
     z.laengen[k.id] = gesamt;
     let pos = senk ? x : y;
     k.teile.forEach((t, i) => {
@@ -204,8 +270,9 @@ export function zeichne(a: Aufbau, bMm: number, hMm: number, platzB: number, pla
       if (senk) baum(t.k, pos, y, m, hh); else baum(t.k, x, pos, w, m);
       pos += m;
       if (i < n - 1) {
+        const steg = stegNach(k, i);
         if (k.stulp) z.linien.push(senk ? { x1: P(pos), y1: P(y), x2: P(pos), y2: P(y + hh), sw: mitMass ? 3 : 1.4 } : { x1: P(x), y1: P(pos), x2: P(x + w), y2: P(pos), sw: mitMass ? 3 : 1.4 });
-        else z.flaechen.push({ d: senk ? rect(P(pos), P(y), L(steg), L(hh)) : rect(P(x), P(pos), L(w), L(steg)), fill: '#ffffff', sw });
+        else flaeche(senk ? imRechteck(innen, pos, y, steg, hh) : imRechteck(innen, x, pos, w, steg), '#ffffff', sw);
         const g = Math.max(L(steg), 10), mitte = P(pos + steg / 2);
         z.pfosten.push(senk ? { teilung: k.id, i, richtung: 'v', x: r1(mitte - g / 2), y: P(y), w: r1(g), h: r1(L(hh)) } : { teilung: k.id, i, richtung: 'h', x: P(x), y: r1(mitte - g / 2), w: r1(L(w)), h: r1(g) });
         pos += steg;
@@ -233,9 +300,9 @@ export function zeichne(a: Aufbau, bMm: number, hMm: number, platzB: number, pla
     ketteH(P(0), P(h), xM, h, { art: 'h', mm: h });
     z.texte.push({ x: r1(P(b / 2)), y: r1(yM + 32), t: 'Rohbaumaße', size: 11, drehen: '', gewicht: 400 });
     if (teil) {   // Teilungsmaße der obersten Teilung (bis Mitte Pfosten)
-      const steg = k.stulp ? 0 : PFOSTEN; let p = 0;
+      let p = 0;
       oben.forEach((m, i) => {
-        const rnd = (i === 0 ? RAHMEN : steg / 2) + (i === oben.length - 1 ? RAHMEN : steg / 2), mm = m + rnd;
+        const rnd = (i === 0 ? RAHMEN : stegNach(k, i - 1) / 2) + (i === oben.length - 1 ? RAHMEN : stegNach(k, i) / 2), mm = m + rnd;
         const ziel: Massziel = { art: 'teil', mm, teilung: k.id, i, rand: rnd, laenge: z.laengen[k.id] ?? 0 };
         if (k.t === 'v') kette(P(p), P(p + mm), yT, mm, ziel); else ketteH(P(p), P(p + mm), xT, mm, ziel);
         p += mm;

@@ -1327,6 +1327,24 @@ test('GAEB DA XML: schreiben und wieder lesen (X83 ohne, X84 mit Preisen)', asyn
   assert.equal(g.gaebLesen(antwort).posten[1]!.angaben, 'Fabrikat: Brillux; Typ: Caparol X');
 });
 
+test('Fensterbau: Formen – Flügel und Glas folgen dem Umriss; Pfosten zwischen zwei Flügeln 40 % schmaler', async () => {
+  const f = await import('../src/module/ava/fensterbau');
+  const v = (k: string) => f.VORLAGEN.find((x) => x.k === k)!.bau('fenster', 1480);
+  const zwei = v('2x1') as import('../src/module/ava/fensterbau').Teilung, drei = v('3x1') as import('../src/module/ava/fensterbau').Teilung;
+  assert.equal(f.stegNach(zwei, 0), f.PFOSTEN * 0.6, 'zwischen zwei Flügeln: 48 statt 80 mm');
+  assert.equal(f.stegNach(drei, 0), f.PFOSTEN, 'neben einem festen Feld: voll');
+  assert.equal(f.stegNach(v('stulp') as import('../src/module/ava/fensterbau').Teilung, 0), 0, 'Stulp: kein Pfosten');
+  const ecken = (d: string) => d.split('L').length;
+  const recht = f.zeichne({ typ: 'fenster', form: 'rechteck', feld: zwei }, 1230, 1480, 400, 400);
+  assert.ok(recht.flaechen.every((x) => ecken(x.d) === 4), 'rechteckig: alles Rechtecke');
+  for (const form of ['schraeg', 'rundbogen', 'segment', 'rund', 'dreieck'] as const) {
+    const z = f.zeichne({ typ: 'fenster', form, feld: zwei }, 1230, 1480, 400, 400);
+    assert.equal(z.felder.length, 2, `${form}: zwei Felder`);
+    assert.ok(z.flaechen.filter((x) => x.fill === '#dff1f8').length === 2 && z.flaechen.filter((x) => x.fill === '#dff1f8').every((x) => !recht.flaechen.some((y) => y.d === x.d)), `${form}: das Glas ist kein Rechteck mehr, es folgt der Form`);
+    assert.ok(z.symbole.length >= 6, `${form}: Öffnungszeichen gezeichnet`);
+  }
+});
+
 test('LV: Bezugs- und Wiederholungsbeschreibung (GAEB 4.4.4) – Regeln, Kennzeichnung, GAEB hin und zurück', async () => {
   const { bezuege } = await import('../src/kern/lvarten');
   const g = await import('../src/module/ava/gaeb');
