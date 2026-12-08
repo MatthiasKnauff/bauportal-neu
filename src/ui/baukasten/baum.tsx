@@ -59,9 +59,13 @@ export function Baum(p: {
   const oben = () => new Set(p.knoten.map((k) => k.id));
   const zu = () => ({ has: (id: string) => (oben().has(id) ? um().has(id) : !um().has(id)) });
   const eltern = (k: Knoten) => !!k.kinder?.length || !!k.hatKinder;
+  // Jede Zeile bleibt dasselbe Ding, solange ihr Knoten derselbe ist: Sonst baut <For> beim Auf-/Zuklappen alle Zeilen neu, und der Baum
+  // springt an den Anfang (08.12.2026, Kataloge).
+  const zeilen = new WeakMap<Knoten, { k: Knoten; tiefe: number }>();
+  const zeile = (k: Knoten, tiefe: number) => { let z = zeilen.get(k); if (!z || z.tiefe !== tiefe) zeilen.set(k, (z = { k, tiefe })); return z; };
   const sichtbar = createMemo(() => {
     const aus: { k: Knoten; tiefe: number }[] = [];
-    const lauf = (liste: Knoten[], tiefe: number) => { for (const k of liste) { aus.push({ k, tiefe }); if (k.kinder?.length && !zu().has(k.id)) lauf(k.kinder, tiefe + 1); } };
+    const lauf = (liste: Knoten[], tiefe: number) => { for (const k of liste) { aus.push(zeile(k, tiefe)); if (k.kinder?.length && !zu().has(k.id)) lauf(k.kinder, tiefe + 1); } };
     lauf(p.knoten, 0);
     return aus;
   });
