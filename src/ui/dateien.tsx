@@ -1,6 +1,7 @@
 // Modul „Pläne und Dateien“: der Ordner des gewählten Projekts auf dem Dateiserver.
 // Setzt nur fertige Bausteine in den Rahmen: Baum (Ordner) | Tabelle (Inhalt) | Details (Datei).
 // Die Dateien bleiben auf dem Dateiserver und werden nicht ins Gerät geholt – diese Ansicht braucht Verbindung.
+import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { alleDateienLaden, type Gelistet } from './alledateien';
 import { ProjektFehlt } from './projektwahl';
 import { DETAILS_ALLEIN, FensterKnopf, Kartenrahmen } from './baukasten/kartenrahmen';
@@ -21,7 +22,7 @@ import type { ObjektModell } from '../kern/modell';
 import { LEER, artWeg, erfuellt, umschalten, type Bedingung } from '../kern/filterbedingung';
 import { FilterLinks, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
 import { darf, ruf } from './unterbau/api';
-import { ausfuehren, lebende } from './unterbau/abgleich';
+import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Baum, type Knoten } from './baukasten/baum';
@@ -240,7 +241,11 @@ type Info = { gruppen: [string, [string, string][]][]; gps: [number, number] | n
 function DateiInfo(p: { projekt: string; pfad: string; basis: string; stand: string }) {
   const [info] = createResource(() => `${p.projekt}|${p.pfad}|${p.stand}`, () => ruf<Info>(`/api/ablage/info?projekt=${p.projekt}&pfad=${encodeURIComponent(p.pfad)}&stand=${encodeURIComponent(p.stand)}`).catch((e: Error) => ({ gruppen: [], gps: null, fehler: e.message } as Info)));
   const km = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
-  const kopieren = () => { const t = [p.basis, p.pfad].filter(Boolean).join('/'); void navigator.clipboard.writeText(t).then(() => hinweis('Pfad kopiert.'), () => hinweis(t)); };
+  // der Ordner der Datei mit dem Server davor (Wunsch 08.12.2026): in die Adresszeile des Explorers eingefügt, steht man gleich im Verzeichnis –
+  // ohne Dateiname, mit \\ statt / (Freigabe aus Verwaltung → Ablage & Server)
+  const kopieren = () => { const frei = String(sicht.ablage?.[ABLAGE_ID]?.werte.freigabe ?? '').replace(/[\\/]+$/, '');
+    const t = [frei, p.basis, p.pfad.split('/').slice(0, -1).join('/')].filter(Boolean).join('/').replace(/\//g, '\\');
+    void navigator.clipboard.writeText(t).then(() => hinweis('Ordner kopiert – im Explorer in die Adresszeile einfügen.'), () => hinweis(t)); };
   return <div class="datei-info">
     <Show when={info()} fallback={<p class="still-text klein-text">Lese Angaben aus der Datei …</p>}>{(i) => <>
       <For each={i().gruppen}>{([titel, l]) => <><h4>{titel}</h4><dl class="angaben"><For each={l}>{([k, w]) => <><dt>{k}</dt><dd>{w}</dd></>}</For></dl></>}</For>
@@ -249,7 +254,7 @@ function DateiInfo(p: { projekt: string; pfad: string; basis: string; stand: str
         <a class="knopf klein" href={`https://www.openstreetmap.org/?mlat=${g()[0]}&mlon=${g()[1]}#map=17/${g()[0]}/${g()[1]}`} target="_blank" rel="noopener">In der Karte zeigen ↗</a></>}</Show>
       <Show when={i().fehler}><p class="still-text klein-text">{i().fehler}</p></Show>
     </>}</Show>
-    <div class="reihe"><button type="button" class="knopf klein" onClick={kopieren}>Pfad kopieren</button></div>
+    <div class="reihe"><button type="button" class="knopf klein" title="Den Ordner der Datei mit dem Server davor – zum Einfügen in die Adresszeile des Explorers" onClick={kopieren}>Pfad kopieren</button></div>
   </div>;
 }
 

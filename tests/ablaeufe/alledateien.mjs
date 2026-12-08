@@ -65,7 +65,7 @@ const d = await a.locator('.platz-rechts').innerText();
 ok(/Aufgenommen\s*30\.11\.2026 10:15/.test(d) && /Kamera\s*Apple iPhone 15/.test(d) && /Koordinaten\s*51,45 · 7,01/.test(d), 'Details: Aufnahme, Kamera, Ort – ' + d.replace(/\s+/g, ' ').slice(0, 220));
 ok(await a.getByRole('link', { name: /In der Karte zeigen/ }).count() === 1, 'In der Karte zeigen');
 await a.getByRole('button', { name: 'Pfad kopieren' }).click(); await a.waitForTimeout(300);
-ok((await a.evaluate(() => navigator.clipboard.readText())).endsWith('Fotos/Baustelle/Riss.jpg'), 'Pfad kopiert');
+{ const t = await a.evaluate(() => navigator.clipboard.readText()); ok(t.startsWith('\\\\127.0.0.1') && t.endsWith('Fotos\\Baustelle') && !t.includes('/'), 'Pfad kopiert: Server davor, Ordner ohne Dateiname, mit \\ – ' + t); }
 await baum.getByText(/^Pläne$/).click(); await a.waitForTimeout(400);
 await a.locator('.kachelliste-eintrag', { hasText: 'Grundriss A2.pdf' }).click(); await a.waitForTimeout(2500);
 { const t = await a.locator('.platz-rechts').innerText(); ok(/Seiten\s*1/.test(t) && /Format\s*A2 quer/.test(t), 'PDF: Seiten und Format A2 quer – ' + t.replace(/\s+/g, ' ').slice(0, 200)); }
