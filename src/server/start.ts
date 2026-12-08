@@ -17,7 +17,7 @@ await schemaAnlegen(db, register);
 const partnerportal = process.env.BAUPORTAL_ROLLE === 'partnerportal';
 if (!partnerportal) {
   await grundausstattung(db, register);
-  const notfall = await notfallzugang(db, register, process.env.NOTFALL_ANMELDENAME, process.env.NOTFALL_KENNWORT);
+  const notfall = await notfallzugang(db, register, process.env.NOTFALL_ANMELDENAME, process.env.NOTFALL_KENNWORT, process.env.NOTFALL_VORLAEUFIG === '1');
   if (notfall) console.warn(notfall);
   for (const z of await einrichtungAusUmgebung(db, register, process.env)) console.warn(z);
 }

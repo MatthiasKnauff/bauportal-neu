@@ -3754,6 +3754,9 @@ test('Notfallzugang: Kennwort aus dem Stack (NOTFALL_ANMELDENAME / NOTFALL_KENNW
     assert.ok(n?.admin, 'neues Konto als Administrator:in');
     assert.match(String(await notfallzugang(db, register, undefined, 'drittes-kennwort-1')), /mehrere/, 'zwei Administrator:innen: Name nötig');
     await assert.rejects(notfallzugang(db, register, 'notfall', 'kurz'), 'zu kurzes Kennwort wird abgelehnt');
+    await notfallzugang(db, register, 'buero', 'start-kennwort-123', true);
+    const b = await anmelden(db, 'buero', 'start-kennwort-123');
+    assert.equal((await db.query('select vorlaeufig from kern_kennwort where benutzer_id = $1', [b!.id])).rows[0].vorlaeufig, true, 'Startkennwort eines neuen Büros: erst ein eigenes vergeben');
   } finally { await weg(); }
 });
 

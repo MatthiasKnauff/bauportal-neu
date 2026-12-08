@@ -28,6 +28,7 @@ services:
       # Notfallzugang (Kennwort vergessen): setzt die Deploy-Automatik über „Zugang setzen“ nur für einen Neustart
       NOTFALL_ANMELDENAME: ${NOTFALL_ANMELDENAME:-}
       NOTFALL_KENNWORT: ${NOTFALL_KENNWORT:-}
+      NOTFALL_VORLAEUFIG: ${NOTFALL_VORLAEUFIG:-}   # 1 = Startkennwort (neues Büro): beim ersten Anmelden ein eigenes
       # Ersteinrichtung eines neuen Büros (Deploy-Automatik): nur gesetzt, solange das Feld im Bauportal noch leer ist
       BUERO_NAME: ${BUERO_NAME:-}
       BUERO_KURZNAME: ${BUERO_KURZNAME:-}

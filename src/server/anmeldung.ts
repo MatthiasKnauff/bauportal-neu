@@ -132,7 +132,7 @@ export async function sitzungAnlegen(db: Db, benutzerId: string, wo: { geraet?: 
  * Deploy-Automatik („Zugang setzen“) nur für einen Neustart. Mit Anmeldenamen: dieses Konto bekommt das Kennwort, wird entsperrt und
  * Administrator:in – fehlt es, wird es angelegt. Ohne Anmeldenamen: die einzige Administrator:in. Gibt die Meldung fürs Protokoll zurück.
  */
-export async function notfallzugang(db: Db, register: Modulregister, anmeldename: string | undefined, kennwort: string | undefined): Promise<string | null> {
+export async function notfallzugang(db: Db, register: Modulregister, anmeldename: string | undefined, kennwort: string | undefined, vorlaeufig = false): Promise<string | null> {
   if (!kennwort) return null;
   const k = pruefeKennwort(kennwort);
   const name = String(anmeldename ?? '').trim().toLowerCase();
@@ -152,7 +152,7 @@ export async function notfallzugang(db: Db, register: Modulregister, anmeldename
     if (r.rows[0].gesperrt) aenderung.gesperrt = false;
     if (Object.keys(aenderung).length) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'benutzer', art: 'aendern', objektId: id, werte: aenderung, gesehen: ALLES_GESEHEN });
   }
-  await kennwortSetzen(db, id, k);
+  await kennwortSetzen(db, id, k, vorlaeufig);   // vorläufig: Startkennwort eines neuen Büros – beim ersten Anmelden ein eigenes
   return `Notfallzugang: Kennwort für ${name || 'die Administrator:in'} gesetzt – NOTFALL_KENNWORT jetzt wieder aus dem Stack entfernen`;
 }
 
