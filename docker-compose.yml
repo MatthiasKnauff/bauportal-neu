@@ -4,7 +4,7 @@
 # Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:test-205b560
+    image: ghcr.io/matthiasknauff/bauportal-neu:test-d87c310
     container_name: ${INSTANZ:-bauportal-test}
     restart: unless-stopped
     depends_on:
@@ -39,11 +39,25 @@ services:
 
   # Dateidienst: spricht mit dem Dateiserver. Nur für die App erreichbar (kein Port nach außen), merkt sich nichts.
   dateidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:test-205b560
+    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:test-d87c310
     container_name: ${INSTANZ:-bauportal-test}-dateidienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
+      TZ: Europe/Berlin
+
+  # Tunnel zum Büronetz (08.12.2026): läuft das Bauportal außer Haus (Cloud), verbindet er den Dateidienst per WireGuard mit der FRITZ!Box
+  # des Büros – im Netz des Dateidienstes, nur die Adresse des Dateiservers geht hindurch. Ohne WG_KONFIG (WireGuard-Datei der FRITZ!Box,
+  # base64; trägt die Deploy-Automatik ein) ist er aus.
+  tunnel:
+    image: ghcr.io/matthiasknauff/bauportal-neu-tunnel:test-d87c310
+    container_name: ${INSTANZ:-bauportal-test}-tunnel
+    restart: unless-stopped
+    network_mode: service:dateidienst
+    cap_add: [NET_ADMIN]
+    environment:
+      WG_KONFIG: ${WG_KONFIG:-}
+      DATEISERVER_IP: ${DATEISERVER_IP:-}
       TZ: Europe/Berlin
 
   # Bauportal Office (wie bisher): Collabora Online bearbeitet Word-, Excel-, PowerPoint- und OpenDocument-Dateien im Browser.
@@ -131,7 +145,7 @@ services:
 
   # IFC-Dienst: liest IFC-Dateien für das Gebäudemodell. Nur für die App erreichbar, merkt sich nichts.
   ifcdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:test-205b560
+    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:test-d87c310
     container_name: ${INSTANZ:-bauportal-test}-ifcdienst
     restart: unless-stopped
     environment:
@@ -140,7 +154,7 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:test-205b560
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:test-d87c310
     container_name: ${INSTANZ:-bauportal-test}-druckdienst
     restart: unless-stopped
     environment:
@@ -150,7 +164,7 @@ services:
   # KI-Ausgang: die eine Stelle, die mit einer KI spricht (Ollama im Büro oder Anbieter außerhalb). Nur für die App
   # erreichbar, merkt sich nichts. Ohne eingerichtete KI-Anbindung (Verwaltung → KI) geht hier nichts hinaus.
   kidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:test-205b560
+    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:test-d87c310
     container_name: ${INSTANZ:-bauportal-test}-kidienst
     restart: unless-stopped
     environment:
