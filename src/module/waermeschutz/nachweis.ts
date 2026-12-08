@@ -1,6 +1,6 @@
 // Wärmeschutz – der Nachweis gerechnet (wie bisher Prüfung und PDF): je Bauteil Rechenmodell aus dem Aufbau, Ergebnis der Bauphysik,
 // Höchstwert nach dem Soll, Bewertung; dazu Fassung und 10-%-Regel. Dieselbe Rechnung in der Oberfläche und im Ausdruck (Druckquellen).
-import { datumText } from '../../kern/datum';
+import { datumText, heuteIso } from '../../kern/datum';
 import type { DruckTabelle, Druckquelle, Hole } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { berechne, type Bauteil, type Ergebnis, type Glaser } from './physik';
@@ -78,7 +78,7 @@ const braucht: Druckquelle['braucht'] = [
 /** Frühestes Einreichen eines Bauantrags im Projekt – für die Fassung, wenn am Nachweis kein Antragsdatum steht. */
 export const bauantragEingereicht = (einreichungen: Werte[]) => einreichungen.map((x) => String(x.datum ?? '')).filter(Boolean).sort()[0] ?? '';
 const fassungVon = (hole: Hole, e: Eintrag) => { const g = grundlagen(e.werte);
-  return fassung(g.antrag, bauantragEingereicht(hole('einreichung', 'projekt', String(e.werte.projekt ?? '')).map((x) => x.werte)), new Date().toISOString().slice(0, 10)); };
+  return fassung(g.antrag, bauantragEingereicht(hole('einreichung', 'projekt', String(e.werte.projekt ?? '')).map((x) => x.werte)), heuteIso()); };
 
 export const DRUCKQUELLEN: Record<string, Druckquelle> = {
   'waermeschutz.deckblatt': {

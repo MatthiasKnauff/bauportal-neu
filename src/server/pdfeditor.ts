@@ -3,6 +3,7 @@
 //    einen Arbeitstag, als Parameter ?t= – für einen Pfadteil ist er zu lang) und öffnet den Link pdfeditor://open?u=<Adresse>. Der Editor sieht nie die Sitzung oder Zugangsdaten.
 //  – Unter der Adresse liegen Plan, Striche und Bilder – gleiche Form wie im Partnerportal (/partner/:s/editor/:i), so kann der
 //    Editor beide gleich behandeln. Striche legt der Editor als die Person an (Rechte der Datenbank), löschen nur eigene.
+import { heuteBerlin } from '../kern/datum';
 import type { Office, OfficeNeu } from './office';
 import { OFFICE_NEU } from '../module/dateien/office';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -182,7 +183,7 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     if (!id) {
       // Ordner nach den Ablageregeln (Entscheidung 07.12.2026): liegt das Original nicht im Projekt (sonst nähme er oben dieses), dann zu den Skizzen
       const unterordner = await alsBenutzer(db, req.benutzer!, async (c) => ordnerZurRolle(c, rolleVon('skizzen'), { projekt: String(b.projekt ?? '') },
-        { projekt: String((await c.query('select nummer from o_projekt where id = $1', [String(b.projekt ?? '')])).rows[0]?.nummer ?? ''), datum: new Date().toISOString().slice(0, 10) }));
+        { projekt: String((await c.query('select nummer from o_projekt where id = $1', [String(b.projekt ?? '')])).rows[0]?.nummer ?? ''), datum: heuteBerlin() }));
       id = (await dokumentAblegen(db, register, e.umgebung, req.benutzer!, { id: randomUUID(), projekt: String(b.projekt ?? ''), art: 'Skizze', name, unterordner,
         daten, vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64'), quelle: 'Bauportal PDF-Editor' })).id;
       e.nachBefehlen();
