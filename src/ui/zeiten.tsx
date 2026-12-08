@@ -27,7 +27,7 @@ import { appOeffnen } from './sprung';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { holen, merken, vergessen } from './unterbau/speicher';
 import { Ablage, Ausschnitt, Zeitstrahl, bereichVon, type StrahlMehrere, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
-import { nummerUndName } from '../kern/werttext';
+import { projektTitel } from '../kern/werttext';
 
 const [tag, setTag] = createSignal(heuteIso());
 const verschoben = (t: string, n: number) => new Date((tagAus(t) + n) * 864e5).toISOString().slice(0, 10);
@@ -88,7 +88,7 @@ const TEXT = (name: string, titel: string): Feld => ({ name, titel, art: 'text' 
 const ZAHL: Feld = { name: 'pause', titel: 'Pause in Minuten', art: 'zahl' };
 const projektOptionen = () => [{ wert: '', titel: 'ohne Projekt' }, ...lebende('projekt').filter((p) => !p.werte.archiviert)
   .sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }))
-  .map((p) => ({ wert: p.id, titel: nummerUndName(p.werte) }))];
+  .map((p) => ({ wert: p.id, titel: projektTitel(p.werte) }))];
 
 /** Uhrzeit-Feld: tippen wie „8“, „830“, „8:30“; leer = automatisch. */
 function Uhr(p: { titel: string; wert: string; vorgabe?: string; gesperrt: boolean; onWert: (w: string) => void }) {
@@ -250,7 +250,7 @@ function MeinTag(_: Mitte) {
           </tr>}</For>
           <For each={vor()}>{(v) => <tr class="zt-vorschlag" title="Vorschlag aus der Arbeit in der Plattform – zählt erst, wenn er übernommen oder der Tag bestätigt ist">
             <td>{v.von}</td><td>{v.bis}</td>
-            <td>{v.projekt ? nummerUndName(sicht.projekt?.[v.projekt]?.werte) : 'ohne Projekt'}</td>
+            <td>{v.projekt ? projektTitel(sicht.projekt?.[v.projekt]?.werte) : 'ohne Projekt'}</td>
             <td>{ARTEN.find(([k]) => k === v.art)?.[1] ?? v.art}</td>
             <td class="still-text klein-text">{woher(v)}</td>
             <td class="z">{dauer((minuten(v.bis) ?? 0) - (minuten(v.von) ?? 0))}</td>

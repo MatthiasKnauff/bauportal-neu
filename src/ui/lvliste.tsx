@@ -10,7 +10,7 @@ import { projektId } from './projekt';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { istText } from '../kern/lvarten';
-import { nummerUndName, geld } from '../kern/werttext';
+import { nummerUndName, geld, projektTitel } from '../kern/werttext';
 import { positionenVon } from './lvquelle';
 
 
@@ -22,7 +22,7 @@ export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; children:
   return (
     <div class="lv-geteilt">
       <nav class="lv-liste" aria-label="Leistungsverzeichnisse">
-        <div class="lv-liste-projekt"><Klappe zu={zu()} titel={zu() ? 'LVs zeigen' : 'LVs zuklappen'} onKlick={() => setZu(!zu())} /><Ordner offen={!zu()} /><b>{nummerUndName(projekt())}</b><span>{geld(lvs().reduce((s, l) => s + summe(l), 0))}</span></div>
+        <div class="lv-liste-projekt"><Klappe zu={zu()} titel={zu() ? 'LVs zeigen' : 'LVs zuklappen'} onKlick={() => setZu(!zu())} /><Ordner offen={!zu()} /><b>{projektTitel(projekt())}</b><span>{geld(lvs().reduce((s, l) => s + summe(l), 0))}</span></div>
         <Show when={!zu()}><For each={lvs()}>{(l) => (
           <div class="lv-liste-reihe">
           <button type="button" class="lv-liste-lv" classList={{ an: lvVon(p.m)?.id === l.id }} aria-current={lvVon(p.m)?.id === l.id ? 'true' : undefined} onClick={() => lvWaehlen(p.m, l.id)}>

@@ -4,14 +4,14 @@ import { createSignal } from 'solid-js';
 import { holen, merken } from './unterbau/speicher';
 import { sicht } from './unterbau/abgleich';
 import { kuerzel } from '../module/projekte/projektordner';
-import { nummerUndName } from '../kern/werttext';
+import { projektTitel } from '../kern/werttext';
 
 const [projektIdRoh, setProjektIdRoh] = createSignal<string | null>(holen('bp_projekt', null));
 export const projektId = projektIdRoh;
 export function setProjektId(id: string | null): void { setProjektIdRoh(id); merken('bp_projekt', id); }
 /** Das oben gewählte Projekt – nur, wenn es das (noch) gibt. */
 /** „A528 Neubau Müller“ eines Projekts (sonst „Projekt“) – einmal hier (Prüfung 07.12.2026). */
-export const projektName = (id: string): string => nummerUndName(sicht.projekt?.[id]?.werte) || 'Projekt';
+export const projektName = (id: string): string => projektTitel(sicht.projekt?.[id]?.werte) || 'Projekt';
 export const gewaehltesProjekt = () => { const id = projektId(); const z = id ? sicht.projekt?.[id] : undefined; return z && !z.geloescht ? z : undefined; };
 
 // gewählte Version je Projekt und Bereich: unterbau/versionswahl.ts (auch die Bausteine brauchen sie)

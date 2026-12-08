@@ -1,6 +1,7 @@
 // „Alles offen“ in der Oberfläche (wie bisher, eine Liste, zwei Orte): in Post & Vorgänge die ganze Liste, nach Zeit gegliedert,
 // mit Auswahl oben, Haken und „+ Neue Aufgabe“; die Startseite zeigt die nächsten Punkte daraus (startkacheln.tsx).
 // Gerechnet wird in module/post/offen.ts – hier nur, woher die Einträge kommen und wie sie aussehen.
+import { projektTitel } from '../kern/werttext';
 import { erledigen as todoErledigen, erledigte, herkunftLesen, teilen, uebernehmen as todoUebernehmen, zuruecklegen } from '../module/post/todo';
 import { HONORAR_EINSTELLUNG_ID } from '../module/honorar/beipackzettel';
 import type { Werte } from '../kern/modell';
@@ -205,7 +206,7 @@ function eigenschaften(x: OffenPunkt): void {
 }
 
 /** Projekt klein über der Zeile (Wunsch 05.12.2026): Nummer und Name, gekürzt */
-const projektKurz = (id: string) => { const w = sicht.projekt?.[id]?.werte; return w ? [w.nummer, w.name].filter(Boolean).join(' · ') : ''; };
+const projektKurz = (id: string) => { const w = sicht.projekt?.[id]?.werte; return w ? projektTitel(w, ' · ') : ''; };
 
 /** Eine Zeile der Liste – dieselbe in Post & Vorgänge und auf der Startseite. onUebernehmen: ein Vorschlag, den man in die eigenen
  *  To-dos ziehen (Drag & Drop) oder mit → übernehmen kann. */

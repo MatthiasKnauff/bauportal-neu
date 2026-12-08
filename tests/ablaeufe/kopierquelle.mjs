@@ -66,9 +66,18 @@ await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
   await a.locator('.lvt-zeile', { hasText: 'Decken streichen' }).first().click(); await a.waitForTimeout(200); }
 // ein Katalog als Baum (wie bisher in den Katalogen)
 await kq.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /Eigene Positionen/ }).click();
-ok(await kq.getByRole('combobox', { name: /durchsuchen/ }).count() === 1 && await kq.locator('.kb-oft .chip').count() === 0 && await kq.locator('.katalogbaum').count() === 1 && /Gliederung/.test(await kq.locator('.kb-kopf').first().innerText()), 'Katalog als Baum (wie bisher): Gliederung, Suchfeld');
+ok(await kq.getByRole('combobox', { name: /durchsuchen/ }).count() === 1 && await kq.locator('.kb-oft .chip').count() === 0 && await kq.locator('.katalogbaum').count() === 1 && /Quelle:[\s\S]*Gewerk:/.test(await kq.locator('.kb-kopf').first().innerText()), 'Katalog als Baum: Quelle und Gewerk nebeneinander, Suchfeld, keine ★-Knöpfe');
 ok(JSON.stringify(await kq.getByRole('radiogroup', { name: 'Neubau oder Altbau' }).getByRole('radio').allInnerTexts()) === '["Alle","Neubau","Altbau"]', 'Alle · Neubau · Altbau');
-ok(/OZ\s*Kurztext\s*EH\s*EP/.test(await kq.locator('.kb-spalten').innerText()) && /überall/.test(await kq.locator('.kb-kopf').nth(1).innerText()), 'Tabellenkopf OZ · Kurztext · EH · EP und „Suchen in: überall“ wie bisher');
+ok(/OZ\s*Kurztext[\s\S]*EH\s*EP/.test(await kq.locator('.kb-spalten').innerText()) && !/überall/.test(await kq.locator('.kb-kopf').nth(1).innerText()), 'Tabellenkopf OZ · Kurztext · EH · EP; „Suchen in“ entfällt (Entwurf 08.12.2026)');
+// Filterkästen wie in jeder Liste, kompakt: Enter hält das Getippte als „Kurztext enthält …“ fest, „-Wort“ als NICHT; ✕ nimmt den Kasten weg
+{ const feld = kq.getByRole('combobox', { name: /durchsuchen/ }), kasten = kq.locator('.filterkasten');
+  await feld.fill('Putz'); await feld.press('Enter'); await a.waitForTimeout(700);
+  ok(await kasten.count() === 1 && /Kurztext[\s\S]*enthält „Putz“/.test(await kasten.first().innerText()) && await feld.inputValue() === '', 'Enter: Kasten „Kurztext enthält „Putz““ – ' + (await kq.locator('.filtersatz').innerText().catch(() => '')));
+  { const b = await kasten.first().boundingBox(); ok(b.height < 34, `kompakt: der Kasten ist eine Zeile hoch (${Math.round(b.height)} px)`); await a.screenshot({ path: '/tmp/pruef/kq.png' }); }
+  await feld.fill('-Sockel'); await feld.press('Enter'); await a.waitForTimeout(700);
+  ok(await kasten.locator('.filterwert.nicht').count() === 1, '„-Sockel“: als NICHT im selben Kasten');
+  await kasten.first().locator('> .filter-x').click(); await a.waitForTimeout(500);
+  ok(await kasten.count() === 0 && await kq.locator('.kb-gewerk').count() >= 1, '✕ nimmt den Filter weg, der Baum steht wieder da'); }
 { const gw = kq.locator('.kb-gewerk'); ok(await gw.count() === 1, 'ein Gewerk (Putz)');
   // Suchfeld wie in jeder Liste (08.12.2026): Getipptes schlägt Gewerke vor – und sucht beim Tippen, ohne Enter
   { const feld = kq.getByRole('combobox', { name: /durchsuchen/ }); await feld.fill('Put'); await a.waitForTimeout(700);

@@ -91,6 +91,8 @@ export const buero: ObjektModell = {
     { name: 'buero_netze', titel: 'Büronetz – hier reicht das Kennwort (IP-Bereiche, z. B. 192.168.131.0/24, mehrere mit Komma)', art: 'langtext', gruppe: 'Anmeldung' },
     { name: 'bundesland', titel: 'Bundesland (Vorgabe, je Bauantrag änderbar)', art: 'auswahl', gruppe: 'Büro',
       optionen: [{ wert: '', titel: 'noch nicht gewählt' }, ...BUNDESLAENDER.map((b) => ({ wert: b, titel: b }))] },
+    // Schalter (08.12.2026, Vorgabe: aus): Ohne ihn heißen Projekte überall nur nach ihrem Namen – kern/werttext.ts projektTitel
+    { name: 'projektnummer', titel: 'Projektnummer verwenden (Projekte heißen dann „A528 Neubau Müller“ – aus: überall nur der Name)', art: 'ja_nein', gruppe: 'Büro' },
     { name: 'strasse', titel: 'Straße und Hausnummer', art: 'text', gruppe: 'Anschrift' },
     { name: 'plz', titel: 'PLZ', art: 'text', gruppe: 'Anschrift' },
     { name: 'ort', titel: 'Ort', art: 'text', gruppe: 'Anschrift' },

@@ -14,7 +14,7 @@ import { SYSTEM, type Db } from './db';
 import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import { abstand, ortSuchen, wetterFuer } from './wetter';
 import { minuteBerlin } from './zeiten';
-import { nummerUndName } from '../kern/werttext';
+import { projektTitel } from '../kern/werttext';
 
 const TOLERANZ = 60;   // Minuten vor bzw. nach der Arbeitszeit zählen Fahrten noch mit
 const RICHTUNG: Record<string, string> = { hin: 'zur Baustelle', zurueck: 'zurück ins Büro', andere: 'Fahrt' };
@@ -41,7 +41,7 @@ async function baustelle(db: Db, o: Ort, radius: number): Promise<{ id: string; 
     const d = abstand(o.lat, o.lon, l.lat, l.lon);
     if (d <= radius && (!best || d < best.d)) best = { d, p };
   }
-  return best ? { id: best.p.id, name: nummerUndName(best.p) } : null;
+  return best ? { id: best.p.id, name: projektTitel(best.p) } : null;
 }
 
 interface Einst { an: boolean; von: string; bis: string; tage: string; radius: number; bericht: boolean; erinnern: boolean }
@@ -118,7 +118,7 @@ export async function melden(db: Db, register: Modulregister, schluessel: string
       }
       B.push(...await zeitBefehle(db, uid, t, { von: v, bis, projekt: pid, art: 'fahrt', notiz: RICHTUNG[richtung] ?? 'Fahrt', quelle: 'unterwegs', km }));
       const pn = pid ? (await db.query('select name, nummer from "o_projekt" where id = $1', [pid])).rows[0] as { name: string; nummer: string } | undefined : undefined;
-      fahrtText = `🚗 Fahrt ${v}–${bis} ${RICHTUNG[richtung] ?? 'Fahrt'}${pn ? ` · ${nummerUndName(pn)}` : ''}${km != null ? ` · ${String(km).replace('.', ',')} km` : ''}`;
+      fahrtText = `🚗 Fahrt ${v}–${bis} ${RICHTUNG[richtung] ?? 'Fahrt'}${pn ? ` · ${projektTitel(pn)}` : ''}${km != null ? ` · ${String(km).replace('.', ',')} km` : ''}`;
     }
   }
   const imArbeitszeit = e.tage.split(',').includes(wt) && minuten(e.von)! <= m && m <= minuten(e.bis)!;

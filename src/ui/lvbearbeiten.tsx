@@ -53,7 +53,7 @@ import { LvArchiv } from './lvliste';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { istHinweis } from '../kern/lvarten';
-import { geld, nummerUndName } from '../kern/werttext';
+import { geld, nummerUndName, projektTitel } from '../kern/werttext';
 import { merken, holen } from './unterbau/speicher';
 import { positionsfenster } from './unterbau/kartendialog';
 import { LeereSeite } from './baukasten/leereseite';
@@ -705,7 +705,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
           </div>
           <div class="lvt-zeilen">
             <Show when={zug()}>{(g) => <div class="lvt-ziel" style={{ top: `${g().y - 1}px` }} />}</Show>
-            <OrdnerZeile ebene={0} offen klasse={`lvt-projekt${projektKarte() && p.struktur ? ' gewaehlt' : ''}`} klick={() => { if (!p.struktur) return; wahl.setMarkiert(null); setLvZeiger(null); setProjektKarte(true); p.m.onOeffnen(); }} text={<><b>{nummerUndName(projekt()?.werte)}</b><span class="lvt-zahl">{lvs().length}</span></>}
+            <OrdnerZeile ebene={0} offen klasse={`lvt-projekt${projektKarte() && p.struktur ? ' gewaehlt' : ''}`} klick={() => { if (!p.struktur) return; wahl.setMarkiert(null); setLvZeiger(null); setProjektKarte(true); p.m.onOeffnen(); }} text={<><b>{projektTitel(projekt()?.werte)}</b><span class="lvt-zahl">{lvs().length}</span></>}
               summe={(s) => summeText(s, lvs().flatMap((l) => positionenDes(l.id, !!p.mitNachtraegen)))} />
             <For each={vorher()}>{LvOrdner}</For>
             <OrdnerZeile ebene={1} offen={!lvZu()} klasse="lvt-lv offen" dbl={() => ausschreibungsdatenOeffnen(lv()!)} klick={() => { if (projektKarte()) { setProjektKarte(false); p.m.onWahl(lv()!.id); } else if (lvZeiger() || wahl.markiert()) { wahl.setMarkiert(null); setLvZeiger(null); p.m.onWahl(lv()!.id); } else setLvZu(!lvZu()); }}

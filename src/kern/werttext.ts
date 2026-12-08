@@ -77,6 +77,16 @@ export const vergleich = new Intl.Collator('de', { numeric: true, sensitivity: '
 /** „A528 Neubau Müller“: Nummer und Name eines Projekts, LVs, Kontakts … – was fehlt, fällt weg */
 export const nummerUndName = (w: { nummer?: unknown; name?: unknown } | null | undefined): string => [w?.nummer, w?.name].filter(Boolean).join(' ');
 export const textVon = (w: unknown): string => (w == null ? '' : String(w)).trim();
+/** Schalter des Büros „Projektnummer verwenden“ (08.12.2026, Vorgabe: aus): Ohne ihn zeigt das Bauportal Projekte überall nur mit ihrem Namen –
+ *  in Listen, Kopfzeile, Ausdrucken, Mails und Ordnernamen. Gesetzt wird er einmal beim Start (Oberfläche: aus dem Büro; Server: ebenso). */
+let mitNummer = false;
+export const projektnummerVerwenden = (an: boolean): void => { mitNummer = an; };
+export const mitProjektnummer = (): boolean => mitNummer;
+/** Ein Projekt, wie es überall heißt: „A528 Neubau Müller“ – ohne den Schalter nur „Neubau Müller“ (ohne Namen bleibt die Nummer). trenner: z. B. ' · ' */
+export const projektTitel = (w: { nummer?: unknown; name?: unknown } | null | undefined, trenner = ' '): string =>
+  (mitNummer ? [w?.nummer, w?.name].filter(Boolean).join(trenner) : textVon(w?.name) || textVon(w?.nummer));
+/** Die Projektnummer für Platzhalter (Ordner „{projekt} 2. Ausschreibung“, Vergabenummer …) – ohne den Schalter leer. */
+export const projektNummer = (w: { nummer?: unknown } | null | undefined): string => (mitNummer ? textVon(w?.nummer) : '');
 /** ganze Euro mit Tausenderpunkt: „12.500 €“ */
 export const euro0 = (n: number | null | undefined, leer = '–'): string => (n == null || !Number.isFinite(n) ? leer : `${Math.round(n).toLocaleString('de-DE')} €`);
 /** Betrag mit Cent: „1.234,50“ – ohne Betrag „leer“ */

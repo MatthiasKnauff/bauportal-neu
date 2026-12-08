@@ -3,6 +3,7 @@
 // bearbeitet mit bearbeiten.ts; jede Handlung ist ein Schritt für Strg+Z.
 // Bedienung wie gewohnt: Zelle anklicken und lostippen, F2, Enter/Tab/Esc; Einfg, Entf; Alt+Umschalt+Pfeile gliedern und
 // verschieben; Balken ziehen (verschieben), rechte Kante ziehen (Dauer), Punkt am Balkenende auf einen anderen ziehen (verknüpfen).
+import { projektTitel } from '../kern/werttext';
 import { leistungOeffnen } from './leistungsfenster';
 import { freigeben } from './freigaben';
 import { Prozent } from './baukasten/prozent';
@@ -111,7 +112,7 @@ export function Balkenplan(p: Mitte) {
   const [satz, setSatz] = createSignal(false);
   const [drucken, setDrucken] = createSignal(false);
   // Export als Datei (im Browser erzeugt) und Plan aus einer Datei einlesen (Vorschau wie jede Übernahme)
-  const titel = () => { const pr = sicht.projekt?.[z().projekt]?.werte; return `Bauzeitenplan ${[pr?.nummer, pr?.name].filter(Boolean).join(' ')} ${sicht.version?.[z().version]?.werte.name ?? ''}`.trim(); };
+  const titel = () => { const pr = sicht.projekt?.[z().projekt]?.werte; return `Bauzeitenplan ${projektTitel(pr)} ${sicht.version?.[z().version]?.werte.name ?? ''}`.trim(); };
   const speichern = (inhalt: string, endung: string, typ: string) => herunterladen(inhalt, `${titel()} ${heuteIso()}.${endung}`, typ);
   // Befehle des Balkenplans in der Menüleiste (Band) – wie im bisherigen Bauportal
   p.setNeu(() => neuDarunter());

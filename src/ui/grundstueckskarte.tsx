@@ -2,6 +2,7 @@
 // öffentlichen Geodaten um die Baustelle – Ebenen einzeln schaltbar (zuerst Kataster, dazu Luftbild und Bodenrichtwerte) – und daneben
 // (breit) bzw. darunter (schmal) die Werte: Flurstück, Fläche, Geländehöhe, Bodenrichtwert. Klick auf einen Wert schaltet seine Ebene ein.
 // „Im eigenen Fenster“ öffnet dieselbe Karte als Browserfenster (?grundstueck=<Projekt>). Die Bilder holt der Server (kern/grundstueckskarte).
+import { projektTitel } from '../kern/werttext';
 import { datumText } from '../kern/datum';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { EBENEN, STUFEN, STUFE_AB_WERK, ausschnitt, stadtDienste, type StadtThema, ebene, kachelnFuer, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
@@ -223,7 +224,7 @@ function Inhalt(p: { projekt: string }) {
         <Show when={punkt()}><p class="still-text klein-text">Angeklickte Stelle – <button type="button" class="knopf klein still" onClick={() => setPunkt(null)}>zurück zur Baustelle</button></p></Show>
         <GrundstueckWerte wo={punkt() ? { punkt: punkt()! } : { projekt: p.projekt }} onEbene={(id) => eb.schalten(id, true)} an={eb.an()} />
         <div class="gk-knoepfe"><button type="button" class="knopf klein" disabled={!ansicht()} onClick={() => karteAlsPdf({ ansicht: ansicht()!, reihe: eb.reihe(), an: eb.an(), deckkraft: eb.deckkraft,
-          titel: `Grundstückskarte ${[sicht.projekt?.[p.projekt]?.werte.nummer, sicht.projekt?.[p.projekt]?.werte.name].filter(Boolean).join(' ')}`, wo: punkt() ? { punkt: punkt()! } : { projekt: p.projekt }, punkt: punkt() ?? baustelle() ?? undefined })}>PDF / Drucken</button></div>
+          titel: `Grundstückskarte ${projektTitel(sicht.projekt?.[p.projekt]?.werte)}`, wo: punkt() ? { punkt: punkt()! } : { projekt: p.projekt }, punkt: punkt() ?? baustelle() ?? undefined })}>PDF / Drucken</button></div>
         <h3>Ebenen</h3>
         <eb.Liste mpp={ansicht()?.mpp ?? STUFEN[stufe()]!} />
       </div>

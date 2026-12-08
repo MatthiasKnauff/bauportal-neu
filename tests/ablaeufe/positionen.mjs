@@ -52,7 +52,7 @@ ok(await a.getByRole('treeitem', { name: /^Alle Kataloge/ }).count() === 1 && /B
   await a.getByLabel('Einheit filtern', { exact: true }).press('Enter'); await a.waitForTimeout(800);
   ok(await a.locator('.filterkasten').count() === 1 && await a.locator('.zaehler').innerText() === z1, 'Enter: fester Filter links als Kasten');
   await a.locator('.filterkasten .filterwert-text').first().click(); await a.waitForTimeout(1200);
-  ok(await a.locator('.zaehler').innerText() !== z1 && (await a.locator(Z).allInnerTexts()).slice(0, 5).every((t) => !/\tSt\t/.test(t)), 'Klick: NICHT – alle außer St');
+  ok(await a.locator('.zaehler').innerText() !== z1 && (await a.locator(Z).allInnerTexts()).slice(0, 5).every((t) => !/\tSt\t/.test(t)), 'Klick: NICHT – alle außer St: ' + await a.locator('.zaehler').innerText() + ' / ' + z1 + ' / ' + JSON.stringify((await a.locator(Z).allInnerTexts()).slice(0, 2)) + ' / ' + await a.locator('.filterkaesten').innerText());
   await a.locator('.filterkasten .filter-x').first().click(); await a.waitForTimeout(1200);
   ok(await a.locator('.zaehler').innerText() === vorher, 'Filter weg: wieder alle'); }
 // Baum: Sammlung → Leistungsbereich

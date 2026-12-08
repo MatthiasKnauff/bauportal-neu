@@ -3,7 +3,7 @@
 // (Postausgang); {anrede} ersetzt der Mail-Dialog je Firma, alles andere steht hier schon fest.
 import type { Werte } from '../../kern/modell';
 import { datumText } from '../../kern/datum';
-import { nummerUndName } from '../../kern/werttext';
+import { nummerUndName, projektTitel } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export type Lauf = 'versand' | 'erinnerung' | 'nachversand' | 'absage' | 'antworten';
@@ -43,7 +43,7 @@ export const fragenText = (fragen: E[]): string => fragen.map((f, i) => `Frage $
 const tag = (iso: unknown) => datumText(iso) || '…';
 
 const werteFuer = (lv: Werte, projekt: Werte | undefined, buero: Werte | undefined): Record<string, string> => ({
-  lv: `LV ${nummerUndName(lv)}`.trim(), projekt: nummerUndName(projekt), bauvorhaben: String(projekt?.name ?? projekt?.nummer ?? ''),
+  lv: `LV ${nummerUndName(lv)}`.trim(), projekt: projektTitel(projekt), bauvorhaben: String(projekt?.name ?? projekt?.nummer ?? ''),
   abgabe: tag(lv.abgabe), rueckmeldung: tag(lv.rueckmeldung_bis), signatur: '{signatur}' });   // {signatur}: die eigene, setzt das Mail-Fenster ein
 
 /** Die für dieses LV gemerkten Texte je Lauf (mit Platzhaltern) – „Text für dieses LV merken“ im Mail-Dialog. */

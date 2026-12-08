@@ -100,6 +100,8 @@ export async function ersteinrichtung(db: Db, register: Modulregister, e: Einric
     const buero: Record<string, unknown> = {};
     if (String(e.bueroname ?? '').trim()) buero.name = e.bueroname;
     if (String(e.bundesland ?? '').trim()) buero.bundesland = e.bundesland;
+    // Vorgabe für ein neues Büro: ohne Projektnummern (08.12.2026) – BUERO_PROJEKTNUMMER=1 schaltet sie gleich ein (Deploy-Automatik, Tests)
+    if (process.env.BUERO_PROJEKTNUMMER === '1') buero.projektnummer = true;
     if (Object.keys(buero).length) {
       await befehlAusfuehren(db, register, ich, { id: randomUUID(), objekt: 'buero', art: 'aendern', objektId: BUERO_ID, werte: buero, gesehen: ALLES_GESEHEN });
     }

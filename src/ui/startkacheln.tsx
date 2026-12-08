@@ -1,5 +1,6 @@
 // Widgets der Startseite zum oben gewählten Projekt (wie bisher): „Bauzeitenplan“ – die nächsten drei Wochen als Balken, rot im
 // Verzug, grün fertig – „Bautagebuch“ – der letzte Tagesbericht –, „Kostenstand“ und „Honorarstand“. Ein Klick öffnet die App. Gelesen wird im Gerät.
+import { projektTitel } from '../kern/werttext';
 import { For, Show, createMemo, createResource, type JSX } from 'solid-js';
 import { isoAus, tagAus } from '../module/bauzeitenplan/kalender';
 import { sicht, lebende } from './unterbau/abgleich';
@@ -10,7 +11,7 @@ import { STATUS, auftragAus, rechne, zahl, type Zeitsumme } from '../module/hono
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { datumKurz as kurz, datumText, heuteIso } from '../kern/datum';
 
-const projektName = (id: string) => { const w = sicht.projekt?.[id]?.werte; return [w?.nummer, w?.name].filter(Boolean).join(' · '); };
+const projektName = (id: string) => { const w = sicht.projekt?.[id]?.werte; return projektTitel(w, ' · '); };
 const WOCHEN = 3;
 
 /** Bauzeitenplan des Projekts: was in den nächsten drei Wochen läuft (ab Montag dieser Woche), je Leistung ein Balken, Strich = heute. */

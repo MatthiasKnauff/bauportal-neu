@@ -29,3 +29,18 @@ test('Vorhandene Ordner wiederfinden: Projektnummer vorn, Groß/klein und Satzze
   const vorlage = ['A000 2. Ausschreibung', 'A000 2. Ausschreibung/A000 Angebote', 'A000 2. Ausschreibung/A000 Leistungsverzeichnisse', 'A000 3. Aufträge -Bauverträge'];
   assert.equal(f('A477 2. Ausschreibung/Leistungsverzeichnisse/LV/Fotos', vorlage, 'A477'), 'A000 2. Ausschreibung/A000 Leistungsverzeichnisse/LV/Fotos');
 });
+
+test('Schalter „Projektnummer verwenden“: aus (Vorgabe) heißt ein Projekt nur nach seinem Namen, Ordner ohne Nummer vorn', async () => {
+  const { projektTitel, projektNummer, projektnummerVerwenden, mitProjektnummer } = await import('../src/kern/werttext');
+  const { ordnerEinsetzen } = await import('../src/kern/ablageordner');
+  const p = { nummer: 'A477', name: 'Merziger Aue 1' };
+  assert.equal(mitProjektnummer(), false, 'Vorgabe: aus');
+  assert.equal(projektTitel(p), 'Merziger Aue 1'); assert.equal(projektTitel({ nummer: 'A477', name: '' }), 'A477', 'ohne Namen bleibt die Nummer');
+  assert.equal(projektNummer(p), '');
+  assert.equal(ordnerEinsetzen('{projekt} 2. Ausschreibung/Leistungsverzeichnisse/LV {gewerk}/Fotos', { projekt: 'A477', gewerk: 'Fenster' }), '2. Ausschreibung/Leistungsverzeichnisse/LV Fenster/Fotos');
+  projektnummerVerwenden(true);
+  try {
+    assert.equal(projektTitel(p), 'A477 Merziger Aue 1'); assert.equal(projektTitel(p, ' · '), 'A477 · Merziger Aue 1'); assert.equal(projektNummer(p), 'A477');
+    assert.equal(ordnerEinsetzen('{projekt} 2. Ausschreibung', { projekt: 'A477' }), 'A477 2. Ausschreibung');
+  } finally { projektnummerVerwenden(false); }
+});

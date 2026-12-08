@@ -1,6 +1,7 @@
 // Leistungskatalog „Aus Projekten …“ (wie bisher): Leistungen aus vorhandenen Bauzeitenplänen als eigene Leistungen in den
 // Katalog übernehmen – je Name und Gewerk einmal, mit Abschnitt (die Gruppe darüber), Gewerk und Dauer. Was der Katalog schon
 // hat (gleicher Name und gleiches Gewerk), steht nicht in der Liste. Angelegt wird alles Angehakte mit einem Rückgängig.
+import { projektTitel } from '../kern/werttext';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage } from '../kern/befehl';
 import { Dialog } from './baukasten/dialog';
@@ -35,7 +36,7 @@ export function ausProjektenVorschlaege() {
         const pr = sicht.projekt?.[String(v.werte.projekt)]?.werte;
         const x = m.get(k) ?? { name: String(v.werte.name).trim(), gewerk: String(v.werte.gewerk ?? ''), abschnitt: g >= 0 ? String(l[g]!.werte.name ?? '') : '', dauer: Number(v.werte.dauer ?? 0), projekte: new Set(), eigen: true };
         if (String(v.werte.kennung ?? '').startsWith('assistent:')) x.eigen = false;
-        x.projekte.add([pr?.nummer, pr?.name].filter(Boolean).join(' '));
+        x.projekte.add(projektTitel(pr));
         m.set(k, x);
       });
     }

@@ -1,6 +1,7 @@
 // App Wärmeschutz in der Oberfläche (wie bisher der Bauteilnachweis): Abfolge Grundlagen → Bauteile → Prüfung → Nachweis. Die Bauteile
 // zeigen auf Aufbauten des Gebäudemodells – deren Schichten (Baustoff aus dem Katalog) stehen in der Karte des Bauteils, gerechnet wird
 // beim Tippen (module/waermeschutz: physik.ts, regeln.ts, nachweis.ts). Der Nachweis (Grundlagen) entsteht beim ersten Eintragen.
+import { projektTitel as projektTitelVon } from '../kern/werttext';
 import { For, Show, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Wert, Werte } from '../kern/modell';
@@ -211,7 +212,7 @@ function inDenKatalog(b: Zeile, a: Zeile) {
     `„${String(a.werte.name ?? '')}“ in den Bauteilkatalog übernommen`);
   karteOeffnen({ objekt: 'ws_katalog', id, titel: 'Bauteilkatalog des Büros' });
 }
-const projektTitel = (id: string) => [sicht.projekt?.[id]?.werte.nummer, sicht.projekt?.[id]?.werte.name].filter(Boolean).join(' · ');
+const projektTitel = (id: string) => projektTitelVon(sicht.projekt?.[id]?.werte, ' · ');
 /** Karte eines Katalog-Aufbaus: die Schichten (wie im Plan) zum Nachsehen. */
 function KatalogSchichten(p: { k: Zeile }) {
   const stoffName = (id: unknown) => String(sicht.baustoff?.[String(id ?? '')]?.werte.name ?? '');

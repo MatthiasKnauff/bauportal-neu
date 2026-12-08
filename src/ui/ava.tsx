@@ -47,7 +47,7 @@ import type { Anhang } from '../module/verwaltung/versand';
 import { datumText, heuteIso as heute, heuteIso } from '../kern/datum';
 import { neuerSchluessel } from '../module/projekte/freigabe';
 import { partnerLink } from './freigaben';
-import { geld as eur, nummerUndName } from '../kern/werttext';
+import { geld as eur, nummerUndName, projektTitel } from '../kern/werttext';
 import { mitProjektordner, OHNE_ORDNER, projektId } from './projekt';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { LvFehlt } from './lvbearbeiten';
@@ -790,7 +790,7 @@ export function Nachverfolgen(_p: Mitte): JSX.Element {
   const passt = (x: ReturnType<typeof lvs>[number]) => {
     const q = such().trim().toLowerCase();
     return (nvStand() === 'alle' || x.stand === nvStand()) && (!nurFaellig() || x.b.some((a) => nachfassenFaellig(a, heute())))
-      && (!q || [x.projekt?.nummer, x.projekt?.name, x.l.werte.nummer, x.l.werte.name, sicht.gewerk?.[String(x.l.werte.gewerk ?? '')]?.werte.name, ...x.b.map((a) => name(a.werte.bieter))].join(' ').toLowerCase().includes(q));
+      && (!q || [projektTitel(x.projekt), x.l.werte.nummer, x.l.werte.name, sicht.gewerk?.[String(x.l.werte.gewerk ?? '')]?.werte.name, ...x.b.map((a) => name(a.werte.bieter))].join(' ').toLowerCase().includes(q));
   };
   const lauf = () => lvs().filter((x) => x.stand !== 'erledigt');
   const k = createMemo(() => ({ anrufe: lauf().reduce((s, x) => s + x.b.filter((a) => nachfassenFaellig(a, heute())).length, 0), bald: lauf().filter((x) => x.ab && tage(x.ab) >= 0 && tage(x.ab) <= 3).length,

@@ -17,7 +17,7 @@ import { sicht } from './unterbau/abgleich';
 import { holen, merken } from './unterbau/speicher';
 import { groesse } from './ordnerfenster';
 import { xlsxSchreiben } from '../kern/xlsx';
-import { nummerUndName } from '../kern/werttext';
+import { projektTitel } from '../kern/werttext';
 import { FUND_ARTEN, type Ergebnis, type Fund, type FundArt, type Zeitraum } from '../module/dateien/ablagepruefung';
 
 interface Antwort {
@@ -46,7 +46,7 @@ export function AblageAufraeumen() {
 
   const projekte = createMemo(() => Object.values(sicht.projekt ?? {}).filter((x) => !x.geloescht)
     .sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }))
-    .map((x) => ({ wert: x.id, titel: nummerUndName(x.werte as { nummer?: string; name?: string }) + (x.werte.status === 'archiviert' ? ' (archiviert)' : '') })));
+    .map((x) => ({ wert: x.id, titel: projektTitel(x.werte) + (x.werte.status === 'archiviert' ? ' (archiviert)' : '') })));
   const gewaehlt = () => auswahl().filter((id) => sicht.projekt?.[id] && !sicht.projekt[id]!.geloescht);
   const seitText = () => (zr() === 'frei' ? tag(ab() ? `${ab()}T00:00:00` : '') : ZEITEN.find(([k]) => k === zr())?.[1].replace(/^1 /, 'seit 1 ') ?? '');
   const umfang = () => `${alle() ? 'Alle Projekte' : `${gewaehlt().length} ${gewaehlt().length === 1 ? 'Projekt' : 'Projekte'}`} · geändert ${zr() === 'frei' ? `seit ${seitText()}` : seitText()}`

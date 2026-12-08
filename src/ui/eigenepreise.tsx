@@ -14,7 +14,7 @@ import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { heuteIso as tag } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
-import { euro } from '../kern/werttext';
+import { euro, projektTitel } from '../kern/werttext';
 
 const ART = { auftrag: 'Auftrag', median: 'Median Angebote', hand: 'notiert' } as const;
 const name = (objekt: string, id: string | null, felder: string[]) => { const w = id ? sicht[objekt]?.[id]?.werte : undefined; return w ? felder.map((f) => w[f]).filter(Boolean).join(' ') : ''; };
@@ -56,7 +56,7 @@ export function EigenePreise(p: { zeile: Zeile; katalog?: boolean; ohneHeute?: b
             <tbody><For each={liste()}>{(e) => (
               <tr classList={{ notiert: !!e.id }} onClick={() => e.id && karteOeffnen({ objekt: 'erfahrungspreis', id: e.id, titel: `Eigener Preis · ${code()}` })}>
                 <td>{e.datum ? new Date(e.datum).toLocaleDateString('de-DE') : ''}</td><td>{ART[e.art]}</td>
-                <td>{e.firma ? name('kontakt', e.firma, ['name']) : ''}{e.projekt ? <span class="still-text"> · {name('projekt', e.projekt, ['nummer'])}</span> : ''}</td>
+                <td>{e.firma ? name('kontakt', e.firma, ['name']) : ''}{e.projekt ? <span class="still-text"> · {projektTitel(sicht.projekt?.[e.projekt]?.werte)}</span> : ''}</td>
                 <td class="zahl">{euro(e.ep)}</td></tr>)}</For></tbody>
           </table>
         </Show>

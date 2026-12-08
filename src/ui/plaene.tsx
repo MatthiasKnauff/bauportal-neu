@@ -36,7 +36,7 @@ import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 import { heuteIso, datumText } from '../kern/datum';
 import { Mittetext } from './baukasten/leereseite';
-import { nummerUndName } from '../kern/werttext';
+import { projektTitel } from '../kern/werttext';
 import { meineSignatur } from './versand';
 import { istPlotdienst } from '../module/adressen/plotdienst';
 
@@ -223,7 +223,7 @@ export function PlaeneAnsicht(): JSX.Element {
   // Versand über den Mail-Baustein: Anhänge im Original aus dem Projektordner, Planliste im Text, Eintrag in der Planversandliste im selben Schritt
   const bauvorhaben = () => String(projekt()?.werte.name ?? projekt()?.werte.nummer ?? '');
   const fuellen = (t: string, liste: string) => t.replaceAll('{planliste}', liste).replaceAll('{bauvorhaben}', bauvorhaben())
-    .replaceAll('{projekt}', nummerUndName(projekt()?.werte)).replaceAll('{signatur}', meineSignatur());
+    .replaceAll('{projekt}', projektTitel(projekt()?.werte)).replaceAll('{signatur}', meineSignatur());
   // Ordnerwahl (wie bisher): angehakt = die Planliste liest dort; ab Werk ohne Fotos und Bautagebuch
   const [ordnerWahl, setOrdnerWahl] = createSignal<string[] | null>(null);
   const ordnerOeffnen = () => setOrdnerWahl(ausEigen() ? aus() : planOrdner(daten()?.dateien ?? []).map((o) => o.pfad).filter((o) => ohnePlaene(o, false, [])).filter((o, _i, l) => !l.some((x) => o.startsWith(`${x}/`))));

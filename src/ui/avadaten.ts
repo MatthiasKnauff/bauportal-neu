@@ -12,7 +12,7 @@ import { lvAlsX83, lvAlsX86 } from '../module/ava/gaeb';
 import { herunterladen } from './baukasten/herunterladen';
 import { ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { heuteIso } from '../kern/datum';
-import { nummerUndName } from '../kern/werttext';
+import { projektTitel } from '../kern/werttext';
 
 /** „034 · Malerarbeiten“ eines LV (sonst leer) – einmal hier (Prüfung 07.12.2026). */
 export const lvName = (id: unknown): string => { const l = sicht.lv?.[String(id ?? '')]?.werte; return l ? [l.nummer, l.name].filter(Boolean).join(' · ') : ''; };
@@ -49,14 +49,14 @@ export function gaebX86Ausgeben(lv: Zeile): void {
   const weg = new Set(lebende('nachtrag').filter((n) => n.werte.lv === lv.id && n.werte.stand === 'abgelehnt').map((n) => n.id));
   // die Angaben der beauftragten Firma (Fabrikat, Typ …) stehen im Auftrag (wie bisher geplant: X86 mit den Bietertextergänzungen)
   const auftrag = angeboteVon(lv.id).find((a) => a.werte.beauftragt === true), P = auftrag ? preiseVon([auftrag]) : undefined;
-  const x = lvAlsX86(lv.werte, allePositionenVon(lv.id).filter((q) => !weg.has(String(q.werte.nachtrag ?? ''))), nummerUndName(projekt), epVon(lv.id),
+  const x = lvAlsX86(lv.werte, allePositionenVon(lv.id).filter((q) => !weg.has(String(q.werte.nachtrag ?? ''))), projektTitel(projekt), epVon(lv.id),
     auftrag ? (q) => { const a = P!.get(`${auftrag.id}:${q.id}`)?.werte.angaben; return a == null ? undefined : String(a); } : undefined);
   herunterladen(x.xml, x.name, 'application/xml');
 }
 /** Das LV als GAEB-Datei herunterladen: X83 Angebotsaufforderung (ohne Preise). */
 export function gaebAusgeben(lv: Zeile): void {
   const projekt = sicht.projekt?.[String(lv.werte.projekt)]?.werte;
-  const x = lvAlsX83(lv.werte, allePositionenVon(lv.id), nummerUndName(projekt));
+  const x = lvAlsX83(lv.werte, allePositionenVon(lv.id), projektTitel(projekt));
   herunterladen(x.xml, x.name, 'application/xml');
 }
 

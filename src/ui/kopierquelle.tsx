@@ -18,7 +18,7 @@ import { merken as speichern, holen } from './unterbau/speicher';
 import { Dialog } from './baukasten/dialog';
 import { KatalogBaum, katalogAnzahl, katalogeLaden, katalogNamen, type Katalogzeile } from './katalogbaum';
 import { ausKorb, korb, korbLeeren, korbWerte } from './korb';
-import { geld } from '../kern/werttext';
+import { geld, projektTitel } from '../kern/werttext';
 import { Haken, auswahlAnlegen, auswahlKlick } from './baukasten/auswahl';
 import { PositionKarte } from './positionkarte';
 import { EigenePreise } from './eigenepreise';
@@ -114,11 +114,26 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const uebernehmen = () => { const a = ablage(); if (!a.length) return; const ids = [...gewaehlt()]; setLvAblage(a); setGewaehlt(new Set<string>()); nachKorb(ids); };
   // wie bisher: oben die Kataloge mit ihrer Zahl an Positionen, darunter die Projekte
   const quellen = () => [...katalogNamen().map((k) => ({ wert: BAUM + k, titel: k, gruppe: 'Kataloge', anzahl: katalogAnzahl(k) })), { wert: KORB, titel: 'Katalog-Korb', gruppe: 'Kataloge', anzahl: korb().length },
-    ...projekte().map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' · ') + (x.id === p.ziel.werte.projekt ? ' (dieses Projekt)' : ''), gruppe: 'Projekte' }))];
+    ...projekte().map((x) => ({ wert: x.id, titel: projektTitel(x.werte, ' · ') + (x.id === p.ziel.werte.projekt ? ' (dieses Projekt)' : ''), gruppe: 'Projekte' }))];
+  // Katalog als Baum (Entwurf 08.12.2026): Quelle und Gewerk nebeneinander, Preise und „← Übernehmen“ unter den Filtern – beides reicht die
+  // Kopierquelle dem Katalogbaum; bei den anderen Quellen (LV eines Projekts, Korb) stehen sie wie bisher im Kopf.
+  const baum = () => !!baumName(quelle());
+  const quelleWahl = () => <Auswahlliste titel="Quelle" vorsatz="Quelle:" optionen={quellen()} wert={quelle()} onWert={(w) => { setQuelle(w); setGewaehlt(new Set<string>()); merken({ quelle: w }); }} />
+  const optionen = () => (
+        <div class="kq-optionen">
+          <Show when={!katalog()}><label><input type="checkbox" checked={mengen()} onChange={(e) => { setMengen(e.currentTarget.checked); merken({ mengen: e.currentTarget.checked }); }} /> Mengen</label></Show>
+          <Show when={katalog()} fallback={<label title="Preise der Quelle als Schätzpreis"><input type="checkbox" checked={preise()} onChange={(e) => { setPreise(e.currentTarget.checked); merken({ preise: e.currentTarget.checked }); }} /> Preise als Schätzung</label>}>
+            <Auswahlliste titel="Welcher Preis als Schätzpreis ins LV geht – auf heute und die Region umgerechnet; ohne Spanne oder eigene Preise gilt der mittlere" vorsatz="Preise:"
+              optionen={(Object.keys(PREISART) as Preisart[]).map((k) => ({ wert: k, titel: PREISART[k] }))} wert={preisart()} onWert={(w) => { setPreisart(w as Preisart); merken({ preisart: w as Preisart }); }} />
+          </Show>
+          <span class="still-text klein-text kq-hinweis" title={HINWEIS}>{anzahl() ? `${anzahl()} ${anzahl() === 1 ? 'Position' : 'Positionen'} gewählt` : baum() ? '' : HINWEIS}</span>
+          <button type="button" class="knopf klein haupt" disabled={!anzahl() && !ablage().length} title="Unter der markierten Zeile des LV einfügen (ohne Markierung ans Ende der Ebene)" onClick={uebernehmen}>← Übernehmen</button>
+        </div>
+  );
   return (
     <div class="kopierquelle lv-quelle" ref={wurzel}>
       <div class="kq-kopf">
-        <Auswahlliste titel="Quelle" vorsatz="Quelle:" optionen={quellen()} wert={quelle()} onWert={(w) => { setQuelle(w); setGewaehlt(new Set<string>()); merken({ quelle: w }); }} />
+        <Show when={!baum()}>{quelleWahl()}</Show>
         <Show when={!katalog()}>
           <Auswahlliste titel="LV der Quelle" vorsatz="LV:" platzhalter="kein LV" optionen={lvs().map((l) => ({ wert: l.id, titel: [l.werte.nummer, l.werte.name].filter(Boolean).join(' · ') }))} wert={lvId()}
             onWert={(w) => { setLvWahl(w); setGewaehlt(new Set<string>()); merken({ lv: w }); }} />
@@ -126,15 +141,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
         <Show when={quelle() === KORB}>
           <input type="search" class="kq-suche" placeholder="Im Korb suchen" aria-label="Katalog-Korb durchsuchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} />
         </Show>
-        <div class="kq-optionen">
-          <Show when={!katalog()}><label><input type="checkbox" checked={mengen()} onChange={(e) => { setMengen(e.currentTarget.checked); merken({ mengen: e.currentTarget.checked }); }} /> Mengen</label></Show>
-          <Show when={katalog()} fallback={<label title="Preise der Quelle als Schätzpreis"><input type="checkbox" checked={preise()} onChange={(e) => { setPreise(e.currentTarget.checked); merken({ preise: e.currentTarget.checked }); }} /> Preise als Schätzung</label>}>
-            <Auswahlliste titel="Welcher Preis als Schätzpreis ins LV geht – auf heute und die Region umgerechnet; ohne Spanne oder eigene Preise gilt der mittlere" vorsatz="Preise:"
-              optionen={(Object.keys(PREISART) as Preisart[]).map((k) => ({ wert: k, titel: PREISART[k] }))} wert={preisart()} onWert={(w) => { setPreisart(w as Preisart); merken({ preisart: w as Preisart }); }} />
-          </Show>
-          <span class="still-text klein-text kq-hinweis" title={HINWEIS}>{anzahl() ? `${anzahl()} ${anzahl() === 1 ? 'Position' : 'Positionen'} gewählt` : HINWEIS}</span>
-          <button type="button" class="knopf klein haupt" disabled={!anzahl() && !ablage().length} title="Unter der markierten Zeile des LV einfügen (ohne Markierung ans Ende der Ebene)" onClick={uebernehmen}>← Übernehmen</button>
-        </div>
+        <Show when={!baum()}>{optionen()}</Show>
       </div>
       <Show when={!katalog() && zeilen().some((z) => z.titel)}><div class="kq-alle"><Ebenen knoten={klappknoten()} zu={zu()} onZu={setZu} was="Gliederungspunkte" /></div></Show>
       <div class="kq-liste" role="list" aria-label="Zeilen der Kopierquelle">
@@ -158,7 +165,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
                 <span class="kq-oz">{String(t.werte.code ?? '')}</span><span class="kq-text" title={String(t.werte.grundtext ?? '')}>{String(t.werte.kurz ?? '')}</span>
                 <span class="kq-menge">{String(t.werte.einheit ?? '')}</span><span class="kq-ep">{geld(katalogEp(t.werte))}</span></div>}</For>
             </Show>}>
-            {(k) => <KatalogBaum katalog={k} auswahl={auswahl} reihe={reihe} klick={klick} onDoppel={doppel} onGeladen={(z) => z.forEach((x) => geladen.set(x.id, x))} preis={katalogEp} ziehen={ziehen} />}
+            {(k) => <KatalogBaum katalog={k} auswahl={auswahl} reihe={reihe} klick={klick} onDoppel={doppel} onGeladen={(z) => z.forEach((x) => geladen.set(x.id, x))} preis={katalogEp} ziehen={ziehen} vorn={quelleWahl()} aktionen={optionen()} />}
           </Show>
         </Show>
       </div>

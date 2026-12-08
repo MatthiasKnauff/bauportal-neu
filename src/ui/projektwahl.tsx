@@ -2,6 +2,7 @@
 // am Rechner rechts die Vorschau (Karte, Angaben, Bearbeiten). Tastatur: ↑↓ wählen, Enter öffnen, F2 bearbeiten.
 // Bearbeiten öffnet die Projektkarte im Schwebefenster. Ordner auf dem Dateiserver, zu denen es noch kein Projekt gibt,
 // lassen sich beim Suchen direkt als Projekt anlegen. Favoriten und Zuletzt merkt sich der Server je Benutzer (projekt_merker).
+import { projektNummer, projektTitel } from '../kern/werttext';
 import { projektordnerFragen } from './projektordner';
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
@@ -16,7 +17,7 @@ import { Mittetext } from './baukasten/leereseite';
 
 type Filter = 'meine' | 'alle' | 'archiv';
 const adresse = (p: Zeile) => [p.werte.strasse, [p.werte.plz, p.werte.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-const titel = (p: Zeile) => [p.werte.nummer, p.werte.name].filter(Boolean).join(' · ');
+const titel = (p: Zeile) => projektTitel(p.werte, ' · ');
 const natur = (a: Zeile, b: Zeile) => titel(a).localeCompare(titel(b), 'de', { numeric: true });
 
 /** Merker (Favorit, zuletzt) des angemeldeten Benutzers zu einem Projekt. */
@@ -146,7 +147,7 @@ function WahlFenster(p: { unter?: HTMLElement; kartenZusatz: (z: Zeile) => JSX.E
                   onClick={() => waehlen(x)} onMouseMove={() => { if (!bearbeiten()) setSel(reihe().indexOf(x)); }}>
                   <button type="button" class="pw-stern" classList={{ an: fav(x.id) }} aria-label={fav(x.id) ? 'Favorit entfernen' : 'Als Favorit oben anheften'}
                     onClick={(e) => { e.stopPropagation(); merken(x.id, { favorit: !fav(x.id) }); }}>{fav(x.id) ? '★' : '☆'}</button>
-                  <Show when={x.werte.nummer}><b>{String(x.werte.nummer)}</b></Show>
+                  <Show when={projektNummer(x.werte)}><b>{projektNummer(x.werte)}</b></Show>
                   <span class="pw-name">{String(x.werte.name ?? '')}<Show when={x.werte.ort}><small> · {String(x.werte.ort)}</small></Show>
                     <Show when={filter() !== 'meine' && !mein(x.id)}><small title="Projekt anderer Bauleiter:innen"> 👥</small></Show></span>
                   <Show when={!handy()}><button type="button" class="knopf still klein" aria-label="Bearbeiten" title="Bearbeiten (F2)" onClick={(e) => { e.stopPropagation(); setBearbeiten(x.id); }}>✎</button></Show>

@@ -1,5 +1,6 @@
 // Druckdialog des Bauzeitenplans: Format, Ausrichtung, Maßstab, Zeitraum, Spalten und was mitgedruckt wird – mit
 // Vorschau aus derselben Funktion, die auf dem Server das PDF baut. Die Einstellungen merkt sich das Gerät.
+import { projektTitel } from '../kern/werttext';
 import { Datumsfeld } from './baukasten/datum';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { For, Show, createMemo, createSignal, onCleanup } from 'solid-js';
@@ -25,7 +26,7 @@ export function PlanDrucken(p: { plan: Plan; projekt: string; version: string; o
   const test = () => zustand()!.umgebung === 'test';
   const projekt = () => sicht.projekt?.[p.projekt]?.werte ?? {};
   const daten = () => ({
-    titel: `Bauzeitenplan ${[projekt().nummer, projekt().name].filter(Boolean).join(' · ')}`, unter: `Version „${sicht.version?.[p.version]?.werte.name ?? ''}“`,
+    titel: `Bauzeitenplan ${projektTitel(projekt(), ' · ')}`, unter: `Version „${sicht.version?.[p.version]?.werte.name ?? ''}“`,
     buero: String(sicht.buero?.[BUERO_ID]?.werte.name ?? ''), zeilen: p.plan.zeilen, links: p.plan.links, kal: p.plan.kal, ende: p.plan.erg.endeDatum, heute: heuteIso(),
   });
   const mit = () => ({ ...o(), markiert: p.markiert ?? [] });   // die Markierung gilt nur für diesen Druck, gemerkt wird nur der Haken
@@ -44,7 +45,7 @@ export function PlanDrucken(p: { plan: Plan; projekt: string; version: string; o
   };
   // Senden wie bisher: der eine Mail-Dialog, Anhang ist der Plan mit diesen Einstellungen (entsteht beim Versand aus dem dann aktuellen Stand)
   const senden = () => { const v = String(sicht.version?.[p.version]?.werte.name ?? '');
-    mailSchreiben({ ids: [], projekt: p.projekt, titel: 'Bauzeitenplan senden', betreff: `Bauzeitenplan ${[projekt().nummer, projekt().name].filter(Boolean).join(' · ')}`,
+    mailSchreiben({ ids: [], projekt: p.projekt, titel: 'Bauzeitenplan senden', betreff: `Bauzeitenplan ${projektTitel(projekt(), ' · ')}`,
       anhaenge: [{ titel: `Bauzeitenplan „${v}“.pdf`, anhang: { art: 'bauzeitenplan', version: p.version, optionen: JSON.stringify(mit()) } }] }); p.onZu(); };
   const haken = (k: keyof Druckoptionen, titel: string) => <label class="druck-haken"><input type="checkbox" checked={o()[k] as boolean} onChange={(e) => setze(k, e.currentTarget.checked as never)} /> {titel}</label>;
   const zahl = (k: keyof Druckoptionen, titel: string, min: number, max: number, schritt = 1) => (

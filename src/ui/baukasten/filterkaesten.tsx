@@ -44,9 +44,8 @@ export function Filterkaesten(p: { bedingung: Bedingung; arten: FilterArt[]; onA
             <button type="button" class="filter-op filter-zwischen" title="Verknüpfung der Filter – Klick: UND ↔ ODER" onClick={() => p.onAendern(zwischenWechseln(p.bedingung, i() - 1))}>{wort(p.bedingung.zwischen[i() - 1] ?? 'und')}</button>
           </Show>
           <div class="filterkasten" style={{ '--f': farbe(p.arten, g.art) }}>
-            <div class="filterkasten-kopf"><span>{art(g.art)?.titel ?? g.art}</span>
-              <button type="button" class="filter-x" title={`Filter „${art(g.art)?.titel ?? g.art}“ entfernen`} aria-label={`Filter ${art(g.art)?.titel ?? g.art} entfernen`} onClick={() => p.onAendern(gruppeWeg(p.bedingung, i()))}>✕</button>
-            </div>
+            {/* kompakt (08.12.2026): Feld, Werte und ✕ in einer Zeile – die Kästen stehen nebeneinander und brechen bei Bedarf um */}
+            <span class="filterkasten-kopf">{art(g.art)?.titel ?? g.art}</span>
             <div class="filterkasten-werte">
               <For each={g.werte}>{(v, k) => (<>
                 <Show when={k() > 0}><button type="button" class="filter-op" title="Verknüpfung innerhalb – Klick: ODER ↔ UND" onClick={() => p.onAendern(opWechseln(p.bedingung, i()))}>{wort(g.op)}</button></Show>
@@ -58,6 +57,7 @@ export function Filterkaesten(p: { bedingung: Bedingung; arten: FilterArt[]; onA
                 </span>
               </>)}</For>
             </div>
+            <button type="button" class="filter-x" title={`Filter „${art(g.art)?.titel ?? g.art}“ entfernen`} aria-label={`Filter ${art(g.art)?.titel ?? g.art} entfernen`} onClick={() => p.onAendern(gruppeWeg(p.bedingung, i()))}>✕</button>
           </div>
         </>)}</For>
         <p class="filtersatz">{satz(p.bedingung, (k) => art(k)?.titel ?? k, titel)}</p>

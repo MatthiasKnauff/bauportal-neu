@@ -3,6 +3,7 @@
 // Stufe 2 (06.12.2026): jede neue Sicherung von selbst außer Haus ablegen – Ziel, Kennwort und Stand in der Karte „Außer Haus“;
 // Dazu auf OneDrive (06.12.2026): verschlüsselt in den OneDrive eines Kontos des Büros (Karte „Auf OneDrive“).
 // Zurückspielen wie bisher aus der Verwaltung, auch eine Sicherung von außer Haus (Rückfrage, vorher entsteht eine Sicherung „vor“).
+import { projektTitel } from '../kern/werttext';
 import { For, Show, createResource, createSignal, onCleanup } from 'solid-js';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
@@ -202,7 +203,7 @@ function Projektpaket() {
   const [stand, { refetch }] = createResource(wahl, (id) => ruf<{ paket: { zeit: string; von: string } | null; aktuell: boolean }>(`/api/projektpaket/${id}/stand`));
   const [frage, setFrage] = createSignal(false), [laeuft, setLaeuft] = createSignal(false);
   const projekt = () => (wahl() ? sicht.projekt?.[wahl()!] : undefined);
-  const titel = () => [projekt()?.werte.nummer, projekt()?.werte.name].filter(Boolean).join(' ');
+  const titel = () => projektTitel(projekt()?.werte);
   let datei!: HTMLInputElement;
   const herunterladen = () => { const a = document.createElement('a'); a.href = `/api/projektpaket/${wahl()}`; a.download = ''; a.click(); setTimeout(() => void refetch(), 1500); };
   const loeschen = async () => {
@@ -215,7 +216,7 @@ function Projektpaket() {
       const r = await fetch('/api/projektpaket/einspielen', { method: 'POST', headers: { 'content-type': 'application/gzip' }, body: f, credentials: 'same-origin' });
       const d = await r.json() as { eintraege?: number; projekt?: { nummer: string; name: string }; fehler?: string };
       if (!r.ok) throw new Error(d.fehler ?? 'Das Paket ließ sich nicht einspielen');
-      hinweis(`„${[d.projekt?.nummer, d.projekt?.name].filter(Boolean).join(' ')}“ eingespielt (${d.eintraege} Einträge).`);
+      hinweis(`„${projektTitel(d.projekt)}“ eingespielt (${d.eintraege} Einträge).`);
     } catch (e) { fehlerMelden(e); }
   };
   return (
@@ -223,7 +224,7 @@ function Projektpaket() {
       <p class="still-text">Ein Projekt als Paket sichern (alle Einträge und sein Protokoll), danach aus der Datenbank endgültig löschen und später wieder einspielen.
         Die Dateien im Projektordner bleiben, wo sie sind.</p>
       <div class="reihe">
-        <Auswahlliste titel="Projekt" platzhalter="Projekt wählen" optionen={projekte().map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' ') }))} wert={wahl()} onWert={setWahl} />
+        <Auswahlliste titel="Projekt" platzhalter="Projekt wählen" optionen={projekte().map((x) => ({ wert: x.id, titel: projektTitel(x.werte) }))} wert={wahl()} onWert={setWahl} />
         <button type="button" class="knopf" disabled={!wahl()} onClick={herunterladen}>Paket herunterladen</button>
         <button type="button" class="knopf gefahr" disabled={!wahl() || !stand()?.aktuell} title={stand()?.aktuell ? 'Endgültig aus der Datenbank löschen' : 'Erst das Paket herunterladen'} onClick={() => setFrage(true)}>Endgültig löschen …</button>
         <button type="button" class="knopf" onClick={() => datei.click()}>Paket einspielen …</button>

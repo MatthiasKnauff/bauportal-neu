@@ -5,6 +5,7 @@
 // Ein Klick auf den Ordner öffnet ihn darunter (Baustein Schwebefenster) – beim Einrichten mit Namen, ✕ heraus, „Ordner auflösen“.
 // Gespeichert wird in der eigenen Darstellung (design_wahl, start_pc / start_handy) – als Befehl, also mit Rückgängig.
 // Die Rechnung steckt in module/verwaltung/startraster.ts.
+import { projektTitel } from '../kern/werttext';
 import type { Zeile } from '../kern/befehl';
 import { For, Show, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import { SPALTEN, STUFE_TITEL, artVon, aufDemRaster, einreihen, inOrdner, ordnerVorschlag, groesse, layout, naechsteStufe, nurAuf, projektFest, rasterLesen, sichtbar, stufeVon, verschieben, zumSpeichern,
@@ -178,7 +179,7 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
   const oeffnen = (s: Stueck) => { if (!einrichten()) p.onApp(s.app, s.ansicht); };
   /** „▾“ am Projekt-Widget (wie bisher): „aktuell: …“ folgt der Projektwahl oben, sonst ein festes Projekt – erst die eigenen, dann die anderen. */
   const ProjektDesWidgets = (q: { id: string; titel: string }) => {
-    const titel = (y: { werte: Record<string, unknown> }) => [y.werte.nummer, y.werte.name].filter(Boolean).join(' · ');
+    const titel = (y: { werte: Record<string, unknown> }) => projektTitel(y.werte, ' · ');
     const mein = createMemo(() => new Set(lebende('projekt_mitglied').filter((m) => m.werte.benutzer === ich().id).map((m) => String(m.werte.projekt))));
     const alle = createMemo(() => lebende('projekt').filter((y) => y.werte.status !== 'archiviert').sort((a, b) => titel(a).localeCompare(titel(b), 'de', { numeric: true })));
     const opt = (L: Zeile[]) => L.map((y) => ({ wert: y.id, titel: titel(y) }));

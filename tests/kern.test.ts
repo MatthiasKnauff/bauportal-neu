@@ -16,7 +16,7 @@ import { SYSTEM, alsBenutzer, schemaAnlegen, verbinden, type Absender, type Db }
 import { Ablehnung, befehlAusfuehren, befehleSeit, schnappschuss } from '../src/server/protokoll';
 import { festeKennung, grundausstattung } from '../src/server/grundausstattung';
 import { anmelden, ersteinrichtung, kennwortSetzen, notfallzugang, pruefwertUebernehmen } from '../src/server/anmeldung';
-import { baueServer } from '../src/server/server';
+import { baueServer as baueServerEcht } from '../src/server/server';
 import { versionKopieren, versionsregelnAnmelden } from '../src/server/versionen';
 import { gebaeudemodellRegelnAnmelden } from '../src/server/gebaeudemodell';
 import { erinnerungsregelnAnmelden } from '../src/server/erinnerung';
@@ -46,6 +46,11 @@ import { gebaeude as gebaeudeModell } from '../src/module/gebaeudemodell/beipack
 import { vorgangAusfuehren } from '../src/server/protokoll';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { projektnummerVerwenden } from '../src/kern/werttext';
+// die Tests hier rechnen mit Projektnummern („A481 Neubau“) – der Schalter des Büros ist dafür an (Vorgabe ist aus: tests/ablageordner.test.ts)
+projektnummerVerwenden(true); process.env.BUERO_PROJEKTNUMMER = '1';
+// der Server liest den Schalter beim Start aus dem Büro (dort: aus) – für die Tests danach wieder an
+const baueServer: typeof baueServerEcht = async (o) => { const app = await baueServerEcht(o); projektnummerVerwenden(true); return app; };
 import path from 'node:path';
 
 const DATEN = mkdtempSync(path.join(tmpdir(), 'bp-daten-'));

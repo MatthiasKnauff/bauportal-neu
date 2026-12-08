@@ -11,7 +11,7 @@ import { ABW, NACHWEIS_KOPF, WIRKUNG, entscheider, konto, nachweisZeilen, teamTa
 import { SYSTEM, darf, type Absender, type Db } from './db';
 import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import { zeitenSummen } from './honorar';
-import { nummerUndName } from '../kern/werttext';
+import { projektTitel } from '../kern/werttext';
 
 interface Antrag { id: string; benutzer: string; von: string; bis: string; art: string; tage: string; notiz: string; vertretung: string; status: string; antwort: string; entschieden_von: string; entschieden: string; rueckzug: boolean; name: string }
 const land = async (db: Db) => String((await db.query('select bundesland from "o_buero" where id = $1', [BUERO_ID])).rows[0]?.bundesland || 'NW');
@@ -68,7 +68,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   // Auswertung (wie bisher, nur wer die Arbeitszeitmodelle pflegt): Stunden je Projekt und Leistungsphase mit Kosten nach Stundensatz
   app.get('/api/zeiten/auswertung', { preHandler: e.nurAngemeldet }, async (req) => {
     if (!(await entscheidet(e.db, req.benutzer!))) throw new Ablehnung('Die Auswertung sieht, wer die Arbeitszeitmodelle pflegt');
-    const namen = new Map((await e.db.query('select id, nummer, name from "o_projekt"')).rows.map((z) => [String(z.id), nummerUndName(z)]));
+    const namen = new Map((await e.db.query('select id, nummer, name from "o_projekt"')).rows.map((z) => [String(z.id), projektTitel(z)]));
     return { projekte: [...(await zeitenSummen(e.db, null))].map(([id, x]) => ({ id, name: namen.get(id) ?? 'Projekt', ...x })).sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true })) };
   });
   // Arbeitszeitnachweis eines Monats für alle (wie bisher, für Lohn/Steuerbüro) – ohne, wer aus der Zeiterfassung raus ist oder in Personal

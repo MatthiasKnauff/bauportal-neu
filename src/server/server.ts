@@ -1,4 +1,6 @@
 // Der Server: ein Programm für Oberfläche, Anmeldung, Befehle und Abgleich.
+import { projektnummerVerwenden } from '../kern/werttext';
+import { regelAnmelden } from './protokoll';
 import { nummerRouten } from './nummer';
 import { projektpaketRouten } from './projektpaket';
 import { OFFICE_PFAD, officeRouten } from './office';
@@ -121,6 +123,9 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   });
   await app.register(cookie);
   const dbKennung = await kennung(db);
+  // Schalter „Projektnummer verwenden“ des Büros (kern/werttext.ts): gilt für alle Texte, die der Server schreibt (Erinnerungen, Mails, Ordner)
+  projektnummerVerwenden((await db.query('select projektnummer from o_buero limit 1')).rows[0]?.projektnummer === true);
+  regelAnmelden('buero', 'projektnummer', { nach: async (_c, b) => { const w = (b as { werte?: Record<string, unknown> }).werte; if (w && 'projektnummer' in w) projektnummerVerwenden(w.projektnummer === true); return []; } });
   versionsregelnAnmelden(register);
   gebaeudemodellRegelnAnmelden();
   waermeschutzRegelnAnmelden();

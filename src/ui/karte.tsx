@@ -3,6 +3,7 @@
 // Höhe, Bodenrichtwert). Dieselben Bausteine wie die Grundstückskarte der Projektdaten (Karte, Ebenenwahl, Werte).
 // Datenschutz (Entscheidung 04.12.2026): gesucht wird nur im Bauportal; eine Kontaktanschrift geht erst hinaus, wenn sie gewählt ist,
 // und dann nur die Anschrift – kein Name.
+import { projektTitel as projektTitelVon } from '../kern/werttext';
 import { For, Show, createEffect, createMemo, createRoot, createSignal, onMount, type JSX } from 'solid-js';
 import { STUFEN } from '../kern/grundstueckskarte';
 import { GrundstueckWerte, Karte, ebenenWahl, karteAlsPdf, type Ansicht, type Marke } from './grundstueckskarte';
@@ -37,7 +38,7 @@ async function baustellenOrten(ids: string[]) {
 }
 
 const baustellen = () => lebende('projekt').filter((x) => t(x.werte.status) !== 'archiviert' && t(x.werte.strasse) && (t(x.werte.plz) || t(x.werte.ort)));
-const projektTitel = (w: Record<string, unknown>) => [t(w.nummer), t(w.name)].filter(Boolean).join(' · ');
+const projektTitel = (w: Record<string, unknown>) => projektTitelVon(w, ' · ');
 type Wahl = { wert: string; wo: Wo; titel: string };
 const [wahl, setWahl] = createSignal<Wahl | null>(null);
 // geteilt von der Karte in der Mitte und den Werten rechts (Wunsch 04.12.2026: Werte und Ebenen in der rechten Seite – angeheftet,
@@ -125,13 +126,13 @@ function KartenApp(p: Mitte) {
     void baustellenOrten(projekte().map((x) => x.id));
   });
   const marken = createMemo((): Marke[] => { stand();
-    const L: Marke[] = projekte().flatMap((x) => { const l = lagen.get(x.id); return l ? [{ id: x.id, ...l, titel: `${[t(x.werte.nummer), t(x.werte.name)].filter(Boolean).join(' · ')}\n${anschrift(x.werte)}`, an: wahl()?.wo.projekt === x.id }] : []; });
+    const L: Marke[] = projekte().flatMap((x) => { const l = lagen.get(x.id); return l ? [{ id: x.id, ...l, titel: `${projektTitel(x.werte)}\n${anschrift(x.werte)}`, an: wahl()?.wo.projekt === x.id }] : []; });
     const z = ziel(); if (z && !wahl()?.wo.projekt) L.push({ id: '', ...z, titel: wahl()?.titel ?? 'Anschrift', an: true });
     return L; });
 
   // Gebäudehöhen: je 100-m-Abschnitt der Mitte einmal geholt (der Server liefert 250 m ringsum)
   createEffect(() => { const m = mitte(); if (m && hoehenAn() && mpp() <= HOEHEN_BIS) hoehenHolen(m.e, m.n); });
-  const optionen = () => projekte().map((x) => ({ wert: `p:${x.id}`, titel: `${[t(x.werte.nummer), t(x.werte.name)].filter(Boolean).join(' · ')} – ${anschrift(x.werte)}` }));
+  const optionen = () => projekte().map((x) => ({ wert: `p:${x.id}`, titel: `${projektTitel(x.werte)} – ${anschrift(x.werte)}` }));
   return (
     <div class="blatt kt">
       <div class="kt-kopf">

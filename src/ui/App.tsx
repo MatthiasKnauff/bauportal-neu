@@ -1,4 +1,6 @@
 // Das Portal: Einrichtung, Anmeldung, Startseite mit den Kacheln und der Rahmen um jedes Modul (Kopfleiste, Reiter, Rückgängig).
+import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+import { projektnummerVerwenden } from '../kern/werttext';
 import { KopfLogo } from './kopflogo';
 import { DateiFrageFenster } from './dateifrage';
 import { MiniListe } from './allesoffen';
@@ -18,7 +20,7 @@ import { Ansehen } from './baukasten/ansehen';
 import { designBeobachten, meineWahl } from './unterbau/design';
 import { ERSATZ, desktopGewaehlt, desktopWaehlen, handy, handyPlus, handyleistePlaetze, setHandystufe } from './unterbau/geraet';
 import { Projektwahl } from './projektwahl';
-import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from 'solid-js';
+import { For, Match, Show, Switch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { MERKER, Netzfehler, Serverfehler, appErlaubt, darf, darfBereich, ich, istAdmin, merkeZustand, modell, ruf, setZustand, wartetLange, zustand, type Zustand } from './unterbau/api';
 import { abgelaufen, geraetLeeren, lage, letzteSchritte, rueckgaengig, rueckgaengigBis, sicht, starte, verlauf, wartendAnzahl, wiederholen } from './unterbau/abgleich';
@@ -75,7 +77,7 @@ import { MailAnAlleFenster } from './versand';
 import { holen, vergessen } from './unterbau/speicher';
 import { ansichtAnzahl } from './ansichtanzahl';
 import { Mittetext } from './baukasten/leereseite';
-import { nummerUndName } from '../kern/werttext';
+import { projektTitel } from '../kern/werttext';
 
 /** Reihenfolge im Apps-Menü wie im bisherigen Bauportal (nach der Startseite) */
 const APPS_REIHE = ['bautagebuch', 'bauzeitenplan', 'adressen', 'baukosten', 'post', 'dateien', 'ava', 'kataloge', 'zeiten', 'bauantrag', 'waermeschutz', 'wiki', 'akquise', 'personal', 'gebaeudemodell', 'honorar', 'verwaltung'];
@@ -350,6 +352,12 @@ function Kartenfenster(p: { objekt: string; id: string }) {
 
 function Portal() {
   const z = () => zustand()!;
+  // Schalter „Projektnummer verwenden“ (Büro): gilt für alles, was gleich gezeichnet wird – ohne ihn ist auch das Feld am Projekt weg.
+  // Wird er umgestellt, lädt die Seite neu (er steckt in zu vielen Texten, um sie einzeln nachzuziehen).
+  const mitNr = () => sicht.buero?.[BUERO_ID]?.werte.projektnummer === true;
+  projektnummerVerwenden(mitNr());
+  { const f = modell('projekt').felder.find((x) => x.name === 'nummer'); if (f) { f.verborgen = !mitNr(); f.inListe = mitNr(); } }
+  createEffect(on(mitNr, () => location.reload(), { defer: true }));
   // App „aus“ für die Rolle (wie bisher): keine Kachel; die Verwaltung bleibt (Mein Konto, Darstellung gehören jeder:m)
   const module = createMemo(() => z().module.filter((m) => appErlaubt(m.id)).map((m) => ({ modul: m, ansichten: m.ansichten.filter(sichtbar) })).filter((m) => m.ansichten.length));
   // '' = Startseite mit den Kacheln. Beim Neuladen bleibt man, wo man war; nach dem Anmelden beginnt man auf der Startseite.
@@ -556,7 +564,7 @@ function Portal() {
       <LiveTeilen />
       <Show when={helfen()}><LiveHelfen onZu={() => { setHelfen(false); setWartende(0); }} /></Show>
       <Show when={melden()}>{(art) => <MeldenFenster art={art()} app={modul()?.modul.name ?? ''} version={z().version}
-        projekt={projektId() && sicht.projekt?.[projektId()!] ? nummerUndName(sicht.projekt[projektId()!]!.werte) : ''}
+        projekt={projektId() && sicht.projekt?.[projektId()!] ? projektTitel(sicht.projekt[projektId()!]!.werte) : ''}
         onZu={() => { setMelden(null); antwortenZaehlen(); }} onGelesen={antwortenZaehlen} />}</Show>
       <Show when={hilfe()}><Hilfe modul={modul()?.modul} ansicht={ansicht()} onZu={() => setHilfe(false)} neu={neuAnzahl()} onWasNeu={() => { setHilfe(false); setWasNeu(true); }} /></Show>
       <Show when={wasNeu()}><WasIstNeu apps={appIds()} onZu={() => setWasNeu(false)} onZeigen={(n, alle) => {

@@ -3,6 +3,8 @@
 // Die Ablage ist immer nur ein Vorschlag (Entscheidung 27.11.2026): Reihenfolge fest in der Verwaltung → im Projekt gemerkte Wahl
 // (je Dokumentart und je Firma/Gewerk) → Vorgabe des Büros → ab Werk. Platzhalter: {projekt} {lv} {firma} {gewerk} {datum}.
 
+import { mitProjektnummer } from './werttext';
+
 /** Eine Rolle im Projektordner – einmal beschrieben, von Dokumentarten und Ausdrucken genannt. */
 export interface Ablagerolle { id: string; titel: string; ordner: string }
 /** Was die Verwaltung zu einer Rolle eingestellt hat: eigener Ordner, auf Wunsch fest (dann wird nicht mehr gefragt). */
@@ -15,7 +17,8 @@ const PLATZ = /\{(projekt|lv|firma|gewerk|datum|art|nr)\}/g;
 
 /** Der Ordner mit eingesetzten Platzhaltern – was fehlt, fällt samt Leerzeichen weg; Zeichen, die Windows nicht mag, werden „-“. */
 export function ordnerEinsetzen(muster: string, p: Platzhalter): string {
-  return muster.replace(PLATZ, (_, k: keyof Platzhalter) => (p[k] ?? '').replace(/[\\/:*?"<>|]+/g, '-'))
+  // {projekt} ist die Projektnummer – ohne den Schalter „Projektnummer verwenden“ bleibt sie leer („2. Ausschreibung“ statt „A477 2. Ausschreibung“)
+  return muster.replace(PLATZ, (_, k: keyof Platzhalter) => (k === 'projekt' && !mitProjektnummer() ? '' : p[k] ?? '').replace(/[\\/:*?"<>|]+/g, '-'))
     .split('/').map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean).join('/');
 }
 

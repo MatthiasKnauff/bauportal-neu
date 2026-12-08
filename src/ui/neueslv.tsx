@@ -1,5 +1,6 @@
 // Neues LV (wie im bisherigen Bauportal: „Womit anfangen?“): leer, aus einer GAEB-Datei, als Kopie eines LV (auch aus anderen
 // Projekten, ohne Preise), aus dem Gebäudemodell oder aus der Kostenermittlung (mit Schätzpreisen). Bezeichnung, Gewerk und Nummer gleich dabei.
+import { projektTitel } from '../kern/werttext';
 import { For, Show, createSignal } from 'solid-js';
 import { kostenWahl } from './baukosten';
 import { lvAbgleichen } from './lvquelle';
@@ -90,7 +91,7 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
         <Show when={weg() === 'aufteilen'}><ModellAufteilen a={auf} projekt={p.projekt} /></Show>
         <Show when={weg() === 'kopie'}>
           <div class="reihe">
-            <Auswahlliste titel="Projekt" wert={quellProjekt()} optionen={projekte().map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' · ') }))} onWert={(w) => { setQuellProjekt(w); setQuelle(lvs()[0]?.id ?? ''); }} />
+            <Auswahlliste titel="Projekt" wert={quellProjekt()} optionen={projekte().map((x) => ({ wert: x.id, titel: projektTitel(x.werte, ' · ') }))} onWert={(w) => { setQuellProjekt(w); setQuelle(lvs()[0]?.id ?? ''); }} />
             <Auswahlliste titel="LV" wert={quelle()} optionen={lvs().map((l) => ({ wert: l.id, titel: lvTitel(l) }))} onWert={setQuelle} />
             <label class="druck-haken"><input type="checkbox" checked={mengen()} onChange={(e) => setMengen(e.currentTarget.checked)} /> Mengen übernehmen</label>
           </div>

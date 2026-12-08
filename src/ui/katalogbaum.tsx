@@ -4,7 +4,7 @@
 // Positionen erst beim Aufklappen. Was angehakt ist, übernimmt die Kopierquelle (Mengen/Preise und „← Übernehmen“ wie bisher dort).
 import { For, Show, createEffect, createMemo, createSignal, on, type JSX } from 'solid-js';
 import type { Werte } from '../kern/modell';
-import { LEER, umschalten, type Bedingung } from '../kern/filterbedingung';
+import { LEER, enthaeltDazu, nichtWechseln, umschalten, werteIn, type Bedingung } from '../kern/filterbedingung';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Klappe } from './baukasten/baum';
 import { Zeichen } from './baukasten/zeichen';
@@ -12,7 +12,7 @@ import { geld } from '../kern/werttext';
 import { holen as gemerkt, merken } from './unterbau/speicher';
 import { hinweis } from './unterbau/meldungen';
 import { Haken, type Auswahl } from './baukasten/auswahl';
-import { Filtersuche, type FilterArt } from './baukasten/filterkaesten';
+import { Filterkaesten, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
 
 export type Katalogzeile = { id: string; werte: Werte };
 type Ast = { pfad: string[]; anzahl: number };
@@ -36,14 +36,14 @@ export const katalogAnzahl = (k: string) => (katalogAeste() ?? []).filter((a) =>
  *  onGeladen: jede geladene Zeile (für „Übernehmen“). */
 export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () => string[]; klick: (e: MouseEvent, id: string) => void; onDoppel: (z: Katalogzeile) => void;
   onGeladen: (z: Katalogzeile[]) => void; /** Preis der Position nach der Wahl der Kopierquelle (null: keiner) */ preis: (w: Werte) => number | null;
-  /** Drag & Drop ins LV (wie die übrigen Quellen) */ ziehen?: (e: PointerEvent, id: string) => void }): JSX.Element {
+  /** Drag & Drop ins LV (wie die übrigen Quellen) */ ziehen?: (e: PointerEvent, id: string) => void;
+  /** vorn: die Wahl der Quelle – sie steht neben dem Gewerk in der ersten Zeile · aktionen: Preise, Zähler und „← Übernehmen“ unter den Filtern (Entwurf 08.12.2026) */
+  vorn?: JSX.Element; aktionen?: JSX.Element }): JSX.Element {
   const merker = `bp.katalogbaum.${p.katalog}`;
   const g = gemerkt<{ auf?: string[]; oft?: Record<string, number>; bau?: string }>(merker, {});
   const [auf, setAuf] = createSignal(new Set(g.auf ?? []));
   const [oft, setOft] = createSignal<Record<string, number>>(g.oft ?? {});
   const [bau, setBau] = createSignal(g.bau ?? '');
-  // wo gesucht wird (wie bisher): überall im Katalog oder nur in einem Gewerk
-  const [wo, setWo] = createSignal('');
   const [suche, setSuche] = createSignal(''), [treffer, setTreffer] = createSignal<Katalogzeile[] | null>(null), [gesamt, setGesamt] = createSignal(0);
   const [inhalt, setInhalt] = createSignal<Record<string, { zeilen: Katalogzeile[]; gesamt: number } | 'laedt'>>({});
   const merke = () => merken(merker, { auf: [...auf()].slice(-40), oft: oft(), bau: bau() });
@@ -54,7 +54,14 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
   // Neubau / Altbau wie bisher: Neubau ohne reine Bestandspositionen, Altbau nur die für den Bestand
   const bedingung = (): Bedingung => (bau() === 'neubau' ? umschalten(umschalten(LEER, 'f:bau', 'Neubau'), 'f:bau', 'Neubau und Altbau')
     : bau() === 'altbau' ? umschalten(umschalten(LEER, 'f:bau', 'Altbau'), 'f:bau', 'Neubau und Altbau') : LEER);
-  const anfrage = (q: Record<string, string>) => { const u = new URLSearchParams(q); if (bau()) u.set('bed', JSON.stringify(bedingung())); return `/api/nachschlagen/${N}?${u}`; };
+  // Filterkästen wie in jeder Liste (08.12.2026): Gewerk (Auswahl oben oder Vorschlag im Suchfeld), Kurztext „enthält …“ (Enter im Suchfeld) –
+  // mit UND / ODER / NICHT. Mit Filtern steht statt des Baums die Trefferliste da.
+  const [bed, setBed] = createSignal<Bedingung>(LEER);
+  const FILTERARTEN: FilterArt[] = [{ key: 'f:gruppe', titel: 'Gewerk', werte: () => [] }, { key: 'f:bereich', titel: 'Bereich', werte: () => [] }, { key: 'f:kurz', titel: 'Kurztext', werte: () => [] }];
+  const mitFiltern = (): Bedingung => { const a = bed(), b = bedingung(); return { gruppen: [...a.gruppen, ...b.gruppen], zwischen: [...a.zwischen, ...(a.gruppen.length && b.gruppen.length ? ['und' as const] : []), ...b.zwischen] }; };
+  const anfrage = (q: Record<string, string>, filter = false) => { const u = new URLSearchParams(q), b = filter ? mitFiltern() : bedingung(); if (b.gruppen.length) u.set('bed', JSON.stringify(b)); return `/api/nachschlagen/${N}?${u}`; };
+  /** Art und Wert eines Gewerks für den Filter: die Gruppe (3. Ebene), sonst der Bereich */
+  const filterVon = (a: Ast): [string, string] => (a.pfad.length > 2 ? ['f:gruppe', a.pfad[a.pfad.length - 1]!] : ['f:bereich', a.pfad[1] ?? '']);
   // erste Seite eines Gewerks aus dem Vorrat (oder einmal holen und merken)
   const ersteSeite = (a: Ast) => { const v = `${bau()}|${schluessel(a.pfad)}`;
     if (!vorrat.has(v)) vorrat.set(v, holen<{ gesamt: number; zeilen: Katalogzeile[] }>(anfrage({ pfad: JSON.stringify(a.pfad), von: '0', anzahl: String(SEITE) })).catch((x: Error) => { vorrat.delete(v); throw x; }));
@@ -79,10 +86,9 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
     void (async () => { for (const a of [...gewerke()].filter((x) => oft()[schluessel(x.pfad)]).sort((x, y) => oft()[schluessel(y.pfad)]! - oft()[schluessel(x.pfad)]!).slice(0, VORLADEN)) await ersteSeite(a).catch(() => undefined); })(); }));
   const suchen = async (t: string) => {
     setSuche(t);
-    if (!t.trim()) { setTreffer(null); return; }
+    if (!t.trim() && !bed().gruppen.length) { setTreffer(null); return; }
     try {
-      const ast = gewerke().find((a) => schluessel(a.pfad) === wo());
-      const r = await holen<{ gesamt: number; zeilen: Katalogzeile[] }>(anfrage({ pfad: JSON.stringify(ast ? ast.pfad : [p.katalog]), suche: t, von: '0', anzahl: String(SEITE) }));
+      const r = await holen<{ gesamt: number; zeilen: Katalogzeile[] }>(anfrage({ pfad: JSON.stringify([p.katalog]), suche: t, von: '0', anzahl: String(SEITE) }, true));
       p.onGeladen(r.zeilen); setTreffer(r.zeilen); setGesamt(r.gesamt);
     } catch { hinweis('Der Katalog ließ sich nicht durchsuchen – keine Verbindung zum Server?', { art: 'fehler' }); }
   };
@@ -92,8 +98,14 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
   const tippen = (t: string) => { setEingabe(t); clearTimeout(warte); warte = setTimeout(() => void suchen(t), t.trim() ? 300 : 0); };
   const gewerkArt = (): FilterArt => ({ key: 'gewerk', titel: 'Gewerke', werte: (k) => [k], wertTitel: (k) => { const a = gewerke().find((x) => schluessel(x.pfad) === k); return a ? titelVon(a) : k; },
     anzahl: (k) => gewerke().find((x) => schluessel(x.pfad) === k)?.anzahl ?? 0 });
+  const filtern = (b: Bedingung) => { setBed(b); clearTimeout(warte); void suchen(eingabe()); };
+  const gewerkFilter = (k: string, nicht = false) => { const a = gewerke().find((x) => schluessel(x.pfad) === k); if (a) { const [art, w] = filterVon(a); filtern(umschalten(bed(), art, w, nicht)); } };
+  const gewerkAn = (k: string) => { const a = gewerke().find((x) => schluessel(x.pfad) === k); return !!a && werteIn(bed(), filterVon(a)[0]).includes(filterVon(a)[1]); };
+  /** Enter im Suchfeld: das Getippte als Kasten „Kurztext enthält …“ festhalten („-Wort“: NICHT) */
+  const festhalten = () => { const roh = eingabe().trim(), nicht = roh.startsWith('-'), t = nicht ? roh.slice(1).trim() : roh; if (!t) return;
+    let b = enthaeltDazu(bed(), 'f:kurz', t); if (nicht) { const i = b.gruppen.findIndex((g) => g.art === 'f:kurz'); b = nichtWechseln(b, i, b.gruppen[i]!.werte.length - 1); }
+    setEingabe(''); filtern(b); };
   let liste!: HTMLDivElement;
-  const hin = (a: Ast) => queueMicrotask(() => liste.querySelector(`[data-ast="${CSS.escape(schluessel(a.pfad))}"]`)?.scrollIntoView({ block: 'start' }));
   const position = (z: Katalogzeile, tiefe: number) => (
     <div role="listitem" class="kb-pos" data-qid={z.id} classList={{ an: p.auswahl.hat(z.id) }} style={{ '--tiefe': tiefe }} onClick={(e) => p.klick(e, z.id)} onDblClick={() => p.onDoppel(z)} onPointerDown={(e) => p.ziehen?.(e, z.id)}>
       <Haken auswahl={p.auswahl} id={z.id} name="Position" reihe={p.reihe} />
@@ -103,30 +115,27 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
     </div>);
   return (
     <div class="katalogbaum">
-      <div class="kb-kopf">
-        <Auswahlliste titel="Gliederung" vorsatz="Gliederung" platzhalter={`${gewerke().length} ${gewerke().length === 1 ? 'Gewerk' : 'Gewerke'} · ${auf().size ? `${[...auf()].filter((k) => gewerke().some((a) => schluessel(a.pfad) === k)).length} aufgeklappt` : 'anhaken klappt auf'}`} wert={null}
+      <div class="kb-kopf kb-zwei">
+        {p.vorn}
+        <Auswahlliste titel="Gewerk – anhaken filtert die Liste (mehrere: eines davon)" vorsatz="Gewerk:" platzhalter={`alle (${gewerke().length})`} wert={null}
           optionen={gewerke().map((a) => ({ wert: schluessel(a.pfad), titel: `${bereiche().length > 1 ? `${a.pfad[1]} › ` : ''}${titelVon(a)}` }))}
-          onWert={(k) => { const a = gewerke().find((x) => schluessel(x.pfad) === k); if (a) { aufklappen(a, true); hin(a); } }}
-          haken={{ titel: 'aufgeklappt', an: (k) => auf().has(k), onHaken: (k, an) => { const a = gewerke().find((x) => schluessel(x.pfad) === k); if (a) aufklappen(a, an); } }} />
+          onWert={(k) => gewerkFilter(k)} haken={{ titel: 'im Filter', an: gewerkAn, onHaken: (k) => gewerkFilter(k) }} />
       </div>
       <div class="kb-kopf">
-        {/* Suchen wie in jeder Liste (Baustein Filtersuche, 08.12.2026 „wie bei den Adressen“): sucht beim Tippen, Vorschläge klappen ein Gewerk auf */}
-        <Filtersuche text={eingabe()} onText={tippen} arten={[gewerkArt()]} ids={() => gewerke().map((a) => schluessel(a.pfad))} onWeiter={() => { clearTimeout(warte); void suchen(eingabe()); }}
-          onNehmen={(_, k) => { const a = gewerke().find((x) => schluessel(x.pfad) === k); if (a) { aufklappen(a, true); hin(a); } }}
-          platzhalter="Suchen und filtern – z. B. Kalksandstein 17,5" name={`${p.katalog} durchsuchen`} />
-        <Auswahlliste titel="Suchen in" wert={wo()} optionen={[{ wert: '', titel: 'überall' }, ...gewerke().map((a) => ({ wert: schluessel(a.pfad), titel: `nur ${titelVon(a)}` }))]}
-          onWert={(w) => { setWo(w); if (suche()) void suchen(suche()); }} />
+        {/* Suchen wie in jeder Liste (Baustein Filtersuche): sucht beim Tippen, Vorschläge sind die Gewerke, Enter hält das Getippte als Filter fest */}
+        <Filtersuche text={eingabe()} onText={tippen} arten={[gewerkArt()]} ids={() => gewerke().map((a) => schluessel(a.pfad))} onWeiter={festhalten}
+          onNehmen={(_, k, nicht) => gewerkFilter(k, nicht)} platzhalter="Suchen und filtern – z. B. Kalksandstein 17,5" name={`${p.katalog} durchsuchen`} />
         <div class="auswahl segment klein" role="radiogroup" aria-label="Neubau oder Altbau">
           <For each={[['', 'Alle'], ['neubau', 'Neubau'], ['altbau', 'Altbau']] as const}>{([w, t]) =>
             <button type="button" role="radio" aria-checked={bau() === w} classList={{ aktiv: bau() === w }} onClick={() => { setBau(w); merke(); }}>{t}</button>}</For>
         </div>
       </div>
-      <Show when={auf().size}>
-        <div class="kb-oft"><button type="button" class="knopf klein still" onClick={() => { setAuf(new Set<string>()); merke(); }}>⊟ Alles einklappen</button></div>
-      </Show>
+      <Filterkaesten bedingung={bed()} arten={FILTERARTEN} onAendern={filtern} />
+      {p.aktionen}
       <div class="kb-liste" role="list" aria-label={`Katalog ${p.katalog}`} ref={liste}>
         {/* Tabellenkopf wie bisher */}
-        <div class="kb-pos kb-spalten" aria-hidden="true" style={{ '--tiefe': treffer() ? 0 : 1 }}><span /><span>OZ</span><span>Kurztext</span><span>EH</span><span class="kb-ep">EP</span></div>
+        <div class="kb-pos kb-spalten" style={{ '--tiefe': treffer() ? 0 : 1 }}><span /><span>OZ</span><span class="kb-kopftext">Kurztext
+          <Show when={!treffer() && auf().size}><span class="ebenen"><button type="button" title="Alle Gewerke zuklappen" onClick={() => { setAuf(new Set<string>()); merke(); }}>1</button></span></Show></span><span>EH</span><span class="kb-ep">EP</span></div>
         <Show when={treffer()} fallback={
           <For each={bereiche()}>{(b) => <>
             <Show when={bereiche().length > 1}><div class="kb-bereich">{b}</div></Show>

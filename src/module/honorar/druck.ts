@@ -8,7 +8,7 @@ import { empfaenger } from '../bauantrag/anschreiben';
 import { ARTEN, MWST, auftragAus, rechne, satzText, ZONEN, type abrechnung } from './rechnen';
 import { BUERO_ID } from '../verwaltung/beipackzettel';
 import { HONORAR_EINSTELLUNG_ID } from './beipackzettel';
-import { nummerUndName, euro } from '../../kern/werttext';
+import { euro, projektTitel } from '../../kern/werttext';
 
 /** Werte einer Version (honorar_version.stand) – die Felder des Auftrags zur Zeit der Version */
 export function versionsStand(w: Werte): Werte { try { const x = JSON.parse(String(w.stand || '{}')) as Werte; return x && typeof x === 'object' ? x : {}; } catch { return {}; } }
@@ -76,7 +76,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
       const p = hole('projekt', 'id', String(e.werte.projekt ?? ''))[0]?.werte ?? {}, ein = hole('honorar_einstellung', 'id', HONORAR_EINSTELLUNG_ID)[0]?.werte ?? {};
       const adr = [p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
       let n = 0; const par = (titel: string) => `§ ${++n}  ${titel}`;
-      const t: DruckTabelle[] = [absaetze(par('Gegenstand des Vertrags'), [`Bauvorhaben: ${nummerUndName(p)}${adr ? ` (${adr})` : ''}`,
+      const t: DruckTabelle[] = [absaetze(par('Gegenstand des Vertrags'), [`Bauvorhaben: ${projektTitel(p)}${adr ? ` (${adr})` : ''}`,
         `Leistung: ${String(e.werte.name ?? '')}${e.werte.auftrag_umfang ? ` – ${String(e.werte.auftrag_umfang)}` : ''}`])];
       if (a.art === 'hoai') {
         t.push(absaetze(par('Leistungen der Architekt:in'), ['Die Architekt:in erbringt für das Objekt die Grundleistungen des Leistungsbilds Gebäude und Innenräume (§ 34 HOAI 2021 mit Anlage 10.1) in folgenden Leistungsphasen:']));

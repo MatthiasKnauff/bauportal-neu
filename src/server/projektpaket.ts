@@ -3,6 +3,7 @@
 // das Protokoll des Projekts. Endgültig gelöscht wird nur, wenn das Paket nach der letzten Änderung am Projekt heruntergeladen wurde.
 // Einspielen legt Einträge und Protokoll mit denselben Kennungen wieder an; die Geräte holen das Projekt dann neu. Die Dateien im
 // Projektordner bleiben bei alldem, wo sie sind.
+import { projektTitel } from '../kern/werttext';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
@@ -37,7 +38,7 @@ export function projektpaketRouten(app: FastifyInstance, e: { db: Db; register: 
     const befehle = (await db.query('select id, zeit, benutzer_id, benutzer_name, objekt, art, objekt_id, werte, ueberschrieben, projekt_id, herkunft, herkunft_felder, fuer_id from kern_befehl where projekt_id = $1 or objekt_id = $1 order by seq', [id])).rows;
     const paket: Paket = { format: FORMAT, version: 1, erstellt: new Date().toISOString(), projekt: { id, nummer: String(p.nummer ?? ''), name: String(p.name ?? '') }, objekte, befehle };
     await db.query('insert into kern_meta values ($1, $2) on conflict (schluessel) do update set wert = excluded.wert', [merker(id), JSON.stringify({ seq, zeit: paket.erstellt, von: req.benutzer!.name })]);
-    const name = `Projekt ${[paket.projekt.nummer, paket.projekt.name].filter(Boolean).join(' ')} ${paket.erstellt.slice(0, 10)}.bauportal`.replace(/[\\/:*?"<>|]+/g, '-');
+    const name = `Projekt ${projektTitel(paket.projekt)} ${paket.erstellt.slice(0, 10)}.bauportal`.replace(/[\\/:*?"<>|]+/g, '-');
     return reply.header('content-type', 'application/gzip').header('cache-control', 'no-store')
       .header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`).send(gzipSync(JSON.stringify(paket)));
   });

@@ -134,7 +134,7 @@ import { holenText, merkenText } from './unterbau/speicher';
 import { langtextMenue } from './textergaenzung';
 import { AblageVerbindung, Angemeldet, AppBautagebuch, AppBauzeitenplan, Darstellung, KontoAnmeldung, MeinKonto, m365Holen } from './verwaltungsseiten';
 import { LeereSeite } from './baukasten/leereseite';
-import { nummerUndName } from '../kern/werttext';
+import { projektNummer, projektTitel } from '../kern/werttext';
 import { PartnerportalStand } from './freigaben';
 
 const rolle = (id: unknown) => sicht.rolle?.[String(id ?? '')]?.werte;
@@ -280,7 +280,7 @@ function AufbauSchichten(p: { aufbau: Zeile }) {
 function VergabenummerVorschlag(p: { lv: Zeile }) {
   const v = () => {
     const pr = sicht.projekt?.[String(p.lv.werte.projekt ?? '')]?.werte;
-    return vergabenummer(String(sicht.buero?.[BUERO_ID]?.werte.vergabenummer_schema ?? ''), { projektnummer: String(pr?.nummer ?? ''), projektname: String(pr?.name ?? ''), lv: String(p.lv.werte.nummer ?? ''),
+    return vergabenummer(String(sicht.buero?.[BUERO_ID]?.werte.vergabenummer_schema ?? ''), { projektnummer: projektNummer(pr), projektname: String(pr?.name ?? ''), lv: String(p.lv.werte.nummer ?? ''),
       gewerk: String(sicht.gewerk?.[String(p.lv.werte.gewerk ?? '')]?.werte.name ?? ''), jahr: new Date().getFullYear() });
   };
   return (
@@ -496,7 +496,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     mitte: (m) => <Berichtsseite {...m} />,
     links: (m) => <BerichtLinks {...m} />,
     // wie im bisherigen Bautagebuch: oben links das Projekt und wie viele Berichte es hat
-    linksTitel: (m) => { const n = m.alle().length, pr = sicht.projekt?.[projektId() ?? '']?.werte; return `${pr ? nummerUndName(pr) + ' · ' : ''}${n} ${n === 1 ? 'Bericht' : 'Berichte'}`; },
+    linksTitel: (m) => { const n = m.alle().length, pr = sicht.projekt?.[projektId() ?? '']?.werte; return `${pr ? projektTitel(pr) + ' · ' : ''}${n} ${n === 1 ? 'Bericht' : 'Berichte'}`; },
     linksZuerst: true,
     details: (z, heftzwecke) => (berichtDetailsDa() || !handy() ? BerichtDetails(z, heftzwecke) : undefined),
   },
@@ -684,7 +684,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
       const rechts = { heftzwecke: heftzwecke(), reiter: () => lvRechtsReiter(() => lv), reiterGewaehlt: lvReiter(), onReiterGewaehlt: setLvReiter, angabenTitel: 'Details' };
       const projekt = sicht.projekt?.[String(lv.werte.projekt)];
       // die Projektzeile: Überblick des Projekts mit „＋ Neues LV“ und „Projektdaten …“
-      if (projektKarte() && projekt) return <Detailkarte modell={modell('projekt')} zeile={projekt} {...rechts} nurFelder={[]} kopfTitel={(x) => nummerUndName(x.werte)} oben={(x) => <ProjektUeberblick projekt={x} />} />;
+      if (projektKarte() && projekt) return <Detailkarte modell={modell('projekt')} zeile={projekt} {...rechts} nurFelder={[]} kopfTitel={(x) => projektTitel(x.werte)} oben={(x) => <ProjektUeberblick projekt={x} />} />;
       const z = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined;
       // eine Position wie bisher: Kopf „OZ Kurztext“, nur Kurztext, Menge, Einheit, EP, Art, Kostengruppe, Langtext – alles Weitere unter „Details bearbeiten …“;
       // ein Gliederungspunkt zeigt nur seinen Überblick
@@ -737,7 +737,7 @@ export const kartenZusatz = (objekt: string) => (z: Zeile): JSX.Element => <>
 const lvRechtsReiter = (lv: () => Zeile | undefined): KartenReiter[] => [
   // wie bisher: Details · Dokument (nur wenn beim LV eins liegt) · Kataloge · Bauteile
   ...(lv() && lvDokumente(lv()!.id).length ? [{ titel: 'Dokument', inhalt: () => <Show when={lv()}>{(l) => <LvDokument lv={l()} />}</Show> }] : []),
-  { titel: 'Kataloge', inhalt: () => <Show when={lv()}>{(l) => <Kopierquelle ziel={l()} />}</Show> },
+  { titel: 'Kataloge', ohneTitel: true, inhalt: () => <Show when={lv()}>{(l) => <Kopierquelle ziel={l()} />}</Show> },
   { titel: 'Bauteile', inhalt: () => <Show when={lv()}>{(l) => <ModellInsLv lv={l()} />}</Show> }];
 /** Felder der Details rechts im LV (wie bisher) */
 const LV_DETAILS_FELDER = ['kurztext', 'menge', 'einheit', 'ep', 'art', 'kostengruppe', 'langtext'];

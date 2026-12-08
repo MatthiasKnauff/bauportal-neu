@@ -9,7 +9,7 @@ import type { Feld, ObjektModell, Wert, Werte } from './modell';
 import { nachOz } from './oz';
 import { skizzenEinsetzen, type Angeheftet, type BildAdresse } from './skizze';
 import { istHinweis, istZuschlag, mengeVon, merktext, nachKennung, zaehltZurSumme, zuschlagAuf } from './lvarten';
-import { geld } from './werttext';
+import { geld, mitProjektnummer } from './werttext';
 import { htmlText as sicher } from './xml';
 import { KARTE_CSS, karteHtml, kartenMass, angabenAn, legendeWo, type KartenDruck } from './kartendruck';
 
@@ -378,7 +378,8 @@ export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte
     if (ref) { const id = werte[ref.name], zm = d.modell(ref.ziel!), zf = zm?.felder.find((x) => x.name === feldname), zw = id ? d.zielwerte?.(ref.ziel!, String(id)) : undefined;
       return zf && zw && zw[feldname] != null && zw[feldname] !== '' ? feldtext(zf, zw[feldname], d.verweis) : ''; }
     if (ebene === 'eigen') return einsetzen(d.variablen?.[feldname] ?? '', m, { ...d, variablen: {} }, werte, false, zeilen);   // eine Ebene tief – keine Schleifen
-    const mm = ebene === 'projekt' ? d.modell('projekt') : m, ww = ebene === 'projekt' ? d.projektwerte ?? {} : werte;
+    // {projekt.nummer}: ohne den Schalter „Projektnummer verwenden“ leer – die Köpfe „{projekt.nummer} {projekt.name}“ zeigen dann nur den Namen
+    const mm = ebene === 'projekt' ? d.modell('projekt') : m, ww = ebene === 'projekt' ? (mitProjektnummer() ? d.projektwerte ?? {} : { ...d.projektwerte, nummer: null }) : werte;
     const f = mm?.felder.find((x) => x.name === feldname);
     if (!f) return '';
     if (form === 'wochentag') { const t = String(ww[feldname] ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? WOCHENTAGE[new Date(`${t.slice(0, 10)}T12:00:00Z`).getUTCDay()]! : ''; }

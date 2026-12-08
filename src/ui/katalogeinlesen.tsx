@@ -1,5 +1,6 @@
 // Kataloge → Einlesen (wie bisher „Import“): GAEB-Datei (X81–X86), sirAdos-Katalogdatei (*.ava) oder ein LV der
 // Ausschreibung als Katalog des Büros. Gelesen wird am Server (server/baudatenimport.ts); gleicher Name ersetzt den Katalog.
+import { projektNummer } from '../kern/werttext';
 import { Show, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { Dialog } from './baukasten/dialog';
@@ -27,7 +28,7 @@ function Einlesen(p: { katalog?: Zeile }) {
   const [stand, setStand] = createSignal('');
   const [lizenz, setLizenz] = createSignal(String(p.katalog?.werte.lizenz ?? ''));
   const [laeuft, setLaeuft] = createSignal(false);
-  const lvs = () => lebende('lv').filter((l) => !l.werte.ohne_lv).map((l) => ({ wert: l.id, titel: [sicht.projekt?.[String(l.werte.projekt)]?.werte.nummer, l.werte.nummer, l.werte.name].filter(Boolean).join(' · ') }));
+  const lvs = () => lebende('lv').filter((l) => !l.werte.ohne_lv).map((l) => ({ wert: l.id, titel: [projektNummer(sicht.projekt?.[String(l.werte.projekt)]?.werte), l.werte.nummer, l.werte.name].filter(Boolean).join(' · ') }));
   const waehlen = () => dateiWaehlen(art() === 'ava' ? '.ava,.mdb' : '.x81,.x82,.x83,.x84,.x85,.x86,.xml,.p81,.p82,.p83,.p84,.p85,.p86', (f) => { setDatei(f); if (!name()) setName(f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').slice(0, 80)); });
   const bereit = () => !!name().trim() && (art() === 'lv' ? !!lv() : !!datei()) && !laeuft();
   const einlesen = async () => {

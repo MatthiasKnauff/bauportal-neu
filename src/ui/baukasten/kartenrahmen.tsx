@@ -4,7 +4,7 @@
 // ein Kreuz nur, wo die Karte frei schwebt (ohne Heftzwecke).
 import { For, Show, type JSX } from 'solid-js';
 
-export interface KartenReiter { titel: string; inhalt: () => JSX.Element }
+export interface KartenReiter { titel: string; inhalt: () => JSX.Element ; /** Stellschraube: dieser Reiter steht für sich (z. B. „Kataloge“ im LV) – solange er gewählt ist, entfallen Titel und Blätterzeile der Karte */ ohneTitel?: boolean }
 
 /** Die rechte Seite allein im eigenen Browserfenster (?details=<Ansicht>&reiter=<Reiter>): der Rahmen zeigt dort nur seine Details. */
 const ADRESSE = new URLSearchParams(location.search);
@@ -50,7 +50,8 @@ export function Kartenrahmen(p: {
 }): JSX.Element {
   const reiter = () => p.reiter ?? [];
   const wahl = () => Math.min(p.reiterWahl ?? 0, Math.max(0, reiter().length - 1));
-  const kopf = () => !p.ohneKopf && p.titel !== undefined;
+  const eigen = () => !!reiter()[wahl()]?.ohneTitel;
+  const kopf = () => !p.ohneKopf && p.titel !== undefined && !eigen();
   return (
     <aside class={`karte ${p.klasse ?? ''}`} classList={{ 'ohne-rahmen': !!p.ohneRahmen }} aria-label={p.label} ref={p.ref} tabindex={p.onKeyDown ? -1 : undefined} onKeyDown={p.onKeyDown}>
       <Show when={kopf()}>
@@ -62,7 +63,7 @@ export function Kartenrahmen(p: {
           <Show when={p.onZu && !p.heftzwecke}><button class="knopf still nur-breit" aria-label="Karte schließen" title="Schließen (Esc)" onClick={p.onZu}>{p.schliessenZeichen ?? '×'}</button></Show>
         </div>
       </Show>
-      {p.unterKopf}
+      <Show when={!eigen()}>{p.unterKopf}</Show>
       <Show when={reiter().length}>
         <div class="karte-reiter" role="tablist" aria-label={`${p.label} – Reiter`}>
           <For each={reiter()}>{(r, i) => <button type="button" role="tab" aria-selected={wahl() === i()} onClick={() => p.onReiterWahl?.(i())}>{r.titel}</button>}</For>

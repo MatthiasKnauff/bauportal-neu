@@ -20,7 +20,7 @@ import { rundmailFuerVersand } from './rundmail';
 import { abschaltTeile } from './abmelden';
 import { pushAn, pushSenden } from './webpush';
 import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
-import { nummerUndName } from '../kern/werttext';
+import { projektTitel } from '../kern/werttext';
 import { mailHtml } from '../kern/signatur';
 
 
@@ -92,7 +92,7 @@ export async function anhaengeBauen(db: Db, register: Modulregister, wer: Absend
       const w = werteAus(lvM, lv);
       const pos = (await c.query(`select * from ${tabelle('lv_position')} where lv = $1 and not geloescht`, [a.id])).rows.map((z) => ({ id: z.id as string, werte: werteAus(posM, z) }));
       const pr = w.projekt ? werteAus(prM, (await c.query(`select * from ${tabelle('projekt')} where id = $1`, [w.projekt])).rows[0]) : null;
-      return lvAlsX83(w, pos, nummerUndName(pr));
+      return lvAlsX83(w, pos, projektTitel(pr));
     });
     aus.push({ filename: x.name, content: x.xml, contentType: 'application/xml' });
   }

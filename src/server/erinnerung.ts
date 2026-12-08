@@ -11,7 +11,7 @@ import { SICHERHEITS_ERINNERUNGEN, SICHERHEITS_FELDER, sicherheitsErinnerung } f
 import { regelAnmelden } from './protokoll';
 import { VORORT_AB_WERK } from '../module/zeiten/beipackzettel';
 import { aufgabeErinnerung, aufgabeFuer, aufgabeMitteilung } from '../module/post/aufgabe';
-import { nummerUndName } from '../kern/werttext';
+import { nummerUndName, projektTitel } from '../kern/werttext';
 
 /** Nachweise der Eignung an einer Firma, die ablaufen (module/adressen) */
 const EIGNUNG = [{ feld: 'freistellung_bis', titel: 'Freistellungsbescheinigung' }, { feld: 'versicherung_bis', titel: 'Betriebshaftpflicht' }, { feld: 'unbedenklichkeit_bis', titel: 'Unbedenklichkeitsbescheinigung' }];
@@ -56,7 +56,7 @@ export function erinnerungsregelnAnmelden(): void {
       const ich = String((await c.query('select bp_ich() as ich')).rows[0].ich ?? '') || null;
       const an = b.art === 'loeschen' ? [] : await empfaenger(c, ich, e.projekt);
       for (const was of SICHERHEITS_ERINNERUNGEN)
-        aus.push(...await abgleichen(c, b, `lv|${b.objektId}|${was}`, an.length ? sicherheitsErinnerung(was, e, nummerUndName(z)) : null, an, true, e.projekt ?? null));
+        aus.push(...await abgleichen(c, b, `lv|${b.objektId}|${was}`, an.length ? sicherheitsErinnerung(was, e, projektTitel(z)) : null, an, true, e.projekt ?? null));
       return aus;
     },
   });
@@ -84,7 +84,7 @@ export function erinnerungsregelnAnmelden(): void {
       const quelle = `aufgabe|${b.objektId}`;
       if (b.art === 'loeschen') return abgleichen(c, b, quelle, null, [], false, null);
       const e = { ...(vorher as Werte | undefined), ...werte } as Werte;
-      const pr = e.projekt ? (await c.query('select nummer, name from o_projekt where id = $1', [e.projekt])).rows[0] : undefined, projekt = nummerUndName(pr);
+      const pr = e.projekt ? (await c.query('select nummer, name from o_projekt where id = $1', [e.projekt])).rows[0] : undefined, projekt = projektTitel(pr);
       const teams = new Map((await c.query('select id, leitung, mitglieder from o_projektteam where not geloescht')).rows.map((z) => [String(z.id), z as Werte])), team = (id: string) => teams.get(id);
       const fuer = aufgabeFuer(e, team), mails = async (ids: string[]) => ids.length ? (await c.query('select email from o_benutzer where id = any($1) and not geloescht and not gesperrt', [ids])).rows
         .map((z) => String(z.email ?? '').trim().toLowerCase()).filter((x) => x.includes('@')) : [];
@@ -114,7 +114,7 @@ export function erinnerungsregelnAnmelden(): void {
       const pr = e.projekt ? (await c.query('select nummer, name from o_projekt where id = $1', [e.projekt])).rows[0] : undefined;
       const be = e.bericht ? (await c.query('select nummer, datum from o_tagesbericht where id = $1', [e.bericht])).rows[0] : undefined;
       const an = await empfaenger(c, e.erinnern, e.projekt);
-      const soll = an.length ? erinnerungFuer(e, nummerUndName(pr), { nummer: be?.nummer, datum: be?.datum }) : null;
+      const soll = an.length ? erinnerungFuer(e, projektTitel(pr), { nummer: be?.nummer, datum: be?.datum }) : null;
       // neu nur, wenn die Frist (oder wer erinnert wird) gerade gesetzt wurde oder der Eintrag wieder offen ist – nicht nach jeder Textänderung
       const neu = b.art === 'anlegen' || 'frist' in (werte ?? {}) || 'frist_uhrzeit' in (werte ?? {}) || 'erinnern' in (werte ?? {}) || (werte?.erledigt === false && vorher?.erledigt === true);
       return abgleichen(c, b, quelle, soll, an, neu, e.projekt ?? null);
@@ -161,7 +161,7 @@ async function vorortAbgleichen(c: Abfrage, b: Befehl, v: Werte, neu: boolean, w
   const einst = (await c.query('select erinnern, bis from o_vorort_einstellung where benutzer = $1 and not geloescht limit 1', [v.benutzer])).rows[0];
   const ber = (await c.query("select nummer, pdf from o_tagesbericht where projekt = $1 and datum = $2 and not geloescht order by nummer limit 1", [v.projekt, v.tag])).rows[0];
   const an = (await c.query('select email from o_benutzer where id = $1 and not geloescht and not gesperrt', [v.benutzer])).rows.map((z) => String(z.email ?? '').trim().toLowerCase()).filter((x) => x.includes('@'));
-  const pr = (await c.query('select nummer, name from o_projekt where id = $1', [v.projekt])).rows[0], projekt = nummerUndName(pr);
+  const pr = (await c.query('select nummer, name from o_projekt where id = $1', [v.projekt])).rows[0], projekt = projektTitel(pr);
   const datum = datumText(String(v.tag));
   const soll = (einst ? einst.erinnern === true : VORORT_AB_WERK.erinnern) && !ber?.pdf && an.length
     ? { betreff: `Tagesbericht ${projekt} vom ${datum} ${ber ? 'noch nicht fertig' : 'fehlt'}`, faellig: String(v.tag), uhrzeit: String(einst?.bis || VORORT_AB_WERK.bis),
