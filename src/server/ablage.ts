@@ -121,7 +121,8 @@ async function schreiben(db: Db, e: { umgebung: string; projekt: string; projekt
   const projektordner = e.umgebung === 'test' ? null : await ordnerDesProjekts(db, e.projektdaten);
   if (projektordner) {
     // vorhandene Ordner wiederfinden (Wunsch 07.12.2026): „Angebote“ ist „A481 Angebote“ – neu angelegt wird nur, was es so nicht gibt
-    const liste = await ordnerListe(db, projektordner);
+    // den Projektordner gibt es noch nicht (erste Datei des Projekts): dann ist auch nichts wiederzufinden – der Dateidienst legt ihn beim Schreiben an
+    const liste = await ordnerListe(db, projektordner).catch((err: unknown) => { if (err instanceof Dienstfehler && err.status === 404) return { ordner: [] as string[] }; throw err; });
     const unterordner = vorhandenenOrdnerFinden(e.unterordner, (liste as { ordner?: string[] }).ordner ?? [], String(e.projektdaten?.nummer ?? ''));
     // ersetzen (Entscheidung E3, 27.11.2026): eine gleichnamige ältere Fassung wandert in den Papierkorb des Projektordners
     const r = (await (await dienst('/schreiben', { zugang: await zugang(db), pfad: sauber(projektordner, unterordner), name: e.name, inhalt: e.daten.toString('base64'),
