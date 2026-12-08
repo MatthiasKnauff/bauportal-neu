@@ -109,7 +109,8 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     if (!b) return reply.code(401).send({ fehler: 'Der Bauportal PDF-Editor ist nicht (mehr) mit dem Bauportal verbunden – bitte neu verbinden' });
     req.benutzer = b;
   };
-  app.get(`${PFAD}/konto`, { preHandler: nurEditor }, async (req) => ({ wer: req.benutzer!.name }));
+  // admin: die Windows-App des Bauportals zeigt den Umschalter auf den Testserver nur Administrator:innen (08.12.2026)
+  app.get(`${PFAD}/konto`, { preHandler: nurEditor }, async (req) => ({ wer: req.benutzer!.name, admin: req.benutzer!.admin }));
   app.delete(`${PFAD}/konto`, async (req) => {
     const m = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''));
     if (m) await editorTrennen(db, m[1]!);
