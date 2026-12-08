@@ -17,6 +17,9 @@ export interface Feld {
   // wenn: Option steht nur zur Wahl, wenn ein anderes Feld einen dieser Werte hat (z. B. Maßnahmen je Bauteilart)
   kacheln?: boolean;       // bei art = auswahl: als Kacheln mit Zeichen und Beschreibung wählen (wie bisher die Gebäudeart im Assistenten)
   wenn?: Record<string, string[]>;   // Feld gilt nur, wenn ein anderes Feld (auswahl, mehrfach) einen dieser Werte hat – „eigen“ steht für eigene Werte (s. eigeneWerte)
+  /** In der Karte nur, wenn ein anderes Feld einen dieser Werte hat (leere Liste: nie) – als Spalte der Tabelle bleibt das Feld immer.
+   *  Für Angaben, die in der Karte ein eigener Baustein führt (z. B. der Türbauer: Zarge, Türblatt, Beschlag …). */
+  karteWenn?: Record<string, string[]>;
   eigeneWerte?: boolean;   // bei art = auswahl: außer den Optionen auch eigene Werte (z. B. eigene Kontaktarten) – sie erscheinen danach in der Auswahl
   /** bei eigeneWerte: wie der Punkt für einen eigenen Wert heißt und was im Eingabefeld als Beispiel steht (ab Werk „eigene <Titel> …“) */
   eigenerWert?: { titel: string; beispiel: string };

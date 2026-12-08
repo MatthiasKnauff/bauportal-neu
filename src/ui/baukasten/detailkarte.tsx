@@ -21,6 +21,7 @@ export function gruppen(m: ObjektModell, werte: Werte, verborgen: string[] = [])
   const aus: { titel: string; felder: Feld[] }[] = [];
   for (const f of m.felder) {
     if (f.verborgen || f.nurLesen || verborgen.includes(f.name) || !gilt(f, werte, m)) continue;   // nurLesen: unten als Vermerk
+    if (f.karteWenn && !gilt({ ...f, wenn: f.karteWenn }, werte, m)) continue;   // steht nur als Spalte – in der Karte führt es ein eigener Baustein
     const t = f.gruppe ?? '';
     let g = aus.find((x) => x.titel === t);
     if (!g) aus.push((g = { titel: t, felder: [] }));

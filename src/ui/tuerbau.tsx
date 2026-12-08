@@ -4,7 +4,7 @@
 // eigene Werte bleiben in den Feldern der Karte möglich. Rechnung und Ansicht: module/ava/tuerbau.ts.
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { NORM_BREITEN, NORM_BREITEN_2FLG, NORM_HOEHEN, SCHRITTE, ZUBEHOER_TEXT, bauerVon, maulweite, normmass, tuerSvg, tuerbauVon, wahlSetzen, wertVon, zweifluegelig, type Schritt } from '../module/ava/tuerbau';
+import { NORM_BREITEN, NORM_BREITEN_2FLG, NORM_HOEHEN, SCHRITTE, ZUBEHOER_TEXT, bauerVon, maulweite, normEinzel, normmass, tuerSvg, tuerbauVon, wahlSetzen, wertVon, zweifluegelig, type Schritt } from '../module/ava/tuerbau';
 import { AUSSTATTUNG, istFensterArt } from '../module/ava/tueren';
 import { inMm } from '../module/ava/fensterbau';
 import { ausfuehren } from './unterbau/abgleich';
@@ -64,7 +64,6 @@ function Tuerbau(p: { zeile: Zeile }): JSX.Element {
   const hakenTitel = (k: string) => ZUBEHOER_TEXT[k]?.kurz ?? AUSSTATTUNG.find((a) => a.wert === k)?.titel ?? k;
   // eigener Wert im Feld (nicht unter den Kacheln): als Kachel mitzeigen, damit man sieht, was gilt
   const werte = (f: Schritt['felder'][number]) => { const v = wertVon(w(), f), l = f.wahl.map((o) => [o.wert, o.titel ?? o.wert] as [string, string]); return v && !f.wahl.some((o) => o.wert === v) ? [...l, [v, v] as [string, string]] : l; };
-  const norm = createMemo(() => normmass(w().b, w().h, w().flg));
   const breiten = () => (zweifluegelig(w().flg) ? NORM_BREITEN_2FLG : NORM_BREITEN);
   return (
     <section class="fensterbau tuerbau" aria-label="Türbauer">
@@ -72,11 +71,20 @@ function Tuerbau(p: { zeile: Zeile }): JSX.Element {
       <For each={SCHRITTE[bauer()]}>{(s, i) => (
         <div class="tb-schritt">
           <b class="tb-nr"><i>{i() + 1}</i>{s.titel}<Show when={s.k === 'zub'}> <small class="still-text">– im LV eigene Positionen</small></Show></b>
-          <For each={s.felder}>{(f) => <Wahl titel={f.titel} werte={werte(f)} wert={wertVon(w(), f)} gesperrt={!darfIch()} onWert={(v) => waehlen(f, v)} />}</For>
+          <For each={s.felder}>{(f) => <>
+            <Wahl titel={f.titel} werte={werte(f)} wert={wertVon(w(), f)} gesperrt={!darfIch()} onWert={(v) => waehlen(f, v)} />
+            {/* eigener Wert statt der Kacheln (die Felder stehen in der Karte nicht noch einmal) – nur bei Feldern der Liste */}
+            <Show when={!f.bau && darfIch()}><input type="text" class="tb-eigen" placeholder={`${f.titel}: eigener Wert …`} aria-label={`${f.titel}: eigener Wert`} value={f.wahl.some((o) => o.wert === wertVon(w(), f)) ? '' : wertVon(w(), f)}
+              onChange={(e) => { const v = e.currentTarget.value.trim(); if (v || !f.wahl.some((o) => o.wert === wertVon(w(), f))) setzen({ [f.feld]: v || null }, f.titel); }} /></Show>
+          </>}</For>
+          <Show when={s.k === 'blatt' || s.k === 'rahmen'}>
+            <label class="fb-zeile"><span class="fb-titel">Farbe / RAL</span><input type="text" class="tb-eigen" value={String(w().farbe ?? '')} disabled={!darfIch()} placeholder="z. B. RAL 9010"
+              onChange={(e) => setzen({ farbe: e.currentTarget.value.trim() || null }, 'Farbe')} /></label>
+          </Show>
           {/* Normmaß nach DIN 18101: bei „Flügel und Anschlag“ der Innentür – setzt das Rohbaumaß auf die Wandöffnung nach DIN 18100 */}
           <Show when={bauer() === 'innen' && s.k === 'flg'}>
-            <Wahl titel="Normbreite (Baurichtmaß, mm)" werte={breiten().map((n) => [String(n), mm(n)] as [string, string])} wert={norm()?.passt ? String(norm()!.brm.b) : ''} gesperrt={!darfIch()} onWert={(v) => setzen({ b: Number(v) + 10 }, 'Normbreite')} />
-            <Wahl titel="Normhöhe (Baurichtmaß, mm)" werte={NORM_HOEHEN.map((n) => [String(n), mm(n)] as [string, string])} wert={norm()?.passt ? String(norm()!.brm.h) : ''} gesperrt={!darfIch()} onWert={(v) => setzen({ h: Number(v) + 5 }, 'Normhöhe')} />
+            <Wahl titel="Normbreite (Baurichtmaß, mm)" werte={breiten().map((n) => [String(n), mm(n)] as [string, string])} wert={String(normEinzel(w().b, 'b', w().flg) ?? '')} gesperrt={!darfIch()} onWert={(v) => setzen({ b: Number(v) + 10 }, 'Normbreite')} />
+            <Wahl titel="Normhöhe (Baurichtmaß, mm)" werte={NORM_HOEHEN.map((n) => [String(n), mm(n)] as [string, string])} wert={String(normEinzel(w().h, 'h') ?? '')} gesperrt={!darfIch()} onWert={(v) => setzen({ h: Number(v) + 5 }, 'Normhöhe')} />
           </Show>
           <Show when={s.haken?.length}>
             <div class="wahl-chips" role="group" aria-label={`${s.titel}: Ausstattung`}>

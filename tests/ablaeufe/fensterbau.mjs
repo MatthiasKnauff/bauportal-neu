@@ -21,7 +21,7 @@ ok(await fb.count() === 1, 'Karte des Fensters: Abschnitt „Ansicht und Teilung
   ok((await fb.getByRole('radiogroup', { name: 'Bauart' }).getByRole('radio').allInnerTexts()).join('|') === 'Fenster / Fenstertür|Schiebefenster', 'Bauart: nur die zum Fenster passenden');
   await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(400);   // Türen stehen in der Türliste (getrennt, 07.12.2026)
   await a.locator('.platz-mitte tbody tr', { hasText: 'T01' }).first().locator('td').nth(2).click(); await a.waitForTimeout(500);
-  ok(await lab('Zarge') === 1 && await lab('Brüstungshöhe') === 0 && await k.locator('.fb-zubehoer').count() === 0 && await fb.getByRole('radiogroup', { name: 'Bauart' }).count() === 0, 'Innentür: Zarge ja, Brüstung, Zubehör und Bauart nein');
+  ok(await lab('Zarge') === 0 && await k.locator('.tuerbau').getByRole('radiogroup', { name: 'Zarge' }).count() === 1 && await lab('Brüstungshöhe') === 0 && await k.locator('.fb-zubehoer').count() === 0 && await fb.getByRole('radiogroup', { name: 'Bauart' }).count() === 0, 'Innentür: Zarge im Türbauer (nicht noch einmal als Feld), Brüstung, Zubehör und Bauart nein');
   await a.getByRole('tab', { name: 'Fensterliste', exact: true }).click(); await a.waitForTimeout(400);
   await a.locator('.platz-mitte tbody tr', { hasText: 'F01' }).first().locator('td').nth(2).click(); await a.waitForTimeout(500); }
 await fb.getByRole('button', { name: 'Teilung mit Oberlicht' }).click(); await a.waitForTimeout(400);

@@ -1,7 +1,7 @@
 // Modul Ausschreibung (AVA): Leistungsverzeichnisse je Projekt mit Positionen, Angebote der Bieter:innen mit Preisen
 // (Preisspiegel, Vergabe), Rechnungen je Auftrag. Fachlich wie im bisherigen Bauportal: ein LV ist eine Vergabeeinheit
 // (Gewerk), die Positionen sind nach Ordnungszahl (OZ) gegliedert – Titel enthalten Positionen.
-import { AUSSTATTUNG, NUR_FENSTER, NUR_TUER, TUER_WERTE } from './tueren';
+import { AUSSTATTUNG, FENSTER_ARTEN, NUR_FENSTER, NUR_TUER, TUER_WERTE } from './tueren';
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
 import { PROJEKTARBEIT } from '../../kern/rechte';
@@ -215,9 +215,11 @@ export const tuerliste: ObjektModell = {
   ],
 };
 const tw = (name: string, titel: string, gruppe: string, breite = 110, inListe = false) => ({ name, titel, art: 'auswahl' as const, optionen: TUER_WERTE[name]!, eigeneWerte: true, inListe, spalte: true, breite, gruppe });   // in der Türliste ist jedes Merkmal eine Spalte (wie bisher)
+/** In der Karte nur bei Fenstern bzw. nie (Türen: der Türbauer führt diese Angaben). */
+const KARTE_FENSTER = { art: FENSTER_ARTEN }, KARTE_NIE = { art: [] as string[] };
 export const tuer: ObjektModell = {
   name: 'tuer', titel: 'Tür / Fenster', titelMehrzahl: 'Türen und Fenster', anzeigeFeld: 'nr', ersatzName: ['raumname', 'art'], sortierFeld: 'nr',
-  eingeklappt: ['Ausführung', 'Anforderungen', 'Beschlag', 'Ausstattung', 'Hinweis'],   // selten Gebrauchtes zu (07.12.2026); bei Türen wählt man im Türbauer – die Felder bleiben für eigene Werte (08.12.2026)
+  eingeklappt: ['Ausführung', 'Hinweis'],   // selten Gebrauchtes zu (Entscheidung 07.12.2026)
   projektFeld: 'projekt', rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
@@ -229,16 +231,17 @@ export const tuer: ObjektModell = {
     { name: 'zu', kurz: 'zu Raum', titel: 'zu Raum', art: 'text', inListe: false, breite: 100, gruppe: 'Lage' },
     { name: 'typ', kurz: 'Typ', titel: 'Typ aus dem Plan', art: 'text', vorschlagen: true, inListe: true, breite: 60, kartenBreite: 1, gruppe: 'Element' },   // Typbezeichnung des Elements im CAD/IFC (wie bisher)
     { name: 'anzahl', kurz: 'Anz.', titel: 'Anzahl', art: 'zahl', inListe: true, breite: 60, kartenBreite: 1, gruppe: 'Element' },
-    tw('art', 'Art', 'Element', 130, true), { ...tw('flg', 'Flügel', 'Element', 90), wenn: NUR_TUER }, { ...tw('din', 'Öffnungsrichtung (DIN)', 'Element', 80, true), kurz: 'DIN', wenn: NUR_TUER },   // Fenster: Flügel und Öffnung im Fensterbau
+    // Türen (08.12.2026): Art, Flügel, Ausführung, Anforderungen, Beschlag und Ausstattung wählt man in der Karte im Türbauer – dort stehen sie nicht noch einmal als Felder (karteWenn); als Spalten bleiben sie
+    { ...tw('art', 'Art', 'Element', 130, true), karteWenn: KARTE_FENSTER }, { ...tw('flg', 'Flügel', 'Element', 90), wenn: NUR_TUER, karteWenn: KARTE_NIE }, { ...tw('din', 'Öffnungsrichtung (DIN)', 'Element', 80, true), kurz: 'DIN', wenn: NUR_TUER, karteWenn: KARTE_NIE },   // Fenster: Flügel und Öffnung im Fensterbau
     { name: 'b', kurz: 'Breite', titel: 'Breite (m oder mm)', art: 'zahl', inListe: true, breite: 80, kartenBreite: 2, gruppe: 'Maße' },
     { name: 'h', kurz: 'Höhe', titel: 'Höhe (m oder mm)', art: 'zahl', inListe: true, breite: 80, kartenBreite: 2, gruppe: 'Maße' },
     { name: 'wand', kurz: 'Wand', titel: 'Wanddicke', art: 'zahl', inListe: false, breite: 80, kartenBreite: 2, gruppe: 'Maße' },
     { name: 'bruestung', kurz: 'Brüstung', titel: 'Brüstungshöhe', art: 'zahl', inListe: false, breite: 80, kartenBreite: 2, gruppe: 'Maße', wenn: NUR_FENSTER },
-    { ...tw('zarge', 'Zarge', 'Ausführung', 150), wenn: NUR_TUER }, { ...tw('blatt', 'Türblatt', 'Ausführung', 130), wenn: NUR_TUER }, { ...tw('oberfl', 'Oberfläche', 'Ausführung', 110), kurz: 'Oberfläche' },
-    { name: 'farbe', kurz: 'Farbe/RAL', titel: 'Farbe / RAL', art: 'text', vorschlagen: true, inListe: false, breite: 90, gruppe: 'Ausführung' }, tw('glas', 'Verglasung', 'Ausführung', 110, false),
-    { ...tw('brand', 'Brandschutz', 'Anforderungen', 90, true), kurz: 'Brand' }, { ...tw('schall', 'Schallschutz', 'Anforderungen', 90, false), kurz: 'Schall' }, { ...tw('rc', 'Einbruch (RC)', 'Anforderungen', 70, false), kurz: 'RC' }, { ...tw('klima', 'Klimaklasse', 'Anforderungen', 70, false), kurz: 'Klima', wenn: NUR_TUER },
-    { ...tw('schloss', 'Schloss', 'Beschlag', 80), wenn: NUR_TUER }, { ...tw('beschlag', 'Beschlag', 'Beschlag', 150, false), wenn: NUR_TUER },
-    { name: 'ausstattung', titel: 'Ausstattung', art: 'mehrfach', optionen: AUSSTATTUNG, inListe: false, breite: 200, gruppe: 'Ausstattung', wenn: NUR_TUER },
+    { ...tw('zarge', 'Zarge', 'Ausführung', 150), wenn: NUR_TUER, karteWenn: KARTE_NIE }, { ...tw('blatt', 'Türblatt', 'Ausführung', 130), wenn: NUR_TUER, karteWenn: KARTE_NIE }, { ...tw('oberfl', 'Oberfläche', 'Ausführung', 110), kurz: 'Oberfläche', karteWenn: KARTE_FENSTER },
+    { name: 'farbe', kurz: 'Farbe/RAL', titel: 'Farbe / RAL', art: 'text', vorschlagen: true, inListe: false, breite: 90, gruppe: 'Ausführung', karteWenn: KARTE_FENSTER }, { ...tw('glas', 'Verglasung', 'Ausführung', 110, false), karteWenn: KARTE_FENSTER },
+    { ...tw('brand', 'Brandschutz', 'Anforderungen', 90, true), kurz: 'Brand', karteWenn: KARTE_FENSTER }, { ...tw('schall', 'Schallschutz', 'Anforderungen', 90, false), kurz: 'Schall', karteWenn: KARTE_FENSTER }, { ...tw('rc', 'Einbruch (RC)', 'Anforderungen', 70, false), kurz: 'RC', karteWenn: KARTE_FENSTER }, { ...tw('klima', 'Klimaklasse', 'Anforderungen', 70, false), kurz: 'Klima', wenn: NUR_TUER, karteWenn: KARTE_NIE },
+    { ...tw('schloss', 'Schloss', 'Beschlag', 80), wenn: NUR_TUER, karteWenn: KARTE_NIE }, { ...tw('beschlag', 'Beschlag', 'Beschlag', 150, false), wenn: NUR_TUER, karteWenn: KARTE_NIE },
+    { name: 'ausstattung', titel: 'Ausstattung', art: 'mehrfach', optionen: AUSSTATTUNG, inListe: false, breite: 200, gruppe: 'Ausstattung', wenn: NUR_TUER, karteWenn: KARTE_NIE },
     { name: 'bem', titel: 'Bemerkung', art: 'text', inListe: true, breite: 180, gruppe: 'Hinweis' },
     { name: 'bauteil', titel: 'Bauteil im Gebäudemodell', art: 'verweis', ziel: 'bauteil', gruppe: 'Herkunft', nurLesen: true },   // kommt aus der Übernahme – nur als Vermerk (Wunsch 07.12.2026)
     // Fensterbau (06.12.2026): Elementtyp, Form und Teilung als JSON (module/ava/fensterbau.ts) – gebaut in der Karte, nicht als Spalte

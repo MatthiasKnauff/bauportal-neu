@@ -3142,6 +3142,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 /* Türbauer: Ansicht der Tür, Schritte mit Nummer */
 .tb-ansicht { display: flex; justify-content: center; } .tb-ansicht svg { max-width: 100%; height: auto; max-height: 60vh; }
 .tb-ergebnis .fb-kennzahlen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tb-eigen { max-width: calc(260 * var(--px)); min-height: calc(28 * var(--px)); padding: 0 calc(8 * var(--px)); font-size: calc(13 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); }
 .tb-schritt { display: flex; flex-direction: column; gap: calc(6 * var(--px)); padding: calc(8 * var(--px)) 0; border-top: 1px solid var(--rand); }
 .tb-nr { display: flex; align-items: center; gap: calc(8 * var(--px)); font-size: calc(13 * var(--px)); }
 .tb-nr i { font-style: normal; width: calc(20 * var(--px)); height: calc(20 * var(--px)); border-radius: 50%; background: var(--akzent); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: calc(11 * var(--px)); }

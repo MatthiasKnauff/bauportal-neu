@@ -21,7 +21,10 @@ export function bauerVon(art: unknown): Bauer | null {
   return /^(außen|aussen|nebeneingang|haus)/.test(a) ? 'aussen' : 'innen';
 }
 export function tuerbauVon(w: Werte): Tuerbau {
-  try { const x = JSON.parse(t(w, 'tuerbau') || '{}') as Tuerbau; return x && typeof x === 'object' ? x : {}; } catch { return {}; }
+  let x: Tuerbau = {};
+  try { const y = JSON.parse(t(w, 'tuerbau') || '{}') as Tuerbau; if (y && typeof y === 'object') x = y; } catch { /* leer */ }
+  // Häkchen „Oberlicht“ aus der Zeit vor dem Türbauer gilt weiter (ein Seitenteil braucht die Seite – das wählt man neu)
+  return !x.oberlicht && t(w, 'ausstattung').split(',').map((k) => k.trim()).includes('oberlicht') ? { ...x, oberlicht: true } : x;
 }
 /** Zum Speichern: nur, was gesetzt ist – leer wird null (das Feld verschwindet aus der Ausführung). */
 export const tuerbauText = (x: Tuerbau): string | null => { const e = Object.entries(x).filter(([, v]) => v !== undefined && v !== '' && v !== false); return e.length ? JSON.stringify(Object.fromEntries(e.sort(([a], [b]) => a.localeCompare(b)))) : null; };
@@ -50,6 +53,11 @@ export function normmass(rohB: unknown, rohH: unknown, flg?: unknown, kante: Tue
   const ab = { b: Math.round(b - (nb + 10)), h: Math.round(h - (nh + 5)) };
   return { brm: { b: nb, h: nh }, wand: { b: nb + 10, h: nh + 5 }, blatt: { b: nb - (stumpf ? 41 : 15), h: nh - (stumpf ? 28 : 15) }, falz: { b: nb - 34, h: nh - 17 },
     licht: { b: nb - 64, h: nh - 32 }, abweichung: ab, passt: Math.abs(ab.b) <= 5 && Math.abs(ab.h) <= 5 };
+}
+/** Einzelnes Normmaß zu einer Rohbaubreite bzw. -höhe – auch wenn das andere Maß noch fehlt (für die Wahl im Türbauer). */
+export function normEinzel(roh: unknown, art: 'b' | 'h', flg?: unknown): number | null {
+  const n = inMm(roh), zugabe = art === 'b' ? 10 : 5; if (!n) return null;
+  return (art === 'h' ? NORM_HOEHEN : zweifluegelig(flg) ? NORM_BREITEN_2FLG : NORM_BREITEN).find((x) => Math.abs(n - (x + zugabe)) <= 5) ?? null;
 }
 /** Zeile für LV und Karte: „Baurichtmaß 875 × 2125 mm (DIN 18101), Türblatt gefälzt 860 × 2110 mm“. */
 export const normText = (n: Normmass, kante: Tuerbau['kante'] = 'gefaelzt') => `Baurichtmaß ${n.brm.b} × ${n.brm.h} mm (DIN 18101), Türblatt ${kante === 'stumpf' ? 'stumpf' : 'gefälzt'} ${n.blatt.b} × ${n.blatt.h} mm`;
@@ -92,7 +100,8 @@ export const SCHRITTE: Record<Bauer, Schritt[]> = {
     { k: 'blatt', titel: 'Türblatt', felder: [{ feld: 'kante', titel: 'Kante', bau: true, wahl: KANTE }, { feld: 'blatt', titel: 'Einlage', wahl: w('Röhrenspan', 'Vollspan', 'Holz massiv', 'Stahl doppelwandig', 'Ganzglas ESG', 'Brandschutzeinlage') },
       { feld: 'oberfl', titel: 'Oberfläche', wahl: w('CPL', 'HPL', 'Lack weiß', 'Lack RAL nach Wahl', 'Furnier', 'pulverbeschichtet', 'grundiert') }] },
     { k: 'licht', titel: 'Lichtausschnitt', felder: [{ feld: 'la', titel: 'Lichtausschnitt', bau: true, wahl: LICHTAUSSCHNITTE }, { feld: 'glas', titel: 'Verglasung', wahl: w('Klarglas VSG', 'Satinato ESG', 'Brandschutzglas', 'Drahtglas') }] },
-    { k: 'zarge', titel: 'Zarge', felder: [{ feld: 'zarge', titel: 'Zarge', wahl: w('Holz-Umfassungszarge', 'Holz-Blockzarge', 'Stahl-Umfassungszarge', 'Stahl-Eckzarge', 'Stahl-Blockzarge', 'Ganzglas-Beschläge', 'zargenlos (flächenbündig)') }], haken: ['oberlicht', 'seitenteil'] },
+    { k: 'zarge', titel: 'Zarge', felder: [{ feld: 'zarge', titel: 'Zarge', wahl: w('Holz-Umfassungszarge', 'Holz-Blockzarge', 'Stahl-Umfassungszarge', 'Stahl-Eckzarge', 'Stahl-Blockzarge', 'Ganzglas-Beschläge', 'zargenlos (flächenbündig)') },
+      { feld: 'seitenteil', titel: 'Seitenteil', bau: true, wahl: SEITENTEIL }, { feld: 'oberlicht', titel: 'Oberlicht', bau: true, wahl: [{ wert: '', titel: 'ohne' }, { wert: 'ja', titel: 'mit Oberlicht' }] }] },
     { k: 'beschlag', titel: 'Beschlag', felder: [{ feld: 'beschlag', titel: 'Garnitur', wahl: w('Drücker/Drücker Edelstahl', 'Drücker/Drücker Alu', 'Drücker/Knauf', 'Stoßgriff', 'Muschelgriff') }, { feld: 'schloss', titel: 'Schloss', wahl: w('BB', 'PZ', 'WC', 'Panik', 'Motorschloss', 'ohne') }] },
     { k: 'anf', titel: 'Anforderungen', felder: [{ feld: 'brand', titel: 'Brand- und Rauchschutz', wahl: w('T30', 'T30-RS', 'T90', 'T90-RS', 'RS', 'EI2 30', 'EI2 90') }, { feld: 'schall', titel: 'Schallschutz', wahl: w('27 dB', '32 dB', '37 dB', '42 dB', '47 dB') },
       { feld: 'rc', titel: 'Einbruchhemmung', wahl: w('RC2', 'RC3', 'RC4') }, { feld: 'klima', titel: 'Klimaklasse', wahl: w('I', 'II', 'III') }], haken: ['bf', 'schwelle', 'nass', 'lueft', 'panik', 'notaus'] },
@@ -187,7 +196,7 @@ export function tuerSvg(werte: Werte, platz = 260, mitMass = true, kennung = 't'
     if (bau.modell === 'kassette') { kasten(x + b * 0.14, ty + th * 0.08, b * 0.72, th * 0.38, 'none', 0.8); kasten(x + b * 0.14, ty + th * 0.54, b * 0.72, th * 0.38, 'none', 0.8); }
     if (bau.modell === 'rahmen') kasten(x + 110, ty + 110, b - 220, th - 220, 'none', 0.8);
     // Lichtausschnitt
-    const sx = bandL ? x + b - 260 : x + 110;   // Streifen an der Schlossseite
+    const sx = bandL ? x + b - 150 - Math.min(230, b * 0.27) : x + Math.min(230, b * 0.27);   // Streifen an der Schlossseite, ein gutes Stück vom Rand (Wunsch 08.12.2026)
     if (bau.la === 'schmal') kasten(sx, ty + th * 0.12, 150, th * 0.62, glas);
     if (bau.la === 'mitte') kasten(x + b / 2 - 90, ty + th * 0.12, 180, th * 0.62, glas);
     if (bau.la === 'din') kasten(x + b * 0.2, ty + th * 0.1, b * 0.6, th * 0.34, glas);

@@ -17,6 +17,10 @@ await a.locator('.platz-mitte tbody tr', { hasText: 'T01' }).first().locator('td
 const tb = a.locator('.platz-rechts .tuerbau'), erg = a.locator('.platz-rechts .tb-ergebnis');
 ok(await tb.count() === 1 && /Innentür zusammenstellen/.test(await tb.innerText()), 'Karte der Tür: Türbauer für die Innentür');
 ok((await tb.locator('.tb-schritt .tb-nr').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim().replace(/ – .*/, '')).join('|') === '1 Türart|2 Flügel und Anschlag|3 Türblatt|4 Lichtausschnitt|5 Zarge|6 Beschlag|7 Anforderungen|8 Zubehör', 'acht Schritte der Innentür – ' + (await tb.locator('.tb-nr').allInnerTexts()).join('|').replace(/\s+/g, ' '));
+// nichts doppelt (Wunsch 08.12.2026): Art, Flügel, Zarge, Oberfläche, Verglasung, Schloss, Ausstattung stehen nur im Türbauer – nicht noch einmal als Felder der Karte
+{ const k = a.locator('.platz-rechts'), lab = (t) => k.locator('label', { hasText: new RegExp(`^${t}`) }).count();
+  const doppelt = []; for (const t of ['Art', 'Flügel', 'Zarge', 'Türblatt', 'Oberfläche', 'Verglasung', 'Brandschutz', 'Schloss', 'Beschlag', 'Ausstattung']) if (await lab(t)) doppelt.push(t);
+  ok(!doppelt.length && await lab('Breite') === 1 && await lab('Bemerkung') === 1, 'keine Angabe doppelt: ' + (doppelt.join(', ') || '–') + '; Maße und Bemerkung bleiben Felder'); }
 ok(await a.locator('.platz-rechts .fb-feldkarte').count() === 0 && await a.locator('.platz-rechts').getByRole('radiogroup', { name: 'Form' }).count() === 0, 'kein Fensterbau mehr an der Tür (keine Teilung, keine Form)');
 // Normmaß aus dem Rohbaumaß
 { const k = (await erg.locator('.fb-kennzahlen').innerText()).replace(/\s+/g, ' ');
@@ -25,6 +29,10 @@ ok(await a.locator('.platz-rechts .fb-feldkarte').count() === 0 && await a.locat
 // Normbreite wählen setzt das Rohbaumaß auf die Wandöffnung
 await tb.getByRole('radiogroup', { name: 'Normbreite (Baurichtmaß, mm)' }).getByRole('radio', { name: '1.000', exact: true }).click(); await a.waitForTimeout(400);
 ok((await t01()).werte.b === 1010 && /Baurichtmaß \(DIN 18101\) 1\.000 × 2\.125/.test((await erg.locator('.fb-kennzahlen').innerText()).replace(/\s+/g, ' ')), 'Normbreite 1000 → Rohbaumaß 1010');
+// Normbreite ist auch ohne Höhe gewählt zu sehen (Fehler 08.12.2026: erst mit Höhe wurde der Knopf aktiv)
+await bef({ h: null }); await a.waitForTimeout(400);
+ok(await tb.getByRole('radiogroup', { name: 'Normbreite (Baurichtmaß, mm)' }).getByRole('radio', { name: '1.000', exact: true }).getAttribute('aria-checked') === 'true', 'ohne Höhe: Normbreite 1.000 ist als gewählt markiert');
+await bef({ h: 2130 }); await a.waitForTimeout(400);
 // Abweichung vom Normmaß wird gesagt
 await bef({ b: 950 }); await a.waitForTimeout(500);
 ok(/weicht vom Normmaß ab: Breite \+65 mm/.test(await erg.innerText()), 'Öffnung 950: Hinweis auf die Abweichung');
@@ -36,6 +44,16 @@ await tb.getByRole('radiogroup', { name: 'Kante' }).getByRole('radio', { name: '
 ok(/Türblatt stumpf 834 × 2\.097 mm/.test((await erg.locator('.fb-kennzahlen').innerText()).replace(/\s+/g, ' ')), 'stumpf: Türblatt 834 × 2097');
 await tb.getByRole('radiogroup', { name: 'Zarge' }).getByRole('radio', { name: 'Holz-Umfassungszarge' }).click(); await a.waitForTimeout(300);
 await tb.getByRole('radiogroup', { name: 'Garnitur' }).getByRole('radio', { name: 'Drücker/Drücker Edelstahl' }).click(); await a.waitForTimeout(300);
+// Seitenteil und Oberlicht an der Innentür: gewählt, gezeichnet, als Häkchen für die Liste
+{ const glas = async () => ((await erg.locator('svg').innerHTML()).match(/fill="#cfe6f1"/g) ?? []).length, vor = await glas();
+  await tb.getByRole('radiogroup', { name: 'Seitenteil' }).getByRole('radio', { name: 'links' }).click(); await a.waitForTimeout(300);
+  await tb.getByRole('radiogroup', { name: 'Oberlicht' }).getByRole('radio', { name: 'mit Oberlicht' }).click(); await a.waitForTimeout(400);
+  const w = (await t01()).werte; ok(await glas() === vor + 2 && /"oberlicht":true/.test(w.tuerbau) && /"seitenteil":"links"/.test(w.tuerbau) && ['oberlicht', 'seitenteil'].every((x) => w.ausstattung.split(',').includes(x)), `Innentür: Seitenteil und Oberlicht gezeichnet (${vor} → ${await glas()} Glasflächen) – ` + w.tuerbau);
+  await tb.getByRole('radiogroup', { name: 'Seitenteil' }).getByRole('radio', { name: 'ohne' }).click(); await tb.getByRole('radiogroup', { name: 'Oberlicht' }).getByRole('radio', { name: 'ohne' }).click(); await a.waitForTimeout(400); }
+// eigener Wert statt Kachel
+await tb.getByLabel('Zarge: eigener Wert').fill('Stahl-Sonderzarge 2-schalig'); await tb.getByLabel('Zarge: eigener Wert').blur(); await a.waitForTimeout(400);
+ok((await t01()).werte.zarge === 'Stahl-Sonderzarge 2-schalig' && await tb.getByRole('radiogroup', { name: 'Zarge' }).getByRole('radio', { name: 'Stahl-Sonderzarge 2-schalig' }).getAttribute('aria-checked') === 'true', 'eigener Wert der Zarge: gespeichert und als Kachel gezeigt');
+await tb.getByRole('radiogroup', { name: 'Zarge' }).getByRole('radio', { name: 'Holz-Umfassungszarge' }).click(); await a.waitForTimeout(300);
 await tb.getByRole('checkbox', { name: 'Obentürschließer' }).click(); await a.waitForTimeout(300);
 await tb.getByRole('checkbox', { name: 'Türstopper' }).click(); await a.waitForTimeout(400);
 { const w = (await t01()).werte; ok(w.zarge === 'Holz-Umfassungszarge' && w.beschlag === 'Drücker/Drücker Edelstahl' && ['licht', 'otsch', 'stopper'].every((x) => w.ausstattung.split(',').includes(x)), 'Zarge, Garnitur und Zubehör gespeichert – ' + w.ausstattung); }
