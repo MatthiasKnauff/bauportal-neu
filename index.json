@@ -74,8 +74,8 @@
     {
       "id": "positionen",
       "titel": "Positionsdatenbank",
-      "beschreibung": "70803 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne – für Kostenschätzung und Ausschreibung. Liegt nur am Server und wird seitenweise gesucht.",
-      "version": 2,
+      "beschreibung": "70824 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne – für Kostenschätzung und Ausschreibung. Liegt nur am Server und wird seitenweise gesucht.",
+      "version": 3,
       "stand": "2026-11",
       "quelle": "Positionsdatenbank des bisherigen Bauportals (eigene Texte und Kalkulation, Preisstand 2026-11, Baupreisindex 141,7)",
       "teile": [
@@ -162,6 +162,10 @@
         {
           "datei": "positionen/positionen-1-21.json",
           "sha256": "907eb67d5045e5b1cd29d91f0384adbedf4da92266e067323ac464a4b5c95a8f"
+        },
+        {
+          "datei": "positionen/positionen-1-22.json",
+          "sha256": "1eb5e0a5ada903c483c892a632a5e9cbd03d598dd475326bd0c899324be78569"
         }
       ]
     },
