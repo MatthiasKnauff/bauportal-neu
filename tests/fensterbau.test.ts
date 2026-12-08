@@ -39,7 +39,7 @@ test('Fensterbau: Ansicht – Zeichen zur Griffseite, fest mit „+“, Formen, 
   assert.ok(sp.filter((x) => x.y1 !== x.y2).slice(0, 2).every((x) => x.x2 > x.x1), 'Band links: Spitze rechts (Griffseite)');
   const f = zeichne({ typ: 'fenster', form: 'rechteck', feld: { id: 'x', art: 'fest' } }, 1000, 1000, 200, 200);
   assert.equal(f.symbole.filter((x) => x.farbe === '#333').length, 2, 'fest: „+“');
-  assert.match(zeichne({ typ: 'fenster', form: 'rundbogen', feld: { id: 'x', art: 'fest' } }, 1000, 1800, 200, 200).innen, / A/, 'Rundbogen: Bogen im Umriss');
+  assert.equal(zeichne({ typ: 'fenster', form: 'rundbogen', feld: { id: 'x', art: 'fest' } }, 1000, 1800, 200, 200).innen.split('L').length > 40, true, 'Rundbogen: Bogen im Umriss (als Vieleck, dem auch Flügel und Glas folgen)');
   const svg = alsSvg(vorlage('ober'), 1230, 1480, 220, false, 'p1');
   assert.match(svg, /^<svg xmlns/); assert.doesNotMatch(svg, /<script|on\w+=/i);
   assert.match(aufbauText(vorlage('ober')), /2-teilig: Feld 1 Kipp, Feld 2 Dreh-Kipp, Band links/);

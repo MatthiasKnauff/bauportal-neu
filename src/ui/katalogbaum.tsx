@@ -125,7 +125,7 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
   const [spFeld, setSpFeld] = createSignal<{ x: number; y: number } | null>(null);
   const raster = () => ['calc(20 * var(--px))', ...spw.sichtbare().map((x) => SPALTEN.find((y) => y.name === x.name)!.spur)].join(' ');
   const zelle = (n: string, z: Katalogzeile) => n === 'oz' ? <span class="kb-oz">{String(z.werte.code ?? '')}</span>
-    : n === 'kurz' ? <span class="kb-text"><span>{String(z.werte.kurz ?? '')}</span><Show when={z.werte.grundtext && z.werte.grundtext !== z.werte.kurz}><small>{String(z.werte.grundtext)}</small></Show></span>
+    : n === 'kurz' ? <span class="kb-text" title="Doppelklick: alles zur Position (Langtext, Preise)"><span>{String(z.werte.kurz ?? '')}</span></span>
       : n === 'gewerk' ? <span class="kb-gw" title={String(z.werte.gruppe ?? z.werte.bereich ?? '')}>{String(z.werte.gruppe ?? z.werte.bereich ?? '')}</span>
         : n === 'eh' ? <span class="kb-eh">{String(z.werte.einheit ?? '')}</span>
           : n === 'ep' ? <span class="kb-ep">{((x) => (x == null ? '' : geld(x)))(p.preis(z.werte))}</span>

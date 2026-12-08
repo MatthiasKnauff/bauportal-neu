@@ -493,7 +493,7 @@ th[data-spalte] > .griff:hover, th[data-spalte] > .griff:active { background: va
 .baum { flex: 1; overflow: auto; padding: calc(6 * var(--px)); outline-offset: -2px; }
 .baum-zeile { display: flex; align-items: center; gap: calc(4 * var(--px)); min-height: calc(32 * var(--px)); padding-right: calc(8 * var(--px)); border-radius: calc(calc(6 * var(--px)) * var(--rund)); cursor: pointer; }
 .baum-zeile:hover { background: var(--still-hell); } .baum-zeile.gewaehlt { background: var(--akzent-hell); color: var(--akzent); font-weight: 600; }
-.klappe { flex: none; width: calc(18 * var(--px)); height: calc(18 * var(--px)); margin: 0 2px 0 0; border: 0; background: none; color: var(--akzent); font: 400 calc(17 * var(--px))/1 system-ui, sans-serif; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.klappe { flex: none; width: calc(20 * var(--px)); height: calc(20 * var(--px)); margin: 0 1px 0 0; border: 0; background: none; color: var(--akzent); font: 400 calc(21 * var(--px))/1 system-ui, sans-serif; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .klappe::before { content: '▾'; }   /* wie bisher: ▸ zu, ▾ auf – ein Zeichen für alle Bäume */
 .klappe.zu::before { content: '▸'; }
 .klappe:hover { filter: brightness(.85); }
