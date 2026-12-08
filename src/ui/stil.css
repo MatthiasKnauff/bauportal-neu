@@ -2644,6 +2644,8 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 /* Korb der Kataloge (wie bisher): gesammelte Positionen – Zeile in der Liste gekennzeichnet, Reiter „Korb“ rechts */
 tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--akzent); }
 .korb-knopf { margin-bottom: calc(8 * var(--px)); }
+/* der ganze Reiter nimmt an – nicht nur die zwei Zeilen Text des leeren Korbs (08.12.2026: „Drag & Drop in Katalogen geht nicht“) */
+.korb-liste { min-height: 60vh; }
 .korb-liste ul { list-style: none; margin: calc(6 * var(--px)) 0; padding: 0; }
 .korb-zeile { display: grid; grid-template-columns: auto 1fr auto auto; gap: calc(8 * var(--px)); align-items: center; padding: calc(3 * var(--px)) 0; border-bottom: 1px solid var(--rand); }
 .korb-nr { color: var(--text-still); font-variant-numeric: tabular-nums; }
