@@ -38,7 +38,7 @@ function ProjektOrdner() {
   return (
     <Kartenrahmen label="Projektordner" titel="Projektordner">
       <p class="still-text klein-text">Ohne Eintrag findet das Bauportal den Ordner über die Projektnummer (Ordner, dessen Name mit ihr beginnt).</p>
-      <table ref={spaltenZiehbar('ablagerollen')} class="ablagerollen">
+      <table ref={spaltenZiehbar('projektordner')} class="ablagerollen">
         <thead><tr><th>Projekt</th><th>Ordner auf dem Dateiserver</th><th /></tr></thead>
         <tbody>
           <For each={projekte()}>{(z) => (
