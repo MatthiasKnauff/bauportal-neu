@@ -137,6 +137,34 @@ def health():
     return {"status": "ok", "version": os.environ.get("APP_VERSION", "dev")}
 
 
+# VPN-Tunnel zum Büro (08.12.2026): läuft das Bauportal außer Haus, schreibt der Dienst „tunnel“ (gleiches Netz wie dieser Dienst)
+# seinen Stand nach /tunnel/stand.json. Hier dazu: ist der Dateiserver (DATEISERVER_IP, Port 445) gerade erreichbar?
+TUNNEL_STAND = os.environ.get("TUNNEL_STAND", "/tunnel/stand.json")
+
+
+@app.post("/tunnel")
+def tunnel(x_schluessel: str | None = Header(default=None)):
+    _pruefe(x_schluessel)
+    import json
+    import socket
+    try:
+        with open(TUNNEL_STAND, encoding="utf-8") as f:
+            st = json.load(f)
+    except (OSError, ValueError):
+        return {"an": False}
+    if not st.get("an"):
+        return {"an": False}
+    ip, erreichbar = os.environ.get("DATEISERVER_IP", ""), False
+    if ip:
+        try:
+            socket.create_connection((ip, 445), timeout=3).close()
+            erreichbar = True
+        except OSError:
+            erreichbar = False
+    return {"an": True, "endpunkt": st.get("endpunkt", ""), "handshake": int(st.get("handshake") or 0),
+            "jetzt": int(datetime.datetime.now().timestamp()), "dateiserver": ip, "erreichbar": erreichbar}
+
+
 _UNSICHTBAR = ("Thumbs.db", "desktop.ini")
 
 

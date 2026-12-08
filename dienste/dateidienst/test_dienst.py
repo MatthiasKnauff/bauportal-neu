@@ -399,6 +399,15 @@ def main() -> None:
         laeufe = [threading.Thread(target=lambda: antworten.append(c.post("/liste", json={"zugang": z, "pfad": ""}, headers=k).status_code)) for _ in range(20)]
         [t.start() for t in laeufe]; [t.join() for t in laeufe]
         assert antworten == [200] * 20, antworten
+        # VPN-Tunnel: ohne Stand aus; mit Stand Endpunkt, letzter Kontakt und Erreichbarkeit des Dateiservers (hier: Port 445 zu)
+        dienst.TUNNEL_STAND = os.path.join(tempfile.mkdtemp(), "stand.json")
+        assert c.post("/tunnel", headers=k).json() == {"an": False}
+        with open(dienst.TUNNEL_STAND, "w") as f:
+            f.write('{"an": true, "endpunkt": "x.myfritz.net:51820", "handshake": 1765180000}')
+        os.environ["DATEISERVER_IP"] = "127.0.0.1"
+        t = c.post("/tunnel", headers=k).json()
+        assert t["an"] and t["endpunkt"] == "x.myfritz.net:51820" and t["handshake"] == 1765180000 and t["erreichbar"] is False, t
+        assert c.post("/tunnel").status_code == 403
         print("Dateidienst: alle Prüfungen bestanden")
 
 

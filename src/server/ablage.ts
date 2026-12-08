@@ -366,6 +366,12 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     return { eingerichtet: !!z?.freigabe, kennwortGesetzt: (await geheimnisLesen(db, 'ablage.kennwort')) !== null, nurLesen };
   });
 
+  // VPN-Tunnel zum Büro (08.12.2026): Stand des Dienstes „tunnel“ über den Dateidienst – an: false, wenn keiner eingerichtet ist
+  app.get('/api/ablage/tunnel', { preHandler: e.nurAngemeldet }, async (req) => {
+    await pruefeBereich(e.db, req, 'ablage', 'lesen');
+    return (await dienst('/tunnel', {}, 10000)).json();
+  });
+
   app.post('/api/ablage/kennwort', { preHandler: e.nurAngemeldet }, async (req) => {
     await pruefeBereich(e.db, req, 'zugaenge', 'schreiben');
     await geheimnisSetzen(db, 'ablage.kennwort', kennwortAus(req.body));

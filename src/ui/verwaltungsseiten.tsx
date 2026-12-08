@@ -57,6 +57,30 @@ function ProjektOrdner() {
   );
 }
 
+// ---------- Verwaltung: VPN-Tunnel zum Büro (08.12.2026, Mock „Bauportal: Tunnel in Ablage & Server“) ----------
+// Nur sichtbar, wenn das Bauportal außer Haus läuft und ein Tunnel eingerichtet ist (Deploy-Automatik). Grün: Kontakt in den letzten
+// 3 Minuten und Dateiserver erreichbar; sonst rot mit Hinweisen, was im Büro zu prüfen ist.
+interface TunnelStand { an: boolean; endpunkt?: string; handshake?: number; jetzt?: number; dateiserver?: string; erreichbar?: boolean }
+function VpnTunnel() {
+  const [t, setT] = createSignal<TunnelStand | null>(null);
+  void ruf<TunnelStand>('/api/ablage/tunnel').then(setT, () => undefined);
+  const vor = (s: TunnelStand) => (s.handshake ? Math.max(0, Math.round(((s.jetzt ?? 0) - s.handshake) / 60)) : null);
+  const gut = (s: TunnelStand) => { const m = vor(s); return m !== null && m <= 3 && !!s.erreichbar; };
+  return (
+    <Show when={t()?.an ? t() : null}>{(s) => (
+      <fieldset class="vpn-tunnel">
+        <legend>Verbindung zum Büro</legend>
+        <div class="reihe" classList={{ 'gut-text': gut(s()), 'feld-fehler': !gut(s()) }}>
+          <strong>{gut(s()) ? 'VPN-Tunnel – verbunden' : vor(s()) === null ? 'VPN-Tunnel – noch keine Verbindung' : `VPN-Tunnel – seit ${vor(s())} Min. keine Verbindung`}</strong>
+        </div>
+        <p class="still-text">Gegenstelle {s().endpunkt || '–'}{vor(s()) !== null ? ` · letzter Kontakt vor ${vor(s())} Min.` : ''} · Dateiserver {s().dateiserver} {s().erreichbar ? 'erreichbar' : 'nicht erreichbar'}</p>
+        <Show when={!gut(s())}><p class="hinweis-kasten">Pläne &amp; Dateien und die Projektordner sind solange nicht erreichbar. Im Büro prüfen: Ist der Router online? Ist dort die VPN-Verbindung (WireGuard) „Bauportal“ aktiv? Hat sich die öffentliche Adresse des Büros geändert?</p></Show>
+        <p class="still-text">Das Bauportal läuft außer Haus; nur der Dateiserver ist über den VPN-Tunnel erreichbar. Eingerichtet über die Deploy-Automatik – dort auch ändern.</p>
+      </fieldset>
+    )}</Show>
+  );
+}
+
 // ---------- Verwaltung: Verbindung zur Ablage ----------
 export function AblageVerbindung() {
   const m = () => modell('ablage');
@@ -68,7 +92,7 @@ export function AblageVerbindung() {
   void holeLage();
   const pruefen = () => pz.pruefen('Verbindung wird geprüft …', async () => { const r = await ruf<{ ordner: number; dateien: number }>('/api/ablage/pruefen', {}); return `Verbindung steht. In der Freigabe liegen ${r.ordner} Ordner und ${r.dateien} Dateien.`; });
   return (
-    <Rahmen schluessel="verwaltung.ablage" inhalt={<section class="blatt frei"><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => (
+    <Rahmen schluessel="verwaltung.ablage" inhalt={<section class="blatt frei"><VpnTunnel /><Show when={z()} fallback={<p class="still-text">Wird geladen …</p>}>{(zeile) => (
       <Detailkarte modell={m()} zeile={zeile()} zusatz={() => (
         <fieldset>
           <legend>Kennwort und Prüfung</legend>
