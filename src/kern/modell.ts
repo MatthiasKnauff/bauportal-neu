@@ -20,6 +20,8 @@ export interface Feld {
   /** In der Karte nur, wenn ein anderes Feld einen dieser Werte hat (leere Liste: nie) – als Spalte der Tabelle bleibt das Feld immer.
    *  Für Angaben, die in der Karte ein eigener Baustein führt (z. B. der Türbauer: Zarge, Türblatt, Beschlag …). */
   karteWenn?: Record<string, string[]>;
+  /** In der Karte und im Fenster „anlegen“ vor den übrigen Feldern (z. B. „Art“ der Adressen ganz oben, wie bisher) – Tabellen und Listen behalten die Reihenfolge der Felder. */
+  kartenZuerst?: boolean;
   eigeneWerte?: boolean;   // bei art = auswahl: außer den Optionen auch eigene Werte (z. B. eigene Kontaktarten) – sie erscheinen danach in der Auswahl
   /** bei eigeneWerte: wie der Punkt für einen eigenen Wert heißt und was im Eingabefeld als Beispiel steht (ab Werk „eigene <Titel> …“) */
   eigenerWert?: { titel: string; beispiel: string };
@@ -293,3 +295,6 @@ export function kopieWerte(m: ObjektModell, werte: Werte): Werte {
   for (const f of m.felder) if (f.eindeutig || f.nichtKopieren) delete w[f.name];
   return w;
 }
+
+/** Reihenfolge der Felder in Karte und Fenster „anlegen“: die mit kartenZuerst vorn, sonst wie im Modell. */
+export const kartenFolge = <F extends { kartenZuerst?: boolean }>(l: F[]): F[] => [...l.filter((f) => f.kartenZuerst), ...l.filter((f) => !f.kartenZuerst)];

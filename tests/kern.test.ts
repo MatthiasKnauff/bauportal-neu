@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { register } from '../src/module';
 import { kontakt } from '../src/module/adressen/beipackzettel';
-import { Eingabefehler, mengenSumme, pruefeWerte, type Werte } from '../src/kern/modell';
+import { Eingabefehler, kartenFolge, mengenSumme, pruefeWerte, type Werte } from '../src/kern/modell';
 import { sammelfilter } from '../src/kern/modul';
 import { rolleId } from '../src/kern/rechte';
 import { rollenregelnAnmelden } from '../src/server/bereich';
@@ -3876,4 +3876,11 @@ test('Druckwerk: Urlaubsantrag – Angaben, Entscheidung, Unterschriften; druckt
     assert.ok(s.name.startsWith('Urlaubsantrag mit'), s.name);
     await assert.rejects(seiteBauen(db, register, als(gast, 'gast'), 'zeiten.antrag', a), Ablehnung, 'fremder Antrag: kein Ausdruck');
   } finally { await weg(); }
+});
+
+test('Karte: Felder mit kartenZuerst vorn (Adressen: „Art“ ganz oben wie bisher), die Tabelle behält die Reihenfolge', () => {
+  assert.deepEqual(kartenFolge([{ n: 'a' }, { n: 'b', kartenZuerst: true }, { n: 'c' }]).map((f) => f.n), ['b', 'a', 'c']);
+  const k = register.modell('kontakt')!;
+  assert.deepEqual(kartenFolge(k.felder).slice(0, 2).map((f) => f.name), ['art', 'name']);
+  assert.equal(k.felder[0]!.name, 'name', 'in der Tabelle bleibt der Name vorn');
 });

@@ -4,7 +4,7 @@ import { FensterKnopf, Kartenrahmen, fensterNebenan } from './kartenrahmen';
 import { neuAuftrag, setNeuAuftrag } from './neuimfenster';
 import { For, Show, createEffect, createMemo, createSignal, untrack, type JSX } from 'solid-js';
 import { createStore } from 'solid-js/store';
-import { Eingabefehler, artTitelVon, gilt, leerwert, pruefeWerte, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
+import { Eingabefehler, artTitelVon, gilt, kartenFolge, leerwert, pruefeWerte, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
 import type { Zeile } from '../../kern/befehl';
 import { ausfuehren, ausfuehrenMehrere, ebenenWerte, fest, lebende, objektname, rueckgaengig, sicht, verlauf, verweisname } from '../unterbau/abgleich';
 import { feldtext } from '../../kern/druck';
@@ -19,7 +19,7 @@ import { spaltenZiehbar } from './spalten';
 
 export function gruppen(m: ObjektModell, werte: Werte, verborgen: string[] = []): { titel: string; felder: Feld[] }[] {
   const aus: { titel: string; felder: Feld[] }[] = [];
-  for (const f of m.felder) {
+  for (const f of kartenFolge(m.felder)) {
     if (f.verborgen || f.nurLesen || verborgen.includes(f.name) || !gilt(f, werte, m)) continue;   // nurLesen: unten als Vermerk
     if (f.karteWenn && !gilt({ ...f, wenn: f.karteWenn }, werte, m)) continue;   // steht nur als Spalte – in der Karte führt es ein eigener Baustein
     const t = f.gruppe ?? '';
@@ -321,7 +321,7 @@ export function NeuFenster(p: { modell: ObjektModell; start: Werte; verborgen?: 
     <Dialog titel={`${p.modell.titel} anlegen`} unter={p.unter} breit onAbbrechen={() => p.onZu()} geaendert={() => p.modell.felder.some((f) => werte[f.name] !== start[f.name])}
       knoepfe={<><button class="knopf" data-abbrechen onClick={() => p.onZu()}>Abbrechen</button>{p.knopf}<button class="knopf haupt" onClick={ok}>Anlegen</button></>}>
       <form class="raster" onSubmit={(e) => { e.preventDefault(); ok(); }}>
-        <For each={p.modell.felder.filter((f) => (f.art !== 'langtext' || f.name === p.modell.anzeigeFeld) && !f.verborgen && !p.verborgen?.includes(f.name) && !(f.gruppe && p.modell.neuOhne?.includes(f.gruppe)) && gilt(f, werte, p.modell))}>{(f) => (
+        <For each={kartenFolge(p.modell.felder).filter((f) => (f.art !== 'langtext' || f.name === p.modell.anzeigeFeld) && !f.verborgen && !p.verborgen?.includes(f.name) && !(f.gruppe && p.modell.neuOhne?.includes(f.gruppe)) && gilt(f, werte, p.modell))}>{(f) => (
           <FeldEingabe feld={f} wert={werte[f.name] ?? null} fehler={fehler[f.name]} sofort objekt={p.modell.name} zusammenhang={werte} onWert={(w) => setWerte(f.name, w)}
             blase={blaseAn() === f.name ? schonDa() : undefined} />
         )}</For>

@@ -17,7 +17,7 @@ export const kontakt: ObjektModell = {
     // Wie im bisherigen Bauportal: je nach Art die passenden Angaben
     { name: 'name', titel: 'Firma / Name', art: 'text', pflicht: true, inListe: true, breite: 260, gruppe: 'Kontakt' },
     // Art wie im bisherigen Bauportal: fünf feste Arten, dazu eigene (z. B. Planer:in, Versorger) – sie bekommen die Angaben wie eine Firma
-    { name: 'art', titel: 'Art', art: 'auswahl', eigeneWerte: true, inListe: true, breite: 120, gruppe: 'Kontakt', optionen: [
+    { name: 'art', titel: 'Art', art: 'auswahl', eigeneWerte: true, inListe: true, breite: 120, gruppe: 'Kontakt', kartenZuerst: true, optionen: [
       { wert: 'firma', titel: 'Firma' },
       { wert: 'bauherr', titel: 'Bauherr:in' },
       { wert: 'behoerde', titel: 'Behörde' },
