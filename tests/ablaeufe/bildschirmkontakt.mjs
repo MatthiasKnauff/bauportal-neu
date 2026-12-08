@@ -24,8 +24,8 @@ ok(await d.getByRole('button', { name: 'Alles lesen' }).count() === 1, 'Aufnahme
 // Rahmen um das Impressum (rechte Hälfte)
 const box = await d.locator('.bk-bild').boundingBox();
 await a.mouse.move(box.x + box.width * 0.48, box.y + box.height * 0.03); await a.mouse.down(); await a.mouse.move(box.x + box.width * 0.98, box.y + box.height * 0.97, { steps: 6 }); await a.mouse.up();
-ok(await d.locator('.bk-rahmen').count() === 1 && await d.getByRole('button', { name: 'Ausschnitt lesen' }).count() === 1, 'Rahmen gezogen');
-await d.getByRole('button', { name: 'Ausschnitt lesen' }).click();
+// beim Loslassen liest das Bauportal gleich (Wunsch 07.12.2026) – kein zweiter Klick
+ok(await d.locator('.bk-rahmen').count() === 1, 'Rahmen gezogen – gelesen wird gleich');
 const v = a.getByRole('dialog', { name: /Kontakt anlegen/ }); await v.waitFor({ timeout: 60000 });
 const wert = (t) => v.getByLabel(t).first().inputValue();
 ok(/Kunz GmbH/.test(await wert('Firma / Name')) && await wert('PLZ') === '45127' && /Essen/.test(await wert('Ort')) && /info@maler-kunz\.de/.test(await wert('E-Mail')),

@@ -351,6 +351,8 @@ main { flex: 1; min-height: 0; display: flex; }
 .matrix { border-collapse: collapse; }
 .matrix th, .matrix td { border-bottom: 1px solid var(--rand); padding: calc(6 * var(--px)) calc(8 * var(--px)); text-align: center; }
 .matrix thead th { font-size: calc(13 * var(--px)); background: var(--still-hell); white-space: nowrap; }
+/* Anmeldungen (Mein Konto, Verwaltung → Angemeldet): passt in die Breite der Karte – Gerät und Adresse brechen um, statt die Tabelle am Handy seitlich hinauszuschieben */
+.matrix.sitzungen { width: 100%; table-layout: fixed; } .matrix.sitzungen th, .matrix.sitzungen td { overflow-wrap: anywhere; white-space: normal; }
 .matrix thead tr:first-child th + th { border-left: 1px solid var(--rand); }
 .matrix th.klein { font-weight: 400; color: var(--text-still); font-size: calc(12 * var(--px)); }
 .matrix tbody th { text-align: left; font-weight: 600; white-space: nowrap; padding-right: calc(20 * var(--px)); }

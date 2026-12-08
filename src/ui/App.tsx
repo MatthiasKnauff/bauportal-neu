@@ -412,7 +412,7 @@ function Portal() {
   });
   const ortAnwenden = (o: Ort) => {
     if (o.projekt && o.projekt !== projektId()) setProjektId(o.projekt);
-    if (o.objekt && o.id) springeZu(o.objekt, o.id, { projekt: o.projekt, modul: o.app || undefined, ansicht: o.ansicht || undefined });
+    if (o.objekt && o.id) springeZu(o.objekt, o.id, { projekt: o.projekt, modul: o.app || undefined, ansicht: o.ansicht || undefined, still: true });
     else { oeffne(o.app, o.ansicht); setKarteSchliessen((n) => n + 1); }
   };
   onMount(() => onCleanup(verlaufBeobachten(ortAnwenden)));

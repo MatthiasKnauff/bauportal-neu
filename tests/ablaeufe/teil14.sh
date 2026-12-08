@@ -36,10 +36,11 @@ lauf; echo "honorar: $(timeout 300 node honorar.mjs 2>&1 | grep -cE "^FEHLT|Erro
 lauf; echo "akquise: $(timeout 300 node akquise.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; echo "personal: $(timeout 300 node personal.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 echo TEIL14-FERTIG
-lauf; timeout 500 node baukasten.mjs >/dev/null 2>&1; r=$(timeout 300 node kosten.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "kosten: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
+lauf; timeout 500 node baukasten.mjs >/dev/null 2>&1; r=$(timeout 300 node "$(cat /tmp/pruef/bp_repo.txt)/tests/ablaeufe/kosten.mjs" 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "kosten: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
 lauf; timeout 300 node bautagebuch.mjs >/dev/null 2>&1; echo "druckhandy: $(timeout 300 node druckhandy.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node bautagebuch.mjs >/dev/null 2>&1; echo "einladen: $(timeout 300 node einladen.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; r=$(timeout 300 node bildschirmkontakt.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "bildschirmkontakt: $n"; [ $n != 0 ] && echo "$r" | grep -E "^FEHLT|Error" | head -3
 lauf; r=$(timeout 300 node aehnlich.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "aehnlich: $n"; [ $n != 0 ] && echo "$r" | grep -E "^FEHLT|Error" | head -3
 lauf; r=$(timeout 400 node altdb.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "altdb: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
-for s in vergabefrei partnerangebot appeinst gmhand plz konto; do lauf; r=$(timeout 400 node $s.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo -n "$s: $n "; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3; done; echo
+R="$(cat /tmp/pruef/bp_repo.txt)/tests/ablaeufe"   # aus dem Repo: diese Abläufe holen ihre Dateien neben sich (../daten)
+for s in vergabefrei partnerangebot appeinst gmhand plz konto; do lauf; [ $s = plz ] && timeout 300 node ava.mjs >/dev/null 2>&1; r=$(timeout 400 node "$R/$s.mjs" 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo -n "$s: $n "; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3; done; echo

@@ -146,7 +146,7 @@ export function ObjektAnsicht(p: {
   // Sprung aus der Suche über alles: den Eintrag wählen und die Karte zeigen
   // Stellschraube anzahlLinks: die Zahl der Einträge hinter der Ansicht in der Liste links (wie bisher „Planversandliste 7“)
   if (a.anzahlLinks) createEffect(() => anzahlMelden(p.schluessel.replace(/\.alle$/, ''), lebend().length));
-  createEffect(() => { const id = sprungAbholen(m.name); if (id) { setGewaehlt(id); queueMicrotask(() => rahmen.detailsZeigen()); } });
+  createEffect(() => { const s = sprungAbholen(m.name); if (s) { setGewaehlt(s.id); if (!s.still) queueMicrotask(() => rahmen.detailsZeigen()); } });
   // Browser-Zurück (07.12.2026): der offene Eintrag ist ein Schritt im Verlauf; zurück zu „ohne Eintrag“ schließt die Karte
   if (!DETAILS_ALLEIN) {
     createEffect(() => { const id = gewaehlt(); setOffenerEintrag(id ? { objekt: m.name, id } : null); });
