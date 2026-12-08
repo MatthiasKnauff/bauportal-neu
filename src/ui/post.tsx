@@ -6,7 +6,7 @@ import { neueTodoOeffnen, projektOptionen } from './neuetodo';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { neuerBericht } from '../module/bautagebuch/beipackzettel';
 import { kopieWerte, type ObjektModell, type Werte } from '../kern/modell';
-import { KUENDIGUNG, RUEGEN, VORGANGSARTEN } from '../module/post/beipackzettel';
+import { FOLGESATZ, FOLGESCHRITTE, KUENDIGUNG, RUEGEN, VORGANGSARTEN } from '../module/post/beipackzettel';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung } from './unterbau/api';
 import { Tabelle, type Sortierung, type TabellenSteuer } from './baukasten/tabelle';
@@ -30,8 +30,10 @@ const datumDe = (iso: unknown) => { const t = String(iso ?? ''); return /^\d{4}-
 /** Der Satz der Art im Schreiben an die Firma – mit Anrede, Projekt und Frist eingesetzt (der Ausdruck setzt in einem Wert nichts mehr ein);
  *  leer bei Notizen. */
 export function satzDerArt(w: Werte): string {
-  const satz = VORGANGSARTEN.find((a) => a.wert === w.art)?.satz ?? '';
-  if (!satz) return '';
+  const roh = VORGANGSARTEN.find((a) => a.wert === w.art)?.satz ?? '';
+  if (!roh) return '';
+  // Folgeschritt einer Rüge: der Satz nach der Rüge, auf die er zurückgeht (vor oder nach der Abnahme)
+  const satz = roh.replace('{folgesatz}', FOLGESATZ[String(w.art)]?.[ruegeDavor(w)?.werte.art === 'ruege13' ? 'nach' : 'vor'] ?? '');
   const projekt = w.projekt ? verweisname('projekt', String(w.projekt)) : '';
   const text = satz.replace(/\{projekt\}/g, projekt).replace(/\{frist\}/g, datumDe(w.frist)) + (w.art === 'ruege4' ? (w.kuendigung === true ? KUENDIGUNG.ja : KUENDIGUNG.nein) : '');
   // bezieht sich die Rüge auf früheren Schriftverkehr: der Satz dazu hinter dem ersten Satz (wie bisher)
@@ -42,6 +44,26 @@ export function satzDerArt(w: Werte): string {
 const inTagen = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
 /** Neuer Vorgang: heute, von mir, als Gesprächsnotiz. */
 export const vorgangVorgabe = (): Werte => ({ art: 'gespraech', datum: heuteIso(), uhrzeit: new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }), von: ich().id });
+
+/** Die Rüge, auf die ein Folgeschritt zurückgeht (über „bezieht sich auf“, auch über die Nachfrist hinweg). */
+function ruegeDavor(w: Werte): Zeile | undefined {
+  for (let v = w.bezug_auf ? sicht.postvorgang?.[String(w.bezug_auf)] : undefined, n = 0; v && n < 5; v = v.werte.bezug_auf ? sicht.postvorgang?.[String(v.werte.bezug_auf)] : undefined, n++)
+    if (v.werte.art === 'ruege4' || v.werte.art === 'ruege13') return v;
+  return undefined;
+}
+/** Unter der Frist einer Rüge: der nächste Schritt als neuer Vorgang, der sich auf diesen bezieht – Firma, Mängel und Sachverhalt kommen mit. */
+export function NaechsterSchritt(p: { z: Zeile }) {
+  const w = () => p.z.werte;
+  const schon = (k: string) => lebende('postvorgang').some((v) => v.werte.bezug_auf === p.z.id && v.werte.art === k);
+  const anlegen = (k: string) => vorgangAnlegen(String(w().projekt), k, { firma: w().firma ?? null, person: w().person ?? null, bezug_auf: p.z.id, maengel: w().maengel ?? null, text: w().text ?? null,
+    betreff: `${VORGANGSARTEN.find((a) => a.wert === k)!.titel}${w().betreff ? ` – ${String(w().betreff)}` : ''}`, ...(k === 'nachfrist' ? { frist: inTagen(7) } : {}) });
+  return (
+    <Show when={darf('postvorgang', 'schreiben') && w().erledigt !== true}>
+      <For each={(FOLGESCHRITTE[String(w().art)] ?? []).filter((k) => !schon(k))}>{(k) =>
+        <button type="button" class="knopf klein" title="Legt den nächsten Vorgang an – er bezieht sich auf diesen; Mustertext vor dem Versand prüfen" onClick={() => anlegen(k)}>Nächster Schritt: {VORGANGSARTEN.find((a) => a.wert === k)!.titel} …</button>}</For>
+    </Show>
+  );
+}
 
 /** Unter der Einleitung: passt sie nicht zur Art (oder zur Frist), lässt sich der Satz der Art einsetzen (wie bisher der Mustertext je Art). */
 export function EinleitungDerArt(p: { z: Zeile }) {

@@ -6,7 +6,8 @@ import { For, Show, createEffect, createMemo, createResource, createRoot, create
 import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
 import { ANTRAG_FELDER, BAUVORLAGEN, HAUPTSCHRITTE, SCHRITTE, hauptschrittVon, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
-import { BAUANTRAG_EINSTELLUNG_ID, BV_STAENDE, WEGE } from '../module/bauantrag/beipackzettel';
+import { BAUANTRAG_EINSTELLUNG_ID, BV_STAENDE, PUNKT_ARTEN, WEGE } from '../module/bauantrag/beipackzettel';
+import { karteOeffnen } from './unterbau/kartendialog';
 import { PLATZ_FELDER, vordruckQuellen, anlageFuer, ausfuellen, falt, kreuze, platzText, schluessel, texte, zuordnung, type Antragswerte, type Formularfeld, type Platzierung } from '../module/bauantrag/formular';
 import { wertAusText, jsonAus } from '../kern/werttext';
 import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
@@ -877,6 +878,38 @@ function PaketUnterschreiben(p: { antrag: string; anfrage: () => Record<string, 
     zurueckgeben={async (f) => (await ruf<{ signaturen: Signatur[] }>('/api/bauantrag/unterschrieben', { antrag: p.antrag, ...(await alsAnfrage(f)) })).signaturen} dokumente={() => unterschrieben(p.antrag)} />;
 }
 
+/** Nach der Einreichung (08.12.2026): Nachforderungen der Behörde und Auflagen der Genehmigung – je Punkt Frist und „erledigt“;
+ *  offene stehen in „Alles offen“ (Regel „Bauantrag: nachreichen, Nachforderungen, Auflagen“). Klick öffnet die Karte des Punkts. */
+function VonDerBehoerde(p: Mitte): JSX.Element {
+  const liste = () => lebende('antragspunkt').filter((x) => x.werte.version === p.fest().version)
+    .sort((a, b) => Number(a.werte.erledigt === true) - Number(b.werte.erledigt === true) || txt(a.werte.frist || '9').localeCompare(txt(b.werte.frist || '9')));
+  const m = modell('antragspunkt'), f = (n: string) => m.felder.find((x) => x.name === n)!;
+  const leer = (): Record<string, Wert> => ({ art: 'nachforderung', text: '', datum: heuteIso(), frist: null });
+  const [w, setW] = createSignal(leer());
+  const dazu = () => { if (!txt(w().text).trim()) { hinweis('Bitte eintragen, was die Behörde verlangt.', { art: 'fehler' }); return; }
+    ausfuehren({ objekt: 'antragspunkt', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.fest().projekt ?? null, version: p.fest().version ?? null, ...w(), erledigt: false } }, `${PUNKT_ARTEN.find((a) => a.wert === w().art)?.titel ?? 'Punkt'} festhalten`);
+    setW({ ...leer(), art: w().art ?? 'nachforderung' }); };
+  return (
+    <Kartenrahmen label="Von der Behörde" titel="Nachforderungen & Auflagen" klasse="ba-einreichen">
+      <p class="still-text klein-text">Was die Behörde nach der Einreichung verlangt (Nachforderung) oder mit der Genehmigung auferlegt (Auflage). Offene Punkte stehen mit ihrer Frist in „Alles offen“.</p>
+      <Show when={darf('antragspunkt', 'schreiben')}>
+        <div class="ba-nach">
+          <For each={['art', 'text', 'datum', 'frist']}>{(n) => <FeldEingabe feld={{ ...f(n), kartenBreite: undefined }} wert={w()[n] ?? null} sofort onWert={(x) => setW({ ...w(), [n]: x })} />}</For>
+        </div>
+        <div><button type="button" class="knopf" onClick={dazu}>Festhalten</button></div>
+      </Show>
+      <Show when={liste().length}>
+        <ul class="ba-verlauf"><For each={liste()}>{(x) => <li classList={{ 'still-text': x.werte.erledigt === true }}>
+          <label title="Erledigt"><input type="checkbox" checked={x.werte.erledigt === true} disabled={!darf('antragspunkt', 'schreiben')}
+            onChange={(e) => ausfuehren({ objekt: 'antragspunkt', art: 'aendern', objektId: x.id, werte: { erledigt: e.currentTarget.checked } }, e.currentTarget.checked ? 'Punkt erledigt' : 'Punkt wieder offen')} /></label>{' '}
+          <button type="button" class="knopf-link" onClick={() => karteOeffnen({ objekt: 'antragspunkt', id: x.id, titel: PUNKT_ARTEN.find((a) => a.wert === x.werte.art)?.titel ?? 'Punkt' })}>
+            <b>{PUNKT_ARTEN.find((a) => a.wert === x.werte.art)?.titel ?? ''}</b> {txt(x.werte.text)}</button>
+          {x.werte.frist ? ` · Frist ${kurz(txt(x.werte.frist))}` : ''}{x.werte.datum ? ` · Schreiben vom ${kurz(txt(x.werte.datum))}` : ''}</li>}</For></ul>
+      </Show>
+    </Kartenrahmen>
+  );
+}
+
 /** Einreichen (wie bisher): Weg, Datum, Aktenzeichen, Notiz – stellt den Antrag auf „eingereicht“; jede Einreichung steht im Verlauf. */
 function Einreichen(p: Mitte): JSX.Element {
   const d = antragDaten(p);
@@ -934,6 +967,7 @@ function Pruefen(p: Mitte): JSX.Element {
       </Kartenrahmen>}>
       <Paket {...p} />
       <Einreichen {...p} />
+      <VonDerBehoerde {...p} />
     </Angaben>
   );
 }

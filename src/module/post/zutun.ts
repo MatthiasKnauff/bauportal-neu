@@ -33,7 +33,7 @@ export const ZUTUN_REGELN: Regel[] = [
   { key: 'vergabe', titel: 'Vergabe vor Baubeginn', text: 'Gewerk beginnt laut Bauzeitenplan bald, in der Ausschreibung ist dafür noch nichts vergeben', an: false, schwelle: { titel: 'Wochen vor Beginn', einheit: 'Wochen', wert: 6 } },
   { key: 'firma', titel: 'Leistungen ohne Firma', text: 'Leistungen im Bauzeitenplan, die bald beginnen und noch keine Firma haben', an: false, schwelle: { titel: 'Tage vor Beginn', einheit: 'Tage', wert: 14 } },
   { key: 'tagesbericht', titel: 'Tagesbericht fehlt', text: 'Laufende Baustelle (Firmen laut Bauzeitenplan da), aber seit so vielen Arbeitstagen kein Tagesbericht', an: false, schwelle: { titel: 'Arbeitstage', einheit: 'AT', wert: 3 } },
-  { key: 'nachreichen', titel: 'Bauvorlagen nachreichen', text: 'Bauvorlagen eines Bauantrags, die „wird nachgereicht“ sind – so viele Tage vor der Frist', an: true, schwelle: { titel: 'Tage vorher', einheit: 'Tage', wert: 7, vorher: true } },
+  { key: 'nachreichen', titel: 'Bauantrag: nachreichen, Nachforderungen, Auflagen', text: 'Bauvorlagen, die „wird nachgereicht“ sind, und offene Nachforderungen und Auflagen der Behörde – so viele Tage vor der Frist', an: true, schwelle: { titel: 'Tage vorher', einheit: 'Tage', wert: 7, vorher: true } },
   { key: 'formulare', titel: 'Neue Bauantragsvordrucke', text: 'Ein amtlicher Vordruck ist neu oder hat eine neue Fassung – bis jemand ihn als gesehen abhakt', an: true },
   { key: 'post', titel: 'Mails zu meinen Projekten', text: 'Mails aus dem Posteingang, die noch nicht erledigt sind (wie lange, steht unter Mein Konto → Posteingang)', an: true },
   { key: 'wiki', titel: 'Wiki: Einträge prüfen', text: 'Wiki-Einträge, die ich fachlich prüfen soll', an: true },

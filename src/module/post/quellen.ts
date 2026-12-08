@@ -45,12 +45,15 @@ export function planversandAus(d: Pick<OffenDaten, 'lebende'>, projekt: string |
 }
 /** Bauvorlagen „wird nachgereicht“ mit ihrer Frist (Bezug: Beginn einer Leistung im gültigen Bauzeitenplan) */
 export function nachreichenAus(d: Pick<OffenDaten, 'lebende' | 'name'>, plan: (projekt: string) => Plan | undefined, projekt: string | null): NonNullable<OffenQuellen['nachreichen']> {
-  return d.lebende('bauvorlage').filter((b) => b.werte.stand === 'nachgereicht' && (!projekt || b.werte.projekt === projekt)).map((b) => {
+  // dazu, was die Behörde nach der Einreichung verlangt: offene Nachforderungen und Auflagen (08.12.2026)
+  const punkte = d.lebende('antragspunkt').filter((x) => x.werte.erledigt !== true && (!projekt || x.werte.projekt === projekt)).map((x) => ({ id: x.id, objekt: 'antragspunkt', projekt: String(x.werte.projekt ?? ''),
+    frist: String(x.werte.frist ?? ''), titel: `${x.werte.art === 'auflage' ? 'Auflage' : 'Nachforderung'}: ${String(x.werte.text ?? '')}`, liefert: '', antrag: x.werte.version ? d.name('version', String(x.werte.version)) : '' }));
+  return [...punkte, ...d.lebende('bauvorlage').filter((b) => b.werte.stand === 'nachgereicht' && (!projekt || b.werte.projekt === projekt)).map((b) => {
     const pr = String(b.werte.projekt ?? ''), pl = plan(pr);
     const beginn = (id: string) => pl?.zeilen.find((z) => z.id === id)?.termin.anfang;
     return { id: b.id, projekt: pr, frist: nachFrist(b.werte, beginn), titel: BAUVORLAGEN.find((x) => x.schluessel === b.werte.schluessel)?.titel ?? 'Bauvorlage',
       liefert: b.werte.liefert ? d.name('kontakt', String(b.werte.liefert)) : '', antrag: b.werte.version ? d.name('version', String(b.werte.version)) : '' };
-  });
+  })];
 }
 
 /** Budget überschritten: je Projekt Aufträge + beauftragte Nachträge (wie die Kostenkontrolle) gegen den festgehaltenen Stand der

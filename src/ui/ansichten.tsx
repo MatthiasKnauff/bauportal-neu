@@ -17,7 +17,9 @@ import { aufbauPreis, teileLesen } from '../module/gebaeudemodell/baukasten';
 import { positionenZu } from './positionen';
 import { faktorVon, loehne } from './umrechnung';
 import { VerrechnungsloehneKnopf } from './verrechnungsloehne';
-import { EinleitungDerArt, AusDemBautagebuch, FristInDieMaengel, NeueMaengelInsBautagebuch, setNeuWahlOffen, PostVerlauf, VorgangSchriftverkehr, vorgangVorgabe } from './post';
+import { BesprechungPunkte, besprechungVorgabe } from './baubesprechung';
+import { Pruefliste, PrueflisteBuero } from './pruefliste';
+import { EinleitungDerArt, AusDemBautagebuch, FristInDieMaengel, NaechsterSchritt, NeueMaengelInsBautagebuch, setNeuWahlOffen, PostVerlauf, VorgangSchriftverkehr, vorgangVorgabe } from './post';
 import { AllesOffen, FristKnoepfe, OffenDetails, OffenSuche, offenGewaehlt } from './allesoffen';
 import { WikiDateien, WikiPruefung, WikiTitel } from './wiki';
 import { HandyGeraete } from './handy';
@@ -431,7 +433,7 @@ const EINSTELLUNG_ZUSATZ: Record<string, () => JSX.Element> = { 'verwaltung.app_
 
 // Für mich: eigenes Konto (Kennwort) und Darstellung (Design) – für jede:n, wie im bisherigen Bauportal
 
-const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.app_bautagebuch': AppBautagebuch, 'verwaltung.app_bauzeitenplan': AppBauzeitenplan, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" knoepfe={RECHTE_KNOEPFE()} inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.meldungen': MeldungenBuero, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.sicherung': Datensicherung, 'verwaltung.ablagepruefung': AblageAufraeumen, 'verwaltung.angemeldet': Angemeldet, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'verwaltung.app_office': OfficeEinstellungen, 'verwaltung.papierkorb': Papierkorb, 'dateien.dateien': DateienAnsicht, 'dateien.alle': () => <AlleDateien />, 'dateien.ich': () => <AlleDateien mein />, 'personal.akte': PersonalAkte, 'akquise.dateien': AkquiseDateien, 'wiki.dateien': WikiDateien, 'bautagebuch.suche': BautagebuchSuche, 'dateien.plaene': PlaeneAnsicht, 'dateien.doppelt': DoppelteDateien, 'dateien.eingang': EingangAnsicht };
+const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.pruefliste': PrueflisteBuero, 'verwaltung.konto': MeinKonto, 'verwaltung.app_bautagebuch': AppBautagebuch, 'verwaltung.app_bauzeitenplan': AppBauzeitenplan, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" knoepfe={RECHTE_KNOEPFE()} inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.meldungen': MeldungenBuero, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.sicherung': Datensicherung, 'verwaltung.ablagepruefung': AblageAufraeumen, 'verwaltung.angemeldet': Angemeldet, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'verwaltung.app_office': OfficeEinstellungen, 'verwaltung.papierkorb': Papierkorb, 'dateien.dateien': DateienAnsicht, 'dateien.alle': () => <AlleDateien />, 'dateien.ich': () => <AlleDateien mein />, 'personal.akte': PersonalAkte, 'akquise.dateien': AkquiseDateien, 'wiki.dateien': WikiDateien, 'bautagebuch.suche': BautagebuchSuche, 'dateien.plaene': PlaeneAnsicht, 'dateien.doppelt': DoppelteDateien, 'dateien.eingang': EingangAnsicht };
 // Was die Module an den Bausteinen einstellen – nur über die vorgesehenen Stellschrauben (baukasten/anpassung.ts).
 // Mehrere wählen: ein Feld für alle setzen und die Auswahl als Excel – dazu kommt vom Baustein der Papierkorb
 const ANPASSUNG: Record<string, Anpassung> = {
@@ -542,7 +544,9 @@ const ANPASSUNG: Record<string, Anpassung> = {
   // Wiki: Prüfung unter der Karte, „zu prüfen“ vor dem Titel in der Liste
   wiki_eintrag: { kartenZusatz: (z) => <WikiPruefung z={z} />, zelle: (f, z) => (f.name === 'titel' ? <WikiTitel z={z} /> : undefined),
     neuVorgabe: () => ({ von: ich().id, am: heuteIso() }) },
-  postvorgang: { neuVorgabe: () => vorgangVorgabe(), ohneNeu: true, kartenZusatz: (z) => <VorgangSchriftverkehr z={z} />, kartenEinschub: { einleitung: (z) => <EinleitungDerArt z={z} />, text: (z) => <><AusDemBautagebuch z={z} /><NeueMaengelInsBautagebuch z={z} /></>, frist: (z) => <FristInDieMaengel z={z} /> },
+  // Baubesprechung (08.12.2026): neu mit nächster Nummer und den Teilnehmer:innen der letzten; unter der Karte die Punkte
+  baubesprechung: { neuVorgabe: besprechungVorgabe, kartenZusatz: (z) => <BesprechungPunkte z={z} /> },
+  postvorgang: { neuVorgabe: () => vorgangVorgabe(), ohneNeu: true, kartenZusatz: (z) => <VorgangSchriftverkehr z={z} />, kartenEinschub: { einleitung: (z) => <EinleitungDerArt z={z} />, text: (z) => <><AusDemBautagebuch z={z} /><NeueMaengelInsBautagebuch z={z} /></>, frist: (z) => <><FristInDieMaengel z={z} /><NaechsterSchritt z={z} /></> },
     knoepfe: (f) => (darf('postvorgang', 'schreiben') && f.projekt ? [{ titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeuWahlOffen(String(f.projekt)) }] : []) },
   besprechung: { kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} /> } },
   rechnung: { kartenZusatz: (z) => <RechnungLeiter rechnung={z} />,
@@ -648,6 +652,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   // Allplan-Kundenkataloge aus dem Baukasten (wie bisher „Allplan-Katalog“) – Ordner kukat1–5 für den Bürostandard
   'kataloge.bauteile': { knoepfe: () => [{ titel: 'Allplan-Katalog', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => void allplanKatalog() }] },
   'kataloge.importe': { ohneNeu: true, knoepfe: () => (darf('importkatalog', 'schreiben') ? [{ titel: 'Katalog einlesen …', zeichen: 'datei_hoch', gruppe: 'Neu', haupt: true, tun: () => setEinlesenOffen({}) }] : []) },
+  'post.pruefliste': { mitte: (m) => <Pruefliste {...m} />, ohneNeu: true },
   ...BAUANTRAG_MITTE,
   ...BAUKOSTEN_MITTE,
   ...WAERMESCHUTZ_MITTE,

@@ -3,6 +3,7 @@ import { nummerRouten } from './nummer';
 import { projektpaketRouten } from './projektpaket';
 import { OFFICE_PFAD, officeRouten } from './office';
 import { erinnerungsregelnAnmelden } from './erinnerung';
+import { besprechungsregelnAnmelden } from './baubesprechung';
 import { postfachRouten, postfachregelnAnmelden } from './postfach';
 import { nurAdmin, rollenregelnAnmelden } from './bereich';
 import { randomUUID } from 'node:crypto';
@@ -124,6 +125,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   gebaeudemodellRegelnAnmelden();
   waermeschutzRegelnAnmelden();
   erinnerungsregelnAnmelden();
+  besprechungsregelnAnmelden();
   postfachregelnAnmelden();
   rollenregelnAnmelden();
   meldungsregelnAnmelden();

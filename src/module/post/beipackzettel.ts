@@ -8,6 +8,8 @@ import { MAILARTEN, RHYTHMEN } from './eingang';
 import { OHNE_GAST, PROJEKTARBEIT_BUERO } from '../../kern/rechte';
 import { ERINNERUNG_VORLAUF } from './aufgabe';
 import { abnahme, abnahme_mangel, abnahmeAusdruck } from './abnahme';
+import { baubesprechung, besprechungspunkt, besprechungAusdruck } from './baubesprechung';
+import { lphHaken, lphPunkt } from './pruefliste';
 
 /** Arten wie bisher – mit dem Satz, der im Schreiben an die Firma vor dem Text steht ({projekt} wird eingesetzt). */
 export const VORGANGSARTEN: { wert: string; titel: string; satz: string }[] = [
@@ -23,9 +25,25 @@ export const VORGANGSARTEN: { wert: string; titel: string; satz: string }[] = [
   { wert: 'ruege4', titel: 'Mängelrüge vor Abnahme (§ 4 Abs. 7 VOB/B)', satz: 'bei der Ausführung Ihrer Leistungen zum Bauvorhaben {projekt} wurden die nachfolgend aufgeführten Mängel festgestellt. Gemäß § 4 Abs. 7 Satz 1 VOB/B sind Sie verpflichtet, mangelhafte Leistungen auf eigene Kosten durch mangelfreie zu ersetzen. Wir fordern Sie auf, die Mängel bis zum {frist} vollständig zu beseitigen und uns die Beseitigung schriftlich anzuzeigen.' },
   { wert: 'ruege13', titel: 'Mängelrüge nach Abnahme (§ 13 Abs. 5 VOB/B)', satz: 'an den von Ihnen ausgeführten und abgenommenen Leistungen zum Bauvorhaben {projekt} sind die nachfolgend aufgeführten Mängel aufgetreten. Gemäß § 13 Abs. 5 Nr. 1 VOB/B verlangen wir hiermit schriftlich die Beseitigung dieser Mängel auf Ihre Kosten. Wir setzen Ihnen hierzu eine Frist bis zum {frist}. Bitte teilen Sie uns umgehend mit, wann Sie mit den Arbeiten beginnen, und zeigen Sie uns die Beseitigung schriftlich an, damit wir sie gemeinsam abnehmen können.\n\nKommen Sie dieser Aufforderung nicht innerhalb der Frist nach, werden wir die Mängel gemäß § 13 Abs. 5 Nr. 2 VOB/B auf Ihre Kosten durch ein anderes Unternehmen beseitigen lassen. Wir weisen darauf hin, dass der Anspruch auf Beseitigung der gerügten Mängel mit Zugang dieses Schreibens neu zu verjähren beginnt (§ 13 Abs. 5 Nr. 1 Satz 2 VOB/B). Weitere Ansprüche, insbesondere nach § 13 Abs. 6 und 7 VOB/B, bleiben vorbehalten.' },
   { wert: 'terminruege', titel: 'Terminrüge (§ 5 Abs. 3/4 VOB/B)', satz: 'zum Bauvorhaben {projekt} stellen wir fest, dass die Ausführung Ihrer Leistungen hinter dem vereinbarten Bauablauf zurückbleibt bzw. die Baustelle nicht ausreichend besetzt ist (siehe unten). Gemäß § 5 Abs. 3 VOB/B fordern wir Sie auf, unverzüglich Abhilfe zu schaffen und die Arbeiten bis zum {frist} so zu fördern, dass die vereinbarten Termine eingehalten werden. Nach fruchtlosem Ablauf der Frist behalten wir uns die Rechte aus § 5 Abs. 4 VOB/B vor, insbesondere Schadensersatz nach § 6 Abs. 6 VOB/B und die Entziehung des Auftrags nach § 8 Abs. 3 VOB/B.' },
+  // Folgeschritte einer Mängelrüge (08.12.2026): als nächster Vorgang, der sich auf die Rüge bezieht – der Satz hängt davon ab, ob die
+  // Rüge vor oder nach der Abnahme war (FOLGESATZ). Mustertexte: vor dem Versand prüfen; die Kündigung selbst erklärt die Auftraggeber:in.
+  { wert: 'nachfrist', titel: 'Nachfrist zur Mängelbeseitigung', satz: '{folgesatz}' },
+  { wert: 'ersatz', titel: 'Ersatzvornahme ankündigen', satz: '{folgesatz}' },
 ];
 /** Rügen: mit Frist (ab Werk zwei Wochen) und den Mängeln bzw. Ausfällen der Firma aus dem Bautagebuch. */
-export const RUEGEN = ['ruege4', 'ruege13', 'terminruege'];
+export const RUEGEN = ['ruege4', 'ruege13', 'terminruege', 'nachfrist'];
+/** Was nach einer Rüge als nächster Schritt kommt: Rüge → Nachfrist → Ersatzvornahme; nach der Abnahme darf die Ersatzvornahme gleich folgen
+ *  (§ 13 Abs. 5 Nr. 2 VOB/B verlangt nur eine Frist). */
+export const FOLGESCHRITTE: Record<string, string[]> = { ruege4: ['nachfrist'], ruege13: ['nachfrist', 'ersatz'], nachfrist: ['ersatz'] };
+/** Die Sätze der Folgeschritte – vor: Rüge vor der Abnahme (§ 4 Abs. 7, § 8 Abs. 3 VOB/B), nach: nach der Abnahme (§ 13 Abs. 5 VOB/B). */
+export const FOLGESATZ: Record<string, { vor: string; nach: string }> = {
+  nachfrist: {
+    vor: 'zum Bauvorhaben {projekt} haben Sie die gerügten Mängel innerhalb der gesetzten Frist nicht beseitigt. Wir setzen Ihnen hiermit eine Nachfrist bis zum {frist}. Nach fruchtlosem Ablauf dieser Nachfrist wird Ihnen die Auftraggeber:in den Auftrag für die betroffenen Leistungen gemäß § 4 Abs. 7 Satz 3 i. V. m. § 8 Abs. 3 VOB/B entziehen und die Mängel auf Ihre Kosten durch ein anderes Unternehmen beseitigen lassen.',
+    nach: 'zum Bauvorhaben {projekt} haben Sie die gerügten Mängel innerhalb der gesetzten Frist nicht beseitigt. Ohne Anerkennung einer Rechtspflicht setzen wir Ihnen eine letzte Nachfrist bis zum {frist}. Nach fruchtlosem Ablauf dieser Nachfrist lässt die Auftraggeber:in die Mängel gemäß § 13 Abs. 5 Nr. 2 VOB/B auf Ihre Kosten durch ein anderes Unternehmen beseitigen.' },
+  ersatz: {
+    vor: 'zum Bauvorhaben {projekt} ist die gesetzte Nachfrist abgelaufen, ohne dass Sie die gerügten Mängel beseitigt haben. Wie angekündigt wird Ihnen die Auftraggeber:in den Auftrag für die betroffenen Leistungen gemäß § 8 Abs. 3 VOB/B entziehen; die Kündigung geht Ihnen gesondert schriftlich zu. Die Mängel werden danach auf Ihre Kosten durch ein anderes Unternehmen beseitigt. Der Stand Ihrer Leistungen wird vorher gemeinsam festgestellt – einen Termin dafür teilen wir Ihnen mit.',
+    nach: 'zum Bauvorhaben {projekt} ist die gesetzte Frist abgelaufen, ohne dass Sie die gerügten Mängel beseitigt haben. Die Auftraggeber:in lässt die Mängel deshalb gemäß § 13 Abs. 5 Nr. 2 VOB/B auf Ihre Kosten durch ein anderes Unternehmen beseitigen. Die Kosten werden Ihnen in Rechnung gestellt und mit Ihren Forderungen sowie der Sicherheit verrechnet.' },
+};
 /** Mängelrüge vor Abnahme: Kündigungsandrohung (wie bisher an/aus) – der Satz danach. */
 export const KUENDIGUNG = { ja: ' Wir erklären bereits jetzt, dass wir Ihnen nach fruchtlosem Ablauf dieser Frist den Auftrag für die betroffenen Leistungen gemäß § 4 Abs. 7 Satz 3 i. V. m. § 8 Abs. 3 VOB/B entziehen und die Mängel auf Ihre Kosten durch ein anderes Unternehmen beseitigen lassen werden. Ansprüche auf Ersatz eines entstehenden Schadens (§ 4 Abs. 7 Satz 2 VOB/B) und weitere Rechte bleiben vorbehalten.',
   nein: ' Nach fruchtlosem Ablauf der Frist behalten wir uns die Rechte aus § 4 Abs. 7 VOB/B vor. Ansprüche auf Ersatz eines entstehenden Schadens (§ 4 Abs. 7 Satz 2 VOB/B) und weitere Rechte bleiben vorbehalten.' };
@@ -198,7 +216,7 @@ export const post: Beipackzettel = {
   beschreibung: 'Vorgänge auf der Baustelle festhalten (Telefonat, Gespräch, Anordnung, Behinderung, Bedenken, Begehung …), als PDF an die Firma und im Verlauf je Projekt und Kontakt.',
   braucht: ['projekte', 'adressen', 'dateien'],
   handy: 'voll',
-  objekte: [aufgabe, postvorgang, abnahme, abnahme_mangel, postEinstellung, eingang, zutunRegel, zutunEigen, zutunZustand, zutunProjekt],
+  objekte: [aufgabe, postvorgang, abnahme, abnahme_mangel, baubesprechung, besprechungspunkt, lphPunkt, lphHaken, postEinstellung, eingang, zutunRegel, zutunEigen, zutunZustand, zutunProjekt],
   // Posteingang je Person: wann abgerufen wird, wie lange eine Mail in „Alles offen“ steht; der Stand setzt der Abruf.
   // Nur unter Mein Konto beim eigenen Postfach (Entscheidung 07.12.2026) – an der Karte des Benutzerkontos in der Verwaltung nicht
   ergaenzt: [{ objekt: 'benutzer', felder: [
@@ -216,10 +234,14 @@ export const post: Beipackzettel = {
       hilfe: 'Was auf der Baustelle mit wem besprochen, angeordnet oder festgestellt wurde – Telefonnotiz, Gesprächs- und Aktennotiz, Anordnung, Behinderung (§ 6 VOB/B), Bedenken (§ 4 Abs. 3 VOB/B), Begehung.\n\nFotos und Scans hängen über „Dokumente“ an der Karte. Drucken macht das Schreiben an die Firma (mit dem passenden Satz der VOB/B); „Per Mail senden …“ schickt es über den Postausgang.' },
     { id: 'abnahmen', titel: 'Abnahmen', abschnitt: 'Post & Vorgänge', zeichen: 'pruefung', objekt: 'abnahme', brauchtProjekt: true,
       hilfe: 'Abnahme vor Ort wie bisher: Angaben, Mängel mit Fotos, Erklärung, drei Unterschriften am Gerät, Abschließen – das PDF kommt in den Projektordner, das Abnahmedatum in die Ausschreibung. Sobald Auftraggeber:in oder Auftragnehmer:in unterschrieben hat, ist der Inhalt fest; Ergänzungen danach als Nachtrag.' },
+    { id: 'besprechungen', titel: 'Besprechungen', abschnitt: 'Post & Vorgänge', zeichen: 'vertrag', objekt: 'baubesprechung', brauchtProjekt: true,
+      hilfe: 'Baubesprechungen mit Protokoll: Datum, Ort, Teilnehmer:innen und die Punkte – je Punkt Art, wer zuständig ist und bis wann. Punkte für jemanden aus dem Büro werden zu To-dos; erledigt gilt hier wie dort. „Offene Punkte übernehmen“ holt, was aus der vorigen Besprechung noch offen ist. Das Protokoll geht über Drucken → Senden an die Teilnehmer:innen.' },
+    { id: 'pruefliste', titel: 'Prüfliste & Abschluss', abschnitt: 'Post & Vorgänge', zeichen: 'pruefung', objekt: 'lph_haken', brauchtProjekt: true,
+      hilfe: 'Was muss je Leistungsphase vorliegen? Ab Werk die Grundleistungen der Objektplanung (kurz gefasst nach HOAI Anlage 10), dazu die Punkte des Büros – je Projekt zum Abhaken, mit Tag und Person. Am Ende der Projektabschluss: Unterlagen an die Bauherr:in, Schlussrechnungen, Liste der Gewährleistungsfristen. Die Liste des Büros passt die Büroleitung unter Verwaltung → Prüfliste Leistungsphasen an.' },
     { id: 'verlauf', titel: 'Verlauf', abschnitt: 'Post & Vorgänge', zeichen: 'verlauf', objekt: 'postvorgang', brauchtProjekt: true,
       hilfe: 'Was mit wem hin und her ging: Vorgänge, Rügen, Abnahmen und gesendete Nachrichten des Projekts in einer Liste – nach Art, Suche und „nur meine“, als CSV zum Weitergeben.' },
   ],
-  ausdrucke: [abnahmeAusdruck, {
+  ausdrucke: [abnahmeAusdruck, besprechungAusdruck, {
     // To-do-Liste zum Mitnehmen (Wunsch 05.12.2026): die eigenen To-dos, die „Alles offen“ gerade zeigt – mit Projekt, Frist und Notiz
     id: 'post.todoliste', titel: 'To-do-Liste', objekt: 'aufgabe', verzeichnis: true, format: 'quer',
     dateiname: 'To-dos {filter} {datum}', fuss: '{buero} · To-do-Liste vom {datum}',

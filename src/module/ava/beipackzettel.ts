@@ -569,6 +569,16 @@ export const ava: Beipackzettel = {
   ],
   ausdrucke: [{
     // Kostenkontrolle wie bisher („Drucken“): je LV des Projekts eine Zeile mit Schätzung, bestem Angebot, Auftrag, Nachträgen, Abrechnung
+    // Liste der Gewährleistungsfristen für die Bauherr:in (Projektabschluss, HOAI LPh 8)
+    id: 'ava.gewaehrleistung', titel: 'Gewährleistungsfristen', objekt: 'projekt', format: 'quer', ohneKarte: true,
+    dateiname: 'Gewährleistungsfristen {name} {heute}', fuss: '{buero} · Gewährleistungsfristen vom {heute}', rolle: 'abnahmen',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Verjährungsfristen für Mängelansprüche', unter: '{nummer} {name}' },
+      { id: 'tabelle', art: 'berechnet', quelle: 'ava.gewaehrleistung', titel: 'Beauftragte Leistungen' },
+      { id: 'hinweis', art: 'absatz', text: 'Die Fristen laufen ab der Abnahme der jeweiligen Leistung. Mängel bitte vor Ablauf der Frist schriftlich anzeigen.' },
+    ],
+  }, {
     id: 'ava.kostenkontrolle', titel: 'Kostenkontrolle', objekt: 'projekt', format: 'quer', ohneKarte: true,
     dateiname: 'Kostenkontrolle {name} {heute}', fuss: '{buero} · Kostenkontrolle vom {heute}', rolle: 'ausschreibung',
     bloecke: [

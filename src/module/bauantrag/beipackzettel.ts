@@ -130,6 +130,22 @@ export const einreichung: ObjektModell = {
   ],
 };
 
+/** Was nach der Einreichung von der Behörde kommt (08.12.2026): Nachforderungen (mit Frist) und Auflagen der Genehmigung (Nebenbestimmungen) –
+ *  je Punkt Frist und „erledigt“; offene stehen wie die Bauvorlagen „wird nachgereicht“ in „Alles offen“. */
+export const PUNKT_ARTEN = [{ wert: 'nachforderung', titel: 'Nachforderung' }, { wert: 'auflage', titel: 'Auflage' }];
+export const antragspunkt: ObjektModell = {
+  name: 'antragspunkt', titel: 'Nachforderung / Auflage', titelMehrzahl: 'Nachforderungen & Auflagen', anzeigeFeld: 'text', sortierFeld: 'frist', projektFeld: 'projekt', versionsBereich: 'bauantrag', rechte,
+  felder: [
+    ...basis,
+    { name: 'art', titel: 'Art', art: 'auswahl', optionen: PUNKT_ARTEN, pflicht: true, kartenBreite: 2, gruppe: 'Punkt' },
+    { name: 'text', titel: 'Was verlangt die Behörde?', art: 'text', pflicht: true, gruppe: 'Punkt' },
+    { name: 'datum', titel: 'Schreiben vom', art: 'datum', kartenBreite: 2, gruppe: 'Punkt' },
+    { name: 'frist', titel: 'Frist', art: 'datum', kartenBreite: 2, gruppe: 'Punkt' },
+    { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', kartenBreite: 2, gruppe: 'Punkt' },
+    { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Punkt' },
+  ],
+};
+
 export const bauantragModul: Beipackzettel = {
   id: 'bauantrag',
   zeichen: 'bauantrag',
@@ -139,7 +155,7 @@ export const bauantragModul: Beipackzettel = {
   beschreibung: 'Bauantrag Schritt für Schritt aus dem, was das Bauportal schon weiß – mit Bauvorlagen und was noch fehlt.',
   braucht: ['projekte', 'adressen', 'verwaltung'],
   handy: 'lesen',   // wie bisher: am Handy nur ansehen
-  objekte: [bauantrag, bauvorlage, vordruck, vordruckAngabe, einreichung, bauantragEinstellung],
+  objekte: [bauantrag, bauvorlage, vordruck, vordruckAngabe, einreichung, antragspunkt, bauantragEinstellung],
   versionen: [{ bereich: 'bauantrag', titel: 'Bauantrag', wege: ['kopie', 'leer', 'projekt'] }],
   // Datei zu einer Bauvorlage (wie bisher „📎 ablegen / hochladen“): ins Projektordner zur Baugenehmigung, an der Bauvorlage nur der Verweis
   dokumentarten: [{ art: 'bauvorlage', titel: 'Bauvorlage', rolle: 'baugenehmigung', merkmale: [] },   // nur über die Zeile der Bauvorlage

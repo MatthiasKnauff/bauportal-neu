@@ -68,7 +68,7 @@ export interface OffenQuellen {
   honorarRechnungen?: { z: Z; ziel: number }[];   // gestellte Honorarrechnungen mit Zahlungsziel in Tagen – überfällig, bis bezahlt
   mails?: Z[];          // eigener Posteingang (nur, was noch nicht erledigt ist und keine Aufgabe hat)
   mailTage?: number;    // wie lange eine Mail steht (Tage ohne Wochenende)
-  nachreichen?: { id: string; titel: string; projekt: string; frist: string; liefert: string; antrag: string }[];   // Bauvorlagen „wird nachgereicht“ (Frist schon gerechnet)   // Wiki-Einträge, die ich fachlich prüfen soll
+  nachreichen?: { id: string; objekt?: string; titel: string; projekt: string; frist: string; liefert: string; antrag: string }[];   // Bauvorlagen „wird nachgereicht“ (Frist schon gerechnet)   // Wiki-Einträge, die ich fachlich prüfen soll
   name: (objekt: string, id: string) => string;
   /** Schwellen der Zu-tun-Regeln, die die Rechnung selbst braucht (an/aus, für wen und „Tage vorher“ wendet zutun.ts danach an) */
   werte?: { planTage?: number; budgetToleranz?: number; verzugAb?: number; vergabeWochen?: number; firmaTage?: number; berichtTage?: number };
@@ -311,7 +311,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
       ziel: { objekt: 'eingang', id: m.id }, haken: { objekt: 'eingang', id: m.id }, regel: 'post' });
   }
   for (const b of q.nachreichen ?? []) aus.push({ key: `b:${b.id}`, art: 'nachreichen', titel: `${b.titel}${b.liefert ? ` – ${b.liefert}` : ''}`, projekt: b.projekt, faellig: b.frist,
-    text: `Bauantrag ${b.antrag}`.trim(), ziel: { objekt: 'bauvorlage', id: b.id }, regel: 'nachreichen' });
+    text: `Bauantrag ${b.antrag}`.trim(), ziel: { objekt: b.objekt ?? 'bauvorlage', id: b.id }, regel: 'nachreichen' });
   for (const v of q.vordrucke ?? []) aus.push({ key: `d:${v.id}`, art: 'vordruck', titel: `${v.titel} – ${v.abgleich === 'neu' ? 'neuer Vordruck' : v.abgleich === 'entfallen' ? 'nicht mehr veröffentlicht' : 'neue Fassung'}`,
     projekt: '', faellig: '', text: 'Bauantrag · Haken: gesehen', ziel: { objekt: 'vordruck', id: v.id }, haken: { objekt: 'vordruck', id: v.id, werte: { abgleich: 'aktuell' } }, regel: 'formulare' });
   for (const w of q.wiki ?? []) aus.push({ key: `w:${w.id}`, art: 'wiki', titel: `${w.titel || 'Eintrag'} – fachlich prüfen`, projekt: '', faellig: '', text: 'Wiki', ziel: { objekt: 'wiki_eintrag', id: w.id }, regel: 'wiki' });

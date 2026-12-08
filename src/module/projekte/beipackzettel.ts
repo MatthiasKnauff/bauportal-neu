@@ -24,6 +24,7 @@ export const projekt: ObjektModell = {
     { name: 'status', titel: 'Status', art: 'auswahl', inListe: true, breite: 120, kartenBreite: 4, gruppe: 'Projekt', optionen: [
       { wert: 'aktiv', titel: 'Aktiv' },
       { wert: 'ruht', titel: 'Ruht' },
+      { wert: 'abgeschlossen', titel: 'Abgeschlossen' },   // Projektabschluss (Post & Vorgänge → Prüfliste & Abschluss, 08.12.2026)
       { wert: 'archiviert', titel: 'Archiviert' },
     ] },
     { name: 'beschreibung', titel: 'Projektbeschreibung (kurz: was wird gebaut – z. B. auf dem LV-Deckblatt)', art: 'langtext', gruppe: 'Projekt' },
