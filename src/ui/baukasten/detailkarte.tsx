@@ -87,6 +87,8 @@ export function Detailkarte(p: {
   fensterFolgt?: string;
   zusatz?: (z: Zeile) => JSX.Element;
   reiter?: (z: Zeile) => { titel: string; inhalt: () => JSX.Element }[];   // weitere Reiter neben den Angaben (z. B. Projekte eines Kontakts)
+  /** Stellschraube: eigene Knöpfe im Kopf der Karte, vor „In eigenem Fenster“ (z. B. Rückgängig/Wieder im eigenen Fenster der Karte) */
+  kopfKnoepfe?: JSX.Element;
   reiterGewaehlt?: string | null; onReiterGewaehlt?: (titel: string | null) => void;   // von außen: welcher Reiter gilt (Titel; null = die Angaben)
   symbole?: Partial<Record<'schliessen' | 'zuklappen' | 'fenster', string>>;
   verborgen?: string[];                    // Felder, die der Zusammenhang schon festlegt (Projekt, Version)
@@ -236,7 +238,7 @@ export function Detailkarte(p: {
   return (
     <Kartenrahmen label={`${p.modell.titel} ${titel()}`} ref={(el) => (karte = el)} titel={p.kopfTitel?.(p.zeile) || titel() || p.modell.titel} onZu={p.bestaetigen ? undefined : p.onZu} heftzwecke={p.heftzwecke}
       ohneKopf={p.ohneKopf || p.gruppenAlsKarten} ohneRahmen={p.ohneRahmen || p.gruppenAlsKarten} ohneInhaltRand={p.gruppenAlsKarten} klasse={p.gruppenAlsKarten ? 'karten-seite' : undefined} schliessenZeichen={p.symbole?.schliessen}
-      knoepfe={<Show when={p.heftzwecke}><FensterKnopf zeichen={p.symbole?.fenster} onClick={() => inEigenemFenster(p.modell, p.zeile.id, p.fensterFolgt)} /></Show>}
+      knoepfe={<>{p.kopfKnoepfe}<Show when={p.heftzwecke}><FensterKnopf zeichen={p.symbole?.fenster} onClick={() => inEigenemFenster(p.modell, p.zeile.id, p.fensterFolgt)} /></Show></>}
       unterKopf={<Show when={p.blaettern && p.blaettern.anzahl > 1}>{(_) => { const b = () => p.blaettern!; return (
         <div class="karte-blaettern">
           <button class="knopf klein still" aria-label="Voriger Eintrag" disabled={b().nr <= 1} onClick={() => b().onSchritt(-1)}>‹</button>

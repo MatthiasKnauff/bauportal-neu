@@ -103,6 +103,10 @@ await fenster.getByLabel('Mobil').fill('0171 777'); await fenster.getByLabel('Mo
 await a.locator('.karte').getByLabel('Mobil').waitFor();
 await a.waitForFunction(() => [...document.querySelectorAll('.karte input')].some((i) => i.value === '0171 777'));
 ok(true, 'Eigenes Fenster: Änderung kommt im Hauptfenster an');
+// Rückgängig steht im Kopf der Karte, nicht in einer eigenen Menüleiste (08.12.2026)
+ok(await fenster.locator('.kartenfenster > .menueleiste').count() === 0 && await fenster.locator('.karte-kopf').getByRole('button', { name: 'Zurück' }).isEnabled(), 'Eigenes Fenster: keine Menüleiste, „Zurück“ im Kopf der Karte');
+await fenster.locator('.karte-kopf').getByRole('button', { name: 'Zurück' }).click(); await fenster.waitForTimeout(600);
+ok(await fenster.getByLabel('Mobil').inputValue() !== '0171 777', '„Zurück“ im Kopf nimmt die Änderung zurück');
 await fenster.close();
 
 // Projekt: Beteiligte

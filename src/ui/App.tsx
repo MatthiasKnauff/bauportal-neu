@@ -1,4 +1,5 @@
 // Das Portal: Einrichtung, Anmeldung, Startseite mit den Kacheln und der Rahmen um jedes Modul (Kopfleiste, Reiter, Rückgängig).
+import { Zeichen } from './baukasten/zeichen';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { projektnummerVerwenden } from '../kern/werttext';
 import { KopfLogo } from './kopflogo';
@@ -341,9 +342,11 @@ function Kartenfenster(p: { objekt: string; id: string }) {
   rueckgaengigTasten();
   return (
     <div class="kartenfenster">
-      <Menueleiste rueckgaengig={RUECKGAENGIG} knoepfe={[]} />
+      {/* Rückgängig und Wieder stehen klein im Kopf der Karte (08.12.2026) – keine eigene Menüleiste nur dafür */}
       <Show when={z()} keyed fallback={<Mittetext text="Diesen Eintrag gibt es nicht (mehr) oder du darfst ihn nicht sehen." />}>
-        {(zeile) => <Detailkarte modell={m} zeile={zeile} {...karteVon(p.objekt)} />}
+        {(zeile) => <Detailkarte modell={m} zeile={zeile} {...karteVon(p.objekt)} kopfKnoepfe={<>
+          <button type="button" class="knopf still" aria-label="Zurück" title="Rückgängig (Strg+Z)" disabled={!RUECKGAENGIG.zurueck()} onClick={() => RUECKGAENGIG.onZurueck()}><Zeichen name="zurueck" groesse={18} /></button>
+          <button type="button" class="knopf still" aria-label="Wieder" title="Wiederholen (Strg+Y)" disabled={!RUECKGAENGIG.vor()} onClick={() => RUECKGAENGIG.onVor()}><Zeichen name="wieder" groesse={18} /></button></>} />}
       </Show>
       <div class="status" classList={{ getrennt: lage() === 'getrennt', wartet: wartendAnzahl() > 0 }}><i />{speicherStand()}</div>
     </div>
