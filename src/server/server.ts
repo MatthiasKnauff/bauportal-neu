@@ -84,6 +84,7 @@ import { eingaengeVerarbeiten, eingangsstelle } from './partnereingang';
 import { eingetrageneAdresse, partnerAbgleichen, partnerTrennen, partnerVerbinden, partnerportalAdresse } from './partnerabgleich';
 import { dateienHier, partnerRouten } from './partner';
 import { pdfeditorRouten } from './pdfeditor';
+import { windowsAppRouten } from './windowsapp';
 import { orteRouten } from './orte';
 import { webpushRouten } from './webpush';
 
@@ -369,6 +370,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   app.post('/api/partner/abgleich', { preHandler: nurAngemeldet }, async () => ({ ergebnis: await partnerJetzt() }));
   partnerRouten(app, { db, register, eingang: partnerEingang, dateien: dateienHier(db, register) });
   pdfeditorRouten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet, office });
+  windowsAppRouten(app, { nurAngemeldet });
   postfachRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   ifcRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   baudatenImportRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
