@@ -58,6 +58,17 @@ export function vorlagePlan(baum: Baumeintrag[], code: string): { ordner: string
   };
 }
 
+/** Namen eines vorhandenen Projektordners angleichen (08.12.2026): Ordner und Dateien, die noch das Kürzel der Vorlage tragen
+ *  („A000 Fotos“ im Projekt A780), bekommen das Kürzel des Projekts – bzw. keins, wenn das Projekt keins hat. Das Kürzel im Ordner
+ *  ist das häufigste der ersten Ebene; stimmt es schon, ist nichts zu tun. Tiefste zuerst – so bleiben die Pfade beim Umbenennen gültig. */
+export function namenPlan(baum: Baumeintrag[], code: string): { vk: string; umbenennen: { pfad: string; name: string }[] } {
+  const vk = vorlagenKuerzel(baum.filter((e) => !e.pfad.includes('/')).map((e) => e.pfad));
+  if (!vk || vk.toLowerCase() === (code ?? '').toLowerCase()) return { vk, umbenennen: [] };
+  const umbenennen = baum.filter((e) => !unwichtig(e.pfad.split('/').pop()!)).flatMap((e) => { const alt = e.pfad.split('/').pop()!, neu = sollName(alt, vk, code); return neu !== alt ? [{ pfad: e.pfad, name: neu }] : []; })
+    .sort((a, b) => b.pfad.split('/').length - a.pfad.split('/').length || a.pfad.localeCompare(b.pfad, 'de'));
+  return { vk, umbenennen };
+}
+
 /** Ordner der Projektvorlage auf der ersten Ebene der Ablage: „… Projektvorlage …“, die leere zuerst. */
 export function vorlageFinden(namen: string[]): string | null {
   const k = namen.filter((n) => n.toLowerCase().replace(/\s+/g, '').includes('projektvorlage'));

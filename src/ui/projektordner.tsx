@@ -44,7 +44,70 @@ export const projektordnerKnopf = (projekt: string | undefined): Knopf[] =>
     ? [{ titel: 'Projektordner anlegen …', zeichen: 'dateien', gruppe: 'Ansicht', tun: () => void projektordnerFragen(projekt, true) }] : []);
 
 export function ProjektordnerFenster() {
-  return <Show when={offen()}>{(o) => <Fenster projekt={o().projekt} stand={o().stand} />}</Show>;
+  return <><Show when={offen()}>{(o) => <Fenster projekt={o().projekt} stand={o().stand} />}</Show>
+    <Show when={namen()} keyed>{(o) => <Namen projekt={o.projekt} stand={o.stand} />}</Show></>;
+}
+
+// ---------- Ordnernamen angleichen (08.12.2026) ----------
+// Für Projekte, die ihren Ordner schon haben: Unterordner und Dateien mit dem Kürzel der Vorlage („A000 …“) bekommen das Kürzel des
+// Projekts, der Stammordner heißt wie das Projekt. Immer erst die Vorschau; umbenannt wird nur auf dem Produktivserver.
+interface Namenstand { pfad: string; kuerzel: string; vorlagenKuerzel: string; umbenennen: { pfad: string; name: string }[]; stamm: { alt: string; neu: string; vorschlag: boolean } | null; testserver: boolean }
+const [namen, setNamen] = createSignal<{ projekt: string; stand: Namenstand } | null>(null);
+/** Fragt den Dateiserver und öffnet die Vorschau – sagt es, wenn nichts anzugleichen ist. stamm: auch dann öffnen, wenn nur der Stammordner anders heißt (nach geändertem Projektnamen). */
+export async function ordnernamenFragen(projekt: string, nurWennNoetig = false): Promise<void> {
+  let s: Namenstand;
+  try { s = await ruf<Namenstand>(`/api/ablage/ordnernamen?projekt=${encodeURIComponent(projekt)}`); }
+  catch (e) { if (!nurWennNoetig) fehlerMelden(e); return; }
+  if (!s.umbenennen.length && !s.stamm) { if (!nurWennNoetig) hinweis('Die Namen im Projektordner passen schon – es ist nichts anzugleichen.'); return; }
+  setNamen({ projekt, stand: s });
+}
+/** Knopf für Pläne & Dateien, sobald dem Projekt ein Ordner zugeordnet ist. */
+export const ordnernamenKnopf = (projekt: string | undefined): Knopf[] =>
+  (projekt && String(sicht.projekt?.[projekt]?.werte.ordner ?? '').trim() && darf('projekt', 'schreiben')
+    ? [{ titel: 'Ordnernamen angleichen …', zeichen: 'dateien', gruppe: 'Ansicht', tun: () => void ordnernamenFragen(projekt) }] : []);
+
+function Namen(p: { projekt: string; stand: Namenstand }) {
+  const id = p.projekt;
+  const [s, setS] = createSignal(p.stand), [kz, setKz] = createSignal<string | null>(null), [liest, setLiest] = createSignal(false), [laeuft, setLaeuft] = createSignal(false);
+  const [inhalt, setInhalt] = createSignal(true), [stamm, setStamm] = createSignal(!!p.stand.stamm?.vorschlag);
+  const neuLesen = async (k: string) => { setKz(k); setLiest(true);
+    try { setS(await ruf<Namenstand>(`/api/ablage/ordnernamen?projekt=${encodeURIComponent(id)}&kuerzel=${encodeURIComponent(k)}`)); } catch (e) { fehlerMelden(e); } finally { setLiest(false); } };
+  const zahl = () => (inhalt() ? s().umbenennen.length : 0) + (stamm() && s().stamm ? 1 : 0);
+  const los = async () => {
+    setLaeuft(true);
+    try {
+      const r = await ruf<{ testserver: boolean; umbenannt: number; stamm: boolean; fehler: string[] }>('/api/ablage/ordnernamen', { projekt: id, ...(kz() == null ? {} : { kuerzel: kz()! }), inhalt: inhalt(), stamm: stamm() });
+      setNamen(null);
+      if (r.testserver) { hinweis('Testserver: nichts umbenannt (die Ablage wird hier nur gelesen).'); return; }
+      void import('./dateien').then((m) => m.ordnerNeuLesen(id));   // Pläne & Dateien liest die Ordner neu
+      hinweis(`${r.umbenannt} ${r.umbenannt === 1 ? 'Name' : 'Namen'} angeglichen${r.stamm ? ', Stammordner umbenannt' : ''}.${r.fehler.length ? ` Nicht umbenannt: ${r.fehler.slice(0, 3).join(' · ')}` : ''}`, r.fehler.length ? { art: 'fehler' } : {});
+    } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
+  };
+  // Vorschau oben nach unten (der Server benennt die tiefsten zuerst um)
+  const zeilen = () => [...s().umbenennen].sort((a, b) => a.pfad.localeCompare(b.pfad, 'de', { numeric: true }));
+  return (
+    <Dialog titel="Ordnernamen angleichen" breit onAbbrechen={() => setNamen(null)}
+      knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={() => setNamen(null)}>Abbrechen</button>
+        <button type="button" class="knopf haupt" disabled={laeuft() || !zahl()} onClick={() => void los()}>{laeuft() ? 'benennt um …' : `${zahl()} umbenennen`}</button></>}>
+      <p>Projektordner „{s().pfad}“ von „{name(id)}“: Diese Namen auf dem Dateiserver passen nicht zum Projekt. Nichts wird gelöscht oder verschoben – nur umbenannt; Dokumente des Projekts ziehen mit.</p>
+      <Show when={s().stamm}>{(x) => <label class="haken-zeile"><input type="checkbox" checked={stamm()} onChange={(e) => setStamm(e.currentTarget.checked)} />
+        <span><b>Stammordner:</b> „{x().alt}“ → „{x().neu}“</span></label>}</Show>
+      <Show when={s().vorlagenKuerzel}>
+        <div class="po-ort">
+          <label class="haken-zeile"><input type="checkbox" checked={inhalt()} disabled={!s().umbenennen.length} onChange={(e) => setInhalt(e.currentTarget.checked)} /> <b>Ordner und Dateien darin:</b></label>
+          <span class="still-text">Kürzel „{s().vorlagenKuerzel}“ →</span>
+          <input class="po-kuerzel" value={s().kuerzel} aria-label="Kürzel des Projekts" onChange={(e) => void neuLesen(e.currentTarget.value.trim())} />
+          <span class="still-text">{s().kuerzel ? '' : '(ohne Kürzel)'} {s().umbenennen.length} {s().umbenennen.length === 1 ? 'Name' : 'Namen'}</span>
+          <Show when={liest()}><span class="still-text">liest …</span></Show>
+        </div>
+      </Show>
+      <Show when={zeilen().length}><div class="tl-pruefung po-namen" role="list" aria-label="Vorschau der neuen Namen">
+        <For each={zeilen().slice(0, 400)}>{(z) => <div role="listitem" class="po-name"><span class="still-text">{z.pfad}</span><span>→ <b>{z.name}</b></span></div>}</For>
+        <Show when={zeilen().length > 400}><div class="po-name still-text">… und {zeilen().length - 400} weitere</div></Show>
+      </div></Show>
+      <Show when={s().testserver}><p class="hinweis-kasten">Testserver: Die Ablage wird nur gelesen – hier siehst du die Vorschau, umbenannt wird auf dem Produktivserver.</p></Show>
+    </Dialog>
+  );
 }
 
 function Fenster(p: { projekt: string; stand: Stand }) {

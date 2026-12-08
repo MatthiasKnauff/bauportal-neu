@@ -3,7 +3,7 @@
 // Die Dateien bleiben auf dem Dateiserver und werden nicht ins Gerät geholt – diese Ansicht braucht Verbindung.
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { alleDateienLaden, type Gelistet } from './alledateien';
-import { projektordnerKnopf } from './projektordner';
+import { ordnernamenKnopf, projektordnerKnopf } from './projektordner';
 import { ProjektFehlt } from './projektwahl';
 import { DETAILS_ALLEIN, FensterKnopf, Kartenrahmen } from './baukasten/kartenrahmen';
 import { detailsEmpfangen, detailsSenden } from './unterbau/fensterabgleich';
@@ -52,6 +52,9 @@ export async function ordnerHolen(projekt: string, pfad: string, neu = false): P
   setInhalt(schluessel(projekt, pfad), (await ruf<{ eintraege: Eintrag[] }>(`/api/ablage/liste?projekt=${projekt}&pfad=${encodeURIComponent(pfad)}`)).eintraege);
 }
 export const ordnerVergessen = (projekt: string) => { for (const k of Object.keys(inhalt)) if (k.startsWith(`${projekt}|`)) setInhalt(k, undefined!); };
+/** Der Projektordner hat sich auf dem Dateiserver geändert (z. B. Ordnernamen angeglichen): vergessen und die offene Ansicht von vorn lesen. */
+const [ordnerStand, setOrdnerStand] = createSignal(0);
+export const ordnerNeuLesen = (projekt: string) => { ordnerVergessen(projekt); setOrdnerStand(ordnerStand() + 1); };
 /** Die Unterordner als Knoten für den Baum-Baustein – bis wohin geholt ist; „dazu“: Pfade, die es noch nicht gibt (werden angelegt). */
 export function ordnerKnoten(projekt: string, wurzel: string, dazu: string[] = []): Knoten[] {
   const extra = new Set(dazu.flatMap((d) => d.split('/').filter(Boolean).map((_, i, t) => t.slice(0, i + 1).join('/'))));
@@ -138,6 +141,7 @@ export function DateienAnsicht() {
   };
   // Projekt gewechselt (oder sein Ordner geändert): von vorn
   createEffect(on(() => [projekt()?.id, projekt()?.werte.ordner] as const, (neu, alt) => { if (alt && alt[0] === neu[0] && alt[1] !== neu[1] && projekt()) ordnerVergessen(projekt()!.id); setPfad(''); setGewaehlt(null); setStoerung(''); if (projekt()) void hole('', true); }));
+  createEffect(on(ordnerStand, () => { setPfad(''); setGewaehlt(null); if (projekt()) void hole('', true); }, { defer: true }));
   const gehe = (p: string) => { setPfad(p); setGewaehlt(null); void hole(p); };
 
   const knoten = createMemo((): Knoten[] => (projekt() ? ordnerKnoten(projekt()!.id, String(projekt()!.werte.name ?? 'Projekt')) : []));   // ohne Projekt (Ansicht offen, Projekt noch nicht gewählt) gibt es keinen Baum
@@ -160,7 +164,9 @@ export function DateienAnsicht() {
     <Show when={projekt()} fallback={<Rahmen schluessel="dateien" inhalt={<ProjektFehlt />} />}>
       <Rahmen schluessel="dateien" steuer={(s) => (rahmen = s)}
         knoepfe={[...(officeAn() && darf('dokument', 'schreiben') ? [{ titel: 'Neu', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeu(true) } as Knopf] : []),
-          ...formKnoepfe(), { titel: 'Aktualisieren', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void hole(pfad(), true) }]}
+          ...formKnoepfe(), { titel: 'Aktualisieren', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void hole(pfad(), true) },
+          // Namen im Projektordner ans Projekt angleichen (Kürzel der Vorlage, Stammordner) – mit Vorschau, danach neu lesen
+          ...ordnernamenKnopf(projekt()?.id).map((k) => ({ ...k, gruppe: 'Ordner' }))]}
         menueMitte={
           <nav class="krumen" aria-label="Pfad">
             <button onClick={() => gehe('')}>{String(projekt()!.werte.name)}</button>
@@ -368,7 +374,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
       ? <Mittetext text={mein.loading ? 'Wird gelesen …' : 'Noch kein eigener Ordner gewählt.'}><Show when={!mein.loading}><button type="button" class="knopf" onClick={() => appOeffnen('verwaltung', 'konto')}>In Mein Konto festlegen</button></Show></Mittetext>
       : <ProjektFehlt />} />}>
       <Rahmen schluessel={schluessel} steuer={(x) => (rahmen = x)}
-        knoepfe={[...formKnoepfe(), { titel: 'Neu einlesen', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void laden(true) }, ...projektordnerKnopf(p.ort || p.mein ? undefined : projekt()?.id)]}
+        knoepfe={[...formKnoepfe(), { titel: 'Neu einlesen', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void laden(true) }, ...projektordnerKnopf(p.ort || p.mein ? undefined : projekt()?.id), ...ordnernamenKnopf(p.ort || p.mein ? undefined : projekt()?.id)]}
         menueMitte={<>
           <Filtersuche text={suche()} onText={setSuche} arten={arten()} ids={() => alle().map((d) => d.pfad)} onNehmen={(k, w, nicht) => setBed(umschalten(bed(), k, w, nicht))} onWeiter={() => undefined}
             platzhalter="Dateien durchsuchen und filtern (Name, Ordner, Art)" name="Dateien durchsuchen" />

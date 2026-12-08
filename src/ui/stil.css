@@ -2552,6 +2552,8 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .po-ort input { flex: 1 1 calc(180 * var(--px)); min-width: 0; }
 .po-ort input.po-kuerzel { flex: 0 0 calc(90 * var(--px)); }
 .po-datei > span { overflow-wrap: anywhere; }
+.po-ort .haken-zeile { flex: none; white-space: nowrap; padding: 0; }
+.po-namen { max-height: 45vh; margin-top: calc(6 * var(--px)); } .po-name { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: calc(10 * var(--px)); padding: calc(3 * var(--px)) calc(8 * var(--px)); border-bottom: 1px solid var(--rand); font-size: calc(13 * var(--px)); } .po-name span { overflow-wrap: anywhere; }
 @media (max-width: 820px) { .po-datei { grid-template-columns: 1fr; } }
 
 /* Verwaltung → Neuigkeiten-Mail (neumail.tsx) */

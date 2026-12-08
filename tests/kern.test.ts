@@ -2257,6 +2257,13 @@ test('Projektordner nach der Projektvorlage (wie bisher): Kürzel ersetzt, Platz
   assert.equal(o.vorlagenKuerzel(['000 Planung', '000 Fotos', '1. Sonstiges']), '000', 'Kürzel der Vorlage nur aus Ziffern');
   assert.equal(o.vorlagenKuerzel(['1. Planung', '2. Ausschreibung']), '', 'Zählung ist kein Kürzel');
   assert.equal(o.sollName('A0001 Fotos', 'A000', 'A483'), 'A0001 Fotos', 'anderes Kürzel bleibt');
+  // vorhandenen Projektordner angleichen (08.12.2026): was noch „A000 …“ heißt, bekommt das Kürzel des Projekts – tiefste zuerst
+  const schief = [{ pfad: 'A000 1. Planung', ordner: true }, { pfad: 'A000 1. Planung/A000 Adressdatei.xlsx', ordner: false }, { pfad: 'A000 1. Planung/Notiz.txt', ordner: false },
+    { pfad: 'A000 Fotos', ordner: true }, { pfad: 'A000 Fotos/Thumbs.db', ordner: false }, { pfad: 'Sonstiges', ordner: true }];
+  assert.deepEqual(o.namenPlan(schief, 'A780'), { vk: 'A000', umbenennen: [{ pfad: 'A000 1. Planung/A000 Adressdatei.xlsx', name: 'A780 Adressdatei.xlsx' }, { pfad: 'A000 1. Planung', name: 'A780 1. Planung' }, { pfad: 'A000 Fotos', name: 'A780 Fotos' }] });
+  assert.deepEqual(o.namenPlan(schief, '').umbenennen.map((x) => x.name), ['Adressdatei.xlsx', '1. Planung', 'Fotos'], 'Projekt ohne Kürzel: das der Vorlage fällt weg');
+  assert.deepEqual(o.namenPlan(schief, 'a000').umbenennen, [], 'Kürzel stimmt schon: nichts zu tun');
+  assert.deepEqual(o.namenPlan([{ pfad: '1. Planung', ordner: true }, { pfad: '2. Ausschreibung', ordner: true }], 'A780'), { vk: '', umbenennen: [] }, 'Ordner ohne Kürzel bleiben');
   assert.equal(o.vorlageFinden(['A0 Projektvorlage', 'A0 Projektvorlage LEER', 'A483 Neubau']), 'A0 Projektvorlage LEER');
   assert.equal(o.vorlageFinden(['A483 Neubau']), null);
   assert.ok(o.hatKuerzel('A450.1 Kordts Feld', 'A450.1') && !o.hatKuerzel('A450.10 Weg', 'A450.1') && !o.hatKuerzel('A4501', 'A450'));

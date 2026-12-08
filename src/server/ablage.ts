@@ -7,7 +7,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { PAPIERKORB, ablageordner, vorhandenenOrdnerFinden, wahlBezug, type Ablagerolle, type Platzhalter, ordnerName, endungVon } from '../kern/ablageordner';
 import { Eingabefehler, istKennung } from '../kern/modell';
-import { einsortieren, kuerzel, projektPfad, kuerzelVorschlag, vorlageFinden, vorlagePlan, type Baumeintrag } from '../module/projekte/projektordner';
+import { einsortieren, kuerzel, namenPlan, projektPfad, kuerzelVorschlag, vorlageFinden, vorlagePlan, type Baumeintrag } from '../module/projekte/projektordner';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { AKTE_ORDNER } from '../module/personal/beipackzettel';
 import type { Modulregister } from '../kern/modul';
@@ -18,7 +18,7 @@ import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { heuteIso } from '../kern/datum';
 import { gleicherInhalt, summeEintragen, summeVon } from './dateisummen';
-import { nummerUndName } from '../kern/werttext';
+import { mitProjektnummer, nummerUndName } from '../kern/werttext';
 import { AKQUISE_EINSTELLUNG_ID, akquiseOrdnerNamen } from '../module/akquise/beipackzettel';
 
 // ---------- Geheimnisse: verschlüsselt in der Datenbank, der Schlüssel liegt im Daten-Volume ----------
@@ -619,6 +619,45 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     for (const s of liste) { const r = await ausfuehrenAktion(wer, s); neu.push(...r.neu); zurueck.unshift(...r.zurueck); }
     return { neu, zurueck };
   };
+  // Ordnernamen eines vorhandenen Projektordners angleichen (08.12.2026): Unterordner und Dateien mit dem Kürzel der Vorlage („A000 …“)
+  // bekommen das Kürzel des Projekts; der Stammordner heißt wie das Projekt (Projektnummer nur mit dem Schalter des Büros). Erst die
+  // Vorschau (GET), umbenannt wird nur auf dem Produktivserver (POST) – gerechnet wird beide Male hier, nie aus übergebenen Pfaden.
+  const namenstand = async (wer: Benutzer, projekt: unknown, kuerzelWunsch?: unknown) => {
+    if (!(await darf(db, wer, 'projekt', 'schreiben'))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
+    const pr = await alsBenutzer(db, wer, async (c) => (await c.query('select nummer, name, ordner from o_projekt where id = $1 and not geloescht', [istKennung(projekt) ? projekt : null])).rows[0]);
+    if (!pr) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
+    if (!pr.ordner) throw new Ablehnung('Dem Projekt ist noch kein Ordner zugeordnet');
+    const z = await zugang(db), pfad = sauber(String(pr.ordner)), nummer = String(pr.nummer ?? '').trim(), alt = pfad.split('/').pop() ?? '';
+    const soll = ordnerName((mitProjektnummer() ? `${nummer} ${String(pr.name ?? '')}` : String(pr.name ?? '')).trim());
+    const code = kuerzelWunsch == null ? kuerzelVorschlag(mitProjektnummer() ? nummer : '', soll || alt) : ordnerName(String(kuerzelWunsch)).replace(/\s+/g, '').slice(0, 20);
+    const baum = ((await (await dienst('/baum', { zugang: z, pfad }, 120000)).json()) as { eintraege: Baumeintrag[] }).eintraege;
+    const plan = namenPlan(baum, code);
+    // Stammordner: vorgeschlagen (angehakt), wenn er nur wegen der Projektnummer vorn anders heißt; sonst zur Wahl (z. B. nach geändertem Projektnamen)
+    const nurNummer = !mitProjektnummer() && !!nummer && alt === ordnerName(`${nummer} ${String(pr.name ?? '')}`.trim());
+    return { pfad, kuerzel: code, vorlagenKuerzel: plan.vk, umbenennen: plan.umbenennen, stamm: soll && soll !== alt ? { alt, neu: soll, vorschlag: nurNummer } : null, testserver: nurLesen, z };
+  };
+  app.get('/api/ablage/ordnernamen', { preHandler: e.nurAngemeldet }, async (req) => {
+    const q = req.query as { projekt?: string; kuerzel?: string };
+    const { z: _z, ...s } = await namenstand(req.benutzer!, q.projekt, q.kuerzel); return s;
+  });
+  app.post('/api/ablage/ordnernamen', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { projekt?: string; kuerzel?: string; inhalt?: boolean; stamm?: boolean }, wer = req.benutzer!;
+    const s = await namenstand(wer, b.projekt, b.kuerzel);
+    if (nurLesen) return { testserver: true, umbenannt: 0, stamm: false, fehler: [] as string[] };
+    const fehler: string[] = []; let umbenannt = 0, stamm = false;
+    if (b.inhalt !== false) for (const x of s.umbenennen) {   // tiefste zuerst; Dokumente des Projekts ziehen mit (ausfuehrenAktion)
+      try { await ausfuehrenAktion(wer, { art: 'umbenennen', projekt: String(b.projekt), pfade: [x.pfad], name: x.name }); umbenannt++; }
+      catch (err) { if (!(err instanceof Dienstfehler) && !(err instanceof Ablehnung)) throw err; fehler.push(`${x.pfad}: ${err.message}`); }
+    }
+    if (b.stamm && s.stamm) {
+      try {
+        const neu = ((await (await dienst('/aktion', { zugang: s.z, art: 'umbenennen', pfade: [s.pfad], name: s.stamm.neu }, 600000)).json()) as { neu: string[] }).neu[0];
+        if (neu) { await vorgangAusfuehren(db, e.register, wer, [{ id: randomUUID(), objekt: 'projekt', art: 'aendern', objektId: String(b.projekt), werte: { ordner: neu }, gesehen: ALLES_GESEHEN }]); e.nachBefehlen(); stamm = true; }
+      } catch (err) { if (!(err instanceof Dienstfehler)) throw err; fehler.push(`${s.stamm.alt}: ${err.message}`); }
+    }
+    return { testserver: false, umbenannt, stamm, fehler };
+  });
+
   app.post('/api/ablage/aktion', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { schritte?: Schritt[] } & Partial<Schritt>;
     // Rückgängig/Wiederholen: mehrere Schritte nacheinander
