@@ -42,6 +42,7 @@ export const besprechungspunkt: ObjektModell = {
     { name: 'frist', titel: 'bis', art: 'datum', datumVorschlaege: [{ titel: '+1 Woche', wochen: 1 }, { titel: '+2 Wochen', wochen: 2 }] },
     { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein' },
     { name: 'aufgabe', titel: 'To-do dazu', art: 'verweis', ziel: 'aufgabe', verborgen: true },       // setzt der Server
+    { name: 'weiter', titel: 'Läuft weiter in', art: 'verweis', ziel: 'besprechungspunkt', verborgen: true },   // in die nächste Besprechung übernommen – das To-do hängt dann dort
     { name: 'aus', titel: 'Übernommen aus', art: 'verweis', ziel: 'besprechungspunkt', verborgen: true },   // der Punkt der vorigen Besprechung
   ],
 };
@@ -49,7 +50,7 @@ export const besprechungspunkt: ObjektModell = {
 /** Offene Punkte der vorigen Besprechung, die in dieser noch nicht stehen – für „Offene Punkte übernehmen“ (Informationen laufen nicht mit). */
 export function offeneVon<T extends { id: string; werte: Werte }>(vorige: T[], hier: T[]): T[] {
   const da = new Set(hier.map((p) => String(p.werte.aus ?? '')));
-  return vorige.filter((p) => p.werte.erledigt !== true && p.werte.art !== 'info' && !da.has(p.id));
+  return vorige.filter((p) => p.werte.erledigt !== true && p.werte.art !== 'info' && !p.werte.weiter && !da.has(p.id));
 }
 
 export const besprechungAusdruck: Ausdruck = {

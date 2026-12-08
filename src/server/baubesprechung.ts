@@ -14,6 +14,8 @@ export function besprechungsregelnAnmelden(): void {
       const e = { ...(vorher as Werte | undefined), ...werte } as Werte, folge = (objekt: string, art: Befehl['art'], objektId: string, w?: Werte): Befehl => ({ id: randomUUID(), objekt, art, objektId, gesehen: b.gesehen, ...(w ? { werte: w } : {}) } as Befehl);
       const todo = e.aufgabe ? (await c.query('select id, titel, faellig, personen, erledigt, geloescht from o_aufgabe where id = $1', [e.aufgabe])).rows[0] as { id: string; titel: string; faellig: string | Date | null; personen: string | null; erledigt: boolean; geloescht: boolean } | undefined : undefined;
       if (b.art === 'loeschen') return todo && !todo.geloescht && !todo.erledigt ? [folge('aufgabe', 'loeschen', todo.id)] : [];
+      // weitergeführt in der nächsten Besprechung: das To-do hängt am neuen Punkt, dieser hier braucht keines mehr
+      if (e.weiter) return [];
       const soll = e.art !== 'info' && liste(e.personen).length > 0;
       if (!soll) return todo && !todo.geloescht && !todo.erledigt ? [folge('aufgabe', 'loeschen', todo.id), folge('besprechungspunkt', 'aendern', b.objektId, { aufgabe: null })] : [];
       const titel = String(e.text ?? '').split('\n')[0]!.slice(0, 200);

@@ -30,11 +30,11 @@ export function BesprechungPunkte(p: { z: Zeile }): JSX.Element {
   const uebernehmen = () => {
     const n = Math.max(0, ...punkteVon(p.z.id).map((x) => Number(x.werte.reihe) || 0));
     // der Punkt läuft in dieser Besprechung weiter – sein To-do bleibt dasselbe (es hängt jetzt am neuen Punkt)
-    ausfuehrenMehrere(offen().flatMap((x, i): Vorlage[] => [
-      { objekt: 'besprechungspunkt', art: 'aendern' as const, objektId: x.id, werte: { aufgabe: null } },
-      { objekt: 'besprechungspunkt', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: w().projekt ?? null, besprechung: p.z.id, reihe: n + i + 1, text: x.werte.text ?? '', art: x.werte.art ?? 'aufgabe',
+    ausfuehrenMehrere(offen().flatMap((x, i): Vorlage[] => { const neu = neueKennung(); return [
+      { objekt: 'besprechungspunkt', art: 'aendern' as const, objektId: x.id, werte: { aufgabe: null, weiter: neu } },
+      { objekt: 'besprechungspunkt', art: 'anlegen' as const, objektId: neu, werte: { projekt: w().projekt ?? null, besprechung: p.z.id, reihe: n + i + 1, text: x.werte.text ?? '', art: x.werte.art ?? 'aufgabe',
         firma: x.werte.firma ?? null, personen: x.werte.personen ?? null, frist: x.werte.frist ?? null, erledigt: false, aufgabe: x.werte.aufgabe ?? null, aus: x.id } },
-    ]), 'Offene Punkte der vorigen Besprechung übernehmen');
+    ]; }), 'Offene Punkte der vorigen Besprechung übernehmen');
     hinweis('Übernommen – die Punkte stehen unten und laufen hier weiter.');
   };
   return (
