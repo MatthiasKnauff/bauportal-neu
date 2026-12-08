@@ -46,6 +46,20 @@ services:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
       TZ: Europe/Berlin
 
+  # Tunnel zum Büronetz (08.12.2026): läuft das Bauportal außer Haus (Cloud), verbindet er den Dateidienst per WireGuard mit der FRITZ!Box
+  # des Büros – im Netz des Dateidienstes, nur die Adresse des Dateiservers geht hindurch. Ohne WG_KONFIG (WireGuard-Datei der FRITZ!Box,
+  # base64; trägt die Deploy-Automatik ein) ist er aus.
+  tunnel:
+    image: __IMAGE_BASE__-tunnel:__TAG__
+    container_name: ${INSTANZ:-__NAME__}-tunnel
+    restart: unless-stopped
+    network_mode: service:dateidienst
+    cap_add: [NET_ADMIN]
+    environment:
+      WG_KONFIG: ${WG_KONFIG:-}
+      DATEISERVER_IP: ${DATEISERVER_IP:-}
+      TZ: Europe/Berlin
+
   # Bauportal Office (wie bisher): Collabora Online bearbeitet Word-, Excel-, PowerPoint- und OpenDocument-Dateien im Browser.
   # Kein Port nach außen – die App reicht /office (Seiten und WebSocket) hierher weiter. Dateien holt und speichert der Editor nur
   # bei der App im Docker-Netz (WOPI, aliasgroup1) – kein Zugang zum Dateiserver, keine Zugangsdaten. Braucht etwa 1–2 GB Arbeitsspeicher.
