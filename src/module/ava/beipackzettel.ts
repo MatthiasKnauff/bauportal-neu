@@ -159,7 +159,8 @@ export const lvPosition: ObjektModell = {
     { name: 'nachtrag', titel: 'Nachtrag', art: 'verweis', ziel: 'nachtrag', inListe: true, breite: 160, gruppe: 'Position' },   // leer: Position der Ausschreibung; mit Nachtrag: erst nach der Vergabe, nicht im Preisspiegel
     { name: 'quelle', titel: 'Aus Liste oder Modell', art: 'text', verborgen: true },
     { name: 'skizze', titel: 'Ansicht (aus der Fenster- & Türliste)', art: 'text', verborgen: true, grenze: 200000 },
-    { name: 'ohne_skizze', titel: 'Ansicht nicht im LV', art: 'ja_nein', verborgen: true },   // die Ansicht wurde an der Position aus dem LV genommen – der Abgleich bringt sie nicht wieder (08.12.2026)
+    { name: 'ohne_skizze', titel: 'Ansicht nicht im LV', art: 'ja_nein', verborgen: true },
+    { name: 'skizze_mass', titel: 'Ansicht mit Maßen', art: 'text', verborgen: true },   // „ja“/„nein“ – leer: Vorgabe (Türen mit, Fenster ohne Maße) (09.12.2026)   // die Ansicht wurde an der Position aus dem LV genommen – der Abgleich bringt sie nicht wieder (08.12.2026)
     { name: 'quelle_stand', titel: 'Stand der Quelle bei der letzten Übernahme', art: 'text', verborgen: true },   // je Feld, was die Quelle zuletzt geliefert hat (module/ava/lvplan.ts standVon) – Änderungen im LV bleiben, bis ↩   // Schlüssel „Quelle|Gruppe|…“ (module/ava/lvplan.ts) – hält LV und Quelle abgleichbar
     { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung (GAEB)', art: 'text', verborgen: true },

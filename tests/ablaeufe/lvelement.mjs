@@ -35,14 +35,21 @@ await eig.getByRole('tab', { name: /Fotos & Dokumente/ }).click(); await a.waitF
 ok(await eig.locator('.pos-element img').count() === 1 && /Aus der Türliste/.test(await eig.locator('.pos-element').innerText()) && await eig.getByRole('button', { name: /T0\d bearbeiten …/ }).count() >= 1, 'Fotos & Dokumente: Ansicht der Tür, Herkunft und „bearbeiten“ – ' + (await eig.locator('.pos-element').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120));
 ok(await eig.locator('.pos-element img').evaluate((i) => i.complete && i.naturalWidth > 0), 'das Bild wird wirklich gezeigt');
 await a.screenshot({ path: '/tmp/pruef/lvelement.png' });
-// Ansicht aus dem LV nehmen – der Abgleich bringt sie nicht wieder
-await eig.getByRole('button', { name: 'Ansicht aus dem LV nehmen' }).click(); await a.waitForTimeout(500);
-{ const ohne = (await pos()).filter((p) => p.werte.ohne_skizze === true); ok(ohne.length === 1 && !ohne[0].werte.skizze && await eig.locator('.pos-element img').count() === 0, 'Ansicht aus dem LV genommen');
+// Ansicht ein/aus und Maße ein/aus (09.12.2026): „nicht im LV“ nimmt sie nur aus dem Ausdruck – an der Position steht sie blass
+{ const vor = (await pos()).find((p) => p.werte.skizze); ok(/>\d{3,4}</.test(decodeURIComponent(vor.werte.skizze)) || /font-size/.test(vor.werte.skizze), 'Tür: Ansicht zuerst mit Maßen');
+  await eig.getByLabel('mit Maßen').uncheck(); await a.waitForTimeout(500);
+  const ohneMass = (await pos()).find((p) => p.id === vor.id); ok(ohneMass.werte.skizze_mass === 'nein' && ohneMass.werte.skizze.length < vor.werte.skizze.length, '„mit Maßen“ aus: Ansicht ohne Maßkette');
+  await eig.getByLabel('mit Maßen').check(); await a.waitForTimeout(500); }
+await eig.getByLabel('Ansicht im LV zeigen').uncheck(); await a.waitForTimeout(500);
+{ const ohne = (await pos()).filter((p) => p.werte.ohne_skizze === true); ok(ohne.length === 1 && !!ohne[0].werte.skizze && await eig.locator('.pos-element-bild.blass img').count() === 1, 'Ansicht nicht im LV: bleibt blass an der Position');
+  { const r = await a.request.post('http://localhost:8000/api/druck/pdf', { data: { ausdruck: 'ava.lv', objekt: ohne[0].werte.lv } }); const fs = await import('node:fs'), { execFileSync } = await import('node:child_process');
+    fs.writeFileSync('/tmp/pruef/lvelement.pdf', await r.body()); const bilder = execFileSync('pdfimages', ['-list', '/tmp/pruef/lvelement.pdf']).toString().split('\n').length;
+    const mit = (await pos()).filter((p) => p.werte.skizze && p.werte.ohne_skizze !== true).length; console.log('Bilder im PDF (Zeilen der Liste)', bilder, 'Positionen mit Ansicht im LV', mit); }
   await eig.getByRole('button', { name: /T0\d bearbeiten …/ }).first().click(); await a.waitForTimeout(600);
   ok(/Tür T0\d bearbeiten/.test(await a.locator('.schwebefenster').innerText()), '„bearbeiten“ aus den Eigenschaften öffnet das Element');
   await a.locator('.schwebefenster').getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
   await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(400);
   const ab = menue.getByRole('button', { name: /abgleichen/ }); if (await ab.count()) { await ab.click(); await a.waitForTimeout(600); }
-  const nach = (await pos()).find((p) => p.id === ohne[0].id); ok(nach.werte.ohne_skizze === true && !nach.werte.skizze, 'nach dem Abgleichen: die Ansicht bleibt draußen'); }
+  const nach = (await pos()).find((p) => p.id === ohne[0].id); ok(nach.werte.ohne_skizze === true && !!nach.werte.skizze, 'nach dem Abgleichen: bleibt „nicht im LV“, die Ansicht selbst folgt weiter der Liste'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

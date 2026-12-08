@@ -5,7 +5,7 @@ import { For, Show, createMemo } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { naechsteLaufnummer, type Werte } from '../kern/modell';
 import { lvZeilen, maskeLesen, nummerieren, type LvZeile } from '../module/ava/lvbaum';
-import { abgleichen, quelleVon, standVon, teilplan, type Abgleich, type LvZeilePlan } from '../module/ava/lvplan';
+import { abgleichen, quelleVon, skizzeFuer, standVon, teilplan, type Abgleich, type LvZeilePlan } from '../module/ava/lvplan';
 import { MODELL, bauteileInsLv, modellCodes, gliederungLesen } from '../module/ava/modellplan';
 import { positionenGeholt, positionenZu } from './positionen';
 import { gattungVon, insLvArt, quellenId, tuerenInsLv, type Gattung } from '../module/ava/tueren';
@@ -82,7 +82,7 @@ function lvBefehle(lv: Zeile, a: Abgleich): Vorlage[] {
     const zeile: LvZeile = { id, ebene: titel ? (ordnung.find((x) => x.id === titel)?.ebene ?? 0) + 1 : 0, titel: z.art === 'titel', oz: '', eltern: titel };
     if (vor) ordnung.splice(nach + 1, 0, zeile); else ordnung.push(zeile);
     schluessel.set(id, z.schluessel);
-    neuWerte.set(id, { projekt: lv.werte.projekt ?? null, lv: lv.id, art: z.art, kurztext: z.kurztext, langtext: z.langtext || null, menge: z.menge, einheit: z.einheit || null, quelle: z.schluessel, quelle_stand: standVon(z), ...(z.katalog ? { katalog: z.katalog } : {}), ...(z.skizze ? { skizze: z.skizze } : {}), ...(z.ep != null ? { ep: z.ep } : {}) });
+    neuWerte.set(id, { projekt: lv.werte.projekt ?? null, lv: lv.id, art: z.art, kurztext: z.kurztext, langtext: z.langtext || null, menge: z.menge, einheit: z.einheit || null, quelle: z.schluessel, quelle_stand: standVon(z), ...(z.katalog ? { katalog: z.katalog } : {}), ...(skizzeFuer(z, {}) ? { skizze: skizzeFuer(z, {}) } : {}), ...(z.ep != null ? { ep: z.ep } : {}) });
   }
   const oz = nummerieren(ordnung, maskeLesen(lv.werte.oz_maske));
   const befehle: Vorlage[] = [...neuWerte].map(([id, w]) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: id, werte: { ...w, oz: oz.get(id) ?? '' } }));

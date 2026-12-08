@@ -41,6 +41,11 @@ export function mengeVon<T extends E>(q: T, alle: ReadonlyMap<string, T>, menge:
   return s / 100;
 }
 
+/** Fenster oder Tür? Aus dem Quellenschlüssel einer Position („<liste>#fenster|…“, module/ava/tueren.ts) – für Ausdruck und Oberfläche. */
+export const elementGattung = (quelle: unknown): 'fenster' | 'tuer' | null => { const g = String(quelle ?? '').split('|')[0]!.split('#')[1]; return g === 'fenster' || g === 'tuer' ? g : null; };
+/** Steht die Ansicht der Position im Ausdruck? wahl (Layout des LV, je Gattung): „alle“, „keine“ oder wie an der Position eingestellt. */
+export const ansichtImDruck = (w: Werte, wahl: string | undefined): boolean => !!w.skizze && (wahl === 'alle' || (wahl !== 'keine' && w.ohne_skizze !== true));
+
 // ---------- Bezugs- und Wiederholungsbeschreibung (GAEB DA XML, Fachdokumentation 4.4.4) ----------
 // Eine Position mit „Bezug auf Position“ ist eine Wiederholungsbeschreibung: Ihr Langtext nennt nur, was gegenüber der Bezugsposition
 // anders ist. Die Kennzeichnungen „Bezugsbeschreibung“ und „Wiederholungsbeschreibung zu …, jedoch“ setzt das Programm (Druck, GAEB).

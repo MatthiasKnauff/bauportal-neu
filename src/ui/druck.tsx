@@ -118,7 +118,9 @@ function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: 
   if (b.art === 'lv') return { titel: b.titel, felder: [
     { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id),
     { name: 'preise', titel: 'Mit den geschätzten Preisen (sonst leer zum Ausfüllen)', art: 'ja_nein', stelle: `${b.id}.preise` },
-    { name: 'kurz', titel: 'Nur Kurztexte (ohne Langtexte)', art: 'ja_nein', stelle: `${b.id}.kurz` }] };
+    { name: 'kurz', titel: 'Nur Kurztexte (ohne Langtexte)', art: 'ja_nein', stelle: `${b.id}.kurz` },
+    { name: 'fenster', titel: 'Ansichten der Fenster', art: 'auswahl', optionen: [{ wert: '', titel: 'wie an der Position eingestellt' }, { wert: 'alle', titel: 'alle zeigen' }, { wert: 'keine', titel: 'keine zeigen' }], stelle: `${b.id}.fenster`, vorgabe: '' },
+    { name: 'tueren', titel: 'Ansichten der Türen', art: 'auswahl', optionen: [{ wert: '', titel: 'wie an der Position eingestellt' }, { wert: 'alle', titel: 'alle zeigen' }, { wert: 'keine', titel: 'keine zeigen' }], stelle: `${b.id}.tueren`, vorgabe: '' }] };
   if (b.art === 'berechnet') { const q = DRUCKQUELLEN[b.quelle]?.papier; return { titel: b.titel, felder: [
     { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id),
     ...(DRUCKQUELLEN[b.quelle]?.schalter ?? []).map((s) => ({ name: s.name, titel: s.titel, art: 'ja_nein' as const, stelle: `${b.id}.${s.name}` })),

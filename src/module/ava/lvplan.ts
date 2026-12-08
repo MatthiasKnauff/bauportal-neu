@@ -9,7 +9,7 @@ type E = { id: string; werte: Werte };
 /** Eine geplante LV-Zeile. `herkunft`: Kennungen der Einträge in der Quelle, aus denen sie entsteht. */
 /** katalog: Nr. der Position in den Katalogen (für die eigenen Preise aus Vergaben) */
 /** aufteilung: wohin die Zeile beim Aufteilen auf mehrere LVs gehört (Gebäudemodell: Leistungsbereich, sonst Kostengruppe) */
-export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'normal'; kurztext: string; langtext: string; menge: number | null; einheit: string; herkunft: string[]; katalog?: string; ep?: number | null; aufteilung?: string; skizze?: string }   // skizze: Ansicht (SVG) aus der Fenster- & Türliste   // ep: Schätzpreis (nur beim Anlegen, z. B. aus der Kostenermittlung)
+export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'normal'; kurztext: string; langtext: string; menge: number | null; einheit: string; herkunft: string[]; katalog?: string; ep?: number | null; aufteilung?: string; skizze?: string; skizzeMass?: string; massVorgabe?: boolean }   // skizze: Ansicht (SVG) aus der Fenster- & Türliste, skizzeMass: dieselbe mit Maßen; massVorgabe: mit Maßen, solange die Position nichts anderes sagt   // ep: Schätzpreis (nur beim Anlegen, z. B. aus der Kostenermittlung)
 
 /** Kurzer, fester Fingerabdruck eines Textes (FNV-1a, 8 Hex-Zeichen). */
 export function abdruck(s: string): string {
@@ -18,6 +18,8 @@ export function abdruck(s: string): string {
   return h.toString(16).padStart(8, '0');
 }
 
+/** Die Ansicht einer Planzeile für eine Position: mit Maßen, wenn die Position es will („ja“) bzw. nichts sagt und die Quelle es vorgibt. */
+export const skizzeFuer = (z: LvZeilePlan, w: Werte): string => ((w.skizze_mass === 'ja' || (w.skizze_mass !== 'nein' && z.massVorgabe)) && z.skizzeMass ? z.skizzeMass : z.skizze ?? '');
 export const quelleVon = (p: E) => String(p.werte.quelle ?? '').split('|')[0] ?? '';
 
 /** Stand der Quelle bei der letzten Übernahme (Wunsch 05.12.2026): je Feld ein Fingerabdruck. Damit ist klar, wer geändert hat –
@@ -50,8 +52,9 @@ export function abgleichen(plan: LvZeilePlan[], vorhanden: E[], quelle: string):
     if (quelleNeu('kurztext') && String(p.werte.kurztext ?? '') !== z.kurztext) w.kurztext = z.kurztext;
     if (z.art !== 'titel' && quelleNeu('langtext') && String(p.werte.langtext ?? '') !== z.langtext) w.langtext = z.langtext;
     if (z.menge != null && quelleNeu('menge') && Number(p.werte.menge ?? 0) !== z.menge) w.menge = z.menge;
-    // die Ansicht folgt immer der Liste – außer sie wurde an der Position aus dem LV genommen (ohne_skizze)
-    const skizze = p.werte.ohne_skizze === true ? '' : z.skizze ?? '';
+    // die Ansicht folgt immer der Liste – mit oder ohne Maße, wie die Position es sagt. „Nicht im LV“ (ohne_skizze) nimmt sie nur aus dem
+    // Ausdruck: an der Position bleibt sie blass stehen (09.12.2026)
+    const skizze = skizzeFuer(z, p.werte);
     if (skizze !== String(p.werte.skizze ?? '')) w.skizze = skizze || null;
     if (Object.keys(w).length || (st && standVon(z) !== String(p.werte.quelle_stand))) w.quelle_stand = standVon(z);
     if (Object.keys(w).length) erg.aendern.push({ id: p.id, werte: w }); else erg.gleich++;

@@ -8,7 +8,7 @@ import { zumDrucken } from './textergaenzung';
 import type { Feld, ObjektModell, Wert, Werte } from './modell';
 import { nachOz } from './oz';
 import { skizzenEinsetzen, type Angeheftet, type BildAdresse } from './skizze';
-import { bezuege, istHinweis, istZuschlag, mengeVon, merktext, nachKennung, zaehltZurSumme, zuschlagAuf } from './lvarten';
+import { ansichtImDruck, bezuege, elementGattung, istHinweis, istZuschlag, mengeVon, merktext, nachKennung, zaehltZurSumme, zuschlagAuf } from './lvarten';
 import { geld, mitProjektnummer, jsonAus } from './werttext';
 import { htmlText as sicher } from './xml';
 import { KARTE_CSS, karteHtml, kartenMass, angabenAn, legendeWo, type KartenDruck } from './kartendruck';
@@ -739,6 +739,8 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: 
   const preise = e[`${b.id}.preise`] === 'ja', nurKurz = e[`${b.id}.kurz`] === 'ja';
   const z = nachOz(eintraege), alle = nachKennung(eintraege), bez = bezuege(z);
   const leer = '<span class="leer">…………</span>';   // wie bisher: Punkte zum Ausfüllen
+  // Ansichten der Fenster und Türen: je Gattung alle, keine oder wie an der Position eingestellt (Stellen „<block>.fenster“ / „<block>.tueren“)
+  const ansicht = (w: Werte) => { const g = elementGattung(w.quelle); return ansichtImDruck(w, g ? e[`${b.id}.${g === 'fenster' ? 'fenster' : 'tueren'}`] : undefined) ? skizzeImg(w.skizze) : ''; };
   const offen: { oz: string; text: string; ebene: number; summe: number }[] = [];
   const oben: { oz: string; text: string; summe: number }[] = [];
   let gesamt = 0;
@@ -760,7 +762,7 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: 
     const ep = zahlVon(w.ep), gp = Math.round(menge * ep * 100) / 100, zaehlt = zaehltZurSumme(w), merk = merktext(w);
     if (zaehlt) { if (offen.length) offen[offen.length - 1]!.summe += gp; else gesamt += gp; }
     const umbruch = [w.neue_seite_vor === true ? 'vor' : '', w.neue_seite_nach === true ? 'nach' : ''].filter(Boolean).map((k) => `seite-${k}`).join(' ');
-    zeilen.push(`<tr${umbruch ? ` class="${umbruch}"` : ''}${zaehlt && gp ? ` data-gp="${gp}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${!nurKurz && bez.kennzeichen(id) ? `<div class="lv-bezug">${sicher(bez.kennzeichen(id))}</div>` : ''}${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}${!nurKurz && (bilder?.get(id) || skizzeImg(w.skizze)) ? `<div class="lv-bilder">${skizzeImg(w.skizze)}${(bilder?.get(id) ?? []).join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
+    zeilen.push(`<tr${umbruch ? ` class="${umbruch}"` : ''}${zaehlt && gp ? ` data-gp="${gp}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${!nurKurz && bez.kennzeichen(id) ? `<div class="lv-bezug">${sicher(bez.kennzeichen(id))}</div>` : ''}${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}${!nurKurz && (bilder?.get(id) || ansicht(w)) ? `<div class="lv-bilder">${ansicht(w)}${(bilder?.get(id) ?? []).join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
       + `<td class="zahl">${zu ? `auf ${zuschlagAuf(w).length} Pos.` : w.menge != null && w.menge !== '' ? sicher(menge.toLocaleString('de', { maximumFractionDigits: 3 })) : ''}</td><td>${zu ? '%' : sicher(String(w.einheit ?? ''))}</td>`
       + `<td class="betrag">${preise ? (ep ? geld(ep) : '') : leer}</td><td class="betrag">${zaehlt ? (preise ? geld(gp) : leer) : ''}</td></tr>`);
   }

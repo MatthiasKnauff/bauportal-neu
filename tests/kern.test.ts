@@ -1362,6 +1362,16 @@ test('Türbauer: Haustür – Maße von Seitenteil und Oberlicht, Briefkastenanl
   assert.ok(!tb.tuerbauZeilen({ art: 'Innentür' }).some((x) => /14351/.test(x)), 'Innentür: kein Außentür-Satz');
 });
 
+test('LV-Ausdruck: Ansichten der Fenster und Türen – wie an der Position, alle oder keine; Maße je Position', async () => {
+  const { ansichtImDruck, elementGattung } = await import('../src/kern/lvarten');
+  const { skizzeFuer } = await import('../src/module/ava/lvplan');
+  assert.equal(elementGattung('abc#fenster|Fenster|x'), 'fenster'); assert.equal(elementGattung('abc#tuer|Innentüren|x'), 'tuer'); assert.equal(elementGattung('kosten:1'), null);
+  const an = { skizze: '<svg/>' }, aus = { skizze: '<svg/>', ohne_skizze: true };
+  assert.deepEqual([ansichtImDruck(an, undefined), ansichtImDruck(aus, undefined), ansichtImDruck(aus, 'alle'), ansichtImDruck(an, 'keine'), ansichtImDruck({}, 'alle')], [true, false, true, false, false]);
+  const z = { schluessel: 's', art: 'normal' as const, kurztext: '', langtext: '', menge: 1, einheit: 'St', herkunft: [], skizze: 'ohne', skizzeMass: 'mit', massVorgabe: true };
+  assert.deepEqual([skizzeFuer(z, {}), skizzeFuer(z, { skizze_mass: 'nein' }), skizzeFuer({ ...z, massVorgabe: false }, {}), skizzeFuer({ ...z, massVorgabe: false }, { skizze_mass: 'ja' })], ['mit', 'ohne', 'ohne', 'mit']);
+});
+
 test('LV: Bezugs- und Wiederholungsbeschreibung (GAEB 4.4.4) – Regeln, Kennzeichnung, GAEB hin und zurück', async () => {
   const { bezuege } = await import('../src/kern/lvarten');
   const g = await import('../src/module/ava/gaeb');

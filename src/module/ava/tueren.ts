@@ -153,8 +153,9 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
         langtext: positionsText(zeilen, gemeinsam, gruppe), menge: zeilen.reduce((s, x) => s + Math.max(1, Math.round(Number(x.werte.anzahl ?? 1)) || 1), 0), einheit: 'St',
         herkunft: zeilen.map((x) => x.id),
         // die Ansicht steht in der Position (Entscheidung 06.12.2026) – wo ein Aufbau gebaut ist
-        ...(gruppe === 'Fenster' ? (w.aufbau ? { skizze: alsSvg(aufbauVon(w), inMm(w.b), inMm(w.h), 220, false, `p${abdruck(k)}`) } : {})
-          : inMm(w.b) && inMm(w.h) ? { skizze: tuerSvg(w, 200, true, `p${abdruck(k)}`) } : {}),   // Türen: Ansicht aus dem Türbauer, sobald die Maße stehen
+        // beide Fassungen (mit und ohne Maße): welche im LV steht, entscheidet die Position (Feld „skizze_mass“; Vorgabe Türen mit, Fenster ohne)
+        ...(gruppe === 'Fenster' ? (w.aufbau ? { skizze: alsSvg(aufbauVon(w), inMm(w.b), inMm(w.h), 220, false, `p${abdruck(k)}`), skizzeMass: alsSvg(aufbauVon(w), inMm(w.b), inMm(w.h), 280, true, `p${abdruck(k)}`), massVorgabe: false } : {})
+          : inMm(w.b) && inMm(w.h) ? { skizze: tuerSvg(w, 200, false, `p${abdruck(k)}`), skizzeMass: tuerSvg(w, 200, true, `p${abdruck(k)}`), massVorgabe: true } : {}),   // Türen: Ansicht aus dem Türbauer, sobald die Maße stehen
       });
     }
     // Zubehör der Türen (Türbauer, 08.12.2026): je Art eine eigene Position – Menge = Türen, die es haben
