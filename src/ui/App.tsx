@@ -1,4 +1,5 @@
 // Das Portal: Einrichtung, Anmeldung, Startseite mit den Kacheln und der Rahmen um jedes Modul (Kopfleiste, Reiter, Rückgängig).
+import { DateiFrageFenster } from './dateifrage';
 import { MiniListe } from './allesoffen';
 import { NeueTodoFenster } from './neuetodo';
 import { Benachrichtigungen } from './benachrichtigung';
@@ -147,6 +148,7 @@ export function App() {
       <NeuWahl /><NeueTodoFenster /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><M365Fenster /><ErkenntnisFenster /><WikiWarnung />
       <AbnahmeVorOrt />
       <KiFenster />
+      <DateiFrageFenster />
       <Show when={wartetLange() > 0}><div class="warte" role="status">Einen Moment …</div></Show>
     </>
   );

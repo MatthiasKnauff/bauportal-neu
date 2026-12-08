@@ -6,6 +6,7 @@
 // Spalten wählen/ordnen/passend machen. Mit „struktur“ (LV bearbeiten) dazu: neue Zeilen, Gliederung, Nummerieren, Ziehen an der OZ,
 // Kopieren/Einfügen, Langtext, Löschen. Nach der Vergabe ist das LV gesperrt – 🔒 schaltet es bis zum Neuladen frei.
 import { imPapierkorbAbgelegt } from '../kern/ablageordner';
+import { dateiFrage, dateienAn, imVerzeichnisLoeschen } from './dateifrage';
 import { ausschreibungsdatenOeffnen } from './avakopf';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { zeilenZiehen } from './baukasten/zeilenzug';
@@ -121,18 +122,29 @@ export function lvDateiKnoepfe(l: Zeile): Knopf[] {
   ];
 }
 const lvGesperrt = (l: Zeile | undefined) => !!l && (l.werte.status === 'vergeben' || l.werte.status === 'abgerechnet') && !FREI.has(l.id);
-/** Zeilen eines LV löschen – im Baum wie in der Karte: ein Gliederungspunkt nimmt alles darunter mit; beauftragte LVs erst nach „Freischalten“. */
-function zeilenLoeschen(ids: string[]): boolean {
+/** Zeilen eines LV löschen – im Baum wie in der Karte: ein Gliederungspunkt nimmt alles darunter mit; beauftragte LVs erst nach „Freischalten“.
+ *  Hängen Fotos oder Dokumente aus dem Projektordner daran, fragt das Bauportal vorher, ob sie auch im Verzeichnis gelöscht werden (08.12.2026).
+ *  danach: läuft, sobald gelöscht ist (auch erst nach der Rückfrage). */
+function zeilenLoeschen(ids: string[], danach?: () => void): void {
   const lvId = String(sicht.lv_position?.[ids[0] ?? '']?.werte.lv ?? ''), l = sicht.lv?.[lvId];
-  if (!l || !ids.length || !darf('lv_position', 'loeschen')) return false;
-  if (lvGesperrt(l)) { hinweis('Beauftragt – die Positionen sind Vertragsinhalt. Zum Löschen erst im LV das Bearbeiten freischalten.'); return false; }
+  if (!l || !ids.length || !darf('lv_position', 'loeschen')) return;
+  if (lvGesperrt(l)) { hinweis('Beauftragt – die Positionen sind Vertragsinhalt. Zum Löschen erst im LV das Bearbeiten freischalten.'); return; }
   const alle = new Set(ids);
   for (const z of lvZeilen(positionenDes(lvId, true))) if (z.eltern && alle.has(z.eltern)) alle.add(z.id);
-  ausfuehrenMehrere([...alle].map((id) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: id })), alle.size === 1 ? 'Zeile löschen' : `${alle.size} Zeilen löschen`);
-  hinweis(`${alle.size === 1 ? 'Zeile' : `${alle.size} Zeilen`} gelöscht.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
-  return true;
+  const dateien = dateienAn(alle), was = alle.size === 1 ? 'Zeile' : `${alle.size} Zeilen`;
+  /** behalten: die Dateien bleiben im Projektordner, nur nicht mehr an der (gelöschten) Position */
+  const los = (behalten: boolean) => {
+    ausfuehrenMehrere([...[...alle].map((id) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: id })),
+      ...(behalten ? dateien.map((d) => ({ objekt: 'dokument', art: 'aendern' as const, objektId: d.id, werte: { bezug: null, bezug_objekt: null } })) : [])], `${was} löschen`);
+    if (!behalten) imVerzeichnisLoeschen(dateien);
+    hinweis(`${was} gelöscht.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+    danach?.();
+  };
+  if (!dateien.length) { los(true); return; }
+  dateiFrage({ titel: `${was} löschen`, behaltenTitel: 'Dateien behalten', behalten: () => los(true), auch: () => los(false),
+    text: `${dateien.length === 1 ? `An der Position hängt „${String(dateien[0]!.werte.name ?? 'eine Datei')}“ aus dem Projektordner. Soll die Datei` : `An ${alle.size === 1 ? 'der Position' : 'den Zeilen'} hängen ${dateien.length} Dateien aus dem Projektordner. Sollen sie`} auch dort gelöscht werden? ${dateien.length === 1 ? 'Sie kommt' : 'Sie kommen'} in den Papierkorb des Projektordners und ${dateien.length === 1 ? 'lässt' : 'lassen'} sich zurückholen.` });
 }
-eigenesLoeschen.lv_position = (z) => { if (zeilenLoeschen([z.id]) && lvZeiger() === z.id) setLvZeiger(null); };
+eigenesLoeschen.lv_position = (z) => zeilenLoeschen([z.id], () => { if (lvZeiger() === z.id) setLvZeiger(null); });
 
 // ---------- die Spalten des LV (LV bearbeiten) ----------
 const kgNummer = (id: unknown) => String(sicht.kostengruppe?.[String(id ?? '')]?.werte.nummer ?? '');
@@ -339,7 +351,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     if (mit) hinweis(`${mit === 1 ? 'Die Position steht' : `Die ${mit} Positionen stehen`} jetzt unter ${oz.get(id)} – rückgängig mit Strg+Z.`);
     setLvZu(false); wahl.setMarkiert(id); queueMicrotask(() => bearbeiten(id, 'kurztext', undefined, true));
   };
-  const loeschen = () => { if (p.struktur && zeilenLoeschen(wahl.gewaehlt())) wahl.setMarkiert(null); };
+  const loeschen = () => { if (p.struktur) zeilenLoeschen(wahl.gewaehlt(), () => wahl.setMarkiert(null)); };
   const [numFenster, setNumFenster] = createSignal(false);
   const [ausBaukosten, setAusBaukosten] = createSignal(false);
   const neuNummerieren = (m: OzMaske) => {

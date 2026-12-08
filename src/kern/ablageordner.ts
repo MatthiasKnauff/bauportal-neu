@@ -20,13 +20,16 @@ export function ordnerEinsetzen(muster: string, p: Platzhalter): string {
 }
 
 /** Vorhandene Ordner wiederfinden (Wunsch 07.12.2026: das Bauportal legte neben „A481 Angebote“ ein neues „Angebote“ an): Ebene für Ebene
- *  zählt ein vorhandener Ordner als derselbe, wenn er bis auf Groß-/Kleinschreibung, Umlaute, Satzzeichen und die Projektnummer vorn gleich
+ *  zählt ein vorhandener Ordner als derselbe, wenn er bis auf Groß-/Kleinschreibung, Umlaute, Satzzeichen und ein Projektkürzel vorn gleich
  *  heißt. Erst was es so nicht gibt, wird neu angelegt – mit dem Namen aus der Regel. vorhanden: alle Ordner relativ zum Projektordner. */
 export function vorhandenenOrdnerFinden(unterordner: string, vorhanden: string[], projektnummer: string): string {
   const nr = projektnummer.trim().toLowerCase();
   const schluessel = (t: string) => {
     let k = t.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').trim();
     if (nr && k.startsWith(nr)) k = k.slice(nr.length);
+    // auch ein fremdes Kürzel vorn zählt nicht (08.12.2026): Ordner aus der Projektvorlage heißen „A000 2. Ausschreibung“, solange sie niemand
+    // umbenannt hat – daneben entstand sonst ein zweites „A477 2. Ausschreibung“
+    k = k.replace(/^[a-z]{1,3}\d{2,5}(\.\d+)*(?=[\s._-])/, '');
     return k.replace(/[^a-z0-9]+/g, '');
   };
   const kinder = new Map<string, string[]>();

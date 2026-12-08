@@ -25,4 +25,7 @@ test('Vorhandene Ordner wiederfinden: Projektnummer vorn, Groß/klein und Satzze
   assert.equal(f('A481 8. Fotos + Bautagebuch/Fotos/2026-12-07 Bericht 3', da, 'A481'), 'A481 8. Fotos + Bautagebuch/Fotos/2026-12-07 Bericht 3');
   assert.equal(f('A481 2. ausschreibung', da, 'A481'), 'A481 2. Ausschreibung');
   assert.equal(f('Eingang', da, 'A481'), 'Eingang');
+  // Ordner aus der Projektvorlage, noch mit „A000“ vorn (08.12.2026): dieselben Ordner – kein zweites „A477 2. Ausschreibung“ daneben
+  const vorlage = ['A000 2. Ausschreibung', 'A000 2. Ausschreibung/A000 Angebote', 'A000 2. Ausschreibung/A000 Leistungsverzeichnisse', 'A000 3. Aufträge -Bauverträge'];
+  assert.equal(f('A477 2. Ausschreibung/Leistungsverzeichnisse/LV/Fotos', vorlage, 'A477'), 'A000 2. Ausschreibung/A000 Leistungsverzeichnisse/LV/Fotos');
 });

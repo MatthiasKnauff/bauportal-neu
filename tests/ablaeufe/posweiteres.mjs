@@ -159,5 +159,20 @@ await eig('Wand 24'); await reiter('Fotos & Dokumente');
   const d2 = (await snap()).dokument.find((x) => x.id === d.id);
   ok(await kacheln.count() === 0 && !d2.geloescht && !d2.werte.bezug && !d2.werte.bezug_objekt && d2.werte.pfad === 'Fotos/skizze.png', 'nur gelöst: nicht mehr an der Position, das Dokument bleibt im Ordner – ' + JSON.stringify([await kacheln.count(), d2.geloescht, d2.werte.bezug, d2.werte.bezug_objekt, d2.werte.pfad]));
   await okKlick(); }
+// dieselbe Rückfrage, wenn die ganze Position gelöscht wird (08.12.2026) – die Knöpfe stehen in einer Zeile
+{ await eig('Wand 11,5'); await reiter('Fotos & Dokumente');
+  const kacheln = karte.locator('.pos-bilder .dok-kachel');
+  await karte.locator('.pos-bilder input[type=file]').setInputFiles('/tmp/pruef/skizze.png');
+  for (let n = 0; n < 40 && !(await kacheln.count()); n++) await a.waitForTimeout(500);
+  const pos = p('Wand 11,5'), d = (await snap()).dokument.filter((x) => !x.geloescht && x.werte.bezug === pos.id).at(-1);
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'dokument', art: 'aendern', objektId: d.id, werte: { ort: 'ablage', pfad: 'Fotos/wand.png' } }] } });
+  await okKlick(); await a.waitForTimeout(800);
+  await zeile('Wand 11,5').click(); await a.keyboard.press('Delete');
+  const auch = a.getByRole('button', { name: 'Auch im Verzeichnis löschen' }), behalten = a.getByRole('button', { name: 'Dateien behalten' }); await auch.waitFor();
+  const y = await Promise.all([a.getByRole('dialog').last().getByRole('button', { name: 'Abbrechen' }), behalten, auch].map(async (b) => Math.round((await b.boundingBox()).y)));
+  ok(y[0] === y[1] && y[1] === y[2], 'Position löschen: Rückfrage, drei Knöpfe in einer Zeile ' + y.join('/'));
+  await behalten.click(); await a.waitForTimeout(1000);
+  const S2 = await snap(), d2 = S2.dokument.find((x) => x.id === d.id);
+  ok(S2.lv_position.find((x) => x.id === pos.id).geloescht && !d2.geloescht && !d2.werte.bezug && d2.werte.pfad === 'Fotos/wand.png', 'Dateien behalten: Position gelöscht, die Datei bleibt im Ordner'); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();
