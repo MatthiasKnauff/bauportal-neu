@@ -74,102 +74,106 @@
     {
       "id": "positionen",
       "titel": "Positionsdatenbank",
-      "beschreibung": "70846 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne – für Kostenschätzung und Ausschreibung. Liegt nur am Server und wird seitenweise gesucht.",
-      "version": 4,
+      "beschreibung": "70863 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne – für Kostenschätzung und Ausschreibung. Liegt nur am Server und wird seitenweise gesucht.",
+      "version": 5,
       "stand": "2026-11",
       "quelle": "Positionsdatenbank des bisherigen Bauportals (eigene Texte und Kalkulation, Preisstand 2026-11, Baupreisindex 141,7)",
       "teile": [
         {
           "datei": "positionen/positionen-1-01.json",
-          "sha256": "6fdf3617dc71b6c9a07de3704d1c1c1692d7390f9b20952af6cb6e28021d2174"
+          "sha256": "1da18fcf902ff33c5914b9968f502cdde94b23bc7e3e4d597061312cd858c2a6"
         },
         {
           "datei": "positionen/positionen-1-02.json",
-          "sha256": "30648ba3bf076619f1f56d4e339276af1511def5d32a12dd42eb5deb9b420286"
+          "sha256": "23a392ffe1a5c2d69a89250f505b2f10ff9a9000d482d1e2e98f2e1933480313"
         },
         {
           "datei": "positionen/positionen-1-03.json",
-          "sha256": "ba93b8c9332e7fade26d55b1b369365927bc50f3a75f7470167cf91fa9954965"
+          "sha256": "477fa06f7f28d8503f82bfdcf740a0b5a43eca20f07eb02f1722218b400e827b"
         },
         {
           "datei": "positionen/positionen-1-04.json",
-          "sha256": "852fb59f19b97e5070ebfaa2f6278784880a69af88e3f24a77e47f1410088e8b"
+          "sha256": "676ac09fdd5bd1fd9bcc020c09ee8ad4ea09c6a36e103034eed15e1031408f34"
         },
         {
           "datei": "positionen/positionen-1-05.json",
-          "sha256": "037645e911f515fec246853d06e3a6358129282e6ff7c8c2c31d8989bf3e281c"
+          "sha256": "c553aa51546c2bb6127192da3fa7ab8c8b8c226a1cd2e84adba34819d726792f"
         },
         {
           "datei": "positionen/positionen-1-06.json",
-          "sha256": "9125cd0a5d3cd27267068c5e396ed6bfea633fe09d353a466e9fd6470d41ab74"
+          "sha256": "3eff6f2236fedc406916a03c4f2732e1f9bca72203befcba316db8a584619597"
         },
         {
           "datei": "positionen/positionen-1-07.json",
-          "sha256": "d3c85899e2b4573ac5100f5b8631136558e9e1ab363a62c6443e9f80c86359b3"
+          "sha256": "04173fee091d7e4aa5140393276622ffd5c9f243774fa0ac693e00b3f202c893"
         },
         {
           "datei": "positionen/positionen-1-08.json",
-          "sha256": "968cf08d0dbd9e4028d393a21b549d1a885394fc2172ebc9a563dfd61686f3f2"
+          "sha256": "e03ffa84f790a8b74a6317803aebabf58f88fec3314a5e4d7272afafd40cc595"
         },
         {
           "datei": "positionen/positionen-1-09.json",
-          "sha256": "148f5458a03e71bb77f6b48972e70d8b16b48f3bbc7966a2c67e12ef3a271f0d"
+          "sha256": "d5737b1cd5e09d5d953352f28ea37f18909e45caf6fdeb34a95bedcccbc27bb1"
         },
         {
           "datei": "positionen/positionen-1-10.json",
-          "sha256": "32dfefe673d0567062e2d620adeaff09ce08078b0c5d55ad56773e6a2f16cfce"
+          "sha256": "bb7cdf607fbcc02598f00cad58c0555a9e8cb766969ae12804a5b8a1a5ed79a1"
         },
         {
           "datei": "positionen/positionen-1-11.json",
-          "sha256": "39b29e50509bd9bf6f3068ca6a7c685a9c5c7a959fa338f9d59e98b9289dc59d"
+          "sha256": "32144e5b5b87b1d8c21e4c9192146c8f7d938305ee8b15a0f29ae1b58b0380cf"
         },
         {
           "datei": "positionen/positionen-1-12.json",
-          "sha256": "1944937878ea6e72790ec38d668cd53b39b3339450e57dc88f3b2d768fa8c165"
+          "sha256": "5fa8a41fac84ab3de50981122aff441ebb71a604def2f00860acc9d978f68f12"
         },
         {
           "datei": "positionen/positionen-1-13.json",
-          "sha256": "f23f610023010876e06f7382d5e68c32b066071d89b207bfc10787b8be75e972"
+          "sha256": "33185e46d697a327850e55325206b13b962a0dc7dc05db6693895eb9d0a7a9cf"
         },
         {
           "datei": "positionen/positionen-1-14.json",
-          "sha256": "4196f790e9ca9a365de3b6e716e4a27af3ab1d679c7a4c92d2eee3da8f5df04b"
+          "sha256": "a0e586c99551d6f624b4da2b26665df36c460910f3104ef8b04613732d087c70"
         },
         {
           "datei": "positionen/positionen-1-15.json",
-          "sha256": "031fe15da3570d952b3bde52f6594375c5f9874bbf0f9a78d8b570be8e46de51"
+          "sha256": "7996410380c80bc3cb47803647b46a91bea7d0336f52c743ef2404757406cc41"
         },
         {
           "datei": "positionen/positionen-1-16.json",
-          "sha256": "8af5b8465d1d3547a3e01bce37ac13097842ddb11c989a8ce9fa0caef64daad6"
+          "sha256": "60af6cc00fce892e91a2ca265fe647ba0b485869b4b73a5239df7f0539413631"
         },
         {
           "datei": "positionen/positionen-1-17.json",
-          "sha256": "1e2d0262eafcf53af311412d8bb3998b597f60a23c1c182bc662694b2a777471"
+          "sha256": "a248f707f76c1d6ff1613293c3324c9ad42cad8aae09601cbfe08bbf6338de24"
         },
         {
           "datei": "positionen/positionen-1-18.json",
-          "sha256": "1407d8d43db27c04d41be4276c2bce3a5a4bceffc70cf2dc1703c9dbea633e29"
+          "sha256": "5931426fbec5cabb2ba9ce5a425daee3223924a67680804adbda1d18878dc5d4"
         },
         {
           "datei": "positionen/positionen-1-19.json",
-          "sha256": "6786a5d2978c208afd51484563f2bfb4c0d52d59247cfa08f830642a08dd89bf"
+          "sha256": "2f97d0e4bcab7a71bf1ec2e5b34a55a2b19db34d7c739f0e06f45fc8cd036d26"
         },
         {
           "datei": "positionen/positionen-1-20.json",
-          "sha256": "4da08ca62a5122b468c056c6fdb6e65c0ac67461f07345e9e0615b64c4f198b9"
+          "sha256": "7f499f7804f6faefa83954629e51b37b8b117744984c54e9d7e24f5f38d2af1e"
         },
         {
           "datei": "positionen/positionen-1-21.json",
-          "sha256": "ff1e1050a2c53acc37d0af0b110b30c1e29b34731d6639c794186408e5c1fa38"
+          "sha256": "eda5d49c0eaaf5a840febf8fe0a5aceccda9800c342f8383a90d7cd9f00bc157"
         },
         {
           "datei": "positionen/positionen-1-22.json",
-          "sha256": "5259b8a7a2f7912db2408766297fdf535959c04ed350c5cae6c03daaced86c8c"
+          "sha256": "bcf87badaa40e1d35a69573cb931ec3b7b5291d42c38e77ae974974819002793"
         },
         {
           "datei": "positionen/positionen-1-23.json",
-          "sha256": "2a93a58dcefabd2e1f11a571667aa33bbd9ae9c1a443c41b2eadd155f4419236"
+          "sha256": "69eba6fcf022f48b8c028b88e06855f49cb50c67e4021e0263300ec4cf5e6d91"
+        },
+        {
+          "datei": "positionen/positionen-1-24.json",
+          "sha256": "904afdbcca9b3bcd748c5b68fdd8d2d03559b44e89c188753b61a0a3a3293ebf"
         }
       ]
     },
