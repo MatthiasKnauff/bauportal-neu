@@ -73,6 +73,18 @@ ok(/649,00 €/.test(await g.locator('.rsumme').innerText()), 'Preis aus dem Spi
 await g.getByRole('button', { name: 'Rechnung einreichen' }).click(); await abgleichen();
 ok((await S()).rechnung.some((x) => x.werte.nummer === 'R-7' && x.werte.betrag === 649), 'nach dem Abgleich: Rechnung im Bauportal');
 
+// Vergabevorschlag über den eigenen Server (08.12.2026): PDF aus dem Spiegel, Freigabe kommt beim Abgleich ans LV
+{ const sv = crypto.randomUUID().replace(/-/g, ''), h = await (await br.newContext()).newPage();
+  await bef('freigabe', 'anlegen', crypto.randomUUID(), { projekt: p.id, name: 'Berta Bauherrin', inhalt: 'vergabe', art: 'mitlaufend', ziel: lv, stand: JSON.stringify({ titel: 'Fliesen' }), gueltig_bis: '2099-01-29', zurueckgezogen: false, schluessel: sv, erstellt: new Date().toISOString() });
+  await abgleichen(); await h.goto(`${P}/partner/${sv}`);
+  await h.getByLabel(/^Passwort/).fill('bauherrin-2026'); await h.getByLabel('Noch einmal').fill('bauherrin-2026'); await h.getByRole('button', { name: 'Festlegen' }).click();
+  ok(/Vergabevorschlag · Fliesen/.test(await h.locator('main').innerText()), 'Vergabevorschlag auf dem eigenen Server');
+  { const u = await h.request.get(`${P}/partner/${sv}/vergabe.pdf`); ok(u.status() === 200 && /pdf/.test(u.headers()['content-type'] ?? ''), 'Vergabevorschlag als PDF aus dem Spiegel ' + u.status()); }
+  await h.getByRole('checkbox').check(); await h.getByRole('button', { name: 'Vergabe freigeben' }).click();
+  ok(/Freigegeben am .* durch Berta Bauherrin/.test(await h.locator('main').innerText()), 'dort freigegeben');
+  await abgleichen();
+  ok(/^Berta Bauherrin \(online/.test(String((await S()).lv.find((x) => x.id === lv)?.werte.vergabe_frei_durch ?? '')), 'nach dem Abgleich: Freigabe am LV im Bauportal'); }
+
 // zurückziehen: nach dem Abgleich ist die Seite dort weg
 await bef('freigabe', 'aendern', fid2, { zurueckgezogen: true });
 await abgleichen();

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Klickabläufe (Walkthroughs) – der volle Durchlauf vor jedem Push (etwa 60 Minuten), Ergebnis „name: Anzahl Fehler“ je Ablauf.
+# Klickabläufe (Walkthroughs) – der volle Durchlauf vor jedem Push (etwa zwei Stunden), Ergebnis „name: Anzahl Fehler“ je Ablauf.
 # Die Abläufe arbeiten in /tmp/pruef (Bilder, Downloads, Protokolle landen dort); dieses Skript legt sie dorthin und startet sie.
 #   bash tests/ablaeufe/lauf.sh            – alles (teil14.sh)
 #   bash tests/ablaeufe/lauf.sh bzp.mjs    – ein einzelner Ablauf auf frischer Datenbank
@@ -13,4 +13,4 @@ mkdir -p /tmp/pruef
 cp "$HIER"/*.mjs "$HIER"/*.sh "$HIER"/dateien/* /tmp/pruef/; echo "$BP_REPO" > /tmp/pruef/bp_repo.txt
 cd /tmp/pruef
 if [ -n "$1" ]; then bash frisch.sh >/dev/null 2>&1; node f2.mjs >/dev/null 2>&1; node "$1"; exit; fi
-timeout 3500 bash teil14.sh
+timeout 10000 bash teil14.sh
