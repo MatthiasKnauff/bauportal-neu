@@ -2528,6 +2528,9 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .po-ordner ul { margin: calc(4 * var(--px)) 0 0; padding-left: calc(18 * var(--px)); max-height: calc(150 * var(--px)); overflow: auto; font-size: calc(13 * var(--px)); }
 .po-dateien { display: flex; flex-direction: column; gap: calc(6 * var(--px)); max-height: 40vh; overflow: auto; }
 .po-datei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(8 * var(--px)); align-items: center; }
+.po-ort { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); margin: calc(6 * var(--px)) 0; }
+.po-ort .po-oben { max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.po-ort input { flex: 1 1 calc(180 * var(--px)); min-width: 0; }
 .po-datei > span { overflow-wrap: anywhere; }
 @media (max-width: 820px) { .po-datei { grid-template-columns: 1fr; } }
 

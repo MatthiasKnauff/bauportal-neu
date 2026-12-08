@@ -387,14 +387,16 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   // Projektordner nach der Projektvorlage des Büros (wie bisher, nach „Anlegen“ eines Projekts): Zustand fürs Fenster und Anlegen.
   // neu (Ordner fehlt) · leer · dateien (nur lose Dateien) – dann wird gefragt; fertig (hat schon Unterordner – bleibt, wird nur
   // zugeordnet) · ohne_vorlage. Angelegt wird nur, was die Vorlage hergibt; verschoben nur lose Dateien in Ordner der Vorlage.
-  const ordnerstand = async (wer: Benutzer, projekt: unknown) => {
+  // wunsch: abweichend vom Vorschlag ein anderer Ort (08.12.2026, „Projektordner anlegen“ → „ändern …“) – nur Pfade in der Freigabe
+  const ordnerstand = async (wer: Benutzer, projekt: unknown, wunsch?: unknown) => {
     if (!(await darf(db, wer, 'projekt', 'schreiben'))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
     const pr = await alsBenutzer(db, wer, async (c) => (await c.query('select nummer, name, ordner from o_projekt where id = $1 and not geloescht', [istKennung(projekt) ? projekt : null])).rows[0]);
     if (!pr) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
     const z = await zugang(db);
     const nummer = String(pr.nummer ?? '').trim(), code = kuerzel(nummer) || nummer;
-    const pfad = pr.ordner ? sauber(String(pr.ordner)) : await projektPfad(code, ordnerName(`${nummer} ${String(pr.name ?? '')}`.trim()) || 'Projekt',
-      async (p) => ((await ordnerIn(z, p)) ?? []).filter((x) => x.ordner).map((x) => x.name));
+    const anders = wunsch == null || wunsch === '' ? '' : dateipfad(wunsch);
+    const pfad = anders || (pr.ordner ? sauber(String(pr.ordner)) : await projektPfad(code, ordnerName(`${nummer} ${String(pr.name ?? '')}`.trim()) || 'Projekt',
+      async (p) => ((await ordnerIn(z, p)) ?? []).filter((x) => x.ordner).map((x) => x.name)));
     const da = await ordnerIn(z, pfad);
     const aus = { pfad, testserver: nurLesen, ordner: [] as string[], dateien: [] as { name: string; ziel: string }[], vorlage: '', kopien: [] as [string, string][] };
     if (da?.some((x) => x.ordner)) return { ...aus, zustand: 'fertig' as const, zugeordnet: !!pr.ordner };
@@ -407,11 +409,14 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     return { ...aus, vorlage, ordner: plan.ordner, kopien: plan.kopien, dateien, zustand: (!da ? 'neu' : dateien.length ? 'dateien' : 'leer') as 'neu' | 'leer' | 'dateien', zugeordnet: !!pr.ordner };
   };
   app.get('/api/ablage/projektordner', { preHandler: e.nurAngemeldet }, async (req) => {
-    const { kopien: _k, ...s } = await ordnerstand(req.benutzer!, (req.query as { projekt?: string }).projekt); return s;
+    const q = req.query as { projekt?: string; pfad?: string };
+    const { kopien: _k, ...s } = await ordnerstand(req.benutzer!, q.projekt, q.pfad); return s;
   });
   app.post('/api/ablage/projektordner', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    const b = (req.body ?? {}) as { projekt?: string; zuordnung?: { name?: string; ziel?: string }[] };
-    const s = await ordnerstand(req.benutzer!, b.projekt);
+    const b = (req.body ?? {}) as { projekt?: string; pfad?: string; zuordnung?: { name?: string; ziel?: string }[] };
+    const s = await ordnerstand(req.benutzer!, b.projekt, b.pfad);
+    // am gewählten Ort gibt es schon einen eingerichteten Ordner: nichts anlegen – er wird nur zugeordnet
+    if (b.pfad && s.zustand === 'fertig') return { testserver: nurLesen, pfad: s.pfad, ordner: 0, dateien: 0, einsortiert: 0, fehler: [], vorhanden: true };
     if (s.zustand !== 'neu' && s.zustand !== 'leer' && s.zustand !== 'dateien') return reply.code(409).send({ fehler: 'Der Projektordner ist schon eingerichtet – es wurde nichts geändert.' });
     if (nurLesen) return { testserver: true, pfad: s.pfad, ordner: 0, dateien: 0, einsortiert: 0, fehler: [] };
     const r = (await (await dienst('/vorlage', { zugang: await zugang(db), pfad: s.pfad, vorlage: s.vorlage, ordner: s.ordner, kopien: s.kopien }, 300000)).json()) as { ordner: number; dateien: number; fehler: string[] };

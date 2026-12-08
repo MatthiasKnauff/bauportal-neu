@@ -10,6 +10,7 @@ import { ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { darf } from './unterbau/api';
 import type { Knopf } from './baukasten/menueleiste';
+import { OrdnerFenster } from './ordnerfenster';
 
 interface Stand { zustand: 'neu' | 'leer' | 'dateien' | 'fertig' | 'ohne_vorlage'; pfad: string; vorlage: string; ordner: string[]; dateien: { name: string; ziel: string }[]; testserver: boolean; zugeordnet: boolean }
 
@@ -47,21 +48,36 @@ export function ProjektordnerFenster() {
 }
 
 function Fenster(p: { projekt: string; stand: Stand }) {
-  const s = p.stand, id = p.projekt;   // fest: nach dem Schließen gibt es die Angaben des Fensters nicht mehr
-  const [ziele, setZiele] = createSignal<Record<string, string>>(Object.fromEntries(s.dateien.map((d) => [d.name, d.ziel])));
+  const id = p.projekt;   // fest: nach dem Schließen gibt es die Angaben des Fensters nicht mehr
+  // Ort abweichend vom Vorschlag (08.12.2026): übergeordneten Ordner wählen und/oder den Namen ändern – der Stand dort wird neu gelesen
+  const [st, setSt] = createSignal(p.stand), s = () => st();
+  const teile = (x: string) => { const t = x.split('/'); return { oben: t.slice(0, -1).join('/'), name: t[t.length - 1] ?? '' }; };
+  const [oben, setOben] = createSignal(teile(p.stand.pfad).oben), [nameO, setNameO] = createSignal(teile(p.stand.pfad).name);
+  const [waehlen, setWaehlen] = createSignal(false), [liest, setLiest] = createSignal(false);
+  const wunsch = () => [oben(), nameO().replace(/[\\/:*?"<>|]+/g, '-').trim()].filter(Boolean).join('/');
+  const anders = () => wunsch() !== p.stand.pfad;
+  const neuLesen = async () => {
+    if (!nameO().trim()) return;
+    setLiest(true);
+    try { const n = await ruf<Stand>(`/api/ablage/projektordner?projekt=${encodeURIComponent(id)}&pfad=${encodeURIComponent(wunsch())}`); setSt(n); setZiele(Object.fromEntries(n.dateien.map((d) => [d.name, d.ziel]))); }
+    catch (e) { fehlerMelden(e); } finally { setLiest(false); }
+  };
+  const [ziele, setZiele] = createSignal<Record<string, string>>(Object.fromEntries(p.stand.dateien.map((d) => [d.name, d.ziel])));
   const [laeuft, setLaeuft] = createSignal(false);
-  const kopf = s.zustand === 'neu' ? `Für „${name(id)}“ gibt es auf dem Dateiserver noch keinen Projektordner.`
-    : s.zustand === 'leer' ? `Der Projektordner von „${name(id)}“ ist noch leer.`
-      : `Im Projektordner von „${name(id)}“ liegen ${s.dateien.length === 1 ? 'eine Datei' : `${s.dateien.length} Dateien`}, aber noch keine Ordner.`;
-  const optionen = [{ wert: '', titel: 'bleibt liegen' }, ...s.ordner.map((o) => ({ wert: o, titel: o }))];
+  const kopf = () => s().zustand === 'neu' ? `Für „${name(id)}“ gibt es auf dem Dateiserver noch keinen Projektordner.`
+    : s().zustand === 'leer' ? `Der Projektordner von „${name(id)}“ ist noch leer.`
+      : s().zustand === 'fertig' ? `Am gewählten Ort gibt es schon einen eingerichteten Ordner – er wird „${name(id)}“ nur zugeordnet.`
+        : `Im Projektordner von „${name(id)}“ liegen ${s().dateien.length === 1 ? 'eine Datei' : `${s().dateien.length} Dateien`}, aber noch keine Ordner.`;
+  const optionen = () => [{ wert: '', titel: 'bleibt liegen' }, ...s().ordner.map((o) => ({ wert: o, titel: o }))];
   const anlegen = async () => {
     setLaeuft(true);
     try {
-      const r = await ruf<{ testserver: boolean; pfad: string; ordner: number; dateien: number; einsortiert: number; fehler: string[] }>('/api/ablage/projektordner',
-        { projekt: id, zuordnung: Object.entries(ziele()).filter(([, z]) => z).map(([name, ziel]) => ({ name, ziel })) });
+      const r = await ruf<{ testserver: boolean; pfad: string; ordner: number; dateien: number; einsortiert: number; fehler: string[]; vorhanden?: boolean }>('/api/ablage/projektordner',
+        { projekt: id, ...(anders() ? { pfad: wunsch() } : {}), zuordnung: Object.entries(ziele()).filter(([, z]) => z).map(([name, ziel]) => ({ name, ziel })) });
       setOffen(null);
+      if (r.vorhanden) { zuordnen(id, r.pfad); hinweis(`Den Ordner „${r.pfad}“ gibt es schon – er ist jetzt zugeordnet.`); return; }
       if (r.testserver) { hinweis('Testserver: Projektordner nicht angelegt (die Ablage wird hier nur gelesen).'); return; }
-      if (!sicht.projekt?.[id]?.werte.ordner) zuordnen(id, r.pfad);
+      if (anders() || !sicht.projekt?.[id]?.werte.ordner) zuordnen(id, r.pfad);
       hinweis(`Projektordner angelegt – ${r.ordner} Ordner${r.dateien ? `, ${r.dateien} Datei${r.dateien === 1 ? '' : 'en'} aus der Vorlage` : ''}${r.einsortiert ? `, ${r.einsortiert} einsortiert` : ''}.${r.fehler.length ? ` Hinweise: ${r.fehler.slice(0, 3).join(' · ')}` : ''}`,
         r.fehler.length ? { art: 'fehler' } : {});
     } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
@@ -69,17 +85,26 @@ function Fenster(p: { projekt: string; stand: Stand }) {
   return (
     <Dialog titel="Projektordner anlegen?" breit onAbbrechen={() => setOffen(null)}
       knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={() => setOffen(null)}>Nicht jetzt</button>
-        <button type="button" class="knopf haupt" disabled={laeuft()} onClick={() => void anlegen()}>{laeuft() ? 'legt an …' : 'Anlegen'}</button></>}>
-      <p>{kopf} Soll er nach der Projektvorlage des Büros angelegt werden?</p>
-      <p class="still-text">Ort: {s.pfad} · Vorlage: {s.vorlage}</p>
-      <details class="po-ordner"><summary>{s.ordner.length} Ordner der Vorlage</summary><ul><For each={s.ordner}>{(o) => <li>{o}</li>}</For></ul></details>
-      <Show when={s.dateien.length}>
+        <button type="button" class="knopf haupt" disabled={laeuft()} onClick={() => void anlegen()}>{laeuft() ? 'legt an …' : s().zustand === 'fertig' ? 'Zuordnen' : 'Anlegen'}</button></>}>
+      <p>{kopf()}{s().zustand === 'fertig' ? '' : ' Soll er nach der Projektvorlage des Büros angelegt werden?'}</p>
+      <div class="po-ort">
+        <span class="still-text">Ort</span>
+        <span class="po-oben" title={oben() || 'oberster Ordner der Freigabe'}>{oben() || 'oberster Ordner'} /</span>
+        <input value={nameO()} aria-label="Name des Projektordners" onChange={(e) => { setNameO(e.currentTarget.value); void neuLesen(); }} />
+        <button type="button" class="knopf klein" onClick={() => setWaehlen(true)}>ändern …</button>
+        <Show when={anders()}><button type="button" class="knopf klein still" title="zurück zum Vorschlag" onClick={() => { setOben(teile(p.stand.pfad).oben); setNameO(teile(p.stand.pfad).name); setSt(p.stand); setZiele(Object.fromEntries(p.stand.dateien.map((d) => [d.name, d.ziel]))); }}>Vorschlag</button></Show>
+        <Show when={liest()}><span class="still-text">liest …</span></Show>
+      </div>
+      <Show when={s().vorlage}><p class="still-text">Vorlage: {s().vorlage}</p></Show>
+      <Show when={s().ordner.length}><details class="po-ordner"><summary>{s().ordner.length} Ordner der Vorlage</summary><ul><For each={s().ordner}>{(o) => <li>{o}</li>}</For></ul></details></Show>
+      <Show when={s().dateien.length}>
         <p><b>Dateien einsortieren</b> <span class="still-text">– Vorschlag je Datei, änderbar; was nicht passt, bleibt liegen</span></p>
-        <div class="po-dateien"><For each={s.dateien}>{(d) => (
+        <div class="po-dateien"><For each={s().dateien}>{(d) => (
           <div class="po-datei"><span title={d.name}>{d.name}</span>
-            <Auswahlliste titel={`Ziel für ${d.name}`} optionen={optionen} wert={ziele()[d.name] ?? ''} onWert={(w) => setZiele({ ...ziele(), [d.name]: w ?? '' })} /></div>)}</For></div>
+            <Auswahlliste titel={`Ziel für ${d.name}`} optionen={optionen()} wert={ziele()[d.name] ?? ''} onWert={(w) => setZiele({ ...ziele(), [d.name]: w ?? '' })} /></div>)}</For></div>
       </Show>
-      <Show when={s.testserver}><p class="hinweis-kasten">Testserver: Die Ablage wird nur gelesen – es wird nichts angelegt oder verschoben.</p></Show>
+      <Show when={s().testserver}><p class="hinweis-kasten">Testserver: Die Ablage wird nur gelesen – es wird nichts angelegt oder verschoben.</p></Show>
+      <Show when={waehlen()}><OrdnerFenster start={oben()} onZu={() => setWaehlen(false)} onWahl={(pfad) => { setWaehlen(false); setOben(pfad); void neuLesen(); }} /></Show>
     </Dialog>
   );
 }
