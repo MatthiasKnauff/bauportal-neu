@@ -3059,7 +3059,11 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .fortschritt-spur { height: calc(8 * var(--px)); border-radius: 999px; background: var(--rand); overflow: hidden; }
 .fortschritt-spur > i { display: block; height: 100%; background: var(--akzent); transition: width .4s; }
 /* Ablage aufräumen (ablagepruefung.tsx) */
-.ab-seite { max-width: calc(880 * var(--px)); margin-inline: auto; }
+.ab-spalten { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: calc(16 * var(--px)); flex: 1; min-height: 0; }
+.ab-links, .ab-rechts { min-width: 0; min-height: 0; overflow: auto; padding: calc(2 * var(--px)) calc(6 * var(--px)) calc(12 * var(--px)) calc(2 * var(--px)); }
+.ab-rechts > .ab-kopf:first-child { margin-top: 0; }
+@media (min-width: 1100px) { .blatt.ab-seite { overflow: hidden; } }
+@media (max-width: 1099px) { .ab-spalten { display: block; } .ab-links, .ab-rechts { overflow: visible; } }
 .ab-gruppe { display: grid; gap: calc(6 * var(--px)); margin-top: calc(12 * var(--px)); }
 .ab-label { font-size: .8em; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-still); }
 .ab-chip { border-radius: 999px; }

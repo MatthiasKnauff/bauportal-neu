@@ -10,7 +10,8 @@ await a.getByRole('tab', { name: 'Ablage aufräumen' }).click();
 await a.getByText('Noch nicht gesucht.').waitFor();
 ok(true, 'Seite „Ablage aufräumen“ unter System');
 // neu nach Mock (07.12.2026): schmal, Zeitraum, Projekte (alle oder Auswahl mit Häkchen), zwei Schalter
-ok(await a.locator('.ab-seite').evaluate((e) => e.getBoundingClientRect().width) <= 900, 'schmal (höchstens ~880 px)');
+// zwei Spalten (08.12.2026): links Suche und Ordner – die Funde kommen rechts daneben
+ok(await a.locator('.ab-links').evaluate((e) => e.getBoundingClientRect().width / e.parentElement.getBoundingClientRect().width) < 0.5, 'linke Spalte: Suche und Ordner, weniger als die halbe Breite');
 ok(await a.getByLabel(/Nur in Ordnern mit Änderungen/).isChecked() && !(await a.getByLabel(/Tiefe Suche/).isChecked()), 'Schalter: nur geänderte Ordner an, tiefe Suche aus');
 await a.getByRole('button', { name: /Projekte wählen/ }).click();
 const haken = a.locator('.auswahlliste-fenster .auswahlliste-haken').first(); await haken.click(); await a.keyboard.press('Escape');

@@ -116,6 +116,8 @@ export function AblageAufraeumen() {
   return (
     <Rahmen schluessel="verwaltung.ablagepruefung" inhalt={<section class="blatt frei ab-seite">
       <Show when={d()} fallback={<p class="still-text">{d.error ? (d.error as Error).message : 'Wird gelesen …'}</p>}>{(a) => (<>
+        {/* zwei Spalten (08.12.2026): links Suche und geänderte Ordner, rechts die Funde des gewählten Ordners – jede rollt für sich */}
+        <div class="ab-spalten"><div class="ab-links">
         <Kartenrahmen label="Ablage aufräumen" titel="Ablage aufräumen">
           <p class="still-text">Sucht auf dem Dateiserver nach Doppeltem, Dateien am falschen Ort, alten Ständen und leeren Ordnern – und sagt zu jedem Fund, was zu tun ist.
             Ausführen ist freiwillig; Löschen legt in den Papierkorb.</p>
@@ -176,6 +178,8 @@ export function AblageAufraeumen() {
               </button>)}</For>
           </div>
 
+        </>}</Show></div>
+        <Show when={a().ergebnis}><div class="ab-rechts">
           <div class="ab-kopf">
             <h2>{aktiv() === ERSTE ? 'Erste Ebene' : aktiv()} – {funde().length} {funde().length === 1 ? 'Fund' : 'Funde'}</h2>
             <div class="reihe">
@@ -190,7 +194,7 @@ export function AblageAufraeumen() {
           <For each={funde().slice(0, anzahl())} fallback={<p class="still-text">Keine Funde.</p>}>{(f) => FundKarte(f)}</For>
           <Show when={funde().length > anzahl()}><p class="reihe"><span class="still-text">{anzahl()} von {funde().length.toLocaleString('de')} gezeigt</span>
             <button type="button" class="knopf" onClick={() => setAnzahl(anzahl() + SEITE)}>Weitere {Math.min(SEITE, funde().length - anzahl())} zeigen</button></p></Show>
-        </>}</Show>
+        </div></Show></div>
       </>)}</Show>
     </section>} />
   );

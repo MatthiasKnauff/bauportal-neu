@@ -14,9 +14,9 @@ import { PAPIERKORB } from '../../kern/ablageordner';
 import { FASSUNGEN } from './office';
 import { stamm, unwichtig } from '../projekte/projektordner';
 
-export type FundArt = 'doppelt' | 'ordner' | 'ort' | 'inhalt' | 'verwaist' | 'ohne_nr' | 'leer';
+export type FundArt = 'doppelt' | 'ordner' | 'ort' | 'inhalt' | 'verwaist' | 'ohne_nr' | 'alt' | 'leer';
 export const FUND_ARTEN: Record<FundArt, string> = {
-  doppelt: 'Doppelte Datei', ordner: 'Doppelter Ordner', ort: 'Am falschen Ort', inhalt: 'Inhalt passt nicht', verwaist: 'Verwaist', ohne_nr: 'Ohne Projektnummer', leer: 'Leerer Ordner',
+  doppelt: 'Doppelte Datei', ordner: 'Doppelter Ordner', ort: 'Am falschen Ort', inhalt: 'Inhalt passt nicht', verwaist: 'Verwaist', ohne_nr: 'Ohne Projektnummer', alt: 'Alter Stand', leer: 'Leerer Ordner',
 };
 /** Endungen, deren Text die tiefe Suche liest (wie der Dateidienst /texte). */
 export const TEXT_ARTEN = /\.(pdf|docx|xlsx|eml|txt)$/i;
@@ -89,15 +89,16 @@ function aehnlich(a: string, b: string): number {
 }
 
 /** Die vermutlich richtige Datei einer Gruppe zuerst: Kürzel im Namen passt zum Ordner, dann die älteste, dann der kürzeste Pfad. */
-/** Liegt die Datei in einem alten Stand („…_old1“ als Ordner oder im Dateinamen)? Der ist nie die richtige Fassung. */
-const imAltenStand = (pfad: string) => pfad.split('/').some((t) => /_old\d+(\.[^.]+)?$/i.test(t));
+/** Name eines alten Stands: „Bericht_old1.pdf“, „Plan.old“, „Plan.pdf.old2“, Ordner „Fotos_old“ – am Ende des Namens oder vor der Endung. */
+export const alterStand = (name: string) => /[._-]old\d*(\.[^.]+)?$/i.test(name);
+/** Liegt die Datei in einem alten Stand (als Ordner oder im Dateinamen)? Der ist nie die richtige Fassung. */
+const imAltenStand = (pfad: string) => pfad.split('/').some(alterStand);
 function richtigZuerst(g: Datei[]): Datei[] {
   const passt = (d: Datei) => { const k = haupt(name(d.pfad)); return k && k === kuerzelDarueber(d.pfad) ? 0 : 1; };
-  return [...g].sort((a, b) => Number(imAltenStand(a.pfad)) - Number(imAltenStand(b.pfad)) || passt(a) - passt(b) || zeitVon(a) - zeitVon(b) || a.pfad.length - b.pfad.length || a.pfad.localeCompare(b.pfad));
+  return [...g].sort((a, b) => passt(a) - passt(b) || zeitVon(a) - zeitVon(b) || a.pfad.length - b.pfad.length || a.pfad.localeCompare(b.pfad));
 }
 function wieAnders(o: string, d: string): string {
   const to = o.split('/'), td = d.split('/');
-  if (imAltenStand(d) && !imAltenStand(o)) return 'alter Stand (_old)';
   if (to[0] !== td[0]) return haupt(to[0]!) || haupt(td[0]!) ? 'anderes Projekt' : 'anderer Ordner oben';
   if (td.slice(0, -1).some((t, i) => i > 0 && norm(t) && norm(t) === norm(td[i - 1]!))) return 'doppelter Ordner';
   return to.at(-1) !== td.at(-1) ? 'anderer Name' : 'andere Stelle';
@@ -133,8 +134,8 @@ const iso = (ms: number) => (ms ? new Date(ms).toISOString() : '');
 export function auswerten(q: Pruefdaten): Auswertung {
   const funde = Object.fromEntries(Object.keys(FUND_ARTEN).map((k) => [k, [] as Fund[]])) as Record<FundArt, Fund[]>, ab = q.seit ? Date.parse(q.seit) : 0;
   const anzahl = Object.fromEntries(Object.keys(FUND_ARTEN).map((k) => [k, 0])) as Record<FundArt, number>;
-  const fund = (art: FundArt, titel: string, text: string, zeilen: Fundzeile[], rat?: string, aktion?: Ablageschritt, tief?: boolean) => {
-    if (ab && !zeilen.some((z) => (Date.parse(z.geaendert) || 0) >= ab)) return;   // Zeitraum: nichts seit dann geändert
+  const fund = (art: FundArt, titel: string, text: string, zeilen: Fundzeile[], rat?: string, aktion?: Ablageschritt, tief?: boolean, immer?: boolean) => {
+    if (!immer && ab && !zeilen.some((z) => (Date.parse(z.geaendert) || 0) >= ab)) return;   // Zeitraum: nichts seit dann geändert
     anzahl[art]++;
     if (funde[art].length < HOECHSTENS) funde[art].push({ schluessel: schluessel(art, zeilen.length ? zeilen.map((z) => z.pfad) : [titel]), titel, text, zeilen, art,
       ...(rat ? { rat } : {}), ...(aktion ? { aktion } : {}), ...(tief ? { tief } : {}) });
@@ -175,16 +176,19 @@ export function auswerten(q: Pruefdaten): Auswertung {
   }
   const ordnerzeile = (o: string): Fundzeile => ({ pfad: o, groesse: 0, geaendert: iso(neu.get(o) ?? 0), hinweis: `${unter.get(o) ?? 0} Dateien` });
 
+  /** Der Ordner gehört zu keinem Projekt im Bauportal: ohne Projekt gibt es keinen Papierkorb, also keinen Knopf – der Rat sagt, warum. */
+  const ohneProjekt = (p: string, was: string) => `der Ordner „${top(p)}“ gehört zu keinem Projekt im Bauportal – am Projekt diesen Ordner wählen, dann räumt das Bauportal hier auf (${was})`;
   // doppelte Dateien: gleicher Inhalt – die größte Verschwendung zuerst
   const je = new Map<string, Datei[]>();
-  for (const d of dateien) { const s = q.summen.get(d.pfad); if (s) je.set(s, [...(je.get(s) ?? []), d]); }
+  // (alte Stände zählen hier nicht mit – sie stehen eigens unter „Alter Stand“)
+  for (const d of dateien) { const s = q.summen.get(d.pfad); if (s && !imAltenStand(d.pfad)) je.set(s, [...(je.get(s) ?? []), d]); }
   for (const g of [...je.values()].filter((g) => g.length > 1).sort((a, b) => b[0]!.groesse * (b.length - 1) - a[0]!.groesse * (a.length - 1))) {
     const r = richtigZuerst(g), kopien = r.slice(1).filter((d) => top(d.pfad) === top(r[0]!.pfad)), pr = projektVon(r[0]!.pfad);
     const z = [zeile(r[0]!, 'vermutlich richtig'), ...r.slice(1).map((d) => zeile(d, wieAnders(r[0]!.pfad, d.pfad)))];
     if (kopien.length === r.length - 1 && pr) fund('doppelt', `${name(r[0]!.pfad)} · ${r.length} Kopien`, '', z, `${kopien.length === 1 ? 'die Kopie' : `die ${kopien.length} Kopien`} in den Papierkorb, „${name(r[0]!.pfad)}“ bleibt`,
       { art: 'loeschen', projekt: pr, pfade: kopien.map((d) => rel(d.pfad)) });
     // alles im selben Ordner, aber der gehört zu keinem Projekt im Bauportal: ohne Projekt gibt es keinen Papierkorb, also keinen Knopf
-    else if (kopien.length === r.length - 1) fund('doppelt', `${name(r[0]!.pfad)} · ${r.length} Kopien`, '', z, `der Ordner „${top(r[0]!.pfad)}“ gehört zu keinem Projekt im Bauportal – am Projekt diesen Ordner wählen, dann räumt das Bauportal hier auf (Kopien in den Papierkorb)`);
+    else if (kopien.length === r.length - 1) fund('doppelt', `${name(r[0]!.pfad)} · ${r.length} Kopien`, '', z, ohneProjekt(r[0]!.pfad, 'Kopien in den Papierkorb'));
     else fund('doppelt', `${name(r[0]!.pfad)} · ${r.length} Kopien`, '', z, 'prüfen, welche Fassung gilt – Kopien in anderen Projekten von Hand entfernen');
   }
 
@@ -262,9 +266,13 @@ export function auswerten(q: Pruefdaten): Auswertung {
     }
   }
 
-  // Alte Stände des Bautagebuchs („…_old1“) meldet die Suche nicht mehr eigens (Entscheidung 08.12.2026): das neue Bautagebuch legt keine an;
-  // Kopien in alten Ständen fallen als doppelte Dateien auf – dort gilt die Datei außerhalb des alten Stands als richtig.
   const weg = (p: string): Ablageschritt | undefined => { const pr = projektVon(p); return pr && p.includes('/') ? { art: 'loeschen', projekt: pr, pfade: [rel(p)] } : undefined; };
+
+  // alte Stände („…_old1“, „….old“ – 08.12.2026: immer zum Löschen vorschlagen, auch wenn sie lange vor dem Zeitraum entstanden sind):
+  // ein alter Ordner als Ganzes, sonst die einzelne Datei
+  const altOrdner = ordner.filter((o) => o.includes('/') && alterStand(name(o)) && !imAltenStand(eltern(o)));
+  for (const o of altOrdner) fund('alt', name(o), 'alter Stand (Ordner)', [ordnerzeile(o)], weg(o) ? 'in den Papierkorb' : ohneProjekt(o, 'in den Papierkorb'), weg(o), false, true);
+  for (const d of dateien) if (d.pfad.includes('/') && alterStand(name(d.pfad)) && !imAltenStand(eltern(d.pfad))) fund('alt', name(d.pfad), 'alter Stand', [zeile(d)], weg(d.pfad) ? 'in den Papierkorb' : ohneProjekt(d.pfad, 'in den Papierkorb'), weg(d.pfad), false, true);
 
   // leere Ordner: nur der oberste, ohne die Ordner der Projektvorlage
   const gewollt = new Set(q.vorlage.map((v) => norm(name(v))).filter(Boolean));

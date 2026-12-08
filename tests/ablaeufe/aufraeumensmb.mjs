@@ -26,7 +26,7 @@ const e = d.ergebnis;
 ok(!d.stand.laeuft && !d.stand.fehler && e && e.bereich === 'projekt', 'Untersuchung fertig: ' + (d.stand.fehler || `${e?.dateien} Dateien`));
 ok(e.funde.doppelt.some((f) => f.zeilen.length === 2 && f.zeilen.some((z) => z.pfad.endsWith('Grundriss Kopie.pdf'))), 'doppelte Datei gefunden');
 ok(e.funde.ort.some((f) => /A100/.test(f.text)), 'fremdes Kürzel gefunden');
-ok(!e.funde.alt, 'alte Stände („_old“) sind keine eigene Fundart mehr');
+ok(e.funde.alt.some((f) => f.zeilen[0].pfad.endsWith('Bericht_old1.pdf') && f.aktion?.art === 'loeschen'), 'alter Stand („_old1“) mit Vorschlag „in den Papierkorb“');
 ok(e.funde.leer.some((f) => f.zeilen[0].pfad.endsWith('/Leer')), 'leerer Ordner (nur der oberste)');
 ok(e.anzahl.verwaist === 0 && e.anzahl.ohne_nr === 0, 'nur ein Projekt: nichts über die erste Ebene');
 const k = e.funde.doppelt[0].schluessel;
