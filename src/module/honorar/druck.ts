@@ -101,20 +101,23 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
   },
   // Honorarangebot bzw. Honoraraufstellung (wie bisher): Grundlagen, Leistungsphasen mit Anteil und Honorar, Umbau, Nebenkosten, Summen
   'honorar.angebot': {
-    braucht: [{ objekt: 'honorar_nk', feld: 'auftrag', wert: 'id' }],
+    braucht: [{ objekt: 'honorar_nk', feld: 'auftrag', wert: 'id' }, { objekt: 'honorar_einstellung', feld: 'id', fest: HONORAR_EINSTELLUNG_ID }],
     tabellen: (hole, e): DruckTabelle[] => {
       const a = auftragAus(e.werte), k = rechne(a, {}, hole('honorar_nk', 'auftrag', e.id).reduce((x, n) => x + (Number(n.werte.betrag) || 0), 0));
+      // Stundensatz wie bisher: der des Auftrags, sonst der des Büros (Einstellungen Honorar), sonst je Mitarbeiter:in
+      const satz = Number(e.werte.satz_h) || Number(hole('honorar_einstellung', 'id', HONORAR_EINSTELLUNG_ID)[0]?.werte.satz) || 0;
       // wie bisher: bei HOAI „Grundlagen (HOAI 2021, Gebäude, §§ 33–35)“ mit der Herkunft der Kosten, bei Aufwand Stundensatz und Einheit
       const t: DruckTabelle[] = [{ titel: a.art === 'hoai' ? 'Grundlagen (HOAI 2021, Gebäude, §§ 33–35)' : 'Grundlagen', ...zwei([['Honorar', ARTEN.find(([x]) => x === a.art)?.[1] ?? a.art],
         ...(a.art === 'hoai' ? [['Anrechenbare Kosten (netto)', euro(a.kosten)], ...(e.werte.kosten_info ? [[`   ${String(e.werte.kosten_info)}`, '']] : []), ['Honorarzone', ZONEN[a.zone - 1] ?? ''], ['Honorarsatz', satzText(a.satz)], ['Honorar für 100 % der Leistungen (Honorartafel § 35 HOAI)', euro(k.grund)]] as [string, string][]
-          : a.art === 'stunden' ? [[`Stundensatz ${e.werte.satz_h ? euro(Number(e.werte.satz_h)) : 'je Mitarbeiter:in'} · Abrechnung je angefangene ${Number(e.werte.einheit) || 15} Minuten`, '']] as [string, string][] : [])]) }];;
+          : a.art === 'stunden' ? [[`Stundensatz ${satz ? euro(satz) : 'je Mitarbeiter:in'} · Abrechnung je angefangene ${Number(e.werte.einheit) || 15} Minuten`, '']] as [string, string][] : [])]) }];
       if (a.art === 'hoai') t.push({ titel: 'Leistungen (§ 34 HOAI)', spalten: [{ titel: 'Leistungsphase' }, { titel: 'Anteil', rechts: true }, { titel: 'Honorar', rechts: true }],
         zeilen: [...k.phasen.filter((p) => p.an).map((p) => ({ zellen: [`${p.key.replace('lph', 'LPh ')} ${p.name}`, pz(p.p), euro(p.honorar)] })),
           { zellen: ['Summe Leistungsphasen', pz(k.phasen.filter((p) => p.an).reduce((x, p) => x + p.p, 0)), euro(k.summeLph)], art: 'summe' as const }] });
       const z: [string, string, ('summe' | undefined)?][] = [];
       if (a.art !== 'hoai') z.push([a.art === 'pauschal' ? 'Pauschalhonorar' : 'Bisheriger Aufwand', euro(k.summeLph)]);
       if (k.umbau) z.push([`Umbauzuschlag ${pz(a.umbau)} (§ 36 HOAI)`, euro(k.umbau)]);
-      z.push([a.nk_art === 'pauschal' ? `Nebenkosten ${pz(a.nk_p)} (§ 14 HOAI)` : 'Nebenkosten nach Aufwand (§ 14 HOAI)', a.nk_art === 'pauschal' ? euro(k.nk) : 'nach Nachweis']);
+      // nach Aufwand wie bisher mit der Summe der eingetragenen Nebenkosten – ohne Einträge „nach Nachweis“
+      z.push([a.nk_art === 'pauschal' ? `Nebenkosten ${pz(a.nk_p)} (§ 14 HOAI)` : 'Nebenkosten nach Aufwand (§ 14 HOAI)', a.nk_art === 'pauschal' || k.nk ? euro(k.nk) : 'nach Nachweis']);
       z.push(['Honorar netto', euro(k.netto), 'summe'], [`zzgl. ${pz(MWST)} Umsatzsteuer`, euro(k.mwst)], ['Honorar brutto', euro(k.brutto), 'summe']);
       t.push({ titel: 'Honorar', ...zwei(z) });
       return t;
@@ -122,7 +125,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
   },
   // dieselben Tabellen aus dem Stand einer Version (Felder des Auftrags zur Zeit der Version; Nebenkosten nach Aufwand die des Auftrags)
   'honorar.angebot_version': {
-    braucht: [{ objekt: 'honorar_nk', feld: 'auftrag', wert: 'auftrag' }],
+    braucht: [{ objekt: 'honorar_nk', feld: 'auftrag', wert: 'auftrag' }, { objekt: 'honorar_einstellung', feld: 'id', fest: HONORAR_EINSTELLUNG_ID }],
     tabellen: (hole, e): DruckTabelle[] => DRUCKQUELLEN['honorar.angebot']!.tabellen(hole, { id: String(e.werte.auftrag ?? ''), werte: versionsStand(e.werte) }),
   },
   'honorar.bindefrist_version': {

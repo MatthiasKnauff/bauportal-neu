@@ -129,3 +129,18 @@ test('Personal: Akte nach 3 Jahren löschen (abhaken vermerkt es); Urlaub: offen
   assert.deepEqual(L.filter((x) => x.art === 'urlaub').map((x) => x.key), ['ua:a1', 'ue:e1']);
   assert.match(L.find((x) => x.key === 'ua:a1')!.text, /3 Arbeitstage · Vertretung Anna/);
 });
+
+test('Honorarangebot (wie bisher): Stundensatz des Büros, wenn der Auftrag keinen hat; Nebenkosten nach Aufwand mit ihrer Summe', async () => {
+  const { DRUCKQUELLEN } = await import('../src/module/honorar/druck');
+  const { HONORAR_EINSTELLUNG_ID } = await import('../src/module/honorar/beipackzettel');
+  const text = (t: { zeilen: { zellen: string[] }[] }[]) => t.flatMap((x) => x.zeilen.map((z) => z.zellen.join(' | '))).join('\n');
+  const hole = (nk: number[]) => (o: string, _f: string, w: string) => (o === 'honorar_einstellung' && w === HONORAR_EINSTELLUNG_ID ? [{ id: w, werte: { satz: 85 } }]
+    : o === 'honorar_nk' ? nk.map((b, i) => ({ id: `n${i}`, werte: { betrag: b } })) : []);
+  const q = DRUCKQUELLEN['honorar.angebot']!;
+  let t = text(q.tabellen(hole([]) as never, { id: 'a', werte: { art: 'stunden', einheit: 15, nk_art: 'aufwand' } }) as never);
+  assert.match(t, /Stundensatz 85,00 € · Abrechnung je angefangene 15 Minuten/);
+  assert.match(t, /Nebenkosten nach Aufwand \(§ 14 HOAI\) \| nach Nachweis/);
+  t = text(q.tabellen(hole([120, 30]) as never, { id: 'a', werte: { art: 'stunden', satz_h: 95, nk_art: 'aufwand' } }) as never);
+  assert.match(t, /Stundensatz 95,00 €/, 'der Satz des Auftrags geht vor');
+  assert.match(t, /Nebenkosten nach Aufwand \(§ 14 HOAI\) \| 150,00 €/);
+});
