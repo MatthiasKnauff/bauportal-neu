@@ -2243,6 +2243,18 @@ test('Projektordner nach der Projektvorlage (wie bisher): Kürzel ersetzt, Platz
   assert.deepEqual(o.vorlagePlan(baum, 'A483'), {
     ordner: ['A483 1. Planung', 'A483 4. Durchführung', 'A483 Fotos', 'A483 4. Durchführung/A483 Rechnungsprüfung'],
     kopien: [['A000 1. Planung/A000 Adressdatei.xlsx', 'A483 1. Planung/A483 Adressdatei.xlsx']] }, 'Gewerk-Platzhalter samt Inhalt und Thumbs.db fallen weg');
+  // 08.12.2026: ohne Projektnummer kommt das Kürzel aus dem Ordnernamen (bis zum ersten Leerzeichen); ohne Kürzel fällt das der Vorlage weg
+  assert.equal(o.kuerzelVorschlag('', 'A780 Testprojekt'), 'A780');
+  assert.equal(o.kuerzelVorschlag('', '2026-014 Haus Meier'), '2026-014');
+  assert.equal(o.kuerzelVorschlag('', 'Testprojekt Meier'), '', 'erstes Wort ohne Ziffer ist kein Kürzel');
+  assert.equal(o.kuerzelVorschlag('', '1. Bauabschnitt'), '');
+  assert.equal(o.kuerzelVorschlag('A483', 'Wohnhaus 12 Süd'), 'A483', 'die Projektnummer geht vor');
+  assert.deepEqual(o.vorlagePlan(baum, '2026-014').ordner.slice(0, 2), ['2026-014 1. Planung', '2026-014 4. Durchführung']);
+  assert.deepEqual(o.vorlagePlan(baum, ''), { ordner: ['1. Planung', '4. Durchführung', 'Fotos', '4. Durchführung/Rechnungsprüfung'],
+    kopien: [['A000 1. Planung/A000 Adressdatei.xlsx', '1. Planung/Adressdatei.xlsx']] }, 'nie bleibt „A000“ stehen');
+  assert.equal(o.vorlagenKuerzel(['000 Planung', '000 Fotos', '1. Sonstiges']), '000', 'Kürzel der Vorlage nur aus Ziffern');
+  assert.equal(o.vorlagenKuerzel(['1. Planung', '2. Ausschreibung']), '', 'Zählung ist kein Kürzel');
+  assert.equal(o.sollName('A0001 Fotos', 'A000', 'A483'), 'A0001 Fotos', 'anderes Kürzel bleibt');
   assert.equal(o.vorlageFinden(['A0 Projektvorlage', 'A0 Projektvorlage LEER', 'A483 Neubau']), 'A0 Projektvorlage LEER');
   assert.equal(o.vorlageFinden(['A483 Neubau']), null);
   assert.ok(o.hatKuerzel('A450.1 Kordts Feld', 'A450.1') && !o.hatKuerzel('A450.10 Weg', 'A450.1') && !o.hatKuerzel('A4501', 'A450'));

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { PAPIERKORB, ablageordner, vorhandenenOrdnerFinden, wahlBezug, type Ablagerolle, type Platzhalter, ordnerName, endungVon } from '../kern/ablageordner';
 import { Eingabefehler, istKennung } from '../kern/modell';
-import { einsortieren, kuerzel, projektPfad, vorlageFinden, vorlagePlan, type Baumeintrag } from '../module/projekte/projektordner';
+import { einsortieren, kuerzel, projektPfad, kuerzelVorschlag, vorlageFinden, vorlagePlan, type Baumeintrag } from '../module/projekte/projektordner';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { AKTE_ORDNER } from '../module/personal/beipackzettel';
 import type { Modulregister } from '../kern/modul';
@@ -388,17 +388,19 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   // neu (Ordner fehlt) · leer · dateien (nur lose Dateien) – dann wird gefragt; fertig (hat schon Unterordner – bleibt, wird nur
   // zugeordnet) · ohne_vorlage. Angelegt wird nur, was die Vorlage hergibt; verschoben nur lose Dateien in Ordner der Vorlage.
   // wunsch: abweichend vom Vorschlag ein anderer Ort (08.12.2026, „Projektordner anlegen“ → „ändern …“) – nur Pfade in der Freigabe
-  const ordnerstand = async (wer: Benutzer, projekt: unknown, wunsch?: unknown) => {
+  // kuerzelWunsch (08.12.2026): Kürzel für Ordner und Dateien der Vorlage – sonst Vorschlag aus Projektnummer oder Ordnername
+  const ordnerstand = async (wer: Benutzer, projekt: unknown, wunsch?: unknown, kuerzelWunsch?: unknown) => {
     if (!(await darf(db, wer, 'projekt', 'schreiben'))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
     const pr = await alsBenutzer(db, wer, async (c) => (await c.query('select nummer, name, ordner from o_projekt where id = $1 and not geloescht', [istKennung(projekt) ? projekt : null])).rows[0]);
     if (!pr) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
     const z = await zugang(db);
-    const nummer = String(pr.nummer ?? '').trim(), code = kuerzel(nummer) || nummer;
+    const nummer = String(pr.nummer ?? '').trim(), eigen = ordnerName(`${nummer} ${String(pr.name ?? '')}`.trim()) || 'Projekt';
     const anders = wunsch == null || wunsch === '' ? '' : dateipfad(wunsch);
-    const pfad = anders || (pr.ordner ? sauber(String(pr.ordner)) : await projektPfad(code, ordnerName(`${nummer} ${String(pr.name ?? '')}`.trim()) || 'Projekt',
+    const pfad = anders || (pr.ordner ? sauber(String(pr.ordner)) : await projektPfad(kuerzelVorschlag(nummer, eigen), eigen,
       async (p) => ((await ordnerIn(z, p)) ?? []).filter((x) => x.ordner).map((x) => x.name)));
+    const code = kuerzelWunsch == null ? kuerzelVorschlag(nummer, pfad.split('/').pop() ?? '') : ordnerName(String(kuerzelWunsch)).replace(/\s+/g, '').slice(0, 20);
     const da = await ordnerIn(z, pfad);
-    const aus = { pfad, testserver: nurLesen, ordner: [] as string[], dateien: [] as { name: string; ziel: string }[], vorlage: '', kopien: [] as [string, string][] };
+    const aus = { pfad, kuerzel: code, testserver: nurLesen, ordner: [] as string[], dateien: [] as { name: string; ziel: string }[], vorlage: '', kopien: [] as [string, string][] };
     if (da?.some((x) => x.ordner)) return { ...aus, zustand: 'fertig' as const, zugeordnet: !!pr.ordner };
     const eingestellt = String((await db.query('select projektvorlage from o_ablage where id = $1', [ABLAGE_ID])).rows[0]?.projektvorlage ?? '').trim();
     const vorlage = eingestellt ? sauber(eingestellt) : vorlageFinden(((await ordnerIn(z, '')) ?? []).filter((x) => x.ordner).map((x) => x.name));
@@ -409,12 +411,12 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     return { ...aus, vorlage, ordner: plan.ordner, kopien: plan.kopien, dateien, zustand: (!da ? 'neu' : dateien.length ? 'dateien' : 'leer') as 'neu' | 'leer' | 'dateien', zugeordnet: !!pr.ordner };
   };
   app.get('/api/ablage/projektordner', { preHandler: e.nurAngemeldet }, async (req) => {
-    const q = req.query as { projekt?: string; pfad?: string };
-    const { kopien: _k, ...s } = await ordnerstand(req.benutzer!, q.projekt, q.pfad); return s;
+    const q = req.query as { projekt?: string; pfad?: string; kuerzel?: string };
+    const { kopien: _k, ...s } = await ordnerstand(req.benutzer!, q.projekt, q.pfad, q.kuerzel); return s;
   });
   app.post('/api/ablage/projektordner', { preHandler: e.nurAngemeldet }, async (req, reply) => {
-    const b = (req.body ?? {}) as { projekt?: string; pfad?: string; zuordnung?: { name?: string; ziel?: string }[] };
-    const s = await ordnerstand(req.benutzer!, b.projekt, b.pfad);
+    const b = (req.body ?? {}) as { projekt?: string; pfad?: string; kuerzel?: string; zuordnung?: { name?: string; ziel?: string }[] };
+    const s = await ordnerstand(req.benutzer!, b.projekt, b.pfad, b.kuerzel);
     // am gewählten Ort gibt es schon einen eingerichteten Ordner: nichts anlegen – er wird nur zugeordnet
     if (b.pfad && s.zustand === 'fertig') return { testserver: nurLesen, pfad: s.pfad, ordner: 0, dateien: 0, einsortiert: 0, fehler: [], vorhanden: true };
     if (s.zustand !== 'neu' && s.zustand !== 'leer' && s.zustand !== 'dateien') return reply.code(409).send({ fehler: 'Der Projektordner ist schon eingerichtet – es wurde nichts geändert.' });

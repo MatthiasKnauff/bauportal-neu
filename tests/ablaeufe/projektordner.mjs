@@ -27,6 +27,7 @@ const f = a.getByRole('dialog', { name: 'Projektordner anlegen?' });
 await f.waitFor();
 const text = await f.innerText();
 ok(/noch keinen Projektordner/.test(text) && (await f.getByLabel('Name des Projektordners').inputValue()) === 'A490 Wohnhaus Kray' && /Vorlage: A0 Projektvorlage LEER/.test(text), 'nach „Anlegen“: Fenster mit Ort und Vorlage');
+ok((await f.getByLabel('Kürzel für Ordner und Dateien').inputValue()) === 'A490', 'Kürzel aus der Projektnummer vorgeschlagen');
 ok(/4 Ordner der Vorlage/.test(text), 'Ordner der Vorlage gezählt (ohne Platzhalter „Gewerk 1“)');
 await f.getByRole('button', { name: 'Anlegen' }).click();
 await a.getByText(/Projektordner angelegt – 4 Ordner, 1 Datei aus der Vorlage/).waitFor();
@@ -74,5 +75,17 @@ ok((await liste(p777)).eintraege?.some((x) => x.name === 'A777 Pläne'), 'ohne e
 ok((await liste(p777, 'A777 Pläne')).eintraege?.some((x) => x.name === 'Grundriss.pdf'), '… und darin weiter');
 ok((await liste(p4502)).eintraege?.some((x) => x.name === 'Lage.txt'), 'Unterprojekt A450.2 im Ordner des Hauptprojekts');
 ok(/keinen Ordner, der mit der Projektnummer beginnt/.test((await liste(p888)).fehler ?? ''), 'kein passender Ordner: klare Meldung');
+// 08.12.2026: Projekt ohne Projektnummer – das Kürzel steht im Namen (bis zum ersten Leerzeichen) und gilt auch für Ordner und Dateien
+const p780 = crypto.randomUUID(), pOhne = crypto.randomUUID();
+await bef([{ objekt: 'projekt', art: 'anlegen', objektId: p780, werte: { name: 'A780 Testprojekt' } }, { objekt: 'projekt', art: 'anlegen', objektId: pOhne, werte: { name: 'Testprojekt Meier' } }]);
+const stand = async (projekt, mehr = '') => (await a.request.get(`${B}/api/ablage/projektordner?projekt=${projekt}${mehr}`)).json();
+const s780 = await stand(p780);
+ok(s780.pfad === 'A780 Testprojekt' && s780.kuerzel === 'A780' && s780.ordner.includes('A780 4. Durchführung/A780 Rechnungsprüfung') && !s780.ordner.some((x) => /A000/.test(x)), 'ohne Projektnummer: Kürzel aus dem Namen, in allen Ordnern ' + JSON.stringify(s780.ordner));
+const sB = await stand(p780, '&kuerzel=B12');
+ok(sB.kuerzel === 'B12' && sB.ordner.includes('B12 Fotos'), 'Kürzel im Fenster geändert: gilt für die Ordner');
+const sO = await stand(pOhne);
+ok(sO.kuerzel === '' && sO.ordner.includes('Fotos') && sO.ordner.includes('4. Durchführung/Rechnungsprüfung'), 'Name ohne Kürzel: das der Vorlage fällt weg ' + JSON.stringify(sO.ordner));
+const r780 = await (await a.request.post(`${B}/api/ablage/projektordner`, { data: { projekt: p780 } })).json();
+ok(fs.existsSync(`${SMB}/A780 Testprojekt/A780 1. Planung/A780 Adressdatei.xlsx`) && !fs.existsSync(`${SMB}/A780 Testprojekt/A000 Fotos`), 'angelegt: Ordner und Datei mit A780 ' + JSON.stringify(r780));
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

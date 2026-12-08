@@ -19,14 +19,32 @@ export function stamm(name: string): string {
 export const platzhalter = (name: string) => PLATZHALTER.test(stamm(name));
 export const unwichtig = (name: string) => UNWICHTIG.test(name ?? '');
 
-/** Kürzel der Vorlage: das häufigste Kürzel in den Namen der ersten Ebene. */
-export function vorlagenKuerzel(namen: string[]): string {
-  const n = new Map<string, number>();
-  for (const x of namen) { const k = kuerzel(x); if (k) n.set(k, (n.get(k) ?? 0) + 1); }
-  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+/** Erstes Wort eines Namens (alles bis zum ersten Leerzeichen), wenn es wie ein Kürzel aussieht: mit Ziffer, danach folgt noch etwas. */
+export function erstesWort(name: string): string {
+  const n = (name ?? '').trim(), i = n.indexOf(' ');
+  const w = i > 0 ? n.slice(0, i) : '';
+  return /\d/.test(w) && !/^\d+\.$/.test(w) ? w : '';   // „1. Planung“ ist eine Zählung, kein Kürzel
 }
-/** Name im Projekt: Kürzel der Vorlage durch das des Projekts ersetzen („A000 Fotos“ → „A483 Fotos“). */
-export const sollName = (name: string, vk: string, code: string) => (vk && code && kuerzel(name) === vk ? code + name.trim().slice(vk.length) : name);
+/** Vorschlag fürs Kürzel des Projekts: aus der Projektnummer, sonst das erste Wort des Ordnernamens („A780 Testprojekt“ → „A780“). */
+export const kuerzelVorschlag = (nummer: string, ordnername: string) => kuerzel(nummer) || (nummer ?? '').trim() || erstesWort(ordnername);
+
+/** Kürzel der Vorlage: das häufigste Kürzel in den Namen der ersten Ebene – sonst das erste Wort, das mehrere Namen gemeinsam haben. */
+export function vorlagenKuerzel(namen: string[]): string {
+  const haeufigstes = (von: (x: string) => string, ab: number) => {
+    const n = new Map<string, number>();
+    for (const x of namen) { const k = von(x); if (k) n.set(k, (n.get(k) ?? 0) + 1); }
+    return [...n].filter((x) => x[1] >= ab).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+  };
+  return haeufigstes(kuerzel, 1) || haeufigstes(erstesWort, 2);
+}
+/** Name im Projekt: Kürzel der Vorlage durch das des Projekts ersetzen („A000 Fotos“ → „A483 Fotos“); ohne Kürzel des Projekts
+ *  fällt das der Vorlage weg („A000 Fotos“ → „Fotos“) – es bleibt nie das Kürzel der Vorlage stehen. */
+export function sollName(name: string, vk: string, code: string): string {
+  const n = (name ?? '').trim();
+  if (!vk || !n.toLowerCase().startsWith(vk.toLowerCase()) || /^(\d|\.\d)/.test(n.slice(vk.length))) return name;
+  const rest = n.slice(vk.length);
+  return code ? code + rest : rest.replace(/^[ ._-]+/, '') || name;
+}
 
 /** Was aus der Vorlage im neuen Projektordner entsteht: Ordner (nach Tiefe) und Dateien [in der Vorlage, im Projekt]. */
 export function vorlagePlan(baum: Baumeintrag[], code: string): { ordner: string[]; kopien: [string, string][] } {

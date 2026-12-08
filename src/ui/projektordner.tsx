@@ -12,7 +12,7 @@ import { darf } from './unterbau/api';
 import type { Knopf } from './baukasten/menueleiste';
 import { OrdnerFenster } from './ordnerfenster';
 
-interface Stand { zustand: 'neu' | 'leer' | 'dateien' | 'fertig' | 'ohne_vorlage'; pfad: string; vorlage: string; ordner: string[]; dateien: { name: string; ziel: string }[]; testserver: boolean; zugeordnet: boolean }
+interface Stand { zustand: 'neu' | 'leer' | 'dateien' | 'fertig' | 'ohne_vorlage'; pfad: string; kuerzel: string; vorlage: string; ordner: string[]; dateien: { name: string; ziel: string }[]; testserver: boolean; zugeordnet: boolean }
 
 const [offen, setOffen] = createSignal<{ projekt: string; stand: Stand } | null>(null);
 const name = (id: string) => String(sicht.projekt?.[id]?.werte.name ?? '');
@@ -48,21 +48,24 @@ export function ProjektordnerFenster() {
 }
 
 function Fenster(p: { projekt: string; stand: Stand }) {
-  const id = p.projekt;   // fest: nach dem Schließen gibt es die Angaben des Fensters nicht mehr
+  const id = p.projekt, start = p.stand;   // fest: nach dem Schließen gibt es die Angaben des Fensters nicht mehr
   // Ort abweichend vom Vorschlag (08.12.2026): übergeordneten Ordner wählen und/oder den Namen ändern – der Stand dort wird neu gelesen
-  const [st, setSt] = createSignal(p.stand), s = () => st();
+  const [st, setSt] = createSignal(start), s = () => st();
   const teile = (x: string) => { const t = x.split('/'); return { oben: t.slice(0, -1).join('/'), name: t[t.length - 1] ?? '' }; };
-  const [oben, setOben] = createSignal(teile(p.stand.pfad).oben), [nameO, setNameO] = createSignal(teile(p.stand.pfad).name);
+  const [oben, setOben] = createSignal(teile(start.pfad).oben), [nameO, setNameO] = createSignal(teile(start.pfad).name);
   const [waehlen, setWaehlen] = createSignal(false), [liest, setLiest] = createSignal(false);
   const wunsch = () => [oben(), nameO().replace(/[\\/:*?"<>|]+/g, '-').trim()].filter(Boolean).join('/');
-  const anders = () => wunsch() !== p.stand.pfad;
+  const anders = () => wunsch() !== start.pfad;
+  // Kürzel für Ordner und Dateien der Vorlage: Vorschlag vom Server (Projektnummer, sonst erstes Wort des Ordnernamens) – änderbar, auch leer
+  const [kz, setKz] = createSignal<string | null>(null);
+  const mit = () => `${anders() ? `&pfad=${encodeURIComponent(wunsch())}` : ''}${kz() == null ? '' : `&kuerzel=${encodeURIComponent(kz()!)}`}`;
   const neuLesen = async () => {
     if (!nameO().trim()) return;
     setLiest(true);
-    try { const n = await ruf<Stand>(`/api/ablage/projektordner?projekt=${encodeURIComponent(id)}&pfad=${encodeURIComponent(wunsch())}`); setSt(n); setZiele(Object.fromEntries(n.dateien.map((d) => [d.name, d.ziel]))); }
+    try { const n = await ruf<Stand>(`/api/ablage/projektordner?projekt=${encodeURIComponent(id)}${mit()}`); setSt(n); setZiele(Object.fromEntries(n.dateien.map((d) => [d.name, d.ziel]))); }
     catch (e) { fehlerMelden(e); } finally { setLiest(false); }
   };
-  const [ziele, setZiele] = createSignal<Record<string, string>>(Object.fromEntries(p.stand.dateien.map((d) => [d.name, d.ziel])));
+  const [ziele, setZiele] = createSignal<Record<string, string>>(Object.fromEntries(start.dateien.map((d) => [d.name, d.ziel])));
   const [laeuft, setLaeuft] = createSignal(false);
   const kopf = () => s().zustand === 'neu' ? `Für „${name(id)}“ gibt es auf dem Dateiserver noch keinen Projektordner.`
     : s().zustand === 'leer' ? `Der Projektordner von „${name(id)}“ ist noch leer.`
@@ -73,7 +76,7 @@ function Fenster(p: { projekt: string; stand: Stand }) {
     setLaeuft(true);
     try {
       const r = await ruf<{ testserver: boolean; pfad: string; ordner: number; dateien: number; einsortiert: number; fehler: string[]; vorhanden?: boolean }>('/api/ablage/projektordner',
-        { projekt: id, ...(anders() ? { pfad: wunsch() } : {}), zuordnung: Object.entries(ziele()).filter(([, z]) => z).map(([name, ziel]) => ({ name, ziel })) });
+        { projekt: id, ...(anders() ? { pfad: wunsch() } : {}), ...(kz() == null ? {} : { kuerzel: kz()! }), zuordnung: Object.entries(ziele()).filter(([, z]) => z).map(([name, ziel]) => ({ name, ziel })) });
       setOffen(null);
       if (r.vorhanden) { zuordnen(id, r.pfad); hinweis(`Den Ordner „${r.pfad}“ gibt es schon – er ist jetzt zugeordnet.`); return; }
       if (r.testserver) { hinweis('Testserver: Projektordner nicht angelegt (die Ablage wird hier nur gelesen).'); return; }
@@ -92,9 +95,14 @@ function Fenster(p: { projekt: string; stand: Stand }) {
         <span class="po-oben" title={oben() || 'oberster Ordner der Freigabe'}>{oben() || 'oberster Ordner'} /</span>
         <input value={nameO()} aria-label="Name des Projektordners" onChange={(e) => { setNameO(e.currentTarget.value); void neuLesen(); }} />
         <button type="button" class="knopf klein" onClick={() => setWaehlen(true)}>ändern …</button>
-        <Show when={anders()}><button type="button" class="knopf klein still" title="zurück zum Vorschlag" onClick={() => { setOben(teile(p.stand.pfad).oben); setNameO(teile(p.stand.pfad).name); setSt(p.stand); setZiele(Object.fromEntries(p.stand.dateien.map((d) => [d.name, d.ziel]))); }}>Vorschlag</button></Show>
+        <Show when={anders() || kz() != null}><button type="button" class="knopf klein still" title="zurück zum Vorschlag" onClick={() => { setOben(teile(start.pfad).oben); setNameO(teile(start.pfad).name); setKz(null); setSt(start); setZiele(Object.fromEntries(start.dateien.map((d) => [d.name, d.ziel]))); }}>Vorschlag</button></Show>
         <Show when={liest()}><span class="still-text">liest …</span></Show>
       </div>
+      <Show when={s().zustand !== 'fertig'}><div class="po-ort">
+        <span class="still-text">Kürzel</span>
+        <input class="po-kuerzel" value={s().kuerzel} aria-label="Kürzel für Ordner und Dateien" onChange={(e) => { setKz(e.currentTarget.value.trim()); void neuLesen(); }} />
+        <span class="still-text">{s().kuerzel ? `steht vor jedem Ordner und jeder Datei aus der Vorlage – z. B. „${s().ordner[0] ?? s().kuerzel}“` : `ohne Kürzel – z. B. „${s().ordner[0] ?? ''}“`}</span>
+      </div></Show>
       <Show when={s().vorlage}><p class="still-text">Vorlage: {s().vorlage}</p></Show>
       <Show when={s().ordner.length}><details class="po-ordner"><summary>{s().ordner.length} Ordner der Vorlage</summary><ul><For each={s().ordner}>{(o) => <li>{o}</li>}</For></ul></details></Show>
       <Show when={s().dateien.length}>
