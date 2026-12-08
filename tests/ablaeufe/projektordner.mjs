@@ -13,7 +13,7 @@ await bef([{ objekt: 'ablage', art: 'aendern', objektId: '00000000-0000-4000-800
 await a.request.post(B + '/api/ablage/kennwort', { data: { kennwort: 'geheim-geheim' } });
 // die Vorlage auf dem Dateiserver (wie im Büro: „A0 Projektvorlage LEER“)
 fs.rmSync(`${SMB}/A0 Projektvorlage LEER`, { recursive: true, force: true }); fs.rmSync(`${SMB}/A490 Wohnhaus Kray`, { recursive: true, force: true });
-for (const o of ['A780 Testprojekt', 'A790 Schiefes Projekt', 'Testprojekt Meier']) fs.rmSync(`${SMB}/${o}`, { recursive: true, force: true });   // aus einem früheren Lauf
+for (const o of ['A780 Testprojekt', 'A790 Schiefes Projekt', 'A790 Gerades Projekt', 'Testprojekt Meier']) fs.rmSync(`${SMB}/${o}`, { recursive: true, force: true });   // aus einem früheren Lauf
 for (const d of ['A000 1. Planung/A000 Gewerk 1', 'A000 4. Durchführung/A000 Rechnungsprüfung', 'A000 Fotos']) fs.mkdirSync(`${SMB}/A0 Projektvorlage LEER/${d}`, { recursive: true });
 fs.writeFileSync(`${SMB}/A0 Projektvorlage LEER/A000 1. Planung/A000 Adressdatei.xlsx`, 'xlsx');
 await a.waitForTimeout(600);
@@ -110,6 +110,18 @@ ok(fs.existsSync(`${SMB}/A780 Testprojekt/A780 1. Planung/A780 Adressdatei.xlsx`
   const S3 = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
   ok(S3.dokument.find((x) => x.id === dok)?.werte.pfad === 'A790 1. Planung/A790 Liste.txt', 'das Dokument des Projekts zeigt auf den neuen Pfad');
   const v2 = await (await a.request.get(`${B}/api/ablage/ordnernamen?projekt=${p790}`)).json();
-  ok(v2.umbenennen.length === 0, 'danach ist nichts mehr anzugleichen'); }
+  ok(v2.umbenennen.length === 0, 'danach ist nichts mehr anzugleichen');
+  // Projektname geändert: das Bauportal fragt, ob der Stammordner mitgehen soll (Vorschau, Stammordner angehakt)
+  await bef([{ objekt: 'lv', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: p790, nummer: '01', name: 'Rohbau' } }]); await a.waitForTimeout(500);
+  await a.locator('.kopf .marke').click(); await a.locator('.st-raster').waitFor();
+  await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(900);
+  await a.getByRole('button', { name: /Projektdaten/ }).first().click(); const pd = a.getByRole('dialog', { name: 'Projektdaten' }); await pd.waitFor(); await a.screenshot({ path: '/tmp/pruef/pd.png' });
+  const nf = pd.getByLabel(/^(Projektname|Name|Bezeichnung)/).first(); await nf.fill('Gerades Projekt'); await nf.blur(); await a.waitForTimeout(400);
+  const dn = a.getByRole('dialog', { name: 'Ordnernamen angleichen' }); await dn.waitFor({ timeout: 8000 });
+  ok(/Stammordner: „A790 Schiefes Projekt“ → „A790 Gerades Projekt“/.test((await dn.innerText()).replace(/\s+/g, ' ')) && await dn.locator('.haken-zeile input').first().isChecked(), 'Projektname geändert: Frage nach dem Stammordner, angehakt – ' + (await dn.innerText()).replace(/\s+/g, ' ').slice(0, 200));
+  await dn.getByRole('button', { name: '1 umbenennen' }).click(); await a.getByText(/Stammordner umbenannt/).waitFor();
+  await pd.getByRole('button', { name: /^(OK|Schließen|Speichern)$/ }).last().click();
+  const S4 = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+  ok(fs.existsSync(`${SMB}/A790 Gerades Projekt/A790 Fotos`) && !fs.existsSync(`${SMB}/A790 Schiefes Projekt`) && S4.projekt.find((x) => x.id === p790)?.werte.ordner === 'A790 Gerades Projekt', 'Stammordner umbenannt, am Projekt eingetragen'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

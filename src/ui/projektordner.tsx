@@ -5,7 +5,7 @@
 import { For, Show, createSignal } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { ausfuehren, beimServer, sicht } from './unterbau/abgleich';
+import { ausfuehren, beimServer, nachEigenemSchritt, sicht } from './unterbau/abgleich';
 import { ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { darf } from './unterbau/api';
@@ -45,31 +45,42 @@ export const projektordnerKnopf = (projekt: string | undefined): Knopf[] =>
 
 export function ProjektordnerFenster() {
   return <><Show when={offen()}>{(o) => <Fenster projekt={o().projekt} stand={o().stand} />}</Show>
-    <Show when={namen()} keyed>{(o) => <Namen projekt={o.projekt} stand={o.stand} />}</Show></>;
+    <Show when={namen()} keyed>{(o) => <Namen projekt={o.projekt} stand={o.stand} stammAn={o.stammAn} />}</Show></>;
 }
 
 // ---------- Ordnernamen angleichen (08.12.2026) ----------
 // Für Projekte, die ihren Ordner schon haben: Unterordner und Dateien mit dem Kürzel der Vorlage („A000 …“) bekommen das Kürzel des
 // Projekts, der Stammordner heißt wie das Projekt. Immer erst die Vorschau; umbenannt wird nur auf dem Produktivserver.
 interface Namenstand { pfad: string; kuerzel: string; vorlagenKuerzel: string; umbenennen: { pfad: string; name: string }[]; stamm: { alt: string; neu: string; vorschlag: boolean } | null; testserver: boolean }
-const [namen, setNamen] = createSignal<{ projekt: string; stand: Namenstand } | null>(null);
+const [namen, setNamen] = createSignal<{ projekt: string; stand: Namenstand; stammAn?: boolean } | null>(null);
 /** Fragt den Dateiserver und öffnet die Vorschau – sagt es, wenn nichts anzugleichen ist. stamm: auch dann öffnen, wenn nur der Stammordner anders heißt (nach geändertem Projektnamen). */
-export async function ordnernamenFragen(projekt: string, nurWennNoetig = false): Promise<void> {
+export async function ordnernamenFragen(projekt: string, nurWennNoetig = false, nachNamen = false): Promise<void> {
   let s: Namenstand;
   try { s = await ruf<Namenstand>(`/api/ablage/ordnernamen?projekt=${encodeURIComponent(projekt)}`); }
   catch (e) { if (!nurWennNoetig) fehlerMelden(e); return; }
   if (!s.umbenennen.length && !s.stamm) { if (!nurWennNoetig) hinweis('Die Namen im Projektordner passen schon – es ist nichts anzugleichen.'); return; }
-  setNamen({ projekt, stand: s });
+  if (nachNamen && !s.stamm) return;   // nach geändertem Projektnamen nur fragen, wenn der Stammordner jetzt anders heißt
+  setNamen({ projekt, stand: s, stammAn: nachNamen });
 }
 /** Knopf für Pläne & Dateien, sobald dem Projekt ein Ordner zugeordnet ist. */
 export const ordnernamenKnopf = (projekt: string | undefined): Knopf[] =>
   (projekt && String(sicht.projekt?.[projekt]?.werte.ordner ?? '').trim() && darf('projekt', 'schreiben')
     ? [{ titel: 'Ordnernamen angleichen …', zeichen: 'dateien', gruppe: 'Ansicht', tun: () => void ordnernamenFragen(projekt) }] : []);
 
-function Namen(p: { projekt: string; stand: Namenstand }) {
+// Projektname (oder -nummer) geändert und das Projekt hat schon seinen Ordner: fragen, ob die Namen auf dem Dateiserver mitgehen
+// (Wunsch 08.12.2026) – nicht bei Rückgängig/Wiederholen; die Vorschau zeigt, was umbenannt würde.
+nachEigenemSchritt.add(({ wieder }) => {
+  for (const v of wieder) {
+    if (v.objekt !== 'projekt' || v.art !== 'aendern' || !v.werte || !('name' in v.werte || 'nummer' in v.werte)) continue;
+    if (!String(sicht.projekt?.[v.objektId]?.werte.ordner ?? '').trim() || !darf('projekt', 'schreiben')) continue;
+    void beimServer(v.objektId).then(() => ordnernamenFragen(v.objektId, true, true));
+  }
+});
+
+function Namen(p: { projekt: string; stand: Namenstand; stammAn?: boolean }) {
   const id = p.projekt;
   const [s, setS] = createSignal(p.stand), [kz, setKz] = createSignal<string | null>(null), [liest, setLiest] = createSignal(false), [laeuft, setLaeuft] = createSignal(false);
-  const [inhalt, setInhalt] = createSignal(true), [stamm, setStamm] = createSignal(!!p.stand.stamm?.vorschlag);
+  const [inhalt, setInhalt] = createSignal(true), [stamm, setStamm] = createSignal(!!p.stand.stamm?.vorschlag || (!!p.stammAn && !!p.stand.stamm));
   const neuLesen = async (k: string) => { setKz(k); setLiest(true);
     try { setS(await ruf<Namenstand>(`/api/ablage/ordnernamen?projekt=${encodeURIComponent(id)}&kuerzel=${encodeURIComponent(k)}`)); } catch (e) { fehlerMelden(e); } finally { setLiest(false); } };
   const zahl = () => (inhalt() ? s().umbenennen.length : 0) + (stamm() && s().stamm ? 1 : 0);
