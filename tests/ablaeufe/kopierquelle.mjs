@@ -66,9 +66,20 @@ await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
   await a.locator('.lvt-zeile', { hasText: 'Decken streichen' }).first().click(); await a.waitForTimeout(200); }
 // ein Katalog als Baum (wie bisher in den Katalogen)
 await kq.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /Eigene Positionen/ }).click();
-ok(await kq.getByRole('combobox', { name: /durchsuchen/ }).count() === 1 && await kq.locator('.kb-oft .chip').count() === 0 && await kq.locator('.katalogbaum').count() === 1 && /Quelle:[\s\S]*Gewerk:/.test(await kq.locator('.kb-kopf').first().innerText()), 'Katalog als Baum: Quelle und Gewerk nebeneinander, Suchfeld, keine ★-Knöpfe');
-ok(JSON.stringify(await kq.getByRole('radiogroup', { name: 'Neubau oder Altbau' }).getByRole('radio').allInnerTexts()) === '["Alle","Neubau","Altbau"]', 'Alle · Neubau · Altbau');
-ok(/OZ\s*Kurztext[\s\S]*EH\s*EP/.test(await kq.locator('.kb-spalten').innerText()) && !/überall/.test(await kq.locator('.kb-kopf').nth(1).innerText()), 'Tabellenkopf OZ · Kurztext · EH · EP; „Suchen in“ entfällt (Entwurf 08.12.2026)');
+ok(await kq.getByRole('combobox', { name: /durchsuchen/ }).count() === 1 && await kq.locator('.kb-oft .chip').count() === 0 && await kq.locator('.katalogbaum').count() === 1 && /Quelle:/.test(await kq.locator('.kb-kopf').first().innerText()) && await kq.locator('.kb-kopf').count() === 1, 'Katalog als Baum: Quelle und Suchfeld in einer Zeile, keine ★-Knöpfe');
+// Neubau/Altbau und Gewerk stehen in den Spalten (08.12.2026): Filterzeile unter dem Tabellenkopf, Neubau/Altbau ganz hinten als kleine Wahl
+ok(await kq.getByRole('radiogroup', { name: 'Neubau oder Altbau' }).count() === 0 && await kq.getByRole('button', { name: 'Neubau oder Altbau' }).count() === 1, 'Neubau/Altbau: klein in der Filterzeile');
+{ const kopf = (await kq.locator('.kb-spalten').first().innerText()).replace(/\s+/g, ' ');
+  ok(/OZ Kurztext.*Gewerk EH EP N\/A/.test(kopf), 'Tabellenkopf OZ · Kurztext · Gewerk · EH · EP · N/A – ' + kopf);
+  const f = kq.getByLabel('Kurztext filtern'); await f.fill('Q3'); await a.waitForTimeout(900);
+  const t = await kq.locator('.kb-pos[data-qid]').allInnerTexts();
+  ok(t.length >= 1 && t.every((x) => /Q3/.test(x)), 'Filterzeile: Kurztext „Q3“ filtert beim Tippen – ' + t.length + ' Treffer');
+  await f.press('Enter'); await a.waitForTimeout(600);
+  ok(await kq.locator('.filterkasten').count() === 1 && await f.inputValue() === '', 'Enter: fester Filter als Kasten');
+  const ep = kq.getByLabel('EP filtern'); await ep.fill('< 100000'); await a.waitForTimeout(900);
+  ok(!fehler.length && await kq.locator('.kb-pos[data-qid]').count() >= 0, 'EP „< 100000“: Zahlenfilter ohne Fehler');
+  await ep.fill(''); await kq.locator('.filterkasten > .filter-x').first().click(); await a.waitForTimeout(600); }
+ok(!/überall/.test(await kq.locator('.katalogbaum').innerText()), '„Suchen in“ entfällt (Entwurf 08.12.2026)');
 // Filterkästen wie in jeder Liste, kompakt: Enter hält das Getippte als „Kurztext enthält …“ fest, „-Wort“ als NICHT; ✕ nimmt den Kasten weg
 { const feld = kq.getByRole('combobox', { name: /durchsuchen/ }), kasten = kq.locator('.filterkasten');
   await feld.fill('Putz'); await feld.press('Enter'); await a.waitForTimeout(700);
@@ -83,8 +94,8 @@ ok(/OZ\s*Kurztext[\s\S]*EH\s*EP/.test(await kq.locator('.kb-spalten').innerText(
   { const feld = kq.getByRole('combobox', { name: /durchsuchen/ }); await feld.fill('Put'); await a.waitForTimeout(700);
     const v = a.getByRole('listbox', { name: 'Vorschläge' }); ok(/Gewerke/i.test(await v.innerText().catch(() => '')), 'Vorschläge: Gewerke – ' + (await v.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 80));
     await feld.fill(''); await a.waitForTimeout(300); }
-  if (await gw.count()) { await gw.first().click(); await kq.locator('.kb-pos input').first().waitFor({ timeout: 8000 });
-    const pfeil = await gw.first().locator('.klappe').boundingBox(), haken = await kq.locator('.kb-pos input').first().boundingBox();
+  if (await gw.count()) { await gw.first().click(); await kq.locator('.kb-pos[data-qid] input').first().waitFor({ timeout: 8000 });
+    const pfeil = await gw.first().locator('.klappe').boundingBox(), haken = await kq.locator('.kb-pos[data-qid] input').first().boundingBox();
     ok(haken.x > pfeil.x + pfeil.width / 2, `Positionen eingerückt hinter die Pfeilspitze (${Math.round(pfeil.x)} → ${Math.round(haken.x)})`);
     // Preiswahl (08.12.2026): Katalog tief · mittel · hoch, eigene – „ohne Preise“ zeigt und übernimmt keinen
     { const wahl = kq.locator('.kq-optionen .auswahlliste-knopf'), eps = () => kq.locator('.kb-pos[data-qid] .kb-ep').allInnerTexts();
@@ -95,11 +106,12 @@ ok(/OZ\s*Kurztext[\s\S]*EH\s*EP/.test(await kq.locator('.kb-spalten').innerText(
       ok((await eps()).every((x) => !x.trim()), '„ohne Preise“: keine Preise in der Liste – ' + JSON.stringify(await eps()) + ' ' + await wahl.innerText());
       await wahl.click(); await a.getByRole('option', { name: 'Katalog mittel' }).click(); await a.waitForTimeout(200);
       ok((await eps()).join('|') === vorher, '„Katalog mittel“ wie vorher: ' + vorher); }
-    await kq.locator('.kb-pos input').first().check();
+    await kq.locator('.kb-pos[data-qid] input').first().check();
     ok(/1 Position/.test(await kq.locator('.kq-hinweis').innerText()), 'angehakt: 1 Position gewählt');
     // wie bisher (07.12.2026): Klick wählt nur diese, Strg+Klick dazu, Doppelklick zeigt die Karte der Position
     const pos = kq.locator('.kb-pos[data-qid]');
     if (await pos.count() >= 2) {
+      await a.screenshot({ path: '/tmp/pruef/kq2.png' });
       await pos.nth(1).locator('.kb-text').click(); ok(/1 Position/.test(await kq.locator('.kq-hinweis').innerText()) && await pos.nth(1).evaluate((x) => x.classList.contains('an')), 'Klick wählt nur diese');
       await pos.nth(0).locator('.kb-text').click({ modifiers: ['Control'] }); ok(/2 Positionen/.test(await kq.locator('.kq-hinweis').innerText()), 'Strg+Klick wählt dazu'); }
     await pos.first().locator('.kb-text').dblclick(); const dk = a.getByRole('dialog').last(); await dk.waitFor();

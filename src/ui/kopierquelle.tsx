@@ -165,7 +165,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
                 <span class="kq-oz">{String(t.werte.code ?? '')}</span><span class="kq-text" title={String(t.werte.grundtext ?? '')}>{String(t.werte.kurz ?? '')}</span>
                 <span class="kq-menge">{String(t.werte.einheit ?? '')}</span><span class="kq-ep">{geld(katalogEp(t.werte))}</span></div>}</For>
             </Show>}>
-            {(k) => <KatalogBaum katalog={k} auswahl={auswahl} reihe={reihe} klick={klick} onDoppel={doppel} onGeladen={(z) => z.forEach((x) => geladen.set(x.id, x))} preis={katalogEp} ziehen={ziehen} vorn={quelleWahl()} aktionen={optionen()} />}
+            {(k) => <KatalogBaum katalog={k} auswahl={auswahl} reihe={reihe} klick={klick} onDoppel={doppel} onGeladen={(z) => z.forEach((x) => geladen.set(x.id, x))} preis={katalogEp} ziehen={ziehen} vorn={quelleWahl()} aktionen={optionen()} epFeld={() => (preisart() === 'von' ? 'ep_von' : preisart() === 'bis' ? 'ep_bis' : 'ep_mittel')} />}
           </Show>
         </Show>
       </div>
