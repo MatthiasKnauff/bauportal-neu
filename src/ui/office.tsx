@@ -20,7 +20,7 @@ import { BUERO_DOKUMENTE, OFFICE_NEU, bearbeitbar } from '../module/dateien/offi
 const [an, setAn] = createSignal<boolean | null>(null);
 /** Ist Bauportal Office eingerichtet? (einmal beim Server gefragt) */
 export const officeAn = () => {
-  if (an() === null) { setAn(false); void ruf<{ an: boolean }>('/api/office/an').then((r) => setAn(r.an), () => undefined); }
+  if (an() === null) { setAn(false); void ruf<{ an: boolean }>('/api/office/an').then((r) => setAn(r.an)); }
   return !!an();
 };
 export const imOffice = (name: string) => officeAn() && bearbeitbar(name);

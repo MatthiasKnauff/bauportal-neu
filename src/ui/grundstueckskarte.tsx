@@ -117,7 +117,7 @@ export function GrundstueckWerte(p: { wo: { projekt?: string; anschrift?: string
   // je Ebene eine Abfrage: was schnell antwortet, steht gleich da – ein langsamer Dienst hält die anderen nicht auf
   createEffect(() => { const k = linkSchluessel(); setLinks(null); if (!k) return;
     const { ebenen, ...ort } = JSON.parse(k) as { ebenen: string[] };
-    for (const id of ebenen) ruf<{ links: Links }>('/api/grundstueck/links', { ...ort, ebenen: [id] }).then((r) => { if (k === linkSchluessel() && r.links.length) setLinks([...(links() ?? []), ...r.links]); }, () => undefined); });
+    for (const id of ebenen) ruf<{ links: Links }>('/api/grundstueck/links', { ...ort, ebenen: [id] }).then((r) => { if (k === linkSchluessel() && r.links.length) setLinks([...(links() ?? []), ...r.links]); }); });
   const fs = () => werte()?.flurstuecke ?? [];   // schon die der Baustelle (unter dem Punkt, gleiche Anschrift)
   const ein = (id: string) => p.onEbene?.(id);
   return (

@@ -31,7 +31,7 @@ export const meineSignatur = () => signaturText(sicht.benutzer?.[ich().id]?.wert
 // ---------- Postfach einrichten (Büro in der Verwaltung, eigenes unter Mein Konto) ----------
 interface PostfachLage { buero: { kennwort: boolean; m365: boolean }; mein: { id: string; kennwort: boolean; m365: boolean } | null; appGeheimnis: boolean; nurTest: boolean }
 const [postfachLage, setPostfachLage] = createSignal<PostfachLage | null>(null);
-export const postfachLageHolen = () => ruf<PostfachLage>('/api/postfach/zustand').then(setPostfachLage, () => undefined);
+export const postfachLageHolen = () => ruf<PostfachLage>('/api/postfach/zustand').then(setPostfachLage);
 export { postfachLage };
 
 /** Kennwort bzw. Microsoft-Anmeldung und Prüfen – für jedes Postfach derselbe Baustein. postfach: „buero“ oder die Kennung. */

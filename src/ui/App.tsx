@@ -389,10 +389,10 @@ function Portal() {
   const [helfen, setHelfen] = createSignal(false);
   const [wartende, setWartende] = createSignal(0);
   const helfer = () => darfBereich('system');
-  onMount(() => { const sehen = () => { if (helfer() && document.visibilityState === 'visible') void liveOffen().then((l) => setWartende(l.filter((x) => !x.helfer).length), () => undefined); };
+  onMount(() => { const sehen = () => { if (helfer() && document.visibilityState === 'visible') void liveOffen().then((l) => setWartende(l.filter((x) => !x.helfer).length)); };
     sehen(); const uhr = setInterval(sehen, 20_000); onCleanup(() => clearInterval(uhr)); });
   const [antworten, setAntworten] = createSignal(0);
-  const antwortenZaehlen = () => { void meineFragen().then((l) => setAntworten(l.filter((f) => f.antwort && !f.gelesen).length)).catch(() => undefined); };
+  const antwortenZaehlen = () => { void meineFragen().then((l) => setAntworten(l.filter((f) => f.antwort && !f.gelesen).length)); };
   onMount(antwortenZaehlen);
   const hilfeMenue = (): Menuepunkt[] => [
     { zeichen: '📖', titel: 'Hilfe zu dieser App', tun: () => setHilfe(true) },

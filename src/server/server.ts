@@ -338,7 +338,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   const partnerEingang = eingangsstelle(db, register, e.umgebung, () => void verteilen(), false, (err) => app.log.warn({ err }, 'Partnerportal: Eingang nicht verarbeitet'));
   // eigener Server des Partnerportals eingetragen: Partnerseiten dort (alte Links leiten weiter), Zugänge dort, Abgleich alle 30 s
   let partnerDort: string | null = null;
-  const partnerStand = async () => { partnerDort = await partnerportalAdresse(db).catch(() => null); return partnerDort; };
+  const partnerStand = async () => { partnerDort = await partnerportalAdresse(db); return partnerDort; };
   await partnerStand();
   app.addHook('onRequest', async (req, reply) => { if (partnerDort && (req.url === '/partner' || req.url.startsWith('/partner/') || req.url.startsWith('/partner?'))) return reply.redirect(`${partnerDort}${req.url}`, 307); });
   const partnerLog = (err: unknown) => app.log.warn({ err }, 'Partnerportal: Abgleich');

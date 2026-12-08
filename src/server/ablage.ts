@@ -62,8 +62,14 @@ export interface Zugang { freigabe: string; benutzer: string; kennwort: string; 
 export interface Eintrag { name: string; ordner: boolean; groesse: number; geaendert: string; kennung: string }
 
 export async function zugang(db: Db): Promise<Zugang> {
+  const z = await zugangWennDa(db);
+  if (!z) throw new Dienstfehler('Die Ablage ist noch nicht eingerichtet (Verwaltung → Ablage)', 409);
+  return z;
+}
+/** Der Zugang zur Ablage – null, solange sie nicht eingerichtet ist (für Läufe, die dann einfach nichts tun). */
+export async function zugangWennDa(db: Db): Promise<Zugang | null> {
   const z = (await db.query('select freigabe, benutzer, domaene from o_ablage where id = $1', [ABLAGE_ID])).rows[0];
-  if (!z?.freigabe) throw new Dienstfehler('Die Ablage ist noch nicht eingerichtet (Verwaltung → Ablage)', 409);
+  if (!z?.freigabe) return null;
   return { freigabe: z.freigabe, benutzer: z.benutzer, domaene: z.domaene, kennwort: (await geheimnisLesen(db, 'ablage.kennwort')) ?? '' };
 }
 /** Dateiliste eines Projektordners (Baustein, wie bisher zwischengespeichert): aus der Datenbank, solange nichts über das Portal darin

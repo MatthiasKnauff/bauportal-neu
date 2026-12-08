@@ -9,13 +9,13 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { wikiLesefassung } from '../module/wiki/lesefassung';
 import type { Db } from './db';
 import { werteAus } from './druck';
-import { WIKI_WURZEL, dienst, zugang } from './ablage';
+import { WIKI_WURZEL, dienst, zugangWennDa } from './ablage';
 
 export const LESEFASSUNG = 'Wiki des Büros.html';
 
 /** Lesefassung ablegen, wenn sie sich geändert hat (immer: auf jeden Fall) – gibt zurück, ob abgelegt wurde */
 export async function wikiAblegen(db: Db, register: Modulregister, immer = false): Promise<boolean> {
-  const z = await zugang(db).catch(() => null);
+  const z = await zugangWennDa(db);
   if (!z) return false;   // Ablage nicht eingerichtet
   const zeilen = async (o: string) => (await db.query(`select * from o_${o} where not geloescht`)).rows.map((r) => ({ id: String(r.id), werte: werteAus(register.modell(o)!, r) }));
   const eintraege = await zeilen('wiki_eintrag');

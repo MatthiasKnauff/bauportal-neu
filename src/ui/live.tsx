@@ -104,7 +104,7 @@ export async function liveOffen(): Promise<LiveOffen[]> { return rufOhneUhr<Live
 export function LiveHelfen(p: { onZu: () => void }): JSX.Element {
   const [liste, setListe] = createSignal<LiveOffen[]>([]);
   const [offen, setOffen] = createSignal<LiveOffen | null>(null);
-  const laden = () => void liveOffen().then(setListe).catch(() => undefined);
+  const laden = () => void liveOffen().then(setListe);   // Fehler gehen wie alle an „Fehler melden“ (melden.tsx), nicht verschluckt
   onMount(laden); const uhr = setInterval(laden, 3000); onCleanup(() => clearInterval(uhr));
   return (
     <Show when={offen()} keyed fallback={

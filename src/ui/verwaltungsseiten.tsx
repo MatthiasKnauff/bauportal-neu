@@ -63,7 +63,7 @@ function ProjektOrdner() {
 interface TunnelStand { an: boolean; endpunkt?: string; handshake?: number; jetzt?: number; dateiserver?: string; erreichbar?: boolean }
 function VpnTunnel() {
   const [t, setT] = createSignal<TunnelStand | null>(null);
-  void ruf<TunnelStand>('/api/ablage/tunnel').then(setT, () => undefined);
+  void ruf<TunnelStand>('/api/ablage/tunnel').then(setT);
   const vor = (s: TunnelStand) => (s.handshake ? Math.max(0, Math.round(((s.jetzt ?? 0) - s.handshake) / 60)) : null);
   // Maßstab ist der Dateiserver: antwortet er, steht der Tunnel. Die letzte Aushandlung schreibt der Tunnel nur alle paar Sekunden –
   // gleich nach dem Start steht dort noch keine, obwohl die Verbindung schon läuft (08.12.2026).
@@ -91,7 +91,7 @@ export function AblageVerbindung() {
   const [lage, setLage] = createSignal<{ eingerichtet: boolean; kennwortGesetzt: boolean; nurLesen: boolean } | null>(null);
   const pz = pruefzeile();
   const [kennwort, setKennwort] = createSignal(false);
-  const holeLage = () => ruf<{ eingerichtet: boolean; kennwortGesetzt: boolean; nurLesen: boolean }>('/api/ablage/zustand').then(setLage, () => undefined);
+  const holeLage = () => ruf<{ eingerichtet: boolean; kennwortGesetzt: boolean; nurLesen: boolean }>('/api/ablage/zustand').then(setLage);
   void holeLage();
   const pruefen = () => pz.pruefen('Verbindung wird geprüft …', async () => { const r = await ruf<{ ordner: number; dateien: number }>('/api/ablage/pruefen', {}); return `Verbindung steht. In der Freigabe liegen ${r.ordner} Ordner und ${r.dateien} Dateien.`; });
   return (
@@ -132,7 +132,7 @@ function AblageRollen() {
     const alt = String(regel(r.id)?.werte.ordner ?? '') || r.ordner, neu = wert || r.ordner;
     setze(r.id, { ordner: wert });
     if (alt !== neu) void ruf<{ projekte: string[]; nurLesen: boolean; von?: string; nach?: string }>('/api/ablage/rolle-umbenennen', { alt, neu })
-      .then((x) => { if (x.projekte.length) setFrage({ alt, neu, projekte: x.projekte, nurLesen: x.nurLesen, von: x.von ?? '', nach: x.nach ?? '' }); }, () => undefined);
+      .then((x) => { if (x.projekte.length) setFrage({ alt, neu, projekte: x.projekte, nurLesen: x.nurLesen, von: x.von ?? '', nach: x.nach ?? '' }); }, fehlerMelden);
   };
   const umbenennen = (f: { alt: string; neu: string }) => {
     setFrage(null);

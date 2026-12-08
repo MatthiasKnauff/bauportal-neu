@@ -52,7 +52,7 @@ function urlaubOffen() {
   if (Date.now() - urlaubGeholt > 60000) {
     urlaubGeholt = Date.now();
     void ruf<{ antraege: { id: string; name: string; von: string; bis: string; art: string; tage: number; vertretung: string; rueckzug: boolean; status: string }[] }>('/api/zeiten/antraege')
-      .then((r) => setUrlaubListe(r.antraege.filter((a) => a.status === 'offen' || a.rueckzug)), () => undefined);
+      .then((r) => setUrlaubListe(r.antraege.filter((a) => a.status === 'offen' || a.rueckzug)));
   }
   return urlaubListe();
 }
