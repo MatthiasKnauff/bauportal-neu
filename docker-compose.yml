@@ -4,7 +4,7 @@
 # Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.129
+    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.130
     container_name: ${INSTANZ:-bauportal}
     restart: unless-stopped
     depends_on:
@@ -32,6 +32,7 @@ services:
       # Ersteinrichtung eines neuen Büros (Deploy-Automatik): nur gesetzt, solange das Feld im Bauportal noch leer ist
       BUERO_NAME: ${BUERO_NAME:-}
       BUERO_KURZNAME: ${BUERO_KURZNAME:-}
+      BUERO_MUSTERPROJEKT: ${BUERO_MUSTERPROJEKT:-}
       SICHERUNG_FREIGABE: ${SICHERUNG_FREIGABE:-}
       SICHERUNG_BENUTZER: ${SICHERUNG_BENUTZER:-}
       SICHERUNG_KENNWORT: ${SICHERUNG_KENNWORT:-}
@@ -40,18 +41,21 @@ services:
 
   # Dateidienst: spricht mit dem Dateiserver. Nur für die App erreichbar (kein Port nach außen), merkt sich nichts.
   dateidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:v0.1.129
+    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:v0.1.130
     container_name: ${INSTANZ:-bauportal}-dateidienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
+      DATEISERVER_IP: ${DATEISERVER_IP:-}   # nur mit VPN-Tunnel: Erreichbarkeit für Verwaltung → Ablage & Server
       TZ: Europe/Berlin
+    volumes:
+      - tunnel:/tunnel:ro
 
   # Tunnel zum Büronetz (08.12.2026): läuft das Bauportal außer Haus (Cloud), verbindet er den Dateidienst per WireGuard mit der FRITZ!Box
   # des Büros – im Netz des Dateidienstes, nur die Adresse des Dateiservers geht hindurch. Ohne WG_KONFIG (WireGuard-Datei der FRITZ!Box,
   # base64; trägt die Deploy-Automatik ein) ist er aus.
   tunnel:
-    image: ghcr.io/matthiasknauff/bauportal-neu-tunnel:v0.1.129
+    image: ghcr.io/matthiasknauff/bauportal-neu-tunnel:v0.1.130
     container_name: ${INSTANZ:-bauportal}-tunnel
     restart: unless-stopped
     network_mode: service:dateidienst
@@ -60,6 +64,8 @@ services:
       WG_KONFIG: ${WG_KONFIG:-}
       DATEISERVER_IP: ${DATEISERVER_IP:-}
       TZ: Europe/Berlin
+    volumes:
+      - tunnel:/tunnel   # Stand für den Dateidienst
 
   # Bauportal Office (wie bisher): Collabora Online bearbeitet Word-, Excel-, PowerPoint- und OpenDocument-Dateien im Browser.
   # Kein Port nach außen – die App reicht /office (Seiten und WebSocket) hierher weiter. Dateien holt und speichert der Editor nur
@@ -146,7 +152,7 @@ services:
 
   # IFC-Dienst: liest IFC-Dateien für das Gebäudemodell. Nur für die App erreichbar, merkt sich nichts.
   ifcdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:v0.1.129
+    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:v0.1.130
     container_name: ${INSTANZ:-bauportal}-ifcdienst
     restart: unless-stopped
     environment:
@@ -155,7 +161,7 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.129
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.130
     container_name: ${INSTANZ:-bauportal}-druckdienst
     restart: unless-stopped
     environment:
@@ -165,7 +171,7 @@ services:
   # KI-Ausgang: die eine Stelle, die mit einer KI spricht (Ollama im Büro oder Anbieter außerhalb). Nur für die App
   # erreichbar, merkt sich nichts. Ohne eingerichtete KI-Anbindung (Verwaltung → KI) geht hier nichts hinaus.
   kidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:v0.1.129
+    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:v0.1.130
     container_name: ${INSTANZ:-bauportal}-kidienst
     restart: unless-stopped
     environment:
@@ -187,6 +193,8 @@ volumes:
     name: ${INSTANZ:-bauportal}
   datenbank:
     name: ${INSTANZ:-bauportal}-db
+  tunnel:
+    name: ${INSTANZ:-bauportal}-tunnel
   # bisherige Volumes (bis 05.12.2026 nach VOLUME_NAME aus dem Portainer-Stack benannt) – nur noch für den einmaligen Umzug gelesen
   alt-daten:
     name: ${VOLUME_NAME:-${INSTANZ:-bauportal}-alt}
