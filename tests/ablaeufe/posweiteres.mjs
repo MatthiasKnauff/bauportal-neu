@@ -135,10 +135,29 @@ ok(/Wand 24 \[S\]/.test(h) && /Position entfällt/.test(h) && /mit Gesamtpreis/.
 await eig('Wand 24'); await reiter('Fotos & Dokumente');
 { const n0 = await karte.locator('.pos-bilder .dok-kachel').count();
   await karte.locator('.pos-bilder .dok-weg').first().click();
+  // liegt das Original im Projektordner: Rückfrage (08.12.2026) – Hauptknopf „Auch im Verzeichnis löschen“
+  { const f = a.getByRole('button', { name: 'Auch im Verzeichnis löschen' }); await a.waitForTimeout(400);
+    if (await f.count()) { ok(await a.getByRole('button', { name: 'Nur von der Position lösen' }).count() === 1 && await f.evaluate((b) => b.classList.contains('haupt')), 'Rückfrage: auch im Verzeichnis löschen (Vorgabe) oder nur lösen'); await f.click(); } }
   for (let n = 0; n < 20 && (await karte.locator('.pos-bilder .dok-kachel').count()) === n0; n++) await a.waitForTimeout(500);
   ok(await karte.locator('.pos-bilder .dok-kachel').count() === n0 - 1, 'Foto an der Position gelöscht');
   const d2 = (await snap()).dokument.find((d) => d.id === dk.id);
   ok(d2 && (d2.geloescht || String(d2.werte.pfad ?? '').startsWith('_Papierkorb/')), 'Dokument gelöscht bzw. Original im Papierkorb: ' + (d2?.geloescht ? 'gelöscht' : d2?.werte.pfad));
+  await okKlick(); }
+// Rückfrage beim Löschen (08.12.2026): liegt das Original im Projektordner, fragt das Bauportal – „Auch im Verzeichnis löschen“ ist die Vorgabe,
+// „Nur von der Position lösen“ lässt die Datei, wo sie ist
+{ await eig('Wand 24'); await reiter('Fotos & Dokumente');
+  const kacheln = karte.locator('.pos-bilder .dok-kachel');
+  await karte.locator('.pos-bilder input[type=file]').setInputFiles('/tmp/pruef/skizze.png');
+  for (let n = 0; n < 40 && !(await kacheln.count()); n++) await a.waitForTimeout(500);
+  const d = (await snap()).dokument.filter((x) => !x.geloescht && x.werte.bezug === p('Wand 24').id).at(-1);
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'dokument', art: 'aendern', objektId: d.id, werte: { ort: 'ablage', pfad: 'Fotos/skizze.png' } }] } });
+  await a.waitForTimeout(1200);
+  await karte.locator('.pos-bilder .dok-weg').first().click();
+  const auch = a.getByRole('button', { name: 'Auch im Verzeichnis löschen' }), nur = a.getByRole('button', { name: 'Nur von der Position lösen' }); await auch.waitFor();
+  ok(await auch.evaluate((b) => b.classList.contains('haupt')) && await nur.count() === 1, 'Rückfrage: „Auch im Verzeichnis löschen“ ist die Vorgabe');
+  await nur.click(); await a.waitForTimeout(1000);
+  const d2 = (await snap()).dokument.find((x) => x.id === d.id);
+  ok(await kacheln.count() === 0 && !d2.geloescht && !d2.werte.bezug && !d2.werte.bezug_objekt && d2.werte.pfad === 'Fotos/skizze.png', 'nur gelöst: nicht mehr an der Position, das Dokument bleibt im Ordner – ' + JSON.stringify([await kacheln.count(), d2.geloescht, d2.werte.bezug, d2.werte.bezug_objekt, d2.werte.pfad]));
   await okKlick(); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();
