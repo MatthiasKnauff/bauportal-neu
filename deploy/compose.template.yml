@@ -32,6 +32,7 @@ services:
       # Ersteinrichtung eines neuen Büros (Deploy-Automatik): nur gesetzt, solange das Feld im Bauportal noch leer ist
       BUERO_NAME: ${BUERO_NAME:-}
       BUERO_KURZNAME: ${BUERO_KURZNAME:-}
+      BUERO_MUSTERPROJEKT: ${BUERO_MUSTERPROJEKT:-}
       SICHERUNG_FREIGABE: ${SICHERUNG_FREIGABE:-}
       SICHERUNG_BENUTZER: ${SICHERUNG_BENUTZER:-}
       SICHERUNG_KENNWORT: ${SICHERUNG_KENNWORT:-}

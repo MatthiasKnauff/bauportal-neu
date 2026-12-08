@@ -1,5 +1,5 @@
 // Ersteinrichtung eines neuen Büros aus der Umgebung (08.12.2026, Deploy-Automatik „Neues Büro“): die Automatik setzt im Stack
-// BUERO_NAME, BUERO_KURZNAME und die Datensicherung außer Haus (SICHERUNG_FREIGABE, _BENUTZER, _KENNWORT) für einen Start und nimmt
+// BUERO_NAME, BUERO_KURZNAME, BUERO_MUSTERPROJEKT (1 = Musterprojekt, nur ohne Projekte) und die Datensicherung außer Haus (SICHERUNG_FREIGABE, _BENUTZER, _KENNWORT) für einen Start und nimmt
 // sie danach wieder heraus. Gesetzt wird nur, was im Bauportal noch leer ist – was das Büro selbst eingetragen hat, bleibt.
 // Das erste Administrator-Konto kommt über den Notfallzugang (anmeldung.ts). Gibt die Zeilen fürs Protokoll zurück.
 import { randomUUID } from 'node:crypto';
@@ -7,6 +7,7 @@ import type { Modulregister } from '../kern/modul';
 import { SYSTEM, type Db } from './db';
 import { befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { geheimnisSetzen } from './ablage';
+import { musterprojektAnlegen } from './anmeldung';
 import { BUERO_ID, SICHERUNGSZIEL_ID } from '../module/verwaltung/beipackzettel';
 
 type Umgebung = Record<string, string | undefined>;
@@ -33,6 +34,10 @@ export async function einrichtungAusUmgebung(db: Db, register: Modulregister, en
       if (wert('SICHERUNG_KENNWORT')) await geheimnisSetzen(db, 'sicherungsziel.kennwort', wert('SICHERUNG_KENNWORT'));
       zeilen.push(`Einrichtung: Datensicherung außer Haus auf ${wert('SICHERUNG_FREIGABE')} gesetzt`);
     }
+  }
+  if (wert('BUERO_MUSTERPROJEKT') === '1' && !(await db.query('select 1 from o_projekt limit 1')).rowCount) {
+    await musterprojektAnlegen(db, register, SYSTEM);
+    zeilen.push('Einrichtung: Musterprojekt Wohnhaus angelegt');
   }
   if (zeilen.length) zeilen.push('Einrichtung: BUERO_… und SICHERUNG_… jetzt wieder aus dem Stack entfernen');
   return zeilen;

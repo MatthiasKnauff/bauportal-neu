@@ -3774,5 +3774,9 @@ test('Ersteinrichtung aus der Umgebung (Deploy-Automatik „Neues Büro“): nur
     assert.equal(await geheimnisLesen(db, 'sicherungsziel.kennwort'), 'geheim-123');
     assert.deepEqual(await einrichtungAusUmgebung(db, register, { BUERO_NAME: 'Anders', SICHERUNG_FREIGABE: '\\\\x\\y' }), [], 'Eingetragenes bleibt');
     assert.equal((await db.query('select name from o_buero')).rows[0].name, 'Planwerk Müller');
+    await einrichtungAusUmgebung(db, register, { BUERO_MUSTERPROJEKT: '1' });
+    assert.equal((await db.query("select count(*)::int as n from o_projekt where name = 'Musterprojekt Wohnhaus'")).rows[0].n, 1, 'Musterprojekt angelegt');
+    await einrichtungAusUmgebung(db, register, { BUERO_MUSTERPROJEKT: '1' });
+    assert.equal((await db.query('select count(*)::int as n from o_projekt')).rows[0].n, 1, 'nur einmal – nicht, wenn es schon Projekte gibt');
   } finally { await weg(); }
 });

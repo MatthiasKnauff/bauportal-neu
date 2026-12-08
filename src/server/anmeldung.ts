@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { Eingabefehler } from '../kern/modell';
 import type { Modulregister } from '../kern/modul';
 import { ADMIN_ROLLE, type Rechte } from '../kern/rechte';
-import { SYSTEM, alsBenutzer, type Db } from './db';
+import { SYSTEM, alsBenutzer, type Absender, type Db } from './db';
 import { befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 
@@ -103,22 +103,26 @@ export async function ersteinrichtung(db: Db, register: Modulregister, e: Einric
     if (Object.keys(buero).length) {
       await befehlAusfuehren(db, register, ich, { id: randomUUID(), objekt: 'buero', art: 'aendern', objektId: BUERO_ID, werte: buero, gesehen: ALLES_GESEHEN });
     }
-    if (e.musterprojekt === true) {
-      const anlegen = (objekt: string, werte: Record<string, unknown>, objektId = randomUUID()) =>
-        befehlAusfuehren(db, register, ich, { id: randomUUID(), objekt, art: 'anlegen', objektId, werte, gesehen: ALLES_GESEHEN });
-      const bauherr = randomUUID();
-      await anlegen('kontakt', { name: 'Familie Muster', art: 'bauherr', strasse: 'Musterweg 1', plz: '45127', ort: 'Essen' }, bauherr);
-      await anlegen('projekt', { name: 'Musterprojekt Wohnhaus', nummer: 'M-001', bauherrschaft: bauherr, strasse: 'Musterweg 1', plz: '45127', ort: 'Essen',
-        notiz: 'Ein Projekt zum Ausprobieren. Es lässt sich jederzeit löschen.' });
-      await anlegen('kontakt', { name: 'Muster Rohbau GmbH', art: 'firma', gewerk: 'Rohbau', ort: 'Essen', telefon: '0201 000001', email: 'info@muster-rohbau.example' });
-      await anlegen('kontakt', { name: 'Dachdeckerei Beispiel', art: 'firma', gewerk: 'Dachdecker', ort: 'Bochum', telefon: '0234 000002' });
-      await anlegen('kontakt', { name: 'Bauamt Musterstadt', art: 'behoerde', ort: 'Essen', telefon: '0201 000003' });
-    }
+    if (e.musterprojekt === true) await musterprojektAnlegen(db, register, ich);
     return { id, name: ich.name, anmeldename: String(p.werte!.anmeldename), rolle: ADMIN_ROLLE, admin: true };
   } finally {
     await c.query('select pg_advisory_unlock(727003)');
     c.release();
   }
+}
+
+/** Musterprojekt zum Ausprobieren (Bauherrschaft, Projekt, zwei Firmen, Bauamt) – bei der Ersteinrichtung bzw. für ein neues Büro aus der
+ *  Deploy-Automatik (BUERO_MUSTERPROJEKT). Lässt sich jederzeit löschen. */
+export async function musterprojektAnlegen(db: Db, register: Modulregister, ich: Absender): Promise<void> {
+  const anlegen = (objekt: string, werte: Record<string, unknown>, objektId = randomUUID()) =>
+    befehlAusfuehren(db, register, ich, { id: randomUUID(), objekt, art: 'anlegen', objektId, werte, gesehen: ALLES_GESEHEN });
+  const bauherr = randomUUID();
+  await anlegen('kontakt', { name: 'Familie Muster', art: 'bauherr', strasse: 'Musterweg 1', plz: '45127', ort: 'Essen' }, bauherr);
+  await anlegen('projekt', { name: 'Musterprojekt Wohnhaus', nummer: 'M-001', bauherrschaft: bauherr, strasse: 'Musterweg 1', plz: '45127', ort: 'Essen',
+    notiz: 'Ein Projekt zum Ausprobieren. Es lässt sich jederzeit löschen.' });
+  await anlegen('kontakt', { name: 'Muster Rohbau GmbH', art: 'firma', gewerk: 'Rohbau', ort: 'Essen', telefon: '0201 000001', email: 'info@muster-rohbau.example' });
+  await anlegen('kontakt', { name: 'Dachdeckerei Beispiel', art: 'firma', gewerk: 'Dachdecker', ort: 'Bochum', telefon: '0234 000002' });
+  await anlegen('kontakt', { name: 'Bauamt Musterstadt', art: 'behoerde', ort: 'Essen', telefon: '0201 000003' });
 }
 
 export async function sitzungAnlegen(db: Db, benutzerId: string, wo: { geraet?: string; adresse?: string } = {}): Promise<string> {
