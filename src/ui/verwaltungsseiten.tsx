@@ -65,13 +65,16 @@ function VpnTunnel() {
   const [t, setT] = createSignal<TunnelStand | null>(null);
   void ruf<TunnelStand>('/api/ablage/tunnel').then(setT, () => undefined);
   const vor = (s: TunnelStand) => (s.handshake ? Math.max(0, Math.round(((s.jetzt ?? 0) - s.handshake) / 60)) : null);
-  const gut = (s: TunnelStand) => { const m = vor(s); return m !== null && m <= 3 && !!s.erreichbar; };
+  // Maßstab ist der Dateiserver: antwortet er, steht der Tunnel. Die letzte Aushandlung schreibt der Tunnel nur alle paar Sekunden –
+  // gleich nach dem Start steht dort noch keine, obwohl die Verbindung schon läuft (08.12.2026).
+  const gut = (s: TunnelStand) => !!s.erreichbar;
   return (
     <Show when={t()?.an ? t() : null}>{(s) => (
       <fieldset class="vpn-tunnel">
         <legend>Verbindung zum Büro</legend>
         <div class="reihe" classList={{ 'gut-text': gut(s()), 'feld-fehler': !gut(s()) }}>
-          <strong>{gut(s()) ? 'VPN-Tunnel – verbunden' : vor(s()) === null ? 'VPN-Tunnel – noch keine Verbindung' : `VPN-Tunnel – seit ${vor(s())} Min. keine Verbindung`}</strong>
+          <strong>{gut(s()) ? 'VPN-Tunnel – verbunden' : vor(s()) === null ? 'VPN-Tunnel – noch keine Verbindung'
+            : vor(s())! <= 3 ? 'VPN-Tunnel steht – der Dateiserver antwortet nicht' : `VPN-Tunnel – seit ${vor(s())} Min. keine Verbindung`}</strong>
         </div>
         <p class="still-text">Gegenstelle {s().endpunkt || '–'}{vor(s()) !== null ? ` · letzter Kontakt vor ${vor(s())} Min.` : ''} · Dateiserver {s().dateiserver} {s().erreichbar ? 'erreichbar' : 'nicht erreichbar'}</p>
         <Show when={!gut(s())}><p class="hinweis-kasten">Pläne &amp; Dateien und die Projektordner sind solange nicht erreichbar. Im Büro prüfen: Ist der Router online? Ist dort die VPN-Verbindung (WireGuard) „Bauportal“ aktiv? Hat sich die öffentliche Adresse des Büros geändert?</p></Show>
