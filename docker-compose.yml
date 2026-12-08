@@ -4,7 +4,7 @@
 # Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.137
+    image: ghcr.io/matthiasknauff/bauportal-neu:v0.1.138
     container_name: ${INSTANZ:-bauportal}
     restart: unless-stopped
     depends_on:
@@ -41,7 +41,7 @@ services:
 
   # Dateidienst: spricht mit dem Dateiserver. Nur für die App erreichbar (kein Port nach außen), merkt sich nichts.
   dateidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:v0.1.137
+    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:v0.1.138
     container_name: ${INSTANZ:-bauportal}-dateidienst
     restart: unless-stopped
     environment:
@@ -55,7 +55,7 @@ services:
   # des Büros – im Netz des Dateidienstes, nur die Adresse des Dateiservers geht hindurch. Ohne WG_KONFIG (WireGuard-Datei der FRITZ!Box,
   # base64; trägt die Deploy-Automatik ein) ist er aus.
   tunnel:
-    image: ghcr.io/matthiasknauff/bauportal-neu-tunnel:v0.1.137
+    image: ghcr.io/matthiasknauff/bauportal-neu-tunnel:v0.1.138
     container_name: ${INSTANZ:-bauportal}-tunnel
     restart: unless-stopped
     network_mode: service:dateidienst
@@ -152,7 +152,7 @@ services:
 
   # IFC-Dienst: liest IFC-Dateien für das Gebäudemodell. Nur für die App erreichbar, merkt sich nichts.
   ifcdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:v0.1.137
+    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:v0.1.138
     container_name: ${INSTANZ:-bauportal}-ifcdienst
     restart: unless-stopped
     environment:
@@ -161,7 +161,7 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.137
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:v0.1.138
     container_name: ${INSTANZ:-bauportal}-druckdienst
     restart: unless-stopped
     environment:
@@ -171,7 +171,7 @@ services:
   # KI-Ausgang: die eine Stelle, die mit einer KI spricht (Ollama im Büro oder Anbieter außerhalb). Nur für die App
   # erreichbar, merkt sich nichts. Ohne eingerichtete KI-Anbindung (Verwaltung → KI) geht hier nichts hinaus.
   kidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:v0.1.137
+    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:v0.1.138
     container_name: ${INSTANZ:-bauportal}-kidienst
     restart: unless-stopped
     environment:
