@@ -137,7 +137,9 @@ export function spaltenwahl<S extends Spaltenart>(schluessel: string, moeglich: 
       this_.allePassend(texte, getComputedStyle(zelle).font, getComputedStyle(kopf).font);
     },
     /** Einfache HTML-Tabelle: Stil der Tabelle – mit eigenen Breiten fest (wie in Excel), sonst wie bisher. dazu: Breite weiterer Spalten ohne Wahl. */
-    tabellenStil: (dazu = 0): Record<string, string> => (this_.eigeneBreiten() ? { 'table-layout': 'fixed', width: `${this_.sichtbare().reduce((x, f) => x + this_.breite(f), 0) + dazu}px` } : {}),
+    // min-width 0: sonst hält die Mindestbreite der Tabelle (z. B. 100 % in Preisspiegel und Bieterlisten) sie so breit wie den Platz – der Browser
+    // verteilt dann, was eine Spalte schmaler wird, auf die anderen (08.12.2026: „Spalten ziehen wie in Excel klappt noch nicht“)
+    tabellenStil: (dazu = 0): Record<string, string> => (this_.eigeneBreiten() ? { 'table-layout': 'fixed', 'min-width': '0', width: `${this_.sichtbare().reduce((x, f) => x + this_.breite(f), 0) + dazu}px` } : {}),
     /** Einfache HTML-Tabelle: Breite eines Spaltenkopfs (eigene Breite, sonst sonst). */
     kopfBreite: (n: string, sonst?: string): string | undefined => (this_.eigeneBreiten() ? `${this_.breite(spalte(n))}px` : sonst),
     /** Spalte „was“ links oder rechts neben „wohin“ setzen. */

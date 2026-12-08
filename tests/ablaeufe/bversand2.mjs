@@ -78,5 +78,12 @@ const breit = await a.locator('.nv-lv .ps-rollen').first().evaluate((e) => e.scr
 await a.locator('.nv-kopf input[type=search]').fill('gibtsnicht'); await a.waitForTimeout(200);
 ok(/Nichts in dieser Auswahl/.test(await a.locator('.nachverfolgen').innerText()), 'Suche filtert');
 
+// Spalten ziehen wie in Excel (08.12.2026): schmaler ziehen ändert nur diese Spalte – die anderen behalten ihre Breite, die Tabelle wird schmaler
+{ await a.goto(B + '/?app=ava&ansicht=versand'); await a.locator('table.versand').first().waitFor(); await a.waitForTimeout(800);
+  const w = () => a.evaluate(() => Object.fromEntries([...document.querySelector('table.versand').querySelectorAll('thead th[data-spalte]')].map((th) => [th.dataset.spalte, Math.round(th.getBoundingClientRect().width)])));
+  const g = await a.locator('table.versand thead th[data-spalte=stand] .griff').first().boundingBox();
+  await a.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await a.mouse.down(); await a.mouse.move(g.x + g.width / 2 - 1, g.y + 4); const v = await w();
+  await a.mouse.move(g.x - 50, g.y + 4, { steps: 5 }); await a.mouse.up(); await a.waitForTimeout(300); const n = await w();
+  ok(n.stand < v.stand - 30 && Object.keys(v).filter((k) => k !== 'stand').every((k) => Math.abs(n[k] - v[k]) <= 2), 'Spalte „Stand“ schmaler gezogen: nur sie ändert sich – ' + JSON.stringify(v) + ' → ' + JSON.stringify(n)); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();
