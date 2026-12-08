@@ -19,7 +19,7 @@ const t = (w: Werte, k: string) => String(w[k] ?? '').trim();
 export function bauerVon(art: unknown): Bauer | null {
   const a = String(art ?? '').trim().toLowerCase();
   if (!a || a.includes('fenster')) return a ? null : 'innen';
-  return /^(außen|aussen|nebeneingang|haus)/.test(a) ? 'aussen' : 'innen';
+  return /^(außen|aussen|nebeneingang|haus|tor)/.test(a) ? 'aussen' : 'innen';   // wie die Gruppen im LV (tueren.ts tuerGruppe)
 }
 export function tuerbauVon(w: Werte): Tuerbau {
   let x: Tuerbau = {};
