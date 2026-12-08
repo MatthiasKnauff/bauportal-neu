@@ -25,6 +25,7 @@ import { kostengruppeNummer } from '../src/module/gebaeudemodell/beipackzettel';
 import { uWert } from '../src/module/waermeschutz/physik';
 import { fehlt, rechenmodell, typVonArt } from '../src/module/waermeschutz/regeln';
 import { geheimnisLesen, geheimnisSetzen } from '../src/server/ablage';
+import { einrichtungAusUmgebung } from '../src/server/einrichtungumgebung';
 import { planen } from '../src/server/ifc';
 import { planeSchaetzung } from '../src/server/assistent';
 import { seiteBauen } from '../src/server/druck';
@@ -3753,5 +3754,22 @@ test('Notfallzugang: Kennwort aus dem Stack (NOTFALL_ANMELDENAME / NOTFALL_KENNW
     assert.ok(n?.admin, 'neues Konto als Administrator:in');
     assert.match(String(await notfallzugang(db, register, undefined, 'drittes-kennwort-1')), /mehrere/, 'zwei Administrator:innen: Name nötig');
     await assert.rejects(notfallzugang(db, register, 'notfall', 'kurz'), 'zu kurzes Kennwort wird abgelehnt');
+  } finally { await weg(); }
+});
+
+test('Ersteinrichtung aus der Umgebung (Deploy-Automatik „Neues Büro“): nur leere Felder', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    assert.deepEqual(await einrichtungAusUmgebung(db, register, {}), [], 'ohne Variablen passiert nichts');
+    const z = await einrichtungAusUmgebung(db, register, { BUERO_NAME: 'Planwerk Müller', BUERO_KURZNAME: 'PWM',
+      SICHERUNG_FREIGABE: '\\\\nas\\sicherung', SICHERUNG_BENUTZER: 'backup', SICHERUNG_KENNWORT: 'geheim-123' });
+    assert.equal(z.length, 3, z.join(' | '));
+    const b = (await db.query('select name, kurzname from o_buero')).rows[0];
+    assert.deepEqual([b.name, b.kurzname], ['Planwerk Müller', 'PWM']);
+    const s = (await db.query('select an, freigabe, benutzer from o_sicherungsziel')).rows[0];
+    assert.deepEqual([s.an, s.freigabe, s.benutzer], [true, '\\\\nas\\sicherung', 'backup']);
+    assert.equal(await geheimnisLesen(db, 'sicherungsziel.kennwort'), 'geheim-123');
+    assert.deepEqual(await einrichtungAusUmgebung(db, register, { BUERO_NAME: 'Anders', SICHERUNG_FREIGABE: '\\\\x\\y' }), [], 'Eingetragenes bleibt');
+    assert.equal((await db.query('select name from o_buero')).rows[0].name, 'Planwerk Müller');
   } finally { await weg(); }
 });

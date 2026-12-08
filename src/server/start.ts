@@ -7,6 +7,7 @@ import { baueServer } from './server';
 import { bauePartnerportal } from './partnerportal';
 import { grundausstattung } from './grundausstattung';
 import { notfallzugang } from './anmeldung';
+import { einrichtungAusUmgebung } from './einrichtungumgebung';
 
 const hier = path.dirname(fileURLToPath(import.meta.url));
 const db = verbinden(process.env.DATABASE_URL ?? 'postgres://postgres@127.0.0.1:5433/bp_dev');
@@ -18,6 +19,7 @@ if (!partnerportal) {
   await grundausstattung(db, register);
   const notfall = await notfallzugang(db, register, process.env.NOTFALL_ANMELDENAME, process.env.NOTFALL_KENNWORT);
   if (notfall) console.warn(notfall);
+  for (const z of await einrichtungAusUmgebung(db, register, process.env)) console.warn(z);
 }
 const app = partnerportal ? await bauePartnerportal({ db, register, version: process.env.APP_VERSION ?? 'dev', umgebung: process.env.APP_ENV ?? 'dev' }) : await baueServer({
   db,

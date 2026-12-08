@@ -1,10 +1,11 @@
 # Vorlage für Test- und Produktivserver.
-# Image, Umgebung und Name der Container (bauportal bzw. bauportal-test) trägt die Pipeline ein; HOST_PORT und die übrigen Variablen kommen aus dem Portainer-Stack.
+# Image, Umgebung und Name der Container (bauportal bzw. bauportal-test) trägt die Pipeline ein – INSTANZ im Stack ersetzt den Namen
+# (weitere Büros auf demselben Server, Deploy-Automatik „Neues Büro“); HOST_PORT und die übrigen Variablen kommen aus dem Portainer-Stack.
 # Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
     image: __IMAGE__
-    container_name: __NAME__
+    container_name: ${INSTANZ:-__NAME__}
     restart: unless-stopped
     depends_on:
       db:
@@ -27,13 +28,19 @@ services:
       # Notfallzugang (Kennwort vergessen): setzt die Deploy-Automatik über „Zugang setzen“ nur für einen Neustart
       NOTFALL_ANMELDENAME: ${NOTFALL_ANMELDENAME:-}
       NOTFALL_KENNWORT: ${NOTFALL_KENNWORT:-}
+      # Ersteinrichtung eines neuen Büros (Deploy-Automatik): nur gesetzt, solange das Feld im Bauportal noch leer ist
+      BUERO_NAME: ${BUERO_NAME:-}
+      BUERO_KURZNAME: ${BUERO_KURZNAME:-}
+      SICHERUNG_FREIGABE: ${SICHERUNG_FREIGABE:-}
+      SICHERUNG_BENUTZER: ${SICHERUNG_BENUTZER:-}
+      SICHERUNG_KENNWORT: ${SICHERUNG_KENNWORT:-}
     volumes:
       - daten:/data
 
   # Dateidienst: spricht mit dem Dateiserver. Nur für die App erreichbar (kein Port nach außen), merkt sich nichts.
   dateidienst:
     image: __IMAGE_BASE__-dateidienst:__TAG__
-    container_name: __NAME__-dateidienst
+    container_name: ${INSTANZ:-__NAME__}-dateidienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
@@ -45,7 +52,7 @@ services:
   # frame_ancestors: auch der PDF-Editor (Windows-App, Seite unter tauri.localhost) darf den Editor als Reiter zeigen (05.12.2026).
   office:
     image: collabora/code:26.04.6.1.1
-    container_name: __NAME__-office
+    container_name: ${INSTANZ:-__NAME__}-office
     restart: unless-stopped
     cap_add: [MKNOD]
     environment:
@@ -63,7 +70,7 @@ services:
 
   db:
     image: postgres:18-alpine
-    container_name: __NAME__-db
+    container_name: ${INSTANZ:-__NAME__}-db
     restart: unless-stopped
     # Umzug der Volumes (Wunsch 05.12.2026: alles heißt bauportal bzw. bauportal-test): beim ersten Start mit den neuen Volumes holt
     # die Datenbank – bevor Postgres startet, die alte ist dann schon gestoppt – ihren Stand und die Dateien des Programms aus den
@@ -125,7 +132,7 @@ services:
   # IFC-Dienst: liest IFC-Dateien für das Gebäudemodell. Nur für die App erreichbar, merkt sich nichts.
   ifcdienst:
     image: __IMAGE_BASE__-ifcdienst:__TAG__
-    container_name: __NAME__-ifcdienst
+    container_name: ${INSTANZ:-__NAME__}-ifcdienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
@@ -134,7 +141,7 @@ services:
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
     image: __IMAGE_BASE__-druckdienst:__TAG__
-    container_name: __NAME__-druckdienst
+    container_name: ${INSTANZ:-__NAME__}-druckdienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
@@ -144,7 +151,7 @@ services:
   # erreichbar, merkt sich nichts. Ohne eingerichtete KI-Anbindung (Verwaltung → KI) geht hier nichts hinaus.
   kidienst:
     image: __IMAGE_BASE__-kidienst:__TAG__
-    container_name: __NAME__-kidienst
+    container_name: ${INSTANZ:-__NAME__}-kidienst
     restart: unless-stopped
     environment:
       DIENST_SCHLUESSEL: ${DB_PASSWORT:-bauportal}
@@ -162,11 +169,11 @@ services:
 
 volumes:
   daten:
-    name: __NAME__
+    name: ${INSTANZ:-__NAME__}
   datenbank:
-    name: __NAME__-db
+    name: ${INSTANZ:-__NAME__}-db
   # bisherige Volumes (bis 05.12.2026 nach VOLUME_NAME aus dem Portainer-Stack benannt) – nur noch für den einmaligen Umzug gelesen
   alt-daten:
-    name: ${VOLUME_NAME:-__NAME__-alt}
+    name: ${VOLUME_NAME:-${INSTANZ:-__NAME__}-alt}
   alt-datenbank:
-    name: ${VOLUME_NAME:-__NAME__-alt}-db
+    name: ${VOLUME_NAME:-${INSTANZ:-__NAME__}-alt}-db
