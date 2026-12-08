@@ -12,7 +12,14 @@ import { jsonAus } from '../../kern/werttext';
 
 export type Bauer = 'innen' | 'aussen';
 /** Was nur die Ansicht und der Text brauchen (Feld „tuerbau“). */
-export interface Tuerbau { kante?: 'gefaelzt' | 'stumpf'; la?: string; seitenteil?: 'links' | 'rechts' | 'beide'; oberlicht?: boolean; modell?: string }
+export interface Tuerbau { kante?: 'gefaelzt' | 'stumpf'; la?: string; seitenteil?: 'links' | 'rechts' | 'beide'; oberlicht?: boolean; modell?: string;
+  /** Breite je Seitenteil und Höhe des Oberlichts in mm (ohne: Vorgabe aus dem Elementmaß) */ stB?: number; olH?: number;
+  /** Haustür (Recherche 09.12.2026): Füllung des Seitenteils, Briefkasten (Einwurf im Blatt bzw. Durchwurfanlage im Seitenteil, DIN EN 13724) mit Anzahl Fächer,
+   *  Klingel/Sprechanlage, Hausnummer, Wärmeschutz (Ud nach GEG) */
+  stf?: 'paneel'; brief?: 'schlitz' | 'st'; bk?: number; klingel?: 'taster' | 'tableau' | 'sprech' | 'video'; hnr?: 'ja' | 'licht'; ud?: string }
+/** Vorgabe, solange kein Maß eingetragen ist: Seitenteil 22 % der Breite, Oberlicht 16 % der Höhe, je höchstens 450 mm. */
+export const seitenteilBreite = (x: Tuerbau, B: number) => (x.seitenteil ? Math.min(Math.max(x.stB || Math.min(450, B * 0.22), 150), Math.max(150, (B - 700) / (x.seitenteil === 'beide' ? 2 : 1))) : 0);
+export const oberlichtHoehe = (x: Tuerbau, H: number) => (x.oberlicht ? Math.min(Math.max(x.olH || Math.min(450, H * 0.16), 150), Math.max(150, H - 1900)) : 0);
 
 const t = (w: Werte, k: string) => String(w[k] ?? '').trim();
 /** Welcher Bauer zur Art gehört – Fenster haben keinen (Fensterbau). */
@@ -72,12 +79,19 @@ export interface Schritt {
   /** Felder der Türliste (ein Wert) bzw. Schlüssel im Feld „tuerbau“ (bau: true) */
   felder: { feld: string; titel: string; bau?: boolean; wahl: Wahl[] }[];
   /** Häkchen der Ausstattung in diesem Schritt */ haken?: string[];
+  /** Maße im Türbau (mm), sichtbar sobald „wenn“ gewählt ist */ masse?: { feld: 'stB' | 'olH' | 'bk'; titel: string; wenn: keyof Tuerbau; nur?: string }[];
 }
 const w = (...x: string[]): Wahl[] => x.map((wert) => ({ wert }));
 export const LICHTAUSSCHNITTE: Wahl[] = [{ wert: '', titel: 'ohne' }, { wert: 'schmal', titel: 'schmal, senkrecht', hilfe: 'Streifen an der Schlossseite' }, { wert: 'mitte', titel: 'schmal, mittig' },
   { wert: 'din', titel: 'DIN-Lichtausschnitt', hilfe: 'oberes Drittel, wie bei Zimmertüren üblich' }, { wert: 'gross', titel: 'großflächig' }, { wert: 'quer3', titel: '3 Querfelder' }, { wert: 'bullauge', titel: 'Bullauge' }];
 export const MODELLE: Wahl[] = [{ wert: '', titel: 'glatt' }, { wert: 'lisenen', titel: 'Lisenen (waagerechte Nuten)' }, { wert: 'kassette', titel: 'Kassetten' }, { wert: 'rahmen', titel: 'Rahmentür mit Füllung' }];
 const KANTE: Wahl[] = [{ wert: 'gefaelzt', titel: 'gefälzt' }, { wert: 'stumpf', titel: 'stumpf einschlagend' }];
+const MASSE_ST: NonNullable<Schritt['masse']> = [{ feld: 'stB', titel: 'Breite Seitenteil (mm)', wenn: 'seitenteil' }, { feld: 'olH', titel: 'Höhe Oberlicht (mm)', wenn: 'oberlicht' }];
+const STF: Wahl[] = [{ wert: '', titel: 'verglast' }, { wert: 'paneel', titel: 'geschlossen (Paneel)' }];
+const BRIEF: Wahl[] = [{ wert: '', titel: 'ohne' }, { wert: 'schlitz', titel: 'Briefeinwurf im Türblatt' }, { wert: 'st', titel: 'Briefkastenanlage im Seitenteil', hilfe: 'Durchwurf: Einwurf außen, Entnahme innen' }];
+const KLINGEL: Wahl[] = [{ wert: '', titel: 'bauseits' }, { wert: 'taster', titel: 'Klingeltaster' }, { wert: 'tableau', titel: 'Klingeltableau' }, { wert: 'sprech', titel: 'mit Sprechanlage' }, { wert: 'video', titel: 'mit Videosprechanlage' }];
+const HNR: Wahl[] = [{ wert: '', titel: 'ohne' }, { wert: 'ja', titel: 'Hausnummer' }, { wert: 'licht', titel: 'Hausnummer beleuchtet' }];
+const UD: Wahl[] = [{ wert: '1,8', titel: 'Ud ≤ 1,8 (GEG)' }, { wert: '1,3', titel: 'Ud ≤ 1,3 (Förderung)' }, { wert: '1,0', titel: 'Ud ≤ 1,0' }, { wert: '0,8', titel: 'Ud ≤ 0,8 (Passivhaus)' }];
 const SEITENTEIL: Wahl[] = [{ wert: '', titel: 'ohne' }, { wert: 'links', titel: 'links' }, { wert: 'rechts', titel: 'rechts' }, { wert: 'beide', titel: 'beidseitig' }];
 /** Zubehör: im LV eigene Positionen (Stück je Tür), nicht Teil der Ausführung. */
 export const ZUBEHOER: Record<Bauer, string[]> = { innen: ['otsch', 'frl', 'stopper', 'bodend', 'eoeff', 'antrieb', 'zk', 'rm', 'sa', 'kanten'], aussen: ['otsch', 'stopper', 'eoeff', 'antrieb', 'zk', 'rm', 'sa'] };
@@ -102,7 +116,7 @@ export const SCHRITTE: Record<Bauer, Schritt[]> = {
       { feld: 'oberfl', titel: 'Oberfläche', wahl: w('CPL', 'HPL', 'Lack weiß', 'Lack RAL nach Wahl', 'Furnier', 'pulverbeschichtet', 'grundiert') }] },
     { k: 'licht', titel: 'Lichtausschnitt', felder: [{ feld: 'la', titel: 'Lichtausschnitt', bau: true, wahl: LICHTAUSSCHNITTE }, { feld: 'glas', titel: 'Verglasung', wahl: w('Klarglas VSG', 'Satinato ESG', 'Brandschutzglas', 'Drahtglas') }] },
     { k: 'zarge', titel: 'Zarge', felder: [{ feld: 'zarge', titel: 'Zarge', wahl: w('Holz-Umfassungszarge', 'Holz-Blockzarge', 'Stahl-Umfassungszarge', 'Stahl-Eckzarge', 'Stahl-Blockzarge', 'Ganzglas-Beschläge', 'zargenlos (flächenbündig)') },
-      { feld: 'seitenteil', titel: 'Seitenteil', bau: true, wahl: SEITENTEIL }, { feld: 'oberlicht', titel: 'Oberlicht', bau: true, wahl: [{ wert: '', titel: 'ohne' }, { wert: 'ja', titel: 'mit Oberlicht' }] }] },
+      { feld: 'seitenteil', titel: 'Seitenteil', bau: true, wahl: SEITENTEIL }, { feld: 'oberlicht', titel: 'Oberlicht', bau: true, wahl: [{ wert: '', titel: 'ohne' }, { wert: 'ja', titel: 'mit Oberlicht' }] }], masse: MASSE_ST },
     { k: 'beschlag', titel: 'Beschlag', felder: [{ feld: 'beschlag', titel: 'Garnitur', wahl: w('Drücker/Drücker Edelstahl', 'Drücker/Drücker Alu', 'Drücker/Knauf', 'Stoßgriff', 'Muschelgriff') }, { feld: 'schloss', titel: 'Schloss', wahl: w('BB', 'PZ', 'WC', 'Panik', 'Motorschloss', 'ohne') }] },
     { k: 'anf', titel: 'Anforderungen', felder: [{ feld: 'brand', titel: 'Brand- und Rauchschutz', wahl: w('T30', 'T30-RS', 'T90', 'T90-RS', 'RS', 'EI2 30', 'EI2 90') }, { feld: 'schall', titel: 'Schallschutz', wahl: w('27 dB', '32 dB', '37 dB', '42 dB', '47 dB') },
       { feld: 'rc', titel: 'Einbruchhemmung', wahl: w('RC2', 'RC3', 'RC4') }, { feld: 'klima', titel: 'Klimaklasse', wahl: w('I', 'II', 'III') }], haken: ['bf', 'schwelle', 'nass', 'lueft', 'panik', 'notaus'] },
@@ -111,13 +125,15 @@ export const SCHRITTE: Record<Bauer, Schritt[]> = {
   aussen: [
     { k: 'art', titel: 'Türart', felder: [{ feld: 'art', titel: 'Art', wahl: w('Haustür', 'Nebeneingangstür', 'Außentür') }] },
     { k: 'element', titel: 'Element und Anschlag', felder: [{ feld: 'flg', titel: 'Flügel', wahl: w('1-flg.', '2-flg.', '2-flg. ungleich') }, { feld: 'din', titel: 'Öffnungsrichtung', wahl: [{ wert: 'DIN L', titel: 'DIN links' }, { wert: 'DIN R', titel: 'DIN rechts' }] },
-      { feld: 'seitenteil', titel: 'Seitenteil', bau: true, wahl: SEITENTEIL }, { feld: 'oberlicht', titel: 'Oberlicht', bau: true, wahl: [{ wert: '', titel: 'ohne' }, { wert: 'ja', titel: 'mit Oberlicht' }] }] },
+      { feld: 'seitenteil', titel: 'Seitenteil', bau: true, wahl: SEITENTEIL }, { feld: 'stf', titel: 'Seitenteil-Füllung', bau: true, wahl: STF }, { feld: 'oberlicht', titel: 'Oberlicht', bau: true, wahl: [{ wert: '', titel: 'ohne' }, { wert: 'ja', titel: 'mit Oberlicht' }] }], masse: MASSE_ST },
     { k: 'rahmen', titel: 'Rahmen und Türblatt', felder: [{ feld: 'zarge', titel: 'Rahmen', wahl: w('Alu-Rahmen', 'Kunststoff-Rahmen', 'Holz-Rahmen', 'Holz-Alu-Rahmen', 'Stahl-Rahmen thermisch getrennt') },
       { feld: 'blatt', titel: 'Türblatt', wahl: w('Alu-Rahmen mit Füllung', 'flügelüberdeckende Füllung', 'Holz massiv', 'Stahl doppelwandig', 'Ganzglas ESG') }, { feld: 'modell', titel: 'Modell', bau: true, wahl: MODELLE },
       { feld: 'oberfl', titel: 'Oberfläche', wahl: w('pulverbeschichtet', 'Lack RAL nach Wahl', 'Lack weiß', 'Furnier', 'Dekorfolie') }] },
     { k: 'licht', titel: 'Verglasung', felder: [{ feld: 'la', titel: 'Lichtausschnitt', bau: true, wahl: LICHTAUSSCHNITTE }, { feld: 'glas', titel: 'Glas', wahl: w('Wärmeschutzglas 3-fach', 'Wärmeschutzglas 3-fach, VSG', 'Satinato', 'Ornamentglas') }] },
     { k: 'beschlag', titel: 'Beschlag', felder: [{ feld: 'beschlag', titel: 'Garnitur', wahl: w('Stoßgriff außen / Drücker innen', 'Knauf außen / Drücker innen', 'Drücker/Drücker Edelstahl') }, { feld: 'schloss', titel: 'Schloss', wahl: w('PZ Mehrfachverriegelung', 'PZ', 'Motorschloss', 'Panik') }] },
-    { k: 'anf', titel: 'Anforderungen', felder: [{ feld: 'rc', titel: 'Einbruchhemmung', wahl: w('RC2', 'RC3', 'RC4') }, { feld: 'klima', titel: 'Klimaklasse', wahl: w('II', 'III') }, { feld: 'schall', titel: 'Schallschutz', wahl: w('32 dB', '37 dB', '42 dB') }], haken: ['bf', 'schwelle', 'panik', 'notaus'] },
+    { k: 'eingang', titel: 'Briefkasten, Klingel, Hausnummer', felder: [{ feld: 'brief', titel: 'Briefkasten', bau: true, wahl: BRIEF }, { feld: 'klingel', titel: 'Klingel', bau: true, wahl: KLINGEL }, { feld: 'hnr', titel: 'Hausnummer', bau: true, wahl: HNR }],
+      masse: [{ feld: 'bk', titel: 'Anzahl Brieffächer', wenn: 'brief', nur: 'st' }] },
+    { k: 'anf', titel: 'Anforderungen', felder: [{ feld: 'ud', titel: 'Wärmeschutz', bau: true, wahl: UD }, { feld: 'rc', titel: 'Einbruchhemmung', wahl: w('RC2', 'RC3', 'RC4') }, { feld: 'klima', titel: 'Klimaklasse', wahl: w('II', 'III') }, { feld: 'schall', titel: 'Schallschutz', wahl: w('32 dB', '37 dB', '42 dB') }], haken: ['bf', 'schwelle', 'panik', 'notaus'] },
     { k: 'zub', titel: 'Zubehör', felder: [], haken: ZUBEHOER.aussen },
   ],
 };
@@ -132,13 +148,22 @@ export function wahlSetzen(werte: Werte, f: Schritt['felder'][number], wert: str
   if (!f.bau) return { [f.feld]: wert || null };
   const bau = { ...tuerbauVon(werte) } as Record<string, unknown>;
   if (f.feld === 'oberlicht') bau.oberlicht = wert === 'ja' ? true : undefined; else bau[f.feld] = wert || undefined;
-  if (f.feld === 'kante' && wert === 'gefaelzt') bau.kante = undefined;   // gefälzt ist der Normalfall – steht nicht im Feld
+  if (f.feld === 'kante' && wert === 'gefaelzt') bau.kante = undefined;
+  if (f.feld === 'brief' && wert === 'st' && !bau.seitenteil) bau.seitenteil = t(werte, 'din') === 'DIN R' ? 'links' : 'rechts';   // die Anlage sitzt im Seitenteil – an der Schlossseite, wenn noch keins gewählt ist
+  if (f.feld === 'brief' && wert !== 'st') bau.bk = undefined;
+  if (f.feld === 'seitenteil' && !wert) { bau.stB = undefined; bau.stf = undefined; if (bau.brief === 'st') { bau.brief = undefined; bau.bk = undefined; } }
+  if (f.feld === 'oberlicht' && wert !== 'ja') bau.olH = undefined;   // gefälzt ist der Normalfall – steht nicht im Feld
   const haken = new Set(t(werte, 'ausstattung').split(',').map((x) => x.trim()).filter(Boolean));
   const um = (k: string, an: boolean) => { if (an) haken.add(k); else haken.delete(k); };
   if (f.feld === 'la') um('licht', !!wert);
-  if (f.feld === 'seitenteil') um('seitenteil', !!wert);
+  um('seitenteil', !!bau.seitenteil);
   if (f.feld === 'oberlicht') um('oberlicht', wert === 'ja');
   return { tuerbau: tuerbauText(bau as Tuerbau), ausstattung: [...haken].join(',') || null };
+}
+/** Ein Maß des Türbaus setzen (mm bzw. Anzahl) – leer nimmt wieder die Vorgabe. */
+export function massSetzen(werte: Werte, feld: 'stB' | 'olH' | 'bk', wert: number | null): Werte {
+  const bau = { ...tuerbauVon(werte) }; bau[feld] = wert && wert > 0 ? Math.round(wert) : undefined;
+  return { tuerbau: tuerbauText(bau) };
 }
 /** Zeilen des Türbaus für den LV-Text (was nicht schon in den Feldern steht). */
 export function tuerbauZeilen(werte: Werte): string[] {
@@ -147,8 +172,15 @@ export function tuerbauZeilen(werte: Werte): string[] {
   if (x.kante === 'stumpf') z.push('Kante: stumpf einschlagend');
   if (x.modell) z.push(`Modell: ${titel(MODELLE, x.modell)}`);
   if (x.la) z.push(`Lichtausschnitt: ${titel(LICHTAUSSCHNITTE, x.la)}`);
-  if (x.seitenteil) z.push(`Seitenteil: ${titel(SEITENTEIL, x.seitenteil)}, verglast`);
-  if (x.oberlicht) z.push('Oberlicht: verglast');
+  const B = inMm(werte.b), H = inMm(werte.h), fach = Math.max(1, x.bk ?? 1);
+  if (x.seitenteil) z.push(`Seitenteil: ${titel(SEITENTEIL, x.seitenteil)}, ${x.stf === 'paneel' ? 'geschlossen mit wärmegedämmtem Paneel' : 'verglast'}${B ? `, Breite ${x.seitenteil === 'beide' ? 'je ' : ''}${Math.round(seitenteilBreite(x, B))} mm` : ''}`);
+  if (x.oberlicht) z.push(`Oberlicht: verglast${H ? `, Höhe ${Math.round(oberlichtHoehe(x, H))} mm` : ''}`);
+  if (x.brief === 'schlitz') z.push('Briefeinwurf im Türblatt: Einwurfklappe außen, Innenklappe, wärmegedämmt, Einwurf nach DIN EN 13724');
+  if (x.brief === 'st') z.push(`Briefkastenanlage im Seitenteil: Durchwurfanlage mit ${fach} ${fach === 1 ? 'Brieffach' : 'Brieffächern'} nach DIN EN 13724 (Einwurf mind. 230 mm breit, für C4), Einwurf außen, Entnahme innen, thermisch getrennt und wärmegedämmt, Namensschilder, Entnahmetüren mit Zylinderschloss; Mitte der Einwürfe zwischen 700 und 1700 mm über dem Boden`);
+  if (x.klingel) z.push(`Klingel: ${{ taster: 'Klingeltaster mit Namensschild', tableau: `Klingeltableau mit ${fach} ${fach === 1 ? 'Taster' : 'Tastern'} und Namensschildern`, sprech: `Klingeltableau mit ${fach} ${fach === 1 ? 'Taster' : 'Tastern'}, Namensschildern und Sprechstelle (Türsprechanlage), Leerrohr und Anschluss an die bauseitige Zuleitung`, video: `Klingeltableau mit ${fach} ${fach === 1 ? 'Taster' : 'Tastern'}, Namensschildern, Sprechstelle und Kamera (Videosprechanlage), Leerrohr und Anschluss an die bauseitige Zuleitung` }[x.klingel]}${x.brief === 'st' ? ', in die Briefkastenanlage eingebaut' : ''}`);
+  if (x.hnr) z.push(`Hausnummer: ${x.hnr === 'licht' ? 'hinterleuchtet' : 'graviert bzw. aufgesetzt'}`);
+  if (x.ud) z.push(`Wärmeschutz: Ud ≤ ${x.ud} W/(m²K) für das ganze Element, Nachweis des Herstellers`);
+  if (bauerVon(werte.art) === 'aussen') z.push('Außentür nach DIN EN 14351-1 mit CE-Kennzeichnung; Schlagregendichtheit, Luftdurchlässigkeit und Windlast nach Lage des Gebäudes mit Prüfzeugnis');
   return z;
 }
 /** Zubehör einer Tür (angehakt und für ihren Bauer als eigene Position vorgesehen). */
@@ -172,18 +204,28 @@ const r = (n: number) => Math.round(n * 10) / 10;
 /** Ansicht der Tür von der Bandseite (die Seite, zu der sie aufgeht): Zarge, Blatt, Bänder, Griff, Lichtausschnitt, Seitenteil, Oberlicht – mit Maßen. */
 export function tuerSvg(werte: Werte, platz = 260, mitMass = true, kennung = 't'): string {
   const B = inMm(werte.b) || 885, H = inMm(werte.h) || 2130, bau = tuerbauVon(werte), bauer = bauerVon(werte.art) ?? 'innen';
-  const rand = mitMass ? 34 : 4, s = Math.min((platz - 2 * rand) / B, (platz * 1.25 - 2 * rand) / H);
+  const teilig = !!bau.seitenteil || !!bau.oberlicht, rand = mitMass ? (teilig ? 52 : 34) : 4, s = Math.min((platz - 2 * rand) / B, (platz * 1.25 - 2 * rand) / H);
   const W = r(B * s + 2 * rand), HH = r(H * s + 2 * rand), x0 = rand, y0 = rand;
   const glas = '#cfe6f1', linie = '#333', z = bauer === 'aussen' ? 70 : 45;   // Ansichtsbreite Rahmen bzw. Zarge
   const zweifl = zweifluegelig(werte.flg), schiebe = /schiebe/i.test(`${t(werte, 'flg')} ${t(werte, 'art')}`), ganzglas = /ganzglas/i.test(`${t(werte, 'blatt')} ${t(werte, 'art')}`);
-  const stB = bau.seitenteil ? Math.min(450, B * 0.22) : 0, olH = bau.oberlicht ? Math.min(450, H * 0.16) : 0;
+  const stB = seitenteilBreite(bau, B), olH = oberlichtHoehe(bau, H);
   const links = bau.seitenteil === 'links' || bau.seitenteil === 'beide' ? stB : 0, rechts = bau.seitenteil === 'rechts' || bau.seitenteil === 'beide' ? stB : 0;
   const teile: string[] = [];
   const kasten = (x: number, y: number, b: number, h: number, fill: string, sw = 1) => teile.push(`<rect x="${r(x0 + x * s)}" y="${r(y0 + y * s)}" width="${r(b * s)}" height="${r(h * s)}" fill="${fill}" stroke="${linie}" stroke-width="${sw}"/>`);
   // Rahmen / Zarge über das ganze Element, darin Seitenteile, Oberlicht und die Tür
   kasten(0, 0, B, H, '#e9e7e1', 1.2);
-  if (links) kasten(z, z, links - z, H - z - (bauer === 'aussen' ? 25 : 0), glas);
-  if (rechts) kasten(B - rechts, z, rechts - z, H - z - (bauer === 'aussen' ? 25 : 0), glas);
+  const stFarbe = bau.stf === 'paneel' ? '#dcdad3' : glas, stH = H - z - (bauer === 'aussen' ? 25 : 0);
+  if (links) kasten(z, z, links - z, stH, stFarbe);
+  if (rechts) kasten(B - rechts, z, rechts - z, stH, stFarbe);
+  // Briefkastenanlage im Seitenteil (an der Schlossseite, sonst im vorhandenen): Fächer zwischen 700 und 1700 mm über dem Boden, darüber das Klingeltableau
+  if (bau.brief === 'st' && (links || rechts)) {
+    const rechtsDrin = rechts && (t(werte, 'din') !== 'DIN R' || !links), sx0 = rechtsDrin ? B - rechts : z, sb = (rechtsDrin ? rechts : links) - z;
+    // Regel (09.12.2026): das Klingel-/Briefkastenfeld teilt das Glas bzw. Paneel über die ganze Breite – nie läuft die Füllung darum herum
+    const n = Math.max(1, bau.bk ?? 1), bx = sx0, bb = sb, hoch = Math.min(1000, n * 130), fy = H - 700 - hoch, kopf = bau.klingel ? 200 : 0, ay = Math.max(z + 40, fy - kopf);
+    kasten(bx, ay, bb, hoch + kopf, '#c8ccd0', 1);
+    for (let i = 0; i < n; i++) kasten(bx + bb * 0.1, fy + hoch * i / n + hoch / n * 0.3, bb * 0.8, Math.min(34, hoch / n * 0.3), '#555', 0.4);
+    if (bau.klingel) for (let i = 0; i < Math.min(n, 6); i++) teile.push(`<circle cx="${r(x0 + (bx + bb * (0.2 + 0.6 * (Math.min(n, 6) === 1 ? 0.5 : i / (Math.min(n, 6) - 1)))) * s)}" cy="${r(y0 + (ay + 100) * s)}" r="${r(Math.max(22 * s, 1.6))}" fill="#fff" stroke="${linie}" stroke-width="0.6"/>`);
+  }
   const tx = links + (links ? 0 : z), tb = B - links - rechts - (links ? 0 : z) - (rechts ? 0 : z);
   const lx = links ? links + z / 2 : tx, lb = links || rechts ? B - links - rechts - (links ? z / 2 : z) - (rechts ? z / 2 : z) : tb;
   if (olH) kasten(lx, z, lb, olH - z, glas);
@@ -204,6 +246,7 @@ export function tuerSvg(werte: Werte, platz = 260, mitMass = true, kennung = 't'
     if (bau.la === 'gross') kasten(x + b * 0.16, ty + th * 0.08, b * 0.68, th * 0.78, glas);
     if (bau.la === 'quer3') for (let i = 0; i < 3; i++) kasten(x + b * 0.2, ty + th * (0.12 + i * 0.2), b * 0.6, th * 0.14, glas);
     if (bau.la === 'bullauge') teile.push(`<circle cx="${r(x0 + (x + b / 2) * s)}" cy="${r(y0 + (ty + th * 0.3) * s)}" r="${r(Math.min(b * 0.24, 220) * s)}" fill="${glas}" stroke="${linie}" stroke-width="1"/>`);
+    if (bau.brief === 'schlitz' && griff) kasten(x + b / 2 - 130, ty + th - 1000, 260, 40, '#555', 0.5);   // Briefeinwurf im Türblatt
     // Bänder (nicht bei Schiebetüren): zwei, bei Außentüren und hohen Türen drei
     if (!schiebe) { const n = bauer === 'aussen' || th > 2200 ? 3 : 2, bx = bandL ? x - 12 : x + b - 12;
       for (let i = 0; i < n; i++) kasten(bx, ty + (n === 2 ? [240, th - 400][i]! : [240, th / 2 - 80, th - 400][i]!), 24, 160, '#666', 0.5); }
@@ -222,8 +265,16 @@ export function tuerSvg(werte: Werte, platz = 260, mitMass = true, kennung = 't'
   if (bauer === 'aussen') teile.push(`<rect x="${r(x0)}" y="${r(y0 + (H - 25) * s)}" width="${r(B * s)}" height="${r(25 * s)}" fill="#8c8c8c" stroke="${linie}" stroke-width="0.6"/>`);
   if (mitMass) {
     const yb = y0 + H * s + 16, xr = x0 + B * s + 16, f = 'font-family="sans-serif" font-size="11" fill="#1e1e1e" text-anchor="middle"';
-    teile.push(`<line x1="${r(x0)}" y1="${r(yb)}" x2="${r(x0 + B * s)}" y2="${r(yb)}" stroke="${linie}" stroke-width="0.8"/><text x="${r(x0 + B * s / 2)}" y="${r(yb + 13)}" ${f}>${Math.round(B)}</text>`);
-    teile.push(`<line x1="${r(xr)}" y1="${r(y0)}" x2="${r(xr)}" y2="${r(y0 + H * s)}" stroke="${linie}" stroke-width="0.8"/><text x="${r(xr + 12)}" y="${r(y0 + H * s / 2)}" ${f} transform="rotate(-90 ${r(xr + 12)} ${r(y0 + H * s / 2)})">${Math.round(H)}</text>`);
+    const klein = f.replace('font-size="11"', 'font-size="9.5"');
+    // Maßkette: mit Seitenteil bzw. Oberlicht zuerst die Teile, außen das Gesamtmaß
+    const kette = (von: number, bis: number, y: number, zahl: number, ff = f) => teile.push(`<line x1="${r(x0 + von * s)}" y1="${r(y)}" x2="${r(x0 + bis * s)}" y2="${r(y)}" stroke="${linie}" stroke-width="0.8"/>`
+      + [von, bis].map((q) => `<line x1="${r(x0 + q * s)}" y1="${r(y - 3)}" x2="${r(x0 + q * s)}" y2="${r(y + 3)}" stroke="${linie}" stroke-width="0.8"/>`).join('') + `<text x="${r(x0 + (von + bis) / 2 * s)}" y="${r(y + 12)}" ${ff}>${Math.round(zahl)}</text>`);
+    const ketteH = (von: number, bis: number, x: number, zahl: number, ff = f) => teile.push(`<line x1="${r(x)}" y1="${r(y0 + von * s)}" x2="${r(x)}" y2="${r(y0 + bis * s)}" stroke="${linie}" stroke-width="0.8"/>`
+      + [von, bis].map((q) => `<line x1="${r(x - 3)}" y1="${r(y0 + q * s)}" x2="${r(x + 3)}" y2="${r(y0 + q * s)}" stroke="${linie}" stroke-width="0.8"/>`).join('') + `<text x="${r(x + 11)}" y="${r(y0 + (von + bis) / 2 * s)}" ${ff} transform="rotate(-90 ${r(x + 11)} ${r(y0 + (von + bis) / 2 * s)})">${Math.round(zahl)}</text>`);
+    if (links || rechts) { if (links) kette(0, links, yb, links, klein); kette(links, B - rechts, yb, B - links - rechts, klein); if (rechts) kette(B - rechts, B, yb, rechts, klein); }
+    kette(0, B, links || rechts ? yb + 18 : yb, B);
+    if (olH) { ketteH(0, olH, xr, olH, klein); ketteH(olH, H, xr, H - olH, klein); }
+    ketteH(0, H, olH ? xr + 18 : xr, H);
     if (!schiebe && t(werte, 'din')) teile.push(`<text x="${r(x0 + B * s / 2)}" y="${r(y0 - 8)}" ${f}>${htmlText(t(werte, 'din'))}</text>`);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${HH}" width="${W}" height="${HH}" role="img" aria-label="Ansicht der Tür" data-k="${htmlText(kennung)}">${teile.join('')}</svg>`;

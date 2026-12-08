@@ -3195,3 +3195,4 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .kreuz { flex: none; width: calc(30 * var(--px)); height: calc(30 * var(--px)); display: inline-grid; place-items: center; border: 1px solid transparent; border-radius: calc(8 * var(--px)); background: transparent; color: var(--text-still); font-size: calc(17 * var(--px)); line-height: 1; cursor: pointer; }
 .kreuz:hover { background: var(--still); color: var(--text); border-color: var(--rand); }
 .kreuz.auf-dunkel { color: #fff; border-color: rgba(255, 255, 255, .35); } .kreuz.auf-dunkel:hover { background: rgba(255, 255, 255, .15); color: #fff; }
+.tb-mass { max-width: calc(110 * var(--px)); }

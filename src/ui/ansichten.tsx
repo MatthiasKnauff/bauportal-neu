@@ -639,7 +639,8 @@ export function KarteImFensterZeigen() {
   }}</Show>;
 }
 /** Fenster- bzw. Türliste: dieselbe Tabelle über den Listen des Projekts, nur die Einträge der Gattung (Entscheidung 07.12.2026). */
-const tuerAnsicht = (g: Gattung): Anpassung => ({ kopf: () => <AvaProjektKopf />, menueMitte: undefined, neuTitel: g === 'fenster' ? 'Fenster' : 'Tür',
+const tuerAnsicht = (g: Gattung): Anpassung => ({ kopf: () => <AvaProjektKopf />, menueMitte: undefined, neuTitel: g === 'fenster' ? 'Fenster' : 'Tür', neuSofort: true,   // ohne Vordialog (Wunsch 08.12.2026): die Zeile entsteht, rechts steht gleich der Fenster- bzw. Türbauer
+ 
   knoepfe: (z) => tuerKnoepfe(String(z.projekt), g), oben: (z) => <TuerlisteOben projekt={String(z.projekt)} gattung={g} />,
   fest: (): Record<string, string> => { const l = projektId() ? gewaehlteListe(projektId()!) : undefined; return l ? { liste: l } : {}; },
   nur: (w) => gattungVon(w) === g,

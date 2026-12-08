@@ -4,7 +4,7 @@
 // eigene Werte bleiben in den Feldern der Karte möglich. Rechnung und Ansicht: module/ava/tuerbau.ts.
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { NORM_BREITEN, NORM_BREITEN_2FLG, NORM_HOEHEN, SCHRITTE, ZUBEHOER_TEXT, bauerVon, maulweite, normEinzel, normmass, tuerSvg, tuerbauVon, wahlSetzen, wertVon, zweifluegelig, type Schritt } from '../module/ava/tuerbau';
+import { NORM_BREITEN, NORM_BREITEN_2FLG, NORM_HOEHEN, SCHRITTE, ZUBEHOER_TEXT, bauerVon, maulweite, massSetzen, normEinzel, normmass, oberlichtHoehe, seitenteilBreite, tuerSvg, tuerbauVon, wahlSetzen, wertVon, zweifluegelig, type Schritt } from '../module/ava/tuerbau';
 import { AUSSTATTUNG, istFensterArt } from '../module/ava/tueren';
 import { inMm } from '../module/ava/fensterbau';
 import { ausfuehren } from './unterbau/abgleich';
@@ -65,9 +65,14 @@ function Tuerbau(p: { zeile: Zeile }): JSX.Element {
   // eigener Wert im Feld (nicht unter den Kacheln): als Kachel mitzeigen, damit man sieht, was gilt
   const werte = (f: Schritt['felder'][number]) => { const v = wertVon(w(), f), l = f.wahl.map((o) => [o.wert, o.titel ?? o.wert] as [string, string]); return v && !f.wahl.some((o) => o.wert === v) ? [...l, [v, v] as [string, string]] : l; };
   const breiten = () => (zweifluegelig(w().flg) ? NORM_BREITEN_2FLG : NORM_BREITEN);
+  // Tür ↔ Haustür direkt umschalten (Wunsch 08.12.2026): die Art bestimmt den Bauer – was beide kennen (Maße, Flügel, Seitenteil, Oberlicht …) bleibt
+  const umschalten = (b: string) => { if (b !== bauer()) setzen({ art: b === 'aussen' ? 'Haustür' : 'Innentür' }, b === 'aussen' ? 'Haustür' : 'Tür'); };
+  const bau = () => tuerbauVon(w());
+  const massWert = (feld: 'stB' | 'olH' | 'bk') => (feld === 'bk' ? Math.max(1, bau().bk ?? 1) : feld === 'stB' ? Math.round(seitenteilBreite(bau(), inMm(w().b) || 885)) : Math.round(oberlichtHoehe(bau(), inMm(w().h) || 2130)));
   return (
     <section class="fensterbau tuerbau" aria-label="Türbauer">
-      <h3 class="fb-kopf">{bauer() === 'aussen' ? 'Außentür' : 'Innentür'} zusammenstellen <small class="still-text">Schritt für Schritt – jede Wahl ändert Ansicht und LV-Text</small></h3>
+      <h3 class="fb-kopf">{bauer() === 'aussen' ? 'Haustür / Außentür' : 'Tür'} zusammenstellen <small class="still-text">Schritt für Schritt – jede Wahl ändert Ansicht und LV-Text</small></h3>
+      <Wahl titel="Bauer" werte={[['innen', 'Tür (innen)'], ['aussen', 'Haustür / Außentür']]} wert={bauer()} gesperrt={!darfIch()} onWert={umschalten} />
       <For each={SCHRITTE[bauer()]}>{(s, i) => (
         <div class="tb-schritt">
           <b class="tb-nr"><i>{i() + 1}</i>{s.titel}<Show when={s.k === 'zub'}> <small class="still-text">– im LV eigene Positionen</small></Show></b>
@@ -77,6 +82,9 @@ function Tuerbau(p: { zeile: Zeile }): JSX.Element {
             <Show when={!f.bau && f.feld !== 'din' && darfIch()}><input type="text" class="tb-eigen" placeholder={`${f.titel}: eigener Wert …`} aria-label={`${f.titel}: eigener Wert`} value={f.wahl.some((o) => o.wert === wertVon(w(), f)) ? '' : wertVon(w(), f)}
               onChange={(e) => { const v = e.currentTarget.value.trim(); if (v || !f.wahl.some((o) => o.wert === wertVon(w(), f))) setzen({ [f.feld]: v || null }, f.titel); }} /></Show>
           </>}</For>
+          <For each={(s.masse ?? []).filter((m) => (m.nur ? String(bau()[m.wenn] ?? '') === m.nur : !!bau()[m.wenn]))}>{(m) => (
+            <label class="fb-zeile"><span class="fb-titel">{m.titel}</span><input type="number" class="tb-eigen tb-mass" min={m.feld === 'bk' ? 1 : 150} step={m.feld === 'bk' ? 1 : 10} value={massWert(m.feld)} disabled={!darfIch()} aria-label={m.titel}
+              onChange={(e) => setzen(massSetzen(w(), m.feld, Number(e.currentTarget.value) || null), m.titel)} /></label>)}</For>
           <Show when={s.k === 'blatt' || s.k === 'rahmen'}>
             <label class="fb-zeile"><span class="fb-titel">Farbe / RAL</span><input type="text" class="tb-eigen" value={String(w().farbe ?? '')} disabled={!darfIch()} placeholder="z. B. RAL 9010"
               onChange={(e) => setzen({ farbe: e.currentTarget.value.trim() || null }, 'Farbe')} /></label>

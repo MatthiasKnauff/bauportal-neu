@@ -1345,6 +1345,23 @@ test('Fensterbau: Formen – Flügel und Glas folgen dem Umriss; Pfosten zwische
   }
 });
 
+test('Türbauer: Haustür – Maße von Seitenteil und Oberlicht, Briefkastenanlage, Klingel, Wärmeschutz', async () => {
+  const tb = await import('../src/module/ava/tuerbau');
+  const w: Werte = { art: 'Haustür', b: 2100, h: 2500, din: 'DIN L' };
+  const schritt = tb.SCHRITTE.aussen.find((s) => s.k === 'eingang')!, brief = schritt.felder.find((f) => f.feld === 'brief')!;
+  const mit = { ...w, ...tb.wahlSetzen(w, brief, 'st') };
+  assert.equal(tb.tuerbauVon(mit).seitenteil, 'rechts', 'Briefkastenanlage im Seitenteil legt das Seitenteil an der Schlossseite an');
+  const gross = { ...mit, ...tb.massSetzen(mit, 'stB', 800) }, sechs = { ...gross, ...tb.massSetzen(gross, 'bk', 6) };
+  assert.equal(tb.seitenteilBreite(tb.tuerbauVon(sechs), 2100), 800);
+  const z = tb.tuerbauZeilen(sechs).join('\n');
+  assert.match(z, /Seitenteil: rechts, verglast, Breite 800 mm/); assert.match(z, /6 Brieffächern nach DIN EN 13724/); assert.match(z, /DIN EN 14351-1/);
+  assert.match(tb.tuerSvg(sechs, 300, true), />800</, 'Maßkette nennt das Seitenteil');
+  const ohne = { ...sechs, ...tb.wahlSetzen(sechs, tb.SCHRITTE.aussen.find((s) => s.k === 'element')!.felder.find((f) => f.feld === 'seitenteil')!, '') };
+  assert.deepEqual(tb.tuerbauVon(ohne), {}, 'Seitenteil weg: Maß, Füllung und Briefkastenanlage gehen mit');
+  assert.equal(tb.oberlichtHoehe({ oberlicht: true, olH: 300 }, 2500), 300); assert.equal(tb.oberlichtHoehe({ oberlicht: true }, 2500), 400);
+  assert.ok(!tb.tuerbauZeilen({ art: 'Innentür' }).some((x) => /14351/.test(x)), 'Innentür: kein Außentür-Satz');
+});
+
 test('LV: Bezugs- und Wiederholungsbeschreibung (GAEB 4.4.4) – Regeln, Kennzeichnung, GAEB hin und zurück', async () => {
   const { bezuege } = await import('../src/kern/lvarten');
   const g = await import('../src/module/ava/gaeb');

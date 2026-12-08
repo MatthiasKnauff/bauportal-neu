@@ -13,14 +13,17 @@ ok(await a.locator('.tl-listen, .tl-leiste').count() === 0, 'keine Zeile über d
 const listen = async () => (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.tuerliste.filter((x) => !x.geloescht).length;
 ok(await listen() === 0, 'vorher keine Liste');
 // drei Türen über „+ Tür / Fenster“
+// ohne Vordialog (Wunsch 08.12.2026): der Knopf legt die Zeile sofort an und zeigt ihre Karte mit dem Türbauer; die Angaben setzt der Test über die Schnittstelle
+const tuerenJetzt = async () => ((await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.tuer ?? []).filter((x) => !x.geloescht);
 const neu = async (nr, art, din, knopf = 'Tür') => {
-  await leiste.getByRole('button', { name: knopf, exact: true }).click();
-  const d = a.getByRole('dialog'); await d.waitFor();
-  await d.getByLabel('Einbaupos. / Tür-Nr.').fill(nr);
-  const wahl = async (titel, wert) => { await d.getByRole('button', { name: new RegExp(`^${titel}`) }).first().click(); await a.getByRole('option', { name: wert, exact: true }).click(); };
-  ok(await listen() === 1, 'die erste Liste ist angelegt'); if (await d.getByRole('button', { name: /^Liste/ }).count()) ok(/Fenster- & Türliste/.test(await d.getByRole('button', { name: /^Liste/ }).first().innerText()), 'im Dialog gewählt');
-  await wahl('Art', art); if (din) await wahl('Öffnungsrichtung', din);
-  await d.getByRole('button', { name: /^(OK|Anlegen|Speichern)$/ }).last().click(); await a.waitForTimeout(300);
+  const vor = new Set((await tuerenJetzt()).map((x) => x.id));
+  await leiste.getByRole('button', { name: knopf, exact: true }).click(); await a.waitForTimeout(500);
+  ok(await a.getByRole('dialog').count() === 0, `„${knopf}“: kein Fenster „anlegen“ davor`);
+  ok(await listen() === 1, 'die erste Liste ist angelegt');
+  const da = (await tuerenJetzt()).filter((x) => !vor.has(x.id));
+  ok(da.length === 1, 'genau eine neue Zeile'); if (!da.length) return;
+  ok(await a.locator('.tuerbau, .fensterbau').count() >= 1, 'rechts steht gleich der Bauer');
+  await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'tuer', art: 'aendern', objektId: da[0].id, werte: { nr, art, ...(din ? { din } : {}) } }] } }); await a.waitForTimeout(400);
 };
 await a.screenshot({ path: '/tmp/pruef/tueren0.png' });
 await neu('T01', 'Innentür', 'DIN L'); await neu('T02', 'Innentür', 'DIN L'); await neu('T04', 'Haustür');

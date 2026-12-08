@@ -15,7 +15,7 @@ const bef = (werte) => t01().then((t) => a.request.post(B + '/api/befehle', { da
 await bef({ art: 'Innentür', b: 885, h: 2130, flg: null, din: 'DIN L', tuerbau: null, ausstattung: null, beschlag: null });
 await a.locator('.platz-mitte tbody tr', { hasText: 'T01' }).first().locator('td').nth(2).click(); await a.waitForTimeout(600);
 const tb = a.locator('.platz-rechts .tuerbau'), erg = a.locator('.platz-rechts .tb-ergebnis');
-ok(await tb.count() === 1 && /Innentür zusammenstellen/.test(await tb.innerText()), 'Karte der Tür: Türbauer für die Innentür');
+ok(await tb.count() === 1 && /^Tür zusammenstellen/m.test(await tb.innerText()), 'Karte der Tür: Türbauer für die Innentür');
 ok((await tb.locator('.tb-schritt .tb-nr').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim().replace(/ – .*/, '')).join('|') === '1 Türart|2 Flügel und Anschlag|3 Türblatt|4 Lichtausschnitt|5 Zarge|6 Beschlag|7 Anforderungen|8 Zubehör', 'acht Schritte der Innentür – ' + (await tb.locator('.tb-nr').allInnerTexts()).join('|').replace(/\s+/g, ' '));
 // nichts doppelt (Wunsch 08.12.2026): Art, Flügel, Zarge, Oberfläche, Verglasung, Schloss, Ausstattung stehen nur im Türbauer – nicht noch einmal als Felder der Karte
 { const k = a.locator('.platz-rechts'), lab = (t) => k.locator('label', { hasText: new RegExp(`^${t}`) }).count();
@@ -67,12 +67,25 @@ ok((await t01()).werte.beschlag === 'Drücker/Drücker Edelstahl', 'Rückgängig
 // Außentür: der andere Bauer
 await tb.getByRole('radiogroup', { name: 'Art' }).getByRole('radio', { name: 'Innentür', exact: true }).waitFor();
 await bef({ art: 'Haustür', b: 1260, h: 2260, tuerbau: null, ausstattung: null }); await a.waitForTimeout(600);
-ok(/Außentür zusammenstellen/.test(await tb.innerText()) && await tb.getByRole('radiogroup', { name: 'Seitenteil' }).count() === 1 && await tb.getByRole('radiogroup', { name: 'Normbreite (Baurichtmaß, mm)' }).count() === 0, 'Haustür: Bauer für Außentüren (Seitenteil, kein DIN-18101-Maß)');
+ok(/Außentür zusammenstellen/.test(await tb.innerText()) && await tb.getByRole('radiogroup', { name: 'Seitenteil', exact: true }).count() === 1 && await tb.getByRole('radiogroup', { name: 'Normbreite (Baurichtmaß, mm)' }).count() === 0, 'Haustür: Bauer für Außentüren (Seitenteil, kein DIN-18101-Maß)');
 await tb.getByRole('radiogroup', { name: 'Seitenteil' }).getByRole('radio', { name: 'rechts' }).click(); await a.waitForTimeout(300);
 await tb.getByRole('radiogroup', { name: 'Modell' }).getByRole('radio', { name: 'Lisenen (waagerechte Nuten)' }).click(); await a.waitForTimeout(300);
 await tb.getByRole('radiogroup', { name: 'Garnitur' }).getByRole('radio', { name: 'Stoßgriff außen / Drücker innen' }).click(); await a.waitForTimeout(400);
 { const w = (await t01()).werte; ok(w.tuerbau === '{"modell":"lisenen","seitenteil":"rechts"}' && /seitenteil/.test(w.ausstattung), 'Außentür: Seitenteil und Modell im Türbau – ' + w.tuerbau);
   ok(/Rahmenaußenmaß ca\. 1\.240 × 2\.250 mm/.test((await erg.locator('.fb-kennzahlen').innerText()).replace(/\s+/g, ' ')), 'Außentür: Rahmenaußenmaß statt Normmaß'); }
+// Haustür (09.12.2026): Maß des Seitenteils, Briefkastenanlage mit Fächern, Klingel – und direkt zurück zur Tür umschalten
+{ const mass = tb.getByLabel('Breite Seitenteil (mm)'); ok(await mass.count() === 1, 'Seitenteil gewählt: Feld für seine Breite');
+  await mass.fill('500'); await mass.press('Tab'); await a.waitForTimeout(400);
+  await tb.getByRole('radiogroup', { name: 'Briefkasten' }).getByRole('radio', { name: 'Briefkastenanlage im Seitenteil' }).click(); await a.waitForTimeout(400);
+  const f = tb.getByLabel('Anzahl Brieffächer'); await f.fill('4'); await f.press('Tab'); await a.waitForTimeout(400);
+  await tb.getByRole('radiogroup', { name: 'Klingel' }).getByRole('radio', { name: 'mit Sprechanlage' }).click(); await a.waitForTimeout(400);
+  const b = JSON.parse((await t01()).werte.tuerbau);
+  ok(b.stB === 500 && b.brief === 'st' && b.bk === 4 && b.klingel === 'sprech', 'Haustür: Maß, Briefkastenanlage, Fächer und Klingel im Türbau – ' + JSON.stringify(b));
+  ok(/>500</.test(await erg.locator('.tb-ansicht').innerHTML()), 'Ansicht: Maßkette mit dem Seitenteil');
+  await tb.getByRole('radiogroup', { name: 'Bauer' }).getByRole('radio', { name: 'Tür (innen)' }).click(); await a.waitForTimeout(500);
+  ok((await t01()).werte.art === 'Innentür' && await tb.getByRole('radiogroup', { name: 'Kante' }).count() === 1, 'Umschalter: aus der Haustür wird wieder eine Tür (Innentür-Bauer)');
+  await tb.getByRole('radiogroup', { name: 'Bauer' }).getByRole('radio', { name: 'Haustür / Außentür' }).click(); await a.waitForTimeout(500);
+  ok((await t01()).werte.art === 'Haustür' && await tb.getByRole('radiogroup', { name: 'Briefkasten' }).count() === 1, '… und zurück zur Haustür'); }
 await a.screenshot({ path: '/tmp/pruef/tuerbau-aussen.png' });
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

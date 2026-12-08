@@ -84,6 +84,8 @@ export interface Anpassung {
   ohneDrucken?: boolean;
   /** kein allgemeiner „Neu“-Knopf (die eigene Mitte bringt ihre eigenen, z. B. „Bieter:in“) */
   ohneNeu?: boolean;
+  /** „Neu“ legt den Eintrag sofort mit der Vorgabe an und zeigt seine Karte – ohne das Fenster „… anlegen“ davor (z. B. Fenster-/Türliste: gleich in den Fenster- bzw. Türbauer) */
+  neuSofort?: boolean;
   /** Die Einträge auch als Kacheln: was in einer Kachel steht. Die Ansicht bietet dann Tabelle oder Kacheln zum Umschalten (am Handy zuerst Kacheln). */
   kachel?: (z: Zeile) => JSX.Element;
   /** Die Tabelle wie eine Liste zum Ausfüllen (z. B. die Türliste): Spaltensätze als Reiter über der Tabelle (der letzte ohne Spalten

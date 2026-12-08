@@ -114,7 +114,13 @@ export function ObjektAnsicht(p: {
   };
   // Neue Einträge übernehmen auch den Filter links, wo er genau einen Wert hat (wie im bisherigen Bauportal: Art und Gewerk vorbelegt)
   const ausFilter = (): Werte => Object.fromEntries(lfs.flatMap((lf, nr) => { const w = lf.feld ? werteIn(bed(), `l${nr}`) : []; return w.length === 1 ? [[lf.feld!, w[0]!]] : []; }));
-  const neuStart = (werte: Werte = {}) => { a.vorNeu?.(); const da = { ...ausFilter(), ...ausAst(), ...werte, ...fest() }; setNeu({ ...(a.neuVorgabe?.(lebend(), da) ?? {}), ...da }); };
+  const neuStart = (werte: Werte = {}) => {
+    a.vorNeu?.(); const da = { ...ausFilter(), ...ausAst(), ...werte, ...fest() }, start = { ...(a.neuVorgabe?.(lebend(), da) ?? {}), ...da };
+    if (!a.neuSofort) { setNeu(start); return; }
+    const id = neueKennung();
+    ausfuehrenMehrere([{ objekt: m.name, art: 'anlegen', objektId: id, werte: start }], `${a.neuTitel ?? m.titel} anlegen`);
+    setGewaehlt(id); rahmen.detailsZeigen(); a.nachNeu?.(id);
+  };
   const pfad = (z: Zeile, tiefe: number) => baumFelder.slice(0, tiefe).map((f) => anzeige(f, roh(z).werte[f.name])).join(TRENNER);
   // Baum: Gliederung nach den Feldern, die der Beipackzettel nennt – mit Anzahl je Knoten.
   const knoten = createMemo((): Knoten[] => {
