@@ -22,6 +22,11 @@ while true; do
   if [ "$t" -gt 0 ] && [ $(( jetzt - t )) -le 600 ]; then k=ja
   elif [ "$t" -gt 0 ] || [ $(( jetzt - seit )) -ge 120 ]; then k=nein
   else k=""; fi
+  # Die MyFRITZ-Adresse löst WireGuard nur beim Start auf – bekommt der Router (z. B. nach einem Neustart) eine neue öffentliche
+  # Adresse, klopft der Tunnel sonst ewig an der alten an. Ohne Antwort seit über 135 s: Gegenstelle neu auflösen.
+  if [ "$t" -eq 0 ] || [ $(( jetzt - t )) -gt 135 ]; then
+    for pk in $(wg show wg0 peers); do wg set wg0 peer "$pk" endpoint "$ep" 2>/dev/null; done
+  fi
   if [ -n "$k" ] && [ "$k" != "$kontakt" ]; then
     kontakt=$k
     [ "$k" = ja ] && echo "Tunnel: verbunden mit der Gegenstelle $ep" \
