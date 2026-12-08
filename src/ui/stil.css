@@ -1851,6 +1851,11 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .lvt-sperre { border: 0; background: none; cursor: pointer; padding: 0 calc(4 * var(--px)); font-size: calc(13 * var(--px)); }
 .lvt-fuss { position: sticky; bottom: calc(-20 * var(--px)); background: var(--flaeche); border-top: 1px solid var(--rand-stark); }
 /* Zeichen „Foto/Dokument an der Position“ im LV-Baum */
+.lvt-marke.element { background: var(--still); color: var(--text); border: 1px solid var(--rand-stark); cursor: pointer; } .lvt-marke.element:hover { background: var(--akzent-hell); }
+/* Position aus der Fenster-/Türliste: Ansicht und „bearbeiten“ unter Fotos & Dokumente */
+.pos-element { display: flex; gap: calc(12 * var(--px)); align-items: flex-start; padding: calc(6 * var(--px)) 0 calc(10 * var(--px)); }
+.pos-element-bild img { max-width: calc(170 * var(--px)); max-height: calc(200 * var(--px)); border: 1px solid var(--rand); background: #fff; }
+.pos-element-text { display: flex; flex-direction: column; gap: calc(6 * var(--px)); align-items: flex-start; min-width: 0; }
 .lvt-anhang { display: inline-flex; margin-left: calc(6 * var(--px)); color: var(--akzent); vertical-align: middle; }
 /* Summen unter der Tabelle: Höhe am Trenner ziehen (Wunsch 07.12.2026) – was nicht passt, rollt im Fuß */
 .lvt-fuss-zeilen { overflow-y: auto; } .lvt-fuss > .griff-trenner { position: sticky; top: 0; } .lvt-fuss .lvt-zeile:first-child { font-weight: 600; } .lvt-fuss .lvt-zeile.stark { font-weight: 700; }

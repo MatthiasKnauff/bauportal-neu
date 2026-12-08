@@ -50,7 +50,9 @@ export function abgleichen(plan: LvZeilePlan[], vorhanden: E[], quelle: string):
     if (quelleNeu('kurztext') && String(p.werte.kurztext ?? '') !== z.kurztext) w.kurztext = z.kurztext;
     if (z.art !== 'titel' && quelleNeu('langtext') && String(p.werte.langtext ?? '') !== z.langtext) w.langtext = z.langtext;
     if (z.menge != null && quelleNeu('menge') && Number(p.werte.menge ?? 0) !== z.menge) w.menge = z.menge;
-    if ((z.skizze ?? '') !== String(p.werte.skizze ?? '')) w.skizze = z.skizze || null;   // die Ansicht folgt immer der Liste
+    // die Ansicht folgt immer der Liste – außer sie wurde an der Position aus dem LV genommen (ohne_skizze)
+    const skizze = p.werte.ohne_skizze === true ? '' : z.skizze ?? '';
+    if (skizze !== String(p.werte.skizze ?? '')) w.skizze = skizze || null;
     if (Object.keys(w).length || (st && standVon(z) !== String(p.werte.quelle_stand))) w.quelle_stand = standVon(z);
     if (Object.keys(w).length) erg.aendern.push({ id: p.id, werte: w }); else erg.gleich++;
   }

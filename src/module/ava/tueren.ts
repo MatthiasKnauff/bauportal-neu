@@ -104,6 +104,7 @@ function positionsText(liste: E[], gemeinsam: Werte, gruppe: string): string {
   if (tuer) {   // Türbauer: Normmaß nach DIN 18101 aus dem Rohbaumaß (nur Innentüren, wenn die Öffnung zur Norm passt), dazu Kante, Lichtausschnitt, Seitenteil …
     const n = bauerVon(w.art) === 'innen' ? normmass(w.b, w.h, w.flg, tuerbauVon(w).kante) : null;
     if (n?.passt) z.push(normText(n, tuerbauVon(w).kante));
+    if (inMm(w.b) && inMm(w.h)) z.push('Ausführung nach Ansicht (von der Bandseite gesehen).');
     z.push(...tuerbauZeilen(w));
   }
   for (const [k, titel] of MERKMALE.slice(1)) if (t(w, k) && (k === 'din' || k === 'brand' || !(k in gemeinsam))) z.push(zeileMerkmal(k, titel, t(w, k)));

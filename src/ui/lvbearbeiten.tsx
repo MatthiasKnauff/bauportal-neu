@@ -23,6 +23,7 @@ import { lvAblage, setLvAblage, setLvZielfeld } from './kopierquelle';
 import { istZuschlag, summeGeschaetzt, zaehlt, zahl } from '../module/ava/rechnung';
 import { Dialog } from './baukasten/dialog';
 import { langtextMenue, ErgaenzungFenster } from './textergaenzung';
+import { elementArt, elementOeffnen, elementeVon } from './lvelement';
 import { LvQuellenLeiste, modellQuelle } from './lvquelle';
 import { MODELL } from '../module/ava/modellplan';
 import { imLvGeaendert, standVon, type LvZeilePlan } from '../module/ava/lvplan';
@@ -52,7 +53,7 @@ import { ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { LvArchiv } from './lvliste';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { istHinweis } from '../kern/lvarten';
+import { istHinweis, istText } from '../kern/lvarten';
 import { geld, nummerUndName, projektTitel } from '../kern/werttext';
 import { merken, holen } from './unterbau/speicher';
 import { positionsfenster } from './unterbau/kartendialog';
@@ -727,7 +728,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
                           <Klappe zu={zu().has(z().id)} onKlick={(e) => umschalten(z().id, e.altKey)} /></Show>
                         <Show when={z().titel} fallback={Art(nachId(id))}><Zeichen name="gliederung" groesse={14} /></Show>
                         <span class="lvt-oz" title={p.struktur ? 'Zum Verschieben die Zeile greifen und ziehen (Strg: kopieren)' : undefined}>{z().oz}</span>
-                        <span class="lvt-text">{wert(z(), s)}</span><Show when={!z().titel && (mitAnhang().has(id) || !!nachId(id)?.werte.skizze)}><span class="lvt-anhang" title="Fotos oder Dokumente an dieser Position"><Zeichen name="foto" groesse={17} /></span></Show><Show when={!z().titel && nachId(id)?.werte.schwerpunkt === true}><span class="lvt-marke" title="Schwerpunktposition">S</span></Show></span> : wert(z(), s)}>
+                        <span class="lvt-text">{wert(z(), s)}</span><Show when={!z().titel && (mitAnhang().has(id) || !!nachId(id)?.werte.skizze)}><span class="lvt-anhang" title="Fotos oder Dokumente an dieser Position"><Zeichen name="foto" groesse={17} /></span></Show><Show when={!z().titel && !istText(nachId(id)?.werte.art) && elementArt(nachId(id))}>{(g) => <button type="button" class="lvt-marke element" aria-label={g() === 'fenster' ? 'Fenster bearbeiten' : 'Tür bearbeiten'} title={g() === 'fenster' ? 'Fenster aus der Fensterliste – Klick öffnet es im Fensterbau' : 'Tür aus der Türliste – Klick öffnet sie im Türbauer'}
+                          onClick={(e) => { e.stopPropagation(); const x = elementeVon(nachId(id)!); if (x?.ids.length) elementOeffnen(x.ids[0]!, x.g, x.ids); else hinweis('Das Element steht nicht mehr in der Liste.'); }} onDblClick={(e) => e.stopPropagation()}>{g() === 'fenster' ? 'F' : 'T'}</button>}</Show><Show when={!z().titel && nachId(id)?.werte.schwerpunkt === true}><span class="lvt-marke" title="Schwerpunktposition">S</span></Show></span> : wert(z(), s)}>
                       <input class="lvt-edit" value={edit()!.text} aria-label={edit()!.spalte === 'oz' ? 'OZ' : s.titel} ref={(el) => queueMicrotask(() => { el.focus(); if (edit()?.alles) el.select(); else el.setSelectionRange(el.value.length, el.value.length); })}
                         onInput={(e) => setEdit({ ...edit()!, text: e.currentTarget.value })} onKeyDown={(e) => editTaste(e, z())} onBlur={() => { const e = edit(); if (e && e.id === id) uebernehmen(); }} />
                     </Show>

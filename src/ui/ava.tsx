@@ -28,6 +28,7 @@ import { Zeichen } from './baukasten/zeichen';
 import { druckOeffnen, verzeichnisDrucken } from './druck';
 import { allePositionenVon, angeboteVon, aufmassStand, bedingungenVon, epVon, gaebAusgeben, gpMit, lvZahlen, nachtragNeu, name, positionenVon, preiseVon } from './avadaten';
 import { ergaenzungEinfuegen } from './textergaenzung';
+import { PositionElement } from './lvelement';
 import { rechenweg } from '../kern/rechenweg';
 import { KK_STAND, kostenZeile } from '../module/ava/zahlen';
 import { gliederungZahlen } from '../module/ava/gliederung';
@@ -245,9 +246,10 @@ export function PositionBilder(p: { pos: Zeile; offen?: boolean }): JSX.Element 
   let wahl!: HTMLInputElement;
   const titel = () => `Position ${String(p.pos.werte.oz ?? '')} ${String(p.pos.werte.kurztext ?? '')}`.trim();
   // zugeklappt wie die übrigen eingeklappten Abschnitte der Karte (feldgruppe) – ein Aussehen für alle
-  return <Show when={!istText(p.pos.werte.art) || bilder().length}><details class="feldgruppe pos-bilder" classList={{ immer: !!p.offen }} open={p.offen || undefined}>
-    <Show when={!p.offen}><summary>Fotos &amp; Dokumente{bilder().length ? ` · ${bilder().length}` : ''}</summary></Show><div class="feldgruppe-inhalt">
-    <Show when={p.offen && !bilder().length}><p class="still-text">Noch keine Fotos oder Dokumente – per Drag & Drop ins Fenster ziehen oder wählen. Fotos und Skizzen stehen im Ausdruck unter dem Langtext.</p></Show>
+  return <Show when={!istText(p.pos.werte.art) || bilder().length || p.pos.werte.skizze}><details class="feldgruppe pos-bilder" classList={{ immer: !!p.offen }} open={p.offen || undefined}>
+    <Show when={!p.offen}><summary>Fotos &amp; Dokumente{bilder().length + (p.pos.werte.skizze ? 1 : 0) ? ` · ${bilder().length + (p.pos.werte.skizze ? 1 : 0)}` : ''}</summary></Show><div class="feldgruppe-inhalt">
+    <PositionElement pos={p.pos} />
+    <Show when={p.offen && !bilder().length && !p.pos.werte.skizze}><p class="still-text">Noch keine Fotos oder Dokumente – per Drag & Drop ins Fenster ziehen oder wählen. Fotos und Skizzen stehen im Ausdruck unter dem Langtext.</p></Show>
     <Show when={bilder().length}><DokumentListe dokumente={bilder()} loeschen={darf('dokument', 'schreiben') ? weg : undefined} /></Show>
     <Show when={darf('dokument', 'schreiben')}>
       <button type="button" class="knopf klein" title="Fotos, Skizzen oder Dokumente zur Position – Fotos und Skizzen stehen im Ausdruck unter dem Langtext" onClick={() => wahl.click()}><Zeichen name="foto" groesse={16} /> Foto oder Dokument …</button>

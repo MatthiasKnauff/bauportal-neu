@@ -159,6 +159,7 @@ export const lvPosition: ObjektModell = {
     { name: 'nachtrag', titel: 'Nachtrag', art: 'verweis', ziel: 'nachtrag', inListe: true, breite: 160, gruppe: 'Position' },   // leer: Position der Ausschreibung; mit Nachtrag: erst nach der Vergabe, nicht im Preisspiegel
     { name: 'quelle', titel: 'Aus Liste oder Modell', art: 'text', verborgen: true },
     { name: 'skizze', titel: 'Ansicht (aus der Fenster- & Türliste)', art: 'text', verborgen: true, grenze: 200000 },
+    { name: 'ohne_skizze', titel: 'Ansicht nicht im LV', art: 'ja_nein', verborgen: true },   // die Ansicht wurde an der Position aus dem LV genommen – der Abgleich bringt sie nicht wieder (08.12.2026)
     { name: 'quelle_stand', titel: 'Stand der Quelle bei der letzten Übernahme', art: 'text', verborgen: true },   // je Feld, was die Quelle zuletzt geliefert hat (module/ava/lvplan.ts standVon) – Änderungen im LV bleiben, bis ↩   // Schlüssel „Quelle|Gruppe|…“ (module/ava/lvplan.ts) – hält LV und Quelle abgleichbar
     { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung (GAEB)', art: 'text', verborgen: true },
@@ -217,6 +218,8 @@ export const tuerliste: ObjektModell = {
 const tw = (name: string, titel: string, gruppe: string, breite = 110, inListe = false) => ({ name, titel, art: 'auswahl' as const, optionen: TUER_WERTE[name]!, eigeneWerte: true, inListe, spalte: true, breite, gruppe });   // in der Türliste ist jedes Merkmal eine Spalte (wie bisher)
 /** In der Karte nur bei Fenstern bzw. nie (Türen: der Türbauer führt diese Angaben). */
 const KARTE_FENSTER = { art: FENSTER_ARTEN }, KARTE_NIE = { art: [] as string[] };
+/** Art: „Fenster“ und „Fenstertür“ stehen nur bei Fenstern zur Wahl, Türarten nur bei Türen – eine Tür springt so nicht aus der Türliste in die Fensterliste (Wunsch 08.12.2026). */
+const ART_OPTIONEN = TUER_WERTE.art!.map((o) => (FENSTER_ARTEN.includes(o.wert) ? { ...o, wenn: { art: FENSTER_ARTEN } } : o.wert ? { ...o, wenn: NUR_TUER } : o));   // und umgekehrt: Türarten nicht beim Fenster
 export const tuer: ObjektModell = {
   name: 'tuer', titel: 'Tür / Fenster', titelMehrzahl: 'Türen und Fenster', anzeigeFeld: 'nr', ersatzName: ['raumname', 'art'], sortierFeld: 'nr',
   eingeklappt: ['Ausführung', 'Hinweis'],   // selten Gebrauchtes zu (Entscheidung 07.12.2026)
@@ -232,7 +235,7 @@ export const tuer: ObjektModell = {
     { name: 'typ', kurz: 'Typ', titel: 'Typ aus dem Plan', art: 'text', vorschlagen: true, inListe: true, breite: 60, kartenBreite: 1, gruppe: 'Element' },   // Typbezeichnung des Elements im CAD/IFC (wie bisher)
     { name: 'anzahl', kurz: 'Anz.', titel: 'Anzahl', art: 'zahl', inListe: true, breite: 60, kartenBreite: 1, gruppe: 'Element' },
     // Türen (08.12.2026): Art, Flügel, Ausführung, Anforderungen, Beschlag und Ausstattung wählt man in der Karte im Türbauer – dort stehen sie nicht noch einmal als Felder (karteWenn); als Spalten bleiben sie
-    { ...tw('art', 'Art', 'Element', 130, true), karteWenn: KARTE_FENSTER }, { ...tw('flg', 'Flügel', 'Element', 90), wenn: NUR_TUER, karteWenn: KARTE_NIE }, { ...tw('din', 'Öffnungsrichtung (DIN)', 'Element', 80, true), kurz: 'DIN', wenn: NUR_TUER, karteWenn: KARTE_NIE },   // Fenster: Flügel und Öffnung im Fensterbau
+    { ...tw('art', 'Art', 'Element', 130, true), optionen: ART_OPTIONEN, karteWenn: KARTE_FENSTER }, { ...tw('flg', 'Flügel', 'Element', 90), wenn: NUR_TUER, karteWenn: KARTE_NIE }, { ...tw('din', 'Öffnungsrichtung (DIN)', 'Element', 80, true), kurz: 'DIN', wenn: NUR_TUER, karteWenn: KARTE_NIE },   // Fenster: Flügel und Öffnung im Fensterbau
     { name: 'b', kurz: 'Breite', titel: 'Breite (m oder mm)', art: 'zahl', inListe: true, breite: 80, kartenBreite: 2, gruppe: 'Maße' },
     { name: 'h', kurz: 'Höhe', titel: 'Höhe (m oder mm)', art: 'zahl', inListe: true, breite: 80, kartenBreite: 2, gruppe: 'Maße' },
     { name: 'wand', kurz: 'Wand', titel: 'Wanddicke', art: 'zahl', inListe: false, breite: 80, kartenBreite: 2, gruppe: 'Maße' },

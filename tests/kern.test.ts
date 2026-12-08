@@ -3852,7 +3852,7 @@ test('Türbauer: Normmaß nach DIN 18101 aus dem Rohbaumaß, zwei Bauer, Zubehö
   assert.deepEqual(plan.map((z) => [z.art, z.kurztext, z.menge]), [['titel', 'Außentüren', null], ['normal', 'Haustür 1135 × 2260', 1], ['normal', 'Elektrischer Türöffner', 1],
     ['titel', 'Innentüren', null], ['normal', 'Innentür 885 × 2130', 3], ['normal', 'Obentürschließer', 1], ['normal', 'Türstopper', 3]]);
   const innen = plan.find((z) => z.kurztext === 'Innentür 885 × 2130')!;
-  assert.match(innen.langtext, /Baurichtmaß 875 × 2125 mm \(DIN 18101\), Türblatt gefälzt 860 × 2110 mm\nLichtausschnitt: DIN-Lichtausschnitt/);
+  assert.match(innen.langtext, /Baurichtmaß 875 × 2125 mm \(DIN 18101\), Türblatt gefälzt 860 × 2110 mm\nAusführung nach Ansicht \(von der Bandseite gesehen\)\.\nLichtausschnitt: DIN-Lichtausschnitt/);
   assert.ok(innen.skizze?.startsWith('<svg') && innen.skizze.includes('DIN L'), 'Ansicht der Tür in der Position');
   assert.match(plan.find((z) => z.kurztext === 'Türstopper')!.langtext, /Einbauposition: T01, T02$/);
   const haus = plan.find((z) => z.kurztext.startsWith('Haustür'))!;

@@ -224,7 +224,7 @@ export function tuerSvg(werte: Werte, platz = 260, mitMass = true, kennung = 't'
     const yb = y0 + H * s + 16, xr = x0 + B * s + 16, f = 'font-family="sans-serif" font-size="11" fill="#1e1e1e" text-anchor="middle"';
     teile.push(`<line x1="${r(x0)}" y1="${r(yb)}" x2="${r(x0 + B * s)}" y2="${r(yb)}" stroke="${linie}" stroke-width="0.8"/><text x="${r(x0 + B * s / 2)}" y="${r(yb + 13)}" ${f}>${Math.round(B)}</text>`);
     teile.push(`<line x1="${r(xr)}" y1="${r(y0)}" x2="${r(xr)}" y2="${r(y0 + H * s)}" stroke="${linie}" stroke-width="0.8"/><text x="${r(xr + 12)}" y="${r(y0 + H * s / 2)}" ${f} transform="rotate(-90 ${r(xr + 12)} ${r(y0 + H * s / 2)})">${Math.round(H)}</text>`);
-    if (!schiebe && t(werte, 'din')) teile.push(`<text x="${r(x0 + B * s / 2)}" y="${r(y0 - 8)}" ${f}>${htmlText(t(werte, 'din'))} – von der Bandseite gesehen</text>`);
+    if (!schiebe && t(werte, 'din')) teile.push(`<text x="${r(x0 + B * s / 2)}" y="${r(y0 - 8)}" ${f}>${htmlText(t(werte, 'din'))}</text>`);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${HH}" width="${W}" height="${HH}" role="img" aria-label="Ansicht der Tür" data-k="${htmlText(kennung)}">${teile.join('')}</svg>`;
 }
