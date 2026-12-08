@@ -74,7 +74,7 @@ function Tuerbau(p: { zeile: Zeile }): JSX.Element {
           <For each={s.felder}>{(f) => <>
             <Wahl titel={f.titel} werte={werte(f)} wert={wertVon(w(), f)} gesperrt={!darfIch()} onWert={(v) => waehlen(f, v)} />
             {/* eigener Wert statt der Kacheln (die Felder stehen in der Karte nicht noch einmal) – nur bei Feldern der Liste */}
-            <Show when={!f.bau && darfIch()}><input type="text" class="tb-eigen" placeholder={`${f.titel}: eigener Wert …`} aria-label={`${f.titel}: eigener Wert`} value={f.wahl.some((o) => o.wert === wertVon(w(), f)) ? '' : wertVon(w(), f)}
+            <Show when={!f.bau && f.feld !== 'din' && darfIch()}><input type="text" class="tb-eigen" placeholder={`${f.titel}: eigener Wert …`} aria-label={`${f.titel}: eigener Wert`} value={f.wahl.some((o) => o.wert === wertVon(w(), f)) ? '' : wertVon(w(), f)}
               onChange={(e) => { const v = e.currentTarget.value.trim(); if (v || !f.wahl.some((o) => o.wert === wertVon(w(), f))) setzen({ [f.feld]: v || null }, f.titel); }} /></Show>
           </>}</For>
           <Show when={s.k === 'blatt' || s.k === 'rahmen'}>
