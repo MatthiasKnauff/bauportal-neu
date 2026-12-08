@@ -3,6 +3,7 @@
 // Eintrag (onDoppelklick, z. B. im Schwebefenster). Tastatur, Kontextmenü.
 // Im Dokument stehen nur die sichtbaren Zeilen – die Tabelle bleibt auch mit tausenden Einträgen schnell.
 import { hinweis } from '../unterbau/meldungen';
+import { tasteAusFenster } from './tasten';
 import { datumAusText, datumText } from '../../kern/datum';
 import { For, Show, createEffect, createMemo, createSelector, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import { unwrap } from 'solid-js/store';
@@ -293,6 +294,7 @@ export function Tabelle(p: {
   });
 
   const tasten = (e: KeyboardEvent) => {
+    if (tasteAusFenster(e)) return;   // Spaltenfeld, Dialoge und Menüs in der Tabelle behalten ihre Tasten
     if (p.excel && ende() && !inArbeit()) {
       const en = ende()!, strg = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
       const schritt: Record<string, [number, number]> = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], Enter: [e.shiftKey ? -1 : 1, 0], Tab: [0, e.shiftKey ? -1 : 1] };

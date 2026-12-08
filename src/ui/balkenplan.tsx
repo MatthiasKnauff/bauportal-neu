@@ -4,6 +4,7 @@
 // Bedienung wie gewohnt: Zelle anklicken und lostippen, F2, Enter/Tab/Esc; Einfg, Entf; Alt+Umschalt+Pfeile gliedern und
 // verschieben; Balken ziehen (verschieben), rechte Kante ziehen (Dauer), Punkt am Balkenende auf einen anderen ziehen (verknüpfen).
 import { projektTitel } from '../kern/werttext';
+import { tasteAusFenster } from './baukasten/tasten';
 import { leistungOeffnen } from './leistungsfenster';
 import { freigeben } from './freigaben';
 import { Prozent } from './baukasten/prozent';
@@ -509,7 +510,7 @@ export function Balkenplan(p: Mitte) {
   }));
 
   const taste = (e: KeyboardEvent) => {
-    if (edit() || (e.target as HTMLElement).closest('input, select, .bzp-leiste')) return;
+    if (edit() || tasteAusFenster(e) || (e.target as HTMLElement).closest('input, select, textarea, .bzp-leiste')) return;
     const i = zeileIndex(), c = spalten().findIndex((s) => s.id === spalte()), id = markiert();
     const k = e.key;
     if (e.altKey && e.shiftKey && id && schreiben()) {

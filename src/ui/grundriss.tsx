@@ -4,6 +4,7 @@
 // Fläche ohne Raum gelb gestrichelt da („＋ Raum“ – Klick nimmt sie als Raum an). Entf am Raum: „Kein Raum“ oder „Schacht“ – das merkt sich
 // das Geschoss, die Fläche bleibt auch beim nächsten Einlesen weg; grau gestrichelt, „Doch ein Raum“ im Kontextmenü holt sie zurück.
 import { For, Show, createMemo, createSignal } from 'solid-js';
+import { tasteAusFenster } from './baukasten/tasten';
 import type { Mitte } from './baukasten/anpassung';
 import type { Netz } from './baukasten/ansicht3d';
 import { Dialog } from './baukasten/dialog';
@@ -121,7 +122,7 @@ export function Grundriss(p: Mitte) {
   };
   const gewaehltesStueck = () => { const b = bild(); return b && !b.leer ? b.stuecke.find((s) => (s.z && s.z.id === p.gewaehlt()) || (!s.z && s.weg && s.f.k === flaecheGewaehlt())) : undefined; };
   const gewaehlterPlanraum = () => { const b = bild(); return b && !b.leer ? b.raeume.find((x) => x.z && x.z.id === p.gewaehlt())?.z : undefined; };
-  const taste = (e: KeyboardEvent) => { if (e.key === 'Delete') { e.preventDefault(); entfernen(gewaehltesStueck(), gewaehlterPlanraum()); } };
+  const taste = (e: KeyboardEvent) => { if (e.key === 'Delete' && !tasteAusFenster(e)) { e.preventDefault(); entfernen(gewaehltesStueck(), gewaehlterPlanraum()); } };
   const menue = (e: MouseEvent, s: Stueck) => {
     e.preventDefault();
     const punkte: Menuepunkt[] = s.weg ? [{ titel: 'Doch ein Raum', tun: () => dochRaum(s) }]

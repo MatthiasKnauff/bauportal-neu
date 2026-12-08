@@ -6,6 +6,7 @@
 // Spalten wählen/ordnen/passend machen. Mit „struktur“ (LV bearbeiten) dazu: neue Zeilen, Gliederung, Nummerieren, Ziehen an der OZ,
 // Kopieren/Einfügen, Langtext, Löschen. Nach der Vergabe ist das LV gesperrt – 🔒 schaltet es bis zum Neuladen frei.
 import { imPapierkorbAbgelegt } from '../kern/ablageordner';
+import { tasteAusFenster } from './baukasten/tasten';
 import { dateiFrage, dateienAn, imVerzeichnisLoeschen } from './dateifrage';
 import { ausschreibungsdatenOeffnen } from './avakopf';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
@@ -488,7 +489,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     if (edit()) return;
     // Tasten aus Fenstern und Textfeldern, die im LV stehen (Bietertextergänzung, Nummerieren, Vorbemerkungen …), gehören dem Feld –
     // sonst löscht „Entf“ dort die markierte Zeile des LV (08.12.2026)
-    if ((e.target as HTMLElement).closest('[role="dialog"], textarea, input:not([type="checkbox"]), [contenteditable="true"]')) return;
+    if (tasteAusFenster(e) || (e.target as HTMLElement).closest('textarea, input:not([type="checkbox"]), [contenteditable="true"]')) return;
     const l = sichtbar(), i = l.findIndex((z) => z.id === wahl.markiert()), m = l[i];
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = l[Math.max(0, Math.min(l.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; if (n) { if (e.shiftKey) wahl.erweitern(n.id); else wahl.setMarkiert(n.id); } return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); wahl.alle(); return; }
