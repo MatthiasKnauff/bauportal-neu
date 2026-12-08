@@ -70,6 +70,9 @@ ok(/📌 markiert · [0-9.]+ · Matthias/.test((await reihen()).find((t) => /Sch
 await mitte.locator('tbody tr', { hasText: 'Schnitt A-A' }).click(); await a.waitForTimeout(400);
 const rechts = a.locator('.platz-rechts');
 await rechts.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Rohbau', exact: true }).click(); await a.waitForTimeout(500);
+// Planfreigabe (08.12.2026): Prüfvermerk in der Karte – steht danach unter dem Titel in der Liste, gilt für diesen Index
+await rechts.locator('.auswahlliste-knopf').nth(1).click(); await a.getByRole('option', { name: 'freigegeben mit Anmerkungen' }).click(); await a.waitForTimeout(500);
+ok(/geprüft ✓\* \d\d\.\d\d\.\d{4} Matthias/.test(await mitte.locator('tbody tr', { hasText: 'Schnitt A-A' }).innerText()) && /gilt für den Ursprungsplan/.test(await rechts.innerText()), 'Prüfvermerk: in der Liste unter dem Titel, mit Tag und Person');
 ok(/Rohbau/.test((await reihen()).find((t) => /Schnitt A-A/.test(t)) ?? '') && (await snap()).plan_gewerk?.some((z) => z.werte.gewerk === 'Rohbau'), 'Gewerk von Hand: Schnitt → Rohbau');
 { const t = await rechts.innerText(); ok(/Markiert[\s\S]*Matthias: \d+ Markierung(en)?, zuletzt/.test(t), 'Karte: Protokoll der Markierungen'); }
 // Elektroplan anhaken → Versenden: die Elektrofirma vorgewählt, die Rohbaufirma nicht

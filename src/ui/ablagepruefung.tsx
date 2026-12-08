@@ -101,7 +101,8 @@ export function AblageAufraeumen() {
         <div class="ab-rat">
           <span class="ab-empfehlung"><Show when={f.rat}><b>Empfehlung:</b> {f.rat}</Show></span>
           <Show when={erledigt().has(f.schluessel)} fallback={<>
-            <button type="button" class="knopf" onClick={() => void tun('/api/ablagepruefung/ok', { schluessel: f.schluessel, an: !ok().has(f.schluessel) })}>{ok().has(f.schluessel) ? 'Doch zeigen' : 'Kein Problem'}</button>
+            <button type="button" class="knopf" title={ok().has(f.schluessel) ? 'Den Fund wieder in der Liste zeigen' : 'So ist es richtig – den Fund ausblenden. Auf dem Dateiserver ändert sich nichts; der Fund kommt wieder, sobald sich an seinen Dateien etwas ändert.'}
+              onClick={() => void tun('/api/ablagepruefung/ok', { schluessel: f.schluessel, an: !ok().has(f.schluessel) })}>{ok().has(f.schluessel) ? 'Doch zeigen' : 'Kein Problem'}</button>
             <Show when={f.aktion && darfAusfuehren()}><button type="button" class="knopf haupt" onClick={() => void tun('/api/ablagepruefung/ausfuehren', { schluessel: [f.schluessel] })}>
               {f.aktion!.art === 'loeschen' ? 'In den Papierkorb' : 'Verschieben'}</button></Show>
           </>}><span class="ab-erledigt">ausgeführt</span></Show>

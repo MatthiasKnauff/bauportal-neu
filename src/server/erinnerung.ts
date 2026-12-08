@@ -1,7 +1,7 @@
 // Erinnerung zur Frist der Bautagebuch-Einträge (module/bautagebuch/erinnerung.ts): Wer eine Frist setzt, wird daran erinnert.
 // Die Erinnerung ist eine Nachricht im Postausgang (Art „Erinnerung“, fällig am Tag der Frist) – die zentrale Versandstelle bündelt
 // und verschickt sie. Ändert sich die Frist oder wird der Eintrag erledigt bzw. gelöscht, ändert sich die wartende Erinnerung mit.
-import { datumText, heuteBerlin } from '../kern/datum';
+import { datumText, heuteBerlin, plusTage } from '../kern/datum';
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
@@ -12,6 +12,9 @@ import { regelAnmelden } from './protokoll';
 import { VORORT_AB_WERK } from '../module/zeiten/beipackzettel';
 import { aufgabeErinnerung, aufgabeFuer, aufgabeMitteilung } from '../module/post/aufgabe';
 import { nummerUndName } from '../kern/werttext';
+
+/** Nachweise der Eignung an einer Firma, die ablaufen (module/adressen) */
+const EIGNUNG = [{ feld: 'freistellung_bis', titel: 'Freistellungsbescheinigung' }, { feld: 'versicherung_bis', titel: 'Betriebshaftpflicht' }, { feld: 'unbedenklichkeit_bis', titel: 'Unbedenklichkeitsbescheinigung' }];
 
 export function erinnerungsregelnAnmelden(): void {
   // Wann erledigt (für „Erledigte zeigen“ in Alles offen, 05.12.2026): Haken an → heute, Haken weg → leer – ein Datum, das der Befehl
@@ -54,6 +57,22 @@ export function erinnerungsregelnAnmelden(): void {
       const an = b.art === 'loeschen' ? [] : await empfaenger(c, ich, e.projekt);
       for (const was of SICHERHEITS_ERINNERUNGEN)
         aus.push(...await abgleichen(c, b, `lv|${b.objektId}|${was}`, an.length ? sicherheitsErinnerung(was, e, nummerUndName(z)) : null, an, true, e.projekt ?? null));
+      return aus;
+    },
+  });
+  // Eignung der Firmen (08.12.2026): 30 Tage bevor ein Nachweis abläuft (Freistellung, Haftpflicht, Unbedenklichkeit), eine Erinnerung
+  // an die Person, die das Datum eingetragen hat – neues Datum: neue Erinnerung, Datum weg: Erinnerung weg
+  regelAnmelden('kontakt', 'eignung', {
+    async nach(c, b, vorher, werte) {
+      if (b.art !== 'loeschen' && !EIGNUNG.some((x) => x.feld in (werte ?? {}))) return [];
+      const e = { ...(vorher as Werte | undefined), ...werte } as Werte, aus: Befehl[] = [];
+      const ich = String((await c.query('select bp_ich() as ich')).rows[0].ich ?? '') || null, an = b.art === 'loeschen' ? [] : await empfaenger(c, ich, null);
+      for (const x of EIGNUNG) {
+        if (b.art !== 'loeschen' && !(x.feld in (werte ?? {}))) continue;
+        const bis = String(e[x.feld] ?? '').slice(0, 10), name = String(e.name ?? '');
+        const soll = an.length && /^\d{4}-\d\d-\d\d$/.test(bis) ? { faellig: plusTage(bis, -30), betreff: `${x.titel} läuft ab: ${name}`, text: `${name}\n${x.titel} gültig bis ${datumText(bis)} – bitte den neuen Nachweis anfordern.` } : null;
+        aus.push(...await abgleichen(c, b, `kontakt|${b.objektId}|${x.feld}`, soll, an, true, null));
+      }
       return aus;
     },
   });

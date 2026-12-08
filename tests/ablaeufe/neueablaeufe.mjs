@@ -92,5 +92,15 @@ await a.getByLabel('Beratung zum Leistungs- und Untersuchungsbedarf').uncheck();
 { const f = a.getByPlaceholder('Eigener Punkt des Büros').first(); await f.fill('Baugrundgutachten angefordert'); await f.press('Enter'); await a.waitForTimeout(500); }
 await zu('Post & Vorgänge'); await a.getByRole('tab', { name: 'Prüfliste & Abschluss' }).click(); await a.waitForTimeout(600);
 ok(await a.getByText('1 von 5').count() === 1 && await a.getByLabel('Baugrundgutachten angefordert').count() === 1 && await a.getByLabel('Beratung zum Leistungs- und Untersuchungsbedarf').count() === 0, 'Liste des Büros: ein Punkt gestrichen, ein eigener dazu');
+// 5 Eignung: Nachweis läuft ab → Erinnerung 30 Tage vorher; neues Datum zieht sie mit, ohne Datum fällt sie weg
+{ await bef('benutzer', 'aendern', ich.id, { email: 'mk@buero.example' });
+  await bef('kontakt', 'aendern', fi, { freistellung_bis: '2027-03-31' });
+  const q = async () => lebt((await S()).nachricht).filter((x) => x.werte.quelle === `kontakt|${fi}|freistellung_bis` && x.werte.stand === 'wartet');
+  ok((await q()).length === 1 && (await q())[0].werte.faellig === '2027-03-01' && /Freistellungsbescheinigung läuft ab: Putz Krause/.test((await q())[0].werte.betreff), 'Freistellung läuft ab: Erinnerung 30 Tage vorher');
+  await bef('kontakt', 'aendern', fi, { freistellung_bis: '2028-03-31' }); ok((await q()).length === 1 && (await q())[0].werte.faellig === '2028-03-01', 'neues Datum: die Erinnerung zieht mit');
+  await bef('kontakt', 'aendern', fi, { freistellung_bis: null }); ok((await q()).length === 0, 'Datum weg: Erinnerung weg'); }
+// 6 Planfreigabe: Prüfvermerk je Plan und Index
+{ const pf = crypto.randomUUID(); const r = await bef('plan_freigabe', 'anlegen', pf, { projekt: p.id, plan: 'A-101', index: 'b', stand: 'anmerkung', am: '2026-12-08', von: ich.id, notiz: 'Maßkette fehlt' });
+  ok(r.ok() && lebt((await S()).plan_freigabe).some((x) => x.id === pf && x.werte.stand === 'anmerkung'), 'Planfreigabe: Prüfvermerk speichern ' + (r.ok() ? '' : await r.text())); }
 ok(fehler.length === 0, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

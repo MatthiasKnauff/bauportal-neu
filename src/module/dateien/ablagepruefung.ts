@@ -14,9 +14,9 @@ import { PAPIERKORB } from '../../kern/ablageordner';
 import { FASSUNGEN } from './office';
 import { stamm, unwichtig } from '../projekte/projektordner';
 
-export type FundArt = 'doppelt' | 'ordner' | 'ort' | 'inhalt' | 'verwaist' | 'ohne_nr' | 'alt' | 'leer';
+export type FundArt = 'doppelt' | 'ordner' | 'ort' | 'inhalt' | 'verwaist' | 'ohne_nr' | 'leer';
 export const FUND_ARTEN: Record<FundArt, string> = {
-  doppelt: 'Doppelte Datei', ordner: 'Doppelter Ordner', ort: 'Am falschen Ort', inhalt: 'Inhalt passt nicht', verwaist: 'Verwaist', ohne_nr: 'Ohne Projektnummer', alt: 'Alter Stand', leer: 'Leerer Ordner',
+  doppelt: 'Doppelte Datei', ordner: 'Doppelter Ordner', ort: 'Am falschen Ort', inhalt: 'Inhalt passt nicht', verwaist: 'Verwaist', ohne_nr: 'Ohne Projektnummer', leer: 'Leerer Ordner',
 };
 /** Endungen, deren Text die tiefe Suche liest (wie der Dateidienst /texte). */
 export const TEXT_ARTEN = /\.(pdf|docx|xlsx|eml|txt)$/i;
@@ -89,12 +89,15 @@ function aehnlich(a: string, b: string): number {
 }
 
 /** Die vermutlich richtige Datei einer Gruppe zuerst: Kürzel im Namen passt zum Ordner, dann die älteste, dann der kürzeste Pfad. */
+/** Liegt die Datei in einem alten Stand („…_old1“ als Ordner oder im Dateinamen)? Der ist nie die richtige Fassung. */
+const imAltenStand = (pfad: string) => pfad.split('/').some((t) => /_old\d+(\.[^.]+)?$/i.test(t));
 function richtigZuerst(g: Datei[]): Datei[] {
   const passt = (d: Datei) => { const k = haupt(name(d.pfad)); return k && k === kuerzelDarueber(d.pfad) ? 0 : 1; };
-  return [...g].sort((a, b) => passt(a) - passt(b) || zeitVon(a) - zeitVon(b) || a.pfad.length - b.pfad.length || a.pfad.localeCompare(b.pfad));
+  return [...g].sort((a, b) => Number(imAltenStand(a.pfad)) - Number(imAltenStand(b.pfad)) || passt(a) - passt(b) || zeitVon(a) - zeitVon(b) || a.pfad.length - b.pfad.length || a.pfad.localeCompare(b.pfad));
 }
 function wieAnders(o: string, d: string): string {
   const to = o.split('/'), td = d.split('/');
+  if (imAltenStand(d) && !imAltenStand(o)) return 'alter Stand (_old)';
   if (to[0] !== td[0]) return haupt(to[0]!) || haupt(td[0]!) ? 'anderes Projekt' : 'anderer Ordner oben';
   if (td.slice(0, -1).some((t, i) => i > 0 && norm(t) && norm(t) === norm(td[i - 1]!))) return 'doppelter Ordner';
   return to.at(-1) !== td.at(-1) ? 'anderer Name' : 'andere Stelle';
@@ -180,6 +183,8 @@ export function auswerten(q: Pruefdaten): Auswertung {
     const z = [zeile(r[0]!, 'vermutlich richtig'), ...r.slice(1).map((d) => zeile(d, wieAnders(r[0]!.pfad, d.pfad)))];
     if (kopien.length === r.length - 1 && pr) fund('doppelt', `${name(r[0]!.pfad)} · ${r.length} Kopien`, '', z, `${kopien.length === 1 ? 'die Kopie' : `die ${kopien.length} Kopien`} in den Papierkorb, „${name(r[0]!.pfad)}“ bleibt`,
       { art: 'loeschen', projekt: pr, pfade: kopien.map((d) => rel(d.pfad)) });
+    // alles im selben Ordner, aber der gehört zu keinem Projekt im Bauportal: ohne Projekt gibt es keinen Papierkorb, also keinen Knopf
+    else if (kopien.length === r.length - 1) fund('doppelt', `${name(r[0]!.pfad)} · ${r.length} Kopien`, '', z, `der Ordner „${top(r[0]!.pfad)}“ gehört zu keinem Projekt im Bauportal – am Projekt diesen Ordner wählen, dann räumt das Bauportal hier auf (Kopien in den Papierkorb)`);
     else fund('doppelt', `${name(r[0]!.pfad)} · ${r.length} Kopien`, '', z, 'prüfen, welche Fassung gilt – Kopien in anderen Projekten von Hand entfernen');
   }
 
@@ -257,11 +262,9 @@ export function auswerten(q: Pruefdaten): Auswertung {
     }
   }
 
-  // alte Stände (Bautagebuch „…_old1.pdf“, alte Fototag-Ordner „…_old2“)
-  const ALT = /_old\d*$/i;
+  // Alte Stände des Bautagebuchs („…_old1“) meldet die Suche nicht mehr eigens (Entscheidung 08.12.2026): das neue Bautagebuch legt keine an;
+  // Kopien in alten Ständen fallen als doppelte Dateien auf – dort gilt die Datei außerhalb des alten Stands als richtig.
   const weg = (p: string): Ablageschritt | undefined => { const pr = projektVon(p); return pr && p.includes('/') ? { art: 'loeschen', projekt: pr, pfade: [rel(p)] } : undefined; };
-  for (const d of dateien) { const n = name(d.pfad); if (/\.pdf$/i.test(n) && ALT.test(n.slice(0, -4))) fund('alt', n, 'alter Stand des Bautagebuchs', [zeile(d)], 'in den Papierkorb', weg(d.pfad)); }
-  for (const o of ordner) if (ALT.test(name(o))) fund('alt', name(o), 'alter Fototag-Ordner', [ordnerzeile(o)], 'in den Papierkorb', weg(o));
 
   // leere Ordner: nur der oberste, ohne die Ordner der Projektvorlage
   const gewollt = new Set(q.vorlage.map((v) => norm(name(v))).filter(Boolean));

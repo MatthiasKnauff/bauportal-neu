@@ -26,7 +26,7 @@ const e = d.ergebnis;
 ok(!d.stand.laeuft && !d.stand.fehler && e && e.bereich === 'projekt', 'Untersuchung fertig: ' + (d.stand.fehler || `${e?.dateien} Dateien`));
 ok(e.funde.doppelt.some((f) => f.zeilen.length === 2 && f.zeilen.some((z) => z.pfad.endsWith('Grundriss Kopie.pdf'))), 'doppelte Datei gefunden');
 ok(e.funde.ort.some((f) => /A100/.test(f.text)), 'fremdes Kürzel gefunden');
-ok(e.funde.alt.some((f) => f.titel === 'Bericht_old1.pdf'), 'alter Stand gefunden');
+ok(!e.funde.alt, 'alte Stände („_old“) sind keine eigene Fundart mehr');
 ok(e.funde.leer.some((f) => f.zeilen[0].pfad.endsWith('/Leer')), 'leerer Ordner (nur der oberste)');
 ok(e.anzahl.verwaist === 0 && e.anzahl.ohne_nr === 0, 'nur ein Projekt: nichts über die erste Ebene');
 const k = e.funde.doppelt[0].schluessel;
@@ -53,9 +53,9 @@ ok(!existsSync(weg) && existsSync(`${SMB}/${ordner}/_Papierkorb/${dp.aktion.pfad
 const z = await ruf('/api/ablagepruefung/zurueck', {});
 ok(z.status === 200 && existsSync(weg) && existsSync(`${SMB}/${ordner}/2. Ausschreibung/AR-4.txt`) && !z.d.erledigt.length, '„Zurück“ holt beides wieder');
 // „Kein Problem“ gilt, bis sich die Datei ändert
-const ka = n.funde.alt[0].schluessel;
-ok((await ruf('/api/ablagepruefung/ok', { schluessel: ka, an: true })).d.ok.includes(ka), '„Kein Problem“ am alten Stand');
-await new Promise((r) => setTimeout(r, 1100)); writeFileSync(`${SMB}/${ordner}/Bautagebuch/Bericht_old1.pdf`, 'geändert');
+const kf = n.funde.ort.find((f) => /A100/.test(f.text)), ka = kf.schluessel, kp = kf.zeilen[0].pfad.split('/').slice(1).join('/');
+ok((await ruf('/api/ablagepruefung/ok', { schluessel: ka, an: true })).d.ok.includes(ka), '„Kein Problem“ an der Datei mit fremdem Kürzel');
+await new Promise((r) => setTimeout(r, 1100)); writeFileSync(`${SMB}/${ordner}/${kp}`, 'geändert');
 await ruf('/api/ablagepruefung/start', { projekte: [projekt], zeitraum: 'tag' });
 for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, 1000)); d = (await ruf('/api/ablagepruefung')).d; if (!d.stand.laeuft) break; }
-ok(d.ergebnis.funde.alt.some((f) => f.schluessel === ka) && !d.ok.includes(ka), 'Datei geändert: der Fund ist wieder da');
+ok(d.ergebnis.funde.ort.some((f) => f.schluessel === ka) && !d.ok.includes(ka), 'Datei geändert: der Fund ist wieder da');

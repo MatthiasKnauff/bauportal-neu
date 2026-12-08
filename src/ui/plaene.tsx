@@ -14,7 +14,7 @@ import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { LEER, artWeg, enthaeltDazu, erfuellt, umschalten, type Bedingung } from '../kern/filterbedingung';
-import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
+import { PLAN_EINSTELLUNG_ID, PLAN_FREIGABEN } from '../module/dateien/beipackzettel';
 import { PLANVERSAND_VORLAGE, PLOT_AB_WERK, firmaPasst, ohnePlaene, planOrdner, type PlotOptionen, planStaende, planStandText, planzeile, plotText, versandplan, type Datei, type Plan, type Stand } from '../module/dateien/planname';
 import { FilterLinks, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
 import { Rahmen, type RahmenSteuer } from './baukasten/rahmen';
@@ -49,7 +49,7 @@ const PLAENE: ObjektModell = {
   felder: [
     { name: 'nr', titel: 'Plan-Nr.', art: 'text', inListe: true, breite: 130 }, { name: 'index', titel: 'Index', art: 'text', inListe: true, breite: 64 },
     { name: 'titel', titel: 'Titel', art: 'text', inListe: true, breite: 420 }, { name: 'geaendert', titel: 'Datum', art: 'text', inListe: true, breite: 100 },
-    { name: 'gewerk', titel: 'Gewerk', art: 'text', inListe: true, breite: 190 }, { name: 'versendet', titel: 'Versendet', art: 'text', inListe: true, breite: 170 },
+    { name: 'gewerk', titel: 'Gewerk', art: 'text', inListe: true, breite: 190 }, { name: 'freigabe', titel: 'Geprüft', art: 'text', breite: 130 } /* als Spalte wählbar; ab Werk steht der Prüfvermerk unter dem Titel */, { name: 'versendet', titel: 'Versendet', art: 'text', inListe: true, breite: 170 },
     { name: 'phase', titel: 'Phase', art: 'text', breite: 140 }, { name: 'planart', titel: 'Planart', art: 'text', breite: 130 },
     { name: 'cad', titel: 'CAD', art: 'text', breite: 60 },
     { name: 'markiert', titel: 'Markiert', art: 'text', inListe: true, breite: 230 },   // wie bisher „📌 markiert“: wer auf dem Plan skizziert hat
@@ -156,7 +156,7 @@ export function PlaeneAnsicht(): JSX.Element {
     eintraege: [...new Set(alleZeilen().flatMap((z) => werteVon(z, k)))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).map((w) => ({ id: `${k}:${w}`, titel: w, anzahl: zahl(k, w) })) })));
   function zeileVon(z: Z): Zeile { const v = versendet(z.s)[0]; return { id: z.id, geloescht: false, werte: {
     nr: z.p.frei ? '' : [z.p.kennung, z.p.nr].filter(Boolean).join(' '), index: z.p.frei ? '' : z.s.index || '–', titel: z.alt ? `älterer Stand · ${z.p.titel}` : z.p.titel,
-    geaendert: datum(z.s.pdf!.geaendert), gewerk: z.p.gewerk || 'ohne Gewerk', versendet: v ? `✓ ${datumText(v.datum)} ${v.an}` : '', phase: [z.p.phase, z.p.phaseName].filter(Boolean).join(' '),
+    geaendert: datum(z.s.pdf!.geaendert), gewerk: z.p.gewerk || 'ohne Gewerk', freigabe: z.p.frei ? '' : freigabeText(z.p, z.s.index), versendet: v ? `✓ ${datumText(v.datum)} ${v.an}` : '', phase: [z.p.phase, z.p.phaseName].filter(Boolean).join(' '),
     planart: [z.p.planartName, z.p.geschoss].filter(Boolean).join(' '), cad: z.s.cad.length ? String(z.s.cad.length) : '',
     markiert: markiert(z.s).map((x) => x.name).join(', '), staende: z.alt ? 'älterer Stand' : String(Math.max(0, z.p.staende.filter((s) => s.pdf).length - 1) || '') } }; }
   const zeilen = createMemo((): Zeile[] => treffer().map(zeileVon));
@@ -175,7 +175,7 @@ export function PlaeneAnsicht(): JSX.Element {
     if (!x) return undefined;
     if (f.name === 'index') return x.p.frei ? <span /> : <span class="pl-idx" classList={{ ohne: !x.s.index }} title={x.s.index ? `Index ${x.s.index}` : 'Ursprungsplan (ohne Index)'}>{x.s.index || '–'}</span>;
     if (f.name === 'titel') return <div class="pl-zelle">
-      <b>{x.p.titel}</b>
+      <b>{x.p.titel}</b><Show when={!x.p.frei && freigabeText(x.p, x.s.index)}>{(t) => <span class="pille" classList={{ gut: !t().startsWith('✗'), rot: t().startsWith('✗') }} title="Prüfvermerk des Büros zu diesem Stand"> geprüft {t()}</span>}</Show>
       <small class="still-text">{x.p.frei ? `📁 ${x.s.pdf ? x.s.pdf.pfad.split('/').slice(0, -1).join('/') || 'Projektordner' : 'Projektordner'}`
         : [x.p.kennungName, x.p.phaseName || (x.p.phase ? `Phase ${x.p.phase}` : ''), x.p.variante && x.p.variante !== '1' ? `Variante/Typ ${x.p.variante}` : '', [x.p.planartName, x.p.geschoss].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</small>
       <Show when={x.s.pdf}>{(d) => <small><a href={adresse(d().pfad)} onClick={(e) => { e.preventDefault(); e.stopPropagation(); oeffnen(d()); }}>{name(d().pfad)}</a>
@@ -204,6 +204,13 @@ export function PlaeneAnsicht(): JSX.Element {
   const cadZahl = () => gewaehlte().filter((z) => z.s.cad.length).length;
 
   // Gewerk von Hand (wie bisher „zugeordnet“): leer = wieder erkennen
+  // Planfreigabe je Plan und Index (08.12.2026): Prüfvermerk mit Tag und Person; „–“ nimmt ihn zurück
+  const freigabeVon = (p: Plan, index: string) => lebende('plan_freigabe').find((f) => f.werte.projekt === projekt()!.id && f.werte.plan === p.key && String(f.werte.index ?? '') === index);
+  const freigabeText = (p: Plan, index: string) => { const f = freigabeVon(p, index), a = PLAN_FREIGABEN.find((x) => x.wert === f?.werte.stand);
+    return f && a ? `${a.kurz} ${datumText(f.werte.am)}${f.werte.von ? ` ${String(sicht.benutzer?.[String(f.werte.von)]?.werte.name ?? '')}` : ''}` : ''; };
+  const freigabeSetzen = (p: Plan, index: string, stand: string) => { const da = freigabeVon(p, index), w = { stand, am: heuteIso(), von: ich().id };
+    if (da) ausfuehren(stand ? { objekt: 'plan_freigabe', art: 'aendern', objektId: da.id, werte: w } : { objekt: 'plan_freigabe', art: 'loeschen', objektId: da.id }, `Prüfvermerk: ${p.titel}`);
+    else if (stand) ausfuehren({ objekt: 'plan_freigabe', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt()!.id, plan: p.key, index, ...w } }, `Prüfvermerk: ${p.titel}`); };
   const gewerkSetzen = (p: Plan, g: string) => {
     const da = lebende('plan_gewerk').find((z) => z.werte.projekt === projekt()!.id && z.werte.plan === p.key);
     if (da) ausfuehren(g ? { objekt: 'plan_gewerk', art: 'aendern', objektId: da.id, werte: { gewerk: g } } : { objekt: 'plan_gewerk', art: 'loeschen', objektId: da.id }, `Gewerk: ${p.titel}`);
@@ -315,6 +322,10 @@ export function PlaeneAnsicht(): JSX.Element {
               <dt>Gewerk</dt><dd><Auswahlliste titel="Gewerk" optionen={[{ wert: '', titel: 'erkennen (Kennung, Stichwort)' }, ...gewerkWahl()]} gesperrt={!darf('plan_gewerk', 'schreiben')}
                 wert={zuordnung()[z()!.p.key] ?? ''} onWert={(w) => gewerkSetzen(z()!.p, w)} />
                 <small class="still-text">{z()!.p.gewerkQuelle || 'nicht erkannt'}</small></dd>
+              <Show when={!z()!.p.frei}><dt>Geprüft</dt><dd><Auswahlliste titel="Prüfvermerk" optionen={[{ wert: '', titel: '– noch nicht geprüft' }, ...PLAN_FREIGABEN.map(({ wert, titel }) => ({ wert, titel }))]} gesperrt={!darf('plan_freigabe', 'schreiben')}
+                wert={String(freigabeVon(z()!.p, z()!.s.index)?.werte.stand ?? '')} onWert={(w) => freigabeSetzen(z()!.p, z()!.s.index, w)} />
+                <Show when={freigabeVon(z()!.p, z()!.s.index)}>{(f) => <><small class="still-text">{datumText(f().werte.am)}{f().werte.von ? ` · ${String(sicht.benutzer?.[String(f().werte.von)]?.werte.name ?? '')}` : ''} · gilt für {z()!.s.index ? `Index ${z()!.s.index}` : 'den Ursprungsplan'}</small>
+                  <FeldEingabe feld={{ name: 'notiz', titel: 'Anmerkung', art: 'text' }} wert={f().werte.notiz ?? null} onWert={(w) => ausfuehren({ objekt: 'plan_freigabe', art: 'aendern', objektId: f().id, werte: { notiz: w } }, 'Anmerkung zum Prüfvermerk')} /></>}</Show></dd></Show>
               <Show when={z()!.s.cad.length}><dt>CAD</dt><dd>{z()!.s.cad.map((c) => name(c.pfad)).join(', ')}</dd></Show>
               <Show when={z()!.s.kopien}><dt>Kopien</dt><dd>{z()!.s.kopien} weitere Datei{z()!.s.kopien === 1 ? '' : 'en'} desselben Stands (die jüngste gilt)</dd></Show>
             </dl>

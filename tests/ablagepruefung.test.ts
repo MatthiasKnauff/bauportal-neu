@@ -20,6 +20,7 @@ test('Ablage aufräumen: alle Arten von Funden', () => {
     d('A100 Haus/Fotos/a.jpg'), d('A100 Haus/Fotos/b.jpg', 11), d('A100 Haus/Fotos/c.jpg', 12),
     d('A100 Haus/Fotos Kopie/a.jpg'), d('A100 Haus/Fotos Kopie/b.jpg', 11), d('A100 Haus/Fotos Kopie/c.jpg', 12),   // gleicher Inhalt
     d('A100 Haus/A100 8. Bautagebuch/Bericht_old1.pdf', 7),
+    d('A100 Haus/A100 2. Pläne/Grundriss_old.pdf', 7), d('A100 Haus/A100 2. Pläne/Schnitt_old1.pdf', 7),   // keine alten Stände des Bautagebuchs
     d('A999 Alt/x.txt', 3), d('Muster Wohnhaus/plan.pdf', 4), d('A100 Haus/_Papierkorb/weg.pdf', 500),
   ];
   const ordner = ['A100 Haus', 'A100 Haus/A100 Pläne', 'A100 Haus/Pläne', 'A100 Haus/Fotos', 'A100 Haus/Fotos Kopie', 'A100 Haus/A100 8. Bautagebuch',
@@ -39,7 +40,7 @@ test('Ablage aufräumen: alle Arten von Funden', () => {
   assert.deepEqual(a.funde.verwaist.map((f) => f.text).sort(), ['Projekt im Bauportal ohne Ordner auf dem Dateiserver', 'Projektordner ohne Projekt im Bauportal']);
   assert.ok(a.funde.verwaist.some((f) => f.titel === 'A300 Muster Wohnhaus'), 'Projekt ohne Ordner (archivierte nicht)');
   assert.equal(a.funde.ohne_nr[0]!.text, 'vermutlich A300 Muster Wohnhaus');
-  assert.equal(a.funde.alt[0]!.titel, 'Bericht_old1.pdf');
+  assert.equal((a.funde as Record<string, unknown>).alt, undefined, 'alte Stände („_old“) sind keine eigene Fundart mehr');
   assert.deepEqual(a.funde.leer.map((f) => f.zeilen[0]!.pfad), ['A100 Haus/Leer', 'A100 Haus/Pläne', 'A100 Haus/Unterlagen/Unterlagen'], 'nur der oberste leere („Tiefer“ nicht), Ordner der Vorlage („9. Abrechnung“) nicht');
   const mitOrdner = auswerten({ dateien, ordner, summen, vorlage: [], projekte: [{ nummer: 'B1', name: 'Anderes', ordner: 'A999 Alt' }] });
   assert.ok(!mitOrdner.funde.verwaist.some((f) => f.titel === 'A999 Alt'), 'am Projekt eingetragener Ordner ist nicht verwaist');
@@ -101,10 +102,20 @@ test('Ablage aufräumen neu (Mock 07.12.2026): nur geänderte Ordner, Empfehlung
   assert.deepEqual(fremd.aktion, { art: 'verschieben', projekt: 'p100', pfade: ['Protokolle/BB 14.pdf'], ziel: 'Protokolle', zielProjekt: 'p200' }, 'in denselben Unterordner bei A200');
   const re = a.funde.inhalt.find((f) => f.titel === 'AR-3 Dach.pdf')!;
   assert.deepEqual(re.aktion, { art: 'verschieben', projekt: 'p100', pfade: ['2. Ausschreibung/Angebote/AR-3 Dach.pdf'], ziel: '4. Durchführung/Rechnungsprüfung' }, 'Rechnung zur Rechnungsprüfung');
-  assert.deepEqual(a.funde.alt[0]!.aktion, { art: 'loeschen', projekt: 'p100', pfade: ['8. Bautagebuch/Bericht_old1.pdf'] });
   assert.deepEqual(a.funde.leer.map((f) => f.aktion), [{ art: 'loeschen', projekt: 'p100', pfade: ['Neu leer'] }], 'leerer Ordner in den Papierkorb');
-  assert.equal(a.geaendert[0]!.funde, a.funde.doppelt.length + a.funde.inhalt.length + a.funde.alt.length + a.funde.leer.length + a.funde.ordner.length + a.funde.ort.length, 'Funde je Ordner gezählt');
+  assert.equal(a.geaendert[0]!.funde, a.funde.doppelt.length + a.funde.inhalt.length + a.funde.leer.length + a.funde.ordner.length + a.funde.ort.length, 'Funde je Ordner gezählt');
   const ohne = auswerten({ dateien, ordner, summen, vorlage: [], projekte, seit, nurGeaendert: false, ordnerzeit: { 'A100 Haus/Neu leer': neu, 'A200 Halle/Alt leer': neu } });
   assert.ok(ohne.funde.leer.some((f) => f.zeilen[0]!.pfad === 'A200 Halle/Alt leer'), 'ohne „nur geänderte“: auch A200 durchsucht');
   assert.ok(!ohne.funde.doppelt[0]!.aktion, 'ohne Projekt zum Ordner: kein Schritt, nur die Empfehlung');
+});
+
+test('Doppelt: die Kopie im alten Stand (_old1) ist nie die richtige; Ordner ohne Projekt: der Rat sagt, warum es keinen Knopf gibt', () => {
+  const d = (pfad: string, groesse: number) => ({ pfad, name: pfad.split('/').at(-1)!, ordner: false, groesse, geaendert: '2026-11-19T07:39:00Z', kennung: pfad });
+  const alt = 'A484 Haus/A484 8. Fotos + Bautagebuch/A484 Fotos/2026-11-19 Dachdecker_old1/2026-11-19_0739.jpg', neu = 'A484 Haus/A484 8. Fotos + Bautagebuch/A484 Fotos/2026-11-19 Dachdecker/2026-11-19_0739.jpg';
+  const dateien = [d(alt, 9), d(neu, 9)], ordner = ['A484 Haus', ...new Set(dateien.flatMap((x) => x.pfad.split('/').slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join('/'))))];
+  const summen = new Map(dateien.map((x) => [x.pfad, 's']));
+  const ohne = auswerten({ dateien, ordner, summen, vorlage: [], projekte: [] }).funde.doppelt[0]!;
+  assert.equal(ohne.zeilen[0]!.pfad, neu); assert.equal(ohne.zeilen[1]!.hinweis, 'alter Stand (_old)'); assert.equal(ohne.aktion, undefined); assert.match(ohne.rat!, /gehört zu keinem Projekt im Bauportal/);
+  const mit = auswerten({ dateien, ordner, summen, vorlage: [], projekte: [{ nummer: 'A484', name: 'Haus', ordner: 'A484 Haus' }], ordnerProjekt: { 'A484 Haus': 'p484' } }).funde.doppelt[0]!;
+  assert.deepEqual(mit.aktion, { art: 'loeschen', projekt: 'p484', pfade: [alt.slice('A484 Haus/'.length)] });
 });

@@ -86,6 +86,21 @@ export const planGewerk: ObjektModell = {
     { name: 'gewerk', titel: 'Gewerk', art: 'text', inListe: true, breite: 180 },
   ],
 };
+/** Planfreigabe (08.12.2026 – neu): je Plan und Index der Prüfvermerk des Büros – freigegeben, mit Anmerkungen oder zurückgewiesen,
+ *  mit Tag und Person. Ein neuer Index beginnt ohne Vermerk. */
+export const PLAN_FREIGABEN = [{ wert: 'frei', titel: 'freigegeben', kurz: '✓' }, { wert: 'anmerkung', titel: 'freigegeben mit Anmerkungen', kurz: '✓*' }, { wert: 'zurueck', titel: 'zurückgewiesen', kurz: '✗' }];
+export const planFreigabe: ObjektModell = {
+  name: 'plan_freigabe', titel: 'Planfreigabe', titelMehrzahl: 'Planfreigaben', anzeigeFeld: 'plan', projektFeld: 'projekt', rechte,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'plan', titel: 'Plan', art: 'text', pflicht: true },
+    { name: 'index', titel: 'Index', art: 'text' },
+    { name: 'stand', titel: 'Prüfvermerk', art: 'auswahl', optionen: PLAN_FREIGABEN.map(({ wert, titel }) => ({ wert, titel })), pflicht: true },
+    { name: 'am', titel: 'am', art: 'datum' },
+    { name: 'von', titel: 'durch', art: 'verweis', ziel: 'benutzer' },
+    { name: 'notiz', titel: 'Anmerkung', art: 'text' },
+  ],
+};
 /** Pläne eines Projekts (wie bisher „plaene:<Projekt>“ und „plaene:stand“): welche Ordner die Planliste nicht liest (ab Werk die
  *  Foto- und Bautagebuch-Ordner) und der Stand der letzten Einlesung – je Plan der neueste PDF-Stand (planStandText) für die
  *  Zu-tun-Regel „Pläne nicht versendet“. Den Stand schreibt die Ansicht Pläne, wenn er sich geändert hat. */
@@ -175,7 +190,7 @@ export const dateien: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Der Projektordner auf dem Dateiserver: durchblättern, ansehen, herunterladen.',
   braucht: ['projekte'],
-  objekte: [dokument, ablageregel, ablagewahl, skizzenstrich, skizzeEinladung, planEinstellung, planGewerk, planProjekt, planversand],
+  objekte: [dokument, ablageregel, ablagewahl, skizzenstrich, skizzeEinladung, planEinstellung, planGewerk, planFreigabe, planProjekt, planversand],
   ablagerollen: ABLAGEROLLEN,
   // Planversandliste wie bisher als PDF (quer): wer wann welche Pläne an wen
   ausdrucke: [{
