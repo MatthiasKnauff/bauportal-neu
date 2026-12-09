@@ -2995,9 +2995,16 @@ test('Neustart mit vorhandenen Daten: das Schema anlegen schreibt nie in die Tab
     const { admin } = await leute(db);
     const p = randomUUID();
     await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus' } });
-    await tun(db, admin, { objekt: 'lv', art: 'anlegen', objektId: randomUUID(), werte: { projekt: p, name: 'Rohbau', vertragsart: '' } });
+    const lv = randomUUID(), r1 = randomUUID(), r2 = randomUUID();
+    await tun(db, admin, { objekt: 'lv', art: 'anlegen', objektId: lv, werte: { projekt: p, name: 'Rohbau', vertragsart: '' } });
+    // Rechnungen von vor dem 09.12.2026 (ohne laufende Nummer): die Umstellung beim Start nummeriert sie – das lehnte die Rechteprüfung ab (v0.1.147)
+    await tun(db, admin, { objekt: 'rechnung', art: 'anlegen', objektId: r1, werte: { projekt: p, lv, art: 'abschlag', datum: '2026-12-01' } });
+    await tun(db, admin, { objekt: 'rechnung', art: 'anlegen', objektId: r2, werte: { projekt: p, lv, art: 'abschlag', datum: '2026-11-01' } });
+    await db.query("begin; select set_config('bp.system', 'an', true); update o_rechnung set lfd = ''; commit");
     await schemaAnlegen(db, register);
     await grundausstattung(db, register);
+    const lfd = async (id: string) => String((await db.query('select lfd from o_rechnung where id = $1', [id])).rows[0].lfd);
+    assert.deepEqual([await lfd(r1), await lfd(r2)], ['1', '2'], 'Reihenfolge des Anlegens, nicht das Datum');
   } finally { await weg(); }
 });
 

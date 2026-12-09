@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-09-start-rechnung', zeit: '2026-12-09T13:25', stand: 'NEU', titel: 'Korrektur: Server startet wieder', text: 'v0.1.147 startete nicht, wenn es schon Rechnungen gab: Die einmalige Nummerierung der Rechnungen beim Start wurde von der Rechteprüfung abgelehnt. Sie läuft jetzt als Umstellung des Programms.' },
   { id: '2026-12-09-m365-zurueck', zeit: '2026-12-09T12:45', stand: '58a6156', titel: 'Microsoft 365: Anmeldung kehrt zur richtigen Adresse zurück', text: 'Nach „Mit Microsoft anmelden“ schickt Microsoft jetzt zu der Adresse zurück, unter der die Anmeldung begann – dieselbe, die der Hinweis unter „Microsoft 365 für das Büro“ nennt. Vorher landete man auf einer anderen Domain („Not Found“).' },
   { id: '2026-12-09-rechnung-reihe', zeit: '2026-12-09T12:30', stand: 'bac84bf', app: 'ava', titel: 'Rechnungen behalten ihre Nummer', text: 'Jede Rechnung bekommt beim Anlegen eine feste laufende Nummer im Auftrag; „2. Abschlagsrechnung“ und die bisherigen Zahlungen folgen nur ihr. Vorher rutschte eine neue Rechnung mit Rechnungsdatum vor geprüfte ohne Datum – deren Nummer (und das Schloss) wanderte mit.' },
   { id: '2026-12-09-aufmass-rechnung', zeit: '2026-12-09T12:10', stand: 'e763c79', app: 'ava', titel: 'Aufmaß nur zu einer Rechnung', text: 'Aufmaß lässt sich nur noch erfassen, wenn eine Rechnung gewählt ist – ohne Rechnung sagt die Ansicht, dass zuerst eine Rechnung angelegt werden muss.' },

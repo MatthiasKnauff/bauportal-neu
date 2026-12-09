@@ -351,7 +351,8 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       end if; end $u$`);
     // Umstellung 09.12.2026: Rechnungen bekommen ihre laufende Nummer im Auftrag (Feld lfd) – einmal in der Reihenfolge, in der sie angelegt
     // wurden (Protokoll); vorher hing die Reihenfolge am Rechnungsdatum, und eine neue Rechnung mit Datum rutschte vor geprüfte
-    await c.query(`update o_rechnung r set lfd = x.n::text from (select o.id, row_number() over (partition by o.lv order by
+    await c.query(`select set_config('bp.system', 'an', true);   -- Umstellung durch das Programm selbst – ohne das lehnt die Rechteprüfung ab (kein Benutzer)
+      update o_rechnung r set lfd = x.n::text from (select o.id, row_number() over (partition by o.lv order by
         (select min(b.zeit) from kern_befehl b where b.objekt = 'rechnung' and b.art = 'anlegen' and b.objekt_id = o.id) nulls last, o.id) as n
         from o_rechnung o) x
       where r.id = x.id and not exists (select 1 from o_rechnung y where coalesce(y.lfd, '') <> '')`);
