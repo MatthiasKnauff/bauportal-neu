@@ -83,6 +83,9 @@ function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean; 
     <Dialog titel={`LV aus dem Dokument – ${p.datei.name}`} gross onAbbrechen={p.onZu} geaendert={() => true}
       knoepfe={<>
         <button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button>
+        {/* statt des eigenen Knopfs „Dokument ablegen“ (Wunsch 09.12.2026): die Datei nur beim LV ablegen, ohne etwas zu übernehmen */}
+        <Show when={!p.liegtSchon && darf('dokument', 'schreiben')}><button type="button" class="knopf" title="Die Datei beim LV ablegen (Reiter „Dokument“), ohne Positionen zu übernehmen"
+          onClick={() => { dokumenteAblegen([p.datei], { zu: { objekt: 'lv', id: p.lv.id, titel: `LV ${nummerUndName(p.lv.werte)}`, art: 'lv' } }); p.onZu(); }}>Nur ablegen</button></Show>
         <Show when={kiAnbindungen(String(p.lv.werte.projekt ?? '') || undefined).length}><button type="button" class="knopf" disabled={ki() === 'laeuft'} title="Die KI liest das Dokument und schlägt Titel und Positionen vor – auch bei Angeboten, Listen oder Fotos ohne festes LV-Schema" onClick={() => void mitKi()}>{ki() === 'laeuft' ? 'Die KI liest …' : 'Mit KI lesen …'}</button></Show>
         <button type="button" class="knopf haupt" disabled={!gewaehlt().length} onClick={weiter}>Weiter ({positionen()} Positionen)</button></>}>
       <div class="lvd">

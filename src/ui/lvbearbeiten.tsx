@@ -50,8 +50,7 @@ import { Zeichen } from './baukasten/zeichen';
 import { zeilenwahl } from './baukasten/zeilenwahl';
 import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
 import { eigenesLoeschen, loesche } from './baukasten/detailkarte';
-import { dateiWaehlen } from './baukasten/dateiwahl';
-import { ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
+import { ablageZiel, setAblageZiel } from './dokumentablage';
 import { LvArchiv } from './lvliste';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -493,10 +492,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       { titel: 'Nummerieren', zeichen: 'liste', gruppe: 'Bearbeiten', gesperrt: gesperrt() || !zeilen().length, tun: () => setNumFenster(true) }] : []),
     ...(p.struktur && lv() ? [{ titel: 'Kataloge', zeichen: 'kopieren', gruppe: 'Bearbeiten', an: lvReiter() === 'Kataloge', tun: () => setLvReiter(lvReiter() === 'Kataloge' ? null : 'Kataloge') },
       // wie bisher: Bauteile mit Mengen und Schätzpreisen aus einer Kostenermittlung (App Baukosten)
-      { titel: 'Aus Baukosten', zeichen: 'kosten', gruppe: 'Bearbeiten', gesperrt: gesperrt(), tun: () => setAusBaukosten(true) },
-      ...(darf('dokument', 'schreiben') ? [{ titel: 'Dokument ablegen', zeichen: 'datei_hoch', gruppe: 'Bearbeiten',
-        // wie bisher: das Dokument gehört zum LV (Reiter „Dokument“ rechts)
-        tun: () => dateiWaehlen('.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff', (d) => dokumenteAblegen([d], { zu: { objekt: 'lv', id: lv()!.id, titel: `LV ${nummerUndName(lv()!.werte)}`, art: 'lv' } }), { mehrere: true }) }] : [])] : []),
+      { titel: 'Aus Baukosten', zeichen: 'kosten', gruppe: 'Bearbeiten', gesperrt: gesperrt(), tun: () => setAusBaukosten(true) }] : []),
     ...(p.knoepfe?.() ?? []),
     ...(lv() ? [{ titel: 'Langtexte', zeichen: 'notiz', gruppe: 'Ansicht', an: lang().size > 0, tun: () => setLang(lang().size ? new Set<string>() : new Set(zeilen().filter((z) => !z.titel).map((z) => z.id))) }] : []),
     // Vorbemerkungen bleiben in der Leiste: hier werden sie auch angelegt (mit Auswahl aus den Katalogen) – im alten Portal kamen sie als Katalogzeilen
