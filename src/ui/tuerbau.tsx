@@ -17,12 +17,14 @@ const nr = (z: Zeile) => String(z.werte.nr || 'Tür');
 const mm = (n: number) => n.toLocaleString('de-DE');
 
 /** Ansicht neben den Angaben: Fenster → Fensterbau, Türen → Ansicht aus dem Türbauer mit Normmaß. */
+// Haustür / Außentür (Wunsch 09.12.2026): Ansicht und Teilung aus dem Fensterbauer (Felder, Pfosten, Maßketten), dazu die Schritte des Türbauers
+const imFensterbau = (z: Zeile) => !istTuer(z) || bauerVon(z.werte.art) === 'aussen';
 export function ElementErgebnis(p: { zeile: Zeile }): JSX.Element {
-  return <Show when={istTuer(p.zeile)} fallback={<FensterErgebnis zeile={p.zeile} />}><TuerErgebnis zeile={p.zeile} /></Show>;
+  return <Show when={!imFensterbau(p.zeile)} fallback={<FensterErgebnis zeile={p.zeile} />}><TuerErgebnis zeile={p.zeile} /></Show>;
 }
 /** Werkzeuge bei den Maßen: Fensterbau bzw. Türbauer. */
 export function ElementBau(p: { zeile: Zeile }): JSX.Element {
-  return <Show when={istTuer(p.zeile)} fallback={<Fensterbau zeile={p.zeile} />}><Tuerbau zeile={p.zeile} /></Show>;
+  return <Show when={istTuer(p.zeile)} fallback={<Fensterbau zeile={p.zeile} />}><Show when={bauerVon(p.zeile.werte.art) === 'aussen'}><Fensterbau zeile={p.zeile} /></Show><Tuerbau zeile={p.zeile} /></Show>;
 }
 
 function TuerErgebnis(p: { zeile: Zeile }): JSX.Element {

@@ -80,7 +80,7 @@ export function ausfuehrung(w: Werte, dinTrennen = true): string {
   // der Aufbau (Fensterbau) zählt ohne seine Kennungen: gleich gebaute Fenster sind eine Position
   // Türen (Türbauer, 08.12.2026): kein Fensterbau; Zubehör (Türstopper, Obentürschließer …) sind eigene Positionen und zählen nicht zur Ausführung
   const tuer = !istFensterArt(w.art);
-  return (w.aufbau && !tuer ? `${aufbauSchluessel(aufbauVon(w))}|` : '') + JSON.stringify(Object.keys(w).filter((k) => !ORT.has(k) && (dinTrennen || k !== 'din') && w[k] !== null && w[k] !== '' && w[k] !== false).sort()
+  return ((w.aufbau && !tuer) || bauerVon(w.art) === 'aussen' ? `${aufbauSchluessel(aufbauVon(w))}|` : '') + JSON.stringify(Object.keys(w).filter((k) => !ORT.has(k) && (dinTrennen || k !== 'din') && w[k] !== null && w[k] !== '' && w[k] !== false).sort()
     .map((k) => [k, k === 'ausstattung' ? [...ausstattung(w)].filter((a) => !tuer || !ZUBEHOER_ALLE.has(a)).sort().join(',') : w[k]]).filter(([, v]) => v !== ''));
 }
 const zeileMerkmal = (k: string, titel: string, v: string) => `${titel}: ${k === 'din' ? ({ 'DIN L': 'L', 'DIN R': 'R' } as Record<string, string>)[v] ?? v : k === 'bruestung' ? mass(v) : k === 'brand' ? v.replace('-', '') : v}`;
@@ -103,7 +103,7 @@ function positionsText(liste: E[], gemeinsam: Werte, gruppe: string): string {
   z.push(zeileMerkmal('art', 'Typ', t(w, 'art')));
   if (t(w, 'b') || t(w, 'h')) z.push(`Maße (bxh): ${mass(w.b) || '?'}x${mass(w.h) || '?'}`);
   const tuer = !istFensterArt(w.art);
-  if (w.aufbau && !tuer) z.push(aufbauText(aufbauVon(w)), 'Ausführung nach Ansicht (von innen gesehen).');
+  if ((w.aufbau && !tuer) || bauerVon(w.art) === 'aussen') z.push(aufbauText(aufbauVon(w)), 'Ausführung nach Ansicht (von innen gesehen).');
   if (tuer) {   // Türbauer: Normmaß nach DIN 18101 aus dem Rohbaumaß (nur Innentüren, wenn die Öffnung zur Norm passt), dazu Kante, Lichtausschnitt, Seitenteil …
     const n = bauerVon(w.art) === 'innen' ? normmass(w.b, w.h, w.flg, tuerbauVon(w).kante) : null;
     if (n?.passt) z.push(normText(n, tuerbauVon(w).kante));
@@ -192,7 +192,7 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
         // die Ansicht steht in der Position (Entscheidung 06.12.2026) – sobald Breite und Höhe stehen
         // beide Fassungen (mit und ohne Maße): welche im LV steht, entscheidet die Position (Feld „skizze_mass“; Vorgabe mit Maßen –
         // Wunsch 09.12.2026). Fenster auch ohne Zeichnung im Fensterbauer: die Grundform aus Art, Flügeln und Maßen (aufbauVon)
-        ...(gruppe === 'Fenster' ? (inMm(w.b) && inMm(w.h) ? { skizze: alsSvg(aufbauVon(w), inMm(w.b), inMm(w.h), 220, false, `p${abdruck(k)}`), skizzeMass: alsSvg(aufbauVon(w), inMm(w.b), inMm(w.h), 280, true, `p${abdruck(k)}`), massVorgabe: true } : {})
+        ...(gruppe === 'Fenster' || bauerVon(w.art) === 'aussen' ? (inMm(w.b) && inMm(w.h) ? { skizze: alsSvg(aufbauVon(w), inMm(w.b), inMm(w.h), 220, false, `p${abdruck(k)}`), skizzeMass: alsSvg(aufbauVon(w), inMm(w.b), inMm(w.h), 280, true, `p${abdruck(k)}`), massVorgabe: true } : {})
           : inMm(w.b) && inMm(w.h) ? { skizze: tuerSvg(w, 200, false, `p${abdruck(k)}`), skizzeMass: tuerSvg(w, 200, true, `p${abdruck(k)}`), massVorgabe: true } : {}),   // Türen: Ansicht aus dem Türbauer, sobald die Maße stehen
       });
     }

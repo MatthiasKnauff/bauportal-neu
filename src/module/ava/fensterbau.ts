@@ -7,9 +7,11 @@ import { htmlText } from '../../kern/xml';
 import { jsonAus } from '../../kern/werttext';
 
 export type Art = 'fest' | 'dk_l' | 'dk_r' | 'd_l' | 'd_r' | 'k' | 'klapp' | 's_l' | 's_r' | 'hs_l' | 'hs_r' | 'tuer_l' | 'tuer_r';
-export type Typ = 'fenster' | 'schwelle' | 'tuer' | 'hst' | 'schiebe';
+export type Typ = 'fenster' | 'schwelle' | 'tuer' | 'hst' | 'schiebe' | 'haustuer';
 export type Form = 'rechteck' | 'schraeg' | 'rundbogen' | 'segment' | 'rund' | 'dreieck';
-export interface Blatt { id: string; art: Art; fuell?: 'paneel'; sprossen?: string /* „senkrecht x waagerecht“, z. B. 1x1 */ }
+/** Füllung: Glas (ohne Angabe; beim Türflügel der Haustür das Türblatt), Paneel, Briefkastenanlage (Haustür, mit bk Fächern) bzw. beim
+ *  Türflügel der Haustür „glas“ = Ganzglas. la: Lichtausschnitt im Türblatt, einwurf: Briefeinwurf im Türblatt (Haustür, 09.12.2026). */
+export interface Blatt { id: string; art: Art; fuell?: 'paneel' | 'brief' | 'glas'; sprossen?: string /* „senkrecht x waagerecht“, z. B. 1x1 */; la?: string; einwurf?: boolean; bk?: number }
 export interface Teilung { id: string; t: 'v' | 'h'; stulp?: boolean; teile: { g: number; k: Feld }[] }
 export type Feld = Blatt | Teilung;
 export interface Aufbau { typ: Typ; form: Form; fm?: number /* Höhe links (schräg) bzw. Stichhöhe (Segmentbogen) in mm */; feld: Feld }
@@ -17,11 +19,11 @@ export interface Aufbau { typ: Typ; form: Form; fm?: number /* Höhe links (schr
 export const ARTEN: Record<Art, string> = { fest: 'Festverglasung', dk_l: 'Dreh-Kipp, Band links', dk_r: 'Dreh-Kipp, Band rechts', d_l: 'Dreh, Band links', d_r: 'Dreh, Band rechts',
   k: 'Kipp', klapp: 'Klapp', s_l: 'Schiebe nach links', s_r: 'Schiebe nach rechts', hs_l: 'Hebe-Schiebe nach links', hs_r: 'Hebe-Schiebe nach rechts', tuer_l: 'Tür, Band links', tuer_r: 'Tür, Band rechts' };
 const KURZ: Record<Art, string> = { fest: 'F', dk_l: 'DK l', dk_r: 'DK r', d_l: 'D l', d_r: 'D r', k: 'K', klapp: 'Kl', s_l: 'S ←', s_r: 'S →', hs_l: 'HS ←', hs_r: 'HS →', tuer_l: 'Tür l', tuer_r: 'Tür r' };
-export const TYPEN: Record<Typ, string> = { fenster: 'Fenster / Fenstertür', schwelle: 'Fenstertür mit Schwelle', tuer: 'Tür', hst: 'Hebeschiebetür', schiebe: 'Schiebefenster' };
+export const TYPEN: Record<Typ, string> = { fenster: 'Fenster / Fenstertür', schwelle: 'Fenstertür mit Schwelle', tuer: 'Tür', hst: 'Hebeschiebetür', schiebe: 'Schiebefenster', haustuer: 'Haustür / Außentür' };
 export const FORMEN: Record<Form, string> = { rechteck: 'Rechteckig', schraeg: 'Schräg', rundbogen: 'Rundbogen', segment: 'Segmentbogen', rund: 'Rund', dreieck: 'Dreieck' };
 /** Welche Öffnungsarten ein Elementtyp kennt (die erste nach „fest“ ist die Vorgabe). */
 export const ARTEN_JE_TYP: Record<Typ, Art[]> = { fenster: ['fest', 'dk_l', 'dk_r', 'd_l', 'd_r', 'k', 'klapp'], schwelle: ['fest', 'dk_l', 'dk_r', 'd_l', 'd_r', 'k'],
-  tuer: ['fest', 'tuer_l', 'tuer_r', 'k'], hst: ['fest', 'hs_l', 'hs_r'], schiebe: ['fest', 's_l', 's_r'] };
+  tuer: ['fest', 'tuer_l', 'tuer_r', 'k'], hst: ['fest', 'hs_l', 'hs_r'], schiebe: ['fest', 's_l', 's_r'], haustuer: ['fest', 'tuer_l', 'tuer_r'] };
 export const SPROSSEN: [string, string][] = [['', 'keine'], ['0x1', '1 waagerecht'], ['1x0', '1 senkrecht'], ['1x1', 'Kreuz'], ['1x2', '2 × 3 Felder'], ['2x2', '3 × 3 Felder']];
 /** Profilmaße (mm) für die Ansicht – keine Statik, nur das Bild. */
 export const RAHMEN = 70, PFOSTEN = 80, FLUEGEL = 60, SPROSSE = 26, SCHWELLE = 25;
@@ -49,6 +51,22 @@ export const VORLAGEN: { k: string; titel: string; bau: (typ: Typ, h: number) =>
   { k: 'bock_m', titel: 'Bockfenster mitte', bau: (_t, h) => T('v', [[1, B('dk_r')], [1, T('h', [[450, B('k')], [Math.max(h - 450, 300), B('fest')]])], [1, B('dk_l')]]) },
 ];
 
+/** Haustür (Wunsch 09.12.2026: wie der Fensterbauer): Türflügel, Seitenteile und Oberlicht als Felder – Pfosten ziehen, Maße der Kette eintippen. */
+const ST = 420, OL = 400;
+export const HAUSTUER_VORLAGEN: typeof VORLAGEN = [
+  { k: 'ht', titel: 'Tür', bau: () => B('tuer_l') },
+  { k: 'ht_stl', titel: 'Seitenteil links', bau: () => T('v', [[ST, B('fest')], [1000, B('tuer_l')]]) },
+  { k: 'ht_str', titel: 'Seitenteil rechts', bau: () => T('v', [[1000, B('tuer_r')], [ST, B('fest')]]) },
+  { k: 'ht_st2', titel: 'Seitenteile beidseitig', bau: () => T('v', [[ST, B('fest')], [1000, B('tuer_l')], [ST, B('fest')]]) },
+  { k: 'ht_ol', titel: 'mit Oberlicht', bau: (_t, h) => T('h', [[OL, B('fest')], [Math.max(h - OL, 1800), B('tuer_l')]]) },
+  { k: 'ht_stol', titel: 'Seitenteil und Oberlicht', bau: (_t, h) => T('h', [[OL, B('fest')], [Math.max(h - OL, 1800), T('v', [[ST, B('fest')], [1000, B('tuer_l')]])]]) },
+  { k: 'ht_2', titel: 'zweiflügelig', bau: () => T('v', [[1, B('tuer_l')], [1, B('tuer_r')]], true) },
+];
+/** Die Teilungsvorlagen zum Elementtyp. */
+export const vorlagenFuer = (typ: Typ) => (typ === 'haustuer' ? HAUSTUER_VORLAGEN : VORLAGEN);
+/** Haustür, Nebeneingangs- oder Außentür (wie bauerVon in tuerbau.ts – dort wird von hier gelesen, nicht umgekehrt). */
+const istHaustuer = (art: unknown) => /^(außen|aussen|nebeneingang|haus|tor)/.test(String(art ?? '').trim().toLowerCase());
+
 /** Maß in m oder mm → mm (wie in der Türliste: bis 20 sind es Meter). */
 export const inMm = (v: unknown): number => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? (n > 20 ? n : n * 1000) : 0; };
 
@@ -58,7 +76,7 @@ export function typenZurArt(art: unknown): Typ[] {
   if (!a) return Object.keys(TYPEN) as Typ[];
   if (a.includes('fenstertür')) return ['fenster', 'schwelle', 'hst'];
   if (a.includes('fenster')) return ['fenster', 'schiebe'];
-  return ['tuer'];
+  return istHaustuer(art) ? ['haustuer'] : ['tuer'];
 }
 /** Elementtyp aus der Art der Türliste (Vorgabe, solange nichts gebaut ist). */
 export function typAusArt(art: unknown): Typ {
@@ -67,12 +85,12 @@ export function typAusArt(art: unknown): Typ {
   if (a.includes('schiebefenster')) return 'schiebe';
   if (a.includes('fenstertür')) return 'fenster';
   if (a.includes('fenster')) return 'fenster';
-  return 'tuer';
+  return istHaustuer(art) ? 'haustuer' : 'tuer';
 }
 /** Öffnungsart aus den Angaben der Liste (Anschlag DIN L/R) – für die Vorgabe eines neuen Aufbaus. */
 function artAus(w: Record<string, unknown>, typ: Typ): Art {
   const din = String(w.din ?? ''), r = din === 'DIN R';
-  if (typ === 'tuer') return r ? 'tuer_r' : 'tuer_l';
+  if (typ === 'tuer' || typ === 'haustuer') return r ? 'tuer_r' : 'tuer_l';
   if (typ === 'hst') return 'hs_r';
   if (typ === 'schiebe') return 's_r';
   return r ? 'dk_r' : 'dk_l';
@@ -82,9 +100,26 @@ function artAus(w: Record<string, unknown>, typ: Typ): Art {
 export function aufbauVon(w: Record<string, unknown>): Aufbau {
   const a = jsonAus<Aufbau | null>(w.aufbau, null); if (a && a.feld && a.typ && a.form) return a;
   const typ = typAusArt(w.art), art = artAus(w, typ), flg = String(w.flg ?? '');
+  if (typ === 'haustuer') return { typ, form: 'rechteck', feld: haustuerAusTuerbau(w, art) };
   const zwei = flg.startsWith('2-flg');
   const feld = zwei ? (typ === 'tuer' ? T('v', [[1, B('tuer_l')], [1, B('tuer_r')]], true) : T('v', [[1, B('d_l')], [1, B('dk_r')]], true)) : B(art);
   return { typ, form: 'rechteck', feld };
+}
+
+/** Haustür ohne gespeicherten Aufbau: aus dem bisherigen Türbauer (Seitenteil, Oberlicht, Maße, Füllung, Briefkasten, Lichtausschnitt). */
+function haustuerAusTuerbau(w: Record<string, unknown>, art: Art): Feld {
+  const x = jsonAus<Record<string, unknown> | null>(w.tuerbau, null) ?? {};
+  const zwei = String(w.flg ?? '').startsWith('2-flg');
+  const tuer = zwei ? T('v', [[1, B('tuer_l')], [1, B('tuer_r')]], true) : B(art, { ...(x.la ? { la: String(x.la) } : {}), ...(x.brief === 'schlitz' ? { einwurf: true } : {}) });
+  const st = Number(x.stB) || ST, seite = String(x.seitenteil ?? ''), rechtsBrief = String(w.din ?? '') !== 'DIN R';
+  const teil = (brief: boolean) => B('fest', brief ? { fuell: 'brief', bk: Math.max(1, Number(x.bk) || 1) } : x.stf === 'paneel' ? { fuell: 'paneel' } : {});
+  const mitBrief = x.brief === 'st';
+  let feld: Feld = tuer;
+  if (seite === 'links') feld = T('v', [[st, teil(mitBrief)], [1000, tuer]]);
+  else if (seite === 'rechts') feld = T('v', [[1000, tuer], [st, teil(mitBrief)]]);
+  else if (seite === 'beide') feld = T('v', [[st, teil(mitBrief && !rechtsBrief)], [1000, tuer], [st, teil(mitBrief && rechtsBrief)]]);
+  if (x.oberlicht) { const H = inMm(w.h) || 2300, ol = Number(x.olH) || OL; feld = T('h', [[ol, B('fest')], [Math.max(H - ol, 1800), feld]]); }
+  return feld;
 }
 
 export const blaetter = (k: Feld): Blatt[] => (istBlatt(k) ? [k] : k.teile.flatMap((x) => blaetter(x.k)));
@@ -95,11 +130,11 @@ export function finde(k: Feld, id: string, eltern: Teilung | null = null): { k: 
   return null;
 }
 /** Ohne Kennungen – zwei Elemente mit gleichem Aufbau sind gleich (eine LV-Position). */
-export const ohneIds = (k: Feld): unknown => (istBlatt(k) ? [k.art, k.fuell ?? '', k.sprossen ?? ''] : [k.t, !!k.stulp, k.teile.map((x) => [Math.round(x.g), ohneIds(x.k)])]);
+export const ohneIds = (k: Feld): unknown => (istBlatt(k) ? [k.art, k.fuell ?? '', k.sprossen ?? '', k.la ?? '', k.einwurf ? 1 : 0, k.bk ?? 0] : [k.t, !!k.stulp, k.teile.map((x) => [Math.round(x.g), ohneIds(x.k)])]);
 export const aufbauSchluessel = (a: Aufbau) => JSON.stringify([a.typ, a.form, a.fm ?? 0, ohneIds(a.feld)]);
 
 /** Kurz für die Liste: „K / (Stulp: D l | DK r)“, P = Paneel, # = Sprossen. */
-export const teilungText = (k: Feld): string => (istBlatt(k) ? KURZ[k.art] + (k.fuell === 'paneel' ? ' P' : k.sprossen ? ' #' : '')
+export const teilungText = (k: Feld): string => (istBlatt(k) ? KURZ[k.art] + (k.fuell === 'paneel' ? ' P' : k.fuell === 'brief' ? ' BK' : k.sprossen ? ' #' : '')
   : (k.t === 'v' && k.stulp ? 'Stulp: ' : '') + k.teile.map((x) => (istBlatt(x.k) ? teilungText(x.k) : `(${teilungText(x.k)})`)).join(k.t === 'v' ? ' | ' : ' / '));
 /** Für den LV-Text: Elementtyp, Form, je Feld die Öffnung. */
 export function aufbauText(a: Aufbau): string {
@@ -109,7 +144,13 @@ export function aufbauText(a: Aufbau): string {
   if (!istBlatt(a.feld) && hatStulp(a.feld)) z.push('mit Stulp (ohne Mittelpfosten)');
   return z.join('\n');
 }
-const zusatz = (x: Blatt) => (x.fuell === 'paneel' ? ' mit Paneel' : x.sprossen ? ' mit Wiener Sprosse' : '');
+export const LA_TITEL: Record<string, string> = { schmal: 'schmaler Lichtausschnitt, senkrecht', mitte: 'schmaler Lichtausschnitt, mittig', din: 'DIN-Lichtausschnitt', gross: 'großflächiger Lichtausschnitt', quer3: '3 Querfelder verglast', bullauge: 'Bullauge' };
+const istTuerArt = (a: Art) => a === 'tuer_l' || a === 'tuer_r';
+const zusatz = (x: Blatt) => {
+  if (istTuerArt(x.art) && (x.fuell === 'glas' || x.la || x.einwurf)) return [x.fuell === 'glas' ? ' als Ganzglasflügel' : x.la ? `, Türblatt mit ${LA_TITEL[x.la] ?? x.la}` : '', x.einwurf ? ', Briefeinwurf im Türblatt (DIN EN 13724)' : ''].join('');
+  if (x.fuell === 'brief') { const n = Math.max(1, x.bk ?? 1); return ` als Briefkastenanlage (Durchwurf, ${n} ${n === 1 ? 'Brieffach' : 'Brieffächer'}, DIN EN 13724)`; }
+  return x.fuell === 'paneel' ? ' mit Paneel' : x.sprossen ? ' mit Wiener Sprosse' : '';
+};
 const nurFluegel = (k: Feld): boolean => (istBlatt(k) ? k.art !== 'fest' : k.teile.every((x) => nurFluegel(x.k)));
 /** Breite des Pfostens/Riegels nach dem i-ten Teil: 0 beim Stulp, schmaler zwischen zwei Flügeln, sonst voll. Die eine Stelle dafür. */
 export const stegNach = (k: Teilung, i: number): number => (k.stulp ? 0 : nurFluegel(k.teile[i]!.k) && nurFluegel(k.teile[i + 1]!.k) ? PFOSTEN_FLUEGEL : PFOSTEN);
@@ -207,7 +248,7 @@ export function zeichne(a: Aufbau, bMm: number, hMm: number, platzB: number, pla
   z.rahmen.push({ d: pfad(aussen), fill: '#ffffff', sw }, { d: pfad(innen), fill: '#ffffff', sw });
   z.innen = pfad(innen);
   if (a.form === 'rechteck') for (const [x, y, dx, dy] of [[0, 0, 1, 1], [b, 0, -1, 1], [0, h, 1, -1], [b, h, -1, -1]] as const) z.linien.push({ x1: P(x), y1: P(y), x2: P(x + dx * RAHMEN), y2: P(y + dy * RAHMEN), sw });
-  const schwelle = a.typ === 'schwelle' || a.typ === 'hst';
+  const schwelle = a.typ === 'schwelle' || a.typ === 'hst' || a.typ === 'haustuer';
   if (schwelle) flaeche(imRechteck(innen, RAHMEN, h - RAHMEN - SCHWELLE, b - 2 * RAHMEN, SCHWELLE), '#c9c9c2', 0.5);
   let glasPx: Pt[] = [];   // Glas des Feldes, das gerade gezeichnet wird (Bildpunkte): Öffnungszeichen, Paneel-Linien und Griffe enden an ihm
   const strich = (x1: number, y1: number, x2: number, y2: number, farbe = '#3a8a3a', breite = mitMass ? 1.2 : 0.8) => {
@@ -241,13 +282,29 @@ export function zeichne(a: Aufbau, bMm: number, hMm: number, platzB: number, pla
   let nr = 0;
   const blatt = (k: Blatt, x: number, y: number, w: number, hh: number) => {
     nr += 1;
-    const paneel = k.fuell === 'paneel', fuell = paneel ? '#e9e3d6' : '#dff1f8', gi = k.art === 'fest' ? 0 : FLUEGEL;
+    // Haustür: der Türflügel ist ein Türblatt (deckend), außer „glas“; die Briefkastenanlage grau mit Fächern
+    const tuerblatt = a.typ === 'haustuer' && istTuerArt(k.art) && k.fuell !== 'glas', brief = k.fuell === 'brief';
+    const paneel = k.fuell === 'paneel' || tuerblatt, fuell = brief ? '#c8ccd0' : tuerblatt ? '#ecebe6' : paneel ? '#e9e3d6' : '#dff1f8', gi = k.art === 'fest' ? 0 : FLUEGEL;
     const feld = imRechteck(innen, x, y, w, hh), glas = nachInnen(feld, gi);
     if (k.art === 'fest') flaeche(feld, fuell, sw); else { flaeche(feld, '#ffffff', sw); flaeche(glas, fuell, sw); }
     // Zeichen, Sprossen und Paneel-Linien im Kasten um das Glas – an der Form des Glases beschnitten
     const { x: gx, y: gy, w: gw, h: gh } = glas.length >= 3 ? kasten(glas) : { x: x + gi, y: y + gi, w: w - 2 * gi, h: hh - 2 * gi };
     glasPx = glas.map((q) => [P(q[0]), P(q[1])] as Pt);
-    if (paneel) for (let j = 1; j < 4; j += 1) strich(P(gx), P(gy) + L(gh) * j / 4, P(gx) + L(gw), P(gy) + L(gh) * j / 4, '#a89f8a', 0.5);
+    if (brief) { const n = Math.max(1, k.bk ?? 1), hoch = Math.min(gh * 0.8, n * 130), y0 = gy + (gh - hoch) / 2;
+      for (let j = 0; j < n; j += 1) flaeche(imRechteck(glas, gx + gw * 0.15, y0 + hoch * j / n + hoch / n * 0.35, gw * 0.7, Math.min(34, hoch / n * 0.3)), '#555', 0.4); }
+    else if (tuerblatt) {
+      const glasR = (x: number, y: number, w: number, hh: number) => flaeche(imRechteck(glas, x, y, w, hh), '#dff1f8', 0.6);
+      const schloss = k.art === 'tuer_l' ? gx + gw * 0.68 : gx + gw * 0.14;
+      if (k.la === 'schmal') glasR(schloss, gy + gh * 0.12, gw * 0.18, gh * 0.62);
+      if (k.la === 'mitte') glasR(gx + gw * 0.41, gy + gh * 0.12, gw * 0.18, gh * 0.62);
+      if (k.la === 'din') glasR(gx + gw * 0.2, gy + gh * 0.1, gw * 0.6, gh * 0.34);
+      if (k.la === 'gross') glasR(gx + gw * 0.16, gy + gh * 0.08, gw * 0.68, gh * 0.78);
+      if (k.la === 'quer3') for (let j = 0; j < 3; j += 1) glasR(gx + gw * 0.2, gy + gh * (0.12 + j * 0.2), gw * 0.6, gh * 0.14);
+      if (k.la === 'bullauge') { const r = Math.min(gw * 0.24, 220), cx = gx + gw / 2, cy = gy + gh * 0.3;
+        flaeche(Array.from({ length: 32 }, (_x, j) => [cx + r * Math.cos(j * Math.PI / 16), cy + r * Math.sin(j * Math.PI / 16)] as Pt), '#dff1f8', 0.6); }
+      if (k.einwurf) flaeche(imRechteck(glas, gx + gw / 2 - 130, gy + gh - 1000, 260, 40), '#555', 0.4);
+    }
+    else if (paneel) for (let j = 1; j < 4; j += 1) strich(P(gx), P(gy) + L(gh) * j / 4, P(gx) + L(gw), P(gy) + L(gh) * j / 4, '#a89f8a', 0.5);
     else if (k.sprossen) {
       const [sx, sy] = k.sprossen.split('x').map(Number) as [number, number];
       for (let j = 1; j <= sx; j += 1) flaeche(imRechteck(glas, gx + gw * j / (sx + 1) - SPROSSE / 2, gy, SPROSSE, gh), '#ffffff', 0.6);

@@ -1349,19 +1349,18 @@ test('Fensterbau: Formen – Flügel und Glas folgen dem Umriss; Pfosten zwische
   }
 });
 
-test('Türbauer: Haustür – Maße von Seitenteil und Oberlicht, Briefkastenanlage, Klingel, Wärmeschutz', async () => {
+test('Türbauer: Haustür – Seitenteil, Oberlicht und Briefkastenanlage im Fensterbauer, Klingel, Wärmeschutz', async () => {
   const tb = await import('../src/module/ava/tuerbau');
-  const w: Werte = { art: 'Haustür', b: 2100, h: 2500, din: 'DIN L' };
-  const schritt = tb.SCHRITTE.aussen.find((s) => s.k === 'eingang')!, brief = schritt.felder.find((f) => f.feld === 'brief')!;
-  const mit = { ...w, ...tb.wahlSetzen(w, brief, 'st') };
-  assert.equal(tb.tuerbauVon(mit).seitenteil, 'rechts', 'Briefkastenanlage im Seitenteil legt das Seitenteil an der Schlossseite an');
-  const gross = { ...mit, ...tb.massSetzen(mit, 'stB', 800) }, sechs = { ...gross, ...tb.massSetzen(gross, 'bk', 6) };
-  assert.equal(tb.seitenteilBreite(tb.tuerbauVon(sechs), 2100), 800);
-  const z = tb.tuerbauZeilen(sechs).join('\n');
-  assert.match(z, /Seitenteil: rechts, verglast, Breite 800 mm/); assert.match(z, /6 Brieffächern nach DIN EN 13724/); assert.match(z, /DIN EN 14351-1/);
-  assert.match(tb.tuerSvg(sechs, 300, true), />800</, 'Maßkette nennt das Seitenteil');
-  const ohne = { ...sechs, ...tb.wahlSetzen(sechs, tb.SCHRITTE.aussen.find((s) => s.k === 'element')!.felder.find((f) => f.feld === 'seitenteil')!, '') };
-  assert.deepEqual(tb.tuerbauVon(ohne), {}, 'Seitenteil weg: Maß, Füllung und Briefkastenanlage gehen mit');
+  const t = await import('../src/module/ava/tueren');
+  const fb = await import('../src/module/ava/fensterbau');
+  // bisher im Türbauer gewählt (Seitenteil 800 mit Briefkastenanlage für 6, Klingeltableau) – jetzt als Felder im Aufbau (09.12.2026)
+  const w: Werte = { nr: 'T1', art: 'Haustür', b: 2100, h: 2500, din: 'DIN L', tuerbau: JSON.stringify({ seitenteil: 'rechts', stB: 800, brief: 'st', bk: 6, klingel: 'tableau', ud: '1,3' }) };
+  const a = fb.aufbauVon(w);
+  assert.equal(a.typ, 'haustuer'); assert.equal(fb.teilungText(a.feld), 'Tür l | F BK');
+  const text = t.tuerenInsLv([{ id: 'a', werte: w }], 'L#tuer', { lang: true }).find((x) => x.art === 'normal')!.langtext;
+  assert.match(text, /Briefkastenanlage \(Durchwurf, 6 Brieffächer, DIN EN 13724\)/); assert.match(text, /Klingeltableau mit 6 Tastern/); assert.match(text, /DIN EN 14351-1/); assert.match(text, /Ud ≤ 1,3/);
+  assert.ok(!/Seitenteil: rechts/.test(text), 'das Seitenteil steht im Aufbau, nicht noch einmal als Zeile');
+  assert.ok(!tb.SCHRITTE.aussen.some((s) => s.k === 'element'), 'Element und Anschlag: im Fensterbauer');
   assert.equal(tb.oberlichtHoehe({ oberlicht: true, olH: 300 }, 2500), 300); assert.equal(tb.oberlichtHoehe({ oberlicht: true }, 2500), 400);
   assert.ok(!tb.tuerbauZeilen({ art: 'Innentür' }).some((x) => /14351/.test(x)), 'Innentür: kein Außentür-Satz');
 });
@@ -1379,7 +1378,7 @@ test('LV-Ausdruck: Ansichten der Fenster und Türen – wie an der Position, all
 test('Fenster- & Türliste: Rückfluss aus dem LV-Text – geänderte Merkmalszeilen ändern das Element, freier Text nicht', async () => {
   const t = await import('../src/module/ava/tueren');
   const tb = await import('../src/module/ava/tuerbau');
-  const w: Werte = { nr: 'T01', art: 'Haustür', b: 2100, h: 2500, din: 'DIN L', rc: 'RC2', zarge: 'Alu-Rahmen', tuerbau: JSON.stringify({ seitenteil: 'rechts', stB: 800, oberlicht: true }) };
+  const w: Werte = { nr: 'T01', art: 'Innentür', b: 2100, h: 2500, din: 'DIN L', rc: 'RC2', zarge: 'Holz-Umfassungszarge', tuerbau: JSON.stringify({ seitenteil: 'rechts', stB: 800, oberlicht: true }) };
   const alt = t.tuerenInsLv([{ id: 'a', werte: w }], 'L#tuer', { lang: true }).find((x) => x.art === 'normal')!.langtext;
   assert.match(alt, /Einbruchhemmung: RC2/); assert.match(alt, /Seitenteil: rechts, verglast, Breite 800 mm/);
   assert.equal(t.textRueckfluss(alt, alt, w), null, 'unverändert: nichts');
@@ -4049,7 +4048,7 @@ test('Türbauer: Normmaß nach DIN 18101 aus dem Rohbaumaß, zwei Bauer, Zubehö
   assert.ok(innen.skizzeMass?.startsWith('<svg') && innen.skizzeMass.includes('DIN L') && innen.massVorgabe === true && innen.skizze?.startsWith('<svg') && !innen.skizze.includes('DIN L'), 'Ansicht der Tür in der Position: mit Maßen (Vorgabe) und ohne');
   assert.match(plan.find((z) => z.kurztext === 'Türstopper')!.langtext, /Einbauposition: T01, T02$/);
   const haus = plan.find((z) => z.kurztext.startsWith('Haustür'))!;
-  assert.ok(/Seitenteil: rechts, verglast/.test(haus.langtext) && !/DIN 18101/.test(haus.langtext), 'Außentür: kein Normmaß nach DIN 18101');
+  assert.ok(/Feld 2 Festverglasung/.test(haus.langtext) && !/DIN 18101/.test(haus.langtext), 'Außentür: Seitenteil als Feld des Aufbaus, kein Normmaß nach DIN 18101 – ' + haus.langtext);
   // Ansicht: zweiflügelig zeichnet zwei Blätter, Schiebetür ohne Bänder
   const blaetter = (svg: string) => (svg.match(/stroke-width="1.1"/g) ?? []).length;
   assert.equal(blaetter(b.tuerSvg({ art: 'Innentür', b: 885, h: 2130 })), 1);

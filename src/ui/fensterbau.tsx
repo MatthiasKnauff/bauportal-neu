@@ -3,7 +3,7 @@
 // Teilung aufheben, Stulp, Feldmaß; Pfosten und Kämpfer mit der Maus ziehen. Gespeichert wird der Aufbau als ein Befehl (Rückgängig).
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { ARTEN, ARTEN_JE_TYP, FORMEN, SPROSSEN, TYPEN, VORLAGEN, aufbauVon, aufheben, blattAendern, blaetter, feldMass, finde, inMm, istBlatt, ohneIds, stulpMoeglich,
+import { ARTEN, ARTEN_JE_TYP, FORMEN, LA_TITEL, SPROSSEN, TYPEN, aufbauVon, vorlagenFuer, aufheben, blattAendern, blaetter, feldMass, finde, inMm, istBlatt, ohneIds, stulpMoeglich,
   stulpUm, teilen, typSetzen, typenZurArt, zeichne, type Art, type Aufbau, type Form, type Massziel, type Typ, type Zeichnung } from '../module/ava/fensterbau';
 import { ausfuehren } from './unterbau/abgleich';
 import { ElementZubehoer } from './fensterzubehoer';
@@ -80,8 +80,10 @@ function fensterLogik(p: { zeile: Zeile }) {
   const fsel = () => { const L = blaetter(a().feld); return L.find((x) => x.id === sel())?.id ?? L[0]!.id; };
   const fund = () => finde(a().feld, fsel());
   const blatt = () => { const k = fund()?.k; return k && istBlatt(k) ? k : null; };
-  const speichern = (n: Aufbau, titel: string) => ausfuehren({ objekt: 'tuer', art: 'aendern', objektId: p.zeile.id, werte: { aufbau: JSON.stringify(n) } }, `${String(p.zeile.werte.nr || 'Element')}: ${titel}`);
-  const vorlageAn = (v: (typeof VORLAGEN)[number]) => JSON.stringify(ohneIds(v.bau(a().typ, h()))) === JSON.stringify(ohneIds(a().feld));
+  // Haustür: der Anschlag der Liste (DIN L/R) folgt dem ersten Türflügel – eine Stelle, an der er gewählt wird
+  const din = (n: Aufbau): Record<string, string> => { if (n.typ !== 'haustuer') return {}; const t = blaetter(n.feld).find((x) => x.art === 'tuer_l' || x.art === 'tuer_r'); return t ? { din: t.art === 'tuer_r' ? 'DIN R' : 'DIN L' } : {}; };
+  const speichern = (n: Aufbau, titel: string) => ausfuehren({ objekt: 'tuer', art: 'aendern', objektId: p.zeile.id, werte: { aufbau: JSON.stringify(n), ...din(n) } }, `${String(p.zeile.werte.nr || 'Element')}: ${titel}`);
+  const vorlageAn = (v: ReturnType<typeof vorlagenFuer>[number]) => JSON.stringify(ohneIds(v.bau(a().typ, h()))) === JSON.stringify(ohneIds(a().feld));
   // Feldmaß: Breite (senkrecht geteilt) bzw. Höhe (waagerecht) des gewählten Felds in seiner Teilung
   const mass = () => {
     const e = fund()?.eltern; if (!e) return null;
@@ -146,7 +148,7 @@ export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
       </Show>
       <div class="fb-zeile"><span class="fb-titel">Teilung</span>
         <div class="fb-vorlagen">
-          <For each={VORLAGEN}>{(v) => { const bild = zeichne({ typ: a().typ, form: 'rechteck', feld: v.bau(a().typ, 1400) }, 1200, 1400, 40, 40);
+          <For each={vorlagenFuer(a().typ)}>{(v) => { const bild = zeichne({ typ: a().typ, form: 'rechteck', feld: v.bau(a().typ, 1400) }, 1200, 1400, 40, 40);
             return <button type="button" class="fb-vorlage" classList={{ aktiv: vorlageAn(v) }} title={v.titel} aria-label={`Teilung ${v.titel}`} disabled={!darfIch()}
               onClick={() => { setSel(null); speichern({ ...a(), feld: v.bau(a().typ, h()) }, `Teilung ${v.titel}`); }}>
               <FensterAnsicht z={bild} kennung={`v${v.k}`} hoehe={40} titel={v.titel} /><span>{v.titel}</span></button>; }}</For>
@@ -156,8 +158,22 @@ export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
         <div class="fb-feldkarte">
           <b>Feld {z().felder.find((f) => f.id === fsel())?.nr ?? 1}</b>
           <Wahl titel="Öffnungsart" werte={ARTEN_JE_TYP[a().typ].map((x) => [x, ARTEN[x]] as [Art, string])} wert={k().art} gesperrt={!darfIch()} onWert={(w) => speichern(blattAendern(a(), k().id, { art: w }), 'Öffnungsart')} />
-          <Wahl titel="Füllung" werte={[['glas', 'Glas'], ['paneel', 'Paneel']]} wert={k().fuell ?? 'glas'} gesperrt={!darfIch()} onWert={(w) => speichern(blattAendern(a(), k().id, { fuell: w === 'paneel' ? 'paneel' : undefined }), 'Füllung')} />
-          <Show when={k().fuell !== 'paneel'}>
+          {/* Haustür (09.12.2026): nur die Wahl, die zum Feld passt – Türflügel: Türblatt mit Lichtausschnitt und Briefeinwurf oder Ganzglas;
+              festes Feld: Glas, Paneel oder Briefkastenanlage mit Fächern. Fenster wie bisher: Glas oder Paneel, dazu Sprossen. */}
+          <Show when={a().typ === 'haustuer' && (k().art === 'tuer_l' || k().art === 'tuer_r')} fallback={
+            <Wahl titel="Füllung" werte={a().typ === 'haustuer' ? [['glas', 'Glas'], ['paneel', 'Paneel'], ['brief', 'Briefkastenanlage']] : [['glas', 'Glas'], ['paneel', 'Paneel']]} wert={k().fuell ?? 'glas'} gesperrt={!darfIch()}
+              onWert={(w) => speichern(blattAendern(a(), k().id, { fuell: w === 'paneel' || w === 'brief' ? w : undefined, bk: w === 'brief' ? k().bk ?? 1 : undefined }), 'Füllung')} />}>
+            <Wahl titel="Türblatt" werte={[['', 'Türblatt'], ['glas', 'Ganzglas']]} wert={k().fuell === 'glas' ? 'glas' : ''} gesperrt={!darfIch()} onWert={(w) => speichern(blattAendern(a(), k().id, { fuell: w === 'glas' ? 'glas' : undefined }), 'Türblatt')} />
+            <Show when={k().fuell !== 'glas'}>
+              <Wahl titel="Lichtausschnitt" werte={[['', 'ohne'], ...Object.entries(LA_TITEL)] as [string, string][]} wert={k().la ?? ''} gesperrt={!darfIch()} onWert={(w) => speichern(blattAendern(a(), k().id, { la: w || undefined }), 'Lichtausschnitt')} />
+              <Wahl titel="Briefeinwurf im Türblatt" werte={[['', 'ohne'], ['ja', 'mit Briefeinwurf']]} wert={k().einwurf ? 'ja' : ''} gesperrt={!darfIch()} onWert={(w) => speichern(blattAendern(a(), k().id, { einwurf: w === 'ja' || undefined }), 'Briefeinwurf')} />
+            </Show>
+          </Show>
+          <Show when={k().fuell === 'brief'}>
+            <label class="fb-zeile"><span class="fb-titel">Anzahl Brieffächer</span><input type="number" min="1" step="1" class="fb-zahl" value={k().bk ?? 1} disabled={!darfIch()}
+              onChange={(e) => { const v = Math.max(1, Math.round(Number(e.currentTarget.value) || 1)); speichern(blattAendern(a(), k().id, { bk: v }), 'Brieffächer'); }} /></label>
+          </Show>
+          <Show when={a().typ !== 'haustuer' && k().fuell !== 'paneel'}>
             <Wahl titel="Sprossen" werte={SPROSSEN as [string, string][]} wert={k().sprossen ?? ''} gesperrt={!darfIch()} onWert={(w) => speichern(blattAendern(a(), k().id, { sprossen: w || undefined }), 'Sprossen')} />
           </Show>
           <Show when={darfIch()}>

@@ -7,7 +7,7 @@
 // Zubehör (Obentürschließer, Türstopper …) wird im LV zu eigenen Positionen. Reine Rechnung: Browser, Server und Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { htmlText } from '../../kern/xml';
-import { inMm } from './fensterbau';
+import { aufbauVon, blaetter, inMm } from './fensterbau';
 import { jsonAus } from '../../kern/werttext';
 
 export type Bauer = 'innen' | 'aussen';
@@ -87,8 +87,6 @@ export const LICHTAUSSCHNITTE: Wahl[] = [{ wert: '', titel: 'ohne' }, { wert: 's
 export const MODELLE: Wahl[] = [{ wert: '', titel: 'glatt' }, { wert: 'lisenen', titel: 'Lisenen (waagerechte Nuten)' }, { wert: 'kassette', titel: 'Kassetten' }, { wert: 'rahmen', titel: 'Rahmentür mit Füllung' }];
 const KANTE: Wahl[] = [{ wert: 'gefaelzt', titel: 'gefälzt' }, { wert: 'stumpf', titel: 'stumpf einschlagend' }];
 const MASSE_ST: NonNullable<Schritt['masse']> = [{ feld: 'stB', titel: 'Breite Seitenteil (mm)', wenn: 'seitenteil' }, { feld: 'olH', titel: 'Höhe Oberlicht (mm)', wenn: 'oberlicht' }];
-const STF: Wahl[] = [{ wert: '', titel: 'verglast' }, { wert: 'paneel', titel: 'geschlossen (Paneel)' }];
-const BRIEF: Wahl[] = [{ wert: '', titel: 'ohne' }, { wert: 'schlitz', titel: 'Briefeinwurf im Türblatt' }, { wert: 'st', titel: 'Briefkastenanlage im Seitenteil', hilfe: 'Durchwurf: Einwurf außen, Entnahme innen' }];
 const KLINGEL: Wahl[] = [{ wert: '', titel: 'bauseits' }, { wert: 'taster', titel: 'Klingeltaster' }, { wert: 'tableau', titel: 'Klingeltableau' }, { wert: 'sprech', titel: 'mit Sprechanlage' }, { wert: 'video', titel: 'mit Videosprechanlage' }];
 const HNR: Wahl[] = [{ wert: '', titel: 'ohne' }, { wert: 'ja', titel: 'Hausnummer' }, { wert: 'licht', titel: 'Hausnummer beleuchtet' }];
 const UD: Wahl[] = [{ wert: '1,8', titel: 'Ud ≤ 1,8 (GEG)' }, { wert: '1,3', titel: 'Ud ≤ 1,3 (Förderung)' }, { wert: '1,0', titel: 'Ud ≤ 1,0' }, { wert: '0,8', titel: 'Ud ≤ 0,8 (Passivhaus)' }];
@@ -124,15 +122,13 @@ export const SCHRITTE: Record<Bauer, Schritt[]> = {
   ],
   aussen: [
     { k: 'art', titel: 'Türart', felder: [{ feld: 'art', titel: 'Art', wahl: w('Haustür', 'Nebeneingangstür', 'Außentür') }] },
-    { k: 'element', titel: 'Element und Anschlag', felder: [{ feld: 'flg', titel: 'Flügel', wahl: w('1-flg.', '2-flg.', '2-flg. ungleich') }, { feld: 'din', titel: 'Öffnungsrichtung', wahl: [{ wert: 'DIN L', titel: 'DIN links' }, { wert: 'DIN R', titel: 'DIN rechts' }] },
-      { feld: 'seitenteil', titel: 'Seitenteil', bau: true, wahl: SEITENTEIL }, { feld: 'stf', titel: 'Seitenteil-Füllung', bau: true, wahl: STF }, { feld: 'oberlicht', titel: 'Oberlicht', bau: true, wahl: [{ wert: '', titel: 'ohne' }, { wert: 'ja', titel: 'mit Oberlicht' }] }], masse: MASSE_ST },
+    // Element und Anschlag, Seitenteil, Oberlicht, Lichtausschnitt und Briefkasten: im Fensterbauer (Wunsch 09.12.2026) – Felder der Ansicht
     { k: 'rahmen', titel: 'Rahmen und Türblatt', felder: [{ feld: 'zarge', titel: 'Rahmen', wahl: w('Alu-Rahmen', 'Kunststoff-Rahmen', 'Holz-Rahmen', 'Holz-Alu-Rahmen', 'Stahl-Rahmen thermisch getrennt') },
       { feld: 'blatt', titel: 'Türblatt', wahl: w('Alu-Rahmen mit Füllung', 'flügelüberdeckende Füllung', 'Holz massiv', 'Stahl doppelwandig', 'Ganzglas ESG') }, { feld: 'modell', titel: 'Modell', bau: true, wahl: MODELLE },
       { feld: 'oberfl', titel: 'Oberfläche', wahl: w('pulverbeschichtet', 'Lack RAL nach Wahl', 'Lack weiß', 'Furnier', 'Dekorfolie') }] },
-    { k: 'licht', titel: 'Verglasung', felder: [{ feld: 'la', titel: 'Lichtausschnitt', bau: true, wahl: LICHTAUSSCHNITTE }, { feld: 'glas', titel: 'Glas', wahl: w('Wärmeschutzglas 3-fach', 'Wärmeschutzglas 3-fach, VSG', 'Satinato', 'Ornamentglas') }] },
+    { k: 'licht', titel: 'Verglasung', felder: [{ feld: 'glas', titel: 'Glas', wahl: w('Wärmeschutzglas 3-fach', 'Wärmeschutzglas 3-fach, VSG', 'Satinato', 'Ornamentglas') }] },
     { k: 'beschlag', titel: 'Beschlag', felder: [{ feld: 'beschlag', titel: 'Garnitur', wahl: w('Stoßgriff außen / Drücker innen', 'Knauf außen / Drücker innen', 'Drücker/Drücker Edelstahl') }, { feld: 'schloss', titel: 'Schloss', wahl: w('PZ Mehrfachverriegelung', 'PZ', 'Motorschloss', 'Panik') }] },
-    { k: 'eingang', titel: 'Briefkasten, Klingel, Hausnummer', felder: [{ feld: 'brief', titel: 'Briefkasten', bau: true, wahl: BRIEF }, { feld: 'klingel', titel: 'Klingel', bau: true, wahl: KLINGEL }, { feld: 'hnr', titel: 'Hausnummer', bau: true, wahl: HNR }],
-      masse: [{ feld: 'bk', titel: 'Anzahl Brieffächer', wenn: 'brief', nur: 'st' }] },
+    { k: 'eingang', titel: 'Klingel und Hausnummer', felder: [{ feld: 'klingel', titel: 'Klingel', bau: true, wahl: KLINGEL }, { feld: 'hnr', titel: 'Hausnummer', bau: true, wahl: HNR }] },
     { k: 'anf', titel: 'Anforderungen', felder: [{ feld: 'ud', titel: 'Wärmeschutz', bau: true, wahl: UD }, { feld: 'rc', titel: 'Einbruchhemmung', wahl: w('RC2', 'RC3', 'RC4') }, { feld: 'klima', titel: 'Klimaklasse', wahl: w('II', 'III') }, { feld: 'schall', titel: 'Schallschutz', wahl: w('32 dB', '37 dB', '42 dB') }], haken: ['bf', 'schwelle', 'panik', 'notaus'] },
     { k: 'zub', titel: 'Zubehör', felder: [], haken: ZUBEHOER.aussen },
   ],
@@ -167,16 +163,18 @@ export function massSetzen(werte: Werte, feld: 'stB' | 'olH' | 'bk', wert: numbe
 }
 /** Zeilen des Türbaus für den LV-Text (was nicht schon in den Feldern steht). */
 export function tuerbauZeilen(werte: Werte): string[] {
-  const x = tuerbauVon(werte), z: string[] = [];
+  const x = tuerbauVon(werte), z: string[] = [], aussen = bauerVon(werte.art) === 'aussen';
   const titel = (liste: Wahl[], v: string) => liste.find((o) => o.wert === v)?.titel ?? v;
   if (x.kante === 'stumpf') z.push('Kante: stumpf einschlagend');
   if (x.modell) z.push(`Modell: ${titel(MODELLE, x.modell)}`);
-  if (x.la) z.push(`Lichtausschnitt: ${titel(LICHTAUSSCHNITTE, x.la)}`);
-  const B = inMm(werte.b), H = inMm(werte.h), fach = Math.max(1, x.bk ?? 1);
-  if (x.seitenteil) z.push(`Seitenteil: ${titel(SEITENTEIL, x.seitenteil)}, ${x.stf === 'paneel' ? 'geschlossen mit wärmegedämmtem Paneel' : 'verglast'}${B ? `, Breite ${x.seitenteil === 'beide' ? 'je ' : ''}${Math.round(seitenteilBreite(x, B))} mm` : ''}`);
-  if (x.oberlicht) z.push(`Oberlicht: verglast${H ? `, Höhe ${Math.round(oberlichtHoehe(x, H))} mm` : ''}`);
-  if (x.brief === 'schlitz') z.push('Briefeinwurf im Türblatt: Einwurfklappe außen, Innenklappe, wärmegedämmt, Einwurf nach DIN EN 13724');
-  if (x.brief === 'st') z.push(`Briefkastenanlage im Seitenteil: Durchwurfanlage mit ${fach} ${fach === 1 ? 'Brieffach' : 'Brieffächern'} nach DIN EN 13724 (Einwurf mind. 230 mm breit, für C4), Einwurf außen, Entnahme innen, thermisch getrennt und wärmegedämmt, Namensschilder, Entnahmetüren mit Zylinderschloss; Mitte der Einwürfe zwischen 700 und 1700 mm über dem Boden`);
+  if (x.la && !aussen) z.push(`Lichtausschnitt: ${titel(LICHTAUSSCHNITTE, x.la)}`);
+  // Haustür: Seitenteil, Oberlicht, Lichtausschnitt und Briefkasten stehen im Aufbau (Fensterbauer, aufbauText) – die Klingel zählt dessen Brieffächer
+  const briefe = aussen ? blaetter(aufbauVon(werte).feld).filter((k) => k.fuell === 'brief').reduce((n, k) => n + Math.max(1, k.bk ?? 1), 0) : 0;
+  const B = inMm(werte.b), H = inMm(werte.h), fach = Math.max(1, briefe || (x.bk ?? 1));
+  if (x.seitenteil && !aussen) z.push(`Seitenteil: ${titel(SEITENTEIL, x.seitenteil)}, ${x.stf === 'paneel' ? 'geschlossen mit wärmegedämmtem Paneel' : 'verglast'}${B ? `, Breite ${x.seitenteil === 'beide' ? 'je ' : ''}${Math.round(seitenteilBreite(x, B))} mm` : ''}`);
+  if (x.oberlicht && !aussen) z.push(`Oberlicht: verglast${H ? `, Höhe ${Math.round(oberlichtHoehe(x, H))} mm` : ''}`);
+  if (x.brief === 'schlitz' && !aussen) z.push('Briefeinwurf im Türblatt: Einwurfklappe außen, Innenklappe, wärmegedämmt, Einwurf nach DIN EN 13724');
+  if (x.brief === 'st' && !aussen) z.push(`Briefkastenanlage im Seitenteil: Durchwurfanlage mit ${fach} ${fach === 1 ? 'Brieffach' : 'Brieffächern'} nach DIN EN 13724 (Einwurf mind. 230 mm breit, für C4), Einwurf außen, Entnahme innen, thermisch getrennt und wärmegedämmt, Namensschilder, Entnahmetüren mit Zylinderschloss; Mitte der Einwürfe zwischen 700 und 1700 mm über dem Boden`);
   if (x.klingel) z.push(`Klingel: ${{ taster: 'Klingeltaster mit Namensschild', tableau: `Klingeltableau mit ${fach} ${fach === 1 ? 'Taster' : 'Tastern'} und Namensschildern`, sprech: `Klingeltableau mit ${fach} ${fach === 1 ? 'Taster' : 'Tastern'}, Namensschildern und Sprechstelle (Türsprechanlage), Leerrohr und Anschluss an die bauseitige Zuleitung`, video: `Klingeltableau mit ${fach} ${fach === 1 ? 'Taster' : 'Tastern'}, Namensschildern, Sprechstelle und Kamera (Videosprechanlage), Leerrohr und Anschluss an die bauseitige Zuleitung` }[x.klingel]}${x.brief === 'st' ? ', in die Briefkastenanlage eingebaut' : ''}`);
   if (x.hnr) z.push(`Hausnummer: ${x.hnr === 'licht' ? 'hinterleuchtet' : 'graviert bzw. aufgesetzt'}`);
   if (x.ud) z.push(`Wärmeschutz: Ud ≤ ${x.ud} W/(m²K) für das ganze Element, Nachweis des Herstellers`);

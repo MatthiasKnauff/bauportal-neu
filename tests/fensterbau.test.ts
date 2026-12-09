@@ -10,7 +10,12 @@ test('Fensterbau: Vorschlag aus der Liste, Vorlagen und Kurztext', () => {
   assert.equal(inMm('1,23'), 1230); assert.equal(inMm(1480), 1480); assert.equal(inMm(''), 0);
   assert.equal(teilungText(aufbauVon({ art: 'Fenster', din: 'DIN R' }).feld), 'DK r');
   assert.equal(teilungText(aufbauVon({ art: 'Fenster', flg: '2-flg.' }).feld), 'Stulp: D l | DK r');
-  assert.equal(aufbauVon({ art: 'Haustür', din: 'DIN L' }).typ, 'tuer');
+  assert.equal(aufbauVon({ art: 'Innentür', din: 'DIN L' }).typ, 'tuer');
+  // Haustür im Fensterbauer (09.12.2026): aus dem bisherigen Türbauer – Seitenteil mit Briefkastenanlage, Oberlicht, Lichtausschnitt
+  const h = aufbauVon({ art: 'Haustür', din: 'DIN L', h: 2400, tuerbau: JSON.stringify({ seitenteil: 'rechts', brief: 'st', bk: 3, oberlicht: true, la: 'schmal' }) });
+  assert.equal(h.typ, 'haustuer');
+  assert.equal(teilungText(h.feld), 'F / (Tür l | F BK)');
+  assert.match(aufbauText(h), /Türblatt mit schmaler Lichtausschnitt, senkrecht/); assert.match(aufbauText(h), /Briefkastenanlage \(Durchwurf, 3 Brieffächer/);
   assert.equal(teilungText(vorlage('stulp4').feld), '(Stulp: D l | DK r) / (F | F)');
   assert.equal(teilungText(vorlage('bock_m').feld), 'DK r | (K / F) | DK l');
   assert.equal(VORLAGEN.length, 11);

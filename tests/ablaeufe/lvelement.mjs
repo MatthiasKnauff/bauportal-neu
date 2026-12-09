@@ -87,7 +87,7 @@ await eig.getByLabel('Ansicht im LV zeigen').uncheck(); await a.waitForTimeout(5
     const S4 = await snap(), p4 = S4.lv_position.find((x) => x.id === frei), t4 = S4.tuer.find((x) => x.id === p4.werte.quelle.split('#')[0]);
     ok(Number(t4.werte.b) === 1100, 'Rückfluss: Breite aus dem LV-Text steht an der Tür (' + t4.werte.b + ')');
     ok(/Bauseits: Vordach/.test(p4.werte.langtext) && /1,1x2,13/.test(p4.werte.langtext), 'der getippte Text bleibt – auch die freie Zeile');
-    ok(/>1100</.test(p4.werte.skizze), 'die Ansicht der Position zeigt das neue Maß');
+    ok(/>1\.?100</.test(p4.werte.skizze), 'die Ansicht der Position zeigt das neue Maß');
     ok(/Bauseits: Vordach/.test(t4.werte.bem ?? ''), 'die freie Zeile steht in der Bemerkung der Tür (' + (t4.werte.bem ?? '') + ')'); }
   // die Liste nimmt das Element nicht noch einmal ins LV
   await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(500);
