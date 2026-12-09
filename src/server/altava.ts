@@ -13,7 +13,7 @@ import { altBereich, altTabellen, type AltLesen } from './altdb';
 type Alt = Record<string, unknown>;
 /** Eine Zeile des alten LV (ava_lv.data.items) */
 interface AltPos { id?: string; typ?: string; oz?: string; kurz?: string; lang?: string; menge?: unknown; einheit?: string; art?: string; kg?: unknown; ep_s?: unknown;
-  nt?: string; nt_status?: string; nt_grund?: string; entf?: unknown; gb?: unknown; zu?: string[]; np_vor?: unknown; np_nach?: unknown; pdb?: string; lvl?: unknown; sp?: unknown; vb?: unknown }
+  nt?: string; nt_status?: string; nt_grund?: string; entf?: unknown; gb?: unknown; zu?: string[]; pdb?: string; lvl?: unknown; sp?: unknown; vb?: unknown }
 
 const HERKUNFT = 'uebernahme';
 const zahl = (w: unknown): number | null => { if (w === null || w === undefined || w === '') return null; const n = typeof w === 'number' ? w : Number(String(w).replace(',', '.')); return Number.isFinite(n) ? n : null; };

@@ -5,12 +5,12 @@
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { abgleichen, quelleVon, skizzeFuer, standVon, type LvZeilePlan } from '../module/ava/lvplan';
-import { bemNach, freitextRueckfluss, gattungVon, quelleLesen, textRueckfluss, type Gattung } from '../module/ava/tueren';
+import { PLATZ_FELDER, bemNach, freitextRueckfluss, gattungVon, quelleLesen, textRueckfluss, type Gattung } from '../module/ava/tueren';
 import { istText } from '../kern/lvarten';
 import { skizzeImg } from '../kern/druck';
 import { ausfuehren, ausfuehrenMehrere, nachEigenemSchritt, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
-import { karteOeffnen } from './unterbau/kartendialog';
+import { karteImFenster, karteOeffnen } from './unterbau/kartendialog';
 import { direktPlan, direktSchluessel, tuerPlan, tuerQuelle } from './lvquelle';
 import { ersteListe, gewaehlteListe, neueZeileVorgabe, tuerenVon } from './tuerliste';
 
@@ -60,10 +60,31 @@ export function elementAnlegen(pos: Zeile, g: Gattung, oeffnen = true): void {
 /** Schalter aus: die Position wird wieder eine normale Position – ihr Text bleibt, die Ansicht geht, das Element kommt in den Papierkorb
  *  (ein Schritt, „Zurück“ bringt beides wieder). */
 export function elementLoesen(pos: Zeile): void {
-  const el = direktElement(pos);
+  // direkt angehängt: das Element kommt in den Papierkorb. Aus der Liste (Entscheidung 09.12.2026): die Elemente bleiben in der Liste,
+  // sind aber „nicht ins LV“ – sonst legte der nächste Abgleich die Position wieder an.
+  const el = direktElement(pos), ausListe = el ? [] : elementeVon(pos)?.ids ?? [];
   ausfuehrenMehrere([{ objekt: 'lv_position', art: 'aendern', objektId: pos.id, werte: { quelle: null, quelle_stand: null, skizze: null, ohne_skizze: null, skizze_mass: null } },
-    ...(el ? [{ objekt: 'tuer', art: 'loeschen' as const, objektId: el.id }] : [])], `Position ${String(pos.werte.oz ?? '')}: wieder eine normale Position`.trim());
+    ...(el ? [{ objekt: 'tuer', art: 'loeschen' as const, objektId: el.id }] : []),
+    ...ausListe.map((id) => ({ objekt: 'tuer', art: 'aendern' as const, objektId: id, werte: { nicht_ins_lv: true } }))], `Position ${String(pos.werte.oz ?? '')}: wieder eine normale Position`.trim());
 }
+/** Gleiche Elemente einer Position gemeinsam bearbeiten (Wunsch 09.12.2026): der Bauer zeigt das erste, jede Änderung an seiner Ausführung
+ *  gilt für alle – was nur den Platz betrifft (Nr., Raum, Geschoss, Bemerkung …), bleibt je Element. */
+let gemeinsam: { erstes: string; alle: string[] } | null = null;
+export function elementeGemeinsamOeffnen(ids: string[], g: Gattung): void {
+  gemeinsam = { erstes: ids[0]!, alle: ids };
+  const titel = `${ids.length} gleiche ${g === 'fenster' ? 'Fenster' : 'Türen'} (${nrListe(ids)}) bearbeiten`;
+  karteOeffnen({ objekt: 'tuer', id: ids[0]!, titel, titelVon: () => titel, reihe: () => [ids[0]!], schwebend: true, verborgen: ['projekt', 'liste', ...PLATZ_FELDER] });
+}
+nachEigenemSchritt.add(({ wieder }) => {
+  const g = gemeinsam, k = karteImFenster(); if (!g || k?.objekt !== 'tuer' || k.id !== g.erstes) { gemeinsam = null; return; }
+  const platz = new Set(PLATZ_FELDER);
+  const werte = Object.assign({}, ...wieder.filter((v) => v.objekt === 'tuer' && v.art === 'aendern' && v.objektId === g.erstes).map((v) => Object.fromEntries(Object.entries(v.werte ?? {}).filter(([f]) => !platz.has(f)))));
+  if (!Object.keys(werte).length) return;
+  const andere = g.alle.filter((id) => id !== g.erstes && sicht.tuer?.[id] && !sicht.tuer[id]!.geloescht);
+  if (andere.length) queueMicrotask(() => ausfuehrenMehrere(andere.map((id) => ({ objekt: 'tuer', art: 'aendern' as const, objektId: id, werte })), `dieselbe Änderung an ${andere.map(nr).join(', ')}`));
+});
+/** Nummern kurz: bis vier alle, sonst die erste … die letzte */
+const nrListe = (ids: string[]) => { const n = ids.map(nr).sort((a, b) => a.localeCompare(b, 'de', { numeric: true })); return n.length <= 4 ? n.join(', ') : `${n[0]} … ${n.at(-1)}`; };
 // Die Position folgt ihrem Element: nach jedem eigenen Schritt an einem direkt angehängten Element Text und Ansicht angleichen – mit
 // derselben Regel wie beim Abgleichen aus der Liste (was im LV von Hand geändert wurde, bleibt).
 nachEigenemSchritt.add(({ wieder }) => {
@@ -115,17 +136,18 @@ export function PositionElement(p: { pos: Zeile; /** mit den Schaltern „Fenste
   const mitMass = () => p.pos.werte.skizze_mass === 'ja' || (p.pos.werte.skizze_mass !== 'nein' && !!e()?.plan?.massVorgabe);
   const mass = (an: boolean) => { const w = { skizze_mass: an ? 'ja' : 'nein' }, z = e()?.plan;
     ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte: { ...w, ...(z ? { skizze: skizzeFuer(z, w) || null } : {}) } }, an ? 'Ansicht mit Maßen' : 'Ansicht ohne Maße'); };
-  // Schalter: frei ist eine Position ohne Quelle (nicht aus Liste, Modell oder Kosten) – oder eine, an der schon ein Element direkt hängt
+  // Schalter: an einer Position ohne Quelle, an einem direkt angehängten Element und an Positionen aus der Fenster- & Türliste (aus: aus dem LV lösen) –
+  // nicht an Positionen aus Gebäudemodell oder Kosten
   const direkt = () => !!direktElement(p.pos);
-  const darfSchalten = () => (direkt() || !p.pos.werte.quelle) && !istText(p.pos.werte.art) && !p.pos.werte.nachtrag && schreiben() && darf('tuer', 'schreiben');
-  const schalte = (g: Gattung, an: boolean) => { if (direkt()) elementLoesen(p.pos); if (an) queueMicrotask(() => elementAnlegen(sicht.lv_position![p.pos.id]!, g, false)); };
+  const darfSchalten = () => (!!e() || !p.pos.werte.quelle) && !istText(p.pos.werte.art) && !p.pos.werte.nachtrag && schreiben() && darf('tuer', 'schreiben');
+  const schalte = (g: Gattung, an: boolean) => { if (e()) elementLoesen(p.pos); if (an) queueMicrotask(() => elementAnlegen(sicht.lv_position![p.pos.id]!, g, false)); };
   const Schalter = (q: { g: Gattung; titel: string }) => (
     <label class="pos-element-schalter"><input type="checkbox" role="switch" checked={e()?.g === q.g} disabled={!darfSchalten()} onChange={(ev) => schalte(q.g, ev.currentTarget.checked)} /> {q.titel}</label>);
   return (<>
     <Show when={p.schalter}>
       <div class="pos-element-art">
         <Schalter g="fenster" titel="Fenster" /><Schalter g="tuer" titel="Tür" />
-        <span class="still-text klein-text">{e() && !direkt() ? `Die Position kommt aus der ${e()!.g === 'fenster' ? 'Fensterliste' : 'Türliste'}.` : p.pos.werte.quelle && !direkt() ? 'Die Position kommt aus einer anderen Quelle (Gebäudemodell, Kosten) – hier nicht umschaltbar.' : e() ? 'Ausschalten macht wieder eine normale Position: der Text bleibt, das Element geht in den Papierkorb.' : 'Einschalten legt das Element in der Fenster- bzw. Türliste an – Text und Ansicht der Position kommen daraus.'}</span>
+        <span class="still-text klein-text">{e() && !direkt() ? `Die Position kommt aus der ${e()!.g === 'fenster' ? 'Fensterliste' : 'Türliste'}. Ausschalten löst sie aus dem LV: der Text bleibt, ${e()!.ids.length > 1 ? 'die Elemente bleiben' : 'das Element bleibt'} in der Liste – mit „nicht ins LV“.` : p.pos.werte.quelle && !direkt() ? 'Die Position kommt aus einer anderen Quelle (Gebäudemodell, Kosten) – hier nicht umschaltbar.' : e() ? 'Ausschalten macht wieder eine normale Position: der Text bleibt, das Element geht in den Papierkorb.' : 'Einschalten legt das Element in der Fenster- bzw. Türliste an – Text und Ansicht der Position kommen daraus.'}</span>
       </div>
     </Show>
     <Show when={e() || p.pos.werte.skizze}>
@@ -135,8 +157,15 @@ export function PositionElement(p: { pos: Zeile; /** mit den Schaltern „Fenste
           <Show when={e()}>{(x) => <>
             <b>{direktElement(p.pos) ? `${name()} dieser Position` : x().g === 'fenster' ? 'Aus der Fensterliste' : 'Aus der Türliste'}</b>
             <Show when={x().ids.length} fallback={<span class="still-text">Das Element steht nicht mehr in der Liste.</span>}>
-              <div class="knopf-reihe"><For each={x().ids}>{(id) => <button type="button" class="knopf klein" title={`${name()} ${nr(id)} im ${x().g === 'fenster' ? 'Fensterbau' : 'Türbauer'} öffnen – danach das LV abgleichen`}
-                onClick={() => elementOeffnen(id, x().g, x().ids)}>{nr(id)} bearbeiten …</button>}</For></div>
+              {/* mehrere gleiche Elemente (Wunsch 09.12.2026): eine Zeile, ein „bearbeiten“ für alle; einzelne zum Aufklappen */}
+              <Show when={x().ids.length > 1} fallback={<div class="knopf-reihe"><button type="button" class="knopf klein" title={`${name()} im ${x().g === 'fenster' ? 'Fensterbau' : 'Türbauer'} öffnen`}
+                onClick={() => elementOeffnen(x().ids[0]!, x().g, x().ids)}>{nr(x().ids[0]!)} bearbeiten …</button></div>}>
+                <div class="knopf-reihe"><span>{x().ids.length} gleiche {x().g === 'fenster' ? 'Fenster' : 'Türen'}: {nrListe(x().ids)}</span>
+                  <button type="button" class="knopf klein" title="Die Änderung gilt für alle – Nr., Raum und Bemerkung bleiben je Element" onClick={() => elementeGemeinsamOeffnen(x().ids, x().g)}>alle bearbeiten …</button></div>
+                <details class="pos-element-einzeln"><summary>einzeln bearbeiten</summary>
+                  <div class="knopf-reihe"><For each={x().ids}>{(id) => <button type="button" class="knopf klein still" title={`Nur ${nr(id)} ändern – danach ist es nicht mehr gleich und wird beim Abgleichen eine eigene Position`}
+                    onClick={() => elementOeffnen(id, x().g, x().ids)}>{nr(id)}</button>}</For></div></details>
+              </Show>
               <span class="still-text klein-text">{direktElement(p.pos) ? `Text und Ansicht der Position folgen ${e()?.g === 'fenster' ? 'dem Fenster' : 'der Tür'}.` : `Änderungen ${e()?.g === 'fenster' ? 'am Fenster' : 'an der Tür'} kommen mit „abgleichen“ (Leiste über dem LV) in Text und Ansicht der Position.`}</span>
             </Show></>}
           </Show>

@@ -46,7 +46,10 @@ export const AUSSTATTUNG: { wert: string; titel: string }[] = [['licht', 'Lichta
   ['sa', 'Schließanlage'], ['stopper', 'Türstopper'], ['kanten', 'Kantenschutz'], ['nass', 'Feuchtraum']].map(([wert, titel]) => ({ wert: wert!, titel: titel! }));
 
 /** Wo die Tür sitzt – gehört nicht zur Ausführung (zwei Türen mit gleicher Ausführung an verschiedenen Orten sind eine Position). */
-const ORT = new Set(['nr', 'geschoss', 'raum', 'raumname', 'zu', 'bem', 'anzahl', 'liste', 'projekt', 'bauteil', 'reihe', 'aufbau', 'zubehoer']);
+/** Felder, die nur sagen, wo ein Element sitzt (und ob es ins LV geht) – alles andere ist seine Ausführung. */
+export const PLATZ_FELDER = ['nr', 'geschoss', 'raum', 'raumname', 'zu', 'bem', 'anzahl', 'liste', 'projekt', 'bauteil', 'reihe', 'nicht_ins_lv'];
+// für den Vergleich der Ausführung zählen Aufbau und Zubehör gesondert (ohne Kennungen bzw. als Positionen)
+const ORT = new Set([...PLATZ_FELDER, 'aufbau', 'zubehoer']);
 /** Ist das Häkchen der Ausstattung bei dieser Zeile Zubehör mit eigener Position? (nur Türen) */
 const istZubehoer = (w: Werte, a: string) => !istFensterArt(w.art) && ZUBEHOER_ALLE.has(a);   // Zubehör: eigene Positionen, nicht Teil der Ausführung
 /** Merkmale in der Reihenfolge der LV-Texte. */

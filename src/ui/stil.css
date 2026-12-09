@@ -3233,3 +3233,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 /* Honorar überschlagen am Handy: Ergebnis oben über den Eingaben */
 .ho-ergebnis { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: calc(10 * var(--px)); padding: calc(8 * var(--px)) calc(12 * var(--px)); margin-bottom: calc(8 * var(--px)); background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); }
 .ho-ergebnis span { white-space: nowrap; } .ho-ergebnis strong { font-size: 1.15em; }
+
+/* Fenster & Türen an der Position: gleiche Elemente zusammen, einzelne zum Aufklappen */
+.pos-element-einzeln > summary { cursor: pointer; font-size: calc(12.5 * var(--px)); color: var(--text-still); margin: calc(4 * var(--px)) 0; }

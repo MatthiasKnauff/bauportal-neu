@@ -245,6 +245,8 @@ export const tuer: ObjektModell = {
     { ...tw('schloss', 'Schloss', 'Beschlag', 80), wenn: NUR_TUER, karteWenn: KARTE_NIE }, { ...tw('beschlag', 'Beschlag', 'Beschlag', 150, false), wenn: NUR_TUER, karteWenn: KARTE_NIE },
     { name: 'ausstattung', titel: 'Ausstattung', art: 'mehrfach', optionen: AUSSTATTUNG, inListe: false, breite: 200, gruppe: 'Ausstattung', wenn: NUR_TUER, karteWenn: KARTE_NIE },
     { name: 'bem', titel: 'Bemerkung', art: 'text', inListe: true, breite: 180, gruppe: 'Hinweis' },
+    // aus dem LV gelöst (Entscheidung 09.12.2026): an der Position ausgeschaltet – das Element bleibt in der Liste, der Abgleich nimmt es nicht wieder ins LV
+    { name: 'nicht_ins_lv', titel: 'nicht ins LV', art: 'ja_nein', inListe: true, breite: 90, gruppe: 'Hinweis' },
     { name: 'bauteil', titel: 'Bauteil im Gebäudemodell', art: 'verweis', ziel: 'bauteil', gruppe: 'Herkunft', nurLesen: true },   // kommt aus der Übernahme – nur als Vermerk (Wunsch 07.12.2026)
     // Fensterbau (06.12.2026): Elementtyp, Form und Teilung als JSON (module/ava/fensterbau.ts) – gebaut in der Karte, nicht als Spalte
     { name: 'aufbau', titel: 'Aufbau (Teilung und Öffnung)', art: 'text', verborgen: true, grenze: 20000 },

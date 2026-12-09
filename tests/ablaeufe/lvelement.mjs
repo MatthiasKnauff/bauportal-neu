@@ -32,7 +32,7 @@ ok(await a.getByRole('button', { name: /abgleichen|Abgleichen|Stand/ }).count() 
 await zeileMit.locator('.lvt-text').first().dblclick(); await a.waitForTimeout(700);
 const eig = a.locator('.schwebefenster'); await eig.waitFor();
 await eig.getByRole('tab', { name: 'Fenster & Türen' }).click(); await a.waitForTimeout(400);
-ok(await eig.getByRole('switch', { name: 'Tür' }).isChecked() && await eig.getByRole('switch', { name: 'Tür' }).isDisabled(), 'Position aus der Türliste: Schalter „Tür“ an, hier nicht umschaltbar');
+ok(await eig.getByRole('switch', { name: 'Tür' }).isChecked() && !(await eig.getByRole('switch', { name: 'Tür' }).isDisabled()), 'Position aus der Türliste: Schalter „Tür“ an und schaltbar (aus: aus dem LV lösen)');
 ok(await eig.locator('.pos-element img').count() === 1 && /Aus der Türliste/.test(await eig.locator('.pos-element').innerText()) && await eig.getByRole('button', { name: /T0\d bearbeiten …/ }).count() >= 1, 'Fotos & Dokumente: Ansicht der Tür, Herkunft und „bearbeiten“ – ' + (await eig.locator('.pos-element').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120));
 ok(await eig.locator('.pos-element img').evaluate((i) => i.complete && i.naturalWidth > 0), 'das Bild wird wirklich gezeigt');
 await a.screenshot({ path: '/tmp/pruef/lvelement.png' });
@@ -95,5 +95,38 @@ await eig.getByLabel('Ansicht im LV zeigen').uncheck(); await a.waitForTimeout(5
   const S3 = await snap(), el = p2.werte.quelle.split('#')[0];
   const elNr = S3.tuer.find((x) => x.id === el).werte.nr, nennt = (x) => new RegExp(`Einbauposition: [^\\n]*\\b${elNr}\\b`).test(x.werte.langtext ?? '');
   ok(S3.lv_position.filter((x) => !x.geloescht && x.werte.art === 'normal' && Number(x.werte.menge) > 0 && nennt(x)).map((x) => x.id).join() === frei, 'Abgleichen aus der Liste legt für das Element keine zweite Position an'); }
+// Gleiche Türen einer Position (Wunsch 09.12.2026): eine Zeile „2 gleiche Türen“, „alle bearbeiten …“ ändert beide; ausschalten löst aus dem LV
+{ const S = await snap(), vor = S.tuer.find((t) => !t.geloescht && /^T0[1-3]$/.test(t.werte.nr) && /Innen/i.test(t.werte.art ?? ''));
+  const neu = ['T08', 'T09'].map((nr) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'tuer', art: 'anlegen', objektId: crypto.randomUUID(), werte: { ...vor.werte, nr, bem: null, nicht_ins_lv: null, raum: null, raumname: null, farbe: 'Gleichgrau' } }));
+  await a.request.post(B + '/api/befehle', { data: { befehle: neu } });
+  const ids = neu.map((x) => x.objektId);
+  await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(500);
+  const ab = menue.getByRole('button', { name: /abgleichen/ }); if (await ab.count()) { await ab.click(); await a.waitForTimeout(800); }
+  const S1 = await snap(), lv = S1.lv_position.find((p) => !p.geloescht && p.werte.art === 'normal' && /Einbauposition: T08, T09/.test(p.werte.langtext ?? ''));
+  ok(!!lv, 'T08 und T09 (gleich gebaut) stehen in einer Position');
+  await menue.getByRole('button', { name: /^Zum LV/ }).first().click(); await a.waitForTimeout(800);
+  await a.locator('.platz-mitte .lvt-zeile').filter({ has: a.locator('.lvt-oz', { hasText: new RegExp(`^${lv.werte.oz.replace(/\./g, '\\.')}$`) }) }).first().locator('.lvt-text').first().dblclick(); await a.waitForTimeout(700);
+  const e2 = a.locator('.schwebefenster'); await e2.getByRole('tab', { name: 'Fenster & Türen' }).click(); await a.waitForTimeout(400);
+  const t = await e2.locator('.pos-element').innerText();
+  ok(/2 gleiche Türen: T08, T09/.test(t) && await e2.getByRole('button', { name: 'alle bearbeiten …' }).count() === 1 && await e2.getByRole('button', { name: /T0[89] bearbeiten/ }).count() === 0, 'eine Zeile „2 gleiche Türen“ mit einem „alle bearbeiten …“, einzelne zugeklappt');
+  await e2.getByRole('button', { name: 'alle bearbeiten …' }).click(); await a.waitForTimeout(600);
+  const bau = a.locator('.schwebefenster', { hasText: '2 gleiche Türen' });
+  ok(await bau.count() === 1, 'Fenster „2 gleiche Türen (T08, T09) bearbeiten“');
+  await bau.getByRole('checkbox', { name: 'Türstopper' }).click(); await a.waitForTimeout(800);
+  const S2 = await snap(), st = ids.map((id) => /stopper/.test(S2.tuer.find((x) => x.id === id).werte.ausstattung ?? ''));
+  ok(st.every(Boolean), 'die Änderung gilt für beide Türen');
+  ok(S2.tuer.find((x) => x.id === ids[1]).werte.nr === 'T09', 'die Nr. bleibt je Tür');
+  await bau.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(400);
+  // ausschalten: aus dem LV lösen – Position normal, Text bleibt, Türen bleiben mit „nicht ins LV“, der Abgleich legt sie nicht wieder an
+  await a.locator('.platz-mitte .lvt-zeile').filter({ has: a.locator('.lvt-oz', { hasText: new RegExp(`^${lv.werte.oz.replace(/\./g, '\\.')}$`) }) }).first().locator('.lvt-text').first().dblclick(); await a.waitForTimeout(700);
+  await a.locator('.schwebefenster').getByRole('tab', { name: 'Fenster & Türen' }).click(); await a.waitForTimeout(300);
+  await a.locator('.schwebefenster').getByRole('switch', { name: 'Tür' }).click(); await a.waitForTimeout(700);
+  await a.locator('.schwebefenster').getByRole('button', { name: 'Schließen', exact: true }).click(); await a.waitForTimeout(400);
+  const S3 = await snap(), p3 = S3.lv_position.find((x) => x.id === lv.id);
+  ok(!p3.werte.quelle && /T08, T09/.test(p3.werte.langtext ?? ''), 'gelöst: normale Position, der Text bleibt');
+  ok(ids.every((id) => { const x = S3.tuer.find((y) => y.id === id); return !x.geloescht && x.werte.nicht_ins_lv === true; }), 'die Türen bleiben in der Liste – „nicht ins LV“');
+  await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(500);
+  const ab2 = menue.getByRole('button', { name: /abgleichen/ }); if (await ab2.count()) { await ab2.click(); await a.waitForTimeout(800); }
+  ok(!(await snap()).lv_position.some((p) => !p.geloescht && p.id !== lv.id && Number(p.werte.menge) > 0 && /T08|T09/.test(p.werte.langtext ?? '')), 'der Abgleich legt sie nicht wieder an'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

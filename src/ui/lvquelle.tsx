@@ -58,7 +58,7 @@ export const tuerQuelle = (liste: Zeile, g: Gattung): LvQuelle => ({
 /** Der Plan einer Liste fürs LV. ersatz: Werte einzelner Elemente, als wären sie schon geändert (Rückfluss aus dem LV-Text – der Plan danach). */
 export function tuerPlan(liste: Zeile, g: Gattung, ersatz?: Map<string, Zeile['werte']>): LvZeilePlan[] {
   const direkt = direktElemente(), mit = (z: Zeile) => (ersatz?.has(z.id) ? { ...z, werte: ersatz.get(z.id)! } : z);
-  return tuerenInsLv(lebende('tuer').map(mit).filter((z) => z.werte.liste === liste.id && gattungVon(z.werte) === g && !direkt.has(z.id)), quellenId(liste.id, g), insLvArt(sicht.tuerliste?.[liste.id]?.werte ?? liste.werte, gebaeudedaten(String(liste.werte.projekt ?? ''))));
+  return tuerenInsLv(lebende('tuer').map(mit).filter((z) => z.werte.liste === liste.id && gattungVon(z.werte) === g && !direkt.has(z.id) && z.werte.nicht_ins_lv !== true), quellenId(liste.id, g), insLvArt(sicht.tuerliste?.[liste.id]?.werte ?? liste.werte, gebaeudedaten(String(liste.werte.projekt ?? ''))));
 }
 /** Schlüssel einer Position, die direkt für ein Element steht: „<Element>#<Gattung>|element“ – quelleVon ist dann „<Element>#<Gattung>“. */
 export const direktSchluessel = (element: string, g: Gattung) => `${quellenId(element, g)}|element`;
