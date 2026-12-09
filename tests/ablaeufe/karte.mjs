@@ -106,11 +106,12 @@ ok(gefragt.some((x) => /GetCapabilities/i.test(x)) || await a.locator('.platz-re
   await a.screenshot({ path: '/tmp/pruef/karte-druck.png' });
   ok(r.status() === 200 && /pdf/.test(r.headers()['content-type'] ?? ''), 'Druckwerk: der Server liefert das PDF der Karte (' + r.status() + (r.status() === 200 ? '' : ' ' + (await r.text()).slice(0, 200)) + ')');
   await a.locator('.fenster button', { hasText: 'Schließen' }).last().click(); }
-// Gebäudehöhen aus dem 3D-Gebäudemodell (Wunsch 05.12.2026): schaltbar bei den Ebenen, nah dran mit der Höhe
-{ const sch = a.getByRole('checkbox', { name: /Gebäudehöhen/ }); await sch.check();
-  for (let i = 0; i < 6 && /näher heran/.test(await a.locator('.gk-hoehen-schalter').innerText()); i++) { await a.getByRole('button', { name: 'Näher' }).first().click(); await a.waitForTimeout(300); }
-  await a.locator('.gk-ueber .gk-hoehe').first().waitFor({ timeout: 10000 });
-  ok(await a.locator('.gk-ueber .gk-hoehe').count() >= 1, 'Gebäudehöhen: das Nachbarhaus als getönte Grundfläche über der Karte');
+// Gebäudehöhen aus dem 3D-Gebäudemodell (Wunsch 05.12.2026): seit 09.12.2026 eine Ebene in der Liste wie die anderen (schichten, Deckkraft)
+{ const sch = a.locator('.gk-ebenen').getByRole('checkbox', { name: /Gebäudehöhen/ }); ok(await sch.count() === 1, 'Gebäudehöhen: eine Zeile der Ebenenliste'); await sch.check();
+  ok(await a.getByLabel('Deckkraft Gebäudehöhen (3D-Gebäudemodell)').count() === 1, 'Gebäudehöhen: mit Deckkraft wie jede Ebene');
+  for (let i = 0; i < 6 && /Gebäudehöhen[^\n]*\s*– erst näher/.test(await a.locator('.gk-ebenen').innerText()); i++) { await a.getByRole('button', { name: 'Näher' }).first().click(); await a.waitForTimeout(300); }
+  await a.locator('.gk-zeichnung .gk-hoehe').first().waitFor({ timeout: 10000 });
+  ok(await a.locator('.gk-zeichnung .gk-hoehe').count() >= 1, 'Gebäudehöhen: das Nachbarhaus als getönte Grundfläche über der Karte');
   for (let i = 0; i < 3 && !(await a.locator('.gk-hoehe-text').count()); i++) { await a.getByRole('button', { name: 'Näher' }).first().click(); await a.waitForTimeout(300); }
   ok(/^8 m$/.test((await a.locator('.gk-hoehe-text').first().textContent().catch(() => '')) ?? ''), 'nah dran mit der Höhe: 8 m');
   await a.screenshot({ path: '/tmp/pruef/karte-hoehen.png' });

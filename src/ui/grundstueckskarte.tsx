@@ -4,9 +4,10 @@
 // „Im eigenen Fenster“ öffnet dieselbe Karte als Browserfenster (?grundstueck=<Projekt>). Die Bilder holt der Server (kern/grundstueckskarte).
 import { projektTitel } from '../kern/werttext';
 import { datumText } from '../kern/datum';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
-import { EBENEN, STUFEN, STUFE_AB_WERK, ausschnitt, stadtDienste, type StadtThema, ebene, kachelnFuer, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
+import { EBENEN, STUFEN, STUFE_AB_WERK, ausDienst, ausschnitt, stadtDienste, type StadtThema, ebene, kachelnFuer, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
 import { Reihenliste } from './baukasten/reihenliste';
+import { Gebaeudehoehen } from './gebaeudehoehen';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import type { Flurstueck } from '../kern/kataster';
 import { Dialog } from './baukasten/dialog';
@@ -31,10 +32,7 @@ export interface Ansicht { bbox: string; mpp: number; b: number; h: number }
 export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; ziel?: { e: number; n: number }; onMarke?: (id: string) => void; onPunkt?: (pt: { e: number; n: number }) => void;
   onAnsicht?: (a: Ansicht) => void; stufe: number; an: Set<string>; reihe: string[]; onMitte: (m: { e: number; n: number }) => void; onStufe: (s: number) => void;
   /** Deckkraft je Ebene in % (Ebenenwahl) – ohne Angabe die ab Werk */
-  deckkraft?: (id: string) => number;
-  /** Stellschraube „ueber“: eigene Zeichnung über den Ebenen (SVG in Bildpunkten) – bild rechnet UTM 32 in die Lage im Bild um
-   *  (z. B. die Gebäudehöhen aus dem 3D-Gebäudemodell in der App „Karte“); zieht beim Verschieben mit */
-  ueber?: (bild: (e: number, n: number) => [number, number]) => JSX.Element }) {
+  deckkraft?: (id: string) => number }) {
   let feld!: HTMLDivElement;
   const [groesse, setGroesse] = createSignal({ b: 0, h: 0 });
   const [zug, setZug] = createSignal({ x: 0, y: 0 });
@@ -68,17 +66,17 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
   return (
     <div class="gk-karte" classList={{ klickbar: !!p.onPunkt }} ref={feld} onPointerDown={ziehen} onWheel={rad} role="img" aria-label="Karte">
       <Show when={bbox()}>
-        <For each={bilder(p.reihe, p.an, mpp())}>{(x) =>
-          <div class="gk-schicht" data-ebene={x.ebene.id} aria-label={x.titel} style={{ translate: `${zug().x}px ${zug().y}px`, opacity: String((p.deckkraft?.(x.ebene.id) ?? x.ebene.deckkraft ?? 100) / 100) }}>
+        <For each={bilder(p.reihe, p.an, mpp())}>{(x) => { const deck = () => String((p.deckkraft?.(x.ebene.id) ?? x.ebene.deckkraft ?? 100) / 100);
+          // Zeichnungen des Bauportals (Gebäudehöhen) an ihrer Stelle der Schichtung – zieht beim Verschieben mit wie die Kacheln
+          return <Show when={x.ebene.basis === 'zeichnung'} fallback={
+          <div class="gk-schicht" data-ebene={x.ebene.id} aria-label={x.titel} style={{ translate: `${zug().x}px ${zug().y}px`, opacity: deck() }}>
             <For each={kacheln()}>{(kk) => { const [i, j, l, o] = kk.split(',').map(Number);
               return <img class="gk-kachel" alt="" draggable={false} loading="eager" style={{ left: `${l}px`, top: `${o}px` }} onError={(ev) => { ev.currentTarget.style.visibility = 'hidden'; }}
                 src={`/api/grundstueck/kachel?${new URLSearchParams({ ebene: x.ebene.id, s: String(p.stufe), i: String(i), j: String(j), ...(x.n != null ? { n: String(x.n), v: bplanStand() } : {}) })}`} />; }}</For>
-          </div>}</For>
-      </Show>
-      <Show when={p.ueber && groesse().b}>
-        <svg class="gk-ueber" width={groesse().b} height={groesse().h} style={{ translate: `${zug().x}px ${zug().y}px` }} aria-hidden="true">
-          {p.ueber!((e, n) => [groesse().b / 2 + (e - p.mitte.e) / mpp(), groesse().h / 2 - (n - p.mitte.n) / mpp()])}
-        </svg>
+          </div>}>
+            <svg class="gk-zeichnung" data-ebene={x.ebene.id} aria-label={x.titel} width={groesse().b} height={groesse().h} style={{ translate: `${zug().x}px ${zug().y}px`, opacity: deck() }}>
+              <Gebaeudehoehen mitte={p.mitte} mpp={mpp()} bild={(e, n) => [groesse().b / 2 + (e - p.mitte.e) / mpp(), groesse().h / 2 - (n - p.mitte.n) / mpp()]} />
+            </svg></Show>; }}</For>
       </Show>
       <For each={p.marken}>{(m) => <span class="gk-marke" classList={{ an: !!m.an, klickbar: !!p.onMarke }} style={lage(m)} title={m.titel} role={p.onMarke ? 'button' : undefined} aria-label={p.onMarke ? m.titel : undefined}
         onPointerDown={(e) => { if (p.onMarke) e.stopPropagation(); }} onClick={() => p.onMarke?.(m.id)} />}</For>
@@ -193,7 +191,7 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
 export function karteAlsPdf(o: { ansicht: Ansicht; reihe: string[]; an: Set<string>; deckkraft?: (id: string) => number; titel: string; wo?: { projekt?: string; anschrift?: string; punkt?: { e: number; n: number } }; punkt?: { e: number; n: number } }) {
   const [x0, y0, x1, y1] = o.ansicht.bbox.split(',').map(Number) as [number, number, number, number];
   karteDrucken({ titel: o.titel, mitte: { e: (x0 + x1) / 2, n: (y0 + y1) / 2 }, massstab: massstabAus(o.ansicht.mpp), punkt: o.punkt, wo: o.wo,
-    ebenen: bilder(o.reihe, o.an, o.ansicht.mpp).map((x) => ({ id: x.ebene.id, n: x.n, d: o.deckkraft?.(x.ebene.id) ?? x.ebene.deckkraft ?? 100 })) }, o.wo?.projekt);
+    ebenen: bilder(o.reihe, o.an, o.ansicht.mpp).filter((x) => ausDienst(x.ebene)).map((x) => ({ id: x.ebene.id, n: x.n, d: o.deckkraft?.(x.ebene.id) ?? x.ebene.deckkraft ?? 100 })) }, o.wo?.projekt);
 }
 
 function Inhalt(p: { projekt: string }) {

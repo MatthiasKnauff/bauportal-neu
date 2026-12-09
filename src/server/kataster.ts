@@ -13,7 +13,7 @@ import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
 import { baustelleVon, ortSuchen } from './wetter';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { KACHEL, STUFEN, ausschnittLesen, stadtDienste, type StadtThema, ebene, infoBei, kachelAusschnitt, linksAus, getFeatureInfo, getMap, getMapBei, inNrwUtm, legendeAus, richtwerteLesen, type Ausschnitt, type Ebene, type Richtwert } from '../kern/grundstueckskarte';
+import { KACHEL, STUFEN, ausDienst, ausschnittLesen, stadtDienste, type StadtThema, ebene, infoBei, kachelAusschnitt, linksAus, getFeatureInfo, getMap, getMapBei, inNrwUtm, legendeAus, richtwerteLesen, type Ausschnitt, type Ebene, type Richtwert } from '../kern/grundstueckskarte';
 import { angabenZeilen, bildpunkte, druckAusschnitt, kartenQuellen, type KartenAuftrag, type KartenDruck } from '../kern/kartendruck';
 
 const WFS = () => process.env.ALKIS_URL ?? 'https://www.wfs.nrw.de/geobasis/wfs_nw_alkis_vereinfacht';
@@ -243,7 +243,7 @@ export async function kartenDruckDaten(db: Db, wer: Parameters<typeof alsBenutze
   if (!inNrwUtm(a)) throw new Ablehnung('Kartenausschnitt außerhalb von NRW');
   const daten = (x: Buffer) => `data:${x[0] === 0x89 ? 'image/png' : x[0] === 0xff ? 'image/jpeg' : 'image/gif'};base64,${x.toString('base64')}`;
   const bild = (x: Buffer) => /^(\x89PNG|\xff\xd8|GIF8)/.test(x.subarray(0, 4).toString('latin1'));
-  const S = k.ebenen.slice(0, 16).map((x) => ({ eb: ebene(String(x.id)), n: Number(x.n ?? 0), d: Math.min(100, Math.max(5, Number(x.d) || 100)) })).filter((x): x is { eb: Ebene; n: number; d: number } => !!x.eb);
+  const S = k.ebenen.slice(0, 16).map((x) => ({ eb: ebene(String(x.id)), n: Number(x.n ?? 0), d: Math.min(100, Math.max(5, Number(x.d) || 100)) })).filter((x): x is { eb: Ebene; n: number; d: number } => !!x.eb && ausDienst(x.eb));
   // was ein Dienst nicht liefert, steht auf dem Blatt (unter den Quellen) – sonst sähe die Karte vollständig aus
   const fehlt: string[] = [];
   const bilder = (await Promise.all(S.map(async (x) => { try { const r = await holen(await bildAdresse(db, wer, x.eb, x.n, a, b, h), x.eb.format); if (bild(r)) return { src: daten(r), deckkraft: x.d }; fehlt.push(x.eb.titel); return null; }
@@ -325,7 +325,7 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
   // (z. B. das PDF eines Bebauungsplans), kommt als Link zurück; Ebenen ohne Antwort fallen still weg
   app.post('/api/grundstueck/links', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { ebenen?: unknown };
-    const ids = (Array.isArray(b.ebenen) ? b.ebenen : []).map(String).filter((x) => ebene(x) && !['blass', 'karte', 'luftbild', 'gelaende'].includes(x)).slice(0, 12);
+    const ids = (Array.isArray(b.ebenen) ? b.ebenen : []).map(String).filter((x) => ebene(x) && ausDienst(ebene(x)!) && !['blass', 'karte', 'luftbild', 'gelaende'].includes(x)).slice(0, 12);
     if (!ids.length) return { links: [] };
     const p = await punktVon(e.db, req.benutzer!, wo(req));
     const ziele = (await Promise.all(ids.map(async (id) => {

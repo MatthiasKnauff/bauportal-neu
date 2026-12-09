@@ -7,7 +7,7 @@ export interface Ebene {
   id: string; titel: string; /** Pfad beim Kartendienst (Vorgabe: von NRW, www.wms.nrw.de) */ dienst: string; layer: string; format: 'image/png' | 'image/jpeg';
   /** über dem Luftbild durchsichtig */ durchsichtig: boolean; vorgabe: boolean; quelle: string;
   /** anderer Kartendienst (Entscheidung 04.12.2026): bkg – Bundesamt für Kartographie und Geodäsie; stadt – die Dienste der Städte zum Thema, im Büro hinterlegt */
-  basis?: 'bkg' | 'stadt';
+  basis?: 'bkg' | 'stadt' | 'zeichnung';   // zeichnung: zeichnet das Bauportal selbst (Gebäudehöhen) – kein Kartendienst, nicht im PDF
   /** bei basis „stadt“: welche Dienste aus der Liste im Büro (Bebauungspläne oder Denkmäler) */
   thema?: StadtThema;
   /** nur bis zu diesem Maßstab sichtbar (Meter je Bildpunkt; der Dienst liefert darüber nichts, z. B. Kataster bis 1:5 500) */
@@ -49,6 +49,10 @@ export const EBENEN: Ebene[] = [
   { id: 'denkmal', titel: 'Denkmäler (Dienste der Städte)', basis: 'stadt', thema: 'denkmal', dienst: '', layer: '', format: 'image/png', durchsichtig: true, vorgabe: false, deckkraft: 70, quelle: 'Denkmallisten der Städte – keine Rechtsauskunft' },
   { id: 'bplan', titel: 'Bebauungspläne (Dienste der Städte)', basis: 'stadt', thema: 'bplan', dienst: '', layer: '', format: 'image/png', durchsichtig: true, vorgabe: false, deckkraft: 60, quelle: 'Bebauungspläne der Städte – keine Rechtsauskunft' },
   { id: 'kataster', titel: 'Kataster (Flurstücke, Gebäude)', dienst: '/geobasis/wms_nw_alkis', layer: 'adv_alkis_flurstuecke,adv_alkis_gebaeude', format: 'image/png', durchsichtig: true, vorgabe: true, bis: 1.5, quelle: 'Geobasis NRW, ALKIS' },
+  // Gebäudehöhen (Wunsch 05.12.2026, als Ebene seit 09.12.2026): die Gebäude aus dem 3D-Gebäudemodell LoD2 nach Höhe getönt – zeichnet das Bauportal
+  // selbst (ui/gebaeudehoehen.tsx), schichtet sich aber wie jede Ebene; weiter weg wären es zu viele Gebäude
+  { id: 'hoehen', titel: 'Gebäudehöhen (3D-Gebäudemodell)', basis: 'zeichnung', dienst: '', layer: '', format: 'image/png', durchsichtig: true, vorgabe: false, bis: 1.6, deckkraft: 75,
+    quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2', zeichen: [{ text: 'hell: niedrig – dunkel: 30 m und höher' }, { zahl: true, text: 'Höhe in m (ganz nah dran)' }] },
 ];
 export const ebene = (id: string) => EBENEN.find((x) => x.id === id);
 
@@ -166,6 +170,8 @@ export function getMapBei(adresse: string, layer: string, a: Ausschnitt, b: numb
 
 /** Ist die Ebene bei diesem Maßstab zu sehen? */
 export const sichtbar = (e: Ebene, mpp: number) => !e.bis || mpp <= e.bis;
+/** Kommt aus einem Kartendienst (Kacheln, PDF, Legende vom Dienst) – nicht die Zeichnungen des Bauportals. */
+export const ausDienst = (e: Ebene) => e.basis !== 'zeichnung';
 /** Die Bilder von unten nach oben: in der gewählten Reihenfolge die eingeschalteten und bei diesem Maßstab sichtbaren Ebenen – genau die,
  *  die eingeschaltet sind (die blasse Karte ist eine Ebene wie jede andere und lässt sich ausschalten, 04.12.2026). */
 export const schichten = (reihe: string[], an: Set<string>, mpp: number): Ebene[] =>

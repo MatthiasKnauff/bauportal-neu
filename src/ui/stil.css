@@ -3062,10 +3062,9 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .st-ordner-app { position: relative; min-width: 0; display: flex; } .st-ordner-app > .kachel { flex: 1; min-width: 0; }
 .st-ordner-app .st-mini { position: absolute; top: -6px; right: -6px; }
 /* App Karte: Gebäudehöhen aus dem 3D-Gebäudemodell (Stellschraube „ueber“ des Bausteins Karte) */
-.gk-ueber { position: absolute; left: 0; top: 0; pointer-events: none; }
-.gk-hoehe { stroke: hsl(220 40% 35%); stroke-width: 0.8; fill-opacity: .75; }
+.gk-zeichnung { position: absolute; left: 0; top: 0; pointer-events: none; }
+.gk-hoehe { stroke: hsl(220 40% 35%); stroke-width: 0.8; }
 .gk-hoehe-text { font-size: calc(11 * var(--px)); text-anchor: middle; dominant-baseline: middle; fill: var(--text); paint-order: stroke; stroke: #fff; stroke-width: 3px; }
-.gk-hoehen-schalter { display: flex; gap: calc(6 * var(--px)); align-items: center; font-size: calc(13 * var(--px)); margin: calc(4 * var(--px)) 0 calc(8 * var(--px)); }
 /* Suchwörter markiert – überall gleich (Bautagebuch-Suche, Kataloge) */
 mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .mitte-3d-hinweis { margin: 0 0 calc(6 * var(--px)); }

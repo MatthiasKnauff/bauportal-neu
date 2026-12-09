@@ -1,10 +1,12 @@
 // Grundstückskarte: Ebenen, Ausschnitt in UTM 32, Adressen der Kartendienste, Bodenrichtwerte aus der Sachabfrage.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stadtDienste, getMapBei, EBENEN, ausschnitt, ausschnittLesen, ebene, getFeatureInfo, getMap, inNrwUtm, richtwerteLesen } from '../src/kern/grundstueckskarte';
+import { stadtDienste, getMapBei, EBENEN, ausDienst, ausschnitt, ausschnittLesen, ebene, getFeatureInfo, getMap, inNrwUtm, richtwerteLesen } from '../src/kern/grundstueckskarte';
 
 test('Ebenen: Kataster zuerst eingeschaltet, Luftbild unten, nur bekannte', () => {
-  assert.deepEqual(EBENEN.map((x) => x.id), ['blass', 'karte', 'luftbild', 'gelaende', 'versickerung', 'erdwaerme', 'untergrund', 'bergbau', 'starkregen', 'hochwasser', 'bodenrichtwert', 'denkmal', 'bplan', 'kataster']);
+  assert.deepEqual(EBENEN.map((x) => x.id), ['blass', 'karte', 'luftbild', 'gelaende', 'versickerung', 'erdwaerme', 'untergrund', 'bergbau', 'starkregen', 'hochwasser', 'bodenrichtwert', 'denkmal', 'bplan', 'kataster', 'hoehen']);
+  // Gebäudehöhen (09.12.2026): eine Ebene wie die anderen, zeichnet aber das Bauportal – nicht im PDF, kein Kartendienst
+  assert.deepEqual(EBENEN.filter((x) => !ausDienst(x)).map((x) => x.id), ['hoehen']);
   assert.equal(ebene('untergrund')!.layer, 'Planquadrate500m,NZ.HazardArea');   // mit dem 500-m-Raster: dort stehen Bergbau, Methan und Karst samt Legende (Wunsch 04.12.2026)
   assert.deepEqual(EBENEN.filter((x) => x.vorgabe).map((x) => x.id), ['blass', 'kataster'], 'ab Werk: blasse Karte darunter, Kataster darüber');
   assert.equal(ebene('irgendwas'), undefined);

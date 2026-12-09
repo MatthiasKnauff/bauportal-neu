@@ -1,7 +1,7 @@
 // Grundstückskarte in der Druckseite (Wunsch 04.12.2026): Bilder, Angaben und Legenden im Browser für den Block „karte“ (kern/kartendruck.ts),
 // dazu Verschieben (ziehen) und Zoomen (Rad) in der Vorschau – der Ausschnitt gilt nur für diesen Ausdruck.
 import { createResource, type Accessor } from 'solid-js';
-import { ebene } from '../kern/grundstueckskarte';
+import { ausDienst, ebene } from '../kern/grundstueckskarte';
 import { MASSSTAEBE, angabenZeilen, bildpunkte, druckAusschnitt, kartenQuellen as quellenText, type GrundstueckAngaben, type KartenAuftrag, type KartenDruck } from '../kern/kartendruck';
 import { ruf } from './unterbau/api';
 
@@ -15,7 +15,7 @@ export function kartenQuellen(karte: Accessor<KartenAuftrag | undefined>): Acces
     const w = wo ? await ruf<GrundstueckAngaben>('/api/grundstueck/werte', wo).catch((f) => { fehlt.push(`Angaben zum Grundstück (${(f as Error).message})`); return null; }) : null;
     const legenden: Record<string, number> = {};
     await Promise.all(e.map(async (k) => { const [id, n] = k.split('|') as [string, string];
-      const eb = ebene(id); if (!eb || eb.zeichen || ['blass', 'karte', 'luftbild'].includes(id)) return;
+      const eb = ebene(id); if (!eb || !ausDienst(eb) || eb.zeichen || ['blass', 'karte', 'luftbild'].includes(id)) return;
       legenden[k] = (await ruf<{ anzahl: number }>(`/api/grundstueck/legenden?${new URLSearchParams({ ebene: id, n })}`).catch(() => ({ anzahl: 0 }))).anzahl; }));
     return { angaben: angabenZeilen(w), legenden, fehlt };
   });
@@ -25,7 +25,7 @@ export function kartenQuellen(karte: Accessor<KartenAuftrag | undefined>): Acces
 /** Daten des Blocks im Browser: Bilder über den Kartendienst des Bauportals für den Ausschnitt auf dem Blatt */
 export function kartenImBrowser(k: KartenAuftrag, mm: { breite: number; hoehe: number }, g: Geholt | undefined): KartenDruck {
   const a = druckAusschnitt(k, mm), { b, h } = bildpunkte(mm, 110), bbox = a.join(',');
-  const E = k.ebenen.map((x) => ({ x, eb: ebene(x.id) })).filter((y) => !!y.eb);
+  const E = k.ebenen.map((x) => ({ x, eb: ebene(x.id) })).filter((y) => !!y.eb && ausDienst(y.eb));
   return {
     auftrag: k,
     bilder: E.map(({ x }) => ({ src: `/api/grundstueck/bild?${new URLSearchParams({ ebene: x.id, bbox, b: String(b), h: String(h), n: String(x.n ?? 0) })}`, deckkraft: x.d })),
