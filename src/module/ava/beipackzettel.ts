@@ -380,6 +380,7 @@ export const aufmass: ObjektModell = {
     // Anerkannter Anteil (Entscheidung 09.12.2026): z. B. Elektro-Grobinstallation 70 %, Gerüst vor dem Abbau 90 % – leer = 100 %. Gerechnet wird Menge × Anteil (× EP).
     { name: 'anteil', titel: 'anerkannt (%)', art: 'zahl', spalte: true, breite: 90 },
     { name: 'quelle', titel: 'Herkunft', art: 'auswahl', optionen: [{ wert: 'eigen', titel: 'eigenes Aufmaß' }, { wert: 'firma', titel: 'lt. Firma übernommen' }], spalte: true, breite: 130 },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -392,6 +393,7 @@ export const rechnungsmenge: ObjektModell = {
     { name: 'rechnung', titel: 'Rechnung', art: 'verweis', ziel: 'rechnung', pflicht: true, inListe: true, breite: 160 },
     { name: 'position', titel: 'Position', art: 'verweis', ziel: 'lv_position', pflicht: true, inListe: true, breite: 220 },
     { name: 'menge', titel: 'Menge (Stand) laut Firma', art: 'zahl', inListe: true, breite: 120 },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -441,6 +443,7 @@ export const rechnung: ObjektModell = {
     { name: 'bezahlt_am', spalte: true, titel: 'Bezahlt am', art: 'datum', kartenBreite: 3, gruppe: 'Zahlung' },
     { name: 'gezahlt', spalte: true, titel: 'Gezahlt brutto in €', art: 'zahl', kartenBreite: 3, gruppe: 'Zahlung' },
     { name: 'notiz', titel: 'Prüfvermerk', art: 'langtext', gruppe: 'Prüfung' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -456,6 +459,7 @@ export const rechnungszeile: ObjektModell = {
     { name: 'menge', titel: 'Menge', art: 'zahl', inListe: true, breite: 90 },
     { name: 'einheit', titel: 'EH', art: 'text', inListe: true, breite: 60 },
     { name: 'ep', titel: 'EP / Satz in €', art: 'zahl', inListe: true, breite: 100 },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 

@@ -62,6 +62,7 @@ export const personalPerson: ObjektModell = {
     { name: 'einw_gedruckt', titel: 'Datenschutzhinweise gedruckt', art: 'text', gruppe: 'Datenschutz' },
     { name: 'einw_zurueck', titel: 'Unterschrieben zurück am (Blatt in die Akte, Ordner 05)', art: 'datum', gruppe: 'Datenschutz' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -76,6 +77,7 @@ export const personalFrist: ObjektModell = {
     { name: 'vorab', titel: 'Tage vorher erinnern', art: 'zahl', inListe: true, breite: 110 },
     { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', inListe: true, breite: 90 },
     { name: 'notiz', titel: 'Notiz', art: 'text' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 

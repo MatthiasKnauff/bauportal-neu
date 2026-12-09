@@ -25,6 +25,7 @@ export const zeitTag: ObjektModell = {
     { name: 'notiz', titel: 'Notiz', art: 'text' },
     { name: 'bestaetigt', titel: 'Bestätigt am', art: 'text' },
     { name: 'verworfen', titel: 'Verworfene Vorschläge', art: 'text', verborgen: true },   // [[von, bis], …] in Minuten
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 /** Eine Zeit: von–bis, Projekt (leer: ohne Projekt), Tätigkeit (Leistungsphase, Fahrt, Büro …), Notiz, woher. */
@@ -40,6 +41,7 @@ export const zeitEintrag: ObjektModell = {
     { name: 'notiz', titel: 'Notiz', art: 'text' },
     { name: 'quelle', titel: 'Woher', art: 'auswahl', verborgen: true, optionen: [{ wert: 'hand', titel: 'von Hand' }, { wert: 'puls', titel: 'Arbeit in der Plattform' }, { wert: 'vorort', titel: 'vor Ort' }, { wert: 'fahrt', titel: 'Fahrt (geschätzt)' }, { wert: 'unterwegs', titel: 'Fahrt' }, { wert: 'stoppuhr', titel: 'Stoppuhr' }] },
     { name: 'km', titel: 'km', art: 'zahl', verborgen: true },   // Fahrt: Abstand Einsteigen–Aussteigen
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 /** Urlaubsantrag (wie bisher): Urlaub, Frei, Fortbildung … werden beantragt; über den Antrag entscheidet, wer die Arbeitszeitmodelle
@@ -62,6 +64,7 @@ export const zeitAntrag: ObjektModell = {
     { name: 'entschieden_von', titel: 'Entschieden von', art: 'text' },
     { name: 'entschieden', titel: 'Entschieden am', art: 'text' },
     { name: 'rueckzug', titel: 'Zurückziehen erbeten', art: 'ja_nein' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 /** Vor Ort (wie bisher, iPhone-Kurzbefehl): je Person die Einstellungen – an, Arbeitszeitfenster, Tage, Radius, Tagesbericht anlegen,
@@ -110,6 +113,7 @@ export const zeitPerson: ObjektModell = {
     { name: 'ab', titel: 'Zeiterfassung ab', art: 'datum', inListe: true, gruppe: 'Zeitkonto' },
     { name: 'aus', titel: 'Keine Zeiterfassung (z. B. Externe)', art: 'ja_nein', inListe: true, gruppe: 'Zeitkonto' },
     { name: 'satz', titel: 'Stundensatz (€; aus dem Gehalt, wenn eins in Personal steht; leer: der des Büros)', art: 'zahl', gruppe: 'Honorar' },   // wie bisher: Kosten der Zeiten im Honorar
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 /** Einstellungen des Büros (wie bisher Verwaltung → Zeiten): Takt, Pause, Arbeitszeit je Wochentag. */

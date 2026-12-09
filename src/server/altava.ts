@@ -9,6 +9,7 @@ import type { Werte } from '../kern/modell';
 import { jsonAus, textVon, tagAus } from '../kern/werttext';
 import { abgleicher, type Eintrag } from './uebernahme';
 import { altBereich, altTabellen, type AltLesen } from './altdb';
+import { rechenweg } from '../kern/rechenweg';
 
 type Alt = Record<string, unknown>;
 /** Eine Zeile des alten LV (ava_lv.data.items) */
@@ -50,7 +51,7 @@ export async function avaPlanen(lesen: AltLesen, c: PoolClient, register: import
   const a = abgleicher(c, register, {}, HERKUNFT, [HERKUNFT]);
   const lvE: Eintrag[] = [], posE: Eintrag[] = [], ntE: Eintrag[] = [], angE: Eintrag[] = [], preisE: Eintrag[] = [];
   let ohneProjekt = 0, ohneBieter = 0;
-  const lvProjekt = new Map<string, string>();
+  const lvProjekt = new Map<string, string>(), auftragFirma = new Map<string, string>();
   for (const l of lvs) {
     const projekt = n.projekt(l.project_id);
     if (!projekt) { ohneProjekt++; continue; }
@@ -82,7 +83,7 @@ export async function avaPlanen(lesen: AltLesen, c: PoolClient, register: import
       const bieter = n.kontakt(x.contact_id, x.bieter);
       if (!bieter) { ohneBieter++; continue; }
       const ak = `altdb:angebot:${x.id}`, beauftragt = v.angebot_id != null && String(v.angebot_id) === String(x.id);
-      if (beauftragt) beauftragtDa = true;
+      if (beauftragt) { beauftragtDa = true; auftragFirma.set(String(l.id), bieter); }
       const ad = jsonAus<Alt>(x.daten, {});
       angE.push({ kennung: ak, werte: () => ({ projekt, lv: a.ort.lv!.get(k)!, bieter, eingang: tagAus(x.eingang), nachlass: zahl(x.nachlass) || null, nachlass_eur: zahl(x.nachlass_eur) || null,
         skonto: zahl(x.skonto) || null, skonto_tage: zahl(x.skonto_tage) || null, notiz: textVon(x.notiz), nummer: textVon(ad.nummer), angebot_vom: tagAus(ad.datum ?? ad.angebot_vom),
@@ -95,6 +96,7 @@ export async function avaPlanen(lesen: AltLesen, c: PoolClient, register: import
     if (!beauftragtDa && v.contact_id != null && (Object.keys(vergabePreise).length || v.frei)) {
       const bieter = n.kontakt(v.contact_id, v.bieter);
       if (bieter) {
+        auftragFirma.set(String(l.id), bieter);
         const ak = `altdb:auftrag:${l.id}`;
         angE.push({ kennung: ak, werte: () => ({ projekt, lv: a.ort.lv!.get(k)!, bieter, beauftragt: true, auftragsdatum: tagAus(v.datum), nachlass: zahl(v.nachlass) || null, skonto: zahl(v.skonto) || null }) });
         for (const [pid, ep] of Object.entries(vergabePreise)) if (zahl(ep) !== null) preisE.push({ kennung: `altdb:auftragspreis:${l.id}:${pid}`,
@@ -109,9 +111,60 @@ export async function avaPlanen(lesen: AltLesen, c: PoolClient, register: import
   await a.abgleichen('lv_position', posE, gehoert('altdb:pos:'));
   await a.abgleichen('angebot', angE, (k) => k.startsWith('altdb:angebot:') || k.startsWith('altdb:auftrag:'));
   await a.abgleichen('angebot_preis', preisE.filter((p) => { const w = (p.werte as () => Werte)(); return !!w.position; }), (k) => k.startsWith('altdb:preis:') || k.startsWith('altdb:auftragspreis:'));
+  await aufmassUndRechnungen(lesen, da, a, n, lvProjekt, auftragFirma, hinweise);
   if (ohneProjekt) hinweise.push(`${ohneProjekt} LVs gehören zu Projekten, die noch nicht übernommen sind – erst das Bautagebuch (Projekte) übernehmen, dann noch einmal.`);
   if (ohneBieter) hinweise.push(`${ohneBieter} Angebote ohne zugeordnete Firma in den Adressen wurden ausgelassen.`);
   return { je: a.je, hinweise, liste: a.liste, lvProjekt };
 }
 
-altBereich({ id: 'ava', titel: 'AVA (LVs, Angebote, Aufträge, Nachträge)', tabellen: ['ava_lv', 'ava_angebot'], planen: async (lesen, c, register) => { const r = await avaPlanen(lesen, c, register); return { je: r.je, hinweise: r.hinweise, liste: r.liste }; } });
+altBereich({ id: 'ava', titel: 'AVA (LVs, Angebote, Aufträge, Nachträge, Aufmaß, Rechnungen)', tabellen: ['ava_lv', 'ava_angebot', 'ava_aufmass', 'ava_rechnung'], planen: async (lesen, c, register) => { const r = await avaPlanen(lesen, c, register); return { je: r.je, hinweise: r.hinweise, liste: r.liste }; } });
+
+/** Rechnungsarten: alt „regie“ heißt hier Stundenlohnrechnung */
+const RE_ART: Record<string, string> = { abschlag: 'abschlag', schluss: 'schluss', nachtrag: 'nachtrag', regie: 'stundenlohn', sicherheit: 'sicherheit' };
+/** Rechenweg einer alten Aufmaßzeile: jede war ein Beitrag zur Summe – hier also ein Zuwachs („+ …“). Die Formel nur, wenn sie die
+ *  gespeicherte Menge ergibt, sonst die Menge selbst. */
+function rechenwegAlt(formel: string, menge: number): string {
+  const f = formel.replace(/^=/, '').trim(), s = f ? rechenweg(f).summe : null;
+  if (f && s != null && Math.abs(s - menge) < 0.0005) return /^[-−–]/.test(f) ? f : `+ ${f}`;
+  return menge < 0 ? `- ${String(-menge).replace('.', ',')}` : `+ ${String(menge).replace('.', ',')}`;
+}
+
+/** Aufmaß (ava_aufmass) und Rechnungen (ava_rechnung, Prüfdaten im JSON „data“) – nach den LVs und Positionen derselben Übernahme. */
+async function aufmassUndRechnungen(lesen: AltLesen, da: Set<string>, a: ReturnType<typeof abgleicher>, n: Awaited<ReturnType<typeof nachschlagen>>,
+  lvProjekt: Map<string, string>, auftragFirma: Map<string, string>, hinweise: string[]) {
+  const reE: Eintrag[] = [], amE: Eintrag[] = [], mengeE: Eintrag[] = [], zeileE: Eintrag[] = [];
+  const pos = (lv: unknown, p: unknown) => a.ort.lv_position?.get(`altdb:pos:${lv}:${p}`) ?? null;
+  const lvVon = (lv: unknown) => a.ort.lv?.get(`altdb:lv:${lv}`) ?? null;
+  let ohnePos = 0;
+  for (const r of da.has('ava_rechnung') ? await lesen<Alt>('select * from ava_rechnung order by lv_id, nr, id') : []) {
+    const projekt = lvProjekt.get(String(r.lv_id)); if (!projekt) continue;
+    const d = jsonAus<Alt>(r.data, {}), art = RE_ART[textVon(r.art)] ?? 'abschlag', rk = `altdb:re:${r.id}`;
+    const hand = d.hand && typeof d.hand === 'object' ? d.hand as Alt : null;
+    reE.push({ kennung: rk, werte: () => ({ projekt, lv: lvVon(r.lv_id), firma: auftragFirma.get(String(r.lv_id)) ?? null, art, nummer: textVon(r.re_nr), bezeichnung: textVon(d.titel),
+      lfd: String(r.nr ?? ''), datum: tagAus(r.datum), eingang: tagAus(r.eingang), betrag: art === 'sicherheit' ? zahl(d.betrag) : zahl(r.gefordert),
+      geprueft: d.frei != null ? zahl(d.frei) : null, pruefweg: art === 'stundenlohn' || d.frei != null ? 'ohne' : 'rechenweg',
+      einbehalt: d.einbehalt_hand ? zahl(d.einbehalt) : null, strafe: zahl(d.strafe), zahlbetrag_hand: hand ? zahl(hand.betrag) : null, hand_grund: hand ? textVon(hand.grund) : '',
+      status: textVon(d.bezahlt) ? 'bezahlt' : textVon(r.status) === 'geprueft' ? 'geprueft' : 'offen', bezahlt_am: tagAus(d.bezahlt), gezahlt: zahl(d.gezahlt), notiz: textVon(r.notiz) }) });
+    const fm = d.firma_mengen && typeof d.firma_mengen === 'object' ? d.firma_mengen as Alt : {};
+    for (const [pid, m] of Object.entries(fm)) {
+      if (zahl(m) === null) continue;
+      if (!pos(r.lv_id, pid)) { ohnePos++; continue; }
+      mengeE.push({ kennung: `altdb:remenge:${r.id}:${pid}`, werte: () => ({ projekt, rechnung: a.ort.rechnung!.get(rk)!, position: pos(r.lv_id, pid), menge: zahl(m) }) });
+    }
+    (Array.isArray(d.zeilen) ? d.zeilen as Alt[] : []).forEach((z, i) => zeileE.push({ kennung: `altdb:rezeile:${r.id}:${i}`,
+      werte: () => ({ projekt, rechnung: a.ort.rechnung!.get(rk)!, text: textVon(z.text), menge: zahl(z.menge), einheit: textVon(z.einheit), ep: zahl(z.ep) }) }));
+  }
+  for (const m of da.has('ava_aufmass') ? await lesen<Alt>('select * from ava_aufmass order by lv_id, pos_id, id') : []) {
+    const projekt = lvProjekt.get(String(m.lv_id)); if (!projekt) continue;
+    if (!pos(m.lv_id, m.pos_id)) { ohnePos++; continue; }
+    const menge = zahl(m.menge) ?? 0;
+    amE.push({ kennung: `altdb:aufmass:${m.id}`, werte: () => ({ projekt, lv: lvVon(m.lv_id), position: pos(m.lv_id, m.pos_id),
+      rechnung: m.rechnung_id != null ? a.ort.rechnung?.get(`altdb:re:${m.rechnung_id}`) ?? null : null, datum: textVon(m.datum).slice(0, 10), ort: textVon(m.ort),
+      rechenweg: rechenwegAlt(textVon(m.formel), menge), quelle: 'eigen' }) });
+  }
+  await a.abgleichen('rechnung', reE, (k) => k.startsWith('altdb:re:'));
+  await a.abgleichen('rechnungsmenge', mengeE, (k) => k.startsWith('altdb:remenge:'));
+  await a.abgleichen('rechnungszeile', zeileE, (k) => k.startsWith('altdb:rezeile:'));
+  await a.abgleichen('aufmass', amE, (k) => k.startsWith('altdb:aufmass:'));
+  if (ohnePos) hinweise.push(`${ohnePos} Aufmaßzeilen bzw. Mengen der Firma gehören zu Positionen, die es im LV nicht mehr gibt – ausgelassen.`);
+}

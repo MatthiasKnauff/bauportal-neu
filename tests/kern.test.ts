@@ -4138,3 +4138,80 @@ test('Umzug aus der alten Datenbank: Pläne (Einstellungen, Planordner, Gewerke 
     assert.equal(nochmal.liste.length, 0, 'noch einmal: nichts doppelt');
   } finally { await weg(); }
 });
+
+test('Umzug aus der alten Datenbank: AVA mit Aufmaß und Rechnungen', async () => {
+  const { altBereichVon } = await import('../src/server/altdb');
+  await import('../src/server/altava');
+  const { beitrag } = await import('../src/module/ava/aufmass');
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db);
+    const pid = randomUUID(), fid = randomUUID();
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: pid, werte: { name: 'Haus A', kennung: 'alt:projekt:7' } });
+    await tun(db, admin, { objekt: 'kontakt', art: 'anlegen', objektId: fid, werte: { name: 'Bau GmbH', kennung: 'alt:kontakt:4' } });
+    const alt: Record<string, unknown[]> = {
+      tabellen: ['ava_lv', 'ava_angebot', 'ava_aufmass', 'ava_rechnung'].map((t) => ({ t })),
+      ava_lv: [{ id: 2, project_id: 7, nr: '01', name: 'Rohbau', status: 'vergeben', data: JSON.stringify({ items: [{ id: 'p1', typ: 'pos', oz: '01.0010', kurz: 'Mauerwerk', menge: 100, einheit: 'm2' }] }),
+        vergabe: JSON.stringify({ angebot_id: 9, datum: '2026-10-01' }) }],
+      ava_angebot: [{ id: 9, lv_id: 2, contact_id: 4, preise: JSON.stringify({ p1: 50 }) }],
+      ava_rechnung: [{ id: 5, lv_id: 2, nr: 1, art: 'abschlag', datum: '2026-11-02', eingang: '2026-11-03', re_nr: 'R-77', gefordert: 2600, status: 'geprueft',
+        data: JSON.stringify({ firma_mengen: { p1: 52 }, bezahlt: '2026-11-20', gezahlt: 2900 }), notiz: 'ok' },
+      { id: 6, lv_id: 2, nr: 2, art: 'regie', gefordert: 300, status: 'offen', data: JSON.stringify({ zeilen: [{ text: 'Helfer', menge: 4, einheit: 'h', ep: 45 }] }) }],
+      ava_aufmass: [{ id: 1, lv_id: 2, pos_id: 'p1', datum: '2026-11-01', ort: 'EG', formel: '10*5', menge: 50, rechnung_id: 5 },
+        { id: 2, lv_id: 2, pos_id: 'p1', datum: '2026-11-05', ort: 'OG', formel: 'kaputt(', menge: 3.5, rechnung_id: null }],
+    };
+    const lesen = async (sql: string) => { const t = /from (\w+)/.exec(sql)![1]!; return (t === 'information_schema' ? alt.tabellen : alt[t] ?? []) as never; };
+    const plan = await alsBenutzer(db, admin, (c) => altBereichVon('ava')!.planen(lesen, c, register, db));
+    await vorgangAusfuehren(db, register, admin, plan.liste);
+    const s = (await schnappschuss(db, register, admin)).objekte;
+    const re = s.rechnung!.sort((x, y) => String(x.werte.lfd).localeCompare(String(y.werte.lfd)));
+    assert.deepEqual(re.map((r) => [r.werte.art, r.werte.nummer, r.werte.status, r.werte.firma, r.werte.betrag]), [['abschlag', 'R-77', 'bezahlt', fid, 2600], ['stundenlohn', '', 'offen', fid, 300]]);
+    assert.deepEqual(s.rechnungsmenge!.map((m) => [m.werte.rechnung, m.werte.menge]), [[re[0]!.id, 52]]);
+    assert.deepEqual(s.rechnungszeile!.map((z) => [z.werte.rechnung, z.werte.text, z.werte.ep]), [[re[1]!.id, 'Helfer', 45]]);
+    const am = s.aufmass!.sort((x, y) => String(x.werte.ort).localeCompare(String(y.werte.ort)));
+    assert.deepEqual(am.map((z) => [z.werte.ort, z.werte.rechenweg, z.werte.rechnung ?? null, beitrag(z)]), [['EG', '+ 10*5', re[0]!.id, 50], ['OG', '+ 3,5', null, 3.5]]);
+    assert.equal((await alsBenutzer(db, admin, (c) => altBereichVon('ava')!.planen(lesen, c, register, db))).liste.length, 0, 'noch einmal: nichts doppelt');
+  } finally { await weg(); }
+});
+
+test('Umzug aus der alten Datenbank: Personal und Zeiten', async () => {
+  const { altBereichVon } = await import('../src/server/altdb');
+  await import('../src/server/altpersonal');
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db);
+    const anna = randomUUID(), chef = randomUUID(), pid = randomUUID();
+    await tun(db, admin, { objekt: 'benutzer', art: 'anlegen', objektId: anna, werte: { name: 'Anna Bau', anmeldename: 'anna', rolle: rolleId('mitarbeiter') } });
+    await tun(db, admin, { objekt: 'benutzer', art: 'anlegen', objektId: chef, werte: { name: 'Chef', anmeldename: 'chef', rolle: rolleId('bueroleitung') } });
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: pid, werte: { name: 'Haus A', kennung: 'alt:projekt:7' } });
+    await tun(db, admin, { objekt: 'zeit_person', art: 'anlegen', objektId: randomUUID(), werte: { benutzer: anna, soll_woche: 40 } });
+    const alt: Record<string, unknown[]> = {
+      tabellen: ['settings', 'users', 'personal_person', 'personal_frist', 'zeit_person', 'zeit_tag', 'zeit_eintrag', 'zeit_antrag'].map((t) => ({ t })),
+      settings: [{ key: 'personal_gehalt_feld', value: '1' }],
+      users: [{ id: 1, name: 'Anna Bau', vorgesetzter: 2 }, { id: 2, name: 'Chef' }, { id: 3, name: 'admin' }],
+      personal_person: [{ user_id: 1, eintritt: '2020-01-01', telefon: '0201 1', gehalt: '3.500,00 €', daten: JSON.stringify({ taetigkeit: 'Bauleiterin', iban: 'DE00', urlaub_uebertrag: 3 }), personal: 1 },
+        { user_id: 3, personal: 0, daten: '{}' }],
+      personal_frist: [{ id: 1, user_id: 1, titel: 'Ersthelferin', bis: '2027-03-01', intervall: 24, vorab: 30 }],
+      zeit_person: [{ user_id: 1, soll_woche: 32, tage: '0123', urlaub: 30, saldo_start: 5, ab: '2026-01-01', aus: 0 }],
+      zeit_tag: [{ user_id: 1, tag: '2026-12-01', kommen: '08:00', gehen: '16:00', pause: 30, abw: '', bestaetigt: '2026-12-02', ignor: '[]' }],
+      zeit_eintrag: [{ id: 9, user_id: 1, tag: '2026-12-01', von: '08:00', bis: '12:00', project_id: 7, art: 'lph8', quelle: 'hand', fahrt: '' }, { id: 10, user_id: 3, tag: '2026-12-01', von: '1', bis: '2' }],
+      zeit_antrag: [{ id: 4, user_id: 1, von: '2026-12-22', bis: '2026-12-31', art: 'urlaub', tage: 6, status: 'genehmigt', entschieden_von: 'Chef' }],
+    };
+    const lesen = async (sql: string) => { const t = /from (\w+)/.exec(sql)![1]!; return (t === 'information_schema' ? alt.tabellen : alt[t] ?? []) as never; };
+    const plan = await alsBenutzer(db, admin, (c) => altBereichVon('personal')!.planen(lesen, c, register, db));
+    await vorgangAusfuehren(db, register, admin, plan.liste);
+    await plan.danach!();
+    const s = (await schnappschuss(db, register, admin)).objekte;
+    const p = s.personal_person!.map((x) => x.werte).filter((w) => w.benutzer === anna);   // je Konto legt das Bauportal ggf. selbst eine Akte an – die wird weitergeführt
+    assert.deepEqual(p.map((w) => [w.benutzer, w.eintritt, w.tel_privat, w.gehalt, w.taetigkeit, w.vorgesetzt, w.iban]), [[anna, '2020-01-01', '0201 1', 3500, 'Bauleiterin', chef, undefined]]);
+    assert.equal(await geheimnisLesen(db, `personal:${anna}:iban`), 'DE00', 'IBAN verschlüsselt im Geheimnisspeicher');
+    assert.equal(s.personal_frist!.length, 1);
+    assert.deepEqual(s.zeit_person!.map((x) => [x.werte.benutzer, x.werte.soll_woche, x.werte.tage, x.werte.uebertrag]), [[anna, 40, '0,1,2,3', 3]], 'das vorhandene Modell weitergeführt – von Hand Eingetragenes bleibt');
+    const sys = (await schnappschuss(db, register, SYSTEM)).objekte;   // Zeiten gehören der Person – die Verwaltung sieht nur die eigenen
+    assert.deepEqual(sys.zeit_eintrag!.filter((x) => x.werte.benutzer === anna).map((x) => [x.werte.von, x.werte.projekt, x.werte.art]), [['08:00', pid, 'lph8']]);
+    assert.deepEqual(sys.zeit_tag!.map((x) => [x.werte.kommen, x.werte.pause]), [['08:00', 30]]);
+    assert.deepEqual(sys.zeit_antrag!.map((x) => [x.werte.status, x.werte.tage]), [['genehmigt', 6]]);
+    const nochmal = await alsBenutzer(db, admin, (c) => altBereichVon('personal')!.planen(lesen, c, register, db));
+    assert.deepEqual(Object.values(nochmal.je).map((z) => z.neu + z.geaendert), Object.values(nochmal.je).map(() => 0), 'noch einmal: nichts doppelt');
+  } finally { await weg(); }
+});
