@@ -31,16 +31,16 @@ import { RaumWahl, raeumeVon, type Raum } from './raumwahl';
 const buero = () => sicht.buero?.[BUERO_ID]?.werte;
 
 const RART: Record<string, string> = { abschlag: 'AR', schluss: 'SR', nachtrag: 'NT-Rg.', stundenlohn: 'Stundenlohn' };
-const heute = () => new Date().toLocaleDateString('de-DE');
 export function Aufmasspruefung(m: Mitte): JSX.Element {
   const lv = () => lvVon(m);
   const a = aufmassVon(() => lv()?.id);
-  const schreiben = () => darf('aufmass', 'schreiben') && !a.fest();
+  // Aufmaß nur zu einer Rechnung (Entscheidung 09.12.2026) – ohne Rechnung lässt sich nichts erfassen
+  const schreiben = () => darf('aufmass', 'schreiben') && !!a.r() && !a.fest();
   const kum = () => !a.r() || ketteVon(a.r()!) !== null;
   const lvId = () => lv()!.id, projekt = () => lv()!.werte.projekt ?? null;
   /** Stand oder Zuwachs direkt in der Zelle: keine oder genau eine Zeile dieser Rechnung – sie wird angelegt bzw. ersetzt. */
   const direkt = (q: Zeile, eingabe: string): string | void => {
-    if (!schreiben()) return a.fest() ? 'Diese Rechnung ist geprüft – das Aufmaß steht fest.' : 'Keine Berechtigung.';
+    if (!schreiben()) return !a.r() ? 'Aufmaß gibt es nur zu einer Rechnung – erst unter „Rechnungen“ eine anlegen.' : a.fest() ? 'Diese Rechnung ist geprüft – das Aufmaß steht fest.' : 'Keine Berechtigung.';
     const Z = a.eigene(q.id);
     if (Z.length > 1) return 'Diese Position hat mehrere Aufmaßzeilen – rechts in der Karte ändern.';
     const ohne = (a.stand().get(q.id) ?? 0) - (Z[0] ? beitrag(Z[0]) ?? 0 : 0);
@@ -48,7 +48,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     const neu = zeileAus(eingabe, ohne); if (!neu) return 'Den Rechenweg verstehe ich nicht – z. B. „4,5*5 + 2*16,25“ (Stand) oder „+ 2*2,5“ (Zuwachs).';
     const werte = { rechenweg: neu.rechenweg, basis: neu.basis };
     if (Z[0]) ausfuehren({ objekt: 'aufmass', art: 'aendern', objektId: Z[0].id, werte }, 'Aufmaß');
-    else ausfuehren({ objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), lv: lvId(), position: q.id, rechnung: a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null, datum: heute(), quelle: 'eigen', ...werte } }, 'Aufmaß');
+    else ausfuehren({ objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), lv: lvId(), position: q.id, rechnung: a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null, quelle: 'eigen', ...werte } }, 'Aufmaß');
   };
   const vorTitel = () => { const v = vorige(a.rechnungen(), a.r()); return v ? `bis ${RART[String(v.werte.art)] ?? ''} ${String(v.werte.nummer ?? '')}`.trim() : 'bisher'; };
   const geprueft = (y: Zeile) => a.stand().get(y.id) ?? 0;
@@ -105,7 +105,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     for (const q of pos) {
       const f = a.firma().get(q.id)?.werte.menge; if (f == null || f === '') continue;
       const d = Math.round((zahl(f) - (a.stand().get(q.id) ?? 0)) * 10000) / 10000; if (d <= 0) continue;
-      b.push({ objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), lv: lvId(), position: q.id, rechnung: a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null, datum: heute(), ort: 'lt. Firma', rechenweg: `+ ${zahlText(d)}`, quelle: 'firma' } });
+      b.push({ objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), lv: lvId(), position: q.id, rechnung: a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null, ort: 'lt. Firma', rechenweg: `+ ${zahlText(d)}`, quelle: 'firma' } });
     }
     if (!b.length) { hinweis('Nirgends fordert die Firma mehr als aufgemessen.'); return; }
     ausfuehrenMehrere(b, 'Mengen der Firma übernommen'); hinweis(`${b.length} ${b.length === 1 ? 'Position' : 'Positionen'}: Mehrmenge der Firma als Zeile „lt. Firma“ eingetragen – rückgängig mit Strg+Z.`);
@@ -140,7 +140,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     <Show when={weise() !== 'baum' || !lv()} fallback={<AufmassBaum lv={lv()!} a={a} onPosition={(r, q) => { if (r) setRechnungWahl(r); setWeise('erfassen'); queueMicrotask(() => setLvZeiger(q)); }} />}>
     <LvBaum m={m} spalten={spalten} speicher={`bp_spalten_aufmass_${kum() ? 'k' : 'e'}`} ansicht="aufmass" mitNachtraegen doppelklick={(q) => { setErfassen(q.id); m.detailsZeigen?.(); }} ohneHinweise knoepfe={() => [...neuKnoepfe(), ...knoepfe()]} nur={mitAufmass} fuss={fuss()}
       oben={() => (<>
-        <RechnungsLeiste rechnungen={a.rechnungen()} gewaehlt={a.r()} onWahl={setRechnungWahl} leer="Noch keine Rechnung – unter „Rechnungen“ anlegen. Das Aufmaß lässt sich schon „laufend“ erfassen.">
+        <RechnungsLeiste rechnungen={a.rechnungen()} gewaehlt={a.r()} onWahl={setRechnungWahl} leer="Noch keine Rechnung – Aufmaß gibt es nur zu einer Rechnung; unter „Rechnungen“ eine anlegen.">
           <Show when={a.r() && lv()}><span class="am-einlesen"><AufmassEinlesen lv={lv()!} rechnung={a.r()!} positionen={positionen()} mengen={a.firma()} /></span></Show>
         </RechnungsLeiste>
         <Show when={a.fest()}><p class="hinweis-kasten lvt-hinweis-oben">🔒 {String(a.r()!.werte.nummer ?? 'Diese Rechnung')} ist geprüft – das Aufmaß steht fest. Ändern erst nach „Prüfung zurücknehmen“ (nur bei der letzten).</p></Show>
@@ -170,8 +170,10 @@ const [erfassen, setErfassen] = createSignal<string | null>(null);
 export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): JSX.Element {
   const a = aufmassVon(() => String(p.position.werte.lv));
   const q = () => p.position;
-  const alle = createMemo(() => a.zeilen().filter((z) => z.werte.position === q().id).sort((x, y) => String(x.werte.datum ?? '').localeCompare(String(y.werte.datum ?? ''))));
-  const schreiben = () => darf('aufmass', 'schreiben') && !a.fest();
+  // in der Reihenfolge der Eingabe – so rechnen auch Stand und Zuwachs (das Datum ist nicht mehr vorbelegt und ordnet nicht mehr, 09.12.2026)
+  const alle = createMemo(() => a.zeilen().filter((z) => z.werte.position === q().id));
+  // Aufmaß nur zu einer Rechnung (Entscheidung 09.12.2026) – ohne Rechnung lässt sich nichts erfassen
+  const schreiben = () => darf('aufmass', 'schreiben') && !!a.r() && !a.fest();
   const stand = () => a.stand().get(q().id) ?? 0, menge = () => zahl(q().werte.menge), pct = () => (menge() ? Math.round(stand() / menge() * 100) : null);
   const mehr = () => mehrmenge(stand(), menge(), buero());
   const R = (id: unknown) => a.rechnungen().find((r) => r.id === id);
@@ -202,7 +204,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   const dazu = () => {
     const t = neu().trim(); if (!t) return;
     const z = zeileAus(t, stand()); if (!z) { hinweis('Den Rechenweg verstehe ich nicht.', { art: 'fehler' }); return; }
-    ausfuehren({ objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: q().werte.projekt ?? null, lv: q().werte.lv ?? null, position: q().id, rechnung: a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null, datum: heute(), quelle: 'eigen', rechenweg: z.rechenweg, basis: z.basis } }, 'Aufmaßzeile');
+    ausfuehren({ objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: q().werte.projekt ?? null, lv: q().werte.lv ?? null, position: q().id, rechnung: a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null, quelle: 'eigen', rechenweg: z.rechenweg, basis: z.basis } }, 'Aufmaßzeile');
     setNeu('');
   };
   return (
@@ -245,7 +247,13 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
       <Show when={schreiben()}>
         <div class="am-neu"><input ref={(el) => createEffect(() => { if (erfassen() === q().id) queueMicrotask(() => { if (el.isConnected) { el.focus(); setErfassen(null); } }); })} value={neu()} placeholder="Stand (z. B. 4,5*5 + 2*16,25) oder + Zuwachs" aria-label="Neue Aufmaßzeile" onInput={(e) => setNeu(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); dazu(); } }} />
           <button type="button" class="knopf" onClick={dazu}>Hinzufügen</button></div>
-        <p class="still-text klein-text">Ohne Zeichen getippt ist es der Stand bis einschließlich dieser Rechnung, mit „+“ davor ein Zuwachs. Text vor einem Doppelpunkt ist Beschriftung („Wand Nord: 2,5*3“). „anerk. %“: nur ein Teil wird anerkannt (z. B. Grobinstallation 70, Gerüst vor dem Abbau 90) – Menge und Wert zählen zu diesem Anteil; für den Rest später eine weitere Zeile.</p>
+        {/* als kurze Liste statt eines Blocks (Wunsch 09.12.2026: „Text hübsch hinsetzen“) */}
+        <ul class="am-hilfe still-text klein-text">
+          <li><b>4,5*5</b> – der Stand bis einschließlich dieser Rechnung</li>
+          <li><b>+ 10</b> – ein Zuwachs zum bisherigen Stand</li>
+          <li><b>Wand Nord: 2,5*3</b> – Text vor dem Doppelpunkt ist die Beschriftung</li>
+          <li><b>anerk. %</b> – nur ein Teil wird anerkannt (z. B. Grobinstallation 70, Gerüst vor dem Abbau 90); Menge und Wert zählen zu diesem Anteil, den Rest später als eigene Zeile</li>
+        </ul>
         <button type="button" class="knopf klein" title="Flächen aus den Räumen des Gebäudemodells übernehmen – je Raum eine Aufmaßzeile" onClick={() => setRaumbuch(true)}>Aus dem Raumbuch …</button>
       </Show>
       <Show when={raumbuch()}><AusDemRaumbuch position={q()} rechnung={a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null} zu={() => setRaumbuch(false)} /></Show>
@@ -267,7 +275,7 @@ function AusDemRaumbuch(p: { position: Zeile; rechnung: string | null; zu: () =>
   const uebernehmen = () => {
     const l = raeume().filter((r) => gewaehlt().has(r.id) && r.flaeche > 0);
     ausfuehrenMehrere(l.map((r) => ({ objekt: 'aufmass', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: p.position.werte.projekt ?? null, lv: p.position.werte.lv ?? null,
-      position: p.position.id, rechnung: p.rechnung, datum: heute(), quelle: 'eigen', ort: [r.geschoss, r.nr, r.name].filter(Boolean).join(' '), rechenweg: `+ ${formel(r)}`, basis: null } })),
+      position: p.position.id, rechnung: p.rechnung, quelle: 'eigen', ort: [r.geschoss, r.nr, r.name].filter(Boolean).join(' '), rechenweg: `+ ${formel(r)}`, basis: null } })),
       `${l.length} Aufmaßzeilen aus dem Raumbuch`);
     hinweis(`${l.length} ${l.length === 1 ? 'Aufmaßzeile' : 'Aufmaßzeilen'} aus dem Raumbuch – rückgängig mit Strg+Z.`); p.zu();
   };

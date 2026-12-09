@@ -2,7 +2,7 @@
 // Bezeichnung, Stand, an wen vergeben, Eckdaten; darunter der Ablauf (Abfolge-Leiste), wie weit das LV ist. Wie im bisherigen Bauportal.
 import { datumText } from '../kern/datum';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
-import { angeboteVon, lvName, lvZahlen, positionenVon } from './avadaten';
+import { angeboteVon, lvName, lvStandVon, lvZahlen, positionenVon } from './avadaten';
 import { istZuschlag, zaehlt } from '../module/ava/rechnung';
 import { AppUmgebung } from './baukasten/rahmen';
 import type { Zeile } from '../kern/befehl';
@@ -14,10 +14,10 @@ import { anzeige } from './baukasten/feld';
 import { Zeichen } from './baukasten/zeichen';
 import { projektId, gewaehltesProjekt } from './projekt';
 import { karteOeffnen } from './unterbau/kartendialog';
-import { ausfuehren, ebenenWerte, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
+import { ebenenWerte, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { geerbt, istLeer } from '../kern/erben';
 import type { Wert } from '../kern/modell';
-import { darf, modell } from './unterbau/api';
+import { modell } from './unterbau/api';
 import { holen, merken } from './unterbau/speicher';
 import { nummerUndName, nachNummer } from '../kern/werttext';
 
@@ -103,8 +103,8 @@ function AvaKopf(p: Mitte): JSX.Element {
         {/* wie im bisherigen Bauportal: oben das LV wählen – gilt dann in allen Ansichten der AVA */}
         <div class="kopf-titel"><span class="kopf-ansicht">{ansichtTitel()}{eigeneWahl() ? '' : ':'}</span>
           <Show when={!eigeneWahl()}><span class="kopf-lv"><Auswahlliste titel="Leistungsverzeichnis" aussehen="titel" wert={z().id} optionen={lvListe()} onWert={(id) => lvWaehlen(p, id)} /></span></Show>
-          <Auswahlliste titel="Stand" aussehen="kapsel" vorsatz="Stand:" wert={String(z().werte.status ?? 'bearbeitung')} optionen={LV_STATUS} gesperrt={!darf('lv', 'schreiben')}
-            onWert={(w) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: z().id, werte: { status: w } }, 'Stand des LV')} /></div>
+          {/* Stand aus den Daten, nicht mehr von Hand (Wunsch 09.12.2026) – „aufgehoben“ setzt der Knopf „Nicht vergeben“ */}
+          <span class="kapsel-anzeige" title="Ergibt sich aus Versand, eingegangenen Angeboten, Auftrag und Rechnungen – „aufgehoben“ über „Nicht vergeben“"><small>Stand:</small> {LV_STATUS.find((o) => o.wert === lvStandVon(z()))?.titel}</span></div>
         <span class="kopf-rechts">
         <Show when={auftrag()} fallback={<span class="kopf-firma offen">{z().werte.status === 'aufgehoben' ? ['nicht vergeben', NICHT_GRUENDE.find((g) => g.wert && g.wert === z().werte.nicht_vergeben_grund)?.titel, z().werte.nicht_vergeben_am ? `am ${anzeige(modell('lv').felder.find((f) => f.name === 'nicht_vergeben_am')!, z().werte.nicht_vergeben_am)}` : ''].filter(Boolean).join(' · ') : 'noch nicht vergeben'}</span>}>
           {(a) => <span class="kopf-firma">{anzeige(modell('angebot').felder.find((f) => f.name === 'bieter')!, a().werte.bieter)}{a().werte.auftragsdatum ? ` · beauftragt am ${anzeige(modell('angebot').felder.find((f) => f.name === 'auftragsdatum')!, a().werte.auftragsdatum)}` : ''}</span>}
@@ -124,7 +124,7 @@ function abfolge(p: Mitte, ansicht: string) {
   if (!z) return undefined;
   const ang = lebende('angebot').filter((a) => a.werte.lv === z.id);
   const { schritte, stand } = avaAbfolge({
-    status: String(z.werte.status ?? 'bearbeitung'),
+    status: lvStandVon(z),
     angeschrieben: ang.length, eingegangen: ang.filter((a) => a.werte.eingang).length,
     besprochen: lebende('besprechung').some((b) => b.werte.lv === z.id && b.werte.stand === 'abgeschlossen'),
     vergeben: ang.some((a) => a.werte.beauftragt === true),

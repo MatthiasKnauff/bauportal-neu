@@ -10,7 +10,8 @@ await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
 const kopf = a.locator('.ansicht-kopf'), ab = a.getByRole('list', { name: 'Abfolge' });
 await kopf.waitFor();
 ok(await kopf.locator('.kopf-lv .auswahlliste-knopf').innerText() !== '', 'Kopf zeigt das LV: ' + await kopf.locator('.kopf-lv .auswahlliste-knopf').innerText());
-ok(await kopf.getByRole('button', { name: /^Stand:/ }).count() === 1, 'Stand zum Umstellen (eigene Auswahl)');
+// Stand aus den Daten (Wunsch 09.12.2026): keine Auswahl mehr – nach ava.mjs hat das LV Angebote mit Preisen
+ok(await kopf.getByRole('button', { name: /^Stand:/ }).count() === 0 && /Stand:\s*(Angebote liegen vor|vergeben|abgerechnet)/.test(await kopf.locator('.kapsel-anzeige').innerText()), 'Stand aus den Daten, nicht zum Umstellen: ' + (await kopf.locator('.kapsel-anzeige').innerText()).replace(/\s+/g, ' '));
 ok(await kopf.getByRole('button', { name: /Projektdaten/ }).count() === 1 && await kopf.getByRole('button', { name: /Ausschreibungsdaten/ }).count() === 1, 'Projektdaten und Ausschreibungsdaten');
 const titel = (await ab.locator('li').allInnerTexts()).map((x) => x.replace(/\d+\s*/, '').trim());
 ok(titel.join('|') === 'LV|Versand & Rücklauf|Angebote|Besprechung|Vergabe|Aufmaß|Abrechnung' || titel.includes('nicht vergeben'), 'sieben Schritte: ' + titel.join(' · '));

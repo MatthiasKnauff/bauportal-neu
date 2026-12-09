@@ -2024,6 +2024,9 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .auswahlliste.als-titel .auswahlliste-knopf:hover { border-color: var(--rand); }
 .auswahlliste.als-kapsel .auswahlliste-knopf { min-height: calc(26 * var(--px)); padding: 0 calc(8 * var(--px)) 0 calc(10 * var(--px)); gap: calc(4 * var(--px)); border-color: var(--rand); border-radius: calc(99 * var(--px)); font-size: calc(13 * var(--px)); font-weight: 700; }
 .auswahlliste-vorsatz { color: var(--text-still); font-size: calc(12 * var(--px)); font-weight: 400; }
+/* Stand, der sich aus den Daten ergibt (z. B. des LV): wie die Kapsel, aber nur zum Lesen */
+.kapsel-anzeige { display: inline-flex; align-items: center; gap: calc(4 * var(--px)); min-height: calc(26 * var(--px)); padding: 0 calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(99 * var(--px)); font-size: calc(13 * var(--px)); font-weight: 700; white-space: nowrap; }
+.kapsel-anzeige small { color: var(--text-still); font-size: calc(12 * var(--px)); font-weight: 400; }
 .auswahlliste.als-chip { width: auto; } .auswahlliste.als-chip .auswahlliste-knopf { min-height: calc(30 * var(--px)); padding: calc(3 * var(--px)) calc(10 * var(--px)); font-size: calc(13 * var(--px)); } .auswahlliste.als-chip .platzhalter { color: var(--text); }
 .auswahlliste.als-chip.aktiv .auswahlliste-knopf { border-color: var(--akzent); background: var(--akzent-hell); } .auswahlliste.als-chip.aktiv .platzhalter { color: var(--akzent); font-weight: 600; }
 /* Baustein Spaltenwahl: Spalte im Kopf ziehen wie in Excel – die gezogene blass, eine Linie zeigt, wo sie landet */
@@ -3263,3 +3266,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .kq-quelle > .auswahlliste.als-kapsel { flex: 1 1 0; min-width: 0; } .kq-quelle > .auswahlliste.als-kapsel .auswahlliste-knopf { width: 100%; justify-content: space-between; }
 
 .tabelle-hinweis > summary { cursor: pointer; width: max-content; } .tabelle-hinweis[open] > summary { margin-bottom: calc(3 * var(--px)); }
+
+/* Hilfe unter der Eingabe des Aufmaßes: kurze Liste */
+.am-hilfe { margin: calc(6 * var(--px)) 0 calc(8 * var(--px)); padding-left: calc(16 * var(--px)); display: grid; gap: calc(3 * var(--px)); line-height: 1.4; }
+.am-hilfe b { color: var(--text); font-weight: 600; white-space: nowrap; }
