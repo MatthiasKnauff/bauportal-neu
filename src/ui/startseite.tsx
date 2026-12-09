@@ -14,7 +14,7 @@ import { AppSymbol } from './baukasten/zeichen';
 import { zeigeMenueUnter, type Menuepunkt } from './baukasten/kontextmenue';
 import { ZuTun, kleinesFenster } from './allesoffen';
 import { HeuteZeile } from './zeiten';
-import { BauzeitWidget, HonorarWidget, KostenWidget, TagebuchWidget, projektName } from './startkacheln';
+import { BauzeitWidget, HonorarWidget, KostenWidget, MailWidget, TagebuchWidget, projektName } from './startkacheln';
 import { handy } from './unterbau/geraet';
 import { meineDarstellungSetzen, meineWahl } from './unterbau/design';
 import { darf, ich } from './unterbau/api';
@@ -53,6 +53,7 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
     ...(hat('post') && darf('aufgabe', 'lesen') ? [{ id: 'w:zutun', titel: 'Zu tun', app: 'post', ansicht: 'offen', widget: (w: { onApp: (m: string, a?: string) => void }) => <ZuTun onAlle={() => w.onApp('post', 'offen')} oben={hat('zeiten') ? <HeuteZeile onKlick={() => w.onApp('zeiten')} /> : undefined}
       kopf={<button type="button" class="knopf mini still" title="Als kleines Fenster auf den Desktop – bleibt im Vordergrund" aria-label="Als kleines Fenster" onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => zeigeMenueUnter(e.currentTarget, [{ titel: '„Zu tun“ als kleines Fenster', tun: () => void kleinesFenster('zutun') }, { titel: '„Meine To-dos“ als kleines Fenster', tun: () => void kleinesFenster('todos') }])}>⧉</button>} /> }] : []),
+    ...(hat('post') && darf('eingang', 'lesen') ? [{ id: 'w:mail', titel: 'Mail', app: 'post', ansicht: 'offen', widget: (w: { onApp: (m: string, a?: string) => void }) => <MailWidget onApp={w.onApp} /> }] : []),
     ...projektWidgets(),
   ]);
   const stueck = (id: string) => stuecke().find((s) => s.id === id);

@@ -758,6 +758,13 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .ph-gewerk-kopf strong { display: flex; align-items: center; gap: calc(8 * var(--px)); }
 /* Startseite: Stand des gewählten Projekts */
 .pk-hinweis { color: var(--warn); font-weight: 600; }
+/* Mail-Widget der Startseite: je Mail Absender · Zeit, Betreff, Projekt als Pille; rechts „Zuordnen“ */
+.mw-liste { gap: calc(2 * var(--px)); overflow: auto; }
+.mw-zeile { display: flex; align-items: flex-start; gap: calc(6 * var(--px)); border-bottom: 1px solid var(--rand); padding: calc(3 * var(--px)) 0; }
+.mw-mail { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.mw-mail:hover .mw-betreff { text-decoration: underline; }
+.mw-kopf { display: flex; justify-content: space-between; gap: calc(6 * var(--px)); } .mw-kopf b, .mw-betreff { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mw-projekt { align-self: flex-start; font-size: calc(11 * var(--px)); }
 
 /* Diktieren im Tagesbericht */
 .diktat-knopf { margin: 0 0 calc(8 * var(--px)); }

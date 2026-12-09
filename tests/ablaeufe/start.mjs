@@ -16,6 +16,7 @@ const raster = async (feld = 'start_pc') => { const w = (await S()).design_wahl?
 const box = async (id) => teil(id).boundingBox();
 
 ok(await teil('a:bautagebuch').count() === 1 && await teil('w:zutun').count() === 1 && await teil('w:tagebuch').count() === 1, 'Apps und Widgets (Zu tun, Bauzeitenplan, Bautagebuch) auf dem Raster');
+ok(await teil('w:mail').count() === 1 && /Keine offenen Mails|Zuordnen/.test(await teil('w:mail').innerText()), 'Mail-Widget auf dem Raster (offene Mails des Posteingangs)');
 const z = await box('w:zutun'), app = await box('a:bautagebuch');
 ok(z.y > app.y && z.x < 760, '„Zu tun“ unter den Kacheln, links');
 ok(Math.abs(app.height - 64) <= 1, 'Kachel eine Zeile hoch (64 px)');

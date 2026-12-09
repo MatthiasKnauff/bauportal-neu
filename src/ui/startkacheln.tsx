@@ -10,6 +10,8 @@ import { festerStand, kostenVersionen } from './baukosten';
 import { STATUS, auftragAus, rechne, zahl, type Zeitsumme } from '../module/honorar/rechnen';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { datumKurz as kurz, datumText, heuteIso } from '../kern/datum';
+import { mailOeffnen } from './post';
+import { karteOeffnen } from './unterbau/kartendialog';
 
 const projektName = (id: string) => { const w = sicht.projekt?.[id]?.werte; return projektTitel(w, ' · '); };
 const WOCHEN = 3;
@@ -118,5 +120,30 @@ export function HonorarWidget(p: { projekt: string; onApp: (modul: string, ansic
       }}</For>
       <Show when={zeilen().length > 1}><span class="still-text klein-text">beauftragt zusammen {eurK(summe().n)} · Aufwand {eurK(summe().i)}</span></Show>
     </button>
+  );
+}
+
+/** Mail-Widget (Wunsch 09.12.2026): die neuesten noch offenen Mails des Posteingangs (eigenes Postfach und mail@ – der Posteingang
+ *  hält beide je Person), mit Absender, Betreff und Projekt. Klick öffnet die Mail; „Zuordnen“ öffnet ihre Karte (Projekt, Vorgang). */
+export function MailWidget(p: { onApp: (modul: string, ansicht?: string) => void }): JSX.Element {
+  const mails = createMemo(() => lebende('eingang').filter((m) => m.werte.erledigt !== true).sort((a, b) => String(b.werte.zeit ?? '').localeCompare(String(a.werte.zeit ?? ''))));
+  const zeit = (t: unknown) => { const s = String(t ?? ''); return s.slice(0, 10) === heuteIso() ? s.slice(11, 16) : kurz(s.slice(0, 10)); };
+  return (
+    <div class="sw-inhalt mw-liste">
+      <Show when={mails().length} fallback={<span class="still-text">Keine offenen Mails.</span>}>
+        <For each={mails().slice(0, 8)}>{(m) => (
+          <div class="mw-zeile">
+            <button type="button" class="mw-mail" title={String(m.werte.vorschau ?? '').slice(0, 300) || 'Mail öffnen'} onPointerDown={(e) => e.stopPropagation()} onClick={() => mailOeffnen(m)}>
+              <span class="mw-kopf"><b>{String(m.werte.von_name ?? m.werte.von ?? '')}</b><span class="still-text">{zeit(m.werte.zeit)}</span></span>
+              <span class="mw-betreff">{String(m.werte.betreff ?? '(ohne Betreff)')}</span>
+              <Show when={m.werte.projekt}><span class="pille mw-projekt">{projektName(String(m.werte.projekt))}</span></Show>
+            </button>
+            <Show when={darf('eingang', 'schreiben')}><button type="button" class="knopf mini still" title="Einem Projekt oder Vorgang zuordnen" onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => karteOeffnen({ objekt: 'eingang', id: m.id, titel: `Mail · ${String(m.werte.betreff ?? '')}`.slice(0, 120) })}>Zuordnen</button></Show>
+          </div>
+        )}</For>
+        <Show when={mails().length > 8}><button type="button" class="knopf klein still" onPointerDown={(e) => e.stopPropagation()} onClick={() => p.onApp('post', 'offen')}>alle {mails().length} in „Alles offen“</button></Show>
+      </Show>
+    </div>
   );
 }

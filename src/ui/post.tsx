@@ -29,6 +29,9 @@ const datumDe = (iso: unknown) => { const t = String(iso ?? ''); return /^\d{4}-
 
 /** Der Satz der Art im Schreiben an die Firma – mit Anrede, Projekt und Frist eingesetzt (der Ausdruck setzt in einem Wert nichts mehr ein);
  *  leer bei Notizen. */
+/** Eine Mail des Posteingangs öffnen: im Mailprogramm (Outlook im Browser), sonst ihre Karte. Auch das Mail-Widget der Startseite. */
+export const mailOeffnen = (m: Zeile) => { const l = String(m.werte.link ?? ''); if (/^https:\/\//.test(l)) window.open(l, '_blank', 'noopener'); else karteOeffnen({ objekt: 'eingang', id: m.id, titel: `Mail · ${String(m.werte.betreff ?? '')}`.slice(0, 120) }); };
+
 export function satzDerArt(w: Werte): string {
   const roh = VORGANGSARTEN.find((a) => a.wert === w.art)?.satz ?? '';
   if (!roh) return '';
@@ -277,7 +280,6 @@ export function VorgangSchriftverkehr(p: { z: Zeile }): JSX.Element {
   const pdfs = () => lebende('dokument').filter((d) => d.werte.bezug_objekt === 'postvorgang' && d.werte.bezug === p.z.id);
   // eingegangene Mails, die jemand diesem Vorgang zugeordnet hat (Posteingang, je Person – jede:r sieht die eigenen)
   const eingegangen = () => lebende('eingang').filter((m) => m.werte.vorgang === p.z.id).sort((a, b) => String(b.werte.zeit ?? '').localeCompare(String(a.werte.zeit ?? '')));
-  const mailOeffnen = (m: Zeile) => { const l = String(m.werte.link ?? ''); if (/^https:\/\//.test(l)) window.open(l, '_blank', 'noopener'); else karteOeffnen({ objekt: 'eingang', id: m.id, titel: `Mail · ${String(m.werte.betreff ?? '')}`.slice(0, 120) }); };
   const stand = (n: Zeile) => modell('nachricht').felder.find((f) => f.name === 'stand')?.optionen?.find((o) => o.wert === n.werte.stand)?.titel ?? String(n.werte.stand ?? '');
   return (
     <Show when={mails().length || pdfs().length || eingegangen().length}>
