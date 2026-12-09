@@ -430,6 +430,9 @@ export const rechnung: ObjektModell = {
     { name: 'abgelegt', spalte: true, titel: 'Geprüft abgelegt (Pfad · Zeitpunkt)', art: 'text', verborgen: true },
     // aus der Datei der Firma gelesen (rechnungimport.Auslese): wo ihre Zahlen im Dokument stehen – für „Prüfen im Dokument“
     { name: 'auslese', titel: 'Stellen im Dokument der Firma', art: 'langtext', verborgen: true, grenze: 400000 },
+    // von Hand im Dokument abgehakt (wie bisher): „Seite|y|x“, Kreuz „|k“, weggetipptes errechnetes Zeichen „|w“ – und ob die errechneten ✔/✘/○ gelöscht sind
+    { name: 'haken', titel: 'Haken im Dokument der Firma', art: 'langtext', verborgen: true, grenze: 100000 },
+    { name: 'ohne_auto', titel: 'Errechnete Zeichen im Dokument gelöscht', art: 'ja_nein', verborgen: true },
     // Sperre nach dem Versand der Freigabe (wie bisher): Notizen bleiben, wie sie verschickt sind – bis eine Korrekturversion beginnt
     { name: 'korrektur_am', titel: 'Korrekturversion seit', art: 'text', verborgen: true },
     { name: 'pruef_zusatz', titel: 'Zusatz im Dateinamen der Freigabe (Korrektur: „NEU“)', art: 'text', verborgen: true },

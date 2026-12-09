@@ -93,6 +93,17 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     ...(kum() ? [{ id: 'zuwachs', titel: 'Rechenweg', breite: 96, rechts: true, hilfe: 'Zuwachs in dieser Rechnung – „+ 10“ oder „− 10“ ändert den Stand um 10, eine Zahl ohne Vorzeichen ist der Stand',
       wert: (q: Zeile) => { const d = (a.stand().get(q.id) ?? 0) - (a.vor().get(q.id) ?? 0); return Math.abs(d) < 1e-9 ? '' : `${d > 0 ? '+' : ''}${zahlText(d)}`; },
       roh: (q: Zeile) => { const Z = a.eigene(q.id); return Z.length === 1 && mitVorzeichen(String(Z[0]!.werte.rechenweg ?? '')) ? String(Z[0]!.werte.rechenweg) : '+ '; }, setzen: direkt }] : []),
+    // anerkannter Anteil (Wunsch 09.12.2026, wie rechts in der Karte): leer = 100 %; eintippbar, solange die Position eine Zeile in dieser Rechnung hat
+    { id: 'anteil', titel: 'anerk. %', aus: true, breite: 64, rechts: true, hilfe: 'Anerkannter Anteil in Prozent (z. B. 70 für die Grobinstallation) – leer = 100 %',
+      wert: (q) => { const A = [...new Set(a.eigene(q.id).map((z) => (z.werte.anteil == null || z.werte.anteil === '' ? '' : String(z.werte.anteil).replace('.', ','))))]; return A.length > 1 ? 'mehrere' : A[0] ? `${A[0]} %` : ''; },
+      roh: (q) => { const Z = a.eigene(q.id); return Z.length === 1 && Z[0]!.werte.anteil != null ? String(Z[0]!.werte.anteil).replace('.', ',') : ''; },
+      setzen: (q, t) => {
+        if (!schreiben()) return a.fest() ? 'Diese Rechnung ist geprüft – das Aufmaß steht fest.' : 'Keine Berechtigung.';
+        const Z = a.eigene(q.id); if (Z.length !== 1) return Z.length ? 'Diese Position hat mehrere Aufmaßzeilen – den Anteil rechts in der Karte je Zeile ändern.' : 'Erst eine Menge aufmessen, dann den Anteil.';
+        const x = t.trim().replace('%', '').trim(), v = x ? Number(x.replace(',', '.')) : null;
+        if (v != null && (!Number.isFinite(v) || v < 0 || v > 100)) return 'Der anerkannte Anteil ist eine Zahl von 0 bis 100.';
+        ausfuehren({ objekt: 'aufmass', art: 'aendern', objektId: Z[0]!.id, werte: { anteil: v == null || v === 100 ? null : v } }, 'Anerkannter Anteil');
+      } },
     // Abgleich mit der Firma – ab Werk aus wie bisher (dort nur im Dokument der Firma), sinnvoll zusammen mit „lt. Firma“
     { id: 'pruef', titel: 'Abgleich Firma', aus: true, breite: 60, hilfe: '✓ stimmt mit der Menge laut Firma · ✗ weicht ab · ○ noch nichts aufgemessen', wert: (q) => {
       const f = a.firma().get(q.id)?.werte.menge; if ((f == null || f === '') && a.stand().get(q.id) == null) return '';

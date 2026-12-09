@@ -47,6 +47,7 @@ export async function lesen(f: File): Promise<Quelle | null> {
   try { g = await ruf<Gelesen & { zeilen: LeseZeile[] }>('/api/datei/lv', { name: f.name, inhalt: await base64(f) }); }
   catch (err) { if (!e) { fehlerMelden(err); return null; } }
   const d = g ? rechnungAusDatei(g.zeilen, g.vorschlag) : null;
+  if (d && g?.ocr) d.auslese.ocr = true;   // Scan: Stellen aus der Texterkennung – ohne errechnete Zeichen (wie bisher)
   // E-Rechnung: Zahlen aus den Daten der Firma, die Stellen aus dem Text daneben
   return { name: f.name, r: e ?? d!.r, titel: d?.titel ?? [], auslese: d?.auslese, datei: f, text: (g?.zeilen ?? []).filter((z) => z.seite <= 1).map((z) => z.text).join('\n'), erechnung: !!e };
 }

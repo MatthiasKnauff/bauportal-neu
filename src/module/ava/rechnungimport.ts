@@ -18,7 +18,7 @@ export interface Zahlstelle { seite: number; rahmen: Rahmen; wert: number }
 /** Wo die Firma eine Position abgerechnet hat (je Position der Rechnung, nach OZ). */
 export interface Stelle { seite: number; zeile: Rahmen; menge?: Rahmen; ep?: Rahmen; gp?: Rahmen; werte: { menge: number | null; ep: number | null; gp: number | null } }
 /** Gelesen aus der Datei: OZ → Stelle, dazu die Summenzeilen (netto, ust, brutto). */
-export interface Auslese { stellen: Record<string, Stelle>; summen: Partial<Record<'netto' | 'ust' | 'brutto', Zahlstelle>> }
+export interface Auslese { stellen: Record<string, Stelle>; summen: Partial<Record<'netto' | 'ust' | 'brutto', Zahlstelle>>; ocr?: boolean }
 
 /** Zeile aus /api/datei/lv mit den Zahlen darin (Stelle und Wert). */
 export interface LeseZeile { seite: number; x0: number; y0: number; x1: number; y1: number; text: string; zahlen?: [number, number, number, number, number][] }

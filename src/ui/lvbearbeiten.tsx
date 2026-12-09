@@ -633,10 +633,14 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   };
   // ---------- Zeilen über dem LV-Inhalt: Projekt und LVs ----------
   const lvTitel = (l: Zeile) => nummerUndName(l.werte);
-  const lvHinweis = (l: Zeile) => {
+  // Stand und Firma als zwei farbige Ovale (Wunsch 09.12.2026), davor das Gewerk, dahinter „im Archiv“
+  const LV_STAND: Record<string, [string, string]> = { bearbeitung: ['Entwurf', 'entwurf'], versendet: ['versandt', 'versandt'], vergeben: ['vergeben', 'vergeben'], abgerechnet: ['abgerechnet', 'abgerechnet'], aufgehoben: ['aufgehoben', 'aufgehoben'] };
+  const lvHinweis = (l: Zeile): JSX.Element => {
     const auftrag = lebende('angebot').find((a) => a.werte.lv === l.id && a.werte.beauftragt === true);
-    return [sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name, { bearbeitung: 'Entwurf', versendet: 'versandt', vergeben: 'vergeben', abgerechnet: 'abgerechnet', aufgehoben: 'aufgehoben' }[String(l.werte.status ?? 'bearbeitung')],
-      auftrag ? sicht.kontakt?.[String(auftrag.werte.bieter ?? '')]?.werte.name : undefined, l.werte.archiviert ? 'im Archiv' : undefined].filter(Boolean).join(' · ');
+    const st = LV_STAND[String(l.werte.status ?? 'bearbeitung')], firma = auftrag ? sicht.kontakt?.[String(auftrag.werte.bieter ?? '')]?.werte.name : undefined;
+    const gewerk = sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name;
+    return <>{gewerk ? <span class="lvt-gewerk">{String(gewerk)}</span> : null}{st ? <span class={`pille lvt-stand ${st[1]}`}>{st[0]}</span> : null}
+      {firma ? <span class="pille lvt-firma">{String(firma)}</span> : null}{l.werte.archiviert ? <span class="lvt-gewerk">im Archiv</span> : null}</>;
   };
   const OrdnerZeile = (z: { ebene: number; offen: boolean; text: JSX.Element; summe: (s: BaumSpalte) => string; klick: () => void; klasse: string; dbl?: () => void; lv?: string }) => (
     <div class={`lvt-zeile ${z.klasse}`} classList={{ ziel: !!z.lv && lvZiel() === z.lv }} data-lv={z.lv} role="row" onClick={z.klick} onDblClick={z.dbl}>

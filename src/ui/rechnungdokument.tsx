@@ -5,7 +5,7 @@
 import { datumText } from '../kern/datum';
 import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { ausleseVon, notizRahmen, pruefMarken } from '../module/ava/belegpruefung';
+import { ausleseVon, hakenSchluessel, hakenVon, hakenWeiter, notizRahmen, ohneAuto, pruefMarken } from '../module/ava/belegpruefung';
 import { abrechnungAus } from '../module/ava/freigabe';
 import { PdfAnsicht } from './baukasten/pdfansicht';
 import { ausfuehren, lebende } from './unterbau/abgleich';
@@ -30,13 +30,21 @@ export const dokumentDer = (r: Zeile) => lebende('dokument').filter((d) => d.wer
 export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
   const dok = createMemo(() => dokumentDer(p.r));
   const [pdf] = createResource(() => dok()?.id, async (id) => (await fetch(`/api/dokument/original/${id}`, { credentials: 'same-origin' })).blob());
-  const Z = createMemo(() => { const m = pruefMarken(abrechnungAus(hole, p.r), p.r); return { k: m.korrekturen, z: m.zeichen }; });
+  const Z = createMemo(() => { const m = pruefMarken(abrechnungAus(hole, p.r), p.r); return { k: m.korrekturen, z: m.zeichen, auto: m.auto }; });
   const K = () => Z().k, n = () => K().filter((k) => !k.ohneStrich).length;   // der Zahlbetrag ist keine Korrektur
   const prozent = (x: number) => `${(x * 100).toFixed(3)}%`;
   const auf = (n: number) => <For each={K().filter((k) => k.seite === n)}>{(k) => <>
     <Show when={!k.ohneStrich}><span class="re-dok-strich" style={{ left: prozent(k.rahmen[0]), top: prozent((k.rahmen[1] + k.rahmen[3]) / 2), width: prozent(k.rahmen[2] - k.rahmen[0]) }} /></Show>
     <span class="re-dok-wert" classList={{ summe: !!k.summe }} style={k.ohneStrich ? { right: prozent(1 - k.rahmen[2]), top: prozent(k.rahmen[1]) } : { right: prozent(1 - k.rahmen[2]), bottom: prozent(1 - k.rahmen[1]) }}>{k.text}</span></>}</For>;
-  const zeichenAuf = (n: number) => <For each={Z().z.filter((z) => z.seite === n)}>{(z) => <span class="re-dok-zeichen" classList={{ ok: z.ok }} style={{ left: prozent(z.x), top: prozent(z.y) }} aria-label={z.ok ? 'stimmt' : 'korrigiert'}>{z.ok ? '✔' : '✘'}</span>}</For>;
+  // Abhaken (wie bisher): Antippen – blauer Haken, noch mal rotes Kreuz, noch mal weg; auch auf den errechneten Zeichen. Gemerkt an der Rechnung.
+  const haken = (seite: number, y: number, x: number) => {
+    if (!darf('rechnung', 'schreiben') || notizenGesperrt(p.r)) return;
+    ausfuehren({ objekt: 'rechnung', art: 'aendern', objektId: p.r.id, werte: { haken: JSON.stringify(hakenWeiter(hakenVon(p.r), hakenSchluessel(seite, y, x), Z().auto)) } }, 'Abhaken im Dokument');
+  };
+  const zeichenText = (z: { ok: boolean | null }) => (z.ok === null ? '○' : z.ok ? '✔' : '✘');
+  const zeichenAuf = (n: number) => <For each={Z().z.filter((z) => z.seite === n)}>{(z) => <button type="button" class="re-dok-zeichen" classList={{ ok: z.ok === true, offen: z.ok === null, hand: !!z.hand }} style={{ left: prozent(z.x), top: prozent(z.y) }}
+    aria-label={z.ok === null ? 'noch nicht geprüft' : z.ok ? 'stimmt' : 'korrigiert'} title={z.hand ? (z.ok ? 'von Hand abgehakt – Klick macht daraus ein Kreuz' : 'von Hand angekreuzt – Klick nimmt es weg') : z.ok === null ? 'noch nicht geprüft – Klick: von Hand abhaken' : z.ok ? 'errechnet: stimmt – Klick: rotes Kreuz' : 'errechnet: weicht ab – Klick: von Hand abhaken'}
+    onClick={(e) => { e.stopPropagation(); haken(n, z.y, z.x); }}>{zeichenText(z)}</button>}</For>;
   // Notizen (wie bisher L1): mit der Maus einen Rahmen ziehen, Text dazu – „nur intern“ bleibt aus der Prüf-PDF; Klick ändert oder löscht
   const notizen = createMemo(() => lebende('rechnung_notiz').filter((x) => x.werte.rechnung === p.r.id));
   const gesperrt = () => notizenGesperrt(p.r), schreiben = () => darf('rechnung_notiz', 'schreiben') && !gesperrt();
@@ -45,7 +53,7 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
   const [zug, setZug] = createSignal<{ seite: number; x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [offen, setOffen] = createSignal<{ id?: string; seite: number; rahmen: string; text: string; intern: boolean } | null>(null);
   const runter = (e: PointerEvent, seite: number) => {
-    if (e.button !== 0 || e.pointerType === 'touch' || !schreiben()) return;   // am Handy rollt Wischen die Seite
+    if (e.button !== 0 || e.pointerType === 'touch' || gesperrt() || !darf('rechnung', 'schreiben')) return;   // am Handy rollt Wischen die Seite
     const el = e.currentTarget as HTMLElement, q = el.getBoundingClientRect(), x = (e.clientX - q.left) / q.width, y = (e.clientY - q.top) / q.height;
     const k = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000;
     let bewegt = false;
@@ -53,7 +61,8 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
       if (!bewegt && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 8) return; bewegt = true;
       setZug({ seite, x0: k(Math.min(x, a)), y0: k(Math.min(y, b)), x1: k(Math.max(x, a)), y1: k(Math.max(y, b)) }); };
     ziehenAmFenster(zieh, () => { const z = zug(); setZug(null);
-      if (bewegt && z && z.x1 - z.x0 > 0.005 && z.y1 - z.y0 > 0.003) setOffen({ seite, rahmen: [z.x0, z.y0, z.x1, z.y1].join(' '), text: '', intern: false }); });
+      if (!bewegt) { haken(seite, k(y), Math.max(0, k(x) - 0.012)); return; }
+      if (schreiben() && bewegt && z && z.x1 - z.x0 > 0.005 && z.y1 - z.y0 > 0.003) setOffen({ seite, rahmen: [z.x0, z.y0, z.x1, z.y1].join(' '), text: '', intern: false }); });
   };
   const speichern = () => { const o = offen()!; if (!o.text.trim()) return;
     ausfuehren(o.id ? { objekt: 'rechnung_notiz', art: 'aendern', objektId: o.id, werte: { text: o.text.trim(), intern: o.intern } }
@@ -90,7 +99,9 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
       <details class="re-dok" open>
         <summary>Rechnung der Firma im Dokument{n() ? ` · ${n()} ${n() === 1 ? 'Korrektur' : 'Korrekturen'}` : ''}<span class="still-text klein-text"> · {String(dok()!.werte.name ?? '')}</span></summary>
         <Show when={ausleseVon(p.r)} fallback={<p class="still-text klein-text">Zu diesem Dokument sind keine Stellen gelesen – die Korrekturen erscheinen, wenn die Rechnung mit „Rechnung einlesen …“ kommt.</p>}>
-          <p class="still-text klein-text">Rot über der Zahl der Firma: was die Prüfung ergibt (Aufmaß, Auftragspreise). Geprüft wird im Aufmaß – jede Änderung steht sofort hier. Mit der Maus einen Rahmen ziehen: Notiz dazu.</p>
+          <p class="still-text klein-text">Rot über der Zahl der Firma: was die Prüfung ergibt (Aufmaß, Auftragspreise). ✔ stimmt · ✘ weicht ab · ○ noch nicht geprüft. Antippen: blauer Haken, noch mal rotes Kreuz, noch mal weg. Mit der Maus einen Rahmen ziehen: Notiz dazu.
+            <Show when={!ausleseVon(p.r)?.ocr && darf('rechnung', 'schreiben') && !gesperrt()}> <button type="button" class="knopf klein still" onClick={() => ausfuehren({ objekt: 'rechnung', art: 'aendern', objektId: p.r.id, werte: { ohne_auto: !ohneAuto(p.r) } }, ohneAuto(p.r) ? 'Errechnete Zeichen wiederhergestellt' : 'Errechnete Zeichen gelöscht')}>{ohneAuto(p.r) ? 'Errechnete Zeichen wieder zeigen' : 'Errechnete Zeichen löschen'}</button></Show>
+            <Show when={ausleseVon(p.r)?.ocr}> Scan: ohne errechnete Zeichen – die Texterkennung ist dafür zu unsicher; von Hand abhaken geht.</Show></p>
         </Show>
         <Show when={gesperrt()}><p class="hinweis-kasten re-dok-sperre">Verschickt am {datumText(freigabeVerschickt(p.r))} – Notizen bleiben, wie sie verschickt sind.
           <Show when={darf('rechnung', 'schreiben')}> <button type="button" class="knopf klein" onClick={() => setKorrigieren(true)}>Korrekturversion beginnen …</button></Show></p></Show>

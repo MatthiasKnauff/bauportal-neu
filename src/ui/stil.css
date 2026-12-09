@@ -1905,7 +1905,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .re-dok-nrahmen { position: absolute; border: calc(1.5 * var(--px)) solid #d08a00; border-radius: calc(2 * var(--px)); pointer-events: none; } .re-dok-nrahmen.neu { border-style: dashed; } .re-dok-nrahmen.intern { border-color: #8a8a8a; border-style: dotted; }
 .re-dok-notiz { position: absolute; max-width: 30%; padding: calc(1 * var(--px)) calc(4 * var(--px)); line-height: 1.25; text-align: left; font-size: calc(11 * var(--px)); color: #8a5a00; background: rgba(255, 248, 230, .95); border: 1px solid #e8c77a; border-radius: calc(4 * var(--px)); cursor: pointer; white-space: pre-wrap; }
 .re-dok-notiz.intern { color: #555; background: rgba(240, 240, 240, .95); border-color: #ccc; } .re-dok-notiz small { color: var(--text-still); }
-.re-dok-zeichen { position: absolute; transform: translateY(-50%); line-height: 1; font-size: calc(13 * var(--px)); font-weight: 700; color: #e02424; pointer-events: none; } .re-dok-zeichen.ok { color: #1f9d4c; }
+.re-dok-zeichen { position: absolute; transform: translateY(-50%); line-height: 1; font-size: calc(13 * var(--px)); font-weight: 700; color: #e02424; border: 0; background: none; padding: calc(1 * var(--px)); cursor: pointer; z-index: 2; } .re-dok-zeichen.ok { color: #1f9d4c; } .re-dok-zeichen.offen { color: #8a8f98; font-weight: 400; } .re-dok-zeichen.hand { color: #1d4ed8; } .re-dok-zeichen.hand:not(.ok) { color: #e02424; }
 .re-dok-wert.summe { font-weight: 700; font-size: calc(12 * var(--px)); }
 .re-frist { grid-column: 1 / -1; display: flex; gap: calc(8 * var(--px)); align-items: center; margin: 0; }
 .re-wege { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(240 * var(--px)), 1fr)); gap: calc(8 * var(--px)); }
@@ -3299,3 +3299,13 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 /* Knopf in einer Zelle des LV-Baums (BaumSpalte.knopf), z. B. → Menge der Firma übernehmen */
 .lvt-zellknopf { border: calc(1 * var(--px)) solid var(--linie); background: var(--flaeche); border-radius: calc(4 * var(--px)); padding: 0 calc(4 * var(--px)); margin-right: calc(4 * var(--px)); font-size: .85em; line-height: 1.4; cursor: pointer; color: var(--akzent); }
 .lvt-zellknopf:hover { background: var(--akzent-hell); }
+
+/* LV im Baum: Stand und Firma als farbige Ovale (Wunsch 09.12.2026) */
+.lvt-still .pille { margin-left: calc(6 * var(--px)); font-weight: 600; }
+.lvt-still .lvt-gewerk { margin-left: calc(6 * var(--px)); }
+.pille.lvt-stand.entwurf { background: #eef0f3; color: #5b5f66; }
+.pille.lvt-stand.versandt { background: #fff1d6; color: #9a5b00; }
+.pille.lvt-stand.vergeben { background: #dcf3e4; color: #1b7a3f; }
+.pille.lvt-stand.abgerechnet { background: #e2ecff; color: #1d4ed8; }
+.pille.lvt-stand.aufgehoben { background: #fde2e2; color: #b42318; }
+.pille.lvt-firma { background: #ece6fb; color: #5b3fb0; }

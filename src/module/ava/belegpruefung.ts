@@ -12,8 +12,9 @@ import { geld, jsonAus } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export interface Korrektur { seite: number; rahmen: Rahmen; text: string; summe?: boolean; ohneStrich?: boolean }
-/** Prüfzeichen: ✔ grün, wo die Zeile der Firma stimmt, ✘ rot, wo korrigiert ist – rechts neben der Zeile. */
-export interface Zeichen { seite: number; x: number; y: number; ok: boolean }
+/** Prüfzeichen: ✔ grün, wo die Zeile der Firma stimmt, ✘ rot, wo korrigiert ist, ○ noch nicht geprüft (ok null) – rechts neben der Zeile.
+ *  von Hand (hand): blauer Haken bzw. rotes Kreuz an der Stelle, die angetippt wurde. */
+export interface Zeichen { seite: number; x: number; y: number; ok: boolean | null; hand?: boolean }
 
 const mengeText = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
@@ -23,16 +24,21 @@ export function ausleseVon(r: E): Auslese | null {
 }
 
 /** Korrekturen und Prüfzeichen einer Rechnung im Dokument der Firma. */
-export function pruefMarken(d: Abrechnung, r: E): { korrekturen: Korrektur[]; zeichen: Zeichen[] } {
+export function pruefMarken(d: Abrechnung, r: E): { korrekturen: Korrektur[]; zeichen: Zeichen[]; auto: Zeichen[] } {
   const A = ausleseVon(r), korrekturen: Korrektur[] = [], zeichen: Zeichen[] = [];
-  if (!A) return { korrekturen, zeichen };
+  if (!A) return { korrekturen, zeichen: zeichenMitHaken([], hakenVon(r), true), auto: [] };
   const pos = new Map(d.positionen.map((q) => [ozSchluessel(q.werte.oz), q]));
   const stand = standAus(zeilenBis(d.aufmass, d.rechnungen, r)), ep = epAus(d.angebote, d.preise);
   const gleich = (x: number, y: number, eps = 0.005) => Math.abs(x - y) < eps;
   for (const [oz, s] of Object.entries(A.stellen)) {
     const q = pos.get(ozSchluessel(oz)); if (!q) continue;
     // geprüft ist, was im Aufmaß steht – solange die Position nicht angefasst ist, bleibt die Zahl der Firma stehen
-    if (!stand.has(q.id) && !geprueft(r)) continue;
+    if (!stand.has(q.id) && !geprueft(r)) {   // noch nicht aufgemessen: offen ○ – nur der EP ist schon prüfbar (wie bisher)
+      const e = ep(q), f = s.werte, z0 = [s.menge, s.ep, s.gp].filter(Boolean) as Rahmen[];
+      const y0 = z0.length ? (z0[0]![1] + z0[0]![3]) / 2 : (s.zeile[1] + s.zeile[3]) / 2, x0 = Math.min(0.985, Math.max(s.zeile[2], ...z0.map((z) => z[2])) + 0.012);
+      zeichen.push({ seite: s.seite, x: x0, y: y0, ok: e != null && f.ep != null && Math.abs(f.ep - e) >= 0.005 ? false : null });
+      continue;
+    }
     const m = stand.get(q.id) ?? 0, e = ep(q), f = s.werte, hier: Rahmen[] = [];
     if (s.menge && (f.menge == null || !gleich(f.menge, m, 1e-6))) { korrekturen.push({ seite: s.seite, rahmen: s.menge, text: mengeText(m) }); hier.push(s.menge); }
     if (s.ep && e != null && f.ep != null && !gleich(f.ep, e)) { korrekturen.push({ seite: s.seite, rahmen: s.ep, text: geld(e) }); hier.push(s.ep); }
@@ -50,7 +56,7 @@ export function pruefMarken(d: Abrechnung, r: E): { korrekturen: Korrektur[]; ze
     const z = L.find((x) => x.titel === 'Zahlbetrag') ?? L.filter((x) => x.summe).at(-1);
     if (z) korrekturen.push({ seite: unten.seite, rahmen: [Math.max(0, unten.rahmen[0] - 0.3), unten.rahmen[3] + 0.006, unten.rahmen[2], unten.rahmen[3] + 0.03], text: `Zahlbetrag lt. Prüfung: ${geld(z.betrag)} €`, summe: true, ohneStrich: true });
   }
-  return { korrekturen, zeichen };
+  return { korrekturen, zeichen: zeichenMitHaken(zeichen, hakenVon(r), ohneAuto(r)), auto: zeichen };
 }
 
 /** Dieselben Marken als Anmerkungen im PDF (Prüf-PDF der Rechnungsfreigabe): Zahl der Firma durchgestrichen, darüber rot der geprüfte Wert. */
@@ -62,7 +68,7 @@ export function markenAus(m: ReturnType<typeof pruefMarken>): Marke[] {
     aus.push(k.ohneStrich ? { seite: k.seite, art: 'text', x0, y0, x1, y1, text: k.text, farbe: rot, gross: true }
       : { seite: k.seite, art: 'text', x0: Math.max(0, x1 - 0.3), y0: y0 - h * 1.15, x1, y1: y0 - 0.001, text: k.text, farbe: rot, gross: !!k.summe });
   }
-  for (const z of m.zeichen) aus.push({ seite: z.seite, art: z.ok ? 'haken' : 'kreuz', x0: z.x, y0: z.y - 0.006, x1: z.x + 0.014, y1: z.y + 0.006, farbe: z.ok ? '#1f9d4c' : '#e02424' });
+  for (const z of m.zeichen) if (z.ok !== null) aus.push({ seite: z.seite, art: z.ok ? 'haken' : 'kreuz', x0: z.x, y0: z.y - 0.006, x1: z.x + 0.014, y1: z.y + 0.006, farbe: z.ok ? (z.hand ? '#1d4ed8' : '#1f9d4c') : '#e02424' });
   return aus;
 }
 
@@ -84,3 +90,36 @@ export const ANLAGEN: Record<string, Anlagequelle> = {
   'ava.rechnung_firma': { bezug: 'rechnung', braucht: [...BRAUCHT, { objekt: 'rechnung_notiz', feld: 'rechnung', wert: 'id' }],
     marken: (hole, r) => [...markenAus(pruefMarken(abrechnungAus(hole, r), r)), ...notizMarken(hole('rechnung_notiz', 'rechnung', r.id))] },
 };
+
+// ---------- Abhaken von Hand (wie bisher): Antippen ✔ → noch mal ✘ → noch mal leer – überall, auch auf den errechneten Zeichen ----------
+/** Schlüssel eines Hakens: „Seite|y|x“ (Anteile der Seite), Kreuz mit „|k“, weggetipptes errechnetes Zeichen mit „|w“. */
+export const hakenVon = (r: E): string[] => jsonAus<string[]>(r.werte.haken, []).filter((x) => typeof x === 'string');
+const teile = (k: string) => { const q = k.split('|'); return { seite: Number(q[0]), y: Number(q[1]), x: Number(q[2]), art: q[3] ?? '' }; };
+const basis = (k: string) => k.replace(/\|[kw]$/, '');
+const nah = (a: { seite: number; y: number; x: number }, b: { seite: number; y: number; x: number }, dx = 0.03) => a.seite === b.seite && Math.abs(a.y - b.y) < 0.006 && Math.abs(a.x - b.x) < dx;
+export const hakenSchluessel = (seite: number, y: number, x: number) => `${seite}|${y.toFixed(4)}|${x.toFixed(4)}`;
+/** Errechnete Zeichen aus? Je Rechnung gelöscht (ohne_auto) oder ein Scan – die Texterkennung ist dafür zu unsicher. */
+export const ohneAuto = (r: E) => r.werte.ohne_auto === true || !!ausleseVon(r)?.ocr;
+
+/** Was ein Antippen an der Stelle k macht: auf einem Haken von Hand ✔ → ✘ → weg; auf einem errechneten Zeichen ✔ → ✘, ✘/○ → ✔ (von Hand), dann leer;
+ *  sonst ein neuer Haken. auto: die errechneten Zeichen (auch die von Hand überdeckten). */
+export function hakenWeiter(alt: string[], k: string, auto: Zeichen[]): string[] {
+  const B = teile(k);
+  const hand = alt.find((h) => nah(teile(h), B));
+  const aufAuto = auto.find((z) => !z.hand && nah(z, B));
+  if (hand) {
+    const t = teile(hand);
+    if (t.art === '') return alt.map((h) => (h === hand ? `${basis(hand)}|k` : h));
+    if (t.art === 'k') return aufAuto ? alt.map((h) => (h === hand ? `${basis(hand)}|w` : h)) : alt.filter((h) => h !== hand);
+    return alt.map((h) => (h === hand ? basis(hand) : h));   // |w: leer → wieder ✔
+  }
+  if (aufAuto) { const s = hakenSchluessel(aufAuto.seite, aufAuto.y, aufAuto.x); return [...alt, aufAuto.ok === true ? `${s}|k` : s]; }
+  return [...alt, k];
+}
+
+/** Die Zeichen, wie sie gezeigt und gedruckt werden: errechnete (wenn nicht aus), von Hand überdeckte fallen weg, dazu die von Hand. */
+export function zeichenMitHaken(auto: Zeichen[], haken: string[], aus: boolean): Zeichen[] {
+  const H = haken.map(teile);
+  const a = aus ? [] : auto.filter((z) => !H.some((h) => nah(h, z)));
+  return [...a, ...H.filter((h) => h.art !== 'w').map((h) => ({ seite: h.seite, x: h.x, y: h.y, ok: h.art !== 'k', hand: true }))];
+}
