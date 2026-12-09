@@ -24,6 +24,16 @@ ok(/Kunz/.test(await k.getByLabel('Bieter:in / AN').inputValue()), 'Protokoll an
 ok(await k.getByLabel('Vertragsstrafe').inputValue() === 'keine', 'Vertragsgrundlagen ab Werk');
 { const su = await k.getByLabel('Angebotssumme nach Prüfung').inputValue(); ok(/^€ [\d.]+,\d\d netto zuzüglich MwSt\. \(brutto € [\d.]+,\d\d\)$/.test(su), 'Angebotssumme nach Prüfung wie bisher: ' + su); }
 ok(await k.locator('.herkunft-daten').count() >= 5, 'Felder tragen „aus den Daten“');
+// Menüleiste wie bisher: Protokoll · Papier · Unterschreiben · Vergabe; eine Bieter:in ohne Protokoll zeigt die drei Wege
+{ const ml = a.getByRole('toolbar', { name: 'Menüleiste' }); const t = await ml.innerText();
+  ok(['Protokoll', 'Papier', 'Unterschreiben', 'Vergabe'].every((g) => t.toUpperCase().includes(g.toUpperCase())) && /Abschließen/.test(t) && /Blanko drucken/.test(t) && /Vergeben|Vergabe aufheben/.test(t), 'Menüleiste: Protokoll · Papier · Unterschreiben · Vergabe – ' + t.replace(/\s+/g, ' ').slice(0, 220));
+  const andere = a.locator('.bv-bieter li').filter({ hasNotText: 'Kunz' }).first();
+  if (await andere.count()) { await andere.locator('.bv-zeile').click(); await a.waitForTimeout(300);
+    ok(await a.locator('.bv-wege').count() === 1 && /Protokoll anlegen/.test(await a.locator('.bv-wege').innerText()), 'Bieter:in ohne Protokoll: drei Wege (Am Bildschirm · Auf Papier · Zurück)');
+    ok(/Anlegen/.test(await ml.innerText()), 'Menüleiste: Protokoll anlegen');
+    await a.locator('.bv-bieter li', { hasText: 'Kunz' }).locator('.bv-zeile').click(); await a.waitForTimeout(300);
+    ok(await k.getByLabel('Vertragsstrafe').count() === 1, 'zurück zu Kunz: Protokoll wieder rechts'); }
+  else ok(false, 'zweite Bieter:in fehlt im Ablauf'); }
 await a.screenshot({ path: '/tmp/pruef/bsp-1.png' });
 // von Hand: Nachlass; dann ändert sich das Angebot – Hinweis statt Überschreiben
 await k.getByLabel('Nachlass').fill('5 % (verhandelt)'); await k.getByLabel('Nachlass').press('Tab'); await a.waitForTimeout(300);

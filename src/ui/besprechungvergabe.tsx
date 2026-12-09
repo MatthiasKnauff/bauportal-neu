@@ -1,15 +1,19 @@
 // Besprechung & Vergabe (wie im alten Bauportal, Mock „Besprechung“, Entscheidung 09.12.2026): ein Bereich je LV – oben das LV mit dem
-// Auftragnehmer als Oval, links die Bieter:innen mit Rang, Wertung und Stand ihres Protokolls, die Karte rechts zeigt das gewählte
-// Protokoll (Reiter Am Bildschirm · Auf Papier · Zurück in die Plattform); darunter die Vergabe – vergeben, Bauvertrag erst danach,
-// Vergabe aufheben. Die Bausteine sind dieselben wie im Preisspiegel (Wertung, Vergabefenster) und an der Karte des Angebots.
-import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
+// Auftragnehmer als Oval, darunter die Bieter:innen mit Rang, Wertung und Stand ihres Protokolls; Klick wählt die Bieter:in. Mit Protokoll
+// steht es rechts (Reiter Am Bildschirm · Auf Papier · Zurück in die Plattform), ohne stehen in der Mitte die drei Wege (wie bisher:
+// Am Bildschirm · Auf Papier · Zurück in die Plattform). Darunter die Vergabe – vergeben, Bauvertrag erst danach, Vergabe aufheben.
+// Menüleiste wie bisher: Protokoll · Papier · Unterschreiben · Vergabe für die gewählte Bieter:in. Die Bausteine sind dieselben wie im
+// Preisspiegel (Wertung, Vergabefenster) und an der Karte des Angebots.
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Mitte } from './baukasten/anpassung';
 import { gewaehltesLv } from './avakopf';
 import { angeboteVon, name, positionenVon, preiseVon } from './avadaten';
 import { wertung, zahl } from '../module/ava/rechnung';
 import { VergabeFenster, vergabeAufheben } from './preisspiegel';
-import { bauvertragOeffnen, besprechungOeffnen } from './besprechung';
+import { Abschliessen, ProtokollFunde, bauvertragOeffnen, besprechungAnlegen, besprechungEinlesen, besprechungImOrdnerSuchen, besprechungLoeschen, besprechungUnterschreiben, besprechungWiederOeffnen } from './besprechung';
+import { druckOeffnen } from './druck';
+import { mitProjektordner } from './projekt';
 import { lebende } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { geld as eur } from '../kern/werttext';
@@ -34,7 +38,40 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
   const beauftragt = () => ang().find((a) => a.werte.beauftragt === true);
   const stand = (p: Zeile | undefined) => (!p ? STAND.kein : p.werte.stand === 'abgeschlossen' ? STAND.fertig : STAND.entwurf);
   const [vergabe, setVergabe] = createSignal<Zeile | null>(null);
-  const waehlen = (a: Zeile) => { const p = protokoll(a); if (p) m.onWahl(p.id); else if (darf('besprechung', 'schreiben')) besprechungOeffnen(a); };
+  const [abschluss, setAbschluss] = createSignal(false);
+  // gewählt ist eine Bieter:in (wie bisher) – mit Protokoll steht es rechts; ohne Wahl die beauftragte, sonst Rang 1
+  const [bieter, setBieter] = createSignal<string | null>(null);
+  const gewaehlt = createMemo(() => { const p = m.gewaehlt(), l = zeilen();
+    return l.find((z) => !!p && z.p?.id === p) ?? l.find((z) => z.a.id === bieter()) ?? l.find((z) => z.a.werte.beauftragt === true) ?? l[0]; });
+  createEffect(on(() => lv()?.id, () => setBieter(null), { defer: true }));
+  const waehlen = (a: Zeile) => { setBieter(a.id); m.onWahl(protokoll(a)?.id ?? null); };
+  const anlegen = (a: Zeile) => { const id = besprechungAnlegen(a); if (id) { setBieter(a.id); m.onWahl(id); m.detailsZeigen?.(); } return id; };
+  // Blanko, Einlesen, Suchen brauchen das Protokoll – fehlt es, wird es vorausgefüllt angelegt (wie bisher)
+  const mitProtokoll = (a: Zeile, tun: (p: Zeile) => void) => { const id = besprechungAnlegen(a); const p = id ? lebende('besprechung').find((x) => x.id === id) : undefined; if (p) tun(p); };
+  let datei!: HTMLInputElement;
+  const einlesen = () => datei.click();
+  createEffect(() => {
+    const z = gewaehlt(), l = lv(); if (!z || !l) { m.setKnoepfe([]); return; }
+    const p = z.p, fest = p?.werte.stand === 'abgeschlossen', schreiben = darf('besprechung', 'schreiben'), an = beauftragt();
+    m.setKnoepfe([
+      ...(schreiben ? [!p ? { titel: 'Anlegen', zeichen: 'neu', gruppe: 'Protokoll', haupt: true, hilfe: `Protokoll für ${name(z.a.werte.bieter)} vorausgefüllt anlegen`, tun: () => void anlegen(z.a) }
+        : fest ? { titel: 'Wieder öffnen', zeichen: 'bearbeiten', gruppe: 'Protokoll', tun: () => besprechungWiederOeffnen(p) }
+          : { titel: 'Abschließen …', zeichen: 'erledigt', gruppe: 'Protokoll', haupt: true, hilfe: 'Was im Gespräch geklärt wurde, geht in Adressen und LV', tun: () => setAbschluss(true) },
+        { titel: 'Löschen', zeichen: 'loeschen', gruppe: 'Protokoll', rot: true, gesperrt: !p, tun: () => { if (p) { besprechungLoeschen(p); m.onWahl(null); } } }] : []),
+      { titel: 'Blanko drucken', zeichen: 'drucken', gruppe: 'Papier', hilfe: 'Blanko für die Baustelle – Kopf, Bieter:in, Angebot und Klärungspunkte stehen drin', gesperrt: !p && !schreiben,
+        tun: () => mitProtokoll(z.a, (x) => druckOeffnen('ava.besprechung_blanko', x.id)) },
+      ...(schreiben && darf('dokument', 'schreiben') ? [{ titel: 'Einlesen …', zeichen: 'datei_hoch', gruppe: 'Papier', hilfe: 'Ausgefülltes Blatt als Scan oder Foto einlesen', tun: einlesen },
+        { titel: 'Im Ordner suchen', zeichen: 'suche', gruppe: 'Papier', gesperrt: !mitProjektordner(String(l.werte.projekt ?? '')), hilfe: 'Im Projektordner nach dem unterschriebenen Protokoll suchen',
+          tun: () => mitProtokoll(z.a, (x) => void besprechungImOrdnerSuchen(x)) }] : []),
+      ...(darf('skizzenstrich', 'schreiben') ? [{ titel: 'Digital', zeichen: 'unterschreiben', gruppe: 'Unterschreiben', hilfe: 'Am Tablet oder Handy vor Ort: erst die Bauleitung, dann die Bieter:in', gesperrt: !p && !schreiben,
+        tun: () => mitProtokoll(z.a, besprechungUnterschreiben) }] : []),
+      { titel: 'PDF', zeichen: 'pdf', gruppe: 'Unterschreiben', gesperrt: !p, hilfe: 'Protokoll als PDF ansehen', tun: () => { if (p) druckOeffnen('ava.besprechung', p.id); } },
+      ...(!an && darf('angebot', 'schreiben') ? [{ titel: 'Vergeben …', zeichen: 'haken', gruppe: 'Vergabe', gesperrt: z.a.werte.ausgeschlossen === true || !z.w?.rang, hilfe: `Nach der Besprechung: an ${name(z.a.werte.bieter)} vergeben`, tun: () => setVergabe(z.a) }] : []),
+      ...(an && an.id === z.a.id && (darf('bauvertrag', 'schreiben') || lebende('bauvertrag').some((b) => b.werte.angebot === an.id)) ? [{ titel: 'Bauvertrag', zeichen: 'vertrag', gruppe: 'Vergabe', tun: () => bauvertragOeffnen(an) }] : []),
+      ...(an && darf('lv', 'schreiben') ? [{ titel: 'Vergabe aufheben', zeichen: 'zurueck', gruppe: 'Vergabe', hilfe: `Beauftragung von ${name(an.werte.bieter)} zurücknehmen`, tun: () => vergabeAufheben(l) }] : []),
+    ]);
+  });
+  onCleanup(() => m.setKnoepfe([]));
   return (
     <Show when={lv()} fallback={<p class="still-text bv-leer">Links ein LV wählen.</p>}>{(l) => (
       <div class="bv">
@@ -43,8 +80,8 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
         <Show when={zeilen().length} fallback={<p class="still-text">Noch keine Angebote – erst unter „Angebote“ eintragen.</p>}>
           <ul class="bv-bieter" role="list">
             <For each={zeilen()}>{(z) => (
-              <li classList={{ gewaehlt: !!z.p && m.gewaehlt() === z.p.id, aus: z.a.werte.ausgeschlossen === true }}>
-                <button type="button" class="bv-zeile" onClick={() => waehlen(z.a)} title={z.p ? 'Protokoll rechts zeigen' : 'Angebotsbesprechung anlegen'}>
+              <li classList={{ gewaehlt: gewaehlt()?.a.id === z.a.id, aus: z.a.werte.ausgeschlossen === true }}>
+                <button type="button" class="bv-zeile" onClick={() => waehlen(z.a)} title={z.p ? 'Protokoll rechts zeigen' : 'Bieter:in wählen'}>
                   <span class="bv-name"><b>{name(z.a.werte.bieter)}</b><Show when={z.a.werte.beauftragt === true}> <span class="pille lvt-firma">beauftragt</span></Show></span>
                   <span class="still-text">{z.w?.rang ? `Rang ${z.w.rang}` : 'nicht gewertet'}{z.w ? ` · ${eur(z.w.nachLass)} €` : ''}</span>
                   <span class="bv-stand" title={stand(z.p).titel}>{stand(z.p).zeichen} {stand(z.p).titel}</span>
@@ -53,6 +90,22 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
             )}</For>
           </ul>
         </Show>
+        <Show when={gewaehlt()}>{(z) => <>
+          <Show when={!z().p && darf('besprechung', 'schreiben')}>
+            <div class="bv-wege">
+              <div><b>Am Bildschirm</b><span>Vorausgefüllt aus Projekt, Angebot und Preisspiegel – im Gespräch ergänzen, „Abschließen“ übernimmt Nachlass und Skonto.</span>
+                <button type="button" class="knopf haupt" onClick={() => void anlegen(z().a)}>Protokoll anlegen</button></div>
+              <div><b>Auf Papier</b><span>Blanko für die Baustelle: Kopf, Bieter:in, Angebot und Klärungspunkte stehen drin, die Gesprächsfelder sind Linien.</span>
+                <button type="button" class="knopf" onClick={() => mitProtokoll(z().a, (x) => druckOeffnen('ava.besprechung_blanko', x.id))}>Blanko drucken</button></div>
+              <div><b>Zurück in die Plattform</b><span>Ausgefülltes Blatt als Scan oder Foto einlesen – oder im Projektordner suchen lassen.</span>
+                <span class="reihe"><Show when={darf('dokument', 'schreiben')}><button type="button" class="knopf" onClick={einlesen}>Einlesen …</button></Show>
+                  <Show when={mitProjektordner(String(l().werte.projekt ?? ''))}><button type="button" class="knopf" onClick={() => mitProtokoll(z().a, (x) => void besprechungImOrdnerSuchen(x))}>Suchen</button></Show></span></div>
+            </div>
+          </Show>
+          <Show when={z().p}>{(p) => <ProtokollFunde z={p()} />}</Show>
+          <input ref={datei} type="file" accept=".pdf,image/*" hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; mitProtokoll(z().a, (x) => besprechungEinlesen(x, f)); }} />
+          <Show when={abschluss() && z().p}>{(p) => <Abschliessen z={p()} onZu={() => setAbschluss(false)} />}</Show>
+        </>}</Show>
         <div class="bv-vergabe">
           <h3>Vergabe</h3>
           <Show when={beauftragt()} fallback={<>

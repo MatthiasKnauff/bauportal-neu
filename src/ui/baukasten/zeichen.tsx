@@ -1,7 +1,7 @@
 // Baustein „Zeichen“: die Symbole des Bauportals – eine Linien-Sammlung (Lucide, ISC-Lizenz), unter deutschen Namen.
 // Wer ein Symbol braucht, nimmt es hier; neue kommen in die Liste unten. Gezeichnet in der Textfarbe (currentColor).
 import type { JSX } from 'solid-js';
-import { Stamp, Euro, PanelsTopLeft,
+import { Stamp, Euro, Signature, PanelsTopLeft,
   Archive, ArchiveRestore, Bell, GripVertical, ArrowRightLeft, Database, IndentIncrease, IndentDecrease, ArrowUp, ArrowDown, Blocks, BookOpen, BookUser, Building2, Calendar, CalendarClock, CalendarPlus, Camera, ChartGantt, Check, ChevronDown, ChevronLeft,
   ChevronRight, CircleCheck, CircleHelp, ClipboardCheck, ClipboardList, Cloud, Columns3, Contact, Copy, Diamond, Download, ExternalLink, Eye,
   FileDown, FileText, FileUp, Flag, Folder, FolderKanban, GitBranch, Grid3x3, History, House, ImagePlus, Info, KeyRound, LayoutGrid, Library,
@@ -25,7 +25,7 @@ const ZEICHEN = {
   bericht_neu: CalendarPlus, bericht: NotebookText, notiz: StickyNote, notiz_neu: NotebookPen, mangel: TriangleAlert, aufgabe: ClipboardCheck,
   weisung: Flag, person: User, haus: House, personen: Users, person_neu: UserPlus, kontakt: Contact, adressen: BookUser, projekte: FolderKanban, dateien: Folder,
   gebaeude: Building2, katalog: BookOpen, kataloge: Library, baudaten: Database, einruecken: IndentIncrease, ausruecken: IndentDecrease, nach_oben: ArrowUp, nach_unten: ArrowDown, version: GitBranch, meilenstein: Diamond, gruppe_neu: ListPlus, plan: ChartGantt,
-  bauantrag: Stamp, wiki: Lightbulb, post: Mailbox, vorgang: MessagesSquare, frage: MessageCircleQuestionMark, glocke: Bell, anheften: Pin, loesen: PinOff, ablauf: Workflow, kritisch: Route, pfeile: Spline, groesser: ZoomIn, kleiner: ZoomOut, einpassen: Maximize2, zielen: Crosshair, bausteine: Blocks, modell3d: Box, ausschreibung: ScrollText, rechnung: Receipt, preisspiegel: Scale, aufmass: Ruler, vertrag: Handshake, protokoll: FilePen, brief: MailOpen, nachtrag: FilePlus2, kosten: ChartColumn, telefon: PhoneCall, fensterliste: AppWindow, tuer: DoorOpen, farben: Palette, pruefung: ShieldCheck, liste_aufgaben: ClipboardList, start: House, waermeschutz: ThermometerSnowflake, uhr: Clock3, fahrt: Car, vorort: MapPin, euro: Euro,
+  bauantrag: Stamp, unterschreiben: Signature, wiki: Lightbulb, post: Mailbox, vorgang: MessagesSquare, frage: MessageCircleQuestionMark, glocke: Bell, anheften: Pin, loesen: PinOff, ablauf: Workflow, kritisch: Route, pfeile: Spline, groesser: ZoomIn, kleiner: ZoomOut, einpassen: Maximize2, zielen: Crosshair, bausteine: Blocks, modell3d: Box, ausschreibung: ScrollText, rechnung: Receipt, preisspiegel: Scale, aufmass: Ruler, vertrag: Handshake, protokoll: FilePen, brief: MailOpen, nachtrag: FilePlus2, kosten: ChartColumn, telefon: PhoneCall, fensterliste: AppWindow, tuer: DoorOpen, farben: Palette, pruefung: ShieldCheck, liste_aufgaben: ClipboardList, start: House, waermeschutz: ThermometerSnowflake, uhr: Clock3, fahrt: Car, vorort: MapPin, euro: Euro,
 } satisfies Record<string, IconNode>;
 export type Zeichenname = keyof typeof ZEICHEN;
 export const istZeichen = (n: string): n is Zeichenname => n in ZEICHEN;

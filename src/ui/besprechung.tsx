@@ -59,18 +59,57 @@ function quellen(angebot: Werte): Quellen {
   return q;
 }
 
-/** Angebotsbesprechung zu einem Angebot öffnen – fehlt sie, aus den Daten anlegen (Karte des Angebots, Preisspiegel). */
-export function besprechungOeffnen(angebot: Zeile): void {
+/** Angebotsbesprechung zu einem Angebot anlegen, wenn sie fehlt (aus den Daten) – liefert das Protokoll, ohne es zu öffnen. */
+export function besprechungAnlegen(angebot: Zeile): string | undefined {
   const da = lebende('besprechung').find((b) => b.werte.angebot === angebot.id);
-  const oeffnen = (id: string) => springeZu('besprechung', id, { projekt: String(angebot.werte.projekt), modul: 'ava', ansicht: 'besprechungen' });
-  if (da) { oeffnen(da.id); return; }
-  if (!darf('besprechung', 'schreiben')) return;
+  if (da) return da.id;
+  if (!darf('besprechung', 'schreiben')) return undefined;
   const id = neueKennung(), a = angebot.werte, daten = ausDenDaten(quellen(a));
   ausfuehrenMehrere([
     { objekt: 'besprechung', art: 'anlegen', objektId: id, werte: { projekt: a.projekt ?? null, lv: a.lv ?? null, angebot: angebot.id, stand: 'entwurf', datum: heuteIso(), teilnehmer: ich().name ?? '' } },
     { objekt: 'besprechung', art: 'aendern', objektId: id, werte: { ...daten, quellen: JSON.stringify(daten) }, herkunft: 'daten' },
   ], 'Angebotsbesprechung anlegen');
-  oeffnen(id);
+  return id;
+}
+/** Angebotsbesprechung zu einem Angebot öffnen – fehlt sie, aus den Daten anlegen (Karte des Angebots, Preisspiegel). */
+export function besprechungOeffnen(angebot: Zeile): void {
+  const id = besprechungAnlegen(angebot);
+  if (id) springeZu('besprechung', id, { projekt: String(angebot.werte.projekt), modul: 'ava', ansicht: 'besprechungen' });
+}
+/** Abgeschlossenes Protokoll wieder öffnen (es folgt dann wieder den Daten). */
+export const besprechungWiederOeffnen = (z: Zeile) => ausfuehren({ objekt: 'besprechung', art: 'aendern', objektId: z.id, werte: { stand: 'entwurf' } }, 'Angebotsbesprechung wieder öffnen');
+/** Protokoll in den Papierkorb (mit Rückgängig). */
+export const besprechungLoeschen = (z: Zeile) => ausfuehren({ objekt: 'besprechung', art: 'loeschen', objektId: z.id }, 'Angebotsbesprechung löschen');
+/** Ausgefülltes, unterschriebenes Blatt (Scan oder Foto) zum Protokoll einlesen – im Ordner der Protokolle abgelegt. */
+export const besprechungEinlesen = (z: Zeile, f: File[]) => {
+  const titel = `Angebotsbesprechung ${String(z.werte.bieter ?? '').split('\n')[0]}`.trim();
+  if (f.length) dokumenteAblegen(f, { zu: { objekt: 'besprechung', id: z.id, titel, art: 'protokoll' } });
+};
+/** Digital unterschreiben (am Tablet oder Handy vor Ort): erst die Bauleitung, dann die Bieter:in. */
+export const besprechungUnterschreiben = (z: Zeile) => unterschreibenOeffnen('ava.besprechung', z.id, ['', String(z.werte.bieter ?? '').split('\n')[0]?.trim() || 'Bieter:in']);
+// Im Ordner suchen (wie bisher): Treffer im Projektordner ansehen und zuordnen – die Datei bleibt, wo sie ist. Ein Ergebnis zur Zeit
+// (gezeigt bei „Auf Papier“ und in der Mitte von Besprechung & Vergabe – dieselbe Liste)
+const [funde, setFunde] = createSignal<{ id: string; liste: Fund[] } | null>(null);
+export async function besprechungImOrdnerSuchen(z: Zeile): Promise<void> {
+  const a = sicht.angebot?.[String(z.werte.angebot)], l = sicht.lv?.[String(z.werte.lv)];
+  const bieter = String(sicht.kontakt?.[String(a?.werte.bieter ?? '')]?.werte.name ?? z.werte.bieter ?? '');
+  const gewerk = String(sicht.gewerk?.[String(l?.werte.gewerk ?? '')]?.werte.name ?? l?.werte.name ?? '');
+  try { setFunde({ id: z.id, liste: protokollSuchen((await ruf<{ dateien: { pfad: string; geaendert: string }[] }>(`/api/ablage/alle?projekt=${String(z.werte.projekt ?? '')}`)).dateien, bieter, gewerk) }); }
+  catch (e) { fehlerMelden(e); }
+}
+/** Was „Im Ordner suchen“ gefunden hat: ansehen, zuordnen. */
+export function ProtokollFunde(p: { z: Zeile }) {
+  const projekt = () => String(p.z.werte.projekt ?? '');
+  const zuordnen = async (f: Fund) => {
+    try { await ruf('/api/dokument/verweis', { id: neueKennung(), projekt: projekt(), pfad: f.pfad, art: 'Protokoll', bezug_objekt: 'besprechung', bezug: p.z.id }); setFunde(null); hinweis(`„${f.name}“ gehört jetzt zum Protokoll.`); }
+    catch (e) { fehlerMelden(e); }
+  };
+  return <Show when={funde()?.id === p.z.id ? funde()!.liste : undefined}>{(f) => <div class="bsp-funde">
+    <Show when={f().length} fallback={<span class="still-text klein-text">Nichts Passendes im Projektordner gefunden (Dateiname mit „Besprechung“ oder „Protokoll“ und der Bieter:in).</span>}>
+      <For each={f()}>{(x) => <div class="reihe"><span class="bsp-fund" title={x.pfad}>{x.name}<small class="still-text"> · {x.pfad.split('/').slice(0, -1).join('/')}</small></span>
+        <button type="button" class="knopf klein" onClick={() => dateiZeigen([{ name: x.name, url: `/api/ablage/datei?projekt=${projekt()}&pfad=${encodeURIComponent(x.pfad)}`, laden: `/api/ablage/datei?projekt=${projekt()}&pfad=${encodeURIComponent(x.pfad)}&laden=1` }], x.name)}>Ansehen</button>
+        <button type="button" class="knopf klein haupt" onClick={() => void zuordnen(x)}>Zuordnen</button></div>}</For></Show>
+    <button type="button" class="knopf klein" onClick={() => setFunde(null)}>Schließen</button></div>}</Show>;
 }
 /** Bauvertrag zum beauftragten Angebot öffnen – fehlt er, einmal aus Auftrag und Protokoll anlegen (danach ein eigenes Schriftstück). */
 export function bauvertragOeffnen(angebot: Zeile): void {
@@ -167,7 +206,7 @@ export function BesprechungZurueck(p: { z: Zeile }) {
 }
 
 /** Abschließen (wie bisher): was im Gespräch geklärt wurde, geht – je Zeile mit Haken – in Adressen und LV; alles mit einem Rückgängig. */
-function Abschliessen(p: { z: Zeile; onZu: () => void }) {
+export function Abschliessen(p: { z: Zeile; onZu: () => void }) {
   const angebot = () => sicht.angebot?.[String(p.z.werte.angebot)];
   const zeilen = createMemo(() => { const a = angebot(), k = a ? sicht.kontakt?.[String(a.werte.bieter)] : undefined, l = sicht.lv?.[String(p.z.werte.lv)];
     return rueckweg(p.z.werte, k && !k.geloescht ? k : undefined, l && !l.geloescht ? l : undefined, a?.werte.beauftragt === true)
@@ -211,32 +250,12 @@ export function GrundlagenMerken(p: { z: Zeile }) {
  *  (Reiter „Dokumente“ an der Karte, abgelegt im Ordner der Protokolle). */
 function PapierZeile(p: { z: Zeile }) {
   let wahl!: HTMLInputElement;
-  const titel = () => `Angebotsbesprechung ${String(p.z.werte.bieter ?? '').split('\n')[0]}`.trim();
-  // Im Ordner suchen (wie bisher): Treffer im Projektordner ansehen und zuordnen – die Datei bleibt, wo sie ist
-  const projekt = () => String(p.z.werte.projekt ?? ''), ordner = () => mitProjektordner(projekt());
-  const [funde, setFunde] = createSignal<Fund[] | null>(null);
-  const suchen = async () => {
-    const a = sicht.angebot?.[String(p.z.werte.angebot)], l = sicht.lv?.[String(p.z.werte.lv)];
-    const bieter = String(sicht.kontakt?.[String(a?.werte.bieter ?? '')]?.werte.name ?? p.z.werte.bieter ?? '');
-    const gewerk = String(sicht.gewerk?.[String(l?.werte.gewerk ?? '')]?.werte.name ?? l?.werte.name ?? '');
-    try { setFunde(protokollSuchen((await ruf<{ dateien: { pfad: string; geaendert: string }[] }>(`/api/ablage/alle?projekt=${projekt()}`)).dateien, bieter, gewerk)); }
-    catch (e) { fehlerMelden(e); }
-  };
-  const zuordnen = async (f: Fund) => {
-    try { await ruf('/api/dokument/verweis', { id: neueKennung(), projekt: projekt(), pfad: f.pfad, art: 'Protokoll', bezug_objekt: 'besprechung', bezug: p.z.id }); setFunde(null); hinweis(`„${f.name}“ gehört jetzt zum Protokoll.`); }
-    catch (e) { fehlerMelden(e); }
-  };
   return <div class="bsp-zeile"><span class="still-text klein-text">Auf Papier: Blanko für die Baustelle, ausgefülltes Blatt zurück ins Bauportal.</span>
     <span class="reihe"><button type="button" class="knopf klein" onClick={() => druckOeffnen('ava.besprechung_blanko', p.z.id)}>Blanko drucken</button>
       <Show when={darf('skizzenstrich', 'schreiben')}><button type="button" class="knopf klein" title="Am Tablet oder Handy vor Ort: erst du, dann die Bieter:in – danach „Im Projektordner ablegen“ mit Skizze"
-        onClick={() => unterschreibenOeffnen('ava.besprechung', p.z.id, ['', String(p.z.werte.bieter ?? '').split('\n')[0]?.trim() || 'Bieter:in'])}>Digital unterschreiben</button></Show>
+        onClick={() => besprechungUnterschreiben(p.z)}>Digital unterschreiben</button></Show>
       <Show when={darf('dokument', 'schreiben')}><button type="button" class="knopf klein" title="Ausgefülltes, unterschriebenes Blatt als Scan oder Foto einlesen" onClick={() => wahl.click()}>Einlesen …</button>
-        <Show when={ordner()}><button type="button" class="knopf klein" title="Im Projektordner nach dem unterschriebenen Protokoll suchen" onClick={() => void suchen()}>Im Ordner suchen</button></Show>
-        <input ref={wahl} type="file" accept=".pdf,image/*" hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) dokumenteAblegen(f, { zu: { objekt: 'besprechung', id: p.z.id, titel: titel(), art: 'protokoll' } }); }} /></Show></span>
-    <Show when={funde()}>{(f) => <div class="bsp-funde">
-      <Show when={f().length} fallback={<span class="still-text klein-text">Nichts Passendes im Projektordner gefunden.</span>}>
-        <For each={f()}>{(x) => <div class="reihe"><span class="bsp-fund" title={x.pfad}>{x.name}<small class="still-text"> · {x.pfad.split('/').slice(0, -1).join('/')}</small></span>
-          <button type="button" class="knopf klein" onClick={() => dateiZeigen([{ name: x.name, url: `/api/ablage/datei?projekt=${projekt()}&pfad=${encodeURIComponent(x.pfad)}`, laden: `/api/ablage/datei?projekt=${projekt()}&pfad=${encodeURIComponent(x.pfad)}&laden=1` }], x.name)}>Ansehen</button>
-          <button type="button" class="knopf klein haupt" onClick={() => void zuordnen(x)}>Zuordnen</button></div>}</For></Show>
-      <button type="button" class="knopf klein" onClick={() => setFunde(null)}>Schließen</button></div>}</Show></div>;
+        <Show when={mitProjektordner(String(p.z.werte.projekt ?? ''))}><button type="button" class="knopf klein" title="Im Projektordner nach dem unterschriebenen Protokoll suchen" onClick={() => void besprechungImOrdnerSuchen(p.z)}>Im Ordner suchen</button></Show>
+        <input ref={wahl} type="file" accept=".pdf,image/*" hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; besprechungEinlesen(p.z, f); }} /></Show></span>
+    <ProtokollFunde z={p.z} /></div>;
 }
