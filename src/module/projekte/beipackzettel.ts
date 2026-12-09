@@ -140,6 +140,7 @@ export const projektKontakt: ObjektModell = {
       { wert: 'beauftragt', titel: 'beauftragt' }, { wert: 'abgeschlossen', titel: 'abgeschlossen' },
     ] },
     { name: 'notiz', titel: 'Notiz', art: 'text' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
