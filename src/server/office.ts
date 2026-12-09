@@ -5,6 +5,7 @@
 //    eine Datei, eine Person, ein Arbeitstag. Er sieht nie den Dateiserver und nie Zugangsdaten.
 //  – Beim ersten Speichern einer Sitzung kommt die vorige Fassung nach „<Ordner>/_Fassungen/<Name>/…“ (zurückholbar).
 //  – Testserver: die Ablage wird nur gelesen – der Editor zeigt die Datei nur an.
+import { signaturWerte } from '../kern/signatur';
 import { randomBytes } from 'node:crypto';
 import { geprueft, signieren } from './signatur';
 import http from 'node:http';
@@ -216,9 +217,13 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
       const zm = e.register.modell(f.ziel!), z = zm ? (await c.query(`select * from ${tabelle(zm.name)} where id = $1`, [String(pw[f.name])])).rows[0] : undefined;
       if (zm && z) ziele.set(`${f.ziel}:${String(pw[f.name])}`, werteAus(zm, z));
     }
+    // wer anlegt (Brief: Name, Telefon, E-Mail im Informationsblock) – Telefon wie in der Signatur: eigenes, sonst das des Büros
+    const bm2 = e.register.modell('benutzer')!, bz = (await c.query(`select * from ${tabelle('benutzer')} where id = $1`, [wer.id])).rows[0];
+    const sw = signaturWerte(bz ? werteAus(bm2, bz) : undefined, bw);
+    const ich: Record<string, string> = { ich: wer.name, 'ich.telefon': sw.telefon ?? '', 'ich.email': sw.email ?? '' };
     const name = (ziel: string, id: string) => { const zm = e.register.modell(ziel), w = ziele.get(`${ziel}:${id}`); return zm && w ? String(w[zm.anzeigeFeld] ?? '') : ''; };
     const d: Druckdaten = { werte: pw, buero: bw, projekt: String(pw.name ?? ''), projektwerte: pw, verweis: name, zielwerte: (ziel, id) => ziele.get(`${ziel}:${id}`) as never,
-      kinder: () => [], bild: () => '', modell: (o) => e.register.modell(o)!, variablen, extra: { ich: wer.name } };
+      kinder: () => [], bild: () => '', modell: (o) => e.register.modell(o)!, variablen, extra: ich };
     // im Projekt geschrieben: {name} ist der Projektname, {projekt.feld} ein Feld des Projekts, {bauherr.feld} das des verwiesenen Eintrags
     return Object.fromEntries(schluessel.map((k) => [k, einsetzen(`{${k}}`, pm, d)]));
   });

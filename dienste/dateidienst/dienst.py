@@ -1206,7 +1206,7 @@ def _briefbogen_seite(seite) -> tuple[bytes, float, float]:
 def _brief_inhalt(oben: int, kopf_mm: float, absender: str) -> str:
     """Brief nach DIN 5008 Form B auf dem Briefbogen: Anschriftfeld (Rücksendeangabe, Empfänger:in) ab 45 mm und Informationsblock
     rechts ab 50 mm als feste Rahmen auf der Seite, darunter Betreff, Anrede, Text und Gruß. Reicht der Kopf des Briefbogens
-    tiefer, rücken Anschriftfeld und Informationsblock mit (3 mm Abstand). Platzhalter in eckigen Klammern, grau."""
+    tiefer, rücken Anschriftfeld und Informationsblock mit (3 mm Abstand). Zum Ausfüllen in eckigen Klammern, grau; {Platzhalter} setzt das Bauportal ein."""
     from xml.sax.saxutils import escape
     mm = 56.7
     y0 = max(45.0, kopf_mm + 3)
@@ -1223,12 +1223,13 @@ def _brief_inhalt(oben: int, kopf_mm: float, absender: str) -> str:
     absatz = [f'<w:p><w:pPr>{anschrift}<w:spacing w:before="{round(9 * mm)}" w:after="{round(3.7 * mm)}"/></w:pPr>{lauf(absender, 14) if absender else text("[Absender · Straße · PLZ Ort]", gross=14)}</w:p>']
     absatz += [f'<w:p><w:pPr>{anschrift}</w:pPr>{text(z)}</w:p>' for z in ["[Firma]", "[Name]", "[Straße Hausnummer]", "[PLZ Ort]"]]
     info = rahmen(125, y0 + 5, 65, 40, 30)
-    zeilen = [("Ihr Zeichen", "[ ]"), ("Ihre Nachricht vom", "[ ]"), ("Unser Zeichen", "[Projekt]"), ("Name", "[Bearbeiter:in]"),
-              ("Telefon", "[ ]"), ("E-Mail", "[ ]"), ("", ""), ("Datum", "[TT.MM.JJJJ]")]
+    # was das Bauportal weiß, setzt es beim Anlegen ein (/platzhalter: Projekt, wer anlegt, Datum); [ ] bleibt zum Ausfüllen
+    zeilen = [("Ihr Zeichen", "[ ]"), ("Ihre Nachricht vom", "[ ]"), ("Unser Zeichen", "{projekt.nummer|projekt}"), ("Name", "{ich}"),
+              ("Telefon", "{ich.telefon}"), ("E-Mail", "{ich.email}"), ("", ""), ("Datum", "{heute}")]
     absatz += [f'<w:p><w:pPr>{info}</w:pPr>{lauf(k + (":" if k else ""), 16)}{"<w:r><w:tab/></w:r>" if k else ""}{text(v, gross=18)}</w:p>' for k, v in zeilen]
     vor = max(0, round((y0 + 53.4) * mm) - oben)   # Betreff 2 Zeilen unter dem Anschriftfeld
     absatz.append(f'<w:p><w:pPr><w:spacing w:before="{vor}"/></w:pPr>{text("[Betreff]", fett=True)}</w:p>')
-    for z in ["", "", "Sehr geehrte Damen und Herren,", "", "[Text]", "", "Mit freundlichen Grüßen", "", "", "", "[Name]"]:
+    for z in ["", "", "Sehr geehrte Damen und Herren,", "", "[Text]", "", "Mit freundlichen Grüßen", "", "", "", "{ich}"]:
         absatz.append(f'<w:p>{text(z)}</w:p>')
     return "".join(absatz)
 

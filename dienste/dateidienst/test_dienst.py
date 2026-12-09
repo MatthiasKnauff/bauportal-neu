@@ -267,6 +267,14 @@ def main() -> None:
         assert "xl/worksheets/sheet1.xml" in zipfile.ZipFile(io.BytesIO(c.post("/buerodokument", json={"art": "tabelle"}, headers=k).content)).namelist()
         assert "ppt/slides/slide2.xml" in zipfile.ZipFile(io.BytesIO(c.post("/buerodokument", json={"art": "praesentation"}, headers=k).content)).namelist()
         assert c.post("/buerodokument", json={"art": "gibtsnicht"}, headers=k).status_code == 400
+        # Brief (09.12.2026): Informationsblock mit Platzhaltern, die /platzhalter beim Anlegen füllt – Anschrift bleibt zum Ausfüllen
+        r = c.post("/buerodokument", json={"art": "brief", "absender": "GK3 · Frankenstr. 1 · 45134 Essen"}, headers=k)
+        inhalt = base64.b64encode(r.content).decode()
+        sl = c.post("/platzhalter", json={"inhalt": inhalt}, headers=k).json()["schluessel"]
+        assert {"projekt.nummer|projekt", "ich", "ich.telefon", "ich.email", "heute"} <= set(sl), sl
+        werte = {"projekt.nummer|projekt": "A498", "ich": "Matthias Knauff", "ich.telefon": "0201 777861", "ich.email": "mk@example.org", "heute": "09.12.2026"}
+        doc = zipfile.ZipFile(io.BytesIO(c.post("/platzhalter", json={"inhalt": inhalt, "werte": werte}, headers=k).content)).read("word/document.xml").decode()
+        assert all(w in doc for w in werte.values()) and "{" not in doc and "[Firma]" in doc, doc[:400]
         # Briefbogen unter einen Ausdruck legen: Ränder, Seite 1 auf dem Briefbogen, Folgeseiten ohne
         bb = base64.b64encode(text_pdf([], "BT /F1 20 Tf 430 790 Td (Kopf) Tj ET BT /F1 7 Tf 60 40 Td (Fuss) Tj ET")).decode()
         r = c.post("/briefbogen/unterlegen", json={"briefbogen": bb}, headers=k)
