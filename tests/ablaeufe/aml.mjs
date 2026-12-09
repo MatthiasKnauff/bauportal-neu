@@ -10,7 +10,9 @@ await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').c
 writeFileSync('/tmp/pruef/aufmass.csv', 'Aufmaß Malerarbeiten;;\nPos.;Bezeichnung;Menge\n1.10;Wand Nord;100\n1.10;Wand Süd;120,5\n01.0020;Decke;80\n99.99;Unbekannt;3\n');
 await zu(a, 'Ausschreibung & Abrechnung');
 await a.getByRole('tab', { name: 'Aufmaßprüfung' }).click();
-await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).first().click(); await a.locator('.am-einlesen').waitFor();
+// das LV bleibt über die Schritte der Abfolge gewählt – ein Klick auf das schon offene LV würde es zuklappen
+if (!(await a.locator('.lvt-lv.offen', { hasText: 'Malerarbeiten' }).count())) await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).first().click();
+await a.locator('.am-einlesen').waitFor();
 const firmaVon = async (oz) => (await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: oz }).first().locator('.lvt-zelle[data-spalte="firma"]').innerText()).trim();
 const vorher = await firmaVon('01.0010');
 const [fc] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: 'Aufmaß einlesen' }).click()]);

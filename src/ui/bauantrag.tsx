@@ -890,7 +890,7 @@ function VonDerBehoerde(p: Mitte): JSX.Element {
     ausfuehren({ objekt: 'antragspunkt', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.fest().projekt ?? null, version: p.fest().version ?? null, ...w(), erledigt: false } }, `${PUNKT_ARTEN.find((a) => a.wert === w().art)?.titel ?? 'Punkt'} festhalten`);
     setW({ ...leer(), art: w().art ?? 'nachforderung' }); };
   return (
-    <Kartenrahmen label="Von der Behörde" titel="Nachforderungen & Auflagen" klasse="ba-einreichen">
+    <Kartenrahmen label="Von der Behörde" titel="Nachforderungen & Auflagen" klasse="ba-behoerde">
       <p class="still-text klein-text">Was die Behörde nach der Einreichung verlangt (Nachforderung) oder mit der Genehmigung auferlegt (Auflage). Offene Punkte stehen mit ihrer Frist in „Alles offen“.</p>
       <Show when={darf('antragspunkt', 'schreiben')}>
         <div class="ba-nach">

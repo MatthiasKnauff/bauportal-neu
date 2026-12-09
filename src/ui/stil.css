@@ -2456,7 +2456,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ba-schritt > .karte, .ba-schritt > .ba-ablegen > .karte { width: auto; }
 .karte-untertitel { margin: 0; padding: 0 calc(16 * var(--px)) calc(4 * var(--px)); }   /* Kartenrahmen unterKopf: eine Zeile Erklärung unter dem Titel */
 .ba-weiter { display: flex; justify-content: space-between; gap: calc(12 * var(--px)); padding: calc(4 * var(--px)) 0 calc(12 * var(--px)); }
-.ba-paket > .karte-inhalt, .ba-einreichen > .karte-inhalt { gap: calc(6 * var(--px)); }
+.ba-paket > .karte-inhalt, .ba-einreichen > .karte-inhalt, .ba-behoerde > .karte-inhalt { gap: calc(6 * var(--px)); }
 .ang-kopf { display: flex; gap: calc(8 * var(--px)); align-items: center; flex-wrap: wrap; }
 /* Statistikbogen: links die Fragen (Seitenliste), rechts die Frage mit Hinweis, Eingabe, Vorschlag und KI */
 .stb-raster { display: grid; grid-template-columns: minmax(calc(220 * var(--px)), calc(300 * var(--px))) minmax(0, 1fr); gap: calc(18 * var(--px)); align-items: start; }
