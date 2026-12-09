@@ -84,18 +84,20 @@ const Ebenen = (): JSX.Element => (<>
     Gebäudehöhen (3D-Gebäudemodell){mpp() > HOEHEN_BIS ? ' – näher heran' : ''}</label>
   <eb.Liste mpp={mpp()} />
 </>);
+const PdfKnopf = (): JSX.Element => (
+  <div class="gk-knoepfe"><button type="button" class="knopf klein" disabled={!ansicht()} onClick={() => karteAlsPdf({ ansicht: ansicht()!, reihe: eb.reihe(), an: eb.an(), deckkraft: eb.deckkraft,
+    titel: `Karte ${wahl()?.titel ?? ''}`.trim(), wo: wahl()?.wo, punkt: ziel() ?? undefined })}>PDF / Drucken</button></div>);
 /** Am Handy (Wunsch 09.12.2026): die Karte bekommt den Platz – darunter nur zwei zugeklappte Leisten: Ebenen mit Legende, Werte zum Ort. */
 function HandyLeisten(): JSX.Element {
   return (<div class="gk-handy">
-    <details><summary>Ebenen und Legende</summary><div class="gk-rechts"><Ebenen /></div></details>
+    <details><summary>Ebenen und Legende</summary><div class="gk-rechts"><Ebenen /><PdfKnopf /></div></details>
     <details><summary>Werte zum Ort</summary><div class="gk-rechts"><Werte /></div></details>
   </div>);
 }
 function WerteUndEbenen(): JSX.Element {
   return (<>
     <Werte />
-    <div class="gk-knoepfe"><button type="button" class="knopf klein" disabled={!ansicht()} onClick={() => karteAlsPdf({ ansicht: ansicht()!, reihe: eb.reihe(), an: eb.an(), deckkraft: eb.deckkraft,
-      titel: `Karte ${wahl()?.titel ?? ''}`.trim(), wo: wahl()?.wo, punkt: ziel() ?? undefined })}>PDF / Drucken</button></div>
+    <PdfKnopf />
     <h3>Ebenen</h3>
     <Ebenen />
   </>);

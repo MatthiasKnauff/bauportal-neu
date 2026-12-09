@@ -4,7 +4,7 @@
 import type { Werte } from '../../kern/modell';
 import type { Druckquelle, DruckTabelle, Hole } from '../../kern/druck';
 import { istText } from '../../kern/lvarten';
-import { beitrag } from './aufmass';
+import { anteilText, beitrag } from './aufmass';
 import { nachOz, wertung, zaehlt, zahl } from './rechnung';
 import { geld as eur, mengeText } from '../../kern/werttext';
 import { datumText } from '../../kern/datum';
@@ -81,7 +81,7 @@ export function massenTabelle(positionen: E[], aufmass: E[]): DruckTabelle[] {
     zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), '', '', '', ''], art: 'titel' });
     let summe = 0;
     for (const z of Z) { const b = beitrag(z); if (b != null) summe += b;
-      zeilen.push({ zellen: ['', String(z.werte.datum ?? ''), String(z.werte.ort ?? ''), String(z.werte.rechenweg ?? ''), b == null ? '?' : mengeText(b), String(q.werte.einheit ?? '')] }); }
+      zeilen.push({ zellen: ['', String(z.werte.datum ?? ''), String(z.werte.ort ?? ''), String(z.werte.rechenweg ?? '') + anteilText(z), b == null ? '?' : mengeText(b), String(q.werte.einheit ?? '')] }); }
     zeilen.push({ zellen: ['', '', '', `Summe ${String(q.werte.oz ?? '')}`, mengeText(Math.round(summe * 1000) / 1000), String(q.werte.einheit ?? '')], art: 'summe' });
   }
   return zeilen.length ? [{ spalten: [{ titel: 'OZ' }, { titel: 'Datum' }, { titel: 'Ort / Bauteil' }, { titel: 'Rechenweg' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }], zeilen }] : [];

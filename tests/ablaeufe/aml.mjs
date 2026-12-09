@@ -30,5 +30,17 @@ await a.waitForTimeout(400);
 ok(await firmaVon('01.0010') === '220,5', 'lt. Firma übernommen (220,5)');
 await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
 ok(await firmaVon('01.0010') === vorher, 'ein Rückgängig → wieder „' + vorher + '“');
+// anerkannter Anteil je Aufmaßzeile (09.12.2026): 100 m zu 70 % zählen als 70 – ein Rückgängig nimmt den Anteil zurück
+{ await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: '01.0010' }).first().dblclick(); await a.waitForTimeout(600);
+  const neu = a.getByLabel('Neue Aufmaßzeile'); await neu.fill('+ 100'); await neu.press('Enter'); await a.waitForTimeout(500);
+  const zeile = a.locator('.am-zeilen tbody tr').last();
+  ok(await zeile.getByLabel('Rechenweg').inputValue() === '+ 100', 'die neue Zeile steht unten');
+  const menge = async () => (await zeile.locator('td.zahl').last().innerText()).split('\n')[0].trim();
+  ok(await menge() === '+100', 'neue Zeile: +100 (' + await menge() + ')');
+  const an = zeile.getByLabel('anerkannt in Prozent'); await an.fill('70'); await an.press('Tab'); await a.waitForTimeout(500);
+  ok(await menge() === '+70', 'zu 70 % anerkannt: +70 (' + await menge() + ')');
+  await an.fill('170'); await an.press('Tab'); await a.waitForTimeout(400);
+  ok(await menge() === '+70' && await an.inputValue() === '70', 'mehr als 100 wird abgelehnt, das Feld zeigt wieder 70');
+  await a.screenshot({ path: '/tmp/pruef/aml-anteil.png' }); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

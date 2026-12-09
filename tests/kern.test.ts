@@ -2519,6 +2519,12 @@ test('Aufmaß je Rechnung: Stand und Zuwachs, kumulierende Kette, Stundenlohn f�
   assert.deepEqual(m.zeileAus('150', 120), { rechenweg: '150', basis: 120, beitrag: 30 });
   assert.deepEqual(m.zeileAus('+ 2,5*2', 120), { rechenweg: '+ 2,5*2', basis: null, beitrag: 5 });
   assert.equal(m.zeileAus('10*', 0), null, 'unlesbar');
+  // anerkannter Anteil (09.12.2026): Grobinstallation 200 m zu 70 % = 140; der Rest später als Zuwachs zu 30 % = 60; Stand-Zeile: 200 zu 90 % bei 100 davor = +80
+  { const an = (rechenweg: string, anteil: number | null, basis: number | null = null) => ({ id: 'x', werte: { position: 'p', rechenweg, anteil, basis } });
+    assert.equal(m.beitrag(an('+ 200', 70)), 140); assert.equal(m.beitrag(an('+ 200', 30)), 60); assert.equal(m.beitrag(an('200', 90, 100)), 80);
+    assert.equal(m.beitrag(an('+ 200', null)), 200, 'leer = 100 %'); assert.equal(m.beitrag(an('+ 200', 250)), 200, 'unsinniger Anteil zählt als ganz');
+    assert.deepEqual([...m.standAus([an('+ 200', 70), an('+ 200', 30)])], [['p', 200]], 'zusammen die ganze Menge');
+    assert.equal(m.anteilText(an('+ 200', 70)), ' · zu 70 %'); assert.equal(m.anteilText(an('+ 200', null)), ''); }
   assert.equal(m.pruefung(155, 155), 'stimmt'); assert.equal(m.pruefung(160, 155), 'abweichend'); assert.equal(m.pruefung(160, undefined), 'offen');
 });
 

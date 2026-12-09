@@ -176,6 +176,13 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   const mehr = () => mehrmenge(stand(), menge(), buero());
   const R = (id: unknown) => a.rechnungen().find((r) => r.id === id);
   const aendern = (z: Zeile, werte: Record<string, unknown>, titel: string) => ausfuehren({ objekt: 'aufmass', art: 'aendern', objektId: z.id, werte: werte as never }, titel);
+  // Anerkannter Anteil: leer oder 100 = ganz; sonst 0–100. Die Zeile zählt mit Menge × Anteil, der Stand davor (basis) bleibt.
+  const anteilAls = (z: Zeile) => (z.werte.anteil == null ? '' : String(z.werte.anteil).replace('.', ','));
+  const anteilAendern = (z: Zeile, feld: HTMLInputElement) => {
+    const t = feld.value.trim(), v = t ? Number(t.replace('%', '').replace(',', '.')) : null;
+    if (v != null && (!Number.isFinite(v) || v < 0 || v > 100)) { hinweis('Der anerkannte Anteil ist eine Zahl von 0 bis 100.', { art: 'fehler' }); feld.value = anteilAls(z); return; }
+    aendern(z, { anteil: v == null || v === 100 ? null : v }, 'Anerkannter Anteil');
+  };
   const rechenwegAendern = (z: Zeile, t: string) => {
     const ohne = stand() - (beitrag(z) ?? 0), neu = zeileAus(t, ohne);
     if (!neu) { hinweis('Den Rechenweg verstehe ich nicht – z. B. „4,5*5 + 2*16,25“ (Stand) oder „+ 2*2,5“ (Zuwachs).', { art: 'fehler' }); return; }
@@ -218,9 +225,9 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
           <div><span>Zuwachs</span><b>{stand() - vor() > 0 ? '+' : ''}{zahlText(stand() - vor()) || '0'} {eh()}</b></div></div>
       </Show>
       <table ref={spaltenZiehbar('aufmass.zeilen')} class="am-zeilen">
-        <thead><tr><th>Datum</th><th>Ort / Bauteil</th><th>Rechenweg</th><th class="zahl">Menge</th><th /></tr></thead>
+        <thead><tr><th>Datum</th><th>Ort / Bauteil</th><th>Rechenweg</th><th class="zahl" title="Anerkannter Anteil in Prozent, z. B. 70 für die Grobinstallation oder 90 für das Gerüst vor dem Abbau – leer = 100 %. Menge und Wert zählen zu diesem Anteil.">anerk. %</th><th class="zahl">Menge</th><th /></tr></thead>
         <tbody>
-          <For each={alle()} fallback={<tr><td colSpan={5} class="still-text">Noch kein Aufmaß für diese Position.</td></tr>}>{(z) => {
+          <For each={alle()} fallback={<tr><td colSpan={6} class="still-text">Noch kein Aufmaß für diese Position.</td></tr>}>{(z) => {
             const rz = () => R(z.werte.rechnung);
             const frei = () => schreiben() && (!z.werte.rechnung || (!!rz() && ketteVon(rz()!) === null && !istGeprueft(rz()!)));
             return (
@@ -228,6 +235,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
                 <td><input value={String(z.werte.datum ?? '')} disabled={!frei()} aria-label="Datum" onChange={(e) => aendern(z, { datum: e.currentTarget.value }, 'Datum')} /></td>
                 <td><input value={String(z.werte.ort ?? '')} disabled={!frei()} aria-label="Ort" onChange={(e) => aendern(z, { ort: e.currentTarget.value }, 'Ort')} /></td>
                 <td><input value={String(z.werte.rechenweg ?? '')} disabled={!frei()} aria-label="Rechenweg" onChange={(e) => rechenwegAendern(z, e.currentTarget.value)} /></td>
+                <td class="zahl"><input class="am-anteil" inputmode="decimal" value={anteilAls(z)} placeholder="100" disabled={!frei()} aria-label="anerkannt in Prozent" onChange={(e) => anteilAendern(z, e.currentTarget)} /></td>
                 <td class="zahl">{beitrag(z) == null ? '?' : `${(beitrag(z) ?? 0) >= 0 ? '+' : ''}${zahlText(beitrag(z))}`}<Show when={z.werte.rechnung}><br /><small class="still-text">{String(R(z.werte.rechnung)?.werte.nummer ?? '')}</small></Show></td>
                 <td><Show when={frei()}><button type="button" class="knopf klein still" aria-label="Zeile löschen" onClick={() => ausfuehren({ objekt: 'aufmass', art: 'loeschen', objektId: z.id }, 'Aufmaßzeile löschen')}>✕</button></Show></td>
               </tr>);
@@ -237,7 +245,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
       <Show when={schreiben()}>
         <div class="am-neu"><input ref={(el) => createEffect(() => { if (erfassen() === q().id) queueMicrotask(() => { if (el.isConnected) { el.focus(); setErfassen(null); } }); })} value={neu()} placeholder="Stand (z. B. 4,5*5 + 2*16,25) oder + Zuwachs" aria-label="Neue Aufmaßzeile" onInput={(e) => setNeu(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); dazu(); } }} />
           <button type="button" class="knopf" onClick={dazu}>Hinzufügen</button></div>
-        <p class="still-text klein-text">Ohne Zeichen getippt ist es der Stand bis einschließlich dieser Rechnung, mit „+“ davor ein Zuwachs. Text vor einem Doppelpunkt ist Beschriftung („Wand Nord: 2,5*3“).</p>
+        <p class="still-text klein-text">Ohne Zeichen getippt ist es der Stand bis einschließlich dieser Rechnung, mit „+“ davor ein Zuwachs. Text vor einem Doppelpunkt ist Beschriftung („Wand Nord: 2,5*3“). „anerk. %“: nur ein Teil wird anerkannt (z. B. Grobinstallation 70, Gerüst vor dem Abbau 90) – Menge und Wert zählen zu diesem Anteil; für den Rest später eine weitere Zeile.</p>
         <button type="button" class="knopf klein" title="Flächen aus den Räumen des Gebäudemodells übernehmen – je Raum eine Aufmaßzeile" onClick={() => setRaumbuch(true)}>Aus dem Raumbuch …</button>
       </Show>
       <Show when={raumbuch()}><AusDemRaumbuch position={q()} rechnung={a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null} zu={() => setRaumbuch(false)} /></Show>

@@ -373,6 +373,8 @@ export const aufmass: ObjektModell = {
     { name: 'ort', titel: 'Ort / Bauteil', art: 'text', inListe: true, breite: 160, kartenBreite: 4 },
     { name: 'rechenweg', titel: 'Rechenweg (Stand, oder „+ …“ als Zuwachs)', art: 'text', pflicht: true, inListe: true, breite: 240 },
     { name: 'basis', titel: 'Stand davor', art: 'zahl', verborgen: true },
+    // Anerkannter Anteil (Entscheidung 09.12.2026): z. B. Elektro-Grobinstallation 70 %, Gerüst vor dem Abbau 90 % – leer = 100 %. Gerechnet wird Menge × Anteil (× EP).
+    { name: 'anteil', titel: 'anerkannt (%)', art: 'zahl', spalte: true, breite: 90 },
     { name: 'quelle', titel: 'Herkunft', art: 'auswahl', optionen: [{ wert: 'eigen', titel: 'eigenes Aufmaß' }, { wert: 'firma', titel: 'lt. Firma übernommen' }], spalte: true, breite: 130 },
   ],
 };

@@ -9,7 +9,7 @@
 import { rechenweg } from '../../kern/rechenweg';
 import type { Werte } from '../../kern/modell';
 import { EINZELN, zahl } from './rechnung';
-import { nachNummer } from '../../kern/werttext';
+import { nachNummer, zahlOderNull } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export type Kette = 'haupt' | 'nachtrag';
@@ -23,13 +23,19 @@ export function reihe<T extends E>(rechnungen: T[]): T[] {
   return [...rechnungen].sort((a, b) => String(a.werte.datum ?? '9999').localeCompare(String(b.werte.datum ?? '9999')) || nachNummer(a, b));
 }
 
-/** Menge, die eine Rechenzeile beiträgt (null: Rechenweg nicht lesbar). */
+const rund4 = (x: number) => Math.round(x * 10000) / 10000;
+/** Anerkannter Anteil der Zeile (0–1); leer oder unsinnig = ganz. Beispiel: Grobinstallation zu 70 % – die Menge zählt zu 70 %, also auch ihr Wert zum EP. */
+export const anteilVon = (z: E): number => { const a = zahlOderNull(z.werte.anteil); return a == null || a < 0 || a > 100 ? 1 : a / 100; };
+/** Der Anteil als Text für Rechenweg-Spalten („ · zu 70 %“), leer bei 100 %. */
+export const anteilText = (z: E): string => (anteilVon(z) === 1 ? '' : ` · zu ${String(Math.round(anteilVon(z) * 1000) / 10).replace('.', ',')} %`);
+/** Menge, die eine Rechenzeile beiträgt (null: Rechenweg nicht lesbar) – die aufgemessene Menge mal den anerkannten Anteil. */
 export function beitrag(z: E): number | null {
   const t = String(z.werte.rechenweg ?? '').trim();
   if (!t) return 0;
-  if (t.startsWith('+')) return rechenweg(t.slice(1)).summe;
+  const a = anteilVon(z);
+  if (t.startsWith('+')) { const v = rechenweg(t.slice(1)).summe; return v == null ? null : rund4(v * a); }
   const s = rechenweg(t).summe;
-  return s == null ? null : s - zahl(z.werte.basis);
+  return s == null ? null : rund4(s * a - zahl(z.werte.basis));
 }
 /** Rechenzeile so, wie sie getippt wurde (Stand ohne Zeichen, Zuwachs mit „+“). */
 export const getippt = (z: E) => String(z.werte.rechenweg ?? '');
