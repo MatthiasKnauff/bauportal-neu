@@ -40,6 +40,13 @@ await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.wa
 await neu('T03', 'Innentür', 'DIN L');
 const menue = a.getByRole('toolbar', { name: 'Menüleiste' });   // Stand der LVs in der Gruppe „LV“, keine Zeile über der Tabelle (07.12.2026)
 ok(await a.locator('.hinweis-leiste').count() === 0 && await menue.getByRole('button', { name: /abgleichen \(1\)/ }).count() === 1, 'Menüleiste: das LV ist nicht auf dem Stand (1)');
+// im LV selbst: Warnsymbol im Tabellenkopf statt einer Zeile darüber – der Text klappt erst beim Darüberfahren aus (Baustein Meldesymbol, 09.12.2026)
+{ const lvTab = a.locator('[role="tab"]', { hasText: /^(Leistungsverzeichnis|LV bearbeiten)/ }).first(); await lvTab.click(); await a.waitForTimeout(500);
+  const ms = a.locator('.meldesymbol-knopf'), text = a.locator('.meldesymbol-text');
+  ok(await ms.count() === 1 && /1 Hinweis/.test(await ms.getAttribute('aria-label') ?? '') && !(await text.isVisible()), 'LV: ein Warnsymbol mit Anzahl, der Text ist zugeklappt');
+  await ms.hover(); await a.waitForTimeout(250);
+  ok(await text.isVisible() && /noch nicht im LV/.test(await text.innerText()) && await text.getByRole('button', { name: 'Abgleichen' }).count() === 1, 'beim Darüberfahren: Meldung mit „Abgleichen“');
+  await a.mouse.move(5, 400); await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(300); }
 await menue.getByRole('button', { name: /abgleichen \(1\)/ }).click(); await a.waitForTimeout(400);
 ok(await menue.getByRole('button', { name: /abgleichen/ }).count() === 0 && await menue.getByRole('button', { name: /^Zum LV/ }).count() >= 1, 'nach „Abgleichen“ auf dem Stand');
 await a.screenshot({ path: '/tmp/pruef/tueren.png' });
