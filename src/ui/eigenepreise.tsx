@@ -5,7 +5,7 @@ import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { type Erfahrung, eigenerUnsicher, eigenerMedian, erfahrungspreise, JAHRE, median } from '../module/kataloge/erfahrung';
 import { karteOeffnen } from './unterbau/kartendialog';
-import { umrechnungFuer } from './umrechnung';
+import { reihe, umrechnungFuer } from './umrechnung';
 import { umrechnen } from '../module/kataloge/umrechnung';
 import { NeuFenster } from './baukasten/detailkarte';
 import { modell } from './unterbau/api';
@@ -38,7 +38,7 @@ export function EigenePreise(p: { zeile: Zeile; katalog?: boolean; ohneHeute?: b
   const heute = (f: string) => umrechnen(p.zeile.werte[f], u());
   const ref = () => heute('ep_mittel');
   const liste = createMemo(() => (code() ? erfahrungspreise({ positionen: lebende('lv_position'), angebote: lebende('angebot'), preise: lebende('angebot_preis'), lvs: sicht.lv ?? {}, hand: lebende('erfahrungspreis') },
-    tag(), ref, code(), { kurz: String(p.zeile.werte.kurz ?? ''), einheit: String(p.zeile.werte.einheit ?? '') }).get(code()) ?? [] : []));
+    tag(), ref, code(), { kurz: String(p.zeile.werte.kurz ?? ''), einheit: String(p.zeile.werte.einheit ?? '') }, reihe()).get(code()) ?? [] : []));
   // unsicher (rot, mit Warnung): von einer nur ähnlichen Position – der Tooltip nennt sie; „angeboten“ heißt angeboten, aber nie vergeben
   const warnung = (e: Erfahrung) => (e.aehnlich ? `Unsicher: Dieser Preis gehört nicht zu dieser Katalogposition, sondern zu einer Position mit ähnlichem Text – Pos. ${e.aehnlich.oz} „${e.aehnlich.kurztext}“ (${Math.round(e.aehnlich.naehe * 100)} % Übereinstimmung der Wörter, gleiche Einheit). ${e.notiz}. Bitte prüfen, ob die Leistung wirklich dieselbe ist.` : e.art === 'angebot' ? `${e.notiz} – angeboten, aber nicht beauftragt.` : e.notiz);
   const [notieren, setNotieren] = createSignal(false);
@@ -53,13 +53,13 @@ export function EigenePreise(p: { zeile: Zeile; katalog?: boolean; ohneHeute?: b
       </Show>
       <fieldset class="eigene-preise"><legend>Eigene Preise (letzte {JAHRE} Jahre)</legend>
         <Show when={liste().length} fallback={<p class="still-text">Noch keine – Preise aus beauftragten Angeboten kommen von selbst dazu, sobald die Position aus den Katalogen ins LV übernommen wurde.</p>}>
-          <p classList={{ 'preis-unsicher': eigenerUnsicher(liste()) === 'aehnlich' }} title={eigenerUnsicher(liste()) === 'aehnlich' ? 'Unsicher: nur aus Positionen mit ähnlichem Text – unten steht, aus welchen.' : eigenerUnsicher(liste()) === 'angebot' ? 'Aus Angeboten, die nicht beauftragt wurden.' : undefined}>Median {euro(eigenerMedian(liste()) ?? median(liste().map((e) => e.ep)))} aus {liste().length} {liste().length === 1 ? 'Preis' : 'Preisen'}{liste().some((e) => e.aehnlich) ? ` – davon ${liste().filter((e) => e.aehnlich).length} nur ähnlich` : ''}</p>
+          <p classList={{ 'preis-unsicher': eigenerUnsicher(liste()) === 'aehnlich' }} title={eigenerUnsicher(liste()) === 'aehnlich' ? 'Unsicher: nur aus Positionen mit ähnlichem Text – unten steht, aus welchen.' : eigenerUnsicher(liste()) === 'angebot' ? 'Aus Angeboten, die nicht beauftragt wurden.' : undefined}>Median {euro(eigenerMedian(liste()) ?? median(liste().map((e) => e.ep)))} aus {liste().length} {liste().length === 1 ? 'Preis' : 'Preisen'}{liste().some((e) => e.aehnlich) ? ` – davon ${liste().filter((e) => e.aehnlich).length} nur ähnlich` : ''}{liste().some((e) => e.damals) ? ' · ältere mit dem Baupreisindex auf heute hochgerechnet (↗)' : ''}</p>
           <table ref={spaltenZiehbar('eigenepreise')} class="eigene-preise-tabelle">
             <tbody><For each={liste()}>{(e) => (
               <tr classList={{ notiert: !!e.id, unsicher: !!e.aehnlich }} title={warnung(e)} onClick={() => e.id && karteOeffnen({ objekt: 'erfahrungspreis', id: e.id, titel: `Eigener Preis · ${code()}` })}>
                 <td>{e.datum ? new Date(e.datum).toLocaleDateString('de-DE') : ''}</td><td>{e.aehnlich ? `ähnlich: ${e.aehnlich.oz}` : ART[e.art]}</td>
                 <td>{e.firma ? name('kontakt', e.firma, ['name']) : ''}{e.projekt ? <span class="still-text"> · {projektTitel(sicht.projekt?.[e.projekt]?.werte)}</span> : ''}</td>
-                <td class="zahl">{euro(e.ep)}</td></tr>)}</For></tbody>
+                <td class="zahl" title={e.damals ? `damals ${euro(e.damals.ep)} – auf heute hochgerechnet: ${e.damals.text}` : undefined}>{euro(e.ep)}<Show when={e.damals}><span class="still-text klein-text"> ↗</span></Show></td></tr>)}</For></tbody>
           </table>
         </Show>
         <div class="ep-fuss">

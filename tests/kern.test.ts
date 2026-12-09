@@ -2256,6 +2256,12 @@ test('Eigene Preise: Auftrag und Median der Angebote aus den Vergaben, von Hand 
   const r = e.erfahrungspreise({ positionen, angebote, preise, lvs: {}, hand: [] }, '2026-11-30', () => 15);
   assert.equal(r.has('012.02'), false, 'mehr als 3-fach über dem Katalogpreis: Ausreißer');
   assert.equal(e.erfahrungspreise({ positionen, angebote, preise, lvs: {}, hand }, '2026-11-30', () => null, '999').size, 0, 'nur eine Nr.');
+  // Baupreisindex (Entscheidung 09.12.2026): ältere Preise auf heute hochgerechnet, der von damals bleibt dabei
+  { const index = [{ jahr: 2025, quartal: 'I', wohn: 132.6, buero: 0, gewerbe: 0 }, { jahr: 2026, quartal: 'II', wohn: 140.3, buero: 0, gewerbe: 0 }, { jahr: 2026, quartal: 'III', wohn: 141.7, buero: 0, gewerbe: 0 }];
+    const hi = e.erfahrungspreise({ positionen, angebote, preise, lvs: {}, hand }, '2026-11-30', () => 60, undefined, undefined, index).get('012.02')!;
+    const h = hi.find((x) => x.art === 'hand')!; assert.equal(h.ep, Math.round(58 * 141.7 / 132.6 * 100) / 100); assert.equal(h.damals!.ep, 58); assert.match(h.damals!.text, /132,6 → 141,7 \(III\/2026\)/);
+    const au = hi.find((x) => x.art === 'auftrag')!; assert.equal(au.ep, Math.round(54 * 141.7 / 140.3 * 100) / 100, 'Mai 2026: Quartal II');
+    assert.equal(hi.find((x) => x.art === 'angebot')!.damals, undefined, 'ohne Datum: wie er war'); }
   // ähnliche Positionen ohne Katalognummer (09.12.2026): gleicher Kurztext bis auf Kleinigkeiten, gleiche Einheit – unsicher, mit der Position genannt
   const frei = [z('f1', { lv: 'L', projekt: 'P', oz: '02.0030', kurztext: 'Kalksandstein-Mauerwerk 17,5 cm, Innenwand', einheit: 'm²', menge: 80 }), z('f2', { lv: 'L', projekt: 'P', oz: '02.0040', kurztext: 'Estrich schwimmend 5 cm', einheit: 'm²' }),
     z('f3', { lv: 'L', projekt: 'P', oz: '02.0050', kurztext: 'Kalksandstein-Mauerwerk 17,5 cm Innenwand', einheit: 'm³' })];

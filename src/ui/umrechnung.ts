@@ -6,7 +6,8 @@ import { loehneLesen, preisMitLohn, umrechnung, type Umrechnung } from '../modul
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { lebende, sicht } from './unterbau/abgleich';
 
-const reihe = (): Indexwert[] => lebende('baupreisindex').map((x) => ({ jahr: Number(x.werte.jahr), quartal: String(x.werte.quartal ?? ''), wohn: Number(x.werte.wohn), buero: Number(x.werte.buero), gewerbe: Number(x.werte.gewerbe) }));
+/** Baupreisindex aus den Katalogen (Wohngebäude, Destatis, 2021 = 100) – reaktiv. */
+export const reihe = (): Indexwert[] => lebende('baupreisindex').map((x) => ({ jahr: Number(x.werte.jahr), quartal: String(x.werte.quartal ?? ''), wohn: Number(x.werte.wohn), buero: Number(x.werte.buero), gewerbe: Number(x.werte.gewerbe) }));
 
 /** Umrechnung für einen Preisstand („JJJJ-MM“) – reaktiv. */
 export function umrechnungFuer(stand: unknown): Umrechnung {

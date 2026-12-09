@@ -5,11 +5,15 @@
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { rund2, nummerUndName, ohneUmlaute } from '../../kern/werttext';
+import { umrechnung } from './umrechnung';
+import type { Indexwert } from '../gebaeudemodell/kosten';
 
 type E = { id: string; werte: Werte };
 export interface Erfahrung { ep: number; datum: string; art: 'auftrag' | 'median' | 'hand' | 'angebot'; projekt: string | null; firma: string | null; menge: number | null; notiz: string; lv?: string; id?: string;
   /** unsicher (09.12.2026): der Preis stammt von einer Position ohne Katalognummer, deren Kurztext nur ähnlich ist – welche, und wie nah (0–1) */
-  aehnlich?: { oz: string; kurztext: string; naehe: number } }
+  aehnlich?: { oz: string; kurztext: string; naehe: number };
+  /** hochgerechnet (09.12.2026): der Preis von damals und wie er auf heute kam (Baupreisindex) – ep ist dann der Preis von heute */
+  damals?: { ep: number; text: string } }
 /** Wie nah zwei Kurztexte sind (0–1): gemeinsame Wörter ab drei Buchstaben und Zahlen, bezogen auf alle Wörter beider Texte. */
 export function textNaehe(a: string, b: string): number {
   const w = (t: string) => new Set(ohneUmlaute(t).split(/[^a-z0-9,]+/).filter((x) => x.length >= 3 || /\d/.test(x)));
@@ -33,9 +37,13 @@ export const grenze = (heute: string) => `${Number(heute.slice(0, 4)) - JAHRE}${
 /** aehnlich (nur mit „nur“): Kurztext und Einheit der Katalogposition – dann zählen auch Positionen ohne Katalognummer, deren Kurztext
  *  ähnlich ist und deren Einheit passt, als unsichere Preise (Erfahrung.aehnlich). Ohne Auftrag (09.12.2026): die Angebote selbst als Art
  *  „angebot“ (Median der gewerteten Angebote) – angebotene, aber nicht vergebene Preise. */
-export function erfahrungspreise(q: Quellen, heute: string, ref: (code: string) => number | null = () => null, nur?: string, aehnlich?: { kurz: string; einheit: string }): Map<string, Erfahrung[]> {
+/** index (Entscheidung 09.12.2026): Baupreisindex der Kataloge – ältere Preise werden damit auf heute hochgerechnet (wie die Katalogpreise),
+ *  der Preis von damals bleibt in „damals“. Ohne Index oder ohne Datum bleibt der Preis, wie er war. */
+export function erfahrungspreise(q: Quellen, heute: string, ref: (code: string) => number | null = () => null, nur?: string, aehnlich?: { kurz: string; einheit: string }, index: Indexwert[] = []): Map<string, Erfahrung[]> {
   const aus = new Map<string, Erfahrung[]>(), ab = grenze(heute);
-  const dazu = (code: string, e: Erfahrung) => { if (!e.datum || e.datum >= ab) (aus.get(code) ?? aus.set(code, []).get(code)!).push(e); };
+  const aufHeute = (e: Erfahrung): Erfahrung => { if (!index.length || !/^\d{4}-\d{2}/.test(e.datum)) return e;
+    const u = umrechnung(index, e.datum.slice(0, 7)); return u.faktor === 1 ? e : { ...e, ep: rund2(e.ep * u.faktor), damals: { ep: e.ep, text: u.text } }; };
+  const dazu = (code: string, e: Erfahrung) => { if (!e.datum || e.datum >= ab) (aus.get(code) ?? aus.set(code, []).get(code)!).push(aufHeute(e)); };
   const passt = (code: string, ep: number) => { const r = ref(code); return ep > 0 && (!r || (ep >= 0.3 * r && ep <= 3 * r)); };
   const preisVon = new Map<string, Map<string, number>>();   // Position → Angebot → EP
   for (const p of q.preise) { const ep = Number(p.werte.ep); if (p.werte.ep != null && ep > 0) (preisVon.get(String(p.werte.position)) ?? preisVon.set(String(p.werte.position), new Map()).get(String(p.werte.position))!).set(String(p.werte.angebot), ep); }

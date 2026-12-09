@@ -12,7 +12,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { Ebenen, astKlappen, Klappe, Ordner } from './baukasten/baum';
 import { lvFolge } from './avakopf';
 import { lebende, sicht } from './unterbau/abgleich';
-import { katalogPreis } from './umrechnung';
+import { katalogPreis, reihe as indexReihe } from './umrechnung';
 import { PREISART, eigenerUnsicher, erfahrungspreise, preisNachWahl, type Erfahrung, type Preisart } from '../module/kataloge/erfahrung';
 import { heuteIso } from '../kern/datum';
 import { zeilenZiehen } from './baukasten/zeilenzug';
@@ -83,7 +83,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const eigeneJe = createMemo(() => { void eigeneQuellen(); return new Map<string, Erfahrung[]>(); });   // je Nr. einmal gerechnet, bis sich die Quellen ändern
   const eigene = (w: Zeile['werte']): Erfahrung[] => {
     const code = String(w.kennung ?? w.code ?? '').trim(), m = eigeneJe(); if (!code) return [];
-    if (!m.has(code)) m.set(code, erfahrungspreise(eigeneQuellen(), heuteIso(), () => katalogPreis(w), code, { kurz: String(w.kurz ?? ''), einheit: String(w.einheit ?? '') }).get(code) ?? []);
+    if (!m.has(code)) m.set(code, erfahrungspreise(eigeneQuellen(), heuteIso(), () => katalogPreis(w), code, { kurz: String(w.kurz ?? ''), einheit: String(w.einheit ?? '') }, indexReihe()).get(code) ?? []);
     return m.get(code)!;
   };
   /** Preis einer Katalogposition nach der Wahl – heute (Baupreisindex, Region, eigener Lohn); eigene Preise, wie sie notiert oder vergeben wurden. */
