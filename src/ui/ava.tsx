@@ -700,6 +700,8 @@ export function Versand(p: Mitte): JSX.Element {
       // Absagen erst nach der Vergabe: wenn ein Angebot beauftragt ist und es unterlegene mit Angebot gibt
       gesperrt: !darf('nachricht', 'schreiben') || (l === 'antworten' ? !offeneAntworten(lebende('bieterfrage').filter((f) => f.werte.lv === lv()!.id)).length || !bieter().some((a) => a.werte.angeschrieben) : l === 'absage' ? !bieter().some((a) => a.werte.beauftragt === true) || !vorab('absage', bieter()).length : l !== 'versand' && !bieter().some((a) => a.werte.angeschrieben)), tun: () => anBieter(l) })) : []),
     { titel: 'Nachverfolgen', zeichen: 'telefon', gruppe: 'Nachverfolgen', tun: () => springeZu('lv', lv()?.id ?? '', { modul: 'ava', ansicht: 'nachverfolgen' }) },
+    // Wunsch 09.12.2026: die Seite des Online-Angebots so ansehen, wie die Bieter:innen sie bekommen (ohne Link, Eingaben gesperrt)
+    ...(lv() ? [{ titel: 'Bieteransicht', zeichen: 'personen', gruppe: 'Ansicht', tun: () => { window.open(`/api/bieteransicht/${encodeURIComponent(lv()!.id)}`, '_blank', 'noopener'); } }] : []),
     ...(lv() && bieter().length ? [{ titel: 'Bieterliste', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => {
       const l = lv()!, lvText = `LV ${String(l.werte.nummer ?? '')} ${String(l.werte.name ?? '')}`.trim();
       zeigeMenue(e, [{ titel: 'Drucken (PDF) …', tun: () => verzeichnisDrucken('ava.bieterliste', [{ titel: 'Die Bieter:innen dieses LV', ids: bieter().map((a) => a.id), filter: lvText }]) },

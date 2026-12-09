@@ -62,6 +62,18 @@ export async function angebotLage(db: Db, register: Modulregister, freigabe: { i
   return { lv, lvId: String(a.lv), angebot: String(a.id), positionen, einstellung: le.einstellung, entwurf: { ...LEER, ...((e?.daten ?? {}) as Partial<Entwurf>) } };
 }
 
+/** Vorschau fürs Büro (Wunsch 09.12.2026, Knopf „Bieteransicht“ im Versand): die Seite eines LV, wie eine Bieter:in sie bekommt –
+ *  ohne Link, ohne Angebot, leer ausgefüllt. */
+export async function vorschauLage(db: Db, register: Modulregister, lvId: string): Promise<Lage | null> {
+  const le = await lvEinstellung(db, register, lvId);
+  if (!le) return null;
+  const pm = register.modell('lv_position')!;
+  const positionen = (await db.query('select * from o_lv_position where lv::text = $1 and not geloescht and nachtrag is null', [lvId])).rows
+    .map((z) => ({ id: String(z.id), w: werteAus(pm, z) })).filter((p) => p.w.entfaellt !== true)
+    .sort((x, y) => (Number(x.w.reihe ?? 0) - Number(y.w.reihe ?? 0)) || String(x.w.oz ?? '').localeCompare(String(y.w.oz ?? ''), 'de', { numeric: true }));
+  return { lv: le.lv, lvId, angebot: '', positionen, einstellung: le.einstellung, entwurf: { ...LEER } };
+}
+
 /** Das LV mit den geerbten Werten (LV ← Projekt ← Büro) und seine Einstellungen fürs Online-Angebot. */
 export async function lvEinstellung(db: Db, register: Modulregister, lvId: string): Promise<{ lv: Werte; einstellung: Lage['einstellung'] } | null> {
   const lm = register.modell('lv')!, lz = (await db.query('select * from o_lv where id::text = $1 and not geloescht', [lvId])).rows[0];

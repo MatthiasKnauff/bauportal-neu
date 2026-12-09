@@ -224,5 +224,9 @@ ok(await g.getByLabel('Ihre Frage').count() === 0 && /Kalksandstein gemeint/.tes
 await bef('lv', 'aendern', lv2, { eroeffnung: new Date().toISOString().slice(0, 10) });
 await a.request.post(B + '/api/partner/abgleich', { data: {} });
 ok((await S()).angebot_preis.some((x) => x.werte.angebot === ang2 && x.werte.ep === 88), 'öffentlich: ab der Eröffnung ist der Preis da');
+// Bieteransicht fürs Büro (09.12.2026): die Seite des LV ohne Link, Eingaben gesperrt; ohne Anmeldung nicht
+{ const r = await a.request.get(`${B}/api/bieteransicht/${lv}`); const t = await r.text();
+  ok(r.status() === 200 && /Vorschau fürs Büro/.test(t) && /Dachziegel verlegen/.test(t) && /<fieldset disabled/.test(t), 'Bieteransicht: Seite des LV, gesperrt');
+  const fremd = await (await br.newContext()).request.get(`${B}/api/bieteransicht/${lv}`, { maxRedirects: 0 }); ok(fremd.status() !== 200, 'Bieteransicht ohne Anmeldung: nicht'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

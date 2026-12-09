@@ -31,7 +31,7 @@ import type { ServerResponse } from 'node:http';
 import type { Modulregister } from '../kern/modul';
 import { Eingabefehler } from '../kern/modell';
 import type { Protokolliert } from '../kern/befehl';
-import { SYSTEM, kennung, type Db } from './db';
+import { SYSTEM, alsBenutzer, kennung, type Db } from './db';
 import { ALLES_GESEHEN, Ablehnung, befehlAusfuehren, befehleSeit, schnappschuss, stand } from './protokoll';
 import * as anm from './anmeldung';
 import { versionKopieren, versionsregelnAnmelden } from './versionen';
@@ -82,7 +82,7 @@ import { rundmailRouten } from './rundmail';
 import { planErinnerungRouten } from './planerinnerung';
 import { eingaengeVerarbeiten, eingangsstelle } from './partnereingang';
 import { eingetrageneAdresse, partnerAbgleichen, partnerTrennen, partnerVerbinden, partnerportalAdresse } from './partnerabgleich';
-import { dateienHier, partnerRouten } from './partner';
+import { bieteransichtRoute, dateienHier, partnerRouten } from './partner';
 import { pdfeditorRouten } from './pdfeditor';
 import { orteRouten } from './orte';
 import { webpushRouten } from './webpush';
@@ -368,6 +368,9 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   app.post('/api/partner/trennen', { preHandler: nurAngemeldet }, async (req) => { nurAdmin(req); await partnerTrennen(db); await partnerStand(); return { ok: true }; });
   app.post('/api/partner/abgleich', { preHandler: nurAngemeldet }, async () => ({ ergebnis: await partnerJetzt() }));
   partnerRouten(app, { db, register, eingang: partnerEingang, dateien: dateienHier(db, register) });
+  // Bieteransicht fürs Büro: lesen darf, wer das LV lesen darf (Rechte in der Datenbank)
+  bieteransichtRoute(app, { db, register, dateien: dateienHier(db, register), nurAngemeldet,
+    darfLesen: (req, lv) => alsBenutzer(db, req.benutzer!, async (c) => (await c.query('select 1 from o_lv where id::text = $1 and not geloescht', [lv])).rows.length > 0) });
   pdfeditorRouten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet, office });
   postfachRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   ifcRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });

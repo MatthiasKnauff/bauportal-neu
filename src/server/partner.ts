@@ -22,7 +22,7 @@ import { logoDaten } from './buerodatei';
 import { heuteGeschickt, type Eingangsstelle } from './partnereingang';
 import { auftragPreise, ausFormular, eingereicht, einreichenMerken, nachtraegeVon, nachtragAusFormular, nachtragHtml, rechnungHtml } from './partnerauftrag';
 import { FRAGE_LAENGE, fragenHtml, fragenVon } from './partnerfrage';
-import { ANGEBOT_SKRIPT, auftragHtml, angebotHtml, angebotLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, zeichnenHtml, type Entwurf } from './partnerangebot';
+import { ANGEBOT_SKRIPT, auftragHtml, angebotHtml, angebotLage, vorschauLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, zeichnenHtml, type Entwurf } from './partnerangebot';
 import { datumText as datum, heuteIso, zeitBerlin } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
 import { htmlText as sicher } from '../kern/xml';
@@ -489,5 +489,25 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const pdf = await e.dateien.planPdf(g!.id, planDruck(d, OPTIONEN).html);
     const name = `Bauzeitenplan ${g!.projektName} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
     return pdfSenden(reply, name, pdf);
+  });
+}
+
+/** Bieteransicht fürs Büro (Wunsch 09.12.2026, Knopf im Versand): die Angebotsseite eines LV so, wie die Bieter:innen sie öffnen –
+ *  mit Kopf, Positionen, Fotos und Feldern, aber ohne Link und ohne Speichern (alle Eingaben gesperrt). Nur angemeldet im Bauportal;
+ *  das LV muss man lesen dürfen (Rechte in der Datenbank). */
+export function bieteransichtRoute(app: FastifyInstance, e: { db: Db; register: Modulregister; dateien: Partnerdateien; darfLesen: (req: FastifyRequest, lv: string) => Promise<boolean>;
+  nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+  app.get('/api/bieteransicht/:lv', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    const lv = (req.params as { lv: string }).lv;
+    if (!(await e.darfLesen(req, lv))) return antwort(reply, 404, UNGUELTIG);
+    const l = await vorschauLage(e.db, e.register, lv);
+    if (!l) return antwort(reply, 404, UNGUELTIG);
+    const buero = String((await e.db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? '');
+    const projekt = String((await e.db.query('select name from o_projekt where id::text = $1', [String(l.lv.projekt ?? '')])).rows[0]?.name ?? '');
+    const logo = await logoDaten(e.db);
+    const kopf = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(buero)}</b><small>${sicher(projekt)}${l.lv.abgabe ? ` · gültig bis ${datum(String(l.lv.abgabe))}` : ''}</small></div></header>`;
+    const hinweis = '<p class="fehler" style="margin:0 0 12px">Vorschau fürs Büro: So sieht die Bieter:in die Seite nach dem Öffnen ihres Links (und dem Festlegen ihres Passworts). Eingaben sind hier gesperrt.</p>';
+    const innen = angebotHtml(l, 'vorschau', { gueltig_bis: l.lv.abgabe ?? '' }, '', undefined, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml('vorschau', [], true));
+    return antwort(reply, 200, seite(`Bieteransicht ${projekt}`, `${kopf}<main>${hinweis}<fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${innen}</fieldset></main>`, ANGEBOT_SKRIPT));
   });
 }
