@@ -140,3 +140,25 @@ test('Fensterbau: Maßzahlen stehen nie über einer Nachbar-Maßlinie und sind a
   const z2 = zeichne(n, 1230, 1480, 420, 380, true);
   assert.equal(z2.texte.filter((t) => t.mass?.art === 'teil')[0]!.t, '600', 'eingetipptes Kettenmaß kommt so wieder heraus');
 });
+
+test('Fensterbau: Stulp-Linie und Pfostenfläche bleiben im Umriss – Dreieck, Schräg, Rund (09.12.2026)', async () => {
+  const { zeichne, VORLAGEN } = await import('../src/module/ava/fensterbau');
+  const feld = (k: string) => VORLAGEN.find((v) => v.k === k)!.bau('fenster', 1200);
+  for (const form of ['dreieck', 'schraeg', 'rund'] as const) for (const k of ['stulp', '2x1', '3x1']) {
+    const v = VORLAGEN.find((x) => x.k === k); if (!v) continue;
+    const z = zeichne({ typ: 'fenster', form, feld: feld(k) }, 1200, 1200, 400, 400);
+    // der innere Umriss als Pfad „M x y L x y …“ – die y-Werte oben/unten je x: eine senkrechte Linie in der Mitte darf nicht darüber hinaus
+    const pkt = [...z.innen.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
+    const oben = Math.min(...pkt.map((p) => p[1])), unten = Math.max(...pkt.map((p) => p[1]));
+    for (const l of z.linien.filter((x) => x.x1 === x.x2 && x.sw >= 1.4)) {
+      // an der Stelle x: wie weit reicht der Umriss? (Dreieck/Schräg: oben schräg; Rund: oben und unten)
+      const xs = pkt.map((p, i) => [p, pkt[(i + 1) % pkt.length]!] as const).flatMap(([p, q]) => ((p[0] - l.x1) * (q[0] - l.x1) <= 0 && p[0] !== q[0] ? [p[1] + (q[1] - p[1]) * (l.x1 - p[0]) / (q[0] - p[0])] : []));
+      const lo = Math.min(...xs), hi = Math.max(...xs);
+      assert.ok(Math.min(l.y1, l.y2) >= lo - 1 && Math.max(l.y1, l.y2) <= hi + 1 && lo >= oben - 1 && hi <= unten + 1, `${form}/${k}: Stulp ${l.y1}–${l.y2} im Umriss ${lo}–${hi}`);
+    }
+    for (const r of z.pfosten) {
+      const cx = r.x + r.w / 2, xs = pkt.map((p, i) => [p, pkt[(i + 1) % pkt.length]!] as const).flatMap(([p, q]) => ((p[0] - cx) * (q[0] - cx) <= 0 && p[0] !== q[0] ? [p[1] + (q[1] - p[1]) * (cx - p[0]) / (q[0] - p[0])] : []));
+      if (r.richtung === 'v' && xs.length) assert.ok(r.y >= Math.min(...xs) - 1 && r.y + r.h <= Math.max(...xs) + 1, `${form}/${k}: Pfosten ${r.y}–${r.y + r.h} im Umriss ${Math.min(...xs)}–${Math.max(...xs)}`);
+    }
+  }
+});

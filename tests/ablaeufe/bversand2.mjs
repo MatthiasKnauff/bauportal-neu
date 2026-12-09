@@ -65,7 +65,7 @@ await zeile.getByRole('button', { name: /Rückmeldung/ }).first().click(); await
 ok(await det.getByText('Abgabe zugesagt bis').count() === 1, 'will abgeben: „zugesagt bis“');
 // Nachverfolgen: alle Projekte, LV-Zeile, erinnern nur diese Firma
 await a.getByRole('tab', { name: 'Nachverfolgen' }).click(); await a.waitForTimeout(600);
-await a.getByRole('radio', { name: 'alle', exact: true }).click(); await a.waitForTimeout(300);
+ok(await a.getByRole('radio', { name: 'meine Projekte' }).count() === 0, 'kein Knopf „meine Projekte“ mehr – alle Projekte, eingegrenzt mit der Projektwahl (09.12.2026)');
 const nv = a.locator('.nv-lv', { hasText: 'Malerarbeiten' }).first();
 ok(await nv.count() === 1 && /Rücklauf 0\//.test(await nv.innerText()), 'Nachverfolgen: LV-Zeile mit Rücklauf');
 ok(/laufend 1/.test(await a.locator('.nv-kopf').innerText()), 'Filter mit Anzahl');
@@ -75,6 +75,17 @@ ok((await e.innerText()).includes(name0) && /Erinnerung/.test(await e.getByLabel
 await e.getByRole('button', { name: 'Abbrechen' }).click();
 await a.locator('.nv-lv .ps-rollen').first().evaluate((e) => { e.scrollLeft = 0; }); await a.screenshot({ path: '/tmp/pruef/bversand2.png' });
 const breit = await a.locator('.nv-lv .ps-rollen').first().evaluate((e) => e.scrollWidth - e.clientWidth); ok(breit <= 1, `Nachverfolgen ohne waagerechtes Rollen (${breit} px)`);
+{ const kopf = await a.locator('.nv-lv').first().locator('thead').innerText(); ok(/Projekt · LV/.test(kopf), 'Spalte „Projekt · LV“: ' + kopf.replace(/\s+/g, ' ').slice(0, 120)); }
+await a.locator('.nv-kopf').getByRole('button', { name: /Projekt:/ }).click(); await a.waitForTimeout(200);
+const po = a.getByRole('option'); ok(await po.count() >= 2, 'Projektwahl: alle und die Projekte mit verschickten LVs (' + await po.count() + ')');
+await po.nth(1).click(); await a.waitForTimeout(300);
+ok(await a.locator('.nv-lv').count() >= 1, 'ein Projekt gewählt: seine LVs');
+await a.locator('.nv-kopf').getByRole('button', { name: 'Drucken …' }).click(); await a.waitForTimeout(200);
+ok(await a.getByRole('menuitem', { name: /Letzter Stand/ }).count() === 1 && await a.getByRole('menuitem', { name: /Alle Anrufe/ }).count() === 1, 'Drucken: letzter Stand oder alle Anrufe');
+await a.getByRole('menuitem', { name: /Letzter Stand/ }).click();
+{ const d = a.getByRole('dialog', { name: /Druckvorschau/ }); await d.waitFor({ timeout: 15000 }); await a.waitForTimeout(800);
+  ok(/Nachverfolgung – letzter Stand/.test(await d.innerText()) && /A3 quer/.test(await d.innerText()), 'Ausdruck: A3 quer, letzter Stand');
+  await a.keyboard.press('Escape'); await a.waitForTimeout(300); }
 await a.locator('.nv-kopf input[type=search]').fill('gibtsnicht'); await a.waitForTimeout(200);
 ok(/Nichts in dieser Auswahl/.test(await a.locator('.nachverfolgen').innerText()), 'Suche filtert');
 

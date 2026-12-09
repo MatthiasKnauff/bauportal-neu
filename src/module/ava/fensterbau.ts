@@ -271,10 +271,13 @@ export function zeichne(a: Aufbau, bMm: number, hMm: number, platzB: number, pla
       pos += m;
       if (i < n - 1) {
         const steg = stegNach(k, i);
-        if (k.stulp) z.linien.push(senk ? { x1: P(pos), y1: P(y), x2: P(pos), y2: P(y + hh), sw: mitMass ? 3 : 1.4 } : { x1: P(x), y1: P(pos), x2: P(x + w), y2: P(pos), sw: mitMass ? 3 : 1.4 });
-        else flaeche(senk ? imRechteck(innen, pos, y, steg, hh) : imRechteck(innen, x, pos, w, steg), '#ffffff', sw);
-        const g = Math.max(L(steg), 10), mitte = P(pos + steg / 2);
-        z.pfosten.push(senk ? { teilung: k.id, i, richtung: 'v', x: r1(mitte - g / 2), y: P(y), w: r1(g), h: r1(L(hh)) } : { teilung: k.id, i, richtung: 'h', x: P(x), y: r1(mitte - g / 2), w: r1(L(w)), h: r1(g) });
+        // Stulp und die ziehbare Fläche des Pfostens nur innerhalb des Umrisses (09.12.2026: bei Dreieck, Schräge und Rund liefen sie über die Spitze hinaus)
+        const m = pos + steg / 2, achse = streckeIn(innen, senk ? [m, y] : [x, m], senk ? [m, y + hh] : [x + w, m]);
+        if (k.stulp && achse) z.linien.push({ x1: P(achse[0][0]), y1: P(achse[0][1]), x2: P(achse[1][0]), y2: P(achse[1][1]), sw: mitMass ? 3 : 1.4 });
+        else if (!k.stulp) flaeche(senk ? imRechteck(innen, pos, y, steg, hh) : imRechteck(innen, x, pos, w, steg), '#ffffff', sw);
+        const g = Math.max(L(steg), 10), mitte = P(m);
+        if (achse) z.pfosten.push(senk ? { teilung: k.id, i, richtung: 'v', x: r1(mitte - g / 2), y: P(achse[0][1]), w: r1(g), h: r1(L(achse[1][1] - achse[0][1])) }
+          : { teilung: k.id, i, richtung: 'h', x: P(achse[0][0]), y: r1(mitte - g / 2), w: r1(L(achse[1][0] - achse[0][0])), h: r1(g) });
         pos += steg;
       }
     });

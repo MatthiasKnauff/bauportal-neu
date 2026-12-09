@@ -57,7 +57,8 @@ function Fenster(p: { objekt: string; ids: string[]; fest: string[]; wie?: strin
 
   const wertText = (f: Feld, w: Wert) => ((w ?? '') === '' ? 'leer' : anzeige(f, w) || String(w));
   return (
-    <Dialog titel={`Gemeinsam bearbeiten – ${n} ${name(n)}${p.wie ? ` (${p.wie})` : ''}`} gross onAbbrechen={zu} geaendert={() => geaendert().length > 0}
+    // schmaler (Wunsch 09.12.2026): zwei Spalten mit Feldern brauchen keine 1.180 px – höchstens 820
+    <Dialog titel={`Gemeinsam bearbeiten – ${n} ${name(n)}${p.wie ? ` (${p.wie})` : ''}`} gross breite={820} onAbbrechen={zu} geaendert={() => geaendert().length > 0}
       knoepfe={<><button class="knopf" data-abbrechen onClick={zu}>Abbrechen</button>
         <button class="knopf haupt" disabled={!geaendert().length} onClick={ok}>{geaendert().length ? `Bei allen ${n} übernehmen` : 'OK'}</button></>}>
       <div class="sammel">

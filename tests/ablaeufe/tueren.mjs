@@ -28,6 +28,9 @@ const neu = async (nr, art, din, knopf = 'Tür') => {
 await a.screenshot({ path: '/tmp/pruef/tueren0.png' });
 await neu('T01', 'Innentür', 'DIN L'); await neu('T02', 'Innentür', 'DIN L'); await neu('T04', 'Haustür');
 ok(await a.locator('.platz-mitte tbody tr').count() >= 3, 'drei Zeilen in der Türliste');
+{ const k = a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'In LV übernehmen …' });
+  ok(await k.isDisabled() && /anhaken/.test(await k.getAttribute('title') ?? ''), 'ohne Haken: „In LV übernehmen“ grau, der Tooltip sagt warum'); }
+await a.locator('.platz-mitte thead th.haken-zelle input').first().check(); await a.waitForTimeout(200);   // nur Angehakte gehen ins LV (09.12.2026)
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'In LV übernehmen …' }).click();
 const d = a.getByRole('dialog', { name: 'Ins LV übernehmen' });
 ok(/3 Türen → 2 Positionen/.test(await d.innerText()), 'gleiche Ausführung zusammengefasst: 3 → 2 Positionen');
@@ -69,6 +72,7 @@ await a.getByRole('tab', { name: 'Fensterliste', exact: true }).click(); await a
 ok(await a.locator('.platz-mitte tbody tr').filter({ hasText: /T0\d/ }).count() === 0, 'Fensterliste zeigt keine Türen');
 await neu('F01', 'Fenster', undefined, 'Fenster');
 ok(await a.locator('.platz-mitte tbody tr').filter({ hasText: 'F01' }).count() === 1, 'F01 in der Fensterliste');
+await a.locator('.platz-mitte thead th.haken-zelle input').first().check(); await a.waitForTimeout(200);   // nur Angehakte gehen ins LV (09.12.2026)
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'In LV übernehmen …' }).click();
 { const df = a.getByRole('dialog', { name: 'Ins LV übernehmen' }); await df.waitFor();
   ok(/1 Fenster →/.test(await df.innerText()) && /Neues LV „Fenster“/.test(await df.innerText()), 'Fenster für sich: 1 Fenster, neues LV „Fenster“');

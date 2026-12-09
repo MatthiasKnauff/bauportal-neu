@@ -59,6 +59,7 @@ await fb.locator('.fb-zub-zeile', { hasText: 'Fensterbank innen' }).getByRole('r
 await fb.locator('.fb-zub-zeile', { hasText: 'Insektenschutz' }).getByRole('radio', { name: 'ja' }).click(); await a.waitForTimeout(300);
 ok(JSON.stringify(JSON.parse((await f01()).werte.zubehoer)) === JSON.stringify({ fbi: 0, insekt: 0 }), 'beim Element gewählt: Fensterbank innen, Insektenschutz');
 // ins LV: die Ansicht steht in der Position
+await a.locator('.platz-mitte thead th.haken-zelle input').first().check(); await a.waitForTimeout(200);   // nur Angehakte gehen ins LV (09.12.2026)
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'In LV übernehmen …' }).click();
 const d = a.getByRole('dialog', { name: 'Ins LV übernehmen' }); await d.waitFor();
 await d.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(1000);

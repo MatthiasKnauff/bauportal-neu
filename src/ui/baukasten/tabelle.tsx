@@ -146,8 +146,6 @@ export function Tabelle(p: {
   });
   const istStreifen = (f: Feld) => f.name.startsWith('__zu_');
   /** Gruppen der gezeigten Spalten nacheinander (für die Kopfzeile darüber). */
-  const gruppenZeile = createMemo(() => { const aus: { titel: string; n: number; zu: boolean }[] = [];
-    for (const f of gezeigt()) { const g = f.gruppe ?? '', l = aus[aus.length - 1]; if (l && l.titel === g) l.n++; else aus.push({ titel: g, n: 1, zu: istStreifen(f) }); } return aus; });
   // ---- Bedienung wie in Excel (Stellschraube excel): Bereich aus Zeile × Spalte, die Ecke „ende“ ist die aktive Zelle ----
   const nutz = createMemo(() => gezeigt().filter((f) => !f.name.startsWith('__zu_')));   // markierbare Spalten
   const [anker, setAnker] = createSignal<{ r: number; c: number } | null>(null);
@@ -266,6 +264,12 @@ export function Tabelle(p: {
   const links = createMemo(() => { const aus: Record<string, number> = {}; let x = haken() + nummer();
     for (const f of gezeigt()) { if (!p.festeSpalten?.includes(f.name)) break; aus[f.name] = x; x += spaltenbreite(f); } return aus; });
   const letzteFeste = () => Object.keys(links()).pop();
+  // an der Grenze der festen Spalten geteilt (09.12.2026): der feste Teil einer Gruppe steht beim Rollen mit seinen Spalten still, sonst rollte
+  // „Lage“ über Nr./Geschoss/Raum weg und darunter schimmerte die Tabelle durch
+  const gruppenZeile = createMemo(() => { const aus: { titel: string; n: number; zu: boolean; fest?: string; letzte?: boolean; weiter?: boolean }[] = [];
+    for (const f of gezeigt()) { const g = f.gruppe ?? '', l = aus[aus.length - 1], fs = links()[f.name] !== undefined ? f.name : undefined;
+      if (l && l.titel === g && !!l.fest === !!fs) { l.n++; if (fs) l.letzte = fs === letzteFeste(); } else aus.push({ titel: g, n: 1, zu: istStreifen(f), fest: fs, letzte: !!fs && fs === letzteFeste(), weiter: !!l && l.titel === g }); }   // weiter: der rollende Rest einer geteilten Gruppe – ohne Beschriftung
+    return aus; });
   // z-Ebene über die Klasse (feste-spalte): im Kopf liegen die festen Zellen über den rollenden (inline gesetzt lag „Raum“ über „Nr.“)
   const fest = (f: Feld) => (links()[f.name] !== undefined ? { position: 'sticky' as const, left: `${links()[f.name]}px` } : undefined);
   /** Zeilennummer steht beim waagerechten Rollen rechts neben dem Haken (beide fest, sonst rollten Inhalte unter die festen Spalten) */
@@ -397,8 +401,8 @@ export function Tabelle(p: {
           <Show when={p.gruppenKopf}>
             <tr class="gruppenkopf">
               <Show when={p.auswahl}><th class="haken-zelle" /></Show><Show when={p.zeilenNummern}><th class="nummer-zelle" style={nummerLinks()} /></Show>
-              <For each={gruppenZeile()}>{(g) => <th colSpan={g.n} classList={{ zu: g.zu }} title={g.zu ? `${g.titel} wieder aufklappen` : `${g.titel} – Klick klappt die Gruppe zu`}>
-                <button type="button" onClick={() => gruppeSchalten(g.titel)} aria-expanded={!g.zu}>{g.zu ? '▸' : g.titel}</button></th>}</For>
+              <For each={gruppenZeile()}>{(g) => <th colSpan={g.n} style={g.fest ? { position: 'sticky', left: `${links()[g.fest]}px` } : undefined} classList={{ zu: g.zu, 'feste-spalte': !!g.fest, 'feste-letzte': !!g.letzte }} title={g.zu ? `${g.titel} wieder aufklappen` : `${g.titel} – Klick klappt die Gruppe zu`}>
+                <button type="button" onClick={() => gruppeSchalten(g.titel)} aria-expanded={!g.zu} aria-label={g.weiter ? g.titel : undefined}>{g.zu ? '▸' : g.weiter ? '' : g.titel}</button></th>}</For>
             </tr>
           </Show>
           <tr onContextMenu={(e) => { e.preventDefault(); spaltenAuf(e); }}>

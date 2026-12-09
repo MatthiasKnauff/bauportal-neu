@@ -30,6 +30,7 @@ import { LAYOUT_CSS, Layouteditor, layoutWahl } from './layouteditor';
 import { kartenBedienung, kartenImBrowser, kartenQuellen, massstabSchritt } from './kartendruck';
 import type { KartenAuftrag } from '../kern/kartendruck';
 import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, Skizzenebene, strichSpeichern, striche, zeigerAlsStriche, type Dabei, type Zeiger } from './baukasten/skizze';
+import { fensterNebenan } from './baukasten/kartenrahmen';
 
 /** Was ein Verzeichnis drucken kann: z. B. die Auswahl, die gefilterte Liste, alle – je mit Einträgen in ihrer Reihenfolge. */
 /** Das Büro-Logo in der Vorschau – die Adresse ändert sich mit seinem Stand (dann lädt der Browser es neu). */
@@ -43,7 +44,7 @@ const [offen, setOffen] = createSignal<Druckauftrag | null>(null);
 export function druckInNeuemFenster(o: Druckauftrag): void {
   const k = Math.random().toString(36).slice(2, 10);
   try { localStorage.setItem(`druckfenster:${k}`, JSON.stringify({ ...o, vollbild: true })); } catch { return; }
-  window.open(`${location.pathname}?druck=${k}`, `bp-druck-${k}`, 'popup,width=1400,height=950');
+  fensterNebenan(`${location.pathname}?druck=${k}`, `bp-druck-${k}`, { b: 1400, h: 950 });
   setOffen(null);
 }
 /** Im eigenen Fenster: den übergebenen Auftrag öffnen (einmal) – false, wenn es ihn nicht (mehr) gibt. */

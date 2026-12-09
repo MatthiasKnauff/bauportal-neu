@@ -16,6 +16,7 @@ import { katalogPreis, reihe as indexReihe } from './umrechnung';
 import { PREISART, eigenerUnsicher, erfahrungspreise, preisNachWahl, type Erfahrung, type Preisart } from '../module/kataloge/erfahrung';
 import { heuteIso } from '../kern/datum';
 import { zeilenZiehen } from './baukasten/zeilenzug';
+import { Griff } from './baukasten/rahmen';
 import { merken as speichern, holen } from './unterbau/speicher';
 import { Dialog } from './baukasten/dialog';
 import { KatalogBaum, katalogAnzahl, katalogeLaden, katalogNamen, type Katalogzeile } from './katalogbaum';
@@ -40,8 +41,9 @@ export const [lvAblage, setLvAblage] = createSignal<Ablage | null>(null);
 const BAUM = 'katalog:baum:', KORB = 'katalog:korb', ORCA = 'datei:orca';
 const baumName = (q: string) => (q.startsWith(BAUM) ? q.slice(BAUM.length) : null);
 const MERKER = 'bp.kopierquelle';
+const QUELLE_BREITE = 320;   // ab Werk (vorher so breit wie der Text)
 const merken = (w: Record<string, unknown>) => speichern(MERKER, { ...gemerkt(), ...w });
-const gemerkt = (): { quelle?: string; lv?: string; mengen?: boolean; preise?: boolean; preisart?: Preisart } => holen(MERKER, {});
+const gemerkt = (): { quelle?: string; quelleBreite?: number; lv?: string; mengen?: boolean; preise?: boolean; preisart?: Preisart } => holen(MERKER, {});
 // ORCA AVA (Wunsch 08.12.2026): die gelesene Projektdatei bleibt, solange die Seite offen ist (nur im Browser, nie gespeichert) –
 // gewählt werden Gewerk und Angebot, dessen Einheitspreise beim Übernehmen die Schätzpreise werden (ab Werk das günstigste)
 const [orca, setOrca] = createSignal<{ datei: string; p: OrcaProjekt } | null>(null);
@@ -103,9 +105,10 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const reihe = () => [...wurzel.querySelectorAll<HTMLElement>('[data-qid]')].map((x) => x.dataset.qid!);
   const klick = (e: MouseEvent, id: string) => { if ((e.target as Element).closest('input, button, .klappe')) return; if (!auswahlKlick(auswahl, e, id, reihe)) setGewaehlt(new Set([id])); };
   // Doppelklick: an einer Position des LV der ganze Langtext (noch einmal: wieder kurz), an einer Katalogposition ihre Karte
-  const [offen, setOffen] = createSignal<Set<string>>(new Set());
-  const langUmschalten = (id: string) => { const n = new Set(offen()); if (n.has(id)) n.delete(id); else n.add(id); setOffen(n); getSelection()?.removeAllRanges(); };
   const doppel = (z: Katalogzeile) => { getSelection()?.removeAllRanges(); setDetails(z); };
+  // ORCA-Datei und LV eines Projekts (Wunsch 09.12.2026): Doppelklick öffnet die Position ganz – im selben Fenster wie die der Kataloge
+  const quellDoppel = (id: string, oz: string) => { const q = nachId().get(id)?.werte ?? {}; getSelection()?.removeAllRanges();
+    setDetails({ id: `quelle:${id}`, werte: { code: q.oz_orca == null ? oz : String(q.oz_orca), kurz: q.kurztext ?? '', langtext: q.langtext ?? '', einheit: q.einheit ?? '', _menge: q.menge ?? null, _ep: q.ep ?? null } }); };
   const [zu, setZu] = createSignal<Set<string>>(new Set());
   // Gliederungspunkte mit ihrer Ebene (1 = oberste) – für „1 2 3 Alle“ und Alt-Klick (ganzer Ast)
   const klappknoten = () => zeilen().filter((z) => z.titel).map((z) => ({ id: z.id, ebene: z.ebene + 1 }));
@@ -173,7 +176,11 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   // Katalog als Baum (Entwurf 08.12.2026): Quelle und Gewerk nebeneinander, Preise und „← Übernehmen“ unter den Filtern – beides reicht die
   // Kopierquelle dem Katalogbaum; bei den anderen Quellen (LV eines Projekts, Korb) stehen sie wie bisher im Kopf.
   const baum = () => !!baumName(quelle());
-  const quelleWahl = () => <Auswahlliste titel="Quelle" vorsatz="Quelle:" aussehen={baum() ? 'kapsel' : 'feld'} optionen={quellen()} wert={quelle()} onWert={(w) => { setQuelle(w); setGewaehlt(new Set<string>()); merken({ quelle: w }); if (w === ORCA && !orca()) orcaOeffnen(); }} />
+  // Quelle über dem Katalogbaum (Wunsch 09.12.2026): breiter ab Werk, weil Projektnamen lang sein können, und mit dem Griff rechts daneben ziehbar (gemerkt)
+  const [quelleB, setQuelleB] = createSignal(Number(gemerkt().quelleBreite) || QUELLE_BREITE);
+  const auswahlQuelle = () => <Auswahlliste titel="Quelle" vorsatz="Quelle:" aussehen={baum() ? 'kapsel' : 'feld'} optionen={quellen()} wert={quelle()} onWert={(w) => { setQuelle(w); setGewaehlt(new Set<string>()); merken({ quelle: w }); if (w === ORCA && !orca()) orcaOeffnen(); }} />;
+  const quelleWahl = () => (baum() ? <span class="kq-quelle" style={{ width: `${quelleB()}px` }}>{auswahlQuelle()}
+    <Griff titel="Breite der Quelle" dezent wert={quelleB()} min={160} max={720} werk={QUELLE_BREITE} richtung={1} onWert={setQuelleB} onFertig={(w) => merken({ quelleBreite: w })} /></span> : auswahlQuelle());
   // ORCA: welches Angebot die Schätzpreise liefert (mit Summe; ★ das günstigste), Mittelwert oder ohne Preise
   const orcaPreise = () => { const x = gewerk(); return <Show when={x}>
     <Auswahlliste titel="Einheitspreise dieses Angebots werden die Schätzpreise" vorsatz="Preise:" optionen={[...x!.bieter.map((b) => ({ wert: String(b.nr), titel: `${b.guenstig ? '★ ' : ''}${b.name} · ${geld(b.summe)}` })),
@@ -222,10 +229,10 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
             <div class="kq-spalten" aria-hidden="true"><i class="klappe-platz" /><span class="kq-oz">OZ</span><span class="kq-text">Kurztext</span><span class="kq-menge">Menge</span><span class="kq-ep">EP</span></div>
             <For each={sichtbar()}>{(z) => {
               const q = () => nachId().get(z.id)?.werte ?? {};
-              return <div role="listitem" class="kq-zeile" data-qid={z.id} classList={{ titel: z.titel, an: gewaehlt().has(z.id) }} style={{ 'padding-left': `calc(${z.ebene * 14 + 4} * var(--px))` }} onClick={(e) => klick(e, z.id)} onDblClick={() => { if (!z.titel) langUmschalten(z.id); }} onPointerDown={(e) => ziehen(e, z.id)}>
+              return <div role="listitem" class="kq-zeile" data-qid={z.id} classList={{ titel: z.titel, an: gewaehlt().has(z.id) }} style={{ 'padding-left': `calc(${z.ebene * 14 + 4} * var(--px))` }} onClick={(e) => klick(e, z.id)} onDblClick={() => { if (!z.titel) quellDoppel(z.id, z.oz); }} onPointerDown={(e) => ziehen(e, z.id)}>
                 <Haken auswahl={auswahl} id={z.id} name={z.titel ? 'Titel mit allem darunter' : 'Position'} reihe={reihe} />
                 <Show when={z.titel} fallback={<i class="klappe-platz" />}><Klappe zu={zu().has(z.id)} onKlick={(e) => setZu(astKlappen(zu(), klappknoten(), z.id, e.altKey))} /><Ordner offen={!zu().has(z.id)} /></Show>
-                <span class="kq-oz">{q().oz_orca == null ? z.oz : String(q().oz_orca)}</span><span class="kq-text"><span>{String(q().kurztext ?? '')}</span><Show when={!z.titel && q().langtext}><small classList={{ voll: offen().has(z.id) }}>{String(q().langtext)}</small></Show></span>
+                <span class="kq-oz">{q().oz_orca == null ? z.oz : String(q().oz_orca)}</span><span class="kq-text"><span>{String(q().kurztext ?? '')}</span><Show when={!z.titel && q().langtext}><small>{String(q().langtext)}</small></Show></span>
                 <Show when={!z.titel && !istText(q().art)}><span class="kq-menge">{q().menge == null ? '' : `${String(q().menge).replace('.', ',')} ${String(q().einheit ?? '')}`}</span><span class="kq-ep">{geld(q().ep == null || q().ep === '' ? null : Number(q().ep))}</span></Show>
               </div>;
             }}</For>
@@ -243,7 +250,9 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
       </div>
       <Show when={details()}>{(z) => <Dialog titel={String(z().werte.kurz ?? 'Position')} breite={640} onAbbrechen={() => setDetails(null)} knoepfe={<button type="button" class="knopf haupt" onClick={() => setDetails(null)}>Schließen</button>}>
         <PositionKarte zeile={{ id: z().id, geloescht: false, werte: z().werte }} quelle="katalogposition" />
-        <EigenePreise zeile={{ id: z().id, geloescht: false, werte: z().werte }} katalog={!z().id.startsWith('eigene_position:')} ohneHeute />
+        <Show when={z().id.startsWith('quelle:')} fallback={<EigenePreise zeile={{ id: z().id, geloescht: false, werte: z().werte }} katalog={!z().id.startsWith('eigene_position:')} ohneHeute />}>
+          <p class="still-text">Menge {z().werte._menge == null ? '–' : `${String(z().werte._menge).replace('.', ',')} ${String(z().werte.einheit ?? '')}`} · EP {geld(z().werte._ep == null || z().werte._ep === '' ? null : Number(z().werte._ep))}{quelle() === ORCA ? ' (Preis nach der Wahl oben)' : ''}</p>
+        </Show>
       </Dialog>}</Show>
     </div>
   );

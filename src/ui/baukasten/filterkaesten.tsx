@@ -4,7 +4,7 @@
 // oder Kasten; darunter die ganze Bedingung als Satz.
 // Filtersuche (oben im Suchfeld): beim Tippen Vorschläge nach Art aus den Daten selbst, mit Anzahl; ein Vorschlag wird
 // Filter, „-wort“ schlägt NICHT vor, freier Text bleibt Volltextsuche.
-import { For, Show, createMemo } from 'solid-js';
+import { For, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { vorschlagsliste } from './vorschlagsliste';
 import { umkreisAus, umkreisText, type Umkreis } from '../../kern/umkreis';
 import { artWeg, hat, nichtWechseln, opWechseln, satz, umschalten, werteIn, wertText, wertWeg, gruppeWeg, wort, zwischenWechseln, type Bedingung } from '../../kern/filterbedingung';
@@ -33,12 +33,26 @@ export function FilterLinks(p: { bedingung: Bedingung; arten: FilterArt[]; onAen
   </>;
 }
 
-export function Filterkaesten(p: { bedingung: Bedingung; arten: FilterArt[]; onAendern: (b: Bedingung) => void }) {
+/** einzeilig (Wunsch 09.12.2026, Reiterzeile über der Tabelle): die Kästen in einer Zeile, von rechts – was nicht passt, steht hinter „+n“;
+ *  ein Klick darauf zeigt alle (umgebrochen). Ohne den Satz darunter. */
+export function Filterkaesten(p: { bedingung: Bedingung; arten: FilterArt[]; onAendern: (b: Bedingung) => void; einzeilig?: boolean }) {
   const art = (key: string) => p.arten.find((a) => a.key === key);
   const titel = (key: string, w: string) => art(key)?.wertTitel?.(w) ?? w;
+  let feld: HTMLDivElement | undefined;
+  const [versteckt, setVersteckt] = createSignal(0), [alle, setAlle] = createSignal(false);
+  // wie viele Kästen nicht in die Zeile passen: gemessen nach jedem Zeichnen (die Kästen stehen von rechts, der überzählige Anfang ist links abgeschnitten)
+  const messen = () => { if (!feld || !p.einzeilig || alle()) { feld?.querySelectorAll<HTMLElement>('.filterkasten, .filter-zwischen').forEach((x) => { x.style.visibility = ''; }); setVersteckt(0); return; } const l = feld.getBoundingClientRect().left;
+    const k = [...feld.querySelectorAll<HTMLElement>(':scope > .filterkasten, :scope > .filter-zwischen')];
+    k.forEach((x) => { x.style.visibility = ''; }); const weg = k.filter((x) => x.getBoundingClientRect().left < l - 1);
+    weg.forEach((x) => { x.style.visibility = 'hidden'; });   // angeschnittene nicht halb zeigen – sie stehen hinter „+n“
+    setVersteckt(weg.filter((x) => x.classList.contains('filterkasten')).length); };
+  onMount(() => { if (!p.einzeilig || !feld) return; const ro = new ResizeObserver(messen); ro.observe(feld); onCleanup(() => ro.disconnect()); });
+  createMemo(() => { p.bedingung.gruppen.length; alle(); queueMicrotask(messen); });
   return (
     <Show when={p.bedingung.gruppen.length}>
-      <div class="filterkaesten" aria-label="Filter">
+      <Show when={p.einzeilig && (versteckt() || alle())}><button type="button" class="knopf klein still filter-mehr" aria-expanded={alle()} title={alle() ? 'Wieder in einer Zeile' : 'Alle Filter zeigen'}
+        onClick={() => setAlle(!alle())}>{alle() ? '‹' : `+${versteckt()}`}</button></Show>
+      <div class="filterkaesten" classList={{ einzeilig: !!p.einzeilig, alle: alle() }} ref={feld} aria-label="Filter">
         <For each={p.bedingung.gruppen}>{(g, i) => (<>
           <Show when={i() > 0}>
             <button type="button" class="filter-op filter-zwischen" title="Verknüpfung der Filter – Klick: UND ↔ ODER" onClick={() => p.onAendern(zwischenWechseln(p.bedingung, i() - 1))}>{wort(p.bedingung.zwischen[i() - 1] ?? 'und')}</button>
@@ -60,7 +74,7 @@ export function Filterkaesten(p: { bedingung: Bedingung; arten: FilterArt[]; onA
             <button type="button" class="filter-x" title={`Filter „${art(g.art)?.titel ?? g.art}“ entfernen`} aria-label={`Filter ${art(g.art)?.titel ?? g.art} entfernen`} onClick={() => p.onAendern(gruppeWeg(p.bedingung, i()))}>✕</button>
           </div>
         </>)}</For>
-        <p class="filtersatz">{satz(p.bedingung, (k) => art(k)?.titel ?? k, titel)}</p>
+        <Show when={!p.einzeilig}><p class="filtersatz">{satz(p.bedingung, (k) => art(k)?.titel ?? k, titel)}</p></Show>
       </div>
     </Show>
   );

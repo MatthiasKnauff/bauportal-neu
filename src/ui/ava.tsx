@@ -16,7 +16,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { lvBefehle, lvFolge, lvVon, lvWaehlen, projektdatenOeffnen } from './avakopf';
 import { appOeffnen, springeZu } from './sprung';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
-import { appErlaubt, darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
+import { appErlaubt, darf, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { holen, merken } from './unterbau/speicher';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { zeigeMenue } from './baukasten/kontextmenue';
@@ -41,7 +41,7 @@ import { bezuege, bezugMoeglich, istText, istZuschlag, zuschlagAuf } from '../ke
 import { lvVergleich } from '../kern/oz';
 import { verweisNur } from './baukasten/feld';
 import { LAEUFE, fragenText, laufText, offeneAntworten, sammelText, sammelWerte, textMerken, vorab, type Lauf } from '../module/ava/bieterversand';
-import { BieterTabelle, adresseVon, anredeVonAngebot, datum } from './bietertabelle';
+import { BieterTabelle, adresseVon, anredeVonAngebot, datum, notizenVon } from './bietertabelle';
 import { STUFEN, lvLage } from '../module/ava/lvlage';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
@@ -793,25 +793,26 @@ function BieterWahl(p: { lv: Zeile; onZu: () => void }): JSX.Element {
  *  mit Stand, zuletzt, nächstem Anruf, „📞 angerufen“ und „✉ erinnern“. Klick auf ein LV öffnet seinen Versand. */
 type NvStand = 'laufend' | 'frist' | 'erledigt' | 'alle';
 const NV_STAND: Record<NvStand, string> = { laufend: 'laufend', frist: 'Frist vorbei', erledigt: 'erledigt', alle: 'alle' };
-const [nvAlle, setNvAlle] = createSignal(holen<boolean>('nv:alle', false));
 const [nvStand, setNvStand] = createSignal<NvStand>(holen<NvStand>('nv:stand', 'laufend'));
 const [nvZu, setNvZu] = createSignal<Set<string>>(new Set(holen<string[]>('nv:zu', [])));
 const [nvOhneAbsage, setNvOhneAbsage] = createSignal(holen<boolean>('nv:ohneabsage', false));
+const [nvProjekt, setNvProjekt] = createSignal<string | null>(holen<string | null>('nv:projekt', null));   // Wunsch 09.12.2026: nach einem Projekt filtern
 export function Nachverfolgen(_p: Mitte): JSX.Element {
   const [nurFaellig, setNurFaellig] = createSignal(false), [such, setSuch] = createSignal('');
-  const meine = createMemo(() => new Set(lebende('projekt_mitglied').filter((m) => m.werte.benutzer === ich().id).map((m) => String(m.werte.projekt))));
   const tage = (iso: string) => Math.round((new Date(`${iso.slice(0, 10)}T12:00`).getTime() - new Date(`${heute()}T12:00`).getTime()) / 864e5);
   // verschickt = mindestens eine Bieter:in angeschrieben; erledigt = vergeben, nicht vergeben oder alle haben geantwortet
-  const lvs = createMemo(() => lebende('lv').filter((l) => !l.werte.archiviert && (nvAlle() || meine().has(String(l.werte.projekt)))).map((l) => {
+  const lvs = createMemo(() => lebende('lv').filter((l) => !l.werte.archiviert).map((l) => {   // alle Projekte – eingegrenzt wird mit der Projektwahl (09.12.2026)
     const b = angeboteVon(l.id), z = ruecklaufZaehlen(b), ab = String(l.werte.abgabe ?? '');
     const fertig = ['vergeben', 'aufgehoben'].includes(String(l.werte.status ?? '')) || (b.length > 0 && z.offen === 0 && z.will_abgeben === 0);
     const stand: NvStand = fertig ? 'erledigt' : ab && tage(ab) < 0 ? 'frist' : 'laufend';
     const verschickt = b.map((a) => String(a.werte.angeschrieben ?? '')).filter(Boolean).sort()[0] ?? '';
     return { l, b, z, ab, stand, verschickt, projekt: sicht.projekt?.[String(l.werte.projekt)]?.werte };
   }).filter((x) => x.verschickt).sort((x, y) => (x.ab || '9').localeCompare(y.ab || '9')));
+  // das gemerkte Projekt gilt nur, solange dort ein LV verschickt ist – sonst alle (nie eine leere Liste ohne sichtbaren Grund)
+  const nvProj = () => (lvs().some((x) => x.l.werte.projekt === nvProjekt()) ? nvProjekt() : null);
   const passt = (x: ReturnType<typeof lvs>[number]) => {
     const q = such().trim().toLowerCase();
-    return (nvStand() === 'alle' || x.stand === nvStand()) && (!nurFaellig() || x.b.some((a) => nachfassenFaellig(a, heute())))
+    return (!nvProj() || x.l.werte.projekt === nvProj()) && (nvStand() === 'alle' || x.stand === nvStand()) && (!nurFaellig() || x.b.some((a) => nachfassenFaellig(a, heute())))
       && (!q || [projektTitel(x.projekt), x.l.werte.nummer, x.l.werte.name, sicht.gewerk?.[String(x.l.werte.gewerk ?? '')]?.werte.name, ...x.b.map((a) => name(a.werte.bieter))].join(' ').toLowerCase().includes(q));
   };
   const lauf = () => lvs().filter((x) => x.stand !== 'erledigt');
@@ -822,22 +823,27 @@ export function Nachverfolgen(_p: Mitte): JSX.Element {
   return (
     <div class="preisspiegel-flaeche nachverfolgen">
       <div class="nv-kopf">
-        <div class="auswahl klein" role="radiogroup" aria-label="Projekte">
-          <button type="button" role="radio" aria-checked={!nvAlle()} classList={{ aktiv: !nvAlle() }} onClick={() => { setNvAlle(false); merken('nv:alle', false); }}>meine Projekte</button>
-          <button type="button" role="radio" aria-checked={nvAlle()} classList={{ aktiv: nvAlle() }} onClick={() => { setNvAlle(true); merken('nv:alle', true); }}>alle</button></div>
+        {/* ein Projekt: angeboten werden die Projekte, in denen gerade ein LV verschickt ist */}
+        <Auswahlliste titel="Projekt" vorsatz="Projekt:" aussehen="kapsel" platzhalter="alle" wert={nvProj()}
+          optionen={[{ wert: '', titel: 'alle' }, ...[...new Map(lvs().map((x) => [String(x.l.werte.projekt), projektTitel(x.projekt)])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'de', { numeric: true })).map(([wert, titel]) => ({ wert, titel }))]}
+          onWert={(w) => { setNvProjekt(w || null); merken('nv:projekt', w || null); }} />
         <div class="auswahl klein" role="radiogroup" aria-label="Stand">
           <For each={Object.keys(NV_STAND) as NvStand[]}>{(s) => <button type="button" role="radio" aria-checked={nvStand() === s} classList={{ aktiv: nvStand() === s }} onClick={() => { setNvStand(s); merken('nv:stand', s); }}>
             {NV_STAND[s]} {lvs().filter((x) => s === 'alle' || x.stand === s).length}</button>}</For></div>
         <label class="vr-nur"><input type="checkbox" checked={nurFaellig()} onChange={(e) => setNurFaellig(e.currentTarget.checked)} /> nur fällige Anrufe</label>
         <label class="vr-nur"><input type="checkbox" checked={nvOhneAbsage()} onChange={(e) => { setNvOhneAbsage(e.currentTarget.checked); merken('nv:ohneabsage', e.currentTarget.checked); }} /> ohne Absagen</label>
         <input type="search" class="nv-such" placeholder="Firma, LV, Gewerk …" aria-label="Suchen" value={such()} onInput={(e) => setSuch(e.currentTarget.value)} />
+        {/* Drucken (Wunsch 09.12.2026): was gerade zu sehen ist – der letzte Stand je Bieter:in oder alle Anrufe dazu */}
+        <button type="button" class="knopf klein" disabled={!lvs().filter(passt).length} onClick={(e) => { const z = lvs().filter(passt), b = z.flatMap((x) => x.b), filter = nvProj() ? projektTitel(sicht.projekt?.[nvProj()!]?.werte) : 'alle Projekte';
+          zeigeMenue(e, [{ titel: 'Letzter Stand je Bieter:in …', tun: () => verzeichnisDrucken('ava.nachverfolgung', [{ titel: 'Was gerade zu sehen ist', ids: b.map((a) => a.id), filter }]) },
+            { titel: 'Alle Anrufe …', tun: () => verzeichnisDrucken('ava.nachverfolgung_anrufe', [{ titel: 'Was gerade zu sehen ist', ids: b.flatMap((a) => notizenVon(a).map((n) => n.id)), filter }]) }]); }}>Drucken …</button>
       </div>
       <div class="vr-zahlen">
         <span classList={{ 'gefahr-text': k().anrufe > 0 }}><b>{k().anrufe}</b> {k().anrufe === 1 ? 'Anruf' : 'Anrufe'} fällig</span>
         <span><b>{k().bald}</b> Abgabe in ≤ 3 Tagen</span><span><b>{k().unterwegs}</b> {k().unterwegs === 1 ? 'LV' : 'LVs'} unterwegs</span>
         <span class="vr-abgegeben"><b>{k().da}</b> / {k().von} Angebote da</span>
       </div>
-      <Show when={lvs().filter(passt).length} fallback={<p class="still-text">{lvs().length ? 'Nichts in dieser Auswahl.' : nvAlle() ? 'Noch kein LV an Bieter:innen verschickt.' : 'In deinen Projekten ist kein LV unterwegs – „alle“ zeigt die übrigen.'}</p>}>
+      <Show when={lvs().filter(passt).length} fallback={<p class="still-text">{lvs().length ? 'Nichts in dieser Auswahl.' : 'Noch kein LV an Bieter:innen verschickt.'}</p>}>
         <For each={lvs().filter(passt)}>{(x) => { const offen = () => !nvZu().has(x.l.id), t = () => (x.ab ? tage(x.ab) : null);
           return <section class="nv-lv" classList={{ [`nv-${x.stand}`]: true }}>
             <div class="nv-lv-zeile">
@@ -849,7 +855,7 @@ export function Nachverfolgen(_p: Mitte): JSX.Element {
               <span class="still-text">{[x.z.abgegeben && `${x.z.abgegeben} abgegeben`, x.z.will_abgeben && `${x.z.will_abgeben} will abgeben`, x.z.gibt_nicht_ab && `${x.z.gibt_nicht_ab} gibt nicht ab`, x.z.offen && `${x.z.offen} offen`].filter(Boolean).join(' · ')}</span>
               <Show when={x.stand !== 'laufend'}><button type="button" class="knopf klein" onClick={() => zeigen(x.l, 'preisspiegel')}>→ Preisspiegel</button></Show>
             </div>
-            <Show when={offen()}><BieterTabelle speicher="bp_spalten_nachverfolgen3" bieter={x.b.filter((a) => (!nurFaellig() || nachfassenFaellig(a, heute())) && (!nvOhneAbsage() || ruecklaufVon(a) !== 'gibt_nicht_ab'))} onErinnern={(a) => versandOeffnen(x.l, 'erinnerung', [a])} /></Show>
+            <Show when={offen()}><BieterTabelle mitProjekt mitLv onLv={(id) => { const l = sicht.lv?.[id]; if (l) zeigen(l, 'versand'); }} speicher="bp_spalten_nachverfolgen4" bieter={x.b.filter((a) => (!nurFaellig() || nachfassenFaellig(a, heute())) && (!nvOhneAbsage() || ruecklaufVon(a) !== 'gibt_nicht_ab'))} onErinnern={(a) => versandOeffnen(x.l, 'erinnerung', [a])} /></Show>
           </section>; }}</For>
       </Show>
       <p class="still-text klein-text">Dieselben Daten wie im Versand – nur über alle LVs. Klick auf ein LV öffnet seinen Versand.</p>

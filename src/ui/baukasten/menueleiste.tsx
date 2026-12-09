@@ -18,6 +18,7 @@ export interface Knopf {
   gruppe?: string;             // Überschrift der Gruppe, z. B. „Neu“, „Ansicht“, „Ausgabe“
   rechts?: boolean;            // hinter der Suche (Ausgabe, Teilen)
   haupt?: boolean; gesperrt?: boolean; an?: boolean;   // an = eingeschaltet (z. B. Kacheln statt Tabelle)
+  hilfe?: string;              // Tooltip statt des Titels – z. B. warum ein Knopf gerade grau ist
   rot?: boolean;               // in Rot (Löschen) – wie im bisherigen Bauportal
   handyPlus?: boolean;         // am Handy das ＋ unten in der Leiste (sonst der Hauptknopf)
   nurHandy?: boolean;          // nur am Handy (dort ohnehin unten als ＋) – nicht in der Menüleiste
@@ -40,7 +41,7 @@ function Bandknopf(p: { k: Knopf; neu?: boolean }) {
   if (p.k.inhalt) return <div class="band-eigen" title={p.k.titel}>{p.k.inhalt()}</div>;
   return (
     <button type="button" class="band-knopf" classList={{ haupt: p.k.haupt, an: p.k.an, rot: p.k.rot, 'band-neu': p.neu && p.k.zeichen !== 'neu', betont: p.k.amHandy === 'betont' }} disabled={p.k.gesperrt} aria-label={p.k.titel} aria-pressed={p.k.an === undefined ? undefined : p.k.an}
-      title={p.k.titel} onClick={(e) => p.k.tun(e)}>
+      title={p.k.hilfe ?? p.k.titel} onClick={(e) => p.k.tun(e)}>
       <Show when={p.k.zeichen && istZeichen(p.k.zeichen)} fallback={<span class="band-zeichen-text">{p.k.zeichen ?? ''}</span>}><Zeichen name={p.k.zeichen as never} groesse={20} /></Show>
       <span class="band-text">{p.k.titel}</span>
     </button>

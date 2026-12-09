@@ -12,6 +12,9 @@ import { istText } from '../kern/lvarten';
 import MDBReader from 'mdb-reader';
 import { orcaText, orcaUmsetzen, type OrcaLvZeile, type OrcaPreis, type OrcaProjekt } from '../module/ava/orca';
 
+// ORCA-Projektdateien sind Access-Datenbanken (.mdb) – deren Format reicht bis 2 GB, also nimmt das Einlesen auch so viel an
+const ORCA_GRENZE = 2 * 1024 * 1024 * 1024;
+
 export function avaRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   app.post('/api/ava/gaeb/vorschau', { preHandler: e.nurAngemeldet, bodyLimit: 50 * 1024 * 1024 }, async (req): Promise<Vorschau> => {
     const q = req.query as { projekt?: string; lv?: string };
@@ -61,7 +64,7 @@ export function avaRouten(app: FastifyInstance, e: { db: Db; register: Modulregi
   });
   // ORCA AVA (Wunsch 08.12.2026): die Projektdatei (.ava) nur lesen – Gewerke, Titel, Positionen mit Langtext und die Preise der Angebote;
   // gespeichert wird nichts, die Datei verlässt den Server nicht (Quelle im Reiter „Kataloge“ des LV)
-  app.post('/api/ava/orca', { preHandler: e.nurAngemeldet, bodyLimit: 200 * 1024 * 1024 }, async (req): Promise<OrcaProjekt> => {
+  app.post('/api/ava/orca', { preHandler: e.nurAngemeldet, bodyLimit: ORCA_GRENZE }, async (req): Promise<OrcaProjekt> => {
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw new Ablehnung('Die Datei fehlt');
     let r: MDBReader;
     try { r = new MDBReader(req.body); } catch { throw new Ablehnung('Das ist keine Projektdatei von ORCA AVA (.ava)'); }

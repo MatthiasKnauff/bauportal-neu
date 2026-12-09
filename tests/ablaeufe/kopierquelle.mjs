@@ -30,7 +30,11 @@ ok(n > 1, `Zeilen des anderen LV: ${n}`);
   await a.getByRole('option', { name: 'Schätzpreise dieses LV' }).click(); await a.waitForTimeout(300);
   ok(/8,00/.test(await ep()), 'Schätzpreise dieses LV: ' + await ep());
   await kq.locator('.auswahlliste-knopf', { hasText: 'Preise:' }).click(); await a.getByRole('option', { name: /^Auftrag: Maler Kunz/ }).click(); await a.waitForTimeout(300); }
-await kq.locator('.kq-zeile:not(.titel)').nth(2).locator('input').check();
+// Doppelklick auf eine Position der Quelle (09.12.2026): ganz im Fenster wie bei den Katalogen – Texte, Menge und EP
+{ await kq.locator('.kq-zeile', { hasText: 'Wände streichen' }).first().locator('.kq-text').dblclick(); const dk = a.getByRole('dialog').last(); await dk.waitFor();
+  ok(await dk.locator('.pos-karte').count() === 1 && /Wände streichen/.test(await dk.innerText()) && /EP 7,50/.test(await dk.innerText()), 'Doppelklick: die Position ganz im Fenster – ' + (await dk.innerText()).replace(/\s+/g, ' ').slice(0, 120));
+  await dk.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(200); }
+await kq.locator('.kq-zeile:not(.titel)').nth(2).locator('.kq-text').click();   // ein Klick wählt nur diese Zeile (der Doppelklick oben hatte seine markiert)
 const gew = Number((/(\d+) Position/.exec(await kq.locator('.kq-hinweis').innerText()) ?? [])[1]);
 ok(gew === 1, `eine Position gewählt: ${gew}`);
 await kq.getByRole('button', { name: '← Übernehmen' }).click(); await a.waitForTimeout(600);

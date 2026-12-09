@@ -90,7 +90,7 @@ export interface Anpassung {
   kachel?: (z: Zeile) => JSX.Element;
   /** Die Tabelle wie eine Liste zum Ausfüllen (z. B. die Türliste): Spaltensätze als Reiter über der Tabelle (der letzte ohne Spalten
    *  = alle Felder in ihrer Reihenfolge), Gruppen über den Spaltenköpfen, Zeilennummern, feste Spalten, ohne Filterzeile, Hinweis darunter. */
-  tabelle?: { saetze?: Spaltensatz[]; excel?: boolean /* Bedienung wie in Excel */; gruppenKopf?: boolean; zeilenNummern?: boolean; festeSpalten?: string[]; ohneFilterzeile?: boolean; hinweis?: string };
+  tabelle?: { saetze?: Spaltensatz[]; excel?: boolean /* Bedienung wie in Excel */; gruppenKopf?: boolean; zeilenNummern?: boolean; festeSpalten?: string[]; ohneFilterzeile?: boolean; /** festgehaltene Filter rechts in der Reiterzeile statt links (Tür- und Fensterliste, 09.12.2026) */ filterOben?: boolean; hinweis?: string };
   /** Eigene Darstellung einer Tabellenzelle; ohne Rückgabe gilt die übliche. */
   zelle?: (f: Feld, z: Zeile) => JSX.Element | undefined;
   /** Zusätzliche Punkte im Kontextmenü einer Zeile (insgesamt bleiben es höchstens 9). */
@@ -132,7 +132,8 @@ export interface Anpassung {
   vorNeu?: () => void;
   // --- Menüleiste ---
   /** Zusätzliche Knöpfe in der Menüleiste dieser Ansicht. Bekommt den Zusammenhang (Projekt, Version). */
-  knoepfe?: (zusammenhang: Record<string, string | number | boolean | null>) => Knopf[];
+  /** auswahl: die angehakten Zeilen der Tabelle (z. B. „In LV übernehmen“ nur für diese, 09.12.2026) */
+  knoepfe?: (zusammenhang: Record<string, string | number | boolean | null>, auswahl?: Auswahl) => Knopf[];
   /** Seite statt der leeren Liste (wie im bisherigen Bauportal: großer Titel, ein Satz, Knöpfe); neu = „von Hand anlegen“. */
   leer?: (zusammenhang: Record<string, string | number | boolean | null>, neu: () => void) => JSX.Element;
 }

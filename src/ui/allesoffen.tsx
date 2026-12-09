@@ -35,6 +35,7 @@ import { holen, merken } from './unterbau/speicher';
 import { setNeuWahlOffen, vorgangAnlegen } from './post';
 import { datumKurz as kurz, heuteIso as heute, datumPlus, datumText } from '../kern/datum';
 import { POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
+import { fensterNebenan } from './baukasten/kartenrahmen';
 
 
 /** Die Zu-tun-Regeln, wie sie für mich gelten (Büro, dann meine Abweichungen). */
@@ -505,7 +506,7 @@ export function ZuTun(p: { onAlle: () => void; oben?: JSX.Element; nurTodos?: bo
  *  Chrome – bleibt über allen Programmen); darin das Bauportal mit ?mini=… – ein Klick auf einen Punkt öffnet ihn als Karte im eigenen Fenster. */
 export async function kleinesFenster(art: 'zutun' | 'todos'): Promise<void> {
   const pip = (window as unknown as { documentPictureInPicture?: { requestWindow: (o: { width: number; height: number }) => Promise<Window> } }).documentPictureInPicture;
-  if (!pip) { window.open(`/?mini=${art}`, `bauportal-${art}`, 'width=380,height=620'); return; }   // ohne Bild-im-Bild: ein kleines Fenster
+  if (!pip) { fensterNebenan(`/?mini=${art}`, `bauportal-${art}`, { b: 380, h: 620 }); return; }   // ohne Bild-im-Bild: ein kleines Fenster
   const w = await pip.requestWindow({ width: 380, height: 620 });
   w.document.body.style.margin = '0';
   const f = w.document.createElement('iframe');
@@ -515,5 +516,5 @@ export async function kleinesFenster(art: 'zutun' | 'todos'): Promise<void> {
 /** Inhalt des kleinen Fensters */
 export function MiniListe(p: { art: 'zutun' | 'todos' }): JSX.Element {
   const portal = () => window.open('/?app=post&ansicht=offen', 'bauportal');
-  return <div class="mini-liste"><ZuTun nurTodos={p.art === 'todos'} anzahl={20} onAlle={portal} oeffnen={(x) => window.open(`/?karte=${x.ziel.objekt}:${x.ziel.id}`, '_blank', 'width=560,height=760')} /></div>;
+  return <div class="mini-liste"><ZuTun nurTodos={p.art === 'todos'} anzahl={20} onAlle={portal} oeffnen={(x) => fensterNebenan(`/?karte=${x.ziel.objekt}:${x.ziel.id}`, `bauportal-karte-${x.ziel.id}`, { b: 560, h: 760 })} /></div>;
 }

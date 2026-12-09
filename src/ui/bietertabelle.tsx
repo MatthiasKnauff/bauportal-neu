@@ -18,7 +18,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abglei
 import { darf, ich, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { datumKurz as kurz, heuteIso } from '../kern/datum';
-import { nummerUndName } from '../kern/werttext';
+import { nummerUndName, projektNummer, projektTitel } from '../kern/werttext';
 
 export const heute = heuteIso;
 const jetzt = () => { const d = new Date(); return `${d.toLocaleDateString('sv')}T${d.toTimeString().slice(0, 5)}`; };
@@ -70,7 +70,7 @@ export function bieterEntfernen(e: MouseEvent, a: Zeile, bitteNichtBeachten: (a:
 /** Spaltenbreiten ab Werk (die Tabelle ist fest eingeteilt, damit jede Firma einzeilig bleibt und nichts waagerecht rollt) */
 const BREITE: Record<string, string> = { bieter: '34%', an: '24%', stand: '9.5rem', zuletzt: '5.5rem', senden: '6rem', angeschrieben: '6.5rem', nachfassen: '9rem', eingang: '7rem' };
 
-export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; onLv?: (lv: string) => void; onEinzeln?: (a: Zeile) => void; onBitteNichtBeachten?: (a: Zeile) => void;
+export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; /** Spalte Projekt (Nachverfolgen über alle Projekte, 09.12.2026) */ mitProjekt?: boolean; onLv?: (lv: string) => void; onEinzeln?: (a: Zeile) => void; onBitteNichtBeachten?: (a: Zeile) => void;
   onErinnern?: (a: Zeile) => void;   // Nachverfolgen: je Firma „📞 angerufen“ und „✉ erinnern“ (nur diese Firma)
   speicher?: string }): JSX.Element {
   const schreiben = () => darf('angebot', 'schreiben');
@@ -80,6 +80,9 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; onLv?: (lv:
   // Spalten wählen und ordnen (Baustein Spaltenwahl, Rechtsklick auf den Kopf) – Bieter:in bleibt immer
   type Sp = { name: string; titel: string; fest?: boolean; zelle: (a: Zeile) => JSX.Element };
   const SPALTEN: Sp[] = [
+    // Projekt und LV in einer schmalen Spalte (Nachverfolgen über alle Projekte, 09.12.2026): „M-001 · 034“, voll im Tooltip, Klick öffnet den Versand
+    ...(p.mitProjekt ? [{ name: 'projekt', titel: 'Projekt · LV', zelle: (a: Zeile) => { const l = sicht.lv?.[String(a.werte.lv)]?.werte, w = sicht.projekt?.[String(l?.projekt ?? '')]?.werte;
+      return <button type="button" class="link-knopf" title={`${projektTitel(w)} · LV ${lvName(a.werte.lv)}`} onClick={() => p.onLv?.(String(a.werte.lv))}>{[projektNummer(w) || projektTitel(w), String(l?.nummer ?? '')].filter(Boolean).join(' · ')}</button>; } }] : []),
     ...(p.mitLv ? [{ name: 'lv', titel: 'LV', zelle: (a: Zeile) => <button type="button" class="link-knopf" onClick={() => p.onLv?.(String(a.werte.lv))}>{lvName(a.werte.lv)}</button> },
       { name: 'abgabe', titel: 'Abgabe', zelle: (a: Zeile) => <>{datum(sicht.lv?.[String(a.werte.lv)]?.werte.abgabe)}</> }] : []),
     { name: 'bieter', titel: 'Bieter:in · Telefon', fest: true, zelle: (a) => <>
@@ -108,8 +111,9 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; onLv?: (lv:
       <Show when={darf('telefonnotiz', 'schreiben')}><button type="button" class="knopf klein" title="Telefonnotiz „angerufen“ mit jetzt" onClick={() => notizAnlegen(a, 'angerufen')}>📞 angerufen</button></Show>
       <Show when={a.werte.angeschrieben && darf('nachricht', 'schreiben')}><button type="button" class="knopf klein" title="Erinnerung nur an diese Firma – im Mail-Dialog, gesendet wird erst dort" onClick={() => p.onErinnern!(a)}>✉ erinnern</button></Show></span></Show> }] : []),
   ];
-  // ab Werk wie bisher: Versand – Firma, An, Stand, zuletzt; Nachverfolgen – Firma, Stand, zuletzt, nächster Anruf, angerufen/erinnern (der Rest in der Spaltenwahl)
-  const abWerk = (n: string) => (p.mitLv ? n !== 'an' : p.onErinnern ? ['bieter', 'stand', 'zuletzt', 'nachfassen', 'tun'].includes(n) : ['bieter', 'an', 'stand', 'zuletzt', 'senden'].includes(n));
+  // ab Werk wie bisher: Versand – Firma, An, Stand, zuletzt; Nachverfolgen – Projekt, LV, Firma, Stand, zuletzt, nächster Anruf, angerufen/erinnern (der Rest in der Spaltenwahl)
+  // Nachverfolgen (09.12.2026): dazu „Projekt · LV“ – Abgabe steht schon in der Zeile des LV
+  const abWerk = (n: string) => (p.onErinnern ? ['projekt', 'bieter', 'stand', 'zuletzt', 'nachfassen', 'tun'].includes(n) : p.mitLv ? n !== 'an' : ['bieter', 'an', 'stand', 'zuletzt', 'senden'].includes(n));
   const spw = spaltenwahl(p.speicher ?? (p.mitLv ? 'bp_spalten_nachverfolgen2' : 'bp_spalten_versand3'), SPALTEN.map((x) => ({ name: x.name, titel: x.titel.replace('­', ''), inListe: abWerk(x.name), fest: x.fest })));
   const [feld, setFeld] = createSignal<{ x: number; y: number } | null>(null);
   const sichtbar = () => spw.sichtbare().map((x) => SPALTEN.find((y) => y.name === x.name)!);
@@ -123,7 +127,7 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; onLv?: (lv:
         <tbody>
           <For each={p.bieter}>{(a) => (<>
             <tr classList={{ 'vr-faellig': nachfassenFaellig(a, heute()), 'vr-ab': ruecklaufVon(a) === 'gibt_nicht_ab', 'vr-offen': auf().has(a.id) }}>
-              <For each={sichtbar()}>{(x) => <td>{x.zelle(a)}</td>}</For>
+              <For each={sichtbar()}>{(x) => <td class={`vr-sp-${x.name}`}>{x.zelle(a)}</td>}</For>
             </tr>
             <Show when={auf().has(a.id)}><tr class="vr-det"><td colSpan={sichtbar().length}><BieterEinzelheiten a={a} onEinzeln={p.onEinzeln} /></td></tr></Show>
           </>)}</For>

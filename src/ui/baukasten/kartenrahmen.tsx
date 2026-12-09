@@ -11,20 +11,14 @@ const ADRESSE = new URLSearchParams(location.search);
 export const DETAILS_ALLEIN = ADRESSE.get('details');
 export const REITER_ALLEIN = ADRESSE.get('reiter');
 
-/** Ein eigenes Browserfenster in der Nähe dessen, was angeklickt wurde (02.12.2026): kam der Klick aus einer Karte, liegt das Fenster
- *  genau über der Karte, sonst rechts neben dem Knopf; nie oben links in der Bildschirmecke. Für Karten und für die rechte Seite. */
-export function fensterNebenan(adresse: string, name: string): void {
+/** Ein freies Browserfenster (Entscheidung 09.12.2026, im ganzen Programm): rechts neben dem Browserfenster, oben bündig – nicht mehr
+ *  darüber. Breite ab Werk wie die angeklickte Karte (mindestens 480), Höhe wie das Browserfenster. Steht rechts kein Bildschirm mehr,
+ *  legt der Browser es selbst an den Rand. groesse: feste Größe (z. B. die Druckvorschau). */
+export function fensterNebenan(adresse: string, name: string, groesse?: { b: number; h: number }): void {
   const knopf = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
-  const karte = knopf?.closest<HTMLElement>('.karte, .schwebefenster') ?? null, r = (karte ?? knopf)?.getBoundingClientRect();
-  // Bildschirmlage der Seite: links der Fensterrand, oben die Leisten des Browsers
-  const sx = screenX + (outerWidth - innerWidth) / 2, sy = screenY + (outerHeight - innerHeight);
-  const b = Math.max(480, Math.round(karte ? r!.width : 480)), h = Math.min(screen.availHeight - 40, Math.max(600, Math.round(karte ? r!.height + 80 : 820)));
-  const x = r ? sx + (karte ? r.left : r.right + 8) : screenX + (outerWidth - b) / 2;
-  const y = r ? sy + (karte ? r.top - 60 : r.top - 40) : screenY + 80;
-  const imBild = (v: number, groesse: number, max: number, start: number) => Math.round(Math.max(start, Math.min(start + max - groesse, v)));
-  const sa = screen as Screen & { availLeft?: number; availTop?: number };
-  const links = imBild(x, b, screen.availWidth, sa.availLeft ?? 0), oben = imBild(y, h, screen.availHeight, sa.availTop ?? 0);
-  window.open(adresse, name, `popup,width=${b},height=${h},left=${links},top=${oben}`);
+  const karte = knopf?.closest<HTMLElement>('.karte, .schwebefenster') ?? null;
+  const b = groesse?.b ?? Math.max(480, Math.round(karte ? karte.getBoundingClientRect().width : 480)), h = groesse?.h ?? Math.max(600, outerHeight);
+  window.open(adresse, name, `popup,width=${b},height=${h},left=${Math.round(screenX + outerWidth + 8)},top=${Math.round(screenY)}`);
 }
 /** Der Knopf ⧉ „In eigenem Fenster öffnen“ – an Karten und an den Reitern rechts gleich. */
 export const FensterKnopf = (p: { onClick: () => void; zeichen?: string }) => (

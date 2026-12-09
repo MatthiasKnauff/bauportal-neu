@@ -4,10 +4,11 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { quelleVon } from '../module/ava/lvplan';
 import { Auswahlliste } from './baukasten/auswahlliste';
+import type { Auswahl } from './baukasten/auswahl';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { Schwebefenster } from './baukasten/schwebefenster';
-import { lvAbgleichen, lvName, modellBauteile, neuesLv, offenIm, positionenVon, tuerQuelle } from './lvquelle';
+import { lvAbgleichen, lvName, modellBauteile, neuesLv, offenIm, positionenVon, tuerPlan, tuerQuelle } from './lvquelle';
 import { springeZu } from './sprung';
 import { RaumWahl, raeumeVon } from './raumwahl';
 import { tuerPruefen } from '../module/ava/tuerpruefung';
@@ -107,7 +108,7 @@ export const FENSTER_SAETZE = [
   { id: 'alle', titel: 'Alle Spalten', spalten: ['nr', 'geschoss', 'raum', 'raumname', 'zu', 'typ', 'anzahl', 'art', 'b', 'h', 'wand', 'bruestung',
     'oberfl', 'farbe', 'glas', 'brand', 'schall', 'rc', 'klima', 'bem'] },
 ];
-const [insLvOffen, setInsLvOffen] = createSignal<Gattung | null>(null);
+const [insLvOffen, setInsLvOffen] = createSignal<{ g: Gattung; ids: string[] } | null>(null);
 const [pruefOffen, setPruefOffen] = createSignal<Gattung | null>(null);
 const [raeumeOffen, setRaeumeOffen] = createSignal(false);
 const [umbenennen, setUmbenennen] = createSignal(false);
@@ -165,13 +166,16 @@ const listenMenue = (e: MouseEvent, projekt: string, g: Gattung) => zeigeMenue(e
   ...(darf('tuerliste', 'loeschen') && gewaehlteListe(projekt) ? [{ titel: 'Liste löschen', gefahr: true, tun: () => listeLoeschen(projekt) }] : []),
 ]);
 
-export const tuerKnoepfe = (projekt: string, g: Gattung) => [
+export const tuerKnoepfe = (projekt: string, g: Gattung, auswahl?: Auswahl) => [
   { titel: gewaehlteListe(projekt) ? String(sicht.tuerliste?.[gewaehlteListe(projekt)!]?.werte.name ?? 'Liste') : 'Liste', zeichen: 'liste', gruppe: 'Liste', tun: (e: MouseEvent) => listenMenue(e, projekt, g) },
   // legt die Liste selbst an, wenn es noch keine gibt
   ...(darf('tuer', 'schreiben') ? [{ titel: 'Aus dem Gebäudemodell', zeichen: 'gebaeude', gruppe: 'Einlesen', tun: () => ausDemModell(projekt, gewaehlteListe(projekt), g) }] : []),
   ...(g === 'tuer' && darf('tuer', 'schreiben') && gewaehlteListe(projekt) ? [{ titel: 'Aus den Räumen …', zeichen: 'haus', gruppe: 'Einlesen', tun: () => setRaeumeOffen(true) }] : []),
   ...(gewaehlteListe(projekt) && tuerenVon(gewaehlteListe(projekt)!, g).length ? [{ titel: warnungenVon(gewaehlteListe(projekt), g) ? `${warnungenVon(gewaehlteListe(projekt), g)} prüfen` : 'Prüfen', zeichen: 'haken', gruppe: 'Prüfen', tun: () => setPruefOffen(g) }] : []),
-  ...(gewaehlteListe(projekt) && tuerenVon(gewaehlteListe(projekt)!, g).length && darf('lv_position', 'schreiben') ? [{ titel: 'In LV übernehmen …', zeichen: 'tabelle', gruppe: 'LV', haupt: true, tun: () => setInsLvOffen(g) }] : []),
+  ...(gewaehlteListe(projekt) && tuerenVon(gewaehlteListe(projekt)!, g).length && darf('lv_position', 'schreiben') ? [{ titel: 'In LV übernehmen …', zeichen: 'tabelle', gruppe: 'LV', haupt: true,
+    // nur die angehakten Zeilen (Entscheidung 09.12.2026) – ohne Haken grau, der Tooltip sagt warum
+    gesperrt: !auswahl?.anzahl(), hilfe: auswahl?.anzahl() ? `Die ${auswahl.anzahl()} angehakten ins LV übernehmen` : `Erst ${g === 'fenster' ? 'die Fenster' : 'die Türen'} anhaken, die ins LV sollen`,
+    tun: () => setInsLvOffen({ g, ids: [...(auswahl?.ids() ?? [])] }) }] : []),
   // Stand der verbundenen LVs in der Gruppe „LV“ statt einer Zeile über der Tabelle (Wunsch 07.12.2026: die Zeile ließ das Layout springen) –
   // „abgleichen (n)“ nur, solange Änderungen aus der Liste fehlen; ohne den Knopf ist das LV auf dem Stand der Liste
   ...(gewaehlteListe(projekt) ? lvStand(projekt, gewaehlteListe(projekt)!, g).flatMap((s) => [
@@ -211,7 +215,7 @@ export function TuerlisteOben(p: { projekt: string; gattung: Gattung }) {
         </div>
       </Dialog>
     </Show>
-    <Show when={insLvOffen()} keyed>{(gi) => <InsLv projekt={p.projekt} liste={liste()} gattung={gi} zu={() => setInsLvOffen(null)} />}</Show>
+    <Show when={insLvOffen()} keyed>{(x) => <InsLv projekt={p.projekt} liste={liste()} gattung={x.g} ids={x.ids} zu={() => setInsLvOffen(null)} />}</Show>
     <Show when={zubehoerOffen() && liste()}><ZubehoerDialog liste={liste()!} zu={() => setZubehoerOffen(false)} /></Show>
     <Show when={umbenennen() && liste()}><Schwebefenster titel="Liste umbenennen" ohneKreuz onZu={() => setUmbenennen(false)}>
       <Detailkarte modell={modell('tuerliste')} zeile={sicht.tuerliste![liste()!]!} ohneKopf ohneRahmen bestaetigen onZu={() => setUmbenennen(false)} verborgen={['projekt']} />
@@ -239,23 +243,35 @@ function AusRaeumen(p: { projekt: string; liste: string; zu: () => void }) {
 }
 
 /** „Ins LV“: an ein LV anhängen (oder es angleichen, wenn es schon Positionen aus der Liste hat) oder ein neues LV anlegen. */
-export function InsLv(p: { projekt: string; liste?: string; gattung: Gattung; zu: () => void }) {
+/** ids: die angehakten Elemente (Entscheidung 09.12.2026) – nur sie kommen ins LV; die übrigen, die noch nicht im LV stehen, bekommen „nicht ins LV“,
+ *  damit der nächste Abgleich sie nicht nachholt. Was schon im LV steht, bleibt. */
+export function InsLv(p: { projekt: string; liste?: string; gattung: Gattung; ids?: string[]; zu: () => void }) {
   const n = NAME[p.gattung];
   const listen = () => listenVon(p.projekt);
   const [liste, setListe] = createSignal(p.liste ?? listen()[0]?.id ?? '');
   const lvs = () => lebende('lv').filter((l) => l.werte.projekt === p.projekt && String(l.werte.status ?? 'bearbeitung') === 'bearbeitung');
   const [ziel, setZiel] = createSignal<string>(verbundeneLvs(p.projekt, liste(), p.gattung)[0]?.id ?? '');
-  const tueren = () => tuerenVon(liste(), p.gattung);
-  const plan = createMemo(() => (liste() ? quelle(liste(), p.gattung).plan() : []));
+  const gewaehlt = () => new Set(p.ids ?? tuerenVon(liste(), p.gattung).map((t) => t.id));
+  const tueren = () => tuerenVon(liste(), p.gattung).filter((t) => gewaehlt().has(t.id));
+  // schon im Ziel-LV: Elemente, deren Position (Schlüssel aus dem Plan der ganzen Liste) dort steht
+  const imLv = () => { const da = new Set(ziel() ? positionenVon(ziel()).map((x) => String(x.werte.quelle ?? '')) : []);
+    return new Set(liste() ? quelle(liste(), p.gattung).plan().filter((z) => da.has(z.schluessel)).flatMap((z) => z.herkunft) : []); };
+  // die Werte nach dem Übernehmen: angehakt → ins LV, sonst (und noch nicht im LV) → nicht ins LV
+  const flags = () => tuerenVon(liste(), p.gattung).flatMap((t) => { const soll = gewaehlt().has(t.id) ? null : imLv().has(t.id) ? undefined : true;
+    return soll === undefined || (soll === null ? t.werte.nicht_ins_lv !== true : t.werte.nicht_ins_lv === true) ? [] : [{ id: t.id, wert: soll }]; });
+  const ersatz = () => new Map(flags().map((f) => [f.id, { ...sicht.tuer![f.id]!.werte, nicht_ins_lv: f.wert }]));
+  const q = () => ({ ...quelle(liste(), p.gattung), plan: () => tuerPlan(sicht.tuerliste![liste()]!, p.gattung, ersatz()) });
+  const davor = () => flags().map((f) => ({ objekt: 'tuer', art: 'aendern' as const, objektId: f.id, werte: { nicht_ins_lv: f.wert } }));
+  const plan = createMemo(() => (liste() ? q().plan() : []));
   // die Optionen (Felder der Liste) ändern sich sofort – Abbrechen nimmt sie zurück
   const start = verlauf().zurueck, schritte = () => Math.max(0, verlauf().zurueck - start);
   const abbrechen = () => { for (let i = schritte(); i > 0; i--) rueckgaengig(); p.zu(); };
   const ok = () => {
     if (!tueren().length) { hinweis(`In der Liste stehen noch keine ${n.eintraege}.`, { art: 'fehler' }); return; }
     p.zu();
-    if (ziel()) { lvAbgleichen(sicht.lv![ziel()]!, quelle(liste(), p.gattung)); return; }
+    if (ziel()) { lvAbgleichen(sicht.lv![ziel()]!, q(), undefined, davor()); return; }
     const lv = neuesLv(p.projekt, n.lv);
-    lvAbgleichen(lv, quelle(liste(), p.gattung), undefined, [{ objekt: 'lv', art: 'anlegen', objektId: lv.id, werte: lv.werte }]);
+    lvAbgleichen(lv, q(), undefined, [{ objekt: 'lv', art: 'anlegen', objektId: lv.id, werte: lv.werte }, ...davor()]);
     springeZu('lv', lv.id, { modul: 'ava', ansicht: 'lv' });
   };
   return (

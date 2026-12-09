@@ -598,6 +598,25 @@ export const ava: Beipackzettel = {
       { id: 'tabelle', art: 'berechnet', quelle: 'ava.kostenkontrolle', titel: 'Vergabeeinheiten' },
     ],
   }, {
+    // Nachverfolgung (Wunsch 09.12.2026): über alle verschickten LVs – ab Werk A3 quer. Zwei Ausdrucke: der letzte Stand je Bieter:in und alle Anrufe
+    id: 'ava.nachverfolgung', titel: 'Nachverfolgung – letzter Stand', objekt: 'angebot', verzeichnis: true, format: 'a3quer',
+    dateiname: 'Nachverfolgung {filter} {datum}', fuss: '{buero} · Nachverfolgung vom {datum}', rolle: 'ausschreibung',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Nachverfolgung – letzter Stand', unter: '{filter} · {anzahl}' },
+      { id: 'liste', art: 'verzeichnis', titel: 'Bieter:innen', spalten: ['lv.projekt', 'lv', 'bieter', 'bieter.ansprechpartner', 'bieter.telefon', 'angeschrieben', 'rueckmeldung', 'zusage_bis', 'absage_grund', 'nachfassen', 'eingang'],
+        waehlbar: ['lv.projekt', 'lv', 'lv.abgabe', 'bieter', 'bieter.ansprechpartner', 'bieter.telefon', 'bieter.mobil', 'bieter.email', 'angeschrieben', 'rueckmeldung', 'zusage_bis', 'absage_grund', 'nachfassen', 'eingang'] },
+    ],
+  }, {
+    id: 'ava.nachverfolgung_anrufe', titel: 'Nachverfolgung – alle Anrufe', objekt: 'telefonnotiz', verzeichnis: true, format: 'a3quer',
+    dateiname: 'Nachverfolgung Anrufe {filter} {datum}', fuss: '{buero} · Nachverfolgung (Anrufe) vom {datum}', rolle: 'ausschreibung',
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'titel', text: 'Nachverfolgung – alle Anrufe', unter: '{filter} · {anzahl}' },
+      { id: 'liste', art: 'verzeichnis', titel: 'Anrufe', spalten: ['projekt', 'angebot.lv', 'angebot', 'zeit', 'wer', 'text'],
+        waehlbar: ['projekt', 'angebot.lv', 'angebot', 'angebot.rueckmeldung', 'zeit', 'wer', 'text'] },
+    ],
+  }, {
     // Bieterliste wie bisher (Versand & Rücklauf): die Bieter:innen eines LV, Spalten frei wählbar – auch Telefon, E-Mail der Firma
     id: 'ava.bieterliste', titel: 'Bieterliste', objekt: 'angebot', verzeichnis: true, format: 'quer',
     dateiname: 'Bieterliste {filter} {datum}', fuss: '{buero} · Bieterliste vom {datum}', rolle: 'ausschreibung',

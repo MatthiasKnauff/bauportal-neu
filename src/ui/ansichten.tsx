@@ -137,6 +137,7 @@ import { AblageVerbindung, Angemeldet, AppBautagebuch, AppBauzeitenplan, Darstel
 import { LeereSeite } from './baukasten/leereseite';
 import { projektNummer, projektTitel } from '../kern/werttext';
 import { PartnerportalStand } from './freigaben';
+import { FensterKnopf } from './baukasten/kartenrahmen';
 
 const rolle = (id: unknown) => sicht.rolle?.[String(id ?? '')]?.werte;
 
@@ -621,7 +622,8 @@ export function KarteImFensterZeigen() {
       // die Knöpfe unten (Bedienregel: kein ×), Abbrechen links vom Hauptknopf
       const [frage, setFrage] = createSignal(false);
       const abbrechen = () => (schritte() > 0 ? setFrage(true) : zu());
-      return <Schwebefenster titel={titel()} ohneKreuz schluessel={`karte.${k.objekt}`} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={k.okAbbrechen ? abbrechen : zu}
+      // ⧉ ins freie Fenster (Wunsch 09.12.2026, z. B. Fenster- und Türbauer): dieselbe Karte im eigenen Browserfenster rechts daneben, das Pop-up geht zu
+      return <Schwebefenster titel={titel()} ohneKreuz schluessel={`karte.${k.objekt}`} kopfZusatz={<FensterKnopf onClick={() => { inEigenemFenster(m, id()); zu(); }} />} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={k.okAbbrechen ? abbrechen : zu}
         blaettern={blaettern() ? { schritt: (s) => blaettern()!.onSchritt(s), vor: stelle().i > 0, nach: stelle().i < stelle().ids.length - 1 } : undefined}
         fuss={<Show when={!frage()} fallback={<VerwerfenFrage onWeiter={() => setFrage(false)} onVerwerfen={verwerfen} />}><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
           <button type="button" class="knopf" title="Änderungen an diesem Eintrag zurücknehmen" disabled={verlauf().zurueck <= seit()} onClick={zurueck}>Rückgängig</button>
@@ -643,12 +645,12 @@ export function KarteImFensterZeigen() {
 /** Fenster- bzw. Türliste: dieselbe Tabelle über den Listen des Projekts, nur die Einträge der Gattung (Entscheidung 07.12.2026). */
 const tuerAnsicht = (g: Gattung): Anpassung => ({ kopf: () => <AvaProjektKopf />, menueMitte: undefined, neuTitel: g === 'fenster' ? 'Fenster' : 'Tür', neuSofort: true,   // ohne Vordialog (Wunsch 08.12.2026): die Zeile entsteht, rechts steht gleich der Fenster- bzw. Türbauer
  
-  knoepfe: (z) => tuerKnoepfe(String(z.projekt), g), oben: (z) => <TuerlisteOben projekt={String(z.projekt)} gattung={g} />,
+  knoepfe: (z, auswahl) => tuerKnoepfe(String(z.projekt), g, auswahl), oben: (z) => <TuerlisteOben projekt={String(z.projekt)} gattung={g} />,
   fest: (): Record<string, string> => { const l = projektId() ? gewaehlteListe(projektId()!) : undefined; return l ? { liste: l } : {}; },
   nur: (w) => gattungVon(w) === g,
   neuVorgabe: (vorhandene, schon, nach) => neueZeileVorgabe(vorhandene, g, nach), vorNeu: () => ersteListe(projektId()),
   zelle: (f, z) => (f.name === 'ausstattung' ? <span class="marken">{String(z.werte.ausstattung ?? '').split(',').filter(Boolean).map((w) => <span class="marke">{AUSSTATTUNG.find((o) => o.wert === w)?.titel ?? w}</span>)}</span> : undefined),
-  tabelle: { saetze: g === 'fenster' ? FENSTER_SAETZE : TUER_SAETZE, excel: true, gruppenKopf: true, zeilenNummern: true, festeSpalten: ['nr', 'geschoss', 'raum'],
+  tabelle: { saetze: g === 'fenster' ? FENSTER_SAETZE : TUER_SAETZE, excel: true, gruppenKopf: true, zeilenNummern: true, festeSpalten: ['nr', 'geschoss', 'raum'], filterOben: true,
     hinweis: 'Wie in Excel: klicken/ziehen markiert (Umschalt erweitert, Zeilennummer markiert ganze Zeilen), Tippen oder Doppelklick schreibt, Entf löscht, Strg+C / Strg+X / Strg+V kopiert und fügt ein – auch aus Excel –, Strg+D füllt nach unten, Strg+R nach rechts, das Kästchen unten rechts an der Markierung zieht eine Reihe (Nummern zählen hoch), Strg+Z macht rückgängig. Rechtsklick: Menü wie in Excel. Spalten wählen: Rechtsklick auf den Tabellenkopf; Klick auf eine Gruppe über den Spalten klappt sie zu.' },
   detailsHinweis: 'Zeile anklicken – hier stehen dann alle ihre Felder. Mehrere Zeilen markieren: Änderungen gelten für alle.' });
 const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {

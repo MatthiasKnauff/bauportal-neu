@@ -334,7 +334,7 @@ export function ObjektAnsicht(p: {
         abfolge={(() => { const f = a.abfolge?.(mitteP, app?.aktiv() ?? ''); return f ? { schritte: f.schritte, aktiv: f.stand, hier: f.hier, onWahl: app?.onReiter } : undefined; })()}
         knoepfe={[
           ...(darf(m.name, 'schreiben') && !a.ohneNeu ? [{ titel: a.neuTitel ?? m.titel, zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => (a.mitte && mitteNeu ? mitteNeu() : neuStart()) }] : []),
-          ...(a.knoepfe?.(fest()) ?? []),
+          ...(a.knoepfe?.(fest(), auswahl) ?? []),
           ...(a.mitte ? mitteKnoepfe() : []),
           ...(a.kachel && !a.mitte && !handy() ? [{ titel: 'Karten', zeichen: 'kacheln', gruppe: 'Ansicht', an: kacheln(), tun: () => { if (!kacheln()) formWechseln(); } },
             { titel: 'Tabelle', zeichen: 'tabelle', gruppe: 'Ansicht', an: !kacheln(), tun: () => { if (kacheln()) formWechseln(); } }] : []),
@@ -349,10 +349,10 @@ export function ObjektAnsicht(p: {
         baumTitel={typeof a.linksTitel === 'function' ? a.linksTitel(mitteP) : a.linksTitel ?? 'Gliederung'}
         baumZuerst={a.linksZuerst}
         // links über der Gliederung immer die Filterkästen: Filter links, aus dem Suchfeld und aus den Spaltenköpfen – verknüpfbar
-        baum={a.links ? a.links(mitteP) : lfs.length ? <><div class="filter-dazu"><Filtersuche text={dazuText()} onText={setDazuText} arten={arten()} ids={() => lebend().map((z) => z.id)} onNehmen={nimm} onEnthaelt={(art, t) => setBed(enthaeltDazu(bed(), art, t))} onWeiter={() => undefined} platzhalter={`Filter hinzufügen: ${arten().filter((x) => x.vorschlagen !== false).slice(0, 3).map((x) => x.titel).join(', ')} …`} name="Filter hinzufügen" /></div><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /><Show when={baumFelder.length}><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} knotenMenue={knotenMenue} /></Show><Seitenliste art="filter" name="Filter" abschnitte={linksAbschnitte()} aktiv={linksAn} nicht={linksNicht} onWahl={linksWahl} /></>
-          : baumFelder.length ? <><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} knotenMenue={knotenMenue}
+        baum={a.links ? a.links(mitteP) : lfs.length ? <><div class="filter-dazu"><Filtersuche text={dazuText()} onText={setDazuText} arten={arten()} ids={() => lebend().map((z) => z.id)} onNehmen={nimm} onEnthaelt={(art, t) => setBed(enthaeltDazu(bed(), art, t))} onWeiter={() => undefined} platzhalter={`Filter hinzufügen: ${arten().filter((x) => x.vorschlagen !== false).slice(0, 3).map((x) => x.titel).join(', ')} …`} name="Filter hinzufügen" /></div><Show when={!a.tabelle?.filterOben}><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /></Show><Show when={baumFelder.length}><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} knotenMenue={knotenMenue} /></Show><Seitenliste art="filter" name="Filter" abschnitte={linksAbschnitte()} aktiv={linksAn} nicht={linksNicht} onWahl={linksWahl} /></>
+          : baumFelder.length ? <><Show when={!a.tabelle?.filterOben}><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /></Show><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} knotenMenue={knotenMenue}
             ablegen={baumZiehen ? { darf: (id) => !!id && gezogen.length > 0, fallen: (id) => inAstLegen(id) } : undefined} /></>
-          : bed().gruppen.length ? <Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /> : undefined}
+          : bed().gruppen.length && !a.tabelle?.filterOben ? <Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /> : undefined}
         inhalt={a.mitte ? a.mitte(mitteP) : a.leer && !lebend().length ? a.leer(fest(), () => neuStart()) : alsKarten() ?
           <div class="kachel-flaeche">
             {/* wie im bisherigen Bauportal: über den Karten die Zahl und die Sortierung */}
@@ -367,8 +367,9 @@ export function ObjektAnsicht(p: {
           <div class="tabelle-mit-reitern">
           <Show when={a.tabelle?.saetze?.length}>
             <div class="spaltensaetze" role="tablist" aria-label="Ansichten der Tabelle">
-              <For each={a.tabelle!.saetze}>{(st) => <button type="button" role="tab" aria-selected={spSatz()?.id === st.id} classList={{ aktiv: spSatz()?.id === st.id }} onClick={() => satzWaehlen(st.id)}>
+              <For each={a.tabelle!.saetze}>{(st) => <button type="button" role="tab" title={st.titel} aria-selected={spSatz()?.id === st.id} classList={{ aktiv: spSatz()?.id === st.id }} onClick={() => satzWaehlen(st.id)}>
                 {st.titel}<Show when={st !== a.tabelle!.saetze!.at(-1)}> <small>{st.spalten.length}</small></Show></button>}</For>
+              <Show when={a.tabelle?.filterOben}><Filterkaesten einzeilig bedingung={bed()} arten={arten()} onAendern={setBed} /></Show>
             </div>
           </Show>
           <Show when={spSatz()?.id ?? '-'} keyed>{(_satz) =>
@@ -380,7 +381,8 @@ export function ObjektAnsicht(p: {
             onLoeschen={darfLoeschen() ? (z) => loesche(m, z) : undefined}
             auswahl={auswahl} auswahlMenue={auswahl ? (e) => auswahlMenue(auswahl, auswahlBefehle(), e) : undefined}
             zeilenMenue={zeilenMenue} />}</Show>
-          <Show when={a.tabelle?.hinweis}><p class="tabelle-hinweis still-text klein-text">{a.tabelle!.hinweis}</p></Show>
+          {/* Bedienhinweis zugeklappt (Wunsch 09.12.2026): nur eine Zeile, der Text klappt beim Anklicken auf */}
+          <Show when={a.tabelle?.hinweis}><details class="tabelle-hinweis still-text klein-text"><summary>{a.tabelle?.excel ? 'Funktionen wie in Excel' : 'Bedienung'}</summary>{a.tabelle!.hinweis}</details></Show>
           </div>
         }
         detailsTitel={(karte() && objektname(m, karte()!.werte)) || m.titel}
