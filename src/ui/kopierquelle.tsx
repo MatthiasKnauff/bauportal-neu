@@ -1,7 +1,7 @@
 // Kopierquelle (wie im bisherigen Bauportal, Reiter „Kataloge“): rechts neben dem LV ein anderes LV (dieses oder ein anderes Projekt), ein
 // Katalog als Baum (katalogbaum.tsx) oder der Katalog-Korb – nur lesen. Zeilen anhaken (ein Titel bringt alles darunter mit) und „← Übernehmen“: sie kommen unter die
 // markierte Zeile des LV (ohne Markierung ans Ende der Ebene, in der zuletzt gearbeitet wurde). Mengen und Preise wahlweise.
-import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createRoot, createSignal, on, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { lvZeilen } from '../module/ava/lvbaum';
 import { ablageAus, ablageAusKatalog, angebotsPreis, type Ablage, type Herkunft } from '../module/ava/kopierquelle';
@@ -17,7 +17,7 @@ import { PREISART, eigenerUnsicher, erfahrungspreise, preisNachWahl, type Erfahr
 import { heuteIso } from '../kern/datum';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { Griff } from './baukasten/rahmen';
-import { merken as speichern, holen } from './unterbau/speicher';
+import { merken as speichern, holen, ablageHolen, ablageMerken } from './unterbau/speicher';
 import { Dialog } from './baukasten/dialog';
 import { KatalogBaum, katalogAnzahl, katalogeLaden, katalogNamen, type Katalogzeile } from './katalogbaum';
 import { ausKorb, korb, korbLeeren, korbWerte } from './korb';
@@ -62,6 +62,10 @@ const orcaLesen = async (d: File): Promise<string | null> => {
   finally { setOrcaLiest(false); }
 };
 const orcaAendern = (id: string, w: Partial<OrcaDatei>) => setOrcas(orcas().map((x) => (x.id === id ? { ...x, ...w } : x)));
+// eingelesene ORCA-Dateien überdauern das Neuladen – im Gerät, bis man sie aus den Quellen nimmt (Wunsch 09.12.2026)
+let orcaGeladen = false;
+void ablageHolen<OrcaDatei[]>(ORCA, []).then((l) => { const jetzt = orcas(); orcaGeladen = true; setOrcas([...(Array.isArray(l) ? l : []).filter((x) => !jetzt.some((y) => y.id === x.id)), ...jetzt]); });
+createRoot(() => createEffect(on(orcas, (l) => { if (orcaGeladen) void ablageMerken(ORCA, l); }, { defer: true })));
 
 // Frage nach dem Übernehmen aus dem Korb – außerhalb der Kopierquelle gemerkt: das Einfügen zeichnet die rechte Seite neu
 const [korbFrage, setKorbFrage] = createSignal<string[] | null>(null);

@@ -23,6 +23,8 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
   /** Rechtsklick auf einen Eintrag (oder auf den Knopf: der gewählte) – z. B. ein Kontextmenü mit Befehlen zu diesem Eintrag */
   kontext?: (e: MouseEvent, wert: string) => void;
   weitere?: { titel: string; optionen: Option[] };
+  /** Suchfeld immer (sonst erst ab 9 Einträgen) – z. B. die Projekte */
+  suchen?: boolean;
   /** Stellschraube „haken“: vor jedem Eintrag ein Häkchen, das die Liste offen lässt (z. B. mehrere LVs zusammen verschicken) – ein Klick auf den Text wählt wie immer */
   haken?: { an: (w: string) => boolean; onHaken: (w: string, an: boolean) => void; titel: string };
   /** Stellschraube „entfernen“: ✕ an den Einträgen, die es erlauben (z. B. eine gelesene ORCA-Datei wieder aus den Quellen nehmen, 09.12.2026) */
@@ -45,7 +47,7 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
   const alle = () => [...p.optionen, ...(p.weitere?.optionen ?? [])];
   const neuText = () => { const t = suche().trim(); return p.neu && t && !alle().some((o) => o.titel.toLowerCase() === t.toLowerCase()) ? t : ''; };
   const aktuell = () => alle().find((o) => o.wert === p.wert)?.titel ?? '';
-  const mitSuche = () => p.optionen.length > 8 || !!p.neu || !!p.weitere;
+  const mitSuche = () => !!p.suchen || p.optionen.length > 8 || !!p.neu || !!p.weitere;
   const draussen = (e: MouseEvent) => { if (!wurzel.contains(e.target as Node) && !fenster?.contains(e.target as Node)) zu(); };
   // Rollt etwas außerhalb der Liste (Fenster, Seite), wandert sie mit ihrem Knopf mit; ist der Knopf nicht mehr zu sehen, schließt sie
   const gerollt = (e: Event) => {

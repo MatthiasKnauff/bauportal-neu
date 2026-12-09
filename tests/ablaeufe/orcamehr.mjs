@@ -45,5 +45,13 @@ const opt2 = await a.getByRole('option').allInnerTexts();
 ok(!opt2.some((t) => /Eins\.ava/.test(t)) && opt2.some((t) => /Zwei\.ava/.test(t)), '✕: Eins.ava heraus, Zwei.ava bleibt – ' + opt2.join(' | '));
 await a.keyboard.press('Escape');
 ok(!/Eins\.ava/.test(await quelleKnopf.innerText()), 'die herausgenommene ist nicht mehr die Quelle: ' + (await quelleKnopf.innerText()).replace(/\s+/g, ' '));
+// Neuladen (Wunsch 09.12.2026): die eingelesenen Dateien bleiben im Gerät, bis man sie herausnimmt
+await a.reload(); await a.waitForTimeout(1500);
+{ const r = a.locator('.lvt-lv:not(.offen)', { hasText: 'Maler aus GAEB' }); if (await r.count()) await r.first().click(); await a.waitForTimeout(400); }
+await a.locator('.lvt-zeile', { hasText: 'Wände streichen' }).first().click(); await a.waitForTimeout(200);
+if (!(await kq.count())) await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Kataloge' }).click();
+await kq.waitFor(); await quelleKnopf.click();
+const opt3 = await a.getByRole('option').allInnerTexts(); await a.keyboard.press('Escape');
+ok(opt3.some((t) => /ORCA: Zwei\.ava/.test(t)) && !opt3.some((t) => /Eins\.ava/.test(t)), 'nach dem Neuladen: Zwei.ava noch da, Eins.ava weiter heraus – ' + opt3.join(' | '));
 ok(!fehler.length, `ohne JS-Fehler ${fehler.join(' | ')}`);
 await br.close();

@@ -1,33 +1,12 @@
 // Handy-Anmeldung (server/handy.ts): am PC der QR-Code nach dem Kennwort bzw. zum Einrichten, am Handy die Seite, die der QR-Code
 // öffnet (Face ID oder Fingerabdruck), dazu die eigenen Geräte unter „Mein Konto“ und die Geräte einer Person in der Verwaltung.
-import { For, Show, createResource, createSignal, onCleanup, type JSX } from 'solid-js';
+import { For, Show, createResource, createSignal, type JSX } from 'solid-js';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { Dialog } from './baukasten/dialog';
 import { ruf, rufOhneUhr } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 
-export interface HandyVorgang { vorgang: string; qr: string; adresse: string }
-
-/** Am PC: QR-Code zeigen und warten, bis das Handy bestätigt (bzw. eingerichtet) hat. */
-export function QrWarten(p: { v: HandyVorgang; pfad: string; text: JSX.Element; onFertig: () => void }): JSX.Element {
-  const [fehler, setFehler] = createSignal('');
-  let aus = false;
-  const sehen = async () => {
-    if (aus) return;
-    try { const r = await rufOhneUhr<{ fertig: boolean }>(`${p.pfad}/${p.v.vorgang}`); if (r.fertig) { aus = true; p.onFertig(); } }
-    catch (e) { aus = true; setFehler((e as Error).message); }
-  };
-  const uhr = setInterval(() => void sehen(), 1500);
-  onCleanup(() => { aus = true; clearInterval(uhr); });
-  return (
-    <div class="handy-qr">
-      {/* das SVG kommt vom eigenen Server (qrcode), nicht aus Eingaben */}
-      <div class="handy-qr-bild" innerHTML={p.v.qr} role="img" aria-label="QR-Code für das Handy" />
-      <div>{p.text}<Show when={fehler()}><p class="feld-fehler" role="alert">{fehler()}</p></Show>
-        <p class="still-text klein-text">Der Code gilt 5 Minuten.</p></div>
-    </div>
-  );
-}
+import { QrWarten, type HandyVorgang } from './baukasten/qrwarten';
 
 /** Nach dem Kennwort außerhalb des Büronetzes. */
 export function AnmeldungAmHandy(p: { v: HandyVorgang; onZurueck: () => void }): JSX.Element {

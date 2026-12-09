@@ -3,6 +3,7 @@
 // Warte-Hinweis (rufOhneUhr): was gerade geschieht, zeigt der Stand oben („Wird gespeichert …“, „Ohne Verbindung“).
 // Was andere ändern, kommt über den Live-Strom und wird in derselben Reihenfolge angewendet wie auf dem Server.
 import { batch, createEffect, createRoot, createSignal, untrack } from 'solid-js';
+import { ABLAGE_DB } from './speicher';
 import { createStore, produce, reconcile } from 'solid-js/store';
 import { anwenden, gegenbefehl, type Befehl, type Protokolliert, type Vorlage, type Zeile } from '../../kern/befehl';
 import { gesperrt, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
@@ -364,6 +365,7 @@ export async function geraetLeeren(): Promise<void> {
   strom?.close();
   idb?.close();
   await new Promise<void>((ok) => { const r = indexedDB.deleteDatabase('bauportal'); r.onsuccess = r.onerror = r.onblocked = () => ok(); });
+  await new Promise<void>((ok) => { const r = indexedDB.deleteDatabase(ABLAGE_DB); r.onsuccess = r.onerror = r.onblocked = () => ok(); });   // eingelesene Dateien (ORCA)
 }
 
 /** Name eines Eintrags, wie er überall dasteht – Anzeigefeld, sonst Ersatzname (kern/druck benennen). */

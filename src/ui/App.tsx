@@ -27,7 +27,8 @@ import { MERKER, Netzfehler, Serverfehler, appErlaubt, darf, darfBereich, ich, i
 import { abgelaufen, geraetLeeren, lage, letzteSchritte, rueckgaengig, rueckgaengigBis, sicht, starte, verlauf, wartendAnzahl, wiederholen } from './unterbau/abgleich';
 import { MeldenFenster, meineFragen } from './melden';
 import { LiveHelfen, LiveTeilen, liveOffen, teiltGerade } from './live';
-import { AnmeldungAmHandy, HandyBestaetigen, HandyEinrichten, PdfEditorVerbinden, type HandyVorgang } from './handy';
+import { AnmeldungAmHandy, HandyBestaetigen, HandyEinrichten, PdfEditorVerbinden } from './handy';
+import type { HandyVorgang } from './baukasten/qrwarten';
 import { HandyUnterschreiben } from './baukasten/unterschrift';
 import { WasIstNeu, neuFuerMich } from './wasistneu';
 import { NEUIGKEITEN } from '../kern/neuigkeiten';

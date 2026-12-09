@@ -7,7 +7,7 @@ import { Show, createEffect, createResource, createSignal, onMount } from 'solid
 import { Dialog } from './dialog';
 import { FeldEingabe } from './feld';
 import { ich, ruf, rufOhneUhr } from '../unterbau/api';
-import { QrWarten, type HandyVorgang } from '../handy';
+import { QrWarten, type HandyVorgang } from './qrwarten';
 import { hinweis, fehlerMelden } from '../unterbau/meldungen';
 
 export const pngSenden = async (pfad: string, png: Blob): Promise<{ id?: string }> => {

@@ -3311,3 +3311,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .pille.lvt-firma { background: #ece6fb; color: #5b3fb0; }
 
 .skizzenebene.an.auswahl { cursor: move; }  /* Auswählen: greifen und ziehen verschiebt (09.12.2026) */
+
+/* Neues LV als Kopie (Wunsch 09.12.2026): links das Projekt mit Suche, LV und „Mengen übernehmen“ rechts */
+.neues-lv-kopie .neues-lv-rechts { flex: 1; }

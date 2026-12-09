@@ -90,8 +90,9 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
         <Show when={weg() === 'kosten' && kv.length}><kw.Wahl /></Show>
         <Show when={weg() === 'aufteilen'}><ModellAufteilen a={auf} projekt={p.projekt} /></Show>
         <Show when={weg() === 'kopie'}>
-          <div class="reihe">
-            <Auswahlliste titel="Projekt" wert={quellProjekt()} optionen={projekte().map((x) => ({ wert: x.id, titel: projektTitel(x.werte, ' · ') }))} onWert={(w) => { setQuellProjekt(w); setQuelle(lvs()[0]?.id ?? ''); }} />
+          <div class="reihe neues-lv-kopie">
+            <Auswahlliste titel="Projekt" suchen platzhalter="Projekt suchen …" wert={quellProjekt()} optionen={projekte().map((x) => ({ wert: x.id, titel: projektTitel(x.werte, ' · ') }))} onWert={(w) => { setQuellProjekt(w); setQuelle(lvs()[0]?.id ?? ''); }} />
+            <span class="neues-lv-rechts" />
             <Auswahlliste titel="LV" wert={quelle()} optionen={lvs().map((l) => ({ wert: l.id, titel: lvTitel(l) }))} onWert={setQuelle} />
             <label class="druck-haken"><input type="checkbox" checked={mengen()} onChange={(e) => setMengen(e.currentTarget.checked)} /> Mengen übernehmen</label>
           </div>
