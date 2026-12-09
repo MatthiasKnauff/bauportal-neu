@@ -1,6 +1,6 @@
 // Baustein „Feld“: ein Eingabefeld, erzeugt aus der Feldbeschreibung im Datenmodell.
 import { Schlagworte, vorkommen } from './schlagworte';
-import { For, Match, Show, Switch, createMemo, createSignal, createUniqueId, type JSX } from 'solid-js';
+import { For, Match, Show, Switch, createEffect, createMemo, createSignal, createUniqueId, type JSX } from 'solid-js';
 import type { Feld, Wert, Werte } from '../../kern/modell';
 import { HERKUNFT } from '../../kern/befehl';
 import { feldtext } from '../../kern/druck';
@@ -50,6 +50,35 @@ function EigeneAuswahl(p: { id: string; feld: Feld; wert: string; objekt?: strin
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); uebernehmen(e.currentTarget.value); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEingabe(false); } }}
         onBlur={(e) => uebernehmen(e.currentTarget.value)} />
     </Show>
+  );
+}
+
+// Textvorlagen als Karten (Wunsch 09.12.2026, alle Auswahlfelder mit eigenen Werten und langen Texten): der ganze Text statt einer
+// abgeschnittenen Zeile; oben der Standard der Ebene darüber („vom Büro“), jederzeit wieder wählbar; zuletzt der eigene Text als Feld.
+// Ein Klick wählt – nie muss erst etwas anderes eingetragen werden, um den gewünschten Wert zu bekommen.
+export const istTextvorlage = (f: Feld) => f.art === 'auswahl' && !!f.eigeneWerte && !!f.textvorlage;
+function TextKarten(p: { id: string; feld: Feld; wert: string; erbe?: { wert: Wert; von?: string }; gesperrt?: boolean; onWert: (w: Wert) => void }) {
+  const fest = () => p.feld.optionen!.filter((o) => o.wert !== '');
+  const eigenGewaehlt = () => !!p.wert && !fest().some((o) => o.wert === p.wert);
+  // der eigene Text bleibt stehen, auch wenn man zwischendurch eine Vorlage wählt – ein Klick holt ihn zurück
+  const [eigen, setEigen] = createSignal(eigenGewaehlt() ? p.wert : '');
+  createEffect(() => { if (eigenGewaehlt()) setEigen(p.wert); });
+  const [schreibt, setSchreibt] = createSignal(false);
+  const karte = (an: boolean, titel: JSX.Element, tun: () => void) => (
+    <button type="button" role="radio" class="textkarte" aria-checked={an} classList={{ aktiv: an }} disabled={p.gesperrt && !an} onClick={() => { if (!p.gesperrt) tun(); }}>{titel}</button>);
+  return (
+    <div class="textkarten" role="radiogroup" id={p.id} aria-label={p.feld.titel}>
+      <Show when={p.erbe?.von}>{karte(!p.wert, <span><b>Standard {p.erbe!.von}</b><small>{String(p.erbe!.wert ?? '') || '– nichts –'}</small></span>, () => p.onWert(null))}</Show>
+      <For each={fest()}>{(o) => karte(p.wert === o.wert, <span>{o.titel}</span>, () => p.onWert(o.wert))}</For>
+      <div class="textkarte eigen" classList={{ aktiv: eigenGewaehlt() || schreibt() }}>
+        <button type="button" role="radio" class="textkarte-kopf" aria-checked={eigenGewaehlt()} disabled={p.gesperrt} onClick={() => { if (eigen().trim()) p.onWert(eigen().trim()); else setSchreibt(true); }}><b>Eigener Text</b>
+          <small>{eigen() && !eigenGewaehlt() ? ' – gemerkt, ein Klick nimmt ihn wieder' : ''}</small></button>
+        <Show when={eigenGewaehlt() || schreibt() || eigen()}>
+          <textarea rows={2} value={eigen()} readOnly={p.gesperrt} aria-label={`${p.feld.titel}: eigener Text`} placeholder="eigenen Text schreiben …" ref={(el) => { if (schreibt()) queueMicrotask(() => el.focus()); }}
+            onInput={(e) => setEigen(e.currentTarget.value)} onChange={(e) => { setSchreibt(false); const t = e.currentTarget.value.replace(/\s+/g, ' ').trim(); if (t && t !== p.wert) p.onWert(t); }} />
+        </Show>
+      </div>
+    </div>
   );
 }
 
@@ -181,6 +210,9 @@ export function FeldEingabe(p: {
               </button>
             )}</For>
           </div>
+        </Match>
+        <Match when={istTextvorlage(p.feld)}>
+          <TextKarten id={id} feld={p.feld} wert={eigen() ? String(p.wert) : ''} erbe={p.erbe} gesperrt={p.gesperrt} onWert={p.onWert} />
         </Match>
         <Match when={p.feld.art === 'auswahl' && p.feld.eigeneWerte}>
           <EigeneAuswahl id={id} feld={p.feld} wert={text()} blass={geerbt()} objekt={p.objekt} gesperrt={p.gesperrt} onWert={p.onWert} />

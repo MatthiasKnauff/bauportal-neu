@@ -79,7 +79,7 @@ export const lv: ObjektModell = {
     { name: 'online_bedarf', titel: 'Bedarfspositionen ausfüllen', art: 'auswahl', optionen: ONLINE_BEDARF, erbt: true, kartenBreite: 3, gruppe: 'Ausschreibung' },
     { name: 'online_zusatz', titel: 'Bieter:innen dürfen zusätzliche Positionen anbieten', art: 'ja_nein', erbt: true, kartenBreite: 6, gruppe: 'Ausschreibung' },
     // Angebotsaufforderung: Deckblatt des LV
-    { name: 'aufforderung', titel: 'Text der Angebotsaufforderung', art: 'auswahl', optionen: AUFFORDERUNGEN, eigeneWerte: true, erbt: true, gruppe: 'Angebotsaufforderung' },
+    { name: 'aufforderung', titel: 'Text der Angebotsaufforderung', art: 'auswahl', optionen: AUFFORDERUNGEN, eigeneWerte: true, textvorlage: true, erbt: true, gruppe: 'Angebotsaufforderung' },
     { name: 'austauschformat', titel: 'Austauschformat', art: 'auswahl', optionen: AUSTAUSCHFORMATE, eigeneWerte: true, erbt: true, gruppe: 'Angebotsaufforderung' },
     { name: 'vereinbarungen', titel: 'Sonstige Vereinbarungen', art: 'mehrfach', optionen: VEREINBARUNGEN, erbt: true, gruppe: 'Angebotsaufforderung' },
     { name: 'vereinbarungen_weitere', titel: 'Weitere Vereinbarungen (je Zeile eine)', art: 'langtext', erbt: true, gruppe: 'Angebotsaufforderung' },
@@ -94,10 +94,10 @@ export const lv: ObjektModell = {
     { name: 'strafe_prozent', titel: 'Vertragsstrafe in % je Tag', art: 'zahl', erbt: true, kartenBreite: 2, gruppe: 'Vertragsbedingungen' },
     { name: 'strafe_tagart', titel: 'je', art: 'auswahl', optionen: TAGARTEN, erbt: true, kartenBreite: 2, gruppe: 'Vertragsbedingungen' },
     { name: 'strafe_max', titel: 'höchstens in %', art: 'zahl', erbt: true, kartenBreite: 2, gruppe: 'Vertragsbedingungen' },
-    { name: 'vb_rechnungsstellung', titel: 'Rechnungsstellung', art: 'auswahl', optionen: RECHNUNGSSTELLUNG, eigeneWerte: true, erbt: true, gruppe: 'Vertragsbedingungen' },
-    { name: 'vb_zahlungsfrist', titel: 'Zahlungsfrist', art: 'auswahl', optionen: ZAHLUNGSFRISTEN, eigeneWerte: true, erbt: true, gruppe: 'Vertragsbedingungen' },
-    { name: 'vb_nachweise', titel: 'Nachweise', art: 'auswahl', optionen: NACHWEISE, eigeneWerte: true, erbt: true, gruppe: 'Vertragsbedingungen' },
-    { name: 'vb_nachunternehmer', titel: 'Nachunternehmer', art: 'auswahl', optionen: NACHUNTERNEHMER, eigeneWerte: true, erbt: true, gruppe: 'Vertragsbedingungen' },
+    { name: 'vb_rechnungsstellung', titel: 'Rechnungsstellung', art: 'auswahl', optionen: RECHNUNGSSTELLUNG, eigeneWerte: true, textvorlage: true, erbt: true, gruppe: 'Vertragsbedingungen' },
+    { name: 'vb_zahlungsfrist', titel: 'Zahlungsfrist', art: 'auswahl', optionen: ZAHLUNGSFRISTEN, eigeneWerte: true, textvorlage: true, erbt: true, gruppe: 'Vertragsbedingungen' },
+    { name: 'vb_nachweise', titel: 'Nachweise', art: 'auswahl', optionen: NACHWEISE, eigeneWerte: true, textvorlage: true, erbt: true, gruppe: 'Vertragsbedingungen' },
+    { name: 'vb_nachunternehmer', titel: 'Nachunternehmer', art: 'auswahl', optionen: NACHUNTERNEHMER, eigeneWerte: true, textvorlage: true, erbt: true, gruppe: 'Vertragsbedingungen' },
     { name: 'vb_energie', titel: 'Energie- / Medienkosten', art: 'auswahl', optionen: ENERGIE, eigeneWerte: true, erbt: true, gruppe: 'Vertragsbedingungen' },
     // Nachträge (wie bisher je Projekt umschaltbar): einfach (Stand und Betrag) oder mit Prüfablauf (Akte, drei Beträge, Fristen,
     // Nachtragsempfehlung) – leer überall: ab der Auftragssumme, die das Büro für den Prüfablauf festlegt (module/ava/nachtragsablauf.ts)

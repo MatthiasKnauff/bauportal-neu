@@ -3314,3 +3314,13 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 
 /* Neues LV als Kopie (Wunsch 09.12.2026): links das Projekt mit Suche, LV und „Mengen übernehmen“ rechts */
 .neues-lv-kopie .neues-lv-rechts { flex: 1; }
+
+/* Textvorlagen als Karten (09.12.2026): der ganze Text, oben der Standard, zuletzt der eigene Text */
+.textkarten { display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
+.textkarte { display: block; width: 100%; text-align: left; border: calc(1 * var(--px)) solid var(--linie); background: var(--flaeche); border-radius: calc(8 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); font: inherit; color: inherit; cursor: pointer; }
+.textkarte b, .textkarte small { display: block; } .textkarte small { color: var(--text-still); margin-top: calc(2 * var(--px)); white-space: pre-line; }
+.textkarte.aktiv { border: calc(2 * var(--px)) solid var(--akzent); background: var(--akzent-hell); }
+.textkarte.eigen { display: flex; flex-direction: column; gap: calc(6 * var(--px)); cursor: default; }
+.textkarte-kopf { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.textkarte.eigen textarea { width: 100%; box-sizing: border-box; }
+.raster .feld:has(.textkarten) { grid-column: 1 / -1; }

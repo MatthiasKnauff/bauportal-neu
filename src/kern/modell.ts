@@ -25,6 +25,7 @@ export interface Feld {
   eigeneWerte?: boolean;   // bei art = auswahl: außer den Optionen auch eigene Werte (z. B. eigene Kontaktarten) – sie erscheinen danach in der Auswahl
   /** bei eigeneWerte: wie der Punkt für einen eigenen Wert heißt und was im Eingabefeld als Beispiel steht (ab Werk „eigene <Titel> …“) */
   eigenerWert?: { titel: string; beispiel: string };
+  textvorlage?: boolean;   // bei auswahl + eigeneWerte: die Optionen sind ganze Texte – Karten mit „Standard“, Vorlagen und „Eigener Text“ statt Liste
   vorschlagen?: boolean;   // bei Text: beim Tippen schlägt das Feld vor, was an anderen Einträgen schon steht (bei Listen „a, b“ je Teil)
   gruppe?: string;         // Abschnitt in der Detailkarte
   inListe?: boolean;       // Spalte in der Tabelle (ab Werk gezeigt)
