@@ -82,7 +82,7 @@ export function MailVersand() {
         <fieldset>
           <legend>Microsoft 365 für das Büro</legend>
           <p class="still-text klein-text">Einmal die App des Büros in Entra ID eintragen (Mandant, Anwendungs-ID oben, Geheimnis hier) – Weiterleitungsadresse der App: {location.origin}/api/postfach/m365/zurueck,
-            Berechtigungen Mail.Send, User.Read, offline_access. {postfachLage()?.appGeheimnis ? 'Ein Geheimnis ist gespeichert.' : 'Noch kein Geheimnis gespeichert.'}</p>
+            delegierte Berechtigungen (Microsoft Graph) Mail.Send, Mail.Read (Posteingang), User.Read, offline_access – danach „Administratorzustimmung erteilen“. {postfachLage()?.appGeheimnis ? 'Ein Geheimnis ist gespeichert.' : 'Noch kein Geheimnis gespeichert.'}</p>
           <div class="reihe"><button class="knopf" onClick={() => setGeheimnis(true)}>Geheimnis der App eintragen …</button>
             <button class="knopf still" onClick={() => springeZu('nachricht', '', { modul: 'verwaltung', ansicht: 'postausgang' })}>Postausgang</button></div>
           <Show when={geheimnis()}>

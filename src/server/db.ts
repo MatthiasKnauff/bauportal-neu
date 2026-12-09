@@ -349,6 +349,12 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
         alter table o_recht alter column rolle drop default, alter column rolle drop not null;
         alter table o_recht alter column rolle type uuid using (${rolleFall('rolle', 'null')})::uuid;
       end if; end $u$`);
+    // Umstellung 09.12.2026: Rechnungen bekommen ihre laufende Nummer im Auftrag (Feld lfd) – einmal in der Reihenfolge, in der sie angelegt
+    // wurden (Protokoll); vorher hing die Reihenfolge am Rechnungsdatum, und eine neue Rechnung mit Datum rutschte vor geprüfte
+    await c.query(`update o_rechnung r set lfd = x.n::text from (select o.id, row_number() over (partition by o.lv order by
+        (select min(b.zeit) from kern_befehl b where b.objekt = 'rechnung' and b.art = 'anlegen' and b.objekt_id = o.id) nulls last, o.id) as n
+        from o_rechnung o) x
+      where r.id = x.id and not exists (select 1 from o_rechnung y where coalesce(y.lfd, '') <> '')`);
     // Umstellung 09.12.2026: „Neue Seite vorher/nachher“ je Position entfällt – den Umbruch regelt der Ausdruck (Layout: jeder Titel auf neuer Seite)
     await c.query(`alter table o_lv_position drop column if exists neue_seite_vor, drop column if exists neue_seite_nach;
       update o_lv_position set _stand = _stand - 'neue_seite_vor' - 'neue_seite_nach' where _stand ?| array['neue_seite_vor', 'neue_seite_nach']`);

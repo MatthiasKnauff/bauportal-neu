@@ -104,6 +104,8 @@ export const lv: ObjektModell = {
     { name: 'nachtrag_ablauf', titel: 'Nachträge', art: 'auswahl', optionen: NACHTRAGSABLAEUFE, erbt: true, gruppe: 'Vertragsbedingungen' },
     { name: 'bauabzug', titel: 'Bauabzugsteuer einbehalten (§ 48 EStG)', art: 'ja_nein', kartenBreite: 3, gruppe: 'Vertragsbedingungen' },
     { name: 'freistellung_bis', titel: 'Freistellungsbescheinigung gültig bis', art: 'datum', kartenBreite: 3, gruppe: 'Vertragsbedingungen' },
+    // Abzüge als Rechenleiter (wie bisher, Wunsch 09.12.2026): eigene Zeilen netto/brutto, feste aus – module/ava/rechnung.ts AbzugsLeiter
+    { name: 'abzuege', titel: 'Weitere Abzüge (Umlagen, Gegenforderungen)', art: 'text', verborgen: true, grenze: 20000 },
     // Ausführung
     { name: 'ausfuehrung_beginn', spalte: true, titel: 'Ausführungsbeginn', art: 'datum', kartenBreite: 3, gruppe: 'Ausführung' },
     { name: 'ausfuehrung_ende', spalte: true, titel: 'Fertigstellung der Leistung', art: 'datum', kartenBreite: 3, gruppe: 'Ausführung' },
@@ -404,6 +406,10 @@ export const rechnung: ObjektModell = {
     { name: 'firma', titel: 'Firma', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200, gruppe: 'Rechnung' },
     { name: 'art', titel: 'Art', art: 'auswahl', optionen: RECHNUNGSARTEN, inListe: true, breite: 160, gruppe: 'Rechnung' },
     { name: 'nummer', titel: 'Rechnungsnummer', art: 'text', inListe: true, breite: 140, gruppe: 'Rechnung' },
+    // Reihenfolge im Auftrag (Fehler 09.12.2026: mit einem Rechnungsdatum rutschte eine neue Rechnung vor geprüfte – deren Nummer und „bisher“ änderten sich):
+    // beim Anlegen die nächste Nummer je LV, danach fest – die Kette und „n. Abschlagsrechnung“ folgen nur ihr
+    { name: 'lfd', titel: 'Laufende Nummer im Auftrag', art: 'text', eindeutig: { je: ['lv'], fortlaufend: 1 }, verborgen: true },
+    { name: 'abzug', titel: 'Abzüge dieser Rechnung (an/aus, nur diese Rechnung)', art: 'text', verborgen: true, grenze: 20000 },
     { name: 'datum', titel: 'Rechnungsdatum', art: 'datum', inListe: true, breite: 110, gruppe: 'Rechnung' },
     { name: 'eingang', spalte: true, titel: 'Eingang', art: 'datum', gruppe: 'Rechnung' },
     { name: 'betrag', titel: 'Leistungsstand netto, angefordert (kumuliert) in €', art: 'zahl', inListe: true, breite: 140, gruppe: 'Beträge' },

@@ -8,8 +8,8 @@
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import { rechenweg } from '../../kern/rechenweg';
 import type { Werte } from '../../kern/modell';
-import { EINZELN, zahl } from './rechnung';
-import { nachNummer, zahlOderNull } from '../../kern/werttext';
+import { EINZELN, nachLfd, zahl } from './rechnung';
+import { zahlOderNull } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export type Kette = 'haupt' | 'nachtrag';
@@ -18,9 +18,9 @@ export type Kette = 'haupt' | 'nachtrag';
 export const ketteVon = (r: E): Kette | null => (EINZELN.has(String(r.werte.art)) ? null : r.werte.art === 'nachtrag' ? 'nachtrag' : 'haupt');
 export const geprueft = (r: E) => r.werte.status === 'geprueft' || r.werte.status === 'bezahlt';
 
-/** Rechnungen eines LV in ihrer Reihenfolge (Rechnungsdatum, dann Nummer). */
+/** Rechnungen eines LV in ihrer Reihenfolge: die laufende Nummer im Auftrag (module/ava/rechnung.ts nachLfd). */
 export function reihe<T extends E>(rechnungen: T[]): T[] {
-  return [...rechnungen].sort((a, b) => String(a.werte.datum ?? '9999').localeCompare(String(b.werte.datum ?? '9999')) || nachNummer(a, b));
+  return [...rechnungen].sort(nachLfd);
 }
 
 const rund4 = (x: number) => Math.round(x * 10000) / 10000;

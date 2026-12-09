@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-09-rechnung-reihe', zeit: '2026-12-09T12:30', stand: 'NEU', app: 'ava', titel: 'Rechnungen behalten ihre Nummer', text: 'Jede Rechnung bekommt beim Anlegen eine feste laufende Nummer im Auftrag; „2. Abschlagsrechnung“ und die bisherigen Zahlungen folgen nur ihr. Vorher rutschte eine neue Rechnung mit Rechnungsdatum vor geprüfte ohne Datum – deren Nummer (und das Schloss) wanderte mit.' },
   { id: '2026-12-09-aufmass-rechnung', zeit: '2026-12-09T12:10', stand: 'e763c79', app: 'ava', titel: 'Aufmaß nur zu einer Rechnung', text: 'Aufmaß lässt sich nur noch erfassen, wenn eine Rechnung gewählt ist – ohne Rechnung sagt die Ansicht, dass zuerst eine Rechnung angelegt werden muss.' },
   { id: '2026-12-09-lv-stand', zeit: '2026-12-09T11:50', stand: 'e763c79', app: 'ava', titel: 'Stand des LV ergibt sich von selbst', text: 'Oben im Kopf steht der Stand des LV jetzt nur noch zum Lesen: in Bearbeitung, versendet, Angebote liegen vor, vergeben, aufgehoben oder abgerechnet – je nachdem, was passiert ist. „Aufgehoben“ setzt der Knopf „Nicht vergeben“.' },
   { id: '2026-12-09-aufmass-hilfe', zeit: '2026-12-09T11:50', stand: 'e763c79', app: 'ava', titel: 'Aufmaß: ohne vorbelegtes Datum, Hilfe als Liste', text: 'Neue Aufmaßzeilen haben kein vorbelegtes Datum mehr und stehen in der Reihenfolge der Eingabe. Die Hilfe unter der Eingabe steht als kurze Liste mit Beispielen.' },
