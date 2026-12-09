@@ -2173,6 +2173,10 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .ablagerollen th, .ablagerollen td { padding: calc(4 * var(--px)) calc(6 * var(--px)); text-align: left; border-bottom: 1px solid var(--rand); vertical-align: top; }
 .ablagerollen th:first-child { width: 38%; }
 .ablagerollen th:last-child { width: calc(48 * var(--px)); }
+/* Projektordner: die letzte Spalte trägt „wählen …“ und ✕ nebeneinander (nicht die schmale „fest“-Spalte der Ablageregeln) */
+.ablagerollen.projektordner th:last-child { width: calc(124 * var(--px)); }
+.ablagerollen.projektordner td:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.knoepfe-zeile { display: flex; flex-wrap: nowrap; gap: calc(4 * var(--px)); justify-content: flex-end; }
 .ablagerollen td small { display: block; font-size: calc(11 * var(--px)); line-height: 1.3; }
 .ablagerollen td input:not([type]) { width: 100%; }
 /* ---- Handy: die ganze Seite rollt (wie im bisherigen Bauportal, Entscheidung 27.11.2026) – nicht Kästen darin.

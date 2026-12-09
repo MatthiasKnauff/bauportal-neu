@@ -39,14 +39,14 @@ function ProjektOrdner() {
   return (
     <Kartenrahmen label="Projektordner" titel="Projektordner">
       <p class="still-text klein-text">Ohne Eintrag findet das Bauportal den Ordner über die Projektnummer (Ordner, dessen Name mit ihr beginnt).</p>
-      <table ref={spaltenZiehbar('projektordner')} class="ablagerollen">
+      <table ref={spaltenZiehbar('projektordner')} class="ablagerollen projektordner">
         <thead><tr><th>Projekt</th><th>Ordner auf dem Dateiserver</th><th /></tr></thead>
         <tbody>
           <For each={projekte()}>{(z) => (
             <tr>
               <td>{[z.werte.nummer, z.werte.name].filter(Boolean).join(' · ')}</td>
-              <td>{String(z.werte.ordner ?? '') || <span class="still-text">nach Projektnummer</span>}</td>
-              <td><Show when={schreiben()}><span class="reihe">
+              <td title={String(z.werte.ordner ?? '')}>{String(z.werte.ordner ?? '') || <span class="still-text">nach Projektnummer</span>}</td>
+              <td><Show when={schreiben()}><span class="reihe knoepfe-zeile">
                 <button class="knopf klein" onClick={() => setWahl(z)} aria-label={`Ordner für ${String(z.werte.name ?? '')} wählen`}>wählen …</button>
                 <Show when={z.werte.ordner}><button class="knopf klein still" title="wieder nach der Projektnummer finden" onClick={() => setzen(z, '')}>✕</button></Show></span></Show></td>
             </tr>
