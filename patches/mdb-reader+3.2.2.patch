@@ -1,0 +1,36 @@
+diff --git a/node_modules/mdb-reader/lib/browser/data/ole.js b/node_modules/mdb-reader/lib/browser/data/ole.js
+index 5023840..99b41e8 100644
+--- a/node_modules/mdb-reader/lib/browser/data/ole.js
++++ b/node_modules/mdb-reader/lib/browser/data/ole.js
+@@ -9,8 +9,11 @@ const TYPES = {
+  * @see https://github.com/spannm/jackcess/blob/4c433a4ae4969ff5658556806a35ccb13cc35313/src/main/java/io/github/spannm/jackcess/impl/LongValueColumnImpl.java#L130-L209
+  */
+ export function readOLE(buffer, _col, database) {
+-    const length = buffer.readUIntLE(0, 3);
+-    const type = buffer.readUInt8(3);
++    // Länge und Art teilen sich 4 Bytes: die oberen 2 Bits sind die Art, der Rest die Länge (wie Jackcess LONG_VALUE_TYPE_MASK) –
++    // sonst gilt ein Wert über 16 MB als unbekannte Art (Bauportal, ORCA-Datei 09.12.2026)
++    const kopf = buffer.readUInt32LE(0);
++    const length = kopf & 0x3fffffff;
++    const type = (kopf >>> 24) & 0xc0;
+     switch (type) {
+         case TYPES.THIS_PAGE: {
+             // 0-2: Length
+diff --git a/node_modules/mdb-reader/lib/node/data/ole.js b/node_modules/mdb-reader/lib/node/data/ole.js
+index 5023840..99b41e8 100644
+--- a/node_modules/mdb-reader/lib/node/data/ole.js
++++ b/node_modules/mdb-reader/lib/node/data/ole.js
+@@ -9,8 +9,11 @@ const TYPES = {
+  * @see https://github.com/spannm/jackcess/blob/4c433a4ae4969ff5658556806a35ccb13cc35313/src/main/java/io/github/spannm/jackcess/impl/LongValueColumnImpl.java#L130-L209
+  */
+ export function readOLE(buffer, _col, database) {
+-    const length = buffer.readUIntLE(0, 3);
+-    const type = buffer.readUInt8(3);
++    // Länge und Art teilen sich 4 Bytes: die oberen 2 Bits sind die Art, der Rest die Länge (wie Jackcess LONG_VALUE_TYPE_MASK) –
++    // sonst gilt ein Wert über 16 MB als unbekannte Art (Bauportal, ORCA-Datei 09.12.2026)
++    const kopf = buffer.readUInt32LE(0);
++    const length = kopf & 0x3fffffff;
++    const type = (kopf >>> 24) & 0xc0;
+     switch (type) {
+         case TYPES.THIS_PAGE: {
+             // 0-2: Length

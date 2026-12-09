@@ -8,6 +8,12 @@ import { dateiFrage, imVerzeichnisLoeschen } from './dateifrage';
 import type { Zeile } from '../kern/befehl';
 import { nachfassenFaellig, ruecklaufVon, ruecklaufZaehlen, nachtragNetto, ozVergleich, wertung, zaehlt, zahl, gewaehrleistungBis, sicherheitStand } from '../module/ava/rechnung';
 import type { Feld, ObjektModell, Werte } from '../kern/modell';
+import { Dialog } from './baukasten/dialog';
+import { PositionKarte } from './positionkarte';
+import { herkunftLesen } from '../module/ava/kopierquelle';
+import { quelleVon } from '../module/ava/lvplan';
+import { quelleLesen } from '../module/ava/tueren';
+import { listeWaehlen } from './tuerliste';
 import { Tabelle } from './baukasten/tabelle';
 import { auswahlAnlegen } from './baukasten/auswahl';
 import { NACHTRAGSSTAENDE, RUECKMELDUNGEN } from '../module/ava/beipackzettel';
@@ -312,8 +318,35 @@ export function PositionSchalter(p: { pos: Zeile; nur?: 'nachtrag' }): JSX.Eleme
 }
 
 /** Woher die Position stammt (wie bisher „Quellverweis“, nur zum Lesen): Kostenermittlung, GAEB, Gebäudemodell, Türliste … */
+/** Quellverweis (Wunsch 09.12.2026): woher die Position kam – Klick öffnet die Quelle im Fenster; gibt es sie nicht mehr (oder eine ORCA-Datei,
+ *  die nie gespeichert wird), steht der Name von damals da. Positionen aus der Fenster- & Türliste nennen die Liste und springen hin. */
 export function Quellverweis(p: { pos: Zeile }): JSX.Element {
-  return <div class="feld"><label>Quellverweis</label><input readOnly value={String(p.pos.werte.quelle ?? '')} placeholder="z. B. aus Kostenermittlung oder GAEB" /></div>;
+  const h = () => herkunftLesen(p.pos.werte.herkunft);
+  const liste = () => { const q = quelleVon(p.pos); if (!q) return null; const { liste: id, gattung } = quelleLesen(q); const l = sicht.tuerliste?.[id];
+    return { id, gattung, name: l && !l.geloescht ? `${gattung === 'fenster' ? 'Fensterliste' : 'Türliste'} ${String(l.werte.name ?? '')}` : 'Fenster- & Türliste (nicht mehr vorhanden)', da: !!l && !l.geloescht }; };
+  const [offen, setOffen] = createSignal<{ titel: string; zeile: Zeile | null; quelle: string; zusatz?: string } | null>(null);
+  const zeigen = async () => {
+    const x = h(); if (!x) return;
+    if (x.art === 'lv') { const q = x.id ? sicht.lv_position?.[x.id] : undefined;
+      setOffen({ titel: x.name, quelle: 'lv_position', zeile: q && !q.geloescht ? { id: q.id, geloescht: false, werte: { code: q.werte.oz ?? '', kurz: q.werte.kurztext ?? '', langtext: q.werte.langtext ?? '', einheit: q.werte.einheit ?? '', katalog: 'LV' } } : null,
+        zusatz: q && !q.geloescht ? `Menge ${q.werte.menge == null ? '–' : `${String(q.werte.menge).replace('.', ',')} ${String(q.werte.einheit ?? '')}`} · EP ${q.werte.ep == null || q.werte.ep === '' ? '–' : eur(Number(q.werte.ep))}` : '' }); return; }
+    if (x.art === 'katalog' && x.id) { const r = await fetch(`/api/nachschlagen/katalogposition?anzahl=1&ids=${encodeURIComponent(JSON.stringify([x.id]))}`, { credentials: 'same-origin' }).then((a) => (a.ok ? a.json() as Promise<{ zeilen: { id: string; werte: Werte }[] }> : { zeilen: [] }), () => ({ zeilen: [] }));
+      const z = r.zeilen[0]; setOffen({ titel: x.name, quelle: 'katalogposition', zeile: z ? { id: z.id, geloescht: false, werte: z.werte } : null }); return; }
+    setOffen({ titel: x.name, quelle: '', zeile: null });
+  };
+  return <div class="feld quellverweis"><label>Quellverweis</label>
+    <Show when={h() || liste()} fallback={<span class="still-text">eingegeben (ohne Quelle)</span>}>
+      <Show when={h()} fallback={<Show when={liste()}>{(l) => <button type="button" class="verweis" disabled={!l().da} title="Zur Liste springen"
+        onClick={() => { listeWaehlen(String(p.pos.werte.projekt ?? ''), l().id); springeZu('tuerliste', l().id, { modul: 'ava', ansicht: l().gattung === 'fenster' ? 'fenster' : 'tueren' }); }}>{l().name}</button>}</Show>}>
+        {(x) => <button type="button" class="verweis" title={x().art === 'orca' || x().art === 'gaeb' ? 'Aus einer eingelesenen Datei (die Datei selbst wird nicht gespeichert)' : 'Die Quelle im Fenster öffnen'} onClick={() => void zeigen()}>{x().name}</button>}
+      </Show>
+    </Show>
+    <Show when={offen()}>{(o) => <Dialog titel={String(o().zeile?.werte.kurz ?? '') || o().titel} breite={640} onAbbrechen={() => setOffen(null)} knoepfe={<button type="button" class="knopf haupt" onClick={() => setOffen(null)}>Schließen</button>}>
+      <Show when={o().zeile} fallback={<p class="still-text">{h()?.art === 'orca' || h()?.art === 'gaeb' ? 'Eingelesen aus einer Datei – sie wird nicht gespeichert, nur ihr Name bleibt.' : 'Die Quelle gibt es nicht mehr.'} Übernommen aus: <b>{o().titel}</b></p>}>
+        {(z) => <><p class="still-text klein-text">Übernommen aus: {o().titel}</p><PositionKarte zeile={z()} quelle={o().quelle} /><Show when={o().zusatz}><p class="still-text">{o().zusatz}</p></Show></>}
+      </Show>
+    </Dialog>}</Show>
+  </div>;
 }
 
 /** Unter dem Langtext (wie bisher): „+ Bietertextergänzung“ – dieselbe Ergänzung wie im Kontextmenü am Langtext. */

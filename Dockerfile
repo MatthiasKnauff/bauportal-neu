@@ -2,6 +2,8 @@
 FROM node:22-slim AS bau
 WORKDIR /app
 COPY package.json package-lock.json ./
+# Korrekturen an Bibliotheken (patch-package, z. B. mdb-reader für große ORCA-Langtexte) – vor npm ci, das sie anwendet
+COPY patches ./patches
 RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build

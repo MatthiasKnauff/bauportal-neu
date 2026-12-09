@@ -6,7 +6,8 @@ import type { Feld, ObjektModell } from '../../kern/modell';
 import { holen, merken as speichern } from '../unterbau/speicher';
 import { ziehenAmFenster } from '../unterbau/ziehen';
 
-interface Stand { reihenfolge: string[]; aus: string[]; breiten: Record<string, number> }
+/** stehtBis: bis zu dieser Spalte (vorn) bleibt alles beim waagerechten Rollen stehen – null: keine, fehlt: wie ab Werk der Tabelle (Wunsch 09.12.2026) */
+interface Stand { reihenfolge: string[]; aus: string[]; breiten: Record<string, number>; stehtBis?: string | null }
 /** Was eine Spalte mindestens hat; „fest“ = lässt sich nicht ausblenden (z. B. Nr. und Leistung im Balkenplan). */
 export interface Spaltenart { name: string; titel: string; breite?: number; inListe?: boolean; fest?: boolean }
 
@@ -28,7 +29,7 @@ export function spaltenwahl<S extends Spaltenart>(schluessel: string, moeglich: 
       // Spalten, die es inzwischen neu gibt, kommen hinten dazu; entfallene fliegen raus.
       const namen = moeglich.map((f) => f.name);
       const reihenfolge = [...g.reihenfolge.filter((n) => namen.includes(n)), ...namen.filter((n) => !g.reihenfolge.includes(n))];
-      start = { reihenfolge, aus: [...g.aus.filter((n) => namen.includes(n) && !moeglich.find((f) => f.name === n)!.fest), ...namen.filter((n) => !g.reihenfolge.includes(n) && !moeglich.find((f) => f.name === n)!.inListe)], breiten: g.breiten ?? {} };
+      start = { reihenfolge, aus: [...g.aus.filter((n) => namen.includes(n) && !moeglich.find((f) => f.name === n)!.fest), ...namen.filter((n) => !g.reihenfolge.includes(n) && !moeglich.find((f) => f.name === n)!.inListe)], breiten: g.breiten ?? {}, ...(g.stehtBis === null || (g.stehtBis && namen.includes(g.stehtBis)) ? { stehtBis: g.stehtBis } : {}) };
     }
   } catch { /* unlesbar: Werkseinstellung */ }
   const [stand, setStand] = createStore<Stand>(start);
@@ -41,6 +42,9 @@ export function spaltenwahl<S extends Spaltenart>(schluessel: string, moeglich: 
     sichtbare: (): S[] => stand.reihenfolge.filter((n) => !stand.aus.includes(n)).map(spalte),
     istAn: (n: string) => !stand.aus.includes(n),
     istFest: (n: string) => !!spalte(n).fest,
+    /** Bis zu welcher Spalte bleibt alles beim Rollen stehen? undefined: wie ab Werk der Tabelle, null: keine. */
+    stehtBis: (): string | null | undefined => stand.stehtBis,
+    setzeStehtBis(n: string | null) { setStand('stehtBis', n); merken(); },
     breite: (f: S) => stand.breiten[f.name] ?? f.breite ?? 160,
     schalten(n: string) {
       if (spalte(n).fest) return;
@@ -173,7 +177,8 @@ export function zusatzMessen(zellen: { spalte: string; el: Element; text: string
   return aus;
 }
 /** Was das Spaltenfeld von einer Spaltenwahl braucht – gleich, welche Art Spalten sie verwaltet. */
-export type Spaltenwahl = Pick<ReturnType<typeof spaltenwahl<Spaltenart>>, 'alle' | 'istAn' | 'istFest' | 'schalten' | 'schieben' | 'schritt' | 'zuruecksetzen'>;
+export type Spaltenwahl = Pick<ReturnType<typeof spaltenwahl<Spaltenart>>, 'alle' | 'istAn' | 'istFest' | 'schalten' | 'schieben' | 'schritt' | 'zuruecksetzen'>
+  & Partial<Pick<ReturnType<typeof spaltenwahl<Spaltenart>>, 'stehtBis' | 'setzeStehtBis'>>;   // stehen lassen: nur wo eine Tabelle rollt
 
 /** Die Spalten einer Tabelle aus dem Datenmodell: jedes Feld außer langen Texten und verborgenen Feldern. */
 export const spaltenFuer = (m: ObjektModell, satz?: Spaltensatz) => {

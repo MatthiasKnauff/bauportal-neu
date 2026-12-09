@@ -42,6 +42,15 @@ const nachher = await a.locator('.lvt-zeile[data-id]').count();
 ok(nachher === vorher + 1, `im LV eingefügt: ${vorher} → ${nachher} Zeilen`);
 const texte = await a.locator('.lvt-zeile[data-id]').allInnerTexts(), i = texte.findIndex((t) => /Wände streichen/.test(t));
 ok(i >= 0 && /Risse/.test(texte[i + 1] ?? '') && /Decken/.test(texte[i + 2] ?? ''), 'Position direkt unter der markierten Zeile eingefügt');
+// Quellverweis (Wunsch 09.12.2026): in den Eigenschaften steht, woher die Position kam – Klick öffnet die Quelle im Fenster
+{ await a.locator('.lvt-zeile[data-id]').nth(i + 1).locator('.lvt-text').first().dblclick();   // die eingefügte Zeile (Risse schließen) await a.waitForTimeout(500);
+  const e = a.getByRole('dialog').last(); await e.getByRole('tab', { name: 'Weiteres' }).click(); await a.waitForTimeout(200);
+  const v = e.locator('.quellverweis button.verweis'); const t = (await v.innerText()).trim();
+  ok(/LV/.test(t) && /Pos\./.test(t), 'Quellverweis nennt LV und Position: ' + t);
+  await v.click(); const q = a.getByRole('dialog').last(); await q.locator('.pos-karte').waitFor();
+  ok(/Risse/.test(await q.innerText()), 'Klick: die Quelle im Fenster – ' + (await q.innerText()).replace(/\s+/g, ' ').slice(0, 160));
+  await q.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(200);
+  await a.getByRole('dialog').last().getByRole('button', { name: 'Schließen' }).last().click(); await a.waitForTimeout(300); }
 // ein Titel kommt hinter den Titel der markierten Position (Titel und Positionen nicht gemischt)
 await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
 await kq.locator('.kq-zeile.titel').first().locator('input').check(); await kq.getByRole('button', { name: '← Übernehmen' }).click(); await a.waitForTimeout(600);

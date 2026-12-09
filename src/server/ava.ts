@@ -10,6 +10,7 @@ import { Ablehnung, ALLES_GESEHEN } from './protokoll';
 import { abgleicher, merken, type Vorschau } from './uebernahme';
 import { istText } from '../kern/lvarten';
 import MDBReader from 'mdb-reader';
+import { herkunftText } from '../module/ava/kopierquelle';
 import { orcaText, orcaUmsetzen, type OrcaLvZeile, type OrcaPreis, type OrcaProjekt } from '../module/ava/orca';
 
 // ORCA-Projektdateien sind Access-Datenbanken (.mdb) – deren Format reicht bis 2 GB, also nimmt das Einlesen auch so viel an
@@ -17,8 +18,10 @@ const ORCA_GRENZE = 2 * 1024 * 1024 * 1024;
 
 export function avaRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   app.post('/api/ava/gaeb/vorschau', { preHandler: e.nurAngemeldet, bodyLimit: 50 * 1024 * 1024 }, async (req): Promise<Vorschau> => {
-    const q = req.query as { projekt?: string; lv?: string };
+    const q = req.query as { projekt?: string; lv?: string; datei?: string };
     if (!KENNUNG.test(q.projekt ?? '')) throw new Ablehnung('Das Projekt fehlt');
+    // Quellverweis der Positionen (09.12.2026): der Name der Datei zur Zeit des Einlesens
+    const herkunft = herkunftText({ art: 'gaeb', name: `GAEB ${String(q.datei ?? '').slice(0, 200)}`.trim() });
     if (q.lv && !KENNUNG.test(q.lv)) throw new Ablehnung('Das LV ist unbekannt');
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw new Ablehnung('Die Datei fehlt');
     let d;
@@ -52,7 +55,7 @@ export function avaRouten(app: FastifyInstance, e: { db: Db; register: Modulregi
       const lvId = lvDa ? String(lvDa.id) : randomUUID();
       const { liste, je, abgleichen, ort: abgleicherOrt } = abgleicher(c, e.register, { projekt: q.projekt!, lv: lvId }, 'gaeb', ['gaeb']);
       if (!lvDa) liste.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'gaeb', objekt: 'lv', art: 'anlegen', objektId: lvId, werte: { projekt: q.projekt!, name: d.name || 'LV aus GAEB', nummer: '', status: 'bearbeitung' } });
-      await abgleichen('lv_position', d.posten.map((x, i) => ({ kennung: x.kennung, werte: () => ({ oz: x.oz, art: x.art, kurztext: x.kurztext, langtext: x.langtext, menge: x.menge, einheit: x.einheit, ep: x.ep, reihe: i + 1,
+      await abgleichen('lv_position', d.posten.map((x, i) => ({ kennung: x.kennung, werte: () => ({ oz: x.oz, art: x.art, kurztext: x.kurztext, langtext: x.langtext, menge: x.menge, einheit: x.einheit, ep: x.ep, reihe: i + 1, ...(x.art === 'titel' ? {} : { herkunft }),
         // Zuschlag: die Positionen über ihre Kennung aus der Datei – nach dem ersten Durchgang kennt der Abgleich ihre Kennung hier
         ...(x.bezug ? { bezug: abgleicherOrt.lv_position?.get(x.bezug) ?? null } : {}),
         ...(x.art === 'zuschlag' ? { zuschlag_auf: (x.zuschlagAuf ?? []).map((k) => abgleicherOrt.lv_position?.get(k)).filter(Boolean).join(',') || null } : {}) }) })),

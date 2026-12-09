@@ -94,6 +94,9 @@ const dlg = a.getByRole('dialog'); await dlg.getByText(/Neues LV „Maler aus GA
 await dlg.getByRole('button', { name: 'Übernehmen' }).click(); await a.getByText('„test.X83“ ist übernommen.').waitFor();
 await lvOeffnen('Maler aus GAEB'); await a.locator('.lvt-lv.offen').click(); await a.waitForTimeout(300);
 ok(/Positionen\s*3/.test(await k.innerText()) && /Schätzung\s*–/.test(await k.innerText()), 'X83 eingelesen: neues LV mit drei Positionen (ohne Preise)');
+{ const o = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte, lvG = o.lv.find((l) => !l.geloescht && l.werte.name === 'Maler aus GAEB');
+  const pos = o.lv_position.filter((q) => !q.geloescht && q.werte.lv === lvG?.id && q.werte.art !== 'titel');
+  ok(pos.length && pos.every((q) => /GAEB test\.X83/.test(String(q.werte.herkunft ?? ''))), 'Quellverweis der eingelesenen Positionen: der Dateiname (' + String(pos[0]?.werte.herkunft ?? '') + ')'); }
 // X84: Preise einer neuen Bieter:in zum ersten LV
 const x84 = x83.replace('<DP>83</DP>', '<DP>84</DP>').replace('<DP>84</DP>', '<DP>84</DP><CTR><Address><Name1>Pinsel &amp; Co</Name1></Address></CTR>')
   .replace(/(RNoPart="0010">.*?<QU>[^<]*<\/QU>)/s, '$1<UP>6.80</UP>').replace(/(RNoPart="0020">.*?<QU>[^<]*<\/QU>)/s, '$1<UP>9.50</UP>');

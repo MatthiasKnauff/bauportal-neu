@@ -1,5 +1,6 @@
 // Türliste wie in Excel: markieren, Strg+D, Kopieren/Einfügen (auch neue Zeilen), Ausfüllkästchen mit Reihe, Kontextmenü, Entf – nach tueren.mjs
 import { chromium } from 'playwright';
+import { readFileSync } from 'node:fs';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const c = await br.newContext({ viewport: { width: 1568, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] }); const a = await c.newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
@@ -47,6 +48,21 @@ const id = a.getByRole('dialog', { name: /einlesen/ }); await id.waitFor();
 ok(/T30/.test(await id.innerText()) && /Lager/.test(await id.innerText()), 'Import: Spalten erkannt, Vorschau zeigt die Werte');
 await id.getByRole('button', { name: /^Einlesen \(2\)/ }).click(); await a.waitForTimeout(400);
 ok(await zeilen.count() === z0 + 2, 'Import: zwei Zeilen angelegt');
+// Export („Excel“) und leere Vorlage (Wunsch 09.12.2026): „Import“ ordnet die Spalten beider Dateien von selbst zu
+// (Dateinamen prüft der Ablauf nicht: der Testbrowser speichert Namen mit Umlaut als „download“)
+{ const ml = a.getByRole('toolbar', { name: 'Menüleiste' });
+  const zuordnung = async (pfad) => { const [f2] = await Promise.all([a.waitForEvent('filechooser'), ml.getByRole('button', { name: 'Import' }).click()]); await f2.setFiles(pfad);
+    const d2 = a.getByRole('dialog', { name: /einlesen/ }); await d2.waitFor(); const zu = await d2.locator('.auswahlliste-knopf').allInnerTexts();
+    await d2.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(200); const fr = a.getByRole('dialog').last(); if (await fr.getByRole('button', { name: /Verwerfen|^Ja/ }).count()) await fr.getByRole('button', { name: /Verwerfen|^Ja/ }).first().click(); await a.waitForTimeout(300);
+    return { n: zu.length, leer: zu.filter((t) => /nicht einlesen/.test(t)).length }; };
+  const [dl] = await Promise.all([a.waitForEvent('download'), ml.getByRole('button', { name: 'Excel', exact: true }).click()]);
+  const pfad = '/tmp/pruef/tuerliste-export.xlsx'; await dl.saveAs(pfad);
+  ok(readFileSync(pfad).subarray(0, 2).toString() === 'PK', 'Excel: die Liste als .xlsx');
+  const [dv] = await Promise.all([a.waitForEvent('download'), ml.getByRole('button', { name: 'Leere Vorlage' }).click()]);
+  const pv = '/tmp/pruef/tuerliste-vorlage.xlsx'; await dv.saveAs(pv);
+  ok(readFileSync(pv).subarray(0, 2).toString() === 'PK' && readFileSync(pv).length < readFileSync(pfad).length, 'leere Vorlage: .xlsx ohne Zeilen');
+  const e = await zuordnung(pfad); ok(e.n > 3 && !e.leer, `exportierte Liste: ${e.n} Spalten von selbst zugeordnet` + (e.leer ? ` – ${e.leer} nicht` : ''));
+  const v = await zuordnung(pv); ok(v.n > 10 && !v.leer, `leere Vorlage: alle ${v.n} Spalten von selbst zugeordnet` + (v.leer ? ` – ${v.leer} nicht` : '')); }
 // Prüfen: Knopf zählt die Warnungen, das Fenster nennt sie je Zeile
 const pk = a.getByRole('button', { name: /Prüfen|prüfen$/ }); await pk.click(); const pd = a.getByRole('dialog', { name: /Plausibilität/ }); await pd.waitFor();
 ok(/Breite oder Höhe fehlt/.test(await pd.innerText()), 'Prüfen: fehlende Maße als Warnung');

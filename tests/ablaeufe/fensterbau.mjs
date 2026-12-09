@@ -88,6 +88,7 @@ ok(S.lv_position.some((x) => !x.geloescht && /Rohbaumaße \(Maueröffnung\)/.tes
 await a.getByRole('button', { name: 'Als bewegliches Fenster lösen' }).first().click(); await a.waitForTimeout(600);
 { const sf = a.locator('.schwebefenster .karte-mit-seite'); await sf.waitFor();
   ok(await sf.evaluate((e) => getComputedStyle(e).display) === 'flex', 'gelöstes Detailfenster (unter 900 px): Ansicht über den Angaben');
+  const lab = await a.locator('.schwebefenster .karte label').allInnerTexts(); ok(lab.length > 3 && !lab.some((t) => /^(Projekt|Liste)\b/.test(t.trim())), 'keine Wahl von Projekt und Liste in der Karte (es gilt die offene Liste)');
   await a.getByRole('button', { name: 'Wieder rechts andocken' }).first().click(); await a.waitForTimeout(400); }
 // abgedocktes eigenes Fenster folgt der Wahl in der Fensterliste (Wunsch 07.12.2026)
 { const f = await f01(), f02 = crypto.randomUUID();

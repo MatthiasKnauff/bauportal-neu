@@ -59,6 +59,11 @@ ok(await g.getByLabel('Einheitspreis 01.0010').count() === 1 && await g.getByLab
   if (await ti.count()) { ok(await ti.first().getAttribute('aria-expanded') === 'false' && await g.getByLabel('Einheitspreis 01.0010').isHidden(), 'LV beginnt zugeklappt');
     for (const t of await g.locator('table.lv tr.titel[aria-expanded="false"]').all()) if (await t.isVisible()) await t.click();
     ok(await g.getByLabel('Einheitspreis 01.0010').isVisible(), 'aufgeklappt: Preisfelder sichtbar'); } }
+// Enter springt ins nächste EP-Feld, Umschalt+Enter zurück – ohne die Seite abzuschicken (Wunsch 09.12.2026)
+{ await g.getByLabel('Einheitspreis 01.0010').focus(); await g.keyboard.press('Enter'); await g.waitForTimeout(100);
+  ok(await g.evaluate(() => document.activeElement?.getAttribute('aria-label')) === 'Einheitspreis 01.0020' && !/gespeichert/i.test(await g.locator('body').innerText()), 'Enter: weiter ins nächste EP');
+  await g.keyboard.press('Shift+Enter'); await g.waitForTimeout(100);
+  ok(await g.evaluate(() => document.activeElement?.getAttribute('aria-label')) === 'Einheitspreis 01.0010', 'Umschalt+Enter: zurück'); }
 // Foto an einer Position (Wunsch 07.12.2026): im Bauportal an die Position gelegt, steht es auch im Online-Angebot
 { const jpg = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
   const erste = (await S()).lv_position.find((x) => !x.geloescht && x.werte.lv === lv && x.werte.oz === '01.0010');
@@ -87,6 +92,9 @@ ok(/es fehlen Preise/.test(await text()) && await g.locator('tr.rot').count() ==
 const pdf = (await import('node:fs')).readFileSync(new URL('../daten/anlage_i_2.pdf', import.meta.url));
 await g.goto(`${B}/partner/${s}`);
 ok(await g.locator('.angebot .block').count() >= 4 && (await g.locator('.angebot').boundingBox()).x > 40, 'Seite: Blöcke, mittig statt am linken Rand');
+// Feld zum Unterschreiben sichtbar (Fehler 09.12.2026: fehlte)
+{ const blk = g.locator('.block', { has: g.locator('h3', { hasText: 'Unterschrift' }) }), c = await blk.getByLabel('Feld zum Unterschreiben').boundingBox(), b = await blk.boundingBox(); await g.screenshot({ path: '/tmp/pruef/partner-unterschrift.png', fullPage: true });
+  ok(!!c && !!b && c.height > 100 && c.width > 200 && c.y > b.y && c.y + c.height < b.y + b.height, `Feld zum Unterschreiben sichtbar im Block (${c ? `${Math.round(c.width)} × ${Math.round(c.height)}` : 'fehlt'})`); }
 // 07.12.2026: die unterschriebene Seite geht unter „Unterlagen“ – das steht dort und unter „Unterschrift“
 ok(/unterschriebene Seite der Quittung/.test(await g.locator('.block', { has: g.locator('h3', { hasText: 'Unterlagen' }) }).innerText()) && /unter „Unterlagen“ hochladen/.test(await g.locator('.block', { has: g.locator('h3', { hasText: 'Unterschrift' }) }).innerText()), 'Hinweis: unterschriebene Seite unter „Unterlagen“');
 // Unterlagen per Drag & Drop-Fläche, mehrere auf einmal: ein To-do für alle
@@ -165,7 +173,9 @@ ok(/Rechnung ist eingereicht/.test(await text()), 'Rechnung eingereicht');
   const mg = o.rechnungsmenge.filter((x) => x.werte.rechnung === re?.id);
   ok(mg.length === 2 && mg.some((x) => x.werte.position === pos.n && x.werte.menge === 60) && mg.some((x) => x.werte.position === pos.p && x.werte.menge === 0.5), 'Bauportal: Mengen laut Firma an der Rechnung');
   ok(o.aufgabe.some((x) => /Abschlagsrechnung AR-1 von .* prüfen/.test(String(x.werte.titel))), 'Bauportal: To-do „Rechnung prüfen“');
-  ok(o.dokument.filter((x) => x.werte.bezug === re?.id && x.werte.bezug_objekt === 'rechnung').length === 2, 'Bauportal: Rechnung und Aufmaß hängen an der Rechnung'); }
+  // die Dateien legt das Bauportal beim Verarbeiten des Eingangs ab – kurz darauf warten statt sofort zu zählen
+  let n = 0; for (let i = 0; i < 20 && n < 2; i++) { n = (await S()).dokument.filter((x) => x.werte.bezug === re?.id && x.werte.bezug_objekt === 'rechnung').length; if (n < 2) await g.waitForTimeout(250); }
+  ok(n === 2, `Bauportal: Rechnung und Aufmaß hängen an der Rechnung (${n})`); }
 await g.reload();
 ok(/Bisher eingereicht[\s\S]*AR-1/.test(await text()) && await g.getByLabel('Menge bisher 01.0010').inputValue() === '60', 'nächste Rechnung setzt auf dem letzten Stand auf');
 // Nachtrag: Positionen mit Preis und Anlage – im Bauportal Nachtrag N1 „Angebot liegt vor“ mit Positionen und To-do

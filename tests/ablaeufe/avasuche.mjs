@@ -21,7 +21,17 @@ await suche.fill('Decken'); await a.waitForTimeout(200);
 await t.getByRole('listitem').filter({ hasText: 'Malerarbeiten' }).first().click(); await a.waitForTimeout(700);
 const n = await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count(), z = await a.locator('.lvt-zeilen').innerText();
 ok(/Decken stre/.test(z) && !/Wände stre/.test(z), `Klick öffnet das LV, der Baum zeigt nur die Treffer (${n} Zeilen)`);
+// Fundstellen (Wunsch 09.12.2026): alle Stellen im Inhalt hervorgehoben, Zähler n / m, ▼ und Enter springen weiter
+{ const zahl = a.locator('.fundstellen-zahl'); const m = /(\d+) \/ (\d+)/.exec(await zahl.innerText()) ?? [];
+  const hl = await a.evaluate(() => CSS.highlights.get('fundstelle')?.size ?? 0);
+  ok(Number(m[2]) >= 1 && Number(m[1]) === 1 && hl === Number(m[2]), `Fundstellen hervorgehoben: ${await zahl.innerText()} (${hl} markiert)`);
+  await a.getByRole('button', { name: 'Nächste Fundstelle' }).click(); await a.waitForTimeout(100);
+  const zwei = await zahl.innerText(); ok(Number(m[2]) === 1 ? /^1 \//.test(zwei) : /^2 \//.test(zwei), '▼ springt weiter: ' + zwei);
+  await suche.press('Shift+Enter'); await a.waitForTimeout(100);
+  ok(/^1 \//.test(await zahl.innerText()), 'Umschalt+Enter springt zurück: ' + await zahl.innerText());
+  ok(await a.evaluate(() => CSS.highlights.get('fundstelle-aktiv')?.size ?? 0) === 1, 'die aktuelle Fundstelle ist eigens markiert'); }
 await suche.fill(''); await a.waitForTimeout(300);
+ok(await a.evaluate(() => CSS.highlights.get('fundstelle')?.size ?? 0) === 0 && !(await a.locator('.fundstellen').count()), 'leere Suche: keine Markierung, kein Zähler');
 ok(/Wände stre/.test(await a.locator('.lvt-zeilen').innerText()), 'leere Suche: wieder alles');
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

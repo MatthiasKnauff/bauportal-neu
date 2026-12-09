@@ -255,14 +255,18 @@ export function Tabelle(p: {
   // Tief · Mittel · Hoch); schmaler werden die übrigen – solange denen wenigstens 40 % bleiben.
   const starr = (f: Feld) => !istStreifen(f) && f.art === 'zahl' && spalten.breite(f) <= 120;
   const summeStarr = createMemo(() => gezeigt().reduce((s, f) => s + (starr(f) ? spalten.breite(f) : 0), 0));
-  const eng = () => !spalten.eigeneBreiten() && !!platz() && summe() + haken() + nummer() > platz() && !p.festeSpalten?.length;
+  const eng = () => !spalten.eigeneBreiten() && !!platz() && summe() + haken() + nummer() > platz() && !stehend().length;
   const schonend = () => eng() && summe() > summeStarr() && (platz() - haken() - nummer() - summeStarr()) / (summe() - summeStarr()) >= 0.4;
   const faktor = () => (!eng() ? 1 : schonend() ? (platz() - haken() - nummer() - summeStarr()) / (summe() - summeStarr()) : (platz() - haken() - nummer()) / summe());
   const spaltenbreite = (f: Feld) => (istStreifen(f) ? 18 : schonend() && starr(f) ? spalten.breite(f) : spalten.breite(f) * faktor());
   const breite = () => gezeigt().reduce((s, f) => s + spaltenbreite(f), 0) + haken() + nummer();
-  // feste Spalten (Stellschraube festeSpalten): bleiben beim waagerechten Rollen stehen – Abstand von links
+  // feste Spalten: bleiben beim waagerechten Rollen stehen – ab Werk die Stellschraube festeSpalten, in der Spaltenwahl per 📌 „bis hier“ (09.12.2026)
+  const stehend = createMemo(() => { const bis = spalten.stehtBis(), vorn = gezeigt().map((f) => f.name);
+    if (bis === null) return [];
+    if (bis !== undefined && vorn.includes(bis)) return vorn.slice(0, vorn.indexOf(bis) + 1);
+    const aus: string[] = []; for (const n of vorn) { if (!p.festeSpalten?.includes(n)) break; aus.push(n); } return aus; });
   const links = createMemo(() => { const aus: Record<string, number> = {}; let x = haken() + nummer();
-    for (const f of gezeigt()) { if (!p.festeSpalten?.includes(f.name)) break; aus[f.name] = x; x += spaltenbreite(f); } return aus; });
+    for (const f of gezeigt()) { if (!stehend().includes(f.name)) break; aus[f.name] = x; x += spaltenbreite(f); } return aus; });
   const letzteFeste = () => Object.keys(links()).pop();
   // an der Grenze der festen Spalten geteilt (09.12.2026): der feste Teil einer Gruppe steht beim Rollen mit seinen Spalten still, sonst rollte
   // „Lage“ über Nr./Geschoss/Raum weg und darunter schimmerte die Tabelle durch
@@ -463,7 +467,7 @@ export function Tabelle(p: {
         </table>
         <Show when={!sortiert().length}><div class="leer">{p.leer}</div></Show>
       </div>
-      <Show when={spaltenFeld()}>{(o) => <Spaltenfeld spalten={spalten} ort={o()} onZu={() => setSpaltenFeld(null)} />}</Show>
+      <Show when={spaltenFeld()}>{(o) => <Spaltenfeld spalten={spalten} ort={o()} onZu={() => setSpaltenFeld(null)} stehend={stehend} />}</Show>
     </>
   );
 }

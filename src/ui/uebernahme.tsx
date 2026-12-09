@@ -40,7 +40,7 @@ export function gaebEinlesen(projekt: string, lv?: string): void {
 /** Eine schon gewählte (oder ins LV gezogene) GAEB-Datei lesen. */
 export function gaebDatei(projekt: string, lv: string | undefined, datei: File): void {
   void vorschauZeigen({ titel: `GAEB einlesen – ${datei.name}`, wartetext: 'Die Datei wird gelesen und mit dem Projekt verglichen …', fertig: `„${datei.name}“ ist übernommen.` },
-      () => ruf<Vorschau>(`/api/ava/gaeb/vorschau?projekt=${projekt}${lv ? `&lv=${lv}` : ''}`, datei));
+      () => ruf<Vorschau>(`/api/ava/gaeb/vorschau?projekt=${projekt}${lv ? `&lv=${lv}` : ''}&datei=${encodeURIComponent(datei.name)}`, datei));   // der Dateiname wird die Herkunft der Positionen
 }
 
 // ---------- Assistent: Fragen zum Gebäude, daraus ein erstes geschätztes Modell ----------

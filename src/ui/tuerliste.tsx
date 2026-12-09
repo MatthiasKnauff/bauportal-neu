@@ -15,6 +15,9 @@ import { tuerPruefen } from '../module/ava/tuerpruefung';
 import { gattungVon, quellenId, type Gattung } from '../module/ava/tueren';
 import { normmass } from '../module/ava/tuerbau';
 import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
+import { herunterladen } from './baukasten/herunterladen';
+import { xlsxSchreiben } from '../kern/xlsx';
+import type { Feld } from '../kern/modell';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { ZubehoerDialog } from './fensterzubehoer';
 import { ausfuehrenMehrere, lebende, rueckgaengig, sicht, verlauf } from './unterbau/abgleich';
@@ -116,7 +119,7 @@ const [zubehoerOffen, setZubehoerOffen] = createSignal(false);
 // Die gewählte Liste je Projekt (wie bisher gemerkt); ohne Wahl die erste
 const [listeWahl, setListeWahl] = createSignal<Record<string, string>>(holen<Record<string, string>>('bp_tuerliste_wahl', {}));
 export const gewaehlteListe = (projekt: string): string | undefined => { const l = listenVon(projekt); return l.find((x) => x.id === listeWahl()[projekt])?.id ?? l[0]?.id; };
-const listeWaehlen = (projekt: string, id: string) => { const n = { ...listeWahl(), [projekt]: id }; setListeWahl(n); merken('bp_tuerliste_wahl', n); };
+export const listeWaehlen = (projekt: string, id: string) => { const n = { ...listeWahl(), [projekt]: id }; setListeWahl(n); merken('bp_tuerliste_wahl', n); };
 /** Vor dem ersten Eintrag: gibt es im Projekt noch keine Liste, wird sie angelegt (Wunsch 07.12.2026) – sonst hätte „Liste“ keine Wahl. */
 export const ersteListe = (projekt: string | null | undefined) => { if (projekt && !listenVon(projekt).length && darf('tuerliste', 'schreiben')) listeNeu(projekt); };
 const listeNeu = (projekt: string) => {
@@ -183,9 +186,17 @@ export const tuerKnoepfe = (projekt: string, g: Gattung, auswahl?: Auswahl) => [
     { titel: `Zum LV ${lvName(s.lv)}`, zeichen: 'tabelle', gruppe: 'LV', tun: () => springeZu('lv', s.lv.id, { modul: 'ava', ansicht: 'lv' }) }]) : []),
   // Import wie bisher: Excel/CSV mit Spaltenzuordnung in die gewählte Liste (Baustein „Tabelle einlesen“)
   ...(darf('tuer', 'schreiben') && gewaehlteListe(projekt) ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true,
-    tun: () => tabelleEinlesen({ modell: modell('tuer'), felder: (g === 'fenster' ? FENSTER_SAETZE : TUER_SAETZE).at(-1)!.spalten.map((n) => modell('tuer').felder.find((f) => f.name === n)!).filter(Boolean), fest: { projekt, liste: gewaehlteListe(projekt)! },
+    tun: () => tabelleEinlesen({ modell: modell('tuer'), felder: dateiFelder(g), fest: { projekt, liste: gewaehlteListe(projekt)! },
       vorschau: ['nr', 'geschoss', 'raumname', 'art', 'anzahl', 'b', 'h', 'brand'] }) }] : []),
+  // leere Vorlage (Wunsch 09.12.2026): dieselben Spalten wie beim Import – was extern ausgefüllt wird, liest „Import“ ohne Zuordnen ein (Export: „Excel“)
+  { titel: 'Leere Vorlage', zeichen: 'tabelle', gruppe: 'Datei', rechts: true, hilfe: `Leere Excel-Tabelle mit den Spalten der ${NAME[g].liste} – zum Ausfüllen außerhalb (z. B. von Fachplaner:innen), danach „Import“`,
+    tun: () => leereVorlage(g) },
 ];
+/** Die Spalten für Datei hinein und hinaus: der größte Spaltensatz der Liste (alles, was die Liste kennt). */
+const dateiFelder = (g: Gattung) => (g === 'fenster' ? FENSTER_SAETZE : TUER_SAETZE).at(-1)!.spalten.map((n) => modell('tuer').felder.find((f) => f.name === n)).filter((f): f is Feld => !!f);
+/** Leere Excel-Tabelle: nur die Kopfzeile mit den Titeln, die „Import“ von selbst zuordnet. */
+const leereVorlage = (g: Gattung) =>
+  herunterladen(new Blob([xlsxSchreiben([dateiFelder(g).map((x) => x.titel)], NAME[g].liste)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Vorlage ${NAME[g].liste}.xlsx`);
 const listeLoeschen = (projekt: string) => {
   const id = gewaehlteListe(projekt); if (!id) return;
   const l = sicht.tuerliste![id]!, zeilen = tuerenVon(id);

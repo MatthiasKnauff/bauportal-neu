@@ -75,15 +75,18 @@ export function nachschlagRouten(app: FastifyInstance, e: { db: Db; register: Mo
     return `(${sql}) k`;
   };
   /** Bedingung aus Suche, Ast links, Filter (wie in jeder Liste) und bestimmten Nummern. */
-  const bedingung = (n: Nachschlag, q: { suche?: string; pfad?: string; codes?: string; bed?: string; fav?: string }, werte: unknown[], x: Abgeleitet) => {
-    let pfad: string[] = [], codes: string[] = [];
+  const bedingung = (n: Nachschlag, q: { suche?: string; pfad?: string; codes?: string; ids?: string; bed?: string; fav?: string }, werte: unknown[], x: Abgeleitet) => {
+    let pfad: string[] = [], codes: string[] = [], ids: string[] = [];
     try { pfad = q.pfad ? (JSON.parse(q.pfad) as unknown[]).map(String).slice(0, n.gliederung.length) : []; } catch { throw new Ablehnung('Die Gliederung ist nicht lesbar'); }
     // bestimmte Einträge nach Nummer (z. B. die Positionen eines Aufbaus aus dem Baukasten)
     try { codes = q.codes ? (JSON.parse(q.codes) as unknown[]).map(String).slice(0, SEITE) : []; } catch { throw new Ablehnung('Die Nummern sind nicht lesbar'); }
+    // bestimmte Einträge nach Kennung (z. B. die Quelle einer LV-Position, Quellverweis 09.12.2026)
+    try { ids = q.ids ? (JSON.parse(q.ids) as unknown[]).map(String).slice(0, SEITE) : []; } catch { throw new Ablehnung('Die Kennungen sind nicht lesbar'); }
     const such = suchbedingung(String(q.suche ?? ''));
     let wo = 'true';
     if (pfad.length) { werte.push(pfad); wo += ` and pfad[1:${pfad.length}] = $${werte.length}::text[]`; }
     if (codes.length) { werte.push(codes); wo += ` and werte->>'code' = any($${werte.length}::text[])`; }
+    if (ids.length) { werte.push(ids); wo += ` and id::text = any($${werte.length}::text[])`; }
     if (such?.art === 'code') { werte.push(`${such.wert}%`); wo += ` and werte->>'code' like $${werte.length}`; }
     if (such?.art === 'text') { werte.push(such.wert); wo += ` and such @@ to_tsquery('german', $${werte.length})`; }
     if (x.fav && q.fav === '1') wo += ` and ${x.fav}`;   // nur die Favoriten (links „★ Favoriten“)

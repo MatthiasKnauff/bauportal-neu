@@ -10,6 +10,7 @@ import { springeZu } from './sprung';
 import { positionZeigen } from './lvzeigen';
 import { lebende, sicht } from './unterbau/abgleich';
 import { nummerUndName } from '../kern/werttext';
+import { Fundstellen } from './baukasten/fundstellen';
 
 const [suchtext, setSuchtext] = createSignal('');
 const [bereich, setBereich] = createSignal<SuchBereich>('lv');
@@ -34,6 +35,7 @@ export function AvaSuche() {
   const aufmass = createMemo(() => (worte().length ? lebende('aufmass').filter((x) => imLv().has(String(x.werte.lv ?? '')) && firmaPasst(`${String(x.werte.ort ?? '')} ${String(x.werte.rechenweg ?? '')}`, worte())).slice(0, 8) : []));
   // Strg+Umschalt+F springt wie bisher in die Suche
   let feld!: HTMLInputElement;
+  let springe: ((r: 1 | -1) => void) | undefined;
   onMount(() => { const t = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); feld.focus(); feld.select(); } };
     addEventListener('keydown', t); onCleanup(() => removeEventListener('keydown', t)); });
   const lvName = (id: unknown) => { const l = sicht.lv?.[String(id ?? '')]?.werte; return `LV ${nummerUndName(l)}`; };
@@ -41,8 +43,12 @@ export function AvaSuche() {
   const leer = () => worte().length > 0 && !positionen().length && !firmen().length && !tueren().length && !aufmass().length;
   return (
     <div class="ava-suche">
-      <input ref={feld} type="search" placeholder="Suchen: LV, Firma, OZ, Text …" title="Strg+Umschalt+F" aria-label="Suchen in der Ausschreibung" value={suchtext()}
-        onInput={(e) => setSuchtext(e.currentTarget.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setSuchtext(''); }} />
+      <div class="ava-suche-feld">
+        <input ref={feld} type="search" placeholder="Suchen: LV, Firma, OZ, Text …" title="Strg+Umschalt+F · Enter: nächste Fundstelle" aria-label="Suchen in der Ausschreibung" value={suchtext()}
+          onInput={(e) => setSuchtext(e.currentTarget.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setSuchtext(''); if (e.key === 'Enter') { e.preventDefault(); springe?.(e.shiftKey ? -1 : 1); } }} />
+        {/* alle Fundstellen im Inhalt hervorgehoben, ▲▼ springt (Wunsch 09.12.2026) */}
+        <Fundstellen worte={worte} springen={(w) => { springe = w; }} />
+      </div>
       <div class="auswahl klein" role="radiogroup" aria-label="Suchen in"><For each={SUCHBEREICHE}>{(b) =>
         <button type="button" role="radio" aria-checked={bereich() === b.wert} classList={{ aktiv: bereich() === b.wert }} title={b.hilfe} onClick={() => setBereich(b.wert)}>{b.titel}</button>}</For></div>
       <Show when={worte().length}>

@@ -132,7 +132,8 @@ export const lvPosition: ObjektModell = {
   artTitel: { feld: 'art', titel: { titel: 'Gliederungspunkt', hinweis: 'Hinweistext', vorbemerkung: 'Vorbemerkung' } },
   projektFeld: 'projekt', rechte,
   felder: [
-    { name: 'katalog', titel: 'aus den Katalogen (Nr. der Position)', art: 'text', verborgen: true },   // für die eigenen Preise aus Vergaben
+    { name: 'katalog', titel: 'aus den Katalogen (Nr. der Position)', art: 'text', verborgen: true },
+    { name: 'herkunft', titel: 'Übernommen aus', art: 'text', verborgen: true },   // Katalog, anderes LV oder ORCA-Datei mit dem Namen von damals (module/ava/kopierquelle.ts Herkunft)   // für die eigenen Preise aus Vergaben
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', pflicht: true, breite: 200 },
     { name: 'oz', titel: 'OZ', art: 'text', inListe: true, breite: 100, kartenBreite: 2, gruppe: 'Position' },
@@ -143,7 +144,7 @@ export const lvPosition: ObjektModell = {
     { name: 'menge', titel: 'Menge', art: 'zahl', einheit: 'einheit', inListe: true, breite: 90, kartenBreite: 2, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'einheit', titel: 'Einheit', art: 'text', vorschlagen: true, inListe: true, breite: 70, kartenBreite: 1, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'ep', titel: 'EP geschätzt in € (Zuschlag: Satz in %)', kurz: 'EP geschätzt (€)', art: 'zahl', inListe: true, breite: 110, kartenBreite: 3, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn', 'zuschlag'] } },
-    { name: 'mengen_rechenweg', titel: 'Rechenweg der Menge (z. B. 2 × 12,40 × 2,75 – 3 × 1,01 × 2,13)', kurz: 'Rechenweg, z. B. 2 × 12,40 × 2,75', art: 'text', kartenBreite: 6, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
+    { name: 'mengen_rechenweg', titel: 'Rechenweg der Menge (z. B. 2 × 12,40 × 2,75 – 3 × 1,01 × 2,13)', kurz: 'Rechenweg Menge, z. B. 2 × 12,40 × 2,75', art: 'text', kartenBreite: 6, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'mit_gp', titel: 'Mit Gesamtpreis (zählt in die Summe)', art: 'ja_nein', spalte: true, kartenBreite: 6, gruppe: 'Menge und Preis', wenn: { art: ['bedarf'] } },
     // Weiteres (wie bisher Reiter „Weiteres“ der Eigenschaften)
     { name: 'entfaellt', titel: 'Position entfällt', art: 'ja_nein', spalte: true, kartenBreite: 3, gruppe: 'Weiteres', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn', 'zuschlag'] } },
@@ -224,8 +225,9 @@ export const tuer: ObjektModell = {
   eingeklappt: ['Ausführung', 'Hinweis'],   // selten Gebrauchtes zu (Entscheidung 07.12.2026)
   projektFeld: 'projekt', rechte,
   felder: [
-    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
-    { name: 'liste', titel: 'Liste', art: 'verweis', ziel: 'tuerliste', pflicht: true, breite: 180 },
+    // Projekt und Liste nicht in der Karte (Wunsch 09.12.2026): es gilt immer die gerade offene Liste
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true, karteWenn: KARTE_NIE },
+    { name: 'liste', titel: 'Liste', art: 'verweis', ziel: 'tuerliste', pflicht: true, breite: 180, karteWenn: KARTE_NIE },
     { name: 'nr', kurz: 'Nr.', titel: 'Einbaupos. / Tür-Nr.', art: 'text', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Lage' },
     { name: 'geschoss', kurz: 'Geschoss', titel: 'Geschoss', art: 'text', vorschlagen: true, inListe: true, breite: 80, kartenBreite: 1, gruppe: 'Lage' },
     { name: 'raum', kurz: 'Raum-Nr.', spalte: true, titel: 'Raum-Nr.', art: 'text', inListe: false, breite: 80, kartenBreite: 1, gruppe: 'Lage' },
