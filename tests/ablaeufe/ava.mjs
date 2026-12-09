@@ -130,8 +130,8 @@ ok(/R-1/.test(await a.locator('.am-leiste').innerText()) && /R-2/.test(await a.l
 { const z = await zelle('01.0010', 'lt. Firma'); await z.click(); await a.keyboard.press("F2"); await a.locator('.lvt-edit').fill('210'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(200); }
 ok(await a.locator('.lvt-zeile[data-id]', { has: a.locator('.lvt-edit') }).filter({ hasText: '01.0020' }).count() === 1, 'Enter: eine Zeile tiefer, gleich weitertippen');
 await a.locator('.lvt-edit').fill('80'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(150); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape');
-await eintragen('01.0010', 'aufgemessen', 'Wand: 10*12 + 10*8'); await a.waitForTimeout(300);
-ok((await (await zelle('01.0010', 'aufgemessen')).innerText()).trim() === '200', '01.0010 aufgemessen 200 (Rechenweg)');
+await eintragen('01.0010', '2. AR (Stand)', 'Wand: 10*12 + 10*8'); await a.waitForTimeout(300);
+ok((await (await zelle('01.0010', '2. AR (Stand)')).innerText()).trim() === '200', '01.0010 aufgemessen 200 (Rechenweg)');
 const pz = async (oz) => (await baumZeile(oz).locator('.lvt-zelle[data-spalte="pruef"]').innerText()).trim();
 ok(await pz('01.0010') === '✗' && await pz('01.0020') === '○', '01.0010: 210 laut Firma, 200 geprüft → ✗; 01.0020 noch offen ○');
 let amf = await a.locator('.lvt-fuss').innerText();
@@ -143,7 +143,7 @@ await baumZeile('01.0010').dblclick(); await a.locator('.am-karte').waitFor(); a
 ok(await a.evaluate(() => document.activeElement?.getAttribute('aria-label')) === 'Neue Aufmaßzeile', 'Aufmaß: Doppelklick auf eine Position – rechts die Karte, Cursor in der neuen Aufmaßzeile (wie bisher „erfassen“)');
 { const orte = await a.locator('.am-zeilen input[aria-label="Ort"]').evaluateAll((l) => l.map((e) => e.value)); const wege = await a.locator('.am-zeilen input[aria-label="Rechenweg"]').evaluateAll((l) => l.map((e) => e.value));
   ok(orte.length === 2 && orte[1] === 'lt. Firma' && wege[0] === 'Wand: 10*12 + 10*8' && wege[1] === '+ 10', 'Karte: eigene Zeile mit Rechenweg und Zeile „lt. Firma“ +10 – ' + JSON.stringify([orte, wege])); }
-{ const z = await zelle('01.0010', 'aufgemessen'); await z.click(); await a.keyboard.press("F2"); await a.locator('.lvt-edit').fill('10*'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(200); }
+{ const z = await zelle('01.0010', '2. AR (Stand)'); await z.click(); await a.keyboard.press("F2"); await a.locator('.lvt-edit').fill('10*'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(200); }
 ok(await a.locator('.hinweis.fehler').count() >= 1, 'unlesbarer Rechenweg: Meldung'); await a.keyboard.press('Escape');
 { const std = (await a.locator('.am-karte .am-std').innerText()).replace(/\s+/g, ' ');
   ok(/bisher|bis zur vorigen/.test(std) && /\(Stand\)\s*210/.test(std) && /Zuwachs\s*\+210/.test(std), 'Karte wie bisher: bisher · Rechnung (Stand) · Zuwachs – ' + std);

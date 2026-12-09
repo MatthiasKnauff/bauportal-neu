@@ -3,8 +3,9 @@
 // die Rechnung und steht danach fest. Abschlags- und Schlussrechnungen (Kette „Hauptauftrag“) sowie Nachtragsrechnungen
 // (Kette „Nachtrag“) bauen aufeinander auf: ihr Stand ist alles bis zu ihnen, ihr Zuwachs das seit der vorigen geprüften.
 // Stundenlohnrechnungen stehen für sich (nur ihre eigenen Zeilen).
-// Der Rechenweg folgt einer Regel: ohne Zeichen getippt ist er der Stand (bis einschließlich dieser Rechnung) – gespeichert mit dem
-// Stand davor als „basis“, die Zeile trägt die Differenz bei; mit „+“ davor ist er der Zuwachs.
+// Der Rechenweg folgt einer Regel (09.12.2026, überall gleich – Tabelle, Karte, Schritt für Schritt): ohne Vorzeichen getippt ist er
+// der Stand (bis einschließlich dieser Rechnung) – gespeichert mit dem Stand davor als „basis“, die Zeile trägt die Differenz bei;
+// mit „+“ oder „−“ davor ist er der Zuwachs (−10 = 10 weniger als bisher). Eine Beschriftung vor dem Doppelpunkt zählt nicht mit.
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import { rechenweg } from '../../kern/rechenweg';
 import type { Werte } from '../../kern/modell';
@@ -29,11 +30,14 @@ export const anteilVon = (z: E): number => { const a = zahlOderNull(z.werte.ante
 /** Der Anteil als Text für Rechenweg-Spalten („ · zu 70 %“), leer bei 100 %. */
 export const anteilText = (z: E): string => (anteilVon(z) === 1 ? '' : ` · zu ${String(Math.round(anteilVon(z) * 1000) / 10).replace('.', ',')} %`);
 /** Menge, die eine Rechenzeile beiträgt (null: Rechenweg nicht lesbar) – die aufgemessene Menge mal den anerkannten Anteil. */
+/** Mit Vorzeichen getippt (nach einer Beschriftung „Wand Nord:“) – dann ist es ein Zuwachs. */
+export const mitVorzeichen = (t: string) => /^[+\-−–]/.test((t.includes(':') ? t.slice(t.lastIndexOf(':') + 1) : t).trim());
+const ohnePlus = (t: string) => t.replace(/^(.*:)?\s*\+\s*/, '$1');
 export function beitrag(z: E): number | null {
   const t = String(z.werte.rechenweg ?? '').trim();
   if (!t) return 0;
-  const a = anteilVon(z);
-  if (t.startsWith('+')) { const v = rechenweg(t.slice(1)).summe; return v == null ? null : rund4(v * a); }
+  const a = anteilVon(z), stand = z.werte.basis != null && z.werte.basis !== '';   // Stand-Zeilen tragen den Stand davor
+  if (!stand && mitVorzeichen(t)) { const v = rechenweg(ohnePlus(t)).summe; return v == null ? null : rund4(v * a); }
   const s = rechenweg(t).summe;
   return s == null ? null : rund4(s * a - zahl(z.werte.basis));
 }
@@ -72,12 +76,12 @@ export function aktuelleRechnung<T extends E>(rechnungen: T[]): T | null {
   return R.find((x) => !geprueft(x)) ?? R.at(-1) ?? null;
 }
 
-/** Neue Rechenzeile aus einer Eingabe: „+ …“ = Zuwachs, sonst Stand (basis = Stand ohne diese Zeile). null: nicht lesbar. */
+/** Neue Rechenzeile aus einer Eingabe: mit „+“/„−“ = Zuwachs, sonst Stand (basis = Stand ohne diese Zeile). null: nicht lesbar. */
 export function zeileAus(eingabe: string, standOhne: number): { rechenweg: string; basis: number | null; beitrag: number } | null {
   const t = eingabe.trim(); if (!t) return null;
-  if (t.startsWith('+')) { const v = rechenweg(t.slice(1)).summe; return v == null ? null : { rechenweg: `+ ${t.slice(1).trim()}`, basis: null, beitrag: v }; }
+  if (mitVorzeichen(t)) { const v = rechenweg(ohnePlus(t)).summe; return v == null ? null : { rechenweg: t, basis: null, beitrag: v }; }
   const v = rechenweg(t).summe; if (v == null) return null;
-  return { rechenweg: t, basis: Math.round(standOhne * 10000) / 10000, beitrag: v - standOhne };
+  return { rechenweg: t, basis: Math.round(standOhne * 10000) / 10000, beitrag: rund4(v - standOhne) };
 }
 
 /** Prüfstand je Position: ✓ Menge der Firma = aufgemessen, ✗ weicht ab, ○ noch nichts aufgemessen. */
@@ -92,10 +96,22 @@ export function pruefung(firma: number | null | undefined, stand: number | undef
 const ARTNAME: Record<string, string> = { abschlag: 'Abschlagsrechnung', schluss: 'Schlussrechnung', nachtrag: 'Nachtragsrechnung', stundenlohn: 'Stundenlohnrechnung', einzel: 'Rechnung', sicherheit: 'Freigabe der Sicherheit' };
 /** Name wie im bisherigen Bauportal: „2. Abschlagsrechnung“ (gezählt je Art), die Schlussrechnung ohne Nummer. */
 export function rechnungTitel(r: E, rechnungen: E[]): string {
+  const eigen = String(r.werte.bezeichnung ?? '').trim();
+  if (eigen) return eigen;
   const art = String(r.werte.art || 'abschlag');
   if (art === 'schluss') return 'Schlussrechnung';
   const n = reihe(rechnungen.filter((x) => String(x.werte.art || 'abschlag') === art)).findIndex((x) => x.id === r.id) + 1;
   return `${n || ''}${n ? '. ' : ''}${ARTNAME[art] ?? 'Rechnung'}`;
+}
+/** Kurzname wie bisher in Spaltenköpfen und Knöpfen („bis 7. AR“, „SR (Stand)“) – gezählt je Art wie der Name; ein eigener Name gilt auch hier. */
+const KURZ: Record<string, string> = { abschlag: 'AR', schluss: 'SR', nachtrag: 'NR', stundenlohn: 'StR', einzel: 'Rg.', sicherheit: 'Sicherheit' };
+export function rechnungKurz(r: E, rechnungen: E[]): string {
+  const eigen = String(r.werte.bezeichnung ?? '').trim();
+  if (eigen) return eigen;
+  const art = String(r.werte.art || 'abschlag');
+  if (art === 'schluss') return 'SR';
+  const n = reihe(rechnungen.filter((x) => String(x.werte.art || 'abschlag') === art)).findIndex((x) => x.id === r.id) + 1;
+  return `${n ? `${n}. ` : ''}${KURZ[art] ?? 'Rg.'}`;
 }
 /** Hält eine offene Rechnung derselben Kette eine neue dieser Art auf? (Kumulierte Rechnungen bauen aufeinander auf – erst die offene
  *  prüfen. Eine zweite Schlussrechnung gibt es nicht. Stundenlohn steht für sich.) */

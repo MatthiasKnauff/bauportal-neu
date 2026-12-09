@@ -2531,6 +2531,14 @@ test('Aufmaß je Rechnung: Stand und Zuwachs, kumulierende Kette, Stundenlohn f�
   assert.equal(m.aktuelleRechnung(R)?.id, 'st', 'offen und am ältesten: die Stundenlohnrechnung (vor AR2 angelegt)');
   assert.deepEqual(m.zeileAus('150', 120), { rechenweg: '150', basis: 120, beitrag: 30 });
   assert.deepEqual(m.zeileAus('+ 2,5*2', 120), { rechenweg: '+ 2,5*2', basis: null, beitrag: 5 });
+  // die Regel aus dem Gespräch vom 09.12.2026: bisher 244,3 – Stand 300 ergibt +55,7, „+10“ den Stand 254,3, „−10“ den Stand 234,3
+  assert.equal(m.zeileAus('300', 244.3)!.beitrag, 55.7);
+  assert.equal(244.3 + m.zeileAus('+10', 244.3)!.beitrag, 254.3);
+  assert.equal(Math.round((244.3 + m.zeileAus('-10', 244.3)!.beitrag) * 10) / 10, 234.3);
+  assert.equal(m.zeileAus('− 10', 244.3)!.beitrag, -10, 'auch mit dem typografischen Minus');
+  assert.equal(m.zeileAus('Achse D: -2*5', 0)!.beitrag, -10, 'Vorzeichen nach der Beschriftung');
+  assert.equal(m.beitrag({ id: 'x', werte: { rechenweg: '-10', basis: 0 } }), -10, 'eine alte Stand-Zeile (mit basis) bleibt ein Stand');
+  assert.equal(m.beitrag({ id: 'x', werte: { rechenweg: '-10', basis: 5 } }), -15);
   assert.equal(m.zeileAus('10*', 0), null, 'unlesbar');
   // anerkannter Anteil (09.12.2026): Grobinstallation 200 m zu 70 % = 140; der Rest später als Zuwachs zu 30 % = 60; Stand-Zeile: 200 zu 90 % bei 100 davor = +80
   { const an = (rechenweg: string, anteil: number | null, basis: number | null = null) => ({ id: 'x', werte: { position: 'p', rechenweg, anteil, basis } });

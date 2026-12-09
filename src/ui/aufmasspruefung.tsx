@@ -6,7 +6,7 @@
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import { beitrag, geprueft as istGeprueft, ketteVon, mehrmenge, nachAufmass, pruefung, rechnungTitel, vorige, zeileAus } from '../module/ava/aufmass';
+import { beitrag, geprueft as istGeprueft, ketteVon, mehrmenge, nachAufmass, pruefung, rechnungTitel, mitVorzeichen, rechnungKurz, vorige, zeileAus } from '../module/ava/aufmass';
 import { abschliessen, aufmassVon, neueRechnung, setRechnungWahl, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
 import { gp, istZuschlag, lvMenge, zaehlt, zahl } from '../module/ava/rechnung';
 import { gpMit } from './avadaten';
@@ -30,7 +30,6 @@ import { RaumWahl, raeumeVon, type Raum } from './raumwahl';
 
 const buero = () => sicht.buero?.[BUERO_ID]?.werte;
 
-const RART: Record<string, string> = { abschlag: 'AR', schluss: 'SR', nachtrag: 'NT-Rg.', stundenlohn: 'Stundenlohn' };
 export function Aufmasspruefung(m: Mitte): JSX.Element {
   const lv = () => lvVon(m);
   const a = aufmassVon(() => lv()?.id);
@@ -45,17 +44,17 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     if (Z.length > 1) return 'Diese Position hat mehrere Aufmaßzeilen – rechts in der Karte ändern.';
     const ohne = (a.stand().get(q.id) ?? 0) - (Z[0] ? beitrag(Z[0]) ?? 0 : 0);
     if (!eingabe.trim()) { if (Z[0]) ausfuehren({ objekt: 'aufmass', art: 'loeschen', objektId: Z[0].id }, 'Aufmaß entfernen'); return; }
-    const neu = zeileAus(eingabe, ohne); if (!neu) return 'Den Rechenweg verstehe ich nicht – z. B. „4,5*5 + 2*16,25“ (Stand) oder „+ 2*2,5“ (Zuwachs).';
+    const neu = zeileAus(eingabe, ohne); if (!neu) return 'Den Rechenweg verstehe ich nicht – z. B. „300“ oder „4,5*5 + 2*16,25“ (Stand), „+ 10“ oder „− 10“ (Zuwachs).';
     const werte = { rechenweg: neu.rechenweg, basis: neu.basis };
     if (Z[0]) ausfuehren({ objekt: 'aufmass', art: 'aendern', objektId: Z[0].id, werte }, 'Aufmaß');
     else ausfuehren({ objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), lv: lvId(), position: q.id, rechnung: a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null, quelle: 'eigen', ...werte } }, 'Aufmaß');
   };
-  const vorTitel = () => { const v = vorige(a.rechnungen(), a.r()); return v ? `bis ${RART[String(v.werte.art)] ?? ''} ${String(v.werte.nummer ?? '')}`.trim() : 'bisher'; };
+  const vorTitel = () => { const v = vorige(a.rechnungen(), a.r()); return v ? `bis ${rechnungKurz(v, a.rechnungen())}` : 'bisher'; };
   const geprueft = (y: Zeile) => a.stand().get(y.id) ?? 0;
   const spalten = (): BaumSpalte[] => [
-    { ...LV_SPALTEN.find((s) => s.id === 'menge')!, titel: 'Menge LV', setzen: undefined }, { ...LV_SPALTEN.find((s) => s.id === 'einheit')!, setzen: undefined },
+    { ...LV_SPALTEN.find((s) => s.id === 'menge')!, titel: 'Auftragsmenge', setzen: undefined }, { ...LV_SPALTEN.find((s) => s.id === 'einheit')!, setzen: undefined },
     { id: 'ep', titel: 'EP Auftrag', aus: true, breite: 80, rechts: true, wert: (q) => { const e = a.ep(q); return e == null ? '' : eur(e); } },
-    ...(kum() ? [{ id: 'vor', titel: vorTitel(), aus: true, breite: 84, rechts: true, hilfe: 'Stand der vorigen geprüften Rechnung', wert: (q: Zeile) => zahlText(a.vor().get(q.id) || null) }] : []),
+    ...(kum() ? [{ id: 'vor', titel: vorTitel(), breite: 84, rechts: true, hilfe: 'Stand der vorigen geprüften Rechnung', wert: (q: Zeile) => zahlText(a.vor().get(q.id) || null) }] : []),
     { id: 'firma', titel: 'lt. Firma', breite: 78, rechts: true, hilfe: 'Menge (Stand) laut Rechnung der Firma',
       klasse: (q) => { const f = a.firma().get(q.id)?.werte.menge; if (f == null || f === '') return undefined; return pruefung(zahl(f), a.stand().get(q.id)) === 'stimmt' ? 'gut' : 'warn'; },
       wert: (q) => zahlText(a.firma().get(q.id)?.werte.menge),
@@ -64,13 +63,15 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
         if (alt) ausfuehren(n == null ? { objekt: 'rechnungsmenge', art: 'loeschen', objektId: alt.id } : { objekt: 'rechnungsmenge', art: 'aendern', objektId: alt.id, werte: { menge: n } }, 'Menge laut Firma');
         else if (n != null) ausfuehren({ objekt: 'rechnungsmenge', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), rechnung: a.r()!.id, position: q.id, menge: n } }, 'Menge laut Firma');
       } } : {}) },
-    { id: 'stand', titel: kum() ? 'aufgemessen' : 'Aufmaß', breite: 92, rechts: true, hilfe: 'Stand bis einschließlich dieser Rechnung – eintippen: Rechenweg (z. B. 4,5*5 + 2*16,25), mit „+“ davor ein Zuwachs',
+    { id: 'stand', titel: a.r() ? `${rechnungKurz(a.r()!, a.rechnungen())} (Stand)` : kum() ? 'aufgemessen' : 'Aufmaß', breite: 92, rechts: true, hilfe: 'Stand bis einschließlich dieser Rechnung – eintippen: Rechenweg (z. B. 4,5*5 + 2*16,25), mit „+“ davor ein Zuwachs',
       wert: (q) => { const s = a.stand().get(q.id); const pct = zahl(q.werte.menge) ? Math.round((s ?? 0) / zahl(q.werte.menge) * 100) : null; return s == null ? '' : `${zahlText(s)}${pct != null && pct > 100 ? ` (${pct} %)` : ''}`; },
       klasse: (q) => { const m = mehrmenge(a.stand().get(q.id) ?? 0, zahl(q.werte.menge), buero()); return m ? `ueber-${m}` : undefined; },
-      roh: (q) => { const Z = a.eigene(q.id); return Z.length === 1 ? String(Z[0]!.werte.rechenweg ?? '') : zahlText(a.stand().get(q.id)); }, setzen: direkt },
-    ...(kum() ? [{ id: 'zuwachs', titel: 'Zuwachs', aus: true, breite: 80, rechts: true, hilfe: 'seit der vorigen geprüften Rechnung – eintippen fügt hinzu',
+      roh: (q) => zahlText(a.stand().get(q.id)), setzen: direkt },
+    // Rechenweg (09.12.2026, eine Regel wie in der Karte): zeigt immer den Zuwachs dieser Rechnung mit Vorzeichen – die Summe ihrer Zeilen;
+    // getippt mit „+“/„−“ ein Zuwachs, ohne Vorzeichen ein Stand (300 bei bisher 244,3 → +55,7)
+    ...(kum() ? [{ id: 'zuwachs', titel: 'Rechenweg', breite: 96, rechts: true, hilfe: 'Zuwachs in dieser Rechnung – „+ 10“ oder „− 10“ ändert den Stand um 10, eine Zahl ohne Vorzeichen ist der Stand',
       wert: (q: Zeile) => { const d = (a.stand().get(q.id) ?? 0) - (a.vor().get(q.id) ?? 0); return Math.abs(d) < 1e-9 ? '' : `${d > 0 ? '+' : ''}${zahlText(d)}`; },
-      roh: () => '+ ', setzen: (q: Zeile, t: string) => direkt(q, t.trim().startsWith('+') ? t : `+ ${t}`) }] : []),
+      roh: (q: Zeile) => { const Z = a.eigene(q.id); return Z.length === 1 && mitVorzeichen(String(Z[0]!.werte.rechenweg ?? '')) ? String(Z[0]!.werte.rechenweg) : '+ '; }, setzen: direkt }] : []),
     { id: 'pruef', titel: '', breite: 34, hilfe: '✓ stimmt mit der Firma · ✗ weicht ab · ○ noch nichts aufgemessen', wert: (q) => {
       const f = a.firma().get(q.id)?.werte.menge; if ((f == null || f === '') && a.stand().get(q.id) == null) return '';
       return { stimmt: '✓', abweichend: '✗', offen: '○' }[pruefung(f == null || f === '' ? null : zahl(f), a.stand().get(q.id))]; },
@@ -123,7 +124,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     ...(a.r() && schreiben() ? [{ titel: 'Mengen der Firma', zeichen: 'datei_runter', gruppe: 'Übernehmen', tun: uebernehmen }] : []),
     // wie bisher: nur die Positionen mit Aufmaß in der gewählten Rechnung zeigen
     ...(a.r() && nachAufmass(a.r()!) ? [{ titel: 'Alle Positionen', zeichen: 'liste', gruppe: 'Zeigen', an: !nurRechnung(), tun: () => setNurRechnung(false) },
-      { titel: `nur in ${RART[String(a.r()!.werte.art)] ?? 'Rechnung'}`, zeichen: 'aufmass', gruppe: 'Zeigen', an: nurRechnung(), tun: () => setNurRechnung(true) }] : []),
+      { titel: `nur in ${rechnungKurz(a.r()!, a.rechnungen())}`, zeichen: 'aufmass', gruppe: 'Zeigen', an: nurRechnung(), tun: () => setNurRechnung(true) }] : []),
   ];
   const [nurRechnung, setNurRechnung] = createSignal(false);
   const mitAufmass = () => { const r = a.r(); if (!nurRechnung() || !r) return null;
@@ -171,7 +172,8 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   const a = aufmassVon(() => String(p.position.werte.lv));
   const q = () => p.position;
   // in der Reihenfolge der Eingabe – so rechnen auch Stand und Zuwachs (das Datum ist nicht mehr vorbelegt und ordnet nicht mehr, 09.12.2026)
-  const alle = createMemo(() => a.zeilen().filter((z) => z.werte.position === q().id));
+  // nur die Zeilen dieser Rechnung (09.12.2026) – mehrere Zeilen (Abschnitte, Tage bei Stundenlohn) sind zusammen ihr Zuwachs
+  const alle = createMemo(() => a.eigene(q().id));
   // Aufmaß nur zu einer Rechnung (Entscheidung 09.12.2026) – ohne Rechnung lässt sich nichts erfassen
   const schreiben = () => darf('aufmass', 'schreiben') && !!a.r() && !a.fest();
   const stand = () => a.stand().get(q().id) ?? 0, menge = () => zahl(q().werte.menge), pct = () => (menge() ? Math.round(stand() / menge() * 100) : null);
@@ -187,7 +189,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   };
   const rechenwegAendern = (z: Zeile, t: string) => {
     const ohne = stand() - (beitrag(z) ?? 0), neu = zeileAus(t, ohne);
-    if (!neu) { hinweis('Den Rechenweg verstehe ich nicht – z. B. „4,5*5 + 2*16,25“ (Stand) oder „+ 2*2,5“ (Zuwachs).', { art: 'fehler' }); return; }
+    if (!neu) { hinweis('Den Rechenweg verstehe ich nicht – z. B. „300“ oder „4,5*5 + 2*16,25“ (Stand), „+ 10“ oder „− 10“ (Zuwachs).', { art: 'fehler' }); return; }
     aendern(z, { rechenweg: neu.rechenweg, basis: neu.basis }, 'Rechenweg');
   };
   // wie bisher: vorige/nächste Position (auch Alt+↑/↓) und der Stand – was davor war, was diese Rechnung hat, was dazukommt
@@ -196,7 +198,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   const taste = (e: KeyboardEvent) => { if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return; e.preventDefault(); schritt(e.key === 'ArrowUp' ? -1 : 1); };
   document.addEventListener('keydown', taste); onCleanup(() => document.removeEventListener('keydown', taste));
   const kum = () => !a.r() || ketteVon(a.r()!) !== null;
-  const kurz = (r: Zeile) => `${RART[String(r.werte.art)] ?? ''} ${String(r.werte.nummer ?? '')}`.trim();
+  const kurz = (r: Zeile) => rechnungKurz(r, a.rechnungen());
   const vor = () => a.vor().get(q().id) ?? 0;
   const eh = () => String(q().werte.einheit ?? '');
   const [neu, setNeu] = createSignal('');
@@ -227,7 +229,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
           <div><span>Zuwachs</span><b>{stand() - vor() > 0 ? '+' : ''}{zahlText(stand() - vor()) || '0'} {eh()}</b></div></div>
       </Show>
       <table ref={spaltenZiehbar('aufmass.zeilen')} class="am-zeilen">
-        <thead><tr><th>Datum</th><th>Ort / Bauteil</th><th>Rechenweg</th><th class="zahl" title="Anerkannter Anteil in Prozent, z. B. 70 für die Grobinstallation oder 90 für das Gerüst vor dem Abbau – leer = 100 %. Menge und Wert zählen zu diesem Anteil.">anerk. %</th><th class="zahl">Menge</th><th /></tr></thead>
+        <thead><tr><th>Datum</th><th>Ort / Bauteil</th><th>Rechenweg</th><th class="zahl" title="Anerkannter Anteil in Prozent, z. B. 70 für die Grobinstallation oder 90 für das Gerüst vor dem Abbau – leer = 100 %. Menge und Wert zählen zu diesem Anteil.">anerk. %</th><th class="zahl">ergibt</th><th /></tr></thead>
         <tbody>
           <For each={alle()} fallback={<tr><td colSpan={6} class="still-text">Noch kein Aufmaß für diese Position.</td></tr>}>{(z) => {
             const rz = () => R(z.werte.rechnung);
@@ -238,19 +240,19 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
                 <td><input value={String(z.werte.ort ?? '')} disabled={!frei()} aria-label="Ort" onChange={(e) => aendern(z, { ort: e.currentTarget.value }, 'Ort')} /></td>
                 <td><input value={String(z.werte.rechenweg ?? '')} disabled={!frei()} aria-label="Rechenweg" onChange={(e) => rechenwegAendern(z, e.currentTarget.value)} /></td>
                 <td class="zahl"><input class="am-anteil" inputmode="decimal" value={anteilAls(z)} placeholder="100" disabled={!frei()} aria-label="anerkannt in Prozent" onChange={(e) => anteilAendern(z, e.currentTarget)} /></td>
-                <td class="zahl">{beitrag(z) == null ? '?' : `${(beitrag(z) ?? 0) >= 0 ? '+' : ''}${zahlText(beitrag(z))}`}<Show when={z.werte.rechnung}><br /><small class="still-text">{String(R(z.werte.rechnung)?.werte.nummer ?? '')}</small></Show></td>
+                <td class="zahl">{beitrag(z) == null ? '?' : `${(beitrag(z) ?? 0) >= 0 ? '+' : ''}${zahlText(beitrag(z))}`}</td>
                 <td><Show when={frei()}><button type="button" class="knopf klein still" aria-label="Zeile löschen" onClick={() => ausfuehren({ objekt: 'aufmass', art: 'loeschen', objektId: z.id }, 'Aufmaßzeile löschen')}>✕</button></Show></td>
               </tr>);
           }}</For>
         </tbody>
       </table>
       <Show when={schreiben()}>
-        <div class="am-neu"><input ref={(el) => createEffect(() => { if (erfassen() === q().id) queueMicrotask(() => { if (el.isConnected) { el.focus(); setErfassen(null); } }); })} value={neu()} placeholder="Stand (z. B. 4,5*5 + 2*16,25) oder + Zuwachs" aria-label="Neue Aufmaßzeile" onInput={(e) => setNeu(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); dazu(); } }} />
+        <div class="am-neu"><input ref={(el) => createEffect(() => { if (erfassen() === q().id) queueMicrotask(() => { if (el.isConnected) { el.focus(); setErfassen(null); } }); })} value={neu()} placeholder="Stand (z. B. 300) oder + / − Zuwachs" aria-label="Neue Aufmaßzeile" onInput={(e) => setNeu(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); dazu(); } }} />
           <button type="button" class="knopf" onClick={dazu}>Hinzufügen</button></div>
         {/* als kurze Liste statt eines Blocks (Wunsch 09.12.2026: „Text hübsch hinsetzen“) */}
         <ul class="am-hilfe still-text klein-text">
-          <li><b>4,5*5</b> – der Stand bis einschließlich dieser Rechnung</li>
-          <li><b>+ 10</b> – ein Zuwachs zum bisherigen Stand</li>
+          <li><b>300</b> oder <b>4,5*5</b> – ohne Vorzeichen der Stand bis einschließlich dieser Rechnung (ergibt den Zuwachs zur vorigen)</li>
+          <li><b>+ 10</b> / <b>− 10</b> – Zuwachs: 10 mehr bzw. weniger als bisher</li>
           <li><b>Wand Nord: 2,5*3</b> – Text vor dem Doppelpunkt ist die Beschriftung</li>
           <li><b>anerk. %</b> – nur ein Teil wird anerkannt (z. B. Grobinstallation 70, Gerüst vor dem Abbau 90); Menge und Wert zählen zu diesem Anteil, den Rest später als eigene Zeile</li>
         </ul>

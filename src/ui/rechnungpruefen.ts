@@ -64,8 +64,9 @@ export function aufmassVon(lvId: () => string | undefined) {
   const ep = (q: Zeile) => epf()(q);
   const firma = createMemo(() => new Map(lebende('rechnungsmenge').filter((m) => m.werte.rechnung === r()?.id).map((m) => [String(m.werte.position), m])));
   const fest = () => !!r() && istGeprueft(r()!);
-  /** Zeilen dieser Rechnung für eine Position (laufend, bei Stundenlohn: ihre eigenen). */
-  const eigene = (pos: string) => zeilen().filter((z) => z.werte.position === pos && (r() && ketteVon(r()!) === null ? z.werte.rechnung === r()!.id : !z.werte.rechnung));
+  /** Zeilen dieser Rechnung für eine Position – nur ihre, nie die früherer Rechnungen (09.12.2026): offen die laufenden, geprüft und
+   *  bei Stundenlohn ihre eigenen. Was früher aufgemessen wurde, steht nur als Summe in „bis zur vorigen“. */
+  const eigene = (pos: string) => zeilen().filter((z) => z.werte.position === pos && (r() && (ketteVon(r()!) === null || fest()) ? z.werte.rechnung === r()!.id : !z.werte.rechnung));
   return { rechnungen, r, zeilen, stand, vor, ep, firma, fest, eigene, auftrag };
 }
 

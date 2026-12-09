@@ -406,6 +406,8 @@ export const rechnung: ObjektModell = {
     { name: 'firma', titel: 'Firma', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200, gruppe: 'Rechnung' },
     { name: 'art', titel: 'Art', art: 'auswahl', optionen: RECHNUNGSARTEN, inListe: true, breite: 160, gruppe: 'Rechnung' },
     { name: 'nummer', titel: 'Rechnungsnummer', art: 'text', inListe: true, breite: 140, gruppe: 'Rechnung' },
+    // eigener Name (wie bisher, Wunsch 09.12.2026): leer = „8. Abschlagsrechnung“; steht dann überall – Leiste, Baum, Karte, Ausdrucke
+    { name: 'bezeichnung', titel: 'Bezeichnung (leer: automatisch, z. B. „8. Abschlagsrechnung“)', art: 'text', gruppe: 'Rechnung' },
     // Reihenfolge im Auftrag (Fehler 09.12.2026: mit einem Rechnungsdatum rutschte eine neue Rechnung vor geprüfte – deren Nummer und „bisher“ änderten sich):
     // beim Anlegen die nächste Nummer je LV, danach fest – die Kette und „n. Abschlagsrechnung“ folgen nur ihr
     { name: 'lfd', titel: 'Laufende Nummer im Auftrag', art: 'text', eindeutig: { je: ['lv'], fortlaufend: 1 }, verborgen: true },
