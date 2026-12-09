@@ -8,6 +8,7 @@ for s in bzpkarte bzpstand bzpneu kataus; do lauf; timeout 250 node bzp.mjs >/de
 for s in einlesen adressen wahl werte tueren ifc briefbogen druckbearb; do lauf; echo -n "$s: $(timeout 300 node $s.mjs 2>&1 | grep -cE '^FEHLT|Error') "; done; echo
 lauf; timeout 300 node ifc.mjs >/dev/null 2>&1; timeout 300 node gmwahl.mjs >/dev/null 2>&1; echo "tueren2: $(timeout 300 node tueren2.mjs 2>&1 | grep -cE '^FEHLT|Error')"
 lauf; timeout 300 node tueren.mjs >/dev/null 2>&1; echo "tuerexcel: $(timeout 300 node tuerexcel.mjs 2>&1 | grep -cE "^FEHLT|Error")"
+lauf; timeout 300 node tueren.mjs >/dev/null 2>&1; echo "fensterneu: $(timeout 300 node fensterneu.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node bautagebuch.mjs >/dev/null 2>&1; echo "btfoto: $(timeout 300 node btfoto.mjs 2>&1 | grep -cE '^FEHLT|Error')"
 lauf; timeout 250 node bautagebuch.mjs >/dev/null 2>&1; timeout 250 node bzp.mjs >/dev/null 2>&1; echo "rollen: $(timeout 300 node rollen.mjs 2>&1 | grep -cE '^FEHLT|Error') rollen2: $(timeout 300 node rollen2.mjs 2>&1 | grep -cE '^FEHLT|Error')"
 lauf; echo "ablrollen: $(timeout 300 node ablrollen.mjs 2>&1 | grep -cE '^FEHLT|Error')"

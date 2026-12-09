@@ -106,7 +106,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .suche { flex: 1; min-width: 0; max-width: calc(360 * var(--px)); min-height: calc(36 * var(--px)); padding: 0 calc(12 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(8 * var(--px)) * var(--rund-bedien)); }
 .zaehler { flex: 1; font-size: calc(13 * var(--px)); color: var(--text-still); white-space: nowrap; }
 .tabelle-rollen { flex: 1; overflow: auto; outline-offset: -2px; }
-.tabelle { border-collapse: collapse; width: 100%; table-layout: fixed; min-width: 100%; }
+.tabelle { border-collapse: collapse; width: 100%; table-layout: fixed; min-width: 100%; background: var(--flaeche); }   /* deckend: feste Spalten und rollende sehen gleich aus, auch auf einem Grund mit Verlauf (08.12.2026) */
 .tabelle.eigene-breiten { min-width: 0; }   /* gezogene Breiten gelten genau (wie in Excel), auch wenn die Tabelle schmaler als das Fenster wird */
 .tabelle th { background: var(--still-hell); border-bottom: 1px solid var(--rand); padding: 0; text-align: left; font-weight: 600; font-size: calc(13 * var(--px)); z-index: 1; }
 .tabelle th button { width: 100%; min-height: calc(34 * var(--px)); padding: 0 calc(10 * var(--px)); border: 0; background: transparent; text-align: left; cursor: pointer; font-weight: 600; display: flex; gap: calc(6 * var(--px)); align-items: center; }
@@ -1227,7 +1227,8 @@ html[data-oben="2"][data-oben-zeigen] .abfolge { display: flex; position: fixed;
 .textvorschlag > input { width: 100%; box-sizing: border-box; }
 /* Auswahl (mehrere wählen): Haken vorn, gewählte Zeilen getönt, schwebende Leiste unten über der Liste – nichts schiebt die Liste */
 .auswahl-haken { width: calc(16 * var(--px)); height: calc(16 * var(--px)); margin: 0; accent-color: var(--akzent); cursor: pointer; }
-.tabelle .haken-zelle { width: calc(34 * var(--px)); text-align: center; padding: 0; }
+.tabelle .haken-zelle { width: calc(34 * var(--px)); text-align: center; padding: 0; position: sticky; left: 0; z-index: 1; background: var(--flaeche); }   /* steht beim waagerechten Rollen (wie die Zeilennummer) */
+.tabelle th.haken-zelle { z-index: 3; background: var(--still-hell); } .tabelle tr.gewaehlt td.haken-zelle { background: var(--akzent-hell); } .tabelle tr.markiert td.haken-zelle { background: color-mix(in srgb, var(--akzent) 10%, var(--flaeche)); }
 .tabelle tbody tr.markiert { background: color-mix(in srgb, var(--akzent) 10%, var(--flaeche)); }
 .tabelle tbody tr.markiert.gewaehlt { background: color-mix(in srgb, var(--akzent) 18%, var(--flaeche)); }
 .kachelliste-eintrag.mit-haken { position: relative; padding-left: calc(36 * var(--px)); } .kachelliste-eintrag > .auswahl-haken { position: absolute; left: calc(12 * var(--px)); top: calc(14 * var(--px)); }
@@ -2115,7 +2116,8 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .tabelle .streifen { padding: 0; background: var(--still-hell); }
 .tabelle .nummer-zelle { position: sticky; left: 0; z-index: 1; width: calc(38 * var(--px)); padding: 0 calc(6 * var(--px)); text-align: right; color: var(--text-still); font-size: calc(12 * var(--px)); background: var(--still-hell); }
 .tabelle th.nummer-zelle { z-index: 3; }
-.tabelle td.feste-spalte { background: var(--flaeche); } .tabelle tr.gewaehlt td.feste-spalte { background: var(--akzent-hell); }
+.tabelle td.feste-spalte { background: var(--flaeche); z-index: 1; } .tabelle tr.gewaehlt td.feste-spalte { background: var(--akzent-hell); }
+.tabelle tbody tr:hover > td:is(.feste-spalte, .haken-zelle) { background: var(--still-hell); } .tabelle tr.markiert > td.feste-spalte { background: color-mix(in srgb, var(--akzent) 10%, var(--flaeche)); } .tabelle tr.markiert.gewaehlt > td:is(.feste-spalte, .haken-zelle) { background: color-mix(in srgb, var(--akzent) 18%, var(--flaeche)); }
 .tabelle th.feste-spalte { z-index: 3; }
 .tabelle :is(td, th).feste-letzte { border-right: 2px solid var(--akzent); }   /* gleich stark wie „:last-child“, steht danach */
 /* Spaltensätze als Reiter über der Tabelle (Stellschraube tabelle.saetze), darunter der Hinweis – wie die Türliste bisher */
@@ -2129,7 +2131,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 /* Fenster- & Türliste wie bisher: Listen als Reiter, Knopfzeile, Ausstattung als Marken */
 .marken { display: inline-flex; gap: calc(3 * var(--px)); flex-wrap: nowrap; } .marke { font-size: calc(11 * var(--px)); padding: 1px calc(6 * var(--px)); border-radius: calc(999 * var(--px)); background: var(--akzent-hell); color: var(--text); white-space: nowrap; }
 /* Tabelle wie in Excel (Stellschraube excel): markierter Bereich, Ausfüllkästchen unten rechts, Ziel beim Ausfüllen */
-.tabelle-rollen.excel { user-select: none; } .tabelle-rollen.excel td { position: relative; }
+.tabelle-rollen.excel { user-select: none; } .tabelle-rollen.excel td:not(.haken-zelle, .nummer-zelle) { position: relative; }   /* Füllkästchen; Haken und Zeilennummer bleiben fest (sticky ist auch Bezug für das Kästchen) */
 /* der markierte Bereich gilt in jeder Zeile (gewählt, feste Spalte, Ziel beim Ziehen): Gewicht wie die stärkste Zeilenregel, ohne !important */
 .tabelle tr:is(tr, .gewaehlt) > td.im-bereich { background: color-mix(in srgb, var(--akzent) 13%, var(--flaeche)); }
 .tabelle tr:is(tr, .gewaehlt) > td.fuell-ziel { background: color-mix(in srgb, var(--akzent) 7%, var(--flaeche)); outline: 1px dashed var(--akzent); outline-offset: -1px; }

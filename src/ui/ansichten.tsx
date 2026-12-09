@@ -644,7 +644,7 @@ const tuerAnsicht = (g: Gattung): Anpassung => ({ kopf: () => <AvaProjektKopf />
   knoepfe: (z) => tuerKnoepfe(String(z.projekt), g), oben: (z) => <TuerlisteOben projekt={String(z.projekt)} gattung={g} />,
   fest: (): Record<string, string> => { const l = projektId() ? gewaehlteListe(projektId()!) : undefined; return l ? { liste: l } : {}; },
   nur: (w) => gattungVon(w) === g,
-  neuVorgabe: (vorhandene) => neueZeileVorgabe(vorhandene, g), vorNeu: () => ersteListe(projektId()),
+  neuVorgabe: (vorhandene, schon, nach) => neueZeileVorgabe(vorhandene, g, nach), vorNeu: () => ersteListe(projektId()),
   zelle: (f, z) => (f.name === 'ausstattung' ? <span class="marken">{String(z.werte.ausstattung ?? '').split(',').filter(Boolean).map((w) => <span class="marke">{AUSSTATTUNG.find((o) => o.wert === w)?.titel ?? w}</span>)}</span> : undefined),
   tabelle: { saetze: g === 'fenster' ? FENSTER_SAETZE : TUER_SAETZE, excel: true, gruppenKopf: true, zeilenNummern: true, festeSpalten: ['nr', 'geschoss', 'raum'],
     hinweis: 'Wie in Excel: klicken/ziehen markiert (Umschalt erweitert, Zeilennummer markiert ganze Zeilen), Tippen oder Doppelklick schreibt, Entf löscht, Strg+C / Strg+X / Strg+V kopiert und fügt ein – auch aus Excel –, Strg+D füllt nach unten, Strg+R nach rechts, das Kästchen unten rechts an der Markierung zieht eine Reihe (Nummern zählen hoch), Strg+Z macht rückgängig. Rechtsklick: Menü wie in Excel. Spalten wählen: Rechtsklick auf den Tabellenkopf; Klick auf eine Gruppe über den Spalten klappt sie zu.' },

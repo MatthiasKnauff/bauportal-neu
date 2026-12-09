@@ -115,7 +115,7 @@ export function ObjektAnsicht(p: {
   // Neue Einträge übernehmen auch den Filter links, wo er genau einen Wert hat (wie im bisherigen Bauportal: Art und Gewerk vorbelegt)
   const ausFilter = (): Werte => Object.fromEntries(lfs.flatMap((lf, nr) => { const w = lf.feld ? werteIn(bed(), `l${nr}`) : []; return w.length === 1 ? [[lf.feld!, w[0]!]] : []; }));
   const neuStart = (werte: Werte = {}) => {
-    a.vorNeu?.(); const da = { ...ausFilter(), ...ausAst(), ...werte, ...fest() }, start = { ...(a.neuVorgabe?.(lebend(), da) ?? {}), ...da };
+    a.vorNeu?.(); const da = { ...ausFilter(), ...ausAst(), ...werte, ...fest() }, start = { ...(a.neuVorgabe?.(lebend(), da, karte()) ?? {}), ...da };
     if (!a.neuSofort) { setNeu(start); return; }
     const id = neueKennung();
     ausfuehrenMehrere([{ objekt: m.name, art: 'anlegen', objektId: id, werte: start }], `${a.neuTitel ?? m.titel} anlegen`);
@@ -199,7 +199,7 @@ export function ObjektAnsicht(p: {
     onZeileEinfuegen: (nach) => {
       a.vorNeu?.();
       const id = neueKennung(), da = { ...fest() };
-      ausfuehrenMehrere([{ objekt: m.name, art: 'anlegen', objektId: id, werte: { ...(a.neuVorgabe?.(nach ? [nach] : lebend(), da) ?? {}), ...da } }], `${m.titel} einfügen`);
+      ausfuehrenMehrere([{ objekt: m.name, art: 'anlegen', objektId: id, werte: { ...(a.neuVorgabe?.(nach ? [nach] : lebend(), da, nach) ?? {}), ...da } }], `${m.titel} einfügen`);
       setGewaehlt(id);
     },
     onDuplizieren: (ids) => {

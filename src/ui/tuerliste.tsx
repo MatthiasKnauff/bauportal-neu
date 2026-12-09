@@ -125,12 +125,28 @@ const listeNeu = (projekt: string) => {
 };
 /** Nr. hochzählen wie bisher: „T 07“ → „T 08“, „F01a“ bleibt ohne Zahl am Ende leer. */
 export const naechsteNr = (nr: unknown) => { const m = /^(.*?)(\d+)(\D*)$/.exec(String(nr ?? '')); return m ? m[1]! + String(Number(m[2]) + 1).padStart(m[2]!.length, '0') + m[3]! : ''; };
-/** Neue Zeile wie bisher: die Ausführung der letzten Zeile, Nr. hochgezählt, Raum und Bemerkung leer. */
-export const neueZeileVorgabe = (vorhandene: Zeile[], g: Gattung): Record<string, string | number | boolean | null> => {
-  const letzte = [...vorhandene].filter((z) => gattungVon(z.werte) === g).sort((a, b) => String(a.werte.nr ?? '').localeCompare(String(b.werte.nr ?? ''), 'de', { numeric: true })).at(-1);
-  if (!letzte) return { anzahl: 1, art: g === 'fenster' ? 'Fenster' : 'Innentür', nr: g === 'fenster' ? 'F01' : 'T01' };
-  const { nr, raum: _r, raumname: _n, zu: _z, bem: _b, bauteil: _t, projekt: _p, liste: _l, ...ausfuehrung } = letzte.werte;
-  return { ...(ausfuehrung as Record<string, string | number | boolean | null>), nr: naechsteNr(nr) };
+const nachNr = (a: Zeile, b: Zeile) => String(a.werte.nr ?? '').localeCompare(String(b.werte.nr ?? ''), 'de', { numeric: true });
+/** Nr. einer neuen Zeile, die in der Liste (nach Nr. sortiert) gleich hinter „vor“ steht und noch frei ist: hochgezählt (F03 → F04); ist die schon
+ *  vergeben oder hat „vor“ keine Zahl am Ende, ein Buchstabe dahinter (F03 → F03a, „Flur“ → „Flur a“). Ohne „vor“: die erste Nr. der Gattung. */
+export function nrDahinter(vor: string, vergeben: Set<string>, g: Gattung): string {
+  if (!vor) { for (let i = 1; ; i++) { const n = `${g === 'fenster' ? 'F' : 'T'}${String(i).padStart(2, '0')}`; if (!vergeben.has(n)) return n; } }
+  const hoch = naechsteNr(vor);
+  if (hoch && !vergeben.has(hoch)) return hoch;
+  const vorn = /\d$/.test(vor) ? vor : `${vor} `;
+  for (const b of 'abcdefghijklmnopqrstuvwxyz') if (!vergeben.has(vorn + b)) return vorn + b;
+  return `${vorn}${vergeben.size + 1}`;
+}
+/** Neue Zeile wie bisher: die Ausführung der Vorlage, Raum und Bemerkung leer. Sie steht unter der aktivierten Zeile, sonst am Ende der Liste
+ *  (Wunsch 08.12.2026) – die Nr. ist danach gewählt (nrDahinter), denn die Liste ist nach Nr. sortiert. */
+export const neueZeileVorgabe = (vorhandene: Zeile[], g: Gattung, nach?: Zeile): Record<string, string | number | boolean | null> => {
+  const eigene = (nach ? lebende('tuer').filter((z) => z.werte.liste === nach.werte.liste) : vorhandene).filter((z) => gattungVon(z.werte) === g);
+  const vorlage = nach && gattungVon(nach.werte) === g ? nach : [...eigene].sort(nachNr).at(-1);
+  // ohne aktivierte Zeile ans Ende: hinter die größte Nr. – leere Nr. stehen vorn und zählen nicht
+  const vor = nach && gattungVon(nach.werte) === g ? String(nach.werte.nr ?? '') : String([...eigene].filter((z) => String(z.werte.nr ?? '').trim()).sort(nachNr).at(-1)?.werte.nr ?? '');
+  const nr = nrDahinter(vor, new Set(eigene.map((z) => String(z.werte.nr ?? ''))), g);
+  if (!vorlage) return { anzahl: 1, art: g === 'fenster' ? 'Fenster' : 'Innentür', nr };
+  const { nr: _nr, raum: _r, raumname: _n, zu: _z, bem: _b, bauteil: _t, projekt: _p, liste: _l, ...ausfuehrung } = vorlage.werte;
+  return { ...(ausfuehrung as Record<string, string | number | boolean | null>), nr };
 };
 /** Stückzahl einer Liste (Anzahl je Zeile, mindestens 1). */
 const stueck = (zeilen: Zeile[]) => zeilen.reduce((s, z) => s + Math.max(1, Number(z.werte.anzahl ?? 1) || 1), 0);

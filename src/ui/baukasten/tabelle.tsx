@@ -266,7 +266,10 @@ export function Tabelle(p: {
   const links = createMemo(() => { const aus: Record<string, number> = {}; let x = haken() + nummer();
     for (const f of gezeigt()) { if (!p.festeSpalten?.includes(f.name)) break; aus[f.name] = x; x += spaltenbreite(f); } return aus; });
   const letzteFeste = () => Object.keys(links()).pop();
-  const fest = (f: Feld) => (links()[f.name] !== undefined ? { position: 'sticky' as const, left: `${links()[f.name]}px`, 'z-index': 1 } : undefined);
+  // z-Ebene über die Klasse (feste-spalte): im Kopf liegen die festen Zellen über den rollenden (inline gesetzt lag „Raum“ über „Nr.“)
+  const fest = (f: Feld) => (links()[f.name] !== undefined ? { position: 'sticky' as const, left: `${links()[f.name]}px` } : undefined);
+  /** Zeilennummer steht beim waagerechten Rollen rechts neben dem Haken (beide fest, sonst rollten Inhalte unter die festen Spalten) */
+  const nummerLinks = () => ({ left: `${haken()}px` });
 
   const waehle = (z: Zeile | undefined) => {
     if (!z) return;
@@ -393,14 +396,14 @@ export function Tabelle(p: {
           <thead>
           <Show when={p.gruppenKopf}>
             <tr class="gruppenkopf">
-              <Show when={p.auswahl}><th class="haken-zelle" /></Show><Show when={p.zeilenNummern}><th class="nummer-zelle" /></Show>
+              <Show when={p.auswahl}><th class="haken-zelle" /></Show><Show when={p.zeilenNummern}><th class="nummer-zelle" style={nummerLinks()} /></Show>
               <For each={gruppenZeile()}>{(g) => <th colSpan={g.n} classList={{ zu: g.zu }} title={g.zu ? `${g.titel} wieder aufklappen` : `${g.titel} – Klick klappt die Gruppe zu`}>
                 <button type="button" onClick={() => gruppeSchalten(g.titel)} aria-expanded={!g.zu}>{g.zu ? '▸' : g.titel}</button></th>}</For>
             </tr>
           </Show>
           <tr onContextMenu={(e) => { e.preventDefault(); spaltenAuf(e); }}>
             <Show when={p.auswahl}>{(a) => <th class="haken-zelle" rowSpan={p.onFilter ? 2 : 1}><KopfHaken auswahl={a()} reihe={reihe} /></th>}</Show>
-            <Show when={p.zeilenNummern}><th class="nummer-zelle" rowSpan={p.onFilter ? 2 : 1} /></Show>
+            <Show when={p.zeilenNummern}><th class="nummer-zelle" style={nummerLinks()} rowSpan={p.onFilter ? 2 : 1} /></Show>
             <For each={gezeigt()}>{(f) => istStreifen(f) ? <th class="streifen" /> : (
               <th style={fest(f)} classList={{ zahl: f.art === 'zahl', 'feste-spalte': links()[f.name] !== undefined, 'feste-letzte': f.name === letzteFeste() }} aria-sort={zeigt()?.feld === f.name ? (zeigt()!.ab ? 'descending' : 'ascending') : 'none'} {...spalten.ziehbar(f.name)}>
                 <button onClick={() => kopfKlick(f.name)}>
@@ -428,7 +431,7 @@ export function Tabelle(p: {
                 onPointerDown={lang.onPointerDown} onPointerMove={lang.onPointerMove} onPointerUp={lang.onPointerUp} onPointerCancel={lang.onPointerCancel}
                 onContextMenu={(e) => { lang.onContextMenu(e); if (e.defaultPrevented) return; if (p.excel && bereich()) { e.preventDefault(); zeigeMenue(e, excelMenue(z)); return; } if (p.auswahl?.hat(z.id) && p.auswahlMenue) { e.preventDefault(); p.auswahlMenue(e); return; } if (!p.zeilenMenue) return; p.onWahl(z.id); zeigeMenue(e, p.zeilenMenue(z)); }}>
                 <Show when={p.auswahl}>{(a) => <td class="haken-zelle"><Haken auswahl={a()} id={z.id} name={objektname(m, z.werte)} reihe={reihe} /></td>}</Show>
-                <Show when={p.zeilenNummern}><td class="nummer-zelle" onPointerDown={(e) => { if (!p.excel || e.button !== 0) return; const r = fenster().von + i(); if (e.shiftKey && anker()) setEnde({ r, c: nutz().length - 1 }); else { setAnker({ r, c: 0 }); setEnde({ r, c: nutz().length - 1 }); } ziehen = 'markieren'; }}
+                <Show when={p.zeilenNummern}><td class="nummer-zelle" style={nummerLinks()} onPointerDown={(e) => { if (!p.excel || e.button !== 0) return; const r = fenster().von + i(); if (e.shiftKey && anker()) setEnde({ r, c: nutz().length - 1 }); else { setAnker({ r, c: 0 }); setEnde({ r, c: nutz().length - 1 }); } ziehen = 'markieren'; }}
                   onPointerEnter={(e) => { if (ziehen === 'markieren' && e.buttons & 1) setEnde({ r: fenster().von + i(), c: nutz().length - 1 }); }}>{fenster().von + i() + 1}</td></Show>
                 <For each={gezeigt()}>{(f) => istStreifen(f) ? <td class="streifen" /> : (
                   <td style={fest(f)} class={z.herkunft?.[f.name] ? `herkunft-${z.herkunft[f.name]}` : undefined} classList={{ zahl: f.art === 'zahl', 'feste-spalte': links()[f.name] !== undefined, 'feste-letzte': f.name === letzteFeste(), 'in-arbeit': inArbeit()?.id === z.id && inArbeit()?.feld === f.name, 'aktiv-zelle': zelle()?.id === z.id && zelle()?.feld === f.name && istGewaehlt(z.id) && !inArbeit(),
