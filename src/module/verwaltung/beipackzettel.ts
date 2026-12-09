@@ -599,7 +599,7 @@ export const verwaltung: Beipackzettel = {
     { id: 'app_dateien', titel: 'Pläne & Dateien', abschnitt: 'Apps', zeichen: 'plan', einstellungen: 'plan_einstellung', appEinstellungen: 'dateien',
       hilfe: 'Planversand wie bisher: wie die Plannummer des Büros aufgebaut ist (Bedeutung der Stellen, Phasen, Planarten), woran das Gewerk eines Plans erkannt wird (Kennungen wie ELT, Stichworte im Titel), wie groß die Anhänge höchstens sein dürfen und Betreff und Text der Mail. Leere Felder gelten wie ab Werk.' },
     { id: 'app_office', titel: 'Office', abschnitt: 'Apps', zeichen: 'pdf',
-      hilfe: 'Bauportal Office: wo die Vorlagen des Büros liegen und welche Platzhalter ({projekt.name}, {heute}, {eigen.gruss} …) beim „Neu ▸ aus Vorlage“ eingesetzt werden.' },
+      hilfe: 'Bauportal Office: wo die Vorlagen des Büros liegen und welche Platzhalter ({projekt.name}, {heute}, {eigen.gruss} …) beim „Neu ▸ aus Vorlage“ eingesetzt werden – in Word, Excel und PowerPoint im Text, in PDF-Formularen in die Felder, deren Name ein Platzhalter ist (z. B. „projekt.name“).' },
     // Meldungen (02.12.2026, „maximal einfach“): alles, was das Bauportal von sich aus meldet, auf EINER Seite – Notbremse, Bündeln,
     // Benachrichtigungen in „Alles offen“ (Zu-tun-Regeln) mit Zähler, Erinnerungen aus dem Bauzeitenplan. ⚙ in Post & Vorgänge führt hierher.
     { id: 'meldungen', titel: 'Meldungen', abschnitt: 'Einstellungen', zeichen: 'glocke', appEinstellungen: 'post',

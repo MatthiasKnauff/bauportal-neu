@@ -102,6 +102,21 @@ d.save(sys.argv[1])`, `${SMB}/Büro/Vorlagen/Mit Platzhaltern.docx`]);
   const ph = await (await a.request.get(B + '/api/office/platzhalter')).json();
   ok(ph.projekt.some((x) => x.name === 'projekt.name') && ph.allgemein.some((x) => x.name === 'heute'), 'Verwaltung → Apps → Office: Liste der Platzhalter'); }
 
+// PDF-Vorlagen (Entscheidung 09.12.2026): Formularfelder mit Platzhalter-Namen werden gefüllt, andere bleiben leer
+{ const { execFileSync } = await import('node:child_process');
+  execFileSync('python3', ['-I', '-c', `
+import sys
+from reportlab.pdfgen import canvas
+c = canvas.Canvas(sys.argv[1]); c.drawString(50, 800, 'Formular')
+for i, n in enumerate(['projekt.name', '{ich}', 'frei']): c.acroForm.textfield(name=n, x=50, y=700 - i * 40, width=300, height=20)
+c.save()`, `${SMB}/Büro/Vorlagen/Formular.pdf`]);
+  const vl2 = await (await a.request.get(B + '/api/office/vorlagen')).json();
+  ok(vl2.vorlagen.some((x) => x.name === 'Formular.pdf' && x.art === 'PDF-Formular'), 'PDF-Formular unter den Vorlagen');
+  const nv = await (await a.request.post(B + '/api/office/neu', { data: { projekt: p, ordner: 'Schriftverkehr', vorlage: 'Formular.pdf', name: 'Aus Formular' } })).json();
+  const werte = JSON.parse(execFileSync('python3', ['-I', '-c', 'import sys, json; from pypdf import PdfReader; print(json.dumps({k: str(v.get("/V") or "") for k, v in (PdfReader(sys.argv[1]).get_fields() or {}).items()}))', `${SMB}/2026-01 Office/Schriftverkehr/Aus Formular.pdf`]).toString());
+  const pn = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.projekt.find((x) => x.id === p).werte.name;
+  ok(/\.pdf$/.test(nv.pfad ?? '') && werte['projekt.name'] === pn && werte['{ich}'] === 'Matthias' && werte.frei === '', 'PDF-Formular gefüllt: ' + JSON.stringify(werte)); }
+
 // WebSocket durch die App
 const ws = await a.evaluate(() => new Promise((fertig) => { const s = new WebSocket(`ws://${location.host}/office/cool/ws`); s.onmessage = (e) => fertig(e.data); s.onerror = () => fertig('Fehler'); setTimeout(() => fertig('keine Antwort'), 5000); }));
 ok(ws === 'hallo', `WebSocket /office geht durch die App zum Editor (${ws})`);

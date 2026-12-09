@@ -146,11 +146,11 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   const vorlagenOrdner = async () => sauber(String((await db.query('select vorlagen from o_ablage where id = $1', [ABLAGE_ID])).rows[0]?.vorlagen ?? '').trim() || 'Büro/Vorlagen');
   const vorlagen = async () => {
     const o = await vorlagenOrdner();
-    try { return { ordner: o, liste: ((await (await dienst('/liste', { zugang: await zugang(db), pfad: o })).json()) as { eintraege: Eintrag[] }).eintraege.filter((x) => !x.ordner && bearbeitbar(x.name)) }; }
+    try { return { ordner: o, liste: ((await (await dienst('/liste', { zugang: await zugang(db), pfad: o })).json()) as { eintraege: Eintrag[] }).eintraege.filter((x) => !x.ordner && (bearbeitbar(x.name) || endungVon(x.name) === 'pdf')) }; }   // PDF: Formular mit Feldern für die Platzhalter (09.12.2026)
     catch (err) { if (err instanceof Dienstfehler && err.status === 404) return { ordner: o, liste: [] }; throw err; }
   };
   const vorlagenListe: Office['vorlagen'] = async () => {
-    const v = await vorlagen(); return { ordner: v.ordner, vorlagen: v.liste.map((x) => ({ name: x.name, art: OFFICE_ENDUNGEN[endungVon(x.name)] ?? '' })) };
+    const v = await vorlagen(); return { ordner: v.ordner, vorlagen: v.liste.map((x) => ({ name: x.name, art: OFFICE_ENDUNGEN[endungVon(x.name)] ?? (endungVon(x.name) === 'pdf' ? 'PDF-Formular' : '') })) };
   };
   app.get('/api/office/vorlagen', { preHandler: e.nurAngemeldet }, async () => await vorlagenListe());
   app.post('/api/office/neu', { preHandler: e.nurAngemeldet }, async (req) => await neu(req.benutzer!, (req.body ?? {}) as OfficeNeu));
@@ -185,7 +185,19 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   };
   // Platzhalter in Vorlagen (Wunsch 01.12.2026): {projekt.name}, {projekt.ort}, {bauherr.name}, {buero.ort}, {heute}, {ich}, {eigen.gruss} … –
   // dieselbe Schreibweise und dieselbe Rechnung wie in den Ausdrucken (kern/druck einsetzen), hier für das Projekt, in dem die Datei entsteht
+  // PDF-Vorlagen (Entscheidung 09.12.2026): Formularfelder, deren Name ein Platzhalter ist („projekt.name“ oder „{projekt.name}“), werden gefüllt –
+  // mit demselben Baustein wie die amtlichen Vordrucke des Bauantrags (Dateidienst /formular); die Felder bleiben ausfüllbar.
+  const pdfFuellen = async (wer: Benutzer, projekt: string, daten: Buffer): Promise<Buffer> => {
+    const inhalt = daten.toString('base64');
+    const { felder } = (await (await dienst('/formular/felder', { inhalt }, 120000)).json()) as { felder: { name: string; typ: string }[] };
+    const schluessel = new Map(felder.filter((f) => f.typ === 'text').map((f) => [f.name, f.name.trim().replace(/^\{(.*)\}$/, '$1').trim()] as const).filter(([, k]) => /^[a-z_]+(\.[a-z_0-9]+)?(:[a-z]+)?$/i.test(k)));
+    if (!schluessel.size) return daten;
+    const werte = await platzhalterWerte(wer, projekt, [...new Set(schluessel.values())]);
+    const fuellen = Object.fromEntries([...schluessel].flatMap(([feld, k]) => (werte[k] ? [[feld, werte[k]!]] : [])));
+    return Object.keys(fuellen).length ? Buffer.from(await (await dienst('/formular/fuellen', { inhalt, werte: fuellen }, 120000)).arrayBuffer()) : daten;
+  };
   const platzhalterEinsetzen = async (wer: Benutzer, projekt: string, daten: Buffer, art: string): Promise<Buffer> => {
+    if (art === 'pdf') return await pdfFuellen(wer, projekt, daten);
     if (!['docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp'].includes(art)) return daten;
     const inhalt = daten.toString('base64');
     const { schluessel } = (await (await dienst('/platzhalter', { inhalt })).json()) as { schluessel: string[] };

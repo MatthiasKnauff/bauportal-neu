@@ -197,7 +197,7 @@ export function DateienAnsicht() {
           office={{ projekt: projekt()!.id, pfad: pfad() ? `${pfad()}/${datei()!.name}` : datei()!.name, nachher: () => void hole(pfad(), true) }}
           onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} /> : undefined} />
       <Show when={neu()}><OfficeNeu projekt={projekt()!.id} ordner={pfad()} onZu={() => setNeu(false)}
-        onFertig={(p) => { setNeu(false); void hole(pfad(), true); void officeOeffnen(projekt()!.id, p, () => void hole(pfad(), true)); }} /></Show>
+        onFertig={(p) => { setNeu(false); if (imOffice(p)) { void hole(pfad(), true); void officeOeffnen(projekt()!.id, p, () => void hole(pfad(), true)); } else void hole(pfad(), true).then(() => zeigen(p.split('/').at(-1)!)); }} /></Show>
     </Show>
   );
 }
