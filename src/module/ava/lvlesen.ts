@@ -256,6 +256,7 @@ export function lvAusZeilen(alle: Zeile[], seiten: number): Vorschlag[] {
       const t = z.text.trim();
       if (!t || rep.has(wiederholSchluessel(z)) || (S && kopfIn(ws))) continue;
       if (S?.oz && ws.length > 1 && ws[0]!.x1 < S.oz[0] - 5) ws = ws.filter((w) => w.x1 >= S!.oz![0] - 5);   // Randzeichen links
+      if (!ws.length) continue;   // nur Randtext links der OZ-Spalte (z. B. gedrehte Kommissionsnummer, Fehler 09.12.2026) – keine Zeile der Tabelle
       if (ws.length >= 2 && /^pos\.?$/i.test(ws[0]!.text) && /^\d{1,4}(\.\d{1,4})*$/.test(ws[1]!.text)) ws = [{ ...ws[1]!, x0: ws[0]!.x0 }, ...ws.slice(2)];   // „Pos. 3 …“
       ws = ozTeile(ws);
       const w0 = ws[0]!, ozR = S?.oz ? S.oz[1] + 30 : om;

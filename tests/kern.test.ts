@@ -3209,6 +3209,13 @@ test('Angebot aus PDF wie bisher: Spaltenköpfe, Menge vor dem Text, OZ „01. .
     ['normal', '01.1', 'Wärmedämm-Verbundsystem', 410, 'm²', 86, 35260],
     ['normal', '01.2', 'Schutzfolie', 1, 'm²', 4.8, null]]);
   assert.equal(w[1]!.langtext, 'Gebäudehöhe : bis 10 m', 'Einheit mitten im Langtext bleibt Text');
+  // Fehler 09.12.2026 (Angebot Wigger): eine Zeile nur aus Randtext links der OZ-Spalte – übersprungen, kein Absturz
+  const c = seite([
+    [[0.1, 'Position'], [0.2, 'Text'], [0.6, 'Menge'], [0.66, 'Einh'], [0.73, 'Einzelpreis'], [0.86, 'Gesamtpreis']],
+    [[0.1, '01.1'], [0.2, 'Fenster'], [0.63, '2'], [0.66, 'Stk'], [0.76, '500,00'], [0.88, '1.000,00']],
+    [[0.01, 'Kom.'], [0.04, '109705']],
+    [[0.1, '01.2'], [0.2, 'Haustür'], [0.63, '1'], [0.66, 'Stk'], [0.76, '3.000,00'], [0.88, '3.000,00']]]);
+  assert.deepEqual(lvAusZeilen(zeilenAus([c]), 1).filter((x) => x.art === 'normal').map((x) => x.oz), ['01.1', '01.2']);
 });
 
 test('Angebot einlesen als Kette: neues LV aus dem Angebot, fehlende Positionen dazu, nur LV-Vorlage, Preise ersetzen', async () => {
