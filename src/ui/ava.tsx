@@ -37,7 +37,9 @@ import { positionZeigen } from './lvzeigen';
 import { zahlText } from './lvbearbeiten';
 import { DokumentListe, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { groesse } from './ordnerfenster';
-import { bezuege, istText, istZuschlag, zuschlagAuf } from '../kern/lvarten';
+import { bezuege, bezugMoeglich, istText, istZuschlag, zuschlagAuf } from '../kern/lvarten';
+import { lvVergleich } from '../kern/oz';
+import { verweisNur } from './baukasten/feld';
 import { LAEUFE, fragenText, laufText, offeneAntworten, sammelText, sammelWerte, textMerken, vorab, type Lauf } from '../module/ava/bieterversand';
 import { BieterTabelle, adresseVon, anredeVonAngebot, datum } from './bietertabelle';
 import { STUFEN, lvLage } from '../module/ava/lvlage';
@@ -196,6 +198,13 @@ export function LvDetailsUnten(p: { zeile: Zeile }): JSX.Element {
   </Show>;
 }
 
+// „Bezug auf Position“ bietet nur an, was nach den GAEB-Regeln geht: vollständig beschriebene Positionen davor mit derselben Einheit
+verweisNur('lv_position', 'bezug', (w) => (id) => { const z = sicht.lv_position?.[id]; return !!z && bezugMoeglich(w, z, (q) => lvVergleich(q, { werte: w }) < 0); });
+/** Über dem Langtext (wie in ORCA): die Kennzeichnung der Position – grau hinterlegt, vom Programm gesetzt, steht so auch im Ausdruck. */
+export function BezugMarke(p: { pos: Zeile }): JSX.Element {
+  const b = createMemo(() => bezuege(allePositionenVon(String(p.pos.werte.lv ?? '')).map((q) => (q.id === p.pos.id ? p.pos : q))));
+  return <Show when={b().kennzeichen(p.pos.id)}><div class="lv-bezug-marke" role="note" title="Kennzeichnung nach GAEB – das Programm setzt sie aus „Bezug auf Position“ (Eigenschaften → Weiteres)">{b().kennzeichen(p.pos.id)}</div></Show>;
+}
 /** Unter „Bezug auf Position“ (GAEB: Bezugs- und Wiederholungsbeschreibung): was Ausdruck und GAEB daraus machen – oder warum der Bezug nicht gilt. */
 export function BezugHinweis(p: { pos: Zeile }): JSX.Element {
   // die Karte kann einen noch nicht gespeicherten Stand zeigen (Fenster „Eigenschaften“, OK speichert) – der zählt hier
@@ -240,7 +249,7 @@ export function PositionSumme(p: { pos: Zeile; nur?: 'auftrag' | 'aufmass' }): J
 
 /** Unter dem Langtext einer Position (wie bisher Reiter „Grafik“): Fotos und Skizzen – im LV-Ausdruck stehen sie unter dem Langtext. */
 /** offen: ohne Aufklappen (im Fenster „Eigenschaften“, Reiter „Foto“ – Fotos dort auch per Drag & Drop ins Fenster) */
-export function PositionBilder(p: { pos: Zeile; offen?: boolean }): JSX.Element {
+export function PositionBilder(p: { pos: Zeile; offen?: boolean; /** ohne Ansicht und Element (die stehen im Reiter „Fenster & Türen“) */ ohneElement?: boolean }): JSX.Element {
   // im Papierkorb des Projektordners: hängt nicht mehr an der Position (Rückgängig holt es zurück)
   const bilder = () => lebende('dokument').filter((d) => d.werte.bezug === p.pos.id && !imPapierkorbAbgelegt(d.werte));
   /** Löschen (Wunsch 07.12.2026): liegt das Original im Projektordner, geht es dort in den Papierkorb – wie in „Pläne und Dateien“, mit
@@ -259,8 +268,8 @@ export function PositionBilder(p: { pos: Zeile; offen?: boolean }): JSX.Element 
   // zugeklappt wie die übrigen eingeklappten Abschnitte der Karte (feldgruppe) – ein Aussehen für alle
   return <Show when={!istText(p.pos.werte.art) || bilder().length || p.pos.werte.skizze}><details class="feldgruppe pos-bilder" classList={{ immer: !!p.offen }} open={p.offen || undefined}>
     <Show when={!p.offen}><summary>Fotos &amp; Dokumente{bilder().length + (p.pos.werte.skizze ? 1 : 0) ? ` · ${bilder().length + (p.pos.werte.skizze ? 1 : 0)}` : ''}</summary></Show><div class="feldgruppe-inhalt">
-    <PositionElement pos={p.pos} />
-    <Show when={p.offen && !bilder().length && !p.pos.werte.skizze}><p class="still-text">Noch keine Fotos oder Dokumente – per Drag & Drop ins Fenster ziehen oder wählen. Fotos und Skizzen stehen im Ausdruck unter dem Langtext.</p></Show>
+    <Show when={!p.ohneElement}><PositionElement pos={p.pos} /></Show>
+    <Show when={p.offen && !bilder().length && (p.ohneElement || !p.pos.werte.skizze)}><p class="still-text">Noch keine Fotos oder Dokumente – per Drag & Drop ins Fenster ziehen oder wählen. Fotos und Skizzen stehen im Ausdruck unter dem Langtext.</p></Show>
     <Show when={bilder().length}><DokumentListe dokumente={bilder()} loeschen={darf('dokument', 'schreiben') ? weg : undefined} /></Show>
     <Show when={darf('dokument', 'schreiben')}>
       <button type="button" class="knopf klein" title="Fotos, Skizzen oder Dokumente zur Position – Fotos und Skizzen stehen im Ausdruck unter dem Langtext" onClick={() => wahl.click()}><Zeichen name="foto" groesse={16} /> Foto oder Dokument …</button>

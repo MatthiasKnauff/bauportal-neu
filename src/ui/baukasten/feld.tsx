@@ -251,8 +251,13 @@ export function verweisNeu(f: Feld, onId: (id: string) => void): { titel: string
 
 /** Stellschraube „imProjekt“: zur Wahl stehen erst die Ziele, die im Projekt schon vorkommen – in diesem Feld früherer Einträge
  *  und z. B. bei den Beteiligten; alle anderen erst über die Suche unten in der Liste (Auswahlliste „weitere“). */
+/** Stellschraube der App: welche Ziele ein Verweisfeld überhaupt anbietet, abhängig vom Eintrag (z. B. „Bezug auf Position“: nur Positionen,
+ *  die nach den GAEB-Regeln in Frage kommen). Schlüssel „<Objekt>.<Feld>“ – das Modell bleibt beschreibend, die Regel steht bei der App. */
+const ZIEL_NUR = new Map<string, (eintrag: Werte) => (zielId: string) => boolean>();
+export const verweisNur = (objekt: string, feld: string, regel: (eintrag: Werte) => (zielId: string) => boolean): void => { ZIEL_NUR.set(`${objekt}.${feld}`, regel); };
 export function verweisWahl(f: Feld, zusammenhang?: Werte, objekt?: string): { optionen: { wert: string; titel: string }[]; weitere?: { titel: string; optionen: { wert: string; titel: string }[] } } {
-  const alle = verweisziele(f, zusammenhang), projekt = zusammenhang?.projekt;
+  const regel = objekt && zusammenhang ? ZIEL_NUR.get(`${objekt}.${f.name}`)?.(zusammenhang) : undefined;
+  const alle = regel ? verweisziele(f, zusammenhang).filter((o) => regel(o.wert)) : verweisziele(f, zusammenhang), projekt = zusammenhang?.projekt;
   if (!f.imProjekt || !projekt) return { optionen: alle };
   const quellen = [...(objekt ? [{ objekt, feld: f.name }] : []), ...f.imProjekt];
   const da = new Set(quellen.flatMap((q) => lebende(q.objekt).filter((z) => z.werte.projekt === projekt).map((z) => String(z.werte[q.feld] ?? ''))));
@@ -268,8 +273,8 @@ export function verweisziele(f: Feld, zusammenhang?: Werte): { wert: string; tit
   const zus: Werte = { ...zusammenhang, ...(v && m.versionsBereich && bereich !== m.versionsBereich ? { version: geltendeVersion(String(zusammenhang?.projekt ?? ''), m.versionsBereich)?.id ?? null } : {}) };
   const gleich = ['projekt', 'version', ...(f.gleich ?? [])].filter((k) => zus[k] && m.felder.some((x) => x.name === k));
   const nur = Object.entries(f.nurWo ?? {});   // Stellschraube „nurWo“: feste Werte am Ziel
-  const alle = gemerkt(f.ziel!, `ziele:${gleich.map((k) => `${k}=${String(zus[k])}`).join(':')}:${nur.map(([k, w]) => `${k}==${String(w)}`).join(':')}`, () => lebende(f.ziel!).filter((z) => gleich.every((k) => z.werte[k] === zus[k]) && nur.every(([k, w]) => (z.werte[k] ?? null) === w))
-    .map((z) => ({ wert: z.id, titel: objektname(m, z.werte) })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true })));
+  const alle = gemerkt(f.ziel!, `ziele:${gleich.map((k) => `${k}=${String(zus[k])}`).join(':')}:${nur.map(([k, w]) => `${k}==${String(w)}`).join(':')}:${f.zeigeDavor ?? ''}`, () => lebende(f.ziel!).filter((z) => gleich.every((k) => z.werte[k] === zus[k]) && nur.every(([k, w]) => (z.werte[k] ?? null) === w))
+    .map((z) => ({ wert: z.id, titel: [f.zeigeDavor ? String(z.werte[f.zeigeDavor] ?? '').trim() : '', objektname(m, z.werte)].filter(Boolean).join(' ') })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true })));
   // Stellschraube „zuerst“: die passenden oben (z. B. Firmen, deren Gewerk zum Gewerk der Leistung passt), sonst wie gehabt
   const such = f.zuerst ? String(zusammenhang?.[f.zuerst.feld] ?? '').trim().toLowerCase() : '';
   if (!such) return alle;

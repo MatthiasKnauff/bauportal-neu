@@ -78,6 +78,10 @@ export function inEigenemFenster(m: ObjektModell, id: string, folgt?: string): v
 export interface AngabenReiter { titel: string; felder: string[]; dazu?: (z: Zeile) => JSX.Element;
   tabelle?: { titel?: string; kopf: [string, string]; zeilen: { text: string; feld: string }[] };
   links?: boolean;   // Beschriftung links neben dem Feld (wie bisher im Fenster „Eigenschaften“ einer Position)
+  /** Felder nebeneinander in einer Reihe unter den übrigen, Beschriftung darüber – Breiten im Verhältnis ihrer kartenBreite (z. B. Menge · Einheit · EP · Rechenweg) */
+  block?: string[];
+  /** dieses Feld (ein Langtext) nimmt die freie Höhe des Fensters – was darunter steht, bleibt sichtbar */
+  hoch?: string;
 }
 export function Detailkarte(p: {
   modell: ObjektModell; zeile: Zeile;
@@ -156,10 +160,13 @@ export function Detailkarte(p: {
   const geltende = createMemo(() => new Map(gruppenListe().flatMap((g) => g.felder).map((f) => [f.name, f])));
   const tabs = () => p.angabenReiter?.(p.zeile);
   const tabInhalt = (t: AngabenReiter) => () => <>
-    <fieldset data-gruppe={t.titel} classList={{ 'beschriftung-links': !!t.links }}>
+    <fieldset data-gruppe={t.titel} classList={{ 'beschriftung-links': !!t.links, 'mit-hoch': !!t.hoch && geltende().has(t.hoch) }} data-hoch={t.hoch}>
       <Show when={t.tabelle}>{(tb) => <div class="feld breit karten-tabelle-feld"><label>{tb().titel ?? ''}</label><table ref={spaltenZiehbar(`karte.${p.modell.name}.${t.titel}`)} class="karten-tabelle"><thead><tr><th>{tb().kopf[0]}</th><th>{tb().kopf[1]}</th></tr></thead>
         <tbody><For each={tb().zeilen.filter((x) => geltende().has(x.feld))}>{(x) => <tr><td>{x.text}</td><td>{feldZeile(geltende().get(x.feld)!, true)}</td></tr>}</For></tbody></table></div>}</Show>
       <For each={t.felder.filter((n) => geltende().has(n))}>{(n) => feldZeile(geltende().get(n)!)}</For>
+      <Show when={t.block?.some((n) => geltende().has(n))}><div class="feld-block" style={{ 'grid-template-columns': t.block!.filter((n) => geltende().has(n)).map((n) => `minmax(0, ${Math.max(geltende().get(n)!.kartenBreite ?? 3, 2)}fr)`).join(' ') }}>
+        {/* im Block die kurze Beschriftung des Felds (wie im Tabellenkopf), damit sie in die schmale Spalte passt */}
+        <For each={t.block!.filter((n) => geltende().has(n))}>{(n) => { const f = geltende().get(n)!; return feldZeile(f.kurz ? { ...f, titel: f.kurz } : f); }}</For></div></Show>
       {t.dazu?.(p.zeile)}</fieldset>
     <Show when={!darf(p.modell.name, 'schreiben')}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
   </>;

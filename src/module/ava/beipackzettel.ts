@@ -142,8 +142,8 @@ export const lvPosition: ObjektModell = {
     { name: 'kostengruppe', titel: 'Kostengruppe (DIN 276, leer: wie das LV)', art: 'verweis', ziel: 'kostengruppe', spalte: true, breite: 200, kartenBreite: 6, gruppe: 'Position' },
     { name: 'menge', titel: 'Menge', art: 'zahl', einheit: 'einheit', inListe: true, breite: 90, kartenBreite: 2, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'einheit', titel: 'Einheit', art: 'text', vorschlagen: true, inListe: true, breite: 70, kartenBreite: 1, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
-    { name: 'ep', titel: 'EP geschätzt in € (Zuschlag: Satz in %)', art: 'zahl', inListe: true, breite: 110, kartenBreite: 3, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn', 'zuschlag'] } },
-    { name: 'mengen_rechenweg', titel: 'Rechenweg der Menge (z. B. 2 × 12,40 × 2,75 – 3 × 1,01 × 2,13)', art: 'text', kartenBreite: 6, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
+    { name: 'ep', titel: 'EP geschätzt in € (Zuschlag: Satz in %)', kurz: 'EP geschätzt (€)', art: 'zahl', inListe: true, breite: 110, kartenBreite: 3, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn', 'zuschlag'] } },
+    { name: 'mengen_rechenweg', titel: 'Rechenweg der Menge (z. B. 2 × 12,40 × 2,75 – 3 × 1,01 × 2,13)', kurz: 'Rechenweg, z. B. 2 × 12,40 × 2,75', art: 'text', kartenBreite: 6, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'mit_gp', titel: 'Mit Gesamtpreis (zählt in die Summe)', art: 'ja_nein', spalte: true, kartenBreite: 6, gruppe: 'Menge und Preis', wenn: { art: ['bedarf'] } },
     // Weiteres (wie bisher Reiter „Weiteres“ der Eigenschaften)
     { name: 'entfaellt', titel: 'Position entfällt', art: 'ja_nein', spalte: true, kartenBreite: 3, gruppe: 'Weiteres', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn', 'zuschlag'] } },
@@ -152,7 +152,7 @@ export const lvPosition: ObjektModell = {
     // DIN 276-1:2008-12: nach § 4 Abs. 1 S. 3 HOAI die Fassung für die anrechenbaren Kosten (Entscheidung 02.12.2026: statt 1981)
     { name: 'kg_2008', titel: 'KG DIN 276-1 (2008-12)', art: 'text', spalte: true, breite: 80, kartenBreite: 2, gruppe: 'Weiteres' },
     { name: 'kg_1981', titel: 'KG DIN 276 (1981)', art: 'text', spalte: true, breite: 80, kartenBreite: 2, gruppe: 'Weiteres' },   // nur noch, wo es aus alten Katalogen steht
-    { name: 'bezug', titel: 'Bezug auf Position', art: 'verweis', ziel: 'lv_position', gleich: ['lv'], kartenBreite: 6, gruppe: 'Weiteres', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
+    { name: 'bezug', titel: 'Bezug auf Position', art: 'verweis', ziel: 'lv_position', gleich: ['lv'], zeigeDavor: 'oz', kartenBreite: 6, gruppe: 'Weiteres', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'neue_seite_vor', titel: 'Neue Seite vorher', art: 'ja_nein', kartenBreite: 3, gruppe: 'Druck' },
     { name: 'neue_seite_nach', titel: 'Neue Seite nachher', art: 'ja_nein', kartenBreite: 3, gruppe: 'Druck' },
     { name: 'zuschlag_auf', titel: 'Zuschlag auf (Positionen)', art: 'text', verborgen: true },   // Kennungen „a,b,c“ – gewählt an der Karte (kern/lvarten.ts)

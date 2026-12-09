@@ -1401,6 +1401,10 @@ test('LV: Bezugs- und Wiederholungsbeschreibung (GAEB 4.4.4) – Regeln, Kennzei
   assert.equal(b.kennzeichen('b'), 'Wiederholungsbeschreibung zu 01.0010, jedoch'); assert.equal(b.kennzeichen('a'), 'Bezugsbeschreibung'); assert.equal(b.kennzeichen('t'), '');
   assert.match(b.hinweis('c'), /selbst eine Wiederholungsbeschreibung/); assert.match(b.hinweis('d'), /Einheit/); assert.match(b.hinweis('e'), /vor dieser Position/); assert.match(b.hinweis('f'), /nicht mehr/);
   assert.equal(b.kennzeichen('c') + b.kennzeichen('d') + b.kennzeichen('e') + b.kennzeichen('f'), '', 'ungültiger Bezug: keine Kennzeichnung');
+  // die Auswahl am Feld bietet nur an, was gilt: vollständig beschriebene Positionen davor mit derselben Einheit
+  const { bezugMoeglich } = await import('../src/kern/lvarten'); const { lvVergleich } = await import('../src/kern/oz');
+  const fuer = (id: string) => { const p = pos.find((q) => q.id === id)!; return pos.filter((z) => bezugMoeglich(p.werte, z, (q) => lvVergleich(q, p) < 0)).map((z) => z.id).join(); };
+  assert.equal(fuer('c'), 'a', 'für 01.0030: nur 01.0010 – nicht der Titel, nicht die Wiederholungen 01.0005 und 01.0020, nichts dahinter'); assert.equal(fuer('d'), '', 'andere Einheit: nichts');
   const x = g.lvAlsX83({ nummer: '034', name: 'Maler' }, pos, 'Haus A').xml;
   assert.match(x, /<Item ID="(P_\d+)" RNoPart="0010"><RefDescr>Ref<\/RefDescr>/, 'Bezugsposition: RefDescr Ref');
   const ziel = /<Item ID="(P_\d+)" RNoPart="0010">/.exec(x)![1];

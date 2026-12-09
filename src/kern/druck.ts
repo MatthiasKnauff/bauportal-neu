@@ -538,7 +538,7 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .lv .kurz { font-weight: 600; }
   .lv .lang { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .8mm; }
   .lv .merk { color: #444; font-size: .9em; }
-  .lv .lv-bezug { font-style: italic; margin-top: .8mm; }
+  .lv .lv-bezug { display: inline-block; margin-top: .8mm; padding: .3mm 1.6mm; background: #e9e9e9; color: #444; font-size: .92em; }   /* wie in ORCA: grau hinterlegt am Rand */
   .lv .zusammen { margin-top: 6mm; break-inside: avoid; }
   .lv .zusammen td { border-bottom: .2mm solid #ccc; }
   .lv .zusammen .gesamt td { font-weight: 700; border-bottom: .4mm solid #111; }

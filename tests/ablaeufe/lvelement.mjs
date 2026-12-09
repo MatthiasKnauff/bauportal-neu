@@ -31,7 +31,8 @@ ok(await a.getByRole('button', { name: /abgleichen|Abgleichen|Stand/ }).count() 
 // Doppelklick: Eigenschaften → Fotos & Dokumente zeigt die Ansicht und „bearbeiten“
 await zeileMit.locator('.lvt-text').first().dblclick(); await a.waitForTimeout(700);
 const eig = a.locator('.schwebefenster'); await eig.waitFor();
-await eig.getByRole('tab', { name: /Fotos & Dokumente/ }).click(); await a.waitForTimeout(400);
+await eig.getByRole('tab', { name: 'Fenster & Türen' }).click(); await a.waitForTimeout(400);
+ok(await eig.getByRole('switch', { name: 'Tür' }).isChecked() && await eig.getByRole('switch', { name: 'Tür' }).isDisabled(), 'Position aus der Türliste: Schalter „Tür“ an, hier nicht umschaltbar');
 ok(await eig.locator('.pos-element img').count() === 1 && /Aus der Türliste/.test(await eig.locator('.pos-element').innerText()) && await eig.getByRole('button', { name: /T0\d bearbeiten …/ }).count() >= 1, 'Fotos & Dokumente: Ansicht der Tür, Herkunft und „bearbeiten“ – ' + (await eig.locator('.pos-element').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120));
 ok(await eig.locator('.pos-element img').evaluate((i) => i.complete && i.naturalWidth > 0), 'das Bild wird wirklich gezeigt');
 await a.screenshot({ path: '/tmp/pruef/lvelement.png' });
@@ -58,11 +59,21 @@ await eig.getByLabel('Ansicht im LV zeigen').uncheck(); await a.waitForTimeout(5
   const z = a.locator('.platz-mitte .lvt-zeile', { hasText: 'Freie Position für eine Tür' }).first(); await z.scrollIntoViewIfNeeded();
   await z.locator('.lvt-text').first().dblclick(); await a.waitForTimeout(700);
   const e2 = a.locator('.schwebefenster');
-  ok(await e2.getByRole('button', { name: 'Fenster …' }).count() === 1 && await e2.getByRole('button', { name: 'Tür …' }).count() === 1, 'freie Position: Knöpfe „Fenster …“ und „Tür …“ in den Eigenschaften');
-  await e2.getByRole('button', { name: 'Tür …' }).click(); await a.waitForTimeout(900);
+  await e2.getByRole('tab', { name: 'Fenster & Türen' }).click(); await a.waitForTimeout(300);
+  ok(await e2.getByRole('switch', { name: 'Fenster' }).isEnabled() && !(await e2.getByRole('switch', { name: 'Tür' }).isChecked()), 'freie Position: Schalter „Fenster“ und „Tür“ im Reiter „Fenster & Türen“, beide aus');
+  // erst Fenster, dann wieder aus: normale Position, das Element im Papierkorb, der Text bleibt
+  await e2.getByRole('switch', { name: 'Fenster' }).check(); await a.waitForTimeout(900);
+  { const Sf = await snap(), pf = Sf.lv_position.find((x) => x.id === frei); ok(/#fenster\|element$/.test(pf.werte.quelle ?? '') && /Einbauposition/.test(pf.werte.langtext ?? ''), 'Schalter „Fenster“ an: Element angelegt, Text steht');
+    const elF = pf.werte.quelle.split('#')[0];
+    await e2.getByRole('switch', { name: 'Fenster' }).uncheck(); await a.waitForTimeout(900);
+    const Sg = await snap(), pg = Sg.lv_position.find((x) => x.id === frei);
+    ok(!pg.werte.quelle && !pg.werte.skizze && /Einbauposition/.test(pg.werte.langtext ?? '') && Sg.tuer.find((x) => x.id === elF).geloescht, 'Schalter aus: wieder eine normale Position – Text bleibt, Element im Papierkorb'); }
+  await e2.getByRole('switch', { name: 'Tür' }).check(); await a.waitForTimeout(900);
+  ok(await a.locator('.schwebefenster .tuerbau').count() === 0 && await e2.getByRole('button', { name: /bearbeiten …/ }).count() === 1, 'Schalter „Tür“ an: Ansicht und „bearbeiten …“ – der Bauer öffnet erst auf Klick');
   let S2 = await snap(), p2 = S2.lv_position.find((x) => x.id === frei), neu = S2.tuer.filter((x) => !x.geloescht);
   ok(neu.length === vorher + 1 && /#tuer\|element$/.test(p2.werte.quelle ?? '') && String(p2.werte.skizze ?? '').startsWith('<svg') && /Einbauposition/.test(p2.werte.langtext ?? ''), 'Tür angelegt, hängt an der Position – Text und Ansicht stehen (' + p2.werte.quelle + ')');
-  ok(await a.locator('.schwebefenster .tuerbau').count() === 1, 'der Türbauer ist offen');
+  await e2.getByRole('button', { name: /bearbeiten …/ }).click(); await a.waitForTimeout(800);
+  ok(await a.locator('.schwebefenster .tuerbau').count() === 1, '„bearbeiten …“: der Türbauer ist offen');
   await a.locator('.schwebefenster .tuerbau').getByRole('radiogroup', { name: 'Bauer' }).getByRole('radio', { name: 'Haustür / Außentür' }).click(); await a.waitForTimeout(900);
   S2 = await snap(); p2 = S2.lv_position.find((x) => x.id === frei);
   ok(/Haustür/.test(p2.werte.langtext) && /14351/.test(p2.werte.langtext), 'im Türbauer auf Haustür: der Text der Position folgt');

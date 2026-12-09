@@ -95,8 +95,8 @@ import { AKQUISE_KARTE, AKQUISE_MITTE, AkquiseDateien } from './akquise';
 import { KARTE_MITTE } from './karte';
 import { PERSONAL_KARTE, PERSONAL_MITTE, PersonalAkte } from './personal';
 import { WAERMESCHUTZ_MITTE, WAERMESCHUTZ_OBEN, WS_BAUTEIL, WS_KATALOG } from './waermeschutz';
-import { ElementKnoepfe } from './lvelement';
-import { BezugHinweis, LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
+import { PositionElement } from './lvelement';
+import { BezugHinweis, BezugMarke, LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
 import { RechnungLeiter, Rechnungen } from './rechnungen';
 import { AvaHandy } from './avahandy';
 import { planDerVersion } from './plandaten';
@@ -520,17 +520,18 @@ const ANPASSUNG: Record<string, Anpassung> = {
     // Fenster „Eigenschaften“ wie bisher (ava-bearbeiten.js eigDialog): 760 × 640, Reiter Allgemein · Weiteres (Kostengruppen als Tabelle) · Menge · Foto (Drag & Drop ins Fenster); Felder wie in jeder Karte
     fensterGroesse: { breite: 760, hoehe: 640 },
     fensterReiter: (z) => (z.werte.art === 'titel' ? [{ titel: 'Gliederungspunkt', felder: ['kurztext'], links: true, dazu: (q) => <GliederungNachtrag titel={q} /> }] : [
-      { titel: 'Allgemein', felder: ['oz', 'kurztext', 'langtext', 'einheit', 'ep'], links: true, dazu: (q) => <PositionSumme pos={q} nur="auftrag" /> },
+      // Menge, Einheit, EP und Rechenweg als ein Block unter dem Langtext (Wunsch 09.12.2026) – der Langtext nimmt die freie Höhe
+      { titel: 'Allgemein', felder: ['oz', 'kurztext', 'langtext'], block: ['menge', 'einheit', 'ep', 'mengen_rechenweg'], hoch: 'langtext', links: true, dazu: (q) => <><PositionSumme pos={q} nur="auftrag" /><PositionSumme pos={q} nur="aufmass" /></> },
       { titel: 'Weiteres', felder: ['art', 'bezug', 'neue_seite_vor', 'neue_seite_nach'], links: true,
         tabelle: { titel: 'Kostengruppen', kopf: ['Kostenberechnung', 'Kostengruppe'], zeilen: [{ text: 'DIN 276 (2018-12)', feld: 'kostengruppe' }, { text: 'DIN 276-1 (2008-12) für die HOAI', feld: 'kg_2008' },
           // die Fassung von 1981 ist längst ersetzt – sie steht nur noch, wo sie aus alten Katalogen schon gesetzt ist
           ...(z.werte.kg_1981 ? [{ text: 'DIN 276 (1981)', feld: 'kg_1981' }] : []), { text: 'Leistungsbereiche', feld: 'leistungsbereich' }] } },
-      { titel: 'Menge', felder: ['menge', 'mengen_rechenweg'], links: true, dazu: (q) => <PositionSumme pos={q} nur="aufmass" /> },
-      { titel: 'Fotos & Dokumente', felder: [], dazu: (q) => <PositionBilder pos={q} offen /> }]),   // ein Register für alles an der Position (Wunsch 07.12.2026)
-    fensterEinschub: { kurztext: (z) => <ElementKnoepfe pos={z} />, langtext: (z) => <BieterKnopf pos={z} />, art: (z) => <><ZuschlagAuf pos={z} /><PositionSchalter pos={z} /></>, bezug: (z) => <><BezugHinweis pos={z} /><Quellverweis pos={z} /></>, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} /> },
+      { titel: 'Fenster & Türen', felder: [], dazu: (q) => <PositionElement pos={q} schalter /> },   // an der Stelle des Reiters „Menge“ (09.12.2026)
+      { titel: 'Fotos & Dokumente', felder: [], dazu: (q) => <PositionBilder pos={q} offen ohneElement /> }]),   // ein Register für alles an der Position (Wunsch 07.12.2026)
+    fensterEinschub: { kurztext: (z) => <BezugMarke pos={z} />, langtext: (z) => <BieterKnopf pos={z} />, art: (z) => <><ZuschlagAuf pos={z} /><PositionSchalter pos={z} /></>, bezug: (z) => <><BezugHinweis pos={z} /><Quellverweis pos={z} /></>, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} /> },
     fensterDateien: (z) => { const t = `Position ${String(z.werte.oz ?? '')} ${String(z.werte.kurztext ?? '')}`.trim();
       return { titel: `Fotos und Skizzen zu ${t}`, dateien: (f) => dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: z.id, titel: t, art: 'lvbild' }, direkt: true }) }; },
-    kartenOben: (z) => <GliederungUeberblick titel={z} />, kartenZusatz: (z) => PositionSumme({ pos: z }), kartenEinschub: { bezug: (z) => <BezugHinweis pos={z} />, ep: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, langtext: (z) => <PositionBilder pos={z} /> }, neuVorgabe: (vorh, schon) => {
+    kartenOben: (z) => <GliederungUeberblick titel={z} />, kartenZusatz: (z) => PositionSumme({ pos: z }), kartenEinschub: { kurztext: (z) => <BezugMarke pos={z} />, bezug: (z) => <BezugHinweis pos={z} />, ep: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, langtext: (z) => <PositionBilder pos={z} /> }, neuVorgabe: (vorh, schon) => {
     // im Nachtrag: dessen Nummer vorne (N1.0010, N1.0020 …), sonst hinter der letzten Position der Ausschreibung
     const nt = schon.nachtrag ? sicht.nachtrag?.[String(schon.nachtrag)] : undefined;
     if (nt) { const eigene = vorh.filter((x) => x.werte.nachtrag === nt.id); return { art: 'normal', oz: eigene.length ? naechsteOz(eigene) : `${String(nt.werte.nummer || 'N')}.0010` }; }

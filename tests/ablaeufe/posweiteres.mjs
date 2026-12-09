@@ -39,13 +39,13 @@ await eig('Wand 24'); await reiter('Allgemein');
 await okKlick();
 // wie bisher: Reiter Allgemein · Weiteres · Menge · Grafik, feste Größe; Felder wie in jeder Karte
 await eig('Wand 24');
-ok((await fenster.getByRole('tab').allInnerTexts()).join('|') === 'Allgemein|Weiteres|Menge|Fotos & Dokumente', 'Fenster: Reiter Allgemein · Weiteres · Menge · Fotos & Dokumente');
+ok((await fenster.getByRole('tab').allInnerTexts()).join('|') === 'Allgemein|Weiteres|Fenster & Türen|Fotos & Dokumente', 'Fenster: Reiter Allgemein · Weiteres · Fenster & Türen · Fotos & Dokumente (09.12.2026: Menge und Rechenweg stehen auf „Allgemein“)');
 { const b = await fenster.boundingBox(); const l = await feld('Kurztext').locator('label').boundingBox(), i = await feld('Kurztext').locator('input').boundingBox();
   ok(Math.abs(b.width - 760) < 4 && Math.abs(b.height - 640) < 4, `Fenster wie bisher frei beweglich, 760 × 640 (${Math.round(b.width)} × ${Math.round(b.height)})`);
   ok(l.x + l.width <= i.x && Math.abs((l.y + l.height / 2) - (i.y + i.height / 2)) < 14, 'Beschriftung links neben dem Feld (wie bisher, entschieden)'); }
 await fenster.screenshot({ path: '/tmp/pruef/eig_allgemein.png' });
-await reiter('Menge');
-await feld('Rechenweg der Menge').locator('input').fill('2 × 12,40 × 2,75 – 3 × 1,01 × 2,13'); await feld('Rechenweg der Menge').locator('input').press('Enter'); await a.waitForTimeout(400);
+await reiter('Allgemein');
+await feld('Rechenweg').locator('input').fill('2 × 12,40 × 2,75 – 3 × 1,01 × 2,13'); await feld('Rechenweg').locator('input').press('Enter'); await a.waitForTimeout(400);
 ok(/= 61,746 m2/.test(await karte.innerText()), 'Rechenweg: Ergebnis unter dem Feld');
 await karte.getByRole('button', { name: '= übernehmen' }).click(); await a.waitForTimeout(400);
 S = await snap();

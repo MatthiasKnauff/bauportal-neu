@@ -60,6 +60,12 @@ export interface Bezuege {
   /** warum der eingetragene Bezug nicht gilt – leer, wenn alles passt */
   hinweis: (id: string) => string;
 }
+/** Kommt ziel als Bezugsposition für eine Position mit den Werten w in Frage? Dieselben Regeln wie in bezuege – für die Auswahl am Feld:
+ *  eine vollständig beschriebene Position davor (davor: Vergleich in LV-Reihenfolge), mit derselben Einheit. */
+export const bezugMoeglich = (w: Werte, ziel: E, davor: (ziel: E) => boolean): boolean => {
+  const eh = (x: Werte) => String(x.einheit ?? '').trim().toLowerCase();
+  return !istText(ziel.werte.art) && !ziel.werte.bezug && davor(ziel) && !(eh(w) && eh(ziel.werte) && eh(w) !== eh(ziel.werte));
+};
 /** positionen: in der Reihenfolge des LV (nachOz). */
 export function bezuege(positionen: E[]): Bezuege {
   const stelle = new Map(positionen.map((p, i) => [p.id, i])), alle = nachKennung(positionen);

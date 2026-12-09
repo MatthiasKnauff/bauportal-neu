@@ -46,7 +46,7 @@ export function elementOeffnen(id: string, g: Gattung, reihe: string[]): void {
 /** Aus einer freien Position ein Fenster bzw. eine Tür machen (Wunsch 08.12.2026): das Element entsteht in der Fenster- bzw. Türliste des
  *  Projekts (Ausführung wie die letzte Zeile), hängt direkt an dieser Position und der Bauer geht auf. Text und Ansicht der Position
  *  folgen dem Element. */
-export function elementAnlegen(pos: Zeile, g: Gattung): void {
+export function elementAnlegen(pos: Zeile, g: Gattung, oeffnen = true): void {
   const projekt = String(pos.werte.projekt ?? ''); if (!projekt) return;
   ersteListe(projekt);
   const liste = gewaehlteListe(projekt); if (!liste) return;
@@ -55,7 +55,14 @@ export function elementAnlegen(pos: Zeile, g: Gattung): void {
   ausfuehrenMehrere([{ objekt: 'tuer', art: 'anlegen', objektId: id, werte },
     { objekt: 'lv_position', art: 'aendern', objektId: pos.id, werte: { quelle: direktSchluessel(id, g), ...(z ? { quelle_stand: standVon(z), kurztext: pos.werte.kurztext || z.kurztext, langtext: z.langtext, skizze: skizzeFuer(z, pos.werte) || null } : {}), einheit: pos.werte.einheit || 'St' } }],
   `${g === 'fenster' ? 'Fenster' : 'Tür'} zur Position ${String(pos.werte.oz ?? '')}`.trim());
-  elementOeffnen(id, g, [id]);
+  if (oeffnen) elementOeffnen(id, g, [id]);
+}
+/** Schalter aus: die Position wird wieder eine normale Position – ihr Text bleibt, die Ansicht geht, das Element kommt in den Papierkorb
+ *  (ein Schritt, „Zurück“ bringt beides wieder). */
+export function elementLoesen(pos: Zeile): void {
+  const el = direktElement(pos);
+  ausfuehrenMehrere([{ objekt: 'lv_position', art: 'aendern', objektId: pos.id, werte: { quelle: null, quelle_stand: null, skizze: null, ohne_skizze: null, skizze_mass: null } },
+    ...(el ? [{ objekt: 'tuer', art: 'loeschen' as const, objektId: el.id }] : [])], `Position ${String(pos.werte.oz ?? '')}: wieder eine normale Position`.trim());
 }
 // Die Position folgt ihrem Element: nach jedem eigenen Schritt an einem direkt angehängten Element Text und Ansicht angleichen – mit
 // derselben Regel wie beim Abgleichen aus der Liste (was im LV von Hand geändert wurde, bleibt).
@@ -95,7 +102,7 @@ nachEigenemSchritt.add(({ wieder }) => {
 });
 
 /** Unter „Fotos & Dokumente“ der Position: Ansicht, Elemente, Bearbeiten. */
-export function PositionElement(p: { pos: Zeile }): JSX.Element {
+export function PositionElement(p: { pos: Zeile; /** mit den Schaltern „Fenster“ / „Tür“ (Reiter „Fenster & Türen“ der Eigenschaften) */ schalter?: boolean }): JSX.Element {
   const e = createMemo(() => elementeVon(p.pos));
   const name = () => (e()?.g === 'fenster' ? 'Fenster' : 'Tür');
   const schreiben = () => darf('lv_position', 'schreiben');
@@ -105,8 +112,20 @@ export function PositionElement(p: { pos: Zeile }): JSX.Element {
   const mitMass = () => p.pos.werte.skizze_mass === 'ja' || (p.pos.werte.skizze_mass !== 'nein' && !!e()?.plan?.massVorgabe);
   const mass = (an: boolean) => { const w = { skizze_mass: an ? 'ja' : 'nein' }, z = e()?.plan;
     ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte: { ...w, ...(z ? { skizze: skizzeFuer(z, w) || null } : {}) } }, an ? 'Ansicht mit Maßen' : 'Ansicht ohne Maße'); };
-  return (
-    <Show when={e() || p.pos.werte.skizze} fallback={<ElementKnoepfe pos={p.pos} />}>
+  // Schalter: frei ist eine Position ohne Quelle (nicht aus Liste, Modell oder Kosten) – oder eine, an der schon ein Element direkt hängt
+  const direkt = () => !!direktElement(p.pos);
+  const darfSchalten = () => (direkt() || !p.pos.werte.quelle) && !istText(p.pos.werte.art) && !p.pos.werte.nachtrag && schreiben() && darf('tuer', 'schreiben');
+  const schalte = (g: Gattung, an: boolean) => { if (direkt()) elementLoesen(p.pos); if (an) queueMicrotask(() => elementAnlegen(sicht.lv_position![p.pos.id]!, g, false)); };
+  const Schalter = (q: { g: Gattung; titel: string }) => (
+    <label class="pos-element-schalter"><input type="checkbox" role="switch" checked={e()?.g === q.g} disabled={!darfSchalten()} onChange={(ev) => schalte(q.g, ev.currentTarget.checked)} /> {q.titel}</label>);
+  return (<>
+    <Show when={p.schalter}>
+      <div class="pos-element-art">
+        <Schalter g="fenster" titel="Fenster" /><Schalter g="tuer" titel="Tür" />
+        <span class="still-text klein-text">{e() && !direkt() ? `Die Position kommt aus der ${e()!.g === 'fenster' ? 'Fensterliste' : 'Türliste'}.` : p.pos.werte.quelle && !direkt() ? 'Die Position kommt aus einer anderen Quelle (Gebäudemodell, Kosten) – hier nicht umschaltbar.' : e() ? 'Ausschalten macht wieder eine normale Position: der Text bleibt, das Element geht in den Papierkorb.' : 'Einschalten legt das Element in der Fenster- bzw. Türliste an – Text und Ansicht der Position kommen daraus.'}</span>
+      </div>
+    </Show>
+    <Show when={e() || p.pos.werte.skizze}>
       <div class="pos-element">
         <Show when={p.pos.werte.skizze}><div class="pos-element-bild" classList={{ blass: ohne() }} title={ohne() ? 'Steht nicht im LV (nur hier zu sehen)' : undefined} innerHTML={skizzeImg(p.pos.werte.skizze)} /></Show>
         <div class="pos-element-text">
@@ -125,18 +144,6 @@ export function PositionElement(p: { pos: Zeile }): JSX.Element {
         </div>
       </div>
     </Show>
-  );
+  </>);
 }
 
-/** Knöpfe an einer freien Position (nicht aus Liste, Modell oder Katalog-Quelle): „Fenster …“ und „Tür …“ – legen das Element an und öffnen den Bauer. */
-export function ElementKnoepfe(p: { pos: Zeile }): JSX.Element {
-  const frei = () => !p.pos.werte.quelle && !istText(p.pos.werte.art) && !p.pos.werte.nachtrag && darf('lv_position', 'schreiben') && darf('tuer', 'schreiben');
-  return (
-    <Show when={frei()}>
-      <div class="knopf-reihe pos-element-neu">
-        <button type="button" class="knopf klein" title="Die Position wird ein Fenster: Fensterbau öffnen – Text und Ansicht kommen daraus, das Fenster steht auch in der Fensterliste" onClick={() => elementAnlegen(p.pos, 'fenster')}>Fenster …</button>
-        <button type="button" class="knopf klein" title="Die Position wird eine Tür oder Haustür: Türbauer öffnen – Text und Ansicht kommen daraus, die Tür steht auch in der Türliste" onClick={() => elementAnlegen(p.pos, 'tuer')}>Tür …</button>
-      </div>
-    </Show>
-  );
-}

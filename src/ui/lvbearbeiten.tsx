@@ -54,7 +54,8 @@ import { ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { LvArchiv } from './lvliste';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { istHinweis, istText } from '../kern/lvarten';
+import { bezugMoeglich, istHinweis, istText } from '../kern/lvarten';
+import { lvVergleich } from '../kern/oz';
 import { geld, nummerUndName, projektTitel } from '../kern/werttext';
 import { merken, holen } from './unterbau/speicher';
 import { positionsfenster } from './unterbau/kartendialog';
@@ -151,6 +152,16 @@ eigenesLoeschen.lv_position = (z) => zeilenLoeschen([z.id], () => { if (lvZeiger
 // ---------- die Spalten des LV (LV bearbeiten) ----------
 const kgNummer = (id: unknown) => String(sicht.kostengruppe?.[String(id ?? '')]?.werte.nummer ?? '');
 export const LV_SPALTEN: BaumSpalte[] = [
+  // Bezugsposition (GAEB: Wiederholungsbeschreibung) – gleich nach der Bezeichnung, schmal: nur die OZ zu sehen; breiter gezogen steht der Kurztext dahinter. Eintippen: die OZ der Bezugsposition
+  { id: 'bezug', titel: 'Bezug', breite: 62, hilfe: 'Bezugsposition: „Wiederholungsbeschreibung zu …“ – die OZ eintippen, leer nimmt den Bezug weg', wert: (q) => { const z = sicht.lv_position?.[String(q.werte.bezug ?? '')]; return z && !z.geloescht ? `${String(z.werte.oz ?? '')} ${String(z.werte.kurztext ?? '')}`.trim() : ''; },
+    roh: (q) => String(sicht.lv_position?.[String(q.werte.bezug ?? '')]?.werte.oz ?? ''),
+    setzen: (q, t) => {
+      if (!t.trim()) { aendern(q.id, { bezug: null }, 'Bezug auf Position'); return; }
+      const ziel = lebende('lv_position').find((x) => x.werte.lv === q.werte.lv && String(x.werte.oz ?? '') === t.trim());
+      if (!ziel) return `Die Position ${t.trim()} gibt es in diesem LV nicht.`;
+      if (!bezugMoeglich(q.werte, ziel, (z) => lvVergleich(z, q) < 0)) return 'Als Bezug geht nur eine vollständig beschriebene Position davor mit derselben Einheit.';
+      aendern(q.id, { bezug: ziel.id }, 'Bezug auf Position');
+    } },
   { id: 'menge', titel: 'Menge', breite: 70, rechts: true, wert: (q) => zahlText(q.werte.menge),
     setzen: (q, t) => { const n = zahlAus(t); if (typeof n === 'string') return n; aendern(q.id, { menge: n }, 'Menge'); } },
   { id: 'einheit', titel: 'EH', breite: 46, wert: (q) => (istZuschlag(q.werte.art) ? '%' : String(q.werte.einheit ?? '')), setzen: (q, t) => aendern(q.id, { einheit: t }, 'Einheit') },

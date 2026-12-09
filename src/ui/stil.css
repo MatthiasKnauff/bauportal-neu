@@ -3199,3 +3199,15 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .kreuz.auf-dunkel { color: #fff; border-color: rgba(255, 255, 255, .35); } .kreuz.auf-dunkel:hover { background: rgba(255, 255, 255, .15); color: #fff; }
 .tb-mass { max-width: calc(110 * var(--px)); }
 .pos-element-bild.blass { opacity: .28; } .pos-element-schalter { display: flex; align-items: center; gap: calc(6 * var(--px)); font-size: calc(13 * var(--px)); }
+.pos-element-art { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)) calc(18 * var(--px)); padding: calc(4 * var(--px)) 0 calc(8 * var(--px)); }
+.pos-element-art .still-text { flex-basis: 100%; }
+/* Felder nebeneinander in einer Reihe (Stellschraube „block“ der Reiter im Fenster): Beschriftung darüber, auch wo sie sonst links steht */
+.karte fieldset .feld-block { grid-column: 1 / -1; display: grid; gap: calc(4 * var(--px)) calc(12 * var(--px)); align-items: end; }
+.karte fieldset.beschriftung-links .feld-block > .feld { display: flex; flex-direction: column; gap: calc(3 * var(--px)); min-width: 0; }
+.karte fieldset .feld-block > .feld > label:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.karte fieldset .feld-block > :not(.feld) { grid-column: 1 / -1; margin: 0; }
+.karte .lv-bezug-marke { grid-column: 1 / -1; justify-self: start; padding: calc(3 * var(--px)) calc(9 * var(--px)); background: var(--still-hell); color: var(--text-still); font-size: calc(13 * var(--px)); border-left: calc(3 * var(--px)) solid var(--rand-stark); }
+.karte fieldset.beschriftung-links > .lv-bezug-marke { grid-column: 2; }
+/* Stellschraube „hoch“ der Reiter im Fenster: der Langtext nimmt die Höhe, die das Fenster hergibt – was darunter steht (Menge · Einheit · EP · Rechenweg), bleibt sichtbar */
+.schwebefenster-inhalt:has(fieldset.mit-hoch) { container-type: size; }
+.karte fieldset.mit-hoch > .feld[data-art="langtext"] textarea { height: max(calc(110 * var(--px)), calc(100cqh - 330 * var(--px))); resize: none; }

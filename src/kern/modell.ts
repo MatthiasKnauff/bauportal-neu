@@ -41,6 +41,8 @@ export interface Feld {
   neuAnlegen?: Werte;
   /** bei Verweis: nur Ziele, die in diesen Feldern denselben Wert haben wie der Eintrag (ab Werk schon: Projekt und Version) – z. B. Positionen desselben LV */
   gleich?: string[];
+  /** bei Verweis: dieses Feld des Ziels steht in der Auswahl vor dem Namen und sortiert sie (z. B. die OZ vor dem Kurztext der Position – so findet die Suche sie) */
+  zeigeDavor?: string;
   /** bei Verweis: nur Ziele mit diesen festen Werten (z. B. im Raumbuch nur Aufbauten der Art Bodenbelag) */
   nurWo?: Werte;
   /** bei langem Text: eigene KI-Aufgaben (server/ki.ts) und Felder, die als Grundlage mitgehen – z. B. der Langtext aus Kurztext und Einheit */
