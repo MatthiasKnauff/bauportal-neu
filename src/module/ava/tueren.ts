@@ -6,7 +6,7 @@
 import type { Werte } from '../../kern/modell';
 import { abdruck, type LvZeilePlan } from './lvplan';
 import { alsSvg, aufbauSchluessel, aufbauText, aufbauVon, inMm } from './fensterbau';
-import { ZUBEHOER_ALLE, ZUBEHOER_TEXT, bauerVon, normText, normmass, tuerSvg, tuerbauAusZeilen, tuerbauText, tuerbauVon, tuerbauZeilen, zubehoerVon } from './tuerbau';
+import { TUERBAU_TITEL, ZUBEHOER_ALLE, ZUBEHOER_TEXT, bauerVon, normText, normmass, tuerSvg, tuerbauAusZeilen, tuerbauText, tuerbauVon, tuerbauZeilen, zubehoerVon } from './tuerbau';
 import { zubehoerDerListe, zubehoerPositionen, zubehoerVorbemerkung, type Gebaeudedaten, type ZubehoerArt } from './fensterzubehoer';
 
 type E = { id: string; werte: Werte };
@@ -111,7 +111,7 @@ function positionsText(liste: E[], gemeinsam: Werte, gruppe: string): string {
   const hat = ausstattung(w);
   for (const k of JA_NEIN[gruppe] ?? []) z.push(`${AUSSTATTUNG.find((a) => a.wert === k)!.titel}: ${hat.has(k) ? 'ja' : 'nein'}`);
   for (const a of AUSSTATTUNG) if (hat.has(a.wert) && !(JA_NEIN[gruppe] ?? []).includes(a.wert) && !ausstattung(gemeinsam).has(a.wert) && !istZubehoer(w, a.wert)) z.push(a.titel);
-  z.push(...[...new Set(liste.map((x) => t(x.werte, 'bem')).filter(Boolean))].sort());
+  z.push(...[...new Set(liste.flatMap((x) => t(x.werte, 'bem').split('\n').map((b) => b.trim()).filter(Boolean)))].sort());   // jede Zeile der Bemerkungen einmal
   return z.join('\n');
 }
 
@@ -119,7 +119,7 @@ function positionsText(liste: E[], gemeinsam: Werte, gruppe: string): string {
 const merkmaleAus = (text: string): Map<string, string> => new Map(text.split('\n').flatMap((z) => { const i = z.indexOf(': '); return i > 0 ? [[z.slice(0, i).trim(), z.slice(i + 2).trim()] as [string, string]] : []; }));
 /** Rückfluss aus dem LV (Wunsch 09.12.2026): Wer im Text einer Fenster- oder Türposition eine Merkmalszeile ändert, ändert das Element.
  *  alt: der Text, wie ihn die Liste erzeugt; neu: der Text der Position. Gibt die Werte, die am Element zu ändern sind – nur für Zeilen,
- *  die sich geändert haben und zu einem Feld der Liste oder des Türbaus gehören; freier Text bleibt eine Sache der Position. */
+ *  die sich geändert haben und zu einem Feld der Liste oder des Türbaus gehören; freien Text nimmt freitextRueckfluss. */
 export function textRueckfluss(alt: string, neu: string, werte: Werte): Werte | null {
   const a = merkmaleAus(alt), n = merkmaleAus(neu), w: Werte = {};
   for (const [k, titel] of MERKMALE) {
@@ -132,6 +132,21 @@ export function textRueckfluss(alt: string, neu: string, werte: Werte): Werte | 
     if (m) { if (zahl(m[1]!) !== inMm(werte.b)) w.b = zahl(m[1]!); if (zahl(m[2]!) !== inMm(werte.h)) w.h = zahl(m[2]!); } }
   if (!istFensterArt(w.art ?? werte.art)) { const bau = tuerbauAusZeilen(a, n, tuerbauVon(werte)); if (bau) w.tuerbau = tuerbauText(bau); }
   return Object.keys(w).length ? w : null;
+}
+
+/** Freier Text im LV (Entscheidung 09.12.2026): Zeilen, die jemand im Text der Position ergänzt und die zu keinem Merkmal gehören, kommen in die
+ *  Bemerkung des Elements – so bleiben sie beim Abgleichen stehen und stehen in der Liste. dazu: neue freie Zeilen; weg: Zeilen, die nicht mehr im Text stehen. */
+export function freitextRueckfluss(alt: string, neu: string): { dazu: string[]; weg: string[] } | null {
+  const zeilen = (x: string) => x.split('\n').map((z) => z.trim()).filter(Boolean);
+  const A = zeilen(alt), N = zeilen(neu), bekannt = new Set([...MERKMALE.map((m) => m[1]), ...TUERBAU_TITEL, ...merkmaleAus(alt).keys()]);
+  const merkmal = (z: string) => z.includes(': ') && bekannt.has(z.slice(0, z.indexOf(': ')).trim());
+  const dazu = N.filter((z) => !A.includes(z) && !merkmal(z)), weg = A.filter((z) => !N.includes(z));
+  return dazu.length || weg.length ? { dazu, weg } : null;
+}
+/** Die Bemerkung eines Elements nach dem Rückfluss: ihre Zeilen ohne die entfernten, dazu die neuen (keine doppelt). null: unverändert. */
+export function bemNach(bem: unknown, f: { dazu: string[]; weg: string[] }): string | null | undefined {
+  const B = String(bem ?? '').split('\n').map((z) => z.trim()).filter(Boolean), N = [...B.filter((z) => !f.weg.includes(z)), ...f.dazu.filter((z) => !B.includes(z))];
+  return N.join('\n') === B.join('\n') ? undefined : N.join('\n') || null;
 }
 
 /** Türen → Zeilen fürs LV, je Gruppe: Titel, Systembeschreibung (Hinweistext), Positionen „… gemäß vorangegangener Systembeschreibung“. */

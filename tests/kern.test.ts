@@ -1383,7 +1383,13 @@ test('Fenster- & Türliste: Rückfluss aus dem LV-Text – geänderte Merkmalsze
   const alt = t.tuerenInsLv([{ id: 'a', werte: w }], 'L#tuer', { lang: true }).find((x) => x.art === 'normal')!.langtext;
   assert.match(alt, /Einbruchhemmung: RC2/); assert.match(alt, /Seitenteil: rechts, verglast, Breite 800 mm/);
   assert.equal(t.textRueckfluss(alt, alt, w), null, 'unverändert: nichts');
-  assert.equal(t.textRueckfluss(alt, `${alt}\nBauseits: Anschluss an die Klingelanlage`, w), null, 'freie Zeile: bleibt Sache der Position');
+  assert.equal(t.textRueckfluss(alt, `${alt}\nBauseits: Anschluss an die Klingelanlage`, w), null, 'freie Zeile: kein Merkmal');
+  // freier Text geht in die Bemerkung des Elements (Entscheidung 09.12.2026) – und kommt von dort wieder in den Text
+  { const f = t.freitextRueckfluss(alt, `${alt}\nBauseits: Anschluss an die Klingelanlage\nFarbe nach Bemusterung`)!;
+    assert.deepEqual(f.dazu, ['Bauseits: Anschluss an die Klingelanlage', 'Farbe nach Bemusterung']);
+    assert.equal(t.bemNach('', f), 'Bauseits: Anschluss an die Klingelanlage\nFarbe nach Bemusterung'); assert.equal(t.bemNach('Farbe nach Bemusterung', { dazu: [], weg: ['Farbe nach Bemusterung'] }), null, 'Zeile im LV gelöscht: Bemerkung leer');
+    assert.equal(t.bemNach('eigene Notiz', { dazu: [], weg: ['etwas anderes'] }), undefined, 'fremde Zeile entfernt: Bemerkung bleibt');
+    assert.equal(t.freitextRueckfluss(alt, alt), null); assert.equal(t.freitextRueckfluss(alt.replace(/\nSeitenteil: [^\n]+/, ''), alt), null, 'eine Zeile des Türbaus ist kein freier Text'); assert.equal(t.freitextRueckfluss(alt, alt.replace(/\nZarge: [^\n]+/, ''))!.dazu.length, 0, 'gelöschtes Merkmal ist kein freier Text'); }
   const neu = alt.replace('Einbruchhemmung: RC2', 'Einbruchhemmung: RC3').replace('Breite 800 mm', 'Breite 950 mm').replace('Seitenteil: rechts, verglast', 'Seitenteil: links, geschlossen mit Paneel').replace(/Öffnungsrichtung: L/, 'Öffnungsrichtung: R').replace(/Maße \(bxh\): [^\n]+/, 'Maße (bxh): 2,2x2,5');
   const r = t.textRueckfluss(alt, neu, w)!;
   assert.equal(r.rc, 'RC3'); assert.equal(r.din, 'DIN R'); assert.equal(r.b, 2200); assert.equal('h' in r, false, 'gleiche Höhe: bleibt');

@@ -5,7 +5,7 @@
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { abgleichen, quelleVon, skizzeFuer, standVon, type LvZeilePlan } from '../module/ava/lvplan';
-import { gattungVon, quelleLesen, textRueckfluss, type Gattung } from '../module/ava/tueren';
+import { bemNach, freitextRueckfluss, gattungVon, quelleLesen, textRueckfluss, type Gattung } from '../module/ava/tueren';
 import { istText } from '../kern/lvarten';
 import { skizzeImg } from '../kern/druck';
 import { ausfuehren, ausfuehrenMehrere, nachEigenemSchritt, sicht } from './unterbau/abgleich';
@@ -86,16 +86,19 @@ nachEigenemSchritt.add(({ wieder }) => {
     if (v.objekt !== 'lv_position' || v.art !== 'aendern' || typeof v.werte?.langtext !== 'string') continue;
     const p = sicht.lv_position?.[v.objektId]; if (!p || p.geloescht || !darf('tuer', 'schreiben')) continue;
     const e = elementeVon(p), erstes = e?.ids[0] ? sicht.tuer?.[e.ids[0]] : undefined; if (!e?.plan || !erstes) continue;
-    const w = textRueckfluss(e.plan.langtext, String(p.werte.langtext ?? ''), erstes.werte); if (!w) continue;
+    const w = textRueckfluss(e.plan.langtext, String(p.werte.langtext ?? ''), erstes.werte) ?? {}, frei = freitextRueckfluss(e.plan.langtext, String(p.werte.langtext ?? ''));
+    // je Element: die Merkmale für alle gleich, die Bemerkung je Element (jedes behält seine eigenen Zeilen)
+    const je = new Map(e.ids.map((id) => { const b = frei ? bemNach(sicht.tuer![id]!.werte.bem, frei) : undefined; return [id, { ...w, ...(b === undefined ? {} : { bem: b }) }]; }));
+    if (![...je.values()].some((x) => Object.keys(x).length)) continue;
     queueMicrotask(() => {
-      const ersatz = new Map(e.ids.map((id) => [id, { ...sicht.tuer![id]!.werte, ...w }]));
+      const ersatz = new Map(e.ids.map((id) => [id, { ...sicht.tuer![id]!.werte, ...je.get(id)! }]));
       const direkt = direktElement(p), liste = sicht.tuerliste?.[String(erstes.werte.liste ?? '')];
       const z = direkt ? direktPlan({ id: direkt.id, werte: ersatz.get(direkt.id)! }, gattungVon(ersatz.get(direkt.id)!))
         : liste ? tuerPlan(liste, e.g, ersatz).find((x) => x.art === 'normal' && x.herkunft.includes(e.ids[0]!) && !x.schluessel.includes('|zub|')) : undefined;
       // derselbe Schlüssel schon an einer anderen Position dieses LV (die Ausführung gibt es dort schon): den Schlüssel lassen, das Abgleichen führt zusammen
-      const frei = z && !Object.values(sicht.lv_position ?? {}).some((q) => q.id !== p.id && !q.geloescht && q.werte.lv === p.werte.lv && q.werte.quelle === z.schluessel);
-      ausfuehrenMehrere([...e.ids.map((id) => ({ objekt: 'tuer', art: 'aendern' as const, objektId: id, werte: w })),
-        ...(z ? [{ objekt: 'lv_position', art: 'aendern' as const, objektId: p.id, werte: { ...(frei ? { quelle: z.schluessel } : {}), quelle_stand: standVon(z), skizze: skizzeFuer(z, p.werte) || null } }] : [])],
+      const schluesselFrei = z && !Object.values(sicht.lv_position ?? {}).some((q) => q.id !== p.id && !q.geloescht && q.werte.lv === p.werte.lv && q.werte.quelle === z.schluessel);
+      ausfuehrenMehrere([...e.ids.filter((id) => Object.keys(je.get(id)!).length).map((id) => ({ objekt: 'tuer', art: 'aendern' as const, objektId: id, werte: je.get(id)! })),
+        ...(z ? [{ objekt: 'lv_position', art: 'aendern' as const, objektId: p.id, werte: { ...(schluesselFrei ? { quelle: z.schluessel } : {}), quelle_stand: standVon(z), skizze: skizzeFuer(z, p.werte) || null } }] : [])],
       `${e.g === 'fenster' ? 'Fenster' : 'Tür'} ${e.ids.map(nr).join(', ')}: aus dem LV-Text geändert`);
     });
   }

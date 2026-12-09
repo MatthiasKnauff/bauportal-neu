@@ -185,6 +185,8 @@ export function tuerbauZeilen(werte: Werte): string[] {
 }
 /** Rückweg zu tuerbauZeilen (09.12.2026): Zeilen „Merkmal: Wert“, die im LV geändert wurden, zurück in den Türbau. alt/neu: Merkmal → Wert
  *  aus dem erzeugten und dem geänderten Text. Gibt den geänderten Türbau – oder null, wenn keine seiner Zeilen anders ist. */
+/** Zeilen des Türbaus, die tuerbauAusZeilen aus dem LV-Text zurückliest – sie sind kein freier Text. */
+export const TUERBAU_TITEL = ['Kante', 'Modell', 'Lichtausschnitt', 'Seitenteil', 'Oberlicht', 'Briefkastenanlage im Seitenteil', 'Wärmeschutz'];
 export function tuerbauAusZeilen(alt: Map<string, string>, neu: Map<string, string>, vorher: Tuerbau): Tuerbau | null {
   const x: Tuerbau = { ...vorher }; let anders = false;
   const geaendert = (k: string) => (alt.get(k) ?? '') !== (neu.get(k) ?? '');
