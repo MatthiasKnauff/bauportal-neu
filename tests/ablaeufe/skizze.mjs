@@ -156,6 +156,22 @@ await a.keyboard.press('Delete'); await a.waitForTimeout(500);
 ok((await striche()).length === zahl0 + 1, 'Entf löscht ihn');
 await a.keyboard.press('Control+z'); await a.waitForTimeout(500);
 ok((await striche()).length === zahl0 + 2, 'Rückgängig holt ihn zurück');
+// Verschieben (Wunsch 09.12.2026): einen Strich greifen und ziehen – Rückgängig holt die alte Lage zurück
+{ const vor = (await striche()).map((z) => z.werte.punkte).sort();
+  await a.mouse.move(x + 90, y + 322); await a.mouse.down(); await a.mouse.move(x + 90, y + 262, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(500);
+  const nach = (await striche()).map((z) => z.werte.punkte).sort();
+  ok(JSON.stringify(vor) !== JSON.stringify(nach) && nach.length === vor.length, 'Strich greifen und ziehen: verschoben');
+  await a.keyboard.press('Control+z'); await a.waitForTimeout(500);
+  ok(JSON.stringify((await striche()).map((z) => z.werte.punkte).sort()) === JSON.stringify(vor), 'Rückgängig: wieder an der alten Stelle'); }
+// Größe ändern: die Unterschrift antippen, am Griff unten rechts ziehen
+{ const u0 = (await striche()).find((z) => z.werte.form === 'bild'), b = await a.locator('.skizzenebene [data-strich="' + u0.id + '"]').boundingBox();
+  await a.mouse.click(b.x + b.width / 2, b.y + b.height / 3); await a.waitForTimeout(300);
+  const g = await a.locator('.skizzenebene [data-griff]').boundingBox();
+  ok(!!g, 'Unterschrift gewählt: Griff unten rechts');
+  await a.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await a.mouse.down(); await a.mouse.move(g.x + 60, g.y + 30, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(500);
+  const p0 = JSON.parse(u0.werte.punkte), p1 = JSON.parse((await striche()).find((z) => z.id === u0.id).werte.punkte);
+  ok(p1[1][0] - p1[0][0] > (p0[1][0] - p0[0][0]) * 1.1 && JSON.stringify(p1[0]) === JSON.stringify(p0[0]), 'Griff gezogen: Unterschrift größer, oben links fest');
+  await a.mouse.click(x - 300, y + 30); await a.waitForTimeout(300); }
 await a.mouse.move(x + 40, y + 305); await a.mouse.down(); await a.mouse.move(x + 160, y + 380, { steps: 5 }); await a.mouse.up(); await a.waitForTimeout(300);
 ok((await ebene()).match(/class="skizze-wahl"/g)?.length === 2, 'Rahmen aufziehen: genau die beiden ausgewählt');
 await d.getByRole('button', { name: /^Ausgewählte löschen/ }).click(); await a.waitForTimeout(500);

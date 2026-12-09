@@ -2,7 +2,7 @@
 // Rückgängig wie überall, und wer gleichzeitig dieselbe Seite offen hat, sieht die Striche über den Abgleich.
 // Gezeichnet wird mit denselben Bausteinen wie im PDF (kern/skizze.ts).
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount } from 'solid-js';
-import { EIN_TIPP, FARBEN, FARB_TITEL, FORM_TITEL, WERKZEUGE, ZWEI_PUNKTE, angeheftet, aufSeite, strichGruppe, strichLinien, strichPfad, type Angeheftet, type BildAdresse, type Form, type Strich } from '../../kern/skizze';
+import { EIN_TIPP, FARBEN, FARB_TITEL, FORM_TITEL, WERKZEUGE, ZWEI_PUNKTE, angeheftet, aufSeite, skaliert, strichGruppe, strichLinien, strichPfad, verschoben, type Angeheftet, type BildAdresse, type Form, type Strich } from '../../kern/skizze';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from '../unterbau/abgleich';
 import { ich, neueKennung, rufOhneUhr } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
@@ -40,6 +40,13 @@ export function strichSpeichern(projekt: string, ziel: string, anker: string, s:
   ausfuehren({ objekt: 'skizzenstrich', art: 'anlegen', objektId: neueKennung(), werte: {
     projekt, ziel, anker, form: s.form, farbe: s.farbe, punkte: JSON.stringify(s.punkte.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10])),
     text: s.text ?? null, bild: s.bild ?? null, von: ich().id, zeit: new Date().toISOString() } }, 'Skizzieren');
+}
+
+/** Verschobene oder vergrößerte Striche speichern – nur eigene (wie beim Löschen); ein Schritt für Rückgängig. */
+export function stricheAendern(neu: { id: string; punkte: [number, number][] }[]): void {
+  const eigen = neu.filter((x) => sicht.skizzenstrich?.[x.id]?.werte.von === ich().id), fremd = neu.length - eigen.length;
+  if (eigen.length) ausfuehrenMehrere(eigen.map((x) => ({ objekt: 'skizzenstrich', art: 'aendern' as const, objektId: x.id, werte: { punkte: JSON.stringify(x.punkte) } })), eigen.length === 1 ? 'Strich verschieben' : `${eigen.length} Striche verschieben`);
+  if (fremd) hinweis(`${fremd} ${fremd === 1 ? 'Strich ist' : 'Striche sind'} von jemand anderem – die bleiben, wo sie sind.`);
 }
 
 /** Die Werkzeugleiste: Form, Farbe, Text – und den eigenen letzten Strich wieder weg. */
@@ -127,7 +134,9 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
  *  (Ausdruck mm, PDF-Seite Tausendstel der Breite); jePx: Einheiten je Bildschirmpunkt; dicke: Linie in Einheiten.
  *  Die Ebene liegt im selben (positionierten) Kasten wie das Blatt; stand: ändert sich, wenn das Blatt neu gezeichnet ist. */
 export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; striche: () => Angeheftet[]; zeiger?: () => Angeheftet[]; stand?: () => unknown;
-  jePx: (anker: Element) => number; dicke: number; bild?: BildAdresse; onStrich: (anker: string, s: Strich) => void; onZeigen?: (anker: string, x: number, y: number) => void }) {
+  jePx: (anker: Element) => number; dicke: number; bild?: BildAdresse; onStrich: (anker: string, s: Strich) => void; onZeigen?: (anker: string, x: number, y: number) => void;
+  /** Stellschraube: Auswählen kann verschieben und (Unterschrift, Stempel) die Größe ändern – ohne: nur auswählen und löschen */
+  onAendern?: (neu: { id: string; punkte: [number, number][] }[]) => void }) {
   let ebene!: HTMLDivElement, fest!: SVGGElement, live!: SVGGElement;
   const [mass, setMass] = createSignal(0);   // Größe der Ebene: danach die Lage der Anker neu messen
   onMount(() => { const ro = new ResizeObserver(() => setMass((n) => n + 1)); ro.observe(ebene); onCleanup(() => ro.disconnect()); });
@@ -166,6 +175,14 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
   };
   // Auswählen: Antippen nimmt den obersten Strich (Umschalt: dazu/weg), Aufziehen alle im Rahmen – nur Striche der Skizze
   let zug: { x: number; y: number; id: number; rahmen: HTMLDivElement; dazu: boolean } | null = null;
+  // Verschieben (gewählte Striche greifen und ziehen) bzw. Größe ändern (Griff unten rechts an Unterschrift und Stempel)
+  let schub: { x: number; y: number; id: number; ids: string[]; griff: boolean; dx: number; dy: number; f: number; bewegt: boolean } | null = null;
+  const strichVon = (id: string) => p.striche().find((x) => x.id === id);
+  const kNach = (id: string) => { const x = strichVon(id), el = x && ankerEl(x.anker); return el ? p.jePx(el) : 1; };
+  const trifft = (sel: string, x: number, y: number, t = 6) => [...fest.querySelectorAll(sel)].filter((el) => { const b = el.getBoundingClientRect(); return x >= b.left - t && x <= b.right + t && y >= b.top - t && y <= b.bottom + t; });
+  const schubZeigen = () => { if (!schub) return; for (const id of schub.ids) { const g = fest.querySelector(`[data-strich="${CSS.escape(id)}"]`); if (!g) continue; const k = kNach(id), st = strichVon(id)!.strich;
+    if (schub.griff) { const [a0] = st.punkte as [number, number][]; g.setAttribute('transform', `translate(${a0![0]} ${a0![1]}) scale(${schub.f}) translate(${-a0![0]} ${-a0![1]})`); }
+    else g.setAttribute('transform', `translate(${schub.dx * k} ${schub.dy * k})`); } };
   // Radiergummi: was der Zeiger berührt, wird blass; beim Loslassen geht die Liste an die Werkzeugleiste
   let wisch: { id: number; ids: Set<string> } | null = null;
   const wischen = (x: number, y: number) => {
@@ -181,6 +198,16 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     ev.preventDefault();
     const w = p.werkzeug();
     if (w.form === 'radier') { wisch = { id: ev.pointerId, ids: new Set() }; wischen(ev.clientX, ev.clientY); ebene.setPointerCapture(ev.pointerId); return; }
+    if (w.form === 'auswahl' && p.onAendern) {
+      const griff = trifft('[data-griff]', ev.clientX, ev.clientY, 10)[0]?.getAttribute('data-griff');
+      const treffer = griff ? null : trifft('[data-strich]', ev.clientX, ev.clientY).slice(-1)[0]?.getAttribute('data-strich');
+      const ids = griff ? [griff] : treffer ? (auswahl().has(treffer) ? [...auswahl()] : [treffer]) : [];
+      if (ids.length) {
+        if (!griff && !auswahl().has(treffer!)) setAuswahl(new Set([treffer!]));
+        schub = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, ids, griff: !!griff, dx: 0, dy: 0, f: 1, bewegt: false };
+        ebene.setPointerCapture(ev.pointerId); return;
+      }
+    }
     if (w.form === 'auswahl') {
       const rahmen = document.createElement('div'); rahmen.className = 'skizze-auswahlrahmen'; document.body.appendChild(rahmen);
       zug = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, rahmen, dazu: ev.shiftKey || ev.ctrlKey || ev.metaKey };
@@ -193,6 +220,15 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
   };
   const bewegt = (ev: PointerEvent) => {
     if (wisch && ev.pointerId === wisch.id) { for (const e of ev.getCoalescedEvents?.() ?? [ev]) wischen(e.clientX, e.clientY); return; }
+    if (schub && ev.pointerId === schub.id) {
+      const dx = ev.clientX - schub.x, dy = ev.clientY - schub.y;
+      if (!schub.bewegt && Math.hypot(dx, dy) < 4) return; schub.bewegt = true;
+      if (schub.griff) { const g = fest.querySelector(`[data-strich="${CSS.escape(schub.ids[0]!)}"]`), st = strichVon(schub.ids[0]!)?.strich;
+        if (g && st) { const k = kNach(schub.ids[0]!), [a0, b0] = st.punkte as [number, number][], w = Math.abs(b0![0] - a0![0]) / k, h = Math.abs(b0![1] - a0![1]) / k;
+          schub.f = Math.max(0.25, Math.min(6, Math.max((w + dx) / w, (h + dy) / h))); } }
+      else { schub.dx = dx; schub.dy = dy; }
+      schubZeigen(); return;
+    }
     if (zug && ev.pointerId === zug.id) {
       const l = Math.min(zug.x, ev.clientX), o = Math.min(zug.y, ev.clientY);
       Object.assign(zug.rahmen.style, { left: `${l}px`, top: `${o}px`, width: `${Math.abs(ev.clientX - zug.x)}px`, height: `${Math.abs(ev.clientY - zug.y)}px` }); return;
@@ -211,6 +247,15 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
       const ids = [...wisch.ids]; wisch = null;
       for (const el of fest.querySelectorAll<SVGElement>('[data-strich]')) el.style.opacity = '';   // fremde bleiben sichtbar, eigene verschwinden mit dem Löschen
       if (ids.length) setRadiert(ids); return;
+    }
+    if (schub && ev.pointerId === schub.id) {
+      const sb = schub; schub = null;
+      if (!sb.bewegt) { if (!sb.griff) setAuswahl(new Set(sb.ids.length > 1 && auswahl().size > 1 ? [...auswahl()] : sb.ids.slice(-1))); return; }
+      const neu = sb.ids.flatMap((id) => { const x = strichVon(id); if (!x) return []; const k = kNach(id);
+        return [{ id, punkte: sb.griff ? skaliert(x.strich.punkte as [number, number][], sb.f) : verschoben(x.strich.punkte as [number, number][], sb.dx * k, sb.dy * k) }]; });
+      p.onAendern!(neu);
+      queueMicrotask(() => { for (const id of sb.ids) fest.querySelector(`[data-strich="${CSS.escape(id)}"]`)?.removeAttribute('transform'); });
+      return;
     }
     if (zug && ev.pointerId === zug.id) {
       const z = zug; zug = null; z.rahmen.remove();

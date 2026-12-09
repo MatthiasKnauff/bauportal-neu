@@ -74,7 +74,9 @@ export function strichPfad(s: Strich, dicke: number, bild: BildAdresse = bildImB
 export function strichGruppe(x: Angeheftet, dicke: number, bild?: BildAdresse): string {
   const r = x.gewaehlt ? strichKasten(x.strich, dicke) : null;
   const rahmen = r ? `<rect class="skizze-wahl" x="${zahl(r[0])}" y="${zahl(r[1])}" width="${zahl(r[2] - r[0])}" height="${zahl(r[3] - r[1])}" fill="none" stroke="#2a5bd7" stroke-width="${zahl(dicke * 0.6)}" stroke-dasharray="${zahl(dicke * 3)} ${zahl(dicke * 2)}"/>` : '';
-  return `<g${x.id ? ` data-strich="${sicher(x.id)}"` : ''}>${strichPfad(x.strich, dicke, bild)}${rahmen}</g>`;
+  // Griff unten rechts (Unterschrift, Stempel): Größe ändern – nur in der Oberfläche, wenn genau dieser Strich gewählt ist
+  const griff = r && x.strich.form === 'bild' ? `<rect class="skizze-griff" data-griff="${sicher(x.id ?? '')}" x="${zahl(r[2] - dicke * 3)}" y="${zahl(r[3] - dicke * 3)}" width="${zahl(dicke * 6)}" height="${zahl(dicke * 6)}" fill="#fff" stroke="#2a5bd7" stroke-width="${zahl(dicke * 0.6)}"/>` : '';
+  return `<g${x.id ? ` data-strich="${sicher(x.id)}"` : ''}>${strichPfad(x.strich, dicke, bild)}${rahmen}${griff}</g>`;
 }
 
 /** Der Kasten um einen Strich (x0, y0, x1, y1) – für den Rahmen der Auswahl; Text grob nach seiner Länge. */
@@ -165,4 +167,12 @@ export function aufSeite(p: [number, number], box: { x: number; y: number; breit
   const s = (r === 90 || r === 270 ? H : W) / 1000, u = p[0] * s, v = p[1] * s;
   const [X, Y] = r === 90 ? [v, u] : r === 180 ? [W - u, v] : r === 270 ? [W - v, H - u] : [u, H - v];
   return [box.x + X, box.y + Y];
+}
+
+/** Verschieben und Größe ändern (Wunsch 09.12.2026): die Punkte eines Strichs um dx, dy verschoben – bzw. eine Unterschrift oder ein
+ *  Stempel (form „bild“, zwei Ecken) vom ersten Punkt aus mit dem Faktor f vergrößert (das Seitenverhältnis bleibt). */
+export const verschoben = (punkte: [number, number][], dx: number, dy: number): [number, number][] => punkte.map(([x, y]) => [Math.round((x + dx) * 10) / 10, Math.round((y + dy) * 10) / 10]);
+export function skaliert(punkte: [number, number][], f: number): [number, number][] {
+  const [a, b] = punkte as [[number, number], [number, number]];
+  return [a, [Math.round((a[0] + (b[0] - a[0]) * f) * 10) / 10, Math.round((a[1] + (b[1] - a[1]) * f) * 10) / 10]];
 }
