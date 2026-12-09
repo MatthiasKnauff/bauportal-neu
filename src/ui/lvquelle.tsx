@@ -1,7 +1,7 @@
 // LV aus einer Quelle speisen – ein Baustein für die Fenster- & Türliste und das Gebäudemodell: neue Zeilen an ihre Stelle,
 // geänderte Mengen und Texte anpassen, weggefallene auf Menge 0, dann nummerieren. Die Rechnung steht in module/ava/lvplan.ts.
 // Über dem LV zeigt die Leiste, welche Quellen es speisen und ob es auf ihrem Stand ist.
-import { For, Show, createMemo } from 'solid-js';
+import type { Meldung } from './baukasten/meldesymbol';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { naechsteLaufnummer, type Werte } from '../kern/modell';
 import { lvZeilen, maskeLesen, nummerieren, type LvZeile } from '../module/ava/lvbaum';
@@ -139,20 +139,11 @@ export function lvAbgleichBefehle(lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>
 /** Wie viele Änderungen der Quelle noch nicht im LV sind. */
 export function offenIm(lv: Zeile, q: LvQuelle): number { const a = lvAbgleich(lv, q); return a.neu.length + a.aendern.length + a.null.length; }
 
-/** Über dem LV: aus welchen Quellen es gespeist wird und ob es auf ihrem Stand ist. */
-export function LvQuellenLeiste(p: { lv: Zeile }) {
-  const stand = createMemo(() => {
-    const da = new Set(positionenVon(p.lv.id).map(quelleVon).filter(Boolean));
-    return quellenVon(String(p.lv.werte.projekt)).filter((q) => da.has(q.id)).map((q) => ({ q, offen: offenIm(p.lv, q) }));
-  });
-  const darfAbgleichen = () => darf('lv_position', 'schreiben') && String(p.lv.werte.status ?? 'bearbeitung') === 'bearbeitung';
-  return (
-    <Show when={stand().length}>
-      <div class="hinweis-leiste lvt-quellen">
-        <For each={stand()}>{(s) => (
-          <span>Aus {s.q.titel}: {s.offen ? `${s.offen} ${s.offen === 1 ? 'Änderung' : 'Änderungen'} noch nicht im LV` : 'auf dem Stand'}
-            <Show when={s.offen && darfAbgleichen()}> <button type="button" class="knopf klein" onClick={() => lvAbgleichen(p.lv, s.q)}>Abgleichen</button></Show></span>)}</For>
-      </div>
-    </Show>
-  );
+/** Meldungen zu den Quellen eines LV (fürs Meldesymbol im Tabellenkopf, 09.12.2026): nur, wo Änderungen der Quelle noch nicht im LV
+ *  stehen – „auf dem Stand“ ist keine Meldung. */
+export function quellenMeldungen(lv: Zeile): Meldung[] {
+  const da = new Set(positionenVon(lv.id).map(quelleVon).filter(Boolean));
+  const darfAbgleichen = darf('lv_position', 'schreiben') && String(lv.werte.status ?? 'bearbeitung') === 'bearbeitung';
+  return quellenVon(String(lv.werte.projekt)).filter((q) => da.has(q.id)).map((q) => ({ q, offen: offenIm(lv, q) })).filter((s) => s.offen)
+    .map((s) => ({ titel: `Aus ${s.q.titel}`, text: `${s.offen} ${s.offen === 1 ? 'Änderung' : 'Änderungen'} noch nicht im LV`, ...(darfAbgleichen ? { knopf: { titel: 'Abgleichen', tun: () => { lvAbgleichen(lv, s.q); } } } : {}) }));
 }

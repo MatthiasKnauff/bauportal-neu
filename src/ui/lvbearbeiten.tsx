@@ -25,7 +25,8 @@ import { istZuschlag, summeGeschaetzt, zaehlt, zahl } from '../module/ava/rechnu
 import { Dialog } from './baukasten/dialog';
 import { langtextMenue, ErgaenzungFenster } from './textergaenzung';
 import { elementArt, elementOeffnen, elementeVon } from './lvelement';
-import { LvQuellenLeiste, modellQuelle } from './lvquelle';
+import { modellQuelle, quellenMeldungen } from './lvquelle';
+import { Meldesymbol, type Meldung } from './baukasten/meldesymbol';
 import { MODELL } from '../module/ava/modellplan';
 import { imLvGeaendert, standVon, type LvZeilePlan } from '../module/ava/lvplan';
 import { rueckgabe, type Rueckgabe } from '../module/ava/rueckfuehrung';
@@ -71,6 +72,8 @@ export interface BaumSpalte {
   /** Bearbeiten in der Zelle: Text im Feld (ohne: wie angezeigt) und Übernehmen – Fehlertext zurück, wenn es nicht geht */
   setzen?: (pos: Zeile, text: string) => string | void;
   roh?: (pos: Zeile) => string;
+  /** Tab springt über diese Spalte (selten gebraucht, z. B. Bezug) – Klick, F2 und Tippen in der Zelle gehen weiter */
+  ohneTab?: boolean;
   klasse?: (pos: Zeile) => string | undefined;
   /** Hinweis zur Zelle (Tooltip, kleine Marke in der Ecke), z. B. die Bieterangaben zu einem Preis */
   hinweis?: (pos: Zeile) => string | undefined;
@@ -153,7 +156,7 @@ eigenesLoeschen.lv_position = (z) => zeilenLoeschen([z.id], () => { if (lvZeiger
 const kgNummer = (id: unknown) => String(sicht.kostengruppe?.[String(id ?? '')]?.werte.nummer ?? '');
 export const LV_SPALTEN: BaumSpalte[] = [
   // Bezugsposition (GAEB: Wiederholungsbeschreibung) – gleich nach der Bezeichnung, schmal: nur die OZ zu sehen; breiter gezogen steht der Kurztext dahinter. Eintippen: die OZ der Bezugsposition
-  { id: 'bezug', titel: 'Bezug', breite: 62, hilfe: 'Bezugsposition: „Wiederholungsbeschreibung zu …“ – die OZ eintippen, leer nimmt den Bezug weg', wert: (q) => { const z = sicht.lv_position?.[String(q.werte.bezug ?? '')]; return z && !z.geloescht ? `${String(z.werte.oz ?? '')} ${String(z.werte.kurztext ?? '')}`.trim() : ''; },
+  { id: 'bezug', titel: 'Bezug', breite: 62, ohneTab: true, hilfe: 'Bezugsposition: „Wiederholungsbeschreibung zu …“ – die OZ eintippen, leer nimmt den Bezug weg', wert: (q) => { const z = sicht.lv_position?.[String(q.werte.bezug ?? '')]; return z && !z.geloescht ? `${String(z.werte.oz ?? '')} ${String(z.werte.kurztext ?? '')}`.trim() : ''; },
     roh: (q) => String(sicht.lv_position?.[String(q.werte.bezug ?? '')]?.werte.oz ?? ''),
     setzen: (q, t) => {
       if (!t.trim()) { aendern(q.id, { bezug: null }, 'Bezug auf Position'); return; }
@@ -226,6 +229,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   // GAEB-Prüfhinweis (wie bisher in der Leiste): gleiche Tiefe der Positionen, höchstens 4 Ebenen, keine übersprungene Ebene
   // geprüft wird, was als GAEB hinausgeht: das LV ohne Nachträge (X83)
   const gaeb = createMemo(() => gaebPruefung(lvZeilen(positionen().filter((q) => !q.werte.nachtrag)), (id) => istHinweis(nachId(id)?.werte.art)));
+  // Meldungen zum LV (GAEB-Prüfung, Quellen nicht auf dem Stand): als Symbol im Tabellenkopf, der Text klappt beim Darüberfahren aus
+  const meldungen = createMemo((): Meldung[] => [...(gaeb().length ? [{ titel: 'GAEB-Prüfung', text: gaeb() }] : []), ...(lv() ? quellenMeldungen(lv()!) : [])]);
   const [zu, setZu] = createSignal<Set<string>>(new Set());
   const [lvZu, setLvZu] = createSignal(false);
   const [lang, setLang] = createSignal<Set<string>>(new Set());
@@ -529,7 +534,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         if (n) { wahl.setMarkiert(n.id); if (!p.struktur) queueMicrotask(() => bearbeiten(n.id, s)); }
         flaeche.focus(); return;
       }
-      const sp = bearbeitbareSpalten(z), k = sp[(sp.indexOf(s) + (e.shiftKey ? -1 : 1) + sp.length) % sp.length];
+      const sp = bearbeitbareSpalten(z).filter((x) => x === s || !spalteVon(x)?.ohneTab), k = sp[(sp.indexOf(s) + (e.shiftKey ? -1 : 1) + sp.length) % sp.length];
       if (k) bearbeiten(z.id, k);
     }
   };
@@ -707,15 +712,13 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
               onChange={(e) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { vorbemerkungen: e.currentTarget.value } }, 'Vorbemerkungen')} /></div>
         </Show>
         <Show when={treffer()}><p class="still-text klein-text lvt-treffer">{[...treffer()!].filter((id) => !zeilen().find((z) => z.id === id)?.titel).length} Treffer für „{suche().trim()}“ in diesem LV</p></Show>
-        <Show when={p.struktur}><LvQuellenLeiste lv={lv()!} /></Show>
-        <Show when={p.struktur && gaeb().length}><div class="hinweis-kasten lvt-hinweis-oben lvt-gaeb" role="note"><b>GAEB-Prüfung:</b> <For each={gaeb()}>{(t) => <span>{t} </span>}</For></div></Show>
         {p.oben?.(lv()!)}
         <Show when={numFenster()}><NummerierenFenster maske={maske()} beispiel={zeilen()} onZu={() => setNumFenster(false)} onFertig={(m) => { setNumFenster(false); neuNummerieren(m); }} /></Show>
         <Show when={p.struktur}><ErgaenzungFenster /></Show>
         <Show when={spaltenFeld()}>{(o) => <Spaltenfeld spalten={spw} ort={o()} onZu={() => setSpaltenFeld(null)} />}</Show>
         <div class="lvt-tabelle">
           <div class="lvt-zeile lvt-kopf" role="row" title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setSpaltenFeld({ x: e.clientX, y: e.clientY }); }}>
-            <For each={spalten()}>{(s) =>  <div class="lvt-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} role="columnheader" title={s.hilfe} {...(s.frei ? spwFrei().ziehbar(s.id) : spw.ziehbar(s.id))}>{s.kopf ? s.kopf() : s.titel}<Show when={s.id === 'kurztext' && titelIds().length}><Ebenen knoten={klappknoten()} zu={zu()} onZu={setZu} was="Gliederungspunkte" /></Show>
+            <For each={spalten()}>{(s) =>  <div class="lvt-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} role="columnheader" title={s.hilfe} {...(s.frei ? spwFrei().ziehbar(s.id) : spw.ziehbar(s.id))}>{s.kopf ? s.kopf() : s.titel}<Show when={s.id === 'kurztext' && p.struktur}><Meldesymbol meldungen={meldungen()} name="Meldungen zum LV" /></Show><Show when={s.id === 'kurztext' && titelIds().length}><Ebenen knoten={klappknoten()} zu={zu()} onZu={setZu} was="Gliederungspunkte" /></Show>
               <i class="griff" {...(s.frei ? spwFrei() : spw).griff(s.id, { vorher: festhalten, passend: spaltenPassend })} /></div>}</For>
             <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" role="columnheader" aria-label="Aktionen" style={{ width: `${aktBreite()}px` }}><i class="griff" {...spwAkt.griff('aktionen', { passend: () => spwAkt.setzeBreite('aktionen', 124, true) })} /></div></Show>
           </div>
