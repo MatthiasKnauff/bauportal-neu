@@ -41,17 +41,20 @@ export function PostfachEinrichten(p: { postfach: string; werte: Record<string, 
   if (!postfachLage()) void postfachLageHolen();
   const lage = () => (p.postfach === 'buero' ? postfachLage()?.buero : postfachLage()?.mein);
   const m365 = () => p.werte?.art === 'm365';
+  const alsApp = () => p.werte?.art === 'm365app';   // nur Büro: die App verschickt selbst, niemand meldet sich an
   const pruefen = () => pz.pruefen('Anmeldung wird geprüft …', async () => { await ruf('/api/postfach/pruefen', { postfach: p.postfach }); return 'Das Postfach nimmt die Anmeldung an. Verschickt wurde dabei nichts.'; });
   const anmelden = () => pz.pruefen('Einen Moment …', async () => { const r = await ruf<{ adresse: string }>('/api/postfach/m365/start', { postfach: p.postfach }); window.open(r.adresse, '_blank', 'noopener,width=520,height=720'); return 'Im neuen Fenster bei Microsoft anmelden – danach hier „Anmeldung prüfen“.'; });
   return (
     <fieldset>
-      <legend>{m365() ? 'Anmeldung bei Microsoft 365' : 'Kennwort und Prüfung'}</legend>
-      <p class="still-text klein-text">{m365()
+      <legend>{m365() || alsApp() ? 'Anmeldung bei Microsoft 365' : 'Kennwort und Prüfung'}</legend>
+      <p class="still-text klein-text">{alsApp()
+        ? `Die App des Büros verschickt als ${String(p.werte?.absender ?? '(Absender fehlt)')} – ohne Anmeldung einer Person, kein Kennwort gespeichert.`
+        : m365()
         ? (lage()?.m365 ? `Angemeldet${p.werte?.m365_konto ? ` als ${String(p.werte.m365_konto)}` : ''} – kein Kennwort gespeichert.` : 'Noch nicht bei Microsoft angemeldet.')
         : (lage()?.kennwort ? 'Ein Kennwort ist gespeichert (verschlüsselt).' : 'Noch kein Kennwort gespeichert.')}</p>
       <Show when={postfachLage()?.nurTest}><p class="hinweis-kasten">Testserver: Hier wird nichts verschickt – Nachrichten bleiben im Postausgang „zurückgehalten“.</p></Show>
       <div class="reihe">
-        <Show when={m365()} fallback={<button class="knopf" onClick={() => setKennwort(true)}>Kennwort eintragen …</button>}><button class="knopf" onClick={() => void anmelden()}>Mit Microsoft anmelden …</button></Show>
+        <Show when={!alsApp()}><Show when={m365()} fallback={<button class="knopf" onClick={() => setKennwort(true)}>Kennwort eintragen …</button>}><button class="knopf" onClick={() => void anmelden()}>Mit Microsoft anmelden …</button></Show></Show>
         <button class="knopf haupt" onClick={() => void pruefen()}>Anmeldung prüfen</button>
       </div>
       <pz.Zeile />
@@ -82,7 +85,9 @@ export function MailVersand() {
         <fieldset>
           <legend>Microsoft 365 für das Büro</legend>
           <p class="still-text klein-text">Einmal die App des Büros in Entra ID eintragen (Mandant, Anwendungs-ID oben, Geheimnis hier) – Weiterleitungsadresse der App: {location.origin}/api/postfach/m365/zurueck,
-            delegierte Berechtigungen (Microsoft Graph) Mail.Send, Mail.Read (Posteingang), User.Read, offline_access – danach „Administratorzustimmung erteilen“. {postfachLage()?.appGeheimnis ? 'Ein Geheimnis ist gespeichert.' : 'Noch kein Geheimnis gespeichert.'}</p>
+            delegierte Berechtigungen (Microsoft Graph) Mail.Send, Mail.Read (Posteingang), User.Read, offline_access – danach „Administratorzustimmung erteilen“.
+            Bei der Art „App, ohne Anmeldung“ braucht es stattdessen die Anwendungsberechtigungen Mail.Send und Mail.Read (mit Administratorzustimmung); die Weiterleitungsadresse entfällt.
+            Damit die App nur das Büro-Postfach erreicht, in Exchange Online eine Zugriffsrichtlinie (Application Access Policy bzw. RBAC for Applications) auf dieses Postfach setzen. {postfachLage()?.appGeheimnis ? 'Ein Geheimnis ist gespeichert.' : 'Noch kein Geheimnis gespeichert.'}</p>
           <div class="reihe"><button class="knopf" onClick={() => setGeheimnis(true)}>Geheimnis der App eintragen …</button>
             <button class="knopf still" onClick={() => springeZu('nachricht', '', { modul: 'verwaltung', ansicht: 'postausgang' })}>Postausgang</button></div>
           <Show when={geheimnis()}>

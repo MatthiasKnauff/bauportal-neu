@@ -62,6 +62,17 @@ export async function graphToken(db: Db, register: Modulregister, holen: typeof 
 export const anmeldeAdresse = (a: { mandant: string; id: string }, zurueck: string, state: string) =>
   `https://login.microsoftonline.com/${encodeURIComponent(a.mandant)}/oauth2/v2.0/authorize?${new URLSearchParams({ client_id: a.id, response_type: 'code', redirect_uri: zurueck, response_mode: 'query', scope: SCOPE, state, prompt: 'select_account' })}`;
 
+/** Zugang zu Microsoft Graph für ein Postfach: angemeldet (m365, delegiert – „/me“, Anmeldung erneuert sich) oder als App des Büros
+ *  (m365app, Anwendungsberechtigung – „/users/<Absender>“, ohne Anmeldung einer Person). */
+async function graphZugang(db: Db, pf: PostfachId, w: Werte, buero: Werte, holen: typeof fetch): Promise<{ basis: string; token: () => Promise<string> }> {
+  const a = await app(db, buero);
+  if (w.art === 'm365app') return { basis: `${GRAPH}/v1.0/users/${encodeURIComponent(String(w.absender ?? ''))}`,
+    token: async () => (await tokenHolen(a, { grant_type: 'client_credentials', scope: 'https://graph.microsoft.com/.default' }, holen)).access_token };
+  const rt = await geheimnisLesen(db, geheim(pf, 'm365'));
+  if (!rt) throw new Ablehnung('Das Postfach ist noch nicht bei Microsoft angemeldet („Mit Microsoft anmelden“)');
+  return { basis: `${GRAPH}/v1.0/me`, token: async () => { const t = await tokenHolen(a, { grant_type: 'refresh_token', refresh_token: rt }, holen); if (t.refresh_token && t.refresh_token !== rt) await geheimnisSetzen(db, geheim(pf, 'm365'), t.refresh_token); return t.access_token; } };
+}
+const istGraph = (w: Werte) => w.art === 'm365' || w.art === 'm365app';
 /** Fertige Mail als MIME (für Graph und für „Gesendet“ per IMAP). */
 const mime = (von: Sender['von'], m: Mail) => new MailComposer({ from: von, to: m.to, subject: m.subject, text: m.text, html: m.html, attachments: m.attachments, headers: m.headers }).compile().build();
 
@@ -71,13 +82,12 @@ export async function sender(db: Db, register: Modulregister, pf: PostfachId, ho
   const adresse = String(w.absender ?? ''), name = String(buero.absender_name ?? '');
   if (!adresse) throw new Ablehnung(pf === BUERO ? 'Der Absender des Büros fehlt (Verwaltung → Mail & Versand)' : 'Die Adresse des Postfachs fehlt');
   const von = name ? { name, address: adresse } : adresse;
-  if (w.art === 'm365') {
-    const a = await app(db, buero), rt = await geheimnisLesen(db, geheim(pf, 'm365'));
-    if (!rt) throw new Ablehnung('Das Postfach ist noch nicht bei Microsoft angemeldet („Mit Microsoft anmelden“)');
-    const zugang = async () => { const t = await tokenHolen(a, { grant_type: 'refresh_token', refresh_token: rt }, holen); if (t.refresh_token && t.refresh_token !== rt) await geheimnisSetzen(db, geheim(pf, 'm365'), t.refresh_token); return t.access_token; };
-    return { von, pruefen: async () => { await zugang(); },
+  if (istGraph(w)) {
+    const g = await graphZugang(db, pf, w, buero, holen);
+    return { von, pruefen: async () => { const r = await holen(`${g.basis}/mailFolders/inbox?$select=id`, { headers: { authorization: `Bearer ${await g.token()}` } });
+        if (!r.ok) throw new Ablehnung(`Microsoft 365 kennt das Postfach ${adresse} so nicht (${r.status}) – Anwendungsberechtigungen und Absender prüfen`); },
       senden: async (m) => {   // Graph nimmt die fertige Mail (MIME, Base64) – sie steht dann im Postfach unter „Gesendete Elemente“
-        const r = await holen(`${GRAPH}/v1.0/me/sendMail`, { method: 'POST', headers: { authorization: `Bearer ${await zugang()}`, 'content-type': 'text/plain' }, body: (await mime(von, m)).toString('base64') });
+        const r = await holen(`${g.basis}/sendMail`, { method: 'POST', headers: { authorization: `Bearer ${await g.token()}`, 'content-type': 'text/plain' }, body: (await mime(von, m)).toString('base64') });
         if (!r.ok) throw new Ablehnung(`Microsoft 365 hat die Mail abgelehnt (${r.status}): ${(await r.text()).slice(0, 200)}`);
       } };
   }
@@ -102,23 +112,20 @@ export async function sender(db: Db, register: Modulregister, pf: PostfachId, ho
 export async function mailsLesen(db: Db, register: Modulregister, pf: PostfachId, seit: Date, holen: typeof fetch = fetch): Promise<RohMail[]> {
   const { w, buero } = await laden(db, register, pf);
   const adresse = String(w.absender ?? '').toLowerCase();
-  if (w.art === 'm365') {
-    const a = await app(db, buero), rt = await geheimnisLesen(db, geheim(pf, 'm365'));
-    if (!rt) throw new Ablehnung('Das Postfach ist noch nicht bei Microsoft angemeldet („Mit Microsoft anmelden“)');
-    const t = await tokenHolen(a, { grant_type: 'refresh_token', refresh_token: rt }, holen);
-    if (t.refresh_token && t.refresh_token !== rt) await geheimnisSetzen(db, geheim(pf, 'm365'), t.refresh_token);
-    const h = { authorization: `Bearer ${t.access_token}`, prefer: 'outlook.body-content-type="text"' };
+  if (istGraph(w)) {
+    const g = await graphZugang(db, pf, w, buero, holen);
+    const h = { authorization: `Bearer ${await g.token()}`, prefer: 'outlook.body-content-type="text"' };
     const q = new URLSearchParams({ $filter: `receivedDateTime ge ${seit.toISOString().slice(0, 19)}Z`, $orderby: 'receivedDateTime desc', $top: '100',
       $select: 'id,subject,from,toRecipients,ccRecipients,receivedDateTime,bodyPreview,body,hasAttachments,webLink' });
-    const r = await holen(`${GRAPH}/v1.0/me/mailFolders/inbox/messages?${q}`, { headers: h });
-    if (r.status === 401 || r.status === 403) throw new Ablehnung('Microsoft 365 lässt das Postfach nicht lesen – für den Posteingang einmal neu „Mit Microsoft anmelden“');
+    const r = await holen(`${g.basis}/mailFolders/inbox/messages?${q}`, { headers: h });
+    if (r.status === 401 || r.status === 403) throw new Ablehnung(w.art === 'm365app' ? 'Microsoft 365 lässt die App das Postfach nicht lesen – Anwendungsberechtigung Mail.Read prüfen' : 'Microsoft 365 lässt das Postfach nicht lesen – für den Posteingang einmal neu „Mit Microsoft anmelden“');
     if (!r.ok) throw new Ablehnung(`Microsoft 365 meldet Fehler ${r.status} beim Lesen`);
     type G = { id: string; subject?: string; from?: { emailAddress?: { address?: string; name?: string } }; toRecipients?: { emailAddress?: { address?: string } }[]; ccRecipients?: { emailAddress?: { address?: string } }[]; receivedDateTime?: string; bodyPreview?: string; body?: { content?: string }; hasAttachments?: boolean; webLink?: string };
     const aus: RohMail[] = [];
     for (const x of ((await r.json()) as { value?: G[] }).value ?? []) {
       let anhaenge: string[] = [];
       if (x.hasAttachments && aus.length < 60) {
-        try { const z = await holen(`${GRAPH}/v1.0/me/messages/${encodeURIComponent(x.id)}/attachments?$select=name`, { headers: h }); if (z.ok) anhaenge = (((await z.json()) as { value?: { name?: string }[] }).value ?? []).map((y) => String(y.name ?? '')).slice(0, 12); }
+        try { const z = await holen(`${g.basis}/messages/${encodeURIComponent(x.id)}/attachments?$select=name`, { headers: h }); if (z.ok) anhaenge = (((await z.json()) as { value?: { name?: string }[] }).value ?? []).map((y) => String(y.name ?? '')).slice(0, 12); }
         catch { /* Anhangnamen sind nur Beiwerk */ }
       }
       const an = (l?: { emailAddress?: { address?: string } }[]) => (l ?? []).map((y) => String(y.emailAddress?.address ?? '').toLowerCase()).filter(Boolean).slice(0, 40);

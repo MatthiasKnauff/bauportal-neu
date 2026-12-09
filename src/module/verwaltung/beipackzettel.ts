@@ -194,6 +194,9 @@ export const BUENDELN = [{ wert: 'tag', titel: 'einmal am Tag (empfohlen)' }, { 
 // (gesendete Mails per IMAP in „Gesendet“) oder Microsoft 365 mit Microsoft-Anmeldung – dann ist kein Kennwort gespeichert.
 // Kennwort bzw. Anmeldung stehen verschlüsselt in der Datenbank (server/postfach.ts), nie in diesen Feldern.
 export const POSTFACH_ARTEN = [{ wert: '', titel: 'Mailserver (SMTP / IMAP)' }, { wert: 'm365', titel: 'Microsoft 365 (Anmeldung mit Microsoft)' }];
+/** Nur das Büro-Postfach (Wunsch 09.12.2026, wie im bisherigen Bauportal): die App meldet sich mit ihrem Geheimnis an und verschickt direkt als
+ *  Absender des Büros (z. B. das gemeinsame Postfach mail@) – ohne Anmeldung einer Person, ohne Weiterleitungsadresse; Anwendungsberechtigungen. */
+export const POSTFACH_ARTEN_BUERO = [...POSTFACH_ARTEN, { wert: 'm365app', titel: 'Microsoft 365 (App, ohne Anmeldung)' }];
 const VERBINDUNG: Feld[] = [
   { name: 'art', titel: 'Art des Postfachs', art: 'auswahl', optionen: POSTFACH_ARTEN, gruppe: 'Postfach' },
   { name: 'host', titel: 'Server für ausgehende Mails (SMTP), z. B. smtp.ionos.de', art: 'text', gruppe: 'Mailserver', wenn: { art: [''] } },
@@ -213,7 +216,7 @@ export const mailserver: ObjektModell = {
   einzeln: MAILSERVER_ID,
   rechte: { lesen: [], schreiben: [], loeschen: [] },
   felder: [
-    ...VERBINDUNG,
+    { ...VERBINDUNG[0]!, optionen: POSTFACH_ARTEN_BUERO }, ...VERBINDUNG.slice(1),
     { name: 'absender_name', titel: 'Absender (Name), z. B. GK3 Bauportal', art: 'text', gruppe: 'Absender' },
     { name: 'absender', titel: 'Absender (E-Mail-Adresse des Büros)', art: 'email', gruppe: 'Absender' },
     // Microsoft 365: die App des Büros in Entra ID (einmal eingetragen, gilt für das Büro und alle Benutzer:innen); das Geheimnis verschlüsselt
