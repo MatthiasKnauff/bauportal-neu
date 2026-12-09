@@ -622,7 +622,7 @@ export const ava: Beipackzettel = {
     // Rechnungsfreigabe (wie im bisherigen Bauportal): Freigabe mit Zahlbetrag, dazu wählbar Prüfblatt und Massenermittlung –
     // „Im Projektordner ablegen“ legt die geprüfte Rechnung ab und vermerkt das an ihr
     // Korrekturversion: „GEPRÜFT NEU“ (pruef_zusatz) – die verschickte Fassung bleibt
-    id: 'ava.freigabe', titel: 'Rechnungsfreigabe', objekt: 'rechnung', vermerk: 'abgelegt',
+    id: 'ava.freigabe', skizzieren: true, titel: 'Rechnungsfreigabe', objekt: 'rechnung', vermerk: 'abgelegt',
     dateiname: '{datum} Rechnungsfreigabe {firma} Nr. {nummer} GEPRÜFT {pruef_zusatz}', fuss: '{buero} · Rechnungsfreigabe {nummer}', rolle: 'rechnungspruefung', ersetzen: true,
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
@@ -682,7 +682,7 @@ export const ava: Beipackzettel = {
   }, {
     // Preisspiegel (wie bisher unter „Drucken ▾“): die EP aller Bieter:innen nebeneinander, unten Summe, nach Nachlass, Rang
     // Eröffnungsprotokoll (Submission): wer hat wann abgegeben, verspätet, Summe laut Angebot, formale Prüfung – mit Unterschriften
-    id: 'ava.eroeffnung', titel: 'Eröffnungsprotokoll', objekt: 'lv',
+    id: 'ava.eroeffnung', skizzieren: true, titel: 'Eröffnungsprotokoll', objekt: 'lv',
     dateiname: 'Eröffnungsprotokoll {nummer} {name}', fuss: '{buero} · Eröffnungsprotokoll {nummer} {name}', rolle: 'lv',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
@@ -694,7 +694,7 @@ export const ava: Beipackzettel = {
   }, {
     // Vergabevorschlag an die Bauherr:in (wie im bisherigen Bauportal entschieden, Wunsch 07.12.2026): Angebote nach Rang, Vorschlag mit
     // Begründung, darunter die Freigabe der Vergabe mit Datum und Unterschrift
-    id: 'ava.vergabevorschlag', titel: 'Vergabevorschlag', objekt: 'lv',
+    id: 'ava.vergabevorschlag', skizzieren: true, titel: 'Vergabevorschlag', objekt: 'lv',
     dateiname: 'Vergabevorschlag {nummer} {name}', fuss: '{buero} · Vergabevorschlag {nummer} {name}', rolle: 'lv',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
@@ -733,7 +733,7 @@ export const ava: Beipackzettel = {
     ],
   }, {
     // Nachtragsempfehlung für die Bauherr:in (wie bisher beim Prüfablauf): Anlass, Grundlage, Beträge, Prüfvermerk, Leistungen, Entscheidung
-    id: 'ava.nachtragsempfehlung', titel: 'Nachtragsempfehlung', objekt: 'nachtrag',
+    id: 'ava.nachtragsempfehlung', skizzieren: true, titel: 'Nachtragsempfehlung', objekt: 'nachtrag',
     dateiname: 'Nachtragsempfehlung {nummer} {name}', fuss: '{buero} · Nachtragsempfehlung {nummer}', rolle: 'lv',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
@@ -746,7 +746,7 @@ export const ava: Beipackzettel = {
       { id: 'unterschrift', art: 'unterschriften', parteien: ['Geprüft (Bauleitung)', 'Entscheidung (Bauherr:in)'] },
     ],
   }, {
-    id: 'ava.bauvertrag', titel: 'Bauvertrag', objekt: 'bauvertrag',
+    id: 'ava.bauvertrag', skizzieren: true, titel: 'Bauvertrag', objekt: 'bauvertrag',
     dateiname: 'Bauvertrag {lv} {datum}', fuss: '{buero} · Bauvertrag {lv}', rolle: 'vertraege',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
@@ -758,7 +758,7 @@ export const ava: Beipackzettel = {
     ],
   }, {
     // Auftragsschreiben (wie bisher): derselbe Vertrag als kurzer Brief an die Firma – Anrede, die Regelungen ohne §, Bitte um Bestätigung
-    id: 'ava.auftragsschreiben', titel: 'Auftragsschreiben', objekt: 'bauvertrag',
+    id: 'ava.auftragsschreiben', skizzieren: true, titel: 'Auftragsschreiben', objekt: 'bauvertrag',
     dateiname: 'Auftragsschreiben {lv} {datum}', fuss: '{buero} · Auftragsschreiben {lv}', rolle: 'vertraege',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
@@ -771,7 +771,7 @@ export const ava: Beipackzettel = {
       { id: 'unterschriften', art: 'unterschriften', parteien: ['Auftraggeber:in / Architekt:in', 'Auftragnehmer:in'] },
     ],
   }, {
-    id: 'ava.besprechung', titel: 'Protokoll Angebotsbesprechung', objekt: 'besprechung',
+    id: 'ava.besprechung', skizzieren: true, titel: 'Protokoll Angebotsbesprechung', objekt: 'besprechung',
     dateiname: 'Angebotsbesprechung {lv} {datum}', fuss: '{buero} · Angebotsbesprechung {lv} vom {datum}', rolle: 'protokolle',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
@@ -791,7 +791,7 @@ export const ava: Beipackzettel = {
     ],
   }, {
     // Blanko für die Baustelle (wie bisher): Kopf, Bieter:in, Angebot und Klärungspunkte stehen drin, die Gesprächsfelder sind Linien
-    id: 'ava.besprechung_blanko', titel: 'Angebotsbesprechung blanko', objekt: 'besprechung',
+    id: 'ava.besprechung_blanko', skizzieren: true, titel: 'Angebotsbesprechung blanko', objekt: 'besprechung',
     dateiname: 'Angebotsbesprechung blanko {lv}', fuss: '{buero} · Angebotsbesprechung {lv}', rolle: 'protokolle',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },

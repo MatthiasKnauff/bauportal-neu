@@ -17,7 +17,7 @@ export const karteModul: Beipackzettel = {
   // ab Werk A4 quer, Angaben und Legende rechts – umstellbar in der Druckseite (Angaben ein/aus, Legende rechts · unten · aus, Papier).
   // frei: auch ohne Projekt (App „Karte“, eine Anschrift oder eine angeklickte Stelle)
   ausdrucke: [{
-    id: 'karte.grundstueck', titel: 'Grundstückskarte', objekt: 'projekt', frei: true, ohneKarte: true, format: 'quer', rand: { oben: 12, links: 12, rechts: 12, unten: 14 },
+    id: 'karte.grundstueck', skizzieren: true, titel: 'Grundstückskarte', objekt: 'projekt', frei: true, ohneKarte: true, format: 'quer', rand: { oben: 12, links: 12, rechts: 12, unten: 14 },
     dateiname: '{kartentitel} {datum}', fuss: '{buero} · {kartentitel} · {datum}',
     bloecke: [
       { id: 'titel', art: 'titel', text: '{kartentitel}', unter: '{datum} · Maßstab {massstab} · ETRS89 / UTM 32' },

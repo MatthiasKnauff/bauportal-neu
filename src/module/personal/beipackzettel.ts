@@ -115,7 +115,7 @@ Die Einwilligung ist freiwillig und jederzeit für die Zukunft widerruflich; ohn
 export const EINWILLIGUNG_ROT_NACH = 14;   // Tage nach dem Druck, bis „Einwilligung offen“ fällig ist (wie bisher rot)
 
 const einwilligungAusdruck: Ausdruck = {
-  id: 'personal.einwilligung', titel: 'Datenschutzhinweise und Einwilligung', objekt: 'personal_person', dateiname: 'Datenschutzhinweise und Einwilligung {benutzer}',
+  id: 'personal.einwilligung', skizzieren: true, titel: 'Datenschutzhinweise und Einwilligung', objekt: 'personal_person', dateiname: 'Datenschutzhinweise und Einwilligung {benutzer}',
   fuss: '{buero.name} · Datenschutzhinweise und Einwilligung · {benutzer}', briefbogen: 'erste', vermerk: 'einw_gedruckt',
   bloecke: [
     { id: 'titel', art: 'titel', text: 'Datenschutzhinweise und Einwilligung', unter: '{buero.name} · für: {benutzer}' },

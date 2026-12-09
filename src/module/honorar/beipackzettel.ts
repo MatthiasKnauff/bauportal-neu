@@ -211,7 +211,7 @@ export const honorar: Beipackzettel = {
   // Rechnung wie bisher: Blatt 1 auf dem Briefbogen, Blatt 2 die Erläuterung (Grundlagen, Leistungsstand je Phase, Nebenkosten, bisherige Rechnungen)
   ausdrucke: [{
     // Architektenvertrag (wie bisher) aus dem Stand des Auftrags – in der Vorschau unterschreiben (auch am Handy mit dem Finger)
-    id: 'honorar.vertrag', titel: 'Architektenvertrag', objekt: 'honorar_auftrag', rolle: 'honorar', beimErzeugen: true, vermerk: 'vertrag_ablage', kennwort: 'honorar_einstellung',
+    id: 'honorar.vertrag', skizzieren: true, titel: 'Architektenvertrag', objekt: 'honorar_auftrag', rolle: 'honorar', beimErzeugen: true, vermerk: 'vertrag_ablage', kennwort: 'honorar_einstellung',
     dateiname: 'Architektenvertrag {name} {projekt} {heute}', fuss: '{buero} · {projekt} · Architektenvertrag', kopf: { links: 'Architektenvertrag', rechts: '{projekt.nummer} {projekt.name}' },
     bloecke: [
       { id: 'titel', art: 'titel', text: 'Architektenvertrag', unter: 'Vertrag über Architektenleistungen (§§ 650p ff. BGB, HOAI 2021)' },
@@ -223,7 +223,7 @@ export const honorar: Beipackzettel = {
     // Widerrufsbelehrung (wie bisher, eigene Datei): bei Verbraucher:innen und Vertrag außerhalb der Geschäftsräume oder im Fernabsatz
     // (§§ 312b, 312c, 312g, 355 BGB) – das gesetzliche Muster (Anlage 1 zu Art. 246a § 1 Abs. 2 Satz 2 EGBGB), nur die Platzhalter gefüllt,
     // das Muster-Widerrufsformular (Anlage 2), Empfangsbestätigung und auf Wunsch das Verlangen des vorzeitigen Beginns (§ 357a Abs. 2 BGB)
-    id: 'honorar.widerruf', titel: 'Widerrufsbelehrung', objekt: 'honorar_auftrag', rolle: 'honorar', vermerk: 'widerruf_vermerk', briefbogen: 'erste',
+    id: 'honorar.widerruf', skizzieren: true, titel: 'Widerrufsbelehrung', objekt: 'honorar_auftrag', rolle: 'honorar', vermerk: 'widerruf_vermerk', briefbogen: 'erste',
     dateiname: 'Widerrufsbelehrung {name} {projekt} {heute}', fuss: 'Widerrufsbelehrung · {projekt}',
     bloecke: [
       { id: 'titel', art: 'titel', text: 'Widerrufsbelehrung', unter: 'zum Architektenvertrag {projekt} – {name}' },
@@ -238,7 +238,7 @@ export const honorar: Beipackzettel = {
       { id: 'unterschrift', art: 'unterschriften', parteien: ['Ort, Datum', 'Unterschrift Auftraggeber:in'] },
     ],
   }, {
-    id: 'honorar.angebot', titel: 'Honorarangebot', objekt: 'honorar_auftrag', rolle: 'honorar', briefbogen: 'erste',
+    id: 'honorar.angebot', skizzieren: true, titel: 'Honorarangebot', objekt: 'honorar_auftrag', rolle: 'honorar', briefbogen: 'erste',
     dateiname: 'Honorarangebot {name} {projekt} {heute}', fuss: '{buero} · {projekt} · Honorarangebot', kopf: { links: 'Honorarangebot {name}', rechts: '{projekt.nummer} {projekt.name}' },
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
@@ -253,7 +253,7 @@ export const honorar: Beipackzettel = {
     ],
   }, {
     // dasselbe Angebot aus einer gespeicherten Version (wie bisher „PDF“ je Version)
-    id: 'honorar.angebot_version', titel: 'Honorarangebot (Version)', objekt: 'honorar_version', rolle: 'honorar', briefbogen: 'erste',
+    id: 'honorar.angebot_version', skizzieren: true, titel: 'Honorarangebot (Version)', objekt: 'honorar_version', rolle: 'honorar', briefbogen: 'erste',
     dateiname: 'Honorarangebot {auftrag.name} {name} {projekt} {heute}', fuss: '{buero} · {projekt} · Honorarangebot {name}', kopf: { links: 'Honorarangebot {auftrag.name}', rechts: '{projekt.nummer} {projekt.name}' },
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
@@ -266,7 +266,7 @@ export const honorar: Beipackzettel = {
       { id: 'ab', art: 'absatz', text: '{buero}' },
     ],
   }, {
-    id: 'honorar.rechnung', titel: 'Rechnung', objekt: 'honorar_rechnung', rolle: 'honorar', beimErzeugen: true, kennwort: 'honorar_einstellung', briefbogen: 'erste',
+    id: 'honorar.rechnung', skizzieren: true, titel: 'Rechnung', objekt: 'honorar_rechnung', rolle: 'honorar', beimErzeugen: true, kennwort: 'honorar_einstellung', briefbogen: 'erste',
     dateiname: '{titel} {nr} {projekt}', fuss: '{buero} · {projekt} · {titel} {nr}', kopf: { links: '{titel} {nr}', rechts: '{projekt.nummer} {projekt.name}' },
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
@@ -281,7 +281,7 @@ export const honorar: Beipackzettel = {
     ],
   }, {
     // Zahlungserinnerung zu einer gestellten Rechnung – höflich, mit Betrag und neuer Frist; verschickt wird sie wie jeder Ausdruck über das Mail-Fenster
-    id: 'honorar.mahnung', titel: 'Zahlungserinnerung', objekt: 'honorar_rechnung', rolle: 'honorar', kennwort: 'honorar_einstellung', briefbogen: 'erste',
+    id: 'honorar.mahnung', skizzieren: true, titel: 'Zahlungserinnerung', objekt: 'honorar_rechnung', rolle: 'honorar', kennwort: 'honorar_einstellung', briefbogen: 'erste',
     dateiname: 'Zahlungserinnerung {nr} {projekt}', fuss: '{buero} · {projekt} · Zahlungserinnerung zu {titel} {nr}',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },

@@ -251,7 +251,7 @@ export const post: Beipackzettel = {
       { id: 'liste', art: 'verzeichnis', titel: 'To-dos', spalten: ['titel', 'projekt', 'faellig', 'notiz', 'erledigt'] },
     ],
   }, {
-    id: 'post.vorgang', titel: 'Vorgang', objekt: 'postvorgang', dateiname: '{art} {datum} {firma}', rolle: 'protokolle', vermerk: 'pdf', beimErzeugen: true, signieren: true,   // Rügen und Schreiben an Firmen: gleich in den Projektordner (04.12.2026)
+    id: 'post.vorgang', skizzieren: true, titel: 'Vorgang', objekt: 'postvorgang', dateiname: '{art} {datum} {firma}', rolle: 'protokolle', vermerk: 'pdf', beimErzeugen: true, signieren: true,   // Rügen und Schreiben an Firmen: gleich in den Projektordner (04.12.2026)
     fuss: '{buero} · {projekt} · {art} vom {datum}',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },

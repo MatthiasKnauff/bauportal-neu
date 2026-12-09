@@ -201,7 +201,9 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const einzeln = !a.verzeichnis && !p.mehrere;
   // Ansehen (wer darf, stellt dabei Überschriften, Kopf und Fuß ein), Skizzieren und (für die Büroleitung) Layout. Werte werden im
   // Ausdruck nicht getippt (29.11.2026 entfernt) – wie bisher öffnet ein Klick auf einen Wert das Fenster, wo er herkommt (01.12.2026).
-  const [modus, setModus] = createSignal<'ansehen' | 'skizzieren' | 'layout'>(p.modus ?? (p.layout && einzeln && einstellen() ? 'layout' : p.unterschreiben?.length && einzeln ? 'skizzieren' : 'ansehen'));
+  // Skizzieren nur, wo der Ausdruck es vorsieht (Stellschraube „skizzieren“) – sonst öffnet auch eine Einladung zum Skizzieren beim Ansehen
+  const skizzierbar = !!p.ausdruck.skizzieren;
+  const [modus, setModus] = createSignal<'ansehen' | 'skizzieren' | 'layout'>((p.modus === 'skizzieren' && !skizzierbar ? undefined : p.modus) ?? (p.layout && einzeln && einstellen() ? 'layout' : p.unterschreiben?.length && einzeln && skizzierbar ? 'skizzieren' : 'ansehen'));
   const [werkzeug, setWerkzeug] = createSignal(WERKZEUG_AB_WERK);
   // wie bisher „✎ Bearbeitbares zeigen“ (gemerkt): alles, was sich in der Vorschau ändern lässt, mit Rahmen – sonst beim Darüberfahren;
   // dazu blass, was ausgeblendet oder leer ist (zum Wiederholen). Aus: die Vorschau genau wie das PDF, Seite für Seite
@@ -382,7 +384,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
       <div class="druck">
         <div class="druck-blatt" onClick={klick}><div class="druck-blatt-kasten"><div ref={blatt} class="druck-blatt-wurzel" />
           {/* Skizzieren: eine eigene Ebene über dem Blatt – das Blatt wird beim Zeichnen nie neu aufgebaut; Maße in mm des Blatts */}
-          <Show when={einzeln}><Skizzenebene an={() => modus() === 'skizzieren'} werkzeug={werkzeug} striche={() => skizze().map((x) => ({ ...x, gewaehlt: !!x.id && auswahl().has(x.id) }))}
+          <Show when={einzeln && skizzierbar}><Skizzenebene an={() => modus() === 'skizzieren'} werkzeug={werkzeug} striche={() => skizze().map((x) => ({ ...x, gewaehlt: !!x.id && auswahl().has(x.id) }))}
             zeiger={() => zeigerAlsStriche(mit()?.zeiger() ?? [], 1.4)} stand={gezeichnet} jePx={jePx} dicke={0.6}
             onStrich={(anker, s) => { strichSpeichern(projektId(), ziel, anker, s); setWerkzeug(nachStrich(werkzeug())); }} onZeigen={(anker, x, y) => mit()?.zeigen(anker, x, y)} /></Show>
         </div></div>
@@ -393,7 +395,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
               <div class="druck-arten">
                 <button type="button" class="knopf klein druck-einstellungen-knopf" aria-expanded={einstellungOffen()} onClick={() => setEinstellungOffen(!einstellungOffen())}>{einstellungOffen() ? 'Einstellungen ▾' : 'Einstellungen ▴'}</button>
                 <FeldEingabe knoepfeKlein feld={{ name: 'modus', titel: 'Ansicht', art: 'auswahl', optionen: [{ wert: 'ansehen', titel: 'Ansehen' },
-                  ...(darf('skizzenstrich', 'schreiben') && projektId() ? [{ wert: 'skizzieren', titel: 'Skizzieren' }] : []),
+                  ...(skizzierbar && darf('skizzenstrich', 'schreiben') && projektId() ? [{ wert: 'skizzieren', titel: 'Skizzieren' }] : []),
                   ...(einstellen() && darf('drucklayout', 'schreiben') ? [{ wert: 'layout', titel: 'Layout' }] : [])] }}
                   wert={modus()} onWert={(w) => setModus((w as 'ansehen') || 'ansehen')} />
               </div>

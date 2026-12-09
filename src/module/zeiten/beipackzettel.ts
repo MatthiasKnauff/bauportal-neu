@@ -136,7 +136,7 @@ export const zeiten: Beipackzettel = {
   objekte: [zeitTag, zeitEintrag, zeitAntrag, zeitPerson, zeitEinstellung, vorortEinstellung, vorortBesuch, zeitLauf],
   // Urlaubsantrag als PDF (Wunsch 08.12.2026): Angaben, Stand der Entscheidung, Unterschriften – für die Personalakte oder zum Vorlegen auf Papier
   ausdrucke: [{
-    id: 'zeiten.antrag', titel: 'Urlaubsantrag', objekt: 'zeit_antrag', dateiname: 'Urlaubsantrag {benutzer} {von}', fuss: '{buero} · Urlaubsantrag {benutzer}',
+    id: 'zeiten.antrag', skizzieren: true, titel: 'Urlaubsantrag', objekt: 'zeit_antrag', dateiname: 'Urlaubsantrag {benutzer} {von}', fuss: '{buero} · Urlaubsantrag {benutzer}',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
       { id: 'titel', art: 'titel', text: 'Urlaubsantrag', unter: '{benutzer} · {heute}' },
@@ -146,7 +146,7 @@ export const zeiten: Beipackzettel = {
     ],
   }, {
     // Stundennachweis je Monat (Entscheidung 08.12.2026, Zeiten → Monat): gedruckt wird ein Tag des Monats, die Tabellen rechnet nachweisdruck.ts
-    id: 'zeiten.nachweis', titel: 'Stundennachweis', objekt: 'zeit_tag', dateiname: 'Stundennachweis {benutzer} {tag}', fuss: '{buero} · Stundennachweis {benutzer}',
+    id: 'zeiten.nachweis', skizzieren: true, titel: 'Stundennachweis', objekt: 'zeit_tag', dateiname: 'Stundennachweis {benutzer} {tag}', fuss: '{buero} · Stundennachweis {benutzer}',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
       { id: 'titel', art: 'titel', text: 'Stundennachweis', unter: '{benutzer} · {heute}' },

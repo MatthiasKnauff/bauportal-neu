@@ -112,7 +112,7 @@ export function erklaerungsText(w: Werte, maengel: number, datum: (iso: string) 
 }
 
 export const abnahmeAusdruck: Ausdruck = {
-  id: 'post.abnahme', titel: 'Abnahmeniederschrift', objekt: 'abnahme', dateiname: 'Abnahme {firma} {abnahme_am}', rolle: 'protokolle', vermerk: 'pdf',
+  id: 'post.abnahme', skizzieren: true, titel: 'Abnahmeniederschrift', objekt: 'abnahme', dateiname: 'Abnahme {firma} {abnahme_am}', rolle: 'protokolle', vermerk: 'pdf',
   fuss: '{buero} · {projekt} · Abnahme {firma} vom {abnahme_am}',
   bloecke: [
     { id: 'kopf', art: 'briefkopf' },

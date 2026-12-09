@@ -13,6 +13,7 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.random
 await a.evaluate((lv) => localStorage.setItem('druckfenster:probe', JSON.stringify({ ausdruck: 'ava.lv', objekt: lv })), lv);
 await a.goto(B + '/?druck=probe');
 const d = a.getByRole('dialog', { name: /Druckvorschau/ }); await d.waitFor({ timeout: 15000 }); await a.waitForTimeout(800);
+ok(await d.getByRole('radio', { name: 'Ansehen' }).count() === 1 && await d.getByRole('radio', { name: 'Skizzieren' }).count() === 0, 'LV: kein Skizzieren in der Druckvorschau (entsteht aus den Daten, 09.12.2026)');
 const wert = (k) => d.locator(`[data-wert="${k}"]`).first();
 ok(await wert('name').count() === 1 && await wert('projekt.name').count() === 1, 'Werte aus LV und Projekt sind anklickbar');
 // LV-Wert: nur dieses Feld, im LV gespeichert

@@ -92,7 +92,7 @@ export const waermeschutz: Beipackzettel = {
   versionen: [{ bereich: 'waermeschutz', titel: 'Wärmeschutznachweis', wege: ['kopie', 'leer', 'projekt'] }],
   // Nachweis als PDF wie bisher: Deckblatt, Übersicht, je Bauteil Schichten mit λ, R, U gegen die Anforderung, auf Wunsch Temperatur und Glaser
   ausdrucke: [{
-    id: 'waermeschutz.nachweis', titel: 'Wärmeschutznachweis', objekt: 'ws_nachweis', rolle: 'waermeschutz',
+    id: 'waermeschutz.nachweis', skizzieren: true, titel: 'Wärmeschutznachweis', objekt: 'ws_nachweis', rolle: 'waermeschutz',
     dateiname: 'Wärmeschutznachweis {projekt} {heute}', fuss: '{buero} · {projekt}', kopf: { links: 'Wärmeschutznachweis', rechts: '{projekt.nummer} {projekt.name}' },
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },

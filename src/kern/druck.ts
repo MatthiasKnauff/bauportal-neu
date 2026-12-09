@@ -138,6 +138,10 @@ export interface Ausdruck {
   /** Elektronisch unterschreiben (sign-me, wie bisher bei Rügen): in der Druckvorschau „Unterschreiben (sign-me) …“ – das PDF als PDF/A laden,
    *  bei sign-me unterschreiben, zurückgeben (geprüft: Signatur und Text) und per Mail schicken. Nur, wenn das Büro sign-me eingeschaltet hat. */
   signieren?: boolean;
+  /** Skizzieren in der Druckvorschau (Entscheidung 09.12.2026): nur bei Schriftstücken, die als fester Stand bleiben und unterschrieben,
+   *  gestempelt oder kommentiert werden (Verträge, Protokolle, Abnahme, Freigabe, Schreiben). Nicht bei dem, was aus den Daten entsteht
+   *  (LV, Preisspiegel, Listen) – dort ändert man die Daten; eine Skizze passte beim nächsten Ausdruck nicht mehr. */
+  skizzieren?: boolean;
   bloecke: Druckblock[];
   /** Verzeichnis statt eines einzelnen Eintrags: gedruckt werden viele Einträge (die gefilterte Liste oder die Auswahl).
    *  Platzhalter dann: {anzahl}, {filter}, {datum}, {buero}. */
