@@ -30,6 +30,7 @@ import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { RaumWahl, raeumeVon, type Raum } from './raumwahl';
 import { DokumentListe, dokumenteAblegen, setAblageZiel } from './dokumentablage';
+import { AbzugsEditor } from './abzuege';
 
 const buero = () => sicht.buero?.[BUERO_ID]?.werte;
 
@@ -262,8 +263,10 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   };
   const [regelZu, setRegelZu] = createSignal(holenText('bp.aufmass.regelzu', '') === '1');
   const balken = (x: number) => (menge() > 0 ? Math.max(0, Math.min(100, x / menge() * 100)) : 0);
-  return (
-    <Kartenrahmen klasse="am-karte" label="Aufmaß der Position" titel={<>{String(q().werte.oz ?? '')} {String(q().werte.kurztext ?? '')}</>} heftzwecke={p.heftzwecke}>
+  // wie bisher rechts zwei Reiter: Aufmaß und die Abzüge des Auftrags (dieselbe Vorgabe wie an der Rechnung)
+  const auftrag = () => { const l = sicht.lv?.[String(q().werte.lv)]; return l && !l.geloescht ? l : undefined; };
+  const [reiterWahl, setReiterWahl] = createSignal(0);
+  const inhalt = () => <>
       <Show when={bl()}>{(b) => <div class="am-nav"><button type="button" class="knopf klein" disabled={b().nr <= 1} title="vorige Position (Alt+↑)" onClick={() => schritt(-1)}>◀ vorige</button>
         <span class="still-text">{b().nr} von {b().anzahl}</span>
         <button type="button" class="knopf klein haupt" disabled={b().nr >= b().anzahl} title="nächste Position (Alt+↓)" onClick={() => schritt(1)}>nächste ▶</button></div>}</Show>
@@ -335,6 +338,11 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
       </Show>
       <Show when={raumbuch()}><AusDemRaumbuch position={q()} rechnung={a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null} zu={() => setRaumbuch(false)} /></Show>
       <Show when={a.r() && !a.fest()}><UnterlagenDerFirma rechnung={a.r()!} titel={kurz(a.r()!)} /></Show>
+  </>;
+  return (
+    <Kartenrahmen klasse="am-karte" label="Aufmaß der Position" titel={<>{String(q().werte.oz ?? '')} {String(q().werte.kurztext ?? '')}</>} heftzwecke={p.heftzwecke}
+      reiter={auftrag() ? [{ titel: 'Aufmaß', inhalt: inhalt }, { titel: 'Abzüge', inhalt: () => <AbzugsEditor lv={auftrag()!} /> }] : undefined} reiterWahl={reiterWahl()} onReiterWahl={setReiterWahl}>
+      {inhalt()}
     </Kartenrahmen>
   );
 }

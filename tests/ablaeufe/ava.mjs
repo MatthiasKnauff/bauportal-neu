@@ -159,7 +159,10 @@ ok(await a.locator('.hinweis.fehler').count() >= 1, 'unlesbarer Rechenweg: Meldu
   const nr = a.locator('.am-zeilen').getByLabel('Nr. / Text').first(); await nr.fill('8.11.2026'); await nr.press('Tab'); await a.waitForTimeout(300);
   const S1 = await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json();
   ok(S1.objekte.aufmass.some((x) => !x.geloescht && x.werte.datum === '2026-11-08'), 'Nr. / Text „8.11.2026“ als Datum gespeichert');
-  ok(/Aufmaß \/ Rechnung der Firma/.test(await a.locator('.am-karte .am-unterlagen').innerText()), 'Karte: Aufmaß / Rechnung der Firma zur Rechnung'); }
+  ok(/Aufmaß \/ Rechnung der Firma/.test(await a.locator('.am-karte .am-unterlagen').innerText()), 'Karte: Aufmaß / Rechnung der Firma zur Rechnung');
+  await a.locator('.am-karte').getByRole('tab', { name: 'Abzüge' }).click(); await a.waitForTimeout(200);
+  ok(/Abzüge netto/.test(await a.locator('.am-karte').innerText()), 'Reiter Abzüge: die Abzüge des Auftrags');
+  await a.locator('.am-karte').getByRole('tab', { name: 'Aufmaß' }).click(); await a.waitForTimeout(200); }
 // Aus dem Raumbuch (wie bisher): Räume des Gebäudemodells → je Raum eine Aufmaßzeile; Rückgängig nimmt alle in einem Schritt zurück
 { const ver = id(), geb = id(), gs = id();
   await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [
