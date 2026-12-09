@@ -47,7 +47,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { VerwerfenFrage, Dialog } from './baukasten/dialog';
 import { hinweis } from './unterbau/meldungen';
 import type { Anpassung } from './baukasten/anpassung';
-import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen, lvBefehle, lvReiter, lvVon, setLvReiter } from './avakopf';
+import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen, gewaehltesLv, lvBefehle, lvReiter, lvVon, setLvReiter } from './avakopf';
 import { KatasterHolen } from './kataster';
 import { ElementBau, ElementErgebnis } from './tuerbau';
 import { FENSTER_SAETZE, TUER_SAETZE, TuerlisteOben, ersteListe, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
@@ -97,12 +97,12 @@ import { PERSONAL_KARTE, PERSONAL_MITTE, PersonalAkte } from './personal';
 import { WAERMESCHUTZ_MITTE, WAERMESCHUTZ_OBEN, WS_BAUTEIL, WS_KATALOG } from './waermeschutz';
 import { PositionElement } from './lvelement';
 import { BezugHinweis, BezugMarke, LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
-import { RechnungLeiter, Rechnungen } from './rechnungen';
+import { RechnungLeiter, RechnungRechts, Rechnungen } from './rechnungen';
 import { AvaHandy } from './avahandy';
 import { planDerVersion } from './plandaten';
 import { vorgaengerLesen } from '../module/bauzeitenplan/schreibweise';
 import { vorgaengerSetzen } from '../module/bauzeitenplan/bearbeiten';
-import { gewaehlteRechnung, setRechnungWahl } from './rechnungpruefen';
+import { gewaehlteRechnung } from './rechnungpruefen';
 import { naechsteOz, vergabenummer } from '../module/ava/rechnung';
 import { NeuigkeitenMail } from './neumail';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
@@ -711,9 +711,11 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
     details: (z, heftzwecke) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; const n = q && q.werte.art === 'titel' && q.werte.nachtrag ? sicht.nachtrag?.[String(q.werte.nachtrag)] : undefined;
       if (n && !n.geloescht) return <Detailkarte modell={modell('nachtrag')} {...karteVon('nachtrag')} zeile={n} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', ...(pruefablaufFuer(String(n.werte.lv)) ? [] : NUR_PRUEFABLAUF)]} />;
       return q && !q.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={q} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']} /> : <div class="karte"><div class="karte-kopf">{heftzwecke()}</div><AuftragKarte lv={z} /></div>; } },
-  'ava.rechnungen': { mitte: (m) => <Rechnungen {...m} />, ohneNeu: true,
-    detailsHinweis: 'Links ein vergebenes LV wählen, oben eine Rechnung – hier stehen dann alle ihre Angaben (auch Zahlung und Prüfvermerk).',
-    details: (z, heftzwecke, standard) => { const r = z ? gewaehlteRechnung(z.id) : null; return r ? <Detailkarte modell={modell('rechnung')} zeile={r} heftzwecke={heftzwecke()} onZu={() => setRechnungWahl(null)} verborgen={['projekt', 'lv']} /> : standard(); } },
+  'ava.rechnungen': { mitte: (m) => <Rechnungen {...m} />, ohneNeu: true, rechtsBreite: 640,
+    detailsHinweis: 'Im Baum eine Rechnung wählen – hier steht dann ihre Karte mit Rechenleiter, Freigabe (PDF) und den Abzügen des Auftrags.',
+    details: (z, heftzwecke, standard) => { const r = gewaehlteRechnung(z.id); return r ? <RechnungRechts r={r} heftzwecke={heftzwecke()} /> : standard(); },
+    // ist in der Ansicht kein LV gewählt (z. B. nur „dieses LV“), gilt das gewählte LV der AVA
+    detailsOhneWahl: (heftzwecke) => { const l = gewaehltesLv(); const r = l ? gewaehlteRechnung(l.id) : null; return r ? <RechnungRechts r={r} heftzwecke={heftzwecke()} /> : undefined; } },
   'ava.versand': { mitte: (m) => <Versand {...m} />, ohneNeu: true,
     detailsHinweis: 'Ein Leistungsverzeichnis in der Liste wählen. Bieter:innen oben mit „Bieter:in“ dazunehmen; Rückmeldung, Nachfassen und Eingang direkt in der Tabelle.' },
   'post.offen': { mitte: (m) => <AllesOffen {...m} />, menueMitte: () => <OffenSuche />, neuTitel: 'To-do', ohneDrucken: true, detailsOhneWahl: (heftzwecke) => offenGewaehlt() ? <OffenDetails heftzwecke={heftzwecke} /> : undefined,

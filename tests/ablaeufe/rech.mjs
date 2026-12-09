@@ -29,8 +29,8 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Aussch
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
 await a.getByRole('tab', { name: 'Rechnungen' }).click(); await a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }).click();
 await a.locator('.re-karte').waitFor();
-ok(/Maler Kunz/.test(await a.locator('.re-auftrag').innerText()), 'Auftrag über der Leiste: ' + (await a.locator('.re-auftrag').innerText()));
-ok(/1\. Abschlagsrechnung[\s\S]*R-1[\s\S]*geprüft/.test(await a.locator('.am-leiste').innerText()) && /R-2/.test(await a.locator('.am-rechnung.an').innerText()), 'Leiste: R-1 geprüft, R-2 (offen) gewählt');
+ok(/Maler Kunz/.test(await a.locator('.lv-liste-lv.an, .lv-liste-lv[aria-current]').first().innerText()), 'Auftrag (Firma) am LV im Baum');
+ok(/1\. Abschlagsrechnung ✓[\s\S]*R-1/.test(await a.locator('.lv-liste').innerText()) && /R-2/.test(await a.locator('.lv-liste-unter.an').innerText()), 'Baum: R-1 geprüft ✓, R-2 (offen) gewählt');
 await a.screenshot({ path: '/tmp/pruef/rech-karte.png' });
 ok(/Prüffrist bis 23\.06\.2026/.test(await a.locator('.re-karte .re-frist').innerText()), 'Prüffrist 21 Tage nach Eingang');
 const kt = await a.locator('.re-karte .re-leistung').innerText();
@@ -47,7 +47,7 @@ ok(/Erst 2\. Abschlagsrechnung \(Nr\. R-2\) fertig prüfen/.test(await a.locator
 await leiste.getByRole('button', { name: 'Rechnung', exact: true }).click(); await a.getByRole('menuitem', { name: 'Stundenlohnrechnung' }).click();
 const f = a.locator('.fenster').filter({ hasText: 'Rechnung prüfen' }); await f.waitFor();
 ok(/1 Rechnung/.test(await f.locator('.re-schritte button.hier').innerText()), 'Schritt für Schritt öffnet bei 1 Rechnung');
-await f.getByLabel('Rechnungsnummer').fill('S-1'); await f.getByLabel('Rechnungsnummer').press('Tab');
+await f.getByLabel('Rechnungsnr.').fill('S-1'); await f.getByLabel('Rechnungsnr.').press('Tab');
 await f.getByRole('button', { name: 'Weiter →' }).click();
 await a.screenshot({ path: '/tmp/pruef/rech-schritt2.png' });
 ok(/Stundenlohnrechnung: geprüft wird nach den Stundenzetteln/.test(await f.innerText()), '2: Stundenlohn ohne Wahl');
@@ -74,11 +74,11 @@ const sr = s.rechnung.find((x) => !x.geloescht && x.werte.nummer === 'S-1');
 ok(sr && sr.werte.status === 'geprueft' && sr.werte.geprueft === 220 && sr.werte.zahlbetrag_hand === 150 && sr.werte.art === 'stundenlohn', 'gespeichert: Stundenlohn geprüft, 220, frei 150');
 ok(/frei festgesetzt – Stundenzettel unvollständig\s*150,00/.test(await a.locator('.re-karte .ava-leiter').innerText()), 'Karte: Rechenleiter mit freiem Zahlbetrag und Grund');
 // zurück zu R-2: zur Aufmaßprüfung springen
-await a.locator('.am-rechnung', { hasText: 'R-2' }).click(); await a.locator('.re-karte').getByRole('button', { name: 'Zur Aufmaßprüfung' }).click();
+await a.locator('.lv-liste-unter', { hasText: 'R-2' }).click(); await a.locator('.re-karte').getByRole('button', { name: 'Zur Aufmaßprüfung' }).click();
 await a.locator('.lvt-zeilen').waitFor();
 ok(await a.getByRole('tab', { name: 'Aufmaßprüfung' }).getAttribute('aria-selected') === 'true' && /R-2/.test(await a.locator('.am-rechnung.an').innerText()), '„Zur Aufmaßprüfung“: dort mit R-2');
 // Freigabe: Vorschau mit Zahlbetrag, Prüfblatt, Massenermittlung
-await a.getByRole('tab', { name: 'Rechnungen' }).click(); await a.locator('.am-rechnung', { hasText: 'R-2' }).click();
+await a.getByRole('tab', { name: 'Rechnungen' }).click(); await a.locator('.lv-liste-unter', { hasText: 'R-2' }).click();
 await a.locator('.re-karte').getByRole('button', { name: /Rechnungsfreigabe/ }).click();
 const dv = a.locator('.fenster').filter({ hasText: 'Rechnungsfreigabe' }); await dv.waitFor(); await a.waitForTimeout(500);
 const vt = await dv.locator('.bogen').innerText().catch(() => '');
@@ -101,12 +101,12 @@ const ol = a.locator('.fenster').filter({ hasText: 'Auftrag ohne LV' }); await o
 await ol.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Maler Kunz' }).click();
 await ol.getByLabel(/Auftragssumme/).fill('800'); await ol.getByLabel(/Auftragssumme/).press('Tab');
 await ol.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(300);
-ok(/Maler Kunz \(ohne LV\)/.test(await a.locator('.lv-liste-lv.an').innerText()) && /aktuell 800,00/.test(await a.locator('.re-auftrag').innerText()), 'Auftrag ohne LV gewählt, Auftrag 800');
+ok(/Maler Kunz \(ohne LV\)/.test(await a.locator('.lv-liste-lv.an').innerText()) && /800,00/.test(await a.locator('.lv-liste-lv.an').innerText()), 'Auftrag ohne LV gewählt, Auftrag 800');
 await leiste.getByRole('button', { name: 'Rechnung', exact: true }).click();
 ok(await a.getByRole('menuitem').count() === 2 && await a.getByRole('menuitem', { name: 'Einzelrechnung (ohne LV)' }).count() === 1, 'ohne LV: nur Einzel- und Stundenlohnrechnung');
 await a.getByRole('menuitem', { name: 'Einzelrechnung (ohne LV)' }).click();
 const f2 = a.locator('.fenster').filter({ hasText: 'Rechnung prüfen' }); await f2.waitFor();
-await f2.getByLabel('gefordert netto in €').fill('300'); await f2.getByLabel('gefordert netto in €').press('Tab');
+await f2.getByLabel('gefordert netto').fill('300'); await f2.getByLabel('gefordert netto').press('Tab');
 await f2.getByRole('button', { name: '3 Leistung' }).click();
 await f2.getByLabel('geprüfter Betrag netto in €').fill('280'); await f2.getByLabel('geprüfter Betrag netto in €').press('Tab'); await a.waitForTimeout(200);
 await f2.getByRole('button', { name: '4 Abzüge' }).click();

@@ -16,7 +16,7 @@ const xml = `<?xml version="1.0"?><rsm:CrossIndustryInvoice xmlns:rsm="r" xmlns:
 const st = deflateSync(Buffer.from(xml));
 writeFileSync('/tmp/pruef/zugferd.pdf', Buffer.concat([Buffer.from(`%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n5 0 obj\n<< /Type /EmbeddedFile /Subtype /text#2Fxml /Filter /FlateDecode /Length ${st.length} >>\nstream\n`), st, Buffer.from('\nendstream\nendobj\n%%EOF')]));
 await zu(a, 'Ausschreibung & Abrechnung'); await a.getByRole('tab', { name: 'Rechnungen', exact: true }).click(); await a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }).click();
-const vorher = await a.locator('.am-rechnung').count();
+const vorher = await a.locator('.lv-liste-unter').count();
 const d = a.locator('.fenster').filter({ hasText: 'Rechnung einlesen' });
 const waehle = async (datei) => { await a.getByRole('button', { name: 'Rechnung einlesen …' }).click(); await d.waitFor();
   const [fc] = await Promise.all([a.waitForEvent('filechooser'), d.getByRole('button', { name: /E-Rechnung, PDF/ }).click()]); await fc.setFiles(datei); await a.waitForTimeout(1200); };
@@ -30,7 +30,7 @@ ok(/230/.test(t) && /90/.test(t), 'Mengen je OZ in der Vorschau');
 await a.screenshot({ path: '/tmp/pruef/rein-1.png' });
 await d.getByRole('button', { name: 'Einlesen' }).click(); await a.waitForTimeout(500);
 await a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }).click(); await a.waitForTimeout(300);   // die Liste zeigt die Rechnungen des LV oben
-ok(await a.locator('.am-rechnung', { hasText: 'AR-9' }).count() === 1, 'Rechnung in der Leiste der Rechnungen');
+ok(await a.locator('.lv-liste-unter', { hasText: 'AR-9' }).count() === 1, 'Rechnung im Baum unter dem LV');
 const s2 = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
 const r = s2.rechnung.find((x) => x.werte.nummer === 'AR-9');
 ok(r && r.werte.betrag === 2535 && r.werte.lv === lv.id && r.werte.firma === ang.werte.bieter, 'Rechnung: Betrag, LV, Firma gespeichert');

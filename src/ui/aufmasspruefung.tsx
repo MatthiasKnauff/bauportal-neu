@@ -72,7 +72,8 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     ...(kum() ? [{ id: 'zuwachs', titel: 'Rechenweg', breite: 96, rechts: true, hilfe: 'Zuwachs in dieser Rechnung – „+ 10“ oder „− 10“ ändert den Stand um 10, eine Zahl ohne Vorzeichen ist der Stand',
       wert: (q: Zeile) => { const d = (a.stand().get(q.id) ?? 0) - (a.vor().get(q.id) ?? 0); return Math.abs(d) < 1e-9 ? '' : `${d > 0 ? '+' : ''}${zahlText(d)}`; },
       roh: (q: Zeile) => { const Z = a.eigene(q.id); return Z.length === 1 && mitVorzeichen(String(Z[0]!.werte.rechenweg ?? '')) ? String(Z[0]!.werte.rechenweg) : '+ '; }, setzen: direkt }] : []),
-    { id: 'pruef', titel: '', breite: 34, hilfe: '✓ stimmt mit der Firma · ✗ weicht ab · ○ noch nichts aufgemessen', wert: (q) => {
+    // Abgleich mit der Firma – ab Werk aus wie bisher (dort nur im Dokument der Firma), sinnvoll zusammen mit „lt. Firma“
+    { id: 'pruef', titel: 'Abgleich Firma', aus: true, breite: 60, hilfe: '✓ stimmt mit der Menge laut Firma · ✗ weicht ab · ○ noch nichts aufgemessen', wert: (q) => {
       const f = a.firma().get(q.id)?.werte.menge; if ((f == null || f === '') && a.stand().get(q.id) == null) return '';
       return { stimmt: '✓', abweichend: '✗', offen: '○' }[pruefung(f == null || f === '' ? null : zahl(f), a.stand().get(q.id))]; },
       klasse: (q) => { const f = a.firma().get(q.id)?.werte.menge; const p = pruefung(f == null || f === '' ? null : zahl(f), a.stand().get(q.id)); return `am-${p}`; } },

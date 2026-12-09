@@ -112,7 +112,7 @@ await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: 'Pinsel & Co' }).waitFor
 ok(/2\.120,00/.test(await a.locator('.lvt-fuss').innerText()), 'X84 eingelesen: Angebot im Preisspiegel (200×6,80 + 80×9,50 = 2.120)');
 // Rechnungen: Rechenleiter bis zum Zahlbetrag
 await a.getByRole('tab', { name: 'Rechnungen' }).click(); await a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }).click();
-await a.locator('.am-rechnung', { hasText: 'R-2' }).click(); await a.locator('.re-karte').waitFor();
+await a.locator('.lv-liste-unter', { hasText: 'R-2' }).click(); await a.locator('.re-karte').waitFor();
 ok(/2\. Abschlagsrechnung/.test(await a.locator('.re-karte h2').innerText()), 'Karte: „2. Abschlagsrechnung“');
 await a.locator('.re-karte').getByRole('radio', { name: /Ohne Aufmaß/ }).click(); await a.waitForTimeout(200);
 const lt = await a.locator('.re-karte .ava-leiter').innerText();
@@ -132,6 +132,8 @@ ok(await a.locator('.lvt-zeile[data-id]', { has: a.locator('.lvt-edit') }).filte
 await a.locator('.lvt-edit').fill('80'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(150); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape');
 await eintragen('01.0010', '2. AR (Stand)', 'Wand: 10*12 + 10*8'); await a.waitForTimeout(300);
 ok((await (await zelle('01.0010', '2. AR (Stand)')).innerText()).trim() === '200', '01.0010 aufgemessen 200 (Rechenweg)');
+// Spalte „Abgleich Firma“ ist ab Werk aus (wie bisher) – für die Prüfung einschalten
+await a.locator('.lvt-kopf').first().click({ button: 'right' }); await a.getByRole('dialog', { name: 'Spalten' }).getByLabel('Abgleich Firma').check(); await a.keyboard.press('Escape');
 const pz = async (oz) => (await baumZeile(oz).locator('.lvt-zelle[data-spalte="pruef"]').innerText()).trim();
 ok(await pz('01.0010') === '✗' && await pz('01.0020') === '○', '01.0010: 210 laut Firma, 200 geprüft → ✗; 01.0020 noch offen ○');
 let amf = await a.locator('.lvt-fuss').innerText();

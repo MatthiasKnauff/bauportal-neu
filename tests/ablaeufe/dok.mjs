@@ -50,7 +50,7 @@ await d2.getByRole('button', { name: 'Abbrechen' }).click();
 const frage = a.locator('.fenster').filter({ hasText: /verwerfen/i }); if (await frage.count()) await frage.getByRole('button', { name: /Verwerfen/ }).click();
 await a.getByRole('tab', { name: 'Rechnungen', exact: true }).click();
 await a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }).click(); await a.waitForTimeout(300);   // die Rechnungen des LV oben
-await a.locator('.am-rechnung', { hasText: 'AR-2026/17' }).click();
+await a.locator('.lv-liste-unter', { hasText: 'AR-2026/17' }).click();
 await a.locator('.karte-reiter').getByRole('tab', { name: /Dokumente \(1\)/ }).click();
 ok(await a.locator('.dok-kachel img').count() === 1, 'Karte der Rechnung: Reiter „Dokumente“ mit Vorschau');
 await a.screenshot({ path: '/tmp/pruef/dok-2.png' });

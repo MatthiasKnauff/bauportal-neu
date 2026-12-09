@@ -115,6 +115,7 @@ const HEFT_GROESSE = 18;   // eine Größe für alle Heftzwecken
 
 export function Rahmen(p: {
   schluessel: string;                       // merkt sich je Ansicht, was zugeklappt ist
+  rechtsWerk?: number;                      // Stellschraube: Breite der Details ab Werk (z. B. die Rechnungskarte breit wie bisher)
   kopf?: JSX.Element;                       // über Abfolge und Menüleiste: was die ganze Ansicht betrifft (z. B. das gewählte LV)
   abfolge?: { schritte: Schritt[]; aktiv: string; hier?: string; onWahl?: (id: string) => void };
   knoepfe?: Knopf[]; menueMitte?: JSX.Element; menueMitteTitel?: string;
@@ -144,7 +145,7 @@ export function Rahmen(p: {
   // Breite links und rechts: am Griff ⋮ zwischen den Plätzen ziehen (Doppelklick: wie ab Werk) – gemerkt je Ansicht
   const zahl = (seite: string, d: number) => Number(holenText(`bp_rahmen_${p.schluessel}_breite_${seite}`)) || d;
   const [linksBreite, setLinksBreite] = createSignal(zahl('links', LINKS));
-  const [rechtsBreite, setRechtsBreite] = createSignal(zahl('rechts', RECHTS));
+  const [rechtsBreite, setRechtsBreite] = createSignal(zahl('rechts', p.rechtsWerk ?? RECHTS));
   const breiteMerken = (seite: string, w: number) => { merkenText(`bp_rahmen_${p.schluessel}_breite_${seite}`, String(Math.round(w))); };
 
   // Am Handy stehen die Plätze nacheinander: der Baum ist dort ein eigener Schritt, unabhängig vom Zuklappen am großen Bildschirm.
@@ -251,7 +252,7 @@ export function Rahmen(p: {
         <section class="platz-mitte">{app?.ueberInhalt?.()}{p.inhalt}</section>
         <Show when={(p.details || (p.detailsHinweis && !schmal())) && !(abgedockt() && !schmal())}>
           <Show when={!rechtsWeg()} fallback={<Show when={!rechtsFrei()}><SchieneRechts /></Show>}>
-            <Griff titel="Breite der Details" wert={rechtsBreite()} min={280} max={800} werk={RECHTS} richtung={-1} onWert={setRechtsBreite} onFertig={(w) => breiteMerken('rechts', w)} />
+            <Griff titel="Breite der Details" wert={rechtsBreite()} min={280} max={1000} werk={p.rechtsWerk ?? RECHTS} richtung={-1} onWert={setRechtsBreite} onFertig={(w) => breiteMerken('rechts', w)} />
             <div class="platz-rechts">{rechtsInhalt()}</div>
           </Show>
           <Show when={rechtsFrei() && !schmal()}>

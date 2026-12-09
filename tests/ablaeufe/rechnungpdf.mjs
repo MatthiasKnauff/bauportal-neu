@@ -100,7 +100,7 @@ ok(await dok.locator('.re-dok-sperre').count() === 0 && await dok.locator('.re-d
 const r2 = crypto.randomUUID();
 await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'rechnung', art: 'anlegen', objektId: r2, werte: { projekt, lv: lv.id, firma, art: 'abschlag', datum: '2026-12-02', eingang: '2026-12-03', status: 'offen' } }] } });
 await a.waitForTimeout(800);
-await a.locator('.am-rechnung').last().click(); await a.waitForTimeout(600);
+await a.locator('.lv-liste-unter').last().click(); await a.waitForTimeout(600);
 const [fc2] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: 'Rechnung der Firma dazulegen …' }).click()]);
 await fc2.setFiles('/tmp/pruef/rechnung-pinsel.pdf'); await a.waitForTimeout(6000);
 { const o2 = await S(), x = o2.rechnung.find((y) => y.id === r2);

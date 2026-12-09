@@ -1684,6 +1684,8 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .bsp-zeile { display: flex; justify-content: space-between; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; padding: calc(6 * var(--px)) calc(8 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--still-hell); font-size: .9em; }
 .bsp-hinweis { background: #fdf0e2; }
 .re-kopf { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(180 * var(--px)), 1fr)); gap: calc(8 * var(--px)) calc(12 * var(--px)); align-items: end; margin: calc(10 * var(--px)) 0; }
+.re-kopf-zeile { grid-column: 1 / -1; display: grid; grid-template-columns: 1.6fr 1fr 1fr 1.3fr .6fr; gap: calc(8 * var(--px)); align-items: end; }
+@media (max-width: 760px) { .re-kopf-zeile { grid-template-columns: 1fr 1fr; } }
 .re-kopf label { display: flex; flex-direction: column; gap: calc(4 * var(--px)); font-size: calc(13 * var(--px)); color: var(--text-still); }
 .re-summen { margin-bottom: calc(8 * var(--px)); }
 .re-summen td:first-child { width: auto; }
@@ -1804,6 +1806,12 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .lv-liste-text { flex: 1; min-width: 0; display: flex; flex-direction: column; } .lv-liste-text b { font-weight: 500; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }   /* Namen zweizeilig statt abgeschnitten */ .lv-liste-text small { color: var(--text-still); font-size: calc(11.5 * var(--px)); }
 .lv-liste-summe { font-size: calc(12 * var(--px)); color: var(--text-still); font-variant-numeric: tabular-nums; }
 .lv-geteilt-inhalt { min-width: 0; display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
+/* nur die Liste (Rechnungen wie bisher: Projekt › LV › Rechnungen in der Mitte, die Karte rechts) */
+.lv-geteilt.nur-liste { grid-template-columns: minmax(0, 1fr); } .lv-liste.breit { align-self: stretch; }
+.lv-liste-kopf { display: flex; justify-content: space-between; padding: calc(6 * var(--px)) calc(10 * var(--px)); font-size: calc(12 * var(--px)); color: var(--text-still); border-bottom: 1px solid var(--rand); }
+.lv-liste-unter { display: flex; align-items: center; gap: calc(6 * var(--px)); padding: calc(5 * var(--px)) calc(10 * var(--px)) calc(5 * var(--px)) calc(52 * var(--px)); border: 0; border-bottom: 1px solid var(--rand); background: none; text-align: left; font: inherit; font-size: calc(13 * var(--px)); cursor: pointer; color: inherit; }
+.lv-liste-unter:hover { background: var(--still-hell); } .lv-liste-unter.an { background: var(--akzent-hell); box-shadow: inset 2px 0 0 var(--akzent); }
+.lv-liste-marke { color: var(--gut); font-weight: 600; }
 .bsp-funde { display: flex; flex-direction: column; gap: calc(4 * var(--px)); width: 100%; } .bsp-fund { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(13 * var(--px)); }
 .vm { display: flex; flex-direction: column; gap: calc(10 * var(--px)); min-width: 0; } .vm-kopf { display: flex; align-items: center; justify-content: space-between; gap: calc(10 * var(--px)); }
 .vm-lvs { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)) calc(16 * var(--px)); font-size: calc(13 * var(--px)); } .vm-lvs span { display: flex; flex-direction: column; } .vm-lvs small { color: var(--text-still); }
@@ -1914,7 +1922,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .re-schritte button { flex: 1 0 auto; padding: calc(8 * var(--px)) calc(12 * var(--px)); border: 0; border-bottom: calc(3 * var(--px)) solid transparent; background: none; font: inherit; font-size: calc(13.5 * var(--px)); color: var(--text-still); cursor: pointer; white-space: nowrap; }
 .re-schritte button.ok { color: var(--gut); } .re-schritte button.hier { color: var(--akzent); border-bottom-color: var(--akzent); font-weight: 600; }
 .re-schritt { min-height: calc(320 * var(--px)); } .re-summe { flex: 1; text-align: center; font-size: calc(13 * var(--px)); color: var(--text-still); } .re-summe b { color: var(--text); }
-.re-aufmass { display: flex; gap: calc(12 * var(--px)); min-height: calc(420 * var(--px)); } .re-aufmass-baum { flex: 1; min-width: 0; display: flex; flex-direction: column; } .re-aufmass-karte { flex: 0 0 calc(340 * var(--px)); max-height: 60vh; overflow: auto; }
+.re-aufmass { display: flex; gap: calc(4 * var(--px)); min-height: calc(420 * var(--px)); } .re-aufmass-baum { flex: 1; min-width: 0; display: flex; flex-direction: column; } .re-aufmass-karte { flex: 0 0 calc(340 * var(--px)); max-height: 60vh; overflow: auto; }
 .re-aufmass-knoepfe { display: flex; gap: calc(6 * var(--px)); margin: 0 0 calc(6 * var(--px)); }
 @media (max-width: 760px) { .re-aufmass { flex-direction: column; } .re-aufmass-karte { flex-basis: auto; } }
 .re-fenster { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding-bottom: calc(12 * var(--px)); }
@@ -3269,3 +3277,21 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 /* Hilfe unter der Eingabe des Aufmaßes: kurze Liste */
 .am-hilfe { margin: calc(6 * var(--px)) 0 calc(8 * var(--px)); padding-left: calc(16 * var(--px)); display: grid; gap: calc(3 * var(--px)); line-height: 1.4; }
 .am-hilfe b { color: var(--text); font-weight: 600; white-space: nowrap; }
+
+/* Abzüge des Auftrags (Reiter „Abzüge“) und die Rechenleiter mit Schaltern (wie bisher) */
+.abz-editor h4 { margin: calc(10 * var(--px)) 0 calc(2 * var(--px)); font-size: calc(12 * var(--px)); text-transform: uppercase; letter-spacing: .04em; color: var(--text-still); }
+.abz-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); }
+.abz-zeile .feld { margin: 0; } .abz-name { flex: 1 1 calc(160 * var(--px)); min-width: 0; } .abz-wert { width: calc(70 * var(--px)); text-align: right; }
+.abz-typ { display: inline-flex; border: 1px solid var(--rand); border-radius: calc(calc(6 * var(--px)) * var(--rund)); overflow: hidden; }
+.abz-typ button { border: 0; background: none; padding: calc(2 * var(--px)) calc(8 * var(--px)); font: inherit; cursor: pointer; } .abz-typ button.an { background: var(--akzent); color: #fff; }
+.abz-liste li.aus .abz-name, .abz-liste li.aus .abz-wert { opacity: .55; }
+.abz-knoepfe { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)); margin-top: calc(4 * var(--px)); }
+.abz-fest { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(190 * var(--px)), 1fr)); gap: 0 calc(12 * var(--px)); }
+.ava-leiter td.lt-schalter { width: calc(56 * var(--px)); padding-right: calc(6 * var(--px)); } .ava-leiter td.lt-schalter .feld { margin: 0; }
+.ava-leiter tr.lt-aus td:not(.lt-schalter) { color: var(--text-still); text-decoration: line-through; }
+.ava-leiter .lt-abw { color: var(--warn, #c77700); font-size: calc(12 * var(--px)); margin-left: calc(6 * var(--px)); }
+.ava-leiter tr.lt-kopf td { font-size: calc(11 * var(--px)); text-transform: uppercase; letter-spacing: .04em; color: var(--text-still); background: var(--still-hell); }
+.ava-leiter input.lt-strafe { width: calc(90 * var(--px)); text-align: right; }
+.lt-einmal { display: flex; align-items: center; gap: calc(6 * var(--px)); margin-top: calc(4 * var(--px)); } .lt-einmal input.abz-name { flex: 1; }
+
+.re-fenster-links { display: flex; gap: calc(6 * var(--px)); }

@@ -329,7 +329,7 @@ export function ObjektAnsicht(p: {
     reiterGewaehlt={reiterRechts?.wahl()} onReiterGewaehlt={reiterRechts?.onWahl} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />}</Show>;
   return (
     <div class="ansicht" ref={wurzel} onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && (e.target as HTMLElement).closest('.karte')) { e.preventDefault(); tabelle?.fokus(); } }}>
-      <Rahmen schluessel={p.schluessel} steuer={(s) => (rahmen = s)}
+      <Rahmen schluessel={p.schluessel} rechtsWerk={a.rechtsBreite} steuer={(s) => (rahmen = s)}
         kopf={a.kopf?.(mitteP)}
         abfolge={(() => { const f = a.abfolge?.(mitteP, app?.aktiv() ?? ''); return f ? { schritte: f.schritte, aktiv: f.stand, hier: f.hier, onWahl: app?.onReiter } : undefined; })()}
         knoepfe={[

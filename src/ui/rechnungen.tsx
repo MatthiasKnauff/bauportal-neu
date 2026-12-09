@@ -1,33 +1,38 @@
-// Rechnungen (wie im bisherigen Bauportal, einfacher gebaut): links die LVs, oben die Rechnungen des gewählten Auftrags in ihrer
-// Reihenfolge (dieselbe Leiste wie in der Aufmaßprüfung), darunter die Karte der gewählten Rechnung – Kopf (Nr., Datum, Eingang,
+// Rechnungen (wie im bisherigen Bauportal, Wunsch 09.12.2026 „exakt so“): in der Mitte der Baum Projekt › LV › Rechnungen mit dem
+// Zahlbetrag, rechts die Karte der gewählten Rechnung mit den Reitern Rechnung · PDF · Abzüge – Kopf (Nr., Datum, Eingang,
 // gefordert, Prüffrist), wie geprüft wird, Leistung, Abzüge (Rechenleiter) und Freigabe. „Schritt für Schritt“ zeigt dieselben
 // Teile nacheinander in einem großen Fenster; in Schritt 3 steht dort die Aufmaßprüfung selbst.
 import { For, Show, createEffect, createMemo, createSignal, useContext, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
-import { geprueft as istGeprueft, ketteVon, nachAufmass, pruefFrist, pruefung, rechnungTitel, standAus, zeilenBis, zeilenSumme } from '../module/ava/aufmass';
-import { EINZELN, gp, istZuschlag, leiter, strafeVorschlag, zaehlt, zahl } from '../module/ava/rechnung';
+import { geprueft as istGeprueft, ketteVon, nachAufmass, pruefFrist, pruefung, rechnungTitel, reihe, standAus, zeilenBis, zeilenSumme } from '../module/ava/aufmass';
+import { EINZELN, abzugImAuftrag, gp, istZuschlag, leiter, rechnungsAbzugAus, strafeVorschlag, zaehlt, zahl, type Bedingungen, type RechnungsAbzug } from '../module/ava/rechnung';
 import { bedingungenVon, gpMit, lvZahlen, name } from './avadaten';
-import { Aufmasspruefung, AufmassKarte, RechnungsLeiste } from './aufmasspruefung';
+import { Aufmasspruefung, AufmassKarte } from './aufmasspruefung';
 import { lvVon, lvWaehlen } from './avakopf';
 import { projektId } from './projekt';
 import type { Mitte } from './baukasten/anpassung';
 import { Dialog } from './baukasten/dialog';
-import { FeldEingabe } from './baukasten/feld';
+import { FeldEingabe, Schalter } from './baukasten/feld';
 import { spaltenwahl } from './baukasten/spalten';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
 import type { Knopf } from './baukasten/menueleiste';
 import { AppUmgebung } from './baukasten/rahmen';
-import { druckOeffnen } from './druck';
+import { DruckBlatt, druckOeffnen } from './druck';
 import { lvZeiger, setLvZeiger } from './lvbearbeiten';
 import { geld as eur } from '../kern/werttext';
-import { LvListe } from './lvliste';
+import { LvListe, type LvUnterzeile } from './lvliste';
+import { Kartenrahmen } from './baukasten/kartenrahmen';
+import { reiterFuerAlle } from './baukasten/detailkarte';
+import { AbzugsEditor } from './abzuege';
 import { abschliessen, aufmassVon, epVon, leistungJetzt, neueRechnung, rechnungenVon, setRechnungWahl, zeilenDer, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
 import { belegDazu, rechnungEinlesen } from './rechnungeinlesen';
 import { RechnungImDokument, dokumentDer } from './rechnungdokument';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { holen, merken } from './unterbau/speicher';
+import { Griff } from './baukasten/rahmen';
 import { datumText, heuteIso as heute } from '../kern/datum';
 import { Kreuz } from './baukasten/kreuz';
 
@@ -46,9 +51,11 @@ function Kopf(p: { r: Zeile }): JSX.Element {
   const frist = () => pruefFrist(p.r.werte.eingang, p.r.werte.art);
   return (
     <div class="re-kopf">
-      <RFeld r={p.r} n="nummer" /><RFeld r={p.r} n="datum" /><RFeld r={p.r} n="eingang" />
-      <RFeld r={p.r} n="betrag" titel={ketteVon(p.r) === null ? 'gefordert netto in €' : 'gefordert netto (Leistungsstand kumuliert) in €'} />
-      <Show when={p.r.werte.art === 'schluss'}><RFeld r={p.r} n="abnahme" /></Show>
+      {/* eine Zeile wie bisher: Rechnungsnr. · Datum · Eingang · gefordert · Einb. % */}
+      <div class="re-kopf-zeile"><RFeld r={p.r} n="nummer" titel="Rechnungsnr." /><RFeld r={p.r} n="datum" titel="Datum" /><RFeld r={p.r} n="eingang" titel="Eingang" />
+        <RFeld r={p.r} n="betrag" titel={ketteVon(p.r) === null ? 'gefordert netto' : 'gefordert (kumuliert, netto)'} /><RFeld r={p.r} n="einbehalt" titel="Einb. %" /></div>
+      <Show when={p.r.werte.art === 'schluss'}><RFeld r={p.r} n="abnahme" titel="Abnahme erfolgt am" />
+        <Show when={!p.r.werte.abnahme}><p class="fehler-text klein-text">⚠ Abnahme noch nicht eingetragen. Ohne Abnahme ist die Schlusszahlung nicht fällig (§ 641 BGB, § 16 Abs. 3 VOB/B) und die Verjährungsfrist für Mängelansprüche beginnt nicht.</p></Show></Show>
       <Show when={!dokumentDer(p.r) && darfSchreiben(p.r)}><p><button type="button" class="knopf klein" title="PDF, Scan oder Foto der Rechnung: Angaben, Mengen laut Firma und die Stellen der Zahlen für „Prüfen im Dokument“" onClick={() => belegDazu(p.r)}>Rechnung der Firma dazulegen …</button></p></Show>
       <Show when={frist()}><p class="re-frist"><span class="pille" classList={{ rot: !istGeprueft(p.r) && frist() < heute() }}>Prüffrist bis {datumText(frist())}</span>
         <small class="still-text">{p.r.werte.art === 'schluss' ? '30 Tage, § 16 Abs. 3 VOB/B' : '21 Tage, § 16 Abs. 1 VOB/B'}</small></p></Show>
@@ -158,9 +165,21 @@ export function RechnungLeiter(p: { rechnung: Zeile }): JSX.Element {
   return (
     <Show when={zeilen().length} fallback={<p class="still-text klein-text">Mit dem Auftrag (LV) rechnet die Karte die Auszahlung: Nachlass, Sicherheiten, bisherige Zahlungen, Umsatzsteuer, Bauabzugsteuer.</p>}>
       <h3 class="ava-leiter-titel">Rechenleiter</h3>
-      <table class="ava-leiter"><tbody><For each={zeilen()}>{(z) => <tr classList={{ summe: !!z.summe, hinweis: !!z.hinweis }}><td>{z.titel}</td><td class="zahl">{eur(z.betrag)} €</td></tr>}</For>
+      <table class="ava-leiter"><tbody><For each={zeilen()}>{(z, i) => <>
+        {/* wie bisher: Überschriften „Abzüge netto“ (nach dem Leistungsstand) und „Abzüge brutto“ (nach dem Zahlbetrag brutto) */}
+        <Show when={i() === 1}><tr class="lt-kopf"><td colSpan={3}>Abzüge netto</td></tr></Show>
+        <tr classList={{ summe: !!z.summe, hinweis: !!z.hinweis, 'lt-aus': !!z.aus }}>
+          <td class="lt-schalter"><Show when={z.schalter}><Schalter titel="" wert={!z.aus} gesperrt={!darfSchreiben(p.rechnung)} onWert={(an) => abzugSchalten(p.rechnung, z.schalter!, an, bed())} /></Show></td>
+          <td>{z.titel}<Show when={z.abweichend}><span class="lt-abw">bei dieser Rechnung {z.aus ? 'aus' : 'an'} – im Auftrag {z.aus ? 'an' : 'aus'}</span></Show></td>
+          <td class="zahl"><Show when={z.schalter === 'strafe' && !z.aus && darfSchreiben(p.rechnung)} fallback={`${eur(z.betrag)} €`}>
+            <input class="lt-strafe" inputmode="decimal" value={zahl(p.rechnung.werte.strafe) ? eur(zahl(p.rechnung.werte.strafe)) : ''} placeholder="0,00" aria-label="Vertragsstrafe in €"
+              onChange={(e) => { const t = e.currentTarget.value.trim().replace(/\./g, '').replace(',', '.'); const v = t ? Number(t) : null; if (v != null && !Number.isFinite(v)) return; setze(p.rechnung, { strafe: v }, 'Vertragsstrafe'); }} /> €</Show></td>
+        </tr>
+        <Show when={z.summe && z.titel === 'Zahlbetrag' && zeilen().slice(i() + 1).some((y) => !!y.schalter || !y.hinweis)}><tr class="lt-kopf"><td colSpan={3}>Abzüge brutto</td></tr></Show>
+      </>}</For>
         <Show when={zahl(p.rechnung.werte.betrag)}>{(() => { const d = () => Math.round((leistungJetzt(p.rechnung) - zahl(p.rechnung.werte.betrag)) * 100) / 100; return (
-          <tr class="hinweis" classList={{ 're-kuerzung': d() < -0.5 }}><td>gefordert netto {eur(zahl(p.rechnung.werte.betrag))} € – {d() < -0.5 ? 'Kürzung' : 'Differenz'}</td><td class="zahl">{eur(d())} €</td></tr>); })()}</Show></tbody></table>
+          <tr class="hinweis" classList={{ 're-kuerzung': d() < -0.5 }}><td /><td>gefordert netto {eur(zahl(p.rechnung.werte.betrag))} € – {d() < -0.5 ? 'Kürzung' : 'Differenz'}</td><td class="zahl">{eur(d())} €</td></tr>); })()}</Show></tbody></table>
+      <EinmalAbzuege r={p.rechnung} />
       <Show when={vorschlag()}>{(v) => (
         <p class="still-text klein-text">Vertragsstrafe laut Vertragsbedingungen: {v().tage} Tage Verzug bis zur Abnahme → {eur(v().betrag)} €.{' '}
           <Show when={darfSchreiben(p.rechnung)}><button type="button" class="knopf klein" onClick={() => setze(p.rechnung, { strafe: v().betrag }, 'Vertragsstrafe übernehmen')}>übernehmen</button></Show></p>)}
@@ -169,9 +188,31 @@ export function RechnungLeiter(p: { rechnung: Zeile }): JSX.Element {
   );
 }
 
+/** Abzug an/aus nur in dieser Rechnung: gleich wie im Auftrag → der Eintrag entfällt (gilt wieder der Auftrag). */
+function abzugSchalten(r: Zeile, k: string, an: boolean, b: Bedingungen): void {
+  const x = rechnungsAbzugAus(r.werte.abzug), n = { ...x.an };
+  if (an === abzugImAuftrag(b, k)) delete n[k]; else n[k] = an;
+  setze(r, { abzug: JSON.stringify({ ...x, an: n }) }, `Abzug ${an ? 'an' : 'aus'} (nur diese Rechnung)`);
+}
+/** „+ Abzug nur bei dieser Rechnung“ (wie bisher): Text, Wert, % oder € – netto vom Stand nach Nachlass. */
+function EinmalAbzuege(p: { r: Zeile }): JSX.Element {
+  const x = () => rechnungsAbzugAus(p.r.werte.abzug);
+  const schreib = (eigen: RechnungsAbzug['eigen'], titel: string) => setze(p.r, { abzug: JSON.stringify({ ...x(), eigen }) }, titel);
+  const aendere = (id: string, w: Partial<RechnungsAbzug['eigen'][number]>) => schreib(x().eigen.map((z) => (z.id === id ? { ...z, ...w } : z)), 'Abzug dieser Rechnung');
+  return (<>
+    <For each={x().eigen}>{(z) => <div class="lt-einmal">
+      <input class="abz-name" value={z.text} placeholder="z. B. Reinigung durch den AG" disabled={!darfSchreiben(p.r)} aria-label="Abzug: Text" onChange={(e) => aendere(z.id, { text: e.currentTarget.value })} />
+      <input class="abz-wert" inputmode="decimal" value={String(z.wert).replace('.', ',')} disabled={!darfSchreiben(p.r)} aria-label="Abzug: Wert" onChange={(e) => { const v = Number(e.currentTarget.value.replace(/\./g, '').replace(',', '.')); if (Number.isFinite(v)) aendere(z.id, { wert: v }); }} />
+      <span class="abz-typ"><For each={[['pct', '%'], ['eur', '€']] as const}>{([t, txt]) => <button type="button" classList={{ an: z.typ === t }} disabled={!darfSchreiben(p.r)} onClick={() => aendere(z.id, { typ: t })}>{txt}</button>}</For></span>
+      <Show when={darfSchreiben(p.r)}><button type="button" class="knopf klein still" aria-label="Abzug entfernen" onClick={() => schreib(x().eigen.filter((y) => y.id !== z.id), 'Abzug dieser Rechnung entfernen')}>✕</button></Show>
+    </div>}</For>
+    <Show when={darfSchreiben(p.r)}><button type="button" class="knopf klein" onClick={() => schreib([...x().eigen, { id: neueKennung(), text: '', typ: 'eur', wert: 0 }], 'Abzug nur bei dieser Rechnung')}>+ Abzug nur bei dieser Rechnung</button></Show>
+  </>);
+}
+
 /** 4 – Abzüge: Einbehalt dieser Rechnung (leer: wie im LV) und die Rechenleiter. */
 function Abzuege(p: { r: Zeile }): JSX.Element {
-  return (<div class="re-abzuege"><div class="re-kopf"><RFeld r={p.r} n="einbehalt" /><Show when={p.r.werte.art === 'schluss'}><RFeld r={p.r} n="strafe" /></Show></div><RechnungLeiter rechnung={p.r} /></div>);
+  return (<div class="re-abzuege"><RechnungLeiter rechnung={p.r} /></div>);
 }
 
 /** Text für den Prüfvermerk aus den Abweichungen zur Firma: „Pos. 01.0010: 200 statt 210 m²“. */
@@ -225,7 +266,12 @@ function PruefKnoepfe(p: { r: Zeile }): JSX.Element {
 
 const SCHRITTE = ['Rechnung', 'Wie prüfen?', 'Leistung', 'Abzüge', 'Freigabe'];
 const [schritt, setSchritt] = createSignal<{ id: string; nr: number } | null>(null);
-export const schrittFuerSchritt = (id: string, nr = 1) => setSchritt({ id, nr });
+// jederzeit unterbrechen (Wunsch 09.12.2026): wo man war, merkt sich das Fenster je Rechnung – beim nächsten Öffnen geht es dort weiter
+const unterbrochen = new Map<string, number>();
+export const schrittFuerSchritt = (id: string, nr?: number) => setSchritt({ id, nr: unterbrochen.get(id) ?? nr ?? 1 });
+const unterbrechen = () => { const s = schritt(); if (s) unterbrochen.set(s.id, s.nr); setSchritt(null); };
+const KARTE_AB_WERK = 440;
+const [kartenBreite, setKartenBreite] = createSignal(holen<number>('re.aufmass.karte', KARTE_AB_WERK));
 
 /** „Schritt für Schritt“: dieselben Teile wie in der Karte, nacheinander; in Schritt 3 (nach Aufmaß) die Aufmaßprüfung selbst. */
 function SchrittFenster(): JSX.Element {
@@ -243,11 +289,12 @@ function SchrittFenster(): JSX.Element {
       createEffect(() => setRechnungWahl(id));
       const lv = () => sicht.lv?.[String(z().werte.lv ?? '')];
       return (
-        <Dialog titel={`Rechnung prüfen · ${name(z().werte.firma)} · ${rechnungTitel(z(), rechnungenVon(String(z().werte.lv ?? '')))}${z().werte.nummer ? ` Nr. ${String(z().werte.nummer)}` : ''}`} gross onAbbrechen={() => setSchritt(null)}
+        <Dialog titel={`Rechnung prüfen · ${name(z().werte.firma)} · ${rechnungTitel(z(), rechnungenVon(String(z().werte.lv ?? '')))}${z().werte.nummer ? ` Nr. ${String(z().werte.nummer)}` : ''}`} gross onAbbrechen={unterbrechen}
           knoepfe={<>
-            <Show when={nr() > 1} fallback={<span />}><button type="button" class="knopf" onClick={() => geh(nr() - 1)}>← Zurück</button></Show>
+            <span class="re-fenster-links"><button type="button" class="knopf still" title="Fenster schließen – alles Eingetragene bleibt, beim nächsten „Schritt für Schritt“ geht es hier weiter" onClick={unterbrechen}>Unterbrechen</button>
+              <Show when={nr() > 1}><button type="button" class="knopf" onClick={() => geh(nr() - 1)}>← Zurück</button></Show></span>
             <span class="re-summe">Leistungsstand netto <b>{eur(leistungJetzt(z()))} €</b>{zahl(z().werte.betrag) ? ` · gefordert ${eur(zahl(z().werte.betrag))} €` : ''}</span>
-            <Show when={nr() < 5} fallback={<button type="button" class="knopf haupt" onClick={() => setSchritt(null)}>Fertig</button>}><button type="button" class="knopf haupt" onClick={() => geh(nr() + 1)}>Weiter →</button></Show>
+            <Show when={nr() < 5} fallback={<button type="button" class="knopf haupt" onClick={() => { unterbrochen.delete(schritt()!.id); setSchritt(null); }}>Fertig</button>}><button type="button" class="knopf haupt" onClick={() => geh(nr() + 1)}>Weiter →</button></Show>
           </>}>
           <div class="re-fenster"><nav class="re-schritte" aria-label="Schritte">
             <For each={SCHRITTE}>{(t, i) => <button type="button" classList={{ hier: nr() === i() + 1, ok: nr() > i() + 1 }} aria-current={nr() === i() + 1 ? 'step' : undefined} onClick={() => geh(i() + 1)}>{i() + 1} {t}</button>}</For>
@@ -259,7 +306,10 @@ function SchrittFenster(): JSX.Element {
               <Show when={nachAufmass(z()) && lv()} fallback={<><h3>Leistung</h3><Leistung r={z()} /></>}>
                 <div class="re-aufmass">
                   <div class="re-aufmass-baum"><div class="re-aufmass-knoepfe"><For each={knoepfe()}>{(k) => <button type="button" class="knopf klein" disabled={k.gesperrt} onClick={(e) => k.tun(e)}>{k.titel}</button>}</For></div><Aufmasspruefung {...mitte()} /></div>
-                  <Show when={lvZeiger() && sicht.lv_position?.[lvZeiger()!]}><div class="re-aufmass-karte"><AufmassKarte position={sicht.lv_position![lvZeiger()!]!} heftzwecke={<Kreuz titel="Schließen" onZu={() => setLvZeiger(null)} />} /></div></Show>
+                  {/* Schieber zwischen Tabelle und Karte (Wunsch 09.12.2026) – gemerkt; ab Werk so breit, dass die Aufmaßzeilen ganz hineinpassen */}
+                  <Show when={lvZeiger() && sicht.lv_position?.[lvZeiger()!]}><Griff titel="Breite der Aufmaßkarte" wert={kartenBreite()} min={300} max={900} werk={KARTE_AB_WERK} richtung={-1} dezent
+                    onWert={setKartenBreite} onFertig={(w) => merken('re.aufmass.karte', w)} />
+                  <div class="re-aufmass-karte" style={{ 'flex-basis': `${kartenBreite()}px` }}><AufmassKarte position={sicht.lv_position![lvZeiger()!]!} heftzwecke={<Kreuz titel="Schließen" onZu={() => setLvZeiger(null)} />} /></div></Show>
                 </div>
               </Show>
             </Show>
@@ -273,7 +323,7 @@ function SchrittFenster(): JSX.Element {
 }
 
 /** Karte der Rechnung (Mitte der Ansicht „Rechnungen“): alles untereinander. */
-function RechnungKarte(p: { r: Zeile; rechnungen: Zeile[] }): JSX.Element {
+export function RechnungKarte(p: { r: Zeile; rechnungen: Zeile[] }): JSX.Element {
   const app = useContext(AppUmgebung);
   return (
     <section class="re-karte" aria-label="Rechnung">
@@ -338,17 +388,35 @@ export function Rechnungen(m: Mitte): JSX.Element {
     ...(lv() && darf('rechnung', 'schreiben') ? [{ titel: 'Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(lv()!.werte.projekt), lv()!.id) }] : []),
     ...(letzte() && darf('rechnung', 'loeschen') ? [{ titel: 'In den Papierkorb', zeichen: 'loeschen', gruppe: 'Löschen', rot: true, tun: wegwerfen }] : []),
   ]));
-  return (
-    <LvListe m={m} zusatz={(l) => { const n = rechnungenVon(l.id).length; return [l.werte.ohne_lv ? 'ohne LV' : '', n ? `${n} ${n === 1 ? 'Rechnung' : 'Rechnungen'}` : ''].filter(Boolean).join(' · '); }}>
-      <SchrittFenster />
-      <Show when={ohneLv() && projektId()}><AuftragOhneLv projekt={projektId()!} onZu={() => setOhneLv(false)} onFertig={(id) => { setOhneLv(false); lvWaehlen(m, id); }} /></Show>
-      <Show when={lv()} fallback={<p class="still-text">Noch kein Leistungsverzeichnis.</p>}>
-        <Show when={z()?.auftrag} fallback={<p class="hinweis-kasten">Rechnungen werden mit den Preisen des Auftrags geprüft – dieses LV erst unter „Angebote & Preisspiegel“ vergeben.</p>}>
-          <p class="re-auftrag">Auftrag <b>{name(z()!.auftrag!.werte.bieter)}</b> · aktuell <b>{eur(z()!.stand.aktuell)} €</b> · Leistung <b>{eur(z()!.leistung)} €</b> · abgerechnet <b>{eur(z()!.abgerechnet)} €</b></p>
-          <RechnungsLeiste rechnungen={a.rechnungen()} gewaehlt={a.r()} onWahl={waehle} leer="Noch keine Rechnung – oben mit „Rechnung“ anlegen." />
-          <Show when={a.r()}>{(r) => <RechnungKarte r={r()} rechnungen={a.rechnungen()} />}</Show>
-        </Show>
-      </Show>
-    </LvListe>
-  );
+  // wie bisher: in der Mitte der Baum Projekt › LV › Rechnungen mit dem Zahlbetrag, die Karte der gewählten Rechnung rechts
+  const unter = (l: Zeile): LvUnterzeile[] => { const R = rechnungenVon(l.id), gew = lvVon(m)?.id === l.id ? a.r() : null;
+    return reihe(R).map((r) => ({ id: r.id, titel: rechnungTitel(r, R), marke: istGeprueft(r) ? '✓' : undefined, klein: r.werte.nummer ? `Nr. ${String(r.werte.nummer)}` : undefined, wert: zahlbetragNetto(r), an: gew?.id === r.id, onWahl: () => waehle(r.id) })); };
+  return (<>
+    <SchrittFenster />
+    <Show when={ohneLv() && projektId()}><AuftragOhneLv projekt={projektId()!} onZu={() => setOhneLv(false)} onFertig={(id) => { setOhneLv(false); lvWaehlen(m, id); }} /></Show>
+    <LvListe m={m} wertTitel="Zahlbetrag" wert={(l) => { const z2 = lvZahlen(l.id); return z2.auftrag ? z2.stand.aktuell : null; }}
+      zusatz={(l) => [l.werte.ohne_lv ? 'ohne LV' : '', lvZahlen(l.id).auftrag ? `🔒 ${name(lvZahlen(l.id).auftrag!.werte.bieter)}` : 'nicht vergeben'].filter(Boolean).join(' · ')} unter={unter} />
+  </>);
+}
+
+/** Zahlbetrag netto einer Rechnung (wie bisher in der Spalte „Zahlbetrag“ des Baums) – aus derselben Rechenleiter wie die Karte. */
+export function zahlbetragNetto(r: Zeile): number | null {
+  const lvId = String(r.werte.lv ?? ''); if (!lvId) return null;
+  const ep = epVon(lvId), z = leiter(rechnungenVon(lvId), r.id, bedingungenVon(lvId), (x) => leistungJetzt(x, ep));
+  return z.find((x) => x.summe && x.titel.startsWith('Zahlbetrag netto'))?.betrag ?? null;
+}
+
+/** Rechts in „Rechnungen“ (wie bisher): die Karte der gewählten Rechnung mit den Reitern Rechnung · PDF (Rechnungsfreigabe) · Abzüge (Vorgabe des Auftrags). */
+export function RechnungRechts(p: { r: Zeile; heftzwecke: JSX.Element }): JSX.Element {
+  const [wahl, setWahl] = createSignal(0);
+  const R = () => rechnungenVon(String(p.r.werte.lv ?? ''));
+  const lv = () => sicht.lv?.[String(p.r.werte.lv ?? '')];
+  // dazu die Reiter, die jede Karte bekommt (z. B. „Dokumente“ mit der Rechnung der Firma) – wie in der Detailkarte
+  const weitere = () => reiterFuerAlle.map((f) => f(modell('rechnung'), p.r)).filter((x): x is NonNullable<typeof x> => !!x);
+  return <Kartenrahmen klasse="re-rechts" label="Rechnung" heftzwecke={p.heftzwecke} reiterWahl={wahl()} onReiterWahl={setWahl} reiter={[
+    { titel: 'Rechnung', inhalt: () => <RechnungKarte r={p.r} rechnungen={R()} /> },
+    { titel: 'PDF', inhalt: () => <DruckBlatt ausdruck="ava.freigabe" objekt={p.r.id} /> },
+    { titel: 'Abzüge', inhalt: () => <Show when={lv()} fallback={<p class="still-text">Ohne Auftrag (LV) keine Abzüge.</p>}>{(l) => <AbzugsEditor lv={l()} />}</Show> },
+    ...weitere(),
+  ]} />;
 }

@@ -114,6 +114,8 @@ export interface Anpassung {
   fensterStand?: { lesen: () => unknown; setzen: (v: unknown) => void };
   /** Was rechts steht, solange nichts gewählt ist (Vorgabe: „Einen Eintrag anklicken …“). */
   detailsHinweis?: string;
+  /** Breite der Details rechts ab Werk (px) – z. B. die Karte der Rechnung breit wie bisher; ziehen am Griff bleibt gemerkt */
+  rechtsBreite?: number;
   /** Weitere Reiter rechts neben „Details“ (wie bisher im Bauzeitenplan „Planung“) – auch ohne gewählten Eintrag da; wahl/onWahl: welcher gilt.
    *  Wird ein Eintrag gewählt, springt die Ansicht auf „Details“. */
   detailsReiter?: (p: Mitte) => { reiter: KartenReiter[]; wahl: () => string | null; onWahl: (titel: string | null) => void;
