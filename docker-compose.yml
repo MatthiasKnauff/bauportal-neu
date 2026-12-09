@@ -4,7 +4,7 @@
 # Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:test-7570836
+    image: ghcr.io/matthiasknauff/bauportal-neu:test-d5e1b51
     container_name: ${INSTANZ:-bauportal-test}
     restart: unless-stopped
     depends_on:
@@ -41,7 +41,7 @@ services:
 
   # Dateidienst: spricht mit dem Dateiserver. Nur für die App erreichbar (kein Port nach außen), merkt sich nichts.
   dateidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:test-7570836
+    image: ghcr.io/matthiasknauff/bauportal-neu-dateidienst:test-d5e1b51
     container_name: ${INSTANZ:-bauportal-test}-dateidienst
     restart: unless-stopped
     environment:
@@ -55,7 +55,7 @@ services:
   # des Büros – im Netz des Dateidienstes, nur die Adresse des Dateiservers geht hindurch. Ohne WG_KONFIG (WireGuard-Datei der FRITZ!Box,
   # base64; trägt die Deploy-Automatik ein) ist er aus.
   tunnel:
-    image: ghcr.io/matthiasknauff/bauportal-neu-tunnel:test-7570836
+    image: ghcr.io/matthiasknauff/bauportal-neu-tunnel:test-d5e1b51
     container_name: ${INSTANZ:-bauportal-test}-tunnel
     restart: unless-stopped
     network_mode: service:dateidienst
@@ -152,7 +152,7 @@ services:
 
   # IFC-Dienst: liest IFC-Dateien für das Gebäudemodell. Nur für die App erreichbar, merkt sich nichts.
   ifcdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:test-7570836
+    image: ghcr.io/matthiasknauff/bauportal-neu-ifcdienst:test-d5e1b51
     container_name: ${INSTANZ:-bauportal-test}-ifcdienst
     restart: unless-stopped
     environment:
@@ -161,7 +161,7 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:test-7570836
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:test-d5e1b51
     container_name: ${INSTANZ:-bauportal-test}-druckdienst
     restart: unless-stopped
     environment:
@@ -171,7 +171,7 @@ services:
   # KI-Ausgang: die eine Stelle, die mit einer KI spricht (Ollama im Büro oder Anbieter außerhalb). Nur für die App
   # erreichbar, merkt sich nichts. Ohne eingerichtete KI-Anbindung (Verwaltung → KI) geht hier nichts hinaus.
   kidienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:test-7570836
+    image: ghcr.io/matthiasknauff/bauportal-neu-kidienst:test-d5e1b51
     container_name: ${INSTANZ:-bauportal-test}-kidienst
     restart: unless-stopped
     environment:
@@ -179,14 +179,15 @@ services:
       TZ: Europe/Berlin
 
   # Alte Images aufräumen (05.12.2026): jede Pipeline lädt Images mit eigener Versionsnummer, die alten blieben liegen.
-  # Beim Start und dann täglich löscht dieser Dienst Images, die seit über 7 Tagen keinen Container mehr haben (gilt für den ganzen Server).
+  # Seit 09.12.2026 (Testserver lief voll – Container blieben beim Update „dead“): bei jedem Start des Stacks (also bei jedem Update)
+  # und dann stündlich alle Images ohne Container – ältere Versionen liegen in der Registry (ghcr.io) und lassen sich jederzeit holen.
   aufraeumen:
     image: docker:27-cli
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     entrypoint: ["/bin/sh", "-c"]
-    command: ["while true; do docker image prune -af --filter until=168h; docker builder prune -af --filter until=168h; sleep 86400; done"]
+    command: ["while true; do docker image prune -af; docker builder prune -af; sleep 3600; done"]
 
 volumes:
   daten:
