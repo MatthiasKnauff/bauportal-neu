@@ -3358,6 +3358,8 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .bv-vergabe { border-top: 1px solid var(--rand); padding-top: calc(8 * var(--px)); max-width: calc(560 * var(--px)); } .bv-vergabe h3 { margin: 0 0 calc(6 * var(--px)); font-size: calc(13 * var(--px)); text-transform: uppercase; letter-spacing: .05em; color: var(--text-still); }
 .bv-auftrag { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: calc(8 * var(--px)); }
 .bv-leer { padding: calc(16 * var(--px)); }
+/* Bauvertrag: Art der Auftraggeber:in über den Angaben */
+.bv-art { display: flex; flex-direction: column; gap: calc(4 * var(--px)); padding: calc(6 * var(--px)) 0; } .bv-art p { margin: 0; }
 /* ohne Protokoll: die drei Wege wie bisher nebeneinander */
 .bv-wege { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(8 * var(--px)); max-width: calc(860 * var(--px)); }
 .bv-wege > div { display: flex; flex-direction: column; gap: calc(6 * var(--px)); align-items: flex-start; border: 1px solid var(--rand); border-radius: var(--radius, 6px); padding: calc(10 * var(--px)); background: var(--flaeche); }

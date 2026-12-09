@@ -24,7 +24,7 @@ import { AllesOffen, FristKnoepfe, OffenDetails, OffenSuche, offenGewaehlt } fro
 import { WikiDateien, WikiPruefung, WikiTitel } from './wiki';
 import { HandyGeraete } from './handy';
 import { AbnahmeKnoepfe, abnahmeNeu } from './abnahme';
-import { BesprechungAbgleich, BesprechungKnopf, BesprechungPapier, BesprechungZurueck, GrundlagenMerken } from './besprechung';
+import { BauvertragArt, BesprechungAbgleich, BesprechungKnopf, BesprechungPapier, BesprechungZurueck, GrundlagenMerken } from './besprechung';
 import { GRUNDLAGEN } from '../module/ava/besprechung';
 import { BueroDatei } from './buerodatei';
 import { BueroStempel } from './stempel';
@@ -554,6 +554,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   postvorgang: { neuVorgabe: () => vorgangVorgabe(), ohneNeu: true, kartenZusatz: (z) => <VorgangSchriftverkehr z={z} />, kartenEinschub: { einleitung: (z) => <EinleitungDerArt z={z} />, text: (z) => <><AusDemBautagebuch z={z} /><NeueMaengelInsBautagebuch z={z} /></>, frist: (z) => <><FristInDieMaengel z={z} /><NaechsterSchritt z={z} /></> },
     knoepfe: (f) => (darf('postvorgang', 'schreiben') && f.projekt ? [{ titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeuWahlOffen(String(f.projekt)) }] : []) },
   // wie im Mock (Entscheidung 09.12.2026): drei Reiter wie der rechte Seitenbereich – am Bildschirm ausfüllen, auf Papier, zurück in die Plattform
+  bauvertrag: { kartenOben: (z) => <BauvertragArt z={z} /> },
   besprechung: { kartenAngabenTitel: 'Am Bildschirm', kartenReiter: (z) => [{ titel: 'Auf Papier', inhalt: () => <BesprechungPapier z={z} /> }, { titel: 'Zurück in die Plattform', inhalt: () => <BesprechungZurueck z={z} /> }],
     kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} /> } },
   rechnung: { kartenZusatz: (z) => <RechnungLeiter rechnung={z} />,

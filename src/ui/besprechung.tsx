@@ -3,12 +3,13 @@
 // module/ava/besprechung.ts; hier werden nur die Quellen zusammengesucht und die Befehle geschickt.
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import type { Werte } from '../kern/modell';
+import type { Wert, Werte } from '../kern/modell';
 import { GRUNDLAGEN, abgleich, ausDenDaten, klaerungspunkte, rueckweg, type Quellen } from '../module/ava/besprechung';
 import { Dialog } from './baukasten/dialog';
 import { nachOz, wertung, zahl } from '../module/ava/rechnung';
 import { angeboteVon, positionenVon, preiseVon } from './avadaten';
-import { vertragAusDaten } from '../module/ava/vertrag';
+import { AG_ARTEN, AG_HINWEIS, vertragAusDaten, type AgArt } from '../module/ava/vertrag';
+import { FeldEingabe } from './baukasten/feld';
 import { lvZahlen } from './avadaten';
 import { einsatzAus } from '../module/bauzeitenplan/gewerke';
 import { isoAus } from '../module/bauzeitenplan/kalender';
@@ -121,13 +122,34 @@ export function bauvertragVon(angebot: Zeile): string | undefined {
   const da = lebende('bauvertrag').find((b) => b.werte.angebot === angebot.id);
   if (da) return da.id;
   if (!darf('bauvertrag', 'schreiben')) return undefined;
-  const id = neueKennung(), a = angebot.werte, q = quellen(a), protokoll = lebende('besprechung').find((b) => b.werte.angebot === angebot.id);
-  const werte = vertragAusDaten({ agArt: 'unternehmen', projekt: q.projekt, bauherr: q.bauherr, bieter: q.bieter, lv: q.lv, angebot: a, gewerkName: q.gewerkName, summe: lvZahlen(String(a.lv)).haupt, protokoll: protokoll?.werte });
+  const id = neueKennung(), a = angebot.werte;
   ausfuehrenMehrere([
     { objekt: 'bauvertrag', art: 'anlegen', objektId: id, werte: { projekt: a.projekt ?? null, lv: a.lv ?? null, angebot: angebot.id, datum: heuteIso() } },
-    { objekt: 'bauvertrag', art: 'aendern', objektId: id, werte, herkunft: 'daten' },
+    { objekt: 'bauvertrag', art: 'aendern', objektId: id, werte: vertragWerte(angebot, 'unternehmen'), herkunft: 'daten' },
   ], 'Bauvertrag anlegen');
   return id;
+}
+/** Die Texte des Vertrags aus Auftrag und Protokoll – für diese Art der Auftraggeber:in. */
+function vertragWerte(angebot: Zeile, agArt: AgArt): Werte {
+  const a = angebot.werte, q = quellen(a), protokoll = lebende('besprechung').find((b) => b.werte.angebot === angebot.id);
+  const vertreter = sicht.kontakt?.[String(q.projekt?.bh_vertreter ?? '')]?.werte;
+  return vertragAusDaten({ agArt, projekt: q.projekt, bauherr: q.bauherr, vertreter, bieter: q.bieter, lv: q.lv, angebot: a, gewerkName: q.gewerkName, summe: lvZahlen(String(a.lv)).haupt,
+    protokoll: protokoll?.werte, bueroOrt: String(q.buero?.ort ?? ''), heute: heuteIso() });
+}
+/** Wie bisher: die Art der Auftraggeber:in wählen baut die Texte neu auf (BGB bzw. VOB/B) – ein Rückgängig für alles. Darunter der Hinweis zur Art. */
+export function BauvertragArt(p: { z: Zeile }) {
+  const art = () => (String(p.z.werte.ag_art ?? '') || 'unternehmen') as AgArt;
+  const feld = () => modell('bauvertrag').felder.find((f) => f.name === 'ag_art')!;
+  const wechseln = (w: Wert) => {
+    const angebot = sicht.angebot?.[String(p.z.werte.angebot)];
+    if (!angebot || !w || w === art()) return;
+    ausfuehren({ objekt: 'bauvertrag', art: 'aendern', objektId: p.z.id, werte: vertragWerte(angebot, w as AgArt) }, `Bauvertrag für ${AG_ARTEN.find((x) => x.wert === w)?.titel ?? ''} neu aufgebaut`);
+  };
+  return <div class="bv-art">
+    <FeldEingabe feld={feld()} wert={art()} gesperrt={!darf('bauvertrag', 'schreiben')} onWert={wechseln} />
+    <Show when={AG_HINWEIS[art()]}><p class="still-text klein-text">{AG_HINWEIS[art()]}</p></Show>
+    <p class="still-text klein-text">Aus Auftrag und Protokoll vorausgefüllt – jeder Text änderbar. Andere Art der Auftraggeber:in baut die Texte neu auf.</p>
+  </div>;
 }
 
 /** An der Karte des Angebots: Angebotsbesprechung und (nach der Vergabe) Bauvertrag – anlegen oder öffnen. */

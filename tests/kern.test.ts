@@ -1146,6 +1146,8 @@ test('Bauvertrag aus Auftrag und Protokoll: Bestandteile, Vergütung, Termine, V
   const b = vertragAusDaten({ ...basis, agArt: 'privat' });
   assert.ok(String(b.bestandteile).includes('§§ 650a ff. BGB') && !String(b.bestandteile).includes('Protokoll'), 'Verbraucher:in: BGB-Bauvertrag, ohne Protokoll');
   assert.ok(String(b.abnahme).includes('5 Jahre'), 'Gewährleistung aus den Vertragsgrundlagen ab Werk');
+  const o = vertragAusDaten({ ...basis, agArt: 'oeffentlich', vertreter: { name: 'Hausverwaltung Ruhr' }, bueroOrt: 'Essen', heute: '2026-12-10' });
+  assert.ok(String(o.bestandteile).includes('VOB/B') && o.ag_vertreter === 'Hausverwaltung Ruhr' && o.ort_datum === 'Essen, 10.12.2026', 'öffentlich: VOB/B, vertreten durch, Ort und Datum');
 });
 
 test('Eigene Einträge: Projekt-Merker sieht und ändert nur, wem sie gehören', async () => {

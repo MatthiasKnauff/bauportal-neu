@@ -529,9 +529,11 @@ export const bauvertrag: ObjektModell = {
     { name: 'lv', titel: 'Auftrag (LV)', art: 'verweis', ziel: 'lv', pflicht: true, inListe: true, breite: 220, gruppe: 'Vertrag' },
     { name: 'angebot', titel: 'Angebot (Auftragnehmer:in)', art: 'verweis', ziel: 'angebot', pflicht: true, inListe: true, breite: 220, gruppe: 'Vertrag' },
     { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 110, gruppe: 'Vertrag' },
-    { name: 'ag_art', titel: 'Auftraggeber:in ist', art: 'auswahl', optionen: AG_ARTEN, gruppe: 'Vertrag' },
+    // Wahl mit Neuaufbau der Texte steht als Einschub an der Karte (ui/besprechung.tsx BauvertragArt) – wie bisher Knöpfe
+    { name: 'ag_art', titel: 'Auftraggeber:in ist', art: 'auswahl', optionen: AG_ARTEN, alsKnoepfe: true, gruppe: 'Vertrag', karteWenn: KARTE_NIE },
     { name: 'gegenstand', titel: '§ 1 Gegenstand', art: 'text', gruppe: 'Vertrag' },
     { name: 'ag', titel: 'Auftraggeber:in', art: 'langtext', gruppe: 'Parteien' },
+    { name: 'ag_vertreter', titel: 'vertreten durch', art: 'text', gruppe: 'Parteien' },
     { name: 'an', titel: 'Auftragnehmer:in', art: 'langtext', gruppe: 'Parteien' },
     { name: 'bestandteile', titel: '§ 2 Vertragsbestandteile', art: 'langtext', gruppe: 'Regelungen' },
     { name: 'verguetung', titel: '§ 3 Vergütung', art: 'langtext', gruppe: 'Regelungen' },
@@ -540,6 +542,7 @@ export const bauvertrag: ObjektModell = {
     { name: 'sicherheiten', titel: '§ 6 Sicherheiten', art: 'langtext', gruppe: 'Regelungen' },
     { name: 'abnahme', titel: '§ 7 Abnahme und Mängelansprüche', art: 'langtext', gruppe: 'Regelungen' },
     { name: 'weiteres', titel: '§ 8 Weitere Vereinbarungen', art: 'langtext', gruppe: 'Regelungen' },
+    { name: 'ort_datum', titel: 'Ort, Datum (Auftraggeber:in)', art: 'text', gruppe: 'Regelungen' },
   ],
 };
 
@@ -787,9 +790,10 @@ export const ava: Beipackzettel = {
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
       { id: 'titel', art: 'titel', text: 'Bauvertrag', unter: '{gegenstand}' },
-      { id: 'parteien', art: 'felder', felder: ['ag', 'an'] },
+      { id: 'parteien', art: 'felder', felder: ['ag', 'ag_vertreter', 'an'] },
       { id: 'gegenstand', art: 'felder', felder: ['gegenstand'] },
       ...(['bestandteile', 'verguetung', 'termine', 'zahlung', 'sicherheiten', 'abnahme', 'weiteres'] as const).map((feld) => ({ id: feld, art: 'text' as const, feld })),
+      { id: 'ort', art: 'felder', felder: ['ort_datum'] },
       { id: 'unterschriften', art: 'unterschriften', parteien: ['Auftraggeber:in', 'Auftragnehmer:in'] },
     ],
   }, {

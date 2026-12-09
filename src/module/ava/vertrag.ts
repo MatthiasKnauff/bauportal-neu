@@ -6,13 +6,24 @@ import { GRUNDLAGEN } from './besprechung';
 import { FRIST_WORT } from './rechnung';
 import { geld as eur } from '../../kern/werttext';
 
-export const AG_ARTEN = [{ wert: 'unternehmen', titel: 'Unternehmen / öffentliche Hand (VOB/B)' }, { wert: 'privat', titel: 'Verbraucher:in (BGB-Bauvertrag)' }];
+/** Art der Auftraggeber:in (wie bisher): sie baut die Texte – Privatperson nach BGB, sonst VOB/B; öffentlich mit Hinweis auf deren Muster. */
+export const AG_ARTEN = [{ wert: 'unternehmen', titel: 'Unternehmen / Verein' }, { wert: 'privat', titel: 'Privatperson' }, { wert: 'oeffentlich', titel: 'öffentlicher Auftraggeber:in' }];
+export type AgArt = 'unternehmen' | 'privat' | 'oeffentlich';
+/** Hinweis zur Art der Auftraggeber:in (wie bisher unter der Wahl) */
+export const AG_HINWEIS: Record<AgArt, string> = {
+  unternehmen: '',
+  privat: 'Privatperson: Der Vertrag stützt sich auf das BGB (§§ 650a ff.) – die VOB/B ist gegenüber Verbraucher:innen nicht als Ganzes privilegiert (BGH, 24.07.2008 – VII ZR 55/07). Ein Verbraucherbauvertrag (§ 650i BGB: Baubeschreibung, Widerrufsbelehrung, 90-%-Grenze bei Abschlägen) liegt bei Einzelgewerken meist nicht vor (BGH, 16.03.2023 – VII ZR 94/22) – wird der ganze Neubau oder ein erheblicher Umbau aus einer Hand vergeben, bitte gesondert prüfen.',
+  oeffentlich: 'Öffentlicher Auftraggeber: dessen Vertragsmuster (z. B. VHB) und Vergaberecht gehen vor – dieser Text ist dann nur ein Entwurf.',
+};
 
 const anschrift = (w: Werte | undefined) => (w ? [w.name, w.strasse, [w.plz, w.ort].filter(Boolean).join(' ')].map((x) => String(x ?? '').trim()).filter(Boolean).join('\n') : '');
 const zeilen = (...t: (string | false | undefined)[]) => t.filter((x): x is string => !!x && !!x.trim()).join('\n');
 
 export interface Vertragsquellen {
-  agArt: 'unternehmen' | 'privat';
+  agArt: AgArt;
+  vertreter?: Werte;        // vertreten durch (Projektdaten)
+  bueroOrt?: string;        // für „Ort, Datum“
+  heute?: string;           // ISO-Datum
   projekt?: Werte; bieter?: Werte; lv?: Werte; angebot?: Werte;
   bauherr?: Werte;          // Kontakt der Bauherr:in (Projektdaten)
   gewerkName?: string;
@@ -38,6 +49,8 @@ export function vertragAusDaten(q: Vertragsquellen): Werte {
   return {
     ag_art: q.agArt,
     ag: String(P.bauherr ?? anschrift(q.bauherr)),
+    ag_vertreter: String(q.vertreter?.name ?? ''),
+    ort_datum: [q.bueroOrt, q.heute ? `${q.heute.slice(8, 10)}.${q.heute.slice(5, 7)}.${q.heute.slice(0, 4)}` : ''].filter(Boolean).join(', '),
     an: anschrift(q.bieter),
     gegenstand: `${q.gewerkName || String(l.name ?? '')} für das Bauvorhaben ${[p.nummer, p.name].filter(Boolean).join(' · ')}`.trim(),
     bestandteile: `${best.map((x, i) => `${i + 1}. ${x}`).join('\n')}\nBei Widersprüchen gelten die Bestandteile in dieser Reihenfolge.`,

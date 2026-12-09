@@ -74,6 +74,12 @@ const best = await v.getByLabel('§ 2 Vertragsbestandteile').inputValue();
 ok(/2\. das Protokoll der Angebotsbesprechung vom/.test(best) && /VOB\/B/.test(best), 'Bauvertrag: Bestandteile mit Protokoll und VOB/B');
 const verg = await v.getByLabel('§ 3 Vergütung').inputValue(); ok(/Vorläufige Auftragssumme: [\d.]+,\d\d €/.test(verg), 'Vergütung mit der Auftragssumme: ' + verg.slice(-90));
 ok(/Kunz/.test(await v.getByRole('textbox', { name: /^Auftragnehmer:in/ }).inputValue()), 'Auftragnehmer:in aus den Adressen');
+// wie bisher: Art der Auftraggeber:in als Knöpfe – Privatperson baut die Texte nach BGB neu auf (mit Hinweis), Ort/Datum vorausgefüllt
+ok(/\d\d\.\d\d\.\d{4}/.test(await v.getByLabel('Ort, Datum (Auftraggeber:in)').inputValue()), 'Ort, Datum vorausgefüllt');
+await v.locator('.bv-art').getByRole('radio', { name: 'Privatperson' }).click(); await a.waitForTimeout(400);
+ok(/650a/.test(await v.getByLabel('§ 2 Vertragsbestandteile').inputValue()) && /BGB/.test(await v.locator('.bv-art').innerText()), 'Privatperson: Texte nach BGB neu, Hinweis darunter');
+await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
+ok(/VOB\/B/.test(await v.getByLabel('§ 2 Vertragsbestandteile').inputValue()), 'Rückgängig: wieder VOB/B');
 await a.locator('.platz-mitte tbody tr:not([aria-hidden])').first().waitFor(); const zl = await a.locator('.platz-mitte tbody tr:not([aria-hidden])').allInnerTexts(); ok(zl.length === 1 && /Malerarbeiten/.test(zl[0]), 'unter Bauverträge gelistet: ' + zl.join(' | ').replace(/\s+/g, ' '));
 // Auftragsschreiben: derselbe Vertrag als Brief – Anrede mit Gegenstand, Abschnitte ohne §
 await v.getByRole('button', { name: /Drucken \/ PDF – Auftragsschreiben/ }).click();
