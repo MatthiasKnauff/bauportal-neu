@@ -10,7 +10,7 @@ import { alsTabelle } from '../module/ava/lvlesen';
 import { dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
-import { FeldEingabe } from './baukasten/feld';
+import { FeldEingabe, Schalter } from './baukasten/feld';
 import { DOKUMENTE, vorschlagAus } from './dateilesen';
 import { ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { modell, neueKennung } from './unterbau/api';
@@ -70,8 +70,6 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
     hinweis([lv() === NEU ? `LV „${name().trim()}“ angelegt` : '', e.neuePositionen || e.titel ? `${e.titel} Titel und ${e.neuePositionen} Positionen ins LV` : '',
       mitAngebot() ? `${e.preise} Preise von ${verweisname('kontakt', bieter()!)}` : ''].filter(Boolean).join(', ') + ' – rückgängig mit Strg+Z.');
   };
-  const schieber = (titel: string, wert: () => boolean, setzen: (b: boolean) => void, gesperrt = false) =>
-    <FeldEingabe feld={{ name: titel, titel, art: 'ja_nein' }} wert={wert()} gesperrt={gesperrt} onWert={(w) => setzen(w === true)} />;
   const eur = (n: number) => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
   return (
     <Dialog titel="Angebot einlesen" breit onAbbrechen={p.onZu}
@@ -91,7 +89,7 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
             <Auswahlliste titel="LV" wert={lv()} optionen={[{ wert: NEU, titel: 'Neues LV aus dem Angebot' }, ...lvs().map((l) => ({ wert: l.id, titel: lvName(l.id) }))]} onWert={(w) => setLv(w ? String(w) : NEU)} />
             <Show when={lv() === NEU} fallback={
               <Show when={v() && !('fehler' in v()!)}>{(() => { const y = v() as ReturnType<typeof vorschau>; return <>
-                {schieber(`Fehlende Positionen übernehmen (${y.fehlen}${y.titelFehlen ? ` + ${y.titelFehlen} Titel` : ''})`, mitPositionen, setMitPositionen, !y.fehlen && !y.titelFehlen)}
+                <Schalter titel={`Fehlende Positionen übernehmen (${y.fehlen}${y.titelFehlen ? ` + ${y.titelFehlen} Titel` : ''})`} wert={mitPositionen()} onWert={setMitPositionen} gesperrt={!y.fehlen && !y.titelFehlen} />
                 <p class="still-text klein-text">{y.passend} Positionen passen über die OZ.{y.fehlendOz.length ? ` Nicht im LV: ${y.fehlendOz.slice(0, 12).join(', ')}${y.fehlendOz.length > 12 ? ' …' : ''}` : ''}</p></>; })()}</Show>}>
               <label class="feld"><span>Bezeichnung</span><input value={name()} placeholder="z. B. Sanitär, WDVS" onInput={(e) => setName(e.currentTarget.value)} /></label>
               <FeldEingabe feld={modell('lv').felder.find((f) => f.name === 'gewerk')!} wert={gewerk()} onWert={setGewerk} />
@@ -101,7 +99,7 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
           <div class="kette-pfeil" aria-hidden="true">→</div>
           <section class="kette-glied" classList={{ aus: !mitAngebot() }}>
             <h4>Angebot</h4>
-            {schieber(mitAngebot() ? 'als Angebot mit Preisen' : 'aus – nur LV-Vorlage', mitAngebot, setMitAngebot)}
+            <Schalter titel={mitAngebot() ? 'als Angebot mit Preisen' : 'aus – nur LV-Vorlage'} wert={mitAngebot()} onWert={setMitAngebot} />
             <Show when={mitAngebot()}>
               <Auswahlliste titel="Firma" platzhalter="Firma suchen …" wert={bieter()} optionen={firmen()} onWert={(w) => setBieter(w ? String(w) : null)} />
               <p class="still-text klein-text">{vorhanden() ? 'Hat schon ein Angebot in diesem LV – die Preise werden ersetzt.' : 'Kommt als Bieter:in ins LV, eingegangen heute.'}</p>

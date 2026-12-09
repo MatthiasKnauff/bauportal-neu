@@ -19,7 +19,7 @@ import { MengenTabelle, mengenBefehle } from './aufmasseinlesen';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { base64, dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
 import { Dialog } from './baukasten/dialog';
-import { FeldEingabe } from './baukasten/feld';
+import { FeldEingabe, Schalter } from './baukasten/feld';
 import { DOKUMENTE, type Gelesen } from './dateilesen';
 import { dokumenteAblegen } from './dokumentablage';
 import { ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
@@ -113,8 +113,6 @@ function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
     // das Original zur Rechnung – über die Dokumentablage (Ordner nach der Rolle „Rechnungsprüfung“, Vorschaubild), eigener Schritt
     if (original() && x.datei) dokumenteAblegen([x.datei], { zu: { objekt: 'rechnung', id: e.rechnung, titel: 'Rechnung', art: art() === 'schluss' ? 'schlussrechnung' : 'rechnung' }, direkt: true });
   };
-  const schieber = (titel: string, wert: () => boolean, setzen: (b: boolean) => void, gesperrt = false) =>
-    <FeldEingabe feld={{ name: titel, titel, art: 'ja_nein' }} wert={wert()} gesperrt={gesperrt} onWert={(w) => setzen(w === true)} />;
   return (
     <Dialog titel="Rechnung einlesen" gross onAbbrechen={p.onZu} geaendert={() => !!q()}
       knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button>
@@ -130,7 +128,7 @@ function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
             <section class="kette-glied">
               <h4>Leistungsverzeichnis</h4>
               <Auswahlliste titel="Auftrag (LV)" wert={lv()} optionen={[{ wert: NEU, titel: 'Neues LV aus der Rechnung' }, ...lvs().map((l) => ({ wert: l.id, titel: lvName(l.id) }))]} onWert={(w) => { setLv(w ? String(w) : NEU); setAus(new Set<string>()); }} />
-              <Show when={lvNeu()} fallback={<>{schieber(`Fehlende Positionen übernehmen (${fehlen()})`, mitPositionen, setMitPositionen, !fehlen())}
+              <Show when={lvNeu()} fallback={<><Schalter titel={`Fehlende Positionen übernehmen (${fehlen()})`} wert={mitPositionen()} onWert={setMitPositionen} gesperrt={!fehlen()} />
                 <p class="still-text klein-text">{mengen().treffer.length} Positionen passen über die OZ.{mengen().fremd.length ? ` Nicht im LV: ${mengen().fremd.slice(0, 12).join(', ')}${mengen().fremd.length > 12 ? ' …' : ''}` : ''}</p></>}>
                 <label class="feld"><span>Bezeichnung</span><input value={name()} onInput={(e) => setName(e.currentTarget.value)} /></label>
                 <p class="still-text klein-text">Nr. {nr()} · Titel und Positionen aus der Rechnung</p>
@@ -140,8 +138,8 @@ function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
             <section class="kette-glied" classList={{ aus: ohneAuftrag() && !mitAngebot() }}>
               <h4>Angebot und Auftrag</h4>
               <Show when={ohneAuftrag()} fallback={<p class="still-text klein-text">Auftrag an {verweisname('kontakt', String(auftrag()!.werte.bieter ?? ''))} – geprüft wird mit dessen Preisen.</p>}>
-                {schieber(mitAngebot() ? 'Preise der Rechnung als Angebot' : 'aus – ohne Angebot', mitAngebot, setMitAngebot)}
-                <Show when={mitAngebot()}>{schieber('beauftragt (Auftrag mit diesen Preisen)', mitAuftrag, setMitAuftrag)}
+                <Schalter titel={mitAngebot() ? 'Preise der Rechnung als Angebot' : 'aus – ohne Angebot'} wert={mitAngebot()} onWert={setMitAngebot} />
+                <Show when={mitAngebot()}><Schalter titel={'beauftragt (Auftrag mit diesen Preisen)'} wert={mitAuftrag()} onWert={setMitAuftrag} />
                   <p class="still-text klein-text">{angebotDa() ? 'Die Firma hat schon ein Angebot in diesem LV – die Preise werden ersetzt.' : 'Die Firma kommt als Bieter:in ins LV.'}</p></Show>
                 <Show when={!mitAngebot() || !mitAuftrag()}><p class="still-text klein-text">Ohne Auftrag lässt sich die Rechnung erst prüfen, wenn das LV vergeben ist.</p></Show>
               </Show>
@@ -155,7 +153,7 @@ function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
               <FeldEingabe feld={{ name: 'nummer', titel: 'Rechnungsnummer', art: 'text' }} wert={nummer()} onWert={(w) => setNummer(String(w ?? ''))} />
               <FeldEingabe feld={{ name: 'datum', titel: 'Rechnungsdatum', art: 'datum' }} wert={datum()} onWert={(w) => setDatum(String(w ?? ''))} />
               <FeldEingabe feld={{ ...modell('rechnung').felder.find((f) => f.name === 'betrag')!, titel: 'Leistungsstand netto laut Firma (kumuliert) in €' }} wert={betrag()} onWert={(w) => setBetrag(w == null || w === '' ? null : Number(w))} />
-              <Show when={q()!.datei}>{schieber('Original zur Rechnung legen (Projektordner)', original, setOriginal)}</Show>
+              <Show when={q()!.datei}><Schalter titel={'Original zur Rechnung legen (Projektordner)'} wert={original()} onWert={setOriginal} /></Show>
             </section>
           </div>
           <Show when={doppelt()}><p class="feld-fehler">Die Rechnung {nummer()} ist schon eingelesen.</p></Show>

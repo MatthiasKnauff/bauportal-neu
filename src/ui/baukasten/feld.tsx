@@ -244,6 +244,9 @@ export function FeldEingabe(p: {
 
 /** Stellschraube „neuAnlegen“ für die Auswahlliste: „＋ … anlegen“ unter den Treffern, wenn man darf – öffnet das Fenster zum Anlegen,
  *  vorbelegt mit dem Getippten, mit der Prüfung auf Vorhandenes (07.12.2026); angelegt oder genommen wird der Eintrag gewählt. */
+/** Ein freier Schalter (Ja/Nein) ohne Feld im Modell – z. B. die Optionen in den Einlese-Fenstern */
+export const Schalter = (p: { titel: string; wert: boolean; onWert: (an: boolean) => void; gesperrt?: boolean }): JSX.Element =>
+  <FeldEingabe feld={{ name: p.titel, titel: p.titel, art: 'ja_nein' }} wert={p.wert} gesperrt={p.gesperrt} onWert={(w) => p.onWert(w === true)} />;
 export function verweisNeu(f: Feld, onId: (id: string) => void): { titel: string; tun: (text: string) => void } | undefined {
   return f.neuAnlegen && darf(f.ziel!, 'schreiben') ? { titel: `als ${modell(f.ziel!).titel} anlegen …`,
     tun: (text) => setNeuAuftrag({ objekt: f.ziel!, start: { ...f.neuAnlegen, [modell(f.ziel!).anzeigeFeld]: text }, onId }) } : undefined;
