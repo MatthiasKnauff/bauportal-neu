@@ -76,9 +76,12 @@ await e.getByRole('button', { name: 'Abbrechen' }).click();
 await a.locator('.nv-lv .ps-rollen').first().evaluate((e) => { e.scrollLeft = 0; }); await a.screenshot({ path: '/tmp/pruef/bversand2.png' });
 const breit = await a.locator('.nv-lv .ps-rollen').first().evaluate((e) => e.scrollWidth - e.clientWidth); ok(breit <= 1, `Nachverfolgen ohne waagerechtes Rollen (${breit} px)`);
 // Nachverfolgen (Fehler 09.12.2026): die LVs stehen direkt unter den Zahlen – die Zahlenzeile nahm die ganze Höhe und schob sie nach unten
-{ const z = await a.locator('.nachverfolgen .vr-zahlen').boundingBox(), l = await a.locator('.nachverfolgen .nv-lv').first().boundingBox();
+{ const z = await a.locator('.nachverfolgen .vr-zahlen').boundingBox(), l = await a.locator('.nachverfolgen .nv-projekt').first().boundingBox();
   ok(!!z && !!l && l.y - (z.y + z.height) < 40 && z.height < 60, `LVs direkt unter den Zahlen (Zahlen ${Math.round(z.height)} px hoch, Abstand ${Math.round(l.y - z.y - z.height)} px)`); }
-{ const kopf = await a.locator('.nv-lv').first().locator('thead').innerText(); ok(/Projekt · LV/.test(kopf), 'Spalte „Projekt · LV“: ' + kopf.replace(/\s+/g, ' ').slice(0, 120)); }
+// nach Projekten (Mock): je Projekt ein Abschnitt, darin die LVs – Projekt und LV nicht mehr in jeder Zeile
+{ const kopf = await a.locator('.nv-lv').first().locator('thead').innerText(); ok(!/Projekt · LV/.test(kopf) && await a.locator('.nv-projekt .nv-projekt-kopf').count() >= 1, 'je Projekt ein Abschnitt, ohne Spalte „Projekt · LV“: ' + kopf.replace(/\s+/g, ' ').slice(0, 120));
+  await a.locator('.nv-projekt-kopf').first().click(); await a.waitForTimeout(200); ok(await a.locator('.nv-projekt').first().locator('.nv-lv').count() === 0, 'Projekt zugeklappt');
+  await a.locator('.nv-projekt-kopf').first().click(); await a.waitForTimeout(200); }
 await a.locator('.nv-kopf').getByRole('button', { name: /Projekt:/ }).click(); await a.waitForTimeout(200);
 const po = a.getByRole('option'); ok(await po.count() >= 2, 'Projektwahl: alle und die Projekte mit verschickten LVs (' + await po.count() + ')');
 await po.nth(1).click(); await a.waitForTimeout(300);

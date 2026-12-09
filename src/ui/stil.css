@@ -1512,6 +1512,10 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 /* Nachverfolgen über alle Projekte */
 .nv-kopf { display: flex; flex-wrap: wrap; gap: calc(8 * var(--px)) calc(12 * var(--px)); align-items: center; margin-bottom: calc(8 * var(--px)); }
 .nv-kopf .nv-such { min-width: calc(200 * var(--px)); flex: 0 1 calc(260 * var(--px)); }
+.nv-projekt { border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); margin: calc(10 * var(--px)) 0; background: var(--flaeche); overflow: hidden; }
+.nv-projekt-kopf { display: block; width: 100%; text-align: left; font: inherit; font-size: calc(14 * var(--px)); color: inherit; border: 0; background: var(--flaeche-tief, #eef1f7); padding: calc(9 * var(--px)) calc(12 * var(--px)); cursor: pointer; }
+.nv-projekt-kopf .still-text { font-size: calc(12 * var(--px)); font-weight: 400; }
+.nv-projekt .nv-lv { border: 0; border-top: 1px solid var(--rand); border-radius: 0; margin: 0; }
 .nv-lv { border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); margin: calc(8 * var(--px)) 0; background: var(--flaeche); }
 .nv-lv-zeile { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(14 * var(--px)); align-items: baseline; padding: calc(6 * var(--px)) calc(10 * var(--px)); font-size: calc(13 * var(--px)); }
 .nv-lv-zeile .nv-lv-name { flex: 1 1 calc(280 * var(--px)); min-width: 0; }
