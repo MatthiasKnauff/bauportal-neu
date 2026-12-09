@@ -221,7 +221,9 @@ export function postfachRouten(app_: FastifyInstance, e: { db: Db; register: Mod
 
   // Mit Microsoft anmelden: der Browser geht zu Microsoft und kommt mit einem Code zurück; gespeichert wird nur die Anmeldung
   const offen = new Map<string, { pf: PostfachId; wer: string; zurueck: string; bis: number }>();
-  const adresseZurueck = (req: FastifyRequest) => `${process.env.BAUPORTAL_URL?.replace(/\/$/, '') || `${String(req.headers['x-forwarded-proto'] ?? req.protocol)}://${String(req.headers['x-forwarded-host'] ?? req.headers.host)}`}/api/postfach/m365/zurueck`;
+  // Zurück dorthin, wo die Anmeldung begann (Fehler 09.12.2026): nicht BAUPORTAL_URL – die gilt für Links in Mails; zeigte sie auf eine andere
+  // Domain (noch das alte Bauportal), schickte Microsoft nach der Anmeldung dorthin. Dieselbe Adresse nennt der Hinweis (location.origin).
+  const adresseZurueck = (req: FastifyRequest) => `${String(req.headers['x-forwarded-proto'] ?? req.protocol)}://${String(req.headers['x-forwarded-host'] ?? req.headers.host)}/api/postfach/m365/zurueck`;
   app_.post('/api/postfach/m365/start', { preHandler: e.nurAngemeldet }, async (req) => {
     const pf = pfAus(req.body); await darfEinrichten(db, req, pf, true);
     const { buero } = await laden(db, e.register, pf), a = await app(db, buero), state = randomBytes(24).toString('hex'), zurueck = adresseZurueck(req);
