@@ -4100,3 +4100,41 @@ test('LV: gleiche OZ auch mit anderen Nullen erkennen (09.12.2026)', async () =>
   const z = lvZeilen([{ id: 'a', werte: { oz: '01', art: 'titel' } }, { id: 'b', werte: { oz: '1', art: 'titel' } }, { id: 'c', werte: { oz: '01.0010' } }, { id: 'd', werte: { oz: '02.0010' } }]);
   assert.deepEqual(doppelteOz(z).map((x) => x.id).sort(), ['a', 'b']);
 });
+
+test('Umzug aus der alten Datenbank: Pläne (Einstellungen, Planordner, Gewerke von Hand, Planversandliste)', async () => {
+  const { altBereichVon } = await import('../src/server/altdb');
+  await import('../src/server/altplaene');
+  const { PLAN_EINSTELLUNG_ID } = await import('../src/module/dateien/beipackzettel');
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db);
+    const pid = randomUUID();
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: pid, werte: { name: 'Haus A' } });
+    await alsBenutzer(db, SYSTEM, (c) => c.query("update o_projekt set kennung = 'alt:projekt:7' where id = $1", [pid]));
+    await tun(db, admin, { objekt: 'benutzer', art: 'anlegen', objektId: randomUUID(), werte: { name: 'Matthias Knauff', anmeldename: 'mk', rolle: rolleId('admin') } });
+    const alt: Record<string, unknown[]> = {
+      tabellen: ['bp_store', 'planversand', 'users'].map((t) => ({ t })),
+      users: [],
+      store: [{ key: 'plaene', data: JSON.stringify({ phasen: { 5: 'Ausführung' }, stellen: ['phase', 'lfd'], max_mb: 30 }) },
+        { key: 'plaene:7', data: JSON.stringify({ aus: ['Fotos'], zuordnung: { '|ELT|5.1': 'Elektro' } }) },
+        { key: 'plaene:stand:7', data: '{}' }, { key: 'plaene:99', data: '{}' }],
+      planversand: [{ id: 3, project_id: 7, datum: '2026-11-30T10:00:00', absender: 'Matthias Knauff', art: 'direkt',
+        empfaenger: JSON.stringify([{ name: 'Elektro Muster', email: 'e@m.de' }]), plaene: JSON.stringify([{ nr: '5.1', index: 'b', titel: 'Grundriss EG', name: '5.1b Grundriss EG.pdf', kennung: 'ELT', cad: [] }]), betreff: 'Pläne Haus A' }],
+    };
+    const lesen = async (sql: string, werte?: unknown[]) => (sql.includes('information_schema') ? alt.tabellen : sql.includes('from users') ? alt.users
+      : sql.includes('from bp_store') ? (alt.store as { key: string }[]).filter((x) => new RegExp('^' + String(werte![0]).replace('%', '.*') + '$').test(x.key)) : sql.includes('from planversand') ? alt.planversand : []) as never;
+    const plan = await alsBenutzer(db, admin, (c) => altBereichVon('plaene')!.planen(lesen, c, register, db));
+    await vorgangAusfuehren(db, register, admin, plan.liste);
+    const s = (await schnappschuss(db, register, admin)).objekte;
+    const e = s.plan_einstellung!.find((x) => x.id === PLAN_EINSTELLUNG_ID)!.werte;
+    assert.deepEqual([e.phasen, e.stellen, e.max_mb], ['5 = Ausführung', 'phase, lfd', 30]);
+    assert.deepEqual(s.plan_projekt!.map((x) => [x.werte.projekt, x.werte.aus, x.werte.aus_eigen]), [[pid, 'Fotos', true]]);
+    assert.deepEqual(s.plan_gewerk!.map((x) => [x.werte.plan, x.werte.gewerk]), [['|ELT|5.1', 'Elektro']]);
+    const v = s.planversand![0]!.werte;
+    assert.deepEqual([v.datum, v.empfaenger, v.plaene, v.dateien, v.betreff], ['2026-11-30', 'Elektro Muster <e@m.de>', '– ELT 5.1 Index b Grundriss EG – [5.1b Grundriss EG.pdf]', '5.1b Grundriss EG.pdf', 'Pläne Haus A']);
+    assert.ok(v.von, 'Absender über den Namen gefunden');
+    assert.match(plan.hinweise.join(' '), /1 Einträge/);
+    const nochmal = await alsBenutzer(db, admin, (c) => altBereichVon('plaene')!.planen(lesen, c, register, db));
+    assert.equal(nochmal.liste.length, 0, 'noch einmal: nichts doppelt');
+  } finally { await weg(); }
+});

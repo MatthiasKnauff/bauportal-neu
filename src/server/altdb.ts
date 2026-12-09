@@ -55,6 +55,8 @@ export interface AltBereich { id: string; titel: string; tabellen: string[]; pla
 const BEREICHE: AltBereich[] = [];
 /** Ein Bereich meldet sich an (altava.ts usw.). */
 export const altBereich = (b: AltBereich) => { BEREICHE.push(b); };
+/** Ein Bereich nach seiner Kennung (für die Route und die Tests). */
+export const altBereichVon = (id: string) => BEREICHE.find((x) => x.id === id);
 
 export function altdbRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   const { db } = e;
@@ -85,7 +87,7 @@ export function altdbRouten(app: FastifyInstance, e: { db: Db; register: Modulre
   });
   app.post('/api/altdb/bereich/:id', { preHandler: e.nurAngemeldet }, async (req): Promise<Vorschau> => {
     nurAdmin(req);
-    const b = BEREICHE.find((x) => x.id === (req.params as { id: string }).id);
+    const b = altBereichVon((req.params as { id: string }).id);
     if (!b) throw new Ablehnung('Diesen Bereich gibt es nicht');
     const plan = await mitAltDb(await altDbZugang(db), (lesen) => alsBenutzer(db, req.benutzer!, (c) => b.planen(lesen, c, e.register, db)));
     return merken(req.benutzer!.id, plan, plan.danach);

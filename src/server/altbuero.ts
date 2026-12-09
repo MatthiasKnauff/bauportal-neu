@@ -24,7 +24,7 @@ const HERKUNFT = 'uebernahme';
 const ids = (w: unknown): string[] => { const l = jsonAus<unknown[]>(w, []); return Array.isArray(l) ? l.map((x) => String(typeof x === 'object' && x ? (x as Alt).id : x)) : []; };
 
 /** Alte Benutzer-Nr. → Benutzer im neuen Bauportal (über Anmeldename oder Name, wie die Übernahme der Benutzer sie anlegt). */
-async function benutzerVon(lesen: AltLesen, c: PoolClient, da: Set<string>) {
+export async function benutzerVon(lesen: AltLesen, c: PoolClient, da: Set<string>) {
   const alt = da.has('users') ? await lesen<{ id: number; name: string }>('select id, name from users') : [];
   const neu = (await c.query('select id, name, anmeldename from o_benutzer where not geloescht')).rows as { id: string; name: string; anmeldename: string }[];
   const finde = (n: string) => { const k = n.trim().toLowerCase(); return k ? neu.find((b) => b.anmeldename.toLowerCase() === k || b.name.toLowerCase() === k)?.id : undefined; };
@@ -80,9 +80,9 @@ const SIGNATUR_FELDER = ['funktion', 'telefon', 'mailsignatur', 'mailsignatur_ht
 const STEMPEL_NAMEN: Record<string, string> = { buero: 'Bürostempel', pruef: 'Prüfstempel', zahlbetrag: 'Zahlbetrag siehe Anlage' };
 const PNG_KOPF = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const istPng = (b: Buffer) => b.length > 24 && b.subarray(0, 8).equals(PNG_KOPF);
-const leer = (v: unknown) => v == null || String(v).trim() === '';
-const kopf = () => ({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: HERKUNFT });
-const zahl0 = () => ({ neu: 0, geaendert: 0, entfernt: 0, unveraendert: 0, behalten: 0 });
+export const leer = (v: unknown) => v == null || String(v).trim() === '';
+export const kopf = () => ({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: HERKUNFT });
+export const zahl0 = () => ({ neu: 0, geaendert: 0, entfernt: 0, unveraendert: 0, behalten: 0 });
 
 altBereich({ id: 'buero', titel: 'Büro: Anschrift, Logo, Briefbogen, Stempel, Signaturen, Unterschriften', tabellen: ['settings', 'buero_logo', 'bp_store'], planen: async (lesen, c, _register, db) => {
   const da = await altTabellen(lesen), wer = await benutzerVon(lesen, c, da);

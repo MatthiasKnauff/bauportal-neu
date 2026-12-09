@@ -75,6 +75,7 @@ import { altdatenRouten } from './altdaten';
 import { altdbRouten } from './altdb';
 import './altava';
 import './altbuero';
+import './altplaene';
 import { handbuchRouten } from './handbuch';
 import { versandRouten } from './versand';
 import { abmeldenRouten } from './abmelden';

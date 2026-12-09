@@ -84,6 +84,7 @@ export const planGewerk: ObjektModell = {
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'plan', titel: 'Plan', art: 'text', pflicht: true, inListe: true, breite: 220 },
     { name: 'gewerk', titel: 'Gewerk', art: 'text', inListe: true, breite: 180 },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },   // Umzug aus dem bisherigen Bauportal (altplaene.ts)
   ],
 };
 /** Planfreigabe (08.12.2026 – neu): je Plan und Index der Prüfvermerk des Büros – freigegeben, mit Anmerkungen oder zurückgewiesen,
@@ -111,6 +112,7 @@ export const planProjekt: ObjektModell = {
     { name: 'aus_eigen', titel: 'Ordner selbst gewählt', art: 'ja_nein' },   // nein: ab Werk (Fotos, Bautagebuch, Papierkorb)
     { name: 'aus', titel: 'Ordner ohne Pläne (je Zeile ein Pfad)', art: 'langtext' },
     { name: 'plaene', titel: 'Pläne (neuester PDF-Stand je Plan)', art: 'langtext', grenze: 2_000_000 },   // führt das Programm (je Plan eine Zeile) – bei vielen Hundert Plänen weit über 20000 Zeichen
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },   // Umzug aus dem bisherigen Bauportal (altplaene.ts)
   ],
 };
 /** Ein Planversand (wie bisher die Planversandliste): wer wann welche Pläne mit welchem Index an wen geschickt hat. */
@@ -125,6 +127,7 @@ export const planversand: ObjektModell = {
     { name: 'plaene', titel: 'Pläne', art: 'langtext', inListe: true, breite: 360 },   // je Zeile ein Plan (planzeile)
     { name: 'dateien', titel: 'Dateien', art: 'langtext', verborgen: true },   // je Zeile der Dateiname des PDFs – für „versendet“ in der Planliste
     { name: 'von', titel: 'Von', art: 'verweis', ziel: 'benutzer', inListe: true, breite: 150 },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },   // Umzug aus dem bisherigen Bauportal (altplaene.ts)
   ],
 };
 
