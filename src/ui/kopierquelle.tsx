@@ -4,7 +4,9 @@
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { lvZeilen } from '../module/ava/lvbaum';
-import { ablageAus, ablageAusKatalog, type Ablage } from '../module/ava/kopierquelle';
+import { ablageAus, ablageAusKatalog, angebotsPreis, type Ablage } from '../module/ava/kopierquelle';
+import { angeboteVon, name as bieterName, preiseVon } from './avadaten';
+import { zaehltZurSumme } from '../kern/lvarten';
 import { istText } from '../kern/lvarten';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Ebenen, astKlappen, Klappe, Ordner } from './baukasten/baum';
@@ -46,12 +48,15 @@ const [orca, setOrca] = createSignal<{ datei: string; p: OrcaProjekt } | null>(n
 const [orcaGewerk, setOrcaGewerk] = createSignal<string | null>(null);
 const [orcaBieter, setOrcaBieter] = createSignal<Record<string, string>>({});   // je Gewerk: Nr. der Bieter:in, „mittel“ oder „aus“
 const [orcaLiest, setOrcaLiest] = createSignal(false);
-const orcaOeffnen = () => dateiWaehlen('.ava', async (d) => {
+const orcaLesen = async (d: File) => {
   setOrcaLiest(true);
   try { const p = await ruf<OrcaProjekt>('/api/ava/orca', d); setOrca({ datei: d.name, p }); setOrcaGewerk(p.gewerke.find((g) => g.zeilen.length)?.id ?? null); setOrcaBieter({}); }
   catch (err) { fehlerMelden(err); }
   finally { setOrcaLiest(false); }
-});
+};
+const orcaOeffnen = () => dateiWaehlen('.ava', orcaLesen);
+/** Die gelesene ORCA-Datei wieder aus den Quellen nehmen (Wunsch 09.12.2026) – gespeichert war sie nie. */
+const orcaEntfernen = () => { setOrca(null); setOrcaGewerk(null); setOrcaBieter({}); };
 
 // Frage nach dem Übernehmen aus dem Korb – außerhalb der Kopierquelle gemerkt: das Einfügen zeichnet die rechte Seite neu
 const [korbFrage, setKorbFrage] = createSignal<string[] | null>(null);
@@ -105,7 +110,26 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const orcaZeilen = createMemo(() => { const x = gewerk(), w = bieterWahl(); return x ? x.zeilen.map((z) => ({ id: z.id, werte: { oz: z.oz, oz_orca: z.ozOrca, art: z.art, kurztext: z.kurztext,
     langtext: z.langtext, menge: z.menge, einheit: z.einheit, ep: orcaPreis(z, w) } })) : []; });
   // ---- Quelle LV ----
-  const positionen = createMemo(() => { if (quelle() === ORCA) return orcaZeilen(); const l = lvId(); return l ? lebende('lv_position').filter((q) => q.werte.lv === l && !q.werte.nachtrag) : []; });
+  // Welcher Preis mitkommt (Wunsch 09.12.2026, wie bei ORCA): der Auftrag, ein bestimmtes Angebot, das Mittel der Angebote, der alte
+  // Schätzpreis des LV oder keiner – echte Angebotspreise sind die bessere Schätzung. Vorgabe: Auftrag, sonst Mittel bzw. das eine Angebot.
+  const [lvPreis, setLvPreis] = createSignal<Record<string, string>>({});
+  const quellAngebote = createMemo(() => { const l = lvId(); return l && !!sicht.projekt?.[quelle()] ? angeboteVon(l).filter((x) => x.werte.ausgeschlossen !== true) : []; });
+  const quellPreise = createMemo(() => { const m = new Map<string, Record<string, number>>();
+    for (const x of preiseVon(quellAngebote()).values()) { const e = Number(x.werte.ep ?? 0); if (e > 0) { const k = String(x.werte.position); (m.get(k) ?? m.set(k, {}).get(k)!)[String(x.werte.angebot)] = e; } }
+    return m; });
+  const lvPreisWahl = (): string => { const A = quellAngebote(), w = lvPreis()[lvId() ?? ''];
+    if (w === 'schaetz' || w === 'aus' || (w === 'mittel' && A.length > 1) || A.some((x) => x.id === w)) return w!;
+    return !preise() ? 'aus' : A.find((x) => x.werte.beauftragt === true)?.id ?? (A.length > 1 ? 'mittel' : A[0]?.id ?? 'schaetz'); };
+  const quellEp = (q: Zeile): number | null => { const w = lvPreisWahl(); return w === 'schaetz' ? (q.werte.ep == null || q.werte.ep === '' ? null : Number(q.werte.ep)) : angebotsPreis(quellPreise().get(q.id) ?? {}, w); };
+  const angebotSumme = (id: string) => (lvId() ? lebende('lv_position').filter((q) => q.werte.lv === lvId() && !q.werte.nachtrag && zaehltZurSumme(q.werte)) : [])
+    .reduce((s, q) => s + Math.round(Number(q.werte.menge ?? 0) * (quellPreise().get(q.id)?.[id] ?? 0) * 100) / 100, 0);
+  const lvPreise = () => <Auswahlliste titel="Welcher Preis als Schätzpreis mitkommt: der Auftrag, ein Angebot, das Mittel der Angebote oder die alte Schätzung dieses LV" vorsatz="Preise:"
+    optionen={[...quellAngebote().map((x) => ({ wert: x.id, titel: `${x.werte.beauftragt === true ? 'Auftrag: ' : ''}${bieterName(x.werte.bieter)} · ${geld(angebotSumme(x.id))}` })),
+      ...(quellAngebote().length > 1 ? [{ wert: 'mittel', titel: 'Mittel der Angebote' }] : []), { wert: 'schaetz', titel: 'Schätzpreise dieses LV' }, { wert: 'aus', titel: 'ohne Preise' }]}
+    wert={lvPreisWahl()} onWert={(w) => { setLvPreis({ ...lvPreis(), [lvId() ?? '']: w ?? 'schaetz' }); setPreise(w !== 'aus'); merken({ preise: w !== 'aus' }); }} />;
+  const positionen = createMemo(() => { if (quelle() === ORCA) return orcaZeilen(); const l = lvId();
+    // der EP jeder Zeile ist schon der gewählte Preis – so zeigt ihn die Liste und so kommt er ins LV
+    return l ? lebende('lv_position').filter((q) => q.werte.lv === l && !q.werte.nachtrag).map((q) => (istText(q.werte.art) ? q : { ...q, werte: { ...q.werte, ep: quellEp(q) } })) : []; });
   const nachId = createMemo(() => new Map(positionen().map((q) => [q.id, q])));
   const zeilen = createMemo(() => lvZeilen(positionen()));
   const sichtbar = createMemo(() => { const versteckt = new Set<string>(); return zeilen().filter((z) => { if (z.eltern && (versteckt.has(z.eltern) || zu().has(z.eltern))) { versteckt.add(z.id); return false; } return true; }); });
@@ -151,7 +175,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const optionen = () => (
         <div class="kq-optionen">
           <Show when={!katalog()}><label><input type="checkbox" checked={mengen()} onChange={(e) => { setMengen(e.currentTarget.checked); merken({ mengen: e.currentTarget.checked }); }} /> Mengen</label></Show>
-          <Show when={katalog() || quelle() !== ORCA} fallback={orcaPreise()}><Show when={katalog()} fallback={<label title="Preise der Quelle als Schätzpreis"><input type="checkbox" checked={preise()} onChange={(e) => { setPreise(e.currentTarget.checked); merken({ preise: e.currentTarget.checked }); }} /> Preise als Schätzung</label>}>
+          <Show when={katalog() || quelle() !== ORCA} fallback={orcaPreise()}><Show when={katalog()} fallback={lvPreise()}>
             <Auswahlliste titel="Welcher Preis als Schätzpreis ins LV geht – auf heute und die Region umgerechnet; ohne Spanne oder eigene Preise gilt der mittlere" vorsatz="Preise:" aussehen={baum() ? 'kapsel' : 'feld'}
               optionen={(Object.keys(PREISART) as Preisart[]).map((k) => ({ wert: k, titel: PREISART[k] }))} wert={preisart()} onWert={(w) => { setPreisart(w as Preisart); merken({ preisart: w as Preisart }); }} />
           </Show></Show>
@@ -161,14 +185,18 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
         </div>
   );
   return (
-    <div class="kopierquelle lv-quelle" ref={wurzel}>
+    <div class="kopierquelle lv-quelle" ref={wurzel}
+      // eine ORCA-Projektdatei (.ava) per Drag & Drop hineinziehen: wird gelesen und ist gleich die Quelle
+      onDragOver={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }}
+      onDrop={(e) => { const d = [...(e.dataTransfer?.files ?? [])].find((x) => /\.ava$/i.test(x.name)); if (!d) return; e.preventDefault(); e.stopPropagation(); setQuelle(ORCA); setGewaehlt(new Set<string>()); merken({ quelle: ORCA }); void orcaLesen(d); }}>
       <div class="kq-kopf">
         <Show when={!baum()}>{quelleWahl()}</Show>
         <Show when={quelle() === ORCA}>
           <Show when={orca()} fallback={<button type="button" class="knopf klein" disabled={orcaLiest()} onClick={orcaOeffnen}>{orcaLiest() ? 'Wird gelesen …' : 'Projektdatei wählen …'}</button>}>
             <div class="kq-reihe"><Auswahlliste titel="Gewerk der ORCA-Datei" vorsatz="LV:" optionen={orca()!.p.gewerke.map((x) => ({ wert: x.id, titel: [x.oz, x.name].filter(Boolean).join(' · ') }))} wert={orcaGewerk()}
               onWert={(w) => { setOrcaGewerk(w); setGewaehlt(new Set<string>()); }} />
-            <button type="button" class="knopf klein still" title="Andere ORCA-Projektdatei (.ava) lesen" disabled={orcaLiest()} onClick={orcaOeffnen}>{orcaLiest() ? 'Wird gelesen …' : 'Andere Datei …'}</button></div>
+            <button type="button" class="knopf klein still" title="Andere ORCA-Projektdatei (.ava) lesen – oder die Datei per Drag & Drop hierher ziehen" disabled={orcaLiest()} onClick={orcaOeffnen}>{orcaLiest() ? 'Wird gelesen …' : 'Andere Datei …'}</button>
+            <button type="button" class="knopf klein still" title="Die ORCA-Datei wieder aus den Quellen nehmen" disabled={orcaLiest()} onClick={() => { orcaEntfernen(); setGewaehlt(new Set<string>()); }}>Entfernen</button></div>
           </Show>
         </Show>
         <Show when={!katalog() && quelle() !== ORCA}>
@@ -183,7 +211,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
       <Show when={!katalog() && zeilen().some((z) => z.titel)}><div class="kq-alle"><Ebenen knoten={klappknoten()} zu={zu()} onZu={setZu} was="Gliederungspunkte" /></div></Show>
       <div class="kq-liste" classList={{ 'mit-baum': baum() }} role="list" aria-label="Zeilen der Kopierquelle">
         <Show when={katalog()} fallback={
-          <Show when={sichtbar().length} fallback={<p class="still-text">{quelle() === ORCA ? (orca() ? 'Dieses Gewerk hat keine Zeilen.' : 'Die Projektdatei von ORCA AVA (.ava) wählen – gelesen wird sie nur, gespeichert wird nichts. Danach Titel und Positionen ins LV ziehen (Drag & Drop) oder anhaken und „← Übernehmen“; der Preis des gewählten Angebots wird der Schätzpreis.') : lvId() ? 'Dieses LV hat noch keine Zeilen.' : 'In diesem Projekt gibt es kein anderes LV.'}</p>}>
+          <Show when={sichtbar().length} fallback={<p class="still-text">{quelle() === ORCA ? (orca() ? 'Dieses Gewerk hat keine Zeilen.' : 'Die Projektdatei von ORCA AVA (.ava) wählen oder per Drag & Drop hierher ziehen – gelesen wird sie nur, gespeichert wird nichts. Danach Titel und Positionen ins LV ziehen (Drag & Drop) oder anhaken und „← Übernehmen“; der Preis des gewählten Angebots wird der Schätzpreis.') : lvId() ? 'Dieses LV hat noch keine Zeilen.' : 'In diesem Projekt gibt es kein anderes LV.'}</p>}>
             <div class="kq-spalten" aria-hidden="true"><i class="klappe-platz" /><span class="kq-oz">OZ</span><span class="kq-text">Kurztext</span><span class="kq-menge">Menge</span><span class="kq-ep">EP</span></div>
             <For each={sichtbar()}>{(z) => {
               const q = () => nachId().get(z.id)?.werte ?? {};

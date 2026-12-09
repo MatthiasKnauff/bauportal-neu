@@ -20,6 +20,16 @@ ok(/dieses Projekt/.test(await kq.locator('.auswahlliste-knopf').first().innerTe
 await kq.locator('.auswahlliste-knopf').nth(1).click(); await a.getByRole('option', { name: /Malerarbeiten/ }).first().click(); await a.waitForTimeout(300);
 const n = await kq.locator('.kq-zeile').count();
 ok(n > 1, `Zeilen des anderen LV: ${n}`);
+// Preise wie bei ORCA (09.12.2026): das Quell-LV ist vergeben – vorgewählt der Auftrag, die Liste zeigt seine EP (7,50 statt der Schätzung 8,00);
+// wählbar auch ein anderes Angebot, das Mittel, die Schätzpreise des LV oder ohne Preise
+{ const wahl = kq.locator('.auswahlliste-knopf', { hasText: 'Preise:' }); ok(/Auftrag: Maler Kunz/.test(await wahl.innerText()), 'Preise: der Auftrag ist vorgewählt – ' + (await wahl.innerText()).replace(/\s+/g, ' '));
+  const ep = async () => (await kq.locator('.kq-zeile', { hasText: 'Wände streichen' }).first().locator('.kq-ep').innerText()).trim();
+  ok(/7,50/.test(await ep()), 'die Liste zeigt den Auftragspreis: ' + await ep());
+  await wahl.click(); const opt = await a.getByRole('option').allInnerTexts();
+  ok(opt.some((t) => /Mittel der Angebote/.test(t)) && opt.some((t) => /Schätzpreise dieses LV/.test(t)) && opt.some((t) => /ohne Preise/.test(t)) && opt.filter((t) => /·/.test(t)).length >= 3, 'zur Wahl: die Angebote mit Summe, Mittel, Schätzpreise, ohne – ' + opt.length);
+  await a.getByRole('option', { name: 'Schätzpreise dieses LV' }).click(); await a.waitForTimeout(300);
+  ok(/8,00/.test(await ep()), 'Schätzpreise dieses LV: ' + await ep());
+  await kq.locator('.auswahlliste-knopf', { hasText: 'Preise:' }).click(); await a.getByRole('option', { name: /^Auftrag: Maler Kunz/ }).click(); await a.waitForTimeout(300); }
 await kq.locator('.kq-zeile:not(.titel)').nth(2).locator('input').check();
 const gew = Number((/(\d+) Position/.exec(await kq.locator('.kq-hinweis').innerText()) ?? [])[1]);
 ok(gew === 1, `eine Position gewählt: ${gew}`);

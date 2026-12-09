@@ -3,6 +3,7 @@
 // Im LV erscheint das als Quelle im Reiter „Kataloge“ (ui/kopierquelle.tsx); ein Preis eines Angebots wird beim Übernehmen der Schätzpreis.
 // Gelesen wird die Datei auf dem Server (server/orca.ts) – hier nur das Umsetzen der Tabellen, ohne Datei (prüfbar).
 
+import { angebotsPreis } from './kopierquelle';
 /** Zeile der ORCA-Tabelle „LV“ (der Baum: Art 0 Wurzel, 1 Gewerk, 2… Titel, P Position, T Text). */
 export interface OrcaLvZeile { id: number; idParent: number; Nr: number; Level: number; OZ: string | null; Art: string | null; Bez: string | null; LTextID: number | null; Menge: number | null; Eh: string | null; PosArt1: number | null; PosArt2: number | null }
 /** Zeile der ORCA-Tabelle „EPreise“: je Position bzw. Gewerk und Bieter (Nr > 0) der Preis; am Gewerk Name (Bem), Datum, Summe, Flags (8 = günstigstes). */
@@ -58,8 +59,4 @@ export function orcaUmsetzen(lv: OrcaLvZeile[], preise: OrcaPreis[], texte: Map<
 }
 
 /** Preis einer Zeile nach der Wahl: eine Bieter-Nr., „mittel“ (Mittel der Angebote mit Preis) oder „aus“ (ohne Preis). */
-export function orcaPreis(z: OrcaZeile, wahl: number | 'mittel' | 'aus'): number | null {
-  if (wahl === 'aus') return null;
-  if (wahl === 'mittel') { const l = Object.values(z.preise).filter((x) => x > 0); return l.length ? Math.round((l.reduce((s, x) => s + x, 0) / l.length) * 100) / 100 : null; }
-  const x = z.preise[wahl]; return x ? x : null;   // 0: ohne Preis angeboten (in anderer Position enthalten) – kein Schätzpreis
-}
+export const orcaPreis = (z: OrcaZeile, wahl: number | 'mittel' | 'aus'): number | null => angebotsPreis(z.preise, wahl);

@@ -8,6 +8,13 @@ export type Ablage = { titel: boolean; oz: string; werte: Werte }[];
 export const KOPIERT = ['art', 'kurztext', 'langtext', 'menge', 'einheit', 'ep', 'kostengruppe', 'katalog'] as const;
 
 /** Die gewählten Zeilen eines LV mit allem unter ihren Titeln, in LV-Reihenfolge. ohne Mengen/Preise: leer (die Quelle bleibt eine Vorlage). */
+/** Preis einer Zeile aus ihren Angeboten nach der Wahl (ORCA-Datei und LV eines Projekts gleich): ein bestimmtes Angebot (Kennung bzw. Nr.),
+ *  „mittel“ (Mittel der Angebote mit Preis) oder „aus“. 0 heißt „ohne Preis angeboten“ (in anderer Position enthalten) – kein Schätzpreis. */
+export function angebotsPreis(preise: Record<string, number>, wahl: string | number): number | null {
+  if (wahl === 'aus') return null;
+  if (wahl === 'mittel') { const l = Object.values(preise).filter((x) => x > 0); return l.length ? Math.round((l.reduce((s, x) => s + x, 0) / l.length) * 100) / 100 : null; }
+  const x = preise[String(wahl)]; return x ? x : null;
+}
 export function ablageAus(zeilen: LvZeile[], werteVon: (id: string) => Werte | undefined, gewaehlt: string[], o: { mengen?: boolean; preise?: boolean } = {}): Ablage {
   const ids = new Set(gewaehlt);
   for (const z of zeilen) if (z.eltern && ids.has(z.eltern)) ids.add(z.id);
