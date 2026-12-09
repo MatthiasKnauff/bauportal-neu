@@ -3221,3 +3221,10 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 /* Spaltenfilter im LV-Baum: flache Zeile unter dem Kopf, bleibt beim Rollen stehen */
 .lvt-filterzeile { position: sticky; top: calc(20 * var(--px)); z-index: 2; height: calc(26 * var(--px)); background: var(--still-hell); }
 .lvt-filterzeile .lvt-zelle { height: calc(26 * var(--px)); line-height: 1; padding: 1px calc(2 * var(--px)); display: flex; align-items: center; }
+/* Karte am Handy: die Karte füllt den Bildschirm, darunter nur zwei zugeklappte Leisten (Ebenen mit Legende, Werte) */
+.gk.am-handy { display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-height: 0; height: auto; }
+.gk.am-handy .gk-karte { min-height: calc(100dvh - 250 * var(--px)); }
+.gk-handy { display: flex; flex-direction: column; gap: calc(4 * var(--px)); }
+.gk-handy > details { border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--flaeche); }
+.gk-handy > details > summary { padding: calc(9 * var(--px)) calc(12 * var(--px)); font-weight: 600; cursor: pointer; }
+.gk-handy > details > .gk-rechts { padding: 0 calc(12 * var(--px)) calc(10 * var(--px)); max-height: 60dvh; }

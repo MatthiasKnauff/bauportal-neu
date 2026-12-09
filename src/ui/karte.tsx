@@ -74,18 +74,30 @@ function Hoehen(q: { bild: (e: number, n: number) => [number, number] }): JSX.El
 }
 
 /** Werte zum gewählten Ort, PDF und die Ebenen mit Legende – rechts (am Handy unter der Karte) */
+const Werte = (): JSX.Element => (
+  <Show when={wahl() && ziel()} fallback={<div class="gk-werte"><h3>Werte</h3><p class="still-text">{fehler() ? '' : 'Noch kein Ort gewählt – oben suchen oder in die Karte klicken.'}</p></div>}>
+    <GrundstueckWerte wo={wahl()!.wo} onEbene={(id) => eb.schalten(id, true)} an={eb.an()} />
+  </Show>);
+const Ebenen = (): JSX.Element => (<>
+  <label class="gk-hoehen-schalter" title={mpp() > HOEHEN_BIS ? 'Erst näher heranzoomen' : 'Gebäude aus dem 3D-Gebäudemodell (LoD2) nach Höhe getönt – wie die Nachbarn im 3D des Gebäudemodells'}>
+    <input type="checkbox" checked={hoehenAn()} onChange={(e) => { setHoehenAn(e.currentTarget.checked); merken('karte.hoehen', e.currentTarget.checked); }} />
+    Gebäudehöhen (3D-Gebäudemodell){mpp() > HOEHEN_BIS ? ' – näher heran' : ''}</label>
+  <eb.Liste mpp={mpp()} />
+</>);
+/** Am Handy (Wunsch 09.12.2026): die Karte bekommt den Platz – darunter nur zwei zugeklappte Leisten: Ebenen mit Legende, Werte zum Ort. */
+function HandyLeisten(): JSX.Element {
+  return (<div class="gk-handy">
+    <details><summary>Ebenen und Legende</summary><div class="gk-rechts"><Ebenen /></div></details>
+    <details><summary>Werte zum Ort</summary><div class="gk-rechts"><Werte /></div></details>
+  </div>);
+}
 function WerteUndEbenen(): JSX.Element {
   return (<>
-    <Show when={wahl() && ziel()} fallback={<div class="gk-werte"><h3>Werte</h3><p class="still-text">{fehler() ? '' : 'Noch kein Ort gewählt – oben suchen oder in die Karte klicken.'}</p></div>}>
-      <GrundstueckWerte wo={wahl()!.wo} onEbene={(id) => eb.schalten(id, true)} an={eb.an()} />
-    </Show>
+    <Werte />
     <div class="gk-knoepfe"><button type="button" class="knopf klein" disabled={!ansicht()} onClick={() => karteAlsPdf({ ansicht: ansicht()!, reihe: eb.reihe(), an: eb.an(), deckkraft: eb.deckkraft,
       titel: `Karte ${wahl()?.titel ?? ''}`.trim(), wo: wahl()?.wo, punkt: ziel() ?? undefined })}>PDF / Drucken</button></div>
     <h3>Ebenen</h3>
-    <label class="gk-hoehen-schalter" title={mpp() > HOEHEN_BIS ? 'Erst näher heranzoomen' : 'Gebäude aus dem 3D-Gebäudemodell (LoD2) nach Höhe getönt – wie die Nachbarn im 3D des Gebäudemodells'}>
-      <input type="checkbox" checked={hoehenAn()} onChange={(e) => { setHoehenAn(e.currentTarget.checked); merken('karte.hoehen', e.currentTarget.checked); }} />
-      Gebäudehöhen (3D-Gebäudemodell){mpp() > HOEHEN_BIS ? ' – näher heran' : ''}</label>
-    <eb.Liste mpp={mpp()} />
+    <Ebenen />
   </>);
 }
 
@@ -144,7 +156,7 @@ function KartenApp(p: Mitte) {
         <span class="still-text klein-text">{marken().filter((m) => m.id).length} von {projekte().length} Baustellen auf der Karte</span>
       </div>
       <Show when={fehler()}><p class="feld-fehler">{fehler()}</p></Show>
-      <div class="gk" classList={{ 'ohne-rechts': !handy() }}>
+      <div class="gk" classList={{ 'ohne-rechts': !handy(), 'am-handy': handy() }}>
         <div class="gk-links">
           <Show when={mitte()} fallback={<div class="gk-karte gk-leer"><p class="still-text">{wahl() ? 'Der Ort wird gesucht …' : 'Oben eine Anschrift eingeben oder ein Projekt bzw. eine Adresse wählen.'}</p></div>}>
             <Karte mitte={mitte()!} marken={marken()} ziel={ziel() ?? undefined} stufe={Math.min(stufe(), STUFEN.length - 1)} an={eb.an()} reihe={eb.reihe()} deckkraft={eb.deckkraft} onMitte={setMitte} onStufe={stufeSetzen}
@@ -154,7 +166,7 @@ function KartenApp(p: Mitte) {
           {eb.quelle(ansicht()?.mpp ?? STUFEN[stufe()]!)}
           <Show when={hoehenAn() && mpp() <= HOEHEN_BIS}><p class="still-text klein-text">Gebäudehöhen: Geobasis NRW, 3D-Gebäudemodell LoD2 – Datenlizenz Deutschland Zero 2.0</p></Show>
         </div>
-        <Show when={handy()}><div class="gk-rechts"><WerteUndEbenen /></div></Show>
+        <Show when={handy()}><HandyLeisten /></Show>
       </div>
     </div>
   );
@@ -162,7 +174,7 @@ function KartenApp(p: Mitte) {
 
 export const KARTE_MITTE: Record<string, Anpassung> = {
   'karte.baustellen': { mitte: (p) => <KartenApp {...p} />, links: (p) => <Baustellen {...p} />, linksTitel: 'Baustellen', ohneNeu: true, menueMitte: () => <></>,
-    detailsOhneWahl: (heftzwecke) => <Kartenrahmen klasse="gk-rechts" label="Werte und Ebenen" titel={wahl()?.titel ?? 'Werte'} heftzwecke={heftzwecke()}><WerteUndEbenen /></Kartenrahmen>,
+    detailsOhneWahl: (heftzwecke) => handy() ? undefined : <Kartenrahmen klasse="gk-rechts" label="Werte und Ebenen" titel={wahl()?.titel ?? 'Werte'} heftzwecke={heftzwecke()}><WerteUndEbenen /></Kartenrahmen>,
     // im eigenen Fenster: Ort, Punkt und Ausschnitt kommen von der Karte
     fensterStand: { lesen: () => ({ wahl: wahl(), ziel: ziel(), ansicht: ansicht(), fehler: fehler() }),
       setzen: (v) => { const x = (v ?? {}) as { wahl?: Wahl | null; ziel?: Punkt | null; ansicht?: Ansicht | null; fehler?: string };
