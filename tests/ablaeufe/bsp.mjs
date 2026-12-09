@@ -19,6 +19,7 @@ await a.locator('.karte').getByRole('button', { name: 'Angebotsbesprechung anleg
 const k = a.locator('.platz-rechts .karte');
 await k.getByLabel('Vertragsstrafe').waitFor();
 ok(/Kunz/.test(await k.getByLabel('Bieter:in / AN').inputValue()), 'Protokoll angelegt, Bieter:in aus den Adressen');
+{ const t = await a.locator('.bv').innerText(); ok(/AN: Maler Kunz/.test(t) && /Rang 1/.test(t) && /◐ Entwurf/.test(t) && /An Maler Kunz/.test(t), 'Besprechung & Vergabe: Bieter:innen mit Rang und Stand, Vergabe darunter – ' + t.replace(/\s+/g, ' ').slice(0, 200)); }
 { const kl = await k.getByLabel('Klärungen zum Angebot').inputValue(); ok(/Pos\. 01\.0030 Risse schließen: Bedarfsposition|Ohne Preis/.test(kl), 'Klärungspunkte aus dem Preisspiegel: ' + kl.replace(/\s+/g, ' ').slice(0, 160)); }
 ok(await k.getByLabel('Vertragsstrafe').inputValue() === 'keine', 'Vertragsgrundlagen ab Werk');
 { const su = await k.getByLabel('Angebotssumme nach Prüfung').inputValue(); ok(/^€ [\d.]+,\d\d netto zuzüglich MwSt\. \(brutto € [\d.]+,\d\d\)$/.test(su), 'Angebotssumme nach Prüfung wie bisher: ' + su); }

@@ -68,6 +68,7 @@ import { LayoutBearbeiten } from './layouteditor';
 import { handy } from './unterbau/geraet';
 import { ansehen } from './baukasten/ansehen';
 import { Preisspiegel, psAngebot, setPsAngebot } from './preisspiegel';
+import { BesprechungVergabe } from './besprechungvergabe';
 import { Auftraege } from './auftraege';
 import { AufmassKarte, Aufmasspruefung } from './aufmasspruefung';
 import { NUR_PRUEFABLAUF, NachtragOben, pruefablaufFuer } from './nachtragsakte';
@@ -703,6 +704,8 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
       return z ? standard() : <Detailkarte modell={modell('lv')} {...karteVon('lv')} zeile={lv} {...rechts} nurFelder={['archiviert']}
         zusatz={(x) => <div class="reihe"><button type="button" class="knopf klein" onClick={() => ausschreibungsdatenOeffnen(x)}>Eigenschaften …</button></div>} />;
     } },
+  // Besprechung & Vergabe wie im alten Bauportal (Mock „Besprechung“): Bieter:innen mit Rang und Stand des Protokolls, Vergabe, Bauvertrag danach
+  'ava.besprechungen': { mitte: (m) => <BesprechungVergabe {...m} />, ohneNeu: true },
   'ava.preisspiegel': { mitte: (m) => <Preisspiegel {...m} />, ohneNeu: true,
     details: (_, heftzwecke, standard) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; const a = psAngebot() ? sicht.angebot?.[psAngebot()!] : undefined;
       return q && !q.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={q} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']} />

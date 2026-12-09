@@ -3346,3 +3346,15 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .textkarte-kopf { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .textkarte.eigen textarea { width: 100%; box-sizing: border-box; }
 .raster .feld:has(.textkarten) { grid-column: 1 / -1; }
+
+/* Besprechung & Vergabe (Mock „Besprechung“) */
+.bv { display: flex; flex-direction: column; gap: calc(10 * var(--px)); padding: calc(10 * var(--px)); }
+.bv-kopf { display: flex; align-items: center; gap: calc(8 * var(--px)); font-size: calc(15 * var(--px)); } .bv-an { font-size: calc(12.5 * var(--px)); line-height: calc(21 * var(--px)); padding: 0 calc(10 * var(--px)); }
+.bv-bieter { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(4 * var(--px)); max-width: calc(560 * var(--px)); }
+.bv-bieter li { border: 1px solid var(--rand); border-radius: var(--radius, 6px); background: var(--flaeche); } .bv-bieter li.gewaehlt { border-color: var(--akzent); background: var(--akzent-hell); }
+.bv-bieter li.aus { opacity: .6; }
+.bv-zeile { display: grid; grid-template-columns: 1fr auto auto; gap: calc(10 * var(--px)); align-items: center; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: calc(7 * var(--px)) calc(10 * var(--px)); cursor: pointer; }
+.bv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bv-stand { white-space: nowrap; font-size: calc(12 * var(--px)); }
+.bv-vergabe { border-top: 1px solid var(--rand); padding-top: calc(8 * var(--px)); max-width: calc(560 * var(--px)); } .bv-vergabe h3 { margin: 0 0 calc(6 * var(--px)); font-size: calc(13 * var(--px)); text-transform: uppercase; letter-spacing: .05em; color: var(--text-still); }
+.bv-auftrag { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: calc(8 * var(--px)); }
+.bv-leer { padding: calc(16 * var(--px)); }

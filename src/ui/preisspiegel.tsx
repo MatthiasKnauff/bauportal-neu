@@ -167,7 +167,7 @@ export function BieterDazu(p: { lv: Zeile; onZu: () => void; vorgabe?: Record<st
 }
 
 /** Vergeben (wie bisher nach dem Preisspiegel): an wen, Summe nach Nachlass, Auftragsdatum. */
-function VergabeFenster(p: { lv: Zeile; angebot: Zeile; summe: number; onZu: () => void }) {
+export function VergabeFenster(p: { lv: Zeile; angebot: Zeile; summe: number; onZu: () => void }) {
   const [datum, setDatum] = createSignal(heute());
   const ok = () => {
     const bieter = name(p.angebot.werte.bieter), summe = p.summe;
