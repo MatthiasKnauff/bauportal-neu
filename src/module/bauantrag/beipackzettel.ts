@@ -50,6 +50,7 @@ export const bauantrag: ObjektModell = {
     { name: 'trennblaetter', titel: 'Titel der Trennblätter', art: 'langtext', verborgen: true },   // JSON [5 Titel, „“ = Standard]
     { name: 'ohne_deckblatt', titel: 'Ohne Deckblatt mit Inhaltsverzeichnis', art: 'ja_nein', verborgen: true },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -67,6 +68,7 @@ export const bauvorlage: ObjektModell = {
     { name: 'vorgang', titel: 'oder vor Beginn von (Bauzeitenplan)', art: 'text', verborgen: true },   // Kennung der Leistung im gültigen Bauzeitenplan
     { name: 'vorlauf', titel: 'Tage vorher', art: 'zahl', kartenBreite: 2, gruppe: 'Wird nachgereicht', wenn: { stand: ['nachgereicht'] } },
     { name: 'notiz', titel: 'Notiz', art: 'text', gruppe: 'Bauvorlage' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -127,6 +129,7 @@ export const einreichung: ObjektModell = {
     { name: 'notiz', titel: 'Notiz', art: 'text', gruppe: 'Einreichung' },
     { name: 'von', titel: 'Von', art: 'verweis', ziel: 'benutzer', verborgen: true },
     { name: 'stand_json', titel: 'Festgehaltener Stand', art: 'langtext', verborgen: true },   // die Angaben beim Einreichen (gelten, solange eingereicht)
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 

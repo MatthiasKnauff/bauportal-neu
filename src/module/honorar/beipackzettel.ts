@@ -57,6 +57,7 @@ export const honorarAuftrag: ObjektModell = {
     { name: 'abgelehnt_datum', titel: 'abgelehnt am', art: 'datum', gruppe: 'Angebot', wenn: { status: ['abgelehnt'] } },
     { name: 'abgelehnt_grund', titel: 'Grund der Absage', art: 'text', gruppe: 'Angebot', wenn: { status: ['abgelehnt'] } },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -77,6 +78,7 @@ export const honorarVersion: ObjektModell = {
     { name: 'auftraggeber', titel: 'Auftraggeber:in', art: 'verweis', ziel: 'kontakt', verborgen: true },
     // je Projekt (wie bisher umstellbar): eine Version des Projekts ist je Auftrag eine Zeile mit derselben Gruppe – so hat jeder Auftrag sein PDF
     { name: 'gruppe', titel: 'Version des Projekts', art: 'text', verborgen: true },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -87,6 +89,7 @@ export const honorarProjekt: ObjektModell = {
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'versionen', titel: 'Versionen', art: 'auswahl', optionen: [{ wert: 'auftrag', titel: 'je Auftrag' }, { wert: 'projekt', titel: 'je Projekt' }] },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -129,6 +132,7 @@ export const honorarRechnung: ObjektModell = {
     { name: 'bezahlt_am', titel: 'bezahlt am', art: 'datum', gruppe: 'Zahlung' },
     { name: 'bezahlt', titel: 'bezahlt (€)', art: 'zahl', gruppe: 'Zahlung' },
     { name: 'stand', titel: 'Berechnung', art: 'langtext', verborgen: true, grenze: 200_000 },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -146,6 +150,7 @@ export const honorarFremd: ObjektModell = {
     { name: 'weiter', titel: 'Weiterberechnen', art: 'auswahl', wenn: { beauftragt: ['buero'] }, optionen: opt([['zuschlag', 'mit Zuschlag'], ['durch', 'durchgereicht'], ['keine', 'nicht weiterberechnen']]) },
     { name: 'zuschlag_p', titel: 'Zuschlag (%)', art: 'zahl', kartenBreite: 2, wenn: { weiter: ['zuschlag'] } },
     { name: 'notiz', titel: 'Notiz', art: 'langtext' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 /** Rechnungen der Fachplaner an uns (wie bisher): eingegangen → geprüft → freigegeben → bezahlt (oder abgelehnt); „in Rechnung“: in welcher
@@ -162,6 +167,7 @@ export const honorarFremdRe: ObjektModell = {
     { name: 'weiter', titel: 'weiterberechnen', art: 'ja_nein', inListe: true, breite: 110 },
     { name: 're', titel: 'in unserer Rechnung', art: 'verweis', ziel: 'honorar_rechnung', inListe: true, breite: 160 },
     { name: 'notiz', titel: 'Notiz', art: 'langtext' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -180,6 +186,7 @@ export const honorarUeberschlag: ObjektModell = {
     { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 100 },
     { name: 'akquise', titel: 'Akquise', art: 'verweis', ziel: 'akquise', inListe: true, breite: 200 },   // wie bisher: an eine Akquise gehängt – beim Umwandeln ein Auftrag des Projekts
     { name: 'notiz', titel: 'Notiz', art: 'langtext' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -193,6 +200,7 @@ export const honorarNk: ObjektModell = {
     { name: 'art', titel: 'Art', art: 'auswahl', inListe: true, breite: 120, optionen: opt([['plot', 'Plotauftrag'], ['fahrt', 'Fahrt'], ['sonst', 'Sonstiges']]) },
     { name: 'text', titel: 'Was', art: 'text', inListe: true, breite: 240 },
     { name: 'betrag', titel: 'Betrag (€ netto)', art: 'zahl', inListe: true, breite: 110 },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 

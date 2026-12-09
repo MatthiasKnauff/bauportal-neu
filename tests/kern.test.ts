@@ -4215,3 +4215,74 @@ test('Umzug aus der alten Datenbank: Personal und Zeiten', async () => {
     assert.deepEqual(Object.values(nochmal.je).map((z) => z.neu + z.geaendert), Object.values(nochmal.je).map(() => 0), 'noch einmal: nichts doppelt');
   } finally { await weg(); }
 });
+
+test('Umzug aus der alten Datenbank: Honorar', async () => {
+  const { altBereichVon } = await import('../src/server/altdb');
+  await import('../src/server/althonorar');
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db);
+    const pid = randomUUID(), bh = randomUUID();
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: pid, werte: { name: 'Haus A', kennung: 'alt:projekt:7' } });
+    await tun(db, admin, { objekt: 'kontakt', art: 'anlegen', objektId: bh, werte: { name: 'Familie Muster' } });
+    const auftrag = { id: 3, project_id: 7, name: 'LPh 1–8', art: 'hoai', status: 'beauftragt', kosten: 400000, zone: 3, satz: 0, umbau: 0, einheit: 15,
+      lph: JSON.stringify({ lph1: { an: true, p: 2 } }), nk: JSON.stringify({ art: 'pauschal', p: 4 }), auftraggeber: 'Familie Muster', datum: '2026-05-01',
+      ablauf: JSON.stringify({ anfrage: { von: 'Tel.', weg: 'telefon' }, vertrag: { datum: '2026-05-10', bh: true, ort: 'irgendwo' } }) };
+    const alt: Record<string, unknown[]> = {
+      tabellen: ['honorar_auftrag', 'honorar_version', 'honorar_rechnung', 'honorar_nk', 'honorar_fremd', 'honorar_fremd_re', 'honorar_ueberschlag', 'bp_store'].map((t) => ({ t })),
+      honorar_auftrag: [auftrag],
+      honorar_version: [{ id: 1, project_id: 7, auftrag_id: 3, name: 'Angebot 1', gilt: true, daten: JSON.stringify([{ ...auftrag, nk: { art: 'pauschal', p: 5 } }]), erstellt: '2026-04-20 10:00:00' }],
+      honorar_rechnung: [{ id: 8, auftrag_id: 3, art: 'abschlag', nr: '2026-001', datum: '2026-06-01', status: 'bezahlt', betrag: 10000, mwst: 1900, brutto: 11900, stand: '{}', empfaenger: 'Familie Muster' }],
+      honorar_nk: [{ id: 2, auftrag_id: 3, datum: '2026-06-02', art: 'plot', text: 'Pläne', betrag: 80 }],
+      honorar_fremd: [{ id: 4, auftrag_id: 3, firma: 'Statik Nord', leistung: 'Tragwerksplanung', beauftragt: 'buero', weiter: 'zuschlag', zuschlag_p: 5 }],
+      honorar_fremd_re: [{ id: 5, fremd_id: 4, nr: 'S-1', datum: '2026-06-03', netto: 2000, status: 'freigegeben', weiter: true, re_id: 8 }],
+      honorar_ueberschlag: [{ id: 6, wofuer: 'Anbau Schmidt', kosten: 100000, zone: 3, nk: 5, erstellt: '2026-07-01 09:00:00' }],
+      bp_store: [{ key: 'honorar:modus:7', data: '"auftrag"' }],
+    };
+    const lesen = async (sql: string) => { const t = /from (\w+)/.exec(sql)![1]!; return (t === 'information_schema' ? alt.tabellen : alt[t] ?? []) as never; };
+    const plan = await alsBenutzer(db, admin, (c) => altBereichVon('honorar')!.planen(lesen, c, register, db));
+    await vorgangAusfuehren(db, register, admin, plan.liste);
+    const s = (await schnappschuss(db, register, admin)).objekte;
+    const a = s.honorar_auftrag!.find((x) => x.werte.name === 'LPh 1–8')!;
+    assert.deepEqual([a.werte.status, a.werte.nk_p, a.werte.auftraggeber, a.werte.anfrage_weg, a.werte.vertrag_bh, a.werte.vertrag_ort ?? ''], ['beauftragt', 4, bh, 'telefon', true, '']);
+    const v = s.honorar_version![0]!.werte;
+    assert.deepEqual([v.auftrag, v.gilt, JSON.parse(String(v.stand)).nk_p], [a.id, true, 5]);
+    const re = s.honorar_rechnung![0]!;
+    assert.deepEqual([re.werte.status, re.werte.brutto, re.werte.empfaenger], ['bezahlt', 11900, bh]);
+    assert.deepEqual(s.honorar_fremd_re!.map((x) => [x.werte.re, x.werte.status]), [[re.id, 'freigegeben']]);
+    assert.equal(s.honorar_nk!.length, 1); assert.equal(s.honorar_ueberschlag!.length, 1); assert.equal(s.honorar_projekt!.length, 1);
+    assert.equal((await alsBenutzer(db, admin, (c) => altBereichVon('honorar')!.planen(lesen, c, register, db))).liste.length, 0, 'noch einmal: nichts doppelt');
+  } finally { await weg(); }
+});
+
+test('Umzug aus der alten Datenbank: Bauanträge als Versionen', async () => {
+  const { altBereichVon } = await import('../src/server/altdb');
+  await import('../src/server/altbauantrag');
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db);
+    const pid = randomUUID();
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: pid, werte: { name: 'Haus A', kennung: 'alt:projekt:7' } });
+    const alt: Record<string, unknown[]> = {
+      tabellen: [{ t: 'bauantrag' }],
+      bauantrag: [{ id: 1, project_id: 7, name: 'Hauptantrag', verfahren: 'baugenehmigung', land: 'NW', status: 'eingereicht',
+        daten: JSON.stringify({ bezeichnung: 'Neubau EFH', art: 'Errichtung', rohbau: '300.000', unbekannt: 1, ev_wahl: 'quatsch',
+          _einreichungen: [{ weg: 'papier', datum: '2026-09-01', aktenzeichen: 'AZ-1', von: 'x' }] }),
+        bauvorlagen: JSON.stringify({ lageplan: { status: 'nachgereicht', bis: '2026-10-01', notiz: 'Vermesser' }, gibtsnicht: { status: 'da' } }) },
+      { id: 2, project_id: 7, name: 'Tektur', status: 'entwurf', land: 'NW', daten: JSON.stringify({ _version: { bezug: 'aenderung', ursprung: 1, aenderung: 'Gaube' } }), bauvorlagen: '{}' }],
+    };
+    const lesen = async (sql: string) => { const t = /from (\w+)/.exec(sql)![1]!; return (t === 'information_schema' ? alt.tabellen : alt[t] ?? []) as never; };
+    const plan = await alsBenutzer(db, admin, (c) => altBereichVon('bauantrag')!.planen(lesen, c, register, db));
+    await vorgangAusfuehren(db, register, admin, plan.liste);
+    const s = (await schnappschuss(db, register, admin)).objekte;
+    const v = s.version!.filter((x) => x.werte.bereich === 'bauantrag');
+    assert.deepEqual(v.map((x) => x.werte.name).sort(), ['Hauptantrag', 'Tektur']);
+    assert.equal(v.filter((x) => x.werte.gueltig).length, 1, 'je Projekt gilt ein Antrag');
+    const haupt = s.bauantrag!.find((x) => x.werte.bezeichnung === 'Neubau EFH')!.werte, tektur = s.bauantrag!.find((x) => x.werte.bezug === 'aenderung')!.werte;
+    assert.deepEqual([haupt.stand, haupt.bundesland, haupt.rohbau, haupt.art], ['eingereicht', 'Nordrhein-Westfalen', 300000, 'Errichtung'], 'unbekannte Wahl „quatsch“ fällt weg');
+    assert.equal(tektur.ursprung, v.find((x) => x.werte.name === 'Hauptantrag')!.id);
+    assert.equal(s.einreichung!.length, 1);
+    assert.equal(s.bauvorlage!.length, 1, 'nur bekannte Bauvorlagen mit Stand');
+    assert.equal((await alsBenutzer(db, admin, (c) => altBereichVon('bauantrag')!.planen(lesen, c, register, db))).liste.length, 0, 'noch einmal: nichts doppelt');
+  } finally { await weg(); }
+});

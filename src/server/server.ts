@@ -77,6 +77,8 @@ import './altava';
 import './altbuero';
 import './altplaene';
 import './altpersonal';
+import './althonorar';
+import './altbauantrag';
 import { handbuchRouten } from './handbuch';
 import { versandRouten } from './versand';
 import { abmeldenRouten } from './abmelden';
