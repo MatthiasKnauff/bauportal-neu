@@ -27,12 +27,13 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { SCHRITT_TITEL } from './bautagebuch';
 import { holen, merken } from './unterbau/speicher';
 import { appOeffnen } from './sprung';
+import { nachNummer } from '../kern/werttext';
 
 
 // ---------- Verwaltung → Ablage & Server: Projektordner je Projekt (leer: gefunden nach der Projektnummer) ----------
 function ProjektOrdner() {
   const [wahl, setWahl] = createSignal<Zeile | null>(null);
-  const projekte = () => lebende('projekt').sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
+  const projekte = () => lebende('projekt').sort(nachNummer);
   const setzen = (z: Zeile, ordner: string) => ausfuehren({ objekt: 'projekt', art: 'aendern', objektId: z.id, werte: { ordner } }, ordner ? `Ordner von „${z.werte.name}“ zuordnen` : `Ordner von „${z.werte.name}“: wieder nach Projektnummer`);
   const schreiben = () => darf('projekt', 'schreiben');
   return (

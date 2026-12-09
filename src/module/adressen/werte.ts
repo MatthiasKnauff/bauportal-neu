@@ -1,7 +1,7 @@
 // Werte aufräumen (wie im bisherigen Bauportal): ähnliche Gewerke, Stichwörter und Tags finden und auf einen Wert
 // zusammenführen, Werte umbenennen. Reine Rechnung – im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
-import { ohneUmlaute } from '../../kern/werttext';
+import { nurZeichen } from '../../kern/werttext';
 import { abstand } from '../../kern/aehnlich';
 export { abstand };
 
@@ -18,7 +18,6 @@ export function werteZaehlen(eintraege: E[], feld: string): { wert: string; anza
 }
 
 /** Zum Vergleichen: klein, Umlaute ausgeschrieben, nur Buchstaben und Ziffern („Elektro-Installation“ = „elektroinstallation“). */
-export const grundform = (t: string) => ohneUmlaute(t).replace(/[^a-z0-9]/g, '');
 
 
 /**
@@ -30,7 +29,7 @@ export const paar = (a: string, b: string) => [a.toLowerCase(), b.toLowerCase()]
 /** Alle Paare einer Gruppe – „Nicht ähnlich“ merkt sie, danach fügt das Aufräumen diese Werte nicht mehr zusammen. */
 export const paareDer = (gruppe: string[]) => gruppe.flatMap((a, i) => gruppe.slice(i + 1).map((b) => paar(a, b)));
 export function aehnlicheGruppen(werte: { wert: string; anzahl: number }[], getrennt: Set<string> = new Set()): { wert: string; anzahl: number }[][] {
-  const g = werte.map((w) => grundform(w.wert));
+  const g = werte.map((w) => nurZeichen(w.wert));
   const eltern = werte.map((_, i) => i);
   const wurzel = (i: number): number => (eltern[i] === i ? i : (eltern[i] = wurzel(eltern[i]!)));
   for (let i = 0; i < werte.length; i++) for (let j = i + 1; j < werte.length; j++) {

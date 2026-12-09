@@ -6,6 +6,7 @@
 import { datumText } from '../../kern/datum';
 import type { Werte } from '../../kern/modell';
 import type { Bauteil, Schicht, Stoff } from './physik';
+import { zahlOderNull } from '../../kern/werttext';
 
 export const TYPEN = [
   { wert: 'wand', titel: 'Außenwand', kurz: 'AW' }, { wert: 'steildach', titel: 'Steildach / Dachschräge', kurz: 'D' }, { wert: 'flachdach', titel: 'Flachdach', kurz: 'FD' },
@@ -95,9 +96,8 @@ export function fassung(antrag: string, eingereicht: string, heute: string): { k
 
 /** Baustoff (Katalog) → Rechenstoff; λ von Hand an der Schicht geht vor, μ/sd von Hand auch. Ohne Baustoff: λ der Schicht, μ 1. */
 export function stoffAus(b: Werte | undefined, schicht?: Werte): Stoff {
-  const zahl = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
-  return { name: String(schicht?.material || b?.name || 'Schicht'), lambda: zahl(schicht?.lambda) ?? zahl(b?.lambda), rho: zahl(b?.rho) ?? 0, mu: zahl(schicht?.mu) ?? zahl(b?.mu) ?? 1,
-    c: zahl(b?.c) ?? 1000, sd: zahl(schicht?.sd) ?? zahl(b?.sd), luft: b?.luft === true, belueftet: b?.belueftet === true, holz: (b?.holz as Stoff['holz']) || '', farbe: String(b?.farbe ?? '') };
+  return { name: String(schicht?.material || b?.name || 'Schicht'), lambda: zahlOderNull(schicht?.lambda) ?? zahlOderNull(b?.lambda), rho: zahlOderNull(b?.rho) ?? 0, mu: zahlOderNull(schicht?.mu) ?? zahlOderNull(b?.mu) ?? 1,
+    c: zahlOderNull(b?.c) ?? 1000, sd: zahlOderNull(schicht?.sd) ?? zahlOderNull(b?.sd), luft: b?.luft === true, belueftet: b?.belueftet === true, holz: (b?.holz as Stoff['holz']) || '', farbe: String(b?.farbe ?? '') };
 }
 /** Schichten eines Aufbaus (aufbau_schicht, Dicke in cm) → Rechenmodell (innen → außen, Dicke in m). */
 export function rechenmodell(typ: string, schichten: Werte[], baustoff: (id: unknown) => Werte | undefined): Bauteil {

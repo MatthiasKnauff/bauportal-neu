@@ -11,7 +11,7 @@ import { pruefFrist } from '../ava/aufmass';
 import { fristEnde } from '../ava/rechnung';
 import { NT_FRISTEN } from '../ava/nachtragsablauf';
 import { sichtbarBis } from './eingang';
-import { ohneUmlaute, euro0, nummerUndName, jsonAus } from '../../kern/werttext';
+import { nurZeichen, euro0, nummerUndName, jsonAus } from '../../kern/werttext';
 import type { PlanStandZeile } from '../dateien/planname';
 
 export type OffenArt = 'aufgabe' | 'erledigen' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand' | 'honorar' | 'akquise' | 'personal' | 'urlaub';
@@ -85,7 +85,6 @@ export function arbeitstageZwischen(von: string, bis: string): number {
   for (let d = plus(von, 1); d <= bis; d = plus(d, 1)) { const t = new Date(`${d}T12:00:00`).getDay(); if (t !== 0 && t !== 6) n++; }
   return n;
 }
-const falten = (t: unknown) => ohneUmlaute(t).replace(/[^a-z0-9]/g, '');
 
 const erste = (t: unknown) => String(t ?? '').split('\n')[0]!.slice(0, 160);
 const tageText = (n: number) => `${String(n).replace('.', ',')} AT`;
@@ -275,12 +274,12 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     const bis = plus(q.heute, w.vergabeWochen * 7), beginn = new Map<string, { projekt: string; gewerk: string; anfang: string }>();
     for (const l of q.leistungen ?? []) {
       if (!l.gewerk || l.anfang < q.heute || l.anfang > bis) continue;
-      const k = `${l.projekt}|${falten(l.gewerk)}`, b = beginn.get(k);
+      const k = `${l.projekt}|${nurZeichen(l.gewerk)}`, b = beginn.get(k);
       if (!b || l.anfang < b.anfang) beginn.set(k, { projekt: l.projekt, gewerk: l.gewerk, anfang: l.anfang });
     }
     for (const [k, b] of beginn) {
-      const f = falten(b.gewerk);
-      const lvs = (q.lvs ?? []).filter((x) => x.werte.projekt === b.projekt).filter((x) => { const g = falten(q.name('gewerk', String(x.werte.gewerk ?? ''))), n = falten(x.werte.name); return (!!g && (g.includes(f) || f.includes(g))) || n.includes(f); });
+      const f = nurZeichen(b.gewerk);
+      const lvs = (q.lvs ?? []).filter((x) => x.werte.projekt === b.projekt).filter((x) => { const g = nurZeichen(q.name('gewerk', String(x.werte.gewerk ?? ''))), n = nurZeichen(x.werte.name); return (!!g && (g.includes(f) || f.includes(g))) || n.includes(f); });
       if (lvs.some((x) => ['vergeben', 'abgerechnet', 'aufgehoben'].includes(String(x.werte.status ?? '')) || (q.angebote ?? []).some((a) => a.werte.lv === x.id && a.werte.beauftragt === true))) continue;
       const stand = !lvs.length ? 'noch kein LV in der Ausschreibung' : lvs.every((x) => (x.werte.status ?? 'bearbeitung') === 'bearbeitung') ? 'LV noch in Bearbeitung' : 'LV versandt, noch nicht vergeben';
       aus.push({ key: `g:${k}`, art: 'vergabe', titel: `${b.gewerk}: vergeben vor Baubeginn ${b.anfang.slice(8, 10)}.${b.anfang.slice(5, 7)}.`, projekt: b.projekt, faellig: plus(b.anfang, -14) < q.heute ? q.heute : plus(b.anfang, -14),

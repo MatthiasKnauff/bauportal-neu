@@ -28,7 +28,7 @@ import { druckOeffnen } from './druck';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { holen, merken, vergessen } from './unterbau/speicher';
 import { Ablage, Ausschnitt, Zeitstrahl, bereichVon, type StrahlMehrere, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
-import { projektTitel, jsonAus } from '../kern/werttext';
+import { projektTitel, jsonAus, nachNummer } from '../kern/werttext';
 
 const [tag, setTag] = createSignal(heuteIso());
 const verschoben = (t: string, n: number) => new Date((tagAus(t) + n) * 864e5).toISOString().slice(0, 10);
@@ -88,7 +88,7 @@ function tagBefehl(t: string, werte: Record<string, Wert>): Vorlage {
 const TEXT = (name: string, titel: string): Feld => ({ name, titel, art: 'text' });
 const ZAHL: Feld = { name: 'pause', titel: 'Pause in Minuten', art: 'zahl' };
 const projektOptionen = () => [{ wert: '', titel: 'ohne Projekt' }, ...lebende('projekt').filter((p) => !p.werte.archiviert)
-  .sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }))
+  .sort(nachNummer)
   .map((p) => ({ wert: p.id, titel: projektTitel(p.werte) }))];
 
 /** Uhrzeit-Feld: tippen wie „8“, „830“, „8:30“; leer = automatisch. */

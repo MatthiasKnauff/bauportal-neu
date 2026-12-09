@@ -12,6 +12,7 @@ import { zahlAus } from './partnerangebot';
 import { htmlText as sicher } from '../kern/xml';
 import { datumText as datumDe } from '../kern/datum';
 import type { Werte } from '../kern/modell';
+import { mengeText } from '../kern/werttext';
 
 export interface Eingereicht {
   id: string; art: 'abschlag' | 'schluss'; nummer: string; datum: string;
@@ -106,16 +107,15 @@ export function ausFormular(l: Lage, preise: Record<string, number>, feld: (n: s
 }
 
 const geld = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-const zahl = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 
 /** Abschnitt „Rechnung einreichen“ samt der bisher eingereichten. */
 export function rechnungHtml(l: Lage, s: string, preise: Record<string, number>, bisher: Eingereicht[]): string {
   const letzte = bisher[0]?.mengen ?? {}, pos = abrechenbar(l, preise);
   const zeile = (p: { id: string; w: Werte }) => {
     const psch = String(p.w.art) === 'pauschal', oz = sicher(String(p.w.oz ?? '')), vorher = letzte[p.id];
-    const wert = vorher == null ? '' : psch ? zahl(Math.round(vorher / Number(p.w.menge ?? 1) * 10000) / 100) : zahl(vorher);
+    const wert = vorher == null ? '' : psch ? mengeText(Math.round(vorher / Number(p.w.menge ?? 1) * 10000) / 100) : mengeText(vorher);
     return `<tr data-ep="${preise[p.id] ?? 0}" data-f="${psch ? Number(p.w.menge ?? 1) / 100 : 1}"><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div></td>
-      <td class="r">${zahl(Number(p.w.menge ?? 0))} ${sicher(String(p.w.einheit ?? ''))}</td><td class="r">${geld(preise[p.id])}</td>
+      <td class="r">${mengeText(Number(p.w.menge ?? 0))} ${sicher(String(p.w.einheit ?? ''))}</td><td class="r">${geld(preise[p.id])}</td>
       <td class="r"><input class="z" type="text" inputmode="decimal" name="m_${p.id}" value="${wert}" aria-label="${psch ? 'Anteil in % ' : 'Menge bisher '}${oz}">${psch ? ' %' : ''}</td><td class="r gp"></td></tr>`;
   };
   const liste = bisher.length ? `<h3>Bisher eingereicht</h3><table class="kosten"><thead><tr><th>Rechnung</th><th>Datum</th><th class="r">Leistungsstand netto €</th><th>eingereicht</th></tr></thead><tbody>${bisher.map((r) =>

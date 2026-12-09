@@ -3,7 +3,7 @@
 // Stufe 2 (06.12.2026): jede neue Sicherung von selbst außer Haus ablegen – Ziel, Kennwort und Stand in der Karte „Außer Haus“;
 // Dazu auf OneDrive (06.12.2026): verschlüsselt in den OneDrive eines Kontos des Büros (Karte „Auf OneDrive“).
 // Zurückspielen wie bisher aus der Verwaltung, auch eine Sicherung von außer Haus (Rückfrage, vorher entsteht eine Sicherung „vor“).
-import { projektTitel } from '../kern/werttext';
+import { projektTitel, nachNummer } from '../kern/werttext';
 import { For, Show, createResource, createSignal, onCleanup } from 'solid-js';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
@@ -198,7 +198,7 @@ function Zurueckspielen(p: { x: Sicherung; von: Von; onFertig: (neu?: Stand) => 
 /** Ein einzelnes Projekt sichern, endgültig löschen und später wieder einspielen (Entscheidung 07.12.2026, nur Administrator:innen):
  *  Löschen geht erst, wenn das Paket nach der letzten Änderung heruntergeladen wurde. Dateien im Projektordner bleiben. */
 function Projektpaket() {
-  const projekte = () => lebende('projekt').sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
+  const projekte = () => lebende('projekt').sort(nachNummer);
   const [wahl, setWahl] = createSignal<string | null>(null);
   const [stand, { refetch }] = createResource(wahl, (id) => ruf<{ paket: { zeit: string; von: string } | null; aktuell: boolean }>(`/api/projektpaket/${id}/stand`));
   const [frage, setFrage] = createSignal(false), [laeuft, setLaeuft] = createSignal(false);

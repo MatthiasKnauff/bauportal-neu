@@ -8,7 +8,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage } from '../../kern/befehl';
 import type { Feld, ObjektModell, Werte } from '../../kern/modell';
 import { tabelleLesen, type Tabelle } from '../../kern/tabellendatei';
-import { nurLeereFuellen, wertAusText, ohneUmlaute } from '../../kern/werttext';
+import { nurLeereFuellen, wertAusText, nurZeichen } from '../../kern/werttext';
 import { ausfuehrenMehrere, sicht } from '../unterbau/abgleich';
 import { neueKennung } from '../unterbau/api';
 import { hinweis, fehlerMelden } from '../unterbau/meldungen';
@@ -40,14 +40,13 @@ export function tabelleEinlesen(e: Einlesung): void {
   });
 }
 
-const einfach = (s: string) => ohneUmlaute(s).replace(/[^a-z0-9]/g, '');
 /** Feld je Spalte vorschlagen: Spaltenkopf gleich Titel, Kurztitel oder Name – sonst der Anfang des Titels. */
 export function zuordnungVorschlagen(kopf: string[], felder: Feld[]): string[] {
   const genommen = new Set<string>();
   return kopf.map((k) => {
-    const x = einfach(k); if (!x) return '';
-    const f = felder.find((f) => !genommen.has(f.name) && [f.titel, f.kurz ?? '', f.name].some((t) => einfach(t) === x))
-      ?? felder.find((f) => !genommen.has(f.name) && x.length >= 3 && (einfach(f.titel).startsWith(x) || x.startsWith(einfach(f.kurz ?? f.titel))));
+    const x = nurZeichen(k); if (!x) return '';
+    const f = felder.find((f) => !genommen.has(f.name) && [f.titel, f.kurz ?? '', f.name].some((t) => nurZeichen(t) === x))
+      ?? felder.find((f) => !genommen.has(f.name) && x.length >= 3 && (nurZeichen(f.titel).startsWith(x) || x.startsWith(nurZeichen(f.kurz ?? f.titel))));
     if (f) genommen.add(f.name);
     return f?.name ?? '';
   });

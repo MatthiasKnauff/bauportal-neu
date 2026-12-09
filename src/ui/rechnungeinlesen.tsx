@@ -26,7 +26,7 @@ import { ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgle
 import { modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { spaltenZiehbar } from './baukasten/spalten';
-import { euro } from '../kern/werttext';
+import { euro, nachNummer } from '../kern/werttext';
 import { lvName } from './avadaten';
 
 const [offen, setOffen] = createSignal<{ projekt: string; lv: string | null } | null>(null);
@@ -54,7 +54,7 @@ export async function lesen(f: File): Promise<Quelle | null> {
 function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
   const [q, setQ] = createSignal<Quelle | null>(null), [liest, setLiest] = createSignal(false);
   const kontakte = createMemo(() => lebende('kontakt').filter((k) => k.werte.art !== 'person').sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de')));
-  const lvs = createMemo(() => lebende('lv').filter((l) => l.werte.projekt === p.projekt).sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true })));
+  const lvs = createMemo(() => lebende('lv').filter((l) => l.werte.projekt === p.projekt).sort(nachNummer));
   const [firma, setFirma] = createSignal<string | null>(p.lv ? String(auftragVon(p.lv)?.werte.bieter ?? '') || null : null);
   const [lv, setLv] = createSignal<string>(p.lv ?? '');
   const [art, setArt] = createSignal('abschlag'), [nummer, setNummer] = createSignal(''), [datum, setDatum] = createSignal(''), [betrag, setBetrag] = createSignal<number | null>(null);

@@ -6,11 +6,10 @@ import type { Druckquelle, DruckTabelle, Hole } from '../../kern/druck';
 import { istText } from '../../kern/lvarten';
 import { beitrag } from './aufmass';
 import { nachOz, wertung, zaehlt, zahl } from './rechnung';
-import { geld as eur } from '../../kern/werttext';
+import { geld as eur, mengeText } from '../../kern/werttext';
 import { datumText } from '../../kern/datum';
 
 type E = { id: string; werte: Werte };
-const zt = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 
 /** Preisspiegel: je Position die EP der Bieter:innen nebeneinander (der günstigste mit ◆), unten Summe, nach Nachlass und Rang. */
 /** Preisspiegel (Wunsch 07.12.2026): je Position EP und GP jeder Bieter:in nebeneinander (günstigster EP mit ◆), unten Summe, nach Nachlass
@@ -29,7 +28,7 @@ export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[],
     if (q.werte.art === 'titel') { zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), ...leer(n - 2)], art: 'titel' }); continue; }
     if (istText(q.werte.art)) continue;
     const e = A.map((a) => preis(a.id, q.id)), min = Math.min(...e.filter((x): x is number => x != null)), m = zahl(q.werte.menge);
-    zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), zt(m), String(q.werte.einheit ?? ''),
+    zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), mengeText(m), String(q.werte.einheit ?? ''),
       ...e.flatMap((x) => (x == null ? ['–', ''] : [`${x === min && A.length > 1 ? '◆ ' : ''}${eur(x)}`, zaehlt(q) ? eur(Math.round(m * x * 100) / 100) : '']))], art: zaehlt(q) ? undefined : 'hinweis' });
     if (mitLang) langZeile(zeilen, q, n);
   }
@@ -63,7 +62,7 @@ export function angebotsLvTabelle(positionen: E[], angebot: E, preise: E[], mitL
     if (q.werte.art === 'titel') { zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), '', '', '', ''], art: 'titel' }); continue; }
     if (istText(q.werte.art)) { zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), '', '', '', ''], art: 'hinweis' }); if (mitLang) langZeile(zeilen, q, 6); continue; }
     const e = preis('', q.id), m = zahl(q.werte.menge), g = e == null ? null : Math.round(m * e * 100) / 100;
-    zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), zt(m), String(q.werte.einheit ?? ''), e == null ? '–' : eur(e), g == null || !zaehlt(q) ? '' : eur(g)], art: zaehlt(q) ? undefined : 'hinweis' });
+    zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), mengeText(m), String(q.werte.einheit ?? ''), e == null ? '–' : eur(e), g == null || !zaehlt(q) ? '' : eur(g)], art: zaehlt(q) ? undefined : 'hinweis' });
     if (mitLang) langZeile(zeilen, q, 6);
   }
   const leer = ['', '', '', ''];
@@ -82,8 +81,8 @@ export function massenTabelle(positionen: E[], aufmass: E[]): DruckTabelle[] {
     zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), '', '', '', ''], art: 'titel' });
     let summe = 0;
     for (const z of Z) { const b = beitrag(z); if (b != null) summe += b;
-      zeilen.push({ zellen: ['', String(z.werte.datum ?? ''), String(z.werte.ort ?? ''), String(z.werte.rechenweg ?? ''), b == null ? '?' : zt(b), String(q.werte.einheit ?? '')] }); }
-    zeilen.push({ zellen: ['', '', '', `Summe ${String(q.werte.oz ?? '')}`, zt(Math.round(summe * 1000) / 1000), String(q.werte.einheit ?? '')], art: 'summe' });
+      zeilen.push({ zellen: ['', String(z.werte.datum ?? ''), String(z.werte.ort ?? ''), String(z.werte.rechenweg ?? ''), b == null ? '?' : mengeText(b), String(q.werte.einheit ?? '')] }); }
+    zeilen.push({ zellen: ['', '', '', `Summe ${String(q.werte.oz ?? '')}`, mengeText(Math.round(summe * 1000) / 1000), String(q.werte.einheit ?? '')], art: 'summe' });
   }
   return zeilen.length ? [{ spalten: [{ titel: 'OZ' }, { titel: 'Datum' }, { titel: 'Ort / Bauteil' }, { titel: 'Rechenweg' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }], zeilen }] : [];
 }
@@ -95,7 +94,7 @@ export function nachtragsTabelle(positionen: E[]): DruckTabelle[] {
   let summe = 0;
   const zeilen: DruckTabelle['zeilen'] = P.map((q) => { const e = q.werte.ep == null || q.werte.ep === '' ? null : zahl(q.werte.ep), g = e == null || !zaehlt(q) ? null : Math.round(zahl(q.werte.menge) * e * 100) / 100;
     if (g) summe += g;
-    return { zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), zt(zahl(q.werte.menge)), String(q.werte.einheit ?? ''), e == null ? '' : eur(e), g == null ? '' : eur(g)] }; });
+    return { zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), mengeText(zahl(q.werte.menge)), String(q.werte.einheit ?? ''), e == null ? '' : eur(e), g == null ? '' : eur(g)] }; });
   zeilen.push({ zellen: ['', 'Summe netto laut Positionen', '', '', '', eur(Math.round(summe * 100) / 100)], art: 'summe' });
   return [{ spalten: [{ titel: 'OZ' }, { titel: 'Leistung' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }, { titel: 'EP €', rechts: true }, { titel: 'GP €', rechts: true }], zeilen }];
 }
@@ -107,8 +106,8 @@ export function vergabeTabelle(positionen: E[], angebote: E[], preise: E[], firm
   const w = wertung(positionen, angebote, (a, p) => ep.get(`${a}|${p}`) ?? null), nachId = new Map(angebote.map((a) => [a.id, a]));
   const vor = angebote.find((a) => a.werte.beauftragt === true)?.id ?? w.find((x) => x.rang === 1)?.angebot;
   const zeilen = [...w].sort((a, b) => (a.rang ?? 999) - (b.rang ?? 999)).map((x) => { const a = nachId.get(x.angebot)!;
-    const hinweis = [a.werte.ausgeschlossen === true ? 'ausgeschlossen' : '', x.fehlend ? `${x.fehlend} ${x.fehlend === 1 ? 'Preis fehlt' : 'Preise fehlen'}` : '', a.werte.skonto ? `Skonto ${zt(zahl(a.werte.skonto))} %` : ''].filter(Boolean).join(' · ');
-    return { zellen: [x.angebot === vor ? '◆' : '', x.rang == null ? '–' : String(x.rang), firma(String(a.werte.bieter ?? '')), eur(x.netto), zahl(a.werte.nachlass) ? `${zt(zahl(a.werte.nachlass))} %` : '', eur(x.nachLass), hinweis] }; });
+    const hinweis = [a.werte.ausgeschlossen === true ? 'ausgeschlossen' : '', x.fehlend ? `${x.fehlend} ${x.fehlend === 1 ? 'Preis fehlt' : 'Preise fehlen'}` : '', a.werte.skonto ? `Skonto ${mengeText(zahl(a.werte.skonto))} %` : ''].filter(Boolean).join(' · ');
+    return { zellen: [x.angebot === vor ? '◆' : '', x.rang == null ? '–' : String(x.rang), firma(String(a.werte.bieter ?? '')), eur(x.netto), zahl(a.werte.nachlass) ? `${mengeText(zahl(a.werte.nachlass))} %` : '', eur(x.nachLass), hinweis] }; });
   return [{ spalten: [{ titel: '' }, { titel: 'Rang' }, { titel: 'Firma' }, { titel: 'Summe netto €', rechts: true }, { titel: 'Nachlass', rechts: true }, { titel: 'nach Nachlass €', rechts: true }, { titel: 'Hinweis' }], zeilen }];
 }
 
@@ -118,7 +117,7 @@ export function eroeffnungTabelle(positionen: E[], angebote: E[], preise: E[], f
   const w = new Map(wertung(positionen, angebote, (a, p) => ep.get(`${a}|${p}`) ?? null).map((x) => [x.angebot, x]));
   const ja = (v: unknown) => (v === true ? 'ja' : v === false ? 'nein' : '');
   const zeilen = [...angebote].sort((a, b) => String(a.werte.eingang ?? '').localeCompare(String(b.werte.eingang ?? ''))).map((a, i) => ({ zellen: [String(i + 1), firma(String(a.werte.bieter ?? '')),
-    datumText(a.werte.eingang) + (a.werte.verspaetet === true ? ' – verspätet' : ''), eur(w.get(a.id)?.netto ?? null), zahl(a.werte.nachlass) ? `${zt(zahl(a.werte.nachlass))} %` : '', ja(a.werte.unterschrieben), ja(a.werte.vollstaendig), a.werte.nebenangebote === true ? 'ja' : ''] }));
+    datumText(a.werte.eingang) + (a.werte.verspaetet === true ? ' – verspätet' : ''), eur(w.get(a.id)?.netto ?? null), zahl(a.werte.nachlass) ? `${mengeText(zahl(a.werte.nachlass))} %` : '', ja(a.werte.unterschrieben), ja(a.werte.vollstaendig), a.werte.nebenangebote === true ? 'ja' : ''] }));
   return [{ spalten: [{ titel: 'Nr.' }, { titel: 'Firma' }, { titel: 'Eingang' }, { titel: 'Summe netto €', rechts: true }, { titel: 'Nachlass', rechts: true }, { titel: 'unterschrieben' }, { titel: 'vollständig' }, { titel: 'Nebenangebote' }], zeilen }];
 }
 

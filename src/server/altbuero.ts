@@ -5,7 +5,7 @@
 // Bauzeitenplan rechnet das neue Bauportal selbst, die eigenen To-do-Erinnerungen hängen am To-do (Feld „Erinnerung“).
 import type { PoolClient } from 'pg';
 import type { Werte } from '../kern/modell';
-import { jsonAus, textVon } from '../kern/werttext';
+import { jsonAus, textVon, tagAus } from '../kern/werttext';
 import { fassung } from '../module/wiki/wiki';
 import { KAPITEL, OHNE_KAPITEL } from '../module/wiki/beipackzettel';
 import { ERINNERUNG_VORLAUF } from '../module/post/aufgabe';
@@ -15,7 +15,6 @@ import { nachschlagen } from './altava';
 
 type Alt = Record<string, unknown>;
 const HERKUNFT = 'uebernahme';
-const datum = (w: unknown) => (/^\d{4}-\d{2}-\d{2}/.exec(textVon(w))?.[0] ?? '');
 const ids = (w: unknown): string[] => { const l = jsonAus<unknown[]>(w, []); return Array.isArray(l) ? l.map((x) => String(typeof x === 'object' && x ? (x as Alt).id : x)) : []; };
 
 /** Alte Benutzer-Nr. → Benutzer im neuen Bauportal (über Anmeldename oder Name, wie die Übernahme der Benutzer sie anlegt). */
@@ -34,7 +33,7 @@ altBereich({ id: 'todo', titel: 'To-dos', tabellen: ['todo'], planen: async (les
   let ohnePerson = 0;
   const liste: Eintrag[] = (da.has('todo') ? await lesen<Alt>('select * from todo order by id') : []).filter((t) => textVon(t.titel)).map((t) => {
     const erledigt = textVon(t.status) === 'erledigt';
-    const w: Werte = { titel: textVon(t.titel), notiz: textVon(t.notiz), faellig: datum(t.faellig), erledigt, erledigt_am: erledigt ? datum(t.erledigt) : '',
+    const w: Werte = { titel: textVon(t.titel), notiz: textVon(t.notiz), faellig: tagAus(t.faellig), erledigt, erledigt_am: erledigt ? tagAus(t.erledigt) : '',
       erinnerung: vorlauf.has(textVon(t.erinnerung)) ? textVon(t.erinnerung) : 'tag', prio: Number(t.prio ?? 0) > 0,
       projekt: t.project_id != null ? n.projekt(t.project_id) : null,
       personen: ids(t.personen).map((p) => wer(p)).filter(Boolean).join(','), von: wer(t.erstellt_von, t.erstellt_name) };
@@ -55,11 +54,11 @@ altBereich({ id: 'wiki', titel: 'Wiki', tabellen: ['wiki_eintrag'], planen: asyn
     const w: Werte = { titel: textVon(x.titel), text: textVon(x.text), stichworte: textVon(x.stichworte), quelle: textVon(x.quelle),
       kapitel: KAPITEL.includes(kapitel) || (kapitel && kapitel.length <= 60) ? kapitel : OHNE_KAPITEL,
       projekte: [...new Set([...ids(x.projekte), ...(x.projekt_id != null ? [String(x.projekt_id)] : [])])].map((p) => n.projekt(p)).filter(Boolean).join(','),
-      von: wer(x.autor), am: datum(x.created) };
+      von: wer(x.autor), am: tagAus(x.created) };
     eintraege.push({ kennung: k, werte: w });
     // geprüft im alten Bauportal → eine Prüfung der übernommenen Fassung (gilt, bis jemand Titel oder Text ändert)
     if (textVon(x.status) === 'geprueft') pruefungen.push({ kennung: `altdb:wikipruefung:${x.id}`,
-      werte: () => ({ eintrag: a.ort.wiki_eintrag!.get(k)!, fassung: fassung(w), von: wer(x.pruefer ?? x.autor), am: datum(x.updated) || datum(x.created) }) });
+      werte: () => ({ eintrag: a.ort.wiki_eintrag!.get(k)!, fassung: fassung(w), von: wer(x.pruefer ?? x.autor), am: tagAus(x.updated) || tagAus(x.created) }) });
   }
   await a.abgleichen('wiki_eintrag', eintraege, (k) => textVon(k).startsWith('altdb:wiki:'));
   await a.abgleichen('wiki_pruefung', pruefungen, (k) => textVon(k).startsWith('altdb:wikipruefung:'));

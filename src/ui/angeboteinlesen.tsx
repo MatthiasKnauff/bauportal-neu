@@ -16,6 +16,7 @@ import { ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgle
 import { modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { lvName } from './avadaten';
+import { nachNummer } from '../kern/werttext';
 
 /** datei: gleich diese lesen (z. B. aus „Ablegen“ – „Neues LV aus diesem Angebot“) */
 interface Auftrag { projekt: string; lv: string | null; bieter: string | null; onFertig?: (lv: string) => void; datei?: File }
@@ -30,7 +31,7 @@ export function AngebotEinlesenFenster(): JSX.Element {
 const NEU = 'neu';
 
 function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
-  const lvs = () => lebende('lv').filter((l) => l.werte.projekt === p.a.projekt).sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
+  const lvs = () => lebende('lv').filter((l) => l.werte.projekt === p.a.projekt).sort(nachNummer);
   const [lv, setLv] = createSignal<string>(p.a.lv && sicht.lv?.[p.a.lv] ? p.a.lv : NEU);
   const [bieter, setBieter] = createSignal<string | null>(p.a.bieter);
   const [mitPositionen, setMitPositionen] = createSignal(true), [mitAngebot, setMitAngebot] = createSignal(true);

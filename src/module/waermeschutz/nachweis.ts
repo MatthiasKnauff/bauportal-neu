@@ -6,6 +6,7 @@ import type { Werte } from '../../kern/modell';
 import { berechne, type Bauteil, type Ergebnis, type Glaser } from './physik';
 import { VORHABEN, ZONEN } from './beipackzettel';
 import { TYPEN, fassung, fehlt, hoechstwert, massnahmen, ohneSchichten, rechenmodell, sollVon, stufe, type Massnahme } from './regeln';
+import { zahlOderNull } from '../../kern/werttext';
 
 type Eintrag = { id: string; werte: Werte };
 /** Woher der Nachweis seine Daten nimmt – in der Oberfläche aus der Sicht, im Ausdruck aus dem Geholten. */
@@ -21,12 +22,11 @@ export interface Zeile {
   modell: Bauteil | null; fehlt: string[]; r: Ergebnis | null; u: number | null; umax: number | null; ok: boolean | null;
   stufe: ReturnType<typeof stufe>; aufbau: string;
 }
-const zahl = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 export const typTitel = (t: string) => TYPEN.find((x) => x.wert === t)?.titel ?? t;
 
 /** Die Werte des Nachweises mit den Vorgaben (wie bisher: Änderung, ≥ 19 °C, Anlage 7). */
 export const grundlagen = (n: Werte | undefined) => ({ vorhaben: String(n?.vorhaben || 'aenderung'), zone: String(n?.zone || '19'), soll: String(n?.soll || 'gm7'),
-  flaecheAw: zahl(n?.flaeche_aw), antrag: String(n?.antrag_datum ?? ''), eingereicht: String(n?.eingereicht ?? '') });
+  flaecheAw: zahlOderNull(n?.flaeche_aw), antrag: String(n?.antrag_datum ?? ''), eingereicht: String(n?.eingereicht ?? '') });
 
 export function zeilen(n: Werte | undefined, d: Daten): Zeile[] {
   const g = grundlagen(n);
@@ -35,9 +35,9 @@ export function zeilen(n: Werte | undefined, d: Daten): Zeile[] {
     const modell = !ohne && aufbau ? rechenmodell(typ, d.schichten(aufbau), d.baustoff) : null;
     const offen = modell ? fehlt(modell) : [], rechnet = !!modell && modell.schichten.length > 0 && !offen.length;
     const r = rechnet ? berechne(modell!) : null;
-    const u = ohne ? zahl(w.uw) : r ? r.u.u : null;
+    const u = ohne ? zahlOderNull(w.uw) : r ? r.u.u : null;
     const umax = hoechstwert({ typ, massnahme: String(w.massnahme ?? ''), zone: String(w.zone ?? '') }, g.soll, g.zone);
-    const eigen = zahl(w.flaeche), ausModell = eigen == null && !!aufbau ? d.modellFlaeche(aufbau) : null;
+    const eigen = zahlOderNull(w.flaeche), ausModell = eigen == null && !!aufbau ? d.modellFlaeche(aufbau) : null;
     return { id: b.id, kurz: String(w.kurz ?? ''), name: String(w.name || typTitel(typ)), typ, typTitel: typTitel(typ), massnahme: massnahmen(typ).find((m) => m.nr === w.massnahme),
       flaeche: eigen ?? ausModell, flaecheAusModell: eigen == null && ausModell != null, modell, fehlt: offen, r, u, umax,
       ok: u == null || umax == null ? null : Math.round(u * 100) / 100 <= umax + 1e-9, stufe: stufe(u, umax), aufbau };

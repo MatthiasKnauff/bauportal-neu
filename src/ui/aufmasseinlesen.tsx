@@ -9,8 +9,8 @@ import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { tabelleWaehlen } from './baukasten/dateiwahl';
 import { spaltenZiehbar } from './baukasten/spalten';
+import { mengeText } from '../kern/werttext';
 
-const zahlText = (n: unknown) => (n == null || n === '' ? '' : Number(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 
 /** mengen: die Mengen laut Firma der Rechnung je Position (Einträge „rechnungsmenge“). */
 export function AufmassEinlesen(p: { lv: Zeile; rechnung: Zeile; positionen: Zeile[]; mengen: Map<string, Zeile> }) {
@@ -71,8 +71,8 @@ export function MengenTabelle(p: { treffer: AufmassTreffer[]; fremd: string[]; p
                   <td><input type="checkbox" checked={!p.aus.has(t.position)} aria-label={`${t.oz} übernehmen`}
                     onChange={(e) => { const s = new Set(p.aus); if (e.currentTarget.checked) s.delete(t.position); else s.add(t.position); p.setAus(s); }} /></td>
                   <td>{t.oz}</td><td>{kurz(t.position)}</td>
-                  <td class="zahl">{zahlText(bisher(t.position))}</td>
-                  <td class="zahl" title={t.zeilen > 1 ? `Summe aus ${t.zeilen} Zeilen` : undefined}>{zahlText(t.menge)}{t.zeilen > 1 ? ` (${t.zeilen})` : ''}</td>
+                  <td class="zahl">{mengeText(bisher(t.position))}</td>
+                  <td class="zahl" title={t.zeilen > 1 ? `Summe aus ${t.zeilen} Zeilen` : undefined}>{mengeText(t.menge)}{t.zeilen > 1 ? ` (${t.zeilen})` : ''}</td>
                 </tr>
               )}</For>
             </tbody>

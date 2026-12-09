@@ -4,7 +4,7 @@
 // Es zählen die letzten 5 Jahre; Preise außerhalb von 0,3- bis 3-fach des Katalogpreises gelten als Ausreißer (wie bisher).
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
-import { rund2, nummerUndName } from '../../kern/werttext';
+import { rund2, nummerUndName, ohneUmlaute } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export interface Erfahrung { ep: number; datum: string; art: 'auftrag' | 'median' | 'hand' | 'angebot'; projekt: string | null; firma: string | null; menge: number | null; notiz: string; lv?: string; id?: string;
@@ -12,7 +12,7 @@ export interface Erfahrung { ep: number; datum: string; art: 'auftrag' | 'median
   aehnlich?: { oz: string; kurztext: string; naehe: number } }
 /** Wie nah zwei Kurztexte sind (0–1): gemeinsame Wörter ab drei Buchstaben und Zahlen, bezogen auf alle Wörter beider Texte. */
 export function textNaehe(a: string, b: string): number {
-  const w = (t: string) => new Set(t.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').split(/[^a-z0-9,]+/).filter((x) => x.length >= 3 || /\d/.test(x)));
+  const w = (t: string) => new Set(ohneUmlaute(t).split(/[^a-z0-9,]+/).filter((x) => x.length >= 3 || /\d/.test(x)));
   const x = w(a), y = w(b); if (!x.size || !y.size) return 0;
   let gemeinsam = 0; for (const t of x) if (y.has(t)) gemeinsam++;
   return gemeinsam / (x.size + y.size - gemeinsam);

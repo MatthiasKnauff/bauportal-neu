@@ -20,7 +20,7 @@ import { merken as speichern, holen } from './unterbau/speicher';
 import { Dialog } from './baukasten/dialog';
 import { KatalogBaum, katalogAnzahl, katalogeLaden, katalogNamen, type Katalogzeile } from './katalogbaum';
 import { ausKorb, korb, korbLeeren, korbWerte } from './korb';
-import { geld, projektTitel } from '../kern/werttext';
+import { geld, projektTitel, nachNummer } from '../kern/werttext';
 import { Haken, auswahlAnlegen, auswahlKlick } from './baukasten/auswahl';
 import { PositionKarte } from './positionkarte';
 import { EigenePreise } from './eigenepreise';
@@ -68,7 +68,7 @@ const HINWEIS = 'Klick wählt · Strg+Klick dazu/weg · Umschalt+Klick von–bis
 /** Reiter „Kataloge“ rechts im LV (wie bisher; Knopf „Kataloge“ in der Menüleiste öffnet ihn). */
 export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const g = gemerkt();
-  const projekte = () => lebende('projekt').sort((a, b) => Number(b.id === p.ziel.werte.projekt) - Number(a.id === p.ziel.werte.projekt) || String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
+  const projekte = () => lebende('projekt').sort((a, b) => Number(b.id === p.ziel.werte.projekt) - Number(a.id === p.ziel.werte.projekt) || nachNummer(a, b));
   katalogeLaden();
   // früher gemerkte Quellen (Positionsdatenbank, eingelesener Katalog, eigene Positionen) sind jetzt Kataloge im Baum
   const alt = (q?: string) => (q === 'katalog:position' ? BAUM + 'Positionsdatenbank' : q?.startsWith('katalog:import:') ? BAUM + q.slice(15) : q === 'katalog:eigen' ? BAUM + 'Eigene Positionen des Büros' : q);

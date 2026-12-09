@@ -8,6 +8,7 @@ import { abgerechnetAus, standAus, zeilenBis } from './aufmass';
 import { epAus } from './freigabe';
 import { LV_STATUS } from './beipackzettel';
 import { BUERO_ID } from '../verwaltung/beipackzettel';
+import { nachNummer } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 /** Was zu den Zahlen eines LV gehört (alle Positionen mit Nachträgen, die Angebote und ihre Preise, Nachträge, Rechnungen, Aufmaß). */
@@ -53,7 +54,7 @@ export const KOSTENKONTROLLE_QUELLE: Druckquelle = {
     { objekt: 'angebot_preis', feld: 'projekt', wert: 'id' }, { objekt: 'nachtrag', feld: 'lv', aus: { objekt: 'lv', feld: 'id' } }, { objekt: 'rechnung', feld: 'lv', aus: { objekt: 'lv', feld: 'id' } },
     { objekt: 'aufmass', feld: 'lv', aus: { objekt: 'lv', feld: 'id' } }, { objekt: 'kontakt', feld: 'id', aus: { objekt: 'angebot', feld: 'bieter' } }, { objekt: 'gewerk', feld: 'id', aus: { objekt: 'lv', feld: 'gewerk' } }],
   tabellen: (hole: Hole, projekt) => {
-    const lvs = hole('lv', 'projekt', projekt.id).filter((l) => !l.werte.archiviert).sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
+    const lvs = hole('lv', 'projekt', projekt.id).filter((l) => !l.werte.archiviert).sort(nachNummer);
     const S = { schaetzung: 0, bestes: 0, auftrag: 0, nachtraege: 0, abgerechnet: 0, offen: 0, v: 0, s: 0 };
     const zeilen = lvs.map((l) => {
       const angebote = hole('angebot', 'lv', l.id), ids = new Set(angebote.map((a) => a.id));
@@ -80,7 +81,7 @@ export const GEWAEHRLEISTUNG_QUELLE: Druckquelle = {
   tabellen: (hole: Hole, projekt) => {
     const buero = hole('buero', 'id', BUERO_ID)[0]?.werte ?? {}, de = (iso: string) => (iso ? iso.split('-').reverse().join('.') : '');
     const geerbt = (l: { werte: Werte }, f: string) => [l.werte[f], projekt.werte[`lv_${f}`], buero[`lv_${f}`]].find((x) => x != null && x !== '') ?? null;
-    const zeilen = hole('lv', 'projekt', projekt.id).filter((l) => !l.werte.archiviert).sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }))
+    const zeilen = hole('lv', 'projekt', projekt.id).filter((l) => !l.werte.archiviert).sort(nachNummer)
       .flatMap((l) => { const auftrag = hole('angebot', 'lv', l.id).find((a) => a.werte.beauftragt === true); if (!auftrag) return [];
         const w = { ...l.werte, gewaehrleistung_jahre: geerbt(l, 'gewaehrleistung_jahre'), ma_form: geerbt(l, 'ma_form') }, b = bedingungenAus(w), bis = gewaehrleistungBis(b);
         return [{ zellen: [String(l.werte.nummer ?? ''), String(l.werte.name ?? ''), String(hole('kontakt', 'id', String(auftrag.werte.bieter ?? ''))[0]?.werte.name ?? ''),

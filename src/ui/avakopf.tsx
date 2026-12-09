@@ -19,7 +19,7 @@ import { geerbt, istLeer } from '../kern/erben';
 import type { Wert } from '../kern/modell';
 import { darf, modell } from './unterbau/api';
 import { holen, merken } from './unterbau/speicher';
-import { nummerUndName } from '../kern/werttext';
+import { nummerUndName, nachNummer } from '../kern/werttext';
 
 const [aktivesLv, setAktivesLv] = createSignal<string | null>(null);
 export { setAktivesLv };
@@ -32,7 +32,7 @@ export const [lvBefehle, setLvBefehle] = createSignal<LvBefehle | null>(null);
 export const [lvReiter, setLvReiter] = createSignal<string | null>(null);
 
 /** Reihenfolge der LVs: nach Nummer, archivierte am Ende. */
-export const lvFolge = (a: Zeile, b: Zeile) => Number(!!a.werte.archiviert) - Number(!!b.werte.archiviert) || String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true });
+export const lvFolge = (a: Zeile, b: Zeile) => Number(!!a.werte.archiviert) - Number(!!b.werte.archiviert) || nachNummer(a, b);
 /** Das gewählte LV des Projekts – sonst sein erstes (nach Nummer). */
 /** Die Ausschreibungsdaten eines LV als Fenster über der Ansicht – nur die Abschnitte, die nur die Ausschreibung betreffen
  *  (lv.eigeneFenster); Nummer, Bezeichnung, Gewerk usw. stehen in der Karte des LV. */

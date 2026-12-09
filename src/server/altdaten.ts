@@ -22,7 +22,7 @@ import { MIT_ERLEDIGT } from '../module/bautagebuch/beipackzettel';
 import { planUebernehmen } from './bauzeitenplan';
 import { abgleicher, merken, type Vorschau, type Zahl } from './uebernahme';
 import { bauherrZuordnen } from './grundausstattung';
-import { textVon, jsonAus } from '../kern/werttext';
+import { textVon, jsonAus, tagAus } from '../kern/werttext';
 
 type Alt = Record<string, unknown>;
 interface Export { format?: number; tables?: Record<string, Alt[]> }
@@ -31,7 +31,6 @@ export interface Uebersetzt { kontakte: Fest[]; projekte: Fest[]; berichte: (Fes
 
 const ARTEN: Record<string, string> = { anwesende: 'anwesend', notizen: 'notiz', maengel: 'mangel', zu_erledigen: 'aufgabe', weisungen: 'weisung' };
 const zahl = (w: unknown) => { const n = Number(textVon(w).replace(',', '.').replace(/[^\d.-]/g, '')); return textVon(w) && Number.isFinite(n) ? n : null; };
-const datum = (w: unknown) => (/^\d{4}-\d{2}-\d{2}/.exec(textVon(w))?.[0] ?? '');
 /** Kopf eines Befehls aus der Übernahme – gilt als gesehen, Herkunft „uebernahme“ */
 const kopf = () => ({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'uebernahme' as const });
 
@@ -57,8 +56,8 @@ export function altdatenLesen(roh: unknown): Uebersetzt {
   const projekte = t.projects.filter((p) => textVon(p.name)).map((p): Fest => ({ kennung: `alt:projekt:${p.id}`, werte: {
     name: textVon(p.name), bauherr: textVon(p.client), strasse: textVon(p.street), plz: textVon(p.zip), ort: textVon(p.city), ordner: textVon(p.folder), status: Number(p.archived) ? 'archiviert' : 'aktiv' } }));
   const projektDa = new Set(projekte.map((p) => p.kennung));
-  const berichte = t.reports.filter((r) => projektDa.has(`alt:projekt:${r.project_id}`) && datum(r.date)).map((r) => ({ kennung: `alt:bericht:${r.id}`, projekt: `alt:projekt:${r.project_id}`, bauleitung: textVon(r.site_manager), werte: {
-    nummer: zahl(r.number), datum: datum(r.date), uhrzeit: /^\d{1,2}:\d{2}/.exec(textVon(r.time))?.[0] ?? '', titel: `Tagesbericht ${zahl(r.number) ?? ''}`.trim(),
+  const berichte = t.reports.filter((r) => projektDa.has(`alt:projekt:${r.project_id}`) && tagAus(r.date)).map((r) => ({ kennung: `alt:bericht:${r.id}`, projekt: `alt:projekt:${r.project_id}`, bauleitung: textVon(r.site_manager), werte: {
+    nummer: zahl(r.number), datum: tagAus(r.date), uhrzeit: /^\d{1,2}:\d{2}/.exec(textVon(r.time))?.[0] ?? '', titel: `Tagesbericht ${zahl(r.number) ?? ''}`.trim(),
     wetter: wetter(textVon(r.weather), textVon(r.precip)), temperatur: zahl(r.temp), luftfeuchte: zahl(r.humidity), wind: zahl(r.wind),
     aufgeraeumt: !!Number(r.chk_tidy), masskontrolle: !!Number(r.chk_measure), fotodoku: !!Number(r.chk_photos), firmen_angesprochen: !!Number(r.chk_firms) } as Werte }));
   const ohneDatum = t.reports.length - berichte.length;
@@ -75,7 +74,7 @@ export function altdatenLesen(roh: unknown): Uebersetzt {
     const firma = i.contact_id != null ? `alt:kontakt:${i.contact_id}` : namen.get(firmenname.toLowerCase()) ?? '';
     return { kennung: `alt:eintrag:${i.id}`, bericht, firma, werte: {
       art, text: art === 'anwesend' ? [firma ? '' : firmenname, textVon(i.activity)].filter(Boolean).join(' – ') : [textVon(i.text), !firma && firmenname ? `(${firmenname})` : ''].filter(Boolean).join(' '),
-      personen: art === 'anwesend' ? zahl(i.headcount) : null, frist: art === 'anwesend' ? '' : datum(i.due), erledigt: MIT_ERLEDIGT.includes(art) && !!Number(i.done), reihe: n } as Werte };
+      personen: art === 'anwesend' ? zahl(i.headcount) : null, frist: art === 'anwesend' ? '' : tagAus(i.due), erledigt: MIT_ERLEDIGT.includes(art) && !!Number(i.done), reihe: n } as Werte };
   });
   if (fremd) hinweise.push(`${fremd} Einträge aus Abschnitten, die es im neuen Bautagebuch nicht gibt, wurden ausgelassen.`);
   const bildreihe = new Map<string, number>();

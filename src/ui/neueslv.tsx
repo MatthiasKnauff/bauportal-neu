@@ -1,6 +1,6 @@
 // Neues LV (wie im bisherigen Bauportal: „Womit anfangen?“): leer, aus einer GAEB-Datei, als Kopie eines LV (auch aus anderen
 // Projekten, ohne Preise), aus dem Gebäudemodell oder aus der Kostenermittlung (mit Schätzpreisen). Bezeichnung, Gewerk und Nummer gleich dabei.
-import { projektTitel } from '../kern/werttext';
+import { projektTitel, nachNummer } from '../kern/werttext';
 import { For, Show, createSignal } from 'solid-js';
 import { kostenWahl } from './baukosten';
 import { lvAbgleichen } from './lvquelle';
@@ -33,9 +33,9 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
   const m = modell('lv'), feld = (n: string) => m.felder.find((f) => f.name === n)!;
   const [name, setName] = createSignal(''), [gewerk, setGewerk] = createSignal<Wert>(null), [nr, setNr] = createSignal(naechsteLaufnummer(nummernIm(p.projekt)));
   const [weg, setWeg] = createSignal<Weg>('leer');
-  const projekte = () => lebende('projekt').filter((x) => lebende('lv').some((l) => l.werte.projekt === x.id)).sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
+  const projekte = () => lebende('projekt').filter((x) => lebende('lv').some((l) => l.werte.projekt === x.id)).sort(nachNummer);
   const [quellProjekt, setQuellProjekt] = createSignal(projekte().some((x) => x.id === p.projekt) ? p.projekt : projekte()[0]?.id ?? '');
-  const lvs = () => lebende('lv').filter((l) => l.werte.projekt === quellProjekt()).sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
+  const lvs = () => lebende('lv').filter((l) => l.werte.projekt === quellProjekt()).sort(nachNummer);
   const [quelle, setQuelle] = createSignal(lvs()[0]?.id ?? '');
   const [mengen, setMengen] = createSignal(true);
   const kw = kostenWahl(p.projekt), kv = kw.versionen, kq = kw.quelle;

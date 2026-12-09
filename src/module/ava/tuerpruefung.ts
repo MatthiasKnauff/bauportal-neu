@@ -5,12 +5,12 @@ import type { Werte } from '../../kern/modell';
 import { TUER_WERTE } from './tueren';
 import { aufbauVon, blaetter } from './fensterbau';
 import { zubehoerDesFensters } from './fensterzubehoer';
+import { geld } from '../../kern/werttext';
 
 export interface Befund { stufe: 'warnung' | 'hinweis'; text: string }
 
 /** Maß in m – eingetragen in m oder mm (ab 10 gilt es als mm). */
 const meter = (w: unknown): number | null => { const n = typeof w === 'number' ? w : Number(String(w ?? '').replace(',', '.')); return w === null || w === undefined || w === '' || !Number.isFinite(n) ? null : n >= 10 ? n / 1000 : n; };
-const m2 = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Die Befunde einer Zeile; alle: die Zeilen der Liste (für doppelte Nummern). */
 export function tuerPruefen(t: Werte, alle: Werte[]): Befund[] {
@@ -28,20 +28,20 @@ export function tuerPruefen(t: Werte, alle: Werte[]): Befund[] {
   if (!s('raumname') && !s('raum')) i('Raum fehlt');
   if (b === null || h === null) w('Breite oder Höhe fehlt');
   if (tuer && b !== null && h !== null) {
-    if (b < 0.55 || b > 3.2) w(`Breite ${m2(b)} m ist für eine Tür ungewöhnlich`);
-    if (h < 1.98) w(`Höhe ${m2(h)} m – lichte Durchgangshöhe von 2,00 m ist so kaum möglich`);
-    if (h > 3.5) w(`Höhe ${m2(h)} m ist für eine Tür ungewöhnlich`);
+    if (b < 0.55 || b > 3.2) w(`Breite ${geld(b)} m ist für eine Tür ungewöhnlich`);
+    if (h < 1.98) w(`Höhe ${geld(h)} m – lichte Durchgangshöhe von 2,00 m ist so kaum möglich`);
+    if (h > 3.5) w(`Höhe ${geld(h)} m ist für eine Tür ungewöhnlich`);
     if (hat.has('bf') && b < 1.01) w('barrierefrei: Rohbaubreite unter 1,01 m – lichte Breite 0,90 m (DIN 18040) wird kaum erreicht');
   }
-  if (fenster && b !== null && h !== null && (b < 0.25 || b > 6 || h < 0.25 || h > 4)) w(`Maß ${m2(b)} × ${m2(h)} m ist für ein Fenster ungewöhnlich`);
-  if (tuer && br !== null && br > 0.25) i(`Tür mit Brüstung ${m2(br)} m?`);
+  if (fenster && b !== null && h !== null && (b < 0.25 || b > 6 || h < 0.25 || h > 4)) w(`Maß ${geld(b)} × ${geld(h)} m ist für ein Fenster ungewöhnlich`);
+  if (tuer && br !== null && br > 0.25) i(`Tür mit Brüstung ${geld(br)} m?`);
   if (fenster && br === null && !rettung) i('Brüstungshöhe fehlt');
   if (br !== null && br > 0 && br < 0.1 && !tuer) w(`Brüstung ${String(t.bruestung).replace('.', ',')} – Tippfehler?`);
-  if (fenster && br !== null && br < 0.9 && !/^(eg|kg|ug)$/i.test(s('geschoss')) && !/absturz/.test(text)) w(`Brüstung ${m2(br)} m im ${s('geschoss') || 'Obergeschoss'} – Absturzsicherung prüfen`);
+  if (fenster && br !== null && br < 0.9 && !/^(eg|kg|ug)$/i.test(s('geschoss')) && !/absturz/.test(text)) w(`Brüstung ${geld(br)} m im ${s('geschoss') || 'Obergeschoss'} – Absturzsicherung prüfen`);
   if (rettung) {
-    if (b !== null && h !== null && (b < 0.9 || h < 1.2)) w(`2. Rettungsweg: ${m2(b)} × ${m2(h)} m – lichte Öffnung mindestens 0,90 × 1,20 m`);
+    if (b !== null && h !== null && (b < 0.9 || h < 1.2)) w(`2. Rettungsweg: ${geld(b)} × ${geld(h)} m – lichte Öffnung mindestens 0,90 × 1,20 m`);
     else if (b !== null && h !== null) i('2. Rettungsweg: lichte Öffnung (nicht Rohbaumaß) mindestens 0,90 × 1,20 m prüfen');
-    if (br !== null && br > 1.2) w(`2. Rettungsweg: Brüstung ${m2(br)} m – höchstens 1,20 m`);
+    if (br !== null && br > 1.2) w(`2. Rettungsweg: Brüstung ${geld(br)} m – höchstens 1,20 m`);
     if (zub.rollo !== undefined && !/kurbel|notöffn|notoeffn/i.test(s('bem'))) w('2. Rettungsweg mit Rollladen: von innen ohne Strom zu öffnen (Handkurbel)?');
     if (alleFest) w('2. Rettungsweg, aber festverglast');
   }

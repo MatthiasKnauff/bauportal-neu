@@ -12,6 +12,7 @@ import { lvAbgleichBefehle, lvName, modellQuelle, positionenVon } from './lvquel
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { nachNummer } from '../kern/werttext';
 
 /** Je LV aus dem Modell: Leistungen im Block, Titel nach Kostengruppe – ein LV je Leistungsbereich braucht keinen Titel je Bereich. */
 const GLIEDERUNG = gliederungText({ bloecke: 'leistung', ebenen: 'gliederung', titel: 'kg' });
@@ -24,7 +25,7 @@ export interface Aufteilen { gruppen: () => { name: string; anzahl: number; scho
 export function aufteilenAnlegen(projekt: string): Aufteilen {
   const q = modellQuelle(projekt);
   const lvs = () => lebende('lv').filter((l) => l.werte.projekt === projekt && String(l.werte.status ?? 'bearbeitung') === 'bearbeitung')
-    .sort((a, b) => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
+    .sort(nachNummer);
   // je Gruppe: Zahl der Positionen und in welchen LVs davon schon etwas steht (jedes LV in seiner eigenen Gliederung gerechnet)
   const gruppen = createMemo(() => {
     const m = new Map<string, { name: string; anzahl: number; schon: string[] }>();

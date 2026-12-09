@@ -24,7 +24,7 @@ import { Formular } from './baukasten/formular';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { darf, modell, ruf } from './unterbau/api';
 import { Detailkarte } from './baukasten/detailkarte';
-import { euro0, euro, projektTitel } from '../kern/werttext';
+import { euro0, euro, projektTitel, nachNummer } from '../kern/werttext';
 
 const h = (min: number) => (min ? `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h` : '–');
 const STUFEN = STATUS.filter(([k]) => k !== 'abgelehnt');
@@ -348,7 +348,7 @@ function UeberschlagErgebnis(p: { z: Zeile }) {
 /** Überschlag (wie bisher): dieselbe Rechnung wie ein Auftrag nach HOAI; „In ein Projekt übernehmen“ macht daraus einen Auftrag im Stand Angebot. */
 function Ueberschlag(p: { z: Zeile }) {
   const r = createMemo(() => ueberschlagRechnung(p.z)), a = () => r().a, k = () => r().k;
-  const projekte = () => lebende('projekt').filter((x) => x.werte.status !== 'archiviert').sort((x, y) => String(x.werte.nummer ?? '').localeCompare(String(y.werte.nummer ?? ''), 'de', { numeric: true }));
+  const projekte = () => lebende('projekt').filter((x) => x.werte.status !== 'archiviert').sort(nachNummer);
   const uebernehmen = (projekt: string) => {
     const id = neueKennung(), w = p.z.werte;
     ausfuehrenMehrere([{ objekt: 'honorar_auftrag', art: 'anlegen', objektId: id, werte: { projekt, name: String(w.wofuer ?? 'Auftrag'), status: 'angebot', art: 'hoai', datum: heuteIso(), kosten: a().kosten, zone: String(a().zone), satz: a().satz, umbau: a().umbau,

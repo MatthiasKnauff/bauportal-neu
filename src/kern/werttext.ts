@@ -75,8 +75,12 @@ export const kennungen = (x: unknown): string[] => String(x ?? '').split(',').fi
 /** Sortieren wie in allen Tabellen und Filtern: deutsch, Zahlen als Zahlen („Pos 2“ vor „Pos 10“), Groß/klein und Akzente gleich */
 export const vergleich = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 /** „A528 Neubau Müller“: Nummer und Name eines Projekts, LVs, Kontakts … – was fehlt, fällt weg */
+/** Reihenfolge nach der Nummer (Projekte, LVs …): „2“ vor „10“ */
+export const nachNummer = (a: { werte: { nummer?: unknown } }, b: { werte: { nummer?: unknown } }): number => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true });
 export const nummerUndName = (w: { nummer?: unknown; name?: unknown } | null | undefined): string => [w?.nummer, w?.name].filter(Boolean).join(' ');
 export const textVon = (w: unknown): string => (w == null ? '' : String(w)).trim();
+/** Der Tag (JJJJ-MM-TT) am Anfang eines Werts – '' wenn keiner dasteht */
+export const tagAus = (w: unknown): string => (/^\d{4}-\d{2}-\d{2}/.exec(textVon(w))?.[0] ?? '');
 /** Schalter des Büros „Projektnummer verwenden“ (08.12.2026, Vorgabe: aus): Ohne ihn zeigt das Bauportal Projekte überall nur mit ihrem Namen –
  *  in Listen, Kopfzeile, Ausdrucken, Mails und Ordnernamen. Gesetzt wird er einmal beim Start (Oberfläche: aus dem Büro; Server: ebenso). */
 let mitNummer = false;
@@ -92,6 +96,10 @@ export const euro0 = (n: number | null | undefined, leer = '–'): string => (n 
 /** Betrag mit Cent: „1.234,50“ – ohne Betrag „leer“ */
 export const geld = (n: number | null | undefined, leer = ''): string => (n == null || !Number.isFinite(n) ? leer : n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 /** Betrag mit Cent und €: „1.234,50 €“ – ohne Betrag „leer“ (ab Werk „–“). Einmal hier statt je Datei (Prüfung 07.12.2026). */
+/** Menge als Text, bis drei Nachkommastellen; leer bleibt leer */
+export const mengeText = (n: unknown): string => (n == null || n === '' ? '' : Number(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
+/** Zahl aus einem Wert – null, wenn leer oder keine Zahl */
+export const zahlOderNull = (v: unknown): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 export const euro = (n: number | null | undefined, leer = '–'): string => (n == null || !Number.isFinite(n) ? leer : `${geld(n)} €`);
 
 /** JSON aus einem Textfeld (Listen, Einstellungen in einem Feld): leer oder unlesbar → „sonst“. Einmal hier statt je Datei (Prüfung 07.12.2026). */
@@ -103,3 +111,5 @@ export function jsonAus<T>(roh: unknown, sonst: T): T {
 
 /** Klein und ohne Umlaute (ä → ae, ß → ss) – zum Vergleichen und Suchen von Namen. */
 export const ohneUmlaute = (t: unknown): string => String(t ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+/** Nur Buchstaben und Ziffern, klein und ohne Umlaute – zum Vergleichen von Namen und Überschriften („Müller-Bau GmbH“ = „muellerbaugmbh“). */
+export const nurZeichen = (t: unknown): string => ohneUmlaute(t).replace(/[^a-z0-9]/g, '');

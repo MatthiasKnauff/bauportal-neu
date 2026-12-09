@@ -6,7 +6,7 @@
 // Bautagebuchs (Kennungen „alt:projekt:…“, „alt:kontakt:…“) – die alte Datenbank teilt sich diese Tabellen mit ihm.
 import type { PoolClient } from 'pg';
 import type { Werte } from '../kern/modell';
-import { jsonAus, textVon } from '../kern/werttext';
+import { jsonAus, textVon, tagAus } from '../kern/werttext';
 import { abgleicher, type Eintrag } from './uebernahme';
 import { altBereich, altTabellen, type AltLesen } from './altdb';
 
@@ -17,7 +17,6 @@ interface AltPos { id?: string; typ?: string; oz?: string; kurz?: string; lang?:
 
 const HERKUNFT = 'uebernahme';
 const zahl = (w: unknown): number | null => { if (w === null || w === undefined || w === '') return null; const n = typeof w === 'number' ? w : Number(String(w).replace(',', '.')); return Number.isFinite(n) ? n : null; };
-const datum = (w: unknown) => (/^\d{4}-\d{2}-\d{2}/.exec(textVon(w))?.[0] ?? '');
 /** Positionsarten: alt N, E (Bedarf), A (Alternativ), P (Pauschal), S (Stundenlohn), Z (Zuschlag), T (Hinweis), V (Vorbemerkung) */
 const ART: Record<string, string> = { N: 'normal', E: 'bedarf', A: 'alternativ', P: 'pauschal', S: 'stundenlohn', Z: 'zuschlag', T: 'hinweis', V: 'vorbemerkung' };
 const LV_STAND: Record<string, string> = { entwurf: 'bearbeitung', versendet: 'versendet', angebote: 'angebote', vergeben: 'vergeben', abgerechnet: 'vergeben', aufgehoben: 'aufgehoben' };
@@ -85,9 +84,9 @@ export async function avaPlanen(lesen: AltLesen, c: PoolClient, register: import
       const ak = `altdb:angebot:${x.id}`, beauftragt = v.angebot_id != null && String(v.angebot_id) === String(x.id);
       if (beauftragt) beauftragtDa = true;
       const ad = jsonAus<Alt>(x.daten, {});
-      angE.push({ kennung: ak, werte: () => ({ projekt, lv: a.ort.lv!.get(k)!, bieter, eingang: datum(x.eingang), nachlass: zahl(x.nachlass) || null, nachlass_eur: zahl(x.nachlass_eur) || null,
-        skonto: zahl(x.skonto) || null, skonto_tage: zahl(x.skonto_tage) || null, notiz: textVon(x.notiz), nummer: textVon(ad.nummer), angebot_vom: datum(ad.datum ?? ad.angebot_vom),
-        beauftragt, auftragsdatum: beauftragt ? datum(v.datum) : '' }) });
+      angE.push({ kennung: ak, werte: () => ({ projekt, lv: a.ort.lv!.get(k)!, bieter, eingang: tagAus(x.eingang), nachlass: zahl(x.nachlass) || null, nachlass_eur: zahl(x.nachlass_eur) || null,
+        skonto: zahl(x.skonto) || null, skonto_tage: zahl(x.skonto_tage) || null, notiz: textVon(x.notiz), nummer: textVon(ad.nummer), angebot_vom: tagAus(ad.datum ?? ad.angebot_vom),
+        beauftragt, auftragsdatum: beauftragt ? tagAus(v.datum) : '' }) });
       const preise = beauftragt && Object.keys(vergabePreise).length ? vergabePreise : jsonAus<Record<string, unknown>>(x.preise, {});
       for (const [pid, ep] of Object.entries(preise)) if (zahl(ep) !== null) preisE.push({ kennung: `altdb:preis:${x.id}:${pid}`,
         werte: () => ({ projekt, angebot: a.ort.angebot!.get(ak)!, position: a.ort.lv_position?.get(`altdb:pos:${l.id}:${pid}`) ?? null, ep: zahl(ep) }) });
@@ -97,7 +96,7 @@ export async function avaPlanen(lesen: AltLesen, c: PoolClient, register: import
       const bieter = n.kontakt(v.contact_id, v.bieter);
       if (bieter) {
         const ak = `altdb:auftrag:${l.id}`;
-        angE.push({ kennung: ak, werte: () => ({ projekt, lv: a.ort.lv!.get(k)!, bieter, beauftragt: true, auftragsdatum: datum(v.datum), nachlass: zahl(v.nachlass) || null, skonto: zahl(v.skonto) || null }) });
+        angE.push({ kennung: ak, werte: () => ({ projekt, lv: a.ort.lv!.get(k)!, bieter, beauftragt: true, auftragsdatum: tagAus(v.datum), nachlass: zahl(v.nachlass) || null, skonto: zahl(v.skonto) || null }) });
         for (const [pid, ep] of Object.entries(vergabePreise)) if (zahl(ep) !== null) preisE.push({ kennung: `altdb:auftragspreis:${l.id}:${pid}`,
           werte: () => ({ projekt, angebot: a.ort.angebot!.get(ak)!, position: a.ort.lv_position?.get(`altdb:pos:${l.id}:${pid}`) ?? null, ep: zahl(ep) }) });
       } else ohneBieter++;

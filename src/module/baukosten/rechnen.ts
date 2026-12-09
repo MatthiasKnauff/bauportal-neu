@@ -3,7 +3,7 @@
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { aufbauPreis } from '../gebaeudemodell/baukasten';
-import { rund2, jsonAus } from '../../kern/werttext';
+import { rund2, jsonAus, zahlOderNull } from '../../kern/werttext';
 
 /** Ziel-Band je Stufe (± %, von – bis): OLG Hamm, Beschluss vom 17.09.2020 – 17 U 75/19 (Kostenschätzung 30–40 %, Kostenberechnung 20–25 %,
  *  Kostenanschlag 10–15 %, jeweils bezogen auf die Kostenfeststellung). Kostenrahmen und -voranschlag dort nicht genannt: wie Schätzung bzw.
@@ -31,7 +31,6 @@ export interface Basiszeile {
 export interface Kostenzeile extends Basiszeile { mengeModell: number; handMenge: boolean; epModell: number | null; handEp: boolean; betrag: number }
 export interface Ansatz { ep?: number | null; menge?: number | null }
 type E = { id: string; werte: Werte };
-const n = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const EINHEIT: Record<string, string> = { m2: 'm²', m: 'm', stk: 'St', m3: 'm³' };
 
 /** Zeilen aus dem Gebäudemodell wie bisher: je Bauteil eine – Menge, Preis seines Aufbaus je Einheit (Σ Faktor × Preis der Positionen
@@ -42,7 +41,7 @@ export function modellZeilen(bauteile: E[], aufbauten: Record<string, E | undefi
   return bauteile.map((b) => {
     const a = aufbauten[String(b.werte.aufbau ?? '')], pr = a ? aufbauPreis(a, schichten, positionen, faktor) : null;
     return { schluessel: b.id, art: t(b.werte, 'art'), kg: t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer'), aufbau: t(a?.werte, 'name'), element: t(a?.werte, 'vorlage'),
-      name: t(b.werte, 'name'), einheit: EINHEIT[t(b.werte, 'einheit') || 'm2'] ?? t(b.werte, 'einheit'), menge: n(b.werte.menge) ?? 0,
+      name: t(b.werte, 'name'), einheit: EINHEIT[t(b.werte, 'einheit') || 'm2'] ?? t(b.werte, 'einheit'), menge: zahlOderNull(b.werte.menge) ?? 0,
       ep: pr && pr.mittel > 0 ? rund2(pr.mittel) : null, epVon: pr && pr.von > 0 ? rund2(pr.von) : null, epBis: pr && pr.bis > 0 ? rund2(pr.bis) : null,
       quelle: t(b.werte, 'kennung') ? 'ifc' : 'hand' };
   });
@@ -50,8 +49,8 @@ export function modellZeilen(bauteile: E[], aufbauten: Record<string, E | undefi
 
 /** Kostenzeilen: Menge und Preis von Hand aus den Ansätzen (Schlüssel = Bauteil), Betrag = Menge × Preis. */
 export const kostenzeilen = (basis: Basiszeile[], ansaetze: Record<string, Ansatz>): Kostenzeile[] => basis.map((z) => {
-  const a = ansaetze[z.schluessel] ?? {}, ep = n(a.ep) ?? z.ep, menge = n(a.menge) ?? z.menge;
-  return { ...z, ep, menge, epModell: z.ep, mengeModell: z.menge, handEp: n(a.ep) != null, handMenge: n(a.menge) != null, betrag: rund2(menge * (ep ?? 0)) };
+  const a = ansaetze[z.schluessel] ?? {}, ep = zahlOderNull(a.ep) ?? z.ep, menge = zahlOderNull(a.menge) ?? z.menge;
+  return { ...z, ep, menge, epModell: z.ep, mengeModell: z.menge, handEp: zahlOderNull(a.ep) != null, handMenge: zahlOderNull(a.menge) != null, betrag: rund2(menge * (ep ?? 0)) };
 });
 
 /** Festgehaltener Stand einer Kostenermittlung (Feld „stand“) – null, solange keiner festgehalten ist. */

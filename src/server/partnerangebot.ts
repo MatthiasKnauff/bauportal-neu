@@ -13,7 +13,7 @@ import { gaebDekodieren, gaebLesen } from '../module/ava/gaeb';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import type { Db } from './db';
 import { werteAus } from './druck';
-import { geld } from '../kern/werttext';
+import { geld, mengeText } from '../kern/werttext';
 
 /** Vergabearten der VOB/A (öffentliche Auftraggeber): Angebote sieht das Büro erst bei der Eröffnung. */
 export const OEFFENTLICH = new Set(['Öffentliche Ausschreibung', 'Beschränkte Ausschreibung', 'Freihändige Vergabe / Verhandlungsvergabe']);
@@ -47,7 +47,6 @@ export function zahlAus(s: string | null | undefined): number | null {
   const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t);
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 }
-const menge = (n: unknown) => (n == null || n === '' ? '' : Number(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 
 /** Alles, was die Seite braucht: LV (mit den geerbten Einstellungen), Positionen, Stand der Bieter:in. */
 export async function angebotLage(db: Db, register: Modulregister, freigabe: { id: string; f: Werte }): Promise<Lage | null> {
@@ -165,14 +164,14 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
     const zusatzArt = art === 'bedarf' ? ' <small>(Bedarf)</small>' : art === 'alternativ' ? ' <small>(Alternative)</small>' : art === 'zuschlag' ? ' <small>(Zuschlag in %)</small>' : '';
     return `<tr${rot.has(p.id) ? ' class="rot"' : ''} data-oz="${oz}"${weg(oz)}><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}${zusatzArt}${pflicht(p, l.einstellung.bedarf) ? '' : ' <small>– freiwillig</small>'}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id)}
       ${zu ? (l.entwurf.angaben[p.id] ? `<p>Angaben: ${sicher(l.entwurf.angaben[p.id]!)}</p>` : '') : `<label>Angaben (Fabrikat, Typ …) <input type="text" name="ag_${p.id}" value="${sicher(l.entwurf.angaben[p.id] ?? '')}" maxlength="500"></label>`}</td>
-      <td class="r">${menge(p.w.menge)} ${sicher(String(p.w.einheit ?? ''))}</td>
+      <td class="r">${mengeText(p.w.menge)} ${sicher(String(p.w.einheit ?? ''))}</td>
       <td class="r">${zu ? geld(ep) : `<input class="z" type="text" inputmode="decimal" name="ep_${p.id}" value="${geld(ep)}" aria-label="Einheitspreis ${oz}">`}</td><td class="r">${geld(gp)}</td></tr>`;
   };
   const zusatz = l.einstellung.zusatz ? `<h3>Zusätzliche Positionen</h3><p class="h">Was Sie zusätzlich anbieten möchten (z. B. eine nötige Leistung, die im LV fehlt).</p>
     <table class="kosten"><thead><tr><th>Kurztext</th><th class="r">Menge</th><th>Einheit</th><th class="r">EP €</th></tr></thead><tbody>${[...l.entwurf.zusatz, ...(zu ? [] : [null, null, null])].map((z, i) => zu
-      ? `<tr><td><div class="kt">${sicher(z!.kurztext)}</div>${z!.langtext ? `<p class="lt">${sicher(z!.langtext).replace(/\n/g, '<br>')}</p>` : ''}</td><td class="r">${menge(z!.menge)}</td><td>${sicher(z!.einheit)}</td><td class="r">${geld(z!.ep)}</td></tr>`
+      ? `<tr><td><div class="kt">${sicher(z!.kurztext)}</div>${z!.langtext ? `<p class="lt">${sicher(z!.langtext).replace(/\n/g, '<br>')}</p>` : ''}</td><td class="r">${mengeText(z!.menge)}</td><td>${sicher(z!.einheit)}</td><td class="r">${geld(z!.ep)}</td></tr>`
       : `<tr><td><input type="text" name="zk_${i}" value="${sicher(z?.kurztext ?? '')}" aria-label="Kurztext zusätzliche Position ${i + 1}">
-          <textarea name="zl_${i}" rows="2" maxlength="4000" placeholder="Langtext (optional)" aria-label="Langtext zusätzliche Position ${i + 1}">${sicher(z?.langtext ?? '')}</textarea></td><td class="r"><input class="z" type="text" name="zm_${i}" value="${menge(z?.menge)}" aria-label="Menge"></td><td><input class="e" type="text" name="ze_${i}" value="${sicher(z?.einheit ?? '')}" aria-label="Einheit"></td><td class="r"><input class="z" type="text" name="zp_${i}" value="${geld(z?.ep)}" aria-label="EP"></td></tr>`).join('')}</tbody></table>` : '';
+          <textarea name="zl_${i}" rows="2" maxlength="4000" placeholder="Langtext (optional)" aria-label="Langtext zusätzliche Position ${i + 1}">${sicher(z?.langtext ?? '')}</textarea></td><td class="r"><input class="z" type="text" name="zm_${i}" value="${mengeText(z?.menge)}" aria-label="Menge"></td><td><input class="e" type="text" name="ze_${i}" value="${sicher(z?.einheit ?? '')}" aria-label="Einheit"></td><td class="r"><input class="z" type="text" name="zp_${i}" value="${geld(z?.ep)}" aria-label="EP"></td></tr>`).join('')}</tbody></table>` : '';
   const feld = (name: string, titel: string, wert: string) => (zu ? `<p>${titel}: ${wert || '–'}</p>` : `<label>${titel} <input class="z" type="text" name="${name}" value="${sicher(wert)}"></label>`);
   // Dateien per Drag & Drop (das Dateifeld liegt unsichtbar über der Fläche – Ziehen und Klicken gehen ohne Skript)
   const ablage = (zweck: string, titel: string, hinweis: string, mehrere: boolean) => `<form method="post" action="/partner/${s}/datei" enctype="multipart/form-data">
@@ -192,7 +191,7 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
     <table class="kosten lv"><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Menge</th><th class="r">EP €</th><th class="r">GP €</th></tr></thead><tbody>${l.positionen.map(zeile).join('')}</tbody></table>
     <p class="summe">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · nach Nachlass: <b>${geld(sm.nachNachlass)} €</b>` : ''}</p></section>
     ${zusatz ? `<section class="block">${zusatz}</section>` : ''}
-    <section class="block"><h3>Konditionen</h3><div class="kond">${feld('nachlass', 'Nachlass in %', geld(l.entwurf.nachlass))}${feld('skonto', 'Skonto in %', geld(l.entwurf.skonto))}${feld('skonto_tage', 'binnen Tagen', menge(l.entwurf.skonto_tage))}</div>
+    <section class="block"><h3>Konditionen</h3><div class="kond">${feld('nachlass', 'Nachlass in %', geld(l.entwurf.nachlass))}${feld('skonto', 'Skonto in %', geld(l.entwurf.skonto))}${feld('skonto_tage', 'binnen Tagen', mengeText(l.entwurf.skonto_tage))}</div>
     ${zu ? (l.entwurf.bemerkung ? `<p>Bemerkung: ${sicher(l.entwurf.bemerkung)}</p>` : '') : `<p><label for="pa-bem">Bemerkung zum Angebot</label><textarea id="pa-bem" name="bemerkung" maxlength="3000">${sicher(l.entwurf.bemerkung)}</textarea></p>`}
     ${zu ? '' : `<p class="knoepfe"><button type="submit" name="aktion" value="speichern" class="zweit">Speichern</button> <button type="submit" name="aktion" value="fertig">Jetzt bin ich fertig – Angebot abgeben</button></p>
       <p class="h">Nach „Jetzt bin ich fertig“ ist das Angebot abgegeben und lässt sich nicht mehr ändern.</p>`}</section>
@@ -278,10 +277,10 @@ export function quittungHtml(l: Lage, bieter: string, buero: string): string {
     <p>Bieter:in: <b>${sicher(bieter)}</b> · an: ${sicher(buero)}<br>${l.entwurf.fertig ? `Abgegeben am ${sicher(new Date(l.entwurf.fertig).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }))}` : `Stand (noch nicht abgegeben): ${sicher(new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }))}`}</p>
     <table><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Menge</th><th class="r">EP €</th><th class="r">GP €</th></tr></thead><tbody>
     ${zeilen.map((p) => p.w.art === 'titel' ? `<tr class="t"><td>${sicher(String(p.w.oz ?? ''))}</td><td colspan="4">${sicher(String(p.w.kurztext ?? ''))}</td></tr>`
-      : `<tr><td>${sicher(String(p.w.oz ?? ''))}</td><td>${sicher(String(p.w.kurztext ?? ''))}${String(p.w.langtext ?? '').trim() ? `<div class="lt">${sicher(String(p.w.langtext).trim()).replace(/\n/g, '<br>')}</div>` : ''}${l.entwurf.angaben[p.id] ? `<br><i>${sicher(l.entwurf.angaben[p.id]!)}</i>` : ''}</td><td class="r">${menge(p.w.menge)} ${sicher(String(p.w.einheit ?? ''))}</td><td class="r">${geld(l.entwurf.ep[p.id])}</td><td class="r">${l.entwurf.ep[p.id] == null ? '' : geld((p.w.art === 'pauschal' ? 1 : Number(p.w.menge ?? 0)) * l.entwurf.ep[p.id]!)}</td></tr>`).join('')}
-    ${l.entwurf.zusatz.map((z) => `<tr><td>+</td><td>${sicher(z.kurztext)}${z.langtext ? `<div class="lt">${sicher(z.langtext).replace(/\n/g, '<br>')}</div>` : ''}</td><td class="r">${menge(z.menge)} ${sicher(z.einheit)}</td><td class="r">${geld(z.ep)}</td><td class="r">${z.ep == null ? '' : geld((z.menge ?? 1) * z.ep)}</td></tr>`).join('')}
+      : `<tr><td>${sicher(String(p.w.oz ?? ''))}</td><td>${sicher(String(p.w.kurztext ?? ''))}${String(p.w.langtext ?? '').trim() ? `<div class="lt">${sicher(String(p.w.langtext).trim()).replace(/\n/g, '<br>')}</div>` : ''}${l.entwurf.angaben[p.id] ? `<br><i>${sicher(l.entwurf.angaben[p.id]!)}</i>` : ''}</td><td class="r">${mengeText(p.w.menge)} ${sicher(String(p.w.einheit ?? ''))}</td><td class="r">${geld(l.entwurf.ep[p.id])}</td><td class="r">${l.entwurf.ep[p.id] == null ? '' : geld((p.w.art === 'pauschal' ? 1 : Number(p.w.menge ?? 0)) * l.entwurf.ep[p.id]!)}</td></tr>`).join('')}
+    ${l.entwurf.zusatz.map((z) => `<tr><td>+</td><td>${sicher(z.kurztext)}${z.langtext ? `<div class="lt">${sicher(z.langtext).replace(/\n/g, '<br>')}</div>` : ''}</td><td class="r">${mengeText(z.menge)} ${sicher(z.einheit)}</td><td class="r">${geld(z.ep)}</td><td class="r">${z.ep == null ? '' : geld((z.menge ?? 1) * z.ep)}</td></tr>`).join('')}
     </tbody></table>
-    <p class="s">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · Nachlass ${geld(l.entwurf.nachlass)} %: <b>${geld(sm.nachNachlass)} €</b>` : ''}${l.entwurf.skonto ? ` · Skonto ${geld(l.entwurf.skonto)} % binnen ${menge(l.entwurf.skonto_tage)} Tagen` : ''}</p>
+    <p class="s">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · Nachlass ${geld(l.entwurf.nachlass)} %: <b>${geld(sm.nachNachlass)} €</b>` : ''}${l.entwurf.skonto ? ` · Skonto ${geld(l.entwurf.skonto)} % binnen ${mengeText(l.entwurf.skonto_tage)} Tagen` : ''}</p>
     ${l.entwurf.bemerkung ? `<p>Bemerkung: ${sicher(l.entwurf.bemerkung)}</p>` : ''}
     ${l.entwurf.unterschrift ? `<div class="usig">${unterschriftHtml(l.entwurf.unterschrift)}</div>` : ''}
     <div class="u"><div>Ort, Datum</div><div>Unterschrift und Stempel der Bieter:in</div></div></body></html>`;

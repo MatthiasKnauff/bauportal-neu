@@ -14,7 +14,7 @@ import { ablageZiel, setAblageZiel } from './dokumentablage';
 import { anzahlMelden } from './ansichtanzahl';
 import { For, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup, onMount, type JSX } from 'solid-js';
 import { auswahlAnlegen } from './baukasten/auswahl';
-import { dateiMenue, dateiTaste, ordnerMenue, zugDarf, zugFallen, zugStart, type DateiOrt } from './dateiaktionen';
+import { dateiMenue, dateiTaste, imPapierkorb, ordnerMenue, zugDarf, zugFallen, zugStart, type DateiOrt } from './dateiaktionen';
 import { appOeffnen } from './sprung';
 import { createStore } from 'solid-js/store';
 import type { Zeile } from '../kern/befehl';
@@ -315,8 +315,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
   // Ordnerbaum links wie bisher: Ordner wählen (Zahl mit Unterordnern), „mit Unterordnern“ oder „nur dieser Ordner“; der Papierkorb zeigt
   // sich nur, wenn er gewählt ist
   const [ordner, setOrdner] = createSignal(''), [unter, setUnter] = createSignal(holen('alle.unter', true));
-  const imPk = (pf: string) => pf === PAPIERKORB || pf.startsWith(`${PAPIERKORB}/`);
-  createEffect(() => { const d = daten(); if (d) anzahlMelden(schluessel, d.dateien.filter((x) => !imPk(x.pfad)).length); });   // „Alle Dateien 1.234“ links wie bisher
+  createEffect(() => { const d = daten(); if (d) anzahlMelden(schluessel, d.dateien.filter((x) => !imPapierkorb(x.pfad)).length); });   // „Alle Dateien 1.234“ links wie bisher
   // Dateien ändern wie bisher (Kontextmenü, Strg+C/X/V, F2, Entf, Papierkorb) – mehrere mit Strg/Umschalt wählen
   const auswahl = auswahlAnlegen();
   const ort = (): DateiOrt => ({ projekt: pid()!, nachher: () => void laden(true) });
@@ -338,7 +337,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
   const TITEL: Record<string, string> = { art: 'Art', zeit: 'Geändert', ordner: 'Ordner' };
   const wertTitel: Record<string, (w: string) => string> = { art: (w) => ARTEN.find((a) => a[0] === w)?.[1] ?? 'Sonstige', zeit: (w) => ZEITEN.find((z) => z[0] === w)?.[1] ?? w };
   const arten = createMemo((): FilterArt[] => ['art', 'zeit', 'ordner'].map((k) => ({ key: k, titel: TITEL[k]!, wertTitel: wertTitel[k], eineWahl: k === 'zeit', werte: (id) => { const d = nachPfad().get(id); return d ? werteVon(d, k) : []; } })));
-  const imOrdner = (d: D) => imPk(d.pfad) === imPk(ordner()) && (!ordner() || d.ordner === ordner() || (unter() && d.ordner.startsWith(`${ordner()}/`)));
+  const imOrdner = (d: D) => imPapierkorb(d.pfad) === imPapierkorb(ordner()) && (!ordner() || d.ordner === ordner() || (unter() && d.ordner.startsWith(`${ordner()}/`)));
   const passt = (d: D, b: Bedingung) => {
     if (!imOrdner(d)) return false;
     if (b.gruppen.length && !erfuellt(b, (k) => werteVon(d, k))) return false;
@@ -357,9 +356,9 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
     for (const o of daten()?.ordner ?? []) n.set(o, n.get(o) ?? 0);
     for (const d of alle()) { const t = d.ordner ? d.ordner.split('/') : []; for (let i = 1; i <= t.length; i++) { const k = t.slice(0, i).join('/'); n.set(k, (n.get(k) ?? 0) + 1); } }
     const kinder = (k: string): Knoten[] => [...n.keys()].filter((x) => x.split('/').length === (k ? k.split('/').length + 1 : 1) && (!k || x.startsWith(`${k}/`)))
-      .sort((a, b) => Number(imPk(a)) - Number(imPk(b)) || a.localeCompare(b, 'de', { numeric: true }))
+      .sort((a, b) => Number(imPapierkorb(a)) - Number(imPapierkorb(b)) || a.localeCompare(b, 'de', { numeric: true }))
       .map((x) => ({ id: x, titel: x === PAPIERKORB ? '🗑 Papierkorb' : x.split('/').pop()!, anzahl: n.get(x) ?? 0, kinder: kinder(x) }));
-    return [{ id: '', titel: (p.ort ? p.ort.titel : p.mein ? mein()?.ordner : String(projekt()?.werte.ordner ?? 'Projektordner').split('/').pop()) || 'Projektordner', anzahl: alle().filter((d) => !imPk(d.pfad)).length, kinder: kinder('') }];
+    return [{ id: '', titel: (p.ort ? p.ort.titel : p.mein ? mein()?.ordner : String(projekt()?.werte.ordner ?? 'Projektordner').split('/').pop()) || 'Projektordner', anzahl: alle().filter((d) => !imPapierkorb(d.pfad)).length, kinder: kinder('') }];
   });
   const zeilen = createMemo((): Zeile[] => [...treffer()].sort((a, b) => (a.geaendert < b.geaendert ? 1 : -1)).map((d) => ({ id: d.pfad, geloescht: false,
     werte: { name: d.name, ordner: d.ordner, art: endung(d.name).toUpperCase() || 'Datei', groesse: d.groesse, geaendert: d.geaendert } })));

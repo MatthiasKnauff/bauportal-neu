@@ -9,6 +9,7 @@
 import { rechenweg } from '../../kern/rechenweg';
 import type { Werte } from '../../kern/modell';
 import { EINZELN, zahl } from './rechnung';
+import { nachNummer } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export type Kette = 'haupt' | 'nachtrag';
@@ -19,7 +20,7 @@ export const geprueft = (r: E) => r.werte.status === 'geprueft' || r.werte.statu
 
 /** Rechnungen eines LV in ihrer Reihenfolge (Rechnungsdatum, dann Nummer). */
 export function reihe<T extends E>(rechnungen: T[]): T[] {
-  return [...rechnungen].sort((a, b) => String(a.werte.datum ?? '9999').localeCompare(String(b.werte.datum ?? '9999')) || String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true }));
+  return [...rechnungen].sort((a, b) => String(a.werte.datum ?? '9999').localeCompare(String(b.werte.datum ?? '9999')) || nachNummer(a, b));
 }
 
 /** Menge, die eine Rechenzeile beiträgt (null: Rechenweg nicht lesbar). */
