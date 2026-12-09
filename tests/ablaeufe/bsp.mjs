@@ -39,7 +39,11 @@ ok(await a.getByRole('button', { name: /Drucken/ }).count() >= 1, 'Drucken / PDF
 // Abschließen: Angaben aus dem Gespräch gehen (mit Haken) in Adressen und LV – ein Rückgängig für alles
 await k.getByLabel('Rechtsform / Sitz').fill('GmbH, Sitz Essen, HRB 4711'); await k.getByLabel('Rechtsform / Sitz').press('Tab');
 await k.getByLabel('Mitarbeiter:innen', { exact: true }).fill('ca. 14'); await k.getByLabel('Mitarbeiter:innen', { exact: true }).press('Tab'); await a.waitForTimeout(300);
+ok(await a.locator('.karte-reiter').getByRole('tab').allInnerTexts().then((t) => t.join('|')) === 'Am Bildschirm|Auf Papier|Zurück in die Plattform', 'Karte: drei Reiter wie im Mock');
+await a.locator('.karte-reiter').getByRole('tab', { name: 'Auf Papier' }).click(); await a.waitForTimeout(200);
 ok(await a.locator('.bsp-abgleich').getByRole('button', { name: 'Blanko drucken' }).count() === 1 && await a.locator('.bsp-abgleich').getByRole('button', { name: 'Einlesen …' }).count() === 1, 'Karte: Papier – Blanko drucken · Einlesen');
+await a.locator('.karte-reiter').getByRole('tab', { name: 'Zurück in die Plattform' }).click(); await a.waitForTimeout(200);
+ok(/HRB 4711/.test(await a.locator('.bsp-rueckweg').innerText()), 'Zurück in die Plattform: alt → neu schon im Reiter');
 await a.locator('.bsp-abgleich').getByRole('button', { name: 'Abschließen …' }).click();
 const da = a.getByRole('dialog', { name: 'Angebotsbesprechung abschließen' }); await da.waitFor();
 const dt = await da.innerText();

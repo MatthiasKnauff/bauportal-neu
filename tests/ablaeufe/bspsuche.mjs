@@ -26,6 +26,7 @@ await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click();
 await a.locator('.ansicht-kopf .kopf-lv .auswahlliste-knopf').click(); await a.getByRole('listbox', { name: 'Leistungsverzeichnis' }).getByRole('option', { name: /Malerarbeiten/ }).click(); await a.waitForTimeout(300);
 await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: firma.split(' ')[0] }).first().click();
 await a.locator('.karte').getByRole('button', { name: 'Angebotsbesprechung öffnen' }).click(); await a.waitForTimeout(800);
+await a.locator('.karte-reiter').getByRole('tab', { name: 'Auf Papier' }).click(); await a.waitForTimeout(200);
 const z = a.locator('.bsp-abgleich');
 await z.getByRole('button', { name: 'Im Ordner suchen' }).click();
 await z.locator('.bsp-funde').waitFor({ timeout: 20000 });

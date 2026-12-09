@@ -56,6 +56,8 @@ export interface Anpassung {
   /** feste Größe des Fensters (wie bisher, z. B. 760 × 640) */
   fensterGroesse?: { breite: number; hoehe: number };
   kartenReiter?: (z: Zeile) => { titel: string; inhalt: () => JSX.Element }[];
+  /** Titel des ersten Reiters (die Angaben), wenn es weitere Reiter gibt – ab Werk der Name des Objekts (z. B. Angebotsbesprechung: „Am Bildschirm“). */
+  kartenAngabenTitel?: string;
   /** Andere Zeichen für die Knöpfe im Kopf der Detailkarte. */
   kartenSymbole?: Partial<Record<'schliessen' | 'zuklappen' | 'fenster', string>>;
   // --- Ganz oben (über der Menüleiste) ---

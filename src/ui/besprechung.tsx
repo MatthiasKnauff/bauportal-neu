@@ -118,7 +118,6 @@ export function BesprechungAbgleich(p: { z: Zeile }) {
   const aendern = (werte: Werte, titelText: string, herkunft?: string) =>
     ausfuehren({ objekt: 'besprechung', art: 'aendern', objektId: p.z.id, werte, ...(herkunft ? { herkunft } : {}) } as Vorlage, titelText);
   const neuerStand = (mehr: Werte) => JSON.stringify({ ...stand(), ...mehr });
-  const [abschluss, setAbschluss] = createSignal(false);
   return (
     <Show when={schreiben()}>
       <div class="bsp-abgleich">
@@ -134,13 +133,36 @@ export function BesprechungAbgleich(p: { z: Zeile }) {
                 <button type="button" class="knopf klein" onClick={() => aendern({ [h.feld]: h.neu, quellen: neuerStand({ [h.feld]: h.neu }) }, `${titel(h.feld)} aus den Daten`, 'daten')}>Übernehmen</button>
               </span></div>
           )}</For>
-          <div class="bsp-zeile"><span class="still-text klein-text">Felder mit „aus den Daten“ folgen ihrer Quelle, solange das Protokoll ein Entwurf ist.</span>
-            <button type="button" class="knopf klein" onClick={() => setAbschluss(true)}>Abschließen …</button></div>
+          <div class="bsp-zeile"><span class="still-text klein-text">Felder mit „aus den Daten“ folgen ihrer Quelle, solange das Protokoll ein Entwurf ist. Abschließen: Reiter „Zurück in die Plattform“.</span></div>
         </Show>
-        <Show when={abschluss()}><Abschliessen z={p.z} onZu={() => setAbschluss(false)} /></Show>
-        <PapierZeile z={p.z} />
       </div>
     </Show>
+  );
+}
+
+/** Reiter „Auf Papier“ der Protokollkarte: Blanko für die Baustelle, digital unterschreiben, ausgefülltes Blatt zurück ins Bauportal. */
+export function BesprechungPapier(p: { z: Zeile }) {
+  return <Show when={darf('besprechung', 'schreiben')} fallback={<p class="still-text">Du kannst das Protokoll ansehen, aber nicht ändern.</p>}><div class="bsp-abgleich"><PapierZeile z={p.z} /></div></Show>;
+}
+
+/** Reiter „Zurück in die Plattform“: was aus dem Gespräch in Adressen und LV geht – alt → neu –, dann abschließen (oder wieder öffnen). */
+export function BesprechungZurueck(p: { z: Zeile }) {
+  const angebot = () => sicht.angebot?.[String(p.z.werte.angebot)];
+  const zeilen = createMemo(() => { const a = angebot(), k = a ? sicht.kontakt?.[String(a.werte.bieter)] : undefined, l = sicht.lv?.[String(p.z.werte.lv)];
+    return rueckweg(p.z.werte, k && !k.geloescht ? k : undefined, l && !l.geloescht ? l : undefined, a?.werte.beauftragt === true).filter((x) => darf(x.objekt, 'schreiben')); });
+  const [abschluss, setAbschluss] = createSignal(false);
+  const entwurf = () => p.z.werte.stand !== 'abgeschlossen';
+  return (
+    <div class="bsp-abgleich">
+      <Show when={entwurf()} fallback={<p class="still-text">Abgeschlossen – was im Gespräch geklärt wurde, steht in Adressen und LV. Wieder öffnen: Reiter „Am Bildschirm“.</p>}>
+        <p class="still-text klein-text">Was im Gespräch geändert wurde, geht beim Abschließen – je Zeile mit Haken – zurück in die Plattform:</p>
+        <Show when={zeilen().length} fallback={<p class="still-text">Aus dem Gespräch geht nichts Neues in Adressen oder LV.</p>}>
+          <ul class="bsp-rueckweg"><For each={zeilen()}>{(x) => <li><span><b>{x.titel}</b> <small class="still-text">{x.ziel}</small><br />{x.alt} → <b>{x.neu}</b></span></li>}</For></ul>
+        </Show>
+        <Show when={darf('besprechung', 'schreiben')}><div class="bsp-zeile"><span /><button type="button" class="knopf haupt" onClick={() => setAbschluss(true)}>Abschließen …</button></div></Show>
+      </Show>
+      <Show when={abschluss()}><Abschliessen z={p.z} onZu={() => setAbschluss(false)} /></Show>
+    </div>
   );
 }
 

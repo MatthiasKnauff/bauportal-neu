@@ -24,7 +24,7 @@ import { AllesOffen, FristKnoepfe, OffenDetails, OffenSuche, offenGewaehlt } fro
 import { WikiDateien, WikiPruefung, WikiTitel } from './wiki';
 import { HandyGeraete } from './handy';
 import { AbnahmeKnoepfe, abnahmeNeu } from './abnahme';
-import { BesprechungAbgleich, BesprechungKnopf, GrundlagenMerken } from './besprechung';
+import { BesprechungAbgleich, BesprechungKnopf, BesprechungPapier, BesprechungZurueck, GrundlagenMerken } from './besprechung';
 import { GRUNDLAGEN } from '../module/ava/besprechung';
 import { BueroDatei } from './buerodatei';
 import { BueroStempel } from './stempel';
@@ -552,7 +552,9 @@ const ANPASSUNG: Record<string, Anpassung> = {
   baubesprechung: { neuVorgabe: besprechungVorgabe, kartenZusatz: (z) => <BesprechungPunkte z={z} /> },
   postvorgang: { neuVorgabe: () => vorgangVorgabe(), ohneNeu: true, kartenZusatz: (z) => <VorgangSchriftverkehr z={z} />, kartenEinschub: { einleitung: (z) => <EinleitungDerArt z={z} />, text: (z) => <><AusDemBautagebuch z={z} /><NeueMaengelInsBautagebuch z={z} /></>, frist: (z) => <><FristInDieMaengel z={z} /><NaechsterSchritt z={z} /></> },
     knoepfe: (f) => (darf('postvorgang', 'schreiben') && f.projekt ? [{ titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeuWahlOffen(String(f.projekt)) }] : []) },
-  besprechung: { kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} /> } },
+  // wie im Mock (Entscheidung 09.12.2026): drei Reiter wie der rechte Seitenbereich – am Bildschirm ausfüllen, auf Papier, zurück in die Plattform
+  besprechung: { kartenAngabenTitel: 'Am Bildschirm', kartenReiter: (z) => [{ titel: 'Auf Papier', inhalt: () => <BesprechungPapier z={z} /> }, { titel: 'Zurück in die Plattform', inhalt: () => <BesprechungZurueck z={z} /> }],
+    kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} /> } },
   rechnung: { kartenZusatz: (z) => <RechnungLeiter rechnung={z} />,
     knoepfe: (z) => (darf('rechnung', 'schreiben') ? [{ titel: 'Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(z.projekt)) }] : []) },
   // Fotos wie im bisherigen Bauportal: Vorschaubilder nebeneinander, rechts das Foto groß (‹ 1 von n › blättert)
@@ -749,7 +751,7 @@ const lvRechtsReiter = (lv: () => Zeile | undefined): KartenReiter[] => [
   { titel: 'Bauteile', inhalt: () => <Show when={lv()}>{(l) => <ModellInsLv lv={l()} />}</Show> }];
 /** Felder der Details rechts im LV (wie bisher) */
 const LV_DETAILS_FELDER = ['kurztext', 'menge', 'einheit', 'ep', 'art', 'kostengruppe', 'langtext'];
-export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), oben: ANPASSUNG[objekt]?.kartenOben, seite: ANPASSUNG[objekt]?.kartenSeite, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
+export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), oben: ANPASSUNG[objekt]?.kartenOben, seite: ANPASSUNG[objekt]?.kartenSeite, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, angabenTitel: ANPASSUNG[objekt]?.kartenAngabenTitel, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
 
 export function sichtbar(a: Ansicht): boolean {
   if (a.bereich && !darfBereich(a.bereich)) return false;
