@@ -69,7 +69,7 @@ export async function avaPlanen(lesen: AltLesen, c: PoolClient, register: import
       const pk = `altdb:pos:${l.id}:${p.id}`, titel = p.typ === 'titel', art = titel ? 'titel' : p.vb ? 'vorbemerkung' : ART[textVon(p.art) || 'N'] ?? 'normal';
       posE.push({ kennung: pk, werte: () => ({ projekt, lv: a.ort.lv!.get(k)!, oz: textVon(p.oz), art, kurztext: textVon(p.kurz), langtext: textVon(p.lang),
         menge: titel || art === 'hinweis' || art === 'vorbemerkung' ? null : zahl(p.menge), einheit: textVon(p.einheit), ep: zahl(p.ep_s),
-        kostengruppe: n.kostengruppe(p.kg), entfaellt: !!p.entf, mit_gp: !!p.gb, schwerpunkt: !!p.sp, neue_seite_vor: !!p.np_vor, neue_seite_nach: !!p.np_nach,
+        kostengruppe: n.kostengruppe(p.kg), entfaellt: !!p.entf, mit_gp: !!p.gb, schwerpunkt: !!p.sp,
         katalog: textVon(p.pdb), reihe: i + 1,
         zuschlag_auf: (p.zu ?? []).map((z) => a.ort.lv_position?.get(`altdb:pos:${l.id}:${z}`)).filter(Boolean).join(','),
         nachtrag: textVon(p.nt) ? a.ort.nachtrag?.get(`altdb:nt:${l.id}:${textVon(p.nt)}`) ?? null : null }) });

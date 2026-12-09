@@ -1,6 +1,7 @@
 // Übertrag auf Folgeseiten (Layouteditor L3, entschieden 29.11.2026): Bricht ein Leistungsverzeichnis auf die nächste Seite um, steht unten
 // „Übertrag“ mit der laufenden Summe des Titels und oben auf der nächsten Seite noch einmal; die Kopfzeile der Tabelle wiederholt sich
-// (thead). „Neue Seite davor/dahinter“ an einer Position bricht dort um – auch mit Übertrag.
+// (thead). Im Layout „Jeder Titel auf neuer Seite“: ein Titel der obersten Ebene beginnt eine neue Seite – ohne Übertrag, denn seine
+// Vorgänger sind abgeschlossen (ihre Summe steht in der Zusammenstellung). Ein Titel bleibt immer mit seiner ersten Zeile zusammen.
 // Läuft im fertigen Blatt (Vorschau und – als eingebettetes Skript – im Druckdienst): misst die Zeilen und setzt die Umbrüche selbst.
 // Die Funktion braucht nichts von außen (sie wird für das PDF als Text eingebettet).
 
@@ -31,23 +32,28 @@ export function uebertragSetzen(wurzel: ParentNode, o: UebertragMasse): void {
     let erste = !bruch && start < H1;   // die Tabelle beginnt auf der ersten Seite (mit eigener Höhe)
     let y = bruch ? S + (start % (H - S)) : erste ? start : S + ((start - H1) % (H - S));
     y += kopf;
-    let summe = 0, zwingen = false;
+    let summe = 0;
     const zeile = (klasse: string, text: string) => {
       const tr = document.createElement('tr'); tr.className = klasse;
       tr.innerHTML = `<td class="oz"></td><td colspan="4">${text}</td><td class="betrag">${preise ? geld(summe) : ''}</td>`;
       return tr;
     };
     for (const tr of Array.from(tabelle.tBodies[0]?.rows ?? [])) {
-      if (tr.dataset.titel === '1') summe = 0;   // neuer Titel der obersten Ebene: neue laufende Summe
-      const h = hoch(tr), vor = tr.classList.contains('seite-vor');
+      const titel1 = tr.dataset.titel === '1', vor = tr.classList.contains('seite-vor');
+      // ein Gliederungspunkt zählt mit seiner ersten Zeile: er bleibt nicht allein unten auf der Seite stehen
+      const h = hoch(tr), mitNaechster = h + (tr.classList.contains('lv-titel') && tr.nextElementSibling ? hoch(tr.nextElementSibling) : 0);
       const oben = S + kopf + zeileH;
-      if ((zwingen || vor || y + h + zeileH > (erste ? H1 : H)) && y > oben + 1) {
-        tr.parentNode!.insertBefore(zeile('lv-uebertrag', 'Übertrag'), tr);
-        tr.parentNode!.insertBefore(zeile('lv-uebertrag oben', 'Übertrag'), tr);   // bricht um (break-before) – steht oben auf der neuen Seite
-        tr.classList.remove('seite-vor');
-        y = oben; erste = false;
+      if ((vor || y + mitNaechster + zeileH > (erste ? H1 : H)) && y > oben + 1) {
+        if (titel1) { tr.classList.add('seite-vor'); y = S + kopf; }   // der vorige Titel ist zu Ende: neue Seite ohne Übertrag
+        else {
+          tr.parentNode!.insertBefore(zeile('lv-uebertrag', 'Übertrag'), tr);
+          tr.parentNode!.insertBefore(zeile('lv-uebertrag oben', 'Übertrag'), tr);   // bricht um (break-before) – steht oben auf der neuen Seite
+          tr.classList.remove('seite-vor');
+          y = oben;
+        }
+        erste = false;
       }
-      zwingen = tr.classList.contains('seite-nach'); tr.classList.remove('seite-nach');
+      if (titel1) summe = 0;   // neuer Titel der obersten Ebene: neue laufende Summe
       y += h;
       summe += Number(tr.dataset.gp ?? 0) || 0;
     }

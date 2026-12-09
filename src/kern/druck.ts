@@ -528,7 +528,6 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .lv tr.lv-uebertrag td { font-style: italic; color: #333; border-bottom: 0; border-top: .2mm solid #999; }
   .lv tr.lv-uebertrag.oben { break-before: page; } .lv tr.lv-uebertrag.oben td { border-top: 0; border-bottom: .2mm solid #999; }
   .lv .lv-bilder { display: flex; flex-wrap: wrap; gap: 3mm; margin-top: 2mm; } .lv .lv-bilder img { max-width: 80mm; max-height: 60mm; object-fit: contain; } .lv .lv-bilder img.lv-skizze { max-width: 45mm; max-height: 45mm; }
-  .lv tr.seite-nach { break-after: page; }
   .lv .oz { width: 1%; white-space: nowrap; }
   .lv .zahl { width: 1%; white-space: nowrap; text-align: right; }
   .lv .betrag { width: 24mm; white-space: nowrap; text-align: right; }
@@ -736,7 +735,8 @@ function bilderJe(eintraege: { id: string; werte: Werte }[], quelle: { objekt: s
 
 /** k: Modell der Positionen – dann sind Kurz- und Langtext, Menge und Einheit direkt bearbeitbar (Vorschau). */
 function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: { id: string; werte: Werte }[], e: Einstellungen, bilder?: Map<string, string[]>): string {
-  const preise = e[`${b.id}.preise`] === 'ja', nurKurz = e[`${b.id}.kurz`] === 'ja';
+  const preise = e[`${b.id}.preise`] === 'ja', nurKurz = e[`${b.id}.kurz`] === 'ja', titelSeite = e[`${b.id}.titelseite`] === 'ja';
+  let ersterTitel = true;
   const z = nachOz(eintraege), alle = nachKennung(eintraege), bez = bezuege(z);
   const leer = '<span class="leer">…………</span>';   // wie bisher: Punkte zum Ausfüllen
   // Ansichten der Fenster und Türen: je Gattung alle, keine oder wie an der Position eingestellt (Stellen „<block>.fenster“ / „<block>.tueren“)
@@ -755,14 +755,14 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: 
   for (const { id, werte: w } of z) {
     const oz = String(w.oz ?? ''), art = String(w.art ?? 'normal'), ebene = oz.split('.').length;
     const kurz = sicher(String(w.kurztext ?? '')), lang = nurKurz ? '' : zumDrucken(String(w.langtext ?? '').trim());
-    if (art === 'titel') { schliessen(ebene); offen.push({ oz, text: String(w.kurztext ?? ''), ebene, summe: 0 }); zeilen.push(`<tr class="lv-titel"${ebene === 1 ? ' data-titel="1"' : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5">${kurz}</td></tr>`); continue; }
+    if (art === 'titel') { schliessen(ebene); offen.push({ oz, text: String(w.kurztext ?? ''), ebene, summe: 0 }); const neueSeite = ebene === 1 && titelSeite && !ersterTitel; if (ebene === 1) ersterTitel = false;
+      zeilen.push(`<tr class="lv-titel${neueSeite ? ' seite-vor' : ''}"${ebene === 1 ? ' data-titel="1"' : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5">${kurz}</td></tr>`); continue; }
     if (istHinweis(art)) { zeilen.push(`<tr data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5"><div class="kurz">${kurz}</div>${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}</td></tr>`); continue; }
     // Zuschlagsposition: Satz in % auf die GP ihrer Positionen (kern/lvarten.ts) – als Menge die Summe / 100
     const zu = istZuschlag(art), menge = zu ? mengeVon({ id: '', werte: w }, alle, (y) => zahlVon(y.werte.menge), (y) => zahlVon(y.werte.ep)) : zahlVon(w.menge);
     const ep = zahlVon(w.ep), gp = Math.round(menge * ep * 100) / 100, zaehlt = zaehltZurSumme(w), merk = merktext(w);
     if (zaehlt) { if (offen.length) offen[offen.length - 1]!.summe += gp; else gesamt += gp; }
-    const umbruch = [w.neue_seite_vor === true ? 'vor' : '', w.neue_seite_nach === true ? 'nach' : ''].filter(Boolean).map((k) => `seite-${k}`).join(' ');
-    zeilen.push(`<tr${umbruch ? ` class="${umbruch}"` : ''}${zaehlt && gp ? ` data-gp="${gp}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${!nurKurz && bez.kennzeichen(id) ? `<div class="lv-bezug">${sicher(bez.kennzeichen(id))}</div>` : ''}${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}${!nurKurz && (bilder?.get(id) || ansicht(w)) ? `<div class="lv-bilder">${ansicht(w)}${(bilder?.get(id) ?? []).join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
+    zeilen.push(`<tr${zaehlt && gp ? ` data-gp="${gp}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${!nurKurz && bez.kennzeichen(id) ? `<div class="lv-bezug">${sicher(bez.kennzeichen(id))}</div>` : ''}${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}${!nurKurz && (bilder?.get(id) || ansicht(w)) ? `<div class="lv-bilder">${ansicht(w)}${(bilder?.get(id) ?? []).join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
       + `<td class="zahl">${zu ? `auf ${zuschlagAuf(w).length} Pos.` : w.menge != null && w.menge !== '' ? sicher(menge.toLocaleString('de', { maximumFractionDigits: 3 })) : ''}</td><td>${zu ? '%' : sicher(String(w.einheit ?? ''))}</td>`
       + `<td class="betrag">${preise ? (ep ? geld(ep) : '') : leer}</td><td class="betrag">${zaehlt ? (preise ? geld(gp) : leer) : ''}</td></tr>`);
   }

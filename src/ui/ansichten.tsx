@@ -522,7 +522,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     fensterReiter: (z) => (z.werte.art === 'titel' ? [{ titel: 'Gliederungspunkt', felder: ['kurztext'], links: true, dazu: (q) => <GliederungNachtrag titel={q} /> }] : [
       // Menge, Einheit, EP und Rechenweg als ein Block unter dem Langtext (Wunsch 09.12.2026) – der Langtext nimmt die freie Höhe
       { titel: 'Allgemein', felder: ['oz', 'kurztext', 'langtext'], block: ['menge', 'einheit', 'ep', 'mengen_rechenweg'], hoch: 'langtext', links: true, dazu: (q) => <><PositionSumme pos={q} nur="auftrag" /><PositionSumme pos={q} nur="aufmass" /></> },
-      { titel: 'Weiteres', felder: ['art', 'bezug', 'neue_seite_vor', 'neue_seite_nach'], links: true,
+      { titel: 'Weiteres', felder: ['art', 'bezug'], links: true,
         tabelle: { titel: 'Kostengruppen', kopf: ['Kostenberechnung', 'Kostengruppe'], zeilen: [{ text: 'DIN 276 (2018-12)', feld: 'kostengruppe' }, { text: 'DIN 276-1 (2008-12) für die HOAI', feld: 'kg_2008' },
           // die Fassung von 1981 ist längst ersetzt – sie steht nur noch, wo sie aus alten Katalogen schon gesetzt ist
           ...(z.werte.kg_1981 ? [{ text: 'DIN 276 (1981)', feld: 'kg_1981' }] : []), { text: 'Leistungsbereiche', feld: 'leistungsbereich' }] } },

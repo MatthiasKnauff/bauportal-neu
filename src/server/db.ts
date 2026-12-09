@@ -349,6 +349,9 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
         alter table o_recht alter column rolle drop default, alter column rolle drop not null;
         alter table o_recht alter column rolle type uuid using (${rolleFall('rolle', 'null')})::uuid;
       end if; end $u$`);
+    // Umstellung 09.12.2026: „Neue Seite vorher/nachher“ je Position entfällt – den Umbruch regelt der Ausdruck (Layout: jeder Titel auf neuer Seite)
+    await c.query(`alter table o_lv_position drop column if exists neue_seite_vor, drop column if exists neue_seite_nach;
+      update o_lv_position set _stand = _stand - 'neue_seite_vor' - 'neue_seite_nach' where _stand ?| array['neue_seite_vor', 'neue_seite_nach']`);
     // Umstellung 26.11.2026: der Fotos-Unterordner ist fest „Bautagebuch/Fotos“ – die Einstellung entfällt
     await c.query(`alter table o_ablage drop column if exists fotos_ordner; update o_ablage set _stand = _stand - 'fotos_ordner' where _stand ? 'fotos_ordner'`);
     // Umstellung 24.11.2026: Gebäudeart und Maßnahme haben die Auswahl des Assistenten bekommen – alte Werte auf die neuen
