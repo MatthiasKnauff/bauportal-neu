@@ -103,3 +103,11 @@ export function enthaeltDazu(b: Bedingung, art: string, text: string): Bedingung
   if (b.gruppen[i]!.werte.some((v) => v.enthaelt && gleich(v.w, wert.w))) return b;
   return { ...b, gruppen: b.gruppen.map((g, n) => (n === i ? { ...g, werte: [...g.werte, wert] } : g)) };
 }
+
+/** Passt der Text einer Zelle zum Spaltenfilter? „< 100“, „<= 5“, „> 3“, „= 12,5“ vergleichen Zahlen (deutsche Schreibweise), sonst müssen alle Wörter vorkommen. */
+export function spalteFilterPasst(zelle: string, filter: string): boolean {
+  const m = /^\s*(<=|>=|<|>|=)\s*(-?[\d.]*,?\d+)\s*$/.exec(filter);
+  if (m) { const n = (x: string) => Number(x.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.')), a = n(zelle), b = n(m[2]!); if (!/\d/.test(zelle) || Number.isNaN(a)) return false;
+    return m[1] === '<' ? a < b : m[1] === '<=' ? a <= b : m[1] === '>' ? a > b : m[1] === '>=' ? a >= b : a === b; }
+  const t = zelle.toLowerCase(); return filter.toLowerCase().split(/\s+/).filter(Boolean).every((w) => t.includes(w));
+}

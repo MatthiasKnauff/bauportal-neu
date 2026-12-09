@@ -137,5 +137,18 @@ ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
   ok(await k.locator('fieldset[data-gruppe="Weiteres"], fieldset[data-gruppe="Druck"]').count() === 0 && await k.getByRole('switch', { name: /Nachtragsposition/ }).count() === 1, '… nur die Felder wie bisher, Nachtrag als Schalter');
   await k.getByRole('button', { name: 'Details bearbeiten …' }).click(); await a.waitForTimeout(300);
   ok(await a.locator('.schwebefenster').count() >= 1, '„Details bearbeiten …“ öffnet das Fenster „Eigenschaften“'); await a.keyboard.press('Escape'); }
+// Spaltenfilter (09.12.2026): je Spalte ein Feld unter dem Kopf – filtert die Positionen, ihre Titel bleiben als Weg stehen
+{ const f = a.locator('.lvt-filterzeile'); const pos = () => a.locator('.lvt-zeilen .lvt-zeile[data-id]:not(.titel)');
+  const alle = await a.locator('.lvt-zeile[data-id]').count();
+  await f.getByLabel('Bezeichnung filtern').fill('decken'); await a.waitForTimeout(400);
+  const t = await a.locator('.lvt-zeile[data-id]').allInnerTexts();
+  ok(t.some((x) => /Decken streichen/.test(x)) && !t.some((x) => /Wände streichen/.test(x)) && t.length < alle, `Bezeichnung „decken“: nur Treffer mit ihrem Titel (${t.length} von ${alle})`);
+  ok(await a.getByRole('button', { name: 'Filter aufheben' }).count() === 1, 'Hinweis mit „Filter aufheben“');
+  await a.getByRole('button', { name: 'Filter aufheben' }).click(); await a.waitForTimeout(300);
+  await f.getByLabel('Menge filtern').fill('> 100'); await a.waitForTimeout(400);
+  const m = await a.locator('.lvt-zeile[data-id]').allInnerTexts();
+  ok(m.some((x) => /Wände streichen/.test(x)) && !m.some((x) => /Decken streichen/.test(x)), 'Menge „> 100“: Zahlenvergleich');
+  await a.getByRole('button', { name: 'Filter aufheben' }).click(); await a.waitForTimeout(300);
+  ok(await a.locator('.lvt-zeile[data-id]').count() === alle, 'aufgehoben: wieder alle Zeilen'); void pos; }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

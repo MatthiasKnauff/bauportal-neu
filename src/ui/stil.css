@@ -3218,3 +3218,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .meldesymbol:hover .meldesymbol-text, .meldesymbol:focus-within .meldesymbol-text { display: block; }
 .meldesymbol-eintrag { display: flex; flex-direction: column; align-items: flex-start; gap: calc(3 * var(--px)); padding: calc(3 * var(--px)) 0; } .meldesymbol-eintrag b { color: #8a5a12; font-weight: 600; }
 .kb-ep.unsicher, .eigene-preise-tabelle tr.unsicher td, .preis-unsicher { color: var(--gefahr, #b3261e); }
+/* Spaltenfilter im LV-Baum: flache Zeile unter dem Kopf, bleibt beim Rollen stehen */
+.lvt-filterzeile { position: sticky; top: calc(20 * var(--px)); z-index: 2; height: calc(26 * var(--px)); background: var(--still-hell); }
+.lvt-filterzeile .lvt-zelle { height: calc(26 * var(--px)); line-height: 1; padding: 1px calc(2 * var(--px)); display: flex; align-items: center; }

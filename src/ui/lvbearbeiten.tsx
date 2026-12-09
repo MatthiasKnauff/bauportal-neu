@@ -57,6 +57,7 @@ import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { bezugMoeglich, istHinweis, istText } from '../kern/lvarten';
 import { lvVergleich } from '../kern/oz';
+import { spalteFilterPasst } from '../kern/filterbedingung';
 import { geld, nummerUndName, projektTitel } from '../kern/werttext';
 import { merken, holen } from './unterbau/speicher';
 import { positionsfenster } from './unterbau/kartendialog';
@@ -236,11 +237,17 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const [lang, setLang] = createSignal<Set<string>>(new Set());
   // Suche im LV (wie bisher die Volltextsuche): OZ, Kurz- und Langtext; Treffer mit ihren Titeln, der Rest ist ausgeblendet
   const suche = avaSuchtext;   // die Suche der Ausschreibung links oben (avasuche.tsx) blendet im LV aus, was nicht passt
+  // Spaltenfilter (Wunsch 09.12.2026, wie im Katalogbaum): je Spalte ein Feld unter dem Kopf – Text: alle Wörter enthalten; Zahl: „< 100“, „> 5“, „= 3“.
+  // Gefiltert werden Positionen; ihre Titel bleiben als Weg dorthin stehen.
+  const [spFilter, setSpFilter] = createSignal<Record<string, string>>({});
+  const spFilterAn = () => Object.entries(spFilter()).filter(([, t]) => t.trim());
+  let spaltePasstZeile: (z: LvZeile, f: [string, string][]) => boolean = () => true;   // unten gesetzt, wenn die Spalten stehen
   const treffer = createMemo((): Set<string> | null => {
-    const w = suchworte(suche()); if (!w.length) return null;
+    const w = suchworte(suche()), f = spFilterAn(); if (!w.length && !f.length) return null;
     const eltern = new Map(zeilen().map((z) => [z.id, z.eltern])), drin = new Set<string>();
     for (const z of zeilen()) {
-      if (!passt({ ...nachId(z.id)?.werte, oz: z.oz }, w)) continue;
+      if (w.length && !passt({ ...nachId(z.id)?.werte, oz: z.oz }, w)) continue;
+      if (f.length && (z.titel || !spaltePasstZeile(z, f))) continue;
       for (let id: string | null | undefined = z.id; id; id = eltern.get(id)) drin.add(id);
     }
     return drin;
@@ -294,6 +301,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const unterTitel = (t: LvZeile) => zeilen().filter((z) => !z.titel && z.oz.startsWith(`${t.oz}.`)).map((z) => nachId(z.id)!).filter(Boolean);
   const summeText = (s: BaumSpalte, pos: Zeile[]) => { const n = s.summe?.(pos); return n === null || n === undefined ? '' : geld(n); };
   const wert = (z: LvZeile, s: BaumSpalte): string => { const q = nachId(z.id); if (!q) return ''; return z.titel ? (s.id === 'kurztext' ? s.wert(q) : summeText(s, unterTitel(z))) : s.wert(q); };
+  spaltePasstZeile = (z, f) => f.every(([id, t]) => { const s = spalteVon(id); return !s || spalteFilterPasst(id === 'kurztext' ? `${z.oz} ${wert(z, s)} ${String(nachId(z.id)?.werte.langtext ?? '')}` : wert(z, s), t); });
   // die LVs des Projekts (das gewählte offen, die anderen als Ordner), das Archiv nur, wenn es gewählt ist
   const lvs = createMemo(() => lebende('lv').filter((l) => l.werte.projekt === projektId() && (!l.werte.archiviert || l.id === lv()?.id)).sort(lvFolge));
   const vorher = () => lvs().slice(0, Math.max(0, lvs().findIndex((l) => l.id === lv()?.id)));
@@ -711,7 +719,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
               onContextMenu={(e) => { if (darf('lv', 'schreiben') && !gesperrt() && vbWahl) zeigeMenue(e, [{ titel: 'Vorbemerkung aus den Katalogen …', tun: () => vbWahl!.querySelector('button')?.click() }]); }}
               onChange={(e) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { vorbemerkungen: e.currentTarget.value } }, 'Vorbemerkungen')} /></div>
         </Show>
-        <Show when={treffer()}><p class="still-text klein-text lvt-treffer">{[...treffer()!].filter((id) => !zeilen().find((z) => z.id === id)?.titel).length} Treffer für „{suche().trim()}“ in diesem LV</p></Show>
+        <Show when={treffer()}><p class="still-text klein-text lvt-treffer">{[...treffer()!].filter((id) => !zeilen().find((z) => z.id === id)?.titel).length} Treffer{suche().trim() ? ` für „${suche().trim()}“` : ''}{spFilterAn().length ? ' mit Spaltenfilter' : ''} in diesem LV
+          <Show when={spFilterAn().length}> <button type="button" class="knopf klein still" onClick={() => setSpFilter({})}>Filter aufheben</button></Show></p></Show>
         {p.oben?.(lv()!)}
         <Show when={numFenster()}><NummerierenFenster maske={maske()} beispiel={zeilen()} onZu={() => setNumFenster(false)} onFertig={(m) => { setNumFenster(false); neuNummerieren(m); }} /></Show>
         <Show when={p.struktur}><ErgaenzungFenster /></Show>
@@ -721,6 +730,11 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
             <For each={spalten()}>{(s) =>  <div class="lvt-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} role="columnheader" title={s.hilfe} {...(s.frei ? spwFrei().ziehbar(s.id) : spw.ziehbar(s.id))}>{s.kopf ? s.kopf() : s.titel}<Show when={s.id === 'kurztext' && p.struktur}><Meldesymbol meldungen={meldungen()} name="Meldungen zum LV" /></Show><Show when={s.id === 'kurztext' && titelIds().length}><Ebenen knoten={klappknoten()} zu={zu()} onZu={setZu} was="Gliederungspunkte" /></Show>
               <i class="griff" {...(s.frei ? spwFrei() : spw).griff(s.id, { vorher: festhalten, passend: spaltenPassend })} /></div>}</For>
             <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" role="columnheader" aria-label="Aktionen" style={{ width: `${aktBreite()}px` }}><i class="griff" {...spwAkt.griff('aktionen', { passend: () => spwAkt.setzeBreite('aktionen', 124, true) })} /></div></Show>
+          </div>
+          <div class="lvt-zeile lvt-filterzeile" role="row" aria-label="Spaltenfilter">
+            <For each={spalten()}>{(s) => <div class="lvt-zelle" style={{ width: `${s.breite}px` }}><input class="kb-filter" type="search" placeholder={s.rechts ? '< 100' : 'filtern'} aria-label={`${s.titel || 'Bezeichnung'} filtern`}
+              title={s.rechts ? 'Zahlen vergleichen: < 100, > 5, = 3' : 'alle Wörter müssen vorkommen'} value={spFilter()[s.id] ?? ''} onInput={(e) => setSpFilter({ ...spFilter(), [s.id]: e.currentTarget.value })} onKeyDown={(e) => e.stopPropagation()} /></div>}</For>
+            <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" style={{ width: `${aktBreite()}px` }} /></Show>
           </div>
           <div class="lvt-zeilen">
             <Show when={zug()}>{(g) => <div class="lvt-ziel" style={{ top: `${g().y - 1}px` }} />}</Show>

@@ -1390,6 +1390,12 @@ test('Fenster- & Türliste: Rückfluss aus dem LV-Text – geänderte Merkmalsze
   assert.equal(t.textRueckfluss(alt, alt.replace(/\nZarge: [^\n]+/, ''), w)!.zarge, null, 'Zeile gelöscht: Feld leer');
 });
 
+test('Spaltenfilter (LV-Baum): Wörter und Zahlenvergleich in deutscher Schreibweise', async () => {
+  const { spalteFilterPasst: f } = await import('../src/kern/filterbedingung');
+  assert.deepEqual([f('01.0010 Wände streichen', 'wände strei'), f('01.0010 Wände streichen', 'decke'), f('1.600,00', '> 1000'), f('1.600,00', '< 1000'), f('200 m²', '= 200'), f('', '> 0'), f('8,00', '<= 8'), f('m²', 'M²')],
+    [true, false, true, false, true, false, true, true]);
+});
+
 test('LV: Bezugs- und Wiederholungsbeschreibung (GAEB 4.4.4) – Regeln, Kennzeichnung, GAEB hin und zurück', async () => {
   const { bezuege } = await import('../src/kern/lvarten');
   const g = await import('../src/module/ava/gaeb');
