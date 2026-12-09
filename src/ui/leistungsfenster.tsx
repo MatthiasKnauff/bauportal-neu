@@ -12,6 +12,7 @@ import type { AngabenReiter } from './baukasten/detailkarte';
 import { FeldEingabe } from './baukasten/feld';
 import { Prozent } from './baukasten/prozent';
 import { Auswahlliste } from './baukasten/auswahlliste';
+import { Farbwahl } from './baukasten/farbwahl';
 import { karteOeffnen } from './unterbau/kartendialog';
 import { planDerVersion } from './plandaten';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
@@ -60,7 +61,7 @@ function Allgemein(p: { v: Zeile }) {
     <Z titel="Gewerk">{eingabe(p.v, 'gewerk', 'Gewerk')}</Z>
     <Z titel="Balkenfarbe"><div class="lf-reihe lf-farbe"><Auswahlliste titel="Balkenfarbe" optionen={[{ wert: '', titel: 'vom Gewerk' }, { wert: 'eigen', titel: 'eigene Farbe' }]} wert={farbe() ? 'eigen' : ''} gesperrt={!darf('vorgang', 'schreiben')}
       onWert={(w) => setzen(p.v, 'farbe', w ? (farbe() || '#8db3e2') : '', 'Balkenfarbe')} />
-      <Show when={farbe()} fallback={<span class="lf-ro">{p.v.werte.gewerk ? '' : 'Standard'}</span>}><input type="color" value={farbe()} aria-label="eigene Balkenfarbe" onChange={(e) => setzen(p.v, 'farbe', e.currentTarget.value, 'Balkenfarbe')} /></Show></div></Z>
+      <Show when={farbe()} fallback={<span class="lf-ro">{p.v.werte.gewerk ? '' : 'Standard'}</span>}><Farbwahl titel="eigene Balkenfarbe" wert={farbe()} aktiv knapp onWert={(c) => setzen(p.v, 'farbe', c, 'Balkenfarbe')} /></Show></div></Z>
     <Z titel="Unternehmer:in" breit>{eingabe(p.v, 'unternehmer', 'Unternehmer:in')}</Z>
     <Z titel="Gesamtpuffer"><span class="lf-ro">{gruppe() ? '–' : `${t()?.puffer ?? 0} Tage`}<Show when={t()?.kritisch}> · <b class="lf-krit">kritisch</b></Show></span></Z>
     <p class="lf-still">Leeres Feld „Anfang nicht früher als“ = so früh wie möglich planen.</p>

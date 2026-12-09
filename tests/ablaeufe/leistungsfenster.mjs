@@ -39,6 +39,17 @@ if (gruppe) { await a.locator('.bzp-zeile', { hasText: gruppe.werte.name }).firs
   const g = await f.innerText(); ok(/% Abgeschlossen/.test(g) && !/Zeit und Stand/i.test(g) && !(await f.getByRole('tab').allInnerTexts()).includes('Abschnitte'), 'Leistungsgruppe: Dauer und % angezeigt, ohne Abschnitte');
   await a.screenshot({ path: '/tmp/pruef/leistungsgruppe.png' }); await f.getByRole('button', { name: 'OK' }).click(); }
 await a.locator('.bzp-zeile', { hasText: blatt.werte.name }).first().locator('.bzp-zelle').first().dblclick(); await a.waitForTimeout(800);
+// eigene Balkenfarbe: Baustein Farbwahl statt Systemdialog (09.12.2026) – das Feld bleibt im Bild und wird vom Fenster nicht abgeschnitten
+{ const f = a.locator('.schwebefenster', { hasText: 'Leistungsinformationen' });
+  await f.getByRole('tab', { name: 'Allgemein' }).click(); await a.waitForTimeout(200);
+  await f.locator('.lf-farbe button').first().click(); await a.getByRole('option', { name: 'eigene Farbe' }).click(); await a.waitForTimeout(400);
+  ok(await f.locator('input[type=color]').count() === 0, 'keine Farbwahl des Systems');
+  await f.getByRole('button', { name: 'eigene Balkenfarbe' }).click(); await a.waitForTimeout(300);
+  const w = a.locator('.farbwahl-feld'), r = await w.boundingBox();
+  ok(!!r && r.x >= 0 && r.x + r.width <= 1500 && r.y + r.height <= 950, 'Farbfeld ganz im Bild');
+  ok(await f.locator('.schwebefenster-inhalt').evaluate((x) => [x, ...x.querySelectorAll('*')].every((e) => e.scrollLeft === 0)), 'Fenster nicht zur Seite gerollt');
+  await w.locator('input').fill('#ff8800'); await w.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(400);
+  ok((await S()).vorgang.find((v) => v.id === blatt.id).werte.farbe === '#ff8800', 'eigene Farbe gesetzt'); }
 await a.screenshot({ path: '/tmp/pruef/leistungsfenster.png' });
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

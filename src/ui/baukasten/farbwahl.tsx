@@ -2,6 +2,7 @@
 // Helligkeit) und eine Farbton-Leiste, dazu das Feld #rrggbb. „Übernehmen“ setzt die Farbe (ein Rückgängig), Esc oder
 // daneben klicken schließt ohne Änderung. Für Akzentfarbe (Darstellung) und überall, wo eine eigene Farbe gebraucht wird.
 import { Show, createSignal, onCleanup } from 'solid-js';
+import { Portal } from 'solid-js/web';
 
 const hexAus = (h: number, s: number, v: number): string => {
   const f = (n: number) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
@@ -15,16 +16,27 @@ const hsvAus = (hex: string): [number, number, number] => {
   return [(h * 60 + 360) % 360, max ? d / max : 0, max];
 };
 
-export function Farbwahl(p: { wert: string; onWert: (hex: string) => void; titel: string; aktiv?: boolean }) {
+export function Farbwahl(p: { wert: string; onWert: (hex: string) => void; titel: string; aktiv?: boolean; /** nur der Farbpunkt, ohne „eigene …“ – wo es eng ist */ knapp?: boolean }) {
   const [offen, setOffen] = createSignal(false);
   const [hsv, setHsv] = createSignal<[number, number, number]>(hsvAus(p.wert));
   const [text, setText] = createSignal('');
   const hex = () => hexAus(...hsv());
   let wurzel!: HTMLDivElement;
-  const draussen = (e: MouseEvent) => { if (!wurzel.contains(e.target as Node)) zu(); };
-  const auf = () => { setHsv(hsvAus(p.wert)); setText(''); setOffen(true); document.addEventListener('mousedown', draussen); };
-  const zu = () => { setOffen(false); document.removeEventListener('mousedown', draussen); };
-  onCleanup(() => document.removeEventListener('mousedown', draussen));
+  let feld: HTMLDivElement | undefined;
+  // Das Feld hängt am Seitenende (wie die Auswahlliste): es wird von keinem Fenster und keiner Karte abgeschnitten und bleibt im Bild
+  const [lage, setLage] = createSignal({ links: 0, oben: 0 });
+  const messen = () => {
+    const r = wurzel.getBoundingClientRect(), b = feld?.offsetWidth ?? 240, h = feld?.offsetHeight ?? 260;
+    setLage({ links: Math.max(8, Math.min(r.left, innerWidth - b - 8)), oben: innerHeight - r.bottom - 8 >= h || r.top - 8 < h ? r.bottom + 6 : r.top - h - 6 });
+  };
+  const draussen = (e: MouseEvent) => { if (!wurzel.contains(e.target as Node) && !feld?.contains(e.target as Node)) zu(); };
+  // Rollt etwas außerhalb des Felds, wandert es mit seinem Knopf mit; ist der Knopf nicht mehr zu sehen, schließt es (wie die Auswahlliste)
+  const gerollt = (e: Event) => { if (feld?.contains(e.target as Node)) return; const r = wurzel.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) zu(); else messen(); };
+  const auf = () => { setHsv(hsvAus(p.wert)); setText(''); messen(); setOffen(true); queueMicrotask(messen);
+    document.addEventListener('mousedown', draussen); document.addEventListener('scroll', gerollt, true); addEventListener('resize', zu); };
+  const weg = () => { document.removeEventListener('mousedown', draussen); document.removeEventListener('scroll', gerollt, true); removeEventListener('resize', zu); };
+  const zu = () => { setOffen(false); weg(); };
+  onCleanup(weg);
   // Ziehen im Feld bzw. auf der Leiste: Wert folgt der Maus, auch außerhalb (Zeiger festgehalten)
   const ziehen = (e: PointerEvent, setzen: (x: number, y: number) => void) => {
     const el = e.currentTarget as HTMLElement; el.setPointerCapture(e.pointerId);
@@ -34,12 +46,14 @@ export function Farbwahl(p: { wert: string; onWert: (hex: string) => void; titel
     el.addEventListener('pointermove', lage); el.addEventListener('pointerup', weg);
   };
   const uebernehmen = () => { zu(); p.onWert(hex()); };
+  const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && offen()) { e.stopPropagation(); zu(); } };
   return (
-    <div class="farbwahl" ref={wurzel} onKeyDown={(e) => { if (e.key === 'Escape' && offen()) { e.stopPropagation(); zu(); } }}>
+    <div class="farbwahl" ref={wurzel} onKeyDown={esc}>
       <button type="button" class="farbwahl-knopf" classList={{ aktiv: !!p.aktiv }} aria-haspopup="dialog" aria-expanded={offen()} aria-label={p.titel} title={p.titel}
-        onClick={() => (offen() ? zu() : auf())}><i style={{ background: p.aktiv ? p.wert : 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }} />eigene …</button>
+        onClick={() => (offen() ? zu() : auf())}><i style={{ background: p.aktiv ? p.wert : 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }} />{p.knapp ? '' : 'eigene …'}</button>
       <Show when={offen()}>
-        <div class="farbwahl-feld" role="dialog" aria-label={p.titel}>
+        <Portal>
+        <div class="farbwahl-feld" role="dialog" aria-label={p.titel} ref={feld} onKeyDown={esc} style={{ left: `${lage().links}px`, top: `${lage().oben}px` }}>
           <div class="farbwahl-sv" style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, ${hexAus(hsv()[0], 1, 1)})` }}
             onPointerDown={(e) => ziehen(e, (x, y) => setHsv([hsv()[0], x, 1 - y]))} aria-label="Sättigung und Helligkeit">
             <i style={{ left: `${hsv()[1] * 100}%`, top: `${(1 - hsv()[2]) * 100}%` }} />
@@ -56,6 +70,7 @@ export function Farbwahl(p: { wert: string; onWert: (hex: string) => void; titel
             <button type="button" class="knopf klein haupt" onClick={uebernehmen}>Übernehmen</button>
           </div>
         </div>
+        </Portal>
       </Show>
     </div>
   );
