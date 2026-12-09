@@ -49,7 +49,9 @@ export async function altTabellen(lesen: AltLesen): Promise<Set<string>> {
 }
 
 /** Was aus der alten Datenbank übernommen wird – je Bereich ein Leser, der die Übernahme plant (Vorschau wie überall). */
-export interface AltBereich { id: string; titel: string; tabellen: string[]; planen: (lesen: AltLesen, c: PoolClient, register: Modulregister) => Promise<{ je: Record<string, Zahl>; hinweise: string[]; liste: Befehl[] }> }
+/** planen: liest, was übernommen wird, und plant die Befehle; danach (wahlweise): läuft nach der bestätigten Übernahme – für Dateien, die
+ *  keine Befehle sind (Logo, Briefbogen, Unterschriften). Gelesen wird dafür schon beim Planen: danach ist die alte Datenbank zu. */
+export interface AltBereich { id: string; titel: string; tabellen: string[]; planen: (lesen: AltLesen, c: PoolClient, register: Modulregister, db: Db) => Promise<{ je: Record<string, Zahl>; hinweise: string[]; liste: Befehl[]; danach?: () => Promise<void> }> }
 const BEREICHE: AltBereich[] = [];
 /** Ein Bereich meldet sich an (altava.ts usw.). */
 export const altBereich = (b: AltBereich) => { BEREICHE.push(b); };
@@ -85,7 +87,7 @@ export function altdbRouten(app: FastifyInstance, e: { db: Db; register: Modulre
     nurAdmin(req);
     const b = BEREICHE.find((x) => x.id === (req.params as { id: string }).id);
     if (!b) throw new Ablehnung('Diesen Bereich gibt es nicht');
-    const plan = await mitAltDb(await altDbZugang(db), (lesen) => alsBenutzer(db, req.benutzer!, (c) => b.planen(lesen, c, e.register)));
-    return merken(req.benutzer!.id, plan);
+    const plan = await mitAltDb(await altDbZugang(db), (lesen) => alsBenutzer(db, req.benutzer!, (c) => b.planen(lesen, c, e.register, db)));
+    return merken(req.benutzer!.id, plan, plan.danach);
   });
 }

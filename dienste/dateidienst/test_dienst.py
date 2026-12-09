@@ -258,6 +258,13 @@ def main() -> None:
         doc = wz.read("word/document.xml").decode()
         assert "word/media/briefbogen1.png" in wz.namelist() and 'behindDoc="1"' in wz.read("word/header1.xml").decode() and 'w:top="2552"' in doc, doc
         assert c.post("/briefbogen", json={"inhalt": base64.b64encode(b"kein pdf").decode()}, headers=k).status_code == 415
+        # Logo aus dem bisherigen Bauportal (auch JPG) → PNG, verkleinert
+        from PIL import Image as _Bild
+        jb = io.BytesIO(); _Bild.new("RGB", (2400, 1200), (200, 30, 30)).save(jb, "JPEG")
+        r = c.post("/bild/png", json={"inhalt": base64.b64encode(jb.getvalue()).decode()}, headers=k)
+        pb = base64.b64decode(r.json()["png"])
+        assert pb[:8] == b"\x89PNG\r\n\x1a\n" and _Bild.open(io.BytesIO(pb)).size == (1200, 600), r.text
+        assert c.post("/bild/png", json={"inhalt": base64.b64encode(b"kein bild").decode()}, headers=k).status_code == 415
         # Vorlagen im Stil des Büros (07.12.2026): Protokoll auf dem Briefbogen bzw. nur mit seinen Rändern, Tabelle, Präsentation
         bb = base64.b64encode(text_pdf([], "BT /F1 20 Tf 430 790 Td (Kopf) Tj ET BT /F1 7 Tf 60 40 Td (Fuss) Tj ET")).decode()
         for unterlegt in (True, False):

@@ -1,4 +1,4 @@
-// Übernahme aus der Datenbank des bisherigen Bauportals (Entscheidung 07.12.2026): To-dos und Wiki. Gelesen wird nur das
+// Übernahme aus der Datenbank des bisherigen Bauportals (Entscheidung 07.12.2026): To-dos und Wiki, dazu Büro (09.12.2026). Gelesen wird nur das
 // Datenformat der alten Tabellen (todo, wiki_eintrag) – kein Code. Kennungen „altdb:todo:12“, „altdb:wiki:3“: die Übernahme lässt
 // sich wiederholen; von Hand Geändertes bleibt. Personen findet die Übernahme über den Namen (die Benutzer kommen aus der
 // Übernahme des Bautagebuchs, „4. Benutzer“). Die Erinnerungen des alten Bauportals werden nicht übernommen: die aus dem
@@ -9,7 +9,13 @@ import { jsonAus, textVon, tagAus } from '../kern/werttext';
 import { fassung } from '../module/wiki/wiki';
 import { KAPITEL, OHNE_KAPITEL } from '../module/wiki/beipackzettel';
 import { ERINNERUNG_VORLAUF } from '../module/post/aufgabe';
-import { abgleicher, type Eintrag } from './uebernahme';
+import { randomUUID } from 'node:crypto';
+import type { Befehl } from '../kern/befehl';
+import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+import { abgleicher, type Eintrag, type Zahl } from './uebernahme';
+import { ALLES_GESEHEN } from './protokoll';
+import { dienst } from './ablage';
+import { buerodateiSpeichern } from './buerodatei';
 import { altBereich, altTabellen, type AltLesen } from './altdb';
 import { nachschlagen } from './altava';
 
@@ -64,4 +70,79 @@ altBereich({ id: 'wiki', titel: 'Wiki', tabellen: ['wiki_eintrag'], planen: asyn
   await a.abgleichen('wiki_pruefung', pruefungen, (k) => textVon(k).startsWith('altdb:wikipruefung:'));
   const dateien = da.has('wiki_datei') ? (await lesen<{ n: number }>("select count(*)::int as n from wiki_datei where coalesce(deleted, '') = ''"))[0]?.n ?? 0 : 0;
   return { je: a.je, hinweise: dateien ? [`${dateien} Dateien an Wiki-Einträgen liegen im Dateispeicher des alten Bauportals – sie kommen mit den Dateien.`] : [], liste: a.liste };
+} });
+
+// Büro (09.12.2026): Anschrift des Büros, Logo, Briefbogen, Stempel und je Person E-Mail-Signatur und Unterschrift. Was im neuen
+// Bauportal schon eingetragen ist, bleibt (wie überall in der Übernahme). Logo, Briefbogen und Unterschriften sind Dateien, keine
+// Befehle: sie werden beim Planen gelesen und nach dem Übernehmen abgelegt (Briefbogen mit seinen Word-Vorlagen, wie beim Hochladen).
+const BUERO_FELDER: [string, string][] = [['office_name', 'name'], ['co_short', 'kurzname'], ['co_street', 'strasse'], ['co_zip', 'plz'], ['co_city', 'ort'], ['co_phone', 'telefon'], ['co_email', 'email'], ['co_web', 'web']];
+const SIGNATUR_FELDER = ['funktion', 'telefon', 'mailsignatur', 'mailsignatur_html', 'beruf', 'kammer', 'kammernr'];
+const STEMPEL_NAMEN: Record<string, string> = { buero: 'Bürostempel', pruef: 'Prüfstempel', zahlbetrag: 'Zahlbetrag siehe Anlage' };
+const PNG_KOPF = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const istPng = (b: Buffer) => b.length > 24 && b.subarray(0, 8).equals(PNG_KOPF);
+const leer = (v: unknown) => v == null || String(v).trim() === '';
+const kopf = () => ({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: HERKUNFT });
+const zahl0 = () => ({ neu: 0, geaendert: 0, entfernt: 0, unveraendert: 0, behalten: 0 });
+
+altBereich({ id: 'buero', titel: 'Büro: Anschrift, Logo, Briefbogen, Stempel, Signaturen, Unterschriften', tabellen: ['settings', 'buero_logo', 'bp_store'], planen: async (lesen, c, _register, db) => {
+  const da = await altTabellen(lesen), wer = await benutzerVon(lesen, c, da);
+  const liste: Befehl[] = [], hinweise: string[] = [], danach: (() => Promise<void>)[] = [];
+  const je: Record<string, Zahl> = { buero: zahl0(), benutzer: zahl0(), stempel: zahl0() };
+  const store = async (muster: string) => (da.has('bp_store') ? await lesen<{ key: string; data: string }>('select key, data from bp_store where key like $1', [muster]) : []);
+
+  // Anschrift des Büros: nur Felder, die hier noch leer sind
+  const S = new Map((da.has('settings') ? await lesen<{ key: string; value: string }>("select key, value from settings where key = 'office_name' or key like 'co\\_%'") : []).map((x) => [x.key, textVon(x.value)]));
+  const b = (await c.query('select * from o_buero where id = $1', [BUERO_ID])).rows[0] as Record<string, unknown> | undefined;
+  const werte: Werte = {};
+  for (const [alt, neu] of BUERO_FELDER) if (S.get(alt) && leer(b?.[neu])) werte[neu] = S.get(alt)!;
+
+  // Logo (dort auch JPG – als PNG wie beim Hochladen) und Briefbogen, nur wenn hier noch keins da ist
+  const logoAlt = !b?.logo && da.has('buero_logo') ? (await lesen<{ daten: Buffer }>('select daten from buero_logo where id = 1'))[0]?.daten : undefined;
+  if (logoAlt?.length) {
+    const png = istPng(logoAlt) ? logoAlt : Buffer.from(((await (await dienst('/bild/png', { inhalt: logoAlt.toString('base64'), breite: 1200 })).json()) as { png: string }).png, 'base64');
+    werte.logo = new Date().toISOString();
+    danach.push(() => buerodateiSpeichern(db, 'logo', png));
+  }
+  const bogenAlt = !b?.briefbogen ? (await store('briefbogen'))[0]?.data : undefined;
+  if (bogenAlt) {
+    const pdf = Buffer.from(bogenAlt, 'base64');
+    werte.briefbogen = new Date().toISOString();
+    danach.push(() => buerodateiSpeichern(db, 'briefbogen', pdf));
+  }
+  if (Object.keys(werte).length) { liste.push({ ...kopf(), objekt: 'buero', art: 'aendern', objektId: BUERO_ID, werte }); je.buero!.geaendert++; } else je.buero!.unveraendert++;
+
+  // Stempel des Büros: nur die, deren Name es hier noch nicht gibt
+  const ich = String((await c.query('select bp_ich() as ich')).rows[0]?.ich ?? '');
+  const stempelDa = new Set((await c.query('select name from o_stempel where not geloescht')).rows.map((r) => String(r.name)));
+  for (const x of await store('stempel:%')) {
+    const name = STEMPEL_NAMEN[x.key.slice(8)] ?? x.key.slice(8), png = Buffer.from(x.data, 'base64');
+    if (!istPng(png) || stempelDa.has(name)) { je.stempel!.behalten++; continue; }
+    const bild = randomUUID();
+    liste.push({ ...kopf(), objekt: 'stempel', art: 'anlegen', objektId: randomUUID(), werte: { name, bild, verhaeltnis: Math.round(png.readUInt32BE(16) / png.readUInt32BE(20) * 1000) / 1000 } });
+    danach.push(async () => { await db.query('insert into kern_bild (id, von, bild) values ($1, $2, $3)', [bild, ich, png]); });
+    je.stempel!.neu++;
+  }
+
+  // je Person: E-Mail-Signatur (Funktion, Telefon, Signatur als Text und HTML, Angaben für den Bauantrag) und gespeicherte Unterschrift
+  const neu = new Map((await c.query('select * from o_benutzer where not geloescht')).rows.map((r) => [String(r.id), r as Record<string, unknown>]));
+  const hatUnterschrift = new Set((await c.query('select benutzer_id from kern_unterschrift')).rows.map((r) => String(r.benutzer_id)));
+  let ohne = 0;
+  for (const x of await store('konto:%')) {
+    const id = wer(x.key.slice(6)); if (!id || !neu.has(id)) { ohne++; continue; }
+    const p = jsonAus<Record<string, unknown>>(x.data, {}), n = neu.get(id)!, w: Werte = {};
+    for (const f of SIGNATUR_FELDER) if (!leer(p[f]) && leer(n[f])) w[f] = textVon(p[f]);
+    if (Object.keys(w).length) { liste.push({ ...kopf(), objekt: 'benutzer', art: 'aendern', objektId: id, werte: w }); je.benutzer!.geaendert++; } else je.benutzer!.unveraendert++;
+  }
+  let unterschriften = 0;
+  for (const x of await store('signatur:%')) {
+    const id = wer(x.key.slice(9)), png = Buffer.from(x.data, 'base64');
+    if (!id || !neu.has(id) || hatUnterschrift.has(id) || !istPng(png)) continue;
+    danach.push(async () => { await db.query('insert into kern_unterschrift (benutzer_id, bild) values ($1, $2) on conflict (benutzer_id) do nothing', [id, png]); });
+    unterschriften++;
+  }
+  if (logoAlt?.length) hinweise.push('Logo wird übernommen.');
+  if (bogenAlt) hinweise.push('Briefbogen wird übernommen – die Word-Vorlagen „Kopfbogen“ und „Geschäftsbrief“ entstehen daraus neu.');
+  if (unterschriften) hinweise.push(`${unterschriften} gespeicherte Unterschrift${unterschriften > 1 ? 'en werden' : ' wird'} übernommen.`);
+  if (ohne) hinweise.push(`${ohne} Konten des alten Bauportals gibt es hier nicht (z. B. „admin“) – ihre Signaturen bleiben weg.`);
+  return { je, hinweise, liste, danach: danach.length ? async () => { for (const f of danach) await f(); } : undefined };
 } });

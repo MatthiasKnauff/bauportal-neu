@@ -1492,6 +1492,25 @@ def briefbogen(a: Briefbogen, x_schluessel: str | None = Header(default=None)):
     return {"docx": base64.b64encode(docx).decode(), "brief": base64.b64encode(brief).decode(), "vorschau": base64.b64encode(vorschau).decode()}
 
 
+class BildPng(BaseModel):
+    inhalt: str         # Bild als Base64 (PNG, JPG, WebP)
+    breite: int = 1200  # höchstens so breit und hoch (Bildpunkte)
+
+
+@app.post("/bild/png")
+def bild_png(a: BildPng, x_schluessel: str | None = Header(default=None)):
+    """Ein Bild als PNG, verkleinert auf höchstens breite × breite – z. B. das Logo aus dem bisherigen Bauportal (dort auch JPG)."""
+    _pruefe(x_schluessel)
+    from PIL import Image, ImageOps
+    try:
+        im = ImageOps.exif_transpose(Image.open(io.BytesIO(base64.b64decode(a.inhalt))))
+    except Exception as e:  # noqa: BLE001
+        raise Fehler("Das Bild ließ sich nicht lesen (PNG, JPG oder WebP)", 415) from e
+    im.thumbnail((max(16, min(a.breite, 4000)),) * 2)
+    aus = io.BytesIO(); im.convert("RGBA").save(aus, "PNG", optimize=True)
+    return {"png": base64.b64encode(aus.getvalue()).decode()}
+
+
 class Unterlegen(BaseModel):
     briefbogen: str          # PDF als Base64
     pdf: str | None = None   # der Ausdruck als Base64 – ohne: nur die Ränder des Briefbogens

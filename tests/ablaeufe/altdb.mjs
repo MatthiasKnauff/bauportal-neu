@@ -87,5 +87,23 @@ ok(we && we.werte.kapitel === 'Abdichtung' && we.werte.stichworte === 'Sockel, A
 ok(s.wiki_pruefung.some((x) => x.werte.eintrag === we?.id), 'Wiki: geprüft → Prüfung');
 const w2 = await bereich('wiki');
 ok(w2.je?.wiki_eintrag?.unveraendert === 1 && w2.je?.wiki_eintrag?.geaendert === 0 && w2.je?.wiki_pruefung?.unveraendert === 1, `Wiki wiederholt: unverändert (${JSON.stringify(w2.je)})`);
+// Büro (09.12.2026): Anschrift (nur Leeres), Logo, Stempel, je Person Signatur und Unterschrift; wiederholt nichts doppelt
+const png = await a.screenshot({ clip: { x: 0, y: 0, width: 60, height: 30 } }), b64 = png.toString('base64');
+sql(`create table settings (key text primary key, value text); insert into settings values ('office_name', 'GK3 Test'), ('co_street', 'Teststraße 1'), ('co_city', 'Essen');
+create table buero_logo (id int, daten bytea, ext text, geaendert text); insert into buero_logo values (1, decode('${png.toString('hex')}', 'hex'), '.png', 'x');
+create table bp_store (key text primary key, data text, updated text, updated_by text);
+insert into bp_store values ('stempel:pruef', '${b64}', '', ''), ('konto:3', '{"mailsignatur": "Gruß {name}", "funktion": "Bauleitung"}', '', ''), ('konto:1', '{"funktion": "x"}', '', ''), ('signatur:3', '${b64}', '', '');`);
+const bu1 = await bereich('buero'); s = await S();
+const buero = Object.values(s.buero)[0]?.werte ?? s.buero[0]?.werte ?? {};
+ok(bu1.je?.stempel?.neu === 1 && bu1.je?.benutzer?.geaendert === 1 && bu1.hinweise?.some((h) => h.includes('admin')), `Büro-Vorschau: ${JSON.stringify(bu1.je)} ${bu1.hinweise?.join(' ')}`);
+ok(buero.strasse === 'Teststraße 1' && buero.ort === 'Essen' && !!buero.logo, `Büro: Anschrift und Logo (${JSON.stringify({ strasse: buero.strasse, ort: buero.ort, logo: buero.logo })})`);
+ok((await a.request.get(B + '/api/buero/datei/logo')).ok(), 'Logo liegt als Bürodatei');
+const st = s.stempel?.find((x) => x.werte.name === 'Prüfstempel');
+ok(st && st.werte.verhaeltnis === 2 && (await a.request.get(B + '/api/bild/' + st.werte.bild)).ok(), 'Prüfstempel mit Bild');
+const ich2 = s.benutzer.find((x) => x.werte.anmeldename === 'mk')?.werte ?? {};
+ok(ich2.mailsignatur === 'Gruß {name}' && ich2.funktion === 'Bauleitung', 'Signatur und Funktion der Person');
+ok((await a.request.get(B + '/api/konto/unterschrift')).ok(), 'gespeicherte Unterschrift der Person');
+const bu2 = await bereich('buero'); s = await S();
+ok(bu2.je?.stempel?.neu === 0 && s.stempel.filter((x) => x.werte.name === 'Prüfstempel' && !x.geloescht).length === 1 && bu2.je?.benutzer?.geaendert === 0, `Büro wiederholt: nichts doppelt (${JSON.stringify(bu2.je)})`);
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();
