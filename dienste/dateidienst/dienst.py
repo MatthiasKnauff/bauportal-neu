@@ -560,14 +560,11 @@ OCR_SEITEN = 20
 
 
 def _ocr(bild) -> str:
-    """Texterkennung (Tesseract, deutsch) für ein Bild – im eigenen Prozess, nichts verlässt den Dienst."""
-    import subprocess
-    aus = io.BytesIO()
-    bild.convert("L").save(aus, "PNG")
-    r = subprocess.run(["tesseract", "stdin", "stdout", "-l", "deu", "--psm", "3"], input=aus.getvalue(), capture_output=True, timeout=90, check=False)
-    if r.returncode != 0:
-        raise Fehler("Die Texterkennung ist fehlgeschlagen", 422)
-    return r.stdout.decode("utf-8", "replace")
+    """Texterkennung (Tesseract) für ein Bild als Text – im eigenen Prozess, nichts verlässt den Dienst; Kontrast ausgeglichen wie bisher."""
+    from PIL import ImageOps
+    o = io.BytesIO()
+    ImageOps.autocontrast(bild.convert("L"), cutoff=1).save(o, "PNG")
+    return _tess(o.getvalue(), "3", tsv=False)
 
 
 def text_lesen(daten: bytes, endung: str) -> tuple[list[str], bool]:
@@ -582,7 +579,7 @@ def text_lesen(daten: bytes, endung: str) -> tuple[list[str], bool]:
             for i in range(len(pdf)):
                 seite = pdf[i]
                 t = seite.get_textpage().get_text_range()
-                if len(t.strip()) < 40 and i < OCR_SEITEN:   # Scan: keine Textebene
+                if (len(t.strip()) < 40 or _salat(t.split())) and i < OCR_SEITEN:   # Scan: keine Textebene oder nur Salat vom Kopierer
                     b, _h = seite.get_size()
                     t, ocr = _ocr(seite.render(scale=min(300 / 72, 2500 / max(1.0, b))).to_pil()), True
                 seiten.append(t)
@@ -651,23 +648,105 @@ def _pdf_woerter(seite) -> list[list]:
         tp.close()
 
 
-def _ocr_woerter(bild) -> list[list]:
-    """Wörter über die Texterkennung (Tesseract-TSV): Rahmen in Anteilen des Bilds."""
+_OCR_EINZELN = threading.BoundedSemaphore(1)   # höchstens eine Texterkennung zugleich, mit einem Rechenkern – sonst steht der Dienst
+
+
+def _tess(png: bytes, psm: str, tsv: bool = True) -> str:
+    """Ein Bild durch Tesseract (deutsch und englisch); immer nur eine zugleich (wie bisher)."""
     import subprocess
-    aus_bild = io.BytesIO()
-    bild.convert("L").save(aus_bild, "PNG")
-    r = subprocess.run(["tesseract", "stdin", "stdout", "-l", "deu", "--psm", "4", "tsv"], input=aus_bild.getvalue(), capture_output=True, timeout=120, check=False)
+    with _OCR_EINZELN:
+        r = subprocess.run(["tesseract", "stdin", "stdout", "-l", "deu+eng", "--psm", psm, *(["tsv"] if tsv else [])], input=png,
+                           capture_output=True, timeout=120, check=False, env=dict(os.environ, OMP_THREAD_LIMIT="1"))
     if r.returncode != 0:
         raise Fehler("Die Texterkennung ist fehlgeschlagen", 422)
-    b, h = bild.size
+    return r.stdout.decode("utf-8", "replace")
+
+
+# Einheiten, die die Texterkennung verliest (wie bisher): „m?“/„rn²“ → m2, „m³“ → m3, „9m?“ → „9m2“; „195.“ → „195“
+_EH_OCR = [(re.compile(r"^(m|rn)[?*'’z²2]\.?$"), "m2"), (re.compile(r"^(m|rn)[3³]\.?$"), "m3")]
+_EH_KLEB = re.compile(r"^(\d[\d.,]*)(m|rn)[?*'’z²]$")
+_ZAHL_PUNKT = re.compile(r"^\d[\d.,]*\.$")
+
+
+def _ocr_text(t: str) -> str:
+    for rx, ersatz in _EH_OCR:
+        if rx.match(t):
+            return ersatz
+    m = _EH_KLEB.match(t)
+    if m:
+        return m.group(1) + "m2"
+    return t[:-1] if _ZAHL_PUNKT.match(t) else t
+
+
+def _tsv(text: str, b: int, h: int, zeilen: bool = True) -> list[list]:
+    """Wörter aus der TSV-Ausgabe: Rahmen in Anteilen des Bilds; Schmutz (unsicher und ohne zwei Buchstaben/Ziffern) fällt weg."""
     aus = []
-    for zeile in r.stdout.decode("utf-8", "replace").splitlines()[1:]:
+    for zeile in text.splitlines()[1:]:
         t = zeile.split("\t")
-        if len(t) < 12 or not t[11].strip() or t[10] in ("-1", ""):
+        if len(t) < 12 or t[0] != "5" or not t[11].strip():
             continue
-        x, y, w, hh = (int(v) for v in t[6:10])
-        aus.append([round(x / b, 4), round(y / h, 4), round((x + w) / b, 4), round((y + hh) / h, 4), t[11].strip()])
+        try:
+            x, y, w, hh, conf = int(t[6]), int(t[7]), int(t[8]), int(t[9]), float(t[10])
+        except ValueError:
+            continue
+        tx = t[11].strip().strip("‚‘’'`\"„“|")
+        if conf < 15 or not tx or (len(tx) <= 1 and not tx.isalnum()) or (conf < 45 and not re.search(r"[A-Za-zÄÖÜäöü0-9]{2}", tx)):
+            continue
+        aus.append([round(x / b, 4), round(y / h, 4), round((x + w) / b, 4), round((y + hh) / h, 4), _ocr_text(tx), (int(t[2]), int(t[3]), int(t[4])) if zeilen else None])
     return aus
+
+
+def _gedreht(w: list, grad: int) -> list:
+    """Rahmen aus einem gedrehten Bild (PIL rotate, gegen den Uhrzeigersinn) zurück in die Lage der Seite."""
+    def p(x, y):
+        return (1 - y, x) if grad == 90 else (y, 1 - x) if grad == 270 else (1 - x, 1 - y)
+    a, b_ = p(w[0], w[1]), p(w[2], w[3])
+    return [round(min(a[0], b_[0]), 4), round(min(a[1], b_[1]), 4), round(max(a[0], b_[0]), 4), round(max(a[1], b_[1]), 4), *w[4:]]
+
+
+def _leer(bild) -> bool:
+    """Leere Seite (Rückseite, beidseitig gescannt): kein dunkler Punkt."""
+    return bild.convert("L").point(lambda v: 255 if v < 110 else 0).getbbox() is None
+
+
+def _ocr_woerter(bild) -> list[list]:
+    """Wörter über die Texterkennung (Tesseract-TSV), Rahmen in Anteilen des Bilds – wie bisher: Kontrast ausgleichen,
+    erst als Textblock (Zeilen auch bei schiefem Blatt), dann „verstreuter Text“ für das, was der erste Durchgang auslässt
+    (Mengen neben handschriftlichen Preisen); kaum Wörter → Blatt gedreht eingelegt, gedreht noch einmal lesen."""
+    from PIL import ImageOps
+    if _leer(bild):
+        return []
+    grau = ImageOps.autocontrast(bild.convert("L"), cutoff=1)
+    def png(b):
+        o = io.BytesIO(); b.save(o, "PNG"); return o.getvalue()
+    b, h = grau.size
+    gut = lambda ws: sum(1 for w in ws if _LESBAR.fullmatch(w[4]))   # lesbare Wörter – einzelne Ziffern liest Tesseract aus jedem Strich
+    ws, grad = _tsv(_tess(png(grau), "6"), b, h), 0
+    if gut(ws) < 15:
+        for g in (90, 180, 270):
+            gd = grau.rotate(g, expand=True)
+            w2 = _tsv(_tess(png(gd), "6"), *gd.size)
+            if gut(w2) > gut(ws) * 1.5 + 1:
+                ws, grad = w2, g
+    roh = grau.rotate(grad, expand=True) if grad else grau
+    dazu = _tsv(_tess(png(roh), "11"), *roh.size, zeilen=False)
+    def frei(w):
+        cx, cy = (w[0] + w[2]) / 2, (w[1] + w[3]) / 2
+        return not any(v[0] - 0.002 <= cx <= v[2] + 0.002 and v[1] - 0.002 <= cy <= v[3] + 0.002 for v in ws)
+    aus = [w[:5] for w in ws] + [w[:5] for w in dazu if frei(w)]
+    aus.sort(key=lambda w: (round((w[1] + w[3]) / 2 * 150), w[0]))
+    return [_gedreht(w, grad) for w in aus] if grad else aus
+
+
+_LESBAR = re.compile(r"[A-Za-zÄÖÜäöüß][a-zäöüß\-]{2,}[.,:;]?|\d[\d.,]*\d")
+_GUTES_WORT = re.compile(r"[A-Za-zÄÖÜäöüß][a-zäöüß\-]{2,}[.,:;]?|\d[\d.,]*")
+
+
+def _salat(woerter: list[str]) -> bool:
+    """Textebene eines Scans, die nur Zeichensalat enthält – die schlechte Texterkennung des Kopierers (wie bisher): dann selbst lesen."""
+    if len(woerter) < 30:
+        return False
+    return sum(1 for w in woerter if _GUTES_WORT.fullmatch(w)) / len(woerter) < 0.35
 
 
 def _bild_b64(bild, breite=1000) -> str:
@@ -727,7 +806,7 @@ def woerter_lesen(daten: bytes, endung: str) -> tuple[list[dict], bool]:
                 b, _h = seite.get_size()
                 bild = seite.render(scale=min(300 / 72, 2500 / max(1.0, b))).to_pil()
                 w = _pdf_woerter(seite)
-                if sum(len(x[4]) for x in w) < 40 and i < OCR_SEITEN:   # Scan: keine Textebene
+                if (sum(len(x[4]) for x in w) < 40 or _salat([x[4] for x in w])) and i < OCR_SEITEN:   # Scan: keine Textebene oder nur Salat vom Kopierer
                     w, ocr = _ocr_woerter(bild), True
                 seiten.append({"bild": _bild_b64(bild), "woerter": w})
         finally:

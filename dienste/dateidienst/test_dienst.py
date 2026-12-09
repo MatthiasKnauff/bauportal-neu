@@ -245,6 +245,13 @@ def main() -> None:
         assert 0 < w[0][0] < w[1][0] < 1 and 0 < w[0][1] < w[-1][1] < 1 and j["seiten"][0]["bild"], "Rahmen in Anteilen, oben zuerst"
         r = c.post("/woerter", json={"name": "scan.pdf", "inhalt": base64.b64encode(roh.getvalue()).decode()}, headers=k)
         assert r.status_code == 200 and r.json()["ocr"] and any("4711" in x[4] for x in r.json()["seiten"][0]["woerter"]), r.text
+        # Kopierer (wie bisher): Textebene nur Salat → selbst lesen; Blatt quer eingelegt → gedreht lesen, Rahmen in der Lage der Seite
+        assert dienst._salat(["Ww;", "ii|l", "~r", "a8&"] * 10) and not dienst._salat(["Malerbetrieb", "Kunz", "120,00", "Wand"] * 10)
+        assert [dienst._ocr_text(t) for t in ["m?", "rn²", "m3", "9m?", "195.", "m2"]] == ["m2", "m2", "m3", "9m2", "195", "m2"]
+        quer = io.BytesIO(); scan.rotate(90, expand=True).save(quer, "PDF", resolution=150)
+        r = c.post("/woerter", json={"name": "quer.pdf", "inhalt": base64.b64encode(quer.getvalue()).decode()}, headers=k)
+        w = [x for x in r.json()["seiten"][0]["woerter"] if "4711" in x[4]]
+        assert r.status_code == 200 and w and w[0][2] - w[0][0] < w[0][3] - w[0][1], ("quer gelesen, Rahmen hochkant wie auf der Seite", r.text[:300])
         r = c.post("/woerter", json={"name": "lv.docx", "inhalt": base64.b64encode(docx(["01 Erdarbeiten", "01.0010 Aushub 25 m3"])).decode()}, headers=k)
         assert r.status_code == 200 and [x[4] for x in r.json()["seiten"][0]["woerter"]][:3] == ["01", "Erdarbeiten", "01.0010"] and r.json()["seiten"][0]["bild"] is None, r.text
         # Zeichen nicht von links nach rechts im PDF (erst die Einheit, dann die OZ links davon): zwei Wörter, nicht „Stck1.1“
