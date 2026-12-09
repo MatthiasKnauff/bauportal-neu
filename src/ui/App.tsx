@@ -73,7 +73,6 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { Formular } from './baukasten/formular';
 import { Hinweise } from './baukasten/hinweise';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
-import { WindowsAppAngebot, windowsAppLaden, windowsAppMoeglich } from './windowsapp';
 import { BUNDESLAENDER } from '../module/verwaltung/beipackzettel';
 import { MailAnAlleFenster } from './versand';
 import { holen, vergessen } from './unterbau/speicher';
@@ -535,7 +534,7 @@ function Portal() {
         onSuche={() => setSuche(true)} hilfe={hilfeMenue} hilfeNeu={neuAnzahl() + antworten() + wartende()}
         apps={appsReihe()} aktuellAnsicht={ansichtId()} appAdresse={(id, ans) => `${location.pathname}${id ? `?app=${encodeURIComponent(id)}${ans ? `&ansicht=${encodeURIComponent(ans)}` : ''}` : ''}`} projektName={projektId() && sicht.projekt?.[projektId()!] ? String(sicht.projekt[projektId()!]!.werte.name ?? '') : ''} onApp={(id, ans) => oeffne(id, ans ?? '')}
         benutzer={ich().name} menueFuss={`${String(sicht.rolle?.[ich().rolle]?.werte.titel ?? '')} · Version ${z().version}`}
-        benutzerMenue={[{ titel: 'Mein Konto · Kennwort …', tun: () => oeffne('verwaltung', 'konto') }, { titel: 'Darstellung …', tun: () => oeffne('verwaltung', 'darstellung') }, ...(windowsAppMoeglich() ? [{ titel: 'Windows-App installieren …', tun: () => void windowsAppLaden() }] : []), { titel: 'Abmelden', tun: abmelden }]} />
+        benutzerMenue={[{ titel: 'Mein Konto · Kennwort …', tun: () => oeffne('verwaltung', 'konto') }, { titel: 'Darstellung …', tun: () => oeffne('verwaltung', 'darstellung') }, { titel: 'Abmelden', tun: abmelden }]} />
       <main>
         {/* Schlüssel ist der Name der Ansicht: sie bleibt stehen (Auswahl, Suche), auch wenn sich Rechte oder Zustand ändern. */}
         <AppUmgebung.Provider value={{ reiter: () => modul()?.ansichten.filter((a) => a.imMenue !== false || a.id === ansicht()?.id).map((a) => ({ id: a.id, titel: a.titel, abschnitt: a.abschnitt, zeichen: a.zeichen, anzahl: ansichtAnzahl(`${modul()!.modul.id}.${a.id}`), abgesetzt: !!a.abschnitt && !!modul()?.modul.abgesetzt?.includes(a.abschnitt) })) ?? [], aktiv: () => ansicht()?.id ?? '', onReiter: ansichtWaehlen,
@@ -566,7 +565,6 @@ function Portal() {
       </nav>
       <Show when={suche()}><Suche onTreffer={springe} onZu={() => setSuche(false)} seiten={seiten()} onSeite={zurSeite} erledigen={ruegeAusSuche} /></Show>
       <LiveTeilen />
-      <WindowsAppAngebot />
       <Show when={helfen()}><LiveHelfen onZu={() => { setHelfen(false); setWartende(0); }} /></Show>
       <Show when={melden()}>{(art) => <MeldenFenster art={art()} app={modul()?.modul.name ?? ''} version={z().version}
         projekt={projektId() && sicht.projekt?.[projektId()!] ? projektTitel(sicht.projekt[projektId()!]!.werte) : ''}

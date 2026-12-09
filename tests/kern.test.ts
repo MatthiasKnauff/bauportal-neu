@@ -3740,7 +3740,7 @@ test('PDF-Editor verbinden: Prüfzahl, Schlüssel genau einmal, nur Editor-Wege,
     // der Schlüssel gilt nur für die Editor-Wege
     assert.equal((await app.inject({ method: 'GET', url: '/api/schnappschuss', headers: auth })).statusCode, 401, 'keine übrige Schnittstelle');
     assert.equal((await app.inject({ method: 'GET', url: '/pdfeditor/konto' })).statusCode, 401);
-    assert.deepEqual((await app.inject({ method: 'GET', url: '/pdfeditor/konto', headers: auth })).json(), { wer: leitung.name, admin: false });
+    assert.deepEqual((await app.inject({ method: 'GET', url: '/pdfeditor/konto', headers: auth })).json(), { wer: leitung.name });
     const projekte = ((await app.inject({ method: 'GET', url: '/pdfeditor/konto/projekte', headers: auth })).json() as { projekte: { id: string; nummer: string }[] }).projekte;
     assert.ok(projekte.some((x) => x.id === p && x.nummer === '2026-07'));
     // Pläne wie in „Pläne“: neuester Stand zuerst, ältere dahinter, PDFs ohne Plannummer und Fotos nicht (gespeicherte Dateiliste)

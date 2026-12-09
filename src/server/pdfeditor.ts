@@ -110,7 +110,7 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     req.benutzer = b;
   };
   // admin: die Windows-App des Bauportals zeigt den Umschalter auf den Testserver nur Administrator:innen (08.12.2026)
-  app.get(`${PFAD}/konto`, { preHandler: nurEditor }, async (req) => ({ wer: req.benutzer!.name, admin: req.benutzer!.admin }));
+  app.get(`${PFAD}/konto`, { preHandler: nurEditor }, async (req) => ({ wer: req.benutzer!.name }));
   app.delete(`${PFAD}/konto`, async (req) => {
     const m = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''));
     if (m) await editorTrennen(db, m[1]!);

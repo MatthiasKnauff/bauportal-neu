@@ -17,16 +17,12 @@ export interface Ansehbar { url: string; name: string; typ: 'bild' | 'pdf'; skiz
 const [reihe, setReihe] = createSignal<{ l: Ansehbar[]; i: number } | null>(null);
 export const ansehen = (l: Ansehbar[], start = 0, mitSkizze = false) => {
   if (!l.length) return;
-  const i = Math.max(0, Math.min(l.length - 1, start)), x = l[i]!;
-  // In der Windows-App (Entscheidung 08.12.2026): ein Plan aus dem Projektordner öffnet gleich im eingebauten PDF-Editor – außer zum
-  // gemeinsamen Skizzieren (Einladung), das läuft hier
-  if (!mitSkizze && 'bpDesktop' in window && x.typ === 'pdf' && x.skizze && planPfadVon(x.skizze.ziel)) { void imEditorOeffnen(x.skizze.projekt, planPfadVon(x.skizze.ziel)); return; }
+  const i = Math.max(0, Math.min(l.length - 1, start));
   setReihe({ l, i }); if (mitSkizze) setGleichSkizzieren(true);
 };
 /** Der Pfad eines Plans im Projektordner aus dem Ziel der Skizze („datei:<pfad>“) – leer für Dokumente und alles andere. */
 const planPfadVon = (ziel: string) => (ziel.startsWith('datei:') && !ziel.startsWith('datei:dokument/') ? ziel.slice(6) : '');
-/** Im Bauportal PDF-Editor öffnen (Wunsch 03.12.2026): Link mit Schlüssel nur für diese Datei (server/pdfeditor.ts) – in der Windows-App
- *  fängt das Programm ihn ab und öffnet den Plan im eingebauten Editor, sonst Windows den eigenständigen Editor. */
+/** Im Bauportal PDF-Editor öffnen (Wunsch 03.12.2026): Link mit Schlüssel nur für diese Datei (server/pdfeditor.ts). */
 async function imEditorOeffnen(projekt: string, pfad: string) {
   try { location.href = (await ruf<{ link: string }>(`/api/pdfeditor/oeffnen?projekt=${encodeURIComponent(projekt)}&pfad=${encodeURIComponent(pfad)}`)).link; }
   catch (err) { hinweis(`Der Bauportal PDF-Editor ließ sich nicht öffnen: ${(err as Error).message}`, { art: 'fehler' }); }
