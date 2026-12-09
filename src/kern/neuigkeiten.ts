@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-09-brief-info', zeit: '2026-12-09T10:40', stand: 'bcb5edda', app: 'dateien', titel: 'Brief: Absenderangaben sind schon eingetragen', text: 'Bei „Neue Datei“ → Brief stehen im Informationsblock rechts jetzt gleich Unser Zeichen (Projektnummer bzw. Projekt), dein Name, deine Telefonnummer (ohne eigene die des Büros), deine E-Mail und das Datum – und dein Name unter dem Gruß. Zum Ausfüllen bleiben nur Empfänger:in, Ihr Zeichen, Ihre Nachricht vom, Betreff und Text.' },
   { id: '2026-12-09-orca-gross', zeit: '2026-12-09T09:10', stand: '5f33c6d', app: 'ava', titel: 'ORCA: auch große Projektdateien', text: 'Große ORCA-Projektdateien werden jetzt gelesen – bis 2 GB, so weit reicht das Dateiformat. Vorher brach das Einlesen ab 200 MB mit „Request body is too large“ ab.' },
   { id: '2026-12-09-tuerliste-fest', zeit: '2026-12-09T09:10', stand: '5f33c6d', app: 'ava', titel: 'Fenster- & Türliste: feste Spalten bleiben stehen, Filter oben', text: 'Beim waagerechten Rollen bleiben die festen Spalten samt Trennlinie und Gruppenkopf stehen. Die Spaltenfilter stehen oben in der Zeile der Übersichten, rechtsbündig; was nicht passt, steckt hinter „+n“.' },
   { id: '2026-12-09-insl-lv-haken', zeit: '2026-12-09T09:10', stand: '5f33c6d', app: 'ava', titel: 'In LV übernehmen: nur die angehakten Elemente', text: '„In LV übernehmen …“ gilt nur für die angehakten Fenster bzw. Türen und ist ohne Haken grau.' },
