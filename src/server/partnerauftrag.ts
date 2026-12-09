@@ -13,6 +13,7 @@ import { htmlText as sicher } from '../kern/xml';
 import { datumText as datumDe } from '../kern/datum';
 import type { Werte } from '../kern/modell';
 import { mengeText } from '../kern/werttext';
+import type { FrageEingereicht } from './partnerfrage';
 
 export interface Eingereicht {
   id: string; art: 'abschlag' | 'schluss'; nummer: string; datum: string;
@@ -30,7 +31,7 @@ export async function auftragPreise(db: Db, angebot: string): Promise<Record<str
 export async function eingereicht(db: Db, freigabe: string): Promise<Eingereicht[]> {
   return (await db.query("select daten from kern_partner_eingereicht where freigabe = $1 and art = 'rechnung' order by zeit desc", [freigabe])).rows.map((r) => r.daten as Eingereicht);
 }
-export async function einreichenMerken(db: Db, freigabe: string, art: 'rechnung' | 'nachtrag', r: Eingereicht | NachtragEingereicht): Promise<void> {
+export async function einreichenMerken(db: Db, freigabe: string, art: 'rechnung' | 'nachtrag' | 'frage', r: Eingereicht | NachtragEingereicht | FrageEingereicht): Promise<void> {
   await db.query('insert into kern_partner_eingereicht (id, freigabe, art, zeit, daten) values ($1, $2, $3, $4, $5)', [r.id, freigabe, art, r.zeit, JSON.stringify(r)]);
 }
 

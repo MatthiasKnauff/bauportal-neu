@@ -13,6 +13,7 @@ import { pdfAus } from './druck';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import type { Entwurf } from './partnerangebot';
 import type { Eingereicht, NachtragEingereicht } from './partnerauftrag';
+import type { FrageEingereicht } from './partnerfrage';
 import { naechsterNachtrag } from '../module/ava/rechnung';
 import { SYSTEM, alsBenutzer, type Db } from './db';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
@@ -29,6 +30,7 @@ export type Eingang =
   | { art: 'angebot'; freigabe: string; daten: Record<string, unknown> }
   | { art: 'verlaengerung'; freigabe: string }
   | { art: 'vergabe'; freigabe: string; name: string; frei: boolean; text: string; zeit: string }   // Bauherr:in zum Vergabevorschlag: freigegeben oder Rückfrage
+  | { art: 'frage'; freigabe: string; frage: FrageEingereicht }   // Bieterfrage von der Angebotsseite (09.12.2026)
   | { art: 'zuruecksetzen'; freigabe: string; link: string };   // „Passwort vergessen“ am Bieter-Link: Mail mit dem Link zum Neusetzen
 
 /** Mit Vorschaubild abgelegt (PDF, Bilder) – Word und Excel kommen im Original ohne Vorschau. */
@@ -45,7 +47,7 @@ export async function eingangAblegen(db: Db, e: Eingang, datei?: Buffer): Promis
 
 /** Wie viele Nachrichten und Dateien ein Link heute schon geschickt hat (je Link und Tag höchstens JE_TAG). */
 export async function heuteGeschickt(db: Db, freigabe: string): Promise<number> {
-  return Number((await db.query("select count(*)::int as n from kern_partner_eingang where freigabe = $1 and art in ('nachricht', 'datei') and zeit >= $2::date",
+  return Number((await db.query("select count(*)::int as n from kern_partner_eingang where freigabe = $1 and art in ('nachricht', 'datei', 'frage') and zeit >= $2::date",
     [freigabe, heuteIso()])).rows[0].n);
 }
 
@@ -147,6 +149,20 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
         [String(freigabe.id), `${e.text} von ${freigabe.name}`])).rows[0] : null;
       if (offen) await befehl('aufgabe', 'aendern', String(offen.id), { notiz: `${String(offen.notiz ?? '')}\nDatei: ${r.name}` });
       else await todo(e.sammeln ? `${e.text} von ${freigabe.name}` : `${e.text} von ${freigabe.name}: ${r.name}`, `${e.text}\n\nDatei: ${r.name}`);
+      return true;
+    }
+    case 'frage': {
+      // Bieterfrage: mit Absender (das Angebot des Links) und Eingangsdatum in die Bieterfragen des LV; nie zu viele Meldungen –
+      // ein offenes To-do je LV sammelt die weiteren Fragen
+      const ang = (await db.query('select id, lv from o_angebot where id::text = $1 and not geloescht', [String(freigabe.ziel ?? '')])).rows[0];
+      if (!ang?.lv) return true;
+      if ((await db.query('select 1 from o_bieterfrage where id = $1', [e.frage.id])).rows.length) return true;   // schon verarbeitet
+      await befehl('bieterfrage', 'anlegen', e.frage.id, { projekt: String(freigabe.projekt), lv: ang.lv, angebot: ang.id, eingang: tagBerlin(e.frage.zeit), frage: e.frage.text });
+      const lv = (await db.query('select nummer, name from o_lv where id = $1', [ang.lv])).rows[0], titel = `Bieterfragen zu ${[lv?.nummer, lv?.name].filter(Boolean).join(' ')} beantworten`;
+      const offen = (await db.query('select id, notiz from o_aufgabe where projekt = $1 and titel = $2 and not erledigt and not geloescht limit 1', [String(freigabe.projekt), titel])).rows[0];
+      const zeile = `${freigabe.name}, ${zeitBerlin(e.frage.zeit, true)}: ${e.frage.text.slice(0, 300)}`;
+      if (offen) await befehl('aufgabe', 'aendern', String(offen.id), { notiz: `${String(offen.notiz ?? '')}\n\n${zeile}` });
+      else await todo(titel, `Im Partnerportal gestellt (Ausschreibung → Bieterfragen; die Antworten gehen über Versand → „Bieterfragen beantworten“ an alle):\n\n${zeile}`);
       return true;
     }
     case 'vergabe': {

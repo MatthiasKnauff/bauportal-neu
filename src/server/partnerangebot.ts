@@ -143,11 +143,12 @@ const MELDUNG: Record<string, [string, boolean]> = {
   nachtrag_name: ['Bitte eine Bezeichnung für den Nachtrag eintragen.', false], nachtrag_positionen: ['Bitte mindestens eine Position mit Kurztext, Menge und EP eintragen.', false], rechnung_mengen: ['Bitte bei mindestens einer Position den Leistungsstand eintragen.', false],
   unterschrift: ['Die Unterschrift steht jetzt unten in der Karte „Unterschrift“ – mit „Jetzt bin ich fertig“ geht sie mit dem Angebot an das Büro.', true], datei_art: ['Bitte als PDF oder Foto (JPG, PNG) schicken.', false],
   unterlagen: ['Danke – Ihre Unterlagen sind beim Büro angekommen.', true],
+  frage: ['Danke – Ihre Frage ist beim Büro angekommen. Die Antwort bekommen alle Bieter:innen per Mail.', true], frage_leer: ['Bitte die Frage eintragen.', false],
   genug: ['Heute sind schon genug Dateien angekommen – bitte morgen wieder oder per Mail an das Büro.', false],
 };
 
 /** Die Seite des Online-Angebots (Formular oder, nach „Fertig“, nur lesen). */
-export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy?: { t: string; qr: string }, fotos: Record<string, string[]> = {}): string {
+export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy?: { t: string; qr: string }, fotos: Record<string, string[]> = {}, fragen = ''): string {
   // zugeklappt beginnen (Wunsch 07.12.2026): nur die obersten Titel – außer es fehlen Preise (dann stehen die roten Zeilen offen da)
   const offen = meldung === 'fehlt', titelOz = l.positionen.filter((p) => p.w.art === 'titel').map((p) => String(p.w.oz ?? '')).filter(Boolean);
   const unterTitel = (oz: string) => titelOz.some((t) => t !== oz && oz.startsWith(`${t}.`));
@@ -211,6 +212,7 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
         ${zu ? '' : '<p class="h">Oder: die PDF-Quittung drucken, unterschreiben und die Seite links unter „Unterlagen“ hochladen.</p>'}
       </section>
     </div>
+    ${fragen}
     ${zu ? '' : `<form method="post" action="/partner/${s}/angebot"><input type="hidden" name="aktion" value="verlaengerung"><p class="h">Reicht die Zeit nicht? <button type="submit" class="zweit">Um Verlängerung bitten</button></p></form>`}</div>`;
 }
 

@@ -3,7 +3,7 @@
 // (server/partnerangebot.ts). Läuft im Bauportal mit oder auf dem eigenen Server (server/partnerportal.ts); was die Partner:in tut, wird
 // ein Eingang (server/partnereingang.ts). Gelesen wird als System; ob jemand die Freigabe anlegen durfte, entschied die Datenbank.
 import { pdfVon, seiteBauen } from './druck';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import QRCode from 'qrcode';
 import type { Modulregister } from '../kern/modul';
@@ -21,6 +21,7 @@ import { formteile, grenzeAus } from '../kern/mehrteilig';
 import { logoDaten } from './buerodatei';
 import { heuteGeschickt, type Eingangsstelle } from './partnereingang';
 import { auftragPreise, ausFormular, eingereicht, einreichenMerken, nachtraegeVon, nachtragAusFormular, nachtragHtml, rechnungHtml } from './partnerauftrag';
+import { FRAGE_LAENGE, fragenHtml, fragenVon } from './partnerfrage';
 import { ANGEBOT_SKRIPT, auftragHtml, angebotHtml, angebotLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, zeichnenHtml, type Entwurf } from './partnerangebot';
 import { datumText as datum, heuteIso, zeitBerlin } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
@@ -107,6 +108,7 @@ table.lv td{vertical-align:top}.pfotos{display:flex;flex-wrap:wrap;gap:6px;margi
 .ablage:focus-within,.ablage.drueber{border-color:#2f6f4f;background:#eef6ef}.ablage input{position:absolute;inset:0;opacity:0;cursor:pointer}.ablage b{color:#1e1e1e}.ablage .gewaehlt{font-size:13px;color:#2f6f4f}
 .zeichnen-voll{position:fixed;inset:0;display:flex;flex-direction:column;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px));background:#f6f6f3;box-sizing:border-box}
 .zeichnen-voll .h{margin:0;font-size:14px}.zeichnen-platz{flex:1;min-height:140px;position:relative}.zeichnen-voll .unterschrift{border:1px solid #cfcfc8;border-radius:10px;padding:8px 10px;background:#fff;margin-bottom:6px}.unterschrift-bild{max-width:100%;max-height:120px;display:block}.unterschrift-name{font-size:13px;color:#555}.zeichnen-platz canvas.zeichnen{position:absolute;inset:0;width:100%;height:100%}
+.fragen{list-style:none;padding:0;margin:0 0 10px}.fragen li{border-left:3px solid #cfcfc8;padding:2px 10px;margin:8px 0}.fragen p{margin:2px 0}.fragen small{color:#666}
 .zeichnen-linie{position:absolute;left:8%;right:8%;bottom:26%;border-bottom:1px dashed #9aa;pointer-events:none}
 .zeichnen-unten{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.zeichnen-unten input{flex:1 1 180px;font:inherit;padding:10px;border:1px solid #cfcfc8;border-radius:8px}
 @media (orientation:landscape){.nur-hoch{display:none}}
@@ -350,6 +352,19 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       await einreichenMerken(db, x.g.id, 'nachtrag', { ...n, anlagen: d.map((t) => t.name!) });
       return hin(reply, s, 'nachtrag');
     });
+    // Bieterfrage (09.12.2026): bis zur Abgabe – im Bauportal eine Bieterfrage mit Absender und Datum; zählt zu den Eingängen des Tages
+    inner.post('/partner/:s/frage', async (req, reply) => {
+      const s = (req.params as { s: string }).s, x = await lage(req, s);
+      if (!x) return hin(reply, s, '');
+      if (x.l.entwurf.fertig) return hin(reply, s, 'zu');
+      const text = feld(req, 'frage').trim().slice(0, FRAGE_LAENGE);
+      if (!text) return hin(reply, s, 'frage_leer');
+      if ((await heuteGeschickt(db, x.g.id)) >= JE_TAG) return hin(reply, s, 'genug');
+      const f = { id: randomUUID(), text, zeit: new Date().toISOString() };
+      await e.eingang({ art: 'frage', freigabe: x.g.id, frage: f });
+      await einreichenMerken(db, x.g.id, 'frage', f);
+      return hin(reply, s, 'frage');
+    });
     // Dateien: die unterschriebene erste oder letzte Seite oder Unterlagen (Datenblätter …) – kommen im Bauportal in den Projektordner unter „Partnerportal“
     inner.post('/partner/:s/datei', async (req, reply) => {
       const s = (req.params as { s: string }).s, x = await lage(req, s);
@@ -428,7 +443,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       // Adresse des Portals, die z. B. vor dem Umzug noch auf eine Adresse zeigt, die es noch nicht gibt (Fehler 07.12.2026)
       const t = zeichnenLink(g.id, (req.params as { s: string }).s), basis = `${req.protocol}://${req.host}`;
       const qr = await QRCode.toString(`${basis}/partner/${s}/zeichnen/${t}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
-      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${angebotHtml(l, s, g.f, String((req.query as { m?: string }).m ?? ''), { t, qr }, await e.dateien.fotos(l.positionen.map((p) => p.id)))}</main>`, ANGEBOT_SKRIPT));
+      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${angebotHtml(l, s, g.f, String((req.query as { m?: string }).m ?? ''), { t, qr }, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml(s, await fragenVon(db, g.id), !l.entwurf.fertig))}</main>`, ANGEBOT_SKRIPT));
     }
     if (g.f.inhalt === 'vergabe') {   // Freigabe der Vergabe durch die Bauherr:in – wie das Online-Angebot nur mit dem Passwort des Links
       const z = await zugang(db, req, g.id), m = String((req.query as { m?: string }).m ?? '');

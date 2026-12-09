@@ -206,10 +206,21 @@ ok(/Verlängerung ist angekommen/.test(await text()) && /Abgabe bis 05\.02\.2099
 await g.getByRole('button', { name: 'Um Verlängerung bitten' }).click();
 ok((await S()).aufgabe.some((x) => /bittet um weitere Verlängerung/.test(String(x.werte.titel ?? ''))) && /Abgabe bis 05\.02\.2099/.test(await text()), 'zweite Verlängerung: To-do für den Bauleiter, Frist bleibt');
 
+// Bieterfragen auf der Angebotsseite (09.12.2026): mit Absender und Datum in die Bieterfragen des LV, ein gesammeltes To-do je LV
+ok(await g.getByLabel('Ihre Frage').count() === 1, 'Feld für Bieterfragen bis zur Abgabe');
+await g.getByLabel('Ihre Frage').fill('Ist das Mauerwerk mit Kalksandstein gemeint?'); await g.getByRole('button', { name: 'Frage stellen' }).click();
+ok(/Frage ist beim Büro angekommen/.test(await text()) && /Kalksandstein gemeint/.test(await text()), 'Frage gestellt, steht auf der Seite');
+await g.getByLabel('Ihre Frage').fill('Gibt es Pläne zum Rohbau?'); await g.getByRole('button', { name: 'Frage stellen' }).click();
+{ const o = await S(), fr = o.bieterfrage.filter((x) => !x.geloescht && x.werte.lv === lv2);
+  ok(fr.length === 2 && fr.every((x) => x.werte.angebot === ang2 && x.werte.eingang === new Date().toLocaleDateString('sv', { timeZone: 'Europe/Berlin' })), 'Bauportal: zwei Bieterfragen mit Absender und Eingang');
+  const td = o.aufgabe.filter((x) => !x.geloescht && /Bieterfragen zu .*Rohbau beantworten/.test(String(x.werte.titel)));
+  ok(td.length === 1 && /Kalksandstein/.test(td[0].werte.notiz) && /Pläne zum Rohbau/.test(td[0].werte.notiz), 'Bauportal: ein To-do sammelt beide Fragen'); }
+
 // öffentliche Ausschreibung: das Büro sieht den Preis erst ab der Eröffnung
 await g.getByLabel('Einheitspreis 01').fill('88'); await g.getByRole('button', { name: /Jetzt bin ich fertig/ }).click();
 ok(/ist abgegeben/.test(await text()), 'öffentlich: abgegeben');
 ok(!(await S()).angebot_preis.some((x) => x.werte.angebot === ang2), 'öffentlich: vor der Eröffnung kein Preis im Bauportal');
+ok(await g.getByLabel('Ihre Frage').count() === 0 && /Kalksandstein gemeint/.test(await text()), 'nach der Abgabe: keine neuen Fragen, die gestellten bleiben sichtbar');
 await bef('lv', 'aendern', lv2, { eroeffnung: new Date().toISOString().slice(0, 10) });
 await a.request.post(B + '/api/partner/abgleich', { data: {} });
 ok((await S()).angebot_preis.some((x) => x.werte.angebot === ang2 && x.werte.ep === 88), 'öffentlich: ab der Eröffnung ist der Preis da');
