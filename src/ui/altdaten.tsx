@@ -3,8 +3,7 @@
 // die Fotos. Ohne Verbindung geht es weiter mit dem Export als Datei und den Fotos als Dateien.
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createResource, createSignal, onCleanup } from 'solid-js';
-import { Dialog } from './baukasten/dialog';
-import { Formular } from './baukasten/formular';
+import { FormularDialog } from './baukasten/formular';
 import { ruf } from './unterbau/api';
 import { vorschaubild } from './baukasten/bilder';
 import { base64 } from './baukasten/dateiwahl';
@@ -96,12 +95,10 @@ export function Altdaten() {
           <button class="knopf still" onClick={() => exportWahl.click()}>oder Export als Datei …</button>
         </div>
         <Show when={verbindung()}>
-          <Dialog titel="Verbindung zum alten Bautagebuch" onAbbrechen={() => setVerbindung(false)} knoepfe={<button class="knopf" onClick={() => setVerbindung(false)}>Abbrechen</button>}>
-            <Formular knopf="Speichern" pfad="/api/altdaten/quelle" vorgaben={{ adresse: quelle()?.adresse ?? '', name: quelle()?.name ?? '' }}
+          <FormularDialog titel="Verbindung zum alten Bautagebuch" onZu={() => setVerbindung(false)} knopf="Speichern" pfad="/api/altdaten/quelle" vorgaben={{ adresse: quelle()?.adresse ?? '', name: quelle()?.name ?? '' }}
               text={`Das Kennwort wird verschlüsselt gespeichert. ${quelle()?.kennwortGesetzt ? 'Es ist schon eines hinterlegt – leer lassen, um es zu behalten.' : ''}`}
               felder={[{ name: 'adresse', titel: 'Adresse des alten Bautagebuchs (z. B. https://bauportal.firma.de/bautagebuch)' }, { name: 'name', titel: 'Anmeldename (Administrator:in)', auto: 'username' }, { name: 'kennwort', titel: 'Kennwort', typ: 'password', auto: 'current-password' }]}
               onFertig={() => { setVerbindung(false); hinweis('Verbindung gespeichert.'); void quelleNeu.refetch(); }} />
-          </Dialog>
         </Show>
       </div>
       <div class="update-kasten">
@@ -166,12 +163,10 @@ export function Altdaten() {
           </ul>
         </Show>
         <Show when={dbVerbindung()}>
-          <Dialog titel="Verbindung zur alten Datenbank" onAbbrechen={() => setDbVerbindung(false)} knoepfe={<button class="knopf" onClick={() => setDbVerbindung(false)}>Abbrechen</button>}>
-            <Formular knopf="Speichern" pfad="/api/altdb/zugang" vorgaben={{ host: zugang()?.host ?? '', port: String(zugang()?.port ?? 5432), datenbank: zugang()?.datenbank ?? 'bautagebuch', benutzer: zugang()?.benutzer ?? '' }}
+          <FormularDialog titel="Verbindung zur alten Datenbank" onZu={() => setDbVerbindung(false)} knopf="Speichern" pfad="/api/altdb/zugang" vorgaben={{ host: zugang()?.host ?? '', port: String(zugang()?.port ?? 5432), datenbank: zugang()?.datenbank ?? 'bautagebuch', benutzer: zugang()?.benutzer ?? '' }}
               text={`Nur lesen: Im alten Stack einen Benutzer anlegen, der nur SELECT darf, und den Port der Datenbank im LAN freigeben. Das Kennwort wird verschlüsselt gespeichert. ${zugang()?.kennwortGesetzt ? 'Es ist schon eines hinterlegt – leer lassen, um es zu behalten.' : ''}`}
               felder={[{ name: 'host', titel: 'Rechner (z. B. 192.168.233.22)' }, { name: 'port', titel: 'Port (z. B. 5433)' }, { name: 'datenbank', titel: 'Datenbank (bisher: bautagebuch)' }, { name: 'benutzer', titel: 'Benutzer (nur lesen)', auto: 'username' }, { name: 'kennwort', titel: 'Kennwort', typ: 'password', auto: 'current-password' }]}
               onFertig={() => { setDbVerbindung(false); hinweis('Verbindung gespeichert.'); void zugangNeu.refetch(); }} />
-          </Dialog>
         </Show>
       </div>
       </Kartenrahmen>

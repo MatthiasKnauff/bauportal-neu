@@ -20,7 +20,7 @@ import { Abfolgeleiste } from './baukasten/abfolgeleiste';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { FeldEingabe } from './baukasten/feld';
 import { Dialog } from './baukasten/dialog';
-import { Formular } from './baukasten/formular';
+import { FormularDialog } from './baukasten/formular';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { darf, modell, ruf } from './unterbau/api';
 import { Detailkarte } from './baukasten/detailkarte';
@@ -397,10 +397,8 @@ function PdfKennwort(p: { objekt: string }) {
         <Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => setOffen('setzen')}>{lage()?.gesetzt ? 'Ändern …' : 'Kennwort setzen …'}</button>
           <Show when={lage()?.gesetzt}><button type="button" class="knopf klein" onClick={() => setOffen('entfernen')}>Entfernen …</button></Show></Show></div>
       <Show when={offen() === 'setzen'}>
-        <Dialog titel="Kennwort der PDFs" onAbbrechen={() => setOffen(null)} knoepfe={<><button type="button" class="knopf" onClick={() => setOffen(null)}>Abbrechen</button><button type="submit" class="knopf haupt" form="ho-kennwort">Speichern</button></>}>
-          <Formular formId="ho-kennwort" knopf="Speichern" pfad="/api/druck/kennwort" fest={{ objekt: p.objekt }} felder={[{ name: 'kennwort', titel: 'Kennwort (mindestens 8 Zeichen)', typ: 'password', auto: 'new-password' }]}
+        <FormularDialog titel="Kennwort der PDFs" onZu={() => setOffen(null)} knopf="Speichern" pfad="/api/druck/kennwort" fest={{ objekt: p.objekt }} felder={[{ name: 'kennwort', titel: 'Kennwort (mindestens 8 Zeichen)', typ: 'password', auto: 'new-password' }]}
             onFertig={() => { setOffen(null); hinweis('Kennwort gespeichert – neue PDFs im Projektordner sind verschlüsselt.'); void refetch(); }} />
-        </Dialog>
       </Show>
       <Show when={offen() === 'entfernen'}>
         <Dialog titel="Kennwort entfernen" onAbbrechen={() => setOffen(null)} knoepfe={<><button type="button" class="knopf" onClick={() => setOffen(null)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={() => void entfernen()}>Entfernen</button></>}>

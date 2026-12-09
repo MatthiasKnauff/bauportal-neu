@@ -13,7 +13,7 @@ import type { Zeile } from '../kern/befehl';
 import { ausfuehren, ausfuehrenMehrere, sicht, lebende } from './unterbau/abgleich';
 import { darf, ich, istAdmin, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
-import { Formular } from './baukasten/formular';
+import { FormularDialog } from './baukasten/formular';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { Detailkarte } from './baukasten/detailkarte';
 import { VorOrtErkennen } from './vorort';
@@ -105,10 +105,8 @@ export function AblageVerbindung() {
           <div class="reihe"><button class="knopf" onClick={() => setKennwort(true)}>Kennwort eintragen …</button><button class="knopf haupt" onClick={pruefen}>Verbindung prüfen</button></div>
           <pz.Zeile />
           <Show when={kennwort()}>
-            <Dialog titel="Kennwort für den Dateiserver" onAbbrechen={() => setKennwort(false)} knoepfe={<button class="knopf" onClick={() => setKennwort(false)}>Abbrechen</button>}>
-              <Formular knopf="Speichern" pfad="/api/ablage/kennwort" felder={[{ name: 'kennwort', titel: 'Kennwort des Benutzers auf dem Dateiserver', typ: 'password', auto: 'new-password' }]}
+            <FormularDialog titel="Kennwort für den Dateiserver" onZu={() => setKennwort(false)} knopf="Speichern" pfad="/api/ablage/kennwort" felder={[{ name: 'kennwort', titel: 'Kennwort des Benutzers auf dem Dateiserver', typ: 'password', auto: 'new-password' }]}
                 onFertig={() => { setKennwort(false); hinweis('Kennwort gespeichert.'); void holeLage(); }} />
-            </Dialog>
           </Show>
         </fieldset>
       )} />
@@ -234,16 +232,12 @@ export function MeinKonto() {
     <p class="still-text">{rolle()} · angemeldet als {ich().anmeldename}</p>
     <p><button type="button" class="knopf" onClick={() => setKennwort(true)}>Kennwort ändern …</button></p>
     <Show when={kennwort()}>
-      <Dialog titel="Kennwort ändern" onAbbrechen={() => setKennwort(false)} knoepfe={<>
-        <button type="button" class="knopf" onClick={() => setKennwort(false)}>Abbrechen</button>
-        <button type="submit" class="knopf haupt" form="kennwort-aendern">Kennwort ändern</button></>}>
-        <Formular formId="kennwort-aendern" knopf="Kennwort ändern" pfad="/api/kennwort" text="Auf anderen Geräten wirst du dabei abgemeldet."
+      <FormularDialog titel="Kennwort ändern" onZu={() => setKennwort(false)} knopf="Kennwort ändern" pfad="/api/kennwort" text="Auf anderen Geräten wirst du dabei abgemeldet."
           felder={[
             { name: 'altesKennwort', titel: 'Bisheriges Kennwort', typ: 'password', auto: 'current-password' },
             { name: 'kennwort', titel: 'Neues Kennwort (mindestens 10 Zeichen)', typ: 'password', auto: 'new-password' },
           ]}
           onFertig={() => { setKennwort(false); hinweis('Kennwort geändert.'); }} />
-      </Dialog>
     </Show>
   </Kartenrahmen>
     <MeineUnterschrift />   {/* weiter oben (Wunsch 09.12.2026): gleich unter Name und Kennwort */}

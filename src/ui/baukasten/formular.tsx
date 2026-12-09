@@ -1,9 +1,12 @@
 // Baustein „Formular“: Felder, die in einem Stück an den Server gehen (Anmeldung, Kennwort).
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createSignal, createUniqueId, type JSX } from 'solid-js';
+import { Dialog } from './dialog';
 import { createStore } from 'solid-js/store';
 import { Serverfehler, ruf } from '../unterbau/api';
 
 export interface Formularfeld { name: string; titel: string; typ?: string; auto?: string }
+
+type FormularWerte = { titel?: string; text?: string; felder: Formularfeld[]; knopf: string; pfad: string; fest?: Record<string, unknown>; vorgaben?: Record<string, string>; onFertig: (antwort: unknown) => void };
 
 export function Formular(p: { /** Stellschraube: der Knopf steht woanders (z. B. unten im Fenster, <button form=…>) – das Formular trägt dann diese Kennung */ formId?: string; titel?: string; text?: string; felder: Formularfeld[]; knopf: string; pfad: string; fest?: Record<string, unknown>; vorgaben?: Record<string, string>; onFertig: (antwort: unknown) => void }) {
   const [werte, setWerte] = createStore<Record<string, string>>({ ...p.vorgaben });
@@ -32,5 +35,17 @@ export function Formular(p: { /** Stellschraube: der Knopf steht woanders (z. B.
       <Show when={fehler.text}><div class="feld-fehler" role="alert">{fehler.text}</div></Show>
       <Show when={!p.formId}><button class="knopf haupt" type="submit" disabled={laeuft()}>{p.knopf}</button></Show>
     </form>
+  );
+}
+
+/** Baustein „Formular im Fenster“ (Kennwort, Schlüssel, Verbindung): wie jedes Fenster unten in einer Zeile Abbrechen links, der Hauptknopf
+ *  rechts (Bedienregel) – der Knopf schickt das Formular ab (Stellschraube formId). vor: Hinweis über den Feldern. */
+export function FormularDialog(p: Omit<FormularWerte, 'titel'> & { titel: string; onZu: () => void; vor?: JSX.Element }) {
+  const id = `formular-${createUniqueId()}`;
+  return (
+    <Dialog titel={p.titel} onAbbrechen={p.onZu} knoepfe={<><button type="button" class="knopf" onClick={() => p.onZu()}>Abbrechen</button><button type="submit" class="knopf haupt" form={id}>{p.knopf}</button></>}>
+      {p.vor}
+      <Formular formId={id} text={p.text} felder={p.felder} knopf={p.knopf} pfad={p.pfad} fest={p.fest} vorgaben={p.vorgaben} onFertig={p.onFertig} />
+    </Dialog>
   );
 }

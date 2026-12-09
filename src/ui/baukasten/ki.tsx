@@ -6,7 +6,7 @@ import type { Zeile } from '../../kern/befehl';
 import { ausfuehren, sicht } from '../unterbau/abgleich';
 import { ruf } from '../unterbau/api';
 import { Dialog } from './dialog';
-import { Formular } from './formular';
+import { FormularDialog } from './formular';
 import { hinweis } from '../unterbau/meldungen';
 import { holen as aus, merken } from '../unterbau/speicher';
 import { geld as eur } from '../../kern/werttext';
@@ -131,10 +131,8 @@ export function KiEinrichten(p: { anbindung: Zeile }) {
         </div>
       )}</Show>
       <Show when={schluessel()}>
-        <Dialog titel={`Zugangsschlüssel für „${z().werte.name}“`} onAbbrechen={() => setSchluessel(false)} knoepfe={<button class="knopf" onClick={() => setSchluessel(false)}>Abbrechen</button>}>
-          <Formular knopf="Speichern" pfad="/api/ki/schluessel" fest={{ anbindung: z().id }} felder={[{ name: 'schluessel', titel: 'Zugangsschlüssel (API-Key) des Anbieters', typ: 'password', auto: 'new-password' }]}
+        <FormularDialog titel={`Zugangsschlüssel für „${z().werte.name}“`} onZu={() => setSchluessel(false)} knopf="Speichern" pfad="/api/ki/schluessel" fest={{ anbindung: z().id }} felder={[{ name: 'schluessel', titel: 'Zugangsschlüssel (API-Key) des Anbieters', typ: 'password', auto: 'new-password' }]}
             onFertig={() => { setSchluessel(false); hinweis('Zugangsschlüssel gespeichert.'); void refetch(); }} />
-        </Dialog>
       </Show>
     </fieldset>
   );

@@ -7,7 +7,7 @@ import { projektTitel, nachNummer } from '../kern/werttext';
 import { For, Show, createResource, createSignal, onCleanup } from 'solid-js';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
-import { Formular } from './baukasten/formular';
+import { FormularDialog } from './baukasten/formular';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { modell } from './unterbau/api';
 import { lebende, sicht } from './unterbau/abgleich';
@@ -106,10 +106,8 @@ function AusserHaus() {
           <button type="button" class="knopf" disabled={!x().an || x().testserver || laeuft()} onClick={() => void jetzt()}>{laeuft() ? 'Wird abgelegt …' : 'Neueste jetzt außer Haus ablegen'}</button>
         </div></>}</Show>
       <Show when={kennwort()}>
-        <Dialog titel="Kennwort für die Datensicherung außer Haus" onAbbrechen={() => setKennwort(false)} knoepfe={<button class="knopf" onClick={() => setKennwort(false)}>Abbrechen</button>}>
-          <Formular knopf="Speichern" pfad="/api/sicherung/kennwort" felder={[{ name: 'kennwort', titel: 'Kennwort des Benutzers auf diesem Dateiserver', typ: 'password', auto: 'new-password' }]}
+        <FormularDialog titel="Kennwort für die Datensicherung außer Haus" onZu={() => setKennwort(false)} knopf="Speichern" pfad="/api/sicherung/kennwort" felder={[{ name: 'kennwort', titel: 'Kennwort des Benutzers auf diesem Dateiserver', typ: 'password', auto: 'new-password' }]}
             onFertig={() => { setKennwort(false); hinweis('Kennwort gespeichert.'); }} />
-        </Dialog>
       </Show>
     </Kartenrahmen>
   );
@@ -146,12 +144,9 @@ function AufOnedrive() {
           <button type="button" class="knopf" disabled={!x().an || x().testserver || laeuft()} onClick={() => void jetzt()}>{laeuft() ? 'Wird hochgeladen …' : 'Neueste jetzt hochladen'}</button>
         </div></>}</Show>
       <Show when={kennwort()}>
-        <Dialog titel="Kennwort zum Verschlüsseln" onAbbrechen={() => setKennwort(false)} knoepfe={<button class="knopf" onClick={() => setKennwort(false)}>Abbrechen</button>}>
-          <p class="hinweis-kasten">Bitte das Kennwort zusätzlich sicher aufbewahren (z. B. im Tresor der Büroleitung): Ohne es lassen sich die Sicherungen auf OneDrive nicht mehr lesen.
-            Ein neues Kennwort gilt ab der nächsten Sicherung – die älteren bleiben mit dem alten verschlüsselt.</p>
-          <Formular knopf="Speichern" pfad="/api/sicherung/onedrive/kennwort" felder={[{ name: 'kennwort', titel: 'Kennwort (mindestens 12 Zeichen)', typ: 'password', auto: 'new-password' }]}
+        <FormularDialog titel="Kennwort zum Verschlüsseln" onZu={() => setKennwort(false)} vor={<><p class="hinweis-kasten">Bitte das Kennwort zusätzlich sicher aufbewahren (z. B. im Tresor der Büroleitung): Ohne es lassen sich die Sicherungen auf OneDrive nicht mehr lesen.
+            Ein neues Kennwort gilt ab der nächsten Sicherung – die älteren bleiben mit dem alten verschlüsselt.</p></>} knopf="Speichern" pfad="/api/sicherung/onedrive/kennwort" felder={[{ name: 'kennwort', titel: 'Kennwort (mindestens 12 Zeichen)', typ: 'password', auto: 'new-password' }]}
             onFertig={() => { setKennwort(false); hinweis('Kennwort gespeichert.'); void ruf<Onedrive>('/api/sicherung/onedrive').then(mutate); }} />
-        </Dialog>
       </Show>
     </Kartenrahmen>
   );

@@ -12,7 +12,7 @@ import { gilt, type Werte } from '../kern/modell';
 import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { Formular } from './baukasten/formular';
+import { FormularDialog } from './baukasten/formular';
 import { Rahmen } from './baukasten/rahmen';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
@@ -59,10 +59,8 @@ export function PostfachEinrichten(p: { postfach: string; werte: Record<string, 
       </div>
       <pz.Zeile />
       <Show when={kennwort()}>
-        <Dialog titel="Kennwort des Postfachs" onAbbrechen={() => setKennwort(false)} knoepfe={<button class="knopf" onClick={() => setKennwort(false)}>Abbrechen</button>}>
-          <Formular knopf="Speichern" pfad="/api/postfach/kennwort" fest={{ postfach: p.postfach }} felder={[{ name: 'kennwort', titel: 'Kennwort am Mailserver', typ: 'password', auto: 'new-password' }]}
+        <FormularDialog titel="Kennwort des Postfachs" onZu={() => setKennwort(false)} knopf="Speichern" pfad="/api/postfach/kennwort" fest={{ postfach: p.postfach }} felder={[{ name: 'kennwort', titel: 'Kennwort am Mailserver', typ: 'password', auto: 'new-password' }]}
             onFertig={() => { setKennwort(false); hinweis('Kennwort gespeichert.'); void postfachLageHolen(); }} />
-        </Dialog>
       </Show>
     </fieldset>
   );
@@ -92,10 +90,8 @@ export function MailVersand() {
           <div class="reihe"><button class="knopf" onClick={() => setGeheimnis(true)}>Geheimnis der App eintragen …</button>
             <button class="knopf still" onClick={() => springeZu('nachricht', '', { modul: 'verwaltung', ansicht: 'postausgang' })}>Postausgang</button></div>
           <Show when={geheimnis()}>
-            <Dialog titel="Geheimnis der App (Microsoft 365)" onAbbrechen={() => setGeheimnis(false)} knoepfe={<button class="knopf" onClick={() => setGeheimnis(false)}>Abbrechen</button>}>
-              <Formular knopf="Speichern" pfad="/api/postfach/app-geheimnis" felder={[{ name: 'geheimnis', titel: 'Geheimer Clientschlüssel (Wert)', typ: 'password', auto: 'off' }]}
+            <FormularDialog titel="Geheimnis der App (Microsoft 365)" onZu={() => setGeheimnis(false)} knopf="Speichern" pfad="/api/postfach/app-geheimnis" felder={[{ name: 'geheimnis', titel: 'Geheimer Clientschlüssel (Wert)', typ: 'password', auto: 'off' }]}
                 onFertig={() => { setGeheimnis(false); hinweis('Geheimnis gespeichert.'); void postfachLageHolen(); }} />
-            </Dialog>
           </Show>
         </fieldset>
       </>)} />
