@@ -237,14 +237,28 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   const vor = () => a.vor().get(q().id) ?? 0;
   const eh = () => String(q().werte.einheit ?? '');
   const [neu, setNeu] = createSignal('');
+  const [neuNr, setNeuNr] = createSignal(''), [neuOrt, setNeuOrt] = createSignal('');
   const [raumbuch, setRaumbuch] = createSignal(false);
-  const dazu = () => {
-    const t = neu().trim(); if (!t) return;
-    const z = zeileAus(t, stand()); if (!z) { hinweis('Den Rechenweg verstehe ich nicht.', { art: 'fehler' }); return; }
-    { const unter = unterNull(z, stand()); if (unter) { hinweis(unter, { art: 'fehler' }); return; } }
-    ausfuehren({ objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: q().werte.projekt ?? null, lv: q().werte.lv ?? null, position: q().id, rechnung: a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null, quelle: 'eigen', rechenweg: z.rechenweg, basis: z.basis } }, 'Aufmaßzeile');
-    setNeu('');
+  // wie bisher: die neue Zeile steht in der Tabelle – Nr. / Text ab Werk die laufende Nummer, „ergibt“ und Balken zeigen schon beim Tippen, was kommt
+  const lfd = () => String(alle().length + 1);
+  const vorschau = createMemo(() => (neu().trim() ? zeileAus(neu(), stand()) : null));
+  const dazu = (): boolean => {
+    const t = neu().trim(); if (!t) return false;
+    const z = zeileAus(t, stand()); if (!z) { hinweis('Den Rechenweg verstehe ich nicht.', { art: 'fehler' }); return false; }
+    { const unter = unterNull(z, stand()); if (unter) { hinweis(unter, { art: 'fehler' }); return false; } }
+    ausfuehren({ objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: q().werte.projekt ?? null, lv: q().werte.lv ?? null, position: q().id, rechnung: a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null, quelle: 'eigen', rechenweg: z.rechenweg, basis: z.basis,
+      datum: neuNr().trim() || lfd(), ort: neuOrt().trim() } }, 'Aufmaßzeile');
+    setNeu(''); setNeuNr(''); setNeuOrt('');
+    return true;
   };
+  // Enter speichert und geht zur nächsten Position (Cursor wieder in der neuen Zeile), Umschalt+Enter: weitere Zeile dieser Position
+  const neuTaste = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter') return; e.preventDefault();
+    if (!dazu() || e.shiftKey) return;
+    const b = bl(); if (b && b.nr < b.anzahl) { schritt(1); setErfassen('naechste'); }
+  };
+  const [regelZu, setRegelZu] = createSignal(holenText('bp.aufmass.regelzu', '') === '1');
+  const balken = (x: number) => (menge() > 0 ? Math.max(0, Math.min(100, x / menge() * 100)) : 0);
   return (
     <Kartenrahmen klasse="am-karte" label="Aufmaß der Position" titel={<>{String(q().werte.oz ?? '')} {String(q().werte.kurztext ?? '')}</>} heftzwecke={p.heftzwecke}>
       <Show when={bl()}>{(b) => <div class="am-nav"><button type="button" class="knopf klein" disabled={b().nr <= 1} title="vorige Position (Alt+↑)" onClick={() => schritt(-1)}>◀ vorige</button>
@@ -264,34 +278,56 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
           <div class="an"><span>{a.r() ? `${kurz(a.r()!)} (Stand)` : 'Stand'}</span><b>{zahlText(stand()) || '0'} {eh()}</b></div>
           <div><span>Zuwachs</span><b>{stand() - vor() > 0 ? '+' : ''}{zahlText(stand() - vor()) || '0'} {eh()}</b></div></div>
       </Show>
+      <Show when={schreiben()}>
+        {/* wie bisher: die Regel in vier Kästen, aufklappbar (zugeklappt bleibt sie zu) */}
+        <details class="am-regel" open={!regelZu()} onToggle={(e) => { const zu = !e.currentTarget.open; setRegelZu(zu); merkenText('bp.aufmass.regelzu', zu ? '1' : ''); }}>
+          <summary>So reagiert der Rechenweg</summary>
+          <div class="am-rk4">
+            <div><b>Stand tippen</b><code>4,5 * 5 + 2 * 16,25</code><span>→ Stand <b>55</b>, der Zuwachs rechnet sich</span></div>
+            <div><b>Zuwachs tippen</b><code>+ 2 * 2,5</code><span>→ Zuwachs <b>+5</b>, der Stand wächst mit</span></div>
+            <div><b>Direkt in die Spalte</b><code>Stand: 52 · Zuwachs: 5</code><span>→ der Rechenweg zeigt die Zahl (mit „+“, wenn als Zuwachs)</span></div>
+            <div><b>Kleiner als bisher</b><code>− 3,49</code><span>→ Zuwachs <b>−3,49</b>; ein Stand unter 0 geht nicht</span></div>
+          </div>
+        </details>
+        <div class="am-jetzt">jetzt <b>{zahlText(stand()) || '0'} {eh()}</b>
+          <Show when={vorschau()} fallback={<> – neuen Stand oder „+ Zuwachs“ unten eintippen</>}>{(v) => <> → <b>{zahlText(stand() + v().beitrag) || '0'} {eh()}</b> ({v().beitrag >= 0 ? '+' : ''}{zahlText(v().beitrag)})</>}</Show>
+          <Show when={pct() != null}><span class="still-text"> · {pct()} % der LV-Menge</span></Show></div>
+        <div class="am-bar" aria-hidden="true"><i class="a" style={{ width: `${balken(stand())}%` }} />
+          <i class="n" classList={{ minus: (vorschau()?.beitrag ?? 0) < 0 }} style={{ left: `${balken(Math.min(stand(), stand() + (vorschau()?.beitrag ?? 0)))}%`, width: `${Math.abs(balken(stand() + (vorschau()?.beitrag ?? 0)) - balken(stand()))}%` }} /></div>
+      </Show>
       <table ref={spaltenZiehbar('aufmass.zeilen')} class="am-zeilen">
-        <thead><tr><th>Datum</th><th>Ort / Bauteil</th><th>Rechenweg</th><th class="zahl" title="Anerkannter Anteil in Prozent, z. B. 70 für die Grobinstallation oder 90 für das Gerüst vor dem Abbau – leer = 100 %. Menge und Wert zählen zu diesem Anteil.">anerk. %</th><th class="zahl">ergibt</th><th /></tr></thead>
+        <thead><tr><th title="Laufende Nummer der Auflistung – oder freier Text (Blatt 3, KW 45, Stunden …) bzw. ein Datum">Nr. / Text</th><th title="Ort oder Bauteil, z. B. EG Bad, Achse A–C">Ort / Bauteil</th><th>Rechenweg</th><th class="zahl" title="Anerkannter Anteil in Prozent, z. B. 70 für die Grobinstallation oder 90 für das Gerüst vor dem Abbau – leer = 100 %. Menge und Wert zählen zu diesem Anteil.">anerk. %</th><th class="zahl" title="Stand-Zeile: der getippte Stand · Zuwachs-Zeile: was dazukommt">ergibt</th><th /></tr></thead>
         <tbody>
-          <For each={alle()} fallback={<tr><td colSpan={6} class="still-text">Noch kein Aufmaß für diese Position.</td></tr>}>{(z) => {
+          <For each={alle()} fallback={<Show when={!schreiben()}><tr><td colSpan={6} class="still-text">Noch kein Aufmaß für diese Position.</td></tr></Show>}>{(z) => {
             const rz = () => R(z.werte.rechnung);
             const frei = () => schreiben() && (!z.werte.rechnung || (!!rz() && ketteVon(rz()!) === null && !istGeprueft(rz()!)));
             return (
               <tr classList={{ fest: !!rz() && istGeprueft(rz()!) }}>
-                <td><input value={String(z.werte.datum ?? '')} disabled={!frei()} aria-label="Datum" onChange={(e) => aendern(z, { datum: e.currentTarget.value }, 'Datum')} /></td>
+                <td><input value={String(z.werte.datum ?? '')} disabled={!frei()} aria-label="Nr. / Text" title="Laufende Nummer – oder freier Text (Blatt 3, KW 45 …) bzw. ein Datum" onChange={(e) => aendern(z, { datum: e.currentTarget.value }, 'Nr. / Text')} /></td>
                 <td><input value={String(z.werte.ort ?? '')} disabled={!frei()} aria-label="Ort" onChange={(e) => aendern(z, { ort: e.currentTarget.value }, 'Ort')} /></td>
                 <td><input value={String(z.werte.rechenweg ?? '')} disabled={!frei()} aria-label="Rechenweg" onChange={(e) => rechenwegAendern(z, e.currentTarget.value)} /></td>
                 <td class="zahl"><input class="am-anteil" inputmode="decimal" value={anteilAls(z)} placeholder="100" disabled={!frei()} aria-label="anerkannt in Prozent" onChange={(e) => anteilAendern(z, e.currentTarget)} /></td>
-                <td class="zahl">{beitrag(z) == null ? '?' : `${(beitrag(z) ?? 0) >= 0 ? '+' : ''}${zahlText(beitrag(z))}`}</td>
+                <td class="zahl">{beitrag(z) == null ? '?' : z.werte.basis != null && z.werte.basis !== '' ? <><span class="still-text">Stand</span> {zahlText(zahl(z.werte.basis) + (beitrag(z) ?? 0))}</> : `${(beitrag(z) ?? 0) >= 0 ? '+' : ''}${zahlText(beitrag(z))}`}</td>
                 <td><Show when={frei()}><button type="button" class="knopf klein still" aria-label="Zeile löschen" onClick={() => ausfuehren({ objekt: 'aufmass', art: 'loeschen', objektId: z.id }, 'Aufmaßzeile löschen')}>✕</button></Show></td>
               </tr>);
           }}</For>
+          <Show when={schreiben()}>
+            <tr class="am-neuzeile">
+              <td><input value={neuNr()} placeholder={lfd()} aria-label="Nr. / Text der neuen Zeile" title="Laufende Nummer – oder freier Text (Blatt 3, KW 45 …) bzw. ein Datum" onInput={(e) => setNeuNr(e.currentTarget.value)} onKeyDown={neuTaste} /></td>
+              <td><input value={neuOrt()} aria-label="Ort der neuen Zeile" title="Ort oder Bauteil, z. B. EG Bad, Achse A–C" onInput={(e) => setNeuOrt(e.currentTarget.value)} onKeyDown={neuTaste} /></td>
+              <td colSpan={2}><input ref={(el) => createEffect(() => { const f = erfassen(); if (f === q().id || f === 'naechste') queueMicrotask(() => { if (el.isConnected) { el.focus(); setErfassen(null); } }); })} value={neu()}
+                placeholder={`Stand, z. B. ${zahlText(Math.round(stand() * 1.2) || 10)} – oder + Zuwachs`} aria-label="Neue Aufmaßzeile"
+                title="ohne Zeichen = Stand bis einschließlich dieser Rechnung · mit „+“ davor = Zuwachs · Enter: speichern und nächste Position · Umschalt+Enter: weitere Zeile"
+                onInput={(e) => setNeu(e.currentTarget.value)} onKeyDown={neuTaste} /></td>
+              <td class="zahl">{vorschau() ? `${vorschau()!.beitrag >= 0 ? '+' : ''}${zahlText(vorschau()!.beitrag)}` : ''}</td>
+              <td><button type="button" class="knopf klein still" title="Zeile speichern und eine weitere Zeile dieser Position (wie Umschalt+Enter)" aria-label="Zeile speichern, weitere Zeile" onClick={() => dazu()}>＋</button></td>
+            </tr>
+          </Show>
         </tbody>
       </table>
       <Show when={schreiben()}>
-        <div class="am-neu"><input ref={(el) => createEffect(() => { if (erfassen() === q().id) queueMicrotask(() => { if (el.isConnected) { el.focus(); setErfassen(null); } }); })} value={neu()} placeholder="Stand (z. B. 300) oder + / − Zuwachs" aria-label="Neue Aufmaßzeile" onInput={(e) => setNeu(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); dazu(); } }} />
-          <button type="button" class="knopf" onClick={dazu}>Hinzufügen</button></div>
-        {/* als kurze Liste statt eines Blocks (Wunsch 09.12.2026: „Text hübsch hinsetzen“) */}
-        <ul class="am-hilfe still-text klein-text">
-          <li><b>300</b> oder <b>4,5*5</b> – ohne Vorzeichen der Stand bis einschließlich dieser Rechnung (ergibt den Zuwachs zur vorigen)</li>
-          <li><b>+ 10</b> / <b>− 10</b> – Zuwachs: 10 mehr bzw. weniger als bisher</li>
-          <li><b>Wand Nord: 2,5*3</b> – Text vor dem Doppelpunkt ist die Beschriftung</li>
-          <li><b>anerk. %</b> – nur ein Teil wird anerkannt (z. B. Grobinstallation 70, Gerüst vor dem Abbau 90); Menge und Wert zählen zu diesem Anteil, den Rest später als eigene Zeile</li>
-        </ul>
+        <p class="am-hilfe still-text klein-text">Rechenweg: <b>mal</b> mit * oder ×, Komma als Dezimalzeichen, Klammern, Abzüge mit − (z. B. 4*2,50 − 1,01*2,13); Text vor einem Doppelpunkt ist die Beschriftung.
+          <b>Enter</b> speichert und geht zur nächsten Position, <b>Umschalt+Enter</b> für eine weitere Zeile dieser Position. <b>anerk. %</b>: nur ein Teil wird anerkannt (z. B. Grobinstallation 70).</p>
         <button type="button" class="knopf klein" title="Flächen aus den Räumen des Gebäudemodells übernehmen – je Raum eine Aufmaßzeile" onClick={() => setRaumbuch(true)}>Aus dem Raumbuch …</button>
       </Show>
       <Show when={raumbuch()}><AusDemRaumbuch position={q()} rechnung={a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null} zu={() => setRaumbuch(false)} /></Show>

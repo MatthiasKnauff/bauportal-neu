@@ -3275,7 +3275,18 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .tabelle-hinweis > summary { cursor: pointer; width: max-content; } .tabelle-hinweis[open] > summary { margin-bottom: calc(3 * var(--px)); }
 
 /* Hilfe unter der Eingabe des Aufmaßes: kurze Liste */
-.am-hilfe { margin: calc(6 * var(--px)) 0 calc(8 * var(--px)); padding-left: calc(16 * var(--px)); display: grid; gap: calc(3 * var(--px)); line-height: 1.4; }
+.am-hilfe { margin: calc(6 * var(--px)) 0 calc(8 * var(--px)); line-height: 1.45; }
+/* Aufmaßkarte wie bisher: Regel in vier Kästen, „jetzt …“ mit Balken (grün = aufgemessen, blau = was die neue Zeile dazubringt) */
+.am-regel { margin: calc(3 * var(--px)) 0 calc(8 * var(--px)); font-size: calc(12.5 * var(--px)); }
+.am-regel summary { cursor: pointer; font-size: calc(11 * var(--px)); letter-spacing: .05em; text-transform: uppercase; font-weight: 700; color: var(--text-still); }
+.am-rk4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(170 * var(--px)), 1fr)); gap: calc(6 * var(--px)); margin-top: calc(5 * var(--px)); }
+.am-rk4 > div { display: flex; flex-direction: column; gap: calc(3 * var(--px)); border: 1px solid var(--rand); border-radius: var(--radius, 6px); padding: calc(7 * var(--px)) calc(9 * var(--px)); background: var(--flaeche); }
+.am-rk4 code { font-family: ui-monospace, Consolas, monospace; font-size: .85em; color: var(--text); } .am-rk4 span { color: var(--text-still); }
+.am-jetzt { margin: calc(2 * var(--px)) 0 calc(4 * var(--px)); }
+.am-bar { position: relative; height: calc(9 * var(--px)); border-radius: 999px; background: color-mix(in srgb, var(--text-still) 18%, transparent); overflow: hidden; margin: 0 0 calc(6 * var(--px)); }
+.am-bar i { position: absolute; top: 0; bottom: 0; } .am-bar .a { left: 0; background: color-mix(in srgb, var(--ok, #2e9d5b) 45%, transparent); }
+.am-bar .n { background: color-mix(in srgb, var(--akzent) 55%, transparent); } .am-bar .n.minus { background: color-mix(in srgb, #c0392b 50%, transparent); }
+.am-zeilen tr.am-neuzeile td { background: var(--akzent-hell); }
 .am-hilfe b { color: var(--text); font-weight: 600; white-space: nowrap; }
 
 /* Abzüge des Auftrags (Reiter „Abzüge“) und die Rechenleiter mit Schaltern (wie bisher) */
