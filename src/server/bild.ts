@@ -1,7 +1,8 @@
 // Unterschrift und Stempel als Bild auf einem Ausdruck oder PDF (wie bisher „✍ Unterschreiben“): Der Browser verkleinert das
 // Bild (PNG, höchstens Vorschaubild-Größe); es liegt einmal hier und ein Skizzenstrich der Form „bild“ verweist darauf – so bleibt
 // eine gesetzte Unterschrift, auch wenn jemand später seine gespeicherte ändert. „Meine Unterschrift“ (Mein Konto) liegt je Person.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import QRCode from 'qrcode';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from './db';
 import { Ablehnung } from './protokoll';
@@ -23,6 +24,18 @@ export async function bilderDaten(db: Db, ids: string[]): Promise<Map<string, st
   return m;
 }
 
+// Am Handy unterschreiben (Wunsch 09.12.2026): am PC ausgelöst, QR-Code; das Handy zeigt das Zeichenfeld, die Unterschrift kommt als Bild
+// zurück an den PC. Der Code gilt einmal und 5 Minuten (wie „Handy einrichten“) – er ist die Erlaubnis, für diese Person ein Bild abzulegen.
+interface HandyUnterschrift { benutzer: string; name: string; bis: number; bild: string | null }
+const HANDY = new Map<string, HandyUnterschrift>();
+const HANDY_MS = 5 * 60 * 1000;
+const kurz = (t: string) => createHash('sha256').update(t).digest('hex');
+const handyVorgang = (t: string): HandyUnterschrift => {
+  for (const [k, v] of HANDY) if (v.bis < Date.now()) HANDY.delete(k);
+  const v = HANDY.get(kurz(t)); if (!v) throw new Ablehnung('Dieser Code ist abgelaufen – bitte am PC noch einmal „Am Handy unterschreiben“.');
+  return v;
+};
+
 export function bildRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   // ein Bild ablegen (gezeichnet oder Foto der Unterschrift) – Antwort: seine Kennung für den Skizzenstrich
   app.post('/api/bild', { preHandler: e.nurAngemeldet, bodyLimit: GROESSE }, async (req) => {
@@ -35,6 +48,21 @@ export function bildRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (re
     const r = istKennung(id) ? (await e.db.query('select bild from kern_bild where id = $1', [id])).rows[0] as { bild: Buffer } | undefined : undefined;
     if (!r) return reply.code(404).send({ fehler: 'Das Bild gibt es nicht' });
     return reply.header('content-type', 'image/png').header('x-content-type-options', 'nosniff').header('cache-control', 'private, max-age=31536000, immutable').send(r.bild);
+  });
+  app.post('/api/handy/unterschrift', { preHandler: e.nurAngemeldet }, async (req) => {
+    const t = randomBytes(24).toString('base64url'), b = (req.body ?? {}) as { name?: string };
+    HANDY.set(kurz(t), { benutzer: req.benutzer!.id, name: String(b.name ?? '').trim().slice(0, 80) || req.benutzer!.name, bis: Date.now() + HANDY_MS, bild: null });
+    const url = `${req.protocol}://${req.host}/?handy-unterschrift=${t}`;
+    return { vorgang: t, qr: await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }), adresse: url };
+  });
+  app.get('/api/handy/unterschrift/:t', async (req) => { const v = handyVorgang((req.params as { t: string }).t); return { fertig: !!v.bild, bild: v.bild, name: v.name }; });
+  app.post('/api/handy/unterschrift/:t', { bodyLimit: GROESSE }, async (req) => {
+    const v = handyVorgang((req.params as { t: string }).t);
+    if (v.bild) throw new Ablehnung('Diese Unterschrift ist schon angekommen.');
+    const id = randomUUID();
+    await e.db.query('insert into kern_bild (id, von, bild) values ($1, $2, $3)', [id, v.benutzer, bildPruefen(req.body)]);
+    v.bild = id;
+    return { ok: true };
   });
   // Meine Unterschrift (Mein Konto): ansehen, speichern, löschen – und für einen Ausdruck verwenden (als festes Bild)
   app.get('/api/konto/unterschrift', { preHandler: e.nurAngemeldet }, async (req, reply) => {

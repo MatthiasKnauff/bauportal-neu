@@ -246,6 +246,7 @@ export function MeinKonto() {
       </Dialog>
     </Show>
   </Kartenrahmen>
+    <MeineUnterschrift />   {/* weiter oben (Wunsch 09.12.2026): gleich unter Name und Kennwort */}
     <Kartenrahmen label="Wo ich angemeldet bin" titel="Wo ich angemeldet bin"><Sitzungen benutzer={ich().id} /></Kartenrahmen>
     <MeineMeldungen />
     <MeinOrdnerWahl />
@@ -256,7 +257,6 @@ export function MeinKonto() {
     </Kartenrahmen>
     <Kartenrahmen label="Geräte" titel="Geräte"><HandyGeraete einrichten /></Kartenrahmen>
     <VorOrtErkennen />
-    <MeineUnterschrift />
     <MeineSignatur />
     <MeinPostfach />
     <Kartenrahmen label="Posteingang" titel="Posteingang">

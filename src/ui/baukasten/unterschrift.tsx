@@ -6,7 +6,8 @@ import { Kartenrahmen } from './kartenrahmen';
 import { Show, createEffect, createResource, createSignal, onMount } from 'solid-js';
 import { Dialog } from './dialog';
 import { FeldEingabe } from './feld';
-import { ich, ruf } from '../unterbau/api';
+import { ich, ruf, rufOhneUhr } from '../unterbau/api';
+import { QrWarten, type HandyVorgang } from '../handy';
 import { hinweis, fehlerMelden } from '../unterbau/meldungen';
 
 export const pngSenden = async (pfad: string, png: Blob): Promise<{ id?: string }> => {
@@ -55,6 +56,15 @@ export function UnterschriftFenster(p: { onFertig: (g: Gesetzt) => void; onZu: (
   const [laeuft, setLaeuft] = createSignal(false);
   let feld: { bild: () => Promise<Blob | null>; leer: () => boolean; neu: () => void } | undefined;
   const fremd = () => wer() === 'andere';
+  // am Handy unterschreiben (Wunsch 09.12.2026): QR-Code, das Handy zeigt das Zeichenfeld, das Bild kommt hierher zurück
+  const [amHandy, setAmHandy] = createSignal<HandyVorgang | null>(null);
+  const handyStart = async () => { try { setAmHandy(await ruf<HandyVorgang>('/api/handy/unterschrift', { name: fremd() ? name().trim() : ich().name })); } catch (err) { fehlerMelden(err); } };
+  const vomHandy = async () => {
+    const v = amHandy(); if (!v) return;
+    try { const r = await rufOhneUhr<{ bild: string | null; name: string }>(`/api/handy/unterschrift/${v.vorgang}`); setAmHandy(null);
+      if (r.bild) p.onFertig({ bild: r.bild, text: [r.name, new Date().toLocaleDateString('de-DE')].filter(Boolean).join(' · ') }); }
+    catch (err) { fehlerMelden(err); }
+  };
   const ok = async () => {
     setLaeuft(true);
     try {
@@ -83,10 +93,13 @@ export function UnterschriftFenster(p: { onFertig: (g: Gesetzt) => void; onZu: (
           <FeldEingabe feld={{ name: 'wie', titel: 'Unterschrift', art: 'auswahl', optionen: [{ wert: 'zeichnen', titel: 'Hier zeichnen' }, { wert: 'meine', titel: 'Meine gespeicherte' }] }}
             wert={wie()} onWert={(w) => setWie(w === 'meine' ? 'meine' : 'zeichnen')} />
         </Show>
-        <Show when={wie() === 'zeichnen'} fallback={<img class="unterschrift-meine" src={`/api/konto/unterschrift?v=${Date.now()}`} alt="Meine gespeicherte Unterschrift" />}>
+        <Show when={amHandy()}>{(v) => <QrWarten v={v()} pfad="/api/handy/unterschrift" onFertig={() => void vomHandy()}
+          text={<><p><b>Mit dem Handy den Code scannen</b> und dort unterschreiben – die Unterschrift kommt hierher zurück.</p><button class="knopf klein still" onClick={() => setAmHandy(null)}>Doch hier zeichnen</button></>} />}</Show>
+        <Show when={!amHandy() && !handy()}><button class="knopf klein" onClick={() => void handyStart()}>📱 Am Handy unterschreiben …</button></Show>
+        <Show when={!amHandy()}><Show when={wie() === 'zeichnen'} fallback={<img class="unterschrift-meine" src={`/api/konto/unterschrift?v=${Date.now()}`} alt="Meine gespeicherte Unterschrift" />}>
           <Zeichenfeld bereit={(f) => { feld = f; }} />
           <Show when={!fremd()}><FeldEingabe feld={{ name: 'merken', titel: 'Als meine Unterschrift speichern (Mein Konto)', art: 'ja_nein' }} wert={merken()} onWert={(w) => setMerken(!!w)} /></Show>
-        </Show>
+        </Show></Show>
         <p class="still-text klein-text">{p.hinweis ?? 'Danach auf die Stelle im Ausdruck tippen, an die die Unterschrift kommt. Sie liegt als eigene Ebene darauf – „Meinen letzten Strich löschen“ nimmt sie wieder weg.'}</p>
       </div>
     </Dialog>
@@ -116,5 +129,30 @@ export function MeineUnterschrift() {
           <Show when={da()}><button class="knopf gefahr" onClick={() => void weg()}>Löschen</button></Show></div>
       </Show>
     </Kartenrahmen>
+  );
+}
+
+/** Am Handy (?handy-unterschrift=…): das Zeichenfeld groß – „Fertig“ schickt die Unterschrift an den PC, der sie gerade erwartet. */
+export function HandyUnterschreiben(p: { token: string }) {
+  const [info] = createResource(() => rufOhneUhr<{ fertig: boolean; name: string }>(`/api/handy/unterschrift/${p.token}`));
+  const [stand, setStand] = createSignal<'' | 'laeuft' | 'fertig'>('');
+  let feld: { bild: () => Promise<Blob | null>; leer: () => boolean; neu: () => void } | undefined;
+  const senden = async () => {
+    const png = await feld?.bild();
+    if (!png) { hinweis('Bitte erst im Feld unterschreiben.', { art: 'fehler' }); return; }
+    setStand('laeuft');
+    try { await pngSenden(`/api/handy/unterschrift/${p.token}`, png); setStand('fertig'); } catch (err) { fehlerMelden(err); setStand(''); }
+  };
+  return (
+    <div class="mitte"><div class="formular handy-unterschrift">
+      <h1>Unterschreiben</h1>
+      <Show when={!info.error} fallback={<p class="feld-fehler" role="alert">{(info.error as Error)?.message}</p>}>
+        <Show when={stand() !== 'fertig' && !info()?.fertig} fallback={<p>Angekommen – die Unterschrift steht jetzt am PC. Dieses Fenster kann zu.</p>}>
+          <p>Für <b>{info()?.name}</b>: mit dem Finger ins Feld unterschreiben (Handy quer gedreht wird das Feld größer).</p>
+          <Zeichenfeld bereit={(f) => { feld = f; }} />
+          <button type="button" class="knopf haupt" disabled={stand() === 'laeuft'} onClick={() => void senden()}>{stand() === 'laeuft' ? 'Einen Moment …' : 'Fertig – an den PC'}</button>
+        </Show>
+      </Show>
+    </div></div>
   );
 }

@@ -28,6 +28,7 @@ import { abgelaufen, geraetLeeren, lage, letzteSchritte, rueckgaengig, rueckgaen
 import { MeldenFenster, meineFragen } from './melden';
 import { LiveHelfen, LiveTeilen, liveOffen, teiltGerade } from './live';
 import { AnmeldungAmHandy, HandyBestaetigen, HandyEinrichten, PdfEditorVerbinden, type HandyVorgang } from './handy';
+import { HandyUnterschreiben } from './baukasten/unterschrift';
 import { WasIstNeu, neuFuerMich } from './wasistneu';
 import { NEUIGKEITEN } from '../kern/neuigkeiten';
 import { Scheinwerfer, type Schritt } from './baukasten/scheinwerfer';
@@ -113,6 +114,7 @@ export function App() {
         {/* Handy: Seiten hinter den QR-Codes der Handy-Anmeldung – auch ohne Anmeldung am Handy */}
         <Match when={zustand() && handyLink.anmelden}><HandyBestaetigen token={handyLink.anmelden!} /></Match>
         <Match when={zustand() && handyLink.einrichten}><HandyEinrichten token={handyLink.einrichten!} /></Match>
+        <Match when={zustand() && handyLink.unterschrift}><HandyUnterschreiben token={handyLink.unterschrift!} /></Match>
         <Match when={zustand() && !zustand()!.eingerichtet}><Einrichtung /></Match>
         <Match when={zustand() && (!zustand()!.benutzer || abgelaufen())}><Anmeldung hinweis={abgelaufen() ? 'Deine Anmeldung ist abgelaufen. Deine Änderungen im Gerät bleiben erhalten.' : ''} /></Match>
         <Match when={zustand()?.benutzer?.vorlaeufig}><EigenesKennwort /></Match>
@@ -231,7 +233,7 @@ function Einrichtung() {
   );
 }
 
-const handyLink = (() => { const q = new URLSearchParams(location.search); return { anmelden: q.get('handy'), einrichten: q.get('handy-einrichten'), pdfeditor: q.get('pdfeditor') }; })();
+const handyLink = (() => { const q = new URLSearchParams(location.search); return { anmelden: q.get('handy'), einrichten: q.get('handy-einrichten'), unterschrift: q.get('handy-unterschrift'), pdfeditor: q.get('pdfeditor') }; })();
 
 /** Startkennwort (wie bisher): beim ersten Anmelden ein eigenes Kennwort vergeben – vorher geht nichts anderes. */
 function EigenesKennwort() {

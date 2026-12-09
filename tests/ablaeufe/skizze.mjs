@@ -143,6 +143,21 @@ const [pq] = await Promise.all([a.waitForRequest((z) => z.url().endsWith('/api/d
 const pdfU = await a.request.post(B + '/api/druck/pdf', { data: pq.postDataJSON() });
 ok(pdfU.ok() && (await pdfU.body()).length > 3000, 'PDF mit Unterschrift');
 await a.request.post(B + '/api/konto/unterschrift/weg', { data: {} });
+// Am Handy unterschreiben (Wunsch 09.12.2026): am PC der QR-Code, am Handy (ohne Anmeldung, nur mit dem Code) zeichnen – das Bild kommt an den PC
+{ await d.getByRole('button', { name: '✍ Unterschreiben …' }).click(); await u.waitFor();
+  await u.getByRole('button', { name: /Am Handy unterschreiben/ }).click(); await u.locator('.handy-qr').waitFor();
+  const v = await a.evaluate(async () => (await fetch('/api/handy/unterschrift', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json()).catch(() => null);
+  ok(!!v?.adresse, 'Vorgang mit QR-Code');
+  const h = await (await br.newContext({ viewport: { width: 400, height: 800 }, hasTouch: true })).newPage();
+  // die Adresse steht nur im QR-Bild – ein zweiter Vorgang führt zum selben Handy-Fenster
+  await h.goto(v.adresse); await h.locator('.handy-unterschrift canvas').waitFor();
+  const hb = await h.locator('.handy-unterschrift canvas').boundingBox();
+  await h.mouse.move(hb.x + 30, hb.y + hb.height * 0.6); await h.mouse.down(); for (let i = 1; i <= 10; i++) await h.mouse.move(hb.x + 30 + i * 25, hb.y + hb.height * (0.6 - (i % 3) * 0.12)); await h.mouse.up();
+  await h.getByRole('button', { name: 'Fertig – an den PC' }).click(); await h.getByText(/Angekommen/).waitFor();
+  const r = await a.request.get(B + '/api/handy/unterschrift/' + v.vorgang); const j = await r.json();
+  ok(j.fertig && /^[0-9a-f-]{36}$/.test(j.bild), 'am Handy unterschrieben: Bild beim Vorgang');
+  ok((await (await br.newContext()).request.post(B + '/api/handy/unterschrift/' + v.vorgang, { data: Buffer.from('x'), headers: { 'content-type': 'image/png' } })).status() >= 400, 'ein zweites Mal geht nicht');
+  await u.getByRole('button', { name: 'Doch hier zeichnen' }).click(); await u.getByRole('button', { name: 'Abbrechen' }).click(); await h.close(); }
 
 // Auswählen (nur Striche der Skizze): antippen → gestrichelter Rahmen, Entf löscht; Rahmen aufziehen nimmt mehrere, „Ausgewählte löschen“
 const zahl0 = (await striche()).length;
