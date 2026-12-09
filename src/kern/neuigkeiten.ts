@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-09-lesen-randtext', zeit: '2026-12-09T18:20', stand: 'NEU', app: 'ava', titel: '„Erkannte übernehmen“: kein Serverfehler mehr bei Randtext', text: 'Angebote mit Text links der OZ-Spalte (z. B. eine gedrehte Kommissionsnummer am Rand) brachen beim Lesen mit einem Serverfehler ab. Solche Zeilen werden jetzt übersprungen.' },
   { id: '2026-12-09-lesen-randtext', zeit: '2026-12-09T18:20', stand: '5401584', app: 'ava', titel: '„Erkannte übernehmen“: kein Serverfehler mehr bei Randtext', text: 'Angebote mit Text links der OZ-Spalte (z. B. eine gedrehte Kommissionsnummer am Rand) brachen beim Lesen mit einem Serverfehler ab. Solche Zeilen werden jetzt übersprungen.' },
   { id: '2026-12-09-import-ablegen', zeit: '2026-12-09T18:00', stand: 'fc32131', app: 'ava', titel: '„Dokument ablegen“ steckt jetzt im Import', text: 'Der eigene Knopf „Dokument ablegen“ im LV ist weg. „Import“ liest PDF, Scan oder Foto wie bisher und legt die Datei beim LV ab; wer nur ablegen will, nimmt im Fenster „Nur ablegen“.' },
   { id: '2026-12-09-orca-bleibt', zeit: '2026-12-09T18:20', stand: '113af01', app: 'ava', titel: 'ORCA-Kataloge bleiben · Neues LV als Kopie mit Projektsuche', text: 'Eingelesene ORCA-Dateien stehen nach dem Neuladen weiter unter den Katalog-Quellen – bis man sie mit ✕ herausnimmt (gemerkt im Gerät, beim Abmelden geleert). Beim neuen LV als Kopie hat das Projekt ein Suchfeld; LV und „Mengen übernehmen“ stehen rechts.' },
