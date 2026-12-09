@@ -22,3 +22,10 @@ test('Errechnete Zeichen: ✔ → ✘ → leer → ✔, ○ → ✔; gelöscht o
   assert.deepEqual(hakenWeiter([], hakenSchluessel(1, 0.6, 0.9), auto), [hakenSchluessel(1, 0.6, 0.9)], '○ → ✔');
   assert.deepEqual(zeichenMitHaken(auto, [], true), [], 'aus: keine errechneten');
 });
+
+import { unterNull, zeileAus } from '../src/module/ava/aufmass';
+test('Stand unter 0 geht nicht (− 15 bei bisher 1)', () => {
+  assert.match(unterNull(zeileAus('− 15', 1)!, 1)!, /Der Stand wäre -14/);
+  assert.equal(unterNull(zeileAus('− 1', 1)!, 1), null, 'auf 0 geht');
+  assert.equal(unterNull(zeileAus('0,5', 1)!, 1), null, 'kleiner als bisher, aber nicht unter 0');
+});

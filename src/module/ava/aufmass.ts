@@ -84,6 +84,12 @@ export function zeileAus(eingabe: string, standOhne: number): { rechenweg: strin
   return { rechenweg: t, basis: Math.round(standOhne * 10000) / 10000, beitrag: rund4(v - standOhne) };
 }
 
+/** Ein Stand unter 0 gibt es nicht (Fehler 09.12.2026: „− 15“ bei bisher 1 ergab −14) – Text für die Meldung, sonst null. */
+export function unterNull(z: { beitrag: number }, standOhne: number): string | null {
+  const neu = rund4(standOhne + z.beitrag);
+  return neu < -1e-9 ? `Der Stand wäre ${String(neu).replace('.', ',')} – unter 0 geht nicht. „+“ oder „−“ davor ändert den bisherigen Stand (${String(rund4(standOhne)).replace('.', ',')}), eine Zahl ohne Vorzeichen ist der neue Stand.` : null;
+}
+
 /** Prüfstand je Position: ✓ Menge der Firma = aufgemessen, ✗ weicht ab, ○ noch nichts aufgemessen. */
 export type Pruef = 'stimmt' | 'abweichend' | 'offen';
 export function pruefung(firma: number | null | undefined, stand: number | undefined): Pruef {

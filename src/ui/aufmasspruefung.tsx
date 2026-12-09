@@ -6,7 +6,7 @@
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import { beitrag, geprueft as istGeprueft, ketteVon, mehrmenge, nachAufmass, pruefung, rechnungTitel, mitVorzeichen, rechnungKurz, vorige, zeileAus } from '../module/ava/aufmass';
+import { beitrag, unterNull, geprueft as istGeprueft, ketteVon, mehrmenge, nachAufmass, pruefung, rechnungTitel, mitVorzeichen, rechnungKurz, vorige, zeileAus } from '../module/ava/aufmass';
 import { abschliessen, aufmassVon, neueRechnung, setRechnungWahl, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
 import { gp, istZuschlag, lvMenge, zaehlt, zahl } from '../module/ava/rechnung';
 import { gpMit } from './avadaten';
@@ -45,6 +45,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     const ohne = (a.stand().get(q.id) ?? 0) - (Z[0] ? beitrag(Z[0]) ?? 0 : 0);
     if (!eingabe.trim()) { if (Z[0]) ausfuehren({ objekt: 'aufmass', art: 'loeschen', objektId: Z[0].id }, 'Aufmaß entfernen'); return; }
     const neu = zeileAus(eingabe, ohne); if (!neu) return 'Den Rechenweg verstehe ich nicht – z. B. „300“ oder „4,5*5 + 2*16,25“ (Stand), „+ 10“ oder „− 10“ (Zuwachs).';
+    const unter = unterNull(neu, ohne); if (unter) return unter;
     const werte = { rechenweg: neu.rechenweg, basis: neu.basis };
     if (Z[0]) ausfuehren({ objekt: 'aufmass', art: 'aendern', objektId: Z[0].id, werte }, 'Aufmaß');
     else ausfuehren({ objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), lv: lvId(), position: q.id, rechnung: a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null, quelle: 'eigen', ...werte } }, 'Aufmaß');
@@ -223,6 +224,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   const rechenwegAendern = (z: Zeile, t: string) => {
     const ohne = stand() - (beitrag(z) ?? 0), neu = zeileAus(t, ohne);
     if (!neu) { hinweis('Den Rechenweg verstehe ich nicht – z. B. „300“ oder „4,5*5 + 2*16,25“ (Stand), „+ 10“ oder „− 10“ (Zuwachs).', { art: 'fehler' }); return; }
+    { const unter = unterNull(neu, ohne); if (unter) { hinweis(unter, { art: 'fehler' }); return; } }
     aendern(z, { rechenweg: neu.rechenweg, basis: neu.basis }, 'Rechenweg');
   };
   // wie bisher: vorige/nächste Position (auch Alt+↑/↓) und der Stand – was davor war, was diese Rechnung hat, was dazukommt
@@ -239,6 +241,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   const dazu = () => {
     const t = neu().trim(); if (!t) return;
     const z = zeileAus(t, stand()); if (!z) { hinweis('Den Rechenweg verstehe ich nicht.', { art: 'fehler' }); return; }
+    { const unter = unterNull(z, stand()); if (unter) { hinweis(unter, { art: 'fehler' }); return; } }
     ausfuehren({ objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: q().werte.projekt ?? null, lv: q().werte.lv ?? null, position: q().id, rechnung: a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null, quelle: 'eigen', rechenweg: z.rechenweg, basis: z.basis } }, 'Aufmaßzeile');
     setNeu('');
   };
