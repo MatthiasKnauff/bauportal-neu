@@ -37,7 +37,7 @@ import { Dialog } from './baukasten/dialog';
 import { spaltenFuer } from './baukasten/spalten';
 import { xlsxSchreiben } from '../kern/xlsx';
 import { hinweis } from './unterbau/meldungen';
-import { handy } from './unterbau/geraet';
+import { handy, handystufe } from './unterbau/geraet';
 import { heuteIso } from '../kern/datum';
 import { holen, holenText, merken, merkenText } from './unterbau/speicher';
 
@@ -312,7 +312,8 @@ export function ObjektAnsicht(p: {
   if (auswahl) createEffect(() => { const da = new Set(lebend().map((z) => z.id)); untrack(() => { for (const id of auswahl.ids()) if (!da.has(id)) auswahl.umschalten(id); }); });
   // der Knopf zum Anlegen, wie er in der Menüleiste heißt (eigener Hauptknopf des Moduls, sonst „Neu“ mit dem Titel) – am Handy das ＋ unten
   const neuKnopf = () => (a.ohneNeu ? a.knoepfe?.(fest()).find((k) => k.haupt)?.titel : darf(m.name, 'schreiben') ? `+ ${a.neuTitel ?? m.titel}` : undefined);
-  const leer = () => lebend().length ? 'Kein Treffer für diese Auswahl.' : `Noch keine ${m.titelMehrzahl}.${neuKnopf() ? ` Mit ${handy() ? '＋ unten' : `„${neuKnopf()}“`} legst du den ersten Eintrag an.` : ''}`;
+  const ohnePlus = () => handy() && !['voll', 'eigen'].includes(handystufe());   // am Handy nur zum Ansehen: kein ＋, also auch kein Hinweis darauf
+  const leer = () => lebend().length ? 'Kein Treffer für diese Auswahl.' : `Noch keine ${m.titelMehrzahl}.${neuKnopf() && !ohnePlus() ? ` Mit ${handy() ? '＋ unten' : `„${neuKnopf()}“`} legst du den ersten Eintrag an.` : ''}`;
 
   // weitere Reiter rechts neben „Details“ (Stellschraube detailsReiter): mit gewähltem Eintrag stehen sie an seiner Karte (wie ihre eigenen Reiter),
   // ohne Wahl am Hinweis „Details“ – nie zwei Karten ineinander. Am Handy sind Details ein eigener Schritt: dort nur mit Wahl oder gewünschtem Reiter.
