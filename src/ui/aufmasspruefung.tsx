@@ -3,6 +3,8 @@
 // geprüften Rechnung) · lt. Firma · aufgemessen (Stand) · Zuwachs · ✓/✗/○ · GP. „aufgemessen“ und „Zuwachs“ sind direkt eintippbar,
 // solange die Position höchstens eine Zeile in dieser Rechnung hat; mehr Zeilen (Datum, Ort, Rechenweg) rechts in der Karte.
 // Prüfung abschließen hält das Aufmaß fest (die laufenden Zeilen bekommen die Rechnung) und trägt den geprüften Leistungsstand ein.
+import { Datumsfeld } from './baukasten/datum';
+import { datumAusText } from '../kern/datum';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
@@ -27,6 +29,7 @@ import { holenText, merkenText } from './unterbau/speicher';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { RaumWahl, raeumeVon, type Raum } from './raumwahl';
+import { DokumentListe, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 
 const buero = () => sicht.buero?.[BUERO_ID]?.werte;
 
@@ -247,7 +250,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
     const z = zeileAus(t, stand()); if (!z) { hinweis('Den Rechenweg verstehe ich nicht.', { art: 'fehler' }); return false; }
     { const unter = unterNull(z, stand()); if (unter) { hinweis(unter, { art: 'fehler' }); return false; } }
     ausfuehren({ objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: q().werte.projekt ?? null, lv: q().werte.lv ?? null, position: q().id, rechnung: a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null, quelle: 'eigen', rechenweg: z.rechenweg, basis: z.basis,
-      datum: neuNr().trim() || lfd(), ort: neuOrt().trim() } }, 'Aufmaßzeile');
+      datum: (neuNr().trim() && (datumAusText(neuNr().trim()) ?? neuNr().trim())) || lfd(), ort: neuOrt().trim() } }, 'Aufmaßzeile');
     setNeu(''); setNeuNr(''); setNeuOrt('');
     return true;
   };
@@ -303,7 +306,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
             const frei = () => schreiben() && (!z.werte.rechnung || (!!rz() && ketteVon(rz()!) === null && !istGeprueft(rz()!)));
             return (
               <tr classList={{ fest: !!rz() && istGeprueft(rz()!) }}>
-                <td><input value={String(z.werte.datum ?? '')} disabled={!frei()} aria-label="Nr. / Text" title="Laufende Nummer – oder freier Text (Blatt 3, KW 45 …) bzw. ein Datum" onChange={(e) => aendern(z, { datum: e.currentTarget.value }, 'Nr. / Text')} /></td>
+                <td><Datumsfeld wert={String(z.werte.datum ?? '')} titel="Datum" gesperrt={!frei()} platzhalter="" beschriftung="Nr. / Text" onWert={(w) => aendern(z, { datum: w }, 'Nr. / Text')} /></td>
                 <td><input value={String(z.werte.ort ?? '')} disabled={!frei()} aria-label="Ort" onChange={(e) => aendern(z, { ort: e.currentTarget.value }, 'Ort')} /></td>
                 <td><input value={String(z.werte.rechenweg ?? '')} disabled={!frei()} aria-label="Rechenweg" onChange={(e) => rechenwegAendern(z, e.currentTarget.value)} /></td>
                 <td class="zahl"><input class="am-anteil" inputmode="decimal" value={anteilAls(z)} placeholder="100" disabled={!frei()} aria-label="anerkannt in Prozent" onChange={(e) => anteilAendern(z, e.currentTarget)} /></td>
@@ -313,7 +316,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
           }}</For>
           <Show when={schreiben()}>
             <tr class="am-neuzeile">
-              <td><input value={neuNr()} placeholder={lfd()} aria-label="Nr. / Text der neuen Zeile" title="Laufende Nummer – oder freier Text (Blatt 3, KW 45 …) bzw. ein Datum" onInput={(e) => setNeuNr(e.currentTarget.value)} onKeyDown={neuTaste} /></td>
+              <td title="Laufende Nummer – oder freier Text (Blatt 3, KW 45 …) bzw. ein Datum (Kalender)"><Datumsfeld wert={neuNr()} titel="Datum" platzhalter={lfd()} beschriftung="Nr. / Text der neuen Zeile" onText={setNeuNr} onTaste={neuTaste} onWert={setNeuNr} /></td>
               <td><input value={neuOrt()} aria-label="Ort der neuen Zeile" title="Ort oder Bauteil, z. B. EG Bad, Achse A–C" onInput={(e) => setNeuOrt(e.currentTarget.value)} onKeyDown={neuTaste} /></td>
               <td colSpan={2}><input ref={(el) => createEffect(() => { const f = erfassen(); if (f === q().id || f === 'naechste') queueMicrotask(() => { if (el.isConnected) { el.focus(); setErfassen(null); } }); })} value={neu()}
                 placeholder={`Stand, z. B. ${zahlText(Math.round(stand() * 1.2) || 10)} – oder + Zuwachs`} aria-label="Neue Aufmaßzeile"
@@ -331,10 +334,31 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
         <button type="button" class="knopf klein" title="Flächen aus den Räumen des Gebäudemodells übernehmen – je Raum eine Aufmaßzeile" onClick={() => setRaumbuch(true)}>Aus dem Raumbuch …</button>
       </Show>
       <Show when={raumbuch()}><AusDemRaumbuch position={q()} rechnung={a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null} zu={() => setRaumbuch(false)} /></Show>
+      <Show when={a.r() && !a.fest()}><UnterlagenDerFirma rechnung={a.r()!} titel={kurz(a.r()!)} /></Show>
     </Kartenrahmen>
   );
 }
 
+
+/** Wie bisher unter dem Aufmaß: Aufmaß oder Rechnung der Firma zur Rechnung – Dateien vom Rechner (oder ins Fenster gezogen) gehören
+ *  dann zur Rechnung (Reiter „Dokumente“ an ihrer Karte, abgelegt in der Rechnungsprüfung). Nach der Prüfung nicht mehr. */
+function UnterlagenDerFirma(p: { rechnung: Zeile; titel: string }): JSX.Element {
+  let wahl!: HTMLInputElement;
+  const docs = () => lebende('dokument').filter((d) => d.werte.bezug_objekt === 'rechnung' && d.werte.bezug === p.rechnung.id);
+  const ablegen = (f: File[]) => dokumenteAblegen(f, { zu: { objekt: 'rechnung', id: p.rechnung.id, titel: p.titel, art: 'aufmass' } });
+  createEffect(() => setAblageZiel(darf('dokument', 'schreiben') ? { titel: `Aufmaß / Rechnung der Firma · ${p.titel}`, dateien: ablegen } : undefined)); onCleanup(() => setAblageZiel(undefined));
+  return (
+    <section class="am-unterlagen" aria-label="Aufmaß und Rechnung der Firma">
+      <h4>Aufmaß / Rechnung der Firma · {p.titel}</h4>
+      <Show when={docs().length}><DokumentListe dokumente={docs()} /></Show>
+      <Show when={darf('dokument', 'schreiben')}>
+        <button type="button" class="knopf klein" title="PDF, Scan oder Foto – oder per Drag & Drop ins Fenster ziehen" onClick={() => wahl.click()}>{docs().length ? 'Weiteres Dokument …' : 'Aufmaß / Rechnung der Firma …'}</button>
+        <span class="still-text klein-text"> oder per Drag & Drop hierher ziehen · PDF, Scan oder Foto</span>
+        <input ref={wahl} type="file" accept=".pdf,image/*" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) ablegen(f); }} />
+      </Show>
+    </section>
+  );
+}
 
 /** Aus dem Raumbuch (wie bisher): je gewähltem Raum des Gebäudemodells eine Aufmaßzeile als Zuwachs – Fläche, Fläche × Höhe oder die
  *  Wandfläche (Umfang × Höhe, der Umfang aus der Fläche als Quadrat geschätzt). Ein Schritt für Rückgängig. */

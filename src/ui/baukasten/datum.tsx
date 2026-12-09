@@ -13,6 +13,9 @@ export function Datumsfeld(p: {
   vorschlaege?: DatumVorschlag[]; zusammenhang?: Werte;
   /** Text wie getippt in JJJJ-MM-TT übersetzt (unlesbar: wie getippt – die Prüfung des Felds meldet es) */
   onWert: (w: string) => void;
+  /** Stellschrauben für ein Feld „Datum oder Text“ (z. B. Nr. / Text im Aufmaß): Platzhalter, Name für Vorlesen, jeder Tastendruck
+   *  (vor der eigenen Behandlung – defaultPrevented: nichts weiter) und der Text, wie er gerade dasteht */
+  platzhalter?: string; beschriftung?: string; onTaste?: (e: KeyboardEvent) => void; onText?: (t: string) => void;
 }) {
   let feld!: HTMLInputElement, knopf!: HTMLButtonElement;
   const [offen, setOffen] = createSignal<{ x: number; y: number } | null>(null);
@@ -42,9 +45,9 @@ export function Datumsfeld(p: {
   onCleanup(() => { document.removeEventListener('pointerdown', weg, true); removeEventListener('keydown', taste, true); });
   return (
     <div class="feld-mit-knopf datumsfeld">
-      <input ref={feld} id={p.id} type="text" inputMode="numeric" autocomplete="off" placeholder="TT.MM.JJJJ" value={datumText(p.wert)} readOnly={p.gesperrt}
-        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'ArrowDown' && e.altKey) { e.preventDefault(); auf(); } }}
-        onInput={(e) => { if (p.sofort) { const iso = datumAusText(e.currentTarget.value); if (iso !== null && iso !== p.wert) p.onWert(iso); } }}
+      <input ref={feld} id={p.id} type="text" inputMode={p.platzhalter ? 'text' : 'numeric'} autocomplete="off" placeholder={p.platzhalter ?? 'TT.MM.JJJJ'} aria-label={p.beschriftung} value={datumText(p.wert)} readOnly={p.gesperrt}
+        onKeyDown={(e) => { p.onTaste?.(e); if (e.defaultPrevented) return; if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'ArrowDown' && e.altKey) { e.preventDefault(); auf(); } }}
+        onInput={(e) => { p.onText?.(e.currentTarget.value); if (p.sofort) { const iso = datumAusText(e.currentTarget.value); if (iso !== null && iso !== p.wert) p.onWert(iso); } }}
         onChange={(e) => melden(e.currentTarget.value)} />
       <button ref={knopf} type="button" class="knopf klein still" disabled={p.gesperrt} aria-label="Kalender öffnen" title={`Kalender – ${p.titel}`} aria-expanded={!!offen()} onClick={() => (offen() ? setOffen(null) : auf())}><Zeichen name="kalender" groesse={16} /></button>
       <Show when={offen()}>{(o) => (

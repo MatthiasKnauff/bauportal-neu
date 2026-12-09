@@ -154,6 +154,12 @@ ok(await a.locator('.hinweis.fehler').count() >= 1, 'unlesbarer Rechenweg: Meldu
   await a.locator('.am-karte').getByRole('button', { name: /nächste/ }).click(); await a.waitForTimeout(300);
   ok(/01\.0020/.test(await a.locator('.am-karte').innerText()) && /01\.0020/.test(await a.locator('.lvt-zeilen .lvt-zeile.gewaehlt').first().innerText()), 'nächste ▶: Karte und Markierung im Baum auf 01.0020');
   await a.keyboard.press('Alt+ArrowUp'); await a.waitForTimeout(300); ok(/^\s*01\.0010/.test(await a.locator('.am-karte').innerText()), 'Alt+↑: wieder 01.0010'); }
+// wie bisher: Nr. / Text mit Kalender (Datum oder freier Text), darunter Aufmaß / Rechnung der Firma zur Rechnung
+{ ok(await a.locator('.am-zeilen .am-neuzeile').getByRole('button', { name: 'Kalender öffnen' }).count() === 1, 'neue Zeile: Nr. / Text mit Kalender');
+  const nr = a.locator('.am-zeilen').getByLabel('Nr. / Text').first(); await nr.fill('8.11.2026'); await nr.press('Tab'); await a.waitForTimeout(300);
+  const S1 = await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json();
+  ok(S1.objekte.aufmass.some((x) => !x.geloescht && x.werte.datum === '2026-11-08'), 'Nr. / Text „8.11.2026“ als Datum gespeichert');
+  ok(/Aufmaß \/ Rechnung der Firma/.test(await a.locator('.am-karte .am-unterlagen').innerText()), 'Karte: Aufmaß / Rechnung der Firma zur Rechnung'); }
 // Aus dem Raumbuch (wie bisher): Räume des Gebäudemodells → je Raum eine Aufmaßzeile; Rückgängig nimmt alle in einem Schritt zurück
 { const ver = id(), geb = id(), gs = id();
   await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [
