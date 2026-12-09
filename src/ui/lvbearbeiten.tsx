@@ -266,6 +266,17 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     wahl.setMarkiert(id);
     queueMicrotask(() => flaeche.querySelector(`.lvt-zeile[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' }));
   });
+  // Weitertippen mit Enter (Wunsch 09.12.2026, z. B. Preise im Preisspiegel): erreicht die Zeile die drittletzte sichtbare, rollt das LV mit –
+  // unter ihr bleiben immer zwei Zeilen zu sehen (über der Summenzeile)
+  const mitrollen = (id: string) => queueMicrotask(() => {
+    const r = flaeche.querySelector<HTMLElement>(`.lvt-zeile[data-id="${id}"]`); if (!r) return;
+    let s = r.parentElement;
+    while (s && !(s.scrollHeight > s.clientHeight && /auto|scroll/.test(getComputedStyle(s).overflowY))) s = s.parentElement;
+    if (!s) return;
+    const z = r.getBoundingClientRect(), fuss = flaeche.querySelector('.lvt-fuss')?.getBoundingClientRect().top ?? Infinity;
+    const zuweit = z.bottom + 2 * z.height - Math.min(s.getBoundingClientRect().bottom, fuss);
+    if (zuweit > 0) s.scrollTop += zuweit;
+  });
   // „Im Leistungsverzeichnis / in der Aufmaßprüfung zeigen“ (Kontextmenü): das LV der Position wählen, die Zeile markieren und zeigen
   createEffect(() => {
     const z = zuZeigen(); if (!z || z.ansicht !== p.ansicht) return;
@@ -538,7 +549,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       e.preventDefault(); const s = edit()!.spalte; if (!uebernehmen()) return;
       if (e.key === 'Enter') {   // wie Excel: dieselbe Spalte eine Zeile tiefer (in der Ansicht mit Preisen gleich weitertippen)
         const l = sichtbar(), n = l.slice(l.findIndex((x) => x.id === z.id) + 1).find((x) => bearbeitbar(x, s));
-        if (n) { wahl.setMarkiert(n.id); if (!p.struktur) queueMicrotask(() => bearbeiten(n.id, s)); }
+        if (n) { wahl.setMarkiert(n.id); mitrollen(n.id); if (!p.struktur) queueMicrotask(() => bearbeiten(n.id, s)); }
         flaeche.focus(); return;
       }
       const sp = bearbeitbareSpalten(z).filter((x) => x === s || !spalteVon(x)?.ohneTab), k = sp[(sp.indexOf(s) + (e.shiftKey ? -1 : 1) + sp.length) % sp.length];
