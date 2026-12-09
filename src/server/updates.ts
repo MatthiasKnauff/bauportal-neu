@@ -105,6 +105,28 @@ export async function katalogPlanen(db: Db, register: Modulregister, wer: Benutz
   });
 }
 
+const standFesthalten = (db: Db, a: Angebot) => db.query('insert into kern_katalog (id, version, stand) values ($1,$2,$3) on conflict (id) do update set version = excluded.version, stand = excluded.stand, eingespielt = now()', [a.id, a.version, a.stand]);
+/** Alle Kataloge, für die der Kanal einen neueren Stand hat, als ein Plan (Sammelvorschau, Entscheidung 08.12.2026): je Katalog eine Zeile,
+ *  was sich ändert – eine Übernahme für alle. Kataloge ohne Änderung gelten gleich als eingespielt. */
+export async function katalogePlanen(db: Db, register: Modulregister, wer: Benutzer): Promise<{ je: Record<string, Zahl>; hinweise: string[]; liste: Befehl[]; eintraege: number; danach: () => Promise<void>; kataloge: string[] }> {
+  const da = new Map<string, number>((await db.query('select id, version from kern_katalog')).rows.map((r) => [String(r.id), Number(r.version)]));
+  const an = await angebote(register);
+  const neu = register.kataloge.filter((k) => { const a = an.find((x) => x.id === k.id); return !!a && (!da.has(k.id) || a.version > da.get(k.id)!); });
+  if (!neu.length) throw new Ablehnung('Alle Kataloge sind schon auf dem neuesten Stand.');
+  const je: Record<string, Zahl> = {}, hinweise: string[] = [], liste: Befehl[] = [], nach: (() => Promise<void>)[] = []; let eintraege = 0;
+  for (const k of neu) {   // nacheinander: jeder Katalog wird geholt, geprüft und mit dem Bestand verglichen
+    const p = await katalogPlanen(db, register, wer, k.id);
+    const z = Object.values(p.je).reduce((s, x) => ({ neu: s.neu + x.neu, geaendert: s.geaendert + x.geaendert, entfernt: s.entfernt + x.entfernt, unveraendert: s.unveraendert + x.unveraendert, behalten: s.behalten + x.behalten }), { neu: 0, geaendert: 0, entfernt: 0, unveraendert: 0, behalten: 0 });
+    for (const [o, x] of Object.entries(p.je)) { const s = je[o] ?? (je[o] = { neu: 0, geaendert: 0, entfernt: 0, unveraendert: 0, behalten: 0 }); s.neu += x.neu; s.geaendert += x.geaendert; s.entfernt += x.entfernt; s.unveraendert += x.unveraendert; s.behalten += x.behalten; }
+    const teile = [z.neu && `${z.neu} neu`, z.geaendert && `${z.geaendert} geändert`, z.entfernt && `${z.entfernt} entfallen`, z.behalten && `${z.behalten} vom Büro geändert bleiben`, p.eintraege && `${p.eintraege} Einträge zum Nachschlagen`].filter(Boolean);
+    hinweise.push(`„${k.titel}“ – Fassung ${p.angebot.version}, Stand ${p.angebot.stand}: ${teile.length ? teile.join(', ') : 'nichts zu ändern'}.`);
+    liste.push(...p.liste); eintraege += p.eintraege ?? 0;
+    nach.push(async () => { await p.einspielen?.(); await standFesthalten(db, p.angebot); });
+  }
+  hinweise.push('Eigene Einträge des Büros und vom Büro geänderte Werte bleiben unberührt.');
+  return { je, hinweise, liste, eintraege, danach: async () => { for (const f of nach) await f(); }, kataloge: neu.map((k) => k.id) };
+}
+
 // Die neueste Freigabe des Programms – höchstens einmal je Stunde abgefragt
 let freigabe: { bis: number; wert: { version: string; erschienen: string; text: string; adresse: string } | null } | undefined;
 async function neuesteFreigabe() {
@@ -133,10 +155,15 @@ export function updateRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     nurAdmin(req);
     const body = (req.body ?? {}) as { katalog?: string; zuruecksetzen?: boolean };
     const { angebot, einspielen, ...plan } = await katalogPlanen(e.db, e.register, req.benutzer!, String(body.katalog ?? ''), body.zuruecksetzen === true);
-    const festhalten = async () => {
-      await e.db.query('insert into kern_katalog (id, version, stand) values ($1,$2,$3) on conflict (id) do update set version = excluded.version, stand = excluded.stand, eingespielt = now()', [angebot.id, angebot.version, angebot.stand]);
-    };
+    const festhalten = async () => { await standFesthalten(e.db, angebot); };
     if (!plan.liste.length && !einspielen) await festhalten();   // nichts zu ändern: der Stand gilt als eingespielt
     return merken(req.benutzer!.id, plan, async () => { await einspielen?.(); await festhalten(); });
+  });
+  // alle Kataloge mit neuerem Stand auf einmal: eine Sammelvorschau, eine Übernahme
+  app.post('/api/updates/kataloge/vorschau', { preHandler: e.nurAngemeldet }, async (req): Promise<Vorschau> => {
+    nurAdmin(req);
+    const { danach, kataloge: _k, ...plan } = await katalogePlanen(e.db, e.register, req.benutzer!);
+    if (!plan.liste.length && !plan.eintraege) await danach();   // nichts zu ändern: die Stände gelten als eingespielt
+    return merken(req.benutzer!.id, plan, danach);
   });
 }

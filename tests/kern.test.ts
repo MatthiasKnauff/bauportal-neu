@@ -30,7 +30,7 @@ import { planen } from '../src/server/ifc';
 import { planeSchaetzung } from '../src/server/assistent';
 import { seiteBauen } from '../src/server/druck';
 import { kiText } from '../src/server/ki';
-import { katalogPlanen } from '../src/server/updates';
+import { katalogPlanen, katalogePlanen } from '../src/server/updates';
 import { wetterFuer, wetterlage } from '../src/server/wetter';
 import { fotoAblegen } from '../src/server/foto';
 import { aufbauText } from '../src/server/aufbau';
@@ -645,6 +645,10 @@ test('Kataloge: aus dem Kanal mit Prüfsumme, Vorschau, eigene Einträge und Än
     await assert.rejects(katalogPlanen(db, register, wer, 'gewerke'), /Prüfsumme/);
     falsch = false;
     await assert.rejects(katalogPlanen(db, register, wer, 'unbekannt'), Ablehnung);
+    // Sammelvorschau (09.12.2026): alle Kataloge mit neuerem Stand als ein Plan – hier bietet der Kanal nur die Gewerke an
+    { const alle = await katalogePlanen(db, register, wer);
+      assert.deepEqual(alle.kataloge, ['gewerke']); assert.equal(alle.je.gewerk!.neu, 3); assert.equal(alle.liste.length, 3);
+      assert.match(alle.hinweise[0]!, /^„Gewerke[^“]*“ – Fassung 1, Stand 2026-01: 3 neu\.$/); }
     let p = await katalogPlanen(db, register, wer, 'gewerke');
     assert.equal(p.je.gewerk!.neu, 3);
     await vorgangAusfuehren(db, register, wer, p.liste);

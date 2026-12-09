@@ -24,6 +24,11 @@ export function Updates() {
   const aktualisieren = (k: Zustand['kataloge'][number]) => void vorschauZeigen(
     { titel: `Katalog „${k.titel}“ aktualisieren`, wartetext: 'Der Katalog wird geholt, geprüft und mit dem Bestand verglichen …', fertig: `Katalog „${k.titel}“ ist eingespielt.`, danach: () => void refetch() },
     async () => { const v = await ruf<Vorschau>('/api/updates/katalog/vorschau', { katalog: k.id }); void refetch(); return v; });
+  // alle Kataloge mit neuerem Stand in einem Rutsch – mit einer Sammelvorschau (Entscheidung 08.12.2026)
+  const neue = () => (z()?.kataloge ?? []).filter((k) => !!k.angebot && (!k.eingespielt || k.angebot.version > k.eingespielt.version));
+  const alleEinspielen = () => void vorschauZeigen(
+    { titel: `${neue().length} Kataloge einspielen`, wartetext: 'Die Kataloge werden nacheinander geholt, geprüft und mit dem Bestand verglichen – das dauert einen Moment …', fertig: 'Die Kataloge sind eingespielt.', danach: () => void refetch() },
+    async () => { const v = await ruf<Vorschau>('/api/updates/kataloge/vorschau', {}); void refetch(); return v; });
   return (
     <Rahmen schluessel="verwaltung.updates" inhalt={<section class="blatt frei">
       <Show when={z()} fallback={<p class="still-text">{z.error ? (z.error as Error).message : 'Updates werden abgefragt …'}</p>}>{(s) => (<>
@@ -44,6 +49,8 @@ export function Updates() {
         </div></Kartenrahmen>
         <Kartenrahmen label="Kataloge" titel="Kataloge">
         <Show when={s().kanalFehler}><p class="feld-fehler" role="alert">{s().kanalFehler}</p></Show>
+        <Show when={neue().length > 1}><div class="reihe"><button class="knopf haupt" onClick={alleEinspielen}>Alle {neue().length} neuen Kataloge einspielen …</button>
+          <span class="still-text klein-text">erst eine Vorschau für alle zusammen, dann ein „Übernehmen“</span></div></Show>
         <For each={s().kataloge}>{(k) => {
           const neu = () => !!k.angebot && (!k.eingespielt || k.angebot.version > k.eingespielt.version);
           return (
