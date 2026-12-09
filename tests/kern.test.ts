@@ -4093,3 +4093,10 @@ test('Karte: Felder mit kartenZuerst vorn (Adressen: „Art“ ganz oben wie bis
   assert.deepEqual(kartenFolge(k.felder).slice(0, 2).map((f) => f.name), ['art', 'name']);
   assert.equal(k.felder[0]!.name, 'name', 'in der Tabelle bleibt der Name vorn');
 });
+
+test('LV: gleiche OZ auch mit anderen Nullen erkennen (09.12.2026)', async () => {
+  const { lvZeilen, doppelteOz, ozSchluessel } = await import('../src/module/ava/lvbaum');
+  assert.equal(ozSchluessel('01.0010'), ozSchluessel('1.10'));
+  const z = lvZeilen([{ id: 'a', werte: { oz: '01', art: 'titel' } }, { id: 'b', werte: { oz: '1', art: 'titel' } }, { id: 'c', werte: { oz: '01.0010' } }, { id: 'd', werte: { oz: '02.0010' } }]);
+  assert.deepEqual(doppelteOz(z).map((x) => x.id).sort(), ['a', 'b']);
+});

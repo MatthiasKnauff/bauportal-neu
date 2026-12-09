@@ -154,6 +154,10 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
     return l ? lebende('lv_position').filter((q) => q.werte.lv === l && !q.werte.nachtrag).map((q) => (istText(q.werte.art) ? q : { ...q, werte: { ...q.werte, ep: quellEp(q) } })) : []; });
   const nachId = createMemo(() => new Map(positionen().map((q) => [q.id, q])));
   const zeilen = createMemo(() => lvZeilen(positionen()));
+  // für den Haken im Baum: was unter einem Titel steht und welche Titel über einer Zeile stehen
+  const elternVon = createMemo(() => new Map(zeilen().map((z) => [z.id, z.eltern])));
+  const darueber = (id: string) => { const r: string[] = []; for (let e = elternVon().get(id); e; e = elternVon().get(e)) r.push(e); return r; };
+  const darunter = (id: string) => zeilen().filter((z) => darueber(z.id).includes(id)).map((z) => z.id);
   const sichtbar = createMemo(() => { const versteckt = new Set<string>(); return zeilen().filter((z) => { if (z.eltern && (versteckt.has(z.eltern) || zu().has(z.eltern))) { versteckt.add(z.id); return false; } return true; }); });
   const [suche, setSuche] = createSignal('');   // Katalog-Korb: grenzt ein
   const katalog = () => quelle() === KORB || !!baumName(quelle());
@@ -248,7 +252,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
             <For each={sichtbar()}>{(z) => {
               const q = () => nachId().get(z.id)?.werte ?? {};
               return <div role="listitem" class="kq-zeile" data-qid={z.id} classList={{ titel: z.titel, an: gewaehlt().has(z.id) }} style={{ 'padding-left': `calc(${z.ebene * 14 + 4} * var(--px))` }} onClick={(e) => klick(e, z.id)} onDblClick={() => { if (!z.titel) quellDoppel(z.id, z.oz); }} onPointerDown={(e) => ziehen(e, z.id)}>
-                <Haken auswahl={auswahl} id={z.id} name={z.titel ? 'Titel mit allem darunter' : 'Position'} reihe={reihe} />
+                <Haken auswahl={auswahl} id={z.id} name={z.titel ? 'Titel mit allem darunter' : 'Position'} reihe={reihe} baum={{ darunter: () => darunter(z.id), darueber: () => darueber(z.id) }} />
                 <Show when={z.titel} fallback={<i class="klappe-platz" />}><Klappe zu={zu().has(z.id)} onKlick={(e) => setZu(astKlappen(zu(), klappknoten(), z.id, e.altKey))} /><Ordner offen={!zu().has(z.id)} /></Show>
                 <span class="kq-oz">{q().oz_orca == null ? z.oz : String(q().oz_orca)}</span><span class="kq-text"><span>{String(q().kurztext ?? '')}</span><Show when={!z.titel && q().langtext}><small>{String(q().langtext)}</small></Show></span>
                 <Show when={!z.titel && !istText(q().art)}><span class="kq-menge">{q().menge == null ? '' : `${String(q().menge).replace('.', ',')} ${String(q().einheit ?? '')}`}</span><span class="kq-ep">{geld(q().ep == null || q().ep === '' ? null : Number(q().ep))}</span></Show>

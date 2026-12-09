@@ -12,24 +12,29 @@ import { zubehoerDerListe, zubehoerPositionen, zubehoerVorbemerkung, type Gebaeu
 type E = { id: string; werte: Werte };
 // erste Wahl leer – sonst stünde in jeder neuen Tür schon der erste Vorschlag
 const o = (...w: string[]) => [{ wert: '', titel: '–' }, ...w.map((x) => ({ wert: x, titel: x }))];
+const ARTEN = ['Innentür', 'Fenster', 'Fenstertür', 'Nebeneingangstür', 'Haustür', 'Außentür', 'Wohnungseingangstür', 'Funktionstür', 'Brandschutztür', 'Rauchschutztür', 'Schallschutztür', 'Schiebetür', 'Ganzglastür', 'Stahltür', 'Tor'];
+/** Welche Arten Fenster sind (Fensterbau, Zubehör, Brüstung) – alle anderen und eigene Arten sind Türen (Zarge, Türblatt, Schloss …). Wunsch 07.12.2026: nur passende Angaben zeigen. */
+export const FENSTER_ARTEN = ['Fenster', 'Fenstertür'];
+export const TUER_ARTEN = ARTEN.filter((w) => w && !FENSTER_ARTEN.includes(w));
+/** Feld nur bei Fenstern bzw. nur bei Türen – ohne Art (leer) steht alles da. */
+export const NUR_FENSTER = { art: ['', ...FENSTER_ARTEN] }, NUR_TUER = { art: ['', ...TUER_ARTEN, 'eigen'] };
+/** Vorschläge, die nur bei Türen bzw. nur bei Fenstern passen (ohne Art steht alles da). */
+const je = (v: { tuer: string[]; fenster: string[]; beide: string[] }) => [{ wert: '', titel: '–' },
+  ...v.tuer.map((x) => ({ wert: x, titel: x, wenn: NUR_TUER })), ...v.fenster.map((x) => ({ wert: x, titel: x, wenn: NUR_FENSTER })), ...v.beide.map((x) => ({ wert: x, titel: x }))];
 
 /** Vorschläge je Feld (eigene Werte sind erlaubt). */
-export const TUER_WERTE: Record<string, { wert: string; titel: string }[]> = {
-  art: o('Innentür', 'Fenster', 'Fenstertür', 'Nebeneingangstür', 'Haustür', 'Außentür', 'Wohnungseingangstür', 'Funktionstür', 'Brandschutztür', 'Rauchschutztür', 'Schallschutztür', 'Schiebetür', 'Ganzglastür', 'Stahltür', 'Tor'),
+export const TUER_WERTE: Record<string, { wert: string; titel: string; wenn?: Record<string, string[]> }[]> = {
+  art: o(...ARTEN),
   flg: o('1-flg.', '2-flg.', '2-flg. ungleich', 'Schiebetür', 'Pendeltür'), din: o('DIN L', 'DIN R', 'oben'),
-  brand: o('T30', 'T30-RS', 'T90', 'T90-RS', 'RS', 'EI2 30', 'EI2 90', 'G30'), schall: o('27 dB', '32 dB', '37 dB', '42 dB', '47 dB'), rc: o('RC2', 'RC3', 'RC4'), klima: o('I', 'II', 'III'),
+  brand: je({ tuer: ['T30', 'T30-RS', 'T90', 'T90-RS', 'RS', 'EI2 30', 'EI2 90'], fenster: ['EI 30', 'EI 90', 'E 30'], beide: ['G30'] }), schall: o('27 dB', '32 dB', '37 dB', '42 dB', '47 dB'), rc: o('RC2', 'RC3', 'RC4'), klima: o('I', 'II', 'III'),
   zarge: o('Stahl-Umfassungszarge', 'Stahl-Eckzarge', 'Stahl-Blockzarge', 'Holz-Umfassungszarge', 'Holz-Blockzarge', 'Alu-Rahmen', 'Kunststoff-Rahmen', 'Holz-Rahmen', 'Holz-Alu-Rahmen', 'Stahl-Rahmen thermisch getrennt', 'Ganzglas-Beschläge', 'zargenlos (flächenbündig)'),
   blatt: o('Röhrenspan', 'Vollspan', 'Stahl doppelwandig', 'Alu-Rahmen mit Füllung', 'flügelüberdeckende Füllung', 'Ganzglas ESG', 'Holz massiv', 'Brandschutzeinlage'),
-  oberfl: o('CPL', 'HPL', 'Lack weiß', 'Lack RAL nach Wahl', 'Furnier', 'Dekorfolie', 'pulverbeschichtet', 'grundiert'),
-  glas: o('Klarglas VSG', 'Satinato ESG', 'Satinato', 'Ornamentglas', 'Wärmeschutzglas 3-fach', 'Wärmeschutzglas 3-fach, VSG', 'Brandschutzglas', 'Drahtglas'),
+  // Fenster und Türen haben eigene Oberflächen, Gläser und Brandschutzklassen (Wunsch 09.12.2026: CPL gibt es nicht am Fenster)
+  oberfl: je({ tuer: ['CPL', 'HPL', 'Lack weiß', 'Lack RAL nach Wahl', 'Furnier', 'grundiert'], fenster: ['Kunststoff weiß', 'Holz lasiert', 'Holz deckend lackiert', 'eloxiert'], beide: ['Dekorfolie', 'pulverbeschichtet'] }),
+  glas: je({ tuer: ['Klarglas VSG', 'Satinato ESG', 'Drahtglas'], fenster: ['Wärmeschutzglas 2-fach', 'Schallschutzglas', 'Sonnenschutzglas'], beide: ['Wärmeschutzglas 3-fach', 'Wärmeschutzglas 3-fach, VSG', 'Satinato', 'Ornamentglas', 'Brandschutzglas'] }),
   schloss: o('BB', 'PZ', 'PZ Mehrfachverriegelung', 'WC', 'Panik', 'Motorschloss', 'ohne'),
   beschlag: o('Drücker/Drücker Edelstahl', 'Drücker/Knauf', 'Stoßgriff', 'Muschelgriff', 'Drücker/Drücker Alu', 'Stoßgriff außen / Drücker innen', 'Knauf außen / Drücker innen'),
 };
-/** Welche Arten Fenster sind (Fensterbau, Zubehör, Brüstung) – alle anderen und eigene Arten sind Türen (Zarge, Türblatt, Schloss …). Wunsch 07.12.2026: nur passende Angaben zeigen. */
-export const FENSTER_ARTEN = ['Fenster', 'Fenstertür'];
-export const TUER_ARTEN = TUER_WERTE.art!.map((o) => o.wert).filter((w) => w && !FENSTER_ARTEN.includes(w));
-/** Feld nur bei Fenstern bzw. nur bei Türen – ohne Art (leer) steht alles da. */
-export const NUR_FENSTER = { art: ['', ...FENSTER_ARTEN] }, NUR_TUER = { art: ['', ...TUER_ARTEN, 'eigen'] };
 export const istFensterArt = (art: unknown) => FENSTER_ARTEN.includes(String(art ?? ''));
 /** Fenster- und Türliste getrennt (Entscheidung 07.12.2026): zwei Ansichten über denselben Listen – Fenster ist, was im LV unter
  *  „Fenster“ steht (Fenster, Fenstertür, Hebeschiebetür …), alles andere ist Tür. Jede Gattung geht für sich ins LV: ihre Quelle heißt

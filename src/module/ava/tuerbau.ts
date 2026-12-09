@@ -92,12 +92,14 @@ const HNR: Wahl[] = [{ wert: '', titel: 'ohne' }, { wert: 'ja', titel: 'Hausnumm
 const UD: Wahl[] = [{ wert: '1,8', titel: 'Ud ≤ 1,8 (GEG)' }, { wert: '1,3', titel: 'Ud ≤ 1,3 (Förderung)' }, { wert: '1,0', titel: 'Ud ≤ 1,0' }, { wert: '0,8', titel: 'Ud ≤ 0,8 (Passivhaus)' }];
 const SEITENTEIL: Wahl[] = [{ wert: '', titel: 'ohne' }, { wert: 'links', titel: 'links' }, { wert: 'rechts', titel: 'rechts' }, { wert: 'beide', titel: 'beidseitig' }];
 /** Zubehör: im LV eigene Positionen (Stück je Tür), nicht Teil der Ausführung. */
-export const ZUBEHOER: Record<Bauer, string[]> = { innen: ['otsch', 'frl', 'stopper', 'bodend', 'eoeff', 'antrieb', 'zk', 'rm', 'sa', 'kanten'], aussen: ['otsch', 'stopper', 'eoeff', 'antrieb', 'zk', 'rm', 'sa'] };
+export const ZUBEHOER: Record<Bauer, string[]> = { innen: ['otsch', 'frl', 'stopper', 'bodend', 'eoeff', 'antrieb', 'zk', 'rm', 'sa', 'kanten'], aussen: ['otsch', 'stopper', 'bodend', 'magnetd', 'buerste', 'eoeff', 'antrieb', 'zk', 'rm', 'sa'] };
 export const ZUBEHOER_TEXT: Record<string, { kurz: string; lang: string }> = {
   otsch: { kurz: 'Obentürschließer', lang: 'Obentürschließer mit Gleitschiene nach DIN EN 1154, Schließkraft passend zu Türbreite und -gewicht, Schließgeschwindigkeit und Endschlag einstellbar, liefern und montieren.' },
   frl: { kurz: 'Feststellanlage', lang: 'Feststellanlage für Feuer- und Rauchschutzabschlüsse mit Rauchmelder, Auslösevorrichtung und Feststellung, mit allgemeiner bauaufsichtlicher Zulassung, einschließlich Abnahmeprüfung, liefern und montieren.' },
   stopper: { kurz: 'Türstopper', lang: 'Türstopper mit Gummipuffer, Edelstahl, auf dem fertigen Boden bzw. an der Wand befestigt, liefern und montieren.' },
   bodend: { kurz: 'Absenkbare Bodendichtung', lang: 'Absenkbare Bodendichtung, in die Unterkante des Türblatts eingelassen, selbsttätig auslösend, liefern und einbauen.' },
+  magnetd: { kurz: 'Magnet-/Anschlagdichtung an der Schwelle', lang: 'Magnet- bzw. Anschlagdichtung an der Türblattunterkante, mit der Schwelle zusammenwirkend, schlagregen- und winddicht, liefern und einbauen.' },
+  buerste: { kurz: 'Bürstendichtung', lang: 'Bürstendichtung an der Türblattunterkante, im Aluminiumprofil, auf die Türbreite abgelängt, liefern und montieren.' },
   eoeff: { kurz: 'Elektrischer Türöffner', lang: 'Elektrischer Türöffner, passend zu Schloss und Zarge, mit Anschluss an die bauseitige Zuleitung, liefern und einbauen.' },
   antrieb: { kurz: 'Drehtürantrieb', lang: 'Elektromechanischer Drehtürantrieb nach DIN 18650 mit Tastern innen und außen und Sicherheitssensorik, einschließlich Inbetriebnahme und Abnahme, liefern und montieren.' },
   zk: { kurz: 'Zutrittskontrolle (Leser)', lang: 'Leser der Zutrittskontrolle neben der Tür mit Anschluss an die bauseitige Zuleitung, abgestimmt mit der Schließ- und Zutrittsplanung, liefern und montieren.' },

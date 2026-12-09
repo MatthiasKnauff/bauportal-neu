@@ -17,7 +17,7 @@ import { Griff } from './baukasten/rahmen';
 import { For, Show, createEffect, createMemo, createRoot, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
-import { ebeneAendern, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
+import { ebeneAendern, ozSchluessel, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ablageAus, type Ablage } from '../module/ava/kopierquelle';
 import { lvAblage, setLvAblage, setLvZielfeld } from './kopierquelle';
@@ -322,7 +322,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     if (e.spalte === 'oz') {
       if (t === z.oz) { setEdit(null); return true; }
       if (!t) { hinweis('Die OZ darf nicht leer sein.', { art: 'fehler' }); return false; }
-      if (zeilen().some((x) => x.oz === t && x.id !== e.id)) { hinweis(`Die OZ ${t} gibt es schon.`, { art: 'fehler' }); return false; }
+      const schon = zeilen().find((x) => x.id !== e.id && x.oz && ozSchluessel(x.oz) === ozSchluessel(t));
+      if (schon) { hinweis(`Die OZ ${t} gibt es schon (${schon.titel ? 'Gliederung' : 'Position'} ${schon.oz}).`, { art: 'fehler' }); return false; }
       aendern(e.id, { oz: t }, 'OZ');
     } else if (e.spalte === 'kurztext') {
       if (t !== String(q.werte.kurztext ?? '')) { if (p.struktur || !p.bezeichnung) aendern(e.id, { kurztext: t }, 'Kurztext'); else p.bezeichnung.setzen(q, t); }

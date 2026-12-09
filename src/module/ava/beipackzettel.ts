@@ -138,7 +138,7 @@ export const lvPosition: ObjektModell = {
     { name: 'herkunft', titel: 'Übernommen aus', art: 'text', verborgen: true },   // Katalog, anderes LV oder ORCA-Datei mit dem Namen von damals (module/ava/kopierquelle.ts Herkunft)   // für die eigenen Preise aus Vergaben
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', pflicht: true, breite: 200 },
-    { name: 'oz', titel: 'OZ', art: 'text', inListe: true, breite: 100, kartenBreite: 2, gruppe: 'Position' },
+    { name: 'oz', titel: 'OZ', art: 'text', inListe: true, breite: 100, kartenBreite: 2, gruppe: 'Position', nurLesen: true },   // geändert wird sie im LV (Prüfung auf gleiche OZ), nicht in der Karte
     { name: 'art', titel: 'Art', art: 'auswahl', optionen: POSITIONSARTEN, inListe: true, breite: 120, kartenBreite: 4, gruppe: 'Position' },
     { name: 'kurztext', titel: 'Kurztext', art: 'text', pflicht: true, inListe: true, breite: 360, kartenBreite: 6, gruppe: 'Position' },
     { name: 'langtext', titel: 'Langtext', art: 'langtext', gruppe: 'Position', ki: { aufgaben: ['langtext_mittel', 'langtext_kurz', 'langtext_lang'], aus: ['kurztext', 'einheit'] } },
@@ -250,7 +250,7 @@ export const tuer: ObjektModell = {
     { name: 'ausstattung', titel: 'Ausstattung', art: 'mehrfach', optionen: AUSSTATTUNG, inListe: false, breite: 200, gruppe: 'Ausstattung', wenn: NUR_TUER, karteWenn: KARTE_NIE },
     { name: 'bem', titel: 'Bemerkung', art: 'text', inListe: true, breite: 180, gruppe: 'Hinweis' },
     // aus dem LV gelöst (Entscheidung 09.12.2026): an der Position ausgeschaltet – das Element bleibt in der Liste, der Abgleich nimmt es nicht wieder ins LV
-    { name: 'nicht_ins_lv', titel: 'nicht ins LV', art: 'ja_nein', inListe: true, breite: 90, gruppe: 'Hinweis' },
+    { name: 'nicht_ins_lv', titel: 'nicht ins LV', art: 'ja_nein', inListe: true, breite: 90, gruppe: 'Hinweis', karteWenn: KARTE_NIE },   // gesetzt an der LV-Position bzw. beim Übernehmen – nicht in der Karte (Entscheidung 09.12.2026)
     { name: 'bauteil', titel: 'Bauteil im Gebäudemodell', art: 'verweis', ziel: 'bauteil', gruppe: 'Herkunft', nurLesen: true },   // kommt aus der Übernahme – nur als Vermerk (Wunsch 07.12.2026)
     // Fensterbau (06.12.2026): Elementtyp, Form und Teilung als JSON (module/ava/fensterbau.ts) – gebaut in der Karte, nicht als Spalte
     { name: 'aufbau', titel: 'Aufbau (Teilung und Öffnung)', art: 'text', verborgen: true, grenze: 20000 },

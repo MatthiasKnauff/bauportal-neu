@@ -12,6 +12,13 @@ export const MASKE_VORGABE: OzMaske = { titel: [2, 2, 2, 2], position: 4, schrit
 
 const istTitel = (z: E) => z.werte.art === 'titel';
 const teile = (oz: unknown) => String(oz ?? '').split('.').filter(Boolean);
+/** OZ zum Vergleichen: je Stelle ohne führende Nullen – „01.0010“ ist dieselbe Nummer wie „1.10“ (Wunsch 09.12.2026: keine gleichen OZ, auch nicht bei Gliederungen). */
+export const ozSchluessel = (oz: unknown) => teile(String(oz ?? '').trim().toUpperCase()).map((t) => t.replace(/^0+(?=.)/, '')).join('.');
+/** Zeilen, deren OZ es im LV schon gibt (ohne OZ zählt nicht). */
+export function doppelteOz(zeilen: LvZeile[]): LvZeile[] {
+  const n = new Map<string, number>(); for (const z of zeilen) if (z.oz) n.set(ozSchluessel(z.oz), (n.get(ozSchluessel(z.oz)) ?? 0) + 1);
+  return zeilen.filter((z) => z.oz && n.get(ozSchluessel(z.oz))! > 1);
+}
 
 /** Zeilen in LV-Reihenfolge mit Ebene: ein Titel hängt am nächsten Titel davor, dessen OZ ein Anfang seiner ist; eine Position am letzten Titel. */
 export function lvZeilen(positionen: E[]): LvZeile[] {
@@ -155,6 +162,8 @@ export function gaebPruefung(zeilen: LvZeile[], hinweis: (id: string) => boolean
     const anders = pos.filter((z) => z.ebene !== ueblich);
     if (anders.length) aus.push(`${anders.length} ${anders.length === 1 ? 'Position steht' : 'Positionen stehen'} auf einer anderen Gliederungstiefe als die übrigen (${anders.slice(0, 3).map((z) => z.oz || 'ohne OZ').join(', ')}${anders.length > 3 ? ' …' : ''}) – GAEB verlangt für alle Positionen dieselbe Tiefe.`);
   }
+  const doppelt = doppelteOz(zeilen);
+  if (doppelt.length) aus.push(`Gleiche OZ: ${[...new Set(doppelt.map((z) => z.oz))].slice(0, 3).join(', ')}${doppelt.length > 3 ? ' …' : ''} – „Nummerieren“ ordnet die OZ neu.`);
   if (zeilen.some((z) => z.titel && z.ebene >= 4)) aus.push('Mehr als 4 Gliederungsebenen – GAEB erlaubt höchstens 4.');
   const sprung = zeilen.filter((z) => z.oz && teile(z.oz).length - 1 > z.ebene);
   if (sprung.length) aus.push(`Übersprungene Gliederungsebene bei ${sprung.slice(0, 3).map((z) => z.oz).join(', ')}${sprung.length > 3 ? ' …' : ''} – fehlt ein Titel? „Nummerieren“ ordnet die OZ neu.`);
