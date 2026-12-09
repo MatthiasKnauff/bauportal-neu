@@ -13,7 +13,7 @@ import { Ebenen, astKlappen, Klappe, Ordner } from './baukasten/baum';
 import { lvFolge } from './avakopf';
 import { lebende, sicht } from './unterbau/abgleich';
 import { katalogPreis } from './umrechnung';
-import { PREISART, erfahrungspreise, preisNachWahl, type Erfahrung, type Preisart } from '../module/kataloge/erfahrung';
+import { PREISART, eigenerUnsicher, erfahrungspreise, preisNachWahl, type Erfahrung, type Preisart } from '../module/kataloge/erfahrung';
 import { heuteIso } from '../kern/datum';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { merken as speichern, holen } from './unterbau/speicher';
@@ -83,12 +83,19 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const eigeneJe = createMemo(() => { void eigeneQuellen(); return new Map<string, Erfahrung[]>(); });   // je Nr. einmal gerechnet, bis sich die Quellen ändern
   const eigene = (w: Zeile['werte']): Erfahrung[] => {
     const code = String(w.kennung ?? w.code ?? '').trim(), m = eigeneJe(); if (!code) return [];
-    if (!m.has(code)) m.set(code, erfahrungspreise(eigeneQuellen(), heuteIso(), () => katalogPreis(w), code).get(code) ?? []);
+    if (!m.has(code)) m.set(code, erfahrungspreise(eigeneQuellen(), heuteIso(), () => katalogPreis(w), code, { kurz: String(w.kurz ?? ''), einheit: String(w.einheit ?? '') }).get(code) ?? []);
     return m.get(code)!;
   };
   /** Preis einer Katalogposition nach der Wahl – heute (Baupreisindex, Region, eigener Lohn); eigene Preise, wie sie notiert oder vergeben wurden. */
   const katalogEp = (w: Zeile['werte']): number | null => preisNachWahl(preisart(), { von: katalogPreis(w, 'ep_von'), mittel: katalogPreis(w), bis: katalogPreis(w, 'ep_bis') },
     preisart().startsWith('eigen') ? eigene(w) : []);
+  /** Warnung zum Preis in der Liste: der eigene Preis stammt nur von einer ähnlichen Position (rot, mit der Position im Tooltip) oder aus nicht beauftragten Angeboten. */
+  const katalogEpWarnung = (w: Zeile['werte']): { rot: boolean; text: string } | undefined => {
+    if (!preisart().startsWith('eigen')) return undefined; const l = eigene(w), u = eigenerUnsicher(l); if (!u) return undefined;
+    const a = l.filter((e) => e.aehnlich);
+    return u === 'aehnlich' ? { rot: true, text: `Unsicher: kein Preis zu dieser Katalognummer – genommen von ähnlichen Positionen: ${a.slice(0, 3).map((e) => `Pos. ${e.aehnlich!.oz} „${e.aehnlich!.kurztext}“ (${Math.round(e.aehnlich!.naehe * 100)} %, ${e.notiz})`).join('; ')}. Bitte prüfen.` }
+      : { rot: false, text: 'Aus Angeboten, die nicht beauftragt wurden.' };
+  };
   // Wählen wie in jeder Liste (Baustein Auswahl): Klick wählt, Strg+Klick dazu/weg, Umschalt+Klick von–bis
   const auswahl = auswahlAnlegen(), gewaehlt = auswahl.ids;
   const setGewaehlt = (s: Set<string>) => { auswahl.leeren(); s.forEach((x) => auswahl.umschalten(x)); };
@@ -230,7 +237,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
                 <span class="kq-oz">{String(t.werte.code ?? '')}</span><span class="kq-text" title={String(t.werte.grundtext ?? '')}>{String(t.werte.kurz ?? '')}</span>
                 <span class="kq-menge">{String(t.werte.einheit ?? '')}</span><span class="kq-ep">{geld(katalogEp(t.werte))}</span></div>}</For>
             </Show>}>
-            {(k) => <KatalogBaum katalog={k} auswahl={auswahl} reihe={reihe} klick={klick} onDoppel={doppel} onGeladen={(z) => z.forEach((x) => geladen.set(x.id, x))} preis={katalogEp} ziehen={ziehen} vorn={quelleWahl()} aktionen={optionen()} epFeld={() => (preisart() === 'von' ? 'ep_von' : preisart() === 'bis' ? 'ep_bis' : 'ep_mittel')} />}
+            {(k) => <KatalogBaum katalog={k} auswahl={auswahl} reihe={reihe} klick={klick} onDoppel={doppel} onGeladen={(z) => z.forEach((x) => geladen.set(x.id, x))} preis={katalogEp} preisWarnung={katalogEpWarnung} ziehen={ziehen} vorn={quelleWahl()} aktionen={optionen()} epFeld={() => (preisart() === 'von' ? 'ep_von' : preisart() === 'bis' ? 'ep_bis' : 'ep_mittel')} />}
           </Show>
         </Show>
       </div>

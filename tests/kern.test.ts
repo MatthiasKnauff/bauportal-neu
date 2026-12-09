@@ -2233,13 +2233,22 @@ test('Eigene Preise: Auftrag und Median der Angebote aus den Vergaben, von Hand 
   const preise = [z('x1', { angebot: 'a1', position: 'p1', ep: 60 }), z('x2', { angebot: 'a2', position: 'p1', ep: 70 }), z('x3', { angebot: 'a3', position: 'p1', ep: 10 }), z('x4', { angebot: 'b1', position: 'p3', ep: 50 })];
   const hand = [z('h1', { code: '012.02', ep: 58, datum: '2025-03-01' }), z('h2', { code: '012.02', ep: 40, datum: '2019-01-01' })];
   const m = e.erfahrungspreise({ positionen, angebote, preise, lvs: { L: z('L', { nummer: '03', name: 'Rohbau' }) }, hand }, '2026-11-30', () => 60);
-  assert.deepEqual(m.get('012.02')!.map((x) => [x.art, x.ep, x.datum]), [['auftrag', 54, '2026-05-01'], ['median', 62, '2026-05-01'], ['hand', 58, '2025-03-01']],
-    'Auftrag mit 10 % Nachlass, Median von 54 und 70 (ausgeschlossenes Angebot zählt nicht), nicht vergebenes LV nicht, älter als 5 Jahre nicht');
+  assert.deepEqual(m.get('012.02')!.map((x) => [x.art, x.ep, x.datum]), [['auftrag', 54, '2026-05-01'], ['median', 62, '2026-05-01'], ['hand', 58, '2025-03-01'], ['angebot', 50, '']],
+    'Auftrag mit 10 % Nachlass, Median von 54 und 70 (ausgeschlossenes Angebot zählt nicht), nicht vergebenes LV als angebotener Preis (09.12.2026), älter als 5 Jahre nicht');
   assert.equal(m.get('012.02')![0]!.notiz, 'Auftrag · LV 03 Rohbau');
   assert.equal(e.eigenerMedian(m.get('012.02')!), 56);
   const r = e.erfahrungspreise({ positionen, angebote, preise, lvs: {}, hand: [] }, '2026-11-30', () => 15);
   assert.equal(r.has('012.02'), false, 'mehr als 3-fach über dem Katalogpreis: Ausreißer');
   assert.equal(e.erfahrungspreise({ positionen, angebote, preise, lvs: {}, hand }, '2026-11-30', () => null, '999').size, 0, 'nur eine Nr.');
+  // ähnliche Positionen ohne Katalognummer (09.12.2026): gleicher Kurztext bis auf Kleinigkeiten, gleiche Einheit – unsicher, mit der Position genannt
+  const frei = [z('f1', { lv: 'L', projekt: 'P', oz: '02.0030', kurztext: 'Kalksandstein-Mauerwerk 17,5 cm, Innenwand', einheit: 'm²', menge: 80 }), z('f2', { lv: 'L', projekt: 'P', oz: '02.0040', kurztext: 'Estrich schwimmend 5 cm', einheit: 'm²' }),
+    z('f3', { lv: 'L', projekt: 'P', oz: '02.0050', kurztext: 'Kalksandstein-Mauerwerk 17,5 cm Innenwand', einheit: 'm³' })];
+  const fp = [z('y1', { angebot: 'a1', position: 'f1', ep: 80 }), z('y2', { angebot: 'a1', position: 'f2', ep: 30 }), z('y3', { angebot: 'a1', position: 'f3', ep: 300 })];
+  const ae = e.erfahrungspreise({ positionen: frei, angebote, preise: fp, lvs: {}, hand: [] }, '2026-11-30', () => null, '012.99', { kurz: 'Mauerwerk Kalksandstein 17,5 cm Innenwand', einheit: 'm²' }).get('012.99')!;
+  assert.deepEqual(ae.map((x) => [x.art, x.ep, x.aehnlich?.oz]), [['auftrag', 72, '02.0030']], 'nur die ähnliche Position mit derselben Einheit – nicht der Estrich, nicht die in m³');
+  assert.ok(ae[0]!.aehnlich!.naehe >= e.AEHNLICH_AB); assert.equal(e.eigenerUnsicher(ae), 'aehnlich'); assert.equal(e.eigenerMedian(ae), 72);
+  assert.equal(e.eigenerUnsicher(m.get('012.02')!), null, 'mit Auftrag und notiertem Preis: sicher');
+  assert.equal(e.erfahrungspreise({ positionen: frei, angebote, preise: fp, lvs: {}, hand: [] }, '2026-11-30', () => null, '012.99').size, 0, 'ohne die Angabe „ähnlich zu“: nur Katalognummern');
 });
 
 test('Kataloge einlesen: GAEB X84 und LV → Katalog mit Leistungsbereich und Gruppe, gleiche Nr. getrennt, Preisstand aus dem Namen', async () => {

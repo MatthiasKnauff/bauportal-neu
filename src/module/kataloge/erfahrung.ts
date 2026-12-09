@@ -7,7 +7,18 @@ import type { Werte } from '../../kern/modell';
 import { rund2, nummerUndName } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
-export interface Erfahrung { ep: number; datum: string; art: 'auftrag' | 'median' | 'hand'; projekt: string | null; firma: string | null; menge: number | null; notiz: string; lv?: string; id?: string }
+export interface Erfahrung { ep: number; datum: string; art: 'auftrag' | 'median' | 'hand' | 'angebot'; projekt: string | null; firma: string | null; menge: number | null; notiz: string; lv?: string; id?: string;
+  /** unsicher (09.12.2026): der Preis stammt von einer Position ohne Katalognummer, deren Kurztext nur ähnlich ist – welche, und wie nah (0–1) */
+  aehnlich?: { oz: string; kurztext: string; naehe: number } }
+/** Wie nah zwei Kurztexte sind (0–1): gemeinsame Wörter ab drei Buchstaben und Zahlen, bezogen auf alle Wörter beider Texte. */
+export function textNaehe(a: string, b: string): number {
+  const w = (t: string) => new Set(t.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').split(/[^a-z0-9,]+/).filter((x) => x.length >= 3 || /\d/.test(x)));
+  const x = w(a), y = w(b); if (!x.size || !y.size) return 0;
+  let gemeinsam = 0; for (const t of x) if (y.has(t)) gemeinsam++;
+  return gemeinsam / (x.size + y.size - gemeinsam);
+}
+/** Ab dieser Nähe gilt ein Kurztext als ähnlich (bei gleicher Einheit). */
+export const AEHNLICH_AB = 0.6;
 export interface Quellen { positionen: E[]; angebote: E[]; preise: E[]; lvs: Record<string, E | undefined>; hand: E[] }
 
 export const JAHRE = 5;
@@ -19,7 +30,10 @@ export const median = (xs: number[]): number | null => {
 export const grenze = (heute: string) => `${Number(heute.slice(0, 4)) - JAHRE}${heute.slice(4, 10)}`;
 
 /** Eigene Preise je Nr. der Position, neueste zuerst. `ref`: Katalogpreis (Mittel) je Nr. für die Ausreißer-Prüfung; `nur`: nur diese Nr. */
-export function erfahrungspreise(q: Quellen, heute: string, ref: (code: string) => number | null = () => null, nur?: string): Map<string, Erfahrung[]> {
+/** aehnlich (nur mit „nur“): Kurztext und Einheit der Katalogposition – dann zählen auch Positionen ohne Katalognummer, deren Kurztext
+ *  ähnlich ist und deren Einheit passt, als unsichere Preise (Erfahrung.aehnlich). Ohne Auftrag (09.12.2026): die Angebote selbst als Art
+ *  „angebot“ (Median der gewerteten Angebote) – angebotene, aber nicht vergebene Preise. */
+export function erfahrungspreise(q: Quellen, heute: string, ref: (code: string) => number | null = () => null, nur?: string, aehnlich?: { kurz: string; einheit: string }): Map<string, Erfahrung[]> {
   const aus = new Map<string, Erfahrung[]>(), ab = grenze(heute);
   const dazu = (code: string, e: Erfahrung) => { if (!e.datum || e.datum >= ab) (aus.get(code) ?? aus.set(code, []).get(code)!).push(e); };
   const passt = (code: string, ep: number) => { const r = ref(code); return ep > 0 && (!r || (ep >= 0.3 * r && ep <= 3 * r)); };
@@ -29,18 +43,31 @@ export function erfahrungspreise(q: Quellen, heute: string, ref: (code: string) 
   for (const a of q.angebote) if (a.werte.ausgeschlossen !== true) (angebote.get(String(a.werte.lv)) ?? angebote.set(String(a.werte.lv), []).get(String(a.werte.lv))!).push(a);
   const netto = (a: E, ep: number) => ep * (1 - (Number(a.werte.nachlass) || 0) / 100);
   for (const p of q.positionen) {
-    const code = String(p.werte.katalog ?? '').trim();
+    let code = String(p.werte.katalog ?? '').trim(), nah: Erfahrung['aehnlich'];
+    if (!code && nur !== undefined && aehnlich && !p.werte.nachtrag && preisVon.has(p.id)
+      && String(p.werte.einheit ?? '').trim().toLowerCase() === aehnlich.einheit.trim().toLowerCase()) {
+      const n = textNaehe(String(p.werte.kurztext ?? ''), aehnlich.kurz);
+      if (n >= AEHNLICH_AB) { code = nur; nah = { oz: String(p.werte.oz ?? ''), kurztext: String(p.werte.kurztext ?? ''), naehe: Math.round(n * 100) / 100 }; }
+    }
     if (!code || p.werte.nachtrag || (nur !== undefined && code !== nur)) continue;
     const lv = q.lvs[String(p.werte.lv)], A = angebote.get(String(p.werte.lv)) ?? [], P = preisVon.get(p.id);
     const auftrag = A.find((a) => a.werte.beauftragt === true);
-    if (!auftrag || !P) continue;   // erst mit Auftrag zählt eine Vergabe
+    if (!P) continue;
+    const mit = nah ? { aehnlich: nah } : {};
+    if (!auftrag) {   // noch nicht vergeben: die Angebote selbst – als angebotener Preis gekennzeichnet
+      const off = A.flatMap((a) => { const x = P.get(a.id); return x && passt(code, netto(a, x)) ? [{ a, ep: netto(a, x) }] : []; });
+      if (off.length) { const tag = off.map((o) => String(o.a.werte.angebot_vom ?? o.a.werte.eingang ?? '').slice(0, 10)).sort().at(-1) ?? '';
+        dazu(code, { ep: rund2(median(off.map((o) => o.ep))!), datum: tag, art: 'angebot', projekt: String(p.werte.projekt ?? '') || null, firma: off.length === 1 ? String(off[0]!.a.werte.bieter ?? '') || null : null,
+          menge: p.werte.menge == null ? null : Number(p.werte.menge), notiz: `${off.length === 1 ? 'Angebot' : `Median ${off.length} Angebote`}, nicht vergeben · LV ${nummerUndName(lv?.werte)}`, lv: lv?.id, ...mit }); }
+      continue;
+    }
     const datum = String(auftrag.werte.auftragsdatum ?? auftrag.werte.angebot_vom ?? auftrag.werte.eingang ?? '').slice(0, 10);
     const lvName = nummerUndName(lv?.werte);
     const menge = p.werte.menge == null ? null : Number(p.werte.menge), projekt = String(p.werte.projekt ?? '') || null;
     const ep = P.get(auftrag.id);
-    if (ep && passt(code, netto(auftrag, ep))) dazu(code, { ep: rund2(netto(auftrag, ep)), datum, art: 'auftrag', projekt, firma: String(auftrag.werte.bieter ?? '') || null, menge, notiz: `Auftrag · LV ${lvName}`, lv: lv?.id });
+    if (ep && passt(code, netto(auftrag, ep))) dazu(code, { ep: rund2(netto(auftrag, ep)), datum, art: 'auftrag', projekt, firma: String(auftrag.werte.bieter ?? '') || null, menge, notiz: `Auftrag · LV ${lvName}`, lv: lv?.id, ...mit });
     const alle = A.flatMap((a) => { const x = P.get(a.id); return x && passt(code, netto(a, x)) ? [netto(a, x)] : []; });
-    if (alle.length >= 2) dazu(code, { ep: rund2(median(alle)!), datum, art: 'median', projekt, firma: null, menge, notiz: `Median ${alle.length} Angebote · LV ${lvName}`, lv: lv?.id });
+    if (alle.length >= 2) dazu(code, { ep: rund2(median(alle)!), datum, art: 'median', projekt, firma: null, menge, notiz: `Median ${alle.length} Angebote · LV ${lvName}`, lv: lv?.id, ...mit });
   }
   for (const h of q.hand) {
     const code = String(h.werte.code ?? '').trim(), ep = Number(h.werte.ep);
@@ -50,8 +77,14 @@ export function erfahrungspreise(q: Quellen, heute: string, ref: (code: string) 
   return aus;
 }
 
-/** Median der eigenen Preise (ohne die Mediane der Angebote doppelt zu zählen: Aufträge und von Hand notierte). */
-export const eigenerMedian = (l: Erfahrung[]) => median(l.filter((e) => e.art !== 'median').map((e) => e.ep));
+/** Median der eigenen Preise: zuerst die sicheren (Aufträge und von Hand notierte zur Katalognummer – ohne die Mediane der Angebote doppelt
+ *  zu zählen); gibt es keine, die angebotenen, nicht vergebenen; zuletzt die nur ähnlichen. */
+export const eigenerMedian = (l: Erfahrung[]) => { const genau = l.filter((e) => !e.aehnlich);
+  return median(genau.filter((e) => e.art === 'auftrag' || e.art === 'hand').map((e) => e.ep)) ?? median(genau.filter((e) => e.art === 'angebot').map((e) => e.ep))
+    ?? median(l.filter((e) => e.aehnlich && e.art !== 'median').map((e) => e.ep)); };
+/** Beruht der eigene Preis nur auf unsicheren Quellen? „angebot“: angeboten, nie vergeben; „aehnlich“: von einer nur ähnlichen Position. */
+export const eigenerUnsicher = (l: Erfahrung[]): 'aehnlich' | 'angebot' | null => { const genau = l.filter((e) => !e.aehnlich);
+  return genau.some((e) => e.art === 'auftrag' || e.art === 'hand') ? null : genau.some((e) => e.art === 'angebot') ? 'angebot' : l.some((e) => e.aehnlich) ? 'aehnlich' : null; };
 
 /** Welcher Preis beim Übernehmen aus den Katalogen (wie bisher „Preise aus den Baudaten“): Katalog tief · mittel · hoch, Median der eigenen
  *  Preise oder der neueste eigene – 'aus': ohne Preis. Fehlt der gewählte (keine Spanne, keine eigenen Preise), gilt der mittlere. */
@@ -61,7 +94,7 @@ export function preisNachWahl(art: Preisart, katalog: { von: number | null; mitt
   if (art === 'aus') return null;
   if (art === 'von' && katalog.von != null) return katalog.von;
   if (art === 'bis' && katalog.bis != null) return katalog.bis;
-  if (art === 'eigen_neu' && eigene.length) return eigene[0]!.ep;
+  if (art === 'eigen_neu' && eigene.length) return (eigene.find((e) => !e.aehnlich) ?? eigene[0]!).ep;
   if (art === 'eigen_median' && eigene.length) return eigenerMedian(eigene) ?? eigene[0]!.ep;
   return katalog.mittel;
 }

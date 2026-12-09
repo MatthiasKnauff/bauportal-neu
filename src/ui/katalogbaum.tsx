@@ -39,7 +39,7 @@ export const katalogAnzahl = (k: string) => (katalogAeste() ?? []).filter((a) =>
 /** auswahl/klick: gewählte Positionen (Baustein Auswahl, Klick wie in der Kopierquelle); onDoppel: Doppelklick (Karte der Position);
  *  onGeladen: jede geladene Zeile (für „Übernehmen“). */
 export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () => string[]; klick: (e: MouseEvent, id: string) => void; onDoppel: (z: Katalogzeile) => void;
-  onGeladen: (z: Katalogzeile[]) => void; /** Preis der Position nach der Wahl der Kopierquelle (null: keiner) */ preis: (w: Werte) => number | null;
+  onGeladen: (z: Katalogzeile[]) => void; /** Preis der Position nach der Wahl der Kopierquelle (null: keiner) */ preis: (w: Werte) => number | null; /** Warnung zum Preis (Tooltip; rot: unsicher, z. B. nur von einer ähnlichen Position) */ preisWarnung?: (w: Werte) => { rot: boolean; text: string } | undefined;
   /** Drag & Drop ins LV (wie die übrigen Quellen) */ ziehen?: (e: PointerEvent, id: string) => void;
   /** vorn: die Wahl der Quelle – sie steht neben dem Gewerk in der ersten Zeile · aktionen: Preise, Zähler und „← Übernehmen“ unter den Filtern (Entwurf 08.12.2026) */
   vorn?: JSX.Element; aktionen?: JSX.Element;
@@ -128,7 +128,7 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
     : n === 'kurz' ? <span class="kb-text" title="Doppelklick: alles zur Position (Langtext, Preise)"><span>{String(z.werte.kurz ?? '')}</span></span>
       : n === 'gewerk' ? <span class="kb-gw" title={String(z.werte.gruppe ?? z.werte.bereich ?? '')}>{String(z.werte.gruppe ?? z.werte.bereich ?? '')}</span>
         : n === 'eh' ? <span class="kb-eh">{String(z.werte.einheit ?? '')}</span>
-          : n === 'ep' ? <span class="kb-ep">{((x) => (x == null ? '' : geld(x)))(p.preis(z.werte))}</span>
+          : n === 'ep' ? <span class="kb-ep" classList={{ unsicher: !!p.preisWarnung?.(z.werte)?.rot }} title={p.preisWarnung?.(z.werte)?.text}>{((x) => (x == null ? '' : geld(x)))(p.preis(z.werte))}</span>
             : <span class="kb-bau" title={String(z.werte.bau ?? '')}>{bauKurz(z.werte)}</span>;
   const kopfzelle = (n: string, titel: string) => (
     <span class={n === 'gewerk' ? 'kb-gw' : n === 'ep' ? 'kb-ep' : n === 'bau' ? 'kb-bau' : n === 'kurz' ? 'kb-kopftext' : undefined} title={n === 'bau' ? 'Neubau / Altbau' : undefined} {...spw.ziehbar(n)}>{titel}
