@@ -87,6 +87,7 @@ export function MailVersand() {
           <p class="still-text klein-text">Einmal die App des Büros in Entra ID eintragen (Mandant, Anwendungs-ID oben, Geheimnis hier) – Weiterleitungsadresse der App: {location.origin}/api/postfach/m365/zurueck,
             delegierte Berechtigungen (Microsoft Graph) Mail.Send, Mail.Read (Posteingang), User.Read, offline_access – danach „Administratorzustimmung erteilen“.
             Bei der Art „App, ohne Anmeldung“ braucht es stattdessen die Anwendungsberechtigungen Mail.Send und Mail.Read (mit Administratorzustimmung); die Weiterleitungsadresse entfällt.
+            Mail.Read als Anwendung braucht es auch für „Eigenes Postfach jeder Benutzer:in über die App lesen“ (unten) und für die gemeinsamen Postfächer unter „Postfächer zuweisen“.
             Damit die App nur das Büro-Postfach erreicht, in Exchange Online eine Zugriffsrichtlinie (Application Access Policy bzw. RBAC for Applications) auf dieses Postfach setzen. {postfachLage()?.appGeheimnis ? 'Ein Geheimnis ist gespeichert.' : 'Noch kein Geheimnis gespeichert.'}</p>
           <div class="reihe"><button class="knopf" onClick={() => setGeheimnis(true)}>Geheimnis der App eintragen …</button>
             <button class="knopf still" onClick={() => springeZu('nachricht', '', { modul: 'verwaltung', ansicht: 'postausgang' })}>Postausgang</button></div>

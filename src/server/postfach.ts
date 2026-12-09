@@ -20,6 +20,8 @@ import type { RohMail } from '../module/post/eingang';
 /** Kennung eines Postfachs: „buero“ oder die Kennung des Objekts „postfach“. */
 export type PostfachId = string;
 export const BUERO = 'buero';
+/** Postfach, das die App des Büros liest (Microsoft 365, Anwendungsberechtigung) – das eigene einer Person bzw. ein gemeinsames: „adr:<Adresse>“. */
+export const perApp = (adresse: string): PostfachId => `adr:${adresse.trim().toLowerCase()}`;
 const geheim = (pf: PostfachId, was: 'kennwort' | 'm365') => (pf === BUERO ? (was === 'kennwort' ? 'mail.kennwort' : 'mail.m365') : `postfach.${pf}.${was}`);
 const APP_GEHEIMNIS = 'm365.geheimnis';
 const GRAPH = 'https://graph.microsoft.com';
@@ -33,6 +35,7 @@ export interface Sender { von: string | { name: string; address: string }; sende
 async function laden(db: Db, register: Modulregister, pf: PostfachId): Promise<{ w: Werte; buero: Werte }> {
   const buero = werteAus(register.modell('mailserver')!, (await db.query('select * from o_mailserver where id = $1', [MAILSERVER_ID])).rows[0]);
   if (pf === BUERO) return { w: buero, buero };
+  if (pf.startsWith('adr:')) return { w: { art: 'm365app', absender: pf.slice(4) }, buero };
   const z = (await db.query('select * from o_postfach where id = $1 and not geloescht', [pf])).rows[0];
   if (!z) throw new Ablehnung('Dieses Postfach gibt es nicht (mehr)');
   return { w: werteAus(register.modell('postfach')!, z), buero };

@@ -226,6 +226,9 @@ export const post: Beipackzettel = {
     { name: 'eingang_stand', titel: 'Zuletzt gelesen', art: 'text', verborgen: true },
   ] }, { objekt: 'mailserver', felder: [
     { name: 'eingang_fuer', titel: 'Posteingang des Büro-Postfachs sehen', art: 'mehrfach', ziel: 'benutzer', gruppe: 'Posteingang' },
+    // wie bisher: das eigene Postfach jeder Person über die App des Büros (Adresse aus dem Benutzerkonto) – ohne Anmeldung; wer selbst eins
+    // eingerichtet hat (Mein Konto), liest weiter dieses
+    { name: 'eingang_app', titel: 'Eigenes Postfach jeder Benutzer:in über die App lesen (Microsoft 365, Adresse aus dem Benutzerkonto)', art: 'ja_nein', gruppe: 'Posteingang' },
   ] }],
   ansichten: [
     { id: 'offen', titel: 'Alles offen', abschnitt: 'Post & Vorgänge', zeichen: 'aufgabe', objekt: 'aufgabe',

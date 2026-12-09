@@ -11,17 +11,22 @@ import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import { letzterTermin, merkmale, namenVon, nurKenntnis, pruefpflicht, zuordnen, angesprochen, type RohMail } from '../module/post/eingang';
 import { SYSTEM, type Db } from './db';
 import type { Benutzer } from './anmeldung';
-import { BUERO, mailsLesen } from './postfach';
+import { BUERO, mailsLesen, perApp } from './postfach';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 
 const tag = 86400000;
 const jetztBerlin = () => new Date().toLocaleString('sv', { timeZone: 'Europe/Berlin' }).replace(' ', 'T').slice(0, 16);
 
-/** Die Postfächer, die zur Person gehören: ihr eigenes und – wenn zugeteilt – das des Büros. */
+/** Die Postfächer, die zur Person gehören (wie bisher): ihr eigenes – eingerichtet unter Mein Konto oder, wenn das Büro es so
+ *  eingestellt hat, über die App mit der Adresse aus dem Konto –, das des Büros, wenn zugeteilt, und die gemeinsamen, die ihr zugewiesen sind. */
 async function postfaecherVon(db: Db, uid: string): Promise<string[]> {
   const eigen = (await db.query('select id from o_postfach where inhaber = $1 and not geloescht', [uid])).rows.map((r) => String(r.id));
-  const b = (await db.query('select eingang_fuer from o_mailserver where id = $1', [MAILSERVER_ID])).rows[0] as { eingang_fuer?: string } | undefined;
-  return [...eigen, ...(String(b?.eingang_fuer ?? '').split(',').includes(uid) ? [BUERO] : [])];
+  const b = (await db.query('select eingang_fuer, eingang_app, absender from o_mailserver where id = $1', [MAILSERVER_ID])).rows[0] as { eingang_fuer?: string; eingang_app?: boolean; absender?: string } | undefined;
+  const email = String((await db.query('select email from o_benutzer where id = $1', [uid])).rows[0]?.email ?? '').trim().toLowerCase();
+  const buero = String(b?.eingang_fuer ?? '').split(',').includes(uid);
+  const gemeinsam = (await db.query("select adresse from o_gemeinsames_postfach where not geloescht and $1 = any(string_to_array(coalesce(fuer, ''), ','))", [uid])).rows
+    .map((r) => String(r.adresse ?? '').trim().toLowerCase()).filter((a) => a.includes('@') && !(buero && a === String(b?.absender ?? '').toLowerCase()));
+  return [...new Set([...eigen, ...(!eigen.length && b?.eingang_app && email.includes('@') ? [perApp(email)] : []), ...(buero ? [BUERO] : []), ...gemeinsam.map(perApp)])];
 }
 
 /** Die eigenen Projekte (Mitglied, aktiv) mit ihren Merkmalen – Firmen aus Beteiligten, Angeboten und Tagesberichten. */
@@ -91,9 +96,10 @@ export function eingangRouten(app: FastifyInstance, e: { db: Db; register: Modul
     if (laeuft) return; laeuft = true;
     (async () => {
       const jetzt = jetztBerlin();
-      const leute = (await e.db.query(`select b.id, b.name, b.anmeldename, b.eingang_rhythmus, b.eingang_uhrzeit, b.eingang_stand from o_benutzer b where not b.geloescht and not coalesce(b.gesperrt, false)
-        and (exists (select 1 from o_postfach p where p.inhaber = b.id and not p.geloescht) or exists (select 1 from o_mailserver s where s.id = $1 and b.id::text = any(string_to_array(coalesce(s.eingang_fuer, ''), ','))))`, [MAILSERVER_ID])).rows;
+      // wer überhaupt ein Postfach hat – dieselbe Regel wie beim Lesen (postfaecherVon)
+      const leute = (await e.db.query('select b.id, b.name, b.anmeldename, b.eingang_rhythmus, b.eingang_uhrzeit, b.eingang_stand from o_benutzer b where not b.geloescht and not coalesce(b.gesperrt, false)')).rows;
       for (const l of leute) {
+        if (!(await postfaecherVon(e.db, String(l.id))).length) continue;
         const t = letzterTermin(String(l.eingang_rhythmus || 'tag'), String(l.eingang_uhrzeit || '08:00'), jetzt);
         const stand = l.eingang_stand ? new Date(String(l.eingang_stand)).toLocaleString('sv', { timeZone: 'Europe/Berlin' }).replace(' ', 'T').slice(0, 16) : '';
         if (!t || (stand && stand >= t)) continue;

@@ -3486,6 +3486,45 @@ test('Posteingang: eigenes Postfach (Microsoft 365) lesen, zuordnen, Prüfpflich
   } finally { await weg(); }
 });
 
+test('Posteingang über die App des Büros (09.12.2026, wie bisher): eigenes Postfach aus dem Konto und zugewiesene gemeinsame, ohne Anmeldung', async () => {
+  const { abrufen } = await import('../src/server/eingang');
+  const { db, weg } = await frischeDb();
+  try {
+    const l = await leute(db);
+    await tun(db, SYSTEM, { objekt: 'mailserver', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000e0a11', werte: { m365_mandant: 'gk3.de', m365_app: 'app-1', eingang_app: true } });
+    await geheimnisSetzen(db, 'm365.geheimnis', 'g');
+    await tun(db, SYSTEM, { objekt: 'benutzer', art: 'aendern', objektId: l.bau.id, werte: { email: 'Bau@gk3.de' } });
+    await tun(db, SYSTEM, { objekt: 'gemeinsames_postfach', art: 'anlegen', objektId: randomUUID(), werte: { adresse: 'rechnungen@gk3.de', name: 'Rechnungen', fuer: l.bau.id } });
+    await tun(db, SYSTEM, { objekt: 'gemeinsames_postfach', art: 'anlegen', objektId: randomUUID(), werte: { adresse: 'privat@gk3.de', fuer: '' } });
+    const p = randomUUID();
+    await tun(db, SYSTEM, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Erweiterung Tierheim', nummer: 'A481', strasse: 'Grillostraße 24', ort: 'Essen', status: 'aktiv' } });
+    await tun(db, SYSTEM, { objekt: 'projekt_mitglied', art: 'anlegen', objektId: randomUUID(), werte: { projekt: p, benutzer: l.bau.id } });
+    const jetzt = new Date().toISOString(), gefragt: string[] = [], token: string[] = [];
+    const m = (id: string, an: string, betreff: string) => ({ id, subject: betreff, from: { emailAddress: { address: 'a@b.de', name: 'a' } }, toRecipients: [{ emailAddress: { address: an } }], ccRecipients: [],
+      receivedDateTime: jetzt, bodyPreview: 'Text', body: { content: 'Text' }, hasAttachments: false, webLink: '' });
+    const graph: typeof fetch = async (url, init) => {
+      const u = String(url);
+      if (u.includes('/token')) { token.push(String(init?.body ?? '')); return new Response(JSON.stringify({ access_token: 'AT' }), { status: 200 }); }
+      const wer = /\/v1\.0\/(users\/[^/]+|me)\/mailFolders\/inbox\/messages/.exec(u)?.[1];
+      if (!wer) return new Response('{}', { status: 404 });
+      gefragt.push(decodeURIComponent(wer));
+      return new Response(JSON.stringify({ value: wer.includes('rechnungen') ? [m('r1', 'rechnungen@gk3.de', 'A481 Rechnung Dachdecker')] : [m('e1', 'bau@gk3.de', 'A481 Termin Baubesprechung')] }), { status: 200 });
+    };
+    const r = await abrufen(db, register, { id: l.bau.id }, graph);
+    assert.deepEqual(r.fehler, []);
+    assert.deepEqual(gefragt.sort(), ['users/bau@gk3.de', 'users/rechnungen@gk3.de'], 'eigenes aus dem Konto und das zugewiesene – nicht das nicht zugewiesene, nie /me');
+    assert.ok(token.every((t) => t.includes('client_credentials')), 'als App angemeldet, keine Anmeldung einer Person');
+    assert.deepEqual((await db.query('select betreff, postfach from o_eingang where benutzer = $1 and not geloescht order by betreff', [l.bau.id])).rows.map((x) => [x.betreff, x.postfach]),
+      [['A481 Rechnung Dachdecker', 'rechnungen@gk3.de'], ['A481 Termin Baubesprechung', 'bau@gk3.de']]);
+    // wer selbst ein Postfach eingerichtet hat (Mein Konto), liest weiter dieses – nicht zusätzlich über die App
+    const pf = randomUUID();
+    await tun(db, SYSTEM, { objekt: 'postfach', art: 'anlegen', objektId: pf, werte: { inhaber: l.bau.id, absender: 'bau@gk3.de', art: 'm365' } });
+    await geheimnisSetzen(db, `postfach.${pf}.m365`, 'RT'); gefragt.length = 0;
+    await abrufen(db, register, { id: l.bau.id }, graph);
+    assert.deepEqual(gefragt.sort(), ['me', 'users/rechnungen@gk3.de']);
+  } finally { await weg(); }
+});
+
 test('Vordrucke aus dem Netz: erster Abgleich legt still an, danach neu und neue Fassung', async () => {
   const { vordruckeAbgleichen } = await import('../src/server/bauantrag');
   const { readFileSync } = await import('node:fs');

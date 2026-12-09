@@ -246,6 +246,20 @@ export const postfach: ObjektModell = {
     ...VERBINDUNG,
   ],
 };
+// Gemeinsame Postfächer (wie bisher „Postfächer zuweisen“, 09.12.2026): mail@, rechnungen@ … – wer sie im Posteingang sieht. Gelesen
+// über die App des Büros (Microsoft 365, Anwendungsberechtigung Mail.Read) – niemand muss sich dafür anmelden; nur lesen.
+export const gemeinsamesPostfach: ObjektModell = {
+  name: 'gemeinsames_postfach',
+  titel: 'Gemeinsames Postfach',
+  titelMehrzahl: 'Gemeinsame Postfächer',
+  anzeigeFeld: 'adresse',
+  rechte: { lesen: [], schreiben: [], loeschen: [] },
+  felder: [
+    { name: 'adresse', titel: 'E-Mail-Adresse', art: 'email', pflicht: true, eindeutig: true, inListe: true, breite: 240, gruppe: 'Postfach' },
+    { name: 'name', titel: 'Bezeichnung', art: 'text', inListe: true, breite: 200, gruppe: 'Postfach' },
+    { name: 'fuer', titel: 'Im Posteingang von', art: 'mehrfach', ziel: 'benutzer', inListe: true, breite: 320, gruppe: 'Postfach' },
+  ],
+};
 export const NACHRICHT_STAENDE = [{ wert: 'wartet', titel: 'wartet' }, { wert: 'verschickt', titel: 'verschickt' }, { wert: 'zurueckgehalten', titel: 'zurückgehalten' },
   { wert: 'fehler', titel: 'Fehler' }, { wert: 'verworfen', titel: 'verworfen' }];
 export const nachricht: ObjektModell = {
@@ -536,14 +550,14 @@ export const verwaltung: Beipackzettel = {
   beschreibung: 'Benutzer, Rollen und Rechte, Bürodaten, Ablage, KI, Updates, Aufbau und Prüf-KI.',
   braucht: [],
   ausdrucke: [kiVerfahren],
-  objekte: [rolle, benutzer, recht, buero, ablage, sicherungsziel, sicherungOnedrive, partnerportal, mailserver, postfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, textvorlage, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
+  objekte: [rolle, benutzer, recht, buero, ablage, sicherungsziel, sicherungOnedrive, partnerportal, mailserver, postfach, gemeinsamesPostfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, textvorlage, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
   abgesetzt: ['Für mich'],   // wie im bisherigen Bauportal: „Für mich – <Name>“ farbig abgesetzt
   // Bereiche der Verwaltung (wie bisher je Rolle „– · sehen · ändern“, Entscheidung 28.11.2026); ab Werk nur Administrator:innen
   bereiche: [
     { id: 'mitarbeiter', titel: 'Benutzer & Rechte', erklaerung: 'Benutzer:innen, Rollen und Rechte – ändern nur Administrator:innen', stufen: 2 },
     { id: 'buero', titel: 'Büro & Standort', erklaerung: 'Name, Anschrift, Logo, Bundesland, Einstellungen fürs ganze Büro', stufen: 3, objekte: ['buero', 'drucklayout', 'druckvariable'] },
     { id: 'ablage', titel: 'Ablage & Server', erklaerung: 'Verbindung zum Dateiserver, Ordner der Projektordner', stufen: 3, objekte: ['ablage'] },
-    { id: 'mail', titel: 'Mail & Versand', erklaerung: 'Mailserver, Absender, Bündeln der Erinnerungen', stufen: 3, objekte: ['mailserver'] },
+    { id: 'mail', titel: 'Mail & Versand', erklaerung: 'Mailserver, Absender, Bündeln der Erinnerungen, Postfächer zuweisen', stufen: 3, objekte: ['mailserver', 'gemeinsames_postfach'] },
     { id: 'postausgang', titel: 'Postausgang', erklaerung: 'alle Mails des Bauportals ansehen', stufen: 2 },
     { id: 'ki', titel: 'KI', erklaerung: 'KI-Anbindungen an/aus, Modell, Kostendeckel – die Schlüssel setzt, wer „Zugänge“ hat', stufen: 3, objekte: ['ki_anbindung'] },
     { id: 'pruefung', titel: 'Prüfung', erklaerung: 'Ratschläge und Zugänge der Prüf-KI', stufen: 3, objekte: ['pruefrat', 'pruefzugang'] },
@@ -566,6 +580,8 @@ export const verwaltung: Beipackzettel = {
       hilfe: 'Das Partnerportal läuft im Bauportal mit – oder auf einem eigenen Server mit eigener Adresse (z. B. partnerportal.ihr-buero.de). Dann schickt das Bauportal alle 30 Sekunden, was freigegeben ist, und holt Nachrichten, Dateien und Striche ab; der Server des Partnerportals kann das Bauportal selbst nie erreichen. Adresse eintragen, dann einmal „Verbinden“: das Bauportal erzeugt den Schlüssel für den Abgleich und übergibt ihn – das Partnerportal nimmt nur die erste Verbindung an, eine neue erst nach „Trennen“.' },
     { id: 'ablage', titel: 'Ablage & Server', abschnitt: 'Einstellungen', zeichen: 'dateien', bereich: 'ablage', einstellungen: 'ablage', hilfe: 'Verbindung zum Dateiserver (Freigabe, Benutzer, Kennwort) für Pläne & Dateien und die Projektordner.' },
     { id: 'mail', titel: 'Mail & Versand', abschnitt: 'Einstellungen', zeichen: 'senden', bereich: 'mail', einstellungen: 'mailserver', hilfe: 'Die zentrale Versandstelle: Mailserver (SMTP, Kennwort) und Absender. Notbremse und Bündeln der Erinnerungen stehen unter Meldungen.' },
+    { id: 'postfaecher', titel: 'Postfächer zuweisen', abschnitt: 'Einstellungen', zeichen: 'post', objekt: 'gemeinsames_postfach', bereich: 'mail',
+      hilfe: 'Wie bisher: Jede:r sieht im Posteingang das eigene Postfach. Hier kommen gemeinsame Postfächer dazu (mail@, rechnungen@ …) – je Postfach, in wessen Posteingang es steht. Gelesen wird über die App des Büros (Microsoft 365, Anwendungsberechtigung Mail.Read, Verwaltung → Mail & Versand) – nur lesen, niemand muss sich anmelden.' },
     { id: 'vorlagen', titel: 'Vorlagen', abschnitt: 'Büro', zeichen: 'drucken', objekt: 'drucklayout', baum: ['ausdruck'], bereich: 'buero',
       hilfe: 'Die Layouts der Ausdrucke: je Ausdruck benannte Layouts mit frei verschiebbaren Feldern (Logo, Absender, Empfänger, Datum, Betreff …) und dem Bereich, in dem der Inhalt fließt. „Layout bearbeiten“ öffnet den Ausdruck mit dem jüngsten Eintrag als Muster; dasselbe geht in jeder Druckvorschau unter „Layout“. Gewählt wird ein Layout wie eine Vorlage unter „Einstellungen der Seite“.' },
     { id: 'variablen', titel: 'Eigene Variablen', abschnitt: 'Büro', zeichen: 'liste', objekt: 'druckvariable', bereich: 'buero',
