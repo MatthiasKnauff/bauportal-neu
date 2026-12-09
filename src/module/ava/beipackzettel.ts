@@ -421,7 +421,7 @@ export const rechnung: ObjektModell = {
     { name: 'strafe', titel: 'Vertragsstrafe in €', art: 'zahl', gruppe: 'Beträge', wenn: { art: ['schluss'] } },
     // wie geprüft wird (bisher „Wie prüfen?“): nach Aufmaß (Mengen je Position, kumuliert) oder ohne – dann zählt der geprüfte Betrag
     // bzw. die Zeilen von Hand („rechnungszeile“); Stundenlohnrechnungen immer mit Zeilen (Stundenzettel)
-    { name: 'pruefweg', titel: 'Prüfen', art: 'auswahl', optionen: [{ wert: 'aufmass', titel: 'nach Aufmaß' }, { wert: 'ohne', titel: 'ohne Aufmaß (Betrag oder Positionen von Hand)' }], spalte: true, breite: 130, gruppe: 'Prüfung', wenn: { art: ['abschlag', 'schluss', 'nachtrag'] } },
+    { name: 'pruefweg', titel: 'Prüfen', art: 'auswahl', optionen: [{ wert: 'aufmass', titel: 'nach Aufmaß – Mengen eintragen' }, { wert: 'rechenweg', titel: 'nach Aufmaß – mit Rechenweg' }, { wert: 'ohne', titel: 'ohne Aufmaß (Betrag oder Positionen von Hand)' }], spalte: true, breite: 130, gruppe: 'Prüfung', wenn: { art: ['abschlag', 'schluss', 'nachtrag'] } },
     { name: 'status', titel: 'Stand', art: 'auswahl', inListe: true, breite: 120, gruppe: 'Prüfung', optionen: [{ wert: 'offen', titel: 'offen' }, { wert: 'geprueft', titel: 'geprüft' }, { wert: 'bezahlt', titel: 'bezahlt' }] },
     { name: 'geprueft_am', spalte: true, titel: 'Geprüft am', art: 'datum', gruppe: 'Prüfung' },
     // frei festgesetzter Zahlbetrag (bisher „abweichender Zahlbetrag mit Begründung“): steht in der Rechenleiter, im Prüfblatt und in der Freigabe

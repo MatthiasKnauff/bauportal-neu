@@ -117,7 +117,7 @@ ok(/2\. Abschlagsrechnung/.test(await a.locator('.re-karte h2').innerText()), 'K
 await a.locator('.re-karte').getByRole('radio', { name: /Ohne Aufmaß/ }).click(); await a.waitForTimeout(200);
 const lt = await a.locator('.re-karte .ava-leiter').innerText();
 ok(/Zahlbetrag\s*1\.130,50 €/.test(lt) && /bisherige Zahlungen netto\s*-950,00 €/.test(lt), 'Rechenleiter (ohne Aufmaß, angefordert): 2.000 − 5 % − bisherige 950 netto = 950 + USt = 1.130,50 – ' + lt.replace(/\s+/g, ' '));
-await a.locator('.re-karte').getByRole('radio', { name: /Nach Aufmaß/ }).click(); await a.waitForTimeout(200);
+await a.locator('.re-karte').getByRole('radio', { name: /Mengen eintragen/ }).click(); await a.waitForTimeout(200);
 ok(/Leistungsstand netto \(Prüfung\)\s*0,00/.test(await a.locator('.re-karte .ava-leiter').innerText()), 'nach Aufmaß: Leistungsstand aus dem (noch leeren) Aufmaß');
 // Aufträge: Sicherheiten des Auftrags
 await a.getByRole('tab', { name: 'Aufträge' }).click(); await a.waitForTimeout(300);
@@ -131,14 +131,15 @@ ok(/R-1/.test(await a.locator('.am-leiste').innerText()) && /R-2/.test(await a.l
 ok(await a.locator('.lvt-zeile[data-id]', { has: a.locator('.lvt-edit') }).filter({ hasText: '01.0020' }).count() === 1, 'Enter: eine Zeile tiefer, gleich weitertippen');
 await a.locator('.lvt-edit').fill('80'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(150); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape');
 await eintragen('01.0010', '2. AR (Stand)', 'Wand: 10*12 + 10*8'); await a.waitForTimeout(300);
-ok((await (await zelle('01.0010', '2. AR (Stand)')).innerText()).trim() === '200', '01.0010 aufgemessen 200 (Rechenweg)');
+{ const t = (await (await zelle('01.0010', '2. AR (Stand)')).innerText()).trim(); ok(t === '← 200' || t === '←200' || t === '200', '01.0010 aufgemessen 200 (Rechenweg) – ' + t); }
 // Spalte „Abgleich Firma“ ist ab Werk aus (wie bisher) – für die Prüfung einschalten
 await a.locator('.lvt-kopf').first().click({ button: 'right' }); await a.getByRole('dialog', { name: 'Spalten' }).getByLabel('Abgleich Firma').check(); await a.keyboard.press('Escape');
 const pz = async (oz) => (await baumZeile(oz).locator('.lvt-zelle[data-spalte="pruef"]').innerText()).trim();
 ok(await pz('01.0010') === '✗' && await pz('01.0020') === '○', '01.0010: 210 laut Firma, 200 geprüft → ✗; 01.0020 noch offen ○');
 let amf = await a.locator('.lvt-fuss').innerText();
 ok(/1\.500,00/.test(amf) && /2\.295,00/.test(amf), 'Leistungsstand geprüft 1.500, laut Firma 2.295 – ' + amf.replace(/\s+/g, ' '));
-await leisteM.getByRole('button', { name: 'Mengen der Firma' }).click(); await a.waitForTimeout(300);
+ok(await leisteM.getByRole('button', { name: '← alle geprüften zur Firma (1)' }).count() === 1, 'Knopf ← alle geprüften zur Firma (1): 01.0010 weicht ab');
+await leisteM.getByRole('button', { name: '→ alle Mengen der Firma (2)' }).click(); await a.waitForTimeout(300);
 ok(await pz('01.0010') === '✓' && await pz('01.0020') === '✓', 'Mengen der Firma übernommen → ✓');
 ok(/2\.295,00\s[\s\S]*2\.295,00/.test(await a.locator('.lvt-fuss').innerText()), 'Leistungsstand geprüft = laut Firma 2.295');
 await baumZeile('01.0010').dblclick(); await a.locator('.am-karte').waitFor(); await a.waitForTimeout(200);

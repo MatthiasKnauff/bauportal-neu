@@ -3295,3 +3295,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .lt-einmal { display: flex; align-items: center; gap: calc(6 * var(--px)); margin-top: calc(4 * var(--px)); } .lt-einmal input.abz-name { flex: 1; }
 
 .re-fenster-links { display: flex; gap: calc(6 * var(--px)); }
+
+/* Knopf in einer Zelle des LV-Baums (BaumSpalte.knopf), z. B. → Menge der Firma übernehmen */
+.lvt-zellknopf { border: calc(1 * var(--px)) solid var(--linie); background: var(--flaeche); border-radius: calc(4 * var(--px)); padding: 0 calc(4 * var(--px)); margin-right: calc(4 * var(--px)); font-size: .85em; line-height: 1.4; cursor: pointer; color: var(--akzent); }
+.lvt-zellknopf:hover { background: var(--akzent-hell); }

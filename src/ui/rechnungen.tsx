@@ -65,8 +65,10 @@ function Kopf(p: { r: Zeile }): JSX.Element {
 
 /** 2 – Wie wird geprüft? (Stundenlohn: immer mit Stundenzetteln.) */
 function Pruefweg(p: { r: Zeile }): JSX.Element {
-  const WEGE = [['aufmass', '📐', 'Nach Aufmaß', 'Je Position die Menge laut Firma und das eigene Aufmaß (Menge oder Rechenweg), kumuliert × EP des Auftrags.'],
-    ['ohne', '💶', 'Ohne Aufmaß', 'Pauschal, kleine Rechnungen, Abschlag nach Zahlungsplan: den geprüften Leistungsstand eintragen – oder die Positionen von Hand.']] as const;
+  // drei Wege wie bisher (Schritt 2): ohne Aufmaß · Mengen eintragen · mit Rechenweg – Mengen und Rechenwege bleiben beim Wechsel erhalten
+  const WEGE = [['ohne', '💶', 'Ohne Aufmaß', 'Pauschal, kleine Rechnungen, Abschlag nach Zahlungsplan: den geprüften Leistungsstand eintragen – oder die Positionen von Hand.'],
+    ['aufmass', '✏️', 'Mit Aufmaß – Mengen eintragen', 'Je Position die geprüfte Menge (kumuliert) eintippen, z. B. aus der Massenermittlung der Firma abgehakt. Eine Zeile je Position.'],
+    ['rechenweg', '📐', 'Mit Aufmaß – mit Rechenweg', 'Je Position Aufmaßzeilen mit Ort/Bauteil und Rechenweg (2 × 3,50 × 2,75 …), auch aus dem Raumbuch. Für Schlussrechnungen und strittige Mengen.']] as const;
   return (
     <Show when={!EINZELN.has(String(p.r.werte.art))} fallback={<p class="still-text">{p.r.werte.art === 'sicherheit' ? 'Freigabe der Sicherheit (VOB/B § 17): der einbehaltene Betrag wird gegen die Bürgschaft ausgetauscht oder nach Ablauf der Verjährung zurückgegeben – ohne Nachlass, Einbehalt und Skonto, die Umsatzsteuer kommt dazu.' : p.r.werte.art === 'einzel' ? 'Rechnung ohne LV: geprüft wird der Betrag – oder die Positionen von Hand. Jede Rechnung steht für sich, ohne Einbehalt.' : 'Stundenlohnrechnung: geprüft wird nach den Stundenzetteln (Lohn, Gerät, Material).'}</p>}>
       <div class="re-wege" role="radiogroup" aria-label="Wie wird geprüft?">
@@ -307,7 +309,7 @@ function SchrittFenster(): JSX.Element {
                 <div class="re-aufmass">
                   <div class="re-aufmass-baum"><div class="re-aufmass-knoepfe"><For each={knoepfe()}>{(k) => <button type="button" class="knopf klein" disabled={k.gesperrt} onClick={(e) => k.tun(e)}>{k.titel}</button>}</For></div><Aufmasspruefung {...mitte()} /></div>
                   {/* Schieber zwischen Tabelle und Karte (Wunsch 09.12.2026) – gemerkt; ab Werk so breit, dass die Aufmaßzeilen ganz hineinpassen */}
-                  <Show when={lvZeiger() && sicht.lv_position?.[lvZeiger()!]}><Griff titel="Breite der Aufmaßkarte" wert={kartenBreite()} min={300} max={900} werk={KARTE_AB_WERK} richtung={-1} dezent
+                  <Show when={z().werte.pruefweg === 'rechenweg' && lvZeiger() && sicht.lv_position?.[lvZeiger()!]}><Griff titel="Breite der Aufmaßkarte" wert={kartenBreite()} min={300} max={900} werk={KARTE_AB_WERK} richtung={-1} dezent
                     onWert={setKartenBreite} onFertig={(w) => merken('re.aufmass.karte', w)} />
                   <div class="re-aufmass-karte" style={{ 'flex-basis': `${kartenBreite()}px` }}><AufmassKarte position={sicht.lv_position![lvZeiger()!]!} heftzwecke={<Kreuz titel="Schließen" onZu={() => setLvZeiger(null)} />} /></div></Show>
                 </div>
