@@ -7,6 +7,7 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 const fehler = []; a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
+await a.getByRole('dialog', { name: 'Was ist neu' }).getByRole('button', { name: 'Gesehen' }).click();   // frisches Konto: „Was ist neu“ klappt auf (wie in f2.mjs)
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).waitFor();
 { const pw = a.locator('.schwebefenster, [role="dialog"]').filter({ has: a.getByRole('listbox', { name: 'Projekte' }) });
   ok(await pw.getByRole('button', { name: /Neues Projekt/ }).count() === 0 && await pw.getByRole('button', { name: 'Bearbeiten' }).count() === 0 && !/F2 bearbeiten/.test(await pw.innerText()), 'Handy: Projekte nur wählen – kein Anlegen, kein Bearbeiten'); }

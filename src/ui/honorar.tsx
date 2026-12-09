@@ -1,6 +1,7 @@
 // Honorar (wie bisher): der Auftrag rechts – oben die Stufen (Anfrage → … → Abgeschlossen) mit „Weiter ›“, unten die Berechnung:
 // Grundhonorar aus der Honorartafel, je Leistungsphase beauftragt, Anteil, Honorar, erbracht und was die Zeiterfassung dafür zeigt,
 // dazu Umbauzuschlag, Nebenkosten, netto, MwSt., brutto und die Hinweise. Gerechnet wird mit module/honorar/rechnen.ts.
+import { handy } from './unterbau/geraet';
 import { DruckBlatt } from './druck';
 import { For, Show, createMemo, createResource, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
@@ -338,9 +339,15 @@ function VersionenAmAuftrag(p: { z: Zeile; netto: () => number }) {
   );
 }
 
+const ueberschlagRechnung = (z: Zeile) => { const a = auftragAus({ ...z.werte, art: 'hoai', nk_art: 'pauschal' }); return { a, k: rechne(a) }; };
+/** Am Handy (Wunsch 09.12.2026): das Ergebnis steht oben in der Karte, direkt über den Eingaben – unten folgt wie bisher die ganze Rechnung. */
+function UeberschlagErgebnis(p: { z: Zeile }) {
+  const k = createMemo(() => ueberschlagRechnung(p.z).k);
+  return <div class="ho-ergebnis" aria-live="polite"><span>Honorar netto <strong>{euro(k().netto)}</strong></span><span class="still-text">brutto {euro(k().brutto)}</span></div>;
+}
 /** Überschlag (wie bisher): dieselbe Rechnung wie ein Auftrag nach HOAI; „In ein Projekt übernehmen“ macht daraus einen Auftrag im Stand Angebot. */
 function Ueberschlag(p: { z: Zeile }) {
-  const a = createMemo(() => auftragAus({ ...p.z.werte, art: 'hoai', nk_art: 'pauschal' })), k = createMemo(() => rechne(a()));
+  const r = createMemo(() => ueberschlagRechnung(p.z)), a = () => r().a, k = () => r().k;
   const projekte = () => lebende('projekt').filter((x) => x.werte.status !== 'archiviert').sort((x, y) => String(x.werte.nummer ?? '').localeCompare(String(y.werte.nummer ?? ''), 'de', { numeric: true }));
   const uebernehmen = (projekt: string) => {
     const id = neueKennung(), w = p.z.werte;
@@ -405,7 +412,7 @@ function PdfKennwort(p: { objekt: string }) {
 }
 
 export const HONORAR_KARTE: Record<string, Anpassung> = { honorar_einstellung: { kartenZusatz: () => <PdfKennwort objekt="honorar_einstellung" /> }, honorar_auftrag: { kartenZusatz: (z) => <Berechnung z={z} /> }, honorar_rechnung: { kartenZusatz: (r) => <RechnungKarte r={r} /> },
-  honorar_ueberschlag: { kartenZusatz: (z) => <Ueberschlag z={z} /> } };
+  honorar_ueberschlag: { kartenZusatz: (z) => <Ueberschlag z={z} />, kartenOben: (z) => (handy() ? <UeberschlagErgebnis z={z} /> : undefined) } };
 
 export const HONORAR_MITTE: Record<string, Anpassung> = {
   'honorar.ueberschlag': { neuVorgabe: () => ({ zone: '3', satz: 0, umbau: 0, nk_p: 5, datum: heuteIso(), lph: JSON.stringify(Object.fromEntries(LPH.map(([k, , p]) => [k, { an: true, p, erbracht: 0 }]))) }) },
