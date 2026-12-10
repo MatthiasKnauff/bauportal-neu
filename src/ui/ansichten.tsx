@@ -704,7 +704,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
         zusatz={(x) => <div class="reihe"><button type="button" class="knopf klein" onClick={() => ausschreibungsdatenOeffnen(x)}>Eigenschaften …</button></div>} />;
     } },
   // Besprechung & Vergabe wie im alten Bauportal (Mock „Besprechung“): Bieter:innen mit Rang und Stand des Protokolls, Vergabe, Bauvertrag danach
-  'ava.besprechungen': { mitte: (m) => <BesprechungVergabe {...m} />, ohneNeu: true },
+  'ava.besprechungen': { mitte: (m) => <BesprechungVergabe {...m} />, ohneNeu: true, ohneDetails: true },   // das Protokoll steht groß in der Mitte (Mock 10.12.2026)
   'ava.preisspiegel': { mitte: (m) => <Preisspiegel {...m} />, ohneNeu: true,
     details: (_, heftzwecke, standard) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; const a = psAngebot() ? sicht.angebot?.[psAngebot()!] : undefined;
       return q && !q.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={q} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']} />

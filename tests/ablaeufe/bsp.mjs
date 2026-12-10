@@ -16,7 +16,7 @@ await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: 'Kunz' }).first().click(
 await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: 'Kunz' }).first().click(); await a.waitForTimeout(300);
 ok(await a.locator('.platz-rechts .karte').getByLabel('Bieter:in').count() > 0, 'Bietername zweimal angeklickt: Angebot bleibt rechts, Bieter:in änderbar');
 await a.locator('.karte').getByRole('button', { name: 'Angebotsbesprechung anlegen' }).click();
-const k = a.locator('.platz-rechts .karte');
+const k = a.locator('.bv-rechts .karte');   // Mock „Protokoll“ (10.12.2026): das Protokoll steht groß neben den Bieter:innen
 await k.getByLabel('Vertragsstrafe').waitFor();
 ok(/Kunz/.test(await k.getByLabel('Bieter:in / AN').inputValue()), 'Protokoll angelegt, Bieter:in aus den Adressen');
 { const t = await a.locator('.bv').innerText(); ok(/AN: Maler Kunz/.test(t) && /Rang 1/.test(t) && /◐ Entwurf/.test(t) && /An Maler Kunz/.test(t), 'Besprechung & Vergabe: Bieter:innen mit Rang und Stand, Vergabe darunter – ' + t.replace(/\s+/g, ' ').slice(0, 200)); }

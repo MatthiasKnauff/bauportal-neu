@@ -38,6 +38,8 @@ export function Kartenrahmen(p: {
   ohneRahmen?: boolean;               // steht schon in einer Fläche – ohne eigenen Rand und Schatten
   ohneInhaltRand?: boolean;           // Inhalt bis an den Rand (z. B. großes Foto, PDF)
   klasse?: string;
+  /** Stellschraube „breit“: die Karte füllt ihren Platz statt der Breite der rechten Seite (z. B. das Protokoll in der Mitte) */
+  breit?: boolean;
   ref?: (el: HTMLElement) => void;
   onKeyDown?: (e: KeyboardEvent) => void;
   children?: JSX.Element;
@@ -47,7 +49,7 @@ export function Kartenrahmen(p: {
   const eigen = () => !!reiter()[wahl()]?.ohneTitel;
   const kopf = () => !p.ohneKopf && p.titel !== undefined && !eigen();
   return (
-    <aside class={`karte ${p.klasse ?? ''}`} classList={{ 'ohne-rahmen': !!p.ohneRahmen }} aria-label={p.label} ref={p.ref} tabindex={p.onKeyDown ? -1 : undefined} onKeyDown={p.onKeyDown}>
+    <aside class={`karte ${p.klasse ?? ''}`} classList={{ 'ohne-rahmen': !!p.ohneRahmen, 'karte-breit': !!p.breit }} aria-label={p.label} ref={p.ref} tabindex={p.onKeyDown ? -1 : undefined} onKeyDown={p.onKeyDown}>
       <Show when={kopf()}>
         <div class="karte-kopf">
           <Show when={p.onZu}><button class="knopf still nur-schmal" onClick={p.onZu}>‹ Liste</button></Show>

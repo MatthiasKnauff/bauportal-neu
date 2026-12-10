@@ -11,11 +11,13 @@ import { gewaehltesLv } from './avakopf';
 import { angeboteVon, name, positionenVon, preiseVon } from './avadaten';
 import { wertung, zahl } from '../module/ava/rechnung';
 import { VergabeFenster, vergabeAufheben } from './preisspiegel';
+import { Detailkarte } from './baukasten/detailkarte';
+import { karteVon } from './ansichten';
 import { Abschliessen, ProtokollFunde, bauvertragOeffnen, besprechungAnlegen, besprechungEinlesen, besprechungImOrdnerSuchen, besprechungLoeschen, besprechungUnterschreiben, besprechungWiederOeffnen } from './besprechung';
 import { druckOeffnen } from './druck';
 import { mitProjektordner } from './projekt';
-import { lebende } from './unterbau/abgleich';
-import { darf } from './unterbau/api';
+import { lebende, sicht } from './unterbau/abgleich';
+import { darf, modell } from './unterbau/api';
 import { geld as eur } from '../kern/werttext';
 import { datumText } from '../kern/datum';
 
@@ -34,18 +36,18 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
   // in der Reihenfolge des Rangs (ungewertete und ausgeschlossene hinten) – so blättert auch die Karte
   const zeilen = createMemo(() => ang().map((a) => ({ a, w: w().find((x) => x.angebot === a.id), p: protokoll(a) }))
     .sort((x, y) => (x.w?.rang ?? 999) - (y.w?.rang ?? 999) || name(x.a.werte.bieter).localeCompare(name(y.a.werte.bieter), 'de')));
-  createEffect(() => m.setReihe(zeilen().flatMap((z) => (z.p ? [z.p.id] : []))));
   const beauftragt = () => ang().find((a) => a.werte.beauftragt === true);
   const stand = (p: Zeile | undefined) => (!p ? STAND.kein : p.werte.stand === 'abgeschlossen' ? STAND.fertig : STAND.entwurf);
   const [vergabe, setVergabe] = createSignal<Zeile | null>(null);
   const [abschluss, setAbschluss] = createSignal(false);
   // gewählt ist eine Bieter:in (wie bisher) – mit Protokoll steht es rechts; ohne Wahl die beauftragte, sonst Rang 1
   const [bieter, setBieter] = createSignal<string | null>(null);
-  const gewaehlt = createMemo(() => { const p = m.gewaehlt(), l = zeilen();
-    return l.find((z) => !!p && z.p?.id === p) ?? l.find((z) => z.a.id === bieter()) ?? l.find((z) => z.a.werte.beauftragt === true) ?? l[0]; });
+  const gewaehlt = createMemo(() => { const l = zeilen();
+    return l.find((z) => z.a.id === bieter()) ?? l.find((z) => z.a.werte.beauftragt === true) ?? l[0]; });
   createEffect(on(() => lv()?.id, () => setBieter(null), { defer: true }));
-  const waehlen = (a: Zeile) => { setBieter(a.id); m.onWahl(protokoll(a)?.id ?? null); };
-  const anlegen = (a: Zeile) => { const id = besprechungAnlegen(a); if (id) { setBieter(a.id); m.onWahl(id); m.detailsZeigen?.(); } return id; };
+  // Mock „Protokoll“ (10.12.2026): links die Bieter:innen, daneben groß das Protokoll – nicht im schmalen Detailbereich
+  const waehlen = (a: Zeile) => setBieter(a.id);
+  const anlegen = (a: Zeile) => { const id = besprechungAnlegen(a); if (id) setBieter(a.id); return id; };
   // Blanko, Einlesen, Suchen brauchen das Protokoll – fehlt es, wird es vorausgefüllt angelegt (wie bisher)
   const mitProtokoll = (a: Zeile, tun: (p: Zeile) => void) => { const id = besprechungAnlegen(a); const p = id ? lebende('besprechung').find((x) => x.id === id) : undefined; if (p) tun(p); };
   let datei!: HTMLInputElement;
@@ -57,7 +59,7 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
       ...(schreiben ? [!p ? { titel: 'Anlegen', zeichen: 'neu', gruppe: 'Protokoll', haupt: true, hilfe: `Protokoll für ${name(z.a.werte.bieter)} vorausgefüllt anlegen`, tun: () => void anlegen(z.a) }
         : fest ? { titel: 'Wieder öffnen', zeichen: 'bearbeiten', gruppe: 'Protokoll', tun: () => besprechungWiederOeffnen(p) }
           : { titel: 'Abschließen …', zeichen: 'erledigt', gruppe: 'Protokoll', haupt: true, hilfe: 'Was im Gespräch geklärt wurde, geht in Adressen und LV', tun: () => setAbschluss(true) },
-        { titel: 'Löschen', zeichen: 'loeschen', gruppe: 'Protokoll', rot: true, gesperrt: !p, tun: () => { if (p) { besprechungLoeschen(p); m.onWahl(null); } } }] : []),
+        { titel: 'Löschen', zeichen: 'loeschen', gruppe: 'Protokoll', rot: true, gesperrt: !p, tun: () => { if (p) besprechungLoeschen(p); } }] : []),
       { titel: 'Blanko drucken', zeichen: 'drucken', gruppe: 'Papier', hilfe: 'Blanko für die Baustelle – Kopf, Bieter:in, Angebot und Klärungspunkte stehen drin', gesperrt: !p && !schreiben,
         tun: () => mitProtokoll(z.a, (x) => druckOeffnen('ava.besprechung_blanko', x.id)) },
       ...(schreiben && darf('dokument', 'schreiben') ? [{ titel: 'Einlesen …', zeichen: 'datei_hoch', gruppe: 'Papier', hilfe: 'Ausgefülltes Blatt als Scan oder Foto einlesen', tun: einlesen },
@@ -75,6 +77,7 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
   return (
     <Show when={lv()} fallback={<p class="still-text bv-leer">Links ein LV wählen.</p>}>{(l) => (
       <div class="bv">
+        <div class="bv-links">
         <div class="bv-kopf"><b>{[l().werte.nummer, l().werte.name].filter(Boolean).join(' ')}</b>
           <Show when={beauftragt()}>{(a) => <span class="pille lvt-firma bv-an" title="Auftragnehmer:in">AN: {name(a().werte.bieter)}</span>}</Show></div>
         <Show when={zeilen().length} fallback={<p class="still-text">Noch keine Angebote – erst unter „Angebote“ eintragen.</p>}>
@@ -90,22 +93,7 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
             )}</For>
           </ul>
         </Show>
-        <Show when={gewaehlt()}>{(z) => <>
-          <Show when={!z().p && darf('besprechung', 'schreiben')}>
-            <div class="bv-wege">
-              <div><b>Am Bildschirm</b><span>Vorausgefüllt aus Projekt, Angebot und Preisspiegel – im Gespräch ergänzen, „Abschließen“ übernimmt Nachlass und Skonto.</span>
-                <button type="button" class="knopf haupt" onClick={() => void anlegen(z().a)}>Protokoll anlegen</button></div>
-              <div><b>Auf Papier</b><span>Blanko für die Baustelle: Kopf, Bieter:in, Angebot und Klärungspunkte stehen drin, die Gesprächsfelder sind Linien.</span>
-                <button type="button" class="knopf" onClick={() => mitProtokoll(z().a, (x) => druckOeffnen('ava.besprechung_blanko', x.id))}>Blanko drucken</button></div>
-              <div><b>Zurück in die Plattform</b><span>Ausgefülltes Blatt als Scan oder Foto einlesen – oder im Projektordner suchen lassen.</span>
-                <span class="reihe"><Show when={darf('dokument', 'schreiben')}><button type="button" class="knopf" onClick={einlesen}>Einlesen …</button></Show>
-                  <Show when={mitProjektordner(String(l().werte.projekt ?? ''))}><button type="button" class="knopf" onClick={() => mitProtokoll(z().a, (x) => void besprechungImOrdnerSuchen(x))}>Suchen</button></Show></span></div>
-            </div>
-          </Show>
-          <Show when={z().p}>{(p) => <ProtokollFunde z={p()} />}</Show>
-          <input ref={datei} type="file" accept=".pdf,image/*" hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; mitProtokoll(z().a, (x) => besprechungEinlesen(x, f)); }} />
-          <Show when={abschluss() && z().p}>{(p) => <Abschliessen z={p()} onZu={() => setAbschluss(false)} />}</Show>
-        </>}</Show>
+        <p class="still-text klein-text">Klick wählt die Bieter:in – daneben steht ihr Protokoll.</p>
         <div class="bv-vergabe">
           <h3>Vergabe</h3>
           <Show when={beauftragt()} fallback={<>
@@ -122,6 +110,26 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
               </span>
             </div>
           )}</Show>
+        </div>
+        </div>
+        <div class="bv-rechts">
+        <Show when={gewaehlt()}>{(z) => <>
+          <Show when={z().p}>{(p) => <Detailkarte modell={modell('besprechung')} zeile={sicht.besprechung?.[p().id] ?? p()} {...karteVon('besprechung')} breit kopfTitel={() => `Angebotsbesprechung · ${name(z().a.werte.bieter)}`} verborgen={['projekt', 'lv', 'angebot']} />}</Show>
+          <Show when={!z().p && darf('besprechung', 'schreiben')}>
+            <div class="bv-wege">
+              <div><b>Am Bildschirm</b><span>Vorausgefüllt aus Projekt, Angebot und Preisspiegel – im Gespräch ergänzen, „Abschließen“ übernimmt Nachlass und Skonto.</span>
+                <button type="button" class="knopf haupt" onClick={() => void anlegen(z().a)}>Protokoll anlegen</button></div>
+              <div><b>Auf Papier</b><span>Blanko für die Baustelle: Kopf, Bieter:in, Angebot und Klärungspunkte stehen drin, die Gesprächsfelder sind Linien.</span>
+                <button type="button" class="knopf" onClick={() => mitProtokoll(z().a, (x) => druckOeffnen('ava.besprechung_blanko', x.id))}>Blanko drucken</button></div>
+              <div><b>Zurück in die Plattform</b><span>Ausgefülltes Blatt als Scan oder Foto einlesen – oder im Projektordner suchen lassen.</span>
+                <span class="reihe"><Show when={darf('dokument', 'schreiben')}><button type="button" class="knopf" onClick={einlesen}>Einlesen …</button></Show>
+                  <Show when={mitProjektordner(String(l().werte.projekt ?? ''))}><button type="button" class="knopf" onClick={() => mitProtokoll(z().a, (x) => void besprechungImOrdnerSuchen(x))}>Suchen</button></Show></span></div>
+            </div>
+          </Show>
+          <Show when={z().p}>{(p) => <ProtokollFunde z={p()} />}</Show>
+          <input ref={datei} type="file" accept=".pdf,image/*" hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; mitProtokoll(z().a, (x) => besprechungEinlesen(x, f)); }} />
+          <Show when={abschluss() && z().p}>{(p) => <Abschliessen z={p()} onZu={() => setAbschluss(false)} />}</Show>
+        </>}</Show>
         </div>
         <Show when={vergabe()}>{(a) => <VergabeFenster lv={l()} angebot={a()} summe={w().find((x) => x.angebot === a().id)?.nachLass ?? 0} onZu={() => setVergabe(null)} />}</Show>
       </div>
