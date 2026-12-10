@@ -8,7 +8,7 @@ import { neuerBericht } from '../module/bautagebuch/beipackzettel';
 import { kopieWerte, type ObjektModell, type Werte } from '../kern/modell';
 import { FOLGESATZ, FOLGESCHRITTE, KUENDIGUNG, RUEGEN, VORGANGSARTEN } from '../module/post/beipackzettel';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
-import { darf, ich, modell, neueKennung } from './unterbau/api';
+import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { Tabelle, type Sortierung, type TabellenSteuer } from './baukasten/tabelle';
 import { inEigenemFenster } from './baukasten/detailkarte';
 import { herunterladen } from './baukasten/herunterladen';
@@ -17,7 +17,7 @@ import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { NachrichtAnhaenge, mailSchreiben } from './versand';
 import { karteOeffnen } from './unterbau/kartendialog';
-import { hinweis } from './unterbau/meldungen';
+import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { springeZu } from './sprung';
 import { abnahmeNeu } from './abnahme';
 import { bezugAuf, erkennen, mitBezug, ruegeText, ruegeVorschlaege } from '../module/post/ruegesuche';
@@ -30,6 +30,10 @@ const datumDe = (iso: unknown) => { const t = String(iso ?? ''); return /^\d{4}-
 /** Der Satz der Art im Schreiben an die Firma – mit Anrede, Projekt und Frist eingesetzt (der Ausdruck setzt in einem Wert nichts mehr ein);
  *  leer bei Notizen. */
 /** Eine Mail des Posteingangs öffnen: im Mailprogramm (Outlook im Browser), sonst ihre Karte. Auch das Mail-Widget der Startseite. */
+/** Postfach jetzt lesen (sonst nach dem Rhythmus unter Mein Konto) – in „Alles offen“ und im Mail-Widget der Startseite. */
+export const postfachLesen = () => void ruf<{ neu: number; aufgaben: number; fehler: string[] }>('/api/eingang/abrufen', {})
+  .then((r) => hinweis(r.fehler.length && !r.neu ? r.fehler[0]! : `${r.neu ? `${r.neu} neue ${r.neu === 1 ? 'Mail' : 'Mails'} zu deinen Projekten` : 'Keine neuen Mails zu deinen Projekten'}${r.aufgaben ? ` · ${r.aufgaben} ${r.aufgaben === 1 ? 'Aufgabe' : 'Aufgaben'} mit Prüfpflicht` : ''}`),
+    fehlerMelden);
 export const mailOeffnen = (m: Zeile) => { const l = String(m.werte.link ?? ''); if (/^https:\/\//.test(l)) window.open(l, '_blank', 'noopener'); else karteOeffnen({ objekt: 'eingang', id: m.id, titel: `Mail · ${String(m.werte.betreff ?? '')}`.slice(0, 120) }); };
 
 export function satzDerArt(w: Werte): string {

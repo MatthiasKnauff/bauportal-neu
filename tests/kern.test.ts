@@ -4294,12 +4294,13 @@ test('Umzug aus der alten Datenbank: Projektdaten und Beteiligte', async () => {
   await import('../src/server/altprojektdaten');
   const { db, weg } = await frischeDb();
   try {
-    const { admin } = await leute(db);
+    const { admin, bau } = await leute(db);
     const pid = randomUUID(), bh = randomUUID(), statik = randomUUID();
     await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: pid, werte: { name: 'Haus A', kennung: 'alt:projekt:7', ort: 'Essen' } });
     await tun(db, admin, { objekt: 'kontakt', art: 'anlegen', objektId: bh, werte: { name: 'Familie Muster', kennung: 'alt:kontakt:1' } });
     await tun(db, admin, { objekt: 'kontakt', art: 'anlegen', objektId: statik, werte: { name: 'Statik Nord' } });
-    const alt: Record<string, unknown[]> = { tabellen: [{ t: 'bp_store' }],
+    const alt: Record<string, unknown[]> = { tabellen: [{ t: 'bp_store' }, { t: 'projects' }, { t: 'users' }],
+      users: [{ id: 5, name: 'bau' }], projects: [{ id: 7, leaders: '[5, 99]' }],
       bp_store: [{ key: 'projektdaten:7', data: JSON.stringify({ bauherr: 'Familie Muster', bauherr_kid: 1, budget: '450.000', gemarkung: 'Rüttenscheid', flur: '3', gebiet: 'Wohngebiet (WA)',
         baubeginn: '2027-03-01', tragwerk: 'Statik Nord', sigeko: 'Unbekannt GmbH', ort: 'falsch' }) }, { key: 'projektdaten:99', data: '{}' }] };
     const lesen = async (sql: string) => { const t = /from (\w+)/.exec(sql)![1]!; return (t === 'information_schema' ? alt.tabellen : alt[t] ?? []) as never; };
@@ -4310,6 +4311,8 @@ test('Umzug aus der alten Datenbank: Projektdaten und Beteiligte', async () => {
     assert.deepEqual([p.name, p.ort, p.bauherrschaft, p.kostenrahmen, p.gemarkung, p.baubeginn], ['Haus A', 'Essen', bh, 450000, 'Rüttenscheid', '2027-03-01']);
     assert.deepEqual(s.projekt_kontakt!.filter((x) => x.werte.projekt === pid && x.werte.aufgabe === 'Tragwerksplanung').map((x) => x.werte.kontakt), [statik]);
     assert.match(plan.hinweise.join(' '), /1 Projekte gibt es hier/);
+    assert.deepEqual(s.projekt_mitglied!.filter((x) => x.werte.projekt === pid).map((x) => x.werte.benutzer), [bau.id], 'Projektleitung → Mitglied (unbekannte bleiben weg)');
+    assert.match(plan.hinweise.join(' '), /1 Projektleitungen gehören zu Benutzer:innen/);
     assert.equal((await alsBenutzer(db, admin, (c) => altBereichVon('projektdaten')!.planen(lesen, c, register, db))).liste.length, 0, 'noch einmal: nichts doppelt');
   } finally { await weg(); }
 });

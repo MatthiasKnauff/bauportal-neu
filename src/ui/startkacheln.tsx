@@ -10,7 +10,7 @@ import { festerStand, kostenVersionen } from './baukosten';
 import { STATUS, auftragAus, rechne, zahl, type Zeitsumme } from '../module/honorar/rechnen';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { datumKurz as kurz, datumText, heuteIso } from '../kern/datum';
-import { mailOeffnen } from './post';
+import { mailOeffnen, postfachLesen } from './post';
 import { karteOeffnen } from './unterbau/kartendialog';
 
 const projektName = (id: string) => { const w = sicht.projekt?.[id]?.werte; return projektTitel(w, ' · '); };
@@ -130,7 +130,7 @@ export function MailWidget(p: { onApp: (modul: string, ansicht?: string) => void
   const zeit = (t: unknown) => { const s = String(t ?? ''); return s.slice(0, 10) === heuteIso() ? s.slice(11, 16) : kurz(s.slice(0, 10)); };
   return (
     <div class="sw-inhalt mw-liste">
-      <Show when={mails().length} fallback={<span class="still-text">Keine offenen Mails.</span>}>
+      <Show when={mails().length} fallback={<span class="still-text">Keine offenen Mails zu deinen Projekten. Gelesen wird nach Mein Konto → Postfach lesen; es kommen Mails zu Projekten, in denen du Mitglied bist, und solche, die dich persönlich ansprechen.</span>}>
         <For each={mails().slice(0, 8)}>{(m) => (
           <div class="mw-zeile">
             <button type="button" class="mw-mail" title={String(m.werte.vorschau ?? '').slice(0, 300) || 'Mail öffnen'} onPointerDown={(e) => e.stopPropagation()} onClick={() => mailOeffnen(m)}>
@@ -144,6 +144,7 @@ export function MailWidget(p: { onApp: (modul: string, ansicht?: string) => void
         )}</For>
         <Show when={mails().length > 8}><button type="button" class="knopf klein still" onPointerDown={(e) => e.stopPropagation()} onClick={() => p.onApp('post', 'offen')}>alle {mails().length} in „Alles offen“</button></Show>
       </Show>
+      <Show when={darf('eingang', 'schreiben')}><button type="button" class="knopf klein still mw-lesen" title="Postfach jetzt lesen (sonst nach dem Rhythmus unter Mein Konto)" onPointerDown={(e) => e.stopPropagation()} onClick={postfachLesen}>Postfach lesen</button></Show>
     </div>
   );
 }

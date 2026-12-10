@@ -104,6 +104,7 @@ export const projektMitglied: ObjektModell = {
     { name: 'benutzer', titel: 'Benutzer', art: 'verweis', ziel: 'benutzer', pflicht: true },
     // über ein Projektteam beteiligt (05.12.2026): der Server legt diese Einträge an und nimmt sie weg (server/teams.ts) – leer: einzeln Mitglied
     { name: 'team', titel: 'über Team', art: 'verweis', ziel: 'projektteam' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },   // Projektleitung aus dem bisherigen Bauportal
   ],
 };
 

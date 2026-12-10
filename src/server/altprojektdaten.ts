@@ -8,6 +8,7 @@ import { jsonAus, textVon, tagAus } from '../kern/werttext';
 import { abgleicher, type Eintrag } from './uebernahme';
 import { altBereich, altTabellen } from './altdb';
 import { nachschlagen } from './altava';
+import { benutzerVon } from './altbuero';
 
 type Alt = Record<string, unknown>;
 const HERKUNFT = 'uebernahme';
@@ -29,7 +30,7 @@ function passend(f: Feld, v: unknown): unknown {
   }
 }
 
-altBereich({ id: 'projektdaten', titel: 'Projektdaten (Bauherrschaft, Grundstück, Genehmigung, Termine) und Projektbeteiligte', tabellen: ['bp_store'], planen: async (lesen, c, register) => {
+altBereich({ id: 'projektdaten', titel: 'Projektdaten (Bauherrschaft, Grundstück, Genehmigung, Termine), Projektbeteiligte und Projektleitung', tabellen: ['bp_store', 'projects'], planen: async (lesen, c, register) => {
   const da = await altTabellen(lesen), n = await nachschlagen(c);
   const a = abgleicher(c, register, {}, HERKUNFT, [HERKUNFT]);
   const m = register.modell('projekt')!, felder = new Map(m.felder.map((f) => [f.name, f]));
@@ -55,12 +56,28 @@ altBereich({ id: 'projektdaten', titel: 'Projektdaten (Bauherrschaft, Grundstüc
       beteiligte.push({ kennung: `altdb:beteiligt:${pid}:${rolle}`, werte: { projekt, kontakt, aufgabe: titel } });
     }
   }
+  // Projektleitung (wie bisher projects.leaders): wer sie hatte, ist hier Mitglied des Projekts – daran hängen u. a. der Posteingang
+  // (Mails werden den eigenen Projekten zugeordnet), die Benachrichtigungen und was man ohne Büroleitung sieht
+  const benutzer = await benutzerVon(lesen, c, da), mitglieder: (Eintrag & { paar: string })[] = [];
+  const alt = da.has('projects') ? await lesen<{ id: number; leaders: string | null }>('select id, leaders from projects') : [];
+  let ohneBenutzer = 0;
+  for (const p of alt) {
+    const projekt = n.projekt(String(p.id)); if (!projekt) continue;
+    for (const nr of jsonAus<unknown[]>(p.leaders, [])) {
+      const b = benutzer(nr); if (!b) { ohneBenutzer++; continue; }
+      mitglieder.push({ kennung: `altdb:mitglied:${p.id}:${b}`, werte: { projekt, benutzer: b }, paar: `${projekt}:${b}` });
+    }
+  }
   // nur die Projekte mit Projektdaten anfassen – die übrigen bleiben, wie das Bautagebuch sie gebracht hat
   const mit = new Set(projekte.map((p) => p.kennung));
   await a.abgleichen('projekt', projekte, (k) => mit.has(k));
   await a.abgleichen('projekt_kontakt', beteiligte, (k) => k.startsWith('altdb:beteiligt:'));
+  // wer hier schon Mitglied ist (von Hand oder über ein Team), bekommt keinen zweiten Eintrag
+  const schon = new Set((await c.query("select projekt || ':' || benutzer as k from o_projekt_mitglied where not geloescht and coalesce(kennung, '') not like 'altdb:mitglied:%'")).rows.map((r) => String(r.k)));
+  await a.abgleichen('projekt_mitglied', mitglieder.filter((x) => !schon.has(x.paar)).map(({ paar: _, ...x }) => x), (k) => k.startsWith('altdb:mitglied:'));
   const hinweise: string[] = [];
   if (ohneProjekt) hinweise.push(`${ohneProjekt} Projekte gibt es hier (noch) nicht – erst „Bautagebuch abholen“ (bringt Adressen und Projekte), dann noch einmal.`);
+  if (ohneBenutzer) hinweise.push(`${ohneBenutzer} Projektleitungen gehören zu Benutzer:innen, die es hier (noch) nicht gibt – erst „Büro“ bzw. die Benutzer:innen anlegen, dann noch einmal.`);
   if (ohneKontakt) hinweise.push(`${ohneKontakt} Beteiligte bzw. Bauherrschaften stehen nicht in den Adressen – sie fehlen am Projekt.`);
   return { je: a.je, liste: a.liste, hinweise };
 } });
