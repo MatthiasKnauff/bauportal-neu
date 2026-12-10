@@ -13,7 +13,7 @@ await a.locator('.st-raster').waitFor();
 const S = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const pr = S.projekt.find((p) => /Musterprojekt/.test(p.werte.name));
 let posts = 0; a.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/befehle')) posts++; });
-const laut = [];
+const laut = [], breit = [];
 for (const [app, ansicht] of ansichten) {
   await a.goto(`${B}/?app=${app}&ansicht=${ansicht}&projekt=${pr.id}`).catch(() => {});
   await a.waitForTimeout(1500);
@@ -22,7 +22,13 @@ for (const [app, ansicht] of ansichten) {
     await new Promise((f) => setTimeout(f, 1500)); mo.disconnect(); return n; }).catch(() => -1);
   const p = posts - vor;
   if (p > 0 || n > 40) laut.push(`${app}.${ansicht}: ${p} Befehle, ${n} Änderungen`);
+  // Bedienregel: kein waagerechter Rollbalken in der Standardbreite (Ausnahme: Tabellen mit einer Spalte je Bieter:in, z. B. Preisspiegel)
+  const ueber = await a.evaluate(() => [...document.querySelectorAll('.platz-mitte, .platz-mitte *')].filter((el) => { const c = getComputedStyle(el);
+    return (c.overflowX === 'auto' || c.overflowX === 'scroll' || el.classList.contains('platz-mitte')) && el.scrollWidth - el.clientWidth > 2 && el.clientWidth > 200 && !el.closest('.ps-rollen, .preisspiegel-flaeche .ps-rollen'); })
+    .map((el) => `${el.className.toString().split(' ')[0] || el.nodeName} +${el.scrollWidth - el.clientWidth}`)).catch(() => []);
+  if (ueber.length && !/preisspiegel/.test(ansicht)) breit.push(`${app}.${ansicht}: ${ueber.slice(0, 2).join(', ')}`);
 }
 ok(!laut.length, `${ansichten.length} Ansichten: ohne Zutun keine Befehle, die Seite steht still${laut.length ? ' – ' + laut.join(' · ') : ''}`);
+ok(!breit.length, `kein waagerechter Rollbalken in der Standardbreite${breit.length ? ' – ' + breit.join(' · ') : ''}`);
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.slice(0, 5).join(' | '));
 await br.close();

@@ -2887,6 +2887,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .zs { display: flex; flex-direction: column; gap: calc(4 * var(--px)); user-select: none; }
 .zs-stunden { position: relative; height: calc(14 * var(--px)); margin-left: calc(78 * var(--px)); }
 .zs-stunden span { position: absolute; transform: translateX(-50%); font-size: .72em; color: var(--text-still); }
+.zs-stunden span:first-child { transform: none; } .zs-stunden span:last-child { transform: translateX(-100%); }   /* die Zahl am Rand steht innen – sonst ragte sie über die Seite (waagerechter Rollbalken) */
 .zs-zeile { display: grid; grid-template-columns: calc(70 * var(--px)) minmax(0, 1fr); gap: calc(8 * var(--px)); align-items: center; }
 .zs.klein .zs-zeile { grid-template-columns: minmax(0, 1fr); }
 .zs-zeile > small { font-size: .7em; color: var(--text-still); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
