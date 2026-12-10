@@ -194,7 +194,10 @@ export function planStaende(plaene: Plan[]): PlanStandZeile[] {
   return plaene.flatMap((p) => { const s = p.staende.find((x) => x.pdf); return s ? [{ pfad: s.pdf!.pfad, name: [p.nr || p.key, p.titel].filter(Boolean).join(' ').trim() || name(s.pdf!.pfad),
     index: s.index, datum: s.pdf!.geaendert.slice(0, 10), gewerk: p.gewerk }] : []; }).sort((a, b) => a.pfad.localeCompare(b.pfad));
 }
-export const planStandText = (l: PlanStandZeile[]) => l.map((x) => [x.pfad, x.name, x.index, x.datum, x.gewerk].map((t) => t.replace(/[\t\n]/g, ' ')).join('\t')).join('\n');
+/** Der Stand als Text, wie ihn das Feld (Langtext) speichert – ohne Leerraum am Ende (kern/modell.ts kürzt ihn beim Speichern). Sonst
+ *  stimmte der gespeicherte Stand nie mit dem gerechneten überein, und die Planliste schrieb ihn endlos neu (Fehler 10.12.2026: Klicks
+ *  in „Pläne“ gingen verloren, weil die Liste ständig neu gezeichnet wurde). */
+export const planStandText = (l: PlanStandZeile[]) => l.map((x) => [x.pfad, x.name, x.index, x.datum, x.gewerk].map((t) => t.replace(/[\t\n]/g, ' ')).join('\t')).join('\n').trimEnd();
 export const planStandLesen = (t: unknown): PlanStandZeile[] => String(t ?? '').split('\n').filter(Boolean).map((z) => { const [pfad = '', nm = '', index = '', datum = '', gewerk = ''] = z.split('\t'); return { pfad, name: nm, index, datum, gewerk }; });
 
 /** Ordner, die die Planliste ab Werk nicht liest (wie bisher): Fotos, Bautagebuch, Papierkorb. */
