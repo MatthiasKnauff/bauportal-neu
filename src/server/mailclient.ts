@@ -9,7 +9,7 @@ import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import type { Benutzer } from './anmeldung';
 import { alsBenutzer, type Db } from './db';
 import { postfaecherVon } from './eingang';
-import { BUERO, adresseVon, gesendeteLesen, mailAnhang, mailInhalt, perApp, type PostfachId } from './postfach';
+import { BUERO, adresseVon, gesendeteLesen, mailAnhang, mailInhalt, mailsLesen, perApp, type PostfachId } from './postfach';
 import { Ablehnung, befehlAusfuehren } from './protokoll';
 
 const VERZOEGERUNG_MIN = 2;
@@ -43,8 +43,20 @@ export function mailclientRouten(app: FastifyInstance, e: { db: Db; register: Mo
 
   app.get('/api/mail/postfaecher', { preHandler: e.nurAngemeldet }, async (req) => ({ postfaecher: await postfaecher(req.benutzer!) }));
 
+  /** Der ganze Posteingang eines Postfachs (Wunsch 10.12.2026 – bisher standen dort nur die Mails, die das Bauportal einem Projekt
+   *  zugeordnet hatte): die Mails der letzten 30 Tage direkt aus dem Postfach, welche schon einen Eintrag im Posteingang des Bauportals haben, sieht die Oberfläche an der Kennung (mail_id). */
+  app.get('/api/mail/posteingang', { preHandler: e.nurAngemeldet }, async (req) => {
+    const p = await meins(req.benutzer!, (req.query as { pf?: string }).pf);
+    const roh = await mailsLesen(db, register, p.id, new Date(Date.now() - 30 * 86400000));
+    return { mails: roh.map((m) => ({ id: m.id, quelle: m.quelle ?? null, von: m.von, vonName: m.vonName, betreff: m.betreff, zeit: m.zeit, vorschau: m.vorschau.slice(0, 400),
+      anhaenge: m.anhaenge.join(', ').slice(0, 400), link: m.link.slice(0, 1000), postfach: m.postfach })) };
+  });
+
+  // eine Mail lesen: aus dem Posteingang des Bauportals (id) oder direkt aus einem Ordner des Postfachs (pf + mid: Gesendet, Posteingang ohne Eintrag)
   app.get('/api/mail/inhalt', { preHandler: e.nurAngemeldet }, async (req) => {
-    const wer = req.benutzer!, { m, p } = await eingang(wer, (req.query as { id?: string }).id);
+    const q = req.query as { id?: string; pf?: string; mid?: string };
+    if (q.pf) { const p = await meins(req.benutzer!, q.pf); return { ...(await mailInhalt(db, register, p.id, String(q.mid ?? ''), false)), nurVorschau: false }; }
+    const wer = req.benutzer!, { m, p } = await eingang(wer, q.id);
     if (!m.gelesen) {
       await befehlAusfuehren(db, register, wer, { id: randomUUID(), herkunft: 'mailclient', objekt: 'eingang', art: 'aendern', objektId: m.id, werte: { gelesen: true } });
       e.nachBefehlen();
@@ -60,10 +72,6 @@ export function mailclientRouten(app: FastifyInstance, e: { db: Db; register: Mo
     return reply.header('content-type', a.typ).header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(a.name)}`).send(a.daten);
   });
   app.get('/api/mail/gesendet', { preHandler: e.nurAngemeldet }, async (req) => ({ mails: await gesendeteLesen(db, register, (await meins(req.benutzer!, (req.query as { pf?: string }).pf)).id) }));
-  app.get('/api/mail/gesendet/inhalt', { preHandler: e.nurAngemeldet }, async (req) => {
-    const q = req.query as { pf?: string; mid?: string };
-    return { ...(await mailInhalt(db, register, (await meins(req.benutzer!, q.pf)).id, String(q.mid ?? ''), false)), nurVorschau: false };
-  });
 
   /** Senden (MC-3 C): eine Nachricht im Postausgang, die erst nach der eingestellten Verzögerung hinausgeht – bis dahin zurückholbar. */
   app.post('/api/mail/senden', { preHandler: e.nurAngemeldet }, async (req) => {

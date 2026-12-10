@@ -67,11 +67,10 @@ export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[],
   if (A.some((a) => w.get(a.id)?.fehlend)) unten('Positionen ohne Preis', (a) => String(w.get(a.id)?.fehlend || ''), 'hinweis');
   // Summe, Nachlass, Rang … bleiben mit der letzten Position und ihrer Titelsumme auf einer Seite (Fehler 10.12.2026: „Rang“ stand allein auf Seite 2)
   const schluss = 5 + (A.some((a) => w.get(a.id)?.fehlend) ? 1 : 0);
-  // Breiten in %: OZ, Menge, EH fest; der Text wird mit jeder Spaltengruppe schmaler, der Rest teilt sich gleich auf EP und GP
-  const text = Math.max(14, 34 - 3 * gruppen), je = (100 - 7 - 5 - 4 - text) / (2 * gruppen);
+  // Breiten nach dem Inhalt (kern/druck.ts, Tabellen mit Gruppen): EP und GP je Bieter:in eng beieinander, den Rest nimmt der Text
   return [{ eng: true, zusammen: schluss, gruppen: [{ titel: '', spalten: 4 }, ...A.map((a) => ({ titel: firma(String(a.werte.bieter)), spalten: 2 })), ...extra.map((x) => ({ titel: x.titel, spalten: 2 }))],
-    spalten: [{ titel: 'OZ', breite: 7 }, { titel: 'Leistung', breite: text, zweizeilig: true }, { titel: 'Menge', rechts: true, breite: 5 }, { titel: 'EH', breite: 4 },
-      ...Array.from({ length: gruppen }).flatMap(() => [{ titel: 'EP', rechts: true, breite: je }, { titel: 'GP', rechts: true, breite: je }])], zeilen }];
+    spalten: [{ titel: 'OZ' }, { titel: 'Leistung', zweizeilig: true }, { titel: 'Menge', rechts: true }, { titel: 'EH' },
+      ...Array.from({ length: gruppen }).flatMap(() => [{ titel: 'EP', rechts: true }, { titel: 'GP', rechts: true }])], zeilen }];
 }
 
 /** Langtext einer Position als eigene Zeile unter ihr (zweite Spalte), wenn sie einen hat. */
@@ -170,8 +169,9 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
     { name: 'abweichung', titel: 'Abweichung als Balken', oben: true }, { name: 'abweichung_schaetzung', titel: 'Abweichung vom Schätzpreis (sonst vom Mittelwert)', oben: true },
     { name: 'lang', titel: 'Mit Langtexten' }],
   waehlbar: { titel: 'Bieter:innen', objekt: 'angebot', feld: 'lv', name: (w, zu) => String(zu('kontakt', String(w.bieter ?? ''))?.name ?? 'Bieter:in'), ohne: (w) => w.ausgeschlossen === true },
-    // Wunsch 07.12.2026: immer quer – A4, ab 5 Bieter:innen A3 (vier feste Spalten, dann EP und GP je Bieter:in)
-    papier: { titel: 'Quer: A4, ab 5 Bieter:innen A3', wenn: (t) => ((t[0]?.spalten.length ?? 0) - 4 >= 10 ? 'a3quer' : 'quer') } },
+    // Wunsch 07.12.2026: immer quer; 10.12.2026: A4 bis 8 Bieter:innen, A3 bis 16 (vier feste Spalten, dann EP und GP je Spaltengruppe –
+    // Schätzpreis und Mittelwert zählen wie eine Bieter:in, sie brauchen denselben Platz)
+    papier: { titel: 'Quer: A4 bis 8 Bieter:innen, darüber A3', wenn: (t) => (((t[0]?.spalten.length ?? 0) - 4) / 2 > 8 ? 'a3quer' : 'quer') } },
   'ava.angebot_lv': { braucht: [{ objekt: 'lv_position', feld: 'lv', wert: 'lv' }, { objekt: 'angebot_preis', feld: 'angebot', wert: 'id' }],
     tabellen: (hole, a, wahl) => angebotsLvTabelle(hole('lv_position', 'lv', String(a.werte.lv ?? '')), a, hole('angebot_preis', 'angebot', a.id), !!wahl?.an('lang')),
     schalter: [{ name: 'lang', titel: 'Mit Langtexten' }] },

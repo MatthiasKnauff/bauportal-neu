@@ -16,7 +16,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import { briefbogenRaender, buerodatei, logoDaten } from './buerodatei';
-import { ablageHindernis, ablegen, dienst, originalGanz, geheimnisLesen, geheimnisLoeschen, geheimnisSetzen, ordnerZurRolle, platzhalterAus, type Projektdaten } from './ablage';
+import { ablageHindernis, ablegen, dienst, originalGanz, geheimnisLesen, geheimnisLoeschen, geheimnisSetzen, ordnerZurRolle, platzhalterAus, type Projektdaten, vorhandenerUnterordner } from './ablage';
 import type { Benutzer } from './anmeldung';
 import { unterschriebenAblegen } from './signieren';
 import { kartenDruckDaten } from './kataster';
@@ -340,7 +340,8 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
     if (!KENNUNG.test(b.objekt ?? '')) throw new Ablehnung('Was gedruckt werden soll, fehlt');
     const s = await seiteBauen(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), String(b.objekt ?? ''));
     if (!s.projekt) throw new Ablehnung('Dieser Ausdruck gehört zu keinem Projekt');
-    return { projekt: s.projekt, ordner: s.ordner ?? '', name: s.name };
+    // der Ordner, wie es ihn im Projekt schon gibt (dieselbe Abbildung wie beim Speichern) – sonst zeigte das Fenster einen neuen daneben
+    return { projekt: s.projekt, ordner: await vorhandenerUnterordner(e.db, s.projektdaten, s.ordner ?? ''), name: s.name };
   });
   app.post('/api/druck/ablegen', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string; ohne?: unknown; skizze?: unknown; karte?: unknown; ordner?: unknown };

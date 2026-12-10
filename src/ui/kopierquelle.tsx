@@ -200,7 +200,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const baum = () => !!baumName(quelle());
   // Quelle über dem Katalogbaum (Wunsch 09.12.2026): breiter ab Werk, weil Projektnamen lang sein können, und mit dem Griff rechts daneben ziehbar (gemerkt)
   const [quelleB, setQuelleB] = createSignal(Number(gemerkt().quelleBreite) || QUELLE_BREITE);
-  const auswahlQuelle = () => <Auswahlliste titel="Quelle" vorsatz="Quelle:" aussehen={baum() ? 'kapsel' : 'feld'} optionen={quellen()} wert={quelle()} onWert={(w) => { waehle(w); if (w === ORCA) orcaOeffnen(); }}
+  const auswahlQuelle = () => <Auswahlliste titel="Quelle" vorsatz="Quelle:" aussehen={baum() ? 'kapsel' : 'feld'} wachsen={baum()} optionen={quellen()} wert={quelle()} onWert={(w) => { waehle(w); if (w === ORCA) orcaOeffnen(); }}
     entfernen={{ titel: 'Die ORCA-Datei aus den Quellen nehmen', bei: (w) => w.startsWith(`${ORCA}:`), tun: (w) => { setOrcas(orcas().filter((x) => orcaQuelle(x.id) !== w)); if (quelle() === w) waehle(ORCA); } }} />;
   const quelleWahl = () => (baum() ? <span class="kq-quelle" style={{ width: `${quelleB()}px` }}>{auswahlQuelle()}
     <Griff titel="Breite der Quelle" dezent wert={quelleB()} min={160} max={720} werk={QUELLE_BREITE} richtung={1} onWert={setQuelleB} onFertig={(w) => merken({ quelleBreite: w })} /></span> : auswahlQuelle());

@@ -815,7 +815,7 @@ export function Balkenplan(p: Mitte) {
             <div class="bzp-links bzp-kopfzellen" onContextMenu={(e) => { e.preventDefault(); setSpaltenFeld({ x: e.clientX, y: e.clientY }); }}>
               <For each={spalten()}>{(s) => (
                 // wie in jeder Tabelle: Kopf mit der Maus verschieben (Reihenfolge), an der Kante ziehen (Breite)
-                <div class="bzp-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} {...(schmal() ? {} : spw.ziehbar(s.id))}>{s.titel}<Show when={s.id === spalten()[0]?.id && gruppenIds().length}><Ebenen knoten={klappknoten()} zu={eingeklappt()} onZu={setEingeklappt} was="Gruppen" /></Show>
+                <div class="bzp-zelle" role="columnheader" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} {...(schmal() ? {} : spw.ziehbar(s.id))}>{s.titel}<Show when={s.id === spalten()[0]?.id && gruppenIds().length}><Ebenen knoten={klappknoten()} zu={eingeklappt()} onZu={setEingeklappt} was="Gruppen" /></Show>
                   <Show when={!schmal()}><i class="griff" {...spw.griff(s.id, { passend: spaltenPassend })} /></Show>
                 </div>)}</For>
             </div>

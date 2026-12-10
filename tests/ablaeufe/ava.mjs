@@ -84,6 +84,10 @@ const leisteM = a.getByRole('toolbar', { name: 'Menüleiste' });
 const [dl] = await Promise.all([a.waitForEvent('download'), (async () => { await leisteM.getByRole('button', { name: 'Export' }).click(); await a.getByRole('menuitem', { name: 'GAEB X83' }).click(); })()]);
 const x83 = await (await import('node:fs/promises')).readFile(await dl.path(), 'utf8');
 ok(/<DP>83<\/DP>/.test(x83) && /Wände streichen/.test(x83) && !/<UP>/.test(x83) && /^034 Malerarbeiten\.X83$/.test(dl.suggestedFilename()), 'X83 ausgeben: ' + dl.suggestedFilename());
+// X82 Kostenansatz (10.12.2026): mit den geschätzten EP des LV
+{ const [d82] = await Promise.all([a.waitForEvent('download'), (async () => { await leisteM.getByRole('button', { name: 'Export' }).click(); await a.getByRole('menuitem', { name: /GAEB X82/ }).click(); })()]);
+  const x82 = await (await import('node:fs/promises')).readFile(await d82.path(), 'utf8');
+  ok(/<DP>82<\/DP>/.test(x82) && /<UP>/.test(x82) && /\.X82$/.test(d82.suggestedFilename()), 'X82 Kostenansatz mit EP: ' + d82.suggestedFilename()); }
 const fs = await import('node:fs/promises');
 await fs.writeFile('/tmp/pruef/test.X83', x83.replace('<LblBoQ>Malerarbeiten</LblBoQ>', '<LblBoQ>Maler aus GAEB</LblBoQ>'));
 await leisteM.getByRole('button', { name: 'LV', exact: true }).click();

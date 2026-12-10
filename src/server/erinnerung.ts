@@ -92,7 +92,9 @@ export function erinnerungsregelnAnmelden(): void {
       const aus = await abgleichen(c, b, quelle, aufgabeErinnerung(e, projekt), [...new Set(await mails(fuer))], neu, e.projekt ?? null);
       if (b.art === 'anlegen' || 'personen' in (werte ?? {})) {
         const ich = String((await c.query('select bp_ich() as ich')).rows[0].ich ?? ''), vorherFuer = b.art === 'anlegen' ? [] : aufgabeFuer(vorher as Werte, team);
-        const dazu = fuer.filter((id) => id !== ich && !vorherFuer.includes(id));
+        // keine Mitteilung an den, der die Aufgabe gibt – auch nicht, wenn das Bauportal sie in seinem Namen anlegt (von, z. B. aus dem
+        // Posteingang): sonst bekam man Mails über die eigenen Aufgaben (Fehler 10.12.2026)
+        const dazu = fuer.filter((id) => id !== ich && id !== String(e.von ?? '') && !vorherFuer.includes(id));
         const name = ich ? String((await c.query('select name from o_benutzer where id = $1', [ich])).rows[0]?.name ?? '') : '', m = aufgabeMitteilung(e, projekt, name);
         for (const an of [...new Set(await mails(dazu))]) aus.push({ id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), gesehen: b.gesehen,
           werte: { an, betreff: m.betreff, text: m.text, art: 'mitteilung', automatisch: true, stand: 'wartet', projekt: e.projekt ?? null, quelle: `${quelle}|neu` } });

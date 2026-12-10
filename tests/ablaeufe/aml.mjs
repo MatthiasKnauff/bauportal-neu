@@ -13,7 +13,8 @@ await a.getByRole('tab', { name: 'Aufmaßprüfung' }).click();
 // das LV bleibt über die Schritte der Abfolge gewählt – ein Klick auf das schon offene LV würde es zuklappen
 if (!(await a.locator('.lvt-lv.offen', { hasText: 'Malerarbeiten' }).count())) await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).first().click();
 await a.locator('.am-einlesen').waitFor();
-const firmaVon = async (oz) => (await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: oz }).first().locator('.lvt-zelle[data-spalte="firma"]').innerText()).trim();
+// der Wert der Spalte ohne den Knopf „→ übernehmen“ davor
+const firmaVon = async (oz) => (await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: oz }).first().locator('.lvt-zelle[data-spalte="firma"]').evaluate((z) => [...z.childNodes].filter((n) => n.nodeName !== 'BUTTON').map((n) => n.textContent).join(''))).trim();
 const vorher = await firmaVon('01.0010');
 const [fc] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: 'Aufmaß einlesen' }).click()]);
 await fc.setFiles('/tmp/pruef/aufmass.csv');
@@ -30,10 +31,37 @@ await a.waitForTimeout(400);
 ok(await firmaVon('01.0010') === '220,5', 'lt. Firma übernommen (220,5)');
 await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
 ok(await firmaVon('01.0010') === vorher, 'ein Rückgängig → wieder „' + vorher + '“');
+// GAEB X31 der Firma (10.12.2026): dieselbe Vorschau, Menge je Position nach der OZ
+writeFileSync('/tmp/pruef/aufmass.x31', '<?xml version="1.0" encoding="UTF-8"?><GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA31/3.2"><QtyDeterm><DP>31</DP><BoQ><BoQBody>'
+  + '<BoQCtgy RNoPart="01"><BoQBody><Itemlist><Item RNoPart="0010"><QtyDeterm><Qty>33,5</Qty><QDetermItem><QTakeoff Row="x"/></QDetermItem></QtyDeterm></Item></Itemlist></BoQBody></BoQCtgy></BoQBody></BoQ></QtyDeterm></GAEB>');
+{ const [f31] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: 'Aufmaß einlesen' }).click()]);
+  await f31.setFiles('/tmp/pruef/aufmass.x31');
+  const g = a.locator('.fenster').filter({ hasText: 'aufmass.x31' }); await g.waitFor();
+  const gt = await g.innerText();
+  ok(/GAEB X31 \(Mengenermittlung\)/.test(gt) && /33,5/.test(gt), 'GAEB X31 gelesen: 33,5');
+  await g.getByRole('button', { name: /Übernehmen/ }).click(); await a.waitForTimeout(400);
+  ok(await firmaVon('01.0010') === '33,5', 'lt. Firma aus GAEB übernommen (33,5)');
+  await a.keyboard.press('Control+z'); await a.waitForTimeout(400); }
+// → Menge der Firma (Entscheidung 10.12.2026, 3A/3B): wo das Büro schon selbst aufgemessen hat, erst nach Rückfrage – „Nein“ vorgewählt
+{ const zelle = (oz, sp) => a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: oz }).first().locator(`.lvt-zelle[data-spalte="${sp}"]`);
+  const stand = async () => (await zelle('01.0010', 'gepr').innerText().catch(() => '')).trim();
+  const knopf = zelle('01.0010', 'firma').locator('button');
+  if (await knopf.count()) {
+    const vorher = await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: '01.0010' }).first().innerText();
+    await knopf.click(); const f = a.getByRole('dialog', { name: 'Eigene Mengen überschreiben?' });
+    ok(await f.count() === 1, 'eigenes Aufmaß da: Rückfrage vor dem Überschreiben');
+    await a.keyboard.press('Enter'); await a.waitForTimeout(400);
+    ok(await f.count() === 0 && await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: '01.0010' }).first().innerText() === vorher, '„Nein“ ist vorgewählt: eigenes Aufmaß bleibt');
+    await knopf.click(); await f.getByRole('button', { name: 'Ja, überschreiben' }).click(); await a.waitForTimeout(400);
+    ok(await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: '01.0010' }).first().innerText() !== vorher, '„Ja“: Menge der Firma übernommen');
+    await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
+  } else ok(false, 'Knopf „→“ an 01.0010 fehlt'); }
 // anerkannter Anteil je Aufmaßzeile (09.12.2026): 100 m zu 70 % zählen als 70 – ein Rückgängig nimmt den Anteil zurück
 { await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: '01.0010' }).first().dblclick(); await a.waitForTimeout(600);
-  const neu = a.getByLabel('Neue Aufmaßzeile'); await neu.fill('+ 100'); await neu.press('Enter'); await a.waitForTimeout(500);
-  const zeile = a.locator('.am-zeilen tbody tr').last();
+  // Enter geht seit der neuen Aufmaßkarte zur nächsten Position – Umschalt+Enter bleibt bei dieser
+  const neu = a.getByLabel('Neue Aufmaßzeile'); await neu.fill('+ 100'); await neu.press('Shift+Enter'); await a.waitForTimeout(500);
+  // die Eingabezeile für die nächste Zeile steht seit der neuen Aufmaßkarte mit in der Tabelle – gemeint ist die letzte Aufmaßzeile
+  const zeile = a.locator('.am-zeilen tbody tr').filter({ has: a.getByLabel('Rechenweg') }).last();
   ok(await zeile.getByLabel('Rechenweg').inputValue() === '+ 100', 'die neue Zeile steht unten');
   const menge = async () => (await zeile.locator('td.zahl').last().innerText()).split('\n')[0].trim();
   ok(await menge() === '+100', 'neue Zeile: +100 (' + await menge() + ')');

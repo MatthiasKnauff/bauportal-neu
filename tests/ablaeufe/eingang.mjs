@@ -16,7 +16,7 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.random
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(700);
 await a.locator('.alles-offen').getByRole('radio', { name: /^Mails/ }).click(); await a.waitForTimeout(300);
 const z = a.locator('.ao-zeile', { hasText: 'Frage zur Dachrinne' });
-ok(await z.count() === 1 && /Dachbau Krüger/.test(await z.innerText()), 'Mail in „Alles offen“ unter „Mails“');
+ok(await z.count() === 1, 'Mail in „Alles offen“ unter „Mails“');   // ab Werk „Nach Projekten“: die Vorschläge kompakt, nur der Titel
 ok(await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Postfach lesen' }).count() === 1, 'Knopf „Postfach lesen“');
 await z.locator('.ao-haken').click(); await a.waitForTimeout(500);
 ok((await S()).eingang.find((x) => x.id === id).werte.erledigt === true && await a.locator('.ao-zeile', { hasText: 'Frage zur Dachrinne' }).count() === 0, 'Haken erledigt die Mail');
@@ -57,5 +57,12 @@ await a.locator('.feld', { hasText: 'Postfach lesen' }).locator('.auswahlliste-k
 await a.locator('.feld', { hasText: 'Tage in' }).locator('input').fill('3'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
 const ich = (await S()).benutzer.find((x) => x.id === mk.id).werte;
 ok(ich.eingang_rhythmus === 'zweimal' && Number(ich.eingang_tage) === 3, 'Mein Konto: Rhythmus und Tage gespeichert');
+// Mails sofort (10.12.2026): Microsoft prüft die Adresse beim Anlegen des Abos – das Bauportal gibt den Schlüssel als Text zurück;
+// Meldungen ohne passendes Abo nimmt es an, tut aber nichts (ohne Anmeldung erreichbar, geschützt durch das Geheimnis je Abo)
+{ const fremd = await (await br.newContext()).newPage();
+  const v = await fremd.request.post(B + '/api/mail/push?validationToken=pruef%201', { headers: { 'content-type': 'text/plain' }, data: '' });
+  ok(v.status() === 200 && (await v.text()) === 'pruef 1' && /text\/plain/.test(v.headers()['content-type'] ?? ''), 'Push-Adresse: Prüfung durch Microsoft');
+  const m = await fremd.request.post(B + '/api/mail/push', { data: { value: [{ subscriptionId: 'x', clientState: 'falsch' }] } });
+  ok(m.status() === 202, 'Push-Meldung angenommen (ohne passendes Abo wirkungslos)'); await fremd.close(); }
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

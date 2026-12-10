@@ -123,13 +123,21 @@ export async function ablegen(db: Db, e: { umgebung: string; projekt: string; pr
   await summeEintragen(db, e.projekt, { ort: wo.ort, pfad: wo.pfad, groesse: e.daten.length, geaendert: null, summe });
   return wo;
 }
+/** Den Unterordner einer Regel auf die vorhandenen Ordner des Projekts abbilden (Wunsch 07.12.2026: „Angebote“ ist „A481 Angebote“) – für
+ *  das Speichern und für die Anzeige davor (Fehler 10.12.2026: das Fenster „Ablegen“ zeigte „8. Fotos + Bautagebuch (wird angelegt)“ neben
+ *  „A481 8. Fotos + Bautagebuch“). Ohne Projektordner oder ohne Ablage bleibt er, wie er ist. */
+export async function vorhandenerUnterordner(db: Db, projektdaten: Projektdaten | undefined, unterordner: string, projektordner?: string | null): Promise<string> {
+  const po = projektordner === undefined ? await ordnerDesProjekts(db, projektdaten).catch(() => null) : projektordner;
+  if (!po) return unterordner;
+  // den Projektordner gibt es noch nicht (erste Datei des Projekts): dann ist auch nichts wiederzufinden – der Dateidienst legt ihn beim Schreiben an
+  const liste = await ordnerListe(db, po).catch((err: unknown) => { if (err instanceof Dienstfehler && err.status === 404) return { ordner: [] as string[] }; throw err; });
+  return vorhandenenOrdnerFinden(unterordner, (liste as { ordner?: string[] }).ordner ?? [], String(projektdaten?.nummer ?? ''));
+}
 async function schreiben(db: Db, e: { umgebung: string; projekt: string; projektdaten: Projektdaten | undefined; unterordner: string; name: string; daten: Buffer; ersetzen?: boolean }): Promise<{ ort: 'ablage' | 'bauportal'; pfad: string }> {
   const projektordner = e.umgebung === 'test' ? null : await ordnerDesProjekts(db, e.projektdaten);
   if (projektordner) {
-    // vorhandene Ordner wiederfinden (Wunsch 07.12.2026): „Angebote“ ist „A481 Angebote“ – neu angelegt wird nur, was es so nicht gibt
-    // den Projektordner gibt es noch nicht (erste Datei des Projekts): dann ist auch nichts wiederzufinden – der Dateidienst legt ihn beim Schreiben an
-    const liste = await ordnerListe(db, projektordner).catch((err: unknown) => { if (err instanceof Dienstfehler && err.status === 404) return { ordner: [] as string[] }; throw err; });
-    const unterordner = vorhandenenOrdnerFinden(e.unterordner, (liste as { ordner?: string[] }).ordner ?? [], String(e.projektdaten?.nummer ?? ''));
+    // vorhandene Ordner wiederfinden – neu angelegt wird nur, was es so nicht gibt
+    const unterordner = await vorhandenerUnterordner(db, e.projektdaten, e.unterordner, projektordner);
     // ersetzen (Entscheidung E3, 27.11.2026): eine gleichnamige ältere Fassung wandert in den Papierkorb des Projektordners
     const r = (await (await dienst('/schreiben', { zugang: await zugang(db), pfad: sauber(projektordner, unterordner), name: e.name, inhalt: e.daten.toString('base64'),
       ...(e.ersetzen ? { papierkorb: sauber(projektordner, PAPIERKORB) } : {}) }, 300000)).json()) as { name: string };
@@ -446,6 +454,13 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     return { ordner: r.eintraege.filter((x) => x.ordner).map((x) => x.name) };
   });
 
+  // der Ordner einer Regel, wie es ihn im Projekt schon gibt (für die Anzeige vor dem Ablegen – dieselbe Abbildung wie beim Speichern)
+  app.get('/api/ablage/vorhanden', { preHandler: e.nurAngemeldet }, async (req) => {
+    const q = req.query as { projekt?: string; ordner?: string };
+    const z = await alsBenutzer(db, req.benutzer!, async (c) => (await c.query('select nummer, ordner from o_projekt where id = $1 and not geloescht', [istKennung(q.projekt) ? q.projekt : null])).rows[0]);
+    if (!z) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
+    return { ordner: await vorhandenerUnterordner(db, z, String(q.ordner ?? '').slice(0, 300)) };
+  });
   app.get('/api/ablage/liste', { preHandler: e.nurAngemeldet }, async (req) => {
     const q = req.query as { projekt?: string; pfad?: string };
     const o = await ortHolen(req.benutzer!, q.projekt);

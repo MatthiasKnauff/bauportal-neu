@@ -272,9 +272,10 @@ export const offenGewaehlt = () => !!offenWahl();
 export function AllesOffen(p: Mitte): JSX.Element {
   setOffenWahl(null); setSuche('');
   const [filter, setFilter] = createSignal<string>(holen('post.offen.filter', 'alle'));
-  const [nurProjekt, setNurProjekt] = createSignal(holen('post.offen.projekt', true));
+  // Vorgabe für alle (Wunsch 10.12.2026, Ansicht von Matthias): Alle Projekte, Nach Projekten (Vorschläge links, To-dos je Projekt) – wer umgestellt hat, behält es
+  const [nurProjekt, setNurProjekt] = createSignal(holen('post.offen.projekt', false));
   // Wunsch 05.12.2026, je Person gemerkt: Erledigte unten in beiden Listen · To-dos in Kästen je Projekt (Vorschläge dann kompakt)
-  const [mitErledigt, setMitErledigt] = createSignal(holen('post.offen.erledigt', false)), [jeProjekt, setJeProjekt] = createSignal(holen('post.offen.jeprojekt', false));
+  const [mitErledigt, setMitErledigt] = createSignal(holen('post.offen.erledigt', false)), [jeProjekt, setJeProjekt] = createSignal(holen('post.offen.jeprojekt', true));
   // Breite der Vorschläge neben den Kästen (Wunsch 05.12.2026): ziehbar wie zwischen den Plätzen, nur dezenter – gemerkt je Gerät
   const [vorschlagB, setVorschlagB] = createSignal(holen('post.offen.vorschlagbreite', 360));
   const erledigtTage = () => Number(sicht.post_einstellung?.[POST_EINSTELLUNG_ID]?.werte.erledigt_tage ?? 7) || 7;

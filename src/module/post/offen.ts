@@ -3,14 +3,14 @@
 // Rechnungen in Prüfung (Frist VOB/B § 16), Nachträge ohne Entscheidung, Wiki-Einträge zu prüfen, fällige Erinnerungen. Post & Vorgänge zeigt die ganze Liste, die Startseite die nächsten Punkte daraus.
 // Reine Rechnung – im Browser und in den Tests gleich.
 import { personenVon } from '../../kern/personen';
-import { datumText, plusTage } from '../../kern/datum';
+import { datumText, plusTage, tagBerlin } from '../../kern/datum';
 import { EINWILLIGUNG_ROT_NACH } from '../personal/beipackzettel';
 import type { Werte } from '../../kern/modell';
 import { RUEGE_AB } from '../bautagebuch/soll';
 import { pruefFrist } from '../ava/aufmass';
 import { fristEnde } from '../ava/rechnung';
 import { NT_FRISTEN } from '../ava/nachtragsablauf';
-import { sichtbarBis } from './eingang';
+import { pruefpflicht, sichtbarBis } from './eingang';
 import { nurZeichen, euro0, nummerUndName, jsonAus } from '../../kern/werttext';
 import type { PlanStandZeile } from '../dateien/planname';
 
@@ -302,11 +302,15 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
         text: 'Firmen laut Bauzeitenplan auf der Baustelle', ziel: { objekt: 'projekt', id: pr }, regel: 'tagesbericht' });
     }
   }
-  // Mails (wie bisher „Mails als To-do“): stehen die eingestellten Tage; mit Prüfpflicht steht stattdessen die Aufgabe da
+  // Mails (wie bisher „Mails als To-do“): stehen die eingestellten Tage. Mit Prüfpflicht (Rechnung, Nachtrag, Angebot, Plan) steht der
+  // Vorschlag mit seiner Frist, bis die Mail erledigt ist oder als To-do herübergezogen wurde (Wunsch 10.12.2026 – vorher legte das Bauportal
+  // gleich eine Aufgabe an, die unter den eigenen To-dos stand und Mails auslöste)
   for (const m of q.mails ?? []) {
-    if (m.werte.erledigt === true || m.werte.aufgabe || sichtbarBis(String(m.werte.zeit ?? ''), q.mailTage ?? 1) <= q.heute) continue;
-    aus.push({ key: `p:${m.id}`, art: 'mail', titel: erste(m.werte.betreff) || '(ohne Betreff)', projekt: String(m.werte.projekt ?? ''), faellig: '',
-      text: [String(m.werte.von_name || m.werte.von || ''), String(m.werte.art ?? '') !== 'Nachricht' ? String(m.werte.art ?? '') : ''].filter(Boolean).join(' · '),
+    if (m.werte.erledigt === true || m.werte.aufgabe) continue;
+    const w = m.werte, pp = w.zeit ? pruefpflicht({ vonName: String(w.von_name ?? ''), von: String(w.von ?? ''), betreff: String(w.betreff ?? ''), link: '' }, String(w.art ?? ''), tagBerlin(String(w.zeit))) : null;
+    if (!pp && sichtbarBis(String(w.zeit ?? ''), q.mailTage ?? 1) <= q.heute) continue;
+    aus.push({ key: `p:${m.id}`, art: 'mail', titel: pp?.titel || erste(w.betreff) || '(ohne Betreff)', projekt: String(w.projekt ?? ''), faellig: pp?.faellig ?? '',
+      text: [String(w.von_name || w.von || ''), String(w.art ?? '') !== 'Nachricht' ? String(w.art ?? '') : ''].filter(Boolean).join(' · '),
       ziel: { objekt: 'eingang', id: m.id }, haken: { objekt: 'eingang', id: m.id }, regel: 'post' });
   }
   for (const b of q.nachreichen ?? []) aus.push({ key: `b:${b.id}`, art: 'nachreichen', titel: `${b.titel}${b.liefert ? ` – ${b.liefert}` : ''}`, projekt: b.projekt, faellig: b.frist,

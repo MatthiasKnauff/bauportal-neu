@@ -16,7 +16,11 @@ await zu(a, 'Bautagebuch'); await a.locator('.bt-kacheln').first().waitFor(); aw
 await a.locator('.handyleiste-plus').click();
 await a.getByRole('dialog', { name: 'Hinzufügen' }).getByRole('button', { name: 'Mängel' }).click(); await a.waitForTimeout(600);
 await a.getByRole('textbox', { name: 'Mängel: neuer Eintrag' }).fill('Fuge offen'); await a.getByRole('textbox', { name: 'Mängel: neuer Eintrag' }).press('Control+Enter'); await a.waitForTimeout(800);
-await a.getByRole('button', { name: '‹ Bericht' }).click();
+// wie bisher am Handy: nach dem Hinzufügen schließt das Feld, darunter nur „＋ Mängel hinzufügen“ – Tippen öffnet es wieder
+ok(await a.getByRole('textbox', { name: 'Mängel: neuer Eintrag' }).count() === 0 && await a.getByRole('button', { name: 'Mängel hinzufügen' }).count() === 1, 'Feld zu, „＋ Mängel hinzufügen“');
+await a.getByRole('button', { name: 'Mängel hinzufügen' }).click(); await a.waitForTimeout(200);
+ok(await a.getByRole('textbox', { name: 'Mängel: neuer Eintrag' }).evaluate((e) => e === document.activeElement), 'Tippen öffnet das Feld zum Schreiben');
+await a.getByRole('button', { name: 'Bericht', exact: true }).click();
 await a.locator('.handyleiste-plus').click();
 const d = a.getByRole('dialog', { name: 'Hinzufügen' });
 ok(await d.getByText('Foto aufnehmen').count() === 1 && await d.getByText('Neuer Bericht').count() === 1, '＋: Foto aufnehmen, Mediathek, Abschnitte, Neuer Bericht, Diktieren');

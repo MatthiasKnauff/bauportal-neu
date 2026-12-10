@@ -5,8 +5,15 @@
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { abdruck, type LvZeilePlan } from './lvplan';
-import { alsSvg, aufbauSchluessel, aufbauText, aufbauVon, inMm } from './fensterbau';
+import { alsSvg, aufbauSchluessel, aufbauText, aufbauVon, fensterMasse, inMm } from './fensterbau';
 import { TUERBAU_TITEL, ZUBEHOER_ALLE, ZUBEHOER_TEXT, bauerVon, normText, normmass, tuerSvg, tuerbauAusZeilen, tuerbauText, tuerbauVon, tuerbauZeilen, zubehoerVon } from './tuerbau';
+
+/** Die Ansicht einer Position: ohne Maßkette immer, mit Maßkette nur bei eingetragenen Maßen. */
+function ansichtVon(w: Werte, alsFenster: boolean, kennung: string): { skizze: string; skizzeMass?: string; massVorgabe?: boolean } {
+  const echt = !!(inMm(w.b) && inMm(w.h)), m = fensterMasse(w);
+  const svg = (mitMass: boolean) => (alsFenster ? alsSvg(aufbauVon(w), m.b, m.h, mitMass ? 280 : 220, mitMass, kennung) : tuerSvg(w, 200, mitMass, kennung));
+  return echt ? { skizze: svg(false), skizzeMass: svg(true), massVorgabe: true } : { skizze: svg(false) };
+}
 import { zubehoerDerListe, zubehoerPositionen, zubehoerVorbemerkung, type Gebaeudedaten, type ZubehoerArt } from './fensterzubehoer';
 
 type E = { id: string; werte: Werte };
@@ -194,11 +201,11 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
         kurztext: lang ? `${t(w, 'art') || (gruppe === 'Fenster' ? 'Fenster' : 'Tür')}${t(w, 'b') && t(w, 'h') ? ` ${t(w, 'b')} × ${t(w, 'h')}` : ''}` : `${t(w, 'art') || (gruppe === 'Fenster' ? 'Fenster' : 'Tür')} gemäß vorangegangener Systembeschreibung`,
         langtext: positionsText(zeilen, gemeinsam, gruppe), menge: zeilen.reduce((s, x) => s + Math.max(1, Math.round(Number(x.werte.anzahl ?? 1)) || 1), 0), einheit: 'St',
         herkunft: zeilen.map((x) => x.id),
-        // die Ansicht steht in der Position (Entscheidung 06.12.2026) – sobald Breite und Höhe stehen
-        // beide Fassungen (mit und ohne Maße): welche im LV steht, entscheidet die Position (Feld „skizze_mass“; Vorgabe mit Maßen –
-        // Wunsch 09.12.2026). Fenster auch ohne Zeichnung im Fensterbauer: die Grundform aus Art, Flügeln und Maßen (aufbauVon)
-        ...(gruppe === 'Fenster' || bauerVon(w.art) === 'aussen' ? (inMm(w.b) && inMm(w.h) ? { skizze: alsSvg(aufbauVon(w), inMm(w.b), inMm(w.h), 220, false, `p${abdruck(k)}`), skizzeMass: alsSvg(aufbauVon(w), inMm(w.b), inMm(w.h), 280, true, `p${abdruck(k)}`), massVorgabe: true } : {})
-          : inMm(w.b) && inMm(w.h) ? { skizze: tuerSvg(w, 200, false, `p${abdruck(k)}`), skizzeMass: tuerSvg(w, 200, true, `p${abdruck(k)}`), massVorgabe: true } : {}),   // Türen: Ansicht aus dem Türbauer, sobald die Maße stehen
+        // die Ansicht steht in der Position (Entscheidung 06.12.2026) – auch ohne Maße (Wunsch 10.12.2026): dann mit den Vorgabemaßen, mit
+        // denen Fensterbau und Türbauer zeichnen. Die Fassung mit Maßkette gibt es erst, wenn Breite und Höhe stehen; welche im LV steht,
+        // entscheidet die Position (Feld „skizze_mass“; Vorgabe mit Maßen – Wunsch 09.12.2026). Fenster auch ohne Zeichnung im
+        // Fensterbauer: die Grundform aus Art und Flügeln (aufbauVon)
+        ...ansichtVon(w, gruppe === 'Fenster' || bauerVon(w.art) === 'aussen', `p${abdruck(k)}`),
       });
     }
     // Zubehör der Türen (Türbauer, 08.12.2026): je Art eine eigene Position – Menge = Türen, die es haben

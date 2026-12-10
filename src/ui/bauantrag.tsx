@@ -211,7 +211,7 @@ function Angaben(p: Mitte & { schritt: SchrittId; vorne?: JSX.Element; children?
     <div class="blatt frei ba-schritt">
       <TeileLeiste {...p} />
       {p.vorne}
-      <Kartenrahmen label={SCHRITTE.find((s) => s.id === p.schritt)!.titel} ohneKopf>
+      <Kartenrahmen maxBreite={900} untereinander label={SCHRITTE.find((s) => s.id === p.schritt)!.titel} ohneKopf>
         <Show when={eingereicht()}><p class="ba-fest">Der Antrag ist {modell('bauantrag').felder.find((f) => f.name === 'stand')!.optionen!.find((o) => o.wert === txt(d.wirksam('antrag', 'stand')))?.titel} – die Angaben stehen fest. Für Änderungen eine neue Version „Änderung“ anlegen oder unter „Prüfen & Ausdruck“ den Stand zurück auf Entwurf stellen.</p></Show>
         <For each={abschnitte()}>{(ab) => (
           <fieldset data-gruppe={ab}><legend>{ab}</legend>
@@ -460,7 +460,7 @@ function VordruckWahl(p: Mitte): JSX.Element {
   p.setKnoepfe(darf('vordruck', 'schreiben') ? [{ titel: 'Vordruck hochladen …', zeichen: 'datei_hoch', gruppe: 'Vordrucke', tun: hochladen },
     ...(quelle() ? [{ titel: 'Aus dem Netz holen', zeichen: 'aktualisieren', gruppe: 'Vordrucke', tun: abgleichen }] : [])] : []);
   return (
-    <Kartenrahmen label="Amtliche Vordrucke für diesen Antrag" titel="Amtliche Vordrucke für diesen Antrag" klasse="ba-vordrucke" unterKopf={<p class="karte-untertitel still-text klein-text">{desLandes().length ? `${gewaehlt().length} gewählt · Vorschlag nach Verfahren und Vorhaben` : ''}</p>}>
+    <Kartenrahmen maxBreite={900} untereinander label="Amtliche Vordrucke für diesen Antrag" titel="Amtliche Vordrucke für diesen Antrag" klasse="ba-vordrucke" unterKopf={<p class="karte-untertitel still-text klein-text">{desLandes().length ? `${gewaehlt().length} gewählt · Vorschlag nach Verfahren und Vorhaben` : ''}</p>}>
       <Show when={land() && !desLandes().some((v) => /statist|erhebungsbogen/i.test(txt(v.werte.titel)))}>
         {/* wie bisher: den leeren Statistikbogen erzeugen die Statistischen Ämter je Land – einmal herunterladen und hier hochladen */}
         <div class="ba-hinweis"><b>Statistischer Erhebungsbogen</b> – für {land()} liegt er noch nicht vor. Auf der Seite der Statistischen Ämter das Land wählen,
@@ -553,7 +553,7 @@ function VordruckAngaben(p: Mitte): JSX.Element {
   return (
     <div class="blatt frei ba-schritt">
       <TeileLeiste {...p} schritt="vordrucke" />
-      <Kartenrahmen label="Angaben der Vordrucke" titel="Angaben der Vordrucke" klasse="ba-ang" unterKopf={<p class="karte-untertitel still-text klein-text">jedes Feld aller gewählten Vordrucke – einmal eintragen genügt</p>}>
+      <Kartenrahmen maxBreite={900} untereinander label="Angaben der Vordrucke" titel="Angaben der Vordrucke" klasse="ba-ang" unterKopf={<p class="karte-untertitel still-text klein-text">jedes Feld aller gewählten Vordrucke – einmal eintragen genügt</p>}>
         <Show when={gewaehlte().length} fallback={<p class="still-text">Noch kein Vordruck gewählt – in Schritt 1 „Verfahren &amp; Formulare“ anhaken. Vordrucke ohne Formularfelder (z. B. der Erhebungsbogen als leeres PDF): dort „Platzieren …“.</p>}>
           <div class="ang-kopf">
             <b>{gewaehlte().length} Vordruck{gewaehlte().length === 1 ? '' : 'e'}</b>
@@ -593,7 +593,7 @@ function EigeneUnterlagen(p: Mitte): JSX.Element {
   return (
     <div class="ba-ablegen" onDragOver={(e) => { if (darf_() && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); } }}
       onDrop={(e) => { const f = [...(e.dataTransfer?.files ?? [])]; if (!f.length || !darf_()) return; e.preventDefault(); e.stopPropagation(); ablegen(f); }}>
-      <Kartenrahmen label="Eigene Unterlagen" titel="Eigene Unterlagen" unterKopf={<p class="karte-untertitel still-text klein-text">PDF, Scan oder Foto – z. B. Formular der Stadt, Nachbarzustimmung, Vordruck eines anderen Landes</p>}>
+      <Kartenrahmen maxBreite={900} untereinander label="Eigene Unterlagen" titel="Eigene Unterlagen" unterKopf={<p class="karte-untertitel still-text klein-text">PDF, Scan oder Foto – z. B. Formular der Stadt, Nachbarzustimmung, Vordruck eines anderen Landes</p>}>
       <Show when={liste().length}>
         <div class="ba-dateien"><For each={liste()}>{(x) => { const name = x.name || x.pfad.split('/').pop() || 'Unterlage'; return <span class="ba-datei">
           <a href={dateiLink(x)} onClick={(e) => { e.preventDefault(); if (/\.pdf$/i.test(name)) { setRechtsEinzeln({ titel: name, laden: async () => holeBlob(await fetch(dateiLink(x)), 'Die Datei lässt sich nicht laden') }); setRechtsReiter('PDF'); p.detailsZeigen?.(); } else dateiZeigen([{ name, url: dateiLink(x), laden: dateiLink(x) }], name); }}>{name}</a>
@@ -612,7 +612,7 @@ function Verfahren(p: Mitte): JSX.Element {
   const v = () => (p.fest().version ? sicht.version?.[String(p.fest().version)] : undefined);
   return (
     <Angaben {...p} schritt="verfahren">
-      <Kartenrahmen label="Bezeichnung" titel="Bezeichnung">
+      <Kartenrahmen maxBreite={900} untereinander label="Bezeichnung" titel="Bezeichnung">
         <FeldEingabe feld={{ name: 'name', titel: 'Name des Antrags (nur hier in der Liste)', art: 'text' }} wert={v()?.werte.name ?? null} gesperrt={!v() || !darf('version', 'schreiben')}
           onWert={(w) => { const x = v(); if (x && txt(w).trim()) ausfuehren({ objekt: 'version', art: 'aendern', objektId: x.id, werte: { name: txt(w).trim() } }, 'Antrag umbenennen'); }} />
       </Kartenrahmen>
@@ -844,7 +844,7 @@ function Paket(p: Mitte): JSX.Element {
     </div>;
   };
   return (
-    <Kartenrahmen label="Antragspaket" titel="Antragspaket" klasse="ba-paket">
+    <Kartenrahmen maxBreite={900} untereinander label="Antragspaket" titel="Antragspaket" klasse="ba-paket">
       <Show when={d.a()} fallback={<p class="still-text">Erst Angaben eintragen – dann entsteht der Antrag.</p>}>
         <div class="ba-ausf">
           <span>Ausfertigungen insgesamt</span>
@@ -899,7 +899,7 @@ function VonDerBehoerde(p: Mitte): JSX.Element {
     ausfuehren({ objekt: 'antragspunkt', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.fest().projekt ?? null, version: p.fest().version ?? null, ...w(), erledigt: false } }, `${PUNKT_ARTEN.find((a) => a.wert === w().art)?.titel ?? 'Punkt'} festhalten`);
     setW({ ...leer(), art: w().art ?? 'nachforderung' }); };
   return (
-    <Kartenrahmen label="Von der Behörde" titel="Nachforderungen & Auflagen" klasse="ba-behoerde">
+    <Kartenrahmen maxBreite={900} untereinander label="Von der Behörde" titel="Nachforderungen & Auflagen" klasse="ba-behoerde">
       <p class="still-text klein-text">Was die Behörde nach der Einreichung verlangt (Nachforderung) oder mit der Genehmigung auferlegt (Auflage). Offene Punkte stehen mit ihrer Frist in „Alles offen“.</p>
       <Show when={darf('antragspunkt', 'schreiben')}>
         <div class="ba-nach">
@@ -938,7 +938,7 @@ function Einreichen(p: Mitte): JSX.Element {
     setW({ ...w(), notiz: '' });
   };
   return (
-    <Kartenrahmen label="Einreichen" titel="Einreichen" klasse="ba-einreichen">
+    <Kartenrahmen maxBreite={900} untereinander label="Einreichen" titel="Einreichen" klasse="ba-einreichen">
       <Show when={d.a() && darf('einreichung', 'schreiben')}>
         <div class="ba-nach">
           <For each={['weg', 'datum', 'aktenzeichen', 'notiz']}>{(n) => <FeldEingabe feld={{ ...f(n), kartenBreite: undefined }} wert={w()[n] ?? null} sofort onWert={(x) => setW({ ...w(), [n]: x })} />}</For>
@@ -965,7 +965,7 @@ function Pruefen(p: Mitte): JSX.Element {
   const schritte = () => SCHRITTE.filter((s) => !['pruefen', 'bauvorlagen', 'vordrucke'].includes(s.id)).map((s) => ({ ...s, felder: offen().feld.filter((a) => a.schritt === s.id) })).filter((s) => s.felder.length);
   return (
     <Angaben {...p} schritt="pruefen" vorne={
-      <Kartenrahmen label="Prüfen" titel="Prüfen" klasse="ba-pruefen">
+      <Kartenrahmen maxBreite={900} untereinander label="Prüfen" titel="Prüfen" klasse="ba-pruefen">
         {/* wie bisher: je fehlender Angabe eine Zeile mit Sprung in ihren Schritt */}
         <Show when={offen().feld.length || offen().bauvorlagen.length} fallback={<p class="ba-ok">✓ Alle Pflichtangaben und Pflicht-Bauvorlagen sind da.</p>}>
           <ul class="ba-fehlt">
@@ -1060,7 +1060,7 @@ function Statistikbogen(p: Mitte): JSX.Element {
   return (
     <div class="blatt frei ba-schritt">
       <TeileLeiste {...p} schritt="statistik" />
-      <Kartenrahmen label="Statistikbogen" titel="Statistikbogen" klasse="ba-ang stb-bogen" unterKopf={<p class="karte-untertitel still-text klein-text">Erhebungsbogen zur Baugenehmigung (Hochbaustatistik) – Frage für Frage</p>}>
+      <Kartenrahmen maxBreite={900} untereinander label="Statistikbogen" titel="Statistikbogen" klasse="ba-ang stb-bogen" unterKopf={<p class="karte-untertitel still-text klein-text">Erhebungsbogen zur Baugenehmigung (Hochbaustatistik) – Frage für Frage</p>}>
         <div class="ang-kopf">
           <span class="ba-chip">{fragen().length} Fragen</span>
           <span class="ba-chip ok">{fragen().filter(beantwortet).length} beantwortet</span>

@@ -24,6 +24,12 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post &
 await a.getByRole('tab', { name: /Alles offen/ }).or(a.getByRole('button', { name: /Alles offen/ })).first().click(); await a.waitForTimeout(600);
 const liste = a.locator('.alles-offen');
 await liste.waitFor();
+// Vorgabe für alle (Wunsch 10.12.2026): Alle Projekte, Nach Projekten (Vorschläge links, To-dos in Kästen je Projekt)
+{ const ml = a.getByRole('toolbar', { name: 'Menüleiste' });
+  ok(await ml.getByRole('button', { name: 'Nach Projekten' }).getAttribute('aria-pressed') === 'true' && await liste.locator('.ao-umfang').getByRole('radio', { name: 'Alle Projekte' }).getAttribute('aria-checked') === 'true'
+    && await liste.locator('.ao-zwei.ao-je-projekt').count() === 1, 'ab Werk: Alle Projekte, Nach Projekten');
+  // die Prüfungen unten gehen von der Liste des gewählten Projekts ohne Kästen aus – wie eine Person, die das umgestellt hat
+  await ml.getByRole('button', { name: 'Nach Projekten' }).click(); await liste.locator('.ao-umfang [role="radio"]').first().click(); await a.waitForTimeout(400); }
 const zeile = (t) => liste.locator('.ao-zeile').filter({ hasText: t });
 ok(await zeile('Riss in der Wand').count() === 1, 'Mangel aus dem Bautagebuch steht da');
 ok(/Musterprojekt/.test(await zeile('Riss in der Wand').locator('.ao-projekt-klein').innerText()), 'Projekt klein über Art und Titel – auch mit gewähltem Projekt (05.12.2026)');

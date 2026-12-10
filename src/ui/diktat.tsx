@@ -35,7 +35,7 @@ export function Diktieren(p: { bericht: Zeile; steuer?: (oeffnen: () => void) =>
           <textarea class="diktat-text" rows={9} value={text()} onInput={(e) => setText(e.currentTarget.value)} autofocus
             placeholder="z. B. Heute sonnig, 14 Grad. Firma Müller mit drei Leuten beim Mauern im EG. Am Fenster Küche fehlt die Abdichtung, Müller bis Freitag nachbessern …" />
           <div class="diktat-ki"><span>KI</span>
-            <Auswahlliste titel="KI" wert={anbindung()} onWert={setAnbindung}
+            <Auswahlliste titel="KI" wachsen wert={anbindung()} onWert={setAnbindung}
               optionen={[...kiAnbindungen(projekt()).map((k) => ({ wert: k.id, titel: `${String(k.werte.name)}${k.werte.art === 'ollama' ? ' (im Büro)' : ''}` })), { wert: '', titel: 'ohne KI – alles als Notiz' }]} />
           </div>
         </Dialog>

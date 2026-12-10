@@ -20,10 +20,10 @@ import { originalGanz, type Projektdaten } from './ablage';
 import { formular } from '../kern/mehrteilig';
 import { logoDaten } from './buerodatei';
 import { heuteGeschickt, type Eingangsstelle } from './partnereingang';
-import { auftragPreise, ausFormular, eingereicht, einreichenMerken, nachtraegeVon, nachtragAusFormular, nachtragHtml, rechnungHtml } from './partnerauftrag';
+import { GAEB_MENGE, auftragPreise, ausFormular, eingereicht, gaebAnlage, einreichenMerken, nachtraegeVon, nachtragAusFormular, nachtragHtml, rechnungHtml } from './partnerauftrag';
 import { FRAGE_LAENGE, fragenHtml, fragenVon } from './partnerfrage';
 import { lvAlsX83 } from '../module/ava/gaeb';
-import { ANGEBOT_SKRIPT, auftragHtml, angebotHtml, angebotLage, vorschauLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, zeichnenHtml, type Entwurf } from './partnerangebot';
+import { ANGEBOT_SKRIPT, auftragHtml, angebotHtml, angebotLage, vorschauLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, zeichnenHtml, type Entwurf, type Lage } from './partnerangebot';
 import { datumText as datum, heuteIso, zeitBerlin } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
 import { htmlText as sicher } from '../kern/xml';
@@ -98,7 +98,7 @@ iframe{width:100%;height:calc(100vh - 140px);border:1px solid #e2e2dc;background
 table.kosten{width:100%;max-width:760px;border-collapse:collapse;background:#fff;border:1px solid #e2e2dc;margin:0 0 16px}table.kosten th,table.kosten td{padding:6px 10px;border-bottom:1px solid #eee;text-align:left}table.kosten .r{text-align:right;white-space:nowrap}table.kosten tr.s td{font-weight:700}.h{color:#666;font-size:13px}
 .ok{color:#2f6f4f;font-weight:600}.fehler{color:#a33;font-weight:600}
 .zugang{max-width:420px;margin:30px auto;background:#fff;border:1px solid #e2e2dc;border-radius:10px;padding:16px 18px}.zugang h1{margin:0 0 10px;font-size:20px}.zugang form{display:flex;flex-direction:column;gap:10px;margin:0 0 10px}.zugang label{display:flex;flex-direction:column;gap:4px;font-size:14px}.zugang input{font:inherit;padding:8px 10px;border:1px solid #cfcfc8;border-radius:8px}.zugang .haupt{align-self:flex-start;font:inherit;padding:7px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}.zugang .hinweis{background:#fff4d6;color:#5b4300;padding:8px 10px;border-radius:8px}.knopf-link{border:0;background:none;color:#2f6f4f;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
-table.lv td{vertical-align:top}.pfotos{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.pfotos img{height:90px;max-width:160px;object-fit:cover;border:1px solid #cfcfc8;border-radius:6px;display:block}table.lv tr.titel{cursor:pointer}table.lv .klapp{display:inline-block;width:1em;color:#666}table.lv .kt{font-weight:600}table.kosten textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.kosten .lt{margin:4px 0 0;font-size:13px;color:#444}table.lv .lt{margin:4px 0 0;font-size:13px;color:#444;line-height:1.4}table.lv .lt:empty{display:none}table.lv tr.titel td{background:#f3f3f0}table.lv tr.rot td{background:#fbebeb}input.z{width:96px;text-align:right;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}input.e{width:60px;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.lv input[type=text]:not(.z){width:100%;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px;box-sizing:border-box}.kond{display:flex;gap:16px;flex-wrap:wrap}.summe{font-size:16px}.knoepfe button,form.gaeb button,button.zweit{font:inherit;padding:8px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}button.zweit{background:#fff;color:#2f6f4f}textarea#pa-bem{display:block;width:100%;max-width:760px;min-height:70px;font:inherit;padding:8px;border:1px solid #cfcfc8;border-radius:8px;box-sizing:border-box}
+table.lv td{vertical-align:top}.pfotos{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.pfotos img{height:90px;max-width:160px;object-fit:cover;border:1px solid #cfcfc8;border-radius:6px;display:block}.pfotos img.lv-skizze{height:auto;max-height:180px;max-width:180px;object-fit:contain;border:0;border-radius:0}table.lv tr.titel{cursor:pointer}table.lv .klapp{display:inline-block;width:1em;color:#666}table.lv .kt{font-weight:600}table.kosten textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.kosten .lt{margin:4px 0 0;font-size:13px;color:#444}table.lv .lt{margin:4px 0 0;font-size:13px;color:#444;line-height:1.4}table.lv .lt:empty{display:none}table.lv tr.titel td{background:#f3f3f0}table.lv tr.rot td{background:#fbebeb}input.z{width:96px;text-align:right;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}input.e{width:60px;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.lv input[type=text]:not(.z){width:100%;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px;box-sizing:border-box}.kond{display:flex;gap:16px;flex-wrap:wrap}.summe{font-size:16px}.knoepfe button,form.gaeb button,button.zweit{font:inherit;padding:8px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}button.zweit{background:#fff;color:#2f6f4f}textarea#pa-bem{display:block;width:100%;max-width:760px;min-height:70px;font:inherit;padding:8px;border:1px solid #cfcfc8;border-radius:8px;box-sizing:border-box}
 @media (max-width:760px){.nur-gross{display:none}}@media (min-width:761px){.nur-klein{display:none}}
 .angebot{max-width:1080px;margin:0 auto}.titelkarte{background:linear-gradient(135deg,#eef5f0,#fff);border:1px solid #d6e5da;border-radius:14px;padding:16px 18px;margin:0 0 14px}.titelkarte h2{margin:0 0 4px}h3.schritt{display:flex;align-items:center;gap:10px;font-size:17px;margin:0 0 10px}h3.schritt .nr{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#2f6f4f;color:#fff;font-size:14px;font-weight:700;flex:none}.dateiwahl{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}.dateiwahl.klein{margin:0 0 10px}.knopf.haupt{background:#2f6f4f;border-color:#2f6f4f;color:#fff;font-weight:600}.block.abgeben{border-color:#2f6f4f;box-shadow:0 2px 10px rgba(47,111,79,.12)}.unterschreiben{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.unterschreiben .zeichnen-form{flex:1 1 360px}.angebot h2{margin:6px 0 2px;font-size:21px}.block{background:#fff;border:1px solid #e2e2dc;border-radius:12px;padding:14px 16px;margin:0 0 14px}
 .block h3{margin:0 0 8px;font-size:16px}.angebot table.kosten.lv{max-width:none;border:0;margin:0}.angebot .knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
@@ -326,10 +326,13 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       const s = (req.params as { s: string }).s, x = await lage(req, s);
       if (!x || !(await istBeauftragt(db, x.l.angebot))) return hin(reply, s, '');
       const { teile: T, text: feld } = formular(req.headers['content-type'], req.body);
-      const { r, fehler } = ausFormular(x.l, await auftragPreise(db, x.l.angebot), feld);
-      if (fehler) return hin(reply, s, `rechnung_${fehler}`);
       const d = T.filter((t) => t.feld === 'datei' && t.name && t.daten.length);
-      if (d.some((t) => !ERLAUBT[endung(t.name!).toLowerCase()]?.(t.daten))) return hin(reply, s, 'datei_art');
+      // GAEB X31/X89 der Firma: ihre Mengen gelten vor dem Formular, die Datei liegt danach wie die anderen Anlagen bei der Rechnung
+      const istGaeb = (n: string) => GAEB_MENGE.split(',').includes(`.${endung(n).toLowerCase()}`);
+      const gaeb = d.filter((t) => istGaeb(t.name!)).map((t) => gaebAnlage(t.daten));
+      if (gaeb.some((g) => !g) || d.some((t) => !istGaeb(t.name!) && !ERLAUBT[endung(t.name!).toLowerCase()]?.(t.daten))) return hin(reply, s, 'datei_art');
+      const { r, fehler } = ausFormular(x.l, await auftragPreise(db, x.l.angebot), feld, gaeb.flatMap((g) => g!));
+      if (fehler) return hin(reply, s, `rechnung_${fehler}`);
       if ((await heuteGeschickt(db, x.g.id)) + d.length > JE_TAG) return hin(reply, s, 'genug');
       await e.eingang({ art: 'rechnung', freigabe: x.g.id, rechnung: r });
       const titel = `Anlagen zur ${r.art === 'schluss' ? 'Schlussrechnung' : 'Abschlagsrechnung'} ${r.nummer}`;
@@ -408,26 +411,20 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
   app.get('/partner/:s/foto/:k', async (req, reply) => {
     const { s, k } = req.params as { s: string; k: string }, m = FOTO_SCHLUESSEL.exec(k), g = m ? await freigabeZu(db, register, s) : null;
     const l = g && g.f.inhalt === 'angebot' && (await zugang(db, req, g.id)) === 'drin' ? await angebotLage(db, register, g) : null;
-    const bild = l && l.positionen.some((p) => p.id === m![1]) ? await e.dateien.foto(k) : null;
-    if (!bild) return antwort(reply, 404, UNGUELTIG);
-    const art = bild[0] === 0xff ? 'image/jpeg' : bild[0] === 0x89 ? 'image/png' : 'image/webp';
-    return reply.header('content-type', art).header('cache-control', 'private, max-age=3600').header('x-content-type-options', 'nosniff').send(bild);
+    return fotoSenden(reply, l && l.positionen.some((p) => p.id === m![1]) ? await e.dateien.foto(k) : null);
   });
   // Datei für die Angebotssoftware der Bieter:in (Wunsch 10.12.2026): das LV als GAEB X83 – derselbe Weg wie beim Versand
   app.get('/partner/:s/x83', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
     const l = g && g.f.inhalt === 'angebot' && (await zugang(db, req, g.id)) === 'drin' ? await angebotLage(db, register, g) : null;
     if (!g || !l) return antwort(reply, 404, UNGUELTIG);
-    const x = lvAlsX83(l.lv, l.positionen.map((q) => ({ id: q.id, werte: q.w })), g.projektName);
-    return reply.header('content-type', 'application/xml; charset=utf-8').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(x.name)}`).send(x.xml);
+    return x83Senden(reply, l, g.projektName);
   });
   app.get('/partner/:s/quittung', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
     const l = g && g.f.inhalt === 'angebot' && (await zugang(db, req, g.id)) === 'drin' ? await angebotLage(db, register, g) : null;
     if (!g || !l) return antwort(reply, 404, UNGUELTIG);
-    const pdf = await e.dateien.pdf(quittungHtml(l, String(g.f.name ?? ''), g.buero));
-    const name = `Angebot ${String(l.lv.nummer ?? '')} ${String(l.lv.name ?? '')} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
-    return pdfSenden(reply, name, pdf);
+    return quittungSenden(reply, l, e.dateien, String(g.f.name ?? ''), g.buero);
   });
   app.get('/partner/:s', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
@@ -451,7 +448,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       // Adresse des Portals, die z. B. vor dem Umzug noch auf eine Adresse zeigt, die es noch nicht gibt (Fehler 07.12.2026)
       const t = zeichnenLink(g.id, (req.params as { s: string }).s), basis = `${req.protocol}://${req.host}`;
       const qr = await QRCode.toString(`${basis}/partner/${s}/zeichnen/${t}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
-      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${angebotHtml(l, s, g.f, String((req.query as { m?: string }).m ?? ''), { t, qr }, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml(s, await fragenVon(db, g.id), !l.entwurf.fertig))}</main>`, ANGEBOT_SKRIPT));
+      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${angebotHtml(l, `/partner/${s}`, g.f, String((req.query as { m?: string }).m ?? ''), { t, qr }, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml(s, await fragenVon(db, g.id), !l.entwurf.fertig))}</main>`, ANGEBOT_SKRIPT));
     }
     if (g.f.inhalt === 'vergabe') {   // Freigabe der Vergabe durch die Bauherr:in – wie das Online-Angebot nur mit dem Passwort des Links
       const z = await zugang(db, req, g.id), m = String((req.query as { m?: string }).m ?? '');
@@ -503,6 +500,20 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
 /** Bieteransicht fürs Büro (Wunsch 09.12.2026, Knopf im Versand): die Angebotsseite eines LV so, wie die Bieter:innen sie öffnen –
  *  mit Kopf, Positionen, Fotos und Feldern, aber ohne Link und ohne Speichern (alle Eingaben gesperrt). Nur angemeldet im Bauportal;
  *  das LV muss man lesen dürfen (Rechte in der Datenbank). */
+/** Foto, X83 und Quittung des Online-Angebots – für den Link der Bieter:in und die Bieteransicht des Büros gleich. */
+function fotoSenden(reply: FastifyReply, bild: Buffer | null): FastifyReply {
+  if (!bild) return antwort(reply, 404, UNGUELTIG);
+  const art = bild[0] === 0xff ? 'image/jpeg' : bild[0] === 0x89 ? 'image/png' : 'image/webp';
+  return reply.header('content-type', art).header('cache-control', 'private, max-age=3600').header('x-content-type-options', 'nosniff').send(bild);
+}
+function x83Senden(reply: FastifyReply, l: Lage, projektName: string): FastifyReply {
+  const x = lvAlsX83(l.lv, l.positionen.map((q) => ({ id: q.id, werte: q.w })), projektName);
+  return reply.header('content-type', 'application/xml; charset=utf-8').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(x.name)}`).send(x.xml);
+}
+async function quittungSenden(reply: FastifyReply, l: Lage, dateien: Partnerdateien, bieter: string, buero: string): Promise<FastifyReply> {
+  const pdf = await dateien.pdf(quittungHtml(l, bieter, buero));
+  return pdfSenden(reply, `Angebot ${String(l.lv.nummer ?? '')} ${String(l.lv.name ?? '')} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-'), pdf);
+}
 export function bieteransichtRoute(app: FastifyInstance, e: { db: Db; register: Modulregister; dateien: Partnerdateien; darfLesen: (req: FastifyRequest, lv: string) => Promise<boolean>;
   nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   app.get('/api/bieteransicht/:lv', { preHandler: e.nurAngemeldet }, async (req, reply) => {
@@ -516,7 +527,15 @@ export function bieteransichtRoute(app: FastifyInstance, e: { db: Db; register: 
     const kopf = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(buero)}</b><small>${sicher(projekt)}${l.lv.abgabe ? ` · gültig bis ${datum(String(l.lv.abgabe))}` : ''}</small></div></header>`;
     const hinweis = '<p class="fehler" style="margin:0 0 12px">Vorschau fürs Büro: So sieht die Bieter:in die Seite nach dem Öffnen ihres Links (und dem Festlegen ihres Passworts). Eingaben sind hier gesperrt.</p>';
     // mit allem, was die Bieter:in sieht – auch dem Feld zum Unterschreiben (Fehler 10.12.2026: ohne Handy-Link fehlte es in der Vorschau)
-    const innen = angebotHtml(l, 'vorschau', { gueltig_bis: l.lv.abgabe ?? '' }, '', { t: 'vorschau', qr: '<p class="h">(hier steht für die Bieter:in der QR-Code fürs Handy)</p>' }, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml('vorschau', [], true));
+    const innen = angebotHtml(l, `/api/bieteransicht/${encodeURIComponent(lv)}`, { gueltig_bis: l.lv.abgabe ?? '' }, '', { t: 'vorschau', qr: '<p class="h">(hier steht für die Bieter:in der QR-Code fürs Handy)</p>' }, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml('vorschau', [], true));
     return antwort(reply, 200, seite(`Bieteransicht ${projekt}`, `${kopf}<main>${hinweis}<fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${innen}</fieldset></main>`, ANGEBOT_SKRIPT));
   });
+  // was die Seite verlinkt, auch hier (Fehler 10.12.2026: die Bieteransicht verwies auf „/partner/vorschau/x83“ – Download „x83.htm, keine Datei“)
+  const lage = async (req: FastifyRequest) => { const lv = (req.params as { lv: string }).lv; return (await e.darfLesen(req, lv)) ? vorschauLage(e.db, e.register, lv) : null; };
+  const projektVon = async (l: Lage) => String((await e.db.query('select name from o_projekt where id::text = $1', [String(l.lv.projekt ?? '')])).rows[0]?.name ?? '');
+  app.get('/api/bieteransicht/:lv/x83', { preHandler: e.nurAngemeldet }, async (req, reply) => { const l = await lage(req); return l ? x83Senden(reply, l, await projektVon(l)) : antwort(reply, 404, UNGUELTIG); });
+  app.get('/api/bieteransicht/:lv/quittung', { preHandler: e.nurAngemeldet }, async (req, reply) => { const l = await lage(req);
+    return l ? quittungSenden(reply, l, e.dateien, '(Bieter:in)', String((await e.db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? '')) : antwort(reply, 404, UNGUELTIG); });
+  app.get('/api/bieteransicht/:lv/foto/:k', { preHandler: e.nurAngemeldet }, async (req, reply) => { const l = await lage(req), m = FOTO_SCHLUESSEL.exec((req.params as { k: string }).k);
+    return fotoSenden(reply, l && m && l.positionen.some((p) => p.id === m[1]) ? await e.dateien.foto((req.params as { k: string }).k) : null); });
 }

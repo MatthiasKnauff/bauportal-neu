@@ -28,6 +28,9 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
   suchen?: boolean;
   /** Stellschraube „haken“: vor jedem Eintrag ein Häkchen, das die Liste offen lässt (z. B. mehrere LVs zusammen verschicken) – ein Klick auf den Text wählt wie immer */
   haken?: { an: (w: string) => boolean; onHaken: (w: string, an: boolean) => void; titel: string };
+  /** Stellschrauben der Breite (statt sie von außen per CSS zu überschreiben, 10.12.2026): voll – die ganze Breite des Platzes (z. B. in einer
+   *  Tabellenzelle) · wachsen – nimmt in einer Zeile den Rest · breite – fest in px · mindestens – Mindestbreite in px */
+  voll?: boolean; wachsen?: boolean; breite?: number; mindestens?: number;
   /** Stellschraube „entfernen“: ✕ an den Einträgen, die es erlauben (z. B. eine gelesene ORCA-Datei wieder aus den Quellen nehmen, 09.12.2026) */
   entfernen?: { titel: string; bei: (w: string) => boolean; tun: (w: string) => void } }) {
   const [offen, setOffen] = createSignal(false);
@@ -69,7 +72,8 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
     fenster?.querySelector('.zeiger')?.scrollIntoView({ block: 'nearest' });
   };
   return (
-    <div class={`auswahlliste ${p.aussehen && p.aussehen !== 'feld' ? `als-${p.aussehen}` : ''}`} classList={{ aktiv: !!p.aktiv, blass: !!p.blass }} ref={wurzel}>
+    <div class={`auswahlliste ${p.aussehen && p.aussehen !== 'feld' ? `als-${p.aussehen}` : ''}`} classList={{ aktiv: !!p.aktiv, blass: !!p.blass, voll: !!p.voll, wachsen: !!p.wachsen }} ref={wurzel}
+      style={{ ...(p.breite ? { width: `calc(${p.breite} * var(--px))` } : {}), ...(p.mindestens ? { 'min-width': `calc(${p.mindestens} * var(--px))` } : {}) }}>
       <button type="button" id={p.id} class="auswahlliste-knopf" aria-label={p.id ? undefined : `${p.titel}: ${aktuell() || 'keine Auswahl'}`} aria-haspopup="listbox" aria-expanded={offen()} disabled={p.gesperrt}
         onClick={() => (offen() ? zu() : auf())} onKeyDown={(e) => { if (e.key === 'ArrowDown' && !offen()) { e.preventDefault(); auf(); } }}
         onContextMenu={(e) => { if (p.kontext && p.wert) { e.preventDefault(); p.kontext(e, p.wert); } }}>

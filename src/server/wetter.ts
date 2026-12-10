@@ -48,9 +48,19 @@ export function wetterlage(code: number, wind: number, temperatur: number): stri
   return code <= 1 ? 'sonnig' : 'bewoelkt';
 }
 
-/** Anschrift der Baustelle eines Projekts, das die Person sehen darf (Wetter, Kataster). */
-export async function baustelleVon(db: Db, wer: Parameters<typeof alsBenutzer>[1], projektId: string): Promise<{ strasse: string; plz: string; ort: string }> {
-  const p = await alsBenutzer(db, wer, async (c) => (await c.query('select strasse, plz, ort from o_projekt where id = $1 and not geloescht', [projektId])).rows[0] as { strasse: string; plz: string; ort: string } | undefined);
+export interface Baustelle { strasse: string; plz: string; ort: string; lat?: number | null; lon?: number | null }
+const anschriftVon = (p: Baustelle) => [p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+/** Standort einer Baustelle: der gespeicherte des Projekts (wie bisher lat/lon), sonst aus der Anschrift gesucht. */
+export async function standortVon(p: Baustelle, genau = false): Promise<{ lat: number; lon: number }> {
+  const r = (x: number) => (genau ? x : Math.round(x * 1000) / 1000);   // wie bei der Anschrift: fürs Wetter auf rund 100 m gerundet
+  if (p.lat != null && p.lon != null && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon))) return { lat: r(Number(p.lat)), lon: r(Number(p.lon)) };
+  const o = await ortSuchen(anschriftVon(p), genau);
+  return { lat: o.lat, lon: o.lon };
+}
+
+/** Anschrift (und gespeicherter Standort) der Baustelle eines Projekts, das die Person sehen darf (Wetter, Kataster). */
+export async function baustelleVon(db: Db, wer: Parameters<typeof alsBenutzer>[1], projektId: string): Promise<Baustelle> {
+  const p = await alsBenutzer(db, wer, async (c) => (await c.query('select strasse, plz, ort, lat, lon from o_projekt where id = $1 and not geloescht', [projektId])).rows[0] as Baustelle | undefined);
   if (!p) throw new Ablehnung('Das Projekt gibt es nicht');
   return p;
 }
@@ -58,10 +68,9 @@ export async function baustelleVon(db: Db, wer: Parameters<typeof alsBenutzer>[1
 export async function wetterFuer(db: Db, wer: Benutzer, projektId: string, datum: string, uhrzeit: string): Promise<{ wetter: string; temperatur: number; luftfeuchte: number; wind: number; niederschlag: number; ort: string }> {
   if (!KENNUNG.test(projektId) || !/^\d{4}-\d{2}-\d{2}$/.test(datum)) throw new Ablehnung('Projekt und Datum fehlen');
   const p = await baustelleVon(db, wer, projektId);
-  const anschrift = [p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-  if (!p.ort && !p.plz) throw new Ablehnung('Am Projekt fehlt die Anschrift der Baustelle (Projekte → Baustelle: PLZ und Ort)');
+  if (!p.ort && !p.plz && p.lat == null) throw new Ablehnung('Am Projekt fehlt die Anschrift der Baustelle (Projekte → Baustelle: PLZ und Ort)');
   if (new Date(`${datum}T00:00:00Z`).getTime() > Date.now() + 14 * 86400000) throw new Ablehnung('Für dieses Datum gibt es noch kein Wetter');
-  const ort = await ortSuchen(anschrift);
+  const ort = await standortVon(p);
   const alt = Date.now() - new Date(`${datum}T00:00:00Z`).getTime() > 80 * 86400000;   // ältere Tage liegen im Archiv
   const d = await holen<{ hourly?: { time: string[]; temperature_2m: number[]; relative_humidity_2m: number[]; precipitation: number[]; weather_code: number[]; wind_speed_10m: number[] } }>(
     `${dienst(alt)}?latitude=${ort.lat}&longitude=${ort.lon}&hourly=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&start_date=${datum}&end_date=${datum}&timezone=Europe%2FBerlin&wind_speed_unit=kmh`);
@@ -73,7 +82,7 @@ export async function wetterFuer(db: Db, wer: Benutzer, projektId: string, datum
     wetter: wetterlage(h.weather_code[stunde] ?? 0, h.wind_speed_10m[stunde] ?? 0, h.temperature_2m[stunde]!),
     temperatur: rund(h.temperature_2m[stunde]!), luftfeuchte: Math.round(h.relative_humidity_2m[stunde] ?? 0), wind: Math.round(h.wind_speed_10m[stunde] ?? 0),
     niederschlag: rund(h.precipitation.reduce((s, x) => s + (x ?? 0), 0)),   // Summe des Tages
-    ort: anschrift,
+    ort: anschriftVon(p),
   };
 }
 
@@ -130,11 +139,11 @@ export function wetterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (
     const b = (req.body ?? {}) as { lat?: number; lon?: number };
     const lat = Number(b.lat), lon = Number(b.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Ablehnung('Standort fehlt');
-    const P = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query("select id, name, strasse, plz, ort from o_projekt where not geloescht and coalesce(status, 'aktiv') = 'aktiv' and (coalesce(ort, '') <> '' or coalesce(plz, '') <> '')")).rows as { id: string; name: string; strasse: string; plz: string; ort: string }[]);
+    const P = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query("select id, name, strasse, plz, ort, lat, lon from o_projekt where not geloescht and coalesce(status, 'aktiv') = 'aktiv' and (lat is not null or coalesce(ort, '') <> '' or coalesce(plz, '') <> '')")).rows as ({ id: string; name: string } & Baustelle)[]);
     let best: { id: string; name: string; meter: number } | null = null;
     for (const p of P) {
       let o: { lat: number; lon: number };
-      try { o = await ortSuchen([p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '), true); } catch { continue; }
+      try { o = await standortVon(p, true); } catch { continue; }
       const m = abstand(lat, lon, o.lat, o.lon);
       if (!best || m < best.meter) best = { id: p.id, name: p.name, meter: Math.round(m) };
     }

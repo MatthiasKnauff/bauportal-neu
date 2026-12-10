@@ -1,26 +1,36 @@
-// Aufmaß der Firma einlesen (Excel/CSV): Datei wählen → Vorschau je Position (bisher → neu, abwählbar) → „Übernehmen“
+// Aufmaß der Firma einlesen (Excel/CSV oder GAEB X31/X89): Datei wählen → Vorschau je Position (bisher → neu, abwählbar) → „Übernehmen“
 // schreibt „Menge laut Firma“ zur Rechnung, ein Rückgängig für alles. Gelesen wird im Gerät – die Datei geht nirgends hin.
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import { aufmassAusZeilen, type AufmassLesung, type AufmassTreffer } from '../module/ava/aufmasslesen';
+import { aufmassAusGaeb, aufmassAusZeilen, type AufmassLesung, type AufmassTreffer } from '../module/ava/aufmasslesen';
 import { Dialog } from './baukasten/dialog';
 import { ausfuehrenMehrere } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { tabelleWaehlen } from './baukasten/dateiwahl';
+import { TABELLEN, dateiWaehlen } from './baukasten/dateiwahl';
+import { tabelleLesen } from '../kern/tabellendatei';
+import { gaebDekodieren } from '../module/ava/gaeb';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { mengeText } from '../kern/werttext';
 
+
+/** GAEB-Dateien mit Mengen der Firma: X31 Mengenermittlung, X89 Rechnung (auch X84/X86 und GAEB 2000). */
+export const GAEB_MENGEN = '.x31,.x89,.x84,.x86,.xml,.p89,.p84,.p86,.X31,.X89,.P89';
 
 /** mengen: die Mengen laut Firma der Rechnung je Position (Einträge „rechnungsmenge“). */
 export function AufmassEinlesen(p: { lv: Zeile; rechnung: Zeile; positionen: Zeile[]; mengen: Map<string, Zeile> }) {
   const [offen, setOffen] = createSignal<{ name: string; l: AufmassLesung } | null>(null);
   const waehlen = () => {
-    tabelleWaehlen((name, zeilen) => setOffen({ name, l: aufmassAusZeilen(zeilen, p.positionen) }));
+    dateiWaehlen(`${TABELLEN},${GAEB_MENGEN}`, async (d) => {
+      const b = new Uint8Array(await d.arrayBuffer());
+      if (/\.(x|p)\d\d$|\.xml$/i.test(d.name)) { setOffen({ name: d.name, l: aufmassAusGaeb(gaebDekodieren(b), p.positionen) }); return; }
+      const t = await tabelleLesen(d.name, b);
+      setOffen({ name: d.name, l: aufmassAusZeilen([t.kopf, ...t.zeilen], p.positionen) });
+    });
   };
   return (
     <>
-      <button type="button" class="knopf" onClick={waehlen} title="Aufmaß der Firma aus Excel oder CSV: Spalten „OZ“ und „Menge“">Aufmaß einlesen</button>
+      <button type="button" class="knopf" onClick={waehlen} title="Aufmaß der Firma aus Excel oder CSV (Spalten „OZ“ und „Menge“) oder als GAEB X31 Mengenermittlung / X89 Rechnung">Aufmaß einlesen</button>
       <Show when={offen()}>{(o) => <Fenster name={o().name} l={o().l} {...p} zu={() => setOffen(null)} />}</Show>
     </>
   );
@@ -39,7 +49,7 @@ function Fenster(p: { name: string; l: AufmassLesung; lv: Zeile; rechnung: Zeile
       knoepfe={<><button class="knopf" onClick={p.zu}>Abbrechen</button>
         <button class="knopf haupt" disabled={!befehle().length} onClick={uebernehmen}>Übernehmen ({befehle().length})</button></>}>
       <div class="einlesen">
-        <p class="still-text">Gelesen: Spalte „{p.l.ozSpalte}“ als Ordnungszahl, „{p.l.mengeSpalte}“ als Menge. Mehrere Zeilen einer Position werden addiert.</p>
+        <p class="still-text">Gelesen: {p.l.gelesen}</p>
         <MengenTabelle treffer={p.l.treffer} fremd={p.l.fremd} positionen={p.positionen} mengen={p.mengen} aus={aus()} setAus={setAus} />
       </div>
     </Dialog>

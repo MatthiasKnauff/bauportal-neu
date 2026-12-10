@@ -111,7 +111,7 @@ const formKnoepfe = (): Knopf[] => [
 export const vorschauAdresse = (projekt: string, pfad: string, geaendert: string, breite: number) =>
   `/api/ablage/vorschau?projekt=${projekt}&pfad=${encodeURIComponent(pfad)}&geaendert=${encodeURIComponent(geaendert)}&breite=${breite}`;
 /** Eine Kachel: Vorschaubild (oder bei anderen Arten die Endung groß), darunter der Name. */
-function DateiKachel(p: { name: string; ordner?: boolean; vorschau?: string }) {
+export function DateiKachel(p: { name: string; ordner?: boolean; vorschau?: string }) {
   const [fehlt, setFehlt] = createSignal(false);
   return (
     <figure class="datei-kachel" title={p.name}>

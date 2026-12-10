@@ -10,6 +10,8 @@ export interface RohMail {
   betreff: string; zeit: string; vorschau: string; suchtext: string; anhaenge: string[]; link: string;
   /** die volle Kennung beim Anbieter (Microsoft 365) – damit lädt der Mailclient Text und Anhänge beim Öffnen; leer bei IMAP */
   quelle?: string;
+  /** vom Bauportal selbst verschickt (Kennzeichnung X-Bauportal) – kein Eingang */
+  vomBauportal?: boolean;
 }
 export interface Projektmerkmale { id: string; name: string; nummer: string; worte: string[]; mails: Record<string, string>; domains: Record<string, string>; firmen: Record<string, string> }
 
@@ -99,8 +101,9 @@ export function zuordnen(m: RohMail, P: Projektmerkmale[], namen: string[], gele
 
 const werktage = (iso: string, n: number) => { let d = iso; while (n > 0) { d = plusTage(d, 1); const w = new Date(`${d}T12:00:00Z`).getUTCDay(); if (w !== 0 && w !== 6) n--; } return d; };
 
-/** Prüfpflicht (wie bisher): erkannte Rechnungen, Nachträge, Angebote und Pläne werden gleich zur Aufgabe mit Frist ab Eingang. */
-export function pruefpflicht(m: RohMail, art: string, eingang: string): { titel: string; faellig: string; notiz: string } | null {
+/** Prüfpflicht (wie bisher): erkannte Rechnungen, Nachträge, Angebote und Pläne bekommen eine Frist ab Eingang – als Vorschlag unter
+ *  „Alles offen“ (Wunsch 10.12.2026: nicht von selbst unter den eigenen To-dos; wer will, zieht ihn herüber). */
+export function pruefpflicht(m: Pick<RohMail, 'vonName' | 'von' | 'betreff' | 'link'>, art: string, eingang: string): { titel: string; faellig: string; notiz: string } | null {
   const wer = m.vonName || m.von || 'Absender';
   const F: Record<string, [string, string, string]> = {
     Schlussrechnung: [plusTage(eingang, 30), `Schlussrechnung von ${wer} prüfen`, 'Prüfpflicht: Die Schlussrechnung ist binnen 30 Tagen nach Zugang zu prüfen und zu bezahlen; Einwände gegen die Prüfbarkeit nur bis dahin (§ 16 Abs. 3 Nr. 1 VOB/B, § 650g Abs. 4 BGB).'],
@@ -140,13 +143,15 @@ export function vorschlag(m: { betreff: string; vorschau: string; von: string; v
 
 // ---------- Wann abgerufen wird (je Person, wie bisher): einmal am Tag zur Uhrzeit, zweimal (Uhrzeit und 5 h später), stündlich 7–19 Uhr, nur von Hand
 export const RHYTHMEN = [{ wert: 'tag', titel: 'einmal am Tag' }, { wert: 'zweimal', titel: 'zweimal am Tag (5 Stunden später noch einmal)' },
-  { wert: 'stuendlich', titel: 'stündlich (7–19 Uhr)' }, { wert: 'viertel', titel: 'alle 15 Minuten (Mailclient, 10.12.2026)' }, { wert: 'fuenf', titel: 'alle 5 Minuten' }, { wert: 'hand', titel: 'nur von Hand' }];
+  { wert: 'stuendlich', titel: 'stündlich (7–19 Uhr)' }, { wert: 'viertel', titel: 'alle 15 Minuten (Mailclient, 10.12.2026)' }, { wert: 'fuenf', titel: 'alle 5 Minuten' },
+  // sofort (10.12.2026): Microsoft 365 meldet jede neue Mail (Push); andere Postfächer und als Rückfall werden alle 5 Minuten gelesen
+  { wert: 'sofort', titel: 'sofort (Microsoft 365 meldet neue Mails, sonst alle 5 Minuten)' }, { wert: 'hand', titel: 'nur von Hand' }];
 /** Der letzte planmäßige Abruf vor „jetzt“ (Ortszeit, „JJJJ-MM-TTThh:mm“) – oder '' (nur von Hand). */
 export function letzterTermin(rhythmus: string, uhrzeit: string, jetzt: string): string {
   if (rhythmus === 'hand') return '';
   const [h, m] = /^([01]\d|2[0-3]):([0-5]\d)$/.test(uhrzeit) ? uhrzeit.split(':').map(Number) as [number, number] : [8, 0];
   const alle = (n: number): [number, number][] => Array.from({ length: (24 * 60) / n }, (_, i) => [Math.floor((i * n) / 60), (i * n) % 60]);
-  const zeiten: [number, number][] = rhythmus === 'viertel' ? alle(15) : rhythmus === 'fuenf' ? alle(5) : rhythmus === 'stuendlich' ? Array.from({ length: 13 }, (_, i) => [7 + i, 0]) : rhythmus === 'zweimal' ? [[h, m], [(h + 5) % 24, m]] : [[h, m]];
+  const zeiten: [number, number][] = rhythmus === 'viertel' ? alle(15) : rhythmus === 'fuenf' || rhythmus === 'sofort' ? alle(5) : rhythmus === 'stuendlich' ? Array.from({ length: 13 }, (_, i) => [7 + i, 0]) : rhythmus === 'zweimal' ? [[h, m], [(h + 5) % 24, m]] : [[h, m]];
   const tage = [jetzt.slice(0, 10), plusTage(jetzt.slice(0, 10), -1)];
   const z = (n: number) => String(n).padStart(2, '0');
   return tage.flatMap((t) => zeiten.map(([hh, mm]) => `${t}T${z(hh)}:${z(mm)}`)).filter((x) => x <= jetzt.slice(0, 16)).sort().pop() ?? '';

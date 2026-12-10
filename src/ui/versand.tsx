@@ -5,7 +5,7 @@ import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { BUERO_ID, MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
-import { alsVorlage, anhaengeVon, anhangText, anredeVon, vorlageEinsetzen, type Anhang } from '../module/verwaltung/versand';
+import { alsVorlage, anhaengeVon, anhangText, anredeVon, passtAnmeldung, vorlageEinsetzen, type Anhang } from '../module/verwaltung/versand';
 import { Detailkarte } from './baukasten/detailkarte';
 import { FeldEingabe } from './baukasten/feld';
 import { gilt, type Werte } from '../kern/modell';
@@ -52,6 +52,7 @@ export function PostfachEinrichten(p: { postfach: string; werte: Record<string, 
         : m365()
         ? (lage()?.m365 ? `Angemeldet${p.werte?.m365_konto ? ` als ${String(p.werte.m365_konto)}` : ''} – kein Kennwort gespeichert.` : 'Noch nicht bei Microsoft angemeldet.')
         : (lage()?.kennwort ? 'Ein Kennwort ist gespeichert (verschlüsselt).' : 'Noch kein Kennwort gespeichert.')}</p>
+      <Show when={m365() && lage()?.m365 && !passtAnmeldung((p.werte ?? {}) as Werte)}><p class="hinweis-kasten">Angemeldet ist {String(p.werte?.m365_konto)}, das Postfach ist aber {String(p.werte?.absender)}. So liest und verschickt das Bauportal nicht über dieses Postfach – bei Microsoft mit {String(p.werte?.absender)} anmelden{p.postfach === 'buero' ? ' oder oben die Art „Microsoft 365 (App, ohne Anmeldung)“ wählen' : ''}.</p></Show>
       <Show when={postfachLage()?.nurTest}><p class="hinweis-kasten">Testserver: Hier wird nichts verschickt – Nachrichten bleiben im Postausgang „zurückgehalten“.</p></Show>
       <div class="reihe">
         <Show when={!alsApp()}><Show when={m365()} fallback={<button class="knopf" onClick={() => setKennwort(true)}>Kennwort eintragen …</button>}><button class="knopf" onClick={() => void anmelden()}>Mit Microsoft anmelden …</button></Show></Show>

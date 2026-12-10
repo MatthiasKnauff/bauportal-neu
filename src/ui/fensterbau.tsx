@@ -3,7 +3,7 @@
 // Teilung aufheben, Stulp, Feldmaß; Pfosten und Kämpfer mit der Maus ziehen. Gespeichert wird der Aufbau als ein Befehl (Rückgängig).
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { ARTEN, ARTEN_JE_TYP, FORMEN, LA_TITEL, SPROSSEN, TYPEN, aufbauVon, vorlagenFuer, aufheben, blattAendern, blaetter, feldMass, finde, inMm, istBlatt, ohneIds, stulpMoeglich,
+import { ARTEN, ARTEN_JE_TYP, FORMEN, LA_TITEL, SPROSSEN, TYPEN, aufbauVon, vorlagenFuer, aufheben, blattAendern, blaetter, feldMass, fensterMasse, finde, istBlatt, ohneIds, stulpMoeglich,
   stulpUm, teilen, typSetzen, typenZurArt, zeichne, type Art, type Aufbau, type Form, type Massziel, type Typ, type Zeichnung } from '../module/ava/fensterbau';
 import { ausfuehren } from './unterbau/abgleich';
 import { ElementZubehoer } from './fensterzubehoer';
@@ -73,7 +73,7 @@ function fensterLogik(p: { zeile: Zeile }) {
   const zu = createMemo(() => zustand(p.zeile.id));
   const entwurf = () => zu().entwurf(), setEntwurf = (v: Aufbau | null) => zu().setEntwurf(v);   // während des Ziehens: erst beim Loslassen gespeichert
   const a = () => entwurf() ?? gespeichert();
-  const b = () => inMm(p.zeile.werte.b) || 1230, h = () => inMm(p.zeile.werte.h) || 1480;
+  const b = () => fensterMasse(p.zeile.werte).b, h = () => fensterMasse(p.zeile.werte).h;
   const sel = () => zu().sel(), setSel = (v: string | null) => zu().setSel(v);
   const bauarten = () => { const l = typenZurArt(p.zeile.werte.art); return l.includes(a().typ) ? l : [...l, a().typ]; };
   const z = createMemo(() => zeichne(a(), b(), h(), 420, 380, true));

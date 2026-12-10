@@ -104,6 +104,7 @@ import { PositionElement } from './lvelement';
 import { BezugHinweis, BezugMarke, LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
 import { RechnungLeiter, RechnungRechts, Rechnungen } from './rechnungen';
 import { AvaHandy } from './avahandy';
+import { HonorarHandy } from './honorarhandy';
 import { planDerVersion, tagKurz, vorgaengerDaten } from './plandaten';
 import { vorgaengerLesen } from '../module/bauzeitenplan/schreibweise';
 import { vorgaengerSetzen } from '../module/bauzeitenplan/bearbeiten';
@@ -120,7 +121,7 @@ import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { GewerkeFirmen } from './gewerke';
 import { appOeffnen, springeZu } from './sprung';
 import { ArbeitszeitFenster, ProjektinfoFenster } from './arbeitszeit';
-import { BerichtDetails, BerichtLinks, Berichtsseite, berichtDetailsDa } from './bautagebuch';
+import { BerichtDetails, BerichtLinks, Berichtsseite, BtReiter, berichtDetailsDa } from './bautagebuch';
 import { neuerBericht } from '../module/bautagebuch/beipackzettel';
 import { aufraeumenOeffnen } from './aufraeumen';
 import { adressenEinlesen } from './adresseneinlesen';
@@ -660,6 +661,8 @@ const tuerAnsicht = (g: Gattung): Anpassung => ({ kopf: () => <AvaProjektKopf />
     hinweis: 'Wie in Excel: klicken/ziehen markiert (Umschalt erweitert, Zeilennummer markiert ganze Zeilen), Tippen oder Doppelklick schreibt, Entf löscht, Strg+C / Strg+X / Strg+V kopiert und fügt ein – auch aus Excel –, Strg+D füllt nach unten, Strg+R nach rechts, das Kästchen unten rechts an der Markierung zieht eine Reihe (Nummern zählen hoch), Strg+Z macht rückgängig. Rechtsklick: Menü wie in Excel. Spalten wählen: Rechtsklick auf den Tabellenkopf; Klick auf eine Gruppe über den Spalten klappt sie zu.' },
   detailsHinweis: 'Zeile anklicken – hier stehen dann alle ihre Felder. Mehrere Zeilen markieren: Änderungen gelten für alle.' });
 const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
+  // am Handy wie bisher oben im Bautagebuch: Bericht | Kontakte
+  'bautagebuch.kontakte': { oben: () => (handy() ? <BtReiter hier="kontakte" /> : undefined) },
   'dateien.planversand': { anzahlLinks: true },
   // Allplan-Kundenkataloge aus dem Baukasten (wie bisher „Allplan-Katalog“) – Ordner kukat1–5 für den Bürostandard
   'kataloge.bauteile': { knoepfe: () => [{ titel: 'Allplan-Katalog', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => void allplanKatalog() }] },
@@ -877,8 +880,11 @@ export const FENSTER: Record<string, (zu: () => void, oeffne: (id: string) => vo
   'bauzeitenplan.projektinfo': (zu, oeffne) => <ProjektinfoFenster onZu={zu} onArbeitszeit={() => oeffne('bauzeitenplan.frei')} />,
 };
 
-/** Apps mit eigener Handyansicht (Beipackzettel handy: 'eigen'): am Handy steht sie statt der Ansichten. */
-export const HANDY_APPS: Record<string, () => JSX.Element> = { ava: () => <AvaHandy />, bauzeitenplan: () => <BauzeitenplanHandy />, baukosten: () => <BaukostenHandy />, zeiten: () => <ZeitenHandy /> };
+/** Apps mit eigener Handyansicht (Beipackzettel handy: 'eigen'): am Handy steht sie statt der Ansichten. Schlüssel „app.ansicht“:
+ *  nur für diese eine Ansicht – die anderen der App bleiben am Handy wie sie sind (Honorar: Aufträge eigen, Überschlag und Nebenkosten nicht). */
+/** Die eigene Handyansicht für diese App und Ansicht – erst die der Ansicht, sonst die der ganzen App. */
+export const handyAppVon = (app: string, ansicht: string | undefined) => HANDY_APPS[`${app}.${ansicht ?? ''}`] ?? HANDY_APPS[app];
+export const HANDY_APPS: Record<string, () => JSX.Element> = { 'honorar.auftraege': () => <HonorarHandy />, ava: () => <AvaHandy />, bauzeitenplan: () => <BauzeitenplanHandy />, baukosten: () => <BaukostenHandy />, zeiten: () => <ZeitenHandy /> };
 
 /** Links unter den Katalogen (wie bisher „Preise“): womit die Katalogpreise auf heute und die Region umgerechnet werden. */
 function PreiseLinks(): JSX.Element {

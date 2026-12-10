@@ -122,6 +122,9 @@ test('Alles offen: Mails stehen die eingestellten Tage, mit Aufgabe nicht doppel
   assert.deepEqual(m.map((x) => x.ziel.id), ['m1']);
   assert.equal(m[0]!.text, 'Krüger');
   assert.equal(allesOffen({ ...q, mailTage: 3 }).filter((x) => x.art === 'mail').length, 2);   // Do → Mo, Di, Mi (ohne Wochenende)
+  // Prüfpflicht als Vorschlag (Wunsch 10.12.2026): mit Frist ab Eingang, steht auch nach den eingestellten Tagen, bis erledigt oder herübergezogen
+  const r = allesOffen({ ...q, mails: [z('m5', { betreff: 'AR 4', von_name: 'Krüger', zeit: '2026-11-20T09:00:00Z', art: 'Rechnung', projekt: 'p' })] }).filter((x) => x.art === 'mail');
+  assert.equal(r.length, 1); assert.equal(r[0]!.faellig, '2026-12-11'); assert.match(r[0]!.titel, /^Rechnung von Krüger prüfen und freigeben: AR 4/);
 });
 
 test('Zu-tun-Regeln: Skonto, Vergabe vor Baubeginn, Firma fehlt, Tagesbericht fehlt; Tage vorher, meine Projekte, später/ausgeblendet', async () => {

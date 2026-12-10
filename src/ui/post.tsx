@@ -31,8 +31,8 @@ const datumDe = (iso: unknown) => { const t = String(iso ?? ''); return /^\d{4}-
  *  leer bei Notizen. */
 /** Eine Mail des Posteingangs öffnen: im Mailprogramm (Outlook im Browser), sonst ihre Karte. Auch das Mail-Widget der Startseite. */
 /** Postfach jetzt lesen (sonst nach dem Rhythmus unter Mein Konto) – in „Alles offen“ und im Mail-Widget der Startseite. */
-export const postfachLesen = () => void ruf<{ neu: number; aufgaben: number; fehler: string[] }>('/api/eingang/abrufen', {})
-  .then((r) => hinweis(r.fehler.length && !r.neu ? r.fehler[0]! : `${r.neu ? `${r.neu} neue ${r.neu === 1 ? 'Mail' : 'Mails'} zu deinen Projekten` : 'Keine neuen Mails zu deinen Projekten'}${r.aufgaben ? ` · ${r.aufgaben} ${r.aufgaben === 1 ? 'Aufgabe' : 'Aufgaben'} mit Prüfpflicht` : ''}`),
+export const postfachLesen = () => void ruf<{ neu: number; fehler: string[] }>('/api/eingang/abrufen', {})
+  .then((r) => hinweis(r.fehler.length && !r.neu ? r.fehler[0]! : `${r.neu ? `${r.neu} neue ${r.neu === 1 ? 'Mail' : 'Mails'} zu deinen Projekten` : 'Keine neuen Mails zu deinen Projekten'}`),
     fehlerMelden);
 // im Mailclient des Bauportals öffnen (10.12.2026) – vorher Outlook im Browser
 export const mailOeffnen = (m: Zeile) => springeZu('eingang', m.id, { modul: 'post', ansicht: 'mails' });

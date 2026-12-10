@@ -38,7 +38,7 @@ import { sprung } from './sprung';
 import { lvFolge, lvReiter, lvVon, lvWaehlen, setLvBefehle, setLvReiter } from './avakopf';
 import { druckOeffnen } from './druck';
 import { positionZeigen, setZuZeigen, zuZeigen } from './lvzeigen';
-import { allePositionenVon, epVon, gaebAusgeben, gaebX86Ausgeben, gpMit, nachtragAnlegen, nachtragNeu } from './avadaten';
+import { allePositionenVon, epVon, gaebAusgeben, gaebPlanungAusgeben, gaebX86Ausgeben, gpMit, nachtragAnlegen, nachtragNeu } from './avadaten';
 import { LvExcelFenster, lvExcelAusgeben } from './lvexcel';
 import { LvAusDateiFenster } from './lvausdatei';
 import { lvImport, lvImportDatei } from './lvimport';
@@ -124,7 +124,9 @@ export function lvDateiKnoepfe(l: Zeile): Knopf[] {
   return [
     { titel: 'Export', zeichen: 'export', gruppe: 'Datei', rechts: true, gesperrt: !pos.length, tun: (e: MouseEvent) => zeigeMenue(e, [
       { titel: 'GAEB X83 – an die Bieter:innen', hinweis: 'ohne Preise', tun: () => gaebAusgeben(l) }, { titel: 'Excel zum Ausfüllen', tun: () => lvExcelAusgeben(l) },
-      { titel: 'GAEB X86 – Auftrags-LV', hinweis: vergeben ? 'mit Auftragspreisen und Nachträgen' : 'erst nach der Vergabe', gesperrt: !vergeben, tun: () => gaebX86Ausgeben(l) }]) },
+      { titel: 'GAEB X86 – Auftrags-LV', hinweis: vergeben ? 'mit Auftragspreisen und Nachträgen' : 'erst nach der Vergabe', gesperrt: !vergeben, tun: () => gaebX86Ausgeben(l) },
+      { titel: 'GAEB X81 – Leistungsbeschreibung', hinweis: 'für Planer:innen, ohne Preise', tun: () => gaebPlanungAusgeben(l, '81') },
+      { titel: 'GAEB X82 – Kostenansatz', hinweis: 'mit den geschätzten EP', tun: () => gaebPlanungAusgeben(l, '82') }]) },
     { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
       { titel: 'LV drucken …', tun: () => druckOeffnen('ava.lv', l.id) },
       { titel: 'Preisspiegel …', hinweis: angebote ? undefined : 'erst mit Angeboten', gesperrt: !angebote, tun: () => druckOeffnen('ava.preisspiegel', l.id) },

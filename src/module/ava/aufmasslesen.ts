@@ -1,6 +1,7 @@
-// Aufmaß der Firma aus einer Tabelle (Excel/CSV) lesen: Ordnungszahl und Menge je Zeile den Positionen des LV zuordnen.
+// Aufmaß der Firma aus einer Tabelle (Excel/CSV) oder GAEB (X31/X89) lesen: Ordnungszahl und Menge je Zeile den Positionen des LV zuordnen.
 // Reine Rechnung – im Browser und in den Tests gleich. Mehrere Zeilen derselben OZ (Aufmaßblatt mit Einzelansätzen) werden addiert.
 import type { Werte } from '../../kern/modell';
+import { gaebMengen } from './gaeb';
 
 type E = { id: string; werte: Werte };
 
@@ -23,7 +24,7 @@ export function mengeLesen(t: string): number | null {
 
 export interface AufmassTreffer { position: string; oz: string; menge: number; zeilen: number }
 export interface AufmassLesung {
-  /** Spaltennamen, die gelesen wurden */ ozSpalte: string; mengeSpalte: string;
+  /** was gelesen wurde – Satz für die Vorschau */ gelesen: string;
   treffer: AufmassTreffer[];
   /** OZ aus der Datei ohne passende Position */ fremd: string[];
 }
@@ -43,7 +44,14 @@ export function aufmassAusZeilen(zeilen: string[][], positionen: E[]): AufmassLe
   }
   if (kopf < 0) throw new Error('Keine Kopfzeile mit „OZ“ (oder „Position“) und „Menge“ gefunden.');
   const paare = zeilen.slice(kopf + 1).map((z) => ({ oz: (z[oz] ?? '').trim(), menge: mengeLesen(z[menge] ?? '') }));
-  return { ozSpalte: zeilen[kopf]![oz]!, mengeSpalte: zeilen[kopf]![menge]!, ...mengenZuordnen(paare, positionen) };
+  return { gelesen: `Spalte „${zeilen[kopf]![oz]!}“ als Ordnungszahl, „${zeilen[kopf]![menge]!}“ als Menge. Mehrere Zeilen einer Position werden addiert.`, ...mengenZuordnen(paare, positionen) };
+}
+
+/** Aufmaß der Firma als GAEB-Datei (X31 Mengenermittlung, X89 Rechnung, X84/X86): die Menge je Position nach OZ. */
+export function aufmassAusGaeb(quelle: string, positionen: E[]): AufmassLesung {
+  const g = gaebMengen(quelle);
+  const art = ({ '31': 'Mengenermittlung', '89': 'Rechnung', '84': 'Angebot', '86': 'Auftrag' } as Record<string, string>)[g.dp] ?? 'Leistungsverzeichnis';
+  return { gelesen: `GAEB X${g.dp || '?'} (${art}): Menge je Position nach der OZ${g.ansaetze ? ` – aus ${g.ansaetze} Aufmaßzeilen gerechnet von der Firma` : ''}.`, ...mengenZuordnen(g.paare, positionen) };
 }
 
 /** Mengen je OZ den Positionen zuordnen (auch für die Zeilen einer E-Rechnung): gleiche OZ addiert, fremde OZ gesammelt. */

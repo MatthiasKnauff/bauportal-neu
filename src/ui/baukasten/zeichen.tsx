@@ -1,7 +1,7 @@
 // Baustein „Zeichen“: die Symbole des Bauportals – eine Linien-Sammlung (Lucide, ISC-Lizenz), unter deutschen Namen.
 // Wer ein Symbol braucht, nimmt es hier; neue kommen in die Liste unten. Gezeichnet in der Textfarbe (currentColor).
 import type { JSX } from 'solid-js';
-import { Stamp, Euro, Signature, PanelsTopLeft,
+import { Stamp, Euro, Signature, PanelsTopLeft, ArrowLeft,
   Archive, ArchiveRestore, Bell, GripVertical, ArrowRightLeft, Database, IndentIncrease, IndentDecrease, ArrowUp, ArrowDown, Blocks, BookOpen, BookUser, Building2, Calendar, CalendarClock, CalendarPlus, Camera, ChartGantt, Check, ChevronDown, ChevronLeft,
   ChevronRight, CircleCheck, CircleHelp, ClipboardCheck, ClipboardList, Cloud, Columns3, Contact, Copy, Diamond, Download, ExternalLink, Eye,
   FileDown, FileText, FileUp, Flag, Folder, FolderKanban, GitBranch, Grid3x3, History, House, ImagePlus, Info, KeyRound, LayoutGrid, Library,
@@ -14,7 +14,7 @@ const ZEICHEN = {
   // allgemein
   griff: GripVertical, zurueck: Undo2, wieder: Redo2, neu: Plus, loeschen: Trash2, archiv: Archive, zurueckholen: ArchiveRestore, bearbeiten: Pencil, kopieren: Copy, ausschneiden: Scissors, unterbrechen: SquareSplitHorizontal, einfuegen: ClipboardPaste, duplizieren: CopyPlus, verknuepfen: Link, entkoppeln: Unlink, schliessen: X, fenster: ExternalLink,
   zuklappen: PanelRightClose, abdocken: AppWindow, andocken: PanelRight, suche: Search, aktualisieren: RefreshCw, hilfe: CircleHelp, info: Info, apps: Grid3x3, einstellungen: Settings,
-  links: ChevronLeft, rechts: ChevronRight, runter: ChevronDown, haken: Check, erledigt: CircleCheck, ansehen: Eye, schluessel: KeyRound,
+  links: ChevronLeft, pfeil_links: ArrowLeft, rechts: ChevronRight, runter: ChevronDown, haken: Check, erledigt: CircleCheck, ansehen: Eye, schluessel: KeyRound,
   // Ansicht und Liste
   gliederung: PanelLeft, tabelle: Table, kacheln: LayoutGrid, grundriss: PanelsTopLeft, spalten: Columns3, liste: List, baum: ListTree, todo_rein: ListPlus, todo_raus: ListMinus, aufraeumen: Paintbrush,
   zusammenfuehren: Merge, tauschen: ArrowRightLeft, verlauf: History, kalender: Calendar, arbeitszeit: CalendarClock,

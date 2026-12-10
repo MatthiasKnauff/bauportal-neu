@@ -1,5 +1,5 @@
 // Rechnung einlesen (wie das Angebot als Kette mit Schiebern, 01.12.2026): LV → Angebot → Auftrag → Rechnung. Quelle ist eine
-// E-Rechnung (XRechnung, ZUGFeRD), ein PDF, Scan, Foto, Word oder Excel der Firma. Kopf (Nummer, Datum, netto) und Positionen
+// E-Rechnung (XRechnung, ZUGFeRD), GAEB X89, ein PDF, Scan, Foto, Word oder Excel der Firma. Kopf (Nummer, Datum, netto) und Positionen
 // kommen aus der Datei; fehlt das LV oder der Auftrag, legt die Kette sie auf Wunsch an. Die Mengen gehen als „Menge laut Firma“
 // ins Aufmaß, das Original liegt danach bei der Rechnung (Projektordner) – mit den Stellen seiner Zahlen für „Prüfen im Dokument“.
 // Gerechnet in module/ava/rechnungimport, ausgeführt als ein Schritt (ein Rückgängig).
@@ -12,9 +12,10 @@ import { mengenZuordnen } from '../module/ava/aufmasslesen';
 import { RECHNUNGSARTEN } from '../module/ava/beipackzettel';
 import { eRechnungLesen, eRechnungXml, type ERechnung } from '../module/ava/erechnung';
 import { lvAusTabelle } from '../module/ava/lvexcel';
+import { gaebDekodieren } from '../module/ava/gaeb';
 import type { Vorschlag } from '../module/ava/lvlesen';
 import { nachOz } from '../module/ava/rechnung';
-import { rechnungAusDatei, rechnungKette, type Auslese, type LeseZeile } from '../module/ava/rechnungimport';
+import { rechnungAusDatei, rechnungAusGaeb, rechnungKette, type Auslese, type LeseZeile } from '../module/ava/rechnungimport';
 import { MengenTabelle, mengenBefehle } from './aufmasseinlesen';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { base64, dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
@@ -42,6 +43,11 @@ export async function lesen(f: File): Promise<Quelle | null> {
   const bytes = new Uint8Array(await f.arrayBuffer());
   const xml = /\.(pdf|xml)$/i.test(f.name) ? await eRechnungXml(bytes) : null;
   const e = xml ? eRechnungLesen(xml) : null;
+  // GAEB X89 (Rechnung als GAEB-Datei): Positionen mit Menge und EP der Firma, das Original kommt zur Rechnung
+  if (/\.(x|p)89$/i.test(f.name) || (/\.xml$/i.test(f.name) && !e && /<GAEB[\s>]/.test(new TextDecoder().decode(bytes.subarray(0, 2000))))) {
+    const g = rechnungAusGaeb(gaebDekodieren(bytes));
+    return { name: f.name, r: g.r, titel: g.titel, datei: f, text: g.r.firma, erechnung: false };
+  }
   if (/\.xml$/i.test(f.name)) return e ? { name: f.name, r: e, titel: [], text: e.firma, erechnung: true } : null;
   let g: (Gelesen & { zeilen: LeseZeile[] }) | null = null;
   try { g = await ruf<Gelesen & { zeilen: LeseZeile[] }>('/api/datei/lv', { name: f.name, inhalt: await base64(f) }); }
@@ -72,7 +78,7 @@ function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
     if (!lv()) setLv(lvVorschlag(firma()) || NEU);
     if (!name()) setName(x.name.replace(/\.[^.]+$/, ''));
   };
-  const datei = () => dateiWaehlen(`.xml,${DOKUMENTE}`, async (f) => { setLiest(true); try { const x = await lesen(f); if (x) geladen(x); else hinweis(`„${f.name}“ lässt sich nicht als Rechnung lesen.`, { art: 'fehler' }); } finally { setLiest(false); } });
+  const datei = () => dateiWaehlen(`.xml,.x89,.p89,.X89,.P89,${DOKUMENTE}`, async (f) => { setLiest(true); try { const x = await lesen(f); if (x) geladen(x); else hinweis(`„${f.name}“ lässt sich nicht als Rechnung lesen.`, { art: 'fehler' }); } finally { setLiest(false); } });
   const excel = () => tabelleWaehlen((d, t) => { try { const z = lvAusTabelle(t).zeilen;
     const zeilen = z.filter((x) => x.art !== 'titel').map((x) => ({ oz: x.oz, kurztext: x.kurztext, menge: x.menge, einheit: x.einheit, ep: x.ep, gp: x.menge != null && x.ep != null ? Math.round(x.menge * x.ep * 100) / 100 : null }));
     const titel = z.filter((x) => x.art === 'titel').map((x): Vorschlag => ({ art: 'titel', oz: x.oz, kurztext: x.kurztext, langtext: '', menge: null, einheit: '', ep: null, gp: null, zeilen: [] }));
@@ -180,7 +186,7 @@ export function RechnungEinlesen() {
 /** Die Rechnung der Firma zu einer schon angelegten Rechnung (wie bisher Schritt 1 „PDF lesen“): Stellen der Zahlen für „Prüfen im
  *  Dokument“, leere Angaben (Nummer, Datum, gefordert) und die Mengen laut Firma aus der Datei – ein Schritt; danach das Original. */
 export function belegDazu(r: Zeile): void {
-  dateiWaehlen(`.xml,${DOKUMENTE}`, async (f) => {
+  dateiWaehlen(`.xml,.x89,.p89,.X89,.P89,${DOKUMENTE}`, async (f) => {
     const x = await lesen(f);
     if (!x) { hinweis(`„${f.name}“ lässt sich nicht als Rechnung lesen.`, { art: 'fehler' }); return; }
     const lvId = String(r.werte.lv ?? ''), lv = sicht.lv?.[lvId];

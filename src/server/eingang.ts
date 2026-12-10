@@ -2,16 +2,16 @@
 // den eigenen Projekten zuordnen (module/post/eingang.ts) und als Übersicht ablegen – je Mail ein Eintrag „eingang“, den nur sie sieht.
 // Rechnungen, Nachträge, Angebote und Pläne werden gleich zur Aufgabe mit Frist (Prüfpflicht, eine Mail – eine Aufgabe). Gelesen wird
 // nach dem Rhythmus der Person (Mein Konto) oder auf Knopfdruck; geschrieben wird nie etwas ins Postfach.
-import { tagBerlin } from '../kern/datum';
+
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
-import { letzterTermin, merkmale, namenVon, nurKenntnis, pruefpflicht, zuordnen, angesprochen, type RohMail } from '../module/post/eingang';
+import { letzterTermin, merkmale, namenVon, nurKenntnis, zuordnen, angesprochen, type RohMail } from '../module/post/eingang';
 import { SYSTEM, type Db } from './db';
 import type { Benutzer } from './anmeldung';
-import { BUERO, mailsLesen, perApp } from './postfach';
+import { BUERO, mailAbo, mailsLesen, perApp } from './postfach';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 import { ADMIN_ROLLE } from '../kern/rechte';
 
@@ -48,7 +48,7 @@ async function meineProjekte(db: Db, uid: string) {
   }));
 }
 
-export interface Abruf { neu: number; aufgaben: number; fehler: string[]; bericht?: Pruefzeile[] }
+export interface Abruf { neu: number; fehler: string[]; bericht?: Pruefzeile[] }
 /** Eine Mail im Prüf-Posteingang (Wunsch 10.12.2026): ob sie im Widget steht – und wenn nicht, warum nicht. */
 export interface Pruefzeile { zeit: string; von: string; betreff: string; postfach: string; stand: 'neu' | 'da' | 'selbst' | 'kopie' | 'ohne_projekt'; projekt?: string | null }
 /** zeitraum: so viele Tage zurück statt ab dem letzten Lesen (verpasste Mails nachholen); nurSehen: nichts anlegen, nur den Bericht. */
@@ -56,7 +56,7 @@ export interface Abrufweise { tage?: number; nurSehen?: boolean }
 /** Alle Postfächer der Person lesen, zuordnen, ablegen. */
 export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutzer, 'id'>, holen: typeof fetch = fetch, weise: Abrufweise = {}): Promise<Abruf> {
   const u = (await db.query('select name, email, eingang_stand from o_benutzer where id = $1', [wer.id])).rows[0] as { name?: string; email?: string; eingang_stand?: string } | undefined;
-  if (!u) return { neu: 0, aufgaben: 0, fehler: [] };
+  if (!u) return { neu: 0, fehler: [] };
   const seit = weise.tage ? new Date(Date.now() - Math.min(31, Math.max(1, weise.tage)) * tag)
     : new Date(Math.max(Date.parse(u.eingang_stand ?? '') || 0, Date.now() - 3 * tag) - 3600000);   // eine Stunde Überlappung – doppelte erkennt die Kennung
   const bericht: Pruefzeile[] = [];
@@ -68,39 +68,32 @@ export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutze
   const gelernt = Object.fromEntries((await db.query('select von, projekt from o_eingang where benutzer = $1 and projekt is not null and not geloescht order by zeit', [wer.id])).rows.map((r) => [String(r.von), String(r.projekt)]));
   const P = await meineProjekte(db, wer.id), namen = namenVon(String(u.name ?? ''));
   const befehle: Befehl[] = [], gesehen = new Set<string>();
-  let aufgaben = 0;
   for (const m of mails.sort((a, b) => a.zeit.localeCompare(b.zeit))) {
     if (gesehen.has(m.id)) continue;
     gesehen.add(m.id);
     if (bekannt.has(m.id)) { merke(m, 'da'); continue; }
-    if (ich.has(m.von) || m.von === m.postfach) { merke(m, 'selbst'); continue; }   // selbst geschickt (auch die Kopie im Büro-Postfach)
+    if (m.vomBauportal || ich.has(m.von) || m.von === m.postfach) { merke(m, 'selbst'); continue; }   // auch, was das Bauportal selbst verschickt hat   // selbst geschickt (auch die Kopie im Büro-Postfach)
     if (nurKenntnis(m, new Set([...ich, m.postfach])) && !angesprochen(m.suchtext || m.vorschau, namen)) { merke(m, 'kopie'); continue; }   // nur in CC
     const z = zuordnen(m, P, namen, gelernt); if (!z) { merke(m, 'ohne_projekt'); continue; }
     if (weise.nurSehen) { merke(m, 'neu', z.projekt); continue; }
-    const id = randomUUID(), eingang = tagBerlin(m.zeit);
-    const pp = pruefpflicht(m, z.art, eingang), aufgabe = pp ? randomUUID() : null;
-    if (pp && aufgabe) {
-      befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'posteingang', objekt: 'aufgabe', art: 'anlegen', objektId: aufgabe,
-        werte: { titel: pp.titel, faellig: pp.faellig, notiz: pp.notiz, projekt: z.projekt, personen: wer.id, von: wer.id } });
-      aufgaben++;
-    }
+    const id = randomUUID();
     befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'posteingang', objekt: 'eingang', art: 'anlegen', objektId: id, werte: {
       benutzer: wer.id, betreff: m.betreff.slice(0, 300) || '(ohne Betreff)', von_name: m.vonName.slice(0, 160), von: m.von.slice(0, 200) || null, zeit: m.zeit.slice(0, 25),
       art: z.art, projekt: z.projekt, grund: z.grund, vorschau: m.vorschau.slice(0, 400), anhaenge: m.anhaenge.join(', ').slice(0, 400) || null,
-      link: m.link.slice(0, 1000) || null, postfach: m.postfach, mail_id: m.id, quelle_id: m.quelle ?? null, aufgabe, erledigt: false } });
+      link: m.link.slice(0, 1000) || null, postfach: m.postfach, mail_id: m.id, quelle_id: m.quelle ?? null, erledigt: false } });
   }
-  if (!pf.length || fehler.length === pf.length) return { neu: 0, aufgaben: 0, fehler: pf.length ? fehler : ['Für dich ist noch kein Postfach eingerichtet (Mein Konto → Postfach)'] };
-  if (weise.nurSehen) return { neu: 0, aufgaben: 0, fehler, bericht: bericht.sort((x, y) => y.zeit.localeCompare(x.zeit)) };
-  if (weise.tage && !befehle.length) return { neu: 0, aufgaben: 0, fehler };   // nachgeholt, nichts dazu – der Stand des regelmäßigen Lesens bleibt
+  if (!pf.length || fehler.length === pf.length) return { neu: 0, fehler: pf.length ? fehler : ['Für dich ist noch kein Postfach eingerichtet (Mein Konto → Postfach)'] };
+  if (weise.nurSehen) return { neu: 0, fehler, bericht: bericht.sort((x, y) => y.zeit.localeCompare(x.zeit)) };
+  if (weise.tage && !befehle.length) return { neu: 0, fehler };   // nachgeholt, nichts dazu – der Stand des regelmäßigen Lesens bleibt
   befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'posteingang', objekt: 'benutzer', art: 'aendern', objektId: wer.id, werte: { eingang_stand: new Date().toISOString() } });
   await vorgangAusfuehren(db, register, SYSTEM, befehle);
-  return { neu: befehle.filter((b) => b.objekt === 'eingang').length, aufgaben, fehler };
+  return { neu: befehle.filter((b) => b.objekt === 'eingang').length, fehler };
 }
 
 export function eingangRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   const laufend = new Set<string>();
   const einmal = async (wer: Benutzer): Promise<Abruf> => {
-    if (laufend.has(wer.id)) return { neu: 0, aufgaben: 0, fehler: ['Das Postfach wird gerade gelesen'] };
+    if (laufend.has(wer.id)) return { neu: 0, fehler: ['Das Postfach wird gerade gelesen'] };
     laufend.add(wer.id);
     try { const r = await abrufen(e.db, e.register, wer); if (r.neu) e.nachBefehlen(); return r; } finally { laufend.delete(wer.id); }
   };
@@ -110,9 +103,47 @@ export function eingangRouten(app: FastifyInstance, e: { db: Db; register: Modul
   app.post('/api/eingang/pruefen', { preHandler: e.nurAngemeldet }, async (req) => abrufen(e.db, e.register, req.benutzer!, fetch, { tage: tageAus(req), nurSehen: true }));
   app.post('/api/eingang/nachholen', { preHandler: e.nurAngemeldet }, async (req) => {
     const wer = req.benutzer!;
-    if (laufend.has(wer.id)) return { neu: 0, aufgaben: 0, fehler: ['Das Postfach wird gerade gelesen'] };
+    if (laufend.has(wer.id)) return { neu: 0, fehler: ['Das Postfach wird gerade gelesen'] };
     laufend.add(wer.id);
     try { const r = await abrufen(e.db, e.register, wer, fetch, { tage: tageAus(req) }); if (r.neu) e.nachBefehlen(); return r; } finally { laufend.delete(wer.id); }
+  });
+
+  // Mails sofort (Wunsch 10.12.2026): wer „sofort“ eingestellt hat, für dessen Postfächer bei Microsoft 365 meldet Microsoft jede neue Mail
+  // an /api/mail/push – das Bauportal liest dann das Postfach wie sonst auch (dieselbe Zuordnung, dieselben Regeln). Geht das nicht
+  // (Postfach nicht bei Microsoft, Bauportal von außen nicht erreichbar), bleibt es beim Lesen alle fünf Minuten.
+  const pushUrl = () => { const b = process.env.BAUPORTAL_URL?.replace(/\/+$/, ''); return b?.startsWith('https://') ? `${b}/api/mail/push` : null; };
+  const sofortLeute = async () => (await e.db.query("select id, name, anmeldename from o_benutzer where not geloescht and not coalesce(gesperrt, false) and eingang_rhythmus = 'sofort'")).rows
+    .map((r) => ({ id: String(r.id), name: String(r.name ?? ''), anmeldename: String(r.anmeldename ?? '') }) as Benutzer);
+  const abosPflegen = async () => {
+    const url = pushUrl(); if (!url) return;
+    const brauchen = new Set<string>();
+    for (const l of await sofortLeute()) for (const pf of await postfaecherVon(e.db, l.id)) brauchen.add(pf);
+    const da = new Map((await e.db.query('select postfach, abo, geheim, bis from kern_mailabo')).rows.map((r) => [String(r.postfach), r as { abo: string; geheim: string; bis: Date }]));
+    for (const [pf] of da) if (!brauchen.has(pf)) await e.db.query('delete from kern_mailabo where postfach = $1', [pf]);   // läuft bei Microsoft von selbst aus
+    for (const pf of brauchen) {
+      const alt = da.get(pf);
+      if (alt && new Date(alt.bis).getTime() - Date.now() > 24 * 3600000) continue;   // noch über einen Tag gültig
+      const geheim = alt?.geheim ?? randomUUID();
+      try {
+        const a = await mailAbo(e.db, e.register, pf, { id: alt?.abo, url, geheim, bis: new Date(Date.now() + 2.5 * 24 * 3600000) });   // Microsoft erlaubt bei Mails knapp drei Tage
+        if (a) await e.db.query('insert into kern_mailabo (postfach, abo, geheim, bis) values ($1, $2, $3, $4) on conflict (postfach) do update set abo = excluded.abo, geheim = excluded.geheim, bis = excluded.bis', [pf, a.id, geheim, a.bis]);
+      } catch (err) { console.error('Mails sofort:', pf, (err as Error).message); }
+    }
+  };
+  let wartet = new Set<string>(), bald: NodeJS.Timeout | null = null;
+  app.post('/api/mail/push', async (req, reply) => {
+    const q = req.query as { validationToken?: string };
+    if (q.validationToken) return reply.type('text/plain').send(q.validationToken);   // Microsoft prüft die Adresse beim Anlegen des Abos
+    const v = ((req.body ?? {}) as { value?: { subscriptionId?: string; clientState?: string }[] }).value ?? [];
+    for (const x of v) {
+      const z = (await e.db.query('select postfach from kern_mailabo where abo = $1 and geheim = $2', [String(x.subscriptionId ?? ''), String(x.clientState ?? '')])).rows[0];
+      if (z) wartet.add(String(z.postfach));
+    }
+    // gebündelt: mehrere Mails kurz nacheinander lösen ein Lesen aus
+    if (wartet.size && !bald) bald = setTimeout(() => { const pfs = wartet; wartet = new Set(); bald = null; void (async () => {
+      for (const l of await sofortLeute()) if ((await postfaecherVon(e.db, l.id)).some((pf) => pfs.has(pf))) { try { await einmal(l); } catch (err) { console.error('Mails sofort:', (err as Error).message); } }
+    })(); }, 3000);
+    return reply.code(202).send();
   });
 
   // alle fünf Minuten: wessen planmäßiger Abruf fällig ist (Rhythmus und Uhrzeit aus Mein Konto, ab Werk einmal am Tag um 8:00)
@@ -120,6 +151,7 @@ export function eingangRouten(app: FastifyInstance, e: { db: Db; register: Modul
   const takt = setInterval(() => {
     if (laeuft) return; laeuft = true;
     (async () => {
+      await abosPflegen().catch((err) => console.error('Mails sofort:', (err as Error).message));
       const jetzt = jetztBerlin();
       // wer überhaupt ein Postfach hat – dieselbe Regel wie beim Lesen (postfaecherVon)
       const leute = (await e.db.query('select b.id, b.name, b.anmeldename, b.eingang_rhythmus, b.eingang_uhrzeit, b.eingang_stand from o_benutzer b where not b.geloescht and not coalesce(b.gesperrt, false)')).rows;
@@ -133,5 +165,5 @@ export function eingangRouten(app: FastifyInstance, e: { db: Db; register: Modul
     })().catch((err) => console.error('Posteingang:', err)).finally(() => { laeuft = false; });
   }, 5 * 60000);
   takt.unref();
-  app.addHook('onClose', async () => { clearInterval(takt); });
+  app.addHook('onClose', async () => { clearInterval(takt); if (bald) clearTimeout(bald); });
 }

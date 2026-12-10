@@ -562,6 +562,14 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .berechnet tbody.zusammen-bleiben { break-inside: avoid; }
   .berechnet table.eng { table-layout: fixed; font-size: 7.5pt; } .berechnet table.eng th, .berechnet table.eng td { padding: .5mm .8mm; overflow-wrap: anywhere; }
   .berechnet table.eng .rechts { white-space: normal; } .berechnet tr.gruppen th { text-align: center; border-bottom: .2mm solid #999; font-size: .95em; }
+  /* mit Gruppen (je Bieter:in EP | GP): Breite nach dem Inhalt – EP und GP eng beieinander, Abstand zwischen den Gruppen, den Rest nimmt der Text */
+  .berechnet table.mit-gruppen { table-layout: auto; } .berechnet table.mit-gruppen .in-gruppe { width: 1%; white-space: nowrap; }
+  .berechnet table.mit-gruppen .gruppe-anfang { padding-left: 5mm; } .berechnet table.mit-gruppen td.zweizeilig { min-width: 28mm; }
+  /* mehr als vier Gruppen (Preisspiegel bis 8 Bieter:innen auf A4 quer): etwas kleiner und enger, damit alles aufs Blatt passt */
+  .berechnet table.mit-gruppen.viele { font-size: 6.5pt; } .berechnet table.mit-gruppen.viele .gruppe-anfang { padding-left: 2.5mm; }
+  /* mehr als acht (bis 16 Bieter:innen auf A3 quer) */
+  .berechnet table.mit-gruppen.sehr-viele { font-size: 5.6pt; } .berechnet table.mit-gruppen.sehr-viele .gruppe-anfang { padding-left: 1.5mm; }
+  .berechnet table.mit-gruppen.sehr-viele th, .berechnet table.mit-gruppen.sehr-viele td { padding-left: .5mm; padding-right: .5mm; }
   .berechnet td.zweizeilig > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .berechnet tr.lang td { white-space: pre-line; font-size: .9em; color: #333; padding-top: 0; }
   .berechnet tr.hinweis td { font-style: italic; color: #444; }
@@ -663,8 +671,15 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     if (b.art === 'berechnet') {
       const T = d.berechnet?.(b.id, wahlVon(e, b.id)) ?? [];
       if (!T.length && !bearbeiten) return '';
-      return huelle(b.id, `berechnet${T.length ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${T.map((t) => `${t.titel ? `<h3>${sicher(t.titel)}</h3>` : ''}<table class="${[t.fliesstext ? 'fliess' : '', t.eng ? 'eng' : ''].filter(Boolean).join(' ')}">${t.spalten.some((x) => x.breite) ? `<colgroup>${t.spalten.map((x) => `<col${x.breite ? ` style="width:${x.breite}%"` : ''}>`).join('')}</colgroup>` : ''}${t.spalten.some((x) => x.titel) ? `<thead>${t.gruppen ? `<tr class="gruppen">${t.gruppen.map((g) => `<th colspan="${g.spalten}">${sicher(g.titel)}</th>`).join('')}</tr>` : ''}<tr>${t.spalten.map((x) => `<th class="${x.rechts ? 'rechts' : ''}">${sicher(x.titel)}</th>`).join('')}</tr></thead>` : ''}<tbody>${
-        teileZusammen(t).map((teil, k) => `${k ? '</tbody><tbody class="zusammen-bleiben">' : ''}${teil.map((z) => `<tr class="${z.art ?? ''}">${z.zellen.map((c, i) => `<td class="${[t.spalten[i]?.rechts ? 'rechts' : '', t.spalten[i]?.zweizeilig ? 'zweizeilig' : ''].filter(Boolean).join(' ')}">${t.spalten[i]?.zweizeilig && z.art !== 'lang' ? `<span>${sicher(c)}</span>` : sicher(c)}${z.abweichung?.[i] != null ? `<br>${abweichungHtml(z.abweichung[i]!)}` : ''}</td>`).join('')}</tr>`).join('')}`).join('')}</tbody></table>`).join('') || '<p>–</p>'}`);
+      // Gruppen (z. B. je Bieter:in „EP | GP“, Wunsch 10.12.2026): die Spalten einer Gruppe so schmal wie ihr Inhalt und eng beieinander,
+      // zwischen den Gruppen mehr Abstand, der Name mittig darüber – den Rest der Breite nimmt die Leistung
+      const gk = new Map<DruckTabelle, string[]>(), mitGruppen = (t: DruckTabelle) => !!t.gruppen?.some((g) => g.titel);
+      const gruppenKlasse = (t: DruckTabelle): string[] => { const da = gk.get(t); if (da) return da; const k: string[] = []; let i = 0;
+        // Spalten außerhalb der Gruppen (OZ, Menge, EH) ebenso knapp – nur der Text (zweizeilig) nimmt den Rest
+        if (mitGruppen(t)) for (const g of t.gruppen!) { for (let j = 0; j < g.spalten; j++) k[i + j] = g.titel ? `in-gruppe${j === 0 ? ' gruppe-anfang' : ''}` : t.spalten[i + j]?.zweizeilig ? '' : 'in-gruppe'; i += g.spalten; }
+        gk.set(t, k); return k; };
+      return huelle(b.id, `berechnet${T.length ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${T.map((t) => `${t.titel ? `<h3>${sicher(t.titel)}</h3>` : ''}<table class="${[t.fliesstext ? 'fliess' : '', t.eng ? 'eng' : '', mitGruppen(t) ? 'mit-gruppen' : '', (t.gruppen?.filter((g) => g.titel).length ?? 0) > 8 ? 'viele sehr-viele' : (t.gruppen?.filter((g) => g.titel).length ?? 0) > 4 ? 'viele' : ''].filter(Boolean).join(' ')}">${t.spalten.some((x) => x.breite) && !mitGruppen(t) ? `<colgroup>${t.spalten.map((x) => `<col${x.breite ? ` style="width:${x.breite}%"` : ''}>`).join('')}</colgroup>` : ''}${t.spalten.some((x) => x.titel) ? `<thead>${t.gruppen ? `<tr class="gruppen">${t.gruppen.map((g) => `<th colspan="${g.spalten}"${g.titel ? ' class="gruppe-anfang"' : ''}>${sicher(g.titel)}</th>`).join('')}</tr>` : ''}<tr>${t.spalten.map((x, i) => `<th class="${[x.rechts ? 'rechts' : '', gruppenKlasse(t)[i] ?? ''].filter(Boolean).join(' ')}">${sicher(x.titel)}</th>`).join('')}</tr></thead>` : ''}<tbody>${
+        teileZusammen(t).map((teil, k) => `${k ? '</tbody><tbody class="zusammen-bleiben">' : ''}${teil.map((z) => `<tr class="${z.art ?? ''}">${z.zellen.map((c, i) => `<td class="${[t.spalten[i]?.rechts ? 'rechts' : '', t.spalten[i]?.zweizeilig ? 'zweizeilig' : '', gruppenKlasse(t)[i] ?? ''].filter(Boolean).join(' ')}">${t.spalten[i]?.zweizeilig && z.art !== 'lang' ? `<span>${sicher(c)}</span>` : sicher(c)}${z.abweichung?.[i] != null ? `<br>${abweichungHtml(z.abweichung[i]!)}` : ''}</td>`).join('')}</tr>`).join('')}`).join('')}</tbody></table>`).join('') || '<p>–</p>'}`);
     }
     if (b.art === 'karte') {
       const mm = kartenFlaeche(a, e, d, b.id);

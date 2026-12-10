@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { entwurfAusFormular, entwurfAusGaeb, fehlt, pflicht, summe, zahlAus, type Lage } from '../src/server/partnerangebot';
+import { angebotHtml, entwurfAusFormular, entwurfAusGaeb, fehlt, pflicht, summe, zahlAus, type Lage } from '../src/server/partnerangebot';
 import { gaebSchreiben } from '../src/module/ava/gaeb';
 
 const lage = (bedarf = 'lv', zusatz = false): Lage => ({
@@ -46,4 +46,14 @@ test('Online-Angebot: Preise aus der GAEB-Datei der Bieter:in (X84) – über OZ
   ], '84', (oz) => (oz === '01.0010' ? 27.4 : oz === '01.0030' ? 1800 : null));
   const r = entwurfAusGaeb(l, new TextEncoder().encode(x84));
   assert.equal(r.treffer, 2); assert.equal(r.entwurf.ep.n, 27.4); assert.equal(r.entwurf.ep.p, 1800);
+});
+
+test('Online-Angebot: die Ansicht eines Fensters steht an der Position – wie im gedruckten LV, „nicht im LV“ auch online nicht (10.12.2026)', async () => {
+  const { tuerenInsLv } = await import('../src/module/ava/tueren');
+  const plan = tuerenInsLv([{ id: 'f1', werte: { art: 'Fenster', anzahl: 1 } }], 'q', { lang: true }).find((x) => x.art === 'normal')!;
+  assert.ok(plan.skizze?.startsWith('<svg'), 'Ansicht auch ohne Maße (Vorgabe wie im Fensterbau)');
+  assert.equal(plan.skizzeMass, undefined, 'Maßkette erst mit eingetragenen Maßen');
+  const svg = plan.skizze!, l = lage(); l.positionen[1]!.w.skizze = svg; l.positionen[3]!.w.skizze = svg; l.positionen[3]!.w.ohne_skizze = true;
+  const html = angebotHtml(l, '/partner/x', {}, '');
+  assert.equal((html.match(/class="lv-skizze"/g) ?? []).length, 1);
 });

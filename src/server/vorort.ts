@@ -34,10 +34,11 @@ const anschrift = (p: { strasse?: string; plz?: string; ort?: string }) => [p.st
 
 /** Nächste Baustelle im Umkreis (laufende Projekte mit Anschrift). */
 async function baustelle(db: Db, o: Ort, radius: number): Promise<{ id: string; name: string } | null> {
-  const P = (await db.query(`select id, name, nummer, strasse, plz, ort from "o_projekt" where not geloescht and status <> 'archiviert' and (strasse <> '' or ort <> '')`)).rows as { id: string; name: string; nummer: string; strasse: string; plz: string; ort: string }[];
+  const P = (await db.query(`select id, name, nummer, strasse, plz, ort, lat, lon from "o_projekt" where not geloescht and status <> 'archiviert' and (lat is not null or strasse <> '' or ort <> '')`)).rows as ({ id: string; name: string; nummer: string; lat: number | null; lon: number | null } & { strasse: string; plz: string; ort: string })[];
   let best: { d: number; p: (typeof P)[number] } | null = null;
   for (const p of P) {
-    const l = await lage(db, anschrift(p)); if (!l) continue;
+    // der gespeicherte Standort des Projekts (wie bisher) vor der Anschrift
+    const l = p.lat != null && p.lon != null ? { lat: Number(p.lat), lon: Number(p.lon) } : await lage(db, anschrift(p)); if (!l) continue;
     const d = abstand(o.lat, o.lon, l.lat, l.lon);
     if (d <= radius && (!best || d < best.d)) best = { d, p };
   }

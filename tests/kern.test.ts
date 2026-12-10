@@ -695,6 +695,12 @@ test('Wetter: Anschrift der Baustelle → Koordinaten → Werte für Tag und Stu
     await assert.rejects(wetterFuer(db, als(leitung, 'bueroleitung'), leer, '2026-11-24', ''), /Anschrift der Baustelle/);
     await assert.rejects(wetterFuer(db, als(leitung, 'bueroleitung'), fern, '2026-11-24', ''), /nicht gefunden/);
     await assert.rejects(wetterFuer(db, als(gast, 'gast'), p, '2026-11-24', ''), /gibt es nicht/, 'nur für Projekte, die man sehen darf');
+    // gespeicherter Standort des Projekts (wie bisher lat/lon, aus der Übernahme): gilt vor der Anschrift – auch ohne Anschrift
+    await tun(db, leitung, { objekt: 'projekt', art: 'aendern', objektId: leer, werte: { lat: 51.51234, lon: 7.46789 } });
+    const suchen = gesehen.filter((u) => u.startsWith('/search')).length;
+    await wetterFuer(db, als(leitung, 'bueroleitung'), leer, '2026-11-24', '09:30');
+    assert.ok(gesehen.at(-1)!.includes('latitude=51.512&longitude=7.468'), 'Wetter am gespeicherten Standort (gerundet)');
+    assert.equal(gesehen.filter((u) => u.startsWith('/search')).length, suchen, 'ohne Suche nach der Anschrift');
   } finally { await weg(); netz.close(); }
 });
 
@@ -749,7 +755,7 @@ test('Aufbau: jede Datei ist ein Baustein mit Beschreibung, die Prüfregeln find
 test('Übernahme aus dem alten Bautagebuch: Export → Objekte, wiederholbar, nichts doppelt', async () => {
   const exp = { format: 1, tables: {
     contacts: [{ id: 1, name: 'Rohbau Schmitz GmbH', trade: 'Rohbau', phone: '0201 1', email: 'kaputt', art: '' }, { id: 2, name: 'Gerüstbau Ruhr', trade: 'Gerüst' }],
-    projects: [{ id: 5, name: 'Haus A', client: 'Familie Muster', street: 'Musterweg 1', zip: '45127', city: 'Essen', folder: '2026-01 Haus A', archived: 0 }, { id: 6, name: 'Altprojekt', archived: 1 }],
+    projects: [{ id: 5, name: 'Haus A', client: 'Familie Muster', street: 'Musterweg 1', zip: '45127', city: 'Essen', folder: '2026-01 Haus A', archived: 0, lat: 51.4556, lon: 7.0115 }, { id: 6, name: 'Altprojekt', archived: 1 }],
     reports: [{ id: 10, project_id: 5, number: 3, date: '2026-04-15', time: '09:15', weather: 'Bedeckt', precip: 'leichter Regen', temp: '7.5', humidity: '81', wind: '12', site_manager: 'Unbekannt, leitung', chk_tidy: 1, chk_photos: 1 },
       { id: 11, project_id: 5, number: 4, date: '' }, { id: 12, project_id: 99, number: 1, date: '2026-01-01' }],
     items: [{ id: 100, report_id: 10, kind: 'anwesende', text: 'Rohbau Schmitz GmbH', contact_id: 1, activity: 'Schalung Decke', headcount: 4 },
@@ -780,6 +786,8 @@ test('Übernahme aus dem alten Bautagebuch: Export → Objekte, wiederholbar, ni
     assert.deepEqual([o.kontakt!.length, kontakt.werte.name, kontakt.werte.ort, kontakt.werte.gewerk, kontakt.werte.kennung], [2, 'rohbau schmitz gmbh', 'Essen', 'Rohbau', 'alt:kontakt:1'], 'vorhandener Kontakt wird weitergeführt; was von Hand dasteht, bleibt');
     const bericht = o.tagesbericht![0]!;
     assert.deepEqual([bericht.werte.bauleitung, bericht.herkunft?.wetter, o.projekt!.find((x) => x.id === bericht.werte.projekt)!.werte.ordner], [leitung.id, 'uebernahme', '2026-01 Haus A'], 'Bauleitung über den Namen gefunden');
+    { const hausA = o.projekt!.find((x) => x.id === bericht.werte.projekt)!.werte, alt = o.projekt!.find((x) => x.werte.name === 'Altprojekt')!.werte;
+      assert.deepEqual([hausA.lat, hausA.lon, alt.lat ?? null], [51.4556, 7.0115, null], 'Standort des Projekts übernommen (wie bisher lat/lon)'); }
     const mangel = o.bericht_eintrag!.find((x) => x.werte.art === 'mangel')!;
     assert.deepEqual([mangel.werte.erledigt, mangel.werte.frist, mangel.werte.bericht, o.kontakt!.find((x) => x.id === mangel.werte.firma)!.werte.name], [true, '2026-05-01', bericht.id, 'Gerüstbau Ruhr']);
     assert.equal((await altdatenPlanen(db, register, wer, u)).liste.length, 0, 'derselbe Export noch einmal: nichts zu tun');
@@ -1669,7 +1677,7 @@ test('Aufmaß einlesen: Kopfzeile finden, OZ zuordnen (01.0010 = 1.10), Zeilen a
     ['01.0099', 'Zusatz', '', '1'],
     ['', 'Summe', '', '24'],
   ], pos);
-  assert.equal(l.mengeSpalte, 'Menge');
+  assert.match(l.gelesen, /„Pos\.“ als Ordnungszahl, „Menge“ als Menge/);
   assert.deepEqual(l.treffer.map((t) => [t.position, t.menge, t.zeilen]), [['p1', 20, 2], ['p2', 4, 1]]);
   assert.deepEqual(l.fremd, ['01.0099']);
   assert.throws(() => a.aufmassAusZeilen([['a', 'b']], pos), /Kopfzeile/);
@@ -1933,7 +1941,7 @@ test('Ausdrucke des LV: Preisspiegel, Massenermittlung, Leistungen eines Nachtra
   const t = d.preisspiegelTabelle(pos, ang, pr, (k) => ({ k1: 'Abel', k2: 'Bau' } as Record<string, string>)[k]!)[0]!;
   assert.deepEqual(t.gruppen!.slice(1).map((g) => g.titel), ['Abel', 'Bau']);                                  // je Bieter:in EP und GP (07.12.2026)
   assert.deepEqual(t.spalten.slice(4).map((x) => x.titel), ['EP', 'GP', 'EP', 'GP']);
-  assert.ok(t.eng && t.spalten[1]!.zweizeilig && Math.round(t.spalten.reduce((x, y) => x + (y.breite ?? 0), 0)) === 100, 'schmal, Breiten zusammen 100 %');
+  assert.ok(t.eng && t.spalten[1]!.zweizeilig && t.spalten.every((x) => !x.breite), 'schmal, Breiten nach dem Inhalt (10.12.2026: EP und GP eng beieinander)');
   assert.deepEqual(t.zeilen.find((z) => z.zellen[0] === '01.0010')!.zellen.slice(4), ['2,00', '20,00', '◆ 1,00', '10,00']);   // der günstigste markiert
   assert.ok(!t.zeilen.some((z) => z.zellen[0] === 'N1.0010'), 'Nachträge nicht im Preisspiegel');
   assert.deepEqual(t.zeilen.find((z) => z.zellen[1] === 'Rang')!.zellen.slice(4), ['', '2', '', '1']);      // beide 50 €, Bau nach 10 % Nachlass 45 €
@@ -1950,7 +1958,7 @@ test('Ausdrucke des LV: Preisspiegel, Massenermittlung, Leistungen eines Nachtra
   const posS = pos.map((q) => (q.id === 'a' ? { ...q, werte: { ...q.werte, ep: 1 } } : q.id === 'b' ? { ...q, werte: { ...q.werte, ep: 4 } } : q));
   const ts = d.preisspiegelTabelle(posS, ang, pr, (k) => ({ k1: 'Abel', k2: 'Bau' } as Record<string, string>)[k]!, { schaetzung: true, mittel: true, abweichung: 'mittel' })[0]!;
   assert.deepEqual(ts.gruppen!.slice(1).map((g) => g.titel), ['Abel', 'Bau', 'Schätzung', 'Mittelwert']);
-  assert.ok(Math.round(ts.spalten.reduce((x, y) => x + (y.breite ?? 0), 0)) === 100, 'mit Schätzung und Mittel: Breiten zusammen 100 %');
+  assert.ok(ts.spalten.every((x) => !x.breite), 'mit Schätzung und Mittel: Breiten nach dem Inhalt');
   const za = ts.zeilen.find((z) => z.zellen[0] === '01.0010')!;
   assert.deepEqual(za.zellen.slice(8), ['1,00', '10,00', '1,50', '15,00']);                  // Schätzung 1 €, Mittel aus 2 und 1
   assert.equal(Math.round(za.abweichung![4]!), 33);                                          // Abel 2 € gegen Mittel 1,50 €: +33 %
@@ -3472,7 +3480,7 @@ test('Skizze auf PDF-Seiten: Punkte der Anzeige auf die (auch gedrehte) Seite, F
   assert.equal(strichLinien({ form: 'haken', farbe: '#111111', punkte: [[5, 5]] }, 1)[0]!.length, 3);
 });
 
-test('Druckwerk: Papier A4/A3 hoch/quer – eingestellt, nach dem Inhalt (Preisspiegel immer quer, ab 5 Bieter:innen A3) oder ab Werk', async () => {
+test('Druckwerk: Papier A4/A3 hoch/quer – eingestellt, nach dem Inhalt (Preisspiegel immer quer, A4 bis 8 Bieter:innen, darüber A3) oder ab Werk', async () => {
   const { papier, papierNachInhalt } = await import('../src/kern/druck');
   const { DRUCKQUELLEN } = await import('../src/module/druckquellen');
   const a = { id: 'x', titel: 'Preisspiegel', objekt: 'lv', dateiname: '', fuss: '', bloecke: [{ id: 'p', art: 'berechnet', quelle: 'ava.preisspiegel', titel: 'P' }] } as never;
@@ -3480,8 +3488,10 @@ test('Druckwerk: Papier A4/A3 hoch/quer – eingestellt, nach dem Inhalt (Preiss
   const d = (n: number) => ({ berechnet: () => tab(n) }) as never;
   assert.equal(papier(a, {}).titel, 'A4 hoch');
   assert.equal(papierNachInhalt(a, {}, d(4), DRUCKQUELLEN), 'quer');
-  assert.equal(papierNachInhalt(a, {}, d(5), DRUCKQUELLEN), 'a3quer');
-  assert.equal(papierNachInhalt(a, { 'p.papier.aus': 'ja' }, d(5), DRUCKQUELLEN), undefined, 'abgeschaltet');
+  assert.equal(papierNachInhalt(a, {}, d(8), DRUCKQUELLEN), 'quer');
+  assert.equal(papierNachInhalt(a, {}, d(9), DRUCKQUELLEN), 'a3quer');
+  assert.equal(papierNachInhalt(a, {}, d(16), DRUCKQUELLEN), 'a3quer');
+  assert.equal(papierNachInhalt(a, { 'p.papier.aus': 'ja' }, d(9), DRUCKQUELLEN), undefined, 'abgeschaltet');
   assert.equal(papier(a, {}, { papier: 'a3quer' } as never).breite, 420);
   assert.equal(papier(a, { 'seite.format': 'quer' }, { papier: 'a3quer' } as never).titel, 'A4 quer', 'eingestellt geht vor');
 });
@@ -3509,21 +3519,24 @@ test('Posteingang: eigenes Postfach (Microsoft 365) lesen, zuordnen, Prüfpflich
       if (String(url).includes('/token')) return new Response(JSON.stringify({ access_token: 'AT' }), { status: 200 });
       if (String(url).includes('/mailFolders/inbox/messages')) return new Response(JSON.stringify({ value: [
         m('1', 'info@dachbau-krueger.de', 'Abschlagsrechnung Nr. 3'), m('2', 'werbung@shop.de', 'Angebot der Woche'), m('3', 'info@dachbau-krueger.de', 'Kopie zur Kenntnis', true),
-        m('4', 'a@b.de', 'A481 Baubesprechung am Donnerstag'), m('5', 'bau@gk3.de', 'selbst geschickt A481')] }), { status: 200 });
+        m('4', 'a@b.de', 'A481 Baubesprechung am Donnerstag'), m('5', 'bau@gk3.de', 'selbst geschickt A481'),
+        // vom Bauportal selbst verschickt (Kennzeichnung X-Bauportal) – kommt nicht als Eingang herein (Fehler 10.12.2026: Kreislauf aus Mitteilungen)
+        { ...m('6', 'mail@gk3.de', 'Neue Aufgabe: Rechnung A481 prüfen'), internetMessageHeaders: [{ name: 'X-Bauportal', value: '1' }] }] }), { status: 200 });
       return new Response('{}', { status: 404 });
     };
     const r = await abrufen(db, register, { id: l.bau.id }, graph);
-    assert.deepEqual([r.neu, r.aufgaben, r.fehler], [2, 1, []]);
+    assert.deepEqual([r.neu, r.fehler], [2, []]);
     const e = (await db.query('select betreff, projekt, art, grund, aufgabe, link from o_eingang where benutzer = $1 and not geloescht order by betreff', [l.bau.id])).rows;
     assert.deepEqual(e.map((x) => [x.betreff, x.projekt, x.art]), [['A481 Baubesprechung am Donnerstag', p, 'Termin'], ['Abschlagsrechnung Nr. 3', p, 'Rechnung']]);
     assert.equal(e[1].grund, 'Absender: Dachbau Krüger GmbH');
-    const a = (await db.query('select titel, faellig, personen from o_aufgabe where id = $1', [e[1].aufgabe])).rows[0];
-    assert.ok(/^Rechnung von info prüfen und freigeben/.test(a.titel) && a.personen === l.bau.id, a.titel);
+    // Prüfpflicht als Vorschlag, nicht als eigene To-do (Wunsch 10.12.2026): keine Aufgabe angelegt
+    assert.equal(e[1].aufgabe, null);
+    assert.equal(Number((await db.query('select count(*) from o_aufgabe where not geloescht')).rows[0].count), 0);
     assert.equal((await abrufen(db, register, { id: l.bau.id }, graph)).neu, 0, 'derselbe Abruf noch einmal: nichts doppelt');
     // Posteingang prüfen (Wunsch 10.12.2026): je Mail der Grund, warum sie nicht im Widget steht – angelegt wird dabei nichts
     const pr = await abrufen(db, register, { id: l.bau.id }, graph, { tage: 7, nurSehen: true });
     const st = Object.fromEntries((pr.bericht ?? []).map((x) => [x.betreff, x.stand]));
-    assert.deepEqual([st['Abschlagsrechnung Nr. 3'], st['Angebot der Woche'], st['Kopie zur Kenntnis'], st['selbst geschickt A481']], ['da', 'ohne_projekt', 'kopie', 'selbst']);
+    assert.deepEqual([st['Abschlagsrechnung Nr. 3'], st['Angebot der Woche'], st['Kopie zur Kenntnis'], st['selbst geschickt A481'], st['Neue Aufgabe: Rechnung A481 prüfen']], ['da', 'ohne_projekt', 'kopie', 'selbst', 'selbst']);
     assert.equal(pr.neu, 0);
     // nachholen: verpasste Mails eines Zeitraums – was schon da ist, kommt nicht doppelt
     const weg = (await db.query('select id from o_eingang where benutzer = $1 and betreff = $2 and not geloescht', [l.bau.id, 'A481 Baubesprechung am Donnerstag'])).rows[0];
@@ -4354,5 +4367,89 @@ test('Umzug aus der alten Datenbank: Projektdaten und Beteiligte', async () => {
     assert.deepEqual(s.projekt_mitglied!.filter((x) => x.werte.projekt === pid).map((x) => x.werte.benutzer), [bau.id], 'Projektleitung → Mitglied (unbekannte bleiben weg)');
     assert.match(plan.hinweise.join(' '), /1 Projektleitungen gehören zu Benutzer:innen/);
     assert.equal((await alsBenutzer(db, admin, (c) => altBereichVon('projektdaten')!.planen(lesen, c, register, db))).liste.length, 0, 'noch einmal: nichts doppelt');
+  } finally { await weg(); }
+});
+
+test('GAEB: X31 Mengenermittlung, X89 Rechnung, X81/X82 aus dem LV, Mengen der Firma zur Rechnung (Firmenseite)', async () => {
+  const g = await import('../src/module/ava/gaeb');
+  const a = await import('../src/module/ava/aufmasslesen');
+  const ri = await import('../src/module/ava/rechnungimport');
+  const pa = await import('../src/server/partnerauftrag');
+  const x31 = `<?xml version="1.0" encoding="UTF-8"?><GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA31/3.2"><QtyDeterm><DP>31</DP><BoQ><BoQBody>
+    <BoQCtgy RNoPart="01"><BoQBody><Itemlist>
+      <Item RNoPart="0010"><QtyDeterm><Qty>12.500</Qty><QDetermItem><QTakeoff Row="01 2,5*5"/></QDetermItem></QtyDeterm></Item>
+      <Item RNoPart="0020"><QtyDeterm><Qty>4</Qty><QDetermItem><QTakeoff Row="a"/></QDetermItem><QDetermItem><QTakeoff Row="b"/></QDetermItem></QtyDeterm></Item>
+      <Item RNoPart="0099"><QtyDeterm><Qty>1</Qty></QtyDeterm></Item>
+    </Itemlist></BoQBody></BoQCtgy></BoQBody></BoQ></QtyDeterm></GAEB>`;
+  const m = g.gaebMengen(x31);
+  assert.equal(m.dp, '31'); assert.equal(m.ansaetze, 3);
+  assert.deepEqual(m.paare, [{ oz: '01.0010', menge: 12.5 }, { oz: '01.0020', menge: 4 }, { oz: '01.0099', menge: 1 }]);
+  assert.throws(() => g.gaebLesen(x31), /Mengenermittlung \(GAEB X31\)/);
+  const pos = [{ id: 'p1', werte: { oz: '1.10' } }, { id: 'p2', werte: { oz: '01.0020' } }];
+  const l = a.aufmassAusGaeb(x31, pos);
+  assert.match(l.gelesen, /X31 \(Mengenermittlung\).*3 Aufmaßzeilen/);
+  assert.deepEqual(l.treffer.map((t) => [t.position, t.menge]), [['p1', 12.5], ['p2', 4]]);
+  assert.deepEqual(l.fremd, ['01.0099']);
+  // X89: dieselbe Gliederung wie X86, Menge und EP der Firma
+  const posten = [{ oz: '01', art: 'titel' as const, kurztext: 'Rohbau', langtext: '', menge: null, einheit: '', ep: null },
+    { oz: '01.0010', art: 'normal' as const, kurztext: 'Mauerwerk', langtext: '', menge: 20, einheit: 'm2', ep: null }];
+  const x89 = g.gaebSchreiben({ projekt: 'P', name: 'Rohbau', nummer: '1' }, posten, '86', () => 50).replace(/DA86/, 'DA89').replace('<DP>86</DP>', '<DP>89</DP>');
+  const r = ri.rechnungAusGaeb(x89);
+  assert.deepEqual(r.r.zeilen, [{ oz: '01.0010', kurztext: 'Mauerwerk', menge: 20, einheit: 'm2', ep: 50, gp: 1000 }]);
+  assert.equal(r.r.netto, 1000); assert.deepEqual(r.titel.map((t) => t.oz), ['01']);
+  assert.throws(() => ri.rechnungAusGaeb(g.gaebSchreiben({ projekt: 'P', name: 'R', nummer: '1' }, posten, '83')), /keine Rechnung/);
+  assert.deepEqual(g.gaebMengen(x89).paare, [{ oz: '01.0010', menge: 20 }]);
+  // X81 ohne Preise, X82 mit den geschätzten EP; Nachträge gehören nicht dazu
+  const lvPos: { id: string; werte: Werte }[] = [{ id: 't', werte: { oz: '01', art: 'titel', kurztext: 'Rohbau' } }, { id: 'q', werte: { oz: '01.0010', art: 'normal', kurztext: 'Mauerwerk', menge: 20, einheit: 'm2', ep: 48 } },
+    { id: 'n', werte: { oz: '01.0020', art: 'normal', kurztext: 'Nachtrag', menge: 1, einheit: 'St', ep: 9, nachtrag: 'N1' } }];
+  const ep = (q: { werte: Werte }) => (q.werte.ep == null ? null : Number(q.werte.ep));
+  const x81 = g.lvAlsPlanung({ name: 'Rohbau', nummer: '1' }, lvPos, 'P', '81', ep), x82 = g.lvAlsPlanung({ name: 'Rohbau', nummer: '1' }, lvPos, 'P', '82', ep);
+  assert.match(x81.name, /\.X81$/); assert.match(x82.name, /\.X82$/);
+  assert.equal(g.gaebLesen(x81.xml).dp, '81'); assert.ok(!x81.xml.includes('<UP>'));
+  const l82 = g.gaebLesen(x82.xml);
+  assert.equal(l82.dp, '82'); assert.deepEqual(l82.posten.filter((x) => x.art !== 'titel').map((x) => [x.oz, x.ep]), [['01.0010', 48]]);
+  // Firmenseite: angehängte X31 – ihre Mengen gelten vor dem Formular, auch wenn dort nichts steht
+  assert.equal(pa.gaebAnlage(new TextEncoder().encode(x81.xml)), null);
+  const paare = pa.gaebAnlage(new TextEncoder().encode(x31))!;
+  const lage = { positionen: [{ id: 'p1', w: { oz: '01.0010', art: 'normal', menge: 20 } }, { id: 'p2', w: { oz: '01.0020', art: 'normal', menge: 5 } }] } as unknown as Parameters<typeof pa.ausFormular>[0];
+  const felder: Record<string, string> = { nummer: 'R-1', datum: '2026-12-10', m_p2: '3' };
+  const f = pa.ausFormular(lage, { p1: 10, p2: 100 }, (n) => felder[n] ?? '', paare);
+  assert.equal(f.fehler, null);
+  assert.deepEqual(f.r.mengen, { p1: 12.5, p2: 4 }); assert.equal(f.r.betrag, 525);
+});
+
+test('Mails sofort: Abo bei Microsoft 365 anlegen und verlängern, perApp-Postfach als Anwendung, sonst null', async () => {
+  const { mailAbo, perApp } = await import('../src/server/postfach');
+  const { letzterTermin } = await import('../src/module/post/eingang');
+  const { db, weg } = await frischeDb();
+  try {
+    await leute(db);
+    await tun(db, SYSTEM, { objekt: 'mailserver', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000e0a11', werte: { art: 'm365', m365_mandant: 'gk3.de', m365_app: 'app-1' } });
+    await geheimnisSetzen(db, 'm365.geheimnis', 'g');
+    const aufrufe: { u: string; m: string; b: string }[] = [];
+    const holen: typeof fetch = async (url, o) => {
+      const u = String(url); aufrufe.push({ u, m: String(o?.method ?? 'GET'), b: String(o?.body ?? '') });
+      if (u.includes('/token')) return new Response(JSON.stringify({ access_token: 'AT' }), { status: 200 });
+      if (u.endsWith('/subscriptions/alt')) return new Response('{}', { status: 404 });
+      return new Response(JSON.stringify({ id: 'abo-1', expirationDateTime: '2026-12-13T10:00:00Z' }), { status: 201 });
+    };
+    const bis = new Date('2026-12-13T10:00:00Z');
+    const a = await mailAbo(db, register, perApp('Max@gk3.de'), { url: 'https://bauportal.gk3-architektur.de/api/mail/push', geheim: 'g1', bis }, holen);
+    assert.deepEqual(a, { id: 'abo-1', bis: '2026-12-13T10:00:00Z' });
+    const neu = aufrufe.find((x) => x.u.endsWith('/v1.0/subscriptions'))!;
+    const b = JSON.parse(neu.b);
+    assert.deepEqual([neu.m, b.changeType, b.resource, b.clientState, b.notificationUrl], ['POST', 'created', "users/max%40gk3.de/mailFolders('inbox')/messages", 'g1', 'https://bauportal.gk3-architektur.de/api/mail/push']);
+    // verlängern; ist das Abo bei Microsoft weg (404), wird ein neues angelegt
+    aufrufe.length = 0;
+    await mailAbo(db, register, perApp('max@gk3.de'), { id: 'abo-1', url: 'x', geheim: 'g1', bis }, holen);
+    assert.equal(aufrufe.find((x) => x.u.includes('/subscriptions/abo-1'))?.m, 'PATCH');
+    aufrufe.length = 0;
+    await mailAbo(db, register, perApp('max@gk3.de'), { id: 'alt', url: 'x', geheim: 'g1', bis }, holen);
+    assert.ok(aufrufe.some((x) => x.u.endsWith('/v1.0/subscriptions') && x.m === 'POST'), 'abgelaufen: neu angelegt');
+    // Postfach ohne Microsoft (IMAP): kein Abo – dort bleibt es beim Lesen alle fünf Minuten
+    const pf = randomUUID(), l = (await db.query("select id from o_benutzer limit 1")).rows[0].id;
+    await tun(db, SYSTEM, { objekt: 'postfach', art: 'anlegen', objektId: pf, werte: { inhaber: l, absender: 'a@b.de', host: 'mail.b.de' } });   // ohne Art: Mailserver (IMAP/SMTP)
+    assert.equal(await mailAbo(db, register, pf, { url: 'x', geheim: 'g', bis }, holen), null);
+    assert.equal(letzterTermin('sofort', '08:00', '2026-11-30T14:12'), '2026-11-30T14:10', 'sofort: als Rückfall alle fünf Minuten');
   } finally { await weg(); }
 });

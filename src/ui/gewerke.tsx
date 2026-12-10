@@ -250,7 +250,7 @@ export function GewerkeFirmen(p: Mitte) {
                     </td>,
                     firma: () => <td class="gf-firma" onClick={halt}>
                       <Show when={schreiben()} fallback={name(b()?.werte.kontakt)}>
-                        <Auswahlliste titel={`Firma ${r.gewerk}`} platzhalter="Firma wählen …" wert={b() ? String(b()!.werte.kontakt) : null} optionen={firmenFuer(r.gewerk)}
+                        <Auswahlliste titel={`Firma ${r.gewerk}`} voll platzhalter="Firma wählen …" wert={b() ? String(b()!.werte.kontakt) : null} optionen={firmenFuer(r.gewerk)}
                           onWert={(w) => firmaSetzen(r.gewerk, w)} neu={{ titel: 'als neue Firma anlegen', tun: (t) => neueFirma(r.gewerk, t) }} />
                       </Show>
                       <Show when={!b() && r.firmen.length}><small class="still-text">im Plan: {r.firmen.map(name).join(', ')}</small></Show>

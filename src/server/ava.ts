@@ -30,9 +30,11 @@ export function avaRouten(app: FastifyInstance, e: { db: Db; register: Modulregi
       const lvDa = q.lv ? (await c.query('select id, name from o_lv where id = $1 and projekt = $2 and not geloescht', [q.lv, q.projekt])).rows[0] : undefined;
       if (q.lv && !lvDa) throw new Ablehnung('Das gewählte LV gibt es in diesem Projekt nicht');
       const hinweise: string[] = [`${d.format === '2000' ? `GAEB DA 2000, Datenart P${d.dp || '?'}` : `GAEB DA XML, Datenart X${d.dp || '?'}`}: ${d.posten.filter((x) => x.art === 'titel').length} Titel, ${d.posten.filter((x) => !istText(x.art)).length} Positionen.`];
-      if (d.dp === '84') {
-        // Angebot: Preise der Bieter:in zu den Positionen des gewählten LV (nach OZ)
-        if (!lvDa) throw new Ablehnung('Ein Angebot (X84/P84) gehört zu einem LV – bitte zuerst links das LV wählen');
+      if (d.dp === '89') throw new Ablehnung('Das ist eine Rechnung (GAEB X89) – bitte unter „Rechnungen“ mit „Rechnung einlesen“ oder im Aufmaß mit „Aufmaß einlesen“ übernehmen.');
+      if (d.dp === '84' || d.dp === '85') {
+        // Angebot: Preise der Bieter:in zu den Positionen des gewählten LV (nach OZ); X85 ist ein Nebenangebot – ein eigenes Angebot daneben
+        const neben = d.dp === '85';
+        if (!lvDa) throw new Ablehnung(`Ein ${neben ? 'Nebenangebot (X85/P85)' : 'Angebot (X84/P84)'} gehört zu einem LV – bitte zuerst links das LV wählen`);
         const pos = new Map((await c.query('select id, oz from o_lv_position where lv = $1 and not geloescht', [q.lv])).rows.map((r) => [String(r.oz), String(r.id)]));
         const name = d.bieter || 'Bieter:in aus GAEB';
         const kontakt = (await c.query('select id from o_kontakt where lower(name) = lower($1) and not geloescht limit 1', [name])).rows[0]?.id as string | undefined;
@@ -42,12 +44,13 @@ export function avaRouten(app: FastifyInstance, e: { db: Db; register: Modulregi
         const bieter = kontakt ?? adressen.ort.kontakt!.get(`gaeb:${name}`)!;
         const { liste: angebotsliste, je, ort, abgleichen } = abgleicher(c, e.register, { projekt: q.projekt! }, 'gaeb', ['gaeb']);
         if (!kontakt) je.kontakt = adressen.je.kontakt!;
-        await abgleichen('angebot', [{ kennung: `gaeb:${q.lv}:${bieter}`, werte: { lv: q.lv!, bieter } }], () => false);
-        const angebot = ort.angebot!.get(`gaeb:${q.lv}:${bieter}`)!;
+        const ak = `gaeb:${q.lv}:${bieter}${neben ? ':85' : ''}`;
+        await abgleichen('angebot', [{ kennung: ak, werte: { lv: q.lv!, bieter, ...(neben ? { nebenangebote: true } : {}) } }], () => false);
+        const angebot = ort.angebot!.get(ak)!;
         const mitPreis = d.posten.filter((x) => (x.ep != null || x.angaben) && pos.has(x.oz));
         await abgleichen('angebot_preis', mitPreis.map((x) => ({ kennung: `gaeb:${angebot}:${x.oz}`, werte: { angebot, position: pos.get(x.oz)!, ep: x.ep, angaben: x.angaben || null } })), () => false);
         const ohne = d.posten.filter((x) => x.ep != null && !pos.has(x.oz)).length;
-        hinweise.push(`Angebot von ${name}${kontakt ? '' : ' (neu in den Adressen)'}: ${mitPreis.length} Preise zum LV „${lvDa.name}“.`);
+        hinweise.push(`${neben ? 'Nebenangebot' : 'Angebot'} von ${name}${kontakt ? '' : ' (neu in den Adressen)'}: ${mitPreis.length} Preise zum LV „${lvDa.name}“.`);
         if (ohne) hinweise.push(`${ohne} Preise passen zu keiner OZ des LV und bleiben weg.`);
         return { je, hinweise, liste: [...adressen.liste, ...angebotsliste] };   // der Kontakt zuerst – das Angebot verweist auf ihn
       }

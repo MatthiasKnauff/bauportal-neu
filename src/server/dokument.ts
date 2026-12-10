@@ -39,7 +39,8 @@ const MB = 1024 * 1024, GRENZE = 40 * MB;
 export const dateiGroessePruefen = (daten: Buffer, grenze = GRENZE) => { if (!daten.length || daten.length > grenze) throw new Eingabefehler({ inhalt: `Die Datei fehlt oder ist größer als ${grenze / MB} MB` }); };
 const ARTEN: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', tif: 'image/tiff', tiff: 'image/tiff' };
 /** Büro-Dateien (wie bisher beim Versenden): abgelegt im Original, ohne Vorschaubild und ohne Texterkennung. */
-const OHNE_VORSCHAU = new Set(['doc', 'docx', 'xls', 'xlsx', 'odt', 'ods', 'rtf', 'txt', 'csv']);
+// GAEB-Dateien (z. B. Aufmaß X31 oder Rechnung X89 der Firma) liegen wie Word und Excel ohne Vorschaubild im Projekt
+const OHNE_VORSCHAU = new Set(['doc', 'docx', 'xls', 'xlsx', 'odt', 'ods', 'rtf', 'txt', 'csv', 'x31', 'x81', 'x82', 'x83', 'x84', 'x85', 'x86', 'x89', 'p81', 'p82', 'p83', 'p84', 'p85', 'p86', 'p89']);
 /** Dateiname für den Dateiserver: ohne Zeichen, die Windows nicht mag, höchstens 150 Zeichen vor der Endung. */
 export const dateiname = (n: string) => n.replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').replace(/^\.+/, '').replace(/\s+/g, ' ').trim().slice(0, 160);
 const ordnername = (n: string) => n.split(/[\\/]+/).map((t) => t.replace(/[:*?"<>|\x00-\x1f]+/g, '-').replace(/^\.+/, '').trim()).filter(Boolean).join('/');
@@ -50,7 +51,7 @@ export async function dokumentAblegen(db: Db, register: Modulregister, umgebung:
   if (!KENNUNG.test(d.projekt) || !KENNUNG.test(d.id)) throw new Ablehnung('Projekt fehlt');
   dateiGroessePruefen(d.daten, d.grenze);
   const mitBild = !!ARTEN[endung(d.name)];
-  if (!mitBild && !OHNE_VORSCHAU.has(endung(d.name))) throw new Ablehnung('Ablegen geht bei PDF, Bildern (Scan, Foto), Word, Excel und Text');
+  if (!mitBild && !OHNE_VORSCHAU.has(endung(d.name))) throw new Ablehnung('Ablegen geht bei PDF, Bildern (Scan, Foto), Word, Excel, Text und GAEB');
   if (mitBild && (d.vorschau.length > 800 * 1024 || !(d.vorschau[0] === 0xff && d.vorschau[1] === 0xd8))) throw new Ablehnung('Das Vorschaubild fehlt');
   if (d.bezug && !KENNUNG.test(d.bezug)) throw new Ablehnung('Ungültiger Bezug');
   const ordner = await alsBenutzer(db, wer, async (c) => {

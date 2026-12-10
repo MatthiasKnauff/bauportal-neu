@@ -38,6 +38,13 @@ await a.waitForTimeout(800);
 const t2 = await v.locator('.bogen').innerText();
 pruef(/Schätzung/.test(t2) && /Mittelwert/.test(t2) && await v.locator('.bogen .abweichung').count() > 0 && /Summe Innenwände/.test(t2), 'Schätzung, Mittelwert, Titelsumme und Abweichungsbalken im Ausdruck');
 await v.screenshot({ path: '/tmp/pruef/psbalken.png' });
+// Wunsch 10.12.2026: EP und GP einer Bieter:in eng beieinander, zwischen den Bieter:innen mehr Abstand, der Name mittig darüber
+{ const m = await v.locator('.bogen table').first().evaluate((tb) => { const k = [...tb.querySelectorAll('thead tr:last-child th')], r = (i) => k[i].getBoundingClientRect();
+    const a = k.findIndex((x) => x.classList.contains('gruppe-anfang')); if (a < 0) return null;
+    const ep = r(a), gp = r(a + 1), naechste = k.findIndex((x, i) => i > a && x.classList.contains('gruppe-anfang'));
+    const g = [...tb.querySelectorAll('thead tr.gruppen th')].find((x) => x.classList.contains('gruppe-anfang')).getBoundingClientRect();
+    return { innen: gp.left - ep.right, zwischen: naechste > 0 ? r(naechste).left - gp.right : 99, mitte: Math.abs((g.left + g.right) / 2 - (ep.left + gp.right) / 2) }; });
+  pruef(m && m.innen < 2 && m.mitte < 30, `EP und GP eng beieinander, Name mittig darüber (${JSON.stringify(m)})`); }
 pruef(await v.locator('.bogen .seitenwechsel').count() >= 1, 'langes LV: die Vorschau bricht wie das PDF auf die nächste Seite um');
 pruef(await v.locator('.bogen').evaluate((b) => { const h = parseFloat(b.style.minHeight); return h > 0 && Math.abs(h / 210 - Math.round(h / 210)) < 0.01; }), 'quer (Seitenhöhe 210 mm)');   // die Seite ist ab hier mehrere Blätter hoch
 await v.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);

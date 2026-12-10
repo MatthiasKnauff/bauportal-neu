@@ -95,11 +95,11 @@ export function DuplizierenFenster(p: {
           <div class="dup-paare">
             <For each={paare()}>{(x, i) => (
               <div class="dup-paar">
-                <Auswahlliste titel="Ende oder Anfang" wert={x.vonEnde ? 'E' : 'A'} optionen={PUNKT} onWert={(w) => setzePaar(i(), { vonEnde: w === 'E' })} />
+                <Auswahlliste titel="Ende oder Anfang" voll wert={x.vonEnde ? 'E' : 'A'} optionen={PUNKT} onWert={(w) => setzePaar(i(), { vonEnde: w === 'E' })} />
                 <span>von</span>
-                <Auswahlliste titel="Vorgang" wert={x.von} optionen={optBlatt(false)} onWert={(w) => setzePaar(i(), { von: w })} />
+                <Auswahlliste titel="Vorgang" voll wert={x.von} optionen={optBlatt(false)} onWert={(w) => setzePaar(i(), { von: w })} />
                 <span>→</span>
-                <Auswahlliste titel="Ende oder Anfang der Kopie" wert={x.nachEnde ? 'E' : 'A'} optionen={PUNKT} onWert={(w) => setzePaar(i(), { nachEnde: w === 'E' })} />
+                <Auswahlliste titel="Ende oder Anfang der Kopie" voll wert={x.nachEnde ? 'E' : 'A'} optionen={PUNKT} onWert={(w) => setzePaar(i(), { nachEnde: w === 'E' })} />
                 <span>von</span>
                 <Auswahlliste titel="Vorgang der Kopie" wert={x.nach} optionen={optBlatt(true)} onWert={(w) => setzePaar(i(), { nach: w })} />
                 <button type="button" class="knopf klein still" aria-label="Verknüpfung entfernen" onClick={() => setPaare(paare().filter((_, k) => k !== i()))}>✕</button>

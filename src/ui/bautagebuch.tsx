@@ -233,7 +233,7 @@ function Vorschlaege(p: { bericht: Zeile; neu: (werte: Record<string, Wert>, tit
               <div class="aw-name"><b>{o.gewerk}</b> <small class="still-text">{o.leistungen.join(', ')}</small></div>
               <div class="soll-knoepfe">
                 <Show when={darf('vorgang', 'schreiben')}>
-                  <Auswahlliste titel={`Firma für ${o.gewerk}`} platzhalter="Firma eintragen …" wert={null} optionen={firmenFuer(p.bericht.werte.projekt)().optionen} weitere={firmenFuer(p.bericht.werte.projekt)().weitere} neu={verweisNeu(firmaFeld(), (k) => firmaFuerGewerk(k))}
+                  <Auswahlliste titel={`Firma für ${o.gewerk}`} mindestens={200} platzhalter="Firma eintragen …" wert={null} optionen={firmenFuer(p.bericht.werte.projekt)().optionen} weitere={firmenFuer(p.bericht.werte.projekt)().weitere} neu={verweisNeu(firmaFeld(), (k) => firmaFuerGewerk(k))}
                     onWert={(k) => { if (k) firmaFuerGewerk(k); }} />
                 </Show>
                 <button type="button" class="knopf klein still" title="Heute nicht – Hinweis ausblenden" aria-label={`${o.gewerk} heute nicht`} onClick={() => ausblenden(`g:${o.gewerk}`)}>–</button>
@@ -348,7 +348,8 @@ const personen = (bericht: string) => lebende('bericht_eintrag').filter((e) => e
 /** Die Listen eines Berichts – dieselben in der Seite und im Ablauf „Schritt für Schritt“. */
 function listen(bericht: Zeile, seite: boolean): Record<string, () => JSX.Element> {
   const fest = (art: string) => ({ projekt: bericht.werte.projekt ?? null, bericht: bericht.id, art });
-  const wahl = { ...(seite ? { ohneTitel: true, onWahl: (id: string) => { setBearbeiten(false); setFoto(null); setEintrag(id); } } : {}), zusatz: (z: Zeile) => <EintragFotos eintrag={z} />,
+  // am Handy wie bisher: unter der Liste nur „＋ … hinzufügen“, das Feld öffnet sich erst darauf (Entscheidung 10.12.2026)
+  const wahl = { ...(seite ? { ohneTitel: true, neuAufTippen: handy(), onWahl: (id: string) => { setBearbeiten(false); setFoto(null); setEintrag(id); } } : {}), zusatz: (z: Zeile) => <EintragFotos eintrag={z} />,
     onDateien: (z: Zeile, d: File[]) => void fotosAnEintrag(z, d.filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name))),
     ...(darf('foto', 'schreiben') ? { neuFotos: (id: string, d: File[]) => void fotosZumNeuen(bericht, id, d) } : {}) };
   return {
@@ -417,7 +418,8 @@ function Schritte(p: { bericht: Zeile; steuer?: (oeffnen: () => void, waehlen: (
 // Werkzeuge des Berichts (Diktieren, Schritt für Schritt) stehen wie im bisherigen Bauportal in der Menüleiste;
 // ihre Fenster hängen hier am Bericht – geöffnet über die gemeldeten Funktionen.
 interface Werkzeuge { diktat?: () => void; schritte?: () => void; schritteWaehlen?: () => void }
-function Kopf(p: { bericht: Zeile; werkzeuge: Werkzeuge }) {
+/** neu/loeschen: am Handy wie bisher ＋ und 🗑 oben in der Karte (am PC stehen sie in der Menüleiste). */
+function Kopf(p: { bericht: Zeile; werkzeuge: Werkzeuge; neu?: () => void; loeschen?: () => void }) {
   const m = modell('tagesbericht');
   const w = () => p.bericht.werte;
   const feld = (n: string) => m.felder.find((f) => f.name === n)!;
@@ -436,17 +438,20 @@ function Kopf(p: { bericht: Zeile; werkzeuge: Werkzeuge }) {
         <span class="bt-symbol"><Zeichen name="bericht" groesse={18} /></span>
         <div class="bt-kopf-titel">
           <h2>Tagesbericht <span class="bt-nr">Nr. {String(w().nummer ?? '')}</span></h2>
-          <p class="bt-info">
-            <span classList={{ 'bt-nicht-heute': nichtHeute() }} title={nichtHeute() ? 'Älterer Bericht – Neues kommt in den Bericht von heute' : undefined}>
-              <Zeichen name="kalender" groesse={15} />{datumText(w().datum)}{nichtHeute() ? ' · nicht von heute' : ''}{w().uhrzeit ? ` · ${String(w().uhrzeit)} Uhr` : ''}</span>
-            <Show when={bauleitung()}><span title="Bauleitung vor Ort"><Zeichen name="person" groesse={15} />{bauleitung()}</span></Show>
-            <Show when={bauherrVon(projekt(), sicht.kontakt)}>{(n) => <span title="Bauherrschaft"><Zeichen name="haus" groesse={15} />{n()}</span>}</Show>
-            <Show when={baustelle()}><span class="bt-adresse" title="Baustelle"><Zeichen name="standort" groesse={15} />{baustelle()}</span></Show>
-          </p>
         </div>
         {/* ein Stift für den ganzen Kopf (29.11.2026: vorher je einer für Kopfdaten und Wetter – derselbe Zweck) */}
+        <Show when={p.neu}><button type="button" class="knopf still bt-kopf-knopf" aria-label="Neuer Bericht" title="Neuer Bericht (heute)" onClick={() => p.neu!()}><Zeichen name="neu" groesse={18} /></button></Show>
+        <Show when={p.loeschen}><button type="button" class="knopf still bt-kopf-knopf" aria-label="Bericht löschen" title="Bericht löschen" onClick={() => p.loeschen!()}><Zeichen name="loeschen" groesse={18} /></button></Show>
         <Show when={schreiben()}><KopfStift gruppe="Kopf" name="Kopfdaten bearbeiten" titel="Kopfdaten bearbeiten: Nummer, Datum, Uhrzeit, Bauleitung, Wetter" /></Show>
       </div>
+      {/* wie bisher: Datum, Bauleitung, Bauherrschaft und Baustelle unter dem Titel über die ganze Breite – am Handy wird die Titelzeile sonst zu eng */}
+      <p class="bt-info">
+        <span classList={{ 'bt-nicht-heute': nichtHeute() }} title={nichtHeute() ? 'Älterer Bericht – Neues kommt in den Bericht von heute' : undefined}>
+          <Zeichen name="kalender" groesse={15} />{datumText(w().datum)}{nichtHeute() ? ' · nicht von heute' : ''}{w().uhrzeit ? ` · ${String(w().uhrzeit)} Uhr` : ''}</span>
+        <Show when={bauleitung()}><span title="Bauleitung vor Ort"><Zeichen name="person" groesse={15} />{bauleitung()}</span></Show>
+        <Show when={bauherrVon(projekt(), sicht.kontakt)}>{(n) => <span title="Bauherrschaft"><Zeichen name="haus" groesse={15} />{n()}</span>}</Show>
+        <Show when={baustelle()}><span class="bt-adresse" title="Baustelle"><Zeichen name="standort" groesse={15} />{baustelle()}</span></Show>
+      </p>
       <Show when={bearbeiten() && bearbeitenBei() === 'Kopf'}><KopfFelder bericht={p.bericht} gruppen={['Bericht', 'Wetter']} /></Show>
       <div class="bt-kopf-zeile bt-wetter">
         <div class="bt-wetter-inhalt">
@@ -494,6 +499,7 @@ function Abschnitt(p: { a: (typeof ABSCHNITTE)[number]; bericht: Zeile; inhalt: 
   const [zu, setZu] = createSignal(hole(schluessel, '') === 'zu');
   let karte!: HTMLElement;
   const neu = () => { setZu(false); merke(schluessel, ''); queueMicrotask(() => { karte.scrollIntoView({ behavior: 'smooth', block: 'start' }); // das Eingabefeld für Neues – der Reihe nach gesucht (ein Sammel-Selektor fände sonst zuerst ein Feld in einem vorhandenen Eintrag)
+    const hinzu = karte.querySelector<HTMLElement>('.unterliste-hinzu'); if (hinzu) { hinzu.click(); return; }   // am Handy: das Feld erst aufmachen
     (['.unterliste-neu', '[aria-label^="Firma hinzufügen"]', '.bilder input[type=file]', '.bilder button'].map((x) => karte.querySelector<HTMLElement>(x)).find(Boolean))?.focus(); }); };
   neuIn.set(p.a.id, neu); onCleanup(() => { if (neuIn.get(p.a.id) === neu) neuIn.delete(p.a.id); });
   return (
@@ -508,6 +514,15 @@ function Abschnitt(p: { a: (typeof ABSCHNITTE)[number]; bericht: Zeile; inhalt: 
       <Show when={!zu()}>{p.inhalt()}</Show>
     </section>
   );
+}
+
+/** Am Handy wie bisher oben: Bericht | Kontakte (die Kontakte des Projekts mit Anrufen, Mail, Route) – derselbe Umschalter wie in den Handyansichten. */
+export function BtReiter(p: { hier: 'berichte' | 'kontakte' }): JSX.Element {
+  return <div class="ph-umschalter bt-reiter" role="tablist">
+    <For each={[['berichte', 'Bericht', 'bericht'], ['kontakte', 'Kontakte', 'adressen']] as const}>{([id, titel, z]) =>
+      <button type="button" role="tab" aria-selected={p.hier === id} classList={{ an: p.hier === id }} onClick={() => { if (p.hier !== id) appOeffnen('bautagebuch', id); }}>
+        <Zeichen name={z} groesse={15} /> {titel}</button>}</For>
+  </div>;
 }
 
 /** Ältere Berichte, die man in dieser Sitzung bewusst ändert (wie bisher: einmal je Bericht fragen). */
@@ -572,7 +587,7 @@ export function Berichtsseite(p: Mitte) {
     p.setKnoepfe([
       // am Handy wie bisher ganz links in der Leiste: der Bericht zum Wechseln (Nr. · Datum)
       ...(b && handy() ? [{ titel: 'Bericht wählen', handyLinks: true, tun: () => undefined, inhalt: () => <Auswahlliste titel="Bericht wählen" aussehen="titel" wert={b.id} onWert={(w) => p.onWahl(w)}
-        optionen={neuesteZuerst(p.alle()).map((z) => ({ wert: z.id, titel: `${String(z.werte.nummer ?? '')} · ${datumText(z.werte.datum)}` }))} /> }] : []),   // wie bisher: Nummer, dann das Datum – „Nr.“ kostete am Handy den Platz fürs Datum
+        optionen={neuesteZuerst(p.alle()).map((z) => ({ wert: z.id, titel: [String(z.werte.nummer ?? ''), datumText(z.werte.datum), String(z.werte.uhrzeit ?? '')].filter(Boolean).join(' · ') }))} /> }] : []),   // wie bisher: Nummer, dann das Datum – „Nr.“ kostete am Handy den Platz fürs Datum
 
       { titel: 'Standort', zeichen: 'standort', gruppe: 'Finden', amHandy: true, tun: () => void projektNachStandort() }, ...(b ? [
       // am Handy das ＋ unten: Blatt mit den Abschnitten (Foto, Notiz, Mangel …)
@@ -590,6 +605,7 @@ export function Berichtsseite(p: Mitte) {
   });
   return (
     <div class="bt-seite" ref={(el) => { el.addEventListener('focusin', pruefen, true); el.addEventListener('click', pruefen, true); }}>
+      <Show when={handy()}><BtReiter hier="berichte" /></Show>
       <Show when={frage()}>{(f) => (
         <Dialog titel="Bericht nicht von heute" onAbbrechen={() => setFrage(null)} knoepfe={<>
           <button class="knopf" onClick={() => setFrage(null)}>Abbrechen</button>
@@ -605,7 +621,8 @@ export function Berichtsseite(p: Mitte) {
         return (<>
           <Show when={handy() ? fokus() : null} keyed fallback={<>
             {/* am Handy wie bisher: der Bericht oben zum Wechseln (Nr. · Datum), die Liste links ist dort zugeklappt */}
-            <Kopf bericht={b()} werkzeuge={werkzeuge} />
+            <Kopf bericht={b()} werkzeuge={werkzeuge} neu={handy() && darf('tagesbericht', 'schreiben') ? neuerBerichtHeute : undefined}
+              loeschen={handy() && darf('tagesbericht', 'loeschen') ? () => loesche(modell('tagesbericht'), b()) : undefined} />
             {/* am Handy wie bisher: groß „Bericht Schritt für Schritt“, daneben ⚙ Schritte wählen */}
             <Show when={handy() && darf('bericht_eintrag', 'schreiben')}>
               <div class="bt-schritt-handy">
@@ -630,7 +647,7 @@ export function Berichtsseite(p: Mitte) {
           </>}>
             {/* je Abschnitt neu aufgebaut (keyed): beim Zurück fragt nichts mehr nach dem geschlossenen Abschnitt */}
             {(f) => { const a = ABSCHNITTE.find((x) => x.id === f)!; return (<>
-              <button type="button" class="knopf still bt-zurueck" onClick={() => setFokus(null)}>‹ Bericht</button>
+              <button type="button" class="knopf klein bt-zurueck" onClick={() => setFokus(null)}><Zeichen name="pfeil_links" groesse={16} /> Bericht</button>
               <Abschnitt a={a} bericht={b()} inhalt={l[a.id]!} />
             </>); }}
           </Show>

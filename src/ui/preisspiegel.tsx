@@ -42,6 +42,9 @@ export function vergabeAufheben(lv: Zeile): void {
   const a = angeboteVon(lv.id).find((x) => x.werte.beauftragt === true); if (!a) return;
   const n = lebende('rechnung').filter((r) => r.werte.lv === lv.id).length;
   if (n) { hinweis(`Zu diesem Auftrag gibt es schon ${n} ${n === 1 ? 'Rechnung' : 'Rechnungen'} – erst dort löschen, dann die Vergabe aufheben.`, { art: 'fehler' }); return; }
+  // Nachträge gehören zum Auftrag wie die Rechnungen (Fehler 10.12.2026: nach dem Aufheben stand ein Nachtrag ohne Auftrag im LV)
+  const nt = lebende('nachtrag').filter((x) => x.werte.lv === lv.id).length;
+  if (nt) { hinweis(`Zu diesem Auftrag gibt es schon ${nt} ${nt === 1 ? 'Nachtrag' : 'Nachträge'} – erst unter Aufträge → Nachträge löschen, dann die Vergabe aufheben.`, { art: 'fehler' }); return; }
   ausfuehrenMehrere([{ objekt: 'angebot', art: 'aendern', objektId: a.id, werte: { beauftragt: false, auftragsdatum: null } }, { objekt: 'lv', art: 'aendern', objektId: lv.id, werte: { status: 'versendet' } }], `Vergabe an ${name(a.werte.bieter)} aufheben`);
   hinweis(`Die Beauftragung von ${name(a.werte.bieter)} ist aufgehoben – das LV steht wieder in der Ausschreibung, die Angebote sind wieder änderbar.`);
 }

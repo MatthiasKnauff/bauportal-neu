@@ -1,5 +1,5 @@
 // Das Portal: Einrichtung, Anmeldung, Startseite mit den Kacheln und der Rahmen um jedes Modul (Kopfleiste, Reiter, Rückgängig).
-import { Zeichen } from './baukasten/zeichen';
+import { Zeichen, type Zeichenname } from './baukasten/zeichen';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { projektnummerVerwenden } from '../kern/werttext';
 import { KopfLogo } from './kopflogo';
@@ -41,7 +41,7 @@ import { DETAILS_ALLEIN } from './baukasten/kartenrahmen';
 import { NeuImFensterZeigen } from './baukasten/detailkarte';
 import { adresseLesen, offenerEintrag, ortMelden, setKarteSchliessen, verlaufBeobachten, type Ort } from './adresse';
 import { detailsEmpfangen } from './unterbau/fensterabgleich';
-import { AnsichtZeigen, FENSTER, HANDY_APPS, KarteImFensterZeigen, karteVon, kartenZusatz, sichtbar } from './ansichten';
+import { AnsichtZeigen, FENSTER, KarteImFensterZeigen, handyAppVon, karteVon, kartenZusatz, sichtbar } from './ansichten';
 import { Kontextmenue, type Menuepunkt } from './baukasten/kontextmenue';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
@@ -536,6 +536,8 @@ function Portal() {
     const P = handyPlus(), L = plaetze().filter((k) => !P || k !== modulId()).slice(0, P ? 4 : 5);
     return P ? [...L.slice(0, Math.ceil(L.length / 2)), '+', ...L.slice(Math.ceil(L.length / 2))] : L;
   };
+  // dasselbe Zeichen wie überall für die App (Beipackzettel „zeichen“) – vorher eine eigene Liste, in der z. B. „Post“ fehlte (dann ein Haus)
+  const platzZeichen = (k: string) => (k === 'start' ? 'start' : k === 'suche' ? 'suche' : module().find((m) => m.modul.id === k)?.modul.zeichen ?? 'start') as Zeichenname;
   const platzTitel = (k: string) => (k === 'start' ? 'Start' : k === 'suche' ? 'Suche' : (module().find((m) => m.modul.id === k)?.modul.name ?? k).replace(/ (und|&) .*$/, ''));   // „Post & Vorgänge“ → „Post“ wie bisher
 
   rueckgaengigTasten(() => setSuche(true));
@@ -581,18 +583,18 @@ function Portal() {
             </div>
             <p class="start-version still-text klein-text">{zustand()!.umgebung === 'test' ? `Testserver · wird ${zustand()!.version}` : `Version ${zustand()!.version}`}</p>
             </div>}>
-            {(_s: string) => <Show when={handy() && !desktopGewaehlt(modul()!.modul.id) && HANDY_APPS[modul()!.modul.id]} fallback={<>
+            {(_s: string) => <Show when={handy() && !desktopGewaehlt(modul()!.modul.id) && handyAppVon(modul()!.modul.id, ansicht()?.id)} fallback={<>
               <AnsichtZeigen modul={modul()!.modul} ansicht={ansicht()!} />
               {/* am Handy auf die Desktop-Ansicht umgeschaltet: unten ein kleiner Knopf zurück (wie bisher) */}
-              <Show when={handy() && desktopGewaehlt(modul()!.modul.id) && HANDY_APPS[modul()!.modul.id]}><button type="button" class="knopf klein mv-zurueck" onClick={() => desktopWaehlen(modul()!.modul.id, false)}>📱 Handy-Ansicht</button></Show></>}>{(eigen) => eigen()()}</Show>}
+              <Show when={handy() && desktopGewaehlt(modul()!.modul.id) && handyAppVon(modul()!.modul.id, ansicht()?.id)}><button type="button" class="knopf klein mv-handyknopf" onClick={() => desktopWaehlen(modul()!.modul.id, false)}>📱 Handy-Ansicht</button></Show></>}>{(eigen) => eigen()()}</Show>}
           </Show>
         </AppUmgebung.Provider>
         <Show when={FENSTER[fensterId() ?? '']} keyed>{(f) => f(() => setFensterId(null), (id: string) => setFensterId(id))}</Show>
       </main>
       <nav class="handyleiste" aria-label="Schnellzugriff" style={{ 'grid-template-columns': `repeat(${leiste().length}, minmax(0, 1fr))` }}>
         <For each={leiste()}>{(k) => (k === '+'
-          ? <button class="handyleiste-plus" aria-label={handyPlus()!.titel} title={handyPlus()!.titel} onClick={() => handyPlus()?.tun()}><i><Symbol name="plus" /></i></button>
-          : <button classList={{ an: k === 'start' ? !modulId() : modulId() === k }} onClick={() => (k === 'suche' ? setSuche(true) : oeffne(k === 'start' ? '' : k))}><Symbol name={k} />{platzTitel(k)}</button>)}</For>
+          ? <button class="handyleiste-plus" aria-label={handyPlus()!.titel} title={handyPlus()!.titel} onClick={() => handyPlus()?.tun()}><i><Zeichen name="neu" groesse={24} /></i></button>
+          : <button classList={{ an: k === 'start' ? !modulId() : modulId() === k }} onClick={() => (k === 'suche' ? setSuche(true) : oeffne(k === 'start' ? '' : k))}><Zeichen name={platzZeichen(k)} groesse={22} />{platzTitel(k)}</button>)}</For>
       </nav>
       <Show when={suche()}><Suche onTreffer={springe} onZu={() => setSuche(false)} seiten={seiten()} onSeite={zurSeite} erledigen={ruegeAusSuche} /></Show>
       <LiveTeilen />
@@ -613,20 +615,3 @@ function Portal() {
   );
 }
 
-// Symbole der Handy-Leiste – schlichte Linien, in der Farbe des Textes
-const PFADE: Record<string, string> = {
-  start: 'M3 11 12 4l9 7v9h-6v-6H9v6H3z',
-  bautagebuch: 'M6 3h10l3 3v15H6zM9 9h7M9 13h7M9 17h4',
-  bauzeitenplan: 'M4 5h7M7 10h9M10 15h10M4 20h16',
-  adressen: 'M5 4h14v16H5zM12 11a2.5 2.5 0 1 0 0-.01M8 17c1-2.5 7-2.5 8 0',
-  suche: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20 20',
-  dateien: 'M3 6h6l2 2h10v11H3z',
-  ava: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3',
-  gebaeudemodell: 'M4 20V9l8-5 8 5v11H4zM9 20v-6h6v6',
-  kataloge: 'M5 4h14v16H5zM5 9h14M5 14h14',
-  verwaltung: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3',
-  plus: 'M12 5v14M5 12h14',
-};
-function Symbol(p: { name: string }) {
-  return <svg class="symbol" viewBox="0 0 24 24" width="22" height="22" style={{ '--g': '22' }} aria-hidden="true"><path d={PFADE[p.name] ?? PFADE.start} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>;
-}

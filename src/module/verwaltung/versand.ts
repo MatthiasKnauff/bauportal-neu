@@ -107,3 +107,6 @@ export function vorlageEinsetzen(t: string, o: { projekt: string; frist: string;
 }
 /** „Als Vorlage speichern“: der Projektname wird wieder zu {projekt}, damit die Vorlage in jedem Projekt passt. */
 export function alsVorlage(t: string, projekt: string): string { return projekt.trim() ? t.split(projekt).join('{projekt}') : t; }
+
+/** Passt das angemeldete Microsoft-Konto zur Adresse des Postfachs? (ohne bekanntes Konto: ja) */
+export const passtAnmeldung = (w: Werte): boolean => !w.m365_konto || !w.absender || String(w.m365_konto).trim().toLowerCase() === String(w.absender).trim().toLowerCase();

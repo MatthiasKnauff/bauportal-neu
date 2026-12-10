@@ -1,0 +1,48 @@
+// Honorar auf dem Handy (wie bisher honorar-handy.js): Aufträge aller Projekte als Karten, ein Auftrag mit Summe (anheftbar) und den Reitern
+// Übersicht · Phasen · Nebenkosten; erfassen lassen sich nur Nebenkosten nach Aufwand (ein Befehl, Rückgängig wie überall)
+import { chromium, devices } from 'playwright';
+const B = 'http://localhost:8000';
+const r = await fetch(B + '/api/anmelden', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ anmeldename: 'mk', kennwort: 'ein-langes-kennwort' }) });
+const cookie = r.headers.get('set-cookie').split(';')[0];
+const id = () => crypto.randomUUID();
+const projekt = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte.projekt[0].id;
+const an = (objekt, werte, objektId = id()) => ({ id: id(), art: 'anlegen', gesehen: 0, objekt, objektId, werte });
+const lph = JSON.stringify(Object.fromEntries([2, 7, 15, 3, 25, 10, 4, 32, 2].map((p, i) => [`lph${i + 1}`, { an: i < 4, p, erbracht: i < 2 ? 100 : 0 }])));
+const bef = [an('honorar_auftrag', { projekt, name: 'Neubau EFH', status: 'beauftragt', art: 'hoai', kosten: 500000, zone: '3', satz: 0, nk_art: 'aufwand', nk_p: 5, einheit: 15, lph, datum: '2026-12-01' }),
+  an('honorar_auftrag', { projekt, name: 'Beratung Dach', status: 'anfrage', art: 'pauschal', pauschal: 1200, nk_art: 'pauschal', nk_p: 5, einheit: 15, lph, datum: '2026-12-02' })];
+const a0 = await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: bef }) }); if (!a0.ok) throw new Error(await a0.text());
+const br = await chromium.launch(); const fehler = [];
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const a = await (await br.newContext({ ...devices['iPhone 14'] })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor();
+await a.goto(B + '/?app=honorar&ansicht=auftraege'); await a.locator('.mv').waitFor();
+const breit = async () => a.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+ok(await breit(), 'kein waagerechtes Rollen');
+ok(/Musterprojekt/.test(await a.locator('.ph-unter').first().innerText()), 'Aufträge je Projekt – ohne Projektwahl');
+const k = a.locator('.mv-karte', { hasText: 'Neubau EFH' });
+ok(/nach HOAI/.test(await k.innerText()) && /Auftrag/.test(await k.innerText()) && await k.locator('.mv-balken').count() === 1, 'Karte: Art, Stand, Balken Aufwand/Honorar');
+ok(/1\.260 €/.test(await a.locator('.mv-karte', { hasText: 'Beratung Dach' }).innerText()), 'Pauschal: 1.200 € + 5 % Nebenkosten = 1.260 €');
+await a.screenshot({ path: '/tmp/pruef/honorarhandy-liste.png' });
+await k.click(); await a.locator('.ho-summe').waitFor();
+ok(/Honorar netto/.test(await a.locator('.ho-summe').innerText()), 'Auftrag: Summe oben');
+ok(/Honorarzone\s*III/.test(await a.locator('.mv-liste').innerText()), 'Übersicht: Zone III');
+await a.getByRole('tab', { name: 'Phasen' }).click();
+ok(await a.locator('details.mv-karte').count() === 9 && /100 %/.test(await a.locator('details.mv-karte').first().innerText()), 'Phasen: 9, erbracht 100 % bei LPh 1');
+ok(await a.locator('details.mv-karte.still').count() === 5, 'nicht beauftragte Phasen blass');
+await a.locator('.ho-pin').click();
+ok(await a.locator('.mv-oben .ho-summe').count() === 0, 'Stecknadel: Summe nur noch unter „Übersicht“');
+await a.getByRole('tab', { name: 'Übersicht' }).click();
+ok(await a.locator('.mv-liste .ho-summe').count() === 1, '… dort steht sie');
+await a.locator('.ho-pin').click();
+await a.getByRole('tab', { name: 'Nebenkosten' }).click();
+await a.getByRole('button', { name: '＋ Nebenkosten' }).click();
+const d = a.getByRole('dialog', { name: 'Nebenkosten erfassen' }); await d.waitFor();
+await d.getByLabel('Betrag (€ netto)').fill('42,50'); await d.getByLabel('Was').fill('Baustelle'); await d.getByLabel('Was').press('Tab');
+await d.getByRole('button', { name: 'Eintragen' }).click(); await a.waitForTimeout(400);
+ok(/Baustelle\s*42,50 €/.test(await a.locator('.mv-liste').innerText()), 'Nebenkosten eingetragen');
+await a.screenshot({ path: '/tmp/pruef/honorarhandy-nk.png' });
+await a.locator('.mv-zurueck').click();
+ok(await a.locator('.mv-karte', { hasText: 'Beratung Dach' }).count() === 1, '‹ Aufträge zurück zur Liste');
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close();

@@ -7,6 +7,8 @@ import type { Vorlage } from '../../kern/befehl';
 import type { Werte } from '../../kern/modell';
 import { angebotEinlesen, type Kette } from './angebotimport';
 import { mengenZuordnen } from './aufmasslesen';
+import { gaebLesen } from './gaeb';
+import { istText } from '../../kern/lvarten';
 import type { ERechnung, ERechnungZeile } from './erechnung';
 import { RX_EH, alsTabelle, zahlAus, type Vorschlag } from './lvlesen';
 import { naechsteOz, nachOz } from './rechnung';
@@ -31,6 +33,17 @@ export interface LeseZeile { seite: number; x0: number; y0: number; x1: number; 
 const RX_NR = /(?:rechnungs?\s*-?\s*(?:nr|nummer|no)|rg\.?\s*-?\s*nr|beleg\s*-?\s*nr)\.?\s*:?\s*([A-Z0-9][A-Z0-9\-/._]{1,30})/i;
 const RX_DATUM = /(\d{1,2})\.(\d{1,2})\.(\d{2,4})/;
 const iso = (m: RegExpExecArray) => { const j = m[3]!.length === 2 ? `20${m[3]}` : m[3]!; return `${j}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}`; };
+
+/** Rechnung als GAEB X89 (oder P89): Positionen mit Menge, Einheit und EP der Firma in der Form der E-Rechnung, dazu die Titel.
+ *  Nummer und Datum stehen in X89 nicht verlässlich – die trägt das Büro im Fenster ein. */
+export function rechnungAusGaeb(quelle: string): { r: ERechnung; titel: Vorschlag[] } {
+  const g = gaebLesen(quelle);
+  if (g.dp !== '89') throw new Error(`Das ist keine Rechnung (GAEB X89), sondern Datenart ${g.dp || 'unbekannt'}.`);
+  const zeilen = g.posten.filter((x) => !istText(x.art) && x.art !== 'zuschlag')
+    .map((x): ERechnungZeile => ({ oz: x.oz, kurztext: x.kurztext, menge: x.menge, einheit: x.einheit, ep: x.ep, gp: x.menge != null && x.ep != null ? Math.round(x.menge * x.ep * 100) / 100 : null }));
+  const titel = g.posten.filter((x) => x.art === 'titel').map((x): Vorschlag => ({ art: 'titel', oz: x.oz, kurztext: x.kurztext, langtext: '', menge: null, einheit: '', ep: null, gp: null, zeilen: [] }));
+  return { r: { nummer: '', datum: '', firma: g.bieter, netto: Math.round(zeilen.reduce((s, x) => s + (x.gp ?? 0), 0) * 100) / 100, ust: null, brutto: null, zahlbetrag: null, zeilen, abzuege: [] }, titel };
+}
 
 /** Kopf und Positionen einer Rechnung aus Text und Vorschlag (PDF, Scan, Word) – in der Form der E-Rechnung, dazu die Stellen. */
 export function rechnungAusDatei(zeilen: LeseZeile[], vorschlag: Vorschlag[]): { r: ERechnung; auslese: Auslese; titel: Vorschlag[] } {

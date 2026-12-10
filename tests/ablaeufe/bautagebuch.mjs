@@ -35,7 +35,7 @@ await k.getByText('Matthias').first().waitFor();
 ok(true, 'Bauleitung ist, wer den Bericht anlegt');
 await k.getByRole('switch', { name: 'aufgeräumt' }).click();
 ok(await k.getByRole('switch', { name: 'aufgeräumt' }).getAttribute('aria-checked') === 'true', 'Kontrolle als Schalter im Kopf');
-ok(!(await k.locator('.bt-nicht-heute').count()) && (await k.locator('.bt-kopf-titel').innerText()).includes(new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })), 'Kopf: Bericht von heute');
+ok(!(await k.locator('.bt-nicht-heute').count()) && (await k.locator('.bt-info').innerText()).includes(new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })), 'Kopf: Bericht von heute');
 const liste = (t) => k.locator(`fieldset.unterliste[aria-label="${t}"]`);
 // Anwesende über die Firma
 const aw = k.locator('#abschnitt-anwesend');
@@ -112,7 +112,7 @@ ok(/nicht von heute/.test(await k.locator('.bt-nicht-heute').innerText()), 'Beri
 const heuteTag = String(Number(new Date().toLocaleDateString('sv').slice(8)));
 if (gestern.slice(0, 7) === new Date().toLocaleDateString('sv').slice(0, 7)) {
   await a.locator('.bt-tag.bericht', { hasText: new RegExp('^' + heuteTag + '$') }).click();
-  ok((await k.locator('.bt-kopf-titel').innerText()).includes(new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })), 'Kalender: Klick auf heute öffnet den Bericht von heute');
+  ok((await k.locator('.bt-info').innerText()).includes(new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })), 'Kalender: Klick auf heute öffnet den Bericht von heute');
 }
 await a.getByRole('radio', { name: 'Liste' }).click();
 ok(await a.locator('.bt-berichte li').count() === 2, 'Liste: zwei Berichte');

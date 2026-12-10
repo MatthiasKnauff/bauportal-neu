@@ -184,7 +184,7 @@ export function PlaeneAnsicht(): JSX.Element {
       <Show when={x.s.cad.length}><small class="still-text">CAD: <For each={x.s.cad}>{(c, i) => <>{i() ? ', ' : ''}<a href={adresse(c.pfad, true)} download={name(c.pfad)} onClick={(e) => e.stopPropagation()} title={name(c.pfad)}>{name(c.pfad).split('.').pop()!.toUpperCase()}</a></>}</For></small></Show>
     </div>;
     if (f.name === 'gewerk') return <div class="pl-zelle" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <Auswahlliste titel="Gewerk" platzhalter="Gewerk wählen oder eintippen" optionen={[{ wert: '', titel: 'erkennen (Kennung, Stichwort)' }, ...gewerkWahl()]} gesperrt={!darf('plan_gewerk', 'schreiben')}
+      <Auswahlliste titel="Gewerk" voll platzhalter="Gewerk wählen oder eintippen" optionen={[{ wert: '', titel: 'erkennen (Kennung, Stichwort)' }, ...gewerkWahl()]} gesperrt={!darf('plan_gewerk', 'schreiben')}
         wert={zuordnung()[x.p.key] ?? (x.p.gewerk || null)} onWert={(w) => gewerkSetzen(x.p, w)} neu={{ titel: 'als Gewerk nehmen', tun: (t) => gewerkSetzen(x.p, t.trim()) }} />
       <small class="still-text">{quelleText(x.p.gewerkQuelle)}</small>
     </div>;

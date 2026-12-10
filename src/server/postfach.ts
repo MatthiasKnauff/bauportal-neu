@@ -6,7 +6,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomBytes, randomUUID } from 'node:crypto';
 import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
-import { ImapFlow } from 'imapflow';
+import { ImapFlow, type FetchMessageObject } from 'imapflow';
 import { Eingabefehler, type Werte, istKennung } from '../kern/modell';
 import type { Modulregister } from '../kern/modul';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
@@ -16,6 +16,7 @@ import { pruefeBereich } from './bereich';
 import { werteAus } from './druck';
 import { Ablehnung, ALLES_GESEHEN, befehlAusfuehren, regelAnmelden } from './protokoll';
 import type { RohMail } from '../module/post/eingang';
+import { passtAnmeldung } from '../module/verwaltung/versand';
 
 /** Kennung eines Postfachs: „buero“ oder die Kennung des Objekts „postfach“. */
 export type PostfachId = string;
@@ -73,11 +74,36 @@ async function graphZugang(db: Db, pf: PostfachId, w: Werte, buero: Werte, holen
     token: async () => (await tokenHolen(a, { grant_type: 'client_credentials', scope: 'https://graph.microsoft.com/.default' }, holen)).access_token };
   const rt = await geheimnisLesen(db, geheim(pf, 'm365'));
   if (!rt) throw new Ablehnung('Das Postfach ist noch nicht bei Microsoft angemeldet („Mit Microsoft anmelden“)');
+  // angemeldet ist immer das eigene Postfach („/me“): passt das Konto nicht zur Adresse, läse und verschickte das Bauportal still über ein anderes
+  // Postfach (Fehler 10.12.2026: das Büro-Postfach mail@ war mit dem Konto einer Person angemeldet – gelesen wurde deren Postfach)
+  if (!passtAnmeldung(w)) throw new Ablehnung(`Angemeldet ist ${String(w.m365_konto)}, das Postfach ist aber ${String(w.absender)} – bei Microsoft mit diesem Postfach anmelden oder als Art „Microsoft 365 (App, ohne Anmeldung)“ wählen`);
   return { basis: `${GRAPH}/v1.0/me`, token: async () => { const t = await tokenHolen(a, { grant_type: 'refresh_token', refresh_token: rt }, holen); if (t.refresh_token && t.refresh_token !== rt) await geheimnisSetzen(db, geheim(pf, 'm365'), t.refresh_token); return t.access_token; } };
 }
 const istGraph = (w: Werte) => w.art === 'm365' || w.art === 'm365app';
+/** Abo für neue Mails (Microsoft-Graph-Benachrichtigung, Wunsch 10.12.2026 „sofort“): anlegen oder verlängern. null: das Postfach liegt
+ *  nicht bei Microsoft 365 – dort bleibt es beim regelmäßigen Lesen. Microsoft prüft die Adresse beim Anlegen (validationToken). */
+export async function mailAbo(db: Db, register: Modulregister, pf: PostfachId, a: { id?: string | null; url: string; geheim: string; bis: Date }, holen: typeof fetch = fetch): Promise<{ id: string; bis: string } | null> {
+  const { w, buero } = await laden(db, register, pf);
+  if (!istGraph(w)) return null;
+  const g = await graphZugang(db, pf, w, buero, holen);
+  const h = { authorization: `Bearer ${await g.token()}`, 'content-type': 'application/json' };
+  if (a.id) {
+    const r = await holen(`${GRAPH}/v1.0/subscriptions/${encodeURIComponent(a.id)}`, { method: 'PATCH', headers: h, body: JSON.stringify({ expirationDateTime: a.bis.toISOString() }) });
+    if (r.ok) { const x = (await r.json()) as { id: string; expirationDateTime: string }; return { id: x.id, bis: x.expirationDateTime }; }
+    if (r.status !== 404) throw new Ablehnung(`Microsoft 365 verlängert das Abo nicht (Fehler ${r.status})`);
+  }
+  const resource = `${g.basis.slice(`${GRAPH}/v1.0/`.length)}/mailFolders('inbox')/messages`;
+  const r = await holen(`${GRAPH}/v1.0/subscriptions`, { method: 'POST', headers: h, body: JSON.stringify({ changeType: 'created', notificationUrl: a.url, resource, expirationDateTime: a.bis.toISOString(), clientState: a.geheim }) });
+  if (!r.ok) throw new Ablehnung(`Microsoft 365 legt das Abo nicht an (Fehler ${r.status}${r.status === 400 ? ' – ist das Bauportal von außen unter seiner Adresse erreichbar?' : ''})`);
+  const x = (await r.json()) as { id: string; expirationDateTime: string };
+  return { id: x.id, bis: x.expirationDateTime };
+}
 /** Fertige Mail als MIME (für Graph und für „Gesendet“ per IMAP). */
-const mime = (von: Sender['von'], m: Mail) => new MailComposer({ from: von, to: m.to, cc: m.cc, subject: m.subject, text: m.text, html: m.html, attachments: m.attachments, headers: m.headers }).compile().build();
+// Jede Mail des Bauportals trägt die Kennzeichnung X-Bauportal – der Posteingang erkennt sie daran und nimmt sie nicht als eingegangene Mail
+// (Fehler 10.12.2026: eigene Mitteilungen kamen als Mails herein, wurden Vorgänge mit Prüf-Aufgabe und lösten neue Mitteilungen aus)
+export const KENNUNG = 'X-Bauportal';
+const mitKennung = (h?: Record<string, string>) => ({ ...(h ?? {}), [KENNUNG]: '1' });
+const mime = (von: Sender['von'], m: Mail) => new MailComposer({ from: von, to: m.to, cc: m.cc, subject: m.subject, text: m.text, html: m.html, attachments: m.attachments, headers: mitKennung(m.headers) }).compile().build();
 
 /** Wie dieses Postfach verschickt. */
 export async function sender(db: Db, register: Modulregister, pf: PostfachId, holen: typeof fetch = fetch): Promise<Sender> {
@@ -101,7 +127,7 @@ export async function sender(db: Db, register: Modulregister, pf: PostfachId, ho
     auth: w.benutzer ? { user: String(w.benutzer), pass: kennwort } : undefined, connectionTimeout: 20000 });
   return { von, pruefen: async () => { await transport.verify(); },
     senden: async (m) => {
-      await transport.sendMail({ from: von, ...m });
+      await transport.sendMail({ from: von, ...m, headers: mitKennung(m.headers) });
       // wie bei jedem Mailprogramm: eine Kopie unter „Gesendet“ (IMAP) – geht das nicht, ist die Mail trotzdem verschickt
       if (w.imap_host) {
         const c = new ImapFlow({ host: String(w.imap_host), port: Number(w.imap_port || 993), secure: true, auth: { user: String(w.benutzer ?? adresse), pass: kennwort }, logger: false });
@@ -119,11 +145,11 @@ export async function mailsLesen(db: Db, register: Modulregister, pf: PostfachId
     const g = await graphZugang(db, pf, w, buero, holen);
     const h = { authorization: `Bearer ${await g.token()}`, prefer: 'outlook.body-content-type="text"' };
     const q = new URLSearchParams({ $filter: `receivedDateTime ge ${seit.toISOString().slice(0, 19)}Z`, $orderby: 'receivedDateTime desc', $top: '100',
-      $select: 'id,subject,from,toRecipients,ccRecipients,receivedDateTime,bodyPreview,body,hasAttachments,webLink' });
+      $select: 'id,subject,from,toRecipients,ccRecipients,receivedDateTime,bodyPreview,body,hasAttachments,webLink,internetMessageHeaders' });
     const r = await holen(`${g.basis}/mailFolders/inbox/messages?${q}`, { headers: h });
     if (r.status === 401 || r.status === 403) throw new Ablehnung(w.art === 'm365app' ? 'Microsoft 365 lässt die App das Postfach nicht lesen – Anwendungsberechtigung Mail.Read prüfen' : 'Microsoft 365 lässt das Postfach nicht lesen – für den Posteingang einmal neu „Mit Microsoft anmelden“');
     if (!r.ok) throw new Ablehnung(`Microsoft 365 meldet Fehler ${r.status} beim Lesen`);
-    type G = { id: string; subject?: string; from?: { emailAddress?: { address?: string; name?: string } }; toRecipients?: { emailAddress?: { address?: string } }[]; ccRecipients?: { emailAddress?: { address?: string } }[]; receivedDateTime?: string; bodyPreview?: string; body?: { content?: string }; hasAttachments?: boolean; webLink?: string };
+    type G = { id: string; subject?: string; from?: { emailAddress?: { address?: string; name?: string } }; toRecipients?: { emailAddress?: { address?: string } }[]; ccRecipients?: { emailAddress?: { address?: string } }[]; receivedDateTime?: string; bodyPreview?: string; body?: { content?: string }; hasAttachments?: boolean; webLink?: string; internetMessageHeaders?: { name?: string; value?: string }[] };
     const aus: RohMail[] = [];
     for (const x of ((await r.json()) as { value?: G[] }).value ?? []) {
       let anhaenge: string[] = [];
@@ -134,28 +160,28 @@ export async function mailsLesen(db: Db, register: Modulregister, pf: PostfachId
       const an = (l?: { emailAddress?: { address?: string } }[]) => (l ?? []).map((y) => String(y.emailAddress?.address ?? '').toLowerCase()).filter(Boolean).slice(0, 40);
       aus.push({ id: `m:${x.id.slice(-40)}`, postfach: adresse, von: String(x.from?.emailAddress?.address ?? '').toLowerCase(), vonName: String(x.from?.emailAddress?.name ?? ''),
         an: an(x.toRecipients), cc: an(x.ccRecipients), betreff: String(x.subject ?? ''), zeit: String(x.receivedDateTime ?? ''), vorschau: String(x.bodyPreview ?? '').slice(0, 400),
-        suchtext: String(x.body?.content ?? x.bodyPreview ?? '').replace(/\s+/g, ' ').slice(0, 5000), anhaenge, link: String(x.webLink ?? ''), quelle: x.id });
+        suchtext: String(x.body?.content ?? x.bodyPreview ?? '').replace(/\s+/g, ' ').slice(0, 5000), anhaenge, link: String(x.webLink ?? ''), quelle: x.id,
+        ...((x.internetMessageHeaders ?? []).some((y) => String(y.name ?? '').toLowerCase() === KENNUNG.toLowerCase()) ? { vomBauportal: true } : {}) });
     }
     return aus;
   }
-  if (!w.imap_host) throw new Ablehnung('Für den Posteingang fehlt der IMAP-Server des Postfachs');
-  const kennwort = (await geheimnisLesen(db, geheim(pf, 'kennwort'))) ?? '';
-  const c = new ImapFlow({ host: String(w.imap_host), port: Number(w.imap_port || 993), secure: Number(w.imap_port || 993) !== 143, auth: { user: String(w.benutzer ?? adresse), pass: kennwort }, logger: false });
+  const c = await imapVon(db, pf, w);
   const aus: RohMail[] = [];
   await c.connect();
   try {
     const sperre = await c.getMailboxLock('INBOX', { readOnly: true });
     try {
       const uids = ((await c.search({ since: seit }, { uid: true })) || []).slice(-80);
-      if (uids.length) for await (const m of c.fetch(uids, { envelope: true, bodyStructure: true, internalDate: true }, { uid: true })) {
-        const teile: { part?: string; type?: string; disposition?: string; dispositionParameters?: Record<string, string>; parameters?: Record<string, string>; childNodes?: unknown[] }[] = [];
-        const lauf = (n: unknown) => { const k = n as (typeof teile)[number]; if (!k) return; if (k.childNodes?.length) k.childNodes.forEach(lauf); else teile.push(k); };
-        lauf(m.bodyStructure);
+      // erst alle Mails einsammeln, dann die Texte holen: ein Befehl während der laufenden Abfrage (fetch) blockiert imapflow – beide warten
+      // aufeinander (Fehler 10.12.2026: der Posteingang eines IMAP-Postfachs hing bei der ersten Mail mit Text)
+      const liste: { uid: number; envelope?: FetchMessageObject['envelope']; internalDate?: Date | string; bodyStructure?: unknown; bauportal: boolean }[] = [];
+      if (uids.length) for await (const m of c.fetch(uids, { envelope: true, bodyStructure: true, internalDate: true, headers: [KENNUNG] }, { uid: true })) liste.push({ uid: m.uid, envelope: m.envelope, internalDate: m.internalDate, bodyStructure: m.bodyStructure, bauportal: !!m.headers?.toString().trim() });
+      for (const m of liste) {
+        const teile = imapTeile(m.bodyStructure);
         const text = teile.find((t) => t.type === 'text/plain' && t.disposition !== 'attachment') ?? teile.find((t) => t.type?.startsWith('text/'));
         let inhalt = '';
         if (text) {
-          try { const d = await c.download(String(m.uid), text.part ?? '1', { uid: true, maxBytes: 20000 }); const chunks: Buffer[] = []; for await (const x of d.content ?? []) chunks.push(x as Buffer); inhalt = Buffer.concat(chunks).toString('utf8'); }
-          catch { /* ohne Text: nur Betreff */ }
+          try { inhalt = (await imapLaden(c, String(m.uid), text.part ?? '1', 20000)).toString('utf8'); } catch { /* ohne Text: nur Betreff */ }
           if (text.type === 'text/html') inhalt = inhalt.replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
         }
         const e = m.envelope, zeit = (e?.date ?? m.internalDate ?? new Date()) as Date;
@@ -164,11 +190,30 @@ export async function mailsLesen(db: Db, register: Modulregister, pf: PostfachId
         aus.push({ id: `i:${adresse}:${String(e?.messageId ?? m.uid).slice(-80)}`, postfach: adresse, von: String(e?.from?.[0]?.address ?? '').toLowerCase(), vonName: String(e?.from?.[0]?.name ?? ''),
           an: adr(e?.to), cc: adr(e?.cc), betreff: String(e?.subject ?? ''), zeit: new Date(zeit).toISOString(), vorschau: inhalt.replace(/\s+/g, ' ').trim().slice(0, 400),
           suchtext: inhalt.replace(/\s+/g, ' ').slice(0, 5000), link: '',
-          anhaenge: teile.filter((t) => t.disposition === 'attachment' || t.dispositionParameters?.filename || t.parameters?.name).map((t) => String(t.dispositionParameters?.filename ?? t.parameters?.name ?? '')).filter(Boolean).slice(0, 12) });
+          anhaenge: teile.filter((t) => t.disposition === 'attachment' || imapName(t)).map(imapName).filter(Boolean).slice(0, 12),
+          quelle: `imap:${m.uid}`, ...(m.bauportal ? { vomBauportal: true } : {}) });   // für den Mailclient: Text und Anhänge später über die UID im Posteingang
       }
     } finally { sperre.release(); }
   } finally { await c.logout().catch(() => undefined); }
   return aus;
+}
+
+/** IMAP-Verbindung eines Postfachs (Posteingang, Mailclient). */
+async function imapVon(db: Db, pf: PostfachId, w: Werte): Promise<ImapFlow> {
+  if (!w.imap_host) throw new Ablehnung('Für den Posteingang fehlt der IMAP-Server des Postfachs');
+  const kennwort = (await geheimnisLesen(db, geheim(pf, 'kennwort'))) ?? '';
+  return new ImapFlow({ host: String(w.imap_host), port: Number(w.imap_port || 993), secure: Number(w.imap_port || 993) !== 143, auth: { user: String(w.benutzer ?? w.absender ?? ''), pass: kennwort }, logger: false });
+}
+type ImapTeil = { part?: string; type?: string; disposition?: string; dispositionParameters?: Record<string, string>; parameters?: Record<string, string>; size?: number; childNodes?: unknown[] };
+const imapTeile = (n: unknown, aus: ImapTeil[] = []): ImapTeil[] => { const k = n as ImapTeil; if (!k) return aus; if (k.childNodes?.length) k.childNodes.forEach((x) => imapTeile(x, aus)); else aus.push(k); return aus; };
+const imapName = (t: ImapTeil) => String(t.dispositionParameters?.filename ?? t.parameters?.name ?? '');
+async function imapLaden(c: ImapFlow, uid: string, teil: string, max?: number): Promise<Buffer> {
+  const d = await c.download(uid, teil, { uid: true, ...(max ? { maxBytes: max } : {}) }); const ch: Buffer[] = []; for await (const x of d.content ?? []) ch.push(x as Buffer); return Buffer.concat(ch);
+}
+/** Ein Schritt im Posteingang eines IMAP-Postfachs (nur lesen). */
+async function imapMail<T>(db: Db, pf: PostfachId, w: Werte, tun: (c: ImapFlow) => Promise<T>): Promise<T> {
+  const c = await imapVon(db, pf, w); await c.connect();
+  try { const s = await c.getMailboxLock('INBOX', { readOnly: true }); try { return await tun(c); } finally { s.release(); } } finally { await c.logout().catch(() => undefined); }
 }
 
 /** Darf der Benutzer dieses Postfach einrichten? Das Büro, wer „Mail & Versand“ ändern darf, ein eigenes nur der Inhaber (oder die Verwaltung). */
@@ -273,6 +318,16 @@ async function graphVon(db: Db, register: Modulregister, pf: PostfachId, holen: 
 }
 /** Eine Mail ganz (als Text) mit den Namen ihrer Anhänge; gelesen = in Outlook als gelesen markieren (nur beim eigenen Postfach). */
 export async function mailInhalt(db: Db, register: Modulregister, pf: PostfachId, id: string, gelesen: boolean, holen: typeof fetch = fetch): Promise<MailInhalt> {
+  // IMAP (10.12.2026): der ganze Text und die Anhänge über die UID im Posteingang – „gelesen“ bleibt dort unberührt (nur lesend verbunden)
+  if (id.startsWith('imap:')) { const { w } = await laden(db, register, pf); return imapMail(db, pf, w, async (c) => {
+    const uid = id.slice(5), m = await c.fetchOne(uid, { envelope: true, bodyStructure: true }, { uid: true });
+    if (!m) throw new Ablehnung('Die Mail gibt es im Postfach nicht mehr (gelöscht oder verschoben)');
+    const T = imapTeile(m.bodyStructure), text = T.find((x) => x.type === 'text/plain' && x.disposition !== 'attachment') ?? T.find((x) => x.type?.startsWith('text/') && x.disposition !== 'attachment');
+    let inhalt = text ? (await imapLaden(c, uid, text.part ?? '1', 500000)).toString('utf8') : '';
+    if (text?.type === 'text/html') inhalt = inhalt.replace(/<style[\s\S]*?<\/style>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/[ \t]+/g, ' ');
+    const adr = (l?: { address?: string }[]) => (l ?? []).map((y) => String(y.address ?? '')).filter(Boolean);
+    return { text: inhalt.trim(), anhaenge: T.filter((x) => x !== text && (x.disposition === 'attachment' || imapName(x))).map((x) => ({ id: x.part ?? '', name: imapName(x) || 'Anhang', groesse: Number(x.size ?? 0) })),
+      an: adr(m.envelope?.to), cc: adr(m.envelope?.cc) }; }); }
   const g = await graphVon(db, register, pf, holen), t = await g.token();
   const h = { authorization: `Bearer ${t}`, prefer: 'outlook.body-content-type="text"' };
   const r = await holen(`${g.basis}/messages/${encodeURIComponent(id)}?$select=body,toRecipients,ccRecipients,hasAttachments`, { headers: h });
@@ -291,6 +346,10 @@ export async function mailInhalt(db: Db, register: Modulregister, pf: PostfachId
 }
 /** Ein Anhang im Original. */
 export async function mailAnhang(db: Db, register: Modulregister, pf: PostfachId, id: string, anhang: string, holen: typeof fetch = fetch): Promise<{ name: string; typ: string; daten: Buffer }> {
+  if (id.startsWith('imap:')) { const { w } = await laden(db, register, pf); return imapMail(db, pf, w, async (c) => {
+    const uid = id.slice(5), m = await c.fetchOne(uid, { bodyStructure: true }, { uid: true }), t = m ? imapTeile(m.bodyStructure).find((x) => x.part === anhang) : undefined;
+    if (!t) throw new Ablehnung('Den Anhang gibt es in der Mail nicht (mehr)');
+    return { name: imapName(t) || 'Anhang', typ: String(t.type ?? 'application/octet-stream'), daten: await imapLaden(c, uid, anhang) }; }); }
   const g = await graphVon(db, register, pf, holen);
   const r = await holen(`${g.basis}/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(anhang)}`, { headers: { authorization: `Bearer ${await g.token()}` } });
   if (!r.ok) throw new Ablehnung(`Microsoft 365 meldet Fehler ${r.status} beim Anhang`);

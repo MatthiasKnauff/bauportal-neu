@@ -34,6 +34,9 @@ export function Unterliste(p: {
   neuFotos?: (id: string, dateien: File[]) => void;
   /** Stellschraube „nurLesen“: nur ansehen, auch wer schreiben darf (z. B. die Schichten des Gebäudemodells im Wärmeschutz, bis man sie dort ändert) */
   nurLesen?: boolean;
+  /** Stellschraube „neuAufTippen“ (wie bisher am Handy im Bautagebuch): statt des offenen Eingabefelds nur „＋ … hinzufügen“ – das Feld
+   *  öffnet sich darauf und schließt nach dem Hinzufügen oder Verwerfen wieder */
+  neuAufTippen?: boolean;
 }) {
   const m = (): ObjektModell => modell(p.objekt);
   const feld = (n: string): Feld => m().felder.find((f) => f.name === n)!;
@@ -51,14 +54,17 @@ export function Unterliste(p: {
   const lang = () => feld(p.haupt).art === 'langtext';
   const wachse = (el: HTMLTextAreaElement) => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; };
   let neuFeld: HTMLInputElement | HTMLTextAreaElement | undefined, fotoWahl!: HTMLInputElement;
-  const anlegen = () => { const t = neuFeld?.value.trim(); if (!t) return; neu({ [p.haupt]: t }); neuFeld!.value = ''; setGetippt(false); if (neuFeld instanceof HTMLTextAreaElement) wachse(neuFeld); };
+  const [offen, setOffen] = createSignal(!p.neuAufTippen);
+  /** das Eingabefeld zeigen (bei „neuAufTippen“ erst aufmachen) und hineinsetzen – dann: z. B. den Text wieder eintragen */
+  const oeffnen = (dann?: (f: HTMLInputElement | HTMLTextAreaElement) => void) => { setOffen(true); queueMicrotask(() => { if (neuFeld) { dann?.(neuFeld); neuFeld.focus(); } }); };
+  const anlegen = () => { const t = neuFeld?.value.trim(); if (!t) return; neu({ [p.haupt]: t }); neuFeld!.value = ''; setGetippt(false); if (neuFeld instanceof HTMLTextAreaElement) wachse(neuFeld); if (p.neuAufTippen) setOffen(false); };
   // Eingabe verwerfen (wie bisher): Text und schon gewählte Fotos weg – mit Rückgängig kommen beide zurück
   const [getippt, setGetippt] = createSignal(false);
   const verwerfen = () => {
     const t = neuFeld?.value ?? '', f = fotos();
     if (neuFeld) { neuFeld.value = ''; if (neuFeld instanceof HTMLTextAreaElement) wachse(neuFeld); }
-    setFotos([]); setGetippt(false);
-    if (t.trim() || f.length) hinweis('Eingabe verworfen.', { aktion: { titel: 'Rückgängig', tun: () => { if (neuFeld) { neuFeld.value = t; if (neuFeld instanceof HTMLTextAreaElement) wachse(neuFeld); neuFeld.focus(); } setFotos(f); setGetippt(!!t.trim()); } } });
+    setFotos([]); setGetippt(false); if (p.neuAufTippen) setOffen(false);
+    if (t.trim() || f.length) hinweis('Eingabe verworfen.', { aktion: { titel: 'Rückgängig', tun: () => { oeffnen((x) => { x.value = t; if (x instanceof HTMLTextAreaElement) wachse(x); }); setFotos(f); setGetippt(!!t.trim()); } } });
   };
   const weg = (z: Zeile) => ausfuehren({ objekt: p.objekt, art: 'loeschen', objektId: z.id }, `${p.titel}: Eintrag entfernen`);
   const zeilentitel = (z: Zeile) => (p.neuUeber && z.werte[p.neuUeber] ? verweisname(feld(p.neuUeber).ziel!, String(z.werte[p.neuUeber])) : String(z.werte[p.haupt] ?? ''));
@@ -105,7 +111,8 @@ export function Unterliste(p: {
         )}</For>
       </ul>
       <Show when={schreiben()}>
-        <Show when={p.neuUeber} fallback={<>
+        <Show when={p.neuUeber} fallback={<Show when={offen()} fallback={
+          <button type="button" class="knopf still unterliste-hinzu" onClick={() => oeffnen()}><Zeichen name="neu" groesse={16} /> {p.titel} hinzufügen</button>}>
           <Show when={lang()} fallback={
             <input class="unterliste-neu" ref={(el) => (neuFeld = el)} aria-label={`${p.titel}: neuer Eintrag`} placeholder={p.platzhalter}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); anlegen(); } }} />}>
@@ -120,7 +127,7 @@ export function Unterliste(p: {
               <button type="button" class="knopf klein" aria-label={`${p.titel}: hinzufügen`} title="Hinzufügen (Strg+Enter)" onClick={anlegen}>＋</button>
             </div>
             <small class="still-text klein-text">Enter = neue Zeile · Strg+Enter = hinzufügen · Esc = verwerfen{fotos().length ? ` · ${fotos().length} ${fotos().length === 1 ? 'Foto' : 'Fotos'} dabei` : ''}</small>
-          </Show></>}>
+          </Show></Show>}>
           <Auswahlliste titel={p.platzhalter} platzhalter={p.platzhalter} wert={null} onWert={(w) => { if (w) neu({ [p.neuUeber!]: w }); }}
             optionen={(() => { const drin = new Set(eintraege().map((z) => z.werte[p.neuUeber!])); return (p.angebot?.() ?? []).filter((o) => !drin.has(o.wert)); })()} />
         </Show>

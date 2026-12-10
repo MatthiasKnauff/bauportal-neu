@@ -82,7 +82,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     { id: 'firma', titel: 'lt. Firma', breite: 78, rechts: true, hilfe: 'Menge (Stand) laut Rechnung der Firma',
       klasse: (q) => { const f = a.firma().get(q.id)?.werte.menge; if (f == null || f === '') return undefined; return pruefung(zahl(f), a.stand().get(q.id)) === 'stimmt' ? 'gut' : 'warn'; },
       wert: (q) => zahlText(a.firma().get(q.id)?.werte.menge),
-      knopf: (q) => (weicht(q) && schreiben() ? { text: '→', titel: `Menge der Firma übernehmen (${zahlText(firmaVon(q))} → geprüft)`, tun: () => { const v = vonFirma(q); if (v) ausfuehren(v, 'Menge der Firma übernommen'); } } : undefined),
+      knopf: (q) => (weicht(q) && schreiben() ? { text: '→', titel: `Menge der Firma übernehmen (${zahlText(firmaVon(q))} → geprüft)`, tun: () => uebernehmen([q]) } : undefined),
       ...(a.r() && darf('rechnungsmenge', 'schreiben') && !a.fest() ? { setzen: (q: Zeile, t: string) => {
         const n = zahlAus(t); if (typeof n === 'string') return n; const alt = a.firma().get(q.id);
         if (alt) ausfuehren(n == null ? { objekt: 'rechnungsmenge', art: 'loeschen', objektId: alt.id } : { objekt: 'rechnungsmenge', art: 'aendern', objektId: alt.id, werte: { menge: n } }, 'Menge laut Firma');
@@ -142,11 +142,26 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
   const allePos = () => lebende('lv_position').filter((q) => q.werte.lv === lvId() && !istText(q.werte.art) && (!mitAufmass() || mitAufmass()!(q)));
   const nachRechts = () => allePos().filter(weicht);
   const nachLinks = () => allePos().filter((q) => a.stand().get(q.id) != null && (firmaVon(q) == null || weicht(q)));
-  const alle = (wie: 'r' | 'l') => {
-    const b = (wie === 'r' ? nachRechts().map(vonFirma) : nachLinks().map(zurFirma)).filter((v): v is Vorlage => !!v);
+  /** Entscheidung 10.12.2026 (3A, Rückfrage 3B): die Menge der Firma gilt, wo das Büro selbst noch nichts aufgemessen hat; eigene Mengen
+   *  überschreibt sie erst nach Rückfrage – „Nein“ vorgewählt. Ein Schritt, ein Rückgängig. */
+  const hatEigene = (q: Zeile) => a.eigene(q.id).some((z) => z.werte.quelle !== 'firma');
+  const [ueberschreiben, setUeberschreiben] = createSignal<{ ohne: Zeile[]; mit: Zeile[] } | null>(null);
+  const ausFirma = (pos: Zeile[]) => {
+    const b = pos.map(vonFirma).filter((v): v is Vorlage => !!v);
     if (!b.length) return;
-    ausfuehrenMehrere(b, wie === 'r' ? 'Mengen der Firma übernommen' : 'Geprüfte Mengen zur Firma');
-    hinweis(`${b.length} ${b.length === 1 ? 'Position' : 'Positionen'}: ${wie === 'r' ? 'Menge der Firma als geprüft übernommen' : 'geprüfte Menge als Menge laut Firma eingetragen'} – rückgängig mit Strg+Z.`);
+    ausfuehrenMehrere(b, b.length === 1 ? 'Menge der Firma übernommen' : 'Mengen der Firma übernommen');
+    if (b.length > 1) hinweis(`${b.length} Positionen: Menge der Firma als geprüft übernommen – rückgängig mit Strg+Z.`);
+  };
+  const uebernehmen = (pos: Zeile[]) => {
+    const mit = pos.filter(hatEigene), ohne = pos.filter((q) => !hatEigene(q));
+    if (mit.length) setUeberschreiben({ ohne, mit }); else ausFirma(ohne);
+  };
+  const alle = (wie: 'r' | 'l') => {
+    if (wie === 'r') { uebernehmen(nachRechts()); return; }
+    const b = nachLinks().map(zurFirma).filter((v): v is Vorlage => !!v);
+    if (!b.length) return;
+    ausfuehrenMehrere(b, 'Geprüfte Mengen zur Firma');
+    hinweis(`${b.length} ${b.length === 1 ? 'Position' : 'Positionen'}: geprüfte Menge als Menge laut Firma eingetragen – rückgängig mit Strg+Z.`);
   };
   // Arbeitsweise wie bisher: Aufmaß erfassen (je gewählte Rechnung) oder Prüfung je Rechnung (alle Rechnungen als Baum, nur ansehen)
   const [weise, setWeiseRoh] = createSignal(holenText('bp.aufmass.weise', 'erfassen'));
@@ -175,7 +190,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
       setLvZeiger(n.position!); hinweis(`Nachtrag ${n.nr} mit einer Position angelegt – Bezeichnung und EP unter „Aufträge“, das Aufmaß hier rechts.`); } },
       { titel: 'Gliederungspunkt (Nachtrag)', zeichen: 'gruppe_neu', gruppe: 'Neu', tun: () => { const n = nachtragAnlegen(lv()!, 'Neuer Nachtrag'); setLvZeiger(n.titel); hinweis(`Nachtrag ${n.nr} angelegt – Positionen darunter unter „Aufträge“.`); } }] : [])] : []);
   const positionen = () => lebende('lv_position').filter((q) => q.werte.lv === lv()?.id);
-  return (
+  return (<>
     <Show when={weise() !== 'baum' || !lv()} fallback={<AufmassBaum lv={lv()!} a={a} onPosition={(r, q) => { if (r) setRechnungWahl(r); setWeise('erfassen'); queueMicrotask(() => setLvZeiger(q)); }} />}>
     <LvBaum m={m} spalten={spalten} speicher={`bp_spalten_aufmass_${kum() ? 'k' : 'e'}`} ansicht="aufmass" mitNachtraegen doppelklick={(q) => { setErfassen(q.id); m.detailsZeigen?.(); }} ohneHinweise knoepfe={() => [...neuKnoepfe(), ...knoepfe()]} nur={mitAufmass} fuss={fuss()}
       oben={() => (<>
@@ -187,6 +202,17 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
         <Show when={!a.auftrag()}><p class="hinweis-kasten lvt-hinweis-oben">Dieses LV ist noch nicht vergeben – ohne Auftrag gibt es keine EP für den Leistungsstand.</p></Show>
       </>)} />
     </Show>
+    <Show when={ueberschreiben()}>{(u) => {
+      const zu = (auch: boolean) => { const { ohne, mit } = u(); setUeberschreiben(null); ausFirma(auch ? [...ohne, ...mit] : ohne); };
+      const n = u().mit.length, eine = n === 1;
+      return <Dialog titel="Eigene Mengen überschreiben?" breite={560} onAbbrechen={() => setUeberschreiben(null)} knoepfe={<>
+        <button type="button" class="knopf klein" onClick={() => setUeberschreiben(null)}>Abbrechen</button>
+        <span class="knopf-paar"><button type="button" class="knopf klein" onClick={() => zu(true)}>Ja, überschreiben</button>
+          <button type="button" class="knopf klein haupt" ref={(b) => queueMicrotask(() => b.focus())} onClick={() => zu(false)}>Nein, eigene behalten</button></span></>}>
+        <p>{eine ? `Bei ${String(u().mit[0]!.werte.oz ?? 'der Position')} hast du schon selbst aufgemessen.` : `Bei ${n} Positionen hast du schon selbst aufgemessen.`} Soll die Menge der Firma {eine ? 'sie' : 'diese'} überschreiben?
+          {u().ohne.length ? ` Die ${u().ohne.length === 1 ? 'Position' : `${u().ohne.length} Positionen`} ohne eigenes Aufmaß ${u().ohne.length === 1 ? 'bekommt' : 'bekommen'} die Menge der Firma in jedem Fall.` : ''}</p>
+      </Dialog>; }}</Show>
+  </>
   );
 }
 

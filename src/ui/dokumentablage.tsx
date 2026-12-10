@@ -19,7 +19,7 @@ import { base64 } from './baukasten/dateiwahl';
 import { reiterFuerAlle } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { OrdnerBaum } from './dateien';
+import { DateiKachel, OrdnerBaum } from './dateien';
 import { nichtMehrFragen, ohneFrage } from './ablagefrage';
 import { FeldEingabe } from './baukasten/feld';
 import { projektId, mitProjektordner } from './projekt';
@@ -164,11 +164,15 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
   const platz = () => ({ projekt: projektNummer(sicht.projekt?.[projekt()]?.werte), lv: lvName(lv()), firma: firmaName(), gewerk: gewerk(), datum: heute() });
   const vorschlag = createMemo(() => ablageordner(rolle(), { regel: regel(), wahl: gemerkt() ? String(gemerkt()!.werte.ordner ?? '') : undefined }, platz()));
   const [eigenerOrdner, setEigenerOrdner] = createSignal<string | null>(p.o.woher.ordner ?? null);
-  const ordnerText = () => (vorschlag().herkunft === 'fest' ? vorschlag().ordner : eigenerOrdner() ?? vorschlag().ordner);
+  // der vorgeschlagene Ordner, wie es ihn im Projekt schon gibt (Fehler 10.12.2026: „8. Fotos + Bautagebuch (wird angelegt)“ neben „A481 8. Fotos …“)
+  const [da] = createResource(() => (projekt() && vorschlag().ordner ? { projekt: projekt(), ordner: vorschlag().ordner } : undefined),
+    (q) => ruf<{ ordner: string }>(`/api/ablage/vorhanden?projekt=${q.projekt}&ordner=${encodeURIComponent(q.ordner)}`).then((x) => x.ordner, () => q.ordner));
+  const vorgeschlagen = () => da() ?? vorschlag().ordner;
+  const ordnerText = () => (vorschlag().herkunft === 'fest' ? vorgeschlagen() : eigenerOrdner() ?? vorgeschlagen());
   const ordner = () => ordnerEinsetzen(ordnerText(), {});   // erst beim Ablegen bereinigt – beim Tippen springt nichts
   /** Eine andere Wahl merkt sich das Projekt (je Dokumentart und Firma/Gewerk) – als Befehl, mit dem Ablegen rückgängig zu machen. */
   const wahlMerken = (): Vorlage[] => {
-    if (vorschlag().herkunft === 'fest' || ordner() === vorschlag().ordner) return [];
+    if (vorschlag().herkunft === 'fest' || ordner() === vorschlag().ordner || ordner() === vorgeschlagen()) return [];
     const g = gemerkt();
     return [g ? { objekt: 'ablagewahl', art: 'aendern', objektId: g.id, werte: { ordner: ordner() } }
       : { objekt: 'ablagewahl', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), art: art(), bezug: bezug(), ordner: ordner() } }];
@@ -287,7 +291,8 @@ export function DokumentListe(p: { dokumente: Zeile[]; loeschen?: (d: Zeile) => 
             // Skizze (E3): liegt das Original im Projektordner, dieselbe Ebene wie unter „Pläne und Dateien“
             skizze: { projekt: String(x.werte.projekt ?? ''), ziel: dateiZiel(x.werte.ort === 'ablage' && x.werte.pfad ? String(x.werte.pfad) : `dokument/${x.id}`) } }));
           dateiZeigen(l, String(d.werte.name ?? 'Dokument')); }}>
-          <img src={`/api/dokument/vorschau/${d.id}`} alt="" loading="lazy" /><span>{String(d.werte.name ?? '')}</span>
+          {/* derselbe Baustein wie in „Pläne und Dateien“: ohne Vorschaubild (Word, Excel, oder es ließ sich nicht erzeugen) die Endung groß */}
+          <DateiKachel name={String(d.werte.name ?? '')} vorschau={`/api/dokument/vorschau/${d.id}`} />
         </a>
         <Show when={p.loeschen}><button type="button" class="dok-weg" title="Löschen" aria-label={`${String(d.werte.name ?? 'Dokument')} löschen`} onClick={() => p.loeschen!(d)}>×</button></Show>
       </div>)}</For>

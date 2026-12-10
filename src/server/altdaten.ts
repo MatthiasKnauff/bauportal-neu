@@ -27,6 +27,12 @@ import { textVon, jsonAus, tagAus } from '../kern/werttext';
 type Alt = Record<string, unknown>;
 interface Export { format?: number; tables?: Record<string, Alt[]> }
 type Fest = { kennung: string; werte: Werte };
+/** Standort des Projekts aus dem bisherigen Bauportal (lat/lon) – nur, wenn beide gültig sind (sonst leer: dann gilt die Anschrift). */
+const koordinatenVon = (p: Record<string, unknown>) => {
+  const lat = Number(p.lat), lon = Number(p.lon);
+  return p.lat != null && p.lon != null && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : { lat: null, lon: null };
+};
+
 export interface Uebersetzt { kontakte: Fest[]; projekte: Fest[]; berichte: (Fest & { projekt: string; bauleitung: string })[]; eintraege: (Fest & { bericht: string; firma: string })[]; bilder: { datei: string; bericht: string; beschriftung: string; reihe: number }[]; hinweise: string[] }
 
 const ARTEN: Record<string, string> = { anwesende: 'anwesend', notizen: 'notiz', maengel: 'mangel', zu_erledigen: 'aufgabe', weisungen: 'weisung' };
@@ -54,7 +60,7 @@ export function altdatenLesen(roh: unknown): Uebersetzt {
     name: textVon(k.name).slice(0, 300), art: textVon(k.art).replace(/\s+/g, ' ').trim().slice(0, 60) || 'firma', ansprechpartner: textVon(k.contact_person), gewerk: textVon(k.trade),
     strasse: textVon(k.street), plz: textVon(k.zip), ort: textVon(k.city), telefon: textVon(k.phone), mobil: textVon(k.mobile), email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(textVon(k.email)) ? textVon(k.email) : '', web: textVon(k.website), notiz: textVon(k.notes), ...kontaktZusatz(k) } }));
   const projekte = t.projects.filter((p) => textVon(p.name)).map((p): Fest => ({ kennung: `alt:projekt:${p.id}`, werte: {
-    name: textVon(p.name), bauherr: textVon(p.client), strasse: textVon(p.street), plz: textVon(p.zip), ort: textVon(p.city), ordner: textVon(p.folder), status: Number(p.archived) ? 'archiviert' : 'aktiv' } }));
+    name: textVon(p.name), bauherr: textVon(p.client), strasse: textVon(p.street), plz: textVon(p.zip), ort: textVon(p.city), ordner: textVon(p.folder), ...koordinatenVon(p), status: Number(p.archived) ? 'archiviert' : 'aktiv' } }));
   const projektDa = new Set(projekte.map((p) => p.kennung));
   const berichte = t.reports.filter((r) => projektDa.has(`alt:projekt:${r.project_id}`) && tagAus(r.date)).map((r) => ({ kennung: `alt:bericht:${r.id}`, projekt: `alt:projekt:${r.project_id}`, bauleitung: textVon(r.site_manager), werte: {
     nummer: zahl(r.number), datum: tagAus(r.date), uhrzeit: /^\d{1,2}:\d{2}/.exec(textVon(r.time))?.[0] ?? '', titel: `Tagesbericht ${zahl(r.number) ?? ''}`.trim(),

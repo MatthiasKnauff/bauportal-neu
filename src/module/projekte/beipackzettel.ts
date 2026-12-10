@@ -44,6 +44,10 @@ export const projekt: ObjektModell = {
     { name: 'strasse', spalte: true, titel: 'Straße und Hausnummer', art: 'text', gruppe: 'Baustelle' },
     { name: 'plz', spalte: true, titel: 'PLZ', art: 'text', kartenBreite: 2, gruppe: 'Baustelle', plzAus: ['strasse', 'ort'] },
     { name: 'ort', titel: 'Ort', art: 'text', inListe: true, breite: 150, kartenBreite: 4, gruppe: 'Baustelle' },
+    // Standort der Baustelle (wie bisher lat/lon am Projekt, aus der Übernahme): hat das Projekt ihn, gilt er vor der Anschrift –
+    // für Wetter, „Projekt vor Ort“ und das nächste Projekt zum Standort des Geräts (server/wetter.ts standortVon)
+    { name: 'lat', titel: 'Breitengrad der Baustelle', art: 'zahl', verborgen: true },
+    { name: 'lon', titel: 'Längengrad der Baustelle', art: 'zahl', verborgen: true },
     // Grundstück: „Aus dem Kataster holen“ (ALKIS und Geländemodell von Geobasis NRW) oder von Hand
     { name: 'gemarkung', spalte: true, titel: 'Gemarkung', art: 'text', kartenBreite: 2, gruppe: 'Grundstück' },
     { name: 'flur', spalte: true, titel: 'Flur', art: 'text', kartenBreite: 1, gruppe: 'Grundstück' },

@@ -9,7 +9,7 @@ import { ausgeschrieben, bedingungenAus, naechsterNachtrag, type Auftragsstand, 
 import { lvZahlenAus } from '../module/ava/zahlen';
 import { standAus, zeilenBis } from '../module/ava/aufmass';
 import { epAus } from '../module/ava/freigabe';
-import { lvAlsX83, lvAlsX86 } from '../module/ava/gaeb';
+import { lvAlsPlanung, lvAlsX83, lvAlsX86 } from '../module/ava/gaeb';
 import { herunterladen } from './baukasten/herunterladen';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { NACHTRAGSSTAENDE } from '../module/ava/beipackzettel';
@@ -54,6 +54,12 @@ export function gaebX86Ausgeben(lv: Zeile): void {
   const auftrag = angeboteVon(lv.id).find((a) => a.werte.beauftragt === true), P = auftrag ? preiseVon([auftrag]) : undefined;
   const x = lvAlsX86(lv.werte, allePositionenVon(lv.id).filter((q) => !weg.has(String(q.werte.nachtrag ?? ''))), projektTitel(projekt), epVon(lv.id),
     auftrag ? (q) => { const a = P!.get(`${auftrag.id}:${q.id}`)?.werte.angaben; return a == null ? undefined : String(a); } : undefined);
+  herunterladen(x.xml, x.name, 'application/xml');
+}
+/** Das LV als GAEB-Datei für andere Planer:innen oder AVA-Programme: X81 Leistungsbeschreibung (ohne Preise), X82 Kostenansatz (geschätzte EP). */
+export function gaebPlanungAusgeben(lv: Zeile, dp: '81' | '82'): void {
+  const projekt = sicht.projekt?.[String(lv.werte.projekt)]?.werte;
+  const x = lvAlsPlanung(lv.werte, allePositionenVon(lv.id), projektTitel(projekt), dp, lvEp);
   herunterladen(x.xml, x.name, 'application/xml');
 }
 /** Das LV als GAEB-Datei herunterladen: X83 Angebotsaufforderung (ohne Preise). */

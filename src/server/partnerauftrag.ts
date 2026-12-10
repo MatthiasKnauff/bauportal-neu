@@ -14,6 +14,8 @@ import { datumText as datumDe } from '../kern/datum';
 import type { Werte } from '../kern/modell';
 import { mengeText } from '../kern/werttext';
 import type { FrageEingereicht } from './partnerfrage';
+import { gaebDekodieren, gaebMengen } from '../module/ava/gaeb';
+import { mengenZuordnen } from '../module/ava/aufmasslesen';
 
 export interface Eingereicht {
   id: string; art: 'abschlag' | 'schluss'; nummer: string; datum: string;
@@ -80,6 +82,13 @@ export function nachtragHtml(s: string, bisher: NachtragEingereicht[]): string {
 }
 
 
+/** Endungen der GAEB-Dateien mit Mengen, die die Firma zur Rechnung anhängen kann. */
+export const GAEB_MENGE = '.x31,.x89,.p89';
+/** Mengen aus einer angehängten GAEB-Datei – null, wenn es keine ist (dann gilt die Datei als falsche Art). */
+export function gaebAnlage(daten: Uint8Array): { oz: string; menge: number | null }[] | null {
+  try { const g = gaebMengen(gaebDekodieren(daten)); return g.dp === '31' || g.dp === '89' ? g.paare : null; } catch { return null; }
+}
+
 const ABGERECHNET = new Set(['normal', 'pauschal', 'zuschlag']);
 /** Positionen, die abgerechnet werden: keine Titel und Hinweise, Bedarfs- und Alternativpositionen nur mit vereinbartem Preis. */
 export const abrechenbar = (l: Lage, preise: Record<string, number>) => l.positionen.filter((p) => {
@@ -94,14 +103,17 @@ export function betragVon(l: Lage, preise: Record<string, number>, mengen: Recor
   return Math.round(s * 100) / 100;
 }
 
-/** Aus dem Formular: Art, Nummer, Datum, Mengen (Pauschale in %). Fehler: was fehlt. */
-export function ausFormular(l: Lage, preise: Record<string, number>, feld: (n: string) => string): { r: Omit<Eingereicht, 'anlagen'>; fehler: string | null } {
+/** Aus dem Formular: Art, Nummer, Datum, Mengen (Pauschale in %). Fehler: was fehlt.
+ *  gaeb: Mengen aus der angehängten GAEB-Datei der Firma (X31 Mengenermittlung, X89 Rechnung) – sie gelten vor dem Formular. */
+export function ausFormular(l: Lage, preise: Record<string, number>, feld: (n: string) => string, gaeb: { oz: string; menge: number | null }[] = []): { r: Omit<Eingereicht, 'anlagen'>; fehler: string | null } {
   const mengen: Record<string, number> = {};
-  for (const p of abrechenbar(l, preise)) {
+  const pos = abrechenbar(l, preise);
+  for (const p of pos) {
     const z = zahlAus(feld(`m_${p.id}`));
     if (z == null) continue;
     mengen[p.id] = String(p.w.art) === 'pauschal' ? Math.round(z * Number(p.w.menge ?? 1)) / 100 : z;
   }
+  for (const t of mengenZuordnen(gaeb, pos.map((p) => ({ id: p.id, werte: p.w }))).treffer) mengen[t.position] = t.menge;
   const art = feld('art') === 'schluss' ? 'schluss' : 'abschlag', nummer = feld('nummer').trim().slice(0, 60), datum = /^\d{4}-\d{2}-\d{2}$/.test(feld('datum')) ? feld('datum') : '';
   const r = { id: randomUUID(), art, nummer, datum, mengen, betrag: betragVon(l, preise, mengen), zeit: new Date().toISOString() } as const;
   return { r, fehler: !nummer ? 'nummer' : !datum ? 'datum' : !Object.keys(mengen).length ? 'mengen' : null };
@@ -122,14 +134,15 @@ export function rechnungHtml(l: Lage, s: string, preise: Record<string, number>,
   const liste = bisher.length ? `<h3>Bisher eingereicht</h3><table class="kosten"><thead><tr><th>Rechnung</th><th>Datum</th><th class="r">Leistungsstand netto €</th><th>eingereicht</th></tr></thead><tbody>${bisher.map((r) =>
     `<tr><td>${r.art === 'schluss' ? 'Schlussrechnung' : 'Abschlagsrechnung'} ${sicher(r.nummer)}</td><td>${datumDe(r.datum)}</td><td class="r">${geld(r.betrag)}</td><td>${sicher(new Date(r.zeit).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }))}</td></tr>`).join('')}</tbody></table>` : '';
   return `<section class="block rechnung"><h3>Rechnung einreichen</h3>
-    <p class="h">Tragen Sie den Leistungsstand insgesamt ein (bisher erbrachte Menge, bei Pauschalen den Anteil in %). Die letzte Rechnung ist schon eingetragen. Rechnung, Aufmaß und Fotos hängen Sie unten an.</p>
+    <p class="h">Tragen Sie den Leistungsstand insgesamt ein (bisher erbrachte Menge, bei Pauschalen den Anteil in %). Die letzte Rechnung ist schon eingetragen. Rechnung, Aufmaß und Fotos hängen Sie unten an.
+      Haben Sie das Aufmaß als GAEB-Datei (X31 Mengenermittlung oder X89 Rechnung), hängen Sie sie einfach mit an – deren Mengen gelten dann.</p>
     <form method="post" action="/partner/${s}/rechnung" enctype="multipart/form-data">
       <div class="kond"><label>Art <select name="art"><option value="abschlag">Abschlagsrechnung</option><option value="schluss">Schlussrechnung</option></select></label>
         <label>Rechnungsnummer <input type="text" name="nummer" required maxlength="60"></label><label>Rechnungsdatum <input type="date" name="datum" required></label></div>
       <table class="kosten lv"><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Auftrag</th><th class="r">EP €</th><th class="r">Stand</th><th class="r">Betrag €</th></tr></thead><tbody>${pos.map(zeile).join('')}</tbody></table>
       <p class="summe">Leistungsstand netto: <b class="rsumme">${geld(betragVon(l, preise, letzte))} €</b></p>
-      <label class="ablage"><b>Rechnung, Aufmaß, Fotos hierher ziehen</b><span>oder klicken zum Auswählen – auch mehrere, PDF oder Foto</span><span class="gewaehlt"></span>
-        <input type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png" multiple aria-label="Rechnung, Aufmaß und Fotos"></label>
+      <label class="ablage"><b>Rechnung, Aufmaß, Fotos hierher ziehen</b><span>oder klicken zum Auswählen – auch mehrere, PDF, Foto oder GAEB (X31/X89)</span><span class="gewaehlt"></span>
+        <input type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png,${GAEB_MENGE}" multiple aria-label="Rechnung, Aufmaß und Fotos"></label>
       <p class="knoepfe"><button type="submit">Rechnung einreichen</button></p>
       <p class="h">Die Bauleitung bekommt Bescheid und prüft die Rechnung.</p>
     </form>${liste}</section>`;

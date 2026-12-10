@@ -26,7 +26,7 @@ import { darf, modell, ruf } from './unterbau/api';
 import { Detailkarte } from './baukasten/detailkarte';
 import { euro0, euro, projektTitel, nachNummer } from '../kern/werttext';
 
-const h = (min: number) => (min ? `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h` : '–');
+export const h = (min: number) => (min ? `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h` : '–');
 const STUFEN = STATUS.filter(([k]) => k !== 'abgelehnt');
 /** „Weiter ›“ je Stufe (wie bisher) – setzt die nächste Stufe und trägt das Datum dazu ein, wenn es noch fehlt. */
 const WEITER: Record<string, { titel: string; nach: string; datum?: string }> = {
@@ -107,12 +107,12 @@ function Stufen(p: { z: Zeile }) {
 }
 
 /** Die Zeiten eines Projekts je Tätigkeit (Summen vom Server – die einzelnen Zeiten sieht jede:r nur für sich). */
-function zeitenVon(z: () => Zeile) {
+export function zeitenVon(z: () => Zeile) {
   const [zeiten] = createResource(() => ({ projekt: String(z().werte.projekt ?? ''), einheit: Number(z().werte.einheit) || 15, satz: Number(z().werte.satz_h) || 0 }),
     (q) => ruf<{ je: Record<string, Zeitsumme>; personen: { name: string; min: number }[] }>(`/api/honorar/zeiten?projekt=${q.projekt}&einheit=${q.einheit}&satz=${q.satz}`).catch(() => ({ je: {}, personen: [] })));
   return zeiten;
 }
-const nkAufwandVon = (auftrag: string) => lebende('honorar_nk').filter((n) => n.werte.auftrag === auftrag).reduce((s, n) => s + zahl(n.werte.betrag), 0);
+export const nkAufwandVon = (auftrag: string) => lebende('honorar_nk').filter((n) => n.werte.auftrag === auftrag).reduce((s, n) => s + zahl(n.werte.betrag), 0);
 const rechnungenVon = (auftrag: string) => lebende('honorar_rechnung').filter((r) => r.werte.auftrag === auftrag).sort((a, b) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')) || a.id.localeCompare(b.id));
 const einstellung = () => sicht.honorar_einstellung?.[HONORAR_EINSTELLUNG_ID]?.werte ?? {};
 

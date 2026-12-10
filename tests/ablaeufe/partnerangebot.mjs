@@ -182,6 +182,17 @@ ok(/Rechnung ist eingereicht/.test(await text()), 'Rechnung eingereicht');
   ok(n === 2, `Bauportal: Rechnung und Aufmaß hängen an der Rechnung (${n})`); }
 await g.reload();
 ok(/Bisher eingereicht[\s\S]*AR-1/.test(await text()) && await g.getByLabel('Menge bisher 01.0010').inputValue() === '60', 'nächste Rechnung setzt auf dem letzten Stand auf');
+// zweite Rechnung mit dem Aufmaß als GAEB X31 (10.12.2026): die Menge der Datei gilt vor dem Formular, die Datei hängt an der Rechnung
+{ const x31 = Buffer.from('<?xml version="1.0" encoding="UTF-8"?><GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA31/3.2"><QtyDeterm><DP>31</DP><BoQ><BoQBody>'
+    + '<BoQCtgy RNoPart="01"><BoQBody><Itemlist><Item RNoPart="0010"><QtyDeterm><Qty>75</Qty><QDetermItem><QTakeoff Row="x"/></QDetermItem></QtyDeterm></Item></Itemlist></BoQBody></BoQCtgy></BoQBody></BoQ></QtyDeterm></GAEB>');
+  await g.getByLabel('Rechnungsnummer').fill('AR-2'); await g.getByLabel('Rechnungsdatum').fill('2026-12-10');
+  await g.setInputFiles('input[aria-label="Rechnung, Aufmaß und Fotos"]', [{ name: 'Aufmass.x31', mimeType: 'application/xml', buffer: x31 }]);
+  await g.getByRole('button', { name: 'Rechnung einreichen' }).click();
+  ok(/Rechnung ist eingereicht/.test(await text()), 'Rechnung mit GAEB X31 eingereicht');
+  const o = await S(), re = o.rechnung.find((x) => x.werte.nummer === 'AR-2' && x.werte.lv === lv);
+  ok(o.rechnungsmenge.some((x) => x.werte.rechnung === re?.id && x.werte.position === pos.n && x.werte.menge === 75), 'Bauportal: Menge 75 aus der GAEB-Datei der Firma');
+  let n = 0; for (let i = 0; i < 20 && !n; i++) { n = (await S()).dokument.filter((x) => x.werte.bezug === re?.id && /x31$/i.test(String(x.werte.name))).length; if (!n) await g.waitForTimeout(250); }
+  ok(n === 1, 'Bauportal: die X31 hängt an der Rechnung'); }
 // Nachtrag: Positionen mit Preis und Anlage – im Bauportal Nachtrag N1 „Angebot liegt vor“ mit Positionen und To-do
 await g.locator('.nachtrag').getByRole('button', { name: 'Nachtrag einreichen' }).click();
 ok(await g.locator('.nachtrag input[name=name]:invalid').count() === 1, 'Nachtrag ohne Bezeichnung: nicht abgeschickt');
@@ -232,6 +243,13 @@ ok((await S()).angebot_preis.some((x) => x.werte.angebot === ang2 && x.werte.ep 
 { const r = await a.request.get(`${B}/api/bieteransicht/${lv}`); const t = await r.text();
   ok(r.status() === 200 && /Vorschau fürs Büro/.test(t) && /Dachziegel verlegen/.test(t) && /<fieldset disabled/.test(t), 'Bieteransicht: Seite des LV, gesperrt');
   ok(/class="zeichnen"/.test(t) && /x83/.test(t), 'Bieteransicht zeigt auch das Feld zum Unterschreiben und die GAEB-Datei (10.12.2026)');
+  // Fehler 10.12.2026: die Knöpfe verwiesen auf „/partner/vorschau/…“ – der Download kam als „x83.htm, keine Datei“
+  const hrefs = [...t.matchAll(/href="([^"]*\/(?:x83|quittung))"/g)].map((m) => m[1]);
+  ok(hrefs.length >= 2 && hrefs.every((h) => h.startsWith(`/api/bieteransicht/${lv}/`)), 'Bieteransicht: Download-Knöpfe zeigen auf die Bieteransicht');
+  const x = await a.request.get(B + hrefs.find((h) => h.endsWith('/x83')));
+  ok(x.status() === 200 && /\.x83/i.test(x.headers()['content-disposition'] ?? '') && /<GAEB/.test(await x.text()), 'Bieteransicht: GAEB X83 lädt herunter');
+  const q = await a.request.get(B + hrefs.find((h) => h.endsWith('/quittung')));
+  ok(q.status() === 200 && (await q.body()).subarray(0, 5).toString() === '%PDF-', 'Bieteransicht: PDF-Quittung');
   const fremd = await (await br.newContext()).request.get(`${B}/api/bieteransicht/${lv}`, { maxRedirects: 0 }); ok(fremd.status() !== 200, 'Bieteransicht ohne Anmeldung: nicht'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

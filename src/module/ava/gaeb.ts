@@ -6,7 +6,7 @@
 import { alleText, kind, xmlLesen, xmlText, type XmlKnoten } from '../../kern/xml';
 import { frageAus, gaebFeld, gaebText, gaebZusammen } from '../../kern/textergaenzung';
 import { antwortenAus } from './bieterangaben';
-import { bezuege, istHinweis, istZuschlag, zuschlagAuf } from '../../kern/lvarten';
+import { bezuege, istHinweis, istText, istZuschlag, zuschlagAuf } from '../../kern/lvarten';
 import type { Werte } from '../../kern/modell';
 import { nachOz } from '../../kern/oz';
 import { heuteIso } from '../../kern/datum';
@@ -69,6 +69,7 @@ export function gaebLesen(quelle: string): GaebLv {
   let w: XmlKnoten;
   try { w = xmlLesen(quelle); } catch (e) { throw new Error(`Keine gültige GAEB-XML-Datei (${(e as Error).message}). Bitte im anderen Programm als GAEB DA XML (X83/X84/X86) oder GAEB 2000 (P83/P84/P86) ausgeben.`); }
   if (w.name !== 'GAEB') throw new Error('Keine GAEB-DA-XML-Datei (das Element „GAEB“ fehlt).');
+  if (kind(w, 'QtyDeterm')) throw new Error('Das ist eine Mengenermittlung (GAEB X31) – bitte im Aufmaß mit „Aufmaß einlesen“ übernehmen.');
   const award = kind(w, 'Award');
   const dp = alleText(kind(award, 'DP')) || (/DA(8\d)/.exec(JSON.stringify(w.attr))?.[1] ?? '');
   const prj = kind(w, 'PrjInfo');
@@ -237,10 +238,40 @@ function gaeb2000Lesen(quelle: string): GaebLv {
 /** GAEB-Mengeneinheiten (höchstens 4 Zeichen). */
 const EINHEIT: Record<string, string> = { 'm²': 'm2', qm: 'm2', 'm³': 'm3', cbm: 'm3', lfm: 'm', st: 'St', stk: 'St', stück: 'St', psch: 'psch', pauschal: 'psch', std: 'h', h: 'h', tag: 'd', t: 't', kg: 'kg' };
 const gaebEinheit = (e: string) => (EINHEIT[e.trim().toLowerCase()] ?? e.trim()).slice(0, 4);
+/** Mengen je OZ aus einer GAEB-Datei der Firma: X31 Mengenermittlung (QtyDeterm, Menge je Position mit den Ansätzen nach REB 23.003),
+ *  X89 Rechnung, X84/X86 oder GAEB 2000 – für „Menge laut Firma“ an der Rechnung. ansaetze: Zahl der Aufmaßzeilen (nur X31). */
+export function gaebMengen(quelle: string): { dp: string; paare: { oz: string; menge: number | null }[]; ansaetze: number } {
+  if (/^\uFEFF?\s*#begin\[GAEB\]/i.test(quelle)) { const g = gaeb2000Lesen(quelle); return { dp: g.dp, paare: g.posten.filter((x) => x.oz && !istText(x.art)).map((x) => ({ oz: x.oz, menge: x.menge })), ansaetze: 0 }; }
+  let w: XmlKnoten;
+  try { w = xmlLesen(quelle); } catch (e) { throw new Error(`Keine gültige GAEB-XML-Datei (${(e as Error).message}).`); }
+  if (w.name !== 'GAEB') throw new Error('Keine GAEB-DA-XML-Datei (das Element „GAEB“ fehlt).');
+  const oben = kind(w, 'QtyDeterm') ?? kind(w, 'Award');
+  const dp = alleText(kind(oben, 'DP')) || (/DA(\d\d)/.exec(JSON.stringify(w.attr))?.[1] ?? '');
+  const boq = kind(oben, 'BoQ');
+  if (!boq) throw new Error('In der Datei steht kein Leistungsverzeichnis (BoQ).');
+  const paare: { oz: string; menge: number | null }[] = [];
+  let ansaetze = 0;
+  const geh = (body: XmlKnoten | undefined, vorne: string) => {
+    for (const k of body?.kinder ?? []) {
+      if (k.name === 'BoQCtgy') geh(kind(k, 'BoQBody'), `${vorne}${(k.attr.RNoPart ?? '').trim()}.`);
+      else if (k.name === 'Itemlist') for (const it of k.kinder.filter((x) => x.name === 'Item')) {
+        const qd = kind(it, 'QtyDeterm');
+        ansaetze += qd?.kinder.filter((x) => x.name === 'QDetermItem').length ?? 0;
+        paare.push({ oz: vorne + (it.attr.RNoPart ?? '').trim(), menge: zahl(alleText(kind(qd, 'Qty')) || alleText(kind(it, 'Qty')) || alleText(kind(it, 'QtySplit', 'Qty'))) });
+      }
+    }
+  };
+  geh(kind(boq, 'BoQBody'), '');
+  return { dp, paare, ansaetze };
+}
+
 const p = (t: string) => t.split('\n').map((z) => `<p><span>${xmlText(z)}</span></p>`).join('');
 
-/** Ein LV als GAEB DA XML: dp „83“ (Angebotsaufforderung, ohne Preise) oder „84“/„86“ mit Einheitspreisen (preis je Position). */
-export function gaebSchreiben(lv: { projekt: string; name: string; nummer: string }, posten: Omit<GaebPosten, 'kennung'>[], dp: '83' | '84' | '86', preis?: (oz: string) => number | null): string {
+/** Ein LV als GAEB DA XML: dp „81“ (Leistungsbeschreibung) und „83“ (Angebotsaufforderung) ohne Preise,
+ *  „82“ (Kostenansatz mit den geschätzten EP) und „84“/„86“ mit Einheitspreisen (preis je Position). */
+export type GaebDp = '81' | '82' | '83' | '84' | '86';
+export function gaebSchreiben(lv: { projekt: string; name: string; nummer: string }, posten: Omit<GaebPosten, 'kennung'>[], dp: GaebDp, preis?: (oz: string) => number | null): string {
+  const ohnePreise = dp === '81' || dp === '83';
   // Gliederung aus den OZ: jede Zeile gehört zum längsten Titel, mit dessen OZ + „.“ sie beginnt – ohne passenden Titel zur obersten Ebene
   const titel = posten.filter((x) => x.art === 'titel');
   const oben = (x: Omit<GaebPosten, 'kennung'>) => titel.filter((t) => t !== x && t.oz && x.oz.startsWith(`${t.oz}.`)).reduce((a, t) => (t.oz.length > a.length ? t.oz : a), '');
@@ -252,16 +283,16 @@ export function gaebSchreiben(lv: { projekt: string; name: string; nummer: strin
   const pid = new Map(posten.filter((x) => x.art !== 'titel' && x.oz).map((x, i) => [x.oz, `P_${i + 1}`]));
   const item = (x: Omit<GaebPosten, 'kennung'>, vorne: string) => {
     if (x.art === 'zuschlag') {
-      const satz = dp === '83' ? null : preis?.(x.oz) ?? null;
+      const satz = ohnePreise ? null : preis?.(x.oz) ?? null;
       return `<MarkupItem ID="${pid.get(x.oz) ?? id()}" RNoPart="${xmlText(teil(x.oz, vorne))}"><MarkupType>ListInSubQty</MarkupType>`
         + (x.zuschlagAuf ?? []).filter((oz) => pid.has(oz)).map((oz) => `<MarkupSubQty><RefItem IDRef="${pid.get(oz)}"/></MarkupSubQty>`).join('')
         + `${satz != null ? `<Markup>${satz.toFixed(3)}</Markup>` : ''}<Description><CompleteText>${x.langtext ? `<DetailTxt><Text>${gaebText(x.langtext)}</Text></DetailTxt>` : ''}<OutlineText><OutlTxt><TextOutlTxt>${p(x.kurztext)}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></MarkupItem>`;
     }
     if (istHinweis(x.art)) return `<Remark ID="${id()}"><Description><CompleteText><DetailTxt><Text>${p(x.langtext || x.kurztext)}</Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt>${p(x.kurztext)}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Remark>`;
-    const ep = dp === '83' ? null : preis?.(x.oz) ?? null;
+    const ep = ohnePreise ? null : preis?.(x.oz) ?? null;
     return `<Item ID="${pid.get(x.oz) ?? id()}" RNoPart="${xmlText(teil(x.oz, vorne))}">${x.art === 'bedarf' ? '<Provis>WithoutTotal</Provis>' : ''}${x.art === 'pauschal' ? '<LumpSumItem>Yes</LumpSumItem>' : ''}${x.art === 'alternativ' ? '<ALNGroupNo>1</ALNGroupNo><ALNSerNo>1</ALNSerNo>' : ''}${x.bezugsZiel ? '<RefDescr>Ref</RefDescr>' : ''}${x.bezug && pid.has(x.bezug) ? `<RefDescr>Rep</RefDescr><RefRNo IDRef="${pid.get(x.bezug)}"/>` : ''}`
       + `<Qty>${x.menge ?? 0}</Qty><QU>${xmlText(gaebEinheit(x.einheit))}</QU>${ep != null ? `<UP>${ep.toFixed(2)}</UP>` : ''}`
-      + `<Description><CompleteText><DetailTxt><Text>${x.langtext ? gaebText(x.langtext, dp === '83' ? [] : x.antworten) : p(x.kurztext)}</Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt>${p(x.kurztext)}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>`;
+      + `<Description><CompleteText><DetailTxt><Text>${x.langtext ? gaebText(x.langtext, ohnePreise ? [] : x.antworten) : p(x.kurztext)}</Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt>${p(x.kurztext)}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>`;
   };
   const body = (vorne: string): string => {
     const hier = unter(vorne);
@@ -282,7 +313,11 @@ export function lvAlsX86(lv: Werte, positionen: { id: string; werte: Werte }[], 
   angaben?: (q: { id: string; werte: Werte }) => string | undefined): { xml: string; name: string } {
   return lvAlsGaeb(lv, positionen, projekt, '86', ep, angaben);
 }
-function lvAlsGaeb(lv: Werte, positionen: { id: string; werte: Werte }[], projekt: string, dp: '83' | '86', ep?: (q: { id: string; werte: Werte }) => number | null,
+/** Das LV ohne Nachträge als X81 (Leistungsbeschreibung, ohne Preise) oder X82 (Kostenansatz mit den geschätzten EP des LV). */
+export function lvAlsPlanung(lv: Werte, positionen: { id: string; werte: Werte }[], projekt: string, dp: '81' | '82', ep: (q: { id: string; werte: Werte }) => number | null): { xml: string; name: string } {
+  return lvAlsGaeb(lv, positionen.filter((x) => !x.werte.nachtrag), projekt, dp, dp === '82' ? ep : undefined);
+}
+function lvAlsGaeb(lv: Werte, positionen: { id: string; werte: Werte }[], projekt: string, dp: '81' | '82' | '83' | '86', ep?: (q: { id: string; werte: Werte }) => number | null,
   angaben?: (q: { id: string; werte: Werte }) => string | undefined): { xml: string; name: string } {
   const pos = nachOz(positionen), bez = bezuege(pos);
   const oz = new Map(pos.map((x) => [x.id, String(x.werte.oz ?? '')])), preis = new Map(pos.map((x) => [String(x.werte.oz ?? ''), ep?.(x) ?? null]));
@@ -291,6 +326,6 @@ function lvAlsGaeb(lv: Werte, positionen: { id: string; werte: Werte }[], projek
     ...(angaben ? { antworten: antwortenAus(String(x.werte.langtext ?? ''), angaben(x)) } : {}),
     ...(bez.zu(x.id) ? { bezug: String(bez.zu(x.id)!.werte.oz ?? '') } : {}), ...(bez.istBezug(x.id) ? { bezugsZiel: true } : {}),
     ...(istZuschlag(x.werte.art) ? { zuschlagAuf: zuschlagAuf(x.werte).map((id) => oz.get(id) ?? '').filter(Boolean) } : {}) }));
-  return { xml: gaebSchreiben({ projekt, name: String(lv.name ?? ''), nummer: String(lv.nummer ?? '') }, posten, dp, dp === '83' ? undefined : (o) => preis.get(o) ?? null),
+  return { xml: gaebSchreiben({ projekt, name: String(lv.name ?? ''), nummer: String(lv.nummer ?? '') }, posten, dp, ep ? (o) => preis.get(o) ?? null : undefined),
     name: `${nummerUndName(lv) || 'LV'}.X${dp}` };
 }

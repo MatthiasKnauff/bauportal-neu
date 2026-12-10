@@ -28,6 +28,8 @@ ok(/Malerarbeiten/.test(t), 'Auftrag (LV) nach der Firma vorgeschlagen');
 ok(/2\.535,00 €/.test(t) && /Abschlag 1/.test(t), 'Leistungsstand netto und Abzug');
 ok(/230/.test(t) && /90/.test(t), 'Mengen je OZ in der Vorschau');
 await a.screenshot({ path: '/tmp/pruef/rein-1.png' });
+// das Original legt das Bauportal seit 10.12.2026 mit Rückfrage ab (Ordner zeigen) – die Probe-PDF lässt sich nicht lesen, sie bleibt hier weg
+await d.getByLabel('Original zur Rechnung legen (Projektordner)').click();
 await d.getByRole('button', { name: 'Einlesen' }).click(); await a.waitForTimeout(500);
 await a.locator('.lv-liste-lv', { hasText: 'Malerarbeiten' }).click(); await a.waitForTimeout(300);   // die Liste zeigt die Rechnungen des LV oben
 ok(await a.locator('.lv-liste-unter', { hasText: 'AR-9' }).count() === 1, 'Rechnung im Baum unter dem LV');
@@ -40,6 +42,13 @@ ok(s2.rechnungsmenge.find((x) => !x.geloescht && x.werte.position === p1.id && x
 await waehle('/tmp/pruef/zugferd.pdf');
 ok(/schon eingelesen/.test(await d.innerText()) && await d.getByRole('button', { name: 'Einlesen' }).isDisabled(), 'doppelt: gesperrt');
 await d.getByRole('button', { name: 'Abbrechen' }).click();
+// GAEB X89 (10.12.2026): Positionen mit Menge und EP der Firma, Firma aus der Datei
+writeFileSync('/tmp/pruef/rechnung.x89', `<?xml version="1.0" encoding="UTF-8"?><GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA89/3.2"><Award><DP>89</DP><CTR><Address><Name1>${firma}</Name1></Address></CTR><BoQ><BoQBody>`
+  + '<BoQCtgy RNoPart="01"><LblTx><p>Innenwände</p></LblTx><BoQBody><Itemlist><Item RNoPart="0010"><Qty>77</Qty><QU>m2</QU><UP>9.00</UP><Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p>Wände</p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item></Itemlist></BoQBody></BoQCtgy></BoQBody></BoQ></Award></GAEB>');
+await waehle('/tmp/pruef/rechnung.x89');
+{ const t9 = await d.innerText(); ok(/rechnung\.x89 · 1 Positionen/.test(t9) && /77/.test(t9) && /Malerarbeiten/.test(t9), 'GAEB X89: Positionen, Menge 77, Auftrag nach der Firma'); }
+await d.getByRole('button', { name: 'Abbrechen' }).click();
+{ const v = a.getByRole('button', { name: /Verwerfen/ }); if (await v.count()) await v.first().click(); }
 writeFileSync('/tmp/pruef/leer.pdf', '%PDF-1.4\n1 0 obj\n<<>>\nendobj\n');
 await waehle('/tmp/pruef/leer.pdf');
 ok(/lässt sich nicht als Rechnung lesen/.test(await a.locator('body').innerText()), 'kaputtes PDF: Hinweis');

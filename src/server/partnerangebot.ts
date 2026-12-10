@@ -13,6 +13,8 @@ import { gaebDekodieren, gaebLesen } from '../module/ava/gaeb';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import type { Db } from './db';
 import { werteAus } from './druck';
+import { skizzeImg } from '../kern/druck';
+import { ansichtImDruck } from '../kern/lvarten';
 import { geld, mengeText } from '../kern/werttext';
 
 /** Vergabearten der VOB/A (öffentliche Auftraggeber): Angebote sieht das Büro erst bei der Eröffnung. */
@@ -153,29 +155,30 @@ const MELDUNG: Record<string, [string, boolean]> = {
   rechnung: ['Danke – Ihre Rechnung ist eingereicht. Die Bauleitung prüft sie.', true], rechnung_nummer: ['Bitte die Rechnungsnummer eintragen.', false],
   rechnung_datum: ['Bitte das Rechnungsdatum eintragen.', false], nachtrag: ['Danke – Ihr Nachtrag ist eingereicht. Die Bauleitung prüft ihn.', true],
   nachtrag_name: ['Bitte eine Bezeichnung für den Nachtrag eintragen.', false], nachtrag_positionen: ['Bitte mindestens eine Position mit Kurztext, Menge und EP eintragen.', false], rechnung_mengen: ['Bitte bei mindestens einer Position den Leistungsstand eintragen.', false],
-  unterschrift: ['Die Unterschrift steht jetzt unten in der Karte „Unterschrift“ – mit „Jetzt bin ich fertig“ geht sie mit dem Angebot an das Büro.', true], datei_art: ['Bitte als PDF oder Foto (JPG, PNG) schicken.', false],
+  unterschrift: ['Die Unterschrift steht jetzt unten in der Karte „Unterschrift“ – mit „Jetzt bin ich fertig“ geht sie mit dem Angebot an das Büro.', true], datei_art: ['Bitte als PDF oder Foto (JPG, PNG) schicken – zur Rechnung auch als GAEB X31 oder X89.', false],
   unterlagen: ['Danke – Ihre Unterlagen sind beim Büro angekommen.', true],
   frage: ['Danke – Ihre Frage ist beim Büro angekommen. Die Antwort bekommen alle Bieter:innen per Mail.', true], frage_leer: ['Bitte die Frage eintragen.', false],
   genug: ['Heute sind schon genug Dateien angekommen – bitte morgen wieder oder per Mail an das Büro.', false],
 };
 
 /** Die Seite des Online-Angebots (Formular oder, nach „Fertig“, nur lesen). */
-export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy?: { t: string; qr: string }, fotos: Record<string, string[]> = {}, fragen = ''): string {
+export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – in der Bieteransicht des Büros „/api/bieteransicht/<LV>“ */, f: Werte, meldung: string, handy?: { t: string; qr: string }, fotos: Record<string, string[]> = {}, fragen = ''): string {
   // zugeklappt beginnen (Wunsch 07.12.2026): nur die obersten Titel – außer es fehlen Preise (dann stehen die roten Zeilen offen da)
   const offen = meldung === 'fehlt', titelOz = l.positionen.filter((p) => p.w.art === 'titel').map((p) => String(p.w.oz ?? '')).filter(Boolean);
   const unterTitel = (oz: string) => titelOz.some((t) => t !== oz && oz.startsWith(`${t}.`));
   const weg = (oz: string) => (!offen && unterTitel(oz) ? ' hidden' : '');
-  const bilder = (id: string) => (fotos[id]?.length ? `<div class="pfotos">${fotos[id]!.map((k) => `<a href="/partner/${s}/foto/${k}" target="_blank" rel="noopener"><img loading="lazy" src="/partner/${s}/foto/${k}" alt="Foto zur Position"></a>`).join('')}</div>` : '');
+  // die Ansicht der Position (Fenster, Tür) wie im gedruckten LV – vor den Fotos (Wunsch 10.12.2026)
+  const bilder = (id: string, w: Werte) => `${ansichtImDruck(w, undefined) ? `<div class="pfotos">${skizzeImg(w.skizze)}</div>` : ''}${fotos[id]?.length ? `<div class="pfotos">${fotos[id]!.map((k) => `<a href="${basis}/foto/${k}" target="_blank" rel="noopener"><img loading="lazy" src="${basis}/foto/${k}" alt="Foto zur Position"></a>`).join('')}</div>` : ''}`;
   const zu = !!l.entwurf.fertig, rot = new Set(meldung === 'fehlt' ? l.positionen.filter((p) => pflicht(p, l.einstellung.bedarf) && l.entwurf.ep[p.id] == null).map((p) => p.id) : []);
   const m = MELDUNG[meldung], sm = summe(l);
   const zeile = (p: { id: string; w: Werte }) => {
     const art = String(p.w.art || 'normal'), oz = sicher(String(p.w.oz ?? ''));
     // Gliederung auf- und zuklappen (Wunsch 07.12.2026): Klick auf einen Titel blendet alles darunter aus (data-oz, ANGEBOT_SKRIPT)
     if (art === 'titel') return `<tr class="titel" data-oz="${oz}" tabindex="0" aria-expanded="${offen ? 'true' : 'false'}"${weg(oz)}><td><span class="klapp" aria-hidden="true">${offen ? '▾' : '▸'}</span> ${oz}</td><td colspan="5"><b>${sicher(String(p.w.kurztext ?? ''))}</b></td></tr>`;
-    if (!MIT_PREIS.has(art)) return `<tr class="text" data-oz="${oz}"${weg(oz)}><td>${oz}</td><td colspan="5"><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id)}</td></tr>`;
+    if (!MIT_PREIS.has(art)) return `<tr class="text" data-oz="${oz}"${weg(oz)}><td>${oz}</td><td colspan="5"><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id, p.w)}</td></tr>`;
     const ep = l.entwurf.ep[p.id], gp = ep == null ? null : (art === 'pauschal' ? 1 : Number(p.w.menge ?? 0)) * ep;
     const zusatzArt = art === 'bedarf' ? ' <small>(Bedarf)</small>' : art === 'alternativ' ? ' <small>(Alternative)</small>' : art === 'zuschlag' ? ' <small>(Zuschlag in %)</small>' : '';
-    return `<tr${rot.has(p.id) ? ' class="rot"' : ''} data-oz="${oz}"${weg(oz)}><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}${zusatzArt}${pflicht(p, l.einstellung.bedarf) ? '' : ' <small>– freiwillig</small>'}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id)}
+    return `<tr${rot.has(p.id) ? ' class="rot"' : ''} data-oz="${oz}"${weg(oz)}><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}${zusatzArt}${pflicht(p, l.einstellung.bedarf) ? '' : ' <small>– freiwillig</small>'}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id, p.w)}
       ${zu ? (l.entwurf.angaben[p.id] ? `<p>Angaben: ${sicher(l.entwurf.angaben[p.id]!)}</p>` : '') : `<label>Angaben (Fabrikat, Typ …) <input type="text" name="ag_${p.id}" value="${sicher(l.entwurf.angaben[p.id] ?? '')}" maxlength="500"></label>`}</td>
       <td class="r">${mengeText(p.w.menge)} ${sicher(String(p.w.einheit ?? ''))}</td>
       <td class="r">${zu ? geld(ep) : `<input class="z" type="text" inputmode="decimal" name="ep_${p.id}" value="${geld(ep)}" aria-label="Einheitspreis ${oz}">`}</td><td class="r">${geld(gp)}</td></tr>`;
@@ -187,14 +190,14 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
           <textarea name="zl_${i}" rows="2" maxlength="4000" placeholder="Langtext (optional)" aria-label="Langtext zusätzliche Position ${i + 1}">${sicher(z?.langtext ?? '')}</textarea></td><td class="r"><input class="z" type="text" name="zm_${i}" value="${mengeText(z?.menge)}" aria-label="Menge"></td><td><input class="e" type="text" name="ze_${i}" value="${sicher(z?.einheit ?? '')}" aria-label="Einheit"></td><td class="r"><input class="z" type="text" name="zp_${i}" value="${geld(z?.ep)}" aria-label="EP"></td></tr>`).join('')}</tbody></table>` : '';
   const feld = (name: string, titel: string, wert: string) => (zu ? `<p>${titel}: ${wert || '–'}</p>` : `<label>${titel} <input class="z" type="text" name="${name}" value="${sicher(wert)}"></label>`);
   // Dateien per Drag & Drop (das Dateifeld liegt unsichtbar über der Fläche – Ziehen und Klicken gehen ohne Skript)
-  const ablage = (zweck: string, titel: string, hinweis: string, mehrere: boolean) => `<form method="post" action="/partner/${s}/datei" enctype="multipart/form-data">
+  const ablage = (zweck: string, titel: string, hinweis: string, mehrere: boolean) => `<form method="post" action="${basis}/datei" enctype="multipart/form-data">
     <input type="hidden" name="zweck" value="${zweck}"><label class="ablage"><b>${titel}</b><span>${hinweis}</span><span class="gewaehlt"></span>
     <input type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png"${mehrere ? ' multiple' : ''} required aria-label="${titel}"></label>
     <p class="knoepfe"><button type="submit" class="zweit">Schicken</button></p></form>`;
   // Aufbau in Schritten (Wunsch 10.12.2026): Datei fürs eigene Programm oben und unten herunterladen, Preise online oder per GAEB (Hochladen
   // nur unten), Unterschrift, Unterlagen (auch die unterschriebene letzte Seite oder das ganze LV), zuletzt abgeben
-  const herunter = (klein = false) => `<p class="knoepfe dateiwahl${klein ? ' klein' : ''}"><a class="knopf haupt" href="/partner/${s}/x83" download>LV als GAEB-Datei (X83) für Ihr Programm</a>
-    <a class="knopf" href="/partner/${s}/quittung">PDF-Quittung (Stand jetzt)</a></p>`;
+  const herunter = (klein = false) => `<p class="knoepfe dateiwahl${klein ? ' klein' : ''}"><a class="knopf haupt" href="${basis}/x83" download>LV als GAEB-Datei (X83) für Ihr Programm</a>
+    <a class="knopf" href="${basis}/quittung">PDF-Quittung (Stand jetzt)</a></p>`;
   const schritt = (n: number, titel: string) => `<h3 class="schritt"><span class="nr">${n}</span>${titel}</h3>`;
   return `<div class="angebot"><div class="titelkarte"><h2>Angebot: ${sicher(String(l.lv.nummer ?? ''))} ${sicher(String(l.lv.name ?? ''))}</h2>
     <p class="jkopf"><span>${zu ? `<b>Abgegeben am ${sicher(zeitBerlin(l.entwurf.fertig!))}</b>` : `Abgabe bis <b>${sicher(datum(String(f.gueltig_bis ?? '')))}${l.lv.abgabe_zeit ? `, ${sicher(String(l.lv.abgabe_zeit))}` : ''}</b>`}</span>
@@ -202,7 +205,7 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
     ${zu ? '' : `<p class="h">So geht es: Preise hier eintragen <i>oder</i> die GAEB-Datei in Ihr Programm laden, dort das Angebot erstellen und unten wieder hochladen. Danach unterschreiben und abgeben.</p>`}
     ${herunter()}</div>
     ${m ? `<p class="${m[1] ? 'ok' : 'fehler'}">${m[0]}</p>` : ''}
-    <form method="post" action="/partner/${s}/angebot" id="pa-angebot">
+    <form method="post" action="${basis}/angebot" id="pa-angebot">
     <section class="block">${schritt(1, 'Leistungsverzeichnis – Preise eintragen')}
     <table class="kosten lv"><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Menge</th><th class="r">EP €</th><th class="r">GP €</th></tr></thead><tbody>${l.positionen.map(zeile).join('')}</tbody></table>
     <p class="summe">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · nach Nachlass: <b>${geld(sm.nachNachlass)} €</b>` : ''}</p>
@@ -214,13 +217,13 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
     ${zu ? '' : `<section class="block">${schritt(3, 'Angebot aus Ihrem Programm')}
       <p class="h">Die GAEB-Datei in Ihre Angebotssoftware laden, dort die Preise eintragen und das Angebot als GAEB X84 hier hochladen – die Preise stehen danach oben im LV.</p>
       ${herunter(true)}
-      <form method="post" action="/partner/${s}/angebot/gaeb" enctype="multipart/form-data" class="gaeb">
+      <form method="post" action="${basis}/angebot/gaeb" enctype="multipart/form-data" class="gaeb">
       <label class="ablage"><b>Angebotsdatei (GAEB X84) hierher ziehen</b><span>oder klicken zum Auswählen</span><span class="gewaehlt"></span><input id="pa-gaeb" type="file" name="datei" accept=".x84,.x83,.d84,.x86,.xml" aria-label="GAEB-Datei"></label>
       <p class="knoepfe"><button type="submit" class="zweit">Hochladen und Preise übernehmen</button></p></form></section>`}
     <section class="block">${schritt(zu ? 3 : 4, 'Unterschrift')}
         ${l.entwurf.unterschrift ? `<div class="unterschrift">${unterschriftHtml(l.entwurf.unterschrift)}</div>
           <p class="h">${zu ? 'Teil des abgegebenen Angebots.' : 'Kommt mit „Jetzt bin ich fertig – Angebot abgeben“ in das Angebots-PDF. Noch einmal zeichnen ersetzt sie.'}</p>` : ''}
-        ${handy && !zu ? `<div class="unterschreiben"><form method="post" action="/partner/${s}/zeichnen/${handy.t}" class="zeichnen-form"><input type="hidden" name="zurueck" value="1"><p class="h">${l.entwurf.unterschrift ? 'Neu unterschreiben' : 'Mit Finger, Stift oder Maus unterschreiben'}:</p>
+        ${handy && !zu ? `<div class="unterschreiben"><form method="post" action="${basis}/zeichnen/${handy.t}" class="zeichnen-form"><input type="hidden" name="zurueck" value="1"><p class="h">${l.entwurf.unterschrift ? 'Neu unterschreiben' : 'Mit Finger, Stift oder Maus unterschreiben'}:</p>
           <canvas class="zeichnen" aria-label="Feld zum Unterschreiben"></canvas><input type="hidden" name="bild">
           <p><label>Name der unterschreibenden Person <input type="text" name="name" required maxlength="120" style="width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #cfcfc8;border-radius:8px"></label></p>
           <p class="knoepfe"><button type="button" class="zweit" data-loeschen>Zurücksetzen</button> <button type="submit">Unterschrift schicken</button></p></form>
@@ -234,7 +237,7 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
       <p class="knoepfe"><button type="submit" form="pa-angebot" name="aktion" value="speichern" class="zweit">Speichern</button> <button type="submit" form="pa-angebot" name="aktion" value="fertig">Jetzt bin ich fertig – Angebot abgeben</button></p>
       <p class="h">Nach „Jetzt bin ich fertig“ ist das Angebot abgegeben und lässt sich nicht mehr ändern.</p></section>`}
     ${fragen}
-    ${zu ? '' : `<form method="post" action="/partner/${s}/angebot"><input type="hidden" name="aktion" value="verlaengerung"><p class="h">Reicht die Zeit nicht? <button type="submit" class="zweit">Um Verlängerung bitten</button></p></form>`}</div>`;
+    ${zu ? '' : `<form method="post" action="${basis}/angebot"><input type="hidden" name="aktion" value="verlaengerung"><p class="h">Reicht die Zeit nicht? <button type="submit" class="zweit">Um Verlängerung bitten</button></p></form>`}</div>`;
 }
 
 /** Seite der beauftragten Firma nach dem Zuschlag (Wunsch: Bieter-Seite nach dem Zuschlag): die Unterlagen des Auftrags als PDF
