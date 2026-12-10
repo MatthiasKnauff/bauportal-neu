@@ -13,6 +13,7 @@ import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import type { Zeile } from '../kern/befehl';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { bueroDateiAdresse } from './buerodatei';
+import { Auswahlliste } from './baukasten/auswahlliste';
 import { ausfuehren, lebende, objektname, sicht, verweisname } from './unterbau/abgleich';
 import { darf, druckeBlob, holeDatei, ladeDatei, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { DruckNachFormat, formateVon } from './druckformat';
@@ -127,7 +128,7 @@ function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: 
     { name: 'tueren', titel: 'Ansichten der Türen', art: 'auswahl', optionen: [{ wert: '', titel: 'wie an der Position eingestellt' }, { wert: 'alle', titel: 'alle zeigen' }, { wert: 'keine', titel: 'keine zeigen' }], stelle: `${b.id}.tueren`, vorgabe: '' }] };
   if (b.art === 'berechnet') { const q = DRUCKQUELLEN[b.quelle]?.papier; return { titel: b.titel, felder: [
     { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id),
-    ...(DRUCKQUELLEN[b.quelle]?.schalter ?? []).map((s) => ({ name: s.name, titel: s.titel, art: 'ja_nein' as const, stelle: `${b.id}.${s.name}` })),
+    ...(DRUCKQUELLEN[b.quelle]?.schalter ?? []).filter((s) => !s.oben).map((s) => ({ name: s.name, titel: s.titel, art: 'ja_nein' as const, stelle: `${b.id}.${s.name}` })),
     ...(q ? [{ name: 'papier', titel: q.titel, art: 'ja_nein' as const, stelle: `${b.id}.papier.aus` }] : [])] }; }
   if (b.art === 'liste' || b.art === 'verzeichnis') return { titel: b.titel, felder: [
     { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id),
@@ -237,7 +238,12 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const schliessen = () => { setOffen(null); if (p.vollbild) window.close(); };
   const e = createMemo((): Einstellungen => (bearbeitet() && modus() === 'layout' ? { ...buero(), 'seite.vorlage': LAYOUT + bearbeitet() } : buero()));
   // „Was mitdrucken?“ (wie bisher „mit Fotos“): gilt nur für diesen Ausdruck, die Einstellungen des Büros bleiben
-  const [ohne, setOhne] = createSignal<string[]>(p.ohne ?? []);
+  // Wählbare Einträge (Druckquelle „waehlbar“, z. B. die Bieter:innen im Preisspiegel): ab Werk ohne die, die die Quelle weglässt
+  const waehlbar = a.bloecke.map((b) => (b.art === 'berechnet' ? DRUCKQUELLEN[b.quelle]?.waehlbar : undefined)).find(Boolean);
+  const waehlbare = createMemo(() => (waehlbar ? lebende(waehlbar.objekt).filter((x) => x.werte[waehlbar.feld] === p.objekt) : []));
+  const [ohne, setOhne] = createSignal<string[]>(p.ohne ?? (waehlbar ? waehlbare().filter((x) => waehlbar.ohne?.(x.werte)).map((x) => `${waehlbar.objekt}:${x.id}`) : []));
+  // Schalter der Quelle, die oben unter „Was mitdrucken?“ stehen (Wunsch 10.12.2026: Schätzpreis und Mittelwert dort, wo man sie findet)
+  const obenSchalter = a.bloecke.flatMap((b) => (b.art === 'berechnet' ? (DRUCKQUELLEN[b.quelle]?.schalter ?? []).filter((x) => x.oben).map((x) => ({ name: x.name, titel: x.titel, art: 'ja_nein' as const, stelle: `${b.id}.${x.name}` })) : []));
   const umschalten = (t: string) => setOhne((o) => (o.includes(t) ? o.filter((x) => x !== t) : [...o, t]));
   const mitTeilen = createMemo((): Einstellungen => ({ ...e(), ...ohneTeile(a, ohne()) }));
   // Karte (Grundstückskarte): der Ausschnitt gilt nur für diesen Ausdruck – in der Vorschau verschieben (ziehen) und zoomen (Rad, ＋/−)
@@ -444,9 +450,16 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
             <Show when={modus() === 'layout'}><Layouteditor a={a} m={m} e={e} gilt={buero()['seite.vorlage'] ?? ''} setzen={setzen} blatt={blatt} jePx={jePx} blockTitel={(id) => stellschrauben(a, m, id).titel}
               zeigen={setBearbeitet} onFertig={() => setModus('ansehen')} /></Show>
             <Show when={modus() !== 'skizzieren' && modus() !== 'layout'}>
-            <Show when={a.teile?.length}>
+            <Show when={a.teile?.length || obenSchalter.length || waehlbar}>
               <h3>Was mitdrucken?</h3>
-              <For each={a.teile}>{(t) => <FeldEingabe feld={{ name: `teil_${t.titel}`, titel: `mit ${t.titel}`, art: 'ja_nein' }} wert={!ohne().includes(t.titel)} onWert={() => umschalten(t.titel)} />}</For>
+              <For each={a.teile ?? []}>{(t) => <FeldEingabe feld={{ name: `teil_${t.titel}`, titel: `mit ${t.titel}`, art: 'ja_nein' }} wert={!ohne().includes(t.titel)} onWert={() => umschalten(t.titel)} />}</For>
+              <For each={obenSchalter.filter((f) => !f.name.endsWith('_schaetzung') || wertVon(obenSchalter.find((g) => f.name.startsWith(g.name) && g.name !== f.name) ?? f))}>{(f) =>
+                <FeldEingabe knoepfeKlein feld={f} wert={wertVon(f)} onWert={(w) => wertSetzen(f, w)} />}</For>
+              <Show when={waehlbar}>{(wb) => { const k = (id: string) => `${wb().objekt}:${id}`, mit = () => waehlbare().filter((x) => !ohne().includes(k(x.id)));
+                return <div class="feld"><label>{wb().titel}</label>
+                  <Auswahlliste titel={wb().titel} wert={null} optionen={waehlbare().map((x) => ({ wert: x.id, titel: wb().name(x.werte, (o, id) => sicht[o]?.[id]?.werte) }))}
+                    platzhalter={`${mit().length} von ${waehlbare().length} im Ausdruck`} gewaehlt={(w) => !ohne().includes(k(w))} onWert={(w) => umschalten(k(w))}
+                    haken={{ titel: 'mitdrucken', an: (w) => !ohne().includes(k(w)), onHaken: (w, an) => { if (an === ohne().includes(k(w))) umschalten(k(w)); } }} /></div>; }}</Show>
             </Show>
             <Show when={(p.umfaenge?.length ?? 0) > 1}>
               <h3>Was drucken?</h3>

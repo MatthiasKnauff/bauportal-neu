@@ -29,6 +29,8 @@ import { freigeben } from './freigaben';
 import { verweisNeu } from './baukasten/feld';
 import { hinweis } from './unterbau/meldungen';
 import { datumText, heuteIso as heute } from '../kern/datum';
+import { abweichungHtml, abweichungProzent } from '../kern/abweichung';
+import { holenText, merkenText } from './unterbau/speicher';
 
 /** Gewählte Bieter:in im Preisspiegel (Klick auf den Spaltenkopf, wie bisher) – rechts steht ihre Karte. */
 export const [psAngebot, setPsAngebot] = createSignal<string | null>(null);
@@ -53,6 +55,13 @@ export function Preisspiegel(m: Mitte): JSX.Element {
   const gewertet = () => ang().filter((a) => a.werte.ausgeschlossen !== true);
   /** Günstigster Preis und Mittel je Position (nur gewertete Angebote). */
   const vergleich = (q: Zeile) => { const v = gewertet().map((a) => preis(a.id, q.id)).filter((x): x is number => x != null); return { min: v.length > 1 ? Math.min(...v) : null, mittel: v.length ? v.reduce((s, x) => s + x, 0) / v.length : null }; };
+  // Abweichung als Balken (Wunsch 10.12.2026): je Preis, Titelsumme und Summe – vom Mittelwert oder vom Schätzpreis, je Person gemerkt
+  const [abw, setAbw] = createSignal(holenText('bp_ps_abweichung') ?? '');
+  const abwSetzen = (x: string) => { setAbw(x); merkenText('bp_ps_abweichung', x); };
+  const bezugGp = (pos: Zeile[]) => pos.filter(zaehlt).reduce((t, q) => t + (abw() === 'schaetzung' ? gpMit(q) : gpMit(q, lvMenge, (y) => vergleich(y).mittel)), 0);
+  const abweichungVon = (a: Zeile, pos: Zeile[]) => { if (!abw() || a.werte.ausgeschlossen === true) return null;
+    if (pos.length === 1 && !pos.some((q) => q.werte.art === 'titel')) { const q = pos[0]!; return abweichungProzent(preis(a.id, q.id), abw() === 'schaetzung' ? (q.werte.ep == null || q.werte.ep === '' ? null : zahl(q.werte.ep)) : vergleich(q).mittel); }
+    return abweichungProzent(pos.filter(zaehlt).reduce((t, q) => t + gpMit(q, lvMenge, (y) => preis(a.id, y.id)), 0), bezugGp(pos)); };
   const positionen = () => (lv() ? lebende('lv_position').filter((q) => q.werte.lv === lv()!.id && !q.werte.nachtrag) : []);
   const w = createMemo(() => wertung(positionen(), ang(), preis));
   const darfPreise = () => darf('angebot_preis', 'schreiben') && !vergeben();
@@ -83,6 +92,7 @@ export function Preisspiegel(m: Mitte): JSX.Element {
     },
     klasse: (q) => { const e = preis(a.id, q.id); if (e == null || a.werte.ausgeschlossen === true) return undefined; const v = vergleich(q); return v.min != null && e === v.min ? 'guenstig' : v.mittel && Math.abs(e / v.mittel - 1) > 0.3 ? 'abweichend' : undefined; },
     summe: (pos) => pos.filter(zaehlt).reduce((s, q) => s + gpMit(q, lvMenge, (y) => preis(a.id, y.id)), 0),
+    abweichung: (pos) => abweichungVon(a, pos),
     ...(darfPreise() ? { setzen: (q: Zeile, t: string) => setzen(a, q, t) } : {}),
   });
   const spalten = (): BaumSpalte[] => [nurLesen('menge'), nurLesen('einheit'), nurLesen('art'), nurLesen('kg', true),
@@ -98,7 +108,7 @@ export function Preisspiegel(m: Mitte): JSX.Element {
       onChange={(e) => { const n = zahlAus(e.currentTarget.value); if (typeof n === 'string') { hinweis(n, { art: 'fehler' }); return; } ausfuehren({ objekt: 'angebot', art: 'aendern', objektId: a.id, werte: { [f]: n } }, `${titel} ${name(a.werte.bieter)}`); }} />
   );
   const fuss = (): FussZeile[] => !ang().length ? [] : [
-    { titel: 'Summe netto', wert: (s, pos) => { const a = angebotVon(s); if (s.id === 'schaetzung') return eur(s.summe!(pos) ?? 0); if (!a) return ''; const x = wVon(a); return <>{eur(x?.netto ?? 0)}<Show when={x?.fehlend}><br /><small class="still-text">{x!.fehlend} {x!.fehlend === 1 ? 'Preis fehlt' : 'Preise fehlen'}</small></Show></>; } },
+    { titel: 'Summe netto', wert: (s, pos) => { const a = angebotVon(s); if (s.id === 'schaetzung') return eur(s.summe!(pos) ?? 0); if (!a) return ''; const x = wVon(a), d = abweichungVon(a, positionen()); return <>{eur(x?.netto ?? 0)}<Show when={d != null}><br /><span innerHTML={abweichungHtml(d!)} /></Show><Show when={x?.fehlend}><br /><small class="still-text">{x!.fehlend} {x!.fehlend === 1 ? 'Preis fehlt' : 'Preise fehlen'}</small></Show></>; } },
     ...(fragtNachAngaben() ? [{ titel: 'Fehlende Angaben', wert: (s: BaumSpalte, pos: Zeile[]) => { const a = angebotVon(s); if (!a) return ''; const l = fehlendeVon(a, pos);
       return l.length ? <span class="ps-fehlt" title={`Vor der Vergabe nachfordern: ${fehlendeText(l)}`}>{l.length} {l.length === 1 ? 'Position' : 'Positionen'}</span> : <span class="still-text">–</span>; } }] : []),
     { titel: 'Nachlass in % und/oder €', wert: (s) => { const a = angebotVon(s); return a ? <span class="ps-felder">{feld(a, 'nachlass', '%', 'Nachlass in %')}{feld(a, 'nachlass_eur', '€', 'Nachlass in €')}</span> : ''; } },
@@ -129,9 +139,11 @@ export function Preisspiegel(m: Mitte): JSX.Element {
     ...(lv() && darf('lv', 'schreiben') && !vergeben() ? [lv()!.werte.status === 'aufgehoben'
       ? { titel: 'Nicht vergeben', zeichen: 'schliessen', gruppe: 'Vergabe', an: true, tun: nichtVergebenZurueck }
       : { titel: 'Nicht vergeben', zeichen: 'schliessen', gruppe: 'Vergabe', tun: (e: MouseEvent) => zeigeMenue(e, NICHT_GRUENDE.map((g) => ({ titel: g.wert ? g.titel : 'ohne Angabe eines Grunds', tun: () => nichtVergeben(g.wert) }))) }] : []),
+    ...(lv() && ang().length ? [{ titel: 'Abweichung', zeichen: 'kosten', gruppe: 'Ansicht', an: !!abw(), hinweis: 'Je Preis ein kleiner Balken mit der Abweichung in %',
+      tun: (e: MouseEvent) => zeigeMenue(e, [{ titel: 'aus', tun: () => abwSetzen('') }, { titel: 'vom Mittelwert', tun: () => abwSetzen('mittel') }, { titel: 'vom Schätzpreis', tun: () => abwSetzen('schaetzung') }]) }] : []),
     // Drucken (Wunsch 07.12.2026): Preisspiegel, das Angebots-LV einer Bieter:in und das LV – in der Vorschau jeweils „Mit Langtexten“
     ...(lv() ? [{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
-      { titel: 'Preisspiegel …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => setBieterDruck('preisspiegel') },
+      { titel: 'Preisspiegel …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => druckOeffnen('ava.preisspiegel', lv()!.id) },   // die Bieter:innen wählt die Vorschau (Auswahlliste mit Häkchen, 10.12.2026)
       { titel: 'Angebots-LV …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => setBieterDruck('angebot_lv') },
       { titel: 'Eröffnungsprotokoll …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => druckOeffnen('ava.eroeffnung', lv()!.id) },
       { titel: 'Vergabevorschlag …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => druckOeffnen('ava.vergabevorschlag', lv()!.id) },

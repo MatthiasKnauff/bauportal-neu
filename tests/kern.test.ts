@@ -1943,9 +1943,20 @@ test('Ausdrucke des LV: Preisspiegel, Massenermittlung, Leistungen eines Nachtra
   assert.deepEqual(n.zeilen.map((z) => z.zellen[5]), ['20,00', '20,00']);
   // mit Langtexten (Schalter „lang“): eine Zeile darunter, nur bei Positionen mit Langtext
   const posL = pos.map((q) => (q.id === 'a' ? { ...q, werte: { ...q.werte, langtext: 'Lang a' } } : q));
-  const tl = d.preisspiegelTabelle(posL, ang, pr, () => 'X', true)[0]!;
+  const tl = d.preisspiegelTabelle(posL, ang, pr, () => 'X', { lang: true })[0]!;
   assert.deepEqual(tl.zeilen.filter((z) => z.art === 'lang').map((z) => z.zellen[1]), ['Lang a']);
   assert.equal(tl.zeilen.findIndex((z) => z.art === 'lang'), tl.zeilen.findIndex((z) => z.zellen[0] === '01.0010') + 1);
+  // Wunsch 10.12.2026: Titelsumme, Schätzung und Mittelwert als eigene Spaltengruppen, Abweichung vom Mittelwert je EP und Summe
+  const posS = pos.map((q) => (q.id === 'a' ? { ...q, werte: { ...q.werte, ep: 1 } } : q.id === 'b' ? { ...q, werte: { ...q.werte, ep: 4 } } : q));
+  const ts = d.preisspiegelTabelle(posS, ang, pr, (k) => ({ k1: 'Abel', k2: 'Bau' } as Record<string, string>)[k]!, { schaetzung: true, mittel: true, abweichung: 'mittel' })[0]!;
+  assert.deepEqual(ts.gruppen!.slice(1).map((g) => g.titel), ['Abel', 'Bau', 'Schätzung', 'Mittelwert']);
+  assert.ok(Math.round(ts.spalten.reduce((x, y) => x + (y.breite ?? 0), 0)) === 100, 'mit Schätzung und Mittel: Breiten zusammen 100 %');
+  const za = ts.zeilen.find((z) => z.zellen[0] === '01.0010')!;
+  assert.deepEqual(za.zellen.slice(8), ['1,00', '10,00', '1,50', '15,00']);                  // Schätzung 1 €, Mittel aus 2 und 1
+  assert.equal(Math.round(za.abweichung![4]!), 33);                                          // Abel 2 € gegen Mittel 1,50 €: +33 %
+  const titelSumme = ts.zeilen.find((z) => z.art === 'summe' && z.zellen[0] === '01')!;
+  assert.deepEqual(titelSumme.zellen.slice(4), ['', '50,00', '', '50,00', '', '50,00', '', '50,00']);   // Summe des Titels je Spaltengruppe
+  assert.equal(Math.round(ts.zeilen.find((z) => z.zellen[1] === 'Summe netto')!.abweichung![5]!), 0); // 50 gegen Mittel-Summe 50
   // Angebots-LV einer Bieter:in: EP, GP, Summe nach Nachlass
   const al = d.angebotsLvTabelle(posL, ang[1]!, pr.filter((x) => x.werte.angebot === 'B'), true)[0]!;
   assert.deepEqual(al.zeilen.find((z) => z.zellen[0] === '01.0020')!.zellen.slice(4), ['4,00', '40,00']);

@@ -3383,3 +3383,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ablage-nicht-fragen{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:calc(4 * var(--px))}
 .ablage-nicht-fragen li{display:flex;justify-content:space-between;align-items:center;gap:calc(8 * var(--px))}
 .ablagefrage{display:flex;flex-direction:column;gap:calc(8 * var(--px))}
+
+/* Abweichung (Baustein kern/abweichung.ts) in der LV-Tabelle: vor dem Wert, klein */
+.lvt-abweichung { margin-right: calc(6 * var(--px)); font-size: .82em; }

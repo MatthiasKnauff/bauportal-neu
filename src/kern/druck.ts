@@ -3,6 +3,7 @@
 // Ein Modul beschreibt seinen Ausdruck im Beipackzettel als Folge von Blöcken; das Büro stellt daran, was es will
 // (Beschriftungen, Texte, ein/aus, Schriftgröße) – jede Einstellung ist ein Eintrag „druckeinstellung“ und damit
 // ein Befehl wie alles andere (Rückgängig, Abgleich). Reine Textfunktion: läuft im Browser und auf dem Server gleich.
+import { abweichungHtml } from './abweichung';
 import { uebertragSetzen, type UebertragMasse } from './uebertrag';
 import { zumDrucken } from './textergaenzung';
 import type { Feld, ObjektModell, Wert, Werte } from './modell';
@@ -100,7 +101,8 @@ export interface Rand { oben: number; links: number; rechts: number; unten: numb
 /** eng: kleine Schrift, feste Spaltenbreiten (breite in % der Seite), Text in Spalten mit zweizeilig auf zwei Zeilen gekürzt (z. B. der Preisspiegel
  *  mit vielen Bieter:innen); gruppen: eine Kopfzeile darüber, die mehrere Spalten zusammenfasst (z. B. je Bieter:in „EP | GP“). */
 export interface DruckTabelle { titel?: string; fliesstext?: boolean /* Zeilen als Absätze, ohne Linien (z. B. ein Brief) */; eng?: boolean; gruppen?: { titel: string; spalten: number }[];
-  spalten: { titel: string; rechts?: boolean; breite?: number; zweizeilig?: boolean }[]; zeilen: { zellen: string[]; art?: 'summe' | 'hinweis' | 'titel' | 'lang' /* Langtext unter der Zeile darüber */ }[] }
+  spalten: { titel: string; rechts?: boolean; breite?: number; zweizeilig?: boolean }[]; zeilen: { zellen: string[]; art?: 'summe' | 'hinweis' | 'titel' | 'lang' /* Langtext unter der Zeile darüber */;
+    /** je Zelle eine Abweichung in % (Baustein kern/abweichung.ts) – unter dem Wert als kleiner Balken mit Zahl */ abweichung?: (number | null)[] }[] }
 /** Einträge eines Objekts, deren Feld (oder „id“) den Wert hat. */
 export type Hole = (objekt: string, feld: string, wert: string) => { id: string; werte: Werte }[];
 /** Druckquelle eines Moduls: was sie braucht (Objekt, Feld, und welches Feld des gedruckten Eintrags den Wert liefert – „id“ für ihn
@@ -113,7 +115,10 @@ export interface Druckquelle { braucht: ({ objekt: string; feld: string; wert: s
    *  weggelassen ist (z. B. „angebot:<Kennung>“, gewählt vor dem Druck) */
   tabellen: (hole: Hole, eintrag: { id: string; werte: Werte }, wahl?: Wahl) => DruckTabelle[];
   /** Schalter in der Druckvorschau (z. B. „Mit Langtexten“) – gespeichert unter „<block>.<name>“ */
-  schalter?: { name: string; titel: string }[];
+  schalter?: { name: string; titel: string; /** oben in der Vorschau unter „Was mitdrucken?“ statt bei den Stellschrauben des Abschnitts */ oben?: boolean }[];
+  /** Einträge, die für diesen Ausdruck weggelassen werden können (wahl.ohne „<objekt>:<Kennung>“) – in der Vorschau als Auswahlliste mit
+   *  Häkchen (z. B. die Bieter:innen im Preisspiegel); ohne: ab Werk weggelassen (z. B. ausgeschlossene Angebote) */
+  waehlbar?: { titel: string; objekt: string; feld: string; name: (werte: Werte, zu: (objekt: string, id: string) => Werte | undefined) => string; ohne?: (werte: Werte) => boolean };
   /** Papier nach dem Inhalt (wie bisher „Ab 7 Bieter:innen auf A3 quer“) – abschaltbar je Ausdruck unter „<block>.papier.aus“ */
   papier?: { titel: string; wenn: (t: DruckTabelle[]) => Format | undefined } }
 
@@ -655,7 +660,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       const T = d.berechnet?.(b.id, wahlVon(e, b.id)) ?? [];
       if (!T.length && !bearbeiten) return '';
       return huelle(b.id, `berechnet${T.length ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${T.map((t) => `${t.titel ? `<h3>${sicher(t.titel)}</h3>` : ''}<table class="${[t.fliesstext ? 'fliess' : '', t.eng ? 'eng' : ''].filter(Boolean).join(' ')}">${t.spalten.some((x) => x.breite) ? `<colgroup>${t.spalten.map((x) => `<col${x.breite ? ` style="width:${x.breite}%"` : ''}>`).join('')}</colgroup>` : ''}${t.spalten.some((x) => x.titel) ? `<thead>${t.gruppen ? `<tr class="gruppen">${t.gruppen.map((g) => `<th colspan="${g.spalten}">${sicher(g.titel)}</th>`).join('')}</tr>` : ''}<tr>${t.spalten.map((x) => `<th class="${x.rechts ? 'rechts' : ''}">${sicher(x.titel)}</th>`).join('')}</tr></thead>` : ''}<tbody>${
-        t.zeilen.map((z) => `<tr class="${z.art ?? ''}">${z.zellen.map((c, i) => `<td class="${[t.spalten[i]?.rechts ? 'rechts' : '', t.spalten[i]?.zweizeilig ? 'zweizeilig' : ''].filter(Boolean).join(' ')}">${t.spalten[i]?.zweizeilig && z.art !== 'lang' ? `<span>${sicher(c)}</span>` : sicher(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('') || '<p>–</p>'}`);
+        t.zeilen.map((z) => `<tr class="${z.art ?? ''}">${z.zellen.map((c, i) => `<td class="${[t.spalten[i]?.rechts ? 'rechts' : '', t.spalten[i]?.zweizeilig ? 'zweizeilig' : ''].filter(Boolean).join(' ')}">${t.spalten[i]?.zweizeilig && z.art !== 'lang' ? `<span>${sicher(c)}</span>` : sicher(c)}${z.abweichung?.[i] != null ? `<br>${abweichungHtml(z.abweichung[i]!)}` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('') || '<p>–</p>'}`);
     }
     if (b.art === 'karte') {
       const mm = kartenFlaeche(a, e, d, b.id);

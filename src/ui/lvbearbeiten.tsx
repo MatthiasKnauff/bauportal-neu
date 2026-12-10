@@ -5,6 +5,7 @@
 // aus der Summe der Spalte. Bearbeiten in der Zelle (Enter eine Zeile tiefer, Tab zur nächsten Spalte), Auswahl wie in Windows,
 // Spalten wählen/ordnen/passend machen. Mit „struktur“ (LV bearbeiten) dazu: neue Zeilen, Gliederung, Nummerieren, Ziehen an der OZ,
 // Kopieren/Einfügen, Langtext, Löschen. Nach der Vergabe ist das LV gesperrt – 🔒 schaltet es bis zum Neuladen frei.
+import { abweichungHtml } from '../kern/abweichung';
 import { imPapierkorbAbgelegt } from '../kern/ablageordner';
 import { tasteAusFenster } from './baukasten/tasten';
 import { dateiFrage, dateienAn, imVerzeichnisLoeschen } from './dateifrage';
@@ -84,6 +85,8 @@ export interface BaumSpalte {
   kopf?: () => JSX.Element;
   /** kleiner Knopf vor dem Wert einer Position (z. B. → Menge der Firma übernehmen) – ohne: keiner */
   knopf?: (pos: Zeile) => { text: string; titel: string; tun: () => void } | undefined;
+  /** Abweichung in % unter dem Wert (Baustein kern/abweichung.ts) – für eine Position mit [sie], für einen Titel mit seinen Positionen; null: keine */
+  abweichung?: (positionen: Zeile[]) => number | null;
 }
 /** Eine Zeile unter der Tabelle: links der Titel, je Spalte ein Wert (aus den Positionen des LV). */
 export interface FussZeile { titel: string; wert: (s: BaumSpalte, positionen: Zeile[]) => JSX.Element | string; klasse?: string }
@@ -313,6 +316,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   // Summen: Positionen unter einem Titel, eines LV, des ganzen Projekts
   const unterTitel = (t: LvZeile) => zeilen().filter((z) => !z.titel && z.oz.startsWith(`${t.oz}.`)).map((z) => nachId(z.id)!).filter(Boolean);
   const summeText = (s: BaumSpalte, pos: Zeile[]) => { const n = s.summe?.(pos); return n === null || n === undefined ? '' : geld(n); };
+  const abweichungVon = (z: LvZeile, s: BaumSpalte) => { if (!s.abweichung) return null; const q = nachId(z.id); if (!q) return null;
+    const x = s.abweichung(z.titel ? unterTitel(z) : [q]); return x == null ? null : <span class="lvt-abweichung" innerHTML={abweichungHtml(x)} />; };   // in derselben Zeile vor dem Wert (die Zeilen sind einzeilig)
   const wert = (z: LvZeile, s: BaumSpalte): string => { const q = nachId(z.id); if (!q) return ''; return z.titel ? (s.id === 'kurztext' ? s.wert(q) : summeText(s, unterTitel(z))) : s.wert(q); };
   spaltePasstZeile = (z, f) => f.every(([id, t]) => { const s = spalteVon(id); return !s || spalteFilterPasst(id === 'kurztext' ? `${z.oz} ${wert(z, s)} ${String(nachId(z.id)?.werte.langtext ?? '')}` : wert(z, s), t); });
   // die LVs des Projekts (das gewählte offen, die anderen als Ordner), das Archiv nur, wenn es gewählt ist
@@ -775,7 +780,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
                         <span class="lvt-oz" title={p.struktur ? 'Zum Verschieben die Zeile greifen und ziehen (Strg: kopieren)' : undefined}>{z().oz}</span>
                         <span class="lvt-text">{wert(z(), s)}</span><Show when={!z().titel && (mitAnhang().has(id) || !!nachId(id)?.werte.skizze)}><span class="lvt-anhang" title="Fotos oder Dokumente an dieser Position"><Zeichen name="foto" groesse={17} /></span></Show><Show when={!z().titel && !istText(nachId(id)?.werte.art) && elementArt(nachId(id))}>{(g) => <button type="button" class="lvt-marke element" aria-label={g() === 'fenster' ? 'Fenster bearbeiten' : 'Tür bearbeiten'} title={g() === 'fenster' ? 'Fenster aus der Fensterliste – Klick öffnet es im Fensterbau' : 'Tür aus der Türliste – Klick öffnet sie im Türbauer'}
                           onClick={(e) => { e.stopPropagation(); const x = elementeVon(nachId(id)!); if (x?.ids.length) elementOeffnen(x.ids[0]!, x.g, x.ids); else hinweis('Das Element steht nicht mehr in der Liste.'); }} onDblClick={(e) => e.stopPropagation()}>{g() === 'fenster' ? 'F' : 'T'}</button>}</Show><Show when={!z().titel && nachId(id)?.werte.schwerpunkt === true}><span class="lvt-marke" title="Schwerpunktposition">S</span></Show></span> : <>{(() => { const q = !z().titel ? nachId(id) : undefined, k = q && s.knopf?.(q); return k ? <button type="button" class="lvt-zellknopf" title={k.titel} aria-label={k.titel}
-                        onClick={(e) => { e.stopPropagation(); k.tun(); }} onDblClick={(e) => e.stopPropagation()}>{k.text}</button> : null; })()}{wert(z(), s)}</>}>
+                        onClick={(e) => { e.stopPropagation(); k.tun(); }} onDblClick={(e) => e.stopPropagation()}>{k.text}</button> : null; })()}{abweichungVon(z(), s)}{wert(z(), s)}</>}>
                       <input class="lvt-edit" value={edit()!.text} aria-label={edit()!.spalte === 'oz' ? 'OZ' : s.titel} ref={(el) => queueMicrotask(() => { el.focus(); if (edit()?.alles) el.select(); else el.setSelectionRange(el.value.length, el.value.length); })}
                         onInput={(e) => setEdit({ ...edit()!, text: e.currentTarget.value })} onKeyDown={(e) => editTaste(e, z())} onBlur={() => { const e = edit(); if (e && e.id === id) uebernehmen(); }} />
                     </Show>
