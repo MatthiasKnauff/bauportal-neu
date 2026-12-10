@@ -14,12 +14,12 @@ import { Prozent } from './baukasten/prozent';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Farbwahl } from './baukasten/farbwahl';
 import { karteOeffnen } from './unterbau/kartendialog';
-import { planDerVersion } from './plandaten';
+import { planDerVersion, tagKurz, vorgaengerDaten } from './plandaten';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { fehlerMelden } from './unterbau/meldungen';
 
-const tag = (iso?: string) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' }) : '');
+const tag = tagKurz;
 const feld = (name: string, titel?: string): Feld => { const f = modell('vorgang').felder.find((x) => x.name === name)!; return titel ? { ...f, titel } : f; };
 const planVon = (v: Zeile) => planDerVersion(String(v.werte.version ?? ''));
 const terminVon = (v: Zeile) => planVon(v).erg.termine.get(v.id);
@@ -76,10 +76,8 @@ function Vorgaenger(p: { v: Zeile }) {
   const nrVon = (id: string) => reihe().findIndex((x) => x.id === id) + 1;
   const liste = () => links().filter((l) => l.werte.nach === p.v.id).map((l) => ({ nr: nrVon(String(l.werte.von)), art: String(l.werte.art || 'ea') as Art, abstand: Number(l.werte.abstand ?? 0) })).filter((x) => x.nr > 0);
   const schreiben = (l: { nr: number; art: Art; abstand: number }[], titel: string) => {
-    const V = reihe().map((x) => ({ id: x.id, reihe: Number(x.werte.reihe ?? 0), ebene: Number(x.werte.ebene ?? 0), master: x.werte.master === true, kopieVon: (x.werte.kopie_von as string | null) ?? null }));
-    const L = links().map((x) => ({ id: x.id, von: String(x.werte.von), nach: String(x.werte.nach), art: String(x.werte.art || 'ea') as Art, abstand: Number(x.werte.abstand ?? 0),
-      vonAbschnitt: x.werte.von_abschnitt == null ? null : Number(x.werte.von_abschnitt), nachAbschnitt: x.werte.nach_abschnitt == null ? null : Number(x.werte.nach_abschnitt) }));
-    try { ausfuehrenMehrere(vorgaengerSetzen(V as never, L as never, p.v.id, l, { projekt: p.v.werte.projekt ?? null, version: version() }, neueKennung), `${titel}: ${String(p.v.werte.name ?? '')}`); }
+    const { V, L } = vorgaengerDaten(version());
+    try { ausfuehrenMehrere(vorgaengerSetzen(V, L, p.v.id, l, { projekt: p.v.werte.projekt ?? null, version: version() }, neueKennung), `${titel}: ${String(p.v.werte.name ?? '')}`); }
     catch (x) { fehlerMelden(x); }
   };
   const optionen = () => reihe().filter((x) => x.id !== p.v.id).map((x, i) => ({ wert: String(nrVon(x.id)), titel: `${nrVon(x.id)} – ${String(x.werte.name ?? '')}`, i }));

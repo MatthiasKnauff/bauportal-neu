@@ -100,7 +100,7 @@ import { PositionElement } from './lvelement';
 import { BezugHinweis, BezugMarke, LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
 import { RechnungLeiter, RechnungRechts, Rechnungen } from './rechnungen';
 import { AvaHandy } from './avahandy';
-import { planDerVersion } from './plandaten';
+import { planDerVersion, tagKurz, vorgaengerDaten } from './plandaten';
 import { vorgaengerLesen } from '../module/bauzeitenplan/schreibweise';
 import { vorgaengerSetzen } from '../module/bauzeitenplan/bearbeiten';
 import { gewaehlteRechnung } from './rechnungpruefen';
@@ -307,13 +307,11 @@ function Abhaengigkeiten(p: { vorgang: Zeile }) {
     const pl = plan(); if (!pl) return;
     const l = vorgaengerLesen(text.trim(), pl.kal.woche);
     if (!l) { setFehler('Zeilennummern mit ; getrennt, z. B. 3;4AA+2t;5EE-1t'); return; }
-    const V = lebende('vorgang').filter((v) => v.werte.version === version()).sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0)).map((v) => ({ id: v.id, reihe: Number(v.werte.reihe ?? 0), ebene: Number(v.werte.ebene ?? 0), master: v.werte.master === true, kopieVon: (v.werte.kopie_von as string | null) || null }));
-    const L = lebende('verknuepfung').filter((x) => x.werte.version === version()).map((x) => ({ id: x.id, von: String(x.werte.von), nach: String(x.werte.nach), art: String(x.werte.art || 'ea') as never, abstand: Number(x.werte.abstand ?? 0),
-      vonAbschnitt: x.werte.von_abschnitt == null ? null : Number(x.werte.von_abschnitt), nachAbschnitt: x.werte.nach_abschnitt == null ? null : Number(x.werte.nach_abschnitt) }));
+    const { V, L } = vorgaengerDaten(version());
     try { ausfuehrenMehrere(vorgaengerSetzen(V, L, p.vorgang.id, l, { projekt: p.vorgang.werte.projekt ?? null, version: version() }, neueKennung), `Vorgänger von „${String(p.vorgang.werte.name ?? '')}“ ändern`); }
     catch (x) { setFehler((x as Error).message); }
   };
-  const tag = (iso?: string) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' }) : '');
+  const tag = tagKurz;
   return (
     <fieldset class="bzp-abhaengig">
       <legend>Termin und Abhängigkeiten</legend>
