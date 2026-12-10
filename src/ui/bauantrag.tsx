@@ -539,6 +539,13 @@ function VordruckAngaben(p: Mitte): JSX.Element {
   const kreuzFeld = (titel: string): Feld => ({ name: 'wert', titel, art: 'auswahl', optionen: [{ wert: '', titel: '–' }, { wert: 'ja', titel: 'angekreuzt' }, { wert: 'nein', titel: 'nicht angekreuzt' }] });
   const wertFeld = (z: { titel: string; typ: string }) => (z.typ === 'kreuz' ? kreuzFeld(z.titel) : { name: 'wert', titel: z.titel, art: 'text' as const });
   const amt = () => zeilen().filter((z) => z.amt);
+  // wie bisher: „Offene nacheinander ausfüllen“ und Enter springen zum nächsten leeren Feld (nach dem aktuellen, sonst zum ersten)
+  let tabelleAng!: HTMLTableElement;
+  const naechstesOffenes = (von: Element | null) => {
+    const L = [...tabelleAng.querySelectorAll<HTMLInputElement>('input[type="text"]:not([disabled]):not([readonly])')].filter((x) => !x.value.trim() && x !== von);
+    const x = (von ? L.find((y) => von.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING) : undefined) ?? L[0];
+    if (x) { x.focus(); x.scrollIntoView({ block: 'center' }); } else hinweis('Keine offenen Felder mehr.');
+  };
   const zeile = (z: ReturnType<typeof zeilen>[number]) => (
     <tr classList={{ 'ang-offen': offen(z) }}><td>{z.titel}</td>
       <td class="ang-wert"><FeldEingabe feld={wertFeld(z)} ohneBeschriftung wert={z.wert || null} gesperrt={gesperrt()} onWert={(w) => angabeSetzen(z.schluessel, txt(w))} /></td>
@@ -555,14 +562,16 @@ function VordruckAngaben(p: Mitte): JSX.Element {
             {zeilen().filter((z) => !z.amt && offen(z)).length ? <span class="ba-chip of">{zeilen().filter((z) => !z.amt && offen(z)).length} offen</span> : <span class="ba-chip ok">nichts offen</span>}
             <span class="luecke" />
             <button type="button" class="knopf klein" aria-pressed={nurOffen()} onClick={() => setNurOffen(!nurOffen())}>{nurOffen() ? 'Alle zeigen' : 'Nur offene zeigen'}</button>
+            <Show when={!gesperrt() && zeilen().some((z) => !z.amt && offen(z))}><button type="button" class="knopf klein haupt" onClick={() => naechstesOffenes(null)}>Offene nacheinander ausfüllen</button></Show>
           </div>
-          <table ref={spaltenZiehbar('bauantrag.angaben')} class="ang-tabelle"><thead><tr><th>Angabe</th><th>Wert</th><th>steht in</th></tr></thead>
+          <table ref={(el) => { tabelleAng = el; spaltenZiehbar('bauantrag.angaben')(el); }} class="ang-tabelle"
+            onKeyDown={(e) => { const t = e.target as HTMLInputElement; if (e.key !== 'Enter' || t.nodeName !== 'INPUT' || e.defaultPrevented) return; e.preventDefault(); t.blur(); queueMicrotask(() => naechstesOffenes(t)); }}><thead><tr><th>Angabe</th><th>Wert</th><th>steht in</th></tr></thead>
             <tbody><For each={sicht_()} fallback={<tr><td colspan="3" class="still-text">Nichts offen.</td></tr>}>{zeile}</For></tbody></table>
           <Show when={amt().length}>
             <details class="ang-amt"><summary>Füllt die Behörde oder wird unterschrieben ({amt().length})</summary>
               <table class="ang-tabelle"><tbody><For each={amt()}>{zeile}</For></tbody></table></details>
           </Show>
-          <p class="still-text klein-text">Was zu einem Antragsfeld gehört, steht in den Schritten 1–4 und wird dort gespeichert. Alle übrigen Angaben stehen am Projekt: Sie gelten in jedem Vordruck, in dem sie vorkommen, und im nächsten Antrag.</p>
+          <p class="still-text klein-text">Was zu einem Antragsfeld gehört, steht in den Schritten 1–4 und wird dort gespeichert. Alle übrigen Angaben stehen am Projekt: Sie gelten in jedem Vordruck, in dem sie vorkommen, und im nächsten Antrag. Enter springt zum nächsten offenen Feld.</p>
         </Show>
       </Kartenrahmen>
       <SchrittWeiter schritt="vordrucke" />

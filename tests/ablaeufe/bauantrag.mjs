@@ -82,6 +82,10 @@ ok(await a.locator('.platz-links').getByRole('tab', { name: /Formular der Stadt/
 await teil(/Angaben der Vordrucke/); await a.waitForTimeout(500);
 const ang = a.locator('.ang-tabelle tr', { hasText: 'Anzahl der Aufzüge' });
 ok(/steht/.test(await a.locator('.ang-tabelle').first().innerText()) && /I\/2/.test(await ang.innerText()), 'Angaben: Zeile mit „steht in“ (Anlage I/2)');
+// wie bisher: „Offene nacheinander ausfüllen“ setzt den Cursor ins erste leere Feld
+{ const k = a.getByRole('button', { name: 'Offene nacheinander ausfüllen' }); if (await k.count()) { await k.click(); await a.waitForTimeout(200);
+  ok(await a.evaluate(() => { const x = document.activeElement; return !!x && x.nodeName === 'INPUT' && !!x.closest('.ang-tabelle') && !x.value.trim(); }), 'Offene nacheinander ausfüllen: Cursor im ersten leeren Feld'); }
+  else ok(false, 'Knopf „Offene nacheinander ausfüllen“ fehlt'); }
 // Spaltenbreite wie in Excel auch in dieser einfachen Tabelle: Griff ziehen, Doppelklick wieder nach dem Inhalt
 { const th = a.locator('.ang-tabelle thead th').first(), b0 = (await th.boundingBox()).width, gr = await th.locator('.griff').boundingBox();
   await a.mouse.move(gr.x + gr.width / 2, gr.y + 5); await a.mouse.down(); await a.mouse.move(gr.x + gr.width / 2 + 60, gr.y + 5, { steps: 4 }); await a.mouse.up();
