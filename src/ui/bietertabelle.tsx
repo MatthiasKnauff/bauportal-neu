@@ -15,7 +15,8 @@ import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { Zeichen } from './baukasten/zeichen';
 import { name, lvName } from './avadaten';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
-import { darf, ich, neueKennung } from './unterbau/api';
+import { darf, ich, modell, neueKennung } from './unterbau/api';
+import { inEigenemFenster } from './baukasten/detailkarte';
 import { hinweis } from './unterbau/meldungen';
 import { datumKurz as kurz, heuteIso } from '../kern/datum';
 import { nummerUndName, projektNummer, projektTitel } from '../kern/werttext';
@@ -97,6 +98,13 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; /** Spalte 
       <Auswahlliste titel={`Rückmeldung ${name(a.werte.bieter)}`} wert={st === 'abgegeben' ? 'abgegeben' : String(a.werte.rueckmeldung || 'offen')} optionen={[...RUECKMELDUNGEN, { wert: 'abgegeben', titel: 'Angebot abgegeben' }]}
         onWert={(w) => (w === 'abgegeben' ? aendern(a, { eingang: heute() }, 'Angebot eingegangen') : aendern(a, { rueckmeldung: w, eingang: null }, st === 'abgegeben' ? 'Abgabe zurückgenommen' : 'Rückmeldung'))} /></Show>
       <Show when={st === 'will_abgeben' && a.werte.zusage_bis}><small> bis {kurz(a.werte.zusage_bis)}</small></Show></>; } },
+    // Bieterfragen (Entscheidung 10.12.2026): keine eigene Seite – sie stehen hier bei der Bieter:in (dazu das To-do je LV); ein Klick öffnet die Frage
+    // mit dem Feld für die Antwort, die über Versand → „Bieterfragen beantworten“ an alle geht
+    { name: 'fragen', titel: 'Fragen', zelle: (a) => { const f = lebende('bieterfrage').filter((x) => x.werte.angebot === a.id).sort((x, y) => String(y.werte.eingang ?? '').localeCompare(String(x.werte.eingang ?? '')));
+      const offen = f.filter((x) => !String(x.werte.antwort ?? '').trim()).length;
+      return <Show when={f.length} fallback={<span class="still-text">–</span>}>
+        <button type="button" class="link-knopf" classList={{ 'gefahr-text': offen > 0 }} title={f.map((x) => `${String(x.werte.frage ?? '')}${x.werte.antwort ? `\n→ ${String(x.werte.antwort)}` : '\n→ noch nicht beantwortet'}`).join('\n\n')}
+          onClick={() => inEigenemFenster(modell('bieterfrage'), (offen ? f.find((x) => !String(x.werte.antwort ?? '').trim()) : f[0])!.id)}>{f.length} {f.length === 1 ? 'Frage' : 'Fragen'}{offen ? ` · ${offen} offen` : ''}</button></Show>; } },
     { name: 'zuletzt', titel: 'zuletzt', zelle: (a) => { const z = zuletztVon(a); return <>{z ? `${z.weg} ${kurz(z.zeit)}` : '–'}</>; } },
     { name: 'nachfassen', titel: 'nächster Anruf', zelle: (a) => { const st = ruecklaufVon(a); return <Show when={schreiben() && st !== 'abgegeben' && st !== 'gibt_nicht_ab'} fallback={<>{a.werte.nachfassen ? datum(a.werte.nachfassen) : ''}</>}>
       <FeldEingabe feld={{ name: 'nachfassen', titel: '', art: 'datum' }} wert={a.werte.nachfassen ?? null} onWert={(w) => aendern(a, { nachfassen: w || null }, 'Nächster Anruf')} />
@@ -113,7 +121,7 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; /** Spalte 
   ];
   // ab Werk wie bisher: Versand – Firma, An, Stand, zuletzt; Nachverfolgen – Projekt, LV, Firma, Stand, zuletzt, nächster Anruf, angerufen/erinnern (der Rest in der Spaltenwahl)
   // Nachverfolgen (09.12.2026): dazu „Projekt · LV“ – Abgabe steht schon in der Zeile des LV
-  const abWerk = (n: string) => (p.onErinnern ? ['projekt', 'bieter', 'stand', 'zuletzt', 'nachfassen', 'tun'].includes(n) : p.mitLv ? n !== 'an' : ['bieter', 'an', 'stand', 'zuletzt', 'senden'].includes(n));
+  const abWerk = (n: string) => (p.onErinnern ? ['projekt', 'bieter', 'stand', 'zuletzt', 'nachfassen', 'fragen', 'tun'].includes(n) : p.mitLv ? n !== 'an' : ['bieter', 'an', 'stand', 'zuletzt', 'fragen', 'senden'].includes(n));
   const spw = spaltenwahl(p.speicher ?? (p.mitLv ? 'bp_spalten_nachverfolgen2' : 'bp_spalten_versand3'), SPALTEN.map((x) => ({ name: x.name, titel: x.titel.replace('­', ''), inListe: abWerk(x.name), fest: x.fest })));
   const [feld, setFeld] = createSignal<{ x: number; y: number } | null>(null);
   const sichtbar = () => spw.sichtbare().map((x) => SPALTEN.find((y) => y.name === x.name)!);

@@ -900,7 +900,8 @@ export const ava: Beipackzettel = {
     { id: 'angebote', imMenue: false, titel: 'Angebote', abschnitt: 'Vergabe', zeichen: 'personen', objekt: 'angebot', baum: ['lv'], brauchtProjekt: true },
     { id: 'bauvertraege', imMenue: false, titel: 'Bauverträge', abschnitt: 'Vergabe', zeichen: 'vertrag', objekt: 'bauvertrag', baum: ['lv'], brauchtProjekt: true,
       hilfe: 'Bauvertrag je Auftrag – anlegen an der Karte des beauftragten Angebots. Er entsteht einmal aus Auftrag und Protokoll der Angebotsbesprechung (alle Regelungen ausgeschrieben) und lässt sich danach ändern. Drucken als PDF zum Unterschreiben.' },
-    { id: 'bieterfragen', titel: 'Bieterfragen', abschnitt: 'Vergabe', zeichen: 'frage', objekt: 'bieterfrage', baum: ['lv'], brauchtProjekt: true,
+    // keine eigene Seite mehr im Menü (Entscheidung 10.12.2026): Fragen stehen als To-do und in Versand/Nachverfolgen bei der Bieter:in
+    { id: 'bieterfragen', imMenue: false, titel: 'Bieterfragen', abschnitt: 'Vergabe', zeichen: 'frage', objekt: 'bieterfrage', baum: ['lv'], brauchtProjekt: true,
       hilfe: 'Fragen der Firmen zur Ausschreibung und die Antworten des Büros. Beantwortete Fragen gehen über Versand → „Bieterfragen beantworten“ an alle angeschriebenen Bieter:innen – ohne zu nennen, wer gefragt hat.' },
     { id: 'nachtraege', imMenue: false, titel: 'Nachträge', abschnitt: 'Prüfung und Abrechnung', zeichen: 'nachtrag', objekt: 'nachtrag', baum: ['lv', 'stand'], brauchtProjekt: true },
   ],

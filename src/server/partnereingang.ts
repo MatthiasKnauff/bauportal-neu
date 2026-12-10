@@ -162,7 +162,7 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       const offen = (await db.query('select id, notiz from o_aufgabe where projekt = $1 and titel = $2 and not erledigt and not geloescht limit 1', [String(freigabe.projekt), titel])).rows[0];
       const zeile = `${freigabe.name}, ${zeitBerlin(e.frage.zeit, true)}: ${e.frage.text.slice(0, 300)}`;
       if (offen) await befehl('aufgabe', 'aendern', String(offen.id), { notiz: `${String(offen.notiz ?? '')}\n\n${zeile}` });
-      else await todo(titel, `Im Partnerportal gestellt (Ausschreibung → Bieterfragen; die Antworten gehen über Versand → „Bieterfragen beantworten“ an alle):\n\n${zeile}`);
+      else await todo(titel, `Im Partnerportal gestellt (zu finden in Nachverfolgen bei der Bieter:in, Spalte „Fragen“; die Antworten gehen über Versand → „Bieterfragen beantworten“ an alle):\n\n${zeile}`);
       return true;
     }
     case 'vergabe': {

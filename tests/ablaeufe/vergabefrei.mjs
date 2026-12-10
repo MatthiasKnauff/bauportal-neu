@@ -67,6 +67,7 @@ for (const aus of ['ava.vergabevorschlag', 'ava.eroeffnung']) { const r = await 
   await bef('bieterfrage', 'anlegen', k2, { projekt: p.id, lv, eingang: '2026-12-03', frage: 'Gibt es Baustrom?' });
   await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(600);
   { const r = a.locator('.lvt-lv:not(.offen)', { hasText: 'Estricharbeiten' }); if (await r.count()) await r.first().click(); await a.waitForTimeout(400); }
+  ok(await a.getByRole('button', { name: '1 Frage', exact: true }).count() === 1, 'Spalte „Fragen“ bei der Bieter:in (beantwortet, nicht rot)');
   const kn = a.getByRole('button', { name: 'Bieterfragen beantworten' });
   ok(await kn.count() === 1 && await kn.isEnabled(), 'Knopf „Bieterfragen beantworten“ (eine Antwort offen)');
   if (await kn.count() && await kn.isEnabled()) { await kn.click();
