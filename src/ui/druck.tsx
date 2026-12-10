@@ -20,6 +20,7 @@ import type { Formatgruppe } from '../kern/papierformat';
 import { Dialog } from './baukasten/dialog';
 import { Unterschreiben, alsAnfrage, type Signatur } from './baukasten/signieren';
 import { karteOeffnen, positionsfenster } from './unterbau/kartendialog';
+import { Detailkarte } from './baukasten/detailkarte';
 import { FeldEingabe } from './baukasten/feld';
 import { SpaltenListe } from './baukasten/spaltenfeld';
 import type { Spaltenwahl } from './baukasten/spalten';
@@ -279,7 +280,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
       .aus { opacity: .3; text-decoration: line-through; }
       .leer { opacity: .45; }
       ${modus() === 'layout' ? LAYOUT_CSS : ''}
-      ${modus() === 'ansehen' && einzeln ? `[data-wert], [data-ziel]:not([data-ziel="blatt"]) { cursor: pointer; border-radius: 2px; } [data-wert]:hover, [data-ziel]:not([data-ziel="blatt"]):hover { outline: 1.5px solid #e0a800; outline-offset: 1px; background: #fff8dc; }${bearbeitbarZeigen() ? ' [data-wert], [data-ziel]:not([data-ziel="blatt"]) { outline: 1px dashed #e0a800; outline-offset: 1px; }' : ''}` : ''}
+      ${modus() === 'ansehen' && einzeln ? `[data-wert].gewaehlt { outline: 2px solid #1d4ed8; outline-offset: 1px; background: #eef3ff; } [data-wert], [data-ziel]:not([data-ziel="blatt"]) { cursor: pointer; border-radius: 2px; } [data-wert]:hover, [data-ziel]:not([data-ziel="blatt"]):hover { outline: 1.5px solid #e0a800; outline-offset: 1px; background: #fff8dc; }${bearbeitbarZeigen() ? ' [data-wert], [data-ziel]:not([data-ziel="blatt"]) { outline: 1px dashed #e0a800; outline-offset: 1px; }' : ''}` : ''}
       ${modus() === 'ansehen' && einstellen() ? '[data-stelle] { cursor: pointer; border-radius: 2px; } [data-stelle]:hover { outline: 1.5px dashed #2a5bd7; outline-offset: 2px; } [data-stelle].gewaehlt { outline: 2px solid #2a5bd7; outline-offset: 2px; }' : ''}
     </style><div class="bogen"><div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}${bogen() ? ' mit-briefbogen' : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'ansehen' && einstellen() && bearbeitbarZeigen() && !ohne().length, modus() === 'ansehen' && einzeln)}</div><div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
     uebertragSetzen(wurzel, uebertragMasse(a, mitTeilen(), d, bogen() ?? undefined));   // Übertrag auf Folgeseiten wie im PDF (kern/uebertrag.ts)
@@ -304,15 +305,25 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   // In der Vorschau bearbeiten wie bisher (ava-werkzeuge.js, PV-A1 B1): ein Wert aus den Daten öffnet nur dieses Feld – gespeichert, wo er
   // herkommt (der Eintrag, sein Projekt, das Büro oder der verwiesene Eintrag); ein Eintrag im Ausdruck (Position, Zeile, Foto) seine Eigenschaften.
   // Die Vorschau zeichnet sich danach von selbst neu. Überschriften, Kopf und Fuß: rechts ihre Druckeinstellungen.
-  const wertOeffnen = (k: string) => {
+  // Entschieden (Mock „Drucklayout direkt bearbeiten“, 09.12.2026): der angeklickte Wert steht rechts – ◀ vorige · Feld n von N · nächste ▶
+  // in der Reihenfolge des Ausdrucks, Enter übernimmt und geht weiter; gespeichert, wo der Wert herkommt (mit Erben: „wie vom Büro“ usw.).
+  const [wertWahl, setWertWahl] = createSignal<string | null>(null);
+  const wertQuelle = (k: string) => {
     const [ebene, name] = (k.includes('.') ? k.split('.') : ['', k]) as [string, string];
     const verweis = ebene && ebene !== 'projekt' && ebene !== 'buero' ? m.felder.find((f) => f.name === ebene && f.art === 'verweis' && f.ziel) : undefined;
     const objekt = ebene === 'projekt' ? 'projekt' : ebene === 'buero' ? 'buero' : verweis ? verweis.ziel! : a.objekt;
     const id = ebene === 'projekt' ? projektId() : ebene === 'buero' ? BUERO_ID : verweis ? String(sicht[a.objekt]?.[p.objekt]?.werte[ebene] ?? '') : p.objekt;
-    const f = modell(objekt).felder.find((x) => x.name === name);
-    if (!f || !sicht[objekt]?.[id] || sicht[objekt]![id]!.geloescht) return;
-    karteOeffnen({ objekt, id, titel: f.titel, unter: verweisname(objekt, id) || modell(objekt).titel, nurFelder: [name], breite: 520 });
+    const z = sicht[objekt]?.[id];
+    return z && !z.geloescht && modell(objekt).felder.some((x) => x.name === name) ? { objekt, z, name } : undefined;
   };
+  const werteReihe = createMemo(() => { gezeichnet(); return [...new Set([...(blatt?.shadowRoot?.querySelectorAll('[data-wert]') ?? [])].map((x) => x.getAttribute('data-wert')!))].filter((k) => !!wertQuelle(k)); });
+  const wertOeffnen = (k: string) => { if (wertQuelle(k)) { setWertWahl(k); setEinstellungOffen(true); } };
+  // Esc nimmt erst den gewählten Wert zurück – vor dem Fenster drumherum (das hört auf dem Dokument, hier schon am window)
+  createEffect(() => { if (!wertWahl()) return; const esc = (ev: KeyboardEvent) => { if (ev.key === 'Escape' && !document.querySelector('.datum-fenster')) { ev.preventDefault(); ev.stopImmediatePropagation(); setWertWahl(null); } };
+    addEventListener('keydown', esc, true); onCleanup(() => removeEventListener('keydown', esc, true)); });
+  const wertSchritt = (d: -1 | 1) => { const l = werteReihe(), i = l.indexOf(wertWahl() ?? ''); const n = l[i + d]; if (n) setWertWahl(n); };
+  createEffect(() => { const w = wertWahl(), wurzel = blatt?.shadowRoot; gezeichnet(); wurzel?.querySelectorAll('[data-wert].gewaehlt').forEach((x) => x.classList.remove('gewaehlt'));
+    if (w) wurzel?.querySelectorAll('[data-wert]').forEach((x) => { if (x.getAttribute('data-wert') === w) x.classList.add('gewaehlt'); }); });
   const eintragOeffnen = (objekt: string, id: string) => {
     // eine Position: dasselbe Fenster wie aus der LV-Tabelle, ↑ ↓ in der Reihenfolge des Ausdrucks
     if (objekt === 'lv_position') { positionsfenster(id, { reihe: () => [...(blatt.shadowRoot?.querySelectorAll('[data-ziel^="lv_position:"]') ?? [])].map((x) => x.getAttribute('data-ziel')!.slice('lv_position:'.length)) }); return; }
@@ -406,7 +417,18 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
               <b>1 : {karte()!.massstab.toLocaleString('de-DE')}</b>
               <button type="button" class="knopf klein" title="gröber (weiter weg)" onClick={() => setKarte({ ...karte()!, massstab: massstabSchritt(karte()!.massstab, 1) })}>−</button>
               <p class="still-text klein-text">Die Karte in der Vorschau ziehen verschiebt den Ausschnitt, das Mausrad ändert den Maßstab – nur für diesen Ausdruck.</p></div>}</Show>
-            <Show when={einzeln && modus() === 'ansehen'}>
+            <Show when={einzeln && modus() === 'ansehen' && wertWahl() ? wertQuelle(wertWahl()!) : undefined}>{(q) => (
+              <div class="druck-wert" onKeyDown={(ev) => { if (ev.key === 'Enter' && !(ev.target as Element).closest('textarea') && !ev.defaultPrevented) { ev.preventDefault(); (ev.target as HTMLElement).blur?.(); queueMicrotask(() => wertSchritt(ev.shiftKey ? -1 : 1)); }}}>
+                <div class="druck-wert-nav"><button type="button" class="knopf klein" disabled={werteReihe().indexOf(wertWahl()!) <= 0} onClick={() => wertSchritt(-1)}>◀ vorige</button>
+                  <span class="still-text">Feld {werteReihe().indexOf(wertWahl()!) + 1} von {werteReihe().length}</span>
+                  <button type="button" class="knopf klein haupt" disabled={werteReihe().indexOf(wertWahl()!) >= werteReihe().length - 1} onClick={() => wertSchritt(1)}>nächste ▶</button></div>
+                <p class="still-text klein-text">{verweisname(q().objekt, q().z.id) || modell(q().objekt).titel} · {q().objekt === 'buero' ? 'gilt für das ganze Büro' : q().objekt === 'projekt' ? 'gilt für das Projekt' : q().objekt === a.objekt ? `gilt nur für dieses ${m.titel}` : `steht bei ${modell(q().objekt).titel}`}</p>
+                <Detailkarte modell={modell(q().objekt)} zeile={q().z} nurFelder={[q().name]} ohneKopf ohneRahmen onZu={() => setWertWahl(null)} />
+                <p class="still-text klein-text">Enter: übernehmen und nächstes Feld · Umschalt+Enter: voriges · Esc: zurück. Gespeichert wird sofort, Rückgängig wie überall.</p>
+                <button type="button" class="knopf still klein" onClick={() => setWertWahl(null)}>Zurück zu den Einstellungen</button>
+              </div>)}
+            </Show>
+            <Show when={einzeln && modus() === 'ansehen' && !wertWahl()}>
               <FeldEingabe feld={{ name: 'bearbeitbar', titel: '✎ Bearbeitbares zeigen', art: 'ja_nein' }} wert={bearbeitbarZeigen()} onWert={(w) => bearbeitbarUmschalten(!!w)} />
               <p class="still-text klein-text">Werte und Positionen in der Vorschau anklicken – geändert wird dort, wo sie herkommen. Eingeschaltet zeigt die Vorschau auch Ausgeblendetes und Leeres (blass), sonst genau das PDF.</p>
             </Show>
@@ -425,7 +447,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
                 <For each={p.umfaenge}>{(u, i) => <button type="button" role="radio" aria-checked={umfangNr() === i()} classList={{ aktiv: umfangNr() === i() }} onClick={() => setUmfangNr(i())}>{u.titel} <span class="still-text">({u.ids.length})</span></button>}</For>
               </div>
             </Show>
-            <Show when={modus() === 'ansehen' && einstellen()}>
+            <Show when={modus() === 'ansehen' && einstellen() && !wertWahl()}>
             <p class="still-text klein-text">Die Einstellungen gelten für alle {a.titel === m.titel ? m.titelMehrzahl : `Ausdrucke „${a.titel}“`} des Büros; Rückgängig wie überall.</p>
             <h3>{schrauben().titel}</h3>
             <For each={schrauben().felder}>{(f) => <FeldEingabe knoepfeKlein feld={f} wert={wertVon(f)} onWert={(w) => wertSetzen(f, w)} />}</For>

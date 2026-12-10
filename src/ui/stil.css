@@ -3362,6 +3362,9 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .bv-vergabe { border-top: 1px solid var(--rand); padding-top: calc(8 * var(--px)); max-width: calc(560 * var(--px)); } .bv-vergabe h3 { margin: 0 0 calc(6 * var(--px)); font-size: calc(13 * var(--px)); text-transform: uppercase; letter-spacing: .05em; color: var(--text-still); }
 .bv-auftrag { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: calc(8 * var(--px)); }
 .bv-leer { padding: calc(16 * var(--px)); }
+/* Druckvorschau: der angeklickte Wert rechts (Mock „Drucklayout direkt bearbeiten“) */
+.druck-wert { display: flex; flex-direction: column; gap: calc(8 * var(--px)); } .druck-wert p { margin: 0; }
+.druck-wert-nav { display: flex; align-items: center; gap: calc(8 * var(--px)); } .druck-wert-nav .still-text { flex: 1; text-align: center; }
 /* Aufmaßkarte: Unterlagen der Firma zur Rechnung */
 .am-unterlagen { border-top: 1px solid var(--rand); margin-top: calc(10 * var(--px)); padding-top: calc(8 * var(--px)); } .am-unterlagen h4 { margin: 0 0 calc(6 * var(--px)); font-size: calc(12.5 * var(--px)); }
 /* Bauvertrag: Art der Auftraggeber:in über den Angaben */

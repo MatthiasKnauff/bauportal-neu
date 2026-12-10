@@ -16,27 +16,27 @@ const d = a.getByRole('dialog', { name: /Druckvorschau/ }); await d.waitFor({ ti
 ok(await d.getByRole('radio', { name: 'Ansehen' }).count() === 1 && await d.getByRole('radio', { name: 'Skizzieren' }).count() === 0, 'LV: kein Skizzieren in der Druckvorschau (entsteht aus den Daten, 09.12.2026)');
 const wert = (k) => d.locator(`[data-wert="${k}"]`).first();
 ok(await wert('name').count() === 1 && await wert('projekt.name').count() === 1, 'Werte aus LV und Projekt sind anklickbar');
-// LV-Wert: nur dieses Feld, im LV gespeichert
-await wert('name').click();
-let f = a.getByRole('dialog').filter({ hasNot: a.locator('.druck') }).last(); await f.waitFor();
-ok(await f.locator('input, textarea, select').count() <= 2, 'nur dieses Feld im Fenster');
-await f.locator('input').first().fill('Druckprobe neu'); await f.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(600);
+// LV-Wert (Mock „Drucklayout direkt bearbeiten“, entschieden): rechts nur dieses Feld mit ◀ vorige · Feld n von N · nächste ▶, im LV gespeichert
+await wert('name').click(); await a.waitForTimeout(300);
+const r0 = d.locator('.druck-wert'); await r0.waitFor();
+ok(/Feld \d+ von \d+/.test(await r0.innerText()) && /gilt nur für dieses/.test(await r0.innerText()), 'rechts: Feld n von N, gilt nur für dieses LV');
+ok(await r0.locator('.karte input, .karte textarea').count() <= 2, 'nur dieses Feld rechts');
+await r0.locator('.karte input').first().fill('Druckprobe neu'); await r0.locator('.karte input').first().press('Tab'); await a.waitForTimeout(600);
 ok(/Druckprobe neu/.test(await wert('name').innerText()), 'geändert – die Vorschau zeigt den neuen Wert');
+// nächste ▶ geht in der Reihenfolge des Ausdrucks weiter
+{ const vor = await r0.innerText(); await r0.getByRole('button', { name: 'nächste ▶' }).click(); await a.waitForTimeout(300); ok((await r0.innerText()) !== vor, 'nächste ▶: das nächste Feld'); }
 // leerer Wert (wie bisher anklickbar): Abgabe bis
-await d.locator('[data-wert="abgabe"]').first().click();
-f = a.getByRole('dialog').filter({ hasNot: a.locator('.druck') }).last(); await f.waitFor();
-ok(/abgabe/i.test(await f.innerText()), 'leerer Wert anklickbar – sein Feld öffnet sich');
-await f.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
+await d.locator('[data-wert="abgabe"]').first().click(); await a.waitForTimeout(300);
+ok(/abgabe/i.test(await r0.innerText()), 'leerer Wert anklickbar – sein Feld steht rechts');
 // Projekt-Wert: im Projekt
-await wert('projekt.name').click();
-f = a.getByRole('dialog').filter({ hasNot: a.locator('.druck') }).last(); await f.waitFor();
-ok(/Projekt|Bezeichnung|Name/.test(await f.innerText()), 'Projektwert öffnet das Feld des Projekts');
-// Esc: nur das oberste Fenster
-await a.keyboard.press('Escape'); await a.waitForTimeout(300);
-ok(await a.getByRole('dialog').count() === 1 && await d.isVisible(), 'Esc schließt nur das oberste Fenster');
+await wert('projekt.name').click(); await a.waitForTimeout(300);
+ok(/gilt für das Projekt/.test(await r0.innerText()), 'Projektwert: Feld des Projekts');
+// Esc: zurück zu den Einstellungen, die Druckvorschau bleibt
+await r0.locator('.karte input').first().focus(); await a.keyboard.press('Escape'); await a.waitForTimeout(300);
+ok(await d.locator('.druck-wert').count() === 0 && await d.isVisible(), 'Esc: zurück, die Druckvorschau bleibt');
 // Position: ihre Eigenschaften
 await d.locator(`[data-ziel="lv_position:${pos}"]`).first().click();
-f = a.getByRole('dialog', { name: /Eigenschaften/ }); await f.waitFor();
+const f = a.getByRole('dialog', { name: /Eigenschaften/ }); await f.waitFor();
 ok(await f.isVisible() && await f.locator('.blaetter-pfeil').count() === 2, 'Position öffnet dasselbe Fenster wie aus der Tabelle (schwebend, mit ↑ ↓)');
 ok(await f.evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + 20)?.closest('.schwebefenster') === el; }), '… und liegt über der Druckvorschau');
 await f.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
