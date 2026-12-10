@@ -4,7 +4,7 @@
 import type { Werte } from '../../kern/modell';
 
 type E = { id: string; werte: Werte };
-export interface Paket { an: string; ids: string[]; betreff: string; text: string; anhaenge?: Anhang[]; postfach: string /* '' = Büro */; quelle?: string /* „rundmail|<Kennung>“: gestaltete Mail */; benachrichtigung?: boolean /* bekommt unten „abschalten“ */ }
+export interface Paket { an: string; cc?: string; ids: string[]; betreff: string; text: string; anhaenge?: Anhang[]; postfach: string /* '' = Büro */; quelle?: string /* „rundmail|<Kennung>“: gestaltete Mail */; benachrichtigung?: boolean /* bekommt unten „abschalten“ */ }
 /** Anhang einer Nachricht – entsteht erst beim Versand aus dem dann aktuellen Stand, mit den Rechten der Person, die sie angelegt hat.
  *  Gespeichert je Zeile: „druck|<Ausdruck>|<Kennung oder ->[|<weggelassene Teile, mit ; getrennt>[|<Kartenauftrag, JSON kodiert>]]“ (PDF des Druckwerks), „x83|<LV>“ (LV als GAEB ohne Preise) oder
  *  „dokument|<Kennung>“ (ein abgelegtes Dokument – Plan, Datei aus dem Projektordner, vom Rechner – im Original). */
@@ -42,12 +42,12 @@ export function buendelLauf(jetzt: Date, e: Einstellung): string | null {
 export function pakete(nachrichten: E[], jetzt: Date, e: Einstellung): { pakete: Paket[]; lauf: string | null } {
   const { tag } = ortszeit(jetzt);
   const { uhr } = ortszeit(jetzt);
-  const faellig = nachrichten.filter((n) => n.werte.stand === 'wartet' && String(n.werte.an ?? '').includes('@') && (!n.werte.faellig || String(n.werte.faellig) <= tag));
+  const faellig = nachrichten.filter((n) => n.werte.stand === 'wartet' && String(n.werte.an ?? '').includes('@') && (!n.werte.faellig || String(n.werte.faellig) <= tag) && (!n.werte.senden_ab || String(n.werte.senden_ab) <= jetzt.toISOString()));
   // Erinnerung mit Uhrzeit (Frist um 10:00): geht genau dann hinaus, einzeln – nicht erst mit der nächsten Sammelmail
   const zeitgenau = (n: E) => n.werte.art === 'erinnerung' && /^\d{2}:\d{2}$/.test(String(n.werte.uhrzeit ?? ''));
   const jetztDran = (n: E) => String(n.werte.faellig ?? '') < tag || String(n.werte.uhrzeit) <= uhr;
   const aus: Paket[] = faellig.filter((n) => n.werte.art !== 'erinnerung' || (zeitgenau(n) && jetztDran(n)))
-    .map((n) => ({ an: String(n.werte.an), ids: [n.id], betreff: String(n.werte.betreff ?? ''), text: String(n.werte.text ?? ''), anhaenge: anhaengeVon(n.werte), postfach: String(n.werte.postfach ?? ''), quelle: String(n.werte.quelle ?? ''), benachrichtigung: istBenachrichtigung(n.werte) }));
+    .map((n) => ({ an: String(n.werte.an), ...(n.werte.cc ? { cc: String(n.werte.cc) } : {}), ids: [n.id], betreff: String(n.werte.betreff ?? ''), text: String(n.werte.text ?? ''), anhaenge: anhaengeVon(n.werte), postfach: String(n.werte.postfach ?? ''), quelle: String(n.werte.quelle ?? ''), benachrichtigung: istBenachrichtigung(n.werte) }));
   const erinnerungen = faellig.filter((n) => n.werte.art === 'erinnerung' && !zeitgenau(n));
   const lauf = erinnerungen.length ? buendelLauf(jetzt, e) : null;
   if (lauf) {

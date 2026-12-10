@@ -28,7 +28,7 @@ const GRAPH = 'https://graph.microsoft.com';
 // Mail.Read für den Posteingang (nur lesen, nur das eigene Postfach) – wer vorher angemeldet war, meldet sich dafür einmal neu an
 const SCOPE = 'offline_access https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/User.Read';
 
-export interface Mail { to: string; subject: string; text: string; html?: string; headers?: Record<string, string>; attachments?: { filename: string; content: Buffer | string; contentType: string; cid?: string }[] }   // html und cid: gestaltete Mail (Neuigkeiten-Mail)
+export interface Mail { to: string; cc?: string; subject: string; text: string; html?: string; headers?: Record<string, string>; attachments?: { filename: string; content: Buffer | string; contentType: string; cid?: string }[] }   // html und cid: gestaltete Mail (Neuigkeiten-Mail)
 export interface Sender { von: string | { name: string; address: string }; senden: (m: Mail) => Promise<void>; pruefen: () => Promise<void> }
 
 /** Werte des Postfachs und der Büro-Einstellungen (Absendername, App für Microsoft 365). */
@@ -77,7 +77,7 @@ async function graphZugang(db: Db, pf: PostfachId, w: Werte, buero: Werte, holen
 }
 const istGraph = (w: Werte) => w.art === 'm365' || w.art === 'm365app';
 /** Fertige Mail als MIME (für Graph und für „Gesendet“ per IMAP). */
-const mime = (von: Sender['von'], m: Mail) => new MailComposer({ from: von, to: m.to, subject: m.subject, text: m.text, html: m.html, attachments: m.attachments, headers: m.headers }).compile().build();
+const mime = (von: Sender['von'], m: Mail) => new MailComposer({ from: von, to: m.to, cc: m.cc, subject: m.subject, text: m.text, html: m.html, attachments: m.attachments, headers: m.headers }).compile().build();
 
 /** Wie dieses Postfach verschickt. */
 export async function sender(db: Db, register: Modulregister, pf: PostfachId, holen: typeof fetch = fetch): Promise<Sender> {
@@ -134,7 +134,7 @@ export async function mailsLesen(db: Db, register: Modulregister, pf: PostfachId
       const an = (l?: { emailAddress?: { address?: string } }[]) => (l ?? []).map((y) => String(y.emailAddress?.address ?? '').toLowerCase()).filter(Boolean).slice(0, 40);
       aus.push({ id: `m:${x.id.slice(-40)}`, postfach: adresse, von: String(x.from?.emailAddress?.address ?? '').toLowerCase(), vonName: String(x.from?.emailAddress?.name ?? ''),
         an: an(x.toRecipients), cc: an(x.ccRecipients), betreff: String(x.subject ?? ''), zeit: String(x.receivedDateTime ?? ''), vorschau: String(x.bodyPreview ?? '').slice(0, 400),
-        suchtext: String(x.body?.content ?? x.bodyPreview ?? '').replace(/\s+/g, ' ').slice(0, 5000), anhaenge, link: String(x.webLink ?? '') });
+        suchtext: String(x.body?.content ?? x.bodyPreview ?? '').replace(/\s+/g, ' ').slice(0, 5000), anhaenge, link: String(x.webLink ?? ''), quelle: x.id });
     }
     return aus;
   }
@@ -258,4 +258,53 @@ export function postfachRouten(app_: FastifyInstance, e: { db: Db; register: Mod
       return seite(`Angemeldet bei Microsoft 365 als ${konto}. Dieses Fenster kann geschlossen werden.`);
     } catch (err) { return seite((err as Error).message); }
   });
+}
+
+// ---------- Mailclient (Mock 10.12.2026, MC-4 A / MC-5 A): Text und Anhänge beim Öffnen aus Microsoft 365 – gespeichert bleibt nur die Vorschau
+/** Die Adresse eines Postfachs (zum Wiederfinden der Mails, die unter dieser Adresse eingegangen sind). */
+export async function adresseVon(db: Db, register: Modulregister, pf: PostfachId): Promise<string> {
+  return String((await laden(db, register, pf)).w.absender ?? '').trim().toLowerCase();
+}
+export interface MailInhalt { text: string; anhaenge: { id: string; name: string; groesse: number }[]; an: string[]; cc: string[] }
+async function graphVon(db: Db, register: Modulregister, pf: PostfachId, holen: typeof fetch) {
+  const { w, buero } = await laden(db, register, pf);
+  if (!istGraph(w)) throw new Ablehnung('Text und Anhänge holt der Mailclient nur aus Microsoft 365 – bei diesem Postfach steht die Vorschau');
+  return graphZugang(db, pf, w, buero, holen);
+}
+/** Eine Mail ganz (als Text) mit den Namen ihrer Anhänge; gelesen = in Outlook als gelesen markieren (nur beim eigenen Postfach). */
+export async function mailInhalt(db: Db, register: Modulregister, pf: PostfachId, id: string, gelesen: boolean, holen: typeof fetch = fetch): Promise<MailInhalt> {
+  const g = await graphVon(db, register, pf, holen), t = await g.token();
+  const h = { authorization: `Bearer ${t}`, prefer: 'outlook.body-content-type="text"' };
+  const r = await holen(`${g.basis}/messages/${encodeURIComponent(id)}?$select=body,toRecipients,ccRecipients,hasAttachments`, { headers: h });
+  if (r.status === 404) throw new Ablehnung('Die Mail gibt es im Postfach nicht mehr (gelöscht oder verschoben)');
+  if (!r.ok) throw new Ablehnung(`Microsoft 365 meldet Fehler ${r.status} beim Öffnen der Mail`);
+  type A = { emailAddress?: { address?: string } };
+  const x = (await r.json()) as { body?: { content?: string }; toRecipients?: A[]; ccRecipients?: A[]; hasAttachments?: boolean };
+  let anhaenge: MailInhalt['anhaenge'] = [];
+  if (x.hasAttachments) {
+    const z = await holen(`${g.basis}/messages/${encodeURIComponent(id)}/attachments?$select=id,name,size,isInline`, { headers: h });
+    if (z.ok) anhaenge = (((await z.json()) as { value?: { id: string; name?: string; size?: number; isInline?: boolean }[] }).value ?? []).filter((a) => !a.isInline).map((a) => ({ id: a.id, name: String(a.name ?? 'Anhang'), groesse: Number(a.size ?? 0) }));
+  }
+  if (gelesen) await holen(`${g.basis}/messages/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: JSON.stringify({ isRead: true }) });
+  const adr = (l?: A[]) => (l ?? []).map((y) => String(y.emailAddress?.address ?? '')).filter(Boolean);
+  return { text: String(x.body?.content ?? ''), anhaenge, an: adr(x.toRecipients), cc: adr(x.ccRecipients) };
+}
+/** Ein Anhang im Original. */
+export async function mailAnhang(db: Db, register: Modulregister, pf: PostfachId, id: string, anhang: string, holen: typeof fetch = fetch): Promise<{ name: string; typ: string; daten: Buffer }> {
+  const g = await graphVon(db, register, pf, holen);
+  const r = await holen(`${g.basis}/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(anhang)}`, { headers: { authorization: `Bearer ${await g.token()}` } });
+  if (!r.ok) throw new Ablehnung(`Microsoft 365 meldet Fehler ${r.status} beim Anhang`);
+  const a = (await r.json()) as { name?: string; contentType?: string; contentBytes?: string };
+  if (!a.contentBytes) throw new Ablehnung('Dieser Anhang ist keine Datei (z. B. eine angehängte Mail)');
+  return { name: String(a.name ?? 'Anhang'), typ: String(a.contentType ?? 'application/octet-stream'), daten: Buffer.from(a.contentBytes, 'base64') };
+}
+/** „Gesendet“ (MC-5 A): die letzten Mails aus „Gesendete Elemente“ – nur gelesen, nicht gespeichert. */
+export async function gesendeteLesen(db: Db, register: Modulregister, pf: PostfachId, holen: typeof fetch = fetch): Promise<{ id: string; an: string; betreff: string; zeit: string; vorschau: string }[]> {
+  const g = await graphVon(db, register, pf, holen);
+  const q = new URLSearchParams({ $orderby: 'sentDateTime desc', $top: '50', $select: 'id,subject,toRecipients,sentDateTime,bodyPreview' });
+  const r = await holen(`${g.basis}/mailFolders/sentitems/messages?${q}`, { headers: { authorization: `Bearer ${await g.token()}` } });
+  if (!r.ok) throw new Ablehnung(`Microsoft 365 meldet Fehler ${r.status} beim Lesen von „Gesendet“`);
+  type G = { id: string; subject?: string; toRecipients?: { emailAddress?: { address?: string; name?: string } }[]; sentDateTime?: string; bodyPreview?: string };
+  return (((await r.json()) as { value?: G[] }).value ?? []).map((x) => ({ id: x.id, an: (x.toRecipients ?? []).map((y) => y.emailAddress?.name || y.emailAddress?.address || '').filter(Boolean).join(', '),
+    betreff: String(x.subject ?? ''), zeit: String(x.sentDateTime ?? ''), vorschau: String(x.bodyPreview ?? '').slice(0, 300) }));
 }

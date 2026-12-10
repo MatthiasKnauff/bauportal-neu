@@ -197,6 +197,10 @@ export function FeldEingabe(p: {
         <Match when={p.feld.art === 'datum'}>
           <Datumsfeld id={id} wert={text()} titel={p.feld.titel} gesperrt={p.gesperrt} sofort={p.sofort} vorschlaege={p.feld.datumVorschlaege} zusammenhang={p.zusammenhang} onWert={(w) => p.onWert(w)} />
         </Match>
+        <Match when={p.feld.art === 'zeitpunkt'}>
+          {/* vom Programm gesetzt (Eingang einer Mail): nur zum Lesen, in Ortszeit */}
+          <input id={id} type="text" readOnly value={feldtext(p.feld, p.wert ?? null, () => '')} />
+        </Match>
         <Match when={p.feld.art === 'langtext'}>
           <textarea id={id} rows={5} value={text()} readOnly={p.gesperrt} {...ereignis()} onContextMenu={p.kontext && !p.gesperrt ? (e) => p.kontext!(e, e.currentTarget) : undefined} />
         </Match>

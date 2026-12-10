@@ -8,6 +8,8 @@ import { ohneUmlaute } from '../../kern/werttext';
 export interface RohMail {
   id: string; postfach: string; von: string; vonName: string; an: string[]; cc: string[];
   betreff: string; zeit: string; vorschau: string; suchtext: string; anhaenge: string[]; link: string;
+  /** die volle Kennung beim Anbieter (Microsoft 365) – damit lädt der Mailclient Text und Anhänge beim Öffnen; leer bei IMAP */
+  quelle?: string;
 }
 export interface Projektmerkmale { id: string; name: string; nummer: string; worte: string[]; mails: Record<string, string>; domains: Record<string, string>; firmen: Record<string, string> }
 
@@ -138,12 +140,13 @@ export function vorschlag(m: { betreff: string; vorschau: string; von: string; v
 
 // ---------- Wann abgerufen wird (je Person, wie bisher): einmal am Tag zur Uhrzeit, zweimal (Uhrzeit und 5 h später), stündlich 7–19 Uhr, nur von Hand
 export const RHYTHMEN = [{ wert: 'tag', titel: 'einmal am Tag' }, { wert: 'zweimal', titel: 'zweimal am Tag (5 Stunden später noch einmal)' },
-  { wert: 'stuendlich', titel: 'stündlich (7–19 Uhr)' }, { wert: 'hand', titel: 'nur von Hand' }];
+  { wert: 'stuendlich', titel: 'stündlich (7–19 Uhr)' }, { wert: 'viertel', titel: 'alle 15 Minuten (Mailclient, 10.12.2026)' }, { wert: 'fuenf', titel: 'alle 5 Minuten' }, { wert: 'hand', titel: 'nur von Hand' }];
 /** Der letzte planmäßige Abruf vor „jetzt“ (Ortszeit, „JJJJ-MM-TTThh:mm“) – oder '' (nur von Hand). */
 export function letzterTermin(rhythmus: string, uhrzeit: string, jetzt: string): string {
   if (rhythmus === 'hand') return '';
   const [h, m] = /^([01]\d|2[0-3]):([0-5]\d)$/.test(uhrzeit) ? uhrzeit.split(':').map(Number) as [number, number] : [8, 0];
-  const zeiten: [number, number][] = rhythmus === 'stuendlich' ? Array.from({ length: 13 }, (_, i) => [7 + i, 0]) : rhythmus === 'zweimal' ? [[h, m], [(h + 5) % 24, m]] : [[h, m]];
+  const alle = (n: number): [number, number][] => Array.from({ length: (24 * 60) / n }, (_, i) => [Math.floor((i * n) / 60), (i * n) % 60]);
+  const zeiten: [number, number][] = rhythmus === 'viertel' ? alle(15) : rhythmus === 'fuenf' ? alle(5) : rhythmus === 'stuendlich' ? Array.from({ length: 13 }, (_, i) => [7 + i, 0]) : rhythmus === 'zweimal' ? [[h, m], [(h + 5) % 24, m]] : [[h, m]];
   const tage = [jetzt.slice(0, 10), plusTage(jetzt.slice(0, 10), -1)];
   const z = (n: number) => String(n).padStart(2, '0');
   return tage.flatMap((t) => zeiten.map(([hh, mm]) => `${t}T${z(hh)}:${z(mm)}`)).filter((x) => x <= jetzt.slice(0, 16)).sort().pop() ?? '';

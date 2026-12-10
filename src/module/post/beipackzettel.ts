@@ -190,7 +190,7 @@ export const eingang: ObjektModell = {
     { name: 'betreff', titel: 'Betreff', art: 'text', inListe: true, breite: 320, gruppe: 'Mail' },
     { name: 'von_name', titel: 'Von', art: 'text', inListe: true, breite: 180, gruppe: 'Mail' },
     { name: 'von', titel: 'Adresse', art: 'email', spalte: true, breite: 200, gruppe: 'Mail' },
-    { name: 'zeit', titel: 'Eingang', art: 'text', inListe: true, breite: 130, kartenBreite: 3, gruppe: 'Mail' },   // ISO – sortiert richtig
+    { name: 'zeit', titel: 'Eingang', art: 'zeitpunkt', inListe: true, breite: 130, kartenBreite: 3, gruppe: 'Mail' },   // ISO – sortiert richtig, gezeigt in Ortszeit
     { name: 'art', titel: 'Art', art: 'auswahl', inListe: true, breite: 120, kartenBreite: 3, gruppe: 'Mail', optionen: MAILARTEN.map((a) => ({ wert: a, titel: a })) },
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', inListe: true, breite: 200, gruppe: 'Mail' },
     { name: 'grund', titel: 'Zugeordnet, weil', art: 'text', spalte: true, breite: 220, gruppe: 'Mail' },
@@ -203,6 +203,8 @@ export const eingang: ObjektModell = {
     { name: 'link', titel: 'Im Mailprogramm öffnen', art: 'text', verborgen: true },
     { name: 'postfach', titel: 'Postfach', art: 'text', spalte: true, breite: 180, gruppe: 'Herkunft' },
     { name: 'mail_id', titel: 'Kennung der Mail', art: 'text', verborgen: true },
+    { name: 'quelle_id', titel: 'Kennung bei Microsoft 365', art: 'text', verborgen: true },
+    { name: 'gelesen', titel: 'Gelesen', art: 'ja_nein', verborgen: true },   // je Person (Wunsch 10.12.2026) – jede:r hat die Mails des gemeinsamen Postfachs als eigene Einträge   // Mailclient (10.12.2026): Text und Anhänge beim Öffnen
   ],
 };
 
@@ -233,6 +235,8 @@ export const post: Beipackzettel = {
   ansichten: [
     { id: 'offen', titel: 'Alles offen', abschnitt: 'Post & Vorgänge', zeichen: 'aufgabe', objekt: 'aufgabe',
       hilfe: 'Zwei Spalten: links die Vorschläge – was das Bauportal von sich aus findet –, rechts deine To-dos. Einen Vorschlag mit Drag & Drop (oder →) nach rechts ziehen macht ihn zur To-do; erledigst du sie, ist auch der Vorschlag erledigt (z. B. der Mangel). Vorschläge, die dich nicht betreffen: rechte Maustaste → später, ausblenden oder diese Art nicht mehr zeigen.\n\nZusammen alles, was zu erledigen ist: eigene Aufgaben, Mängel, Weisungen und „Zu erledigen“ aus dem Bautagebuch, Termine (Firma laut Bauzeitenplan erwartet, aber nicht da), Verzug, Fristen der Vorgänge und Rügen und fällige Erinnerungen – nach Zeit gegliedert. Oben wählen, was gezeigt wird; „Warte auf“ sind Aufgaben, die du anderen gegeben hast.\n\nDer Haken erledigt. Ein Klick zeigt rechts, worum es geht. Die Startseite zeigt die nächsten Punkte aus derselben Liste.' },
+    // Mailclient (MC-1 A, 10.12.2026): Posteingang und Gesendet der eigenen Postfächer, lesen, antworten, To-do daraus
+    { id: 'mails', titel: 'Mails', abschnitt: 'Post & Vorgänge', zeichen: 'post', objekt: 'eingang' },
     { id: 'vorgaenge', titel: 'Vorgänge', abschnitt: 'Post & Vorgänge', zeichen: 'vorgang', objekt: 'postvorgang', brauchtProjekt: true, baum: ['art'],
       hilfe: 'Was auf der Baustelle mit wem besprochen, angeordnet oder festgestellt wurde – Telefonnotiz, Gesprächs- und Aktennotiz, Anordnung, Behinderung (§ 6 VOB/B), Bedenken (§ 4 Abs. 3 VOB/B), Begehung.\n\nFotos und Scans hängen über „Dokumente“ an der Karte. Drucken macht das Schreiben an die Firma (mit dem passenden Satz der VOB/B); „Per Mail senden …“ schickt es über den Postausgang.' },
     { id: 'abnahmen', titel: 'Abnahmen', abschnitt: 'Post & Vorgänge', zeichen: 'pruefung', objekt: 'abnahme', brauchtProjekt: true,

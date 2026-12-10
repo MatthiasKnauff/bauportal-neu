@@ -34,7 +34,8 @@ const datumDe = (iso: unknown) => { const t = String(iso ?? ''); return /^\d{4}-
 export const postfachLesen = () => void ruf<{ neu: number; aufgaben: number; fehler: string[] }>('/api/eingang/abrufen', {})
   .then((r) => hinweis(r.fehler.length && !r.neu ? r.fehler[0]! : `${r.neu ? `${r.neu} neue ${r.neu === 1 ? 'Mail' : 'Mails'} zu deinen Projekten` : 'Keine neuen Mails zu deinen Projekten'}${r.aufgaben ? ` · ${r.aufgaben} ${r.aufgaben === 1 ? 'Aufgabe' : 'Aufgaben'} mit Prüfpflicht` : ''}`),
     fehlerMelden);
-export const mailOeffnen = (m: Zeile) => { const l = String(m.werte.link ?? ''); if (/^https:\/\//.test(l)) window.open(l, '_blank', 'noopener'); else karteOeffnen({ objekt: 'eingang', id: m.id, titel: `Mail · ${String(m.werte.betreff ?? '')}`.slice(0, 120) }); };
+// im Mailclient des Bauportals öffnen (10.12.2026) – vorher Outlook im Browser
+export const mailOeffnen = (m: Zeile) => springeZu('eingang', m.id, { modul: 'post', ansicht: 'mails' });
 
 export function satzDerArt(w: Werte): string {
   const roh = VORGANGSARTEN.find((a) => a.wert === w.art)?.satz ?? '';

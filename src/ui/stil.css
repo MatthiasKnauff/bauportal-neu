@@ -3457,3 +3457,19 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .zh-urlaub { display: flex; align-items: center; gap: calc(13 * var(--px)); } .zh-urlaub svg { width: calc(76 * var(--px)); height: calc(76 * var(--px)); flex: none; transform: rotate(-90deg); } .zh-urlaub b { font-size: calc(21 * var(--px)); } .zh-urlaub small { display: block; color: var(--text-still); font-size: calc(12 * var(--px)); }
 .zh-an { display: flex; align-items: center; gap: calc(8 * var(--px)); padding: calc(7 * var(--px)) 0; border-top: 1px solid var(--rand); font-size: calc(13 * var(--px)); } .zh-an small { color: var(--text-still); } .zh-an .zh-st { margin-left: auto; }
 .zh-neu { display: block; width: 100%; margin-top: calc(9 * var(--px)); font: inherit; font-weight: 600; color: var(--akzent); background: none; border: 1.5px solid var(--akzent); border-radius: calc(calc(12 * var(--px)) * var(--rund)); padding: calc(9 * var(--px)); cursor: pointer; }
+/* Mailclient in Post & Vorgänge (Mock 10.12.2026): links Postfächer, Mitte Mails, rechts Lesen und Schreiben */
+.ml-links { display: flex; flex-direction: column; gap: 2px; padding: calc(8 * var(--px)); }
+.ml-ordner { display: flex; gap: calc(6 * var(--px)); align-items: center; text-align: left; border: 0; background: none; font: inherit; padding: calc(6 * var(--px)) calc(9 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund)); cursor: pointer; color: var(--text); }
+.ml-ordner span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ml-ordner.an { background: var(--akzent-hell); color: var(--akzent); }
+.ml-ueber { margin-top: calc(12 * var(--px)); color: var(--text-still); font-weight: 600; letter-spacing: .04em; font-size: calc(11 * var(--px)); text-transform: uppercase; }
+.ml-wartet { display: flex; flex-direction: column; gap: calc(4 * var(--px)); font-size: calc(12.5 * var(--px)); color: var(--text-still); padding: calc(4 * var(--px)) calc(9 * var(--px)); }
+.ml-liste { display: flex; flex-direction: column; overflow: auto; background: var(--flaeche); }
+.ml-zeile { display: flex; flex-direction: column; gap: 2px; text-align: left; border: 0; border-bottom: 1px solid var(--rand); border-left: 3px solid transparent; background: none; font: inherit; color: var(--text-still); padding: calc(9 * var(--px)) calc(13 * var(--px)); cursor: pointer; }
+.ml-zeile.neu { color: var(--text); } .ml-zeile.neu .ml-betreff { font-weight: 600; } .ml-zeile.an { background: var(--akzent-hell); border-left-color: var(--akzent); }
+.ml-kopf { display: flex; gap: calc(8 * var(--px)); } .ml-kopf b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ml-kopf small { color: var(--text-still); white-space: nowrap; }
+.ml-betreff { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ml-projekt { color: var(--text-still); } .ml-projekt.ohne { color: var(--gefahr); }
+.ml-leer { padding: calc(16 * var(--px)); }
+.ml-rechts { display: flex; flex-direction: column; gap: calc(10 * var(--px)); }
+.ml-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; border-top: 1px solid var(--rand); padding-top: calc(10 * var(--px)); max-height: 60vh; overflow: auto; }
+.ml-anhaenge { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin-top: calc(8 * var(--px)); }
+.ml-schreiben { display: flex; flex-direction: column; gap: calc(8 * var(--px)); } .ml-schreiben label { display: grid; grid-template-columns: calc(60 * var(--px)) 1fr; align-items: center; gap: calc(8 * var(--px)); color: var(--text-still); }

@@ -361,6 +361,7 @@ export function feldtext(f: Feld, w: Wert | undefined, verweis: (ziel: string, i
   if (f.art === 'mehrfach') return f.optionen!.filter((o) => String(w).split(',').includes(o.wert)).map((o) => o.titel).join(', ');
   if (f.art === 'ja_nein') return w ? 'Ja' : '';
   if (f.art === 'datum') { const t = String(w); return t ? `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}` : ''; }
+  if (f.art === 'zeitpunkt') { const d = new Date(String(w)); return String(w) && !Number.isNaN(d.getTime()) ? d.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ' ·') : ''; }
   if (f.art === 'verweis') return verweis(f.ziel!, String(w));
   if (typeof w === 'number') return w.toLocaleString('de', { maximumFractionDigits: 3, useGrouping: f.name !== 'nummer' });
   return String(w);

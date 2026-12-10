@@ -1,0 +1,82 @@
+// Mailclient in Post & Vorgänge (Mock „Mailclient im Bauportal“, Entscheidungen MC-1 … MC-6 vom 10.12.2026):
+// Text und Anhänge holt der Server beim Öffnen aus Microsoft 365 (gespeichert bleibt nur die Vorschau); „Gesendet“ wird nur gelesen;
+// Selbstgeschriebenes geht über den Postausgang und bleibt bis „Geht hinaus ab“ zurückholbar (Verzögerung in der Verwaltung, ab Werk 2 Min.).
+// Gelesen/ungelesen gilt je Person (Wunsch 10.12.2026): in Outlook wird nur beim eigenen Postfach „gelesen“ gesetzt, nie beim gemeinsamen.
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { randomUUID } from 'node:crypto';
+import type { Modulregister } from '../kern/modul';
+import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
+import type { Benutzer } from './anmeldung';
+import { alsBenutzer, type Db } from './db';
+import { postfaecherVon } from './eingang';
+import { BUERO, adresseVon, gesendeteLesen, mailAnhang, mailInhalt, perApp, type PostfachId } from './postfach';
+import { Ablehnung, befehlAusfuehren } from './protokoll';
+
+const VERZOEGERUNG_MIN = 2;
+
+export function mailclientRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
+  const { db, register } = e;
+  /** Die Postfächer der Person mit Adresse; eigen = nur sie liest es (dort darf „gelesen“ auch in Outlook gesetzt werden). */
+  const postfaecher = async (wer: Benutzer) => {
+    const email = String((await db.query('select email from o_benutzer where id = $1', [wer.id])).rows[0]?.email ?? '').trim().toLowerCase();
+    const eigene = new Set((await db.query('select id from o_postfach where inhaber = $1 and not geloescht', [wer.id])).rows.map((r) => String(r.id)));
+    const aus: { id: PostfachId; adresse: string; eigen: boolean; senden: boolean }[] = [];
+    for (const id of await postfaecherVon(db, wer.id)) {
+      const adresse = await adresseVon(db, register, id).catch(() => '');
+      // senden über den Postausgang: das Büro (leer) oder ein eigenes Postfach – ein gemeinsames liest das Bauportal nur
+      aus.push({ id, adresse, eigen: eigene.has(id) || (id === perApp(email) && !!email), senden: id === BUERO || eigene.has(id) });
+    }
+    return aus.sort((a, b) => Number(b.id === BUERO) - Number(a.id === BUERO));   // MC-2 A: das allgemeine Postfach vorn
+  };
+  const meins = async (wer: Benutzer, id: unknown) => {
+    const p = (await postfaecher(wer)).find((x) => x.id === String(id ?? ''));
+    if (!p) throw new Ablehnung('Dieses Postfach liest du nicht');
+    return p;
+  };
+  /** Eine eigene Mail aus dem Posteingang des Bauportals mit ihrem Postfach. */
+  const eingang = async (wer: Benutzer, id: unknown) => {
+    const m = await alsBenutzer(db, wer, async (c) => (await c.query('select id, postfach, quelle_id, vorschau, gelesen from o_eingang where id::text = $1 and benutzer = $2 and not geloescht', [String(id ?? ''), wer.id])).rows[0]);
+    if (!m) throw new Ablehnung('Diese Mail gibt es nicht (mehr)');
+    const p = (await postfaecher(wer)).find((x) => x.adresse === String(m.postfach ?? '').toLowerCase());
+    return { m, p };
+  };
+
+  app.get('/api/mail/postfaecher', { preHandler: e.nurAngemeldet }, async (req) => ({ postfaecher: await postfaecher(req.benutzer!) }));
+
+  app.get('/api/mail/inhalt', { preHandler: e.nurAngemeldet }, async (req) => {
+    const wer = req.benutzer!, { m, p } = await eingang(wer, (req.query as { id?: string }).id);
+    if (!m.gelesen) {
+      await befehlAusfuehren(db, register, wer, { id: randomUUID(), herkunft: 'mailclient', objekt: 'eingang', art: 'aendern', objektId: m.id, werte: { gelesen: true } });
+      e.nachBefehlen();
+    }
+    if (!m.quelle_id || !p) return { text: String(m.vorschau ?? ''), nurVorschau: true, anhaenge: [], an: [], cc: [] };
+    return { ...(await mailInhalt(db, register, p.id, String(m.quelle_id), p.eigen)), nurVorschau: false };
+  });
+  app.get('/api/mail/anhang', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    const q = req.query as { id?: string; a?: string; pf?: string; mid?: string };
+    const ziel = q.pf ? { pf: (await meins(req.benutzer!, q.pf)).id, mid: String(q.mid ?? '') } : await (async () => { const { m, p } = await eingang(req.benutzer!, q.id);
+      if (!p || !m.quelle_id) throw new Ablehnung('Zu dieser Mail gibt es nur die Vorschau'); return { pf: p.id, mid: String(m.quelle_id) }; })();
+    const a = await mailAnhang(db, register, ziel.pf, ziel.mid, String(q.a ?? ''));
+    return reply.header('content-type', a.typ).header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(a.name)}`).send(a.daten);
+  });
+  app.get('/api/mail/gesendet', { preHandler: e.nurAngemeldet }, async (req) => ({ mails: await gesendeteLesen(db, register, (await meins(req.benutzer!, (req.query as { pf?: string }).pf)).id) }));
+  app.get('/api/mail/gesendet/inhalt', { preHandler: e.nurAngemeldet }, async (req) => {
+    const q = req.query as { pf?: string; mid?: string };
+    return { ...(await mailInhalt(db, register, (await meins(req.benutzer!, q.pf)).id, String(q.mid ?? ''), false)), nurVorschau: false };
+  });
+
+  /** Senden (MC-3 C): eine Nachricht im Postausgang, die erst nach der eingestellten Verzögerung hinausgeht – bis dahin zurückholbar. */
+  app.post('/api/mail/senden', { preHandler: e.nurAngemeldet }, async (req) => {
+    const wer = req.benutzer!, b = (req.body ?? {}) as { an?: unknown; cc?: unknown; betreff?: unknown; text?: unknown; von?: unknown; projekt?: unknown; bezug?: unknown };
+    const von = String(b.von ?? BUERO), p = await meins(wer, von);
+    if (!p.senden) throw new Ablehnung('Über dieses Postfach schickt das Bauportal nicht – bitte das Büro oder dein eigenes Postfach wählen');
+    const min = Number((await db.query('select verzoegerung from o_mailserver where id = $1', [MAILSERVER_ID])).rows[0]?.verzoegerung);
+    const ab = new Date(Date.now() + (Number.isFinite(min) && min >= 0 ? min : VERZOEGERUNG_MIN) * 60000).toISOString().slice(0, 19) + 'Z';
+    const id = randomUUID();
+    await befehlAusfuehren(db, register, wer, { id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: id, werte: {
+      an: String(b.an ?? '').trim(), cc: String(b.cc ?? '').trim(), betreff: String(b.betreff ?? '').trim(), text: String(b.text ?? ''), art: 'mitteilung', stand: 'wartet', senden_ab: ab,
+      postfach: von === BUERO ? null : von, projekt: b.projekt ? String(b.projekt) : null, quelle: b.bezug ? `eingang|${String(b.bezug)}` : 'mailclient' } });
+    e.nachBefehlen();
+    return { id, ab };
+  });
+}

@@ -1,7 +1,7 @@
 // Widgets der Startseite zum oben gewählten Projekt (wie bisher): „Bauzeitenplan“ – die nächsten drei Wochen als Balken, rot im
 // Verzug, grün fertig – „Bautagebuch“ – der letzte Tagesbericht –, „Kostenstand“ und „Honorarstand“. Ein Klick öffnet die App. Gelesen wird im Gerät.
 import { projektTitel } from '../kern/werttext';
-import { For, Show, createMemo, createResource, type JSX } from 'solid-js';
+import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import { isoAus, tagAus } from '../module/bauzeitenplan/kalender';
 import { sicht, lebende } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
@@ -12,6 +12,9 @@ import { aktuelleVersion, planDerVersion } from './plandaten';
 import { datumKurz as kurz, datumText, heuteIso } from '../kern/datum';
 import { mailOeffnen, postfachLesen } from './post';
 import { karteOeffnen } from './unterbau/kartendialog';
+import { todoAusMail } from './mails';
+import { PosteingangEinstellung } from './verwaltungsseiten';
+import { Dialog } from './baukasten/dialog';
 
 const projektName = (id: string) => { const w = sicht.projekt?.[id]?.werte; return projektTitel(w, ' · '); };
 const WOCHEN = 3;
@@ -127,7 +130,10 @@ export function HonorarWidget(p: { projekt: string; onApp: (modul: string, ansic
  *  hält beide je Person), mit Absender, Betreff und Projekt. Klick öffnet die Mail; „Zuordnen“ öffnet ihre Karte (Projekt, Vorgang). */
 export function MailWidget(p: { onApp: (modul: string, ansicht?: string) => void }): JSX.Element {
   const mails = createMemo(() => lebende('eingang').filter((m) => m.werte.erledigt !== true).sort((a, b) => String(b.werte.zeit ?? '').localeCompare(String(a.werte.zeit ?? ''))));
-  const zeit = (t: unknown) => { const s = String(t ?? ''); return s.slice(0, 10) === heuteIso() ? s.slice(11, 16) : kurz(s.slice(0, 10)); };
+  // Eingang ist UTC (ISO): in Ortszeit zeigen (vorher stand 16:13 statt 17:13)
+  const zeit = (t: unknown) => { const d = new Date(String(t ?? '')); if (Number.isNaN(d.getTime())) return '';
+    const tag = d.toLocaleDateString('sv', { timeZone: 'Europe/Berlin' }); return tag === heuteIso() ? d.toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }) : kurz(tag); };
+  const [einst, setEinst] = createSignal(false);
   return (
     <div class="sw-inhalt mw-liste">
       <Show when={mails().length} fallback={<span class="still-text">Keine offenen Mails zu deinen Projekten. Gelesen wird nach Mein Konto → Postfach lesen; es kommen Mails zu Projekten, in denen du Mitglied bist, und solche, die dich persönlich ansprechen.</span>}>
@@ -139,12 +145,18 @@ export function MailWidget(p: { onApp: (modul: string, ansicht?: string) => void
               <Show when={m.werte.projekt}><span class="pille mw-projekt">{projektName(String(m.werte.projekt))}</span></Show>
             </button>
             <Show when={darf('eingang', 'schreiben')}><button type="button" class="knopf mini still" title="Einem Projekt oder Vorgang zuordnen" onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => karteOeffnen({ objekt: 'eingang', id: m.id, titel: `Mail · ${String(m.werte.betreff ?? '')}`.slice(0, 120) })}>Zuordnen</button></Show>
+              onClick={() => karteOeffnen({ objekt: 'eingang', id: m.id, titel: `Mail · ${String(m.werte.betreff ?? '')}`.slice(0, 120) })}>Zuordnen</button>
+              {/* Wunsch 10.12.2026: aus der Mail ein To-do – auch gleich hier */}
+              <button type="button" class="knopf mini still" title="Ein To-do aus dieser Mail" disabled={!!m.werte.aufgabe} onPointerDown={(e) => e.stopPropagation()} onClick={() => todoAusMail(m)}>To-do</button></Show>
           </div>
         )}</For>
         <Show when={mails().length > 8}><button type="button" class="knopf klein still" onPointerDown={(e) => e.stopPropagation()} onClick={() => p.onApp('post', 'offen')}>alle {mails().length} in „Alles offen“</button></Show>
       </Show>
-      <Show when={darf('eingang', 'schreiben')}><button type="button" class="knopf klein still mw-lesen" title="Postfach jetzt lesen (sonst nach dem Rhythmus unter Mein Konto)" onPointerDown={(e) => e.stopPropagation()} onClick={postfachLesen}>Postfach lesen</button></Show>
+      <Show when={darf('eingang', 'schreiben')}><span class="knopf-reihe mw-lesen"><button type="button" class="knopf klein still" title="Postfach jetzt lesen (sonst nach dem Rhythmus)" onPointerDown={(e) => e.stopPropagation()} onClick={postfachLesen}>Postfach lesen</button>
+        {/* Wunsch 10.12.2026: am Widget einstellen, wann gelesen wird – dieselben Felder wie in Mein Konto */}
+        <button type="button" class="knopf klein still" title="Wann das Postfach gelesen wird" aria-label="Einstellungen des Posteingangs" onPointerDown={(e) => e.stopPropagation()} onClick={() => setEinst(true)}>⚙</button></span></Show>
+      <Show when={einst()}><Dialog titel="Posteingang" onAbbrechen={() => setEinst(false)} knoepfe={<button type="button" class="knopf haupt" onClick={() => setEinst(false)}>Fertig</button>}>
+        <PosteingangEinstellung /></Dialog></Show>
     </div>
   );
 }

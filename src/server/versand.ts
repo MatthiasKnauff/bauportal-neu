@@ -144,7 +144,7 @@ export async function versandLauf(db: Db, register: Modulregister, umgebung: str
         const ab = fuer ? await abschaltTeile(db, fuer) : null;
         // HTML-Signatur der Person, die die Mail geschrieben hat (wie bisher): steht ihre Text-Signatur im Text, geht die Mail auch als HTML mit der HTML-Signatur
         const html = gestaltet ? gestaltet.html : await signaturMail(db, p.ids[0]!, p.text);
-        await v.senden({ to: p.an, subject: p.betreff, text: p.text + (ab?.fuss ?? ''), attachments: [...attachments, ...(gestaltet?.anhaenge ?? [])], ...(html ? { html } : {}), ...(ab ? { headers: ab.headers } : {}) });
+        await v.senden({ to: p.an, ...(p.cc ? { cc: p.cc } : {}), subject: p.betreff, text: p.text + (ab?.fuss ?? ''), attachments: [...attachments, ...(gestaltet?.anhaenge ?? [])], ...(html ? { html } : {}), ...(ab ? { headers: ab.headers } : {}) });
         befehle.push(...stand(p.ids, { stand: 'verschickt', verschickt_am: zeit, fehler: '' }));
         // zugleich als Windows-Meldung auf den Geräten der Benutzer:in (Web-Push, wenn im Büro eingeschaltet)
         if (fuer) push.push({ fuer, titel: p.betreff, text: p.text.split('\n').find((x) => x.trim()) ?? '' });

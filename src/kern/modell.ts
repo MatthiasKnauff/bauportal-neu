@@ -2,7 +2,7 @@
 // Daraus entstehen die Tabelle in der Datenbank, die Prüfung der Eingaben,
 // die Befehle und die Masken und Tabellen der Oberfläche.
 
-export type FeldArt = 'text' | 'langtext' | 'auswahl' | 'email' | 'telefon' | 'zahl' | 'ja_nein' | 'verweis' | 'datum' | 'mehrfach' | 'schlagworte';
+export type FeldArt = 'text' | 'langtext' | 'auswahl' | 'email' | 'telefon' | 'zahl' | 'ja_nein' | 'verweis' | 'datum' | 'zeitpunkt' | 'mehrfach' | 'schlagworte';   // zeitpunkt: ISO mit Uhrzeit (z. B. Eingang einer Mail), gesetzt vom Programm
 export type Wert = string | number | boolean | null;
 export type Werte = Record<string, Wert>;
 /** Vorschlag zum Antippen im Kalender eines Datumsfelds (kern/datum.ts). */
@@ -203,6 +203,12 @@ export function pruefeFeld(f: Feld, roh: unknown): Wert {
       const t = String(roh);   // gespeichert wird JJJJ-MM-TT; Eingaben wie „27.11.26“ wandelt das Eingabefeld (kern/datum.ts)
       const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
       if (!d || new Date(`${t}T00:00:00Z`).toISOString().slice(0, 10) !== t) throw new Error('Bitte ein Datum eintragen (TT.MM.JJJJ)');
+      return t;
+    }
+    case 'zeitpunkt': {
+      if (roh === null || roh === '' || roh === undefined) return '';
+      const t = String(roh);
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(t) || Number.isNaN(Date.parse(t))) throw new Error('Zeitpunkt erwartet (JJJJ-MM-TTThh:mm)');
       return t;
     }
     case 'verweis': {

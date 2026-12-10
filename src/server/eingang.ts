@@ -20,7 +20,7 @@ const jetztBerlin = () => new Date().toLocaleString('sv', { timeZone: 'Europe/Be
 
 /** Die Postfächer, die zur Person gehören (wie bisher): ihr eigenes – eingerichtet unter Mein Konto oder, wenn das Büro es so
  *  eingestellt hat, über die App mit der Adresse aus dem Konto –, das des Büros, wenn zugeteilt, und die gemeinsamen, die ihr zugewiesen sind. */
-async function postfaecherVon(db: Db, uid: string): Promise<string[]> {
+export async function postfaecherVon(db: Db, uid: string): Promise<string[]> {
   const eigen = (await db.query('select id from o_postfach where inhaber = $1 and not geloescht', [uid])).rows.map((r) => String(r.id));
   const b = (await db.query('select eingang_fuer, eingang_app, absender from o_mailserver where id = $1', [MAILSERVER_ID])).rows[0] as { eingang_fuer?: string; eingang_app?: boolean; absender?: string } | undefined;
   const email = String((await db.query('select email from o_benutzer where id = $1', [uid])).rows[0]?.email ?? '').trim().toLowerCase();
@@ -87,7 +87,7 @@ export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutze
     befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'posteingang', objekt: 'eingang', art: 'anlegen', objektId: id, werte: {
       benutzer: wer.id, betreff: m.betreff.slice(0, 300) || '(ohne Betreff)', von_name: m.vonName.slice(0, 160), von: m.von.slice(0, 200) || null, zeit: m.zeit.slice(0, 25),
       art: z.art, projekt: z.projekt, grund: z.grund, vorschau: m.vorschau.slice(0, 400), anhaenge: m.anhaenge.join(', ').slice(0, 400) || null,
-      link: m.link.slice(0, 1000) || null, postfach: m.postfach, mail_id: m.id, aufgabe, erledigt: false } });
+      link: m.link.slice(0, 1000) || null, postfach: m.postfach, mail_id: m.id, quelle_id: m.quelle ?? null, aufgabe, erledigt: false } });
   }
   if (!pf.length || fehler.length === pf.length) return { neu: 0, aufgaben: 0, fehler: pf.length ? fehler : ['Für dich ist noch kein Postfach eingerichtet (Mein Konto → Postfach)'] };
   if (weise.nurSehen) return { neu: 0, aufgaben: 0, fehler, bericht: bericht.sort((x, y) => y.zeit.localeCompare(x.zeit)) };

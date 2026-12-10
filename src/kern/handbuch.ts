@@ -19,7 +19,7 @@ export const UEBERALL: [string, string][] = [
   ['Rechtsklick', 'Menü zu einem Eintrag (Öffnen, Duplizieren, Löschen …)'],
 ];
 
-const ARTEN: Record<FeldArt, string> = { text: 'Text', langtext: 'Text, mehrzeilig', auswahl: 'Auswahl', email: 'E-Mail', telefon: 'Telefon', zahl: 'Zahl', ja_nein: 'Ja/Nein', verweis: 'Verweis', datum: 'Datum', mehrfach: 'Mehrfachauswahl', schlagworte: 'Stichwörter' };
+const ARTEN: Record<FeldArt, string> = { text: 'Text', langtext: 'Text, mehrzeilig', auswahl: 'Auswahl', email: 'E-Mail', telefon: 'Telefon', zahl: 'Zahl', ja_nein: 'Ja/Nein', verweis: 'Verweis', datum: 'Datum', zeitpunkt: 'Zeitpunkt', mehrfach: 'Mehrfachauswahl', schlagworte: 'Stichwörter' };
 const anker = (t: string) => ohneUmlaute(t).replace(/[^a-z0-9]+/g, '-');
 const absaetze = (t: string) => t.split(/\n\s*\n/).map((a) => `<p>${s(a.trim())}</p>`).join('');
 const rollenTitel = (l: string[]) => (l.length ? l.map((r) => ROLLEN.find((x) => x.name === r)?.titel ?? r).join(', ') : 'nur Administrator:innen');

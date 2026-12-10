@@ -1,0 +1,53 @@
+// Mailclient in Post & Vorgänge (Mock 10.12.2026, MC-1 … MC-6): Mails lesen (ohne Microsoft 365: die Vorschau), gelesen je Person,
+// antworten über den Postausgang mit Verzögerung (zurückholbar), To-do aus der Mail – auch aus dem Widget; Widget mit ⚙
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1600, height: 1000 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor();
+const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const bef = async (objekt, art, objektId, werte) => { const r = await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt, art, objektId, werte }] } }); const j = await r.json(); if (j.ergebnis?.[0]?.fehler) console.log('Befehl:', j.ergebnis[0].fehler); };
+const o = await S(), ich = o.benutzer.find((b) => b.werte.anmeldename === 'mk'), p = o.projekt.find((x) => !x.geloescht);
+await bef('benutzer', 'aendern', ich.id, { email: 'mk@example.org' });
+await bef('mailserver', 'aendern', '00000000-0000-4000-8000-0000000e0a11', { absender: 'mail@example.org', eingang_fuer: ich.id, verzoegerung: 3 });
+const m1 = crypto.randomUUID(), m2 = crypto.randomUUID();
+await bef('eingang', 'anlegen', m1, { benutzer: ich.id, betreff: 'Statik Anbau – Vorabzug', von_name: 'Statikbüro Hellwig', von: 'statik@example.org', zeit: '2026-12-10T14:02:00Z', art: 'Nachricht', projekt: p.id, vorschau: 'Anbei der Vorabzug der Positionspläne.', postfach: 'mail@example.org', mail_id: 't:1', erledigt: false });
+await bef('eingang', 'anlegen', m2, { benutzer: ich.id, betreff: 'Nachforderung Unterlagen', von_name: 'Bauordnungsamt', von: 'amt@example.org', zeit: '2026-12-09T09:00:00Z', art: 'Nachricht', vorschau: 'Bitte reichen Sie nach …', postfach: 'mail@example.org', mail_id: 't:2', erledigt: false });
+await a.reload(); await a.locator('.st-raster').waitFor(); await a.waitForTimeout(500);
+// Widget: Zeit in Ortszeit, To-do, ⚙
+const w = a.locator('.mw-zeile', { hasText: 'Statik Anbau' });
+ok(/15:02|10\.12/.test(await w.innerText()), 'Widget: Eingang in Ortszeit (15:02 statt 14:02 UTC)');
+await w.getByRole('button', { name: 'To-do' }).click(); await a.waitForTimeout(600);
+{ const s = await S(), e = s.eingang.find((x) => x.id === m1), t = s.aufgabe.find((x) => x.id === e.werte.aufgabe);
+  ok(t && /Statik Anbau/.test(t.werte.titel) && t.werte.projekt === p.id && /Statikbüro Hellwig/.test(t.werte.notiz), 'Widget: To-do aus der Mail (Betreff, Projekt, Absender)'); }
+await a.getByRole('button', { name: 'Einstellungen des Posteingangs' }).click();
+const ed = a.getByRole('dialog', { name: 'Posteingang' }); ok(await ed.getByText('Postfach lesen').count() >= 1, 'Widget ⚙: wann das Postfach gelesen wird');
+await ed.getByRole('button', { name: 'Fertig' }).click();
+// Mail im Widget öffnet den Mailclient
+await w.locator('.mw-mail').click(); await a.waitForTimeout(1200);
+ok(await a.locator('.ml-zeile.an', { hasText: 'Statik Anbau' }).count() === 1, 'Klick im Widget: Mailclient mit der Mail gewählt');
+ok(/Positionspläne/.test(await a.locator('.ml-text').innerText()) && await a.getByText('Nur die Vorschau').count() === 1, 'rechts: der Text (ohne Microsoft 365 die Vorschau)');
+ok(await a.locator('.ml-ordner.an', { hasText: 'mail@example.org · Posteingang' }).count() === 1, 'links: das Postfach der Mail');
+await a.waitForTimeout(500);
+ok((await S()).eingang.find((x) => x.id === m1).werte.gelesen === true, 'geöffnet = gelesen (je Person)');
+ok(await a.locator('.ml-zeile.neu', { hasText: 'Nachforderung' }).count() === 1 && await a.locator('.ml-zeile.neu', { hasText: 'Statik' }).count() === 0, 'ungelesene fett, gelesene nicht');
+// Antworten → Postausgang mit Verzögerung, zurückholen
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Antworten', exact: true }).click(); await a.waitForTimeout(400);
+const sc = a.locator('.ml-schreiben');
+ok(await sc.getByRole('textbox', { name: 'An' }).inputValue() === 'statik@example.org' && /^AW: Statik Anbau/.test(await sc.getByRole('textbox', { name: 'Betreff' }).inputValue()), 'Antworten: An und „AW:“');
+ok(/Ursprüngliche Nachricht[\s\S]*Positionspläne/.test(await sc.getByRole('textbox', { name: 'Text' }).inputValue()), 'Antworten: mit Zitat');
+await sc.getByRole('textbox', { name: 'Text' }).fill('Danke, wir prüfen.'); await sc.getByRole('button', { name: 'Senden' }).click(); await a.waitForTimeout(800);
+const n = (await S()).nachricht.filter((x) => !x.geloescht && x.werte.quelle === `eingang|${m1}`);
+ok(n.length === 1 && n[0].werte.stand === 'wartet' && Date.parse(n[0].werte.senden_ab) > Date.now() + 2 * 60000 && n[0].werte.projekt === p.id, 'gesendet: im Postausgang, geht erst nach der eingestellten Verzögerung (3 Min.)');
+await a.locator('.ml-wartet').getByRole('button', { name: 'zurückholen' }).click(); await a.waitForTimeout(600);
+ok(!(await S()).nachricht.some((x) => !x.geloescht && x.werte.quelle === `eingang|${m1}`) && await a.locator('.ml-schreiben').count() === 1, 'zurückgeholt: aus dem Postausgang, wieder zum Bearbeiten offen');
+await a.locator('.ml-schreiben').getByRole('textbox', { name: 'Text' }).fill('Danke, wir prüfen noch einmal.'); await a.locator('.ml-schreiben').getByRole('button', { name: 'Verwerfen' }).click();
+ok(await a.getByRole('alertdialog', { name: 'Änderungen verwerfen?' }).count() === 1, 'Verwerfen fragt nach, wenn etwas geschrieben ist');
+await a.getByRole('button', { name: 'Verwerfen', exact: true }).last().click();
+// To-do daraus (Menüleiste) – zur zweiten Mail
+await a.locator('.ml-zeile', { hasText: 'Nachforderung' }).click(); await a.waitForTimeout(500);
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'To-do daraus' }).click(); await a.waitForTimeout(600);
+ok(!!(await S()).eingang.find((x) => x.id === m2).werte.aufgabe, 'Menüleiste: To-do daraus');
+ok(!fehler.length, 'keine JavaScript-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
+await br.close();

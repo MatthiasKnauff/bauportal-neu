@@ -88,7 +88,7 @@ export const projektMerker: ObjektModell = {
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'benutzer', titel: 'Benutzer', art: 'verweis', ziel: 'benutzer', pflicht: true },
     { name: 'favorit', titel: 'Favorit', art: 'ja_nein' },
-    { name: 'zuletzt', titel: 'Zuletzt benutzt', art: 'text' },   // Zeitpunkt (ISO) – sortiert richtig
+    { name: 'zuletzt', titel: 'Zuletzt benutzt', art: 'zeitpunkt' },   // ISO – sortiert richtig
   ],
 };
 

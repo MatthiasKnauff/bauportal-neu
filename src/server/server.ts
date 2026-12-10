@@ -43,6 +43,7 @@ import { netzRouten } from './netz';
 import { avaRouten } from './ava';
 import { bauantragRouten, vordruckAbgleichRouten } from './bauantrag';
 import { eingangRouten } from './eingang';
+import { mailclientRouten } from './mailclient';
 import { assistentRouten } from './assistent';
 import { uebernahmeRouten } from './uebernahme';
 import { druckRouten } from './druck';
@@ -413,6 +414,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   skizzeRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   avaRouten(app, { db, register, nurAngemeldet });
   eingangRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  mailclientRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   vordruckAbgleichRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   bauantragRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   assistentRouten(app, { db, register, nurAngemeldet });
