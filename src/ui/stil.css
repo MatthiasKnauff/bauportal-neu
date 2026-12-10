@@ -518,7 +518,8 @@ th[data-spalte] > .griff:hover, th[data-spalte] > .griff:active { background: va
 .abfolge li.hier button { color: var(--text); }
 .abfolge li.weg button { opacity: .45; text-decoration: line-through; }
 /* Kopf einer Ansicht über Abfolge und Menüleiste (z. B. AVA: das gewählte LV, Stand, Vergabe, Eckdaten) */
-.ansicht-kopf { flex: none; display: flex; align-items: center; gap: calc(8 * var(--px)) calc(14 * var(--px)); flex-wrap: wrap; padding: calc(8 * var(--px)) calc(14 * var(--px)) calc(4 * var(--px)); background: var(--flaeche); }
+.ansicht-kopf { flex: none; display: flex; align-items: center; gap: calc(8 * var(--px)) calc(14 * var(--px)); flex-wrap: wrap; min-height: calc(46 * var(--px)); box-sizing: border-box; padding: calc(8 * var(--px)) calc(14 * var(--px)) calc(4 * var(--px)); background: var(--flaeche); }
+/* min-height: immer so hoch wie mit den zweizeiligen Angaben rechts (Bindefrist, Strafe) – sonst sprang alles darunter beim Wechsel LV ⇄ Fensterliste (10.12.2026) */
 /* wie bisher (27.11.2026): links „Ansicht: LV …“ fett mit Stand als Kapsel, rechts Firma, Gewerk · Vertrag · Strafe und die zwei Knöpfe */
 .ansicht-kopf .kopf-titel { display: flex; align-items: center; gap: calc(6 * var(--px)) calc(10 * var(--px)); min-width: 0; flex-wrap: wrap; font-size: calc(15 * var(--px)); font-weight: 700; }
 .ansicht-kopf .kopf-ansicht { white-space: nowrap; }

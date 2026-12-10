@@ -864,7 +864,8 @@ export function AnsichtZeigen(p: { modul: Beipackzettel; ansicht: Ansicht }) {
         zelle: (f: Feld, z: Zeile) => (f.name === 'ep_von' || f.name === 'ep_mittel' || f.name === 'ep_bis' ? <span class="zahl">{preisHeute(z.werte, f.name)}</span> : undefined) } : {})}
       zusatz={verbund ? (z) => <EigenePreise zeile={z} katalog={!String(z.id).startsWith('eigene_position:')} ohneHeute /> : mitKorb ? (z) => <><KorbKnopf quelle={nn} zeile={z} />{zusatz?.(z)}</> : zusatz} {...(mitKorb ? korbStellschrauben(nn) : {})} />;
   }
-  return <ObjektAnsicht schluessel={`${p.modul.id}.${p.ansicht.id}`} modell={modell(p.ansicht.objekt!)} baum={p.ansicht.baum} baumZiehen={p.ansicht.baumZiehen} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(p.ansicht.objekt!, `${p.modul.id}.${p.ansicht.id}`)} fest={p.ansicht.filter ? () => p.ansicht.filter! : undefined} />;
+  // die Suche der App links oben (z. B. Ausschreibung) auch in Ansichten ohne Projekt – sonst sprang die Liste links (Fehler 10.12.2026, Nachverfolgen)
+  return <ObjektAnsicht linksOben={LINKS_OBEN[p.modul.id]} schluessel={`${p.modul.id}.${p.ansicht.id}`} modell={modell(p.ansicht.objekt!)} baum={p.ansicht.baum} baumZiehen={p.ansicht.baumZiehen} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(p.ansicht.objekt!, `${p.modul.id}.${p.ansicht.id}`)} fest={p.ansicht.filter ? () => p.ansicht.filter! : undefined} />;
 }
 
 /** Ansichten mit „fenster“ (Beipackzettel): sie öffnen ein Fenster über der gerade gezeigten Ansicht – wie bisher. */
