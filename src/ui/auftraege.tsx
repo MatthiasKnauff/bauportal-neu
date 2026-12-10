@@ -6,7 +6,9 @@ import { createMemo, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { standAus, zeilenBis } from '../module/ava/aufmass';
 import { istZuschlag, lvMenge, naechsteOz, zaehlt, zahl } from '../module/ava/rechnung';
-import { angeboteVon, gpMit, lvZahlen, nachtragAnlegen, preiseVon } from './avadaten';
+import { angeboteVon, gpMit, lvZahlen, nachtragAnlegen, nachtragStandSetzen, preiseVon } from './avadaten';
+import { NACHTRAGSSTAENDE } from '../module/ava/beipackzettel';
+import type { Menuepunkt } from './baukasten/kontextmenue';
 import { lvVon } from './avakopf';
 import type { Mitte } from './baukasten/anpassung';
 import { LV_SPALTEN, LvBaum, lvDateiKnoepfe, lvSpalteLesen, lvZeiger, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
@@ -99,6 +101,17 @@ export function Auftraege(m: Mitte): JSX.Element {
   const bezeichnung = { darf: (q: Zeile) => nt(q), setzen: (q: Zeile, t: string) => ausfuehrenMehrere([
     { objekt: 'lv_position', art: 'aendern', objektId: q.id, werte: { kurztext: t } },
     ...(q.werte.art === 'titel' ? [{ objekt: 'nachtrag', art: 'aendern' as const, objektId: String(q.werte.nachtrag), werte: { name: t } }] : [])], 'Bezeichnung') };
-  return <><NachtragsangebotFenster /><LvBaum m={m} spalten={spalten} speicher="bp_spalten_auftraege" mitNachtraegen knoepfe={knoepfe} fuss={fuss()} bezeichnung={bezeichnung}
+  // Kontextmenü wie bisher: am Nachtrag Positionen dazu, Stand, löschen; an einer Nachtragsposition löschen (mit Rückgängig)
+  const ntDerZeile = (q: Zeile) => (q.werte.nachtrag ? sicht.nachtrag?.[String(q.werte.nachtrag)] : undefined);
+  const titelMenue = (q: Zeile): Menuepunkt[] => { const n = ntDerZeile(q); if (!n || n.geloescht || !darf('nachtrag', 'schreiben')) return [];
+    const nr = String(n.werte.nummer ?? '');
+    return [{ titel: `Positionen zu ${nr} hinzufügen`, gesperrt: n.werte.stand === 'beauftragt', tun: () => { setLvZeiger(q.id); ntPosition(); } },
+      { titel: `Stand ${nr}`, unter: NACHTRAGSSTAENDE.map((s) => ({ titel: s.titel, an: n.werte.stand === s.wert, tun: () => nachtragStandSetzen(n, s.wert) })) },
+      ...(darf('lv_position', 'loeschen') ? [{ titel: `Nachtrag ${nr} löschen`, gefahr: true, gesperrt: n.werte.stand === 'beauftragt', tun: () => ausfuehrenMehrere([
+        ...lebende('lv_position').filter((x) => x.werte.nachtrag === n.id).map((x) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: x.id })),
+        { objekt: 'nachtrag', art: 'loeschen', objektId: n.id }], `Nachtrag ${nr} löschen`) }] : [])]; };
+  const menue = (q: Zeile): Menuepunkt[] => { const n = ntDerZeile(q);
+    return n && darf('lv_position', 'loeschen') && n.werte.stand !== 'beauftragt' ? [{ titel: 'Diese Nachtragsposition löschen', gefahr: true, tun: () => ausfuehren({ objekt: 'lv_position', art: 'loeschen', objektId: q.id }, 'Nachtragsposition löschen') }] : []; };
+  return <><NachtragsangebotFenster /><LvBaum m={m} spalten={spalten} speicher="bp_spalten_auftraege" mitNachtraegen knoepfe={knoepfe} fuss={fuss()} bezeichnung={bezeichnung} titelMenue={titelMenue} menue={menue}
     oben={() => (auftrag() ? undefined : <p class="hinweis-kasten lvt-hinweis-oben">Dieses LV ist noch nicht vergeben – unter „Angebote & Preisspiegel“ mit „Vergeben …“ beauftragen. Nachträge gibt es erst mit Auftrag.</p>)} /></>;
 }

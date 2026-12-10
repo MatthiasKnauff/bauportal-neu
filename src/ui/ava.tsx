@@ -32,7 +32,7 @@ import { FeldEingabe } from './baukasten/feld';
 import { Wahltabelle } from './baukasten/wahltabelle';
 import { Zeichen } from './baukasten/zeichen';
 import { druckOeffnen, verzeichnisDrucken } from './druck';
-import { allePositionenVon, angeboteVon, aufmassStand, bedingungenVon, epVon, gaebAusgeben, gpMit, lvZahlen, nachtragNeu, name, positionenVon, preiseVon } from './avadaten';
+import { allePositionenVon, angeboteVon, aufmassStand, bedingungenVon, epVon, gaebAusgeben, gpMit, lvZahlen, nachtragNeu, nachtragStandSetzen, name, positionenVon, preiseVon } from './avadaten';
 import { ergaenzungEinfuegen } from './textergaenzung';
 import { PositionElement } from './lvelement';
 import { rechenweg } from '../kern/rechenweg';
@@ -53,7 +53,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
 import { mailSchreiben } from './versand';
 import type { Anhang } from '../module/verwaltung/versand';
-import { datumText, heuteIso as heute, heuteIso } from '../kern/datum';
+import { datumText, heuteIso as heute } from '../kern/datum';
 import { neuerSchluessel } from '../module/projekte/freigabe';
 import { partnerLink } from './freigaben';
 import { geld as eur, nummerUndName, projektTitel } from '../kern/werttext';
@@ -408,8 +408,6 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
   const stand = () => z()!.stand, abgerechnet = () => z()?.abgerechnet ?? 0;
   const nachtraege = createMemo(() => (lv() ? lebende('nachtrag').filter((n) => n.werte.lv === lv()!.id).sort((a, b) => ozVergleich(a.werte.nummer, b.werte.nummer)) : []));
   const alle = createMemo(() => (lv() ? allePositionenVon(lv()!.id) : []));
-  const STAND: Record<string, string> = Object.fromEntries(NACHTRAGSSTAENDE.map((x) => [x.wert, x.titel]));
-  const setzeStand = (n: Zeile, st: string) => ausfuehren({ objekt: 'nachtrag', art: 'aendern', objektId: n.id, werte: { stand: st, ...(st === 'beauftragt' && !n.werte.beauftragt_am ? { beauftragt_am: heuteIso() } : {}) } }, `Nachtrag ${String(n.werte.nummer ?? '')}: ${STAND[st] ?? st}`);
   const posVon = (n: Zeile) => alle().filter((q) => q.werte.nachtrag === n.id && q.werte.art !== 'titel');
   return (
     <div class="preisspiegel-flaeche">
@@ -425,8 +423,8 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
                   <tr classList={{ 'nt-ab': n.werte.stand === 'abgelehnt' }}>
                     <td>{String(n.werte.nummer ?? '')}</td>
                     <td>{String(n.werte.name ?? '')}<Show when={!posVon(n).length && !zahl(n.werte.betrag)}><small class="still-text"> · noch ohne Positionen und Betrag</small></Show></td>
-                    <td><Show when={darf('nachtrag', 'schreiben')} fallback={STAND[String(n.werte.stand ?? '')] ?? ''}>
-                      <Auswahlliste titel={`Stand ${String(n.werte.nummer ?? '')}`} wert={String(n.werte.stand ?? '')} optionen={NACHTRAGSSTAENDE} onWert={(w) => setzeStand(n, w)} /></Show></td>
+                    <td><Show when={darf('nachtrag', 'schreiben')} fallback={NACHTRAGSSTAENDE.find((x) => x.wert === n.werte.stand)?.titel ?? ''}>
+                      <Auswahlliste titel={`Stand ${String(n.werte.nummer ?? '')}`} wert={String(n.werte.stand ?? '')} optionen={NACHTRAGSSTAENDE} onWert={(w) => nachtragStandSetzen(n, w)} /></Show></td>
                     <td class="zahl">{eur(Math.round(nachtragNetto(n, alle()) * (1 - nachlass() / 100) * 100) / 100)}</td>
                   </tr>
                   <For each={posVon(n)}>{(q) => <tr class="nt-pos"><td>{String(q.werte.oz ?? '')}</td><td colSpan={2}>{String(q.werte.kurztext ?? '')} · {String(q.werte.menge ?? '').replace('.', ',')} {String(q.werte.einheit ?? '')} × {q.werte.ep != null ? eur(zahl(q.werte.ep)) : '–'} €</td><td class="zahl still-text">{eur(gpMit(q))}</td></tr>}</For>

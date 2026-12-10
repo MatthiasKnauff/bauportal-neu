@@ -196,6 +196,7 @@ export interface LvBaumProps {
   mitNachtraegen?: boolean;           // Nachtragspositionen an ihrer Stelle zeigen (Aufträge, Aufmaß)
   knoepfe?: () => Knopf[];            // weitere Knöpfe der Ansicht
   menue?: (pos: Zeile) => Menuepunkt[];   // weitere Punkte im Kontextmenü (vorne)
+  titelMenue?: (titel: Zeile) => Menuepunkt[];   // dasselbe an einem Gliederungspunkt (z. B. ein Nachtrag in den Aufträgen: Stand, Positionen dazu, löschen)
   fuss?: FussZeile[];                 // Zeilen unter der Tabelle (Summen, Nachlass, Wertung …)
   ohneHinweise?: boolean;             // Hinweistexte nicht zeigen (Preisspiegel)
   nur?: () => ((pos: Zeile) => boolean) | null;   // nur diese Positionen zeigen (mit ihren Gliederungspunkten), z. B. „nur mit Aufmaß in dieser Rechnung“
@@ -600,6 +601,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       { titel: 'In der Aufmaßprüfung zeigen', tun: () => positionZeigen(q.id, 'aufmass') }] }] : [];
     zeigeMenue(e, mehrere ? [...ablage, ...(bau ? [artUnter] : []), ...weg]
       : z.titel ? [
+        ...(q && p.titelMenue ? p.titelMenue(q) : []),
         { titel: 'Eigenschaften …', tun: () => eigenschaften(z.id) },
         ...(bau ? [{ titel: 'Umbenennen', kuerzel: 'F2', tun: () => bearbeiten(z.id, 'kurztext', undefined, true) }, neuUnter(true)] : []),
         ...ablage,

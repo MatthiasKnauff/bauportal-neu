@@ -205,6 +205,10 @@ ok(/Auftrag aktuell[^\n]*\s2\.420,00/.test(af), 'N1 beauftragt: Auftrag aktuell 
 await leisteM.getByRole('button', { name: 'Gliederungspunkt' }).click();
 await a.locator('.lvt-zeilen .lvt-oz', { hasText: /^N2$/ }).waitFor();
 ok(/Spachteln Q3/.test(await a.locator('.lvt-tabelle').innerText()), 'Nachtrag N2 als Gliederungspunkt, Nachtragsposition im Baum der Aufträge');
+// Kontextmenü wie bisher: am Nachtrag Stand und Positionen dazu, an einer Nachtragsposition löschen
+await a.locator('.lvt-zeilen .lvt-zeile').filter({ has: a.locator('.lvt-oz', { hasText: /^N2$/ }) }).first().click({ button: 'right' }); await a.waitForTimeout(200);
+{ const km = await a.locator('.kontextmenue').innerText(); ok(/Positionen zu N2 hinzufügen/.test(km) && /Stand N2/.test(km) && /Nachtrag N2 löschen/.test(km), 'Kontextmenü am Nachtrag: Positionen, Stand, löschen'); }
+await a.keyboard.press('Escape'); await a.waitForTimeout(150);
 await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click(); await a.locator('.lvt-tabelle').waitFor();
 ok(!(await a.locator('.lvt-tabelle').innerText()).includes('Spachteln'), 'Nachtragsposition nicht im Preisspiegel');
 await a.getByRole('tab', { name: 'Aufmaßprüfung' }).click(); await a.locator('.am-leiste').waitFor();

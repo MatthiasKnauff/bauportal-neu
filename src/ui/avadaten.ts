@@ -11,7 +11,8 @@ import { standAus, zeilenBis } from '../module/ava/aufmass';
 import { epAus } from '../module/ava/freigabe';
 import { lvAlsX83, lvAlsX86 } from '../module/ava/gaeb';
 import { herunterladen } from './baukasten/herunterladen';
-import { ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
+import { NACHTRAGSSTAENDE } from '../module/ava/beipackzettel';
 import { heuteIso } from '../kern/datum';
 import { projektTitel } from '../kern/werttext';
 
@@ -75,6 +76,9 @@ export function nachtragNeu(lv: Zeile, name: string): { id: string; nr: string; 
 
 /** Nachtrag anlegen (Aufträge, Aufmaßprüfung, Kontextmenü einer Position, Nachtragsangebot): „N1“ mit Gliederungspunkt, auf Wunsch
  *  gleich mit Positionen darunter und eigenen Angaben zum Nachtrag (z. B. Stand „angeboten“) – ein Schritt zum Rückgängigmachen. */
+/** Stand eines Nachtrags setzen (beauftragt: mit Datum, wenn es noch fehlt) – an der Karte des Auftrags und im Kontextmenü der Aufträge. */
+export const nachtragStandSetzen = (n: Zeile, st: string) => ausfuehren({ objekt: 'nachtrag', art: 'aendern', objektId: n.id,
+  werte: { stand: st, ...(st === 'beauftragt' && !n.werte.beauftragt_am ? { beauftragt_am: heuteIso() } : {}) } }, `Nachtrag ${String(n.werte.nummer ?? '')}: ${NACHTRAGSSTAENDE.find((x) => x.wert === st)?.titel ?? st}`);
 export function nachtragAnlegen(lv: Zeile, name: string, positionen: Record<string, Wert>[] = [], angaben: Record<string, Wert> = {}): { nr: string; id: string; titel: string; position?: string } {
   const { id, nr, befehl } = nachtragNeu(lv, name), titel = neueKennung(), ids = positionen.map(() => neueKennung());
   const p = lv.werte.projekt ?? null;
