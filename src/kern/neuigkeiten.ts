@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-10-bzp-menue', zeit: '2026-12-10T07:05', stand: 'NEU', app: 'bauzeitenplan', titel: 'Bauzeitenplan: Rechtsklick wie bisher', text: 'Der Rechtsklick auf eine Leistung bietet wieder Fortschritt (0/50/100 %), Tiefer/Höher stufen, Verknüpfungen lösen und die Terminrüge – Kopieren, Einfügen und Duplizieren stehen unter „Bearbeiten“.' },
   { id: '2026-12-10-sicherheit-freigeben', zeit: '2026-12-10T05:10', stand: 'b5a02fee', app: 'ava', titel: 'Aufträge: Sicherheit freigeben', text: 'An den Sicherheiten des Auftrags gibt es wieder „Sicherheit freigeben …“ und die Hinweise zur Rückgabe der Bürgschaften und zum Ende der Verjährungsfrist.' },
   { id: '2026-12-10-rechnung-ki', zeit: '2026-12-10T04:40', stand: 'd1296b5', app: 'ava', titel: 'Rechnungen: Zeilen mit KI zuordnen', text: 'Zeilen der Firmenrechnung ohne LV-Position lassen sich wie bisher per KI den Positionen zuordnen – je Zeile ein Vorschlag, der erst mit ✓ gilt.' },
 { id: '2026-12-10-rechnung-inslv', zeit: '2026-12-10T04:05', stand: 'df0dc8a', app: 'ava', titel: 'Rechnungen: Positionen ins LV', text: 'Positionen einer Rechnung ohne Aufmaß lassen sich wie bisher mit „→ LV“ (oder „→ alle ins LV“) für die Kostenkontrolle ins LV übernehmen – als beauftragter Nachtrag mit dem Einheitspreis der Rechnung.' },

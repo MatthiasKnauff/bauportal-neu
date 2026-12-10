@@ -49,6 +49,14 @@ await a.locator('.kontextmenue').getByRole('menuitem', { name: /ändern …/ }).
 d = a.getByRole('dialog').first(); await d.waitFor();
 ok(/2 Leistungen|gewählt/.test(await d.innerText()), 'n ändern … öffnet „Gemeinsam bearbeiten“');
 await d.getByRole('button', { name: 'Abbrechen' }).click();
+// Kontextmenü einer Leistung (Entscheidung 10.12.2026): höchstens 9 Punkte, Bearbeiten ▸, Fortschritt ▸, Gliederung ▸, Terminrüge
+await zeile('Fenster').click(); await zeile('Fenster').click({ button: 'right' });
+{ const km = a.locator('.kontextmenue'); const n = await km.getByRole('menuitem').count();
+  ok(n <= 9 && await km.getByRole('menuitem', { name: /Terminrüge/ }).count() === 1 && await km.getByRole('menuitem', { name: /Verknüpfungen dieser Leistung lösen/ }).count() === 1, `Kontextmenü: ${n} Punkte mit Terminrüge und Lösen`);
+  await km.getByRole('menuitem', { name: /Fortschritt/ }).click(); await km.getByRole('menuitem', { name: '50 %' }).click(); await a.waitForTimeout(300);
+  ok(/50/.test(await k.getByLabel(/% abgeschlossen/).inputValue().catch(() => '')) || (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.vorgang.some((v) => !v.geloescht && v.werte.name === 'Fenster' && v.werte.fortschritt === 50), 'Fortschritt ▸ 50 %');
+  await zeile('Fenster').click({ button: 'right' }); await km.getByRole('menuitem', { name: /Bearbeiten/ }).click();
+  ok(await km.getByRole('menuitem', { name: 'Duplizieren …' }).count() === 1, 'Bearbeiten ▸ mit Duplizieren'); await a.keyboard.press('Escape'); }
 // Gebäudeteile setzen → Ablauf der Teile
 for (const [n, t] of [['Baustelle', 'Bestand'], ['Mauerwerk EG', 'Anbau'], ['Dach', 'Anbau']]) {
   await zeile(n).click(); await a.waitForTimeout(200);

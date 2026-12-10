@@ -29,6 +29,7 @@ import { alsL, alsVM } from './plandaten';
 import { DuplizierenFenster } from './duplizieren';
 import { GruppierenFenster } from './gruppieren';
 import { nachEigenemSchritt, ausfuehren, ausfuehrenMehrere, sicht } from './unterbau/abgleich';
+import { vorgangAnlegen } from './post';
 import { Dialog } from './baukasten/dialog';
 import { feldSetzenOeffnen } from './baukasten/feldsetzen';
 import { PlanSatz } from './plansatz';
@@ -750,20 +751,29 @@ export function Balkenplan(p: Mitte) {
       ]);
     }
     setMarkiert(v.id);
+    // wie bisher, höchstens 9 Punkte (Entscheidung 10.12.2026: Untermenüs): Bearbeiten ▸, Fortschritt ▸, Gliederung ▸, Verknüpfungen lösen, Terminrüge
+    const fertig = Number(v.werte.fortschritt ?? 0);
     zeigeMenue(e, [
       { titel: 'Informationen …', tun: () => oeffnen(v.id) },
       ...(schreiben() ? [
-        { titel: 'Leistung darunter einfügen', tun: () => neuDarunter() },
-        { titel: 'Kopieren', tun: kopieren },
-        ...(darf('vorgang', 'loeschen') ? [{ titel: 'Ausschneiden', tun: ausschneiden }] : []),
-        { titel: 'Einfügen darunter', gesperrt: !ablage(), tun: ablageEinfuegenHier },
-        { titel: 'Duplizieren …', tun: duplizieren },
-        // wie bisher höchstens 9 Punkte: Unterbrechen und Entfernen teilen sich einen Platz, „Anfang wieder automatisch“ nur, wenn er fest ist
+        { titel: 'Bearbeiten', unter: [
+          { titel: 'Leistung darunter einfügen', tun: () => neuDarunter() },
+          { titel: 'Kopieren', tun: kopieren },
+          ...(darf('vorgang', 'loeschen') ? [{ titel: 'Ausschneiden', tun: ausschneiden }] : []),
+          { titel: 'Einfügen darunter', gesperrt: !ablage(), tun: ablageEinfuegenHier },
+          { titel: 'Duplizieren …', tun: duplizieren },
+        ] },
+        { titel: 'Fortschritt', unter: [0, 50, 100].map((n) => ({ titel: `${n} %`, an: fertig === n, tun: () => ausfuehren({ objekt: 'vorgang', art: 'aendern', objektId: v.id, werte: { fortschritt: n } }, `Fortschritt ${n} %`) })) },
+        { titel: 'Gliederung', unter: [{ titel: 'Tiefer stufen', tun: () => gliederung('ein') }, { titel: 'Höher stufen', tun: () => gliederung('aus') }] },
+        { titel: 'Verknüpfungen dieser Leistung lösen', gesperrt: !links().some((l) => l.werte.von === v.id || l.werte.nach === v.id), tun: verknuepfungenLoesen },
+        // Unterbrechen und Entfernen teilen sich einen Platz, „Anfang wieder automatisch“ nur, wenn er fest ist
         abschnitteLesen(v.werte.unterbrechung as string)
           ? { titel: 'Unterbrechungen entfernen', tun: () => { const ab = abschnitteLesen(v.werte.unterbrechung as string)!; ausfuehren({ objekt: 'vorgang', art: 'aendern', objektId: v.id, werte: { unterbrechung: '', dauer: ab.reduce((x, a) => x + a.dauer, 0) } }, `Unterbrechungen von „${String(v.werte.name ?? '')}“ entfernen`); } }
           : { titel: 'Hier unterbrechen …', gesperrt: erg().termine.get(v.id)!.gruppe || Number(v.werte.dauer ?? 0) < 2, tun: () => teilenAn(e, v) },
         ...(v.werte.anfang_nicht_vor ? [{ titel: 'Anfang wieder automatisch', tun: () => ausfuehren({ objekt: 'vorgang', art: 'aendern', objektId: v.id, werte: { anfang_nicht_vor: null } }, 'Anfang wieder automatisch') }] : []),
       ] : []),
+      // wie bisher: Terminrüge an die Firma der Leistung (Post → Vorgänge), solange sie nicht fertig ist
+      ...(darf('postvorgang', 'schreiben') ? [{ titel: 'Terminrüge …', gesperrt: fertig >= 100, tun: () => vorgangAnlegen(z().projekt, 'terminruege', { firma: (v.werte.firma as string | null) ?? null }) }] : []),
       ...(darf('vorgang', 'loeschen') ? [{ titel: 'Löschen', gefahr: true, tun: () => entfernen([v.id]) }] : []),
     ]);
   };
