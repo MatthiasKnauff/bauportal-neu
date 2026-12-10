@@ -21,6 +21,7 @@ import { AppUmgebung } from './baukasten/rahmen';
 import { DruckBlatt, druckOeffnen } from './druck';
 import { lvZeiger, setLvZeiger } from './lvbearbeiten';
 import { geld as eur } from '../kern/werttext';
+import { Unterliste } from './baukasten/unterliste';
 import { LvListe, type LvUnterzeile } from './lvliste';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { reiterFuerAlle } from './baukasten/detailkarte';
@@ -419,6 +420,11 @@ export function RechnungRechts(p: { r: Zeile; heftzwecke: JSX.Element }): JSX.El
     { titel: 'Rechnung', inhalt: () => <RechnungKarte r={p.r} rechnungen={R()} /> },
     { titel: 'PDF', inhalt: () => <DruckBlatt ausdruck="ava.freigabe" objekt={p.r.id} /> },
     { titel: 'Abzüge', inhalt: () => <Show when={lv()} fallback={<p class="still-text">Ohne Auftrag (LV) keine Abzüge.</p>}>{(l) => <AbzugsEditor lv={l()} />}</Show> },
+    // wie bisher „Zahlungen …“: Abschläge, die vor dem Bauportal oder ohne Rechnung gezahlt wurden – zählen als „bisherige Zahlungen“
+    { titel: 'Zahlungen', inhalt: () => <Show when={lv()} fallback={<p class="still-text">Ohne Auftrag (LV) keine Zahlungen.</p>}>{(l) => <>
+      <p class="still-text klein-text">Abschläge, die vor dem Bauportal oder ohne Rechnung gezahlt wurden (brutto wie überwiesen, netto wird gerechnet): Sie zählen als „bisherige Zahlungen“ der nächsten Abschlags- und der Schlussrechnung.</p>
+      <Unterliste titel="Zahlungen ohne Rechnung" objekt="zahlung" fest={{ projekt: l().werte.projekt ?? null, lv: l().id }} haupt="bezeichnung" neben={['art', 'datum', 'brutto', 'netto']} platzhalter="z. B. 1. Abschlag (vor dem Bauportal)" />
+      <Show when={bedingungenVon(l().id).vorherFrei}>{(n) => <p class="still-text klein-text">Zusammen netto {eur(n())} € als bisherige Zahlungen.</p>}</Show></>}</Show> },
     ...weitere(),
   ]} />;
 }

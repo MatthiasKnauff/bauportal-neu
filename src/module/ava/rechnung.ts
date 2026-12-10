@@ -94,9 +94,13 @@ export interface Bedingungen {
   abnahme?: string; gewaehrleistungJahre?: number;
   bauabzug?: boolean; freistellungBis?: string;
   strafe?: number; strafeMax?: number; strafeTagart?: string; fertigstellung?: string;
+  vorherFrei?: number;   // Zahlungen ohne Rechnung hier (netto) – zählen als „bisherige Zahlungen“ der Abschlags- und Schlussrechnungen
 }
 /** Die Bedingungen aus den Werten von LV und beauftragtem Angebot. */
-export const bedingungenAus = (lv: Werte = {}, auftrag: Werte = {}): Bedingungen => ({
+/** Netto einer Zahlung ohne Rechnung: eingetragen, sonst aus brutto mit der Umsatzsteuer. */
+export const zahlungNetto = (z: Werte) => (z.netto != null && z.netto !== '' ? zahl(z.netto) : r2(zahl(z.brutto) / (1 + UST)));
+export const bedingungenAus = (lv: Werte = {}, auftrag: Werte = {}, zahlungen: Werte[] = []): Bedingungen => ({
+  vorherFrei: r2(zahlungen.reduce((s, z) => s + zahlungNetto(z), 0)),
   nachlass: zahl(auftrag.nachlass), nachlassEur: zahl(auftrag.nachlass_eur), abzuege: leiterAus(lv.abzuege), skonto: zahl(auftrag.skonto), skontoTage: zahl(auftrag.skonto_tage), skontoArt: String(auftrag.skonto_art ?? 'kt'),
   ve: lv.ve_prozent == null || lv.ve_prozent === '' ? undefined : zahl(lv.ve_prozent), veForm: String(lv.ve_form ?? 'einbehalt'),
   ma: lv.ma_prozent == null || lv.ma_prozent === '' ? undefined : zahl(lv.ma_prozent), maForm: String(lv.ma_form ?? 'einbehalt'),
@@ -171,7 +175,7 @@ export const FRIST_WORT: Record<string, string> = { kt: 'Tagen', wt: 'Werktagen'
 export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | number, stand?: (r: E) => number | null): Leiterzeile[] {
   const b: Bedingungen = typeof bedingungen === 'number' ? { nachlass: bedingungen } : bedingungen;
   const reihe = [...rechnungen].sort(nachLfd);
-  const vorher: Record<string, number> = {};
+  const vorher: Record<string, number> = { h: b.vorherFrei ?? 0 };
   for (const r of reihe) {
     const folge = r.werte.art === 'nachtrag' ? 'n' : EINZELN.has(String(r.werte.art)) ? '' : 'h', frei = r.werte.art === 'sicherheit';
     const live = stand && r.werte.status !== 'geprueft' && r.werte.status !== 'bezahlt' ? stand(r) : null;

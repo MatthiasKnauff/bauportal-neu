@@ -49,7 +49,7 @@ export async function avaPlanen(lesen: AltLesen, c: PoolClient, register: import
   const lvs = da.has('ava_lv') ? await lesen<Alt>('select * from ava_lv order by id') : [];
   const angebote = da.has('ava_angebot') ? await lesen<Alt>('select * from ava_angebot order by id') : [];
   const a = abgleicher(c, register, {}, HERKUNFT, [HERKUNFT]);
-  const lvE: Eintrag[] = [], posE: Eintrag[] = [], ntE: Eintrag[] = [], angE: Eintrag[] = [], preisE: Eintrag[] = [];
+  const lvE: Eintrag[] = [], posE: Eintrag[] = [], ntE: Eintrag[] = [], angE: Eintrag[] = [], preisE: Eintrag[] = [], zlE: Eintrag[] = [];
   let ohneProjekt = 0, ohneBieter = 0;
   const lvProjekt = new Map<string, string>(), auftragFirma = new Map<string, string>();
   for (const l of lvs) {
@@ -60,6 +60,10 @@ export async function avaPlanen(lesen: AltLesen, c: PoolClient, register: import
     lvE.push({ kennung: k, werte: { projekt, nummer: textVon(l.nr), name: textVon(l.name) || `LV ${textVon(l.nr)}`.trim(), gewerk: n.gewerk(l.gewerk),
       status: LV_STAND[textVon(l.status)] ?? 'bearbeitung', archiviert: !!Number(l.archived ?? 0), vorbemerkungen: textVon(d.vorbem),
       ohne_lv: !!v.frei, auftragssumme: v.frei ? zahl(v.summe) : null } });
+    // Zahlungen ohne Rechnung (wie bisher vergabe.zahlungen): brutto wie überwiesen, netto wie gerechnet
+    for (const z of (Array.isArray(v.zahlungen) ? v.zahlungen : []) as Alt[]) if (z && textVon(z.id))
+      zlE.push({ kennung: `altdb:zl:${l.id}:${textVon(z.id)}`, werte: () => ({ projekt, lv: a.ort.lv!.get(k)!, art: ['abschlag', 'voraus', 'teilschluss'].includes(textVon(z.art)) ? textVon(z.art) : 'abschlag',
+        bezeichnung: [textVon(z.nr) && `Nr. ${textVon(z.nr)}`, textVon(z.bemerkung)].filter(Boolean).join(' · ') || 'Zahlung (übernommen)', datum: tagAus(z.datum) || null, brutto: zahl(z.brutto), netto: zahl(z.netto) }) });
     // Nachträge: je Nummer einer – der Stand aus der ersten Position, die ihn trägt
     const nts = new Map<string, AltPos>();
     for (const p of d.items ?? []) if (p.typ === 'pos' && textVon(p.nt) && !nts.has(textVon(p.nt))) nts.set(textVon(p.nt), p);
@@ -107,6 +111,7 @@ export async function avaPlanen(lesen: AltLesen, c: PoolClient, register: import
   const gehoert = (p: string) => (k: string) => k.startsWith(p);
   await a.abgleichen('lv', lvE, gehoert('altdb:lv:'));
   await a.abgleichen('nachtrag', ntE, gehoert('altdb:nt:'));
+  await a.abgleichen('zahlung', zlE, gehoert('altdb:zl:'));
   // erst alle Positionen bekanntmachen (Zuschläge verweisen auf spätere), dann vergleichen – abgleicher wertet Funktionen nach dem 1. Durchgang aus
   await a.abgleichen('lv_position', posE, gehoert('altdb:pos:'));
   await a.abgleichen('angebot', angE, (k) => k.startsWith('altdb:angebot:') || k.startsWith('altdb:auftrag:'));

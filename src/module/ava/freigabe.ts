@@ -13,7 +13,7 @@ import { geld as eur } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 /** Was zur Abrechnung eines LV gehört. */
-export interface Abrechnung { lv?: E; rechnungen: E[]; positionen: E[]; angebote: E[]; preise: E[]; aufmass: E[]; zeilen: E[] }
+export interface Abrechnung { lv?: E; rechnungen: E[]; positionen: E[]; angebote: E[]; preise: E[]; aufmass: E[]; zeilen: E[]; zahlungen?: E[] }
 
 /** Welche Positionen als Leistung zählen (wie bisher, Einstellung des Büros): Nachtragspositionen nur, wenn ihr Nachtrag
  *  angemeldet bis beauftragt ist – abgelehnte nie; mit „nur beauftragte“ erst, wenn er beauftragt ist. */
@@ -47,7 +47,7 @@ const zt = (n: number | null | undefined, stellen = 3) => (n == null ? '' : n.to
 /** Die Tabellen der Rechnungsfreigabe: Zahlbetrag (Rechenleiter), Prüfblatt (je Position), Massenermittlung (Aufmaßzeilen). */
 export function freigabeTabellen(d: Abrechnung, r: E, mengen: E[]): { zahlbetrag: DruckTabelle[]; pruefblatt: DruckTabelle[]; massen: DruckTabelle[] } {
   const ep = epAus(d.angebote, d.preise), stand = (x: E) => leistungAus(d, x, ep);
-  const b = bedingungenAus(d.lv?.werte, d.angebote.find((a) => a.werte.beauftragt === true)?.werte);
+  const b = bedingungenAus(d.lv?.werte, d.angebote.find((a) => a.werte.beauftragt === true)?.werte, (d.zahlungen ?? []).map((z) => z.werte));
   const L = leiter(d.rechnungen, r.id, b, stand);
   const gefordert = zahl(r.werte.betrag), jetzt = stand(r);
   const zahlbetrag: DruckTabelle[] = [{ spalten: [{ titel: '' }, { titel: 'Betrag €', rechts: true }],
@@ -96,12 +96,12 @@ export function abrechnungAus(hole: Hole, r: E): Abrechnung {
   const positionen = abrechenbar(hole('lv_position', 'lv', lv), hole('nachtrag', 'lv', lv), NUR_BEAUFTRAGTE(hole('buero', 'id', BUERO_ID)[0]?.werte));
   const l = hole('lv', 'id', lv)[0], ebenen = [hole('projekt', 'id', String(r.werte.projekt ?? ''))[0]?.werte, hole('buero', 'id', BUERO_ID)[0]?.werte];
   return { lv: l && { ...l, werte: wirksam(lvModell, l.werte, ebenen).werte }, rechnungen: reihe(hole('rechnung', 'lv', lv)), positionen, angebote,
-    preise: hole('angebot_preis', 'projekt', String(r.werte.projekt ?? '')).filter((x) => ids.has(String(x.werte.angebot))), aufmass: hole('aufmass', 'lv', lv), zeilen: hole('rechnungszeile', 'projekt', String(r.werte.projekt ?? '')) };
+    preise: hole('angebot_preis', 'projekt', String(r.werte.projekt ?? '')).filter((x) => ids.has(String(x.werte.angebot))), aufmass: hole('aufmass', 'lv', lv), zeilen: hole('rechnungszeile', 'projekt', String(r.werte.projekt ?? '')), zahlungen: hole('zahlung', 'lv', lv) };
 }
 export const BRAUCHT: Druckquelle['braucht'] = [{ objekt: 'lv', feld: 'id', wert: 'lv' }, { objekt: 'rechnung', feld: 'lv', wert: 'lv' }, { objekt: 'lv_position', feld: 'lv', wert: 'lv' },
   { objekt: 'angebot', feld: 'lv', wert: 'lv' }, { objekt: 'angebot_preis', feld: 'projekt', wert: 'projekt' }, { objekt: 'aufmass', feld: 'lv', wert: 'lv' },
   { objekt: 'rechnungszeile', feld: 'projekt', wert: 'projekt' }, { objekt: 'rechnungsmenge', feld: 'rechnung', wert: 'id' },
-  { objekt: 'nachtrag', feld: 'lv', wert: 'lv' }, { objekt: 'buero', feld: 'id', fest: BUERO_ID }, { objekt: 'projekt', feld: 'id', wert: 'projekt' }];
+  { objekt: 'nachtrag', feld: 'lv', wert: 'lv' }, { objekt: 'buero', feld: 'id', fest: BUERO_ID }, { objekt: 'projekt', feld: 'id', wert: 'projekt' }, { objekt: 'zahlung', feld: 'lv', wert: 'lv' }];
 const quelle = (teil: 'zahlbetrag' | 'pruefblatt' | 'massen'): Druckquelle => ({ braucht: BRAUCHT,
   tabellen: (hole, r) => freigabeTabellen(abrechnungAus(hole, r), r, hole('rechnungsmenge', 'rechnung', r.id))[teil] });
 export const DRUCKQUELLEN: Record<string, Druckquelle> = { 'ava.zahlbetrag': quelle('zahlbetrag'), 'ava.pruefblatt': quelle('pruefblatt'), 'ava.massen': quelle('massen') };

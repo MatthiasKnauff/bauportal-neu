@@ -464,6 +464,23 @@ export const rechnungszeile: ObjektModell = {
 };
 
 /** Notiz im Dokument der Firma (wie bisher: Rahmen ziehen, Text dazu) – steht in der Prüf-PDF, außer „nur intern“. */
+/** Zahlungen ohne Rechnung hier (wie bisher „Vorangegangene Zahlungen“, GO 18.11.2026): Projekt mitten im Bau übernommen, Abschlag ohne
+ *  Rechnung, Vorauszahlung – brutto wie überwiesen, netto gerechnet (änderbar); sie zählen als „bisherige Zahlungen“ der Abschlags- und
+ *  Schlussrechnungen des Auftrags (module/ava/rechnung.ts bedingungenAus). */
+export const ZAHLUNGSARTEN = [{ wert: 'abschlag', titel: 'Abschlag' }, { wert: 'voraus', titel: 'Vorauszahlung' }, { wert: 'teilschluss', titel: 'Teilschlusszahlung' }];
+export const zahlung: ObjektModell = {
+  name: 'zahlung', titel: 'Zahlung ohne Rechnung', titelMehrzahl: 'Zahlungen ohne Rechnung', anzeigeFeld: 'bezeichnung', sortierFeld: 'datum', projektFeld: 'projekt', rechte,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'lv', titel: 'Auftrag (LV)', art: 'verweis', ziel: 'lv', pflicht: true },
+    { name: 'bezeichnung', titel: 'Bezeichnung', art: 'text', inListe: true, breite: 220 },
+    { name: 'art', titel: 'Art', art: 'auswahl', optionen: ZAHLUNGSARTEN, inListe: true, breite: 130 },
+    { name: 'datum', titel: 'gezahlt am', art: 'datum', inListe: true, breite: 110 },
+    { name: 'brutto', titel: 'brutto €', art: 'zahl', inListe: true, breite: 110 },
+    { name: 'netto', titel: 'netto € (leer: aus brutto mit 19 %)', art: 'zahl', inListe: true, breite: 110 },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
+  ],
+};
 export const rechnungNotiz: ObjektModell = {
   name: 'rechnung_notiz', titel: 'Notiz im Dokument', titelMehrzahl: 'Notizen im Dokument', anzeigeFeld: 'text',
   projektFeld: 'projekt', rechte,
@@ -558,7 +575,7 @@ export const ava: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Leistungsverzeichnisse je Projekt, Angebote mit Preisspiegel und Vergabe, Rechnungen je Auftrag.',
   braucht: ['projekte', 'adressen', 'kataloge'],
-  objekte: [lv, lvPosition, tuerliste, tuer, angebot, angebotPreis, telefonnotiz, nachtrag, aufmass, rechnungsmenge, rechnung, rechnungszeile, rechnungNotiz, besprechung, bauvertrag, bieterfrage],
+  objekte: [lv, lvPosition, tuerliste, tuer, angebot, angebotPreis, telefonnotiz, nachtrag, aufmass, rechnungsmenge, rechnung, rechnungszeile, rechnungNotiz, zahlung, besprechung, bauvertrag, bieterfrage],
   // Ausschreibungsdaten in drei Ebenen (wie bisher): am Projekt für alle seine LVs, im Büro als Vorgabe – das LV erbt (kern/erben.ts)
   ergaenzt: [
     // nur unter „Ausschreibungsdaten“ in der Ausschreibung – nicht noch einmal in den Projektdaten

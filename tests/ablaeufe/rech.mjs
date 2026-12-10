@@ -33,6 +33,15 @@ ok(/Maler Kunz/.test(await a.locator('.lv-liste-lv.an, .lv-liste-lv[aria-current
 ok(/1\. Abschlagsrechnung ✓[\s\S]*R-1/.test(await a.locator('.lv-liste').innerText()) && /R-2/.test(await a.locator('.lv-liste-unter.an').innerText()), 'Baum: R-1 geprüft ✓, R-2 (offen) gewählt');
 await a.screenshot({ path: '/tmp/pruef/rech-karte.png' });
 ok(/Prüffrist bis 23\.06\.2026/.test(await a.locator('.re-karte .re-frist').innerText()), 'Prüffrist 21 Tage nach Eingang');
+// wie bisher „Zahlungen …“: Zahlungen ohne Rechnung am Auftrag – Reiter Zahlungen rechts, zählen als bisherige Zahlungen
+{ const rr = a.locator('.re-rechts'); await rr.getByRole('tab', { name: 'Zahlungen' }).click(); await a.waitForTimeout(200);
+  const neu = rr.getByPlaceholder(/1\. Abschlag/); await neu.fill('Abschlag vor dem Bauportal'); await neu.press('Enter'); await a.waitForTimeout(400);
+  const S0 = await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json(); const zl = S0.objekte.zahlung?.find((x) => !x.geloescht);
+  ok(!!zl && zl.werte.lv === lv, 'Zahlung ohne Rechnung am Auftrag angelegt');
+  if (zl) await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [{ id: id(), gesehen: 0, objekt: 'zahlung', art: 'aendern', objektId: zl.id, werte: { brutto: 1190 } }] }) });
+  await a.waitForTimeout(800);
+  ok(/Zusammen netto 1\.000,00/.test(await rr.innerText()), 'netto aus brutto gerechnet: 1.000,00');
+  await rr.getByRole('tab', { name: 'Rechnung' }).click(); await a.waitForTimeout(200); }
 const kt = await a.locator('.re-karte .re-leistung').innerText();
 ok(/Leistungsstand nach Aufmaß 1\.500,00/.test(kt) && /laut Firma 1\.575,00/.test(kt) && /1 Position weicht ab/.test(kt), 'Leistung nach Aufmaß: 200 × 7,50 = 1.500, laut Firma 210 × 7,50, eine Abweichung – ' + kt.replace(/\s+/g, ' '));
 ok(/Leistungsstand netto \(Prüfung\)\s*1\.500,00/.test(await a.locator('.re-karte .ava-leiter').innerText()), 'Rechenleiter mit dem Stand der Prüfung');

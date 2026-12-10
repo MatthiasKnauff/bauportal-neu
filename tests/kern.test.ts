@@ -1443,6 +1443,18 @@ test('Ausschreibung: Rechenleiter einer Abschlagsrechnung (Nachlass, USt, Einbeh
   assert.ok(l2.some((x) => x.titel === '− bisherige Zahlungen netto' && x.betrag === -8379));
 });
 
+test('Ausschreibung: Zahlungen ohne Rechnung zählen als bisherige Zahlungen (wie bisher „Vorangegangene Zahlungen“)', async () => {
+  const r = await import('../src/module/ava/rechnung');
+  // 11.900 brutto überwiesen → 10.000 netto; eine Zahlung mit netto von Hand
+  const b = r.bedingungenAus({}, { nachlass: 0 }, [{ brutto: 11900 }, { brutto: 1190, netto: 900 }]);
+  assert.equal(b.vorherFrei, 10900);
+  const re = [{ id: 'a', werte: { art: 'abschlag', datum: '2026-05-01', geprueft: 30000 } }, { id: 'b', werte: { art: 'abschlag', datum: '2026-06-01', geprueft: 40000 } }] as { id: string; werte: Record<string, string | number> }[];
+  const bisher = (id: string) => r.leiter(re, id, b).find((x) => /bisherige/.test(x.titel))?.betrag;
+  assert.equal(bisher('a'), -10900, 'erste Rechnung hier: die Zahlungen ohne Rechnung');
+  // kumuliert: die zweite rechnet die Zahlungen und den Zahlbetrag der ersten – zusammen deren anerkannter Stand (30.000 − 5 % Einbehalt)
+  assert.equal(bisher('b'), -28500);
+});
+
 test('Ausschreibung: Freigabe der Sicherheit (VOB/B § 17) – Stand und eigene Rechnung ohne Nachlass, Einbehalt, Skonto', async () => {
   const r = await import('../src/module/ava/rechnung');
   const a = await import('../src/module/ava/aufmass');

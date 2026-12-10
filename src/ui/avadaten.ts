@@ -25,7 +25,8 @@ export const positionenVon = (lv: string) => nachOz(lebende('lv_position').filte
 /** Alle Positionen eines Auftrags, mit Nachträgen – Aufmaß und Abrechnung. */
 export const allePositionenVon = (lv: string) => nachOz(lebende('lv_position').filter((p) => p.werte.lv === lv));
 /** Bedingungen der Rechnungen eines LV: Vertragsbedingungen (mit Erben) und Nachlass, Skonto des beauftragten Angebots. */
-export const bedingungenVon = (lv: string): Bedingungen => bedingungenAus(wirksameWerte(modell('lv'), sicht.lv?.[lv]?.werte), angeboteVon(lv).find((a) => a.werte.beauftragt === true)?.werte);
+export const bedingungenVon = (lv: string): Bedingungen => bedingungenAus(wirksameWerte(modell('lv'), sicht.lv?.[lv]?.werte), angeboteVon(lv).find((a) => a.werte.beauftragt === true)?.werte,
+  lebende('zahlung').filter((z) => z.werte.lv === lv).map((z) => z.werte));
 export const angeboteVon = (lv: string) => lebende('angebot').filter((a) => a.werte.lv === lv).sort((a, b) => name(a.werte.bieter).localeCompare(name(b.werte.bieter), 'de'));
 /** Preise eines LV: „angebot:position“ → Eintrag. */
 export const preiseVon = (angebote: Zeile[]) => { const ids = new Set(angebote.map((a) => a.id)); return new Map(lebende('angebot_preis').filter((x) => ids.has(String(x.werte.angebot))).map((x) => [`${x.werte.angebot}:${x.werte.position}`, x])); };

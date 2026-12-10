@@ -52,7 +52,7 @@ export function pruefMarken(d: Abrechnung, r: E): { korrekturen: Korrektur[]; ze
   // unten: Zahlbetrag lt. Prüfung (die Rechenleiter der Rechnung)
   const unten = A.summen.brutto ?? A.summen.ust ?? A.summen.netto;
   if (unten) {
-    const L = leiter(d.rechnungen, r.id, bedingungenAus(d.lv?.werte, d.angebote.find((x) => x.werte.beauftragt === true)?.werte), (x) => leistungAus(d, x, ep));
+    const L = leiter(d.rechnungen, r.id, bedingungenAus(d.lv?.werte, d.angebote.find((x) => x.werte.beauftragt === true)?.werte, (d.zahlungen ?? []).map((z) => z.werte)), (x) => leistungAus(d, x, ep));
     const z = L.find((x) => x.titel === 'Zahlbetrag') ?? L.filter((x) => x.summe).at(-1);
     if (z) korrekturen.push({ seite: unten.seite, rahmen: [Math.max(0, unten.rahmen[0] - 0.3), unten.rahmen[3] + 0.006, unten.rahmen[2], unten.rahmen[3] + 0.03], text: `Zahlbetrag lt. Prüfung: ${geld(z.betrag)} €`, summe: true, ohneStrich: true });
   }
