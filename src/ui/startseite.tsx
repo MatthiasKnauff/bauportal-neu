@@ -8,9 +8,9 @@
 import { projektTitel } from '../kern/werttext';
 import type { Zeile } from '../kern/befehl';
 import { For, Show, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
-import { SPALTEN, STUFE_TITEL, artVon, aufDemRaster, einreihen, inOrdner, ordnerVorschlag, groesse, layout, naechsteStufe, nurAuf, projektFest, rasterLesen, sichtbar, stufeVon, verschieben, zumSpeichern,
+import { SPALTEN, STUFE_TITEL, artVon, aufDemRaster, einreihen, inOrdner, ordnerVorschlag, groesse, handyReihe, layout, naechsteStufe, nurAuf, projektFest, rasterLesen, sichtbar, stufeVon, verschieben, zumSpeichern,
   type Geraet, type Ordner, type Teil } from '../module/verwaltung/startraster';
-import { AppSymbol } from './baukasten/zeichen';
+import { AppSymbol, Zeichen } from './baukasten/zeichen';
 import { zeigeMenueUnter, type Menuepunkt } from './baukasten/kontextmenue';
 import { ZuTun, kleinesFenster } from './allesoffen';
 import { HeuteZeile } from './zeiten';
@@ -32,7 +32,10 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
   const geraet = (): Geraet => (handy() ? 'handy' : 'pc');
   const feld = () => (geraet() === 'handy' ? 'start_handy' : 'start_pc');
   const hat = (id: string) => p.apps.some((a) => a.id === id);
-  const gespeichert = () => rasterLesen(meineWahl()?.werte[feld()]);
+  // am Handy ohne eigene Einrichtung (wie bisher): die vom Rechner, in Handy-Reihenfolge – „Zu tun“ oben, dann die Apps, dann die Widgets
+  const gespeichert = () => { const r = rasterLesen(meineWahl()?.werte[feld()]); if (r || geraet() === 'pc') return r;
+    const pc = rasterLesen(meineWahl()?.werte.start_pc); return pc && { ...pc, items: handyReihe(pc.items.filter((t) => t.nur !== 'pc')) }; };
+  const gruss = () => { const h = new Date().getHours(); return h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend'; };
   // Projekt-Widgets (wie bisher): je Widget das Projekt oben oder ein fest gewähltes („▾“) – ohne beides gibt es das Widget gerade nicht
   const fest = (id: string) => gespeichert()?.items.find((t) => t.i === id)?.p;
   type W = (w: { onApp: (m: string, a?: string) => void }) => JSX.Element;
@@ -175,7 +178,8 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
   const lage = (t: Teil): JSX.CSSProperties => {
     if (geraet() === 'pc') return { 'grid-column': `${t.x + 1} / span ${t.w}`, 'grid-row': `${t.y + 1} / span ${t.h}` };
     const s = stufeVon(t, 'handy'), w = artVon(t.i) === 'w';   // Handy: 2 Spalten, Widgets breit, Apps halb (wie bisher)
-    return { 'grid-column': `span ${s === 'k' && !w ? 1 : 2}`, 'grid-row': `span ${w ? (s === 'g' ? 8 : 4) : s === 'g' ? 2 : 1}` };
+    // Höhe wie bisher aus dem Inhalt (die Namen der Apps passen in zwei Zeilen, Widgets so hoch wie nötig, höchstens 65 % der Höhe); groß = höher
+    return { 'grid-column': `span ${s === 'k' && !w ? 1 : 2}`, ...(w ? { 'max-height': s === 'g' ? 'none' : '65vh' } : { 'min-height': `calc(${s === 'g' ? 140 : 62} * var(--px))` }) };
   };
   const oeffnen = (s: Stueck) => { if (!einrichten()) p.onApp(s.app, s.ansicht); };
   /** „▾“ am Projekt-Widget (wie bisher): „aktuell: …“ folgt der Projektwahl oben, sonst ein festes Projekt – erst die eigenen, dann die anderen. */
@@ -238,25 +242,24 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
 
   return (
     <div class="startseite" classList={{ 'st-einrichten': einrichten(), 'st-handy': geraet() === 'handy' }}>
-      <Show when={geraet() === 'handy' && !einrichten()}>
-        <button type="button" class="st-suche" onClick={() => p.onSuche()}>🔍 <span>Suchen …</span></button>
-      </Show>
       <div class="st-gruss">
-        <h1>Guten Tag, {p.name}</h1>
-        <span class="still-text st-hinweis">{einrichten()
+        {/* wie bisher: Gruß nach der Tageszeit; am Handy ohne Untertitel, daneben „✎ Startseite einrichten“, darunter das große Suchfeld */}
+        <h1>{gruss()}, {p.name}</h1>
+        <Show when={einrichten() || geraet() === 'pc'}><span class="still-text st-hinweis">{einrichten()
           ? (geraet() === 'handy' ? 'Ziehen zum Umsortieren · auf einen Ordner: hinein · ⤢ Größe · ✕ ausblenden' : 'Ziehen · auf einen Ordner: hinein · Ecke ↘ Größe · ✕ ausblenden · Haken: Gerät')
-          : (geraet() === 'handy' ? 'Lange drücken zum Einrichten' : 'Womit möchtest du arbeiten?')}</span>
+          : 'Womit möchtest du arbeiten?'}</span></Show>
         <span class="st-knoepfe">
           <Show when={einrichten()}>   {/* ohne Zurück/Wieder (Wunsch 05.12.2026) – Strg+Z / Strg+Y gehen weiter */}
             <button type="button" class="knopf klein" onClick={(e) => plusMenue(e.currentTarget)}>＋ App / Widget</button>
             <button type="button" class="knopf klein" title="Was zusammengehört in Ordner: Projekt, Kosten & Vergabe, Büro" onClick={vorschlag}>Ordner-Vorschlag</button>
             <button type="button" class="knopf klein still" onClick={standard}>Standard-Anordnung</button>
           </Show>
-          <Show when={einrichten() || geraet() === 'pc'}>
-            <button type="button" class="knopf klein" classList={{ haupt: einrichten() }} onClick={() => setEinrichten(!einrichten())}>{einrichten() ? 'Fertig' : '✎ Startseite einrichten'}</button>
-          </Show>
+          <button type="button" class="knopf klein" classList={{ haupt: einrichten() }} onClick={() => setEinrichten(!einrichten())}>{einrichten() ? 'Fertig' : '✎ Startseite einrichten'}</button>
         </span>
       </div>
+      <Show when={geraet() === 'handy' && !einrichten()}>
+        <button type="button" class="st-suche" onClick={() => p.onSuche()}><Zeichen name="suche" groesse={20} /><span>Suchen – Projekt, Adresse, Befehl …</span></button>
+      </Show>
       <div class="st-raster" ref={raster} role="list" aria-label="Startseite" style={{ '--st-zeile': `${ZEILE}px`, '--st-luecke': `${LUECKE}px` }}>
         <For each={zuSehen()}>{(t) => {
           const s = () => stueck(t.i)!;

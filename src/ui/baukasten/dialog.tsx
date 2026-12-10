@@ -8,13 +8,15 @@ import { Portal } from 'solid-js/web';
 import { handy } from '../unterbau/geraet';
 import { ziehenAmFenster } from '../unterbau/ziehen';
 
-export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.Element; onAbbrechen?: () => void; geaendert?: () => boolean; breit?: boolean; gross?: boolean;
+export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.Element; onAbbrechen?: () => void; geaendert?: () => boolean; breit?: boolean; gross?: boolean;
   /** Stellschraube: feste Breite in px (höchstens der Bildschirm), z. B. „Arbeitszeit & Feiertage“ wie bisher 860 */
   breite?: number;
   /** Stellschraube: still neben dem Titel (z. B. „LV 01 Dachabdichtungsarbeiten“ neben „Ausschreibungsdaten“) */
   unter?: string;
   /** Stellschraube: füllt das ganze Browserfenster (z. B. die Druckvorschau in einem eigenen Fenster) */
-  vollbild?: boolean }) {
+  vollbild?: boolean;
+  /** Stellschraube: kommt am Handy von unten (wie bisher „Hinzufügen“ im Bautagebuch) – geschlossen über ✕ im Titel statt einer Knopfreihe */
+  vonUnten?: boolean }) {
   let kasten!: HTMLDivElement;
   // ein Fenster, das aufgeht, während „Ansehen“ offen ist (Rückfrage, Einladen, Mail …), liegt darüber – das zuletzt geöffnete oben
   const ueberAnsehen = !!document.querySelector('.ansehen');
@@ -62,13 +64,14 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe: JSX.E
   onCleanup(() => document.removeEventListener('keydown', taste, true));
   return (
     <Portal>
-      <div class="fenster-hinter" classList={{ 'ueber-ansehen': ueberAnsehen, vollbild: p.vollbild }}>
-        <div class="fenster" classList={{ breit: p.breit, gross: p.gross, vollbild: p.vollbild }} role="dialog" aria-modal="true" aria-label={p.titel} tabindex="-1" ref={kasten}
-          style={{ ...(p.vollbild ? {} : { translate: `${versatz().x}px ${versatz().y}px` }), ...(p.breite ? { 'max-width': `min(calc(${p.breite} * var(--px)), 100%)` } : {}) }}>
-          <h2 class="fenster-titel" onPointerDown={ziehen} title="Zum Verschieben ziehen">{p.titel}<Show when={p.unter}><span class="fenster-unter">{p.unter}</span></Show></h2>
+      <div class="fenster-hinter" classList={{ 'ueber-ansehen': ueberAnsehen, vollbild: p.vollbild, unten: p.vonUnten }}>
+        <div class="fenster" classList={{ breit: p.breit, gross: p.gross, vollbild: p.vollbild, unten: p.vonUnten }} role="dialog" aria-modal="true" aria-label={p.titel} tabindex="-1" ref={kasten}
+          style={{ ...(p.vollbild || p.vonUnten ? {} : { translate: `${versatz().x}px ${versatz().y}px` }), ...(p.breite ? { 'max-width': `min(calc(${p.breite} * var(--px)), 100%)` } : {}) }}>
+          <h2 class="fenster-titel" onPointerDown={ziehen} title="Zum Verschieben ziehen">{p.titel}<Show when={p.unter}><span class="fenster-unter">{p.unter}</span></Show>
+            <Show when={p.vonUnten && p.onAbbrechen}><button type="button" class="fenster-zu" aria-label="Schließen" onClick={() => abbrechen(p.onAbbrechen!)}>✕</button></Show></h2>
           <div class="fenster-inhalt">{p.children}</div>
           {/* Die Knöpfe bleiben im Fenster (nur verdeckt), damit „Verwerfen“ den gedrückten Knopf danach wirklich auslöst */}
-          <div class="fenster-knoepfe" hidden={!!frage()}>{p.knoepfe}</div>
+          <Show when={p.knoepfe}><div class="fenster-knoepfe" hidden={!!frage()}>{p.knoepfe}</div></Show>
           <Show when={frage()}><VerwerfenFrage onWeiter={() => setFrage(null)} onVerwerfen={() => { const t = frage()!; setFrage(null); t(); }} /></Show>
         </div>
       </div>

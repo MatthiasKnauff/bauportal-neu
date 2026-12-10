@@ -60,6 +60,13 @@ export function layout(r: Raster | null, ids: string[], geraet: Geraet): Teil[] 
   return verdichten(L);
 }
 
+/** Die Einrichtung vom Rechner für das Handy (wie bisher, solange dort nichts eingerichtet ist): „Zu tun“ über die ganze Breite oben,
+ *  darunter die App-Kacheln an ihrem Platz, die übrigen Widgets unter den Kacheln. */
+export function handyReihe(L: Teil[]): Teil[] {
+  const t = L.find((it) => it.i === 'w:zutun'), th = t ? t.h : 0, au = th + unten(L, 'a');
+  return L.map((it) => (it === t ? { ...it, x: 0, y: 0, w: SPALTEN } : artVon(it.i) === 'a' ? { ...it, y: it.y + th } : { ...it, y: it.y + au }));
+}
+
 /** Was auf diesem Gerät zu sehen ist: am Handy ohne „nur PC“; am Rechner gesperrt ohne „nur Handy“ (Lücken zu) – beim Einrichten bleibt es blass da. */
 export function sichtbar(L: Teil[], geraet: Geraet, fest: boolean): Teil[] {
   if (geraet === 'handy') return L.filter((it) => it.nur !== 'pc');

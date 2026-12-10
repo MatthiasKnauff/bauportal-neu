@@ -27,7 +27,8 @@ import { appOeffnen } from './sprung';
 import { druckOeffnen } from './druck';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { holen, merken, vergessen } from './unterbau/speicher';
-import { Ablage, Ausschnitt, Zeitstrahl, bereichVon, type StrahlMehrere, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
+import { setHandyPlus } from './unterbau/geraet';
+import { Ablage, Ausschnitt, Zeitstrahl, bereichVon, projektFarbe, type StrahlMehrere, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
 import { projektTitel, jsonAus, nachNummer } from '../kern/werttext';
 
 const [tag, setTag] = createSignal(heuteIso());
@@ -596,7 +597,115 @@ export const ZEITEN_MITTE: Record<string, Anpassung> = {
   'zeiten.antraege': { mitte: () => <Antraege />, menueMitte: () => <></> },   // eigene Liste – kein Suchfeld über die Arbeitszeitmodelle
 };
 /** Am Handy (Beipackzettel handy: 'eigen'): Mein Tag. */
-export const ZeitenHandy = () => <MeinTag {...({} as Mitte)} />;
+/** Am Handy (Beipackzettel handy: 'eigen'): Mein Tag wie im bisherigen Bauportal (zeiten-handy.js) – oben die Stechuhr (Ring mit der
+ *  Arbeit des Tages, je nach Stand Kommen · Pause/Gehen · Tag bestätigen), darunter „Erfasst“ und „Vorschläge“ als Liste zum Antippen,
+ *  ganz unten „Heute nicht da?“. Ziehen und Verschieben gibt es nur am Rechner; ＋ unten trägt eine Zeit von Hand ein. */
+export function ZeitenHandy() {
+  const r = createMemo(() => rechnung(tag()));
+  const zeiten = createMemo(() => zeitenAm(tag()).map(alsEintrag));
+  const vor = createMemo((): Vorschlag[] => {
+    const p = pulsTag(); if (r().bestaetigt) return [];
+    const j = p?.jetzt.startsWith(tag()) ? Number(p.jetzt.slice(11, 13)) * 60 + Number(p.jetzt.slice(14, 16)) + 1 : null;
+    const besuche = lebende('vorort_besuch').filter((b) => b.werte.tag === tag()).map((b) => ({ projekt: String(b.werte.projekt ?? ''), von: String(b.werte.von ?? ''), bis: String(b.werte.bis ?? '') }));
+    const echt = (pr: string, ri: 'hin' | 'zurueck') => zeiten().some((e) => e.quelle === 'unterwegs' && e.projekt === pr && e.notiz === (ri === 'hin' ? 'zur Baustelle' : 'zurück ins Büro'));
+    return vorschlaege(p?.pulse ?? [], zeiten(), verworfenLesen(tag()), takt(), j, vorOrt(besuche, echt));
+  });
+  const k = createMemo(() => kontoHeute(person(), land()));
+  const [jetzt, setJetzt] = createSignal(new Date());
+  const uhr = setInterval(() => setJetzt(new Date()), 30_000); onCleanup(() => clearInterval(uhr));
+  const jm = () => jetzt().getHours() * 60 + jetzt().getMinutes();
+  const heute = () => tag() === heuteIso(), fest = () => r().bestaetigt;
+  const da = () => heute() && r().kommenFest && !r().gehenFest && !fest();
+  // läuft der Tag: seit Kommen ohne den schon vergangenen Teil der Pausen
+  const lebt = () => (da() ? Math.max(0, jm() - (minuten(r().kommen) ?? jm()) - r().pausen.reduce((s, [v, b]) => s + Math.max(0, Math.min(b, jm()) - v), 0)) : r().arbeit);
+  const saldo = () => <b classList={{ gut: k().saldo >= 0, gefahr: k().saldo < 0 }}>{dauer(k().saldo, true)}</b>;
+  const pauseDauer = () => Number(einst()?.pause_dauer) || 30;
+  const [block, setBlock] = createSignal<{ art: 'e' | 'v' | 'n'; e: Eintrag } | null>(null);
+  const vonHand = () => { if (fest()) { hinweis('Der Tag ist bestätigt – erst wieder öffnen, dann Zeiten eintragen.'); return; }
+    setBlock({ art: 'n', e: { von: hm(Math.floor(jm() / takt()) * takt()), bis: '', projekt: projektId() ?? '', art: projektId() ? 'lph5' : 'buero', notiz: '', quelle: 'hand' } }); };
+  onMount(() => setHandyPlus({ titel: 'Zeit von Hand', tun: vonHand })); onCleanup(() => setHandyPlus(null));
+  const bestaetigen = () => { const x = r(), kommen = x.kommen || x.kommenVorgabe, gehen = x.gehen || x.gehenVorgabe;
+    if ((!kommen || !gehen) && !x.abw) { hinweis('Ohne Kommen und Gehen lässt sich der Tag nicht bestätigen.', { art: 'fehler' }); return; }
+    const V = vor(), alle = [...zeiten(), ...V.map((v) => ({ ...v, id: neueKennung(), notiz: '' }))];
+    const y = V.length ? tagRechnen(person(), land(), azBuero(), tag(), alsTag(tagZeile(tag()), tag()), alle) : x;
+    tagSetzen(tag(), { kommen: y.kommen || kommen, gehen: y.gehen || gehen, pause: y.pause, bestaetigt: new Date().toISOString().slice(0, 16).replace('T', ' ') }, `${tagname(tag())} bestätigt`, V.length ? zeitenBefehle(tag(), alle) : []);
+  };
+  const A = () => aktionenFuer(tag());
+  const name = (e: { projekt: string; notiz?: string }) => (e.notiz && !e.projekt ? e.notiz : e.projekt ? projektName(e.projekt) : 'Büro / ohne Projekt');
+  const lang = (v: string, b: string) => Math.max(0, (minuten(b) ?? 0) - (minuten(v) ?? 0));
+  const liste = () => [...zeiten().map((e) => ({ e, p: false })), ...r().pausen.map(([v, b]) => ({ e: { von: hm(v), bis: hm(b), projekt: '', art: '', notiz: '', quelle: '' } as Eintrag, p: true }))]
+    .sort((x, y) => x.e.von.localeCompare(y.e.von));
+  return (
+    <div class="zt-seite zh">
+      <Datumsleiste />
+      <div class="zh-uhr">
+        <Ring min={fest() || !heute() ? r().arbeit : da() ? lebt() : r().arbeit} soll={r().soll} />
+        <div class="zh-ut">
+          <Show when={fest()}><b>✓ Tag bestätigt</b><small>{r().kommen}–{r().gehen} · Saldo {saldo()}</small></Show>
+          <Show when={!fest() && !heute()}><b>{tagname(tag())}</b><small>{r().kommen ? `${r().kommen}–${r().gehen}` : 'nichts erfasst'} · Soll {dauer(r().soll)}</small></Show>
+          <Show when={!fest() && heute() && !r().kommenFest}><small>Soll heute {dauer(r().soll)} · Saldo {saldo()}</small><Show when={r().kommenVorgabe}><small>Vorschlag: gekommen {r().kommenVorgabe}</small></Show></Show>
+          <Show when={da()}><small>seit {r().kommen}{r().soll > lebt() ? ` · noch ${dauer(r().soll - lebt())} bis Soll` : ' · Soll erreicht'}</small></Show>
+          <Show when={!fest() && heute() && r().gehenFest}><b>Feierabend {r().gehen}</b><small>{r().kommen}–{r().gehen} · Saldo {saldo()}</small></Show>
+        </div>
+        <div class="zh-kn">
+          <Show when={!fest() && heute() && !r().kommenFest}><button type="button" class="zh-b gross gruen" onClick={() => tagSetzen(tag(), { kommen: hm(jm()) }, `Gekommen ${hm(jm())}`)}>Kommen</button></Show>
+          <Show when={da()}>
+            <button type="button" class="zh-b" onClick={() => A().pausen([...r().pausen, [jm(), Math.min(24 * 60 - 1, jm() + pauseDauer())]], `Pause ab ${hm(jm())}`)}>☕ Pause</button>
+            <button type="button" class="zh-b rot" onClick={() => tagSetzen(tag(), { gehen: hm(jm()) }, `Gegangen ${hm(jm())}`)}>Gehen</button>
+          </Show>
+          <Show when={!fest() && (!heute() || r().gehenFest)}><button type="button" class="zh-b gross" onClick={bestaetigen}>✓ Tag bestätigen</button></Show>
+          <Show when={fest()}><button type="button" class="zh-b" onClick={() => tagSetzen(tag(), { bestaetigt: '' }, 'Tag wieder geöffnet')}>Noch einmal bearbeiten</button></Show>
+        </div>
+      </div>
+      <div class="zh-k zh-liste">
+        <h4>{heute() ? 'Heute' : kurzTag(tag())} · Erfasst<small>{dauer(r().projekt)} zugeordnet{fest() ? '' : ' · tippen zum Ändern'}</small></h4>
+        <For each={liste()} fallback={<p class="zh-leer">Noch nichts erfasst.</p>}>{(x) => x.p
+          ? <div class="zh-bl p"><span class="f" /><span class="z">{x.e.von}–{x.e.bis}</span><span class="n">Pause</span><span class="d" /></div>
+          : <button type="button" class="zh-bl" disabled={fest()} onClick={() => setBlock({ art: 'e', e: x.e })}><span class="f" style={{ background: projektFarbe(x.e.projekt) }} /><span class="z">{x.e.von}–{x.e.bis}</span>
+            <span class="n">{name(x.e)}<small>{artName(x.e.art)}</small></span><span class="d">{dauer(lang(x.e.von, x.e.bis))}</span></button>}</For>
+        <Show when={!fest()}><button type="button" class="zh-neu2" onClick={vonHand}>＋ Zeit von Hand</button></Show>
+      </div>
+      <Show when={vor().length && !fest()}>
+        <div class="zh-k zh-liste">
+          <h4>Vorschläge · {vor().length}<small>antippen zum Übernehmen</small></h4>
+          <For each={vor()}>{(v) => <button type="button" class="zh-bl v" onClick={() => setBlock({ art: 'v', e: { ...v, notiz: '' } })}><span class="f" style={{ background: projektFarbe(v.projekt) }} /><span class="z">{v.von}–{v.bis}</span>
+            <span class="n">{name({ projekt: v.projekt })}<small>{artName(v.art)} · {woher(v)}</small></span><span class="d">{dauer(lang(v.von, v.bis))}</span></button>}</For>
+        </div>
+      </Show>
+      <Show when={heute() && !fest()}>
+        <button type="button" class="zh-abw" onClick={() => abwesenheitEintragen(ich().id, ich().name, tag(), tag(), () => undefined)}>Heute nicht da? <b>Krank · Urlaub · Frei melden</b></button>
+      </Show>
+      <EintragenFenster ich={ich().id} arten={ABW.filter(([w]) => ANTRAG_ARTEN.includes(w) || ['krank', 'kind_krank', 'berufsschule'].includes(w)).map(([wert, titel]) => ({ wert, titel }))} />
+      <Show when={block()} keyed>{(b) => <BlockFenster b={b} onZu={() => setBlock(null)}
+        speichern={(w) => { const id = b.e.id ?? neueKennung(); zeitenSchreiben(tag(), b.art === 'e' ? zeiten().map((x) => (x.id === id ? { ...x, ...w } : x)) : [...zeiten(), { ...b.e, ...w, id }], id, b.art === 'v' ? 'Vorschlag übernommen' : b.art === 'n' ? 'Zeit eingetragen' : 'Zeit geändert'); }}
+        loeschen={b.art === 'e' ? () => A().loeschen(b.e.id!) : b.art === 'v' ? () => A().verwerfen(b.e) : undefined} />}</Show>
+    </div>
+  );
+}
+/** Der Ring der Stechuhr: Arbeit des Tages, voll beim Soll. */
+function Ring(p: { min: number; soll: number }) {
+  const U = 2 * Math.PI * 16, a = () => (p.soll ? Math.min(1, p.min / p.soll) : 0);
+  return <span class="zh-ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" fill="none" stroke="var(--rand)" stroke-width="3" />
+    <Show when={a()}><circle cx="18" cy="18" r="16" fill="none" stroke="var(--gut)" stroke-width="3" stroke-linecap="round" stroke-dasharray={`${(a() * U).toFixed(1)} ${U.toFixed(1)}`} /></Show></svg><b>{dauer(p.min)}</b></span>;
+}
+/** Eine Zeit ändern, übernehmen oder von Hand eintragen (wie bisher ein Fenster: von, bis, Projekt, Tätigkeit). */
+function BlockFenster(p: { b: { art: 'e' | 'v' | 'n'; e: Eintrag }; onZu: () => void; speichern: (w: Partial<Eintrag>) => void; loeschen?: () => void }) {
+  const [von, setVon] = createSignal(p.b.e.von), [bis, setBis] = createSignal(p.b.e.bis), [pr, setPr] = createSignal(p.b.e.projekt), [art, setArt] = createSignal(p.b.e.art);
+  const geaendert = () => von() !== p.b.e.von || bis() !== p.b.e.bis || pr() !== p.b.e.projekt || art() !== p.b.e.art;
+  const ok = () => { if (!minuten(von()) && minuten(von()) !== 0 || !minuten(bis())) { hinweis('Bitte von und bis als Uhrzeit eingeben, z. B. 7:45.', { art: 'fehler' }); return; }
+    p.speichern({ von: von(), bis: bis(), projekt: pr(), art: art() }); p.onZu(); };
+  const uhr = (s: unknown) => uhrzeitLesen(String(s ?? '')) ?? '';
+  return <Dialog titel={p.b.art === 'n' ? 'Zeit von Hand' : p.b.art === 'v' ? 'Vorschlag übernehmen' : 'Zeit ändern'} onAbbrechen={p.onZu} geaendert={p.b.art === 'v' ? undefined : geaendert}
+    knoepfe={<><Show when={p.loeschen}><button type="button" class="knopf" onClick={() => { p.loeschen!(); p.onZu(); }}>{p.b.art === 'v' ? 'Nicht übernehmen' : 'Löschen'}</button></Show>
+      <span class="zt-luecke" /><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>{p.b.art === 'v' ? 'Übernehmen' : 'Speichern'}</button></>}>
+    <div class="zh-form">
+      <div class="zh-zz"><label>von<FeldEingabe feld={TEXT('von', 'von')} ohneBeschriftung wert={von() || null} onWert={(w) => setVon(uhr(w))} /></label>
+        <label>bis<FeldEingabe feld={TEXT('bis', 'bis')} ohneBeschriftung wert={bis() || null} onWert={(w) => setBis(uhr(w))} /></label></div>
+      <label>Projekt<Auswahlliste titel="Projekt" wert={pr()} optionen={projektOptionen()} onWert={setPr} /></label>
+      <label>Tätigkeit<Auswahlliste titel="Tätigkeit" wert={art()} optionen={ARTEN.map(([wert, titel]) => ({ wert, titel }))} onWert={setArt} /></label>
+    </div>
+  </Dialog>;
+}
 
 /** Arbeitszeit je Wochentag (wie bisher): von, bis, Pause ab und Dauer – im Büro (Einstellungen) und je Person (leer: wie das Büro).
  *  Ein Baustein für beide; geschrieben wird das Feld „arbeitszeit“ der Zeile (ein Schritt, ein Rückgängig). */

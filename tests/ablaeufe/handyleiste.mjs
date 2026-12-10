@@ -20,7 +20,8 @@ await zu('Bautagebuch');
 m = await masse();
 ok(m.leiste < 60, `Bautagebuch: eine Zeile (${Math.round(m.leiste)} px)`);
 ok(await L.getByRole('button', { name: 'PDF' }).isVisible() && await L.getByRole('button', { name: 'Standort' }).isVisible(), 'draußen: PDF und Standort (wie bisher)');
-ok(/Nr\. 1/.test(await L.locator('.mh-links').innerText()), 'links in der Leiste: der Bericht zum Wechseln (wie bisher)');
+ok(/^1 · \d\d\.\d\d\.\d{4}/.test(await L.locator('.mh-links').innerText()), 'links in der Leiste: der Bericht zum Wechseln, Nummer und Datum (wie bisher)');
+ok(await L.locator('.mh-suchen.klein').count() === 1, 'Suche daneben nur als Lupe (wie bisher) – das Datum hat Platz');
 ok(await h.getByRole('button', { name: 'Bericht Schritt für Schritt' }).isVisible(), 'groß: Bericht Schritt für Schritt');
 ok(!(await L.getByRole('button', { name: 'Löschen' }).isVisible().catch(() => false)), 'Löschen nicht in der Leiste');
 await L.getByRole('button', { name: 'Weitere Befehle' }).click();
@@ -38,6 +39,24 @@ await zu('Verwaltung');
 await L.getByRole('button', { name: 'Ansicht wählen' }).click();
 ok(await h.locator('.kontextmenue button').count() <= 9, 'Verwaltung: Ansichten nach Abschnitten, höchstens 9 Punkte');
 await h.keyboard.press('Escape');
+
+// wie im bisherigen Bauportal (Video 10.12.2026): ＋ rund über der Leiste; „Hinzufügen“ von unten mit ✕; Zeiten am Handy als Stechuhr
+await zu('Bautagebuch');
+{ const p = await h.locator('.handyleiste-plus i').evaluate((e) => { const s = getComputedStyle(e); return { r: s.borderRadius, w: e.getBoundingClientRect().width, o: e.getBoundingClientRect().top < e.closest('.handyleiste').getBoundingClientRect().top }; });
+  ok(p.r === '50%' && p.w >= 46 && p.o, '＋ unten: rund, 48 px, steht über der Leiste'); }
+await h.locator('.handyleiste-plus').click(); const hz = h.getByRole('dialog', { name: 'Hinzufügen' });
+ok(await hz.getByRole('button', { name: 'Schließen' }).count() === 1 && await hz.getByRole('button', { name: 'Abbrechen' }).count() === 0, '„Hinzufügen“: ✕ oben statt „Abbrechen“');
+{ const b = await hz.boundingBox(); ok(Math.abs(b.y + b.height - 844) < 2, '„Hinzufügen“ kommt von unten'); }
+ok((await hz.locator('.bt-kachel b').allInnerTexts()).slice(0, 3).join('|') === 'Foto aufnehmen|Foto aus Mediathek|Diktieren', 'Reihenfolge wie bisher: Foto, Mediathek, Diktieren …');
+await hz.getByRole('button', { name: 'Schließen' }).click();
+await zu('Zeiten');
+ok(await h.getByRole('button', { name: 'Kommen', exact: true }).isVisible() && await h.locator('.zh-ring').count() === 1, 'Zeiten am Handy: Ring und großes „Kommen“ (wie bisher)');
+await h.getByRole('button', { name: 'Kommen', exact: true }).click(); await h.waitForTimeout(500);
+ok(await h.getByRole('button', { name: 'Gehen' }).isVisible() && /seit \d\d:\d\d/.test(await h.locator('.zh-ut').innerText()), 'nach „Kommen“: seit …, Pause und Gehen');
+await h.locator('.handyleiste-plus').click(); const zf = h.getByRole('dialog', { name: 'Zeit von Hand' });
+ok(await zf.count() === 1, '＋ unten in Zeiten: Zeit von Hand');
+await zf.getByRole('textbox', { name: 'bis' }).fill('23:45'); await zf.getByRole('textbox', { name: 'bis' }).press('Tab'); await zf.getByRole('button', { name: 'Speichern' }).click(); await h.waitForTimeout(500);
+ok(await h.locator('.zh-liste .zh-bl:not(.p)').count() >= 1, 'die Zeit steht unter „Erfasst“');
 
 ok(!fehler.length, 'keine JavaScript-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

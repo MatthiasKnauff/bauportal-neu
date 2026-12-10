@@ -102,7 +102,7 @@ function HandyLeiste(p: MenueleisteP) {
         <div class="menue-mitte mh-mitte" classList={{ 'mh-versteckt': suche() && !sucheAuf() }} ref={mitte}>{p.children}</div>
         {/* die Suche ist am Handy der häufigste Weg (Wunsch 06.12.2026: auffälliger) – ein breites Feld „Suchen“ statt nur der Lupe */}
         <Show when={suche() && !sucheAuf()}>
-          <button type="button" class="mh-suchen" classList={{ an: gesucht() }} aria-label="Suchen" title="Suchen" onClick={aufmachen}>
+          <button type="button" class="mh-suchen" classList={{ an: gesucht(), klein: !!linksEigen() }} aria-label="Suchen" title="Suchen" onClick={aufmachen}>
             <Zeichen name="suche" groesse={20} /><span>{gesucht() ? 'Gefiltert …' : 'Suchen'}</span></button>
         </Show>
       </Show>

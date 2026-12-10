@@ -572,7 +572,8 @@ export function Berichtsseite(p: Mitte) {
     p.setKnoepfe([
       // am Handy wie bisher ganz links in der Leiste: der Bericht zum Wechseln (Nr. · Datum)
       ...(b && handy() ? [{ titel: 'Bericht wählen', handyLinks: true, tun: () => undefined, inhalt: () => <Auswahlliste titel="Bericht wählen" aussehen="titel" wert={b.id} onWert={(w) => p.onWahl(w)}
-        optionen={neuesteZuerst(p.alle()).map((z) => ({ wert: z.id, titel: `Nr. ${String(z.werte.nummer ?? '')} · ${datumText(z.werte.datum)}` }))} /> }] : []),
+        optionen={neuesteZuerst(p.alle()).map((z) => ({ wert: z.id, titel: `${String(z.werte.nummer ?? '')} · ${datumText(z.werte.datum)}` }))} /> }] : []),   // wie bisher: Nummer, dann das Datum – „Nr.“ kostete am Handy den Platz fürs Datum
+
       { titel: 'Standort', zeichen: 'standort', gruppe: 'Finden', amHandy: true, tun: () => void projektNachStandort() }, ...(b ? [
       // am Handy das ＋ unten: Blatt mit den Abschnitten (Foto, Notiz, Mangel …)
       ...(darf('bericht_eintrag', 'schreiben') ? [{ titel: 'Foto, Notiz, Mangel … hinzufügen', zeichen: 'neu', gruppe: 'Neu', nurHandy: true, handyPlus: true, tun: () => heuteHolen(() => setHinzu(true)) }] : []),
@@ -634,23 +635,25 @@ export function Berichtsseite(p: Mitte) {
             </>); }}
           </Show>
           <Show when={hinzu()}>
-            <Dialog titel="Hinzufügen" onAbbrechen={() => setHinzu(false)} knoepfe={<button class="knopf" onClick={() => setHinzu(false)}>Abbrechen</button>}>
-              <div class="bt-kacheln">
+            <Dialog titel="Hinzufügen" vonUnten onAbbrechen={() => setHinzu(false)}>
+              <div class="bt-kacheln mitte">
                 {/* wie bisher zuerst: Foto aufnehmen · aus der Mediathek – danach zuordnen (nur unter Bilder oder an einen Eintrag) */}
                 <Show when={darf('foto', 'schreiben')}>
-                  <label class="bt-kachel"><span class="bt-symbol"><Zeichen name="foto" groesse={18} /></span><b>Foto aufnehmen</b>
+                  <label class="bt-kachel"><span class="bt-symbol"><Zeichen name="foto" groesse={26} /></span><b>Foto aufnehmen</b>
                     <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; setHinzu(false); if (f.length) setZuordnen(f); }} /></label>
-                  <label class="bt-kachel"><span class="bt-symbol"><Zeichen name="foto" groesse={18} /></span><b>Foto aus Mediathek</b>
+                  <label class="bt-kachel"><span class="bt-symbol"><Zeichen name="bericht" groesse={26} /></span><b>Foto aus Mediathek</b>
                     <input type="file" accept="image/*,.heic,.heif" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; setHinzu(false); if (f.length) setZuordnen(f); }} /></label>
+                </Show>
+                <Show when={darf('bericht_eintrag', 'schreiben')}>
+                  <button type="button" class="bt-kachel" onClick={() => { setHinzu(false); werkzeuge.diktat?.(); }}><span class="bt-symbol"><Zeichen name="diktieren" groesse={26} /></span><b>Diktieren</b></button>
                 </Show>
                 <For each={ABSCHNITTE.filter((a) => a.id !== 'fotos' && darf('bericht_eintrag', 'schreiben'))}>{(a) => (
                   <button type="button" class={`bt-kachel bt-${a.id}`} onClick={() => { setHinzu(false); setFokus(a.id); queueMicrotask(() => neuIn.get(a.id)?.()); }}>
-                    <span class="bt-symbol"><Zeichen name={a.zeichen} groesse={18} /></span><b>{a.id === 'fotos' ? 'Foto' : a.titel}</b>
+                    <span class="bt-symbol"><Zeichen name="neu" groesse={26} /></span><b>{a.titel}</b>
                   </button>
                 )}</For>
                 <Show when={darf('bericht_eintrag', 'schreiben')}>
-                  <button type="button" class="bt-kachel" onClick={() => { setHinzu(false); neuerBerichtHeute(); }}><span class="bt-symbol"><Zeichen name="bericht" groesse={18} /></span><b>Neuer Bericht</b></button>
-                  <button type="button" class="bt-kachel" onClick={() => { setHinzu(false); werkzeuge.diktat?.(); }}><span class="bt-symbol"><Zeichen name="diktieren" groesse={18} /></span><b>Diktieren</b></button>
+                  <button type="button" class="bt-kachel" onClick={() => { setHinzu(false); neuerBerichtHeute(); }}><span class="bt-symbol"><Zeichen name="bericht" groesse={26} /></span><b>Neuer Bericht</b></button>
                 </Show>
               </div>
             </Dialog>
