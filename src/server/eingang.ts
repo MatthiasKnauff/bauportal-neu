@@ -48,12 +48,19 @@ async function meineProjekte(db: Db, uid: string) {
   }));
 }
 
-export interface Abruf { neu: number; aufgaben: number; fehler: string[] }
+export interface Abruf { neu: number; aufgaben: number; fehler: string[]; bericht?: Pruefzeile[] }
+/** Eine Mail im Prüf-Posteingang (Wunsch 10.12.2026): ob sie im Widget steht – und wenn nicht, warum nicht. */
+export interface Pruefzeile { zeit: string; von: string; betreff: string; postfach: string; stand: 'neu' | 'da' | 'selbst' | 'kopie' | 'ohne_projekt'; projekt?: string | null }
+/** zeitraum: so viele Tage zurück statt ab dem letzten Lesen (verpasste Mails nachholen); nurSehen: nichts anlegen, nur den Bericht. */
+export interface Abrufweise { tage?: number; nurSehen?: boolean }
 /** Alle Postfächer der Person lesen, zuordnen, ablegen. */
-export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutzer, 'id'>, holen: typeof fetch = fetch): Promise<Abruf> {
+export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutzer, 'id'>, holen: typeof fetch = fetch, weise: Abrufweise = {}): Promise<Abruf> {
   const u = (await db.query('select name, email, eingang_stand from o_benutzer where id = $1', [wer.id])).rows[0] as { name?: string; email?: string; eingang_stand?: string } | undefined;
   if (!u) return { neu: 0, aufgaben: 0, fehler: [] };
-  const seit = new Date(Math.max(Date.parse(u.eingang_stand ?? '') || 0, Date.now() - 3 * tag) - 3600000);   // eine Stunde Überlappung – doppelte erkennt die Kennung
+  const seit = weise.tage ? new Date(Date.now() - Math.min(31, Math.max(1, weise.tage)) * tag)
+    : new Date(Math.max(Date.parse(u.eingang_stand ?? '') || 0, Date.now() - 3 * tag) - 3600000);   // eine Stunde Überlappung – doppelte erkennt die Kennung
+  const bericht: Pruefzeile[] = [];
+  const merke = (m: RohMail, stand: Pruefzeile['stand'], projekt?: string | null) => { if (weise.nurSehen) bericht.push({ zeit: m.zeit, von: m.vonName || m.von, betreff: m.betreff, postfach: m.postfach, stand, projekt: projekt ?? null }); };
   const pf = await postfaecherVon(db, wer.id), fehler: string[] = [], mails: RohMail[] = [];
   for (const p of pf) { try { mails.push(...await mailsLesen(db, register, p, seit, holen)); } catch (e) { fehler.push((e as Error).message); } }
   const ich = new Set([String(u.email ?? '').toLowerCase(), ...(await db.query('select absender from o_postfach where inhaber = $1 and not geloescht', [wer.id])).rows.map((r) => String(r.absender ?? '').toLowerCase())].filter((x) => x.includes('@')));
@@ -63,11 +70,13 @@ export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutze
   const befehle: Befehl[] = [], gesehen = new Set<string>();
   let aufgaben = 0;
   for (const m of mails.sort((a, b) => a.zeit.localeCompare(b.zeit))) {
-    if (bekannt.has(m.id) || gesehen.has(m.id)) continue;
+    if (gesehen.has(m.id)) continue;
     gesehen.add(m.id);
-    if (ich.has(m.von) || m.von === m.postfach) continue;   // selbst geschickt (auch die Kopie im Büro-Postfach)
-    if (nurKenntnis(m, new Set([...ich, m.postfach])) && !angesprochen(m.suchtext || m.vorschau, namen)) continue;   // nur in CC
-    const z = zuordnen(m, P, namen, gelernt); if (!z) continue;
+    if (bekannt.has(m.id)) { merke(m, 'da'); continue; }
+    if (ich.has(m.von) || m.von === m.postfach) { merke(m, 'selbst'); continue; }   // selbst geschickt (auch die Kopie im Büro-Postfach)
+    if (nurKenntnis(m, new Set([...ich, m.postfach])) && !angesprochen(m.suchtext || m.vorschau, namen)) { merke(m, 'kopie'); continue; }   // nur in CC
+    const z = zuordnen(m, P, namen, gelernt); if (!z) { merke(m, 'ohne_projekt'); continue; }
+    if (weise.nurSehen) { merke(m, 'neu', z.projekt); continue; }
     const id = randomUUID(), eingang = tagBerlin(m.zeit);
     const pp = pruefpflicht(m, z.art, eingang), aufgabe = pp ? randomUUID() : null;
     if (pp && aufgabe) {
@@ -81,6 +90,8 @@ export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutze
       link: m.link.slice(0, 1000) || null, postfach: m.postfach, mail_id: m.id, aufgabe, erledigt: false } });
   }
   if (!pf.length || fehler.length === pf.length) return { neu: 0, aufgaben: 0, fehler: pf.length ? fehler : ['Für dich ist noch kein Postfach eingerichtet (Mein Konto → Postfach)'] };
+  if (weise.nurSehen) return { neu: 0, aufgaben: 0, fehler, bericht: bericht.sort((x, y) => y.zeit.localeCompare(x.zeit)) };
+  if (weise.tage && !befehle.length) return { neu: 0, aufgaben: 0, fehler };   // nachgeholt, nichts dazu – der Stand des regelmäßigen Lesens bleibt
   befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'posteingang', objekt: 'benutzer', art: 'aendern', objektId: wer.id, werte: { eingang_stand: new Date().toISOString() } });
   await vorgangAusfuehren(db, register, SYSTEM, befehle);
   return { neu: befehle.filter((b) => b.objekt === 'eingang').length, aufgaben, fehler };
@@ -94,6 +105,15 @@ export function eingangRouten(app: FastifyInstance, e: { db: Db; register: Modul
     try { const r = await abrufen(e.db, e.register, wer); if (r.neu) e.nachBefehlen(); return r; } finally { laufend.delete(wer.id); }
   };
   app.post('/api/eingang/abrufen', { preHandler: e.nurAngemeldet }, async (req) => einmal(req.benutzer!));
+  // Prüf-Posteingang (Wunsch 10.12.2026): die Mails der letzten Tage mit dem Grund, warum eine nicht im Widget steht – und nachholen
+  const tageAus = (req: FastifyRequest) => Math.min(31, Math.max(1, Math.round(Number((req.body as { tage?: unknown } | null)?.tage) || 7)));
+  app.post('/api/eingang/pruefen', { preHandler: e.nurAngemeldet }, async (req) => abrufen(e.db, e.register, req.benutzer!, fetch, { tage: tageAus(req), nurSehen: true }));
+  app.post('/api/eingang/nachholen', { preHandler: e.nurAngemeldet }, async (req) => {
+    const wer = req.benutzer!;
+    if (laufend.has(wer.id)) return { neu: 0, aufgaben: 0, fehler: ['Das Postfach wird gerade gelesen'] };
+    laufend.add(wer.id);
+    try { const r = await abrufen(e.db, e.register, wer, fetch, { tage: tageAus(req) }); if (r.neu) e.nachBefehlen(); return r; } finally { laufend.delete(wer.id); }
+  });
 
   // alle fünf Minuten: wessen planmäßiger Abruf fällig ist (Rhythmus und Uhrzeit aus Mein Konto, ab Werk einmal am Tag um 8:00)
   let laeuft = false;

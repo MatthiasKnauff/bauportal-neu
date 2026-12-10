@@ -3520,6 +3520,15 @@ test('Posteingang: eigenes Postfach (Microsoft 365) lesen, zuordnen, Prüfpflich
     const a = (await db.query('select titel, faellig, personen from o_aufgabe where id = $1', [e[1].aufgabe])).rows[0];
     assert.ok(/^Rechnung von info prüfen und freigeben/.test(a.titel) && a.personen === l.bau.id, a.titel);
     assert.equal((await abrufen(db, register, { id: l.bau.id }, graph)).neu, 0, 'derselbe Abruf noch einmal: nichts doppelt');
+    // Posteingang prüfen (Wunsch 10.12.2026): je Mail der Grund, warum sie nicht im Widget steht – angelegt wird dabei nichts
+    const pr = await abrufen(db, register, { id: l.bau.id }, graph, { tage: 7, nurSehen: true });
+    const st = Object.fromEntries((pr.bericht ?? []).map((x) => [x.betreff, x.stand]));
+    assert.deepEqual([st['Abschlagsrechnung Nr. 3'], st['Angebot der Woche'], st['Kopie zur Kenntnis'], st['selbst geschickt A481']], ['da', 'ohne_projekt', 'kopie', 'selbst']);
+    assert.equal(pr.neu, 0);
+    // nachholen: verpasste Mails eines Zeitraums – was schon da ist, kommt nicht doppelt
+    const weg = (await db.query('select id from o_eingang where benutzer = $1 and betreff = $2 and not geloescht', [l.bau.id, 'A481 Baubesprechung am Donnerstag'])).rows[0];
+    await tun(db, SYSTEM, { objekt: 'eingang', art: 'loeschen', objektId: String(weg.id) });
+    assert.equal((await abrufen(db, register, { id: l.bau.id }, graph, { tage: 7 })).neu, 1, 'Zeitraum neu einlesen holt die fehlende Mail');
     // Fehler 10.12.2026: Büroleitung und Administrator:innen sehen alle Projekte, sind aber nie Mitglied – ihre Mails zu Projekten kommen trotzdem
     const pf2 = randomUUID();
     await tun(db, SYSTEM, { objekt: 'postfach', art: 'anlegen', objektId: pf2, werte: { inhaber: l.leitung.id, absender: 'leitung@gk3.de', art: 'm365' } });
