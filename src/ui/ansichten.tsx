@@ -56,6 +56,8 @@ import { Detailkarte, inEigenemFenster } from './baukasten/detailkarte';
 import { Rahmen } from './baukasten/rahmen';
 import { ObjektAnsicht } from './objektansicht';
 import { AlleDateien, DateienAnsicht } from './dateien';
+import { Bauvertraege } from './bauvertraege';
+import { DruckBlatt } from './druck';
 import { OfficeEinstellungen } from './office';
 import { Papierkorb } from './papierkorb';
 import { PlaeneAnsicht } from './plaene';
@@ -552,7 +554,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   postvorgang: { neuVorgabe: () => vorgangVorgabe(), ohneNeu: true, kartenZusatz: (z) => <VorgangSchriftverkehr z={z} />, kartenEinschub: { einleitung: (z) => <EinleitungDerArt z={z} />, text: (z) => <><AusDemBautagebuch z={z} /><NeueMaengelInsBautagebuch z={z} /></>, frist: (z) => <><FristInDieMaengel z={z} /><NaechsterSchritt z={z} /></> },
     knoepfe: (f) => (darf('postvorgang', 'schreiben') && f.projekt ? [{ titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeuWahlOffen(String(f.projekt)) }] : []) },
   // wie im Mock (Entscheidung 09.12.2026): drei Reiter wie der rechte Seitenbereich – am Bildschirm ausfüllen, auf Papier, zurück in die Plattform
-  bauvertrag: { kartenOben: (z) => <BauvertragArt z={z} /> },
+  bauvertrag: { kartenOben: (z) => <BauvertragArt z={z} />, kartenAngabenTitel: 'Am Bildschirm', kartenReiter: (z) => [{ titel: 'Auf Papier', inhalt: () => <DruckBlatt ausdruck="ava.bauvertrag" objekt={z.id} /> }] },
   besprechung: { kartenAngabenTitel: 'Am Bildschirm', kartenReiter: (z) => [{ titel: 'Auf Papier', inhalt: () => <BesprechungPapier z={z} /> }, { titel: 'Zurück in die Plattform', inhalt: () => <BesprechungZurueck z={z} /> }],
     kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} /> } },
   rechnung: { kartenZusatz: (z) => <RechnungLeiter rechnung={z} />,
@@ -704,6 +706,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
         zusatz={(x) => <div class="reihe"><button type="button" class="knopf klein" onClick={() => ausschreibungsdatenOeffnen(x)}>Eigenschaften …</button></div>} />;
     } },
   // Besprechung & Vergabe wie im alten Bauportal (Mock „Besprechung“): Bieter:innen mit Rang und Stand des Protokolls, Vergabe, Bauvertrag danach
+  'ava.bauvertraege': { mitte: (m) => <Bauvertraege {...m} />, ohneNeu: true, ohneDetails: true },   // Mock 10.12.2026: Aufträge links, der Vertrag groß daneben
   'ava.besprechungen': { mitte: (m) => <BesprechungVergabe {...m} />, ohneNeu: true, ohneDetails: true },   // das Protokoll steht groß in der Mitte (Mock 10.12.2026)
   'ava.preisspiegel': { mitte: (m) => <Preisspiegel {...m} />, ohneNeu: true,
     details: (_, heftzwecke, standard) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; const a = psAngebot() ? sicht.angebot?.[psAngebot()!] : undefined;

@@ -85,8 +85,9 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
             <For each={zeilen()}>{(z) => (
               <li classList={{ gewaehlt: gewaehlt()?.a.id === z.a.id, aus: z.a.werte.ausgeschlossen === true }}>
                 <button type="button" class="bv-zeile" onClick={() => waehlen(z.a)} title={z.p ? 'Protokoll rechts zeigen' : 'Bieter:in wählen'}>
-                  <span class="bv-name"><b>{name(z.a.werte.bieter)}</b><Show when={z.a.werte.beauftragt === true}> <span class="pille lvt-firma">beauftragt</span></Show></span>
-                  <span class="still-text">{z.w?.rang ? `Rang ${z.w.rang}` : 'nicht gewertet'}{z.w ? ` · ${eur(z.w.nachLass)} €` : ''}</span>
+                  <span class="bv-name"><b>{name(z.a.werte.bieter)}</b><Show when={z.a.werte.beauftragt === true}> <span class="pille lvt-firma">beauftragt</span></Show>
+                    <br /><small class="still-text">{z.w?.rang ? `Rang ${z.w.rang}` : 'nicht gewertet'}{z.w ? ` · ${eur(z.w.nachLass)} €` : ''}</small></span>
+                  <span />
                   <span class="bv-stand" title={stand(z.p).titel}>{stand(z.p).zeichen} {stand(z.p).titel}</span>
                 </button>
               </li>

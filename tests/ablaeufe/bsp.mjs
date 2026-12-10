@@ -68,7 +68,7 @@ ok(/Abgeschlossen/.test(await a.locator('.bsp-abgleich').innerText()), 'abgeschl
 await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click();
 if (!(await a.locator('.lvt-kopf .ps-kopf-bieter.gewaehlt', { hasText: 'Kunz' }).count())) await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: 'Kunz' }).first().click();
 await a.locator('.karte').getByRole('button', { name: 'Bauvertrag anlegen' }).click();
-const v = a.locator('.platz-rechts .karte');
+const v = a.locator('.bv-rechts .karte');   // Mock 10.12.2026: der Vertrag groß neben den Aufträgen
 await v.getByLabel('§ 2 Vertragsbestandteile').waitFor();
 const best = await v.getByLabel('§ 2 Vertragsbestandteile').inputValue();
 ok(/2\. das Protokoll der Angebotsbesprechung vom/.test(best) && /VOB\/B/.test(best), 'Bauvertrag: Bestandteile mit Protokoll und VOB/B');
@@ -80,7 +80,8 @@ await v.locator('.bv-art').getByRole('radio', { name: 'Privatperson' }).click();
 ok(/650a/.test(await v.getByLabel('§ 2 Vertragsbestandteile').inputValue()) && /BGB/.test(await v.locator('.bv-art').innerText()), 'Privatperson: Texte nach BGB neu, Hinweis darunter');
 await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
 ok(/VOB\/B/.test(await v.getByLabel('§ 2 Vertragsbestandteile').inputValue()), 'Rückgängig: wieder VOB/B');
-await a.locator('.platz-mitte tbody tr:not([aria-hidden])').first().waitFor(); const zl = await a.locator('.platz-mitte tbody tr:not([aria-hidden])').allInnerTexts(); ok(zl.length === 1 && /Malerarbeiten/.test(zl[0]), 'unter Bauverträge gelistet: ' + zl.join(' | ').replace(/\s+/g, ' '));
+const zl = await a.locator('.bv-bieter li').allInnerTexts(); ok(zl.length === 1 && /Kunz/.test(zl[0]) && /Malerarbeiten/.test(zl[0]) && /angelegt/.test(zl[0]), 'links unter den Aufträgen gelistet: ' + zl.join(' | ').replace(/\s+/g, ' '));
+await a.screenshot({ path: '/tmp/pruef/bauvertraege.png' });
 // Auftragsschreiben: derselbe Vertrag als Brief – Anrede mit Gegenstand, Abschnitte ohne §
 await v.getByRole('button', { name: /Drucken \/ PDF – Auftragsschreiben/ }).click();
 const ds = a.getByRole('dialog', { name: /Auftragsschreiben/ }); await ds.waitFor(); await a.waitForTimeout(400);
