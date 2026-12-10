@@ -28,7 +28,8 @@ export interface Datei { pfad: string; groesse: number; geaendert: string; erste
 export interface Fundzeile { pfad: string; groesse: number; geaendert: string; hinweis: string }
 /** Ein Schritt in Pläne & Dateien (Pfade relativ zum Projektordner) – wie server/ablage.ts Schritt. */
 export interface Ablageschritt { art: 'verschieben' | 'loeschen'; projekt: string; pfade: string[]; ziel?: string; zielProjekt?: string }
-export interface Fund { schluessel: string; titel: string; text: string; zeilen: Fundzeile[]; art?: FundArt; rat?: string; aktion?: Ablageschritt; tief?: boolean }
+export interface Fund { schluessel: string; titel: string; text: string; zeilen: Fundzeile[]; art?: FundArt; rat?: string; aktion?: Ablageschritt; tief?: boolean;
+  /** der Ordner der ersten Ebene, der zu keinem Projekt gehört – lässt sich als „kein Projektordner“ ausblenden (Wunsch 10.12.2026) */ ohneProjekt?: string }
 /** Ein Projektordner mit Änderungen im Zeitraum: wie viele Dateien neu oder geändert, wann zuletzt, wie viele Funde. */
 export interface Geaendert { ordner: string; dateien: number; zuletzt: string; funde: number }
 export interface Auswertung { funde: Record<FundArt, Fund[]>; anzahl: Record<FundArt, number>; geaendert: Geaendert[]; uebersprungen: number }
@@ -137,8 +138,11 @@ export function auswerten(q: Pruefdaten): Auswertung {
   const fund = (art: FundArt, titel: string, text: string, zeilen: Fundzeile[], rat?: string, aktion?: Ablageschritt, tief?: boolean, immer?: boolean) => {
     if (!immer && ab && !zeilen.some((z) => (Date.parse(z.geaendert) || 0) >= ab)) return;   // Zeitraum: nichts seit dann geändert
     anzahl[art]++;
-    if (funde[art].length < HOECHSTENS) funde[art].push({ schluessel: schluessel(art, zeilen.length ? zeilen.map((z) => z.pfad) : [titel]), titel, text, zeilen, art,
-      ...(rat ? { rat } : {}), ...(aktion ? { aktion } : {}), ...(tief ? { tief } : {}) });
+    if (funde[art].length >= HOECHSTENS) return;
+    const f: Fund = { schluessel: schluessel(art, zeilen.length ? zeilen.map((z) => z.pfad) : [titel]), titel, text, zeilen, art,
+      ...(rat ? { rat } : {}), ...(aktion ? { aktion } : {}), ...(tief ? { tief } : {}) };
+    funde[art].push(f);
+    return f;
   };
   const eigen = new Set(q.eigene ?? []), fremd = (pfad: string) => !eigen.has(pfad.split('/')[0]!);   // Ordner des Bauportals selbst: nicht untersuchen
   const alleDateien = q.dateien.filter((d) => mitzaehlen(d.pfad) && fremd(d.pfad)), alleOrdner = q.ordner.filter((o) => o && mitzaehlen(o) && fremd(o) && !/projektvorlage/i.test(o.split('/')[0]!));
@@ -176,6 +180,7 @@ export function auswerten(q: Pruefdaten): Auswertung {
   }
   const ordnerzeile = (o: string): Fundzeile => ({ pfad: o, groesse: 0, geaendert: iso(neu.get(o) ?? 0), hinweis: `${unter.get(o) ?? 0} Dateien` });
 
+  const ohne = (f: Fund | undefined, ordner: string) => { if (f) f.ohneProjekt = ordner; };
   /** Der Ordner gehört zu keinem Projekt im Bauportal: ohne Projekt gibt es keinen Papierkorb, also keinen Knopf – der Rat sagt, warum. */
   const ohneProjekt = (p: string, was: string) => `der Ordner „${top(p)}“ gehört zu keinem Projekt im Bauportal – am Projekt diesen Ordner wählen, dann räumt das Bauportal hier auf (${was})`;
   // doppelte Dateien: gleicher Inhalt – die größte Verschwendung zuerst
@@ -188,7 +193,7 @@ export function auswerten(q: Pruefdaten): Auswertung {
     if (kopien.length === r.length - 1 && pr) fund('doppelt', `${name(r[0]!.pfad)} · ${r.length} Kopien`, '', z, `${kopien.length === 1 ? 'die Kopie' : `die ${kopien.length} Kopien`} in den Papierkorb, „${name(r[0]!.pfad)}“ bleibt`,
       { art: 'loeschen', projekt: pr, pfade: kopien.map((d) => rel(d.pfad)) });
     // alles im selben Ordner, aber der gehört zu keinem Projekt im Bauportal: ohne Projekt gibt es keinen Papierkorb, also keinen Knopf
-    else if (kopien.length === r.length - 1) fund('doppelt', `${name(r[0]!.pfad)} · ${r.length} Kopien`, '', z, ohneProjekt(r[0]!.pfad, 'Kopien in den Papierkorb'));
+    else if (kopien.length === r.length - 1) ohne(fund('doppelt', `${name(r[0]!.pfad)} · ${r.length} Kopien`, '', z, ohneProjekt(r[0]!.pfad, 'Kopien in den Papierkorb')), top(r[0]!.pfad));
     else fund('doppelt', `${name(r[0]!.pfad)} · ${r.length} Kopien`, '', z, 'prüfen, welche Fassung gilt – Kopien in anderen Projekten von Hand entfernen');
   }
 
@@ -252,11 +257,11 @@ export function auswerten(q: Pruefdaten): Auswertung {
     for (const o of oben) {
       if (eingetragen.has(o)) continue;
       const k = haupt(o);
-      if (k && !codes.has(k)) fund('verwaist', o, 'Projektordner ohne Projekt im Bauportal', [ordnerzeile(o)], 'Projekt im Bauportal anlegen oder den Ordner ins Archiv legen');
+      if (k && !codes.has(k)) ohne(fund('verwaist', o, 'Projektordner ohne Projekt im Bauportal', [ordnerzeile(o)], 'Projekt im Bauportal anlegen oder den Ordner ins Archiv legen'), o);
       else if (!k) {
         const n = norm(o), best = q.projekte.map((p) => ({ p, r: aehnlich(n, norm(p.name)) })).sort((a, b) => b.r - a.r)[0];
-        fund('ohne_nr', o, best && best.r >= 0.6 ? `vermutlich ${nummerUndName(best.p)}` : 'kein passendes Projekt gefunden', [ordnerzeile(o)],
-          best && best.r >= 0.6 ? `auf dem Dateiserver in „${haupt(best.p.nummer)} ${o}“ umbenennen` : 'Projektnummer voranstellen oder ins Archiv legen');
+        ohne(fund('ohne_nr', o, best && best.r >= 0.6 ? `vermutlich ${nummerUndName(best.p)}` : 'kein passendes Projekt gefunden', [ordnerzeile(o)],
+          best && best.r >= 0.6 ? `auf dem Dateiserver in „${haupt(best.p.nummer)} ${o}“ umbenennen` : 'Projektnummer voranstellen oder ins Archiv legen'), o);
       }
     }
     const da = new Set(oben.map(haupt));

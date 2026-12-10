@@ -22,7 +22,7 @@ import { FUND_ARTEN, type Ergebnis, type Fund, type FundArt, type Zeitraum } fro
 
 interface Antwort {
   stand: { laeuft: boolean; start: string; prozent: number; text: string; dateien: number; fehler: string; halt: boolean };
-  ergebnis: Ergebnis | null; /** Stand der Vorabsuche ('' = keine) */ vorab: string; ok: string[]; erledigt: string[]; zurueck: number; ausfuehren: boolean;
+  ergebnis: Ergebnis | null; /** Stand der Vorabsuche ('' = keine) */ vorab: string; ok: string[]; /** Ordner, die bewusst kein Projekt sind */ keinProjekt?: string[]; erledigt: string[]; zurueck: number; ausfuehren: boolean;
 }
 const zeitText = (z: string) => (z ? new Date(z).toLocaleString('de', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 const tag = (z: string) => (z ? new Date(z).toLocaleDateString('de') : '');
@@ -105,6 +105,9 @@ export function AblageAufraeumen() {
           <Show when={erledigt().has(f.schluessel)} fallback={<>
             <button type="button" class="knopf" title={ok().has(f.schluessel) ? 'Den Fund wieder in der Liste zeigen' : 'So ist es richtig – den Fund ausblenden. Auf dem Dateiserver ändert sich nichts; der Fund kommt wieder, sobald sich an seinen Dateien etwas ändert.'}
               onClick={() => void tun('/api/ablagepruefung/ok', { schluessel: f.schluessel, an: !ok().has(f.schluessel) })}>{ok().has(f.schluessel) ? 'Doch zeigen' : 'Kein Problem'}</button>
+            <Show when={f.ohneProjekt}>{(o) => { const an = () => (d()?.keinProjekt ?? []).includes(o()); return (
+              <button type="button" class="knopf" title={an() ? `„${o()}“ wieder als möglichen Projektordner melden` : `„${o()}“ ist bewusst kein Projektordner (z. B. Akquise, Büro) – alle Hinweise „ohne Projekt“ dazu ausblenden. Auf dem Dateiserver ändert sich nichts.`}
+                onClick={() => void tun('/api/ablagepruefung/keinprojekt', { ordner: o(), an: !an() })}>{an() ? `„${o()}“ doch melden` : `„${o()}“ ist kein Projekt`}</button>); }}</Show>
             <Show when={f.aktion && darfAusfuehren()}><button type="button" class="knopf haupt" onClick={() => void tun('/api/ablagepruefung/ausfuehren', { schluessel: [f.schluessel] })}>
               {f.aktion!.art === 'loeschen' ? 'In den Papierkorb' : 'Verschieben'}</button></Show>
           </>}><span class="ab-erledigt">ausgeführt</span></Show>

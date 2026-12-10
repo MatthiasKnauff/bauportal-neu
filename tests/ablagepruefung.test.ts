@@ -39,6 +39,9 @@ test('Ablage aufräumen: alle Arten von Funden', () => {
   assert.ok(a.funde.ort.some((f) => f.zeilen[0]!.pfad === 'A200 Halle/Kopie/A100 Grundriss.pdf' && /A100/.test(f.text)), 'fremdes Kürzel');
   assert.deepEqual(a.funde.verwaist.map((f) => f.text).sort(), ['Projekt im Bauportal ohne Ordner auf dem Dateiserver', 'Projektordner ohne Projekt im Bauportal']);
   assert.ok(a.funde.verwaist.some((f) => f.titel === 'A300 Muster Wohnhaus'), 'Projekt ohne Ordner (archivierte nicht)');
+  // Wunsch 10.12.2026: ein Ordner ohne Projekt lässt sich als „kein Projekt“ ausblenden – der Fund nennt dafür den Ordner
+  assert.ok(a.funde.verwaist.filter((f) => f.text === 'Projektordner ohne Projekt im Bauportal').every((f) => f.ohneProjekt === f.titel), 'verwaister Ordner trägt seinen Namen');
+  assert.ok(a.funde.verwaist.filter((f) => f.text !== 'Projektordner ohne Projekt im Bauportal').every((f) => !f.ohneProjekt), 'Projekt ohne Ordner: kein Ordner zum Ausblenden');
   assert.equal(a.funde.ohne_nr[0]!.text, 'vermutlich A300 Muster Wohnhaus');
   assert.deepEqual(a.funde.alt.map((f) => f.titel).sort(), ['Bericht_old1.pdf', 'Grundriss_old.pdf', 'Schnitt.pdf.old2'], 'alte Stände: immer zum Löschen vorgeschlagen');
   assert.ok(a.funde.alt.every((f) => /Papierkorb/.test(f.rat ?? '')));

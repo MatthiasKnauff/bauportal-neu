@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-10-kein-projekt', zeit: '2026-12-10T09:00', stand: 'NEU', app: 'verwaltung', titel: 'Ablage aufräumen: Ordner ist kein Projekt', text: 'Ordner wie „Akquise“, die bewusst zu keinem Projekt gehören, lassen sich mit einem Klick ausblenden – die Startseite ist am PC außerdem breiter.' },
   { id: '2026-12-10-mails-leitung', zeit: '2026-12-10T08:45', stand: 'b7a4321d', app: 'post', titel: 'Mails für Büroleitung und Administrator:innen', text: 'Wer alle Projekte sieht (Büroleitung, Administrator:in), bekommt jetzt auch die Mails zu allen Projekten in den Posteingang – bisher kamen nur Mails zu Projekten, in denen man ausdrücklich Mitglied war.' },
   { id: '2026-12-10-bzp-menue', zeit: '2026-12-10T07:05', stand: '0729fce1', app: 'bauzeitenplan', titel: 'Bauzeitenplan: Rechtsklick wie bisher', text: 'Der Rechtsklick auf eine Leistung bietet wieder Fortschritt (0/50/100 %), Tiefer/Höher stufen, Verknüpfungen lösen und die Terminrüge – Kopieren, Einfügen und Duplizieren stehen unter „Bearbeiten“.' },
   { id: '2026-12-10-sicherheit-freigeben', zeit: '2026-12-10T05:10', stand: 'b5a02fee', app: 'ava', titel: 'Aufträge: Sicherheit freigeben', text: 'An den Sicherheiten des Auftrags gibt es wieder „Sicherheit freigeben …“ und die Hinweise zur Rückgabe der Bürgschaften und zum Ende der Verjährungsfrist.' },

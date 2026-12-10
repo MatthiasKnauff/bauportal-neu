@@ -21,7 +21,7 @@ import { jsonAus } from '../kern/werttext';
 
 interface Stand { laeuft: boolean; start: string; prozent: number; text: string; dateien: number; fehler: string; halt: boolean }
 
-const ERGEBNIS = 'ablagepruefung.ergebnis', OK = 'ablagepruefung.ok', ERLEDIGT = 'ablagepruefung.erledigt', ZURUECK = 'ablagepruefung.zurueck';
+const ERGEBNIS = 'ablagepruefung.ergebnis', KEIN_PROJEKT = 'ablagepruefung.keinprojekt', OK = 'ablagepruefung.ok', ERLEDIGT = 'ablagepruefung.erledigt', ZURUECK = 'ablagepruefung.zurueck';
 /** Die laufende Suche (Auftrag und wer) – sie überlebt einen Neustart des Servers (Update) und läuft danach von vorn weiter (07.12.2026:
  *  „Ablage aufräumen ist wieder tot“ – der Fortschritt lag nur im Speicher, ein Neustart nahm die Suche still mit). */
 const LAUF = 'ablagepruefung.lauf';
@@ -147,8 +147,10 @@ export function ablagepruefungRouten(app: FastifyInstance, db: Db, e: { nurAngem
   const antwort = async () => {
     // ein Ergebnis von vor dem Umbau (07.12.2026, ohne „geänderte Ordner“) passt nicht mehr zur Seite – dann neu suchen
     const roh = await lies<Ergebnis | null>(db, ERGEBNIS, null), ergebnis = roh && Array.isArray(roh.geaendert) ? roh : null, ok = await okLesen(db);
-    const aus = ergebnis ? Object.values(ergebnis.funde).flat().filter((f) => istOk(ok, f)).map((f) => f.schluessel) : [];
-    return { stand, ergebnis, vorab: (await lies<Vorab | null>(db, VORAB, null))?.zeit ?? '', ok: aus, erledigt: await lies<string[]>(db, ERLEDIGT, []), zurueck: (await lies<{ schritte: Schritt[] }>(db, ZURUECK, { schritte: [] })).schritte.length, ausfuehren: e.umgebung !== 'test' };
+    // Ordner der ersten Ebene, die bewusst kein Projekt sind (z. B. „Akquise“, Wunsch 10.12.2026): ihre Funde „ohne Projekt“ gelten als in Ordnung
+    const kein = new Set(await lies<string[]>(db, KEIN_PROJEKT, []));
+    const aus = ergebnis ? Object.values(ergebnis.funde).flat().filter((f) => istOk(ok, f) || (f.ohneProjekt && kein.has(f.ohneProjekt))).map((f) => f.schluessel) : [];
+    return { stand, ergebnis, vorab: (await lies<Vorab | null>(db, VORAB, null))?.zeit ?? '', ok: aus, keinProjekt: [...kein], erledigt: await lies<string[]>(db, ERLEDIGT, []), zurueck: (await lies<{ schritte: Schritt[] }>(db, ZURUECK, { schritte: [] })).schritte.length, ausfuehren: e.umgebung !== 'test' };
   };
   const starten = async (wer: string, auf: Auftrag, text = 'Beginne …') => {
     stand = { laeuft: true, start: new Date().toISOString(), prozent: 0, text, dateien: 0, fehler: '', halt: false };
@@ -183,6 +185,16 @@ export function ablagepruefungRouten(app: FastifyInstance, db: Db, e: { nurAngem
     return antwort();
   });
   app.post('/api/ablagepruefung/halt', { preHandler: e.nurAngemeldet }, async (req) => { nurAdmin(req); if (stand.laeuft) stand.halt = true; return antwort(); });
+  // ein Ordner der ersten Ebene ist bewusst kein Projektordner – seine Funde „ohne Projekt“ nicht mehr melden (wieder zeigen: an = false)
+  app.post('/api/ablagepruefung/keinprojekt', { preHandler: e.nurAngemeldet }, async (req) => {
+    nurAdmin(req);
+    const b = (req.body ?? {}) as { ordner?: unknown; an?: unknown };
+    if (typeof b.ordner !== 'string' || !b.ordner.trim() || b.ordner.includes('/') || b.ordner.length > 300) throw new Ablehnung('Unbekannter Ordner');
+    const l = new Set(await lies<string[]>(db, KEIN_PROJEKT, []));
+    if (b.an) l.add(b.ordner); else l.delete(b.ordner);
+    await setze(db, KEIN_PROJEKT, [...l].sort());
+    return antwort();
+  });
   app.post('/api/ablagepruefung/ok', { preHandler: e.nurAngemeldet }, async (req) => {
     nurAdmin(req);
     const b = (req.body ?? {}) as { schluessel?: unknown; an?: unknown };
