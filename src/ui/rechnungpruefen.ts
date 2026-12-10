@@ -74,19 +74,31 @@ export function aufmassVon(lvId: () => string | undefined) {
 export function gewaehlteRechnung(lvId: string): Zeile | null { const R = rechnungenVon(lvId); return R.find((x) => x.id === rechnungWahl()) ?? aktuelleRechnung(R); }
 
 /** Neue Rechnung (Menü am Knopf): offene Rechnung derselben Kette erst prüfen – sie baut auf ihr auf. */
+/** Darf eine neue Rechnung dieser Art angelegt werden? Freigabe der Sicherheit: nur, wenn noch etwas einbehalten ist (si: der Stand). */
+const sperreVon = (R: Zeile[], lv: Zeile, art: string) => {
+  const si = art === 'sicherheit' ? sicherheitStand(R, bedingungenVon(lv.id)) : null;
+  return { si, grund: neueGesperrt(R, art) ?? (si && si.offen <= 0.5 ? 'Es ist nichts einbehalten, das freigegeben werden könnte.' : null) };
+};
+/** Neue Rechnung des Auftrags anlegen (Menü „＋ Rechnung“, Karte des Auftrags „Sicherheit freigeben …“): die Freigabe der Sicherheit
+ *  vorbelegt mit dem, was noch einbehalten ist; der Prüfweg wie bei der letzten Rechnung dieser Art. Gibt die Kennung oder den Grund, warum nicht. */
+export function rechnungAnlegen(lv: Zeile, art: string): { id?: string; grund?: string } {
+  const R = rechnungenVon(lv.id), auftrag = angeboteVon(lv.id).find((a) => a.werte.beauftragt === true), titel = RECHNUNGSARTEN.find((a) => a.wert === art)?.titel ?? 'Rechnung';
+  const { si, grund } = sperreVon(R, lv, art);
+  if (grund) return { grund };
+  const id = neueKennung(), vor = [...R].reverse().find((x) => x.werte.art === art);
+  ausfuehren({ objekt: 'rechnung', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt ?? null, lv: lv.id, firma: auftrag?.werte.bieter ?? null, art, status: 'offen', eingang: heuteIso(),
+    ...(art === 'abschlag' || art === 'schluss' || art === 'nachtrag' ? { pruefweg: String(vor?.werte.pruefweg ?? 'aufmass') } : {}), ...(si ? { betrag: si.offen } : {}) } }, `Neue ${titel}`);
+  return { id };
+}
+
 export function neueRechnung(e: MouseEvent, lv: Zeile, danach: (id: string) => void): void {
-  const R = rechnungenVon(lv.id), auftrag = angeboteVon(lv.id).find((a) => a.werte.beauftragt === true);
+  const R = rechnungenVon(lv.id);
   const arten = RECHNUNGSARTEN.filter((a) => (lv.werte.ohne_lv ? a.wert === 'einzel' || a.wert === 'stundenlohn' : a.wert !== 'einzel'));
   zeigeMenue(e, arten.map((a) => {
-    // Freigabe der Sicherheit: vorbelegt mit dem, was noch einbehalten ist – ohne Einbehalt gibt es nichts freizugeben
-    const si = a.wert === 'sicherheit' ? sicherheitStand(R, bedingungenVon(lv.id)) : null;
-    const grund = neueGesperrt(R, a.wert) ?? (si && si.offen <= 0.5 ? 'Es ist nichts einbehalten, das freigegeben werden könnte.' : null);
+    const { si, grund } = sperreVon(R, lv, a.wert);
     return { titel: grund ? `${a.titel} – gesperrt` : si ? `${a.titel} (noch einbehalten ${geld(si.offen)} €)` : a.titel, tun: () => {
-      if (grund) { hinweis(grund); return; }
-      const id = neueKennung(), vor = [...R].reverse().find((x) => x.werte.art === a.wert);
-      ausfuehren({ objekt: 'rechnung', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt ?? null, lv: lv.id, firma: auftrag?.werte.bieter ?? null, art: a.wert, status: 'offen', eingang: heuteIso(),
-        ...(a.wert === 'abschlag' || a.wert === 'schluss' || a.wert === 'nachtrag' ? { pruefweg: String(vor?.werte.pruefweg ?? 'aufmass') } : {}), ...(si ? { betrag: si.offen } : {}) } }, `Neue ${a.titel}`);
-      danach(id);
+      const x = rechnungAnlegen(lv, a.wert);
+      if (x.grund) hinweis(x.grund); else danach(x.id!);
     } };
   }));
 }

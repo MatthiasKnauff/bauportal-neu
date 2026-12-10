@@ -54,6 +54,7 @@ import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
 import { mailSchreiben } from './versand';
 import type { Anhang } from '../module/verwaltung/versand';
 import { datumText, heuteIso as heute } from '../kern/datum';
+import { rechnungAnlegen } from './rechnungpruefen';
 import { neuerSchluessel } from '../module/projekte/freigabe';
 import { partnerLink } from './freigaben';
 import { geld as eur, nummerUndName, projektTitel } from '../kern/werttext';
@@ -458,9 +459,17 @@ function Sicherheiten(p: { lv: Zeile }): JSX.Element {
     if (form !== 'buergschaft') return `${s} Einbehalt`;
     return `${s} als Bürgschaft – ${rueckgabe ? `zurückgegeben am ${de(rueckgabe)}` : eingang ? `eingegangen am ${de(eingang)}` : 'noch nicht eingegangen (bis dahin Einbehalt)'}`;
   };
+  // wie bisher: Vertragserfüllungsbürgschaft nach der Abnahme zurückgeben; Verjährung in 60 Tagen oder vorbei – Sicherheit freigeben bzw. Bürgschaft zurückgeben
+  const warnungen = () => { const x = w(), ende = gewaehrleistungBis(b()), t: string[] = [];
+    if (x.ve_form === 'buergschaft' && x.ve_eingang && !x.ve_rueckgabe && x.abnahme && (x.ma_form !== 'buergschaft' || x.ma_eingang)) t.push('Abnahme ist erfolgt – Vertragserfüllungsbürgschaft zurückgeben (sobald die Sicherheit für Mängelansprüche vorliegt).');
+    const tage = ende ? Math.round((Date.parse(`${ende}T12:00:00`) - Date.parse(`${heute()}T12:00:00`)) / 864e5) : null;
+    if (tage != null && tage <= 60 && (stand().offen > 0.5 || (x.ma_form === 'buergschaft' && x.ma_eingang && !x.ma_rueckgabe)))
+      t.push(tage < 0 ? `Verjährungsfrist für Mängelansprüche ist seit ${-tage} Tagen abgelaufen – Sicherheit freigeben bzw. Bürgschaft zurückgeben (vorher Mängel prüfen).` : `Verjährungsfrist für Mängelansprüche endet in ${tage} Tagen (${de(ende)}) – Begehung und Mängel prüfen, danach Sicherheit freigeben.`);
+    return t; };
   return (
     <div class="ava-sicherheiten">
       <h3 class="ava-leiter-titel">Sicherheiten</h3>
+      <For each={warnungen()}>{(t) => <p class="fehler-text klein-text">⚠ {t}</p>}</For>
       <dl class="angaben">
         <dt>Vertragserfüllung</dt><dd>{art(w().ve_form, b().ve, w().ve_eingang, w().ve_rueckgabe, 5)}</dd>
         <dt>Abnahme</dt><dd>{w().abnahme ? de(w().abnahme) : 'noch nicht'}</dd>
@@ -468,7 +477,8 @@ function Sicherheiten(p: { lv: Zeile }): JSX.Element {
       </dl>
       <Show when={stand().einbehalten || stand().freigegeben}>
         <p class="re-zahlen"><span>einbehalten <b>{eur(stand().einbehalten)} €</b></span><span>freigegeben <b>{eur(stand().freigegeben)} €</b></span><span>noch einbehalten <b>{eur(stand().offen)} €</b></span></p>
-        <Show when={stand().offen > 0.5}><p class="still-text klein-text">Freigeben (Austausch gegen Bürgschaft oder nach Ablauf der Verjährung): unter „Rechnungen“ ＋ Rechnung → „Freigabe der Sicherheit“.</p></Show>
+        <Show when={stand().offen > 0.5 && darf('rechnung', 'schreiben')}><p><button type="button" class="knopf klein" title="Freigabe der Sicherheit als eigene Rechnung – gegen Bürgschaft (Austausch, VOB/B § 17 Abs. 3) oder nach Ablauf der Verjährungsfrist"
+          onClick={() => { const x = rechnungAnlegen(p.lv, 'sicherheit'); if (x.grund) hinweis(x.grund); else springeZu('rechnung', x.id!, { modul: 'ava', ansicht: 'rechnungen' }); }}>Sicherheit freigeben …</button></p></Show>
       </Show>
       <button type="button" class="knopf klein" onClick={() => springeZu('lv', p.lv.id, { modul: 'ava', ansicht: 'lvs' })}>Vertragsbedingungen und Sicherheiten …</button>
     </div>

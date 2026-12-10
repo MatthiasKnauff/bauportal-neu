@@ -124,6 +124,7 @@ await a.getByRole('tab', { name: 'Aufträge' }).click(); await a.waitForTimeout(
 const si = await a.locator('.ava-sicherheiten').innerText();
 ok(/Vertragserfüllung\s*5 % Einbehalt/.test(si) && /Abnahme\s*noch nicht/.test(si) && /4 Jahre ab Abnahme/.test(si), 'Aufträge: Sicherheiten (Vorgabe 5 % Einbehalt, 4 Jahre)');
 ok(/einbehalten\s*50,00 €/.test(si) && /noch einbehalten\s*50,00 €/.test(si), 'Aufträge: Stand der Sicherheit aus der geprüften R-1 (1.000 × 5 %) – ' + si.replace(/\s+/g, ' ').slice(-160));
+ok(await a.locator('.ava-sicherheiten').getByRole('button', { name: 'Sicherheit freigeben …' }).count() === 1, 'Aufträge: „Sicherheit freigeben …“ wie bisher an der Karte');
 // Aufmaßprüfung je Rechnung: offen ist R-2; lt. Firma ↔ aufgemessen, mal EP des Auftrags (Maler Kunz: 7,50 / 9,00)
 await a.getByRole('tab', { name: 'Aufmaßprüfung' }).click(); await a.locator('.am-leiste').waitFor(); await lvOeffnen('Malerarbeiten');
 ok(/R-1/.test(await a.locator('.am-leiste').innerText()) && /R-2/.test(await a.locator('.am-rechnung.an').innerText()), 'Leiste der Rechnungen: R-2 (offen) gewählt');
