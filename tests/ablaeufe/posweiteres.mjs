@@ -7,6 +7,10 @@ const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+// Regel 10.12.2026: vor dem Speichern wird der Ordner gezeigt – bestätigen
+const ablegenBestaetigen = async (wo) => { const f = a.getByRole('dialog', { name: /^Ablegen – / });
+  ok(await f.getByLabel('Ordner im Projektordner').waitFor({ timeout: 30000 }).then(() => true, () => false), `${wo}: Ordner wird vor dem Speichern gezeigt`);
+  await f.getByRole('button', { name: 'Ablegen', exact: true }).click(); };
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 let S = await snap();
 const lv = S.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name)), pr = lv.werte.projekt;
@@ -101,10 +105,11 @@ await a.keyboard.press('Escape'); await a.waitForTimeout(200);
 { const vor = await fenster.locator('.schwebefenster-kopf strong').innerText();
   await fenster.evaluate((el) => { const dt = new DataTransfer(); const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
     dt.items.add(new File([png], 'foto.png', { type: 'image/png' })); for (const t of ['dragenter', 'dragover', 'drop']) el.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt })); });
-  // wie bisher: hängt sofort an der Position im Fenster – ohne Ablage-Fenster
+  // hängt an der Position im Fenster; der Ordner wird vor dem Speichern gezeigt (Regel 10.12.2026)
+  await ablegenBestaetigen('Drag & Drop');
   let dok = null; for (let n = 0; n < 40 && !dok; n++) { await a.waitForTimeout(500); dok = (await snap()).dokument?.find((x) => !x.geloescht && x.werte.bezug && x.werte.name && /foto/i.test(String(x.werte.name))); }
   const pos = (await snap()).lv_position.find((x) => x.id === dok?.werte.bezug);
-  ok(!!dok && !(await a.getByRole('dialog').filter({ hasText: 'foto.png' }).count()) && vor.includes(String(pos?.werte.kurztext ?? '§')), 'Drag & Drop: Foto ins Fenster gezogen – hängt ohne Ablage-Fenster an dieser Position');
+  ok(!!dok && vor.includes(String(pos?.werte.kurztext ?? '§')), 'Drag & Drop: Foto ins Fenster gezogen – hängt an dieser Position');
   // Ordner nach der Ablageregel „Fotos an LV-Positionen“ (Entscheidung 07.12.2026): neben das LV des Gewerks, Unterordner Fotos – nie „Positionen/Fotos“
   ok(dok?.werte.ort !== 'ablage' || /Leistungsverzeichnisse\/LV [^/]*\/Fotos\//.test(String(dok?.werte.pfad)), 'LV-Foto im Ordner des LV: ' + dok?.werte.ort + ' ' + dok?.werte.pfad); }
 await reiter('Fotos & Dokumente');
@@ -120,8 +125,8 @@ await eig('Wand 24');
 await reiter('Fotos & Dokumente');
 ok(!(await karte.locator('.pos-bilder > summary').count()) && await karte.locator('.pos-bilder input[type=file]').count() === 1, 'Reiter Foto: ohne Aufklappen');
 await karte.locator('.pos-bilder input[type=file]').setInputFiles('/tmp/pruef/skizze.png');
+await ablegenBestaetigen('im Fenster');
 for (let n = 0; n < 40 && !(await karte.locator('.pos-bilder .dok-kachel').count()); n++) await a.waitForTimeout(500);
-ok(!(await a.locator('[role=dialog]').filter({ hasText: 'Ablegen' }).count()), 'im Fenster: Foto ohne Ablage-Fenster angehängt');
 S = await snap();
 const dk = (S.dokument ?? []).find((d) => d.werte.bezug === p('Wand 24').id && !d.geloescht);
 ok(dk && dk.werte.bezug_objekt === 'lv_position', 'Dokument gehört zur Position');
@@ -152,7 +157,7 @@ await eig('Wand 24'); await reiter('Fotos & Dokumente');
 // „Nur von der Position lösen“ lässt die Datei, wo sie ist
 { await eig('Wand 24'); await reiter('Fotos & Dokumente');
   const kacheln = karte.locator('.pos-bilder .dok-kachel');
-  await karte.locator('.pos-bilder input[type=file]').setInputFiles('/tmp/pruef/skizze.png');
+  await karte.locator('.pos-bilder input[type=file]').setInputFiles('/tmp/pruef/skizze.png'); await ablegenBestaetigen('Rückfrage beim Löschen');
   for (let n = 0; n < 40 && !(await kacheln.count()); n++) await a.waitForTimeout(500);
   const d = (await snap()).dokument.filter((x) => !x.geloescht && x.werte.bezug === p('Wand 24').id).at(-1);
   await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'dokument', art: 'aendern', objektId: d.id, werte: { ort: 'ablage', pfad: 'Fotos/skizze.png' } }] } });
@@ -167,7 +172,7 @@ await eig('Wand 24'); await reiter('Fotos & Dokumente');
 // dieselbe Rückfrage, wenn die ganze Position gelöscht wird (08.12.2026) – die Knöpfe stehen in einer Zeile
 { await eig('Wand 11,5'); await reiter('Fotos & Dokumente');
   const kacheln = karte.locator('.pos-bilder .dok-kachel');
-  await karte.locator('.pos-bilder input[type=file]').setInputFiles('/tmp/pruef/skizze.png');
+  await karte.locator('.pos-bilder input[type=file]').setInputFiles('/tmp/pruef/skizze.png'); await ablegenBestaetigen('Rückfrage beim Löschen');
   for (let n = 0; n < 40 && !(await kacheln.count()); n++) await a.waitForTimeout(500);
   const pos = p('Wand 11,5'), d = (await snap()).dokument.filter((x) => !x.geloescht && x.werte.bezug === pos.id).at(-1);
   await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'dokument', art: 'aendern', objektId: d.id, werte: { ort: 'ablage', pfad: 'Fotos/wand.png' } }] } });

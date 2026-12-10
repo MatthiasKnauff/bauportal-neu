@@ -28,6 +28,8 @@ writeFileSync('/tmp/pruef/rechnung-pinsel.pdf', pdf([[60, 60, 'Malerbetrieb Pins
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+// Regel 10.12.2026: vor dem Speichern im Projektordner zeigt das Bauportal den Ordner – im Fenster „Ablegen“ bestätigen
+const ablegenBestaetigen = async () => { const f = a.getByRole('dialog', { name: /^Ablegen – / }); await f.waitFor({ timeout: 30000 }); ok(/Ordner im Projektordner/.test(await f.innerText()), 'Ordner wird vor dem Speichern gezeigt'); await f.getByRole('button', { name: 'Ablegen', exact: true }).click(); await a.waitForTimeout(1500); };
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const projekt = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name)).id;
 const firma = crypto.randomUUID();
@@ -46,7 +48,7 @@ ok(/Malerbetrieb Pinsel/.test(await d.innerText()), 'Firma aus den Adressen erka
 await d.getByRole('button', { name: /^Auftrag \(LV\)/ }).click(); await a.getByRole('option', { name: 'Neues LV aus der Rechnung' }).click();
 ok(/Preise der Rechnung als Angebot/.test(await d.innerText()) && /beauftragt/.test(await d.innerText()), 'Kette: Angebot und Auftrag mit Schiebern');
 await a.screenshot({ path: '/tmp/pruef/rechnungpdf.png' });
-await d.getByRole('button', { name: 'Einlesen' }).click(); await a.waitForTimeout(5000);
+await d.getByRole('button', { name: 'Einlesen' }).click(); await a.waitForTimeout(1500); await ablegenBestaetigen(); await a.waitForTimeout(2000);
 const o = await S(), r = o.rechnung.find((x) => !x.geloescht && x.werte.nummer === 'R-2026-77');
 const lv = r && o.lv.find((x) => x.id === r.werte.lv), pos = lv ? o.lv_position.filter((x) => !x.geloescht && x.werte.lv === lv.id) : [];
 const ang = lv && o.angebot.find((x) => !x.geloescht && x.werte.lv === lv.id);
@@ -102,7 +104,7 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.random
 await a.waitForTimeout(800);
 await a.locator('.lv-liste-unter').last().click(); await a.waitForTimeout(600);
 const [fc2] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: 'Rechnung der Firma dazulegen …' }).click()]);
-await fc2.setFiles('/tmp/pruef/rechnung-pinsel.pdf'); await a.waitForTimeout(6000);
+await fc2.setFiles('/tmp/pruef/rechnung-pinsel.pdf'); await a.waitForTimeout(3000); await ablegenBestaetigen(); await a.waitForTimeout(2000);
 { const o2 = await S(), x = o2.rechnung.find((y) => y.id === r2);
   ok(x.werte.nummer === 'R-2026-77' && x.werte.betrag === 2300 && x.werte.datum === '2026-12-02' && !!x.werte.auslese, 'dazugelegt: leere Angaben aus der Datei, Datum bleibt, Stellen gemerkt');
   ok(o2.rechnungsmenge.filter((y) => !y.geloescht && y.werte.rechnung === r2).length === 2 && o2.dokument.some((y) => !y.geloescht && y.werte.bezug === r2), 'Mengen laut Firma und Original bei der Rechnung'); }

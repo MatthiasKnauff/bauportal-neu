@@ -334,11 +334,25 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
   };
 
   // Das PDF in den Projektordner legen – als neue Datei; nur Ausdrucke mit „ersetzen“ (GEPRÜFT) ersetzen eine ältere Fassung
+  // Wohin das PDF käme (Regel 10.12.2026: vor dem Speichern zeigen, änderbar) – Projekt, Ordner im Projektordner, Dateiname
+  app.post('/api/druck/ablageziel', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string };
+    if (!KENNUNG.test(b.objekt ?? '')) throw new Ablehnung('Was gedruckt werden soll, fehlt');
+    const s = await seiteBauen(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), String(b.objekt ?? ''));
+    if (!s.projekt) throw new Ablehnung('Dieser Ausdruck gehört zu keinem Projekt');
+    return { projekt: s.projekt, ordner: s.ordner ?? '', name: s.name };
+  });
   app.post('/api/druck/ablegen', { preHandler: e.nurAngemeldet }, async (req) => {
-    const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string; ohne?: unknown; skizze?: unknown; karte?: unknown };
+    const b = (req.body ?? {}) as { ausdruck?: string; objekt?: string; ohne?: unknown; skizze?: unknown; karte?: unknown; ordner?: unknown };
     if (!KENNUNG.test(b.objekt ?? '')) throw new Ablehnung('Was gedruckt werden soll, fehlt');
     const s = await seiteBauen(e.db, e.register, req.benutzer!, String(b.ausdruck ?? ''), String(b.objekt ?? ''), ohneAus(b), b.skizze === true, kartenAuftragLesen(b.karte));
     if (!s.projekt) throw new Ablehnung('Dieser Ausdruck gehört zu keinem Projekt');
+    // der vor dem Speichern gewählte Ordner (relativ zum Projektordner) – nie nach oben hinaus
+    if (typeof b.ordner === 'string') {
+      const o = b.ordner.trim().replace(/^\/+|\/+$/g, '');
+      if (o.length > 300 || o.includes('\\') || o.split('/').some((t) => t === '..' || t === '.')) throw new Ablehnung('Dieser Ordner geht nicht');
+      s.ordner = o;
+    }
     const hindernis = await ablageHindernis(e.db, e.umgebung, s.projektdaten);
     if (hindernis) throw new Ablehnung(hindernis);
     const r = await seiteAblegen(req.benutzer!, String(b.ausdruck ?? ''), b.objekt!, s, await pdfVon(s));

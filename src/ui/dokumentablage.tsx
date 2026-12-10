@@ -3,6 +3,7 @@
 // ein Dialog zeigt alles zum Prüfen → „Ablegen“ legt das Original in den Projektordner und den Eintrag an (Rechnung, Angebot …).
 // Vorbelegt ist die Art der Seite, auf der man steht; erkennt der Text ausdrücklich etwas anderes (eine Rechnung, ein anderes
 // Projekt), steht das Erkannte drin und das Feld blinkt rot. Was es gibt, sagen die Beipackzettel (dokumentarten).
+import { Rahmen } from './baukasten/rahmen';
 import { angebotEinlesenOeffnen } from './angeboteinlesen';
 import { groesse } from './ordnerfenster';
 import { dateiZeigen } from './baukasten/ansehen';
@@ -19,6 +20,7 @@ import { reiterFuerAlle } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { OrdnerBaum } from './dateien';
+import { nichtMehrFragen, ohneFrage } from './ablagefrage';
 import { FeldEingabe } from './baukasten/feld';
 import { projektId, mitProjektordner } from './projekt';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
@@ -201,6 +203,7 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
     try {
       const r = await ruf<{ ort: string; name: string; pfad: string; schon?: boolean }>('/api/dokument/ablegen', { id: neueKennung(), projekt: projekt(), art: a().titel, name: name() ?? vorschlagName(), unterordner: ordner(),
         inhalt: await base64(p.o.datei), vorschau: g()!.vorschau, bezug_objekt: m?.name ?? zu?.objekt ?? '', bezug: bezug ?? zu?.id ?? '', eingang: heute(), quelle: p.o.woher.quelle ?? '', zweite_kopie: zweiteKopie() ? 'ja' : '' });
+      if (nichtFragen()) void nichtMehrFragen(`dok:${art()}`, true, a().titel);
       await p.o.woher.nachher?.();
       hinweis(r.schon ? `Gleicher Inhalt lag schon im Projekt („${r.pfad}“) – eingetragen ist ein Verweis darauf, keine zweite Kopie.`
         : `„${r.name}“ ${r.ort === 'ablage' ? `liegt im Projektordner unter ${ordner()}` : 'liegt im Bauportal (Testserver oder Projekt ohne Ordner)'}.`);
@@ -210,14 +213,17 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
   };
   const blink = (k: string, inhalt: JSX.Element) => <div class="dok-feld" classList={{ 'dok-rot': rot().has(k) }}>{inhalt}</div>;
   const zusammenhang = () => ({ projekt: projekt() });
-  // direkt: ohne Rückfrage ablegen, sobald gelesen und nichts fehlt (sonst wie immer das Fenster); ein Fehler beim Lesen steht als Meldung da
+  // direkt (eindeutig zuzuordnen): ohne Rückfrage ablegen nur, wenn die Rückfrage abgeschaltet ist (Regel 10.12.2026: sonst immer das Fenster
+  // mit dem gewählten Ordner, änderbar) – sobald gelesen und nichts fehlt; ein Fehler beim Lesen steht als Meldung da
+  const ohneRueckfrage = () => !!p.o.woher.direkt && ohneFrage(`dok:${art()}`);
+  const [nichtFragen, setNichtFragen] = createSignal(false);
   let direktLos = false;
   createEffect(() => {
-    if (!p.o.woher.direkt || direktLos) return;
+    if (!ohneRueckfrage() || direktLos) return;
     if (p.o.stand().fehler) { direktLos = true; hinweis(`${p.o.datei.name}: ${p.o.stand().fehler}`, { art: 'fehler' }); weiter(); return; }
     if (g() && !fehlt()) { direktLos = true; void ablegen(); }
   });
-  const sichtbar = () => !p.o.woher.direkt || (!!g() && !!fehlt());
+  const sichtbar = () => !ohneRueckfrage() || (!!g() && !!fehlt());
   return (<Show when={sichtbar()}>
     <Dialog titel={`Ablegen – ${p.o.datei.name}${p.rest ? ` (noch ${p.rest})` : ''}`} gross onAbbrechen={weiter} geaendert={() => true}
       knoepfe={<><button class="knopf" onClick={weiter}>Abbrechen</button>
@@ -254,6 +260,7 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
                 </Show>
                 <input value={ordnerText()} disabled={vorschlag().herkunft === 'fest'} onInput={(e) => setEigenerOrdner(e.currentTarget.value)} aria-label="Ordner im Projektordner" />
                 <small class="still-text">{eigenerOrdner() != null && ordner() !== vorschlag().ordner ? 'eigene Wahl – das Projekt merkt sie sich' : HERKUNFT_TEXT[vorschlag().herkunft]}</small></div>
+              <Show when={p.o.woher.direkt}><label class="haken"><input type="checkbox" checked={nichtFragen()} onChange={(e) => setNichtFragen(e.currentTarget.checked)} /> für „{a().titel}“ nicht mehr fragen (Mein Konto → Ablage stellt es zurück)</label></Show>
               <p class="still-text klein-text">{g()!.ocr ? 'Text per Texterkennung gelesen · ' : ''}{a().objekt ? `daraus wird: ${modell()?.titel}` : zu ? `gehört zu: ${zu.titel}` : 'wird nur abgelegt'}</p>
             </div>
           </div>
@@ -307,14 +314,10 @@ export function EingangAnsicht(): JSX.Element {
   };
   const neue = () => (stand()?.dateien ?? []).filter((d) => ENDUNGEN.test(d.name) && !abgelegt().has(quelle(d)));
   return (
-    <div class="eingang">
-      <div class="ps-kopf">
-        <h2>Eingang (Scans)</h2>
-        <div class="eingang-knoepfe">
-          <button type="button" class="knopf" onClick={() => void laden()}>Neu laden</button>
-          <button type="button" class="knopf haupt" disabled={!neue().length || !darf('dokument', 'schreiben')} onClick={() => void ablegen(neue())}>Alle neuen ablegen ({neue().length})</button>
-        </div>
-      </div>
+    <Rahmen schluessel="dateien.eingang"
+      knoepfe={[{ titel: 'Neu laden', zeichen: 'aktualisieren', gruppe: 'Eingang', tun: () => void laden() },
+        { titel: `Alle neuen ablegen (${neue().length})`, zeichen: 'datei_hoch', gruppe: 'Eingang', gesperrt: !neue().length || !darf('dokument', 'schreiben'), tun: () => void ablegen(neue()) }]}
+      inhalt={<div class="blatt">
       <Show when={!fehler()} fallback={<p class="feld-fehler">{fehler()}</p>}>
         <Show when={stand()} fallback={<p class="still-text">Der Eingangsordner wird gelesen …</p>}>{(s) => (
           <>
@@ -338,6 +341,6 @@ export function EingangAnsicht(): JSX.Element {
           </>
         )}</Show>
       </Show>
-    </div>
+    </div>} />
   );
 }

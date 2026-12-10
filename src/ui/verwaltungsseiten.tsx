@@ -1,5 +1,6 @@
 // Seiten der Verwaltung und „Für mich“ (aus ansichten.tsx gelöst, Ratschlag Prüf-KI 01.12.2026): Ablage und Projektordner,
 // Ablageordner je Rolle, Kennwort eines Benutzers, Mein Konto, Darstellung.
+import { MeineAblage } from './ablagefrage';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { MeineMeldungen } from './meldungen';
 import { MeineUnterschrift } from './baukasten/unterschrift';
@@ -253,6 +254,7 @@ export function MeinKonto() {
     <VorOrtErkennen />
     <MeineSignatur />
     <MeinPostfach />
+    <MeineAblage />
     <Kartenrahmen label="Posteingang" titel="Posteingang">
     <p class="still-text klein-text">Mails zu deinen Projekten aus deinem Postfach (oben „Postfach“) – als Übersicht in „Alles offen“; Rechnungen, Nachträge, Angebote und Pläne gleich als Aufgabe mit Frist. Gelesen wird nur, nichts im Postfach geändert.</p>
     <For each={['eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? (n === 'eingang_rhythmus' ? 'tag' : n === 'eingang_uhrzeit' ? '08:00' : 1)}

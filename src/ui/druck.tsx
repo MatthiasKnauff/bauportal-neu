@@ -2,6 +2,7 @@
 // Server zum PDF). Wer die Druckeinstellungen des Büros ändern darf, klickt in der Vorschau an, was er ändern will.
 // Die Vorschau entsteht auf dem Gerät aus den Daten, die schon da sind – sofort und auch ohne Netz.
 import { imPapierkorbAbgelegt } from '../kern/ablageordner';
+import { ablegenFragen } from './ablagefrage';
 import { skizzeEinladen } from './skizzeeinladen';
 import { uebertragSetzen } from '../kern/uebertrag';
 import { seitenSetzen } from './seiten';
@@ -372,12 +373,18 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
     catch (err) { hinweis((err as Error).message); }
     finally { setLaeuft(false); }
   });
+  // vor dem Speichern den Ordner zeigen, änderbar (Regel 10.12.2026, Baustein ablagefrage) – eindeutig: der Eintrag gehört zu diesem Ausdruck
   const ablegen = () => mitSkizzeFragen(async (mit) => {
+    let ziel: { projekt: string; ordner: string; name: string };
+    try { ziel = await ruf('/api/druck/ablageziel', { ausdruck: a.id, objekt: p.objekt }); } catch (err) { fehlerMelden(err); return; }
+    ablegenFragen({ art: `druck:${a.id}`, titel: a.titel, projekt: ziel.projekt, ordner: ziel.ordner, name: ziel.name, weiter: (ordner) => ablegenNach(mit, ordner) });
+  });
+  const ablegenNach = async (mit: boolean, ordner: string) => {
     setLaeuft(true);
-    try { const r = await ruf<{ pfad: string; kennwort?: boolean }>('/api/druck/ablegen', { ausdruck: a.id, objekt: p.objekt, ohne: ohne(), ...(mit ? { skizze: true } : {}), ...(karte() ? { karte: karte() } : {}) }); hinweis(`Im Projektordner abgelegt${r.kennwort ? ' (mit Kennwort)' : ''}: ${r.pfad}`); }
+    try { const r = await ruf<{ pfad: string; kennwort?: boolean }>('/api/druck/ablegen', { ausdruck: a.id, objekt: p.objekt, ohne: ohne(), ordner, ...(mit ? { skizze: true } : {}), ...(karte() ? { karte: karte() } : {}) }); hinweis(`Im Projektordner abgelegt${r.kennwort ? ' (mit Kennwort)' : ''}: ${r.pfad}`); }
     catch (err) { fehlerMelden(err); }
     finally { setLaeuft(false); }
-  });
+  };
   const projektId = () => (m.projektFeld === 'id' ? p.objekt : m.projektFeld ? String(sicht[a.objekt]?.[p.objekt]?.werte[m.projektFeld] ?? '') : '');
   const perMail = () => { const id = p.objekt, teile = ohne(), k = karte(); setOffen(null); perMailSenden(a.id, id, teile, k); };
   const schrauben = createMemo(() => stellschrauben(a, m, stelle()));

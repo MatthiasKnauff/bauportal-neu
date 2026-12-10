@@ -57,6 +57,7 @@ ok(sig.length === 2 && sig.some((x) => x.werte.text.startsWith(firma)), 'zwei Un
 const seit = Date.now() - 1000;   // der Test-Dateiserver bleibt zwischen den Läufen stehen: neu ist, was jetzt geschrieben wird
 await dv.getByRole('button', { name: 'Im Projektordner ablegen' }).click();
 const ms = a.getByRole('dialog', { name: 'Mit Skizze?' }); await ms.waitFor(); await ms.getByRole('button', { name: 'Mit Skizze' }).click();
+{ const f = a.getByRole('dialog', { name: /^Ablegen – / }); await f.waitFor(); ok(/Wird abgelegt in/.test(await f.innerText()), 'Ordner vor dem Speichern gezeigt (Regel 10.12.2026)'); await f.getByRole('button', { name: 'Ablegen', exact: true }).click(); }
 let neuDatei;
 for (let i = 0; i < 40 && !neuDatei; i++) { await a.waitForTimeout(500); neuDatei = fs.readdirSync(SMB, { recursive: true }).map(String).find((f) => /Angebotsbesprechung.*\.pdf$/.test(f) && !/unterschrieben|kommentiert/.test(f) && fs.statSync(`${SMB}/${f}`).mtimeMs > seit); }
 ok(!!neuDatei && fs.statSync(`${SMB}/${neuDatei}`).size > 5000, 'unterschriebenes Protokoll im Projektordner: ' + neuDatei);

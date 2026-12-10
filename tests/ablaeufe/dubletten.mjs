@@ -71,6 +71,12 @@ ok(/Am Portal vorbei geändert/.test(await a.locator('.dd').innerText()) && awai
 await a.locator('.dd-zeile', { hasText: 'Grundriss.pdf' }).getByRole('button', { name: 'Gesehen' }).click(); await a.waitForTimeout(500);
 ok(await a.locator('.dd-zeile').count() === 0, '„Gesehen“ nimmt sie aus der Liste');
 await a.screenshot({ path: '/tmp/pruef/dubletten.png' });
+// Eingang (Scans) steht im Rahmen wie die übrigen Ansichten – keine Sackgasse (Fehler 10.12.2026)
+await a.goto(B + '/?app=dateien&ansicht=eingang'); await a.locator('.platz-mitte').first().waitFor({ timeout: 30000 }); await a.waitForTimeout(800);
+const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
+ok(await leiste.getByRole('button', { name: 'Neu laden' }).count() === 1 && await leiste.getByRole('button', { name: /Alle neuen ablegen/ }).count() === 1, 'Eingang: Knöpfe in der Menüleiste');
+await a.locator('.platz-links').getByText('Doppelte Dateien', { exact: true }).first().click(); await a.waitForTimeout(800);
+ok(await a.locator('.dd').count() === 1, 'Eingang: links zurück zu einer anderen Ansicht');
 fs.rmSync(wurzel, { recursive: true, force: true });
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

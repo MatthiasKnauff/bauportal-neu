@@ -15,6 +15,7 @@ import { ProjektordnerFenster } from './projektordner';
 import { OfficeFenster } from './office';
 import { ErinnerungFenster, NeuWahl } from './post';
 import { FreigebenFenster } from './freigaben';
+import { AblagefrageFenster } from './ablagefrage';
 import { M365Fenster } from './verwaltungsseiten';
 import { AbnahmeVorOrt } from './abnahme';
 import { Ansehen } from './baukasten/ansehen';
@@ -152,7 +153,7 @@ export function App() {
       <KarteImFensterZeigen />
       <NeuImFensterZeigen />
       <Druck />
-      <NeuWahl /><NeueTodoFenster /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><M365Fenster /><ErkenntnisFenster /><WikiWarnung />
+      <NeuWahl /><NeueTodoFenster /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><AblagefrageFenster /><M365Fenster /><ErkenntnisFenster /><WikiWarnung />
       <AbnahmeVorOrt />
       <KiFenster />
       <DateiFrageFenster />

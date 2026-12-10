@@ -45,7 +45,11 @@ export const benutzer: ObjektModell = {
     // Mails an mich (wie bisher „Keine Mails an mich“): Benachrichtigungen (Erinnerungen, automatische Mitteilungen) – was jemand selbst abschickt, kommt immer
     { name: 'mails', titel: 'Benachrichtigungen per Mail', art: 'auswahl', alsKnoepfe: true, gruppe: 'Benutzer', verborgen: true, optionen: [{ wert: '', titel: 'an' }, { wert: 'aus', titel: 'aus' }] },
     { name: 'mails_bis', titel: 'aus bis einschließlich (leer: bis ich sie wieder anschalte)', art: 'datum', gruppe: 'Benutzer', verborgen: true, wenn: { mails: ['aus'] } },
-    { name: 'schritte_aus', titel: 'Bei „Schritt für Schritt“ ausgelassen', art: 'text', verborgen: true },   // je Benutzer:in (wie bisher), „Wetter,Bilder“
+    { name: 'schritte_aus', titel: 'Bei „Schritt für Schritt“ ausgelassen', art: 'text', verborgen: true },
+    // Ablage (Regel 10.12.2026): vor dem Speichern immer den gewählten Ordner zeigen, änderbar – für eindeutig zuzuordnende Dateien abschaltbar,
+    // ganz (ja) oder je Art („nicht mehr fragen“ im Dialog: Schlüssel wie „druck:ava.besprechung“, „dok:protokoll“)
+    { name: 'ablage_ohne_frage', titel: 'Eindeutig zuzuordnende Dateien ohne Rückfrage ablegen', art: 'ja_nein', verborgen: true },
+    { name: 'ablage_nicht_fragen', titel: 'Ohne Rückfrage abgelegte Arten', art: 'text', verborgen: true, grenze: 4000 },   // je Benutzer:in (wie bisher), „Wetter,Bilder“
     { name: 'neu_gesehen', titel: '„Was ist neu“ gesehen bis', art: 'text', verborgen: true },   // Zeit des neuesten gesehenen Eintrags (kern/neuigkeiten)
     // E-Mail-Signatur (wie bisher, kern/signatur.ts) – stellt jede:r unter Mein Konto selbst ein
     { name: 'funktion', titel: 'Funktion (z. B. Bauleitung)', art: 'text', gruppe: 'Signatur', verborgen: true },
@@ -55,7 +59,7 @@ export const benutzer: ObjektModell = {
   ],
 };
 /** Was jede:r am eigenen Konto selbst einstellt (server: /api/konto/einstellung) – sonst ändert Benutzer nur die Verwaltung. */
-export const KONTO_FELDER = ['funktion', 'telefon', 'mailsignatur', 'mailsignatur_html', 'erinnerung', 'mails', 'mails_bis', 'schritte_aus', 'neu_gesehen', 'bauvorlage', 'beruf', 'kammer', 'kammernr', 'eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage'];   // Bauvorlage: App Bauantrag · Posteingang: Post & Vorgänge   // Bauvorlage: Felder der App Bauantrag
+export const KONTO_FELDER = ['ablage_ohne_frage', 'ablage_nicht_fragen', 'funktion', 'telefon', 'mailsignatur', 'mailsignatur_html', 'erinnerung', 'mails', 'mails_bis', 'schritte_aus', 'neu_gesehen', 'bauvorlage', 'beruf', 'kammer', 'kammernr', 'eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage'];   // Bauvorlage: App Bauantrag · Posteingang: Post & Vorgänge   // Bauvorlage: Felder der App Bauantrag
 
 export const recht: ObjektModell = {
   name: 'recht',
