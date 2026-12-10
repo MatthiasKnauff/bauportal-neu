@@ -3508,6 +3508,13 @@ test('Posteingang: eigenes Postfach (Microsoft 365) lesen, zuordnen, Prüfpflich
     const a = (await db.query('select titel, faellig, personen from o_aufgabe where id = $1', [e[1].aufgabe])).rows[0];
     assert.ok(/^Rechnung von info prüfen und freigeben/.test(a.titel) && a.personen === l.bau.id, a.titel);
     assert.equal((await abrufen(db, register, { id: l.bau.id }, graph)).neu, 0, 'derselbe Abruf noch einmal: nichts doppelt');
+    // Fehler 10.12.2026: Büroleitung und Administrator:innen sehen alle Projekte, sind aber nie Mitglied – ihre Mails zu Projekten kommen trotzdem
+    const pf2 = randomUUID();
+    await tun(db, SYSTEM, { objekt: 'postfach', art: 'anlegen', objektId: pf2, werte: { inhaber: l.leitung.id, absender: 'leitung@gk3.de', art: 'm365' } });
+    await geheimnisSetzen(db, `postfach.${pf2}.m365`, 'RT');
+    await abrufen(db, register, { id: l.leitung.id }, graph);   // dieselben Testmails (an bau@ gerichtet) – für die Büroleitung zählt hier nur, dass die zum Projekt ankommen
+    const el = (await db.query('select betreff from o_eingang where benutzer = $1 and projekt = $2 and not geloescht', [l.leitung.id, p])).rows.map((x) => x.betreff);
+    assert.ok(el.includes('Abschlagsrechnung Nr. 3') && el.includes('A481 Baubesprechung am Donnerstag'), 'Büroleitung ohne Mitgliedschaft: die Mails zum Projekt kommen – ' + el.join(' | '));
     // ohne Microsoft-Zustimmung zum Lesen: klare Auskunft
     const nein: typeof fetch = async (url) => (String(url).includes('/token') ? new Response(JSON.stringify({ access_token: 'AT' }), { status: 200 }) : new Response('', { status: 403 }));
     assert.match((await abrufen(db, register, { id: l.bau.id }, nein)).fehler[0] ?? '', /neu „Mit Microsoft anmelden“/);

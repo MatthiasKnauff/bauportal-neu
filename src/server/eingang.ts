@@ -13,6 +13,7 @@ import { SYSTEM, type Db } from './db';
 import type { Benutzer } from './anmeldung';
 import { BUERO, mailsLesen, perApp } from './postfach';
 import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
+import { ADMIN_ROLLE } from '../kern/rechte';
 
 const tag = 86400000;
 const jetztBerlin = () => new Date().toLocaleString('sv', { timeZone: 'Europe/Berlin' }).replace(' ', 'T').slice(0, 16);
@@ -29,10 +30,14 @@ async function postfaecherVon(db: Db, uid: string): Promise<string[]> {
   return [...new Set([...eigen, ...(!eigen.length && b?.eingang_app && email.includes('@') ? [perApp(email)] : []), ...(buero ? [BUERO] : []), ...gemeinsam.map(perApp)])];
 }
 
-/** Die eigenen Projekte (Mitglied, aktiv) mit ihren Merkmalen – Firmen aus Beteiligten, Angeboten und Tagesberichten. */
+/** Die eigenen Projekte (aktiv) mit ihren Merkmalen – Firmen aus Beteiligten, Angeboten und Tagesberichten. Eigen sind dieselben wie beim
+ *  Sehen (Recht in der Datenbank): Mitglied – oder alle, wenn die Rolle alle Projekte sieht (Administrator:in, Büroleitung). Fehler 10.12.2026:
+ *  nur die Mitgliedschaft zählte, Administrator:innen und Büroleitung sind aber nie Mitglied – sie bekamen keine einzige Mail. */
 async function meineProjekte(db: Db, uid: string) {
-  const P = (await db.query(`select p.id, p.name, p.nummer, p.strasse, p.ort from o_projekt p join o_projekt_mitglied m on m.projekt = p.id and not m.geloescht
-    where m.benutzer = $1 and not p.geloescht and coalesce(p.status, 'aktiv') = 'aktiv'`, [uid])).rows;
+  const P = (await db.query(`select p.id, p.name, p.nummer, p.strasse, p.ort from o_projekt p
+    where not p.geloescht and coalesce(p.status, 'aktiv') = 'aktiv' and (
+      exists (select 1 from o_projekt_mitglied m where m.projekt = p.id and m.benutzer = $1 and not m.geloescht)
+      or exists (select 1 from o_benutzer b join o_rolle r on r.id = b.rolle and not r.geloescht where b.id = $1 and (r.alle_projekte or r.id = $2)))`, [uid, ADMIN_ROLLE])).rows;
   return Promise.all(P.map(async (p) => {
     const firmen = (await db.query(`select distinct k.name, k.email from o_kontakt k where not k.geloescht and coalesce(k.email, '') <> '' and k.id in (
       select kontakt from o_projekt_kontakt where projekt = $1 and not geloescht
