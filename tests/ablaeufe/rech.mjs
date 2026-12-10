@@ -103,6 +103,20 @@ await a.locator('.am-karte').getByRole('button', { name: 'Nachtrag für die Mehr
 { const s3 = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte;
   const nt = s3.nachtrag.find((x) => !x.geloescht && x.werte.lv === lv), np = s3.lv_position.find((x) => !x.geloescht && x.werte.nachtrag === nt?.id && x.werte.art === 'normal');
   ok(nt && nt.werte.nummer === 'N1' && nt.werte.stand === 'angemeldet' && np && np.werte.menge === 50 && np.werte.ep === 7.5 && np.werte.kurztext === 'Wände streichen', 'Nachtrag N1 für die Mehrmenge: 50 m² × 7,50'); }
+// wie bisher „In der PDF ohne LV-Position“: Zeilen der Rechnung der Firma ohne OZ – übernehmen als Positionen (rückgängig) oder Summe frei
+{ const r3 = id(), zl = [{ text: 'Facharbeiter Std.', menge: 8, einheit: 'h', ep: 52.5, gp: 420, seite: 1, zeile: [0, 0, 1, 0.1] }, { text: 'Kleinmaterial', menge: 1, einheit: 'psch', ep: 35, gp: 35, seite: 1, zeile: [0, 0.1, 1, 0.2] }];
+  await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [an('rechnung', { projekt, lv, firma: k1, art: 'abschlag', nummer: 'R-3', datum: '2026-07-01', status: 'offen', auslese: JSON.stringify({ stellen: {}, summen: {}, zeilen: zl }) }, r3)] }) });
+  await a.getByRole('tab', { name: 'Rechnungen' }).click(); await a.waitForTimeout(500); await a.locator('.lv-liste-unter', { hasText: 'R-3' }).click(); await a.waitForTimeout(300);
+  const box = a.locator('.re-karte .re-ohne'); await box.waitFor();
+  ok(/2 Zeilen · 455,00 € netto/.test(await box.innerText()) && await box.locator('tbody tr').count() === 2, 'Zeilen ohne LV-Position mit Summe');
+  await box.getByRole('button', { name: 'Als Positionen ins LV' }).click(); await a.waitForTimeout(500);
+  const pos = async () => (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte.lv_position.filter((x) => !x.geloescht && x.werte.lv === lv && x.werte.kurztext === 'Facharbeiter Std.');
+  const p3 = await pos(); ok(p3.length === 1 && p3[0].werte.oz === '01.0030' && /Übernommen: Als Positionen ins LV/.test(await box.innerText()), 'als Position 01.0030 ins LV');
+  await a.keyboard.press('Control+z'); await a.waitForTimeout(500);
+  ok((await pos()).length === 0 && await box.getByRole('button', { name: /Summe frei übernehmen \(455,00/ }).count() === 1, 'Strg+Z nimmt die Positionen zurück');
+  await box.getByRole('button', { name: /Summe frei übernehmen/ }).click(); await a.waitForTimeout(500);
+  const r3w = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte.rechnung.find((x) => x.id === r3).werte;
+  ok(r3w.geprueft === 455 && r3w.pruefweg === 'ohne', 'Summe frei: 455 geprüft, ohne Aufmaß'); }
 // Auftrag ohne LV: Firma und Summe, Einzelrechnung ohne Einbehalt
 await a.getByRole('tab', { name: 'Rechnungen' }).click();
 await leiste.getByRole('button', { name: 'Auftrag ohne LV' }).click();

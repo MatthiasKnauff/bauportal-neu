@@ -8,7 +8,8 @@ import type { Werte } from '../../kern/modell';
 import { angebotEinlesen, type Kette } from './angebotimport';
 import { mengenZuordnen } from './aufmasslesen';
 import type { ERechnung, ERechnungZeile } from './erechnung';
-import { alsTabelle, zahlAus, type Vorschlag } from './lvlesen';
+import { RX_EH, alsTabelle, zahlAus, type Vorschlag } from './lvlesen';
+import { naechsteOz, nachOz } from './rechnung';
 
 type E = { id: string; werte: Werte };
 /** Rahmen auf einer Seite: x0, y0, x1, y1 als Anteil der Seite (oben links). */
@@ -18,7 +19,11 @@ export interface Zahlstelle { seite: number; rahmen: Rahmen; wert: number }
 /** Wo die Firma eine Position abgerechnet hat (je Position der Rechnung, nach OZ). */
 export interface Stelle { seite: number; zeile: Rahmen; menge?: Rahmen; ep?: Rahmen; gp?: Rahmen; werte: { menge: number | null; ep: number | null; gp: number | null } }
 /** Gelesen aus der Datei: OZ → Stelle, dazu die Summenzeilen (netto, ust, brutto). */
-export interface Auslese { stellen: Record<string, Stelle>; summen: Partial<Record<'netto' | 'ust' | 'brutto', Zahlstelle>>; ocr?: boolean }
+/** Zeile der Rechnung ohne Ordnungszahl (Regie, Material, Zulagen …) – wie bisher „In der PDF ohne LV-Position“. */
+export interface OhneOz { text: string; menge: number; einheit: string; ep: number; gp: number; seite: number; zeile: Rahmen }
+/** Wie die Zeilen ohne Ordnungszahl übernommen sind (ein Weg je Rechnung, wie bisher). */
+export type OhneOzWeg = 'positionen' | 'nachtrag' | 'stundenlohn' | 'frei';
+export interface Auslese { stellen: Record<string, Stelle>; summen: Partial<Record<'netto' | 'ust' | 'brutto', Zahlstelle>>; ocr?: boolean; zeilen?: OhneOz[]; uebernommen?: OhneOzWeg }
 
 /** Zeile aus /api/datei/lv mit den Zahlen darin (Stelle und Wert). */
 export interface LeseZeile { seite: number; x0: number; y0: number; x1: number; y1: number; text: string; zahlen?: [number, number, number, number, number][] }
@@ -56,14 +61,62 @@ export function rechnungAusDatei(zeilen: LeseZeile[], vorschlag: Vorschlag[]): {
     if (m) s.menge = m; if (e) s.ep = e; if (g) s.gp = g;
     stellen[v.oz] = s;
   }
+  const zeilenOhne = ohneOzAus(zeilen, vorschlag);
   const summePos = zeilenR.reduce((x, z) => x + (z.gp ?? 0), 0);
   const gedruckt = summen.netto?.wert ?? null;
   // steht eine passende Nettosumme in der Rechnung, gilt die (Rundung); sonst die Summe der Positionen
   const netto = gedruckt != null && (!summePos || Math.abs(gedruckt - summePos) <= Math.max(1, Math.abs(summePos) * 0.02)) ? gedruckt : Math.round(summePos * 100) / 100;
   return {
     r: { nummer: nr, datum: dm ? iso(dm) : '', firma: '', netto, ust: summen.ust?.wert ?? null, brutto: summen.brutto?.wert ?? null, zahlbetrag: summen.brutto?.wert ?? null, zeilen: zeilenR, abzuege: [] },
-    auslese: { stellen, summen }, titel: vorschlag.filter((v) => v.art === 'titel'),
+    auslese: { stellen, summen, ...(zeilenOhne.length ? { zeilen: zeilenOhne } : {}) }, titel: vorschlag.filter((v) => v.art === 'titel'),
   };
+}
+
+// keine Leistung: Summen, Abzüge, Zahlungsangaben, Seitenkopf
+const RX_KEINE_LEISTUNG = /rechnung|netto|brutto|summe|mwst|mehrwertsteuer|umsatzsteuer|\bust\b|übertrag|abschlag|einbehalt|skonto|nachlass|zahlbar|iban|bic|seite|gezahlt|zahlung/i;
+/** Zeilen ohne Ordnungszahl, die keine Position des Vorschlags sind: Text, Menge, Einheit, EP und Betrag – nur wo Menge × EP den Betrag
+ *  ergibt (so bleiben Adressen, Daten und Summen draußen). */
+export function ohneOzAus(zeilen: LeseZeile[], vorschlag: Vorschlag[]): OhneOz[] {
+  const belegt = new Set(vorschlag.flatMap((v) => v.zeilen)), aus: OhneOz[] = [];
+  zeilen.forEach((z, i) => {
+    if (belegt.has(i) || z.text.length > 160 || RX_KEINE_LEISTUNG.test(z.text)) return;
+    const n = (z.zahlen ?? []).slice(-3).map((x) => x[4]); if (n.length < 3) return;
+    const [menge, ep, gp] = n as [number, number, number];
+    if (!gp || Math.abs(menge * ep - gp) > Math.max(0.02, Math.abs(gp) * 0.005)) return;
+    const woerter = z.text.split(/\s+/).filter((w) => w && zahlAus(w.replace(/€$/, '')) === null && w !== '€');
+    const einheit = woerter.filter((w) => RX_EH.test(w)).at(-1) ?? '';
+    const text = woerter.filter((w) => w !== einheit).join(' ').trim();
+    if ((text.match(/\p{L}/gu) ?? []).length < 3) return;
+    aus.push({ text, menge, einheit: einheit.replace(/\.$/, ''), ep, gp, seite: z.seite + 1, zeile: [z.x0, z.y0, z.x1, z.y1] });
+  });
+  return aus;
+}
+
+/** Die Zeilen ohne Ordnungszahl in die Rechnung übernehmen (wie bisher, ein Schritt):
+ *  positionen – je Zeile eine neue Position am Ende des LV · nachtrag – unter einen Nachtrag (beauftragt) ·
+ *  stundenlohn – die Rechnung wird Stundenlohnrechnung mit diesen Zeilen · frei – ohne Aufmaß, die Summe als geprüfter Betrag.
+ *  Bei positionen/nachtrag kommen Menge laut Firma und der EP der Firma in den Auftrag mit. */
+export function ohneOzBefehle(weg: OhneOzWeg, r: E, auslese: Auslese, k: { positionen: E[]; auftrag: string | null; nachtrag?: { id: string; nr: string } }, id: () => string): Vorlage[] {
+  const Z = auslese.zeilen ?? [], projekt = r.werte.projekt ?? null, lv = r.werte.lv ?? null;
+  const fertig: Vorlage = { objekt: 'rechnung', art: 'aendern', objektId: r.id, werte: { auslese: JSON.stringify({ ...auslese, uebernommen: weg }) } };
+  if (weg === 'frei') { fertig.werte!.pruefweg = 'ohne'; fertig.werte!.geprueft = Math.round(Z.reduce((s, z) => s + z.gp, 0) * 100) / 100; return [fertig]; }
+  if (weg === 'stundenlohn') {
+    Object.assign(fertig.werte!, { art: 'stundenlohn', pruefweg: 'ohne' });
+    return [fertig, ...Z.map((z): Vorlage => ({ objekt: 'rechnungszeile', art: 'anlegen', objektId: id(), werte: { projekt, rechnung: r.id, text: z.text, menge: z.menge, einheit: z.einheit || null, ep: z.ep } }))];
+  }
+  const b: Vorlage[] = [];
+  const nt = weg === 'nachtrag' ? k.nachtrag : undefined;
+  if (weg === 'nachtrag' && !nt) return [];
+  if (nt) b.push({ objekt: 'lv_position', art: 'anlegen', objektId: id(), werte: { projekt, lv, nachtrag: nt.id, oz: nt.nr, art: 'titel', kurztext: `Aus Rechnung ${String(r.werte.nummer ?? '')}`.trim() } });
+  const da = nachOz(k.positionen.filter((p) => !p.werte.nachtrag));
+  Z.forEach((z, i) => {
+    const pos = id(), oz = nt ? `${nt.nr}.${String((i + 1) * 10).padStart(4, '0')}` : naechsteOz(da);
+    if (!nt) da.push({ id: pos, werte: { oz, art: 'normal' } });
+    b.push({ objekt: 'lv_position', art: 'anlegen', objektId: pos, werte: { projekt, lv, oz, art: 'normal', kurztext: z.text, menge: z.menge, einheit: z.einheit || null, ep: z.ep, ...(nt ? { nachtrag: nt.id } : {}) } });
+    if (k.auftrag) b.push({ objekt: 'angebot_preis', art: 'anlegen', objektId: id(), werte: { projekt, angebot: k.auftrag, position: pos, ep: z.ep } });
+    b.push({ objekt: 'rechnungsmenge', art: 'anlegen', objektId: id(), werte: { projekt, rechnung: r.id, position: pos, menge: z.menge } });
+  });
+  return [...b, fertig];
 }
 
 /** Die Zahlen einer Zeile (deutsch geschrieben) mit ihrer Stelle – für /api/datei/lv. */

@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+Rechnungen: Zeilen der Firmenrechnung ohne LV-Position werden erkannt und lassen sich wie bisher übernehmen – als Positionen ins LV, als beauftragter Nachtrag, als Stundenlohnrechnung oder als Summe frei.
   { id: '2026-12-10-bauantrag-offene', zeit: '2026-12-10T03:30', stand: '8ce869a', app: 'bauantrag', titel: 'Angaben: Offene nacheinander ausfüllen', text: 'In den Angaben der Vordrucke gibt es wieder „Offene nacheinander ausfüllen“: Der Cursor steht im ersten leeren Feld, Enter springt zum nächsten offenen – wie im alten Bauportal.' },
   { id: '2026-12-10-papierkorb-leeren', zeit: '2026-12-10T03:20', stand: '9810e79', app: 'verwaltung', titel: 'Papierkorb leeren', text: 'Im Papierkorb gibt es für die Administration wie im alten Bauportal „Papierkorb leeren …“: Was gerade gezeigt wird (alle oder nach App, Person, Suche gefiltert), wird nach einer Rückfrage endgültig gelöscht – mit seinem Verlauf, wiederherstellen geht danach nicht mehr. Sonst löscht das Bauportal wie bisher nach der Frist (ab Werk 30 Tage).' },
   { id: '2026-12-10-testmail', zeit: '2026-12-10T03:10', stand: '879b046', app: 'verwaltung', titel: 'Testmail an mich', text: 'Unter Verwaltung → Mail & Versand gibt es wie im alten Bauportal „Testmail an mich“: eine Mail an die eigene Adresse über das Postfach des Büros. Sie steht erst im Postausgang und geht mit der nächsten Runde hinaus – so lässt sich prüfen, ob der Versand (z. B. über Microsoft 365) funktioniert.' },

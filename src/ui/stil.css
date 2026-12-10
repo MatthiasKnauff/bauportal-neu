@@ -3374,3 +3374,8 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .bv-wege { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(8 * var(--px)); max-width: calc(860 * var(--px)); }
 .bv-wege > div { display: flex; flex-direction: column; gap: calc(6 * var(--px)); align-items: flex-start; border: 1px solid var(--rand); border-radius: var(--radius, 6px); padding: calc(10 * var(--px)); background: var(--flaeche); }
 .bv-wege span { font-size: calc(12.5 * var(--px)); color: var(--text-still); } .bv-wege > div > :last-child { margin-top: auto; }
+
+/* Rechnung: Zeilen ohne LV-Position (wie bisher) */
+.re-ohne{border:1px solid var(--rand);border-radius:6px;padding:.4rem .6rem;margin:.5rem 0}
+.re-ohne p{margin:0 0 .3rem}
+.re-ohne-wege{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.4rem}

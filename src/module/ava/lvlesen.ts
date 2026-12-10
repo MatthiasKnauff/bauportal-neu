@@ -21,7 +21,7 @@ export interface Vorschlag {
 const BREITE = 595, HOEHE = 842;
 const EINHEITEN = 'm2|m²|qm|m3|m³|cbm|m|lfm|lfdm|lm|st|stk|stck|stück|psch|pausch|pschl|pauschal|pau|h|std|stunde|stunden|kg|t|to|wo|woche|'
   + 'mt|mon|monat|tag|tage|l|ltr|liter|satz|sa|stg|paar|pa|ve|pkt';
-const RX_EH = new RegExp(`^(?:${EINHEITEN})\\.?$`, 'i');
+export const RX_EH = new RegExp(`^(?:${EINHEITEN})\\.?$`, 'i');
 const RX_ZAHL = /^-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?$/;
 const RX_OZ = /^(?:pos\.?)?(\d{1,4}(?:\.{1,2}\d{1,5}){0,5})\.?$/i;   // auch „01..1“ (leere Stufe, s. ozTeile)
 const RX_DATUM = /^\d{1,2}\.\d{1,2}\.\d{2,4}$/;

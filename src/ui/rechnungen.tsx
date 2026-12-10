@@ -7,7 +7,7 @@ import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { geprueft as istGeprueft, ketteVon, nachAufmass, pruefFrist, pruefung, rechnungTitel, reihe, standAus, zeilenBis, zeilenSumme } from '../module/ava/aufmass';
 import { EINZELN, abzugImAuftrag, gp, istZuschlag, leiter, rechnungsAbzugAus, strafeVorschlag, zaehlt, zahl, type Bedingungen, type RechnungsAbzug } from '../module/ava/rechnung';
-import { bedingungenVon, gpMit, lvZahlen, name } from './avadaten';
+import { bedingungenVon, gpMit, lvZahlen, nachtragNeu, name } from './avadaten';
 import { Aufmasspruefung, AufmassKarte } from './aufmasspruefung';
 import { lvVon, lvWaehlen } from './avakopf';
 import { projektId } from './projekt';
@@ -20,7 +20,10 @@ import type { Knopf } from './baukasten/menueleiste';
 import { AppUmgebung } from './baukasten/rahmen';
 import { DruckBlatt, druckOeffnen } from './druck';
 import { lvZeiger, setLvZeiger } from './lvbearbeiten';
-import { geld as eur } from '../kern/werttext';
+import { geld as eur, mengeText } from '../kern/werttext';
+import { ohneOzBefehle, type OhneOzWeg } from '../module/ava/rechnungimport';
+import { ausleseVon } from '../module/ava/belegpruefung';
+import { spaltenZiehbar } from './baukasten/spalten';
 import { Unterliste } from './baukasten/unterliste';
 import { LvListe, type LvUnterzeile } from './lvliste';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
@@ -58,9 +61,45 @@ function Kopf(p: { r: Zeile }): JSX.Element {
       <Show when={p.r.werte.art === 'schluss'}><RFeld r={p.r} n="abnahme" titel="Abnahme erfolgt am" />
         <Show when={!p.r.werte.abnahme}><p class="fehler-text klein-text">⚠ Abnahme noch nicht eingetragen. Ohne Abnahme ist die Schlusszahlung nicht fällig (§ 641 BGB, § 16 Abs. 3 VOB/B) und die Verjährungsfrist für Mängelansprüche beginnt nicht.</p></Show></Show>
       <Show when={!dokumentDer(p.r) && darfSchreiben(p.r)}><p><button type="button" class="knopf klein" title="PDF, Scan oder Foto der Rechnung: Angaben, Mengen laut Firma und die Stellen der Zahlen für „Prüfen im Dokument“" onClick={() => belegDazu(p.r)}>Rechnung der Firma dazulegen …</button></p></Show>
+      <OhneLvPosition r={p.r} />
       <Show when={frist()}><p class="re-frist"><span class="pille" classList={{ rot: !istGeprueft(p.r) && frist() < heute() }}>Prüffrist bis {datumText(frist())}</span>
         <small class="still-text">{p.r.werte.art === 'schluss' ? '30 Tage, § 16 Abs. 3 VOB/B' : '21 Tage, § 16 Abs. 1 VOB/B'}</small></p></Show>
     </div>
+  );
+}
+
+const OHNE_WEGE: [OhneOzWeg, string, string, boolean][] = [
+  ['positionen', 'Als Positionen ins LV', 'Jede Zeile wird eine neue Position am Ende des LV – mit Menge laut Firma und dem EP der Firma im Auftrag; danach nach Aufmaß prüfen', true],
+  ['nachtrag', 'Als Nachtrag ins LV (beauftragt)', 'Ein neuer Nachtrag (beauftragt) mit je Zeile einer Position – Menge laut Firma, EP der Firma im Auftrag', true],
+  ['stundenlohn', 'Als Stundenlohnrechnung übernehmen', 'Die Rechnung wird Stundenlohnrechnung – die Zeilen werden ihre Lohn-, Geräte- und Materialzeilen', false],
+  ['frei', 'Summe frei übernehmen', 'Ohne Aufmaß: die Summe der Zeilen als geprüften Betrag eintragen', false],
+];
+/** Zeilen der Rechnung der Firma ohne Ordnungszahl (wie bisher „In der PDF ohne LV-Position“: Regie, Material, Zulagen …) –
+ *  gezeigt mit Summe und auf einem der vier Wege übernommen (module/ava/rechnungimport ohneOzBefehle), ein Schritt zum Rückgängigmachen. */
+function OhneLvPosition(p: { r: Zeile }): JSX.Element {
+  const a = () => ausleseVon(p.r), Z = () => a()?.zeilen ?? [];
+  const summe = () => Math.round(Z().reduce((s, z) => s + z.gp, 0) * 100) / 100;
+  const lv = () => sicht.lv?.[String(p.r.werte.lv ?? '')];
+  const titel = (w: OhneOzWeg) => OHNE_WEGE.find((x) => x[0] === w)![1];
+  const uebernehmen = (weg: OhneOzWeg) => {
+    const x = a(), l = lv(); if (!x) return;
+    const auftrag = l ? lebende('angebot').find((g) => g.werte.lv === l.id && g.werte.beauftragt === true)?.id ?? null : null;
+    const n = weg === 'nachtrag' && l ? nachtragNeu(l, `Aus Rechnung ${String(p.r.werte.nummer ?? '')}`.trim()) : undefined;
+    const b = ohneOzBefehle(weg, p.r, x, { positionen: l ? lebende('lv_position').filter((q) => q.werte.lv === l.id) : [], auftrag, ...(n ? { nachtrag: { id: n.id, nr: n.nr } } : {}) }, neueKennung);
+    ausfuehrenMehrere([...(n ? [{ ...n.befehl, werte: { ...n.befehl.werte, stand: 'beauftragt', beauftragt_am: heute() } }] : []), ...b], `Zeilen ohne LV-Position: ${titel(weg)}`);
+    hinweis(`${Z().length} ${Z().length === 1 ? 'Zeile' : 'Zeilen'} übernommen (${titel(weg)}) – rückgängig mit Strg+Z.`);
+  };
+  return (
+    <Show when={Z().length}>
+      <div class="re-ohne" aria-label="In der Rechnung ohne LV-Position">
+        <p><b>In der Rechnung ohne LV-Position</b> <span class="still-text klein-text">{Z().length} {Z().length === 1 ? 'Zeile' : 'Zeilen'} · {eur(summe())} € netto{a()?.ocr ? ' · per Texterkennung aus dem Scan – bitte prüfen' : ''}</span></p>
+        <table ref={spaltenZiehbar('rechnung.ohnepos')} class="tabelle schmal"><thead><tr><th>Text</th><th class="zahl">Menge</th><th>EH</th><th class="zahl">EP</th><th class="zahl">Betrag</th></tr></thead>
+          <tbody><For each={Z()}>{(z) => <tr><td>{z.text}</td><td class="zahl">{mengeText(z.menge)}</td><td>{z.einheit}</td><td class="zahl">{eur(z.ep)}</td><td class="zahl">{eur(z.gp)}</td></tr>}</For></tbody></table>
+        <Show when={a()?.uebernommen} fallback={<Show when={darfSchreiben(p.r)}><div class="re-ohne-wege">
+          <For each={OHNE_WEGE}>{([w, t, hilfe, mitLv]) => <button type="button" class="knopf klein" classList={{ haupt: w === 'stundenlohn' }} title={hilfe} disabled={mitLv && !lv()} onClick={() => uebernehmen(w)}>{w === 'frei' ? `${t} (${eur(summe())} €)` : t}</button>}</For>
+        </div></Show>}>{(w) => <p class="still-text klein-text">✓ Übernommen: {titel(w())}</p>}</Show>
+      </div>
+    </Show>
   );
 }
 
