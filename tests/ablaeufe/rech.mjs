@@ -116,7 +116,15 @@ await a.locator('.am-karte').getByRole('button', { name: 'Nachtrag für die Mehr
   ok((await pos()).length === 0 && await box.getByRole('button', { name: /Summe frei übernehmen \(455,00/ }).count() === 1, 'Strg+Z nimmt die Positionen zurück');
   await box.getByRole('button', { name: /Summe frei übernehmen/ }).click(); await a.waitForTimeout(500);
   const r3w = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte.rechnung.find((x) => x.id === r3).werte;
-  ok(r3w.geprueft === 455 && r3w.pruefweg === 'ohne', 'Summe frei: 455 geprüft, ohne Aufmaß'); }
+  ok(r3w.geprueft === 455 && r3w.pruefweg === 'ohne', 'Summe frei: 455 geprüft, ohne Aufmaß');
+  // wie bisher „→ LV“: Position der Rechnung ohne Aufmaß als Nachtrag (beauftragt) mit dem EP der Rechnung ins LV – für die Kostenkontrolle
+  const rz = id(); await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [an('rechnungszeile', { projekt, rechnung: r3, text: 'Zulage Ecken', menge: 4, einheit: 'St', ep: 12 }, rz)] }) });
+  await a.waitForTimeout(800);
+  const zt = a.locator('.re-karte .re-zeilen'); await zt.getByRole('button', { name: '→ LV' }).click(); await a.waitForTimeout(500);
+  const s4 = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte;
+  const zp = s4.lv_position.find((x) => !x.geloescht && x.werte.lv === lv && x.werte.kurztext === 'Zulage Ecken'), znt = zp && s4.nachtrag.find((x) => x.id === zp.werte.nachtrag);
+  ok(zp && znt && znt.werte.stand === 'beauftragt' && s4.angebot_preis.some((x) => !x.geloescht && x.werte.position === zp.id && x.werte.ep === 12) && s4.rechnungszeile.find((x) => x.id === rz).werte.position === zp.id
+    && /✓ N\d\.0010/.test(await zt.innerText()), 'Position → LV: Nachtrag beauftragt mit EP 12, Zeile zeigt ✓ ' + (zp?.werte.oz ?? '')); }
 // Auftrag ohne LV: Firma und Summe, Einzelrechnung ohne Einbehalt
 await a.getByRole('tab', { name: 'Rechnungen' }).click();
 await leiste.getByRole('button', { name: 'Auftrag ohne LV' }).click();

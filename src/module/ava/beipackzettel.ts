@@ -459,6 +459,8 @@ export const rechnungszeile: ObjektModell = {
     { name: 'menge', titel: 'Menge', art: 'zahl', inListe: true, breite: 90 },
     { name: 'einheit', titel: 'EH', art: 'text', inListe: true, breite: 60 },
     { name: 'ep', titel: 'EP / Satz in €', art: 'zahl', inListe: true, breite: 100 },
+    // wie bisher „→ LV“: ins LV übernommen (Kostenkontrolle) – die Position dazu
+    { name: 'position', titel: 'Im LV als Position', art: 'verweis', ziel: 'lv_position', verborgen: true },
     { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };

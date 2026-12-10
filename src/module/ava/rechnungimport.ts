@@ -97,26 +97,36 @@ export function ohneOzAus(zeilen: LeseZeile[], vorschlag: Vorschlag[]): OhneOz[]
  *  stundenlohn – die Rechnung wird Stundenlohnrechnung mit diesen Zeilen · frei – ohne Aufmaß, die Summe als geprüfter Betrag.
  *  Bei positionen/nachtrag kommen Menge laut Firma und der EP der Firma in den Auftrag mit. */
 export function ohneOzBefehle(weg: OhneOzWeg, r: E, auslese: Auslese, k: { positionen: E[]; auftrag: string | null; nachtrag?: { id: string; nr: string } }, id: () => string): Vorlage[] {
-  const Z = auslese.zeilen ?? [], projekt = r.werte.projekt ?? null, lv = r.werte.lv ?? null;
+  const Z = auslese.zeilen ?? [], projekt = r.werte.projekt ?? null;
   const fertig: Vorlage = { objekt: 'rechnung', art: 'aendern', objektId: r.id, werte: { auslese: JSON.stringify({ ...auslese, uebernommen: weg }) } };
   if (weg === 'frei') { fertig.werte!.pruefweg = 'ohne'; fertig.werte!.geprueft = Math.round(Z.reduce((s, z) => s + z.gp, 0) * 100) / 100; return [fertig]; }
   if (weg === 'stundenlohn') {
     Object.assign(fertig.werte!, { art: 'stundenlohn', pruefweg: 'ohne' });
     return [fertig, ...Z.map((z): Vorlage => ({ objekt: 'rechnungszeile', art: 'anlegen', objektId: id(), werte: { projekt, rechnung: r.id, text: z.text, menge: z.menge, einheit: z.einheit || null, ep: z.ep } }))];
   }
-  const b: Vorlage[] = [];
-  const nt = weg === 'nachtrag' ? k.nachtrag : undefined;
-  if (weg === 'nachtrag' && !nt) return [];
-  if (nt) b.push({ objekt: 'lv_position', art: 'anlegen', objektId: id(), werte: { projekt, lv, nachtrag: nt.id, oz: nt.nr, art: 'titel', kurztext: `Aus Rechnung ${String(r.werte.nummer ?? '')}`.trim() } });
+  if (weg === 'nachtrag' && !k.nachtrag) return [];
+  const neu = insLv(Z, { lv: String(r.werte.lv ?? ''), projekt, positionen: k.positionen, auftrag: k.auftrag, ...(weg === 'nachtrag' ? { nachtrag: k.nachtrag! } : {}), titel: `Aus Rechnung ${String(r.werte.nummer ?? '')}`.trim() }, id);
+  const mengen = neu.positionen.map((pos, i): Vorlage => ({ objekt: 'rechnungsmenge', art: 'anlegen', objektId: id(), werte: { projekt, rechnung: r.id, position: pos, menge: Z[i]!.menge } }));
+  return [...neu.befehle, ...mengen, fertig];
+}
+
+/** Zeilen einer Rechnung als Positionen ins LV (Zeilen ohne OZ, Positionen einer Rechnung ohne Aufmaß – wie bisher „→ LV“): je Zeile eine
+ *  Position mit Menge, Einheit und dem EP der Firma (auch als Schätzpreis); mit Nachtrag darunter (Gliederungspunkt „N…“), sonst am Ende
+ *  des LV. Mit Auftrag bekommt jede Position den EP der Firma als Auftragspreis – ohne (Auftrag frei mit Summe) nur zur Dokumentation. */
+export function insLv(zeilen: { text: string; menge: number | null; einheit: string | null; ep: number | null }[], k: { lv: string; projekt: Werte[string]; positionen: E[]; auftrag: string | null; nachtrag?: { id: string; nr: string }; titel: string; langtext?: string }, id: () => string):
+  { befehle: Vorlage[]; positionen: string[] } {
+  const b: Vorlage[] = [], ids: string[] = [], nt = k.nachtrag, { projekt, lv } = k;
+  if (nt) b.push({ objekt: 'lv_position', art: 'anlegen', objektId: id(), werte: { projekt, lv, nachtrag: nt.id, oz: nt.nr, art: 'titel', kurztext: k.titel } });
   const da = nachOz(k.positionen.filter((p) => !p.werte.nachtrag));
-  Z.forEach((z, i) => {
+  zeilen.forEach((z, i) => {
     const pos = id(), oz = nt ? `${nt.nr}.${String((i + 1) * 10).padStart(4, '0')}` : naechsteOz(da);
     if (!nt) da.push({ id: pos, werte: { oz, art: 'normal' } });
-    b.push({ objekt: 'lv_position', art: 'anlegen', objektId: pos, werte: { projekt, lv, oz, art: 'normal', kurztext: z.text, menge: z.menge, einheit: z.einheit || null, ep: z.ep, ...(nt ? { nachtrag: nt.id } : {}) } });
-    if (k.auftrag) b.push({ objekt: 'angebot_preis', art: 'anlegen', objektId: id(), werte: { projekt, angebot: k.auftrag, position: pos, ep: z.ep } });
-    b.push({ objekt: 'rechnungsmenge', art: 'anlegen', objektId: id(), werte: { projekt, rechnung: r.id, position: pos, menge: z.menge } });
+    ids.push(pos);
+    b.push({ objekt: 'lv_position', art: 'anlegen', objektId: pos, werte: { projekt, lv, oz, art: 'normal', kurztext: z.text.trim(), menge: z.menge ?? 1, einheit: z.einheit || null, ep: z.ep,
+      ...(k.langtext ? { langtext: k.langtext } : {}), ...(nt ? { nachtrag: nt.id } : {}) } });
+    if (k.auftrag && z.ep != null) b.push({ objekt: 'angebot_preis', art: 'anlegen', objektId: id(), werte: { projekt, angebot: k.auftrag, position: pos, ep: z.ep } });
   });
-  return [...b, fertig];
+  return { befehle: b, positionen: ids };
 }
 
 /** Die Zahlen einer Zeile (deutsch geschrieben) mit ihrer Stelle – für /api/datei/lv. */

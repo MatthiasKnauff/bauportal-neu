@@ -21,7 +21,7 @@ import { AppUmgebung } from './baukasten/rahmen';
 import { DruckBlatt, druckOeffnen } from './druck';
 import { lvZeiger, setLvZeiger } from './lvbearbeiten';
 import { geld as eur, mengeText } from '../kern/werttext';
-import { ohneOzBefehle, type OhneOzWeg } from '../module/ava/rechnungimport';
+import { insLv, ohneOzBefehle, type OhneOzWeg } from '../module/ava/rechnungimport';
 import { ausleseVon } from '../module/ava/belegpruefung';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { Unterliste } from './baukasten/unterliste';
@@ -137,6 +137,23 @@ function Zeilen(p: { r: Zeile }): JSX.Element {
     { name: 'ep', titel: () => (stunden() ? 'Satz €' : 'EP €'), zahl: true, zelle: (z) => eingabe(z, 'ep') },
     { name: 'betrag', titel: () => 'Betrag', zahl: true, zelle: (z) => <>{eur(gp(z.werte.menge, z.werte.ep))}</> },
   ];
+  // wie bisher „→ LV“ / „→ alle ins LV“ (Positionen ohne Aufmaß, für die Kostenkontrolle): als Nachtrag „beauftragt“ mit dem EP der Rechnung;
+  // beim Auftrag ohne LV (Summe frei) ohne Preis, nur zur Dokumentation – sonst zählten sie doppelt
+  const lv = () => sicht.lv?.[String(p.r.werte.lv ?? '')];
+  const offenFuersLv = () => Z().filter((z) => !z.werte.position && String(z.werte.text ?? '').trim());
+  const insLvMoeglich = () => !stunden() && !!lv() && darf('lv_position', 'schreiben') && darf('rechnungszeile', 'schreiben');
+  const zumLv = (zs: Zeile[]) => {
+    const l = lv(); if (!l || !zs.length) return;
+    const frei = l.werte.ohne_lv === true, auftrag = frei ? null : lebende('angebot').find((g) => g.werte.lv === l.id && g.werte.beauftragt === true)?.id ?? null;
+    const n = frei ? undefined : nachtragNeu(l, `Aus ${rechnungTitel(p.r, rechnungenVon(l.id))}`);
+    const x = insLv(zs.map((z) => ({ text: String(z.werte.text ?? ''), menge: z.werte.menge == null || z.werte.menge === '' ? null : zahl(z.werte.menge), einheit: String(z.werte.einheit ?? '') || null,
+      ep: frei || z.werte.ep == null || z.werte.ep === '' ? null : zahl(z.werte.ep) })), { lv: l.id, projekt: l.werte.projekt ?? null, positionen: lebende('lv_position').filter((q) => q.werte.lv === l.id), auftrag,
+      ...(n ? { nachtrag: { id: n.id, nr: n.nr } } : {}), titel: `Aus ${rechnungTitel(p.r, rechnungenVon(l.id))}`, langtext: `aus ${rechnungTitel(p.r, rechnungenVon(l.id))}${p.r.werte.nummer ? ` Nr. ${String(p.r.werte.nummer)}` : ''}` }, neueKennung);
+    ausfuehrenMehrere([...(n ? [{ ...n.befehl, werte: { ...n.befehl.werte, stand: 'beauftragt', beauftragt_am: heute() } }] : []), ...x.befehle,
+      ...zs.map((z, i): Vorlage => ({ objekt: 'rechnungszeile', art: 'aendern', objektId: z.id, werte: { position: x.positionen[i]! } }))], zs.length === 1 ? 'Position ins LV' : `${zs.length} Positionen ins LV`);
+    hinweis(`${zs.length === 1 ? 'Position' : `${zs.length} Positionen`} ${n ? `als Nachtrag ${n.nr} (beauftragt)` : 'ohne Preis'} ins LV übernommen – rückgängig mit Strg+Z.`);
+  };
+  const imLv = (z: Zeile) => { const q = sicht.lv_position?.[String(z.werte.position ?? '')]; return q && !q.geloescht ? q : undefined; };
   const spw = spaltenwahl('bp_spalten_rechnungszeilen', SPALTEN.map((x) => ({ name: x.name, titel: x.titel(), inListe: true, fest: x.fest })));
   const sichtbar = () => spw.sichtbare().map((x) => SPALTEN.find((y) => y.name === x.name)!);
   const [spFeld, setSpFeld] = createSignal<{ x: number; y: number } | null>(null);
@@ -150,13 +167,16 @@ function Zeilen(p: { r: Zeile }): JSX.Element {
           <For each={Z()}>{(z) => (
             <tr>
               <For each={sichtbar()}>{(x) => <td classList={{ zahl: !!x.zahl }}>{x.zelle(z)}</td>}</For>
-              <td><Show when={frei()}><button type="button" class="knopf klein still" aria-label="Zeile entfernen" onClick={() => ausfuehren({ objekt: 'rechnungszeile', art: 'loeschen', objektId: z.id }, 'Zeile entfernen')}>✕</button></Show></td>
+              <td class="re-zeile-knoepfe"><Show when={imLv(z)} fallback={<Show when={insLvMoeglich() && String(z.werte.text ?? '').trim()}><button type="button" class="knopf klein still" title="Ins LV übernehmen (Kostenkontrolle)" onClick={() => zumLv([z])}>→ LV</button></Show>}>
+                {(q) => <span class="still-text klein-text" title="Steht im LV">✓ {String(q().werte.oz ?? 'im LV')}</span>}</Show>
+                <Show when={frei()}><button type="button" class="knopf klein still" aria-label="Zeile entfernen" onClick={() => ausfuehren({ objekt: 'rechnungszeile', art: 'loeschen', objektId: z.id }, 'Zeile entfernen')}>✕</button></Show></td>
             </tr>)}</For>
         </tbody>
         <tfoot><tr><For each={sichtbar()}>{(x, i) => <td classList={{ zahl: x.name === 'betrag' }}>{x.name === 'betrag' ? eur(zeilenSumme(Z())) : i() === 0 ? 'Summe netto' : ''}</td>}</For><td /></tr></tfoot>
       </table>
       <Show when={spFeld()}>{(o) => <Spaltenfeld spalten={spw} ort={o()} onZu={() => setSpFeld(null)} />}</Show>
       <Show when={frei()}><button type="button" class="knopf klein" onClick={dazu}>＋ {stunden() ? 'Zeile (Lohn, Gerät, Material)' : 'Position'}</button></Show>
+      <Show when={insLvMoeglich() && offenFuersLv().length > 1}> <button type="button" class="knopf klein" title="Alle noch nicht übernommenen Positionen ins LV – für die Kostenkontrolle" onClick={() => zumLv(offenFuersLv())}>→ alle ins LV</button></Show>
     </div>
   );
 }
