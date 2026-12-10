@@ -125,7 +125,9 @@ altBereich({ id: 'buero', titel: 'Büro: Anschrift, Logo, Briefbogen, Stempel, S
 
   // je Person: E-Mail-Signatur (Funktion, Telefon, Signatur als Text und HTML, Angaben für den Bauantrag) und gespeicherte Unterschrift
   const neu = new Map((await c.query('select * from o_benutzer where not geloescht')).rows.map((r) => [String(r.id), r as Record<string, unknown>]));
-  const hatUnterschrift = new Set((await c.query('select benutzer_id from kern_unterschrift')).rows.map((r) => String(r.benutzer_id)));
+  // gespeicherte Unterschriften darf keine Person lesen (Rechte in der Datenbank) – wer schon eine hat, liest die Übernahme wie das Ablegen
+  // über die Verbindung des Bauportals (Fehler 10.12.2026: „permission denied for table kern_unterschrift“)
+  const hatUnterschrift = new Set((await db.query('select benutzer_id from kern_unterschrift')).rows.map((r) => String((r as { benutzer_id: unknown }).benutzer_id)));
   let ohne = 0;
   for (const x of await store('konto:%')) {
     const id = wer(x.key.slice(6)); if (!id || !neu.has(id)) { ohne++; continue; }
