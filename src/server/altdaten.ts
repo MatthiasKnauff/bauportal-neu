@@ -273,16 +273,22 @@ export function altdatenRouten(app: FastifyInstance, e: { db: Db; register: Modu
     const plan = await alsBenutzer(db, SYSTEM, async (c) => {
       const liste: Befehl[] = [];
       let neu = 0, geaendert = 0, gleich = 0, neuB = 0, gleichB = 0;
-      const benutzer = (await c.query('select id, name, anmeldename from o_benutzer where not geloescht')).rows as { id: string; name: string; anmeldename: string }[];
+      const benutzer = (await c.query("select id, name, anmeldename, coalesce(email, '') as email from o_benutzer where not geloescht")).rows as { id: string; name: string; anmeldename: string; email?: string }[];
+      const mailVon = (a: { email?: string }) => (String(a.email ?? '').trim().includes('@') ? String(a.email).trim() : '');
       for (const a of l) {
         const n = String(a.name ?? '').trim().toLowerCase();
         if (!n || n === 'admin') continue;
         let b = benutzer.find((x) => String(x.name).toLowerCase() === n || String(x.anmeldename).toLowerCase() === n);
         if (!b) {
           b = { id: randomUUID(), name: String(a.name).trim(), anmeldename: n };
-          liste.push({ ...kopf(), objekt: 'benutzer', art: 'anlegen', objektId: b.id, werte: { name: b.name, anmeldename: n, rolle: rolleAusAlt(a), gesperrt: a.aktiv === false } });
+          // die E-Mail-Adresse kommt mit (Fehler 10.12.2026: sie fehlte – „Testmail an mich“, Kopie an mich, Erinnerungen und eigene Mails brauchen sie)
+          liste.push({ ...kopf(), objekt: 'benutzer', art: 'anlegen', objektId: b.id, werte: { name: b.name, anmeldename: n, rolle: rolleAusAlt(a), gesperrt: a.aktiv === false, ...(mailVon(a) ? { email: mailVon(a) } : {}) } });
           neuB++;
-        } else gleichB++;
+        } else {
+          // schon da: nur eine leere Adresse wird ergänzt – was hier eingetragen ist, bleibt (wie überall in der Übernahme)
+          if (mailVon(a) && !String(b.email ?? '').trim()) liste.push({ ...kopf(), objekt: 'benutzer', art: 'aendern', objektId: b.id, werte: { email: mailVon(a) } });
+          gleichB++;
+        }
         if (a.pruefwert) pruefwerte.push([b.id, a.pruefwert]);
         const { design, werte } = darstellungAusAlt(a.darstellung ?? {});
         const w = { ...werte, design: festeKennung(`design:${design}`) };
