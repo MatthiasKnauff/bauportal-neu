@@ -44,6 +44,10 @@ export async function mitAltDb<T>(z: AltDbZugang, tun: (lesen: AltLesen) => Prom
 }
 
 /** Welche Tabellen es in der alten Datenbank gibt (ältere Stände haben nicht jede) – damit eine fehlende Tabelle leer zählt. */
+/** Zahl aus einem Wert der alten Datenbank (Komma oder Punkt) – leer oder unlesbar: null. Für alle Bereiche der Übernahme. */
+export const altZahl = (w: unknown): number | null => { if (w === null || w === undefined || w === '') return null; const n = Number(String(w).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+/** Einträge aus bp_store (Schlüssel wie 'plaene:%') – fehlt die Tabelle, keine. */
+export const altStore = async (lesen: AltLesen, da: Set<string>, muster: string) => (da.has('bp_store') ? await lesen<{ key: string; data: string }>('select key, data from bp_store where key like $1', [muster]) : []);
 export async function altTabellen(lesen: AltLesen): Promise<Set<string>> {
   return new Set((await lesen<{ t: string }>("select table_name as t from information_schema.tables where table_schema = 'public'")).map((x) => x.t));
 }

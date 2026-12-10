@@ -8,7 +8,7 @@ import { jsonAus, textVon, tagAus } from '../kern/werttext';
 import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
 import { PLAN_AB_WERK, planzeile, zeilenText } from '../module/dateien/planname';
 import { abgleicher, type Eintrag } from './uebernahme';
-import { altBereich, altTabellen } from './altdb';
+import { altBereich, altTabellen, altStore } from './altdb';
 import { nachschlagen } from './altava';
 import { benutzerVon, kopf, leer, zahl0 } from './altbuero';
 
@@ -18,7 +18,7 @@ const zuordnungText = (d: unknown) => (d && typeof d === 'object' && !Array.isAr
 
 altBereich({ id: 'plaene', titel: 'Pläne: Einstellungen, Planordner, Gewerke von Hand, Planversandliste', tabellen: ['planversand', 'bp_store'], planen: async (lesen, c, register) => {
   const da = await altTabellen(lesen), n = await nachschlagen(c), wer = await benutzerVon(lesen, c, da);
-  const store = async (muster: string) => (da.has('bp_store') ? await lesen<{ key: string; data: string }>('select key, data from bp_store where key like $1', [muster]) : []);
+  const store = (muster: string) => altStore(lesen, da, muster);
   const a = abgleicher(c, register, {}, HERKUNFT, [HERKUNFT]);
   const liste = a.liste, je = a.je, hinweise: string[] = [];
 

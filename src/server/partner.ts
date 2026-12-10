@@ -17,7 +17,7 @@ import { freigabeOptionen, planFuerPartner, type Planquelle } from '../module/pr
 import { tabelle, type Db, SYSTEM } from './db';
 import { pdfAus, werteAus } from './druck';
 import { originalGanz, type Projektdaten } from './ablage';
-import { formteile, grenzeAus } from '../kern/mehrteilig';
+import { formular } from '../kern/mehrteilig';
 import { logoDaten } from './buerodatei';
 import { heuteGeschickt, type Eingangsstelle } from './partnereingang';
 import { auftragPreise, ausFormular, eingereicht, einreichenMerken, nachtraegeVon, nachtragAusFormular, nachtragHtml, rechnungHtml } from './partnerauftrag';
@@ -310,7 +310,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       const s = (req.params as { s: string }).s, x = await lage(req, s);
       if (!x) return hin(reply, s, '');
       if (x.l.entwurf.fertig) return hin(reply, s, 'zu');
-      const grenze = grenzeAus(req.headers['content-type']), T = grenze && Buffer.isBuffer(req.body) ? formteile(req.body, grenze) : [];
+      const { teile: T } = formular(req.headers['content-type'], req.body);
       const d = T.find((t) => t.feld === 'datei' && t.name);
       if (!d || !d.daten.length) return hin(reply, s, 'gaeb_fehler');
       try {
@@ -324,8 +324,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     inner.post('/partner/:s/rechnung', async (req, reply) => {
       const s = (req.params as { s: string }).s, x = await lage(req, s);
       if (!x || !(await istBeauftragt(db, x.l.angebot))) return hin(reply, s, '');
-      const grenze = grenzeAus(req.headers['content-type']), T = grenze && Buffer.isBuffer(req.body) ? formteile(req.body, grenze) : [];
-      const feld = (n: string) => T.find((t) => t.feld === n && !t.name)?.daten.toString('utf8') ?? '';
+      const { teile: T, text: feld } = formular(req.headers['content-type'], req.body);
       const { r, fehler } = ausFormular(x.l, await auftragPreise(db, x.l.angebot), feld);
       if (fehler) return hin(reply, s, `rechnung_${fehler}`);
       const d = T.filter((t) => t.feld === 'datei' && t.name && t.daten.length);
@@ -341,8 +340,8 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     inner.post('/partner/:s/nachtrag', async (req, reply) => {
       const s = (req.params as { s: string }).s, x = await lage(req, s);
       if (!x || !(await istBeauftragt(db, x.l.angebot))) return hin(reply, s, '');
-      const grenze = grenzeAus(req.headers['content-type']), T = grenze && Buffer.isBuffer(req.body) ? formteile(req.body, grenze) : [];
-      const { n, fehler } = nachtragAusFormular((f) => T.find((t) => t.feld === f && !t.name)?.daten.toString('utf8') ?? '');
+      const { teile: T, text } = formular(req.headers['content-type'], req.body);
+      const { n, fehler } = nachtragAusFormular(text);
       if (fehler) return hin(reply, s, fehler);
       const d = T.filter((t) => t.feld === 'datei' && t.name && t.daten.length);
       if (d.some((t) => !ERLAUBT[endung(t.name!).toLowerCase()]?.(t.daten))) return hin(reply, s, 'datei_art');
@@ -369,7 +368,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     inner.post('/partner/:s/datei', async (req, reply) => {
       const s = (req.params as { s: string }).s, x = await lage(req, s);
       if (!x) return hin(reply, s, '');
-      const grenze = grenzeAus(req.headers['content-type']), T = grenze && Buffer.isBuffer(req.body) ? formteile(req.body, grenze) : [];
+      const { teile: T } = formular(req.headers['content-type'], req.body);
       const zweck = T.find((t) => t.feld === 'zweck')?.daten.toString('utf8') === 'unterschrift' ? 'unterschrift' : 'unterlage';
       const d = T.filter((t) => t.feld === 'datei' && t.name && t.daten.length);
       if (!d.length || d.some((t) => !ERLAUBT[endung(t.name!).toLowerCase()]?.(t.daten))) return hin(reply, s, 'datei_art');

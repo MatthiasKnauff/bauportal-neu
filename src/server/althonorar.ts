@@ -7,12 +7,12 @@ import { jsonAus, textVon, tagAus } from '../kern/werttext';
 import { VERSION_FELDER } from '../module/honorar/beipackzettel';
 import { ARTEN, STATUS } from '../module/honorar/rechnen';
 import { abgleicher, type Eintrag } from './uebernahme';
-import { altBereich, altTabellen } from './altdb';
+import { altBereich, altTabellen, altZahl } from './altdb';
 import { nachschlagen } from './altava';
 
 type Alt = Record<string, unknown>;
 const HERKUNFT = 'uebernahme';
-const zahl = (w: unknown): number | null => { if (w === null || w === undefined || w === '') return null; const n = Number(String(w).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const zahl = altZahl;
 const json = (w: unknown) => { const v = jsonAus<unknown>(w, null); return v == null ? '' : JSON.stringify(v); };
 const in_ = (w: unknown, l: [string, string][], sonst: string) => (l.some(([k]) => k === textVon(w)) ? textVon(w) : sonst);
 const ja = (w: unknown) => w === true || w === 1 || w === '1' || w === 'true';

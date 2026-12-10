@@ -2,7 +2,7 @@
 // Bild (PNG, höchstens Vorschaubild-Größe); es liegt einmal hier und ein Skizzenstrich der Form „bild“ verweist darauf – so bleibt
 // eine gesetzte Unterschrift, auch wenn jemand später seine gespeicherte ändert. „Meine Unterschrift“ (Mein Konto) liegt je Person.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import QRCode from 'qrcode';
+import { handyVorgangZeigen } from './handy';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from './db';
 import { Ablehnung } from './protokoll';
@@ -53,7 +53,7 @@ export function bildRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (re
     const t = randomBytes(24).toString('base64url'), b = (req.body ?? {}) as { name?: string };
     HANDY.set(kurz(t), { benutzer: req.benutzer!.id, name: String(b.name ?? '').trim().slice(0, 80) || req.benutzer!.name, bis: Date.now() + HANDY_MS, bild: null });
     const url = `${req.protocol}://${req.host}/?handy-unterschrift=${t}`;
-    return { vorgang: t, qr: await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }), adresse: url };
+    return handyVorgangZeigen(t, url);
   });
   app.get('/api/handy/unterschrift/:t', async (req) => { const v = handyVorgang((req.params as { t: string }).t); return { fertig: !!v.bild, bild: v.bild, name: v.name }; });
   app.post('/api/handy/unterschrift/:t', { bodyLimit: GROESSE }, async (req) => {

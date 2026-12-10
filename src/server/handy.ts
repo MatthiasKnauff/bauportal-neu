@@ -47,13 +47,16 @@ export async function brauchtHandy(db: Db, b: Benutzer, ip: string, geraet: stri
 }
 
 /** Nach dem Kennwort: Vorgang mit QR-Code – oder die Meldung, dass noch kein Handy eingerichtet ist. */
+/** Ein Vorgang fürs Handy: Kennung, QR-Code (SVG) und die Adresse dahinter – Anmelden, Einrichten, Unterschreiben am Handy. */
+export const handyVorgangZeigen = async (t: string, url: string) => ({ vorgang: t, qr: await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }), adresse: url });
+
 export async function anmeldungAmHandy(db: Db, b: Benutzer, req: FastifyRequest): Promise<{ vorgang: string; qr: string; adresse: string }> {
   const n = (await db.query('select count(*)::int as n from kern_passkey where benutzer_id = $1 and not gesperrt', [b.id])).rows[0].n as number;
   if (!n) throw new Ablehnung('Außerhalb des Büronetzes bestätigst du die Anmeldung mit dem Handy – dafür ist noch keins eingerichtet. Bitte einmal im Büro anmelden und unter „Mein Konto“ das Handy einrichten.');
   const t = zufall();
   VORGAENGE.set(hash(t), { art: 'anmelden', benutzer: b, bis: Date.now() + VORGANG_MS, fertig: false, ip: req.ip, geraet: geraetName(req) });
   const url = `${req.protocol}://${req.host}/?handy=${t}`;
-  return { vorgang: t, qr: await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }), adresse: url };
+  return handyVorgangZeigen(t, url);
 }
 
 export function handyRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
@@ -70,7 +73,7 @@ export function handyRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (r
     const t = zufall();
     VORGAENGE.set(hash(t), { art: 'einrichten', benutzer: req.benutzer!, bis: Date.now() + VORGANG_MS, fertig: false, ip: req.ip, geraet: geraetName(req) });
     const url = `${adresse(req)}/?handy-einrichten=${t}`;
-    return { vorgang: t, qr: await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }), adresse: url };
+    return handyVorgangZeigen(t, url);
   });
   app.get('/api/handy/einrichten/:t', async (req) => ({ fertig: vorgang((req.params as { t: string }).t, 'einrichten').fertig }));
   app.get('/api/handy/einrichten/:t/optionen', async (req) => {

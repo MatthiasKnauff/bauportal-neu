@@ -16,7 +16,7 @@ import { abgleicher, type Eintrag, type Zahl } from './uebernahme';
 import { ALLES_GESEHEN } from './protokoll';
 import { dienst } from './ablage';
 import { buerodateiSpeichern } from './buerodatei';
-import { altBereich, altTabellen, type AltLesen } from './altdb';
+import { altBereich, altTabellen, type AltLesen, altStore } from './altdb';
 import { nachschlagen } from './altava';
 
 type Alt = Record<string, unknown>;
@@ -88,7 +88,7 @@ altBereich({ id: 'buero', titel: 'Büro: Anschrift, Logo, Briefbogen, Stempel, S
   const da = await altTabellen(lesen), wer = await benutzerVon(lesen, c, da);
   const liste: Befehl[] = [], hinweise: string[] = [], danach: (() => Promise<void>)[] = [];
   const je: Record<string, Zahl> = { buero: zahl0(), benutzer: zahl0(), stempel: zahl0() };
-  const store = async (muster: string) => (da.has('bp_store') ? await lesen<{ key: string; data: string }>('select key, data from bp_store where key like $1', [muster]) : []);
+  const store = (muster: string) => altStore(lesen, da, muster);
 
   // Anschrift des Büros: nur Felder, die hier noch leer sind
   const S = new Map((da.has('settings') ? await lesen<{ key: string; value: string }>("select key, value from settings where key = 'office_name' or key like 'co\\_%'") : []).map((x) => [x.key, textVon(x.value)]));

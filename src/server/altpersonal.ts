@@ -9,7 +9,7 @@
 import type { Werte } from '../kern/modell';
 import { jsonAus, textVon, tagAus } from '../kern/werttext';
 import { abgleicher, type Eintrag } from './uebernahme';
-import { altBereich, altTabellen } from './altdb';
+import { altBereich, altTabellen, altZahl } from './altdb';
 import { nachschlagen } from './altava';
 import { benutzerVon } from './altbuero';
 import { ARTEN } from '../module/zeiten/rechnen';
@@ -23,7 +23,7 @@ import { vorgangAusfuehren } from './protokoll';
 
 type Alt = Record<string, unknown>;
 const HERKUNFT = 'uebernahme';
-const zahl = (w: unknown): number | null => { if (w === null || w === undefined || w === '') return null; const n = Number(String(w).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const zahl = altZahl;
 /** Arbeitstage alt „01234“ (0 = Montag) → hier „0,1,2,3,4“ */
 const tageAus = (t: unknown) => [...textVon(t)].filter((x) => /[0-6]/.test(x)).join(',');
 /** Pausen u. ä. alt als JSON-Text – hier ebenso; leer bleibt leer */

@@ -32,3 +32,9 @@ export function formteile(body: Buffer, grenze: string): Formteil[] {
   }
   return teile;
 }
+
+/** Das ganze Formular einer Anfrage (Content-Type und Rumpf) – kein Formular: keine Teile. text(feld): ein Textfeld (ohne Datei). */
+export function formular(kopf: unknown, body: unknown): { teile: Formteil[]; text: (feld: string) => string } {
+  const grenze = grenzeAus(kopf), teile = grenze && Buffer.isBuffer(body) ? formteile(body, grenze) : [];
+  return { teile, text: (feld) => teile.find((t) => t.feld === feld && !t.name)?.daten.toString('utf8') ?? '' };
+}

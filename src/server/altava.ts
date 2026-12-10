@@ -8,7 +8,7 @@ import type { PoolClient } from 'pg';
 import type { Werte } from '../kern/modell';
 import { jsonAus, textVon, tagAus } from '../kern/werttext';
 import { abgleicher, type Eintrag } from './uebernahme';
-import { altBereich, altTabellen, type AltLesen } from './altdb';
+import { altBereich, altTabellen, altZahl, type AltLesen } from './altdb';
 import { rechenweg } from '../kern/rechenweg';
 
 type Alt = Record<string, unknown>;
@@ -17,7 +17,7 @@ interface AltPos { id?: string; typ?: string; oz?: string; kurz?: string; lang?:
   nt?: string; nt_status?: string; nt_grund?: string; entf?: unknown; gb?: unknown; zu?: string[]; pdb?: string; lvl?: unknown; sp?: unknown; vb?: unknown }
 
 const HERKUNFT = 'uebernahme';
-const zahl = (w: unknown): number | null => { if (w === null || w === undefined || w === '') return null; const n = typeof w === 'number' ? w : Number(String(w).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const zahl = altZahl;
 /** Positionsarten: alt N, E (Bedarf), A (Alternativ), P (Pauschal), S (Stundenlohn), Z (Zuschlag), T (Hinweis), V (Vorbemerkung) */
 const ART: Record<string, string> = { N: 'normal', E: 'bedarf', A: 'alternativ', P: 'pauschal', S: 'stundenlohn', Z: 'zuschlag', T: 'hinweis', V: 'vorbemerkung' };
 const LV_STAND: Record<string, string> = { entwurf: 'bearbeitung', versendet: 'versendet', angebote: 'angebote', vergeben: 'vergeben', abgerechnet: 'vergeben', aufgehoben: 'aufgehoben' };
