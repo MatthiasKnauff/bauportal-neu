@@ -78,7 +78,7 @@ ok(await g.getByLabel('Einheitspreis 01.0010').count() === 1 && await g.getByLab
 
 // speichern: Preise kommen ans Angebot im Bauportal
 await g.getByLabel('Einheitspreis 01.0010').fill('25,40');
-await g.getByRole('button', { name: 'Speichern' }).click();
+await g.getByRole('button', { name: 'Speichern', exact: true }).click();
 ok(/Gespeichert/.test(await text()), 'gespeichert');
 let preise = (await S()).angebot_preis.filter((x) => x.werte.angebot === ang);
 ok(preise.length === 1 && preise[0].werte.ep === 25.4, 'Preis am Angebot im Bauportal');
@@ -95,8 +95,12 @@ ok(await g.locator('.angebot .block').count() >= 4 && (await g.locator('.angebot
 // Feld zum Unterschreiben sichtbar (Fehler 09.12.2026: fehlte)
 { const blk = g.locator('.block', { has: g.locator('h3', { hasText: 'Unterschrift' }) }), c = await blk.getByLabel('Feld zum Unterschreiben').boundingBox(), b = await blk.boundingBox(); await g.screenshot({ path: '/tmp/pruef/partner-unterschrift.png', fullPage: true });
   ok(!!c && !!b && c.height > 100 && c.width > 200 && c.y > b.y && c.y + c.height < b.y + b.height, `Feld zum Unterschreiben sichtbar im Block (${c ? `${Math.round(c.width)} × ${Math.round(c.height)}` : 'fehlt'})`); }
+// 10.12.2026: die Datei fürs eigene Programm (GAEB X83) oben und unten, Hochladen nur unten; Schritte nummeriert
+{ const links = g.locator('a[href$="/x83"]'); ok(await links.count() === 2, 'GAEB-Datei zum Herunterladen oben und unten');
+  const r = await g.request.get(await links.first().getAttribute('href').then((h) => new URL(h, g.url()).href)); ok(r.ok() && /GAEB/.test(await r.text()), 'X83 lässt sich herunterladen');
+  ok(await g.locator('#pa-gaeb').count() === 1 && await g.locator('h3.schritt').count() >= 5, 'Hochladen nur einmal unten, Schritte nummeriert'); }
 // 07.12.2026: die unterschriebene Seite geht unter „Unterlagen“ – das steht dort und unter „Unterschrift“
-ok(/unterschriebene Seite der Quittung/.test(await g.locator('.block', { has: g.locator('h3', { hasText: 'Unterlagen' }) }).innerText()) && /unter „Unterlagen“ hochladen/.test(await g.locator('.block', { has: g.locator('h3', { hasText: 'Unterschrift' }) }).innerText()), 'Hinweis: unterschriebene Seite unter „Unterlagen“');
+ok(/Unterschriftenseite/.test(await g.locator('.block', { has: g.locator('h3', { hasText: 'Unterlagen' }) }).innerText()) && /unter „Unterlagen“ hochladen/.test(await g.locator('.block', { has: g.locator('h3', { hasText: 'Unterschrift' }) }).innerText()), 'Hinweis: unterschriebene Seite unter „Unterlagen“');
 // Unterlagen per Drag & Drop-Fläche, mehrere auf einmal: ein To-do für alle
 const bild = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 await g.setInputFiles('input[aria-label="Dateien hierher ziehen"]', [{ name: 'Datenblatt.pdf', mimeType: 'application/pdf', buffer: pdf }, { name: 'Foto.png', mimeType: 'image/png', buffer: bild }]);
@@ -227,6 +231,7 @@ ok((await S()).angebot_preis.some((x) => x.werte.angebot === ang2 && x.werte.ep 
 // Bieteransicht fürs Büro (09.12.2026): die Seite des LV ohne Link, Eingaben gesperrt; ohne Anmeldung nicht
 { const r = await a.request.get(`${B}/api/bieteransicht/${lv}`); const t = await r.text();
   ok(r.status() === 200 && /Vorschau fürs Büro/.test(t) && /Dachziegel verlegen/.test(t) && /<fieldset disabled/.test(t), 'Bieteransicht: Seite des LV, gesperrt');
+  ok(/class="zeichnen"/.test(t) && /x83/.test(t), 'Bieteransicht zeigt auch das Feld zum Unterschreiben und die GAEB-Datei (10.12.2026)');
   const fremd = await (await br.newContext()).request.get(`${B}/api/bieteransicht/${lv}`, { maxRedirects: 0 }); ok(fremd.status() !== 200, 'Bieteransicht ohne Anmeldung: nicht'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

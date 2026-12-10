@@ -191,39 +191,48 @@ export function angebotHtml(l: Lage, s: string, f: Werte, meldung: string, handy
     <input type="hidden" name="zweck" value="${zweck}"><label class="ablage"><b>${titel}</b><span>${hinweis}</span><span class="gewaehlt"></span>
     <input type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png"${mehrere ? ' multiple' : ''} required aria-label="${titel}"></label>
     <p class="knoepfe"><button type="submit" class="zweit">Schicken</button></p></form>`;
-  return `<div class="angebot"><h2>Angebot: ${sicher(String(l.lv.nummer ?? ''))} ${sicher(String(l.lv.name ?? ''))}</h2>
-    <p class="jkopf"><span>${zu ? `<b>Abgegeben am ${sicher(zeitBerlin(l.entwurf.fertig!))}</b>` : `Abgabe bis ${sicher(datum(String(f.gueltig_bis ?? '')))}${l.lv.abgabe_zeit ? `, ${sicher(String(l.lv.abgabe_zeit))}` : ''}`}</span>
+  // Aufbau in Schritten (Wunsch 10.12.2026): Datei fürs eigene Programm oben und unten herunterladen, Preise online oder per GAEB (Hochladen
+  // nur unten), Unterschrift, Unterlagen (auch die unterschriebene letzte Seite oder das ganze LV), zuletzt abgeben
+  const herunter = (klein = false) => `<p class="knoepfe dateiwahl${klein ? ' klein' : ''}"><a class="knopf haupt" href="/partner/${s}/x83" download>LV als GAEB-Datei (X83) für Ihr Programm</a>
+    <a class="knopf" href="/partner/${s}/quittung">PDF-Quittung (Stand jetzt)</a></p>`;
+  const schritt = (n: number, titel: string) => `<h3 class="schritt"><span class="nr">${n}</span>${titel}</h3>`;
+  return `<div class="angebot"><div class="titelkarte"><h2>Angebot: ${sicher(String(l.lv.nummer ?? ''))} ${sicher(String(l.lv.name ?? ''))}</h2>
+    <p class="jkopf"><span>${zu ? `<b>Abgegeben am ${sicher(zeitBerlin(l.entwurf.fertig!))}</b>` : `Abgabe bis <b>${sicher(datum(String(f.gueltig_bis ?? '')))}${l.lv.abgabe_zeit ? `, ${sicher(String(l.lv.abgabe_zeit))}` : ''}</b>`}</span>
     <span>${l.einstellung.aendern === 'frist' && !zu ? 'Sie können bis zur Frist ändern – es gilt der letzte gespeicherte Stand.' : zu ? '' : 'Bis Sie „Jetzt bin ich fertig“ sagen, können Sie ändern.'}</span></p>
+    ${zu ? '' : `<p class="h">So geht es: Preise hier eintragen <i>oder</i> die GAEB-Datei in Ihr Programm laden, dort das Angebot erstellen und unten wieder hochladen. Danach unterschreiben und abgeben.</p>`}
+    ${herunter()}</div>
     ${m ? `<p class="${m[1] ? 'ok' : 'fehler'}">${m[0]}</p>` : ''}
-    <section class="block"><p class="knoepfe" style="margin:0"><a class="knopf" href="/partner/${s}/quittung">PDF-Quittung (Stand jetzt)</a></p>
-    ${zu ? '' : `<form method="post" action="/partner/${s}/angebot/gaeb" enctype="multipart/form-data" class="gaeb"><p class="h">Preise aus Ihrem Programm übernehmen (GAEB X84):</p>
-      <label class="ablage"><b>GAEB-Datei hierher ziehen</b><span>oder klicken zum Auswählen</span><span class="gewaehlt"></span><input id="pa-gaeb" type="file" name="datei" accept=".x84,.x83,.d84,.x86,.xml" aria-label="GAEB-Datei"></label>
-      <p class="knoepfe"><button type="submit" class="zweit">Einlesen</button></p></form>`}</section>
-    <form method="post" action="/partner/${s}/angebot">
-    <section class="block"><h3>Leistungsverzeichnis</h3>
+    <form method="post" action="/partner/${s}/angebot" id="pa-angebot">
+    <section class="block">${schritt(1, 'Leistungsverzeichnis – Preise eintragen')}
     <table class="kosten lv"><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Menge</th><th class="r">EP €</th><th class="r">GP €</th></tr></thead><tbody>${l.positionen.map(zeile).join('')}</tbody></table>
-    <p class="summe">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · nach Nachlass: <b>${geld(sm.nachNachlass)} €</b>` : ''}</p></section>
+    <p class="summe">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · nach Nachlass: <b>${geld(sm.nachNachlass)} €</b>` : ''}</p>
+    ${zu ? '' : '<p class="knoepfe"><button type="submit" name="aktion" value="speichern" class="zweit">Zwischendurch speichern</button></p>'}</section>
     ${zusatz ? `<section class="block">${zusatz}</section>` : ''}
-    <section class="block"><h3>Konditionen</h3><div class="kond">${feld('nachlass', 'Nachlass in %', geld(l.entwurf.nachlass))}${feld('skonto', 'Skonto in %', geld(l.entwurf.skonto))}${feld('skonto_tage', 'binnen Tagen', mengeText(l.entwurf.skonto_tage))}</div>
-    ${zu ? (l.entwurf.bemerkung ? `<p>Bemerkung: ${sicher(l.entwurf.bemerkung)}</p>` : '') : `<p><label for="pa-bem">Bemerkung zum Angebot</label><textarea id="pa-bem" name="bemerkung" maxlength="3000">${sicher(l.entwurf.bemerkung)}</textarea></p>`}
-    ${zu ? '' : `<p class="knoepfe"><button type="submit" name="aktion" value="speichern" class="zweit">Speichern</button> <button type="submit" name="aktion" value="fertig">Jetzt bin ich fertig – Angebot abgeben</button></p>
-      <p class="h">Nach „Jetzt bin ich fertig“ ist das Angebot abgegeben und lässt sich nicht mehr ändern.</p>`}</section>
+    <section class="block">${schritt(2, 'Konditionen')}<div class="kond">${feld('nachlass', 'Nachlass in %', geld(l.entwurf.nachlass))}${feld('skonto', 'Skonto in %', geld(l.entwurf.skonto))}${feld('skonto_tage', 'binnen Tagen', mengeText(l.entwurf.skonto_tage))}</div>
+    ${zu ? (l.entwurf.bemerkung ? `<p>Bemerkung: ${sicher(l.entwurf.bemerkung)}</p>` : '') : `<p><label for="pa-bem">Bemerkung zum Angebot</label><textarea id="pa-bem" name="bemerkung" maxlength="3000">${sicher(l.entwurf.bemerkung)}</textarea></p>`}</section>
     </form>
-    <div class="zwei">
-      <section class="block"><h3>Unterlagen</h3><p class="h">Datenblätter, Nachweise, Zertifikate … als PDF oder Foto – hier geht auch die unterschriebene Seite der Quittung.
-        Mit „Jetzt bin ich fertig“ kommen alle Unterlagen zusammen mit dem Angebot und der Unterschrift in ein PDF für die Ablage des Büros.</p>
-        ${ablage('unterlage', 'Dateien hierher ziehen', 'oder klicken zum Auswählen – auch mehrere', true)}</section>
-      <section class="block"><h3>Unterschrift</h3>
+    ${zu ? '' : `<section class="block">${schritt(3, 'Angebot aus Ihrem Programm')}
+      <p class="h">Die GAEB-Datei in Ihre Angebotssoftware laden, dort die Preise eintragen und das Angebot als GAEB X84 hier hochladen – die Preise stehen danach oben im LV.</p>
+      ${herunter(true)}
+      <form method="post" action="/partner/${s}/angebot/gaeb" enctype="multipart/form-data" class="gaeb">
+      <label class="ablage"><b>Angebotsdatei (GAEB X84) hierher ziehen</b><span>oder klicken zum Auswählen</span><span class="gewaehlt"></span><input id="pa-gaeb" type="file" name="datei" accept=".x84,.x83,.d84,.x86,.xml" aria-label="GAEB-Datei"></label>
+      <p class="knoepfe"><button type="submit" class="zweit">Hochladen und Preise übernehmen</button></p></form></section>`}
+    <section class="block">${schritt(zu ? 3 : 4, 'Unterschrift')}
         ${l.entwurf.unterschrift ? `<div class="unterschrift">${unterschriftHtml(l.entwurf.unterschrift)}</div>
           <p class="h">${zu ? 'Teil des abgegebenen Angebots.' : 'Kommt mit „Jetzt bin ich fertig – Angebot abgeben“ in das Angebots-PDF. Noch einmal zeichnen ersetzt sie.'}</p>` : ''}
-        ${handy && !zu ? `<form method="post" action="/partner/${s}/zeichnen/${handy.t}" class="zeichnen-form"><input type="hidden" name="zurueck" value="1"><p class="h">${l.entwurf.unterschrift ? 'Neu unterschreiben' : 'Mit Finger, Stift oder Maus unterschreiben'}:</p>
+        ${handy && !zu ? `<div class="unterschreiben"><form method="post" action="/partner/${s}/zeichnen/${handy.t}" class="zeichnen-form"><input type="hidden" name="zurueck" value="1"><p class="h">${l.entwurf.unterschrift ? 'Neu unterschreiben' : 'Mit Finger, Stift oder Maus unterschreiben'}:</p>
           <canvas class="zeichnen" aria-label="Feld zum Unterschreiben"></canvas><input type="hidden" name="bild">
           <p><label>Name der unterschreibenden Person <input type="text" name="name" required maxlength="120" style="width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #cfcfc8;border-radius:8px"></label></p>
           <p class="knoepfe"><button type="button" class="zweit" data-loeschen>Zurücksetzen</button> <button type="submit">Unterschrift schicken</button></p></form>
-          <div class="handyqr nur-gross">${handy.qr}<p class="h">Lieber am Handy unterschreiben? Den Code mit der Handykamera scannen – der Link gilt 30 Minuten.</p></div>` : ''}
-        ${zu ? '' : '<p class="h">Oder: die PDF-Quittung drucken, unterschreiben und die Seite links unter „Unterlagen“ hochladen.</p>'}
-      </section>
-    </div>
+          <div class="handyqr nur-gross">${handy.qr}<p class="h">Lieber am Handy unterschreiben? Den Code mit der Handykamera scannen – der Link gilt 30 Minuten.</p></div></div>` : ''}
+        ${zu ? '' : '<p class="h">Oder: die PDF-Quittung drucken, unterschreiben und unten unter „Unterlagen“ hochladen.</p>'}
+    </section>
+    <section class="block">${schritt(zu ? 4 : 5, 'Unterlagen')}<p class="h">Datenblätter, Nachweise, Zertifikate … als PDF oder Foto. Hier geht auch die unterschriebene letzte Seite des LV (Unterschriftenseite) oder das ganze unterschriebene LV – je nachdem, was wir mit Ihnen besprochen haben.
+        Mit „Jetzt bin ich fertig“ kommen alle Unterlagen zusammen mit dem Angebot und der Unterschrift in ein PDF für die Ablage des Büros.</p>
+        ${ablage('unterlage', 'Dateien hierher ziehen', 'oder klicken zum Auswählen – auch mehrere', true)}</section>
+    ${zu ? '' : `<section class="block abgeben">${schritt(6, 'Abgeben')}
+      <p class="knoepfe"><button type="submit" form="pa-angebot" name="aktion" value="speichern" class="zweit">Speichern</button> <button type="submit" form="pa-angebot" name="aktion" value="fertig">Jetzt bin ich fertig – Angebot abgeben</button></p>
+      <p class="h">Nach „Jetzt bin ich fertig“ ist das Angebot abgegeben und lässt sich nicht mehr ändern.</p></section>`}
     ${fragen}
     ${zu ? '' : `<form method="post" action="/partner/${s}/angebot"><input type="hidden" name="aktion" value="verlaengerung"><p class="h">Reicht die Zeit nicht? <button type="submit" class="zweit">Um Verlängerung bitten</button></p></form>`}</div>`;
 }

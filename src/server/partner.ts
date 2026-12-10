@@ -22,6 +22,7 @@ import { logoDaten } from './buerodatei';
 import { heuteGeschickt, type Eingangsstelle } from './partnereingang';
 import { auftragPreise, ausFormular, eingereicht, einreichenMerken, nachtraegeVon, nachtragAusFormular, nachtragHtml, rechnungHtml } from './partnerauftrag';
 import { FRAGE_LAENGE, fragenHtml, fragenVon } from './partnerfrage';
+import { lvAlsX83 } from '../module/ava/gaeb';
 import { ANGEBOT_SKRIPT, auftragHtml, angebotHtml, angebotLage, vorschauLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, zeichnenHtml, type Entwurf } from './partnerangebot';
 import { datumText as datum, heuteIso, zeitBerlin } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
@@ -99,7 +100,7 @@ table.kosten{width:100%;max-width:760px;border-collapse:collapse;background:#fff
 .zugang{max-width:420px;margin:30px auto;background:#fff;border:1px solid #e2e2dc;border-radius:10px;padding:16px 18px}.zugang h1{margin:0 0 10px;font-size:20px}.zugang form{display:flex;flex-direction:column;gap:10px;margin:0 0 10px}.zugang label{display:flex;flex-direction:column;gap:4px;font-size:14px}.zugang input{font:inherit;padding:8px 10px;border:1px solid #cfcfc8;border-radius:8px}.zugang .haupt{align-self:flex-start;font:inherit;padding:7px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}.zugang .hinweis{background:#fff4d6;color:#5b4300;padding:8px 10px;border-radius:8px}.knopf-link{border:0;background:none;color:#2f6f4f;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
 table.lv td{vertical-align:top}.pfotos{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.pfotos img{height:90px;max-width:160px;object-fit:cover;border:1px solid #cfcfc8;border-radius:6px;display:block}table.lv tr.titel{cursor:pointer}table.lv .klapp{display:inline-block;width:1em;color:#666}table.lv .kt{font-weight:600}table.kosten textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.kosten .lt{margin:4px 0 0;font-size:13px;color:#444}table.lv .lt{margin:4px 0 0;font-size:13px;color:#444;line-height:1.4}table.lv .lt:empty{display:none}table.lv tr.titel td{background:#f3f3f0}table.lv tr.rot td{background:#fbebeb}input.z{width:96px;text-align:right;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}input.e{width:60px;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.lv input[type=text]:not(.z){width:100%;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px;box-sizing:border-box}.kond{display:flex;gap:16px;flex-wrap:wrap}.summe{font-size:16px}.knoepfe button,form.gaeb button,button.zweit{font:inherit;padding:8px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}button.zweit{background:#fff;color:#2f6f4f}textarea#pa-bem{display:block;width:100%;max-width:760px;min-height:70px;font:inherit;padding:8px;border:1px solid #cfcfc8;border-radius:8px;box-sizing:border-box}
 @media (max-width:760px){.nur-gross{display:none}}@media (min-width:761px){.nur-klein{display:none}}
-.angebot{max-width:1080px;margin:0 auto}.angebot h2{margin:6px 0 2px;font-size:21px}.block{background:#fff;border:1px solid #e2e2dc;border-radius:12px;padding:14px 16px;margin:0 0 14px}
+.angebot{max-width:1080px;margin:0 auto}.titelkarte{background:linear-gradient(135deg,#eef5f0,#fff);border:1px solid #d6e5da;border-radius:14px;padding:16px 18px;margin:0 0 14px}.titelkarte h2{margin:0 0 4px}h3.schritt{display:flex;align-items:center;gap:10px;font-size:17px;margin:0 0 10px}h3.schritt .nr{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#2f6f4f;color:#fff;font-size:14px;font-weight:700;flex:none}.dateiwahl{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}.dateiwahl.klein{margin:0 0 10px}.knopf.haupt{background:#2f6f4f;border-color:#2f6f4f;color:#fff;font-weight:600}.block.abgeben{border-color:#2f6f4f;box-shadow:0 2px 10px rgba(47,111,79,.12)}.unterschreiben{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.unterschreiben .zeichnen-form{flex:1 1 360px}.angebot h2{margin:6px 0 2px;font-size:21px}.block{background:#fff;border:1px solid #e2e2dc;border-radius:12px;padding:14px 16px;margin:0 0 14px}
 .block h3{margin:0 0 8px;font-size:16px}.angebot table.kosten.lv{max-width:none;border:0;margin:0}.angebot .knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
 .angebot button{font:inherit;padding:8px 16px;border-radius:999px;border:1px solid #2f6f4f;background:#2f6f4f;color:#fff;cursor:pointer}.angebot button.zweit{background:#fff;color:inherit;border-color:#cfcfc8}
 .angebot textarea{width:100%;min-height:70px;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #cfcfc8;border-radius:8px}.angebot .kond{display:flex;flex-wrap:wrap;gap:8px 18px}
@@ -412,6 +413,14 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const art = bild[0] === 0xff ? 'image/jpeg' : bild[0] === 0x89 ? 'image/png' : 'image/webp';
     return reply.header('content-type', art).header('cache-control', 'private, max-age=3600').header('x-content-type-options', 'nosniff').send(bild);
   });
+  // Datei für die Angebotssoftware der Bieter:in (Wunsch 10.12.2026): das LV als GAEB X83 – derselbe Weg wie beim Versand
+  app.get('/partner/:s/x83', async (req, reply) => {
+    const g = await freigabeZu(db, register, (req.params as { s: string }).s);
+    const l = g && g.f.inhalt === 'angebot' && (await zugang(db, req, g.id)) === 'drin' ? await angebotLage(db, register, g) : null;
+    if (!g || !l) return antwort(reply, 404, UNGUELTIG);
+    const x = lvAlsX83(l.lv, l.positionen.map((q) => ({ id: q.id, werte: q.w })), g.projektName);
+    return reply.header('content-type', 'application/xml; charset=utf-8').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(x.name)}`).send(x.xml);
+  });
   app.get('/partner/:s/quittung', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
     const l = g && g.f.inhalt === 'angebot' && (await zugang(db, req, g.id)) === 'drin' ? await angebotLage(db, register, g) : null;
@@ -506,7 +515,8 @@ export function bieteransichtRoute(app: FastifyInstance, e: { db: Db; register: 
     const logo = await logoDaten(e.db);
     const kopf = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(buero)}</b><small>${sicher(projekt)}${l.lv.abgabe ? ` · gültig bis ${datum(String(l.lv.abgabe))}` : ''}</small></div></header>`;
     const hinweis = '<p class="fehler" style="margin:0 0 12px">Vorschau fürs Büro: So sieht die Bieter:in die Seite nach dem Öffnen ihres Links (und dem Festlegen ihres Passworts). Eingaben sind hier gesperrt.</p>';
-    const innen = angebotHtml(l, 'vorschau', { gueltig_bis: l.lv.abgabe ?? '' }, '', undefined, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml('vorschau', [], true));
+    // mit allem, was die Bieter:in sieht – auch dem Feld zum Unterschreiben (Fehler 10.12.2026: ohne Handy-Link fehlte es in der Vorschau)
+    const innen = angebotHtml(l, 'vorschau', { gueltig_bis: l.lv.abgabe ?? '' }, '', { t: 'vorschau', qr: '<p class="h">(hier steht für die Bieter:in der QR-Code fürs Handy)</p>' }, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml('vorschau', [], true));
     return antwort(reply, 200, seite(`Bieteransicht ${projekt}`, `${kopf}<main>${hinweis}<fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${innen}</fieldset></main>`, ANGEBOT_SKRIPT));
   });
 }
