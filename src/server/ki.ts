@@ -46,6 +46,10 @@ Antworte nur mit JSON in genau dieser Form: {"wert": "", "begruendung": ""}
 wert: bei Antworten mit Schlüssel genau ein Schlüssel aus der Liste (bei Mehrfachauswahl mehrere, mit Komma), bei Zahlen nur die Zahl, sonst ein kurzer Text.
 Lässt sich die Frage aus den Angaben nicht sicher beantworten, gib "wert": "" und sag in begruendung in einem Satz, was man nachsehen oder klären muss.
 begruendung: höchstens zwei kurze Sätze, warum diese Antwort passt. Erfinde keine Zahlen.` },
+  // Rechnungsprüfung (wie bisher „Mit KI zuordnen“): Zeilen der Firmenrechnung ohne Ordnungszahl den Positionen des LV zuordnen – nur Vorschläge
+  zeilen_zuordnen: { titel: 'Rechnungszeilen zuordnen', json: true, eigen: true, anweisung: `Der Text nennt Zeilen einer Bauleistungs-Rechnung ohne Ordnungszahl (Nummer: Text | Menge Einheit) und die Positionen des Leistungsverzeichnisses (OZ: Kurztext (Einheit)).
+Ordne jede Zeile der Position zu, deren Leistung sie abrechnet. Antworte nur mit JSON in genau dieser Form: {"zuordnung": [{"zeile": 1, "oz": "01.0010", "p": 0.9, "grund": "gleiche Leistung, gleiche Einheit"}]}
+p: wie sicher (0 bis 1). Passt keine Position sicher (andere Leistung, Regie, Material, Zulage ohne eigene Position), gib "oz": "" – lieber keine als eine falsche Zuordnung. grund: höchstens ein kurzer Satz.` },
 };
 const RAHMEN_JSON = 'Du arbeitest in der Software eines Architekturbüros. Antworte ausschließlich mit gültigem JSON, ohne Einleitung und ohne Codeblock.';
 const RAHMEN = 'Du arbeitest in der Software eines Architekturbüros. Antworte auf Deutsch und gib ausschließlich den fertigen Text zurück – ohne Einleitung, ohne Erklärung, ohne Anführungszeichen, ohne Formatierungszeichen.';

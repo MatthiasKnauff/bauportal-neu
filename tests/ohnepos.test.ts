@@ -37,3 +37,19 @@ test('Rechnung: Zeilen ohne OZ übernehmen – vier Wege', () => {
   assert.deepEqual(nt.filter((b) => b.objekt === 'lv_position').map((b) => [b.werte!.oz, b.werte!.art, b.werte!.nachtrag]), [['N2', 'titel', 'n2'], ['N2.0010', 'normal', 'n2'], ['N2.0020', 'normal', 'n2']]);
   assert.equal(nt.filter((b) => b.objekt === 'angebot_preis').length, 0, 'ohne Auftrag kein Preis');
 });
+
+test('Rechnung: Zeilen ohne OZ per KI zuordnen – Frage, Antwort lesen, Menge zur Menge laut Firma', async () => {
+  const { zuordnenFrage, zuordnenLesen, zuordnenBefehle, offeneZeilen, ohneOzBefehle } = await import('../src/module/ava/rechnungimport');
+  const a: Auslese = { stellen: {}, summen: {}, zeilen: [{ text: 'Wände nachstreichen', menge: 12, einheit: 'm²', ep: 8, gp: 96, seite: 1, zeile: [0, 0, 1, 1] }, { text: 'Kleinmaterial', menge: 1, einheit: 'psch', ep: 35, gp: 35, seite: 1, zeile: [0, 0, 1, 1] }] };
+  const pos: { id: string; werte: Record<string, string> }[] = [{ id: 't', werte: { oz: '01', art: 'titel', kurztext: 'Innen' } }, { id: 'p1', werte: { oz: '01.0010', art: 'normal', kurztext: 'Wände streichen', einheit: 'm²' } }];
+  const f = zuordnenFrage(a, pos);
+  assert.match(f, /1: Wände nachstreichen \| 12 m²/); assert.match(f, /01\.0010: Wände streichen \(m²\)/); assert.doesNotMatch(f, /01: Innen/);
+  const v = zuordnenLesen('```json\n{"zuordnung":[{"zeile":1,"oz":"01.0010","p":0.92,"grund":"gleiche Leistung"},{"zeile":2,"oz":"","p":0},{"zeile":2,"oz":"99.9"}]}\n```', pos);
+  assert.deepEqual([...v.entries()], [[0, { position: 'p1', p: 0.92, grund: 'gleiche Leistung' }]]);
+  const r = { id: 're', werte: { projekt: 'p', lv: 'l' } };
+  const b = zuordnenBefehle(r, a, 0, 'p1', { id: 'm', werte: { menge: 200 } }, () => 'x');
+  assert.equal(b[1]!.werte!.menge, 212, 'zur vorhandenen Menge laut Firma dazu');
+  const neu = JSON.parse(String(b[0]!.werte!.auslese)) as Auslese;
+  assert.equal(neu.zeilen![0]!.pos, 'p1'); assert.equal(offeneZeilen(neu).length, 1);
+  assert.equal(ohneOzBefehle('frei', r, neu, { positionen: pos, auftrag: null }, () => 'y')[0]!.werte!.geprueft, 35, 'die zugeordnete Zeile zählt nicht mehr');
+});

@@ -125,6 +125,19 @@ await a.locator('.am-karte').getByRole('button', { name: 'Nachtrag für die Mehr
   const zp = s4.lv_position.find((x) => !x.geloescht && x.werte.lv === lv && x.werte.kurztext === 'Zulage Ecken'), znt = zp && s4.nachtrag.find((x) => x.id === zp.werte.nachtrag);
   ok(zp && znt && znt.werte.stand === 'beauftragt' && s4.angebot_preis.some((x) => !x.geloescht && x.werte.position === zp.id && x.werte.ep === 12) && s4.rechnungszeile.find((x) => x.id === rz).werte.position === zp.id
     && /✓ N\d\.0010/.test(await zt.innerText()), 'Position → LV: Nachtrag beauftragt mit EP 12, Zeile zeigt ✓ ' + (zp?.werte.oz ?? '')); }
+// wie bisher „Mit KI zuordnen“: Vorschlag je Zeile, gilt erst mit ✓ – die Menge kommt zur Menge laut Firma (KI-Antwort im Test vorgegeben)
+{ const r4 = id(), ki = id();
+  await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [an('ki_anbindung', { name: 'Claude', art: 'claude', modell: 'claude-test', aktiv: true }, ki),
+    an('rechnung', { projekt, lv, firma: k1, art: 'abschlag', nummer: 'R-4', datum: '2026-08-01', status: 'offen', auslese: JSON.stringify({ stellen: {}, summen: {}, zeilen: [{ text: 'Wände nachstreichen', menge: 12, einheit: 'm²', ep: 7.5, gp: 90, seite: 1, zeile: [0, 0, 1, 0.1] }] }) }, r4)] }) });
+  await a.route('**/api/ki/text', (rt) => rt.fulfill({ json: { vorschlag: '{"zuordnung":[{"zeile":1,"oz":"01.0010","p":0.9,"grund":"gleiche Leistung"}]}', extern: true, ersetzt: 0 } }));
+  await a.waitForTimeout(600); await a.locator('.lv-liste-unter', { hasText: 'R-4' }).click(); await a.waitForTimeout(300);
+  const box = a.locator('.re-karte .re-ohne'); await box.getByRole('button', { name: /Mit KI zuordnen/ }).click(); await a.waitForTimeout(400);
+  { const kt = await box.innerText(); ok(/→\s*01\.0010\s*Wände streichen\?\s*90\s*%/.test(kt), 'KI-Vorschlag an der Zeile – ' + kt.replace(/\s+/g, ' ')); }
+  await box.getByRole('button', { name: '✓' }).click(); await a.waitForTimeout(500);
+  const s5 = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte;
+  ok(s5.rechnungsmenge.some((m) => !m.geloescht && m.werte.rechnung === r4 && m.werte.position === p1 && m.werte.menge === 12) && /→ 01\.0010 Wände streichen ✓/.test(await box.innerText())
+    && await box.getByRole('button', { name: /Summe frei/ }).count() === 0, 'zugeordnet: 12 m² laut Firma an 01.0010, keine offenen Zeilen mehr');
+  await a.unroute('**/api/ki/text'); }
 // Auftrag ohne LV: Firma und Summe, Einzelrechnung ohne Einbehalt
 await a.getByRole('tab', { name: 'Rechnungen' }).click();
 await leiste.getByRole('button', { name: 'Auftrag ohne LV' }).click();

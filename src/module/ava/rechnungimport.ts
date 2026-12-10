@@ -20,7 +20,7 @@ export interface Zahlstelle { seite: number; rahmen: Rahmen; wert: number }
 export interface Stelle { seite: number; zeile: Rahmen; menge?: Rahmen; ep?: Rahmen; gp?: Rahmen; werte: { menge: number | null; ep: number | null; gp: number | null } }
 /** Gelesen aus der Datei: OZ → Stelle, dazu die Summenzeilen (netto, ust, brutto). */
 /** Zeile der Rechnung ohne Ordnungszahl (Regie, Material, Zulagen …) – wie bisher „In der PDF ohne LV-Position“. */
-export interface OhneOz { text: string; menge: number; einheit: string; ep: number; gp: number; seite: number; zeile: Rahmen }
+export interface OhneOz { text: string; menge: number; einheit: string; ep: number; gp: number; seite: number; zeile: Rahmen; pos?: string /* einer LV-Position zugeordnet (Menge laut Firma) */ }
 /** Wie die Zeilen ohne Ordnungszahl übernommen sind (ein Weg je Rechnung, wie bisher). */
 export type OhneOzWeg = 'positionen' | 'nachtrag' | 'stundenlohn' | 'frei';
 export interface Auslese { stellen: Record<string, Stelle>; summen: Partial<Record<'netto' | 'ust' | 'brutto', Zahlstelle>>; ocr?: boolean; zeilen?: OhneOz[]; uebernommen?: OhneOzWeg }
@@ -97,7 +97,7 @@ export function ohneOzAus(zeilen: LeseZeile[], vorschlag: Vorschlag[]): OhneOz[]
  *  stundenlohn – die Rechnung wird Stundenlohnrechnung mit diesen Zeilen · frei – ohne Aufmaß, die Summe als geprüfter Betrag.
  *  Bei positionen/nachtrag kommen Menge laut Firma und der EP der Firma in den Auftrag mit. */
 export function ohneOzBefehle(weg: OhneOzWeg, r: E, auslese: Auslese, k: { positionen: E[]; auftrag: string | null; nachtrag?: { id: string; nr: string } }, id: () => string): Vorlage[] {
-  const Z = auslese.zeilen ?? [], projekt = r.werte.projekt ?? null;
+  const Z = offeneZeilen(auslese), projekt = r.werte.projekt ?? null;
   const fertig: Vorlage = { objekt: 'rechnung', art: 'aendern', objektId: r.id, werte: { auslese: JSON.stringify({ ...auslese, uebernommen: weg }) } };
   if (weg === 'frei') { fertig.werte!.pruefweg = 'ohne'; fertig.werte!.geprueft = Math.round(Z.reduce((s, z) => s + z.gp, 0) * 100) / 100; return [fertig]; }
   if (weg === 'stundenlohn') {
@@ -108,6 +108,33 @@ export function ohneOzBefehle(weg: OhneOzWeg, r: E, auslese: Auslese, k: { posit
   const neu = insLv(Z, { lv: String(r.werte.lv ?? ''), projekt, positionen: k.positionen, auftrag: k.auftrag, ...(weg === 'nachtrag' ? { nachtrag: k.nachtrag! } : {}), titel: `Aus Rechnung ${String(r.werte.nummer ?? '')}`.trim() }, id);
   const mengen = neu.positionen.map((pos, i): Vorlage => ({ objekt: 'rechnungsmenge', art: 'anlegen', objektId: id(), werte: { projekt, rechnung: r.id, position: pos, menge: Z[i]!.menge } }));
   return [...neu.befehle, ...mengen, fertig];
+}
+
+/** Zeilen ohne OZ, die noch keiner Position zugeordnet sind – nur sie zählen zur Summe und zu den vier Wegen. */
+export const offeneZeilen = (a: Auslese | null | undefined): OhneOz[] => (a?.zeilen ?? []).filter((z) => !z.pos);
+
+/** Eine Zeile ohne OZ einer Position zuordnen (KI-Vorschlag bestätigt): ihre Menge kommt zur Menge laut Firma dieser Position dazu. */
+export function zuordnenBefehle(r: E, auslese: Auslese, i: number, position: string, da: E | undefined, id: () => string): Vorlage[] {
+  const z = auslese.zeilen?.[i]; if (!z || z.pos) return [];
+  const zeilen = auslese.zeilen!.map((x, k) => (k === i ? { ...x, pos: position } : x));
+  return [{ objekt: 'rechnung', art: 'aendern', objektId: r.id, werte: { auslese: JSON.stringify({ ...auslese, zeilen }) } },
+    da ? { objekt: 'rechnungsmenge', art: 'aendern', objektId: da.id, werte: { menge: Math.round(((Number(da.werte.menge) || 0) + z.menge) * 1000) / 1000 } }
+      : { objekt: 'rechnungsmenge', art: 'anlegen', objektId: id(), werte: { projekt: r.werte.projekt ?? null, rechnung: r.id, position, menge: z.menge } }];
+}
+
+/** Frage an die KI (Aufgabe „zeilen_zuordnen“): die offenen Zeilen mit ihrer Nummer und die Positionen des LV. */
+export function zuordnenFrage(a: Auslese, positionen: E[]): string {
+  const zeilen = (a.zeilen ?? []).map((z, i) => (z.pos ? '' : `${i + 1}: ${z.text} | ${z.menge} ${z.einheit}`)).filter(Boolean);
+  const pos = positionen.filter((p) => p.werte.art !== 'titel' && p.werte.oz).map((p) => `${String(p.werte.oz)}: ${String(p.werte.kurztext ?? '')} (${String(p.werte.einheit ?? '')})`);
+  return `Zeilen der Rechnung:\n${zeilen.join('\n')}\n\nPositionen des LV:\n${pos.join('\n')}`;
+}
+/** Antwort der KI lesen: Zeile (ab 0) → Position, nur bekannte OZ. */
+export function zuordnenLesen(antwort: string, positionen: E[]): Map<number, { position: string; p: number; grund: string }> {
+  const j = JSON.parse(antwort.replace(/^```(json)?|```$/g, '').trim()) as { zuordnung?: { zeile?: number; oz?: string; p?: number; grund?: string }[] };
+  const nachOzMap = new Map(positionen.filter((p) => p.werte.art !== 'titel').map((p) => [String(p.werte.oz ?? ''), p.id]));
+  const aus = new Map<number, { position: string; p: number; grund: string }>();
+  for (const x of j.zuordnung ?? []) { const pos = nachOzMap.get(String(x.oz ?? '').trim()); if (pos && Number.isInteger(x.zeile) && x.zeile! >= 1) aus.set(x.zeile! - 1, { position: pos, p: typeof x.p === 'number' ? Math.max(0, Math.min(1, x.p)) : 0.5, grund: String(x.grund ?? '') }); }
+  return aus;
 }
 
 /** Zeilen einer Rechnung als Positionen ins LV (Zeilen ohne OZ, Positionen einer Rechnung ohne Aufmaß – wie bisher „→ LV“): je Zeile eine

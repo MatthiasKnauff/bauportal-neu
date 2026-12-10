@@ -3379,3 +3379,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .re-ohne{border:1px solid var(--rand);border-radius:6px;padding:.4rem .6rem;margin:.5rem 0}
 .re-ohne p{margin:0 0 .3rem}
 .re-ohne-wege{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.4rem}
+.re-ohne-ki{font-size:.85em;color:var(--text-still);display:flex;align-items:center;gap:.3rem}
+.re-ohne-ki.ok{color:var(--gut)}
+.re-ohne-zu td{color:var(--text-still)}

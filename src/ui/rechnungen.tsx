@@ -21,7 +21,9 @@ import { AppUmgebung } from './baukasten/rahmen';
 import { DruckBlatt, druckOeffnen } from './druck';
 import { lvZeiger, setLvZeiger } from './lvbearbeiten';
 import { geld as eur, mengeText } from '../kern/werttext';
-import { insLv, ohneOzBefehle, type OhneOzWeg } from '../module/ava/rechnungimport';
+import { insLv, offeneZeilen, ohneOzBefehle, zuordnenBefehle, zuordnenFrage, zuordnenLesen, type OhneOzWeg } from '../module/ava/rechnungimport';
+import { kiAnbindungen } from './baukasten/ki';
+import { ruf } from './unterbau/api';
 import { ausleseVon } from '../module/ava/belegpruefung';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { Unterliste } from './baukasten/unterliste';
@@ -77,8 +79,30 @@ const OHNE_WEGE: [OhneOzWeg, string, string, boolean][] = [
 /** Zeilen der Rechnung der Firma ohne Ordnungszahl (wie bisher „In der PDF ohne LV-Position“: Regie, Material, Zulagen …) –
  *  gezeigt mit Summe und auf einem der vier Wege übernommen (module/ava/rechnungimport ohneOzBefehle), ein Schritt zum Rückgängigmachen. */
 function OhneLvPosition(p: { r: Zeile }): JSX.Element {
-  const a = () => ausleseVon(p.r), Z = () => a()?.zeilen ?? [];
+  const a = () => ausleseVon(p.r), alle = () => a()?.zeilen ?? [], Z = () => offeneZeilen(a());
   const summe = () => Math.round(Z().reduce((s, z) => s + z.gp, 0) * 100) / 100;
+  // wie bisher „Mit KI zuordnen“: die offenen Zeilen und die Positionen des LV gehen über den KI-Ausgang; je Zeile ein Vorschlag, der erst mit ✓ gilt
+  const positionen = () => lebende('lv_position').filter((q) => q.werte.lv === p.r.werte.lv);
+  const [vorschlag, setVorschlag] = createSignal(new Map<number, { position: string; p: number; grund: string }>());
+  const [kiLaeuft, setKiLaeuft] = createSignal(false);
+  const anbindung = () => kiAnbindungen(String(p.r.werte.projekt ?? '') || undefined)[0];
+  const mitKi = async () => {
+    const anb = anbindung(), x = a(); if (!anb || !x) return;
+    setKiLaeuft(true);
+    try {
+      const r = await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: anb.id, aufgabe: 'zeilen_zuordnen', text: zuordnenFrage(x, positionen()), projekt: String(p.r.werte.projekt ?? '') || undefined });
+      const v = zuordnenLesen(r.vorschlag, positionen()); setVorschlag(v);
+      hinweis(v.size ? `Die KI schlägt für ${v.size} ${v.size === 1 ? 'Zeile' : 'Zeilen'} eine Position vor – je Zeile mit ✓ übernehmen.` : 'Die KI hat keine passende Position gefunden.');
+    } catch (e) { hinweis(e instanceof SyntaxError ? 'Die Antwort der KI ließ sich nicht lesen.' : (e as Error).message, { art: 'fehler' }); }
+    finally { setKiLaeuft(false); }
+  };
+  const verwerfen = (i: number) => { const m = new Map(vorschlag()); m.delete(i); setVorschlag(m); };
+  const zuordnen = (i: number, position: string) => {
+    const x = a(); if (!x) return;
+    const da = lebende('rechnungsmenge').find((m) => m.werte.rechnung === p.r.id && m.werte.position === position);
+    ausfuehrenMehrere(zuordnenBefehle(p.r, x, i, position, da, neueKennung), 'Zeile einer Position zugeordnet'); verwerfen(i);
+  };
+  const ozVon = (id: string) => String(sicht.lv_position?.[id]?.werte.oz ?? ''), kurzVon = (id: string) => String(sicht.lv_position?.[id]?.werte.kurztext ?? '').slice(0, 40);
   const lv = () => sicht.lv?.[String(p.r.werte.lv ?? '')];
   const titel = (w: OhneOzWeg) => OHNE_WEGE.find((x) => x[0] === w)![1];
   const uebernehmen = (weg: OhneOzWeg) => {
@@ -90,12 +114,19 @@ function OhneLvPosition(p: { r: Zeile }): JSX.Element {
     hinweis(`${Z().length} ${Z().length === 1 ? 'Zeile' : 'Zeilen'} übernommen (${titel(weg)}) – rückgängig mit Strg+Z.`);
   };
   return (
-    <Show when={Z().length}>
+    <Show when={alle().length}>
       <div class="re-ohne" aria-label="In der Rechnung ohne LV-Position">
         <p><b>In der Rechnung ohne LV-Position</b> <span class="still-text klein-text">{Z().length} {Z().length === 1 ? 'Zeile' : 'Zeilen'} · {eur(summe())} € netto{a()?.ocr ? ' · per Texterkennung aus dem Scan – bitte prüfen' : ''}</span></p>
         <table ref={spaltenZiehbar('rechnung.ohnepos')} class="tabelle schmal"><thead><tr><th>Text</th><th class="zahl">Menge</th><th>EH</th><th class="zahl">EP</th><th class="zahl">Betrag</th></tr></thead>
-          <tbody><For each={Z()}>{(z) => <tr><td>{z.text}</td><td class="zahl">{mengeText(z.menge)}</td><td>{z.einheit}</td><td class="zahl">{eur(z.ep)}</td><td class="zahl">{eur(z.gp)}</td></tr>}</For></tbody></table>
-        <Show when={a()?.uebernommen} fallback={<Show when={darfSchreiben(p.r)}><div class="re-ohne-wege">
+          <tbody><For each={alle()}>{(z, i) => <tr classList={{ 're-ohne-zu': !!z.pos }}><td>{z.text}
+            <Show when={z.pos}><div class="re-ohne-ki ok">→ {ozVon(z.pos!)} {kurzVon(z.pos!)} ✓</div></Show>
+            <Show when={!z.pos && vorschlag().get(i())}>{(v) => <div class="re-ohne-ki" title={v().grund}>→ {ozVon(v().position)} {kurzVon(v().position)}? <b>{Math.round(v().p * 100)} %</b>
+              <Show when={darfSchreiben(p.r)}><button type="button" class="knopf klein still" title="Zuordnung übernehmen – die Menge kommt zur Menge laut Firma" onClick={() => zuordnen(i(), v().position)}>✓</button></Show>
+              <button type="button" class="knopf klein still" title="Vorschlag verwerfen" onClick={() => verwerfen(i())}>✕</button></div>}</Show></td>
+            <td class="zahl">{mengeText(z.menge)}</td><td>{z.einheit}</td><td class="zahl">{eur(z.ep)}</td><td class="zahl">{eur(z.gp)}</td></tr>}</For></tbody></table>
+        <Show when={a()?.uebernommen} fallback={<Show when={darfSchreiben(p.r) && Z().length}><div class="re-ohne-wege">
+          <Show when={anbindung() && positionen().length}><button type="button" class="knopf klein" disabled={kiLaeuft()} title="Die Zeilen ohne Ordnungszahl per KI den Positionen des LV zuordnen – die Zeilen und die Kurztexte gehen über den KI-Ausgang; übernommen wird erst mit ✓"
+            onClick={() => void mitKi()}>{kiLaeuft() ? '✨ KI ordnet zu …' : '✨ Mit KI zuordnen'}</button></Show>
           <For each={OHNE_WEGE}>{([w, t, hilfe, mitLv]) => <button type="button" class="knopf klein" classList={{ haupt: w === 'stundenlohn' }} title={hilfe} disabled={mitLv && !lv()} onClick={() => uebernehmen(w)}>{w === 'frei' ? `${t} (${eur(summe())} €)` : t}</button>}</For>
         </div></Show>}>{(w) => <p class="still-text klein-text">✓ Übernommen: {titel(w())}</p>}</Show>
       </div>
