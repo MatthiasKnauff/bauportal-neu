@@ -22,22 +22,25 @@ export async function papierkorbLeeren(db: Db, register: Modulregister, jetzt = 
   const grenze = new Date(jetzt.getTime() - tage * 86400000);
   let n = 0;
   for (const m of register.alleModelle) {
-    const t = tabelle(m.name);
-    const c = await db.connect();
-    try {
-      await c.query('begin');
-      const ids = (await c.query(`select o.id from ${t} o where o.geloescht and (select max(b.zeit) from kern_befehl b where b.objekt = $1 and b.objekt_id = o.id) < $2`, [m.name, grenze])).rows.map((r) => r.id as string);
-      if (ids.length) {
-        await c.query(`delete from ${t} where id = any($1)`, [ids]);
-        await c.query('delete from kern_befehl where objekt = $1 and objekt_id = any($2)', [m.name, ids]);
-        n += ids.length;
-      }
-      await c.query('commit');
-    } catch (err) { await c.query('rollback'); throw err; } finally { c.release(); }
+    const ids = (await db.query(`select o.id from ${tabelle(m.name)} o where o.geloescht and (select max(b.zeit) from kern_befehl b where b.objekt = $1 and b.objekt_id = o.id) < $2`, [m.name, grenze])).rows.map((r) => r.id as string);
+    n += await endgueltigLoeschen(db, m.name, ids);
   }
   return n;
 }
 
+/** Endgültig löschen: Zeilen, die gelöscht sind, und alle ihre Befehle im Protokoll – danach nicht mehr wiederherzustellen.
+ *  Für die Frist (nachts) und „Papierkorb leeren …“ (Administration, wie bisher). Nicht Gelöschtes bleibt unberührt. */
+export async function endgueltigLoeschen(db: Db, objekt: string, ids: string[]): Promise<number> {
+  if (!ids.length) return 0;
+  const t = tabelle(objekt), c = await db.connect();
+  try {
+    await c.query('begin');
+    const weg = (await c.query(`delete from ${t} where id = any($1) and geloescht returning id`, [ids])).rows.map((r) => r.id as string);
+    if (weg.length) await c.query('delete from kern_befehl where objekt = $1 and objekt_id = any($2)', [objekt, weg]);
+    await c.query('commit');
+    return weg.length;
+  } catch (err) { await c.query('rollback'); throw err; } finally { c.release(); }
+}
 
 export function papierkorbRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   // einmal am Tag um 3 Uhr (Berlin) endgültig löschen, was über der Frist liegt
@@ -50,6 +53,16 @@ export function papierkorbRouten(app: FastifyInstance, e: { db: Db; register: Mo
   }, 10 * 60000);
   takt.unref();
   app.addHook('onClose', async () => { clearInterval(takt); });
+
+  // „Papierkorb leeren …“ (wie bisher, nur die Administration): die gezeigten Einträge endgültig – die Oberfläche fragt vorher
+  app.post('/api/papierkorb/leeren', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    if (!req.benutzer!.admin) return reply.code(403).send({ fehler: 'Den Papierkorb leeren darf nur die Administration' });
+    const b = (req.body ?? {}) as { eintraege?: { objekt?: string; id?: string }[] }, je = new Map<string, string[]>();
+    for (const x of b.eintraege ?? []) if (x.objekt && x.id && e.register.modell(x.objekt)) je.set(x.objekt, [...(je.get(x.objekt) ?? []), x.id]);
+    let n = 0;
+    for (const [objekt, ids] of je) n += await endgueltigLoeschen(e.db, objekt, ids);
+    return { geloescht: n };
+  });
 
   app.get('/api/papierkorb', { preHandler: e.nurAngemeldet }, async (req): Promise<{ alle: boolean; tage: number; schritte: PapierkorbSchritt[] }> => {
     const wer = req.benutzer!, alle = !!wer.admin;

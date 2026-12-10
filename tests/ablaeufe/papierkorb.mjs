@@ -20,5 +20,12 @@ ok(await a.locator('.pk-chips button', { hasText: 'Adressen' }).count() === 1, '
 await a.screenshot({ path: '/tmp/pruef/papierkorb.png' });
 await e.getByRole('button', { name: 'Wiederherstellen' }).click(); await a.waitForTimeout(1200);
 ok((await S()).kontakt.find((x) => x.id === k)?.geloescht === false && await a.locator('.pk-eintrag', { hasText: 'Papierkorb Test GmbH' }).count() === 0, 'wiederhergestellt – nicht mehr im Papierkorb');
+// wie bisher „Papierkorb leeren …“ (Administration): vorher die Frage, danach endgültig weg
+await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'kontakt', art: 'loeschen', objektId: k }] } }); await a.waitForTimeout(1200);
+await a.locator('.pk-chips button', { hasText: 'Adressen' }).click(); await a.waitForTimeout(300);
+await a.getByRole('button', { name: 'Papierkorb leeren …' }).click();
+const d = a.getByRole('dialog', { name: 'Papierkorb leeren' }); ok(/endgültig gelöscht/.test(await d.innerText()), 'Frage vor dem Leeren');
+await d.getByRole('button', { name: 'Endgültig löschen' }).click(); await a.waitForTimeout(1200);
+ok(!(await S()).kontakt.some((x) => x.id === k) && await a.locator('.pk-eintrag', { hasText: 'Papierkorb Test GmbH' }).count() === 0, 'endgültig gelöscht');
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

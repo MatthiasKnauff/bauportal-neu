@@ -7,7 +7,8 @@ import type { PapierkorbSchritt } from '../kern/papierkorb';
 import { Rahmen } from './baukasten/rahmen';
 import { ausfuehrenMehrere, geaendert, sicht } from './unterbau/abgleich';
 import { modell, ruf, zustand } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { fehlerMelden, hinweis } from './unterbau/meldungen';
+import { Dialog } from './baukasten/dialog';
 import { projektTitel } from '../kern/werttext';
 
 const wann = (t: string) => { const d = new Date(t); return `${d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`; };
@@ -29,10 +30,18 @@ export function Papierkorb(): JSX.Element {
     ausfuehrenMehrere(s.eintraege.map((e) => ({ objekt: e.objekt, art: 'wiederherstellen' as const, objektId: e.id })), `„${s.eintraege[0]!.name}“ wiederhergestellt`);
     hinweis(`„${s.eintraege[0]!.name}“${s.eintraege.length > 1 ? ` mit ${s.eintraege.length - 1} weiteren` : ''} wiederhergestellt – an seiner alten Stelle.`); void refetch();
   };
+  // wie bisher „Papierkorb leeren …“ (nur die Administration): was gerade gezeigt wird, endgültig – vorher die Frage
+  const [leeren, setLeeren] = createSignal(false);
+  const leerenJetzt = async () => {
+    try { const r = await ruf<{ geloescht: number }>('/api/papierkorb/leeren', { eintraege: schritte().flatMap((s) => s.eintraege.map((x) => ({ objekt: x.objekt, id: x.id }))) });
+      hinweis(`${r.geloescht} ${r.geloescht === 1 ? 'Eintrag' : 'Einträge'} endgültig gelöscht.`); setLeeren(false); void refetch(); }
+    catch (err) { fehlerMelden(err); }
+  };
   const gruppen = createMemo(() => { const g: [string, PapierkorbSchritt[]][] = [];
     for (const s of schritte()) { const t = tagGruppe(s.zeit), l = g.at(-1); if (l && l[0] === t) l[1].push(s); else g.push([t, [s]]); } return g; });
   return (
-    <Rahmen schluessel="verwaltung.papierkorb" inhalt={<section class="blatt frei papierkorb"><Kartenrahmen label="Papierkorb" titel="Papierkorb">
+    <Rahmen schluessel="verwaltung.papierkorb" inhalt={<section class="blatt frei papierkorb"><Kartenrahmen label="Papierkorb" titel="Papierkorb"
+      knoepfe={<Show when={daten()?.alle && schritte().length}><button type="button" class="knopf klein gefahr" onClick={() => setLeeren(true)}>Papierkorb leeren …</button></Show>}>
       <p class="still-text">{daten()?.alle ? 'Gelöschtes aus allen Apps und von allen Benutzer:innen – mit allem, was im selben Schritt mitging.' : 'Was du gelöscht hast – mit allem, was im selben Schritt mitging (Berichte, Fotos, Positionen …).'} „Wiederherstellen“ bringt es an seine alte Stelle.{daten() ? (daten()!.tage ? ` Nach ${daten()!.tage} Tagen wird endgültig gelöscht (Verwaltung → Büro → Papierkorb).` : ' Endgültig gelöscht wird nichts (Verwaltung → Büro → Papierkorb).') : ''}</p>
       <div class="pk-filter">
         <input class="suche" type="search" placeholder="Suchen …" aria-label="Im Papierkorb suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} />
@@ -58,6 +67,12 @@ export function Papierkorb(): JSX.Element {
                 <button type="button" class="knopf klein" onClick={() => zurueck(s)}>Wiederherstellen</button>
               </li>); }}</For></ul></>}</For>
         </Show>
+      </Show>
+      <Show when={leeren()}>
+        <Dialog titel="Papierkorb leeren" onAbbrechen={() => setLeeren(false)} knoepfe={<><button type="button" class="knopf" onClick={() => setLeeren(false)}>Abbrechen</button>
+          <button type="button" class="knopf haupt gefahr" onClick={() => void leerenJetzt()}>Endgültig löschen</button></>}>
+          <p>{app() || person() || suche() ? 'Die gezeigten' : 'Alle'} {schritte().reduce((n, s) => n + s.eintraege.length, 0)} Einträge werden endgültig gelöscht – mit ihrem Verlauf. Wiederherstellen geht danach nicht mehr.</p>
+        </Dialog>
       </Show>
     </Kartenrahmen></section>} />
   );
