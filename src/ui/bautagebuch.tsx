@@ -17,6 +17,7 @@ import { ausdrucke, darf, holeDatei, ich, modell, neueKennung, ruf } from './unt
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import type { Mitte } from './baukasten/anpassung';
 import { Bilder, FotoGross, fotosHochladen } from './baukasten/bilder';
+import { fotosAbgleichen } from './fotoabgleich';
 import { PdfAnsicht } from './baukasten/pdfansicht';
 import { Detailkarte, feldAendern, inEigenemFenster, loesche } from './baukasten/detailkarte';
 import { FeldEingabe, anzeige, verweisNeu, verweisWahl } from './baukasten/feld';
@@ -293,9 +294,13 @@ function Anwesende(p: { bericht: Zeile }) {
   );
 }
 /** Fotos an einen Eintrag hängen (Kamera in der Zeile oder hineingezogen). */
+/** Fotos in einen Bericht (Wunsch 10.12.2026): passen Datum, Uhrzeit oder Ort der Fotos nicht, fragt erst das Fenster (fotoabgleich.tsx). */
+const passenZumBericht = (berichtId: unknown, d: File[]) => { const b = sicht.tagesbericht?.[String(berichtId ?? '')]; return b ? fotosAbgleichen({ id: String(berichtId), geloescht: false, werte: b.werte }, d) : Promise.resolve(true); };
+const fotosInBericht = async (b: Zeile, d: File[], lage: (t: string) => void = () => {}) => { if (await passenZumBericht(b.id, d)) await fotosHochladen('/api/foto', { projekt: b.werte.projekt ?? null, bericht: b.id }, d, lage); };
 const fotosAnEintrag = async (z: Zeile, d: File[], lage: (t: string) => void = () => {}) => {
   if (!d.length) { hinweis('Nur Fotos lassen sich an einen Eintrag hängen.'); return; }
   if (!darf('foto', 'schreiben')) { hinweis('Dazu fehlt dir das Recht.'); return; }
+  if (!(await passenZumBericht(z.werte.bericht, d))) return;
   await fotosHochladen('/api/foto', { projekt: z.werte.projekt ?? null, bericht: z.werte.bericht ?? null, eintrag: z.id }, d, lage);
 };
 /** Fotos gleich beim Anlegen eines Eintrags: erst wenn der Eintrag beim Server ist (sonst kennt er ihn noch nicht), dann hoch. */
@@ -311,7 +316,7 @@ function FotoZuordnen(p: { bericht: Zeile; dateien: File[]; onZu: () => void }) 
   const ablegen = (eintrag?: Zeile) => {
     const d = p.dateien, fest = { projekt: p.bericht.werte.projekt ?? null, bericht: p.bericht.id };   // vor dem Schließen lesen – danach gibt es das Fenster nicht mehr
     p.onZu();
-    void (eintrag ? fotosAnEintrag(eintrag, d) : fotosHochladen('/api/foto', fest, d, () => {})); };
+    void (eintrag ? fotosAnEintrag(eintrag, d) : fotosInBericht({ id: fest.bericht, geloescht: false, werte: { projekt: fest.projekt } }, d)); };
   return (
     <Dialog titel="Foto zuordnen" onAbbrechen={p.onZu} knoepfe={<button class="knopf" onClick={p.onZu}>Abbrechen</button>}>
       <div class="bt-zuordnen">
@@ -349,7 +354,7 @@ function listen(bericht: Zeile, seite: boolean): Record<string, () => JSX.Elemen
   return {
     anwesend: () => <Anwesende bericht={bericht} />,
     notiz: () => <Unterliste titel="Notizen" objekt="bericht_eintrag" fest={fest('notiz')} haupt="text" neben={['frist', 'frist_uhrzeit']} platzhalter="Notiz eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
-    fotos: () => <Show when={darf('foto', 'lesen')}><Bilder titel="Bilder" ohneTitel={seite} objekt="foto" fest={{ projekt: bericht.werte.projekt ?? null, bericht: bericht.id }} beschriftung="beschriftung" hochladen="/api/foto"
+    fotos: () => <Show when={darf('foto', 'lesen')}><Bilder titel="Bilder" ohneTitel={seite} objekt="foto" fest={{ projekt: bericht.werte.projekt ?? null, bericht: bericht.id }} beschriftung="beschriftung" hochladen="/api/foto" vorher={(d) => passenZumBericht(bericht.id, d)}
       {...(seite ? { gewaehlt: foto(), onWahl: (id: string) => { setEintrag(null); setBearbeiten(false); setFoto(id); } } : {})} /></Show>,
     mangel: () => <Unterliste titel="Mängel" objekt="bericht_eintrag" fest={fest('mangel')} haupt="text" haken="erledigt" neben={['firma', 'frist', 'frist_uhrzeit']} platzhalter="Mangel eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
     aufgabe: () => <Unterliste titel="Zu erledigen" objekt="bericht_eintrag" fest={fest('aufgabe')} haupt="text" haken="erledigt" neben={['frist', 'frist_uhrzeit']} platzhalter="Aufgabe eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
@@ -557,7 +562,7 @@ export function Berichtsseite(p: Mitte) {
     setAblageZiel(b && darf('foto', 'schreiben') ? { titel: `Bilder · Tagesbericht Nr. ${String(b.werte.nummer ?? '')} vom ${datumText(b.werte.datum)}`, dateien: (f) => {
       const bilder = f.filter((x) => /^image\//.test(x.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(x.name));
       if (bilder.length < f.length) hinweis('Hier gehen nur Fotos – der Rest wurde übergangen.');
-      if (bilder.length) void fotosHochladen('/api/foto', { projekt: b.werte.projekt ?? null, bericht: b.id }, bilder, () => {});
+      if (bilder.length) void fotosInBericht(b, bilder);
     } } : undefined);
   });
   onCleanup(() => setAblageZiel(undefined));

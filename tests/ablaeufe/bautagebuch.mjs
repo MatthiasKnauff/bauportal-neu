@@ -77,6 +77,17 @@ await a.locator('.platz-rechts .foto-ansicht').waitFor();
 ok(/1 von 1/.test(await a.locator('.foto-ansicht .karte-kopf').innerText()) && await a.locator('.foto-ansicht').getByLabel('Beschreibung').inputValue() === 'Sohle vor dem Betonieren', 'Klick aufs Foto: rechts groß mit „1 von 1“ und Beschreibung');
 await k.locator('fieldset.bilder').scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/bt-4.png' });
 await a.locator('.foto-ansicht').press('Escape');   // kein Kreuz mehr: Esc oder Reiter wechseln
+// Wunsch 10.12.2026: passen Datum/Uhrzeit des Fotos nicht zum Bericht, fragt ein kleines Fenster – „übernehmen“ setzt sie am Bericht
+{ const bId = await a.evaluate(() => new URLSearchParams(location.search).get('eintrag') ?? '');
+  await k.locator('fieldset.bilder input[type=file]').setInputFiles([new URL('../daten/foto_exif_2025.jpg', import.meta.url).pathname]);
+  const f = a.getByRole('dialog', { name: 'Fotos passen nicht zum Bericht' }); await f.waitFor({ timeout: 15000 });
+  ok(/02\.06\.2025 um 10:10/.test(await f.innerText()), 'Rückfrage nennt Datum und Uhrzeit des Fotos');
+  await f.getByRole('button', { name: 'Datum und Uhrzeit der Fotos übernehmen' }).click();
+  await k.locator('fieldset.bilder figure img').nth(1).waitFor({ timeout: 30000 });
+  const b = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.tagesbericht.filter((x) => !x.geloescht && x.werte.datum === '2025-06-02');
+  ok(b.length === 1 && b[0].werte.uhrzeit === '10:15', `Bericht übernimmt Datum und Uhrzeit (Viertelstunde) des Fotos (${bId})`);
+  await a.keyboard.press('Control+z'); await a.waitForTimeout(800);   // zurück auf das Datum des Berichts – der Ablauf geht damit weiter
+  ok(!(await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.tagesbericht.some((x) => !x.geloescht && x.werte.datum === '2025-06-02'), 'Strg+Z nimmt die Übernahme zurück'); }
 // Eintrag anklicken: rechts das Detail
 await liste('Mängel').locator('li').nth(0).click();
 await a.locator('.bt-rechts .karte').waitFor();
@@ -128,7 +139,7 @@ await a.getByRole('button', { name: 'PDF', exact: true }).click();
 const f = a.getByRole('dialog'); const blatt = f.locator('.druck-blatt');
 await blatt.locator('.formtitel').waitFor();   // ab Werk das Formular wie bisher (27.11.2026)
 const text = await blatt.locator('.bogen').innerText();
-ok(['Anwesende', 'Muster Rohbau GmbH', 'Bewehrung, Betonage', 'Lieferung Mauersteine', 'In der Sohle wurde ein Riss', '01.12.2026', 'Baustelle aufgeräumt', 'Sohle vor dem Betonieren'].every((t) => text.includes(t)) && await blatt.locator('.bildraster img').count() === 1, 'Vorschau zeigt Kopf, Kontrollen und die Listen');
+ok(['Anwesende', 'Muster Rohbau GmbH', 'Bewehrung, Betonage', 'Lieferung Mauersteine', 'In der Sohle wurde ein Riss', '01.12.2026', 'Baustelle aufgeräumt', 'Sohle vor dem Betonieren'].every((t) => text.includes(t)) && await blatt.locator('.bildraster img').count() === 2, 'Vorschau zeigt Kopf, Kontrollen und die Listen');
 await blatt.getByText('Art der Tätigkeit').first().click();
 ok(await f.getByText(/Spalte Art der Tätigkeit/).count() === 1, 'Klick auf eine Spalte stellt die Spalte ein');
 await f.getByRole('button', { name: 'Einstellungen der Seite' }).click(); await a.waitForTimeout(300); await a.screenshot({ path: '/tmp/pruef/bt-seite.png' });

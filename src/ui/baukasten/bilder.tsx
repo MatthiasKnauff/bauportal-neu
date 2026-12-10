@@ -45,6 +45,8 @@ export function Bilder(p: {
   fest: Werte;                 // woran sie hängen (Projekt, Bericht) – geht beim Hochladen mit
   beschriftung: string;        // Feld für die Bildunterschrift
   hochladen: string;           // Adresse, die Original und Vorschaubild annimmt
+  /** Stellschraube: vor dem Hochladen gefragt (z. B. passen die Fotos zum Bericht?) – false bricht ab */
+  vorher?: (dateien: File[]) => Promise<boolean>;
   gewaehlt?: string | null; onWahl?: (id: string) => void;   // mit Auswahl: Klick zeigt das Foto groß (z. B. rechts), statt das Original zu öffnen
 }) {
   const m = () => modell(p.objekt);
@@ -52,7 +54,7 @@ export function Bilder(p: {
   const [lage, setLage] = createSignal('');
   const bilder = createMemo(() => Object.values(sicht[p.objekt] ?? {}).filter((z) => !z.geloescht && Object.entries(p.fest).every(([k, w]) => z.werte[k] === w)).sort(listenfolge));
   let wahl!: HTMLInputElement;
-  const dazu = async () => { const d = [...(wahl.files ?? [])]; wahl.value = ''; await fotosHochladen(p.hochladen, p.fest, d, setLage); };
+  const dazu = async () => { const d = [...(wahl.files ?? [])]; wahl.value = ''; if (p.vorher && !(await p.vorher(d))) return; await fotosHochladen(p.hochladen, p.fest, d, setLage); };
   const weg = (z: Zeile) => {
     ausfuehren({ objekt: p.objekt, art: 'loeschen', objektId: z.id }, `Foto „${z.werte.name}“ entfernen`);
     hinweis('Foto aus dem Bericht entfernt. Das Original bleibt im Projektordner liegen.', { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
