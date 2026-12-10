@@ -69,6 +69,14 @@ export function PostfachEinrichten(p: { postfach: string; werte: Record<string, 
 // ---------- Verwaltung → Mail & Versand ----------
 /** Notbremse und Bündeln stehen unter Verwaltung → Meldungen (eine Stelle für alles, was das Bauportal von sich aus meldet). */
 const MELDUNGEN_FELDER = ['mail_aus', 'buendeln', 'uhrzeit'];
+/** Wie bisher „Testmail an mich“: über das Postfach des Büros an die eigene Adresse – geht wie jede Mail über den Postausgang. */
+function testmail() {
+  const an = String(sicht.benutzer?.[ich().id]?.werte.email ?? '');
+  if (!an.includes('@')) { hinweis('In deinem Konto fehlt die E-Mail-Adresse (Verwaltung → Benutzer).', { art: 'fehler' }); return; }
+  ausfuehren({ objekt: 'nachricht', art: 'anlegen', objektId: neueKennung(), werte: { an, betreff: 'Testmail aus dem Bauportal',
+    text: 'Diese Mail kam über das Postfach des Büros – der Versand funktioniert.', art: 'mitteilung', stand: 'wartet' } }, 'Testmail an mich');
+  hinweis(`Testmail an ${an} steht im Postausgang und geht mit der nächsten Runde hinaus (spätestens in einer Minute; der Testserver verschickt nichts).`);
+}
 export function MailVersand() {
   const m = () => modell('mailserver');
   const z = () => sicht.mailserver?.[MAILSERVER_ID];
@@ -88,7 +96,8 @@ export function MailVersand() {
             Mail.Read als Anwendung braucht es auch für „Eigenes Postfach jeder Benutzer:in über die App lesen“ (unten) und für die gemeinsamen Postfächer unter „Postfächer zuweisen“.
             Damit die App nur das Büro-Postfach erreicht, in Exchange Online eine Zugriffsrichtlinie (Application Access Policy bzw. RBAC for Applications) auf dieses Postfach setzen. {postfachLage()?.appGeheimnis ? 'Ein Geheimnis ist gespeichert.' : 'Noch kein Geheimnis gespeichert.'}</p>
           <div class="reihe"><button class="knopf" onClick={() => setGeheimnis(true)}>Geheimnis der App eintragen …</button>
-            <button class="knopf still" onClick={() => springeZu('nachricht', '', { modul: 'verwaltung', ansicht: 'postausgang' })}>Postausgang</button></div>
+            <button class="knopf still" onClick={() => springeZu('nachricht', '', { modul: 'verwaltung', ansicht: 'postausgang' })}>Postausgang</button>
+            <Show when={darf('nachricht', 'schreiben')}><button class="knopf still" title="Wie bisher: eine Mail an die eigene Adresse über das Postfach des Büros – sie steht erst im Postausgang" onClick={testmail}>Testmail an mich</button></Show></div>
           <Show when={geheimnis()}>
             <FormularDialog titel="Geheimnis der App (Microsoft 365)" onZu={() => setGeheimnis(false)} knopf="Speichern" pfad="/api/postfach/app-geheimnis" felder={[{ name: 'geheimnis', titel: 'Geheimer Clientschlüssel (Wert)', typ: 'password', auto: 'off' }]}
                 onFertig={() => { setGeheimnis(false); hinweis('Geheimnis gespeichert.'); void postfachLageHolen(); }} />

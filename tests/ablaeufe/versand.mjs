@@ -37,5 +37,10 @@ ok((await a.locator('.platz-mitte').innerText()).includes('Baubesprechung am Mon
 await a.getByRole('tab', { name: 'Mail & Versand' }).evaluate((e) => e.click()); await a.waitForTimeout(800);
 const t = await a.locator('.platz-mitte').innerText();
 ok(/Postfach des Büros/.test(t) && /Kennwort eintragen/.test(t), 'Verwaltung → Mail & Versand: Postfach und Kennwort (Bündeln steht seit 637c2c4 unter Meldungen)');
+// wie bisher „Testmail an mich“: steht im Postausgang (der Testserver verschickt sie nicht)
+{ const S1 = await (await a.request.get(B + '/api/schnappschuss')).json(); const mk = S1.objekte.benutzer.find((x) => x.werte.anmeldename === 'mk');
+  if (!String(mk.werte.email ?? '').includes('@')) await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'benutzer', art: 'aendern', objektId: mk.id, werte: { email: 'mk@buero.example' } }] } }); await a.waitForTimeout(500); }
+await a.locator('.platz-mitte').getByRole('button', { name: 'Testmail an mich' }).click(); await a.waitForTimeout(600);
+{ const S2 = await (await a.request.get('http://localhost:8000/api/schnappschuss')).json(); ok((S2.objekte.nachricht ?? []).some((n) => !n.geloescht && n.werte.betreff === 'Testmail aus dem Bauportal'), 'Testmail an mich im Postausgang'); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();
