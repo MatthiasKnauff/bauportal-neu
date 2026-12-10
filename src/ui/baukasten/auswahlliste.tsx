@@ -1,7 +1,8 @@
 // Baustein „Auswahlliste“: eigene Liste statt der Auswahl des Browsers – mit Suche und Tastatur.
 // Die aufgeklappte Liste liegt über allem (am Seitenende eingehängt, fest positioniert): In einem Fenster oder einer Karte,
 // die selbst rollt, würde sie sonst abgeschnitten. Reicht der Platz unter dem Knopf nicht, klappt sie nach oben auf.
-import { For, Show, createMemo, createSignal, onCleanup } from 'solid-js';
+import { For, Show, createMemo, createSignal } from 'solid-js';
+import { aufgeklappt } from './aufgeklappt';
 import { Portal } from 'solid-js/web';
 
 /** anzahl: rechts neben dem Titel (z. B. Treffer eines Filterwerts) · gruppe: Abschnitt – wechselt sie, steht eine Zwischenzeile (z. B. „Teams“, „Am Projekt beteiligt“) */
@@ -48,22 +49,14 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
   const neuText = () => { const t = suche().trim(); return p.neu && t && !alle().some((o) => o.titel.toLowerCase() === t.toLowerCase()) ? t : ''; };
   const aktuell = () => alle().find((o) => o.wert === p.wert)?.titel ?? '';
   const mitSuche = () => !!p.suchen || p.optionen.length > 8 || !!p.neu || !!p.weitere;
-  const draussen = (e: MouseEvent) => { if (!wurzel.contains(e.target as Node) && !fenster?.contains(e.target as Node)) zu(); };
-  // Rollt etwas außerhalb der Liste (Fenster, Seite), wandert sie mit ihrem Knopf mit; ist der Knopf nicht mehr zu sehen, schließt sie
-  const gerollt = (e: Event) => {
-    if (fenster?.contains(e.target as Node)) return;
-    const r = wurzel.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > innerHeight) zu(); else messen();
-  };
+  const zu = () => { setOffen(false); ak.weg(); };
+  const ak = aufgeklappt({ knopf: () => wurzel, feld: () => fenster, messen, zu });
   const auf = () => {
     if (p.gesperrt) return;
     setSuche(''); setZeiger(Math.max(0, p.optionen.findIndex((o) => o.wert === p.wert))); messen(); setOffen(true);
-    document.addEventListener('mousedown', draussen); document.addEventListener('scroll', gerollt, true); addEventListener('resize', zu);
+    ak.an();
     queueMicrotask(() => { (fenster?.querySelector('input') ?? fenster?.querySelector<HTMLElement>('[role=listbox]'))?.focus(); fenster?.querySelector('.gewaehlt')?.scrollIntoView({ block: 'nearest' }); });
   };
-  const weg = () => { document.removeEventListener('mousedown', draussen); document.removeEventListener('scroll', gerollt, true); removeEventListener('resize', zu); };
-  const zu = () => { setOffen(false); weg(); };
-  onCleanup(weg);
   const nimm = (o: Option | undefined) => { if (!o) return; zu(); if (o.wert !== p.wert) p.onWert(o.wert); wurzel.querySelector<HTMLElement>('.auswahlliste-knopf')?.focus(); };
   const neuNehmen = () => { const t = neuText(); zu(); p.neu!.tun(t); };
   const suchfeld = (platzhalter = 'Suchen') => <input type="search" placeholder={platzhalter} aria-label={`${p.titel} suchen`} value={suche()} onInput={(e) => { setSuche(e.currentTarget.value); setZeiger(0); }} />;

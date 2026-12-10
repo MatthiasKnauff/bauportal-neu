@@ -1,7 +1,8 @@
 // Baustein „Farbwahl“: eigene Farbe wählen ohne Systemdialog – ein Knopf mit der Farbe öffnet darunter ein Feld (Sättigung/
 // Helligkeit) und eine Farbton-Leiste, dazu das Feld #rrggbb. „Übernehmen“ setzt die Farbe (ein Rückgängig), Esc oder
 // daneben klicken schließt ohne Änderung. Für Akzentfarbe (Darstellung) und überall, wo eine eigene Farbe gebraucht wird.
-import { Show, createSignal, onCleanup } from 'solid-js';
+import { Show, createSignal } from 'solid-js';
+import { aufgeklappt } from './aufgeklappt';
 import { Portal } from 'solid-js/web';
 
 const hexAus = (h: number, s: number, v: number): string => {
@@ -29,14 +30,9 @@ export function Farbwahl(p: { wert: string; onWert: (hex: string) => void; titel
     const r = wurzel.getBoundingClientRect(), b = feld?.offsetWidth ?? 240, h = feld?.offsetHeight ?? 260;
     setLage({ links: Math.max(8, Math.min(r.left, innerWidth - b - 8)), oben: innerHeight - r.bottom - 8 >= h || r.top - 8 < h ? r.bottom + 6 : r.top - h - 6 });
   };
-  const draussen = (e: MouseEvent) => { if (!wurzel.contains(e.target as Node) && !feld?.contains(e.target as Node)) zu(); };
-  // Rollt etwas außerhalb des Felds, wandert es mit seinem Knopf mit; ist der Knopf nicht mehr zu sehen, schließt es (wie die Auswahlliste)
-  const gerollt = (e: Event) => { if (feld?.contains(e.target as Node)) return; const r = wurzel.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) zu(); else messen(); };
-  const auf = () => { setHsv(hsvAus(p.wert)); setText(''); messen(); setOffen(true); queueMicrotask(messen);
-    document.addEventListener('mousedown', draussen); document.addEventListener('scroll', gerollt, true); addEventListener('resize', zu); };
-  const weg = () => { document.removeEventListener('mousedown', draussen); document.removeEventListener('scroll', gerollt, true); removeEventListener('resize', zu); };
-  const zu = () => { setOffen(false); weg(); };
-  onCleanup(weg);
+  const zu = () => { setOffen(false); ak.weg(); };
+  const ak = aufgeklappt({ knopf: () => wurzel, feld: () => feld, messen, zu });
+  const auf = () => { setHsv(hsvAus(p.wert)); setText(''); messen(); setOffen(true); queueMicrotask(messen); ak.an(); };
   // Ziehen im Feld bzw. auf der Leiste: Wert folgt der Maus, auch außerhalb (Zeiger festgehalten)
   const ziehen = (e: PointerEvent, setzen: (x: number, y: number) => void) => {
     const el = e.currentTarget as HTMLElement; el.setPointerCapture(e.pointerId);

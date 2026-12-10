@@ -113,7 +113,7 @@ function antragDaten(p: Mitte) {
     const f = modell('bauantrag').felder.find((x) => x.name === af.feld)!;
     return gilt(f, { ...Object.fromEntries(['bezug', 'stand'].map((n) => [n, wirksam('antrag', n) ?? null])), ...a()?.werte });
   };
-  return { a, vs, zeile, wirksam, lebend, fest, darfZiel, schreiben, giltA };
+  return { a, vs, zeile, wirksam, lebend, fest, darfZiel, schreiben, giltA, kosten };
 }
 
 // ---------- Bauvorlagen: Dateien im Projektordner (je Projekt einmal gelesen, „↻“ liest neu) ----------
@@ -1000,10 +1000,8 @@ function Statistikbogen(p: Mitte): JSX.Element {
   const d = antragDaten(p);
   const eigen = createMemo(() => { const r: Antworten = {}; for (const x of lebende('vordruck_angabe')) {
     const m = /^statistik:(\d+)$/.exec(txt(x.werte.schluessel)); if (m && x.werte.projekt === projektId()) r[Number(m[1])] = txt(x.werte.wert); } return r; });
-  const kosten = () => { const v = kostenVersionen(projektId() ?? '')[0]; return v ? { name: String(v.werte.name ?? ''), kg300: kd.ergebnis().kg300, kg400: kd.ergebnis().kg400 } : undefined; };
-  const kd = datenVon(() => projektId() ?? '', () => kostenVersionen(projektId() ?? '')[0]?.id ?? '');
   // erst die eigenen Antworten, dann mit den Vorschlägen (Vorschläge hängen an Antworten wie „Neubau“ – zweimal gerechnet genügt)
-  const vor = createMemo(() => { const q = { gebaeude: gebaeude(), kosten: kosten(), herstellung: typeof d.wirksam('antrag', 'herstellung') === 'number' ? d.wirksam('antrag', 'herstellung') as number : null };
+  const vor = createMemo(() => { const q = { gebaeude: gebaeude(), kosten: d.kosten(), herstellung: typeof d.wirksam('antrag', 'herstellung') === 'number' ? d.wirksam('antrag', 'herstellung') as number : null };
     const v1 = statVorschlaege(q, eigen()); const a1 = { ...Object.fromEntries(Object.entries(v1).map(([k, x]) => [k, x.wert])), ...eigen() };
     return statVorschlaege(q, a1); });
   const wirksam = createMemo((): Antworten => ({ ...Object.fromEntries(Object.entries(vor()).map(([k, x]) => [k, x.wert])), ...Object.fromEntries(Object.entries(eigen()).filter(([, w]) => w !== '')) }));

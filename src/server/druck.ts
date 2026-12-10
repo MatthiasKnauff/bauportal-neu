@@ -42,6 +42,13 @@ async function layoutLaden(c: Verbindung, register: Modulregister, e: Einstellun
   return { layout: z ? layoutAus(z.id as string, werteAus(lm, z)) : undefined, variablen };
 }
 
+/** Einstellungen eines Ausdrucks (Layout rechts, Druckvorschau) – bei doppelten Einträgen (zwei Geräte ohne Netz) gilt überall derselbe: der mit der kleinsten Kennung. */
+async function einstellungenVon(c: Verbindung, ausdruck: string): Promise<Einstellungen> {
+  const e: Einstellungen = {};
+  for (const r of (await c.query('select stelle, wert from o_druckeinstellung where ausdruck = $1 and not geloescht order by id desc', [ausdruck])).rows) e[r.stelle] = r.wert as Einstellungen[string];
+  return e;
+}
+
 export async function seiteBauen(db: Db, register: Modulregister, wer: Absender, ausdruckId: string, objektId: string, ohne: string[] = [], mitSkizze = false, karte?: KartenAuftrag): Promise<{ html: string; briefbogen?: { daten: Buffer; alle: boolean }; anlagen: { daten: Buffer; marken: Marke[] }[]; name: string; projekt: string | null; projektdaten: Projektdaten | undefined; ordner: string; d: Druckdaten; e: Einstellungen; unterschrieben: boolean }> {
   const a = register.ausdrucke.find((x) => x.id === ausdruckId);
   if (!a) throw new Ablehnung('Diesen Ausdruck gibt es nicht');
@@ -122,9 +129,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     // ein Projekt selbst (Kostenkontrolle, Karte) ist sein Projekt – wie in der Vorschau (ui/druck.tsx)
     const projekt = m.projektFeld === 'id' ? String(werte[m.anzeigeFeld] ?? '') : m.projektFeld ? namen.get(`projekt:${werte[m.projektFeld]}`) ?? '' : '';
     const buero = werteAus(register.modell('buero')!, (await c.query('select * from o_buero where id = $1', [BUERO_ID])).rows[0]);
-    const e: Einstellungen = {};
-    // bei doppelten Einträgen (zwei Geräte ohne Netz) gilt überall derselbe: der mit der kleinsten Kennung
-    for (const r of (await c.query('select stelle, wert from o_druckeinstellung where ausdruck = $1 and not geloescht order by id desc', [a.id])).rows) e[r.stelle] = r.wert;
+    const e = await einstellungenVon(c, a.id);
     Object.assign(e, ohneTeile(a, ohne));   // für diesen Ausdruck weggelassene Teile (z. B. ohne Fotos, für die Bauherr:in)
     const projektId = m.projektFeld === 'id' ? objektId : m.projektFeld ? (werte[m.projektFeld] as string | null) : null;
     const pz = projektId ? (await c.query('select * from o_projekt where id = $1', [projektId])).rows[0] : undefined;
@@ -211,8 +216,7 @@ export async function verzeichnisBauen(db: Db, register: Modulregister, wer: Ben
     const reihe = new Map(ids.map((id, i) => [id, i]));
     const zeilen = (await c.query(`select * from ${tabelle(m.name)} where id = any($1) and not geloescht`, [ids])).rows
       .map((z) => ({ id: z.id as string, werte: werteAus(m, z) })).sort((x, y) => reihe.get(x.id)! - reihe.get(y.id)!);
-    const e: Einstellungen = {};
-    for (const r of (await c.query('select stelle, wert from o_druckeinstellung where ausdruck = $1 and not geloescht order by id desc', [a.id])).rows) e[r.stelle] = r.wert;
+    const e = await einstellungenVon(c, a.id);
     // verwiesene Einträge der Spalten („bieter“ und „bieter.telefon“): einmal ganz laden – Name und Werte
     const ziele = new Map<string, Werte>();
     const spalten = a.bloecke.flatMap((b) => (b.art === 'verzeichnis' ? verzeichnisSpalten(b, m, e, (o) => register.modell(o)) : []));

@@ -25,6 +25,7 @@ import { balkenFarbe, gewerkFarbenAus, gruppenFarbe, naechsterMontag as montag, 
 import { dauerLesen, vorgaengerLesen, vorgaengerSchreiben } from '../module/bauzeitenplan/schreibweise';
 import { masterNachziehen } from '../module/bauzeitenplan/master';
 import { umlegen, umlegenVorschlag, teilAendern, ablageAus, gruppeUm, unterbrechen as unterbrechenAm, ueberfluessigeLinks, ablageEinfuegen, bloeckeVon, block, type GV, einfuegen, gliedern, loeschen, verschiebenAlle, verschiebenNach, vorgaengerSetzen, type Ablage, type L, type VM, type Vorlage } from '../module/bauzeitenplan/bearbeiten';
+import { alsL, alsVM } from './plandaten';
 import { DuplizierenFenster } from './duplizieren';
 import { GruppierenFenster } from './gruppieren';
 import { nachEigenemSchritt, ausfuehren, ausfuehrenMehrere, sicht } from './unterbau/abgleich';
@@ -82,9 +83,8 @@ export function Balkenplan(p: Mitte) {
   const plan = createMemo(() => planAus({ vorgaenge: vorgaenge(), links: links(), zeitplan: zp()?.werte, frei: lebend('freier_tag'), land: land() ?? '', heute: heuteIso() }));
   const kal = () => plan().kal;
   const erg = () => plan().erg;
-  const V_ = (): VM[] => vorgaenge().map((v) => ({ id: v.id, reihe: Number(v.werte.reihe ?? 0), ebene: Number(v.werte.ebene ?? 0), master: v.werte.master === true, kopieVon: (v.werte.kopie_von as string | null) || null }));
-  const L_ = (): L[] => links().map((l) => ({ id: l.id, von: String(l.werte.von), nach: String(l.werte.nach), art: (l.werte.art || 'ea') as Art, abstand: Number(l.werte.abstand ?? 0),
-    vonAbschnitt: l.werte.von_abschnitt == null ? null : Number(l.werte.von_abschnitt), nachAbschnitt: l.werte.nach_abschnitt == null ? null : Number(l.werte.nach_abschnitt) }));
+  const V_ = (): VM[] => vorgaenge().map(alsVM);
+  const L_ = (): L[] => links().map(alsL);
   const zu = () => ({ projekt: z().projekt, version: z().version });
   // Version gewechselt: ein offenes Fenster „Leistungsinformationen“ einer Leistung der anderen Version schließt (es gehört zu jener Version)
   createEffect(on(() => z().version, (v) => { const k = untrack(karteImFenster); if (k?.objekt === 'vorgang' && sicht.vorgang?.[k.id]?.werte.version !== v) setKarteImFenster(null); }, { defer: true }));

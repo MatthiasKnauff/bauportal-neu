@@ -47,6 +47,9 @@ const tagZeile = (t: string) => lebende('zeit_tag').find((z) => z.werte.tag === 
 const zeitenAm = (t: string) => lebende('zeit_eintrag').filter((z) => z.werte.tag === t).sort((a, b) => String(a.werte.von).localeCompare(String(b.werte.von)));
 const alsEintrag = (z: Zeile): Eintrag => ({ id: z.id, von: String(z.werte.von ?? ''), bis: String(z.werte.bis ?? ''), projekt: String(z.werte.projekt ?? ''), art: String(z.werte.art ?? 'sonst'), notiz: String(z.werte.notiz ?? ''), quelle: String(z.werte.quelle ?? 'hand') });
 const alsTag = (z: Zeile | undefined, t: string): Partial<Tag> => (z ? { tag: t, kommen: String(z.werte.kommen ?? ''), gehen: String(z.werte.gehen ?? ''), pause: z.werte.pause == null || z.werte.pause === '' ? null : Number(z.werte.pause), pausen: pausenLesen(z.werte.pausen), abw: String(z.werte.abw ?? ''), notiz: String(z.werte.notiz ?? ''), bestaetigt: String(z.werte.bestaetigt ?? '') } : { tag: t });
+/** Zeitkonto bis heute aus allen Tagen (Tag „Zeiten“ und Abwesenheiten). */
+const kontoHeute = (person: Parameters<typeof konto>[0], land: Parameters<typeof konto>[1]) =>
+  konto(person, land, lebende('zeit_tag').map((z) => alsTag(z, String(z.werte.tag))), heuteIso(), new Set(lebende('zeit_eintrag').map((z) => String(z.werte.tag))));
 const rechnung = (t: string) => tagRechnen(person(), land(), azBuero(), t, alsTag(tagZeile(t), t), zeitenAm(t).map(alsEintrag));
 
 /** Den Tag eintragen (beim ersten Mal angelegt). */
@@ -187,7 +190,7 @@ function MeinTag(_: Mitte) {
   });
   const uebernehmen = (v: Vorschlag[]) => { const id = neueKennung(); ausfuehrenMehrere(zeitenBefehle(tag(), [...zeiten(), ...v.map((x, i) => ({ ...x, id: i ? neueKennung() : id, notiz: '' }))], v.length === 1 ? id : undefined), v.length === 1 ? 'Vorschlag übernommen' : `${v.length} Vorschläge übernommen`); };
   const verwerfen = (v: Vorschlag) => tagSetzen(tag(), { verworfen: JSON.stringify([...verworfenLesen(tag()), [minuten(v.von), minuten(v.bis)]]) }, 'Vorschlag verworfen');
-  const k = createMemo(() => konto(person(), land(), lebende('zeit_tag').map((z) => alsTag(z, String(z.werte.tag))), heuteIso(), new Set(lebende('zeit_eintrag').map((z) => String(z.werte.tag)))));
+  const k = createMemo(() => kontoHeute(person(), land()));
   const fest = () => r().bestaetigt;
   const bereich = (): [number, number] => strahlSicht() ?? bereichVon([strahlTag(tag(), vor())]);
   const aendern = (e: Eintrag, w: Partial<Eintrag>, titel: string) => zeitenSchreiben(tag(), zeiten().map((x) => (x.id === e.id ? { ...x, ...w } : x)), e.id, titel);
@@ -468,7 +471,7 @@ function Monat(p: Mitte) {
     if (e.shiftKey && anker()) for (const x of tage(anker() < t ? anker() : t, anker() < t ? t : anker())) s.add(x); else if (s.has(t)) s.delete(t); else s.add(t);
     setAnker(t); setWahl(s);
   };
-  const k = createMemo(() => konto(person(), land(), lebende('zeit_tag').map((z) => alsTag(z, String(z.werte.tag))), heuteIso(), new Set(lebende('zeit_eintrag').map((z) => String(z.werte.tag)))));
+  const k = createMemo(() => kontoHeute(person(), land()));
   const pflicht = () => einst()?.antrag_pflicht !== false && ANTRAG_ARTEN.includes(art());
   const [antrag, setAntrag] = createSignal<{ von: string; bis: string } | null>(null);
   const meine = createMemo(() => lebende('zeit_antrag').filter((a) => a.werte.status === 'offen' || String(a.werte.bis) >= heuteIso() || a.werte.rueckzug)
