@@ -43,7 +43,9 @@ export function seitenSetzen(bogen: HTMLElement, inhalt: HTMLElement, o: Seitenm
     for (const el of Array.from(behaelter.children)) {
       if (el.classList.contains(KLASSE)) continue;
       const st = getComputedStyle(el);
-      if (st.display === 'none' || st.position === 'absolute' || st.position === 'fixed') continue;
+      // Spaltenangaben (colgroup/col) sind so hoch wie die ganze Tabelle, aber kein Inhalt – sonst rückte die Tabelle als Ganzes weiter
+      // und die Vorschau lief ohne Seitenwechsel durch (Fehler 10.12.2026, Preisspiegel mit Spaltenbreiten)
+      if (st.display === 'none' || st.display === 'table-column-group' || st.display === 'table-column' || st.position === 'absolute' || st.position === 'fixed') continue;
       let { t, b } = pos(el);
       while (t >= (n + 1) * H) n++;
       const zwingen = bruchDanach || st.breakBefore === 'page';
