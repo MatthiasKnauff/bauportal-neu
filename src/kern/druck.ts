@@ -100,9 +100,11 @@ export interface Rand { oben: number; links: number; rechts: number; unten: numb
 /** Eine berechnete Tabelle: Spalten und Zeilen als fertiger Text (summe fett mit Linie, hinweis kursiv, titel als Zwischenzeile). */
 /** eng: kleine Schrift, feste Spaltenbreiten (breite in % der Seite), Text in Spalten mit zweizeilig auf zwei Zeilen gekürzt (z. B. der Preisspiegel
  *  mit vielen Bieter:innen); gruppen: eine Kopfzeile darüber, die mehrere Spalten zusammenfasst (z. B. je Bieter:in „EP | GP“). */
-export interface DruckTabelle { titel?: string; fliesstext?: boolean /* Zeilen als Absätze, ohne Linien (z. B. ein Brief) */; eng?: boolean; gruppen?: { titel: string; spalten: number }[];
+export interface DruckTabelle { titel?: string; /** die letzten n Zeilen bleiben auf einer Seite zusammen (z. B. Summe, Nachlass, Rang mit der letzten Position) */ zusammen?: number; fliesstext?: boolean /* Zeilen als Absätze, ohne Linien (z. B. ein Brief) */; eng?: boolean; gruppen?: { titel: string; spalten: number }[];
   spalten: { titel: string; rechts?: boolean; breite?: number; zweizeilig?: boolean }[]; zeilen: { zellen: string[]; art?: 'summe' | 'hinweis' | 'titel' | 'lang' /* Langtext unter der Zeile darüber */;
     /** je Zelle eine Abweichung in % (Baustein kern/abweichung.ts) – unter dem Wert als kleiner Balken mit Zahl */ abweichung?: (number | null)[] }[] }
+/** Zeilen einer berechneten Tabelle in zwei Teile: der Rest und die letzten „zusammen“, die als eigener Block nicht umbrechen. */
+const teileZusammen = (t: DruckTabelle): DruckTabelle['zeilen'][] => (t.zusammen && t.zeilen.length > t.zusammen ? [t.zeilen.slice(0, -t.zusammen), t.zeilen.slice(-t.zusammen)] : [t.zeilen]);
 /** Einträge eines Objekts, deren Feld (oder „id“) den Wert hat. */
 export type Hole = (objekt: string, feld: string, wert: string) => { id: string; werte: Werte }[];
 /** Druckquelle eines Moduls: was sie braucht (Objekt, Feld, und welches Feld des gedruckten Eintrags den Wert liefert – „id“ für ihn
@@ -556,6 +558,7 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .berechnet .rechts { text-align: right; white-space: nowrap; }
   .berechnet table.fliess td { border: 0; padding: .7mm 0; }
   .berechnet tr.summe td { font-weight: 700; border-bottom: .4mm solid #111; }
+  .berechnet tbody.zusammen-bleiben { break-inside: avoid; }
   .berechnet table.eng { table-layout: fixed; font-size: 7.5pt; } .berechnet table.eng th, .berechnet table.eng td { padding: .5mm .8mm; overflow-wrap: anywhere; }
   .berechnet table.eng .rechts { white-space: normal; } .berechnet tr.gruppen th { text-align: center; border-bottom: .2mm solid #999; font-size: .95em; }
   .berechnet td.zweizeilig > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -660,7 +663,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       const T = d.berechnet?.(b.id, wahlVon(e, b.id)) ?? [];
       if (!T.length && !bearbeiten) return '';
       return huelle(b.id, `berechnet${T.length ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${T.map((t) => `${t.titel ? `<h3>${sicher(t.titel)}</h3>` : ''}<table class="${[t.fliesstext ? 'fliess' : '', t.eng ? 'eng' : ''].filter(Boolean).join(' ')}">${t.spalten.some((x) => x.breite) ? `<colgroup>${t.spalten.map((x) => `<col${x.breite ? ` style="width:${x.breite}%"` : ''}>`).join('')}</colgroup>` : ''}${t.spalten.some((x) => x.titel) ? `<thead>${t.gruppen ? `<tr class="gruppen">${t.gruppen.map((g) => `<th colspan="${g.spalten}">${sicher(g.titel)}</th>`).join('')}</tr>` : ''}<tr>${t.spalten.map((x) => `<th class="${x.rechts ? 'rechts' : ''}">${sicher(x.titel)}</th>`).join('')}</tr></thead>` : ''}<tbody>${
-        t.zeilen.map((z) => `<tr class="${z.art ?? ''}">${z.zellen.map((c, i) => `<td class="${[t.spalten[i]?.rechts ? 'rechts' : '', t.spalten[i]?.zweizeilig ? 'zweizeilig' : ''].filter(Boolean).join(' ')}">${t.spalten[i]?.zweizeilig && z.art !== 'lang' ? `<span>${sicher(c)}</span>` : sicher(c)}${z.abweichung?.[i] != null ? `<br>${abweichungHtml(z.abweichung[i]!)}` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('') || '<p>–</p>'}`);
+        teileZusammen(t).map((teil, k) => `${k ? '</tbody><tbody class="zusammen-bleiben">' : ''}${teil.map((z) => `<tr class="${z.art ?? ''}">${z.zellen.map((c, i) => `<td class="${[t.spalten[i]?.rechts ? 'rechts' : '', t.spalten[i]?.zweizeilig ? 'zweizeilig' : ''].filter(Boolean).join(' ')}">${t.spalten[i]?.zweizeilig && z.art !== 'lang' ? `<span>${sicher(c)}</span>` : sicher(c)}${z.abweichung?.[i] != null ? `<br>${abweichungHtml(z.abweichung[i]!)}` : ''}</td>`).join('')}</tr>`).join('')}`).join('')}</tbody></table>`).join('') || '<p>–</p>'}`);
     }
     if (b.art === 'karte') {
       const mm = kartenFlaeche(a, e, d, b.id);

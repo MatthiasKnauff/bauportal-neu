@@ -65,9 +65,11 @@ export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[],
   unten('nach Nachlass', (a) => (a.werte.ausgeschlossen === true ? 'ausgeschlossen' : eur(w.get(a.id)?.nachLass ?? 0)));
   unten('Rang', (a) => { const x = w.get(a.id); return x?.rang ? String(x.rang) : ''; });
   if (A.some((a) => w.get(a.id)?.fehlend)) unten('Positionen ohne Preis', (a) => String(w.get(a.id)?.fehlend || ''), 'hinweis');
+  // Summe, Nachlass, Rang … bleiben mit der letzten Position und ihrer Titelsumme auf einer Seite (Fehler 10.12.2026: „Rang“ stand allein auf Seite 2)
+  const schluss = 5 + (A.some((a) => w.get(a.id)?.fehlend) ? 1 : 0);
   // Breiten in %: OZ, Menge, EH fest; der Text wird mit jeder Spaltengruppe schmaler, der Rest teilt sich gleich auf EP und GP
   const text = Math.max(14, 34 - 3 * gruppen), je = (100 - 7 - 5 - 4 - text) / (2 * gruppen);
-  return [{ eng: true, gruppen: [{ titel: '', spalten: 4 }, ...A.map((a) => ({ titel: firma(String(a.werte.bieter)), spalten: 2 })), ...extra.map((x) => ({ titel: x.titel, spalten: 2 }))],
+  return [{ eng: true, zusammen: schluss, gruppen: [{ titel: '', spalten: 4 }, ...A.map((a) => ({ titel: firma(String(a.werte.bieter)), spalten: 2 })), ...extra.map((x) => ({ titel: x.titel, spalten: 2 }))],
     spalten: [{ titel: 'OZ', breite: 7 }, { titel: 'Leistung', breite: text, zweizeilig: true }, { titel: 'Menge', rechts: true, breite: 5 }, { titel: 'EH', breite: 4 },
       ...Array.from({ length: gruppen }).flatMap(() => [{ titel: 'EP', rechts: true, breite: je }, { titel: 'GP', rechts: true, breite: je }])], zeilen }];
 }

@@ -1957,6 +1957,7 @@ test('Ausdrucke des LV: Preisspiegel, Massenermittlung, Leistungen eines Nachtra
   const titelSumme = ts.zeilen.find((z) => z.art === 'summe' && z.zellen[0] === '01')!;
   assert.deepEqual(titelSumme.zellen.slice(4), ['', '50,00', '', '50,00', '', '50,00', '', '50,00']);   // Summe des Titels je Spaltengruppe
   assert.equal(Math.round(ts.zeilen.find((z) => z.zellen[1] === 'Summe netto')!.abweichung![5]!), 0); // 50 gegen Mittel-Summe 50
+  assert.equal(ts.zusammen, 5);   // letzte Position, Titelsumme, Summe, nach Nachlass, Rang bleiben zusammen
   // Angebots-LV einer Bieter:in: EP, GP, Summe nach Nachlass
   const al = d.angebotsLvTabelle(posL, ang[1]!, pr.filter((x) => x.werte.angebot === 'B'), true)[0]!;
   assert.deepEqual(al.zeilen.find((z) => z.zellen[0] === '01.0020')!.zellen.slice(4), ['4,00', '40,00']);
