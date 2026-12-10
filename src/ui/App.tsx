@@ -253,17 +253,43 @@ function EigenesKennwort() {
   );
 }
 
+// „Kennwort vergessen“ (Wunsch 10.12.2026): der Link aus der Mail öffnet das Bauportal mit ?kennwort=<Schlüssel>
+const kennwortLink = new URLSearchParams(location.search).get('kennwort');
 function Anmeldung(p: { hinweis: string }) {
   // außerhalb des Büronetzes kommt nach dem Kennwort der QR-Code für das Handy (ui/handy.tsx)
   const [handy, setHandy] = createSignal<HandyVorgang | null>(null);
+  const [art, setArt] = createSignal<'anmelden' | 'vergessen' | 'gesendet' | 'neu' | 'gesetzt'>(kennwortLink ? 'neu' : 'anmelden');
+  const zurAnmeldung = () => { history.replaceState(null, '', location.pathname); setArt('anmelden'); };
   return (
     <div class="mitte">
-      <Show when={handy()} keyed fallback={
-      <Formular titel="Bauportal" text={p.hinweis || undefined} knopf="Anmelden" pfad="/api/anmelden" onFertig={(a) => { const h = (a as { handy?: HandyVorgang }).handy; if (h) setHandy(h); else location.reload(); }}
-        felder={[
-          { name: 'anmeldename', titel: 'Anmeldename', auto: 'username' },
-          { name: 'kennwort', titel: 'Kennwort', typ: 'password', auto: 'current-password' },
-        ]} />}>{(v) => <AnmeldungAmHandy v={v} onZurueck={() => setHandy(null)} />}</Show>
+      <Show when={handy()} keyed fallback={<>
+        <Show when={art() === 'anmelden'}>
+          <Formular titel="Bauportal" text={p.hinweis || undefined} knopf="Anmelden" pfad="/api/anmelden" onFertig={(a) => { const h = (a as { handy?: HandyVorgang }).handy; if (h) setHandy(h); else location.reload(); }}
+            felder={[
+              { name: 'anmeldename', titel: 'Anmeldename', auto: 'username' },
+              { name: 'kennwort', titel: 'Kennwort', typ: 'password', auto: 'current-password' },
+            ]} />
+          <p><button type="button" class="knopf still" onClick={() => setArt('vergessen')}>Kennwort vergessen?</button></p>
+        </Show>
+        <Show when={art() === 'vergessen'}>
+          <Formular titel="Kennwort vergessen" text="Wir schicken dir einen Link zum Neusetzen an die E-Mail-Adresse, die bei deinem Konto hinterlegt ist." knopf="Link schicken" pfad="/api/kennwort/vergessen"
+            felder={[{ name: 'wer', titel: 'Anmeldename oder E-Mail-Adresse', auto: 'username' }]} onFertig={() => setArt('gesendet')} />
+          <p><button type="button" class="knopf still" onClick={zurAnmeldung}>Zurück zur Anmeldung</button></p>
+        </Show>
+        <Show when={art() === 'gesendet'}>
+          <Mittetext text="Wenn es dazu ein Konto mit E-Mail-Adresse gibt, kommt gleich eine Mail mit dem Link zum Neusetzen (eine Stunde gültig)." />
+          <p><button type="button" class="knopf still" onClick={zurAnmeldung}>Zurück zur Anmeldung</button></p>
+        </Show>
+        <Show when={art() === 'neu'}>
+          <Formular titel="Neues Kennwort" text="Vergib ein neues Kennwort – mindestens 10 Zeichen. Danach meldest du dich damit an." knopf="Kennwort speichern" pfad="/api/kennwort/neu"
+            fest={{ schluessel: kennwortLink }} felder={[{ name: 'kennwort', titel: 'Neues Kennwort', typ: 'password', auto: 'new-password' }]} onFertig={() => setArt('gesetzt')} />
+          <p><button type="button" class="knopf still" onClick={zurAnmeldung}>Zurück zur Anmeldung</button></p>
+        </Show>
+        <Show when={art() === 'gesetzt'}>
+          <Mittetext text="Dein neues Kennwort gilt. Alle bisherigen Anmeldungen sind beendet." />
+          <p><button type="button" class="knopf haupt" onClick={zurAnmeldung}>Zur Anmeldung</button></p>
+        </Show>
+      </>}>{(v) => <AnmeldungAmHandy v={v} onZurueck={() => setHandy(null)} />}</Show>
     </div>
   );
 }

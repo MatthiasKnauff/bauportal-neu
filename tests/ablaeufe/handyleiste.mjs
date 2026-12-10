@@ -57,6 +57,12 @@ await h.locator('.handyleiste-plus').click(); const zf = h.getByRole('dialog', {
 ok(await zf.count() === 1, '＋ unten in Zeiten: Zeit von Hand');
 await zf.getByRole('textbox', { name: 'bis' }).fill('23:45'); await zf.getByRole('textbox', { name: 'bis' }).press('Tab'); await zf.getByRole('button', { name: 'Speichern' }).click(); await h.waitForTimeout(500);
 ok(await h.locator('.zh-liste .zh-bl:not(.p)').count() >= 1, 'die Zeit steht unter „Erfasst“');
+await h.getByRole('tab', { name: 'Woche' }).click(); await h.waitForTimeout(300);
+ok(await h.locator('.zh-tag').count() >= 5 && /^KW \d+/.test(await h.locator('.zh-nav b').innerText()) && await h.locator('.zh-str i').count() >= 1, 'Woche am Handy: KW, Karten je Tag, Streifen mit den Zeiten');
+await h.getByRole('tab', { name: 'Monat & Urlaub' }).click(); await h.waitForTimeout(300);
+ok(await h.locator('.zh-kal .g button').count() >= 28 && /Urlaub übrig/.test(await h.locator('.zh-urlaub').innerText()), 'Monat & Urlaub am Handy: Kalender und Urlaubsring');
+await h.locator('.zh-kal .g button.hz').click(); await h.waitForTimeout(300);
+ok(await h.getByRole('tab', { name: 'Mein Tag' }).getAttribute('aria-selected') === 'true', 'ein Tipp auf den Tag öffnet ihn in „Mein Tag“');
 
 ok(!fehler.length, 'keine JavaScript-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

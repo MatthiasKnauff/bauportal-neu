@@ -271,6 +271,27 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     await anm.andereSitzungenBeenden(db, ziel, ziel === ich.id ? req.cookies[COOKIE] : undefined);
     return { ok: true };
   });
+  // „Kennwort vergessen“ (Wunsch 10.12.2026): der Link geht über den Postausgang an die hinterlegte Adresse – als Ausnahme der Regel
+  // „keine Mail ohne Blick aus dem Büro“ wie beim Bieter-Link (06.12.2026). Die Antwort sagt nie, ob es das Konto gibt.
+  app.post('/api/kennwort/vergessen', async (req, reply) => {
+    const schl = `${req.ip}|vergessen`, f = fehlversuche.get(schl);
+    if (f && f.anzahl >= 5 && f.bis > Date.now()) return reply.code(429).send({ fehler: 'Zu viele Anfragen – bitte ein paar Minuten warten' });
+    fehlversuche.set(schl, { anzahl: (f && f.bis > Date.now() ? f.anzahl : 0) + 1, bis: Date.now() + 5 * 60000 });
+    const z = await anm.zuruecksetzenAnfordern(db, (req.body as { wer?: unknown } | undefined)?.wer);
+    if (z) {
+      const basis = (process.env.BAUPORTAL_URL || `${req.protocol}://${req.headers.host ?? ''}`).replace(/\/+$/, '');
+      await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), werte: {
+        an: z.email, betreff: 'Bauportal – Kennwort zurücksetzen', art: 'mitteilung', stand: 'wartet', quelle: `kennwort|${z.id}`,
+        text: `Hallo ${z.name.split(' ')[0]},\n\nüber diesen Link vergibst du ein neues Kennwort (eine Stunde gültig):\n${basis}/?kennwort=${z.schluessel}\n\nHast du das nicht angefordert, lösch diese Mail einfach – dein bisheriges Kennwort gilt weiter.` } });
+      void verteilen();
+    }
+    return { ok: true };
+  });
+  app.post('/api/kennwort/neu', async (req, reply) => {
+    const b = (req.body ?? {}) as { schluessel?: unknown; kennwort?: unknown };
+    if (!(await anm.zuruecksetzen(db, b.schluessel, b.kennwort))) return reply.code(400).send({ fehler: 'Der Link gilt nicht mehr – bitte noch einmal „Kennwort vergessen?“ wählen.' });
+    return { ok: true };
+  });
   // Startkennwort erzeugen (wie bisher „Kennwort zurücksetzen“): nur Administrator:innen, wird nur jetzt gezeigt; alle Sitzungen enden
   app.post('/api/kennwort/start', { preHandler: nurAngemeldet }, async (req, reply) => {
     if (!req.benutzer!.admin) return reply.code(403).send({ fehler: 'Das dürfen nur Administrator:innen' });

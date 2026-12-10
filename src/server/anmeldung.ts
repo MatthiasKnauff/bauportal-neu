@@ -240,6 +240,30 @@ export async function andereSitzungenBeenden(db: Db, benutzerId: string, behalte
   await db.query('delete from kern_sitzung where benutzer_id = $1 and token_hash <> $2', [benutzerId, behalten ? tokenHash(behalten) : '']);
 }
 
+/** „Kennwort vergessen“ (Wunsch 10.12.2026, wie bisher im Bautagebuch): Link zum Neusetzen an die hinterlegte E-Mail-Adresse, eine Stunde gültig,
+ *  höchstens einer je 5 Minuten. Gesucht wird nach Anmeldename oder E-Mail; gespeichert wird nur die Prüfsumme des Schlüssels.
+ *  null: kein Konto mit Adresse oder gerade erst angefordert – die Seite sagt in beiden Fällen dasselbe. */
+export const ZURUECK_MIN = 60;
+export async function zuruecksetzenAnfordern(db: Db, wer: unknown): Promise<{ id: string; name: string; email: string; schluessel: string } | null> {
+  const w = String(wer ?? '').trim().toLowerCase();
+  if (w.length < 2) return null;
+  const z = (await db.query(`select b.id, b.name, b.email from o_benutzer b where (b.anmeldename = $1 or lower(b.email) = $1) and b.email like '%@%' and ${AKTIV} order by (b.anmeldename = $1) desc limit 1`, [w])).rows[0];
+  if (!z) return null;
+  const t = randomBytes(24).toString('base64url');
+  const r = await db.query(`insert into kern_kennwort_zurueck (benutzer_id, hash, bis, zuletzt) values ($1, $2, now() + interval '${ZURUECK_MIN} minutes', now())
+    on conflict (benutzer_id) do update set hash = excluded.hash, bis = excluded.bis, zuletzt = now() where kern_kennwort_zurueck.zuletzt < now() - interval '5 minutes'`, [z.id, tokenHash(t)]);
+  return r.rowCount ? { id: z.id, name: z.name, email: z.email, schluessel: t } : null;
+}
+/** Mit dem Schlüssel aus der Mail ein neues Kennwort setzen – danach gilt der Schlüssel nicht mehr und alle Sitzungen enden. */
+export async function zuruecksetzen(db: Db, schluessel: unknown, kennwort: unknown): Promise<boolean> {
+  const z = (await db.query('select benutzer_id from kern_kennwort_zurueck where hash = $1 and bis > now()', [tokenHash(String(schluessel ?? ''))])).rows[0];
+  if (!z) return false;
+  await kennwortSetzen(db, z.benutzer_id, kennwort);
+  await db.query('delete from kern_kennwort_zurueck where benutzer_id = $1', [z.benutzer_id]);
+  await andereSitzungenBeenden(db, z.benutzer_id);
+  return true;
+}
+
 /** Was der Benutzer darf – für die Oberfläche (Knöpfe zeigen oder nicht; dazu „bereich:…“ der Verwaltung und „app:…“ für die Kacheln).
  *  Entschieden wird in der Datenbank. */
 export async function meineRechte(db: Db, register: Modulregister, wer: Benutzer): Promise<{ rechte: Rechte; projekte: string[]; sichtKennung: string }> {

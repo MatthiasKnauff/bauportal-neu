@@ -600,7 +600,90 @@ export const ZEITEN_MITTE: Record<string, Anpassung> = {
 /** Am Handy (Beipackzettel handy: 'eigen'): Mein Tag wie im bisherigen Bauportal (zeiten-handy.js) – oben die Stechuhr (Ring mit der
  *  Arbeit des Tages, je nach Stand Kommen · Pause/Gehen · Tag bestätigen), darunter „Erfasst“ und „Vorschläge“ als Liste zum Antippen,
  *  ganz unten „Heute nicht da?“. Ziehen und Verschieben gibt es nur am Rechner; ＋ unten trägt eine Zeit von Hand ein. */
+const [handyReiter, setHandyReiter] = createSignal<'tag' | 'woche' | 'monat'>('tag');
+/** Am Handy die Reiter oben (wie bisher): Mein Tag · Woche · Monat & Urlaub – Woche und Monat nur zum Ansehen, ein Tipp auf einen Tag öffnet ihn. */
 export function ZeitenHandy() {
+  return <div class="zh-rahmen">
+    <div class="zh-reiter" role="tablist">
+      <For each={[['tag', 'Mein Tag'], ['woche', 'Woche'], ['monat', 'Monat & Urlaub']] as const}>{([id, t]) =>
+        <button type="button" role="tab" aria-selected={handyReiter() === id} classList={{ an: handyReiter() === id }} onClick={() => setHandyReiter(id)}>{t}</button>}</For>
+    </div>
+    <Show when={handyReiter() === 'tag'}><MeinTagHandy /></Show>
+    <Show when={handyReiter() === 'woche'}><WocheHandy /></Show>
+    <Show when={handyReiter() === 'monat'}><MonatHandy /></Show>
+  </div>;
+}
+const zumTag = (t: string) => { setTag(t); setHandyReiter('tag'); };
+function Saldo(p: { m: number }) { return <b classList={{ gut: p.m >= 0, gefahr: p.m < 0 }}>{dauer(p.m, true)}</b>; }
+/** Woche am Handy (wie bisher): je Tag eine Karte mit Stand, Stunden, Streifen der Zeiten und den Projekten; darunter die Projekte der Woche. */
+function WocheHandy() {
+  const montag = () => verschoben(tag(), -wochentag(tagAus(tag())));
+  const T = createMemo(() => tage(montag(), verschoben(montag(), 6)).map(rechnung));
+  const k = createMemo(() => kontoHeute(person(), land()));
+  const kw = () => { const d = new Date(`${montag()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 3); const j = new Date(Date.UTC(d.getUTCFullYear(), 0, 4)); return 1 + Math.round(((d.getTime() - j.getTime()) / 864e5 - 3 + (j.getUTCDay() + 6) % 7) / 7); };
+  const lang = (e: Eintrag) => Math.max(0, (minuten(e.bis) ?? 0) - (minuten(e.von) ?? 0));
+  const summe = createMemo(() => { const m = new Map<string, number>(); for (const r of T()) for (const e of zeitenAm(r.tag).map(alsEintrag)) m.set(e.projekt, (m.get(e.projekt) ?? 0) + lang(e)); return [...m].sort((a, b) => b[1] - a[1]); });
+  const pName = (id: string) => (id ? projektName(id) : 'Büro / ohne Projekt');
+  const kurz = (t: string) => `${tagname(t).slice(0, 2)} ${Number(t.slice(8))}.`;
+  return <div class="zt-seite zh">
+    <div class="zh-nav"><button type="button" class="zh-rund" aria-label="Woche zurück" onClick={() => setTag(verschoben(tag(), -7))}>‹</button>
+      <b>KW {kw()} · {kurzTag(montag())} – {kurzTag(verschoben(montag(), 6))}</b>
+      <button type="button" class="zh-rund" aria-label="Woche vor" disabled={verschoben(montag(), 6) >= heuteIso()} onClick={() => setTag(verschoben(tag(), 7))}>›</button></div>
+    <div class="zh-sum"><div><small>Ist</small><b>{dauer(T().reduce((s, r) => s + (r.bestaetigt || r.abw ? r.ist : 0), 0))}</b></div><div><small>Soll</small><b>{dauer(T().reduce((s, r) => s + r.soll, 0))}</b></div><div><small>Saldo gesamt</small><Saldo m={k().saldo} /></div></div>
+    <For each={T().filter((r, i) => i < 5 || zeitenAm(r.tag).length)}>{(r) => {
+      const E = () => zeitenAm(r.tag).map(alsEintrag);
+      const pro = () => { const m = new Map<string, number>(); for (const e of E()) m.set(e.projekt, (m.get(e.projekt) ?? 0) + lang(e)); return [...m].sort((a, b) => b[1] - a[1]); };
+      const ms = () => E().flatMap((e) => [minuten(e.von) ?? 0, minuten(e.bis) ?? 0]), a = () => Math.min(7 * 60, ...ms()), b = () => Math.max(18 * 60, ...ms());
+      const pz = (m: number) => `${((m - a()) / (b() - a()) * 100).toFixed(2)}%`;
+      return <Show when={E().length || r.soll || r.abw} fallback={<button type="button" class="zh-tag frei" onClick={() => zumTag(r.tag)}><b>{kurz(r.tag)}</b> <small>{r.feiertag || 'frei'}</small></button>}>
+        <button type="button" class="zh-tag" onClick={() => zumTag(r.tag)}>
+          <span class="zh-t"><b>{kurz(r.tag)}</b><Show when={r.feiertag}><small>{r.feiertag}</small></Show>
+            {r.abw ? <span class="zh-st ab">{abwName[r.abw]}</span> : r.bestaetigt ? <span class="zh-st ok">✓</span> : E().length ? <span class="zh-st of">{r.tag === heuteIso() ? 'läuft' : 'offen'}</span> : r.tag === heuteIso() ? <small>heute</small> : null}
+            <span class="h">{r.bestaetigt || r.abw ? dauer(r.ist) : E().length ? dauer(E().reduce((s, e) => s + lang(e), 0)) : '–'}</span></span>
+          <Show when={E().length}>
+            <span class="zh-str"><For each={E()}>{(e) => <i style={{ left: pz(minuten(e.von) ?? 0), width: `${(lang(e) / (b() - a()) * 100).toFixed(2)}%`, background: projektFarbe(e.projekt) }} />}</For></span>
+            <span class="zh-pj"><For each={pro()}>{([id, m]) => <span style={{ '--c': projektFarbe(id) }}>{pName(id).slice(0, 28)} {dauer(m)}</span>}</For></span>
+          </Show>
+        </button></Show>;
+    }}</For>
+    <Show when={T().slice(5).filter((r) => !zeitenAm(r.tag).length).length}>{(_) => <div class="zh-tag frei">{T().slice(5).filter((r) => !zeitenAm(r.tag).length).map((r) => kurz(r.tag)).join(' · ')} frei</div>}</Show>
+    <Show when={summe().length}><div class="zh-k"><h4>Projekte dieser Woche</h4><div class="zh-bz">
+      <For each={summe()}>{([id, m]) => <><span>{pName(id)}</span><b>{dauer(m)}</b><span class="b"><i style={{ width: `${Math.max(3, m / summe()[0]![1] * 100).toFixed(1)}%`, background: projektFarbe(id) }} /></span></>}</For>
+    </div></div></Show>
+  </div>;
+}
+/** Monat & Urlaub am Handy (wie bisher): Kalender mit Stand je Tag, Urlaubsring, eigene Anträge, „＋ Urlaub, Krank, Frei eintragen“. */
+function MonatHandy() {
+  const erster = () => `${tag().slice(0, 7)}-01`;
+  const T = createMemo(() => { const [j, m] = tag().slice(0, 7).split('-').map(Number) as [number, number]; return tage(erster(), new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10)).map(rechnung); });
+  const k = createMemo(() => kontoHeute(person(), land()));
+  const monat = (n: number) => { const [j, m] = tag().slice(0, 7).split('-').map(Number) as [number, number]; setTag(new Date(Date.UTC(j, m - 1 + n, 1)).toISOString().slice(0, 10)); };
+  const h = heuteIso();
+  const antraege = () => lebende('zeit_antrag').filter((a) => a.werte.benutzer === ich().id && a.werte.status !== 'zurueckgezogen').sort((a, b) => String(b.werte.von).localeCompare(String(a.werte.von))).slice(0, 6);
+  const U = 2 * Math.PI * 15.9, bogen = (anteil: number, ab: number, farbe: string) => <circle cx="18" cy="18" r="15.9" fill="none" stroke={farbe} stroke-width="4" stroke-dasharray={`${(anteil * U).toFixed(2)} ${U.toFixed(2)}`} stroke-dashoffset={(-ab * U).toFixed(2)} />;
+  const zahl = (n: number) => String(n).replace('.', ',');
+  return <div class="zt-seite zh">
+    <div class="zh-nav"><button type="button" class="zh-rund" aria-label="Monat zurück" onClick={() => monat(-1)}>‹</button><b>{MONATE[Number(tag().slice(5, 7)) - 1]} {tag().slice(0, 4)}</b><button type="button" class="zh-rund" aria-label="Monat vor" onClick={() => monat(1)}>›</button></div>
+    <div class="zh-sum"><div><small>Ist</small><b>{dauer(T().reduce((s, r) => s + (r.bestaetigt || r.abw ? r.ist : 0), 0))}</b></div><div><small>Soll bis heute</small><b>{dauer(T().reduce((s, r) => s + (r.tag <= h ? r.soll : 0), 0))}</b></div><div><small>Saldo gesamt</small><Saldo m={k().saldo} /></div></div>
+    <div class="zh-k zh-kal"><div class="wk"><For each={['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']}>{(w) => <span>{w}</span>}</For></div>
+      <div class="g"><For each={Array.from({ length: wochentag(tagAus(erster())) })}>{() => <span />}</For>
+        <For each={T()}>{(r) => { const offen = () => !r.bestaetigt && !r.abw && r.tag < h && (r.soll > 0 || zeitenAm(r.tag).length > 0);
+          const beantragt = () => !r.abw && r.soll > 0 && lebende('zeit_antrag').some((a) => a.werte.benutzer === ich().id && a.werte.status === 'offen' && String(a.werte.von) <= r.tag && String(a.werte.bis) >= r.tag);
+          return <button type="button" title={tagname(r.tag)} onClick={() => zumTag(r.tag)} classList={{ an: beantragt(), ab: !beantragt() && !!r.abw, ok: !r.abw && r.bestaetigt, of: !r.abw && !r.bestaetigt && offen(), we: !r.soll && !r.abw && !r.bestaetigt, ft: !!r.feiertag, hz: r.tag === h }}>
+            {Number(r.tag.slice(8))}<small>{beantragt() ? 'beantragt' : r.abw ? abwName[r.abw] : r.feiertag || (r.bestaetigt ? dauer(r.ist) : offen() ? 'offen' : '')}</small></button>; }}</For></div>
+      <div class="zh-leg"><span><i class="ok" />bestätigt</span><span><i class="of" />offen</span><span><i class="ab" />abwesend</span><span><i class="an" />beantragt</span></div></div>
+    <div class="zh-k"><div class="zh-urlaub">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--akzent-hell)" stroke-width="4" />
+        <Show when={k().urlaubAnspruch}>{bogen(Math.min(1, k().urlaubGenommen / k().urlaubAnspruch), 0, 'var(--akzent)')}<Show when={k().urlaubGeplant}>{bogen(Math.min(1, k().urlaubGeplant / k().urlaubAnspruch), Math.min(1, k().urlaubGenommen / k().urlaubAnspruch), 'color-mix(in srgb, var(--akzent) 45%, var(--flaeche))')}</Show></Show></svg>
+      <div><b>{zahl(k().urlaubRest)} {k().urlaubRest === 1 ? 'Tag' : 'Tage'}</b><small>Urlaub übrig {tag().slice(0, 4)} · {zahl(k().urlaubGenommen)} genommen{k().urlaubGeplant ? ` · ${zahl(k().urlaubGeplant)} geplant` : ''} · {zahl(k().urlaubAnspruch)} Anspruch</small></div></div>
+      <For each={antraege()}>{(a) => <div class="zh-an"><span>{kurzTag(String(a.werte.von))}{a.werte.bis !== a.werte.von ? `–${kurzTag(String(a.werte.bis))}` : ''}</span><small>{abwName[String(a.werte.art)] ?? String(a.werte.art ?? '')}</small>
+        <span class="zh-st" classList={{ ok: a.werte.status === 'genehmigt', of: a.werte.status === 'offen' }}>{ANTRAG_STATUS.find((x) => x.wert === a.werte.status)?.titel ?? String(a.werte.status ?? '')}</span></div>}</For>
+      <button type="button" class="zh-neu" onClick={() => abwesenheitEintragen(ich().id, ich().name, h, h, () => undefined)}>＋ Urlaub, Krank, Frei eintragen</button>
+    </div>
+    <EintragenFenster ich={ich().id} arten={ABW.filter(([w]) => ANTRAG_ARTEN.includes(w) || ['krank', 'kind_krank', 'berufsschule'].includes(w)).map(([wert, titel]) => ({ wert, titel }))} />
+  </div>;
+}
+function MeinTagHandy() {
   const r = createMemo(() => rechnung(tag()));
   const zeiten = createMemo(() => zeitenAm(tag()).map(alsEintrag));
   const vor = createMemo((): Vorschlag[] => {

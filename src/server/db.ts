@@ -263,6 +263,8 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create table if not exists kern_schrift (familie text primary key, css text not null, geholt timestamptz not null default now());
       create table if not exists kern_schriftdatei (id uuid primary key, familie text not null, daten bytea not null);
       create table if not exists kern_kennwort (benutzer_id uuid primary key, kennwort text not null, geaendert timestamptz not null default now());
+      -- „Kennwort vergessen“ (10.12.2026, server/anmeldung.ts): nur die Prüfsumme des Schlüssels aus der Mail
+      create table if not exists kern_kennwort_zurueck (benutzer_id uuid primary key, hash text not null, bis timestamptz not null, zuletzt timestamptz not null);
       alter table kern_kennwort add column if not exists vorlaeufig boolean not null default false;
       create table if not exists kern_sitzung (
         token_hash text primary key,
