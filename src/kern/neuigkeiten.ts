@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-10-mails-leitung', zeit: '2026-12-10T08:45', stand: 'NEU', app: 'post', titel: 'Mails für Büroleitung und Administrator:innen', text: 'Wer alle Projekte sieht (Büroleitung, Administrator:in), bekommt jetzt auch die Mails zu allen Projekten in den Posteingang – bisher kamen nur Mails zu Projekten, in denen man ausdrücklich Mitglied war.' },
+  { id: '2026-12-10-mails-leitung', zeit: '2026-12-10T08:45', stand: 'b7a4321d', app: 'post', titel: 'Mails für Büroleitung und Administrator:innen', text: 'Wer alle Projekte sieht (Büroleitung, Administrator:in), bekommt jetzt auch die Mails zu allen Projekten in den Posteingang – bisher kamen nur Mails zu Projekten, in denen man ausdrücklich Mitglied war.' },
   { id: '2026-12-10-bzp-menue', zeit: '2026-12-10T07:05', stand: '0729fce1', app: 'bauzeitenplan', titel: 'Bauzeitenplan: Rechtsklick wie bisher', text: 'Der Rechtsklick auf eine Leistung bietet wieder Fortschritt (0/50/100 %), Tiefer/Höher stufen, Verknüpfungen lösen und die Terminrüge – Kopieren, Einfügen und Duplizieren stehen unter „Bearbeiten“.' },
   { id: '2026-12-10-sicherheit-freigeben', zeit: '2026-12-10T05:10', stand: 'b5a02fee', app: 'ava', titel: 'Aufträge: Sicherheit freigeben', text: 'An den Sicherheiten des Auftrags gibt es wieder „Sicherheit freigeben …“ und die Hinweise zur Rückgabe der Bürgschaften und zum Ende der Verjährungsfrist.' },
   { id: '2026-12-10-rechnung-ki', zeit: '2026-12-10T04:40', stand: 'd1296b5', app: 'ava', titel: 'Rechnungen: Zeilen mit KI zuordnen', text: 'Zeilen der Firmenrechnung ohne LV-Position lassen sich wie bisher per KI den Positionen zuordnen – je Zeile ein Vorschlag, der erst mit ✓ gilt.' },
