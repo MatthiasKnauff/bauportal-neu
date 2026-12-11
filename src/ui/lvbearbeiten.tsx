@@ -27,6 +27,7 @@ import { langtextMenue, ErgaenzungFenster } from './textergaenzung';
 import { elementArt, elementOeffnen, elementeVon } from './lvelement';
 import { lvOffen, modellQuelle, quellenMeldungen } from './lvquelle';
 import { Meldesymbol, type Meldung } from './baukasten/meldesymbol';
+import { lvWiederherstellen } from './lvloeschen';
 import { MODELL } from '../module/ava/modellplan';
 import { imLvGeaendert, standVon, type LvZeilePlan } from '../module/ava/lvplan';
 import { rueckgabe, type Rueckgabe } from '../module/ava/rueckfuehrung';
@@ -228,7 +229,8 @@ const SUMME: FussZeile = { titel: 'Summe netto (ohne Bedarfs-/Wahlpositionen)', 
 export const LvBearbeiten = (m: Mitte) => <LvBaum m={m} spalten={() => LV_SPALTEN} speicher="bp_spalten_lv2" ansicht="lv" struktur mitNachtraegen fuss={[SUMME]} />;
 
 export function LvBaum(p: LvBaumProps): JSX.Element {
-  const lv = () => lvVon(p.m);
+  // in der Ausschreibung (struktur) gibt es ein gelöschtes LV (lv_weg) nicht mehr – dann das erste, das noch dort steht
+  const lv = () => { const l = lvVon(p.m); return p.struktur && l?.werte.lv_weg ? lebende('lv').filter((x) => x.werte.projekt === projektId() && !x.werte.lv_weg && !x.werte.archiviert).sort(lvFolge)[0] : l; };
   // Positionen mit Fotos, Dokumenten oder einer Ansicht (Wunsch 07.12.2026): ein kleines Zeichen im Baum
   const mitAnhang = createMemo(() => new Set(lebende('dokument').filter((d) => !imPapierkorbAbgelegt(d.werte)).map((d) => String(d.werte.bezug ?? '')).filter(Boolean)));
   // Höhe der Summen unter der Tabelle (Trenner, Wunsch 07.12.2026): nach oben ziehen macht sie höher, nach unten kleiner – null: so hoch wie nötig
@@ -332,7 +334,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const wert = (z: LvZeile, s: BaumSpalte): string => { const q = nachId(z.id); if (!q) return ''; return z.titel ? (s.id === 'kurztext' ? s.wert(q) : summeText(s, unterTitel(z))) : s.wert(q); };
   spaltePasstZeile = (z, f) => f.every(([id, t]) => { const s = spalteVon(id); return !s || spalteFilterPasst(id === 'kurztext' ? `${z.oz} ${wert(z, s)} ${String(nachId(z.id)?.werte.langtext ?? '')}` : wert(z, s), t); });
   // die LVs des Projekts (das gewählte offen, die anderen als Ordner), das Archiv nur, wenn es gewählt ist
-  const lvs = createMemo(() => lebende('lv').filter((l) => l.werte.projekt === projektId() && (!l.werte.archiviert || l.id === lv()?.id)).sort(lvFolge));
+  // ein gelöschtes LV, dessen Kette bleibt (lv_weg), steht nicht mehr in der Ausschreibung (LV bearbeiten) – in den übrigen Ansichten mit „LV gelöscht“
+  const lvs = createMemo(() => lebende('lv').filter((l) => l.werte.projekt === projektId() && (!l.werte.archiviert || l.id === lv()?.id) && !(p.struktur && l.werte.lv_weg)).sort(lvFolge));
   const vorher = () => lvs().slice(0, Math.max(0, lvs().findIndex((l) => l.id === lv()?.id)));
   const nachher = () => lvs().slice(lvs().findIndex((l) => l.id === lv()?.id) + 1);
   const projekt = () => sicht.projekt?.[projektId() ?? ''];
@@ -665,7 +668,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     const auftrag = lebende('angebot').find((a) => a.werte.lv === l.id && a.werte.beauftragt === true);
     const st = LV_STAND[String(l.werte.status ?? 'bearbeitung')], firma = auftrag ? sicht.kontakt?.[String(auftrag.werte.bieter ?? '')]?.werte.name : undefined;
     const gewerk = sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name;
-    return <>{gewerk ? <span class="lvt-gewerk">{String(gewerk)}</span> : null}{st ? <span class={`pille lvt-stand ${st[1]}`}>{st[0]}</span> : null}
+    return <>{l.werte.lv_weg ? <button type="button" class="pille lvt-weg" title={`LV gelöscht am ${String(l.werte.lv_weg)} – Angebote, Auftrag und Rechnungen sind geblieben. Klick: LV wiederherstellen`} onClick={(e) => { e.stopPropagation(); lvWiederherstellen(l.id); }}>LV gelöscht ↩</button> : null}{gewerk ? <span class="lvt-gewerk">{String(gewerk)}</span> : null}{st ? <span class={`pille lvt-stand ${st[1]}`}>{st[0]}</span> : null}
       {firma ? <span class="pille lvt-firma">{String(firma)}</span> : null}{l.werte.archiviert ? <span class="lvt-gewerk">im Archiv</span> : null}</>;
   };
   const OrdnerZeile = (z: { ebene: number; offen: boolean; text: JSX.Element; summe: (s: BaumSpalte) => string; klick: () => void; klasse: string; dbl?: () => void; lv?: string }) => (

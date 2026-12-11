@@ -31,14 +31,19 @@ const rz = a.locator('.lvt-lv:not(.offen)', { hasText: 'Malerarbeiten' }); if (a
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Löschen', exact: true }).click();   // wie bisher über die Menüleiste
 const d = a.locator('.fenster').filter({ hasText: 'Leistungsverzeichnis löschen' }); await d.waitFor();
 const t = await d.innerText();
-ok(/3\s*Positionen/.test(t) && /2\s*Rechnungen/.test(t) && /1\s*Angebot/.test(t) && /Aufmaß/.test(t), 'Kette gezeigt: ' + t.replace(/\s+/g, ' ').slice(0, 220));
-ok(await d.getByRole('button', { name: 'In den Papierkorb' }).isDisabled(), 'vergeben/abgerechnet: erst nach ausdrücklicher Bestätigung');
-await d.getByLabel(/auch Auftrag und Abrechnung löschen/).check(); await d.getByRole('button', { name: 'In den Papierkorb' }).click(); await a.waitForTimeout(400);
-const z = async () => { const s = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte; return { lv: s.lv.find((x) => x.id === lv)?.geloescht, pos: s.lv_position.filter((x) => x.werte.lv === lv && !x.geloescht).length, re: s.rechnung.filter((x) => x.werte.lv === lv && !x.geloescht).length, pr: s.angebot_preis.filter((x) => x.werte.angebot === ag && !x.geloescht).length, rm: s.rechnungsmenge.filter((x) => !x.geloescht).length }; };
+// wie bisher (12.11.2026): mit Angeboten, Auftrag oder Rechnungen bleibt die Kette – gelöscht wird nur das LV, nach Eintippen der LV-Nummer
+ok(/3 Positionen/.test(t) && /1 Angebot/.test(t) && /Auftrag/.test(t) && /2 Rechnungen/.test(t) && /Bleibt unverändert/.test(t), 'Kette gezeigt: ' + t.replace(/\s+/g, ' ').slice(0, 240));
+ok(await d.getByRole('button', { name: 'LV löschen' }).isDisabled() && await d.getByRole('button', { name: 'Archivieren statt löschen' }).count() === 1, 'erst nach Eintippen der LV-Nummer; „Archivieren statt löschen“ angeboten');
+await d.getByLabel('LV-Nummer zum Bestätigen').fill('034'); await d.getByRole('button', { name: 'LV löschen' }).click(); await a.waitForTimeout(500);
+const z = async () => { const s = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte; const l = s.lv.find((x) => x.id === lv);
+  return { weg: !!l?.werte.lv_weg, papierkorb: !!l?.geloescht, pos: s.lv_position.filter((x) => x.werte.lv === lv && !x.geloescht).length, re: s.rechnung.filter((x) => x.werte.lv === lv && !x.geloescht).length, ang: s.angebot.filter((x) => x.werte.lv === lv && !x.geloescht).length }; };
 let s1 = await z();
-ok(s1.lv && s1.pos === 0 && s1.re === 0 && s1.pr === 0 && s1.rm === 0, 'alles im Papierkorb: ' + JSON.stringify(s1));
-await a.keyboard.press('Control+z'); await a.waitForTimeout(500);
+ok(s1.weg && !s1.papierkorb && s1.pos === 3 && s1.re === 2 && s1.ang === 1, 'nur das LV ist „gelöscht“ – Angebote, Auftrag, Rechnungen bleiben: ' + JSON.stringify(s1));
+ok(await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).count() === 0, 'in der Ausschreibung (LV) steht es nicht mehr');
+await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click(); await a.waitForTimeout(600);
+ok(await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).locator('.lvt-weg').count() >= 1, 'unter Angebote steht es weiter – mit „LV gelöscht“');
+await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).locator('.lvt-weg').first().click(); await a.waitForTimeout(400);
 s1 = await z();
-ok(!s1.lv && s1.pos === 3 && s1.re === 2 && s1.pr === 2 && s1.rm === 1, 'ein Rückgängig holt alles zurück: ' + JSON.stringify(s1));
+ok(!s1.weg, 'Klick auf „LV gelöscht ↩“ stellt es wieder her');
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

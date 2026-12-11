@@ -2000,6 +2000,12 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .bt-mini { width: calc(34 * var(--px)); height: calc(34 * var(--px)); padding: 0; border: 1px solid var(--rand); border-radius: calc(calc(5 * var(--px)) * var(--rund)); overflow: hidden; background: var(--still); cursor: pointer; }
 .bt-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .unterliste li.ziel { outline: 2px dashed var(--akzent); outline-offset: 2px; background: var(--akzent-hell); }
+.lv-kette-bild { display: flex; align-items: center; gap: calc(6 * var(--px)); flex-wrap: wrap; margin: calc(10 * var(--px)) 0; } .lv-kette-bild i { width: calc(22 * var(--px)); height: 2px; background: var(--rand-stark); } .lv-kette-bild i.bruch { background: none; border-top: 2px dashed var(--gefahr); }
+.lv-kette-bild .glied { display: flex; flex-direction: column; padding: calc(6 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(8 * var(--px)) * var(--rund)); } .lv-kette-bild .glied small { color: var(--text-still); }
+.lv-kette-bild .glied.weg { border-color: var(--gefahr); color: var(--gefahr); text-decoration: line-through; } .lv-kette-bild .glied.bleibt { border-color: var(--gut); }
+.lv-kette-spalten { display: grid; grid-template-columns: 1fr 1fr; gap: calc(10 * var(--px)); margin-bottom: calc(10 * var(--px)); } .lv-kette-spalten > div { border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) calc(12 * var(--px)); } .lv-kette-spalten ul { margin: calc(4 * var(--px)) 0 0 calc(16 * var(--px)); padding: 0; }
+.lv-kette-spalten .weg { background: color-mix(in srgb, var(--gefahr) 8%, var(--flaeche)); } .lv-kette-spalten .bleibt { background: color-mix(in srgb, var(--gut) 10%, var(--flaeche)); }
+.lvt-weg { border: 0; cursor: pointer; background: color-mix(in srgb, var(--gefahr) 12%, var(--flaeche)); color: var(--gefahr); font: inherit; font-size: calc(11 * var(--px)); }
 .lv-kette { margin: calc(6 * var(--px)) 0 calc(10 * var(--px)) calc(18 * var(--px)); } .lv-sicher { display: flex; gap: calc(8 * var(--px)); align-items: center; margin: calc(8 * var(--px)) 0; font-weight: 600; }
 /* Auftragskarte rechts: Text bricht um, Beträge bleiben in einer Zeile – kein waagerechtes Rollen in der schmalen Karte */
 .preisspiegel.auftraege { width: 100%; } .preisspiegel.auftraege td, .preisspiegel.auftraege th { white-space: normal; } .preisspiegel.auftraege .zahl { white-space: nowrap; }

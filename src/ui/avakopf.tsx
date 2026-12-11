@@ -66,7 +66,7 @@ export function lvVon(p: Mitte): Zeile | undefined {
 export const lvWaehlen = (p: Mitte, id: string) => { setAktivesLv(id); if (p.alle().some((z) => z.id === id)) p.onWahl(id); };
 const lvListe = () => lebende('lv').filter((z) => z.werte.projekt === projektId())
   .sort(lvFolge)
-  .map((z) => ({ wert: z.id, titel: `${lvName(z.id)}${z.werte.archiviert ? ' (Archiv)' : ''}` }));
+  .map((z) => ({ wert: z.id, titel: `${lvName(z.id)}${z.werte.archiviert ? ' (Archiv)' : ''}${z.werte.lv_weg ? ' (LV gelöscht)' : ''}` }));
 
 
 const EIGENE_LVWAHL = new Set(['versand']);
