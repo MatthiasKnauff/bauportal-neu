@@ -69,7 +69,7 @@ export async function versionKopieren(db: Db, register: Modulregister, wer: Abse
     if (!quelle) throw new Ablehnung('Die Vorlage gibt es nicht (mehr)');
     const neu = e.versionId as string;
     const liste: Befehl[] = [{ id: e.vorgang as string, objekt: 'version', art: 'anlegen', objektId: neu, gesehen: ALLES_GESEHEN, werte: { projekt: e.projekt as string, bereich: quelle.bereich, name } }];
-    const modelle = register.alleModelle.filter((m) => m.versionsBereich === quelle.bereich);
+    const modelle = register.alleModelle.filter((m) => m.versionsBereich === quelle.bereich && !m.nichtInKopie);
     const kopien = new Map<string, string>();
     const zeilen: { m: (typeof modelle)[number]; z: Record<string, unknown> }[] = [];
     for (const m of modelle) for (const z of (await c.query(`select * from ${tabelle(m.name)} where version = $1 and not geloescht`, [e.quelle])).rows) {
@@ -79,6 +79,7 @@ export async function versionKopieren(db: Db, register: Modulregister, wer: Abse
     for (const { m, z } of zeilen) {
       const werte: Werte = {};
       for (const f of m.felder) {
+        if (f.nichtKopieren) continue;   // für die Kopie gilt die Vorgabe für Neues (z. B. der Stand „eingereicht“ eines Bauantrags – die Kopie ist wieder Entwurf)
         const w = z[f.name] as Werte[string];
         werte[f.name] = f.name === 'version' ? neu : f.name === m.projektFeld ? (e.projekt as string) : f.art === 'verweis' && typeof w === 'string' ? (kopien.get(w) ?? w) : w;
       }

@@ -214,7 +214,7 @@ function Angaben(p: Mitte & { schritt: SchrittId; vorne?: JSX.Element; children?
       <TeileLeiste {...p} />
       {p.vorne}
       <Kartenrahmen maxBreite={900} untereinander label={SCHRITTE.find((s) => s.id === p.schritt)!.titel} ohneKopf>
-        <Show when={eingereicht()}><p class="ba-fest">Der Antrag ist {modell('bauantrag').felder.find((f) => f.name === 'stand')!.optionen!.find((o) => o.wert === txt(d.wirksam('antrag', 'stand')))?.titel} – die Angaben stehen fest. Für Änderungen eine neue Version „Änderung“ anlegen oder unter „Prüfen & Ausdruck“ den Stand zurück auf Entwurf stellen.</p></Show>
+        <Show when={eingereicht()}><p class="ba-fest">Der Antrag ist {modell('bauantrag').felder.find((f) => f.name === 'stand')!.optionen!.find((o) => o.wert === txt(d.wirksam('antrag', 'stand')))?.titel} – die Angaben stehen fest. Für einen Nachtrag oder eine Änderung links bei den Versionen eine neue Version „Aus der aktuellen Version“ anlegen – sie übernimmt alles und ist wieder ein Entwurf – oder unter „Prüfen & Ausdruck“ den Stand zurück auf Entwurf stellen.</p></Show>
         <For each={abschnitte()}>{(ab) => (
           <fieldset data-gruppe={ab}><legend>{ab}</legend>
             <For each={felder().filter((a) => (a.abschnitt ?? '') === ab)}>{(a) => {

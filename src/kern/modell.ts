@@ -106,6 +106,8 @@ export interface ObjektModell {
   projektFeld?: string;
   /** Gehört das Objekt zu einer Version (z. B. Vorgänge eines Bauzeitenplans)? Dann: Name des Versionsbereichs. Das Objekt braucht ein Feld „version“. */
   versionsBereich?: string;
+  /** Einträge wandern nicht mit in die Kopie einer Version – sie gehören zum Verlauf der alten (z. B. die Einreichungen eines Bauantrags) */
+  nichtInKopie?: boolean;
   /** Feste Kennung, wenn es das Objekt genau einmal gibt (z. B. die Bürodaten). */
   einzeln?: string;
   /** Felder mit „erbt“ nehmen leer den Wert dieser Ebenen (z. B. Ausschreibungsdaten: LV ← Projekt ← Büro). */

@@ -314,11 +314,21 @@ test('Versionen: erste ist gültig, genau eine gültig, Kopie im Projekt und in 
     const name = (vid: unknown) => s.objekte.vorgang!.find((x) => x.id === vid)!;
     assert.deepEqual([name(kopie.werte.von).werte.name, name(kopie.werte.von).werte.version, name(kopie.werte.nach).werte.name, kopie.werte.abstand], ['Rohbau', vC, 'Dach', 2], 'Verknüpfungen zeigen in der Kopie auf die kopierten Leistungen');
     assert.deepEqual(await gueltig(), ['Test 2', 'aus Haus A'], 'im anderen Projekt ist die erste Version dort gültig');
+
     // die einzige Version eines Projekts lässt sich löschen – das Projekt hat den Bauzeitenplan dann nicht mehr
     await tun(db, leitung, { objekt: 'version', art: 'loeschen', objektId: vD });
     assert.deepEqual(await gueltig(), ['Test 2'], 'die letzte (gültige) Version ist gelöscht');
     await tun(db, leitung, { objekt: 'version', art: 'wiederherstellen', objektId: vD });
     assert.deepEqual(await gueltig(), ['Test 2', 'aus Haus A'], '„Zurück“ holt die gültige wieder');
+    // Bauantrag: neue Version aus einer eingereichten (Nachtrag, 11.12.2026) – übernimmt die Angaben, ist aber wieder Entwurf und ohne die Einreichungen
+    { const bA = randomUUID(), bB = randomUUID();
+      await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: bA, werte: { projekt: p1, bereich: 'bauantrag', name: 'Antrag' } });
+      await tun(db, leitung, { objekt: 'bauantrag', art: 'anlegen', werte: { projekt: p1, version: bA, bezeichnung: 'Neubau Wohnhaus', stand: 'eingereicht', aktenzeichen: '63-1/26', eingereicht_am: '2026-12-01' } });
+      await tun(db, leitung, { objekt: 'einreichung', art: 'anlegen', werte: { projekt: p1, version: bA, datum: '2026-12-01' } });
+      await versionKopieren(db, register, leitung, { vorgang: randomUUID(), quelle: bA, projekt: p1, name: 'Nachtrag', versionId: bB });
+      const o = (await schnappschuss(db, register, leitung)).objekte, k = o.bauantrag!.find((x) => x.werte.version === bB)!;
+      assert.deepEqual([k.werte.bezeichnung, k.werte.stand, k.werte.aktenzeichen || '', k.werte.eingereicht_am || ''], ['Neubau Wohnhaus', 'entwurf', '', '']);
+      assert.equal((o.einreichung ?? []).filter((x) => x.werte.version === bB).length, 0); }
   } finally { await weg(); }
 });
 

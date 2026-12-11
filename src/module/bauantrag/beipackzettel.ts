@@ -26,14 +26,15 @@ export const bauantrag: ObjektModell = {
     { name: 'verfahrensart', titel: 'Verfahrensart', art: 'auswahl', alsListe: true, gruppe: 'Verfahren',
       optionen: [{ wert: '', titel: '–' }, { wert: 'vereinfacht', titel: 'vereinfachtes Genehmigungsverfahren' }, { wert: 'sonderbau', titel: 'Genehmigungsverfahren für Sonderbauten' }] },
     { name: 'bundesland', titel: 'Bundesland (leer: wie das Büro)', art: 'auswahl', alsListe: true, gruppe: 'Verfahren', optionen: [{ wert: '', titel: '–' }, ...BUNDESLAENDER.map((b) => ({ wert: b, titel: b }))] },
-    { name: 'stand', titel: 'Stand', art: 'auswahl', gruppe: 'Stand', optionen: [{ wert: 'entwurf', titel: 'Entwurf' }, { wert: 'eingereicht', titel: 'eingereicht' },
+    // Stand, Aktenzeichen und Datum gehören zum eingereichten Antrag: eine neue Version daraus (Nachtrag, 11.12.2026) beginnt wieder als Entwurf
+    { name: 'stand', titel: 'Stand', art: 'auswahl', gruppe: 'Stand', nichtKopieren: true, optionen: [{ wert: 'entwurf', titel: 'Entwurf' }, { wert: 'eingereicht', titel: 'eingereicht' },
       { wert: 'genehmigt', titel: 'genehmigt' }, { wert: 'abgelehnt', titel: 'abgelehnt' }, { wert: 'zurueckgenommen', titel: 'zurückgenommen' }] },
     { name: 'bezug', titel: 'Art des Antrags', art: 'auswahl', gruppe: 'Stand', optionen: [{ wert: 'neu', titel: 'eigenständig' },
       { wert: 'aenderung', titel: 'Änderung (Tektur)' }, { wert: 'ergaenzung', titel: 'Ergänzung (Unterlagen nachreichen)' }] },
     { name: 'ursprung', titel: 'zum Antrag', art: 'verweis', ziel: 'version', gruppe: 'Stand', wenn: { bezug: ['aenderung', 'ergaenzung'] } },
     { name: 'aenderung', titel: 'Was ändert sich?', art: 'langtext', gruppe: 'Stand', wenn: { bezug: ['aenderung'] } },
-    { name: 'aktenzeichen', titel: 'Aktenzeichen der Behörde', art: 'text', kartenBreite: 3, gruppe: 'Stand' },
-    { name: 'eingereicht_am', titel: 'eingereicht am', art: 'datum', kartenBreite: 3, gruppe: 'Stand' },
+    { name: 'aktenzeichen', titel: 'Aktenzeichen der Behörde', art: 'text', kartenBreite: 3, gruppe: 'Stand', nichtKopieren: true },
+    { name: 'eingereicht_am', titel: 'eingereicht am', art: 'datum', kartenBreite: 3, gruppe: 'Stand', nichtKopieren: true },
     { name: 'ev_wahl', titel: 'Entwurfsverfasser:in', art: 'auswahl', gruppe: 'Entwurfsverfasser:in', optionen: [{ wert: 'persoenlich', titel: 'persönlich' }, { wert: 'buero', titel: 'das Büro' }] },
     { name: 'entwurf', titel: 'Bauvorlageberechtigt (Person)', art: 'verweis', ziel: 'benutzer', gruppe: 'Entwurfsverfasser:in' },
     { name: 'bezeichnung', titel: 'Genaue Bezeichnung des Vorhabens', art: 'langtext', gruppe: 'Vorhaben' },
@@ -121,7 +122,7 @@ export const vordruckAngabe: ObjektModell = {
 /** Einreichung eines Antrags (wie bisher, besprochen am 13.11.2026): Weg, Datum, Aktenzeichen, Notiz – jede steht im Verlauf des Antrags. */
 export const WEGE = [{ wert: 'papier', titel: 'auf Papier (Post oder persönlich)' }, { wert: 'bauportal', titel: 'über das Bauportal des Landes' }, { wert: 'email', titel: 'per E-Mail' }];
 export const einreichung: ObjektModell = {
-  name: 'einreichung', titel: 'Einreichung', titelMehrzahl: 'Einreichungen', anzeigeFeld: 'datum', sortierFeld: 'datum', projektFeld: 'projekt', versionsBereich: 'bauantrag', rechte,
+  name: 'einreichung', titel: 'Einreichung', titelMehrzahl: 'Einreichungen', anzeigeFeld: 'datum', sortierFeld: 'datum', projektFeld: 'projekt', versionsBereich: 'bauantrag', nichtInKopie: true, rechte,
   felder: [
     ...basis,
     { name: 'weg', titel: 'Eingereicht', art: 'auswahl', optionen: WEGE, gruppe: 'Einreichung' },
