@@ -3475,6 +3475,9 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ml-wartet { display: flex; flex-direction: column; gap: calc(4 * var(--px)); font-size: calc(12.5 * var(--px)); color: var(--text-still); padding: calc(4 * var(--px)) calc(9 * var(--px)); }
 .ml-liste { display: flex; flex-direction: column; overflow: auto; background: var(--flaeche); }
 .ml-zeile { display: flex; flex-direction: column; gap: 2px; text-align: left; border: 0; border-bottom: 1px solid var(--rand); border-left: 3px solid transparent; background: none; font: inherit; color: var(--text-still); padding: calc(9 * var(--px)) calc(13 * var(--px)); cursor: pointer; }
+.ml-gruppe { display: flex; align-items: center; gap: calc(6 * var(--px)); width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--rand); background: var(--grund); font: inherit; font-size: calc(13 * var(--px)); padding: calc(6 * var(--px)) calc(10 * var(--px)); cursor: pointer; position: sticky; top: 0; z-index: 1; }
+.ml-gruppe b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ml-gruppe-pfeil { display: inline-flex; transition: rotate .12s; } .ml-gruppe-pfeil.zu { rotate: -90deg; }
+.ml-gruppe-neu { color: var(--akzent); font-weight: 600; font-size: calc(12 * var(--px)); }
 .ml-zeile.neu { color: var(--text); } .ml-zeile.neu .ml-betreff { font-weight: 600; } .ml-zeile.an { background: var(--akzent-hell); border-left-color: var(--akzent); }
 .ml-kopf { display: flex; gap: calc(8 * var(--px)); } .ml-kopf b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ml-kopf small { color: var(--text-still); white-space: nowrap; }
 .ml-betreff { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ml-projekt { color: var(--text-still); } .ml-projekt.ohne { color: var(--gefahr); }

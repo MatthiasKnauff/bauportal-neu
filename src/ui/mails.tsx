@@ -16,6 +16,7 @@ import { Zeichen } from './baukasten/zeichen';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, neueKennung, ruf, zustand } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
+import { holen, merken } from './unterbau/speicher';
 
 type Postfach = { id: string; adresse: string; eigen: boolean; senden: boolean };
 type Inhalt = { text: string; anhaenge: { id: string; name: string; groesse: number }[]; an: string[]; cc: string[]; nurVorschau: boolean };
@@ -36,6 +37,8 @@ const [direktWahl, setDirektWahl] = createSignal<Direkt | null>(null);
 const [gelesen, setGelesen] = createSignal<{ id: string; i: Inhalt } | null>(null);
 /** Gelesen/ungelesen der Mails ohne Eintrag, hier schon geändert (bis der Posteingang neu geholt ist) */
 const [liveGelesen, setLiveGelesen] = createSignal<Record<string, boolean>>({});
+const [nachProjekten, setNachProjekten] = createSignal(holen('bp.mails.nachprojekten', false));
+const [zu, setZu] = createSignal<Record<string, boolean>>(holen('bp.mails.zu', {}));
 const liveIstGelesen = (l: Live) => liveGelesen()[l.id] ?? l.gelesen === true;
 const aktuell = () => ordner() || (postfaecher()?.[0] ? `ein:${postfaecher()![0]!.adresse}` : '');
 const zeitText = (z: unknown) => feldtext({ name: 'zeit', titel: '', art: 'zeitpunkt' }, String(z ?? ''), () => '');
@@ -116,7 +119,7 @@ export function MailsMitte(m: Mitte): JSX.Element {
   // Antworten und Weiterleiten gehen auch bei einer Mail ohne Eintrag (direkt aus dem Postfach)
   const mitJederMail = (f: (z: Zeile, i?: Inhalt) => void) => () => { const z = gewaehlt(), d = direktWahl();
     if (z) f(z, inhalt()); else if (d?.live) f(alsZeile(d.live), gelesen()?.id === `d:${d.mid}` ? gelesen()!.i : undefined); else hinweis('Erst eine Mail im Posteingang anklicken.'); };
-  m.setKnoepfe([
+  createEffect(() => m.setKnoepfe([
     { titel: 'Neue Mail', zeichen: 'neu', gruppe: 'Neu', haupt: true, handyPlus: true, tun: () => { m.onWahl(null); setDirektWahl(null); setEntwurf({ an: '', cc: '', betreff: '', text: signatur(), von: standardVon() }); } },
     { titel: 'Antworten', zeichen: 'senden', gruppe: 'Mail', amHandy: true, tun: mitJederMail((z, i) => setEntwurf(antwort(z, 'antworten', i))) },
     { titel: 'Allen antworten', zeichen: 'senden', gruppe: 'Mail', tun: mitJederMail((z, i) => setEntwurf(antwort(z, 'allen', i))) },
@@ -129,12 +132,13 @@ export function MailsMitte(m: Mitte): JSX.Element {
         else hinweis('Erst eine Mail anklicken.'); } },
       { titel: 'To-do daraus', zeichen: 'aufgabe', gruppe: 'Bearbeiten', tun: mitMail(todoAusMail) },
     ] : []),
+    // Wunsch 11.12.2026: die Liste nach Projekten gegliedert (gemerkt) – „ohne Projekt“ zuerst, darunter je Projekt, die neueste Mail bestimmt die Folge
+    { titel: 'Nach Projekten', zeichen: 'projekte', gruppe: 'Ansicht', an: nachProjekten(), hilfe: 'Die Mails nach Projekten gliedern – ein Klick auf die Überschrift klappt ein Projekt zu', tun: () => { setNachProjekten(!nachProjekten()); merken('bp.mails.nachprojekten', nachProjekten()); } },
     { titel: 'Jetzt abrufen', zeichen: 'aktualisieren', gruppe: 'Postfach', rechts: true, tun: () => { if (aktuell().startsWith('aus:')) void refetch(); else void ruf<{ neu: number; fehler: string[] }>('/api/eingang/abrufen', {}).then((r) => { void eingangNeu(); hinweis(r.fehler.length ? r.fehler.join(' · ') : r.neu ? `${r.neu} neue Mail${r.neu === 1 ? '' : 's'}` : 'Keine neuen Mails.'); }, fehlerMelden); } },
-  ]);
-  return (
-    <div class="ml-liste">
-      <Show when={aktuell().startsWith('aus:')} fallback={
-        <For each={mails()} fallback={<p class="still-text ml-leer">{eingangLive.loading ? 'Wird gelesen …' : 'Keine Mails in diesem Postfach.'}</p>}>{(x) => ('z' in x ? (
+  ]));
+  type Eintrag = { z: Zeile } | { l: Live };
+  const leer = () => <p class="still-text ml-leer">{eingangLive.loading ? 'Wird gelesen …' : 'Keine Mails in diesem Postfach.'}</p>;
+  const zeile = (x: Eintrag): JSX.Element => ('z' in x ? (
           <button type="button" class="ml-zeile" classList={{ an: m.gewaehlt() === x.z.id, neu: x.z.werte.gelesen !== true, erledigt: x.z.werte.erledigt === true }} onClick={() => { setEntwurf(null); setDirektWahl(null); m.onWahl(x.z.id); }}>
             <span class="ml-kopf"><b>{vonText(x.z)}</b><small>{zeitText(x.z.werte.zeit)}{x.z.werte.anhaenge ? ' · 📎' : ''}</small></span>
             <span class="ml-betreff">{String(x.z.werte.betreff ?? '(ohne Betreff)')}</span>
@@ -145,7 +149,24 @@ export function MailsMitte(m: Mitte): JSX.Element {
             <span class="ml-kopf"><b>{x.l.vonName || x.l.von}</b><small>{zeitText(x.l.zeit)}{x.l.anhaenge ? ' · 📎' : ''}</small></span>
             <span class="ml-betreff">{x.l.betreff || '(ohne Betreff)'}</span>
             <small class="ml-projekt ohne">ohne Projekt – zuordnen</small>
-          </button>))}</For>}>
+          </button>));
+  // nach Projekten: „ohne Projekt“ zuerst (dort ist zu tun), dann die Projekte nach ihrer neuesten Mail
+  const gruppen = createMemo(() => {
+    const G = new Map<string, Eintrag[]>();
+    for (const x of mails()) { const p = 'z' in x ? String(x.z.werte.projekt ?? '') : ''; G.set(p, [...(G.get(p) ?? []), x]); }
+    const neu = (x: Eintrag) => ('z' in x ? x.z.werte.gelesen !== true : !liveIstGelesen(x.l));
+    return [...G].map(([id, l]) => ({ id: id || '-', titel: id ? projektName(id) : 'Ohne Projekt', mails: l, neu: l.filter(neu).length }))
+      .sort((a, b) => Number(b.id === '-') - Number(a.id === '-') || zeitVon(b.mails[0]!).localeCompare(zeitVon(a.mails[0]!)));
+  });
+  return (
+    <div class="ml-liste">
+      <Show when={aktuell().startsWith('aus:')} fallback={
+        <Show when={nachProjekten()} fallback={<For each={mails()} fallback={leer()}>{zeile}</For>}>
+          <For each={gruppen()} fallback={leer()}>{(g) => <>
+            <button type="button" class="ml-gruppe" aria-expanded={!zu()[g.id]} onClick={() => { setZu({ ...zu(), [g.id]: !zu()[g.id] }); merken('bp.mails.zu', zu()); }}>
+              <span class="ml-gruppe-pfeil" classList={{ zu: !!zu()[g.id] }}><Zeichen name="runter" groesse={14} /></span><b>{g.titel}</b><span class="anzahl">{g.mails.length}</span><Show when={g.neu}><span class="ml-gruppe-neu">{g.neu} neu</span></Show></button>
+            <Show when={!zu()[g.id]}><For each={g.mails}>{zeile}</For></Show></>}</For>
+        </Show>}>
         <For each={gesendet() ?? []} fallback={<p class="still-text ml-leer">{gesendet.loading ? 'Wird gelesen …' : 'Nichts gesendet.'}</p>}>{(g) => (
           <button type="button" class="ml-zeile" classList={{ an: direktWahl()?.mid === g.id }} onClick={() => { m.onWahl(null); setEntwurf(null); setDirektWahl({ pf: aktuell().slice(4), art: 'Gesendet', mid: g.id, kopf: `an ${g.an}`, betreff: g.betreff, zeit: g.zeit }); }}>
             <span class="ml-kopf"><b>an {g.an}</b><small>{zeitText(g.zeit)}</small></span><span class="ml-betreff">{g.betreff || '(ohne Betreff)'}</span>

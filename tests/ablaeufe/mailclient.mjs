@@ -49,5 +49,13 @@ await a.getByRole('button', { name: 'Verwerfen', exact: true }).last().click();
 await a.locator('.ml-zeile', { hasText: 'Nachforderung' }).click(); await a.waitForTimeout(500);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'To-do daraus' }).click(); await a.waitForTimeout(600);
 ok(!!(await S()).eingang.find((x) => x.id === m2).werte.aufgabe, 'Menüleiste: To-do daraus');
+// Nach Projekten (Wunsch 11.12.2026): Überschriften je Projekt, zuklappbar
+{ const L = a.getByRole('toolbar', { name: 'Menüleiste' }), vorher = await a.locator('.ml-zeile').count();
+  await L.getByRole('button', { name: 'Nach Projekten' }).click(); await a.waitForTimeout(400);
+  ok(await a.locator('.ml-gruppe').count() >= 1 && await a.locator('.ml-zeile').count() === vorher, 'Nach Projekten: Überschriften je Projekt, alle Mails noch da');
+  await a.locator('.ml-gruppe').first().click(); await a.waitForTimeout(300);
+  ok(await a.locator('.ml-zeile').count() < vorher, 'Klick auf die Überschrift klappt das Projekt zu');
+  await a.locator('.ml-gruppe').first().click(); await L.getByRole('button', { name: 'Nach Projekten' }).click(); await a.waitForTimeout(300);
+  ok(await a.locator('.ml-gruppe').count() === 0, 'noch einmal: wieder eine Liste'); }
 ok(!fehler.length, 'keine JavaScript-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();
