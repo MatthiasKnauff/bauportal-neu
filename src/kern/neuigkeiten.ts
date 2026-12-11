@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-11-ba-loesen', zeit: '2026-12-11T08:20', stand: 'NEU', app: 'bauantrag', titel: 'Bauantrag: Dateien wieder herausnehmen', text: 'Jede Datei an einer Bauvorlage hat ein rotes ✕ – auch die, die das Bauportal im Projektordner selbst erkannt hat. Die Datei bleibt im Projektordner.' },
   { id: '2026-12-11-mails', zeit: '2026-12-11T08:00', stand: '4730adc6', app: 'post', titel: 'Mails: bessere Zuordnung, eigenes Gelesen', text: 'Mails werden auch über Bauherr:in, Beteiligte des Projekts, Firmen aus Bauzeitenplan und Rechnungen und alle hinterlegten E-Mail-Adressen einem Projekt zugeordnet. Gelesen/ungelesen merkt sich das Bauportal je Person selbst – auch für Mails ohne Projekt.' },
   { id: '2026-12-11-fotos', zeit: '2026-12-11T07:15', stand: 'd397c6a6', app: 'bautagebuch', titel: 'Fotos schneller hochladen', text: 'Gleich nach der Auswahl steht oben „Foto 1 von 5 wird abgelegt …“. Die Fotos gehen ohne Umwandlung hinaus und das nächste wird schon vorbereitet, während das vorige hochlädt.' },
   { id: '2026-12-11-kg', zeit: '2026-12-11T02:40', stand: 'aff09259', app: 'ava', titel: 'Kostengruppe und Leistungsbereich automatisch', text: 'Neue Fenster- und Türpositionen bekommen die Kostengruppe (334/338/344) und, wenn eindeutig, den Leistungsbereich.' },
