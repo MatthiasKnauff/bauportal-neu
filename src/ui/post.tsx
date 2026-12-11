@@ -22,6 +22,7 @@ import { karteOeffnen } from './unterbau/kartendialog';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { appOeffnen, springeZu } from './sprung';
 import { abnahmeNeu } from './abnahme';
+import { besprechungVorgabe } from './baubesprechung';
 import { bezugAuf, erkennen, mitBezug, ruegeText, ruegeVorschlaege } from '../module/post/ruegesuche';
 import type { Befehl } from './suche';
 import { projektId } from './projekt';
@@ -171,7 +172,8 @@ const NEU: { gruppe: string; wahl: { k: string; zeichen: string; titel: string; 
     { k: 'ruege13', zeichen: '🏁', titel: 'Mängelrüge nach Abnahme', text: '§ 13 Abs. 5 – Mängelansprüche in der Gewährleistung' },
     { k: 'terminruege', zeichen: '⏱', titel: 'Terminrüge', text: '§ 5 Abs. 3/4 – Aufforderung zur Abhilfe bei Rückstand oder fehlender Besetzung' }] },
   { gruppe: 'Vor Ort', wahl: [
-    { k: 'abnahme', zeichen: '🏁', titel: 'Abnahme', text: 'Vor Ort: Mängel, Erklärung, drei Unterschriften' }] },
+    { k: 'abnahme', zeichen: '🏁', titel: 'Abnahme', text: 'Vor Ort: Mängel, Erklärung, drei Unterschriften' },
+    { k: 'besprechung', zeichen: '👥', titel: 'Baubesprechung', text: 'Protokoll mit Punkten – übernimmt Ort, Zeit und Teilnehmer:innen der letzten' }] },
 ];
 export const [neuWahlOffen, setNeuWahlOffen] = createSignal<string | null>(null);   // Projekt, für das „Neu …“ offen ist ('' = noch keins gewählt; null = zu)
 const [erinnerungFuer, setErinnerungFuer] = createSignal<string | null>(null);   // Projekt der neuen Erinnerung
@@ -237,6 +239,9 @@ export function NeuWahl() {
     if (!projekt) { hinweis('Bitte oben ein Projekt wählen.', { art: 'fehler' }); return; }
     setNeuWahlOffen(null);
     if (k === 'abnahme') { springeZu('abnahme', abnahmeNeu(projekt), { projekt, modul: 'post', ansicht: 'abnahmen' }); return; }
+    // die Seiten „Vorgänge“, „Abnahmen“ und „Besprechungen“ stehen nicht mehr im Menü (E1, 11.12.2026) – angelegt wird hier, gefunden im Verlauf
+    if (k === 'besprechung') { const id = neueKennung(); ausfuehren({ objekt: 'baubesprechung', art: 'anlegen', objektId: id, werte: { projekt, ...besprechungVorgabe(lebende('baubesprechung'), { projekt }) } }, 'Baubesprechung anlegen');
+      springeZu('baubesprechung', id, { projekt, modul: 'post', ansicht: 'besprechungen' }); return; }
     if (k === 'erinnerung') { setErinnerungFuer(projekt); return; }
     if (k === 'nachricht' || k === 'datei') {
       // An: die Beteiligten des Projekts und die beauftragten Firmen aus der Ausschreibung – dazu frei eingetippte Adressen
