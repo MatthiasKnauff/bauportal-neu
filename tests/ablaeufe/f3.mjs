@@ -31,16 +31,16 @@ const messen = async (was, tun, fertig) => {
 const m1 = await messen('Klick auf Zeile -> Karte', () => document.querySelectorAll('tbody tr:not([aria-hidden])')[5].click(), () => !!document.querySelector('.karte h2'));
 const m2 = await messen('Klick auf andere Zeile', () => document.querySelectorAll('tbody tr:not([aria-hidden])')[9].click(), () => document.querySelector('.karte h2').textContent === document.querySelectorAll('tbody tr:not([aria-hidden])')[9].querySelector('td:not(.haken-zelle)').textContent);
 const m3 = await messen('Sortieren nach Ort (5004 Zeilen)', () => [...document.querySelectorAll('th button')].find((b) => b.textContent.startsWith('Ort')).click(), () => !!document.querySelector('th[aria-sort=ascending] button')?.textContent.startsWith('Ort'));
-const m4 = await messen('Suche tippen', () => { const s = document.querySelector('.suche'); s.value = 'dach bochum'; s.dispatchEvent(new Event('input', { bubbles: true })); }, () => /von 5003/.test(document.querySelector('.zaehler').textContent));
+const m4 = await messen('Suche tippen', () => { const s = document.querySelector('.suche'); s.value = 'dach bochum'; s.dispatchEvent(new Event('input', { bubbles: true })); }, () => /\d+ von 5004/.test(document.querySelector('.zaehler').textContent));
 ok(Math.max(m1, m2) < 50, 'Klickreaktion unter 50 ms');
 ok(m3 < 150 && m4 < 150, 'Sortieren und Suchen über 5004 Zeilen zügig');
-await a.getByLabel('Suchen', { exact: true }).fill('');
+await a.locator('input.suche:visible').first().fill('');
 
 // Tastatur
-await a.getByLabel('Suchen', { exact: true }).fill('Firma 0042 GmbH');
-await a.getByLabel('Suchen', { exact: true }).press('ArrowDown');
+await a.locator('input.suche:visible').first().fill('Firma 0042 GmbH');
+await a.locator('input.suche:visible').first().press('ArrowDown');
 await a.locator('.karte h2').waitFor(); const erster = (await a.locator(Z).first().innerText()).split('	')[0]; ok((await a.locator('.karte h2').innerText()) === erster, 'Suche + Pfeil runter öffnet den ersten Treffer: ' + erster);
-await a.getByLabel('Suchen', { exact: true }).fill('');
+await a.locator('input.suche:visible').first().fill('');
 await a.locator('.tabelle-rollen').focus();
 await a.keyboard.press('End');
 await a.locator(Z + '.gewaehlt').waitFor({ timeout: 3000 });

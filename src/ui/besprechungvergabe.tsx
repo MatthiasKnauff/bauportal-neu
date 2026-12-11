@@ -42,8 +42,10 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
   const [abschluss, setAbschluss] = createSignal(false);
   // gewählt ist eine Bieter:in (wie bisher) – mit Protokoll steht es rechts; ohne Wahl die beauftragte, sonst Rang 1
   const [bieter, setBieter] = createSignal<string | null>(null);
-  const gewaehlt = createMemo(() => { const l = zeilen();
-    return l.find((z) => z.a.id === bieter()) ?? l.find((z) => z.a.werte.beauftragt === true) ?? l[0]; });
+  // aus einem Sprung (Angebotsbesprechung öffnen, Suche): die Bieter:in dieses Protokolls (Fehler 11.12.2026: stand bei der beauftragten)
+  const ausSprung = () => { const id = m.gewaehlt(); return id ? String(sicht.besprechung?.[id]?.werte.angebot ?? '') || null : null; };
+  const gewaehlt = createMemo(() => { const l = zeilen(), wahl = bieter() ?? ausSprung();
+    return l.find((z) => z.a.id === wahl) ?? l.find((z) => z.a.werte.beauftragt === true) ?? l[0]; });
   createEffect(on(() => lv()?.id, () => setBieter(null), { defer: true }));
   // Mock „Protokoll“ (10.12.2026): links die Bieter:innen, daneben groß das Protokoll – nicht im schmalen Detailbereich
   const waehlen = (a: Zeile) => setBieter(a.id);
