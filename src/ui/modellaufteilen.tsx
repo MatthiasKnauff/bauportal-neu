@@ -8,7 +8,7 @@ import type { Vorlage, Zeile } from '../kern/befehl';
 import { quelleVon } from '../module/ava/lvplan';
 import { MODELL, gliederungText } from '../module/ava/modellplan';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { lvAbgleichBefehle, lvName, modellQuelle, positionenVon } from './lvquelle';
+import { lvAbgleichBefehle, lvName, lvOffen, modellQuelle, positionenVon } from './lvquelle';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -24,7 +24,7 @@ export interface Aufteilen { gruppen: () => { name: string; anzahl: number; scho
 /** Rechnung und Wahl – ausfuehren legt an und gleicht ab, gibt die Kennungen der betroffenen LVs zurück. */
 export function aufteilenAnlegen(projekt: string): Aufteilen {
   const q = modellQuelle(projekt);
-  const lvs = () => lebende('lv').filter((l) => l.werte.projekt === projekt && String(l.werte.status ?? 'bearbeitung') === 'bearbeitung')
+  const lvs = () => lebende('lv').filter((l) => l.werte.projekt === projekt && lvOffen(l))
     .sort(nachNummer);
   // je Gruppe: Zahl der Positionen und in welchen LVs davon schon etwas steht (jedes LV in seiner eigenen Gliederung gerechnet)
   const gruppen = createMemo(() => {
@@ -84,7 +84,7 @@ export function aufteilenAnlegen(projekt: string): Aufteilen {
 
 /** Die Tabelle: je Leistungsbereich die Zahl der Positionen und das Ziel-LV (vorhanden · neu · nicht übernehmen). */
 export function ModellAufteilen(p: { a: Aufteilen; projekt: string }) {
-  const lvs = () => lebende('lv').filter((l) => l.werte.projekt === p.projekt && String(l.werte.status ?? 'bearbeitung') === 'bearbeitung');
+  const lvs = () => lebende('lv').filter((l) => l.werte.projekt === p.projekt && lvOffen(l));
   return (
     <div class="modell-aufteilen">
       <Show when={p.a.gruppen().length} fallback={<p class="still-text">Im Gebäudemodell gibt es noch keine Bauteile mit Aufbau – Aufbauten unter Gebäudemodell → Aufbauten anlegen und den Bauteilen zuweisen.</p>}>

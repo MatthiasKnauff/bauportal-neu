@@ -53,7 +53,23 @@ test('Online-Angebot: die Ansicht eines Fensters steht an der Position – wie i
   const plan = tuerenInsLv([{ id: 'f1', werte: { art: 'Fenster', anzahl: 1 } }], 'q', { lang: true }).find((x) => x.art === 'normal')!;
   assert.ok(plan.skizze?.startsWith('<svg'), 'Ansicht auch ohne Maße (Vorgabe wie im Fensterbau)');
   assert.equal(plan.skizzeMass, undefined, 'Maßkette erst mit eingetragenen Maßen');
+  assert.equal(plan.kg, '334', 'Kostengruppe 334 Außenwandöffnungen (Wunsch 10.12.2026)');
+  const { kgVon } = await import('../src/module/ava/tueren');
+  assert.deepEqual([kgVon('Innentüren'), kgVon('Fenster', 'rollo'), kgVon('Fenster', 'fbi')], ['344', '338', '334']);
   const svg = plan.skizze!, l = lage(); l.positionen[1]!.w.skizze = svg; l.positionen[3]!.w.skizze = svg; l.positionen[3]!.w.ohne_skizze = true;
   const html = angebotHtml(l, '/partner/x', {}, '');
   assert.equal((html.match(/class="lv-skizze"/g) ?? []).length, 1);
+});
+
+test('Online-Angebot: Nachfrage nach der Abgabe – nur geänderte Positionen offen, alles andere bleibt wie abgegeben (10.12.2026)', () => {
+  const l = lage(); l.entwurf.fertig = '2026-12-01T10:00:00Z'; l.entwurf.ep = { n: 10, p: 500 }; l.entwurf.nachlass = 3;
+  l.nachfrage = new Set(['n']);
+  const e = entwurfAusFormular(l, new URLSearchParams({ ep_n: '12,50', ep_p: '999', ag_n: 'Fabrikat X', nachlass: '9' }));
+  assert.deepEqual([e.ep.n, e.ep.p, e.angaben.n, e.nachlass], [12.5, 500, 'Fabrikat X', 3]);
+  const html = angebotHtml(l, '/partner/x', {}, '');
+  assert.match(html, /Nachfrage des Büros: 1 Position/);
+  assert.ok(html.includes('name="ep_n"') && !html.includes('name="ep_p"'), 'nur die geänderte Position hat ein Eingabefeld');
+  assert.match(html, /value="fertig"/);
+  // ohne Nachfrage: abgegeben, nichts offen
+  l.nachfrage = new Set(); assert.ok(!angebotHtml(l, '/partner/x', {}, '').includes('name="ep_n"'));
 });

@@ -2,7 +2,7 @@
 //   Abfolge-Leiste (nur bei Apps mit Abfolge) · Menüleiste · darunter drei Plätze: Baum | Inhalt | Details
 // Die App setzt fertige Bausteine auf die Plätze. Ein leerer Platz fehlt einfach; wer zugeklappt ist,
 // gibt seinen Platz an die Mitte ab. Am Handy stehen die Plätze nacheinander statt nebeneinander.
-import { DETAILS_ALLEIN, Kartenrahmen, fensterNebenan } from './kartenrahmen';
+import { Kartenrahmen } from './kartenrahmen';
 import { For, Show, createContext, createEffect, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
 import { Zeichen, istZeichen } from './zeichen';
 import { FARBEN } from './seitenliste';
@@ -27,10 +27,7 @@ export const AppUmgebung = createContext<{ reiter: () => Reiter[]; aktiv: () => 
   /** Sprünge in andere Apps ganz oben links (Beipackzettel „spruenge“) */
   spruenge?: () => { titel: string; tun: () => void }[] }>();
 
-export interface RahmenSteuer { detailsZeigen: () => void; detailsZuklappen: () => void; heftzweckeRechts: () => JSX.Element;
-  detailsFenster?: (reiter: string | null) => void;
-  /** die rechte Seite steht im eigenen Browserfenster (es ersetzt sie): solange ist sie hier ganz weg */
-  detailsAbgedockt: (offen: boolean) => void }   // die rechte Seite in einem eigenen Browserfenster (fehlt dort selbst)   // die eine Heftzwecke der rechten Seite – auch im Kopf der Karte
+export interface RahmenSteuer { detailsZeigen: () => void; detailsZuklappen: () => void; heftzweckeRechts: () => JSX.Element }   // die eine Heftzwecke der rechten Seite – auch im Kopf der Karte
 
 const LINKS = 240, RECHTS = 400;   // Breiten ab Werk wie bisher – rechts breit genug für zwei Spalten in der Karte
 
@@ -155,7 +152,6 @@ export function Rahmen(p: {
   const freiMerk = `bp_rahmen_${p.schluessel.split('.')[0]}_rechts_frei`;
   const [rechtsFrei, setRechtsFreiRoh] = createSignal(holenText(freiMerk) === 'ja');
   const setRechtsFrei = (an: boolean) => { setRechtsFreiRoh(an); merkenText(freiMerk, an ? 'ja' : 'nein'); };
-  const [abgedockt, setAbgedockt] = createSignal(false);   // rechts im eigenen Browserfenster (unterbau/fensterabgleich)
   const rechtsWeg = () => (rechtsZu() || rechtsFrei()) && !schmal();   // am Handy gibt es kein Zuklappen: Details sind dort ein eigener Schritt
   // Am Handy (wie im bisherigen Bauportal): der Hauptknopf „Neu“ wandert als ＋ in die Leiste unten – nur in Apps, die dort alles können;
   // in Apps zum Ansehen mit Handgriffen gibt es dort nichts Neues anzulegen.
@@ -178,11 +174,9 @@ export function Rahmen(p: {
   const loesenKnopf = () => (
     <button type="button" class="heftzwecke nur-breit-flex" aria-label={rechtsFrei() ? 'Wieder rechts andocken' : 'Als bewegliches Fenster lösen'} title={rechtsFrei() ? 'Wieder rechts andocken' : 'Als bewegliches Fenster lösen – frei verschieben, Größe an der Ecke'}
       onClick={(e) => { e.stopPropagation(); setRechtsFrei(!rechtsFrei()); setRechtsSchwebt(false); }}><Zeichen name={rechtsFrei() ? 'andocken' : 'abdocken'} groesse={HEFT_GROESSE} /></button>);
-  // im eigenen Browserfenster (?details=…) gibt es nichts anzuheften oder abzudocken
-  const heftzweckeRechts = () => (DETAILS_ALLEIN ? <></> : <>{loesenKnopf()}<Show when={!rechtsFrei()}>{heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}</Show></>);
-  const detailsFenster = DETAILS_ALLEIN ? undefined : (reiter: string | null) =>
-    fensterNebenan(`${location.pathname}?details=${encodeURIComponent(p.schluessel)}${reiter ? `&reiter=${encodeURIComponent(reiter)}` : ''}`, `bp-details-${p.schluessel}`);
-  p.steuer?.({ detailsZeigen: () => { if (rechtsZu() && !rechtsFrei()) setRechtsSchwebt(true); }, detailsZuklappen: () => { setRechtsZu(true); setRechtsSchwebt(false); }, heftzweckeRechts, detailsFenster, detailsAbgedockt: setAbgedockt });
+  // gelöst steht die rechte Seite als bewegliches Fenster über der Seite – über den Rand des Browsers gezogen auch außerhalb (unterbau/ausserhalb)
+  const heftzweckeRechts = () => <>{loesenKnopf()}<Show when={!rechtsFrei()}>{heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}</Show></>;
+  p.steuer?.({ detailsZeigen: () => { if (rechtsZu() && !rechtsFrei()) setRechtsSchwebt(true); }, detailsZuklappen: () => { setRechtsZu(true); setRechtsSchwebt(false); }, heftzweckeRechts });
   const linksInhalt = () => (<>
     <div class="platz-kopf nur-breit-flex"><span>{p.baumTitel ?? ''}</span>{heftzwecke(linksZu, setLinksZu, setLinksSchwebt)}</div>
     {p.linksOben?.()}
@@ -226,8 +220,6 @@ export function Rahmen(p: {
   const obenText = () => (oben() === 1 && !p.abfolge ? 'Kopfleiste wieder anheften' : OBEN_TEXT[oben()]);
   // ohne Abfolge gibt es nur „Kopfleiste weg“ und zurück
   const obenWeiter = () => { const s = oben() === 0 ? 1 : oben() === 1 && p.abfolge ? 2 : 0; setOben(s); obenSetzen(s); merkenText(obenMerk(), String(s)); };
-  // Stellschraube: die rechte Seite allein im eigenen Browserfenster – Menüleiste, Baum und Inhalt entfallen
-  if (DETAILS_ALLEIN) return <div class="details-allein">{rechtsInhalt()}</div>;
   return (
     <div class="rahmen">
       {p.kopf}
@@ -238,7 +230,7 @@ export function Rahmen(p: {
         </button>} mitteTitel={p.menueMitteTitel}>{p.menueMitte}</Menueleiste>
       <Show when={nurAnsehen()}><HandyHinweis /></Show>
       {p.unterMenue}
-      <div class="plaetze" classList={{ 'mit-details': !!p.details && !rechtsWeg() && !abgedockt(), 'baum-offen': baumAmHandy() }}
+      <div class="plaetze" classList={{ 'mit-details': !!p.details && !rechtsWeg(), 'baum-offen': baumAmHandy() }}
         style={{ '--links-breite': `${linksBreite()}px`, '--rechts-breite': `${rechtsBreite()}px` }}>
         <Show when={p.baum || p.linksOben || ansichten().length > 1}>
           <Show when={!linksZu() || baumAmHandy()} fallback={<SchieneLinks />}>
@@ -250,7 +242,7 @@ export function Rahmen(p: {
           </Show>
         </Show>
         <section class="platz-mitte">{app?.ueberInhalt?.()}{p.inhalt}</section>
-        <Show when={(p.details || (p.detailsHinweis && !schmal())) && !(abgedockt() && !schmal())}>
+        <Show when={p.details || (p.detailsHinweis && !schmal())}>
           <Show when={!rechtsWeg()} fallback={<Show when={!rechtsFrei()}><SchieneRechts /></Show>}>
             <Griff titel="Breite der Details" wert={rechtsBreite()} min={280} max={1000} werk={p.rechtsWerk ?? RECHTS} richtung={-1} onWert={setRechtsBreite} onFertig={(w) => breiteMerken('rechts', w)} />
             <div class="platz-rechts">{rechtsInhalt()}</div>

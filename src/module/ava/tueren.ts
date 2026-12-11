@@ -19,9 +19,9 @@ import { zubehoerDerListe, zubehoerPositionen, zubehoerVorbemerkung, type Gebaeu
 type E = { id: string; werte: Werte };
 // erste Wahl leer – sonst stünde in jeder neuen Tür schon der erste Vorschlag
 const o = (...w: string[]) => [{ wert: '', titel: '–' }, ...w.map((x) => ({ wert: x, titel: x }))];
-const ARTEN = ['Innentür', 'Fenster', 'Fenstertür', 'Nebeneingangstür', 'Haustür', 'Außentür', 'Wohnungseingangstür', 'Funktionstür', 'Brandschutztür', 'Rauchschutztür', 'Schallschutztür', 'Schiebetür', 'Ganzglastür', 'Stahltür', 'Tor'];
+const ARTEN = ['Innentür', 'Fenster', 'Fenstertür', 'Hebeschiebetür', 'Nebeneingangstür', 'Haustür', 'Außentür', 'Wohnungseingangstür', 'Funktionstür', 'Brandschutztür', 'Rauchschutztür', 'Schallschutztür', 'Schiebetür', 'Ganzglastür', 'Stahltür', 'Tor'];
 /** Welche Arten Fenster sind (Fensterbau, Zubehör, Brüstung) – alle anderen und eigene Arten sind Türen (Zarge, Türblatt, Schloss …). Wunsch 07.12.2026: nur passende Angaben zeigen. */
-export const FENSTER_ARTEN = ['Fenster', 'Fenstertür'];
+export const FENSTER_ARTEN = ['Fenster', 'Fenstertür', 'Hebeschiebetür'];   // Hebeschiebetür als eigene Art (Wunsch 10.12.2026)
 export const TUER_ARTEN = ARTEN.filter((w) => w && !FENSTER_ARTEN.includes(w));
 /** Feld nur bei Fenstern bzw. nur bei Türen – ohne Art (leer) steht alles da. */
 export const NUR_FENSTER = { art: ['', ...FENSTER_ARTEN] }, NUR_TUER = { art: ['', ...TUER_ARTEN, 'eigen'] };
@@ -82,7 +82,7 @@ const mass = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.'
 /** Titel im LV: Fenster, Außentüren, Innentüren. */
 export function tuerGruppe(w: Werte): (typeof GRUPPEN)[number] {
   const a = t(w, 'art').toLowerCase();
-  if (a.includes('fenster')) return 'Fenster';
+  if (a.includes('fenster') || a.includes('hebeschiebe')) return 'Fenster';
   if (/^(außen|aussen|nebeneingang|haus|tor)/.test(a)) return 'Außentüren';
   return 'Innentüren';
 }
@@ -169,6 +169,9 @@ export function bemNach(bem: unknown, f: { dazu: string[]; weg: string[] }): str
 export interface InsLvArt { dinTrennen?: boolean; lang?: boolean; obertitel?: string; zubehoer?: ZubehoerArt[]; gebaeude?: Gebaeudedaten }
 /** gebaeude: Daten des Gebäudes (Traufhöhe) – für die Varianten des Zubehörs aus den Katalogen. */
 export const insLvArt = (liste: Werte, gebaeude?: Gebaeudedaten): InsLvArt => ({ dinTrennen: !liste.din_zusammen, lang: liste.lv_text === 'lang', obertitel: String(liste.obertitel ?? '').trim() || undefined, zubehoer: zubehoerDerListe(liste), gebaeude });
+/** Kostengruppe nach DIN 276 (2018-12, gleich in 2008-12): Fenster und Außentüren 334 Außenwandöffnungen (mit Fensterbank, Insektenschutz,
+ *  Lüfter), Rollladen und Sonnenschutz 338 Lichtschutz zur KG 330, Innentüren 344 Innenwandöffnungen. */
+export const kgVon = (gruppe: string, zubehoer?: string): string => (zubehoer === 'rollo' || zubehoer === 'sonne' ? '338' : gruppe === 'Innentüren' ? '344' : '334');
 export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolean = true): LvZeilePlan[] {
   const { dinTrennen = true, lang = false, obertitel, zubehoer = [], gebaeude = {} } = typeof art === 'boolean' ? { dinTrennen: art } : art;
   const aus: LvZeilePlan[] = [];
@@ -196,7 +199,7 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
     for (const [k, zeilen] of je) {
       const w = zeilen[0]!.werte;
       aus.push({
-        schluessel: `${listeId}|${gruppe}|${abdruck(k)}`, art: 'normal',
+        schluessel: `${listeId}|${gruppe}|${abdruck(k)}`, art: 'normal', kg: kgVon(gruppe),
         // Textform „ausführlich“: jede Position mit allen Merkmalen, ohne Systembeschreibung
         kurztext: lang ? `${t(w, 'art') || (gruppe === 'Fenster' ? 'Fenster' : 'Tür')}${t(w, 'b') && t(w, 'h') ? ` ${t(w, 'b')} × ${t(w, 'h')}` : ''}` : `${t(w, 'art') || (gruppe === 'Fenster' ? 'Fenster' : 'Tür')} gemäß vorangegangener Systembeschreibung`,
         langtext: positionsText(zeilen, gemeinsam, gruppe), menge: zeilen.reduce((s, x) => s + Math.max(1, Math.round(Number(x.werte.anzahl ?? 1)) || 1), 0), einheit: 'St',
@@ -211,11 +214,11 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
     // Zubehör der Türen (Türbauer, 08.12.2026): je Art eine eigene Position – Menge = Türen, die es haben
     if (gruppe !== 'Fenster') for (const zk of [...ZUBEHOER_ALLE]) {
       const mit = T.filter((x) => zubehoerVon(x.werte).includes(zk)); if (!mit.length) continue;
-      aus.push({ schluessel: `${listeId}|${gruppe}|zub|${zk}`, art: 'normal', kurztext: ZUBEHOER_TEXT[zk]!.kurz, langtext: `${ZUBEHOER_TEXT[zk]!.lang}\nEinbauposition: ${mit.map((x) => t(x.werte, 'nr') || '?').join(', ')}`,
+      aus.push({ schluessel: `${listeId}|${gruppe}|zub|${zk}`, art: 'normal', kg: kgVon(gruppe), kurztext: ZUBEHOER_TEXT[zk]!.kurz, langtext: `${ZUBEHOER_TEXT[zk]!.lang}\nEinbauposition: ${mit.map((x) => t(x.werte, 'nr') || '?').join(', ')}`,
         menge: mit.reduce((s, x) => s + Math.max(1, Math.round(Number(x.werte.anzahl ?? 1)) || 1), 0), einheit: 'St', herkunft: mit.map((x) => x.id) });
     }
     // Zubehör je Ausführung (Fensterbänke, Rollläden …): Menge aus den Fenstern, Nummer und Preis aus den Katalogen
-    if (gruppe === 'Fenster') for (const z of zubehoerPositionen(zubehoer, T, gebaeude)) aus.push({ schluessel: `${listeId}|${gruppe}|zub|${z.k}|${z.j}`, art: 'normal', kurztext: z.kurztext,
+    if (gruppe === 'Fenster') for (const z of zubehoerPositionen(zubehoer, T, gebaeude)) aus.push({ schluessel: `${listeId}|${gruppe}|zub|${z.k}|${z.j}`, art: 'normal', kg: kgVon(gruppe, z.k), kurztext: z.kurztext,
       langtext: `Einbauposition: ${z.herkunft.map((id) => t(T.find((x) => x.id === id)!.werte, 'nr') || '?').join(', ')}`, menge: z.menge, einheit: z.einheit, herkunft: z.herkunft,
       ...(z.code ? { katalog: z.code } : {}), ...(z.ep != null ? { ep: z.ep } : {}) });
   }

@@ -3,6 +3,7 @@
 // am Feld, ab Werk +1 Woche · +2 Wochen · +1 Monat ab heute), darunter der Monat. Esc oder ein Klick daneben schließt.
 import { For, Show, createMemo, createSignal, onCleanup } from 'solid-js';
 import { Portal } from 'solid-js/web';
+import { portalZiel } from '../unterbau/ausserhalb';
 import { DATUM_VORSCHLAEGE, datumAusText, datumPlus, datumText, isoVon, type DatumVorschlag, MONATE } from '../../kern/datum';
 import type { Werte } from '../../kern/modell';
 import { Zeichen } from './zeichen';
@@ -32,17 +33,22 @@ export function Datumsfeld(p: {
   });
   const auf = () => {
     if (p.gesperrt) return;
-    const r = knopf.getBoundingClientRect();
+    const r = knopf.getBoundingClientRect(), w = knopf.ownerDocument.defaultView ?? window;   // auch in einem herausgezogenen Fenster
     setMonat((/^\d{4}-\d{2}/.test(p.wert) ? p.wert : heute()).slice(0, 7));
-    setOffen({ x: Math.max(8, Math.min(r.right - 236, innerWidth - 244)), y: r.bottom + 290 > innerHeight ? Math.max(8, r.top - 290) : r.bottom + 4 });
+    setOffen({ x: Math.max(8, Math.min(r.right - 236, w.innerWidth - 244)), y: r.bottom + 290 > w.innerHeight ? Math.max(8, r.top - 290) : r.bottom + 4 });
+    hoeren(knopf.ownerDocument);
   };
   const nimm = (iso: string) => { setOffen(null); melden(iso); feld.focus(); };
   const blaettern = (d: number) => { const [j, m] = monat().split('-').map(Number) as [number, number]; setMonat(isoVon(new Date(j, m - 1 + d, 1)).slice(0, 7)); };
   const weg = (e: PointerEvent) => { if (offen() && !(e.target as Element).closest('.datum-fenster') && e.target !== knopf && !knopf.contains(e.target as Node)) setOffen(null); };
   // Esc schließt nur den Kalender – vor dem Fenster drumherum (das hört auf dem Dokument, der Kalender schon am window)
   const taste = (e: KeyboardEvent) => { if (e.key === 'Escape' && offen()) { e.preventDefault(); e.stopImmediatePropagation(); setOffen(null); feld.focus(); } };
-  document.addEventListener('pointerdown', weg, true); addEventListener('keydown', taste, true);
-  onCleanup(() => { document.removeEventListener('pointerdown', weg, true); removeEventListener('keydown', taste, true); });
+  // gehört wird im Dokument des Felds (auch in einem herausgezogenen Fenster, unterbau/ausserhalb)
+  let hier: Document | null = null;
+  const still = () => { if (!hier) return; hier.removeEventListener('pointerdown', weg, true); (hier.defaultView ?? window).removeEventListener('keydown', taste, true); hier = null; };
+  const hoeren = (d: Document) => { still(); hier = d; d.addEventListener('pointerdown', weg, true); (d.defaultView ?? window).addEventListener('keydown', taste, true); };
+  hoeren(document);
+  onCleanup(still);
   return (
     <div class="feld-mit-knopf datumsfeld">
       <input ref={feld} id={p.id} type="text" inputMode={p.platzhalter ? 'text' : 'numeric'} autocomplete="off" placeholder={p.platzhalter ?? 'TT.MM.JJJJ'} aria-label={p.beschriftung} value={datumText(p.wert)} readOnly={p.gesperrt}
@@ -51,7 +57,7 @@ export function Datumsfeld(p: {
         onChange={(e) => melden(e.currentTarget.value)} />
       <button ref={knopf} type="button" class="knopf klein still" disabled={p.gesperrt} aria-label="Kalender öffnen" title={`Kalender – ${p.titel}`} aria-expanded={!!offen()} onClick={() => (offen() ? setOffen(null) : auf())}><Zeichen name="kalender" groesse={16} /></button>
       <Show when={offen()}>{(o) => (
-        <Portal>
+        <Portal mount={portalZiel(knopf)}>
           <div class="datum-fenster" role="dialog" aria-label={`${p.titel} wählen`} style={{ left: `${o().x}px`, top: `${o().y}px` }}
 >
             <div class="datum-vorschlaege"><For each={vorschlaege()}>{(v) => <button type="button" class="knopf klein" title={datumText(v.iso)} onClick={() => nimm(v.iso)}>{v.titel}</button>}</For></div>

@@ -6,8 +6,7 @@ import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untra
 import { sprungAbholen } from './sprung';
 import { karteSchliessen, setOffenerEintrag } from './adresse';
 import { unwrap } from 'solid-js/store';
-import { detailsEmpfangen, detailsSenden } from './unterbau/fensterabgleich';
-import { DETAILS_ALLEIN, ReiterOhneWahl } from './baukasten/kartenrahmen';
+import { ReiterOhneWahl } from './baukasten/kartenrahmen';
 import { Eingabefehler, kopieWerte, pruefeWerte, type ObjektModell, type Werte } from '../kern/modell';
 import { enthaeltDazu, satz, werteIn } from '../kern/filterbedingung';
 import { objektFilter } from './baukasten/objektfilter';
@@ -24,7 +23,7 @@ import type { Menuepunkt } from './baukasten/kontextmenue';
 import { Seitenliste } from './baukasten/seitenliste';
 import { sammelfilter, type LinksFilter } from '../kern/modul';
 import { Schwebefenster } from './baukasten/schwebefenster';
-import { Detailkarte, NeuFenster, inEigenemFenster, loesche, feldAendern } from './baukasten/detailkarte';
+import { Detailkarte, NeuFenster, alsFensterOeffnen, loesche, feldAendern } from './baukasten/detailkarte';
 import { anzeige, excelWert } from './baukasten/feld';
 import { AppUmgebung, Rahmen, type RahmenSteuer } from './baukasten/rahmen';
 import { Tabelle, sortieren, type ExcelBedienung, type Sortierung, type TabellenSteuer } from './baukasten/tabelle';
@@ -154,7 +153,7 @@ export function ObjektAnsicht(p: {
   if (a.anzahlLinks) createEffect(() => anzahlMelden(p.schluessel.replace(/\.alle$/, ''), lebend().length));
   createEffect(() => { const s = sprungAbholen(m.name); if (s) { setGewaehlt(s.id); if (!s.still) queueMicrotask(() => rahmen.detailsZeigen()); } });
   // Browser-Zurück (07.12.2026): der offene Eintrag ist ein Schritt im Verlauf; zurück zu „ohne Eintrag“ schließt die Karte
-  if (!DETAILS_ALLEIN) {
+  {
     createEffect(() => { const id = gewaehlt(); setOffenerEintrag(id ? { objekt: m.name, id } : null); });
     createEffect(on(karteSchliessen, () => setGewaehlt(null), { defer: true }));
     onCleanup(() => setOffenerEintrag(null));
@@ -288,7 +287,7 @@ export function ObjektAnsicht(p: {
   // rechte Maustaste auf einer Zeile oder Kachel – überall dasselbe Menü
   const zeilenMenue = (z: Zeile): Menuepunkt[] => [
     { titel: 'Öffnen', tun: insErsteFeld },
-    { titel: 'In eigenem Fenster öffnen', tun: () => inEigenemFenster(m, z.id) },
+    { titel: 'Als Fenster öffnen', tun: () => alsFensterOeffnen(m, z.id) },
     ...(a.zeilenMenue?.(z) ?? []),
     ...(darf(m.name, 'schreiben') ? [{ titel: 'Duplizieren …', tun: () => duplizieren(z) }] : []),
     ...(darfLoeschen() ? [{ titel: 'Löschen', gefahr: true, tun: () => loesche(m, z) }] : []),
@@ -320,12 +319,9 @@ export function ObjektAnsicht(p: {
   const hinweisRechts = a.detailsHinweis ?? `${a.mitte ? 'Einen Eintrag' : 'Eine Zeile'} anklicken – hier stehen dann alle Angaben, direkt änderbar.`;
   const reiterRechts = a.detailsReiter?.(mitteP);
   if (reiterRechts) createEffect(on(gewaehlt, (g) => { if (g) reiterRechts.onWahl(null); }, { defer: true }));
-  // die rechte Seite im eigenen Browserfenster: es zeigt immer die Wahl dieses Fensters und ersetzt hier die rechte Seite (unterbau/fensterabgleich)
-  if (DETAILS_ALLEIN) detailsEmpfangen(p.schluessel, (s) => { setGewaehlt(s.gewaehlt); a.fensterStand?.setzen(s.extra); queueMicrotask(() => reiterRechts?.onWahl(s.reiter)); });
-  else detailsSenden(p.schluessel, () => ({ gewaehlt: gewaehlt(), reiter: reiterRechts?.wahl() ?? null, extra: a.fensterStand?.lesen() }), (offen) => rahmen.detailsAbgedockt(offen));
-  const hinweisMitReitern = () => <ReiterOhneWahl hinweis={hinweisRechts} r={reiterRechts!} heftzwecke={rahmen.heftzweckeRechts()} schmal={handy()} fenster={rahmen.detailsFenster} />;
+  const hinweisMitReitern = () => <ReiterOhneWahl hinweis={hinweisRechts} r={reiterRechts!} heftzwecke={rahmen.heftzweckeRechts()} schmal={handy()} />;
   // die Karte, die rechts steht (eine Ansicht mit eigenen Details kann sie mitbenutzen)
-  const standardKarte = () => <Show when={karte()}>{(z) => <Detailkarte modell={m} zeile={z()} blaettern={blaettern()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} fensterFolgt={DETAILS_ALLEIN ? undefined : p.schluessel} zusatz={a.kartenZusatz} oben={a.kartenOben} seite={a.kartenSeite} einschub={a.kartenEinschub} reiter={reiterRechts ? (z) => [...(a.kartenReiter?.(z) ?? []), ...reiterRechts.reiter] : a.kartenReiter} angabenTitel={a.kartenAngabenTitel}
+  const standardKarte = () => <Show when={karte()}>{(z) => <Detailkarte modell={m} zeile={z()} blaettern={blaettern()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} zusatz={a.kartenZusatz} oben={a.kartenOben} seite={a.kartenSeite} einschub={a.kartenEinschub} reiter={reiterRechts ? (z) => [...(a.kartenReiter?.(z) ?? []), ...reiterRechts.reiter] : a.kartenReiter} angabenTitel={a.kartenAngabenTitel}
     reiterGewaehlt={reiterRechts?.wahl()} onReiterGewaehlt={reiterRechts?.onWahl} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />}</Show>;
   return (
     <div class="ansicht" ref={wurzel} onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && (e.target as HTMLElement).closest('.karte')) { e.preventDefault(); tabelle?.fokus(); } }}>

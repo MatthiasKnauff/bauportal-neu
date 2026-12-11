@@ -8,7 +8,7 @@ import type { Auswahl } from './baukasten/auswahl';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { Schwebefenster } from './baukasten/schwebefenster';
-import { lvAbgleichen, lvName, modellBauteile, neuesLv, offenIm, positionenVon, tuerPlan, tuerQuelle } from './lvquelle';
+import { lvAbgleichen, lvName, lvOffen, modellBauteile, neuesLv, offenIm, positionenVon, tuerPlan, tuerQuelle } from './lvquelle';
 import { springeZu } from './sprung';
 import { RaumWahl, raeumeVon } from './raumwahl';
 import { tuerPruefen } from '../module/ava/tuerpruefung';
@@ -260,7 +260,7 @@ export function InsLv(p: { projekt: string; liste?: string; gattung: Gattung; id
   const n = NAME[p.gattung];
   const listen = () => listenVon(p.projekt);
   const [liste, setListe] = createSignal(p.liste ?? listen()[0]?.id ?? '');
-  const lvs = () => lebende('lv').filter((l) => l.werte.projekt === p.projekt && String(l.werte.status ?? 'bearbeitung') === 'bearbeitung');
+  const lvs = () => lebende('lv').filter((l) => l.werte.projekt === p.projekt && lvOffen(l));   // bis zur Vergabe (11.12.2026: auch versandte)
   const [ziel, setZiel] = createSignal<string>(verbundeneLvs(p.projekt, liste(), p.gattung)[0]?.id ?? '');
   const gewaehlt = () => new Set(p.ids ?? tuerenVon(liste(), p.gattung).map((t) => t.id));
   const tueren = () => tuerenVon(liste(), p.gattung).filter((t) => gewaehlt().has(t.id));

@@ -4,6 +4,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { aufgeklappt } from './aufgeklappt';
 import { Portal } from 'solid-js/web';
+import { portalZiel } from '../unterbau/ausserhalb';
 
 /** anzahl: rechts neben dem Titel (z. B. Treffer eines Filterwerts) · gruppe: Abschnitt – wechselt sie, steht eine Zwischenzeile (z. B. „Teams“, „Am Projekt beteiligt“) */
 export interface Option { wert: string; titel: string; anzahl?: number; gruppe?: string }
@@ -40,9 +41,9 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
   let fenster: HTMLDivElement | undefined;
   const [lage, setLage] = createSignal<{ links: number; breite: number; oben?: number; unten?: number; hoehe: number }>({ links: 0, breite: 0, hoehe: 300 });
   const messen = () => {
-    const r = wurzel.getBoundingClientRect(), unten = innerHeight - r.bottom - 8, oben = r.top - 8;
+    const r = wurzel.getBoundingClientRect(), hoch = (wurzel.ownerDocument.defaultView ?? window).innerHeight, unten = hoch - r.bottom - 8, oben = r.top - 8;
     const nachOben = unten < 220 && oben > unten;
-    setLage({ links: r.left, breite: Math.max(r.width, 220), hoehe: Math.min(360, nachOben ? oben : unten), ...(nachOben ? { unten: innerHeight - r.top + 4 } : { oben: r.bottom + 4 }) });
+    setLage({ links: r.left, breite: Math.max(r.width, 220), hoehe: Math.min(360, nachOben ? oben : unten), ...(nachOben ? { unten: hoch - r.top + 4 } : { oben: r.bottom + 4 }) });
   };
   const passt = (o: Option) => o.titel.toLowerCase().includes(suche().toLowerCase());
   const nahe = createMemo(() => (suche() ? p.optionen.filter(passt) : p.optionen));
@@ -80,7 +81,7 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
         <Show when={p.zahl !== undefined}><span class="auswahlliste-zahl">{p.zahl}</span></Show><Show when={p.vorsatz}><small class="auswahlliste-vorsatz">{p.vorsatz}</small></Show><span classList={{ platzhalter: !aktuell() }}>{aktuell() || p.platzhalter || ''}</span><i>▾</i>
       </button>
       <Show when={offen()}>
-        <Portal>
+        <Portal mount={portalZiel(wurzel)}>
         <div class="auswahlliste-fenster schwebt" ref={fenster} onKeyDown={taste}
           style={{ left: `${lage().links}px`, width: `${lage().breite}px`, ...(lage().oben !== undefined ? { top: `${lage().oben}px` } : { bottom: `${lage().unten}px` }), '--liste-hoehe': `${lage().hoehe - (mitSuche() ? 52 : 12)}px` }}>
           <Show when={mitSuche() && !p.weitere}>{suchfeld()}</Show>

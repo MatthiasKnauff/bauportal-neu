@@ -5,8 +5,7 @@ import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { alleDateienLaden, type Gelistet } from './alledateien';
 import { ordnernamenKnopf, projektordnerKnopf } from './projektordner';
 import { ProjektFehlt } from './projektwahl';
-import { DETAILS_ALLEIN, FensterKnopf, Kartenrahmen } from './baukasten/kartenrahmen';
-import { detailsEmpfangen, detailsSenden } from './unterbau/fensterabgleich';
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dateiZiel } from '../kern/skizze';
 import { base64 } from './baukasten/dateiwahl';
@@ -129,9 +128,6 @@ export function DateienAnsicht() {
   const [gewaehlt, setGewaehlt] = createSignal<string | null>(null);
   const [stoerung, setStoerung] = createSignal('');
   let rahmen!: RahmenSteuer;
-  // rechte Seite im eigenen Browserfenster: es zeigt die gewählte Datei im gewählten Ordner (unterbau/fensterabgleich)
-  if (DETAILS_ALLEIN) detailsEmpfangen('dateien', (x) => { const o = String(x.extra ?? ''); if (o !== pfad()) { setPfad(o); void hole(o); } setGewaehlt(x.gewaehlt); });
-  else detailsSenden('dateien', () => ({ gewaehlt: gewaehlt(), reiter: null, extra: pfad() }), (offen) => rahmen?.detailsAbgedockt(offen));
 
   // geladene Ordner aus dem gemeinsamen Speicher (Pfad -> Inhalt)
   const ordner = new Proxy({} as Record<string, Eintrag[] | undefined>, { get: (_, k) => (projekt() ? ordnerInhalt(projekt()!.id, String(k)) : undefined) });
@@ -192,7 +188,7 @@ export function DateienAnsicht() {
           </Show>
         }
         detailsTitel={datei()?.name}
-        details={datei() ? <DateiKarte name={datei()!.name} groesse={datei()!.groesse} geaendert={datei()!.geaendert} ordner={pfad()} adresse={(laden) => adresse(datei()!.name, laden)} fenster={rahmen?.detailsFenster ? () => rahmen.detailsFenster!(null) : undefined}
+        details={datei() ? <DateiKarte name={datei()!.name} groesse={datei()!.groesse} geaendert={datei()!.geaendert} ordner={pfad()} adresse={(laden) => adresse(datei()!.name, laden)}
           vorschau={vorschauAdresse(projekt()!.id, pfad() ? `${pfad()}/${datei()!.name}` : datei()!.name, datei()!.geaendert, 640)}
           office={{ projekt: projekt()!.id, pfad: pfad() ? `${pfad()}/${datei()!.name}` : datei()!.name, nachher: () => void hole(pfad(), true) }}
           onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} /> : undefined} />
@@ -210,8 +206,6 @@ export function DateiKarte(p: { name: string; groesse: number; geaendert: string
   skizze?: { projekt: string; ziel: string };
   /** Stellschraube: Angaben aus der Datei (Fotodaten, PDF, Office) und „Pfad kopieren“ (Datei im Projektordner, wie bisher) */
   info?: { projekt: string; pfad: string; basis: string };
-  /** Stellschraube: ⧉ die Karte im eigenen Browserfenster (die rechte Seite der Ansicht) */
-  fenster?: () => void;
   /** Stellschraube: was die Ansicht unten in der Karte dazu zeigt (z. B. Plan, Stände, Versand in der Planliste) */
   zusatz?: JSX.Element }) {
   const [fehlt, setFehlt] = createSignal(false);
@@ -219,7 +213,7 @@ export function DateiKarte(p: { name: string; groesse: number; geaendert: string
   const oeffnen = () => (p.office && imOffice(p.name) ? void officeOeffnen(p.office.projekt, p.office.pfad, p.office.nachher)
     : dateiZeigen([{ name: p.name, url: p.adresse(), laden: p.adresse(true), skizze: p.skizze }], p.name));
   return (
-    <Kartenrahmen label={`Datei ${p.name}`} titel={p.name} onZu={p.onZu} heftzwecke={p.heftzwecke} knoepfe={p.fenster ? <FensterKnopf onClick={p.fenster} /> : undefined}>
+    <Kartenrahmen label={`Datei ${p.name}`} titel={p.name} onZu={p.onZu} heftzwecke={p.heftzwecke}>
         <Show when={p.vorschau && MIT_VORSCHAU.includes(endung(p.name)) && !fehlt()}><a class="vorschau-verweis" href={p.adresse()} title={p.office && imOffice(p.name) ? 'Bearbeiten' : 'Ansehen'} onClick={(e) => { e.preventDefault(); oeffnen(); }}><img class="vorschau" src={p.vorschau} alt={`Vorschau ${p.name}`} onError={() => setFehlt(true)} /></a></Show>
         <dl class="angaben">
           <dt>Art</dt><dd>{endung(p.name).toUpperCase() || 'Datei'}</dd>

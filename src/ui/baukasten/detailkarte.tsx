@@ -1,6 +1,6 @@
 // Baustein „Detailkarte“ (Platz rechts): alle Felder eines Objekts, erzeugt aus dem Datenmodell.
 // Jede Änderung eines Feldes ist ein Befehl – sofort wirksam, mit Rückgängig.
-import { FensterKnopf, Kartenrahmen, fensterNebenan } from './kartenrahmen';
+import { Kartenrahmen } from './kartenrahmen';
 import { neuAuftrag, setNeuAuftrag } from './neuimfenster';
 import { For, Show, createEffect, createMemo, createSignal, untrack, type JSX } from 'solid-js';
 import { createStore } from 'solid-js/store';
@@ -69,10 +69,11 @@ export function loesche(m: ObjektModell, z: Zeile): void {
   hinweis(`„${name}“ gelöscht.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
 }
 
-/** Den Eintrag in einem eigenen Browserfenster (?karte=objekt:kennung) – in der Nähe dessen, was angeklickt wurde (fensterNebenan).
- *  folgt: Schlüssel der Ansicht, deren Wahl das Fenster folgt (es zeigt dann immer den links gewählten Eintrag, Wunsch 07.12.2026). */
-export function inEigenemFenster(m: ObjektModell, id: string, folgt?: string): void {
-  fensterNebenan(`${location.pathname}?karte=${m.name}:${id}${folgt ? `&folgt=${encodeURIComponent(folgt)}` : ''}`, folgt ? `bp-folgt-${folgt}` : `bp-${id}`);
+/** Einen Eintrag als frei bewegliches Fenster über der Seite öffnen (Baustein Schwebefenster) – über den Rand des Browsers gezogen steht er
+ *  als eigenes Fenster auf jedem Bildschirm (Wunsch 11.12.2026; vorher ein zweites Browserfenster mit Titelleiste). */
+export function alsFensterOeffnen(m: ObjektModell, id: string): void {
+  const z = sicht[m.name]?.[id];
+  karteOeffnen({ objekt: m.name, id, titel: z ? `${m.titel} ${objektname(m, z.werte)}` : m.titel, schwebend: true });
 }
 
 export interface AngabenReiter { titel: string; felder: string[]; dazu?: (z: Zeile) => JSX.Element;
@@ -86,16 +87,13 @@ export interface AngabenReiter { titel: string; felder: string[]; dazu?: (z: Zei
 export function Detailkarte(p: {
   modell: ObjektModell; zeile: Zeile;
   onZu?: () => void;
-  heftzwecke?: JSX.Element;   // Heftzwecke der Seitenleiste (vom Rahmen) – mit ihr auch „In eigenem Fenster“
-  /** Stellschraube: Schlüssel der Ansicht – „In eigenem Fenster“ folgt dann ihrer Wahl (Wunsch 07.12.2026: abgedockter Fensterbau
-   *  zeigt immer das in der Fensterliste gewählte Fenster). Ohne: das Fenster bleibt bei diesem Eintrag. */
-  fensterFolgt?: string;
+  heftzwecke?: JSX.Element;   // Heftzwecke der Seitenleiste (vom Rahmen)
   zusatz?: (z: Zeile) => JSX.Element;
   reiter?: (z: Zeile) => { titel: string; inhalt: () => JSX.Element }[];   // weitere Reiter neben den Angaben (z. B. Projekte eines Kontakts)
-  /** Stellschraube: eigene Knöpfe im Kopf der Karte, vor „In eigenem Fenster“ (z. B. Rückgängig/Wieder im eigenen Fenster der Karte) */
+  /** Stellschraube: eigene Knöpfe im Kopf der Karte, vor der Heftzwecke */
   kopfKnoepfe?: JSX.Element;
   reiterGewaehlt?: string | null; onReiterGewaehlt?: (titel: string | null) => void;   // von außen: welcher Reiter gilt (Titel; null = die Angaben)
-  symbole?: Partial<Record<'schliessen' | 'zuklappen' | 'fenster', string>>;
+  symbole?: Partial<Record<'schliessen' | 'zuklappen', string>>;
   verborgen?: string[];                    // Felder, die der Zusammenhang schon festlegt (Projekt, Version)
   oben?: (z: Zeile) => JSX.Element;        // über den Angaben (z. B. Anrufen, E-Mail, Route beim Kontakt)
   /** Ergebnis neben den Angaben (z. B. Ansicht des Fensters): im breiten Fenster links und beim Rollen stehend, die Gruppen rechts; schmaler darüber (Entscheidung 07.12.2026) */
@@ -247,7 +245,7 @@ export function Detailkarte(p: {
   return (
     <Kartenrahmen label={`${p.modell.titel} ${titel()}`} ref={(el) => (karte = el)} titel={p.kopfTitel?.(p.zeile) || titel() || p.modell.titel} onZu={p.bestaetigen ? undefined : p.onZu} heftzwecke={p.heftzwecke}
       ohneKopf={p.ohneKopf || p.gruppenAlsKarten} ohneRahmen={p.ohneRahmen || p.gruppenAlsKarten} breit={p.breit} ohneInhaltRand={p.gruppenAlsKarten} klasse={p.gruppenAlsKarten ? 'karten-seite' : undefined} schliessenZeichen={p.symbole?.schliessen}
-      knoepfe={<>{p.kopfKnoepfe}<Show when={p.heftzwecke}><FensterKnopf zeichen={p.symbole?.fenster} onClick={() => inEigenemFenster(p.modell, p.zeile.id, p.fensterFolgt)} /></Show></>}
+      knoepfe={p.kopfKnoepfe}
       unterKopf={<Show when={p.blaettern && p.blaettern.anzahl > 1}>{(_) => { const b = () => p.blaettern!; return (
         <div class="karte-blaettern">
           <button class="knopf klein still" aria-label="Voriger Eintrag" disabled={b().nr <= 1} onClick={() => b().onSchritt(-1)}>‹</button>

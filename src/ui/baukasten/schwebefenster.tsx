@@ -2,10 +2,11 @@
 // die Größe ändern, × oder Esc schließt. Wie im bisherigen Bauportal öffnet der Doppelklick auf eine Zeile den Eintrag
 // darin; die Liste bleibt dabei bedienbar. Lage und Größe merkt sich das Fenster je Art (schluessel), Benutzer und Gerät;
 // mit „unter“ öffnet es sich stattdessen immer unter dem Element, zu dem es gehört (wie eine Auswahlliste).
-import { Show, onCleanup, onMount, type JSX } from 'solid-js';
+import { Show, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { holen, merken } from '../unterbau/speicher';
 import { Kreuz } from './kreuz';
+import { ausserhalbDerSeite, herausziehbar, herausziehen, hereinholen } from '../unterbau/ausserhalb';
 
 /** hg: Höhe, an der Ecke gezogen (05.12.2026 – vorher „h“, gemerkt auch ohne Ziehen; das alte gilt nicht mehr) */
 interface Lage { x: number; y: number; b?: number; hg?: number }
@@ -22,6 +23,16 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   blaettern?: { schritt: (s: -1 | 1) => void; vor: boolean; nach: boolean };
 }) {
   let feld!: HTMLDivElement;
+  // aus dem Browser gezogen (Wunsch 11.12.2026): das Fenster steht dann im Bild-im-Bild-Fenster (unterbau/ausserhalb)
+  const [draussen, setDraussen] = createSignal(false);
+  const hinaus = () => {
+    const alt = feld.getAttribute('style') ?? '';
+    void herausziehen(feld, { b: feld.offsetWidth, h: feld.offsetHeight }, () => { setDraussen(false); feld.setAttribute('style', alt); }).then((ok) => {
+      if (!ok) return;
+      setDraussen(true); feld.removeAttribute('style');   // draußen füllt es das eigene Fenster (CSS .schwebefenster.draussen)
+      feld.ownerDocument.addEventListener('keydown', taste, true);
+    });
+  };
   const merk = `bp.schwebefenster${p.schluessel ? '.' + p.schluessel : ''}`;
   const gemerkt = (): Lage => {
     return holen<Lage | null>(merk, null) ?? { x: Math.max(20, innerWidth - (p.breite ?? 460) - 40), y: 90 };
@@ -39,18 +50,21 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
     feld.style.maxHeight = `${Math.max(160, innerHeight - oben - 10)}px`;   // unten bleibt das Fenster im Bild (sonst sind die Knöpfe am Ende nicht erreichbar)
   };
   const ziehen = (e: PointerEvent) => {
-    if ((e.target as HTMLElement).closest('button, input')) return;
+    if (draussen() || (e.target as HTMLElement).closest('button, input')) return;   // draußen verschiebt man das Fenster selbst
     const kopf = p.kopfAusInhalt ? (e.target as HTMLElement).closest('.karte-kopf, .karte-reiter') as HTMLElement | null : e.currentTarget as HTMLElement;
     if (!kopf) return;
     e.preventDefault();
     const r = feld.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     kopf.setPointerCapture(e.pointerId);
     const bewegen = (m: PointerEvent) => setzen(m.clientX - dx, m.clientY - dy);
-    const los = (m: PointerEvent) => { kopf.removeEventListener('pointermove', bewegen); kopf.removeEventListener('pointerup', los); setzen(m.clientX - dx, m.clientY - dy); speichern(); };
+    const los = (m: PointerEvent) => { kopf.removeEventListener('pointermove', bewegen); kopf.removeEventListener('pointerup', los);
+      // über den Rand des Browsers hinaus losgelassen: als eigenes Fenster außerhalb (das Fenster bleibt dabei, wo es war, gemerkt)
+      if (!p.passend && herausziehbar() && ausserhalbDerSeite(m.clientX, m.clientY)) { hinaus(); return; }
+      setzen(m.clientX - dx, m.clientY - dy); speichern(); };
     kopf.addEventListener('pointermove', bewegen); kopf.addEventListener('pointerup', los);
   };
   const taste = (e: KeyboardEvent) => {
-    if (!feld.contains(document.activeElement) || e.defaultPrevented) return;
+    if (!feld.contains(feld.ownerDocument.activeElement) || e.defaultPrevented) return;
     if (e.key === 'Escape') { e.stopPropagation(); p.onZu(); return; }
     const b = p.blaettern; if (!b) return;
     const imFeld = !!(e.target as Element).closest?.('input, textarea, select, [contenteditable="true"], [role="listbox"]');
@@ -76,11 +90,11 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
     const ro = new ResizeObserver(() => { if (feld.isConnected && zieht) speichern(true); });
     ro.observe(feld); onCleanup(() => ro.disconnect());
   });
-  onCleanup(() => document.removeEventListener('keydown', taste, true));
+  onCleanup(() => { document.removeEventListener('keydown', taste, true); feld.ownerDocument.removeEventListener('keydown', taste, true); hereinholen(feld); });
   // Im Portal: das Fenster liegt über der Seite und erbt nichts von der Stelle, an der es geöffnet wird (z. B. aus der Kopfleiste)
   return (
-    <Portal><div class="schwebefenster" classList={{ 'kopf-aus-inhalt': !!p.kopfAusInhalt, passend: !!p.passend }} ref={feld} role="dialog" aria-label={p.titel} onPointerDown={p.kopfAusInhalt ? ziehen : undefined}>
-      <Show when={!p.kopfAusInhalt}><div class="schwebefenster-kopf" onPointerDown={ziehen} title="Am Kopf ziehen, um das Fenster zu verschieben – an der Ecke unten rechts die Größe ändern">
+    <Portal><div class="schwebefenster" classList={{ 'kopf-aus-inhalt': !!p.kopfAusInhalt, passend: !!p.passend, draussen: draussen() }} ref={feld} role="dialog" aria-label={p.titel} onPointerDown={p.kopfAusInhalt ? ziehen : undefined}>
+      <Show when={!p.kopfAusInhalt}><div class="schwebefenster-kopf" onPointerDown={ziehen} title={draussen() ? 'Eigenes Fenster außerhalb des Browsers – schließen holt es zurück ins Bauportal' : 'Am Kopf ziehen, um das Fenster zu verschieben – über den Rand des Browsers hinaus: als eigenes Fenster. An der Ecke unten rechts die Größe ändern'}>
         <strong>{p.titel}</strong>{p.kopfZusatz}
         <Show when={p.blaettern}>{(b) => <>
           <button type="button" class="knopf blaetter-pfeil" aria-label="Voriger Eintrag" title="vorheriger Eintrag (↑ oder Bild↑)" disabled={!b().vor} onClick={() => b().schritt(-1)}>↑</button>

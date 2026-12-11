@@ -76,6 +76,7 @@ export const fensterMasse = (w: { b?: unknown; h?: unknown }): { b: number; h: n
 export function typenZurArt(art: unknown): Typ[] {
   const a = String(art ?? '').toLowerCase();
   if (!a) return Object.keys(TYPEN) as Typ[];
+  if (a.includes('hebeschiebe')) return ['hst', 'schiebe', 'schwelle'];
   if (a.includes('fenstertür')) return ['fenster', 'schwelle', 'hst'];
   if (a.includes('fenster')) return ['fenster', 'schiebe'];
   return istHaustuer(art) ? ['haustuer'] : ['tuer'];

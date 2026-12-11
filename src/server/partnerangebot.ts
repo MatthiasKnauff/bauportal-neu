@@ -39,7 +39,21 @@ export interface Lage {
   lv: Werte; lvId: string; angebot: string; positionen: { id: string; w: Werte }[];
   einstellung: { aendern: string; bedarf: string; zusatz: boolean; oeffentlich: boolean };
   entwurf: Entwurf;
+  /** Nachfrage (Wunsch 10.12.2026): nach der Abgabe geänderte oder neue Positionen des LV – nur sie sind dann wieder offen (Preis und Angaben) */
+  nachfrage?: Set<string>;
 }
+/** Felder einer Position, deren Änderung eine Nachfrage auslöst (Nummerieren, Reihenfolge … nicht) */
+const NACHFRAGE_FELDER = ['kurztext', 'langtext', 'menge', 'einheit', 'art'];
+/** Nach der Abgabe geänderte oder neu angelegte Positionen (Protokoll), null ohne Abgabe. */
+async function nachfrageVon(db: Db, positionen: string[], fertig: string | null): Promise<Set<string>> {
+  if (!fertig || !positionen.length) return new Set();
+  return new Set((await db.query(`select distinct objekt_id::text as id from kern_befehl where objekt = 'lv_position' and objekt_id = any($1::uuid[]) and zeit > $2
+    and (art = 'anlegen' or werte ?| $3::text[])`, [positionen, fertig, NACHFRAGE_FELDER])).rows.map((r) => String(r.id)));
+}
+/** Ist die Position für die Bieter:in offen? Vor der Abgabe alle, danach nur die der Nachfrage. */
+export const positionOffen = (l: Lage, id: string): boolean => !l.entwurf.fertig || !!l.nachfrage?.has(id);
+/** Ist das Angebot zu (abgegeben und keine Nachfrage offen)? */
+export const angebotZu = (l: Lage): boolean => !!l.entwurf.fertig && !l.nachfrage?.size;
 
 /** Zahl aus der Eingabe (1.234,56 oder 1234.56) – leer: null. */
 export function zahlAus(s: string | null | undefined): number | null {
@@ -61,7 +75,8 @@ export async function angebotLage(db: Db, register: Modulregister, freigabe: { i
     .map((z) => ({ id: String(z.id), w: werteAus(pm, z) })).filter((p) => p.w.entfaellt !== true)
     .sort((x, y) => (Number(x.w.reihe ?? 0) - Number(y.w.reihe ?? 0)) || String(x.w.oz ?? '').localeCompare(String(y.w.oz ?? ''), 'de', { numeric: true }));
   const e = (await db.query('select daten from kern_partner_angebot where freigabe = $1', [freigabe.id])).rows[0];
-  return { lv, lvId: String(a.lv), angebot: String(a.id), positionen, einstellung: le.einstellung, entwurf: { ...LEER, ...((e?.daten ?? {}) as Partial<Entwurf>) } };
+  const entwurf = { ...LEER, ...((e?.daten ?? {}) as Partial<Entwurf>) };
+  return { lv, lvId: String(a.lv), angebot: String(a.id), positionen, einstellung: le.einstellung, entwurf, nachfrage: await nachfrageVon(db, positionen.map((p) => p.id), entwurf.fertig) };
 }
 
 /** Vorschau fürs Büro (Wunsch 09.12.2026, Knopf „Bieteransicht“ im Versand): die Seite eines LV, wie eine Bieter:in sie bekommt –
@@ -110,10 +125,11 @@ export function fehlt(l: Lage): string[] {
 export function entwurfAusFormular(l: Lage, b: URLSearchParams): Entwurf {
   const e: Entwurf = { ...l.entwurf, ep: { ...l.entwurf.ep }, angaben: { ...l.entwurf.angaben } };
   for (const p of l.positionen) {
-    if (!MIT_PREIS.has(String(p.w.art || 'normal'))) continue;
+    if (!MIT_PREIS.has(String(p.w.art || 'normal')) || !positionOffen(l, p.id)) continue;
     if (b.has(`ep_${p.id}`)) e.ep[p.id] = zahlAus(b.get(`ep_${p.id}`));
     if (b.has(`ag_${p.id}`)) e.angaben[p.id] = String(b.get(`ag_${p.id}`) ?? '').trim().slice(0, 500);
   }
+  if (l.entwurf.fertig) return e;   // Nachfrage: nur die geänderten Positionen – Zusätzliches, Nachlass und Skonto bleiben wie abgegeben
   if (l.einstellung.zusatz) {
     const z: Entwurf['zusatz'] = [];
     for (let i = 0; i < 60; i++) {
@@ -169,7 +185,7 @@ export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – 
   const weg = (oz: string) => (!offen && unterTitel(oz) ? ' hidden' : '');
   // die Ansicht der Position (Fenster, Tür) wie im gedruckten LV – vor den Fotos (Wunsch 10.12.2026)
   const bilder = (id: string, w: Werte) => `${ansichtImDruck(w, undefined) ? `<div class="pfotos">${skizzeImg(w.skizze)}</div>` : ''}${fotos[id]?.length ? `<div class="pfotos">${fotos[id]!.map((k) => `<a href="${basis}/foto/${k}" target="_blank" rel="noopener"><img loading="lazy" src="${basis}/foto/${k}" alt="Foto zur Position"></a>`).join('')}</div>` : ''}`;
-  const zu = !!l.entwurf.fertig, rot = new Set(meldung === 'fehlt' ? l.positionen.filter((p) => pflicht(p, l.einstellung.bedarf) && l.entwurf.ep[p.id] == null).map((p) => p.id) : []);
+  const zu = !!l.entwurf.fertig, nf = l.nachfrage?.size ?? 0, frei = !angebotZu(l), rot = new Set(meldung === 'fehlt' ? l.positionen.filter((p) => pflicht(p, l.einstellung.bedarf) && l.entwurf.ep[p.id] == null).map((p) => p.id) : []);
   const m = MELDUNG[meldung], sm = summe(l);
   const zeile = (p: { id: string; w: Werte }) => {
     const art = String(p.w.art || 'normal'), oz = sicher(String(p.w.oz ?? ''));
@@ -178,10 +194,12 @@ export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – 
     if (!MIT_PREIS.has(art)) return `<tr class="text" data-oz="${oz}"${weg(oz)}><td>${oz}</td><td colspan="5"><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id, p.w)}</td></tr>`;
     const ep = l.entwurf.ep[p.id], gp = ep == null ? null : (art === 'pauschal' ? 1 : Number(p.w.menge ?? 0)) * ep;
     const zusatzArt = art === 'bedarf' ? ' <small>(Bedarf)</small>' : art === 'alternativ' ? ' <small>(Alternative)</small>' : art === 'zuschlag' ? ' <small>(Zuschlag in %)</small>' : '';
-    return `<tr${rot.has(p.id) ? ' class="rot"' : ''} data-oz="${oz}"${weg(oz)}><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}${zusatzArt}${pflicht(p, l.einstellung.bedarf) ? '' : ' <small>– freiwillig</small>'}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id, p.w)}
-      ${zu ? (l.entwurf.angaben[p.id] ? `<p>Angaben: ${sicher(l.entwurf.angaben[p.id]!)}</p>` : '') : `<label>Angaben (Fabrikat, Typ …) <input type="text" name="ag_${p.id}" value="${sicher(l.entwurf.angaben[p.id] ?? '')}" maxlength="500"></label>`}</td>
+    const fest = !positionOffen(l, p.id), klasse = [rot.has(p.id) ? 'rot' : '', nf && !fest ? 'nachfrage' : ''].filter(Boolean).join(' ');
+    return `<tr${klasse ? ` class="${klasse}"` : ''} data-oz="${oz}"${weg(oz)}><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}${zusatzArt}${pflicht(p, l.einstellung.bedarf) ? '' : ' <small>– freiwillig</small>'}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id, p.w)}
+      ${fest ? (l.entwurf.angaben[p.id] ? `<p>Angaben: ${sicher(l.entwurf.angaben[p.id]!)}</p>` : '') : `<label>Angaben (Fabrikat, Typ …) <input type="text" name="ag_${p.id}" value="${sicher(l.entwurf.angaben[p.id] ?? '')}" maxlength="500"></label>`}</td>
       <td class="r">${mengeText(p.w.menge)} ${sicher(String(p.w.einheit ?? ''))}</td>
-      <td class="r">${zu ? geld(ep) : `<input class="z" type="text" inputmode="decimal" name="ep_${p.id}" value="${geld(ep)}" aria-label="Einheitspreis ${oz}">`}</td><td class="r">${geld(gp)}</td></tr>`;
+ 
+      <td class="r">${fest ? geld(ep) : `<input class="z" type="text" inputmode="decimal" name="ep_${p.id}" value="${geld(ep)}" aria-label="Einheitspreis ${oz}">`}</td><td class="r">${geld(gp)}</td></tr>`;
   };
   const zusatz = l.einstellung.zusatz ? `<h3>Zusätzliche Positionen</h3><p class="h">Was Sie zusätzlich anbieten möchten (z. B. eine nötige Leistung, die im LV fehlt).</p>
     <table class="kosten"><thead><tr><th>Kurztext</th><th class="r">Menge</th><th>Einheit</th><th class="r">EP €</th></tr></thead><tbody>${[...l.entwurf.zusatz, ...(zu ? [] : [null, null, null])].map((z, i) => zu
@@ -200,6 +218,7 @@ export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – 
     <a class="knopf" href="${basis}/quittung">PDF-Quittung (Stand jetzt)</a></p>`;
   const schritt = (n: number, titel: string) => `<h3 class="schritt"><span class="nr">${n}</span>${titel}</h3>`;
   return `<div class="angebot"><div class="titelkarte"><h2>Angebot: ${sicher(String(l.lv.nummer ?? ''))} ${sicher(String(l.lv.name ?? ''))}</h2>
+    ${nf ? `<p class="hinweis nachfrage">Nachfrage des Büros: ${nf} ${nf === 1 ? 'Position wurde' : 'Positionen wurden'} nach Ihrer Abgabe geändert oder ergänzt (gelb markiert). Nur dort tragen Sie Preis und Angaben neu ein – alles andere gilt wie abgegeben. Danach wieder „Jetzt bin ich fertig“.</p>` : ''}
     <p class="jkopf"><span>${zu ? `<b>Abgegeben am ${sicher(zeitBerlin(l.entwurf.fertig!))}</b>` : `Abgabe bis <b>${sicher(datum(String(f.gueltig_bis ?? '')))}${l.lv.abgabe_zeit ? `, ${sicher(String(l.lv.abgabe_zeit))}` : ''}</b>`}</span>
     <span>${l.einstellung.aendern === 'frist' && !zu ? 'Sie können bis zur Frist ändern – es gilt der letzte gespeicherte Stand.' : zu ? '' : 'Bis Sie „Jetzt bin ich fertig“ sagen, können Sie ändern.'}</span></p>
     ${zu ? '' : `<p class="h">So geht es: Preise hier eintragen <i>oder</i> die GAEB-Datei in Ihr Programm laden, dort das Angebot erstellen und unten wieder hochladen. Danach unterschreiben und abgeben.</p>`}
@@ -209,7 +228,7 @@ export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – 
     <section class="block">${schritt(1, 'Leistungsverzeichnis – Preise eintragen')}
     <table class="kosten lv"><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Menge</th><th class="r">EP €</th><th class="r">GP €</th></tr></thead><tbody>${l.positionen.map(zeile).join('')}</tbody></table>
     <p class="summe">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · nach Nachlass: <b>${geld(sm.nachNachlass)} €</b>` : ''}</p>
-    ${zu ? '' : '<p class="knoepfe"><button type="submit" name="aktion" value="speichern" class="zweit">Zwischendurch speichern</button></p>'}</section>
+    ${frei ? '<p class="knoepfe"><button type="submit" name="aktion" value="speichern" class="zweit">Zwischendurch speichern</button></p>' : ''}</section>
     ${zusatz ? `<section class="block">${zusatz}</section>` : ''}
     <section class="block">${schritt(2, 'Konditionen')}<div class="kond">${feld('nachlass', 'Nachlass in %', geld(l.entwurf.nachlass))}${feld('skonto', 'Skonto in %', geld(l.entwurf.skonto))}${feld('skonto_tage', 'binnen Tagen', mengeText(l.entwurf.skonto_tage))}</div>
     ${zu ? (l.entwurf.bemerkung ? `<p>Bemerkung: ${sicher(l.entwurf.bemerkung)}</p>` : '') : `<p><label for="pa-bem">Bemerkung zum Angebot</label><textarea id="pa-bem" name="bemerkung" maxlength="3000">${sicher(l.entwurf.bemerkung)}</textarea></p>`}</section>
@@ -233,7 +252,7 @@ export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – 
     <section class="block">${schritt(zu ? 4 : 5, 'Unterlagen')}<p class="h">Datenblätter, Nachweise, Zertifikate … als PDF oder Foto. Hier geht auch die unterschriebene letzte Seite des LV (Unterschriftenseite) oder das ganze unterschriebene LV – je nachdem, was wir mit Ihnen besprochen haben.
         Mit „Jetzt bin ich fertig“ kommen alle Unterlagen zusammen mit dem Angebot und der Unterschrift in ein PDF für die Ablage des Büros.</p>
         ${ablage('unterlage', 'Dateien hierher ziehen', 'oder klicken zum Auswählen – auch mehrere', true)}</section>
-    ${zu ? '' : `<section class="block abgeben">${schritt(6, 'Abgeben')}
+    ${!frei ? '' : `<section class="block abgeben">${schritt(zu ? 5 : 6, 'Abgeben')}
       <p class="knoepfe"><button type="submit" form="pa-angebot" name="aktion" value="speichern" class="zweit">Speichern</button> <button type="submit" form="pa-angebot" name="aktion" value="fertig">Jetzt bin ich fertig – Angebot abgeben</button></p>
       <p class="h">Nach „Jetzt bin ich fertig“ ist das Angebot abgegeben und lässt sich nicht mehr ändern.</p></section>`}
     ${fragen}

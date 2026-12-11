@@ -1,7 +1,7 @@
 // Grundstückskarte (Anforderung 43, vorgezogen 03.12.2026): aus den Projektdaten (Gruppe Grundstück) ein frei bewegliches Fenster mit den
 // öffentlichen Geodaten um die Baustelle – Ebenen einzeln schaltbar (zuerst Kataster, dazu Luftbild und Bodenrichtwerte) – und daneben
 // (breit) bzw. darunter (schmal) die Werte: Flurstück, Fläche, Geländehöhe, Bodenrichtwert. Klick auf einen Wert schaltet seine Ebene ein.
-// „Im eigenen Fenster“ öffnet dieselbe Karte als Browserfenster (?grundstueck=<Projekt>). Die Bilder holt der Server (kern/grundstueckskarte).
+// Über den Rand des Browsers gezogen steht sie als eigenes Fenster außerhalb (unterbau/ausserhalb). Die Bilder holt der Server (kern/grundstueckskarte).
 import { projektTitel } from '../kern/werttext';
 import { datumText } from '../kern/datum';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
@@ -18,7 +18,7 @@ import { karteDrucken } from './druck';
 import { massstabAus } from '../kern/kartendruck';
 
 interface Werte { punkt: { e: number; n: number }; flurstuecke: Flurstueck[]; werte: Record<string, string | number>; richtwerte: Richtwert[]; hinweise: string[] }
-const [offen, setOffen] = createSignal<{ projekt: string; vollbild?: boolean } | null>(null);
+const [offen, setOffen] = createSignal<{ projekt: string } | null>(null);
 /** Aus den Projektdaten: die Karte zur Baustelle des Projekts öffnen. */
 export const grundstueckOeffnen = (projekt: string) => setOffen({ projekt });
 
@@ -230,22 +230,15 @@ function Inhalt(p: { projekt: string }) {
   );
 }
 
-/** Einmal in der App eingehängt (wie die anderen Fenster); im eigenen Browserfenster füllt es das Fenster. */
+/** Einmal in der App eingehängt (wie die anderen Fenster) – über den Rand des Browsers gezogen steht es als eigenes Fenster außerhalb. */
 export function Grundstueckskarte() {
   return <Show when={offen()} keyed>{(o) => {
     const pr = () => sicht.projekt?.[o.projekt]?.werte;
     const titel = () => `Grundstückskarte – ${[pr()?.nummer, pr()?.name].filter(Boolean).join(' ')}`;
-    const eigenesFenster = () => { window.open(`${location.pathname}?grundstueck=${o.projekt}`, `bp-grundstueck-${o.projekt}`, 'popup,width=1200,height=800'); setOffen(null); };
-    if (o.vollbild) document.title = titel();
-    return <Dialog titel={titel()} gross vollbild={o.vollbild} onAbbrechen={o.vollbild ? undefined : () => setOffen(null)}
-      knoepfe={<Show when={!o.vollbild} fallback={<button type="button" class="knopf" onClick={() => window.close()}>Schließen</button>}>
-        <button type="button" class="knopf" onClick={eigenesFenster}>Im eigenen Fenster</button><button type="button" class="knopf haupt" onClick={() => setOffen(null)}>Schließen</button></Show>}>
+    return <Dialog titel={titel()} gross onAbbrechen={() => setOffen(null)}
+      knoepfe={<button type="button" class="knopf haupt" onClick={() => setOffen(null)}>Schließen</button>}>
       <div class="gk-rahmen"><Inhalt projekt={o.projekt} /></div>
     </Dialog>;
   }}</Show>;
 }
-/** Im eigenen Browserfenster (?grundstueck=<Projekt>). */
-export function GrundstueckAllein(p: { projekt: string }) {
-  setOffen({ projekt: p.projekt, vollbild: true });
-  return <></>;
-}
+

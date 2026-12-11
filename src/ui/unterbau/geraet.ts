@@ -7,9 +7,9 @@ import { holen, merken } from './speicher';
 
 export const HANDY_BREITE = 820;
 const abfrage = typeof matchMedia === 'function' ? matchMedia(`(max-width: ${HANDY_BREITE}px)`) : null;
-/** Eigene Fenster neben dem Bauportal (rechte Seite, Karte, Druckvorschau, Grundstück – vom Rechner aus geöffnet) sind schmal, aber kein
- *  Handy: dort gilt immer die Rechneransicht (sonst stünde rechts nur „Details“ ohne Reiter wie am Handy). */
-const EIGENES_FENSTER = typeof location !== 'undefined' && /[?&](details|karte|druck|grundstueck)=/.test(location.search);
+/** Eigene Fenster neben dem Bauportal (die Karte aus dem kleinen Fenster „Zu tun“) sind schmal, aber kein Handy: dort gilt immer die
+ *  Rechneransicht. Herausgezogene Fenster (unterbau/ausserhalb) setzen die Klasse selbst; das Gerät bleibt dort das der Seite. */
+const EIGENES_FENSTER = typeof location !== 'undefined' && /[?&]karte=/.test(location.search);
 if (EIGENES_FENSTER && typeof document !== 'undefined') document.documentElement.classList.add('eigenes-fenster');   // für die Stile (stil.css)
 const [handy, setHandy] = createSignal(!EIGENES_FENSTER && !!abfrage?.matches);
 abfrage?.addEventListener('change', (e) => setHandy(!EIGENES_FENSTER && e.matches));

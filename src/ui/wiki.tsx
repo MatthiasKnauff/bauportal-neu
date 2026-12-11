@@ -6,7 +6,7 @@ import { KAPITEL } from '../module/wiki/beipackzettel';
 import { fassung, titelAus, wikiStand } from '../module/wiki/wiki';
 import { fruehereMaengel, wikiHinweise, type MangelTreffer, type WikiTreffer } from '../module/wiki/hinweise';
 import { holen, merken } from './unterbau/speicher';
-import { inEigenemFenster } from './baukasten/detailkarte';
+import { alsFensterOeffnen } from './baukasten/detailkarte';
 import { ausfuehren, lebende, nachEigenemSchritt, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -96,7 +96,7 @@ export function ErkenntnisFenster(): JSX.Element {
 const WEG = 'wiki.nichtMehr';   // Einträge, die ich nicht mehr gezeigt bekommen will (je Gerät, wie bisher)
 const [weg, setWeg] = createSignal<string[]>(holen<string[]>(WEG, []));
 const ausblenden = (ids: string[]) => { const n = [...new Set([...weg(), ...ids])]; setWeg(n); merken(WEG, n); };
-const zeigeEintrag = (id: string) => inEigenemFenster(modell('wiki_eintrag'), id);
+const zeigeEintrag = (id: string) => alsFensterOeffnen(modell('wiki_eintrag'), id);
 
 /** Streifen „Aus dem Wiki“: geprüfte Erkenntnisse, die zu den Worten passen (Gewerk, Leistungen, Gliederung) – Klick zeigt den Eintrag. */
 export function WikiHinweis(p: { worte: () => unknown[] }): JSX.Element {

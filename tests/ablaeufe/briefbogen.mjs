@@ -3,6 +3,13 @@
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const lvDrucken = async (s, prName, lvName) => {   // LV-Druckvorschau wie im Bauportal: Projekt, App, LV wählen, Drucken → LV drucken
+  await s.goto(B); await s.locator('.projektwahl-knopf').waitFor();
+  await s.locator('.projektwahl-knopf').click(); await s.getByRole('option', { name: prName }).first().click();
+  await s.goto(B + '/?app=ava'); await s.locator('.ansicht-kopf .kopf-lv .auswahlliste-knopf').waitFor();
+  await s.locator('.ansicht-kopf .kopf-lv .auswahlliste-knopf').click(); await s.getByRole('listbox', { name: 'Leistungsverzeichnis' }).getByRole('option', { name: lvName }).click(); await s.waitForTimeout(400);
+  await s.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken' }).click(); await s.locator('.kontextmenue button', { hasText: 'LV drucken' }).click();
+};
 const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 // ein kleiner Briefbogen: Kopf oben rechts, Fuß unten
 const pdf = (() => {
@@ -45,8 +52,7 @@ ok(await feld.locator('img').count() === 1, 'kein PDF: Hinweis, der Briefbogen b
   const seiten = execFileSync('pdftotext', ['/tmp/pruef/lv-briefbogen.pdf', '-']).toString().split('\f');
   ok(r.ok() && /GK3 Pruefbuero/.test(seiten[0]) && /Leistungsverzeichnis/.test(seiten[0]) && !/GK3 Pruefbuero/.test(seiten.slice(1).join('')), 'LV-Ausdruck: Deckblatt auf dem Briefbogen, Folgeseiten ohne');
   // die Druckvorschau zeigt ihn wie das PDF: Bild unter der ersten Seite, Ränder aus dem Briefbogen, kein eigener Briefkopf; „ohne“ nimmt ihn weg
-  await a.evaluate((lv) => localStorage.setItem('druckfenster:bogen', JSON.stringify({ ausdruck: 'ava.lv', objekt: lv })), lv);
-  const v = await a.context().newPage(); await v.goto(B + '/?druck=bogen');
+  const v = await a.context().newPage(); await lvDrucken(v, S.projekt.find((x) => x.id === pr).werte.name, /Briefbogen-Probe/);
   const d = v.getByRole('dialog', { name: /Druckvorschau/ }); await d.waitFor({ timeout: 15000 }); await v.waitForTimeout(1500);
   const blatt = () => d.locator('.bogen').evaluate((b) => ({ bild: getComputedStyle(b).backgroundImage, oben: parseFloat(getComputedStyle(b).paddingTop) / 96 * 25.4, kopf: b.querySelector('.briefkopf') ? getComputedStyle(b.querySelector('.briefkopf')).display : 'keiner' }));
   let x = await blatt();

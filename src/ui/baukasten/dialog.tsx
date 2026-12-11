@@ -1,10 +1,12 @@
 // Baustein „Fenster“: eigenes Fenster statt Browser-Rückfrage. Schließt nur über seine Knöpfe.
 // Abbrechen verwirft mit Rückfrage: Hat das Fenster ungespeicherte Änderungen (geaendert), fragt es vor dem Schließen –
 // beim Knopf mit data-abbrechen und bei Esc. OK speichert und schließt.
-// Verschiebbar am Titel; das große Fenster (z. B. Druckvorschau) zusätzlich an der Ecke unten rechts in der Größe veränderbar.
+// Verschiebbar am Titel; das große Fenster (z. B. Druckvorschau) zusätzlich an der Ecke unten rechts in der Größe veränderbar. Über den Rand
+// des Browsers hinaus gezogen steht es als eigenes Fenster außerhalb (Wunsch 11.12.2026, unterbau/ausserhalb) – z. B. auf dem zweiten Bildschirm.
 import type { JSX } from 'solid-js';
 import { Show, createSignal, onCleanup, onMount } from 'solid-js';
 import { Portal } from 'solid-js/web';
+import { ausserhalbDerSeite, herausziehbar, herausziehen, hereinholen, portalZiel } from '../unterbau/ausserhalb';
 import { handy } from '../unterbau/geraet';
 import { ziehenAmFenster } from '../unterbau/ziehen';
 
@@ -22,24 +24,34 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
   const ueberAnsehen = !!document.querySelector('.ansehen');
   const [frage, setFrage] = createSignal<(() => void) | null>(null);
   const [versatz, setVersatz] = createSignal({ x: 0, y: 0 });
+  const [draussen, setDraussen] = createSignal(false);
+  const hinaus = () => {
+    const hinter = kasten.parentElement!, alt = versatz();
+    void herausziehen(hinter, { b: kasten.offsetWidth, h: kasten.offsetHeight }, () => { setDraussen(false); setVersatz(alt); }).then((ok) => {
+      if (!ok) return;
+      setDraussen(true); setVersatz({ x: 0, y: 0 });
+      hinter.ownerDocument.addEventListener('keydown', taste, true);
+    });
+  };
   // Am Titel ziehen: das Fenster folgt der Maus, bleibt aber mit dem Titel im Bild
   const ziehen = (e: PointerEvent) => {
-    if (e.button !== 0 || handy()) return;
+    if (e.button !== 0 || handy() || draussen() || p.vollbild) return;
     e.preventDefault();
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);   // auch über den Rand des Browsers hinaus
     const start = { x: e.clientX, y: e.clientY }, v0 = versatz(), r0 = kasten.getBoundingClientRect();
     const bewegt = (x: PointerEvent) => {
       const dx = Math.min(innerWidth - 80 - r0.left, Math.max(80 - r0.right, x.clientX - start.x));
       const dy = Math.min(innerHeight - 40 - r0.top, Math.max(-r0.top, x.clientY - start.y));
       setVersatz({ x: v0.x + dx, y: v0.y + dy });
     };
-    ziehenAmFenster(bewegt);
+    ziehenAmFenster(bewegt, (x) => { if (x.type === 'pointerup' && herausziehbar() && ausserhalbDerSeite(x.clientX, x.clientY)) hinaus(); });
   };
   /** Schließen über Abbrechen: bei Änderungen erst fragen. */
   const abbrechen = (tun: () => void) => { if (p.geaendert?.()) setFrage(() => tun); else tun(); };
   const taste = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !p.onAbbrechen) return;
     // Esc gilt dem obersten Fenster (z. B. die Karte, die aus der Druckvorschau geöffnet wurde) – nicht allen offenen
-    const alle = document.querySelectorAll('.fenster-hinter, .schwebefenster');
+    const alle = kasten.ownerDocument.querySelectorAll('.fenster-hinter, .schwebefenster');
     if (alle[alle.length - 1] !== kasten.parentElement) return;
     // Wird gerade direkt im Inhalt geschrieben (z. B. ein Wert im Ausdruck), verwirft Esc dort – nicht das ganze Fenster
     if ((e.composedPath()[0] as HTMLElement | undefined)?.isContentEditable) return;
@@ -55,19 +67,20 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
     e.stopPropagation(); e.preventDefault();
     setFrage(() => () => { k.removeAttribute('data-abbrechen'); k.click(); });
   };
+  const ziel = portalZiel();   // aus einem herausgezogenen Fenster geöffnet: dort (unterbau/ausserhalb)
   onMount(() => {
-    document.addEventListener('keydown', taste, true);
+    ziel.ownerDocument.addEventListener('keydown', taste, true);
     kasten.addEventListener('click', klick, true);
     // Im großen Fenster (z. B. Druckvorschau) steht oben etwas zum Ansehen – dort bleibt der Blick, kein Sprung ins erste Feld
     if (p.gross) kasten.focus(); else (kasten.querySelector('input, textarea, button') as HTMLElement | null)?.focus();
   });
-  onCleanup(() => document.removeEventListener('keydown', taste, true));
+  onCleanup(() => { ziel.ownerDocument.removeEventListener('keydown', taste, true); kasten.ownerDocument.removeEventListener('keydown', taste, true); hereinholen(kasten.parentElement!); });
   return (
-    <Portal>
-      <div class="fenster-hinter" classList={{ 'ueber-ansehen': ueberAnsehen, vollbild: p.vollbild, unten: p.vonUnten }}>
+    <Portal mount={ziel}>
+      <div class="fenster-hinter" classList={{ 'ueber-ansehen': ueberAnsehen, vollbild: p.vollbild, unten: p.vonUnten, draussen: draussen() }}>
         <div class="fenster" classList={{ breit: p.breit, gross: p.gross, vollbild: p.vollbild, unten: p.vonUnten }} role="dialog" aria-modal="true" aria-label={p.titel} tabindex="-1" ref={kasten}
-          style={{ ...(p.vollbild || p.vonUnten ? {} : { translate: `${versatz().x}px ${versatz().y}px` }), ...(p.breite ? { 'max-width': `min(calc(${p.breite} * var(--px)), 100%)` } : {}) }}>
-          <h2 class="fenster-titel" onPointerDown={ziehen} title="Zum Verschieben ziehen">{p.titel}<Show when={p.unter}><span class="fenster-unter">{p.unter}</span></Show>
+          style={{ ...(p.vollbild || p.vonUnten || draussen() ? {} : { translate: `${versatz().x}px ${versatz().y}px` }), ...(p.breite ? { 'max-width': `min(calc(${p.breite} * var(--px)), 100%)` } : {}) }}>
+          <h2 class="fenster-titel" onPointerDown={ziehen} title={draussen() ? 'Eigenes Fenster außerhalb des Browsers – Schließen holt es zurück' : 'Zum Verschieben ziehen – über den Rand des Browsers hinaus: als eigenes Fenster'}>{p.titel}<Show when={p.unter}><span class="fenster-unter">{p.unter}</span></Show>
             <Show when={p.vonUnten && p.onAbbrechen}><button type="button" class="fenster-zu" aria-label="Schließen" onClick={() => abbrechen(p.onAbbrechen!)}>✕</button></Show></h2>
           <div class="fenster-inhalt">{p.children}</div>
           {/* Die Knöpfe bleiben im Fenster (nur verdeckt), damit „Verwerfen“ den gedrückten Knopf danach wirklich auslöst */}

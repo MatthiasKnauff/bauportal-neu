@@ -56,6 +56,8 @@ export const VORINSTALLIERT: { schluessel: string; name: string; gruppe: string;
 });
 
 /** Akzentfarben zur Wahl (wie im bisherigen Bauportal) – dazu eine eigene. */
+/** Farben der Kopfleiste zur Wahl (je Person, Darstellung) */
+export const KOPFFARBEN: [string, string][] = [['#111827', 'Anthrazit'], ['#1f3a5f', 'Nachtblau'], ['#14532d', 'Tannengrün'], ['#7f1d1d', 'Weinrot'], ['#374151', 'Schiefer'], ['#f3f4f6', 'Hellgrau'], ['#ffffff', 'Weiß']];
 export const AKZENTE: [string, string][] = [['#ff5fb3', 'Pink'], ['#ffd200', 'Gelb'], ['#ff9a2e', 'Orange'], ['#ff6b5e', 'Rot'], ['#3ddc84', 'Grün'], ['#2fd6c9', 'Türkis'], ['#4da3ff', 'Blau'], ['#b18cff', 'Violett']];
 
 // shadcn-Name → unsere Variable
@@ -99,7 +101,7 @@ export function schriften(d: Design): string[] {
 /** Die Variablen, die für Benutzer und Modus gelten: Standard, darüber das gewählte Design, darüber eigene Rundung und Akzentfarbe.
  *  Ein dunkles Design (hell und dunkel gleich) bleibt auch im hellen Modus dunkel. Eine helle Akzentfarbe wird auf hellem Grund
  *  so weit abgedunkelt, dass sie lesbar bleibt (wie im bisherigen Bauportal). */
-export function satzFuer(design: Design | null, dunkel: boolean, rund?: number | null, akzent?: string | null): Satz {
+export function satzFuer(design: Design | null, dunkel: boolean, rund?: number | null, akzent?: string | null, kopf?: string | null): Satz {
   const s: Satz = { ...(dunkel ? STANDARD.dunkel : STANDARD.hell), ...(design ? (dunkel ? (Object.keys(design.dunkel).length ? design.dunkel : design.hell) : design.hell) : {}) };
   if (rund !== null && rund !== undefined && Number.isFinite(rund)) s.rund = String(rund);
   if (akzent && /^#[0-9a-f]{6}$/i.test(akzent)) {
@@ -107,6 +109,8 @@ export function satzFuer(design: Design | null, dunkel: boolean, rund?: number |
     let c = akzent; while (grundHell && helligkeit(c) > 0.62) c = mische(c, '#000000', 0.15);
     s.akzent = c; s['auf-akzent'] = aufFarbe(c);
   }
+  // eigene Farbe der Kopfleiste (je Person): Schrift darauf hell oder dunkel, die stille Schrift dazwischen
+  if (kopf && /^#[0-9a-f]{6}$/i.test(kopf)) { const auf = aufFarbe(kopf); s.kopf = kopf; s['auf-kopf'] = auf; s['auf-kopf-still'] = mische(auf, kopf, 0.4); }
   return s;
 }
 

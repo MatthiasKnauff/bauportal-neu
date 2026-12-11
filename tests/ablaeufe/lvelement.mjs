@@ -65,6 +65,18 @@ await eig.getByLabel('Ansicht im LV zeigen').uncheck(); await a.waitForTimeout(5
   await e2.getByRole('switch', { name: 'Fenster' }).check(); await a.waitForTimeout(900);
   { const Sf = await snap(), pf = Sf.lv_position.find((x) => x.id === frei); ok(/#fenster\|element$/.test(pf.werte.quelle ?? '') && /Einbauposition/.test(pf.werte.langtext ?? ''), 'Schalter „Fenster“ an: Element angelegt, Text steht');
     const elF = pf.werte.quelle.split('#')[0];
+    // Zubehör am Element (Fehler 11.12.2026): Fensterbank & Co. stehen als eigene Positionen hinter der Position
+    await e2.getByRole('button', { name: /bearbeiten …/ }).first().click(); await a.waitForTimeout(800);
+    const zub = a.locator('.schwebefenster .fb-zubehoer .fb-zub-zeile').first(), zubTitel = (await zub.locator('span').first().innerText()).trim();
+    await zub.getByRole('radio').nth(1).click(); await a.waitForTimeout(1200);
+    const Sz = await snap(), zp = Sz.lv_position.filter((x) => !x.geloescht && String(x.werte.quelle ?? '').startsWith(`${elF}#fenster|`) && !String(x.werte.quelle).endsWith('|element'));
+    ok(zp.length === 1 && zp[0].werte.lv === pf.werte.lv && Number(zp[0].werte.menge) > 0, `Zubehör „${zubTitel}“ eingeschaltet: eigene Position im LV (${zp.map((x) => x.werte.kurztext).join()})`);
+    await zub.getByRole('radio').first().click(); await a.waitForTimeout(1200);
+    const Sy = await snap(), zy = Sy.lv_position.find((x) => x.id === zp[0]?.id);
+    ok(zy && Number(zy.werte.menge) === 0, 'Zubehör wieder „nein“: die Position steht auf Menge 0 (wie beim Abgleich aus der Liste)');
+    await a.locator('.schwebefenster').getByRole('button', { name: 'Schließen', exact: true }).click(); await a.waitForTimeout(400);
+    await z.locator('.lvt-text').first().dblclick(); await a.waitForTimeout(700);
+    await a.locator('.schwebefenster').getByRole('tab', { name: 'Fenster & Türen' }).click(); await a.waitForTimeout(300);
     await e2.getByRole('switch', { name: 'Fenster' }).uncheck(); await a.waitForTimeout(900);
     const Sg = await snap(), pg = Sg.lv_position.find((x) => x.id === frei);
     ok(!pg.werte.quelle && !pg.werte.skizze && /Einbauposition/.test(pg.werte.langtext ?? '') && Sg.tuer.find((x) => x.id === elF).geloescht, 'Schalter aus: wieder eine normale Position – Text bleibt, Element im Papierkorb'); }
@@ -94,7 +106,8 @@ await eig.getByLabel('Ansicht im LV zeigen').uncheck(); await a.waitForTimeout(5
   const ab = menue.getByRole('button', { name: /abgleichen/ }); if (await ab.count()) { await ab.click(); await a.waitForTimeout(700); }
   const S3 = await snap(), el = p2.werte.quelle.split('#')[0];
   const elNr = S3.tuer.find((x) => x.id === el).werte.nr, nennt = (x) => new RegExp(`Einbauposition: [^\\n]*\\b${elNr}\\b`).test(x.werte.langtext ?? '');
-  ok(S3.lv_position.filter((x) => !x.geloescht && x.werte.art === 'normal' && Number(x.werte.menge) > 0 && nennt(x)).map((x) => x.id).join() === frei, 'Abgleichen aus der Liste legt für das Element keine zweite Position an'); }
+  const zweite = S3.lv_position.filter((x) => !x.geloescht && x.werte.art === 'normal' && Number(x.werte.menge) > 0 && nennt(x) && !/\|zub\|/.test(x.werte.quelle ?? ''));
+  ok(zweite.map((x) => x.id).join() === frei, 'Abgleichen aus der Liste legt für das Element keine zweite Position an (Zubehör der Tür steht als eigene Position dahinter)'); }
 // Gleiche Türen einer Position (Wunsch 09.12.2026): eine Zeile „2 gleiche Türen“, „alle bearbeiten …“ ändert beide; ausschalten löst aus dem LV
 { const S = await snap(), vor = S.tuer.find((t) => !t.geloescht && /^T0[1-3]$/.test(t.werte.nr) && /Innen/i.test(t.werte.art ?? ''));
   const neu = ['T08', 'T09'].map((nr) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'tuer', art: 'anlegen', objektId: crypto.randomUUID(), werte: { ...vor.werte, nr, bem: null, nicht_ins_lv: null, raum: null, raumname: null, farbe: 'Gleichgrau' } }));

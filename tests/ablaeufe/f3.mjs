@@ -96,7 +96,10 @@ await a.locator('.platz-rechts').getByRole('button', { name: 'Lösen – blendet
 ok(await a.locator('.schiene.rechts').isVisible() && !(await a.locator('.karte').count()), 'Karte zugeklappt: schmale Leiste mit „Details“');
 await a.screenshot({ path: '/tmp/pruef/f3-2-reiter.png' });
 { const r = await a.locator('.schiene.rechts .schiene-senk').boundingBox(); await a.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 3 }); await a.locator('.platz-rechts.schwebend').waitFor(); }
-const [fenster] = await Promise.all([c.waitForEvent('page'), a.getByRole('button', { name: 'In eigenem Fenster öffnen' }).click()]);
+// die Karte allein im eigenen Browserfenster (?karte=…, so öffnet sie das kleine Fenster „Zu tun“) – aus dem Bauportal zieht man Fenster seit 11.12.2026 hinaus
+const kId = await a.evaluate(async () => { const k = document.querySelector('.platz-rechts .karte-kopf, .platz-rechts .karte')?.textContent ?? ''; const S = (await (await fetch('/api/schnappschuss')).json()).objekte;
+  return (S.kontakt.find((x) => !x.geloescht && x.werte.name && k.includes(x.werte.name)) ?? S.kontakt.find((x) => !x.geloescht)).id; });
+const fenster = await c.newPage(); await fenster.goto(B + `/?karte=kontakt:${kId}`);
 fenster.on('pageerror', (e) => fehler.push('JS(Fenster): ' + e.message));
 await fenster.locator('.kartenfenster .karte').waitFor();
 await fenster.getByLabel('Mobil').fill('0171 777'); await fenster.getByLabel('Mobil').press('Enter');

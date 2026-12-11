@@ -4,6 +4,7 @@
 import { Show, createSignal } from 'solid-js';
 import { aufgeklappt } from './aufgeklappt';
 import { Portal } from 'solid-js/web';
+import { portalZiel } from '../unterbau/ausserhalb';
 
 const hexAus = (h: number, s: number, v: number): string => {
   const f = (n: number) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
@@ -27,8 +28,8 @@ export function Farbwahl(p: { wert: string; onWert: (hex: string) => void; titel
   // Das Feld hängt am Seitenende (wie die Auswahlliste): es wird von keinem Fenster und keiner Karte abgeschnitten und bleibt im Bild
   const [lage, setLage] = createSignal({ links: 0, oben: 0 });
   const messen = () => {
-    const r = wurzel.getBoundingClientRect(), b = feld?.offsetWidth ?? 240, h = feld?.offsetHeight ?? 260;
-    setLage({ links: Math.max(8, Math.min(r.left, innerWidth - b - 8)), oben: innerHeight - r.bottom - 8 >= h || r.top - 8 < h ? r.bottom + 6 : r.top - h - 6 });
+    const r = wurzel.getBoundingClientRect(), b = feld?.offsetWidth ?? 240, h = feld?.offsetHeight ?? 260, w = wurzel.ownerDocument.defaultView ?? window;
+    setLage({ links: Math.max(8, Math.min(r.left, w.innerWidth - b - 8)), oben: w.innerHeight - r.bottom - 8 >= h || r.top - 8 < h ? r.bottom + 6 : r.top - h - 6 });
   };
   const zu = () => { setOffen(false); ak.weg(); };
   const ak = aufgeklappt({ knopf: () => wurzel, feld: () => feld, messen, zu });
@@ -48,7 +49,7 @@ export function Farbwahl(p: { wert: string; onWert: (hex: string) => void; titel
       <button type="button" class="farbwahl-knopf" classList={{ aktiv: !!p.aktiv }} aria-haspopup="dialog" aria-expanded={offen()} aria-label={p.titel} title={p.titel}
         onClick={() => (offen() ? zu() : auf())}><i style={{ background: p.aktiv ? p.wert : 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }} />{p.knapp ? '' : 'eigene …'}</button>
       <Show when={offen()}>
-        <Portal>
+        <Portal mount={portalZiel(wurzel)}>
         <div class="farbwahl-feld" role="dialog" aria-label={p.titel} ref={feld} onKeyDown={esc} style={{ left: `${lage().links}px`, top: `${lage().oben}px` }}>
           <div class="farbwahl-sv" style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, ${hexAus(hsv()[0], 1, 1)})` }}
             onPointerDown={(e) => ziehen(e, (x, y) => setHsv([hsv()[0], x, 1 - y]))} aria-label="Sättigung und Helligkeit">

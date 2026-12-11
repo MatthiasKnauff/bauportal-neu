@@ -146,9 +146,5 @@ function KartenApp(p: Mitte) {
 
 export const KARTE_MITTE: Record<string, Anpassung> = {
   'karte.baustellen': { mitte: (p) => <KartenApp {...p} />, links: (p) => <Baustellen {...p} />, linksTitel: 'Baustellen', ohneNeu: true, menueMitte: () => <></>,
-    detailsOhneWahl: (heftzwecke) => handy() ? undefined : <Kartenrahmen klasse="gk-rechts" label="Werte und Ebenen" titel={wahl()?.titel ?? 'Werte'} heftzwecke={heftzwecke()}><WerteUndEbenen /></Kartenrahmen>,
-    // im eigenen Fenster: Ort, Punkt und Ausschnitt kommen von der Karte
-    fensterStand: { lesen: () => ({ wahl: wahl(), ziel: ziel(), ansicht: ansicht(), fehler: fehler() }),
-      setzen: (v) => { const x = (v ?? {}) as { wahl?: Wahl | null; ziel?: Punkt | null; ansicht?: Ansicht | null; fehler?: string };
-        setWahl(x.wahl ?? null); setZiel(x.ziel ?? null); setAnsicht(x.ansicht ?? null); setFehler(x.fehler ?? ''); } } },
+    detailsOhneWahl: (heftzwecke) => handy() ? undefined : <Kartenrahmen klasse="gk-rechts" label="Werte und Ebenen" titel={wahl()?.titel ?? 'Werte'} heftzwecke={heftzwecke()}><WerteUndEbenen /></Kartenrahmen> },
 };

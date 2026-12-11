@@ -16,7 +16,7 @@ import { Zeichen } from './baukasten/zeichen';
 import { name, lvName } from './avadaten';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung } from './unterbau/api';
-import { inEigenemFenster } from './baukasten/detailkarte';
+import { alsFensterOeffnen } from './baukasten/detailkarte';
 import { hinweis } from './unterbau/meldungen';
 import { datumKurz as kurz, heuteIso } from '../kern/datum';
 import { nummerUndName, projektNummer, projektTitel } from '../kern/werttext';
@@ -104,7 +104,7 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; /** Spalte 
       const offen = f.filter((x) => !String(x.werte.antwort ?? '').trim()).length;
       return <Show when={f.length} fallback={<span class="still-text">–</span>}>
         <button type="button" class="link-knopf" classList={{ 'gefahr-text': offen > 0 }} title={f.map((x) => `${String(x.werte.frage ?? '')}${x.werte.antwort ? `\n→ ${String(x.werte.antwort)}` : '\n→ noch nicht beantwortet'}`).join('\n\n')}
-          onClick={() => inEigenemFenster(modell('bieterfrage'), (offen ? f.find((x) => !String(x.werte.antwort ?? '').trim()) : f[0])!.id)}>{f.length} {f.length === 1 ? 'Frage' : 'Fragen'}{offen ? ` · ${offen} offen` : ''}</button></Show>; } },
+          onClick={() => alsFensterOeffnen(modell('bieterfrage'), (offen ? f.find((x) => !String(x.werte.antwort ?? '').trim()) : f[0])!.id)}>{f.length} {f.length === 1 ? 'Frage' : 'Fragen'}{offen ? ` · ${offen} offen` : ''}</button></Show>; } },
     { name: 'zuletzt', titel: 'zuletzt', zelle: (a) => { const z = zuletztVon(a); return <>{z ? `${z.weg} ${kurz(z.zeit)}` : '–'}</>; } },
     { name: 'nachfassen', titel: 'nächster Anruf', zelle: (a) => { const st = ruecklaufVon(a); return <Show when={schreiben() && st !== 'abgegeben' && st !== 'gibt_nicht_ab'} fallback={<>{a.werte.nachfassen ? datum(a.werte.nachfassen) : ''}</>}>
       <FeldEingabe feld={{ name: 'nachfassen', titel: '', art: 'datum' }} wert={a.werte.nachfassen ?? null} onWert={(w) => aendern(a, { nachfassen: w || null }, 'Nächster Anruf')} />

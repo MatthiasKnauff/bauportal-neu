@@ -39,7 +39,7 @@ export function designBeobachten() {
     const w = meineWahl(), modus = String(w?.werte.modus ?? 'hell');
     const dunkel = modus === 'dunkel' || (modus === 'system' && dunkelGeraet());
     const d = w?.werte.design ? designAus(sicht.design?.[String(w.werte.design)]) : null;
-    anwenden(satzFuer(d, dunkel, w?.werte.rund === null || w?.werte.rund === undefined ? null : Number(w.werte.rund), w?.werte.akzent ? String(w.werte.akzent) : null), dunkel);
+    anwenden(satzFuer(d, dunkel, w?.werte.rund === null || w?.werte.rund === undefined ? null : Number(w.werte.rund), w?.werte.akzent ? String(w.werte.akzent) : null, w?.werte.kopf ? String(w.werte.kopf) : null), dunkel);
     schriftUndStil(w?.werte ?? {});
   });
   createEffect(() => {

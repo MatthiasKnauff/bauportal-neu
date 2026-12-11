@@ -3,6 +3,13 @@
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const lvDrucken = async (s, prName, lvName) => {   // LV-Druckvorschau wie im Bauportal: Projekt, App, LV wählen, Drucken → LV drucken
+  await s.goto(B); await s.locator('.projektwahl-knopf').waitFor();
+  await s.locator('.projektwahl-knopf').click(); await s.getByRole('option', { name: prName }).first().click();
+  await s.goto(B + '/?app=ava'); await s.locator('.ansicht-kopf .kopf-lv .auswahlliste-knopf').waitFor();
+  await s.locator('.ansicht-kopf .kopf-lv .auswahlliste-knopf').click(); await s.getByRole('listbox', { name: 'Leistungsverzeichnis' }).getByRole('option', { name: lvName }).click(); await s.waitForTimeout(400);
+  await s.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken' }).click(); await s.locator('.kontextmenue button', { hasText: 'LV drucken' }).click();
+};
 const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
@@ -10,8 +17,7 @@ const S = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte
 const pr = S.projekt.find((x) => !x.geloescht), lv = crypto.randomUUID(), pos = crypto.randomUUID();
 await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'anlegen', objektId: lv, werte: { projekt: pr.id, nummer: '08', name: 'Druckprobe' } },
   { id: crypto.randomUUID(), gesehen: 0, objekt: 'lv_position', art: 'anlegen', objektId: pos, werte: { projekt: pr.id, lv, oz: '01.0010', art: 'normal', kurztext: 'Probeposition', menge: 2, einheit: 'Stk' } }] } });
-await a.evaluate((lv) => localStorage.setItem('druckfenster:probe', JSON.stringify({ ausdruck: 'ava.lv', objekt: lv })), lv);
-await a.goto(B + '/?druck=probe');
+await lvDrucken(a, pr.werte.name, /Druckprobe/);
 const d = a.getByRole('dialog', { name: /Druckvorschau/ }); await d.waitFor({ timeout: 15000 }); await a.waitForTimeout(800);
 ok(await d.getByRole('radio', { name: 'Ansehen' }).count() === 1 && await d.getByRole('radio', { name: 'Skizzieren' }).count() === 0, 'LV: kein Skizzieren in der Druckvorschau (entsteht aus den Daten, 09.12.2026)');
 const wert = (k) => d.locator(`[data-wert="${k}"]`).first();

@@ -22,7 +22,7 @@ import { projektId, setProjektId, waehleVersion } from './projekt';
 import { planDerVersion, planVersionen } from './plandaten';
 import { appOeffnen, springeZu } from './sprung';
 import { nachzureichen } from './bauantrag';
-import { inEigenemFenster, Detailkarte } from './baukasten/detailkarte';
+import { alsFensterOeffnen, Detailkarte } from './baukasten/detailkarte';
 import { karteOeffnen } from './unterbau/kartendialog';
 import { neueTodoOeffnen } from './neuetodo';
 import { Griff } from './baukasten/rahmen';
@@ -181,10 +181,10 @@ export function punktOeffnen(x: OffenPunkt): void {
   else if (x.ziel.objekt === 'kostenermittlung') { if (projekt) setProjektId(projekt); appOeffnen('ava', 'kostenkontrolle'); }
   else if (x.ziel.objekt === 'rechnung' || x.ziel.objekt === 'nachtrag') {
     const lv = String(sicht[x.ziel.objekt]?.[x.ziel.id]?.werte.lv ?? '');
-    if (lv) springeZu('lv', lv, { projekt, modul: 'ava', ansicht: x.ziel.objekt === 'rechnung' ? 'rechnungen' : 'auftraege' }); else inEigenemFenster(modell(x.ziel.objekt), x.ziel.id);
+    if (lv) springeZu('lv', lv, { projekt, modul: 'ava', ansicht: x.ziel.objekt === 'rechnung' ? 'rechnungen' : 'auftraege' }); else alsFensterOeffnen(modell(x.ziel.objekt), x.ziel.id);
   } else if (x.ziel.objekt === 'eingang') {
     const l = String(sicht.eingang?.[x.ziel.id]?.werte.link ?? '');
-    if (/^https:\/\//.test(l)) window.open(l, '_blank', 'noopener'); else inEigenemFenster(modell('eingang'), x.ziel.id);
+    if (/^https:\/\//.test(l)) window.open(l, '_blank', 'noopener'); else alsFensterOeffnen(modell('eingang'), x.ziel.id);
   } else if (x.ziel.objekt === 'bauvorlage') {
     const v = String(sicht.bauvorlage?.[x.ziel.id]?.werte.version ?? '');
     if (projekt && v) waehleVersion(projekt, 'bauantrag', v);
@@ -192,7 +192,7 @@ export function punktOeffnen(x: OffenPunkt): void {
     appOeffnen('bauantrag', 'bauvorlagen');
   } else if (x.ziel.objekt === 'vordruck') springeZu('vordruck', x.ziel.id, { modul: 'bauantrag', ansicht: 'alle_vordrucke' });
   else if (x.ziel.objekt === 'wiki_eintrag') springeZu('wiki_eintrag', x.ziel.id, { modul: 'wiki', ansicht: 'eintraege' });
-  else if (x.ziel.objekt === 'nachricht') inEigenemFenster(modell('nachricht'), x.ziel.id);
+  else if (x.ziel.objekt === 'nachricht') alsFensterOeffnen(modell('nachricht'), x.ziel.id);
   else if (x.ziel.objekt === 'lv') springeZu('lv', x.ziel.id, { projekt, modul: 'ava' });
   else if (x.ziel.objekt === 'zeit_antrag') appOeffnen('zeiten', x.art === 'urlaub' && x.key.startsWith('ua:') ? 'antraege' : 'monat');
   else if (x.ziel.objekt === 'personal_person') springeZu('personal_person', x.ziel.id, { modul: 'personal', ansicht: 'personen' });
@@ -286,7 +286,19 @@ export function AllesOffen(p: Mitte): JSX.Element {
   const passtSuche = (x: OffenPunkt) => { const q = suche().trim().toLowerCase(); return !q || `${x.titel} ${x.text} ${OFFEN_WORT[x.art]} ${x.projekt ? verweisname('projekt', x.projekt) : ''}`.toLowerCase().includes(q); };
   // zwei Spalten (05.12.2026): links Vorschläge, rechts die eigenen To-dos – beide gefiltert wie bisher
   const geteilt = createMemo(() => teilen(alle().filter((x) => passtFilter(x, aktiv()) && passtSuche(x)), lebende('aufgabe')));
-  const gruppen = createMemo(() => nachZeit(geteilt().vorschlaege, heute()));
+  // Reihenfolge der Projekte (Wunsch 05.12.2026): nach Projektnummer, dann nach Name; ohne Nummer danach, ohne Projekt zuletzt
+  const projektFolge = (a: string, b: string) => { const nr = (k: string) => String(sicht.projekt?.[k]?.werte.nummer ?? ''), name = (k: string) => String(sicht.projekt?.[k]?.werte.name ?? '');
+    return Number(!a) - Number(!b) || Number(!nr(a)) - Number(!nr(b)) || nr(a).localeCompare(nr(b), 'de', { numeric: true }) || name(a).localeCompare(name(b), 'de'); };
+  // Vorschläge: nach Zeit – „Nach Projekten“ auch sie je Projekt (Wunsch 10.12.2026, gleiche Reihenfolge wie die Kästen der To-dos),
+  // innerhalb eines Projekts nach Zeit
+  const gruppen = createMemo(() => {
+    const zeit = nachZeit(geteilt().vorschlaege, heute());
+    if (!jeProjekt()) return zeit;
+    const m = new Map<string, OffenPunkt[]>();
+    for (const x of zeit.flatMap((g) => g.punkte)) m.set(x.projekt, [...(m.get(x.projekt) ?? []), x]);
+    return [...m.entries()].map(([k, L]) => ({ titel: k ? verweisname('projekt', k) : 'ohne Projekt', punkte: L, rot: L.some((x) => !!x.faellig && x.faellig < heute()), k }))
+      .sort((a, b) => projektFolge(a.k, b.k));
+  });
   const todoGruppen = createMemo(() => nachZeit(geteilt().todos, heute()));
   const erledigt = createMemo(() => { if (!mitErledigt()) return { todos: [], vorschlaege: [] };
     const e = erledigte({ aufgaben: lebende('aufgabe'), eintraege: lebende('bericht_eintrag'), ich: ich().id, ab: datumPlus(heute(), { tage: -erledigtTage() }), projekt: projekt() ?? null, team: (id) => sicht.projektteam?.[id]?.werte });
@@ -305,9 +317,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
     for (const x of erledigt().todos) if (!m.has(x.projekt)) m.set(x.projekt, []);
     const name = (k: string) => (k ? verweisname('projekt', k) : 'ohne Projekt');
     return [...m.entries()].map(([k, L]) => ({ k, titel: name(k), punkte: L, erledigt: erledigt().todos.filter((x) => x.projekt === k), rot: L.some((x) => !!x.faellig && x.faellig < heute()) }))
-      // Reihenfolge (Wunsch 05.12.2026): nach Projektnummer, dann nach Name; ohne Nummer danach, ohne Projekt zuletzt
-      .sort((a, b) => { const nr = (k: string) => String(sicht.projekt?.[k]?.werte.nummer ?? ''), name = (k: string) => String(sicht.projekt?.[k]?.werte.name ?? '');
-        return Number(!a.k) - Number(!b.k) || Number(!nr(a.k)) - Number(!nr(b.k)) || nr(a.k).localeCompare(nr(b.k), 'de', { numeric: true }) || name(a.k).localeCompare(name(b.k), 'de'); });
+      .sort((a, b) => projektFolge(a.k, b.k));
   });
   const rueber = (x: OffenPunkt) => { const id = inMeineTodos(x); if (id && offenWahl()?.key === x.key) { setOffenWahl(null); p.onWahl(id); } };
   const [ziel, setZiel] = createSignal(false);
@@ -361,7 +371,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
           <div class="ao-liste" role="list">
             <For each={gruppen()} fallback={<p class="still-text">Keine Vorschläge.</p>}>{(g) => <>
               <h3 class="ao-gruppe" classList={{ rot: g.rot }}>{g.titel} · {g.punkte.length}</h3>
-              <For each={g.punkte}>{(x) => <OffenZeile x={x} mitProjekt kompakt={jeProjekt()} gewaehlt={offenWahl()?.key === x.key} onKlick={() => waehle(x)}
+              <For each={g.punkte}>{(x) => <OffenZeile x={x} mitProjekt={!jeProjekt()} kompakt={jeProjekt()} gewaehlt={offenWahl()?.key === x.key} onKlick={() => waehle(x)}
                 onUebernehmen={darf('aufgabe', 'schreiben') ? () => rueber(x) : undefined} />}</For>
             </>}</For>
             <Erledigt punkte={erledigt().vorschlaege} mitProjekt kompakt={jeProjekt()} onKlick={waehle} />

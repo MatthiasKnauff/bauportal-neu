@@ -5,8 +5,6 @@
 import { alleDateienLaden } from './alledateien';
 import { ordnernamenKnopf, projektordnerKnopf } from './projektordner';
 import { projektPlaene } from './planliste';
-import { DETAILS_ALLEIN } from './baukasten/kartenrahmen';
-import { detailsEmpfangen, detailsSenden } from './unterbau/fensterabgleich';
 import { ProjektFehlt } from './projektwahl';
 import { anzahlMelden } from './ansichtanzahl';
 import { For, Show, createEffect, createMemo, createSignal, on, untrack, type JSX } from 'solid-js';
@@ -95,9 +93,6 @@ export function PlaeneAnsicht(): JSX.Element {
   const [mitCad, setMitCad] = createSignal(false);
   const auswahl = auswahlAnlegen();
   let rahmen!: RahmenSteuer;
-  // rechte Seite im eigenen Browserfenster: es zeigt den gewählten Plan (unterbau/fensterabgleich)
-  if (DETAILS_ALLEIN) detailsEmpfangen('dateien.plaene', (x) => setGewaehlt(x.gewaehlt));
-  else detailsSenden('dateien.plaene', () => ({ gewaehlt: gewaehlt(), reiter: null }), (offen) => rahmen?.detailsAbgedockt(offen));
   createEffect(on(() => [projekt()?.id, projekt()?.werte.ordner], () => { setGewaehlt(null); setBed(LEER); auswahl.leeren(); void laden(); }));
   const { E, zuordnung, pp, ausEigen, aus, plaene } = projektPlaene(() => projekt()?.id, () => daten()?.dateien ?? []);
   createEffect(() => { if (daten()) anzahlMelden('dateien.plaene', plaene().length); });   // „Pläne 42“ links wie bisher
@@ -314,7 +309,7 @@ export function PlaeneAnsicht(): JSX.Element {
         details={z() ? <div class="pl-details">
           <DateiKarte name={name(z()!.s.pdf!.pfad)} groesse={z()!.s.pdf!.groesse} geaendert={z()!.s.pdf!.geaendert} ordner={z()!.s.pdf!.pfad.split('/').slice(0, -1).join('/')}
             adresse={(l) => adresse(z()!.s.pdf!.pfad, l)} vorschau={vorschauAdresse(projekt()!.id, z()!.s.pdf!.pfad, z()!.s.pdf!.geaendert, 640)}
-            onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} fenster={rahmen.detailsFenster ? () => rahmen.detailsFenster!(null) : undefined} skizze={{ projekt: projekt()!.id, ziel: dateiZiel(z()!.s.pdf!.pfad) }}
+            onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} skizze={{ projekt: projekt()!.id, ziel: dateiZiel(z()!.s.pdf!.pfad) }}
             info={{ projekt: projekt()!.id, pfad: z()!.s.pdf!.pfad, basis: String(projekt()!.werte.ordner ?? '') }} zusatz={<>
             <h4>Plan</h4>
             <dl class="angaben">

@@ -25,7 +25,7 @@ import { ERSATZ, desktopGewaehlt, desktopWaehlen, handy, handyPlus, handyleisteP
 import { Projektwahl } from './projektwahl';
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js';
 import { createStore } from 'solid-js/store';
-import { MERKER, Netzfehler, Serverfehler, appErlaubt, darf, darfBereich, ich, istAdmin, merkeZustand, modell, ruf, setZustand, wartetLange, zustand, type Zustand } from './unterbau/api';
+import { MERKER, Netzfehler, Serverfehler, appErlaubt, darf, darfBereich, ich, merkeZustand, modell, ruf, setZustand, wartetLange, zustand, type Zustand } from './unterbau/api';
 import { abgelaufen, geraetLeeren, lage, letzteSchritte, rueckgaengig, rueckgaengigBis, sicht, starte, verlauf, wartendAnzahl, wiederholen } from './unterbau/abgleich';
 import { MeldenFenster, meineFragen } from './melden';
 import { LiveHelfen, LiveTeilen, liveOffen, teiltGerade } from './live';
@@ -37,15 +37,13 @@ import { NEUIGKEITEN } from '../kern/neuigkeiten';
 import { Scheinwerfer, type Schritt } from './baukasten/scheinwerfer';
 import { Verlauf } from './baukasten/verlauf';
 import { WerDarfHier } from './rechte';
-import { DETAILS_ALLEIN } from './baukasten/kartenrahmen';
 import { NeuImFensterZeigen } from './baukasten/detailkarte';
 import { adresseLesen, offenerEintrag, ortMelden, setKarteSchliessen, verlaufBeobachten, type Ort } from './adresse';
-import { detailsEmpfangen } from './unterbau/fensterabgleich';
 import { AnsichtZeigen, FENSTER, KarteImFensterZeigen, handyAppVon, karteVon, kartenZusatz, sichtbar } from './ansichten';
 import { Kontextmenue, type Menuepunkt } from './baukasten/kontextmenue';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
-import { Menueleiste, type Rueckgaengig } from './baukasten/menueleiste';
+import { type Rueckgaengig } from './baukasten/menueleiste';
 import { Kopfleiste } from './baukasten/kopfleiste';
 import { Suche, type Seite, type Treffer } from './suche';
 import { Hilfe } from './hilfe';
@@ -69,10 +67,10 @@ import { FeldSetzen } from './baukasten/feldsetzen';
 import { ProjektLoeschen } from './projektloeschen';
 import { LvLoeschen } from './lvloeschen';
 import { KorbNachUebernehmen } from './kopierquelle';
-import { Druck, druckAusFenster } from './druck';
+import { Druck } from './druck';
 import { KiFenster } from './baukasten/ki';
 import { ExcelVorschau } from './kostenexcel';
-import { GrundstueckAllein, Grundstueckskarte } from './grundstueckskarte';
+import { Grundstueckskarte } from './grundstueckskarte';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Formular } from './baukasten/formular';
 import { Hinweise } from './baukasten/hinweise';
@@ -107,7 +105,7 @@ export function App() {
     if (z.benutzer && !z.benutzer.vorlaeufig) { await starte(z); setBereit(true); }
   };
   onMount(laden);
-  // Design der Person in jedem Fenster des Bauportals (wie bisher): Portal und die eigenen Browserfenster (Karte, Druckvorschau, Details …)
+  // Design der Person in jedem Fenster des Bauportals (wie bisher): Portal und die kleinen Fenster („Zu tun“ und die Karten daraus)
   designBeobachten();
 
   return (
@@ -124,9 +122,6 @@ export function App() {
         <Match when={bereit() && handyLink.pdfeditor}><PdfEditorVerbinden code={handyLink.pdfeditor!} /></Match>
         <Match when={bereit() && miniLink}><MiniListe art={miniLink!} /></Match>
         <Match when={bereit() && einzelkarte}><Kartenfenster objekt={einzelkarte![0]!} id={einzelkarte![1]!} /></Match>
-        <Match when={bereit() && druckLink}><DruckAllein schluessel={druckLink!} /></Match>
-        <Match when={bereit() && grundstueckLink}><GrundstueckAllein projekt={grundstueckLink!} /></Match>
-        <Match when={bereit() && DETAILS_ALLEIN}><DetailsFenster schluessel={DETAILS_ALLEIN!} /></Match>
         <Match when={bereit()}><Portal /></Match>
       </Switch>
       <Hinweise />
@@ -149,8 +144,8 @@ export function App() {
       <MailAnAlleFenster />
       <DateiAktionenFenster />
       <SkizzeEinladenFenster />
-      <Show when={bereit() && !einzelkarte && !miniLink && !druckLink && !grundstueckLink && !DETAILS_ALLEIN}><SkizzeEinladungen /></Show>
-      <Show when={bereit() && !einzelkarte && !miniLink && !druckLink && !grundstueckLink && !DETAILS_ALLEIN && darf('aufgabe', 'lesen')}><Benachrichtigungen /></Show>
+      <Show when={bereit() && !einzelkarte && !miniLink}><SkizzeEinladungen /></Show>
+      <Show when={bereit() && !einzelkarte && !miniLink && darf('aufgabe', 'lesen')}><Benachrichtigungen /></Show>
       <KarteImFensterZeigen />
       <NeuImFensterZeigen />
       <Druck />
@@ -310,21 +305,12 @@ function rueckgaengigTasten(suche?: () => void): void {
   onCleanup(() => document.removeEventListener('keydown', taste));
 }
 
-// Eine Karte im eigenen Browserfenster (?karte=objekt:kennung) – z. B. für den zweiten Bildschirm.
-const einzelkarte = new URLSearchParams(location.search).get('karte')?.split(':') ?? null, FOLGT = new URLSearchParams(location.search).get('folgt');
+// Eine Karte im eigenen Browserfenster (?karte=objekt:kennung) – nur aus dem kleinen Fenster „Zu tun“ (aus dem Bauportal zieht man Fenster hinaus).
+const einzelkarte = new URLSearchParams(location.search).get('karte')?.split(':') ?? null;
 /** kleines Fenster „Zu tun“ / „Meine To-dos“ (Widget, 05.12.2026) */
 const miniLink = ((m) => (m === 'zutun' || m === 'todos' ? m : null))(new URLSearchParams(location.search).get('mini'));
-const druckLink = new URLSearchParams(location.search).get('druck');   // Druckvorschau im eigenen Browserfenster (druck.tsx)
-const grundstueckLink = new URLSearchParams(location.search).get('grundstueck');   // Grundstückskarte im eigenen Browserfenster
 
-/** Druckvorschau im eigenen Browserfenster: übernimmt den Auftrag aus dem Speicher (einmal); die Vorschau selbst zeigt <Druck />. */
-function DruckAllein(p: { schluessel: string }) {
-  const da = druckAusFenster(p.schluessel);
-  return <Show when={!da}><Mittetext text="Diese Druckvorschau ist nicht mehr da – bitte im Bauportal erneut öffnen." /></Show>;
-}
 
-/** Die rechte Seite einer Ansicht im eigenen Browserfenster (?details=modul.ansicht&reiter=…): dieselbe Ansicht, ihr Rahmen zeigt nur die Details
- *  (Stellschraube DETAILS_ALLEIN); das Projekt ist das gewählte (gemerkt im Gerät). */
 
 /** Der Speicherstand unten bzw. in der Kopfleiste – derselbe Text im Hauptfenster und in den eigenen Fenstern. */
 const speicherStand = () => lage() === 'verbunden'
@@ -332,28 +318,9 @@ const speicherStand = () => lage() === 'verbunden'
   : lage() === 'laden' ? 'Verbinde …'
   : (wartendAnzahl() ? `Ohne Verbindung – ${wartendAnzahl()} ${wartendAnzahl() === 1 ? 'Änderung wartet' : 'Änderungen warten'}` : 'Ohne Verbindung');
 
-function DetailsFenster(p: { schluessel: string }) {
-  const [mid, aid] = p.schluessel.split('.');
-  const modul = () => zustand()?.module.find((m) => m.id === mid && (m.id === 'verwaltung' || istAdmin() || darf(`app:${m.id}`, 'lesen')));
-  const ansicht = () => modul()?.ansichten.find((a) => a.id === aid && sichtbar(a));
-  rueckgaengigTasten();
-  createEffect(() => { document.title = `${ansicht()?.titel ?? 'Bauportal'} – Details`; const f = modul()?.farbe; if (f) document.documentElement.style.setProperty('--app', f); });
-  return (
-    <div class="kartenfenster">
-      <Menueleiste rueckgaengig={RUECKGAENGIG} knoepfe={[]} />
-      <Show when={ansicht()} fallback={<Mittetext text="Diese Ansicht gibt es nicht (mehr) oder du darfst sie nicht sehen." />}>
-        <AnsichtZeigen modul={modul()!} ansicht={ansicht()!} />
-      </Show>
-      <div class="status" classList={{ getrennt: lage() === 'getrennt', wartet: wartendAnzahl() > 0 }}><i />{speicherStand()}</div>
-    </div>
-  );
-}
-
 function Kartenfenster(p: { objekt: string; id: string }) {
-  const m = modell(p.objekt), [id, setId] = createSignal(p.id);
+  const m = modell(p.objekt), id = () => p.id;
   const z = () => { const x = m && sicht[p.objekt]?.[id()]; return x && !x.geloescht ? x : undefined; };
-  // aus einer Ansicht geöffnet (?folgt=<Ansicht>): wie die rechte Seite im eigenen Fenster – immer der dort gewählte Eintrag (Wunsch 07.12.2026)
-  if (FOLGT) detailsEmpfangen(FOLGT, (s) => { if (s.gewaehlt && sicht[p.objekt]?.[s.gewaehlt]) setId(s.gewaehlt); });
   createEffect(() => { document.title = `${z()?.werte[m?.anzeigeFeld ?? ''] ?? 'Bauportal'}`; });
   // Farbe wie die Karte in ihrer App (und wie im beweglichen Fenster): die App-Farbe des Moduls, zu dem der Eintrag gehört
   createEffect(() => { const f = zustand()?.module.find((mo) => mo.objekte.some((o) => o.name === p.objekt))?.farbe; if (f) document.documentElement.style.setProperty('--app', f); });

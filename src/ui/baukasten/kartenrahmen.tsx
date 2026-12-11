@@ -6,28 +6,19 @@ import { For, Show, type JSX } from 'solid-js';
 
 export interface KartenReiter { titel: string; inhalt: () => JSX.Element ; /** Stellschraube: dieser Reiter steht für sich (z. B. „Kataloge“ im LV) – solange er gewählt ist, entfallen Titel und Blätterzeile der Karte */ ohneTitel?: boolean }
 
-/** Die rechte Seite allein im eigenen Browserfenster (?details=<Ansicht>&reiter=<Reiter>): der Rahmen zeigt dort nur seine Details. */
-const ADRESSE = new URLSearchParams(location.search);
-export const DETAILS_ALLEIN = ADRESSE.get('details');
-export const REITER_ALLEIN = ADRESSE.get('reiter');
-
-/** Ein freies Browserfenster (Entscheidung 09.12.2026, im ganzen Programm): rechts neben dem Browserfenster, oben bündig – nicht mehr
- *  darüber. Breite ab Werk wie die angeklickte Karte (mindestens 480), Höhe wie das Browserfenster. Steht rechts kein Bildschirm mehr,
- *  legt der Browser es selbst an den Rand. groesse: feste Größe (z. B. die Druckvorschau). */
+/** Ein freies Browserfenster rechts neben dem Browserfenster, oben bündig – nur noch für das kleine Fenster „Zu tun“ und die Einträge, die
+ *  man daraus öffnet (aus dem Bauportal selbst zieht man Fenster seit 11.12.2026 über den Rand hinaus, unterbau/ausserhalb). */
 export function fensterNebenan(adresse: string, name: string, groesse?: { b: number; h: number }): void {
   const knopf = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
   const karte = knopf?.closest<HTMLElement>('.karte, .schwebefenster') ?? null;
   const b = groesse?.b ?? Math.max(480, Math.round(karte ? karte.getBoundingClientRect().width : 480)), h = groesse?.h ?? Math.max(600, outerHeight);
   window.open(adresse, name, `popup,width=${b},height=${h},left=${Math.round(screenX + outerWidth + 8)},top=${Math.round(screenY)}`);
 }
-/** Der Knopf ⧉ „In eigenem Fenster öffnen“ – an Karten und an den Reitern rechts gleich. */
-export const FensterKnopf = (p: { onClick: () => void; zeichen?: string }) => (
-  <button type="button" class="knopf still nur-breit" aria-label="In eigenem Fenster öffnen" title="In eigenem Fenster öffnen – z. B. auf dem zweiten Bildschirm" onClick={() => p.onClick()}>{p.zeichen ?? '⧉'}</button>);
 
 export function Kartenrahmen(p: {
   label: string;                      // Name für Vorlesen
   titel?: JSX.Element;                // Überschrift im Kopf (ohne: kein Kopf – die Heftzwecke steht dann in der Reiterzeile)
-  knoepfe?: JSX.Element;              // eigene Knöpfe im Kopf, vor der Heftzwecke (z. B. ‹ › beim Blättern, „In eigenem Fenster“)
+  knoepfe?: JSX.Element;              // eigene Knöpfe im Kopf, vor der Heftzwecke (z. B. ‹ › beim Blättern)
   heftzwecke?: JSX.Element;           // die Heftzwecke der rechten Seite (vom Rahmen)
   onZu?: () => void;                  // „‹ Liste“ am Handy; ohne Heftzwecke auch ein Kreuz
   unterKopf?: JSX.Element;            // Zeile unter dem Kopf (z. B. „3 von 42“ beim Blättern)
@@ -78,10 +69,8 @@ export function Kartenrahmen(p: {
 /** Reiter rechts, solange nichts gewählt ist (Stellschraube detailsReiter von Ansicht und Nachschlagen): „Details“ mit dem Hinweis, daneben die
  *  weiteren Reiter; ist ein Eintrag gewählt, stehen dieselben Reiter an seiner Karte. Am Handy sind Details ein eigener Schritt (titel, onZu). */
 export function ReiterOhneWahl(p: { hinweis: string; r: { reiter: KartenReiter[]; wahl: () => string | null; onWahl: (titel: string | null) => void; ohneHinweis?: boolean };
-  heftzwecke?: JSX.Element; schmal?: boolean; fenster?: (reiter: string | null) => void }): JSX.Element {
-  if (DETAILS_ALLEIN && REITER_ALLEIN) p.r.onWahl(REITER_ALLEIN);   // im eigenen Fenster: der Reiter, aus dem es geöffnet wurde
+  heftzwecke?: JSX.Element; schmal?: boolean }): JSX.Element {
   const l = () => [...(p.r.ohneHinweis ? [] : [{ titel: 'Details', inhalt: () => <p class="still-text">{p.hinweis}</p> }]), ...p.r.reiter];
   return <Kartenrahmen label="Details" klasse="karte-hinweis" reiter={l()} reiterWahl={Math.max(0, l().findIndex((x) => x.titel === p.r.wahl()))}
-    onReiterWahl={(i) => p.r.onWahl(i || p.r.ohneHinweis ? l()[i]!.titel : null)} heftzwecke={p.heftzwecke} titel={p.schmal ? 'Details' : undefined} onZu={p.schmal ? () => p.r.onWahl(null) : undefined}
-    knoepfe={p.fenster && !p.schmal ? <FensterKnopf onClick={() => p.fenster!(p.r.wahl())} /> : undefined} />;
+    onReiterWahl={(i) => p.r.onWahl(i || p.r.ohneHinweis ? l()[i]!.titel : null)} heftzwecke={p.heftzwecke} titel={p.schmal ? 'Details' : undefined} onZu={p.schmal ? () => p.r.onWahl(null) : undefined} />;
 }

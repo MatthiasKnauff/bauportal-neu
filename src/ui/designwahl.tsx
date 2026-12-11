@@ -5,7 +5,7 @@
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Farbwahl } from './baukasten/farbwahl';
 import { For, Show, createSignal } from 'solid-js';
-import { AKZENTE, SCHRIFTMASS, SCHRIFTWAHL, schriftmass, STANDARD, STIL, STIL_PAKETE, satzFuer, schriften, themeLesen } from '../kern/design';
+import { AKZENTE, KOPFFARBEN, SCHRIFTMASS, SCHRIFTWAHL, schriftmass, STANDARD, STIL, STIL_PAKETE, satzFuer, schriften, themeLesen } from '../kern/design';
 import { ausfuehren, rueckgaengig, sicht } from './unterbau/abgleich';
 import { Dialog } from './baukasten/dialog';
 import { zeigeMenue } from './baukasten/kontextmenue';
@@ -124,6 +124,15 @@ export function Darstellungsseite() {
           <button type="button" role="radio" class="design-akzent ohne" aria-checked={!wert('akzent')} classList={{ aktiv: !wert('akzent') }} title="wie das Design" onClick={() => setzen({ akzent: '' }, 'Akzentfarbe wie das Design')}>∅</button>
           <For each={AKZENTE}>{([c, n]) => <button type="button" role="radio" class="design-akzent" aria-checked={wert('akzent') === c} classList={{ aktiv: wert('akzent') === c }} style={{ background: c }} title={n} aria-label={n} onClick={() => setzen({ akzent: c }, `Akzentfarbe ${n}`)} />}</For>
           <Farbwahl titel="Eigene Akzentfarbe" wert={wert('akzent') || '#1d4ed8'} aktiv={!!wert('akzent') && !AKZENTE.some(([c]) => c === wert('akzent'))} onWert={(c) => setzen({ akzent: c }, 'Eigene Akzentfarbe')} />
+        </div>
+      </div>
+      {/* Kopfleiste (Wunsch 11.12.2026): die Leiste oben im Bauportal – die Titelleiste eines herausgezogenen Fensters zeichnet der Browser selbst */}
+      <div class="darstellung-reihe">
+        <span class="design-etikett">Kopfleiste</span>
+        <div class="design-akzente" role="radiogroup" aria-label="Farbe der Kopfleiste">
+          <button type="button" role="radio" class="design-akzent ohne" aria-checked={!wert('kopf')} classList={{ aktiv: !wert('kopf') }} title="wie das Design" onClick={() => setzen({ kopf: '' }, 'Kopfleiste wie das Design')}>∅</button>
+          <For each={KOPFFARBEN}>{([c, n]) => <button type="button" role="radio" class="design-akzent" aria-checked={wert('kopf') === c} classList={{ aktiv: wert('kopf') === c }} style={{ background: c }} title={n} aria-label={n} onClick={() => setzen({ kopf: c }, `Kopfleiste ${n}`)} />}</For>
+          <Farbwahl titel="Eigene Farbe der Kopfleiste" wert={wert('kopf') || '#1f2937'} aktiv={!!wert('kopf') && !KOPFFARBEN.some(([c]) => c === wert('kopf'))} onWert={(c) => setzen({ kopf: c }, 'Eigene Farbe der Kopfleiste')} />
         </div>
       </div>
       <div class="design-raster offen" role="radiogroup" aria-label="Designs">

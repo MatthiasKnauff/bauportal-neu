@@ -424,7 +424,7 @@ export function Tabelle(p: {
           <Show when={p.onFilter}>
             <tr class="filterzeile">
               <For each={gezeigt()}>{(f) => istStreifen(f) ? <th class="streifen" /> : (
-                <th style={fest(f)} classList={{ 'feste-spalte': links()[f.name] !== undefined }}><FilterFeld f={f} text={p.filter?.[f.name] ?? ''} werte={() => p.filterWerte?.(f) ?? []} onText={(t) => p.onFilter!(f.name, t)} onFest={p.onFilterFest ? (t) => p.onFilterFest!(f.name, t) : undefined}
+                <th style={fest(f)} classList={{ 'feste-spalte': links()[f.name] !== undefined, 'feste-letzte': f.name === letzteFeste() }}><FilterFeld f={f} text={p.filter?.[f.name] ?? ''} werte={() => p.filterWerte?.(f) ?? []} onText={(t) => p.onFilter!(f.name, t)} onFest={p.onFilterFest ? (t) => p.onFilterFest!(f.name, t) : undefined}
                   onWeiter={() => { kasten.focus(); if (!sortiert().some((z) => z.id === p.gewaehlt)) waehle(sortiert()[0]); }} /></th>
               )}</For>
             </tr>

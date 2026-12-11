@@ -1188,6 +1188,8 @@ test('Design: Theme im shadcn-Format wird übersetzt, Gefährliches bleibt drau�
   assert.equal(d.dunkel.akzent, '#fb7185');
   assert.deepEqual(schriften(d), ['Space Grotesk']);
   assert.equal(satzFuer(d, true, 0).rund, '0', 'eigene Rundung gewinnt');
+  { const k = satzFuer(d, false, null, null, '#14532d'); assert.deepEqual([k.kopf, k['auf-kopf']], ['#14532d', '#ffffff'], 'eigene Farbe der Kopfleiste, helle Schrift darauf');
+    assert.equal(satzFuer(d, false, null, null, '#ffffff')['auf-kopf'], '#111111', 'auf heller Kopfleiste dunkle Schrift'); }
   assert.throws(() => themeLesen('nur Text'));
 });
 

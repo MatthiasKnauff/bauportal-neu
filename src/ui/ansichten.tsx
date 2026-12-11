@@ -52,7 +52,7 @@ import { KatasterHolen } from './kataster';
 import { ElementBau, ElementErgebnis } from './tuerbau';
 import { FENSTER_SAETZE, TUER_SAETZE, TuerlisteOben, ersteListe, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
 import { AUSSTATTUNG, gattungVon, type Gattung } from '../module/ava/tueren';
-import { Detailkarte, inEigenemFenster } from './baukasten/detailkarte';
+import { Detailkarte, alsFensterOeffnen } from './baukasten/detailkarte';
 import { Rahmen } from './baukasten/rahmen';
 import { ObjektAnsicht } from './objektansicht';
 import { AlleDateien, DateienAnsicht } from './dateien';
@@ -143,7 +143,6 @@ import { AblageVerbindung, Angemeldet, AppBautagebuch, AppBauzeitenplan, Darstel
 import { LeereSeite } from './baukasten/leereseite';
 import { projektNummer, projektTitel } from '../kern/werttext';
 import { PartnerportalStand } from './freigaben';
-import { FensterKnopf } from './baukasten/kartenrahmen';
 
 const rolle = (id: unknown) => sicht.rolle?.[String(id ?? '')]?.werte;
 
@@ -411,7 +410,7 @@ function KontaktSchriftverkehr(p: { kontakt: Zeile }) {
       <legend>Schriftverkehr<span class="anzahl">{liste().length}</span></legend>
       <Show when={liste().length} fallback={<p class="still-text klein-text">Noch keine Mails an diesen Kontakt (Bieteranfragen, Erinnerungen, Mail an alle …).</p>}>
         <ul class="kontakt-projekte"><For each={liste()}>{(n) => (
-          <li><button class="verweis" onClick={() => inEigenemFenster(modell('nachricht'), n.id)}>{String(n.werte.betreff ?? '')}</button>
+          <li><button class="verweis" onClick={() => alsFensterOeffnen(modell('nachricht'), n.id)}>{String(n.werte.betreff ?? '')}</button>
             <span class="still-text klein-text">{[datumText(zeit(n)), stand(n.werte.stand), n.werte.projekt ? verweisname('projekt', String(n.werte.projekt)) : ''].filter(Boolean).join(' · ')}</span></li>
         )}</For></ul>
       </Show>
@@ -629,8 +628,8 @@ export function KarteImFensterZeigen() {
       // die Knöpfe unten (Bedienregel: kein ×), Abbrechen links vom Hauptknopf
       const [frage, setFrage] = createSignal(false);
       const abbrechen = () => (schritte() > 0 ? setFrage(true) : zu());
-      // ⧉ ins freie Fenster (Wunsch 09.12.2026, z. B. Fenster- und Türbauer): dieselbe Karte im eigenen Browserfenster rechts daneben, das Pop-up geht zu
-      return <Schwebefenster titel={titel()} ohneKreuz schluessel={`karte.${k.objekt}`} kopfZusatz={<FensterKnopf onClick={() => { inEigenemFenster(m, id()); zu(); }} />} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={k.okAbbrechen ? abbrechen : zu}
+      // über den Rand des Browsers gezogen steht das Fenster auf jedem Bildschirm (Wunsch 11.12.2026, z. B. Fenster- und Türbauer – Baustein Schwebefenster)
+      return <Schwebefenster titel={titel()} ohneKreuz schluessel={`karte.${k.objekt}`} breite={a.fensterGroesse?.breite} hoehe={a.fensterGroesse?.hoehe} onZu={k.okAbbrechen ? abbrechen : zu}
         blaettern={blaettern() ? { schritt: (s) => blaettern()!.onSchritt(s), vor: stelle().i > 0, nach: stelle().i < stelle().ids.length - 1 } : undefined}
         fuss={<Show when={!frage()} fallback={<VerwerfenFrage onWeiter={() => setFrage(false)} onVerwerfen={verwerfen} />}><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
           <button type="button" class="knopf" title="Änderungen an diesem Eintrag zurücknehmen" disabled={verlauf().zurueck <= seit()} onClick={zurueck}>Rückgängig</button>

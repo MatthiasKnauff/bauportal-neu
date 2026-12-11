@@ -3,15 +3,15 @@
 // mehrere Elemente in der Position (gleiche Ausführung), gibt es je Element einen Knopf. Die Ansicht lässt sich aus dem LV nehmen
 // (sie kommt dann auch beim Abgleichen nicht wieder) und wieder zeigen.
 import { For, Show, createMemo, type JSX } from 'solid-js';
-import type { Zeile } from '../kern/befehl';
+import type { Vorlage, Zeile } from '../kern/befehl';
 import { abgleichen, quelleVon, skizzeFuer, standVon, type LvZeilePlan } from '../module/ava/lvplan';
 import { PLATZ_FELDER, bemNach, freitextRueckfluss, gattungVon, quelleLesen, textRueckfluss, type Gattung } from '../module/ava/tueren';
 import { istText } from '../kern/lvarten';
 import { skizzeImg } from '../kern/druck';
-import { ausfuehren, ausfuehrenMehrere, nachEigenemSchritt, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, nachEigenemSchritt, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { karteImFenster, karteOeffnen } from './unterbau/kartendialog';
-import { direktPlan, direktSchluessel, tuerPlan, tuerQuelle } from './lvquelle';
+import { direktPlan, direktSchluessel, direktZeilen, kgWerte, lvAbgleichBefehle, lvOffen, tuerPlan, tuerQuelle } from './lvquelle';
 import { ersteListe, gewaehlteListe, neueZeileVorgabe, tuerenVon } from './tuerliste';
 
 /** Woher die Position kommt: Fenster oder Tür – oder nichts davon. Billig (nur der Schlüssel), für das Kennzeichen in jeder Zeile des LV. */
@@ -51,9 +51,11 @@ export function elementAnlegen(pos: Zeile, g: Gattung, oeffnen = true): void {
   ersteListe(projekt);
   const liste = gewaehlteListe(projekt); if (!liste) return;
   const id = neueKennung(), werte = { ...neueZeileVorgabe(tuerenVon(liste), g), projekt, liste, anzahl: 1 };
-  const z = direktPlan({ id, werte }, g);
+  const z = direktPlan({ id, werte }, g), lv = sicht.lv?.[String(pos.werte.lv ?? '')];
   ausfuehrenMehrere([{ objekt: 'tuer', art: 'anlegen', objektId: id, werte },
-    { objekt: 'lv_position', art: 'aendern', objektId: pos.id, werte: { quelle: direktSchluessel(id, g), ...(z ? { quelle_stand: standVon(z), kurztext: pos.werte.kurztext || z.kurztext, langtext: z.langtext, skizze: skizzeFuer(z, pos.werte) || null } : {}), einheit: pos.werte.einheit || 'St' } }],
+    { objekt: 'lv_position', art: 'aendern', objektId: pos.id, werte: { quelle: direktSchluessel(id, g), ...(z ? { quelle_stand: standVon(z), kurztext: pos.werte.kurztext || z.kurztext, langtext: z.langtext, skizze: skizzeFuer(z, pos.werte) || null } : {}), einheit: pos.werte.einheit || 'St',
+      // Kostengruppe, wenn die Position noch keine hat (eine eigene Wahl bleibt)
+      ...(z && !pos.werte.kostengruppe && !pos.werte.kg_2008 && lv ? kgWerte(z, lv) : {}) } }],
   `${g === 'fenster' ? 'Fenster' : 'Tür'} zur Position ${String(pos.werte.oz ?? '')}`.trim());
   if (oeffnen) elementOeffnen(id, g, [id]);
 }
@@ -90,10 +92,17 @@ const nrListe = (ids: string[]) => { const n = ids.map(nr).sort((a, b) => a.loca
 nachEigenemSchritt.add(({ wieder }) => {
   const ids = new Set(wieder.filter((v) => v.objekt === 'tuer' && v.art === 'aendern').map((v) => v.objektId)); if (!ids.size) return;
   const befehle = Object.values(sicht.lv_position ?? {}).filter((p) => !p.geloescht && String(p.werte.quelle ?? '').endsWith('|element') && ids.has(String(p.werte.quelle).split('#')[0]!)).flatMap((p) => {
-    const el = direktElement(p), g = el && gattungVon(el.werte), z = el && g && direktPlan(el, g); if (!z) return [];
+    const el = direktElement(p), g = el && gattungVon(el.werte), zeilen = el && g ? direktZeilen(el, g) : [], z = zeilen[0]; if (!z) return [];
     // die Gattung im Schlüssel folgt dem Element (aus dem Fenster kann über die Art eine Tür werden)
     const neu: Zeile['werte'] = z.schluessel !== p.werte.quelle ? { quelle: z.schluessel } : {};
-    return abgleichen([{ ...z, schluessel: String(p.werte.quelle) }], [p], quelleVon(p)).aendern.map((a) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: a.id, werte: { ...a.werte, ...neu } }));
+    const plan = [{ ...z, schluessel: String(p.werte.quelle) }, ...zeilen.slice(1)], lv = sicht.lv?.[String(p.werte.lv ?? '')];
+    // Zubehör (Fensterbank, Rollladen …) als eigene Positionen dahinter – neu anlegen bis zur Vergabe (danach: Nachtrag)
+    const da = lebende('lv_position').filter((x) => x.werte.lv === p.werte.lv), a = abgleichen(plan, da, quelleVon(p));
+    const offen = !!lv && !lv.geloescht && lvOffen(lv);
+    // kommt Zubehör dazu oder fällt weg, geht es über den Abgleich des LV (einsortieren hinter die Position, nummerieren)
+    const mit = (v: Vorlage) => (v.objektId === p.id && v.art === 'aendern' ? { ...v, werte: { ...v.werte, ...neu } } : v);
+    if (offen && (a.neu.length || a.null.length)) return lvAbgleichBefehle(lv, { id: quelleVon(p), titel: 'dem Element', plan: () => plan }).befehle.map(mit);
+    return a.aendern.map((x) => mit({ objekt: 'lv_position', art: 'aendern', objektId: x.id, werte: x.werte }));
   });
   if (befehle.length) queueMicrotask(() => ausfuehrenMehrere(befehle, 'Position folgt dem Element'));
 });

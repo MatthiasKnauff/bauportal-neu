@@ -201,7 +201,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
       </>}
       details={zeile() ? <Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen?.heftzweckeRechts()} {...kartenTeile}
         reiter={p.detailsReiter ? () => p.detailsReiter!.reiter : undefined} reiterGewaehlt={p.detailsReiter?.wahl()} onReiterGewaehlt={p.detailsReiter?.onWahl} />}</Show>
-        : p.detailsReiter ? <ReiterOhneWahl hinweis={hinweisRechts} r={p.detailsReiter} heftzwecke={rahmen?.heftzweckeRechts()} fenster={rahmen?.detailsFenster} /> : undefined}
+        : p.detailsReiter ? <ReiterOhneWahl hinweis={hinweisRechts} r={p.detailsReiter} heftzwecke={rahmen?.heftzweckeRechts()} /> : undefined}
       detailsHinweis={hinweisRechts}
       detailsReiter={p.detailsReiter ? { titel: p.detailsReiter.reiter.map((r) => r.titel), wahl: p.detailsReiter.wahl, onWahl: p.detailsReiter.onWahl } : undefined} />
     <Show when={schwebZeile()}>{(z) => <Schwebefenster titel={String(z().werte[m.anzeigeFeld ?? ''] ?? '') || n.titel} onZu={() => setSchwebend(null)}>

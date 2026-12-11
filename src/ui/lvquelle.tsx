@@ -16,7 +16,10 @@ import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 /** Warum ein LV nicht mehr geändert wird – nach seinem Stand (Wunsch 07.12.2026: nicht immer „vergeben“) */
-const GESPERRT_WEIL: Record<string, string> = { versendet: 'Das LV ist versandt', angebote: 'Zum LV liegen schon Angebote vor', vergeben: 'Das LV ist vergeben', aufgehoben: 'Die Ausschreibung ist aufgehoben' };
+const GESPERRT_WEIL: Record<string, string> = { vergeben: 'Das LV ist vergeben', abgerechnet: 'Das LV ist abgerechnet', aufgehoben: 'Die Ausschreibung ist aufgehoben' };
+/** Darf eine Quelle (Liste, Gebäudemodell, Element) das LV noch ändern? Wie beim Bearbeiten im LV: bis zur Vergabe – auch versandt, dann als
+ *  Nachfrage an die Bieter:innen (Wunsch 11.12.2026: Fenster und ihr Zubehör in ein schon versandtes, noch nicht vergebenes LV). */
+export const lvOffen = (lv: Zeile): boolean => !GESPERRT_WEIL[String(lv.werte.status ?? 'bearbeitung')];
 
 /** Eine Quelle: `teil` – das LV gleicht nur ab, was es von ihr übernommen hat (das Modell geht auf mehrere LVs). */
 /** `bereit`: alles Nötige ist geholt (z. B. die Positionen der Aufbauten aus dem Baukasten) – vorher wird nicht abgeglichen. */
@@ -61,13 +64,28 @@ export function tuerPlan(liste: Zeile, g: Gattung, ersatz?: Map<string, Zeile['w
   return tuerenInsLv(lebende('tuer').map(mit).filter((z) => z.werte.liste === liste.id && gattungVon(z.werte) === g && !direkt.has(z.id) && z.werte.nicht_ins_lv !== true), quellenId(liste.id, g), insLvArt(sicht.tuerliste?.[liste.id]?.werte ?? liste.werte, gebaeudedaten(String(liste.werte.projekt ?? ''))));
 }
 /** Schlüssel einer Position, die direkt für ein Element steht: „<Element>#<Gattung>|element“ – quelleVon ist dann „<Element>#<Gattung>“. */
+/** Kostengruppe einer neuen Zeile, wo die Quelle sie eindeutig kennt (Fenster 334 …, Wunsch 10.12.2026): nur, wenn das LV selbst keine hat
+ *  (sonst gilt die des LV) und es die Kostengruppe genau einmal gibt; dazu dieselbe Nummer für die HOAI (DIN 276-1 2008). */
+export function kgWerte(z: { kg?: string }, lv: Zeile): Werte {
+  if (!z.kg || lv.werte.kostengruppe) return {};
+  const k = lebende('kostengruppe').filter((x) => String(x.werte.nummer ?? '').trim() === z.kg);
+  return { ...(k.length === 1 ? { kostengruppe: k[0]!.id } : {}), kg_2008: z.kg };
+}
 export const direktSchluessel = (element: string, g: Gattung) => `${quellenId(element, g)}|element`;
 /** Die Elemente, die direkt an einer lebenden LV-Position hängen. */
 export const direktElemente = (): Set<string> => new Set(lebende('lv_position').filter((p) => String(p.werte.quelle ?? '').endsWith('|element')).map((p) => String(p.werte.quelle).split('#')[0]!));
 /** Die Planzeile eines direkt angehängten Elements: Text und Ansicht wie in der ausführlichen Textform der Liste. */
 export function direktPlan(element: { id: string; werte: Zeile['werte'] }, g: Gattung): LvZeilePlan | undefined {
-  const z = tuerenInsLv([element], quellenId(element.id, g), { lang: true, dinTrennen: true }).find((x) => x.art === 'normal');
-  return z && { ...z, schluessel: direktSchluessel(element.id, g) };
+  return direktZeilen(element, g)[0];
+}
+/** Alle Planzeilen eines direkt angehängten Elements: zuerst die Position selbst, dahinter sein Zubehör (Fensterbank, Rollladen …) als eigene
+ *  Positionen – wie aus der Liste (Fehler 11.12.2026: am Element eingeschaltetes Zubehör erschien im LV nirgends). Das Zubehör kommt aus
+ *  der Vorbemerkung der Liste, in der das Element steht. */
+export function direktZeilen(element: { id: string; werte: Zeile['werte'] }, g: Gattung): LvZeilePlan[] {
+  const liste = sicht.tuerliste?.[String(element.werte.liste ?? '')]?.werte ?? {};
+  const art = { ...insLvArt(liste, gebaeudedaten(String(element.werte.projekt ?? liste.projekt ?? ''))), lang: true, dinTrennen: true, obertitel: undefined };
+  const z = tuerenInsLv([element], quellenId(element.id, g), art).filter((x) => x.art === 'normal');
+  return z.map((x, i) => (i === 0 ? { ...x, schluessel: direktSchluessel(element.id, g) } : x));
 }
 /** Alle Quellen, die ein LV des Projekts speisen können. */
 export const quellenVon = (projekt: string): LvQuelle[] => [modellQuelle(projekt), ...lebende('tuerliste').filter((l) => l.werte.projekt === projekt).flatMap((l) => [tuerQuelle(l, 'fenster'), tuerQuelle(l, 'tuer')])];
@@ -97,7 +115,7 @@ function lvBefehle(lv: Zeile, a: Abgleich): Vorlage[] {
     const zeile: LvZeile = { id, ebene: titel ? (ordnung.find((x) => x.id === titel)?.ebene ?? 0) + 1 : 0, titel: z.art === 'titel', oz: '', eltern: titel };
     if (vor) ordnung.splice(nach + 1, 0, zeile); else ordnung.push(zeile);
     schluessel.set(id, z.schluessel);
-    neuWerte.set(id, { projekt: lv.werte.projekt ?? null, lv: lv.id, art: z.art, kurztext: z.kurztext, langtext: z.langtext || null, menge: z.menge, einheit: z.einheit || null, quelle: z.schluessel, quelle_stand: standVon(z), ...(z.katalog ? { katalog: z.katalog } : {}), ...(skizzeFuer(z, {}) ? { skizze: skizzeFuer(z, {}) } : {}), ...(z.ep != null ? { ep: z.ep } : {}) });
+    neuWerte.set(id, { projekt: lv.werte.projekt ?? null, lv: lv.id, art: z.art, kurztext: z.kurztext, langtext: z.langtext || null, menge: z.menge, einheit: z.einheit || null, quelle: z.schluessel, quelle_stand: standVon(z), ...kgWerte(z, lv), ...(z.katalog ? { katalog: z.katalog } : {}), ...(skizzeFuer(z, {}) ? { skizze: skizzeFuer(z, {}) } : {}), ...(z.ep != null ? { ep: z.ep } : {}) });
   }
   const oz = nummerieren(ordnung, maskeLesen(lv.werte.oz_maske));
   const befehle: Vorlage[] = [...neuWerte].map(([id, w]) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: id, werte: { ...w, oz: oz.get(id) ?? '' } }));
@@ -120,7 +138,7 @@ export const lvName = (lv: Zeile) => [lv.werte.nummer, lv.werte.name].filter(Boo
 /** Ein LV auf den Stand der Quelle bringen (mit `gewaehlt` kommen diese Zeilen dazu) – nur, solange es nicht versandt ist (danach: Nachtrag).
  *  `davor`: Befehle, die im selben Vorgang vorher laufen (z. B. das neue LV anlegen). */
 export function lvAbgleichen(lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>, davor: Vorlage[] = []): boolean {
-  if (String(lv.werte.status ?? 'bearbeitung') !== 'bearbeitung') { hinweis(`${GESPERRT_WEIL[String(lv.werte.status)] ?? 'Das LV ist versandt'} – Änderungen nach dem Versand gehen über einen Nachtrag.`, { art: 'fehler' }); return false; }
+  if (!lvOffen(lv)) { hinweis(`${GESPERRT_WEIL[String(lv.werte.status)]} – Änderungen gehen jetzt über einen Nachtrag.`, { art: 'fehler' }); return false; }
   if (q.bereit && !q.bereit()) { hinweis('Die Positionen aus der Positionsdatenbank werden noch geholt – bitte gleich noch einmal.'); return false; }
   const { abgleich: a, befehle: b } = lvAbgleichBefehle(lv, q, gewaehlt);
   if (!b.length && !davor.length) { hinweis(`Das LV ist schon auf dem Stand ${q.titel}.`); return false; }
@@ -143,7 +161,7 @@ export function offenIm(lv: Zeile, q: LvQuelle): number { const a = lvAbgleich(l
  *  stehen – „auf dem Stand“ ist keine Meldung. */
 export function quellenMeldungen(lv: Zeile): Meldung[] {
   const da = new Set(positionenVon(lv.id).map(quelleVon).filter(Boolean));
-  const darfAbgleichen = darf('lv_position', 'schreiben') && String(lv.werte.status ?? 'bearbeitung') === 'bearbeitung';
+  const darfAbgleichen = darf('lv_position', 'schreiben') && lvOffen(lv);
   return quellenVon(String(lv.werte.projekt)).filter((q) => da.has(q.id)).map((q) => ({ q, offen: offenIm(lv, q) })).filter((s) => s.offen)
     .map((s) => ({ titel: `Aus ${s.q.titel}`, text: `${s.offen} ${s.offen === 1 ? 'Änderung' : 'Änderungen'} noch nicht im LV`, ...(darfAbgleichen ? { knopf: { titel: 'Abgleichen', tun: () => { lvAbgleichen(lv, s.q); } } } : {}) }));
 }

@@ -19,7 +19,7 @@ import type { Mitte } from './baukasten/anpassung';
 import { Bilder, FotoGross, fotosHochladen } from './baukasten/bilder';
 import { fotosAbgleichen } from './fotoabgleich';
 import { PdfAnsicht } from './baukasten/pdfansicht';
-import { Detailkarte, feldAendern, inEigenemFenster, loesche } from './baukasten/detailkarte';
+import { Detailkarte, feldAendern, alsFensterOeffnen, loesche } from './baukasten/detailkarte';
 import { FeldEingabe, anzeige, verweisNeu, verweisWahl } from './baukasten/feld';
 import { Schrittweise } from './baukasten/schrittweise';
 import { Unterliste } from './baukasten/unterliste';
@@ -272,7 +272,7 @@ function Anwesende(p: { bericht: Zeile }) {
           <div class="aw-kopf">
             <span class="aw-kuerzel" aria-hidden="true">{kuerzel(name(z))}</span>
             <Show when={z.werte.firma} fallback={<span class="aw-name">{name(z) || 'ohne Firma'}</span>}>
-              <button type="button" class="aw-name verweis-knopf" title="Kontakt öffnen" onClick={() => inEigenemFenster(modell('kontakt'), String(z.werte.firma))}>{name(z)}</button>
+              <button type="button" class="aw-name verweis-knopf" title="Kontakt öffnen" onClick={() => alsFensterOeffnen(modell('kontakt'), String(z.werte.firma))}>{name(z)}</button>
             </Show>
             <Show when={z.werte.nicht_da === true} fallback={<Zaehler titel="Personen" wert={z.werte.personen ?? null} gesperrt={!schreiben()} onWert={(w) => feldAendern(m(), z, feld('personen'), w)} />}>
               <small class="aw-nicht-da">nicht da</small>

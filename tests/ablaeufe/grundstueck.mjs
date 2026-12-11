@@ -80,12 +80,6 @@ const kb = await d.locator('.gk-karte').boundingBox(), wb = await d.locator('.gk
 ok(wb.y > kb.y + kb.height - 2, 'schmal: Werte unter der Karte');
 await a.screenshot({ path: '/tmp/pruef/grundstueck-schmal.png' });
 await a.setViewportSize({ width: 1500, height: 900 });
-// im eigenen Fenster
-const [f] = await Promise.all([a.context().waitForEvent('page'), d.getByRole('button', { name: 'Im eigenen Fenster' }).click()]);
-await f.waitForLoadState(); f.on('pageerror', (e) => fehler.push('Fenster JS: ' + e.message));
-await f.locator('.gk-werte table').waitFor({ timeout: 10000 });
-ok(/Grundstückskarte/.test(await f.title()) && await a.getByRole('dialog', { name: /^Grundstückskarte/ }).count() === 0, 'im eigenen Fenster; das Fenster im Bauportal ist zu');
-ok(await f.getByRole('checkbox', { name: 'Luftbild' }).isChecked(), 'Ebenen gemerkt');
-await f.screenshot({ path: '/tmp/pruef/grundstueck-fenster.png' });
+ok(await d.getByRole('button', { name: 'Im eigenen Fenster' }).count() === 0, 'kein „Im eigenen Fenster“ mehr – man zieht das Fenster über den Rand hinaus (11.12.2026)');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close(); srv.close();

@@ -26,7 +26,7 @@ import { istZuschlag, summeGeschaetzt, zaehlt, zahl } from '../module/ava/rechnu
 import { Dialog } from './baukasten/dialog';
 import { langtextMenue, ErgaenzungFenster } from './textergaenzung';
 import { elementArt, elementOeffnen, elementeVon } from './lvelement';
-import { modellQuelle, quellenMeldungen } from './lvquelle';
+import { lvOffen, modellQuelle, quellenMeldungen } from './lvquelle';
 import { Meldesymbol, type Meldung } from './baukasten/meldesymbol';
 import { MODELL } from '../module/ava/modellplan';
 import { imLvGeaendert, standVon, type LvZeilePlan } from '../module/ava/lvplan';
@@ -49,7 +49,7 @@ import type { Knopf } from './baukasten/menueleiste';
 import { spaltenwahl, zusatzMessen, type Spaltenart } from './baukasten/spalten';
 import { Zeichen } from './baukasten/zeichen';
 import { zeilenwahl } from './baukasten/zeilenwahl';
-import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, nachEigenemSchritt, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
 import { eigenesLoeschen, loesche } from './baukasten/detailkarte';
 import { ablageZiel, setAblageZiel } from './dokumentablage';
 import { LvArchiv } from './lvliste';
@@ -134,6 +134,18 @@ export function lvDateiKnoepfe(l: Zeile): Knopf[] {
       { titel: 'Massenermittlung …', hinweis: aufmass ? undefined : 'erst mit Aufmaß', gesperrt: !aufmass, tun: () => druckOeffnen('ava.massenermittlung', l.id) }]) },
   ];
 }
+// Ändern eines versandten, noch nicht vergebenen LV (Wunsch 10.12.2026): ein kurzer Hinweis, dass die Bieter:innen davon nur über eine
+// Nachfrage erfahren – mit „Heute nicht mehr zeigen“ (bis Tagesende, je Gerät)
+const HEUTE_STILL = 'lv.versandt.hinweis';
+nachEigenemSchritt.add(({ wieder }) => {
+  const heute = new Date().toLocaleDateString('sv');
+  try { if (localStorage.getItem(HEUTE_STILL) === heute) return; } catch { /* ohne Speicher: Hinweis jedes Mal */ }
+  const lvIds = new Set(wieder.filter((v) => v.objekt === 'lv_position').map((v) => String(v.werte?.lv ?? sicht.lv_position?.[v.objektId]?.werte.lv ?? '')));
+  const lv = [...lvIds].map((id) => sicht.lv?.[id]).find((l) => l && ['versendet', 'angebote'].includes(String(l.werte.status)));
+  if (!lv) return;
+  hinweis(`LV ${[lv.werte.nummer, lv.werte.name].filter(Boolean).join(' · ')} ist schon versandt – die Bieter:innen erfahren die Änderung nur über eine Nachfrage.`,
+    { aktion: { titel: 'Heute nicht mehr zeigen', tun: () => { try { localStorage.setItem(HEUTE_STILL, heute); } catch { /* ohne Speicher */ } } } });
+});
 const lvGesperrt = (l: Zeile | undefined) => !!l && (l.werte.status === 'vergeben' || l.werte.status === 'abgerechnet') && !FREI.has(l.id);
 /** Zeilen eines LV löschen – im Baum wie in der Karte: ein Gliederungspunkt nimmt alles darunter mit; beauftragte LVs erst nach „Freischalten“.
  *  Hängen Fotos oder Dokumente aus dem Projektordner daran, fragt das Bauportal vorher, ob sie auch im Verzeichnis gelöscht werden (08.12.2026).
@@ -613,7 +625,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         ...(bau ? [{ titel: 'Umbenennen', kuerzel: 'F2', tun: () => bearbeiten(z.id, 'kurztext', undefined, true) }, neuUnter(true)] : []),
         ...ablage,
         { titel: 'Langtexte darin zeigen', tun: () => langtexteDarin(z.id, true) },
-        ...(bau && String(lv()!.werte.status ?? 'bearbeitung') === 'bearbeitung' ? [{ titel: 'Aus dem Gebäudemodell …', tun: () => setLvReiter('Bauteile') }] : []),
+        ...(bau && lvOffen(lv()!) ? [{ titel: 'Aus dem Gebäudemodell …', tun: () => setLvReiter('Bauteile') }] : []),
         { titel: zu().has(z.id) ? 'Aufklappen' : 'Zuklappen', tun: () => umschalten(z.id) },
         ...weg]
       : [
