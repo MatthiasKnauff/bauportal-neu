@@ -58,11 +58,13 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
   const weicht = (q: Zeile) => { const f = firmaVon(q); return f != null && Math.abs(f - (a.stand().get(q.id) ?? 0)) > 0.0005; };
   /** → wie bisher: die Menge der Firma als geprüften Stand. Eigene Rechenwege bleiben unangetastet – der Unterschied kommt als Zeile
    *  „lt. Firma“ dazu (gibt es sie schon, wird sie angepasst); ohne Aufmaß wird die Menge der Firma der Stand. */
-  const vonFirma = (q: Zeile): Vorlage | null => {
-    const f = firmaVon(q); if (f == null || !schreiben()) return null;
+  const vonFirma = (q: Zeile, ziel: number | null = firmaVon(q)): Vorlage | null => {
+    const f = ziel; if (f == null || !schreiben()) return null;
     const Z = a.eigene(q.id), st = a.stand().get(q.id) ?? 0, rechnung = a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null;
     if (!Z.length) { const neu = zeileAus(zahlText(f), st); return neu ? { objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), lv: lvId(), position: q.id, rechnung, ort: 'lt. Firma', quelle: 'firma', rechenweg: neu.rechenweg, basis: neu.basis } } : null; }
     const d = Math.round((f - st) * 10000) / 10000; if (!d) return null;
+    // zurück auf „nichts“: die eine Zeile „lt. Firma“, die der Pfeil angelegt hat, geht wieder weg
+    if (!f && Z.length === 1 && Z[0]!.werte.quelle === 'firma') return { objekt: 'aufmass', art: 'loeschen', objektId: Z[0]!.id };
     const alt = Z.find((z) => z.werte.quelle === 'firma' && z.werte.basis == null), plus = (x: number) => `${x > 0 ? '+' : '−'} ${zahlText(Math.abs(x))}`;
     if (alt) { const n = Math.round(((beitrag(alt) ?? 0) + d) * 10000) / 10000; return n ? { objekt: 'aufmass', art: 'aendern', objektId: alt.id, werte: { rechenweg: plus(n) } } : { objekt: 'aufmass', art: 'loeschen', objektId: alt.id }; }
     return { objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), lv: lvId(), position: q.id, rechnung, ort: 'lt. Firma', rechenweg: plus(d), quelle: 'firma' } };
@@ -73,6 +75,16 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     const m = a.stand().get(q.id) ?? 0, alt = a.firma().get(q.id);
     return alt ? { objekt: 'rechnungsmenge', art: 'aendern', objektId: alt.id, werte: { menge: m } } : { objekt: 'rechnungsmenge', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), rechnung: a.r()!.id, position: q.id, menge: m } };
   };
+  // Hin und her (Wunsch 11.12.2026): nach → oder ← steht an derselben Stelle ↩ – ein Tipp nimmt genau diesen Schritt zurück (der Wert von
+  // vorher), solange an der Position sonst nichts geändert wurde. Gemerkt je Position, bis die Ansicht verlassen wird.
+  const [vorher, setVorher] = createSignal<Record<string, { seite: 'stand' | 'firma'; wert: number | null; nach: number }>>({});
+  const merk = (q: Zeile, seite: 'stand' | 'firma', wert: number | null, nach: number) => setVorher({ ...vorher(), [q.id]: { seite, wert, nach } });
+  const gemerkt = (q: Zeile, seite: 'stand' | 'firma') => { const v = vorher()[q.id]; const gleich = (x: number | null | undefined) => x != null && Math.abs(x - (v?.nach ?? NaN)) < 0.0005;
+    return v && v.seite === seite && gleich(firmaVon(q)) && gleich(a.stand().get(q.id) ?? 0) ? v : undefined; };
+  const vergiss = (q: Zeile) => { const { [q.id]: _weg, ...rest } = vorher(); setVorher(rest); };
+  const standZurueck = (q: Zeile) => { const v = gemerkt(q, 'stand'); if (!v) return; const b = vonFirma(q, v.wert ?? 0); vergiss(q); if (b) ausfuehren(b, 'Geprüfte Menge wie vorher'); };
+  const firmaZurueck = (q: Zeile) => { const v = gemerkt(q, 'firma'), alt = a.firma().get(q.id); if (!v || !alt) return; vergiss(q);
+    ausfuehren(v.wert == null ? { objekt: 'rechnungsmenge', art: 'loeschen', objektId: alt.id } : { objekt: 'rechnungsmenge', art: 'aendern', objektId: alt.id, werte: { menge: v.wert } }, 'Menge laut Firma wie vorher'); };
   const vorTitel = () => { const v = vorige(a.rechnungen(), a.r()); return v ? `bis ${rechnungKurz(v, a.rechnungen())}` : 'bisher'; };
   const geprueft = (y: Zeile) => a.stand().get(y.id) ?? 0;
   const spalten = (): BaumSpalte[] => [
@@ -82,7 +94,8 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     { id: 'firma', titel: 'lt. Firma', breite: 78, rechts: true, hilfe: 'Menge (Stand) laut Rechnung der Firma',
       klasse: (q) => { const f = a.firma().get(q.id)?.werte.menge; if (f == null || f === '') return undefined; return pruefung(zahl(f), a.stand().get(q.id)) === 'stimmt' ? 'gut' : 'warn'; },
       wert: (q) => zahlText(a.firma().get(q.id)?.werte.menge),
-      knopf: (q) => (weicht(q) && schreiben() ? { text: '→', titel: `Menge der Firma übernehmen (${zahlText(firmaVon(q))} → geprüft)`, tun: () => uebernehmen([q]) } : undefined),
+      knopf: (q) => (weicht(q) && schreiben() ? { text: '→', titel: `Menge der Firma übernehmen (${zahlText(firmaVon(q))} → geprüft)`, tun: () => { if (!hatEigene(q)) merk(q, 'stand', a.stand().get(q.id) ?? 0, firmaVon(q)!); uebernehmen([q]); } }
+        : gemerkt(q, 'stand') && schreiben() ? { text: '↩', titel: `Zurück: geprüft wieder ${zahlText(gemerkt(q, 'stand')!.wert ?? 0) || '0'}`, tun: () => standZurueck(q) } : undefined),
       ...(a.r() && darf('rechnungsmenge', 'schreiben') && !a.fest() ? { setzen: (q: Zeile, t: string) => {
         const n = zahlAus(t); if (typeof n === 'string') return n; const alt = a.firma().get(q.id);
         if (alt) ausfuehren(n == null ? { objekt: 'rechnungsmenge', art: 'loeschen', objektId: alt.id } : { objekt: 'rechnungsmenge', art: 'aendern', objektId: alt.id, werte: { menge: n } }, 'Menge laut Firma');
@@ -91,7 +104,8 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     { id: 'stand', titel: a.r() ? `${rechnungKurz(a.r()!, a.rechnungen())} (Stand)` : kum() ? 'aufgemessen' : 'Aufmaß', breite: 92, rechts: true, hilfe: 'Stand bis einschließlich dieser Rechnung – eintippen: Rechenweg (z. B. 4,5*5 + 2*16,25), mit „+“ davor ein Zuwachs',
       wert: (q) => { const s = a.stand().get(q.id); const pct = zahl(q.werte.menge) ? Math.round((s ?? 0) / zahl(q.werte.menge) * 100) : null; return s == null ? '' : `${zahlText(s)}${pct != null && pct > 100 ? ` (${pct} %)` : ''}`; },
       klasse: (q) => { const m = mehrmenge(a.stand().get(q.id) ?? 0, zahl(q.werte.menge), buero()); return m ? `ueber-${m}` : undefined; },
-      knopf: (q) => (a.stand().get(q.id) != null && (firmaVon(q) == null || weicht(q)) && a.r() && !a.fest() && darf('rechnungsmenge', 'schreiben') ? { text: '←', titel: `Geprüfte Menge als Menge der Firma eintragen (${zahlText(a.stand().get(q.id))} → lt. Firma)`, tun: () => { const v = zurFirma(q); if (v) ausfuehren(v, 'Menge laut Firma'); } } : undefined),
+      knopf: (q) => (a.stand().get(q.id) != null && (firmaVon(q) == null || weicht(q)) && a.r() && !a.fest() && darf('rechnungsmenge', 'schreiben') ? { text: '←', titel: `Geprüfte Menge als Menge der Firma eintragen (${zahlText(a.stand().get(q.id))} → lt. Firma)`, tun: () => { const v = zurFirma(q); if (v) { merk(q, 'firma', firmaVon(q), a.stand().get(q.id) ?? 0); ausfuehren(v, 'Menge laut Firma'); } } }
+        : gemerkt(q, 'firma') && a.r() && !a.fest() && darf('rechnungsmenge', 'schreiben') ? { text: '↩', titel: `Zurück: lt. Firma wieder ${gemerkt(q, 'firma')!.wert == null ? 'leer' : zahlText(gemerkt(q, 'firma')!.wert)}`, tun: () => firmaZurueck(q) } : undefined),
       roh: (q) => zahlText(a.stand().get(q.id)), setzen: direkt },
     // Rechenweg (09.12.2026, eine Regel wie in der Karte): zeigt immer den Zuwachs dieser Rechnung mit Vorzeichen – die Summe ihrer Zeilen;
     // getippt mit „+“/„−“ ein Zuwachs, ohne Vorzeichen ein Stand (300 bei bisher 244,3 → +55,7)
@@ -147,7 +161,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
   const hatEigene = (q: Zeile) => a.eigene(q.id).some((z) => z.werte.quelle !== 'firma');
   const [ueberschreiben, setUeberschreiben] = createSignal<{ ohne: Zeile[]; mit: Zeile[] } | null>(null);
   const ausFirma = (pos: Zeile[]) => {
-    const b = pos.map(vonFirma).filter((v): v is Vorlage => !!v);
+    const b = pos.map((q) => vonFirma(q)).filter((v): v is Vorlage => !!v);
     if (!b.length) return;
     ausfuehrenMehrere(b, b.length === 1 ? 'Menge der Firma übernommen' : 'Mengen der Firma übernommen');
     if (b.length > 1) hinweis(`${b.length} Positionen: Menge der Firma als geprüft übernommen – rückgängig mit Strg+Z.`);
