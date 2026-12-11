@@ -159,7 +159,10 @@ function zeilenLoeschen(ids: string[], danach?: () => void): void {
   const dateien = dateienAn(alle), was = alle.size === 1 ? 'Zeile' : `${alle.size} Zeilen`;
   /** behalten: die Dateien bleiben im Projektordner, nur nicht mehr an der (gelöschten) Position */
   const los = (behalten: boolean) => {
-    ausfuehrenMehrere([...[...alle].map((id) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: id })),
+    // der Gliederungspunkt eines Nachtrags nimmt den Nachtrag mit (Fehler 11.12.2026: der Nachtrag blieb ohne Zeile zurück – unsichtbar,
+    // nicht zu löschen, und „Vergabe aufheben“ scheiterte an ihm)
+    const nachtraege = [...new Set([...alle].map((id) => sicht.lv_position?.[id]).filter((q) => q?.werte.art === 'titel' && q.werte.nachtrag).map((q) => String(q!.werte.nachtrag)))].filter((n) => sicht.nachtrag?.[n] && !sicht.nachtrag[n]!.geloescht);
+    ausfuehrenMehrere([...[...alle].map((id) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: id })), ...nachtraege.map((id) => ({ objekt: 'nachtrag', art: 'loeschen' as const, objektId: id })),
       ...(behalten ? dateien.map((d) => ({ objekt: 'dokument', art: 'aendern' as const, objektId: d.id, werte: { bezug: null, bezug_objekt: null } })) : [])], `${was} löschen`);
     if (!behalten) imVerzeichnisLoeschen(dateien);
     hinweis(`${was} gelöscht.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });

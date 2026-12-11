@@ -21,7 +21,8 @@ import type { Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { lvBefehle, lvFolge, lvVon, lvWaehlen, projektdatenOeffnen } from './avakopf';
 import { appOeffnen, springeZu } from './sprung';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht, wirksameWerte } from './unterbau/abgleich';
+import { Kreuz } from './baukasten/kreuz';
 import { appErlaubt, darf, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { holen, merken } from './unterbau/speicher';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
@@ -423,7 +424,9 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
                 <For each={nachtraege()}>{(n) => (<>
                   <tr classList={{ 'nt-ab': n.werte.stand === 'abgelehnt' }}>
                     <td>{String(n.werte.nummer ?? '')}</td>
-                    <td>{String(n.werte.name ?? '')}<Show when={!posVon(n).length && !zahl(n.werte.betrag)}><small class="still-text"> · noch ohne Positionen und Betrag</small></Show></td>
+                    <td>{String(n.werte.name ?? '')}<Show when={!posVon(n).length && !zahl(n.werte.betrag)}><small class="still-text"> · noch ohne Positionen und Betrag</small>
+                      {/* ohne Zeile im LV steht er nur hier – also hier löschen (11.12.2026) */}
+                      <Show when={darf('nachtrag', 'loeschen') && !alle().some((q) => q.werte.nachtrag === n.id)}> <Kreuz titel={`Nachtrag ${String(n.werte.nummer ?? '')} löschen`} onZu={() => { ausfuehren({ objekt: 'nachtrag', art: 'loeschen', objektId: n.id }, `Nachtrag ${String(n.werte.nummer ?? '')} löschen`); hinweis(`Nachtrag ${String(n.werte.nummer ?? '')} gelöscht.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); }} /></Show></Show></td>
                     <td><Show when={darf('nachtrag', 'schreiben')} fallback={NACHTRAGSSTAENDE.find((x) => x.wert === n.werte.stand)?.titel ?? ''}>
                       <Auswahlliste titel={`Stand ${String(n.werte.nummer ?? '')}`} voll wert={String(n.werte.stand ?? '')} optionen={NACHTRAGSSTAENDE} onWert={(w) => nachtragStandSetzen(n, w)} /></Show></td>
                     <td class="zahl">{eur(Math.round(nachtragNetto(n, alle()) * (1 - nachlass() / 100) * 100) / 100)}</td>

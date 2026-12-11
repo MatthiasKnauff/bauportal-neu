@@ -43,9 +43,12 @@ export function vergabeAufheben(lv: Zeile): void {
   const n = lebende('rechnung').filter((r) => r.werte.lv === lv.id).length;
   if (n) { hinweis(`Zu diesem Auftrag gibt es schon ${n} ${n === 1 ? 'Rechnung' : 'Rechnungen'} – erst dort löschen, dann die Vergabe aufheben.`, { art: 'fehler' }); return; }
   // Nachträge gehören zum Auftrag wie die Rechnungen (Fehler 10.12.2026: nach dem Aufheben stand ein Nachtrag ohne Auftrag im LV)
-  const nt = lebende('nachtrag').filter((x) => x.werte.lv === lv.id).length;
+  // ein Nachtrag ohne jede Zeile im LV und ohne Betrag hält nichts fest – er geht mit dem Aufheben weg (Fehler 11.12.2026: so einer war nirgends zu sehen und sperrte trotzdem)
+  const mitZeile = new Set(lebende('lv_position').filter((q) => q.werte.lv === lv.id && q.werte.nachtrag).map((q) => String(q.werte.nachtrag)));
+  const alleNt = lebende('nachtrag').filter((x) => x.werte.lv === lv.id), leer = alleNt.filter((x) => !mitZeile.has(x.id) && !Number(x.werte.betrag ?? 0));
+  const nt = alleNt.length - leer.length;
   if (nt) { hinweis(`Zu diesem Auftrag gibt es schon ${nt} ${nt === 1 ? 'Nachtrag' : 'Nachträge'} – erst unter Aufträge → Nachträge löschen, dann die Vergabe aufheben.`, { art: 'fehler' }); return; }
-  ausfuehrenMehrere([{ objekt: 'angebot', art: 'aendern', objektId: a.id, werte: { beauftragt: false, auftragsdatum: null } }, { objekt: 'lv', art: 'aendern', objektId: lv.id, werte: { status: 'versendet' } }], `Vergabe an ${name(a.werte.bieter)} aufheben`);
+  ausfuehrenMehrere([...leer.map((x) => ({ objekt: 'nachtrag', art: 'loeschen' as const, objektId: x.id })), { objekt: 'angebot', art: 'aendern', objektId: a.id, werte: { beauftragt: false, auftragsdatum: null } }, { objekt: 'lv', art: 'aendern', objektId: lv.id, werte: { status: 'versendet' } }], `Vergabe an ${name(a.werte.bieter)} aufheben`);
   hinweis(`Die Beauftragung von ${name(a.werte.bieter)} ist aufgehoben – das LV steht wieder in der Ausschreibung, die Angebote sind wieder änderbar.`);
 }
 
