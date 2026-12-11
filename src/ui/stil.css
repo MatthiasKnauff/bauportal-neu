@@ -3525,3 +3525,16 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .al-mehr { text-align: center; margin: calc(12 * var(--px)) 0; }
 .datei-kachel-art { flex-direction: column; gap: calc(4 * var(--px)); }
 .datei-kachel-folgt { font-size: calc(10.5 * var(--px)); font-weight: 400; letter-spacing: 0; color: var(--text-still); }
+/* Ansehen wie bisher am Rechner: links die Reihe (Dateien) bzw. die Seiten eines PDFs als kleine Bilder – Werte aus dem bisherigen Viewer */
+.ansehen-koerper { flex: 1; min-height: 0; display: flex; }
+.ansehen-koerper > .ansehen-inhalt { flex: 1; min-width: 0; }
+.ansehen-reihe, .pdf-leiste { width: calc(170 * var(--px)); flex: none; overflow: auto; background: #222326; border-right: 1px solid #333; padding: calc(10 * var(--px)); display: flex; flex-direction: column; gap: calc(12 * var(--px)); }
+.ansehen-reihe button, .pdf-leiste button { background: none; border: 0; color: #cfcac0; font: inherit; font-size: .78em; cursor: pointer; display: flex; flex-direction: column; gap: calc(4 * var(--px)); padding: 0; text-align: center; min-width: 0; }
+.ansehen-reihe small, .pdf-leiste small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ansehen-reihe-bild, .pdf-leiste .pdf-blatt { display: flex; align-items: center; justify-content: center; background: #fff; border: 2px solid transparent; border-radius: 3px; min-height: calc(60 * var(--px)); overflow: hidden; color: #6b7280; }
+.ansehen-reihe-bild img { display: block; width: 100%; height: auto; }
+.ansehen-reihe button.aktiv .ansehen-reihe-bild, .pdf-leiste button.aktiv .pdf-blatt { border-color: var(--akzent); }
+.ansehen-reihe button.aktiv small, .pdf-leiste button.aktiv small { color: #fff; }
+.pdf-mit-leiste { flex: 1; min-height: 0; display: flex; align-self: stretch; width: 100%; }
+.pdf-mit-leiste > .pdf-ansicht { flex: 1; min-width: 0; }
+.ansehen-inhalt .pdf-mit-leiste .pdf-ansicht { width: auto; }

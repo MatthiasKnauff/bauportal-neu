@@ -187,7 +187,7 @@ export function DateienAnsicht() {
           </Show>
         }
         detailsTitel={datei()?.name}
-        details={datei() ? <DateiKarte name={datei()!.name} groesse={datei()!.groesse} geaendert={datei()!.geaendert} ordner={pfad()} adresse={(laden) => adresse(datei()!.name, laden)}
+        details={datei() ? <DateiKarte name={datei()!.name} groesse={datei()!.groesse} geaendert={datei()!.geaendert} ordner={pfad()} adresse={(laden) => adresse(datei()!.name, laden)} zeigen={() => zeigen(datei()!.name)}
           vorschau={vorschauAdresse(projekt()!.id, pfad() ? `${pfad()}/${datei()!.name}` : datei()!.name, datei()!.geaendert, 640)}
           office={{ projekt: projekt()!.id, pfad: pfad() ? `${pfad()}/${datei()!.name}` : datei()!.name, nachher: () => void hole(pfad(), true) }}
           onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} /> : undefined} />
@@ -206,10 +206,12 @@ export function DateiKarte(p: { name: string; groesse: number; geaendert: string
   /** Stellschraube: Angaben aus der Datei (Fotodaten, PDF, Office) und „Pfad kopieren“ (Datei im Projektordner, wie bisher) */
   info?: { projekt: string; pfad: string; basis: string };
   /** Stellschraube: was die Ansicht unten in der Karte dazu zeigt (z. B. Plan, Stände, Versand in der Planliste) */
-  zusatz?: JSX.Element }) {
+  zusatz?: JSX.Element;
+  /** Stellschraube: „Öffnen“ zeigt die Datei mit den übrigen der Ansicht zum Blättern (wie bisher) – ohne nur diese eine */
+  zeigen?: () => void }) {
   const [fehlt, setFehlt] = createSignal(false);
   /** Vorschaubild und „Öffnen“: Office-Dateien im Bauportal Office, sonst ansehen (was der Browser kann) bzw. laden */
-  const oeffnen = () => (p.office && imOffice(p.name) ? void officeOeffnen(p.office.projekt, p.office.pfad, p.office.nachher)
+  const oeffnen = () => (p.zeigen ? p.zeigen() : p.office && imOffice(p.name) ? void officeOeffnen(p.office.projekt, p.office.pfad, p.office.nachher)
     : dateiZeigen([{ name: p.name, url: p.adresse(), laden: p.adresse(true), skizze: p.skizze }], p.name));
   return (
     <Kartenrahmen label={`Datei ${p.name}`} titel={p.name} onZu={p.onZu} heftzwecke={p.heftzwecke}>
@@ -368,7 +370,8 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
   // Bauportal Office und Skizzen hängen am Projekt – im eigenen Ordner wird angesehen bzw. heruntergeladen
   const office = (pfad: string) => !eigen && imOffice(pfad);
   const zeigen = (pfad: string) => (office(pfad) ? void officeOeffnen(pid()!, pfad, () => void laden())
-    : dateiZeigen(zeilen().filter((z) => !office(z.id)).map((z) => ({ name: z.id, url: adresse(z.id), laden: adresse(z.id, true), ...(eigen ? {} : { skizze: { projekt: pid()!, ziel: dateiZiel(z.id) } }) })), pfad));
+    : dateiZeigen(zeilen().filter((z) => !office(z.id)).map((z) => ({ name: z.id, url: adresse(z.id), laden: adresse(z.id, true), ...(eigen ? {} : { skizze: { projekt: pid()!, ziel: dateiZiel(z.id) } }),
+      vorschau: mitBild(z.id) ? vorschauAdresse(pid()!, z.id, String(z.werte.geaendert), 160) : undefined })), pfad));
   return (
     <Show when={pid()} fallback={<Rahmen schluessel={schluessel} inhalt={p.mein
       ? <Mittetext text={mein.loading ? 'Wird gelesen …' : 'Noch kein eigener Ordner gewählt.'}><Show when={!mein.loading}><button type="button" class="knopf" onClick={() => appOeffnen('verwaltung', 'konto')}>In Mein Konto festlegen</button></Show></Mittetext>
@@ -411,7 +414,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
           </Show>
         }
         detailsTitel={datei()?.name}
-        details={datei() ? <DateiKarte name={datei()!.name} groesse={datei()!.groesse} geaendert={datei()!.geaendert} ordner={datei()!.ordner} adresse={(l) => adresse(datei()!.pfad, l)}
+        details={datei() ? <DateiKarte name={datei()!.name} groesse={datei()!.groesse} geaendert={datei()!.geaendert} ordner={datei()!.ordner} adresse={(l) => adresse(datei()!.pfad, l)} zeigen={() => zeigen(datei()!.pfad)}
           vorschau={p.ort?.ohneVorschau ? undefined : vorschauAdresse(pid()!, datei()!.pfad, datei()!.geaendert, 640)} office={eigen ? undefined : { projekt: pid()!, pfad: datei()!.pfad, nachher: () => void laden() }}
           info={p.ort?.ohneVorschau ? undefined : { projekt: pid()!, pfad: datei()!.pfad, basis: eigen ? '' : String(projekt()!.werte.ordner ?? '') }}
           onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} /> : undefined} />

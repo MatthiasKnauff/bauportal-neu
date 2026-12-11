@@ -75,6 +75,12 @@ ok(/Aufgenommen\s*30\.11\.2026 10:15/.test(d) && /Kamera\s*Apple iPhone 15/.test
 ok(await a.getByRole('link', { name: /In der Karte zeigen/ }).count() === 1, 'In der Karte zeigen');
 await a.getByRole('button', { name: 'Pfad kopieren' }).click(); await a.waitForTimeout(300);
 { const t = await a.evaluate(() => navigator.clipboard.readText()); ok(t.startsWith('\\\\127.0.0.1') && t.endsWith('Fotos\\Baustelle') && !t.includes('/'), 'Pfad kopiert: Server davor, Ordner ohne Dateiname, mit \\ – ' + t); }
+// Ansehen wie bisher am Rechner: links die Reihe als kleine Bilder, Klick springt
+await a.locator('.kachelliste-eintrag', { hasText: 'Riss.jpg' }).click(); await a.locator('.platz-rechts').getByRole('link', { name: 'Öffnen', exact: true }).click(); await a.waitForTimeout(1200);
+{ const r = a.locator('.ansehen-reihe button'); ok(await r.count() === 2 && /Riss/.test(await a.locator('.ansehen-reihe button.aktiv').innerText()), 'Ansehen: Reihe links mit 2 Bildern, Riss aktiv');
+  await r.filter({ hasText: 'Alt.jpg' }).click(); await a.waitForTimeout(400);
+  ok(/Alt\.jpg/.test(await a.locator('.ansehen-name').innerText()), 'Klick in der Reihe zeigt Alt.jpg');
+  await a.keyboard.press('Escape'); await a.waitForTimeout(300); }
 await baum.getByText(/^Pläne$/).click(); await a.waitForTimeout(400);
 await a.locator('.kachelliste-eintrag', { hasText: 'Grundriss A2.pdf' }).click(); await a.waitForTimeout(2500);
 { const t = await a.locator('.platz-rechts').innerText(); ok(/Seiten\s*1/.test(t) && /Format\s*A2 quer/.test(t), 'PDF: Seiten und Format A2 quer – ' + t.replace(/\s+/g, ' ').slice(0, 200)); }
