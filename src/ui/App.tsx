@@ -68,6 +68,7 @@ import { KontaktAuswahlFenster } from './kontaktauswahl';
 import { FeldSetzen } from './baukasten/feldsetzen';
 import { ProjektLoeschen } from './projektloeschen';
 import { LvLoeschen } from './lvloeschen';
+import { VergabeAufheben } from './vergabeaufheben';
 import { KorbNachUebernehmen } from './kopierquelle';
 import { Druck } from './druck';
 import { KiFenster } from './baukasten/ki';
@@ -142,6 +143,7 @@ export function App() {
       <FeldSetzen />
       <ProjektLoeschen />
       <LvLoeschen />
+      <VergabeAufheben />
       <KorbNachUebernehmen />
       <MailAnAlleFenster />
       <DateiAktionenFenster />

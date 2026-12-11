@@ -124,7 +124,7 @@ export function ProjektUeberblick(p: { projekt: Zeile }): JSX.Element {
     const rahmen = zahl(p.projekt.werte.kostenrahmen) / (1 + UST);
     if (rahmen && prognose > rahmen) warn.push(`Prognose ${Math.round(prognose - rahmen).toLocaleString('de-DE')} € über dem Kostenrahmen`);
     const ids = new Set(lvs().map((l) => l.id));
-    const offen = lebende('rechnung').filter((r) => ids.has(String(r.werte.lv)) && (r.werte.status ?? 'offen') === 'offen');
+    const offen = lebende('rechnung').filter((r) => ids.has(String(r.werte.lv)) && !sicht.lv?.[String(r.werte.lv)]?.werte.auftrag_ruht && (r.werte.status ?? 'offen') === 'offen');
     return { prognose, auftrag, leistung, abgerechnet, stufen, warn, rahmen, zuPruefen: offen.length, erste: offen[0]?.id };
   });
   const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);

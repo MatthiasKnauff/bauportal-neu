@@ -129,7 +129,7 @@ function abfolge(p: Mitte, ansicht: string) {
     besprochen: lebende('besprechung').some((b) => b.werte.lv === z.id && b.werte.stand === 'abgeschlossen'),
     vergeben: ang.some((a) => a.werte.beauftragt === true),
     aufmass: lebende('aufmass').some((a) => a.werte.lv === z.id),
-    abgerechnet: lebende('rechnung').some((r) => r.werte.lv === z.id),
+    abgerechnet: !z.werte.auftrag_ruht && lebende('rechnung').some((r) => r.werte.lv === z.id),
   });
   return { schritte, stand, hier: avaSchrittVon(ansicht) };
 }

@@ -14,7 +14,7 @@ import type { Mitte } from './baukasten/anpassung';
 import { LV_SPALTEN, LvBaum, lvDateiKnoepfe, lvSpalteLesen, lvZeiger, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
 import { geld as eur } from '../kern/werttext';
 import { bauvertragOeffnen, bauvertragVon, besprechungOeffnen } from './besprechung';
-import { vergabeAufheben } from './preisspiegel';
+import { RuhtHinweis, ruhenderAuftrag, vergabeAufheben } from './vergabeaufheben';
 import { druckOeffnen } from './druck';
 import { NachtragsangebotFenster, nachtragsangebotEinlesen } from './nachtragsangebot';
 import { pruefablaufFuer } from './nachtragsakte';
@@ -113,5 +113,5 @@ export function Auftraege(m: Mitte): JSX.Element {
   const menue = (q: Zeile): Menuepunkt[] => { const n = ntDerZeile(q);
     return n && darf('lv_position', 'loeschen') && n.werte.stand !== 'beauftragt' ? [{ titel: 'Diese Nachtragsposition löschen', gefahr: true, tun: () => ausfuehren({ objekt: 'lv_position', art: 'loeschen', objektId: q.id }, 'Nachtragsposition löschen') }] : []; };
   return <><NachtragsangebotFenster /><LvBaum m={m} spalten={spalten} speicher="bp_spalten_auftraege" mitNachtraegen knoepfe={knoepfe} fuss={fuss()} bezeichnung={bezeichnung} titelMenue={titelMenue} menue={menue}
-    oben={() => (auftrag() ? undefined : <p class="hinweis-kasten lvt-hinweis-oben">Dieses LV ist noch nicht vergeben – unter „Angebote & Preisspiegel“ mit „Vergeben …“ beauftragen. Nachträge gibt es erst mit Auftrag.</p>)} /></>;
+    oben={() => (auftrag() ? undefined : ruhenderAuftrag(lv()) ? <RuhtHinweis lv={lv()} /> : <p class="hinweis-kasten lvt-hinweis-oben">Dieses LV ist noch nicht vergeben – unter „Angebote & Preisspiegel“ mit „Vergeben …“ beauftragen. Nachträge gibt es erst mit Auftrag.</p>)} /></>;
 }

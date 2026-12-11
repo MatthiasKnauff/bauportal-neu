@@ -232,6 +232,8 @@ const SUMME: FussZeile = { titel: 'Summe netto (ohne Bedarfs-/Wahlpositionen)', 
 export const LvBearbeiten = (m: Mitte) => <LvBaum m={m} spalten={() => LV_SPALTEN} speicher="bp_spalten_lv2" ansicht="lv" struktur mitNachtraegen fuss={[SUMME]} />;
 
 export function LvBaum(p: LvBaumProps): JSX.Element {
+  // Nachtragspositionen eines ruhenden Auftrags (Vergabe aufgehoben, lv.auftrag_ruht) stehen nicht in der Ausschreibung (LV bearbeiten)
+  const mitNt = (l: Zeile) => !!p.mitNachtraegen && !(p.struktur && l.werte.auftrag_ruht);
   // in der Ausschreibung (struktur) gibt es ein gelöschtes LV (lv_weg) nicht mehr – dann das erste, das noch dort steht
   const lv = () => { const l = lvVon(p.m); return p.struktur && l?.werte.lv_weg ? lebende('lv').filter((x) => x.werte.projekt === projektId() && !x.werte.lv_weg && !x.werte.archiviert).sort(lvFolge)[0] : l; };
   // Positionen mit Fotos, Dokumenten oder einer Ansicht (Wunsch 07.12.2026): ein kleines Zeichen im Baum
@@ -239,7 +241,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   // Höhe der Summen unter der Tabelle (Trenner, Wunsch 07.12.2026): nach oben ziehen macht sie höher, nach unten kleiner – null: so hoch wie nötig
   const positionen = createMemo(() => {
     if (!lv()) return [];
-    const alle = positionenDes(lv()!.id, !!p.mitNachtraegen).filter((x) => !p.ohneHinweise || !istHinweis(x.werte.art)), nur = p.nur?.();
+    const alle = positionenDes(lv()!.id, mitNt(lv()!)).filter((x) => !p.ohneHinweise || !istHinweis(x.werte.art)), nur = p.nur?.();
     if (!nur) return alle;
     const P = new Set(alle.filter((q) => q.werte.art !== 'titel' && nur(q))), oz = [...P].map((q) => String(q.werte.oz ?? ''));
     return alle.filter((q) => (q.werte.art === 'titel' ? oz.some((o) => o.startsWith(`${String(q.werte.oz ?? '')}.`)) : P.has(q)));
@@ -688,7 +690,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   // ein anderes LV anklicken: rechts sein Überblick – auch wenn vorher die Projektzeile gewählt war (Fehler 07.12.2026)
   const LvOrdner = (l: Zeile) => (
     <OrdnerZeile ebene={1} offen={false} klasse="lvt-lv" lv={l.id} klick={() => { wahl.setMarkiert(null); setLvZeiger(null); setProjektKarte(false); lvWaehlen(p.m, l.id); setLvZu(false); }}
-      text={<><b>{lvTitel(l)}</b><span class="lvt-still">{lvHinweis(l)}</span></>} summe={(s) => summeText(s, positionenDes(l.id, !!p.mitNachtraegen))} />
+      text={<><b>{lvTitel(l)}</b><span class="lvt-still">{lvHinweis(l)}</span></>} summe={(s) => summeText(s, positionenDes(l.id, mitNt(l)))} />
   );
   // ---------- Rechte Spalte (wie bisher): Gliederungspunkt NT · ⇤ · ⇥ · Löschen; Position Eigenschaften · ¶ · Löschen ----------
   const ebene = (id: string, r: -1 | 1) => {
@@ -777,7 +779,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
           <div class="lvt-zeilen">
             <Show when={zug()}>{(g) => <div class="lvt-ziel" style={{ top: `${g().y - 1}px` }} />}</Show>
             <OrdnerZeile ebene={0} offen klasse={`lvt-projekt${projektKarte() && p.struktur ? ' gewaehlt' : ''}`} klick={() => { if (!p.struktur) return; wahl.setMarkiert(null); setLvZeiger(null); setProjektKarte(true); p.m.onOeffnen(); }} text={<><b>{projektTitel(projekt()?.werte)}</b><span class="lvt-zahl">{lvs().length}</span></>}
-              summe={(s) => summeText(s, lvs().flatMap((l) => positionenDes(l.id, !!p.mitNachtraegen)))} />
+              summe={(s) => summeText(s, lvs().flatMap((l) => positionenDes(l.id, mitNt(l))))} />
             <For each={vorher()}>{LvOrdner}</For>
             <OrdnerZeile ebene={1} offen={!lvZu()} klasse="lvt-lv offen" dbl={() => ausschreibungsdatenOeffnen(lv()!)} klick={() => { if (projektKarte()) { setProjektKarte(false); p.m.onWahl(lv()!.id); } else if (lvZeiger() || wahl.markiert()) { wahl.setMarkiert(null); setLvZeiger(null); p.m.onWahl(lv()!.id); } else setLvZu(!lvZu()); }}
               text={<><b>{lvTitel(lv()!)}</b><span class="lvt-still">{lvHinweis(lv()!)}</span>

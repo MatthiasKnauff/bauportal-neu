@@ -102,5 +102,5 @@ export function lvStandVon(lv: Zeile): LvStand {
   const ang = lebende('angebot').filter((a) => a.werte.lv === lv.id), mitPreis = new Set([...preiseVon(ang).values()].map((x) => String(x.werte.angebot)));
   return lvStand({ aufgehoben: lv.werte.status === 'aufgehoben', angeschrieben: ang.filter((a) => a.werte.angeschrieben).length,
     eingegangen: ang.filter((a) => a.werte.eingang || mitPreis.has(a.id)).length, vergeben: ang.some((a) => a.werte.beauftragt === true),
-    abgerechnet: lebende('rechnung').some((r) => r.werte.lv === lv.id) });
+    abgerechnet: !lv.werte.auftrag_ruht && lebende('rechnung').some((r) => r.werte.lv === lv.id) });
 }

@@ -55,6 +55,9 @@ export const lv: ObjektModell = {
     // LV gelöscht, die Kette bleibt (wie bisher, 12.11.2026): Angebote, Auftrag, Aufmaß und Rechnungen bleiben unverändert – das LV steht nur
     // nicht mehr in der Ausschreibung. Leer = nicht gelöscht; sonst wann und wer.
     { name: 'lv_weg', titel: 'LV gelöscht (wann, wer)', art: 'text', verborgen: true },
+    // Vergabe aufgehoben, Nachträge oder Rechnungen sind geblieben (wie bisher, 11.12.2026): das Angebot, dessen Auftrag ruht – Nachträge und
+    // Rechnungen zählen dann nirgends mit, „Wieder beauftragen“ leert das Feld. Leer = nichts ruht.
+    { name: 'auftrag_ruht', titel: 'Auftrag ruht (Angebot)', art: 'text', verborgen: true },
     // Ausschreibung (wie im bisherigen Bauportal): „erbt“ = leer gilt die Angabe am Projekt bzw. die Vorgabe des Büros
     { name: 'vergabeart', titel: 'Vergabeart', art: 'auswahl', optionen: VERGABEARTEN, eigeneWerte: true, erbt: true, gruppe: 'Ausschreibung' },
     { name: 'vergabenummer', spalte: true, titel: 'Vergabenummer', art: 'text', gruppe: 'Ausschreibung' },

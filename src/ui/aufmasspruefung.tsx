@@ -25,6 +25,7 @@ import { istText } from '../kern/lvarten';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { holenText, merkenText } from './unterbau/speicher';
+import { RuhtHinweis, ruhenderAuftrag } from './vergabeaufheben';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { RaumWahl, raeumeVon, type Raum } from './raumwahl';
@@ -190,7 +191,8 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
         </RechnungsLeiste>
         <Show when={a.fest()}><p class="hinweis-kasten lvt-hinweis-oben">🔒 {String(a.r()!.werte.nummer ?? 'Diese Rechnung')} ist geprüft – das Aufmaß steht fest. Ändern erst nach „Prüfung zurücknehmen“ (nur bei der letzten).</p></Show>
         <Show when={a.r() && !nachAufmass(a.r()!)}><p class="hinweis-kasten lvt-hinweis-oben">{rechnungTitel(a.r()!, a.rechnungen())} wird ohne Aufmaß geprüft ({a.r()!.werte.art === 'stundenlohn' ? 'Stundenzettel' : 'Betrag oder Positionen von Hand'}) – unter „Rechnungen“.</p></Show>
-        <Show when={!a.auftrag()}><p class="hinweis-kasten lvt-hinweis-oben">Dieses LV ist noch nicht vergeben – ohne Auftrag gibt es keine EP für den Leistungsstand.</p></Show>
+        <RuhtHinweis lv={lv()} />
+        <Show when={!a.auftrag() && !ruhenderAuftrag(lv())}><p class="hinweis-kasten lvt-hinweis-oben">Dieses LV ist noch nicht vergeben – ohne Auftrag gibt es keine EP für den Leistungsstand.</p></Show>
       </>)} />
     <Show when={ueberschreiben()}>{(u) => {
       const zu = (auch: boolean) => { const { ohne, mit } = u(); setUeberschreiben(null); ausFirma(auch ? [...ohne, ...mit] : ohne); };

@@ -488,7 +488,7 @@ export function Rechnungen(m: Mitte): JSX.Element {
     <SchrittFenster />
     <Show when={ohneLv() && projektId()}><AuftragOhneLv projekt={projektId()!} onZu={() => setOhneLv(false)} onFertig={(id) => { setOhneLv(false); lvWaehlen(m, id); }} /></Show>
     <LvListe m={m} wertTitel="Zahlbetrag" wert={(l) => { const z2 = lvZahlen(l.id); return z2.auftrag ? z2.stand.aktuell : null; }}
-      zusatz={(l) => [l.werte.ohne_lv ? 'ohne LV' : '', lvZahlen(l.id).auftrag ? `🔒 ${name(lvZahlen(l.id).auftrag!.werte.bieter)}` : 'nicht vergeben'].filter(Boolean).join(' · ')} unter={unter} />
+      zusatz={(l) => [l.werte.ohne_lv ? 'ohne LV' : '', lvZahlen(l.id).auftrag ? `🔒 ${name(lvZahlen(l.id).auftrag!.werte.bieter)}` : l.werte.auftrag_ruht ? 'Auftrag ruht' : 'nicht vergeben'].filter(Boolean).join(' · ')} unter={unter} />
   </>);
 }
 

@@ -23,7 +23,8 @@ export function lvZahlenAus(d: LvDaten): LvZahlenRoh {
   const erster = w.find((x) => x.rang === 1), auftrag = d.angebote.find((x) => x.werte.beauftragt === true);
   const ohneLv = !!d.lv?.werte.ohne_lv;   // Auftrag ohne LV: die eingetragene Auftragssumme
   const nachlass = zahl(auftrag?.werte.nachlass), haupt = !auftrag ? 0 : ohneLv ? zahl(d.lv?.werte.auftragssumme) : w.find((x) => x.angebot === auftrag.id)?.nachLass ?? 0;
-  const rechnungen = [...d.rechnungen].sort((a, b) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')));
+  // ruht der Auftrag (Vergabe aufgehoben, lv.auftrag_ruht), zählen seine Rechnungen nicht
+  const rechnungen = d.lv?.werte.auftrag_ruht ? [] : [...d.rechnungen].sort((a, b) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')));
   // Leistungsstand: geprüfte Mengen (Aufmaß) × EP des Auftrags (Nachtragspositionen: ihr eigener EP), nach Nachlass
   const ep = epAus(d.angebote, d.preise), stand = standAus(zeilenBis(d.aufmass, rechnungen, null));
   const alle = nachKennung(alleP), menge = (y: E) => stand.get(y.id) ?? 0;

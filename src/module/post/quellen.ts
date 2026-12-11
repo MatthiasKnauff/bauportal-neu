@@ -85,12 +85,14 @@ export function offenFuer(d: OffenDaten, dazu: Partial<OffenQuellen>, o: { proje
   const ichW = d.lebende('benutzer').find((b) => b.id === d.ich)?.werte ?? {};
   const team = new Map(d.lebende('projektteam').map((t) => [t.id, t.werte]));
   const berichte = Object.fromEntries(d.lebende('tagesbericht').map((b) => [b.id, b]));
+  const ruht = new Set(d.lebende('lv').filter((l) => l.werte.auftrag_ruht).map((l) => l.id)), aktiv = (z: { werte: Record<string, unknown> }) => !ruht.has(String(z.werte.lv ?? ''));
   const punkte = allesOffen({ verzug: [], laufend: [], leistungen: [], ...dazu,
     werte: { planTage: wertVon(rg, 'planversand'), budgetToleranz: wertVon(rg, 'budget'), verzugAb: wertVon(rg, 'terminruege'), vergabeWochen: wert('vergabe'), firmaTage: wert('firma'), berichtTage: wert('tagesbericht') },
     ich: { id: d.ich, email: String(ichW.email ?? '') }, heute: d.heute,
     aufgaben: im(d.lebende('aufgabe')), team: (id) => team.get(id), eintraege: im(d.lebende('bericht_eintrag')), berichte, vorgaenge: im(d.lebende('postvorgang')),
     nachrichten: im(d.lebende('nachricht')), name: d.name,
-    rechnungen: d.darf('rechnung', 'schreiben') ? im(d.lebende('rechnung')) : [], nachtraege: d.darf('nachtrag', 'schreiben') ? im(d.lebende('nachtrag')) : [],
+    // was an einem ruhenden Auftrag hängt (Vergabe aufgehoben, lv.auftrag_ruht), ist kein To-do
+    rechnungen: d.darf('rechnung', 'schreiben') ? im(d.lebende('rechnung')).filter(aktiv) : [], nachtraege: d.darf('nachtrag', 'schreiben') ? im(d.lebende('nachtrag')).filter(aktiv) : [],
     angebote: d.darf('angebot', 'lesen') ? im(d.lebende('angebot')) : [], lvs: d.darf('lv', 'lesen') ? im(d.lebende('lv')) : [],
     akquisen: d.darf('akquise', 'lesen') ? d.lebende('akquise') : [],
     ueberschlaege: d.darf('akquise', 'lesen') && d.darf('honorar_ueberschlag', 'lesen') ? d.lebende('honorar_ueberschlag') : [],

@@ -1,7 +1,7 @@
 // Angebote & Preisspiegel (wie im bisherigen Bauportal): der LV-Baum (Baustein in lvbearbeiten.tsx) mit einer Spalte je Bieter:in –
 // EP direkt eintragen, je Titel und LV die Summe je Bieter:in, der günstigste Preis grün, mehr als 30 % vom Mittel orange, dazu das
 // Mittel. Unten Summe, Nachlass (% und/oder €), Skonto, Wertung mit Rang und „Vergeben …“. Oben: Bieter:in hinzufügen,
-// Vergabe aufheben, Nicht vergeben. Hinweistexte und Nachträge stehen nicht im Preisspiegel.
+// Vergabe aufheben (ui/vergabeaufheben), Nicht vergeben. Hinweistexte und Nachträge stehen nicht im Preisspiegel.
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { istZuschlag, lvMenge, wertung, zaehlt, zahl } from '../module/ava/rechnung';
@@ -31,26 +31,11 @@ import { hinweis } from './unterbau/meldungen';
 import { datumText, heuteIso as heute } from '../kern/datum';
 import { abweichungHtml, abweichungProzent } from '../kern/abweichung';
 import { holenText, merkenText } from './unterbau/speicher';
+import { ruhenderAuftrag, vergabeAufheben } from './vergabeaufheben';
 
 /** Gewählte Bieter:in im Preisspiegel (Klick auf den Spaltenkopf, wie bisher) – rechts steht ihre Karte. */
 export const [psAngebot, setPsAngebot] = createSignal<string | null>(null);
 const nurLesen = (id: string, aus = false) => lvSpalteLesen(id, aus);
-
-/** Vergabe aufheben (Preisspiegel und Aufträge): das LV steht wieder in der Ausschreibung, die Angebote sind wieder änderbar –
- *  nicht, solange Rechnungen am Auftrag hängen. */
-export function vergabeAufheben(lv: Zeile): void {
-  const a = angeboteVon(lv.id).find((x) => x.werte.beauftragt === true); if (!a) return;
-  const n = lebende('rechnung').filter((r) => r.werte.lv === lv.id).length;
-  if (n) { hinweis(`Zu diesem Auftrag gibt es schon ${n} ${n === 1 ? 'Rechnung' : 'Rechnungen'} – erst dort löschen, dann die Vergabe aufheben.`, { art: 'fehler' }); return; }
-  // Nachträge gehören zum Auftrag wie die Rechnungen (Fehler 10.12.2026: nach dem Aufheben stand ein Nachtrag ohne Auftrag im LV)
-  // ein Nachtrag ohne jede Zeile im LV und ohne Betrag hält nichts fest – er geht mit dem Aufheben weg (Fehler 11.12.2026: so einer war nirgends zu sehen und sperrte trotzdem)
-  const mitZeile = new Set(lebende('lv_position').filter((q) => q.werte.lv === lv.id && q.werte.nachtrag).map((q) => String(q.werte.nachtrag)));
-  const alleNt = lebende('nachtrag').filter((x) => x.werte.lv === lv.id), leer = alleNt.filter((x) => !mitZeile.has(x.id) && !Number(x.werte.betrag ?? 0));
-  const nt = alleNt.length - leer.length;
-  if (nt) { hinweis(`Zu diesem Auftrag gibt es schon ${nt} ${nt === 1 ? 'Nachtrag' : 'Nachträge'} – erst unter Aufträge → Nachträge löschen, dann die Vergabe aufheben.`, { art: 'fehler' }); return; }
-  ausfuehrenMehrere([...leer.map((x) => ({ objekt: 'nachtrag', art: 'loeschen' as const, objektId: x.id })), { objekt: 'angebot', art: 'aendern', objektId: a.id, werte: { beauftragt: false, auftragsdatum: null } }, { objekt: 'lv', art: 'aendern', objektId: lv.id, werte: { status: 'versendet' } }], `Vergabe an ${name(a.werte.bieter)} aufheben`);
-  hinweis(`Die Beauftragung von ${name(a.werte.bieter)} ist aufgehoben – das LV steht wieder in der Ausschreibung, die Angebote sind wieder änderbar.`);
-}
 
 export function Preisspiegel(m: Mitte): JSX.Element {
   const lv = () => lvVon(m);
@@ -189,10 +174,13 @@ export function VergabeFenster(p: { lv: Zeile; angebot: Zeile; summe: number; on
   const [datum, setDatum] = createSignal(heute());
   const ok = () => {
     const bieter = name(p.angebot.werte.bieter), summe = p.summe;
+    // ruht ein Auftrag an eine andere Firma (Vergabe aufgehoben, Nachträge/Rechnungen geblieben), gehörten die sonst plötzlich zur neuen
+    const ruht = ruhenderAuftrag(p.lv);
+    if (ruht && ruht.id !== p.angebot.id) { p.onZu(); hinweis(`Zu diesem LV ruht noch der Auftrag an ${name(ruht.werte.bieter)} mit Nachträgen oder Rechnungen – erst unter „Aufträge“ wieder beauftragen oder dessen Nachträge und Rechnungen löschen.`, { art: 'fehler' }); return; }
     ausfuehrenMehrere([
       ...angeboteVon(p.lv.id).filter((x) => x.werte.beauftragt === true && x.id !== p.angebot.id).map((x) => ({ objekt: 'angebot', art: 'aendern' as const, objektId: x.id, werte: { beauftragt: false } })),
       { objekt: 'angebot', art: 'aendern', objektId: p.angebot.id, werte: { beauftragt: true, auftragsdatum: datum() } },
-      { objekt: 'lv', art: 'aendern', objektId: p.lv.id, werte: { status: 'vergeben' } },
+      { objekt: 'lv', art: 'aendern', objektId: p.lv.id, werte: { status: 'vergeben', ...(ruht ? { auftrag_ruht: null } : {}) } },
     ], `Vergeben an ${bieter}`);
     p.onZu();
     hinweis(`Vergeben an ${bieter} – ${eur(summe)} € netto. Bauvertrag oder Auftragsschreiben unter „Aufträge“.`);
