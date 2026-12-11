@@ -1,4 +1,5 @@
-// LV: Trenner über den Summen (Wunsch 07.12.2026) – nach oben ziehen macht die Summen höher, nach unten kleiner. Läuft nach ava.mjs
+// LV: die Summen stehen fest unter der Liste, ganz sichtbar, ohne eigenes Scrollen und ohne Trenner (Entscheidung 11.12.2026 – vorher
+// Trenner zum Kleinerziehen, 07.12.2026). Läuft nach ava.mjs
 import { chromium } from 'playwright';
 const br = await chromium.launch();
 const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage();
@@ -11,11 +12,8 @@ await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
 const zeilen = a.locator('.lvt-zeilen .lvt-zeile'); await zeilen.first().waitFor(); await a.waitForTimeout(600);
 const rechts = () => a.locator('.platz-rechts').innerText();
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
-const g = a.locator('.lvt-fuss .griff-trenner'); await g.waitFor();
-const hz = async () => a.locator('.lvt-fuss-zeilen').evaluate((e) => e.getBoundingClientRect().height);
-const zieh = async (dy) => { const b = await g.boundingBox(); await a.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await a.mouse.down(); await a.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + dy, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(200); };
-const h0 = await hz(); await zieh(-100); const h1 = await hz(); await zieh(80); const h2 = await hz();
-pruef(h1 > h0 + 80, `nach oben gezogen: höher (${h0} → ${h1})`);
-pruef(h2 < h1 - 60, `nach unten gezogen: kleiner (${h1} → ${h2})`);
+pruef(await a.locator('.lvt-fuss .griff-trenner').count() === 0, 'kein Trenner über den Summen');
+const f = await a.locator('.lvt-fuss-zeilen').evaluate((e) => ({ passt: e.scrollHeight <= e.clientHeight + 1, rollt: getComputedStyle(e).overflowY }));
+pruef(f.passt && f.rollt === 'visible', `die Summen stehen ganz da und scrollen nicht in sich (${JSON.stringify(f)})`);
 pruef(!fehler.length, `keine JS-Fehler ${fehler.join(' | ')}`);
 await br.close();

@@ -1895,7 +1895,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .pos-element-text { display: flex; flex-direction: column; gap: calc(6 * var(--px)); align-items: flex-start; min-width: 0; }
 .lvt-anhang { display: inline-flex; margin-left: calc(6 * var(--px)); color: var(--akzent); vertical-align: middle; }
 /* Summen unter der Tabelle: Höhe am Trenner ziehen (Wunsch 07.12.2026) – was nicht passt, rollt im Fuß */
-.lvt-fuss-zeilen { overflow-y: auto; } .lvt-fuss > .griff-trenner { position: sticky; top: 0; } .lvt-fuss .lvt-zeile:first-child { font-weight: 600; } .lvt-fuss .lvt-zeile.stark { font-weight: 700; }
+.lvt-fuss .lvt-zeile:first-child { font-weight: 600; } .lvt-fuss .lvt-zeile.stark { font-weight: 700; }
 .lvt-fuss .lvt-zeile { height: auto; } .lvt-fuss .lvt-zelle { height: auto; min-height: calc(30 * var(--px)); line-height: 1.3; padding-top: calc(6 * var(--px)); padding-bottom: calc(6 * var(--px)); white-space: normal; }
 .lvt-zelle.geerbt { color: var(--text-still); font-style: italic; }
 .lvt-zelle:not(.ed):not(:first-child) { color: color-mix(in srgb, var(--text) 82%, var(--flaeche)); }
