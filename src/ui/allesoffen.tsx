@@ -279,6 +279,9 @@ export function AllesOffen(p: Mitte): JSX.Element {
   // Breite der Vorschläge neben den Kästen (Wunsch 05.12.2026): ziehbar wie zwischen den Plätzen, nur dezenter – gemerkt je Gerät
   const [vorschlagB, setVorschlagB] = createSignal(holen('post.offen.vorschlagbreite', 360));
   const erledigtTage = () => Number(sicht.post_einstellung?.[POST_EINSTELLUNG_ID]?.werte.erledigt_tage ?? 7) || 7;
+  // Entscheidung E2 (11.12.2026): „Wichtiges zuerst“ als Schalter (gemerkt) statt als Filter – Wichtiges steht in jeder Gruppe oben, nichts verschwindet
+  const [wichtigZuerst, setWichtigZuerst] = createSignal(holen('post.offen.wichtigzuerst', false));
+  const zuerst = (L: OffenPunkt[]) => (wichtigZuerst() ? [...L].sort((a, b) => Number(!!b.wichtig) - Number(!!a.wichtig)) : L);
   const projekt = () => (nurProjekt() ? projektId() : null);
   const alle = createMemo(() => offenePunkte(projekt()));
   const filterWahl = () => OFFEN_FILTER.filter((f) => f.k === 'alle' || alle().some((x) => passtFilter(x, f.k)));
@@ -292,14 +295,14 @@ export function AllesOffen(p: Mitte): JSX.Element {
   // Vorschläge: nach Zeit – „Nach Projekten“ auch sie je Projekt (Wunsch 10.12.2026, gleiche Reihenfolge wie die Kästen der To-dos),
   // innerhalb eines Projekts nach Zeit
   const gruppen = createMemo(() => {
-    const zeit = nachZeit(geteilt().vorschlaege, heute());
+    const zeit = nachZeit(geteilt().vorschlaege, heute()).map((g) => ({ ...g, punkte: zuerst(g.punkte) }));
     if (!jeProjekt()) return zeit;
     const m = new Map<string, OffenPunkt[]>();
     for (const x of zeit.flatMap((g) => g.punkte)) m.set(x.projekt, [...(m.get(x.projekt) ?? []), x]);
-    return [...m.entries()].map(([k, L]) => ({ titel: k ? verweisname('projekt', k) : 'ohne Projekt', punkte: L, rot: L.some((x) => !!x.faellig && x.faellig < heute()), k }))
+    return [...m.entries()].map(([k, L0]) => { const L = zuerst(L0); return { titel: k ? verweisname('projekt', k) : 'ohne Projekt', punkte: L, rot: L.some((x) => !!x.faellig && x.faellig < heute()), k }; })
       .sort((a, b) => projektFolge(a.k, b.k));
   });
-  const todoGruppen = createMemo(() => nachZeit(geteilt().todos, heute()));
+  const todoGruppen = createMemo(() => nachZeit(geteilt().todos, heute()).map((g) => ({ ...g, punkte: zuerst(g.punkte) })));
   const erledigt = createMemo(() => { if (!mitErledigt()) return { todos: [], vorschlaege: [] };
     const e = erledigte({ aufgaben: lebende('aufgabe'), eintraege: lebende('bericht_eintrag'), ich: ich().id, ab: datumPlus(heute(), { tage: -erledigtTage() }), projekt: projekt() ?? null, team: (id) => sicht.projektteam?.[id]?.werte });
     return { todos: e.todos.filter(passtSuche), vorschlaege: e.vorschlaege.filter((x) => passtFilter(x, aktiv()) && passtSuche(x)) }; });
@@ -316,7 +319,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
     for (const x of todoGruppen().flatMap((g) => g.punkte)) m.set(x.projekt, [...(m.get(x.projekt) ?? []), x]);
     for (const x of erledigt().todos) if (!m.has(x.projekt)) m.set(x.projekt, []);
     const name = (k: string) => (k ? verweisname('projekt', k) : 'ohne Projekt');
-    return [...m.entries()].map(([k, L]) => ({ k, titel: name(k), punkte: L, erledigt: erledigt().todos.filter((x) => x.projekt === k), rot: L.some((x) => !!x.faellig && x.faellig < heute()) }))
+    return [...m.entries()].map(([k, L0]) => { const L = zuerst(L0); return { k, titel: name(k), punkte: L, erledigt: erledigt().todos.filter((x) => x.projekt === k), rot: L.some((x) => !!x.faellig && x.faellig < heute()) }; })
       .sort((a, b) => projektFolge(a.k, b.k));
   });
   const rueber = (x: OffenPunkt) => { const id = inMeineTodos(x); if (id && offenWahl()?.key === x.key) { setOffenWahl(null); p.onWahl(id); } };
@@ -343,6 +346,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
   createEffect(() => p.setKnoepfe([
     { titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', tun: () => setNeuWahlOffen(projektId() ?? '') },
     { titel: 'Erledigte', zeichen: 'haken', gruppe: 'Ansicht', an: mitErledigt(), tun: () => { setMitErledigt(!mitErledigt()); merken('post.offen.erledigt', mitErledigt()); } },
+    { titel: 'Wichtiges zuerst', zeichen: 'weisung', gruppe: 'Ansicht', an: wichtigZuerst(), hilfe: 'Wichtiges steht in jeder Gruppe oben', tun: () => { setWichtigZuerst(!wichtigZuerst()); merken('post.offen.wichtigzuerst', wichtigZuerst()); } },
     { titel: 'Nach Projekten', zeichen: 'kacheln', gruppe: 'Ansicht', an: jeProjekt(), tun: () => { setJeProjekt(!jeProjekt()); merken('post.offen.jeprojekt', jeProjekt()); } },
     ...(darf('eingang', 'schreiben') ? [{ titel: 'Postfach lesen', zeichen: 'aktualisieren', gruppe: 'Post', tun: postfachLesen }] : []),
     // Ausgabe (Wunsch 05.12.2026): was die Liste gerade zeigt – To-dos als Liste, Mängel als Mängelliste, alles als Excel
