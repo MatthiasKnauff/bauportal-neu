@@ -269,5 +269,15 @@ ok((await S()).angebot_preis.some((x) => x.werte.angebot === ang2 && x.werte.ep 
   const E = async () => (await (await a.request.get(`${B}/api/online/eingang`)).json()).eingaenge.filter((x) => !x.gesehen).length; const vor = await E();
   await a.locator('.alles-offen .ao-titel', { hasText: 'Bieterfrage' }).first().dblclick(); await a.waitForTimeout(1200);
   ok(await E() === vor - 1 && /app=ava/.test(a.url()), 'Doppelklick: führt in die Ausschreibung und hakt die Nachricht für mich ab – ' + a.url().slice(-70)); }
+// Verlauf als Chronik (11.12.2026): das Eingegangene steht dabei; ab Werk dieses Projekt, umschaltbar auf alle; „Neu …“ in der Leiste
+{ await a.goto(B + '/?app=post&ansicht=verlauf'); const v = a.locator('.post-verlauf'); await v.waitFor(); await a.waitForTimeout(1200);
+  const t = await v.innerText();
+  ok(/Eingegangen: Bieterfrage/.test(t) && /Eingegangen: Angebot/.test(t), 'Verlauf: online Eingegangenes steht in der Chronik');
+  { const L = a.getByRole('toolbar', { name: 'Menüleiste' }); ok(await L.getByRole('button', { name: /^Neu/ }).count() >= 1, 'Verlauf: „Neu …“ in der Leiste – ' + (await L.getByRole('button').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label') || x.textContent).join('|'))).slice(0, 200)); }
+  await v.getByRole('radio', { name: 'Eingegangen' }).click(); await a.waitForTimeout(300);
+  const nur = await v.locator('tbody tr, .tab-zeile').count();
+  await v.getByRole('radio', { name: 'Alle Projekte' }).click(); await a.waitForTimeout(1000);
+  ok(/Projekt/.test(await v.innerText()) && await v.locator('tbody tr, .tab-zeile').count() >= nur, 'Alle Projekte: Spalte „Projekt“ kommt dazu'); 
+  await v.getByRole('radio', { name: 'Alle Projekte' }).evaluate(() => 0); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

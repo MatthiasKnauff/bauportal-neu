@@ -1,6 +1,8 @@
 // Post & Vorgänge in der Oberfläche: was ein Vorgang ab Werk mitbringt (Datum, wer, Satz der Art), der Satz im Schreiben an die Firma,
 // „Neu …“ wie bisher (Vorgang festhalten, Nachricht, Schreiben nach VOB/B) und die Mängel bzw. Ausfälle der Firma aus dem Bautagebuch.
-import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createResource, createSignal, type JSX } from 'solid-js';
+import type { OnlineEingang } from '../module/post/online';
+import { holen, merken } from './unterbau/speicher';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { neueTodoOeffnen, projektOptionen } from './neuetodo';
 import type { Vorlage, Zeile } from '../kern/befehl';
@@ -18,7 +20,7 @@ import { FeldEingabe } from './baukasten/feld';
 import { NachrichtAnhaenge, mailSchreiben } from './versand';
 import { karteOeffnen } from './unterbau/kartendialog';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
-import { springeZu } from './sprung';
+import { appOeffnen, springeZu } from './sprung';
 import { abnahmeNeu } from './abnahme';
 import { bezugAuf, erkennen, mitBezug, ruegeText, ruegeVorschlaege } from '../module/post/ruegesuche';
 import type { Befehl } from './suche';
@@ -261,13 +263,18 @@ export function NeuWahl() {
 // Gezeigt mit dem Baustein Tabelle (Spaltenwahl, Sortieren, Filterzeile); die Zeilen sind ein Blick auf zwei Objektarten, kein eigenes Objekt.
 const VERLAUF: ObjektModell = { name: 'postverlauf', titel: 'Eintrag', titelMehrzahl: 'Verlauf', anzeigeFeld: 'betreff', rechte: { lesen: [], schreiben: [], loeschen: [] }, felder: [
   { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 110 },
+  { name: 'projektname', titel: 'Projekt', art: 'text', inListe: true, breite: 200 },
   { name: 'art', titel: 'Art', art: 'text', inListe: true, breite: 220 },
   { name: 'mit', titel: 'Mit wem', art: 'text', inListe: true, breite: 220 },
   { name: 'betreff', titel: 'Betreff', art: 'text', inListe: true, breite: 360 },
   { name: 'von', titel: 'Von', art: 'text', inListe: true, breite: 160 },
   { name: 'stand', titel: 'Stand', art: 'text', inListe: true, breite: 130 },
 ] };
-const VERLAUF_ARTEN = [{ k: 'alle', titel: 'Alles' }, { k: 'vorgang', titel: 'Vorgänge' }, { k: 'ruege', titel: 'Rügen' }, { k: 'entwurf', titel: 'Entwürfe' }, { k: 'abnahme', titel: 'Abnahmen' }, { k: 'nachricht', titel: 'Nachrichten' }, { k: 'pdf', titel: 'PDFs' }] as const;
+// Entwurf „Post & Vorgänge neu“ (entschieden 11.12.2026): der Verlauf ist die Chronik des Projekts – dazu, was online eingegangen ist (zentraler
+// Eingang), und die Besprechungen; ab Werk dieses Projekt, umschaltbar auf alle (E4)
+/** in einem Projekt: ohne die Spalte „Projekt“ */
+const VERLAUF_EIN_PROJEKT: ObjektModell = { ...VERLAUF, felder: VERLAUF.felder.filter((f) => f.name !== 'projektname') };
+const VERLAUF_ARTEN = [{ k: 'alle', titel: 'Alles' }, { k: 'eingegangen', titel: 'Eingegangen' }, { k: 'vorgang', titel: 'Vorgänge' }, { k: 'ruege', titel: 'Rügen' }, { k: 'entwurf', titel: 'Entwürfe' }, { k: 'abnahme', titel: 'Abnahmen' }, { k: 'besprechung', titel: 'Besprechungen' }, { k: 'nachricht', titel: 'Nachrichten' }, { k: 'pdf', titel: 'PDFs' }] as const;
 
 /** Schreiben an die Firma (Arten mit Satz, z. B. Rügen, Anordnung, Bedenken): ein Entwurf, bis es per Mail rausging oder als PDF gemacht
  *  wurde (wie bisher „Briefe“ – gespeicherte, noch nicht versendete Schreiben). Notizen sind keine Schreiben. */
@@ -324,43 +331,60 @@ export function PostVerlauf(p: Mitte): JSX.Element {
   const [sortierung, setSortierung] = createSignal<Sortierung>({ feld: 'datum', ab: true });
   let steuer: TabellenSteuer | undefined;
   const projekt = () => String(p.fest().projekt ?? '');
+  // E4: ab Werk dieses Projekt, umschaltbar auf alle Projekte (gemerkt wie in „Alles offen“)
+  const [alleProjekte, setAlleProjekte] = createSignal(holen('post.verlauf.alle', false));
+  const im = (pr: unknown) => alleProjekte() || pr === projekt(), pn = (pr: unknown) => (alleProjekte() && pr ? verweisname('projekt', String(pr)) : '');
+  // was online eingegangen ist (zentraler Eingang): Angebot, Rechnung, Nachtrag, Bieterfrage, Unterlagen …
+  const [online] = createResource(() => (alleProjekte() ? '' : projekt()), (pr) => ruf<{ eingaenge: OnlineEingang[] }>(`/api/online/eingang${pr ? `?projekt=${encodeURIComponent(pr)}` : ''}`).then((r) => r.eingaenge, () => [] as OnlineEingang[]));
   const artTitel = (a: unknown) => VORGANGSARTEN.find((x) => x.wert === a)?.titel ?? String(a ?? '');
-  const zeilen = createMemo((): (Zeile & { quelle: 'postvorgang' | 'nachricht' | 'abnahme' | 'dokument'; ruege: boolean; meins: boolean })[] => [
-    ...lebende('postvorgang').filter((v) => v.werte.projekt === projekt()).map((v) => ({ ...v, quelle: 'postvorgang' as const, ruege: RUEGEN.includes(String(v.werte.art)), meins: v.werte.von === ich().id,
+  const roh = createMemo((): (Zeile & { projekt: unknown; quelle: 'postvorgang' | 'nachricht' | 'abnahme' | 'dokument' | 'online' | 'baubesprechung'; ruege: boolean; meins: boolean })[] => [
+    ...(online() ?? []).map((x) => ({ id: `online:${x.id}`, geloescht: false, projekt: x.projekt, quelle: 'online' as const, ruege: false, meins: false,
+      werte: { datum: x.zeit.slice(0, 10), art: `Eingegangen: ${x.wort}`, mit: x.von, betreff: [x.titel, x.text].filter(Boolean).join(' – '), von: '', stand: x.gesehen ? 'gesehen' : 'neu' } }) as never),
+    ...lebende('baubesprechung').filter((b) => im(b.werte.projekt)).map((b) => ({ ...b, projekt: b.werte.projekt, quelle: 'baubesprechung' as const, ruege: false, meins: false,
+      werte: { datum: (b.werte.datum as string | null) ?? null, art: 'Besprechung', mit: String(b.werte.ort ?? ''), betreff: [b.werte.nummer ? `Nr. ${String(b.werte.nummer)}` : '', String(b.werte.thema ?? '')].filter(Boolean).join(' · '), von: '', stand: '' } })),
+    ...lebende('postvorgang').filter((v) => im(v.werte.projekt)).map((v) => ({ ...v, projekt: v.werte.projekt, quelle: 'postvorgang' as const, ruege: RUEGEN.includes(String(v.werte.art)), meins: v.werte.von === ich().id,
       werte: { datum: v.werte.datum ?? null, art: artTitel(v.werte.art), mit: [v.werte.firma && verweisname('kontakt', String(v.werte.firma)), v.werte.person].filter(Boolean).join(' · '), betreff: v.werte.betreff ?? '',
         von: v.werte.von ? verweisname('benutzer', String(v.werte.von)) : '', stand: standVorgang(v) } })),
-    ...lebende('nachricht').filter((n) => n.werte.projekt === projekt()).map((n) => ({ ...n, quelle: 'nachricht' as const, ruege: false, meins: false,
+    ...lebende('nachricht').filter((n) => im(n.werte.projekt)).map((n) => ({ ...n, projekt: n.werte.projekt, quelle: 'nachricht' as const, ruege: false, meins: false,
       werte: { datum: String(n.werte.verschickt_am || n.werte.faellig || '').slice(0, 10) || null, art: 'Nachricht', mit: n.werte.kontakt ? verweisname('kontakt', String(n.werte.kontakt)) : String(n.werte.an ?? ''),
         betreff: n.werte.betreff ?? '', von: '', stand: modell('nachricht').felder.find((f) => f.name === 'stand')?.optionen?.find((o) => o.wert === n.werte.stand)?.titel ?? '' } })),
     // Abnahmen vor Ort (wie bisher im Verlauf): mit Firma, Arbeiten und Stand
-    ...lebende('abnahme').filter((x) => x.werte.projekt === projekt()).map((x) => ({ ...x, quelle: 'abnahme' as const, ruege: false, meins: false,
+    ...lebende('abnahme').filter((x) => im(x.werte.projekt)).map((x) => ({ ...x, projekt: x.werte.projekt, quelle: 'abnahme' as const, ruege: false, meins: false,
       werte: { datum: (x.werte.abnahme_am as string | null) ?? null, art: x.werte.nachtrag_zu ? 'Abnahme (Nachtrag)' : 'Abnahme', mit: x.werte.firma ? verweisname('kontakt', String(x.werte.firma)) : '',
         betreff: x.werte.arbeiten ?? '', von: '', stand: x.werte.abgeschlossen ? 'abgeschlossen' : x.werte.inhalt_fest ? 'unterschrieben' : 'offen' } })),
     // erzeugte und abgelegte PDFs (Wunsch 04.12.2026): Tagesbericht, Vertrag, Rechnung, Rügen … – mit dem Eintrag verknüpft, hier mit Datum
-    ...lebende('dokument').filter((d) => d.werte.projekt === projekt() && d.werte.bezug_objekt && d.werte.ort === 'ablage' && /\.pdf$/i.test(String(d.werte.name ?? ''))).map((d) => ({ ...d, quelle: 'dokument' as const, ruege: false, meins: false,
+    ...lebende('dokument').filter((d) => im(d.werte.projekt) && d.werte.bezug_objekt && d.werte.ort === 'ablage' && /\.pdf$/i.test(String(d.werte.name ?? ''))).map((d) => ({ ...d, projekt: d.werte.projekt, quelle: 'dokument' as const, ruege: false, meins: false,
       werte: { datum: (d.werte.eingang as string | null) ?? null, art: String(d.werte.art ?? 'PDF'), mit: '', betreff: String(d.werte.name ?? ''), von: '', stand: 'im Projektordner' } })),
   ]);
+  const zeilen = createMemo((): (Zeile & { projekt: unknown; quelle: 'postvorgang' | 'nachricht' | 'abnahme' | 'dokument' | 'online' | 'baubesprechung'; ruege: boolean; meins: boolean })[] => roh().map((z) => ({ ...z, werte: { ...z.werte, projektname: pn(z.projekt) } })));
   const passt = (z: ReturnType<typeof zeilen>[number], k: (typeof VERLAUF_ARTEN)[number]['k']) =>
-    k === 'alle' || (k === 'nachricht' ? z.quelle === 'nachricht' : k === 'pdf' ? z.quelle === 'dokument' : k === 'ruege' ? z.ruege : k === 'abnahme' ? z.quelle === 'abnahme'
+    k === 'alle' || (k === 'eingegangen' ? z.quelle === 'online' : k === 'besprechung' ? z.quelle === 'baubesprechung' : k === 'nachricht' ? z.quelle === 'nachricht' : k === 'pdf' ? z.quelle === 'dokument' : k === 'ruege' ? z.ruege : k === 'abnahme' ? z.quelle === 'abnahme'
       : k === 'entwurf' ? z.quelle === 'postvorgang' && String(z.werte.stand).startsWith('Entwurf') : z.quelle === 'postvorgang');
   const gezeigt = () => { const q = such().trim().toLowerCase(); return zeilen().filter((z) => passt(z, art())
     && (!nurMeine() || z.meins) && (!q || Object.values(z.werte).join(' ').toLowerCase().includes(q))); };
-  const oeffnen = (id: string | null) => { const z = zeilen().find((x) => x.id === id); if (!z) return p.onWahl(null); if (z.quelle === 'postvorgang') p.onWahl(z.id); else if (z.quelle === 'dokument') window.open(`/api/dokument/original/${z.id}`, '_blank', 'noopener'); else if (z.quelle === 'abnahme') springeZu('abnahme', z.id, { projekt: projekt(), modul: 'post', ansicht: 'abnahmen' }); else alsFensterOeffnen(modell('nachricht'), z.id); };
+  const oeffnen = (id: string | null) => { const z = zeilen().find((x) => x.id === id); if (!z) return p.onWahl(null);
+    if (z.quelle === 'online') { const e = (online() ?? []).find((x) => `online:${x.id}` === z.id); void ruf('/api/online/gesehen', { ids: [e?.id] }).catch(fehlerMelden);
+      if (e?.lv) springeZu('lv', e.lv, { projekt: e.projekt, modul: 'ava', ansicht: e.ansicht }); else appOeffnen('ava', e?.ansicht ?? ''); return; }
+    if (z.quelle === 'baubesprechung') { springeZu('baubesprechung', z.id, { projekt: String(z.projekt ?? projekt()), modul: 'post', ansicht: 'besprechungen' }); return; } if (z.quelle === 'postvorgang') p.onWahl(z.id); else if (z.quelle === 'dokument') window.open(`/api/dokument/original/${z.id}`, '_blank', 'noopener'); else if (z.quelle === 'abnahme') springeZu('abnahme', z.id, { projekt: projekt(), modul: 'post', ansicht: 'abnahmen' }); else alsFensterOeffnen(modell('nachricht'), z.id); };
   // Export wie bisher als CSV (für Excel: Semikolon, mit BOM)
   const exportieren = () => { const z = steuer?.alsZeilen() ?? []; herunterladen('﻿' + z.map((r) => r.map((w) => `"${String(w instanceof Date ? w.toLocaleDateString('de-DE') : w ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n'),
     `Verlauf ${verweisname('projekt', projekt())}.csv`, 'text/csv;charset=utf-8'); };
-  p.setKnoepfe([{ titel: 'Export CSV', zeichen: 'export', gruppe: 'Datei', tun: exportieren }]);
+  p.setKnoepfe([...(darf('postvorgang', 'schreiben') ? [{ titel: 'Neu …', zeichen: 'neu' as const, gruppe: 'Neu', haupt: true, tun: () => setNeuWahlOffen(projekt()) }] : []),
+    { titel: 'Export CSV', zeichen: 'export', gruppe: 'Datei', tun: exportieren }]);
   return (
     <div class="post-verlauf">
       <div class="nv-kopf">
+        <div class="auswahl segment klein ao-umfang" role="radiogroup" aria-label="Welche Projekte">
+          <button type="button" role="radio" aria-checked={!alleProjekte()} classList={{ aktiv: !alleProjekte() }} onClick={() => { setAlleProjekte(false); merken('post.verlauf.alle', false); }}>{String(sicht.projekt?.[projekt()]?.werte.nummer || verweisname('projekt', projekt()))}</button>
+          <button type="button" role="radio" aria-checked={alleProjekte()} classList={{ aktiv: alleProjekte() }} onClick={() => { setAlleProjekte(true); merken('post.verlauf.alle', true); }}>Alle Projekte</button></div>
         <div class="auswahl klein" role="radiogroup" aria-label="Was zeigen">
           <For each={VERLAUF_ARTEN}>{(a) => <button type="button" role="radio" aria-checked={art() === a.k} classList={{ aktiv: art() === a.k }} onClick={() => setArt(a.k)}>
             {a.titel} {zeilen().filter((z) => passt(z, a.k)).length}</button>}</For></div>
         <label class="vr-nur"><input type="checkbox" checked={nurMeine()} onChange={(e) => setNurMeine(e.currentTarget.checked)} /> nur meine</label>
         <input type="search" class="nv-such" placeholder="Firma, Betreff, Art …" aria-label="Im Verlauf suchen" value={such()} onInput={(e) => setSuch(e.currentTarget.value)} />
       </div>
-      <Tabelle modell={VERLAUF} zeilen={gezeigt()} gewaehlt={p.gewaehlt()} onWahl={oeffnen} sort={sortierung} onSort={setSortierung} steuer={(s) => (steuer = s)}
-        leer={zeilen().length ? 'Nichts in dieser Auswahl.' : 'Mit diesem Projekt ging noch nichts hin und her – „Neu …“ unter Vorgänge legt etwas an.'} />
+      <Tabelle modell={alleProjekte() ? VERLAUF : VERLAUF_EIN_PROJEKT} zeilen={gezeigt()} gewaehlt={p.gewaehlt()} onWahl={oeffnen} sort={sortierung} onSort={setSortierung} steuer={(s) => (steuer = s)}
+        leer={zeilen().length ? 'Nichts in dieser Auswahl.' : 'Mit diesem Projekt ging noch nichts hin und her – „Neu …“ legt etwas an.'} />
     </div>
   );
 }
