@@ -11,7 +11,9 @@ type E = { id: string; werte: Werte };
 /** aufteilung: wohin die Zeile beim Aufteilen auf mehrere LVs gehört (Gebäudemodell: Leistungsbereich, sonst Kostengruppe) */
 export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'normal'; kurztext: string; langtext: string; menge: number | null; einheit: string; herkunft: string[]; katalog?: string; ep?: number | null; aufteilung?: string; skizze?: string; skizzeMass?: string; massVorgabe?: boolean;
   /** Kostengruppe nach DIN 276, wo die Quelle sie eindeutig kennt (Fenster, Türen, Zubehör – Wunsch 10.12.2026) – nur beim Anlegen */
-  kg?: string }   // skizze: Ansicht (SVG) aus der Fenster- & Türliste, skizzeMass: dieselbe mit Maßen; massVorgabe: mit Maßen, solange die Position nichts anderes sagt   // ep: Schätzpreis (nur beim Anlegen, z. B. aus der Kostenermittlung)
+  kg?: string;
+  /** Stichwort für den Leistungsbereich (Gewerk), wo die Quelle es kennt – gesetzt nur, wenn genau ein Gewerk dazu passt */
+  gewerkWort?: string }   // skizze: Ansicht (SVG) aus der Fenster- & Türliste, skizzeMass: dieselbe mit Maßen; massVorgabe: mit Maßen, solange die Position nichts anderes sagt   // ep: Schätzpreis (nur beim Anlegen, z. B. aus der Kostenermittlung)
 
 /** Kurzer, fester Fingerabdruck eines Textes (FNV-1a, 8 Hex-Zeichen). */
 export function abdruck(s: string): string {

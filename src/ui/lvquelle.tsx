@@ -64,12 +64,20 @@ export function tuerPlan(liste: Zeile, g: Gattung, ersatz?: Map<string, Zeile['w
   return tuerenInsLv(lebende('tuer').map(mit).filter((z) => z.werte.liste === liste.id && gattungVon(z.werte) === g && !direkt.has(z.id) && z.werte.nicht_ins_lv !== true), quellenId(liste.id, g), insLvArt(sicht.tuerliste?.[liste.id]?.werte ?? liste.werte, gebaeudedaten(String(liste.werte.projekt ?? ''))));
 }
 /** Schlüssel einer Position, die direkt für ein Element steht: „<Element>#<Gattung>|element“ – quelleVon ist dann „<Element>#<Gattung>“. */
-/** Kostengruppe einer neuen Zeile, wo die Quelle sie eindeutig kennt (Fenster 334 …, Wunsch 10.12.2026): nur, wenn das LV selbst keine hat
+/** Kostengruppe und Leistungsbereich einer neuen Zeile, wo die Quelle sie eindeutig kennt (Fenster 334 …, Wunsch 10.12.2026): KG nur, wenn das LV selbst keine hat
  *  (sonst gilt die des LV) und es die Kostengruppe genau einmal gibt; dazu dieselbe Nummer für die HOAI (DIN 276-1 2008). */
-export function kgWerte(z: { kg?: string }, lv: Zeile): Werte {
-  if (!z.kg || lv.werte.kostengruppe) return {};
-  const k = lebende('kostengruppe').filter((x) => String(x.werte.nummer ?? '').trim() === z.kg);
-  return { ...(k.length === 1 ? { kostengruppe: k[0]!.id } : {}), kg_2008: z.kg };
+export function kgWerte(z: { kg?: string; gewerkWort?: string }, lv: Zeile): Werte {
+  const aus: Werte = {};
+  if (z.kg && !lv.werte.kostengruppe) {
+    const k = lebende('kostengruppe').filter((x) => String(x.werte.nummer ?? '').trim() === z.kg);
+    Object.assign(aus, k.length === 1 ? { kostengruppe: k[0]!.id } : {}, { kg_2008: z.kg });
+  }
+  // Leistungsbereich nur, wenn das LV keinen hat und genau ein Gewerk zum Stichwort passt (z. B. „Fenster“) – sonst lieber leer
+  if (z.gewerkWort && !lv.werte.gewerk) {
+    const g = lebende('gewerk').filter((x) => String(x.werte.name ?? '').toLowerCase().includes(z.gewerkWort!));
+    if (g.length === 1) aus.leistungsbereich = g[0]!.id;
+  }
+  return aus;
 }
 export const direktSchluessel = (element: string, g: Gattung) => `${quellenId(element, g)}|element`;
 /** Die Elemente, die direkt an einer lebenden LV-Position hängen. */

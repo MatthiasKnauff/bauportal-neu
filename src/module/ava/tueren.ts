@@ -199,7 +199,7 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
     for (const [k, zeilen] of je) {
       const w = zeilen[0]!.werte;
       aus.push({
-        schluessel: `${listeId}|${gruppe}|${abdruck(k)}`, art: 'normal', kg: kgVon(gruppe),
+        schluessel: `${listeId}|${gruppe}|${abdruck(k)}`, art: 'normal', kg: kgVon(gruppe), gewerkWort: gruppe === 'Fenster' ? 'fenster' : 'tür',
         // Textform „ausführlich“: jede Position mit allen Merkmalen, ohne Systembeschreibung
         kurztext: lang ? `${t(w, 'art') || (gruppe === 'Fenster' ? 'Fenster' : 'Tür')}${t(w, 'b') && t(w, 'h') ? ` ${t(w, 'b')} × ${t(w, 'h')}` : ''}` : `${t(w, 'art') || (gruppe === 'Fenster' ? 'Fenster' : 'Tür')} gemäß vorangegangener Systembeschreibung`,
         langtext: positionsText(zeilen, gemeinsam, gruppe), menge: zeilen.reduce((s, x) => s + Math.max(1, Math.round(Number(x.werte.anzahl ?? 1)) || 1), 0), einheit: 'St',
