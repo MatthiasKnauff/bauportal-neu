@@ -709,6 +709,11 @@ export function Versand(p: Mitte): JSX.Element {
     ...(lv() && darf('angebot', 'schreiben') ? [{ titel: 'Bieter:in', zeichen: 'person_neu', gruppe: 'Neu', tun: () => setDazu(true) }] : []),
     ...(lv() && bieter().length ? (['versand', 'erinnerung', 'nachversand', 'antworten', 'absage'] as Lauf[]).map((l) => ({ titel: LAEUFE[l].knopf, zeichen: l === 'erinnerung' ? 'glocke' : 'senden', gruppe: 'Versand',
       // Absagen erst nach der Vergabe: wenn ein Angebot beauftragt ist und es unterlegene mit Angebot gibt
+      // warum der Knopf grau ist, steht am Knopf (Wunsch 11.12.2026 – „Bieterfragen beantworten“ war grau, ohne dass man erfuhr, warum)
+      ...(!darf('nachricht', 'schreiben') ? {} : l === 'antworten' && !bieter().some((a) => a.werte.angeschrieben) ? { hilfe: 'Gesperrt: Es ist noch niemand angeschrieben.' }
+        : l === 'antworten' && !offeneAntworten(lebende('bieterfrage').filter((f) => f.werte.lv === lv()!.id)).length ? { hilfe: 'Gesperrt: Keine Bieterfrage hat eine Antwort, die noch nicht verschickt ist. Antwort eintragen: unter „Nachverfolgen“ in der Spalte „Fragen“ die Frage öffnen.' }
+        : l === 'absage' && !bieter().some((a) => a.werte.beauftragt === true) ? { hilfe: 'Gesperrt: Absagen gehen erst nach der Vergabe.' }
+        : l !== 'versand' && l !== 'absage' && l !== 'antworten' && !bieter().some((a) => a.werte.angeschrieben) ? { hilfe: 'Gesperrt: Es ist noch niemand angeschrieben.' } : {}),
       gesperrt: !darf('nachricht', 'schreiben') || (l === 'antworten' ? !offeneAntworten(lebende('bieterfrage').filter((f) => f.werte.lv === lv()!.id)).length || !bieter().some((a) => a.werte.angeschrieben) : l === 'absage' ? !bieter().some((a) => a.werte.beauftragt === true) || !vorab('absage', bieter()).length : l !== 'versand' && !bieter().some((a) => a.werte.angeschrieben)), tun: () => anBieter(l) })) : []),
     { titel: 'Nachverfolgen', zeichen: 'telefon', gruppe: 'Nachverfolgen', tun: () => springeZu('lv', lv()?.id ?? '', { modul: 'ava', ansicht: 'nachverfolgen' }) },
     // Wunsch 09.12.2026: die Seite des Online-Angebots so ansehen, wie die Bieter:innen sie bekommen (ohne Link, Eingaben gesperrt)
