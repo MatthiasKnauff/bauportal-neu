@@ -145,6 +145,8 @@ let amf = await a.locator('.lvt-fuss').innerText();
 ok(/1\.500,00/.test(amf) && /2\.295,00/.test(amf), 'Leistungsstand geprüft 1.500, laut Firma 2.295 – ' + amf.replace(/\s+/g, ' '));
 ok(await leisteM.getByRole('button', { name: '← alle geprüften zur Firma (1)' }).count() === 1, 'Knopf ← alle geprüften zur Firma (1): 01.0010 weicht ab');
 await leisteM.getByRole('button', { name: '→ alle Mengen der Firma (2)' }).click(); await a.waitForTimeout(300);
+// bei 01.0010 ist schon selbst aufgemessen: Rückfrage (10.12.2026) – überschreiben
+await a.getByRole('dialog', { name: /Eigene Mengen überschreiben/ }).getByRole('button', { name: 'Ja, überschreiben' }).click(); await a.waitForTimeout(300);
 ok(await pz('01.0010') === '✓' && await pz('01.0020') === '✓', 'Mengen der Firma übernommen → ✓');
 ok(/2\.295,00\s[\s\S]*2\.295,00/.test(await a.locator('.lvt-fuss').innerText()), 'Leistungsstand geprüft = laut Firma 2.295');
 await baumZeile('01.0010').dblclick(); await a.locator('.am-karte').waitFor(); await a.waitForTimeout(200);

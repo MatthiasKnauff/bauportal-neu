@@ -24,6 +24,11 @@ export function hinausMoeglich(): boolean {
 const [draussen, setDraussen] = createSignal<{ el: HTMLElement; doc: Document } | null>(null);
 export const fensterDraussen = draussen;
 
+/** Ist die Maus am Rand der Seite angekommen (oder schon darüber)? Dort geht ein gezogenes Fenster hinaus – nicht erst beim Loslassen
+ *  außerhalb: das Loslassen außerhalb des Browsers kommt nicht auf jedem Rechner bei der Seite an (Fehler 11.12.2026 – das Fenster blieb
+ *  dann an der Maus hängen und nichts ging auf). */
+export const amRandDerSeite = (x: number, y: number): boolean => x <= 1 || y <= 1 || x >= innerWidth - 2 || y >= innerHeight - 2;
+
 /** Liegt der Punkt außerhalb des Browserfensters? (Ziehen mit gefangenem Zeiger meldet auch Lagen außerhalb) */
 export const ausserhalbDerSeite = (x: number, y: number): boolean => x < 0 || y < 0 || x >= innerWidth || y >= innerHeight;
 

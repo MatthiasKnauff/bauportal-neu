@@ -6,7 +6,7 @@
 import type { JSX } from 'solid-js';
 import { Show, createSignal, onCleanup, onMount } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { ausserhalbDerSeite, hinausMoeglich, herausziehen, hereinholen, portalZiel } from '../unterbau/ausserhalb';
+import { amRandDerSeite, ausserhalbDerSeite, herausziehbar, hinausMoeglich, herausziehen, hereinholen, portalZiel } from '../unterbau/ausserhalb';
 import { handy } from '../unterbau/geraet';
 import { ziehenAmFenster } from '../unterbau/ziehen';
 
@@ -41,9 +41,11 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
     const start = { x: e.clientX, y: e.clientY }, v0 = versatz(), r0 = kasten.getBoundingClientRect();
     const bewegt = (x: PointerEvent) => {
       // beim Ziehen frei, auch über den Rand (wie das bewegliche Fenster) – beim Loslassen in der Seite bleibt der Titel im Bild
+      // am Rand der Seite angekommen: jetzt hinaus (siehe unterbau/ausserhalb)
+      if (herausziehbar() && amRandDerSeite(x.clientX, x.clientY)) { ende(); setVersatz(v0); hinaus(); return; }
       setVersatz({ x: v0.x + x.clientX - start.x, y: v0.y + x.clientY - start.y });
     };
-    ziehenAmFenster(bewegt, (x) => {
+    const ende = ziehenAmFenster(bewegt, (x) => {
       const dx = Math.min(innerWidth - 80 - r0.left, Math.max(80 - r0.right, x.clientX - start.x));
       const dy = Math.min(innerHeight - 40 - r0.top, Math.max(-r0.top, x.clientY - start.y));
       const draussenLos = x.type === 'pointerup' && ausserhalbDerSeite(x.clientX, x.clientY);

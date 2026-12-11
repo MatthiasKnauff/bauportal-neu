@@ -21,7 +21,8 @@ const SCHRITTE: AvaSchritt[] = [
 ];
 
 /** Ansichten, die zu einem Schritt gehören, ohne selbst einer zu sein (Nachverfolgen gehört zu Versand & Rücklauf …). */
-const DAZU: Record<string, string> = { nachverfolgen: 'versand', angebote: 'preisspiegel', bauvertraege: 'auftraege', nachtraege: 'auftraege', positionen: 'lv', lvs: 'lv' };
+const DAZU: Record<string, string> = { nachverfolgen: 'versand', angebote: 'preisspiegel', bauvertraege: 'auftraege', nachtraege: 'auftraege', positionen: 'lv', lvs: 'lv',
+  fenster: 'lv', tueren: 'lv' };   // Fenster- und Türliste gehören zur Ausschreibung (Fehler 11.12.2026: ohne Zuordnung stand die Markierung beim Stand des LV, z. B. „Besprechung“)
 
 export function avaAbfolge(i: AvaInhalt): { schritte: AvaSchritt[]; stand: string } {
   const erreicht: Record<string, boolean> = {

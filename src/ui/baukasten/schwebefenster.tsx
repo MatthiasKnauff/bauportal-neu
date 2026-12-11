@@ -6,7 +6,7 @@ import { Show, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { holen, merken } from '../unterbau/speicher';
 import { Kreuz } from './kreuz';
-import { ausserhalbDerSeite, hinausMoeglich, herausziehen, hereinholen } from '../unterbau/ausserhalb';
+import { amRandDerSeite, ausserhalbDerSeite, herausziehbar, hinausMoeglich, herausziehen, hereinholen } from '../unterbau/ausserhalb';
 
 /** hg: Höhe, an der Ecke gezogen (05.12.2026 – vorher „h“, gemerkt auch ohne Ziehen; das alte gilt nicht mehr) */
 interface Lage { x: number; y: number; b?: number; hg?: number }
@@ -58,8 +58,12 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
     kopf.setPointerCapture(e.pointerId);
     // beim Ziehen folgt das Fenster der Maus auch über den Rand (Fehler 11.12.2026: es blieb am Rand stehen wie an einer Wand – niemand
     // zog die Maus weiter hinaus); erst beim Loslassen in der Seite rückt es wieder ganz ins Bild
-    const bewegen = (m: PointerEvent) => { feld.style.left = `${m.clientX - dx}px`; feld.style.top = `${m.clientY - dy}px`; };
-    const los = (m: PointerEvent) => { kopf.removeEventListener('pointermove', bewegen); kopf.removeEventListener('pointerup', los);
+    const bewegen = (m: PointerEvent) => {
+      // am Rand der Seite angekommen: jetzt hinaus (das Ziehen endet, das Fenster steht in der Seite wieder, wo es war)
+      if (!p.passend && herausziehbar() && amRandDerSeite(m.clientX, m.clientY)) { ende(); kopf.releasePointerCapture(e.pointerId); setzen(r.left, r.top); hinaus(); return; }
+      feld.style.left = `${m.clientX - dx}px`; feld.style.top = `${m.clientY - dy}px`; };
+    const ende = () => { kopf.removeEventListener('pointermove', bewegen); kopf.removeEventListener('pointerup', los); };
+    const los = (m: PointerEvent) => { ende();
       // über den Rand des Browsers hinaus losgelassen: als eigenes Fenster außerhalb (das Fenster bleibt dabei, wo es war, gemerkt)
       if (!p.passend && ausserhalbDerSeite(m.clientX, m.clientY) && hinausMoeglich()) { setzen(r.left, r.top); hinaus(); return; }
       setzen(m.clientX - dx, m.clientY - dy); speichern(); };
