@@ -2,7 +2,7 @@
 // Spalten des Auftrags – EP Auftrag (beauftragtes Angebot, bei Nachträgen ihr eigener EP), EP der Schätzung zum Vergleich, GP und
 // abgerechnet (geprüfte Mengen × EP Auftrag). Nachträge stehen als Gliederungspunkt „N1 …“ mit ihren Positionen im Baum.
 // Oben: Nachtrag (Gliederungspunkt, Position), Vertrag (Protokoll, Bauvertrag, Auftragsschreiben, Vergabe aufheben). Rechts die Karte des Auftrags.
-import { createMemo, type JSX } from 'solid-js';
+import { Show, createMemo, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { standAus, zeilenBis } from '../module/ava/aufmass';
 import { istZuschlag, lvMenge, naechsteOz, zaehlt, zahl } from '../module/ava/rechnung';
@@ -15,6 +15,7 @@ import { LV_SPALTEN, LvBaum, lvDateiKnoepfe, lvSpalteLesen, lvZeiger, setLvZeige
 import { geld as eur } from '../kern/werttext';
 import { bauvertragOeffnen, bauvertragVon, besprechungOeffnen } from './besprechung';
 import { RuhtHinweis, ruhenderAuftrag, vergabeAufheben } from './vergabeaufheben';
+import { lvWiederherstellen } from './lvloeschen';
 import { druckOeffnen } from './druck';
 import { NachtragsangebotFenster, nachtragsangebotEinlesen } from './nachtragsangebot';
 import { pruefablaufFuer } from './nachtragsakte';
@@ -113,5 +114,8 @@ export function Auftraege(m: Mitte): JSX.Element {
   const menue = (q: Zeile): Menuepunkt[] => { const n = ntDerZeile(q);
     return n && darf('lv_position', 'loeschen') && n.werte.stand !== 'beauftragt' ? [{ titel: 'Diese Nachtragsposition löschen', gefahr: true, tun: () => ausfuehren({ objekt: 'lv_position', art: 'loeschen', objektId: q.id }, 'Nachtragsposition löschen') }] : []; };
   return <><NachtragsangebotFenster /><LvBaum m={m} spalten={spalten} speicher="bp_spalten_auftraege" mitNachtraegen knoepfe={knoepfe} fuss={fuss()} bezeichnung={bezeichnung} titelMenue={titelMenue} menue={menue}
-    oben={() => (auftrag() ? undefined : ruhenderAuftrag(lv()) ? <RuhtHinweis lv={lv()} /> : <p class="hinweis-kasten lvt-hinweis-oben">Dieses LV ist noch nicht vergeben – unter „Angebote & Preisspiegel“ mit „Vergeben …“ beauftragen. Nachträge gibt es erst mit Auftrag.</p>)} /></>;
+    // LV gelöscht, die Kette ist geblieben (wie bisher): hier steht, dass es fehlt – mit „LV wiederherstellen“
+    oben={() => (lv()?.werte.lv_weg ? <p class="hinweis-kasten lvt-hinweis-oben">Das LV ist gelöscht ({String(lv()!.werte.lv_weg)}) – Angebote, Auftrag und Rechnungen sind geblieben, in der Ausschreibung steht es nicht mehr.
+      <Show when={darf('lv', 'schreiben')}> <button type="button" class="knopf klein" onClick={() => lvWiederherstellen(lv()!.id)}>LV wiederherstellen</button></Show></p>
+      : auftrag() ? undefined : ruhenderAuftrag(lv()) ? <RuhtHinweis lv={lv()} /> : <p class="hinweis-kasten lvt-hinweis-oben">Dieses LV ist noch nicht vergeben – unter „Angebote & Preisspiegel“ mit „Vergeben …“ beauftragen. Nachträge gibt es erst mit Auftrag.</p>)} /></>;
 }

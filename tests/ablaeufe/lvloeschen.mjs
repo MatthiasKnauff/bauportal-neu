@@ -42,7 +42,10 @@ ok(s1.weg && !s1.papierkorb && s1.pos === 3 && s1.re === 2 && s1.ang === 1, 'nur
 ok(await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).count() === 0, 'in der Ausschreibung (LV) steht es nicht mehr');
 await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click(); await a.waitForTimeout(600);
 ok(await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).locator('.lvt-weg').count() >= 1, 'unter Angebote steht es weiter – mit „LV gelöscht“');
-await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).locator('.lvt-weg').first().click(); await a.waitForTimeout(400);
+// unter „Aufträge“ steht, dass das LV gelöscht ist – mit „LV wiederherstellen“
+await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).first().click(); await a.locator('.seitenliste, .platz-links').getByText('Aufträge', { exact: true }).first().click(); await a.waitForTimeout(700);
+ok(await a.getByRole('button', { name: 'LV wiederherstellen' }).count() === 1, 'Aufträge: Hinweis „LV gelöscht“ mit „LV wiederherstellen“');
+await a.getByRole('button', { name: 'LV wiederherstellen' }).click(); await a.waitForTimeout(400);
 s1 = await z();
 ok(!s1.weg, 'Klick auf „LV gelöscht ↩“ stellt es wieder her');
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
