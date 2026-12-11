@@ -514,9 +514,9 @@ export function ZuTun(p: { onAlle: () => void; oben?: JSX.Element; nurTodos?: bo
 /** Kleines Fenster immer im Vordergrund (05.12.2026): „Zu tun“ oder „Meine To-dos“ als eigenes, schmales Fenster (Bild-im-Bild von Edge und
  *  Chrome – bleibt über allen Programmen); darin das Bauportal mit ?mini=… – ein Klick auf einen Punkt öffnet ihn als Karte im eigenen Fenster. */
 export async function kleinesFenster(art: 'zutun' | 'todos'): Promise<void> {
-  const pip = (window as unknown as { documentPictureInPicture?: { requestWindow: (o: { width: number; height: number; preferInitialWindowPlacement?: boolean }) => Promise<Window> } }).documentPictureInPicture;
+  const pip = (window as unknown as { documentPictureInPicture?: { requestWindow: (o: { width: number; height: number }) => Promise<Window> } }).documentPictureInPicture;
   if (!pip) { fensterNebenan(`/?mini=${art}`, `bauportal-${art}`, { b: 380, h: 620 }); return; }   // ohne Bild-im-Bild: ein kleines Fenster
-  const w = await pip.requestWindow({ width: 380, height: 620, preferInitialWindowPlacement: true });   // immer ganz im Bild (siehe unterbau/ausserhalb)
+  const w = await pip.requestWindow({ width: 380, height: 620 });
   w.document.body.style.margin = '0';
   const f = w.document.createElement('iframe');
   f.src = `/?mini=${art}`; f.style.cssText = 'border:0;width:100vw;height:100vh;display:block';

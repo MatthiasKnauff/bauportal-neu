@@ -49,6 +49,7 @@ ok(await a.locator('.hinweis-leiste').count() === 0 && await menue.getByRole('bu
   ok(await ms.count() === 1 && /1 Hinweis/.test(await ms.getAttribute('aria-label') ?? '') && !(await text.isVisible()), 'LV: ein Warnsymbol mit Anzahl, der Text ist zugeklappt');
   await ms.hover(); await a.waitForTimeout(250);
   ok(await text.isVisible() && /noch nicht im LV/.test(await text.innerText()) && await text.getByRole('button', { name: 'Abgleichen' }).count() === 1, 'beim Darüberfahren: Meldung mit „Abgleichen“');
+  ok(await text.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + 20, r.top + 8)); }), 'der Hinweis liegt über der Filterzeile (nicht darunter)');
   await a.mouse.move(5, 400); await a.getByRole('tab', { name: 'Türliste', exact: true }).click(); await a.waitForTimeout(300); }
 await menue.getByRole('button', { name: /abgleichen \(1\)/ }).click(); await a.waitForTimeout(400);
 ok(await menue.getByRole('button', { name: /abgleichen/ }).count() === 0 && await menue.getByRole('button', { name: /^Zum LV/ }).count() >= 1, 'nach „Abgleichen“ auf dem Stand');
