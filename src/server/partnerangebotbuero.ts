@@ -2,7 +2,7 @@
 // (angebot_preis, wie beim Einlesen einer GAEB-Datei) und zum Stand „Online-Angebot“ an der Karte. Bei öffentlichen Ausschreibungen
 // (VOB/A) bleibt er bis zur Eröffnung liegen; „bis Fertig“ zählt dann nur, was abgegeben ist. Sonst sieht das Büro jeden Stand sofort.
 import type { Modulregister } from '../kern/modul';
-import { heuteIso, zeitBerlin } from '../kern/datum';
+import { heuteBerlin, tagBerlin, zeitBerlin } from '../kern/datum';
 import type { Db } from './db';
 import { lvEinstellung, type Entwurf } from './partnerangebot';
 import { euro } from '../kern/werttext';
@@ -16,7 +16,7 @@ export async function angebotUebernehmen(db: Db, register: Modulregister, befehl
   if (!a || !le) return true;
   if (le.einstellung.oeffentlich) {
     const eroeffnung = String(le.lv.eroeffnung ?? '').slice(0, 10);
-    if (!eroeffnung || eroeffnung > heuteIso()) return false;
+    if (!eroeffnung || eroeffnung > heuteBerlin()) return false;
     if (le.einstellung.aendern === 'fertig' && !e.fertig) return true;   // nicht abgegeben: zählt nicht
   }
   const positionen = new Set((await db.query('select id from o_lv_position where lv = $1 and not geloescht', [a.lv])).rows.map((z) => String(z.id)));
@@ -31,6 +31,6 @@ export async function angebotUebernehmen(db: Db, register: Modulregister, befehl
   await befehl('angebot', 'aendern', String(a.id), {
     online: e.fertig ? `abgegeben am ${zeitBerlin(e.fertig)}` : `in Arbeit – zuletzt gespeichert ${zeitBerlin(e.geaendert ?? new Date().toISOString())}`,
     online_zusatz: zusatz || null, nachlass: e.nachlass ?? null, skonto: e.skonto ?? null, skonto_tage: e.skonto_tage ?? null,
-    ...(e.fertig ? { eingang: e.fertig.slice(0, 10) } : {}) });
+    ...(e.fertig ? { eingang: tagBerlin(e.fertig) } : {}) });
   return true;
 }

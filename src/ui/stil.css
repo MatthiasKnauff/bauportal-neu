@@ -3543,3 +3543,5 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ansehen-mail h2 { margin: 0 0 calc(8 * var(--px)); font-size: calc(18 * var(--px)); }
 .ansehen-mail-kopf { display: grid; grid-template-columns: max-content 1fr; gap: calc(2 * var(--px)) calc(12 * var(--px)); margin: 0 0 calc(10 * var(--px)); font-size: calc(13 * var(--px)); }
 .ansehen-mail-kopf dt { color: var(--text-still); } .ansehen-mail-kopf dd { margin: 0; overflow-wrap: anywhere; }
+/* Preisspiegel: Live-Mitsehen läuft (die Bieter:innen sehen einen Hinweis) */
+.ps-live { margin: 0 0 calc(6 * var(--px)); color: var(--warn, #b45309); font-size: calc(12 * var(--px)); font-weight: 600; }

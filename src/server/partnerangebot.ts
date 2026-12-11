@@ -224,6 +224,7 @@ export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – 
     ${zu ? '' : `<p class="h">So geht es: Preise hier eintragen <i>oder</i> die GAEB-Datei in Ihr Programm laden, dort das Angebot erstellen und unten wieder hochladen. Danach unterschreiben und abgeben.</p>`}
     ${herunter()}</div>
     ${m ? `<p class="${m[1] ? 'ok' : 'fehler'}">${m[0]}</p>` : ''}
+    <p class="mitsehen-hinweis" role="status">● Das Büro sieht gerade mit – Ihre Eingaben kommen dort sofort an.</p>
     <form method="post" action="${basis}/angebot" id="pa-angebot">
     <section class="block">${schritt(1, 'Leistungsverzeichnis – Preise eintragen')}
     <table class="kosten lv"><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Menge</th><th class="r">EP €</th><th class="r">GP €</th></tr></thead><tbody>${l.positionen.map(zeile).join('')}</tbody></table>
@@ -290,7 +291,12 @@ export function zeichnenHtml(s: string, t: string, stand: '' | 'leer' | 'genug' 
 
 /** Das einzige Skript der Partnerseiten (mit Nonce): Unterschrift zeichnen und als Bild mitschicken; gewählte oder hineingezogene Dateien nennen. */
 export const ANGEBOT_SKRIPT = `document.addEventListener('DOMContentLoaded',function(){
-document.querySelectorAll('.rechnung form').forEach(function(f){function z(v){v=String(v||'').trim().replace(/\s|€/g,'');if(!v)return 0;v=v.indexOf(',')>=0?v.replace(/\./g,'').replace(',','.'):v;var n=Number(v);return isFinite(n)?n:0;}
+(function(){var f=document.getElementById('pa-angebot');if(!f||f.closest('fieldset[disabled]')||!window.fetch||!window.URLSearchParams)return;var an=false,t=0;
+function senden(){t=0;if(!an)return;var d=new URLSearchParams(new FormData(f));d.set('aktion','speichern');fetch(f.action,{method:'POST',body:d,headers:{'x-live':'1'},credentials:'same-origin'}).catch(function(){});}
+f.addEventListener('input',function(){if(!an)return;clearTimeout(t);t=setTimeout(senden,800);});
+function frag(){fetch(f.action.replace(/\\/angebot$/,'/live'),{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var neu=!!j.mitsehen,war=an;an=neu;if(neu&&!war)senden();document.body.classList.toggle('mitsehen',an);}).catch(function(){});}
+frag();setInterval(frag,5000);})();
+document.querySelectorAll('.rechnung form').forEach(function(f){function z(v){v=String(v||'').trim().replace(/\\s|€/g,'');if(!v)return 0;v=v.indexOf(',')>=0?v.replace(/\\./g,'').replace(',','.'):v;var n=Number(v);return isFinite(n)?n:0;}
 function g(n){return n.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function neu(){var s=0;f.querySelectorAll('tr[data-ep]').forEach(function(r){var i=r.querySelector('input'),b=z(i&&i.value)*Number(r.getAttribute('data-f'))*Number(r.getAttribute('data-ep'));s+=b;r.querySelector('.gp').textContent=i&&i.value?g(b):'';});f.querySelector('.rsumme').textContent=g(s)+' €';}
 f.addEventListener('input',neu);neu();});

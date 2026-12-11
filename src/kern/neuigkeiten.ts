@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-12-mitsehen', zeit: '2026-12-12T00:40', stand: 'NEU', app: 'ava', titel: 'Live-Mitsehen beim Online-Angebot', text: 'Solange der Preisspiegel offen ist, sehen Bieter:innen einen blinkenden Rahmen mit Hinweis – ihre Eingaben kommen sofort an. Bei öffentlichen Ausschreibungen erst ab der Eröffnung.' },
   { id: '2026-12-12-eml-ansehen', zeit: '2026-12-12T00:15', stand: '409ab1ac', app: 'dateien', titel: 'Mails im Projektordner ansehen', text: 'Gespeicherte Mails (.eml) gehen beim Öffnen auf wie im Postfach – mit Absender, Empfängern, Anhängen und dem Text wie geschrieben.' },
   { id: '2026-12-11-ansehen-reihe', zeit: '2026-12-11T23:55', stand: '638b67c3', app: 'dateien', titel: 'Ansehen mit Reihe links', text: 'Beim Ansehen am Rechner stehen links die übrigen Dateien als kleine Bilder, bei PDFs ab drei Seiten die Seiten zum Springen.' },
   { id: '2026-12-11-alledateien-leiste', zeit: '2026-12-11T23:30', stand: '45300db8', app: 'dateien', titel: 'Alle Dateien wie bisher', text: 'Oben filtern nach Art (mit Anzahl) und Zeitraum, Größe Liste/S/M/L; Vorschaubilder kommen schneller und werden im Hintergrund vorbereitet.' },

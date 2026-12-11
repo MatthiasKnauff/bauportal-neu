@@ -89,7 +89,8 @@ import { abmeldenRouten } from './abmelden';
 import { rundmailRouten } from './rundmail';
 import { planErinnerungRouten } from './planerinnerung';
 import { eingaengeVerarbeiten, eingangsstelle } from './partnereingang';
-import { eingetrageneAdresse, partnerAbgleichen, partnerTrennen, partnerVerbinden, partnerportalAdresse } from './partnerabgleich';
+import { eingaengeHolen, eingetrageneAdresse, mitsehenMelden, partnerAbgleichen, partnerTrennen, partnerVerbinden, partnerportalAdresse } from './partnerabgleich';
+import { mitsehenFreigaben, mitsehenSetzen } from './mitsehen';
 import { bieteransichtRoute, dateienHier, partnerRouten } from './partner';
 import { pdfeditorRouten } from './pdfeditor';
 import { orteRouten } from './orte';
@@ -387,6 +388,18 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     } finally { partnerLauf = null; }
   })());
   const partnerTakt = setInterval(() => void partnerJetzt(), 30_000);
+  // Live-Mitsehen (server/mitsehen.ts): die Oberfläche meldet alle paar Sekunden, welches LV sie im Preisspiegel zeigt. Läuft das Partnerportal
+  // auf einem eigenen Server, bekommt es die Meldung dorthin, und die Eingänge werden gleich mit abgeholt (sonst erst beim Abgleich alle 30 s).
+  let mitsehenHolen: Promise<unknown> | null = null;
+  app.post('/api/online/mitsehen', { preHandler: nurAngemeldet }, async (req) => {
+    const r = await mitsehenFreigaben(db, register, String((req.body as { lv?: string } | undefined)?.lv ?? ''));
+    if (r.gesperrt || !r.ids.length) return r;
+    const dort = await partnerStand();
+    if (!dort) { mitsehenSetzen(r.ids); return r; }
+    await mitsehenMelden(dort, r.ids).catch(partnerLog);
+    mitsehenHolen ??= eingaengeHolen(db, register, dort, e.umgebung, () => void verteilen(), partnerLog).catch(partnerLog).finally(() => { mitsehenHolen = null; });
+    return r;
+  });
   app.addHook('onClose', async () => clearInterval(partnerTakt));
   app.get('/api/partner/abgleich', { preHandler: nurAngemeldet }, async () => {
     const r = (await db.query("select wert from kern_meta where schluessel = 'partnerportal.abgleich'")).rows[0];

@@ -20,6 +20,7 @@ import { originalGanz, type Projektdaten } from './ablage';
 import { formular } from '../kern/mehrteilig';
 import { logoDaten } from './buerodatei';
 import { heuteGeschickt, type Eingangsstelle } from './partnereingang';
+import { siehtMit } from './mitsehen';
 import { GAEB_MENGE, auftragPreise, ausFormular, eingereicht, gaebAnlage, einreichenMerken, nachtraegeVon, nachtragAusFormular, nachtragHtml, rechnungHtml } from './partnerauftrag';
 import { FRAGE_LAENGE, fragenHtml, fragenVon } from './partnerfrage';
 import { lvAlsX83 } from '../module/ava/gaeb';
@@ -86,7 +87,7 @@ export async function bauzeitenplanSeite(db: Db, register: Modulregister, schlue
 /** skript: ein kleines eigenes Skript (Unterschrift zeichnen, gewählte Dateien zeigen) – nur mit Nonce erlaubt, sonst bleibt die Seite ohne Skript. */
 export const seite = (titel: string, innen: string, skript = '') => { const nonce = skript ? randomBytes(16).toString('base64') : '';
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'self'${nonce ? `; script-src 'nonce-${nonce}'` : ''}"><title>${sicher(titel)}</title>
+<meta name="robots" content="noindex, nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'self'${nonce ? `; script-src 'nonce-${nonce}'; connect-src 'self'` : ''}"><title>${sicher(titel)}</title>
 <style>body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#1e1e1e;background:#f6f6f3}
 header{display:flex;gap:14px;align-items:center;padding:12px 18px;background:#fff;border-bottom:1px solid #e2e2dc}header img{max-height:38px;max-width:150px}
 header div{flex:1;min-width:0}header b{display:block;font-size:17px}header small{color:#666}
@@ -114,7 +115,9 @@ table.lv td{vertical-align:top}.pfotos{display:flex;flex-wrap:wrap;gap:6px;margi
 .zeichnen-unten{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.zeichnen-unten input{flex:1 1 180px;font:inherit;padding:10px;border:1px solid #cfcfc8;border-radius:8px}
 @media (orientation:landscape){.nur-hoch{display:none}}
 canvas.zeichnen{display:block;width:100%;height:170px;border:1px solid #cfcfc8;border-radius:10px;background:#fff;touch-action:none}.handyqr{display:flex;gap:12px;align-items:center}.handyqr svg{width:120px;height:120px;flex:none}
-.summe{font-size:16px}</style>${nonce ? `<script nonce="${nonce}">${skript}</script>` : ''}</head><body>${innen}</body></html>`; };
+.summe{font-size:16px}
+.mitsehen-hinweis{display:none;margin:0 0 10px;padding:8px 12px;border-radius:8px;background:#fff4d6;color:#7a5200;font-weight:600}body.mitsehen .mitsehen-hinweis{display:block}
+body.mitsehen #pa-angebot{outline:3px solid #e0a100;outline-offset:6px;border-radius:4px;animation:mitsehen 1.2s ease-in-out infinite}@keyframes mitsehen{50%{outline-color:transparent}}</style>${nonce ? `<script nonce="${nonce}">${skript}</script>` : ''}</head><body>${innen}</body></html>`; };
 
 const kurzTag = (iso: string) => `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(`${iso}T12:00:00`).getDay()]} ${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 /** Partnerseite am Handy: der Plan als Liste wie im Bauportal am Handy („Jetzt“) – nur ansehen. */
@@ -287,8 +290,11 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       if (!x) return hin(reply, s, '');
       const b = req.body instanceof URLSearchParams ? req.body : new URLSearchParams(), aktion = b.get('aktion') ?? 'speichern';
       if (aktion === 'verlaengerung') { await e.eingang({ art: 'verlaengerung', freigabe: x.g.id }); return hin(reply, s, 'verlaengerung'); }
-      if (angebotZu(x.l)) return hin(reply, s, 'zu');
+      // beim Mitsehen schickt das Skript jede Eingabe gleich (Live-Mitsehen, server/mitsehen.ts) – ohne Weiterleitung auf die Seite
+      const live = req.headers['x-live'] === '1' && siehtMit(x.g.id);
+      if (angebotZu(x.l)) return live ? reply.code(204).send() : hin(reply, s, 'zu');
       const neu = { ...entwurfAusFormular(x.l, b), geaendert: new Date().toISOString() };
+      if (live) { if (aktion !== 'speichern' || x.l.entwurf.fertig) return reply.code(204).send(); await melden(x.g, neu); return reply.code(204).send(); }
       if (aktion === 'fertig') {
         if (fehlt({ ...x.l, entwurf: neu }).length) { await melden(x.g, neu); return hin(reply, s, 'fehlt'); }
         neu.fertig = new Date().toISOString();
@@ -425,6 +431,12 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const l = g && g.f.inhalt === 'angebot' && (await zugang(db, req, g.id)) === 'drin' ? await angebotLage(db, register, g) : null;
     if (!g || !l) return antwort(reply, 404, UNGUELTIG);
     return quittungSenden(reply, l, e.dateien, String(g.f.name ?? ''), g.buero);
+  });
+  // sieht das Büro gerade mit? (fragt das Skript der Angebotsseite alle paar Sekunden)
+  app.get('/partner/:s/live', async (req, reply) => {
+    const g = await freigabeZu(db, register, (req.params as { s: string }).s);
+    if (!g || g.f.inhalt !== 'angebot' || (await zugang(db, req, g.id)) !== 'drin') return reply.code(404).send({ mitsehen: false });
+    return reply.header('cache-control', 'no-store').send({ mitsehen: siehtMit(g.id) });
   });
   app.get('/partner/:s', async (req, reply) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);

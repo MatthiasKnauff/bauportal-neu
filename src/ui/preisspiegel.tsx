@@ -2,7 +2,7 @@
 // EP direkt eintragen, je Titel und LV die Summe je Bieter:in, der günstigste Preis grün, mehr als 30 % vom Mittel orange, dazu das
 // Mittel. Unten Summe, Nachlass (% und/oder €), Skonto, Wertung mit Rang und „Vergeben …“. Oben: Bieter:in hinzufügen,
 // Vergabe aufheben (ui/vergabeaufheben), Nicht vergeben. Hinweistexte und Nachträge stehen nicht im Preisspiegel.
-import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { istZuschlag, lvMenge, wertung, zaehlt, zahl } from '../module/ava/rechnung';
 import { angeboteVon, gpMit, name, preiseVon } from './avadaten';
@@ -24,7 +24,7 @@ import { NICHT_GRUENDE } from '../module/ava/beipackzettel';
 import { ergaenzungen } from '../kern/textergaenzung';
 import { fehlendeAngaben, fehlendeText } from '../module/ava/bieterangaben';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
-import { darf, modell, neueKennung } from './unterbau/api';
+import { darf, modell, neueKennung, ruf } from './unterbau/api';
 import { freigeben } from './freigaben';
 import { verweisNeu } from './baukasten/feld';
 import { hinweis } from './unterbau/meldungen';
@@ -40,6 +40,14 @@ const nurLesen = (id: string, aus = false) => lvSpalteLesen(id, aus);
 export function Preisspiegel(m: Mitte): JSX.Element {
   const lv = () => lvVon(m);
   const vergeben = () => ['vergeben', 'abgerechnet'].includes(String(lv()?.werte.status ?? ''));
+  // Live-Mitsehen (server/mitsehen.ts, Wunsch 11.12.2026): solange der Preisspiegel offen ist, alle 5 s melden – die Bieter:innen mit
+  // Online-Angebot sehen dann einen blinkenden Rahmen mit Hinweis, ihre Eingaben kommen sofort an (öffentlich: erst ab der Eröffnung)
+  const [live, setLive] = createSignal<{ ids: string[]; gesperrt: boolean } | null>(null);
+  createEffect(on(() => (vergeben() ? null : lv()?.id), (id) => {
+    setLive(null); if (!id) return;
+    const melden = () => void ruf<{ ids: string[]; gesperrt: boolean }>('/api/online/mitsehen', { lv: id }).then(setLive, () => setLive(null));
+    melden(); const t = setInterval(melden, 5000); onCleanup(() => clearInterval(t));
+  }));
   const ang = createMemo(() => (lv() ? angeboteVon(lv()!.id) : []));
   const preise = createMemo(() => preiseVon(ang()));
   const preis = (a: string, q: string) => { const x = preise().get(`${a}:${q}`); return x && x.werte.ep != null && x.werte.ep !== '' ? zahl(x.werte.ep) : null; };
@@ -145,7 +153,9 @@ export function Preisspiegel(m: Mitte): JSX.Element {
   ];
   return (<>
     <LvBaum m={m} spalten={spalten} speicher="bp_spalten_ps" ohneHinweise knoepfe={knoepfe} fuss={fuss()}
-      oben={() => <Show when={!ang().length}><p class="hinweis-kasten lvt-hinweis-oben">Noch keine Angebote. Mit „Angebot“ das Angebot einer Firma einlesen (PDF, Scan, Foto, Word, Excel), mit „Bieter:in“ eine Firma hinzufügen und Preise eintragen – oder ihre GAEB-Datei (X84) unter „Import“.</p></Show>} />
+      oben={() => <><Show when={!ang().length}><p class="hinweis-kasten lvt-hinweis-oben">Noch keine Angebote. Mit „Angebot“ das Angebot einer Firma einlesen (PDF, Scan, Foto, Word, Excel), mit „Bieter:in“ eine Firma hinzufügen und Preise eintragen – oder ihre GAEB-Datei (X84) unter „Import“.</p></Show>
+      {/* Live-Mitsehen: solange der Preisspiegel offen ist */}
+      <Show when={live()?.ids.length}><p class="ps-live" title="Die Bieter:innen mit Online-Angebot sehen einen Hinweis, dass das Büro mitsieht – ihre Eingaben kommen hier sofort an">● Live – Bieter:innen mit Online-Angebot sehen, dass du mitsiehst</p></Show></>} />
     <Show when={bieterOffen() && lv()}><BieterDazu lv={lv()!} onZu={() => setBieterOffen(false)} /></Show>
     <Show when={bieterDruck() && lv()}><BieterDruckWahl art={bieterDruck()!} lv={lv()!} angebote={ang()} onZu={() => setBieterDruck(null)} /></Show>
     <Show when={vergabe()} keyed>{(a) => <VergabeFenster lv={lv()!} angebot={a} summe={wVon(a)?.nachLass ?? 0} onZu={() => setVergabe(null)} />}</Show>

@@ -10,6 +10,7 @@ import type { Db } from './db';
 import { MINDESTLAENGE, schluesselHier, schluesselSetzen } from './partnerschluessel';
 import { Dienstfehler } from './ablage';
 import { pdfAus } from './druck';
+import { mitsehenSetzen } from './mitsehen';
 import { UNTERLAGEN, type Partnerdateien, type Unterlage, FOTO_SCHLUESSEL } from './partner';
 
 /** Was gespiegelt wird – Tabelle → Schlüsselspalte. Andere Tabellen nimmt der Spiegel nicht an. */
@@ -105,6 +106,8 @@ export function partnerspiegelRouten(app: FastifyInstance, e: { db: Db }): void 
       return { ok: true };
     });
     /** Nur diese Dateien bleiben – alle anderen (nicht mehr freigegeben) gehen. */
+    // Live-Mitsehen: welche Online-Angebote das Büro gerade ansieht (server/mitsehen.ts)
+    inner.post('/abgleich/mitsehen', async (req) => { mitsehenSetzen(((req.body ?? {}) as { ids?: string[] }).ids?.map(String).slice(0, 200) ?? []); return { ok: true }; });
     inner.post('/abgleich/dateien', async (req) => {
       const behalten = new Set(((req.body ?? {}) as { behalten?: string[] }).behalten ?? []);
       const weg = (await db.query('select schluessel from kern_partner_datei')).rows.map((z) => String(z.schluessel)).filter((s) => !behalten.has(s));

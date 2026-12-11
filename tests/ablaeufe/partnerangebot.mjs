@@ -84,6 +84,20 @@ let preise = (await S()).angebot_preis.filter((x) => x.werte.angebot === ang);
 ok(preise.length === 1 && preise[0].werte.ep === 25.4, 'Preis am Angebot im Bauportal');
 ok(/in Arbeit/.test(String((await S()).angebot.find((x) => x.id === ang)?.werte.online ?? '')), 'Angebot im Bauportal: „in Arbeit“');
 
+// Live-Mitsehen (Wunsch 11.12.2026): solange das Büro den Preisspiegel offen hat, blinkt beim Bieter ein Rahmen mit Hinweis und
+// Eingaben kommen ohne Speichern an; ohne Mitsehen bleibt es beim Speichern per Knopf
+ok(!(await g.evaluate(() => document.body.classList.contains('mitsehen'))), 'ohne Mitsehen: kein Rahmen');
+{ const r = await (await a.request.post(B + '/api/online/mitsehen', { data: { lv } })).json();
+  ok(r.ids?.length === 1 && !r.gesperrt, 'Mitsehen gemeldet – ' + JSON.stringify(r));
+  await g.waitForFunction(() => document.body.classList.contains('mitsehen'), null, { timeout: 8000 }).catch(() => undefined);
+  ok(await g.evaluate(() => document.body.classList.contains('mitsehen')) && await g.locator('.mitsehen-hinweis').isVisible(), 'Bieter sieht: Büro sieht mit (Rahmen und Hinweis)');
+  await g.getByLabel('Einheitspreis 01.0010').fill('26,10'); await g.waitForTimeout(2500);
+  const p = (await S()).angebot_preis.find((x) => x.werte.angebot === ang);
+  ok(p?.werte.ep === 26.1, 'Eingabe ohne Speichern im Bauportal angekommen – ' + p?.werte.ep);
+  await g.getByLabel('Einheitspreis 01.0010').fill('25,40'); await g.waitForTimeout(2500);   // wieder wie vorher (die Rechnung unten rechnet damit)
+  ok((await S()).angebot_preis.find((x) => x.werte.angebot === ang)?.werte.ep === 25.4, 'zurückgestellt: 25,40');
+  const fremd = await g.request.post(`${B}/partner/${s}/angebot`, { form: { aktion: 'fertig' }, headers: { 'x-live': '1' }, maxRedirects: 0 });
+  ok(fremd.status() === 204 && !(await S()).angebot.find((x) => x.id === ang)?.werte.eingang, 'live geht nur Speichern, nie „fertig“'); }
 // fertig ohne Pauschale: geht nicht, Zeile rot
 await g.getByRole('button', { name: /Jetzt bin ich fertig/ }).click();
 ok(/es fehlen Preise/.test(await text()) && await g.locator('tr.rot').count() === 1, 'Pflichtposition fehlt: nicht abgegeben, rot');

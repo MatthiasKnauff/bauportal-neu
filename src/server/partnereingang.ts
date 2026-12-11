@@ -89,7 +89,7 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
     const html = quittungHtml({ ...l, entwurf: { ...l.entwurf, ...ent } }, String(freigabe.name ?? ''), buero).replace('</body>', `${bilder.join('')}</body>`);
     const vorne = await pdfAus(html);
     const pdf = pdfs.length ? Buffer.from(await (await dienst('/pdf/zusammen', { teile: [vorne, ...pdfs].map((x) => x.toString('base64')) }, 180000)).arrayBuffer()) : vorne;
-    const name = `Angebot ${String(freigabe.name ?? '')} ${datumText(ent.fertig!.slice(0, 10))} (online abgegeben).pdf`.replace(/[\\/:*?"<>|]+/g, '-');
+    const name = `Angebot ${String(freigabe.name ?? '')} ${datumText(tagBerlin(ent.fertig!))} (online abgegeben).pdf`.replace(/[\\/:*?"<>|]+/g, '-');
     await dokumentAblegen(db, register, umgebung, SYSTEM, { id: randomUUID(), projekt: String(freigabe.projekt), art: 'Angebot', name, unterordner, daten: pdf,
       vorschau: Buffer.from((await dateiLesen(name, pdf)).vorschau, 'base64'), bezugObjekt: 'angebot', bezug: String(freigabe.ziel), grenze: DATEI_GRENZE });
   };

@@ -113,11 +113,8 @@ async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Rec
   return { tabellen, dateien };
 }
 
-/** Einmal abgleichen: erst die Eingänge holen (und verarbeiten), dann den Stand schicken. Gibt zurück, was geschah. */
-export async function partnerAbgleichen(db: Db, register: Modulregister, umgebung: string, nachBefehlen: () => void, log: (err: unknown) => void): Promise<{ eingaenge: number; dateien: number; stand: boolean } | null> {
-  const adresse = await partnerportalAdresse(db);
-  if (!adresse) return null;
-  // 1. Eingänge abholen – erst quittieren, wenn sie hier sicher liegen
+/** Die Eingänge abholen – erst quittieren, wenn sie hier sicher liegen – und verarbeiten. */
+export async function eingaengeHolen(db: Db, register: Modulregister, adresse: string, umgebung: string, nachBefehlen: () => void, log: (err: unknown) => void): Promise<number> {
   let eingaenge = 0;
   for (;;) {
     const l = await (await anfrage(adresse, '/abgleich/eingang')).json() as { id: string; zeit: string; daten: Record<string, unknown>; datei: string | null }[];
@@ -129,6 +126,19 @@ export async function partnerAbgleichen(db: Db, register: Modulregister, umgebun
     if (l.length < 10) break;
   }
   if (eingaenge) await eingaengeVerarbeiten(db, register, umgebung, nachBefehlen, log);
+  return eingaenge;
+}
+/** Live-Mitsehen: dem Partnerportal sagen, welche Online-Angebote das Büro gerade ansieht (server/mitsehen.ts). */
+export async function mitsehenMelden(adresse: string, ids: string[]): Promise<void> {
+  await anfrage(adresse, '/abgleich/mitsehen', { method: 'POST', body: JSON.stringify({ ids }) });
+}
+
+/** Einmal abgleichen: erst die Eingänge holen (und verarbeiten), dann den Stand schicken. Gibt zurück, was geschah. */
+export async function partnerAbgleichen(db: Db, register: Modulregister, umgebung: string, nachBefehlen: () => void, log: (err: unknown) => void): Promise<{ eingaenge: number; dateien: number; stand: boolean } | null> {
+  const adresse = await partnerportalAdresse(db);
+  if (!adresse) return null;
+  // 1. Eingänge abholen
+  const eingaenge = await eingaengeHolen(db, register, adresse, umgebung, nachBefehlen, log);
   // 2. Stand schicken: Zeilen nur, wenn sich etwas geändert hat; Dateien nur, die dort fehlen oder anders sind
   const { tabellen, dateien } = await sammeln(db, register);
   const dort = await (await anfrage(adresse, '/abgleich/stand')).json() as { hash: string; dateien: Record<string, string> };
