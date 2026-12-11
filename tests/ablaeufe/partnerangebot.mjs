@@ -261,5 +261,13 @@ ok((await S()).angebot_preis.some((x) => x.werte.angebot === ang2 && x.werte.ep 
   await a.request.post(B + '/api/online/gesehen', { data: { ids: [L[0].id] } }); L = await E();
   ok(L[0].gesehen === true && L.slice(1).every((x) => !x.gesehen), '„gesehen“ gilt für die eine Nachricht');
   const fremd = await (await br.newContext()).request.get(`${B}/api/online/eingang?lv=${lv}`, { maxRedirects: 0 }); ok(fremd.status() !== 200, 'Eingang ohne Anmeldung: nicht'); }
+// E5 (11.12.2026): Eingegangenes steht als Vorschlag in „Alles offen“, bis ich es gesehen habe; öffnen führt zum LV und hakt es ab
+{ await a.goto(B + '/?app=post&ansicht=offen'); await a.locator('.alles-offen').waitFor(); await a.waitForTimeout(1200);
+  const alleP = a.getByRole('radio', { name: 'Alle Projekte' }); if (await alleP.count()) { await alleP.click(); await a.waitForTimeout(800); }
+  const v = a.locator('.alles-offen .ao-art.ao-eingegangen'); const n = await v.count();
+  ok(n >= 2 && /Bieterfrage/.test(await a.locator('.alles-offen').innerText()), 'Alles offen: Eingegangenes als Vorschläge (' + n + ')');
+  const E = async () => (await (await a.request.get(`${B}/api/online/eingang`)).json()).eingaenge.filter((x) => !x.gesehen).length; const vor = await E();
+  await a.locator('.alles-offen .ao-titel', { hasText: 'Bieterfrage' }).first().dblclick(); await a.waitForTimeout(1200);
+  ok(await E() === vor - 1 && /app=ava/.test(a.url()), 'Doppelklick: führt in die Ausschreibung und hakt die Nachricht für mich ab – ' + a.url().slice(-70)); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

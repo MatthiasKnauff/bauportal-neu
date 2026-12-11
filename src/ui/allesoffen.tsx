@@ -6,7 +6,8 @@ import { erledigen as todoErledigen, erledigte, herkunftLesen, teilen, uebernehm
 import { HONORAR_EINSTELLUNG_ID } from '../module/honorar/beipackzettel';
 import type { Werte } from '../kern/modell';
 import type { Zeile } from '../kern/befehl';
-import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, type JSX } from 'solid-js';
+import type { OnlineEingang } from '../module/post/online';
 import { verzeichnisDrucken } from './druck';
 import { allesOffen, nachZeit, naechste, passtFilter, OFFEN_FILTER, OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
 import { punktWie, spaeterBis, ZUTUN_REGELN, type RegelStand } from '../module/post/zutun';
@@ -17,7 +18,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './un
 import { vorgangVorschlag, vorschlag } from '../module/post/eingang';
 import { anhangText } from '../module/verwaltung/versand';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { projektId, setProjektId, waehleVersion } from './projekt';
 import { planDerVersion, planVersionen } from './plandaten';
 import { appOeffnen, springeZu } from './sprung';
@@ -170,9 +171,19 @@ function mailAufgabe(x: OffenPunkt, v: { titel: string; faellig: string; notiz: 
   hinweis(`Aufgabe angelegt – fällig am ${datumText(v.faellig)}.`);
 }
 
+// Entscheidung E5 (11.12.2026): neu online Eingegangenes (zentraler Eingang, server/onlineeingang.ts) steht zusätzlich als Vorschlag in
+// „Alles offen“, bis ich es gesehen habe – öffnen führt in die Ansicht dazu und hakt es für mich ab.
+const onlineNach = new Map<string, OnlineEingang>();
+const [onlineGesehen, setOnlineGesehen] = createSignal<ReadonlySet<string>>(new Set());
+const onlinePunkt = (x: OnlineEingang): OffenPunkt => { onlineNach.set(x.id, x);
+  return { key: `online:${x.id}`, art: 'eingegangen', titel: `${x.titel} – ${x.von}`, text: x.text || 'online eingereicht', projekt: x.projekt, faellig: x.zeit.slice(0, 10), ziel: { objekt: 'online', id: x.id } }; };
 /** Ein Punkt öffnen: dorthin, wo er herkommt. */
 export function punktOeffnen(x: OffenPunkt): void {
   const projekt = x.projekt || null;
+  if (x.ziel.objekt === 'online') { const e = onlineNach.get(x.ziel.id);
+    setOnlineGesehen(new Set([...onlineGesehen(), x.ziel.id])); void ruf('/api/online/gesehen', { ids: [x.ziel.id] }).catch(fehlerMelden);
+    if (e?.lv) springeZu('lv', e.lv, { projekt, modul: 'ava', ansicht: e.ansicht }); else { if (projekt) setProjektId(projekt); appOeffnen('ava', e?.ansicht ?? ''); }
+    return; }
   if (x.ziel.objekt === 'aufgabe') springeZu('aufgabe', x.ziel.id, { modul: 'post', ansicht: 'offen' });
   else if (x.ziel.objekt === 'bericht_eintrag') springeZu('bericht_eintrag', x.ziel.id, { projekt, modul: 'bautagebuch', ansicht: x.art === 'weisung' ? 'weisungen' : x.art === 'mangel' ? 'maengel' : 'aufgaben' });
   else if (x.ziel.objekt === 'postvorgang') springeZu('postvorgang', x.ziel.id, { projekt, modul: 'post', ansicht: 'vorgaenge' });
@@ -283,7 +294,9 @@ export function AllesOffen(p: Mitte): JSX.Element {
   const [wichtigZuerst, setWichtigZuerst] = createSignal(holen('post.offen.wichtigzuerst', false));
   const zuerst = (L: OffenPunkt[]) => (wichtigZuerst() ? [...L].sort((a, b) => Number(!!b.wichtig) - Number(!!a.wichtig)) : L);
   const projekt = () => (nurProjekt() ? projektId() : null);
-  const alle = createMemo(() => offenePunkte(projekt()));
+  const [online, { refetch: onlineNeu }] = createResource(() => projekt() ?? '', (pr) => ruf<{ eingaenge: OnlineEingang[] }>(`/api/online/eingang${pr ? `?projekt=${encodeURIComponent(pr)}` : ''}`).then((r) => r.eingaenge, () => [] as OnlineEingang[]));
+  { const uhr = setInterval(() => { if (document.visibilityState === 'visible') void onlineNeu(); }, 60000); onCleanup(() => clearInterval(uhr)); }
+  const alle = createMemo(() => [...(online() ?? []).filter((x) => !x.gesehen && !onlineGesehen().has(x.id)).map(onlinePunkt), ...offenePunkte(projekt())]);
   const filterWahl = () => OFFEN_FILTER.filter((f) => f.k === 'alle' || alle().some((x) => passtFilter(x, f.k)));
   const aktiv = () => (filterWahl().some((f) => f.k === filter()) ? filter() : 'alle');
   const passtSuche = (x: OffenPunkt) => { const q = suche().trim().toLowerCase(); return !q || `${x.titel} ${x.text} ${OFFEN_WORT[x.art]} ${x.projekt ? verweisname('projekt', x.projekt) : ''}`.toLowerCase().includes(q); };

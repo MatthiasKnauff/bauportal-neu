@@ -2489,6 +2489,7 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .ao-rechnung { background: #f3ecfb; color: #5b2e91; } .ao-nachtrag { background: #fdf0e2; color: #8a4b08; } .ao-wiki { background: #fff8d6; color: #6b5800; }
 .ao-nachreichen { background: #ede9fe; color: #5b21b6; }
 .ao-mail { background: #e0f2fe; color: #075985; }
+.ao-eingegangen { background: #fee2e2; color: #991b1b; }
 .ao-vordruck { background: #f3ecfb; color: #5b2e91; }
 .ao-datum { flex: none; font-style: normal; color: var(--text-still); white-space: nowrap; font-size: .9em; }
 .ao-zeile.ueberfaellig .ao-datum { color: var(--gefahr); font-weight: 600; }
