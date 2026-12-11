@@ -504,6 +504,7 @@ export const rechnungNotiz: ObjektModell = {
 
 // Angebotsbesprechung (Protokoll) je Angebot – die Felder kommen aus den Daten (besprechung.ts), bis jemand sie ändert
 export const besprechung: ObjektModell = {
+  // Wunsch 11.12.2026: Auswahl statt nur freier Felder – die Textfelder schlagen übliche Angaben und schon Eingetragenes vor (tippen bleibt frei)
   name: 'besprechung', titel: 'Angebotsbesprechung', titelMehrzahl: 'Angebotsbesprechungen', anzeigeFeld: 'bieter', ersatzName: ['datum'], sortierFeld: 'datum',
   projektFeld: 'projekt', rechte,
   felder: [
@@ -519,24 +520,24 @@ export const besprechung: ObjektModell = {
     { name: 'bauherr', titel: 'Bauherr:in / AG', art: 'langtext', gruppe: 'Beteiligte' },
     { name: 'architekt', titel: 'Architekt:in', art: 'langtext', gruppe: 'Beteiligte' },
     { name: 'bieter', titel: 'Bieter:in / AN', art: 'langtext', inListe: true, breite: 260, gruppe: 'Beteiligte' },
-    { name: 'rechtsform', titel: 'Rechtsform / Sitz', art: 'text', gruppe: 'Angaben der Bieter:in' },
+    { name: 'rechtsform', titel: 'Rechtsform / Sitz', art: 'text', vorschlagen: true, uebliche: ['GmbH', 'GmbH & Co. KG', 'UG (haftungsbeschränkt)', 'AG', 'GbR', 'e. K.', 'Einzelunternehmen'], gruppe: 'Angaben der Bieter:in' },
     { name: 'mitarbeiter', titel: 'Mitarbeiter:innen', art: 'text', kartenBreite: 3, gruppe: 'Angaben der Bieter:in' },
     { name: 'mitarbeiter_projekt', titel: 'Mitarbeiter:innen fürs Projekt', art: 'text', kartenBreite: 3, gruppe: 'Angaben der Bieter:in' },
     { name: 'bauleiter', titel: 'Bauleiter:in', art: 'text', gruppe: 'Angaben der Bieter:in' },
-    { name: 'subunternehmer', titel: 'Subunternehmer', art: 'text', gruppe: 'Angaben der Bieter:in' },
-    { name: 'gueltig', titel: 'Gültigkeit', art: 'text', gruppe: 'Angebot' },
+    { name: 'subunternehmer', titel: 'Subunternehmer', art: 'text', vorschlagen: true, uebliche: ['keine', 'nur mit schriftlicher Zustimmung der Auftraggeber:in'], gruppe: 'Angaben der Bieter:in' },
+    { name: 'gueltig', titel: 'Gültigkeit', art: 'text', vorschlagen: true, uebliche: ['bis zur Auftragserteilung', '30 Tage', '3 Monate'], gruppe: 'Angebot' },
     { name: 'angebot_vom', titel: 'Angebot vom', art: 'text', kartenBreite: 2, gruppe: 'Angebot' },
     { name: 'nachtrag_vom', titel: 'Nachtrag vom', art: 'text', kartenBreite: 2, gruppe: 'Angebot' },
     { name: 'summe', titel: 'Angebotssumme nach Prüfung', art: 'text', gruppe: 'Angebot' },   // wie bisher: netto zzgl. MwSt (brutto)
     { name: 'gewerke', titel: 'Gewerke', art: 'text', kartenBreite: 2, gruppe: 'Angebot' },
-    { name: 'nachlass', titel: 'Nachlass', art: 'text', kartenBreite: 2, gruppe: 'Angebot' },
-    { name: 'skonto', titel: 'Skonto', art: 'text', kartenBreite: 4, gruppe: 'Angebot' },
+    { name: 'nachlass', titel: 'Nachlass', art: 'text', vorschlagen: true, uebliche: ['kein Nachlass', '2 %', '3 %', '5 %'], kartenBreite: 2, gruppe: 'Angebot' },
+    { name: 'skonto', titel: 'Skonto', art: 'text', vorschlagen: true, uebliche: ['kein Skonto', '2 % bei Zahlung innerhalb von 14 Tagen', '3 % bei Zahlung innerhalb von 10 Tagen'], kartenBreite: 4, gruppe: 'Angebot' },
     { name: 'preis', titel: 'Preis', art: 'langtext', gruppe: 'Angebot' },
     { name: 'klaerung', titel: 'Klärungen zum Angebot', art: 'langtext', gruppe: 'Angebot' },
-    { name: 'beginn', titel: 'Beginn', art: 'text', kartenBreite: 2, gruppe: 'Termine' },
-    { name: 'fertig', titel: 'Fertigstellung', art: 'text', kartenBreite: 2, gruppe: 'Termine' },
-    { name: 'unterbrechung', titel: 'Unterbrechung', art: 'text', kartenBreite: 2, gruppe: 'Termine' },
-    { name: 'bauzeitenplan', titel: 'Bauzeitenplan', art: 'text', gruppe: 'Termine' },
+    { name: 'beginn', titel: 'Beginn', art: 'text', vorschlagen: true, uebliche: ['laut Bauzeitenplan', 'nach Abruf'], kartenBreite: 2, gruppe: 'Termine' },
+    { name: 'fertig', titel: 'Fertigstellung', art: 'text', vorschlagen: true, uebliche: ['laut Bauzeitenplan'], kartenBreite: 2, gruppe: 'Termine' },
+    { name: 'unterbrechung', titel: 'Unterbrechung', art: 'text', vorschlagen: true, uebliche: ['keine'], kartenBreite: 2, gruppe: 'Termine' },
+    { name: 'bauzeitenplan', titel: 'Bauzeitenplan', art: 'text', vorschlagen: true, uebliche: ['wird Vertragsbestandteil', 'liegt vor', 'wird nachgereicht'], gruppe: 'Termine' },
     ...GRUNDLAGEN.map(([name, titel]): ObjektModell['felder'][number] => ({ name, titel, art: 'text', gruppe: 'Vertragsgrundlagen' })),
     { name: 'sonstiges', titel: 'Sonstiges', art: 'langtext', gruppe: 'Sonstiges' },
     { name: 'ergebnis', titel: 'Ergebnis / Vereinbarungen', art: 'langtext', gruppe: 'Ergebnis' },

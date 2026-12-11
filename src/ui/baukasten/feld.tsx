@@ -95,7 +95,9 @@ function TextVorschlag(p: { id: string; feld: Feld; wert: string; objekt: string
     for (const r of lebende(p.objekt)) for (const w of new Set(String(r.werte[p.feld.name] ?? '').split(TRENN).map((x) => x.trim()).filter(Boolean))) {
       const k = w.toLocaleLowerCase('de'), e = z.get(k); if (e) e.anzahl++; else z.set(k, { wort: w, anzahl: 1 });
     }
-    return [...z.values()].sort((a, b) => b.anzahl - a.anzahl || a.wort.localeCompare(b.wort, 'de'));
+    // übliche Angaben des Felds (Stellschraube uebliche) stehen von Anfang an zur Wahl – hinter dem, was schon öfter eingetragen wurde, in ihrer Reihenfolge
+    const gelernt = [...z.values()].sort((a, b) => b.anzahl - a.anzahl || a.wort.localeCompare(b.wort, 'de'));
+    return [...gelernt, ...(p.feld.uebliche ?? []).filter((w) => !z.has(w.toLocaleLowerCase('de'))).map((w) => ({ wort: w, anzahl: 0 }))];
   });
   const teile = () => text().split(TRENN);
   const vorschlaege = createMemo(() => {
@@ -121,7 +123,7 @@ function TextVorschlag(p: { id: string; feld: Feld; wert: string; objekt: string
         <ul class="filter-vorschlaege" {...v.kasten} aria-label={`Vorschläge für ${p.feld.titel}`}>
           <For each={vorschlaege()}>{(x, i) => (
             <li {...v.eintrag(i())}>
-              <span>{x.wort}</span><span class="anzahl">{x.anzahl}</span>
+              <span>{x.wort}</span><Show when={x.anzahl}><span class="anzahl">{x.anzahl}</span></Show>
             </li>
           )}</For>
         </ul>

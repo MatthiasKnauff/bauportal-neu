@@ -36,6 +36,11 @@ ok(await k.locator('.herkunft-daten').count() >= 5, 'Felder tragen „aus den Da
   else ok(false, 'zweite Bieter:in fehlt im Ablauf'); }
 await a.screenshot({ path: '/tmp/pruef/bsp-1.png' });
 // von Hand: Nachlass; dann ändert sich das Angebot – Hinweis statt Überschreiben
+// Wunsch 11.12.2026: übliche Angaben zur Auswahl – das Feld klappt sie beim Hineinklicken auf, tippen bleibt frei
+await k.getByLabel('Skonto').click(); await a.waitForTimeout(300);
+ok(await a.getByRole('option', { name: /kein Skonto/ }).count() >= 1 || await a.locator('.filter-vorschlaege li', { hasText: 'kein Skonto' }).count() >= 1, 'Skonto: übliche Angaben stehen zur Auswahl');
+await a.locator('.filter-vorschlaege li', { hasText: '2 % bei Zahlung innerhalb von 14 Tagen' }).click(); await a.waitForTimeout(300);
+ok(await k.getByLabel('Skonto').inputValue() === '2 % bei Zahlung innerhalb von 14 Tagen', 'Auswahl übernimmt die Angabe');
 await k.getByLabel('Nachlass').fill('5 % (verhandelt)'); await k.getByLabel('Nachlass').press('Tab'); await a.waitForTimeout(300);
 const s = await snap(); const ang = s.angebot.find((x) => !x.geloescht && x.id === s.besprechung[0].werte.angebot); const lv = s.lv.find((x) => x.id === ang.werte.lv);
 await befehl('angebot', ang.id, { nachlass: 4 }); await befehl('lv', lv.id, { bindefrist: '2027-01-15' });

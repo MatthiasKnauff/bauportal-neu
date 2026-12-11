@@ -26,6 +26,7 @@ export interface Feld {
   /** bei eigeneWerte: wie der Punkt für einen eigenen Wert heißt und was im Eingabefeld als Beispiel steht (ab Werk „eigene <Titel> …“) */
   eigenerWert?: { titel: string; beispiel: string };
   textvorlage?: boolean;   // bei auswahl + eigeneWerte: die Optionen sind ganze Texte – Karten mit „Standard“, Vorlagen und „Eigener Text“ statt Liste
+  uebliche?: string[];     // bei Text mit „vorschlagen“: übliche Angaben, die das Feld von Anfang an zur Wahl stellt (z. B. „kein Skonto“) – tippen bleibt frei
   vorschlagen?: boolean;   // bei Text: beim Tippen schlägt das Feld vor, was an anderen Einträgen schon steht (bei Listen „a, b“ je Teil)
   gruppe?: string;         // Abschnitt in der Detailkarte
   inListe?: boolean;       // Spalte in der Tabelle (ab Werk gezeigt)
