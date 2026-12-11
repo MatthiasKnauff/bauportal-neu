@@ -6,7 +6,7 @@ import { createSignal } from 'solid-js';
 import { hinweis } from './meldungen';
 import { DelegatedEvents, delegateEvents } from 'solid-js/web';
 
-type Bip = { requestWindow: (o: { width: number; height: number }) => Promise<Window>; window: Window | null };
+type Bip = { requestWindow: (o: { width: number; height: number; preferInitialWindowPlacement?: boolean }) => Promise<Window>; window: Window | null };
 const bip = (): Bip | undefined => (window as unknown as { documentPictureInPicture?: Bip }).documentPictureInPicture;
 
 /** Kann der Browser das? (Edge und Chrome ab 116, nicht Firefox/Safari) */
@@ -33,8 +33,12 @@ export async function herausziehen(el: HTMLElement, groesse: { b: number; h: num
   b.window?.close();   // nur eines je Tab: das vorige kommt zurück
   let w: Window;
   // der Browser öffnet nur kurz (etwa 5 s) nach einem Klick oder dem Drücken der Maustaste – nach längerem Ziehen lehnt er ab
-  try { w = await b.requestWindow({ width: Math.round(groesse.b), height: Math.round(groesse.h) }); }
-  catch { hinweis('Der Browser hat das Fenster nicht geöffnet – bitte noch einmal ziehen und gleich loslassen (er erlaubt es nur wenige Sekunden nach dem Drücken der Maustaste).'); return false; }
+  // preferInitialWindowPlacement: der Browser merkt sich sonst, wo das letzte Fenster außerhalb stand und wie groß es war – auch wenn das
+  // (anderer Bildschirm, an den Rand geschoben) gar nicht mehr im Bild liegt: das Fenster „verschwand im Nichts“ (Fehler 11.12.2026).
+  // So öffnet es immer an der Stelle des Browsers für neue Fenster, ganz sichtbar; nie größer als der Bildschirm.
+  const breit = Math.min(Math.round(groesse.b), Math.round(screen.availWidth * 0.8)), hoch = Math.min(Math.round(groesse.h), Math.round(screen.availHeight * 0.8));
+  try { w = await b.requestWindow({ width: breit, height: hoch, preferInitialWindowPlacement: true }); }
+  catch { hinweis('Der Browser hat das Fenster außerhalb nicht geöffnet.'); return false; }
   const d = w.document;
   // Aussehen wie in der Seite: dieselben Stilblätter, dieselben Klassen und Variablen an html und body (Design, Dunkel, Größe)
   for (const s of document.querySelectorAll('link[rel="stylesheet"], style')) d.head.append(s.cloneNode(true));
