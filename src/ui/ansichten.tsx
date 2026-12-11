@@ -69,7 +69,7 @@ import { assistentStarten, ifcEinlesen } from './uebernahme';
 import { druckOeffnen, layoutOeffnen } from './druck';
 import { Planung, planungsReiter, setPlanungsReiter } from './planung';
 import { LayoutBearbeiten } from './layouteditor';
-import { handy } from './unterbau/geraet';
+import { handy, nurAnsehen } from './unterbau/geraet';
 import { ansehen } from './baukasten/ansehen';
 import { Preisspiegel, psAngebot, setPsAngebot } from './preisspiegel';
 import { BesprechungVergabe } from './besprechungvergabe';
@@ -813,7 +813,7 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   // Leere Seite wie im bisherigen Bauportal: großer Titel, ein Satz, ein Knopf
   const leerAnlegen = () => (
     <LeereSeite mitte titel={<>„{bereich!.titel}“ gibt es für {String(projekt()?.werte.name ?? 'dieses Projekt')} noch nicht</>}>
-      <p class="still-text">Neu anlegen – leer, aus einer vorhandenen Version oder aus einem anderen Projekt.</p>
+      <p class="still-text">{nurAnsehen() ? 'Am Handy nur zum Ansehen – angelegt wird am Rechner.' : 'Neu anlegen – leer, aus einer vorhandenen Version oder aus einem anderen Projekt.'}</p>
       <Show when={darf('version', 'schreiben')}><div><button class="knopf haupt" onClick={() => versionen_?.oeffneNeu()}>{bereich!.titel} anlegen …</button></div></Show>
     </LeereSeite>
   );
