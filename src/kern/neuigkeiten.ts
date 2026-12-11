@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-12-mail-zoom', zeit: '2026-12-12T00:51', stand: 'NEU', app: 'dateien', titel: 'Mail ansehen ohne Zoom', text: 'Beim Ansehen einer gespeicherten Mail stehen keine Zoomknöpfe mehr oben.' },
+  { id: '2026-12-12-mail-zoom', zeit: '2026-12-12T00:51', stand: 'bc5bc543', app: 'dateien', titel: 'Mail ansehen ohne Zoom', text: 'Beim Ansehen einer gespeicherten Mail stehen keine Zoomknöpfe mehr oben.' },
   { id: '2026-12-12-kacheln', zeit: '2026-12-12T00:40', stand: 'b25cafa8', app: 'dateien', titel: 'Kacheln wie bisher', text: 'Die Kacheln in Alle Dateien zeigen das Zeichen der Art, Größe und Datum; Doppelklick öffnet die Datei.' },
   { id: '2026-12-12-mitsehen', zeit: '2026-12-12T00:40', stand: 'c175235f', app: 'ava', titel: 'Live-Mitsehen beim Online-Angebot', text: 'Solange der Preisspiegel offen ist, sehen Bieter:innen einen blinkenden Rahmen mit Hinweis – ihre Eingaben kommen sofort an. Bei öffentlichen Ausschreibungen erst ab der Eröffnung.' },
   { id: '2026-12-12-eml-ansehen', zeit: '2026-12-12T00:15', stand: '409ab1ac', app: 'dateien', titel: 'Mails im Projektordner ansehen', text: 'Gespeicherte Mails (.eml) gehen beim Öffnen auf wie im Postfach – mit Absender, Empfängern, Anhängen und dem Text wie geschrieben.' },
