@@ -66,7 +66,7 @@ import { PlaeneAnsicht } from './plaene';
 import { BautagebuchSuche } from './btsuche';
 import { BauzeitenplanHandy } from './planhandy';
 import { assistentStarten, ifcEinlesen } from './uebernahme';
-import { druckOeffnen, layoutOeffnen } from './druck';
+import { druckOeffnen, layoutNeuOeffnen, layoutOeffnen } from './druck';
 import { Planung, planungsReiter, setPlanungsReiter } from './planung';
 import { LayoutBearbeiten } from './layouteditor';
 import { handy, nurAnsehen } from './unterbau/geraet';
@@ -543,7 +543,13 @@ const ANPASSUNG: Record<string, Anpassung> = {
   } },
   angebot: { kartenZusatz: (z) => <><AngebotSumme angebot={z} /><BesprechungKnopf angebot={z} /></> },
   // Post & Vorgänge: neu von heute und von mir; der Satz der Art im Schreiben an die Firma
-  drucklayout: { kartenZusatz: (z) => <LayoutBearbeiten layout={z} oeffnen={layoutOeffnen} objektVon={(id) => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === id)?.objekt} /> },
+  drucklayout: { kartenZusatz: (z) => <LayoutBearbeiten layout={z} oeffnen={layoutOeffnen} objektVon={(id) => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === id)?.objekt} />,
+    // Neues Layout (11.12.2026: Layouts entstehen hier, nicht mehr in jeder Druckvorschau): Ausdruck wählen – der Layouteditor öffnet mit dem
+    // jüngsten Eintrag als Muster, dort „Neu“. Nur Ausdrucke, zu denen es schon einen Eintrag gibt.
+    knoepfe: () => (darf('drucklayout', 'schreiben') ? [{ titel: 'Neues Layout', gruppe: 'Neu', tun: () => {}, inhalt: () => {
+      const wahl = () => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).filter((a) => lebende(a.objekt).length).map((a) => ({ wert: a.id, titel: a.titel })).sort((x, y) => x.titel.localeCompare(y.titel, 'de'));
+      return <Auswahlliste titel="Neues Layout für …" platzhalter="Neues Layout für …" wert="" optionen={wahl()} onWert={(id) => { const a = zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === id);
+        const z = a ? lebende(a.objekt).sort((x, y) => y.id.localeCompare(x.id))[0] : undefined; if (a && z) layoutNeuOeffnen(a.id, z.id); }} />; } }] : []) },
   // wie bisher „＋ Neu …“: erst wählen, was angelegt wird (Vorgang, Nachricht, Schreiben nach VOB/B)
   // Abnahme vor Ort (wie bisher): oben in der Karte Stand, „Abnahme vor Ort öffnen“, PDF, Nachtrag; neu über „Abnahme vor Ort“
   abnahme: { ohneNeu: true, kartenOben: (z) => <AbnahmeKnoepfe z={z} />,

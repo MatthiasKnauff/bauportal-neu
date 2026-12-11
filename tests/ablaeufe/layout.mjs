@@ -10,14 +10,20 @@ await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Bautagebuch$/ }) }).click();
 await a.locator('.bt-kopf').waitFor(); await a.waitForTimeout(500);
+// In der gewöhnlichen Vorschau gibt es die Art „Layout“ nicht mehr (Entscheidung 11.12.2026) – nur den Sprung in die Verwaltung
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'PDF', exact: true }).click();
+{ const v = a.getByRole('dialog', { name: /Druckvorschau/ }); await v.waitFor();
+  console.log((await v.getByRole('radio', { name: 'Layout', exact: true }).count() === 0 ? 'ok   ' : 'FEHLT ') + 'Vorschau ohne die Art „Layout“');
+  await v.getByRole('button', { name: 'Vorlagen verwalten …' }).click(); await a.waitForTimeout(800); }
+// Verwaltung → Vorlagen: „Neues Layout für …“ öffnet den Layouteditor mit dem jüngsten Eintrag
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Neues Layout für/ }).click();
+await a.getByRole('option', { name: /Tagesbericht/ }).first().click();
 const d = a.getByRole('dialog', { name: /Druckvorschau/ }); await d.waitFor();
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const blatt = (f) => a.evaluate(f);
 const innen = () => blatt(() => document.querySelector('.druck-blatt-wurzel').shadowRoot.innerHTML);
 
 // Art „Layout“ wählen, Layout anlegen
-await d.getByRole('radio', { name: 'Layout', exact: true }).click();
 await d.getByRole('button', { name: 'Neu', exact: true }).click(); await a.waitForTimeout(600);
 let l = (await S()).drucklayout?.filter((x) => !x.geloescht) ?? [];
 ok(l.length === 1, 'Layout angelegt');

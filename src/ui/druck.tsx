@@ -30,6 +30,8 @@ import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { LAYOUT_CSS, Layouteditor, layoutWahl } from './layouteditor';
+import { appOeffnen } from './sprung';
+import { handy } from './unterbau/geraet';
 import { kartenBedienung, kartenImBrowser, kartenQuellen, massstabSchritt } from './kartendruck';
 import type { KartenAuftrag } from '../kern/kartendruck';
 import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, Skizzenebene, strichSpeichern, stricheAendern, striche, zeigerAlsStriche, type Dabei, type Zeiger } from './baukasten/skizze';
@@ -48,6 +50,8 @@ export const druckOeffnen = (ausdruck: string, objekt: string, mehrere?: string[
 export const unterschreibenOeffnen = (ausdruck: string, objekt: string, reihe: string[]) => setOffen({ ausdruck, objekt, unterschreiben: reihe });
 /** Layout bearbeiten (aus Verwaltung → Vorlagen): die Druckvorschau eines Eintrags mit diesem Layout, gleich in der Art „Layout“. */
 export const layoutOeffnen = (ausdruck: string, objekt: string, layout: string) => setOffen({ ausdruck, objekt, layout });
+/** Neues Layout zu einem Ausdruck (aus Verwaltung → Vorlagen): die Vorschau eines Eintrags in der Art „Layout“, dort „Neu“. */
+export const layoutNeuOeffnen = (ausdruck: string, objekt: string) => setOffen({ ausdruck, objekt, modus: 'layout' });
 /** Grundstückskarte drucken (Wunsch 04.12.2026): die gewohnte Druckseite mit dem Ausschnitt von jetzt – mit Projekt oder frei (App „Karte“) */
 export const karteDrucken = (karte: KartenAuftrag, projekt?: string) => setOffen({ ausdruck: 'karte.grundstueck', objekt: projekt ?? '', karte });
 /** Verzeichnis drucken: gewählt ist der erste Umfang; im Fenster lässt sich ein anderer wählen. filter steht im Ausdruck. */
@@ -219,6 +223,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   // im Layouteditor gezeigt/bearbeitet (Layout ▾): ohne Wahl das, was das Büro eingestellt hat
   const [bearbeitet, setBearbeitet] = createSignal<string | null>(p.layout ?? null);
   const schliessen = () => setOffen(null);
+  const ausVerwaltung = p.layout != null || p.modus === 'layout';
   const e = createMemo((): Einstellungen => (bearbeitet() && modus() === 'layout' ? { ...buero(), 'seite.vorlage': LAYOUT + bearbeitet() } : buero()));
   // „Was mitdrucken?“ (wie bisher „mit Fotos“): gilt nur für diesen Ausdruck, die Einstellungen des Büros bleiben
   // Wählbare Einträge (Druckquelle „waehlbar“, z. B. die Bieter:innen im Preisspiegel): ab Werk ohne die, die die Quelle weglässt
@@ -403,8 +408,11 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
                 <button type="button" class="knopf klein druck-einstellungen-knopf" aria-expanded={einstellungOffen()} onClick={() => setEinstellungOffen(!einstellungOffen())}>{einstellungOffen() ? 'Einstellungen ▾' : 'Einstellungen ▴'}</button>
                 <FeldEingabe knoepfeKlein feld={{ name: 'modus', titel: 'Ansicht', art: 'auswahl', optionen: [{ wert: 'ansehen', titel: 'Ansehen' },
                   ...(skizzierbar && darf('skizzenstrich', 'schreiben') && projektId() ? [{ wert: 'skizzieren', titel: 'Skizzieren' }] : []),
-                  ...(einstellen() && darf('drucklayout', 'schreiben') ? [{ wert: 'layout', titel: 'Layout' }] : [])] }}
+                  // Layout bearbeiten gehört in die Verwaltung (Entscheidung 11.12.2026): die Art „Layout“ gibt es nur, wenn die Vorschau von dort
+                  // als Layouteditor geöffnet wurde – in der gewöhnlichen Vorschau führt „Layout …“ in die Verwaltung
+                  ...(ausVerwaltung && einstellen() && darf('drucklayout', 'schreiben') ? [{ wert: 'layout', titel: 'Layout' }] : [])] }}
                   wert={modus()} onWert={(w) => setModus((w as 'ansehen') || 'ansehen')} />
+                <Show when={!ausVerwaltung && !handy() && einstellen() && darf('drucklayout', 'schreiben')}><button type="button" class="link-knopf klein-text" title="Layouts dieses Ausdrucks bearbeiten: Verwaltung → Vorlagen" onClick={() => { schliessen(); appOeffnen('verwaltung', 'vorlagen'); }}>Vorlagen verwalten …</button></Show>
               </div>
             </Show>
             <Show when={karte() && modus() === 'ansehen'}>{(_) => <div class="druck-massstab">
