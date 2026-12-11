@@ -1,4 +1,6 @@
-// Ein Fenster der Seite aus dem Browser herausziehen (Wunsch 11.12.2026, wie das kleine Fenster „Zu tun“): Bild-im-Bild von Edge und
+// Ein Fenster der Seite vom Browser lösen (Wunsch 11.12.2026, wie das kleine Fenster „Zu tun“) – über den Knopf „Loslösen“ oben rechts im
+// Fenster (baukasten/hinausknopf), nicht mehr durch Ziehen über den Rand: der Browser stellt ein solches Fenster hin, wo er will, es sprang
+// beim Ziehen irgendwohin (Entscheidung 11.12.2026). Bild-im-Bild von Edge und
 // Chrome (Document Picture-in-Picture). Das Fenster selbst – dieselben Knoten, dieselben Daten, dieselbe Reaktivität – wandert in das
 // Bild-im-Bild-Fenster und beim Schließen wieder zurück. Es liegt über allen Programmen und lässt sich frei auf jeden Bildschirm schieben.
 // Der Browser erlaubt je Tab nur eines (Matthias: „nur eins reicht mir aus“) – ein zweites Herausziehen holt das erste zurück.
@@ -11,7 +13,7 @@ const bip = (): Bip | undefined => (window as unknown as { documentPictureInPict
 
 /** Kann der Browser das? (Edge und Chrome ab 116, nicht Firefox/Safari) */
 export const herausziehbar = (): boolean => !!bip();
-/** Über den Rand hinaus losgelassen: geht es, true – sonst sagt ein Hinweis, warum nicht (Fehler 11.12.2026: über http://192.168… tat sich
+/** „Loslösen“ gedrückt: geht es, true – sonst sagt ein Hinweis, warum nicht (Fehler 11.12.2026: über http://192.168… tat sich
  *  nichts, weil der Browser Bild-im-Bild nur auf sicheren Seiten – https – anbietet; niemand erfuhr den Grund). */
 export function hinausMoeglich(): boolean {
   if (herausziehbar()) return true;
@@ -23,14 +25,6 @@ export function hinausMoeglich(): boolean {
 /** Das Dokument, in das Auswahllisten, Kalender und Dialoge eines herausgezogenen Fensters gehören (sonst die Seite). */
 const [draussen, setDraussen] = createSignal<{ el: HTMLElement; doc: Document } | null>(null);
 export const fensterDraussen = draussen;
-
-/** Ist die Maus am Rand der Seite angekommen (oder schon darüber)? Dort geht ein gezogenes Fenster hinaus – nicht erst beim Loslassen
- *  außerhalb: das Loslassen außerhalb des Browsers kommt nicht auf jedem Rechner bei der Seite an (Fehler 11.12.2026 – das Fenster blieb
- *  dann an der Maus hängen und nichts ging auf). */
-export const amRandDerSeite = (x: number, y: number): boolean => x <= 1 || y <= 1 || x >= innerWidth - 2 || y >= innerHeight - 2;
-
-/** Liegt der Punkt außerhalb des Browserfensters? (Ziehen mit gefangenem Zeiger meldet auch Lagen außerhalb) */
-export const ausserhalbDerSeite = (x: number, y: number): boolean => x < 0 || y < 0 || x >= innerWidth || y >= innerHeight;
 
 /** Das Element in ein Bild-im-Bild-Fenster holen; onZurueck läuft, wenn es wieder in der Seite steht (Fenster geschlossen). */
 export async function herausziehen(el: HTMLElement, groesse: { b: number; h: number }, onZurueck: () => void): Promise<boolean> {

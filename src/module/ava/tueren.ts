@@ -14,7 +14,7 @@ function ansichtVon(w: Werte, alsFenster: boolean, kennung: string): { skizze: s
   const svg = (mitMass: boolean) => (alsFenster ? alsSvg(aufbauVon(w), m.b, m.h, mitMass ? 280 : 220, mitMass, kennung) : tuerSvg(w, 200, mitMass, kennung));
   return echt ? { skizze: svg(false), skizzeMass: svg(true), massVorgabe: true } : { skizze: svg(false) };
 }
-import { zubehoerDerListe, zubehoerPositionen, zubehoerVorbemerkung, type Gebaeudedaten, type ZubehoerArt } from './fensterzubehoer';
+import { ZUBEHOER_MASSHINWEIS, zubehoerDerListe, zubehoerPositionen, zubehoerVorbemerkung, type Gebaeudedaten, type ZubehoerArt } from './fensterzubehoer';
 
 type E = { id: string; werte: Werte };
 // erste Wahl leer – sonst stünde in jeder neuen Tür schon der erste Vorschlag
@@ -219,7 +219,7 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
     }
     // Zubehör je Ausführung (Fensterbänke, Rollläden …): Menge aus den Fenstern, Nummer und Preis aus den Katalogen
     if (gruppe === 'Fenster') for (const z of zubehoerPositionen(zubehoer, T, gebaeude)) aus.push({ schluessel: `${listeId}|${gruppe}|zub|${z.k}|${z.j}`, art: 'normal', kg: kgVon(gruppe, z.k), kurztext: z.kurztext,
-      langtext: `Einbauposition: ${z.herkunft.map((id) => t(T.find((x) => x.id === id)!.werte, 'nr') || '?').join(', ')}`, menge: z.menge, einheit: z.einheit, herkunft: z.herkunft,
+      langtext: `Einbauposition: ${z.herkunft.map((id) => { const w = T.find((x) => x.id === id)!.werte; return `${t(w, 'nr') || '?'}${t(w, 'b') && t(w, 'h') ? ` (${t(w, 'b')} × ${t(w, 'h')})` : ''}`; }).join(', ')}\n${ZUBEHOER_MASSHINWEIS}`, menge: z.menge, einheit: z.einheit, herkunft: z.herkunft,
       ...(z.code ? { katalog: z.code } : {}), ...(z.ep != null ? { ep: z.ep } : {}) });
   }
   return aus;

@@ -70,10 +70,10 @@ await eig.getByLabel('Ansicht im LV zeigen').uncheck(); await a.waitForTimeout(5
     const zub = a.locator('.schwebefenster .fb-zubehoer .fb-zub-zeile').first(), zubTitel = (await zub.locator('span').first().innerText()).trim();
     await zub.getByRole('radio').nth(1).click(); await a.waitForTimeout(1200);
     const Sz = await snap(), zp = Sz.lv_position.filter((x) => !x.geloescht && String(x.werte.quelle ?? '').startsWith(`${elF}#fenster|`) && !String(x.werte.quelle).endsWith('|element'));
-    ok(zp.length === 1 && zp[0].werte.lv === pf.werte.lv && Number(zp[0].werte.menge) > 0, `Zubehör „${zubTitel}“ eingeschaltet: eigene Position im LV (${zp.map((x) => x.werte.kurztext).join()})`);
+    ok(zp.length === 1 && zp[0].werte.lv === pf.werte.lv && /Es gelten die Maße der Fenster/.test(String(zp[0].werte.langtext)), `Zubehör „${zubTitel}“ eingeschaltet: eigene Position im LV (${zp.map((x) => x.werte.kurztext).join()})`);
     await zub.getByRole('radio').first().click(); await a.waitForTimeout(1200);
     const Sy = await snap(), zy = Sy.lv_position.find((x) => x.id === zp[0]?.id);
-    ok(zy && Number(zy.werte.menge) === 0, 'Zubehör wieder „nein“: die Position steht auf Menge 0 (wie beim Abgleich aus der Liste)');
+    ok(zy && zy.geloescht, 'Zubehör wieder „nein“: die Position ist wieder gelöscht');
     await a.locator('.schwebefenster').getByRole('button', { name: 'Schließen', exact: true }).click(); await a.waitForTimeout(400);
     await z.locator('.lvt-text').first().dblclick(); await a.waitForTimeout(700);
     await a.locator('.schwebefenster').getByRole('tab', { name: 'Fenster & Türen' }).click(); await a.waitForTimeout(300);

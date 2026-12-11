@@ -99,9 +99,11 @@ nachEigenemSchritt.add(({ wieder }) => {
     // Zubehör (Fensterbank, Rollladen …) als eigene Positionen dahinter – neu anlegen bis zur Vergabe (danach: Nachtrag)
     const da = lebende('lv_position').filter((x) => x.werte.lv === p.werte.lv), a = abgleichen(plan, da, quelleVon(p));
     const offen = !!lv && !lv.geloescht && lvOffen(lv);
-    // kommt Zubehör dazu oder fällt weg, geht es über den Abgleich des LV (einsortieren hinter die Position, nummerieren)
+    // kommt Zubehör dazu oder fällt weg, geht es über den Abgleich des LV (einsortieren hinter die Position, nummerieren) – am Element
+    // wieder ausgeschaltetes Zubehör wird gelöscht, nicht auf Menge 0 gesetzt (Wunsch 11.12.2026)
     const mit = (v: Vorlage) => (v.objektId === p.id && v.art === 'aendern' ? { ...v, werte: { ...v.werte, ...neu } } : v);
-    if (offen && (a.neu.length || a.null.length)) return lvAbgleichBefehle(lv, { id: quelleVon(p), titel: 'dem Element', plan: () => plan }).befehle.map(mit);
+    const geplant = new Set(plan.map((x) => x.schluessel)), fort = da.filter((x) => quelleVon(x) === quelleVon(p) && !geplant.has(String(x.werte.quelle)) && !istText(x.werte.art)).map((x) => x.id);
+    if (offen && (a.neu.length || fort.length)) return lvAbgleichBefehle(lv, { id: quelleVon(p), titel: 'dem Element', plan: () => plan }, undefined, fort).befehle.map(mit);
     return a.aendern.map((x) => mit({ objekt: 'lv_position', art: 'aendern', objektId: x.id, werte: x.werte }));
   });
   if (befehle.length) queueMicrotask(() => ausfuehrenMehrere(befehle, 'Position folgt dem Element'));

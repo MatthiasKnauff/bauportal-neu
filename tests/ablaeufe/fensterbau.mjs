@@ -66,7 +66,7 @@ await d.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTim
 const S = await snap();
 const pos = S.lv_position.filter((x) => !x.geloescht && String(x.werte.skizze ?? '').startsWith('<svg'));
 ok(pos.length >= 1 && /Ausführung nach Ansicht/.test(pos[0].werte.langtext), 'LV-Position mit Ansicht und „Ausführung nach Ansicht“');
-ok(S.lv_position.some((x) => !x.geloescht && /Fensterbank innen gemäß Vorbemerkung/.test(String(x.werte.kurztext)) && Number(x.werte.menge) === 1.28 && x.werte.einheit === 'm'), 'LV: Fensterbank innen 1,28 m (1230 + 50 mm)');
+ok(S.lv_position.some((x) => !x.geloescht && /Fensterbank innen gemäß Vorbemerkung/.test(String(x.werte.kurztext)) && Number(x.werte.menge) === 1.23 && x.werte.einheit === 'm' && /Es gelten die Maße der Fenster/.test(String(x.werte.langtext))), 'LV: Fensterbank innen 1,23 m – das Maß des Fensters, ohne Zugabe; der Hinweis steht im Text');
 ok(S.lv_position.some((x) => !x.geloescht && /Rohbaumaße \(Maueröffnung\)/.test(String(x.werte.langtext ?? ''))), 'Rohbaumaße einmal in der Systembeschreibung');
 // eigenes Fenster (Entscheidung 07.12.2026): ab 900 px Ansicht links stehend, alle Angaben rechts; Maße der Kette direkt eintippen
 { const id = (await f01()).id; const w = await a.context().newPage(); w.on('pageerror', (e) => fehler.push(e.message)); await w.setViewportSize({ width: 1400, height: 1000 });

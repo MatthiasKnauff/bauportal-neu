@@ -106,8 +106,11 @@ const gemeinsam = (a: string, b: string) => { const x = a.split('|'), y = b.spli
 
 /** Befehle, die ein LV auf den Stand der Quelle bringen. Eine neue Zeile kommt hinter die letzte Zeile mit dem ähnlichsten Schlüssel
  *  (gleicher Titel, gleicher Aufbau …) und unter deren Titel; ein neuer Titel ans Ende. Danach wird nummeriert. */
-function lvBefehle(lv: Zeile, a: Abgleich): Vorlage[] {
-  const vorhanden = positionenVon(lv.id), ordnung: LvZeile[] = lvZeilen(vorhanden);
+function lvBefehle(lv: Zeile, a: Abgleich, loeschen: string[] = []): Vorlage[] {
+  // loeschen: diese Positionen hat die Quelle nicht mehr – sie werden gelöscht statt auf Menge 0 gesetzt (Zubehör am Element, Wunsch 11.12.2026)
+  // und zählen beim Nummerieren nicht mehr mit
+  const weg = new Set(loeschen);
+  const vorhanden = positionenVon(lv.id).filter((p) => !weg.has(p.id)), ordnung: LvZeile[] = lvZeilen(vorhanden);
   const schluessel = new Map<string, string>(vorhanden.map((p) => [p.id, String(p.werte.quelle ?? '')]));
   const neuWerte = new Map<string, Werte>();
   for (const z of a.neu) {
@@ -128,7 +131,8 @@ function lvBefehle(lv: Zeile, a: Abgleich): Vorlage[] {
   const oz = nummerieren(ordnung, maskeLesen(lv.werte.oz_maske));
   const befehle: Vorlage[] = [...neuWerte].map(([id, w]) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: id, werte: { ...w, oz: oz.get(id) ?? '' } }));
   const aendern = new Map(a.aendern.map((x) => [x.id, { ...x.werte }]));
-  for (const id of a.null) aendern.set(id, { ...aendern.get(id), menge: 0 });
+  for (const id of weg) befehle.push({ objekt: 'lv_position', art: 'loeschen', objektId: id });
+  for (const id of a.null) if (!weg.has(id)) aendern.set(id, { ...aendern.get(id), menge: 0 });
   for (const [id, neu] of oz) if (!neuWerte.has(id)) aendern.set(id, { ...aendern.get(id), oz: neu });
   for (const [id, werte] of aendern) befehle.push({ objekt: 'lv_position', art: 'aendern', objektId: id, werte });
   return befehle;
@@ -157,9 +161,9 @@ export function lvAbgleichen(lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>, dav
 }
 
 /** Die Befehle, die ein LV auf den Stand der Quelle bringen (mit `gewaehlt` kommen diese Zeilen dazu) – zum Bündeln mehrerer LVs in einem Schritt. */
-export function lvAbgleichBefehle(lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>): { abgleich: Abgleich; befehle: Vorlage[] } {
+export function lvAbgleichBefehle(lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>, loeschen: string[] = []): { abgleich: Abgleich; befehle: Vorlage[] } {
   const abgleich = lvAbgleich(lv, q, gewaehlt);
-  return { abgleich, befehle: lvBefehle(lv, abgleich) };
+  return { abgleich, befehle: lvBefehle(lv, abgleich, loeschen) };
 }
 
 /** Wie viele Änderungen der Quelle noch nicht im LV sind. */

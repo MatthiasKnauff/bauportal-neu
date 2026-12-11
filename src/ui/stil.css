@@ -281,7 +281,7 @@ main { flex: 1; min-height: 0; display: flex; }
   .druck-arten > .druck-einstellungen-knopf { display: inline-flex; align-self: flex-end; }
 }
 .fenster h2 { padding: calc(18 * var(--px)) calc(20 * var(--px)) 0; }
-.fenster-titel { cursor: move; user-select: none; touch-action: none; }
+.fenster-titel { cursor: move; user-select: none; touch-action: none; display: flex; align-items: center; }
 /* Stellschraube vonUnten (wie bisher „Hinzufügen“ im Bautagebuch): am Handy unten angesetzt, oben gerundet, ✕ rechts im Titel */
 .fenster-zu { margin-left: auto; border: 0; background: none; font: inherit; font-size: calc(18 * var(--px)); color: var(--text-still); cursor: pointer; padding: 0 calc(4 * var(--px)); }
 .fenster.unten .fenster-titel { display: flex; align-items: center; }
@@ -3269,6 +3269,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 /* Baustein Kreuz (07.12.2026): ✕ zum Schließen, überall gleich – 30 px Fläche, deutliches Zeichen */
 .kreuz { flex: none; width: calc(30 * var(--px)); height: calc(30 * var(--px)); display: inline-grid; place-items: center; border: 1px solid transparent; border-radius: calc(8 * var(--px)); background: transparent; color: var(--text-still); font-size: calc(17 * var(--px)); line-height: 1; cursor: pointer; }
 .kreuz:hover { background: var(--still); color: var(--text); border-color: var(--rand); }
+.hinaus-knopf { margin-left: auto; font-size: calc(15 * var(--px)); } .hinaus-knopf + .kreuz, .hinaus-knopf + .fenster-zu { margin-left: 0; }
 .kreuz.auf-dunkel { color: #fff; border-color: rgba(255, 255, 255, .35); } .kreuz.auf-dunkel:hover { background: rgba(255, 255, 255, .15); color: #fff; }
 .tb-mass { max-width: calc(110 * var(--px)); }
 .pos-element-bild.blass { opacity: .28; } .pos-element-schalter { display: flex; align-items: center; gap: calc(6 * var(--px)); font-size: calc(13 * var(--px)); }

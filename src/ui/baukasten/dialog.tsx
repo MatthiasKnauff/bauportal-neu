@@ -1,12 +1,13 @@
 // Baustein „Fenster“: eigenes Fenster statt Browser-Rückfrage. Schließt nur über seine Knöpfe.
 // Abbrechen verwirft mit Rückfrage: Hat das Fenster ungespeicherte Änderungen (geaendert), fragt es vor dem Schließen –
 // beim Knopf mit data-abbrechen und bei Esc. OK speichert und schließt.
-// Verschiebbar am Titel; das große Fenster (z. B. Druckvorschau) zusätzlich an der Ecke unten rechts in der Größe veränderbar. Über den Rand
-// des Browsers hinaus gezogen steht es als eigenes Fenster außerhalb (Wunsch 11.12.2026, unterbau/ausserhalb) – z. B. auf dem zweiten Bildschirm.
+// Verschiebbar am Titel; das große Fenster (z. B. Druckvorschau) zusätzlich an der Ecke unten rechts in der Größe veränderbar. „Loslösen“ oben
+// rechts macht es zum freien Fenster außerhalb des Browsers (baukasten/hinausknopf) – z. B. auf dem zweiten Bildschirm.
 import type { JSX } from 'solid-js';
 import { Show, createSignal, onCleanup, onMount } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { amRandDerSeite, ausserhalbDerSeite, herausziehbar, hinausMoeglich, herausziehen, hereinholen, portalZiel } from '../unterbau/ausserhalb';
+import { herausziehen, hereinholen, portalZiel } from '../unterbau/ausserhalb';
+import { HinausKnopf } from './hinausknopf';
 import { handy } from '../unterbau/geraet';
 import { ziehenAmFenster } from '../unterbau/ziehen';
 
@@ -37,21 +38,10 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
   const ziehen = (e: PointerEvent) => {
     if (e.button !== 0 || handy() || draussen() || p.vollbild) return;
     e.preventDefault();
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);   // auch über den Rand des Browsers hinaus
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
     const start = { x: e.clientX, y: e.clientY }, v0 = versatz(), r0 = kasten.getBoundingClientRect();
-    const bewegt = (x: PointerEvent) => {
-      // beim Ziehen frei, auch über den Rand (wie das bewegliche Fenster) – beim Loslassen in der Seite bleibt der Titel im Bild
-      // am Rand der Seite angekommen: jetzt hinaus (siehe unterbau/ausserhalb)
-      if (herausziehbar() && amRandDerSeite(x.clientX, x.clientY)) { ende(); setVersatz(v0); hinaus(); return; }
-      setVersatz({ x: v0.x + x.clientX - start.x, y: v0.y + x.clientY - start.y });
-    };
-    const ende = ziehenAmFenster(bewegt, (x) => {
-      const dx = Math.min(innerWidth - 80 - r0.left, Math.max(80 - r0.right, x.clientX - start.x));
-      const dy = Math.min(innerHeight - 40 - r0.top, Math.max(-r0.top, x.clientY - start.y));
-      const draussenLos = x.type === 'pointerup' && ausserhalbDerSeite(x.clientX, x.clientY);
-      setVersatz(draussenLos ? v0 : { x: v0.x + dx, y: v0.y + dy });
-      if (draussenLos && hinausMoeglich()) hinaus();
-    });
+    const lage = (x: PointerEvent) => setVersatz({ x: v0.x + Math.min(innerWidth - 80 - r0.left, Math.max(80 - r0.right, x.clientX - start.x)), y: v0.y + Math.min(innerHeight - 40 - r0.top, Math.max(-r0.top, x.clientY - start.y)) });
+    ziehenAmFenster(lage, lage);
   };
   /** Schließen über Abbrechen: bei Änderungen erst fragen. */
   const abbrechen = (tun: () => void) => { if (p.geaendert?.()) setFrage(() => tun); else tun(); };
@@ -87,7 +77,8 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
       <div class="fenster-hinter" classList={{ 'ueber-ansehen': ueberAnsehen, vollbild: p.vollbild, unten: p.vonUnten, draussen: draussen() }}>
         <div class="fenster" classList={{ breit: p.breit, gross: p.gross, vollbild: p.vollbild, unten: p.vonUnten }} role="dialog" aria-modal="true" aria-label={p.titel} tabindex="-1" ref={kasten}
           style={{ ...(p.vollbild || p.vonUnten || draussen() ? {} : { translate: `${versatz().x}px ${versatz().y}px` }), ...(p.breite ? { 'max-width': `min(calc(${p.breite} * var(--px)), 100%)` } : {}) }}>
-          <h2 class="fenster-titel" onPointerDown={ziehen} title={draussen() ? 'Eigenes Fenster außerhalb des Browsers – Schließen holt es zurück' : 'Zum Verschieben ziehen – über den Rand des Browsers hinaus: als eigenes Fenster'}>{p.titel}<Show when={p.unter}><span class="fenster-unter">{p.unter}</span></Show>
+          <h2 class="fenster-titel" onPointerDown={ziehen} title={draussen() ? 'Freies Fenster außerhalb des Browsers – Schließen holt es zurück' : 'Zum Verschieben ziehen'}>{p.titel}<Show when={p.unter}><span class="fenster-unter">{p.unter}</span></Show>
+            <Show when={!draussen() && !handy() && !p.vollbild && !p.vonUnten}><HinausKnopf hinaus={hinaus} /></Show>
             <Show when={p.vonUnten && p.onAbbrechen}><button type="button" class="fenster-zu" aria-label="Schließen" onClick={() => abbrechen(p.onAbbrechen!)}>✕</button></Show></h2>
           <div class="fenster-inhalt">{p.children}</div>
           {/* Die Knöpfe bleiben im Fenster (nur verdeckt), damit „Verwerfen“ den gedrückten Knopf danach wirklich auslöst */}

@@ -7,6 +7,7 @@ import { For, Show, createContext, createEffect, createSignal, onCleanup, useCon
 import { Zeichen, istZeichen } from './zeichen';
 import { FARBEN } from './seitenliste';
 import { Schwebefenster } from './schwebefenster';
+import { HinausKnopfDesFensters } from './hinausknopf';
 import { Seitenliste, type SeitenAbschnitt } from './seitenliste';
 import { Abfolgeleiste, type Schritt } from './abfolgeleiste';
 import { Menueleiste, type Knopf, type Reiter, type Rueckgaengig } from './menueleiste';
@@ -174,8 +175,8 @@ export function Rahmen(p: {
   const loesenKnopf = () => (
     <button type="button" class="heftzwecke nur-breit-flex" aria-label={rechtsFrei() ? 'Wieder rechts andocken' : 'Als bewegliches Fenster lösen'} title={rechtsFrei() ? 'Wieder rechts andocken' : 'Als bewegliches Fenster lösen – frei verschieben, Größe an der Ecke'}
       onClick={(e) => { e.stopPropagation(); setRechtsFrei(!rechtsFrei()); setRechtsSchwebt(false); }}><Zeichen name={rechtsFrei() ? 'andocken' : 'abdocken'} groesse={HEFT_GROESSE} /></button>);
-  // gelöst steht die rechte Seite als bewegliches Fenster über der Seite – über den Rand des Browsers gezogen auch außerhalb (unterbau/ausserhalb)
-  const heftzweckeRechts = () => <>{loesenKnopf()}<Show when={!rechtsFrei()}>{heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}</Show></>;
+  // gelöst steht die rechte Seite als bewegliches Fenster über der Seite – mit „Loslösen“ daneben auch außerhalb des Browsers (baukasten/hinausknopf)
+  const heftzweckeRechts = () => <><Show when={rechtsFrei()}><HinausKnopfDesFensters /></Show>{loesenKnopf()}<Show when={!rechtsFrei()}>{heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}</Show></>;
   p.steuer?.({ detailsZeigen: () => { if (rechtsZu() && !rechtsFrei()) setRechtsSchwebt(true); }, detailsZuklappen: () => { setRechtsZu(true); setRechtsSchwebt(false); }, heftzweckeRechts });
   const linksInhalt = () => (<>
     <div class="platz-kopf nur-breit-flex"><span>{p.baumTitel ?? ''}</span>{heftzwecke(linksZu, setLinksZu, setLinksSchwebt)}</div>

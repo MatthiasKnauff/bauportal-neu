@@ -6,7 +6,8 @@ import { Show, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { holen, merken } from '../unterbau/speicher';
 import { Kreuz } from './kreuz';
-import { amRandDerSeite, ausserhalbDerSeite, herausziehbar, hinausMoeglich, herausziehen, hereinholen } from '../unterbau/ausserhalb';
+import { herausziehen, hereinholen } from '../unterbau/ausserhalb';
+import { FensterHinaus, HinausKnopf } from './hinausknopf';
 
 /** hg: Höhe, an der Ecke gezogen (05.12.2026 – vorher „h“, gemerkt auch ohne Ziehen; das alte gilt nicht mehr) */
 interface Lage { x: number; y: number; b?: number; hg?: number }
@@ -23,7 +24,7 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   blaettern?: { schritt: (s: -1 | 1) => void; vor: boolean; nach: boolean };
 }) {
   let feld!: HTMLDivElement;
-  // aus dem Browser gezogen (Wunsch 11.12.2026): das Fenster steht dann im Bild-im-Bild-Fenster (unterbau/ausserhalb)
+  // losgelöst über „Loslösen“ im Kopf (11.12.2026): das Fenster steht dann als freies Fenster außerhalb des Browsers (unterbau/ausserhalb)
   const [draussen, setDraussen] = createSignal(false);
   const hinaus = () => {
     const alt = feld.getAttribute('style') ?? '';
@@ -56,17 +57,8 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
     e.preventDefault();
     const r = feld.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     kopf.setPointerCapture(e.pointerId);
-    // beim Ziehen folgt das Fenster der Maus auch über den Rand (Fehler 11.12.2026: es blieb am Rand stehen wie an einer Wand – niemand
-    // zog die Maus weiter hinaus); erst beim Loslassen in der Seite rückt es wieder ganz ins Bild
-    const bewegen = (m: PointerEvent) => {
-      // am Rand der Seite angekommen: jetzt hinaus (das Ziehen endet, das Fenster steht in der Seite wieder, wo es war)
-      if (!p.passend && herausziehbar() && amRandDerSeite(m.clientX, m.clientY)) { ende(); kopf.releasePointerCapture(e.pointerId); setzen(r.left, r.top); hinaus(); return; }
-      feld.style.left = `${m.clientX - dx}px`; feld.style.top = `${m.clientY - dy}px`; };
-    const ende = () => { kopf.removeEventListener('pointermove', bewegen); kopf.removeEventListener('pointerup', los); };
-    const los = (m: PointerEvent) => { ende();
-      // über den Rand des Browsers hinaus losgelassen: als eigenes Fenster außerhalb (das Fenster bleibt dabei, wo es war, gemerkt)
-      if (!p.passend && ausserhalbDerSeite(m.clientX, m.clientY) && hinausMoeglich()) { setzen(r.left, r.top); hinaus(); return; }
-      setzen(m.clientX - dx, m.clientY - dy); speichern(); };
+    const bewegen = (m: PointerEvent) => setzen(m.clientX - dx, m.clientY - dy);
+    const los = (m: PointerEvent) => { kopf.removeEventListener('pointermove', bewegen); kopf.removeEventListener('pointerup', los); setzen(m.clientX - dx, m.clientY - dy); speichern(); };
     kopf.addEventListener('pointermove', bewegen); kopf.addEventListener('pointerup', los);
   };
   const taste = (e: KeyboardEvent) => {
@@ -100,14 +92,15 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   // Im Portal: das Fenster liegt über der Seite und erbt nichts von der Stelle, an der es geöffnet wird (z. B. aus der Kopfleiste)
   return (
     <Portal><div class="schwebefenster" classList={{ 'kopf-aus-inhalt': !!p.kopfAusInhalt, passend: !!p.passend, draussen: draussen() }} ref={feld} role="dialog" aria-label={p.titel} onPointerDown={p.kopfAusInhalt ? ziehen : undefined}>
-      <Show when={!p.kopfAusInhalt}><div class="schwebefenster-kopf" onPointerDown={ziehen} title={draussen() ? 'Eigenes Fenster außerhalb des Browsers – schließen holt es zurück ins Bauportal' : 'Am Kopf ziehen, um das Fenster zu verschieben – über den Rand des Browsers hinaus: als eigenes Fenster. An der Ecke unten rechts die Größe ändern'}>
+      <Show when={!p.kopfAusInhalt}><div class="schwebefenster-kopf" onPointerDown={ziehen} title={draussen() ? 'Freies Fenster außerhalb des Browsers – schließen holt es zurück ins Bauportal' : 'Am Kopf ziehen, um das Fenster zu verschieben. An der Ecke unten rechts die Größe ändern'}>
         <strong>{p.titel}</strong>{p.kopfZusatz}
         <Show when={p.blaettern}>{(b) => <>
           <button type="button" class="knopf blaetter-pfeil" aria-label="Voriger Eintrag" title="vorheriger Eintrag (↑ oder Bild↑)" disabled={!b().vor} onClick={() => b().schritt(-1)}>↑</button>
           <button type="button" class="knopf blaetter-pfeil" aria-label="Nächster Eintrag" title="nächster Eintrag (↓ oder Bild↓)" disabled={!b().nach} onClick={() => b().schritt(1)}>↓</button></>}</Show>
+        <Show when={!draussen() && !p.passend}><HinausKnopf hinaus={hinaus} /></Show>
         <Show when={!p.ohneKreuz}><Kreuz titel="Fenster schließen" hinweis="Schließen (Esc)" onZu={p.onZu} /></Show>
       </div></Show>
-      <div class="schwebefenster-inhalt">{p.children}</div>
+      <div class="schwebefenster-inhalt"><FensterHinaus.Provider value={p.kopfAusInhalt && !p.passend && !draussen() ? hinaus : undefined}>{p.children}</FensterHinaus.Provider></div>
       <Show when={p.fuss}><div class="schwebefenster-fuss">{p.fuss}</div></Show>
     </div></Portal>
   );

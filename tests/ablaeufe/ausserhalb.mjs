@@ -1,5 +1,5 @@
-// Fenster aus dem Browser ziehen (Wunsch 11.12.2026): ein bewegliches Fenster oder ein Dialog, über den Rand des Browsers hinaus gezogen,
-// steht als eigenes Fenster außerhalb (Bild-im-Bild von Edge/Chrome) – dieselben Knoten, bedienbar; schließen holt es zurück. Das alte
+// Fenster vom Browser lösen (11.12.2026): ein bewegliches Fenster oder ein Dialog steht über „Loslösen“ oben rechts als freies Fenster
+// außerhalb – nicht mehr durch Ziehen über den Rand (es sprang irgendwohin). Es steht dann außerhalb (Bild-im-Bild von Edge/Chrome) – dieselben Knoten, bedienbar; schließen holt es zurück. Das alte
 // „In eigenem Fenster öffnen“ (zweites Browserfenster mit Titelleiste) gibt es nicht mehr. Läuft nach f2.mjs.
 // Ohne Bildschirm kennt Chromium kein Bild-im-Bild: hier vertritt es ein Popup derselben Seite (gleiches Verhalten: requestWindow, pagehide).
 import { chromium } from 'playwright';
@@ -23,14 +23,13 @@ ok(await a.getByRole('button', { name: 'In eigenem Fenster öffnen' }).count() =
 // Details als bewegliches Fenster lösen, dann am Kopf über den linken Rand des Browsers hinaus ziehen
 await a.locator('.platz-rechts').getByRole('button', { name: 'Als bewegliches Fenster lösen' }).click(); await a.waitForTimeout(500);
 const sf = a.locator('.schwebefenster').first(); await sf.waitFor();
-// eine freie Stelle im Kopf (nicht auf einem Reiter oder Knopf)
-const g = await sf.evaluate((f) => { const k = f.querySelector('.karte-kopf, .karte-reiter'), r = k.getBoundingClientRect();
-  for (let x = r.right - 10; x > r.left; x -= 8) { const e = document.elementFromPoint(x, r.top + r.height / 2); if (e && k.contains(e) && !e.closest('button, input')) return { x: x - 30, y: r.top + r.height / 2 - 8 }; }
-  return { x: r.left, y: r.top }; });
-const [pop] = await Promise.all([c.waitForEvent('page'), (async () => {
-  await a.mouse.move(g.x + 30, g.y + 8); await a.mouse.down(); await a.mouse.move(g.x - 200, g.y + 8, { steps: 6 }); await a.mouse.move(-40, g.y + 8, { steps: 4 }); await a.mouse.up(); })()]);
+const g = await sf.boundingBox();
+// über den Rand ziehen löst nichts mehr aus: das Fenster bleibt in der Seite
+await a.mouse.move(g.x + 60, g.y + 14); await a.mouse.down(); await a.mouse.move(40, g.y + 14, { steps: 6 }); await a.mouse.move(-40, g.y + 14, { steps: 4 }); await a.mouse.up(); await a.waitForTimeout(400);
+ok(c.pages().length === 1 && await a.locator('.schwebefenster').count() === 1, 'über den Rand gezogen: nichts springt hinaus, das Fenster bleibt in der Seite');
+const [pop] = await Promise.all([c.waitForEvent('page'), sf.getByRole('button', { name: /^Loslösen/ }).click()]);
 await pop.waitForTimeout(800);
-ok(await pop.locator('.schwebefenster.draussen').count() === 1 && await a.locator('.schwebefenster').count() === 0, 'über den Rand gezogen: das Fenster steht im eigenen Fenster, in der Seite nicht mehr');
+ok(await pop.locator('.schwebefenster.draussen').count() === 1 && await a.locator('.schwebefenster').count() === 0, '„Loslösen“: das Fenster steht als freies Fenster außerhalb, in der Seite nicht mehr');
 ok(await pop.evaluate(() => getComputedStyle(document.querySelector('.schwebefenster')).position) === 'static', 'draußen füllt es sein Fenster (Stil der Seite übernommen)');
 // bedienbar: ein Reiter im herausgezogenen Fenster (Klicks laufen über das Dokument der Oberfläche)
 const reiter = pop.getByRole('tab', { name: 'Planung' });
@@ -43,11 +42,10 @@ ok(await a.locator('.schwebefenster').count() === 1 && await a.locator('.schwebe
 // ein Dialog (Neue Version) genauso
 await a.getByRole('button', { name: 'Wieder rechts andocken' }).first().click(); await a.waitForTimeout(400);
 await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await a.getByRole('button', { name: /Neue Version/ }).click();
-const d = a.getByRole('dialog').last(); await d.waitFor(); const t = await d.locator('.fenster-titel').boundingBox();
-const [pop2] = await Promise.all([c.waitForEvent('page'), (async () => {
-  await a.mouse.move(t.x + 40, t.y + 10); await a.mouse.down(); await a.mouse.move(t.x + 40, -30, { steps: 6 }); await a.mouse.up(); })()]);
+const d = a.getByRole('dialog').last(); await d.waitFor();
+const [pop2] = await Promise.all([c.waitForEvent('page'), d.getByRole('button', { name: /^Loslösen/ }).click()]);
 await pop2.waitForTimeout(800);
-ok(await pop2.locator('.fenster-hinter.draussen').count() === 1 && await a.locator('.fenster-hinter').count() === 0, 'Dialog über den oberen Rand gezogen: steht draußen, die Seite ist frei');
+ok(await pop2.locator('.fenster-hinter.draussen').count() === 1 && await a.locator('.fenster-hinter').count() === 0, 'Dialog über „Loslösen“: steht draußen, die Seite ist frei');
 await pop2.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(800);
 ok(await a.locator('.fenster-hinter').count() === 0 && pop2.isClosed(), 'Abbrechen im Dialog draußen: Dialog zu, eigenes Fenster auch');
 ok(!fehler.length, 'keine Fehler ' + fehler.join(' | '));

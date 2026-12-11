@@ -80,7 +80,7 @@ test('Zubehör der Fenster: Vorbemerkung je Liste, Auswahl je Fenster, Positione
     { id: 'c', werte: { nr: 'F3', art: 'Fenster', b: 1000, h: 1000 } },
   ] as { id: string; werte: Record<string, string | number> }[];
   const P = zubehoerPositionen(arten, F);
-  assert.deepEqual(P.map((p) => [p.k, p.menge, p.einheit]), [['fbi', 2.56, 'm'], ['fba', 3.22, 'm'], ['fbi2', 1, 'm']], 'innen: (1230 + 50) × 2; außen: 1230 × 2 + 760; aus den Katalogen mit deren Einheit');
+  assert.deepEqual(P.map((p) => [p.k, p.menge, p.einheit]), [['fbi', 2.46, 'm'], ['fba', 3.22, 'm'], ['fbi2', 1, 'm']], 'innen: 1230 × 2 (Maß der Fenster, ohne Zugabe); außen: 1230 × 2 + 760; aus den Katalogen mit deren Einheit');
   assert.equal(P[2]!.code, '014.01'); assert.equal(P[2]!.ep, 104);
   assert.equal(zubehoerVorbemerkung(arten, F).length, 3);
   const plan = tuerenInsLv(F, 'L', { zubehoer: arten });

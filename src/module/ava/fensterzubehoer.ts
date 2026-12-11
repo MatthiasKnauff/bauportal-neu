@@ -14,11 +14,11 @@ export interface Variante { code: string; kurz: string; einheit?: string; ep?: n
 export interface Ausfuehrung { name: string; frei?: string; code?: string; kurz?: string; einheit?: string; ep?: number | null; varianten?: Variante[]; hand?: boolean }
 /** Was vom Gebäude bekannt ist (Traufhöhe in m aus dem Gebäudemodell). */
 export interface Gebaeudedaten { traufhoehe?: number | null }
-export interface ZubehoerArt { k: string; titel: string; mehr: string; eh: 'm' | 'St'; zugabe?: number /* mm je Fenster (Fensterbank innen: Einbindung) */; ausf: Ausfuehrung[] }
+export interface ZubehoerArt { k: string; titel: string; mehr: string; eh: 'm' | 'St'; ausf: Ausfuehrung[] }
 
 /** Ab Werk (wie im Mock 06.12.2026) – die Liste kann sie ändern, löschen und weitere anlegen. */
 export const ZUBEHOER_AB_WERK: ZubehoerArt[] = [
-  { k: 'fbi', titel: 'Fensterbank innen', mehr: 'Innenfensterbänke', eh: 'm', zugabe: 50, ausf: [{ name: 'Standard', frei: 'Innenfensterbank, Ausführung nach Wahl des Bauherrn – bitte ergänzen.' }] },
+  { k: 'fbi', titel: 'Fensterbank innen', mehr: 'Innenfensterbänke', eh: 'm', ausf: [{ name: 'Standard', frei: 'Innenfensterbank, Ausführung nach Wahl des Bauherrn – bitte ergänzen.' }] },
   { k: 'fba', titel: 'Fensterbank außen', mehr: 'Außenfensterbänke', eh: 'm', ausf: [{ name: 'Standard', frei: 'Außenfensterbank Aluminium, mit seitlichen Abschlüssen und Antidröhnbeschichtung.' }] },
   { k: 'rollo', titel: 'Rollladen', mehr: 'Rollläden', eh: 'St', ausf: [{ name: 'Standard', frei: 'Vorbaurollladen, Aluminium-Lamellen ausgeschäumt, Elektroantrieb mit Funk.' }] },
   { k: 'sonne', titel: 'Sonnenschutz', mehr: 'Sonnenschutz', eh: 'St', ausf: [{ name: 'Raffstore', frei: 'Raffstore, Lamellen 80 mm, Elektroantrieb mit Wind- und Sonnenwächter.' }] },
@@ -91,7 +91,9 @@ export function zubehoerVorbemerkung(arten: ZubehoerArt[], fenster: { werte: Wer
   return z;
 }
 
-/** Je Ausführung eine Position: Menge in m (Summe der Breiten plus Zugabe, je Stück) oder in Stück. */
+/** Hinweis im Text jeder Zubehörposition (Wunsch 11.12.2026): die Maße sind die der Fenster – ohne Zugabe (vorher bei der Fensterbank innen 50 mm). */
+export const ZUBEHOER_MASSHINWEIS = 'Maße: Es gelten die Maße der Fenster (Breite × Höhe laut Einbauposition). Mehrbreiten und Überstände – z. B. seitliche Einbindung der Fensterbank, Breite des Rollladenkastens – sind einzukalkulieren.';
+/** Je Ausführung eine Position: Menge in m (Summe der Fensterbreiten, je Stück) oder in Stück. */
 export function zubehoerPositionen(arten: ZubehoerArt[], fenster: { id: string; werte: Werte }[], g: Gebaeudedaten = {}): { k: string; j: number; kurztext: string; menge: number; einheit: string; code?: string; ep?: number | null; herkunft: string[] }[] {
   const aus: ReturnType<typeof zubehoerPositionen> = [];
   for (const a of arten) a.ausf.forEach((x0, j) => {
@@ -99,7 +101,7 @@ export function zubehoerPositionen(arten: ZubehoerArt[], fenster: { id: string; 
     if (!L.length) return;
     const x = wirksam(a, x0, L, g);
     const stk = (f: { werte: Werte }) => Math.max(1, Math.round(Number(f.werte.anzahl ?? 1)) || 1);
-    const menge = a.eh === 'm' ? Math.round(L.reduce((s, f) => s + (inMm(f.werte.b) + (a.zugabe ?? 0)) * stk(f), 0) / 10) / 100 : L.reduce((s, f) => s + stk(f), 0);
+    const menge = a.eh === 'm' ? Math.round(L.reduce((s, f) => s + inMm(f.werte.b) * stk(f), 0) / 10) / 100 : L.reduce((s, f) => s + stk(f), 0);
     aus.push({ k: a.k, j, kurztext: x.code ? (x.kurz ?? a.titel) : `${a.titel}${a.ausf.length > 1 ? ` – ${x.name}` : ''} gemäß Vorbemerkung`, menge, einheit: x.einheit || a.eh, code: x.code, ep: x.ep ?? null, herkunft: L.map((f) => f.id) });
   });
   return aus;
