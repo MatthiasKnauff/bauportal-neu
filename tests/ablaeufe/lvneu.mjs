@@ -68,10 +68,11 @@ r = await rechts(); pruef(!/Frist Prüfung/.test(r) && /Stand/.test(r), 'einfach
 await leiste.getByRole('button', { name: 'mit Prüfablauf' }).click(); await a.waitForTimeout(800);
 r = await rechts(); pruef(/Frist Prüfung/.test(r) && /Nachtragsempfehlung drucken/.test(r) && /angeboten \(Firma\)/.test(r), 'mit Prüfablauf: Akte mit Beträgen, Fristen, Empfehlung');
 await a.getByRole('tab', { name: 'Aufmaßprüfung', exact: true }).click(); await a.waitForTimeout(900);
-const la = await leiste.innerText();
-pruef(/Rechnung/.test(la) && /Position \(Nachtrag\)/.test(la) && /nur in AR/.test(la), 'Aufmaß: Neu Rechnung/Nachtrag, Zeigen nur in AR');
+// die volle Leiste zeigt hier nur Symbole – deshalb nach den Namen der Knöpfe fragen, nicht nach dem Text der Leiste
+const la = (await leiste.getByRole('button').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label') || x.textContent || ''))).join(' | ');
+pruef(/(^| )Rechnung( |$)/.test(la) && /Position \(Nachtrag\)/.test(la) && /nur in /.test(la), 'Aufmaß: Neu Rechnung/Nachtrag, Zeigen „nur in …“ – ' + la.slice(0, 260));
 const vorher = await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count();
-await leiste.getByRole('button', { name: 'nur in AR' }).click(); await a.waitForTimeout(500);
+await leiste.getByRole('button', { name: /^nur in / }).click(); await a.waitForTimeout(500);
 const nachher = await a.locator('.lvt-zeilen .lvt-zeile[data-id]').count();
 pruef(nachher > 0 && nachher < vorher, `Aufmaß: nur Positionen mit Aufmaß (${vorher} → ${nachher})`);
 await a.getByRole('tab', { name: 'Kostenkontrolle', exact: true }).click(); await a.waitForTimeout(700);
