@@ -28,6 +28,13 @@ test('Posteingang: Zuordnung zu den eigenen Projekten', () => {
   assert.equal(zuordnen(mail({ betreff: 'Kita Regenbogen Elektro', von: 'x@y.de' }), Q, [])?.projekt, 'q2');
   assert.equal(zuordnen(mail({ betreff: 'Kita Termin', von: 'x@y.de' }), Q, []), null);   // „Kita“ tragen zwei Projekte – allein sagt es nichts
   assert.equal(zuordnen(mail({ betreff: 'Tel. 0201 4810', von: 'x@y.de' }), P, []), null);
+  // Antwort im selben Mailverlauf, Baustelle mit Hausnummer, ruhende Projekte zählen mit – aktive gehen vor
+  assert.equal(zuordnen(mail({ betreff: 'AW: Frage', von: 'x@y.de', verlauf: 'v1' }), P, [], {}, { v1: 'p2' })?.grund, 'Antwort im selben Mailverlauf');
+  for (const text of ['Baustelle Grillostr. 24', 'Anlieferung Grillo-Straße 24 morgen', 'grillostrasse24']) assert.equal(zuordnen(mail({ betreff: 'Lieferung', von: 'x@y.de', suchtext: text }), Q.concat(P), [])?.grund, 'Baustelle: Grillostraße 24', text);
+  assert.equal(zuordnen(mail({ betreff: 'Lieferung', von: 'x@y.de', suchtext: 'Grillostraße 245' }), Q, []), null);
+  const R = [merkmale({ id: 'r1', name: 'Praxis Altbau', nummer: 'C10', strasse: '', ort: '', ruht: true }, [{ name: 'Maler Blau', email: 'info@maler-blau.de' }]), merkmale({ id: 'r2', name: 'Praxis Neubau', nummer: 'C20', strasse: '', ort: '' }, [{ name: 'Maler Blau', email: 'info@maler-blau.de' }])];
+  assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'info@maler-blau.de' }), R, [])?.projekt, 'r2');
+  assert.equal(zuordnen(mail({ betreff: 'Gewährleistung C10', von: 'info@maler-blau.de' }), R, [])?.projekt, 'r1');
   const pers = zuordnen(mail({ betreff: 'Frage', von: 'a@b.de', suchtext: 'Hallo Matthias, kannst du …' }), P, namenVon('Matthias Knauff'));
   assert.deepEqual([pers?.projekt, pers?.persoenlich], [null, true]);
   assert.ok(!angesprochen('Mit freundlichen Grüßen, Matthias', ['matthias']));

@@ -21,7 +21,7 @@ type Postfach = { id: string; adresse: string; eigen: boolean; senden: boolean }
 type Inhalt = { text: string; anhaenge: { id: string; name: string; groesse: number }[]; an: string[]; cc: string[]; nurVorschau: boolean };
 type Gesendet = { id: string; an: string; betreff: string; zeit: string; vorschau: string };
 /** Eine Mail direkt aus dem Posteingang des Postfachs (auch ohne Eintrag im Posteingang des Bauportals). */
-type Live = { id: string; gelesen?: boolean; quelle: string | null; von: string; vonName: string; betreff: string; zeit: string; vorschau: string; anhaenge: string; link: string; postfach: string };
+type Live = { id: string; gelesen?: boolean; verlauf?: string | null; quelle: string | null; von: string; vonName: string; betreff: string; zeit: string; vorschau: string; anhaenge: string; link: string; postfach: string };
 /** Rechts gewählt, ohne Eintrag im Bauportal: eine gesendete Mail oder eine aus dem Posteingang, noch keinem Projekt zugeordnet. */
 type Direkt = { pf: string; art: 'Gesendet' | 'Posteingang'; mid: string; kopf: string; betreff: string; zeit: string; live?: Live };
 export interface Entwurf { an: string; cc: string; betreff: string; text: string; von: string; projekt?: string; bezug?: string }
@@ -202,7 +202,7 @@ function DirektLesen(p: { d: Direkt }): JSX.Element {
   const zuordnen = (projekt: string) => { const l = d.live!;
     ausfuehren({ objekt: 'eingang', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, betreff: l.betreff.slice(0, 300) || '(ohne Betreff)', von_name: l.vonName.slice(0, 160), von: l.von || null,
       zeit: l.zeit, art: 'Nachricht', projekt, grund: 'von Hand zugeordnet', vorschau: l.vorschau, anhaenge: l.anhaenge || null, link: l.link || null, postfach: l.postfach, mail_id: l.id,
-      quelle_id: l.quelle, gelesen: true, erledigt: false } }, `Mail „${l.betreff}“ zugeordnet`);
+      quelle_id: l.quelle, verlauf: l.verlauf ?? null, gelesen: true, erledigt: false } }, `Mail „${l.betreff}“ zugeordnet`);
     setDirektWahl(null); };
   return <div class="ml-rechts"><Kartenrahmen label={d.art} titel={d.betreff || '(ohne Betreff)'}>
     <p class="still-text">{d.kopf} · {zeitText(d.zeit)}<Show when={d.live && i()?.an.length}> · an {i()!.an.join(', ')}</Show></p>

@@ -145,11 +145,11 @@ export async function mailsLesen(db: Db, register: Modulregister, pf: PostfachId
     const g = await graphZugang(db, pf, w, buero, holen);
     const h = { authorization: `Bearer ${await g.token()}`, prefer: 'outlook.body-content-type="text"' };
     const q = new URLSearchParams({ $filter: `receivedDateTime ge ${seit.toISOString().slice(0, 19)}Z`, $orderby: 'receivedDateTime desc', $top: '100',
-      $select: 'id,subject,from,toRecipients,ccRecipients,receivedDateTime,bodyPreview,body,hasAttachments,webLink,internetMessageHeaders' });
+      $select: 'id,subject,from,toRecipients,ccRecipients,receivedDateTime,bodyPreview,body,hasAttachments,webLink,internetMessageHeaders,conversationId' });
     const r = await holen(`${g.basis}/mailFolders/inbox/messages?${q}`, { headers: h });
     if (r.status === 401 || r.status === 403) throw new Ablehnung(w.art === 'm365app' ? 'Microsoft 365 lässt die App das Postfach nicht lesen – Anwendungsberechtigung Mail.Read prüfen' : 'Microsoft 365 lässt das Postfach nicht lesen – für den Posteingang einmal neu „Mit Microsoft anmelden“');
     if (!r.ok) throw new Ablehnung(`Microsoft 365 meldet Fehler ${r.status} beim Lesen`);
-    type G = { id: string; subject?: string; from?: { emailAddress?: { address?: string; name?: string } }; toRecipients?: { emailAddress?: { address?: string } }[]; ccRecipients?: { emailAddress?: { address?: string } }[]; receivedDateTime?: string; bodyPreview?: string; body?: { content?: string }; hasAttachments?: boolean; webLink?: string; internetMessageHeaders?: { name?: string; value?: string }[] };
+    type G = { id: string; conversationId?: string; subject?: string; from?: { emailAddress?: { address?: string; name?: string } }; toRecipients?: { emailAddress?: { address?: string } }[]; ccRecipients?: { emailAddress?: { address?: string } }[]; receivedDateTime?: string; bodyPreview?: string; body?: { content?: string }; hasAttachments?: boolean; webLink?: string; internetMessageHeaders?: { name?: string; value?: string }[] };
     const aus: RohMail[] = [];
     for (const x of ((await r.json()) as { value?: G[] }).value ?? []) {
       let anhaenge: string[] = [];
@@ -160,7 +160,7 @@ export async function mailsLesen(db: Db, register: Modulregister, pf: PostfachId
       const an = (l?: { emailAddress?: { address?: string } }[]) => (l ?? []).map((y) => String(y.emailAddress?.address ?? '').toLowerCase()).filter(Boolean).slice(0, 40);
       aus.push({ id: `m:${x.id.slice(-40)}`, postfach: adresse, von: String(x.from?.emailAddress?.address ?? '').toLowerCase(), vonName: String(x.from?.emailAddress?.name ?? ''),
         an: an(x.toRecipients), cc: an(x.ccRecipients), betreff: String(x.subject ?? ''), zeit: String(x.receivedDateTime ?? ''), vorschau: String(x.bodyPreview ?? '').slice(0, 400),
-        suchtext: String(x.body?.content ?? x.bodyPreview ?? '').replace(/\s+/g, ' ').slice(0, 5000), anhaenge, link: String(x.webLink ?? ''), quelle: x.id,
+        suchtext: String(x.body?.content ?? x.bodyPreview ?? '').replace(/\s+/g, ' ').slice(0, 5000), anhaenge, link: String(x.webLink ?? ''), quelle: x.id, ...(x.conversationId ? { verlauf: String(x.conversationId).slice(0, 200) } : {}),
         ...((x.internetMessageHeaders ?? []).some((y) => String(y.name ?? '').toLowerCase() === KENNUNG.toLowerCase()) ? { vomBauportal: true } : {}) });
     }
     return aus;

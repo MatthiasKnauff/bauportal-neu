@@ -204,6 +204,7 @@ export const eingang: ObjektModell = {
     { name: 'postfach', titel: 'Postfach', art: 'text', spalte: true, breite: 180, gruppe: 'Herkunft' },
     { name: 'mail_id', titel: 'Kennung der Mail', art: 'text', verborgen: true },
     { name: 'quelle_id', titel: 'Kennung bei Microsoft 365', art: 'text', verborgen: true },
+    { name: 'verlauf', titel: 'Kennung des Mailverlaufs', art: 'text', verborgen: true },   // Antworten im selben Verlauf gehören zum selben Projekt (11.12.2026)
     { name: 'gelesen', titel: 'Gelesen', art: 'ja_nein', verborgen: true },   // je Person (Wunsch 10.12.2026) – jede:r hat die Mails des gemeinsamen Postfachs als eigene Einträge   // Mailclient (10.12.2026): Text und Anhänge beim Öffnen
   ],
 };

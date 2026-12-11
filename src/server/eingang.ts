@@ -34,8 +34,9 @@ export async function postfaecherVon(db: Db, uid: string): Promise<string[]> {
  *  Sehen (Recht in der Datenbank): Mitglied – oder alle, wenn die Rolle alle Projekte sieht (Administrator:in, Büroleitung). Fehler 10.12.2026:
  *  nur die Mitgliedschaft zählte, Administrator:innen und Büroleitung sind aber nie Mitglied – sie bekamen keine einzige Mail. */
 async function meineProjekte(db: Db, uid: string) {
-  const P = (await db.query(`select p.id, p.name, p.nummer, p.strasse, p.ort from o_projekt p
-    where not p.geloescht and coalesce(p.status, 'aktiv') = 'aktiv' and (
+  // auch ruhende und abgeschlossene Projekte (11.12.2026: Mails zur Gewährleistung blieben ohne Projekt) – nur archivierte nicht
+  const P = (await db.query(`select p.id, p.name, p.nummer, p.strasse, p.ort, coalesce(p.status, 'aktiv') <> 'aktiv' as ruht from o_projekt p
+    where not p.geloescht and coalesce(p.status, 'aktiv') <> 'archiviert' and (
       exists (select 1 from o_projekt_mitglied m where m.projekt = p.id and m.benutzer = $1 and not m.geloescht)
       or exists (select 1 from o_benutzer b join o_rolle r on r.id = b.rolle and not r.geloescht where b.id = $1 and (r.alle_projekte or r.id = $2)))`, [uid, ADMIN_ROLLE])).rows;
   return Promise.all(P.map(async (p) => {
@@ -51,7 +52,7 @@ async function meineProjekte(db: Db, uid: string) {
       select k.name, k.email from o_kontakt k join beteiligt b on b.id = k.id where not k.geloescht and coalesce(k.email, '') <> ''
       union select k.name, w.wert from o_kontakt k join beteiligt b on b.id = k.id join o_kontaktweg w on w.kontakt = k.id and not w.geloescht and w.art = 'email'
         where not k.geloescht and coalesce(w.wert, '') <> ''`, [p.id])).rows;
-    return merkmale({ id: String(p.id), name: String(p.name ?? ''), nummer: String(p.nummer ?? ''), strasse: String(p.strasse ?? ''), ort: String(p.ort ?? '') },
+    return merkmale({ id: String(p.id), name: String(p.name ?? ''), nummer: String(p.nummer ?? ''), strasse: String(p.strasse ?? ''), ort: String(p.ort ?? ''), ruht: p.ruht === true },
       firmen.map((f) => ({ name: String(f.name ?? ''), email: String(f.email ?? '') })));
   }));
 }
@@ -74,6 +75,7 @@ export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutze
   const ich = new Set([String(u.email ?? '').toLowerCase(), ...(await db.query('select absender from o_postfach where inhaber = $1 and not geloescht', [wer.id])).rows.map((r) => String(r.absender ?? '').toLowerCase())].filter((x) => x.includes('@')));
   const bekannt = new Set((await db.query('select mail_id from o_eingang where benutzer = $1 and not geloescht', [wer.id])).rows.map((r) => String(r.mail_id)));
   const gelernt = Object.fromEntries((await db.query('select von, projekt from o_eingang where benutzer = $1 and projekt is not null and not geloescht order by zeit', [wer.id])).rows.map((r) => [String(r.von), String(r.projekt)]));
+  const verlaeufe: Record<string, string> = Object.fromEntries((await db.query("select verlauf, projekt from o_eingang where benutzer = $1 and projekt is not null and coalesce(verlauf, '') <> '' and not geloescht order by zeit", [wer.id])).rows.map((r) => [String(r.verlauf), String(r.projekt)]));
   const P = await meineProjekte(db, wer.id), namen = namenVon(String(u.name ?? ''));
   // schon im Bauportal gelesen (ohne Eintrag, kern_mail_gelesen) – der neue Eintrag übernimmt das
   const schonGelesen = new Set((await db.query('select mail_id from kern_mail_gelesen where benutzer = $1', [wer.id])).rows.map((z) => String(z.mail_id)));
@@ -84,13 +86,14 @@ export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutze
     if (bekannt.has(m.id)) { merke(m, 'da'); continue; }
     if (m.vomBauportal || ich.has(m.von) || m.von === m.postfach) { merke(m, 'selbst'); continue; }   // auch, was das Bauportal selbst verschickt hat   // selbst geschickt (auch die Kopie im Büro-Postfach)
     if (nurKenntnis(m, new Set([...ich, m.postfach])) && !angesprochen(m.suchtext || m.vorschau, namen)) { merke(m, 'kopie'); continue; }   // nur in CC
-    const z = zuordnen(m, P, namen, gelernt); if (!z) { merke(m, 'ohne_projekt'); continue; }
+    const z = zuordnen(m, P, namen, gelernt, verlaeufe); if (!z) { merke(m, 'ohne_projekt'); continue; }
+    if (m.verlauf && z.projekt) verlaeufe[m.verlauf] = z.projekt;
     if (weise.nurSehen) { merke(m, 'neu', z.projekt); continue; }
     const id = randomUUID();
     befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'posteingang', objekt: 'eingang', art: 'anlegen', objektId: id, werte: {
       benutzer: wer.id, betreff: m.betreff.slice(0, 300) || '(ohne Betreff)', von_name: m.vonName.slice(0, 160), von: m.von.slice(0, 200) || null, zeit: m.zeit.slice(0, 25),
       art: z.art, projekt: z.projekt, grund: z.grund, vorschau: m.vorschau.slice(0, 400), anhaenge: m.anhaenge.join(', ').slice(0, 400) || null,
-      link: m.link.slice(0, 1000) || null, postfach: m.postfach, mail_id: m.id, quelle_id: m.quelle ?? null, erledigt: false, ...(schonGelesen.has(m.id) ? { gelesen: true } : {}) } });
+      link: m.link.slice(0, 1000) || null, postfach: m.postfach, mail_id: m.id, quelle_id: m.quelle ?? null, verlauf: m.verlauf ?? null, erledigt: false, ...(schonGelesen.has(m.id) ? { gelesen: true } : {}) } });
   }
   if (!pf.length || fehler.length === pf.length) return { neu: 0, fehler: pf.length ? fehler : ['Für dich ist noch kein Postfach eingerichtet (Mein Konto → Postfach)'] };
   if (weise.nurSehen) return { neu: 0, fehler, bericht: bericht.sort((x, y) => y.zeit.localeCompare(x.zeit)) };

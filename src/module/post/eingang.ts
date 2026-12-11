@@ -12,8 +12,14 @@ export interface RohMail {
   quelle?: string;
   /** vom Bauportal selbst verschickt (Kennzeichnung X-Bauportal) – kein Eingang */
   vomBauportal?: boolean;
+  /** Kennung des Mailverlaufs (Microsoft 365: conversationId) – Antworten gehören zum Projekt der ersten Mail */
+  verlauf?: string;
 }
-export interface Projektmerkmale { id: string; name: string; nummer: string; worte: string[]; mails: Record<string, string>; domains: Record<string, string>; firmen: Record<string, string> }
+export interface Projektmerkmale { id: string; name: string; nummer: string; worte: string[]; mails: Record<string, string>; domains: Record<string, string>; firmen: Record<string, string>;
+  /** Straße mit Hausnummer der Baustelle als Muster (gefaltet) und wie sie heißt */
+  anschrift?: { rx: string; text: string };
+  /** ruhendes oder abgeschlossenes Projekt – zählt mit, aktive gehen bei Gleichstand vor */
+  ruht?: boolean }
 
 export const falt = (s: unknown): string => ohneUmlaute(s)
   .normalize('NFKD').replace(/[̀-ͯ]/g, '');
@@ -41,7 +47,7 @@ export const FREEMAIL = new Set(['gmail.com', 'googlemail.com', 'web.de', 'gmx.d
   'live.de', 'yahoo.de', 'yahoo.com', 'icloud.com', 'me.com', 'aol.com', 'freenet.de', 'arcor.de', 'posteo.de', 'mailbox.org']);
 
 /** Merkmale eines Projekts: Nummer, markante Wörter aus Name und Straße, Adressen und Domains seiner Firmen, Firmennamen. */
-export function merkmale(p: { id: string; name: string; nummer: string; strasse: string; ort: string }, firmen: { name: string; email: string }[]): Projektmerkmale {
+export function merkmale(p: { id: string; name: string; nummer: string; strasse: string; ort: string; ruht?: boolean }, firmen: { name: string; email: string }[]): Projektmerkmale {
   const worte = new Set<string>();
   for (const w of `${p.name} ${p.strasse}`.match(/[A-Za-zÄÖÜäöüß]{4,}/g) ?? []) {
     const f = falt(w).replace(/(strasse|str)$/, '');
@@ -54,7 +60,11 @@ export function merkmale(p: { id: string; name: string; nummer: string; strasse:
     if (kern.length >= 6) namen[kern] = k.name;
   }
   const domains = Object.fromEntries(Object.entries(mails).map(([e, n]) => [e.split('@')[1]!, n]).filter(([d]) => !FREEMAIL.has(d!)));
-  return { id: p.id, name: p.name, nummer: falt(p.nummer).replace(/\s+/g, ''), worte: [...worte], mails, domains, firmen: namen };
+  // „Grillostraße 24“ steht im Text auch als „Grillostr. 24“ oder „Grillo-Straße 24“
+  const sn = /^(.*?[a-z])[\s.-]*(\d+)\s*([a-z])?\b/.exec(falt(p.strasse).trim());
+  const stamm = sn ? sn[1]!.replace(/[\s-]*(strasse|str\.?)$/, '') : '';
+  const anschrift = sn && stamm.length >= 3 ? { rx: `(?<![a-z])${stamm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[\s-]+/g, '[\\s-]*')}[\\s-]*(?:strasse|str\\.?)?\\s*${sn[2]}${sn[3] ? `\\s*${sn[3]}` : ''}(?![0-9])`, text: p.strasse.trim() } : undefined;
+  return { id: p.id, name: p.name, nummer: falt(p.nummer).replace(/\s+/g, ''), worte: [...worte], mails, domains, firmen: namen, ...(anschrift ? { anschrift } : {}), ...(p.ruht ? { ruht: true } : {}) };
 }
 
 /** Die Projektnummer im Text (Betreff, Text, Anhänge), egal wie geschrieben: „A481“, „A 481“, „A-481“, „2026-014“, „2026/014“ – Buchstaben und
@@ -82,7 +92,7 @@ export const nurKenntnis = (m: Pick<RohMail, 'an' | 'cc'>, wir: Set<string>): bo
 export interface Zugeordnet { projekt: string | null; grund: string; art: string; persoenlich: boolean }
 /** Einem der eigenen Projekte zuordnen (wie bisher, Punkte je Grund – der beste gewinnt). Ohne Projekt bleibt eine Mail nur, wenn sie
  *  einen persönlich anspricht; sonst null (gehört nicht in die Übersicht). gelernt: Absender → Projekt aus früheren Zuordnungen. */
-export function zuordnen(m: RohMail, P: Projektmerkmale[], namen: string[], gelernt: Record<string, string> = {}): Zugeordnet | null {
+export function zuordnen(m: RohMail, P: Projektmerkmale[], namen: string[], gelernt: Record<string, string> = {}, verlaeufe: Record<string, string> = {}): Zugeordnet | null {
   const t = falt([m.betreff, m.suchtext || m.vorschau, m.anhaenge.join(' ')].join(' '));
   const beteiligt = [...m.an, ...m.cc].map((a) => a.toLowerCase()).filter(Boolean), von = m.von.toLowerCase(), domain = von.split('@')[1] ?? '';
   let best: { punkte: number; p: Projektmerkmale; grund: string } | null = null;
@@ -92,6 +102,8 @@ export function zuordnen(m: RohMail, P: Projektmerkmale[], namen: string[], gele
   for (const p of P) {
     let grund = '', punkte = 0;
     if (nummerRx(p.nummer)?.test(t)) { grund = `Projektnummer ${p.nummer.toUpperCase()}`; punkte = 4; }
+    else if (m.verlauf && verlaeufe[m.verlauf] === p.id) { grund = 'Antwort im selben Mailverlauf'; punkte = 3.6; }
+    else if (p.anschrift && new RegExp(p.anschrift.rx).test(t)) { grund = `Baustelle: ${p.anschrift.text}`; punkte = 3.3; }
     else if (p.mails[von]) { grund = `Absender: ${p.mails[von]}`; punkte = 3; }
     else if (p.domains[domain]) { grund = `Firma: ${p.domains[domain]}`; punkte = 2.5; }
     else if (gelernt[von] === p.id) { grund = 'Absender schrieb schon zu diesem Projekt'; punkte = 2.4; }
@@ -104,7 +116,8 @@ export function zuordnen(m: RohMail, P: Projektmerkmale[], namen: string[], gele
       else if (firma) { grund = `Firma im Text: ${firma}`; punkte = 1.2; }
       else if (worte.length && haeufig.get(worte[0]!) === 1) { grund = `Stichwort: ${worte[0]}`; punkte = 1; }
     }
-    if (punkte && (!best || punkte > best.punkte)) best = { punkte, p, grund };
+    if (p.ruht) punkte -= 0.3;   // aktive Projekte gehen vor
+    if (punkte > 0 && (!best || punkte > best.punkte)) best = { punkte, p, grund };
   }
   if (best) return { projekt: best.p.id, grund: best.grund, art: artVon(m), persoenlich: false };
   if (angesprochen(m.suchtext || m.vorschau, namen)) return { projekt: null, grund: 'persönlich angesprochen', art: artVon(m), persoenlich: true };
