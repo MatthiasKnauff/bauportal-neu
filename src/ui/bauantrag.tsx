@@ -18,7 +18,7 @@ import { dateiWaehlen } from './baukasten/dateiwahl';
 import { mailSchreiben } from './versand';
 import { base64 } from './baukasten/dateiwahl';
 import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
+import { rueckgaengig, ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektId, mitProjektordner, OHNE_ORDNER } from './projekt';
@@ -146,7 +146,9 @@ function bauvorlagenStand(p: Mitte) {
   const eintraege = () => lebende('bauvorlage').filter((b) => b.werte.version === p.fest().version);
   return () => BAUVORLAGEN.map((b) => {
     const e = eintraege().find((x) => x.werte.schluessel === b.schluessel);
-    const funde = [...erkennen(b.schluessel, dateien() ?? []), ...handDateien(e)];
+    // was im Projektordner am Namen erkannt wird – außer dem, was jemand hier herausgenommen hat (ohne)
+    const ohne = new Set(String(e?.werte.ohne ?? '').split('\n').filter(Boolean));
+    const funde = [...erkennen(b.schluessel, dateien() ?? []).filter((x) => !ohne.has(x.pfad)), ...handDateien(e)];
     return { ...b, eintrag: e, dateien: funde, stand: bvStand(b.schluessel, e?.werte, funde.length) };
   });
 }
@@ -263,7 +265,16 @@ function Bauvorlagen(p: Mitte): JSX.Element {
       catch (e) { fehlerMelden(e); }
     }
   };
-  const loesen = (x: Datei, b: { titel: string }) => ausfuehren({ objekt: 'dokument', art: 'loeschen', objektId: x.dok! }, `„${x.name ?? x.pfad}“ nicht mehr bei „${b.titel}“`);
+  // Jede Datei lässt sich wieder herausnehmen (Wunsch 11.12.2026 – bisher nur die von Hand zugeordneten): zugeordnete Dokumente lösen,
+  // frühere Pfade aus der Liste nehmen, am Namen erkannte als „gehört nicht dazu“ merken. Die Datei selbst bleibt im Projektordner.
+  const loesen = (x: Datei, b: { titel: string; schluessel: string; eintrag?: Zeile }) => {
+    const was = `„${x.name ?? x.pfad.split('/').pop()}“ nicht mehr bei „${b.titel}“`;
+    if (x.dok) { ausfuehren({ objekt: 'dokument', art: 'loeschen', objektId: x.dok }, was); return; }
+    const zeilen = (f: string) => String(b.eintrag?.werte[f] ?? '').split('\n').filter(Boolean);
+    if (zeilen('dateien').includes(x.pfad)) ausfuehren({ objekt: 'bauvorlage', art: 'aendern', objektId: b.eintrag!.id, werte: { dateien: zeilen('dateien').filter((y) => y !== x.pfad).join('\n') } }, was);
+    else ausfuehren({ objekt: 'bauvorlage', art: 'aendern', objektId: eintragFuer(b), werte: { ohne: [...zeilen('ohne'), x.pfad].join('\n') } }, was);
+    hinweis(`${was}. Die Datei bleibt im Projektordner.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+  };
   return (
     <div class="blatt ba-vorlagen">
       <Show when={ausOrdner()}><ProjektDateiWahl projekt={projektId()!} titel={`Aus dem Projektordner: ${ausOrdner()!.titel}`} onWahl={(l) => void gewaehlt(l)} onZu={() => setAusOrdner(null)} /></Show>
@@ -297,7 +308,7 @@ function Bauvorlagen(p: Mitte): JSX.Element {
                   // wie bisher: ein PDF steht rechts (Reiter „PDF“), andere Dateien im Ansehen
                   if (/\.pdf$/i.test(name)) { setRechtsEinzeln({ titel: name, laden: async () => holeBlob(await fetch(dateiLink(x)), 'Die Datei lässt sich nicht laden') }); setRechtsReiter('PDF'); p.detailsZeigen?.(); }
                   else dateiZeigen([{ name, url: dateiLink(x), laden: dateiLink(x) }], name); }}>{x.name || x.pfad.split('/').pop()}</a>
-                <Show when={x.dok && schreiben()}><button type="button" class="ba-loesen" title="Zuordnung lösen (die Datei bleibt im Projektordner)" aria-label={`${x.name ?? ''} lösen`} onClick={() => loesen(x, b)}>✕</button></Show></span>}</For>
+                <Show when={schreiben()}><button type="button" class="ba-loesen" title="Aus der Bauvorlage nehmen (die Datei bleibt im Projektordner)" aria-label={`${x.name || x.pfad.split('/').pop()} lösen`} onClick={() => loesen(x, b)}>✕</button></Show></span>}</For>
                 <Show when={!b.eintrag?.werte.stand && b.stand === 'da'}><small class="still-text">erkannt am Dateinamen</small></Show></div>
             </Show>
             <Show when={b.stand === 'nachgereicht'}>

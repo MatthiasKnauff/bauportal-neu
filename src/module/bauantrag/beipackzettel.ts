@@ -63,6 +63,7 @@ export const bauvorlage: ObjektModell = {
     { name: 'schluessel', titel: 'Bauvorlage', art: 'auswahl', alsListe: true, pflicht: true, optionen: BAUVORLAGEN.map((b) => ({ wert: b.schluessel, titel: b.titel })), gruppe: 'Bauvorlage' },
     { name: 'stand', titel: 'Stand', art: 'auswahl', optionen: BV_STAENDE, gruppe: 'Bauvorlage' },
     { name: 'dateien', titel: 'Dateien (von Hand zugeordnet, Pfade im Projektordner)', art: 'langtext', verborgen: true },
+    { name: 'ohne', titel: 'Dateien, die nicht dazugehören (im Projektordner erkannt, von Hand herausgenommen)', art: 'langtext', verborgen: true },   // 11.12.2026
     { name: 'liefert', titel: 'Liefert', art: 'verweis', ziel: 'kontakt', gruppe: 'Wird nachgereicht', wenn: { stand: ['nachgereicht'] } },
     { name: 'bis', titel: 'Bis (festes Datum)', art: 'datum', kartenBreite: 3, gruppe: 'Wird nachgereicht', wenn: { stand: ['nachgereicht'] } },
     { name: 'vorgang', titel: 'oder vor Beginn von (Bauzeitenplan)', art: 'text', verborgen: true },   // Kennung der Leistung im gültigen Bauzeitenplan
