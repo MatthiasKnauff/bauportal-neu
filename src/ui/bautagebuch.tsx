@@ -493,9 +493,11 @@ function KopfFelder(p: { bericht: Zeile; gruppen: string[] }) {
 const KURZ: Record<string, string> = { aufgeraeumt: 'aufgeräumt', masskontrolle: 'Maßkontrolle', fotodoku: 'Fotos', firmen_angesprochen: 'Firmen angesprochen' };
 const kurz = (f: Feld) => KURZ[f.name] ?? f.titel;
 
-function Abschnitt(p: { a: (typeof ABSCHNITTE)[number]; bericht: Zeile; inhalt: () => JSX.Element }) {
+/** einzeln: der Abschnitt allein auf eigener Seite (Handy, „← Bericht“) – wie bisher ohne Zuklappen und ohne ＋ im Kopf, Neues über „＋ … hinzufügen“ darunter */
+function Abschnitt(p: { a: (typeof ABSCHNITTE)[number]; bericht: Zeile; inhalt: () => JSX.Element; einzeln?: boolean }) {
   const schluessel = `bp.bautagebuch.zu.${p.a.id}`;
-  const [zu, setZu] = createSignal(hole(schluessel, '') === 'zu');
+  const [gemerktZu, setZu] = createSignal(hole(schluessel, '') === 'zu');
+  const zu = () => !p.einzeln && gemerktZu();
   let karte!: HTMLElement;
   const neu = () => { setZu(false); merke(schluessel, ''); queueMicrotask(() => { karte.scrollIntoView({ behavior: 'smooth', block: 'start' }); // das Eingabefeld für Neues – der Reihe nach gesucht (ein Sammel-Selektor fände sonst zuerst ein Feld in einem vorhandenen Eintrag)
     const hinzu = karte.querySelector<HTMLElement>('.unterliste-hinzu'); if (hinzu) { hinzu.click(); return; }   // am Handy: das Feld erst aufmachen
@@ -507,8 +509,8 @@ function Abschnitt(p: { a: (typeof ABSCHNITTE)[number]; bericht: Zeile; inhalt: 
         <span class="bt-symbol"><Zeichen name={p.a.zeichen} groesse={18} /></span>
         <h3>{p.a.titel}</h3><span class="bt-anzahl">{anzahl(p.bericht.id, p.a)}</span>
         <Show when={p.a.id === 'anwesend' && personen(p.bericht.id)}><span class="still-text klein-text">{personen(p.bericht.id)} {personen(p.bericht.id) === 1 ? 'Person' : 'Personen'}</span></Show>
-        <button class="knopf still" aria-label={zu() ? `${p.a.titel} aufklappen` : `${p.a.titel} zuklappen`} aria-expanded={!zu()} onClick={() => { setZu(!zu()); merke(schluessel, zu() ? 'zu' : ''); }}><span class="bt-klapp" classList={{ zu: zu() }}><Zeichen name="runter" groesse={20} /></span></button>
-        <Show when={darf(p.a.id === 'fotos' ? 'foto' : 'bericht_eintrag', 'schreiben')}><button class="knopf bt-plus" aria-label={`${p.a.titel}: neuer Eintrag`} onClick={neu}><Zeichen name="neu" groesse={18} /></button></Show>
+        <Show when={!p.einzeln}><button class="knopf still" aria-label={zu() ? `${p.a.titel} aufklappen` : `${p.a.titel} zuklappen`} aria-expanded={!zu()} onClick={() => { setZu(!zu()); merke(schluessel, zu() ? 'zu' : ''); }}><span class="bt-klapp" classList={{ zu: zu() }}><Zeichen name="runter" groesse={20} /></span></button></Show>
+        <Show when={!p.einzeln && darf(p.a.id === 'fotos' ? 'foto' : 'bericht_eintrag', 'schreiben')}><button class="knopf bt-plus" aria-label={`${p.a.titel}: neuer Eintrag`} onClick={neu}><Zeichen name="neu" groesse={18} /></button></Show>
       </div>
       <Show when={!zu()}>{p.inhalt()}</Show>
     </section>
@@ -647,7 +649,7 @@ export function Berichtsseite(p: Mitte) {
             {/* je Abschnitt neu aufgebaut (keyed): beim Zurück fragt nichts mehr nach dem geschlossenen Abschnitt */}
             {(f) => { const a = ABSCHNITTE.find((x) => x.id === f)!; return (<>
               <button type="button" class="knopf klein bt-zurueck" onClick={() => setFokus(null)}><Zeichen name="pfeil_links" groesse={16} /> Bericht</button>
-              <Abschnitt a={a} bericht={b()} inhalt={l[a.id]!} />
+              <Abschnitt a={a} bericht={b()} inhalt={l[a.id]!} einzeln />
             </>); }}
           </Show>
           <Show when={hinzu()}>

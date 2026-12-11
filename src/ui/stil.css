@@ -1593,7 +1593,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .bt-kacheln.mitte .bt-kachel { align-items: center; justify-content: center; text-align: center; font-weight: 600; min-height: calc(78 * var(--px)); gap: calc(6 * var(--px)); }
 .bt-kacheln.mitte .bt-kachel .bt-symbol { background: none; color: var(--akzent); }
 .bt-kachel .gefahr-text { color: var(--gefahr); }
-.bt-zurueck { align-self: flex-start; margin-bottom: calc(8 * var(--px)); display: inline-flex; align-items: center; gap: calc(6 * var(--px)); border-radius: calc(99 * var(--px)); background: color-mix(in srgb, var(--akzent) 14%, var(--flaeche)); color: var(--akzent); border-color: transparent; font-weight: 600; }
+.bt-zurueck { align-self: flex-start; margin-bottom: calc(8 * var(--px)); display: inline-flex; align-items: center; gap: calc(6 * var(--px)); border-radius: calc(99 * var(--px)); background: color-mix(in srgb, var(--akzent) 32%, var(--flaeche)); color: color-mix(in srgb, var(--akzent) 55%, var(--text)); border-color: transparent; font-weight: 600; }
 .unterliste-hinzu { display: flex; width: fit-content; align-items: center; gap: calc(6 * var(--px)); margin: calc(6 * var(--px)) auto 0; color: var(--akzent); font-weight: 600; }
 .bt-reiter { margin: 0 0 calc(10 * var(--px)); } .bt-reiter button { display: inline-flex; align-items: center; justify-content: center; gap: calc(6 * var(--px)); }
 .bt-kopf-knopf { flex: none; width: calc(30 * var(--px)); height: calc(30 * var(--px)); min-height: calc(30 * var(--px)); padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--akzent); }
