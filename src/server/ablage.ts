@@ -17,6 +17,7 @@ import { pruefeBereich } from './bereich';
 import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { heuteIso } from '../kern/datum';
+import { MIT_VORSCHAU } from '../module/dateien/vorschauarten';
 import { gleicherInhalt, summeEintragen, summeVon } from './dateisummen';
 import { mitProjektnummer, nummerUndName } from '../kern/werttext';
 import { AKQUISE_EINSTELLUNG_ID, akquiseOrdnerNamen } from '../module/akquise/beipackzettel';
@@ -194,6 +195,46 @@ export async function ablageHindernis(db: Db, umgebung: string, projektdaten: Pr
 }
 
 /** Vorschaubild einer Datei im Projektordner (für ein Dokument, das auf eine vorhandene Datei verweist – nichts wird kopiert). */
+// ---------- Vorschaubilder der Ablage (PDF: erste Seite, Bilder verkleinert, Office, CAD) – erzeugt vom Dateidienst, nur das Bild kommt in die
+// Datenbank (kern_vorschau). Der Schlüssel enthält Pfad, Änderungszeit und Breite: ändert sich die Datei, entsteht ein neues. ----------
+const BREITEN = [160, 320, 640];
+export const vorschauBreite = (b: unknown): number => BREITEN.find((x) => x >= Number(b ?? 0)) ?? BREITEN.at(-1)!;
+export function vorschauKennung(o: { eigen?: boolean; zugang: { freigabe?: string } }, pfad: string, geaendert: string, breite: number): string {
+  const h = createHash('sha256').update(`ablage|${o.eigen ? `${o.zugang.freigabe}|` : ''}${pfad}|${geaendert}|${breite}`).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+}
+async function vorschauErzeugen(db: Db, z: unknown, pfad: string, breite: number, id: string): Promise<Buffer> {
+  const bild = Buffer.from(await (await dienst('/vorschau', { zugang: z, pfad, breite }, 60000)).arrayBuffer());
+  await db.query('insert into kern_vorschau (id, bild) values ($1, $2) on conflict (id) do nothing', [id, bild]);
+  return bild;
+}
+// Warteschlange: was zu sehen ist, kommt vor die übrigen; höchstens zwei zugleich, damit der Dateidienst nicht überläuft
+const vorschauWarten = new Map<string, () => Promise<unknown>>();
+let vorschauLaeuft = 0;
+function vorschauVormerken(db: Db, z: unknown, pfad: string, breite: number, id: string, vorn = false): void {
+  if (vorschauWarten.has(id)) { if (!vorn) return; vorschauWarten.delete(id); }
+  const tun = async () => { if ((await db.query('select 1 from kern_vorschau where id = $1', [id])).rowCount) return; await vorschauErzeugen(db, z, pfad, breite, id); };
+  if (vorn) { const rest = [...vorschauWarten]; vorschauWarten.clear(); vorschauWarten.set(id, tun); for (const [k, f] of rest) vorschauWarten.set(k, f); } else vorschauWarten.set(id, tun);
+  vorschauWeiter();
+}
+function vorschauWeiter(): void {
+  while (vorschauLaeuft < 2 && vorschauWarten.size) {
+    const [k, f] = vorschauWarten.entries().next().value!; vorschauWarten.delete(k); vorschauLaeuft++;
+    void f().catch(() => undefined).finally(() => { vorschauLaeuft--; vorschauWeiter(); });
+  }
+}
+/** Im Hintergrund (mit dem Abgleich alle sechs Stunden): fehlende Vorschaubilder der Dateien, die zuletzt geändert wurden, für die Kacheln
+ *  vorbereiten – so sind sie da, wenn jemand den Ordner öffnet (wie bisher nachts). */
+export async function vorschauenVorbereiten(db: Db, ordner: string, dateien: { pfad: string; geaendert: string }[], tage = 60, hoechstens = 200): Promise<number> {
+  const z = await zugang(db), grenze = Date.now() - tage * 86400000, breite = vorschauBreite(180);
+  const D = dateien.filter((d) => MIT_VORSCHAU.includes(endungVon(d.pfad)) && !d.pfad.startsWith(`${PAPIERKORB}/`) && Date.parse(d.geaendert) >= grenze)
+    .sort((a, b) => b.geaendert.localeCompare(a.geaendert)).slice(0, hoechstens);
+  const ids = D.map((d) => vorschauKennung({ zugang: z }, sauber(ordner, d.pfad), d.geaendert, breite));
+  const da = new Set((await db.query('select id from kern_vorschau where id = any($1::uuid[])', [ids])).rows.map((r) => String(r.id)));
+  let n = 0;
+  for (let i = 0; i < D.length; i++) if (!da.has(ids[i]!)) { vorschauVormerken(db, z, sauber(ordner, D[i]!.pfad), breite, ids[i]!); n++; }
+  return n;
+}
 export async function vorschauAusAblage(db: Db, projektordner: string, pfad: string, breite = 600): Promise<Buffer> {
   return Buffer.from(await (await dienst('/vorschau', { zugang: await zugang(db), pfad: sauber(projektordner, pfad), breite }, 60000)).arrayBuffer());
 }
@@ -497,23 +538,33 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (o.eigen) return { ...((await (await dienst('/alle', { zugang: o.zugang, pfad: o.ordner }, 120000)).json()) as Record<string, unknown>), stand: new Date().toISOString() };
     return await ordnerListe(db, o.ordner, q.neu === '1');
   });
+  // wie bisher: welche Vorschaubilder schon da sind, zeigt die Kachel sofort (da); die übrigen, die gerade zu sehen sind, kommen zuerst dran (Warteschlange, nicht mehr als zwei zugleich) – die
+  // Kachel fragt danach mit „da“, welche fertig sind
+  app.post('/api/ablage/vorschau/wunsch', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { projekt?: string; breite?: string; dateien?: { pfad: string; geaendert: string }[] };
+    const o = await ortHolen(req.benutzer!, b.projekt); if (o.akte) return { ok: true };
+    const breite = vorschauBreite(b.breite);
+    for (const d of (b.dateien ?? []).slice(0, 60)) if (MIT_VORSCHAU.includes(endungVon(String(d.pfad)))) { const pfad = sauber(o.ordner, String(d.pfad));
+      vorschauVormerken(db, o.zugang, pfad, breite, vorschauKennung(o, pfad, String(d.geaendert ?? ''), breite), true); }
+    return { ok: true };
+  });
+  app.post('/api/ablage/vorschau/da', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { projekt?: string; breite?: string; dateien?: { pfad: string; geaendert: string }[] };
+    const o = await ortHolen(req.benutzer!, b.projekt); if (o.akte) return { da: [] };
+    const breite = vorschauBreite(b.breite), D = (b.dateien ?? []).slice(0, 400);
+    const ids = D.map((d) => vorschauKennung(o, sauber(o.ordner, String(d.pfad)), String(d.geaendert ?? ''), breite));
+    const da = new Set((await db.query('select id from kern_vorschau where id = any($1::uuid[])', [ids])).rows.map((r) => String(r.id)));
+    return { da: D.filter((_, i) => da.has(ids[i]!)).map((d) => d.pfad), offen: vorschauWarten.size };
+  });
 
-  // Vorschaubild einer Datei (PDF: erste Seite, Bilder verkleinert) – erzeugt vom Dateidienst, nur das Vorschaubild kommt in
-  // die Datenbank (kern_vorschau). Der Schlüssel enthält Pfad, Änderungszeit und Breite: ändert sich die Datei, entsteht ein neues.
-  const BREITEN = [160, 320, 640];
   app.get('/api/ablage/vorschau', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { projekt?: string; pfad?: string; geaendert?: string; breite?: string };
-    const breite = BREITEN.find((b) => b >= Number(q.breite ?? 0)) ?? BREITEN.at(-1)!;
+    const breite = vorschauBreite(q.breite);
     const o = await ortHolen(req.benutzer!, q.projekt);
     if (o.akte) return reply.code(404).send({ fehler: 'In der Personalakte gibt es keine Vorschaubilder' });   // nichts aus der Akte in der Datenbank
-    const pfad = sauber(o.ordner, q.pfad ?? '');
-    const h = createHash('sha256').update(`ablage|${o.eigen ? `${o.zugang.freigabe}|` : ''}${pfad}|${q.geaendert ?? ''}|${breite}`).digest('hex');
-    const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+    const pfad = sauber(o.ordner, q.pfad ?? ''), id = vorschauKennung(o, pfad, q.geaendert ?? '', breite);
     let bild = (await db.query('select bild from kern_vorschau where id = $1', [id])).rows[0]?.bild as Buffer | undefined;
-    if (!bild) {
-      bild = Buffer.from(await (await dienst('/vorschau', { zugang: o.zugang, pfad, breite }, 60000)).arrayBuffer());
-      await db.query('insert into kern_vorschau (id, bild) values ($1, $2) on conflict (id) do nothing', [id, bild]);
-    }
+    if (!bild) bild = await vorschauErzeugen(db, o.zugang, pfad, breite, id);
     return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'private, max-age=604800, immutable').header('X-Content-Type-Options', 'nosniff').send(bild);
   });
 

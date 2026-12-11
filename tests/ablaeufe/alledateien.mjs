@@ -45,11 +45,20 @@ ok(/Fotos\s*2/.test(await baum.innerText()) && /Leer\s*0/.test(await baum.innerT
 { const nav = (await a.locator('.ansichten-nav').first().innerText()).replace(/\s+/g, ' '); ok(/Alle Dateien 3\b/.test(nav), 'links „Alle Dateien 3“ wie bisher – ' + nav.slice(0, 160)); }
 { const h = (await baum.locator('.baum-zeile').first().boundingBox()).height; ok(h < 60, `oberster Ordner ist eine Zeile, kein Vollbild-Rahmen (${Math.round(h)} px)`); }
 ok(/Stand \d\d\.\d\d\., \d\d:\d\d/.test(await a.locator('.zaehler').first().innerText()), 'Stand der Liste');
-// „Geändert“: nur eine Wahl – die Zeiträume enthalten einander (Wunsch 07.12.2026)
-{ const fl = a.locator('.platz-links'); await fl.getByRole('button', { name: /^letzte 7 Tage/ }).click(); await a.waitForTimeout(200);
-  await fl.getByRole('button', { name: /^letzte 30 Tage/ }).click(); await a.waitForTimeout(200);
-  const k = await a.locator('.filterkasten').allInnerTexts(); ok(k.length === 1 && /letzte 30 Tage/.test(k[0]) && !/letzte 7 Tage/.test(k[0]), 'Geändert: zweiter Klick ersetzt die Wahl – ' + k.join(' | ').replace(/\s+/g, ' '));
-  await a.locator('.filterkasten .filter-x').first().click(); await a.waitForTimeout(200); }
+// Leiste oben wie im bisherigen Bauportal (Wunsch 11.12.2026): Art mit Anzahl, Zeitraum, Liste/S/M/L
+{ const l = a.locator('.al-leiste'); const t = (await l.innerText()).replace(/\s+/g, ' ');
+  ok(/Alle 3/.test(t) && /Fotos \d/.test(t) && /jederzeit/.test(t) && /1 Jahr/.test(t) && /☰ Liste/.test(t), 'Leiste: Art mit Anzahl, Zeitraum, Größe – ' + t.slice(0, 200));
+  await l.getByRole('button', { name: /Fotos/ }).click(); await a.waitForTimeout(200);
+  ok(/^2 von 3 Dateien/.test(await a.locator('.zaehler').first().innerText()), 'Art „Fotos“: 2 von 3');
+  await l.getByRole('button', { name: /^Alle/ }).click(); await l.getByRole('radio', { name: '7 Tage' }).click(); await a.waitForTimeout(200);
+  ok(await l.getByRole('radio', { name: '7 Tage' }).getAttribute('aria-checked') === 'true' && /von 3 Dateien/.test(await a.locator('.zaehler').first().innerText()), 'Zeitraum 7 Tage: weniger Dateien');
+  await l.getByRole('radio', { name: 'jederzeit' }).click(); await a.waitForTimeout(200);
+  await l.getByRole('radio', { name: '☰ Liste' }).click(); await a.waitForTimeout(300);
+  ok(await a.locator('.kachelliste').count() === 0, 'Liste statt Kacheln');
+  await l.getByRole('radio', { name: 'M' }).click(); await a.waitForTimeout(300); }
+// Vorschaubilder wie bisher: was fehlt, zeigt „Vorschau folgt“ und wird nachgeladen, sobald es zu sehen ist
+{ let n = 0; for (let i = 0; i < 20 && !n; i++) { await a.waitForTimeout(1000); n = await a.locator('.kachelliste-eintrag', { hasText: 'Riss.jpg' }).locator('img').count(); }
+  ok(n === 1, 'Vorschaubild erscheint ohne Neuladen'); }
 await baum.getByText('Fotos', { exact: true }).click(); await a.waitForTimeout(400);
 ok(/^2 von 3 Dateien/.test(await a.locator('.zaehler').first().innerText()), 'Ordner Fotos: 2 Dateien mit Unterordnern');
 await a.getByRole('button', { name: 'mit Unterordnern' }).click(); await a.waitForTimeout(300);

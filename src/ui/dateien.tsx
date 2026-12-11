@@ -19,8 +19,6 @@ import { createStore } from 'solid-js/store';
 import type { Zeile } from '../kern/befehl';
 import type { ObjektModell } from '../kern/modell';
 
-import { LEER, artWeg, erfuellt, umschalten, type Bedingung } from '../kern/filterbedingung';
-import { FilterLinks, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
 import { darf, ruf } from './unterbau/api';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
@@ -35,7 +33,7 @@ import type { Knopf } from './baukasten/menueleiste';
 import { gewaehltesProjekt } from './projekt';
 import { OfficeFassungen, OfficeNeu, imOffice, officeAn, officeOeffnen } from './office';
 import { endungVon as endung } from '../kern/ablageordner';
-import { holen, merken, merkenText } from './unterbau/speicher';
+import { holen, holenText, merken, merkenText } from './unterbau/speicher';
 import { PAPIERKORB } from '../kern/ablageordner';
 import { MIT_VORSCHAU } from '../module/dateien/vorschauarten';
 import { Mittetext } from './baukasten/leereseite';
@@ -110,11 +108,12 @@ const formKnoepfe = (): Knopf[] => [
 export const vorschauAdresse = (projekt: string, pfad: string, geaendert: string, breite: number) =>
   `/api/ablage/vorschau?projekt=${projekt}&pfad=${encodeURIComponent(pfad)}&geaendert=${encodeURIComponent(geaendert)}&breite=${breite}`;
 /** Eine Kachel: Vorschaubild (oder bei anderen Arten die Endung groß), darunter der Name. */
-export function DateiKachel(p: { name: string; ordner?: boolean; vorschau?: string }) {
+export function DateiKachel(p: { name: string; ordner?: boolean; vorschau?: string; folgt?: (el: HTMLElement) => void }) {
   const [fehlt, setFehlt] = createSignal(false);
   return (
     <figure class="datei-kachel" title={p.name}>
-      <Show when={p.vorschau && !fehlt()} fallback={<div class="datei-kachel-art" classList={{ ordner: !!p.ordner }}>{p.ordner ? '▤' : (endung(p.name).toUpperCase() || 'Datei')}</div>}>
+      <Show when={p.vorschau && !fehlt()} fallback={<div class="datei-kachel-art" classList={{ ordner: !!p.ordner }} ref={(el) => p.folgt?.(el)}>{p.ordner ? '▤' : (endung(p.name).toUpperCase() || 'Datei')}
+        <Show when={p.folgt}><span class="datei-kachel-folgt">Vorschau folgt</span></Show></div>}>
         <img src={p.vorschau} alt="" loading="lazy" decoding="async" onError={() => setFehlt(true)} />
       </Show>
       <figcaption>{p.name}</figcaption>
@@ -268,7 +267,10 @@ const ARTEN: [string, string, string[]][] = [
 const artVon = (name: string) => ARTEN.find(([, , e]) => e.includes(endung(name)))?.[0] ?? 'andere';
 /** Kacheln nach Zeit gruppiert wie bisher (neueste zuerst) */
 const zeitGruppe = (iso: string) => { const t = (Date.now() - new Date(iso).getTime()) / 86400000; return t <= 7 ? 'Diese Woche' : t <= 30 ? 'Dieser Monat' : 'Älter'; };
-const ZEITEN: [string, string, number][] = [['7', 'letzte 7 Tage', 7], ['30', 'letzte 30 Tage', 30], ['365', 'letztes Jahr', 365]];
+// wie bisher oben über den Dateien (Wunsch 11.12.2026: „genau nachbauen“): Art mit Anzahl, Zeitraum, Größe – je Gerät gemerkt
+const ZEITEN: [string, string][] = [['', 'jederzeit'], ['7', '7 Tage'], ['30', '30 Tage'], ['365', '1 Jahr']];
+const ART_ZEICHEN: Record<string, string> = { pdf: '📄', foto: '🖼', cad: '📐', office: '📊', mail: '✉', andere: '📎' };
+const SCHRITT = 300;   // wie bisher: 300 auf einmal, dann „Weitere … zeigen“
 const ALLE: ObjektModell = {
   ...DATEI, name: 'datei_alle',
   felder: [DATEI.felder[0]!, { name: 'ordner', titel: 'Ordner', art: 'text', inListe: true, breite: 260 }, ...DATEI.felder.slice(1)],
@@ -316,35 +318,21 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
   const markierte = () => (auswahl.anzahl() ? [...auswahl.ids()] : gewaehlt() ? [gewaehlt()!] : []);
   const taste = (e: KeyboardEvent) => { if (pid()) dateiTaste(e, ort(), markierte, () => ordner()); };
   onMount(() => addEventListener('keydown', taste)); onCleanup(() => removeEventListener('keydown', taste));
-  const [bed, setBed] = createSignal<Bedingung>(LEER);   // Sammelfilter wie in den Adressen: Art, Geändert, Ordner – UND, ODER, NICHT
+  const [art, setArt] = createSignal(holenText('bp.alle.art', '')), [zeitraum, setZeitraum] = createSignal(holenText('bp.alle.zeit', '')), [mehr, setMehr] = createSignal(0);
+  const artWahl = (a: string) => { setArt(a); merkenText('bp.alle.art', a); setMehr(0); }, zeitWahl = (z: string) => { setZeitraum(z); merkenText('bp.alle.zeit', z); setMehr(0); };
   const [suche, setSuche] = createSignal('');
   const [gewaehlt, setGewaehlt] = createSignal<string | null>(null);
   let rahmen!: RahmenSteuer;
-  createEffect(on(() => [pid(), p.ort ? p.ort.pid : p.mein ? mein()?.ordner : projekt()?.werte.ordner], () => { setGewaehlt(null); setBed(LEER); setOrdner(''); void laden(); }));
-  const oben = (pfad: string) => (pfad.includes('/') ? pfad.split('/')[0]! : '');
+  createEffect(on(() => [pid(), p.ort ? p.ort.pid : p.mein ? mein()?.ordner : projekt()?.werte.ordner], () => { setGewaehlt(null); setOrdner(''); setMehr(0); void laden(); }));
   const alle = createMemo(() => (daten()?.dateien ?? []).map((d) => ({ ...d, name: d.pfad.split('/').pop()!, art: artVon(d.pfad), ordner: d.pfad.split('/').slice(0, -1).join('/') })));
   type D = ReturnType<typeof alle>[number];
   const nachPfad = createMemo(() => new Map(alle().map((d) => [d.pfad, d])));
-  // je Art die Werte einer Datei; „Geändert“: alle Zeiträume, in die sie fällt (7 Tage liegt auch in 30 Tagen)
-  const werteVon = (d: D, art: string): string[] => (art === 'art' ? [d.art] : art === 'ordner' ? [oben(d.pfad)].filter(Boolean)
-    : ZEITEN.filter(([, , tage]) => Date.now() - new Date(d.geaendert).getTime() <= tage * 86400000).map(([k]) => k));
-  const TITEL: Record<string, string> = { art: 'Art', zeit: 'Geändert', ordner: 'Ordner' };
-  const wertTitel: Record<string, (w: string) => string> = { art: (w) => ARTEN.find((a) => a[0] === w)?.[1] ?? 'Sonstige', zeit: (w) => ZEITEN.find((z) => z[0] === w)?.[1] ?? w };
-  const arten = createMemo((): FilterArt[] => ['art', 'zeit', 'ordner'].map((k) => ({ key: k, titel: TITEL[k]!, wertTitel: wertTitel[k], eineWahl: k === 'zeit', werte: (id) => { const d = nachPfad().get(id); return d ? werteVon(d, k) : []; } })));
   const imOrdner = (d: D) => imPapierkorb(d.pfad) === imPapierkorb(ordner()) && (!ordner() || d.ordner === ordner() || (unter() && d.ordner.startsWith(`${ordner()}/`)));
-  const passt = (d: D, b: Bedingung) => {
-    if (!imOrdner(d)) return false;
-    if (b.gruppen.length && !erfuellt(b, (k) => werteVon(d, k))) return false;
-    const w = suche().toLowerCase().split(/\s+/).filter(Boolean);
-    return w.every((x) => d.pfad.toLowerCase().includes(x));
-  };
-  const treffer = createMemo(() => alle().filter((d) => passt(d, bed())));
-  // Anzahl je Wert: was der übrige Filter durchlässt und diesen Wert hat
-  const zahl = (art: string, wert: string) => { const b = artWeg(bed(), art); return alle().filter((d) => passt(d, b) && werteVon(d, art).includes(wert)).length; };
-  const abschnitte = createMemo(() => [
-    { titel: 'Art', eintraege: [...ARTEN.map(([k, t]) => ({ id: `art:${k}`, titel: t, anzahl: zahl('art', k) })), { id: 'art:andere', titel: 'Sonstige', anzahl: zahl('art', 'andere') }] },
-    { titel: 'Geändert', eintraege: ZEITEN.map(([k, t]) => ({ id: `zeit:${k}`, titel: t, anzahl: zahl('zeit', k) })) },
-  ]);
+  // alles außer der Art: daraus die Zahl je Art (wie bisher an den Knöpfen)
+  const ohneArt = createMemo(() => { const w = suche().toLowerCase().split(/\s+/).filter(Boolean), grenze = zeitraum() ? Date.now() - Number(zeitraum()) * 86400000 : 0;
+    return alle().filter((d) => imOrdner(d) && (!grenze || new Date(d.geaendert).getTime() >= grenze) && w.every((x) => d.pfad.toLowerCase().includes(x))); });
+  const artZahl = createMemo(() => { const z: Record<string, number> = {}; for (const d of ohneArt()) z[d.art] = (z[d.art] ?? 0) + 1; return z; });
+  const treffer = createMemo(() => (art() ? ohneArt().filter((d) => d.art === art()) : ohneArt()));
   const baumKnoten = createMemo((): Knoten[] => {
     const n = new Map<string, number>();
     for (const o of daten()?.ordner ?? []) n.set(o, n.get(o) ?? 0);
@@ -354,8 +342,27 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
       .map((x) => ({ id: x, titel: x === PAPIERKORB ? '🗑 Papierkorb' : x.split('/').pop()!, anzahl: n.get(x) ?? 0, kinder: kinder(x) }));
     return [{ id: '', titel: (p.ort ? p.ort.titel : p.mein ? mein()?.ordner : String(projekt()?.werte.ordner ?? 'Projektordner').split('/').pop()) || 'Projektordner', anzahl: alle().filter((d) => !imPapierkorb(d.pfad)).length, kinder: kinder('') }];
   });
-  const zeilen = createMemo((): Zeile[] => [...treffer()].sort((a, b) => (a.geaendert < b.geaendert ? 1 : -1)).map((d) => ({ id: d.pfad, geloescht: false,
+  const sortiert = createMemo(() => [...treffer()].sort((a, b) => (a.geaendert < b.geaendert ? 1 : -1)));
+  const zeilen = createMemo((): Zeile[] => sortiert().slice(0, SCHRITT * (mehr() + 1)).map((d) => ({ id: d.pfad, geloescht: false,
     werte: { name: d.name, ordner: d.ordner, art: endung(d.name).toUpperCase() || 'Datei', groesse: d.groesse, geaendert: d.geaendert } })));
+  // Vorschaubilder wie bisher (Wunsch 11.12.2026: Bildaufbau schneller): erst fragen, welche schon da sind – die zeigt die Kachel sofort;
+  // die übrigen zeigen die Endung mit „Vorschau folgt“, die gerade zu sehenden werden gemeldet (kommen zuerst dran) und erscheinen ohne Neuladen
+  const [bereit, setBereit] = createSignal<ReadonlySet<string>>(new Set());
+  const vb = () => (kachelBreite() <= 160 ? 160 : 320), schl = (pfad: string) => `${vb()}|${pfad}`;
+  const mitBild = (pfad: string) => !p.ort?.ohneVorschau && MIT_VORSCHAU.includes(endung(pfad));
+  const daFragen = async (L: D[]) => { const id = pid(); if (!id || !L.length) return;
+    for (let i = 0; i < L.length; i += 400) { const r = await ruf<{ da: string[] }>('/api/ablage/vorschau/da', { projekt: id, breite: vb(), dateien: L.slice(i, i + 400).map((d) => ({ pfad: d.pfad, geaendert: d.geaendert })) }).catch(() => ({ da: [] }));
+      if (r.da.length) setBereit(new Set([...bereit(), ...r.da.map(schl)])); } };
+  createEffect(on(() => [zeilen(), vb()] as const, () => { if (form() === 'liste') return; void daFragen(zeilen().map((z) => nachPfad().get(z.id)!).filter((d) => d && mitBild(d.pfad) && !bereit().has(schl(d.pfad)))); }));
+  let gesehen = new Set<string>(), sicht: IntersectionObserver | undefined, bald: ReturnType<typeof setTimeout> | undefined, runden = 0;
+  const melden = () => { const L = [...gesehen].map((x) => nachPfad().get(x)).filter((d): d is D => !!d && !bereit().has(schl(d.pfad))); gesehen = new Set(); const id = pid(); if (!id || !L.length) return;
+    void ruf('/api/ablage/vorschau/wunsch', { projekt: id, breite: vb(), dateien: L.map((d) => ({ pfad: d.pfad, geaendert: d.geaendert })) }).then(() => { runden = 0; nachsehen(L); }, () => undefined); };
+  const nachsehen = (L: D[]) => { const offen = L.filter((d) => !bereit().has(schl(d.pfad))); if (!offen.length || runden++ > 15) return;
+    setTimeout(() => void daFragen(offen).then(() => nachsehen(offen)), runden < 4 ? 2500 : 6000); };
+  const folgt = (pfad: string) => (el: HTMLElement) => {
+    sicht ??= new IntersectionObserver((E) => { for (const e of E) if (e.isIntersecting) { const q = (e.target as HTMLElement).dataset.pfad; if (q) gesehen.add(q); sicht!.unobserve(e.target); } clearTimeout(bald); bald = setTimeout(melden, 600); });
+    el.dataset.pfad = pfad; sicht.observe(el); };
+  onCleanup(() => { sicht?.disconnect(); clearTimeout(bald); });
   const datei = createMemo(() => alle().find((d) => d.pfad === gewaehlt()));
   const adresse = (pfad: string, laden = false) => `/api/ablage/datei?projekt=${pid()!}&pfad=${encodeURIComponent(pfad)}${laden ? '&laden=1' : ''}`;
   // Bauportal Office und Skizzen hängen am Projekt – im eigenen Ordner wird angesehen bzw. heruntergeladen
@@ -367,30 +374,39 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
       ? <Mittetext text={mein.loading ? 'Wird gelesen …' : 'Noch kein eigener Ordner gewählt.'}><Show when={!mein.loading}><button type="button" class="knopf" onClick={() => appOeffnen('verwaltung', 'konto')}>In Mein Konto festlegen</button></Show></Mittetext>
       : <ProjektFehlt />} />}>
       <Rahmen schluessel={schluessel} steuer={(x) => (rahmen = x)}
-        knoepfe={[...formKnoepfe(), { titel: 'Neu einlesen', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void laden(true) }, ...projektordnerKnopf(p.ort || p.mein ? undefined : projekt()?.id), ...ordnernamenKnopf(p.ort || p.mein ? undefined : projekt()?.id)]}
-        menueMitte={<>
-          <Filtersuche text={suche()} onText={setSuche} arten={arten()} ids={() => alle().map((d) => d.pfad)} onNehmen={(k, w, nicht) => setBed(umschalten(bed(), k, w, nicht))} onWeiter={() => undefined}
-            platzhalter="Dateien durchsuchen und filtern (Name, Ordner, Art)" name="Dateien durchsuchen" />
-          <Show when={ordner()}><button type="button" class="chip" classList={{ aktiv: !unter() }} title="Umschalten: mit Unterordnern ↔ nur dieser Ordner" onClick={() => { setUnter(!unter()); merken('alle.unter', unter()); }}>{unter() ? 'mit Unterordnern' : 'nur dieser Ordner'}</button></Show>
-          <span class="zaehler">{daten() ? `${treffer().length === alle().length ? alle().length : `${treffer().length} von ${alle().length}`} Dateien${daten()!.abgeschnitten ? ' – sehr viele, nicht alle eingelesen' : ''}${standText()}` : ''}</span>
-        </>}
-        baumTitel="Filter"
-        baum={<><FilterLinks bedingung={bed()} arten={arten()} onAendern={setBed} abschnitte={abschnitte()} />
-          <div class="alle-baum"><Baum titel="Ordner" knoten={baumKnoten()} gewaehlt={ordner()} onWahl={(id) => { setOrdner(id); setGewaehlt(null); auswahl.leeren(); }} offen={['']} knotenMenue={(k) => ordnerMenue(ort(), k.id)} ablegen={{ darf: zugDarf, fallen: (id, k) => zugFallen(ort(), id, k) }} /></div></>}
+        knoepfe={[...projektordnerKnopf(p.ort || p.mein ? undefined : projekt()?.id), ...ordnernamenKnopf(p.ort || p.mein ? undefined : projekt()?.id)]}
+        baumTitel="Ordner"
+        baum={<><div class="alle-baum"><Baum titel="Ordner" knoten={baumKnoten()} gewaehlt={ordner()} onWahl={(id) => { setOrdner(id); setGewaehlt(null); auswahl.leeren(); }} offen={['']} knotenMenue={(k) => ordnerMenue(ort(), k.id)} ablegen={{ darf: zugDarf, fallen: (id, k) => zugFallen(ort(), id, k) }} /></div></>}
         inhalt={
           <Show when={!stoerung()} fallback={<Mittetext text={stoerung()} />}>
             <Show when={daten()} fallback={<Mittetext text="Der Projektordner wird gelesen …" />}>
+              {/* wie bisher über den Dateien: Suche, Art mit Anzahl, Zeitraum, „mit Unterordnern“, Größe; daneben der Stand der Liste */}
+              <div class="al-leiste">
+                <input type="search" class="al-such" placeholder="🔍 Name oder Ordner suchen …" aria-label="Dateien durchsuchen" value={suche()} onInput={(e) => { setSuche(e.currentTarget.value); setMehr(0); }} />
+                <button type="button" class="chip" classList={{ aktiv: !art() }} onClick={() => artWahl('')}>Alle <small>{ohneArt().length}</small></button>
+                <For each={[...ARTEN.map(([k, t]) => [k, t] as const), ['andere', 'Sonstige'] as const].filter(([k]) => artZahl()[k])}>{([k, t]) =>
+                  <button type="button" class="chip" classList={{ aktiv: art() === k }} onClick={() => artWahl(k)}>{ART_ZEICHEN[k]} {t} <small>{artZahl()[k]}</small></button>}</For>
+                <div class="auswahl segment klein" role="radiogroup" aria-label="Zeitraum"><For each={ZEITEN}>{([k, t]) =>
+                  <button type="button" role="radio" aria-checked={zeitraum() === k} classList={{ aktiv: zeitraum() === k }} onClick={() => zeitWahl(k)}>{t}</button>}</For></div>
+                <Show when={ordner()}><button type="button" class="chip" classList={{ aktiv: !unter() }} title="Umschalten: mit Unterordnern ↔ nur dieser Ordner" onClick={() => { setUnter(!unter()); merken('alle.unter', unter()); setMehr(0); }}>{unter() ? 'mit Unterordnern' : 'nur dieser Ordner'}</button></Show>
+                <div class="auswahl segment klein al-gr" role="radiogroup" aria-label="Größe">
+                  <button type="button" role="radio" aria-checked={form() === 'liste'} classList={{ aktiv: form() === 'liste' }} onClick={() => setForm('liste')}>☰ Liste</button>
+                  <For each={GROESSEN}>{(g) => <button type="button" role="radio" aria-checked={form() === g.form} classList={{ aktiv: form() === g.form }} title={g.titel} onClick={() => setForm(g.form)}>{g.form.toUpperCase()}</button>}</For></div>
+                <span class="al-stand"><span class="zaehler">{`${treffer().length === alle().length ? alle().length : `${treffer().length} von ${alle().length}`} Dateien${daten()!.abgeschnitten ? ' – sehr viele, nicht alle eingelesen' : ''}${standText()}`}</span>
+                  <button type="button" class="link-knopf" title="Die Liste wird mit dem Abgleich regelmäßig eingelesen – hier jetzt neu lesen" onClick={() => void laden(true)}>Neu einlesen</button></span>
+              </div>
               <Show when={form() === 'liste'} fallback={
                 <Kacheln ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer="Keine Dateien zu diesen Filtern." gruppe={(z) => zeitGruppe(String(z.werte.geaendert))} onWahl={(id) => setGewaehlt(id)}
                   auswahl={auswahl} auswahlMenue={(e) => zeigeMenue(e, dateiMenue(ort(), [...auswahl.ids()]))} name={(z) => String(z.werte.name)}
                   zeilenMenue={(z) => dateiMenue(ort(), [z.id], () => zeigen(z.id), () => { location.href = adresse(z.id, true); })} onOeffnen={() => rahmen.detailsZeigen()}
-                  inhalt={(z) => <DateiKachel name={String(z.werte.name)} vorschau={!p.ort?.ohneVorschau && MIT_VORSCHAU.includes(endung(String(z.werte.name))) ? vorschauAdresse(pid()!, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} />} />}>
+                  inhalt={(z) => <DateiKachel name={String(z.werte.name)} vorschau={mitBild(z.id) && bereit().has(schl(z.id)) ? vorschauAdresse(pid()!, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} folgt={mitBild(z.id) && !bereit().has(schl(z.id)) ? folgt(z.id) : undefined} />} />}>
               <Tabelle ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} modell={ALLE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest onWahl={(id) => { setGewaehlt(id); if (id) rahmen.detailsZeigen(); }}
                 onOeffnen={(z) => zeigen(z.id)} leer="Keine Dateien zu diesen Filtern."
                 zelle={(f, z) => (f.name === 'groesse' ? groesse(Number(z.werte.groesse)) : f.name === 'geaendert' ? zeit(String(z.werte.geaendert)) : String(z.werte[f.name] ?? ''))}
                 auswahl={auswahl} auswahlMenue={(e) => zeigeMenue(e, dateiMenue(ort(), [...auswahl.ids()]))}
                 zeilenMenue={(z) => dateiMenue(ort(), [z.id], () => zeigen(z.id), () => { location.href = adresse(z.id, true); })} />
               </Show>
+              <Show when={sortiert().length > zeilen().length}><p class="al-mehr"><button type="button" class="knopf" onClick={() => setMehr(mehr() + 1)}>Weitere {Math.min(SCHRITT, sortiert().length - zeilen().length)} von {sortiert().length - zeilen().length} zeigen</button></p></Show>
             </Show>
           </Show>
         }

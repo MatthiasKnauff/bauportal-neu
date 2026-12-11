@@ -3517,3 +3517,11 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ml-editor:focus-visible { box-shadow: inset 0 0 0 2px var(--akzent); }
 .ml-schreiben { display: flex; flex-direction: column; gap: calc(8 * var(--px)); } .ml-schreiben label { display: grid; grid-template-columns: calc(60 * var(--px)) 1fr; align-items: center; gap: calc(8 * var(--px)); color: var(--text-still); }
 .druck-abschnitte { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)); } .druck-abschnitte-titel { margin: calc(12 * var(--px)) 0 calc(4 * var(--px)); font-size: calc(13 * var(--px)); }
+/* Pläne & Dateien → Alle Dateien: Leiste oben wie im bisherigen Bauportal (Suche, Art mit Anzahl, Zeitraum, Größe, Stand) */
+.al-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); padding: calc(6 * var(--px)) 0 calc(10 * var(--px)); }
+.al-such { flex: 1 1 calc(220 * var(--px)); min-width: calc(160 * var(--px)); }
+.al-leiste .chip small { color: var(--text-still); margin-left: calc(3 * var(--px)); }
+.al-stand { margin-left: auto; color: var(--text-still); font-size: calc(12 * var(--px)); display: flex; gap: calc(8 * var(--px)); align-items: center; }
+.al-mehr { text-align: center; margin: calc(12 * var(--px)) 0; }
+.datei-kachel-art { flex-direction: column; gap: calc(4 * var(--px)); }
+.datei-kachel-folgt { font-size: calc(10.5 * var(--px)); font-weight: 400; letter-spacing: 0; color: var(--text-still); }

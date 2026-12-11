@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { KENNUNG } from '../kern/modell';
 import { SYSTEM, alsBenutzer, spalte, tabelle, type Absender, type Db } from './db';
-import { dienst, ordnerDesProjekts, ordnerListe, projektordnerVon, sauber, zugang, type Projektdaten } from './ablage';
+import { dienst, ordnerDesProjekts, ordnerListe, projektordnerVon, sauber, vorschauenVorbereiten, zugang, type Projektdaten } from './ablage';
 import { IST_SUMME, gleicherInhalt } from './dateisummen';
 import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
 import type { Benutzer } from './anmeldung';
@@ -116,7 +116,9 @@ export function dateiabgleichRouten(app: FastifyInstance, e: { db: Db; register:
       const projekte = (await db.query('select id, nummer, ordner from o_projekt where not geloescht')).rows as (Projektdaten & { id: string })[];
       let neu = false;
       for (const p of projekte) {
-        try { const o = await ordnerDesProjekts(db, p); if (!o) continue; const r = await abgleichen(db, e.register, SYSTEM, p.id, o); neu ||= r.umbenannt.length > 0; }
+        try { const o = await ordnerDesProjekts(db, p); if (!o) continue; const r = await abgleichen(db, e.register, SYSTEM, p.id, o); neu ||= r.umbenannt.length > 0;
+          // fehlende Vorschaubilder der zuletzt geänderten Dateien gleich mit vorbereiten (wie bisher nachts) – die Kacheln sind dann sofort da
+          await vorschauenVorbereiten(db, o, ((await ordnerListe(db, o)) as unknown as { dateien: Gelistet[] }).dateien ?? []); }
         catch (err) { console.error(`Abgleich Projektordner ${p.id}:`, (err as Error).message); }
       }
       if (neu) e.nachBefehlen();
