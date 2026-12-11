@@ -11,10 +11,11 @@ import { hinweis, fehlerMelden } from '../unterbau/meldungen';
 import { angeheftet } from '../../kern/skizze';
 import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, pdfMitSkizze, Skizzenebene, strichSpeichern, stricheAendern, striche, zeigerAlsStriche, type Dabei, type Zeiger } from './skizze';
 import { herunterladen } from './herunterladen';
+import { MailText } from './mailtext';
 
 /** skizze: auf dieses PDF lässt sich skizzieren (E3, 27.11.2026) – die Striche liegen als eigene Ebene darauf (Ziel, Projekt). */
 /** vorschau: kleines Bild für die Reihe links (sonst das Foto selbst bzw. „PDF“) */
-export interface Ansehbar { url: string; name: string; typ: 'bild' | 'pdf'; skizze?: { projekt: string; ziel: string }; vorschau?: string }
+export interface Ansehbar { url: string; name: string; typ: 'bild' | 'pdf' | 'mail'; skizze?: { projekt: string; ziel: string }; vorschau?: string }
 const [reihe, setReihe] = createSignal<{ l: Ansehbar[]; i: number } | null>(null);
 export const ansehen = (l: Ansehbar[], start = 0, mitSkizze = false) => {
   if (!l.length) return;
@@ -36,11 +37,14 @@ const [gleichSkizzieren, setGleichSkizzieren] = createSignal(false);
 export const ansehArt = (name: string): Ansehbar['typ'] | null => (/\.(jpe?g|png|webp|gif)$/i.test(name) ? 'bild' : /\.pdf$/i.test(name) ? 'pdf' : null);
 
 /** Eine Datei öffnen wie überall im Bauportal: Fotos und PDFs ansehen (mit den übrigen der Liste zum Blättern), alles andere herunterladen. */
+/** Gespeicherte Mails (.eml) aus dem Projektordner wie im Postfach ansehen (Wunsch 11.12.2026) – gelesen vom Server, nicht im Browser. */
+const MAIL_AUS = '/api/ablage/datei?';
+const artVon = (x: { name: string; url: string }): Ansehbar['typ'] | null => ansehArt(x.name) ?? (/\.eml$/i.test(x.name) && x.url.startsWith(MAIL_AUS) ? 'mail' : null);
 export function dateiZeigen(liste: { name: string; url: string; laden: string; skizze?: Ansehbar['skizze']; vorschau?: string }[], name: string): void {
   const d = liste.find((x) => x.name === name); if (!d) return;
-  if (!ansehArt(name)) { const a = document.createElement('a'); a.href = d.laden; a.download = name; a.click(); return; }
-  const l = liste.filter((x) => ansehArt(x.name));
-  ansehen(l.map((x) => ({ url: x.url, name: x.name, typ: ansehArt(x.name)!, skizze: x.skizze, vorschau: x.vorschau })), l.indexOf(d));
+  if (!artVon(d)) { const a = document.createElement('a'); a.href = d.laden; a.download = name; a.click(); return; }
+  const l = liste.filter((x) => artVon(x));
+  ansehen(l.map((x) => ({ url: x.url, name: x.name, typ: artVon(x)!, skizze: x.skizze, vorschau: x.vorschau })), l.indexOf(d));
 }
 
 export function Ansehen() {
@@ -133,12 +137,14 @@ export function Ansehen() {
         <Show when={mitReihe()}>
           <nav class="ansehen-reihe" ref={reiheEl} aria-label="Dateien der Reihe"><For each={reihe()!.l}>{(x, k) =>
             <button type="button" classList={{ aktiv: k() === reihe()!.i }} title={x.name} onClick={() => { setSkizzieren(false); setReihe({ ...reihe()!, i: k() }); }}>
-              <span class="ansehen-reihe-bild"><Show when={x.vorschau || x.typ === 'bild'} fallback={<b>PDF</b>}><img src={x.vorschau ?? x.url} alt="" loading="lazy" /></Show></span>
+              <span class="ansehen-reihe-bild"><Show when={x.vorschau || x.typ === 'bild'} fallback={<b>{x.typ === 'mail' ? '✉' : 'PDF'}</b>}><img src={x.vorschau ?? x.url} alt="" loading="lazy" /></Show></span>
               <small>{x.name.split("/").pop()}</small></button>}</For></nav>
         </Show>
         <div class="ansehen-inhalt" classList={{ gross: zoom() !== 1 }} onWheel={rad} onDblClick={() => { if (!skizzieren()) stufe(zoom() === 1 ? 1 : -1); }}>
+          <Show when={jetzt()!.typ !== 'mail'} fallback={<MailAnsicht url={jetzt()!.url.replace(MAIL_AUS, '/api/ablage/mail?')} />}>
           <Show when={jetzt()!.typ === 'bild'} fallback={<Show when={pdf()} fallback={<p class="still-text">PDF wird geladen …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={jetzt()!.name} zoom={zoom()} seitenleiste={breit() && !mitReihe()} darueber={skizze() ? zeichenebene() : undefined} />}</Show>}>
             <img src={jetzt()!.url} alt={jetzt()!.name} style={zoom() !== 1 ? { width: `${zoom() * 100}%`, 'max-width': 'none', 'max-height': 'none' } : undefined} />
+          </Show>
           </Show>
           <Show when={skizzieren() && skizze()}>{(s) => <div class="ansehen-skizze"><Skizzenwerkzeug ziel={s().ziel} wert={werkzeug()} onWert={setWerkzeug} dabei={() => mit()?.dabei() ?? []}
             einladen={einladenBeimSkizzieren() ? () => einladenBeimSkizzieren()!({ ziel: s().ziel, projekt: s().projekt, name: jetzt()!.name, pfad: s().ziel.startsWith('datei:') && !s().ziel.startsWith('datei:dokument/') ? s().ziel.slice(6) : undefined }) : undefined} />
@@ -156,5 +162,23 @@ export function Ansehen() {
         </Show>
       </div>
     )}</Show>
+  );
+}
+
+/** Eine gespeicherte Mail beim Ansehen: Kopf (Von, An, Cc, Datum, Betreff, Anhänge) und der Text wie geschrieben (Baustein Mailtext). */
+function MailAnsicht(p: { url: string }) {
+  const [m] = createResource(() => p.url, (u) => ruf<{ von: string; an: string; cc: string; betreff: string; datum: string; text: string; anhaenge: { name: string }[] }>(u));
+  const zeile = (t: string, w: string) => (w ? <><dt>{t}</dt><dd>{w}</dd></> : null);
+  return (
+    <div class="ansehen-mail">
+      <Show when={!m.error} fallback={<p class="fehler-text">Die Mail lässt sich nicht lesen – bitte herunterladen.</p>}>
+        <Show when={m()} fallback={<p class="still-text">Mail wird gelesen …</p>}>{(x) => <>
+          <h2>{x().betreff || '(ohne Betreff)'}</h2>
+          <dl class="ansehen-mail-kopf">{zeile('Von', x().von)}{zeile('An', x().an)}{zeile('Cc', x().cc)}
+            {zeile('Datum', x().datum ? new Date(x().datum).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : '')}
+            {zeile('Anhänge', x().anhaenge.map((a) => a.name).join(', '))}</dl>
+          <MailText adresse={p.url} text={x().text} laedt={false} /></>}</Show>
+      </Show>
+    </div>
   );
 }

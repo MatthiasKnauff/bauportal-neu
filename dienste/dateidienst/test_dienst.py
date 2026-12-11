@@ -430,6 +430,18 @@ def main() -> None:
         t = c.post("/tunnel", headers=k).json()
         assert t["an"] and t["endpunkt"] == "x.myfritz.net:51820" and t["handshake"] == 1765180000 and t["erreichbar"] is False, t
         assert c.post("/tunnel").status_code == 403
+        # gespeicherte Mail (.eml): Kopf, Text, HTML mit eingebettetem Bild (cid), Anhang
+        from email.message import EmailMessage
+        em = EmailMessage(); em["From"] = "Anna <anna@example.org>"; em["To"] = "buero@example.org"; em["Subject"] = "Mängel Bad"
+        em["Date"] = "Thu, 11 Dec 2026 10:15:00 +0100"; em.set_content("Hallo, anbei die Fotos.")
+        em.add_alternative('<p>Hallo, <b>anbei</b></p><img src="cid:bild1">', subtype="html")
+        em.get_payload()[1].add_related(b"\x89PNG\r\n", maintype="image", subtype="png", cid="<bild1>")
+        em.add_attachment(b"%PDF-1.4", maintype="application", subtype="pdf", filename="Mängel.pdf")
+        m = dienst._mail_lesen(em.as_bytes())
+        assert m["betreff"] == "Mängel Bad" and "Anna" in m["von"] and m["datum"].startswith("2026-12-11T10:15") and "anbei die Fotos" in m["text"], m
+        assert "<b>anbei</b>" in m["html"] and m["bilder"][0]["cid"] == "bild1" and m["anhaenge"] == [{"name": "Mängel.pdf", "groesse": 8}], m
+        g, _ = dienst._mail_info(em.as_bytes())
+        assert g[0][0] == "E-Mail" and ["Anhänge", "Mängel.pdf"] in g[0][1], g
         print("Dateidienst: alle Prüfungen bestanden")
 
 

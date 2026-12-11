@@ -1,6 +1,7 @@
 // Mailclient in Post & Vorgänge (Mock „Mailclient im Bauportal“, MC-1 … MC-6 vom 10.12.2026): links die Postfächer (das allgemeine vorn,
 // Posteingang und Gesendet) und was im Postausgang noch zurückholbar ist, in der Mitte die Mails, rechts die gewählte zum Lesen und das
 // Schreiben. Text und Anhänge holt der Server beim Öffnen (server/mailclient.ts); gelesen/ungelesen gilt je Person.
+import { MailText } from './baukasten/mailtext';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import type { Zeile } from '../kern/befehl';
@@ -191,19 +192,6 @@ async function imProjektordner(url: string, name: string, mail: Zeile): Promise<
   dokumenteAblegen([new File([b], name, { type: b.type })], { quelle: `Mail: ${String(mail.werte.betreff ?? '')}`.slice(0, 200) });
 }
 
-/** Der Text einer Mail (Wunsch 11.12.2026): als HTML, wie sie geschrieben ist – in einem abgeschotteten Rahmen (keine Skripte, kein Zugriff
- *  aufs Bauportal; entschärft vom Server, kern/mailhtml). Bilder von fremden Servern erst nach Klick. Ohne HTML (oder auf Wunsch) der reine Text. */
-function MailText(p: { adresse: string | null; text: string | undefined; laedt: boolean }): JSX.Element {
-  const [bilder, setBilder] = createSignal(false), [nurText, setNurText] = createSignal(false);
-  const [h] = createResource(() => (p.adresse ? `${p.adresse}${bilder() ? '&bilder=1' : ''}` : null), (u) => ruf<{ html: string; fremdeBilder: boolean }>(u).catch(() => ({ html: '', fremdeBilder: false })));
-  return <Show when={h()?.html && !nurText()} fallback={<>
-    <Show when={h()?.html}><p class="ml-leiste"><button type="button" class="knopf klein still" onClick={() => setNurText(false)}>Wie geschrieben zeigen</button></p></Show>
-    <div class="ml-text">{p.laedt ? 'Wird geladen …' : p.text}</div></>}>
-    <p class="ml-leiste"><Show when={h()!.fremdeBilder && !bilder()}><button type="button" class="knopf klein" title="Bilder von fremden Servern laden – der Absender kann dann sehen, dass die Mail geöffnet wurde" onClick={() => setBilder(true)}>Bilder laden</button></Show>
-      <button type="button" class="knopf klein still" onClick={() => setNurText(true)}>Nur Text</button></p>
-    <iframe class="ml-html" title="Text der Mail" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" srcdoc={h()!.html} />
-  </Show>;
-}
 /** Die Mail in einem eigenen Fenster (Doppelklick in der Liste, Wunsch 11.12.2026). */
 const [mailFenster, setMailFenster] = createSignal<{ z: Zeile } | { d: Direkt } | null>(null);
 

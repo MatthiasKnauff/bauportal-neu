@@ -18,6 +18,7 @@ import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { heuteIso } from '../kern/datum';
 import { MIT_VORSCHAU } from '../module/dateien/vorschauarten';
+import { cidEinsetzen, mailHatFremdeBilder, mailHtmlSicher } from '../kern/mailhtml';
 import { gleicherInhalt, summeEintragen, summeVon } from './dateisummen';
 import { mitProjektnummer, nummerUndName } from '../kern/werttext';
 import { AKQUISE_EINSTELLUNG_ID, akquiseOrdnerNamen } from '../module/akquise/beipackzettel';
@@ -585,6 +586,18 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
 
   // Angaben aus einer Datei (wie bisher in den Details): Fotodaten, PDF, Office – gemerkt je Stand der Datei; beim Aufnahmeort die nächste
   // Baustelle (Koordinaten der Projekte nach „PLZ Ort“, wie für den Umkreis)
+  // Gespeicherte Mail (.eml) ansehen wie im Postfach (Wunsch 11.12.2026): Kopf, Text, Anhänge; das HTML wie bei den Mails sicher gemacht
+  // (Skripte weg, fremde Bilder erst auf Wunsch), eingebettete Bilder (cid) eingesetzt
+  app.get('/api/ablage/mail', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    const q = req.query as { projekt?: string; pfad?: string; bilder?: string };
+    const o = await ortHolen(req.benutzer!, q.projekt);
+    if (o.akte) return reply.code(404).send({ fehler: 'Mails der Personalakte werden hier nicht gezeigt – bitte herunterladen' });
+    const m = (await (await dienst('/mail', { zugang: o.zugang, pfad: sauber(o.ordner, q.pfad ?? '') }, 120000)).json()) as
+      { von: string; an: string; cc: string; betreff: string; datum: string; text: string; html: string; bilder: { cid: string; typ: string; daten: string }[]; anhaenge: { name: string; groesse: number }[] };
+    const roh = m.html ? cidEinsetzen(m.html, m.bilder) : '';
+    return { von: m.von, an: m.an, cc: m.cc, betreff: m.betreff, datum: m.datum, text: m.text, anhaenge: m.anhaenge,
+      html: roh ? mailHtmlSicher(roh, q.bilder === '1') : '', fremdeBilder: mailHatFremdeBilder(roh) };
+  });
   app.get('/api/ablage/info', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { projekt?: string; pfad?: string; stand?: string };
     const o = await ortHolen(req.benutzer!, q.projekt);

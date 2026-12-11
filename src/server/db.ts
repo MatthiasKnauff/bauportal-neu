@@ -238,6 +238,8 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create index if not exists kern_nachschlag_code on kern_nachschlag (name, (werte->>'code') text_pattern_ops);
       create table if not exists kern_altbild (datei text primary key, bericht text not null, beschriftung text not null default '', reihe int not null default 0, foto uuid);
       create table if not exists kern_dateiinfo (schluessel text primary key, info jsonb not null);
+      -- gespeicherte Mails (.eml) haben seit 11.12.2026 Angaben – vorher gemerkte leere fallen weg
+      delete from kern_dateiinfo where schluessel like '%.eml|%' and info->'gruppen' = '[]'::jsonb;
       create table if not exists kern_meinordner (benutzer uuid primary key, ordner text not null default '');   -- „Mein Ordner“: nur die Person selbst (ablage.ts)
       create table if not exists kern_ordnerliste (ordner text primary key, stand timestamptz not null, daten jsonb not null);
       create table if not exists kern_vorschau (id uuid primary key, bild bytea not null, erstellt timestamptz not null default now());

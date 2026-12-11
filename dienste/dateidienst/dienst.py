@@ -434,6 +434,41 @@ def _pdf_info(daten: bytes):
     return [["PDF", [x for x in A if x[1]]]], None
 
 
+def _mail_lesen(daten: bytes) -> dict:
+    """Eine gespeicherte Mail (.eml) wie im Postfach: Kopf, Text, HTML, eingebettete Bilder (cid, bis 8 MB) und Anhänge – nur lesen."""
+    import email
+    import email.utils
+    from email import policy
+    m = email.message_from_bytes(daten, policy=policy.default)
+    text_teil, html_teil = m.get_body(preferencelist=("plain",)), m.get_body(preferencelist=("html",))
+    bilder, anhaenge, summe = [], [], 0
+    for t in m.walk():
+        if t.is_multipart() or t in (text_teil, html_teil):
+            continue
+        cid = (t.get("Content-ID") or "").strip("<> ")
+        roh = t.get_payload(decode=True) or b""
+        if cid and t.get_content_maintype() == "image" and summe + len(roh) <= 8 * 1024 * 1024:
+            summe += len(roh)
+            bilder.append({"cid": cid, "typ": t.get_content_type(), "daten": base64.b64encode(roh).decode()})
+        elif t.get_filename() or t.get_content_disposition() == "attachment":
+            anhaenge.append({"name": t.get_filename() or "Anhang", "groesse": len(roh)})
+    lies = lambda t: t.get_content() if t is not None else ""   # noqa: E731
+    datum = ""
+    try:
+        datum = email.utils.parsedate_to_datetime(str(m.get("date"))).isoformat()
+    except Exception:  # noqa: BLE001 – ohne lesbares Datum
+        pass
+    return {"von": str(m.get("from") or ""), "an": str(m.get("to") or ""), "cc": str(m.get("cc") or ""), "betreff": str(m.get("subject") or ""),
+            "datum": datum, "text": lies(text_teil), "html": lies(html_teil), "bilder": bilder, "anhaenge": anhaenge}
+
+
+def _mail_info(daten: bytes):
+    m = _mail_lesen(daten)
+    A = [["Von", m["von"]], ["An", m["an"]], ["Cc", m["cc"]], ["Betreff", m["betreff"]],
+         ["Anhänge", ", ".join(a["name"] for a in m["anhaenge"])]]
+    return [["E-Mail", [x for x in A if x[1]]]], None
+
+
 def _office_info(daten: bytes):
     import zipfile
     z = zipfile.ZipFile(io.BytesIO(daten))
@@ -451,6 +486,24 @@ def _office_info(daten: bytes):
     return [["Dokument", [x for x in A if x[1]]]], None
 
 
+@app.post("/mail")
+def mail(a: Anfrage, x_schluessel: str | None = Header(default=None)):
+    """Eine gespeicherte Mail (.eml) zum Ansehen – nur lesen, bis 60 MB."""
+    _pruefe(x_schluessel)
+    try:
+        v, wurzel = _ziel(a.zugang)
+        pfad = _pfad(wurzel, a.pfad)
+        if smbclient.stat(pfad, **v).st_size > INFO_GRENZE:
+            raise Fehler("Die Mail ist zu groß zum Ansehen – bitte herunterladen")
+        with smbclient.open_file(pfad, mode="rb", share_access="rwd", **v) as f:
+            daten = f.read()
+    except Fehler:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise _deute(e) from e
+    return _mail_lesen(daten)
+
+
 @app.post("/info")
 def info(a: Anfrage, x_schluessel: str | None = Header(default=None)):
     """Was in einer Datei steht: Fotos (Aufnahme, Kamera, Belichtung, Ort), PDFs (Seiten, Format, Verfasser), Office (Titel, Verfasser:in,
@@ -458,7 +511,7 @@ def info(a: Anfrage, x_schluessel: str | None = Header(default=None)):
     _pruefe(x_schluessel)
     endung = a.pfad.rsplit(".", 1)[-1].lower() if "." in a.pfad else ""
     lesen = _foto_info if endung in {"jpg", "jpeg", "tif", "tiff", "heic", "png", "webp"} else _pdf_info if endung == "pdf" \
-        else _office_info if endung in {"docx", "xlsx", "pptx", "odt", "ods", "odp"} else None
+        else _office_info if endung in {"docx", "xlsx", "pptx", "odt", "ods", "odp"} else _mail_info if endung == "eml" else None
     if not lesen:
         return {"gruppen": [], "gps": None}
     try:

@@ -115,5 +115,23 @@ ok(/Leer\s*1/.test(await baum.innerText()), 'Rückgängig: wieder in „Leer“'
   ok(r.status === 200 && /^_Papierkorb\/Fotos\/Alt/.test(await pf()), 'Datei gelöscht: Dokument zeigt in den Papierkorb – ' + await pf());
   await ruf('/api/ablage/aktion', { schritte: r.d.zurueck });
   ok(await pf() === 'Fotos/Alt.jpg', 'Rückgängig: Dokument wieder am alten Ort – ' + await pf()); }
+// Gespeicherte Mail (.eml) ansehen wie im Postfach (Wunsch 11.12.2026): Kopf und Text wie geschrieben
+execFileSync('python3', ['-I', '-c', `
+import sys
+from email.message import EmailMessage
+m = EmailMessage(); m["From"] = "Anna <anna@example.org>"; m["To"] = "buero@example.org"; m["Subject"] = "Mängel Bad"
+m["Date"] = "Thu, 11 Dec 2026 10:15:00 +0100"; m.set_content("Hallo, anbei die Fotos.")
+m.add_alternative("<p>Hallo, <b>anbei</b> die Fotos.</p>", subtype="html")
+m.add_attachment(b"%PDF-1.4", maintype="application", subtype="pdf", filename="Mängel.pdf")
+open(sys.argv[1] + "/Mail Bad.eml", "wb").write(m.as_bytes())
+`, `${SMB}/${ordner}`]);
+await a.locator('.al-stand').getByRole('button', { name: 'Neu einlesen' }).click(); await a.waitForTimeout(2500);
+await baum.locator('.baum-zeile').first().click(); await a.locator('.al-such').fill('Mail Bad'); await a.waitForTimeout(400);
+await a.locator('.kachelliste-eintrag', { hasText: 'Mail Bad.eml' }).click(); await a.waitForTimeout(1500);
+ok(/Betreff\s*Mängel Bad/.test(await a.locator('.platz-rechts').innerText()), 'Details: Angaben aus der Mail');
+await a.locator('.platz-rechts').getByRole('link', { name: 'Öffnen', exact: true }).click(); await a.waitForTimeout(2500);
+{ const t = (await a.locator('.ansehen-mail').innerText()).replace(/\s+/g, ' ');
+  ok(/Mängel Bad/.test(t) && /Von Anna/.test(t) && /Anhänge Mängel\.pdf/.test(t) && await a.locator('.ansehen-mail iframe.ml-html').count() === 1, 'Mail angesehen: Kopf, Anhänge, Text wie geschrieben – ' + t.slice(0, 160)); }
+await a.keyboard.press('Escape');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();
