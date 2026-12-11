@@ -20,6 +20,14 @@ test('Posteingang: Zuordnung zu den eigenen Projekten', () => {
   assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'peter@gmail.com' }), P, []), null);   // Freemail-Domain zählt nicht als Firma
   assert.equal(zuordnen(mail({ betreff: 'Tierheim Grillo Stand', von: 'a@b.de' }), P, [])?.grund, 'Stichworte: grillo, tierheim');
   assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'a@b.de' }), P, [], { 'a@b.de': 'p2' })?.projekt, 'p2');
+  // Projektnummer und Teile des Namens, egal ob im Betreff oder im Text und wie geschrieben (Wunsch 11.12.2026)
+  for (const text of ['zum BV A 481 anbei', 'Projekt A-481: Termin', 'a.481 Nachtrag']) assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'x@y.de', suchtext: text }), P, [])?.projekt, 'p1', text);
+  assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'x@y.de', suchtext: 'Wie besprochen zum Tierheim die Unterlagen' }), P, [])?.grund, 'Stichwort: tierheim');
+  const Q = [merkmale({ id: 'q1', name: 'Kita Sonnenschein', nummer: '2026-014', strasse: 'Am Hang 3', ort: 'Essen' }, []), merkmale({ id: 'q2', name: 'Kita Regenbogen', nummer: '2026-015', strasse: 'Zeche 9', ort: 'Essen' }, [])];
+  assert.equal(zuordnen(mail({ betreff: 'Rückfrage 2026/014', von: 'x@y.de' }), Q, [])?.projekt, 'q1');
+  assert.equal(zuordnen(mail({ betreff: 'Kita Regenbogen Elektro', von: 'x@y.de' }), Q, [])?.projekt, 'q2');
+  assert.equal(zuordnen(mail({ betreff: 'Kita Termin', von: 'x@y.de' }), Q, []), null);   // „Kita“ tragen zwei Projekte – allein sagt es nichts
+  assert.equal(zuordnen(mail({ betreff: 'Tel. 0201 4810', von: 'x@y.de' }), P, []), null);
   const pers = zuordnen(mail({ betreff: 'Frage', von: 'a@b.de', suchtext: 'Hallo Matthias, kannst du …' }), P, namenVon('Matthias Knauff'));
   assert.deepEqual([pers?.projekt, pers?.persoenlich], [null, true]);
   assert.ok(!angesprochen('Mit freundlichen Grüßen, Matthias', ['matthias']));
