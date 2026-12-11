@@ -3523,8 +3523,10 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .al-leiste .chip small { color: var(--text-still); margin-left: calc(3 * var(--px)); }
 .al-stand { margin-left: auto; color: var(--text-still); font-size: calc(12 * var(--px)); display: flex; gap: calc(8 * var(--px)); align-items: center; }
 .al-mehr { text-align: center; margin: calc(12 * var(--px)) 0; }
-.datei-kachel-art { flex-direction: column; gap: calc(4 * var(--px)); }
-.datei-kachel-folgt { font-size: calc(10.5 * var(--px)); font-weight: 400; letter-spacing: 0; color: var(--text-still); }
+.datei-kachel-art { position: relative; }
+.datei-kachel-art.zeichen { font-size: calc(26 * var(--px)); font-weight: 400; opacity: .75; }   /* wie bisher: Zeichen der Art statt der Endung */
+.datei-kachel-folgt { position: absolute; right: calc(5 * var(--px)); bottom: calc(5 * var(--px)); font-size: calc(9.5 * var(--px)); font-weight: 400; letter-spacing: 0; background: rgba(0, 0, 0, .55); color: #fff; border-radius: calc(999 * var(--px)); padding: 0 calc(6 * var(--px)); }
+.datei-kachel-unter { margin-top: calc(-2 * var(--px)); font-size: calc(11 * var(--px)); color: var(--text-still); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Ansehen wie bisher am Rechner: links die Reihe (Dateien) bzw. die Seiten eines PDFs als kleine Bilder – Werte aus dem bisherigen Viewer */
 .ansehen-koerper { flex: 1; min-height: 0; display: flex; }
 .ansehen-koerper > .ansehen-inhalt { flex: 1; min-width: 0; }

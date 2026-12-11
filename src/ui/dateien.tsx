@@ -108,15 +108,17 @@ const formKnoepfe = (): Knopf[] => [
 export const vorschauAdresse = (projekt: string, pfad: string, geaendert: string, breite: number) =>
   `/api/ablage/vorschau?projekt=${projekt}&pfad=${encodeURIComponent(pfad)}&geaendert=${encodeURIComponent(geaendert)}&breite=${breite}`;
 /** Eine Kachel: Vorschaubild (oder bei anderen Arten die Endung groß), darunter der Name. */
-export function DateiKachel(p: { name: string; ordner?: boolean; vorschau?: string; folgt?: (el: HTMLElement) => void }) {
+/** Stellschrauben: zeichen statt der Endung (z. B. 📄 für PDF), unterzeile unter dem Namen (z. B. Größe · Datum), folgt: Vorschaubild kommt noch. */
+export function DateiKachel(p: { name: string; ordner?: boolean; vorschau?: string; folgt?: (el: HTMLElement) => void; zeichen?: string; unterzeile?: string }) {
   const [fehlt, setFehlt] = createSignal(false);
   return (
     <figure class="datei-kachel" title={p.name}>
-      <Show when={p.vorschau && !fehlt()} fallback={<div class="datei-kachel-art" classList={{ ordner: !!p.ordner }} ref={(el) => p.folgt?.(el)}>{p.ordner ? '▤' : (endung(p.name).toUpperCase() || 'Datei')}
+      <Show when={p.vorschau && !fehlt()} fallback={<div class="datei-kachel-art" classList={{ ordner: !!p.ordner, zeichen: !!p.zeichen }} ref={(el) => p.folgt?.(el)}>{p.ordner ? '▤' : p.zeichen ?? (endung(p.name).toUpperCase() || 'Datei')}
         <Show when={p.folgt}><span class="datei-kachel-folgt">Vorschau folgt</span></Show></div>}>
         <img src={p.vorschau} alt="" loading="lazy" decoding="async" onError={() => setFehlt(true)} />
       </Show>
       <figcaption>{p.name}</figcaption>
+      <Show when={p.unterzeile}><small class="datei-kachel-unter">{p.unterzeile}</small></Show>
     </figure>
   );
 }
@@ -175,6 +177,7 @@ export function DateienAnsicht() {
             <Show when={form() === 'liste'} fallback={
               <Kacheln zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer={ordner[pfad()] ? 'Dieser Ordner ist leer.' : 'Ordner wird gelesen …'}
                 onWahl={(id) => setGewaehlt(id)} onOeffnen={() => { const e = eintrag(gewaehlt()); if (e?.ordner) gehe(pfad() ? `${pfad()}/${e.name}` : e.name); else if (e) rahmen.detailsZeigen(); }}
+                onDoppelklick={(z) => { const e = eintrag(z.id); if (e && !e.ordner) zeigen(e.name); }}
                 inhalt={(z) => { const e = eintrag(z.id)!; return <DateiKachel name={e.name} ordner={e.ordner} vorschau={!e.ordner && MIT_VORSCHAU.includes(endung(e.name)) ? vorschauAdresse(projekt()!.id, pfad() ? `${pfad()}/${e.name}` : e.name, e.geaendert, kachelBreite()) : undefined} />; }} />}>
             <Tabelle modell={DATEI} zeilen={zeilen()} gewaehlt={gewaehlt()} onWahl={(id) => { setGewaehlt(id); if (id && eintrag(id) && !eintrag(id)!.ordner) rahmen.detailsZeigen(); }} onOeffnen={oeffne}
               leer={ordner[pfad()] ? 'Dieser Ordner ist leer.' : 'Ordner wird gelesen …'}
@@ -401,8 +404,9 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
               <Show when={form() === 'liste'} fallback={
                 <Kacheln ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer="Keine Dateien zu diesen Filtern." gruppe={(z) => zeitGruppe(String(z.werte.geaendert))} onWahl={(id) => setGewaehlt(id)}
                   auswahl={auswahl} auswahlMenue={(e) => zeigeMenue(e, dateiMenue(ort(), [...auswahl.ids()]))} name={(z) => String(z.werte.name)}
-                  zeilenMenue={(z) => dateiMenue(ort(), [z.id], () => zeigen(z.id), () => { location.href = adresse(z.id, true); })} onOeffnen={() => rahmen.detailsZeigen()}
-                  inhalt={(z) => <DateiKachel name={String(z.werte.name)} vorschau={mitBild(z.id) && bereit().has(schl(z.id)) ? vorschauAdresse(pid()!, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} folgt={mitBild(z.id) && !bereit().has(schl(z.id)) ? folgt(z.id) : undefined} />} />}>
+                  zeilenMenue={(z) => dateiMenue(ort(), [z.id], () => zeigen(z.id), () => { location.href = adresse(z.id, true); })} onOeffnen={() => rahmen.detailsZeigen()} onDoppelklick={(z) => zeigen(z.id)}
+                  inhalt={(z) => <DateiKachel name={String(z.werte.name)} zeichen={ART_ZEICHEN[nachPfad().get(z.id)?.art ?? 'andere']}
+                    unterzeile={kachelBreite() > 160 ? `${groesse(Number(z.werte.groesse ?? 0))} · ${new Date(String(z.werte.geaendert)).toLocaleDateString('de-DE')}` : undefined} vorschau={mitBild(z.id) && bereit().has(schl(z.id)) ? vorschauAdresse(pid()!, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} folgt={mitBild(z.id) && !bereit().has(schl(z.id)) ? folgt(z.id) : undefined} />} />}>
               <Tabelle ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} modell={ALLE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest onWahl={(id) => { setGewaehlt(id); if (id) rahmen.detailsZeigen(); }}
                 onOeffnen={(z) => zeigen(z.id)} leer="Keine Dateien zu diesen Filtern."
                 zelle={(f, z) => (f.name === 'groesse' ? groesse(Number(z.werte.groesse)) : f.name === 'geaendert' ? zeit(String(z.werte.geaendert)) : String(z.werte[f.name] ?? ''))}

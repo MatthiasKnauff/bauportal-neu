@@ -81,6 +81,10 @@ await a.locator('.kachelliste-eintrag', { hasText: 'Riss.jpg' }).click(); await 
   await r.filter({ hasText: 'Alt.jpg' }).click(); await a.waitForTimeout(400);
   ok(/Alt\.jpg/.test(await a.locator('.ansehen-name').innerText()), 'Klick in der Reihe zeigt Alt.jpg');
   await a.keyboard.press('Escape'); await a.waitForTimeout(300); }
+// wie bisher: Doppelklick auf eine Kachel öffnet sie
+await a.locator('.kachelliste-eintrag', { hasText: 'Alt.jpg' }).dblclick(); await a.waitForTimeout(800);
+ok(/Alt\.jpg/.test(await a.locator('.ansehen-name').innerText().catch(() => '')), 'Doppelklick auf die Kachel: Ansehen');
+await a.keyboard.press('Escape'); await a.waitForTimeout(300);
 await baum.getByText(/^Pläne$/).click(); await a.waitForTimeout(400);
 await a.locator('.kachelliste-eintrag', { hasText: 'Grundriss A2.pdf' }).click(); await a.waitForTimeout(2500);
 { const t = await a.locator('.platz-rechts').innerText(); ok(/Seiten\s*1/.test(t) && /Format\s*A2 quer/.test(t), 'PDF: Seiten und Format A2 quer – ' + t.replace(/\s+/g, ' ').slice(0, 200)); }

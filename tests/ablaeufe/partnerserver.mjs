@@ -56,6 +56,13 @@ await abgleichen();
 await g.goto(`${P}/partner/${sa}`);
 await g.getByLabel(/^Passwort/).fill('fliesen-passwort'); await g.getByLabel('Noch einmal').fill('fliesen-passwort'); await g.getByRole('button', { name: 'Festlegen' }).click();   // Passwort liegt auf dem eigenen Server
 ok(/Angebot: .*Fliesen/.test(await g.locator('main').innerText()), 'Online-Angebot auf dem eigenen Server');
+// Live-Mitsehen über den eigenen Server: das Bauportal meldet es dorthin und holt die Eingänge gleich ab
+{ const melden = async () => (await (await a.request.post(B + '/api/online/mitsehen', { data: { lv } })).json());
+  ok((await melden()).ids?.length === 1, 'Mitsehen ans Partnerportal gemeldet');
+  await g.waitForFunction(() => document.body.classList.contains('mitsehen'), null, { timeout: 8000 }).catch(() => undefined);
+  ok(await g.evaluate(() => document.body.classList.contains('mitsehen')), 'Bieter auf dem eigenen Server sieht: Büro sieht mit');
+  await g.getByLabel('Einheitspreis 01').fill('50'); await g.waitForTimeout(2000); await melden(); await g.waitForTimeout(1500);
+  ok((await S()).angebot_preis.some((x) => x.werte.angebot === ang && x.werte.ep === 50), 'Eingabe ohne Speichern und ohne Abgleich im Bauportal'); }
 await g.getByLabel('Einheitspreis 01').fill('64,90'); await g.getByRole('button', { name: /Jetzt bin ich fertig/ }).click();
 ok(/ist abgegeben/.test(await g.locator('main').innerText()), 'dort abgegeben');
 const q = await g.request.get(`${P}/partner/${sa}/quittung`);
