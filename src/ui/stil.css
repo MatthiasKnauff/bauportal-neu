@@ -1907,6 +1907,8 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .lvt-leer { padding: calc(14 * var(--px)); }
 .lvt-vorbem { display: flex; flex-direction: column; gap: calc(4 * var(--px)); margin: 0 0 calc(10 * var(--px)); } .lvt-vorbem label { font-weight: 600; font-size: calc(13 * var(--px)); } .lvt-vorbem textarea { font: inherit; font-size: calc(13 * var(--px)); padding: calc(6 * var(--px)) calc(8 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); width: min(100%, calc(1000 * var(--px))); }
 .lvt { position: relative; } .lvt-ziel { position: absolute; left: calc(14 * var(--px)); right: calc(14 * var(--px)); height: 2px; background: var(--akzent); z-index: 3; pointer-events: none; }
+/* Ziel ist ein Gliederungspunkt (Position landet an seinem Anfang): Rahmen um die Zeile statt Linie */
+.lvt-ziel.ordner { background: color-mix(in srgb, var(--akzent) 12%, transparent); border: 2px solid var(--akzent); border-radius: calc(calc(6 * var(--px)) * var(--rund)); box-sizing: border-box; }
 .lvt-baum { cursor: grab; }
 
 /* Rechnungen (wie im bisherigen Bauportal): Karte der Rechnung in der Mitte, „Schritt für Schritt“ im großen Fenster */
