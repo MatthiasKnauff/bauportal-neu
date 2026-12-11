@@ -27,6 +27,7 @@ import { For, Match, Show, Switch, createEffect, createMemo, createSignal, on, o
 import { createStore } from 'solid-js/store';
 import { MERKER, Netzfehler, Serverfehler, appErlaubt, darf, darfBereich, ich, merkeZustand, modell, ruf, setZustand, wartetLange, zustand, type Zustand } from './unterbau/api';
 import { fotoLage } from './baukasten/bilder';
+import { karteImFenster, setKarteImFenster } from './unterbau/kartendialog';
 import { abgelaufen, geraetLeeren, lage, letzteSchritte, rueckgaengig, rueckgaengigBis, sicht, starte, verlauf, wartendAnzahl, wiederholen } from './unterbau/abgleich';
 import { MeldenFenster, meineFragen } from './melden';
 import { LiveHelfen, LiveTeilen, liveOffen, teiltGerade } from './live';
@@ -367,6 +368,11 @@ function Portal() {
   const [modulId, setModulIdRoh] = createSignal(gemerkt);
   const setModulId = (id: string) => { setModulIdRoh(id); try { sessionStorage.setItem('bp_modul', id); } catch { /* gesperrt */ } };
   const [ansichtId, setAnsichtId] = createSignal('');
+  // Das Fenster eines Eintrags (z. B. „Eigenschaften“ einer Position oder einer To-do) gehört zu der App, in der es geöffnet wurde: beim
+  // Verlassen der App schließt es (Wunsch 11.12.2026 – es blieb über der Startseite stehen)
+  let fensterApp: string | null = null;
+  createEffect(() => { fensterApp = karteImFenster() ? untrack(modulId) : null; });
+  createEffect(() => { const m = modulId(); if (fensterApp !== null && fensterApp !== m && untrack(karteImFenster)) setKarteImFenster(null); });
   const modul = () => module().find((m) => m.modul.id === modulId());
   const ansicht = () => modul()?.ansichten.find((a) => a.id === ansichtId() && !a.fenster) ?? modul()?.ansichten.find((a) => !a.fenster);
   // Ansicht mit „fenster“: öffnet ihr Fenster über der gezeigten Ansicht (FENSTER in ansichten.tsx)

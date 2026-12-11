@@ -1576,7 +1576,9 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .gf-tabelle tr.gf-leistung td:first-child { white-space: normal; }
 
 /* Handy: das ＋ der App in der Mitte der Leiste (wie im bisherigen Bauportal) */
-.handyleiste .handyleiste-plus { justify-content: center; }
+.handyleiste .handyleiste-plus { justify-content: center; overflow: visible; }   /* der Kreis ragt über die Leiste – die Knöpfe der Leiste schneiden sonst ab (Fehler 11.12.2026: oben abgeschnitten) */
+/* am Handy kräftigere Rahmen der Kästen, wie im bisherigen Bauportal (Wunsch 11.12.2026) */
+@media (max-width: 820px) { .bt-karte, .bt-kachel, .st-raster .kachel { border-width: 2px; } }
 .handyleiste-plus i { display: grid; place-items: center; width: calc(48 * var(--px)); height: calc(48 * var(--px)); margin-top: calc(-16 * var(--px)); border-radius: 50%; background: var(--akzent); color: #fff; border: 3px solid var(--flaeche); box-shadow: 0 3px 10px rgba(0,0,0,.25); }   /* wie im bisherigen Bauportal (.bph-uplus): rund, über der Leiste, Akzentfarbe, Schatten */
 /* Am Handy nur zum Ansehen: Hinweis über dem Inhalt */
 .handy-hinweis { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--px)); flex-wrap: wrap; margin: 0 calc(8 * var(--px)) calc(6 * var(--px)); padding: calc(6 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--warn-hell); color: var(--text); font-size: calc(13 * var(--px)); }

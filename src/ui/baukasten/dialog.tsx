@@ -40,11 +40,16 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
     (e.currentTarget as Element).setPointerCapture(e.pointerId);   // auch über den Rand des Browsers hinaus
     const start = { x: e.clientX, y: e.clientY }, v0 = versatz(), r0 = kasten.getBoundingClientRect();
     const bewegt = (x: PointerEvent) => {
+      // beim Ziehen frei, auch über den Rand (wie das bewegliche Fenster) – beim Loslassen in der Seite bleibt der Titel im Bild
+      setVersatz({ x: v0.x + x.clientX - start.x, y: v0.y + x.clientY - start.y });
+    };
+    ziehenAmFenster(bewegt, (x) => {
       const dx = Math.min(innerWidth - 80 - r0.left, Math.max(80 - r0.right, x.clientX - start.x));
       const dy = Math.min(innerHeight - 40 - r0.top, Math.max(-r0.top, x.clientY - start.y));
-      setVersatz({ x: v0.x + dx, y: v0.y + dy });
-    };
-    ziehenAmFenster(bewegt, (x) => { if (x.type === 'pointerup' && ausserhalbDerSeite(x.clientX, x.clientY) && hinausMoeglich()) hinaus(); });
+      const draussenLos = x.type === 'pointerup' && ausserhalbDerSeite(x.clientX, x.clientY);
+      setVersatz(draussenLos ? v0 : { x: v0.x + dx, y: v0.y + dy });
+      if (draussenLos && hinausMoeglich()) hinaus();
+    });
   };
   /** Schließen über Abbrechen: bei Änderungen erst fragen. */
   const abbrechen = (tun: () => void) => { if (p.geaendert?.()) setFrage(() => tun); else tun(); };

@@ -56,10 +56,12 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
     e.preventDefault();
     const r = feld.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     kopf.setPointerCapture(e.pointerId);
-    const bewegen = (m: PointerEvent) => setzen(m.clientX - dx, m.clientY - dy);
+    // beim Ziehen folgt das Fenster der Maus auch über den Rand (Fehler 11.12.2026: es blieb am Rand stehen wie an einer Wand – niemand
+    // zog die Maus weiter hinaus); erst beim Loslassen in der Seite rückt es wieder ganz ins Bild
+    const bewegen = (m: PointerEvent) => { feld.style.left = `${m.clientX - dx}px`; feld.style.top = `${m.clientY - dy}px`; };
     const los = (m: PointerEvent) => { kopf.removeEventListener('pointermove', bewegen); kopf.removeEventListener('pointerup', los);
       // über den Rand des Browsers hinaus losgelassen: als eigenes Fenster außerhalb (das Fenster bleibt dabei, wo es war, gemerkt)
-      if (!p.passend && ausserhalbDerSeite(m.clientX, m.clientY) && hinausMoeglich()) { hinaus(); return; }
+      if (!p.passend && ausserhalbDerSeite(m.clientX, m.clientY) && hinausMoeglich()) { setzen(r.left, r.top); hinaus(); return; }
       setzen(m.clientX - dx, m.clientY - dy); speichern(); };
     kopf.addEventListener('pointermove', bewegen); kopf.addEventListener('pointerup', los);
   };

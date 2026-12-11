@@ -32,7 +32,9 @@ export async function herausziehen(el: HTMLElement, groesse: { b: number; h: num
   const b = bip(); if (!b) return false;
   b.window?.close();   // nur eines je Tab: das vorige kommt zurück
   let w: Window;
-  try { w = await b.requestWindow({ width: Math.round(groesse.b), height: Math.round(groesse.h) }); } catch { return false; }   // ohne Nutzeraktion lehnt der Browser ab
+  // der Browser öffnet nur kurz (etwa 5 s) nach einem Klick oder dem Drücken der Maustaste – nach längerem Ziehen lehnt er ab
+  try { w = await b.requestWindow({ width: Math.round(groesse.b), height: Math.round(groesse.h) }); }
+  catch { hinweis('Der Browser hat das Fenster nicht geöffnet – bitte noch einmal ziehen und gleich loslassen (er erlaubt es nur wenige Sekunden nach dem Drücken der Maustaste).'); return false; }
   const d = w.document;
   // Aussehen wie in der Seite: dieselben Stilblätter, dieselben Klassen und Variablen an html und body (Design, Dunkel, Größe)
   for (const s of document.querySelectorAll('link[rel="stylesheet"], style')) d.head.append(s.cloneNode(true));
