@@ -126,10 +126,11 @@ export function Ansehen() {
           <Show when={kannSkizzieren() && planPfad()}>
             <button class="knopf still auf-dunkel ohne-rand nur-breit" title="Im Bauportal PDF-Editor für Windows kommentieren – die Skizzen landen hier wie auf der Webseite" onClick={imEditor}>Im Bauportal PDF-Editor</button>
           </Show>
+          <Show when={jetzt()!.typ !== 'mail'}>
           <span class="ansehen-zoom nur-breit-flex" role="group" aria-label="Vergrößerung">
             <button class="knopf still auf-dunkel ohne-rand" aria-label="Verkleinern" onClick={() => stufe(-1)}>−</button>
             <button class="knopf still auf-dunkel ohne-rand ansehen-prozent" title="Auf Breite (zurück auf 100 %)" onClick={() => setZoom(1)}>{Math.round(zoom() * 100)} %</button>
-            <button class="knopf still auf-dunkel ohne-rand" aria-label="Vergrößern" onClick={() => stufe(1)}>+</button></span>
+            <button class="knopf still auf-dunkel ohne-rand" aria-label="Vergrößern" onClick={() => stufe(1)}>+</button></span></Show>
           <button class="knopf still auf-dunkel ohne-rand" aria-label="Herunterladen" title="Original herunterladen" onClick={laden}><Zeichen name="export" groesse={18} /></button>
           <button class="knopf still auf-dunkel ohne-rand" aria-label="Schließen" title="Schließen (Esc)" onClick={zu}><Zeichen name="schliessen" groesse={20} /></button>
         </div>

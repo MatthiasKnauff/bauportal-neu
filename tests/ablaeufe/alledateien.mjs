@@ -135,6 +135,7 @@ await a.locator('.kachelliste-eintrag', { hasText: 'Mail Bad.eml' }).click(); aw
 ok(/Betreff\s*Mängel Bad/.test(await a.locator('.platz-rechts').innerText()), 'Details: Angaben aus der Mail');
 await a.locator('.platz-rechts').getByRole('link', { name: 'Öffnen', exact: true }).click(); await a.waitForTimeout(2500);
 { const t = (await a.locator('.ansehen-mail').innerText()).replace(/\s+/g, ' ');
+  ok(await a.getByRole('group', { name: 'Vergrößerung' }).count() === 0, 'Mail: kein Zoom');
   ok(/Mängel Bad/.test(t) && /Von Anna/.test(t) && /Anhänge Mängel\.pdf/.test(t) && await a.locator('.ansehen-mail iframe.ml-html').count() === 1, 'Mail angesehen: Kopf, Anhänge, Text wie geschrieben – ' + t.slice(0, 160)); }
 await a.keyboard.press('Escape');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
