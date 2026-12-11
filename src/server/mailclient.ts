@@ -9,7 +9,8 @@ import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import type { Benutzer } from './anmeldung';
 import { alsBenutzer, type Db } from './db';
 import { postfaecherVon, projekteZuMails } from './eingang';
-import { BUERO, adresseVon, gesendeteLesen, mailAnhang, mailInhalt, mailsLesen, perApp, type PostfachId } from './postfach';
+import { BUERO, adresseVon, gesendeteLesen, mailAnhang, mailHtmlRoh, mailInhalt, mailsLesen, perApp, type PostfachId } from './postfach';
+import { mailHatFremdeBilder, mailHtmlSicher } from '../kern/mailhtml';
 import { Ablehnung, befehlAusfuehren } from './protokoll';
 
 const VERZOEGERUNG_MIN = 2;
@@ -83,6 +84,14 @@ export function mailclientRouten(app: FastifyInstance, e: { db: Db; register: Mo
     }
     if (!m.quelle_id || !p) return { text: String(m.vorschau ?? ''), nurVorschau: true, anhaenge: [], an: [], cc: [] };
     return { ...(await mailInhalt(db, register, p.id, String(m.quelle_id), p.eigen)), nurVorschau: false };
+  });
+  // dieselbe Mail als HTML (Wunsch 11.12.2026) – entschärft; Bilder von fremden Servern nur mit bilder=1 (nach Klick)
+  app.get('/api/mail/html', { preHandler: e.nurAngemeldet }, async (req) => {
+    const q = req.query as { id?: string; pf?: string; mid?: string; bilder?: string };
+    const ziel = q.pf ? { pf: (await meins(req.benutzer!, q.pf)).id, mid: String(q.mid ?? '') } : await (async () => { const { m, p } = await eingang(req.benutzer!, q.id); return p && m.quelle_id ? { pf: p.id, mid: String(m.quelle_id) } : null; })();
+    if (!ziel) return { html: '', fremdeBilder: false };
+    const roh = await mailHtmlRoh(db, register, ziel.pf, ziel.mid);
+    return { html: roh ? mailHtmlSicher(roh, q.bilder === '1') : '', fremdeBilder: mailHatFremdeBilder(roh) };
   });
   app.get('/api/mail/anhang', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const q = req.query as { id?: string; a?: string; pf?: string; mid?: string };

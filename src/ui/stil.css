@@ -3488,7 +3488,11 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ml-betreff { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ml-projekt { color: var(--text-still); } .ml-projekt.ohne { color: var(--gefahr); }
 .ml-leer { padding: calc(16 * var(--px)); }
 .ml-rechts { display: flex; flex-direction: column; gap: calc(10 * var(--px)); }
-.ml-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; border-top: 1px solid var(--rand); padding-top: calc(10 * var(--px)); max-height: 60vh; overflow: auto; }
+/* Lesen in voller Höhe (Wunsch 11.12.2026): der Text nutzt, was unter Kopf und Leiste frei ist – vorher endete er bei 60 % der Höhe */
+.ml-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; border-top: 1px solid var(--rand); padding-top: calc(10 * var(--px)); max-height: calc(100vh - 330 * var(--px)); min-height: calc(160 * var(--px)); overflow: auto; }
+.ml-html { display: block; width: 100%; height: calc(100vh - 360 * var(--px)); min-height: calc(260 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: #fff; }
+.ml-leiste { display: flex; gap: calc(6 * var(--px)); justify-content: flex-end; margin: 0 0 calc(4 * var(--px)); }
+.ml-fenster { padding: 0 calc(12 * var(--px)) calc(12 * var(--px)); height: 100%; overflow: auto; } .ml-fenster .ml-html { height: calc(100% - 150 * var(--px)); min-height: calc(320 * var(--px)); } .ml-fenster .ml-text { max-height: none; }
 .ml-anhaenge { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin-top: calc(8 * var(--px)); }
 .ml-schreiben { display: flex; flex-direction: column; gap: calc(8 * var(--px)); } .ml-schreiben label { display: grid; grid-template-columns: calc(60 * var(--px)) 1fr; align-items: center; gap: calc(8 * var(--px)); color: var(--text-still); }
 .druck-abschnitte { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)); } .druck-abschnitte-titel { margin: calc(12 * var(--px)) 0 calc(4 * var(--px)); font-size: calc(13 * var(--px)); }

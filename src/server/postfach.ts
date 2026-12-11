@@ -317,6 +317,20 @@ async function graphVon(db: Db, register: Modulregister, pf: PostfachId, holen: 
   return graphZugang(db, pf, w, buero, holen);
 }
 /** Eine Mail ganz (als Text) mit den Namen ihrer Anhänge; gelesen = in Outlook als gelesen markieren (nur beim eigenen Postfach). */
+/** Die Mail als HTML, wie sie geschrieben ist (leer: sie hat nur Text) – roh; angezeigt wird sie erst entschärft (kern/mailhtml). */
+export async function mailHtmlRoh(db: Db, register: Modulregister, pf: PostfachId, id: string, holen: typeof fetch = fetch): Promise<string> {
+  if (id.startsWith('imap:')) { const { w } = await laden(db, register, pf); return imapMail(db, pf, w, async (c) => {
+    const uid = id.slice(5), m = await c.fetchOne(uid, { bodyStructure: true }, { uid: true });
+    if (!m) throw new Ablehnung('Die Mail gibt es im Postfach nicht mehr (gelöscht oder verschoben)');
+    const t = imapTeile(m.bodyStructure).find((x) => x.type === 'text/html' && x.disposition !== 'attachment');
+    return t ? (await imapLaden(c, uid, t.part ?? '1', 2000000)).toString('utf8') : ''; }); }
+  const g = await graphVon(db, register, pf, holen);
+  const r = await holen(`${g.basis}/messages/${encodeURIComponent(id)}?$select=body`, { headers: { authorization: `Bearer ${await g.token()}`, prefer: 'outlook.body-content-type="html"' } });
+  if (r.status === 404) throw new Ablehnung('Die Mail gibt es im Postfach nicht mehr (gelöscht oder verschoben)');
+  if (!r.ok) throw new Ablehnung(`Microsoft 365 meldet Fehler ${r.status} beim Öffnen der Mail`);
+  const b = ((await r.json()) as { body?: { contentType?: string; content?: string } }).body;
+  return String(b?.contentType ?? '').toLowerCase() === 'html' ? String(b?.content ?? '') : '';
+}
 export async function mailInhalt(db: Db, register: Modulregister, pf: PostfachId, id: string, gelesen: boolean, holen: typeof fetch = fetch): Promise<MailInhalt> {
   // IMAP (10.12.2026): der ganze Text und die Anhänge über die UID im Posteingang – „gelesen“ bleibt dort unberührt (nur lesend verbunden)
   if (id.startsWith('imap:')) { const { w } = await laden(db, register, pf); return imapMail(db, pf, w, async (c) => {

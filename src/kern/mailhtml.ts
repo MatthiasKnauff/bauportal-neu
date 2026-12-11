@@ -1,0 +1,24 @@
+// Eine Mail als HTML anzeigen (Wunsch 11.12.2026: Mails so lesen, wie sie geschrieben sind). Die Mail kommt von außen – sie wird deshalb
+// in einem abgeschotteten Rahmen gezeigt (ohne Skripte, ohne Zugriff auf das Bauportal; ui/mails.tsx) und hier vorher entschärft: aktive
+// Inhalte heraus, und eine Inhaltsregel im Kopf, die nichts von außen nachladen lässt. Bilder von fremden Servern (auch Zählpixel, die dem
+// Absender das Öffnen melden) erst, wenn die Leser:in es will. Reine Rechnung: im Server und in den Tests gleich.
+
+const WEG_MIT_INHALT = /<(script|style\s[^>]*\bsrc|iframe|object|embed|applet|form|svg|math|noscript|template)\b[\s\S]*?<\/\1\s*>/gi;
+const WEG_EINZELN = /<\/?(script|iframe|object|embed|applet|form|input|button|select|textarea|link|meta|base|frame|frameset|svg|math|noscript|template)\b[^>]*>/gi;
+
+/** html: der Text der Mail; bilder: Bilder von fremden Servern laden. → ein ganzes Dokument für den abgeschotteten Rahmen. */
+export function mailHtmlSicher(html: string, bilder = false): string {
+  let h = String(html ?? '');
+  const koerper = /<body\b[^>]*>([\s\S]*?)<\/body\s*>/i.exec(h);
+  const stile = [...h.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((m) => m[1]!.replace(/@import[^;]+;?/gi, '').replace(/<\/?/g, '')).join('\n');
+  if (koerper) h = koerper[1]!;
+  h = h.replace(/<!--[\s\S]*?-->/g, '').replace(/<style\b[\s\S]*?<\/style\s*>/gi, '').replace(WEG_MIT_INHALT, '').replace(WEG_EINZELN, '')
+    .replace(/\s(on[a-z]+|srcdoc|formaction)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s(href|src|background|action|xlink:href)\s*=\s*("\s*(?:javascript|vbscript|data:text\/html)[^"]*"|'\s*(?:javascript|vbscript|data:text\/html)[^']*'|(?:javascript|vbscript):[^\s>]*)/gi, '');
+  const regel = `default-src 'none'; style-src 'unsafe-inline'; img-src data:${bilder ? ' https: http:' : ''}; font-src data:`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${regel}"><base target="_blank">`
+    + `<style>body{font:14px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#1f2328;margin:12px;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}blockquote{margin:0 0 0 8px;padding-left:10px;border-left:3px solid #d0d7de;color:#57606a}</style>`
+    + (stile ? `<style>${stile}</style>` : '') + `</head><body>${h}</body></html>`;
+}
+/** Hat die Mail Bilder von fremden Servern? (dann gibt es „Bilder laden“) */
+export const mailHatFremdeBilder = (html: string): boolean => /<img\b[^>]*\ssrc\s*=\s*["']?\s*https?:/i.test(String(html ?? '')) || /url\(\s*["']?https?:/i.test(String(html ?? ''));

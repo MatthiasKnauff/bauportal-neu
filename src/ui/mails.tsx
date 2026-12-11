@@ -2,6 +2,7 @@
 // Posteingang und Gesendet) und was im Postausgang noch zurückholbar ist, in der Mitte die Mails, rechts die gewählte zum Lesen und das
 // Schreiben. Text und Anhänge holt der Server beim Öffnen (server/mailclient.ts); gelesen/ungelesen gilt je Person.
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
+import { Schwebefenster } from './baukasten/schwebefenster';
 import type { Zeile } from '../kern/befehl';
 import { feldtext } from '../kern/druck';
 import type { Feld } from '../kern/modell';
@@ -139,12 +140,12 @@ export function MailsMitte(m: Mitte): JSX.Element {
   type Eintrag = { z: Zeile } | { l: Live };
   const leer = () => <p class="still-text ml-leer">{eingangLive.loading ? 'Wird gelesen …' : 'Keine Mails in diesem Postfach.'}</p>;
   const zeile = (x: Eintrag): JSX.Element => ('z' in x ? (
-          <button type="button" class="ml-zeile" classList={{ an: m.gewaehlt() === x.z.id, neu: x.z.werte.gelesen !== true, erledigt: x.z.werte.erledigt === true }} onClick={() => { setEntwurf(null); setDirektWahl(null); m.onWahl(x.z.id); }}>
+          <button type="button" class="ml-zeile" classList={{ an: m.gewaehlt() === x.z.id, neu: x.z.werte.gelesen !== true, erledigt: x.z.werte.erledigt === true }} onClick={() => { setEntwurf(null); setDirektWahl(null); m.onWahl(x.z.id); }} onDblClick={() => setMailFenster({ z: x.z })}>
             <span class="ml-kopf"><b>{vonText(x.z)}</b><small>{zeitText(x.z.werte.zeit)}{x.z.werte.anhaenge ? ' · 📎' : ''}</small></span>
             <span class="ml-betreff">{String(x.z.werte.betreff ?? '(ohne Betreff)')}</span>
             <small class="ml-projekt" classList={{ ohne: !x.z.werte.projekt }}>{x.z.werte.projekt ? projektName(String(x.z.werte.projekt)) : 'ohne Projekt – zuordnen'}{x.z.werte.erledigt === true ? ' · erledigt ✓' : ''}</small>
           </button>) : (
-          <button type="button" class="ml-zeile" classList={{ an: direktWahl()?.mid === (x.l.quelle ?? x.l.id), neu: !liveIstGelesen(x.l) }}
+          <button type="button" class="ml-zeile" onDblClick={() => { const d = direktWahl(); if (d) setMailFenster({ d }); }} classList={{ an: direktWahl()?.mid === (x.l.quelle ?? x.l.id), neu: !liveIstGelesen(x.l) }}
             onClick={() => { m.onWahl(null); setEntwurf(null); setDirektWahl({ pf: pfVon(aktuell().slice(4)) ?? '', art: 'Posteingang', mid: x.l.quelle ?? x.l.id, kopf: `Von ${x.l.vonName || x.l.von} <${x.l.von}>`, betreff: x.l.betreff, zeit: x.l.zeit, live: x.l }); }}>
             <span class="ml-kopf"><b>{x.l.vonName || x.l.von}</b><small>{zeitText(x.l.zeit)}{x.l.anhaenge ? ' · 📎' : ''}</small></span>
             <span class="ml-betreff">{x.l.betreff || '(ohne Betreff)'}</span>
@@ -158,7 +159,7 @@ export function MailsMitte(m: Mitte): JSX.Element {
     return [...G].map(([id, l]) => ({ id: id || '-', titel: id ? projektName(id) : 'Ohne Projekt', mails: l, neu: l.filter(neu).length }))
       .sort((a, b) => Number(b.id === '-') - Number(a.id === '-') || zeitVon(b.mails[0]!).localeCompare(zeitVon(a.mails[0]!)));
   });
-  return (
+  return (<>
     <div class="ml-liste">
       <Show when={aktuell().startsWith('aus:')} fallback={
         <Show when={nachProjekten()} fallback={<For each={mails()} fallback={leer()}>{zeile}</For>}>
@@ -168,12 +169,15 @@ export function MailsMitte(m: Mitte): JSX.Element {
             <Show when={!zu()[g.id]}><For each={g.mails}>{zeile}</For></Show></>}</For>
         </Show>}>
         <For each={gesendet() ?? []} fallback={<p class="still-text ml-leer">{gesendet.loading ? 'Wird gelesen …' : 'Nichts gesendet.'}</p>}>{(g) => (
-          <button type="button" class="ml-zeile" classList={{ an: direktWahl()?.mid === g.id }} onClick={() => { m.onWahl(null); setEntwurf(null); setDirektWahl({ pf: aktuell().slice(4), art: 'Gesendet', mid: g.id, kopf: `an ${g.an}`, betreff: g.betreff, zeit: g.zeit }); }}>
+          <button type="button" class="ml-zeile" onDblClick={() => { const d = direktWahl(); if (d) setMailFenster({ d }); }} classList={{ an: direktWahl()?.mid === g.id }} onClick={() => { m.onWahl(null); setEntwurf(null); setDirektWahl({ pf: aktuell().slice(4), art: 'Gesendet', mid: g.id, kopf: `an ${g.an}`, betreff: g.betreff, zeit: g.zeit }); }}>
             <span class="ml-kopf"><b>an {g.an}</b><small>{zeitText(g.zeit)}</small></span><span class="ml-betreff">{g.betreff || '(ohne Betreff)'}</span>
           </button>)}</For>
       </Show>
     </div>
-  );
+    {/* Doppelklick: die Mail in einem eigenen Fenster – groß zum Lesen, mit „Loslösen“ auch auf den zweiten Bildschirm */}
+    <Show when={mailFenster()} keyed>{(f) => <Schwebefenster titel="Mail" schluessel="mail" breite={900} hoehe={720} onZu={() => setMailFenster(null)}>
+      <div class="ml-fenster">{'z' in f ? <MailLesen z={f.z} imFenster heftzwecke={() => null} standard={() => null} /> : <DirektLesen d={f.d} />}</div></Schwebefenster>}</Show>
+  </>);
 }
 
 /** Anhänge, die sich ablegen lassen (wie beim Hineinziehen: PDF und Bilder). */
@@ -187,15 +191,31 @@ async function imProjektordner(url: string, name: string, mail: Zeile): Promise<
   dokumenteAblegen([new File([b], name, { type: b.type })], { quelle: `Mail: ${String(mail.werte.betreff ?? '')}`.slice(0, 200) });
 }
 
+/** Der Text einer Mail (Wunsch 11.12.2026): als HTML, wie sie geschrieben ist – in einem abgeschotteten Rahmen (keine Skripte, kein Zugriff
+ *  aufs Bauportal; entschärft vom Server, kern/mailhtml). Bilder von fremden Servern erst nach Klick. Ohne HTML (oder auf Wunsch) der reine Text. */
+function MailText(p: { adresse: string | null; text: string | undefined; laedt: boolean }): JSX.Element {
+  const [bilder, setBilder] = createSignal(false), [nurText, setNurText] = createSignal(false);
+  const [h] = createResource(() => (p.adresse ? `${p.adresse}${bilder() ? '&bilder=1' : ''}` : null), (u) => ruf<{ html: string; fremdeBilder: boolean }>(u).catch(() => ({ html: '', fremdeBilder: false })));
+  return <Show when={h()?.html && !nurText()} fallback={<>
+    <Show when={h()?.html}><p class="ml-leiste"><button type="button" class="knopf klein still" onClick={() => setNurText(false)}>Wie geschrieben zeigen</button></p></Show>
+    <div class="ml-text">{p.laedt ? 'Wird geladen …' : p.text}</div></>}>
+    <p class="ml-leiste"><Show when={h()!.fremdeBilder && !bilder()}><button type="button" class="knopf klein" title="Bilder von fremden Servern laden – der Absender kann dann sehen, dass die Mail geöffnet wurde" onClick={() => setBilder(true)}>Bilder laden</button></Show>
+      <button type="button" class="knopf klein still" onClick={() => setNurText(true)}>Nur Text</button></p>
+    <iframe class="ml-html" title="Text der Mail" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" srcdoc={h()!.html} />
+  </Show>;
+}
+/** Die Mail in einem eigenen Fenster (Doppelklick in der Liste, Wunsch 11.12.2026). */
+const [mailFenster, setMailFenster] = createSignal<{ z: Zeile } | { d: Direkt } | null>(null);
+
 /** Rechts: die gewählte Mail zum Lesen (Text und Anhänge vom Server), darunter das Schreiben, wenn gerade geantwortet wird. */
-export function MailLesen(p: { z: Zeile; heftzwecke: () => JSX.Element; standard: () => JSX.Element }): JSX.Element {
+export function MailLesen(p: { z: Zeile; heftzwecke: () => JSX.Element; standard: () => JSX.Element; imFenster?: boolean }): JSX.Element {
   const [i] = createResource(() => p.z.id, (id) => ruf<Inhalt>(`/api/mail/inhalt?id=${encodeURIComponent(id)}`).then((x) => { setGelesen({ id, i: x }); return x; },
     (e: Error) => ({ text: e.message, anhaenge: [], an: [], cc: [], nurVorschau: true })));
   return <div class="ml-rechts">
-    <Show when={entwurf()} keyed>{(e) => <Schreiben e={e} />}</Show>
+    <Show when={!p.imFenster && entwurf()} keyed>{(e) => <Schreiben e={e} />}</Show>
     <Kartenrahmen label="Mail" titel={String(p.z.werte.betreff ?? '(ohne Betreff)')} heftzwecke={p.heftzwecke()}>
       <p class="still-text">Von {vonText(p.z)} &lt;{String(p.z.werte.von ?? '')}&gt; · {zeitText(p.z.werte.zeit)}<Show when={i()?.an.length}> · an {i()!.an.join(', ')}</Show></p>
-      <div class="ml-text">{i.loading ? 'Wird geladen …' : i()?.text}</div>
+      <MailText adresse={i() && !i()!.nurVorschau ? `/api/mail/html?id=${encodeURIComponent(p.z.id)}` : null} text={i()?.text} laedt={i.loading} />
       <Show when={i()?.nurVorschau}><p class="still-text klein-text">Nur die Vorschau – der ganze Text kommt bei Mails, die ab jetzt eingehen.</p></Show>
       <Show when={i()?.anhaenge.length}><div class="ml-anhaenge"><For each={i()!.anhaenge}>{(a) => { const url = `/api/mail/anhang?id=${encodeURIComponent(p.z.id)}&a=${encodeURIComponent(a.id)}`;
         return <span class="ml-anhang">
@@ -229,7 +249,7 @@ function DirektLesen(p: { d: Direkt }): JSX.Element {
     <p class="still-text">{d.kopf} · {zeitText(d.zeit)}<Show when={d.live && i()?.an.length}> · an {i()!.an.join(', ')}</Show></p>
     <Show when={d.live && darf('eingang', 'schreiben')}>
       <label class="ml-zuordnen">Projekt <Auswahlliste titel="Projekt" wert={d.live?.projekt ?? ''} optionen={projekte()} onWert={(v) => v && zuordnen(v)} /></label></Show>
-    <div class="ml-text">{i.loading ? 'Wird geladen …' : i()?.text}</div>
+    <MailText adresse={i() && !i()!.nurVorschau ? `/api/mail/html?pf=${encodeURIComponent(d.pf)}&mid=${encodeURIComponent(d.mid)}` : null} text={i()?.text} laedt={i.loading} />
     <Show when={i()?.anhaenge.length}><div class="ml-anhaenge"><For each={i()!.anhaenge}>{(a) =>
       <a class="knopf klein" href={`/api/mail/anhang?pf=${encodeURIComponent(d.pf)}&mid=${encodeURIComponent(d.mid)}&a=${encodeURIComponent(a.id)}`} download={a.name}>📎 {a.name}</a>}</For></div></Show>
   </Kartenrahmen></div>;

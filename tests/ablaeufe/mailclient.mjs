@@ -50,6 +50,11 @@ await a.locator('.ml-zeile', { hasText: 'Nachforderung' }).click(); await a.wait
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'To-do daraus' }).click(); await a.waitForTimeout(600);
 ok(!!(await S()).eingang.find((x) => x.id === m2).werte.aufgabe, 'Menüleiste: To-do daraus');
 // Nach Projekten (Wunsch 11.12.2026): Überschriften je Projekt, zuklappbar
+// Doppelklick (11.12.2026): die Mail in einem eigenen Fenster, mit dem Text; schließen über ✕
+{ await a.locator('.ml-zeile', { hasText: 'Statik Anbau' }).first().dblclick(); const f = a.locator('.schwebefenster', { has: a.locator('.ml-fenster') }); await f.waitFor(); await a.waitForTimeout(500);
+  ok(/Statik Anbau/.test(await f.innerText()) && /Positionspläne/.test(await f.locator('.ml-text').innerText()), 'Doppelklick: Mail im eigenen Fenster mit Text');
+  await f.getByRole('button', { name: 'Fenster schließen' }).click(); await a.waitForTimeout(300);
+  ok(await a.locator('.ml-fenster').count() === 0, 'Fenster wieder zu'); }
 { const L = a.getByRole('toolbar', { name: 'Menüleiste' }), vorher = await a.locator('.ml-zeile').count();
   await L.getByRole('button', { name: 'Nach Projekten' }).click(); await a.waitForTimeout(400);
   ok(await a.locator('.ml-gruppe').count() >= 1 && await a.locator('.ml-zeile').count() === vorher, 'Nach Projekten: Überschriften je Projekt, alle Mails noch da');
