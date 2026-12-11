@@ -26,6 +26,7 @@ import { Projektwahl } from './projektwahl';
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { MERKER, Netzfehler, Serverfehler, appErlaubt, darf, darfBereich, ich, merkeZustand, modell, ruf, setZustand, wartetLange, zustand, type Zustand } from './unterbau/api';
+import { fotoLage } from './baukasten/bilder';
 import { abgelaufen, geraetLeeren, lage, letzteSchritte, rueckgaengig, rueckgaengigBis, sicht, starte, verlauf, wartendAnzahl, wiederholen } from './unterbau/abgleich';
 import { MeldenFenster, meineFragen } from './melden';
 import { LiveHelfen, LiveTeilen, liveOffen, teiltGerade } from './live';
@@ -153,7 +154,7 @@ export function App() {
       <AbnahmeVorOrt />
       <KiFenster />
       <DateiFrageFenster />
-      <Show when={wartetLange() > 0}><div class="warte" role="status">Einen Moment …</div></Show>
+      <Show when={fotoLage() || wartetLange() > 0}><div class="warte" role="status">{fotoLage() || 'Einen Moment …'}</div></Show>
     </>
   );
 }

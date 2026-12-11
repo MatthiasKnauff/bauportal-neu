@@ -16,7 +16,7 @@ import { planDerVersion, planVersionen } from './plandaten';
 import { ausdrucke, darf, holeDatei, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import type { Mitte } from './baukasten/anpassung';
-import { Bilder, FotoGross, fotosHochladen } from './baukasten/bilder';
+import { Bilder, FotoGross, fotoLage, fotosHochladen } from './baukasten/bilder';
 import { fotosAbgleichen } from './fotoabgleich';
 import { PdfAnsicht } from './baukasten/pdfansicht';
 import { Detailkarte, feldAendern, alsFensterOeffnen, loesche } from './baukasten/detailkarte';
@@ -296,12 +296,12 @@ function Anwesende(p: { bericht: Zeile }) {
 /** Fotos an einen Eintrag hängen (Kamera in der Zeile oder hineingezogen). */
 /** Fotos in einen Bericht (Wunsch 10.12.2026): passen Datum, Uhrzeit oder Ort der Fotos nicht, fragt erst das Fenster (fotoabgleich.tsx). */
 const passenZumBericht = (berichtId: unknown, d: File[]) => { const b = sicht.tagesbericht?.[String(berichtId ?? '')]; return b ? fotosAbgleichen({ id: String(berichtId), geloescht: false, werte: b.werte }, d) : Promise.resolve(true); };
-const fotosInBericht = async (b: Zeile, d: File[], lage: (t: string) => void = () => {}) => { if (await passenZumBericht(b.id, d)) await fotosHochladen('/api/foto', { projekt: b.werte.projekt ?? null, bericht: b.id }, d, lage); };
-const fotosAnEintrag = async (z: Zeile, d: File[], lage: (t: string) => void = () => {}) => {
+const fotosInBericht = async (b: Zeile, d: File[]) => { if (await passenZumBericht(b.id, d)) await fotosHochladen('/api/foto', { projekt: b.werte.projekt ?? null, bericht: b.id }, d); };
+const fotosAnEintrag = async (z: Zeile, d: File[]) => {
   if (!d.length) { hinweis('Nur Fotos lassen sich an einen Eintrag hängen.'); return; }
   if (!darf('foto', 'schreiben')) { hinweis('Dazu fehlt dir das Recht.'); return; }
   if (!(await passenZumBericht(z.werte.bericht, d))) return;
-  await fotosHochladen('/api/foto', { projekt: z.werte.projekt ?? null, bericht: z.werte.bericht ?? null, eintrag: z.id }, d, lage);
+  await fotosHochladen('/api/foto', { projekt: z.werte.projekt ?? null, bericht: z.werte.bericht ?? null, eintrag: z.id }, d);
 };
 /** Fotos gleich beim Anlegen eines Eintrags: erst wenn der Eintrag beim Server ist (sonst kennt er ihn noch nicht), dann hoch. */
 const fotosZumNeuen = async (b: Zeile, id: string, d: File[]) => {
@@ -329,14 +329,13 @@ function FotoZuordnen(p: { bericht: Zeile; dateien: File[]; onZu: () => void }) 
 /** Fotos zu einem Eintrag (wie bisher): klein in der Zeile, groß unter „Bilder“; die Kamera nimmt eins dazu. */
 function EintragFotos(p: { eintrag: Zeile }): JSX.Element {
   const fotos = createMemo(() => lebende('foto').filter((f) => f.werte.eintrag === p.eintrag.id));
-  const [lage, setLage] = createSignal('');
   let wahl!: HTMLInputElement;
-  const dazu = async () => { const d = [...(wahl.files ?? [])]; wahl.value = ''; await fotosAnEintrag(p.eintrag, d, setLage); };
+  const dazu = async () => { const d = [...(wahl.files ?? [])]; wahl.value = ''; await fotosAnEintrag(p.eintrag, d); };
   return (
     <span class="bt-eintragfotos" onClick={(e) => e.stopPropagation()}>
       <For each={fotos()}>{(f) => <button type="button" class="bt-mini" title={String(f.werte.beschriftung || f.werte.name || 'Foto')} onClick={() => { setEintrag(null); setFoto(f.id); }}><img src={`/api/foto/vorschau/${f.id}`} alt={String(f.werte.beschriftung || 'Foto')} loading="lazy" /></button>}</For>
       <Show when={darf('foto', 'schreiben')}>
-        <button type="button" class="knopf klein still" title={lage() || 'Foto zu diesem Eintrag'} aria-label="Foto zu diesem Eintrag" disabled={!!lage()} onClick={() => wahl.click()}><Zeichen name="foto" groesse={16} /></button>
+        <button type="button" class="knopf klein still" title="Foto zu diesem Eintrag" aria-label="Foto zu diesem Eintrag" disabled={!!fotoLage()} onClick={() => wahl.click()}><Zeichen name="foto" groesse={16} /></button>
         <input ref={wahl} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={() => void dazu()} />
       </Show>
     </span>

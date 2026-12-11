@@ -81,7 +81,7 @@ function Ablauf(p: { id: string }) {
 
   // Mängel: je Mangel eine Zeile, Fotos daran (Original im Projektordner, wie im Bautagebuch); offene Mängel der Firma aus dem Bautagebuch
   const fotos = (mangel: string) => lebende('foto').filter((f) => f.werte.teil === mangel);
-  const fotosDazu = (mangel: string, dateien: File[]) => void fotosHochladen('/api/foto', { projekt: w().projekt ?? null, bezug_objekt: 'abnahme', bezug: p.id, teil: mangel }, dateien, (t) => { if (t) hinweis(t); });
+  const fotosDazu = (mangel: string, dateien: File[]) => void fotosHochladen('/api/foto', { projekt: w().projekt ?? null, bezug_objekt: 'abnahme', bezug: p.id, teil: mangel }, dateien);
   const ausBautagebuch = () => { const da = new Set(maengel().map((x) => String(x.werte.eintrag ?? '')));
     return w().firma ? lebende('bericht_eintrag').filter((e) => e.werte.projekt === w().projekt && e.werte.firma === w().firma && e.werte.art === 'mangel' && e.werte.erledigt !== true && !da.has(e.id)) : []; };
   const uebernehmen = () => { const n = maengel().length;

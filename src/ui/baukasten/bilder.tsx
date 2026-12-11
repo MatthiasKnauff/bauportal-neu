@@ -3,7 +3,6 @@
 // es zusammen mit dem Original; das Original wandert in den Projektordner, im Bauportal bleibt das Vorschaubild.
 import { Kartenrahmen } from './kartenrahmen';
 import { ansehen, type Ansehbar } from './ansehen';
-import { base64 } from './dateiwahl';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { listenfolge } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
@@ -13,15 +12,27 @@ import { darf, modell, ruf } from '../unterbau/api';
 import { feldAendern } from './detailkarte';
 import { hinweis, fehlerMelden } from '../unterbau/meldungen';
 
-/** Fotos hochladen – jedes einzeln mit Vorschaubild, Fortschritt über lage (Bilder, Fotos an Einträgen). */
-export async function fotosHochladen(adresse: string, fest: Werte, dateien: File[], lage: (t: string) => void): Promise<void> {
-  let n = 0;
-  for (const d of dateien) {
-    lage(`Foto ${++n} von ${dateien.length} wird abgelegt …`);
-    try { await ruf(adresse, { ...fest, name: d.name, original: await base64(d), vorschau: await base64(await vorschaubild(d)) }); }
-    catch (e) { fehlerMelden(e); }
+/** Was gerade hochgeladen wird („Foto 2 von 5 …“) – eine Stelle für alle: oben als Warte-Hinweis, im Knopf der Bilder gesperrt. */
+export const [fotoLage, setFotoLage] = createSignal('');
+/** Fotos hochladen – jedes einzeln mit Vorschaubild, als Ganzes (kein Base64). Der Fortschritt steht sofort in fotoLage; das
+ *  Vorschaubild des nächsten Fotos entsteht, während das vorige noch unterwegs ist. */
+export async function fotosHochladen(adresse: string, fest: Werte, dateien: File[]): Promise<void> {
+  if (!dateien.length) return;
+  const lage = (n: number) => setFotoLage(dateien.length === 1 ? 'Foto wird abgelegt …' : `Foto ${n} von ${dateien.length} wird abgelegt …`);
+  const abfrage = Object.entries(fest).filter(([, w]) => w != null && w !== '').map(([k, w]) => `${k}=${encodeURIComponent(String(w))}`);
+  const vorbereiten = (d: File) => vorschaubild(d).then((v) => ({ v }), (fehler: unknown) => ({ fehler }));
+  lage(1);
+  let naechstes = vorbereiten(dateien[0]!);
+  for (let i = 0; i < dateien.length; i++) {
+    const d = dateien[i]!, bereit = await naechstes;
+    if (i + 1 < dateien.length) naechstes = vorbereiten(dateien[i + 1]!);
+    lage(i + 1);
+    try {
+      if ('fehler' in bereit) throw bereit.fehler;
+      await ruf(`${adresse}?${[...abfrage, `name=${encodeURIComponent(d.name)}`, `vorschau=${bereit.v.size}`].join('&')}`, new Blob([bereit.v, d]));
+    } catch (e) { fehlerMelden(e); }
   }
-  lage('');
+  setFotoLage('');
 }
 
 const KANTE = 800;   // längste Kante des Vorschaubilds in Pixeln – reicht für Karte und Ausdruck (zwei Bilder je Zeile)
@@ -51,10 +62,9 @@ export function Bilder(p: {
 }) {
   const m = () => modell(p.objekt);
   const schreiben = () => darf(p.objekt, 'schreiben');
-  const [lage, setLage] = createSignal('');
   const bilder = createMemo(() => Object.values(sicht[p.objekt] ?? {}).filter((z) => !z.geloescht && Object.entries(p.fest).every(([k, w]) => z.werte[k] === w)).sort(listenfolge));
   let wahl!: HTMLInputElement;
-  const dazu = async () => { const d = [...(wahl.files ?? [])]; wahl.value = ''; if (p.vorher && !(await p.vorher(d))) return; await fotosHochladen(p.hochladen, p.fest, d, setLage); };
+  const dazu = async () => { const d = [...(wahl.files ?? [])]; wahl.value = ''; if (p.vorher && !(await p.vorher(d))) return; await fotosHochladen(p.hochladen, p.fest, d); };
   const weg = (z: Zeile) => {
     ausfuehren({ objekt: p.objekt, art: 'loeschen', objektId: z.id }, `Foto „${z.werte.name}“ entfernen`);
     hinweis('Foto aus dem Bericht entfernt. Das Original bleibt im Projektordner liegen.', { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
@@ -77,7 +87,7 @@ export function Bilder(p: {
       </div>
       <Show when={schreiben()}>
         <input ref={wahl} type="file" accept="image/*" multiple hidden onChange={dazu} />
-        <button class="knopf" disabled={!!lage()} onClick={() => wahl.click()}>{lage() || '+ Fotos hinzufügen'}</button>
+        <button class="knopf" disabled={!!fotoLage()} onClick={() => wahl.click()}>+ Fotos hinzufügen</button>
       </Show>
     </fieldset>
   );
