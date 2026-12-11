@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-11-mails', zeit: '2026-12-11T08:00', stand: 'NEU', app: 'post', titel: 'Mails: bessere Zuordnung, eigenes Gelesen', text: 'Mails werden auch über Bauherr:in, Beteiligte des Projekts, Firmen aus Bauzeitenplan und Rechnungen und alle hinterlegten E-Mail-Adressen einem Projekt zugeordnet. Gelesen/ungelesen merkt sich das Bauportal je Person selbst – auch für Mails ohne Projekt.' },
   { id: '2026-12-11-fotos', zeit: '2026-12-11T07:15', stand: 'd397c6a6', app: 'bautagebuch', titel: 'Fotos schneller hochladen', text: 'Gleich nach der Auswahl steht oben „Foto 1 von 5 wird abgelegt …“. Die Fotos gehen ohne Umwandlung hinaus und das nächste wird schon vorbereitet, während das vorige hochlädt.' },
   { id: '2026-12-11-kg', zeit: '2026-12-11T02:40', stand: 'aff09259', app: 'ava', titel: 'Kostengruppe und Leistungsbereich automatisch', text: 'Neue Fenster- und Türpositionen bekommen die Kostengruppe (334/338/344) und, wenn eindeutig, den Leistungsbereich.' },
   { id: '2026-12-11-herausziehen', zeit: '2026-12-11T02:10', stand: '584c9e88', titel: 'Fenster aus dem Browser ziehen', text: 'Bewegliche Fenster (z. B. die gelösten Details, die Eigenschaften einer Position) und Fenster wie die Druckvorschau lassen sich am Kopf über den Rand des Browsers hinausziehen – sie stehen dann als eigenes Fenster frei auf dem Bildschirm, auch auf dem zweiten. Schließen holt sie zurück. Es geht immer eines zugleich (Edge und Chrome). „In eigenem Fenster öffnen“ entfällt dafür.' },
