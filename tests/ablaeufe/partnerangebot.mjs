@@ -251,5 +251,15 @@ ok((await S()).angebot_preis.some((x) => x.werte.angebot === ang2 && x.werte.ep 
   const q = await a.request.get(B + hrefs.find((h) => h.endsWith('/quittung')));
   ok(q.status() === 200 && (await q.body()).subarray(0, 5).toString() === '%PDF-', 'Bieteransicht: PDF-Quittung');
   const fremd = await (await br.newContext()).request.get(`${B}/api/bieteransicht/${lv}`, { maxRedirects: 0 }); ok(fremd.status() !== 200, 'Bieteransicht ohne Anmeldung: nicht'); }
+// Zentraler Eingang (11.12.2026): was online eingereicht wurde, steht fürs Büro in einer Liste – je Person „gesehen“
+{ const E = async () => (await (await a.request.get(`${B}/api/online/eingang?lv=${lv}`)).json()).eingaenge;
+  let L = await E();
+  ok(L.some((x) => x.art === 'angebot' && /Online-Angebot/.test(x.titel)) && L.filter((x) => x.art === 'angebot').length === 1 && L.every((x) => x.lv === lv && x.gesehen === false),
+    'Eingang zum LV: das Online-Angebot einmal (nicht jeder Zwischenstand), ungesehen – ' + L.map((x) => x.titel).join(' · '));
+  { const F = (await (await a.request.get(`${B}/api/online/eingang?lv=${lv2}`)).json()).eingaenge.filter((x) => x.art === 'frage');
+    ok(F.length === 2 && F.some((x) => /Kalksandstein/.test(x.text)), 'die Bieterfragen stehen beim anderen LV: ' + F.map((x) => x.text).join(' · ')); }
+  await a.request.post(B + '/api/online/gesehen', { data: { ids: [L[0].id] } }); L = await E();
+  ok(L[0].gesehen === true && L.slice(1).every((x) => !x.gesehen), '„gesehen“ gilt für die eine Nachricht');
+  const fremd = await (await br.newContext()).request.get(`${B}/api/online/eingang?lv=${lv}`, { maxRedirects: 0 }); ok(fremd.status() !== 200, 'Eingang ohne Anmeldung: nicht'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

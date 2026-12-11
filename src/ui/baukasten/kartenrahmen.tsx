@@ -4,7 +4,8 @@
 // ein Kreuz nur, wo die Karte frei schwebt (ohne Heftzwecke).
 import { For, Show, type JSX } from 'solid-js';
 
-export interface KartenReiter { titel: string; inhalt: () => JSX.Element ; /** Stellschraube: dieser Reiter steht für sich (z. B. „Kataloge“ im LV) – solange er gewählt ist, entfallen Titel und Blätterzeile der Karte */ ohneTitel?: boolean }
+export interface KartenReiter { titel: string; inhalt: () => JSX.Element ; /** Stellschraube: dieser Reiter steht für sich (z. B. „Kataloge“ im LV) – solange er gewählt ist, entfallen Titel und Blätterzeile der Karte */ ohneTitel?: boolean;
+  /** Stellschraube: Marke am Reiter (Klassen, z. B. „rot“ bei Ungelesenem, „rot blinkt“ bei frisch Eingegangenem) und ein Titel, der sich ändert (z. B. mit Anzahl) */ marke?: () => string | undefined; titelText?: () => string }
 
 /** Ein freies Browserfenster rechts neben dem Browserfenster, oben bündig – nur noch für das kleine Fenster „Zu tun“ und die Einträge, die
  *  man daraus öffnet (aus dem Bauportal selbst zieht man Fenster seit 11.12.2026 über den Rand hinaus, unterbau/ausserhalb). */
@@ -55,7 +56,7 @@ export function Kartenrahmen(p: {
       <Show when={!eigen()}>{p.unterKopf}</Show>
       <Show when={reiter().length}>
         <div class="karte-reiter" role="tablist" aria-label={`${p.label} – Reiter`}>
-          <For each={reiter()}>{(r, i) => <button type="button" role="tab" aria-selected={wahl() === i()} onClick={() => p.onReiterWahl?.(i())}>{r.titel}</button>}</For>
+          <For each={reiter()}>{(r, i) => <button type="button" role="tab" class={r.marke?.() ?? ''} aria-selected={wahl() === i()} onClick={() => p.onReiterWahl?.(i())}>{r.titelText?.() ?? r.titel}</button>}</For>
           <Show when={!kopf() && (p.knoepfe || p.heftzwecke)}><span class="karte-reiter-zwecke">{p.knoepfe}{p.heftzwecke}</span></Show>
         </div>
       </Show>

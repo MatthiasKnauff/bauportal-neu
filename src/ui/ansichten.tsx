@@ -1,5 +1,6 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
+import { LvNachrichten, nachrichtenFuer, nachrichtenMarke, nachrichtenTitel } from './lvnachrichten';
 import { VordruckQuellen } from './vordruckquellen';
 import type { Feld, Wert } from '../kern/modell';
 import { FeldEingabe } from './baukasten/feld';
@@ -761,11 +762,13 @@ export const kartenZusatz = (objekt: string) => (z: Zeile): JSX.Element => <>
 /** Alles, was ein Modul der Karte eines Objekts mitgibt – auch für die Karte im eigenen Fenster. */
 /** Reiter rechts im LV neben „Details“ (wie bisher): Kataloge (Kopierquelle), Bauteile (aus dem Gebäudemodell) – für das gewählte LV.
  *  „Planung“ gehört nicht hierher (Wunsch 07.12.2026). */
-const lvRechtsReiter = (lv: () => Zeile | undefined): KartenReiter[] => [
+const lvRechtsReiter = (lv: () => Zeile | undefined): KartenReiter[] => (nachrichtenFuer(lv()), [
   // wie bisher: Details · Dokument (nur wenn beim LV eins liegt) · Kataloge · Bauteile
   ...(lv() && lvDokumente(lv()!.id).length ? [{ titel: 'Dokument', inhalt: () => <Show when={lv()}>{(l) => <LvDokument lv={l()} />}</Show> }] : []),
   { titel: 'Kataloge', ohneTitel: true, inhalt: () => <Show when={lv()}>{(l) => <Kopierquelle ziel={l()} />}</Show> },
-  { titel: 'Bauteile', inhalt: () => <Show when={lv()}>{(l) => <ModellInsLv lv={l()} />}</Show> }];
+  { titel: 'Bauteile', inhalt: () => <Show when={lv()}>{(l) => <ModellInsLv lv={l()} />}</Show> },
+  // Wunsch 11.12.2026: was zum LV online eingegangen ist – rot bei Ungesehenem, blinkt bei frisch Eingegangenem
+  { titel: 'Nachrichten', titelText: nachrichtenTitel, marke: nachrichtenMarke, inhalt: () => <Show when={lv()}>{(l) => <LvNachrichten lv={l()} />}</Show> }]);
 /** Felder der Details rechts im LV (wie bisher) */
 const LV_DETAILS_FELDER = ['kurztext', 'menge', 'einheit', 'ep', 'art', 'kostengruppe', 'langtext'];
 export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), oben: ANPASSUNG[objekt]?.kartenOben, seite: ANPASSUNG[objekt]?.kartenSeite, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, angabenTitel: ANPASSUNG[objekt]?.kartenAngabenTitel, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });

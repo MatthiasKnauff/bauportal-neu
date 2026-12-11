@@ -261,6 +261,8 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create table if not exists kern_push (endpunkt text primary key, benutzer uuid not null, p256dh text not null, auth text not null, erstellt timestamptz not null default now());   -- Web-Push je Gerät (server/webpush.ts)
       create table if not exists kern_offen_gemeldet (benutzer uuid not null, key text not null, nachricht uuid, zeit timestamptz not null default now(), primary key (benutzer, key));   -- Alles offen: schon gesehene Punkte und die wartende Mail (server/offenmelden.ts)
       -- Gelesen je Person für Mails ohne Eintrag im Posteingang des Bauportals (11.12.2026: unabhängig vom Mailserver); mit Eintrag gilt eingang.gelesen
+      -- Zentraler Eingang (11.12.2026, server/onlineeingang.ts): was online eingereicht wurde, hat je Person „gesehen“
+      create table if not exists kern_online_gesehen (benutzer uuid not null, eingang uuid not null, zeit timestamptz not null default now(), primary key (benutzer, eingang));
       create table if not exists kern_mail_gelesen (benutzer uuid not null, mail_id text not null, zeit timestamptz not null default now(), primary key (benutzer, mail_id));
       create table if not exists kern_schrift (familie text primary key, css text not null, geholt timestamptz not null default now());
       create table if not exists kern_schriftdatei (id uuid primary key, familie text not null, daten bytea not null);

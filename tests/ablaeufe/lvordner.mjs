@@ -36,5 +36,9 @@ const o = await oz();
 ok(String(o.Gamma).startsWith('01.') && o.Gamma < o.Alpha && o.Alpha < o.Beta, 'Gamma steht am Anfang von 01: ' + JSON.stringify(o));
 await a.keyboard.press('Control+z'); await a.waitForTimeout(600);
 ok((await oz()).Gamma === '02.0010', 'ein Rückgängig stellt es zurück');
+// Reiter „Nachrichten“ rechts (11.12.2026): ohne Eingang der Hinweis, was hier stehen wird – nicht rot
+{ const tab = a.getByRole('tab', { name: 'Nachrichten' }); await tab.click(); await a.locator('.lvn').waitFor(); await a.waitForTimeout(400);
+  ok(/online noch nichts eingegangen/.test(await a.locator('.lvn').innerText()) && !/rot/.test(await tab.getAttribute('class') ?? ''), 'Reiter „Nachrichten“: leer mit Hinweis, ohne rote Marke');
+}
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

@@ -33,12 +33,13 @@ export async function postfaecherVon(db: Db, uid: string): Promise<string[]> {
 /** Die eigenen Projekte (aktiv) mit ihren Merkmalen – Firmen aus Beteiligten, Angeboten und Tagesberichten. Eigen sind dieselben wie beim
  *  Sehen (Recht in der Datenbank): Mitglied – oder alle, wenn die Rolle alle Projekte sieht (Administrator:in, Büroleitung). Fehler 10.12.2026:
  *  nur die Mitgliedschaft zählte, Administrator:innen und Büroleitung sind aber nie Mitglied – sie bekamen keine einzige Mail. */
+/** SQL-Bedingung „dieses Projekt darf die Person sehen“ (Mitglied, Rolle mit allen Projekten oder Admin) – p: Alias von o_projekt, u/a: Platzhalter für Person und Admin-Rolle. */
+export const projektSichtbarSql = (p: string, u: string, a: string): string => `(exists (select 1 from o_projekt_mitglied m where m.projekt = ${p}.id and m.benutzer = ${u} and not m.geloescht)
+      or exists (select 1 from o_benutzer b join o_rolle r on r.id = b.rolle and not r.geloescht where b.id = ${u} and (r.alle_projekte or r.id = ${a})))`;
 async function meineProjekte(db: Db, uid: string) {
   // auch ruhende und abgeschlossene Projekte (11.12.2026: Mails zur Gewährleistung blieben ohne Projekt) – nur archivierte nicht
   const P = (await db.query(`select p.id, p.name, p.nummer, p.strasse, p.ort, coalesce(p.status, 'aktiv') <> 'aktiv' as ruht from o_projekt p
-    where not p.geloescht and coalesce(p.status, 'aktiv') <> 'archiviert' and (
-      exists (select 1 from o_projekt_mitglied m where m.projekt = p.id and m.benutzer = $1 and not m.geloescht)
-      or exists (select 1 from o_benutzer b join o_rolle r on r.id = b.rolle and not r.geloescht where b.id = $1 and (r.alle_projekte or r.id = $2)))`, [uid, ADMIN_ROLLE])).rows;
+    where not p.geloescht and coalesce(p.status, 'aktiv') <> 'archiviert' and ${projektSichtbarSql('p', '$1', '$2')}`, [uid, ADMIN_ROLLE])).rows;
   return Promise.all(P.map(async (p) => {
     // Wer am Projekt beteiligt ist (11.12.2026 erweitert – vorher fehlten Bauherr:in und Beteiligte des Projekts, die Firmen aus Bauzeitenplan
     // und Rechnungen und alle Adressen, die als Kontaktweg „E-Mail“ stehen, wie sie die Übernahme aus dem alten Bauportal anlegt)

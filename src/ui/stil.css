@@ -1003,6 +1003,20 @@ td.aktiv-zelle { outline: 2px solid var(--akzent); outline-offset: -2px; }
 .karte-reiter { display: flex; flex-wrap: wrap; gap: 0 2px; padding: 0 calc(12 * var(--px)); border-bottom: 1px solid var(--rand); }
 .karte-reiter button[role="tab"] { border: 0; background: transparent; padding: calc(8 * var(--px)) calc(10 * var(--px)); cursor: pointer; color: var(--text-still); border-bottom: 2px solid transparent; font-weight: 600; }
 .karte-reiter button[role="tab"][aria-selected="true"] { color: var(--akzent); border-bottom-color: var(--akzent); }
+/* Marke am Reiter (Stellschraube marke): rot = Ungesehenes, blinkt = frisch eingegangen */
+.karte-reiter button[role="tab"].rot { color: var(--gefahr); } .karte-reiter button[role="tab"].rot[aria-selected="true"] { border-bottom-color: var(--gefahr); }
+.karte-reiter button[role="tab"].blinkt { animation: reiter-blinkt 1s ease-in-out infinite alternate; }
+@keyframes reiter-blinkt { from { background: transparent; } to { background: color-mix(in srgb, var(--gefahr) 22%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .karte-reiter button[role="tab"].blinkt { animation: none; background: color-mix(in srgb, var(--gefahr) 16%, transparent); } }
+/* Reiter „Nachrichten“ am LV */
+.lvn { display: flex; flex-direction: column; gap: calc(6 * var(--px)); } .lvn-kopf { display: flex; align-items: center; justify-content: space-between; margin: 0; }
+.lvn-zeile { display: flex; align-items: stretch; border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--flaeche); }
+.lvn-zeile.neu { border-color: var(--gefahr); border-left-width: calc(4 * var(--px)); } .lvn-zeile.frisch { animation: reiter-blinkt 1s ease-in-out infinite alternate; }
+.lvn-haupt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; border: 0; background: transparent; padding: calc(8 * var(--px)) calc(10 * var(--px)); cursor: pointer; font: inherit; color: inherit; }
+.lvn-oben { display: flex; align-items: baseline; gap: calc(6 * var(--px)); } .lvn-oben b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; } .lvn-zeile:not(.neu) .lvn-oben b { font-weight: 400; }
+.lvn-oben small, .lvn-von { color: var(--text-still); font-size: calc(12 * var(--px)); } .lvn-text { overflow-wrap: anywhere; }
+.lvn-art { font-size: calc(11 * var(--px)); white-space: nowrap; }
+.lvn-haken { border: 0; border-left: 1px solid var(--rand); background: transparent; width: calc(36 * var(--px)); cursor: pointer; color: var(--text-still); font-size: calc(15 * var(--px)); } .lvn-zeile.neu .lvn-haken { color: var(--gefahr); }
 /* Abschnitte wie bisher (Projektdaten, Ausschreibungsdaten): Kopf mit Titel und rechts kurz, was drinsteht */
 details.abschnitt { border-bottom: 1px solid var(--rand); padding: 2px 0; }
 details.abschnitt > summary { display: flex; align-items: baseline; gap: calc(6 * var(--px)); padding: calc(8 * var(--px)) 0; cursor: pointer; user-select: none; }
