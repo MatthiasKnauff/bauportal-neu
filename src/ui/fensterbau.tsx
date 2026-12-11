@@ -181,7 +181,7 @@ export function Fensterbau(p: { zeile: Zeile }): JSX.Element {
               <button type="button" class="knopf klein" onClick={() => speichern(teilen(a(), k().id, 'v'), 'Feld senkrecht geteilt')}>Senkrecht teilen</button>
               <button type="button" class="knopf klein" onClick={() => speichern(teilen(a(), k().id, 'h'), 'Feld waagerecht geteilt')}>Waagerecht teilen</button>
               <Show when={fund()?.eltern}><button type="button" class="knopf klein" onClick={() => { setSel(null); speichern(aufheben(a(), k().id), 'Teilung aufgehoben'); }}>Teilung aufheben</button></Show>
-              <Show when={stulpMoeglich(a(), k().id)}><button type="button" class="knopf klein" aria-pressed={!!fund()?.eltern?.stulp} classList={{ an: !!fund()?.eltern?.stulp }}
+              <Show when={stulpMoeglich(a(), k().id)}><button type="button" class="knopf klein" aria-pressed={!!fund()?.eltern?.stulp} classList={{ haupt: !!fund()?.eltern?.stulp }}
                 onClick={() => speichern(stulpUm(a(), k().id), 'Stulp')}>Stulp (ohne Pfosten)</button></Show>
             </div>
             <Show when={mass()}>{(m) => (

@@ -2522,7 +2522,6 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 /* Schritte wie bisher: je Abschnitt ein Kasten mit Überschrift, unten ‹ voriger · nächster › */
 .karte-untertitel { margin: 0; padding: 0 calc(16 * var(--px)) calc(4 * var(--px)); }   /* Kartenrahmen unterKopf: eine Zeile Erklärung unter dem Titel */
 .ba-weiter { display: flex; justify-content: space-between; gap: calc(12 * var(--px)); padding: calc(4 * var(--px)) 0 calc(12 * var(--px)); }
-.ba-paket > .karte-inhalt, .ba-einreichen > .karte-inhalt, .ba-behoerde > .karte-inhalt { gap: calc(6 * var(--px)); }
 .ang-kopf { display: flex; gap: calc(8 * var(--px)); align-items: center; flex-wrap: wrap; }
 /* Statistikbogen: links die Fragen (Seitenliste), rechts die Frage mit Hinweis, Eingabe, Vorschlag und KI */
 .stb-raster { display: grid; grid-template-columns: minmax(calc(220 * var(--px)), calc(300 * var(--px))) minmax(0, 1fr); gap: calc(18 * var(--px)); align-items: start; }
@@ -3018,7 +3017,6 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .ho-versionen .ho-vl tr.gilt td { background: var(--akzent-hell); }
 .ho-versionen .ho-va { text-align: right; white-space: nowrap; }
 .ho-versionen .ho-vname { width: 100%; min-width: calc(120 * var(--px)); }
-.ho-versionen .knopf.an { background: var(--akzent); color: #fff; }
 
 /* Papierkorb (wie bisher): Filter als Chips, je Schritt eine Zeile mit „Wiederherstellen“ */
 .papierkorb h1 { font-size: calc(20 * var(--px)); margin: 0 0 calc(6 * var(--px)); }

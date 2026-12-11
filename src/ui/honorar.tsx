@@ -326,7 +326,7 @@ function VersionenAmAuftrag(p: { z: Zeile; netto: () => number }) {
             <td class="still-text klein-text">{datumText(v.datum)}</td>
             <td class="zahl">{euro(v.netto)}<Show when={je() === 'projekt'}><span class="still-text klein-text"> · {v.glieder.length} {v.glieder.length === 1 ? 'Auftrag' : 'Aufträge'}</span></Show></td>
             <td class="ho-va">
-              <button type="button" class="knopf klein" classList={{ an: v.gilt }} disabled={!schreiben()} title={v.gilt ? 'gilt nicht mehr' : 'Diese Version gilt (z. B. beauftragt)'} onClick={() => gilt(v, !v.gilt)}>{v.gilt ? '✓ gilt' : 'gilt'}</button>
+              <button type="button" class="knopf klein" classList={{ haupt: v.gilt }} aria-pressed={v.gilt} disabled={!schreiben()} title={v.gilt ? 'gilt nicht mehr' : 'Diese Version gilt (z. B. beauftragt)'} onClick={() => gilt(v, !v.gilt)}>{v.gilt ? '✓ gilt' : 'gilt'}</button>
               <button type="button" class="knopf klein" disabled={!meins(v)} title={meins(v) ? 'Angebot dieses Auftrags aus der Version' : 'Diesen Auftrag gab es in der Version noch nicht'} onClick={() => druckOeffnen('honorar.angebot_version', meins(v)!.id)}>PDF</button>
               <button type="button" class="knopf klein" disabled={!schreiben()} title="Diesen Stand zurückholen – der jetzige wird vorher als Version gesichert" onClick={() => laden(v)}>Laden</button>
               <button type="button" class="knopf klein gefahr" disabled={!schreiben()} title="Version löschen" aria-label="Version löschen" onClick={() => ausfuehrenMehrere(v.glieder.map((g) => ({ objekt: 'honorar_version', art: 'loeschen' as const, objektId: g.id })), `Version „${v.name}“ gelöscht`)}>Löschen</button>
