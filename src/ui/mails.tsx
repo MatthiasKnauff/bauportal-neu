@@ -26,7 +26,7 @@ type Gesendet = { id: string; an: string; betreff: string; zeit: string; vorscha
 type Live = { id: string; gelesen?: boolean; verlauf?: string | null; projekt?: string | null; grund?: string | null; quelle: string | null; von: string; vonName: string; betreff: string; zeit: string; vorschau: string; anhaenge: string; link: string; postfach: string };
 /** Rechts gewählt, ohne Eintrag im Bauportal: eine gesendete Mail oder eine aus dem Posteingang, noch keinem Projekt zugeordnet. */
 type Direkt = { pf: string; art: 'Gesendet' | 'Posteingang'; mid: string; kopf: string; betreff: string; zeit: string; live?: Live };
-export interface Entwurf { an: string; cc: string; betreff: string; text: string; von: string; projekt?: string; bezug?: string }
+export interface Entwurf { an: string; cc: string; betreff: string; text: string; html?: string; von: string; projekt?: string; bezug?: string }
 
 // erst, wenn jemand angemeldet ist (je Anmeldung neu)
 const [postfaecher] = createResource(() => zustand()?.benutzer?.id, () => ruf<{ postfaecher: Postfach[] }>('/api/mail/postfaecher').then((r) => r.postfaecher, (e) => { fehlerMelden(e); return [] as Postfach[]; }));
@@ -256,7 +256,31 @@ function DirektLesen(p: { d: Direkt }): JSX.Element {
 }
 
 const FELDER: Feld[] = [{ name: 'an', titel: 'An', art: 'text' }, { name: 'cc', titel: 'Kopie', art: 'text' }, { name: 'betreff', titel: 'Betreff', art: 'text' }];
-const TEXT: Feld = { name: 'text', titel: 'Text', art: 'langtext' };
+/** Text der Mail formatiert schreiben (Wunsch 11.12.2026: HTML lesen und schreiben): fett, kursiv, unterstrichen, Listen, Link. Die Mail geht
+ *  als HTML (entschärft, server/versand) und als reiner Text hinaus; die Signatur steht wie bisher im Text und wird beim Versand zur HTML-Signatur. */
+const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+const alsHtml = (t: string) => t.replace(/[&<>"]/g, (c) => ESC[c]!).replace(/\n/g, '<br>');
+function MailEditor(p: { e: Entwurf; onWert: (text: string, html: string) => void }): JSX.Element {
+  let feld!: HTMLDivElement;
+  const melden = () => p.onWert(feld.innerText.replace(/\n{3,}/g, '\n\n'), feld.innerHTML);
+  const tun = (befehl: string, wert?: string) => { feld.focus(); document.execCommand(befehl, false, wert); melden(); };
+  const link = () => { const sel = window.getSelection(); if (!sel || sel.isCollapsed) { hinweis('Erst den Text markieren, der zum Link werden soll.'); return; } setLinkFrage(true); };
+  const [linkFrage, setLinkFrage] = createSignal(false), [adresse, setAdresse] = createSignal('https://');
+  let bereich: Range | null = null;
+  const merkeBereich = () => { const s = window.getSelection(); bereich = s && s.rangeCount ? s.getRangeAt(0).cloneRange() : null; };
+  const linkSetzen = () => { const u = adresse().trim(); setLinkFrage(false); if (!/^(https?:\/\/|mailto:)/i.test(u) || !bereich) return;
+    const s = window.getSelection(); s?.removeAllRanges(); s?.addRange(bereich); tun('createLink', u); };
+  const K = (t: string, titel: string, f: () => void, kl = '') => <button type="button" class={`knopf klein still ml-fmt ${kl}`} title={titel} aria-label={titel} onMouseDown={(e) => { e.preventDefault(); merkeBereich(); }} onClick={f}>{t}</button>;
+  return <div class="ml-editor-rahmen">
+    <div class="ml-fmt-leiste" role="toolbar" aria-label="Format">
+      {K('F', 'Fett', () => tun('bold'), 'fett')}{K('K', 'Kursiv', () => tun('italic'), 'kursiv')}{K('U', 'Unterstrichen', () => tun('underline'), 'unter')}
+      {K('•', 'Aufzählung', () => tun('insertUnorderedList'))}{K('1.', 'Nummerierung', () => tun('insertOrderedList'))}{K('🔗', 'Link', link)}{K('⌫', 'Format entfernen', () => tun('removeFormat'))}
+    </div>
+    <Show when={linkFrage()}><div class="ml-link-frage"><input type="url" aria-label="Adresse des Links" value={adresse()} onInput={(e) => setAdresse(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); linkSetzen(); } }} />
+      <button type="button" class="knopf klein" onClick={() => setLinkFrage(false)}>Abbrechen</button><button type="button" class="knopf klein haupt" onClick={linkSetzen}>Link setzen</button></div></Show>
+    <div ref={(el) => { feld = el; el.innerHTML = p.e.html ?? alsHtml(p.e.text); }} class="ml-editor" contentEditable role="textbox" aria-multiline="true" aria-label="Text" onInput={melden} />
+  </div>;
+}
 function Schreiben(p: { e: Entwurf }): JSX.Element {
   const [w, setW] = createSignal<Entwurf>({ ...p.e });
   const setze = (k: keyof Entwurf, v: string) => setW({ ...w(), [k]: v });
@@ -274,7 +298,7 @@ function Schreiben(p: { e: Entwurf }): JSX.Element {
     <div class="ml-schreiben">
       <label>Von <Auswahlliste titel="Von" wert={w().von} optionen={vonOptionen()} onWert={(v) => setze('von', v)} /></label>
       <For each={FELDER}>{(f) => <label>{f.titel} <FeldEingabe feld={f} wert={w()[f.name as keyof Entwurf] || null} sofort ohneBeschriftung ohneKi onWert={(v) => setze(f.name as keyof Entwurf, String(v ?? ''))} /></label>}</For>
-      <FeldEingabe feld={TEXT} wert={w().text || null} sofort ohneKi onWert={(v) => setze('text', String(v ?? ''))} />
+      <MailEditor e={p.e} onWert={(text, html) => setW({ ...w(), text, html })} />
       <Show when={frage()} fallback={<div class="knopf-reihe"><span class="zt-luecke" />
         <button type="button" class="knopf" onClick={verwerfen}>Verwerfen</button>
         <button type="button" class="knopf haupt" disabled={laeuft()} onClick={senden}>Senden</button></div>}>

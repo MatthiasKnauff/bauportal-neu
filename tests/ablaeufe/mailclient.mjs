@@ -36,9 +36,13 @@ ok(await a.locator('.ml-zeile.neu', { hasText: 'Nachforderung' }).count() === 1 
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Antworten', exact: true }).click(); await a.waitForTimeout(400);
 const sc = a.locator('.ml-schreiben');
 ok(await sc.getByRole('textbox', { name: 'An' }).inputValue() === 'statik@example.org' && /^AW: Statik Anbau/.test(await sc.getByRole('textbox', { name: 'Betreff' }).inputValue()), 'Antworten: An und „AW:“');
-ok(/Ursprüngliche Nachricht[\s\S]*Positionspläne/.test(await sc.getByRole('textbox', { name: 'Text' }).inputValue()), 'Antworten: mit Zitat');
-await sc.getByRole('textbox', { name: 'Text' }).fill('Danke, wir prüfen.'); await sc.getByRole('button', { name: 'Senden' }).click(); await a.waitForTimeout(800);
+ok(/Ursprüngliche Nachricht[\s\S]*Positionspläne/.test(await sc.getByRole('textbox', { name: 'Text' }).innerText()), 'Antworten: mit Zitat');
+await sc.getByRole('textbox', { name: 'Text' }).fill('Danke, wir prüfen.');
+// formatiert schreiben (11.12.2026): markieren und „Fett“ – die Mail geht auch als HTML
+await sc.getByRole('textbox', { name: 'Text' }).press('Control+a'); await sc.getByRole('button', { name: 'Fett' }).click(); await a.waitForTimeout(200);
+await sc.getByRole('button', { name: 'Senden' }).click(); await a.waitForTimeout(800);
 const n = (await S()).nachricht.filter((x) => !x.geloescht && x.werte.quelle === `eingang|${m1}`);
+ok(n.length === 1 && /<b>Danke, wir prüfen\.<\/b>/.test(n[0].werte.html ?? '') && n[0].werte.text.trim() === 'Danke, wir prüfen.', 'formatiert: Text und HTML (fett) gespeichert – ' + (n[0]?.werte.html ?? '').slice(0, 80));
 ok(n.length === 1 && n[0].werte.stand === 'wartet' && Date.parse(n[0].werte.senden_ab) > Date.now() + 2 * 60000 && n[0].werte.projekt === p.id, 'gesendet: im Postausgang, geht erst nach der eingestellten Verzögerung (3 Min.)');
 await a.locator('.ml-wartet').getByRole('button', { name: 'zurückholen' }).click(); await a.waitForTimeout(600);
 ok(!(await S()).nachricht.some((x) => !x.geloescht && x.werte.quelle === `eingang|${m1}`) && await a.locator('.ml-schreiben').count() === 1, 'zurückgeholt: aus dem Postausgang, wieder zum Bearbeiten offen');

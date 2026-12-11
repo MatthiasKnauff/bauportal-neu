@@ -21,7 +21,8 @@ import { abschaltTeile } from './abmelden';
 import { pushAn, pushSenden } from './webpush';
 import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
 import { projektTitel, jsonAus } from '../kern/werttext';
-import { mailHtml } from '../kern/signatur';
+import { mailHtml, signaturHtml, signaturText, textZuHtml } from '../kern/signatur';
+import { mailHtmlKoerper } from '../kern/mailhtml';
 
 
 
@@ -31,6 +32,18 @@ export async function anlegerVon(db: Db, id: string): Promise<Absender | null> {
   return z ? { id: String(z.benutzer_id), name: String(z.benutzer_name ?? '') } : null;
 }
 
+/** Formatiert geschriebene Mail (Mailclient): entschärft; steht die Text-Signatur unverändert darin und gibt es eine HTML-Signatur, tritt die an ihre Stelle. */
+async function formatiertMail(db: Db, nachricht: string, html: string): Promise<string> {
+  let h = mailHtmlKoerper(html);
+  const wer = await anlegerVon(db, nachricht);
+  const b = wer ? (await db.query('select name, email, funktion, telefon, mailsignatur, mailsignatur_html from o_benutzer where id = $1', [wer.id])).rows[0] as Werte | undefined : undefined;
+  if (b?.mailsignatur_html) {
+    const buero = (await db.query('select name, strasse, plz, ort, telefon, email, web from o_buero where id = $1', [BUERO_ID])).rows[0] as Werte | undefined;
+    const t = textZuHtml(signaturText(b, buero)), sig = signaturHtml(b, buero), i = t ? h.lastIndexOf(t) : -1;
+    if (i >= 0 && sig) h = h.slice(0, i) + sig + h.slice(i + t.length);
+  }
+  return `<div style="font-family: Arial, sans-serif; font-size: 14px">${h}</div>`;
+}
 /** HTML-Fassung mit der HTML-Signatur der Person, die die Nachricht angelegt hat – null, wenn sie keine hat (dann nur Text). */
 async function signaturMail(db: Db, nachricht: string, text: string): Promise<string | null> {
   const wer = await anlegerVon(db, nachricht);
@@ -143,7 +156,7 @@ export async function versandLauf(db: Db, register: Modulregister, umgebung: str
         const fuer = p.benachrichtigung ? (await db.query('select id from o_benutzer where lower(trim(email)) = $1 and not geloescht limit 1', [p.an.trim().toLowerCase()])).rows[0]?.id as string | undefined : undefined;
         const ab = fuer ? await abschaltTeile(db, fuer) : null;
         // HTML-Signatur der Person, die die Mail geschrieben hat (wie bisher): steht ihre Text-Signatur im Text, geht die Mail auch als HTML mit der HTML-Signatur
-        const html = gestaltet ? gestaltet.html : await signaturMail(db, p.ids[0]!, p.text);
+        const html = gestaltet ? gestaltet.html : p.html ? await formatiertMail(db, p.ids[0]!, p.html) : await signaturMail(db, p.ids[0]!, p.text);
         await v.senden({ to: p.an, ...(p.cc ? { cc: p.cc } : {}), subject: p.betreff, text: p.text + (ab?.fuss ?? ''), attachments: [...attachments, ...(gestaltet?.anhaenge ?? [])], ...(html ? { html } : {}), ...(ab ? { headers: ab.headers } : {}) });
         befehle.push(...stand(p.ids, { stand: 'verschickt', verschickt_am: zeit, fehler: '' }));
         // zugleich als Windows-Meldung auf den Geräten der Benutzer:in (Web-Push, wenn im Büro eingeschaltet)

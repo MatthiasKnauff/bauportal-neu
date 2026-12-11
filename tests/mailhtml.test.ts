@@ -1,7 +1,8 @@
 // Mails als HTML lesen (11.12.2026): entschärft für den abgeschotteten Rahmen
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mailHatFremdeBilder, mailHtmlSicher } from '../src/kern/mailhtml';
+import { mailHatFremdeBilder, mailHtmlKoerper, mailHtmlSicher } from '../src/kern/mailhtml';
+import { pakete } from '../src/module/verwaltung/versand';
 
 test('Mail-HTML: aktive Inhalte heraus, nichts von außen ohne Wunsch, Formatierung bleibt', () => {
   const roh = '<html><head><style>p.x{color:red} @import url(http://boese/x.css);</style><script>alert(1)</script></head><body onload="x()"><p class="x" onclick="y()">Guten <b>Tag</b></p>'
@@ -12,4 +13,11 @@ test('Mail-HTML: aktive Inhalte heraus, nichts von außen ohne Wunsch, Formatier
   assert.ok(/img-src data:;/.test(s) && /default-src 'none'/.test(s) && /<base target="_blank">/.test(s), 'ohne Wunsch lädt nichts von außen; Links öffnen in neuem Tab');
   assert.ok(/img-src data: https: http:;/.test(mailHtmlSicher(roh, true)), 'mit „Bilder laden“ dürfen Bilder von außen');
   assert.equal(mailHatFremdeBilder(roh), true); assert.equal(mailHatFremdeBilder('<p>nur Text <img src="data:image/png;base64,AA"></p>'), false);
+});
+
+test('Formatiert geschriebene Mail (11.12.2026): Inhalt entschärft, HTML geht im Paket mit', () => {
+  assert.equal(mailHtmlKoerper('<b>Danke</b><script>x()</script><img src="x" onerror="y()"><a href="javascript:z()">a</a>'), '<b>Danke</b><img src="x"><a>a</a>');
+  const n = { id: 'n', werte: { an: 'a@b.de', betreff: 'AW', text: 'Danke', html: '<b>Danke</b>', art: 'mitteilung', stand: 'wartet' } };
+  const p = pakete([n as never], new Date('2026-12-11T10:00:00Z'), { buendeln: '', uhrzeit: '', letzter: '' }).pakete;
+  assert.equal(p[0]?.html, '<b>Danke</b>'); assert.equal(p[0]?.text, 'Danke');
 });

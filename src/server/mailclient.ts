@@ -104,14 +104,14 @@ export function mailclientRouten(app: FastifyInstance, e: { db: Db; register: Mo
 
   /** Senden (MC-3 C): eine Nachricht im Postausgang, die erst nach der eingestellten Verzögerung hinausgeht – bis dahin zurückholbar. */
   app.post('/api/mail/senden', { preHandler: e.nurAngemeldet }, async (req) => {
-    const wer = req.benutzer!, b = (req.body ?? {}) as { an?: unknown; cc?: unknown; betreff?: unknown; text?: unknown; von?: unknown; projekt?: unknown; bezug?: unknown };
+    const wer = req.benutzer!, b = (req.body ?? {}) as { an?: unknown; cc?: unknown; betreff?: unknown; text?: unknown; html?: unknown; von?: unknown; projekt?: unknown; bezug?: unknown };
     const von = String(b.von ?? BUERO), p = await meins(wer, von);
     if (!p.senden) throw new Ablehnung('Über dieses Postfach schickt das Bauportal nicht – bitte das Büro oder dein eigenes Postfach wählen');
     const min = Number((await db.query('select verzoegerung from o_mailserver where id = $1', [MAILSERVER_ID])).rows[0]?.verzoegerung);
     const ab = new Date(Date.now() + (Number.isFinite(min) && min >= 0 ? min : VERZOEGERUNG_MIN) * 60000).toISOString().slice(0, 19) + 'Z';
     const id = randomUUID();
     await befehlAusfuehren(db, register, wer, { id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: id, werte: {
-      an: String(b.an ?? '').trim(), cc: String(b.cc ?? '').trim(), betreff: String(b.betreff ?? '').trim(), text: String(b.text ?? ''), art: 'mitteilung', stand: 'wartet', senden_ab: ab,
+      an: String(b.an ?? '').trim(), cc: String(b.cc ?? '').trim(), betreff: String(b.betreff ?? '').trim(), text: String(b.text ?? ''), html: b.html ? String(b.html).slice(0, 2000000) : null, art: 'mitteilung', stand: 'wartet', senden_ab: ab,
       postfach: von === BUERO ? null : von, projekt: b.projekt ? String(b.projekt) : null, quelle: b.bezug ? `eingang|${String(b.bezug)}` : 'mailclient' } });
     e.nachBefehlen();
     return { id, ab };

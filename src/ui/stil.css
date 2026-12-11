@@ -3509,5 +3509,11 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ml-leiste { display: flex; gap: calc(6 * var(--px)); justify-content: flex-end; margin: 0 0 calc(4 * var(--px)); }
 .ml-fenster { padding: 0 calc(12 * var(--px)) calc(12 * var(--px)); height: 100%; overflow: auto; } .ml-fenster .ml-html { height: calc(100% - 150 * var(--px)); min-height: calc(320 * var(--px)); } .ml-fenster .ml-text { max-height: none; }
 .ml-anhaenge { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin-top: calc(8 * var(--px)); }
+.ml-editor-rahmen { border: 1px solid var(--rand-stark); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--flaeche); }
+.ml-fmt-leiste { display: flex; gap: 2px; padding: calc(4 * var(--px)); border-bottom: 1px solid var(--rand); } .ml-fmt { min-width: calc(30 * var(--px)); }
+.ml-fmt.fett { font-weight: 800; } .ml-fmt.kursiv { font-style: italic; } .ml-fmt.unter { text-decoration: underline; }
+.ml-link-frage { display: flex; gap: calc(6 * var(--px)); padding: calc(6 * var(--px)); border-bottom: 1px solid var(--rand); } .ml-link-frage input { flex: 1; }
+.ml-editor { min-height: calc(220 * var(--px)); max-height: calc(100vh - 380 * var(--px)); overflow: auto; padding: calc(10 * var(--px)) calc(12 * var(--px)); line-height: 1.5; outline: none; overflow-wrap: anywhere; }
+.ml-editor:focus-visible { box-shadow: inset 0 0 0 2px var(--akzent); }
 .ml-schreiben { display: flex; flex-direction: column; gap: calc(8 * var(--px)); } .ml-schreiben label { display: grid; grid-template-columns: calc(60 * var(--px)) 1fr; align-items: center; gap: calc(8 * var(--px)); color: var(--text-still); }
 .druck-abschnitte { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)); } .druck-abschnitte-titel { margin: calc(12 * var(--px)) 0 calc(4 * var(--px)); font-size: calc(13 * var(--px)); }
