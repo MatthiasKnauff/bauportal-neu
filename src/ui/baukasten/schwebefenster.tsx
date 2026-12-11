@@ -6,7 +6,7 @@ import { Show, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { holen, merken } from '../unterbau/speicher';
 import { Kreuz } from './kreuz';
-import { ausserhalbDerSeite, herausziehbar, herausziehen, hereinholen } from '../unterbau/ausserhalb';
+import { ausserhalbDerSeite, hinausMoeglich, herausziehen, hereinholen } from '../unterbau/ausserhalb';
 
 /** hg: Höhe, an der Ecke gezogen (05.12.2026 – vorher „h“, gemerkt auch ohne Ziehen; das alte gilt nicht mehr) */
 interface Lage { x: number; y: number; b?: number; hg?: number }
@@ -59,7 +59,7 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
     const bewegen = (m: PointerEvent) => setzen(m.clientX - dx, m.clientY - dy);
     const los = (m: PointerEvent) => { kopf.removeEventListener('pointermove', bewegen); kopf.removeEventListener('pointerup', los);
       // über den Rand des Browsers hinaus losgelassen: als eigenes Fenster außerhalb (das Fenster bleibt dabei, wo es war, gemerkt)
-      if (!p.passend && herausziehbar() && ausserhalbDerSeite(m.clientX, m.clientY)) { hinaus(); return; }
+      if (!p.passend && ausserhalbDerSeite(m.clientX, m.clientY) && hinausMoeglich()) { hinaus(); return; }
       setzen(m.clientX - dx, m.clientY - dy); speichern(); };
     kopf.addEventListener('pointermove', bewegen); kopf.addEventListener('pointerup', los);
   };

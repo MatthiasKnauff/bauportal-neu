@@ -3,6 +3,7 @@
 // Bild-im-Bild-Fenster und beim Schließen wieder zurück. Es liegt über allen Programmen und lässt sich frei auf jeden Bildschirm schieben.
 // Der Browser erlaubt je Tab nur eines (Matthias: „nur eins reicht mir aus“) – ein zweites Herausziehen holt das erste zurück.
 import { createSignal } from 'solid-js';
+import { hinweis } from './meldungen';
 import { DelegatedEvents, delegateEvents } from 'solid-js/web';
 
 type Bip = { requestWindow: (o: { width: number; height: number }) => Promise<Window>; window: Window | null };
@@ -10,6 +11,14 @@ const bip = (): Bip | undefined => (window as unknown as { documentPictureInPict
 
 /** Kann der Browser das? (Edge und Chrome ab 116, nicht Firefox/Safari) */
 export const herausziehbar = (): boolean => !!bip();
+/** Über den Rand hinaus losgelassen: geht es, true – sonst sagt ein Hinweis, warum nicht (Fehler 11.12.2026: über http://192.168… tat sich
+ *  nichts, weil der Browser Bild-im-Bild nur auf sicheren Seiten – https – anbietet; niemand erfuhr den Grund). */
+export function hinausMoeglich(): boolean {
+  if (herausziehbar()) return true;
+  hinweis(window.isSecureContext ? 'Fenster außerhalb des Browsers gehen nur in Edge und Chrome.'
+    : 'Fenster außerhalb des Browsers gehen nur über die sichere Adresse (https://…) – diese Seite ist über http geöffnet, da bietet der Browser das nicht an.');
+  return false;
+}
 
 /** Das Dokument, in das Auswahllisten, Kalender und Dialoge eines herausgezogenen Fensters gehören (sonst die Seite). */
 const [draussen, setDraussen] = createSignal<{ el: HTMLElement; doc: Document } | null>(null);

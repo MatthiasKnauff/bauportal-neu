@@ -6,7 +6,7 @@
 import type { JSX } from 'solid-js';
 import { Show, createSignal, onCleanup, onMount } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { ausserhalbDerSeite, herausziehbar, herausziehen, hereinholen, portalZiel } from '../unterbau/ausserhalb';
+import { ausserhalbDerSeite, hinausMoeglich, herausziehen, hereinholen, portalZiel } from '../unterbau/ausserhalb';
 import { handy } from '../unterbau/geraet';
 import { ziehenAmFenster } from '../unterbau/ziehen';
 
@@ -44,7 +44,7 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
       const dy = Math.min(innerHeight - 40 - r0.top, Math.max(-r0.top, x.clientY - start.y));
       setVersatz({ x: v0.x + dx, y: v0.y + dy });
     };
-    ziehenAmFenster(bewegt, (x) => { if (x.type === 'pointerup' && herausziehbar() && ausserhalbDerSeite(x.clientX, x.clientY)) hinaus(); });
+    ziehenAmFenster(bewegt, (x) => { if (x.type === 'pointerup' && ausserhalbDerSeite(x.clientX, x.clientY) && hinausMoeglich()) hinaus(); });
   };
   /** Schließen über Abbrechen: bei Änderungen erst fragen. */
   const abbrechen = (tun: () => void) => { if (p.geaendert?.()) setFrage(() => tun); else tun(); };
