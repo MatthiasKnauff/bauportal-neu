@@ -14,5 +14,7 @@ test('Zentraler Eingang: Zeilen je Art, neueste zuerst, Zwischenstände des Onli
     r('8', '2026-12-10T07:00:00.000Z', 'angebot', { daten: {} }, { kontakt: 'k2', von: 'Maler Schulz' })]);
   assert.deepEqual(L.map((x) => x.id), ['7', '5', '4', '3', '2', '8'], '„geöffnet“ ist keine Nachricht; je Bieter:in nur der neueste Stand des Angebots');
   assert.deepEqual(L.map((x) => x.titel), ['Bitte um Fristverlängerung', 'Bieterfrage', 'Nachtrag Zusatzanstrich', 'Abschlagsrechnung AR-1', 'Online-Angebot abgegeben', 'Online-Angebot: Stand gespeichert']);
+  const N = onlineEingaenge([r('9', '2026-12-11T08:00:00.000Z', 'datei', { name: '', text: 'Bitte die Fliese im Bad noch einmal ansehen.' }), r('10', '2026-12-11T09:00:00.000Z', 'datei', { name: 'Foto.jpg', text: '' })]);
+  assert.deepEqual(N.map((x) => [x.wort, x.titel]), [['Unterlage', 'Foto.jpg'], ['Nachricht', 'Nachricht']], 'Kommentar ohne Datei heißt „Nachricht“');
   assert.equal(L[3]!.text, '1.234,50 €'); assert.equal(L[2]!.gesehen, true); assert.deepEqual([L[3]!.ansicht, L[2]!.ansicht, L[1]!.ansicht], ['rechnungen', 'auftraege', 'nachverfolgen']);
 });

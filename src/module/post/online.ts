@@ -20,7 +20,8 @@ function zeile(r: OnlineRoh): Pick<OnlineEingang, 'wort' | 'titel' | 'text' | 'a
     case 'nachtrag': { const x = d.nachtrag ?? {}; return { wort: 'Nachtrag', titel: `Nachtrag ${t(x.name)}`.trim(), text: [geld(x.betrag), kurz(t(x.begruendung))].filter(Boolean).join(' · '), ansicht: 'auftraege' }; }
     case 'frage': return { wort: 'Bieterfrage', titel: 'Bieterfrage', text: kurz(t(d.frage?.text)), ansicht: 'nachverfolgen' };
     case 'verlaengerung': return { wort: 'Frist', titel: 'Bitte um Fristverlängerung', text: '', ansicht: 'nachverfolgen' };
-    case 'datei': return { wort: 'Unterlage', titel: t(d.name) || 'Datei', text: kurz(t(d.text)), ansicht: d.zu?.objekt === 'rechnung' ? 'rechnungen' : d.zu?.objekt === 'nachtrag' ? 'auftraege' : 'nachverfolgen' };
+    // eine Nachricht ohne Datei (Kommentar aus dem Bauherren-/Partnerportal) kommt auf demselben Weg – sie heißt dann auch so
+    case 'datei': return { wort: t(d.name) ? 'Unterlage' : 'Nachricht', titel: t(d.name) || (t(d.text) ? 'Nachricht' : 'Datei'), text: kurz(t(d.text)), ansicht: d.zu?.objekt === 'rechnung' ? 'rechnungen' : d.zu?.objekt === 'nachtrag' ? 'auftraege' : 'nachverfolgen' };
     case 'vergabe': return { wort: 'Vergabe', titel: d.frei ? 'Vergabevorschlag freigegeben' : 'Rückfrage zum Vergabevorschlag', text: kurz(t(d.text)), ansicht: 'besprechung' };
     default: { const e = (d.daten ?? {}) as Record<string, unknown>; return { wort: 'Angebot', titel: e.fertig ? 'Online-Angebot abgegeben' : 'Online-Angebot: Stand gespeichert', text: '', ansicht: 'preisspiegel' }; }
   }
