@@ -3554,6 +3554,12 @@ test('Posteingang: eigenes Postfach (Microsoft 365) lesen, zuordnen, Prüfpflich
     assert.equal(e[1].aufgabe, null);
     assert.equal(Number((await db.query('select count(*) from o_aufgabe where not geloescht')).rows[0].count), 0);
     assert.equal((await abrufen(db, register, { id: l.bau.id }, graph)).neu, 0, 'derselbe Abruf noch einmal: nichts doppelt');
+    // Mailliste (11.12.2026): das Projekt jeder Mail nach den heutigen Regeln, auch ohne Eintrag – z. B. die selbst geschickte mit der Projektnummer
+    { const { projekteZuMails } = await import('../src/server/eingang');
+      const roh = { id: 'm:x', postfach: 'bau@gk3.de', von: 'bau@gk3.de', vonName: '', an: [], cc: [], betreff: 'WG: A 481 Dachfläche', zeit: jetzt, vorschau: '', suchtext: '', anhaenge: [], link: '' };
+      const ohne = { ...roh, id: 'm:y', betreff: 'Newsletter', von: 'x@shop.de' };
+      const zu = await projekteZuMails(db, { id: l.bau.id }, [roh, ohne]);
+      assert.deepEqual([zu.get('m:x')?.projekt, zu.get('m:x')?.grund, zu.has('m:y')], [p, 'Projektnummer A481', false]); }
     // Posteingang prüfen (Wunsch 10.12.2026): je Mail der Grund, warum sie nicht im Widget steht – angelegt wird dabei nichts
     const pr = await abrufen(db, register, { id: l.bau.id }, graph, { tage: 7, nurSehen: true });
     const st = Object.fromEntries((pr.bericht ?? []).map((x) => [x.betreff, x.stand]));

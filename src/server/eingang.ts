@@ -57,6 +57,25 @@ async function meineProjekte(db: Db, uid: string) {
   }));
 }
 
+/** Was die Zuordnung einer Person weiß: ihre Projekte mit Merkmalen, gelernte Absender, Mailverläufe, ihr Name (für „angesprochen“). */
+async function zuordnungsWissen(db: Db, uid: string, name: string) {
+  const gelernt = Object.fromEntries((await db.query('select von, projekt from o_eingang where benutzer = $1 and projekt is not null and not geloescht order by zeit', [uid])).rows.map((r) => [String(r.von), String(r.projekt)]));
+  const verlaeufe: Record<string, string> = Object.fromEntries((await db.query("select verlauf, projekt from o_eingang where benutzer = $1 and projekt is not null and coalesce(verlauf, '') <> '' and not geloescht order by zeit", [uid])).rows.map((r) => [String(r.verlauf), String(r.projekt)]));
+  return { gelernt, verlaeufe, P: await meineProjekte(db, uid), namen: namenVon(name) };
+}
+/** Für die Mailliste (11.12.2026: Mails ohne Eintrag standen alle unter „ohne Projekt“, auch wenn Nummer oder Name des Projekts im Betreff
+ *  stand – zugeordnet wurde nur beim Abruf neuer Mails): das Projekt jeder Mail nach den heutigen Regeln, ohne etwas anzulegen. */
+export async function projekteZuMails(db: Db, wer: Pick<Benutzer, 'id'>, mails: RohMail[]): Promise<Map<string, { projekt: string; grund: string }>> {
+  const u = (await db.query('select name from o_benutzer where id = $1', [wer.id])).rows[0] as { name?: string } | undefined;
+  const { gelernt, verlaeufe, P, namen } = await zuordnungsWissen(db, wer.id, String(u?.name ?? ''));
+  const aus = new Map<string, { projekt: string; grund: string }>();
+  for (const m of [...mails].sort((a, b) => a.zeit.localeCompare(b.zeit))) {
+    const z = zuordnen(m, P, namen, gelernt, verlaeufe);
+    if (z?.projekt) { aus.set(m.id, { projekt: z.projekt, grund: z.grund }); if (m.verlauf) verlaeufe[m.verlauf] = z.projekt; }
+  }
+  return aus;
+}
+
 export interface Abruf { neu: number; fehler: string[]; bericht?: Pruefzeile[] }
 /** Eine Mail im Prüf-Posteingang (Wunsch 10.12.2026): ob sie im Widget steht – und wenn nicht, warum nicht. */
 export interface Pruefzeile { zeit: string; von: string; betreff: string; postfach: string; stand: 'neu' | 'da' | 'selbst' | 'kopie' | 'ohne_projekt'; projekt?: string | null }
@@ -74,9 +93,7 @@ export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutze
   for (const p of pf) { try { mails.push(...await mailsLesen(db, register, p, seit, holen)); } catch (e) { fehler.push((e as Error).message); } }
   const ich = new Set([String(u.email ?? '').toLowerCase(), ...(await db.query('select absender from o_postfach where inhaber = $1 and not geloescht', [wer.id])).rows.map((r) => String(r.absender ?? '').toLowerCase())].filter((x) => x.includes('@')));
   const bekannt = new Set((await db.query('select mail_id from o_eingang where benutzer = $1 and not geloescht', [wer.id])).rows.map((r) => String(r.mail_id)));
-  const gelernt = Object.fromEntries((await db.query('select von, projekt from o_eingang where benutzer = $1 and projekt is not null and not geloescht order by zeit', [wer.id])).rows.map((r) => [String(r.von), String(r.projekt)]));
-  const verlaeufe: Record<string, string> = Object.fromEntries((await db.query("select verlauf, projekt from o_eingang where benutzer = $1 and projekt is not null and coalesce(verlauf, '') <> '' and not geloescht order by zeit", [wer.id])).rows.map((r) => [String(r.verlauf), String(r.projekt)]));
-  const P = await meineProjekte(db, wer.id), namen = namenVon(String(u.name ?? ''));
+  const { gelernt, verlaeufe, P, namen } = await zuordnungsWissen(db, wer.id, String(u.name ?? ''));
   // schon im Bauportal gelesen (ohne Eintrag, kern_mail_gelesen) – der neue Eintrag übernimmt das
   const schonGelesen = new Set((await db.query('select mail_id from kern_mail_gelesen where benutzer = $1', [wer.id])).rows.map((z) => String(z.mail_id)));
   const befehle: Befehl[] = [], gesehen = new Set<string>();

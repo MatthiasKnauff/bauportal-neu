@@ -22,7 +22,7 @@ type Postfach = { id: string; adresse: string; eigen: boolean; senden: boolean }
 type Inhalt = { text: string; anhaenge: { id: string; name: string; groesse: number }[]; an: string[]; cc: string[]; nurVorschau: boolean };
 type Gesendet = { id: string; an: string; betreff: string; zeit: string; vorschau: string };
 /** Eine Mail direkt aus dem Posteingang des Postfachs (auch ohne Eintrag im Posteingang des Bauportals). */
-type Live = { id: string; gelesen?: boolean; verlauf?: string | null; quelle: string | null; von: string; vonName: string; betreff: string; zeit: string; vorschau: string; anhaenge: string; link: string; postfach: string };
+type Live = { id: string; gelesen?: boolean; verlauf?: string | null; projekt?: string | null; grund?: string | null; quelle: string | null; von: string; vonName: string; betreff: string; zeit: string; vorschau: string; anhaenge: string; link: string; postfach: string };
 /** Rechts gewählt, ohne Eintrag im Bauportal: eine gesendete Mail oder eine aus dem Posteingang, noch keinem Projekt zugeordnet. */
 type Direkt = { pf: string; art: 'Gesendet' | 'Posteingang'; mid: string; kopf: string; betreff: string; zeit: string; live?: Live };
 export interface Entwurf { an: string; cc: string; betreff: string; text: string; von: string; projekt?: string; bezug?: string }
@@ -148,12 +148,12 @@ export function MailsMitte(m: Mitte): JSX.Element {
             onClick={() => { m.onWahl(null); setEntwurf(null); setDirektWahl({ pf: pfVon(aktuell().slice(4)) ?? '', art: 'Posteingang', mid: x.l.quelle ?? x.l.id, kopf: `Von ${x.l.vonName || x.l.von} <${x.l.von}>`, betreff: x.l.betreff, zeit: x.l.zeit, live: x.l }); }}>
             <span class="ml-kopf"><b>{x.l.vonName || x.l.von}</b><small>{zeitText(x.l.zeit)}{x.l.anhaenge ? ' · 📎' : ''}</small></span>
             <span class="ml-betreff">{x.l.betreff || '(ohne Betreff)'}</span>
-            <small class="ml-projekt ohne">ohne Projekt – zuordnen</small>
+            <small class="ml-projekt" classList={{ ohne: !x.l.projekt }} title={x.l.grund ?? undefined}>{x.l.projekt ? projektName(x.l.projekt) : 'ohne Projekt – zuordnen'}</small>
           </button>));
   // nach Projekten: „ohne Projekt“ zuerst (dort ist zu tun), dann die Projekte nach ihrer neuesten Mail
   const gruppen = createMemo(() => {
     const G = new Map<string, Eintrag[]>();
-    for (const x of mails()) { const p = 'z' in x ? String(x.z.werte.projekt ?? '') : ''; G.set(p, [...(G.get(p) ?? []), x]); }
+    for (const x of mails()) { const p = 'z' in x ? String(x.z.werte.projekt ?? '') : (x.l.projekt ?? ''); G.set(p, [...(G.get(p) ?? []), x]); }
     const neu = (x: Eintrag) => ('z' in x ? x.z.werte.gelesen !== true : !liveIstGelesen(x.l));
     return [...G].map(([id, l]) => ({ id: id || '-', titel: id ? projektName(id) : 'Ohne Projekt', mails: l, neu: l.filter(neu).length }))
       .sort((a, b) => Number(b.id === '-') - Number(a.id === '-') || zeitVon(b.mails[0]!).localeCompare(zeitVon(a.mails[0]!)));
@@ -228,7 +228,7 @@ function DirektLesen(p: { d: Direkt }): JSX.Element {
   return <div class="ml-rechts"><Kartenrahmen label={d.art} titel={d.betreff || '(ohne Betreff)'}>
     <p class="still-text">{d.kopf} · {zeitText(d.zeit)}<Show when={d.live && i()?.an.length}> · an {i()!.an.join(', ')}</Show></p>
     <Show when={d.live && darf('eingang', 'schreiben')}>
-      <label class="ml-zuordnen">Projekt <Auswahlliste titel="Projekt" wert="" optionen={projekte()} onWert={(v) => v && zuordnen(v)} /></label></Show>
+      <label class="ml-zuordnen">Projekt <Auswahlliste titel="Projekt" wert={d.live?.projekt ?? ''} optionen={projekte()} onWert={(v) => v && zuordnen(v)} /></label></Show>
     <div class="ml-text">{i.loading ? 'Wird geladen …' : i()?.text}</div>
     <Show when={i()?.anhaenge.length}><div class="ml-anhaenge"><For each={i()!.anhaenge}>{(a) =>
       <a class="knopf klein" href={`/api/mail/anhang?pf=${encodeURIComponent(d.pf)}&mid=${encodeURIComponent(d.mid)}&a=${encodeURIComponent(a.id)}`} download={a.name}>📎 {a.name}</a>}</For></div></Show>

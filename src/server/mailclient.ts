@@ -8,7 +8,7 @@ import type { Modulregister } from '../kern/modul';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import type { Benutzer } from './anmeldung';
 import { alsBenutzer, type Db } from './db';
-import { postfaecherVon } from './eingang';
+import { postfaecherVon, projekteZuMails } from './eingang';
 import { BUERO, adresseVon, gesendeteLesen, mailAnhang, mailInhalt, mailsLesen, perApp, type PostfachId } from './postfach';
 import { Ablehnung, befehlAusfuehren } from './protokoll';
 
@@ -63,7 +63,8 @@ export function mailclientRouten(app: FastifyInstance, e: { db: Db; register: Mo
     const roh = await mailsLesen(db, register, p.id, new Date(Date.now() - 30 * 86400000));
     // gelesen sagt das Bauportal selbst, je Person – nicht der Mailserver (11.12.2026)
     const gelesen = new Set((await db.query('select mail_id from kern_mail_gelesen where benutzer = $1 and mail_id = any($2)', [req.benutzer!.id, roh.map((m) => m.id)])).rows.map((z) => String(z.mail_id)));
-    return { mails: roh.map((m) => ({ id: m.id, gelesen: gelesen.has(m.id), verlauf: m.verlauf ?? null, quelle: m.quelle ?? null, von: m.von, vonName: m.vonName, betreff: m.betreff, zeit: m.zeit, vorschau: m.vorschau.slice(0, 400),
+    const zu = await projekteZuMails(db, req.benutzer!, roh);
+    return { mails: roh.map((m) => ({ id: m.id, gelesen: gelesen.has(m.id), verlauf: m.verlauf ?? null, projekt: zu.get(m.id)?.projekt ?? null, grund: zu.get(m.id)?.grund ?? null, quelle: m.quelle ?? null, von: m.von, vonName: m.vonName, betreff: m.betreff, zeit: m.zeit, vorschau: m.vorschau.slice(0, 400),
       anhaenge: m.anhaenge.join(', ').slice(0, 400), link: m.link.slice(0, 1000), postfach: m.postfach })) };
   });
 
