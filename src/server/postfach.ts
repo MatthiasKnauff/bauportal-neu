@@ -2,6 +2,7 @@
 // Je Postfach wählbar: ein gängiger Mailserver (SMTP, gesendete Mails per IMAP in „Gesendet“) oder Microsoft 365 mit
 // Microsoft-Anmeldung (OAuth, verschickt über Microsoft Graph – ohne gespeichertes Kennwort). Kennwörter, die Anmeldung bei
 // Microsoft und das Geheimnis der Büro-App stehen verschlüsselt in der Datenbank (geheimnisSetzen), nie in den Feldern.
+import { cidEinsetzen } from '../kern/mailhtml';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomBytes, randomUUID } from 'node:crypto';
 import nodemailer from 'nodemailer';
@@ -204,7 +205,7 @@ async function imapVon(db: Db, pf: PostfachId, w: Werte): Promise<ImapFlow> {
   const kennwort = (await geheimnisLesen(db, geheim(pf, 'kennwort'))) ?? '';
   return new ImapFlow({ host: String(w.imap_host), port: Number(w.imap_port || 993), secure: Number(w.imap_port || 993) !== 143, auth: { user: String(w.benutzer ?? w.absender ?? ''), pass: kennwort }, logger: false });
 }
-type ImapTeil = { part?: string; type?: string; disposition?: string; dispositionParameters?: Record<string, string>; parameters?: Record<string, string>; size?: number; childNodes?: unknown[] };
+type ImapTeil = { part?: string; id?: string /* Content-ID */; type?: string; disposition?: string; dispositionParameters?: Record<string, string>; parameters?: Record<string, string>; size?: number; childNodes?: unknown[] };
 const imapTeile = (n: unknown, aus: ImapTeil[] = []): ImapTeil[] => { const k = n as ImapTeil; if (!k) return aus; if (k.childNodes?.length) k.childNodes.forEach((x) => imapTeile(x, aus)); else aus.push(k); return aus; };
 const imapName = (t: ImapTeil) => String(t.dispositionParameters?.filename ?? t.parameters?.name ?? '');
 async function imapLaden(c: ImapFlow, uid: string, teil: string, max?: number): Promise<Buffer> {
@@ -322,14 +323,26 @@ export async function mailHtmlRoh(db: Db, register: Modulregister, pf: PostfachI
   if (id.startsWith('imap:')) { const { w } = await laden(db, register, pf); return imapMail(db, pf, w, async (c) => {
     const uid = id.slice(5), m = await c.fetchOne(uid, { bodyStructure: true }, { uid: true });
     if (!m) throw new Ablehnung('Die Mail gibt es im Postfach nicht mehr (gelöscht oder verschoben)');
-    const t = imapTeile(m.bodyStructure).find((x) => x.type === 'text/html' && x.disposition !== 'attachment');
-    return t ? (await imapLaden(c, uid, t.part ?? '1', 2000000)).toString('utf8') : ''; }); }
+    const T = imapTeile(m.bodyStructure), t = T.find((x) => x.type === 'text/html' && x.disposition !== 'attachment');
+    const html = t ? (await imapLaden(c, uid, t.part ?? '1', 2000000)).toString('utf8') : '';
+    // Bilder in der Mail selbst (cid:) – zusammen höchstens 8 MB
+    const B: { cid: string; typ: string; daten: string }[] = []; let summe = 0;
+    if (/cid:/i.test(html)) for (const x of T.filter((x) => x.id && /^image\//i.test(x.type ?? ''))) { if ((summe += x.size ?? 0) > 8e6) break; B.push({ cid: x.id!, typ: x.type!, daten: (await imapLaden(c, uid, x.part ?? '1', 3e6)).toString('base64') }); }
+    return cidEinsetzen(html, B); }); }
   const g = await graphVon(db, register, pf, holen);
   const r = await holen(`${g.basis}/messages/${encodeURIComponent(id)}?$select=body`, { headers: { authorization: `Bearer ${await g.token()}`, prefer: 'outlook.body-content-type="html"' } });
   if (r.status === 404) throw new Ablehnung('Die Mail gibt es im Postfach nicht mehr (gelöscht oder verschoben)');
   if (!r.ok) throw new Ablehnung(`Microsoft 365 meldet Fehler ${r.status} beim Öffnen der Mail`);
   const b = ((await r.json()) as { body?: { contentType?: string; content?: string } }).body;
-  return String(b?.contentType ?? '').toLowerCase() === 'html' ? String(b?.content ?? '') : '';
+  const html = String(b?.contentType ?? '').toLowerCase() === 'html' ? String(b?.content ?? '') : '';
+  if (!/cid:/i.test(html)) return html;
+  // Bilder in der Mail selbst (Logo in der Signatur, eingefügte Fotos): die Anhänge mit isInline – zusammen höchstens 8 MB
+  const a = await holen(`${g.basis}/messages/${encodeURIComponent(id)}/attachments`, { headers: { authorization: `Bearer ${await g.token()}` } });
+  if (!a.ok) return html;
+  let summe = 0;
+  const B = (((await a.json()) as { value?: { isInline?: boolean; contentId?: string; contentType?: string; contentBytes?: string; size?: number }[] }).value ?? [])
+    .filter((x) => x.isInline && x.contentId && x.contentBytes && (summe += x.size ?? 0) <= 8e6).map((x) => ({ cid: String(x.contentId), typ: String(x.contentType ?? ''), daten: String(x.contentBytes) }));
+  return cidEinsetzen(html, B);
 }
 export async function mailInhalt(db: Db, register: Modulregister, pf: PostfachId, id: string, gelesen: boolean, holen: typeof fetch = fetch): Promise<MailInhalt> {
   // IMAP (10.12.2026): der ganze Text und die Anhänge über die UID im Posteingang – „gelesen“ bleibt dort unberührt (nur lesend verbunden)

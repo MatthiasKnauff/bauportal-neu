@@ -1,7 +1,7 @@
 // Mails als HTML lesen (11.12.2026): entschärft für den abgeschotteten Rahmen
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mailHatFremdeBilder, mailHtmlKoerper, mailHtmlSicher } from '../src/kern/mailhtml';
+import { cidEinsetzen, mailHatFremdeBilder, mailHtmlKoerper, mailHtmlSicher } from '../src/kern/mailhtml';
 import { pakete } from '../src/module/verwaltung/versand';
 
 test('Mail-HTML: aktive Inhalte heraus, nichts von außen ohne Wunsch, Formatierung bleibt', () => {
@@ -20,4 +20,10 @@ test('Formatiert geschriebene Mail (11.12.2026): Inhalt entschärft, HTML geht i
   const n = { id: 'n', werte: { an: 'a@b.de', betreff: 'AW', text: 'Danke', html: '<b>Danke</b>', art: 'mitteilung', stand: 'wartet' } };
   const p = pakete([n as never], new Date('2026-12-11T10:00:00Z'), { buendeln: '', uhrzeit: '', letzter: '' }).pakete;
   assert.equal(p[0]?.html, '<b>Danke</b>'); assert.equal(p[0]?.text, 'Danke');
+});
+
+test('Bilder in der Mail selbst (cid:) werden zu data:-Adressen, andere bleiben', () => {
+  const h = cidEinsetzen('<img src="cid:Logo@01"><img src="cid:fehlt"><img src="cid:pdf1">', [{ cid: '<logo@01>', typ: 'image/png', daten: 'QUJD' }, { cid: 'pdf1', typ: 'application/pdf', daten: 'eA==' }]);
+  assert.equal(h, '<img src="data:image/png;base64,QUJD"><img src="cid:fehlt"><img src="cid:pdf1">');
+  assert.ok(/img-src data:;/.test(mailHtmlSicher(h)) && /data:image\/png/.test(mailHtmlSicher(h)), 'im Rahmen erlaubt: data:');
 });

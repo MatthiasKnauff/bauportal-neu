@@ -27,3 +27,9 @@ export function mailHtmlKoerper(html: string): string {
 }
 /** Hat die Mail Bilder von fremden Servern? (dann gibt es „Bilder laden“) */
 export const mailHatFremdeBilder = (html: string): boolean => /<img\b[^>]*\ssrc\s*=\s*["']?\s*https?:/i.test(String(html ?? '')) || /url\(\s*["']?https?:/i.test(String(html ?? ''));
+/** Bilder, die in der Mail selbst stecken (Logo in der Signatur, eingefügtes Foto: „cid:…“), als data:-Adresse einsetzen – der abgeschottete
+ *  Rahmen lädt nichts von außen, data: darf er. Nur Bilder; die Kennung wird ohne spitze Klammern und ohne Groß-/Kleinschreibung verglichen. */
+export function cidEinsetzen(html: string, bilder: { cid: string; typ: string; daten: string /* base64 */ }[]): string {
+  const nach = new Map(bilder.filter((b) => /^image\//i.test(b.typ) && b.cid).map((b) => [b.cid.replace(/^<|>$/g, '').toLowerCase(), `data:${b.typ.toLowerCase()};base64,${b.daten}`]));
+  return nach.size ? String(html).replace(/cid:([^"'\s)>]+)/gi, (ganz, id: string) => nach.get(id.toLowerCase()) ?? ganz) : String(html);
+}
