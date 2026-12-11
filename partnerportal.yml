@@ -7,7 +7,7 @@
 # Portainer-Stack; INSTANZ ersetzt den Namen der Container (weitere Büros auf einem Server, Deploy-Automatik). Verbunden wird im Bauportal (Verwaltung → Partnerportal → Verbinden). Die Datenbank ist nur für die App erreichbar (kein Port nach außen).
 services:
   app:
-    image: ghcr.io/matthiasknauff/bauportal-neu:test-ad08ed8
+    image: ghcr.io/matthiasknauff/bauportal-neu:test-113b808
     container_name: ${INSTANZ:-partnerportal-test}
     restart: unless-stopped
     depends_on:
@@ -28,7 +28,7 @@ services:
 
   # Druckdienst: macht aus der fertigen Seite das PDF (Chromium ohne Fenster). Nur für die App erreichbar, merkt sich nichts.
   druckdienst:
-    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:test-ad08ed8
+    image: ghcr.io/matthiasknauff/bauportal-neu-druckdienst:test-113b808
     container_name: ${INSTANZ:-partnerportal-test}-druckdienst
     restart: unless-stopped
     environment:
