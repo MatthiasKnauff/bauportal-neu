@@ -186,12 +186,8 @@ ok(await a.locator('.hinweis.fehler').count() >= 1, 'unlesbarer Rechenweg: Meldu
   ok(wege.length === vorher + 2 && wege.includes('+ 4*4,47*2,5') && wege.includes('+ 4*3,54*2,5') && orte.includes('EG 0.01 Wohnen'), 'Aus dem Raumbuch: je Raum eine Zeile (Wandfläche geschätzt) – ' + JSON.stringify(wege.slice(vorher)));
   await a.keyboard.press('Control+z'); await a.waitForTimeout(500);
   ok(await a.locator('.am-zeilen input[aria-label="Rechenweg"]').count() === vorher, 'Rückgängig: beide Zeilen aus dem Raumbuch wieder weg'); }
-// Arbeitsweise „Prüfung je Rechnung“ wie bisher: alle Rechnungen als Baum, nur ansehen; Doppelklick springt zurück ins Erfassen
-{ await a.getByRole('button', { name: 'Prüfung je Rechnung' }).click(); await a.locator('.amb-tabelle').waitFor();
-  const t = (await a.locator('.amb-tabelle').innerText()).replace(/\s+/g, ' ');
-  ok(await a.locator('.amb-rechnung').count() >= 1 && /Wände streichen 210 \+210 7,50 1\.575,00/.test(t), 'Prüfung je Rechnung: Rechnungen als Baum, Menge, Zuwachs, EP, GP – ' + t.slice(0, 160));
-  await a.locator('.amb-tabelle tr', { hasText: '01.0020' }).last().dblclick(); await a.locator('.lvt-tabelle, .lvt-zeilen').first().waitFor(); await a.waitForTimeout(400);
-  ok(await a.locator('.amb-tabelle').count() === 0 && /01\.0020/.test(await a.locator('.lvt-zeilen .lvt-zeile.gewaehlt').first().innerText().catch(() => '')), 'Doppelklick: zurück ins Erfassen, die Position markiert'); }
+// „Prüfung je Rechnung“ (Baum aller Rechnungen, nur ansehen) gibt es nicht mehr (Entscheidung 11.12.2026): dasselbe steht in der Ansicht zum Erfassen
+ok(await a.getByRole('button', { name: 'Prüfung je Rechnung' }).count() === 0, 'kein Knopf „Prüfung je Rechnung“ mehr');
 await a.screenshot({ path: '/tmp/pruef/aufmass.png' });
 // Aufträge und Nachträge: N1 mit einer Position (4 × 50 = 200), Auftrag nach Nachlass 2.220 (Kunz, ohne Nachlass)
 const nt = id();

@@ -270,9 +270,9 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     if (!lauf || ev.pointerId !== lauf.id) return;
     const l = lauf, w = p.werkzeug(); lauf = null; zeigen();
     if (w.form === 'auswahl' || w.form === 'radier') return;
-    // Unterschrift: der Kasten beginnt an der angetippten Stelle (Maß wie die Linien: beim Ausdruck rund 50 × 18 mm)
+    // Unterschrift: der Kasten beginnt an der angetippten Stelle (Maß wie die Linien: beim Ausdruck rund 100 × 36 mm – Wunsch 11.12.2026: doppelt so groß)
     if (w.form === 'bild') {   // Unterschrift: Kasten wie eine Unterschriftszeile; Stempel: nach seinem Seitenverhältnis, mittig an der Stelle
-      const [x, y] = l.punkte[0]!, h = w.verhaeltnis ? p.dicke * 36 : p.dicke * 30, b = w.verhaeltnis ? Math.min(p.dicke * 110, h * w.verhaeltnis) : p.dicke * 83;
+      const [x, y] = l.punkte[0]!, h = w.verhaeltnis ? p.dicke * 36 : p.dicke * 60, b = w.verhaeltnis ? Math.min(p.dicke * 110, h * w.verhaeltnis) : p.dicke * 166;
       p.onStrich(l.anker, { form: 'bild', farbe: w.farbe, punkte: w.verhaeltnis ? [[x - b / 2, y - h / 2], [x + b / 2, y + h / 2]] : [[x, y - h / 2], [x + b, y + h / 2]], text: w.text, bild: w.bild }); return;
     }
     if (!(ZWEI_PUNKTE.includes(w.form) && l.punkte.length < 2)) p.onStrich(l.anker, { form: w.form, farbe: w.farbe, punkte: l.punkte, ...(w.form === 'text' ? { text: w.text.trim() } : {}) });
@@ -309,14 +309,14 @@ export async function pdfMitSkizze(daten: Uint8Array, zeilen: { werte: Record<st
         const marker = strich.form === 'marker';
         seite.drawLine({ start: { x: a[0], y: a[1] }, end: { x: b[0], y: b[1] }, thickness: (marker ? 15 : 2.5) * s, color: f, lineCap: 1, opacity: marker ? 0.35 : 1 });
       }
-      if (strich.form === 'bild' && strich.bild) {   // Unterschrift: das Bild, eingepasst in den Kasten, darunter Name und Datum
+      if (strich.form === 'bild' && strich.bild) {   // Unterschrift: das Bild unten links im Kasten, Name und Datum direkt unter dieser Ecke (11.12.2026 – vorher mittig, der Vermerk stand weit daneben)
         const png = await dok.embedPng(new Uint8Array(await (await fetch(`/api/bild/${strich.bild}`, { credentials: 'same-origin' })).arrayBuffer()));
         const [a, b] = strich.punkte as [[number, number], [number, number]];
         const w = Math.abs(b[0] - a[0]), h = Math.abs(b[1] - a[1]), k = Math.min(w / png.width, h / png.height);
-        const bw = png.width * k, bh = png.height * k, x0 = Math.min(a[0], b[0]) + (w - bw) / 2, y0 = Math.min(a[1], b[1]) + (h - bh) / 2;
+        const bw = png.width * k, bh = png.height * k, x0 = Math.min(a[0], b[0]), y0 = Math.min(a[1], b[1]) + (h - bh);
         const [x, y] = aufSeite([x0, y0 + bh], box, r);
         seite.drawImage(png, { x, y, width: bw * s, height: bh * s, rotate: degrees(r) });
-        if (strich.text) { const [tx, ty] = aufSeite([Math.min(a[0], b[0]), Math.max(a[1], b[1]) + 11], box, r); seite.drawText(lesbar(strich.text), { x: tx, y: ty, size: 10 * s, font: schrift, color: rgb(0.2, 0.2, 0.2), rotate: degrees(r) }); }
+        if (strich.text) { const [tx, ty] = aufSeite([Math.min(a[0], b[0]), Math.max(a[1], b[1]) + 9], box, r); seite.drawText(lesbar(strich.text), { x: tx, y: ty, size: 10 * s, font: schrift, color: rgb(0.2, 0.2, 0.2), rotate: degrees(r) }); }
         continue;
       }
       if (strich.form === 'text' && strich.text) { const [x, y] = aufSeite(strich.punkte[0]!, box, r); seite.drawText(lesbar(strich.text), { x, y, size: 17.5 * s, font: schrift, color: f, rotate: degrees(r) }); }

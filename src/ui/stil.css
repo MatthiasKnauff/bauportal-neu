@@ -1863,13 +1863,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .am-neu { display: flex; gap: calc(6 * var(--px)); } .am-neu input { flex: 1; font: inherit; padding: calc(5 * var(--px)) calc(7 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(5 * var(--px)) * var(--rund-bedien)); }
 /* Aufmaßprüfung „Prüfung je Rechnung“ (Baum aller Rechnungen wie bisher) */
 .amb { padding: calc(10 * var(--px)) calc(14 * var(--px)); overflow: auto; display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
-.amb-tabelle { border-collapse: collapse; width: 100%; font-size: calc(13 * var(--px)); }
-.amb-tabelle th { position: sticky; top: 0; background: var(--still-hell); text-align: left; font-weight: 600; padding: calc(6 * var(--px)) calc(8 * var(--px)); border-bottom: 1px solid var(--rand); }
-.amb-tabelle td { padding: calc(4 * var(--px)) calc(8 * var(--px)); border-bottom: 1px solid var(--rand); white-space: nowrap; }
-.amb-tabelle td:first-child { white-space: normal; } .amb-tabelle .zahl { text-align: right; font-variant-numeric: tabular-nums; width: calc(84 * var(--px)); }
-.amb-knoten { display: inline-flex; align-items: center; gap: calc(6 * var(--px)); } .klappe-platz { display: inline-block; width: calc(14 * var(--px)); }
-.amb-lv td, .amb-rechnung td { background: var(--still-hell); } .amb-rechnung.an td { background: var(--akzent-hell); } .amb-titel td { font-weight: 500; }
-.amb-tabelle tr.still td { color: var(--text-still); } .amb-ueber { color: var(--warn, #c2410c); font-weight: 600; }
+.klappe-platz { display: inline-block; width: calc(14 * var(--px)); }
 /* Kontakt vom Bildschirm: aufgenommenes Bild mit Rahmen wie beim Bildschirmfoto, danach die Vorschau */
 .bk-bild { position: relative; cursor: crosshair; user-select: none; -webkit-user-select: none; max-height: 70vh; overflow: auto; border: 1px solid var(--rand); }
 .bk-bild img { display: block; width: 100%; height: auto; pointer-events: none; }
@@ -2780,7 +2774,8 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 /* Knöpfe unter den Skizzenwerkzeugen: in einer Reihe, umbrechend */
 .skizze-loeschen { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); }
 .auswahl-zeichen { margin-right: calc(4 * var(--px)); }
-.auswahl .auswahl-farbe { width: calc(24 * var(--px)); min-width: 0; height: calc(24 * var(--px)); padding: 0; border-radius: 50%; background: var(--farbe); border: 2px solid var(--flaeche); box-shadow: 0 0 0 1px var(--rand-stark); }
+/* Farben als Vierecke mit festem Maß (Wunsch 11.12.2026 – die Kreise wurden in der Knopfreihe gestaucht und waren eierig) */
+.auswahl .auswahl-farbe { flex: none; width: calc(24 * var(--px)); min-width: 0; height: calc(24 * var(--px)); min-height: 0; padding: 0; border-radius: calc(calc(4 * var(--px)) * var(--rund)); background: var(--farbe); border: 2px solid var(--flaeche); box-shadow: 0 0 0 1px var(--rand-stark); }
 .auswahl .auswahl-farbe.aktiv { background: var(--farbe); box-shadow: 0 0 0 2px var(--text); }   /* Zeichen vor dem Wert in der Knopfreihe (z. B. Werkzeuge beim Skizzieren) */
 /* Gemeinsam skizzieren – einladen */
 .einladen { display: flex; flex-direction: column; gap: calc(10 * var(--px)); max-width: calc(480 * var(--px)); }
@@ -3344,7 +3339,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .abz-typ button { border: 0; background: none; padding: calc(2 * var(--px)) calc(8 * var(--px)); font: inherit; cursor: pointer; } .abz-typ button.an { background: var(--akzent); color: #fff; }
 .abz-liste li.aus .abz-name, .abz-liste li.aus .abz-wert { opacity: .55; }
 .abz-knoepfe { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)); margin-top: calc(4 * var(--px)); }
-.abz-fest { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(190 * var(--px)), 1fr)); gap: 0 calc(12 * var(--px)); }
+.abz-fest { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(190 * var(--px)), 1fr)); gap: calc(8 * var(--px)) calc(24 * var(--px)); }
 .ava-leiter td.lt-schalter { width: calc(56 * var(--px)); padding-right: calc(6 * var(--px)); } .ava-leiter td.lt-schalter .feld { margin: 0; }
 .ava-leiter tr.lt-aus td:not(.lt-schalter) { color: var(--text-still); text-decoration: line-through; }
 .ava-leiter .lt-abw { color: var(--warn, #c77700); font-size: calc(12 * var(--px)); margin-left: calc(6 * var(--px)); }

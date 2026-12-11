@@ -57,8 +57,8 @@ export function strichPfad(s: Strich, dicke: number, bild: BildAdresse = bildImB
   }
   if (s.form === 'bild') {
     const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]), w = Math.abs(b[0] - a[0]), h = Math.abs(b[1] - a[1]);
-    return `<image href="${sicher(bild(s.bild ?? ''))}" x="${zahl(x)}" y="${zahl(y)}" width="${zahl(w)}" height="${zahl(h)}" preserveAspectRatio="xMidYMid meet"/>`
-      + (s.text ? `<text x="${zahl(x)}" y="${zahl(y + h + dicke * 4.5)}" fill="#333" font-size="${zahl(dicke * 4)}" font-family="sans-serif">${sicher(s.text)}</text>` : '');
+    return `<image href="${sicher(bild(s.bild ?? ''))}" x="${zahl(x)}" y="${zahl(y)}" width="${zahl(w)}" height="${zahl(h)}" preserveAspectRatio="xMinYMax meet"/>`
+      + (s.text ? `<text x="${zahl(x)}" y="${zahl(y + h + dicke * 3.7)}" fill="#333" font-size="${zahl(dicke * 4)}" font-family="sans-serif">${sicher(s.text)}</text>` : '');
   }
   if (s.form === 'wolke') return `<path d="${wolkeBogen(a, b, dicke).map(([p0, p1, r], i) => `${i ? '' : `M${zahl(p0[0])},${zahl(p0[1])} `}A${zahl(r)},${zahl(r)} 0 0 1 ${zahl(p1[0])},${zahl(p1[1])}`).join(' ')}" ${linie}/>`;
   if (s.form === 'rechteck') return `<rect x="${zahl(Math.min(a[0], b[0]))}" y="${zahl(Math.min(a[1], b[1]))}" width="${zahl(Math.abs(b[0] - a[0]))}" height="${zahl(Math.abs(b[1] - a[1]))}" ${linie}/>`;

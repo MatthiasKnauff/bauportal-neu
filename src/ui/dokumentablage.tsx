@@ -240,7 +240,7 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
               <Show when={schon()?.pfad}>{(pf) => <div class="dok-schon" role="status">
                 <b>Diese Datei liegt schon im Projekt</b><span>{pf()}</span>
                 <span class="still-text klein-text">{zweiteKopie() ? 'Es wird eine zweite Kopie abgelegt.' : 'Abgelegt wird nur ein Verweis darauf – keine zweite Kopie.'}</span>
-                <label class="haken"><input type="checkbox" checked={zweiteKopie()} onChange={(e) => setZweiteKopie(e.currentTarget.checked)} /> trotzdem eine zweite Kopie ablegen</label>
+                <label class="haken-zeile"><input type="checkbox" checked={zweiteKopie()} onChange={(e) => setZweiteKopie(e.currentTarget.checked)} /> trotzdem eine zweite Kopie ablegen</label>
               </div>}</Show>
               <Show when={rot().size}><p class="dok-hinweis">Rot: Das Dokument sagt etwas anderes als die Seite, auf der du bist – bitte prüfen.</p></Show>
               {blink('art', <div class="feld"><label>Art</label><Auswahlliste titel="Art" wert={art()} optionen={p.arten.map((x) => ({ wert: x.art, titel: x.titel }))} onWert={(w) => { setArt(w); setRot(new Set([...rot()].filter((x) => x !== 'art'))); }} /></div>)}
@@ -264,8 +264,8 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
                 </Show>
                 <input value={ordnerText()} disabled={vorschlag().herkunft === 'fest'} onInput={(e) => setEigenerOrdner(e.currentTarget.value)} aria-label="Ordner im Projektordner" />
                 <small class="still-text">{eigenerOrdner() != null && ordner() !== vorschlag().ordner ? 'eigene Wahl – das Projekt merkt sie sich' : HERKUNFT_TEXT[vorschlag().herkunft]}</small></div>
-              <Show when={p.o.woher.direkt}><label class="haken"><input type="checkbox" checked={nichtFragen()} onChange={(e) => setNichtFragen(e.currentTarget.checked)} /> für „{a().titel}“ nicht mehr fragen (Mein Konto → Ablage stellt es zurück)</label></Show>
-              <p class="still-text klein-text">{g()!.ocr ? 'Text per Texterkennung gelesen · ' : ''}{a().objekt ? `daraus wird: ${modell()?.titel}` : zu ? `gehört zu: ${zu.titel}` : 'wird nur abgelegt'}</p>
+              <Show when={p.o.woher.direkt}><label class="haken-zeile"><input type="checkbox" checked={nichtFragen()} onChange={(e) => setNichtFragen(e.currentTarget.checked)} /> für „{a().titel}“ nicht mehr fragen (Mein Konto → Ablage stellt es zurück)</label></Show>
+              <p class="still-text klein-text">{g()!.ocr ? 'Text per Texterkennung gelesen · ' : ''}{zu ? `gehört zu: ${zu.titel}` : modell() ? `daraus wird: ${modell()!.titel}` : 'wird nur abgelegt'}</p>
             </div>
           </div>
         </Show>
