@@ -3513,6 +3513,11 @@ test('Posteingang: eigenes Postfach (Microsoft 365) lesen, zuordnen, Prüfpflich
     await tun(db, SYSTEM, { objekt: 'projekt_mitglied', art: 'anlegen', objektId: randomUUID(), werte: { projekt: p, benutzer: l.bau.id } });
     await tun(db, SYSTEM, { objekt: 'kontakt', art: 'anlegen', objektId: k, werte: { name: 'Dachbau Krüger GmbH', email: 'info@dachbau-krueger.de' } });
     await tun(db, SYSTEM, { objekt: 'projekt_kontakt', art: 'anlegen', objektId: randomUUID(), werte: { projekt: p, kontakt: k } });
+    // Bauherr:in am Projekt, die Adresse nur als Kontaktweg (so legt sie die Übernahme an) – zählt auch (11.12.2026)
+    const bh = randomUUID();
+    await tun(db, SYSTEM, { objekt: 'kontakt', art: 'anlegen', objektId: bh, werte: { name: 'Familie Sommer' } });
+    await tun(db, SYSTEM, { objekt: 'kontaktweg', art: 'anlegen', objektId: randomUUID(), werte: { kontakt: bh, art: 'email', wert: 'sommer.privat@gmx.de' } });
+    await tun(db, SYSTEM, { objekt: 'projekt', art: 'aendern', objektId: p, werte: { bauherrschaft: bh } });
     const jetzt = new Date().toISOString();
     const m = (id: string, von: string, betreff: string, cc = false) => ({ id, subject: betreff, from: { emailAddress: { address: von, name: von.split('@')[0] } },
       toRecipients: cc ? [{ emailAddress: { address: 'x@y.de' } }] : [{ emailAddress: { address: 'bau@gk3.de' } }], ccRecipients: cc ? [{ emailAddress: { address: 'bau@gk3.de' } }] : [],
@@ -3521,15 +3526,19 @@ test('Posteingang: eigenes Postfach (Microsoft 365) lesen, zuordnen, Prüfpflich
       if (String(url).includes('/token')) return new Response(JSON.stringify({ access_token: 'AT' }), { status: 200 });
       if (String(url).includes('/mailFolders/inbox/messages')) return new Response(JSON.stringify({ value: [
         m('1', 'info@dachbau-krueger.de', 'Abschlagsrechnung Nr. 3'), m('2', 'werbung@shop.de', 'Angebot der Woche'), m('3', 'info@dachbau-krueger.de', 'Kopie zur Kenntnis', true),
-        m('4', 'a@b.de', 'A481 Baubesprechung am Donnerstag'), m('5', 'bau@gk3.de', 'selbst geschickt A481'),
+        m('4', 'a@b.de', 'A481 Baubesprechung am Donnerstag'), m('5', 'bau@gk3.de', 'selbst geschickt A481'), m('7', 'sommer.privat@gmx.de', 'Frage zu den Fliesen'),
         // vom Bauportal selbst verschickt (Kennzeichnung X-Bauportal) – kommt nicht als Eingang herein (Fehler 10.12.2026: Kreislauf aus Mitteilungen)
         { ...m('6', 'mail@gk3.de', 'Neue Aufgabe: Rechnung A481 prüfen'), internetMessageHeaders: [{ name: 'X-Bauportal', value: '1' }] }] }), { status: 200 });
       return new Response('{}', { status: 404 });
     };
+    // im Bauportal schon gelesen, bevor sie einem Projekt zugeordnet wurde (gelesen unabhängig vom Mailserver, 11.12.2026)
+    await db.query("insert into kern_mail_gelesen (benutzer, mail_id) values ($1, 'm:4')", [l.bau.id]);
     const r = await abrufen(db, register, { id: l.bau.id }, graph);
-    assert.deepEqual([r.neu, r.fehler], [2, []]);
+    assert.deepEqual([r.neu, r.fehler], [3, []]);
+    assert.deepEqual((await db.query('select betreff, gelesen from o_eingang where benutzer = $1 and not geloescht order by betreff', [l.bau.id])).rows.map((x) => x.gelesen === true), [true, false, false]);
     const e = (await db.query('select betreff, projekt, art, grund, aufgabe, link from o_eingang where benutzer = $1 and not geloescht order by betreff', [l.bau.id])).rows;
-    assert.deepEqual(e.map((x) => [x.betreff, x.projekt, x.art]), [['A481 Baubesprechung am Donnerstag', p, 'Termin'], ['Abschlagsrechnung Nr. 3', p, 'Rechnung']]);
+    assert.deepEqual(e.map((x) => [x.betreff, x.projekt, x.art]), [['A481 Baubesprechung am Donnerstag', p, 'Termin'], ['Abschlagsrechnung Nr. 3', p, 'Rechnung'], ['Frage zu den Fliesen', p, e[2]!.art]]);
+    assert.equal(e[2].grund, 'Absender: Familie Sommer');
     assert.equal(e[1].grund, 'Absender: Dachbau Krüger GmbH');
     // Prüfpflicht als Vorschlag, nicht als eigene To-do (Wunsch 10.12.2026): keine Aufgabe angelegt
     assert.equal(e[1].aufgabe, null);

@@ -39,10 +39,18 @@ async function meineProjekte(db: Db, uid: string) {
       exists (select 1 from o_projekt_mitglied m where m.projekt = p.id and m.benutzer = $1 and not m.geloescht)
       or exists (select 1 from o_benutzer b join o_rolle r on r.id = b.rolle and not r.geloescht where b.id = $1 and (r.alle_projekte or r.id = $2)))`, [uid, ADMIN_ROLLE])).rows;
   return Promise.all(P.map(async (p) => {
-    const firmen = (await db.query(`select distinct k.name, k.email from o_kontakt k where not k.geloescht and coalesce(k.email, '') <> '' and k.id in (
-      select kontakt from o_projekt_kontakt where projekt = $1 and not geloescht
-      union select a.bieter from o_angebot a join o_lv l on l.id = a.lv where l.projekt = $1 and not a.geloescht
-      union select firma from o_bericht_eintrag where projekt = $1 and not geloescht and firma is not null)`, [p.id])).rows;
+    // Wer am Projekt beteiligt ist (11.12.2026 erweitert – vorher fehlten Bauherr:in und Beteiligte des Projekts, die Firmen aus Bauzeitenplan
+    // und Rechnungen und alle Adressen, die als Kontaktweg „E-Mail“ stehen, wie sie die Übernahme aus dem alten Bauportal anlegt)
+    const firmen = (await db.query(`with beteiligt as (
+        select kontakt as id from o_projekt_kontakt where projekt = $1 and not geloescht
+        union select a.bieter from o_angebot a join o_lv l on l.id = a.lv where l.projekt = $1 and not a.geloescht
+        union select firma from o_bericht_eintrag where projekt = $1 and not geloescht
+        union select firma from o_vorgang where projekt = $1 and not geloescht
+        union select firma from o_rechnung where projekt = $1 and not geloescht
+        union select unnest(array[bauherrschaft, bh_vertreter, bh_ansprech, projektsteuerung, objektplanung, tragwerk, sigeko, bauleitung, nw_waerme, nw_schall, nw_brand, behoerde]) from o_projekt where id = $1)
+      select k.name, k.email from o_kontakt k join beteiligt b on b.id = k.id where not k.geloescht and coalesce(k.email, '') <> ''
+      union select k.name, w.wert from o_kontakt k join beteiligt b on b.id = k.id join o_kontaktweg w on w.kontakt = k.id and not w.geloescht and w.art = 'email'
+        where not k.geloescht and coalesce(w.wert, '') <> ''`, [p.id])).rows;
     return merkmale({ id: String(p.id), name: String(p.name ?? ''), nummer: String(p.nummer ?? ''), strasse: String(p.strasse ?? ''), ort: String(p.ort ?? '') },
       firmen.map((f) => ({ name: String(f.name ?? ''), email: String(f.email ?? '') })));
   }));
@@ -67,6 +75,8 @@ export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutze
   const bekannt = new Set((await db.query('select mail_id from o_eingang where benutzer = $1 and not geloescht', [wer.id])).rows.map((r) => String(r.mail_id)));
   const gelernt = Object.fromEntries((await db.query('select von, projekt from o_eingang where benutzer = $1 and projekt is not null and not geloescht order by zeit', [wer.id])).rows.map((r) => [String(r.von), String(r.projekt)]));
   const P = await meineProjekte(db, wer.id), namen = namenVon(String(u.name ?? ''));
+  // schon im Bauportal gelesen (ohne Eintrag, kern_mail_gelesen) – der neue Eintrag übernimmt das
+  const schonGelesen = new Set((await db.query('select mail_id from kern_mail_gelesen where benutzer = $1', [wer.id])).rows.map((z) => String(z.mail_id)));
   const befehle: Befehl[] = [], gesehen = new Set<string>();
   for (const m of mails.sort((a, b) => a.zeit.localeCompare(b.zeit))) {
     if (gesehen.has(m.id)) continue;
@@ -80,7 +90,7 @@ export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutze
     befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'posteingang', objekt: 'eingang', art: 'anlegen', objektId: id, werte: {
       benutzer: wer.id, betreff: m.betreff.slice(0, 300) || '(ohne Betreff)', von_name: m.vonName.slice(0, 160), von: m.von.slice(0, 200) || null, zeit: m.zeit.slice(0, 25),
       art: z.art, projekt: z.projekt, grund: z.grund, vorschau: m.vorschau.slice(0, 400), anhaenge: m.anhaenge.join(', ').slice(0, 400) || null,
-      link: m.link.slice(0, 1000) || null, postfach: m.postfach, mail_id: m.id, quelle_id: m.quelle ?? null, erledigt: false } });
+      link: m.link.slice(0, 1000) || null, postfach: m.postfach, mail_id: m.id, quelle_id: m.quelle ?? null, erledigt: false, ...(schonGelesen.has(m.id) ? { gelesen: true } : {}) } });
   }
   if (!pf.length || fehler.length === pf.length) return { neu: 0, fehler: pf.length ? fehler : ['Für dich ist noch kein Postfach eingerichtet (Mein Konto → Postfach)'] };
   if (weise.nurSehen) return { neu: 0, fehler, bericht: bericht.sort((x, y) => y.zeit.localeCompare(x.zeit)) };

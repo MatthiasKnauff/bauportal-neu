@@ -21,7 +21,7 @@ type Postfach = { id: string; adresse: string; eigen: boolean; senden: boolean }
 type Inhalt = { text: string; anhaenge: { id: string; name: string; groesse: number }[]; an: string[]; cc: string[]; nurVorschau: boolean };
 type Gesendet = { id: string; an: string; betreff: string; zeit: string; vorschau: string };
 /** Eine Mail direkt aus dem Posteingang des Postfachs (auch ohne Eintrag im Posteingang des Bauportals). */
-type Live = { id: string; quelle: string | null; von: string; vonName: string; betreff: string; zeit: string; vorschau: string; anhaenge: string; link: string; postfach: string };
+type Live = { id: string; gelesen?: boolean; quelle: string | null; von: string; vonName: string; betreff: string; zeit: string; vorschau: string; anhaenge: string; link: string; postfach: string };
 /** Rechts gewählt, ohne Eintrag im Bauportal: eine gesendete Mail oder eine aus dem Posteingang, noch keinem Projekt zugeordnet. */
 type Direkt = { pf: string; art: 'Gesendet' | 'Posteingang'; mid: string; kopf: string; betreff: string; zeit: string; live?: Live };
 export interface Entwurf { an: string; cc: string; betreff: string; text: string; von: string; projekt?: string; bezug?: string }
@@ -34,6 +34,9 @@ const [entwurf, setEntwurf] = createSignal<Entwurf | null>(null);
 const [direktWahl, setDirektWahl] = createSignal<Direkt | null>(null);
 // der geladene Text der gewählten Mail (rechts) – für das Zitat beim Antworten, ohne ihn ein zweites Mal zu holen
 const [gelesen, setGelesen] = createSignal<{ id: string; i: Inhalt } | null>(null);
+/** Gelesen/ungelesen der Mails ohne Eintrag, hier schon geändert (bis der Posteingang neu geholt ist) */
+const [liveGelesen, setLiveGelesen] = createSignal<Record<string, boolean>>({});
+const liveIstGelesen = (l: Live) => liveGelesen()[l.id] ?? l.gelesen === true;
 const aktuell = () => ordner() || (postfaecher()?.[0] ? `ein:${postfaecher()![0]!.adresse}` : '');
 const zeitText = (z: unknown) => feldtext({ name: 'zeit', titel: '', art: 'zeitpunkt' }, String(z ?? ''), () => '');
 const vonText = (m: Zeile) => String(m.werte.von_name || m.werte.von || '');
@@ -120,7 +123,10 @@ export function MailsMitte(m: Mitte): JSX.Element {
     { titel: 'Weiterleiten', zeichen: 'senden', gruppe: 'Mail', tun: mitJederMail((z, i) => setEntwurf(antwort(z, 'weiter', i))) },
     ...(schreiben ? [
       { titel: 'Erledigt', zeichen: 'erledigt', gruppe: 'Bearbeiten', tun: mitMail((z) => ausfuehren({ objekt: 'eingang', art: 'aendern', objektId: z.id, werte: { erledigt: z.werte.erledigt !== true } }, z.werte.erledigt ? 'Mail wieder offen' : 'Mail erledigt')) },
-      { titel: 'Ungelesen', gruppe: 'Bearbeiten', tun: mitMail((z) => ausfuehren({ objekt: 'eingang', art: 'aendern', objektId: z.id, werte: { gelesen: false } }, 'Mail ungelesen')) },
+      { titel: 'Ungelesen', gruppe: 'Bearbeiten', tun: () => { const z = gewaehlt(), l = direktWahl()?.live;
+        if (z) ausfuehren({ objekt: 'eingang', art: 'aendern', objektId: z.id, werte: { gelesen: false } }, 'Mail ungelesen');
+        else if (l) void ruf('/api/mail/gelesen', { mail: l.id, gelesen: false }).then(() => setLiveGelesen((g) => ({ ...g, [l.id]: false })), fehlerMelden);
+        else hinweis('Erst eine Mail anklicken.'); } },
       { titel: 'To-do daraus', zeichen: 'aufgabe', gruppe: 'Bearbeiten', tun: mitMail(todoAusMail) },
     ] : []),
     { titel: 'Jetzt abrufen', zeichen: 'aktualisieren', gruppe: 'Postfach', rechts: true, tun: () => { if (aktuell().startsWith('aus:')) void refetch(); else void ruf<{ neu: number; fehler: string[] }>('/api/eingang/abrufen', {}).then((r) => { void eingangNeu(); hinweis(r.fehler.length ? r.fehler.join(' · ') : r.neu ? `${r.neu} neue Mail${r.neu === 1 ? '' : 's'}` : 'Keine neuen Mails.'); }, fehlerMelden); } },
@@ -134,7 +140,7 @@ export function MailsMitte(m: Mitte): JSX.Element {
             <span class="ml-betreff">{String(x.z.werte.betreff ?? '(ohne Betreff)')}</span>
             <small class="ml-projekt" classList={{ ohne: !x.z.werte.projekt }}>{x.z.werte.projekt ? projektName(String(x.z.werte.projekt)) : 'ohne Projekt – zuordnen'}{x.z.werte.erledigt === true ? ' · erledigt ✓' : ''}</small>
           </button>) : (
-          <button type="button" class="ml-zeile" classList={{ an: direktWahl()?.mid === (x.l.quelle ?? x.l.id) }}
+          <button type="button" class="ml-zeile" classList={{ an: direktWahl()?.mid === (x.l.quelle ?? x.l.id), neu: !liveIstGelesen(x.l) }}
             onClick={() => { m.onWahl(null); setEntwurf(null); setDirektWahl({ pf: pfVon(aktuell().slice(4)) ?? '', art: 'Posteingang', mid: x.l.quelle ?? x.l.id, kopf: `Von ${x.l.vonName || x.l.von} <${x.l.von}>`, betreff: x.l.betreff, zeit: x.l.zeit, live: x.l }); }}>
             <span class="ml-kopf"><b>{x.l.vonName || x.l.von}</b><small>{zeitText(x.l.zeit)}{x.l.anhaenge ? ' · 📎' : ''}</small></span>
             <span class="ml-betreff">{x.l.betreff || '(ohne Betreff)'}</span>
@@ -190,8 +196,8 @@ export function MailOhneWahl(): JSX.Element {
 /** Eine Mail direkt aus dem Postfach lesen; aus dem Posteingang lässt sie sich einem Projekt zuordnen – dann steht sie im Posteingang des Bauportals. */
 function DirektLesen(p: { d: Direkt }): JSX.Element {
   const d = p.d;
-  const [i] = createResource(() => d.mid, (mid) => ruf<Inhalt>(`/api/mail/inhalt?pf=${encodeURIComponent(d.pf)}&mid=${encodeURIComponent(mid)}`)
-    .then((x) => { setGelesen({ id: `d:${mid}`, i: x }); return x; }, (x: Error) => ({ text: d.live?.vorschau || x.message, anhaenge: [], an: [], cc: [], nurVorschau: true })));
+  const [i] = createResource(() => d.mid, (mid) => ruf<Inhalt>(`/api/mail/inhalt?pf=${encodeURIComponent(d.pf)}&mid=${encodeURIComponent(mid)}${d.live ? `&mail=${encodeURIComponent(d.live.id)}` : ''}`)
+    .then((x) => { setGelesen({ id: `d:${mid}`, i: x }); if (d.live) setLiveGelesen((g) => ({ ...g, [d.live!.id]: true })); return x; }, (x: Error) => ({ text: d.live?.vorschau || x.message, anhaenge: [], an: [], cc: [], nurVorschau: true })));
   const projekte = () => lebende('projekt').map((x) => ({ wert: x.id, titel: projektName(x.id) })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true }));
   const zuordnen = (projekt: string) => { const l = d.live!;
     ausfuehren({ objekt: 'eingang', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, betreff: l.betreff.slice(0, 300) || '(ohne Betreff)', von_name: l.vonName.slice(0, 160), von: l.von || null,

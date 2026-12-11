@@ -41,6 +41,19 @@ export function mailclientRouten(app: FastifyInstance, e: { db: Db; register: Mo
     return { m, p };
   };
 
+  const gelesenSetzen = async (benutzer: string, mail: unknown, ja: boolean) => {
+    const id = String(mail ?? '').slice(0, 200);
+    if (!id) return;
+    if (ja) await db.query('insert into kern_mail_gelesen (benutzer, mail_id) values ($1, $2) on conflict do nothing', [benutzer, id]);
+    else await db.query('delete from kern_mail_gelesen where benutzer = $1 and mail_id = $2', [benutzer, id]);
+  };
+  /** Gelesen/ungelesen einer Mail ohne Eintrag (je Person, nur im Bauportal) */
+  app.post('/api/mail/gelesen', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { mail?: string; gelesen?: boolean };
+    await gelesenSetzen(req.benutzer!.id, b.mail, b.gelesen === true);
+    return { ok: true };
+  });
+
   app.get('/api/mail/postfaecher', { preHandler: e.nurAngemeldet }, async (req) => ({ postfaecher: await postfaecher(req.benutzer!) }));
 
   /** Der ganze Posteingang eines Postfachs (Wunsch 10.12.2026 – bisher standen dort nur die Mails, die das Bauportal einem Projekt
@@ -48,14 +61,20 @@ export function mailclientRouten(app: FastifyInstance, e: { db: Db; register: Mo
   app.get('/api/mail/posteingang', { preHandler: e.nurAngemeldet }, async (req) => {
     const p = await meins(req.benutzer!, (req.query as { pf?: string }).pf);
     const roh = await mailsLesen(db, register, p.id, new Date(Date.now() - 30 * 86400000));
-    return { mails: roh.map((m) => ({ id: m.id, quelle: m.quelle ?? null, von: m.von, vonName: m.vonName, betreff: m.betreff, zeit: m.zeit, vorschau: m.vorschau.slice(0, 400),
+    // gelesen sagt das Bauportal selbst, je Person – nicht der Mailserver (11.12.2026)
+    const gelesen = new Set((await db.query('select mail_id from kern_mail_gelesen where benutzer = $1 and mail_id = any($2)', [req.benutzer!.id, roh.map((m) => m.id)])).rows.map((z) => String(z.mail_id)));
+    return { mails: roh.map((m) => ({ id: m.id, gelesen: gelesen.has(m.id), quelle: m.quelle ?? null, von: m.von, vonName: m.vonName, betreff: m.betreff, zeit: m.zeit, vorschau: m.vorschau.slice(0, 400),
       anhaenge: m.anhaenge.join(', ').slice(0, 400), link: m.link.slice(0, 1000), postfach: m.postfach })) };
   });
 
   // eine Mail lesen: aus dem Posteingang des Bauportals (id) oder direkt aus einem Ordner des Postfachs (pf + mid: Gesendet, Posteingang ohne Eintrag)
   app.get('/api/mail/inhalt', { preHandler: e.nurAngemeldet }, async (req) => {
-    const q = req.query as { id?: string; pf?: string; mid?: string };
-    if (q.pf) { const p = await meins(req.benutzer!, q.pf); return { ...(await mailInhalt(db, register, p.id, String(q.mid ?? ''), false)), nurVorschau: false }; }
+    const q = req.query as { id?: string; pf?: string; mid?: string; mail?: string };
+    if (q.pf) {
+      const p = await meins(req.benutzer!, q.pf), i = await mailInhalt(db, register, p.id, String(q.mid ?? ''), false);
+      if (q.mail) await gelesenSetzen(req.benutzer!.id, q.mail, true);
+      return { ...i, nurVorschau: false };
+    }
     const wer = req.benutzer!, { m, p } = await eingang(wer, q.id);
     if (!m.gelesen) {
       await befehlAusfuehren(db, register, wer, { id: randomUUID(), herkunft: 'mailclient', objekt: 'eingang', art: 'aendern', objektId: m.id, werte: { gelesen: true } });
