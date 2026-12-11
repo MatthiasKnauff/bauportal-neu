@@ -67,6 +67,7 @@ import { verlaufRouten } from './verlauf';
 import { papierkorbRouten } from './papierkorb';
 import { schriftRouten } from './schriften';
 import { fotoRouten } from './foto';
+import { testprojektRouten } from './testprojekt';
 import { dateiabgleichRouten } from './dateiabgleich';
 import { ablageUmbenennenRouten } from './ablageumbenennen';
 import { m365BenutzerRouten } from './m365benutzer';
@@ -360,6 +361,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   rundmailRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   planErinnerungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   widgetRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  testprojektRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   offenMeldenStarten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet });
   const partnerEingang = eingangsstelle(db, register, e.umgebung, () => void verteilen(), false, (err) => app.log.warn({ err }, 'Partnerportal: Eingang nicht verarbeitet'));
   // eigener Server des Partnerportals eingetragen: Partnerseiten dort (alte Links leiten weiter), Zugänge dort, Abgleich alle 30 s

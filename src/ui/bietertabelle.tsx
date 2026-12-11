@@ -102,9 +102,15 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; /** Spalte 
     // mit dem Feld für die Antwort, die über Versand → „Bieterfragen beantworten“ an alle geht
     { name: 'fragen', titel: 'Fragen', zelle: (a) => { const f = lebende('bieterfrage').filter((x) => x.werte.angebot === a.id).sort((x, y) => String(y.werte.eingang ?? '').localeCompare(String(x.werte.eingang ?? '')));
       const offen = f.filter((x) => !String(x.werte.antwort ?? '').trim()).length;
-      return <Show when={f.length} fallback={<span class="still-text">–</span>}>
+      // Frage vom Büro eintragen (Entscheidung 11.12.2026, z. B. nach einem Anruf – seit die eigene Seite weg ist, ging das nicht mehr):
+      // legt die Frage bei dieser Bieter:in an und öffnet sie zum Schreiben
+      const neu = () => { const id = neueKennung();
+        ausfuehren({ objekt: 'bieterfrage', art: 'anlegen', objektId: id, werte: { projekt: a.werte.projekt ?? null, lv: a.werte.lv ?? null, angebot: a.id, eingang: heute(), frage: 'Frage am Telefon – hier eintragen' } }, 'Bieterfrage eintragen');
+        alsFensterOeffnen(modell('bieterfrage'), id); };
+      const plus = () => <Show when={darf('bieterfrage', 'schreiben')}><button type="button" class="knopf klein still" title="Frage dieser Bieter:in eintragen (z. B. nach einem Anruf)" aria-label={`Frage eintragen: ${name(a.werte.bieter)}`} onClick={neu}>＋</button></Show>;
+      return <Show when={f.length} fallback={<><span class="still-text">–</span>{plus()}</>}>
         <button type="button" class="link-knopf" classList={{ 'gefahr-text': offen > 0 }} title={f.map((x) => `${String(x.werte.frage ?? '')}${x.werte.antwort ? `\n→ ${String(x.werte.antwort)}` : '\n→ noch nicht beantwortet'}`).join('\n\n')}
-          onClick={() => alsFensterOeffnen(modell('bieterfrage'), (offen ? f.find((x) => !String(x.werte.antwort ?? '').trim()) : f[0])!.id)}>{f.length} {f.length === 1 ? 'Frage' : 'Fragen'}{offen ? ` · ${offen} offen` : ''}</button></Show>; } },
+          onClick={() => alsFensterOeffnen(modell('bieterfrage'), (offen ? f.find((x) => !String(x.werte.antwort ?? '').trim()) : f[0])!.id)}>{f.length} {f.length === 1 ? 'Frage' : 'Fragen'}{offen ? ` · ${offen} offen` : ''}</button>{plus()}</Show>; } },
     { name: 'zuletzt', titel: 'zuletzt', zelle: (a) => { const z = zuletztVon(a); return <>{z ? `${z.weg} ${kurz(z.zeit)}` : '–'}</>; } },
     { name: 'nachfassen', titel: 'nächster Anruf', zelle: (a) => { const st = ruecklaufVon(a); return <Show when={schreiben() && st !== 'abgegeben' && st !== 'gibt_nicht_ab'} fallback={<>{a.werte.nachfassen ? datum(a.werte.nachfassen) : ''}</>}>
       <FeldEingabe feld={{ name: 'nachfassen', titel: '', art: 'datum' }} wert={a.werte.nachfassen ?? null} onWert={(w) => aendern(a, { nachfassen: w || null }, 'Nächster Anruf')} />

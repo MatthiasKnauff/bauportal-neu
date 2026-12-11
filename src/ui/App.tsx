@@ -25,10 +25,10 @@ import { ERSATZ, desktopGewaehlt, desktopWaehlen, handy, handyPlus, handyleisteP
 import { Projektwahl } from './projektwahl';
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js';
 import { createStore } from 'solid-js/store';
-import { MERKER, Netzfehler, Serverfehler, appErlaubt, darf, darfBereich, ich, merkeZustand, modell, ruf, setZustand, wartetLange, zustand, type Zustand } from './unterbau/api';
+import { MERKER, Netzfehler, Serverfehler, appErlaubt, istAdmin, darf, darfBereich, ich, merkeZustand, modell, ruf, setZustand, wartetLange, zustand, type Zustand } from './unterbau/api';
 import { fotoLage } from './baukasten/bilder';
 import { karteImFenster, setKarteImFenster } from './unterbau/kartendialog';
-import { abgelaufen, geraetLeeren, lage, letzteSchritte, rueckgaengig, rueckgaengigBis, sicht, starte, verlauf, wartendAnzahl, wiederholen } from './unterbau/abgleich';
+import { abgelaufen, geraetLeeren, lage, lebende, letzteSchritte, rueckgaengig, rueckgaengigBis, sicht, starte, verlauf, wartendAnzahl, wiederholen } from './unterbau/abgleich';
 import { MeldenFenster, meineFragen } from './melden';
 import { LiveHelfen, LiveTeilen, liveOffen, teiltGerade } from './live';
 import { AnmeldungAmHandy, HandyBestaetigen, HandyEinrichten, PdfEditorVerbinden } from './handy';
@@ -556,6 +556,11 @@ function Portal() {
               </Show>
             </div>
             <p class="start-version still-text klein-text">{zustand()!.umgebung === 'test' ? `Testserver · wird ${zustand()!.version}` : `Version ${zustand()!.version}`}</p>
+            {/* nur Testserver, nur Administrator:innen (Wunsch 11.12.2026): ein satt gefülltes Projekt A777 mit erfundenen Daten zum Ausprobieren */}
+            <Show when={zustand()!.umgebung === 'test' && istAdmin() && !handy() && !lebende('projekt').some((x) => String(x.werte.nummer ?? '') === 'A777')}>
+              <p class="klein-text"><button type="button" class="knopf klein" title="Legt das Projekt „A777 Bauprojekt Bauportal Test“ mit erfundenen Daten an: sechs LVs, bis zu 16 Bieter:innen je LV aus euren Adressen, Preisspiegel, Rechnungen, Bautagebuch, Terminplan. Es geht keine Mail hinaus."
+                onClick={(e) => { const k = e.currentTarget; k.disabled = true; void ruf<{ angebote: number }>('/api/testprojekt/anlegen', {}).then((r) => hinweis(`Testprojekt A777 angelegt – 6 LVs, ${r.angebote} Bieter:innen. Oben in der Projektwahl.`), (f) => { k.disabled = false; fehlerMelden(f); }); }}>Testprojekt A777 anlegen</button></p>
+            </Show>
             </div>}>
             {(_s: string) => <Show when={handy() && !desktopGewaehlt(modul()!.modul.id) && handyAppVon(modul()!.modul.id, ansicht()?.id)} fallback={<>
               <AnsichtZeigen modul={modul()!.modul} ansicht={ansicht()!} />

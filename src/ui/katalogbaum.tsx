@@ -18,8 +18,8 @@ import { Spaltenfeld } from './baukasten/spaltenfeld';
 export type Katalogzeile = { id: string; werte: Werte };
 type Ast = { pfad: string[]; anzahl: number };
 const N = 'katalogposition', SEITE = 200;
-/** Spalten der Positionszeilen; spur: Breite im Raster (Kurztext und Gewerk teilen sich den Rest) */
-const SPALTEN = [{ name: 'oz', titel: 'OZ', spur: 'calc(66 * var(--px))' }, { name: 'kurz', titel: 'Kurztext', spur: 'minmax(calc(90 * var(--px)), 1.5fr)' }, { name: 'gewerk', titel: 'Gewerk', spur: 'minmax(0, .7fr)' },
+/** Spalten der Positionszeilen; spur: Breite im Raster (Kurztext und Gewerk teilen sich den Rest; Gewerk bleibt mindestens 70 breit, 11.12.2026 – schrumpfte bei schmaler Seite auf null) */
+const SPALTEN = [{ name: 'oz', titel: 'OZ', spur: 'calc(66 * var(--px))' }, { name: 'kurz', titel: 'Kurztext', spur: 'minmax(calc(90 * var(--px)), 1.5fr)' }, { name: 'gewerk', titel: 'Gewerk', spur: 'minmax(calc(70 * var(--px)), .7fr)' },
   { name: 'eh', titel: 'EH', spur: 'calc(32 * var(--px))' }, { name: 'ep', titel: 'EP', spur: 'calc(64 * var(--px))' }, { name: 'bau', titel: 'N/A', spur: 'calc(22 * var(--px))' }];
 const holen = async <T,>(adresse: string): Promise<T> => { const r = await fetch(adresse, { credentials: 'same-origin' }); if (!r.ok) throw new Error(String(r.status)); return (await r.json()) as T; };
 const schluessel = (pfad: string[]) => pfad.join('\u001f');

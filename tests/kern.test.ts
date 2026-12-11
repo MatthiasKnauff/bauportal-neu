@@ -4480,3 +4480,19 @@ test('Mails sofort: Abo bei Microsoft 365 anlegen und verlängern, perApp-Postfa
     assert.equal(letzterTermin('sofort', '08:00', '2026-11-30T14:12'), '2026-11-30T14:10', 'sofort: als Rückfall alle fünf Minuten');
   } finally { await weg(); }
 });
+
+test('Testprojekt A777 (11.12.2026): alle Befehle gehen durch – sechs LVs, 16 Bieter:innen, Preise, Rechnungen, Bautagebuch, Terminplan; kein zweites Mal', async () => {
+  const { testprojektAnlegen } = await import('../src/server/testprojekt');
+  const { db, weg } = await frischeDb();
+  try {
+    const l = await leute(db);
+    const r = await testprojektAnlegen(db, register, l.admin);
+    assert.equal(r.lvs, 6);
+    const n = async (t: string) => Number((await db.query(`select count(*) from ${t} where projekt = $1 and not geloescht`, [r.projekt])).rows[0].count);
+    assert.equal(await n('o_lv'), 6);
+    assert.equal(Number((await db.query("select count(*) from o_angebot a join o_lv l on l.id = a.lv where l.projekt = $1 and l.nummer = '03' and not a.geloescht", [r.projekt])).rows[0].count), 16);
+    assert.ok(await n('o_angebot_preis') > 300 && await n('o_rechnung') === 3 && await n('o_tagesbericht') === 5 && await n('o_vorgang') === 12);
+    assert.equal(Number((await db.query("select count(*) from o_angebot where projekt = $1 and beauftragt and not geloescht", [r.projekt])).rows[0].count), 2);
+    await assert.rejects(testprojektAnlegen(db, register, l.admin), /gibt es schon/);
+  } finally { await weg(); }
+});
