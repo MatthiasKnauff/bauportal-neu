@@ -41,6 +41,10 @@ if (nurZwei) {
   const zeile = a.locator('.vm tbody tr', { hasText: S.kontakt.find((x) => x.id === nurZwei).werte.name }).first();
   await zeile.getByRole('button', { name: '＋' }).click(); await a.waitForTimeout(400);
   S = await snap(); ok(S.angebot.some((x) => !x.geloescht && x.werte.lv === l1.id && x.werte.bieter === nurZwei), '＋ fragt die Firma auch für das andere LV an');
+  // das Häkchen lässt sich wieder entfernen (12.12.2026) – noch nicht angeschrieben: gleich weg, das ＋ steht wieder da
+  await zeile.getByRole('checkbox', { name: new RegExp(`aus .*${l1.werte.name}`) }).click(); await a.waitForTimeout(500);
+  S = await snap(); ok(!S.angebot.some((x) => !x.geloescht && x.werte.lv === l1.id && x.werte.bieter === nurZwei) && await zeile.getByRole('button', { name: '＋' }).count() === 1, 'Häkchen wieder weg: die Firma ist nicht mehr in LV 1');
+  await zeile.getByRole('button', { name: '＋' }).click(); await a.waitForTimeout(400);
 }
 await a.locator('.vm').getByRole('button', { name: /senden \(2 LVs\)/ }).click();
 const d = a.getByRole('dialog').filter({ hasText: '2 LVs' }).last(); await d.waitFor();

@@ -48,7 +48,7 @@ import { bezuege, bezugMoeglich, istText, istZuschlag, zuschlagAuf } from '../ke
 import { lvVergleich } from '../kern/oz';
 import { verweisNur } from './baukasten/feld';
 import { LAEUFE, fragenText, laufText, offeneAntworten, sammelText, sammelWerte, textMerken, vorab, type Lauf } from '../module/ava/bieterversand';
-import { BieterTabelle, adresseVon, anredeVonAngebot, datum, notizenVon } from './bietertabelle';
+import { BieterTabelle, bieterEntfernen, adresseVon, anredeVonAngebot, datum, notizenVon } from './bietertabelle';
 import { STUFEN, lvLage } from '../module/ava/lvlage';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
@@ -792,7 +792,9 @@ function MehrereVersand(p: { ids: string[]; onAufheben: () => void }): JSX.Eleme
   const zelle = (f: Feld, z: Zeile): JSX.Element | undefined => {
     if (!f.name.startsWith('lv_')) return undefined;
     const l = lvs().find((x) => `lv_${x.id}` === f.name)!, a = firmen().find((x) => x.k === z.id)?.je.get(l.id);
-    return a ? <span class="vm-drin" title={`steht in ${lvName(l)}`}>☑{a.werte.angeschrieben ? <small> ✉ {datum(a.werte.angeschrieben)}</small> : null}</span>
+    // Häkchen wieder weg (Wunsch 12.12.2026): derselbe Weg wie „Aus der Bieterliste nehmen“ – angeschrieben fragt er nach, beauftragt geht es nicht
+    return a ? <button type="button" class="vm-drin" role="checkbox" aria-checked="true" disabled={!darf('angebot', 'loeschen')} title={`${name(z.id)} aus ${lvName(l)} nehmen`} aria-label={`${name(z.id)} aus ${lvName(l)} nehmen`}
+        onClick={(e) => { e.stopPropagation(); bieterEntfernen(e, a, (x) => bitteNichtBeachten(l, x)); }}>☑{a.werte.angeschrieben ? <small> ✉ {datum(a.werte.angeschrieben)}</small> : null}</button>
       : <button type="button" class="knopf klein" title={`Firma auch für ${lvName(l)} anfragen`} disabled={!darf('angebot', 'schreiben')} onClick={(e) => { e.stopPropagation(); anfragen(l, z.id); }}>＋</button>;
   };
   const senden = () => {

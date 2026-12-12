@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-12-vm-haken', zeit: '2026-12-12T21:50', stand: 'NEU', app: 'ava', ansicht: 'versand', titel: 'Gemeinsamer Versand: Häkchen wieder weg', text: 'Beim Versand mehrerer LVs nimmt ein Klick auf ☑ die Firma aus diesem LV – wie „Aus der Bieterliste nehmen“, rückgängig mit Strg+Z.' },
   { id: '2026-12-12-mails-meldungen', zeit: '2026-12-12T20:10', stand: '556792f3', app: 'post', titel: 'Mails mit Anhängen, Alles offen „Meine Projekte“', text: 'Antworten öffnet als Pop-up (auf Wunsch rechts). Anhänge per Knopf oder Drag & Drop, große Dateien als Link übers Partnerportal. Rechtsklick auf eine Mail: gelesen/ungelesen. In Alles offen stehen ab Werk nur Vorschläge aus deinen Projekten.' },
   { id: '2026-12-12-ava-sammlung', zeit: '2026-12-12T19:30', stand: 'f73d7203', app: 'ava', titel: 'Druckvorschau mit Auswahl, mehrere LVs, Protokoll', text: 'In der Druckvorschau wählst du unter „Was drucken?“ Teile, Kurztexte, Preise und Ansichten nur für diesen Ausdruck – die Vorschau folgt sofort. Beim Versand mehrerer LVs stehen die Unterlagen nebeneinander. Das Protokoll der Angebotsbesprechung kommt ohne Reiter aus und hat einen Knopf „Drucken“ (ausgefüllt oder blanko).' },
   { id: '2026-12-12-mail-zoom', zeit: '2026-12-12T00:51', stand: 'bc5bc543', app: 'dateien', titel: 'Mail ansehen ohne Zoom', text: 'Beim Ansehen einer gespeicherten Mail stehen keine Zoomknöpfe mehr oben.' },
