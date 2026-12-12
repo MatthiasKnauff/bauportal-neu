@@ -37,6 +37,14 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 const sc = a.locator('.ml-schreiben');
 ok(await sc.getByRole('textbox', { name: 'An' }).inputValue() === 'statik@example.org' && /^AW: Statik Anbau/.test(await sc.getByRole('textbox', { name: 'Betreff' }).inputValue()), 'Antworten: An und „AW:“');
 ok(/Ursprüngliche Nachricht[\s\S]*Positionspläne/.test(await sc.getByRole('textbox', { name: 'Text' }).innerText()), 'Antworten: mit Zitat');
+// Antworten als Pop-up (12.12.2026), auf Wunsch rechts – gemerkt, der Entwurf geht mit
+ok(await a.locator('.schwebefenster .ml-schreiben').count() === 1 && await a.locator('.platz-rechts .ml-schreiben').count() === 0, 'Antworten: als Pop-up');
+await sc.getByRole('textbox', { name: 'Betreff' }).fill('AW: Statik Anbau – rechts'); await a.waitForTimeout(200);
+await sc.getByRole('button', { name: 'Rechts neben der Liste schreiben' }).click(); await a.waitForTimeout(400);
+ok(await a.locator('.platz-rechts .ml-schreiben').count() === 1 && await a.locator('.schwebefenster .ml-schreiben').count() === 0
+  && /rechts$/.test(await sc.getByRole('textbox', { name: 'Betreff' }).inputValue()), 'umgestellt: rechts, mit dem Geschriebenen');
+await sc.getByRole('button', { name: 'Als Pop-up schreiben' }).click(); await a.waitForTimeout(400);
+ok(await a.locator('.schwebefenster .ml-schreiben').count() === 1 && await a.evaluate(() => localStorage.getItem('bp.mails.schreibenrechts')) === 'false', 'zurück als Pop-up, gemerkt');
 await sc.getByRole('textbox', { name: 'Text' }).fill('Danke, wir prüfen.');
 // formatiert schreiben (11.12.2026): markieren und „Fett“ – die Mail geht auch als HTML
 await sc.getByRole('textbox', { name: 'Text' }).press('Control+a'); await sc.getByRole('button', { name: 'Fett' }).click(); await a.waitForTimeout(200);
@@ -49,6 +57,14 @@ ok(!(await S()).nachricht.some((x) => !x.geloescht && x.werte.quelle === `eingan
 await a.locator('.ml-schreiben').getByRole('textbox', { name: 'Text' }).fill('Danke, wir prüfen noch einmal.'); await a.locator('.ml-schreiben').getByRole('button', { name: 'Verwerfen' }).click();
 ok(await a.getByRole('alertdialog', { name: 'Änderungen verwerfen?' }).count() === 1, 'Verwerfen fragt nach, wenn etwas geschrieben ist');
 await a.getByRole('button', { name: 'Verwerfen', exact: true }).last().click();
+// Rechtsklick (12.12.2026): gelesen/ungelesen
+await a.locator('.ml-zeile', { hasText: 'Statik Anbau' }).first().click({ button: 'right' }); await a.waitForTimeout(300);
+ok(await a.locator('.kontextmenue button', { hasText: 'Als ungelesen markieren' }).count() === 1 && await a.locator('.kontextmenue button').count() <= 9, 'Rechtsklick: „Als ungelesen markieren“');
+await a.locator('.kontextmenue button', { hasText: 'Als ungelesen markieren' }).click(); await a.waitForTimeout(500);
+ok(await a.locator('.ml-zeile.neu', { hasText: 'Statik Anbau' }).count() === 1, 'wieder ungelesen (fett)');
+await a.locator('.ml-zeile', { hasText: 'Statik Anbau' }).first().click({ button: 'right' }); await a.waitForTimeout(300);
+await a.locator('.kontextmenue button', { hasText: 'Als gelesen markieren' }).click(); await a.waitForTimeout(500);
+ok(await a.locator('.ml-zeile.neu', { hasText: 'Statik Anbau' }).count() === 0, 'Rechtsklick: wieder gelesen');
 // To-do daraus (Menüleiste) – zur zweiten Mail
 await a.locator('.ml-zeile', { hasText: 'Nachforderung' }).click(); await a.waitForTimeout(500);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'To-do daraus' }).click(); await a.waitForTimeout(600);
@@ -66,5 +82,26 @@ ok(!!(await S()).eingang.find((x) => x.id === m2).werte.aufgabe, 'Menüleiste: T
   ok(await a.locator('.ml-zeile').count() < vorher, 'Klick auf die Überschrift klappt das Projekt zu');
   await a.locator('.ml-gruppe').first().click(); await L.getByRole('button', { name: 'Nach Projekten' }).click(); await a.waitForTimeout(300);
   ok(await a.locator('.ml-gruppe').count() === 0, 'noch einmal: wieder eine Liste'); }
+// Anhänge (12.12.2026): über den Knopf, klein als Anhang (oder als Link), ab 25 MB die Frage „Link oder Anhang“
+{ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Neue Mail' }).click(); await a.waitForTimeout(400);
+  const w = a.locator('.ml-schreiben');
+  await w.getByRole('textbox', { name: 'An' }).fill('bauherr@example.org'); await w.getByRole('textbox', { name: 'Betreff' }).fill('Unterlagen'); await w.getByRole('textbox', { name: 'Text' }).fill('Anbei die Unterlagen.');
+  await w.locator('input[type=file]').setInputFiles([{ name: 'Notiz.txt', mimeType: 'text/plain', buffer: Buffer.from('Hallo Anhang') }, { name: 'Lageplan.txt', mimeType: 'text/plain', buffer: Buffer.from('Hallo Link') }]);
+  await a.waitForTimeout(1200);
+  ok(await w.locator('.ml-datei').count() === 2, 'zwei Anhänge unter dem Text');
+  await w.locator('.ml-datei', { hasText: 'Lageplan.txt' }).getByRole('checkbox', { name: 'als Link' }).check();
+  await w.locator('input[type=file]').setInputFiles([{ name: 'Film.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(26 * 1024 * 1024, 1) }]); await a.waitForTimeout(400);
+  const fr = a.getByRole('alertdialog', { name: 'Link oder Anhang?' });
+  ok(await fr.count() === 1 && /Film\.bin/.test(await fr.innerText()), 'ab 25 MB: die Frage „Link oder Anhang“');
+  await fr.getByRole('button', { name: 'Als Link' }).click(); await a.waitForTimeout(3000);
+  ok(await w.locator('.ml-datei', { hasText: 'Film.bin' }).getByRole('checkbox', { name: 'als Link' }).isChecked(), 'große Datei als Link');
+  await w.getByRole('button', { name: 'Senden' }).click(); await a.waitForTimeout(1200);
+  const n = (await S()).nachricht.find((x) => !x.geloescht && x.werte.betreff === 'Unterlagen');
+  ok(!!n && /^maildatei\|[0-9a-f-]{36}\|Notiz\.txt$/.test(n.werte.anhaenge) && !/Lageplan|Film/.test(n.werte.anhaenge), 'Notiz als Anhang, die anderen nicht');
+  const links = [...(n?.werte.text ?? '').matchAll(/https?:\/\/\S+\/partner\/d\/\S+/g)].map((m) => m[0]);
+  ok(links.length === 2 && /Zum Herunterladen \(bis /.test(n.werte.text) && /<a href=/.test(n.werte.html ?? ''), 'Links unter der Mail, mit Ablaufdatum');
+  const r = await a.request.get(links.find((l) => /Lageplan/.test(l)));
+  ok(r.ok() && (await r.text()) === 'Hallo Link', 'der Link liefert die Datei');
+  ok((await a.request.get(B + '/partner/d/00000000-0000-4000-8000-000000000000/x.txt')).status() === 404, 'unbekannter Link: nicht da'); }
 ok(!fehler.length, 'keine JavaScript-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

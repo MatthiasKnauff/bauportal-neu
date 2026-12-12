@@ -10,33 +10,35 @@ import { kennungen } from '../../kern/werttext';
 
 export interface Regel {
   key: string; titel: string; text: string; an: boolean;
+  /** worum es geht (12.12.2026): wer das nicht lesen darf, dem nützt die Regel nichts – Mein Konto → Meldungen zeigt sie dann nicht */
+  objekt?: string;
   /** Schwelle: „vorher“ = zeigen ab so vielen Tagen vor dem Datum des Punkts; sonst ein Wert, den die Regel selbst nutzt (Wochen, Arbeitstage). */
   schwelle?: { titel: string; einheit: string; wert: number; vorher?: boolean };
 }
 
 export const ZUTUN_REGELN: Regel[] = [
-  { key: 'maengel', titel: 'Mängel, Weisungen, Zu erledigen', text: 'Aus den Tagesberichten, bis sie erledigt sind – mit abgelaufener Frist unter „Überfällig“', an: true },
+  { key: 'maengel', objekt: 'bericht_eintrag', titel: 'Mängel, Weisungen, Zu erledigen', text: 'Aus den Tagesberichten, bis sie erledigt sind – mit abgelaufener Frist unter „Überfällig“', an: true },
   { key: 'erinnerungen', titel: 'Fällige Erinnerungen', text: 'Offene Erinnerungen an mich, deren Termin erreicht ist', an: true, schwelle: { titel: 'Tage vorher', einheit: 'Tage', wert: 0, vorher: true } },
-  { key: 'rechnungen', titel: 'Rechnungsprüfung (VOB/B § 16)', text: 'Rechnungen in Prüfung – Frist 21 Tage (Abschlag) bzw. 30 Tage (Schluss) ab Eingang; Hinweis so viele Tage vor Ablauf', an: true, schwelle: { titel: 'Tage vor Fristende', einheit: 'Tage', wert: 7, vorher: true } },
-  { key: 'skonto', titel: 'Skontofrist läuft ab', text: 'Rechnungen mit Skonto, die noch nicht bezahlt sind – Hinweis so viele Tage vor Ablauf der Skontofrist', an: true, schwelle: { titel: 'Tage vor Ablauf', einheit: 'Tage', wert: 3, vorher: true } },
-  { key: 'honorar', titel: 'Honorar: nachfassen, Bindefrist, Vertrag, Zahlung', text: 'Angebote zum Nachfassen und mit ablaufender Bindefrist, beauftragt ohne Vertrag, gestellte Honorarrechnungen nach dem Zahlungsziel (nur, wer Honorare sieht)', an: true, schwelle: { titel: 'Tage vorher', einheit: 'Tage', wert: 7, vorher: true } },
-  { key: 'personal', titel: 'Personal: Fristen und Akten', text: 'Fristen je Person (Ersthelfer:in, Unterweisung …) – so viele Tage vorher, wie an der Frist steht; Personalakten Ausgeschiedener nach der Aufbewahrungsfrist (3 Jahre) löschen (nur, wer Personal sieht)', an: true },
-  { key: 'urlaub', titel: 'Urlaubsanträge', text: 'Offene Urlaubsanträge und Wünsche zum Zurückziehen (für wer Urlaub entscheidet); eigene Anträge eine Woche lang, nachdem entschieden wurde', an: true },
-  { key: 'akquise', titel: 'Akquise: Wiedervorlage, Überschläge', text: 'Akquisen mit Wiedervorlage, solange sie nicht zugesagt, abgesagt, umgewandelt oder archiviert sind; Honorar-Überschläge ohne Akquise zum Zuordnen (nur, wer Akquisen sieht)', an: true, schwelle: { titel: 'Tage vorher', einheit: 'Tage', wert: 0, vorher: true } },
-  { key: 'nachtraege', titel: 'Nachträge ohne Entscheidung', text: 'Nachträge, die weder beauftragt noch abgelehnt sind', an: true },
-  { key: 'fristen', titel: 'Fristen der Vorgänge und Rügen', text: 'Vorgänge (Rüge, Anordnung, Bedenken …) mit Frist, bis sie erledigt sind', an: true },
-  { key: 'termine', titel: 'Firma erwartet, nicht da', text: 'Firma laut Bauzeitenplan auf der Baustelle erwartet, im Tagesbericht „nicht da“', an: true },
-  { key: 'terminruege', titel: 'Terminrüge vorschlagen', text: 'Firmen, die laut gültigem Bauzeitenplan so viele Arbeitstage im Verzug sind', an: true, schwelle: { titel: 'Arbeitstage Verzug', einheit: 'AT', wert: 5 } },
-  { key: 'verzug', titel: 'Leistungen im Verzug', text: 'Leistungen, deren Ende laut gültigem Bauzeitenplan vorbei ist und die nicht als fertig gemeldet sind', an: false },
-  { key: 'planversand', titel: 'Pläne nicht versendet', text: 'Neue Planstände im Projektordner, die noch an niemanden verschickt wurden (aus der letzten Einlesung der Pläne)', an: false, schwelle: { titel: 'Tage alt höchstens', einheit: 'Tage', wert: 30 } },
-  { key: 'budget', titel: 'Budget überschritten', text: 'Aufträge + beauftragte Nachträge liegen über der Kostenermittlung (KG 300 + 400) – plus so viel Toleranz', an: false, schwelle: { titel: 'Toleranz', einheit: '%', wert: 0 } },
-  { key: 'vergabe', titel: 'Vergabe vor Baubeginn', text: 'Gewerk beginnt laut Bauzeitenplan bald, in der Ausschreibung ist dafür noch nichts vergeben', an: false, schwelle: { titel: 'Wochen vor Beginn', einheit: 'Wochen', wert: 6 } },
-  { key: 'firma', titel: 'Leistungen ohne Firma', text: 'Leistungen im Bauzeitenplan, die bald beginnen und noch keine Firma haben', an: false, schwelle: { titel: 'Tage vor Beginn', einheit: 'Tage', wert: 14 } },
-  { key: 'tagesbericht', titel: 'Tagesbericht fehlt', text: 'Laufende Baustelle (Firmen laut Bauzeitenplan da), aber seit so vielen Arbeitstagen kein Tagesbericht', an: false, schwelle: { titel: 'Arbeitstage', einheit: 'AT', wert: 3 } },
-  { key: 'nachreichen', titel: 'Bauantrag: nachreichen, Nachforderungen, Auflagen', text: 'Bauvorlagen, die „wird nachgereicht“ sind, und offene Nachforderungen und Auflagen der Behörde – so viele Tage vor der Frist', an: true, schwelle: { titel: 'Tage vorher', einheit: 'Tage', wert: 7, vorher: true } },
-  { key: 'formulare', titel: 'Neue Bauantragsvordrucke', text: 'Ein amtlicher Vordruck ist neu oder hat eine neue Fassung – bis jemand ihn als gesehen abhakt', an: true },
-  { key: 'post', titel: 'Mails zu meinen Projekten', text: 'Mails aus dem Posteingang, die noch nicht erledigt sind (wie lange, steht unter Mein Konto → Posteingang)', an: true },
-  { key: 'wiki', titel: 'Wiki: Einträge prüfen', text: 'Wiki-Einträge, die ich fachlich prüfen soll', an: true },
+  { key: 'rechnungen', objekt: 'rechnung', titel: 'Rechnungsprüfung (VOB/B § 16)', text: 'Rechnungen in Prüfung – Frist 21 Tage (Abschlag) bzw. 30 Tage (Schluss) ab Eingang; Hinweis so viele Tage vor Ablauf', an: true, schwelle: { titel: 'Tage vor Fristende', einheit: 'Tage', wert: 7, vorher: true } },
+  { key: 'skonto', objekt: 'rechnung', titel: 'Skontofrist läuft ab', text: 'Rechnungen mit Skonto, die noch nicht bezahlt sind – Hinweis so viele Tage vor Ablauf der Skontofrist', an: true, schwelle: { titel: 'Tage vor Ablauf', einheit: 'Tage', wert: 3, vorher: true } },
+  { key: 'honorar', objekt: 'honorar_auftrag', titel: 'Honorar: nachfassen, Bindefrist, Vertrag, Zahlung', text: 'Angebote zum Nachfassen und mit ablaufender Bindefrist, beauftragt ohne Vertrag, gestellte Honorarrechnungen nach dem Zahlungsziel (nur, wer Honorare sieht)', an: true, schwelle: { titel: 'Tage vorher', einheit: 'Tage', wert: 7, vorher: true } },
+  { key: 'personal', objekt: 'personal_frist', titel: 'Personal: Fristen und Akten', text: 'Fristen je Person (Ersthelfer:in, Unterweisung …) – so viele Tage vorher, wie an der Frist steht; Personalakten Ausgeschiedener nach der Aufbewahrungsfrist (3 Jahre) löschen (nur, wer Personal sieht)', an: true },
+  { key: 'urlaub', objekt: 'zeit_antrag', titel: 'Urlaubsanträge', text: 'Offene Urlaubsanträge und Wünsche zum Zurückziehen (für wer Urlaub entscheidet); eigene Anträge eine Woche lang, nachdem entschieden wurde', an: true },
+  { key: 'akquise', objekt: 'akquise', titel: 'Akquise: Wiedervorlage, Überschläge', text: 'Akquisen mit Wiedervorlage, solange sie nicht zugesagt, abgesagt, umgewandelt oder archiviert sind; Honorar-Überschläge ohne Akquise zum Zuordnen (nur, wer Akquisen sieht)', an: true, schwelle: { titel: 'Tage vorher', einheit: 'Tage', wert: 0, vorher: true } },
+  { key: 'nachtraege', objekt: 'nachtrag', titel: 'Nachträge ohne Entscheidung', text: 'Nachträge, die weder beauftragt noch abgelehnt sind', an: true },
+  { key: 'fristen', objekt: 'postvorgang', titel: 'Fristen der Vorgänge und Rügen', text: 'Vorgänge (Rüge, Anordnung, Bedenken …) mit Frist, bis sie erledigt sind', an: true },
+  { key: 'termine', objekt: 'tagesbericht', titel: 'Firma erwartet, nicht da', text: 'Firma laut Bauzeitenplan auf der Baustelle erwartet, im Tagesbericht „nicht da“', an: true },
+  { key: 'terminruege', objekt: 'version', titel: 'Terminrüge vorschlagen', text: 'Firmen, die laut gültigem Bauzeitenplan so viele Arbeitstage im Verzug sind', an: true, schwelle: { titel: 'Arbeitstage Verzug', einheit: 'AT', wert: 5 } },
+  { key: 'verzug', objekt: 'version', titel: 'Leistungen im Verzug', text: 'Leistungen, deren Ende laut gültigem Bauzeitenplan vorbei ist und die nicht als fertig gemeldet sind', an: false },
+  { key: 'planversand', objekt: 'planversand', titel: 'Pläne nicht versendet', text: 'Neue Planstände im Projektordner, die noch an niemanden verschickt wurden (aus der letzten Einlesung der Pläne)', an: false, schwelle: { titel: 'Tage alt höchstens', einheit: 'Tage', wert: 30 } },
+  { key: 'budget', objekt: 'kostenermittlung', titel: 'Budget überschritten', text: 'Aufträge + beauftragte Nachträge liegen über der Kostenermittlung (KG 300 + 400) – plus so viel Toleranz', an: false, schwelle: { titel: 'Toleranz', einheit: '%', wert: 0 } },
+  { key: 'vergabe', objekt: 'lv', titel: 'Vergabe vor Baubeginn', text: 'Gewerk beginnt laut Bauzeitenplan bald, in der Ausschreibung ist dafür noch nichts vergeben', an: false, schwelle: { titel: 'Wochen vor Beginn', einheit: 'Wochen', wert: 6 } },
+  { key: 'firma', objekt: 'version', titel: 'Leistungen ohne Firma', text: 'Leistungen im Bauzeitenplan, die bald beginnen und noch keine Firma haben', an: false, schwelle: { titel: 'Tage vor Beginn', einheit: 'Tage', wert: 14 } },
+  { key: 'tagesbericht', objekt: 'tagesbericht', titel: 'Tagesbericht fehlt', text: 'Laufende Baustelle (Firmen laut Bauzeitenplan da), aber seit so vielen Arbeitstagen kein Tagesbericht', an: false, schwelle: { titel: 'Arbeitstage', einheit: 'AT', wert: 3 } },
+  { key: 'nachreichen', objekt: 'bauantrag', titel: 'Bauantrag: nachreichen, Nachforderungen, Auflagen', text: 'Bauvorlagen, die „wird nachgereicht“ sind, und offene Nachforderungen und Auflagen der Behörde – so viele Tage vor der Frist', an: true, schwelle: { titel: 'Tage vorher', einheit: 'Tage', wert: 7, vorher: true } },
+  { key: 'formulare', objekt: 'vordruck', titel: 'Neue Bauantragsvordrucke', text: 'Ein amtlicher Vordruck ist neu oder hat eine neue Fassung – bis jemand ihn als gesehen abhakt', an: true },
+  { key: 'post', objekt: 'eingang', titel: 'Mails zu meinen Projekten', text: 'Mails aus dem Posteingang, die noch nicht erledigt sind (wie lange, steht unter Mein Konto → Posteingang)', an: true },
+  { key: 'wiki', objekt: 'wiki_pruefung', titel: 'Wiki: Einträge prüfen', text: 'Wiki-Einträge, die ich fachlich prüfen soll', an: true },
 ];
 const R = new Map(ZUTUN_REGELN.map((r) => [r.key, r]));
 

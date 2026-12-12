@@ -41,7 +41,9 @@ for (let i = 2; i < 14; i++) {
     const z = document.querySelectorAll('tbody tr:not([aria-hidden])')[i];
     const t0 = performance.now();
     z.click();
-    await new Promise((ok) => { const p = () => (document.querySelector('.karte h2')?.textContent === z.querySelector('td:not(.haken-zelle)').textContent ? ok() : requestAnimationFrame(p)); p(); });
+    await new Promise((ok) => { const name = z.querySelector('td:not(.haken-zelle)').textContent;
+      // die Karte zeigt den Eintrag: im Kopf (ohne Reiter) oder im Feld „Name“ (mit Reitern hat die Karte rechts keinen Kopf, 12.12.2026)
+      const p = () => (document.querySelector('.karte h2')?.textContent === name || [...document.querySelectorAll('.karte input')].some((i) => i.value === name) ? ok() : requestAnimationFrame(p)); p(); });
     await new Promise((r) => requestAnimationFrame(() => r()));
     return performance.now() - t0;
   }, i));

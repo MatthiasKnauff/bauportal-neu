@@ -12,6 +12,7 @@ import { pdfAus, pdfVon } from './druck';
 import { bauzeitenplanSeite, UNTERLAGEN, unterlageSeite, fotoSchluessel, positionsFotos, vergabeSeite } from './partner';
 import { eingaengeVerarbeiten } from './partnereingang';
 import { dateiSchluessel } from './partnerspiegel';
+import { mailLinks } from './maildatei';
 import { MINDESTLAENGE, neuerAbgleichSchluessel, schluesselHier, schluesselSetzen } from './partnerschluessel';
 
 /** Die eingetragene Adresse (Verwaltung → Partnerportal), ohne Schrägstrich am Ende – leer: keine. */
@@ -110,6 +111,8 @@ async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Rec
   // Fotos an den Positionen der ausgeschriebenen LVs (nicht beauftragte Angebote: die Bieter:in soll sehen, was gemeint ist)
   const pos = tabellen.o_lv_position!.map((z) => String(z.id));
   for (const f of await positionsFotos(db, pos)) dateien.push({ schluessel: fotoSchluessel(f.position, f.id), signatur: sha(`${f.id}|${f.groesse}`), holen: f.holen });
+  // Dateien aus dem Mailclient, als Link verschickt (server/maildatei.ts) – nur solange der Link gilt
+  for (const m of await mailLinks(db)) dateien.push({ schluessel: dateiSchluessel.mail(m.id), signatur: sha(`${m.id}|${m.groesse}`), holen: m.holen });
   return { tabellen, dateien };
 }
 

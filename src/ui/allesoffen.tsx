@@ -284,7 +284,17 @@ export function AllesOffen(p: Mitte): JSX.Element {
   setOffenWahl(null); setSuche('');
   const [filter, setFilter] = createSignal<string>(holen('post.offen.filter', 'alle'));
   // Vorgabe für alle (Wunsch 10.12.2026, Ansicht von Matthias): Alle Projekte, Nach Projekten (Vorschläge links, To-dos je Projekt) – wer umgestellt hat, behält es
-  const [nurProjekt, setNurProjekt] = createSignal(holen('post.offen.projekt', false));
+  // Wunsch 12.12.2026: ab Werk „Meine Projekte“ – Vorschläge nur aus den Projekten, an denen ich mitarbeite (und ohne Projekt); die eigenen To-dos alle
+  type Umfang = 'projekt' | 'meine' | 'alle';
+  const [umfang, setUmfang] = createSignal<Umfang>(holen<Umfang>('post.offen.umfang', holen('post.offen.projekt', false) ? 'projekt' : 'meine'));
+  const umfangSetzen = (u: Umfang) => { setUmfang(u); merken('post.offen.umfang', u); };
+  /** ohne gewähltes Projekt gilt „Meine Projekte“ */
+  const wirksam = (): Umfang => (umfang() === 'projekt' && !projektId() ? 'meine' : umfang());
+  const nurProjekt = () => wirksam() === 'projekt';
+  const meine = createMemo(() => new Set(lebende('projekt_mitglied').filter((x) => x.werte.benutzer === ich().id).map((x) => String(x.werte.projekt))));
+  // was mich persönlich erreicht (meine Mails, Erinnerungen an mich), bleibt immer – „Meine Projekte“ betrifft die Vorschläge aus den Projekten
+  const PERSOENLICH = new Set<OffenPunkt['art']>(['mail', 'erinnerung']);
+  const vorschlagZeigen = (x: OffenPunkt) => wirksam() !== 'meine' || !x.projekt || PERSOENLICH.has(x.art) || meine().has(x.projekt);
   // Wunsch 05.12.2026, je Person gemerkt: Erledigte unten in beiden Listen · To-dos in Kästen je Projekt (Vorschläge dann kompakt)
   const [mitErledigt, setMitErledigt] = createSignal(holen('post.offen.erledigt', false)), [jeProjekt, setJeProjekt] = createSignal(holen('post.offen.jeprojekt', true));
   // Breite der Vorschläge neben den Kästen (Wunsch 05.12.2026): ziehbar wie zwischen den Plätzen, nur dezenter – gemerkt je Gerät
@@ -301,7 +311,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
   const aktiv = () => (filterWahl().some((f) => f.k === filter()) ? filter() : 'alle');
   const passtSuche = (x: OffenPunkt) => { const q = suche().trim().toLowerCase(); return !q || `${x.titel} ${x.text} ${OFFEN_WORT[x.art]} ${x.projekt ? verweisname('projekt', x.projekt) : ''}`.toLowerCase().includes(q); };
   // zwei Spalten (05.12.2026): links Vorschläge, rechts die eigenen To-dos – beide gefiltert wie bisher
-  const geteilt = createMemo(() => teilen(alle().filter((x) => passtFilter(x, aktiv()) && passtSuche(x)), lebende('aufgabe')));
+  const geteilt = createMemo(() => { const t = teilen(alle().filter((x) => passtFilter(x, aktiv()) && passtSuche(x)), lebende('aufgabe')); return { ...t, vorschlaege: t.vorschlaege.filter(vorschlagZeigen) }; });
   // Reihenfolge der Projekte (Wunsch 05.12.2026): nach Projektnummer, dann nach Name; ohne Nummer danach, ohne Projekt zuletzt
   const projektFolge = (a: string, b: string) => { const nr = (k: string) => String(sicht.projekt?.[k]?.werte.nummer ?? ''), name = (k: string) => String(sicht.projekt?.[k]?.werte.name ?? '');
     return Number(!a) - Number(!b) || Number(!nr(a)) - Number(!nr(b)) || nr(a).localeCompare(nr(b), 'de', { numeric: true }) || name(a).localeCompare(name(b), 'de'); };
@@ -355,7 +365,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
       ...gruppen().flatMap((g) => g.punkte).map((x) => zeile('Vorschläge', x, false)), ...erledigt().vorschlaege.map((x) => zeile('Vorschläge', x, true))];
     herunterladen(new Blob([xlsxSchreiben(zeilen, 'Alles offen')], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Alles offen ${filterText()} ${heute()}.xlsx`.replace(/[\\/:*?"<>|„“]+/g, ''));
   };
-  const filterText = () => [nurProjekt() && projektId() ? verweisname('projekt', projektId()!) : 'alle Projekte', suche().trim() ? `„${suche().trim()}“` : ''].filter(Boolean).join(' · ');
+  const filterText = () => [nurProjekt() ? verweisname('projekt', projektId()!) : wirksam() === 'meine' ? 'meine Projekte' : 'alle Projekte', suche().trim() ? `„${suche().trim()}“` : ''].filter(Boolean).join(' · ');
   createEffect(() => p.setKnoepfe([
     { titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', tun: () => setNeuWahlOffen(projektId() ?? '') },
     { titel: 'Erledigte', zeichen: 'haken', gruppe: 'Ansicht', an: mitErledigt(), tun: () => { setMitErledigt(!mitErledigt()); merken('post.offen.erledigt', mitErledigt()); } },
@@ -374,9 +384,10 @@ export function AllesOffen(p: Mitte): JSX.Element {
     <div class="alles-offen">
       <div class="nv-kopf">
         {/* der Umschalter Projekt/Alle steht vorn: die Filter dahinter werden mit der Wahl mehr oder weniger – er springt so nicht weg (08.12.2026) */}
-        <Show when={projektId()}><div class="auswahl segment klein ao-umfang" role="radiogroup" aria-label="Welche Projekte">
-          <button type="button" role="radio" aria-checked={nurProjekt()} classList={{ aktiv: nurProjekt() }} onClick={() => { setNurProjekt(true); merken('post.offen.projekt', true); }}>{String(sicht.projekt?.[projektId()!]?.werte.nummer || verweisname('projekt', projektId()!))}</button>
-          <button type="button" role="radio" aria-checked={!nurProjekt()} classList={{ aktiv: !nurProjekt() }} onClick={() => { setNurProjekt(false); merken('post.offen.projekt', false); }}>Alle Projekte</button></div></Show>
+        <div class="auswahl segment klein ao-umfang" role="radiogroup" aria-label="Welche Projekte">
+          <Show when={projektId()}><button type="button" role="radio" aria-checked={nurProjekt()} classList={{ aktiv: nurProjekt() }} onClick={() => umfangSetzen('projekt')}>{String(sicht.projekt?.[projektId()!]?.werte.nummer || verweisname('projekt', projektId()!))}</button></Show>
+          <button type="button" role="radio" aria-checked={wirksam() === 'meine'} classList={{ aktiv: wirksam() === 'meine' }} title="Vorschläge aus den Projekten, an denen du mitarbeitest – deine To-dos alle" onClick={() => umfangSetzen('meine')}>Meine Projekte</button>
+          <button type="button" role="radio" aria-checked={umfang() === 'alle'} classList={{ aktiv: umfang() === 'alle' }} onClick={() => umfangSetzen('alle')}>Alle Projekte</button></div>
         <Show when={filterWahl().length > 1}><div class="auswahl klein" role="radiogroup" aria-label="Was zeigen">   {/* nur „Alle“ – nichts zu wählen */}
           <For each={filterWahl()}>{(f) => <button type="button" role="radio" aria-checked={aktiv() === f.k} classList={{ aktiv: aktiv() === f.k }}
             onClick={() => { setFilter(f.k); merken('post.offen.filter', f.k); }}>{f.titel} {alle().filter((x) => passtFilter(x, f.k)).length}</button>}</For></div></Show>

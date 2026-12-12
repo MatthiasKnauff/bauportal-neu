@@ -1887,6 +1887,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .bk-art { display: flex; gap: calc(6 * var(--px)); }
 .kk-zwei { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; } .kk-zwei > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kk-zwei.zahl { align-items: flex-end; }
 .am-nav { display: flex; align-items: center; gap: calc(8 * var(--px)); margin: 0 0 calc(6 * var(--px)); }
+.am-position { margin: 0 0 calc(6 * var(--px)); font-size: calc(14 * var(--px)); }
 /* wie bisher: bis zur vorigen · diese Rechnung (Stand) · Zuwachs – die Mitte hervorgehoben */
 .am-std { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(6 * var(--px)); margin: calc(6 * var(--px)) 0 calc(8 * var(--px)); }
 .am-std > div { border: 1px solid var(--rand); border-radius: var(--radius, 6px); padding: calc(5 * var(--px)) calc(8 * var(--px)); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -3570,3 +3571,11 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .schwebefenster-kopf > .blaetter-pfeil + .blaetter-pfeil + .hinaus-knopf { margin-left: calc(4 * var(--px)); }
 /* gemeinsamer Versand: die Unterlagen je LV nebeneinander (12.12.2026) */
 .vm-unterlagen { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(340 * var(--px)), 1fr)); gap: calc(10 * var(--px)); margin-bottom: calc(10 * var(--px)); }
+/* Mailclient: Anhänge unter dem Text (12.12.2026) */
+.ml-dateien { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); }
+.ml-datei { display: inline-flex; align-items: center; gap: calc(6 * var(--px)); padding: calc(2 * var(--px)) calc(4 * var(--px)) calc(2 * var(--px)) calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(6 * var(--px)); font-size: calc(13 * var(--px)); }
+.ml-datei-link { display: inline-flex; align-items: center; gap: calc(3 * var(--px)); color: var(--text-still); font-size: calc(12 * var(--px)); }
+.ml-gross { display: flex; align-items: center; gap: calc(8 * var(--px)); }
+.ml-gross > span { flex: 1; }
+/* Meldungen: woher die Einstellung kommt, klein neben der Wahl (12.12.2026) */
+.meld-herkunft { display: block; margin-top: calc(2 * var(--px)); color: var(--text-still); font-size: calc(11.5 * var(--px)); }

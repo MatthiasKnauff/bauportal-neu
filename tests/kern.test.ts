@@ -2169,6 +2169,17 @@ test('Druckwerk: Teile weglassen (wie bisher „mit Fotos“) – nur für diese
   assert.deepEqual(anhaengeVon({ anhaenge: 'druck|x|b2' }), [{ art: 'druck', ausdruck: 'x', id: 'b2' }]);
 });
 
+test('Mailclient: Anhänge als Datei oder Link (12.12.2026) – Anhang im Text der Nachricht, Links unter der Mail', async () => {
+  const { anhaengeVon, anhangText } = await import('../src/module/verwaltung/versand');
+  const { linkBlock } = await import('../src/server/maildatei');
+  const id = '0e8b1f2a-1111-4222-8333-944455556666';
+  const t = anhangText({ art: 'maildatei', id, name: 'Plan A|1.pdf' });
+  assert.deepEqual(anhaengeVon({ anhaenge: t }), [{ art: 'maildatei', id, name: 'Plan A|1.pdf' }]);
+  const b = linkBlock([{ id, name: 'Film <groß>.mp4', groesse: 30 * 1024 * 1024 }], 'https://partner.example.org', 30, new Date('2026-12-12T10:00:00Z'));
+  assert.match(b.text, /bis 11\.1\.2027/); assert.match(b.text, new RegExp(`https://partner\\.example\\.org/partner/d/${id}/Film%20%3Cgro%C3%9F%3E\\.mp4`));
+  assert.match(b.text, /30 MB/); assert.ok(b.html.includes('Film &lt;groß&gt;.mp4') && !b.html.includes('<groß>'), 'im HTML entschärft');
+});
+
 test('Druckvorschau wie in ORCA (12.12.2026): Teile aus dem Aufbau, Auswahl je LV nur für diesen Ausdruck, Fassungen', async () => {
   const { ohneTeile, teileVon } = await import('../src/kern/druck');
   const lv = register.ausdrucke.find((x) => x.id === 'ava.lv')!;

@@ -12,6 +12,8 @@ import { postfaecherVon, projekteZuMails } from './eingang';
 import { BUERO, adresseVon, gesendeteLesen, mailAnhang, mailHtmlRoh, mailInhalt, mailsLesen, perApp, type PostfachId } from './postfach';
 import { mailHatFremdeBilder, mailHtmlSicher } from '../kern/mailhtml';
 import { Ablehnung, befehlAusfuehren } from './protokoll';
+import { LINK_TAGE_AB_WERK, linkBlock, mailDateienFuerVersand } from './maildatei';
+import { anhangText } from '../module/verwaltung/versand';
 
 const VERZOEGERUNG_MIN = 2;
 
@@ -104,15 +106,27 @@ export function mailclientRouten(app: FastifyInstance, e: { db: Db; register: Mo
 
   /** Senden (MC-3 C): eine Nachricht im Postausgang, die erst nach der eingestellten Verzögerung hinausgeht – bis dahin zurückholbar. */
   app.post('/api/mail/senden', { preHandler: e.nurAngemeldet }, async (req) => {
-    const wer = req.benutzer!, b = (req.body ?? {}) as { an?: unknown; cc?: unknown; betreff?: unknown; text?: unknown; html?: unknown; von?: unknown; projekt?: unknown; bezug?: unknown };
+    const wer = req.benutzer!, b = (req.body ?? {}) as { an?: unknown; cc?: unknown; betreff?: unknown; text?: unknown; html?: unknown; von?: unknown; projekt?: unknown; bezug?: unknown; anhaenge?: unknown; links?: unknown; linkBasis?: unknown };
     const von = String(b.von ?? BUERO), p = await meins(wer, von);
     if (!p.senden) throw new Ablehnung('Über dieses Postfach schickt das Bauportal nicht – bitte das Büro oder dein eigenes Postfach wählen');
     const min = Number((await db.query('select verzoegerung from o_mailserver where id = $1', [MAILSERVER_ID])).rows[0]?.verzoegerung);
     const ab = new Date(Date.now() + (Number.isFinite(min) && min >= 0 ? min : VERZOEGERUNG_MIN) * 60000).toISOString().slice(0, 19) + 'Z';
+    // angehängte Dateien (server/maildatei.ts): als Anhang mit der Mail, als Link übers Partnerportal – der Link steht schon im Text
+    const liste = (x: unknown) => (Array.isArray(x) ? x.map(String).slice(0, 50) : []);
+    const tage = Number((await db.query('select link_tage from o_mailserver where id = $1', [MAILSERVER_ID])).rows[0]?.link_tage);
+    const anhaenge = liste(b.anhaenge), links = (Array.isArray(b.links) ? b.links : []).map((x) => String((x as { id?: unknown })?.id ?? '')).slice(0, 50);
+    const gilt = Number.isFinite(tage) && tage > 0 ? Math.round(tage) : LINK_TAGE_AB_WERK;
+    const dateien = await mailDateienFuerVersand(db, wer, anhaenge, links, gilt);
+    // die Links unter den Text – zum Partnerportal (bzw. zum Bauportal selbst, solange es keins gibt), so lange gültig wie eingestellt
+    const basis = String(b.linkBasis ?? '').replace(/\/+$/, '');
+    if (links.length && !/^https?:\/\/[^\s/]+$/.test(basis)) throw new Ablehnung('Für die Links fehlt die Adresse des Partnerportals');
+    const block = links.length ? linkBlock(links.map((id) => ({ id, ...dateien.get(id)! })), basis, gilt) : null;
+    const text = String(b.text ?? '') + (block ? `\n\n${block.text}` : ''), html = b.html ? String(b.html).slice(0, 2000000) + (block ? block.html : '') : null;
     const id = randomUUID();
     await befehlAusfuehren(db, register, wer, { id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: id, werte: {
-      an: String(b.an ?? '').trim(), cc: String(b.cc ?? '').trim(), betreff: String(b.betreff ?? '').trim(), text: String(b.text ?? ''), html: b.html ? String(b.html).slice(0, 2000000) : null, art: 'mitteilung', stand: 'wartet', senden_ab: ab,
-      postfach: von === BUERO ? null : von, projekt: b.projekt ? String(b.projekt) : null, quelle: b.bezug ? `eingang|${String(b.bezug)}` : 'mailclient' } });
+      an: String(b.an ?? '').trim(), cc: String(b.cc ?? '').trim(), betreff: String(b.betreff ?? '').trim(), text, html, art: 'mitteilung', stand: 'wartet', senden_ab: ab,
+      postfach: von === BUERO ? null : von, projekt: b.projekt ? String(b.projekt) : null, quelle: b.bezug ? `eingang|${String(b.bezug)}` : 'mailclient',
+      ...(anhaenge.length ? { anhaenge: anhaenge.map((x) => anhangText({ art: 'maildatei', id: x, name: dateien.get(x)!.name })).join('\n') } : {}) } });
     e.nachBefehlen();
     return { id, ab };
   });

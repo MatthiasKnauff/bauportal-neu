@@ -160,7 +160,7 @@ ok(await a.locator('.hinweis.fehler').count() >= 1, 'unlesbarer Rechenweg: Meldu
   ok(/1 von \d/.test(await a.locator('.am-karte .am-nav').innerText()), 'Karte: „1 von n“ mit vorige/nächste');
   await a.locator('.am-karte').getByRole('button', { name: /nächste/ }).click(); await a.waitForTimeout(300);
   ok(/01\.0020/.test(await a.locator('.am-karte').innerText()) && /01\.0020/.test(await a.locator('.lvt-zeilen .lvt-zeile.gewaehlt').first().innerText()), 'nächste ▶: Karte und Markierung im Baum auf 01.0020');
-  await a.keyboard.press('Alt+ArrowUp'); await a.waitForTimeout(300); ok(/^\s*01\.0010/.test(await a.locator('.am-karte').innerText()), 'Alt+↑: wieder 01.0010'); }
+  await a.keyboard.press('Alt+ArrowUp'); await a.waitForTimeout(300); ok(/^\s*01\.0010/.test(await a.locator('.am-karte .am-position').innerText()), 'Alt+↑: wieder 01.0010'); }
 // wie bisher: Nr. / Text mit Kalender (Datum oder freier Text), darunter Aufmaß / Rechnung der Firma zur Rechnung
 { ok(await a.locator('.am-zeilen .am-neuzeile').getByRole('button', { name: 'Kalender öffnen' }).count() === 1, 'neue Zeile: Nr. / Text mit Kalender');
   const nr = a.locator('.am-zeilen').getByLabel('Nr. / Text').first(); await nr.fill('8.11.2026'); await nr.press('Tab'); await a.waitForTimeout(300);
@@ -249,7 +249,7 @@ ok(await a.locator('.platz-rechts').count() === 0, 'Kostenkontrolle ohne rechte 
   ok(/Kostenkontrolle/.test(t) && /Malerarbeiten/.test(t) && /2\.220 €/.test(t) && /Summe netto/.test(t), 'Kostenkontrolle drucken: je LV eine Zeile, Summe – ' + t.slice(0, 120));
   await d.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300); }
 await a.locator('.platz-mitte table.tabelle tbody tr', { hasText: 'Malerarbeiten' }).click();
-await a.locator('.platz-rechts', { hasText: 'Malerarbeiten' }).first().waitFor({ timeout: 5000 }); await a.waitForTimeout(300);
+await a.locator('.platz-rechts', { hasText: 'Nachträge' }).first().waitFor({ timeout: 5000 }); await a.waitForTimeout(300);   // rechts ohne Kopf (12.12.2026): das LV am Inhalt erkennen
 ok(await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).getAttribute('aria-selected') === 'true' && /Nachträge\s*\+ 200 €/.test(await a.locator('.platz-rechts').innerText()), 'Klick öffnet das LV (wie bisher); Karte mit Nachträgen');
 await a.screenshot({ path: '/tmp/pruef/kostenkontrolle.png' });
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));

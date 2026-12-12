@@ -37,7 +37,7 @@ ok((await tab.locator('thead th').allInnerTexts()).join('|').startsWith('Art|Wie
 const zeile = tab.locator('tbody tr').filter({ hasText: 'Skontofrist läuft ab' });
 await zeile.getByRole('radio', { name: 'Mail' }).click(); await a.waitForTimeout(500);
 ok((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.wie === 'mail', 'Skonto auf „Mail“ gestellt');
-await zeile.getByRole('radio', { name: 'meinen To-dos' }).click(); await a.waitForTimeout(500);
+await zeile.getByRole('radio', { name: 'nur übernommene' }).click(); await a.waitForTimeout(500);
 ok((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.umfang === 'todos', 'Skonto: Mail nur zu meinen To-dos');
 // „jetzt (live)“: zählt mit den Einstellungen – aus → „–“ (05.12.2026)
 { const m = tab.locator('tbody tr').filter({ hasText: 'Mängel, Weisungen' });

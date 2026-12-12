@@ -232,6 +232,8 @@ export const mailserver: ObjektModell = {
     { name: 'uhrzeit', titel: 'täglich um (z. B. 07:00)', art: 'text', kartenBreite: 2, gruppe: 'Zurückhaltend' },
     // Mailclient (Entscheidung MC-3 C, 10.12.2026): was jemand selbst schreibt, geht erst nach dieser Zeit hinaus – so lange lässt es sich zurückholen
     { name: 'verzoegerung', titel: 'Selbst geschriebene Mails zurückholbar (Minuten, leer: 2)', art: 'zahl', kartenBreite: 2, gruppe: 'Zurückhaltend' },
+    // Anhänge im Mailclient als Link (12.12.2026): so lange liegt die Datei im Partnerportal, danach ist sie weg
+    { name: 'link_tage', titel: 'Links zu Dateien gelten (Tage, leer: 30)', art: 'zahl', kartenBreite: 2, gruppe: 'Zurückhaltend' },
     // Web-Push (Entscheidung 05.12.2026: einstellbar, ab Werk aus): Erinnerungen auch als Windows-Meldung bei geschlossenem Browser – über den Push-Dienst des Browsers (Microsoft/Google), Inhalt verschlüsselt
     { name: 'web_push', titel: 'Windows-Meldungen auch bei geschlossenem Browser (Web-Push über den Dienst des Browsers, Inhalt verschlüsselt)', art: 'ja_nein', gruppe: 'Windows-Meldungen' },
     { name: 'letzter_lauf', titel: 'Zuletzt gebündelt', art: 'text', verborgen: true },   // „2026-11-27“ bzw. „2026-11-27T07“ – führt die Versandstelle selbst

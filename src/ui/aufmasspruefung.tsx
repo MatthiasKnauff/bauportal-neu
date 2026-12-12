@@ -299,6 +299,8 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   const auftrag = () => { const l = sicht.lv?.[String(q().werte.lv)]; return l && !l.geloescht ? l : undefined; };
   const [reiterWahl, setReiterWahl] = createSignal(0);
   const inhalt = () => <>
+      {/* welche Position: die Karte rechts hat mit Reitern keinen Kopf (12.12.2026) – OZ und Kurztext stehen deshalb hier oben */}
+      <Show when={auftrag() && p.heftzwecke}><p class="am-position"><b>{String(q().werte.oz ?? '')}</b> {String(q().werte.kurztext ?? '')}</p></Show>
       <Show when={bl()}>{(b) => <div class="am-nav"><button type="button" class="knopf klein" disabled={b().nr <= 1} title="vorige Position (Alt+↑)" onClick={() => schritt(-1)}>◀ vorige</button>
         <span class="still-text">{b().nr} von {b().anzahl}</span>
         <button type="button" class="knopf klein haupt" disabled={b().nr >= b().anzahl} title="nächste Position (Alt+↓)" onClick={() => schritt(1)}>nächste ▶</button></div>}</Show>

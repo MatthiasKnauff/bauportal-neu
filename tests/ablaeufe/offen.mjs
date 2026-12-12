@@ -24,10 +24,10 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post &
 await a.getByRole('tab', { name: /Alles offen/ }).or(a.getByRole('button', { name: /Alles offen/ })).first().click(); await a.waitForTimeout(600);
 const liste = a.locator('.alles-offen');
 await liste.waitFor();
-// Vorgabe für alle (Wunsch 10.12.2026): Alle Projekte, Nach Projekten (Vorschläge links, To-dos in Kästen je Projekt)
+// Vorgabe für alle (Wunsch 10.12.2026): Nach Projekten (Vorschläge links, To-dos in Kästen je Projekt); seit 12.12.2026 „Meine Projekte“ – Vorschläge nur aus eigenen Projekten
 { const ml = a.getByRole('toolbar', { name: 'Menüleiste' });
-  ok(await ml.getByRole('button', { name: 'Nach Projekten' }).getAttribute('aria-pressed') === 'true' && await liste.locator('.ao-umfang').getByRole('radio', { name: 'Alle Projekte' }).getAttribute('aria-checked') === 'true'
-    && await liste.locator('.ao-zwei.ao-je-projekt').count() === 1, 'ab Werk: Alle Projekte, Nach Projekten');
+  ok(await ml.getByRole('button', { name: 'Nach Projekten' }).getAttribute('aria-pressed') === 'true' && await liste.locator('.ao-umfang').getByRole('radio', { name: 'Meine Projekte' }).getAttribute('aria-checked') === 'true'
+    && await liste.locator('.ao-zwei.ao-je-projekt').count() === 1, 'ab Werk: Meine Projekte, Nach Projekten');
   // die Prüfungen unten gehen von der Liste des gewählten Projekts ohne Kästen aus – wie eine Person, die das umgestellt hat
   await ml.getByRole('button', { name: 'Nach Projekten' }).click(); await liste.locator('.ao-umfang [role="radio"]').first().click(); await a.waitForTimeout(400); }
 const zeile = (t) => liste.locator('.ao-zeile').filter({ hasText: t });
@@ -117,7 +117,7 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
   await dt.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300); }
 { const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Excel' }).click()]);
   ok(/^Alles offen .*\.xlsx$/.test(dl.suggestedFilename()), 'Excel: ' + dl.suggestedFilename()); }
-ok(await a.locator('.ao-umfang [role="radio"]').count() === 2, 'Umschalter „Projekt | Alle Projekte“ statt Haken');
+ok(await a.locator('.ao-umfang [role="radio"]').count() === 3, 'Umschalter „Projekt | Meine Projekte | Alle Projekte“ statt Haken');
 // Suchen in der Menüleiste
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByLabel('Suchen').fill('Riss'); await a.waitForTimeout(300);
 ok(await liste.locator('.ao-zeile').count() === 1, 'Suchen in der Menüleiste sucht in der Liste');
@@ -227,13 +227,16 @@ await a.getByRole('tab', { name: 'Mein Konto', exact: true }).click();
 const zr = a.locator('.zutun-zurueck'); await zr.waitFor();
 ok(/nicht da/.test(await zr.innerText()) && /bis /.test(await zr.innerText()), 'Mein Konto zeigt Zurückgestelltes: ' + (await zr.innerText()).replace(/\s+/g, ' '));
 await zr.getByRole('button', { name: 'wieder zeigen' }).click(); await a.waitForTimeout(400);
-const regeln = a.locator('aside.karte[aria-label="Benachrichtigungen in „Alles offen“"] .zutun-regeln'); ok(await regeln.locator('tbody tr').count() === 22, 'Mein Konto → Meldungen: alle 22 Arten mit Büro-Stand und eigener Wahl');
+const regeln = a.locator('aside.karte[aria-label="Benachrichtigungen"] .zutun-regeln'); ok(await regeln.locator('tbody tr').count() === 22, 'Mein Konto → Meldungen: als Büroleitung alle 22 Arten');
+ok(!(await regeln.locator('thead th').allInnerTexts()).includes('im Büro') && /Büro/.test(await regeln.locator('tbody tr').first().locator('.meld-herkunft').first().innerText()), 'ohne Spalte „im Büro“ – klein „Büro“ neben der Wahl (12.12.2026)');
 { const t = await regeln.locator('tr', { hasText: 'Firma erwartet, nicht da' }).locator('.meld-zahl').innerText(); ok(/^1 in der Liste/.test(t), 'Zähler je Art (live): „Firma erwartet, nicht da“ – ' + t); }
-// „für mich“ zurück auf „wie im Büro“ (05.12.2026: blieb auf „aus“ stehen – das alte „an“ war nicht leer zu bekommen)
+// „für mich“ zurück auf „wie im Büro“ (05.12.2026: blieb auf „aus“ stehen – das alte „an“ war nicht leer zu bekommen); seit 12.12.2026 über „wie Büro“ neben der Wahl
 { const z = regeln.locator('tr', { hasText: 'Firma erwartet, nicht da' });
   await z.getByRole('button', { name: /für mich/ }).click(); await a.getByRole('option', { name: 'aus', exact: true }).click(); await a.waitForTimeout(500);
-  await z.getByRole('button', { name: /für mich/ }).click(); await a.getByRole('option', { name: 'wie im Büro', exact: true }).click(); await a.waitForTimeout(800);
-  ok(/wie im Büro/.test(await z.getByRole('button', { name: /für mich/ }).innerText()) && /^\d+ in der Liste/.test(await z.locator('.meld-zahl').innerText()), '„für mich“: aus → wie im Büro – bleibt stehen, die Art zählt wieder'); }
+  ok(/persönlich/.test(await z.locator('.meld-herkunft').first().innerText()), '„für mich“ aus: klein „persönlich“');
+  await z.locator('.meld-herkunft').first().getByRole('button', { name: 'wie Büro' }).click(); await a.waitForTimeout(800);
+  ok(/^Büro$/.test((await z.locator('.meld-herkunft').first().innerText()).trim()) && /^\d+ in der Liste/.test(await z.locator('.meld-zahl').innerText()), '„wie Büro“: zurück auf die Einstellung des Büros – die Art zählt wieder');
+  ok(await z.getByRole('button', { name: /Meldung\/Mail zu/ }).innerText().then((t) => /nur übernommene|alle/.test(t)), 'Meldung/Mail zu: „alle“ / „nur übernommene“'); }
 // Benachrichtigungen per Mail an mich aus – auch bis zu einem Tag (wie bisher „Keine Mails an mich“)
 const mk = a.locator('aside.karte[aria-label="Benachrichtigungen per Mail"]');
 await mk.getByRole('radio', { name: 'aus', exact: true }).click(); await a.waitForTimeout(500);

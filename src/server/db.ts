@@ -218,6 +218,8 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       -- Rechnungen und Nachträge der beauftragten Firma (07.12.2026, server/partnerauftrag.ts): was sie eingereicht hat (die Rechnung als Stand für die nächste)
       create table if not exists kern_partner_eingereicht (id uuid primary key, freigabe uuid not null, art text not null, zeit timestamptz not null default now(), daten jsonb not null);
       create table if not exists kern_partner_datei (schluessel text primary key, signatur text not null, geaendert timestamptz not null default now());
+      -- Dateien des Mailclients (12.12.2026, server/maildatei.ts): angehängt oder als Link übers Partnerportal, der Link gilt bis link_bis
+      create table if not exists kern_maildatei (id uuid primary key, name text not null, groesse bigint not null, benutzer uuid not null, angelegt timestamptz not null default now(), link_bis date);
       create table if not exists kern_partner_eingang (id uuid primary key, zeit timestamptz not null default now(), art text not null, freigabe uuid, konto uuid,
         daten jsonb not null, datei bytea, verarbeitet timestamptz, fehler text);
       -- Passwort am Bieter-Link (06.12.2026, server/partnerpasswort.ts): nur Prüfsummen, dort, wo die Seite läuft

@@ -3,6 +3,8 @@
 // Der Testserver verschickt nie etwas: dort bleiben Nachrichten „zurückgehalten“ (die Daten sind oft eine Kopie mit echten Adressen).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { MAILDATEI, mailDateiPfad } from './maildatei';
 import type { Modulregister } from '../kern/modul';
 import { BUERO_ID, MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import type { Werte } from '../kern/modell';
@@ -91,6 +93,11 @@ export async function anhaengeBauen(db: Db, register: Modulregister, wer: Absend
         { projekt: string; ort: string; pfad: string; name: string; ordner: string | null } | undefined);
       if (!d) throw new Ablehnung('Ein Dokument für den Anhang gibt es nicht (mehr)');
       aus.push({ filename: d.name, content: await originalGanz(db, { projekt: d.projekt, projektdaten: d, ort: d.ort, pfad: d.pfad }), contentType: DATEIART[d.name.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream' });
+      continue;
+    }
+    if (a.art === 'maildatei') {   // im Mailclient angehängt (server/maildatei.ts) – im Original
+      if (!MAILDATEI.test(a.id) || !existsSync(mailDateiPfad(a.id))) throw new Ablehnung('Eine angehängte Datei gibt es nicht mehr');
+      aus.push({ filename: a.name, content: readFileSync(mailDateiPfad(a.id)), contentType: DATEIART[a.name.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream' });
       continue;
     }
     if (a.art === 'datei') {   // eine Datei aus dem Projektordner im Original (Planversand) – nur, wenn die Person das Projekt sehen darf

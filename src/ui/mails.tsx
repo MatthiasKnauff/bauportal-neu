@@ -13,8 +13,11 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { VerwerfenFrage } from './baukasten/dialog';
 import { projektId, projektName, setProjektId } from './projekt';
-import { dokumenteAblegen } from './dokumentablage';
+import { ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
+import { partnerAdresse } from './freigaben';
+import { anhaengeVon } from '../module/verwaltung/versand';
 import { Zeichen } from './baukasten/zeichen';
+import { zeigeMenue } from './baukasten/kontextmenue';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, neueKennung, ruf, zustand } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
@@ -27,7 +30,12 @@ type Gesendet = { id: string; an: string; betreff: string; zeit: string; vorscha
 type Live = { id: string; gelesen?: boolean; verlauf?: string | null; projekt?: string | null; grund?: string | null; quelle: string | null; von: string; vonName: string; betreff: string; zeit: string; vorschau: string; anhaenge: string; link: string; postfach: string };
 /** Rechts gewählt, ohne Eintrag im Bauportal: eine gesendete Mail oder eine aus dem Posteingang, noch keinem Projekt zugeordnet. */
 type Direkt = { pf: string; art: 'Gesendet' | 'Posteingang'; mid: string; kopf: string; betreff: string; zeit: string; live?: Live };
-export interface Entwurf { an: string; cc: string; betreff: string; text: string; html?: string; von: string; projekt?: string; bezug?: string }
+/** Eine angehängte Datei (server/maildatei.ts): als Anhang mit der Mail oder als Link übers Partnerportal */
+export interface MailDatei { id: string; name: string; groesse: number; link: boolean }
+export interface Entwurf { an: string; cc: string; betreff: string; text: string; html?: string; von: string; projekt?: string; bezug?: string; dateien?: MailDatei[] }
+/** ab hier fragt der Mailclient: Link oder Anhang (wie server/maildatei.ts) */
+const ANHANG_GRENZE = 25 * 1024 * 1024, DATEI_HOECHSTENS = 250 * 1024 * 1024;
+const mb = (b: number) => `${(b / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: b < 10 * 1024 * 1024 ? 1 : 0 })} MB`;
 
 // erst, wenn jemand angemeldet ist (je Anmeldung neu)
 const [postfaecher] = createResource(() => zustand()?.benutzer?.id, () => ruf<{ postfaecher: Postfach[] }>('/api/mail/postfaecher').then((r) => r.postfaecher, (e) => { fehlerMelden(e); return [] as Postfach[]; }));
@@ -41,7 +49,14 @@ const [gelesen, setGelesen] = createSignal<{ id: string; i: Inhalt } | null>(nul
 const [liveGelesen, setLiveGelesen] = createSignal<Record<string, boolean>>({});
 const [nachProjekten, setNachProjekten] = createSignal(holen('bp.mails.nachprojekten', false));
 const [zu, setZu] = createSignal<Record<string, boolean>>(holen('bp.mails.zu', {}));
+/** Schreiben (Antworten, Weiterleiten, neue Mail) als Pop-up – oder, wenn so umgestellt (gemerkt), rechts unter der Mail (Wunsch 12.12.2026) */
+const [schreibenRechts, setSchreibenRechts] = createSignal(holen('bp.mails.schreibenrechts', false));
 const liveIstGelesen = (l: Live) => liveGelesen()[l.id] ?? l.gelesen === true;
+/** Gelesen/ungelesen setzen (je Person): mit Eintrag im Bauportal am Eintrag, sonst direkt im Postfach. */
+const gelesenSetzen = (x: { z: Zeile } | { l: Live }, an: boolean) => {
+  if ('z' in x) ausfuehren({ objekt: 'eingang', art: 'aendern', objektId: x.z.id, werte: { gelesen: an } }, an ? 'Mail gelesen' : 'Mail ungelesen');
+  else void ruf('/api/mail/gelesen', { mail: x.l.id, gelesen: an }).then(() => setLiveGelesen((g) => ({ ...g, [x.l.id]: an })), fehlerMelden);
+};
 const aktuell = () => ordner() || (postfaecher()?.[0] ? `ein:${postfaecher()![0]!.adresse}` : '');
 const zeitText = (z: unknown) => feldtext({ name: 'zeit', titel: '', art: 'zeitpunkt' }, String(z ?? ''), () => '');
 const vonText = (m: Zeile) => String(m.werte.von_name || m.werte.von || '');
@@ -80,7 +95,10 @@ export function MailsLinks(_: Mitte): JSX.Element {
   const wartend = createMemo(() => lebende('nachricht').filter((n) => n.werte.stand === 'wartet' && n.werte.senden_ab && Date.parse(String(n.werte.senden_ab)) > jetzt()));
   const zurueck = (n: Zeile) => {
     ausfuehren({ objekt: 'nachricht', art: 'loeschen', objektId: n.id }, 'Mail zurückgeholt');
-    setEntwurf({ an: String(n.werte.an ?? ''), cc: String(n.werte.cc ?? ''), betreff: String(n.werte.betreff ?? ''), text: String(n.werte.text ?? ''), von: String(n.werte.postfach || 'buero'), projekt: n.werte.projekt ? String(n.werte.projekt) : undefined });
+    // wie geschrieben: Text, Format, Bezug und die angehängten Dateien (die Links stehen im Text)
+    const q = String(n.werte.quelle ?? ''), dateien = anhaengeVon(n.werte).flatMap((a) => (a.art === 'maildatei' ? [{ id: a.id, name: a.name, groesse: 0, link: false }] : []));
+    setEntwurf({ an: String(n.werte.an ?? ''), cc: String(n.werte.cc ?? ''), betreff: String(n.werte.betreff ?? ''), text: String(n.werte.text ?? ''), ...(n.werte.html ? { html: String(n.werte.html) } : {}),
+      von: String(n.werte.postfach || 'buero'), projekt: n.werte.projekt ? String(n.werte.projekt) : undefined, ...(q.startsWith('eingang|') ? { bezug: q.slice(8) } : {}), ...(dateien.length ? { dateien } : {}) });
   };
   const ungelesen = (adr: string) => lebende('eingang').filter((m) => String(m.werte.postfach ?? '').toLowerCase() === adr && m.werte.gelesen !== true).length;
   return (
@@ -129,9 +147,7 @@ export function MailsMitte(m: Mitte): JSX.Element {
     ...(schreiben ? [
       { titel: 'Erledigt', zeichen: 'erledigt', gruppe: 'Bearbeiten', tun: mitMail((z) => ausfuehren({ objekt: 'eingang', art: 'aendern', objektId: z.id, werte: { erledigt: z.werte.erledigt !== true } }, z.werte.erledigt ? 'Mail wieder offen' : 'Mail erledigt')) },
       { titel: 'Ungelesen', gruppe: 'Bearbeiten', tun: () => { const z = gewaehlt(), l = direktWahl()?.live;
-        if (z) ausfuehren({ objekt: 'eingang', art: 'aendern', objektId: z.id, werte: { gelesen: false } }, 'Mail ungelesen');
-        else if (l) void ruf('/api/mail/gelesen', { mail: l.id, gelesen: false }).then(() => setLiveGelesen((g) => ({ ...g, [l.id]: false })), fehlerMelden);
-        else hinweis('Erst eine Mail anklicken.'); } },
+        if (z) gelesenSetzen({ z }, false); else if (l) gelesenSetzen({ l }, false); else hinweis('Erst eine Mail anklicken.'); } },
       { titel: 'To-do daraus', zeichen: 'aufgabe', gruppe: 'Bearbeiten', tun: mitMail(todoAusMail) },
     ] : []),
     // Wunsch 11.12.2026: die Liste nach Projekten gegliedert (gemerkt) – „ohne Projekt“ zuerst, darunter je Projekt, die neueste Mail bestimmt die Folge
@@ -140,13 +156,25 @@ export function MailsMitte(m: Mitte): JSX.Element {
   ]));
   type Eintrag = { z: Zeile } | { l: Live };
   const leer = () => <p class="still-text ml-leer">{eingangLive.loading ? 'Wird gelesen …' : 'Keine Mails in diesem Postfach.'}</p>;
+  // Rechtsklick (Wunsch 12.12.2026): gelesen/ungelesen, dazu was die Menüleiste für eine Mail kann
+  /** der schon geladene Text dieser Mail (fürs Zitat), wenn sie gerade rechts steht */
+  const geladen = (x: Eintrag) => { const g = gelesen(); return g && g.id === ('z' in x ? x.z.id : `d:${x.l.quelle ?? x.l.id}`) ? g.i : undefined; };
+  const istGelesen = (x: Eintrag) => ('z' in x ? x.z.werte.gelesen === true : liveIstGelesen(x.l));
+  const menue = (e: MouseEvent, x: Eintrag) => { e.preventDefault();
+    zeigeMenue(e, [
+      ...(schreiben || !('z' in x) ? [{ titel: istGelesen(x) ? 'Als ungelesen markieren' : 'Als gelesen markieren', tun: () => gelesenSetzen(x, !istGelesen(x)) }] : []),
+      { titel: 'Antworten', tun: () => setEntwurf(antwort('z' in x ? x.z : alsZeile(x.l), 'antworten', geladen(x))) },
+      { titel: 'Weiterleiten', tun: () => setEntwurf(antwort('z' in x ? x.z : alsZeile(x.l), 'weiter', geladen(x))) },
+      ...('z' in x && schreiben ? [{ titel: x.z.werte.erledigt === true ? 'Wieder offen' : 'Erledigt', tun: () => ausfuehren({ objekt: 'eingang', art: 'aendern', objektId: x.z.id, werte: { erledigt: x.z.werte.erledigt !== true } }, x.z.werte.erledigt ? 'Mail wieder offen' : 'Mail erledigt') },
+        { titel: 'To-do daraus', tun: () => todoAusMail(x.z) }] : []),
+    ]); };
   const zeile = (x: Eintrag): JSX.Element => ('z' in x ? (
-          <button type="button" class="ml-zeile" classList={{ an: m.gewaehlt() === x.z.id, neu: x.z.werte.gelesen !== true, erledigt: x.z.werte.erledigt === true }} onClick={() => { setEntwurf(null); setDirektWahl(null); m.onWahl(x.z.id); }} onDblClick={() => setMailFenster({ z: x.z })}>
+          <button type="button" class="ml-zeile" onContextMenu={(e) => menue(e, x)} classList={{ an: m.gewaehlt() === x.z.id, neu: x.z.werte.gelesen !== true, erledigt: x.z.werte.erledigt === true }} onClick={() => { setEntwurf(null); setDirektWahl(null); m.onWahl(x.z.id); }} onDblClick={() => setMailFenster({ z: x.z })}>
             <span class="ml-kopf"><b>{vonText(x.z)}</b><small>{zeitText(x.z.werte.zeit)}{x.z.werte.anhaenge ? ' · 📎' : ''}</small></span>
             <span class="ml-betreff">{String(x.z.werte.betreff ?? '(ohne Betreff)')}</span>
             <small class="ml-projekt" classList={{ ohne: !x.z.werte.projekt }}>{x.z.werte.projekt ? projektName(String(x.z.werte.projekt)) : 'ohne Projekt – zuordnen'}{x.z.werte.erledigt === true ? ' · erledigt ✓' : ''}</small>
           </button>) : (
-          <button type="button" class="ml-zeile" onDblClick={() => { const d = direktWahl(); if (d) setMailFenster({ d }); }} classList={{ an: direktWahl()?.mid === (x.l.quelle ?? x.l.id), neu: !liveIstGelesen(x.l) }}
+          <button type="button" class="ml-zeile" onContextMenu={(e) => menue(e, x)} onDblClick={() => { const d = direktWahl(); if (d) setMailFenster({ d }); }} classList={{ an: direktWahl()?.mid === (x.l.quelle ?? x.l.id), neu: !liveIstGelesen(x.l) }}
             onClick={() => { m.onWahl(null); setEntwurf(null); setDirektWahl({ pf: pfVon(aktuell().slice(4)) ?? '', art: 'Posteingang', mid: x.l.quelle ?? x.l.id, kopf: `Von ${x.l.vonName || x.l.von} <${x.l.von}>`, betreff: x.l.betreff, zeit: x.l.zeit, live: x.l }); }}>
             <span class="ml-kopf"><b>{x.l.vonName || x.l.von}</b><small>{zeitText(x.l.zeit)}{x.l.anhaenge ? ' · 📎' : ''}</small></span>
             <span class="ml-betreff">{x.l.betreff || '(ohne Betreff)'}</span>
@@ -175,6 +203,9 @@ export function MailsMitte(m: Mitte): JSX.Element {
           </button>)}</For>
       </Show>
     </div>
+    {/* Schreiben als Pop-up (ab Werk): geschlossen wird über Verwerfen oder Senden – Verwerfen fragt, wenn schon etwas geschrieben ist */}
+    <Show when={!schreibenRechts() && entwurf()} keyed>{(e) => <Schwebefenster titel={e.betreff || 'Neue Mail'} schluessel="mailschreiben" breite={780} hoehe={680} kopfAusInhalt ohneKreuz onZu={() => setEntwurf(null)}>
+      <Schreiben e={e} /></Schwebefenster>}</Show>
     {/* Doppelklick: die Mail in einem eigenen Fenster – groß zum Lesen, mit „Loslösen“ auch auf den zweiten Bildschirm */}
     <Show when={mailFenster()} keyed>{(f) => <Schwebefenster titel="Mail" schluessel="mail" breite={900} hoehe={720} onZu={() => setMailFenster(null)}>
       <div class="ml-fenster">{'z' in f ? <MailLesen z={f.z} imFenster heftzwecke={() => null} standard={() => null} /> : <DirektLesen d={f.d} />}</div></Schwebefenster>}</Show>
@@ -200,7 +231,7 @@ export function MailLesen(p: { z: Zeile; heftzwecke: () => JSX.Element; standard
   const [i] = createResource(() => p.z.id, (id) => ruf<Inhalt>(`/api/mail/inhalt?id=${encodeURIComponent(id)}`).then((x) => { setGelesen({ id, i: x }); return x; },
     (e: Error) => ({ text: e.message, anhaenge: [], an: [], cc: [], nurVorschau: true })));
   return <div class="ml-rechts">
-    <Show when={!p.imFenster && entwurf()} keyed>{(e) => <Schreiben e={e} />}</Show>
+    <Show when={!p.imFenster && schreibenRechts() && entwurf()} keyed>{(e) => <Schreiben e={e} />}</Show>
     <Kartenrahmen label="Mail" titel={String(p.z.werte.betreff ?? '(ohne Betreff)')} heftzwecke={p.heftzwecke()}>
       <p class="still-text">Von {vonText(p.z)} &lt;{String(p.z.werte.von ?? '')}&gt; · {zeitText(p.z.werte.zeit)}<Show when={i()?.an.length}> · an {i()!.an.join(', ')}</Show></p>
       <MailText adresse={i() && !i()!.nurVorschau ? `/api/mail/html?id=${encodeURIComponent(p.z.id)}` : null} text={i()?.text} laedt={i.loading} />
@@ -219,7 +250,7 @@ export function MailLesen(p: { z: Zeile; heftzwecke: () => JSX.Element; standard
 }
 /** Rechts ohne gewählte Mail: eine neue Mail, eine direkt aus dem Postfach (Gesendet, Posteingang ohne Eintrag) oder der Hinweis. */
 export function MailOhneWahl(): JSX.Element {
-  return <Show when={entwurf()} keyed fallback={<Show when={direktWahl()} keyed fallback={<p class="still-text ml-leer">Eine Mail anklicken – hier steht sie dann zum Lesen.</p>}>{(d) => <DirektLesen d={d} />}</Show>}>
+  return <Show when={schreibenRechts() && entwurf()} keyed fallback={<Show when={direktWahl()} keyed fallback={<p class="still-text ml-leer">Eine Mail anklicken – hier steht sie dann zum Lesen.</p>}>{(d) => <DirektLesen d={d} />}</Show>}>
     {(e) => <div class="ml-rechts"><Schreiben e={e} /></div>}</Show>;
 }
 /** Eine Mail direkt aus dem Postfach lesen; aus dem Posteingang lässt sie sich einem Projekt zuordnen – dann steht sie im Posteingang des Bauportals. */
@@ -271,23 +302,64 @@ function MailEditor(p: { e: Entwurf; onWert: (text: string, html: string) => voi
 }
 function Schreiben(p: { e: Entwurf }): JSX.Element {
   const [w, setW] = createSignal<Entwurf>({ ...p.e });
-  const setze = (k: keyof Entwurf, v: string) => setW({ ...w(), [k]: v });
+  const setze = (k: 'an' | 'cc' | 'betreff' | 'von', v: string) => setW({ ...w(), [k]: v });
   const [laeuft, setLaeuft] = createSignal(false), [frage, setFrage] = createSignal(false);
+  // Anhänge (Wunsch 12.12.2026): über den Knopf oder hineingezogen; ab 25 MB die Frage „Link oder Anhang“
+  const [dateien, setDateien] = createSignal<MailDatei[]>(p.e.dateien ?? []);
+  const [laden, setLaden] = createSignal(0), [gross, setGross] = createSignal<File[]>([]);
+  let wahl!: HTMLInputElement;
+  const hoch = async (f: File, link: boolean) => {
+    setLaden((n) => n + 1);
+    try { const r = await ruf<{ id: string; name: string; groesse: number }>(`/api/mail/datei?name=${encodeURIComponent(f.name)}`, f); setDateien((d) => [...d, { ...r, link }]); }
+    catch (e) { fehlerMelden(e); } finally { setLaden((n) => n - 1); }
+  };
+  const anhaengen = (fs: File[]) => {
+    const zuGross = fs.filter((f) => f.size > DATEI_HOECHSTENS);
+    if (zuGross.length) hinweis(`${zuGross.map((f) => `„${f.name}“`).join(', ')} ist größer als ${mb(DATEI_HOECHSTENS)} – das geht auch als Link nicht.`, { art: 'fehler' });
+    const ok = fs.filter((f) => f.size && f.size <= DATEI_HOECHSTENS);
+    for (const f of ok.filter((x) => x.size <= ANHANG_GRENZE)) void hoch(f, false);
+    setGross((g) => [...g, ...ok.filter((x) => x.size > ANHANG_GRENZE)]);
+  };
+  /** die Antwort auf „Link oder Anhang“: die Datei hochladen, die nächste große fragt danach */
+  const entscheiden = (f: File, link: boolean) => { setGross((g) => g.filter((x) => x !== f)); void hoch(f, link); };
+  const vorher = untrack(ablageZiel);
+  setAblageZiel({ titel: 'Anhang für die Mail', dateien: anhaengen });
+  onCleanup(() => setAblageZiel(vorher));
+  const mitDateien = () => ({ ...w(), dateien: dateien() });
   // Abbrechen verwirft mit Rückfrage (Bedienregel) – nur wenn schon etwas geschrieben ist
-  const verwerfen = () => (JSON.stringify(w()) === JSON.stringify(p.e) ? setEntwurf(null) : setFrage(true));
+  const verwerfen = () => (JSON.stringify(mitDateien()) === JSON.stringify({ ...p.e, dateien: p.e.dateien ?? [] }) ? setEntwurf(null) : setFrage(true));
   const senden = () => {
     if (!w().an.includes('@')) { hinweis('Bitte eine E-Mail-Adresse bei „An“ eintragen.', { art: 'fehler' }); return; }
     if (!w().betreff.trim()) { hinweis('Bitte einen Betreff eintragen.', { art: 'fehler' }); return; }
+    if (laden() || gross().length) { hinweis('Erst die Anhänge fertig machen.', { art: 'fehler' }); return; }
     setLaeuft(true);
-    void ruf<{ ab: string }>('/api/mail/senden', w()).then((r) => { setEntwurf(null); hinweis(`Geht um ${zeitText(r.ab).slice(-5)} hinaus – bis dahin links unter „Postausgang“ zurückholbar.`); }, fehlerMelden).finally(() => setLaeuft(false));
+    const d = dateien();
+    void ruf<{ ab: string }>('/api/mail/senden', { ...w(), anhaenge: d.filter((x) => !x.link).map((x) => x.id), links: d.filter((x) => x.link).map((x) => ({ id: x.id, name: x.name, groesse: x.groesse })), linkBasis: partnerAdresse() }).then((r) => { setEntwurf(null); hinweis(`Geht um ${zeitText(r.ab).slice(-5)} hinaus – bis dahin links unter „Postausgang“ zurückholbar.`); }, fehlerMelden).finally(() => setLaeuft(false));
   };
   const vonOptionen = () => (postfaecher() ?? []).filter((x) => x.senden).map((x) => ({ wert: x.id, titel: x.adresse }));
   return <Kartenrahmen label="Schreiben" titel={w().betreff || 'Neue Mail'}>
     <div class="ml-schreiben">
       <label>Von <Auswahlliste titel="Von" wert={w().von} optionen={vonOptionen()} onWert={(v) => setze('von', v)} /></label>
-      <For each={FELDER}>{(f) => <label>{f.titel} <FeldEingabe feld={f} wert={w()[f.name as keyof Entwurf] || null} sofort ohneBeschriftung ohneKi onWert={(v) => setze(f.name as keyof Entwurf, String(v ?? ''))} /></label>}</For>
+      <For each={FELDER}>{(f) => <label>{f.titel} <FeldEingabe feld={f} wert={w()[f.name as 'an' | 'cc' | 'betreff'] || null} sofort ohneBeschriftung ohneKi onWert={(v) => setze(f.name as 'an' | 'cc' | 'betreff', String(v ?? ''))} /></label>}</For>
       <MailEditor e={p.e} onWert={(text, html) => setW({ ...w(), text, html })} />
-      <Show when={frage()} fallback={<div class="knopf-reihe"><span class="zt-luecke" />
+      <div class="ml-dateien" aria-label="Anhänge">
+        <For each={dateien()}>{(d) => <span class="ml-datei">📎 {d.name}<Show when={d.groesse}><small> ({mb(d.groesse)})</small></Show>
+          <label class="ml-datei-link" title="Statt im Anhang als Link übers Partnerportal – die Datei liegt dort so lange, wie das Büro es eingestellt hat">
+            <input type="checkbox" checked={d.link} onChange={(e) => { const an = e.currentTarget.checked; setDateien((l) => l.map((x) => (x.id === d.id ? { ...x, link: an } : x))); }} /> als Link</label>
+          <button type="button" class="knopf klein still" aria-label={`${d.name} entfernen`} onClick={() => setDateien((l) => l.filter((x) => x.id !== d.id))}>✕</button></span>}</For>
+        <Show when={laden()}><span class="still-text klein-text">Wird hochgeladen …</span></Show>
+        <button type="button" class="knopf klein" onClick={() => wahl.click()}>📎 Anhang …</button>
+        <input ref={wahl} type="file" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; anhaengen(f); }} />
+      </div>
+      <Show when={gross()[0]}>{(f) => <div class="hinweis-kasten ml-gross" role="alertdialog" aria-label="Link oder Anhang?">
+        <span><b>„{f().name}“ hat {mb(f().size)}.</b><small> Ab 25 MB nehmen viele Mailserver einen Anhang nicht an. Als Link liegt die Datei im Partnerportal, solange das Büro es eingestellt hat.</small></span>
+        <button type="button" class="knopf" onClick={() => entscheiden(f(), false)}>Als Anhang</button>
+        <button type="button" class="knopf haupt" onClick={() => entscheiden(f(), true)}>Als Link</button></div>}</Show>
+      <Show when={frage()} fallback={<div class="knopf-reihe">
+        {/* wo geschrieben wird – gemerkt; der Entwurf geht mit */}
+        <button type="button" class="knopf klein still" onClick={() => { setEntwurf(mitDateien()); setSchreibenRechts(!schreibenRechts()); merken('bp.mails.schreibenrechts', schreibenRechts()); }}>
+          {schreibenRechts() ? 'Als Pop-up schreiben' : 'Rechts neben der Liste schreiben'}</button>
+        <span class="zt-luecke" />
         <button type="button" class="knopf" onClick={verwerfen}>Verwerfen</button>
         <button type="button" class="knopf haupt" disabled={laeuft()} onClick={senden}>Senden</button></div>}>
         <VerwerfenFrage onWeiter={() => setFrage(false)} onVerwerfen={() => setEntwurf(null)} /></Show>

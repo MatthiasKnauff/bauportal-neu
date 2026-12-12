@@ -68,7 +68,8 @@ export const POST_EINSTELLUNG_AB_WERK = { plan_erinnern: true, vorlauf: 7, lueck
 // Schwelle. Ab Werk angelegt (Grundausstattung); die Liste der Regeln steht im Programm.
 const REGEL_WAHL = ZUTUN_REGELN.map((r) => ({ wert: r.key, titel: r.titel }));
 export const WIE_WAHL = [{ wert: 'aus', titel: 'aus' }, { wert: 'liste', titel: 'nur Liste' }, { wert: 'meldung', titel: 'Meldung' }, { wert: 'mail', titel: 'Mail' }];
-export const UMFANG_WAHL = [{ wert: 'alle', titel: 'allen Ereignissen' }, { wert: 'todos', titel: 'meinen To-dos' }];
+// Wortlaut 12.12.2026: „alle“ / „nur übernommene“ (die To-dos, die ich übernommen habe)
+export const UMFANG_WAHL = [{ wert: 'alle', titel: 'alle' }, { wert: 'todos', titel: 'nur übernommene' }];
 /** Benachrichtigungen je Projekt (05.12.2026, ein Regler): lauter = was in der Liste steht, kommt mindestens als Meldung; leiser = höchstens Liste; aus = nichts aus diesem Projekt */
 export const PROJEKT_STUFEN = [{ wert: '', titel: 'wie eingestellt' }, { wert: 'lauter', titel: 'lauter' }, { wert: 'leiser', titel: 'leiser' }, { wert: 'aus', titel: 'aus' }];
 export const zutunProjekt: ObjektModell = {

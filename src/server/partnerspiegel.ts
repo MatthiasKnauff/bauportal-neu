@@ -12,6 +12,7 @@ import { Dienstfehler } from './ablage';
 import { pdfAus } from './druck';
 import { mitsehenSetzen } from './mitsehen';
 import { UNTERLAGEN, type Partnerdateien, type Unterlage, FOTO_SCHLUESSEL } from './partner';
+import { DATEI_HOECHSTENS } from './maildatei';   // die größte Datei, die als Link hierher kommt
 
 /** Was gespiegelt wird – Tabelle → Schlüsselspalte. Andere Tabellen nimmt der Spiegel nicht an. */
 export const SPIEGEL: Record<string, string> = {
@@ -20,8 +21,10 @@ export const SPIEGEL: Record<string, string> = {
 };
 
 /** Schlüssel der Dateien im Spiegel: der Bauzeitenplan als PDF je Freigabe, die Unterlagen des Auftrags je Angebot. */
-export const dateiSchluessel = { plan: (freigabe: string) => `p${freigabe}`, vergabe: (freigabe: string) => `v${freigabe}`, unterlage: (art: Unterlage, angebot: string) => `u${art}-${angebot}` };
-const SCHLUESSEL = new RegExp(`^((p|v|u(${UNTERLAGEN.map((u) => u.art).join('|')})-)[0-9a-f-]{36}|f[0-9a-f-]{36}-[0-9a-f-]{36})$`);
+export const dateiSchluessel = { plan: (freigabe: string) => `p${freigabe}`, vergabe: (freigabe: string) => `v${freigabe}`, unterlage: (art: Unterlage, angebot: string) => `u${art}-${angebot}`,
+  /** eine Datei aus dem Mailclient, als Link verschickt – sie bleibt, solange der Link gilt (danach fehlt sie in „behalten“ und geht) */
+  mail: (id: string) => `m${id}` };
+const SCHLUESSEL = new RegExp(`^((p|v|m|u(${UNTERLAGEN.map((u) => u.art).join('|')})-)[0-9a-f-]{36}|f[0-9a-f-]{36}-[0-9a-f-]{36})$`);
 
 const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'partnerportal');
 const datei = (s: string) => path.join(ordner(), s);
@@ -39,6 +42,7 @@ export function dateienAusDemSpiegel(): Partnerdateien {
       for (const n of existsSync(ordner()) ? readdirSync(ordner()) : []) { const m = FOTO_SCHLUESSEL.exec(n); if (m && p.has(m[1]!)) (aus[m[1]!] ??= []).push(n); }
       return aus; },
     foto: async (k) => (FOTO_SCHLUESSEL.test(k) && existsSync(datei(k)) ? readFileSync(datei(k)) : null),
+    mailDatei: async (id) => (existsSync(datei(dateiSchluessel.mail(id))) ? readFileSync(datei(dateiSchluessel.mail(id))) : null),
   };
 }
 
@@ -74,7 +78,7 @@ export function partnerspiegelRouten(app: FastifyInstance, e: { db: Db }): void 
     return { ok: true };
   });
   app.register(async (inner) => {
-    inner.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: 120 * 1024 * 1024 }, (_req, body, fertig) => fertig(null, body));
+    inner.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: DATEI_HOECHSTENS }, (_req, body, fertig) => fertig(null, body));
     inner.addHook('onRequest', async (req, reply) => { if (!(await erlaubt(req))) return nein(reply); });
     /** Trennen (vom verbundenen Bauportal): der Schlüssel ist weg, ein anderes Bauportal kann sich verbinden. */
     inner.post('/abgleich/trennen', async () => { await schluesselSetzen(db, null); schluessel = ''; await db.query("delete from kern_meta where schluessel = 'partnerportal.stand'"); return { ok: true }; });

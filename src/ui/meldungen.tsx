@@ -19,9 +19,9 @@ import { heuteIso, datumText } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { eigeneRegelSetzen, jeRegel, meineRegeln } from './allesoffen';
 
-const WAHL = [{ wert: '', titel: 'wie im Büro' }, ...WIE_WAHL];
-const UMFANG = [{ wert: '', titel: 'wie im Büro' }, ...UMFANG_WAHL];
-const WIE_TITEL: Record<string, string> = Object.fromEntries(WIE_WAHL.map((x) => [x.wert, x.titel]));
+/** Wo eine Einstellung herkommt (12.12.2026 statt der Spalte „im Büro“): klein neben der Wahl – „Büro“ oder „persönlich“, persönlich mit dem Weg zurück */
+const Herkunft = (p: { eigen: boolean; zurueck: () => void }) => <span class="meld-herkunft">{p.eigen
+  ? <>persönlich · <button type="button" class="verweis-knopf" title="Wieder wie im Büro" onClick={() => p.zurueck()}>wie Büro</button></> : 'Büro'}</span>;
 const feld = (objekt: string, name: string) => modell(objekt).felder.find((f) => f.name === name)!;
 /** Zahl der Hinweise je Regel – „jetzt 3“, leer bei 0. */
 const Zaehler = (p: { n: { liste: number; melden: number } | undefined; wie?: string }) => <span class="meld-zahl" classList={{ leer: !p.n?.liste }}
@@ -59,7 +59,7 @@ export function MeldungenBuero(): JSX.Element {
       <p class="still-text klein-text">Je Adresse in einer Mail zusammen. Erinnerungen, deren Termin mehr als drei Tage zurückliegt, gehen nie nachträglich hinaus.</p>
       <Einzeln objekt="mailserver" id={MAILSERVER_ID} felder={['buendeln', 'uhrzeit']} />
     </Kartenrahmen></Show>
-    <Kartenrahmen label="Benachrichtigungen in „Alles offen“" titel="Benachrichtigungen in „Alles offen“">
+    <Kartenrahmen label="Benachrichtigungen" titel="Benachrichtigungen">
     <p class="still-text klein-text">Je Art: aus · nur Liste („Alles offen“) · Meldung (dazu eine Windows-Meldung über Edge, wer sie auf dem Gerät eingeschaltet hat) · Mail (dazu eine Mail, gebündelt wie die Erinnerungen). „Meldung/Mail zu“: zu allen Ereignissen der Art oder nur zu den übernommenen (meine To-dos). Dazu für wen (leer: alle Beteiligten), für welche Projekte und ab welcher Schwelle; je Projekt lauter oder leiser in der Projektkarte. Die Zahl zeigt, wie viele Punkte die Art gerade für dich erzeugen würde.</p>
     <table ref={spaltenZiehbar('meldungen.regeln')} class="zutun-regeln meld-regeln">
       <thead><tr><th>Art</th><th>Wie</th><th>Meldung/Mail zu</th><th>Schwelle</th><Show when={schreiben()}><th>für</th></Show><th>Projekte</th><th>jetzt (live)</th></tr></thead>
@@ -100,6 +100,9 @@ export function MeineMeldungen(): JSX.Element {
   const wieWahl = (key: string) => String(eigen(key)?.werte.wie ?? '');
   const zurueck = () => lebende('zutun_zustand').filter((x) => x.werte.benutzer === ich().id && (x.werte.aus === true || String(x.werte.bis ?? '') > heuteIso()));
   const zahl = createMemo(() => jeRegel());
+  // nur die Arten, die mich angehen (12.12.2026): die das Büro für mich (oder alle) eingestellt hat und deren Sache ich sehen darf
+  const regelnFuerMich = createMemo(() => { const b = regelnFuer(lebende('zutun_regel'), [], { teams: lebende('projektteam'), benutzer: lebende('benutzer') });
+    return ZUTUN_REGELN.filter((r) => (!r.objekt || darf(r.objekt, 'lesen')) && (!b[r.key]!.fuer.length || b[r.key]!.fuer.includes(ich().id) || !!eigen(r.key))); });
   return (
     <>
       <Kartenrahmen label="Benachrichtigungen per Mail" titel="Benachrichtigungen per Mail">
@@ -109,15 +112,16 @@ export function MeineMeldungen(): JSX.Element {
       <FeldEingabe feld={feld('benutzer', 'erinnerung')} wert={meins().erinnerung ?? ''} onWert={(w) => konto('erinnerung', w)} />
       </Kartenrahmen>
       <BenachrichtigungSchalter />
-      <Kartenrahmen label="Benachrichtigungen in „Alles offen“" titel="Benachrichtigungen in „Alles offen“">
+      <Kartenrahmen label="Benachrichtigungen" titel="Benachrichtigungen">
       <table ref={spaltenZiehbar('zutun.regeln')} class="zutun-regeln">
-        <thead><tr><th>Art</th><th>im Büro</th><th>für mich</th><th>Meldung/Mail zu</th><th>Schwelle</th><th>jetzt (live)</th></tr></thead>
-        <tbody><For each={ZUTUN_REGELN}>{(r) => (
+        <thead><tr><th>Art</th><th>für mich</th><th>Meldung/Mail zu</th><th>Schwelle</th><th>jetzt (live)</th></tr></thead>
+        <tbody><For each={regelnFuerMich()}>{(r) => (
           <tr>
             <td><b>{r.titel}</b><br /><span class="still-text klein-text">{r.text}</span></td>
-            <td>{WIE_TITEL[buero()[r.key]!.wie]}{r.schwelle ? ` · ${buero()[r.key]!.wert} ${r.schwelle.einheit}` : ''}</td>
-            <td><Auswahlliste titel={`${r.titel}: für mich`} optionen={WAHL} wert={wieWahl(r.key)} onWert={(w) => setzen(r.key, { wie: w, an: null })} /></td>
-            <td><Auswahlliste titel={`${r.titel}: Meldung/Mail zu`} optionen={UMFANG} wert={String(eigen(r.key)?.werte.umfang ?? '')} onWert={(w) => setzen(r.key, { umfang: w })} /></td>
+            <td><Auswahlliste titel={`${r.titel}: für mich`} optionen={WIE_WAHL} wert={wieWahl(r.key) || buero()[r.key]!.wie} onWert={(w) => setzen(r.key, { wie: w, an: null })} />
+              <Herkunft eigen={!!wieWahl(r.key)} zurueck={() => setzen(r.key, { wie: '', an: null })} /></td>
+            <td><Auswahlliste titel={`${r.titel}: Meldung/Mail zu`} optionen={UMFANG_WAHL} wert={String(eigen(r.key)?.werte.umfang || buero()[r.key]!.umfang)} onWert={(w) => setzen(r.key, { umfang: w })} />
+              <Herkunft eigen={!!eigen(r.key)?.werte.umfang} zurueck={() => setzen(r.key, { umfang: '' })} /></td>
             <td><Show when={r.schwelle}>{(s) => <label class="zutun-schwelle"><input type="number" min="0" max="365" aria-label={`${r.titel}: ${s().titel}`} placeholder={String(buero()[r.key]!.wert ?? '')}
               value={eigen(r.key)?.werte.wert == null ? '' : String(eigen(r.key)!.werte.wert)}
               onChange={(e) => setzen(r.key, { wert: e.currentTarget.value === '' ? null : Number(e.currentTarget.value) })} /> <span class="still-text klein-text">{s().titel}</span></label>}</Show></td>

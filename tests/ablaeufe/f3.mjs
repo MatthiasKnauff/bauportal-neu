@@ -28,8 +28,11 @@ const messen = async (was, tun, fertig) => {
   }, [tun.toString(), fertig.toString()]);
   console.log(`     ${was}: ${ms.toFixed(0)} ms`); return ms;
 };
-const m1 = await messen('Klick auf Zeile -> Karte', () => document.querySelectorAll('tbody tr:not([aria-hidden])')[5].click(), () => !!document.querySelector('.karte h2'));
-const m2 = await messen('Klick auf andere Zeile', () => document.querySelectorAll('tbody tr:not([aria-hidden])')[9].click(), () => document.querySelector('.karte h2').textContent === document.querySelectorAll('tbody tr:not([aria-hidden])')[9].querySelector('td:not(.haken-zelle)').textContent);
+// die Karte zeigt den Eintrag: im Kopf oder (mit Reitern ohne Kopf, 12.12.2026) im Feld „Name“
+/** zeigt die Karte diesen Eintrag – im Kopf oder (mit Reitern ohne Kopf, 12.12.2026) in einem Feld? */
+const kartenZeigt = (name) => a.evaluate((n) => document.querySelector('.karte h2')?.textContent === n || [...document.querySelectorAll('.karte input')].some((i) => i.value === n), name);
+const m1 = await messen('Klick auf Zeile -> Karte', () => document.querySelectorAll('tbody tr:not([aria-hidden])')[5].click(), () => { const n = document.querySelectorAll('tbody tr:not([aria-hidden])')[5].querySelector('td:not(.haken-zelle)').textContent; return document.querySelector('.karte h2')?.textContent === n || [...document.querySelectorAll('.karte input')].some((i) => i.value === n); });
+const m2 = await messen('Klick auf andere Zeile', () => document.querySelectorAll('tbody tr:not([aria-hidden])')[9].click(), () => { const n = document.querySelectorAll('tbody tr:not([aria-hidden])')[9].querySelector('td:not(.haken-zelle)').textContent; return document.querySelector('.karte h2')?.textContent === n || [...document.querySelectorAll('.karte input')].some((i) => i.value === n); });
 const m3 = await messen('Sortieren nach Ort (5004 Zeilen)', () => [...document.querySelectorAll('th button')].find((b) => b.textContent.startsWith('Ort')).click(), () => !!document.querySelector('th[aria-sort=ascending] button')?.textContent.startsWith('Ort'));
 const m4 = await messen('Suche tippen', () => { const s = document.querySelector('.suche'); s.value = 'dach bochum'; s.dispatchEvent(new Event('input', { bubbles: true })); }, () => /\d+ von 5004/.test(document.querySelector('.zaehler').textContent));
 ok(Math.max(m1, m2) < 50, 'Klickreaktion unter 50 ms');
@@ -39,23 +42,24 @@ await a.locator('input.suche:visible').first().fill('');
 // Tastatur
 await a.locator('input.suche:visible').first().fill('Firma 0042 GmbH');
 await a.locator('input.suche:visible').first().press('ArrowDown');
-await a.locator('.karte h2').waitFor(); const erster = (await a.locator(Z).first().innerText()).split('	')[0]; ok((await a.locator('.karte h2').innerText()) === erster, 'Suche + Pfeil runter öffnet den ersten Treffer: ' + erster);
+await a.locator('.karte').waitFor(); await a.waitForTimeout(200); const erster = (await a.locator(Z).first().innerText()).split('	')[0]; ok(await kartenZeigt(erster), 'Suche + Pfeil runter öffnet den ersten Treffer: ' + erster);
 await a.locator('input.suche:visible').first().fill('');
 await a.locator('.tabelle-rollen').focus();
 await a.keyboard.press('End');
 await a.locator(Z + '.gewaehlt').waitFor({ timeout: 3000 });
 ok(await a.locator(Z + '.gewaehlt').evaluate((e) => { const r = e.getBoundingClientRect(), k = e.closest('.tabelle-rollen').getBoundingClientRect(); return r.bottom <= k.bottom + 1 && r.top >= k.top; }), 'Ende: letzte Zeile gewählt und sichtbar');
 await a.keyboard.press('Home'); await a.keyboard.press('ArrowDown'); await a.keyboard.press('ArrowDown');
-const name3 = await a.locator('.karte h2').innerText();
+const name3 = (await a.locator(Z + '.gewaehlt td:not(.haken-zelle)').first().innerText()).trim();   // der gewählte Eintrag (die Karte hat mit Reitern keinen Kopf)
 await a.keyboard.press('Enter');
 ok(await a.evaluate(() => document.activeElement?.closest('.karte') !== null && document.activeElement.tagName === 'INPUT'), 'Enter springt ins erste Feld der Karte');
 await a.keyboard.press('Escape');
 ok(await a.evaluate(() => document.activeElement?.classList.contains('tabelle-rollen')), 'Esc: zurück in die Tabelle');
+const vorEntf = parseInt(await a.locator('.zaehler').first().innerText(), 10);
 await a.keyboard.press('Delete');
 await a.getByText(`„${name3}“ gelöscht.`).waitFor();
-ok(await a.getByText('5002 Kontakte').isVisible(), 'Entf löscht');
+ok(await a.getByText(`${vorEntf - 1} Kontakte`).isVisible(), 'Entf löscht');
 await a.keyboard.press('Control+z');
-await a.getByText('5004 Kontakte').waitFor();
+await a.getByText(`${vorEntf} Kontakte`).waitFor();
 ok(true, 'Strg+Z holt zurück');
 
 // Spalten

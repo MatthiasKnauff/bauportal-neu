@@ -30,6 +30,7 @@ import { endungVon as endung } from '../kern/ablageordner';
 import { htmlText as sicher } from '../kern/xml';
 import { festlegen, passwortPruefen, zugang, zugangHtml, zuruecksetzenAnfordern, zuruecksetzenGilt } from './partnerpasswort';
 import { jsonAus } from '../kern/werttext';
+import { MAILDATEI, mailLinkDatei } from './maildatei';
 
 const SCHLUESSEL = /^[A-Za-z0-9_-]{24,64}$/;
 const MIT_PASSWORT = new Set(['angebot', 'vergabe']);
@@ -208,6 +209,8 @@ export interface Partnerdateien {
   fotos(positionen: string[]): Promise<Record<string, string[]>>;
   /** ein Foto (JPG, PNG, WebP) – null: gibt es nicht */
   foto(schluessel: string): Promise<Buffer | null>;
+  /** eine Datei, die aus dem Mailclient als Link verschickt wurde (server/maildatei.ts) – null: gibt es nicht oder abgelaufen */
+  mailDatei(id: string): Promise<Buffer | null>;
 }
 /** Foto an einer LV-Position (Online-Angebot): Position und Dokument stehen im Schlüssel – so findet die Seite sie ohne eigene Tabelle */
 export const FOTO_SCHLUESSEL = /^f([0-9a-f-]{36})-([0-9a-f-]{36})$/;
@@ -227,7 +230,8 @@ export function dateienHier(db: Db, register: Modulregister): Partnerdateien {
     fotos: async (positionen) => { const aus: Record<string, string[]> = {};
       for (const d of await positionsFotos(db, positionen)) (aus[d.position] ??= []).push(fotoSchluessel(d.position, d.id));
       return aus; },
-    foto: async (k) => { const m = FOTO_SCHLUESSEL.exec(k), d = m ? (await positionsFotos(db, [m[1]!])).find((x) => x.id === m[2]) : undefined; return d ? d.holen() : null; } };
+    foto: async (k) => { const m = FOTO_SCHLUESSEL.exec(k), d = m ? (await positionsFotos(db, [m[1]!])).find((x) => x.id === m[2]) : undefined; return d ? d.holen() : null; },
+    mailDatei: (id) => mailLinkDatei(db, id) };
 }
 
 /** Dateien zum Online-Angebot (unterschriebene Seite, Unterlagen wie Datenblätter): PDF oder Foto, bis 20 MB je Sendung,
@@ -403,6 +407,15 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       if (feld(req, 'zurueck') === '1') return hin(reply, s, 'unterschrift');
       return antwort(reply, 200, seite('Unterschrift', zeichnenHtml(s, '', 'danke')));
     });
+  });
+  // eine Datei aus dem Mailclient, als Link verschickt (12.12.2026): ohne Anmeldung, solange der Link gilt – die Kennung ist der Schlüssel
+  app.get('/partner/d/:id/:name', async (req, reply) => {
+    const { id, name } = req.params as { id: string; name: string };
+    const b = MAILDATEI.test(id) ? await e.dateien.mailDatei(id) : null;
+    if (!b) return antwort(reply, 404, seite('Link abgelaufen', '<p>Diese Datei gibt es hier nicht (mehr) – der Link ist abgelaufen. Bitte fragen Sie beim Absender nach.</p>'));
+    const n = name.replace(/[\u0000-\u001f"\\/]+/g, '').slice(0, 180) || 'Datei';
+    return reply.header('content-type', 'application/octet-stream').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff')
+      .header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(n)}`).send(b);
   });
   app.get('/partner/:s/unterlage/:art', async (req, reply) => {
     const { s, art } = req.params as { s: string; art: string }, u = UNTERLAGEN.find((x) => x.art === art);
