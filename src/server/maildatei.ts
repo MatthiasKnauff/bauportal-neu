@@ -69,13 +69,13 @@ export function linkBlock(l: { id: string; name: string; groesse: number }[], ba
 
 export function maildateiRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   const { db } = e;
-  mkdirSync(ordner(), { recursive: true });
   // die Datei im Rohformat (kein Base64 – auch große Dateien gehen so in einem Stück; den Parser dafür hat der Server schon, server/ifc.ts)
   app.post('/api/mail/datei', { preHandler: e.nurAngemeldet, bodyLimit: DATEI_HOECHSTENS }, async (req) => {
     const inhalt = req.body as Buffer, name = nameSauber(String((req.query as { name?: string }).name ?? ''));
     if (!Buffer.isBuffer(inhalt) || !inhalt.length) throw new Ablehnung('Die Datei ist leer');
     await aufraeumen(db);
     const id = randomUUID();
+    mkdirSync(ordner(), { recursive: true });   // erst beim ersten Anhang – ohne Mailclient braucht der Server den Ordner nicht
     writeFileSync(mailDateiPfad(id), inhalt);
     await db.query('insert into kern_maildatei (id, name, groesse, benutzer) values ($1, $2, $3, $4)', [id, name, inhalt.length, req.benutzer!.id]);
     return { id, name, groesse: inhalt.length };
