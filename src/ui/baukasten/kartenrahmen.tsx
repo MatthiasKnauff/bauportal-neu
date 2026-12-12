@@ -22,7 +22,7 @@ export function Kartenrahmen(p: {
   knoepfe?: JSX.Element;              // eigene Knöpfe im Kopf, vor der Heftzwecke (z. B. ‹ › beim Blättern)
   heftzwecke?: JSX.Element;           // die Heftzwecke der rechten Seite (vom Rahmen)
   onZu?: () => void;                  // „‹ Liste“ am Handy; ohne Heftzwecke auch ein Kreuz
-  unterKopf?: JSX.Element;            // Zeile unter dem Kopf (z. B. „3 von 42“ beim Blättern)
+  unterKopf?: JSX.Element;            // Zeile unter Kopf und Reitern (z. B. „3 von 42“ beim Blättern)
   schliessenZeichen?: string;         // anderes Zeichen für das Kreuz
   reiter?: KartenReiter[];            // Reiter oben; der gewählte zeigt seinen Inhalt statt children
   reiterWahl?: number; onReiterWahl?: (i: number) => void;
@@ -54,7 +54,6 @@ export function Kartenrahmen(p: {
           <Show when={p.onZu && !p.heftzwecke}><button class="knopf still nur-breit" aria-label="Karte schließen" title="Schließen (Esc)" onClick={p.onZu}>{p.schliessenZeichen ?? '×'}</button></Show>
         </div>
       </Show>
-      <Show when={!eigen()}>{p.unterKopf}</Show>
       <Show when={reiter().length}>
         <div class="karte-reiter" role="tablist" aria-label={`${p.label} – Reiter`}>
           <For each={reiter()}>{(r, i) => <button type="button" role="tab" class={r.marke?.() ?? ''} aria-selected={wahl() === i()} onClick={() => p.onReiterWahl?.(i())}>{r.titelText?.() ?? r.titel}</button>}</For>
@@ -62,6 +61,8 @@ export function Kartenrahmen(p: {
           <Show when={!kopf() && p.onZu && !p.ohneKopf}><button class="knopf still nur-schmal" onClick={p.onZu}>‹ Liste</button></Show>
         </div>
       </Show>
+      {/* unter den Reitern (12.12.2026): so springen die Reiter nicht, wenn die Zeile (z. B. „8 von 27“) kommt oder geht */}
+      <Show when={!eigen()}>{p.unterKopf}</Show>
       <div class="karte-inhalt" classList={{ 'ohne-rand': !!p.ohneInhaltRand }}>
         <Show when={reiter().length} fallback={p.children}>{reiter()[wahl()]!.inhalt()}</Show>
       </div>

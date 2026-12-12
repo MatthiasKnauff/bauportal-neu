@@ -95,6 +95,8 @@ await a.screenshot({ path: '/tmp/pruef/lvbearb.png' });
 // Blättern in der Karte der Position („1 von n“) – in der Reihenfolge des Baums
 { await a.keyboard.press('Escape'); const pz = a.locator('.lvt-zeilen .lvt-zeile[data-id]:not(.titel)'); await pz.first().click(); await a.waitForTimeout(300);
   const bl = a.locator('.platz-rechts .karte-blaettern'); const t0 = await bl.innerText().catch(() => '');
+{ const lage = await a.evaluate(() => { const b = document.querySelector('.platz-rechts .karte-blaettern'), r = document.querySelector('.platz-rechts .karte-reiter'); return b && r ? b.getBoundingClientRect().top > r.getBoundingClientRect().top : null; });
+  if (lage !== null) ok(lage, '„n von m“ steht unter den Reitern – die Reiter springen nicht (12.12.2026)'); }
   await bl.getByRole('button', { name: 'Nächster Eintrag' }).click().catch(() => {}); await a.waitForTimeout(300);
   const t1 = await bl.innerText().catch(() => '');
   ok(/^‹?\s*1 von \d+/.test(t0.trim()) && /2 von/.test(t1) && await a.locator('.lvt-zeile.gewaehlt').count() >= 1, `Blättern in der Karte: ${t0.replace(/\s+/g, ' ')} → ${t1.replace(/\s+/g, ' ')}`); }

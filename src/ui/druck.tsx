@@ -349,8 +349,9 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
     else ausfuehren({ objekt: 'druckeinstellung', art: 'anlegen', objektId: neueKennung(), werte: { ausdruck: a.id, stelle: s, wert } }, 'Druckeinstellung ändern');
   };
   // „Im Ausdruck zeigen“ ist an, solange nicht „aus“ gespeichert ist; Texte zeigen die Vorgabe, solange nichts Eigenes da ist.
-  const wertVon = (f: Feld & { stelle: string; vorgabe?: string }): Wert =>
-    f.art === 'ja_nein' ? (f.stelle.endsWith('.aus') ? e()[f.stelle] !== 'ja' : e()[f.stelle] === 'ja') : (e()[f.stelle] || f.vorgabe || '');
+  /** Wert einer Stellschraube für die Anzeige (ja/nein als Schalter) – aus den Einstellungen des Büros oder (Auswahl) denen dieses Ausdrucks */
+  const wertVon = (f: Feld & { stelle: string; vorgabe?: string }, q: Einstellungen = e()): Wert =>
+    f.art === 'ja_nein' ? (f.stelle.endsWith('.aus') ? q[f.stelle] !== 'ja' : q[f.stelle] === 'ja') : (q[f.stelle] || f.vorgabe || '');
   const wertSetzen = (f: Feld & { stelle: string; vorgabe?: string }, w: Wert) =>
     setzen(f.stelle, f.art === 'ja_nein' ? ((f.stelle.endsWith('.aus') ? !w : !!w) ? 'ja' : '') : (String(w ?? '') === (f.vorgabe ?? '') ? '' : String(w ?? '')));
 
@@ -384,6 +385,10 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const projektId = () => (m.projektFeld === 'id' ? p.objekt : m.projektFeld ? String(sicht[a.objekt]?.[p.objekt]?.werte[m.projektFeld] ?? '') : '');
   const perMail = () => { const id = p.objekt, teile = ohne(), k = karte(); setOffen(null); perMailSenden(a.id, id, teile, k); };
   const schrauben = createMemo(() => stellschrauben(a, m, stelle()));
+  // Arten der Vorschau: Ansehen, Skizzieren (wo der Ausdruck es vorsieht); Layout bearbeiten gehört in die Verwaltung (Entscheidung 11.12.2026) –
+  // die Art „Layout“ gibt es nur, wenn die Vorschau von dort als Layouteditor geöffnet wurde
+  const arten = () => [{ wert: 'ansehen', titel: 'Ansehen' }, ...(skizzierbar && darf('skizzenstrich', 'schreiben') && projektId() ? [{ wert: 'skizzieren', titel: 'Skizzieren' }] : []),
+    ...(ausVerwaltung && einstellen() && darf('drucklayout', 'schreiben') ? [{ wert: 'layout', titel: 'Layout' }] : [])];
   const [einstellungOffen, setEinstellungOffen] = createSignal(false);
 
   // Angeklickt ist ein Verzeichnis (Überschrift oder Spalte): dann lassen sich die Spalten frei wählen und ordnen
@@ -410,12 +415,9 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
             <Show when={einzeln}>
               <div class="druck-arten">
                 <button type="button" class="knopf klein druck-einstellungen-knopf" aria-expanded={einstellungOffen()} onClick={() => setEinstellungOffen(!einstellungOffen())}>{einstellungOffen() ? 'Einstellungen ▾' : 'Einstellungen ▴'}</button>
-                <FeldEingabe knoepfeKlein feld={{ name: 'modus', titel: 'Ansicht', art: 'auswahl', optionen: [{ wert: 'ansehen', titel: 'Ansehen' },
-                  ...(skizzierbar && darf('skizzenstrich', 'schreiben') && projektId() ? [{ wert: 'skizzieren', titel: 'Skizzieren' }] : []),
-                  // Layout bearbeiten gehört in die Verwaltung (Entscheidung 11.12.2026): die Art „Layout“ gibt es nur, wenn die Vorschau von dort
-                  // als Layouteditor geöffnet wurde – in der gewöhnlichen Vorschau führt „Layout …“ in die Verwaltung
-                  ...(ausVerwaltung && einstellen() && darf('drucklayout', 'schreiben') ? [{ wert: 'layout', titel: 'Layout' }] : [])] }}
-                  wert={modus()} onWert={(w) => setModus((w as 'ansehen') || 'ansehen')} />
+                {/* nur, wenn es etwas zu wählen gibt (12.12.2026: „Ansicht: Ansehen“ allein war nur Platz) */}
+                <Show when={arten().length > 1}><FeldEingabe knoepfeKlein feld={{ name: 'modus', titel: 'Ansicht', art: 'auswahl', optionen: arten() }}
+                  wert={modus()} onWert={(w) => setModus((w as 'ansehen') || 'ansehen')} /></Show>
               </div>
             </Show>
             <Show when={karte() && modus() === 'ansehen'}>{(_) => <div class="druck-massstab">
@@ -434,9 +436,6 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
                 <button type="button" class="knopf still klein" onClick={() => setWertWahl(null)}>Zurück zu den Einstellungen</button>
               </div>)}
             </Show>
-            <Show when={einzeln && modus() === 'ansehen' && !wertWahl()}>
-              <p class="still-text klein-text">Werte und Positionen in der Vorschau anklicken – geändert wird dort, wo sie herkommen.</p>
-            </Show>
             <Show when={modus() === 'skizzieren'}><Skizzenwerkzeug ziel={ziel} wert={werkzeug()} onWert={setWerkzeug} reihe={p.unterschreiben} dabei={() => mit()?.dabei() ?? []}
               einladen={() => skizzeEinladen({ ziel, projekt: projektId(), name: `${a.titel}${objektname(m, sicht[a.objekt]?.[p.objekt]?.werte ?? {}) ? ` ${objektname(m, sicht[a.objekt]?.[p.objekt]?.werte ?? {})}` : ''}` })} /></Show>
             <Show when={modus() === 'layout'}><Layouteditor a={a} m={m} e={e} gilt={buero()['seite.vorlage'] ?? ''} setzen={setzen} blatt={blatt} jePx={jePx} blockTitel={(id) => stellschrauben(a, m, id).titel}
@@ -446,10 +445,11 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
                 Gilt nur für diesen Ausdruck, die Einstellungen des Büros bleiben. */}
             <Show when={a.fassungen?.length || teile.length || lvWahl().length || obenSchalter.length || waehlbar}>
               <h3>Was drucken?</h3>
+              <div class="druck-auswahl">
               <Show when={a.fassungen}>{(f) => <FeldEingabe knoepfeKlein feld={{ name: 'fassung', titel: 'Fassung', art: 'auswahl', optionen: f().map((x) => ({ wert: x.ausdruck, titel: x.titel })) }}
                 wert={a.id} onWert={(w) => { if (w && w !== a.id) fassungWechseln(String(w)); }} />}</Show>
-              <For each={teile}>{(t) => <FeldEingabe feld={{ name: `teil_${t.titel}`, titel: t.titel, art: 'ja_nein' }} wert={!ohne().includes(t.titel)} onWert={() => umschalten(t.titel)} />}</For>
-              <For each={lvWahl()}>{(f) => <FeldEingabe knoepfeKlein feld={f} wert={mitTeilen()[f.stelle] ?? f.vorgabe ?? ''} onWert={(w) => waehlen(f.stelle, w === true ? 'ja' : w === false ? 'nein' : String(w ?? ''))} />}</For>
+              <For each={teile}>{(t) => <FeldEingabe kompakt feld={{ name: `teil_${t.titel}`, titel: t.titel, art: 'ja_nein' }} wert={!ohne().includes(t.titel)} onWert={() => umschalten(t.titel)} />}</For>
+              <For each={lvWahl()}>{(f) => <FeldEingabe kompakt knoepfeKlein feld={f} wert={wertVon(f, mitTeilen())} onWert={(w) => waehlen(f.stelle, w === true ? 'ja' : w === false ? 'nein' : String(w ?? ''))} />}</For>
               <For each={obenSchalter.filter((f) => !f.name.endsWith('_schaetzung') || wertVon(obenSchalter.find((g) => f.name.startsWith(g.name) && g.name !== f.name) ?? f))}>{(f) =>
                 <FeldEingabe knoepfeKlein feld={f} wert={wertVon(f)} onWert={(w) => wertSetzen(f, w)} />}</For>
               <Show when={waehlbar}>{(wb) => { const k = (id: string) => `${wb().objekt}:${id}`, mit = () => waehlbare().filter((x) => !ohne().includes(k(x.id)));
@@ -457,6 +457,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
                   <Auswahlliste titel={wb().titel} wert={null} optionen={waehlbare().map((x) => ({ wert: x.id, titel: wb().name(x.werte, (o, id) => sicht[o]?.[id]?.werte) }))}
                     platzhalter={`${mit().length} von ${waehlbare().length} im Ausdruck`} gewaehlt={(w) => !ohne().includes(k(w))} onWert={(w) => umschalten(k(w))}
                     haken={{ titel: 'mitdrucken', an: (w) => !ohne().includes(k(w)), onHaken: (w, an) => { if (an === ohne().includes(k(w))) umschalten(k(w)); } }} /></div>; }}</Show>
+              </div>
             </Show>
             <Show when={(p.umfaenge?.length ?? 0) > 1}>
               <h3>Was drucken?</h3>

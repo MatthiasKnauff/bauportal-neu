@@ -145,6 +145,8 @@ export function FeldEingabe(p: {
   objekt?: string;       // Modell des Eintrags: Schlagworte schlagen vor, was an anderen Einträgen schon steht
   breit?: boolean;       // über die ganze Breite (z. B. der Name in der Karte)
   klein?: boolean;       // kleine Beschriftung (z. B. Felder neben einer Zeile der Unterliste)
+  /** Stellschraube kompakt (12.12.2026): eng untereinander, kleiner Schalter, Text einzeilig – für Listen von Schaltern (z. B. „Was drucken?“) */
+  kompakt?: boolean;
   kurz?: boolean;        // Stellschraube: Kurzname des Feldes als Beschriftung (der volle Titel als Hinweis) – wo wenig Platz ist
   /** Stellschraube: kleine Auswahlknöpfe (z. B. die Einstellungen neben der Druckvorschau – sonst wirkt es vollgestopft) */
   knoepfeKlein?: boolean;
@@ -176,7 +178,7 @@ export function FeldEingabe(p: {
   const knoepfe = () => p.feld.art === 'auswahl' && !p.feld.eigeneWerte && (p.feld.kartenBreite ?? 3) === 3 && (!!p.feld.alsKnoepfe || !(p.feld.alsListe || p.feld.optionen!.length > 4));
   const typ = () => (p.feld.art === 'email' ? 'email' : p.feld.art === 'telefon' ? 'tel' : 'text');
   return (
-    <div class="feld" data-art={p.feld.art} data-geerbt={geerbt() || undefined} style={p.feld.kartenBreite ? { '--karten-breite': String(p.feld.kartenBreite) } : undefined} classList={{ 'mit-fehler': !!p.fehler, klein: !!p.klein, knoepfe: knoepfe(), quer: p.feld.art === 'ja_nein', 'ohne-beschriftung': !!p.ohneBeschriftung,
+    <div class="feld" data-art={p.feld.art} data-geerbt={geerbt() || undefined} style={p.feld.kartenBreite ? { '--karten-breite': String(p.feld.kartenBreite) } : undefined} classList={{ 'mit-fehler': !!p.fehler, klein: !!p.klein, kompakt: !!p.kompakt, knoepfe: knoepfe(), quer: p.feld.art === 'ja_nein', 'ohne-beschriftung': !!p.ohneBeschriftung,
       breit: p.breit || (!p.feld.kartenBreite && ['langtext', 'mehrfach', 'schlagworte'].includes(p.feld.art)) || (!p.feld.kartenBreite && p.feld.art === 'auswahl' && p.feld.kacheln) || (!p.feld.kartenBreite && p.feld.art === 'auswahl' && !p.feld.eigeneWerte && !p.feld.alsListe && p.feld.optionen!.length <= 4 && p.feld.optionen!.length > 2) }}>
       <label for={id} title={p.kurz && p.feld.kurz ? p.feld.titel : undefined}>{p.kurz && p.feld.kurz ? p.feld.kurz : p.feld.titel}{p.feld.pflicht ? ' *' : ''}<Show when={geerbt()}><span class="herkunft herkunft-geerbt" title="Leer – es gilt dieser Wert. Wer hier etwas einträgt, weicht davon ab.">{p.erbe!.von}</span></Show>
         <Show when={p.herkunft}><span class={`herkunft herkunft-${p.herkunft}`} title="Dieser Wert wurde nicht von Hand eingegeben. Sobald du ihn änderst, gilt er als eingegeben.">{HERKUNFT[p.herkunft!] ?? p.herkunft}</span></Show>

@@ -234,6 +234,9 @@ main { flex: 1; min-height: 0; display: flex; }
 .unterliste-name { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: calc(4 * var(--px)); }
 .unterliste-neben { display: grid; grid-template-columns: 1fr 1fr; gap: calc(6 * var(--px)) calc(8 * var(--px)); padding: calc(4 * var(--px)) 2px 2px; }
 .feld.klein label { font-size: calc(11 * var(--px)); }   /* Stellschraube klein */
+.feld.kompakt { min-height: 0; gap: calc(6 * var(--px)); } .feld.kompakt > label { font-size: calc(13 * var(--px)); line-height: 1.25; }   /* Stellschraube kompakt */
+.feld.kompakt > .schalter { width: calc(32 * var(--px)); height: calc(18 * var(--px)); } .feld.kompakt > .schalter span { width: calc(14 * var(--px)); height: calc(14 * var(--px)); }
+.feld.kompakt > .schalter.aktiv span { transform: translateX(calc(14 * var(--px))); }
 .unterliste-neu { width: 100%; min-height: calc(34 * var(--px)); padding: 0 calc(10 * var(--px)); border: 1px dashed var(--rand-stark); border-radius: calc(calc(9 * var(--px)) * var(--rund)); background: transparent; font: inherit; }
 .unterliste .anzahl { margin-left: calc(6 * var(--px)); padding: 0 calc(7 * var(--px)); border-radius: calc(999 * var(--px)); background: var(--akzent-hell); color: var(--akzent); font-size: calc(11 * var(--px)); }
 /* Bilder eines Objekts in dessen Karte */
@@ -258,6 +261,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .druck-blatt { flex: 1; min-width: 0; overflow: auto; background: var(--still); border-radius: calc(calc(10 * var(--px)) * var(--rund)); padding: calc(14 * var(--px)); }
 .druck-seite { width: calc(280 * var(--px)); flex: none; overflow: auto; display: flex; flex-direction: column; gap: calc(12 * var(--px)); }
 .druck-seite h3 { font-size: calc(14 * var(--px)); margin: 0; }
+.druck-auswahl { display: flex; flex-direction: column; gap: calc(4 * var(--px)); }   /* „Was drucken?“ eng untereinander (12.12.2026) */
 .skizze-werkzeug { display: flex; flex-direction: column; gap: calc(10 * var(--px)); }
 .skizze-auswahlrahmen { position: fixed; z-index: 300; border: 1.5px dashed #2a5bd7; background: rgba(42, 91, 215, .08); pointer-events: none; }
 /* Baustein Unterschrift: Zeichenfeld hell mit Linie, wie auf Papier */
