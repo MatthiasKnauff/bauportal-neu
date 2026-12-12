@@ -69,7 +69,13 @@ export function bieterEntfernen(e: MouseEvent, a: Zeile, bitteNichtBeachten: (a:
 }
 
 /** Spaltenbreiten ab Werk (die Tabelle ist fest eingeteilt, damit jede Firma einzeilig bleibt und nichts waagerecht rollt) */
-const BREITE: Record<string, string> = { bieter: '34%', an: '24%', stand: '9.5rem', zuletzt: '5.5rem', senden: '6rem', angeschrieben: '6.5rem', nachfassen: '9rem', eingang: '7rem' };
+// Nachverfolgen ebenso fest (12.12.2026: ohne feste Breiten verteilte der Browser die Spalten bei jedem Wechsel des Stands neu – „Stand“ sprang,
+// „zuletzt“ brach nach jedem Buchstaben um); dort nimmt die Bieter:in den übrigen Platz
+const BREITE: Record<string, string> = { bieter: '34%', an: '24%', stand: '9.5rem', zuletzt: '6rem', senden: '6rem', angeschrieben: '6.5rem', nachfassen: '9rem', eingang: '7rem',
+  projekt: '7.5rem', lv: '8rem', abgabe: '6rem', fragen: '7rem', tun: '12.5rem' };
+
+/** angeklickte Bieter:in (Angebot) – rechts steht dann ihre Adresskarte (Versand & Rücklauf, Nachverfolgen; 12.12.2026) */
+export const [vrGewaehlt, setVrGewaehlt] = createSignal<string | null>(null);
 
 export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; /** Spalte Projekt (Nachverfolgen über alle Projekte, 09.12.2026) */ mitProjekt?: boolean; onLv?: (lv: string) => void; onEinzeln?: (a: Zeile) => void; onBitteNichtBeachten?: (a: Zeile) => void;
   onErinnern?: (a: Zeile) => void;   // Nachverfolgen: je Firma „📞 angerufen“ und „✉ erinnern“ (nur diese Firma)
@@ -132,15 +138,17 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; /** Spalte 
   const [feld, setFeld] = createSignal<{ x: number; y: number } | null>(null);
   const sichtbar = () => spw.sichtbare().map((x) => SPALTEN.find((y) => y.name === x.name)!);
   let tab!: HTMLTableElement;
-  const fest = !p.mitLv && !p.onErinnern;   // Versand & Rücklauf: fest eingeteilt, jede Firma einzeilig
+  const nachverfolgen = !!p.mitLv || !!p.onErinnern;
+  const breite = (n: string) => (n === 'bieter' && nachverfolgen ? undefined : BREITE[n]);
   return (
     <div class="ps-rollen">
-      <table class="preisspiegel versand" classList={{ 'vr-fest': fest }} ref={tab} style={spw.tabellenStil()}>
+      <table class="preisspiegel versand vr-fest" classList={{ 'vr-kompakt': nachverfolgen }} ref={tab} style={spw.tabellenStil()}>
         <thead><tr title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setFeld({ x: e.clientX, y: e.clientY }); }}>
-          <For each={sichtbar()}>{(x) => <th style={{ width: spw.kopfBreite(x.name, fest ? BREITE[x.name] : undefined) }} {...spw.ziehbar(x.name)}>{x.titel}<i class="griff" {...spw.griff(x.name, { vorher: () => spw.festhaltenAus(tab), passend: () => spw.passendAus(tab) })} /></th>}</For></tr></thead>
+          <For each={sichtbar()}>{(x) => <th style={{ width: spw.kopfBreite(x.name, breite(x.name)) }} {...spw.ziehbar(x.name)}>{x.titel}<i class="griff" {...spw.griff(x.name, { vorher: () => spw.festhaltenAus(tab), passend: () => spw.passendAus(tab) })} /></th>}</For></tr></thead>
         <tbody>
           <For each={p.bieter}>{(a) => (<>
-            <tr classList={{ 'vr-faellig': nachfassenFaellig(a, heute()), 'vr-ab': ruecklaufVon(a) === 'gibt_nicht_ab', 'vr-offen': auf().has(a.id) }}>
+            <tr classList={{ 'vr-faellig': nachfassenFaellig(a, heute()), 'vr-ab': ruecklaufVon(a) === 'gibt_nicht_ab', 'vr-offen': auf().has(a.id), gewaehlt: vrGewaehlt() === a.id }}
+              onClick={(e) => { if (!(e.target as HTMLElement).closest('button, a, input, select, textarea, .auswahlliste')) setVrGewaehlt(a.id); }}>
               <For each={sichtbar()}>{(x) => <td class={`vr-sp-${x.name}`}>{x.zelle(a)}</td>}</For>
             </tr>
             <Show when={auf().has(a.id)}><tr class="vr-det"><td colSpan={sichtbar().length}><BieterEinzelheiten a={a} onEinzeln={p.onEinzeln} /></td></tr></Show>
@@ -170,6 +178,7 @@ function BieterEinzelheiten(p: { a: Zeile; onEinzeln?: (a: Zeile) => void }): JS
       .map((l) => ({ wert: l.id, titel: `LV ${nummerUndName(l.werte)}` })); };
   const notizen = () => notizenVon(a());
   let eingabe!: HTMLInputElement;
+  const [inArbeit, setInArbeit] = createSignal<string | null>(null);
   return (
     <div class="vr-einzel">
       <div class="vr-einzel-an">
@@ -195,7 +204,14 @@ function BieterEinzelheiten(p: { a: Zeile; onEinzeln?: (a: Zeile) => void }): JS
         <Show when={st() === 'abgegeben'}><p class="still-text klein-text">Angebot eingegangen am {datum(a().werte.eingang)} – Preise unter „Angebote & Preisspiegel“.</p></Show>
       </div>
       <div class="vr-notizen" aria-label="Telefonnotizen">
-        <For each={notizen()}>{(n, i) => <div class="vr-notiz"><i>{i() + 1}</i><span class="vr-zeit">{zeitText(n.werte.zeit)}</span><span>{String(n.werte.text ?? '')}<Show when={n.werte.wer}><small> · {String(n.werte.wer)}</small></Show></span>
+        {/* per Klick änderbar (Wunsch 12.12.2026 – keine Dokumentationspflicht): Enter oder Verlassen speichert, Esc verwirft */}
+        <For each={notizen()}>{(n, i) => <div class="vr-notiz"><i>{i() + 1}</i><span class="vr-zeit">{zeitText(n.werte.zeit)}</span>
+          <Show when={inArbeit() === n.id} fallback={<span class="vr-notiz-text" classList={{ aenderbar: darf('telefonnotiz', 'schreiben') }} title={darf('telefonnotiz', 'schreiben') ? 'Klicken zum Ändern' : undefined}
+            onClick={() => { if (darf('telefonnotiz', 'schreiben')) setInArbeit(n.id); }}>{String(n.werte.text ?? '')}<Show when={n.werte.wer}><small> · {String(n.werte.wer)}</small></Show></span>}>
+            <input class="vr-notiz-feld" value={String(n.werte.text ?? '')} aria-label="Telefonnotiz ändern" ref={(el) => queueMicrotask(() => el.focus())}
+              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { e.currentTarget.value = String(n.werte.text ?? ''); e.currentTarget.blur(); } }}
+              onBlur={(e) => { const t = e.currentTarget.value.trim(); setInArbeit(null); if (t && t !== String(n.werte.text ?? '')) ausfuehren({ objekt: 'telefonnotiz', art: 'aendern', objektId: n.id, werte: { text: t } }, 'Telefonnotiz ändern'); }} />
+          </Show>
           <Show when={darf('telefonnotiz', 'loeschen')}><button type="button" class="knopf klein still" aria-label="Notiz löschen" onClick={() => ausfuehren({ objekt: 'telefonnotiz', art: 'loeschen', objektId: n.id }, 'Telefonnotiz löschen')}>✕</button></Show></div>}</For>
         <Show when={a().werte.nachfassen && !fertig()}><div class="vr-notiz naechst"><i>↻</i><span class="vr-zeit">{datum(a().werte.nachfassen)}</span><span>wieder anrufen</span></div></Show>
         <Show when={!fertig() && darf('telefonnotiz', 'schreiben')}>

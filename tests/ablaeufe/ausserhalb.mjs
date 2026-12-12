@@ -38,9 +38,10 @@ if (await reiter.count()) { await reiter.click(); await pop.waitForTimeout(500);
 const knopf = pop.locator('.auswahlliste-knopf').first();
 if (await knopf.count()) { await knopf.click(); await pop.waitForTimeout(300); ok(await pop.locator('.auswahlliste-fenster').count() === 1 && await a.locator('.auswahlliste-fenster').count() === 0, 'Auswahlliste klappt im herausgezogenen Fenster auf'); await pop.keyboard.press('Escape'); }
 await pop.close(); await a.waitForTimeout(700);
-ok(await a.locator('.schwebefenster').count() === 1 && await a.locator('.schwebefenster.draussen').count() === 0, 'eigenes Fenster zu: das Fenster ist wieder in der Seite');
+// „Zurück zum Tab“ bzw. Schließen des freien Fensters dockt die rechte Seite wieder an (Wunsch 12.12.2026, vorher bewegliches Fenster)
+ok(await a.locator('.schwebefenster').count() === 0 && await a.locator('.platz-rechts').count() === 1, 'eigenes Fenster zu: die Details stehen wieder rechts');
+ok(await a.locator('.platz-rechts .hinaus-knopf').count() === 1, 'angedockt: ⧉ für das freie Fenster gleich daneben');
 // ein Dialog (Neue Version) genauso
-await a.getByRole('button', { name: 'Wieder rechts andocken' }).first().click(); await a.waitForTimeout(400);
 await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await a.getByRole('button', { name: /Neue Version/ }).click();
 const d = a.getByRole('dialog').last(); await d.waitFor();
 const [pop2] = await Promise.all([c.waitForEvent('page'), d.getByRole('button', { name: /^Loslösen/ }).click()]);
@@ -48,5 +49,14 @@ await pop2.waitForTimeout(800);
 ok(await pop2.locator('.fenster-hinter.draussen').count() === 1 && await a.locator('.fenster-hinter').count() === 0, 'Dialog über „Loslösen“: steht draußen, die Seite ist frei');
 await pop2.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(800);
 ok(await a.locator('.fenster-hinter').count() === 0 && pop2.isClosed(), 'Abbrechen im Dialog draußen: Dialog zu, eigenes Fenster auch');
+// die Druckvorschau draußen: „Schließen“ schließt sie wirklich, das freie Fenster geht mit zu (Wunsch 12.12.2026)
+await a.goto(B + '/?app=adressen'); await a.waitForTimeout(2000);
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken', exact: true }).click();
+const dv = a.getByRole('dialog', { name: /Druckvorschau/ }); await dv.waitFor(); await a.waitForTimeout(600);
+const [pop3] = await Promise.all([c.waitForEvent('page'), dv.getByRole('button', { name: /^Loslösen/ }).click()]);
+await pop3.waitForTimeout(800);
+ok(await pop3.getByRole('dialog', { name: /Druckvorschau/ }).count() === 1, 'Druckvorschau draußen');
+await pop3.getByRole('button', { name: 'Schließen', exact: true }).click(); await a.waitForTimeout(800);
+ok(pop3.isClosed() && await a.getByRole('dialog', { name: /Druckvorschau/ }).count() === 0, '„Schließen“ draußen: Druckvorschau zu, freies Fenster auch');
 ok(!fehler.length, 'keine Fehler ' + fehler.join(' | '));
 await br.close();

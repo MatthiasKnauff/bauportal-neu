@@ -26,9 +26,8 @@ await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click();
 await a.locator('.ansicht-kopf .kopf-lv .auswahlliste-knopf').click(); await a.getByRole('listbox', { name: 'Leistungsverzeichnis' }).getByRole('option', { name: /Malerarbeiten/ }).click(); await a.waitForTimeout(300);
 await a.locator('.lvt-kopf .ps-kopf-bieter', { hasText: firma.split(' ')[0] }).first().click();
 await a.locator('.karte').getByRole('button', { name: 'Angebotsbesprechung öffnen' }).click(); await a.waitForTimeout(800);
-await a.locator('.karte-reiter').getByRole('tab', { name: 'Auf Papier' }).click(); await a.waitForTimeout(200);
-const z = a.locator('.bsp-abgleich');
-await z.getByRole('button', { name: 'Im Ordner suchen' }).click();
+const z = a.locator('.bv-rechts');   // ohne Reiter (12.12.2026): „Im Ordner suchen“ steht in der Menüleiste, die Treffer unter dem Protokoll
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Im Ordner suchen' }).click();
 await z.locator('.bsp-funde').waitFor({ timeout: 20000 });
 ok(/Angebotsbesprechung .* unterschrieben\.pdf/.test(await z.locator('.bsp-funde').innerText()) && !/Notizen/.test(await z.locator('.bsp-funde').innerText()), 'Treffer: das unterschriebene Protokoll');
 await z.locator('.bsp-funde').getByRole('button', { name: 'Zuordnen' }).first().click(); await a.waitForTimeout(800);
@@ -39,8 +38,15 @@ ok(d && d.werte.ort === 'ablage' && /unterschrieben\.pdf$/.test(d.werte.pfad), '
 // Digital unterschreiben (wie bisher): erst ich, dann die Bieter:in – je zeichnen und antippen; danach mit Skizze in den Projektordner
 const zeichnen = async (u) => { const cb = await u.locator('canvas').boundingBox(); await a.mouse.move(cb.x + 30, cb.y + cb.height * 0.6); await a.mouse.down();
   for (let i = 1; i <= 10; i++) await a.mouse.move(cb.x + 30 + i * 24, cb.y + cb.height * (0.6 - (i % 2) * 0.2)); await a.mouse.up(); };
-await z.getByRole('button', { name: 'Digital unterschreiben' }).click();
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken', exact: true }).click();   // ein Knopf statt „Digital“ und „PDF“
 const dv = a.getByRole('dialog', { name: /Druckvorschau/ }); await dv.waitFor();
+// „Drucken“ bietet ausgefüllt oder blanko (12.12.2026) – eine Fassung in derselben Vorschau
+ok(await dv.getByRole('radio', { name: 'ausgefüllt' }).getAttribute('aria-checked') === 'true' && await dv.getByRole('radio', { name: 'blanko' }).count() === 1, 'Fassung: ausgefüllt gewählt, blanko wählbar');
+await dv.getByRole('radio', { name: 'blanko' }).click(); await a.waitForTimeout(800);
+{ const b2 = a.getByRole('dialog', { name: /blanko/ }); ok(await b2.count() === 1 && await b2.getByRole('radio', { name: 'blanko' }).getAttribute('aria-checked') === 'true', 'blanko: dieselbe Vorschau mit der leeren Fassung');
+  await b2.getByRole('radio', { name: 'ausgefüllt' }).click(); await a.waitForTimeout(800); }
+await dv.waitFor();
+await dv.getByRole('button', { name: 'Unterschreiben' }).click();
 let u = a.getByRole('dialog', { name: 'Unterschreiben' }); await u.waitFor();
 ok((await u.getByRole('radio', { name: /^Ich/ }).getAttribute('aria-checked')) === 'true', 'zuerst unterschreibe ich');
 if (await u.getByRole('radio', { name: 'Hier zeichnen' }).count()) await u.getByRole('radio', { name: 'Hier zeichnen' }).click();

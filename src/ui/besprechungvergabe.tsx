@@ -68,9 +68,9 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
       ...(schreiben && darf('dokument', 'schreiben') ? [{ titel: 'Einlesen …', zeichen: 'datei_hoch', gruppe: 'Papier', hilfe: 'Ausgefülltes Blatt als Scan oder Foto einlesen', tun: einlesen },
         { titel: 'Im Ordner suchen', zeichen: 'suche', gruppe: 'Papier', gesperrt: !mitProjektordner(String(l.werte.projekt ?? '')), hilfe: 'Im Projektordner nach dem unterschriebenen Protokoll suchen',
           tun: () => mitProtokoll(z.a, (x) => void besprechungImOrdnerSuchen(x)) }] : []),
-      ...(darf('skizzenstrich', 'schreiben') ? [{ titel: 'Digital', zeichen: 'unterschreiben', gruppe: 'Unterschreiben', hilfe: 'Am Tablet oder Handy vor Ort: erst die Bauleitung, dann die Bieter:in', gesperrt: !p && !schreiben,
-        tun: () => mitProtokoll(z.a, besprechungUnterschreiben) }] : []),
-      { titel: 'PDF', zeichen: 'pdf', gruppe: 'Unterschreiben', gesperrt: !p, hilfe: 'Protokoll als PDF ansehen', tun: () => { if (p) druckOeffnen('ava.besprechung', p.id); } },
+      // ein Knopf statt „Digital“ und „PDF“ (12.12.2026): die Druckvorschau – dort PDF, Drucken und Unterschreiben (erst die Bauleitung, dann die Bieter:in)
+      { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Protokoll', gesperrt: !p && !schreiben, hilfe: 'Druckvorschau: PDF, Drucken, digital unterschreiben – auch als Zwischenstand',
+        tun: () => mitProtokoll(z.a, besprechungUnterschreiben) },
       ...(!an && darf('angebot', 'schreiben') ? [{ titel: 'Vergeben …', zeichen: 'haken', gruppe: 'Vergabe', gesperrt: z.a.werte.ausgeschlossen === true || !z.w?.rang, hilfe: `Nach der Besprechung: an ${name(z.a.werte.bieter)} vergeben`, tun: () => setVergabe(z.a) }] : []),
       ...(an && an.id === z.a.id && (darf('bauvertrag', 'schreiben') || lebende('bauvertrag').some((b) => b.werte.angebot === an.id)) ? [{ titel: 'Bauvertrag', zeichen: 'vertrag', gruppe: 'Vergabe', tun: () => bauvertragOeffnen(an) }] : []),
       ...(an && darf('lv', 'schreiben') ? [{ titel: 'Vergabe aufheben', zeichen: 'zurueck', gruppe: 'Vergabe', hilfe: `Beauftragung von ${name(an.werte.bieter)} zurücknehmen`, tun: () => vergabeAufheben(l) }] : []),

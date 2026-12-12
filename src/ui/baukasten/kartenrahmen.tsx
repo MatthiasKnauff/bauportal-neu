@@ -41,7 +41,8 @@ export function Kartenrahmen(p: {
   const reiter = () => p.reiter ?? [];
   const wahl = () => Math.min(p.reiterWahl ?? 0, Math.max(0, reiter().length - 1));
   const eigen = () => !!reiter()[wahl()]?.ohneTitel;
-  const kopf = () => !p.ohneKopf && p.titel !== undefined && !eigen();
+  // rechte Seite mit Reitern (Heftzwecke vom Rahmen): keine Überschrift – oben stehen gleich die Reiter, rechts daneben die Knöpfe (Wunsch 12.12.2026)
+  const kopf = () => !p.ohneKopf && p.titel !== undefined && !eigen() && !(reiter().length && p.heftzwecke);
   return (
     <aside class={`karte ${p.klasse ?? ''}`} classList={{ 'ohne-rahmen': !!p.ohneRahmen, 'karte-breit': !!p.breit, untereinander: !!p.untereinander }} style={p.maxBreite ? { 'max-width': `calc(${p.maxBreite} * var(--px))` } : undefined} aria-label={p.label} ref={p.ref} tabindex={p.onKeyDown ? -1 : undefined} onKeyDown={p.onKeyDown}>
       <Show when={kopf()}>
@@ -58,6 +59,7 @@ export function Kartenrahmen(p: {
         <div class="karte-reiter" role="tablist" aria-label={`${p.label} – Reiter`}>
           <For each={reiter()}>{(r, i) => <button type="button" role="tab" class={r.marke?.() ?? ''} aria-selected={wahl() === i()} onClick={() => p.onReiterWahl?.(i())}>{r.titelText?.() ?? r.titel}</button>}</For>
           <Show when={!kopf() && (p.knoepfe || p.heftzwecke)}><span class="karte-reiter-zwecke">{p.knoepfe}{p.heftzwecke}</span></Show>
+          <Show when={!kopf() && p.onZu && !p.ohneKopf}><button class="knopf still nur-schmal" onClick={p.onZu}>‹ Liste</button></Show>
         </div>
       </Show>
       <div class="karte-inhalt" classList={{ 'ohne-rand': !!p.ohneInhaltRand }}>

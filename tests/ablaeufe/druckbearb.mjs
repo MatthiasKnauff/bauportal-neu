@@ -46,10 +46,8 @@ const f = a.getByRole('dialog', { name: /Eigenschaften/ }); await f.waitFor();
 ok(await f.isVisible() && await f.locator('.blaetter-pfeil').count() === 2, 'Position öffnet dasselbe Fenster wie aus der Tabelle (schwebend, mit ↑ ↓)');
 ok(await f.evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + 20)?.closest('.schwebefenster') === el; }), '… und liegt über der Druckvorschau');
 await f.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
-// Bearbeitbares zeigen – gemerkt
-await d.getByText('✎ Bearbeitbares zeigen').click(); await a.waitForTimeout(300);
-ok(await a.evaluate(() => localStorage.getItem('bp.druck.bearbeitbar')) === '1', '„Bearbeitbares zeigen“ gemerkt');
-ok(await wert('name').evaluate((el) => getComputedStyle(el).outlineStyle) === 'dashed', 'mit Rahmen');
+// „Bearbeitbares zeigen“ gibt es nicht mehr (12.12.2026): die Vorschau ist das PDF, Bearbeitbares zeigt sich beim Darüberfahren
+ok(await d.getByText('Bearbeitbares zeigen').count() === 0, 'kein „Bearbeitbares zeigen“');
 // PDF ohne Kennzeichen
 const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.lv', objekt: lv } });
 ok(r.ok(), 'PDF wie gewohnt');
@@ -60,5 +58,25 @@ ok(r.ok(), 'PDF wie gewohnt');
   ok(/LV 08 Druckprobe neu/.test(oben(seiten[1])) && new RegExp(pr.werte.name).test(oben(seiten[1])), 'Kopfzeile ab Seite 2: links das LV, rechts das Projekt');
   ok(!/LV 08 Druckprobe neu\s+\S/.test(oben(seiten[0])) || !new RegExp(pr.werte.name).test(oben(seiten[0])), 'erste Seite ohne Kopfzeile');
   ok(!/\u0001|\u0002/.test(seiten.join('')), 'im PDF keine Kennzeichen'); }
+// Auswahl wie in ORCA (12.12.2026): Teile und Positionen nur für diesen Ausdruck – die Vorschau folgt sofort
+await a.keyboard.press('Escape'); await a.waitForTimeout(300);
+if (await a.getByRole('dialog', { name: /Druckvorschau/ }).count()) { await a.getByRole('dialog', { name: /Druckvorschau/ }).getByRole('button', { name: 'Schließen', exact: true }).click(); await a.waitForTimeout(300); }
+await lvDrucken(a, pr.werte.name, /Druckprobe/);
+{ const v = a.getByRole('dialog', { name: /Druckvorschau/ }); await v.waitFor({ timeout: 15000 }); await a.waitForTimeout(800);
+  const blatt = () => v.locator('.druck-blatt .bogen').first().innerText();
+  ok(await v.getByText('Was drucken?').count() === 1 && await v.getByRole('switch', { name: 'Deckblatt' }).count() === 1 && await v.getByRole('switch', { name: 'Leistungen' }).count() === 1, 'Was drucken?: Deckblatt, Leistungen …');
+  ok(await v.getByText('Vorlagen verwalten …').count() === 0 && await v.locator('.druck-abschnitte').count() === 0, 'ohne „Vorlagen verwalten“ und „Abschnitte“');
+  ok(/Angebotsabgabe/.test(await blatt()), 'ab Werk mit Deckblatt');
+  await v.getByRole('switch', { name: 'Deckblatt' }).click(); await a.waitForTimeout(500);
+  ok(!/Angebotsabgabe/.test(await blatt()) && /Angaben zur Ausschreibung/.test(await blatt()), 'Deckblatt ab: verschwindet sofort aus der Vorschau');
+  await v.getByRole('switch', { name: 'Deckblatt' }).click(); await a.waitForTimeout(500);
+  ok(/Angebotsabgabe/.test(await blatt()), 'Deckblatt wieder an');
+  ok(await v.getByRole('radiogroup', { name: /Ansichten der Fenster/ }).count() === 1 || await v.getByText('Ansichten der Fenster').count() >= 1, 'Ansichten der Fenster: alle / keine / wie an der Position');
+  // gilt nur für diesen Ausdruck: die Einstellung des Büros bleibt
+  const vorher = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.druckeinstellung ?? {};
+  await v.getByRole('switch', { name: /Nur Kurztexte/ }).click(); await a.waitForTimeout(500);
+  const nachher = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.druckeinstellung ?? {};
+  ok(Object.keys(nachher).length === Object.keys(vorher).length, 'Kurztexte: nur für diesen Ausdruck, keine Einstellung des Büros geändert');
+  await v.getByRole('button', { name: 'Schließen', exact: true }).click(); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

@@ -32,6 +32,7 @@ export interface Feld {
   inListe?: boolean;       // Spalte in der Tabelle (ab Werk gezeigt)
   spalte?: boolean;        // als Spalte wählbar, ab Werk aus (nur was als Spalte Sinn ergibt – nicht jedes Feld der Karte)
   breite?: number;         // Spaltenbreite in px
+  zeilen?: number;         // bei langtext: so viele Zeilen hoch (ab Werk 5) – z. B. Anschriften 3
   kartenBreite?: number;   // Breite in der Karte in Sechsteln (ab Werk 3 = halbe Breite; 6 = ganze), z. B. Anrede 1, Name 3
   ziel?: string;           // bei art = verweis: Name des Objekts, auf das verwiesen wird; bei art = mehrfach: mehrere Verweise darauf („a,b“)
   /** bei art = mehrfach, ziel = benutzer: auch Teams wählbar („t:<Team>“, wer später dazukommt, ist dabei) und Ausnahmen („-<Person>“) – gelesen über kern/personen.ts */

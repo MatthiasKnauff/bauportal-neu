@@ -1,7 +1,7 @@
 // Fensterbau (06.12.2026, wie Schüco Polyplan): Teilungsbaum, Vorlagen, Ändern, Ansicht, Text – und wie es ins LV geht.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { VORLAGEN, aufbauSchluessel, aufbauText, aufbauVon, aufheben, alsSvg, blaetter, feldMass, inMm, stulpMoeglich, stulpUm, teilen, teilungText, typSetzen, zeichne, type Aufbau } from '../src/module/ava/fensterbau';
+import { VORLAGEN, vorlagenFuer, aufbauSchluessel, aufbauText, aufbauVon, aufheben, alsSvg, blaetter, feldMass, inMm, stulpMoeglich, stulpUm, teilen, teilungText, typSetzen, zeichne, type Aufbau } from '../src/module/ava/fensterbau';
 import { ROHBAU, tuerenInsLv } from '../src/module/ava/tueren';
 
 const vorlage = (k: string, typ: Aufbau['typ'] = 'fenster', h = 1480): Aufbau => ({ typ, form: 'rechteck', feld: VORLAGEN.find((v) => v.k === k)!.bau(typ, h) });
@@ -166,4 +166,11 @@ test('Fensterbau: Stulp-Linie und Pfostenfläche bleiben im Umriss – Dreieck, 
       if (r.richtung === 'v' && xs.length) assert.ok(r.y >= Math.min(...xs) - 1 && r.y + r.h <= Math.max(...xs) + 1, `${form}/${k}: Pfosten ${r.y}–${r.y + r.h} im Umriss ${Math.min(...xs)}–${Math.max(...xs)}`);
     }
   }
+});
+
+test('Hebeschiebetür: die üblichen Schemata, Schiebeflügel vor dem festen Feld (12.12.2026)', () => {
+  const v = vorlagenFuer('hst'), c = v.find((x) => x.k === 'hs_c')!.bau('hst', 2300);
+  assert.deepEqual(blaetter(c).map((b) => b.art), ['fest', 'hs_l', 'hs_r', 'fest']);
+  assert.ok(!v.some((x) => x.k === 'stulp' || x.k.startsWith('bock')), 'keine Dreh-Kipp-Vorlagen bei der Hebeschiebetür');
+  assert.deepEqual(blaetter(vorlagenFuer('schiebe').find((x) => x.k === '2x1')!.bau('schiebe', 1400)).map((b) => b.art), ['s_r', 'fest']);
 });

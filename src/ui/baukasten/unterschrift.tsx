@@ -94,7 +94,7 @@ export function UnterschriftFenster(p: { onFertig: (g: Gesetzt) => void; onZu: (
             wert={wie()} onWert={(w) => setWie(w === 'meine' ? 'meine' : 'zeichnen')} />
         </Show>
         <Show when={amHandy()}>{(v) => <QrWarten v={v()} pfad="/api/handy/unterschrift" onFertig={() => void vomHandy()}
-          text={<><p><b>Mit dem Handy den Code scannen</b> und dort unterschreiben – die Unterschrift kommt hierher zurück.</p><button class="knopf klein still" onClick={() => setAmHandy(null)}>Doch hier zeichnen</button></>} />}</Show>
+          text={<><p><b>Mit dem Handy den Code scannen</b> und dort unterschreiben – die Unterschrift kommt hierher zurück.</p><button class="knopf" onClick={() => setAmHandy(null)}>← Zurück zur Auswahl</button></>} />}</Show>
         <Show when={!amHandy() && !handy()}><button class="knopf klein" onClick={() => void handyStart()}>📱 Am Handy unterschreiben …</button></Show>
         <Show when={!amHandy()}><Show when={wie() === 'zeichnen'} fallback={<img class="unterschrift-meine" src={`/api/konto/unterschrift?v=${Date.now()}`} alt="Meine gespeicherte Unterschrift" />}>
           <Zeichenfeld bereit={(f) => { feld = f; }} />

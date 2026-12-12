@@ -10,9 +10,9 @@ await a.locator('.projektwahl-knopf').first().click().catch(() => {}); await a.g
 await a.goto(B + '/?app=bautagebuch'); await a.waitForTimeout(2500);
 await a.getByRole('button', { name: 'PDF', exact: true }).first().click();
 const d = a.getByRole('dialog', { name: /Druckvorschau/ }); await d.waitFor(); await a.waitForTimeout(800);
-ok(!(await d.getByText('Bearbeitbares zeigen').isVisible()) && await d.getByRole('radio', { name: 'Skizzieren' }).isVisible(), 'zu: nur die Leiste Ansehen · Skizzieren · Layout');
+ok(!(await d.getByText('Was drucken?').isVisible()) && await d.getByRole('radio', { name: 'Skizzieren' }).isVisible(), 'zu: nur die Leiste Ansehen · Skizzieren · Layout');
 await d.getByRole('button', { name: /^Einstellungen/ }).click(); await a.waitForTimeout(300);
-ok(await d.getByText('Bearbeitbares zeigen').isVisible(), '„Einstellungen ▴“ klappt auf');
+ok(await d.getByText('Was drucken?').isVisible(), '„Einstellungen ▴“ klappt auf');
 await d.getByRole('button', { name: /^Einstellungen/ }).click(); await a.waitForTimeout(300);
 await d.getByRole('radio', { name: 'Skizzieren' }).click(); await a.waitForTimeout(500);
 ok(await d.locator('.skizze-werkzeug').isVisible(), 'Skizzieren: die Werkzeuge stehen da');

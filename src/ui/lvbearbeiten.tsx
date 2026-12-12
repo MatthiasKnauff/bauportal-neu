@@ -5,6 +5,7 @@
 // aus der Summe der Spalte. Bearbeiten in der Zelle (Enter eine Zeile tiefer, Tab zur nächsten Spalte), Auswahl wie in Windows,
 // Spalten wählen/ordnen/passend machen. Mit „struktur“ (LV bearbeiten) dazu: neue Zeilen, Gliederung, Nummerieren, Ziehen an der OZ,
 // Kopieren/Einfügen, Langtext, Löschen. Nach der Vergabe ist das LV gesperrt – 🔒 schaltet es bis zum Neuladen frei.
+import { vergabeAufheben } from './vergabeaufheben';
 import { abweichungHtml } from '../kern/abweichung';
 import { imPapierkorbAbgelegt } from '../kern/ablageordner';
 import { tasteAusFenster } from './baukasten/tasten';
@@ -540,7 +541,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     ...(p.struktur && lv() ? [
       ...(darf('lv_position', 'schreiben') ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true, tun: () => lvImport(lv()!) }] : []),
       ...lvDateiKnoepfe(lv()!)] : []),
-    ...(p.struktur && vergeben() ? [{ titel: gesperrt() ? 'Gesperrt' : 'Freigeschaltet', zeichen: 'schluessel', gruppe: 'Vertrag', an: !gesperrt(), tun: freischalten }] : []),
+    // vergeben: derselbe Knopf wie unter Aufträge, Besprechung & Vergabe und Preisspiegel (Wunsch 12.12.2026 statt „Gesperrt“) – Freischalten bleibt am Schloss im Baum
+    ...(p.struktur && vergeben() && darf('lv', 'schreiben') ? [{ titel: 'Vergabe aufheben', zeichen: 'zurueck', gruppe: 'Vertrag', tun: () => vergabeAufheben(lv()!) }] : []),
     ...(p.struktur && lv() && darf('lv', 'loeschen') ? [{ titel: 'Löschen', zeichen: 'loeschen', rot: true, gruppe: 'LV', rechts: true, tun: () => loesche(modell('lv'), lv()!) }] : []),
   ]));
   // ---------- Tastatur ----------

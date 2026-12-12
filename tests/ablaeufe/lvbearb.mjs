@@ -13,8 +13,9 @@ const n0 = await zeilen.count();
 console.log('     ' + (await zeilen.allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').slice(0, 50)).join(' | '));
 ok(n0 >= 2 && await a.locator('.lvt-zeile.titel').count() >= 0, `LV als Baum: ${n0} Zeilen`);
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
-const gesperrt = await leiste.getByRole('button', { name: 'Gesperrt' }).count();
-if (gesperrt) { await leiste.getByRole('button', { name: 'Gesperrt' }).click(); ok(true, 'vergeben: gesperrt, freischalten'); }
+// vergeben: in der Menüleiste „Vergabe aufheben“ wie in den anderen Stufen, freischalten am Schloss im Baum (12.12.2026)
+if (await a.locator('.lvt-sperre').count()) { ok(await leiste.getByRole('button', { name: 'Vergabe aufheben' }).count() === 1, 'vergeben: „Vergabe aufheben“ in der Menüleiste');
+  await a.locator('.lvt-sperre').first().click(); ok(true, 'vergeben: am Schloss freischalten'); }
 // neue Position unter der letzten, Kurztext tippen
 await zeilen.last().click(); await a.keyboard.press('Insert'); await a.waitForTimeout(400);
 await a.keyboard.press('Control+a'); await a.keyboard.type('Wand streichen'); await a.keyboard.press('Tab'); await a.waitForTimeout(200); await a.keyboard.type('42,5'); await a.keyboard.press('Enter'); await a.waitForTimeout(300);
@@ -133,10 +134,15 @@ ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 { const z = a.locator('.lvt-zeilen .lvt-zeile[data-id]:not(.titel)').first(); const oz = (await z.locator('.lvt-zelle').first().innerText()).match(/\d[\d.]*/)?.[0] ?? '';
   await z.locator('.lvt-zelle').nth(2).click(); await a.waitForTimeout(300);
   const k = a.locator('.karte').filter({ has: a.getByRole('button', { name: 'Details bearbeiten …' }) });
-  ok(await k.count() === 1 && (await k.locator('h2').first().innerText()).startsWith(oz), 'Position rechts: Kopf mit OZ ' + oz + ', „Details bearbeiten …“');
+  // ohne Überschrift (12.12.2026): oben gleich die Reiter Details · Kataloge · Bauteile
+  ok(await k.count() === 1 && await k.locator('.karte-kopf').count() === 0 && /^Details/.test(await k.locator('.karte-reiter').innerText()), 'Position rechts: ohne Kopf, oben die Reiter, „Details bearbeiten …“');
   ok(await k.locator('fieldset[data-gruppe="Weiteres"], fieldset[data-gruppe="Druck"]').count() === 0 && await k.getByRole('switch', { name: /Nachtragsposition/ }).count() === 1, '… nur die Felder wie bisher, Nachtrag als Schalter');
   await k.getByRole('button', { name: 'Details bearbeiten …' }).click(); await a.waitForTimeout(300);
-  ok(await a.locator('.schwebefenster').count() >= 1, '„Details bearbeiten …“ öffnet das Fenster „Eigenschaften“'); await a.keyboard.press('Escape'); }
+  ok(await a.locator('.schwebefenster').count() >= 1, '„Details bearbeiten …“ öffnet das Fenster „Eigenschaften“');
+  ok(await a.locator('.platz-rechts').count() === 0, 'solange „Eigenschaften“ offen ist, steht rechts nichts doppelt');
+  ok(await a.locator('.schwebefenster-kopf .blaetter-pfeil + .blaetter-pfeil + .hinaus-knopf').count() === 1, 'Loslösen gleich rechts neben ↑ ↓');
+  await a.locator('.schwebefenster').getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
+  ok(await a.locator('.platz-rechts').count() === 1, 'Fenster zu: rechts wieder da'); }
 // Spaltenfilter (09.12.2026): je Spalte ein Feld unter dem Kopf – filtert die Positionen, ihre Titel bleiben als Weg stehen
 { const f = a.locator('.lvt-filterzeile'); const pos = () => a.locator('.lvt-zeilen .lvt-zeile[data-id]:not(.titel)');
   const alle = await a.locator('.lvt-zeile[data-id]').count();

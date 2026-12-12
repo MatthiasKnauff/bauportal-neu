@@ -5,13 +5,14 @@ import { AUSSTATTUNG, FENSTER_ARTEN, NUR_FENSTER, NUR_TUER, TUER_WERTE } from '.
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
 import { PROJEKTARBEIT } from '../../kern/rechte';
-import { GRUNDLAGEN } from './besprechung';
+import { GRUNDLAGEN, GRUNDLAGE_UEBLICH } from './besprechung';
 import { AG_ARTEN } from './vertrag';
 import { NACHTRAGSABLAEUFE } from './nachtragsablauf';
 import { vorgabeFelder } from '../../kern/erben';
 import { ABGABEORTE, AUFFORDERUNGEN, AUSTAUSCHFORMATE, ENERGIE, NACHUNTERNEHMER, NACHWEISE, RECHNUNGSSTELLUNG, UHRZEITEN, VERGABEARTEN, VEREINBARUNGEN, ZAHLUNGSFRISTEN } from './ausschreibungsdaten';
 
 const rechte = PROJEKTARBEIT;
+const GRUNDLAGE_LISTE: Record<string, { titel: string }[]> = { rechnungsstellung: RECHNUNGSSTELLUNG, zahlungsfrist: ZAHLUNGSFRISTEN, bescheinigungen: NACHWEISE, nachunternehmer: NACHUNTERNEHMER, energie: ENERGIE };
 
 export const NICHT_GRUENDE = [{ wert: '', titel: '– ohne Angabe –' }, { wert: 'entfallen', titel: 'Leistung entfällt' }, { wert: 'aufgehoben', titel: 'Ausschreibung aufgehoben' },
   { wert: 'anderweitig', titel: 'anderweitig vergeben' }, { wert: 'zurueckgestellt', titel: 'zurückgestellt' }];
@@ -58,6 +59,7 @@ export const lv: ObjektModell = {
     // Vergabe aufgehoben, Nachträge oder Rechnungen sind geblieben (wie bisher, 11.12.2026): das Angebot, dessen Auftrag ruht – Nachträge und
     // Rechnungen zählen dann nirgends mit, „Wieder beauftragen“ leert das Feld. Leer = nichts ruht.
     { name: 'auftrag_ruht', titel: 'Auftrag ruht (Angebot)', art: 'text', verborgen: true },
+    { name: 'auftrag_weg', titel: 'Auftrag gelöscht (zum Wiederherstellen)', art: 'text', verborgen: true },   // JSON: angebot, gelöschte Nachträge/Positionen, wann · wer
     // Ausschreibung (wie im bisherigen Bauportal): „erbt“ = leer gilt die Angabe am Projekt bzw. die Vorgabe des Büros
     { name: 'vergabeart', titel: 'Vergabeart', art: 'auswahl', optionen: VERGABEARTEN, eigeneWerte: true, erbt: true, gruppe: 'Ausschreibung' },
     { name: 'vergabenummer', spalte: true, titel: 'Vergabenummer', art: 'text', gruppe: 'Ausschreibung' },
@@ -515,21 +517,22 @@ export const besprechung: ObjektModell = {
     { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Besprechung' },
     { name: 'uhrzeit', spalte: true, titel: 'Uhrzeit', art: 'text', kartenBreite: 1, gruppe: 'Besprechung' },
     { name: 'ort', spalte: true, titel: 'Ort', art: 'text', vorschlagen: true, kartenBreite: 3, gruppe: 'Besprechung' },
-    { name: 'teilnehmer', titel: 'Teilnehmer:innen', art: 'langtext', gruppe: 'Besprechung' },
-    { name: 'bauvorhaben', titel: 'Bauvorhaben', art: 'langtext', gruppe: 'Beteiligte' },
-    { name: 'bauherr', titel: 'Bauherr:in / AG', art: 'langtext', gruppe: 'Beteiligte' },
-    { name: 'architekt', titel: 'Architekt:in', art: 'langtext', gruppe: 'Beteiligte' },
-    { name: 'bieter', titel: 'Bieter:in / AN', art: 'langtext', inListe: true, breite: 260, gruppe: 'Beteiligte' },
+    // Wunsch 12.12.2026: vorausgefüllt (Firma mit Ansprechperson, Büro), Felder nur so groß wie nötig
+    { name: 'teilnehmer', titel: 'Teilnehmer:innen', art: 'langtext', zeilen: 3, gruppe: 'Besprechung' },
+    { name: 'bauvorhaben', titel: 'Bauvorhaben', art: 'text', gruppe: 'Beteiligte' },
+    { name: 'bauherr', titel: 'Bauherr:in / AG', art: 'langtext', zeilen: 2, kartenBreite: 3, gruppe: 'Beteiligte' },
+    { name: 'architekt', titel: 'Architekt:in', art: 'langtext', zeilen: 2, kartenBreite: 3, gruppe: 'Beteiligte' },
+    { name: 'bieter', titel: 'Bieter:in / AN', art: 'langtext', zeilen: 3, inListe: true, breite: 260, gruppe: 'Beteiligte' },
     { name: 'rechtsform', titel: 'Rechtsform / Sitz', art: 'text', vorschlagen: true, uebliche: ['GmbH', 'GmbH & Co. KG', 'UG (haftungsbeschränkt)', 'AG', 'GbR', 'e. K.', 'Einzelunternehmen'], gruppe: 'Angaben der Bieter:in' },
-    { name: 'mitarbeiter', titel: 'Mitarbeiter:innen', art: 'text', kartenBreite: 3, gruppe: 'Angaben der Bieter:in' },
-    { name: 'mitarbeiter_projekt', titel: 'Mitarbeiter:innen fürs Projekt', art: 'text', kartenBreite: 3, gruppe: 'Angaben der Bieter:in' },
+    { name: 'mitarbeiter', titel: 'Mitarbeiter:innen', art: 'zahl', kartenBreite: 1, gruppe: 'Angaben der Bieter:in' },
+    { name: 'mitarbeiter_projekt', titel: 'Mitarbeiter:innen fürs Projekt', art: 'zahl', kartenBreite: 2, gruppe: 'Angaben der Bieter:in' },
     { name: 'bauleiter', titel: 'Bauleiter:in', art: 'text', gruppe: 'Angaben der Bieter:in' },
     { name: 'subunternehmer', titel: 'Subunternehmer', art: 'text', vorschlagen: true, uebliche: ['keine', 'nur mit schriftlicher Zustimmung der Auftraggeber:in'], gruppe: 'Angaben der Bieter:in' },
     { name: 'gueltig', titel: 'Gültigkeit', art: 'text', vorschlagen: true, uebliche: ['bis zur Auftragserteilung', '30 Tage', '3 Monate'], gruppe: 'Angebot' },
-    { name: 'angebot_vom', titel: 'Angebot vom', art: 'text', kartenBreite: 2, gruppe: 'Angebot' },
-    { name: 'nachtrag_vom', titel: 'Nachtrag vom', art: 'text', kartenBreite: 2, gruppe: 'Angebot' },
+    { name: 'angebot_vom', titel: 'Angebot vom', art: 'datum', kartenBreite: 2, gruppe: 'Angebot' },
+    { name: 'nachtrag_vom', titel: 'Nachtrag vom', art: 'datum', kartenBreite: 2, gruppe: 'Angebot' },
     { name: 'summe', titel: 'Angebotssumme nach Prüfung', art: 'text', gruppe: 'Angebot' },   // wie bisher: netto zzgl. MwSt (brutto)
-    { name: 'gewerke', titel: 'Gewerke', art: 'text', kartenBreite: 2, gruppe: 'Angebot' },
+    { name: 'gewerke', titel: 'Gewerk', art: 'text', kartenBreite: 2, gruppe: 'Angebot' },
     { name: 'nachlass', titel: 'Nachlass', art: 'text', vorschlagen: true, uebliche: ['kein Nachlass', '2 %', '3 %', '5 %'], kartenBreite: 2, gruppe: 'Angebot' },
     { name: 'skonto', titel: 'Skonto', art: 'text', vorschlagen: true, uebliche: ['kein Skonto', '2 % bei Zahlung innerhalb von 14 Tagen', '3 % bei Zahlung innerhalb von 10 Tagen'], kartenBreite: 4, gruppe: 'Angebot' },
     { name: 'preis', titel: 'Preis', art: 'langtext', gruppe: 'Angebot' },
@@ -538,7 +541,8 @@ export const besprechung: ObjektModell = {
     { name: 'fertig', titel: 'Fertigstellung', art: 'text', vorschlagen: true, uebliche: ['laut Bauzeitenplan'], kartenBreite: 2, gruppe: 'Termine' },
     { name: 'unterbrechung', titel: 'Unterbrechung', art: 'text', vorschlagen: true, uebliche: ['keine'], kartenBreite: 2, gruppe: 'Termine' },
     { name: 'bauzeitenplan', titel: 'Bauzeitenplan', art: 'text', vorschlagen: true, uebliche: ['wird Vertragsbestandteil', 'liegt vor', 'wird nachgereicht'], gruppe: 'Termine' },
-    ...GRUNDLAGEN.map(([name, titel]): ObjektModell['felder'][number] => ({ name, titel, art: 'text', gruppe: 'Vertragsgrundlagen' })),
+    // mit Auswahl (Wunsch 12.12.2026): die Listen der Ausschreibungsdaten bzw. übliche Werte, frei tippen bleibt
+    ...GRUNDLAGEN.map(([name, titel]): ObjektModell['felder'][number] => ({ name, titel, art: 'text', vorschlagen: true, uebliche: GRUNDLAGE_UEBLICH[name] ?? GRUNDLAGE_LISTE[name]?.map((o) => o.titel), gruppe: 'Vertragsgrundlagen' })),
     { name: 'sonstiges', titel: 'Sonstiges', art: 'langtext', gruppe: 'Sonstiges' },
     { name: 'ergebnis', titel: 'Ergebnis / Vereinbarungen', art: 'langtext', gruppe: 'Ergebnis' },
     { name: 'quellen', titel: 'Stand der Quellen beim letzten Abgleich', art: 'langtext', verborgen: true },
@@ -838,6 +842,7 @@ export const ava: Beipackzettel = {
     ],
   }, {
     id: 'ava.besprechung', skizzieren: true, titel: 'Protokoll Angebotsbesprechung', objekt: 'besprechung',
+    fassungen: [{ titel: 'ausgefüllt', ausdruck: 'ava.besprechung' }, { titel: 'blanko', ausdruck: 'ava.besprechung_blanko' }],
     dateiname: 'Angebotsbesprechung {lv} {datum}', fuss: '{buero} · Angebotsbesprechung {lv} vom {datum}', rolle: 'protokolle',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
@@ -858,6 +863,7 @@ export const ava: Beipackzettel = {
   }, {
     // Blanko für die Baustelle (wie bisher): Kopf, Bieter:in, Angebot und Klärungspunkte stehen drin, die Gesprächsfelder sind Linien
     id: 'ava.besprechung_blanko', skizzieren: true, titel: 'Angebotsbesprechung blanko', objekt: 'besprechung',
+    fassungen: [{ titel: 'ausgefüllt', ausdruck: 'ava.besprechung' }, { titel: 'blanko', ausdruck: 'ava.besprechung_blanko' }],
     dateiname: 'Angebotsbesprechung blanko {lv}', fuss: '{buero} · Angebotsbesprechung {lv}', rolle: 'protokolle',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },

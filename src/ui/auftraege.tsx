@@ -14,7 +14,7 @@ import type { Mitte } from './baukasten/anpassung';
 import { LV_SPALTEN, LvBaum, lvDateiKnoepfe, lvSpalteLesen, lvZeiger, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
 import { geld as eur } from '../kern/werttext';
 import { bauvertragOeffnen, bauvertragVon, besprechungOeffnen } from './besprechung';
-import { RuhtHinweis, ruhenderAuftrag, vergabeAufheben } from './vergabeaufheben';
+import { AuftragWegHinweis, RuhtHinweis, auftragLoeschen, geloeschterAuftrag, ruhenderAuftrag, vergabeAufheben } from './vergabeaufheben';
 import { lvWiederherstellen } from './lvloeschen';
 import { druckOeffnen } from './druck';
 import { NachtragsangebotFenster, nachtragsangebotEinlesen } from './nachtragsangebot';
@@ -92,7 +92,9 @@ export function Auftraege(m: Mitte): JSX.Element {
     ...(auftrag() ? [{ titel: 'Protokoll', zeichen: 'protokoll', gruppe: 'Vertrag', tun: () => besprechungOeffnen(auftrag()!) },
       { titel: 'Bauvertrag', zeichen: 'vertrag', gruppe: 'Vertrag', tun: bauvertrag },
       { titel: 'Auftragsschreiben', zeichen: 'brief', gruppe: 'Vertrag', tun: () => { const id = bauvertragVon(auftrag()!); if (id) druckOeffnen('ava.auftragsschreiben', id); } },
-      ...(darf('lv', 'schreiben') ? [{ titel: 'Vergabe aufheben', zeichen: 'zurueck', gruppe: 'Vertrag', tun: () => vergabeAufheben(lv()!) }] : [])] : []),
+      ...(darf('lv', 'schreiben') ? [{ titel: 'Vergabe aufheben', zeichen: 'zurueck', gruppe: 'Vertrag', tun: () => vergabeAufheben(lv()!) },
+        // Löschen unter Aufträge (12.12.2026): nur der Auftrag mit seinem Baum – das LV bleibt, Rechnungen mit Warnung
+        { titel: 'Auftrag löschen', zeichen: 'loeschen', gruppe: 'Vertrag', rot: true, tun: () => auftragLoeschen(lv()!) }] : [])] : []),
     // Nachträge einfach oder mit Prüfablauf (wie bisher je Projekt) – gilt für alle LVs des Projekts, die nichts eigenes haben
     ...(lv() && auftrag() && darf('projekt', 'schreiben') ? (['einfach', 'pruefung'] as const).map((w) => ({ titel: w === 'einfach' ? 'einfach' : 'mit Prüfablauf', zeichen: w === 'einfach' ? 'liste' : 'pruefung', gruppe: 'Nachträge',
       an: pruefablaufFuer(lv()!.id) === (w === 'pruefung'), tun: () => ausfuehren({ objekt: 'projekt', art: 'aendern', objektId: String(lv()!.werte.projekt), werte: { lv_nachtrag_ablauf: w } }, `Nachträge ${w === 'einfach' ? 'einfach' : 'mit Prüfablauf'}`) })) : []),
@@ -117,5 +119,5 @@ export function Auftraege(m: Mitte): JSX.Element {
     // LV gelöscht, die Kette ist geblieben (wie bisher): hier steht, dass es fehlt – mit „LV wiederherstellen“
     oben={() => (lv()?.werte.lv_weg ? <p class="hinweis-kasten lvt-hinweis-oben">Das LV ist gelöscht ({String(lv()!.werte.lv_weg)}) – Angebote, Auftrag und Rechnungen sind geblieben, in der Ausschreibung steht es nicht mehr.
       <Show when={darf('lv', 'schreiben')}> <button type="button" class="knopf klein" onClick={() => lvWiederherstellen(lv()!.id)}>LV wiederherstellen</button></Show></p>
-      : auftrag() ? undefined : ruhenderAuftrag(lv()) ? <RuhtHinweis lv={lv()} /> : <p class="hinweis-kasten lvt-hinweis-oben">Dieses LV ist noch nicht vergeben – unter „Angebote & Preisspiegel“ mit „Vergeben …“ beauftragen. Nachträge gibt es erst mit Auftrag.</p>)} /></>;
+      : auftrag() ? undefined : ruhenderAuftrag(lv()) ? <RuhtHinweis lv={lv()} /> : geloeschterAuftrag(lv()) ? <AuftragWegHinweis lv={lv()} /> : <p class="hinweis-kasten lvt-hinweis-oben">Dieses LV ist noch nicht vergeben – unter „Angebote & Preisspiegel“ mit „Vergeben …“ beauftragen. Nachträge gibt es erst mit Auftrag.</p>)} /></>;
 }

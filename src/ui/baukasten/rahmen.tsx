@@ -7,7 +7,8 @@ import { For, Show, createContext, createEffect, createSignal, onCleanup, useCon
 import { Zeichen, istZeichen } from './zeichen';
 import { FARBEN } from './seitenliste';
 import { Schwebefenster } from './schwebefenster';
-import { HinausKnopfDesFensters } from './hinausknopf';
+import { HinausKnopf, HinausKnopfDesFensters } from './hinausknopf';
+import { karteImFenster } from '../unterbau/kartendialog';
 import { Seitenliste, type SeitenAbschnitt } from './seitenliste';
 import { Abfolgeleiste, type Schritt } from './abfolgeleiste';
 import { Menueleiste, type Knopf, type Reiter, type Rueckgaengig } from './menueleiste';
@@ -154,6 +155,9 @@ export function Rahmen(p: {
   const [rechtsFrei, setRechtsFreiRoh] = createSignal(holenText(freiMerk) === 'ja');
   const setRechtsFrei = (an: boolean) => { setRechtsFreiRoh(an); merkenText(freiMerk, an ? 'ja' : 'nein'); };
   const rechtsWeg = () => (rechtsZu() || rechtsFrei()) && !schmal();   // am Handy gibt es kein Zuklappen: Details sind dort ein eigener Schritt
+  // zeigt ein bewegliches Fenster die Karte (z. B. „Eigenschaften“ einer Position), steht dasselbe nicht noch einmal rechts (Wunsch 12.12.2026) –
+  // die rechte Seite ist so lange weg und kommt danach so zurück, wie sie war (angeheftet oder im Ausblendmodus): an rechtsZu ändert sich nichts
+  const verdeckt = () => !!karteImFenster()?.schwebend && !schmal();
   // Am Handy (wie im bisherigen Bauportal): der Hauptknopf „Neu“ wandert als ＋ in die Leiste unten – nur in Apps, die dort alles können;
   // in Apps zum Ansehen mit Handgriffen gibt es dort nichts Neues anzulegen.
   const plusDa = () => schmal() && ['voll', 'eigen'].includes(handystufe());
@@ -176,7 +180,9 @@ export function Rahmen(p: {
     <button type="button" class="heftzwecke nur-breit-flex" aria-label={rechtsFrei() ? 'Wieder rechts andocken' : 'Als bewegliches Fenster lösen'} title={rechtsFrei() ? 'Wieder rechts andocken' : 'Als bewegliches Fenster lösen – frei verschieben, Größe an der Ecke'}
       onClick={(e) => { e.stopPropagation(); setRechtsFrei(!rechtsFrei()); setRechtsSchwebt(false); }}><Zeichen name={rechtsFrei() ? 'andocken' : 'abdocken'} groesse={HEFT_GROESSE} /></button>);
   // gelöst steht die rechte Seite als bewegliches Fenster über der Seite – mit „Loslösen“ daneben auch außerhalb des Browsers (baukasten/hinausknopf)
-  const heftzweckeRechts = () => <><Show when={rechtsFrei()}><HinausKnopfDesFensters /></Show>{loesenKnopf()}<Show when={!rechtsFrei()}>{heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}</Show></>;
+  // angedockt dazu ⧉: gleich als freies Fenster neben den Browser (Wunsch 12.12.2026) – „Zurück zum Tab“ dockt dann wieder an
+  const [gleichHinaus, setGleichHinaus] = createSignal(false);
+  const heftzweckeRechts = () => <><Show when={rechtsFrei()} fallback={<HinausKnopf hinaus={() => { setGleichHinaus(true); setRechtsFrei(true); setRechtsSchwebt(false); queueMicrotask(() => setGleichHinaus(false)); }} />}><HinausKnopfDesFensters /></Show>{loesenKnopf()}<Show when={!rechtsFrei()}>{heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}</Show></>;
   p.steuer?.({ detailsZeigen: () => { if (rechtsZu() && !rechtsFrei()) setRechtsSchwebt(true); }, detailsZuklappen: () => { setRechtsZu(true); setRechtsSchwebt(false); }, heftzweckeRechts });
   const linksInhalt = () => (<>
     <div class="platz-kopf nur-breit-flex"><span>{p.baumTitel ?? ''}</span>{heftzwecke(linksZu, setLinksZu, setLinksSchwebt)}</div>
@@ -243,14 +249,15 @@ export function Rahmen(p: {
           </Show>
         </Show>
         <section class="platz-mitte">{app?.ueberInhalt?.()}{p.inhalt}</section>
-        <Show when={p.details || (p.detailsHinweis && !schmal())}>
+        <Show when={(p.details || (p.detailsHinweis && !schmal())) && !verdeckt()}>
           <Show when={!rechtsWeg()} fallback={<Show when={!rechtsFrei()}><SchieneRechts /></Show>}>
             <Griff titel="Breite der Details" wert={rechtsBreite()} min={280} max={1000} werk={p.rechtsWerk ?? RECHTS} richtung={-1} onWert={setRechtsBreite} onFertig={(w) => breiteMerken('rechts', w)} />
             <div class="platz-rechts">{rechtsInhalt()}</div>
           </Show>
           <Show when={rechtsFrei() && !schmal()}>
             {/* gelöst mindestens 660 px breit (Wunsch 07.12.2026): die Felder einer Karte haben Platz; ab 900 px (an der Ecke gezogen) steht ein Ergebnis wie die Fensteransicht links daneben */}
-            <Schwebefenster titel={p.detailsTitel ?? 'Details'} kopfAusInhalt schluessel="details" breite={Math.max(rechtsBreite(), 660)} hoehe={560} onZu={() => setRechtsFrei(false)}>
+            <Schwebefenster titel={p.detailsTitel ?? 'Details'} kopfAusInhalt schluessel="details" breite={Math.max(rechtsBreite(), 660)} hoehe={560} onZu={() => setRechtsFrei(false)}
+              gleichHinaus={gleichHinaus()} onHereinholen={() => setRechtsFrei(false)}>
               <div class="details-frei">{rechtsInhalt()}</div>
             </Schwebefenster>
           </Show>

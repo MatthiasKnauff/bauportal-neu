@@ -10,11 +10,13 @@ await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Bautagebuch$/ }) }).click();
 await a.locator('.bt-kopf').waitFor(); await a.waitForTimeout(500);
-// In der gewöhnlichen Vorschau gibt es die Art „Layout“ nicht mehr (Entscheidung 11.12.2026) – nur den Sprung in die Verwaltung
+// In der gewöhnlichen Vorschau gibt es die Art „Layout“ nicht mehr (Entscheidung 11.12.2026) und auch kein „Vorlagen verwalten“ (12.12.2026)
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'PDF', exact: true }).click();
 { const v = a.getByRole('dialog', { name: /Druckvorschau/ }); await v.waitFor();
   console.log((await v.getByRole('radio', { name: 'Layout', exact: true }).count() === 0 ? 'ok   ' : 'FEHLT ') + 'Vorschau ohne die Art „Layout“');
-  await v.getByRole('button', { name: 'Vorlagen verwalten …' }).click(); await a.waitForTimeout(800); }
+  console.log((await v.getByRole('button', { name: 'Vorlagen verwalten …' }).count() === 0 ? 'ok   ' : 'FEHLT ') + 'kein „Vorlagen verwalten“');
+  await v.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300); }
+await a.goto(B + '/?app=verwaltung&ansicht=vorlagen'); await a.waitForTimeout(1500);
 // Verwaltung → Vorlagen: „Neues Layout für …“ öffnet den Layouteditor mit dem jüngsten Eintrag
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Neues Layout für/ }).click();
 await a.getByRole('option', { name: /Tagesbericht/ }).first().click();

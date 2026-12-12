@@ -100,11 +100,13 @@ function TextVorschlag(p: { id: string; feld: Feld; wert: string; objekt: string
     return [...gelernt, ...(p.feld.uebliche ?? []).filter((w) => !z.has(w.toLocaleLowerCase('de'))).map((w) => ({ wort: w, anzahl: 0 }))];
   });
   const teile = () => text().split(TRENN);
+  // wie eine Auswahl (Wunsch 12.12.2026): beim Betreten oder über ▾ alle Angaben, gefiltert wird erst, wenn getippt wurde
+  const [getippt, setGetippt] = createSignal(false);
   const vorschlaege = createMemo(() => {
     if (!v.offen()) return [];
-    const t = teile(), q = (t[t.length - 1] ?? '').trim().toLocaleLowerCase('de'), schon = new Set(t.slice(0, -1).map((x) => x.trim().toLocaleLowerCase('de')));
-    return alle().filter((x) => { const k = x.wort.toLocaleLowerCase('de'); return k !== q && !schon.has(k) && k.includes(q); })
-      .sort((a, b) => Number(!a.wort.toLocaleLowerCase('de').startsWith(q)) - Number(!b.wort.toLocaleLowerCase('de').startsWith(q))).slice(0, 8);
+    const t = teile(), q = getippt() ? (t[t.length - 1] ?? '').trim().toLocaleLowerCase('de') : '', schon = new Set(t.slice(0, -1).map((x) => x.trim().toLocaleLowerCase('de')));
+    return alle().filter((x) => { const k = x.wort.toLocaleLowerCase('de'); return (!getippt() || k !== q) && !schon.has(k) && k.includes(q); })
+      .sort((a, b) => Number(!a.wort.toLocaleLowerCase('de').startsWith(q)) - Number(!b.wort.toLocaleLowerCase('de').startsWith(q))).slice(0, getippt() ? 8 : 20);
   });
   const nehmen = (w: string) => {
     const t = text(), k = Math.max(t.lastIndexOf(','), t.lastIndexOf(';'));
@@ -115,10 +117,12 @@ function TextVorschlag(p: { id: string; feld: Feld; wert: string; objekt: string
   return (
     <div class="filterfeld textvorschlag">
       <input ref={feld} id={p.id} type="text" value={p.wert} autocomplete="off" readOnly={p.gesperrt} role="combobox" aria-expanded={v.offen() && vorschlaege().length > 0}
-        onFocus={(e) => { setText(e.currentTarget.value); if (!p.gesperrt) v.oeffnen(); }} onBlur={v.schliessen}
-        onInput={(e) => { setText(e.currentTarget.value); v.getippt(); if (p.sofort) p.onWert(e.currentTarget.value); }}
+        onFocus={(e) => { setText(e.currentTarget.value); setGetippt(false); if (!p.gesperrt) v.oeffnen(); }} onBlur={v.schliessen}
+        onInput={(e) => { setText(e.currentTarget.value); setGetippt(true); v.getippt(); if (p.sofort) p.onWert(e.currentTarget.value); }}
         onChange={(e) => { if (!p.sofort && e.currentTarget.value !== p.wert) p.onWert(e.currentTarget.value); }}
         onKeyDown={(e) => { if (!v.taste(e) && e.key === 'Enter') e.currentTarget.blur(); }} />
+      <Show when={!p.gesperrt}><button type="button" class="textvorschlag-pfeil" tabindex="-1" aria-label="Auswahl öffnen"
+        onMouseDown={(e) => { e.preventDefault(); if (v.offen() && document.activeElement === feld) v.schliessen(); else { setGetippt(false); feld.focus(); v.oeffnen(); } }}>▾</button></Show>
       <Show when={v.offen() && vorschlaege().length > 0}>
         <ul class="filter-vorschlaege" {...v.kasten} aria-label={`Vorschläge für ${p.feld.titel}`}>
           <For each={vorschlaege()}>{(x, i) => (
@@ -204,7 +208,7 @@ export function FeldEingabe(p: {
           <input id={id} type="text" readOnly value={feldtext(p.feld, p.wert ?? null, () => '')} />
         </Match>
         <Match when={p.feld.art === 'langtext'}>
-          <textarea id={id} rows={5} value={text()} readOnly={p.gesperrt} {...ereignis()} onContextMenu={p.kontext && !p.gesperrt ? (e) => p.kontext!(e, e.currentTarget) : undefined} />
+          <textarea id={id} rows={p.feld.zeilen ?? 5} value={text()} readOnly={p.gesperrt} {...ereignis()} onContextMenu={p.kontext && !p.gesperrt ? (e) => p.kontext!(e, e.currentTarget) : undefined} />
         </Match>
         <Match when={p.feld.art === 'auswahl' && p.feld.kacheln}>
           <div class="auswahl-kacheln" role="radiogroup" id={id} aria-label={p.feld.titel}>

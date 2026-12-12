@@ -8,7 +8,7 @@ import { uebertragSetzen } from '../kern/uebertrag';
 import { seitenSetzen } from './seiten';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount } from 'solid-js';
 import { ANLAGEN, DRUCKQUELLEN } from '../module/druckquellen';
-import { ANLAGEN_HOECHSTENS, alsAnlage, anlageBezug, BRIEFBOGEN_WAHL, CSS, bloeckeUeber, FORMATE, briefbogenArt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { ANLAGEN_HOECHSTENS, LV_WAHL, teileVon, alsAnlage, anlageBezug, BRIEFBOGEN_WAHL, CSS, bloeckeUeber, FORMATE, briefbogenArt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import type { Zeile } from '../kern/befehl';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
@@ -30,8 +30,6 @@ import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { LAYOUT_CSS, Layouteditor, layoutWahl } from './layouteditor';
-import { appOeffnen } from './sprung';
-import { handy } from './unterbau/geraet';
 import { kartenBedienung, kartenImBrowser, kartenQuellen, massstabSchritt } from './kartendruck';
 import type { KartenAuftrag } from '../kern/kartendruck';
 import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, Skizzenebene, strichSpeichern, stricheAendern, striche, zeigerAlsStriche, type Dabei, type Zeiger } from './baukasten/skizze';
@@ -48,6 +46,10 @@ export const druckOeffnen = (ausdruck: string, objekt: string, mehrere?: string[
 /** Digital unterschreiben (wie bisher): die Vorschau öffnet im Skizzieren und fragt der Reihe nach die Unterschriften ab – '' heißt ich,
  *  sonst der Name einer anderen Person am Gerät (z. B. die Bieter:in). */
 export const unterschreibenOeffnen = (ausdruck: string, objekt: string, reihe: string[]) => setOffen({ ausdruck, objekt, unterschreiben: reihe });
+/** Drucken mit der Möglichkeit zu unterschreiben (ein Knopf statt „PDF“ und „Digital“, 12.12.2026): öffnet zum Ansehen, im Skizzieren steht die Reihe bereit. */
+export const druckenMitUnterschrift = (ausdruck: string, objekt: string, reihe: string[]) => setOffen({ ausdruck, objekt, unterschreiben: reihe, modus: 'ansehen' });
+/** Andere Fassung desselben Eintrags (z. B. blanko statt ausgefüllt): dieselbe Vorschau mit dem anderen Ausdruck. */
+const fassungWechseln = (ausdruck: string) => setOffen((o) => (o ? { ...o, ausdruck, ohne: undefined } : o));
 /** Layout bearbeiten (aus Verwaltung → Vorlagen): die Druckvorschau eines Eintrags mit diesem Layout, gleich in der Art „Layout“. */
 export const layoutOeffnen = (ausdruck: string, objekt: string, layout: string) => setOffen({ ausdruck, objekt, layout });
 /** Neues Layout zu einem Ausdruck (aus Verwaltung → Vorlagen): die Vorschau eines Eintrags in der Art „Layout“, dort „Neu“. */
@@ -197,10 +199,6 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const skizzierbar = !!p.ausdruck.skizzieren;
   const [modus, setModus] = createSignal<'ansehen' | 'skizzieren' | 'layout'>((p.modus === 'skizzieren' && !skizzierbar ? undefined : p.modus) ?? (p.layout && einzeln && einstellen() ? 'layout' : p.unterschreiben?.length && einzeln && skizzierbar ? 'skizzieren' : 'ansehen'));
   const [werkzeug, setWerkzeug] = createSignal(WERKZEUG_AB_WERK);
-  // wie bisher „✎ Bearbeitbares zeigen“ (gemerkt): alles, was sich in der Vorschau ändern lässt, mit Rahmen – sonst beim Darüberfahren;
-  // dazu blass, was ausgeblendet oder leer ist (zum Wiederholen). Aus: die Vorschau genau wie das PDF, Seite für Seite
-  const [bearbeitbarZeigen, setBearbeitbarZeigen] = createSignal((() => { try { return localStorage.getItem('bp.druck.bearbeitbar') === '1'; } catch { return false; } })());
-  const bearbeitbarUmschalten = (an: boolean) => { setBearbeitbarZeigen(an); try { localStorage.setItem('bp.druck.bearbeitbar', an ? '1' : '0'); } catch { /* ohne Speicher */ } };
   const ziel = druckZiel(a.id, p.objekt);
   const skizze = createMemo(() => (einzeln ? angeheftet(striche(ziel)) : []));
   // gemeinsam (E5): beim Skizzieren die Zeiger der anderen auf diesem Ausdruck
@@ -233,6 +231,11 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   // Schalter der Quelle, die oben unter „Was mitdrucken?“ stehen (Wunsch 10.12.2026: Schätzpreis und Mittelwert dort, wo man sie findet)
   const obenSchalter = a.bloecke.flatMap((b) => (b.art === 'berechnet' ? (DRUCKQUELLEN[b.quelle]?.schalter ?? []).filter((x) => x.oben).map((x) => ({ name: x.name, titel: x.titel, art: 'ja_nein' as const, stelle: `${b.id}.${x.name}` })) : []));
   const umschalten = (t: string) => setOhne((o) => (o.includes(t) ? o.filter((x) => x !== t) : [...o, t]));
+  // Auswahl wie in ORCA (12.12.2026): Teile zum Abwählen und je LV-Block Preise, Kurztexte, Titel je Seite und Ansichten – nur für diesen Ausdruck
+  const teile = teileVon(a);
+  const lvWahl = createMemo(() => a.bloecke.filter((b) => b.art === 'lv').flatMap((b) => stellschrauben(a, m, b.id).felder.filter((f) => (LV_WAHL as readonly string[]).includes(f.name))));
+  /** „stelle=wert“ in der Auswahl dieses Ausdrucks – ersetzt eine frühere Wahl derselben Stelle */
+  const waehlen = (stelle: string, wert: string) => setOhne((o) => [...o.filter((x) => !x.startsWith(`${stelle}=`)), `${stelle}=${wert}`]);
   const mitTeilen = createMemo((): Einstellungen => ({ ...e(), ...ohneTeile(a, ohne()) }));
   // Karte (Grundstückskarte): der Ausschnitt gilt nur für diesen Ausdruck – in der Vorschau verschieben (ziehen) und zoomen (Rad, ＋/−)
   const [karte, setKarte] = createSignal(p.karte);
@@ -272,12 +275,11 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
       .bogen { zoom: ${breite() ? Math.min(1, (breite() - 28) / (blattMass().breite / 25.4 * 96)) : 1}; box-sizing: border-box; width: ${blattMass().breite}mm; min-height: ${blattMass().hoehe}mm; margin: 0 auto; padding: ${bogen()?.oben ?? vorlage().rand.oben}mm ${vorlage().rand.rechts}mm ${bogen()?.unten ?? vorlage().rand.unten}mm ${vorlage().rand.links}mm; background: ${bogen() ? `url("${bogen()!.bild}") top / ${blattMass().breite}mm ${blattMass().hoehe}mm ${bogen()!.alle ? 'repeat-y' : 'no-repeat'}, ` : ''}${modus() === 'layout' ? '' : `repeating-linear-gradient(to bottom, transparent 0 ${blattMass().hoehe - 0.4}mm, #9aa0a6 ${blattMass().hoehe - 0.4}mm ${blattMass().hoehe}mm), `}#fff; box-shadow: 0 2px 14px rgba(0,0,0,.18); display: flex; flex-direction: column; }
       .seite { flex: 1; }
       .bogen.ohne-fuss > .fuss { visibility: hidden; }   /* letzte Seite auf dem Briefbogen: im PDF ohne Fußzeile */
-      .aus { opacity: .3; text-decoration: line-through; }
       .leer { opacity: .45; }
       ${modus() === 'layout' ? LAYOUT_CSS : ''}
-      ${modus() === 'ansehen' && einzeln ? `[data-wert].gewaehlt { outline: 2px solid #1d4ed8; outline-offset: 1px; background: #eef3ff; } [data-wert], [data-ziel]:not([data-ziel="blatt"]) { cursor: pointer; border-radius: 2px; } [data-wert]:hover, [data-ziel]:not([data-ziel="blatt"]):hover { outline: 1.5px solid #e0a800; outline-offset: 1px; background: #fff8dc; }${bearbeitbarZeigen() ? ' [data-wert], [data-ziel]:not([data-ziel="blatt"]) { outline: 1px dashed #e0a800; outline-offset: 1px; }' : ''}` : ''}
+      ${modus() === 'ansehen' && einzeln ? `[data-wert].gewaehlt { outline: 2px solid #1d4ed8; outline-offset: 1px; background: #eef3ff; } [data-wert], [data-ziel]:not([data-ziel="blatt"]) { cursor: pointer; border-radius: 2px; } [data-wert]:hover, [data-ziel]:not([data-ziel="blatt"]):hover { outline: 1.5px solid #e0a800; outline-offset: 1px; background: #fff8dc; }` : ''}
       ${modus() === 'ansehen' && einstellen() ? '[data-stelle] { cursor: pointer; border-radius: 2px; } [data-stelle]:hover { outline: 1.5px dashed #2a5bd7; outline-offset: 2px; } [data-stelle].gewaehlt { outline: 2px solid #2a5bd7; outline-offset: 2px; }' : ''}
-    </style><div class="bogen"><div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}${bogen() ? ' mit-briefbogen' : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'ansehen' && einstellen() && bearbeitbarZeigen() && !ohne().length, modus() === 'ansehen' && einzeln)}</div><div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
+    </style><div class="bogen"><div class="seite${vorlage().stil ? ` ${vorlage().stil}` : ''}${bogen() ? ' mit-briefbogen' : ''}" data-ziel="blatt">${druckInhalt(a, m, d, mitTeilen(), modus() === 'ansehen' && einzeln)}</div><div class="fuss" data-stelle="seite">${fusszeile(a, m, d, mitTeilen()).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[x]!)}&nbsp;</div></div>`;
     uebertragSetzen(wurzel, uebertragMasse(a, mitTeilen(), d, bogen() ?? undefined));   // Übertrag auf Folgeseiten wie im PDF (kern/uebertrag.ts)
     // Seiten wie im PDF (ui/seiten.ts) – neu, sobald die Bilder da sind (sie bestimmen die Höhe mit)
     if (modus() !== 'layout') {
@@ -392,6 +394,8 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   return (
     <Dialog titel={`${a.titel}${p.mehrere ? ` – ${p.mehrere.length} in einem PDF, Vorschau des ersten` : ' – Druckvorschau'}`} gross onAbbrechen={schliessen}
       knoepfe={<><button class="knopf" onClick={schliessen}>Schließen</button>
+        {/* digital unterschreiben (12.12.2026: ein Knopf „Drucken“ statt „Digital“ und „PDF“) – öffnet das Skizzieren, dort fragt die Reihe der Unterschriften */}
+        <Show when={p.unterschreiben?.length && modus() === 'ansehen' && skizzierbar && darf('skizzenstrich', 'schreiben')}><button class="knopf" onClick={() => setModus('skizzieren')}>Unterschreiben</button></Show>
         <Show when={a.rolle && !p.mehrere}><button class="knopf" disabled={laeuft() || !daten() || test()} title={test() ? 'Der Testserver darf den Dateiserver nur lesen – ablegen geht auf dem Produktivserver' : ''} onClick={ablegen}>Im Projektordner ablegen</button></Show><Show when={a.signieren && einzeln && projektId() && signMeAn()}><button class="knopf" disabled={laeuft() || !daten()} title="Qualifiziert unterschreiben bei sign-me – danach per Mail senden" onClick={() => setSignieren(true)}>✍ Unterschreiben …</button></Show><Show when={projektId() && !p.mehrere && !a.verzeichnis}><button class="knopf" disabled={laeuft() || !daten()} onClick={perMail}>Per Mail senden …</button></Show><button class="knopf" disabled={laeuft() || !daten()} onClick={pdf}>PDF herunterladen</button><button class="knopf haupt" disabled={laeuft() || !daten()} onClick={drucken}>{laeuft() ? 'PDF wird erzeugt …' : 'Drucken'}</button></>}>
       <div class="druck">
         <div class="druck-blatt" onClick={klick}><div class="druck-blatt-kasten"><div ref={blatt} class="druck-blatt-wurzel" />
@@ -400,7 +404,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
             zeiger={() => zeigerAlsStriche(mit()?.zeiger() ?? [], 1.4)} stand={gezeichnet} jePx={jePx} dicke={0.6}
             onStrich={(anker, s) => { strichSpeichern(projektId(), ziel, anker, s); setWerkzeug(nachStrich(werkzeug())); }} onAendern={stricheAendern} onZeigen={(anker, x, y) => mit()?.zeigen(anker, x, y)} /></Show>
         </div></div>
-        <Show when={einzeln || einstellen() || (p.umfaenge?.length ?? 0) > 1 || a.teile?.length}>
+        <Show when={einzeln || einstellen() || (p.umfaenge?.length ?? 0) > 1 || teile.length}>
           {/* am Handy (schmal) zugeklappt: unten nur die Leiste Ansehen · Skizzieren · Layout (beim Skizzieren dazu die Werkzeuge) – das Blatt bleibt frei */}
           <div class="druck-seite" classList={{ zu: einzeln && !einstellungOffen() }}>
             <Show when={einzeln}>
@@ -412,7 +416,6 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
                   // als Layouteditor geöffnet wurde – in der gewöhnlichen Vorschau führt „Layout …“ in die Verwaltung
                   ...(ausVerwaltung && einstellen() && darf('drucklayout', 'schreiben') ? [{ wert: 'layout', titel: 'Layout' }] : [])] }}
                   wert={modus()} onWert={(w) => setModus((w as 'ansehen') || 'ansehen')} />
-                <Show when={!ausVerwaltung && !handy() && einstellen() && darf('drucklayout', 'schreiben')}><button type="button" class="link-knopf klein-text" title="Layouts dieses Ausdrucks bearbeiten: Verwaltung → Vorlagen" onClick={() => { schliessen(); appOeffnen('verwaltung', 'vorlagen'); }}>Vorlagen verwalten …</button></Show>
               </div>
             </Show>
             <Show when={karte() && modus() === 'ansehen'}>{(_) => <div class="druck-massstab">
@@ -432,17 +435,21 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
               </div>)}
             </Show>
             <Show when={einzeln && modus() === 'ansehen' && !wertWahl()}>
-              <FeldEingabe feld={{ name: 'bearbeitbar', titel: '✎ Bearbeitbares zeigen', art: 'ja_nein' }} wert={bearbeitbarZeigen()} onWert={(w) => bearbeitbarUmschalten(!!w)} />
-              <p class="still-text klein-text">Werte und Positionen in der Vorschau anklicken – geändert wird dort, wo sie herkommen. Eingeschaltet zeigt die Vorschau auch Ausgeblendetes und Leeres (blass), sonst genau das PDF.</p>
+              <p class="still-text klein-text">Werte und Positionen in der Vorschau anklicken – geändert wird dort, wo sie herkommen.</p>
             </Show>
             <Show when={modus() === 'skizzieren'}><Skizzenwerkzeug ziel={ziel} wert={werkzeug()} onWert={setWerkzeug} reihe={p.unterschreiben} dabei={() => mit()?.dabei() ?? []}
               einladen={() => skizzeEinladen({ ziel, projekt: projektId(), name: `${a.titel}${objektname(m, sicht[a.objekt]?.[p.objekt]?.werte ?? {}) ? ` ${objektname(m, sicht[a.objekt]?.[p.objekt]?.werte ?? {})}` : ''}` })} /></Show>
             <Show when={modus() === 'layout'}><Layouteditor a={a} m={m} e={e} gilt={buero()['seite.vorlage'] ?? ''} setzen={setzen} blatt={blatt} jePx={jePx} blockTitel={(id) => stellschrauben(a, m, id).titel}
               zeigen={setBearbeitet} onFertig={() => setModus('ansehen')} /></Show>
             <Show when={modus() !== 'skizzieren' && modus() !== 'layout'}>
-            <Show when={a.teile?.length || obenSchalter.length || waehlbar}>
-              <h3>Was mitdrucken?</h3>
-              <For each={a.teile ?? []}>{(t) => <FeldEingabe feld={{ name: `teil_${t.titel}`, titel: `mit ${t.titel}`, art: 'ja_nein' }} wert={!ohne().includes(t.titel)} onWert={() => umschalten(t.titel)} />}</For>
+            {/* Auswahl wie in ORCA (12.12.2026): was in diesen einen Ausdruck kommt – Fassung, Teile, Positionen und Ansichten; die Vorschau folgt sofort.
+                Gilt nur für diesen Ausdruck, die Einstellungen des Büros bleiben. */}
+            <Show when={a.fassungen?.length || teile.length || lvWahl().length || obenSchalter.length || waehlbar}>
+              <h3>Was drucken?</h3>
+              <Show when={a.fassungen}>{(f) => <FeldEingabe knoepfeKlein feld={{ name: 'fassung', titel: 'Fassung', art: 'auswahl', optionen: f().map((x) => ({ wert: x.ausdruck, titel: x.titel })) }}
+                wert={a.id} onWert={(w) => { if (w && w !== a.id) fassungWechseln(String(w)); }} />}</Show>
+              <For each={teile}>{(t) => <FeldEingabe feld={{ name: `teil_${t.titel}`, titel: t.titel, art: 'ja_nein' }} wert={!ohne().includes(t.titel)} onWert={() => umschalten(t.titel)} />}</For>
+              <For each={lvWahl()}>{(f) => <FeldEingabe knoepfeKlein feld={f} wert={mitTeilen()[f.stelle] ?? f.vorgabe ?? ''} onWert={(w) => waehlen(f.stelle, w === true ? 'ja' : w === false ? 'nein' : String(w ?? ''))} />}</For>
               <For each={obenSchalter.filter((f) => !f.name.endsWith('_schaetzung') || wertVon(obenSchalter.find((g) => f.name.startsWith(g.name) && g.name !== f.name) ?? f))}>{(f) =>
                 <FeldEingabe knoepfeKlein feld={f} wert={wertVon(f)} onWert={(w) => wertSetzen(f, w)} />}</For>
               <Show when={waehlbar}>{(wb) => { const k = (id: string) => `${wb().objekt}:${id}`, mit = () => waehlbare().filter((x) => !ohne().includes(k(x.id)));
@@ -466,13 +473,6 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
             </Show>
             <Show when={verzeichnisBlock()}>{(b) => <SpaltenWahl block={b()} m={m} e={e()} onSetzen={(w) => setzen(`${b().id}.spalten`, w)} />}</Show>
             <Show when={stelle() !== 'seite'}><button class="knopf still" onClick={() => setStelle('seite')}>Einstellungen der Seite</button></Show>
-            {/* die Abschnitte zum Anklicken (11.12.2026: „Leistungen“ mit den Ansichten von Fenstern und Türen fand man im Blatt nicht – dort öffnet
-                ein Klick auf eine Zeile die Position) */}
-            <Show when={stelle() === 'seite'}>
-              <h4 class="druck-abschnitte-titel">Abschnitte</h4>
-              <div class="druck-abschnitte"><For each={alleBloecke(a).filter((b) => b.art !== 'umbruch' && stellschrauben(a, m, b.id).felder.length > 1)}>{(b) =>
-                <button type="button" class="knopf klein still" onClick={() => setStelle(b.id)}>{stellschrauben(a, m, b.id).titel || b.id}</button>}</For></div>
-            </Show>
             </Show>
             </Show>
           </div>

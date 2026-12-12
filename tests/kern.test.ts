@@ -1132,13 +1132,16 @@ test('Angebotsbesprechung: Protokoll aus den Daten, Abgleich folgt der Quelle, v
     lv: { name: 'Rohbau', bindefrist: '2026-12-31', ausfuehrung_beginn: '2027-02-01' }, gewerkName: 'Mauerarbeiten', kostengruppe: '330',
     termine: { beginn: '2027-03-01', fertig: '2027-04-30', unterbrechung: '01.03.–15.03., 01.04.–30.04.', plan: 'Version „Start“' } };
   const d = ausDenDaten(q);
-  assert.equal(d.bauvorhaben, 'A481 · Tierheim\nGrillostr. 24, 45141 Essen');
+  assert.equal(d.bauvorhaben, 'A481 · Tierheim, Grillostr. 24, 45141 Essen', 'einzeilig (12.12.2026)');
+  assert.equal(d.teilnehmer, 'Muster Rohbau GmbH: Frau Muster\nGK3', 'Teilnehmer:innen vorausgefüllt');
+  assert.equal(d.angebot_vom, '2026-11-20', 'Datum als Datum');
   assert.equal(d.bieter, 'Muster Rohbau GmbH\nWeg 1, 45127 Essen\nAnsprechpartner:in: Frau Muster');
   assert.equal(d.gueltig, 'ja, gebunden bis 31.12.2026');
   assert.equal(d.gewerke, 'Mauerarbeiten · KG 330');
   assert.equal(d.skonto, '2 % binnen 10 Tagen');
   assert.equal(d.beginn, '01.03.2027', 'Termine aus dem Bauzeitenplan vor denen des LV');
   assert.equal(d.vertragsstrafe, GRUNDLAGEN.find(([n]) => n === 'vertragsstrafe')![2]);
+  assert.equal(ausDenDaten({ ...q, lv: { ...q.lv, vb_zahlungsfrist: '14 Tage nach Zugang der prüfbaren Rechnung' } }).zahlungsfrist, '14 Tage nach Zugang der prüfbaren Rechnung', 'Vertragsgrundlage aus den Ausschreibungsdaten des LV');
   // Abgleich: aus den Daten folgt, von Hand geändert bleibt mit Hinweis – aber nur, wenn sich die Quelle seitdem geändert hat
   const neu = ausDenDaten({ ...q, lv: { ...q.lv, bindefrist: '2027-01-15' }, angebot: { ...q.angebot, nachlass: 4 } });
   const jetzt = { ...d, nachlass: '5 % (verhandelt)' }, herkunft = Object.fromEntries(Object.keys(d).map((k) => [k, k === 'nachlass' ? '' : 'daten']));
@@ -2164,6 +2167,23 @@ test('Druckwerk: Teile weglassen (wie bisher „mit Fotos“) – nur für diese
   assert.equal(t, 'druck|bautagebuch.tagesbericht|b1|Fotos');
   assert.deepEqual(anhaengeVon({ anhaenge: t }), [{ art: 'druck', ausdruck: a.id, id: 'b1', ohne: ['Fotos'] }]);
   assert.deepEqual(anhaengeVon({ anhaenge: 'druck|x|b2' }), [{ art: 'druck', ausdruck: 'x', id: 'b2' }]);
+});
+
+test('Druckvorschau wie in ORCA (12.12.2026): Teile aus dem Aufbau, Auswahl je LV nur für diesen Ausdruck, Fassungen', async () => {
+  const { ohneTeile, teileVon } = await import('../src/kern/druck');
+  const lv = register.ausdrucke.find((x) => x.id === 'ava.lv')!;
+  assert.deepEqual(teileVon(lv).map((t) => t.titel), ['Deckblatt', 'Angaben zur Ausschreibung', 'Vorbemerkungen', 'Leistungen', 'Erklärung der Bieterin / des Bieters', 'Anlage: Fenster- & Türliste']);
+  const e = ohneTeile(lv, ['Deckblatt', 'positionen.kurz=ja', 'positionen.fenster=keine', 'positionen.preise=nein', 'titel.text=Hallo', 'unbekannt.kurz=ja']);
+  assert.equal(e['kopf.aus'], 'ja'); assert.equal(e['u1.aus'], 'ja', 'mit dem Deckblatt fällt sein Seitenumbruch weg – keine leere Seite');
+  assert.equal(e['titel2.aus'], undefined);
+  assert.equal(e['positionen.kurz'], 'ja'); assert.equal(e['positionen.fenster'], 'keine'); assert.equal(e['positionen.preise'], '', '„nein“ hebt die Vorgabe des Büros auf');
+  assert.equal(e['titel.text'], undefined, 'nur die Stellen der Auswahl'); assert.equal(e['unbekannt.kurz'], undefined);
+  // ohne Seitenumbruch: Kopf und Schluss gehören fest dazu
+  assert.deepEqual(teileVon(register.ausdrucke.find((x) => x.id === 'ava.eroeffnung')!), []);
+  // festgelegte Teile bleiben, wie sie sind
+  assert.ok(teileVon(register.ausdrucke.find((x) => x.id === 'bautagebuch.tagesbericht')!).some((t) => t.titel === 'Fotos'));
+  const bsp = register.ausdrucke.find((x) => x.id === 'ava.besprechung')!, blanko = register.ausdrucke.find((x) => x.id === 'ava.besprechung_blanko')!;
+  assert.deepEqual(bsp.fassungen, blanko.fassungen); assert.deepEqual(bsp.fassungen!.map((f) => f.ausdruck), ['ava.besprechung', 'ava.besprechung_blanko']);
 });
 
 test('Fenster- & Türliste: gleiche Ausführung = eine Position, Systembeschreibung je Gruppe, Abgleich mit dem LV', async () => {
@@ -4495,4 +4515,11 @@ test('Testprojekt A777 (11.12.2026): alle Befehle gehen durch – sechs LVs, 16 
     assert.equal(Number((await db.query("select count(*) from o_angebot where projekt = $1 and beauftragt and not geloescht", [r.projekt])).rows[0].count), 2);
     await assert.rejects(testprojektAnlegen(db, register, l.admin), /gibt es schon/);
   } finally { await weg(); }
+});
+
+test('Anschreiben an Bieter:innen: Anrede aus der gewählten Ansprechperson (geprüft 12.12.2026)', async () => {
+  const { anredeFuer } = await import('../src/module/ava/bieterversand');
+  assert.equal(anredeFuer({ name: 'Anna Kaya', anrede: 'Frau', titel: '', email: '', funktion: '' }), 'Sehr geehrte Frau Kaya,');
+  assert.equal(anredeFuer({ name: 'Ralf Meier', anrede: 'Herr', titel: 'Dr.', email: '', funktion: '' }), 'Sehr geehrter Herr Dr. Meier,');
+  assert.equal(anredeFuer(undefined), 'Sehr geehrte Damen und Herren,', 'Firma allgemein');
 });

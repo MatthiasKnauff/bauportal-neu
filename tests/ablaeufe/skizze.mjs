@@ -157,7 +157,7 @@ await a.request.post(B + '/api/konto/unterschrift/weg', { data: {} });
   const r = await a.request.get(B + '/api/handy/unterschrift/' + v.vorgang); const j = await r.json();
   ok(j.fertig && /^[0-9a-f-]{36}$/.test(j.bild), 'am Handy unterschrieben: Bild beim Vorgang');
   ok((await (await br.newContext()).request.post(B + '/api/handy/unterschrift/' + v.vorgang, { data: Buffer.from('x'), headers: { 'content-type': 'image/png' } })).status() >= 400, 'ein zweites Mal geht nicht');
-  await u.getByRole('button', { name: 'Doch hier zeichnen' }).click(); await u.getByRole('button', { name: 'Abbrechen' }).click(); await h.close(); }
+  await u.getByRole('button', { name: '← Zurück zur Auswahl' }).click(); await u.getByRole('button', { name: 'Abbrechen' }).click(); await h.close(); }
 
 // Auswählen (nur Striche der Skizze): antippen → gestrichelter Rahmen, Entf löscht; Rahmen aufziehen nimmt mehrere, „Ausgewählte löschen“
 const zahl0 = (await striche()).length;

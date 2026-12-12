@@ -20,11 +20,11 @@ import { protokollSuchen, type Fund } from '../module/ava/protokollsuche';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { springeZu } from './sprung';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
-import { druckOeffnen, unterschreibenOeffnen } from './druck';
+import { druckenMitUnterschrift } from './druck';
+import { Auswahlliste } from './baukasten/auswahlliste';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dokumenteAblegen } from './dokumentablage';
 import { datumKurz as kurz, heuteIso } from '../kern/datum';
-import { mitProjektordner } from './projekt';
 import { jsonAus } from '../kern/werttext';
 
 
@@ -35,6 +35,7 @@ function quellen(angebot: Werte): Quellen {
   const q: Quellen = {
     projekt: sicht.projekt?.[projekt]?.werte, bauherr: sicht.kontakt?.[String(sicht.projekt?.[projekt]?.werte.bauherrschaft ?? '')]?.werte, buero: sicht.buero?.[BUERO_ID]?.werte, bieter: sicht.kontakt?.[String(angebot.bieter)]?.werte, angebot, lv,
     gewerkName: lv?.gewerk ? String(sicht.gewerk?.[String(lv.gewerk)]?.werte.name ?? '') : '', kostengruppe: kg ? String(kg.nummer ?? '') : '',
+    bauleitung: ich().name,   // wer das Protokoll führt, sitzt fürs Büro mit am Tisch
   };
   // Klärungspunkte aus dem Preisspiegel: Abweichung vom Mittel, Bedarfs-/Wahlpositionen, fehlende Preise
   const lvId = String(angebot.lv ?? ''), eigenes = angeboteVon(lvId).find((x) => x.werte.bieter === angebot.bieter && x.werte.lv === angebot.lv);
@@ -87,7 +88,7 @@ export const besprechungEinlesen = (z: Zeile, f: File[]) => {
   if (f.length) dokumenteAblegen(f, { zu: { objekt: 'besprechung', id: z.id, titel, art: 'protokoll' } });
 };
 /** Digital unterschreiben (am Tablet oder Handy vor Ort): erst die Bauleitung, dann die Bieter:in. */
-export const besprechungUnterschreiben = (z: Zeile) => unterschreibenOeffnen('ava.besprechung', z.id, ['', String(z.werte.bieter ?? '').split('\n')[0]?.trim() || 'Bieter:in']);
+export const besprechungUnterschreiben = (z: Zeile) => druckenMitUnterschrift('ava.besprechung', z.id, ['', String(z.werte.bieter ?? '').split('\n')[0]?.trim() || 'Bieter:in']);
 // Im Ordner suchen (wie bisher): Treffer im Projektordner ansehen und zuordnen – die Datei bleibt, wo sie ist. Ein Ergebnis zur Zeit
 // (gezeigt bei „Auf Papier“ und in der Mitte von Besprechung & Vergabe – dieselbe Liste)
 const [funde, setFunde] = createSignal<{ id: string; liste: Fund[] } | null>(null);
@@ -179,6 +180,8 @@ export function BesprechungAbgleich(p: { z: Zeile }) {
   const aendern = (werte: Werte, titelText: string, herkunft?: string) =>
     ausfuehren({ objekt: 'besprechung', art: 'aendern', objektId: p.z.id, werte, ...(herkunft ? { herkunft } : {}) } as Vorlage, titelText);
   const neuerStand = (mehr: Werte) => JSON.stringify({ ...stand(), ...mehr });
+  const rueck = createMemo(() => rueckZeilen(p.z));
+  const [abschluss, setAbschluss] = createSignal(false);
   return (
     <Show when={schreiben()}>
       <div class="bsp-abgleich">
@@ -194,45 +197,28 @@ export function BesprechungAbgleich(p: { z: Zeile }) {
                 <button type="button" class="knopf klein" onClick={() => aendern({ [h.feld]: h.neu, quellen: neuerStand({ [h.feld]: h.neu }) }, `${titel(h.feld)} aus den Daten`, 'daten')}>Übernehmen</button>
               </span></div>
           )}</For>
-          <div class="bsp-zeile"><span class="still-text klein-text">Felder mit „aus den Daten“ folgen ihrer Quelle, solange das Protokoll ein Entwurf ist. Abschließen: Reiter „Zurück in die Plattform“.</span></div>
+          {/* Rückweg (entschieden 12.12.2026, Variante B): wie viele Angaben beim Abschließen zurück in die Plattform gehen – „Ansehen …“ öffnet dasselbe Fenster */}
+          <Show when={rueck().length}>
+            <div class="bsp-zeile bsp-rueck"><span><b>{rueck().length}</b> {rueck().length === 1 ? 'Angabe' : 'Angaben'} aus dem Gespräch {rueck().length === 1 ? 'geht' : 'gehen'} beim Abschließen zurück in die Plattform</span>
+              <button type="button" class="knopf klein" onClick={() => setAbschluss(true)}>Ansehen …</button></div>
+          </Show>
         </Show>
+        <Show when={abschluss()}><Abschliessen z={p.z} onZu={() => setAbschluss(false)} /></Show>
       </div>
     </Show>
   );
 }
 
-/** Reiter „Auf Papier“ der Protokollkarte: Blanko für die Baustelle, digital unterschreiben, ausgefülltes Blatt zurück ins Bauportal. */
-export function BesprechungPapier(p: { z: Zeile }) {
-  return <Show when={darf('besprechung', 'schreiben')} fallback={<p class="still-text">Du kannst das Protokoll ansehen, aber nicht ändern.</p>}><div class="bsp-abgleich"><PapierZeile z={p.z} /></div></Show>;
-}
-
-/** Reiter „Zurück in die Plattform“: was aus dem Gespräch in Adressen und LV geht – alt → neu –, dann abschließen (oder wieder öffnen). */
-export function BesprechungZurueck(p: { z: Zeile }) {
-  const angebot = () => sicht.angebot?.[String(p.z.werte.angebot)];
-  const zeilen = createMemo(() => { const a = angebot(), k = a ? sicht.kontakt?.[String(a.werte.bieter)] : undefined, l = sicht.lv?.[String(p.z.werte.lv)];
-    return rueckweg(p.z.werte, k && !k.geloescht ? k : undefined, l && !l.geloescht ? l : undefined, a?.werte.beauftragt === true).filter((x) => darf(x.objekt, 'schreiben')); });
-  const [abschluss, setAbschluss] = createSignal(false);
-  const entwurf = () => p.z.werte.stand !== 'abgeschlossen';
-  return (
-    <div class="bsp-abgleich">
-      <Show when={entwurf()} fallback={<p class="still-text">Abgeschlossen – was im Gespräch geklärt wurde, steht in Adressen und LV. Wieder öffnen: Reiter „Am Bildschirm“.</p>}>
-        <p class="still-text klein-text">Was im Gespräch geändert wurde, geht beim Abschließen – je Zeile mit Haken – zurück in die Plattform:</p>
-        <Show when={zeilen().length} fallback={<p class="still-text">Aus dem Gespräch geht nichts Neues in Adressen oder LV.</p>}>
-          <ul class="bsp-rueckweg"><For each={zeilen()}>{(x) => <li><span><b>{x.titel}</b> <small class="still-text">{x.ziel}</small><br />{x.alt} → <b>{x.neu}</b></span></li>}</For></ul>
-        </Show>
-        <Show when={darf('besprechung', 'schreiben')}><div class="bsp-zeile"><span /><button type="button" class="knopf haupt" onClick={() => setAbschluss(true)}>Abschließen …</button></div></Show>
-      </Show>
-      <Show when={abschluss()}><Abschliessen z={p.z} onZu={() => setAbschluss(false)} /></Show>
-    </div>
-  );
+/** Was aus dem Gespräch beim Abschließen in Adressen und LV geht (alt → neu) – für die Leiste über dem Formular und das Fenster „Abschließen“. */
+function rueckZeilen(z: Zeile) {
+  const a = sicht.angebot?.[String(z.werte.angebot)], k = a ? sicht.kontakt?.[String(a.werte.bieter)] : undefined, l = sicht.lv?.[String(z.werte.lv)];
+  return rueckweg(z.werte, k && !k.geloescht ? k : undefined, l && !l.geloescht ? l : undefined, a?.werte.beauftragt === true).filter((x) => darf(x.objekt, 'schreiben'));
 }
 
 /** Abschließen (wie bisher): was im Gespräch geklärt wurde, geht – je Zeile mit Haken – in Adressen und LV; alles mit einem Rückgängig. */
 export function Abschliessen(p: { z: Zeile; onZu: () => void }) {
   const angebot = () => sicht.angebot?.[String(p.z.werte.angebot)];
-  const zeilen = createMemo(() => { const a = angebot(), k = a ? sicht.kontakt?.[String(a.werte.bieter)] : undefined, l = sicht.lv?.[String(p.z.werte.lv)];
-    return rueckweg(p.z.werte, k && !k.geloescht ? k : undefined, l && !l.geloescht ? l : undefined, a?.werte.beauftragt === true)
-      .filter((x) => darf(x.objekt, 'schreiben')); });
+  const zeilen = createMemo(() => rueckZeilen(p.z));
   const [aus, setAus] = createSignal(new Set<string>());
   const ok = () => {
     const gewaehlt = zeilen().filter((x) => !aus().has(x.id)), je = new Map<string, Vorlage>();
@@ -268,16 +254,19 @@ export function GrundlagenMerken(p: { z: Zeile }) {
   </Show>;
 }
 
-/** Auf Papier (wie bisher): Blanko für die Baustelle drucken, das ausgefüllte Blatt als Scan oder Foto einlesen – es gehört dann zum Protokoll
- *  (Reiter „Dokumente“ an der Karte, abgelegt im Ordner der Protokolle). */
-function PapierZeile(p: { z: Zeile }) {
-  let wahl!: HTMLInputElement;
-  return <div class="bsp-zeile"><span class="still-text klein-text">Auf Papier: Blanko für die Baustelle, ausgefülltes Blatt zurück ins Bauportal.</span>
-    <span class="reihe"><button type="button" class="knopf klein" onClick={() => druckOeffnen('ava.besprechung_blanko', p.z.id)}>Blanko drucken</button>
-      <Show when={darf('skizzenstrich', 'schreiben')}><button type="button" class="knopf klein" title="Am Tablet oder Handy vor Ort: erst du, dann die Bieter:in – danach „Im Projektordner ablegen“ mit Skizze"
-        onClick={() => besprechungUnterschreiben(p.z)}>Digital unterschreiben</button></Show>
-      <Show when={darf('dokument', 'schreiben')}><button type="button" class="knopf klein" title="Ausgefülltes, unterschriebenes Blatt als Scan oder Foto einlesen" onClick={() => wahl.click()}>Einlesen …</button>
-        <Show when={mitProjektordner(String(p.z.werte.projekt ?? ''))}><button type="button" class="knopf klein" title="Im Projektordner nach dem unterschriebenen Protokoll suchen" onClick={() => void besprechungImOrdnerSuchen(p.z)}>Im Ordner suchen</button></Show>
-        <input ref={wahl} type="file" accept=".pdf,image/*" hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; besprechungEinlesen(p.z, f); }} /></Show></span>
-    <ProtokollFunde z={p.z} /></div>;
+/** Unter „Bauherr:in / AG“ (Wunsch 12.12.2026): aus den Beteiligten des Projekts wählen – Name und Anschrift kommen ins Feld. */
+export function BauherrWahl(p: { z: Zeile }) {
+  const projekt = () => String(p.z.werte.projekt ?? '');
+  const kontakte = createMemo(() => {
+    const ids = [String(sicht.projekt?.[projekt()]?.werte.bauherrschaft ?? ''), ...lebende('projekt_kontakt').filter((x) => x.werte.projekt === projekt()).map((x) => String(x.werte.kontakt ?? ''))];
+    return [...new Set(ids.filter(Boolean))].map((id) => sicht.kontakt?.[id]).filter((k): k is Zeile => !!k && !k.geloescht);
+  });
+  const text = (k: Zeile) => [String(k.werte.name ?? ''), [k.werte.strasse, [k.werte.plz, k.werte.ort].filter(Boolean).join(' ')].map((x) => String(x ?? '').trim()).filter(Boolean).join(', ')].filter(Boolean).join('\n');
+  return (
+    <Show when={darf('besprechung', 'schreiben') && p.z.werte.stand !== 'abgeschlossen' && kontakte().length}>
+      <Auswahlliste titel="Aus den Beteiligten" aussehen="chip" platzhalter="Aus den Beteiligten wählen …" wert={null}
+        optionen={kontakte().map((k) => ({ wert: k.id, titel: String(k.werte.name ?? '') }))}
+        onWert={(id) => { const k = kontakte().find((x) => x.id === id); if (k) ausfuehren({ objekt: 'besprechung', art: 'aendern', objektId: p.z.id, werte: { bauherr: text(k) } }, 'Bauherr:in aus den Beteiligten'); }} />
+    </Show>
+  );
 }

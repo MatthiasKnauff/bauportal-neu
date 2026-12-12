@@ -50,5 +50,15 @@ await a.locator('.ruht-hinweis').getByRole('button', { name: 'Wieder beauftragen
 s = await snap();
 ok(s.beauftragt && !s.ruht && s.status === 'vergeben' && s.datum === '2026-04-10', 'Wieder beauftragen: Auftrag wie vorher – ' + JSON.stringify(s));
 ok(await a.locator('.ruht-hinweis').count() === 0 && await a.locator('.lvt-zeilen .lvt-zeile', { hasText: 'Sockel streichen' }).count() === 1, 'der Hinweis ist weg, der Nachtrag steht wieder im Auftrag');
+// Auftrag löschen (12.12.2026): nur der Auftrag mit seinem Baum, das LV bleibt; Rechnungen mit Warnung; wiederherstellen
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Auftrag löschen' }).click();
+{ const dl = a.getByRole('dialog', { name: 'Auftrag löschen' }); await dl.waitFor(); const t2 = (await dl.innerText()).replace(/\s+/g, ' ');
+  ok(/1 Nachtrag/.test(t2) && /keinen Auftrag mehr/.test(t2) && /das LV aus der Ausschreibung/.test(t2), 'Auftrag löschen: was weg ist, was bleibt, Warnung zur Rechnung – ' + t2.slice(0, 200));
+  await dl.getByRole('button', { name: 'Auftrag löschen' }).click(); await a.waitForTimeout(600); }
+s = await snap();
+ok(!s.beauftragt && !s.nt && s.re && s.status === 'versendet', 'gelöscht: Auftrag und Nachtrag weg, Rechnung bleibt – ' + JSON.stringify(s));
+await a.locator('.ruht-hinweis').getByRole('button', { name: 'Auftrag wiederherstellen' }).click(); await a.waitForTimeout(600);
+s = await snap();
+ok(s.beauftragt && s.nt && s.status === 'vergeben' && s.datum === '2026-04-10', 'Auftrag wiederherstellen: mit Nachtrag und Auftragsdatum – ' + JSON.stringify(s));
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

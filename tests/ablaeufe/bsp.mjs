@@ -24,9 +24,9 @@ ok(/Kunz/.test(await k.getByLabel('Bieter:in / AN').inputValue()), 'Protokoll an
 ok(await k.getByLabel('Vertragsstrafe').inputValue() === 'keine', 'Vertragsgrundlagen ab Werk');
 { const su = await k.getByLabel('Angebotssumme nach Prüfung').inputValue(); ok(/^€ [\d.]+,\d\d netto zuzüglich MwSt\. \(brutto € [\d.]+,\d\d\)$/.test(su), 'Angebotssumme nach Prüfung wie bisher: ' + su); }
 ok(await k.locator('.herkunft-daten').count() >= 5, 'Felder tragen „aus den Daten“');
-// Menüleiste wie bisher: Protokoll · Papier · Unterschreiben · Vergabe; eine Bieter:in ohne Protokoll zeigt die drei Wege
+// Menüleiste wie bisher: Protokoll (mit Drucken) · Papier · Vergabe; eine Bieter:in ohne Protokoll zeigt die drei Wege
 { const ml = a.getByRole('toolbar', { name: 'Menüleiste' }); const t = await ml.innerText();
-  ok(['Protokoll', 'Papier', 'Unterschreiben', 'Vergabe'].every((g) => t.toUpperCase().includes(g.toUpperCase())) && /Abschließen/.test(t) && /Blanko drucken/.test(t) && /Vergeben|Vergabe aufheben/.test(t), 'Menüleiste: Protokoll · Papier · Unterschreiben · Vergabe – ' + t.replace(/\s+/g, ' ').slice(0, 220));
+  ok(['Protokoll', 'Papier', 'Vergabe'].every((g) => t.toUpperCase().includes(g.toUpperCase())) && /Abschließen/.test(t) && /Blanko drucken/.test(t) && /Vergeben|Vergabe aufheben/.test(t), 'Menüleiste: Protokoll (mit Drucken) · Papier · Vergabe – ' + t.replace(/\s+/g, ' ').slice(0, 220));
   const andere = a.locator('.bv-bieter li').filter({ hasNotText: 'Kunz' }).first();
   if (await andere.count()) { await andere.locator('.bv-zeile').click(); await a.waitForTimeout(300);
     ok(await a.locator('.bv-wege').count() === 1 && /Protokoll anlegen/.test(await a.locator('.bv-wege').innerText()), 'Bieter:in ohne Protokoll: drei Wege (Am Bildschirm · Auf Papier · Zurück)');
@@ -54,13 +54,14 @@ ok(await a.locator('.bsp-hinweis').count() === 0 && await k.getByLabel('Nachlass
 ok(await a.getByRole('button', { name: /Drucken/ }).count() >= 1, 'Drucken / PDF an der Karte');
 // Abschließen: Angaben aus dem Gespräch gehen (mit Haken) in Adressen und LV – ein Rückgängig für alles
 await k.getByLabel('Rechtsform / Sitz').fill('GmbH, Sitz Essen, HRB 4711'); await k.getByLabel('Rechtsform / Sitz').press('Tab');
-await k.getByLabel('Mitarbeiter:innen', { exact: true }).fill('ca. 14'); await k.getByLabel('Mitarbeiter:innen', { exact: true }).press('Tab'); await a.waitForTimeout(300);
-ok(await a.locator('.karte-reiter').getByRole('tab').allInnerTexts().then((t) => t.join('|')) === 'Am Bildschirm|Auf Papier|Zurück in die Plattform', 'Karte: drei Reiter wie im Mock');
-await a.locator('.karte-reiter').getByRole('tab', { name: 'Auf Papier' }).click(); await a.waitForTimeout(200);
-ok(await a.locator('.bsp-abgleich').getByRole('button', { name: 'Blanko drucken' }).count() === 1 && await a.locator('.bsp-abgleich').getByRole('button', { name: 'Einlesen …' }).count() === 1, 'Karte: Papier – Blanko drucken · Einlesen');
-await a.locator('.karte-reiter').getByRole('tab', { name: 'Zurück in die Plattform' }).click(); await a.waitForTimeout(200);
-ok(/HRB 4711/.test(await a.locator('.bsp-rueckweg').innerText()), 'Zurück in die Plattform: alt → neu schon im Reiter');
-await a.locator('.bsp-abgleich').getByRole('button', { name: 'Abschließen …' }).click();
+await k.getByLabel('Mitarbeiter:innen', { exact: true }).fill('14'); await k.getByLabel('Mitarbeiter:innen', { exact: true }).press('Tab'); await a.waitForTimeout(300);
+// ohne Reiter (12.12.2026): Formular zuerst, Papier in der Menüleiste, Rückweg als Leiste über dem Formular (Variante B)
+{ const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
+  ok(await a.locator('.karte-reiter', { hasText: 'Auf Papier' }).count() === 0, 'Karte: keine Reiter Am Bildschirm/Auf Papier/Zurück');
+  ok(await leiste.getByRole('button', { name: 'Einlesen …' }).count() === 1 && await leiste.getByRole('button', { name: 'Drucken', exact: true }).count() === 1
+    && await leiste.getByRole('button', { name: 'Digital' }).count() === 0 && await leiste.getByRole('button', { name: 'PDF' }).count() === 0, 'Menüleiste: Drucken (statt Digital und PDF), Einlesen');
+  ok(/\d+ Angaben aus dem Gespräch gehen beim Abschließen zurück/.test(await a.locator('.bsp-rueck').innerText()), 'Leiste: Angaben gehen zurück in die Plattform – ' + await a.locator('.bsp-rueck').innerText());
+  await a.locator('.bsp-rueck').getByRole('button', { name: 'Ansehen …' }).click(); }
 const da = a.getByRole('dialog', { name: 'Angebotsbesprechung abschließen' }); await da.waitFor();
 const dt = await da.innerText();
 ok(/Sitz \/ Registergericht/.test(dt) && /Handelsregister/.test(dt) && /HRB 4711/.test(dt) && /Mitarbeiter:innen/.test(dt), 'Abschließen: Firmenangaben fürs Adressbuch – ' + dt.replace(/\s+/g, ' ').slice(0, 200));

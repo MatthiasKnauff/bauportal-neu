@@ -21,6 +21,16 @@ export const GRUNDLAGEN: [string, string, string][] = [
   ['energie', 'Energie- / Medienkosten', 'bauseits, kostenlos'],
   ['nachunternehmer', 'Nachunternehmer', 'nur mit vorheriger Zustimmung der Auftraggeber:in'],
 ];
+/** Vertragsgrundlage → Feld der Ausschreibungsdaten im LV (vb_…), aus dem sie vorbelegt wird */
+export const GRUNDLAGE_IM_LV: Record<string, string> = { rechnungsstellung: 'vb_rechnungsstellung', zahlungsfrist: 'vb_zahlungsfrist', bescheinigungen: 'vb_nachweise', nachunternehmer: 'vb_nachunternehmer', energie: 'vb_energie' };
+/** übliche Angaben je Vertragsgrundlage zur Auswahl (frei tippen bleibt) – die Listen der Ausschreibungsdaten und gängige Werte */
+export const GRUNDLAGE_UEBLICH: Record<string, string[]> = {
+  vertragsgrundlage: ['VOB/B (Fassung 2016)', 'BGB'],
+  vertragsstrafe: ['keine', '0,2 % der Auftragssumme je Werktag Verzug, höchstens 5 %'],
+  erfuellung: ['entfällt', '5 % der Auftragssumme', '10 % der Auftragssumme'],
+  gewaehrleistung: ['5 Jahre', '4 Jahre (VOB/B)', '2 Jahre'],
+  einbehalt: ['5 % der Bruttoabrechnungssumme, ablösbar gegen Bürgschaft', '3 % der Bruttoabrechnungssumme, ablösbar gegen Bürgschaft', 'entfällt'],
+};
 export const PREIS_VORGABE = 'Die Leistungen werden nach Einheitspreisen abgerechnet.';
 
 const zeilen = (...t: unknown[]) => t.map((x) => String(x ?? '').trim()).filter(Boolean).join('\n');
@@ -33,6 +43,7 @@ export interface Quellen {
   termine?: { beginn?: string; fertig?: string; unterbrechung?: string; plan?: string };   // aus dem Bauzeitenplan (ISO bzw. Text)
   klaerung?: string;   // Klärungspunkte aus dem Preisspiegel (klaerungspunkte)
   netto?: number;      // Angebotssumme nach Prüfung (netto, aus dem Preisspiegel)
+  bauleitung?: string; // Name der Bauleitung des Projekts (Teilnehmer:innen)
 }
 
 type E = { id: string; werte: Werte };
@@ -58,12 +69,13 @@ export function klaerungspunkte(positionen: E[], angebote: E[], angebot: string,
 export function ausDenDaten(q: Quellen): Werte {
   const p = q.projekt ?? {}, b = q.buero ?? {}, k = q.bieter, a = q.angebot ?? {}, l = q.lv ?? {};
   const w: Werte = {
-    bauvorhaben: zeilen([p.nummer, p.name].filter(Boolean).join(' · '), anschrift(p)),
+    bauvorhaben: [[p.nummer, p.name].filter(Boolean).join(' · '), anschrift(p)].filter(Boolean).join(', '),
+    teilnehmer: zeilen(k ? `${String(k.name ?? '')}${k.ansprechpartner ? `: ${String(k.ansprechpartner)}` : ''}` : '', b.name ? `${String(b.name)}${q.bauleitung ? `: ${q.bauleitung}` : ''}` : ''),
     bauherr: q.bauherr ? zeilen(q.bauherr.name, anschrift(q.bauherr)) : '',
     architekt: zeilen(b.name, anschrift(b)),
     bieter: k ? zeilen(k.name, anschrift(k), k.ansprechpartner ? `Ansprechpartner:in: ${String(k.ansprechpartner)}` : '') : '',
     gueltig: l.bindefrist ? `ja, gebunden bis ${de(l.bindefrist)}` : '',
-    angebot_vom: de(a.eingang),
+    angebot_vom: String(a.eingang ?? '').slice(0, 10),
     gewerke: [q.gewerkName || l.name, q.kostengruppe ? `KG ${q.kostengruppe}` : ''].filter(Boolean).join(' · '),
     summe: q.netto ? `€ ${eur(q.netto)} netto zuzüglich MwSt. (brutto € ${eur(Math.round(q.netto * (1 + UST) * 100) / 100)})` : '',
     nachlass: a.nachlass ? `${String(a.nachlass).replace('.', ',')} %` : '',
@@ -74,7 +86,8 @@ export function ausDenDaten(q: Quellen): Werte {
     fertig: de(q.termine?.fertig) || de(l.ausfuehrung_ende),
     unterbrechung: q.termine?.unterbrechung ?? '',
     bauzeitenplan: q.termine?.plan ?? '',
-    ...Object.fromEntries(GRUNDLAGEN.map(([n, , v]) => [n, String(b[`bv_${n}`] ?? '').trim() || v])),   // Vorgabe des Büros, sonst ab Werk
+    // was im LV schon gewählt ist (Ausschreibungsdaten, Wunsch 12.12.2026), sonst Vorgabe des Büros, sonst ab Werk
+    ...Object.fromEntries(GRUNDLAGEN.map(([n, , v]) => [n, String((GRUNDLAGE_IM_LV[n] ? l[GRUNDLAGE_IM_LV[n]!] : '') ?? '').trim() || String(b[`bv_${n}`] ?? '').trim() || v])),
     ...vertragsbedingungenText(l),   // was im LV unter „Vertragsbedingungen“ steht, geht der Vorgabe vor
   };
   return Object.fromEntries(Object.entries(w).filter(([, x]) => String(x ?? '').trim() !== ''));

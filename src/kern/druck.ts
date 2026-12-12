@@ -166,13 +166,49 @@ export interface Ausdruck {
   rand?: Partial<Rand>;    // Seitenränder in mm, wenn anders als ab Werk (z. B. 25 mm links zum Abheften)
   /** Teile, die man für einen einzelnen Ausdruck weglassen kann (wie bisher „mit Fotos“) – je Teil die Blöcke aller Vorlagen. */
   teile?: { titel: string; bloecke: string[] }[];
+  /** Fassungen desselben Inhalts zur Wahl in der Druckvorschau (12.12.2026: ausgefüllt/blanko) – je Fassung ihr Ausdruck, auch dieser selbst. */
+  fassungen?: { titel: string; ausdruck: string }[];
 }
 
 /** Einstellungen für diesen einen Ausdruck: die weggelassenen Teile aus (das Büro behält seine Einstellungen). */
 /** Schalter und weggelassene Einträge eines berechneten Blocks aus den Einstellungen dieses Ausdrucks. */
 export const wahlVon = (e: Einstellungen, block: string): Wahl => ({ an: (n) => e[`${block}.${n}`] === 'ja', ohne: (k) => e[`ohne.${k}`] === 'ja' });
+/** Was bei der Auswahl in der Druckvorschau (wie in ORCA, 12.12.2026) je LV-Block nur für diesen Ausdruck gilt – Stelle `<block>.<name>`. */
+export const LV_WAHL = ['preise', 'kurz', 'titelseite', 'fenster', 'tueren'] as const;
+const WAHL_WERT = /^(ja|nein|alle|keine|)$/;
+/** Die Stellen, die ein Ausdruck für die Auswahl kennt (nur sie gelten aus der Liste „ohne“ als `stelle=wert`). */
+export const wahlStellen = (a: Ausdruck): string[] => a.bloecke.flatMap((b) => (b.art === 'lv' ? LV_WAHL.map((n) => `${b.id}.${n}`) : []));
+
+/** Die Teile eines Ausdrucks zum An- und Abwählen (12.12.2026: für alle Ausdrucke wie in ORCA): die festgelegten (a.teile) und die
+ *  Abschnitte aus dem Aufbau – getrennt an jedem Seitenumbruch und vor jedem Block mit eigener Überschrift (Leistungen, Anlagen …).
+ *  Der erste Abschnitt vor einem Umbruch heißt „Deckblatt“. Ohne Umbruch nur die Blöcke mit eigener Überschrift; nur ab zwei Abschnitten. */
+export function teileVon(a: Ausdruck): { titel: string; bloecke: string[] }[] {
+  const fest = a.teile ?? [], vergeben = new Set(fest.flatMap((t) => t.bloecke));
+  const eigen = (b: Druckblock) => b.art === 'lv' || b.art === 'berechnet' || b.art === 'bilder' || b.art === 'liste' || b.art === 'verzeichnis' || b.art === 'schreiblinien'
+    || b.art === 'anlage' || (b.art === 'text' && !!b.kapitel);
+  const name = (b: Druckblock): string => ('titel' in b && typeof b.titel === 'string' && b.titel ? b.titel : b.art === 'titel' || b.art === 'kapitel' ? b.text : b.art === 'text' ? b.feld.charAt(0).toUpperCase() + b.feld.slice(1).replace(/_/g, ' ') : '');
+  const ab: { bloecke: Druckblock[]; umbruch: boolean }[] = [];
+  for (const b of a.bloecke) {
+    if (vergeben.has(b.id)) continue;
+    // der Umbruch gehört zum Abschnitt davor – fällt der weg, entsteht keine leere Seite
+    if (b.art === 'umbruch') { if (ab.length) { ab[ab.length - 1]!.umbruch = true; ab[ab.length - 1]!.bloecke.push(b); } ab.push({ bloecke: [], umbruch: false }); continue; }
+    if (!ab.length || (eigen(b) && ab[ab.length - 1]!.bloecke.length)) ab.push({ bloecke: [], umbruch: false });
+    ab[ab.length - 1]!.bloecke.push(b);
+  }
+  // ohne Seitenumbruch (ein Protokoll, eine Liste) gehören Kopf und Schluss fest dazu: wählbar sind nur die Blöcke mit eigener Überschrift
+  const umbruch = a.bloecke.some((b) => b.art === 'umbruch');
+  const da = umbruch ? ab.filter((x) => x.bloecke.length) : a.bloecke.filter((b) => eigen(b) && !vergeben.has(b.id)).map((b) => ({ bloecke: [b], umbruch: false }));
+  if (da.length < 2) return fest;
+  return [...da.map((x, i) => {
+    const t = i === 0 && x.umbruch && x.bloecke.some((b) => b.art === 'briefkopf') ? 'Deckblatt' : name(x.bloecke.find((b) => name(b)) ?? x.bloecke[0]!) || `Abschnitt ${i + 1}`;
+    return { titel: t, bloecke: x.bloecke.map((b) => b.id) };
+  }), ...fest];
+}
 export function ohneTeile(a: Ausdruck, ohne: string[]): Einstellungen {
-  return { ...Object.fromEntries((a.teile ?? []).filter((t) => ohne.includes(t.titel)).flatMap((t) => t.bloecke.map((b) => [`${b}.aus`, 'ja']))),
+  const stellen = new Set(wahlStellen(a));
+  return { ...Object.fromEntries(teileVon(a).filter((t) => ohne.includes(t.titel)).flatMap((t) => t.bloecke.map((b) => [`${b}.aus`, 'ja']))),
+    // Auswahl nur für diesen Ausdruck (z. B. „positionen.kurz=ja“, „positionen.fenster=keine“) – nur die Stellen, die der Ausdruck kennt
+    ...Object.fromEntries(ohne.map((o) => o.split('=')).filter((x): x is [string, string] => x.length === 2 && stellen.has(x[0]!) && WAHL_WERT.test(x[1]!)).map(([st, w]) => [st, w === 'nein' ? '' : w])),
     // weggelassene Einträge (z. B. „angebot:<Kennung>“: diese Bieter:in nicht im Preisspiegel) – die Druckquelle fragt sie mit wahl.ohne ab
     ...Object.fromEntries(ohne.filter((o) => /^[a-z_]+:[\w-]+$/.test(o)).map((o) => [`ohne.${o}`, 'ja'])) };
 }
@@ -444,9 +480,10 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .absatz { margin-bottom: 5mm; } .absatz p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .unterschriften { display: flex; gap: 14mm; margin-top: 16mm; break-inside: avoid; }
   .unterschriften > div { flex: 1; }
-  .unterschriften .linie { display: flex; align-items: flex-end; border-bottom: .3mm solid #111; height: 14mm; }
-  .unterschriften .linie img { max-height: 13mm; max-width: 100%; } .unterschriften .linie em { color: #666; font-size: .9em; padding-bottom: 1mm; }
-  .unterschriften small { color: #444; }
+  /* Unterschrift etwa doppelt so groß (Wunsch 11./12.12.2026, so groß wie unterschrieben), Name und Datum dicht darunter links */
+  .unterschriften .linie { display: flex; align-items: flex-end; border-bottom: .3mm solid #111; min-height: 28mm; }
+  .unterschriften .linie img { max-height: 26mm; max-width: 100%; } .unterschriften .linie em { color: #666; font-size: .9em; padding-bottom: 1mm; }
+  .unterschriften small { display: block; margin-top: .6mm; line-height: 1.15; color: #444; }
   .textblock h2 { font-size: 1.05em; margin: 0 0 1mm; break-after: avoid; }
   .textblock p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .textblock.linien .linie, .felder dd .linie { display: block; height: 7mm; border-bottom: .2mm solid #555; }
@@ -546,7 +583,7 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .lv .leer { color: #555; letter-spacing: .3mm; }
   .lv .lv-titel td { font-weight: 700; padding-top: 2mm; padding-bottom: 2mm; background: #efede8; border-bottom: 0; break-after: avoid; }
   .lv .lv-summe td { font-weight: 600; border-bottom: .3mm solid #111; }
-  .lv .kurz { font-weight: 600; }
+  .lv .kurz { font-weight: 600; overflow-wrap: anywhere; }   /* lange Wörter brechen um, statt die Spalte zu sprengen (12.12.2026) */
   .lv .lang { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .8mm; }
   .lv .merk { color: #444; font-size: .9em; }
   .lv .lv-bezug { display: inline-block; margin-top: .8mm; padding: .3mm 1.6mm; background: #e9e9e9; color: #444; font-size: .92em; }   /* wie in ORCA: grau hinterlegt am Rand */
@@ -576,12 +613,8 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .berechnet tr.titel td { font-weight: 700; padding-top: 2mm; }
 `;
 
-/**
- * Der Inhalt der Seite. bearbeiten = true (Vorschau mit Einstellen): Ausgeblendetes bleibt blass sichtbar,
- * damit man es wieder einschalten kann; leere Textblöcke stehen als Platzhalter da.
- */
-/** werte: Werte aus den Daten direkt bearbeitbar kennzeichnen (Vorschau, Art „Bearbeiten“). */
-export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, bearbeiten = false, marken = false): string {
+/** Der Inhalt der Seite – in der Vorschau genau wie im PDF. marken: Werte aus den Daten anklickbar kennzeichnen (Vorschau). */
+export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Einstellungen, marken = false): string {
   // Werte aus den Daten (Vorschau): anklickbar – geändert wird dort, wo sie herkommen
   const ein = (t: string, zeilen = false) => einsetzen(t, m, d, d.werte, marken, zeilen);
   const wertHuelle = (name: string, innen: string, tag = 'span') => (marken ? `<${tag} class="wert" data-wert="${name}">${innen}</${tag}>` : innen);
@@ -590,7 +623,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     .find((x) => x !== 'buero' && x !== 'projekt' && x !== 'heute' && !x.startsWith('eigen.') && !(d.extra && x in d.extra)) : undefined; return k ? wertHuelle(k, leer) : leer; };
   const aus = (stelle: string) => e[`${stelle}.aus`] === 'ja';
   const huelle = (stelle: string, klasse: string, innen: string, tag = 'div') =>
-    aus(stelle) && !bearbeiten ? '' : `<${tag} class="${klasse}${aus(stelle) ? ' aus' : ''}" data-stelle="${stelle}">${innen}</${tag}>`;
+    aus(stelle) ? '' : `<${tag} class="${klasse}" data-stelle="${stelle}">${innen}</${tag}>`;
   const feld = (name: string) => m.felder.find((f) => f.name === name)!;
   const vorlage = vorlageVon(a, e, d.layout);
   const teile = vorlage.bloecke.map((b) => {
@@ -616,7 +649,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     }
     if (b.art === 'kasten') {
       const k = d.modell(b.objekt), zeilen = d.kinder(b.id);
-      if (!zeilen.length && !bearbeiten && !b.immer && e[`${b.id}.leer`] !== 'ja') return '';
+      if (!zeilen.length && !b.immer && e[`${b.id}.leer`] !== 'ja') return '';
       const eintrag = (z: Werte, id: string) => {
         const q = b.quellen.find((x) => Object.entries(x.wenn).every(([n, w]) => z[n] === w))!;
         const vorne = q.vorne ? einsetzen(q.vorne, k, d, z) : '', text = sicher(einsetzen(q.text, k, d, z));
@@ -632,12 +665,12 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     }
     if (b.art === 'titel') {
       const unter = ein(e[`${b.id}.unter`] ?? b.unter ?? '');
-      return huelle(b.id, 'titelblock', `<h1 data-stelle="${b.id}.text">${sicher(ein(e[`${b.id}.text`] || b.text))}</h1>${unter || bearbeiten ? `<div class="unter" data-stelle="${b.id}.unter">${sicher(unter) || '&nbsp;'}</div>` : ''}`);
+      return huelle(b.id, 'titelblock', `<h1 data-stelle="${b.id}.text">${sicher(ein(e[`${b.id}.text`] || b.text))}</h1>${unter ? `<div class="unter" data-stelle="${b.id}.unter">${sicher(unter) || '&nbsp;'}</div>` : ''}`);
     }
     if (b.art === 'felder') {
       // Angaben ohne Wert stehen nicht im Ausdruck (in der Vorschau zum Einstellen bleiben sie sichtbar)
       const linie = (n: string) => !!b.linien?.includes(n);
-      const mitWert = (n: string) => bearbeiten || linie(n) || feld(n).art === 'ja_nein' || (d.werte[n] !== '' && d.werte[n] != null && feldtext(feld(n), d.werte[n], d.verweis) !== '');
+      const mitWert = (n: string) => linie(n) || feld(n).art === 'ja_nein' || (d.werte[n] !== '' && d.werte[n] != null && feldtext(feld(n), d.werte[n], d.verweis) !== '');
       const kopf = b.titel ? `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>` : '';
       if (kopf && !b.felder.some(mitWert)) return '';   // Überschrift ohne Angaben darunter steht nicht im Ausdruck
       return huelle(b.id, `felder${b.einspaltig ? ' einspaltig' : ''}`, kopf + b.felder.filter(mitWert).map((n) => huelle(`${b.id}.${n}`, 'zeile', `<dt>${sicher(e[`${b.id}.${n}.titel`] || feld(n).titel)}</dt><dd>${linie(n) ? '<span class="linie"></span>' : wertHuelle(n, sicher(feld(n).art === 'ja_nein' ? (d.werte[n] ? 'Ja' : 'Nein') : feldtext(feld(n), d.werte[n], d.verweis)) || '–')}</dd>`)).join(''), 'dl');
@@ -653,9 +686,9 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     if (b.art === 'liste' || b.art === 'verzeichnis') {
       const k = b.art === 'liste' ? d.modell(b.objekt) : m;
       const zeilen = d.kinder(b.id);
-      if (!zeilen.length && !bearbeiten && e[`${b.id}.leer`] !== 'ja' && !(b.art === 'liste' && b.leerzeile)) return '';
+      if (!zeilen.length && e[`${b.id}.leer`] !== 'ja' && !(b.art === 'liste' && b.leerzeile)) return '';
       const ab = (f: Feld) => (b.art === 'liste' ? b.spaltenTitel?.[f.name] : undefined) ?? f.titel;
-      const spalten = (b.art === 'verzeichnis' ? verzeichnisSpalten(b, k, e, d.modell) : b.spalten).map((n) => spaltenFeld(k, n, d.modell)!).filter((f) => f && (bearbeiten || !aus(`${b.id}.${f.name}`)));
+      const spalten = (b.art === 'verzeichnis' ? verzeichnisSpalten(b, k, e, d.modell) : b.spalten).map((n) => spaltenFeld(k, n, d.modell)!).filter((f) => f && (!aus(`${b.id}.${f.name}`)));
       // Wert einer Spalte: eigenes Feld oder Feld des verwiesenen Eintrags
       const wert = (z: Werte, f: Feld): Wert => { const [a, n] = f.name.split('.'); if (n === undefined) return z[f.name] ?? null;
         const v = k.felder.find((x) => x.name === a)!, id = z[a!]; return id ? d.zielwerte?.(v.ziel!, String(id))?.[n] ?? null : null; };
@@ -670,7 +703,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     if (b.art === 'lv') return huelle(b.id, 'lv', lvTabelle(b, d.kinder(b.id), e, b.bilder ? bilderJe(d.kinder(`${b.id}.bilder`), b.bilder, d) : undefined));
     if (b.art === 'berechnet') {
       const T = d.berechnet?.(b.id, wahlVon(e, b.id)) ?? [];
-      if (!T.length && !bearbeiten) return '';
+      if (!T.length) return '';
       // Gruppen (z. B. je Bieter:in „EP | GP“, Wunsch 10.12.2026): die Spalten einer Gruppe so schmal wie ihr Inhalt und eng beieinander,
       // zwischen den Gruppen mehr Abstand, der Name mittig darüber – den Rest der Breite nimmt die Leistung
       const gk = new Map<DruckTabelle, string[]>(), mitGruppen = (t: DruckTabelle) => !!t.gruppen?.some((g) => g.titel);
@@ -687,31 +720,31 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
     }
     if (b.art === 'anlage') {
       const n = d.anlage?.(b.id);
-      if (!n && !bearbeiten) return '';
+      if (!n) return '';
       return huelle(b.id, `anlage${n ? '' : ' leer'}`, `<p class="anlage">Anlage: ${sicher(e[`${b.id}.titel`] || b.titel)}${n ? ` – ${sicher(n)}` : ''}</p>`);
     }
     if (b.art === 'bilder') {
       const bilder = d.kinder(b.id);
-      if (!bilder.length && !bearbeiten) return '';
+      if (!bilder.length) return '';
       const spalten = e[`${b.id}.spalten`] || String(b.spalten ?? 2), unter = b.unter ? ein(b.unter) : '';
       return huelle(b.id, `bilder${bilder.length ? '' : ' leer'}${spalten === '1' ? ' eins' : spalten === '3' ? ' drei' : ''}${b.neueSeite ? ' neueseite' : ''}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${unter ? `<div class="unter bildunter">${sicher(unter)}</div>` : ''}<div class="bildraster">${
         bilder.map((z, i) => `<figure data-ziel="${b.objekt}:${z.id}"><img src="${sicher(d.bild(z.id))}" alt=""><figcaption>${b.nummern ? `<b>Foto ${i + 1}</b> ` : ''}${sicher(String(z.werte[b.beschriftung] ?? ''))}</figcaption></figure>`).join('') || '–'}</div>`);
     }
-    if (b.art === 'absatz') { const t = ein(e[`${b.id}.text`] || b.text, true); return t.trim() || bearbeiten ? huelle(b.id, `absatz${b.strich ? ' strich' : ''}${b.kapitel ? ' textblock kapitel' : ''}`, b.kapitel ? kapitelHtml(t) : `<p>${sicher(t)}</p>`) : ''; }
+    if (b.art === 'absatz') { const t = ein(e[`${b.id}.text`] || b.text, true); return t.trim() ? huelle(b.id, `absatz${b.strich ? ' strich' : ''}${b.kapitel ? ' textblock kapitel' : ''}`, b.kapitel ? kapitelHtml(t) : `<p>${sicher(t)}</p>`) : ''; }
     if (b.art === 'kapitel') return huelle(b.id, 'kapitel', `<h2>${sicher(ein(e[`${b.id}.text`] || b.text))}</h2>`);
     if (b.art === 'umbruch') return huelle(b.id, 'umbruch', '');
     if (b.art === 'angaben') {
       const t = (x: string) => ein(x).trim();
       return huelle(b.id, 'angaben', b.zeilen.map((z) => {
         if ('paar' in z) return `<div class="paar">${z.paar.map((p) => `<span><dt>${sicher(p.titel)}</dt><dd>${sicher(t(p.text)) || leerHuelle(p.text, '–')}</dd></span>`).join('')}</div>`;
-        const w = t(z.text); return w || z.immer || bearbeiten ? `<div><dt>${sicher(z.titel)}</dt><dd>${sicher(w) || leerHuelle(z.text, marken ? '&emsp;&emsp;' : '')}</dd></div>` : '';
+        const w = t(z.text); return w || z.immer ? `<div><dt>${sicher(z.titel)}</dt><dd>${sicher(w) || leerHuelle(z.text, marken ? '&emsp;&emsp;' : '')}</dd></div>` : '';
       }).join(''));
     }
     if (b.art === 'summenkasten') return huelle(b.id, 'summenkasten', `<h2>${sicher(b.titel)}</h2>${b.zeilen.map((z) => `<div class="${z.fett ? 'fett' : ''}"><span>${sicher(z.text)}</span><span class="punkte">……………………… €</span></div>`).join('')}<div class="unten">${b.unten.map((u) => `<small>${sicher(u)}</small>`).join('')}</div>`);
     if (b.art === 'schreiblinien') return huelle(b.id, 'schreiblinien', `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${b.linien.map((l) => `<div><span class="linie"></span><small>${sicher(l)}</small></div>`).join('')}`);
     if (b.linien) return huelle(b.id, 'textblock linien', `<h2>${sicher(e[`${b.id}.titel`] || b.titel || feld(b.feld).titel)}</h2>${'<span class="linie"></span>'.repeat(b.linien)}`);
     const text = String(d.werte[b.feld] ?? '');
-    if (!text && !bearbeiten && e[`${b.id}.leer`] !== 'ja') return '';   // leere Abschnitte fallen weg, wenn nicht anders eingestellt
+    if (!text && e[`${b.id}.leer`] !== 'ja') return '';   // leere Abschnitte fallen weg, wenn nicht anders eingestellt
     // Kapitel aus den Absätzen (wie bisher die Vorbemerkungen): kurze erste Zeile ohne Punkt am Ende wird Überschrift
     const absaetze = () => kapitelHtml(text);
     const ue = e[`${b.id}.titel`] || (b.titel ?? feld(b.feld).titel);   // titel '' am Block: ohne Überschrift (z. B. der Text unter einer Rechnung)

@@ -1,5 +1,6 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
+import { setVrGewaehlt, vrGewaehlt } from './bietertabelle';
 import { LvNachrichten, nachrichtenFuer, nachrichtenMarke, nachrichtenTitel } from './lvnachrichten';
 import { VordruckQuellen } from './vordruckquellen';
 import type { Feld, Wert } from '../kern/modell';
@@ -25,7 +26,7 @@ import { AllesOffen, FristKnoepfe, OffenDetails, OffenSuche, offenGewaehlt } fro
 import { WikiDateien, WikiPruefung, WikiTitel } from './wiki';
 import { HandyGeraete } from './handy';
 import { AbnahmeKnoepfe, abnahmeNeu } from './abnahme';
-import { BauvertragArt, BesprechungAbgleich, BesprechungKnopf, BesprechungPapier, BesprechungZurueck, GrundlagenMerken } from './besprechung';
+import { BauvertragArt, BesprechungAbgleich, BauherrWahl, BesprechungKnopf, GrundlagenMerken } from './besprechung';
 import { GRUNDLAGEN } from '../module/ava/besprechung';
 import { BueroDatei } from './buerodatei';
 import { BueroStempel } from './stempel';
@@ -564,8 +565,9 @@ const ANPASSUNG: Record<string, Anpassung> = {
     knoepfe: (f) => (darf('postvorgang', 'schreiben') && f.projekt ? [{ titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeuWahlOffen(String(f.projekt)) }] : []) },
   // wie im Mock (Entscheidung 09.12.2026): drei Reiter wie der rechte Seitenbereich – am Bildschirm ausfüllen, auf Papier, zurück in die Plattform
   bauvertrag: { kartenOben: (z) => <BauvertragArt z={z} />, kartenAngabenTitel: 'Am Bildschirm', kartenReiter: (z) => [{ titel: 'Auf Papier', inhalt: () => <DruckBlatt ausdruck="ava.bauvertrag" objekt={z.id} /> }] },
-  besprechung: { kartenAngabenTitel: 'Am Bildschirm', kartenReiter: (z) => [{ titel: 'Auf Papier', inhalt: () => <BesprechungPapier z={z} /> }, { titel: 'Zurück in die Plattform', inhalt: () => <BesprechungZurueck z={z} /> }],
-    kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} /> } },
+  // ohne Reiter (12.12.2026): das Formular steht immer zuerst da; Papier über die Menüleiste, der Rückweg als Leiste über dem Formular
+  besprechung: {
+    kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} />, bauherr: (z) => <BauherrWahl z={z} /> } },
   rechnung: { kartenZusatz: (z) => <RechnungLeiter rechnung={z} />,
     knoepfe: (z) => (darf('rechnung', 'schreiben') ? [{ titel: 'Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(z.projekt)) }] : []) },
   // Fotos wie im bisherigen Bauportal: Vorschaubilder nebeneinander, rechts das Foto groß (‹ 1 von n › blättert)
@@ -734,14 +736,16 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
     details: (z, heftzwecke, standard) => { const r = gewaehlteRechnung(z.id); return r ? <RechnungRechts r={r} heftzwecke={heftzwecke()} /> : standard(); },
     // ist in der Ansicht kein LV gewählt (z. B. nur „dieses LV“), gilt das gewählte LV der AVA
     detailsOhneWahl: (heftzwecke) => { const l = gewaehltesLv(); const r = l ? gewaehlteRechnung(l.id) : null; return r ? <RechnungRechts r={r} heftzwecke={heftzwecke()} /> : undefined; } },
-  'ava.versand': { mitte: (m) => <Versand {...m} />, ohneNeu: true,
+  'ava.versand': { mitte: (m) => <Versand {...m} />, ohneNeu: true, detailsTitel: 'Adresse',
+    details: (_, heftzwecke, standard) => bieterAdresse(heftzwecke) ?? standard(), detailsOhneWahl: bieterAdresse,
     detailsHinweis: 'Ein Leistungsverzeichnis in der Liste wählen. Bieter:innen oben mit „Bieter:in“ dazunehmen; Rückmeldung, Nachfassen und Eingang direkt in der Tabelle.' },
   'post.mails': { mitte: (m) => <MailsMitte {...m} />, links: (m) => <MailsLinks {...m} />, linksTitel: 'Postfächer', ohneNeu: true, ohneDrucken: true,
     details: (z, heftzwecke, standard) => <MailLesen z={z} heftzwecke={heftzwecke} standard={standard} />, detailsOhneWahl: () => <MailOhneWahl /> },
   'post.offen': { mitte: (m) => <AllesOffen {...m} />, menueMitte: () => <OffenSuche />, neuTitel: 'To-do', ohneDrucken: true, detailsOhneWahl: (heftzwecke) => offenGewaehlt() ? <OffenDetails heftzwecke={heftzwecke} /> : undefined,
     detailsHinweis: 'Einen Punkt anklicken – hier steht dann, worum es geht: die Karte der Aufgabe, des Mangels oder Vorgangs; bei Termin und Verzug der Weg zur Terminrüge.' },
   'post.verlauf': { mitte: (m) => <PostVerlauf {...m} />, ohneNeu: true, detailsHinweis: 'Einen Vorgang anklicken – hier steht dann seine Karte; eine Nachricht öffnet sich im eigenen Fenster.' },
-  'ava.nachverfolgen': { mitte: (m) => <Nachverfolgen {...m} />, detailsHinweis: 'Ein LV in der Tabelle anklicken – hier steht dann seine Karte.' },
+  'ava.nachverfolgen': { mitte: (m) => <Nachverfolgen {...m} />, detailsTitel: 'Adresse', details: (_, heftzwecke, standard) => bieterAdresse(heftzwecke) ?? standard(), detailsOhneWahl: bieterAdresse,
+    detailsHinweis: 'Eine Bieter:in in der Tabelle anklicken – hier steht dann ihre Adresse mit dem Verlauf.' },
   'ava.kostenkontrolle': { mitte: (m) => <Kostenkontrolle {...m} />, ohneDetails: true },
   'ava.aufmass': { mitte: (m) => <Aufmasspruefung {...m} />, ohneNeu: true,
     detailsHinweis: 'Eine Position anklicken – hier stehen dann ihre Aufmaßzeilen (Datum, Ort, Rechenweg).',
@@ -753,6 +757,11 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'gebaeudemodell.grundriss': { mitte: (m) => <Grundriss {...m} />, ohneNeu: true, detailsHinweis: 'Einen Raum im Grundriss anklicken – hier steht dann seine Karte, direkt änderbar.' },
   'gebaeudemodell.modell3d': { mitte: (m) => <Gebaeude3d {...m} />, detailsHinweis: 'Ein Bauteil in der 3D-Ansicht anklicken – hier steht dann seine Karte, direkt änderbar.' },
 };
+/** Versand & Rücklauf, Nachverfolgen (12.12.2026): angeklickte Bieter:in → rechts ihre Adresskarte wie bei den Adressen (unten der Verlauf). */
+function bieterAdresse(heftzwecke: () => JSX.Element): JSX.Element | undefined {
+  const a = vrGewaehlt() ? sicht.angebot?.[vrGewaehlt()!] : undefined, k = a && !a.geloescht ? sicht.kontakt?.[String(a.werte.bieter ?? '')] : undefined;
+  return k && !k.geloescht ? <Detailkarte modell={modell('kontakt')} {...karteVon('kontakt')} zeile={k} heftzwecke={heftzwecke()} onZu={() => setVrGewaehlt(null)} /> : undefined;
+}
 /** Unter der Karte: was das Modul dort ergänzt, und – für alles, was sich drucken lässt – der Weg zum Ausdruck. */
 export const kartenZusatz = (objekt: string) => (z: Zeile): JSX.Element => <>
   {ANPASSUNG[objekt]?.kartenZusatz?.(z)}

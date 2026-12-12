@@ -612,7 +612,8 @@ function bitteNichtBeachten(l: Zeile, a: Zeile): void {
 
 /** Unterlagen für die Bieter:innen (wie bisher): LV als PDF (immer), GAEB X83 (an/aus) und die Dokumente beim LV – je mit „Entfernen“,
  *  dazu „Vom Rechner …“ und „Aus dem Projektordner …“. Neu seit dem letzten Versand steht dabei. */
-function Unterlagen(p: { lv: Zeile; stand: string }): JSX.Element {
+/** neben: im gemeinsamen Versand mehrerer LVs (12.12.2026) – dieselben Unterlagen je LV nebeneinander, hineingezogene Dateien gehören dann keinem LV allein */
+function Unterlagen(p: { lv: Zeile; stand: string; neben?: boolean }): JSX.Element {
   const l = () => p.lv, name = () => nummerUndName(l().werte);
   const schreiben = () => darf('lv', 'schreiben');
   const docs = () => unterlagenVon(l());
@@ -631,10 +632,10 @@ function Unterlagen(p: { lv: Zeile; stand: string }): JSX.Element {
   };
   const mitZahl = () => 1 + (l().werte.versand_ohne_x83 === true ? 0 : 1) + docs().length;
   // wie bisher: hineingezogene Dateien werden Unterlagen dieses LV
-  createEffect(() => setAblageZiel(darf('dokument', 'schreiben') ? { titel: `Unterlage für die Bieter:innen · ${zu().titel}`, dateien: (f) => dokumenteAblegen(f, { zu: zu() }) } : undefined)); onCleanup(() => setAblageZiel(undefined));
+  if (!p.neben) { createEffect(() => setAblageZiel(darf('dokument', 'schreiben') ? { titel: `Unterlage für die Bieter:innen · ${zu().titel}`, dateien: (f) => dokumenteAblegen(f, { zu: zu() }) } : undefined)); onCleanup(() => setAblageZiel(undefined)); }
   return (
     <section class="vr-unterlagen" aria-label="Unterlagen für die Bieter:innen">
-      <h3>Unterlagen für die Bieter:innen · {mitZahl()} {mitZahl() === 1 ? 'Datei' : 'Dateien'}</h3>
+      <h3>{p.neben ? `LV ${name()}` : 'Unterlagen für die Bieter:innen'} · {mitZahl()} {mitZahl() === 1 ? 'Datei' : 'Dateien'}</h3>
       <div class="vr-datei"><Zeichen name="pdf" groesse={16} /><span><b>LV {name()}.pdf</b><small>LV ohne Preise – entsteht beim Senden aus dem aktuellen Stand</small></span>
         <span class="pille">immer dabei</span><span class="vr-stand">{p.stand}</span><button type="button" class="knopf klein" onClick={() => druckOeffnen('ava.lv', l().id)}>Ansehen</button></div>
       <div class="vr-datei"><Zeichen name="datei_runter" groesse={16} /><span><b>LV {name()}.x83</b><small>LV als GAEB-Datei – für die Kalkulation der Bieter:innen</small></span>
@@ -653,13 +654,14 @@ function Unterlagen(p: { lv: Zeile; stand: string }): JSX.Element {
             onClick={() => ausfuehren({ objekt: 'dokument', art: 'loeschen', objektId: d.id }, `„${String(d.werte.name ?? '')}“ nicht mehr bei den Unterlagen`)}>Entfernen</button></Show></div>)}</For>
       <Show when={darf('dokument', 'schreiben')}>
         <div class="reihe vr-dazu">
-          <button type="button" class="knopf klein" title="Dateien vom Rechner (oder hierher ziehen) – sie werden im Ordner der Ausschreibung abgelegt" onClick={() => wahl.click()}>Vom Rechner …</button>
-          <input ref={wahl} type="file" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) dokumenteAblegen(f, { zu: zu() }); }} />
+          {/* „Aus dem Projektordner“ links (Wunsch 12.12.2026) */}
           <button type="button" class="knopf klein" disabled={!mitProjektordner(String(l().werte.projekt ?? ''))} onClick={() => setOrdner(true)}
             title={mitProjektordner(String(l().werte.projekt ?? '')) ? 'Eine Datei aus dem Projektordner – sie bleibt, wo sie ist' : OHNE_ORDNER}>Aus dem Projektordner …</button>
+          <button type="button" class="knopf klein" title="Dateien vom Rechner (oder hierher ziehen) – sie werden im Ordner der Ausschreibung abgelegt" onClick={() => wahl.click()}>Vom Rechner …</button>
+          <input ref={wahl} type="file" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) dokumenteAblegen(f, { zu: zu() }); }} />
         </div>
       </Show>
-      <p class="still-text klein-text">„An Bieter:innen senden“ legt je Firma eine Mail in den Postausgang; PDF und X83 entstehen beim Verschicken aus dem dann aktuellen Stand, die übrigen Unterlagen gehen im Original mit.</p>
+      <Show when={!p.neben}><p class="still-text klein-text">„An Bieter:innen senden“ legt je Firma eine Mail in den Postausgang; PDF und X83 entstehen beim Verschicken aus dem dann aktuellen Stand, die übrigen Unterlagen gehen im Original mit.</p></Show>
       <Show when={ordner()}><ProjektDateiWahl projekt={String(l().werte.projekt ?? '')} titel={`Unterlagen für die Bieter:innen · LV ${name()}`} onWahl={(x) => void ausOrdner(x)} onZu={() => setOrdner(false)} /></Show>
     </section>
   );
@@ -810,7 +812,8 @@ function MehrereVersand(p: { ids: string[]; onAufheben: () => void }): JSX.Eleme
     <div class="vm">
       <div class="hinweis-kasten vm-kopf"><span><b>Gemeinsamer Versand · {lvs().length} LVs</b><small> Eine Firma, die in mehreren LVs steht, bekommt <b>eine</b> Mail mit allen ihren LVs und Unterlagen.</small></span>
         <button type="button" class="knopf" onClick={p.onAufheben}>Auswahl aufheben</button></div>
-      <div class="vm-lvs"><For each={lvs()}>{(l) => <span><b>LV {lvName(l)}</b><small>Abgabe {l.werte.abgabe ? datum(l.werte.abgabe) : 'kein Termin'} · {unterlagenVon(l).length} Unterlagen</small></span>}</For></div>
+      {/* die Unterlagen wie bei einem LV (12.12.2026) – je LV nebeneinander: PDF, GAEB X83, eigene Anhänge */}
+      <div class="vm-unterlagen"><For each={lvs()}>{(l) => <Unterlagen lv={l} stand={`Abgabe ${l.werte.abgabe ? datum(l.werte.abgabe) : 'kein Termin'}`} neben />}</For></div>
       <Tabelle modell={MODELL()} zeilen={zeilen()} gewaehlt={null} onWahl={() => undefined} auswahl={auswahl} zelle={zelle}
         leer="Die gewählten LVs haben noch keine Bieter:innen – erst je LV Firmen hinzufügen (Häkchen nur an einem LV lassen)." />
       <div class="hinweis-kasten vr-jetzt"><span><b>{auswahl.anzahl()} {auswahl.anzahl() === 1 ? 'Firma' : 'Firmen'} gewählt</b><small> ＋ = Firma auch für dieses LV anfragen. Fristen bleiben je LV und stehen so im Text.</small></span>

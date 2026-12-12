@@ -381,7 +381,7 @@ export function ObjektAnsicht(p: {
           <Show when={a.tabelle?.hinweis}><details class="tabelle-hinweis still-text klein-text"><summary>{a.tabelle?.excel ? 'Funktionen wie in Excel' : 'Bedienung'}</summary>{a.tabelle!.hinweis}</details></Show>
           </div>
         }
-        detailsTitel={(karte() && objektname(m, karte()!.werte)) || m.titel}
+        detailsTitel={a.detailsTitel ?? ((karte() && objektname(m, karte()!.werte)) || m.titel)}
         detailsReiter={reiterRechts ? { titel: reiterRechts.reiter.map((r) => r.titel), wahl: reiterRechts.wahl, onWahl: reiterRechts.onWahl } : undefined}
         detailsHinweis={a.ohneDetails ? undefined : hinweisRechts}
         details={a.ohneDetails ? undefined : karte() ? (a.details ? a.details(karte()!, () => rahmen.heftzweckeRechts(), standardKarte) : standardKarte())
