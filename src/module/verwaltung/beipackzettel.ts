@@ -553,6 +553,20 @@ const kiVerfahren: Ausdruck = {
   ],
 };
 
+
+/** Eigene Sätze in Feldern mit Auswahl (Wunsch 12.12.2026, überall im Portal): was ich in ein Feld mit Vorschlägen tippe, steht beim nächsten Mal
+ *  in seiner Auswahl; das × daneben löscht es bzw. blendet einen Vorschlag aus den Daten für mich aus (aus = ja). Nur für mich (eigenFeld). */
+export const feldEintrag: ObjektModell = {
+  name: 'feld_eintrag', titel: 'Eigener Satz', titelMehrzahl: 'Eigene Sätze', anzeigeFeld: 'text', eigenFeld: 'benutzer',
+  rechte: { lesen: OHNE_GAST, schreiben: OHNE_GAST, loeschen: OHNE_GAST },
+  felder: [
+    { name: 'benutzer', titel: 'Für', art: 'verweis', ziel: 'benutzer', pflicht: true, verborgen: true },
+    { name: 'feld', titel: 'Feld (Objekt.Feld)', art: 'text', pflicht: true },
+    { name: 'text', titel: 'Satz', art: 'text', pflicht: true },
+    { name: 'aus', titel: 'ausgeblendet', art: 'ja_nein' },
+  ],
+};
+
 export const verwaltung: Beipackzettel = {
   id: 'verwaltung',
   handy: 'keine',
@@ -563,7 +577,7 @@ export const verwaltung: Beipackzettel = {
   beschreibung: 'Benutzer, Rollen und Rechte, Bürodaten, Ablage, KI, Updates, Aufbau und Prüf-KI.',
   braucht: [],
   ausdrucke: [kiVerfahren],
-  objekte: [rolle, benutzer, recht, buero, ablage, sicherungsziel, sicherungOnedrive, partnerportal, mailserver, postfach, gemeinsamesPostfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, textvorlage, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl],
+  objekte: [rolle, benutzer, recht, buero, ablage, sicherungsziel, sicherungOnedrive, partnerportal, mailserver, postfach, gemeinsamesPostfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, textvorlage, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl, feldEintrag],
   abgesetzt: ['Für mich'],   // wie im bisherigen Bauportal: „Für mich – <Name>“ farbig abgesetzt
   // Bereiche der Verwaltung (wie bisher je Rolle „– · sehen · ändern“, Entscheidung 28.11.2026); ab Werk nur Administrator:innen
   bereiche: [

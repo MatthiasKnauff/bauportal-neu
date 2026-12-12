@@ -19,7 +19,7 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.random
   { id: crypto.randomUUID(), gesehen: 0, objekt: 'lv_position', art: 'anlegen', objektId: pos, werte: { projekt: pr.id, lv, oz: '01.0010', art: 'normal', kurztext: 'Probeposition', menge: 2, einheit: 'Stk' } }] } });
 await lvDrucken(a, pr.werte.name, /Druckprobe/);
 const d = a.getByRole('dialog', { name: /Druckvorschau/ }); await d.waitFor({ timeout: 15000 }); await a.waitForTimeout(800);
-ok(await d.getByRole('radio', { name: 'Ansehen' }).count() === 1 && await d.getByRole('radio', { name: 'Skizzieren' }).count() === 0, 'LV: kein Skizzieren in der Druckvorschau (entsteht aus den Daten, 09.12.2026)');
+ok(await d.getByRole('radio', { name: 'Ansehen' }).count() === 0 && await d.getByRole('radio', { name: 'Skizzieren' }).count() === 0, 'LV: kein Skizzieren in der Druckvorschau – ohne Wahl auch keine Zeile „Ansicht“ (12.12.2026) (entsteht aus den Daten, 09.12.2026)');
 const wert = (k) => d.locator(`[data-wert="${k}"]`).first();
 ok(await wert('name').count() === 1 && await wert('projekt.name').count() === 1, 'Werte aus LV und Projekt sind anklickbar');
 // LV-Wert (Mock „Drucklayout direkt bearbeiten“, entschieden): rechts nur dieses Feld mit ◀ vorige · Feld n von N · nächste ▶, im LV gespeichert
@@ -77,6 +77,11 @@ await lvDrucken(a, pr.werte.name, /Druckprobe/);
   await v.getByRole('switch', { name: /Nur Kurztexte/ }).click(); await a.waitForTimeout(500);
   const nachher = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.druckeinstellung ?? {};
   ok(Object.keys(nachher).length === Object.keys(vorher).length, 'Kurztexte: nur für diesen Ausdruck, keine Einstellung des Büros geändert');
+  // mehrfach umschaltbar (12.12.2026: ging genau einmal – der Schalter bekam „ja“ statt an/aus)
+  const kurz = v.getByRole('switch', { name: /Nur Kurztexte/ });
+  ok(await kurz.getAttribute('aria-checked') === 'true', 'Kurztexte an');
+  await kurz.click(); await a.waitForTimeout(300); ok(await kurz.getAttribute('aria-checked') === 'false', 'wieder aus');
+  await kurz.click(); await a.waitForTimeout(300); ok(await kurz.getAttribute('aria-checked') === 'true', 'und wieder an');
   await v.getByRole('button', { name: 'Schließen', exact: true }).click(); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

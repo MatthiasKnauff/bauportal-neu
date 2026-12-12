@@ -4,8 +4,8 @@ import { For, Match, Show, Switch, createEffect, createMemo, createSignal, creat
 import type { Feld, Wert, Werte } from '../../kern/modell';
 import { HERKUNFT } from '../../kern/befehl';
 import { feldtext } from '../../kern/druck';
-import { feldWerte, gemerkt, lebende, objektname, sicht, verweisname } from '../unterbau/abgleich';
-import { darf, modell } from '../unterbau/api';
+import { ausfuehrenMehrere, feldWerte, gemerkt, lebende, objektname, sicht, verweisname } from '../unterbau/abgleich';
+import { darf, ich, modell, neueKennung } from '../unterbau/api';
 import { Auswahlliste } from './auswahlliste';
 import { PersonenWahl } from './personenwahl';
 import { Datumsfeld } from './datum';
@@ -90,7 +90,30 @@ function TextVorschlag(p: { id: string; feld: Feld; wert: string; objekt: string
   const [text, setText] = createSignal(p.wert);
   const v = vorschlagsliste({ eintraege: () => vorschlaege(), nehmen: (x: { wort: string }) => nehmen(x.wort) });
   let feld!: HTMLInputElement;
-  const alle = () => gemerkt(p.objekt, `vorschlag:${p.feld.name}`, () => {
+  // eigene Sätze und ausgeblendete Vorschläge – nur meine (Wunsch 12.12.2026, überall, wo ein Feld Vorschläge macht)
+  const schluessel = `${p.objekt}.${p.feld.name}`, klein = (w: string) => w.trim().toLocaleLowerCase('de');
+  const meine = createMemo(() => lebende('feld_eintrag').filter((x) => x.werte.feld === schluessel && x.werte.benutzer === ich().id));
+  const fest = () => new Set((p.feld.uebliche ?? []).map(klein));
+  /** Liste aus den Daten (übliche Angaben, dann was schon eingetragen ist), dazu meine Sätze, ohne was ich ausgeblendet habe */
+  const alle = () => { const m = meine(), aus = new Set(m.filter((x) => x.werte.aus === true).map((x) => klein(String(x.werte.text)))), da = new Set<string>();
+    const liste = [...m.filter((x) => x.werte.aus !== true).map((x) => ({ wort: String(x.werte.text), anzahl: 0 })), ...ausDaten()]
+      .filter((x) => { const k = klein(x.wort); if (da.has(k) || (aus.has(k) && !fest().has(k))) return false; da.add(k); return true; });
+    return liste; };
+  /** × an einem Vorschlag: mein Satz geht weg, ein Vorschlag aus den Daten wird für mich ausgeblendet – übliche Angaben bleiben fest */
+  const weg = (w: string) => {
+    const k = klein(w), eigen = meine().filter((x) => klein(String(x.werte.text)) === k);
+    ausfuehrenMehrere([...eigen.map((x) => ({ objekt: 'feld_eintrag', art: 'loeschen' as const, objektId: x.id })),
+      { objekt: 'feld_eintrag', art: 'anlegen' as const, objektId: neueKennung(), werte: { benutzer: ich().id, feld: schluessel, text: w.trim(), aus: true } }], `„${w}“ nicht mehr vorschlagen`);
+  };
+  /** Getipptes merken: als mein Satz (bei Feldern mit üblichen Angaben der ganze Text, sonst je Teil), ein Ausblenden geht dabei weg */
+  const merken = (wert: string) => {
+    const teile = (p.feld.uebliche ? [wert] : wert.split(TRENN)).map((x) => x.trim()).filter((x) => x && x.length <= 300 && !fest().has(klein(x)));
+    const befehle = teile.flatMap((t) => { const m = meine().filter((x) => klein(String(x.werte.text)) === klein(t));
+      if (m.some((x) => x.werte.aus !== true)) return [];
+      return [...m.map((x) => ({ objekt: 'feld_eintrag', art: 'loeschen' as const, objektId: x.id })), { objekt: 'feld_eintrag', art: 'anlegen' as const, objektId: neueKennung(), werte: { benutzer: ich().id, feld: schluessel, text: t, aus: false } }]; });
+    if (befehle.length) ausfuehrenMehrere(befehle, 'Eigenen Satz gemerkt');
+  };
+  const ausDaten = () => gemerkt(p.objekt, `vorschlag:${p.feld.name}`, () => {
     const z = new Map<string, { wort: string; anzahl: number }>();
     for (const r of lebende(p.objekt)) for (const w of new Set(String(r.werte[p.feld.name] ?? '').split(TRENN).map((x) => x.trim()).filter(Boolean))) {
       const k = w.toLocaleLowerCase('de'), e = z.get(k); if (e) e.anzahl++; else z.set(k, { wort: w, anzahl: 1 });
@@ -114,12 +137,13 @@ function TextVorschlag(p: { id: string; feld: Feld; wert: string; objekt: string
     setText(neu); feld.value = neu;
     if (neu !== p.wert) p.onWert(neu);
   };
+  const istFest = (w: string) => fest().has(klein(w));
   return (
     <div class="filterfeld textvorschlag">
       <input ref={feld} id={p.id} type="text" value={p.wert} autocomplete="off" readOnly={p.gesperrt} role="combobox" aria-expanded={v.offen() && vorschlaege().length > 0}
         onFocus={(e) => { setText(e.currentTarget.value); setGetippt(false); if (!p.gesperrt) v.oeffnen(); }} onBlur={v.schliessen}
         onInput={(e) => { setText(e.currentTarget.value); setGetippt(true); v.getippt(); if (p.sofort) p.onWert(e.currentTarget.value); }}
-        onChange={(e) => { if (!p.sofort && e.currentTarget.value !== p.wert) p.onWert(e.currentTarget.value); }}
+        onChange={(e) => { const w = e.currentTarget.value; if (w.trim() && darf('feld_eintrag', 'schreiben')) merken(w); if (!p.sofort && w !== p.wert) p.onWert(w); }}
         onKeyDown={(e) => { if (!v.taste(e) && e.key === 'Enter') e.currentTarget.blur(); }} />
       <Show when={!p.gesperrt}><button type="button" class="textvorschlag-pfeil" tabindex="-1" aria-label="Auswahl öffnen"
         onMouseDown={(e) => { e.preventDefault(); if (v.offen() && document.activeElement === feld) v.schliessen(); else { setGetippt(false); feld.focus(); v.oeffnen(); } }}>▾</button></Show>
@@ -128,6 +152,8 @@ function TextVorschlag(p: { id: string; feld: Feld; wert: string; objekt: string
           <For each={vorschlaege()}>{(x, i) => (
             <li {...v.eintrag(i())}>
               <span>{x.wort}</span><Show when={x.anzahl}><span class="anzahl">{x.anzahl}</span></Show>
+              <Show when={!istFest(x.wort) && darf('feld_eintrag', 'schreiben')}><button type="button" class="textvorschlag-weg" tabindex="-1" aria-label={`„${x.wort}“ nicht mehr vorschlagen`} title="Nicht mehr vorschlagen (nur für dich)"
+                onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); weg(x.wort); }}>×</button></Show>
             </li>
           )}</For>
         </ul>

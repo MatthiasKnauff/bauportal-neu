@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-12-eigene-saetze', zeit: '2026-12-12T23:20', stand: 'NEU', titel: 'Eigene Sätze in Auswahlfeldern', text: 'In Feldern mit Auswahl kannst du einen eigenen Satz tippen – er steht beim nächsten Mal in der Auswahl. Mit dem × daneben verschwindet er wieder (nur für dich); die üblichen Angaben bleiben.' },
   { id: '2026-12-12-blaettern-unten', zeit: '2026-12-12T22:20', stand: 'f445bda8', titel: '„8 von 27“ unter den Reitern', text: 'Beim Blättern in den Details steht „n von m“ jetzt unter den Reitern – die Reiter springen nicht mehr.' },
   { id: '2026-12-12-vm-haken', zeit: '2026-12-12T21:50', stand: 'f2404df0', app: 'ava', ansicht: 'versand', titel: 'Gemeinsamer Versand: Häkchen wieder weg', text: 'Beim Versand mehrerer LVs nimmt ein Klick auf ☑ die Firma aus diesem LV – wie „Aus der Bieterliste nehmen“, rückgängig mit Strg+Z.' },
   { id: '2026-12-12-mails-meldungen', zeit: '2026-12-12T20:10', stand: '556792f3', app: 'post', titel: 'Mails mit Anhängen, Alles offen „Meine Projekte“', text: 'Antworten öffnet als Pop-up (auf Wunsch rechts). Anhänge per Knopf oder Drag & Drop, große Dateien als Link übers Partnerportal. Rechtsklick auf eine Mail: gelesen/ungelesen. In Alles offen stehen ab Werk nur Vorschläge aus deinen Projekten.' },

@@ -3585,3 +3585,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ml-gross > span { flex: 1; }
 /* Meldungen: woher die Einstellung kommt, klein neben der Wahl (12.12.2026) */
 .meld-herkunft { display: block; margin-top: calc(2 * var(--px)); color: var(--text-still); font-size: calc(11.5 * var(--px)); }
+/* × an einem Vorschlag: nicht mehr vorschlagen (nur für mich, 12.12.2026) – übliche Angaben haben keins */
+.filter-vorschlaege li > span:first-child { flex: 1; }
+.textvorschlag-weg { border: 0; background: none; color: var(--text-still); cursor: pointer; padding: 0 calc(4 * var(--px)); font-size: calc(15 * var(--px)); line-height: 1; }
+.textvorschlag-weg:hover { color: var(--gefahr); }
