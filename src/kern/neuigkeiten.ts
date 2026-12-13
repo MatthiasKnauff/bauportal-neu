@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-13-hs-schemata', zeit: '2026-12-13T16:55', stand: 'NEU', app: 'ava', titel: 'Hebeschiebetür: alle üblichen Schemata', text: 'Im Fensterbau stehen für Hebeschiebetür und Schiebefenster die Öffnungsschemata A (symmetrisch, asymmetrisch, dreiteilig), C, K, G-A sowie D und F (in die Wandtasche) zur Wahl.' },
+  { id: '2026-12-13-hs-schemata', zeit: '2026-12-13T16:55', stand: '6ea6a0ec', app: 'ava', titel: 'Hebeschiebetür: alle üblichen Schemata', text: 'Im Fensterbau stehen für Hebeschiebetür und Schiebefenster die Öffnungsschemata A (symmetrisch, asymmetrisch, dreiteilig), C, K, G-A sowie D und F (in die Wandtasche) zur Wahl.' },
   { id: '2026-12-12-eigene-saetze', zeit: '2026-12-12T23:20', stand: '307b8f4c', titel: 'Eigene Sätze in Auswahlfeldern', text: 'In Feldern mit Auswahl kannst du einen eigenen Satz tippen – er steht beim nächsten Mal in der Auswahl. Mit dem × daneben verschwindet er wieder (nur für dich); die üblichen Angaben bleiben.' },
   { id: '2026-12-12-blaettern-unten', zeit: '2026-12-12T22:20', stand: 'f445bda8', titel: '„8 von 27“ unter den Reitern', text: 'Beim Blättern in den Details steht „n von m“ jetzt unter den Reitern – die Reiter springen nicht mehr.' },
   { id: '2026-12-12-vm-haken', zeit: '2026-12-12T21:50', stand: 'f2404df0', app: 'ava', ansicht: 'versand', titel: 'Gemeinsamer Versand: Häkchen wieder weg', text: 'Beim Versand mehrerer LVs nimmt ein Klick auf ☑ die Firma aus diesem LV – wie „Aus der Bieterliste nehmen“, rückgängig mit Strg+Z.' },
