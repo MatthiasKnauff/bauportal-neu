@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-13-raender', zeit: '2026-12-13T23:25', stand: 'NEU', titel: 'Schmalere, gleichmäßige Ränder', text: 'Der Rand um Menüleiste und Inhalt ist halb so breit und überall gleich – auch zwischen Baum, Inhalt und Details.' },
   { id: '2026-12-13-gaeb-hinweise', zeit: '2026-12-13T22:55', stand: 'NEU', app: 'ava', titel: 'GAEB: Hinweistexte an ihrer Stelle', text: 'Beim Einlesen bleibt ein Hinweistext in seinem Titel (vorher stand er ganz oben im LV). Dazu kommen LV-Nummer, OZ-Gliederung, Eröffnungstermin und Abgabeort aus der Datei mit – und gehen beim Ausgeben mit hinaus.' },
   { id: '2026-12-13-mitglied-alle', zeit: '2026-12-13T20:15', stand: '21d59a66', app: 'verwaltung', titel: 'Auch Admin und Büroleitung als Projektmitglied', text: 'Unter Projekt → Wer arbeitet mit hat jetzt jede:r einen Schalter – auch wer alle Projekte sieht. Danach richten sich „Meine Projekte“ und die Meldungen.' },
   { id: '2026-12-13-spaltenart', zeit: '2026-12-13T19:10', stand: '1db6ae82', app: 'ava', titel: 'Angebotsbesprechung lässt sich wieder anlegen', text: 'Beim Anlegen einer Angebotsbesprechung kam „Senden fehlgeschlagen“ – behoben. Was noch im Browser wartet, geht beim nächsten Öffnen durch.' },
