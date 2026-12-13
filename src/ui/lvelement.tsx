@@ -109,6 +109,19 @@ nachEigenemSchritt.add(({ wieder }) => {
   if (befehle.length) queueMicrotask(() => ausfuehrenMehrere(befehle, 'Position folgt dem Element'));
 });
 
+// Rückfluss der Menge (13.12.2026): die Menge einer Position mit direkt angehängtem Element ist die Anzahl des Elements – sonst blieb
+// sie am Element 1, und Zubehör (Fensterbank je Stück, Länge × Anzahl) rechnete mit einem Fenster. Die Anzahl am Element stößt
+// danach „Position folgt dem Element“ an (Zubehör, Liste).
+nachEigenemSchritt.add(({ wieder }) => {
+  const befehle = wieder.flatMap((v) => {
+    if (v.objekt !== 'lv_position' || v.art !== 'aendern' || !v.werte || !('menge' in v.werte)) return [];
+    const p = sicht.lv_position?.[v.objektId], el = direktElement(p), n = Math.round(Number(v.werte.menge));
+    if (!el || !(n >= 1) || Number(el.werte.anzahl ?? 1) === n || !darf('tuer', 'schreiben')) return [];
+    return [{ objekt: 'tuer', art: 'aendern' as const, objektId: el.id, werte: { anzahl: n } }];
+  });
+  if (befehle.length) queueMicrotask(() => ausfuehrenMehrere(befehle, 'Anzahl folgt der Position'));
+});
+
 // Rückfluss (Wunsch 09.12.2026): Wer im LV im Text einer Fenster- oder Türposition eine Merkmalszeile ändert („Einbruchhemmung: RC3“,
 // „Seitenteil: rechts, verglast, Breite 900 mm“), ändert das Element – in Liste, Bauer und Ansicht. Steht die Position für mehrere
 // Elemente, gilt es für alle. Der Text der Position bleibt, wie er getippt wurde (auch freie Zeilen); ihr Stand zeigt danach auf den

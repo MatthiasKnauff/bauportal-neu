@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-13-zubehoer-menge', zeit: '2026-12-13T23:45', stand: 'NEU', app: 'ava', titel: 'Zubehör folgt der Fensteranzahl', text: 'Steht bei einer Fensterposition im LV z. B. 12 Stück, rechnen Fensterbänke & Co. mit 12 – Fensterbänke als Länge × Anzahl, im Text „in 12 Einzellängen liefern und montieren“.' },
   { id: '2026-12-13-orca-neu', zeit: '2026-12-13T23:30', stand: '303709fc', app: 'ava', titel: 'Neue LVs aus ORCA, Zubehör hinter dem Fenster', text: 'Unter „+ LV“ → „Aus einer Datei“ lässt sich eine ORCA-Projektdatei (.ava) einlesen: LVs per Häkchen wählen, je LV die Angebotspreise. Zubehör eines Fensters steht jetzt direkt hinter der Fensterposition statt oben im LV.' },
   { id: '2026-12-13-raender', zeit: '2026-12-13T23:25', stand: '08d92966', titel: 'Schmalere, gleichmäßige Ränder', text: 'Der Rand um Menüleiste und Inhalt ist halb so breit und überall gleich – auch zwischen Baum, Inhalt und Details.' },
   { id: '2026-12-13-gaeb-hinweise', zeit: '2026-12-13T22:55', stand: '08d92966', app: 'ava', titel: 'GAEB: Hinweistexte an ihrer Stelle', text: 'Beim Einlesen bleibt ein Hinweistext in seinem Titel (vorher stand er ganz oben im LV). Dazu kommen LV-Nummer, OZ-Gliederung, Eröffnungstermin und Abgabeort aus der Datei mit – und gehen beim Ausgeben mit hinaus.' },

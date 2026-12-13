@@ -94,15 +94,15 @@ export function zubehoerVorbemerkung(arten: ZubehoerArt[], fenster: { werte: Wer
 /** Hinweis im Text jeder Zubehörposition (Wunsch 11.12.2026): die Maße sind die der Fenster – ohne Zugabe (vorher bei der Fensterbank innen 50 mm). */
 export const ZUBEHOER_MASSHINWEIS = 'Maße: Es gelten die Maße der Fenster (Breite × Höhe laut Einbauposition). Mehrbreiten und Überstände – z. B. seitliche Einbindung der Fensterbank, Breite des Rollladenkastens – sind einzukalkulieren.';
 /** Je Ausführung eine Position: Menge in m (Summe der Fensterbreiten, je Stück) oder in Stück. */
-export function zubehoerPositionen(arten: ZubehoerArt[], fenster: { id: string; werte: Werte }[], g: Gebaeudedaten = {}): { k: string; j: number; kurztext: string; menge: number; einheit: string; code?: string; ep?: number | null; herkunft: string[] }[] {
+export function zubehoerPositionen(arten: ZubehoerArt[], fenster: { id: string; werte: Werte }[], g: Gebaeudedaten = {}): { k: string; j: number; kurztext: string; menge: number; einheit: string; code?: string; ep?: number | null; herkunft: string[]; stueck: number }[] {
   const aus: ReturnType<typeof zubehoerPositionen> = [];
   for (const a of arten) a.ausf.forEach((x0, j) => {
     const L = fenster.filter((f) => zubehoerDesFensters(f.werte)[a.k] === j);
     if (!L.length) return;
     const x = wirksam(a, x0, L, g);
     const stk = (f: { werte: Werte }) => Math.max(1, Math.round(Number(f.werte.anzahl ?? 1)) || 1);
-    const menge = a.eh === 'm' ? Math.round(L.reduce((s, f) => s + inMm(f.werte.b) * stk(f), 0) / 10) / 100 : L.reduce((s, f) => s + stk(f), 0);
-    aus.push({ k: a.k, j, kurztext: x.code ? (x.kurz ?? a.titel) : `${a.titel}${a.ausf.length > 1 ? ` – ${x.name}` : ''} gemäß Vorbemerkung`, menge, einheit: x.einheit || a.eh, code: x.code, ep: x.ep ?? null, herkunft: L.map((f) => f.id) });
+    const stueck = L.reduce((s, f) => s + stk(f), 0), menge = a.eh === 'm' ? Math.round(L.reduce((s, f) => s + inMm(f.werte.b) * stk(f), 0) / 10) / 100 : stueck;
+    aus.push({ k: a.k, j, kurztext: x.code ? (x.kurz ?? a.titel) : `${a.titel}${a.ausf.length > 1 ? ` – ${x.name}` : ''} gemäß Vorbemerkung`, menge, einheit: x.einheit || a.eh, code: x.code, ep: x.ep ?? null, herkunft: L.map((f) => f.id), stueck });
   });
   return aus;
 }
