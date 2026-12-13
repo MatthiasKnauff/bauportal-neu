@@ -91,6 +91,8 @@ await modul(a, 'Projekte').click();
 await a.locator('tbody tr', { hasText: 'Musterprojekt' }).click();
 await a.getByRole('switch', { name: 'Anna ist Mitglied' }).click();
 await a.screenshot({ path: '/tmp/pruef/f2-3-projekt.png' });
+// 13.12.2026: auch wer alle Projekte sieht (hier die Admin), hat einen Schalter – für „Meine Projekte“ und die Meldungen
+ok(await a.locator('.schaltliste li', { hasText: 'sieht alle Projekte' }).getByRole('switch').count() > 0, 'Mitglied-Schalter auch für alle, die alle Projekte sehen');
 await modul(an, 'Projekte').click();
 await an.locator('tbody tr', { hasText: 'Musterprojekt Wohnhaus' }).waitFor({ timeout: 5000 });
 ok(true, 'Mitgliedschaft: Projekt erscheint bei Anna ohne Neuladen');

@@ -178,7 +178,7 @@ function Mitglieder(p: { projekt: Zeile }) {
   return (
     <fieldset>
       <legend>Wer arbeitet mit</legend>
-      <p class="still-text klein-text">Mitglieder sehen dieses Projekt und alles, was daran hängt – einzeln oder über ein Projektteam.</p>
+      <p class="still-text klein-text">Mitglieder sehen dieses Projekt und alles, was daran hängt – einzeln oder über ein Projektteam. Wer ohnehin alle Projekte sieht, hat es als Mitglied unter „Meine Projekte“ und bei den Meldungen.</p>
       <FeldEingabe feld={{ name: 'teams', titel: 'Teams', art: 'mehrfach', ziel: 'projektteam' }} wert={teamsHier()} gesperrt={!darf('projektteam', 'schreiben')} onWert={teamsSetzen} />
       <Show when={darf('projektteam', 'schreiben')}><p class="still-text klein-text"><button type="button" class="knopf klein still" onClick={() => appOeffnen('verwaltung', 'projektteams')}>Projektteams anlegen und ändern …</button></p></Show>
       <Show when={darf('zutun_projekt', 'schreiben')}>
@@ -192,9 +192,8 @@ function Mitglieder(p: { projekt: Zeile }) {
           return (
             <li>
               <span><strong>{String(b.werte.name)}</strong><small>{String(rolle(b.werte.rolle)?.titel ?? '')}{alle() ? ' – sieht alle Projekte' : ''}{ueberTeam(b) ? ` – über ${ueberTeam(b)}` : ''}</small></span>
-              <Show when={!alle()}>
-                <button type="button" role="switch" aria-checked={an()} aria-label={`${b.werte.name} ist Mitglied`} class="schalter" classList={{ aktiv: an() }} disabled={!darfAendern() || !!ueberTeam(b)} onClick={() => schalten(b)}><span /></button>
-              </Show>
+              {/* auch wer alle Projekte sieht (Admin, Büroleitung), ist hier Mitglied oder nicht – danach richten sich „Meine Projekte“ und die Meldungen (13.12.2026) */}
+              <button type="button" role="switch" aria-checked={an()} aria-label={`${b.werte.name} ist Mitglied`} class="schalter" classList={{ aktiv: an() }} disabled={!darfAendern() || !!ueberTeam(b)} onClick={() => schalten(b)}><span /></button>
             </li>
           );
         }}</For>
