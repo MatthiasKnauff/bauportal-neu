@@ -44,6 +44,23 @@ function spaltentyp(f: Feld): string {
   return "text not null default ''";
 }
 
+/** Feld hat im Beipackzettel die Art gewechselt (z. B. Text → Zahl, 12.12.2026 „Mitarbeiter:innen“): die bestehende Spalte folgt.
+ *  Ohne das blieb sie Text „nicht leer“ – ein leeres Zahlfeld (null) ließ dann jedes Speichern scheitern, nur auf gewachsenen Datenbanken.
+ *  Text → Zahl: was als Zahl lesbar ist (auch mit Komma), bleibt; anderes wird leer. Zahl → Text: die Zahl als Text. */
+async function artAngleichen(c: Verbindung, t: string, f: Feld, vorher: string | undefined): Promise<void> {
+  if (!vorher) return;   // eben angelegt – hat schon die richtige Art
+  const s = spalte(f.name);
+  if (spaltentyp(f) === 'numeric' && vorher === 'text') {
+    const z = `trim(replace(${s}, ',', '.'))`;
+    await c.query(`alter table ${t} alter column ${s} drop default, alter column ${s} drop not null,
+      alter column ${s} type numeric using (case when ${z} ~ '^-?[0-9]+(\\.[0-9]+)?$' then ${z}::numeric end)`);
+  } else if (spaltentyp(f).startsWith('text') && vorher === 'numeric') {
+    const leer = spaltentyp(f).includes('not null');
+    await c.query(`alter table ${t} alter column ${s} type text using ${leer ? `coalesce(${s}::text, '')` : `${s}::text`}`
+      + (leer ? `, alter column ${s} set default '', alter column ${s} set not null` : ''));
+  }
+}
+
 export const SPERRE_SCHEMA = 727001;
 export const SPERRE_PROTOKOLL = 727002;
 
@@ -324,8 +341,11 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
         geloescht boolean not null default false,
         _stand jsonb not null default '{}'
       )`);
+      const da = new Map((await c.query('select column_name, data_type from information_schema.columns where table_schema = current_schema() and table_name = $1', [`o_${m.name}`])).rows
+        .map((z) => [z.column_name as string, z.data_type as string]));
       for (const f of m.felder) {
         await c.query(`alter table ${t} add column if not exists ${spalte(f.name)} ${spaltentyp(f)}`);
+        await artAngleichen(c, t, f, da.get(f.name));
         // Feld erbt jetzt (vorher mit Vorgabe): leer heißt dann „wie darüber“ – die Spalte darf leer sein ('' gilt beim Erben ebenfalls als leer)
         if (f.erbt && f.art !== 'zahl') await c.query(`alter table ${t} alter column ${spalte(f.name)} drop not null, alter column ${spalte(f.name)} drop default`);
         if (f.eindeutig === true) await c.query(`create unique index if not exists "o_${m.name}_${f.name}_eindeutig" on ${t} (${spalte(f.name)}) where not geloescht`);
