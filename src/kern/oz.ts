@@ -3,7 +3,12 @@ import type { Werte } from './modell';
 
 type E = { werte: Werte };
 const teile = (oz: unknown) => String(oz ?? '').split(/[.\s]+/).filter((t, i, l) => t !== '' || l.length === 1);
-const teilVergleich = (p: string, q: string) => (/^\d+$/.test(p) && /^\d+$/.test(q) ? Number(p) - Number(q) : p.localeCompare(q, 'de'));
+/** Ein Teil der OZ: erst die Zahl vorn, dann der Rest – „2a“ steht hinter „2“ und vor „3“, „9a“ vor „10“ (Hinweistexte aus GAEB, 13.12.2026). */
+const teilVergleich = (p: string, q: string) => {
+  const a = /^(\d*)(.*)$/.exec(p)!, b = /^(\d*)(.*)$/.exec(q)!;
+  if (a[1] && b[1] && Number(a[1]) !== Number(b[1])) return Number(a[1]) - Number(b[1]);
+  return a[1] && b[1] ? a[2]!.localeCompare(b[2]!, 'de') : p.localeCompare(q, 'de');
+};
 
 /** Ordnungszahlen natürlich sortieren: „01.2.10“ nach „01.2.9“, ein Titel vor allem, was unter ihm steht. */
 export function ozVergleich(a: unknown, b: unknown): number {

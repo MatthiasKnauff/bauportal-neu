@@ -9,6 +9,7 @@ import { antwortenAus } from './bieterangaben';
 import { bezuege, istHinweis, istText, istZuschlag, zuschlagAuf } from '../../kern/lvarten';
 import type { Werte } from '../../kern/modell';
 import { nachOz } from '../../kern/oz';
+import { maskeLesen } from './lvbaum';
 import { heuteIso } from '../../kern/datum';
 import { nummerUndName } from '../../kern/werttext';
 
@@ -22,7 +23,9 @@ export interface GaebPosten {
   bezug?: string;                  // Wiederholungsbeschreibung (RefDescr „Rep“): Kennung (beim Schreiben: OZ) der Bezugsposition; bezugsZiel: RefDescr „Ref“
   bezugsZiel?: boolean;
 }
-export interface GaebLv { dp: string; projekt: string; name: string; bieter: string; posten: GaebPosten[]; format?: '2000' }   // format: GAEB DA 2000 (sonst DA XML)
+export interface GaebLv { dp: string; projekt: string; name: string; bieter: string; posten: GaebPosten[]; format?: '2000';
+  /** aus der Datei, für ein neues LV (13.12.2026 – gingen beim Einlesen verloren): LV-Nummer, OZ-Maske („2.2:4:10“), Eröffnungstermin, Abgabeort */
+  nummer?: string; maske?: string; eroeffnung?: string; abgabeort?: string }   // format: GAEB DA 2000 (sonst DA XML)
 
 const zahl = (s: string) => { const t = s.trim().replace(',', '.'); return t && !Number.isNaN(Number(t)) ? Number(t) : null; };
 /** Text eines GAEB-Textelements: je Absatz (<p>) eine Zeile. */
@@ -76,14 +79,22 @@ export function gaebLesen(quelle: string): GaebLv {
   const projekt = [alleText(kind(prj, 'LblPrj')), alleText(kind(prj, 'NamePrj'))].filter(Boolean).filter((x, i, l) => l.indexOf(x) === i).join(' ');
   const boq = kind(award, 'BoQ');
   if (!boq) throw new Error('In der Datei steht kein Leistungsverzeichnis (BoQ).');
-  const name = alleText(kind(boq, 'BoQInfo', 'LblBoQ')) || alleText(kind(boq, 'BoQInfo', 'Name'));
+  const info = kind(boq, 'BoQInfo'), lbl = alleText(kind(info, 'LblBoQ')), nr = alleText(kind(info, 'Name'));
+  const name = lbl || nr, nummer = lbl ? nr : '';
+  // OZ-Maske aus der Gliederung (BoQBkdn): Stellen je Titelebene und der Position – der Index (Type Index) zählt nicht
+  const bk = (info?.kinder ?? []).filter((k) => k.name === 'BoQBkdn').map((k) => ({ typ: alleText(kind(k, 'Type')), n: Number(alleText(kind(k, 'Length'))) }));
+  const tl = bk.filter((k) => k.typ === 'BoQLevel').map((k) => k.n), pl = bk.find((k) => k.typ === 'Item')?.n;
+  const maske = pl && tl.length && tl.length <= 4 && tl.every((n) => n >= 1 && n <= 4) && pl <= 6 ? `${tl.join('.')}:${pl}:10` : undefined;
+  const ai = kind(award, 'AwardInfo'), eroeffnung = /^\d{4}-\d{2}-\d{2}/.exec(alleText(kind(ai, 'OpenDate')))?.[0], abgabeort = alleText(kind(ai, 'SubmLoc')) || undefined;
   const adr = kind(award, 'CTR', 'Address') ?? kind(award, 'Contractor', 'Address');
   const bieter = [alleText(kind(adr, 'Name1')), alleText(kind(adr, 'Name2'))].filter(Boolean).join(' ');
   const posten: GaebPosten[] = [];
   let hinweise = 0;
   // Zuschläge (MarkupItem): aufgezählte Positionen (ListInSubQty), alle im Gliederungspunkt (AllInCtgy) oder die gekennzeichneten (IdentAsMark)
   const markiert: string[] = [], imTitel = new Map<string, string[]>(), offen: { p: GaebPosten; typ: string; titel: string }[] = [];
+  const hOz = new Set<string>();
   const geh = (body: XmlKnoten | undefined, vorne: string, titel = '') => {
+    let davor = '';   // RNoPart der letzten Position hier – ein Hinweistext steht dahinter
     for (const k of body?.kinder ?? []) {
       if (k.name === 'BoQCtgy') {
         const oz = vorne + (k.attr.RNoPart ?? '').trim();
@@ -92,7 +103,7 @@ export function gaebLesen(quelle: string): GaebLv {
       } else if (k.name === 'Itemlist') {
         for (const it of k.kinder) {
           if (it.name === 'Item') {
-            const oz = vorne + (it.attr.RNoPart ?? '').trim();
+            const oz = vorne + (it.attr.RNoPart ?? '').trim(); davor = (it.attr.RNoPart ?? '').trim();
             const d = kind(it, 'Description'), ct = kind(d, 'CompleteText');
             const lang = text(kind(ct, 'DetailTxt')) || text(kind(d, 'DetailTxt'));
             const kurz = text(kind(ct, 'OutlineText')) || text(kind(d, 'OutlineText')) || lang.split('\n')[0]!.slice(0, 200);
@@ -107,7 +118,7 @@ export function gaebLesen(quelle: string): GaebLv {
             imTitel.set(titel, [...(imTitel.get(titel) ?? []), kennung]);
             if (/^(yes|true|1)$/i.test(alleText(kind(it, 'MarkupIt')))) markiert.push(kennung);
           } else if (it.name === 'MarkupItem') {
-            const oz = vorne + (it.attr.RNoPart ?? '').trim(), d = kind(it, 'Description');
+            const oz = vorne + (it.attr.RNoPart ?? '').trim(), d = kind(it, 'Description'); davor = (it.attr.RNoPart ?? '').trim();
             const lang = text(kind(d, 'CompleteText', 'DetailTxt')) || text(kind(d, 'DetailTxt'));
             const kurz = text(kind(d, 'CompleteText', 'OutlineText')) || text(kind(d, 'OutlineText')) || 'Zuschlag';
             const p: GaebPosten = { kennung: it.attr.ID || `oz:${oz}`, oz, art: 'zuschlag', kurztext: kurz, langtext: lang !== kurz ? lang : '', menge: null, einheit: '%', ep: zahl(alleText(kind(it, 'Markup'))),
@@ -117,7 +128,7 @@ export function gaebLesen(quelle: string): GaebLv {
             const lang = text(kind(it, 'Description', 'CompleteText', 'DetailTxt')) || text(kind(it, 'Description'));
             const kurz = text(kind(it, 'Description', 'CompleteText', 'OutlineText')) || lang.split('\n')[0]!.slice(0, 120) || 'Hinweis';
             hinweise++;
-            posten.push({ kennung: it.attr.ID || `hinweis:${vorne}${hinweise}`, oz: '', art: 'hinweis', kurztext: kurz, langtext: lang !== kurz ? lang : '', menge: null, einheit: '', ep: null });
+            posten.push({ kennung: it.attr.ID || `hinweis:${vorne}${hinweise}`, oz: hinweisOz(vorne, davor, hOz), art: 'hinweis', kurztext: kurz, langtext: lang !== kurz ? lang : '', menge: null, einheit: '', ep: null });
           }
         }
       }
@@ -126,7 +137,17 @@ export function gaebLesen(quelle: string): GaebLv {
   geh(kind(boq, 'BoQBody'), '');
   for (const o of offen) if (o.typ === 'AllInCtgy') o.p.zuschlagAuf = imTitel.get(o.titel) ?? []; else if (o.typ !== 'ListInSubQty') o.p.zuschlagAuf = markiert;
   if (!posten.length) throw new Error('Das Leistungsverzeichnis in der Datei ist leer.');
-  return { dp, projekt, name, bieter, posten };
+  return { dp, projekt, name, bieter, posten, ...(nummer ? { nummer } : {}), ...(maske ? { maske } : {}), ...(eroeffnung ? { eroeffnung } : {}), ...(abgabeort ? { abgabeort } : {}) };
+}
+
+/** Hinweistexte haben in GAEB keine OZ – sie stehen an ihrer Stelle im Titel. Damit sie im LV (das nach OZ ordnet) dort bleiben,
+ *  bekommen sie die OZ hinter der Zeile davor mit Buchstaben („10.2a“), vor der ersten Position „10.0“. Vorher (oz leer) rutschten
+ *  sie an den Anfang des LV und kamen beim Ausgeben außerhalb ihres Titels heraus (13.12.2026). */
+function hinweisOz(vorne: string, davor: string, schon: Set<string>): string {
+  const basis = `${vorne}${davor || '0'}`;
+  if (!davor && !schon.has(basis)) { schon.add(basis); return basis; }
+  for (let i = 0; i < 26; i++) { const oz = `${basis}${String.fromCharCode(97 + i)}`; if (!schon.has(oz)) { schon.add(oz); return oz; } }
+  return basis;
 }
 
 // ---------- GAEB DA 2000 (P81–P86) ----------
@@ -205,15 +226,18 @@ function gaeb2000Lesen(quelle: string): GaebLv {
   const ja = (v: string) => !!v && !/^(nein|n|0|false)$/i.test(v);
   const posten: GaebPosten[] = [];
   let hinweise = 0;
-  const geh = (k: G2K, ebene: number) => {
+  const hOz = new Set<string>();
+  const geh = (k: G2K, ebene: number, vorne = '') => {
+    let davor = '';
     for (const x of k.kinder) {
       const n = x.name.toLowerCase();
       if (n === 'lvbereich') {
         const oz = ozVon(g2kWert(x, 'OZ'), ebene, false);
         posten.push({ kennung: `oz:${oz}`, oz, art: 'titel', kurztext: g2kWert(x, 'Bez') || rtfText(g2kWert(x, 'Kurztext')) || 'Titel', langtext: '', menge: null, einheit: '', ep: null });
-        geh(x, ebene + 1);
+        geh(x, ebene + 1, `${oz}.`);
       } else if (n === 'position') {
         const oz = ozVon(g2kWert(x, 'OZ'), ebene, true), t = texte(x);
+        davor = oz.startsWith(vorne) ? oz.slice(vorne.length) : oz;
         let art: GaebPosten['art'] = 'normal';
         for (const [schl, wert] of x.werte) {
           if (/^bedarf/i.test(schl) && ja(wert)) art = 'bedarf';
@@ -225,7 +249,7 @@ function gaeb2000Lesen(quelle: string): GaebLv {
       } else if (n === 'hinweis') {
         const t = texte(x); hinweise++;
         const kurz = t.kurz || t.lang.split('\n')[0]!.slice(0, 120) || 'Hinweis';
-        posten.push({ kennung: `hinweis:${hinweise}`, oz: '', art: 'hinweis', kurztext: kurz, langtext: t.lang !== kurz ? t.lang : '', menge: null, einheit: '', ep: null });
+        posten.push({ kennung: `hinweis:${hinweise}`, oz: hinweisOz(vorne, davor, hOz), art: 'hinweis', kurztext: kurz, langtext: t.lang !== kurz ? t.lang : '', menge: null, einheit: '', ep: null });
       }
     }
   };
@@ -270,7 +294,7 @@ const p = (t: string) => t.split('\n').map((z) => `<p><span>${xmlText(z)}</span>
 /** Ein LV als GAEB DA XML: dp „81“ (Leistungsbeschreibung) und „83“ (Angebotsaufforderung) ohne Preise,
  *  „82“ (Kostenansatz mit den geschätzten EP) und „84“/„86“ mit Einheitspreisen (preis je Position). */
 export type GaebDp = '81' | '82' | '83' | '84' | '86';
-export function gaebSchreiben(lv: { projekt: string; name: string; nummer: string }, posten: Omit<GaebPosten, 'kennung'>[], dp: GaebDp, preis?: (oz: string) => number | null): string {
+export function gaebSchreiben(lv: { projekt: string; name: string; nummer: string; maske?: unknown; eroeffnung?: unknown; abgabeort?: unknown }, posten: Omit<GaebPosten, 'kennung'>[], dp: GaebDp, preis?: (oz: string) => number | null): string {
   const ohnePreise = dp === '81' || dp === '83';
   // Gliederung aus den OZ: jede Zeile gehört zum längsten Titel, mit dessen OZ + „.“ sie beginnt – ohne passenden Titel zur obersten Ebene
   const titel = posten.filter((x) => x.art === 'titel');
@@ -300,8 +324,16 @@ export function gaebSchreiben(lv: { projekt: string; name: string; nummer: strin
     const items = hier.filter((x) => x.art !== 'titel');
     return ctg + (items.length ? `<Itemlist>${items.map((x) => item(x, vorne)).join('')}</Itemlist>` : '');
   };
+  // Gliederung (BoQBkdn) nach der OZ-Maske des LV – so viele Titelebenen, wie das LV wirklich hat; dazu Währung, Eröffnungstermin, Abgabeort
+  // (13.12.2026: gingen beim Ausgeben verloren – andere Programme lesen die OZ ohne Gliederung anders)
+  const m = maskeLesen(lv.maske), tiefe = Math.max(0, ...titel.map((t) => t.oz.split('.').length));
+  const bkdn = [...Array.from({ length: Math.min(tiefe, 4) }, (_, i) => `<BoQBkdn><Type>BoQLevel</Type><Length>${m.titel[Math.min(i, m.titel.length - 1)]}</Length><Num>Yes</Num></BoQBkdn>`),
+    `<BoQBkdn><Type>Item</Type><Length>${m.position}</Length><Num>Yes</Num></BoQBkdn>`].join('');
+  const eroeffnung = /^\d{4}-\d{2}-\d{2}/.exec(String(lv.eroeffnung ?? ''))?.[0], abgabeort = String(lv.abgabeort ?? '').trim();
   return `<?xml version="1.0" encoding="UTF-8"?>\n<GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA${dp}/3.2"><GAEBInfo><Version>3.2</Version><ProgSystem>Bauportal</ProgSystem><Date>${heuteIso()}</Date></GAEBInfo>`
-    + `<PrjInfo><NamePrj>${xmlText(lv.projekt)}</NamePrj></PrjInfo><Award><DP>${dp}</DP><BoQ ID="${id()}"><BoQInfo><Name>${xmlText(lv.nummer)}</Name><LblBoQ>${xmlText(lv.name)}</LblBoQ></BoQInfo><BoQBody>${body('')}</BoQBody></BoQ></Award></GAEB>\n`;
+    + `<PrjInfo><NamePrj>${xmlText(lv.projekt)}</NamePrj><Cur>EUR</Cur><CurLbl>Euro</CurLbl></PrjInfo><Award><DP>${dp}</DP>`
+    + `<AwardInfo><Cur>EUR</Cur><CurLbl>Euro</CurLbl>${eroeffnung ? `<OpenDate>${eroeffnung}</OpenDate>` : ''}${abgabeort ? `<SubmLoc>${xmlText(abgabeort)}</SubmLoc>` : ''}</AwardInfo>`
+    + `<BoQ ID="${id()}"><BoQInfo><Name>${xmlText(lv.nummer)}</Name><LblBoQ>${xmlText(lv.name)}</LblBoQ>${bkdn}</BoQInfo><BoQBody>${body('')}</BoQBody></BoQ></Award></GAEB>\n`;
 }
 
 /** Das LV als GAEB X83 für die Bieter:innen (ohne Preise, ohne Nachträge) – derselbe Weg für „Herunterladen“ und den Anhang beim Versand. */
@@ -326,6 +358,6 @@ function lvAlsGaeb(lv: Werte, positionen: { id: string; werte: Werte }[], projek
     ...(angaben ? { antworten: antwortenAus(String(x.werte.langtext ?? ''), angaben(x)) } : {}),
     ...(bez.zu(x.id) ? { bezug: String(bez.zu(x.id)!.werte.oz ?? '') } : {}), ...(bez.istBezug(x.id) ? { bezugsZiel: true } : {}),
     ...(istZuschlag(x.werte.art) ? { zuschlagAuf: zuschlagAuf(x.werte).map((id) => oz.get(id) ?? '').filter(Boolean) } : {}) }));
-  return { xml: gaebSchreiben({ projekt, name: String(lv.name ?? ''), nummer: String(lv.nummer ?? '') }, posten, dp, ep ? (o) => preis.get(o) ?? null : undefined),
+  return { xml: gaebSchreiben({ projekt, name: String(lv.name ?? ''), nummer: String(lv.nummer ?? ''), maske: lv.oz_maske, eroeffnung: lv.eroeffnung, abgabeort: lv.abgabeort }, posten, dp, ep ? (o) => preis.get(o) ?? null : undefined),
     name: `${nummerUndName(lv) || 'LV'}.X${dp}` };
 }

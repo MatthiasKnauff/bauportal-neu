@@ -57,7 +57,10 @@ export function avaRouten(app: FastifyInstance, e: { db: Db; register: Modulregi
       // Leistungsverzeichnis: neues LV oder Abgleich mit dem gewählten
       const lvId = lvDa ? String(lvDa.id) : randomUUID();
       const { liste, je, abgleichen, ort: abgleicherOrt } = abgleicher(c, e.register, { projekt: q.projekt!, lv: lvId }, 'gaeb', ['gaeb']);
-      if (!lvDa) liste.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'gaeb', objekt: 'lv', art: 'anlegen', objektId: lvId, werte: { projekt: q.projekt!, name: d.name || 'LV aus GAEB', nummer: '', status: 'bearbeitung' } });
+      // neues LV: Nummer, OZ-Maske, Eröffnungstermin und Abgabeort aus der Datei (13.12.2026 – gingen verloren); die Nummer nur, wenn sie im Projekt frei ist
+      const nrFrei = d.nummer && !(await c.query('select 1 from o_lv where projekt = $1 and nummer = $2 and not geloescht', [q.projekt, d.nummer])).rowCount;
+      if (!lvDa) liste.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'gaeb', objekt: 'lv', art: 'anlegen', objektId: lvId, werte: { projekt: q.projekt!, name: d.name || 'LV aus GAEB', nummer: nrFrei ? d.nummer! : '', status: 'bearbeitung',
+        ...(d.maske ? { oz_maske: d.maske } : {}), ...(d.eroeffnung ? { eroeffnung: d.eroeffnung } : {}), ...(d.abgabeort ? { abgabeort: d.abgabeort } : {}) } });
       await abgleichen('lv_position', d.posten.map((x, i) => ({ kennung: x.kennung, werte: () => ({ oz: x.oz, art: x.art, kurztext: x.kurztext, langtext: x.langtext, menge: x.menge, einheit: x.einheit, ep: x.ep, reihe: i + 1, ...(x.art === 'titel' ? {} : { herkunft }),
         // Zuschlag: die Positionen über ihre Kennung aus der Datei – nach dem ersten Durchgang kennt der Abgleich ihre Kennung hier
         ...(x.bezug ? { bezug: abgleicherOrt.lv_position?.get(x.bezug) ?? null } : {}),

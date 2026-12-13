@@ -1326,6 +1326,23 @@ test('Ausschreibung: OZ sortieren, Summen, Preisspiegel und Rang', async () => {
   assert.equal(r.zahl('1.234,5'), 1234.5);
 });
 
+test('GAEB: Hinweistext bleibt in seinem Titel, Kopfangaben (Nummer, Gliederung, Eröffnung, Abgabeort) gehen nicht verloren (13.12.2026)', async () => {
+  const g = await import('../src/module/ava/gaeb'), { nachOz } = await import('../src/kern/oz');
+  const datei = `<GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/200407"><PrjInfo><NamePrj>A1</NamePrj></PrjInfo><Award><DP>83</DP><AwardInfo><OpenDate>2025-08-14</OpenDate><SubmLoc>Büro Essen</SubmLoc></AwardInfo>`
+    + `<BoQ ID="b"><BoQInfo><Name>11</Name><LblBoQ>WDVS</LblBoQ><BoQBkdn><Type>BoQLevel</Type><Length>2</Length></BoQBkdn><BoQBkdn><Type>Item</Type><Length>4</Length></BoQBkdn><BoQBkdn><Type>Index</Type><Length>1</Length></BoQBkdn></BoQInfo><BoQBody>`
+    + `<BoQCtgy ID="t1" RNoPart="01"><LblTx>Vorarbeiten</LblTx><BoQBody><Itemlist><Item ID="p1" RNoPart="9"><Qty>1</Qty><QU>m</QU></Item><Remark ID="h2"><Description><CompleteText><DetailTxt><Text><p>Dazwischen</p></Text></DetailTxt></CompleteText></Description></Remark><Item ID="p2" RNoPart="10"><Qty>1</Qty><QU>m</QU></Item></Itemlist></BoQBody></BoQCtgy>`
+    + `<BoQCtgy ID="t2" RNoPart="10"><LblTx>Stundenlohn</LblTx><BoQBody><Itemlist><Remark ID="h1"><Description><CompleteText><DetailTxt><Text><p>Lohnstunden</p></Text></DetailTxt></CompleteText></Description></Remark><Item ID="p3" RNoPart="1"><Qty>20</Qty><QU>h</QU></Item></Itemlist></BoQBody></BoQCtgy></BoQBody></BoQ></Award></GAEB>`;
+  const d = g.gaebLesen(datei);
+  assert.deepEqual([d.nummer, d.name, d.maske, d.eroeffnung, d.abgabeort], ['11', 'WDVS', '2:4:10', '2025-08-14', 'Büro Essen']);
+  const pos = d.posten.map((x, i) => ({ id: x.kennung, werte: { oz: x.oz, art: x.art, kurztext: x.kurztext, langtext: x.langtext, menge: x.menge, einheit: x.einheit, reihe: i + 1 } }));
+  assert.deepEqual(nachOz(pos).map((x) => x.werte.oz), ['01', '01.9', '01.9a', '01.10', '10', '10.0', '10.1'], 'Hinweise an ihrer Stelle – „9a“ vor „10“');
+  const x = g.lvAlsX83({ nummer: d.nummer ?? null, name: d.name, oz_maske: d.maske ?? null, eroeffnung: d.eroeffnung ?? null, abgabeort: d.abgabeort ?? null }, pos, 'A1').xml;
+  assert.match(x, /RNoPart="10"><LblTx><p><span>Stundenlohn<\/span><\/p><\/LblTx><BoQBody><Itemlist><Remark/, 'Hinweis im Titel, vor der Position');
+  assert.match(x, /<Name>11<\/Name><LblBoQ>WDVS<\/LblBoQ><BoQBkdn><Type>BoQLevel<\/Type><Length>2<\/Length><Num>Yes<\/Num><\/BoQBkdn><BoQBkdn><Type>Item<\/Type><Length>4</);
+  assert.match(x, /<OpenDate>2025-08-14<\/OpenDate><SubmLoc>Büro Essen<\/SubmLoc>/);
+  assert.deepEqual(g.gaebLesen(x).posten.map((p) => [p.oz, p.art]), d.posten.map((p) => [p.oz, p.art]), 'wieder eingelesen: dasselbe LV');
+});
+
 test('GAEB DA XML: schreiben und wieder lesen (X83 ohne, X84 mit Preisen)', async () => {
   const g = await import('../src/module/ava/gaeb');
   const posten = [
@@ -3871,7 +3888,7 @@ test('GAEB DA 2000 (P83/P84): Schlüsselwörter, OZ nach LVGlied, RTF-Texte, Win
   const lv = g.gaebLesen(g.gaebDekodieren(new Uint8Array(Buffer.from(p83, 'latin1'))));
   assert.equal(lv.dp, '83'); assert.equal(lv.name, 'Malerarbeiten'); assert.equal(lv.projekt, 'A481 Tierheim Essen');
   assert.deepEqual(lv.posten.map((x) => [x.oz, x.art, x.kurztext, x.menge, x.einheit]), [
-    ['', 'hinweis', 'Vorbemerkungen', null, ''], ['01', 'titel', 'Innenwände', null, ''], ['01.0010', 'normal', 'Wände streichen', 200, 'm2'], ['01.0020', 'bedarf', 'Risse schließen', 10, 'm']]);
+    ['0', 'hinweis', 'Vorbemerkungen', null, ''], ['01', 'titel', 'Innenwände', null, ''], ['01.0010', 'normal', 'Wände streichen', 200, 'm2'], ['01.0020', 'bedarf', 'Risse schließen', 10, 'm']]);
   assert.equal(lv.posten[0]!.langtext, 'Vorbemerkungen\nAlle Weiße Flächen', 'RTF: \\par als Zeile, \\\'xx als Windows-1252');
   assert.equal(lv.posten[2]!.langtext, 'Dispersionsfarbe, zweimal\nWeiß {matt}', 'RTF: Gruppen und maskierte Klammern');
   const p84 = p83.replace('[DP]83[end]', '[DP]84[end]\n#begin[AN]\n[Name1]Maler Müller GmbH[end]\n#end[AN]').replace('[OZ]010010[end]', '[OZ]010010[end]\n[EP]7,50[end]\n[GB]1500,00[end]');
