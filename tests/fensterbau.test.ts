@@ -168,9 +168,15 @@ test('Fensterbau: Stulp-Linie und Pfostenfläche bleiben im Umriss – Dreieck, 
   }
 });
 
-test('Hebeschiebetür: die üblichen Schemata, Schiebeflügel vor dem festen Feld (12.12.2026)', () => {
-  const v = vorlagenFuer('hst'), c = v.find((x) => x.k === 'hs_c')!.bau('hst', 2300);
-  assert.deepEqual(blaetter(c).map((b) => b.art), ['fest', 'hs_l', 'hs_r', 'fest']);
+test('Hebeschiebetür: die Öffnungsschemata der Hersteller (A, C, K, G-A, D, F), Flügel vor dem festen Feld', () => {
+  const v = vorlagenFuer('hst'), arten = (k: string) => blaetter(v.find((x) => x.k === k)!.bau('hst', 2300)).map((b) => b.art);
+  assert.deepEqual(arten('2x1'), ['hs_r', 'fest'], 'A symmetrisch');
+  assert.deepEqual(arten('hs_a_3'), ['hs_r', 'fest', 'fest'], 'A dreiteilig');
+  assert.deepEqual(arten('hs_c'), ['fest', 'hs_l', 'hs_r', 'fest'], 'C: Mitte öffnet nach außen');
+  assert.deepEqual(arten('hs_k'), ['hs_r', 'fest', 'fest', 'hs_l'], 'K: außen öffnet nach innen');
+  assert.deepEqual(arten('hs_ga'), ['fest', 'hs_l', 'fest'], 'G-A');
+  assert.deepEqual(arten('hs_d'), ['hs_l'], 'D: in die Wandtasche');
+  assert.deepEqual(arten('hs_f'), ['hs_l', 'hs_r'], 'F: zwei Flügel in die Wandtaschen');
   assert.ok(!v.some((x) => x.k === 'stulp' || x.k.startsWith('bock')), 'keine Dreh-Kipp-Vorlagen bei der Hebeschiebetür');
   assert.deepEqual(blaetter(vorlagenFuer('schiebe').find((x) => x.k === '2x1')!.bau('schiebe', 1400)).map((b) => b.art), ['s_r', 'fest']);
 });

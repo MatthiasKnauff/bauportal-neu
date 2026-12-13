@@ -63,13 +63,22 @@ export const HAUSTUER_VORLAGEN: typeof VORLAGEN = [
   { k: 'ht_2', titel: 'zweiflügelig', bau: () => T('v', [[1, B('tuer_l')], [1, B('tuer_r')]], true) },
 ];
 /** Hebeschiebetür und Schiebefenster (12.12.2026): die üblichen Schemata – Schiebeflügel laufen vor dem festen Feld. */
-const SCHIEBE_VORLAGEN: typeof VORLAGEN = [
-  { k: 'ein', titel: 'einteilig', bau: (typ) => B(typ === 'hst' ? 'hs_r' : 's_r') },
-  { k: '2x1', titel: 'zweiteilig (Schema A)', bau: (typ) => T('v', [[1, B(typ === 'hst' ? 'hs_r' : 's_r')], [1, B('fest')]]) },
-  { k: 'hs_a_l', titel: 'zweiteilig, Flügel rechts (Schema A)', bau: (typ) => T('v', [[1, B('fest')], [1, B(typ === 'hst' ? 'hs_l' : 's_l')]]) },
-  { k: 'hs_c', titel: 'vierteilig, Mitte öffnend (Schema C)', bau: (typ) => T('v', [[1, B('fest')], [1, B(typ === 'hst' ? 'hs_l' : 's_l')], [1, B(typ === 'hst' ? 'hs_r' : 's_r')], [1, B('fest')]]) },
-  { k: 'ober', titel: 'mit Oberlicht', bau: (typ, h) => T('h', [[450, B('fest')], [Math.max(h - 450, 300), T('v', [[1, B(typ === 'hst' ? 'hs_r' : 's_r')], [1, B('fest')]])]]) },
-];
+const SCHIEBE_VORLAGEN: typeof VORLAGEN = (() => {
+  // die üblichen Öffnungsschemata der Hersteller (Vorlage 13.12.2026); r/l = Schieberichtung des Flügels, blass gezeichnete Felder dort = Wandtasche
+  const s = (typ: Typ, r: 'r' | 'l') => B(typ === 'hst' ? `hs_${r}` : `s_${r}`), F = () => B('fest');
+  return [
+    { k: 'ein', titel: 'einteilig', bau: (typ) => s(typ, 'r') },
+    { k: '2x1', titel: 'Schema A, zweiteilig, symmetrisch', bau: (typ) => T('v', [[1, s(typ, 'r')], [1, F()]]) },
+    { k: 'hs_a_asym', titel: 'Schema A, zweiteilig, asymmetrisch', bau: (typ) => T('v', [[1, s(typ, 'r')], [2, F()]]) },
+    { k: 'hs_a_3', titel: 'Schema A, dreiteilig', bau: (typ) => T('v', [[1, s(typ, 'r')], [1, F()], [1, F()]]) },
+    { k: 'hs_c', titel: 'Schema C, vierteilig, Mitte öffnend', bau: (typ) => T('v', [[1, F()], [1, s(typ, 'l')], [1, s(typ, 'r')], [1, F()]]) },
+    { k: 'hs_k', titel: 'Schema K, vierteilig, außen öffnend', bau: (typ) => T('v', [[1, s(typ, 'r')], [1, F()], [1, F()], [1, s(typ, 'l')]]) },
+    { k: 'hs_ga', titel: 'Schema G-A, dreiteilig, Mitte schiebend', bau: (typ) => T('v', [[1, F()], [1, s(typ, 'l')], [1, F()]]) },
+    { k: 'hs_d', titel: 'Schema D, Flügel in die Wandtasche', bau: (typ) => s(typ, 'l') },
+    { k: 'hs_f', titel: 'Schema F, zwei Flügel in die Wandtaschen', bau: (typ) => T('v', [[1, s(typ, 'l')], [1, s(typ, 'r')]]) },
+    { k: 'ober', titel: 'mit Oberlicht', bau: (typ, h) => T('h', [[450, F()], [Math.max(h - 450, 300), T('v', [[1, s(typ, 'r')], [1, F()]])]]) },
+  ];
+})();
 /** Die Teilungsvorlagen zum Elementtyp. */
 export const vorlagenFuer = (typ: Typ) => (typ === 'haustuer' ? HAUSTUER_VORLAGEN : typ === 'hst' || typ === 'schiebe' ? SCHIEBE_VORLAGEN : VORLAGEN);
 /** Haustür, Nebeneingangs- oder Außentür (wie bauerVon in tuerbau.ts – dort wird von hier gelesen, nicht umgekehrt). */
