@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-13-spaltenart', zeit: '13.12.2026, 19:10 Uhr', stand: '1db6ae82', app: 'ava', titel: 'Angebotsbesprechung lässt sich wieder anlegen', text: 'Beim Anlegen einer Angebotsbesprechung kam „Senden fehlgeschlagen“ – behoben. Was noch im Browser wartet, geht beim nächsten Öffnen durch.' },
+  { id: '2026-12-13-spaltenart', zeit: '2026-12-13T19:10', stand: '1db6ae82', app: 'ava', titel: 'Angebotsbesprechung lässt sich wieder anlegen', text: 'Beim Anlegen einer Angebotsbesprechung kam „Senden fehlgeschlagen“ – behoben. Was noch im Browser wartet, geht beim nächsten Öffnen durch.' },
   { id: '2026-12-13-hs-schemata', zeit: '2026-12-13T16:55', stand: '6ea6a0ec', app: 'ava', titel: 'Hebeschiebetür: alle üblichen Schemata', text: 'Im Fensterbau stehen für Hebeschiebetür und Schiebefenster die Öffnungsschemata A (symmetrisch, asymmetrisch, dreiteilig), C, K, G-A sowie D und F (in die Wandtasche) zur Wahl.' },
   { id: '2026-12-12-eigene-saetze', zeit: '2026-12-12T23:20', stand: '307b8f4c', titel: 'Eigene Sätze in Auswahlfeldern', text: 'In Feldern mit Auswahl kannst du einen eigenen Satz tippen – er steht beim nächsten Mal in der Auswahl. Mit dem × daneben verschwindet er wieder (nur für dich); die üblichen Angaben bleiben.' },
   { id: '2026-12-12-blaettern-unten', zeit: '2026-12-12T22:20', stand: 'f445bda8', titel: '„8 von 27“ unter den Reitern', text: 'Beim Blättern in den Details steht „n von m“ jetzt unter den Reitern – die Reiter springen nicht mehr.' },
