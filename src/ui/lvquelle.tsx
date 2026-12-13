@@ -115,7 +115,9 @@ function lvBefehle(lv: Zeile, a: Abgleich, loeschen: string[] = []): Vorlage[] {
   const neuWerte = new Map<string, Werte>();
   for (const z of a.neu) {
     const id = neueKennung();
-    let nach = -1, bester = 2;   // mindestens Quelle und Titel gleich; bei Gleichstand die letzte Zeile
+    // mindestens dieselbe Quelle; bei Gleichstand die letzte Zeile. Vorher „Quelle und Titel“: am direkt angehängten Element (Schlüssel
+    // „…|element“) teilt das Zubehör („…|Fenster|zub|…“) nur die Quelle – es fand keinen Nachbarn und landete oben im LV (13.12.2026)
+    let nach = -1, bester = 1;
     ordnung.forEach((x, i) => { const g = gemeinsam(schluessel.get(x.id) ?? '', z.schluessel); if (g >= bester) { bester = g; nach = i; } });
     // ein Titel kommt unter den Titel, dessen Schlüssel vor seinem steht (z. B. Gruppe unter Obertitel), ans Ende von dessen Abschnitt
     const oben = z.art === 'titel' ? [...ordnung].reverse().find((x) => x.titel && z.schluessel.startsWith(`${schluessel.get(x.id)}|`)) : undefined;

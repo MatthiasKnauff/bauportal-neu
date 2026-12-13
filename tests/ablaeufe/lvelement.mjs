@@ -71,6 +71,9 @@ await eig.getByLabel('Ansicht im LV zeigen').uncheck(); await a.waitForTimeout(5
     await zub.getByRole('radio').nth(1).click(); await a.waitForTimeout(1200);
     const Sz = await snap(), zp = Sz.lv_position.filter((x) => !x.geloescht && String(x.werte.quelle ?? '').startsWith(`${elF}#fenster|`) && !String(x.werte.quelle).endsWith('|element'));
     ok(zp.length === 1 && zp[0].werte.lv === pf.werte.lv && /Es gelten die Maße der Fenster/.test(String(zp[0].werte.langtext)), `Zubehör „${zubTitel}“ eingeschaltet: eigene Position im LV (${zp.map((x) => x.werte.kurztext).join()})`);
+    // 13.12.2026: es stand oben im LV (ohne Titel) – jetzt im Titel der Fensterposition, gleich dahinter
+    { const pfz = Sz.lv_position.find((x) => x.id === frei), t = (oz) => String(oz).split('.').slice(0, -1).join('.');
+      ok(zp[0] && t(zp[0].werte.oz) === t(pfz.werte.oz) && String(zp[0].werte.oz) > String(pfz.werte.oz), `Zubehör steht hinter der Fensterposition (${pfz.werte.oz} → ${zp[0]?.werte.oz})`); }
     await zub.getByRole('radio').first().click(); await a.waitForTimeout(1200);
     const Sy = await snap(), zy = Sy.lv_position.find((x) => x.id === zp[0]?.id);
     ok(zy && zy.geloescht, 'Zubehör wieder „nein“: die Position ist wieder gelöscht');

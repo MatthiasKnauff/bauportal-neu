@@ -56,6 +56,7 @@ import { setSprung, springeZu, sprung } from './sprung';
 import { AppUmgebung } from './baukasten/rahmen';
 import { projektId, setProjektId } from './projekt';
 import { Uebernahmefenster } from './uebernahme';
+import { OrcaImportfenster } from './orcaimport';
 import { Aufraeumen } from './aufraeumen';
 import { TabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { KontaktVomBildschirm, setEinfuegenAn } from './bildschirmkontakt';
@@ -130,6 +131,7 @@ export function App() {
       <Hinweise />
       <Kontextmenue />
       <Uebernahmefenster />
+      <OrcaImportfenster />
       <Aufraeumen />
       <TabelleEinlesen />
       <KontaktVomBildschirm />

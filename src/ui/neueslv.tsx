@@ -19,7 +19,7 @@ import { hinweis } from './unterbau/meldungen';
 type Weg = 'leer' | 'datei' | 'kopie' | 'modell' | 'aufteilen' | 'kosten';
 const WEGE: { wert: Weg; titel: string; text: string }[] = [
   { wert: 'leer', titel: 'Leer anfangen', text: 'Positionen selbst schreiben oder aus einem anderen LV kopieren' },
-  { wert: 'datei', titel: 'Aus einer Datei', text: 'GAEB (X83, X86, X81, auch GAEB 2000 P83 …), Excel/CSV oder PDF, Scan, Foto, Word – die Art erkennt das LV an der Endung' },
+  { wert: 'datei', titel: 'Aus einer Datei', text: 'GAEB (X83, X86, X81, auch GAEB 2000 P83 …), ORCA-Projekt (.ava, mehrere LVs auf einmal), Excel/CSV oder PDF, Scan, Foto, Word – die Art erkennt das LV an der Endung' },
   { wert: 'kopie', titel: 'Kopie eines LV', text: 'auch aus anderen Projekten – ohne Preise' },
   { wert: 'modell', titel: 'Aus dem Gebäudemodell', text: 'Schichten der Aufbauten wählen – Mengen aus den Bauteilen' },
   { wert: 'aufteilen', titel: 'Gebäudemodell auf mehrere LVs', text: 'ein LV pro Leistungsbereich – vorhandene LVs werden ergänzt' },
