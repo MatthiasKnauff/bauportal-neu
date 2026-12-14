@@ -323,7 +323,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const [spaltenFeld, setSpaltenFeld] = createSignal<{ x: number; y: number } | null>(null);   // Spaltenwahl am Kopf (Rechtsklick), wie in jeder Tabelle
   const [platz, setPlatz] = createSignal(0);
   // rechte Spalte mit den Knöpfen je Zeile (NT · ⇤ · ⇥ · Löschen): eigene Breite, an der Linie ziehbar wie jede Spalte
-  const spwAkt = spaltenwahl(`${p.speicher}:aktionen`, [{ name: 'aktionen', titel: 'Aktionen', breite: 124, inListe: true, fest: true }]);
+  const spwAkt = spaltenwahl(`${p.speicher}:aktionen`, [{ name: 'aktionen', titel: 'Aktionen', breite: 136, inListe: true, fest: true }]);
   const aktBreite = () => spwAkt.breite(spwAkt.alle()[0]!);
   const spalten = () => {
     const l = [...spw.sichtbare().map((x) => ({ ...alleSpalten().find((s) => s.id === x.id)!, breite: spw.breite(x) })), ...spwFrei().sichtbare().map((x) => freie().find((s) => s.id === x.name)).filter((s): s is BaumSpalte => !!s).map((s) => ({ ...s, breite: spwFrei().breite({ name: s.id, titel: s.titel, inListe: true, breite: s.breite }) }))];
@@ -735,7 +735,9 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const Aktionen = (z: LvZeile) => {
     const q = () => nachId(z.id), darfS = () => schreiben(), darfL = () => schreiben() && darf('lv_position', 'loeschen');
     const weg = () => { wahl.setMarkiert(z.id); loeschen(); };
+    // Gliederungspunkte wie Positionen (14.12.2026): ✎ Eigenschaften vorn, Löschen hinten – dazwischen Nachtrag und Ebene
     return z.titel ? <>
+      <button type="button" class="lvt-akt" title="Eigenschaften … (Fenster mit allen Angaben, ‹ › blättert)" aria-label="Eigenschaften" onClick={() => eigenschaften(z.id)}><Zeichen name="bearbeiten" groesse={13} /></button>
       <Show when={darfS() && darf('nachtrag', 'schreiben')}><button type="button" class="lvt-akt nt" classList={{ an: !!q()?.werte.nachtrag }} title={q()?.werte.nachtrag ? 'Nachtrag aufheben – die Positionen darunter werden wieder normale Positionen' : 'Diesen Gliederungspunkt als Nachtrag kennzeichnen – alle Positionen darunter gehören dann zum Nachtrag'} onClick={() => nachtragTitel(z)}>NT</button></Show>
       <Show when={darfS()}><button type="button" class="lvt-akt" title="eine Ebene höher (mit seinen Untertiteln)" disabled={!ebeneAendern(zeilen(), z.id, -1)} onClick={() => ebene(z.id, -1)}>⇤</button>
         <button type="button" class="lvt-akt" title="zum Untertitel machen – eine Ebene tiefer (GAEB: höchstens 4 Ebenen)" disabled={!ebeneAendern(zeilen(), z.id, 1)} onClick={() => ebene(z.id, 1)}>⇥</button></Show>
@@ -774,7 +776,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
           <div class="lvt-zeile lvt-kopf" role="row" title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setSpaltenFeld({ x: e.clientX, y: e.clientY }); }}>
             <For each={spalten()}>{(s) =>  <div class="lvt-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }} role="columnheader" title={s.hilfe} {...(s.frei ? spwFrei().ziehbar(s.id) : spw.ziehbar(s.id))}>{s.kopf ? s.kopf() : s.titel}<Show when={s.id === 'kurztext' && p.struktur}><Meldesymbol meldungen={meldungen()} name="Meldungen zum LV" /></Show><Show when={s.id === 'kurztext' && titelIds().length}><Ebenen knoten={klappknoten()} zu={zu()} onZu={setZu} was="Gliederungspunkte" /></Show>
               <i class="griff" {...(s.frei ? spwFrei() : spw).griff(s.id, { vorher: festhalten, passend: spaltenPassend })} /></div>}</For>
-            <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" role="columnheader" aria-label="Aktionen" style={{ width: `${aktBreite()}px` }}><i class="griff" {...spwAkt.griff('aktionen', { passend: () => spwAkt.setzeBreite('aktionen', 124, true) })} /></div></Show>
+            <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" role="columnheader" aria-label="Aktionen" style={{ width: `${aktBreite()}px` }}><i class="griff" {...spwAkt.griff('aktionen', { passend: () => spwAkt.setzeBreite('aktionen', 136, true) })} /></div></Show>
           </div>
           <div class="lvt-zeile lvt-filterzeile" role="row" aria-label="Spaltenfilter">
             <For each={spalten()}>{(s) => <div class="lvt-zelle" style={{ width: `${s.breite}px` }}><input class="kb-filter" type="search" placeholder={s.rechts ? '< 100' : 'filtern'} aria-label={`${s.titel || 'Bezeichnung'} filtern`}

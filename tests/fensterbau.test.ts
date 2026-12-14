@@ -197,3 +197,13 @@ test('Haustür: das Türblatt wird gezeichnet, wie es in der Liste steht – nur
   assert.ok(holz.some((f) => f.startsWith('#e4d3ae')), 'Holz massiv: Holzton'); assert.ok(glas.some((f) => f.startsWith('#dff1f8')) && !glas.some((f) => f.startsWith('#ecebe6')), 'Ganzglas ESG: Glas statt Türblatt');
   assert.equal(aufbauVon({ art: 'Haustür', aufbau: JSON.stringify({ ...aufbauVon({ art: 'Haustür' }), blatt: 'Holz massiv' }) }).blatt, undefined, 'gespeichertes „blatt“ zählt nicht – nur die Liste');
 });
+
+test('Haustür: Klingel zeichnet Taster an der Briefkastenanlage und steht „in die Briefkastenanlage eingebaut“ im Text (14.12.2026)', async () => {
+  const { aufbauVon, zeichne } = await import('../src/module/ava/fensterbau'), { tuerbauZeilen } = await import('../src/module/ava/tuerbau');
+  const aufbau = JSON.stringify({ typ: 'haustuer', form: 'rechteck', feld: { id: 't', t: 'v', teile: [{ g: 400, k: { id: 's', art: 'fest', fuell: 'brief', bk: 3 } }, { g: 1000, k: { id: 'd', art: 'tuer_l' } }] } });
+  const w = (klingel?: string) => ({ art: 'Haustür', b: 1500, h: 2200, aufbau, ...(klingel ? { tuerbau: JSON.stringify({ klingel }) } : {}) });
+  const n = (x: Record<string, unknown>) => zeichne(aufbauVon(x), 1500, 2200, 260, 400).flaechen.length;
+  assert.equal(n(w('tableau')) - n(w()), 3, 'je Brieffach ein Taster');
+  assert.match(tuerbauZeilen(w('tableau')).join('\n'), /Klingeltableau mit 3 Tastern und Namensschildern, in die Briefkastenanlage eingebaut/);
+  assert.equal(JSON.parse(aufbau).klingel, undefined);
+});

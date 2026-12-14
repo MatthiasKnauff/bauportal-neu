@@ -16,7 +16,9 @@ export interface Teilung { id: string; t: 'v' | 'h'; stulp?: boolean; teile: { g
 export type Feld = Blatt | Teilung;
 export interface Aufbau { typ: Typ; form: Form; fm?: number /* Höhe links (schräg) bzw. Stichhöhe (Segmentbogen) in mm */; feld: Feld;
   /** Haustür: Türblatt aus der Liste (Feld „blatt“) – nur zum Zeichnen, aufbauVon setzt es, gespeichert wird es nicht (14.12.2026) */
-  blatt?: string }
+  blatt?: string;
+  /** Haustür: Klingel aus dem Türbauer (Feld „tuerbau“) – nur zum Zeichnen der Taster an der Briefkastenanlage, nicht gespeichert (14.12.2026) */
+  klingel?: string }
 
 export const ARTEN: Record<Art, string> = { fest: 'Festverglasung', dk_l: 'Dreh-Kipp, Band links', dk_r: 'Dreh-Kipp, Band rechts', d_l: 'Dreh, Band links', d_r: 'Dreh, Band rechts',
   k: 'Kipp', klapp: 'Klapp', s_l: 'Schiebe nach links', s_r: 'Schiebe nach rechts', hs_l: 'Hebe-Schiebe nach links', hs_r: 'Hebe-Schiebe nach rechts', tuer_l: 'Tür, Band links', tuer_r: 'Tür, Band rechts' };
@@ -120,8 +122,9 @@ function artAus(w: Record<string, unknown>, typ: Typ): Art {
 
 /** Der Aufbau einer Zeile der Fenster- & Türliste: gespeichert (Feld „aufbau“) oder aus Art, Flügel und Anschlag vorgeschlagen. */
 export function aufbauVon(w: Record<string, unknown>): Aufbau {
-  const blatt = w.blatt ? { blatt: String(w.blatt) } : {};
-  const a = jsonAus<Aufbau | null>(w.aufbau, null); if (a && a.feld && a.typ && a.form) { const { blatt: _alt, ...rest } = a; return { ...rest, ...blatt }; }
+  const kl = jsonAus<{ klingel?: string } | null>(w.tuerbau, null)?.klingel;
+  const blatt = { ...(w.blatt ? { blatt: String(w.blatt) } : {}), ...(kl ? { klingel: kl } : {}) };
+  const a = jsonAus<Aufbau | null>(w.aufbau, null); if (a && a.feld && a.typ && a.form) { const { blatt: _alt, klingel: _kl, ...rest } = a; return { ...rest, ...blatt }; }
   const typ = typAusArt(w.art), art = artAus(w, typ), flg = String(w.flg ?? '');
   if (typ === 'haustuer') return { typ, form: 'rechteck', feld: haustuerAusTuerbau(w, art), ...blatt };
   const zwei = flg.startsWith('2-flg');
@@ -318,7 +321,11 @@ export function zeichne(a: Aufbau, bMm: number, hMm: number, platzB: number, pla
     const { x: gx, y: gy, w: gw, h: gh } = glas.length >= 3 ? kasten(glas) : { x: x + gi, y: y + gi, w: w - 2 * gi, h: hh - 2 * gi };
     glasPx = glas.map((q) => [P(q[0]), P(q[1])] as Pt);
     if (brief) { const n = Math.max(1, k.bk ?? 1), hoch = Math.min(gh * 0.8, n * 130), y0 = gy + (gh - hoch) / 2;
-      for (let j = 0; j < n; j += 1) flaeche(imRechteck(glas, gx + gw * 0.15, y0 + hoch * j / n + hoch / n * 0.35, gw * 0.7, Math.min(34, hoch / n * 0.3)), '#555', 0.4); }
+      for (let j = 0; j < n; j += 1) flaeche(imRechteck(glas, gx + gw * 0.15, y0 + hoch * j / n + hoch / n * 0.35, gw * 0.7, Math.min(34, hoch / n * 0.3)), '#555', 0.4);
+      // Klingel (wie bisher im Türbauer, seit 09.12.2026 verloren): je Brieffach ein Taster über den Fächern, höchstens 6
+      if (a.klingel) { const m = Math.min(n, 6), r = Math.min(26, gw * 0.06), ky = Math.max(gy + r + 20, y0 - 120);
+        for (let j = 0; j < m; j += 1) { const cx = gx + gw * (0.2 + 0.6 * (m === 1 ? 0.5 : j / (m - 1)));
+          flaeche(Array.from({ length: 20 }, (_x, i) => [cx + r * Math.cos(i * Math.PI / 10), ky + r * Math.sin(i * Math.PI / 10)] as Pt), '#ffffff', 0.6); } } }
     else if (tuerblatt) {
       const glasR = (x: number, y: number, w: number, hh: number) => flaeche(imRechteck(glas, x, y, w, hh), '#dff1f8', 0.6);
       const schloss = k.art === 'tuer_l' ? gx + gw * 0.68 : gx + gw * 0.14;
