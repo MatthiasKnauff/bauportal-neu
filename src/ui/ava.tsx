@@ -699,6 +699,7 @@ export function Versand(p: Mitte): JSX.Element {
   const [dazu, setDazu] = createSignal(false);
   /** Häkchen an den LVs im Baum (wie bisher): ab zwei die Bieter:innen aller zusammen – eine Mail je Firma. Das erste Häkchen nimmt das offene LV mit. */
   const [mehr, setMehr] = createSignal<string[]>([]);
+  const wahlLvs = () => (mehr().length > 1 ? mehr().map((id) => sicht.lv?.[id]).filter((x): x is Zeile => !!x && !x.geloescht) : lv() ? [lv()!] : []);
   const haken = { an: (id: string) => mehr().includes(id), onHaken: (id: string, an: boolean) => setMehr((m) => {
     const n = m.filter((x) => x !== id);
     if (!an) { if (n.length === 1) { lvWaehlen(p, n[0]!); return []; } return n; }   // bleibt eins übrig: das ist dann das LV der Seite
@@ -718,7 +719,7 @@ export function Versand(p: Mitte): JSX.Element {
   const anBieter = (lauf: Lauf, nur?: Zeile[]) => versandOeffnen(lv()!, lauf, nur);
   const nochNicht = () => bieter().filter((a) => !a.werte.angeschrieben && adresseVon(a).includes('@') && a.werte.rueckmeldung !== 'gibt_nicht_ab');
   createEffect(() => p.setKnoepfe([
-    ...(lv() && darf('angebot', 'schreiben') ? [{ titel: 'Bieter:in', zeichen: 'person_neu', gruppe: 'Neu', tun: () => setDazu(true) }] : []),
+    ...(wahlLvs().length && darf('angebot', 'schreiben') ? [{ titel: 'Bieter:in', zeichen: 'person_neu', gruppe: 'Neu', tun: () => setDazu(true) }] : []),
     ...(lv() && bieter().length ? (['versand', 'erinnerung', 'nachversand', 'antworten', 'absage'] as Lauf[]).map((l) => ({ titel: LAEUFE[l].knopf, zeichen: l === 'erinnerung' ? 'glocke' : 'senden', gruppe: 'Versand',
       // Absagen erst nach der Vergabe: wenn ein Angebot beauftragt ist und es unterlegene mit Angebot gibt
       // warum der Knopf grau ist, steht am Knopf (Wunsch 11.12.2026 – „Bieterfragen beantworten“ war grau, ohne dass man erfuhr, warum)
@@ -770,10 +771,10 @@ export function Versand(p: Mitte): JSX.Element {
           <BieterTabelle bieter={bieter()} onEinzeln={(a) => anBieter('versand', [a])} onBitteNichtBeachten={(a) => bitteNichtBeachten(lv()!, a)} />
           <BisherVerschickt bieter={bieter()} />
         </Show>
-        {/* wie bisher die Adressen mit ihren Filtern, darunter wählen – nach dem Übernehmen wieder weg */}
-        <Show when={dazu()}><BieterWahl lv={lv()!} onZu={() => setDazu(false)} /></Show>
       </Show>
       </Show>
+      {/* wie bisher die Adressen mit ihren Filtern, darunter wählen – nach dem Übernehmen wieder weg; im gemeinsamen Versand für alle gewählten LVs (14.12.2026) */}
+      <Show when={dazu() && wahlLvs().length}><BieterWahl lvs={wahlLvs()} onZu={() => setDazu(false)} /></Show>
     </div></div>
   );
 }
@@ -827,7 +828,7 @@ function MehrereVersand(p: { ids: string[]; onAufheben: () => void }): JSX.Eleme
       {/* die Unterlagen wie bei einem LV (12.12.2026) – je LV nebeneinander: PDF, GAEB X83, eigene Anhänge */}
       <Unterlagen lvs={lvs()} stand={(l) => `Abgabe ${l.werte.abgabe ? datum(l.werte.abgabe) : 'kein Termin'}`} mehrere />
       <Tabelle modell={MODELL()} zeilen={zeilen()} gewaehlt={null} onWahl={() => undefined} auswahl={auswahl} zelle={zelle}
-        leer="Die gewählten LVs haben noch keine Bieter:innen – erst je LV Firmen hinzufügen (Häkchen nur an einem LV lassen)." />
+        leer="Die gewählten LVs haben noch keine Bieter:innen – „Neu → Bieter:in“ nimmt Firmen in alle gewählten LVs auf." />
       <div class="hinweis-kasten vr-jetzt"><span><b>{auswahl.anzahl()} {auswahl.anzahl() === 1 ? 'Firma' : 'Firmen'} gewählt</b><small> ＋ = Firma auch für dieses LV anfragen. Fristen bleiben je LV und stehen so im Text.</small></span>
         <button type="button" class="knopf haupt" disabled={!auswahl.anzahl()} onClick={senden}>✉ An {auswahl.anzahl()} {auswahl.anzahl() === 1 ? 'Bieter:in' : 'Bieter:innen'} senden ({lvs().length} LVs) …</button></div>
     </div>
@@ -835,23 +836,26 @@ function MehrereVersand(p: { ids: string[]; onAufheben: () => void }): JSX.Eleme
 }
 
 /** Bieter:innen wählen: die Adressen mit den bekannten Filtern (Art, Gewerk, Beteiligte …), Firmen mit passendem Gewerk zuerst. */
-function BieterWahl(p: { lv: Zeile; onZu: () => void }): JSX.Element {
+function BieterWahl(p: { lvs: Zeile[]; onZu: () => void }): JSX.Element {
   const ansicht = () => zustand()!.module.flatMap((x) => x.ansichten).find((a) => a.id === 'kontakte' && a.objekt === 'kontakt');
-  const da = new Set(angeboteVon(p.lv.id).map((a) => String(a.werte.bieter)));
-  // Gewerk des LV (VOB/C) als Filter zu Beginn: die Gewerke der Firmen, die dazu passen (Wortstämme, module/ava/gewerkpasst)
-  const gewerk = String(p.lv.werte.gewerk ?? ''), gewerkName = gewerk ? String(sicht.gewerk?.[gewerk]?.werte.name ?? '') : '';
-  const passt = (z: Zeile) => !!gewerkName && gewerkPasst(String(z.werte.gewerk ?? ''), gewerkName);
+  // schon dabei ist, wer in allen gewählten LVs steht; übernommen wird in jedes LV, in dem die Firma noch fehlt
+  const drin = (l: Zeile) => new Set(angeboteVon(l.id).map((a) => String(a.werte.bieter))), je = p.lvs.map(drin);
+  const da = new Set([...je[0]!].filter((k) => je.every((x) => x.has(k))));
+  // Gewerk des LV (VOB/C) als Filter zu Beginn: die Gewerke der Firmen, die dazu passen (Wortstämme, module/ava/gewerkpasst) – bei mehreren LVs die aller
+  const namen = [...new Set(p.lvs.map((l) => String(l.werte.gewerk ?? '')).filter(Boolean).map((g) => String(sicht.gewerk?.[g]?.werte.name ?? '')).filter(Boolean))];
+  const gewerkName = namen.join(', ');
+  const passt = (z: Zeile) => namen.some((n) => gewerkPasst(String(z.werte.gewerk ?? ''), n));
   const gewerke = [...new Set(lebende('kontakt').filter((z) => z.werte.art !== 'person' && passt(z)).map((z) => String(z.werte.gewerk)))];
   const uebernehmen = (ids: string[]) => {
-    ausfuehrenMehrere(ids.map((id) => ({ objekt: 'angebot', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: p.lv.werte.projekt ?? null, lv: p.lv.id, bieter: id } })),
+    ausfuehrenMehrere(p.lvs.flatMap((l, i) => ids.filter((id) => !je[i]!.has(id)).map((id) => ({ objekt: 'angebot', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: l.werte.projekt ?? null, lv: l.id, bieter: id } }))),
       ids.length === 1 ? 'Bieter:in hinzufügen' : `${ids.length} Bieter:innen hinzufügen`);
     p.onZu();
   };
-  return <Wahltabelle schluessel="ava.bieterwahl" modell={modell('kontakt')} projektId={() => String(p.lv.werte.projekt ?? '')} start={[{ feld: 'art', werte: ['firma'] }, ...(gewerke.length ? [{ feld: 'gewerk', werte: gewerke }] : [])]} linksFilter={ansicht()?.linksFilter} suchArten={ansicht()?.suchArten} titel="Bieter:innen aus den Adressen wählen"
+  return <Wahltabelle schluessel="ava.bieterwahl" modell={modell('kontakt')} projektId={() => String(p.lvs[0]!.werte.projekt ?? '')} start={[{ feld: 'art', werte: ['firma'] }, ...(gewerke.length ? [{ feld: 'gewerk', werte: gewerke }] : [])]} linksFilter={ansicht()?.linksFilter} suchArten={ansicht()?.suchArten} titel="Bieter:innen aus den Adressen wählen"
     nur={(z) => !da.has(z.id) && z.werte.art !== 'person'} knopf={(n) => (n ? `${n} ${n === 1 ? 'Bieter:in' : 'Bieter:innen'} übernehmen` : 'Übernehmen')}
     neu={{ titel: 'als neue Firma anlegen', tun: (name) => { const id = neueKennung();   // wie bisher: direkt hier, mit dem Gewerk des LV (bleibt so im Filter)
       ausfuehren({ objekt: 'kontakt', art: 'anlegen', objektId: id, werte: { name, art: 'firma', gewerk: gewerke[0] ?? (gewerkName || null) } }, `Firma „${name}“ anlegen`); return id; } }}
-    hinweis={gewerke.length ? `Gefiltert auf das Gewerk des LV (${gewerkName}) – den Filter entfernen für alle Firmen.` : gewerkName ? `Keine Firma mit passendem Gewerk zu „${gewerkName}“ – alle Firmen.` : undefined} onUebernehmen={uebernehmen} onAbbrechen={p.onZu} />;
+    hinweis={gewerke.length ? `Gefiltert auf das Gewerk ${p.lvs.length > 1 ? 'der LVs' : 'des LV'} (${gewerkName}) – den Filter entfernen für alle Firmen.` : gewerkName ? `Keine Firma mit passendem Gewerk zu „${gewerkName}“ – alle Firmen.` : undefined} onUebernehmen={uebernehmen} onAbbrechen={p.onZu} />;
 }
 
 /** Nachverfolgen (wie im bisherigen Bauportal, ava-nachverfolgen.js): alle verschickten LVs über die Projekte („meine Projekte“ oder alle),

@@ -80,5 +80,16 @@ await a.locator('.auswahlliste-haken').nth(0).uncheck(); await a.waitForTimeout(
 ok(await a.locator('.vm').count() === 0 && await a.locator('.auswahlliste-haken:checked').count() === 0, 'Häkchen des ersten LV entfernt: wieder ein LV');
 await a.keyboard.press('Escape');
 ok((await a.locator('.vr-lvwahl .auswahlliste-knopf').innerText()).includes(zweite), 'das übrige LV ist jetzt gewählt: ' + zweite);
+// Bieter:innen auch im gemeinsamen Versand hinzufügen (Fehler 14.12.2026: ging nur bei einem LV) – die Firma kommt in alle gewählten LVs
+{ await a.locator('.vr-lvwahl .auswahlliste-knopf').click(); await a.waitForTimeout(200);
+  await a.locator('.auswahlliste-haken').nth(0).check(); await a.locator('.auswahlliste-haken').nth(1).check(); await a.waitForTimeout(400); await a.keyboard.press('Escape'); await a.waitForTimeout(300);
+  const zwei = S.lv.filter((x) => !x.geloescht && x.werte.projekt === l1.werte.projekt && !x.werte.archiviert);
+  await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Bieter:in', exact: true }).click();
+  const w = a.locator('.wahltabelle'); await w.waitFor({ timeout: 5000 });
+  await w.locator('.wt-kopf input').first().fill('Gerüstbau Sammelfirma'); await a.waitForTimeout(300);
+  await w.getByRole('button', { name: /„Gerüstbau Sammelfirma“ als neue Firma anlegen/ }).click(); await a.waitForTimeout(300);
+  await w.locator('.wt-fuss .knopf.haupt').click(); await a.waitForTimeout(800);
+  S = await snap(); const k = S.kontakt.find((x) => !x.geloescht && x.werte.name === 'Gerüstbau Sammelfirma');
+  const gewaehlt = (await a.locator('.vm').innerText()); ok(!!k && zwei.filter((l) => gewaehlt.includes(String(l.werte.name))).length === 2 && zwei.filter((l) => gewaehlt.includes(String(l.werte.name))).every((l) => S.angebot.some((g) => !g.geloescht && g.werte.lv === l.id && g.werte.bieter === k.id)), 'gemeinsamer Versand: neue Bieter:in in beiden LVs ' + JSON.stringify([!!k, S.angebot.filter((g) => k && g.werte.bieter === k.id).map((g) => g.werte.lv === l1.id ? 1 : g.werte.lv === l2.id ? 2 : 0), await w.count()])); }
 ok(!fehler.length, 'keine Fehler ' + fehler.join(' | '));
 await br.close();
