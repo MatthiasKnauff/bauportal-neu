@@ -795,7 +795,29 @@ function bilderJe(eintraege: { id: string; werte: Werte }[], quelle: { objekt: s
 }
 
 /** k: Modell der Positionen – dann sind Kurz- und Langtext, Menge und Einheit direkt bearbeitbar (Vorschau). */
-function lvTabelle(b: { id: string; titel: string; objekt: string }, eintraege: { id: string; werte: Werte }[], e: Einstellungen, bilder?: Map<string, string[]>): string {
+/** Teil-LV (Entscheidung 14.12.2026): weggelassen ist ein Eintrag „<objekt>:<Kennung>“ der Auswahl – ein Gliederungspunkt mit allem darunter. */
+type LvEintrag = { id: string; werte: Werte };
+const unter = (oz: string, titel: string) => !!titel && oz.startsWith(`${titel}.`);
+export function lvTeil<T extends LvEintrag>(objekt: string, eintraege: T[], ohne: (eintrag: string) => boolean): T[] {
+  const weg = eintraege.filter((x) => x.werte.art === 'titel' && ohne(`${objekt}:${x.id}`)).map((x) => String(x.werte.oz ?? ''));
+  return eintraege.filter((x) => !ohne(`${objekt}:${x.id}`) && !weg.some((t) => unter(String(x.werte.oz ?? ''), t)));
+}
+/** Die Auswahl „ohne“ für das im LV Markierte: gedruckt wird das Markierte, alles unter markierten Gliederungspunkten und die Gliederungspunkte
+ *  darüber (als Überschrift); weggelassene Gliederungspunkte nehmen ihren Inhalt mit, stehen also allein in der Liste. */
+export function lvTeilWahl(objekt: string, eintraege: LvEintrag[], markiert: string[]): string[] {
+  const m = new Set(markiert), oz = (x: LvEintrag) => String(x.werte.oz ?? '');
+  const mOz = eintraege.filter((x) => m.has(x.id)).map(oz), mTitel = eintraege.filter((x) => m.has(x.id) && x.werte.art === 'titel').map(oz);
+  const gedruckt = (x: LvEintrag) => m.has(x.id) || mTitel.some((t) => unter(oz(x), t)) || (x.werte.art === 'titel' && mOz.some((o) => unter(o, oz(x))));
+  const wegTitel: string[] = [], ohne: string[] = [];
+  for (const x of nachOz(eintraege)) {
+    if (gedruckt(x) || wegTitel.some((t) => unter(oz(x), t))) continue;
+    if (x.werte.art === 'titel') wegTitel.push(oz(x));
+    ohne.push(`${objekt}:${x.id}`);
+  }
+  return ohne;
+}
+function lvTabelle(b: { id: string; titel: string; objekt: string }, alleEintraege: LvEintrag[], e: Einstellungen, bilder?: Map<string, string[]>): string {
+  const eintraege = lvTeil(b.objekt, alleEintraege, (k) => e[`ohne.${k}`] === 'ja');
   const preise = e[`${b.id}.preise`] === 'ja', nurKurz = e[`${b.id}.kurz`] === 'ja', titelSeite = e[`${b.id}.titelseite`] === 'ja';
   let ersterTitel = true;
   const z = nachOz(eintraege), alle = nachKennung(eintraege), bez = bezuege(z);

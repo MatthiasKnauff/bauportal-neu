@@ -166,6 +166,8 @@ export const lvPosition: ObjektModell = {
     { name: 'bezug', titel: 'Bezug auf Position', art: 'verweis', ziel: 'lv_position', gleich: ['lv'], zeigeDavor: 'oz', kartenBreite: 6, gruppe: 'Weiteres', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'zuschlag_auf', titel: 'Zuschlag auf (Positionen)', art: 'text', verborgen: true },   // Kennungen „a,b,c“ – gewählt an der Karte (kern/lvarten.ts)
     { name: 'nachtrag', titel: 'Nachtrag', art: 'verweis', ziel: 'nachtrag', inListe: true, breite: 160, gruppe: 'Position' },   // leer: Position der Ausschreibung; mit Nachtrag: erst nach der Vergabe, nicht im Preisspiegel
+    // Ergänzung (Entscheidung 14.12.2026): nach dem Versand, vor der Vergabe dazugekommen – gehört zur Ausschreibung, die Bieter:innen erfahren sie nachträglich
+    { name: 'ergaenzung', titel: 'Ergänzung nach dem Versand', art: 'ja_nein', inListe: true, gruppe: 'Position' },
     { name: 'quelle', titel: 'Aus Liste oder Modell', art: 'text', verborgen: true },
     { name: 'skizze', titel: 'Ansicht (aus der Fenster- & Türliste)', art: 'text', verborgen: true, grenze: 200000 },
     { name: 'ohne_skizze', titel: 'Ansicht nicht im LV', art: 'ja_nein', verborgen: true },

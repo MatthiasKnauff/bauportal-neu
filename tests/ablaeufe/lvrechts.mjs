@@ -26,7 +26,21 @@ ok(oz('Mauerwerk') === '01.01' && oz('Wand 24') === '01.01.0010', `⇥: Mauerwer
 await zeile('Mauerwerk').hover(); await zeile('Mauerwerk').getByRole('button', { name: '⇤' }).click(); await a.waitForTimeout(600);
 S = await snap();
 ok(oz('Mauerwerk') === '02' && oz('Wand 24') === '02.0010' && oz('Aushub') === '01.0010', `⇤: wieder oben (${oz('Mauerwerk')})`);
-await zeile('Mauerwerk').hover(); await zeile('Mauerwerk').getByRole('button', { name: 'NT' }).click(); await a.waitForTimeout(600);
+// vor dem Versand weder Ergänzung noch Nachtrag, nach dem Versand Ergänzung, nach der Vergabe Nachtrag (Entscheidung 14.12.2026)
+const stand = async (status) => { await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'aendern', objektId: lv2, werte: { status } }] } }); await a.waitForTimeout(900); };
+await zeile('Mauerwerk').hover();
+ok(await zeile('Mauerwerk').getByRole('button', { name: 'NT' }).count() === 0 && await zeile('Mauerwerk').getByRole('button', { name: 'Erg.' }).count() === 0, 'Entwurf: weder NT noch Erg.');
+await stand('versendet'); await zeile('Mauerwerk').hover();
+ok(await zeile('Mauerwerk').getByRole('button', { name: 'NT' }).count() === 0, 'versandt: kein NT');
+await zeile('Mauerwerk').getByRole('button', { name: 'Erg.' }).click(); await a.waitForTimeout(600);
+S = await snap();
+{ const q = (k) => S.lv_position.find((x) => x.werte.lv === lv2 && x.werte.kurztext === k && !x.geloescht);
+  ok(q('Mauerwerk').werte.ergaenzung === true && q('Wand 24').werte.ergaenzung === true && !q('Aushub').werte.ergaenzung, 'Erg.: der Punkt und alles darunter sind Ergänzung'); }
+await zeile('Mauerwerk').getByRole('button', { name: 'Erg.' }).click(); await a.waitForTimeout(600);
+S = await snap(); ok(!S.lv_position.find((x) => x.werte.lv === lv2 && x.werte.kurztext === 'Wand 24').werte.ergaenzung, 'Erg. noch einmal: aufgehoben');
+await stand('vergeben'); await a.locator('.lvt-sperre').first().click(); await a.waitForTimeout(300);
+await zeile('Mauerwerk').hover(); ok(await zeile('Mauerwerk').getByRole('button', { name: 'Erg.' }).count() === 0, 'vergeben: kein Erg.');
+await zeile('Mauerwerk').getByRole('button', { name: 'NT' }).click(); await a.waitForTimeout(600);
 S = await snap();
 const nt = S.nachtrag.find((n) => n.werte.lv === lv2 && !n.geloescht);
 const p = (k) => S.lv_position.find((x) => x.werte.lv === lv2 && x.werte.kurztext === k && !x.geloescht);
@@ -34,9 +48,10 @@ ok(nt && nt.werte.name === 'Mauerwerk' && p('Mauerwerk').werte.nachtrag === nt.i
 await zeile('Mauerwerk').getByRole('button', { name: 'NT' }).click(); await a.waitForTimeout(600);
 S = await snap();
 ok(!S.nachtrag.some((n) => n.werte.lv === lv2 && !n.geloescht) && !p('Wand 24').werte.nachtrag, 'NT noch einmal: Nachtrag aufgehoben');
+await stand('bearbeitung');   // weiter im Entwurf
 await zeile('Aushub').hover(); await zeile('Aushub').locator('.lvt-aktionen').getByRole('button', { name: '¶' }).click(); await a.waitForTimeout(200);
 ok(await a.locator('.lvt-lang textarea').count() === 1, '¶: Langtext auf');
 await zeile('Aushub').getByRole('button', { name: 'Eigenschaften' }).click(); await a.waitForTimeout(400);
-ok(/Aushub/.test(await a.locator('.karte').first().innerText()), 'Eigenschaften: Karte der Position');
+{ const k = a.locator('.karte').first(); ok(/Aushub/.test(await k.innerText() + await k.getByLabel(/Kurztext/).first().inputValue().catch(() => '')), 'Eigenschaften: Karte der Position'); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

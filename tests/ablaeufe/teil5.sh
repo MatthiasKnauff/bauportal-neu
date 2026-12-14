@@ -13,6 +13,7 @@ lauf; timeout 300 node versand.mjs >/dev/null 2>&1; echo "postfach: $(timeout 30
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "bversand: $(timeout 300 node bversand.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "avasuche: $(timeout 300 node avasuche.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "lvrechts: $(timeout 300 node lvrechts.mjs 2>&1 | grep -cE "^FEHLT|Error")"
+lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "lvteil: $(timeout 300 node lvteil.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "lvspalten: $(timeout 300 node lvspalten.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "lvzieh: $(timeout 300 node lvzieh.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; echo "erben: $(timeout 300 node erben.mjs 2>&1 | grep -cE "^FEHLT|Error")"

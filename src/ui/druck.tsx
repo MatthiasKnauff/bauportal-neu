@@ -6,7 +6,7 @@ import { ablegenFragen } from './ablagefrage';
 import { skizzeEinladen } from './skizzeeinladen';
 import { uebertragSetzen } from '../kern/uebertrag';
 import { seitenSetzen } from './seiten';
-import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount } from 'solid-js';
+import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { ANLAGEN, DRUCKQUELLEN } from '../module/druckquellen';
 import { ANLAGEN_HOECHSTENS, LV_WAHL, teileVon, alsAnlage, anlageBezug, BRIEFBOGEN_WAHL, CSS, bloeckeUeber, FORMATE, briefbogenArt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
@@ -14,6 +14,7 @@ import type { Zeile } from '../kern/befehl';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { bueroDateiAdresse } from './buerodatei';
 import { Auswahlliste } from './baukasten/auswahlliste';
+import { nachOz } from '../kern/oz';
 import { ausfuehren, lebende, objektname, sicht, verweisname } from './unterbau/abgleich';
 import { darf, druckeBlob, holeDatei, ladeDatei, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { DruckNachFormat, formateVon } from './druckformat';
@@ -235,6 +236,13 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   // Auswahl wie in ORCA (12.12.2026): Teile zum Abwählen und je LV-Block Preise, Kurztexte, Titel je Seite und Ansichten – nur für diesen Ausdruck
   const teile = teileVon(a);
   const lvWahl = createMemo(() => a.bloecke.filter((b) => b.art === 'lv').flatMap((b) => stellschrauben(a, m, b.id).felder.filter((f) => (LV_WAHL as readonly string[]).includes(f.name))));
+  // je LV-Block seine Gliederungspunkte zum An- und Abhaken; an: der Punkt mit allem darunter wieder im Ausdruck
+  const lvTitel = createMemo(() => a.bloecke.flatMap((b) => (b.art === 'lv' ? [{ objekt: b.objekt, zeilen: lebende(b.objekt).filter((x) => x.werte[b.ueber] === p.objekt && !(b.ohne && x.werte[b.ohne])) }] : []))
+    .map((t) => ({ ...t, titel: nachOz(t.zeilen).filter((x) => x.werte.art === 'titel') })).filter((t) => t.titel.length));
+  const titelSetzen = (t: { objekt: string; zeilen: Zeile[] }, id: string, an: boolean) => {
+    const oz = String(t.zeilen.find((x) => x.id === id)?.werte.oz ?? ''), darunter = new Set([id, ...t.zeilen.filter((x) => oz && String(x.werte.oz ?? '').startsWith(`${oz}.`)).map((x) => x.id)].map((x) => `${t.objekt}:${x}`));
+    setOhne((o) => (an ? o.filter((x) => !darunter.has(x)) : o.includes(`${t.objekt}:${id}`) ? o : [...o, `${t.objekt}:${id}`]));
+  };
   /** „stelle=wert“ in der Auswahl dieses Ausdrucks – ersetzt eine frühere Wahl derselben Stelle */
   const waehlen = (stelle: string, wert: string) => setOhne((o) => [...o.filter((x) => !x.startsWith(`${stelle}=`)), `${stelle}=${wert}`]);
   const mitTeilen = createMemo((): Einstellungen => ({ ...e(), ...ohneTeile(a, ohne()) }));
@@ -457,11 +465,12 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
               <For each={lvWahl().filter((f) => f.art !== 'ja_nein')}>{(f) => <FeldEingabe kompakt knoepfeKlein kurz feld={f} wert={wertVon(f, mitTeilen())} onWert={(w) => waehlen(f.stelle, String(w ?? ''))} />}</For>
               <For each={obenSchalter.filter((f) => !f.name.endsWith('_schaetzung') || wertVon(obenSchalter.find((g) => f.name.startsWith(g.name) && g.name !== f.name) ?? f))}>{(f) =>
                 <FeldEingabe knoepfeKlein feld={f} wert={wertVon(f)} onWert={(w) => wertSetzen(f, w)} />}</For>
-              <Show when={waehlbar}>{(wb) => { const k = (id: string) => `${wb().objekt}:${id}`, mit = () => waehlbare().filter((x) => !ohne().includes(k(x.id)));
-                return <div class="feld"><label>{wb().titel}</label>
-                  <Auswahlliste titel={wb().titel} wert={null} optionen={waehlbare().map((x) => ({ wert: x.id, titel: wb().name(x.werte, (o, id) => sicht[o]?.[id]?.werte) }))}
-                    platzhalter={`${mit().length} von ${waehlbare().length} im Ausdruck`} gewaehlt={(w) => !ohne().includes(k(w))} onWert={(w) => umschalten(k(w))}
-                    haken={{ titel: 'mitdrucken', an: (w) => !ohne().includes(k(w)), onHaken: (w, an) => { if (an === ohne().includes(k(w))) umschalten(k(w)); } }} /></div>; }}</Show>
+              <Show when={waehlbar}>{(wb) => { const k = (id: string) => `${wb().objekt}:${id}`;
+                return <HakenListe titel={wb().titel} einheit="" eintraege={waehlbare().map((x) => ({ wert: x.id, titel: wb().name(x.werte, (o, id) => sicht[o]?.[id]?.werte) }))}
+                  an={(w) => !ohne().includes(k(w))} setzen={(w, an) => { if (an === ohne().includes(k(w))) umschalten(k(w)); }} />; }}</Show>
+              {/* Teil-LV (14.12.2026): ab Werk das im LV Markierte, hier je Gliederungspunkt korrigierbar */}
+              <For each={lvTitel()}>{(t) => <HakenListe titel="Gliederungspunkte" einheit=" Gliederungspunkten" eintraege={t.titel.map((x) => ({ wert: x.id, titel: `${String(x.werte.oz ?? '')} ${String(x.werte.kurztext ?? '')}`.trim() }))}
+                an={(w) => !ohne().includes(`${t.objekt}:${w}`)} setzen={(w, an) => titelSetzen(t, w, an)} />}</For>
               </div>
             </Show>
             <Show when={(p.umfaenge?.length ?? 0) > 1}>
@@ -558,4 +567,11 @@ export function Druck() {
   // je geöffnetem Auftrag ein eigenes Fenster (keyed): beim Schließen liest nichts mehr den leeren Auftrag
   const finden = (id: string) => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === id);
   return <Show when={offen()} keyed>{(o) => <Show when={finden(o.ausdruck)}>{(a) => <Druckfenster ausdruck={a()} objekt={o.objekt} umfaenge={o.umfaenge} mehrere={o.mehrere} unterschreiben={o.unterschreiben} layout={o.layout} modus={o.modus} karte={o.karte} ohne={o.ohne} />}</Show>}</Show>;
+}
+
+/** Einträge zum An- und Abhaken für diesen Ausdruck (Bieter:innen im Preisspiegel, Gliederungspunkte im LV) – „n von m im Ausdruck“ */
+function HakenListe(p: { titel: string; einheit: string; eintraege: { wert: string; titel: string }[]; an: (w: string) => boolean; setzen: (w: string, an: boolean) => void }): JSX.Element {
+  return <div class="feld"><label>{p.titel}</label>
+    <Auswahlliste titel={p.titel} wert={null} optionen={p.eintraege} platzhalter={`${p.eintraege.filter((x) => p.an(x.wert)).length} von ${p.eintraege.length}${p.einheit} im Ausdruck`}
+      gewaehlt={p.an} onWert={(w) => p.setzen(w, !p.an(w))} haken={{ titel: 'mitdrucken', an: p.an, onHaken: p.setzen }} /></div>;
 }

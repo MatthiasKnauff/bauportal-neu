@@ -37,6 +37,7 @@ import { projektId } from './projekt';
 import { AusBaukosten } from './baukosten';
 import { sprung } from './sprung';
 import { lvFolge, lvReiter, lvVon, lvWaehlen, setLvBefehle, setLvReiter } from './avakopf';
+import { lvTeilWahl } from '../kern/druck';
 import { druckOeffnen } from './druck';
 import { positionZeigen, setZuZeigen, zuZeigen } from './lvzeigen';
 import { allePositionenVon, epVon, gaebAusgeben, gaebPlanungAusgeben, gaebX86Ausgeben, gpMit, nachtragAnlegen, nachtragNeu } from './avadaten';
@@ -111,6 +112,8 @@ createRoot(() => createEffect(() => { if (lvZeiger()) setProjektKarte(false); })
 createRoot(() => createEffect(() => { if (sprung()?.objekt === 'lv') setLvZeiger(null); }));
 // Blättern in der Karte (wie bisher „3 von 35“): durch die Positionen in der Reihenfolge, die der Baum gerade zeigt
 const [lvReihe, setLvReihe] = createSignal<string[]>([]);
+// im LV Markiertes (für „LV drucken …“: nur das Markierte, 14.12.2026)
+const [lvMarkiert, setLvMarkiert] = createSignal<{ lv: string; ids: string[] }>({ lv: '', ids: [] });
 
 export const lvBlaettern = () => {
   const ids = lvReihe(), i = ids.indexOf(lvZeiger() ?? '');
@@ -118,6 +121,11 @@ export const lvBlaettern = () => {
 };
 const aendern = (id: string, werte: Record<string, Wert>, titel: string) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: id, werte }, titel);
 const positionenDes = (lv: string, mitNachtraegen: boolean) => lebende('lv_position').filter((x) => x.werte.lv === lv && (mitNachtraegen || !x.werte.nachtrag));
+/** Teil-LV: mehrere markierte Zeilen oder ein markierter Gliederungspunkt – sonst das ganze LV (eine angeklickte Position ist nur der Zeiger) */
+const teilWahl = (l: Zeile): string[] | undefined => {
+  const { lv, ids } = lvMarkiert(), q = ids.length === 1 ? sicht.lv_position?.[ids[0]!] : undefined;
+  return lv === l.id && (ids.length > 1 || q?.werte.art === 'titel') ? lvTeilWahl('lv_position', positionenDes(l.id, false), ids) : undefined;
+};
 /** Export und Drucken eines LV (wie bisher in jeder Ansicht gleich): X83, Excel, nach der Vergabe X86; LV, Preisspiegel, Massenermittlung. */
 export function lvDateiKnoepfe(l: Zeile): Knopf[] {
   const pos = allePositionenVon(l.id), vergeben = l.werte.status === 'vergeben' || l.werte.status === 'abgerechnet';
@@ -129,7 +137,7 @@ export function lvDateiKnoepfe(l: Zeile): Knopf[] {
       { titel: 'GAEB X81 – Leistungsbeschreibung', hinweis: 'für Planer:innen, ohne Preise', tun: () => gaebPlanungAusgeben(l, '81') },
       { titel: 'GAEB X82 – Kostenansatz', hinweis: 'mit den geschätzten EP', tun: () => gaebPlanungAusgeben(l, '82') }]) },
     { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
-      { titel: 'LV drucken …', tun: () => druckOeffnen('ava.lv', l.id) },
+      { titel: 'LV drucken …', tun: () => druckOeffnen('ava.lv', l.id, undefined, undefined, teilWahl(l)) },
       { titel: 'Preisspiegel …', hinweis: angebote ? undefined : 'erst mit Angeboten', gesperrt: !angebote, tun: () => druckOeffnen('ava.preisspiegel', l.id) },
       { titel: 'Vergabevorschlag …', hinweis: angebote ? undefined : 'erst mit Angeboten', gesperrt: !angebote, tun: () => druckOeffnen('ava.vergabevorschlag', l.id) },
       { titel: 'Massenermittlung …', hinweis: aufmass ? undefined : 'erst mit Aufmaß', gesperrt: !aufmass, tun: () => druckOeffnen('ava.massenermittlung', l.id) }]) },
@@ -280,9 +288,13 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const [frei, setFrei] = createSignal(0);
   const maske = () => maskeLesen(lv()?.werte.oz_maske);
   const vergeben = () => lv()?.werte.status === 'vergeben' || lv()?.werte.status === 'abgerechnet';
+  // vor dem Versand weder Ergänzung noch Nachtrag, nach dem Versand Ergänzung, nach der Vergabe Nachtrag (Entscheidung 14.12.2026)
+  const versandt = () => lv()?.werte.status === 'versendet' || lv()?.werte.status === 'angebote';
   const gesperrt = () => { frei(); return lvGesperrt(lv()); };
   const schreiben = () => darf('lv_position', 'schreiben') && !gesperrt();
   const wahl = zeilenwahl({ reihe: () => zeilen().map((z) => z.id), sichtbar: () => sichtbar().map((z) => z.id), onZeiger: (id) => { setLvZeiger(id); if (id && !p.m.gewaehlt() && lv()) p.m.onWahl(lv()!.id); } });
+  createEffect(() => setLvMarkiert({ lv: lv()?.id ?? '', ids: wahl.gewaehlt() }));
+  onCleanup(() => setLvMarkiert({ lv: '', ids: [] }));
   // Blättern in der Karte rechts („vorige/nächste“) setzt den Zeiger von außen – die Markierung im Baum geht mit und bleibt im Bild
   createEffect(() => {
     const id = lvZeiger(); if (!id || id === untrack(wahl.markiert) || !untrack(zeilen).some((z) => z.id === id)) return;
@@ -717,6 +729,11 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     ausfuehrenMehrere([befehl,
       ...ids.map((x) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: x, werte: { nachtrag: id } }))], `Nachtrag ${nr}`);
   };
+  /** Erg.: der Gliederungspunkt und alles darunter sind eine Ergänzung nach dem Versand; noch einmal: wieder normale Positionen. */
+  const ergaenzungTitel = (z: LvZeile) => {
+    const an = !nachId(z.id)?.werte.ergaenzung;
+    ausfuehrenMehrere(mitUnterzeilen(zeilen(), z.id).map((x) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: x.id, werte: { ergaenzung: an } })), an ? 'Ergänzung nach dem Versand' : 'Ergänzung aufheben');
+  };
   // ↩ ins Gebäudemodell (Wunsch 05.12.2026): je Zeile aus dem Modell, was im LV geändert ist und zurück kann
   const modellPlan = createMemo((): Map<string, LvZeilePlan> => {
     const l = lv();
@@ -742,7 +759,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     // Gliederungspunkte wie Positionen (14.12.2026): ✎ Eigenschaften vorn, Löschen hinten – dazwischen Nachtrag und Ebene
     return z.titel ? <>
       <button type="button" class="lvt-akt" title="Eigenschaften … (Fenster mit allen Angaben, ‹ › blättert)" aria-label="Eigenschaften" onClick={() => eigenschaften(z.id)}><Zeichen name="bearbeiten" groesse={13} /></button>
-      <Show when={darfS() && darf('nachtrag', 'schreiben')}><button type="button" class="lvt-akt nt" classList={{ an: !!q()?.werte.nachtrag }} title={q()?.werte.nachtrag ? 'Nachtrag aufheben – die Positionen darunter werden wieder normale Positionen' : 'Diesen Gliederungspunkt als Nachtrag kennzeichnen – alle Positionen darunter gehören dann zum Nachtrag'} onClick={() => nachtragTitel(z)}>NT</button></Show>
+      <Show when={darfS() && darf('nachtrag', 'schreiben') && (vergeben() || !!q()?.werte.nachtrag)}><button type="button" class="lvt-akt nt" classList={{ an: !!q()?.werte.nachtrag }} title={q()?.werte.nachtrag ? 'Nachtrag aufheben – die Positionen darunter werden wieder normale Positionen' : 'Diesen Gliederungspunkt als Nachtrag kennzeichnen – alle Positionen darunter gehören dann zum Nachtrag'} onClick={() => nachtragTitel(z)}>NT</button></Show>
+      <Show when={darfS() && versandt() && !q()?.werte.nachtrag}><button type="button" class="lvt-akt nt" classList={{ an: !!q()?.werte.ergaenzung }} title={q()?.werte.ergaenzung ? 'Ergänzung aufheben – die Positionen darunter werden wieder normale Positionen' : 'Diesen Gliederungspunkt als Ergänzung nach dem Versand kennzeichnen – alle Positionen darunter gehören dazu'} onClick={() => ergaenzungTitel(z)}>Erg.</button></Show>
       <Show when={darfS()}><button type="button" class="lvt-akt" title="eine Ebene höher (mit seinen Untertiteln)" disabled={!ebeneAendern(zeilen(), z.id, -1)} onClick={() => ebene(z.id, -1)}>⇤</button>
         <button type="button" class="lvt-akt" title="zum Untertitel machen – eine Ebene tiefer (GAEB: höchstens 4 Ebenen)" disabled={!ebeneAendern(zeilen(), z.id, 1)} onClick={() => ebene(z.id, 1)}>⇥</button></Show>
       <Show when={darfL()}><button type="button" class="lvt-akt" title="Gliederungspunkt mit Inhalt löschen" aria-label="Gliederungspunkt löschen" onClick={weg}><Zeichen name="loeschen" groesse={13} /></button></Show>
@@ -753,7 +771,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       <Show when={darfS() && darf('aufbau', 'schreiben') && zurueck(z.id)}>{(r) => <button type="button" class="lvt-akt" title={`Im LV geändert – ins Gebäudemodell zurückgeben: ${r().was}`} aria-label="Ins Gebäudemodell zurück" onClick={() => insModell(z.id, r())}>↩</button>}</Show>
     </>;
   };
-  const Art = (q: Zeile | undefined) => { const k = ART_KURZ[String(q?.werte.art ?? 'normal')] ?? 'N'; return <i class={`lvt-art a-${k}`} classList={{ nt: !!q?.werte.nachtrag }} aria-hidden="true">{k === 'N' || k === 'H' ? '' : k}</i>; };
+  const Art = (q: Zeile | undefined) => { const k = ART_KURZ[String(q?.werte.art ?? 'normal')] ?? 'N'; return <i class={`lvt-art a-${k}`} classList={{ nt: !!q?.werte.nachtrag || !!q?.werte.ergaenzung }} aria-hidden="true">{k === 'N' || k === 'H' ? '' : k}</i>; };
   return (
     <div class="lvt" ref={flaeche} tabIndex={0} onKeyDown={taste} role="treegrid" aria-label="Leistungsverzeichnis">
       <Show when={p.struktur}><LvExcelFenster /><LvAusDateiFenster /></Show>

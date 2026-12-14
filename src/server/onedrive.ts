@@ -44,19 +44,33 @@ export function entschluesseln(daten: Buffer, kennwort: string): Buffer {
   return Buffer.concat([d.update(daten.subarray(16)), d.final()]);
 }
 
-/** Entschlüsseln im Strom (Zurückholen großer Sicherungen) */
+/** Entschlüsseln im Strom (Zurückholen großer Sicherungen). Ob das Kennwort passt, zeigt der Anfang: jede Sicherung ist ein
+ *  pg_dump und beginnt mit „PGDMP“ – die Auffüllung am Ende passt bei einem falschen Kennwort ab und zu zufällig (etwa jedes 256. Mal),
+ *  und bis dahin wäre schon Unsinn geschrieben. */
+const KENNUNG = Buffer.from('PGDMP'), FALSCH = 'Das Kennwort passt nicht zu dieser Sicherung (oder sie ist beschädigt)';
 export async function* entschluesselnStrom(quelle: AsyncIterable<Buffer>, kennwort: string): AsyncGenerator<Buffer> {
-  let kopf = Buffer.alloc(0), d: ReturnType<typeof createDecipheriv> | null = null;
+  let kopf = Buffer.alloc(0), d: ReturnType<typeof createDecipheriv> | null = null, anfang: Buffer | null = Buffer.alloc(0);
+  // erst weitergeben, wenn der Anfang als pg_dump erkannt ist
+  const weiter = function* (x: Buffer) {
+    if (!anfang) { if (x.length) yield x; return; }
+    anfang = Buffer.concat([anfang, x]);
+    if (anfang.length < KENNUNG.length) return;
+    if (!anfang.subarray(0, KENNUNG.length).equals(KENNUNG)) throw new Error(FALSCH);
+    const alles = anfang; anfang = null; yield alles;
+  };
   for await (const t of quelle) {
-    if (d) { const x = d.update(t); if (x.length) yield x; continue; }
+    if (d) { yield* weiter(d.update(t)); continue; }
     kopf = Buffer.concat([kopf, t]);
     if (kopf.length < 16) continue;
     if (kopf.subarray(0, 8).toString('latin1') !== 'Salted__') throw new Error('Keine verschlüsselte Sicherung');
     const { key, iv } = schluessel(kennwort, kopf.subarray(8, 16)); d = createDecipheriv('aes-256-cbc', key, iv);
-    const x = d.update(kopf.subarray(16)); if (x.length) yield x;
+    yield* weiter(d.update(kopf.subarray(16)));
   }
   if (!d) throw new Error('Keine verschlüsselte Sicherung');
-  try { yield d.final(); } catch { throw new Error('Das Kennwort passt nicht zu dieser Sicherung (oder sie ist beschädigt)'); }
+  let ende: Buffer;
+  try { ende = d.final(); } catch { throw new Error(FALSCH); }
+  yield* weiter(ende);
+  if (anfang) throw new Error(FALSCH);   // kürzer als die Kennung – kein pg_dump
 }
 
 /** In gleich große Stücke schneiden (das letzte kürzer) */
