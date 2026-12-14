@@ -140,8 +140,9 @@ export interface MailAuftrag {
   anhaenge?: { titel: string; anhang: Anhang }[];
   /** Dateien dazunehmen (wie bisher „Datei versenden“): aus dem Projektordner oder vom Gerät – sie werden Dokumente des Projekts und gehen im Original mit */
   dateien?: boolean;
-  /** derselbe Schritt hält zusätzlich etwas fest, z. B. „angeschrieben am“ – Rückgängig nimmt beides zurück */
-  dazu?: (kontaktIds: string[]) => Vorlage[];
+  /** derselbe Schritt hält zusätzlich etwas fest, z. B. „angeschrieben am“ – Rückgängig nimmt beides zurück; dazu die Namen der
+   *  im Fenster dazugenommenen Dateien (Stellschraube dateien, z. B. für die Planversandliste) */
+  dazu?: (kontaktIds: string[], dateien: string[]) => Vorlage[];
   /** Quelle je Kontakt (Herkunft der Nachricht); ab Werk der Kontakt selbst */
   quelle?: (kontaktId: string) => string;
   /** E-Mail-Adresse und Anrede je Kontakt, wenn sie hier anders gelten (z. B. Ansprechperson der Bieter:in); ab Werk aus den Adressen */
@@ -243,7 +244,7 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
     ...(kopie() && namen.length && meineMail().includes('@') ? [{ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: meineMail(), betreff: `Kopie: ${fuellen(betreff().trim(), erste)}`, postfach: pf,
       text: `Kopie der Mail an ${namen.length} ${namen.length === 1 ? 'Empfänger:in' : 'Empfänger:innen'} (${namen.join(', ')}):\n\n${fuellen(text(), erste)}`, art: 'mitteilung', stand: 'wartet', projekt: a.projekt ?? null, quelle: 'kopie' } }] : []),
     ...(a.merken && merk() && (betreff() !== (a.betreff ?? '') || text() !== (a.text ?? '')) ? a.merken.tun(betreff(), text()) : []),
-    ...(a.dazu?.(mit().map((k) => k.id)) ?? [])], `${a.titel}: ${anzahl()} Mails`);
+    ...(a.dazu?.(mit().map((k) => k.id), dateien().map((x) => x.titel)) ?? [])], `${a.titel}: ${anzahl()} Mails`);
     hinweis(`${anzahl()} ${anzahl() === 1 ? 'Mail steht' : 'Mails stehen'} im Postausgang – rückgängig mit Strg+Z, solange sie noch nicht verschickt sind.`);
     p.onZu();
   };

@@ -82,6 +82,21 @@ const PLOT_FELDER: Feld[] = [
   { name: 'hinweis', titel: 'Hinweis an den Plotdienst', art: 'langtext' },
 ];
 
+/** Planübergabe aus der Planversandliste (Wunsch 14.12.2026, vorher „+ Planversand“ mit leerem Formular): der Mail-Baustein mit den
+ *  Firmen des Projekts (keine vorab angehakt), freien Adressen und Dateien aus dem Projektordner oder vom Rechner – der Eintrag in
+ *  der Planversandliste entsteht im selben Schritt, mit den gewählten Dateien. */
+export function planuebergabe(projekt: string): void {
+  const pr = sicht.projekt?.[projekt]; if (!pr) return;
+  const v = sicht.plan_einstellung?.[PLAN_EINSTELLUNG_ID]?.werte, bv = String(pr.werte.name ?? pr.werte.nummer ?? '');
+  const fuellen = (t: string, liste: string) => t.replaceAll('{planliste}', liste).replaceAll('{bauvorhaben}', bv).replaceAll('{projekt}', projektTitel(pr.werte)).replaceAll('{signatur}', meineSignatur());
+  const betreff = String(v?.betreff || PLANVERSAND_VORLAGE.betreff), text = String(v?.text || PLANVERSAND_VORLAGE.text);
+  mailSchreiben({ titel: 'Planübergabe', projekt, ids: [...firmenDes(projekt).keys()], vorab: [], dateien: true,
+    betreff: fuellen(betreff, ''), text: fuellen(text, '(siehe Anhang)'), quelle: (k) => `planversand|${k}`,
+    dazu: (an, dateien) => [{ objekt: 'planversand', art: 'anlegen', objektId: neueKennung(), werte: { projekt, datum: heuteIso(), art: 'plaene', von: ich().id,
+      empfaenger: an.map((k) => String(sicht.kontakt?.[k]?.werte.name ?? '')).filter(Boolean).join(', ') || 'eigene Adressen',
+      betreff: fuellen(betreff, '').slice(0, 300), plaene: dateien.join('\n'), dateien: dateien.join('\n') } }] });
+}
+
 export function PlaeneAnsicht(): JSX.Element {
   const projekt = gewaehltesProjekt;
   const { daten, stoerung, laden, standText } = alleDateienLaden<{ dateien: Datei[]; abgeschnitten: boolean; stand?: string }>(() => projekt()?.id);

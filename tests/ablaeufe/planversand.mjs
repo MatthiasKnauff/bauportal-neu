@@ -97,6 +97,14 @@ ok(anh.ok() && (await anh.body()).length === pdf.length, 'die Datei ist lesbar w
 // Planversandliste
 await a.getByRole('tab', { name: /^Planversandliste( \d+)?$/ }).click(); await a.waitForTimeout(600);
 ok(/Elektro Blitz GmbH/.test(await mitte.innerText()), 'Planversandliste zeigt den Versand');
+// Planübergabe (14.12.2026): statt „+ Planversand“ mit leerem Formular das Mail-Fenster – Firmen des Projekts, freie Adressen, Dateien aus dem Projekt oder vom Rechner
+{ const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
+  ok(await leiste.getByRole('button', { name: 'Planübergabe' }).count() === 1 && await leiste.getByRole('button', { name: /^Planversand$/ }).count() === 0, 'Planversandliste: Knopf „Planübergabe“');
+  await leiste.getByRole('button', { name: 'Planübergabe' }).click(); await a.waitForTimeout(500);
+  const f = a.getByRole('dialog', { name: /Planübergabe/ });
+  ok(await f.count() === 1 && /Elektro Blitz/.test(await f.innerText()) && await f.getByRole('button', { name: /Projektordner/ }).count() >= 1, 'Planübergabe: Firmen des Projekts und Dateien aus dem Projektordner');
+  await f.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
+  { const x = a.getByRole('dialog').filter({ hasText: 'verwerfen' }); if (await x.count()) await x.getByRole('button', { name: /Verwerfen/ }).click(); } }
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Drucken' }).click(); await a.waitForTimeout(2500);
 ok(/Planversandliste/.test(await a.locator('.druck-vorschau, .druck, [role=dialog]').first().innerText().catch(() => '')), 'Planversandliste drucken (wie bisher als PDF)');
 await a.keyboard.press('Escape'); await a.waitForTimeout(300);

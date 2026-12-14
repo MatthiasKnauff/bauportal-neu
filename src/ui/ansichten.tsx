@@ -64,7 +64,7 @@ import { PosteingangPruefen } from './posteingangpruefen';
 import { DruckBlatt } from './druck';
 import { OfficeEinstellungen } from './office';
 import { Papierkorb } from './papierkorb';
-import { PlaeneAnsicht } from './plaene';
+import { PlaeneAnsicht, planuebergabe } from './plaene';
 import { BautagebuchSuche } from './btsuche';
 import { BauzeitenplanHandy } from './planhandy';
 import { assistentStarten, ifcEinlesen } from './uebernahme';
@@ -560,6 +560,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     neuVorgabe: () => ({ von: ich().id, am: heuteIso() }) },
   // Baubesprechung (08.12.2026): neu mit nächster Nummer und den Teilnehmer:innen der letzten; unter der Karte die Punkte
   baubesprechung: { neuVorgabe: besprechungVorgabe, kartenZusatz: (z) => <BesprechungPunkte z={z} /> },
+  planversand: { ohneNeu: true, knoepfe: (f) => (darf('planversand', 'schreiben') && f.projekt ? [{ titel: 'Planübergabe', zeichen: 'senden', gruppe: 'Neu', haupt: true, tun: () => planuebergabe(String(f.projekt)) }] : []) },
   postvorgang: { neuVorgabe: () => vorgangVorgabe(), ohneNeu: true, kartenZusatz: (z) => <VorgangSchriftverkehr z={z} />, kartenEinschub: { einleitung: (z) => <EinleitungDerArt z={z} />, text: (z) => <><AusDemBautagebuch z={z} /><NeueMaengelInsBautagebuch z={z} /></>, frist: (z) => <><FristInDieMaengel z={z} /><NaechsterSchritt z={z} /></> },
     knoepfe: (f) => (darf('postvorgang', 'schreiben') && f.projekt ? [{ titel: 'Neu …', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeuWahlOffen(String(f.projekt)) }] : []) },
   // wie im Mock (Entscheidung 09.12.2026): drei Reiter wie der rechte Seitenbereich – am Bildschirm ausfüllen, auf Papier, zurück in die Plattform
