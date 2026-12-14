@@ -87,6 +87,10 @@ test('Zubehör der Fenster: Vorbemerkung je Liste, Auswahl je Fenster, Positione
   const zub = plan.filter((z) => z.schluessel.includes('|zub|'));
   assert.equal(zub.length, 3); assert.equal(zub[2]!.katalog, '014.01'); assert.match(zub[0]!.langtext, /F1/);
   assert.match(zub[0]!.langtext, /in 2 Einzellängen liefern und montieren/, 'Fensterbank: Stückzahl im Text (13.12.2026)'); assert.match(zub[1]!.langtext, /in 3 Einzellängen/);
+  assert.match(zub[0]!.langtext, /End- und Kopfstücke/); assert.doesNotMatch(zub[0]!.langtext, /Rollladen/, 'Maßhinweis je Art (14.12.2026)');
+  const { zubehoerMasshinweis } = await import('../src/module/ava/fensterzubehoer');
+  assert.match(zubehoerMasshinweis('rollo'), /Rollladenkastens/); assert.doesNotMatch(zubehoerMasshinweis('rollo'), /Fensterbank/);
+  assert.match(zubehoerMasshinweis('sonne'), /Sonnenschutzes entspricht dem Fenster/); assert.doesNotMatch(zubehoerMasshinweis('insekt'), /einzukalkulieren/);
   assert.match(plan.find((z) => z.art === 'hinweis')!.langtext, /Innenfensterbänke: Innenfensterbank/);
   assert.equal(plan.filter((z) => z.art === 'normal' && !z.schluessel.includes('|zub|')).length, 3, 'das Zubehör trennt die Fenster nicht in mehr Positionen (F1 und F3 nur wegen der Maße)');
 });

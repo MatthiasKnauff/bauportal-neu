@@ -92,7 +92,14 @@ export function zubehoerVorbemerkung(arten: ZubehoerArt[], fenster: { werte: Wer
 }
 
 /** Hinweis im Text jeder Zubehörposition (Wunsch 11.12.2026): die Maße sind die der Fenster – ohne Zugabe (vorher bei der Fensterbank innen 50 mm). */
-export const ZUBEHOER_MASSHINWEIS = 'Maße: Es gelten die Maße der Fenster (Breite × Höhe laut Einbauposition). Mehrbreiten und Überstände – z. B. seitliche Einbindung der Fensterbank, Breite des Rollladenkastens – sind einzukalkulieren.';
+/** Maßhinweis je Zubehörart (14.12.2026: vorher ein Satz für alle – Fensterbank-Einbindung stand auch beim Rollladen). */
+export function zubehoerMasshinweis(k: string): string {
+  const grund = 'Maße: Es gelten die Maße der Fenster (Breite × Höhe laut Einbauposition).';
+  if (k.startsWith('fb')) return `${grund} Seitliche Einbindung der Fensterbank sowie End- und Kopfstücke sind einzukalkulieren.`;
+  if (k.startsWith('rollo')) return `${grund} Die Größe des Rollladens entspricht dem Fenster; die Einbindung des Rollladenkastens ist einzukalkulieren.`;
+  if (k.startsWith('sonne')) return `${grund} Die Größe des Sonnenschutzes entspricht dem Fenster.`;
+  return grund;
+}
 /** Je Ausführung eine Position: Menge in m (Summe der Fensterbreiten, je Stück) oder in Stück. */
 export function zubehoerPositionen(arten: ZubehoerArt[], fenster: { id: string; werte: Werte }[], g: Gebaeudedaten = {}): { k: string; j: number; kurztext: string; menge: number; einheit: string; code?: string; ep?: number | null; herkunft: string[]; stueck: number }[] {
   const aus: ReturnType<typeof zubehoerPositionen> = [];
