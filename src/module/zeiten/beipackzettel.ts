@@ -125,6 +125,8 @@ export const zeitEinstellung: ObjektModell = {
     { name: 'takt', titel: 'Takt: alle Zeiten auf so viele Minuten runden', art: 'auswahl', gruppe: 'Zeiten', optionen: TAKTE.map((t) => ({ wert: String(t), titel: `${t} Minuten` })) },
     { name: 'arbeitszeit', titel: 'Arbeitszeit je Wochentag', art: 'langtext', verborgen: true, gruppe: 'Zeiten' },
     { name: 'antrag_pflicht', titel: 'Urlaub, Frei und Fortbildung müssen beantragt werden', art: 'ja_nein', gruppe: 'Urlaub' },
+    // arbeitsfreie Tage des Büros (Wunsch 14.12.2026) über die Feiertage des Bundeslands hinaus – ohne Soll, für alle
+    { name: 'freie_tage', titel: 'Arbeitsfreie Tage (je Zeile „24.12.2026 Heiligabend“ oder „27.12.2026 – 30.12.2026 Betriebsruhe“)', art: 'langtext', gruppe: 'Zeiten' },
   ],
 };
 

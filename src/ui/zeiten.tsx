@@ -2,7 +2,7 @@
 // Urlaub (Abwesenheiten im Kalender, Zeitkonto). Jede:r sieht nur die eigenen Tage. Die Rechnung: module/zeiten/rechnen.ts; das eigene
 // Arbeitszeitmodell kommt vom Server (/api/zeiten/ich), die Einstellungen des Büros aus „zeit_einstellung“.
 import { AbwesenheitFenster, EintragenFenster, abwesenheitEintragen, abwesenheitOeffnen } from './abwesenheit';
-import { For, Show, createMemo, createResource, createSignal, onCleanup, onMount } from 'solid-js';
+import { For, Show, createMemo, createResource, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { xlsxSchreiben } from '../kern/xlsx';
@@ -10,7 +10,7 @@ import { herunterladen } from './baukasten/herunterladen';
 import { Tabelle, type TabellenSteuer } from './baukasten/tabelle';
 import { heuteIso } from '../kern/datum';
 import { tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
-import { ABW, ARTEN, TEAM_ART, WIRKUNG, feiertag, pausenLesen, arbeitszeitLesen, dauer, hm, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
+import { ABW, ARTEN, TEAM_ART, WIRKUNG, feiertag, pausenLesen, arbeitszeitLesen, dauer, hm, kalenderVon, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
 import { ANTRAG_ARTEN, ANTRAG_STATUS, ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
 import { Dialog } from './baukasten/dialog';
 import { vorOrt, vorschlaege, type Puls, type Vorschlag } from '../module/zeiten/vorschlag';
@@ -38,8 +38,9 @@ const [ich_, { refetch: ichNeu }] = createResource(() => zustand()?.benutzer?.id
 /** Standardvertretung (Personalakte) – bei jeder Abwesenheit vorgeschlagen (Entscheidung 07.12.2026) */
 const standardVertretung = () => ich_()?.vertretung ?? '';
 const person = () => personAus(ich_()?.person ?? undefined);
-const land = () => ich_()?.land ?? 'NW';
 const einst = () => sicht.zeit_einstellung?.[ZEIT_EINSTELLUNG_ID]?.werte;
+/** Feiertage des Bundeslands und die arbeitsfreien Tage des Büros */
+const kalender = createMemo(() => kalenderVon(ich_()?.land ?? 'NW', einst()?.freie_tage));
 const takt = () => Number(einst()?.takt) || 15;
 const azBuero = () => arbeitszeitLesen(einst()?.arbeitszeit);
 const abwName = Object.fromEntries(ABW);
@@ -49,9 +50,9 @@ const zeitenAm = (t: string) => lebende('zeit_eintrag').filter((z) => z.werte.ta
 const alsEintrag = (z: Zeile): Eintrag => ({ id: z.id, von: String(z.werte.von ?? ''), bis: String(z.werte.bis ?? ''), projekt: String(z.werte.projekt ?? ''), art: String(z.werte.art ?? 'sonst'), notiz: String(z.werte.notiz ?? ''), quelle: String(z.werte.quelle ?? 'hand') });
 const alsTag = (z: Zeile | undefined, t: string): Partial<Tag> => (z ? { tag: t, kommen: String(z.werte.kommen ?? ''), gehen: String(z.werte.gehen ?? ''), pause: z.werte.pause == null || z.werte.pause === '' ? null : Number(z.werte.pause), pausen: pausenLesen(z.werte.pausen), abw: String(z.werte.abw ?? ''), notiz: String(z.werte.notiz ?? ''), bestaetigt: String(z.werte.bestaetigt ?? '') } : { tag: t });
 /** Zeitkonto bis heute aus allen Tagen (Tag „Zeiten“ und Abwesenheiten). */
-const kontoHeute = (person: Parameters<typeof konto>[0], land: Parameters<typeof konto>[1]) =>
-  konto(person, land, lebende('zeit_tag').map((z) => alsTag(z, String(z.werte.tag))), heuteIso(), new Set(lebende('zeit_eintrag').map((z) => String(z.werte.tag))));
-const rechnung = (t: string) => tagRechnen(person(), land(), azBuero(), t, alsTag(tagZeile(t), t), zeitenAm(t).map(alsEintrag));
+const kontoHeute = (person: Parameters<typeof konto>[0], kal: Parameters<typeof konto>[1]) =>
+  konto(person, kal, lebende('zeit_tag').map((z) => alsTag(z, String(z.werte.tag))), heuteIso(), new Set(lebende('zeit_eintrag').map((z) => String(z.werte.tag))));
+const rechnung = (t: string) => tagRechnen(person(), kalender(), azBuero(), t, alsTag(tagZeile(t), t), zeitenAm(t).map(alsEintrag));
 
 /** Den Tag eintragen (beim ersten Mal angelegt). */
 function tagSetzen(t: string, werte: Record<string, Wert>, titel: string, dazu: Vorlage[] = []) {
@@ -119,13 +120,29 @@ const woher = (v: Vorschlag) => (v.quelle === 'vorort' ? '📍 vor Ort (Baustell
 const verworfenLesen = (t: string): [number, number][] => { const v = jsonAus<[number, number][]>(tagZeile(t)?.werte.verworfen, []); return Array.isArray(v) ? v : []; };
 
 const artName = (a: string) => ARTEN.find(([k]) => k === a)?.[1].replace(/^LPh (\d) .*/, 'LPh $1') ?? a;
+// freie Einträge (Wunsch 14.12.2026): eigene Kärtchen neben „Büro“, nur meine – gemerkt wie die eigenen Sätze der Felder (feld_eintrag)
+const FREI = 'zeit_eintrag.frei';
+const freieKarten = () => lebende('feld_eintrag').filter((x) => x.werte.feld === FREI && x.werte.benutzer === ich().id && x.werte.aus !== true);
+const freiDazu = (text: string) => {
+  if (freieKarten().some((x) => String(x.werte.text).toLocaleLowerCase('de') === text.toLocaleLowerCase('de'))) return;
+  ausfuehren({ objekt: 'feld_eintrag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, feld: FREI, text, aus: false } }, `Kärtchen „${text}“`);
+};
 /** Kärtchen zum Hineinziehen (wie bisher): das gewählte und die Projekte der letzten zwei Wochen zuerst, dann Büro. */
 const karten = createMemo((): Karte[] => {
   const grenze = verschoben(heuteIso(), -14), oft = new Map<string, number>();
   for (const z of lebende('zeit_eintrag')) if (String(z.werte.tag) >= grenze && z.werte.projekt) oft.set(String(z.werte.projekt), (oft.get(String(z.werte.projekt)) ?? 0) + 1);
   const ids = [...new Set([...(projektId() ? [projektId()!] : []), ...[...oft].sort((a, b) => b[1] - a[1]).map(([id]) => id)])].filter((id) => sicht.projekt?.[id]).slice(0, 7);
-  return [...ids.map((id) => ({ id, titel: projektName(id), projekt: id, art: 'lph5' })), { id: 'buero', titel: 'Büro', projekt: '', art: 'buero' }];
+  return [...ids.map((id) => ({ id, titel: projektName(id), projekt: id, art: 'lph5' })), { id: 'buero', titel: 'Büro', projekt: '', art: 'buero' },
+    ...freieKarten().map((x) => ({ id: `frei:${x.id}`, titel: String(x.werte.text), projekt: '', art: 'buero', notiz: String(x.werte.text),
+      weg: () => ausfuehren({ objekt: 'feld_eintrag', art: 'loeschen', objektId: x.id }, `„${String(x.werte.text)}“ nicht mehr anbieten`) }))];
 });
+/** Tag bestätigen (Schreibtisch und Handy): ohne Erfasstes gilt die Arbeitszeit des Tages (wie bisher, Entscheidung 16.11.2026).
+ *  Vorschläge gehen nicht mit (Wunsch 14.12.2026) – sie bleiben Vorschläge und stehen nach dem Wiederöffnen wieder da. */
+function tagBestaetigen(t: string, x: { kommen: string; gehen: string; kommenVorgabe: string; gehenVorgabe: string; pause: number | null; abw: string }) {
+  const kommen = x.kommen || x.kommenVorgabe, gehen = x.gehen || x.gehenVorgabe;
+  if ((!kommen || !gehen) && !x.abw) { hinweis('Ohne Kommen und Gehen lässt sich der Tag nicht bestätigen.', { art: 'fehler' }); return; }
+  tagSetzen(t, { kommen, gehen, pause: x.pause, bestaetigt: new Date().toISOString().slice(0, 16).replace('T', ' ') }, `${tagname(t)} bestätigt`);
+}
 /** Was der Strahl eines Tages zeigt. */
 function strahlTag(t: string, vorschlaege: Vorschlag[]): StrahlTag {
   const r = rechnung(t);
@@ -191,7 +208,7 @@ function MeinTag(_: Mitte) {
   });
   const uebernehmen = (v: Vorschlag[]) => { const id = neueKennung(); ausfuehrenMehrere(zeitenBefehle(tag(), [...zeiten(), ...v.map((x, i) => ({ ...x, id: i ? neueKennung() : id, notiz: '' }))], v.length === 1 ? id : undefined), v.length === 1 ? 'Vorschlag übernommen' : `${v.length} Vorschläge übernommen`); };
   const verwerfen = (v: Vorschlag) => tagSetzen(tag(), { verworfen: JSON.stringify([...verworfenLesen(tag()), [minuten(v.von), minuten(v.bis)]]) }, 'Vorschlag verworfen');
-  const k = createMemo(() => kontoHeute(person(), land()));
+  const k = createMemo(() => kontoHeute(person(), kalender()));
   const fest = () => r().bestaetigt;
   const bereich = (): [number, number] => strahlSicht() ?? bereichVon([strahlTag(tag(), vor())]);
   const aendern = (e: Eintrag, w: Partial<Eintrag>, titel: string) => zeitenSchreiben(tag(), zeiten().map((x) => (x.id === e.id ? { ...x, ...w } : x)), e.id, titel);
@@ -205,16 +222,7 @@ function MeinTag(_: Mitte) {
   const entwurfSpeichern = (w: Partial<Eintrag>) => { const id = neueKennung(); zeitenSchreiben(tag(), [...zeiten(), { ...entwurf()!, ...w, id }], id, 'Zeit angelegt'); setEntwurf(null); };
   const zeilen = () => [...zeiten(), ...(entwurf() ? [entwurf()!] : [])];
   const setzen = (e: Eintrag, w: Partial<Eintrag>, titel: string) => (e.id ? aendern(e, w, titel) : entwurfSpeichern(w));
-  const bestaetigen = () => {
-    const x = r();
-    // nichts erfasst: die Arbeitszeit des Tages (wie bisher, Entscheidung 16.11.2026)
-    const kommen = x.kommen || x.kommenVorgabe, gehen = x.gehen || x.gehenVorgabe;
-    if (!kommen || !gehen) { if (!x.abw) { hinweis('Ohne Kommen und Gehen lässt sich der Tag nicht bestätigen.', { art: 'fehler' }); return; } }
-    // offene Vorschläge gehen mit (wie bisher) – Kommen, Gehen und Pause danach
-    const V = vor(), alle = [...zeiten(), ...V.map((v) => ({ ...v, id: neueKennung(), notiz: '' }))];
-    const y = V.length ? tagRechnen(person(), land(), azBuero(), tag(), alsTag(tagZeile(tag()), tag()), alle) : x;
-    tagSetzen(tag(), { kommen: y.kommen || kommen, gehen: y.gehen || gehen, pause: y.pause, bestaetigt: new Date().toISOString().slice(0, 16).replace('T', ' ') }, `${tagname(tag())} bestätigt`, V.length ? zeitenBefehle(tag(), alle) : []);
-  };
+  const bestaetigen = () => tagBestaetigen(tag(), r());
   return (
     <div class="zt-seite">
       <Datumsleiste />
@@ -230,7 +238,7 @@ function MeinTag(_: Mitte) {
         <For each={k().offen.slice(0, 6)}>{(t) => <button type="button" class="knopf klein" onClick={() => setTag(t)}>{tagname(t)}</button>}</For></p></Show>
       <Ausschnitt bereich={bereich()} setzen={setSicht} />
       <Zeitstrahl d={strahlTag(tag(), vor())} bereich={bereich()} projektName={projektName} artName={artName} projekte={karten} aktionen={aktionenFuer(tag())} onAusschnitt={setSicht} mehrere={MEHRERE} />
-      <Show when={!r().bestaetigt}><Ablage karten={[...karten(), { id: 'pause', titel: 'Pause', projekt: '', art: '', pause: true }]} /></Show>
+      <Show when={!r().bestaetigt}><Ablage karten={[...karten(), { id: 'pause', titel: 'Pause', projekt: '', art: '', pause: true }]} frei={freiDazu} /></Show>
       <div class="zt-arbeitszeit" role="group" aria-label="Arbeitszeit">
         <label>Kommen <Uhr titel="Kommen" wert={tagZeile(tag())?.werte.kommen as string ?? ''} vorgabe={r().kommen || r().kommenVorgabe} gesperrt={fest()} onWert={(w) => tagSetzen(tag(), { kommen: w }, 'Kommen eingetragen')} /></label>
         <label>Gehen <Uhr titel="Gehen" wert={tagZeile(tag())?.werte.gehen as string ?? ''} vorgabe={r().gehen || r().gehenVorgabe} gesperrt={fest()} onWert={(w) => tagSetzen(tag(), { gehen: w }, 'Gehen eingetragen')} /></label>
@@ -334,7 +342,7 @@ const ANTRAG_FELDER: Record<string, Feld> = { notiz: { name: 'notiz', titel: 'No
 /** Urlaub beantragen (wie bisher): Zeitraum aus der Auswahl, Art, Notiz, Vertretung – Arbeitstage gezählt. */
 function AntragDialog(p: { von: string; bis: string; art: string; onZu: () => void }) {
   const [art, setArt] = createSignal(p.art), [notiz, setNotiz] = createSignal(''), [vertretung, setVertretung] = createSignal(standardVertretung());
-  const n = () => tage(p.von, p.bis).filter((t) => sollMin(person(), t, land()) > 0).length * (art() === 'urlaub_halb' ? 0.5 : 1);
+  const n = () => tage(p.von, p.bis).filter((t) => sollMin(person(), t, kalender()) > 0).length * (art() === 'urlaub_halb' ? 0.5 : 1);
   const ok = () => {
     if (!n()) { hinweis('Im Zeitraum gibt es keinen Arbeitstag.', { art: 'fehler' }); return; }
     if (lebende('zeit_antrag').some((a) => ['offen', 'genehmigt'].includes(String(a.werte.status)) && String(a.werte.von) <= p.bis && String(a.werte.bis) >= p.von)) { hinweis('Für diesen Zeitraum gibt es schon einen Antrag.', { art: 'fehler' }); return; }
@@ -411,7 +419,7 @@ export function Team(p: { eintragen?: boolean }) {
   const monat = () => tag().slice(0, 7);
   const [d, { refetch }] = createResource(monat, (m) => ruf<{ alles: boolean; personen: TeamPerson[] }>(`/api/zeiten/team?monat=${m}`).catch((e: Error) => { fehlerMelden(e); return { alles: false, personen: [] }; }));
   const T = createMemo(() => { const [j, m] = monat().split('-').map(Number) as [number, number]; return tage(`${monat()}-01`, new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10)); });
-  const frei = (t: string) => { const w = new Date(`${t}T12:00:00Z`).getUTCDay(); return w === 0 || w === 6 || !!feiertag(t, land()); };
+  const frei = (t: string) => { const w = new Date(`${t}T12:00:00Z`).getUTCDay(); return w === 0 || w === 6 || !!feiertag(t, kalender()); };
   const n = (v: number | undefined) => String(v ?? 0).replace('.', ',');
   // Ziehen (Stellschraube eintragen): ein Tag mit Abwesenheit → zurücknehmen oder löschen, sonst Abwesenheit eintragen
   const darfZiehen = (x: TeamPerson) => !!p.eintragen && (x.id === ich().id || !!d()?.alles);
@@ -431,7 +439,7 @@ export function Team(p: { eintragen?: boolean }) {
       <Show when={d()} fallback={<p class="still-text">Wird geladen …</p>}>
         <table class="zt-team" aria-label="Wer ist wann weg?">
           <thead><tr><th class="zt-tn" />
-            <For each={T()}>{(t) => <th classList={{ frei: frei(t) }} title={feiertag(t, land()) || undefined}>{Number(t.slice(8))}</th>}</For>
+            <For each={T()}>{(t) => <th classList={{ frei: frei(t) }} title={feiertag(t, kalender()) || undefined}>{Number(t.slice(8))}</th>}</For>
             <Show when={d()!.alles}><th class="zt-tr" title="Resturlaub im Jahr">Rest</th></Show></tr></thead>
           <tbody><For each={d()!.personen}>{(x) => <tr classList={{ 'zt-ziehbar': darfZiehen(x) }}>
             <td class="zt-tn" title={info(x)}>{x.name}</td>
@@ -455,6 +463,18 @@ export function Team(p: { eintragen?: boolean }) {
   );
 }
 
+/** Mein Arbeitszeitmodell (Wunsch 14.12.2026): jede:r sieht das eigene; ändern Büroleitung, Geschäftsführung oder Admin (Büro → Arbeitszeitmodelle). */
+const WT_NAME = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+function MeinModell(): JSX.Element {
+  const az = () => person().arbeitszeit ?? azBuero(), zeile = (i: number) => az()[String(i)];
+  return <><h4>Mein Arbeitszeitmodell</h4>
+    <table class="kos-summen klein" aria-label="Mein Arbeitszeitmodell"><tbody>
+      <tr><td>Wochenstunden</td><td class="z">{person().soll_woche.toLocaleString('de-DE')} h</td></tr>
+      <For each={[...person().tage].map(Number).sort()}>{(i) => <tr><td>{WT_NAME[i]}</td><td class="z">{zeile(i) ? `${zeile(i)!.von}–${zeile(i)!.bis}${zeile(i)!.pd ? ` · Pause ${zeile(i)!.pd} min` : ''}` : 'frei'}</td></tr>}</For>
+      <tr><td>Urlaub im Jahr</td><td class="z">{person().urlaub.toLocaleString('de-DE')} Tage</td></tr>
+    </tbody></table>
+    <p class="still-text klein-text">{person().arbeitszeit ? 'Eigene Arbeitszeit' : 'Arbeitszeit des Büros'} – ändern können Büroleitung, Geschäftsführung und Admin.</p></>;
+}
 function Monat(p: Mitte) {
   const erster = () => `${tag().slice(0, 7)}-01`;
   // Stundennachweis des gezeigten Monats als PDF (Entscheidung 08.12.2026) – gedruckt wird ein eingetragener Tag des Monats (nachweisdruck.ts)
@@ -472,7 +492,7 @@ function Monat(p: Mitte) {
     if (e.shiftKey && anker()) for (const x of tage(anker() < t ? anker() : t, anker() < t ? t : anker())) s.add(x); else if (s.has(t)) s.delete(t); else s.add(t);
     setAnker(t); setWahl(s);
   };
-  const k = createMemo(() => kontoHeute(person(), land()));
+  const k = createMemo(() => kontoHeute(person(), kalender()));
   const pflicht = () => einst()?.antrag_pflicht !== false && ANTRAG_ARTEN.includes(art());
   const [antrag, setAntrag] = createSignal<{ von: string; bis: string } | null>(null);
   const meine = createMemo(() => lebende('zeit_antrag').filter((a) => a.werte.status === 'offen' || String(a.werte.bis) >= heuteIso() || a.werte.rueckzug)
@@ -483,7 +503,7 @@ function Monat(p: Mitte) {
   };
   const eintragen = (abw: string) => {
     // Urlaub & Co. nur an Arbeitstagen (wie bisher); bestätigte Tage bleiben
-    const L = [...wahl()].sort().filter((t) => !abw || sollMin(person(), t, land()) > 0 || WIRKUNG[abw] === 'arbeitszeit');
+    const L = [...wahl()].sort().filter((t) => !abw || sollMin(person(), t, kalender()) > 0 || WIRKUNG[abw] === 'arbeitszeit');
     // beantragte Arten (Urlaub …) gehen nur über den Antrag weg – „Zurückziehen“ (wie bisher)
     const ueberAntrag = (t: string) => einst()?.antrag_pflicht !== false && ANTRAG_ARTEN.includes(String(tagZeile(t)?.werte.abw ?? ''));
     const befehle: Vorlage[] = L.flatMap((t): Vorlage[] => { const z = tagZeile(t); if (z?.werte.bestaetigt || ueberAntrag(t)) return [];
@@ -520,6 +540,7 @@ function Monat(p: Mitte) {
             <tr><td>Krank</td><td class="z">{k().krank} Tage</td></tr>
           </tbody></table>
           <Show when={k().offen.length}><p class="still-text klein-text">{k().offen.length} offene Tage – sie zählen erst nach dem Bestätigen.</p></Show>
+          <MeinModell />
           <Show when={meine().length}><h4>Meine Anträge</h4>
             <table class="kos-summen klein" aria-label="Meine Anträge"><tbody><For each={meine()}>{(a) => <tr>
               <td>{abwName[String(a.werte.art)]} {kurzTag(String(a.werte.von))}{a.werte.bis !== a.werte.von ? `–${kurzTag(String(a.werte.bis))}` : ''}
@@ -619,7 +640,7 @@ function Saldo(p: { m: number }) { return <b classList={{ gut: p.m >= 0, gefahr:
 function WocheHandy() {
   const montag = () => verschoben(tag(), -wochentag(tagAus(tag())));
   const T = createMemo(() => tage(montag(), verschoben(montag(), 6)).map(rechnung));
-  const k = createMemo(() => kontoHeute(person(), land()));
+  const k = createMemo(() => kontoHeute(person(), kalender()));
   const kw = () => { const d = new Date(`${montag()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 3); const j = new Date(Date.UTC(d.getUTCFullYear(), 0, 4)); return 1 + Math.round(((d.getTime() - j.getTime()) / 864e5 - 3 + (j.getUTCDay() + 6) % 7) / 7); };
   const lang = (e: Eintrag) => Math.max(0, (minuten(e.bis) ?? 0) - (minuten(e.von) ?? 0));
   const summe = createMemo(() => { const m = new Map<string, number>(); for (const r of T()) for (const e of zeitenAm(r.tag).map(alsEintrag)) m.set(e.projekt, (m.get(e.projekt) ?? 0) + lang(e)); return [...m].sort((a, b) => b[1] - a[1]); });
@@ -656,7 +677,7 @@ function WocheHandy() {
 function MonatHandy() {
   const erster = () => `${tag().slice(0, 7)}-01`;
   const T = createMemo(() => { const [j, m] = tag().slice(0, 7).split('-').map(Number) as [number, number]; return tage(erster(), new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10)).map(rechnung); });
-  const k = createMemo(() => kontoHeute(person(), land()));
+  const k = createMemo(() => kontoHeute(person(), kalender()));
   const monat = (n: number) => { const [j, m] = tag().slice(0, 7).split('-').map(Number) as [number, number]; setTag(new Date(Date.UTC(j, m - 1 + n, 1)).toISOString().slice(0, 10)); };
   const h = heuteIso();
   const antraege = () => lebende('zeit_antrag').filter((a) => a.werte.benutzer === ich().id && a.werte.status !== 'zurueckgezogen').sort((a, b) => String(b.werte.von).localeCompare(String(a.werte.von))).slice(0, 6);
@@ -693,7 +714,7 @@ function MeinTagHandy() {
     const echt = (pr: string, ri: 'hin' | 'zurueck') => zeiten().some((e) => e.quelle === 'unterwegs' && e.projekt === pr && e.notiz === (ri === 'hin' ? 'zur Baustelle' : 'zurück ins Büro'));
     return vorschlaege(p?.pulse ?? [], zeiten(), verworfenLesen(tag()), takt(), j, vorOrt(besuche, echt));
   });
-  const k = createMemo(() => kontoHeute(person(), land()));
+  const k = createMemo(() => kontoHeute(person(), kalender()));
   const [jetzt, setJetzt] = createSignal(new Date());
   const uhr = setInterval(() => setJetzt(new Date()), 30_000); onCleanup(() => clearInterval(uhr));
   const jm = () => jetzt().getHours() * 60 + jetzt().getMinutes();
@@ -707,12 +728,7 @@ function MeinTagHandy() {
   const vonHand = () => { if (fest()) { hinweis('Der Tag ist bestätigt – erst wieder öffnen, dann Zeiten eintragen.'); return; }
     setBlock({ art: 'n', e: { von: hm(Math.floor(jm() / takt()) * takt()), bis: '', projekt: projektId() ?? '', art: projektId() ? 'lph5' : 'buero', notiz: '', quelle: 'hand' } }); };
   onMount(() => setHandyPlus({ titel: 'Zeit von Hand', tun: vonHand })); onCleanup(() => setHandyPlus(null));
-  const bestaetigen = () => { const x = r(), kommen = x.kommen || x.kommenVorgabe, gehen = x.gehen || x.gehenVorgabe;
-    if ((!kommen || !gehen) && !x.abw) { hinweis('Ohne Kommen und Gehen lässt sich der Tag nicht bestätigen.', { art: 'fehler' }); return; }
-    const V = vor(), alle = [...zeiten(), ...V.map((v) => ({ ...v, id: neueKennung(), notiz: '' }))];
-    const y = V.length ? tagRechnen(person(), land(), azBuero(), tag(), alsTag(tagZeile(tag()), tag()), alle) : x;
-    tagSetzen(tag(), { kommen: y.kommen || kommen, gehen: y.gehen || gehen, pause: y.pause, bestaetigt: new Date().toISOString().slice(0, 16).replace('T', ' ') }, `${tagname(tag())} bestätigt`, V.length ? zeitenBefehle(tag(), alle) : []);
-  };
+  const bestaetigen = () => tagBestaetigen(tag(), r());
   const A = () => aktionenFuer(tag());
   const name = (e: { projekt: string; notiz?: string }) => (e.notiz && !e.projekt ? e.notiz : e.projekt ? projektName(e.projekt) : 'Büro / ohne Projekt');
   const lang = (v: string, b: string) => Math.max(0, (minuten(b) ?? 0) - (minuten(v) ?? 0));

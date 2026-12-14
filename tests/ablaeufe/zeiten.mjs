@@ -53,6 +53,7 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-tag.png' });
 // Woche
 await a.locator('.platz-links').getByText('Woche', { exact: true }).click(); await a.waitForTimeout(300);
 ok(/✓ bestätigt/.test(await M.innerText()) && /Projektzeiten der Woche/.test(await M.innerText()), 'Woche: Tag bestätigt, Projektzeiten');
+ok(/Mein Arbeitszeitmodell/.test(await (async () => { await a.locator('.platz-links').getByText('Monat & Urlaub', { exact: true }).click(); await a.waitForTimeout(300); return M.innerText(); })()), 'Monat: mein Arbeitszeitmodell zu sehen (14.12.2026)');
 // Monat: Urlaub 21.–23.12.
 await a.locator('.platz-links').getByText('Monat & Urlaub', { exact: true }).click(); await a.waitForTimeout(300);
 const zelle = (n) => M.locator('.zt-zelle').filter({ has: a.locator('b', { hasText: new RegExp(`^${n}$`) }) }).first();
@@ -97,6 +98,18 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-einst.png' });
   const v = await M.locator('.zt-vorschlag').allInnerTexts();
   ok(v.length === 2 && /08:00\s+10:00/.test(v[0]) && /LPh 8/.test(v[0]) && /Bautagebuch/.test(v[0]) && /LPh 6/.test(v[1]), 'zwei Vorschläge: 08–10 Bautagebuch (LPh 8), 10–11 LV (LPh 6)');
   ok(await zahl('Projekte') === '0:00', 'Vorschläge zählen noch nicht');
+  // Bestätigen nimmt die Vorschläge nicht mit (14.12.2026); nach dem Wiederöffnen sind sie wieder da
+  await M.getByRole('button', { name: 'Tag bestätigen' }).click(); await a.waitForTimeout(400);
+  ok(await zahl('Projekte') === '0:00' && await M.locator('.zt-vorschlag').count() === 0, 'bestätigt: Vorschläge nicht übernommen');
+  await M.getByRole('button', { name: 'Noch einmal bearbeiten' }).click(); await a.waitForTimeout(400);
+  ok(await M.locator('.zt-vorschlag').count() === 2, 'wieder geöffnet: die zwei Vorschläge stehen wieder da');
+  { const t = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.zeit_tag.find((x) => x.werte.tag === '2026-12-01' && !x.geloescht);   // Kommen/Gehen des Bestätigens wieder leer – weiter wie vorher
+    await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'zeit_tag', art: 'aendern', objektId: t.id, werte: { kommen: '', gehen: '', pause: null } }] } }); await a.waitForTimeout(600); }
+  // freier Eintrag (14.12.2026): Feld „Frei …“ legt ein Kärtchen an, × nimmt es wieder weg
+  const frei = M.getByRole('textbox', { name: 'Freier Eintrag' }); await frei.fill('Fortbildung Brandschutz'); await frei.press('Enter'); await a.waitForTimeout(400);
+  ok(await M.locator('.zs-karte', { hasText: 'Fortbildung Brandschutz' }).count() === 1, 'freies Kärtchen neben „Büro“');
+  await M.getByRole('button', { name: 'Fortbildung Brandschutz entfernen' }).click(); await a.waitForTimeout(400);
+  ok(await M.locator('.zs-karte', { hasText: 'Fortbildung Brandschutz' }).count() === 0, '× nimmt das Kärtchen weg');
   await M.locator('.zt-vorschlag').nth(1).getByRole('button', { name: 'Vorschlag verwerfen' }).click(); await a.waitForTimeout(300);
   ok(await M.locator('.zt-vorschlag').count() === 1, 'verworfen: einer bleibt');
   await M.locator('.zt-vorschlag').first().getByTitle('Vorschlag übernehmen').click(); await a.waitForTimeout(300);

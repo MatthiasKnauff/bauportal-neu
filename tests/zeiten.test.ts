@@ -2,18 +2,19 @@
 // Zeitkonto (nur bestätigte bzw. abwesende Tage), Urlaub genommen/geplant/Rest, offene Tage.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PERSON_AB_WERK, ARBEITSZEIT_AB_WERK, dauer, gesetz, konto, ordnen, pauseAus, personAus, sollMin, tagRechnen, uhrzeitLesen, type Eintrag } from '../src/module/zeiten/rechnen';
+import { PERSON_AB_WERK, ARBEITSZEIT_AB_WERK, dauer, gesetz, konto, ordnen, pauseAus, personAus, sollMin, tagRechnen, uhrzeitLesen, kalenderVon, freieTageLesen, type Eintrag } from '../src/module/zeiten/rechnen';
+const NW = kalenderVon('NW');
 
 const P = { ...PERSON_AB_WERK };
 const e = (id: string, von: string, bis: string, projekt = 'p1', art = 'lph5', notiz = ''): Eintrag => ({ id, von, bis, projekt, art, notiz, quelle: 'hand' });
 
 test('Soll: 40 Stunden auf Mo–Fr, Wochenende und Feiertage (NRW) ohne Soll, vor „ab“ ohne Soll', () => {
-  assert.equal(sollMin(P, '2026-12-03', 'NW'), 480);
-  assert.equal(sollMin(P, '2026-12-05', 'NW'), 0, 'Samstag');
-  assert.equal(sollMin(P, '2026-12-25', 'NW'), 0, '1. Weihnachtstag');
-  assert.equal(sollMin(P, '2026-11-01', 'NW'), 0, 'Allerheiligen ist ein Sonntag – aber auch sonst frei');
-  assert.equal(sollMin({ ...P, soll_woche: 30, tage: '012' }, '2026-12-02', 'NW'), 600);
-  assert.equal(sollMin({ ...P, ab: '2026-12-04' }, '2026-12-03', 'NW'), 0);
+  assert.equal(sollMin(P, '2026-12-03', NW), 480);
+  assert.equal(sollMin(P, '2026-12-05', NW), 0, 'Samstag');
+  assert.equal(sollMin(P, '2026-12-25', NW), 0, '1. Weihnachtstag');
+  assert.equal(sollMin(P, '2026-11-01', NW), 0, 'Allerheiligen ist ein Sonntag – aber auch sonst frei');
+  assert.equal(sollMin({ ...P, soll_woche: 30, tage: '012' }, '2026-12-02', NW), 600);
+  assert.equal(sollMin({ ...P, ab: '2026-12-04' }, '2026-12-03', NW), 0);
 });
 
 test('Uhrzeit tippen wie bisher: 8, 830, 8.30, 8:30', () => {
@@ -42,11 +43,11 @@ test('Ordnen: auf den Takt, die zuletzt geänderte behält ihre Zeit, Gleiches v
 });
 
 test('Tag: Kommen/Gehen aus den Zeiten, Pause automatisch, Ist mit Gutschrift; Urlaub halber Tag', () => {
-  const r = tagRechnen(P, 'NW', ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03' }, [e('a', '08:00', '12:00'), e('b', '12:30', '16:30', 'p2')]);
+  const r = tagRechnen(P, NW, ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03' }, [e('a', '08:00', '12:00'), e('b', '12:30', '16:30', 'p2')]);
   assert.deepEqual([r.kommen, r.gehen, r.pause, r.arbeit, r.ist, r.projekt, r.soll, r.kommenVorgabe], ['08:00', '16:30', 30, 480, 480, 480, 480, '08:00']);
-  const h = tagRechnen(P, 'NW', ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03', abw: 'urlaub_halb', kommen: '08:00', gehen: '12:00' }, []);
+  const h = tagRechnen(P, NW, ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03', abw: 'urlaub_halb', kommen: '08:00', gehen: '12:00' }, []);
   assert.deepEqual([h.arbeit, h.ist], [240, 480]);
-  const el = tagRechnen(P, 'NW', ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03', abw: 'elternzeit' }, []);
+  const el = tagRechnen(P, NW, ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03', abw: 'elternzeit' }, []);
   assert.deepEqual([el.soll, el.ist], [0, 0]);
 });
 
@@ -59,12 +60,12 @@ test('Zeitkonto: nur bestätigte oder abwesende Tage, Ausgleich senkt den Saldo,
     { tag: '2026-12-22', abw: 'urlaub' }, { tag: '2026-12-23', abw: 'urlaub_halb' },       // geplant 1,5
     { tag: '2026-11-26', abw: 'krank' },
   ];
-  const k = konto({ ...P, saldo_start: 2, ab: '2026-11-20' }, 'NW', T, '2026-12-03');
+  const k = konto({ ...P, saldo_start: 2, ab: '2026-11-20' }, NW, T, '2026-12-03');
   assert.equal(k.saldo, 120 + 60 - 480);
   assert.deepEqual([k.urlaubGenommen, k.urlaubGeplant, k.urlaubRest, k.krank], [1, 1.5, 27.5, 1]);
   assert.deepEqual(k.offen, ['2026-12-02', '2026-11-25', '2026-11-24', '2026-11-23', '2026-11-20']);
-  assert.deepEqual(konto(P, 'NW', [], '2026-12-03').offen, [], 'noch nichts erfasst: nichts offen');
-  assert.deepEqual(konto(P, 'NW', [], '2026-12-03', new Set(['2026-12-01'])).offen, ['2026-12-02', '2026-12-01'], 'ab dem ersten erfassten Tag');
+  assert.deepEqual(konto(P, NW, [], '2026-12-03').offen, [], 'noch nichts erfasst: nichts offen');
+  assert.deepEqual(konto(P, NW, [], '2026-12-03', new Set(['2026-12-01'])).offen, ['2026-12-02', '2026-12-01'], 'ab dem ersten erfassten Tag');
 });
 
 test('Arbeitszeitmodell aus der Zeile: Leeres wie ab Werk, Arbeitstage aus „0,1,2“', () => {
@@ -91,10 +92,10 @@ test('Vorschläge aus dem Puls: je Viertelstunde das Meiste, kurze Blöcke gehen
 
 test('Pausen als Zeiträume: zählen nur zwischen Kommen und Gehen, mindestens gesetzlich; Vorgabe der Arbeitszeit erst mit Zeiten', () => {
   const T = { tag: '2026-12-03', kommen: '09:00', gehen: '11:00', pausen: [[780, 810]] as [number, number][] };
-  assert.equal(tagRechnen(P, 'NW', ARBEITSZEIT_AB_WERK, '2026-12-03', T, []).arbeit, 120);
-  const v = tagRechnen(P, 'NW', ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03' }, [e('a', '08:00', '12:00'), e('b', '14:00', '16:30')]);
+  assert.equal(tagRechnen(P, NW, ARBEITSZEIT_AB_WERK, '2026-12-03', T, []).arbeit, 120);
+  const v = tagRechnen(P, NW, ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03' }, [e('a', '08:00', '12:00'), e('b', '14:00', '16:30')]);
   assert.deepEqual([v.pausen, v.pausenFest, v.pause], [[[780, 810]], false, 30], 'Vorgabe 13:00–13:30 (wie bisher: mit Pausen-Zeitraum zählt nur er, mindestens gesetzlich)');
-  assert.deepEqual(tagRechnen(P, 'NW', ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03' }, []).pausen, []);
+  assert.deepEqual(tagRechnen(P, NW, ARBEITSZEIT_AB_WERK, '2026-12-03', { tag: '2026-12-03' }, []).pausen, []);
 });
 
 test('Vor Ort: Baustelle mindestens 30 Minuten, geschätzte Fahrt davor und danach – eine erfasste Fahrt ersetzt die geschätzte', async () => {
@@ -106,7 +107,7 @@ test('Vor Ort: Baustelle mindestens 30 Minuten, geschätzte Fahrt davor und dana
 
 test('Arbeitszeitnachweis: je Tag mit Soll, Abwesenheit oder Bestätigung; offene Arbeitstage als „offen“', async () => {
   const { nachweisZeilen, PERSON_AB_WERK } = await import('../src/module/zeiten/rechnen');
-  const Z = nachweisZeilen('Anna', { ...PERSON_AB_WERK }, 'NW', '2026-12', [
+  const Z = nachweisZeilen('Anna', { ...PERSON_AB_WERK }, NW, '2026-12', [
     { tag: '2026-12-01', kommen: '08:00', gehen: '16:30', pause: 30, abw: '', bestaetigt: '2026-12-01 17:00' },
     { tag: '2026-12-02', abw: 'urlaub' }]);
   assert.equal(Z.length, 22);   // 23 Werktage Mo–Fr im Dezember 2026, der 25.12. ist Feiertag
@@ -118,8 +119,8 @@ test('Arbeitszeitnachweis: je Tag mit Soll, Abwesenheit oder Bestätigung; offen
 test('Mitarbeiter:innen: Grund nur für Berechtigte, sonst „weg“; offene Anträge an Arbeitstagen', async () => {
   const { teamTage, PERSON_AB_WERK } = await import('../src/module/zeiten/rechnen');
   const T = [{ tag: '2026-12-02', abw: 'krank' }, { tag: '2026-11-30', abw: 'urlaub' }];
-  assert.deepEqual(teamTage({ ...PERSON_AB_WERK }, 'NW', '2026-12', T, [], false), { '2026-12-02': 'weg' });
-  assert.deepEqual(teamTage({ ...PERSON_AB_WERK }, 'NW', '2026-12', T, [{ von: '2026-12-04', bis: '2026-12-07' }], true),
+  assert.deepEqual(teamTage({ ...PERSON_AB_WERK }, NW, '2026-12', T, [], false), { '2026-12-02': 'weg' });
+  assert.deepEqual(teamTage({ ...PERSON_AB_WERK }, NW, '2026-12', T, [{ von: '2026-12-04', bis: '2026-12-07' }], true),
     { '2026-12-02': 'krank', '2026-12-04': 'beantragt', '2026-12-07': 'beantragt' });
 });
 
@@ -129,4 +130,13 @@ test('Urlaubsantrag: Vorgesetzte:r entscheidet, sonst alle mit dem Recht – nie
   assert.deepEqual(entscheider('anna', 'bernd', ['chef', 'bl']), ['chef', 'bl'], 'Vorgesetzte:r ohne das Recht: alle mit dem Recht');
   assert.deepEqual(entscheider('chef', null, ['chef', 'bl']), ['bl'], 'nie über den eigenen Antrag');
   assert.deepEqual(entscheider('chef', null, ['chef']), ['chef'], 'außer niemand sonst darf');
+});
+
+test('Arbeitsfreie Tage des Büros (14.12.2026): einzeln und als Zeitraum, ohne Soll und mit Namen', () => {
+  const f = freieTageLesen('24.12.2026 Heiligabend\n28.12.2026 – 30.12.2026 Betriebsruhe\n31.12.2026\nkein Datum');
+  assert.deepEqual([...f], [['2026-12-24', 'Heiligabend'], ['2026-12-28', 'Betriebsruhe'], ['2026-12-29', 'Betriebsruhe'], ['2026-12-30', 'Betriebsruhe'], ['2026-12-31', 'arbeitsfrei']]);
+  const K = kalenderVon('NW', '24.12.2026 Heiligabend\n28.12.2026 bis 30.12.2026 Betriebsruhe');
+  assert.equal(sollMin(P, '2026-12-24', K), 0); assert.equal(sollMin(P, '2026-12-29', K), 0); assert.equal(sollMin(P, '2026-12-23', K), 480);
+  assert.equal(tagRechnen(P, K, ARBEITSZEIT_AB_WERK, '2026-12-24', { tag: '2026-12-24' }, []).feiertag, 'Heiligabend');
+  assert.equal(sollMin(P, '2026-12-25', K), 0, 'gesetzliche Feiertage gelten weiter');
 });

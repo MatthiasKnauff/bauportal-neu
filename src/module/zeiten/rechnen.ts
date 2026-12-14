@@ -63,16 +63,35 @@ export function uhrzeitLesen(t: string): string | null {
 /** Minuten als Dauer „7:45“ (mit Vorzeichen für den Saldo). */
 export const dauer = (m: number, vorzeichen = false): string => `${m < 0 ? '−' : vorzeichen && m > 0 ? '+' : ''}${Math.floor(Math.abs(m) / 60)}:${String(Math.abs(m) % 60).padStart(2, '0')}`;
 
-const feiertagCache = new Map<string, Map<number, string>>();
-/** Feiertag am Tag (Bundesland des Büros) – Name oder ''. */
-export function feiertag(tag: string, land: string): string {
-  const k = `${tag.slice(0, 4)}:${land}`;
-  if (!feiertagCache.has(k)) feiertagCache.set(k, feiertage(Number(tag.slice(0, 4)), land));
-  return feiertagCache.get(k)!.get(tagAus(tag)) ?? '';
+/** Kalender des Büros: Bundesland (gesetzliche Feiertage) und die eigenen arbeitsfreien Tage aus den Einstellungen (Wunsch 14.12.2026). */
+export interface Kalender { land: string; frei: Map<string, string> }
+const DATUM = /(\d{1,2})\.(\d{1,2})\.(\d{4})/;
+const iso = (m: RegExpMatchArray) => `${m[3]}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}`;
+/** Arbeitsfreie Tage, je Zeile „24.12.2026 Heiligabend“ oder ein Zeitraum „27.12.2026 – 30.12.2026 Betriebsruhe“ (auch „-“ oder „bis“);
+ *  ohne Text heißt der Tag „arbeitsfrei“. Zeilen ohne Datum zählen nicht. */
+export function freieTageLesen(t: unknown): Map<string, string> {
+  const aus = new Map<string, string>();
+  for (const zeile of String(t ?? '').split(/\r?\n/)) {
+    const m = zeile.match(new RegExp(`^\\s*${DATUM.source}(?:\\s*(?:–|-|bis)\\s*${DATUM.source})?\\s*(.*)$`));
+    if (!m) continue;
+    const von = iso(m), bis = m[4] ? iso([m[0], m[4], m[5], m[6]] as unknown as RegExpMatchArray) : von, name = m[7]!.trim() || 'arbeitsfrei';
+    if (bis < von || tagAus(bis) - tagAus(von) > 366) continue;
+    for (const d of tage(von, bis)) aus.set(d, name);
+  }
+  return aus;
 }
-/** Sollzeit eines Tages in Minuten: Wochenstunden gleich auf die Arbeitstage verteilt; Feiertage und freie Wochentage ohne Soll. */
-export function sollMin(p: Person, tag: string, land: string): number {
-  if (!p.tage.includes(String(wochentag(tagAus(tag)))) || feiertag(tag, land)) return 0;
+export const kalenderVon = (land: string, freieTage?: unknown): Kalender => ({ land, frei: freieTageLesen(freieTage) });
+const feiertagCache = new Map<string, Map<number, string>>();
+/** Feiertag oder arbeitsfreier Tag des Büros am Tag – Name oder ''. */
+export function feiertag(tag: string, k: Kalender): string {
+  const f = k.frei.get(tag); if (f) return f;
+  const s = `${tag.slice(0, 4)}:${k.land}`;
+  if (!feiertagCache.has(s)) feiertagCache.set(s, feiertage(Number(tag.slice(0, 4)), k.land));
+  return feiertagCache.get(s)!.get(tagAus(tag)) ?? '';
+}
+/** Sollzeit eines Tages in Minuten: Wochenstunden gleich auf die Arbeitstage verteilt; Feiertage, arbeitsfreie Tage des Büros und freie Wochentage ohne Soll. */
+export function sollMin(p: Person, tag: string, k: Kalender): number {
+  if (!p.tage.includes(String(wochentag(tagAus(tag)))) || feiertag(tag, k)) return 0;
   if (p.ab && tag < p.ab) return 0;
   return Math.round((p.soll_woche * 60) / Math.max(1, p.tage.length));
 }
@@ -143,9 +162,9 @@ export function ohne(L: [number, number][], belegt: [number, number][], mindeste
 }
 /** Ein Tag: Kommen und Gehen (eingetragen, sonst aus den Zeiten), Pause (eingetragen, sonst Lücken bzw. gesetzlich), Arbeit, Ist mit
  *  Gutschrift der Abwesenheit, Summe der Projektzeiten. Kommen/Gehen-Vorgabe: die Arbeitszeit des Wochentags. */
-export function tagRechnen(p: Person, land: string, buero: Arbeitszeit, tag: string, T: Partial<Tag> | undefined, E: Eintrag[]): Tagesrechnung {
+export function tagRechnen(p: Person, kal: Kalender, buero: Arbeitszeit, tag: string, T: Partial<Tag> | undefined, E: Eintrag[]): Tagesrechnung {
   const spannen = E.map((e) => [minuten(e.von), minuten(e.bis)] as const).filter((x): x is [number, number] => x[0] != null && x[1] != null && x[1] > x[0]);
-  const abw = String(T?.abw ?? ''), soll = sollMitAbw(sollMin(p, tag, land), abw);
+  const abw = String(T?.abw ?? ''), soll = sollMitAbw(sollMin(p, tag, kal), abw);
   const az = soll && !abw ? arbeitszeitAm(p, buero, tag) : null;
   const kommen = minuten(T?.kommen) ?? (spannen.length ? Math.min(...spannen.map((s) => s[0])) : null);
   const gehen = minuten(T?.gehen) ?? (spannen.length ? Math.max(...spannen.map((s) => s[1])) : null);
@@ -157,14 +176,14 @@ export function tagRechnen(p: Person, land: string, buero: Arbeitszeit, tag: str
   const pauseAuto = T?.pause == null, summe = kommen != null && gehen != null ? pausen.reduce((s, [a, b]) => s + Math.max(0, Math.min(b, gehen) - Math.max(a, kommen)), 0) : 0;
   const pause = !pauseAuto ? Number(T!.pause) : pausen.length ? Math.max(summe, gesetz(kommen != null && gehen != null ? gehen - kommen - summe : 0)) : pauseAus(spannen, kommen, gehen);
   const arbeit = kommen != null && gehen != null ? Math.max(0, gehen - kommen - pause) : 0;
-  return { tag, feiertag: feiertag(tag, land), soll, kommen: kommen != null ? hm(kommen) : '', gehen: gehen != null ? hm(gehen) : '', pause, pauseAuto, arbeit,
+  return { tag, feiertag: feiertag(tag, kal), soll, kommen: kommen != null ? hm(kommen) : '', gehen: gehen != null ? hm(gehen) : '', pause, pauseAuto, arbeit,
     ist: arbeit + gutschrift(abw, soll), projekt: spannen.reduce((s, [a, b]) => s + b - a, 0), abw, bestaetigt: !!T?.bestaetigt,
     kommenVorgabe: az?.von ?? '', gehenVorgabe: az?.bis ?? '', kommenFest: !!minuten(T?.kommen), gehenFest: !!minuten(T?.gehen), pausen, pausenFest: fest != null };
 }
 
 /** Ist eines bestätigten oder abwesenden Tages aus seiner Zeile (Kommen − Gehen − Pause, dazu die Gutschrift). */
-export function istAusTag(p: Person, land: string, T: Partial<Tag>): number {
-  const soll = sollMin(p, T.tag!, land), k = minuten(T.kommen), g = minuten(T.gehen);
+export function istAusTag(p: Person, kal: Kalender, T: Partial<Tag>): number {
+  const soll = sollMin(p, T.tag!, kal), k = minuten(T.kommen), g = minuten(T.gehen);
   const arbeit = T.bestaetigt && k != null && g != null ? Math.max(0, g - k - (Number(T.pause) || 0)) : 0;
   return arbeit + gutschrift(String(T.abw ?? ''), soll);
 }
@@ -179,20 +198,20 @@ export interface Konto { saldo: number; urlaubAnspruch: number; urlaubGenommen: 
 /** Zeitkonto bis heute (wie bisher): Startwert + je bestätigtem oder abwesendem Tag Ist − Soll (offene Tage zählen erst nach dem Bestätigen);
  *  Urlaub im Jahr: genommen (bis heute) und geplant (danach), Rest mit dem Übertrag aus dem Vorjahr; offene Arbeitstage der letzten 31 Tage
  *  (ab „ab“, sonst ab dem ersten erfassten Tag). */
-export function konto(p: Person, land: string, T: Partial<Tag>[], heute: string, mitArbeit: Set<string> = new Set()): Konto {
+export function konto(p: Person, kal: Kalender, T: Partial<Tag>[], heute: string, mitArbeit: Set<string> = new Set()): Konto {
   let saldo = Math.round(p.saldo_start * 60);
   for (const r of T) {
     if (!r.tag || r.tag > heute || (p.ab && r.tag < p.ab)) continue;
-    if (r.bestaetigt || r.abw) saldo += istAusTag(p, land, r) - sollMitAbw(sollMin(p, r.tag, land), String(r.abw ?? ''));
+    if (r.bestaetigt || r.abw) saldo += istAusTag(p, kal, r) - sollMitAbw(sollMin(p, r.tag, kal), String(r.abw ?? ''));
   }
   const jahr = heute.slice(0, 4), u = (r: Partial<Tag>) => (r.abw === 'urlaub_halb' ? 0.5 : WIRKUNG[String(r.abw)] === 'urlaub' ? 1 : 0);
-  const imJahr = T.filter((r) => r.tag?.startsWith(jahr) && r.abw && sollMin(p, r.tag, land));
+  const imJahr = T.filter((r) => r.tag?.startsWith(jahr) && r.abw && sollMin(p, r.tag, kal));
   const genommen = imJahr.filter((r) => r.tag! <= heute).reduce((s, r) => s + u(r), 0), geplant = imJahr.filter((r) => r.tag! > heute).reduce((s, r) => s + u(r), 0);
   const fertig = new Set(T.filter((r) => r.bestaetigt || r.abw).map((r) => r.tag!));
   const von = new Date((tagAus(heute) - 31) * 864e5).toISOString().slice(0, 10), gestern = new Date((tagAus(heute) - 1) * 864e5).toISOString().slice(0, 10);
   // ohne „ab“: ab dem ersten Tag, an dem die Zeiterfassung etwas gesehen hat (wie bisher) – vorher ist nichts offen
   const beginn = p.ab || [...T.map((r) => r.tag ?? ''), ...mitArbeit].filter(Boolean).sort()[0] || '';
-  const offen = p.aus || !beginn ? [] : tage(beginn > von ? beginn : von, gestern).filter((t) => !fertig.has(t) && (sollMin(p, t, land) > 0 || mitArbeit.has(t))).reverse();
+  const offen = p.aus || !beginn ? [] : tage(beginn > von ? beginn : von, gestern).filter((t) => !fertig.has(t) && (sollMin(p, t, kal) > 0 || mitArbeit.has(t))).reverse();
   return { saldo, urlaubAnspruch: p.urlaub + p.uebertrag, urlaubGenommen: genommen, urlaubGeplant: geplant, urlaubRest: p.urlaub + p.uebertrag - genommen - geplant,
     krank: imJahr.filter((r) => r.abw === 'krank').length, offen };
 }
@@ -212,16 +231,16 @@ const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const std = (m: number) => Math.round((m / 60) * 100) / 100;
 /** Arbeitszeitnachweis eines Monats für eine Person (wie bisher, für Lohn/Steuerbüro): je Tag mit Soll, Abwesenheit oder Bestätigung
  *  Kommen, Gehen, Pause, Arbeitszeit (Stunden), Soll, Abwesenheit bzw. Feiertag und ob bestätigt („offen“: Arbeitstag ohne Bestätigung). */
-export function nachweisZeilen(name: string, p: Person, land: string, monat: string, T: Partial<Tag>[]): (string | number)[][] {
+export function nachweisZeilen(name: string, p: Person, kal: Kalender, monat: string, T: Partial<Tag>[]): (string | number)[][] {
   const j = Number(monat.slice(0, 4)), m = Number(monat.slice(5, 7));
   const letzter = new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10), je = new Map(T.map((t) => [t.tag, t]));
   const abwName = new Map(ABW);
   return tage(`${monat}-01`, letzter).flatMap((t) => {
-    const r = je.get(t), abw = String(r?.abw ?? ''), fest = !!r?.bestaetigt, soll = sollMitAbw(sollMin(p, t, land), abw);
+    const r = je.get(t), abw = String(r?.abw ?? ''), fest = !!r?.bestaetigt, soll = sollMitAbw(sollMin(p, t, kal), abw);
     if (!fest && !abw && !soll) return [];
     const k = minuten(r?.kommen), g = minuten(r?.gehen), pause = Number(r?.pause) || 0;
     return [[name, datumText(t), WT[new Date(`${t}T12:00:00Z`).getUTCDay()]!, fest ? String(r!.kommen ?? '') : '', fest ? String(r!.gehen ?? '') : '',
-      fest ? std(pause) : '', fest && k != null && g != null ? std(Math.max(0, g - k - pause)) : '', std(soll), abw ? abwName.get(abw) ?? abw : feiertag(t, land),
+      fest ? std(pause) : '', fest && k != null && g != null ? std(Math.max(0, g - k - pause)) : '', std(soll), abw ? abwName.get(abw) ?? abw : feiertag(t, kal),
       fest ? 'ja' : abw || !soll ? '' : 'offen']];
   });
 }
@@ -231,11 +250,11 @@ export const TEAM_ART: Record<string, [string, string]> = { urlaub: ['U', 'Urlau
   schule: ['B', 'Fortbildung'], kind_krank: ['KK', 'Kind krank'], sonderurlaub: ['S', 'Sonderurlaub'], elternzeit: ['E', 'Elternzeit'], unbezahlt: ['–', 'unbezahlt frei'],
   berufsschule: ['BS', 'Berufsschule'], beantragt: ['?', 'Urlaub beantragt'], weg: ['', 'nicht da'] };
 /** Eine Zeile des Kalenders: Abwesenheiten des Monats – mit Grund nur, wenn man ihn sehen darf; offene Anträge an den Arbeitstagen. */
-export function teamTage(p: Person, land: string, monat: string, T: { tag: string; abw: string }[], offen: { von: string; bis: string }[], sieht: boolean): Record<string, string> {
+export function teamTage(p: Person, kal: Kalender, monat: string, T: { tag: string; abw: string }[], offen: { von: string; bis: string }[], sieht: boolean): Record<string, string> {
   const j = Number(monat.slice(0, 4)), m = Number(monat.slice(5, 7)), erster = `${monat}-01`, letzter = new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10);
   const aus: Record<string, string> = {};
   for (const t of T) if (t.abw && t.tag >= erster && t.tag <= letzter) aus[t.tag] = sieht ? t.abw : 'weg';
-  if (sieht) for (const a of offen) for (const t of tage(a.von > erster ? a.von : erster, a.bis < letzter ? a.bis : letzter)) if (!aus[t] && sollMin(p, t, land) > 0) aus[t] = 'beantragt';
+  if (sieht) for (const a of offen) for (const t of tage(a.von > erster ? a.von : erster, a.bis < letzter ? a.bis : letzter)) if (!aus[t] && sollMin(p, t, kal) > 0) aus[t] = 'beantragt';
   return aus;
 }
 

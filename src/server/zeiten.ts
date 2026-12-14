@@ -6,8 +6,8 @@ import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { ANTRAG_ARTEN } from '../module/zeiten/beipackzettel';
-import { ABW, NACHWEIS_KOPF, WIRKUNG, entscheider, konto, nachweisZeilen, teamTage, personAus, sollMin, tage as tageVon, type Tag } from '../module/zeiten/rechnen';
+import { ANTRAG_ARTEN, ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
+import { ABW, NACHWEIS_KOPF, WIRKUNG, entscheider, kalenderVon, konto, nachweisZeilen, teamTage, personAus, sollMin, tage as tageVon, type Kalender, type Tag } from '../module/zeiten/rechnen';
 import { SYSTEM, darf, type Absender, type Db } from './db';
 import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
 import { zeitenSummen } from './honorar';
@@ -15,9 +15,11 @@ import { projektTitel } from '../kern/werttext';
 
 interface Antrag { id: string; benutzer: string; von: string; bis: string; art: string; tage: string; notiz: string; vertretung: string; status: string; antwort: string; entschieden_von: string; entschieden: string; rueckzug: boolean; name: string }
 const land = async (db: Db) => String((await db.query('select bundesland from "o_buero" where id = $1', [BUERO_ID])).rows[0]?.bundesland || 'NW');
+/** Feiertage des Bundeslands und die arbeitsfreien Tage des Büros (Einstellungen Zeiten) */
+const kalender = async (db: Db) => kalenderVon(await land(db), (await db.query('select freie_tage from "o_zeit_einstellung" where id = $1', [ZEIT_EINSTELLUNG_ID])).rows[0]?.freie_tage);
 const personVon = async (db: Db, id: string) => personAus((await db.query('select * from "o_zeit_person" where benutzer = $1 and not geloescht limit 1', [id])).rows[0]);
 /** Arbeitstage im Zeitraum (mit Soll, ohne Feiertage). */
-const arbeitstage = (p: ReturnType<typeof personAus>, l: string, von: string, bis: string) => tageVon(von, bis).filter((t) => sollMin(p, t, l) > 0);
+const arbeitstage = (p: ReturnType<typeof personAus>, l: Kalender, von: string, bis: string) => tageVon(von, bis).filter((t) => sollMin(p, t, l) > 0);
 const heute = () => minuteBerlin(new Date()).slice(0, 10);
 /** Wer entscheidet: wer die Arbeitszeitmodelle pflegen darf (ab Werk die Büroleitung) – Rechte wie überall aus der Datenbank. */
 const entscheidet = (db: Db, wer: Absender) => darf(db, wer, 'zeit_person', 'schreiben');
@@ -40,8 +42,7 @@ async function standardVertretung(db: Db, benutzer: string): Promise<string> {
 export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   app.get('/api/zeiten/ich', { preHandler: e.nurAngemeldet }, async (req) => {
     const p = (await e.db.query('select soll_woche, tage, arbeitszeit, urlaub, uebertrag, saldo_start, ab, aus from "o_zeit_person" where benutzer = $1 and not geloescht limit 1', [req.benutzer!.id])).rows[0] ?? null;
-    const land = (await e.db.query('select bundesland from "o_buero" where id = $1', [BUERO_ID])).rows[0]?.bundesland ?? 'NW';
-    return { person: p, land: land || 'NW', vertretung: await standardVertretung(e.db, req.benutzer!.id) };
+    return { person: p, land: await land(e.db), vertretung: await standardVertretung(e.db, req.benutzer!.id) };
   });
   // Standardvertretung einer anderen Person (Abwesenheit eintragen im Kalender) – nur für wer Urlaub entscheidet
   app.get('/api/zeiten/vertretung', { preHandler: e.nurAngemeldet }, async (req) => {
@@ -77,7 +78,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (!(await entscheidet(e.db, req.benutzer!))) throw new Ablehnung('Den Arbeitszeitnachweis sieht, wer die Arbeitszeitmodelle pflegt');
     const monat = String((req.query as { monat?: string }).monat ?? '');
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monat)) throw new Ablehnung('Monat fehlt');
-    const l = await land(e.db), zeilen: (string | number)[][] = [NACHWEIS_KOPF];
+    const l = await kalender(e.db), zeilen: (string | number)[][] = [NACHWEIS_KOPF];
     const B = (await e.db.query(`select b.id, b.name from "o_benutzer" b where not b.geloescht and not coalesce(b.kein_personal, false) order by b.name`)).rows as { id: string; name: string }[];
     for (const b of B) {
       const p = await personVon(e.db, b.id);
@@ -92,7 +93,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   app.get('/api/zeiten/team', { preHandler: e.nurAngemeldet }, async (req) => {
     const monat = String((req.query as { monat?: string }).monat ?? '');
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monat)) throw new Ablehnung('Monat fehlt');
-    const ich = req.benutzer!.id, alles = await entscheidet(e.db, req.benutzer!), l = await land(e.db), personen: unknown[] = [];
+    const ich = req.benutzer!.id, alles = await entscheidet(e.db, req.benutzer!), l = await kalender(e.db), personen: unknown[] = [];
     const B = (await e.db.query(`select b.id, b.name from "o_benutzer" b where not b.geloescht and not coalesce(b.kein_personal, false) order by b.id <> $1, lower(b.name)`, [ich])).rows as { id: string; name: string }[];
     for (const b of B) {
       const p = await personVon(e.db, b.id);
@@ -110,7 +111,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (!(await entscheidet(e.db, req.benutzer!))) throw new Ablehnung('Über Urlaubsanträge entscheidet die Büroleitung');
     const A = (await e.db.query(`select a.*, b.name from "o_zeit_antrag" a join "o_benutzer" b on b.id = a.benutzer where not a.geloescht
       and (a.status = 'offen' or a.rueckzug or a.bis >= $1) order by (a.status = 'offen' or a.rueckzug) desc, a.von`, [`${Number(heute().slice(0, 4)) - 1}${heute().slice(4)}`])).rows as Antrag[];   // dazu, was im letzten Jahr lag
-    const l = await land(e.db), aus: unknown[] = [], wer = await entscheiderFuer(e.db);
+    const l = await kalender(e.db), aus: unknown[] = [], wer = await entscheiderFuer(e.db);
     for (const a of A) {
       if (!wer(a.benutzer).includes(req.benutzer!.id)) continue;   // entscheidet jemand anderes (Vorgesetzte:r) oder der eigene Antrag
       const p = await personVon(e.db, a.benutzer);
@@ -134,7 +135,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if ((aktion === 'ablehnen' || aktion === 'rueckzug_nein') && !antwort) throw new Ablehnung('Bitte eine Begründung angeben');
     if (['genehmigen', 'ablehnen'].includes(aktion) && a.status !== 'offen') throw new Ablehnung('Der Antrag ist nicht mehr offen');
     if (['rueckzug_ok', 'rueckzug_nein'].includes(aktion) && !a.rueckzug) throw new Ablehnung('Es gibt keinen Wunsch zum Zurückziehen');
-    const p = await personVon(e.db, a.benutzer), l = await land(e.db);
+    const p = await personVon(e.db, a.benutzer), l = await kalender(e.db);
     const T = new Map(((await e.db.query('select id, tag, abw from "o_zeit_tag" where benutzer = $1 and not geloescht and tag >= $2 and tag <= $3', [a.benutzer, a.von, a.bis])).rows as { id: string; tag: string; abw: string }[]).map((t) => [t.tag, t]));
     const bef = (objekt: string, art: Befehl['art'], objektId: string, werte: Record<string, unknown>): Befehl => ({ id: randomUUID(), objekt, art, objektId, werte: werte as Befehl['werte'], gesehen: ALLES_GESEHEN });
     const entschieden = { entschieden_von: wer.name, entschieden: minuteBerlin(new Date()) };
@@ -168,7 +169,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (benutzer !== wer.id && !alles) throw new Ablehnung('Abwesenheiten anderer ändert, wer Urlaub entscheidet');
     const b = (await e.db.query('select name from "o_benutzer" where id = $1 and not geloescht', [benutzer])).rows[0] as { name: string } | undefined;
     if (!b) throw new Ablehnung('Die Person gibt es nicht (mehr)');
-    const p = await personVon(e.db, benutzer), l = await land(e.db);
+    const p = await personVon(e.db, benutzer), l = await kalender(e.db);
     const T = new Map(((await e.db.query('select id, tag, abw from "o_zeit_tag" where benutzer = $1 and not geloescht', [benutzer])).rows as { id: string; tag: string; abw: string }[]).map((t) => [t.tag, t]));
     const A = (await e.db.query(`select a.*, b.name from "o_zeit_antrag" a join "o_benutzer" b on b.id = a.benutzer where a.benutzer = $1 and not a.geloescht and a.status in ('offen', 'genehmigt') and a.von <= $2 and a.bis >= $2`, [benutzer, tag])).rows as Antrag[];
     const art = T.get(tag)?.abw ?? '';
@@ -247,7 +248,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (!ABW.some(([w]) => w === art)) throw new Ablehnung('Art fehlt');
     const alles = await entscheidet(e.db, wer);
     if (benutzer !== wer.id && !alles) throw new Ablehnung('Abwesenheiten anderer trägt ein, wer Urlaub entscheidet');
-    const p = await personVon(e.db, benutzer), l = await land(e.db), tage = arbeitstage(p, l, von, bis);
+    const p = await personVon(e.db, benutzer), l = await kalender(e.db), tage = arbeitstage(p, l, von, bis);
     if (!tage.length) throw new Ablehnung('Im Zeitraum gibt es keinen Arbeitstag');
     const bef = (objekt: string, a: Befehl['art'], objektId: string, werte: Record<string, unknown>): Befehl => ({ id: randomUUID(), objekt, art: a, objektId, werte: werte as Befehl['werte'], gesehen: ALLES_GESEHEN });
     const pflicht = (await e.db.query('select antrag_pflicht from "o_zeit_einstellung" where not geloescht limit 1')).rows[0]?.antrag_pflicht !== false;

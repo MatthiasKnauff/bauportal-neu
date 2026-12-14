@@ -31,7 +31,7 @@ export interface StrahlAktionen {
 export type Markierung = Record<string, { e: string[]; p: number[]; v: Eintrag[] }>;
 /** Was mit mehreren markierten Blöcken geschieht – je ein Schritt mit Rückgängig, auch über mehrere Tage. */
 export interface StrahlMehrere { loeschen: (m: Markierung) => void; uebernehmen: (m: Markierung) => void }
-export interface Karte { id: string; titel: string; projekt: string; art: string; pause?: boolean }
+export interface Karte { id: string; titel: string; projekt: string; art: string; pause?: boolean; notiz?: string; /** × am Kärtchen (freie Einträge) */ weg?: () => void }
 
 const PAL = ['#3f7fbf', '#d0762a', '#2f9a5a', '#9a5cc8', '#c8455f', '#2f9fb0', '#9a8f22', '#c25aa8', '#5865c9', '#8a6a3a', '#3fae8a', '#d4a020'];
 /** Farbe je Projekt (fest aus der Kennung), ohne Projekt grau. */
@@ -249,7 +249,7 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
     const k = kartenZug(); if (!k || !ueber() || p.d.fest) return;
     const f = frei(p.d, minute(k.x), k.karte.pause ? 30 : 60);
     if (!f) return;
-    if (k.karte.pause) p.aktionen.pausen([...p.d.pausen, f], 'Pause eingetragen'); else p.aktionen.neu(f[0], f[1], k.karte.projekt, k.karte.art);
+    if (k.karte.pause) p.aktionen.pausen([...p.d.pausen, f], 'Pause eingetragen'); else p.aktionen.neu(f[0], f[1], k.karte.projekt, k.karte.art, k.karte.notiz);
   };
   ablageZiele.add(ablegen); onCleanup(() => ablageZiele.delete(ablegen));
   return (
@@ -284,7 +284,8 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
 
 // Ablage: Kärtchen zum Hineinziehen (wie bisher) – eigene und heutige Projekte, Büro, Pause
 const ablageZiele = new Set<() => void>();
-export function Ablage(p: { karten: Karte[] }): JSX.Element {
+/** frei: ein Feld wie das Kärtchen „Büro“ für eigenen Text – Enter legt ein Kärtchen dazu (Wunsch 14.12.2026) */
+export function Ablage(p: { karten: Karte[]; frei?: (text: string) => void }): JSX.Element {
   const zieh = (k: Karte) => (e: PointerEvent) => {
     if (e.button !== 0) return; e.preventDefault();
     setKartenZug({ karte: k, x: e.clientX, y: e.clientY });
@@ -293,7 +294,10 @@ export function Ablage(p: { karten: Karte[] }): JSX.Element {
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
   };
   return <div class="zs-ablage" aria-label="In den Strahl ziehen"><small>In den Strahl ziehen:</small>
-    <For each={p.karten}>{(k) => <span class="zs-karte" classList={{ pause: !!k.pause }} style={{ '--pf': k.pause ? 'var(--text-still)' : projektFarbe(k.projekt) }} onPointerDown={zieh(k)} title={`${k.titel} – in den Strahl ziehen`}>{k.pause ? '☕ ' : ''}{k.titel}</span>}</For>
+    <For each={p.karten}>{(k) => <span class="zs-karte" classList={{ pause: !!k.pause }} style={{ '--pf': k.pause ? 'var(--text-still)' : projektFarbe(k.projekt) }} onPointerDown={zieh(k)} title={`${k.titel} – in den Strahl ziehen`}>{k.pause ? '☕ ' : ''}{k.titel}
+      <Show when={k.weg}><button type="button" class="zs-karte-weg" title={`„${k.titel}“ nicht mehr anbieten`} aria-label={`${k.titel} entfernen`} onPointerDown={(e) => e.stopPropagation()} onClick={() => k.weg!()}>×</button></Show></span>}</For>
+    <Show when={p.frei}><input class="zs-karte zs-frei" placeholder="Frei …" aria-label="Freier Eintrag" title="Eigenen Text eintragen, Enter – dann in den Strahl ziehen"
+      onKeyDown={(e) => { const t = e.currentTarget.value.trim(); if (e.key === 'Enter' && t) { p.frei!(t); e.currentTarget.value = ''; } }} /></Show>
     <Show when={kartenZug()}>{(z) => <span class="zs-karte zs-geist" style={{ left: `${z().x}px`, top: `${z().y}px`, '--pf': z().karte.pause ? 'var(--text-still)' : projektFarbe(z().karte.projekt) }}>{z().karte.titel}</span>}</Show>
   </div>;
 }
