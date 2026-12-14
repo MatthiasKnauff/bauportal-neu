@@ -261,7 +261,9 @@ main { flex: 1; min-height: 0; display: flex; }
 .druck-blatt { flex: 1; min-width: 0; overflow: auto; background: var(--still); border-radius: calc(calc(10 * var(--px)) * var(--rund)); padding: calc(14 * var(--px)); }
 .druck-seite { width: calc(280 * var(--px)); flex: none; overflow: auto; display: flex; flex-direction: column; gap: calc(12 * var(--px)); }
 .druck-seite h3 { font-size: calc(14 * var(--px)); margin: 0; }
-.druck-auswahl { display: flex; flex-direction: column; gap: calc(4 * var(--px)); }   /* „Was drucken?“ eng untereinander (12.12.2026) */
+.druck-auswahl { flex: none; display: flex; flex-direction: column; gap: calc(4 * var(--px)); }   /* „Was drucken?“ eng untereinander (12.12.2026) */
+.druck-wahl-haken { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(2 * var(--px)) calc(10 * var(--px)); }   /* Häkchen zweispaltig (14.12.2026) */
+.druck-zeile { display: flex; align-items: center; flex-wrap: wrap; gap: calc(6 * var(--px)); } .druck-zeile > .still-text { min-width: calc(64 * var(--px)); }
 .skizze-werkzeug { display: flex; flex-direction: column; gap: calc(10 * var(--px)); }
 .skizze-auswahlrahmen { position: fixed; z-index: 300; border: 1.5px dashed #2a5bd7; background: rgba(42, 91, 215, .08); pointer-events: none; }
 /* Baustein Unterschrift: Zeichenfeld hell mit Linie, wie auf Papier */
@@ -323,6 +325,7 @@ main { flex: 1; min-height: 0; display: flex; }
 /* ---- F2: Rechte, Projekte, Einrichtung ---- */
 .klein-text { font-size: calc(13 * var(--px)); }
 .feld.quer { flex-direction: row; align-items: center; justify-content: space-between; gap: calc(12 * var(--px)); }
+.feld.mit-haken { flex-direction: row-reverse; justify-content: flex-end; gap: calc(6 * var(--px)); } .feld.mit-haken > input[type=checkbox] { margin: 0; flex: none; width: auto; height: auto; min-height: 0; padding: 0; border: 0; }   /* Stellschraube haken */
 .feld input[readonly], .feld textarea[readonly] { background: var(--still-hell); color: var(--text-still); }
 .schalter:disabled, .auswahl button:disabled { opacity: .5; cursor: default; }
 .reihe { display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(8 * var(--px)); } .reihe > :only-child { margin-left: auto; }

@@ -30,6 +30,7 @@ import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { LAYOUT_CSS, Layouteditor, layoutWahl } from './layouteditor';
+import { Zeichen } from './baukasten/zeichen';
 import { kartenBedienung, kartenImBrowser, kartenQuellen, massstabSchritt } from './kartendruck';
 import type { KartenAuftrag } from '../kern/kartendruck';
 import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, Skizzenebene, strichSpeichern, stricheAendern, striche, zeigerAlsStriche, type Dabei, type Zeiger } from './baukasten/skizze';
@@ -111,11 +112,11 @@ function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: 
     { name: 'spalten', titel: 'Bilder je Zeile', art: 'auswahl', optionen: [{ wert: '3', titel: 'drei nebeneinander' }, { wert: '2', titel: 'zwei nebeneinander' }, { wert: '1', titel: 'eins, groß' }], stelle: `${b.id}.spalten`, vorgabe: String(b.spalten ?? 2) }, zeigen(b.id)] };
   if (b.art === 'lv') return { titel: b.titel, felder: [
     { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id),
-    { name: 'preise', titel: 'Mit den geschätzten Preisen (sonst leer zum Ausfüllen)', art: 'ja_nein', stelle: `${b.id}.preise` },
-    { name: 'kurz', titel: 'Nur Kurztexte (ohne Langtexte)', art: 'ja_nein', stelle: `${b.id}.kurz` },
-    { name: 'titelseite', titel: 'Jeder Titel auf neuer Seite (oberste Gliederungsebene)', art: 'ja_nein', stelle: `${b.id}.titelseite` },
-    { name: 'fenster', titel: 'Ansichten der Fenster', art: 'auswahl', optionen: [{ wert: '', titel: 'wie an der Position eingestellt' }, { wert: 'alle', titel: 'alle zeigen' }, { wert: 'keine', titel: 'keine zeigen' }], stelle: `${b.id}.fenster`, vorgabe: '' },
-    { name: 'tueren', titel: 'Ansichten der Türen', art: 'auswahl', optionen: [{ wert: '', titel: 'wie an der Position eingestellt' }, { wert: 'alle', titel: 'alle zeigen' }, { wert: 'keine', titel: 'keine zeigen' }], stelle: `${b.id}.tueren`, vorgabe: '' }] };
+    { name: 'preise', titel: 'Mit den geschätzten Preisen (sonst leer zum Ausfüllen)', kurz: 'mit Schätzpreisen', art: 'ja_nein', stelle: `${b.id}.preise` },
+    { name: 'kurz', titel: 'Nur Kurztexte (ohne Langtexte)', kurz: 'nur Kurztexte', art: 'ja_nein', stelle: `${b.id}.kurz` },
+    { name: 'titelseite', titel: 'Jeder Titel auf neuer Seite (oberste Gliederungsebene)', kurz: 'Titel auf neuer Seite', art: 'ja_nein', stelle: `${b.id}.titelseite` },
+    { name: 'fenster', titel: 'Ansichten der Fenster', kurz: 'Fenster', art: 'auswahl', optionen: [{ wert: '', titel: 'wie Position' }, { wert: 'alle', titel: 'alle' }, { wert: 'keine', titel: 'keine' }], stelle: `${b.id}.fenster`, vorgabe: '' },
+    { name: 'tueren', titel: 'Ansichten der Türen', kurz: 'Türen', art: 'auswahl', optionen: [{ wert: '', titel: 'wie Position' }, { wert: 'alle', titel: 'alle' }, { wert: 'keine', titel: 'keine' }], stelle: `${b.id}.tueren`, vorgabe: '' }] };
   if (b.art === 'berechnet') { const q = DRUCKQUELLEN[b.quelle]?.papier; return { titel: b.titel, felder: [
     { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id),
     ...(DRUCKQUELLEN[b.quelle]?.schalter ?? []).filter((s) => !s.oben).map((s) => ({ name: s.name, titel: s.titel, art: 'ja_nein' as const, stelle: `${b.id}.${s.name}` })),
@@ -448,8 +449,12 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
               <div class="druck-auswahl">
               <Show when={a.fassungen}>{(f) => <FeldEingabe knoepfeKlein feld={{ name: 'fassung', titel: 'Fassung', art: 'auswahl', optionen: f().map((x) => ({ wert: x.ausdruck, titel: x.titel })) }}
                 wert={a.id} onWert={(w) => { if (w && w !== a.id) fassungWechseln(String(w)); }} />}</Show>
-              <For each={teile}>{(t) => <FeldEingabe kompakt feld={{ name: `teil_${t.titel}`, titel: t.titel, art: 'ja_nein' }} wert={!ohne().includes(t.titel)} onWert={() => umschalten(t.titel)} />}</For>
-              <For each={lvWahl()}>{(f) => <FeldEingabe kompakt knoepfeKlein feld={f} wert={wertVon(f, mitTeilen())} onWert={(w) => waehlen(f.stelle, w === true ? 'ja' : w === false ? 'nein' : String(w ?? ''))} />}</For>
+              {/* kompakt (Entwurf 14.12.2026): Häkchen zweispaltig, die Ansichten je eine Zeile mit kurzen Knöpfen */}
+              <div class="druck-wahl-haken">
+                <For each={teile}>{(t) => <FeldEingabe kompakt haken feld={{ name: `teil_${t.titel}`, titel: t.titel, art: 'ja_nein' }} wert={!ohne().includes(t.titel)} onWert={() => umschalten(t.titel)} />}</For>
+                <For each={lvWahl().filter((f) => f.art === 'ja_nein')}>{(f) => <FeldEingabe kompakt haken kurz feld={f} wert={wertVon(f, mitTeilen())} onWert={(w) => waehlen(f.stelle, w === true ? 'ja' : 'nein')} />}</For>
+              </div>
+              <For each={lvWahl().filter((f) => f.art !== 'ja_nein')}>{(f) => <FeldEingabe kompakt knoepfeKlein kurz feld={f} wert={wertVon(f, mitTeilen())} onWert={(w) => waehlen(f.stelle, String(w ?? ''))} />}</For>
               <For each={obenSchalter.filter((f) => !f.name.endsWith('_schaetzung') || wertVon(obenSchalter.find((g) => f.name.startsWith(g.name) && g.name !== f.name) ?? f))}>{(f) =>
                 <FeldEingabe knoepfeKlein feld={f} wert={wertVon(f)} onWert={(w) => wertSetzen(f, w)} />}</For>
               <Show when={waehlbar}>{(wb) => { const k = (id: string) => `${wb().objekt}:${id}`, mit = () => waehlbare().filter((x) => !ohne().includes(k(x.id)));
@@ -466,9 +471,16 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
               </div>
             </Show>
             <Show when={modus() === 'ansehen' && einstellen() && !wertWahl()}>
-            <p class="still-text klein-text">Die Einstellungen gelten für alle {a.titel === m.titel ? m.titelMehrzahl : `Ausdrucke „${a.titel}“`} des Büros; Rückgängig wie überall.</p>
-            <h3>{schrauben().titel}</h3>
-            <For each={schrauben().felder}>{(f) => <FeldEingabe knoepfeKlein feld={f} wert={wertVon(f)} onWert={(w) => wertSetzen(f, w)} />}</For>
+            <h3>{schrauben().titel} <span class="still-text" title={`Die Einstellungen gelten für alle ${a.titel === m.titel ? m.titelMehrzahl : `Ausdrucke „${a.titel}“`} des Büros; Rückgängig wie überall.`}><Zeichen name="info" groesse={13} /></span></h3>
+            <For each={schrauben().felder}>{(f) => <Show when={f.name === 'format'} fallback={<FeldEingabe knoepfeKlein feld={f} wert={wertVon(f)} onWert={(w) => wertSetzen(f, w)} />}>
+              {/* Papier als Größe und Ausrichtung (14.12.2026) – gespeichert bleibt der eine Wert hoch/quer/a3/a3quer */}
+              {(() => { const v = () => String(wertVon(f) ?? 'hoch'), a3 = () => v().startsWith('a3'), quer = () => v().endsWith('quer');
+                const setzenAus = (g: boolean, q: boolean) => wertSetzen(f, g ? (q ? 'a3quer' : 'a3') : (q ? 'quer' : 'hoch'));
+                return <div class="druck-zeile"><span class="still-text">Papier</span>
+                  <FeldEingabe ohneBeschriftung knoepfeKlein feld={{ name: 'papier_groesse', titel: 'Papiergröße', art: 'auswahl', alsKnoepfe: true, optionen: [{ wert: 'a4', titel: 'A4' }, { wert: 'a3', titel: 'A3' }] }} wert={a3() ? 'a3' : 'a4'} onWert={(w) => setzenAus(w === 'a3', quer())} />
+                  <FeldEingabe ohneBeschriftung knoepfeKlein feld={{ name: 'papier_lage', titel: 'Ausrichtung', art: 'auswahl', alsKnoepfe: true, optionen: [{ wert: 'hoch', titel: 'hoch' }, { wert: 'quer', titel: 'quer' }] }} wert={quer() ? 'quer' : 'hoch'} onWert={(w) => setzenAus(a3(), w === 'quer')} />
+                </div>; })()}
+            </Show>}</For>
             <Show when={schrauben().felder.some((f) => f.art === 'text' && /\{/.test(f.vorgabe ?? ''))}>
               <p class="still-text klein-text">In geschweiften Klammern stehen Platzhalter, die beim Drucken ersetzt werden: {platzhalter(m).map((k) => `{${k}}`).join(' ')}</p>
             </Show>

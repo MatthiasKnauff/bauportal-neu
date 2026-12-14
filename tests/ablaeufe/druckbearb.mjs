@@ -64,24 +64,26 @@ if (await a.getByRole('dialog', { name: /Druckvorschau/ }).count()) { await a.ge
 await lvDrucken(a, pr.werte.name, /Druckprobe/);
 { const v = a.getByRole('dialog', { name: /Druckvorschau/ }); await v.waitFor({ timeout: 15000 }); await a.waitForTimeout(800);
   const blatt = () => v.locator('.druck-blatt .bogen').first().innerText();
-  ok(await v.getByText('Was drucken?').count() === 1 && await v.getByRole('switch', { name: 'Deckblatt' }).count() === 1 && await v.getByRole('switch', { name: 'Leistungen' }).count() === 1, 'Was drucken?: Deckblatt, Leistungen …');
+  ok(await v.getByText('Was drucken?').count() === 1 && await v.getByRole('checkbox', { name: 'Deckblatt' }).count() === 1 && await v.getByRole('checkbox', { name: 'Leistungen' }).count() === 1, 'Was drucken?: Deckblatt, Leistungen … als Häkchen (14.12.2026)');
+  ok(await v.getByRole('radiogroup', { name: 'Papiergröße' }).count() === 1 && await v.getByRole('radiogroup', { name: 'Ausrichtung' }).count() === 1, 'Papier: Größe und Ausrichtung getrennt');
+  await v.screenshot({ path: '/tmp/pruef/druck-kompakt.png' });
   ok(await v.getByText('Vorlagen verwalten …').count() === 0 && await v.locator('.druck-abschnitte').count() === 0, 'ohne „Vorlagen verwalten“ und „Abschnitte“');
   ok(/Angebotsabgabe/.test(await blatt()), 'ab Werk mit Deckblatt');
-  await v.getByRole('switch', { name: 'Deckblatt' }).click(); await a.waitForTimeout(500);
+  await v.getByRole('checkbox', { name: 'Deckblatt' }).click(); await a.waitForTimeout(500);
   ok(!/Angebotsabgabe/.test(await blatt()) && /Angaben zur Ausschreibung/.test(await blatt()), 'Deckblatt ab: verschwindet sofort aus der Vorschau');
-  await v.getByRole('switch', { name: 'Deckblatt' }).click(); await a.waitForTimeout(500);
+  await v.getByRole('checkbox', { name: 'Deckblatt' }).click(); await a.waitForTimeout(500);
   ok(/Angebotsabgabe/.test(await blatt()), 'Deckblatt wieder an');
   ok(await v.getByRole('radiogroup', { name: /Ansichten der Fenster/ }).count() === 1 || await v.getByText('Ansichten der Fenster').count() >= 1, 'Ansichten der Fenster: alle / keine / wie an der Position');
   // gilt nur für diesen Ausdruck: die Einstellung des Büros bleibt
   const vorher = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.druckeinstellung ?? {};
-  await v.getByRole('switch', { name: /Nur Kurztexte/ }).click(); await a.waitForTimeout(500);
+  await v.getByRole('checkbox', { name: /Kurztexte/i }).click(); await a.waitForTimeout(500);
   const nachher = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.druckeinstellung ?? {};
   ok(Object.keys(nachher).length === Object.keys(vorher).length, 'Kurztexte: nur für diesen Ausdruck, keine Einstellung des Büros geändert');
   // mehrfach umschaltbar (12.12.2026: ging genau einmal – der Schalter bekam „ja“ statt an/aus)
-  const kurz = v.getByRole('switch', { name: /Nur Kurztexte/ });
-  ok(await kurz.getAttribute('aria-checked') === 'true', 'Kurztexte an');
-  await kurz.click(); await a.waitForTimeout(300); ok(await kurz.getAttribute('aria-checked') === 'false', 'wieder aus');
-  await kurz.click(); await a.waitForTimeout(300); ok(await kurz.getAttribute('aria-checked') === 'true', 'und wieder an');
+  const kurz = v.getByRole('checkbox', { name: /Kurztexte/i });
+  ok(await kurz.isChecked(), 'Kurztexte an');
+  await kurz.click(); await a.waitForTimeout(300); ok(!(await kurz.isChecked()), 'wieder aus');
+  await kurz.click(); await a.waitForTimeout(300); ok(await kurz.isChecked(), 'und wieder an');
   await v.getByRole('button', { name: 'Schließen', exact: true }).click(); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

@@ -177,7 +177,8 @@ export function firmaPasst(gewerk: string, firmaGewerke: string[]): boolean {
 
 /** Plotauftrag (wie bisher): das Anschreiben aus den Optionen. */
 export interface PlotOptionen { saetze: number; farbe: 'farbe' | 'sw'; foto: boolean; gefaltet: boolean; gelocht: boolean; lieferung: 'abholen' | 'baustelle' | 'buero'; adresse: string; hinweis: string }
-export const PLOT_AB_WERK: PlotOptionen = { saetze: 1, farbe: 'farbe', foto: false, gefaltet: true, gelocht: false, lieferung: 'abholen', adresse: '', hinweis: '' };
+// Druck ab Werk schwarz-weiß (Wunsch 14.12.2026); wer einmal „Farbe“ wählt, behält es beim nächsten Auftrag (gemerkt)
+export const PLOT_AB_WERK: PlotOptionen = { saetze: 1, farbe: 'sw', foto: false, gefaltet: true, gelocht: false, lieferung: 'abholen', adresse: '', hinweis: '' };
 export function plotText(o: PlotOptionen, bauvorhaben: string): string {
   const art = [o.saetze > 1 ? `${o.saetze} Sätze` : '1 Satz', o.farbe === 'sw' ? 'schwarz-weiß' : 'farbig', o.foto ? 'als Fotodruck' : '', o.gefaltet ? 'gefaltet' : 'ungefaltet (gerollt)', o.gelocht ? 'gelocht' : ''].filter(Boolean);
   const wie = art.length > 1 ? `${art.slice(0, -1).join(', ')} und ${art.at(-1)}` : art[0];
