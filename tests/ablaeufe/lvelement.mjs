@@ -89,7 +89,7 @@ await eig.getByLabel('Ansicht im LV zeigen').uncheck(); await a.waitForTimeout(5
   ok(neu.length === vorher + 1 && /#tuer\|element$/.test(p2.werte.quelle ?? '') && String(p2.werte.skizze ?? '').startsWith('<svg') && /Einbauposition/.test(p2.werte.langtext ?? ''), 'Tür angelegt, hängt an der Position – Text und Ansicht stehen (' + p2.werte.quelle + ')');
   await e2.getByRole('button', { name: /bearbeiten …/ }).click(); await a.waitForTimeout(800);
   ok(await a.locator('.schwebefenster .tuerbau').count() === 1, '„bearbeiten …“: der Türbauer ist offen');
-  await a.locator('.schwebefenster .tuerbau').getByRole('radiogroup', { name: 'Bauer' }).getByRole('radio', { name: 'Haustür / Außentür' }).click(); await a.waitForTimeout(900);
+  await a.locator('.schwebefenster').getByRole('radiogroup', { name: 'Elementart' }).getByRole('radio', { name: 'Haustür / Außentür' }).click(); await a.waitForTimeout(900);
   S2 = await snap(); p2 = S2.lv_position.find((x) => x.id === frei);
   ok(/Haustür/.test(p2.werte.langtext) && /14351/.test(p2.werte.langtext), 'im Türbauer auf Haustür: der Text der Position folgt');
   await a.locator('.schwebefenster').getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);

@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-14-elementart', zeit: '2026-12-14T09:50', stand: 'NEU', app: 'ava', titel: 'Elementart immer wählbar, Eintippen an Ort und Stelle', text: 'Im Fenster-/Türbauer steht oben immer die Elementart – aus einer Tür wird ein Fenster oder eine Haustür und zurück. Neue Positionen und Gliederungspunkte im LV tippst du dort ein, wo sie stehen. Bei der Haustür lassen sich Magnet- und Bürstendichtung wieder anhaken.' },
   { id: '2026-12-14-druck-kompakt', zeit: '2026-12-14T09:05', stand: '6a32d9a6', app: 'ava', titel: 'Druckvorschau kompakter, Plot schwarz-weiß', text: '„Was drucken?“ als Häkchen in zwei Spalten, Ansichten der Fenster und Türen mit kurzen Knöpfen, Papier als A4/A3 und hoch/quer, der Hinweis zu den Büro-Einstellungen am (i). Plotaufträge sind ab Werk schwarz-weiß.' },
   { id: '2026-12-14-titel-klingel', zeit: '2026-12-14T07:38', stand: 'a24cdb86', app: 'ava', titel: 'Gliederungspunkte bearbeiten, Klingel an der Haustür', text: 'Gliederungspunkte im LV haben jetzt wie Positionen ✎ Eigenschaften. Bei der Haustür zeigt die Ansicht die Klingeltaster wieder an der Briefkastenanlage, im Text steht „in die Briefkastenanlage eingebaut“.' },
   { id: '2026-12-14-kataloge-projekte', zeit: '2026-12-14T07:34', stand: '7f1e568e', app: 'ava', titel: 'Kataloge: erst die eigenen Projekte', text: 'Als Quelle stehen oben nur deine aktiven Projekte (dazu dieses und das gewählte). Alle anderen findest du über „Andere Projekte suchen …“ unten in der Liste.' },

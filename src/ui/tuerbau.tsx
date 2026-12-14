@@ -6,7 +6,7 @@ import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { NORM_BREITEN, NORM_BREITEN_2FLG, NORM_HOEHEN, SCHRITTE, ZUBEHOER_TEXT, bauerVon, maulweite, massSetzen, normEinzel, normmass, oberlichtHoehe, seitenteilBreite, tuerSvg, tuerbauVon, wahlSetzen, wertVon, zweifluegelig, type Schritt } from '../module/ava/tuerbau';
 import { AUSSTATTUNG, istFensterArt } from '../module/ava/tueren';
-import { inMm } from '../module/ava/fensterbau';
+import { aufbauVon, inMm, typAusArt, typSetzen, typenZurArt } from '../module/ava/fensterbau';
 import { ausfuehren } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { FensterErgebnis, Fensterbau, Wahl } from './fensterbau';
@@ -24,7 +24,27 @@ export function ElementErgebnis(p: { zeile: Zeile }): JSX.Element {
 }
 /** Werkzeuge bei den Maßen: Fensterbau bzw. Türbauer. */
 export function ElementBau(p: { zeile: Zeile }): JSX.Element {
-  return <Show when={istTuer(p.zeile)} fallback={<Fensterbau zeile={p.zeile} />}><Show when={bauerVon(p.zeile.werte.art) === 'aussen'}><Fensterbau zeile={p.zeile} /></Show><Tuerbau zeile={p.zeile} /></Show>;
+  return <><ElementArt zeile={p.zeile} />
+    <Show when={istTuer(p.zeile)} fallback={<Fensterbau zeile={p.zeile} />}><Show when={bauerVon(p.zeile.werte.art) === 'aussen'}><Fensterbau zeile={p.zeile} /></Show><Tuerbau zeile={p.zeile} /></Show></>;
+}
+
+/** Art des Elements – immer da, gleich ob es als Fenster, Tür oder Haustür begonnen wurde (Wunsch 14.12.2026; vorher nur beim Fenster,
+ *  bei der Tür nur Tür/Haustür, und bei der Haustür verschwand sie). Die Art bestimmt Liste und Bauer; ein schon gezeichneter Aufbau
+ *  bekommt die passende Bauart. */
+const ELEMENT_ARTEN: [string, string][] = [['Fenster', 'Fenster'], ['Fenstertür', 'Fenstertür'], ['Hebeschiebetür', 'Hebeschiebetür'], ['Schiebefenster', 'Schiebefenster'], ['Innentür', 'Tür (innen)'], ['Haustür', 'Haustür / Außentür']];
+function ElementArt(p: { zeile: Zeile }): JSX.Element {
+  const art = () => String(p.zeile.werte.art ?? '');
+  const passend = () => ELEMENT_ARTEN.find(([a]) => a === art())?.[0] ?? (istTuer(p.zeile) ? (bauerVon(art()) === 'aussen' ? 'Haustür' : 'Innentür') : typAusArt(art()) === 'hst' ? 'Hebeschiebetür' : 'Fenster');
+  const waehlen = (neu: string) => {
+    if (neu === art()) return;
+    const a = p.zeile.werte.aufbau ? aufbauVon(p.zeile.werte) : null;
+    const umbau = a && !typenZurArt(neu).includes(a.typ) ? typSetzen(a, typAusArt(neu)) : null;
+    const gespeichert = umbau && (({ blatt: _b, klingel: _k, ...rest }) => rest)(umbau);   // nur zum Zeichnen – nicht speichern
+    ausfuehren({ objekt: 'tuer', art: 'aendern', objektId: p.zeile.id, werte: { art: neu, ...(gespeichert ? { aufbau: JSON.stringify(gespeichert) } : {}) } }, `${nr(p.zeile)}: Art ${neu}`);
+  };
+  // eine Art aus der Liste, die hier nicht steht (z. B. „Brandschutztür“), bleibt als eigene Kachel sichtbar
+  const eigene = () => (art() && !ELEMENT_ARTEN.some(([a]) => a === art()) ? [[art(), art()] as [string, string]] : []);
+  return <Wahl titel="Elementart" werte={[...ELEMENT_ARTEN, ...eigene()]} wert={art() || passend()} gesperrt={!darf('tuer', 'schreiben')} onWert={waehlen} />;
 }
 
 function TuerErgebnis(p: { zeile: Zeile }): JSX.Element {
@@ -67,14 +87,11 @@ function Tuerbau(p: { zeile: Zeile }): JSX.Element {
   // eigener Wert im Feld (nicht unter den Kacheln): als Kachel mitzeigen, damit man sieht, was gilt
   const werte = (f: Schritt['felder'][number]) => { const v = wertVon(w(), f), l = f.wahl.map((o) => [o.wert, o.titel ?? o.wert] as [string, string]); return v && !f.wahl.some((o) => o.wert === v) ? [...l, [v, v] as [string, string]] : l; };
   const breiten = () => (zweifluegelig(w().flg) ? NORM_BREITEN_2FLG : NORM_BREITEN);
-  // Tür ↔ Haustür direkt umschalten (Wunsch 08.12.2026): die Art bestimmt den Bauer – was beide kennen (Maße, Flügel, Seitenteil, Oberlicht …) bleibt
-  const umschalten = (b: string) => { if (b !== bauer()) setzen({ art: b === 'aussen' ? 'Haustür' : 'Innentür' }, b === 'aussen' ? 'Haustür' : 'Tür'); };
   const bau = () => tuerbauVon(w());
   const massWert = (feld: 'stB' | 'olH' | 'bk') => (feld === 'bk' ? Math.max(1, bau().bk ?? 1) : feld === 'stB' ? Math.round(seitenteilBreite(bau(), inMm(w().b) || 885)) : Math.round(oberlichtHoehe(bau(), inMm(w().h) || 2130)));
   return (
     <section class="fensterbau tuerbau" aria-label="Türbauer">
       <h3 class="fb-kopf">{bauer() === 'aussen' ? 'Haustür / Außentür' : 'Tür'} zusammenstellen <small class="still-text">Schritt für Schritt – jede Wahl ändert Ansicht und LV-Text</small></h3>
-      <Wahl titel="Bauer" werte={[['innen', 'Tür (innen)'], ['aussen', 'Haustür / Außentür']]} wert={bauer()} gesperrt={!darfIch()} onWert={umschalten} />
       <For each={SCHRITTE[bauer()]}>{(s, i) => (
         <div class="tb-schritt">
           <b class="tb-nr"><i>{i() + 1}</i>{s.titel}<Show when={s.k === 'zub'}> <small class="still-text">– im LV eigene Positionen</small></Show></b>

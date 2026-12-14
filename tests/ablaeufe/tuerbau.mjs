@@ -85,10 +85,16 @@ await tb.getByRole('radiogroup', { name: 'Klingel' }).getByRole('radio', { name:
 await a.locator('.platz-rechts .fb-ergebnis').locator('rect.fb-feld').nth(0).click(); await a.waitForTimeout(300);
 await fb.getByRole('radiogroup', { name: 'Lichtausschnitt' }).getByRole('radio', { name: 'schmaler Lichtausschnitt, senkrecht' }).click(); await a.waitForTimeout(400);
 ok(JSON.parse((await t01()).werte.aufbau).feld.teile[0].k.la === 'schmal', 'Türflügel: Lichtausschnitt');
-await tb.getByRole('radiogroup', { name: 'Bauer' }).getByRole('radio', { name: 'Tür (innen)' }).click(); await a.waitForTimeout(500);
+await a.getByRole('radiogroup', { name: 'Elementart' }).getByRole('radio', { name: 'Tür (innen)' }).click(); await a.waitForTimeout(500);
 ok((await t01()).werte.art === 'Innentür' && await tb.getByRole('radiogroup', { name: 'Kante' }).count() === 1 && await fb.count() === 0, 'Umschalter: aus der Haustür wird wieder eine Tür (Innentür-Bauer, ohne Fensterbauer)');
-await tb.getByRole('radiogroup', { name: 'Bauer' }).getByRole('radio', { name: 'Haustür / Außentür' }).click(); await a.waitForTimeout(500);
+await a.getByRole('radiogroup', { name: 'Elementart' }).getByRole('radio', { name: 'Haustür / Außentür' }).click(); await a.waitForTimeout(500);
 ok((await t01()).werte.art === 'Haustür' && await fb.count() === 1, '… und zurück zur Haustür – der Aufbau ist noch da');
+// Elementart immer da (14.12.2026): auch bei der Haustür nach einer Änderung am Flügel, und aus der Tür wird ein Fenster
+ok(await a.getByRole('radiogroup', { name: 'Elementart' }).count() === 1, 'Elementart bleibt bei der Haustür stehen');
+
 await a.screenshot({ path: '/tmp/pruef/tuerbau-aussen.png' });
+// zuletzt: aus der Tür wird ein Fenster – sie wandert in die Fensterliste
+await a.getByRole('radiogroup', { name: 'Elementart' }).getByRole('radio', { name: 'Fenster', exact: true }).click(); await a.waitForTimeout(600);
+ok((await t01()).werte.art === 'Fenster', 'Elementart: aus der Haustür wird ein Fenster');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

@@ -1935,6 +1935,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 /* Ziel ist ein Gliederungspunkt (Position landet an seinem Anfang): Rahmen um die Zeile statt Linie */
 .lvt-ziel.ordner { background: color-mix(in srgb, var(--akzent) 12%, transparent); border: 2px solid var(--akzent); border-radius: calc(calc(6 * var(--px)) * var(--rund)); box-sizing: border-box; }
 .lvt-baum { cursor: grab; }
+.lvt-baum:has(> .lvt-edit) { width: 100%; } .lvt-baum > .lvt-edit { flex: 1; min-width: calc(80 * var(--px)); } .lvt-baum > .lvt-edit[aria-label=OZ] { flex: none; width: calc(90 * var(--px)); }   /* Eingabe an Ort und Stelle (14.12.2026) */
 
 /* Rechnungen (wie im bisherigen Bauportal): Karte der Rechnung in der Mitte, „Schritt für Schritt“ im großen Fenster */
 .pille.rot { background: var(--gefahr-hell); color: var(--gefahr); }

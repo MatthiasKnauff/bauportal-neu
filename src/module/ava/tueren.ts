@@ -51,11 +51,12 @@ export const gattungVon = (w: Werte): Gattung => (tuerGruppe(w) === 'Fenster' ? 
 export const quellenId = (liste: string, g: Gattung) => `${liste}#${g}`;
 /** Liste und Gattung einer Quelle („<Liste>#fenster“); ältere Quellen ohne Gattung stehen für beide. */
 export const quelleLesen = (q: string): { liste: string; gattung?: Gattung } => { const [liste, g] = q.split('#'); return { liste: liste!, ...(g === 'fenster' || g === 'tuer' ? { gattung: g } : {}) }; };
-/** Ausstattung (angehakt oder nicht). */
+/** Ausstattung (angehakt oder nicht) – auch alles Zubehör des Türbauers (14.12.2026: Magnet- und Bürstendichtung fehlten, der Server wies das Häkchen ab). */
 export const AUSSTATTUNG: { wert: string; titel: string }[] = [['licht', 'Lichtausschnitt'], ['umfz', 'Umfassungszarge'], ['lueft', 'Lüftungsöffnung'], ['otsch', 'Obentürschließer'],
   ['frl', 'Feststellanlage'], ['oberlicht', 'Oberlicht'], ['seitenteil', 'Seitenteil'], ['bodend', 'Bodendichtung'], ['schwelle', 'schwellenlos'], ['bf', 'barrierefrei'],
   ['panik', 'Panik EN 1125'], ['notaus', 'Notausgang EN 179'], ['eoeff', 'E-Öffner'], ['antrieb', 'Antrieb'], ['zk', 'Zutrittskontrolle'], ['rm', 'Riegelkontakt'],
-  ['sa', 'Schließanlage'], ['stopper', 'Türstopper'], ['kanten', 'Kantenschutz'], ['nass', 'Feuchtraum']].map(([wert, titel]) => ({ wert: wert!, titel: titel! }));
+  ['sa', 'Schließanlage'], ['stopper', 'Türstopper'], ['kanten', 'Kantenschutz'], ['nass', 'Feuchtraum'],
+  ['magnetd', 'Magnet-/Anschlagdichtung'], ['buerste', 'Bürstendichtung']].map(([wert, titel]) => ({ wert: wert!, titel: titel! }));
 
 /** Wo die Tür sitzt – gehört nicht zur Ausführung (zwei Türen mit gleicher Ausführung an verschiedenen Orten sind eine Position). */
 /** Felder, die nur sagen, wo ein Element sitzt (und ob es ins LV geht) – alles andere ist seine Ausführung. */

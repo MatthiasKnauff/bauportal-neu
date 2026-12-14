@@ -207,3 +207,9 @@ test('Haustür: Klingel zeichnet Taster an der Briefkastenanlage und steht „in
   assert.match(tuerbauZeilen(w('tableau')).join('\n'), /Klingeltableau mit 3 Tastern und Namensschildern, in die Briefkastenanlage eingebaut/);
   assert.equal(JSON.parse(aufbau).klingel, undefined);
 });
+
+test('Türbauer: jedes Zubehör ist ein zulässiger Wert der Ausstattung (14.12.2026: Magnet- und Bürstendichtung fehlten)', async () => {
+  const { ZUBEHOER } = await import('../src/module/ava/tuerbau'), { AUSSTATTUNG } = await import('../src/module/ava/tueren');
+  const erlaubt = new Set(AUSSTATTUNG.map((a) => a.wert));
+  for (const k of [...ZUBEHOER.innen, ...ZUBEHOER.aussen]) assert.ok(erlaubt.has(k), `${k} fehlt in AUSSTATTUNG`);
+});

@@ -732,6 +732,10 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     ausfuehrenMehrere([...r.befehle, { objekt: 'lv_position', art: 'aendern', objektId: id, werte: { quelle_stand: standVon(q.werte) } }], 'Ins Gebäudemodell zurück');
     hinweis(`Ins Gebäudemodell übernommen: ${r.was}.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
   };
+  /** Eingabe einer Zelle (F2, Enter, Tippen, neue Zeile) – in der Kurztext-Spalte an der Stelle von OZ bzw. Text, eingerückt wie die Zeile.
+   *  Nur die Kennung: die Zeile erst beim Tastendruck lesen – sonst baut jede Änderung an der Zeile (z. B. Nummerieren) das Feld neu und es verliert den Fokus. */
+  const eingabeFeld = (titel: string, id: string) => <input class="lvt-edit" value={edit()!.text} aria-label={titel} ref={(el) => queueMicrotask(() => { el.focus(); if (edit()?.alles) el.select(); else el.setSelectionRange(el.value.length, el.value.length); })}
+    onInput={(e) => setEdit({ ...edit()!, text: e.currentTarget.value })} onKeyDown={(e) => { const z = nachZeile().get(id); if (z) editTaste(e, z); }} onBlur={() => { const e = edit(); if (e && e.id === id) uebernehmen(); }} />;
   const Aktionen = (z: LvZeile) => {
     const q = () => nachId(z.id), darfS = () => schreiben(), darfL = () => schreiben() && darf('lv_position', 'loeschen');
     const weg = () => { wahl.setMarkiert(z.id); loeschen(); };
@@ -798,17 +802,17 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
                 <For each={spalten()}>{(s) => (
                    <div class={`lvt-zelle ${(!z().titel && nachId(id) && s.klasse?.(nachId(id)!)) || ''}`} role="gridcell" data-spalte={s.id} title={(!z().titel && nachId(id) && s.hinweis?.(nachId(id)!)) || undefined} classList={{ rechts: !!s.rechts, zeiger: wahl.markiert() === z().id && spalte() === s.id, ed: bearbeitbar(z(), s.id), 'mit-hinweis': !z().titel && !!nachId(id) && !!s.hinweis?.(nachId(id)!) }} style={{ width: `${s.breite}px` }}
                     onClick={() => setSpalte(s.id)}>
-                    <Show when={edit()?.id === z().id && (edit()?.spalte === s.id || (s.id === 'kurztext' && edit()?.spalte === 'oz'))} fallback={
+                    <Show when={edit()?.id === z().id && edit()?.spalte === s.id && s.id !== 'kurztext'} fallback={
                       s.id === 'kurztext' ? <span class="lvt-baum" style={{ 'padding-left': `calc(${(z().ebene + 2) * 16} * var(--px))` }}>
                         <Show when={z().titel} fallback={<button type="button" class="lvt-lang-knopf" classList={{ an: lang().has(z().id) || !!nachId(z().id)?.werte.langtext }} title="Langtext" onClick={(e) => { e.stopPropagation(); umschaltenLang(z().id); }}>¶</button>}>
                           <Klappe zu={zu().has(z().id)} onKlick={(e) => umschalten(z().id, e.altKey)} /></Show>
                         <Show when={z().titel} fallback={Art(nachId(id))}><Zeichen name="gliederung" groesse={14} /></Show>
-                        <span class="lvt-oz" title={p.struktur ? 'Zum Verschieben die Zeile greifen und ziehen (Strg: kopieren)' : undefined}>{z().oz}</span>
-                        <span class="lvt-text">{wert(z(), s)}</span><Show when={!z().titel && (mitAnhang().has(id) || !!nachId(id)?.werte.skizze)}><span class="lvt-anhang" title="Fotos oder Dokumente an dieser Position"><Zeichen name="foto" groesse={17} /></span></Show><Show when={!z().titel && !istText(nachId(id)?.werte.art) && elementArt(nachId(id))}>{(g) => <button type="button" class="lvt-marke element" aria-label={g() === 'fenster' ? 'Fenster bearbeiten' : 'Tür bearbeiten'} title={g() === 'fenster' ? 'Fenster aus der Fensterliste – Klick öffnet es im Fensterbau' : 'Tür aus der Türliste – Klick öffnet sie im Türbauer'}
+                        {/* OZ und Text werden an ihrer Stelle eingetippt – eingerückt wie die Zeile (14.12.2026: das Feld stand ganz links) */}
+                        <Show when={edit()?.id === z().id && edit()?.spalte === 'oz'} fallback={<span class="lvt-oz" title={p.struktur ? 'Zum Verschieben die Zeile greifen und ziehen (Strg: kopieren)' : undefined}>{z().oz}</span>}>{eingabeFeld('OZ', id)}</Show>
+                        <Show when={edit()?.id === z().id && edit()?.spalte === 'kurztext'} fallback={<span class="lvt-text">{wert(z(), s)}</span>}>{eingabeFeld(s.titel, id)}</Show><Show when={!z().titel && (mitAnhang().has(id) || !!nachId(id)?.werte.skizze)}><span class="lvt-anhang" title="Fotos oder Dokumente an dieser Position"><Zeichen name="foto" groesse={17} /></span></Show><Show when={!z().titel && !istText(nachId(id)?.werte.art) && elementArt(nachId(id))}>{(g) => <button type="button" class="lvt-marke element" aria-label={g() === 'fenster' ? 'Fenster bearbeiten' : 'Tür bearbeiten'} title={g() === 'fenster' ? 'Fenster aus der Fensterliste – Klick öffnet es im Fensterbau' : 'Tür aus der Türliste – Klick öffnet sie im Türbauer'}
                           onClick={(e) => { e.stopPropagation(); const x = elementeVon(nachId(id)!); if (x?.ids.length) elementOeffnen(x.ids[0]!, x.g, x.ids); else hinweis('Das Element steht nicht mehr in der Liste.'); }} onDblClick={(e) => e.stopPropagation()}>{g() === 'fenster' ? 'F' : 'T'}</button>}</Show><Show when={!z().titel && nachId(id)?.werte.schwerpunkt === true}><span class="lvt-marke" title="Schwerpunktposition">S</span></Show></span> : <>{(() => { const q = !z().titel ? nachId(id) : undefined, k = q && s.knopf?.(q); return k ? <button type="button" class="lvt-zellknopf" title={k.titel} aria-label={k.titel}
                         onClick={(e) => { e.stopPropagation(); k.tun(); }} onDblClick={(e) => e.stopPropagation()}>{k.text}</button> : null; })()}{abweichungVon(z(), s)}{wert(z(), s)}</>}>
-                      <input class="lvt-edit" value={edit()!.text} aria-label={edit()!.spalte === 'oz' ? 'OZ' : s.titel} ref={(el) => queueMicrotask(() => { el.focus(); if (edit()?.alles) el.select(); else el.setSelectionRange(el.value.length, el.value.length); })}
-                        onInput={(e) => setEdit({ ...edit()!, text: e.currentTarget.value })} onKeyDown={(e) => editTaste(e, z())} onBlur={() => { const e = edit(); if (e && e.id === id) uebernehmen(); }} />
+                      {eingabeFeld(s.titel, id)}
                     </Show>
                   </div>)}</For>
                 <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" role="gridcell" style={{ width: `${aktBreite()}px` }} onClick={(e) => e.stopPropagation()}>{Aktionen(z())}</div></Show>
