@@ -337,6 +337,9 @@ export function zeichne(a: Aufbau, bMm: number, hMm: number, platzB: number, pla
       if (k.la === 'bullauge') { const r = Math.min(gw * 0.24, 220), cx = gx + gw / 2, cy = gy + gh * 0.3;
         flaeche(Array.from({ length: 32 }, (_x, j) => [cx + r * Math.cos(j * Math.PI / 16), cy + r * Math.sin(j * Math.PI / 16)] as Pt), '#dff1f8', 0.6); }
       if (k.einwurf) flaeche(imRechteck(glas, gx + gw / 2 - 130, gy + gh - 1000, 260, 40), '#555', 0.4);
+      // Klingel ohne Briefkastenanlage (Entscheidung 14.12.2026): ein Taster im Rahmen neben dem Türblatt, auf der Schlossseite
+      if (a.klingel && !blaetter(a.feld).some((q) => q.fuell === 'brief')) { const r = RAHMEN * 0.3, cx = k.art === 'tuer_l' ? x + w + RAHMEN / 2 : x - RAHMEN / 2, cy = y + hh * 0.42;
+        flaeche(Array.from({ length: 20 }, (_x, i) => [cx + r * Math.cos(i * Math.PI / 10), cy + r * Math.sin(i * Math.PI / 10)] as Pt), '#ffffff', 0.6); }
     }
     else if (paneel) for (let j = 1; j < 4; j += 1) strich(P(gx), P(gy) + L(gh) * j / 4, P(gx) + L(gw), P(gy) + L(gh) * j / 4, '#a89f8a', 0.5);
     else if (k.sprossen) {

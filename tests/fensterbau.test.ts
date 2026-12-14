@@ -208,6 +208,13 @@ test('Haustür: Klingel zeichnet Taster an der Briefkastenanlage und steht „in
   assert.equal(JSON.parse(aufbau).klingel, undefined);
 });
 
+test('Haustür ohne Briefkastenanlage: Klingel als Taster im Rahmen neben dem Türblatt (Entscheidung 14.12.2026)', async () => {
+  const { aufbauVon, zeichne } = await import('../src/module/ava/fensterbau');
+  const aufbau = JSON.stringify({ typ: 'haustuer', form: 'rechteck', feld: { id: 'd', art: 'tuer_l' } });
+  const n = (klingel?: string) => zeichne(aufbauVon({ art: 'Haustür', b: 1100, h: 2200, aufbau, ...(klingel ? { tuerbau: JSON.stringify({ klingel }) } : {}) }), 1100, 2200, 260, 400).flaechen.length;
+  assert.equal(n('taster') - n(), 1, 'ein Taster');
+});
+
 test('Türbauer: jedes Zubehör ist ein zulässiger Wert der Ausstattung (14.12.2026: Magnet- und Bürstendichtung fehlten)', async () => {
   const { ZUBEHOER } = await import('../src/module/ava/tuerbau'), { AUSSTATTUNG } = await import('../src/module/ava/tueren');
   const erlaubt = new Set(AUSSTATTUNG.map((a) => a.wert));
