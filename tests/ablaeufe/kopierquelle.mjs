@@ -88,7 +88,9 @@ await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
   await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
   await a.locator('.lvt-zeile', { hasText: 'Decken streichen' }).first().click(); await a.waitForTimeout(200); }
 // ein Katalog als Baum (wie bisher in den Katalogen)
-await kq.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /Eigene Positionen/ }).click();
+await kq.locator('.auswahlliste-knopf').first().click();
+ok(await a.getByPlaceholder('Andere Projekte suchen …').count() === 1, 'Quelle: weitere Projekte über die Suche (oben nur die eigenen aktiven, 14.12.2026)');
+await a.getByRole('option', { name: /Eigene Positionen/ }).click();
 ok(await kq.getByRole('combobox', { name: /durchsuchen/ }).count() === 1 && await kq.locator('.kb-oft .chip').count() === 0 && await kq.locator('.katalogbaum').count() === 1 && /Quelle:/.test(await kq.locator('.kb-kopf').first().innerText()) && await kq.locator('.kb-kopf').count() === 1, 'Katalog als Baum: Quelle und Suchfeld in einer Zeile, keine ★-Knöpfe');
 // Neubau/Altbau und Gewerk stehen in den Spalten (08.12.2026): Filterzeile unter dem Tabellenkopf, Neubau/Altbau ganz hinten als kleine Wahl
 ok(await kq.getByRole('radiogroup', { name: 'Neubau oder Altbau' }).count() === 0 && await kq.getByRole('button', { name: 'Neubau oder Altbau' }).count() === 1, 'Neubau/Altbau: klein in der Filterzeile');
@@ -183,9 +185,9 @@ ok(!/überall/.test(await kq.locator('.katalogbaum').innerText()), '„Suchen in
       await a.keyboard.press('Control+z'); await a.waitForTimeout(400); await a.locator('.lvt-zeile', { hasText: 'Decken streichen' }).first().click(); await a.waitForTimeout(200); } } }
 await a.locator('.platz-rechts').getByRole('tab', { name: 'Details' }).click(); ok(await kq.count() === 0, 'Reiter „Details“ zeigt wieder die Zeile');
 await a.screenshot({ path: '/tmp/pruef/kopierquelle.png' });
-// Reiter rechts wie bisher: Details · Kataloge · Bauteile (ohne Planung, 07.12.2026); Kontextmenü „Aus dem Gebäudemodell …“ öffnet „Bauteile“
+// Reiter rechts wie bisher: Details · Kataloge · Bauteile (ohne Planung, 07.12.2026) · Nachrichten (11.12.2026); Kontextmenü „Aus dem Gebäudemodell …“ öffnet „Bauteile“
 { const r = a.locator('.platz-rechts');
-  ok(JSON.stringify(await r.getByRole('tab').allInnerTexts()) === JSON.stringify(['Details', 'Kataloge', 'Bauteile']), 'Reiter rechts: ' + (await r.getByRole('tab').allInnerTexts()).join(' · '));
+  ok(JSON.stringify(await r.getByRole('tab').allInnerTexts()) === JSON.stringify(['Details', 'Kataloge', 'Bauteile', 'Nachrichten']), 'Reiter rechts: ' + (await r.getByRole('tab').allInnerTexts()).join(' · '));
   await a.locator('.lvt-zeilen .lvt-zeile.titel[data-id]').first().click({ button: 'right' }); await a.waitForTimeout(200);
   const m = a.getByRole('menuitem', { name: 'Aus dem Gebäudemodell …' });
   if (await m.count()) { await m.click(); await a.waitForTimeout(300); ok(await r.getByRole('tab', { name: 'Bauteile' }).getAttribute('aria-selected') === 'true' && await r.getByRole('button', { name: '← Übernehmen' }).count() === 1, 'Kontextmenü „Aus dem Gebäudemodell …“ öffnet den Reiter „Bauteile“'); }
@@ -195,7 +197,7 @@ await a.screenshot({ path: '/tmp/pruef/kopierquelle.png' });
 // rechte Seite zugeklappt (08.12.2026, wie im alten Portal): je Reiter eine Lasche an der Schiene – ein Klick zeigt genau diesen Reiter
 { await a.locator('.platz-rechts').getByRole('button', { name: /^Lösen – blendet/ }).first().click(); await a.waitForTimeout(400);
   const laschen = a.locator('.schiene.rechts .schiene-senk'); const namen = (await laschen.allInnerTexts()).map((x) => x.trim());
-  ok(JSON.stringify(namen) === '["Details","Kataloge","Bauteile"]', 'Schiene rechts: Laschen ' + namen.join(' · '));
+  ok(JSON.stringify(namen) === '["Details","Kataloge","Bauteile","Nachrichten"]', 'Schiene rechts: Laschen ' + namen.join(' · '));
   { const r = await laschen.nth(0).boundingBox(); await a.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 4 }); } await a.locator('.platz-rechts.schwebend').waitFor();
   ok(await a.locator('.platz-rechts.schwebend [role=tab][aria-selected=true]').innerText() === 'Details', 'Maus auf die Lasche „Details“: eingeblendet mit diesem Reiter');
   await a.locator('.platz-rechts.schwebend').getByRole('button', { name: 'Anheften' }).first().click(); await a.waitForTimeout(300); }

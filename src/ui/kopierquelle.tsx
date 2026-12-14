@@ -27,7 +27,7 @@ import { PositionKarte } from './positionkarte';
 import { EigenePreise } from './eigenepreise';
 import { orcaPreis, type OrcaProjekt } from '../module/ava/orca';
 import { dateiWaehlen } from './baukasten/dateiwahl';
-import { ruf } from './unterbau/api';
+import { ich, ruf } from './unterbau/api';
 import { fehlerMelden } from './unterbau/meldungen';
 
 /** Wohin gezogene Zeilen fallen: „LV bearbeiten“ meldet sich hier an (Einfügelinie unter der Maus, Einfügen an der Stelle). */
@@ -78,6 +78,10 @@ const HINWEIS = 'Klick wählt · Strg+Klick dazu/weg · Umschalt+Klick von–bis
 export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const g = gemerkt();
   const projekte = () => lebende('projekt').sort((a, b) => Number(b.id === p.ziel.werte.projekt) - Number(a.id === p.ziel.werte.projekt) || nachNummer(a, b));
+  // Projekte als Quelle (Wunsch 14.12.2026): oben nur die eigenen aktiven (dazu dieses und das gewählte), alle anderen über die Suche darunter
+  const meine = createMemo(() => new Set(lebende('projekt_mitglied').filter((m) => m.werte.benutzer === ich().id).map((m) => String(m.werte.projekt))));
+  const obenProjekt = (x: Zeile) => x.id === p.ziel.werte.projekt || x.id === quelle() || (meine().has(x.id) && (x.werte.status ?? 'aktiv') === 'aktiv');
+  const projektOption = (x: Zeile) => ({ wert: x.id, titel: projektTitel(x.werte, ' · ') + (x.id === p.ziel.werte.projekt ? ' (dieses Projekt)' : ''), gruppe: 'Projekte' });
   katalogeLaden();
   // früher gemerkte Quellen (Positionsdatenbank, eingelesener Katalog, eigene Positionen) sind jetzt Kataloge im Baum
   const alt = (q?: string) => (q === 'katalog:position' ? BAUM + 'Positionsdatenbank' : q?.startsWith('katalog:import:') ? BAUM + q.slice(15) : q === 'katalog:eigen' ? BAUM + 'Eigene Positionen des Büros' : q);
@@ -193,14 +197,14 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const uebernehmen = () => { const a = ablage(); if (!a.length) return; const ids = [...gewaehlt()]; setLvAblage(a); setGewaehlt(new Set<string>()); nachKorb(ids); };
   // wie bisher: oben die Kataloge mit ihrer Zahl an Positionen, darunter die Projekte
   const quellen = () => [...katalogNamen().map((k) => ({ wert: BAUM + k, titel: k, gruppe: 'Kataloge', anzahl: katalogAnzahl(k) })), { wert: KORB, titel: 'Katalog-Korb', gruppe: 'Kataloge', anzahl: korb().length },
-    ...projekte().map((x) => ({ wert: x.id, titel: projektTitel(x.werte, ' · ') + (x.id === p.ziel.werte.projekt ? ' (dieses Projekt)' : ''), gruppe: 'Projekte' })),
+    ...projekte().filter(obenProjekt).map(projektOption),
     ...orcas().map((x) => ({ wert: orcaQuelle(x.id), titel: `ORCA: ${x.datei}`, gruppe: 'Dateien' })), { wert: ORCA, titel: orcas().length ? '＋ Weitere ORCA-Datei (.ava) …' : 'ORCA AVA (.ava) …', gruppe: 'Dateien' }];
   // Katalog als Baum (Entwurf 08.12.2026): Quelle und Gewerk nebeneinander, Preise und „← Übernehmen“ unter den Filtern – beides reicht die
   // Kopierquelle dem Katalogbaum; bei den anderen Quellen (LV eines Projekts, Korb) stehen sie wie bisher im Kopf.
   const baum = () => !!baumName(quelle());
   // Quelle über dem Katalogbaum (Wunsch 09.12.2026): breiter ab Werk, weil Projektnamen lang sein können, und mit dem Griff rechts daneben ziehbar (gemerkt)
   const [quelleB, setQuelleB] = createSignal(Number(gemerkt().quelleBreite) || QUELLE_BREITE);
-  const auswahlQuelle = () => <Auswahlliste titel="Quelle" vorsatz="Quelle:" aussehen={baum() ? 'kapsel' : 'feld'} wachsen={baum()} optionen={quellen()} wert={quelle()} onWert={(w) => { waehle(w); if (w === ORCA) orcaOeffnen(); }}
+  const auswahlQuelle = () => <Auswahlliste titel="Quelle" vorsatz="Quelle:" aussehen={baum() ? 'kapsel' : 'feld'} wachsen={baum()} optionen={quellen()} weitere={{ titel: 'Andere Projekte', optionen: projekte().filter((x) => !obenProjekt(x)).map(projektOption) }} wert={quelle()} onWert={(w) => { waehle(w); if (w === ORCA) orcaOeffnen(); }}
     entfernen={{ titel: 'Die ORCA-Datei aus den Quellen nehmen', bei: (w) => w.startsWith(`${ORCA}:`), tun: (w) => { setOrcas(orcas().filter((x) => orcaQuelle(x.id) !== w)); if (quelle() === w) waehle(ORCA); } }} />;
   const quelleWahl = () => (baum() ? <span class="kq-quelle" style={{ width: `${quelleB()}px` }}>{auswahlQuelle()}
     <Griff titel="Breite der Quelle" dezent wert={quelleB()} min={160} max={720} werk={QUELLE_BREITE} richtung={1} onWert={setQuelleB} onFertig={(w) => merken({ quelleBreite: w })} /></span> : auswahlQuelle());
