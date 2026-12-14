@@ -7,6 +7,8 @@
 //   Nummer    Stellen nach Einstellung, ab Werk Phase . Variante . Planart . laufende Nummer (bei Grundrissen das Geschoss: 1 = KG, 2 = EG …)
 //   INDEX B   Planstand – ohne Index der Ursprungsplan; der höchste Buchstabe ist der neueste Stand
 import type { Werte } from '../../kern/modell';
+import { ordnerEinsetzen, vorhandenenOrdnerFinden } from '../../kern/ablageordner';
+import { ABLAGEROLLEN } from './beipackzettel';
 
 export type Stelle = 'phase' | 'variante' | 'planart' | 'lfd' | 'egal';
 export const STELLEN: { wert: Stelle; titel: string }[] = [{ wert: 'phase', titel: 'Leistungsphase' }, { wert: 'variante', titel: 'Gebäudetyp / Variante' },
@@ -203,8 +205,18 @@ export const planStandLesen = (t: unknown): PlanStandZeile[] => String(t ?? '').
 
 /** Ordner, die die Planliste ab Werk nicht liest (wie bisher): Fotos, Bautagebuch, Papierkorb. */
 export const OHNE_AB_WERK = /(^|\/)[^/]*(foto|photo|bautagebuch|papierkorb|\$recycle)[^/]*(\/|$)/i;
-/** Liest die Planliste diese Datei bzw. diesen Ordner nicht? eigen: die Ordner des Projekts (aus) statt ab Werk. */
-export const ohnePlaene = (pfad: string, eigen: boolean, aus: string[]) => (eigen ? aus.some((o) => pfad === o || pfad.startsWith(`${o}/`)) : OHNE_AB_WERK.test(pfad));
+/** Liest die Planliste diese Datei bzw. diesen Ordner nicht? eigen: die Ordner des Projekts (aus) statt ab Werk. Ab Werk nur der Planordner
+ *  des Projekts (Wunsch 14.12.2026), wenn es ihn gibt – sonst alles außer Fotos und Bautagebuch. */
+export const ohnePlaene = (pfad: string, eigen: boolean, aus: string[], planordner = '') => (eigen ? aus.some((o) => pfad === o || pfad.startsWith(`${o}/`))
+  : OHNE_AB_WERK.test(pfad) || (!!planordner && pfad !== planordner && !pfad.startsWith(`${planordner}/`)));
+/** Ordner der Pläne: die Regel des Büros, sonst ab Werk (Ablage-Rolle „Pläne“) */
+export const planMuster = (regel: string) => regel.trim() || ABLAGEROLLEN.find((r) => r.id === 'plaene')!.ordner;
+/** Der Planordner des Projekts (Ablage-Rolle „Pläne“ mit der Regel des Büros), so wie er unter den Ordnern der Dateien heißt – '' ohne ihn. */
+export function planordnerIn(dateien: Datei[], muster: string, projektnummer: string): string {
+  const ordner = [...new Set(dateien.flatMap((d) => { const t = d.pfad.split('/').slice(0, -1); return t.map((_, i) => t.slice(0, i + 1).join('/')); }))];
+  const o = vorhandenenOrdnerFinden(ordnerEinsetzen(muster, { projekt: projektnummer }), ordner, projektnummer);
+  return ordner.includes(o) ? o : '';
+}
 /** Alle Ordner mit PDFs darunter (auch die Ordner dazwischen), mit der Zahl der PDFs – für die Ordnerwahl der Planliste. */
 export function planOrdner(dateien: Datei[]): { pfad: string; tiefe: number; anzahl: number }[] {
   const n = new Map<string, number>();

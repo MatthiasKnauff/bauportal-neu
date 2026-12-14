@@ -17,7 +17,7 @@ import { geraeteRecht } from './handy';
 import { alsBenutzer } from './db';
 import { Dienstfehler, dateipfad, dienst, originalLesen, ordnerListe, ordnerZurRolle, ortVon, projektordnerVon, sauber, type Eintrag } from './ablage';
 import { rolleVon } from './foto';
-import { ohnePlaene, ordnen, planEinstellung, type Datei as PlanDatei } from '../module/dateien/planname';
+import { ohnePlaene, planMuster, planordnerIn, ordnen, planEinstellung, type Datei as PlanDatei } from '../module/dateien/planname';
 import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
 import { werteAus } from './druck';
 import { Ablehnung } from './protokoll';
@@ -137,15 +137,19 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     if (!istKennung(q.projekt)) throw new Dienstfehler('Projekt fehlt', 400);
     const o = await ortVon(db, req.benutzer!, q.projekt);
     const daten = (await ordnerListe(db, o.ordner)) as { dateien?: PlanDatei[] };
-    const [einst, gewerke, pp] = await alsBenutzer(db, req.benutzer!, async (c) => [
+    const [einst, gewerke, pp, regel, nummer] = await alsBenutzer(db, req.benutzer!, async (c) => [
       (await c.query('select * from o_plan_einstellung where id = $1 and not geloescht', [PLAN_EINSTELLUNG_ID])).rows[0],
       (await c.query('select plan, gewerk from o_plan_gewerk where projekt = $1 and not geloescht', [q.projekt])).rows,
       (await c.query('select * from o_plan_projekt where projekt = $1 and not geloescht', [q.projekt])).rows[0],
+      String((await c.query("select ordner from o_ablageregel where rolle = 'plaene' and not geloescht limit 1")).rows[0]?.ordner ?? ''),
+      String((await c.query('select nummer from o_projekt where id = $1', [q.projekt])).rows[0]?.nummer ?? ''),
     ] as const);
     const E = planEinstellung(einst ? werteAus(register.modell('plan_einstellung')!, einst) : undefined);
     const w = pp ? werteAus(register.modell('plan_projekt')!, pp) : {};
     const aus = String(w.aus ?? '').split('\n').filter(Boolean);
-    const plaene = ordnen((daten.dateien ?? []).filter((d) => !ohnePlaene(d.pfad, w.aus_eigen === true, aus)), E,
+    // ab Werk nur der Planordner – wie in Pläne & Dateien (planliste.ts)
+    const planordner = planordnerIn(daten.dateien ?? [], planMuster(regel), nummer);
+    const plaene = ordnen((daten.dateien ?? []).filter((d) => !ohnePlaene(d.pfad, w.aus_eigen === true, aus, planordner)), E,
       Object.fromEntries(gewerke.map((z) => [String(z.plan), String(z.gewerk ?? '')])));
     return { plaene: plaene.filter((p) => !p.frei).map((p) => ({ nr: p.nr, titel: p.titel, gewerk: p.gewerk,
       staende: p.staende.filter((s) => s.pdf).map((s) => ({ index: s.index, pfad: s.pdf!.pfad, geaendert: s.pdf!.geaendert })) })).filter((p) => p.staende.length) };

@@ -48,3 +48,15 @@ test('Einstellungen: Zeilen „Schlüssel = Wert“, leer ab Werk, Stellen umste
   const t = plotText({ saetze: 2, farbe: 'sw', foto: false, gefaltet: true, gelocht: true, lieferung: 'baustelle', adresse: 'Hauptstr. 1', hinweis: '' }, 'Haus A');
   assert.match(t, /Ausführung: 2 Sätze, schwarz-weiß, gefaltet und gelocht\./); assert.match(t, /an die Baustelle \(Hauptstr\. 1\)/); assert.match(t, /\{planliste\}/);
 });
+
+test('Planliste ab Werk: nur der Planordner des Projekts, wie er im Projekt heißt (Wunsch 14.12.2026)', async () => {
+  const { planordnerIn, ohnePlaene, planMuster } = await import('../src/module/dateien/planname');
+  const d = (pfad: string) => ({ pfad, name: pfad.split('/').pop()!, groesse: 1, geaendert: '' });
+  const dateien = [d('A481 9. Pläne/Grundrisse/EG.pdf'), d('A481 2. Ausschreibung/LV.pdf'), d('A481 8. Fotos/x.pdf')];
+  const o = planordnerIn(dateien, planMuster(''), 'A481');
+  assert.equal(o, 'A481 9. Pläne', 'der vorhandene Ordner mit dem Kürzel davor');
+  assert.equal(ohnePlaene('A481 9. Pläne/Grundrisse/EG.pdf', false, [], o), false);
+  assert.equal(ohnePlaene('A481 2. Ausschreibung/LV.pdf', false, [], o), true, 'außerhalb des Planordners nicht');
+  assert.equal(planordnerIn([d('Ablage/LV.pdf')], planMuster(''), 'A481'), '', 'ohne Planordner: leer');
+  assert.equal(ohnePlaene('Ablage/LV.pdf', false, [], ''), false, 'dann wie bisher alles außer Fotos und Bautagebuch');
+});

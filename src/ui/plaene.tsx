@@ -109,7 +109,7 @@ export function PlaeneAnsicht(): JSX.Element {
   const auswahl = auswahlAnlegen();
   let rahmen!: RahmenSteuer;
   createEffect(on(() => [projekt()?.id, projekt()?.werte.ordner], () => { setGewaehlt(null); setBed(LEER); auswahl.leeren(); void laden(); }));
-  const { E, zuordnung, pp, ausEigen, aus, plaene } = projektPlaene(() => projekt()?.id, () => daten()?.dateien ?? []);
+  const { E, zuordnung, pp, ausEigen, aus, plaene, planordner } = projektPlaene(() => projekt()?.id, () => daten()?.dateien ?? []);
   createEffect(() => { if (daten()) anzahlMelden('dateien.plaene', plaene().length); });   // „Pläne 42“ links wie bisher
   // Stand der Pläne für „Pläne nicht versendet“ (wie bisher bei jeder Einlesung gemerkt) – nur wenn er sich geändert hat, ohne Rückgängig-Schritt
   createEffect(() => {
@@ -236,7 +236,9 @@ export function PlaeneAnsicht(): JSX.Element {
     .replaceAll('{projekt}', projektTitel(projekt()?.werte)).replaceAll('{signatur}', meineSignatur());
   // Ordnerwahl (wie bisher): angehakt = die Planliste liest dort; ab Werk ohne Fotos und Bautagebuch
   const [ordnerWahl, setOrdnerWahl] = createSignal<string[] | null>(null);
-  const ordnerOeffnen = () => setOrdnerWahl(ausEigen() ? aus() : planOrdner(daten()?.dateien ?? []).map((o) => o.pfad).filter((o) => ohnePlaene(o, false, [])).filter((o, _i, l) => !l.some((x) => o.startsWith(`${x}/`))));
+  // ab Werk nur der Planordner angehakt (Wunsch 14.12.2026) – die Ordner darüber bleiben offen, sonst wäre er mit ausgeschlossen
+  const ordnerOeffnen = () => setOrdnerWahl(ausEigen() ? aus() : planOrdner(daten()?.dateien ?? []).map((o) => o.pfad)
+    .filter((o) => ohnePlaene(o, false, [], planordner()) && !planordner().startsWith(`${o}/`)).filter((o, _i, l) => !l.some((x) => o.startsWith(`${x}/`))));
   const ordnerSpeichern = (liste: string[] | null) => {
     const p = projekt()!, alt = pp(), werte = { aus_eigen: liste !== null, aus: (liste ?? []).join('\n') };
     ausfuehren(alt ? { objekt: 'plan_projekt', art: 'aendern', objektId: alt.id, werte } : { objekt: 'plan_projekt', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.id, ...werte } }, 'Ordner der Planliste');

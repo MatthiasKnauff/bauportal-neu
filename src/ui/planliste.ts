@@ -2,7 +2,7 @@
 // Büros, mit dem Gewerk von Hand je Plan und ohne die Ordner, die keine Pläne enthalten. Eine Stelle für die Planliste und die Dateiwahl.
 import { createMemo } from 'solid-js';
 import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
-import { ohnePlaene, ordnen, planEinstellung, type Datei } from '../module/dateien/planname';
+import { ohnePlaene, ordnen, planEinstellung, planMuster, planordnerIn, type Datei } from '../module/dateien/planname';
 import { lebende, sicht } from './unterbau/abgleich';
 
 export function projektPlaene(projekt: () => string | undefined, dateien: () => Datei[]) {
@@ -11,6 +11,9 @@ export function projektPlaene(projekt: () => string | undefined, dateien: () => 
   // Ordner ohne Pläne (wie bisher je Projekt wählbar, ab Werk Fotos und Bautagebuch)
   const pp = () => lebende('plan_projekt').find((s) => s.werte.projekt === projekt());
   const ausEigen = () => pp()?.werte.aus_eigen === true, aus = () => String(pp()?.werte.aus ?? '').split('\n').filter(Boolean);
-  const plaene = createMemo(() => ordnen(dateien().filter((d) => !ohnePlaene(d.pfad, ausEigen(), aus())), E(), zuordnung()));
-  return { E, zuordnung, pp, ausEigen, aus, plaene };
+  // ab Werk nur der Planordner (Wunsch 14.12.2026): Ablage-Rolle „Pläne“ mit der Regel des Büros, wie der Ordner im Projekt heißt
+  const planordner = createMemo(() => planordnerIn(dateien(), planMuster(String(lebende('ablageregel').find((x) => x.werte.rolle === 'plaene')?.werte.ordner ?? '')),
+    String(sicht.projekt?.[projekt() ?? '']?.werte.nummer ?? '')));
+  const plaene = createMemo(() => ordnen(dateien().filter((d) => !ohnePlaene(d.pfad, ausEigen(), aus(), planordner())), E(), zuordnung()));
+  return { E, zuordnung, pp, ausEigen, aus, plaene, planordner };
 }
