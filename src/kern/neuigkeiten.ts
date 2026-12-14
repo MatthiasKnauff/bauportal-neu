@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-14-sammellink', zeit: '2026-12-14T12:48', stand: 'NEU', app: 'ava', titel: 'Online-Angebot: ein Link für mehrere LVs', text: 'Im gemeinsamen Versand bekommt eine Firma mit mehreren LVs einen Link für alle: ein Passwort, eine Übersicht, jedes LV wird einzeln abgegeben. Die Bieteransicht zeigt dieselbe Übersicht.' },
+  { id: '2026-12-14-sammellink', zeit: '2026-12-14T12:48', stand: '919b3358', app: 'ava', titel: 'Online-Angebot: ein Link für mehrere LVs', text: 'Im gemeinsamen Versand bekommt eine Firma mit mehreren LVs einen Link für alle: ein Passwort, eine Übersicht, jedes LV wird einzeln abgegeben. Die Bieteransicht zeigt dieselbe Übersicht.' },
   { id: '2026-12-14-bieter-mehrere', zeit: '2026-12-14T12:25', stand: '0ebf3933', app: 'ava', titel: 'Bieter:innen im gemeinsamen Versand hinzufügen', text: 'Sind mehrere LVs angehakt, öffnet „Bieter:in“ jetzt die Auswahl; die gewählten Firmen kommen in alle angehakten LVs.' },
   { id: '2026-12-14-klingel-rahmen', zeit: '2026-12-14T11:42', stand: 'abbd449c', app: 'ava', titel: 'Klingel ohne Briefkastenanlage', text: 'Ohne Briefkastenanlage steht der Klingeltaster jetzt im Rahmen neben dem Türblatt, auf der Schlossseite.' },
   { id: '2026-12-14-zeiten-frei', zeit: '2026-12-14T11:00', stand: '8f748d2e', app: 'zeiten', titel: 'Zeiten: freie Kärtchen, arbeitsfreie Tage, eigenes Modell', text: 'Unter dem Zeitstrahl legt das Feld „Frei …“ eigene Kärtchen an (× entfernt sie). Bestätigen übernimmt keine Vorschläge mehr. In den Einstellungen lassen sich arbeitsfreie Tage eintragen; unter „Monat & Urlaub“ steht das eigene Arbeitszeitmodell.' },
