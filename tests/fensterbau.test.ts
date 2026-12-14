@@ -185,3 +185,15 @@ test('Hebeschiebetür: die Öffnungsschemata der Hersteller (A, C, K, G-A, D, F)
   assert.ok(!v.some((x) => x.k === 'stulp' || x.k.startsWith('bock')), 'keine Dreh-Kipp-Vorlagen bei der Hebeschiebetür');
   assert.deepEqual(blaetter(vorlagenFuer('schiebe').find((x) => x.k === '2x1')!.bau('schiebe', 1400)).map((b) => b.art), ['s_r', 'fest']);
 });
+
+test('Haustür: das Türblatt wird gezeichnet, wie es in der Liste steht – nur „Alu-Rahmen mit Füllung“ mit Flügelrahmen (14.12.2026)', async () => {
+  const { aufbauVon, zeichne } = await import('../src/module/ava/fensterbau');
+  const flaechen = (blatt: string) => { const a = aufbauVon({ art: 'Haustür', b: 1100, h: 2200, ...(blatt ? { blatt } : {}) }); return zeichne(a, 1100, 2200, 200, 400).flaechen.map((f) => `${f.fill} ${f.d}`); };
+  const mit = flaechen('Alu-Rahmen mit Füllung'), ueber = flaechen('flügelüberdeckende Füllung'), holz = flaechen('Holz massiv'), glas = flaechen('Ganzglas ESG');
+  assert.deepEqual(flaechen(''), mit, 'ohne Angabe wie bisher: mit Flügelrahmen');
+  assert.notDeepEqual(ueber, mit, 'überdeckende Füllung: das Blatt füllt den Flügel (ohne Rahmen)');
+  const blattFl = (x: string[]) => x.find((f) => f.startsWith('#ecebe6'))!.split(' ').slice(1).join(' '), weiss = (x: string[]) => x.find((f) => f.startsWith('#ffffff'))!.split(' ').slice(1).join(' ');
+  assert.equal(blattFl(ueber), weiss(ueber), 'überdeckend: Blatt so groß wie der Flügel'); assert.notEqual(blattFl(mit), weiss(mit), 'mit Rahmen: Blatt kleiner als der Flügel');
+  assert.ok(holz.some((f) => f.startsWith('#e4d3ae')), 'Holz massiv: Holzton'); assert.ok(glas.some((f) => f.startsWith('#dff1f8')) && !glas.some((f) => f.startsWith('#ecebe6')), 'Ganzglas ESG: Glas statt Türblatt');
+  assert.equal(aufbauVon({ art: 'Haustür', aufbau: JSON.stringify({ ...aufbauVon({ art: 'Haustür' }), blatt: 'Holz massiv' }) }).blatt, undefined, 'gespeichertes „blatt“ zählt nicht – nur die Liste');
+});

@@ -82,7 +82,7 @@ function fensterLogik(p: { zeile: Zeile }) {
   const blatt = () => { const k = fund()?.k; return k && istBlatt(k) ? k : null; };
   // Haustür: der Anschlag der Liste (DIN L/R) folgt dem ersten Türflügel – eine Stelle, an der er gewählt wird
   const din = (n: Aufbau): Record<string, string> => { if (n.typ !== 'haustuer') return {}; const t = blaetter(n.feld).find((x) => x.art === 'tuer_l' || x.art === 'tuer_r'); return t ? { din: t.art === 'tuer_r' ? 'DIN R' : 'DIN L' } : {}; };
-  const speichern = (n: Aufbau, titel: string) => ausfuehren({ objekt: 'tuer', art: 'aendern', objektId: p.zeile.id, werte: { aufbau: JSON.stringify(n), ...din(n) } }, `${String(p.zeile.werte.nr || 'Element')}: ${titel}`);
+  const speichern = ({ blatt: _blatt, ...n }: Aufbau, titel: string) => ausfuehren({ objekt: 'tuer', art: 'aendern', objektId: p.zeile.id, werte: { aufbau: JSON.stringify(n), ...din(n) } }, `${String(p.zeile.werte.nr || 'Element')}: ${titel}`);
   const vorlageAn = (v: ReturnType<typeof vorlagenFuer>[number]) => JSON.stringify(ohneIds(v.bau(a().typ, h()))) === JSON.stringify(ohneIds(a().feld));
   // Feldmaß: Breite (senkrecht geteilt) bzw. Höhe (waagerecht) des gewählten Felds in seiner Teilung
   const mass = () => {

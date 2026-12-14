@@ -14,7 +14,9 @@ export type Form = 'rechteck' | 'schraeg' | 'rundbogen' | 'segment' | 'rund' | '
 export interface Blatt { id: string; art: Art; fuell?: 'paneel' | 'brief' | 'glas'; sprossen?: string /* „senkrecht x waagerecht“, z. B. 1x1 */; la?: string; einwurf?: boolean; bk?: number }
 export interface Teilung { id: string; t: 'v' | 'h'; stulp?: boolean; teile: { g: number; k: Feld }[] }
 export type Feld = Blatt | Teilung;
-export interface Aufbau { typ: Typ; form: Form; fm?: number /* Höhe links (schräg) bzw. Stichhöhe (Segmentbogen) in mm */; feld: Feld }
+export interface Aufbau { typ: Typ; form: Form; fm?: number /* Höhe links (schräg) bzw. Stichhöhe (Segmentbogen) in mm */; feld: Feld;
+  /** Haustür: Türblatt aus der Liste (Feld „blatt“) – nur zum Zeichnen, aufbauVon setzt es, gespeichert wird es nicht (14.12.2026) */
+  blatt?: string }
 
 export const ARTEN: Record<Art, string> = { fest: 'Festverglasung', dk_l: 'Dreh-Kipp, Band links', dk_r: 'Dreh-Kipp, Band rechts', d_l: 'Dreh, Band links', d_r: 'Dreh, Band rechts',
   k: 'Kipp', klapp: 'Klapp', s_l: 'Schiebe nach links', s_r: 'Schiebe nach rechts', hs_l: 'Hebe-Schiebe nach links', hs_r: 'Hebe-Schiebe nach rechts', tuer_l: 'Tür, Band links', tuer_r: 'Tür, Band rechts' };
@@ -118,9 +120,10 @@ function artAus(w: Record<string, unknown>, typ: Typ): Art {
 
 /** Der Aufbau einer Zeile der Fenster- & Türliste: gespeichert (Feld „aufbau“) oder aus Art, Flügel und Anschlag vorgeschlagen. */
 export function aufbauVon(w: Record<string, unknown>): Aufbau {
-  const a = jsonAus<Aufbau | null>(w.aufbau, null); if (a && a.feld && a.typ && a.form) return a;
+  const blatt = w.blatt ? { blatt: String(w.blatt) } : {};
+  const a = jsonAus<Aufbau | null>(w.aufbau, null); if (a && a.feld && a.typ && a.form) { const { blatt: _alt, ...rest } = a; return { ...rest, ...blatt }; }
   const typ = typAusArt(w.art), art = artAus(w, typ), flg = String(w.flg ?? '');
-  if (typ === 'haustuer') return { typ, form: 'rechteck', feld: haustuerAusTuerbau(w, art) };
+  if (typ === 'haustuer') return { typ, form: 'rechteck', feld: haustuerAusTuerbau(w, art), ...blatt };
   const zwei = flg.startsWith('2-flg');
   const feld = zwei ? (typ === 'tuer' ? T('v', [[1, B('tuer_l')], [1, B('tuer_r')]], true) : T('v', [[1, B('d_l')], [1, B('dk_r')]], true)) : B(art);
   return { typ, form: 'rechteck', feld };
@@ -302,9 +305,13 @@ export function zeichne(a: Aufbau, bMm: number, hMm: number, platzB: number, pla
   let nr = 0;
   const blatt = (k: Blatt, x: number, y: number, w: number, hh: number) => {
     nr += 1;
-    // Haustür: der Türflügel ist ein Türblatt (deckend), außer „glas“; die Briefkastenanlage grau mit Fächern
-    const tuerblatt = a.typ === 'haustuer' && istTuerArt(k.art) && k.fuell !== 'glas', brief = k.fuell === 'brief';
-    const paneel = k.fuell === 'paneel' || tuerblatt, fuell = brief ? '#c8ccd0' : tuerblatt ? '#ecebe6' : paneel ? '#e9e3d6' : '#dff1f8', gi = k.art === 'fest' ? 0 : FLUEGEL;
+    // Haustür: der Türflügel ist ein Türblatt (deckend), außer „glas“; die Briefkastenanlage grau mit Fächern.
+    // Wie das Türblatt in der Liste beschrieben ist (14.12.2026): nur „Alu-Rahmen mit Füllung“ zeigt den Flügelrahmen; überdeckende
+    // Füllung, Holz massiv, Stahl und Ganzglas ESG ohne Rahmen – das Blatt füllt den ganzen Flügel
+    const ba = a.typ === 'haustuer' && istTuerArt(k.art) ? (k.fuell === 'glas' || a.blatt === 'Ganzglas ESG' ? 'glas' : a.blatt ?? '') : null;
+    const tuerblatt = ba !== null && ba !== 'glas', brief = k.fuell === 'brief', ohneRahmen = ba !== null && ba !== '' && ba !== 'Alu-Rahmen mit Füllung';
+    const paneel = k.fuell === 'paneel' || tuerblatt, gi = k.art === 'fest' || ohneRahmen ? 0 : FLUEGEL;
+    const fuell = brief ? '#c8ccd0' : ba === 'Holz massiv' ? '#e4d3ae' : ba === 'Stahl doppelwandig' ? '#dfe2e5' : tuerblatt ? '#ecebe6' : paneel ? '#e9e3d6' : '#dff1f8';
     const feld = imRechteck(innen, x, y, w, hh), glas = nachInnen(feld, gi);
     if (k.art === 'fest') flaeche(feld, fuell, sw); else { flaeche(feld, '#ffffff', sw); flaeche(glas, fuell, sw); }
     // Zeichen, Sprossen und Paneel-Linien im Kasten um das Glas – an der Form des Glases beschnitten
