@@ -76,6 +76,7 @@ import { KiFenster } from './baukasten/ki';
 import { ExcelVorschau } from './kostenexcel';
 import { Grundstueckskarte } from './grundstueckskarte';
 import { Auswahlliste } from './baukasten/auswahlliste';
+import { AnsichtAlsBanner, AnsichtAlsFenster, ansichtAlsMoeglich, ansichtAlsOeffnen } from './ansichtals';
 import { Formular } from './baukasten/formular';
 import { Hinweise } from './baukasten/hinweise';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
@@ -115,6 +116,7 @@ export function App() {
   return (
     <>
       <Show when={zustand()?.umgebung === 'test'}><div class="banner">Testserver – wird {zustand()!.version}</div></Show>
+      <AnsichtAlsBanner /><AnsichtAlsFenster />
       <Switch fallback={<Mittetext text={stoerung() || 'Bauportal wird geladen …'}><Show when={stoerung()}><button class="knopf" onClick={laden}>Erneut versuchen</button></Show></Mittetext>}>
         {/* Handy: Seiten hinter den QR-Codes der Handy-Anmeldung – auch ohne Anmeldung am Handy */}
         <Match when={zustand() && handyLink.anmelden}><HandyBestaetigen token={handyLink.anmelden!} /></Match>
@@ -545,7 +547,8 @@ function Portal() {
         onSuche={() => setSuche(true)} hilfe={hilfeMenue} hilfeNeu={neuAnzahl() + antworten() + wartende()}
         apps={appsReihe()} aktuellAnsicht={ansichtId()} appAdresse={(id, ans) => `${location.pathname}${id ? `?app=${encodeURIComponent(id)}${ans ? `&ansicht=${encodeURIComponent(ans)}` : ''}` : ''}`} projektName={projektId() && sicht.projekt?.[projektId()!] ? String(sicht.projekt[projektId()!]!.werte.name ?? '') : ''} onApp={(id, ans) => oeffne(id, ans ?? '')}
         benutzer={ich().name} menueFuss={`${String(sicht.rolle?.[ich().rolle]?.werte.titel ?? '')} · Version ${z().version}`}
-        benutzerMenue={[{ titel: 'Mein Konto · Kennwort …', tun: () => oeffne('verwaltung', 'konto') }, { titel: 'Darstellung …', tun: () => oeffne('verwaltung', 'darstellung') }, { titel: 'Abmelden', tun: abmelden }]} />
+        benutzerMenue={[{ titel: 'Mein Konto · Kennwort …', tun: () => oeffne('verwaltung', 'konto') }, { titel: 'Darstellung …', tun: () => oeffne('verwaltung', 'darstellung') },
+          ...(ansichtAlsMoeglich() ? [{ titel: 'Ansicht als …', tun: ansichtAlsOeffnen }] : []), { titel: 'Abmelden', tun: abmelden }]} />
       <main>
         {/* Schlüssel ist der Name der Ansicht: sie bleibt stehen (Auswahl, Suche), auch wenn sich Rechte oder Zustand ändern. */}
         <AppUmgebung.Provider value={{ reiter: () => modul()?.ansichten.filter((a) => a.imMenue !== false || a.id === ansicht()?.id).map((a) => ({ id: a.id, titel: a.titel, abschnitt: a.abschnitt, zeichen: a.zeichen, anzahl: ansichtAnzahl(`${modul()!.modul.id}.${a.id}`), abgesetzt: !!a.abschnitt && !!modul()?.modul.abgesetzt?.includes(a.abschnitt) })) ?? [], aktiv: () => ansicht()?.id ?? '', onReiter: ansichtWaehlen,

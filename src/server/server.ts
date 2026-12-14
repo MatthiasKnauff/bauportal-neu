@@ -197,6 +197,9 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     }
     if (!req.url.startsWith('/api/')) return;
     req.benutzer = await anm.sitzungBenutzer(db, req.cookies[COOKIE]);
+    // Ansicht als … (Admin, 14.12.2026): nur ansehen – nichts ändern, außer die Ansicht zu beenden oder sich abzumelden
+    if (req.benutzer?.als && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !['/api/ansicht-als/ende', '/api/abmelden'].includes(req.url.split('?')[0]!))
+      return reply.code(403).send({ fehler: `Ansicht als ${req.benutzer.als.titel} – nur ansehen. Zum Ändern die Ansicht beenden.` });
     // Startkennwort (wie bisher): bis ein eigenes Kennwort vergeben ist, geht nur das – und Abmelden
     if (req.benutzer?.vorlaeufig && !['/api/kennwort', '/api/abmelden', '/api/zustand'].includes(req.url.split('?')[0]!))
       return reply.code(403).send({ fehler: 'Bitte zuerst ein eigenes Kennwort vergeben', kennwortNeu: true });
@@ -222,6 +225,31 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     module: register.module,
     ...(req.benutzer ? await anm.meineRechte(db, register, req.benutzer) : {}),
   }));
+
+  // Ansicht als … (Entscheidung 14.12.2026): Admins sehen das Bauportal als eine Person oder Rolle – nur ansehen, protokolliert
+  app.post('/api/ansicht-als', { preHandler: nurAngemeldet }, async (req, reply) => {
+    const b = req.benutzer!, { benutzer, rolle } = (req.body ?? {}) as { benutzer?: string; rolle?: string };
+    if (!b.admin || b.als) return reply.code(403).send({ fehler: 'Nur Admins – und nicht aus einer anderen Ansicht heraus' });
+    const id = /^[0-9a-f-]{36}$/.test(String(benutzer ?? '')) ? String(benutzer) : null, r = /^[0-9a-f-]{36}$/.test(String(rolle ?? '')) ? String(rolle) : null;
+    if (!id === !r) return reply.code(400).send({ fehler: 'Eine Person oder eine Rolle wählen' });
+    const da = id ? (await db.query('select 1 from o_benutzer where id = $1 and not geloescht and not gesperrt', [id])).rows.length : (await db.query('select 1 from o_rolle where id = $1 and not geloescht', [r])).rows.length;
+    if (!da || id === b.id) return reply.code(400).send({ fehler: 'Diese Person oder Rolle gibt es nicht' });
+    await db.query('update kern_sitzung set als_benutzer = $2, als_rolle = $3 where token_hash = $1', [anm.tokenHash(req.cookies[COOKIE]!), id, r]);
+    await db.query('insert into kern_ansicht_als (wer, als_benutzer, als_rolle) values ($1, $2, $3)', [b.id, id, r]);
+    return { ok: true };
+  });
+  app.post('/api/ansicht-als/ende', { preHandler: nurAngemeldet }, async (req) => {
+    const echt = req.benutzer!.als?.echt;
+    await db.query('update kern_sitzung set als_benutzer = null, als_rolle = null where token_hash = $1', [anm.tokenHash(req.cookies[COOKIE]!)]);
+    if (echt) await db.query('update kern_ansicht_als set bis = now() where wer = $1 and bis is null', [echt]);
+    return { ok: true };
+  });
+  // das Protokoll: wer wann als wen gesehen hat (nur Admins)
+  app.get('/api/ansicht-als/protokoll', { preHandler: nurAngemeldet }, async (req, reply) => {
+    if (!req.benutzer!.admin || req.benutzer!.als) return reply.code(403).send({ fehler: 'Nur Admins' });
+    return (await db.query(`select k.von, k.bis, w.name as wer, coalesce(p.name, 'Rolle ' || r.titel) as als from kern_ansicht_als k join o_benutzer w on w.id = k.wer
+      left join o_benutzer p on p.id = k.als_benutzer left join o_rolle r on r.id = k.als_rolle order by k.von desc limit 200`)).rows;
+  });
 
   app.post('/api/einrichtung', async (req, reply) => {
     const b = await anm.ersteinrichtung(db, register, (req.body ?? {}) as anm.Einrichtung);

@@ -65,7 +65,7 @@ export const SPERRE_SCHEMA = 727001;
 export const SPERRE_PROTOKOLL = 727002;
 
 /** Wer gerade handelt. system = das Programm selbst (Einrichtung, Grundausstattung) – ohne Rechteprüfung. */
-export interface Absender { id: string; name: string; system?: boolean }
+export interface Absender { id: string; name: string; system?: boolean; /** Ansicht als Rolle (nur ansehen): diese Rolle statt der eigenen */ rolleAls?: string }
 export const SYSTEM: Absender = { id: '00000000-0000-4000-8000-000000000000', name: 'System', system: true };
 
 /** Darf diese Person das? Entscheidet wie überall die Datenbank (bp_darf). */
@@ -86,6 +86,7 @@ export async function alsBenutzer<T>(db: Db, wer: Absender, tun: (c: Verbindung)
     else {
       await c.query('set local role bp_nutzer');
       await c.query("select set_config('bp.benutzer', $1, true)", [wer.id]);
+      if (wer.rolleAls) await c.query("select set_config('bp.rolle_als', $1, true)", [wer.rolleAls]);
     }
     const r = await tun(c);
     await c.query('commit');
@@ -104,8 +105,9 @@ create or replace function bp_ich() returns uuid language sql stable as $f$
 
 -- Rolle des handelnden Benutzers (Objekt „rolle“); gesperrte und gelöschte Benutzer haben keine.
 drop function if exists bp_rolle();
+-- „Ansicht als Rolle“ (Admin, nur ansehen, 14.12.2026): der Server setzt bp.rolle_als für die Anfrage – dann gilt diese Rolle
 create function bp_rolle() returns uuid language sql stable security definer set search_path = public as $f$
-  select rolle from o_benutzer where id = bp_ich() and not gesperrt and not geloescht $f$;
+  select coalesce(nullif(current_setting('bp.rolle_als', true), '')::uuid, (select rolle from o_benutzer where id = bp_ich() and not gesperrt and not geloescht)) $f$;
 
 -- Alle Projekte sieht, wessen Rolle es so eingestellt hat (wie bisher „Alle Projekte sehen“) – Administrator:innen immer.
 create or replace function bp_alle_projekte() returns boolean language sql stable security definer set search_path = public as $f$
@@ -300,6 +302,12 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
         zuletzt timestamptz not null default now()
       );
       alter table kern_sitzung add column if not exists geraet text;
+      -- Ansicht als … (Admin, nur ansehen, 14.12.2026): solange gesetzt, sieht die Sitzung das Bauportal als diese Person bzw. Rolle
+      alter table kern_sitzung add column if not exists als_benutzer uuid;
+      alter table kern_sitzung add column if not exists als_rolle uuid;
+      create table if not exists kern_ansicht_als (
+        id bigserial primary key, wer uuid not null, als_benutzer uuid, als_rolle uuid, von timestamptz not null default now(), bis timestamptz
+      );
       alter table kern_sitzung add column if not exists adresse text;
       alter table kern_sitzung drop constraint if exists kern_sitzung_benutzer_id_fkey;
       -- Handy-Anmeldung (server/handy.ts): Passkeys der Handys und gemerkte PCs (30 Tage)

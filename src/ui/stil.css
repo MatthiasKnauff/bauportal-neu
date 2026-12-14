@@ -26,6 +26,7 @@ h1 { font-size: calc(24 * var(--px)); margin: 0; } h2 { font-size: calc(18 * var
 .still-text { color: var(--text-still); margin: 0; line-height: 1.45; }
 
 .banner { background: var(--warn-hell); border-bottom: 1px solid color-mix(in srgb, var(--warn) 40%, var(--flaeche)); padding: calc(6 * var(--px)) calc(16 * var(--px)); font-size: calc(13 * var(--px)); flex: none; }
+.banner.ansicht-als { background: var(--gefahr-hell); border-bottom-color: var(--gefahr); color: var(--gefahr); display: flex; gap: calc(10 * var(--px)); align-items: center; }   /* Ansicht als … (14.12.2026) */
 .mitte { flex: 1; display: flex; flex-direction: column; gap: calc(12 * var(--px)); align-items: center; justify-content: center; padding: calc(24 * var(--px)) calc(16 * var(--px)); }
 
 .knopf { min-height: calc(36 * var(--px)); padding: 0 calc(14 * var(--px)); border: 1px solid var(--rand-stark); background: var(--flaeche); border-radius: calc(calc(8 * var(--px)) * var(--rund-bedien)); cursor: pointer; white-space: nowrap; }
