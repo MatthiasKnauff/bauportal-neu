@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-14-kataloge-projekte', zeit: '2026-12-14T07:45', stand: 'NEU', app: 'ava', titel: 'Kataloge: erst die eigenen Projekte', text: 'Als Quelle stehen oben nur deine aktiven Projekte (dazu dieses und das gewählte). Alle anderen findest du über „Andere Projekte suchen …“ unten in der Liste.' },
+  { id: '2026-12-14-kataloge-projekte', zeit: '2026-12-14T07:45', stand: '7f1e568e', app: 'ava', titel: 'Kataloge: erst die eigenen Projekte', text: 'Als Quelle stehen oben nur deine aktiven Projekte (dazu dieses und das gewählte). Alle anderen findest du über „Andere Projekte suchen …“ unten in der Liste.' },
   { id: '2026-12-14-haustuerblatt', zeit: '2026-12-14T07:28', stand: 'ee04a53a', app: 'ava', titel: 'Haustür: Türblatt wie beschrieben', text: 'Die Ansicht der Haustür folgt dem Türblatt: Alu-Rahmen mit Füllung zeigt den Flügelrahmen, flügelüberdeckende Füllung, Holz massiv, Stahl und Ganzglas ESG sind ohne Rahmen gezeichnet.' },
   { id: '2026-12-14-masshinweis', zeit: '2026-12-14T07:25', stand: 'fd694306', app: 'ava', titel: 'Maßhinweis je Zubehör', text: 'Fensterbänke: seitliche Einbindung sowie End- und Kopfstücke einkalkulieren. Rollläden: Größe wie das Fenster, Einbindung des Rollladenkastens einkalkulieren. Sonnenschutz: Größe wie das Fenster. Übriges Zubehör: nur die Fenstermaße.' },
   { id: '2026-12-13-zubehoer-menge', zeit: '2026-12-13T23:45', stand: 'c59b4b39', app: 'ava', titel: 'Zubehör folgt der Fensteranzahl', text: 'Steht bei einer Fensterposition im LV z. B. 12 Stück, rechnen Fensterbänke & Co. mit 12 – Fensterbänke als Länge × Anzahl, im Text „in 12 Einzellängen liefern und montieren“.' },
