@@ -184,22 +184,24 @@ export async function sitzungBenutzer(db: Db, token: string | undefined): Promis
     `update kern_sitzung s set zuletzt = now() from o_benutzer b
      where s.token_hash = $1 and b.id = s.benutzer_id and ${AKTIV} and s.zuletzt > now() - make_interval(days => $2)
      returning b.id, b.name, b.anmeldename, b.rolle, (b.rolle = '${ADMIN_ROLLE}') as admin,
-       coalesce((select k.vorlaeufig from kern_kennwort k where k.benutzer_id = b.id), false) as vorlaeufig`,
+       coalesce((select k.vorlaeufig from kern_kennwort k where k.benutzer_id = b.id), false) as vorlaeufig, s.als_benutzer, s.als_rolle`,
     [tokenHash(token), SITZUNG_TAGE],
   );
-  const b = (r.rows[0] as Benutzer | undefined) ?? null;
-  return b?.admin ? ansichtAls(db, b, tokenHash(token)) : b;
+  // „Ansicht als“ steht an der Sitzung – in derselben Abfrage gelesen, ohne eine weitere je Anfrage (Lasttest 14.12.2026)
+  const z = r.rows[0] as (Benutzer & { als_benutzer: string | null; als_rolle: string | null }) | undefined;
+  if (!z) return null;
+  const { als_benutzer, als_rolle, ...b } = z;
+  return b.admin && (als_benutzer || als_rolle) ? ansichtAls(db, b, als_benutzer, als_rolle) : b;
 }
 /** Ansicht als … (Admin, nur ansehen, 14.12.2026): ist an der Sitzung eine Person oder Rolle gesetzt, gilt die Anfrage für sie. */
-async function ansichtAls(db: Db, b: Benutzer, hash: string): Promise<Benutzer> {
-  const s = (await db.query('select als_benutzer, als_rolle from kern_sitzung where token_hash = $1', [hash])).rows[0] as { als_benutzer: string | null; als_rolle: string | null } | undefined;
-  if (s?.als_benutzer) {
-    const p = (await db.query(`select b.id, b.name, b.anmeldename, b.rolle, (b.rolle = '${ADMIN_ROLLE}') as admin from o_benutzer b where b.id = $1 and ${AKTIV}`, [s.als_benutzer])).rows[0] as Benutzer | undefined;
+async function ansichtAls(db: Db, b: Benutzer, alsBenutzer: string | null, alsRolle: string | null): Promise<Benutzer> {
+  if (alsBenutzer) {
+    const p = (await db.query(`select b.id, b.name, b.anmeldename, b.rolle, (b.rolle = '${ADMIN_ROLLE}') as admin from o_benutzer b where b.id = $1 and ${AKTIV}`, [alsBenutzer])).rows[0] as Benutzer | undefined;
     if (p) return { ...p, als: { echt: b.id, echtName: b.name, titel: p.name } };
   }
-  if (s?.als_rolle) {
-    const t = String((await db.query('select titel from o_rolle where id = $1 and not geloescht', [s.als_rolle])).rows[0]?.titel ?? '');
-    if (t) return { ...b, rolle: s.als_rolle, admin: s.als_rolle === ADMIN_ROLLE, rolleAls: s.als_rolle, als: { echt: b.id, echtName: b.name, titel: `Rolle ${t}` } };
+  if (alsRolle) {
+    const t = String((await db.query('select titel from o_rolle where id = $1 and not geloescht', [alsRolle])).rows[0]?.titel ?? '');
+    if (t) return { ...b, rolle: alsRolle, admin: alsRolle === ADMIN_ROLLE, rolleAls: alsRolle, als: { echt: b.id, echtName: b.name, titel: `Rolle ${t}` } };
   }
   return b;
 }
