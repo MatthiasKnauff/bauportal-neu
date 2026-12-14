@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-14-klingel-rahmen', zeit: '2026-12-14T11:42', stand: 'NEU', app: 'ava', titel: 'Klingel ohne Briefkastenanlage', text: 'Ohne Briefkastenanlage steht der Klingeltaster jetzt im Rahmen neben dem Türblatt, auf der Schlossseite.' },
+  { id: '2026-12-14-klingel-rahmen', zeit: '2026-12-14T11:42', stand: 'abbd449c', app: 'ava', titel: 'Klingel ohne Briefkastenanlage', text: 'Ohne Briefkastenanlage steht der Klingeltaster jetzt im Rahmen neben dem Türblatt, auf der Schlossseite.' },
   { id: '2026-12-14-zeiten-frei', zeit: '2026-12-14T11:00', stand: '8f748d2e', app: 'zeiten', titel: 'Zeiten: freie Kärtchen, arbeitsfreie Tage, eigenes Modell', text: 'Unter dem Zeitstrahl legt das Feld „Frei …“ eigene Kärtchen an (× entfernt sie). Bestätigen übernimmt keine Vorschläge mehr. In den Einstellungen lassen sich arbeitsfreie Tage eintragen; unter „Monat & Urlaub“ steht das eigene Arbeitszeitmodell.' },
   { id: '2026-12-14-ergaenzung', zeit: '2026-12-14T10:42', stand: '57edb65c', app: 'ava', titel: 'Ergänzung und Nachtrag je nach Stand, Teil-LV drucken', text: 'Im LV gibt es vor dem Versand weder Ergänzung noch Nachtrag, nach dem Versand „Erg.“, nach der Vergabe „NT“. „LV drucken …“ druckt das Markierte; in der Vorschau lassen sich die Gliederungspunkte per Häkchen dazunehmen oder weglassen.' },
   { id: '2026-12-14-versand-gemeinsam', zeit: '2026-12-14T10:19', stand: 'cd14277e', app: 'ava', titel: 'Gemeinsamer Versand: Optionen für alle', text: 'Beim Versand mehrerer LVs stehen X83 und Online-Angebot nur noch einmal und gelten für alle LVs; Dateien aus dem Projektordner oder vom Rechner kommen zu jedem LV.' },
