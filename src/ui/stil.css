@@ -3581,7 +3581,8 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .schwebefenster-kopf > .blaetter-pfeil[aria-label="Voriger Eintrag"] { margin-left: auto; }
 .schwebefenster-kopf > .blaetter-pfeil + .blaetter-pfeil + .hinaus-knopf { margin-left: calc(4 * var(--px)); }
 /* gemeinsamer Versand: die Unterlagen je LV nebeneinander (12.12.2026) */
-.vm-unterlagen { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(340 * var(--px)), 1fr)); gap: calc(10 * var(--px)); margin-bottom: calc(10 * var(--px)); }
+.vr-lv { margin: calc(10 * var(--px)) 0 calc(2 * var(--px)); font-size: calc(13 * var(--px)); }   /* gemeinsamer Versand: je LV seine Dateien (14.12.2026) */
+.vr-optionen { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)) calc(18 * var(--px)); padding: calc(8 * var(--px)) 0; border-top: 1px solid var(--rand); }   /* Optionen einmal für alle */
 /* Mailclient: Anhänge unter dem Text (12.12.2026) */
 .ml-dateien { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); }
 .ml-datei { display: inline-flex; align-items: center; gap: calc(6 * var(--px)); padding: calc(2 * var(--px)) calc(4 * var(--px)) calc(2 * var(--px)) calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(6 * var(--px)); font-size: calc(13 * var(--px)); }
