@@ -97,8 +97,11 @@ export function Tabelle(p: {
   onWahl: (id: string | null) => void;
   onOeffnen?: (z: Zeile) => void;               // Enter: den Eintrag rechts in der Karte zeigen
   onDoppelklick?: (z: Zeile) => void;           // Doppelklick: den Eintrag öffnen (ohne Angabe wie Enter)
-  filter?: Record<string, string>;              // Filterzeile: Text je Spalte (gefiltert wird außerhalb – so stimmt auch der Zähler)
+  // Filterzeile (14.12.2026: in jeder Tabelle): ohne Angabe filtert die Tabelle selbst – „enthält“ je Spalte, verglichen mit dem Text der Zelle.
+  // filter/onFilter: die Ansicht filtert selbst (z. B. wenn ein Spaltenfilter fest werden und links in die Filter wandern soll)
+  filter?: Record<string, string>;
   onFilter?: (feld: string, text: string) => void;
+  ohneFilterzeile?: boolean;                    // Stellschraube: keine Filterzeile
   onFilterFest?: (feld: string, text: string) => void;   // Enter oder Vorschlag: der Wert wird ein fester Filter (wandert nach links)
   filterWerte?: (f: Feld) => string[];          // alle Werte der Spalte (ungefiltert) – für die Vorschläge im Filterfeld
   onZelle?: (z: Zeile, f: Feld, w: Wert) => string | undefined;   // Wert aus der Zelle übernehmen; liefert den Fehlertext, wenn er nicht passt
@@ -227,7 +230,7 @@ export function Tabelle(p: {
   const istGewaehlt = createSelector(() => p.gewaehlt);
   const [inArbeit, setInArbeit] = createSignal<{ id: string; feld: string; fehler?: string; start?: string } | null>(null);
   const [zelle, setZelle] = createSignal<{ id: string; feld: string } | null>(null);   // zuletzt angeklickte Zelle – Tippen schreibt hinein
-  const kopfHoehe = () => (p.onFilter ? 71 : 35) + (p.gruppenKopf ? 24 : 0);
+  const kopfHoehe = () => (filterZeile() ? 71 : 35) + (p.gruppenKopf ? 24 : 0);
   let kasten!: HTMLDivElement;
 
   // feste Reihenfolge: gilt, bis im Kopf sortiert wird (ohne onSort – mit onSort sortiert außen, z. B. der Server)
@@ -237,7 +240,16 @@ export function Tabelle(p: {
     if (!p.reihenfolgeFest || p.onSort) { setSort((s) => ({ feld, ab: s.feld === feld ? !s.ab : false })); return; }
     const k = kopfSort(); setKopfSort(k?.feld !== feld ? { feld, ab: false } : k.ab ? null : { feld, ab: true });
   };
-  const sortiert = createMemo(() => (p.reihenfolgeFest ? (kopfSort() && !p.onSort ? sortieren(p.zeilen, m, kopfSort()!) : p.zeilen) : sortieren(p.zeilen, m, sort())));
+  // Filterzeile: von außen gesteuert oder hier – dann zählt der Text, den die Zelle zeigt
+  const [eigenerFilter, setEigenerFilter] = createSignal<Record<string, string>>({});
+  const filterZeile = () => !p.ohneFilterzeile;
+  const filterText = (f: string) => (p.onFilter ? p.filter?.[f] : eigenerFilter()[f]) ?? '';
+  const filterSetzen = (f: string, t: string) => (p.onFilter ? p.onFilter(f, t) : setEigenerFilter({ ...eigenerFilter(), [f]: t }));
+  const gefiltert = createMemo(() => {
+    const aktiv = p.onFilter ? [] : Object.entries(eigenerFilter()).filter(([, t]) => t.trim()).map(([n, t]) => [m.felder.find((f) => f.name === n), t.trim().toLocaleLowerCase('de')] as const).filter((x): x is readonly [Feld, string] => !!x[0]);
+    return aktiv.length ? p.zeilen.filter((z) => aktiv.every(([f, t]) => zellText(z, f).toLocaleLowerCase('de').includes(t))) : p.zeilen;
+  });
+  const sortiert = createMemo(() => (p.reihenfolgeFest ? (kopfSort() && !p.onSort ? sortieren(gefiltert(), m, kopfSort()!) : gefiltert()) : sortieren(gefiltert(), m, sort())));
   createEffect(() => p.onReihe?.(sortiert().map((z) => z.id)));
   const fenster = createMemo(() => {
     const von = Math.max(0, Math.floor(rollen().oben / ZEILENHOEHE()) - 8);
@@ -410,8 +422,8 @@ export function Tabelle(p: {
             </tr>
           </Show>
           <tr onContextMenu={(e) => { e.preventDefault(); spaltenAuf(e); }}>
-            <Show when={p.auswahl}>{(a) => <th class="haken-zelle" rowSpan={p.onFilter ? 2 : 1}><KopfHaken auswahl={a()} reihe={reihe} /></th>}</Show>
-            <Show when={p.zeilenNummern}><th class="nummer-zelle" style={nummerLinks()} rowSpan={p.onFilter ? 2 : 1} /></Show>
+            <Show when={p.auswahl}>{(a) => <th class="haken-zelle" rowSpan={filterZeile() ? 2 : 1}><KopfHaken auswahl={a()} reihe={reihe} /></th>}</Show>
+            <Show when={p.zeilenNummern}><th class="nummer-zelle" style={nummerLinks()} rowSpan={filterZeile() ? 2 : 1} /></Show>
             <For each={gezeigt()}>{(f) => istStreifen(f) ? <th class="streifen" /> : (
               <th style={fest(f)} classList={{ zahl: f.art === 'zahl', 'feste-spalte': links()[f.name] !== undefined, 'feste-letzte': f.name === letzteFeste() }} aria-sort={zeigt()?.feld === f.name ? (zeigt()!.ab ? 'descending' : 'ascending') : 'none'} {...spalten.ziehbar(f.name)}>
                 <button onClick={() => kopfKlick(f.name)}>
@@ -421,10 +433,10 @@ export function Tabelle(p: {
               </th>
             )}</For>
           </tr>
-          <Show when={p.onFilter}>
+          <Show when={filterZeile()}>
             <tr class="filterzeile">
               <For each={gezeigt()}>{(f) => istStreifen(f) ? <th class="streifen" /> : (
-                <th style={fest(f)} classList={{ 'feste-spalte': links()[f.name] !== undefined, 'feste-letzte': f.name === letzteFeste() }}><FilterFeld f={f} text={p.filter?.[f.name] ?? ''} werte={() => p.filterWerte?.(f) ?? []} onText={(t) => p.onFilter!(f.name, t)} onFest={p.onFilterFest ? (t) => p.onFilterFest!(f.name, t) : undefined}
+                <th style={fest(f)} classList={{ 'feste-spalte': links()[f.name] !== undefined, 'feste-letzte': f.name === letzteFeste() }}><FilterFeld f={f} text={filterText(f.name)} werte={() => p.filterWerte?.(f) ?? [...new Set(p.zeilen.map((z) => zellText(z, f)).filter(Boolean))]} onText={(t) => filterSetzen(f.name, t)} onFest={p.onFilterFest ? (t) => p.onFilterFest!(f.name, t) : undefined}
                   onWeiter={() => { kasten.focus(); if (!sortiert().some((z) => z.id === p.gewaehlt)) waehle(sortiert()[0]); }} /></th>
               )}</For>
             </tr>

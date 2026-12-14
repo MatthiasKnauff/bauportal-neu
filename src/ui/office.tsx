@@ -165,13 +165,11 @@ const PLATZHALTER: ObjektModell = { name: 'office_platzhalter', titel: 'Platzhal
 export function OfficeEinstellungen() {
   const [v] = createResource(() => ruf<{ ordner: string; vorlagen: { name: string }[] }>('/api/office/vorlagen').catch((e: Error) => ({ ordner: '', vorlagen: [], fehler: e.message })));
   const [ph] = createResource(() => ruf<{ allgemein: Ph[]; projekt: Ph[]; verweise: { titel: string; felder: Ph[] }[]; buero: Ph[]; eigen: Ph[] }>('/api/office/platzhalter'));
-  const [filter, setFilter] = createSignal<Record<string, string>>({});
   const kopieren = (n: string) => void navigator.clipboard?.writeText(`{${n}}`).then(() => hinweis(`{${n}} kopiert – in die Vorlage einfügen.`));
   const alle = () => { const p = ph(); return p ? [...p.allgemein.map((x) => ({ ...x, gruppe: 'Allgemein' })), ...p.projekt.map((x) => ({ ...x, gruppe: 'Projekt' })),
     ...p.verweise.flatMap((g) => g.felder.map((x) => ({ ...x, gruppe: `Projekt → ${g.titel}` }))), ...p.buero.map((x) => ({ ...x, gruppe: 'Büro' })), ...p.eigen.map((x) => ({ ...x, gruppe: 'Eigene Variablen' }))] : []; };
-  // als Tabelle wie überall (05.12.2026): Filterzeile je Spalte, Spaltenauswahl, Sortieren – Klick auf eine Zeile kopiert
+  // als Tabelle wie überall (05.12.2026): Filterzeile je Spalte (filtert die Tabelle selbst), Spaltenauswahl, Sortieren – Klick auf eine Zeile kopiert
   const zeilen = () => alle().map((x) => ({ id: x.name, geloescht: false, werte: { name: `{${x.name}}`, titel: x.titel, gruppe: x.gruppe } })) as unknown as Zeile[];
-  const gezeigt = () => zeilen().filter((z) => Object.entries(filter()).every(([f, t]) => !t.trim() || String(z.werte[f] ?? '').toLocaleLowerCase('de').includes(t.trim().toLocaleLowerCase('de'))));
   return <Rahmen schluessel="verwaltung.app_office" inhalt={<section class="blatt frei">
     <Kartenrahmen label="Office" titel="Office">
       <p class="still-text">Word-, Excel- und PowerPoint-Dateien direkt im Bauportal öffnen und bearbeiten. Neue Dateien entstehen in jeder App mit Dateien über „Neu ▸ aus Vorlage“ – aus den Büro-Vorlagen, dazu „Kopfbogen“ und „Geschäftsbrief“ aus dem Briefbogen des Büros.</p>
@@ -184,8 +182,7 @@ export function OfficeEinstellungen() {
       </Kartenrahmen>
       <Kartenrahmen label="Platzhalter" titel="Platzhalter">
       <p class="still-text klein-text">In geschweiften Klammern in einer Vorlage – beim Anlegen setzt das Bauportal den Wert ein. Mehrere zur Wahl: {'{bauherr.name|projekt.bauherr}'} – der erste mit Wert. Klick kopiert.</p>
-      <div class="office-platzhalter"><Tabelle modell={PLATZHALTER} zeilen={gezeigt()} gewaehlt={null} onWahl={(id) => { if (id) kopieren(id); }}
-        filter={filter()} onFilter={(f, t) => setFilter({ ...filter(), [f]: t })} filterWerte={(f) => zeilen().map((z) => String(z.werte[f.name] ?? ''))}
+      <div class="office-platzhalter"><Tabelle modell={PLATZHALTER} zeilen={zeilen()} gewaehlt={null} onWahl={(id) => { if (id) kopieren(id); }}
         leer={ph() ? 'Kein Platzhalter passt.' : 'Wird gelesen …'} /></div>
     </Kartenrahmen>
   </section>} />;

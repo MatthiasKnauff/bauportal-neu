@@ -55,6 +55,11 @@ ok(/Stand \d\d\.\d\d\., \d\d:\d\d/.test(await a.locator('.zaehler').first().inne
   await l.getByRole('radio', { name: 'jederzeit' }).click(); await a.waitForTimeout(200);
   await l.getByRole('radio', { name: '☰ Liste' }).click(); await a.waitForTimeout(300);
   ok(await a.locator('.kachelliste').count() === 0, 'Liste statt Kacheln');
+  // Spaltenfilter (14.12.2026: in jeder Tabelle, filtert der Baustein selbst)
+  { const zeilen = () => a.locator('.platz-mitte tbody tr:not([aria-hidden])').count(), vorher = await zeilen();
+    const f = a.locator('.platz-mitte thead .filterzeile th').first().locator('input'); await f.fill('Riss.j'); await a.waitForTimeout(400);
+    { const n = await zeilen(), t = (await a.locator('.platz-mitte tbody').first().innerText()).replace(/\s+/g, ' ').slice(0, 200), k = await a.locator('.platz-mitte thead .filterzeile th').count(); ok(vorher > 1 && n === 1 && /Riss/.test(t), `Spaltenfilter: ${vorher} → ${n} Zeile („Riss“) – ${k} Filterfelder – ${t}`); }
+    await f.fill(''); await a.waitForTimeout(300); }
   await l.getByRole('radio', { name: 'M' }).click(); await a.waitForTimeout(300); }
 // Vorschaubilder wie bisher: was fehlt, zeigt „Vorschau folgt“ und wird nachgeladen, sobald es zu sehen ist
 { let n = 0; for (let i = 0; i < 20 && !n; i++) { await a.waitForTimeout(1000); n = await a.locator('.kachelliste-eintrag', { hasText: 'Riss.jpg' }).locator('img').count(); }
