@@ -6,7 +6,7 @@ import { Show, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { holen, merken } from '../unterbau/speicher';
 import { Kreuz } from './kreuz';
-import { herausziehen, hereinholen } from '../unterbau/ausserhalb';
+import { herausziehen, hereinholen, type Loesart } from '../unterbau/ausserhalb';
 import { FensterHinaus, HinausKnopf } from './hinausknopf';
 
 /** hg: Höhe, an der Ecke gezogen (05.12.2026 – vorher „h“, gemerkt auch ohne Ziehen; das alte gilt nicht mehr) */
@@ -23,16 +23,16 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
   /** blättern wie bisher: ↑ ↓ im Kopf; ↑ ↓ (nicht in Feldern), Bild↑/Bild↓ und Alt + ← → */
   blaettern?: { schritt: (s: -1 | 1) => void; vor: boolean; nach: boolean };
   /** gleich als freies Fenster außerhalb des Browsers öffnen (z. B. die rechte Seite über ⧉, 12.12.2026) */
-  gleichHinaus?: boolean;
+  gleichHinaus?: Loesart;   // gleich gelöst öffnen, auf diese Art
   /** das freie Fenster wurde zurückgeholt („Zurück zum Tab“ des Browsers) – z. B. die rechte Seite wieder andocken statt als bewegliches Fenster */
   onHereinholen?: () => void;
 }) {
   let feld!: HTMLDivElement;
   // losgelöst über „Loslösen“ im Kopf (11.12.2026): das Fenster steht dann als freies Fenster außerhalb des Browsers (unterbau/ausserhalb)
   const [draussen, setDraussen] = createSignal(false);
-  const hinaus = () => {
+  const hinaus = (art: Loesart = 'oben') => {
     const alt = feld.getAttribute('style') ?? '';
-    void herausziehen(feld, { b: feld.offsetWidth, h: feld.offsetHeight }, () => { setDraussen(false); feld.setAttribute('style', alt); p.onHereinholen?.(); }).then((ok) => {
+    void herausziehen(feld, { b: feld.offsetWidth, h: feld.offsetHeight }, () => { setDraussen(false); feld.setAttribute('style', alt); p.onHereinholen?.(); }, art).then((ok) => {
       if (!ok) return;
       setDraussen(true); feld.removeAttribute('style');   // draußen füllt es das eigene Fenster (CSS .schwebefenster.draussen)
       feld.ownerDocument.addEventListener('keydown', taste, true);
@@ -81,7 +81,7 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
     if (p.unter) { const r = p.unter.getBoundingClientRect(); setzen(Math.min(r.left, innerWidth - feld.offsetWidth - 10), r.bottom + 4); }
     else setzen(Math.min(l.x, innerWidth - 140), l.y);
     document.addEventListener('keydown', taste, true);
-    if (p.gleichHinaus) hinaus();
+    if (p.gleichHinaus) hinaus(p.gleichHinaus);
     // Größe an der Ecke geändert (CSS resize): merken
     if (p.passend) return;
     // Größe an der Ecke geändert: nur merken, solange jemand mit der Maus zieht – sonst merkte sich das Fenster die Höhe seines Inhalts,

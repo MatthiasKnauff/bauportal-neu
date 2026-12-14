@@ -6,7 +6,7 @@
 import type { JSX } from 'solid-js';
 import { Show, createSignal, onCleanup, onMount } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { herausziehen, hereinholen, portalZiel } from '../unterbau/ausserhalb';
+import { herausziehen, hereinholen, portalZiel, type Loesart } from '../unterbau/ausserhalb';
 import { HinausKnopf } from './hinausknopf';
 import { handy } from '../unterbau/geraet';
 import { ziehenAmFenster } from '../unterbau/ziehen';
@@ -26,9 +26,9 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
   const [frage, setFrage] = createSignal<(() => void) | null>(null);
   const [versatz, setVersatz] = createSignal({ x: 0, y: 0 });
   const [draussen, setDraussen] = createSignal(false);
-  const hinaus = () => {
+  const hinaus = (art: Loesart = 'oben') => {
     const hinter = kasten.parentElement!, alt = versatz();
-    void herausziehen(hinter, { b: kasten.offsetWidth, h: kasten.offsetHeight }, () => { setDraussen(false); setVersatz(alt); }).then((ok) => {
+    void herausziehen(hinter, { b: kasten.offsetWidth, h: kasten.offsetHeight }, () => { setDraussen(false); setVersatz(alt); }, art).then((ok) => {
       if (!ok) return;
       setDraussen(true); setVersatz({ x: 0, y: 0 });
       hinter.ownerDocument.addEventListener('keydown', taste, true);

@@ -8,6 +8,7 @@ import { Zeichen, istZeichen } from './zeichen';
 import { FARBEN } from './seitenliste';
 import { Schwebefenster } from './schwebefenster';
 import { HinausKnopf, HinausKnopfDesFensters } from './hinausknopf';
+import type { Loesart } from '../unterbau/ausserhalb';
 import { karteImFenster } from '../unterbau/kartendialog';
 import { Seitenliste, type SeitenAbschnitt } from './seitenliste';
 import { Abfolgeleiste, type Schritt } from './abfolgeleiste';
@@ -181,8 +182,8 @@ export function Rahmen(p: {
       onClick={(e) => { e.stopPropagation(); setRechtsFrei(!rechtsFrei()); setRechtsSchwebt(false); }}><Zeichen name={rechtsFrei() ? 'andocken' : 'abdocken'} groesse={HEFT_GROESSE} /></button>);
   // gelöst steht die rechte Seite als bewegliches Fenster über der Seite – mit „Loslösen“ daneben auch außerhalb des Browsers (baukasten/hinausknopf)
   // angedockt dazu ⧉: gleich als freies Fenster neben den Browser (Wunsch 12.12.2026) – „Zurück zum Tab“ dockt dann wieder an
-  const [gleichHinaus, setGleichHinaus] = createSignal(false);
-  const heftzweckeRechts = () => <><Show when={rechtsFrei()} fallback={<HinausKnopf hinaus={() => { setGleichHinaus(true); setRechtsFrei(true); setRechtsSchwebt(false); queueMicrotask(() => setGleichHinaus(false)); }} />}><HinausKnopfDesFensters /></Show>{loesenKnopf()}<Show when={!rechtsFrei()}>{heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}</Show></>;
+  const [gleichHinaus, setGleichHinaus] = createSignal<Loesart | undefined>();
+  const heftzweckeRechts = () => <><Show when={rechtsFrei()} fallback={<HinausKnopf hinaus={(art) => { setGleichHinaus(art); setRechtsFrei(true); setRechtsSchwebt(false); queueMicrotask(() => setGleichHinaus(undefined)); }} />}><HinausKnopfDesFensters /></Show>{loesenKnopf()}<Show when={!rechtsFrei()}>{heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}</Show></>;
   p.steuer?.({ detailsZeigen: () => { if (rechtsZu() && !rechtsFrei()) setRechtsSchwebt(true); }, detailsZuklappen: () => { setRechtsZu(true); setRechtsSchwebt(false); }, heftzweckeRechts });
   const linksInhalt = () => (<>
     <div class="platz-kopf nur-breit-flex"><span>{p.baumTitel ?? ''}</span>{heftzwecke(linksZu, setLinksZu, setLinksSchwebt)}</div>

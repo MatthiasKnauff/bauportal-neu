@@ -11,12 +11,15 @@ import { DelegatedEvents, delegateEvents } from 'solid-js/web';
 type Bip = { requestWindow: (o: { width: number; height: number }) => Promise<Window>; window: Window | null };
 const bip = (): Bip | undefined => (window as unknown as { documentPictureInPicture?: Bip }).documentPictureInPicture;
 
+/** Wie das Fenster gelöst wird (Entscheidung 14.12.2026): „oben“ als Bild-im-Bild (immer über allen Programmen, der Browser begrenzt die Größe
+ *  auf etwa 80 % des Bildschirms) oder „fenster“ als eigenes Browserfenster (frei groß, liegt aber nicht von selbst obenauf). */
+export type Loesart = 'oben' | 'fenster';
 /** Kann der Browser das? (Edge und Chrome ab 116, nicht Firefox/Safari) */
 export const herausziehbar = (): boolean => !!bip();
 /** „Loslösen“ gedrückt: geht es, true – sonst sagt ein Hinweis, warum nicht (Fehler 11.12.2026: über http://192.168… tat sich
  *  nichts, weil der Browser Bild-im-Bild nur auf sicheren Seiten – https – anbietet; niemand erfuhr den Grund). */
-export function hinausMoeglich(): boolean {
-  if (herausziehbar()) return true;
+export function hinausMoeglich(art: Loesart = 'oben'): boolean {
+  if (art === 'fenster' || herausziehbar()) return true;
   hinweis(window.isSecureContext ? 'Fenster außerhalb des Browsers gehen nur in Edge und Chrome.'
     : 'Fenster außerhalb des Browsers gehen nur über die sichere Adresse (https://…) – diese Seite ist über http geöffnet, da bietet der Browser das nicht an.');
   return false;
@@ -27,16 +30,21 @@ const [draussen, setDraussen] = createSignal<{ el: HTMLElement; doc: Document } 
 export const fensterDraussen = draussen;
 
 /** Das Element in ein Bild-im-Bild-Fenster holen; onZurueck läuft, wenn es wieder in der Seite steht (Fenster geschlossen). */
-export async function herausziehen(el: HTMLElement, groesse: { b: number; h: number }, onZurueck: () => void): Promise<boolean> {
-  const b = bip(); if (!b) return false;
-  b.window?.close();   // nur eines je Tab: das vorige kommt zurück
-  let w: Window;
+let offen: Window | null = null;   // nur eines je Tab – ob Bild-im-Bild oder eigenes Fenster
+// ein eigenes Fenster überlebte sonst die Seite (Bild-im-Bild schließt der Browser selbst)
+addEventListener('pagehide', () => offen?.close());
+export async function herausziehen(el: HTMLElement, groesse: { b: number; h: number }, onZurueck: () => void, art: Loesart = 'oben'): Promise<boolean> {
+  const b = bip(); if (art === 'oben' && !b) return false;
+  offen?.close(); b?.window?.close();   // nur eines je Tab: das vorige kommt zurück
+  let w: Window | null;
   // der Browser öffnet nur kurz (etwa 5 s) nach einem Klick oder dem Drücken der Maustaste – nach längerem Ziehen lehnt er ab
-  // nie größer als der Bildschirm; die Stelle bestimmt der Browser (er merkt sich, wohin das Fenster zuletzt geschoben wurde – eine Seite
-  // kann ein solches Fenster nicht verschieben)
+  // nie größer als der Bildschirm; beim Bild-im-Bild bestimmt der Browser die Stelle (er merkt sich, wohin das Fenster zuletzt geschoben wurde)
   const breit = Math.min(Math.round(groesse.b), Math.round(screen.availWidth * 0.8)), hoch = Math.min(Math.round(groesse.h), Math.round(screen.availHeight * 0.8));
-  try { w = await b.requestWindow({ width: breit, height: hoch }); }
-  catch { hinweis('Der Browser hat das Fenster außerhalb nicht geöffnet.'); return false; }
+  try { w = art === 'oben' ? await b!.requestWindow({ width: breit, height: hoch }) : window.open('', '_blank', `popup,width=${breit},height=${hoch}`); }
+  catch { w = null; }
+  if (!w) { hinweis(art === 'oben' ? 'Der Browser hat das Fenster außerhalb nicht geöffnet.' : 'Der Browser hat das Fenster nicht geöffnet – vielleicht blockiert er Popups für diese Seite.'); return false; }
+  offen = w;
+  if (art === 'fenster') w.document.title = el.getAttribute('aria-label') ?? document.title;
   const d = w.document;
   // Aussehen wie in der Seite: dieselben Stilblätter, dieselben Klassen und Variablen an html und body (Design, Dunkel, Größe)
   for (const s of document.querySelectorAll('link[rel="stylesheet"], style')) d.head.append(s.cloneNode(true));
@@ -48,6 +56,7 @@ export async function herausziehen(el: HTMLElement, groesse: { b: number; h: num
   d.body.append(el);
   setDraussen({ el, doc: d });
   w.addEventListener('pagehide', () => {
+    if (offen === w) offen = null;
     setDraussen(null);
     if (platz?.isConnected) platz.insertBefore(el, danach?.parentNode === platz ? danach : null);
     onZurueck();
@@ -56,7 +65,7 @@ export async function herausziehen(el: HTMLElement, groesse: { b: number; h: num
 }
 
 /** Das herausgezogene Fenster schließen (es kommt dabei zurück in die Seite). */
-export const hereinholen = (el: HTMLElement): void => { if (draussen()?.el === el) bip()?.window?.close(); };
+export const hereinholen = (el: HTMLElement): void => { if (draussen()?.el === el) offen?.close(); };
 
 /** Wohin ein Portal (Auswahlliste, Kalender, Dialog) gehört: liegt der Auslöser in einem herausgezogenen Fenster, dorthin. */
 export const portalZiel = (aus?: Element | null): HTMLElement => {
