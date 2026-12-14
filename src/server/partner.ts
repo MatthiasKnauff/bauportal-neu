@@ -33,7 +33,7 @@ import { jsonAus } from '../kern/werttext';
 import { MAILDATEI, mailLinkDatei } from './maildatei';
 
 const SCHLUESSEL = /^[A-Za-z0-9_-]{24,64}$/;
-const MIT_PASSWORT = new Set(['angebot', 'vergabe']);
+const MIT_PASSWORT = new Set(['angebot', 'angebote', 'vergabe']);
 
 interface Gefunden { id: string; f: Werte; projektName: string; buero: string; projektdaten: Projektdaten }
 
@@ -99,7 +99,7 @@ iframe{width:100%;height:calc(100vh - 140px);border:1px solid #e2e2dc;background
 .jkopf{display:flex;flex-wrap:wrap;gap:4px 14px;color:#555;font-size:14px;margin:8px 0 4px}details summary{cursor:pointer;font-weight:600;margin:18px 0 6px}details summary::marker{font-size:2em}
 table.kosten{width:100%;max-width:760px;border-collapse:collapse;background:#fff;border:1px solid #e2e2dc;margin:0 0 16px}table.kosten th,table.kosten td{padding:6px 10px;border-bottom:1px solid #eee;text-align:left}table.kosten .r{text-align:right;white-space:nowrap}table.kosten tr.s td{font-weight:700}.h{color:#666;font-size:13px}
 .ok{color:#2f6f4f;font-weight:600}.fehler{color:#a33;font-weight:600}
-.zugang{max-width:420px;margin:30px auto;background:#fff;border:1px solid #e2e2dc;border-radius:10px;padding:16px 18px}.zugang h1{margin:0 0 10px;font-size:20px}.zugang form{display:flex;flex-direction:column;gap:10px;margin:0 0 10px}.zugang label{display:flex;flex-direction:column;gap:4px;font-size:14px}.zugang input{font:inherit;padding:8px 10px;border:1px solid #cfcfc8;border-radius:8px}.zugang .haupt{align-self:flex-start;font:inherit;padding:7px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}.zugang .hinweis{background:#fff4d6;color:#5b4300;padding:8px 10px;border-radius:8px}.knopf-link{border:0;background:none;color:#2f6f4f;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
+.sammel-lvs{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}.sammel-lvs li{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.sammel-lvs span{color:#666}.sammel-zurueck{margin:0 0 10px}.zugang{max-width:420px;margin:30px auto;background:#fff;border:1px solid #e2e2dc;border-radius:10px;padding:16px 18px}.zugang h1{margin:0 0 10px;font-size:20px}.zugang form{display:flex;flex-direction:column;gap:10px;margin:0 0 10px}.zugang label{display:flex;flex-direction:column;gap:4px;font-size:14px}.zugang input{font:inherit;padding:8px 10px;border:1px solid #cfcfc8;border-radius:8px}.zugang .haupt{align-self:flex-start;font:inherit;padding:7px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}.zugang .hinweis{background:#fff4d6;color:#5b4300;padding:8px 10px;border-radius:8px}.knopf-link{border:0;background:none;color:#2f6f4f;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
 table.lv td{vertical-align:top}.pfotos{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.pfotos img{height:90px;max-width:160px;object-fit:cover;border:1px solid #cfcfc8;border-radius:6px;display:block}.pfotos img.lv-skizze{height:auto;max-height:180px;max-width:180px;object-fit:contain;border:0;border-radius:0}table.lv tr.titel{cursor:pointer}table.lv .klapp{display:inline-block;width:1em;color:#444;font-size:2.1em;line-height:.5;vertical-align:middle}table.lv .kt{font-weight:600}table.kosten textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.kosten .lt{margin:4px 0 0;font-size:13px;color:#444}table.lv .lt{margin:4px 0 0;font-size:13px;color:#444;line-height:1.4}table.lv .lt:empty{display:none}table.lv tr.titel td{background:#f3f3f0}table.lv tr.rot td{background:#fbebeb}table.lv tr.nachfrage td{background:#fff6d6}p.hinweis.nachfrage{background:#fff6d6;border:1px solid #e6c65c;border-radius:8px;padding:8px 12px}input.z{width:96px;text-align:right;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}input.e{width:60px;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px}table.lv input[type=text]:not(.z){width:100%;font:inherit;padding:4px 6px;border:1px solid #cfcfc8;border-radius:6px;box-sizing:border-box}.kond{display:flex;gap:16px;flex-wrap:wrap}.summe{font-size:16px}.knoepfe button,form.gaeb button,button.zweit{font:inherit;padding:8px 16px;border:1px solid #2f6f4f;border-radius:999px;background:#2f6f4f;color:#fff;cursor:pointer}button.zweit{background:#fff;color:#2f6f4f}textarea#pa-bem{display:block;width:100%;max-width:760px;min-height:70px;font:inherit;padding:8px;border:1px solid #cfcfc8;border-radius:8px;box-sizing:border-box}
 @media (max-width:760px){.nur-gross{display:none}}@media (min-width:761px){.nur-klein{display:none}}
 .angebot{max-width:1080px;margin:0 auto}.titelkarte{background:linear-gradient(135deg,#eef5f0,#fff);border:1px solid #d6e5da;border-radius:14px;padding:16px 18px;margin:0 0 14px}.titelkarte h2{margin:0 0 4px}h3.schritt{display:flex;align-items:center;gap:10px;font-size:17px;margin:0 0 10px}h3.schritt .nr{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#2f6f4f;color:#fff;font-size:14px;font-weight:700;flex:none}.dateiwahl{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}.dateiwahl.klein{margin:0 0 10px}.knopf.haupt{background:#2f6f4f;border-color:#2f6f4f;color:#fff;font-weight:600}.block.abgeben{border-color:#2f6f4f;box-shadow:0 2px 10px rgba(47,111,79,.12)}.unterschreiben{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.unterschreiben .zeichnen-form{flex:1 1 360px}.angebot h2{margin:6px 0 2px;font-size:21px}.block{background:#fff;border:1px solid #e2e2dc;border-radius:12px;padding:14px 16px;margin:0 0 14px}
@@ -252,6 +252,26 @@ export const JE_TAG = 20;
 
 /** Ein PDF zum Herunterladen – nie zwischengespeichert. */
 const pdfSenden = (reply: FastifyReply, name: string, pdf: Buffer) => reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`).send(pdf);
+/** Sammel-Link (14.12.2026): die Links seiner LVs, die noch gelten – mit LV, Abgabe und ob schon abgegeben. */
+async function sammelLvs(db: Db, f: Werte): Promise<{ schluessel: string; lv: string; abgabe: string; eingang: string; vorschau?: string }[]> {
+  const ids = String(f.ziel ?? '').split(',').filter(Boolean);
+  if (!ids.length) return [];
+  return (await db.query(`select f.schluessel, l.nummer, l.name, l.abgabe, a.eingang from o_freigabe f join o_angebot a on a.id::text = f.ziel join o_lv l on l.id = a.lv
+    where f.id::text = any($1) and not f.geloescht and f.zurueckgezogen is not true and not a.geloescht and not l.geloescht order by l.nummer, l.name`, [ids])).rows
+    .map((z) => ({ schluessel: String(z.schluessel), lv: [z.nummer, z.name].filter(Boolean).join(' · '), abgabe: z.abgabe ? String(z.abgabe).slice(0, 10) : '', eingang: z.eingang ? String(z.eingang).slice(0, 10) : '' }));
+}
+/** Die Seite des Sammel-Links: je LV eine Zeile, jedes LV wird auf seiner Seite einzeln abgegeben. */
+function sammelHtml(lvs: Awaited<ReturnType<typeof sammelLvs>>): string {
+  return `<section class="block"><h1>Ihre Angebotsanfrage</h1><p>Für jedes Leistungsverzeichnis geben Sie Ihr Angebot einzeln ab – öffnen, Preise eintragen, „Jetzt bin ich fertig“.</p>
+    <ul class="sammel-lvs">${lvs.map((x) => `<li><a class="knopf" href="${x.vorschau ?? `/partner/${encodeURIComponent(x.schluessel)}`}">${sicher(x.lv)}</a>
+      <span>${x.eingang ? `abgegeben am ${datum(x.eingang)}` : x.abgabe ? `Abgabe bis ${datum(x.abgabe)}` : 'offen'}</span></li>`).join('')}</ul></section>`;
+}
+/** Gehört ein LV-Link zu einem Sammel-Link, führt oben ein Link zurück zur Übersicht. */
+async function zurSammlung(db: Db, freigabe: string): Promise<string> {
+  const z = (await db.query(`select schluessel from o_freigabe where inhalt = 'angebote' and not geloescht and zurueckgezogen is not true and $1::text = any(string_to_array(ziel, ',')) limit 1`, [freigabe])).rows[0];
+  return z ? `<p class="sammel-zurueck"><a href="/partner/${encodeURIComponent(String(z.schluessel))}">← alle Leistungsverzeichnisse</a></p>` : '';
+}
+
 export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; eingang: Eingangsstelle; dateien: Partnerdateien }): void {
   const { db, register } = e;
   // Online-Angebot: speichern, „Jetzt bin ich fertig“, um Verlängerung bitten, GAEB-Datei einlesen – jeder Stand wird ein Eingang
@@ -268,14 +288,14 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     inner.post('/partner/:s/passwort', async (req, reply) => {
       const s = (req.params as { s: string }).s, g = await angebotLink(s);
       if (!g) return antwort(reply, 404, UNGUELTIG);
-      const zurueck = feld(req, 'zurueck'), grund = await festlegen(db, reply, g.id, s, feld(req, 'passwort'), feld(req, 'wiederholen'), zurueck);
+      const zurueck = feld(req, 'zurueck'), grund = await festlegen(db, reply, g.id, feld(req, 'passwort'), feld(req, 'wiederholen'), zurueck);
       if (grund && zurueck) return reply.code(303).header('location', `/partner/${encodeURIComponent(s)}/neu/${encodeURIComponent(zurueck)}?m=${grund}`).send();
       return hin(reply, s, grund ?? '');
     });
     inner.post('/partner/:s/anmelden', async (req, reply) => {
       const s = (req.params as { s: string }).s, g = await angebotLink(s);
       if (!g) return antwort(reply, 404, UNGUELTIG);
-      return hin(reply, s, (await passwortPruefen(db, reply, g.id, s, feld(req, 'passwort'))) ?? '');
+      return hin(reply, s, (await passwortPruefen(db, reply, g.id, feld(req, 'passwort'))) ?? '');
     });
     // „Passwort vergessen“: der Link zum Neusetzen geht über das Bauportal an die hinterlegte Adresse (Eingang, beim nächsten Abgleich)
     inner.post('/partner/:s/vergessen', async (req, reply) => {
@@ -473,7 +493,11 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       // Adresse des Portals, die z. B. vor dem Umzug noch auf eine Adresse zeigt, die es noch nicht gibt (Fehler 07.12.2026)
       const t = zeichnenLink(g.id, (req.params as { s: string }).s), basis = `${req.protocol}://${req.host}`;
       const qr = await QRCode.toString(`${basis}/partner/${s}/zeichnen/${t}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
-      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${angebotHtml(l, `/partner/${s}`, g.f, String((req.query as { m?: string }).m ?? ''), { t, qr }, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml(s, await fragenVon(db, g.id), !angebotZu(l)))}</main>`, ANGEBOT_SKRIPT));
+      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${await zurSammlung(db, g.id)}${angebotHtml(l, `/partner/${s}`, g.f, String((req.query as { m?: string }).m ?? ''), { t, qr }, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml(s, await fragenVon(db, g.id), !angebotZu(l)))}</main>`, ANGEBOT_SKRIPT));
+    }
+    if (g.f.inhalt === 'angebote') {   // Sammel-Link: mehrere LVs einer Firma (14.12.2026) – mit dem Passwort des Links, das auch auf den LV-Seiten gilt
+      const z = await zugang(db, req, g.id), m = String((req.query as { m?: string }).m ?? '');
+      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${z !== 'drin' ? zugangHtml(z, (req.params as { s: string }).s, m) : sammelHtml(await sammelLvs(db, g.f))}</main>`));
     }
     if (g.f.inhalt === 'vergabe') {   // Freigabe der Vergabe durch die Bauherr:in – wie das Online-Angebot nur mit dem Passwort des Links
       const z = await zugang(db, req, g.id), m = String((req.query as { m?: string }).m ?? '');
@@ -495,7 +519,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
   // Link zum Neusetzen des Passworts (aus der Mail „Passwort vergessen“, eine Stunde gültig)
   app.get('/partner/:s/neu/:t', async (req, reply) => {
     const { s, t } = req.params as { s: string; t: string }, g = await freigabeZu(db, register, s);
-    if (!g || g.f.inhalt !== 'angebot') return antwort(reply, 404, UNGUELTIG);
+    if (!g || !MIT_PASSWORT.has(String(g.f.inhalt))) return antwort(reply, 404, UNGUELTIG);
     const gilt = await zuruecksetzenGilt(db, g.id, t);
     return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `<main>${gilt ? zugangHtml('neu', s, String((req.query as { m?: string }).m ?? ''), t) : zugangHtml('anmelden', s, 'abgelaufen')}</main>`));
   });
@@ -541,6 +565,23 @@ async function quittungSenden(reply: FastifyReply, l: Lage, dateien: Partnerdate
 }
 export function bieteransichtRoute(app: FastifyInstance, e: { db: Db; register: Modulregister; dateien: Partnerdateien; darfLesen: (req: FastifyRequest, lv: string) => Promise<boolean>;
   nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+  // mehrere LVs im gemeinsamen Versand (14.12.2026): die Übersicht des Sammel-Links, je LV zu seiner Vorschau
+  app.get('/api/bieteransicht/sammel/:lvs', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    const ids = (req.params as { lvs: string }).lvs.split(',').filter(Boolean), lvs: Awaited<ReturnType<typeof sammelLvs>> = [];
+    let projekt = '';
+    for (const id of ids) {
+      if (!(await e.darfLesen(req, id))) continue;
+      const z = (await e.db.query('select l.nummer, l.name, l.abgabe, p.name as projekt from o_lv l join o_projekt p on p.id = l.projekt where l.id::text = $1 and not l.geloescht', [id])).rows[0];
+      if (!z) continue;
+      projekt = String(z.projekt ?? '');
+      lvs.push({ schluessel: '', lv: [z.nummer, z.name].filter(Boolean).join(' · '), abgabe: z.abgabe ? String(z.abgabe).slice(0, 10) : '', eingang: '', vorschau: `/api/bieteransicht/${encodeURIComponent(id)}?sammel=${ids.map(encodeURIComponent).join(',')}` });
+    }
+    if (!lvs.length) return antwort(reply, 404, UNGUELTIG);
+    const buero = String((await e.db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? ''), logo = await logoDaten(e.db);
+    const kopf = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(buero)}</b><small>${sicher(projekt)}</small></div></header>`;
+    const hinweis = '<p class="fehler" style="margin:0 0 12px">Vorschau fürs Büro: So sieht eine Firma mit mehreren LVs ihren Link nach dem Anmelden.</p>';
+    return antwort(reply, 200, seite(`Bieteransicht ${projekt}`, `${kopf}<main>${hinweis}${sammelHtml(lvs)}</main>`));
+  });
   app.get('/api/bieteransicht/:lv', { preHandler: e.nurAngemeldet }, async (req, reply) => {
     const lv = (req.params as { lv: string }).lv;
     if (!(await e.darfLesen(req, lv))) return antwort(reply, 404, UNGUELTIG);
@@ -553,7 +594,10 @@ export function bieteransichtRoute(app: FastifyInstance, e: { db: Db; register: 
     const hinweis = '<p class="fehler" style="margin:0 0 12px">Vorschau fürs Büro: So sieht die Bieter:in die Seite nach dem Öffnen ihres Links (und dem Festlegen ihres Passworts). Eingaben sind hier gesperrt.</p>';
     // mit allem, was die Bieter:in sieht – auch dem Feld zum Unterschreiben (Fehler 10.12.2026: ohne Handy-Link fehlte es in der Vorschau)
     const innen = angebotHtml(l, `/api/bieteransicht/${encodeURIComponent(lv)}`, { gueltig_bis: l.lv.abgabe ?? '' }, '', { t: 'vorschau', qr: '<p class="h">(hier steht für die Bieter:in der QR-Code fürs Handy)</p>' }, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml('vorschau', [], true));
-    return antwort(reply, 200, seite(`Bieteransicht ${projekt}`, `${kopf}<main>${hinweis}<fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${innen}</fieldset></main>`, ANGEBOT_SKRIPT));
+    // aus der Übersicht mehrerer LVs geöffnet: oben zurück, wie beim Sammel-Link der Bieter:in
+    const sammel = String((req.query as { sammel?: string }).sammel ?? '').split(',').filter((x) => /^[\w-]+$/.test(x));
+    const zurueck = sammel.length > 1 ? `<p class="sammel-zurueck"><a href="/api/bieteransicht/sammel/${sammel.map(encodeURIComponent).join(',')}">← alle Leistungsverzeichnisse</a></p>` : '';
+    return antwort(reply, 200, seite(`Bieteransicht ${projekt}`, `${kopf}<main>${hinweis}${zurueck}<fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${innen}</fieldset></main>`, ANGEBOT_SKRIPT));
   });
   // was die Seite verlinkt, auch hier (Fehler 10.12.2026: die Bieteransicht verwies auf „/partner/vorschau/x83“ – Download „x83.htm, keine Datei“)
   const lage = async (req: FastifyRequest) => { const lv = (req.params as { lv: string }).lv; return (await e.darfLesen(req, lv)) ? vorschauLage(e.db, e.register, lv) : null; };

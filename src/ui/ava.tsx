@@ -5,9 +5,9 @@ import { dateiZeigen } from './baukasten/ansehen';
 import { gewerkPasst } from '../module/ava/gewerkpasst';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import { dateiFrage, imVerzeichnisLoeschen } from './dateifrage';
-import type { Zeile } from '../kern/befehl';
+import type { Vorlage, Zeile } from '../kern/befehl';
 import { nachfassenFaellig, ruecklaufVon, ruecklaufZaehlen, nachtragNetto, ozVergleich, wertung, zaehlt, zahl, gewaehrleistungBis, sicherheitStand } from '../module/ava/rechnung';
-import type { Feld, ObjektModell, Werte } from '../kern/modell';
+import type { Feld, ObjektModell, Wert, Werte } from '../kern/modell';
 import { Dialog } from './baukasten/dialog';
 import { PositionKarte } from './positionkarte';
 import { herkunftLesen } from '../module/ava/kopierquelle';
@@ -567,6 +567,19 @@ function lvAnhaenge(l: Zeile): { titel: string; anhang: Anhang }[] {
 }
 
 /** Mail-Dialog für einen Lauf (Versand, Erinnern, Nachversand) – nur: diese Firmen (einzeln, z. B. aus dem Nachverfolgen). */
+// Online-Angebot (06.12.2026): je Bieter:in ein eigener Link ins Partnerportal, gültig bis zur Angebotsabgabe – derselbe Weg für einzelne LVs
+// und den gemeinsamen Versand (dort dazu ein Link für alle LVs einer Firma, Entscheidung 14.12.2026)
+type Link = { id: string; schluessel: string; neu: boolean };
+/** Der Link zu einem Angebot: der schon angelegte, sonst ein neuer (angelegt erst beim Senden) */
+const angebotLink = (a: Zeile): Link => {
+  const f = lebende('freigabe').find((x) => x.werte.inhalt === 'angebot' && x.werte.ziel === a.id && x.werte.zurueckgezogen !== true);
+  return f ? { id: f.id, schluessel: String(f.werte.schluessel), neu: false } : { id: neueKennung(), schluessel: neuerSchluessel(), neu: true };
+};
+const linkBefehl = (x: Link, l: Zeile, firma: string, inhalt: 'angebot' | 'angebote', ziel: string, abgabe: Wert | undefined): Vorlage => ({ objekt: 'freigabe', art: 'anlegen', objektId: x.id, werte: {
+  projekt: String(l.werte.projekt), name: name(firma), kontakt: firma, inhalt, ziel, stand: null, optionen: null,
+  gueltig_bis: abgabe ? String(abgabe).slice(0, 10) : null, zurueckgezogen: false, schluessel: x.schluessel, erstellt: new Date().toISOString() } });
+/** Der Absatz mit {link} in der Mail – nur, wenn der Text den Platzhalter nicht schon hat */
+const mitLinkAbsatz = (text: string, abgabe: Wert | undefined) => (text.includes('{link}') ? text : text.replace(/\n\nMit freundlichen Grüßen/, `\n\nIhr Angebot können Sie direkt online abgeben – der Link gilt nur für Sie${abgabe ? `, bis zur Angebotsabgabe am ${datumText(abgabe)}` : ''}:\n{link}\nBeim ersten Aufruf legen Sie ein Passwort fest; danach öffnen Sie die Seite immer mit diesem Link und Ihrem Passwort.\n\nMit freundlichen Grüßen`));
 export function versandOeffnen(l: Zeile, lauf: Lauf, nur?: Zeile[]): void {
   const b = angeboteVon(l.id), pw = sicht.projekt?.[String(l.werte.projekt)]?.werte, bw = sicht.buero?.[BUERO_ID]?.werte;
   // Bieterfragen: die beantworteten, noch nicht verschickten Fragen dieses LV stehen als {fragen} im Text
@@ -575,13 +588,10 @@ export function versandOeffnen(l: Zeile, lauf: Lauf, nur?: Zeile[]): void {
   const von = (k: string) => b.find((a) => a.werte.bieter === k);
   // Online-Angebot (06.12.2026): je Bieter:in ein eigener Link ins Partnerportal, gültig bis zur Angebotsabgabe – {link} je Firma
   const lw = wirksameWerte(modell('lv'), l.werte), online = lw.online_angebot === true && (lauf === 'versand' || lauf === 'erinnerung');
-  const links = new Map<string, { id: string; schluessel: string; neu: boolean }>();
+  const links = new Map<string, Link>();
   if (online) {
-    for (const a of b) {
-      const f = lebende('freigabe').find((x) => x.werte.inhalt === 'angebot' && x.werte.ziel === a.id && x.werte.zurueckgezogen !== true);
-      links.set(a.id, f ? { id: f.id, schluessel: String(f.werte.schluessel), neu: false } : { id: neueKennung(), schluessel: neuerSchluessel(), neu: true });
-    }
-    if (!t.text.includes('{link}')) t.text = t.text.replace(/\n\nMit freundlichen Grüßen/, `\n\nIhr Angebot können Sie direkt online abgeben – der Link gilt nur für Sie${lw.abgabe ? `, bis zur Angebotsabgabe am ${datumText(lw.abgabe)}` : ''}:\n{link}\nBeim ersten Aufruf legen Sie ein Passwort fest; danach öffnen Sie die Seite immer mit diesem Link und Ihrem Passwort.\n\nMit freundlichen Grüßen`);
+    for (const a of b) links.set(a.id, angebotLink(a));
+    t.text = mitLinkAbsatz(t.text, lw.abgabe);
   }
   mailSchreiben({ titel: nur?.length === 1 ? `${LAEUFE[lauf].titel}: ${name(nur[0]!.werte.bieter)}` : LAEUFE[lauf].titel, projekt: String(l.werte.projekt ?? '') || undefined, betreff: t.betreff, text: t.text,
     ids: (nur ?? b).map((a) => String(a.werte.bieter)), vorab: (nur ?? vorab(lauf, b)).map((a) => String(a.werte.bieter)),
@@ -596,9 +606,7 @@ export function versandOeffnen(l: Zeile, lauf: Lauf, nur?: Zeile[]): void {
       ...(lauf === 'absage' ? b.filter((a) => ks.includes(String(a.werte.bieter)) && !a.werte.abgesagt).map((a) => ({ objekt: 'angebot', art: 'aendern' as const, objektId: a.id, werte: { abgesagt: heute() } })) : []),
       ...fragen.map((f) => ({ objekt: 'bieterfrage', art: 'aendern' as const, objektId: f.id, werte: { verschickt_am: heute() } })),
       // die Links der angeschriebenen Firmen, die noch keinen haben
-      ...b.filter((a) => ks.includes(String(a.werte.bieter)) && links.get(a.id)?.neu).map((a) => ({ objekt: 'freigabe', art: 'anlegen' as const, objektId: links.get(a.id)!.id, werte: {
-        projekt: String(l.werte.projekt), name: name(a.werte.bieter), kontakt: String(a.werte.bieter), inhalt: 'angebot', ziel: a.id, stand: null, optionen: null,
-        gueltig_bis: lw.abgabe ? String(lw.abgabe).slice(0, 10) : null, zurueckgezogen: false, schluessel: links.get(a.id)!.schluessel, erstellt: new Date().toISOString() } })),
+      ...b.filter((a) => ks.includes(String(a.werte.bieter)) && links.get(a.id)?.neu).map((a) => linkBefehl(links.get(a.id)!, l, String(a.werte.bieter), 'angebot', a.id, lw.abgabe)),
     ] });
 }
 
@@ -730,7 +738,9 @@ export function Versand(p: Mitte): JSX.Element {
       gesperrt: !darf('nachricht', 'schreiben') || (l === 'antworten' ? !offeneAntworten(lebende('bieterfrage').filter((f) => f.werte.lv === lv()!.id)).length || !bieter().some((a) => a.werte.angeschrieben) : l === 'absage' ? !bieter().some((a) => a.werte.beauftragt === true) || !vorab('absage', bieter()).length : l !== 'versand' && !bieter().some((a) => a.werte.angeschrieben)), tun: () => anBieter(l) })) : []),
     { titel: 'Nachverfolgen', zeichen: 'telefon', gruppe: 'Nachverfolgen', tun: () => springeZu('lv', lv()?.id ?? '', { modul: 'ava', ansicht: 'nachverfolgen' }) },
     // Wunsch 09.12.2026: die Seite des Online-Angebots so ansehen, wie die Bieter:innen sie bekommen (ohne Link, Eingaben gesperrt)
-    ...(lv() ? [{ titel: 'Bieteransicht', zeichen: 'personen', gruppe: 'Ansicht', tun: () => { window.open(`/api/bieteransicht/${encodeURIComponent(lv()!.id)}`, '_blank', 'noopener'); } }] : []),
+    // im gemeinsamen Versand (14.12.2026): die Übersicht des Links für alle LVs, von dort je LV seine Seite
+    ...(wahlLvs().length ? [{ titel: 'Bieteransicht', zeichen: 'personen', gruppe: 'Ansicht', tun: () => { const l = wahlLvs();
+      window.open(l.length > 1 ? `/api/bieteransicht/sammel/${l.map((x) => encodeURIComponent(x.id)).join(',')}` : `/api/bieteransicht/${encodeURIComponent(l[0]!.id)}`, '_blank', 'noopener'); } }] : []),
     ...(lv() && bieter().length ? [{ titel: 'Bieterliste', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => {
       const l = lv()!, lvText = `LV ${String(l.werte.nummer ?? '')} ${String(l.werte.name ?? '')}`.trim();
       zeigeMenue(e, [{ titel: 'Drucken (PDF) …', tun: () => verzeichnisDrucken('ava.bieterliste', [{ titel: 'Die Bieter:innen dieses LV', ids: bieter().map((a) => a.id), filter: lvText }]) },
@@ -812,14 +822,33 @@ function MehrereVersand(p: { ids: string[]; onAufheben: () => void }): JSX.Eleme
     const ks = firmen().filter((x) => auswahl.hat(x.k)), pw = sicht.projekt?.[String(lvs()[0]!.werte.projekt)]?.werte, bw = sicht.buero?.[BUERO_ID]?.werte;
     const je = (k: string) => lvs().filter((l) => firmen().find((x) => x.k === k)?.je.has(l.id));
     const t = sammelText(pw, bw);
+    // Online-Angebot (14.12.2026): je LV mit Online-Angebot der Link der Firma; hat sie mehrere, steht in der Mail ein Link für alle
+    const online = (l: Zeile) => wirksameWerte(modell('lv'), l.werte).online_angebot === true;
+    const angebotIn = (k: string, l: Zeile) => firmen().find((x) => x.k === k)?.je.get(l.id);
+    const links = new Map<string, Link>(), sammel = new Map<string, { link: Link; ziel: string; abgabe: Wert | undefined }>();
+    for (const x of ks) {
+      const mit = je(x.k).filter(online).map((l) => ({ l, a: angebotIn(x.k, l)! })).filter((y) => y.a);
+      for (const { a } of mit) links.set(a.id, angebotLink(a));
+      if (mit.length < 2) continue;
+      const ziel = mit.map(({ a }) => links.get(a.id)!.id).sort().join(','), abgabe = mit.map(({ l }) => String(l.werte.abgabe ?? '')).sort().at(-1) || undefined;
+      const f = lebende('freigabe').find((y) => y.werte.inhalt === 'angebote' && y.werte.kontakt === x.k && y.werte.ziel === ziel && y.werte.zurueckgezogen !== true);
+      sammel.set(x.k, { link: f ? { id: f.id, schluessel: String(f.werte.schluessel), neu: false } : { id: neueKennung(), schluessel: neuerSchluessel(), neu: true }, ziel, abgabe });
+    }
+    const linkVon = (k: string) => { const g = sammel.get(k); if (g) return partnerLink(g.link.schluessel);
+      const a = je(k).filter(online).map((l) => angebotIn(k, l)).find(Boolean); const x = a ? links.get(a.id) : undefined; return x ? partnerLink(x.schluessel) : ''; };
+    if (links.size) t.text = mitLinkAbsatz(t.text, undefined);
     mailSchreiben({ titel: `Angebotsanfrage an Bieter:innen – ${lvs().length} LVs`, projekt: String(lvs()[0]!.werte.projekt ?? '') || undefined, betreff: t.betreff, text: t.text,
       ids: ks.map((x) => x.k), vorab: ks.map((x) => x.k),
       an: (k) => { const x = firmen().find((y) => y.k === k); return x ? adresseVon(erstes(x.je)) : undefined; },
       anrede: (k) => { const x = firmen().find((y) => y.k === k); return x ? anredeVonAngebot(erstes(x.je)) : undefined; },
-      anhaengeJe: (k) => je(k).flatMap(lvAnhaenge), platzhalter: (k) => sammelWerte(je(k).map((l) => l.werte)),
+      anhaengeJe: (k) => je(k).flatMap(lvAnhaenge), platzhalter: (k) => ({ ...sammelWerte(je(k).map((l) => l.werte)), link: linkVon(k) }),
       quelle: (k) => `angebot|${firmen().find((y) => y.k === k)?.je.get(je(k)[0]?.id ?? '')?.id ?? ''}`,
-      dazu: (gesendet) => firmen().filter((x) => gesendet.includes(x.k)).flatMap((x) => [...x.je.values()].filter((a) => !a.werte.angeschrieben))
-        .map((a) => ({ objekt: 'angebot', art: 'aendern' as const, objektId: a.id, werte: { angeschrieben: heute() } })) });
+      dazu: (gesendet) => [...firmen().filter((x) => gesendet.includes(x.k)).flatMap((x) => [...x.je.values()].filter((a) => !a.werte.angeschrieben))
+        .map((a) => ({ objekt: 'angebot', art: 'aendern' as const, objektId: a.id, werte: { angeschrieben: heute() } })),
+        // die Links der angeschriebenen Firmen, die noch keinen haben – erst je LV, dann der für alle
+        ...firmen().filter((x) => gesendet.includes(x.k)).flatMap((x) => je(x.k).filter(online).map((l) => ({ l, a: angebotIn(x.k, l) }))
+          .filter((y): y is { l: Zeile; a: Zeile } => !!y.a && !!links.get(y.a.id)?.neu).map(({ l, a }) => linkBefehl(links.get(a.id)!, l, x.k, 'angebot', a.id, wirksameWerte(modell('lv'), l.werte).abgabe))),
+        ...[...sammel].filter(([k, g]) => gesendet.includes(k) && g.link.neu).map(([k, g]) => linkBefehl(g.link, lvs()[0]!, k, 'angebote', g.ziel, g.abgabe))] });
   };
   return (
     <div class="vm">
