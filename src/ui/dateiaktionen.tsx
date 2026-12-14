@@ -125,7 +125,7 @@ export function dateiTaste(e: KeyboardEvent, o: DateiOrt, gewaehlt: () => string
 export function DateiAktionenFenster() {
   const [text, setText] = createSignal('');
   const [zielProjekt, setZielProjekt] = createSignal(''), [zielOrdner, setZielOrdner] = createSignal('');
-  const projekte = () => lebende('projekt').filter((p) => p.werte.ordner && p.werte.archiviert !== true)
+  const projekte = () => lebende('projekt').filter((p) => p.werte.ordner && p.werte.status !== 'archiviert')
     .map((p) => ({ wert: p.id, titel: projektTitel(p.werte) })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true }));
   // „Mein Ordner“ steht obenan, wenn er gewählt ist (wie bisher: auch zwischen Projekt und eigenem Ordner)
   const [mein] = createResource(() => !!nachFrage(), () => ruf<{ ordner: string }>('/api/meinordner').catch(() => ({ ordner: '' })));

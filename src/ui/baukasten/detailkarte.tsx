@@ -31,9 +31,13 @@ export function gruppen(m: ObjektModell, werte: Werte, verborgen: string[] = [])
 }
 
 /** Ändert ein Feld eines Objekts – ein Befehl, sofort wirksam, mit Rückgängig. Liefert den Fehlertext, wenn die Eingabe nicht passt. */
+/** Stellschraube für Felder, deren Änderung mehr ist als ein Wert (z. B. Projekt archivieren: auch der Ordner auf dem Dateiserver) – „objekt.feld“;
+ *  gibt der Weg true zurück, hat er die Änderung übernommen (Karte, Zelle der Liste – alle Wege über feldAendern). */
+export const feldWege: Record<string, (z: Zeile, w: Wert) => boolean> = {};
 export function feldAendern(m: ObjektModell, z: Zeile, f: Feld, w: Wert, herkunft?: string): string | undefined {
   try {
     const sauber = pruefeWerte(m, { [f.name]: w }, false);
+    if (sauber[f.name] !== z.werte[f.name] && feldWege[`${m.name}.${f.name}`]?.(z, sauber[f.name] ?? null)) return undefined;
     if (sauber[f.name] !== z.werte[f.name]) { ausfuehren({ objekt: m.name, art: 'aendern', objektId: z.id, werte: sauber, ...(herkunft ? { herkunft } : {}) }, `${f.titel} von „${objektname(m, z.werte)}“ ändern`); plzErgaenzen(m, z.id, f.name); }
     return undefined;
   } catch (e) {

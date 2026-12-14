@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-14-projektarchiv', zeit: '2026-12-14T15:21', stand: 'NEU', app: 'verwaltung', ansicht: 'projekte', titel: 'Projekt archivieren mit Ordner', text: 'Der Status „Archiviert“ verschiebt jetzt auch den Projektordner in den Archivordner der Ablage – und beim Zurücksetzen wieder an seine alte Stelle.' },
   { id: '2026-12-14-loesen', zeit: '2026-12-14T14:28', stand: '2647134b', titel: 'Loslösen: obenauf oder als eigenes Fenster', text: '⧉ fragt jetzt: „Obenauf lösen“ (über allen Programmen, der Browser begrenzt die Größe auf etwa 80 % des Bildschirms) oder „Als eigenes Fenster lösen“ (frei groß bis Vollbild).' },
   { id: '2026-12-14-spaltenfilter', zeit: '2026-12-14T14:01', stand: 'b03c3768', titel: 'Spaltenfilter in jeder Tabelle', text: 'Jede Tabelle hat jetzt die Filterzeile unter den Spaltenköpfen – auch Pläne & Dateien → Ordner und Alle Dateien sowie die Tabellen in Fenstern.' },
   { id: '2026-12-14-planordner', zeit: '2026-12-14T13:37', stand: 'c6a65bb2', app: 'dateien', ansicht: 'plaene', titel: 'Planliste: ab Werk nur der Planordner', text: 'Die Planliste liest ab Werk nur noch den Planordner des Projekts; unter „Ordner …“ lassen sich weitere dazunehmen.' },

@@ -180,6 +180,7 @@ export const ablage: ObjektModell = {
     { name: 'freigabe', titel: 'Freigabe, z. B. \\\\server\\projekte', art: 'text', gruppe: 'Dateiserver' },
     { name: 'benutzer', titel: 'Benutzer auf dem Dateiserver', art: 'text', gruppe: 'Dateiserver' },
     { name: 'domaene', titel: 'Domäne (meist leer)', art: 'text', gruppe: 'Dateiserver' },
+    { name: 'archiv', titel: 'Archiv der Projekte (Ordner in der Freigabe; leer: „Archiv“) – ein archiviertes Projekt wandert mit seinem Ordner dorthin', art: 'text', gruppe: 'Dateiserver' },
     { name: 'projektvorlage', titel: 'Projektvorlage (Ordner in der Freigabe; leer: der Ordner „… Projektvorlage …“ der ersten Ebene)', art: 'text', gruppe: 'Dateiserver' },
     { name: 'vorlagen', titel: 'Büro-Vorlagen für Bauportal Office (Ordner in der Freigabe; leer: „Büro/Vorlagen“)', art: 'text', gruppe: 'Dateiserver' },
     { name: 'benutzerordner', titel: 'Benutzerordner für „Mein Ordner“ (\\\\server\\freigabe[\\pfad] oder Pfad in der Freigabe; leer: Freigabe „Benutzer“ auf diesem Server)', art: 'text', gruppe: 'Dateiserver' },

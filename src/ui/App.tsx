@@ -76,6 +76,7 @@ import { KiFenster } from './baukasten/ki';
 import { ExcelVorschau } from './kostenexcel';
 import { Grundstueckskarte } from './grundstueckskarte';
 import { Auswahlliste } from './baukasten/auswahlliste';
+import './projektarchiv';   // Status „Archiviert“ verschiebt auch den Projektordner (14.12.2026)
 import { AnsichtAlsBanner, AnsichtAlsFenster, ansichtAlsMoeglich, ansichtAlsOeffnen } from './ansichtals';
 import { Formular } from './baukasten/formular';
 import { Hinweise } from './baukasten/hinweise';

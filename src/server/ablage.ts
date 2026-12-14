@@ -687,6 +687,31 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     e.nachBefehlen();
     return { ok: true };
   });
+  // Projekt archivieren bzw. zurückholen (Wunsch 14.12.2026, wie die Akquise): Status und Projektordner in einem Schritt – der Ordner wandert in
+  // das Archiv der Ablage (Verwaltung → Ablage, leer: „Archiv“) und beim Zurückholen dorthin, wo er vorher lag. Am Testserver nur der Status.
+  app.post('/api/projekt/archiv', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { id?: string; an?: boolean; status?: string }, wer = req.benutzer!, an = b.an === true;
+    const p = await alsBenutzer(db, wer, async (c) => (await c.query('select id, nummer, name, ordner, ordner_vorher, status from "o_projekt" where id = $1 and not geloescht', [istKennung(b.id) ? b.id : null])).rows[0]) as Projektdaten & { ordner_vorher: string | null; status: string | null } | undefined;
+    if (!p) throw new Ablehnung('Das Projekt gibt es nicht oder du darfst es nicht sehen');
+    if (!(await darf(db, wer, 'projekt', 'schreiben', String(b.id)))) throw new Ablehnung('Archivieren darf, wer das Projekt schreiben darf');
+    if ((p.status === 'archiviert') === an) return { ok: true };
+    const werte: Record<string, string | null> = { status: an ? 'archiviert' : (b.status && b.status !== 'archiviert' ? b.status : 'abgeschlossen') };
+    const von = nurLesen ? null : await ordnerDesProjekts(db, p).catch(() => null);
+    if (von) {
+      const z = await zugang(db);
+      if (await ordnerIn(z, von)) {
+        const archiv = sauber(String((await db.query('select archiv from o_ablage where id = $1', [ABLAGE_ID])).rows[0]?.archiv ?? '').trim() || 'Archiv');
+        const ziel = an ? archiv : (p.ordner_vorher ? p.ordner_vorher.split('/').slice(0, -1).join('/') : '');
+        const r = await (await dienst('/aktion', { zugang: z, art: 'verschieben', pfade: [von], ziel })).json() as { neu?: string[] };
+        werte.ordner = r.neu?.[0] ?? null;
+        werte.ordner_vorher = an ? von : null;
+        gefunden.clear();
+      }
+    }
+    await vorgangAusfuehren(db, e.register, wer, [{ id: randomUUID(), objekt: 'projekt', art: 'aendern', objektId: String(b.id), werte, gesehen: ALLES_GESEHEN }]);
+    e.nachBefehlen();
+    return { ok: true, ordner: werte.ordner ?? null };
+  });
   // Dateien vom Rechner in einen Ordner legen (Drag & Drop oder „Hochladen …“) – Projekt, Mein Ordner, Personalakte; überschrieben wird nie
   app.post('/api/ablage/hochladen', { preHandler: e.nurAngemeldet, bodyLimit: 45 * 1024 * 1024 }, async (req) => {
     const b = (req.body ?? {}) as { projekt?: string; ordner?: string; name?: string; inhalt?: string };
