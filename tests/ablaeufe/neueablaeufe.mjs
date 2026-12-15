@@ -1,4 +1,4 @@
-// Neue Abläufe (08.12.2026): Baubesprechung mit Protokoll und To-dos, Prüfliste je Leistungsphase mit Projektabschluss,
+// Neue Abläufe (08.12.2026): Baubesprechung mit Protokoll und To-dos, 
 // Bauantrag: Nachforderungen & Auflagen, Mängel: Nachfrist und Ersatzvornahme, Ausdruck Gewährleistungsfristen. Läuft nach f2.mjs
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
@@ -78,24 +78,9 @@ await a.getByRole('button', { name: /Nächster Schritt: Nachfrist/ }).click(); a
     await bef('antragspunkt', 'aendern', n1, { erledigt: true }); await a.waitForTimeout(900);
     ok(await a.getByText(/Nachforderung: Entwässerungsplan fehlt/).count() === 0, 'erledigt: nicht mehr offen'); } }
 
-// 4 Prüfliste & Abschluss
-await zu('Post & Vorgänge'); await a.getByRole('tab', { name: 'Prüfliste & Abschluss' }).click(); await a.waitForTimeout(600);
-ok(await a.getByText('LPh 1 · Grundlagenermittlung').count() === 1 && await a.getByText('Projektabschluss').count() >= 1 && await a.getByText('0 von 5').count() === 1, 'Prüfliste: Abschnitte LPh 1–9 und Projektabschluss, LPh 1 mit 5 Punkten');
-await a.getByLabel('Ortsbesichtigung').check(); await a.waitForTimeout(500);
-ok(await a.getByText('1 von 5').count() === 1 && lebt((await S()).lph_haken).some((h) => h.werte.punkt === '1:b' && h.werte.erledigt === true && h.werte.von === ich.id), 'Haken: 1 von 5, mit Tag und Person');
-{ const ab = a.getByRole('button', { name: 'Projekt abschließen' }); ok(await ab.isDisabled(), '„Projekt abschließen“ erst mit allen Punkten des Abschlusses');
-  for (const t of [/Unterlagen an die Bauherr:in/, /Schlussrechnungen aller Firmen/, /Liste der Gewährleistungsfristen/]) await a.getByLabel(t).check();
-  await a.waitForTimeout(500); ok(await ab.isEnabled(), 'alle drei abgehakt: Knopf frei');
-  await ab.click(); await a.waitForTimeout(600);
-  ok((await S()).projekt.find((x) => x.id === p.id).werte.status === 'abgeschlossen' && await a.getByText('Projekt abgeschlossen').count() === 1, 'Projekt steht auf „Abgeschlossen“');
-  const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.gewaehrleistung', objekt: p.id } });
+// 4 Gewährleistungsfristen als PDF (die Prüfliste ist weg, Entscheidung 15.12.2026)
+{ const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.gewaehrleistung', objekt: p.id } });
   ok(r.status() === 200 && (await r.body()).subarray(0, 5).toString() === '%PDF-', 'Gewährleistungsfristen als PDF ' + (r.status() === 200 ? '' : (await r.text()).slice(0, 200))); }
-// Verwaltung: Punkt streichen, eigener Punkt
-await zu('Verwaltung'); await a.getByRole('tab', { name: 'Prüfliste Leistungsphasen' }).click(); await a.waitForTimeout(600);
-await a.getByLabel('Beratung zum Leistungs- und Untersuchungsbedarf').uncheck(); await a.waitForTimeout(400);
-{ const f = a.getByPlaceholder('Eigener Punkt des Büros').first(); await f.fill('Baugrundgutachten angefordert'); await f.press('Enter'); await a.waitForTimeout(500); }
-await zu('Post & Vorgänge'); await a.getByRole('tab', { name: 'Prüfliste & Abschluss' }).click(); await a.waitForTimeout(600);
-ok(await a.getByText('1 von 5').count() === 1 && await a.getByLabel('Baugrundgutachten angefordert').count() === 1 && await a.getByLabel('Beratung zum Leistungs- und Untersuchungsbedarf').count() === 0, 'Liste des Büros: ein Punkt gestrichen, ein eigener dazu');
 // 5 Eignung: Nachweis läuft ab → Erinnerung 30 Tage vorher; neues Datum zieht sie mit, ohne Datum fällt sie weg
 { await bef('benutzer', 'aendern', ich.id, { email: 'mk@buero.example' });
   await bef('kontakt', 'aendern', fi, { freistellung_bis: '2027-03-31' });

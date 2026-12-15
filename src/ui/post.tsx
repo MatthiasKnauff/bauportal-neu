@@ -374,8 +374,8 @@ export function PostVerlauf(p: Mitte): JSX.Element {
   // Export wie bisher als CSV (für Excel: Semikolon, mit BOM)
   const exportieren = () => { const z = steuer?.alsZeilen() ?? []; herunterladen('﻿' + z.map((r) => r.map((w) => `"${String(w instanceof Date ? w.toLocaleDateString('de-DE') : w ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n'),
     `Verlauf ${verweisname('projekt', projekt())}.csv`, 'text/csv;charset=utf-8'); };
-  p.setKnoepfe([...(darf('postvorgang', 'schreiben') ? [{ titel: 'Neu …', zeichen: 'neu' as const, gruppe: 'Neu', haupt: true, tun: () => setNeuWahlOffen(projekt()) }] : []),
-    { titel: 'Export CSV', zeichen: 'export', gruppe: 'Datei', tun: exportieren }]);
+  // „Neu …“ kommt von der Objektart (ansichten: postvorgang) – hier nicht noch einmal (Fehler 15.12.2026: zwei Knöpfe „Neu …“)
+  p.setKnoepfe([{ titel: 'Export CSV', zeichen: 'export', gruppe: 'Datei', tun: exportieren }]);
   return (
     <div class="post-verlauf">
       <div class="nv-kopf">

@@ -211,9 +211,9 @@ end $f$;
 function sperrArgumente(m: ObjektModell, register: Modulregister): string {
   const s = m.sperre, q = (x: string) => `'${x.replace(/'/g, "''")}'`;
   if (!s) return "'', '', '', '', '', ''";
-  if ('feld' in s) return [s.feld, (s.frei ?? []).join(','), '', '', '', (s.einmal ?? []).map((g) => g.join(',')).join(';')].map(q).join(', ');
+  if (!('ueber' in s)) return [s.feld ?? '', (s.frei ?? []).join(','), '', '', '', (s.einmal ?? []).map((g) => g.join(',')).join(';')].map(q).join(', ');
   const z = register.modell(s.ziel)?.sperre;
-  if (!z || !('feld' in z)) throw new Error(`Sperre über ${s.ziel}: das Ziel hat kein Sperrfeld`);
+  if (!z || 'ueber' in z || !z.feld) throw new Error(`Sperre über ${s.ziel}: das Ziel hat kein Sperrfeld`);
   return ['', '', s.ueber, tabelle(s.ziel), z.feld, ''].map(q).join(', ');
 }
 

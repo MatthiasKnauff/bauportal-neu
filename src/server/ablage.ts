@@ -695,7 +695,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (!p) throw new Ablehnung('Das Projekt gibt es nicht oder du darfst es nicht sehen');
     if (!(await darf(db, wer, 'projekt', 'schreiben', String(b.id)))) throw new Ablehnung('Archivieren darf, wer das Projekt schreiben darf');
     if ((p.status === 'archiviert') === an) return { ok: true };
-    const werte: Record<string, string | null> = { status: an ? 'archiviert' : (b.status && b.status !== 'archiviert' ? b.status : 'abgeschlossen') };
+    const werte: Record<string, string | null> = { status: an ? 'archiviert' : (b.status && b.status !== 'archiviert' ? b.status : 'aktiv') };
     const von = nurLesen ? null : await ordnerDesProjekts(db, p).catch(() => null);
     if (von) {
       const z = await zugang(db);

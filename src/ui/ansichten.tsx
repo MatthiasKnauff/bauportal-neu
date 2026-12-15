@@ -20,7 +20,6 @@ import { positionenZu } from './positionen';
 import { faktorVon, loehne } from './umrechnung';
 import { VerrechnungsloehneKnopf } from './verrechnungsloehne';
 import { BesprechungPunkte, besprechungVorgabe } from './baubesprechung';
-import { Pruefliste, PrueflisteBuero } from './pruefliste';
 import { EinleitungDerArt, AusDemBautagebuch, FristInDieMaengel, NaechsterSchritt, NeueMaengelInsBautagebuch, setNeuWahlOffen, PostVerlauf, VorgangSchriftverkehr, vorgangVorgabe } from './post';
 import { AllesOffen, FristKnoepfe, OffenDetails, OffenSuche, offenGewaehlt } from './allesoffen';
 import { WikiDateien, WikiPruefung, WikiTitel } from './wiki';
@@ -439,7 +438,7 @@ const EINSTELLUNG_ZUSATZ: Record<string, () => JSX.Element> = { 'verwaltung.app_
 
 // Für mich: eigenes Konto (Kennwort) und Darstellung (Design) – für jede:n, wie im bisherigen Bauportal
 
-const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.pruefliste': PrueflisteBuero, 'verwaltung.konto': MeinKonto, 'verwaltung.app_bautagebuch': AppBautagebuch, 'verwaltung.app_bauzeitenplan': AppBauzeitenplan, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" knoepfe={RECHTE_KNOEPFE()} inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.meldungen': MeldungenBuero, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.sicherung': Datensicherung, 'verwaltung.ablagepruefung': AblageAufraeumen, 'verwaltung.angemeldet': Angemeldet, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'verwaltung.posteingang': PosteingangPruefen, 'verwaltung.app_office': OfficeEinstellungen, 'verwaltung.papierkorb': Papierkorb, 'dateien.dateien': DateienAnsicht, 'dateien.alle': () => <AlleDateien />, 'dateien.ich': () => <AlleDateien mein />, 'personal.akte': PersonalAkte, 'akquise.dateien': AkquiseDateien, 'wiki.dateien': WikiDateien, 'bautagebuch.suche': BautagebuchSuche, 'dateien.plaene': PlaeneAnsicht, 'dateien.doppelt': DoppelteDateien, 'dateien.eingang': EingangAnsicht };
+const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.app_bautagebuch': AppBautagebuch, 'verwaltung.app_bauzeitenplan': AppBauzeitenplan, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" knoepfe={RECHTE_KNOEPFE()} inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.meldungen': MeldungenBuero, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.sicherung': Datensicherung, 'verwaltung.ablagepruefung': AblageAufraeumen, 'verwaltung.angemeldet': Angemeldet, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'verwaltung.posteingang': PosteingangPruefen, 'verwaltung.app_office': OfficeEinstellungen, 'verwaltung.papierkorb': Papierkorb, 'dateien.dateien': DateienAnsicht, 'dateien.alle': () => <AlleDateien />, 'dateien.ich': () => <AlleDateien mein />, 'personal.akte': PersonalAkte, 'akquise.dateien': AkquiseDateien, 'wiki.dateien': WikiDateien, 'bautagebuch.suche': BautagebuchSuche, 'dateien.plaene': PlaeneAnsicht, 'dateien.doppelt': DoppelteDateien, 'dateien.eingang': EingangAnsicht };
 // Was die Module an den Bausteinen einstellen – nur über die vorgesehenen Stellschrauben (baukasten/anpassung.ts).
 // Mehrere wählen: ein Feld für alle setzen und die Auswahl als Excel – dazu kommt vom Baustein der Papierkorb
 const ANPASSUNG: Record<string, Anpassung> = {
@@ -677,7 +676,6 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   // Allplan-Kundenkataloge aus dem Baukasten (wie bisher „Allplan-Katalog“) – Ordner kukat1–5 für den Bürostandard
   'kataloge.bauteile': { knoepfe: () => [{ titel: 'Allplan-Katalog', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => void allplanKatalog() }] },
   'kataloge.importe': { ohneNeu: true, knoepfe: () => (darf('importkatalog', 'schreiben') ? [{ titel: 'Katalog einlesen …', zeichen: 'datei_hoch', gruppe: 'Neu', haupt: true, tun: () => setEinlesenOffen({}) }] : []) },
-  'post.pruefliste': { mitte: (m) => <Pruefliste {...m} />, ohneNeu: true },
   ...BAUANTRAG_MITTE,
   ...BAUKOSTEN_MITTE,
   ...WAERMESCHUTZ_MITTE,

@@ -542,6 +542,21 @@ test('Assistent: Schätzung aus den Angaben, Antworten am Gebäude, ein Plan ers
   } finally { await weg(); }
 });
 
+test('Eingegangene Mail: Betreff, Absender, Text fest – zuordnen und erledigen geht (15.12.2026)', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db);
+    const [m, p] = [randomUUID(), randomUUID()];
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus Mail' } });
+    await tun(db, leitung, { objekt: 'eingang', art: 'anlegen', objektId: m, werte: { benutzer: leitung.id, betreff: 'Angebot Fenster', von_name: 'Fenster GmbH', zeit: '2026-12-15T09:00:00Z', vorschau: 'Anbei …' } });
+    await assert.rejects(tun(db, leitung, { objekt: 'eingang', objektId: m, werte: { betreff: 'geändert' } }), 'Betreff ändern: abgelehnt');
+    await assert.rejects(tun(db, leitung, { objekt: 'eingang', objektId: m, werte: { vorschau: 'anderer Text' } }), 'Text ändern: abgelehnt');
+    await tun(db, leitung, { objekt: 'eingang', objektId: m, werte: { projekt: p, erledigt: true } });
+    const z = (await schnappschuss(db, register, leitung)).objekte.eingang!.find((x) => x.id === m)!;
+    assert.deepEqual([z.werte.betreff, z.werte.projekt, z.werte.erledigt], ['Angebot Fenster', p, true]);
+  } finally { await weg(); }
+});
+
 test('Abnahme: die Mängelliste als eigenes Blatt nach den Unterschriften – nur mit Mängeln (15.12.2026)', async () => {
   const { db, weg } = await frischeDb();
   try {

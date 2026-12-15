@@ -130,6 +130,9 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
       where k.objekt = $1 and k.werte->>'erledigt' = 'true' order by k.objekt_id, k.seq desc`, [o])).rows as { id: string; tag: string }[];
     if (L.length) await vorgangAusfuehren(db, register, SYSTEM, L.map((z) => ({ id: randomUUID(), objekt: o, art: 'aendern', objektId: z.id, werte: { erledigt_am: z.tag } } as Befehl)));
   }
+  // den Stand „Abgeschlossen“ gibt es nicht mehr (Entscheidung 15.12.2026, mit der Prüfliste): solche Projekte werden wieder „Aktiv“ – einmal
+  for (const z of (await db.query("select id from o_projekt where status = 'abgeschlossen' and not geloescht")).rows)
+    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'projekt', art: 'aendern', objektId: String(z.id), werte: { status: 'aktiv' } });
   // Bauherr:in aus dem Text einer Übernahme: einmal dem Kontakt zuordnen
   await bauherrZuordnen(db, register);
 }

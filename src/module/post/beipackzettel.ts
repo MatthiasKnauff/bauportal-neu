@@ -9,7 +9,6 @@ import { OHNE_GAST, PROJEKTARBEIT_BUERO } from '../../kern/rechte';
 import { ERINNERUNG_VORLAUF } from './aufgabe';
 import { abnahme, abnahme_mangel, abnahmeAusdruck } from './abnahme';
 import { baubesprechung, besprechungspunkt, besprechungAusdruck } from './baubesprechung';
-import { lphHaken, lphPunkt } from './pruefliste';
 
 /** Arten wie bisher – mit dem Satz, der im Schreiben an die Firma vor dem Text steht ({projekt} wird eingesetzt). */
 export const VORGANGSARTEN: { wert: string; titel: string; satz: string }[] = [
@@ -186,6 +185,9 @@ export const aufgabe: ObjektModell = {
 export const eingang: ObjektModell = {
   name: 'eingang', titel: 'Mail', titelMehrzahl: 'Posteingang', anzeigeFeld: 'betreff', sortierFeld: 'zeit', eigenFeld: 'benutzer',
   rechte: { lesen: OHNE_GAST, schreiben: OHNE_GAST, loeschen: OHNE_GAST },
+  // eine eingegangene Mail ist, wie sie kam (Wunsch 15.12.2026): Betreff, Absender, Eingang, Text, Anhänge, Postfach sind fest – zuordnen (Projekt,
+  // Vorgang, To-do, erledigt) bleibt; der Server selbst (System) schreibt sie weiter
+  sperre: { einmal: [['zeit', 'betreff', 'von_name', 'von', 'vorschau', 'anhaenge', 'postfach', 'grund']] },
   felder: [
     { name: 'benutzer', titel: 'Für', art: 'verweis', ziel: 'benutzer', pflicht: true, verborgen: true },
     { name: 'betreff', titel: 'Betreff', art: 'text', inListe: true, breite: 320, gruppe: 'Mail' },
@@ -220,7 +222,7 @@ export const post: Beipackzettel = {
   beschreibung: 'Vorgänge auf der Baustelle festhalten (Telefonat, Gespräch, Anordnung, Behinderung, Bedenken, Begehung …), als PDF an die Firma und im Verlauf je Projekt und Kontakt.',
   braucht: ['projekte', 'adressen', 'dateien'],
   handy: 'voll',
-  objekte: [aufgabe, postvorgang, abnahme, abnahme_mangel, baubesprechung, besprechungspunkt, lphPunkt, lphHaken, postEinstellung, eingang, zutunRegel, zutunEigen, zutunZustand, zutunProjekt],
+  objekte: [aufgabe, postvorgang, abnahme, abnahme_mangel, baubesprechung, besprechungspunkt, postEinstellung, eingang, zutunRegel, zutunEigen, zutunZustand, zutunProjekt],
   // Posteingang je Person: wann abgerufen wird, wie lange eine Mail in „Alles offen“ steht; der Stand setzt der Abruf.
   // Nur unter Mein Konto beim eigenen Postfach (Entscheidung 07.12.2026) – an der Karte des Benutzerkontos in der Verwaltung nicht
   ergaenzt: [{ objekt: 'benutzer', felder: [
@@ -249,8 +251,6 @@ export const post: Beipackzettel = {
       hilfe: 'Abnahme vor Ort wie bisher: Angaben, Mängel mit Fotos, Erklärung, drei Unterschriften am Gerät, Abschließen – das PDF kommt in den Projektordner, das Abnahmedatum in die Ausschreibung. Sobald Auftraggeber:in oder Auftragnehmer:in unterschrieben hat, ist der Inhalt fest; Ergänzungen danach als Nachtrag.' },
     { id: 'besprechungen', titel: 'Besprechungen', imMenue: false, abschnitt: 'Post & Vorgänge', zeichen: 'vertrag', objekt: 'baubesprechung', brauchtProjekt: true,
       hilfe: 'Baubesprechungen mit Protokoll: Datum, Ort, Teilnehmer:innen und die Punkte – je Punkt Art, wer zuständig ist und bis wann. Punkte für jemanden aus dem Büro werden zu To-dos; erledigt gilt hier wie dort. „Offene Punkte übernehmen“ holt, was aus der vorigen Besprechung noch offen ist. Das Protokoll geht über Drucken → Senden an die Teilnehmer:innen.' },
-    { id: 'pruefliste', titel: 'Prüfliste & Abschluss', abschnitt: 'Post & Vorgänge', zeichen: 'pruefung', objekt: 'lph_haken', brauchtProjekt: true,
-      hilfe: 'Was muss je Leistungsphase vorliegen? Ab Werk die Grundleistungen der Objektplanung (kurz gefasst nach HOAI Anlage 10), dazu die Punkte des Büros – je Projekt zum Abhaken, mit Tag und Person. Am Ende der Projektabschluss: Unterlagen an die Bauherr:in, Schlussrechnungen, Liste der Gewährleistungsfristen. Die Liste des Büros passt die Büroleitung unter Verwaltung → Prüfliste Leistungsphasen an.' },
   ],
   ausdrucke: [abnahmeAusdruck, besprechungAusdruck, {
     // To-do-Liste zum Mitnehmen (Wunsch 05.12.2026): die eigenen To-dos, die „Alles offen“ gerade zeigt – mit Projekt, Frist und Notiz
