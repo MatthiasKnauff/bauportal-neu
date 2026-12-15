@@ -17,7 +17,7 @@ import { dienst, ordnerZurRolle, originalLesen, projektdateiLesen } from './abla
 import { unterschriebenAblegen } from './signieren';
 import { ABLAGEROLLEN } from '../module/dateien/beipackzettel';
 import { pdfAus, seiteBauen } from './druck';
-import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { Ablehnung, befehlAusfuehren } from './protokoll';
 import { heuteIso } from '../kern/datum';
 import { PDFDocument } from 'pdf-lib';
 import { htmlText } from '../kern/xml';
@@ -69,7 +69,7 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
     mkdirSync(ordner(), { recursive: true });
     if (!existsSync(datei(sha))) writeFileSync(datei(sha), daten);
     const titel = name.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').trim() || 'Vordruck';
-    await befehlAusfuehren(e.db, e.register, req.benutzer!, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'vordruck', art: 'anlegen', objektId: id,
+    await befehlAusfuehren(e.db, e.register, req.benutzer!, { id: randomUUID(), objekt: 'vordruck', art: 'anlegen', objektId: id,
       werte: { land: String(b.land ?? '') || null, nr: nrRaten(name), titel: titel.slice(0, 200), dateiname: name, datei: sha, felder: JSON.stringify(felder), seiten: JSON.stringify(seiten), fassung: heuteIso() } });
     e.nachBefehlen();
     return { id, felder: felder.length };
@@ -272,11 +272,11 @@ async function landAbgleichen(db: Db, register: Modulregister, land: string, que
     if (!existsSync(datei(sha))) writeFileSync(datei(sha), pdf);
     const werte = { land, nr: a.nr || nrRaten(a.titel, a.url), titel: a.titel.slice(0, 200), url: a.url, schluessel: a.schluessel, dateiname: a.url.split('/').pop()!.slice(0, 200),
       datei: sha, felder: JSON.stringify(felder), seiten: JSON.stringify(seiten), fassung };
-    if (!x) { befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'vordrucke', objekt: 'vordruck', art: 'anlegen', objektId: randomUUID(), werte: { ...werte, abgleich: erst ? 'aktuell' : 'neu' } }); if (!erst) erg.neu.push(a.nr || a.titel); }
-    else { befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'vordrucke', objekt: 'vordruck', art: 'aendern', objektId: x.id, werte: { ...werte, abgleich: x.abgleich === 'neu' ? 'neu' : 'geaendert' } }); erg.geaendert.push(a.nr || a.titel); }
+    if (!x) { befehle.push({ id: randomUUID(), herkunft: 'vordrucke', objekt: 'vordruck', art: 'anlegen', objektId: randomUUID(), werte: { ...werte, abgleich: erst ? 'aktuell' : 'neu' } }); if (!erst) erg.neu.push(a.nr || a.titel); }
+    else { befehle.push({ id: randomUUID(), herkunft: 'vordrucke', objekt: 'vordruck', art: 'aendern', objektId: x.id, werte: { ...werte, abgleich: x.abgleich === 'neu' ? 'neu' : 'geaendert' } }); erg.geaendert.push(a.nr || a.titel); }
   }
   for (const x of alt) if (!A.some((a) => a.schluessel === x.schluessel) && x.abgleich !== 'entfallen') {
-    befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'vordrucke', objekt: 'vordruck', art: 'aendern', objektId: x.id, werte: { abgleich: 'entfallen' } });
+    befehle.push({ id: randomUUID(), herkunft: 'vordrucke', objekt: 'vordruck', art: 'aendern', objektId: x.id, werte: { abgleich: 'entfallen' } });
     erg.entfallen.push(x.nr || x.titel);
   }
   if (befehle.length) await vorgangAusfuehren(db, register, SYSTEM, befehle);

@@ -13,7 +13,7 @@ import type { Werte } from '../kern/modell';
 import { alsBenutzer, SYSTEM, tabelle, type Absender, type Db, type Verbindung } from './db';
 import { werteAus } from './druck';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { Ablehnung, ALLES_GESEHEN, regelAnmelden, vorgangAusfuehren } from './protokoll';
+import { Ablehnung, regelAnmelden, vorgangAusfuehren } from './protokoll';
 import { planLaden } from './bauzeitenplan';
 import { ausPlaenen, budgetAus, nachreichenAus, offenFuer, planversandAus, regelnVon, stufeVon, type OffenDaten } from '../module/post/quellen';
 import { punktWie } from '../module/post/zutun';
@@ -113,9 +113,9 @@ export async function offenMeldenLauf(db: Db, register: Modulregister, umgebung:
         const werte = { an, betreff: mail.length === 1 ? `Bauportal: ${OFFEN_WORT[mail[0]!.herkunft ?? mail[0]!.art]} – ${mail[0]!.titel}`.slice(0, 200) : `Bauportal: ${mail.length} neu in „Alles offen“`,
           text: `Neu in „Alles offen“:\n\n${mail.map((x) => zeile(x, d.name)).join('\n')}\n\nIm Bauportal unter Post & Vorgänge → Alles offen.`,
           projekt: mail.every((x) => x.projekt && x.projekt === mail[0]!.projekt) ? mail[0]!.projekt : null };
-        befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'erinnerung', objekt: 'nachricht', art: wartend ? 'aendern' : 'anlegen', objektId: id,
+        befehle.push({ id: randomUUID(), herkunft: 'erinnerung', objekt: 'nachricht', art: wartend ? 'aendern' : 'anlegen', objektId: id,
           werte: wartend ? werte : { ...werte, art: 'mitteilung', automatisch: true, stand: 'wartet', quelle: `offen|${wer.id}` } } as Befehl);
-      } else if (wartend) befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'erinnerung', objekt: 'nachricht', art: 'loeschen', objektId: wartend } as Befehl);
+      } else if (wartend) befehle.push({ id: randomUUID(), herkunft: 'erinnerung', objekt: 'nachricht', art: 'loeschen', objektId: wartend } as Befehl);
       await db.query('update kern_offen_gemeldet set nachricht = case when key = any($3::text[]) then $2::uuid else null end where benutzer = $1 and (nachricht = $2::uuid or key = any($3::text[]))',
         [wer.id, id, mail.length && an.includes('@') ? mail.map((x) => x.key) : []]);
       if (push && meldung.length) await pushSenden(db, wer.id, meldung.length === 1 ? 'Bauportal' : `Bauportal – ${meldung.length} neu`, meldung.slice(0, 4).map((x) => zeile(x, d.name)).join('\n'));

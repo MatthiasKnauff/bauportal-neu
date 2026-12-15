@@ -11,7 +11,7 @@ import { lvZeilen } from '../module/ava/lvbaum';
 import { ausGaeb, ausLv, katalogEintraege, standAusName, type Rohzeile } from '../module/kataloge/importieren';
 import { dienst } from './ablage';
 import { SYSTEM, alsBenutzer, type Db, darf as darfDas } from './db';
-import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
+import { Ablehnung, vorgangAusfuehren } from './protokoll';
 import { nachschlagEinspielen } from './updates';
 import { allplanZip, standardelemente } from '../module/kataloge/allplan';
 import { schichtFamilien } from '../module/kataloge/schichten';
@@ -60,7 +60,7 @@ export function baudatenImportRouten(app: FastifyInstance, e: { db: Db; register
     // erst der Eintrag (Befehl, prüft die Rechte), dann die Positionen
     const id = (await vorhanden(name)) ?? randomUUID(), neu = !(await vorhanden(name));
     const werte = { name, quelle: quelle.slice(0, 200), anzahl: eintraege.length, eingelesen: heuteIso(), preisstand: stand || null, ...(b.lizenz ? { lizenz: String(b.lizenz).slice(0, 2000) } : {}) };
-    const befehl: Befehl = { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'importkatalog', art: neu ? 'anlegen' : 'aendern', objektId: id, werte } as Befehl;
+    const befehl: Befehl = { id: randomUUID(), objekt: 'importkatalog', art: neu ? 'anlegen' : 'aendern', objektId: id, werte } as Befehl;
     await vorgangAusfuehren(e.db, e.register, req.benutzer!, [befehl]);
     await nachschlagEinspielen(e.db, e.register.nachschlag('importposition')!, eintraege, { feld: 'katalog', wert: name });
     e.nachBefehlen();
@@ -75,7 +75,7 @@ export function baudatenImportRouten(app: FastifyInstance, e: { db: Db; register
     const k = (await e.db.query('select name from o_importkatalog where id = $1 and not geloescht', [id])).rows[0] as { name: string } | undefined;
     if (!k) throw new Ablehnung('Diesen Katalog gibt es nicht');
     await e.db.query("delete from kern_nachschlag where name = 'importposition' and werte->>'katalog' = $1", [k.name]);
-    await vorgangAusfuehren(e.db, e.register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'importkatalog', art: 'loeschen', objektId: id } as Befehl]);
+    await vorgangAusfuehren(e.db, e.register, SYSTEM, [{ id: randomUUID(), objekt: 'importkatalog', art: 'loeschen', objektId: id } as Befehl]);
     e.nachBefehlen();
     return { ok: true };
   });

@@ -11,7 +11,7 @@ import { planErinnerungen } from '../module/bauzeitenplan/planerinnerung';
 import { POST_EINSTELLUNG_AB_WERK, POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { SYSTEM, tabelle, type Db } from './db';
 import { werteAus } from './druck';
-import { ALLES_GESEHEN, regelAnmelden, vorgangAusfuehren } from './protokoll';
+import { regelAnmelden, vorgangAusfuehren } from './protokoll';
 import { heuteIso } from '../kern/datum';
 
 const QUELLE = 'bzp';   // Quelle der Nachricht: bzp|<Projekt>|<Firma oder „offen“>|<erster Arbeitstag>
@@ -44,7 +44,7 @@ export async function planErinnerungenLauf(db: Db, register: Modulregister, heut
   }
   const bestand = (await db.query("select id, quelle, an, stand, betreff, text, faellig from o_nachricht where quelle like $1 and not geloescht", [`${QUELLE}|%`])).rows
     .map((z) => ({ id: String(z.id), quelle: String(z.quelle), an: String(z.an).trim().toLowerCase(), stand: String(z.stand), betreff: String(z.betreff ?? ''), text: String(z.text ?? ''), faellig: String(z.faellig ?? '').slice(0, 10) }));
-  const b = (objektId: string, art: Befehl['art'], werte: Record<string, unknown>): Befehl => ({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'erinnerung', objekt: 'nachricht', art, objektId, werte } as Befehl);
+  const b = (objektId: string, art: Befehl['art'], werte: Record<string, unknown>): Befehl => ({ id: randomUUID(), herkunft: 'erinnerung', objekt: 'nachricht', art, objektId, werte } as Befehl);
   const befehle: Befehl[] = [];
   for (const x of bestand.filter((y) => y.stand === 'wartet')) {
     const s = soll.get(x.quelle);

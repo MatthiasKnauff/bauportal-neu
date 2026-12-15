@@ -15,7 +15,7 @@ import { geheimnisLesen, geheimnisSetzen, kennwortAus } from './ablage';
 import { SYSTEM, type Db } from './db';
 import { pruefeBereich } from './bereich';
 import { werteAus } from './druck';
-import { Ablehnung, ALLES_GESEHEN, befehlAusfuehren, regelAnmelden } from './protokoll';
+import { Ablehnung, befehlAusfuehren, regelAnmelden } from './protokoll';
 import type { RohMail } from '../module/post/eingang';
 import { passtAnmeldung } from '../module/verwaltung/versand';
 
@@ -252,7 +252,7 @@ export function postfachRouten(app_: FastifyInstance, e: { db: Db; register: Mod
     const w = (req.body ?? {}) as Record<string, unknown>, werte: Werte = {};
     for (const k of FELDER) if (k in w) werte[k] = w[k] as Werte[string];
     const da = await meins(req.benutzer!.id), id = da ?? randomUUID();
-    await befehlAusfuehren(db, e.register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'postfach', art: da ? 'aendern' : 'anlegen', objektId: id, werte: da ? werte : { inhaber: req.benutzer!.id, ...werte } });
+    await befehlAusfuehren(db, e.register, SYSTEM, { id: randomUUID(), objekt: 'postfach', art: da ? 'aendern' : 'anlegen', objektId: id, werte: da ? werte : { inhaber: req.benutzer!.id, ...werte } });
     e.nachBefehlen();
     return { id };
   });
@@ -298,7 +298,7 @@ export function postfachRouten(app_: FastifyInstance, e: { db: Db; register: Mod
       const ich = await (await fetch(`${GRAPH}/v1.0/me`, { headers: { authorization: `Bearer ${t.access_token}` } })).json() as { mail?: string; userPrincipalName?: string };
       await geheimnisSetzen(db, geheim(o.pf, 'm365'), t.refresh_token);
       const konto = String(ich.mail || ich.userPrincipalName || '');
-      await befehlAusfuehren(db, e.register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: o.pf === BUERO ? 'mailserver' : 'postfach', art: 'aendern', objektId: o.pf === BUERO ? MAILSERVER_ID : o.pf,
+      await befehlAusfuehren(db, e.register, SYSTEM, { id: randomUUID(), objekt: o.pf === BUERO ? 'mailserver' : 'postfach', art: 'aendern', objektId: o.pf === BUERO ? MAILSERVER_ID : o.pf,
         werte: { m365_konto: konto, art: 'm365' } });
       e.nachBefehlen();
       return seite(`Angemeldet bei Microsoft 365 als ${konto}. Dieses Fenster kann geschlossen werden.`);

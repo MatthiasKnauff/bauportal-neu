@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { SYSTEM, type Db } from './db';
-import { befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { befehlAusfuehren } from './protokoll';
 import { geheimnisSetzen } from './ablage';
 import { musterprojektAnlegen } from './anmeldung';
 import { BUERO_ID, SICHERUNGSZIEL_ID } from '../module/verwaltung/beipackzettel';
@@ -15,7 +15,7 @@ type Umgebung = Record<string, string | undefined>;
 export async function einrichtungAusUmgebung(db: Db, register: Modulregister, env: Umgebung): Promise<string[]> {
   const wert = (n: string) => String(env[n] ?? '').trim();
   const aendern = (objekt: string, objektId: string, werte: Record<string, unknown>) =>
-    befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt, art: 'aendern', objektId, werte, gesehen: ALLES_GESEHEN });
+    befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt, art: 'aendern', objektId, werte });
   const zeilen: string[] = [];
 
   const b = (await db.query('select name, kurzname from o_buero where id = $1', [BUERO_ID])).rows[0] ?? {};

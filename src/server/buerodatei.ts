@@ -9,7 +9,7 @@ import type { Modulregister } from '../kern/modul';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { dienst } from './ablage';
 import type { Db } from './db';
-import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { Ablehnung, befehlAusfuehren } from './protokoll';
 
 interface Art { typ: string; kopf: Buffer; groesse: number; fehler: string }
 const ARTEN: Record<string, Art> = {
@@ -62,7 +62,7 @@ export async function buerodateiSpeichern(db: Db, n: string, daten: unknown, vor
 export function buerodateiRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   for (const a of new Set(Object.values(ARTEN).map((x) => x.typ))) app.addContentTypeParser(a, { parseAs: 'buffer', bodyLimit: Math.max(...Object.values(ARTEN).map((x) => x.groesse)) }, (_req, body, fertig) => fertig(null, body));
   const vermerken = (req: FastifyRequest, feld: string, stand: string) =>
-    befehlAusfuehren(e.db, e.register, req.benutzer!, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'buero', art: 'aendern', objektId: BUERO_ID, werte: { [feld]: stand } });
+    befehlAusfuehren(e.db, e.register, req.benutzer!, { id: randomUUID(), objekt: 'buero', art: 'aendern', objektId: BUERO_ID, werte: { [feld]: stand } });
   const art = (req: FastifyRequest) => { const n = (req.params as { name: string }).name; if (!ARTEN[n]) throw new Ablehnung('Diese Bürodatei gibt es nicht'); return { n }; };
 
   app.post('/api/buero/datei/:name', { preHandler: e.nurAngemeldet, bodyLimit: Math.max(...Object.values(ARTEN).map((x) => x.groesse)) }, async (req) => {

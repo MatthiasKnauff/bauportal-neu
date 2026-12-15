@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import { SYSTEM, type Db } from './db';
-import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
+import { Ablehnung, vorgangAusfuehren } from './protokoll';
 
 const FRISCH = 4000;   // so lange gilt ein Zeiger ohne neue Bewegung
 export interface Skizzenzeiger { von: string; name: string; anker: string; x: number; y: number }
@@ -37,8 +37,7 @@ export async function einladen(e: { db: Db; register: Modulregister; nachBefehle
   const offen = (await e.db.query('select id, an from "o_skizze_einladung" where ziel = $1 and an = any($2) and not geloescht and erledigt is not true', [ziel, da])).rows as { id: string; an: string }[];
   const zeit = new Date().toISOString();
   const befehle: Befehl[] = da.map((uid): Befehl => { const alt = offen.find((x) => x.an === uid);
-    return { id: randomUUID(), objekt: 'skizze_einladung', art: alt ? 'aendern' as const : 'anlegen' as const, objektId: alt?.id ?? randomUUID(), gesehen: ALLES_GESEHEN,
-      werte: alt ? { von: wer.id, zeit, name } : { an: uid, von: wer.id, ziel, projekt: b.projekt, name, zeit, erledigt: false } }; });
+    return { id: randomUUID(), objekt: 'skizze_einladung', art: alt ? 'aendern' as const : 'anlegen' as const, objektId: alt?.id ?? randomUUID(),       werte: alt ? { von: wer.id, zeit, name } : { an: uid, von: wer.id, ziel, projekt: b.projekt, name, zeit, erledigt: false } }; });
   if (befehle.length) { await vorgangAusfuehren(e.db, e.register, { ...SYSTEM, name: wer.name }, befehle); e.nachBefehlen(); }
   return { eingeladen: da.length };
 }

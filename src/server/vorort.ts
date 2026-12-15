@@ -11,7 +11,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { hm, minuten, ordnen, type Eintrag } from '../module/zeiten/rechnen';
 import { VORORT_AB_WERK } from '../module/zeiten/beipackzettel';
 import { SYSTEM, type Db } from './db';
-import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
+import { Ablehnung, vorgangAusfuehren } from './protokoll';
 import { abstand, ortSuchen, wetterFuer } from './wetter';
 import { minuteBerlin } from './zeiten';
 import { projektTitel } from '../kern/werttext';
@@ -53,7 +53,7 @@ async function einstellung(db: Db, uid: string): Promise<Einst> {
     tage: String(r.tage ?? '') || VORORT_AB_WERK.tage, radius: Math.max(50, Math.min(2000, Number(r.radius) || VORORT_AB_WERK.radius)), bericht: r.bericht === true, erinnern: r.erinnern === true };
 }
 
-const bef = (objekt: string, art: Befehl['art'], objektId: string, werte?: Record<string, unknown>): Befehl => ({ id: randomUUID(), objekt, art, objektId, werte: werte as Befehl['werte'], gesehen: ALLES_GESEHEN });
+const bef = (objekt: string, art: Befehl['art'], objektId: string, werte?: Record<string, unknown>): Befehl => ({ id: randomUUID(), objekt, art, objektId, werte: werte as Befehl['werte'] });
 
 /** Eine Zeit eintragen, wie die Oberfläche es tut: ordnen – die neue geht vor, was sie überdeckt, wird gekürzt. */
 async function zeitBefehle(db: Db, uid: string, tag: string, neu: Eintrag & { km?: number }): Promise<Befehl[]> {

@@ -16,7 +16,7 @@ import type { Eingereicht, NachtragEingereicht } from './partnerauftrag';
 import type { FrageEingereicht } from './partnerfrage';
 import { naechsterNachtrag } from '../module/ava/rechnung';
 import { SYSTEM, alsBenutzer, type Db } from './db';
-import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
+import { vorgangAusfuehren } from './protokoll';
 import { dokumentAblegen } from './dokument';
 import { dateiLesen, dienst, originalGanz, ordnerZurRolle, platzhalterAus } from './ablage';
 import { rolleVon } from './foto';
@@ -61,7 +61,7 @@ async function ansprechpartner(db: Db, freigabe: string): Promise<string | null>
 /** false: noch nicht (Angebot einer öffentlichen Ausschreibung vor der Eröffnung) – der Eingang bleibt liegen. */
 async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e: Eingang, datei: Buffer | null): Promise<boolean> {
   const befehl = (objekt: string, art: 'anlegen' | 'aendern' | 'loeschen', objektId: string, werte?: Record<string, unknown>) =>
-    vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'partner', objekt, art, objektId, ...(werte ? { werte: werte as Werte } : {}) }]);
+    vorgangAusfuehren(db, register, SYSTEM, [{ id: randomUUID(), herkunft: 'partner', objekt, art, objektId, ...(werte ? { werte: werte as Werte } : {}) }]);
   const freigabe = 'freigabe' in e ? (await db.query('select id, projekt, name, ziel, gueltig_bis, inhalt, kontakt from o_freigabe where id = $1 and not geloescht', [e.freigabe])).rows[0] : null;
   if ('freigabe' in e && !freigabe) return true;   // die Freigabe gibt es nicht mehr – nichts zu tun
   const todo = async (titel: string, notiz: string) => befehl('aufgabe', 'anlegen', randomUUID(), {

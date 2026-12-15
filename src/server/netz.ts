@@ -11,7 +11,7 @@ import { KENNUNG } from '../kern/modell';
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { SYSTEM, alsBenutzer, type Db } from './db';
-import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { Ablehnung, befehlAusfuehren } from './protokoll';
 
 /** Wo das gepackte Netz einer Version liegt (auch für das Partnerportal) */
 export const netzDatei = (version: string) => path.join(process.env.DATEN_PFAD ?? '/data', 'netz', `${version}.json.gz`);
@@ -34,7 +34,7 @@ export async function netzSpeichern(db: Db, register: Modulregister, version: st
   await mkdir(path.dirname(ziel), { recursive: true });
   await writeFile(`${ziel}.neu`, netz);
   await rename(`${ziel}.neu`, ziel);
-  await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'version', art: 'aendern', objektId: version, werte: { netz: new Date().toISOString() } });
+  await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'version', art: 'aendern', objektId: version, werte: { netz: new Date().toISOString() } });
 }
 export const netzDa = async (version: string) => !!(await stat(datei(version)).catch(() => null));
 /** Lage und Umriss des Modells aus dem Netz einer Version (für die Umgebung im 3D) – null ohne Netz. Lesen darf, wer die Version sieht. */

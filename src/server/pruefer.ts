@@ -15,7 +15,7 @@ import { geheimnisLesen, geheimnisSetzen } from './ablage';
 import { aufbauText, dateiText, diensteZustand, lies } from './aufbau';
 import { SYSTEM, type Db } from './db';
 import { pruefeBereich } from './bereich';
-import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { Ablehnung, befehlAusfuehren } from './protokoll';
 
 const pruefsumme = (t: string) => createHash('sha256').update(t).digest('hex');
 const OFFEN_HOECHSTENS = 100;
@@ -58,7 +58,7 @@ export function prueferRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const tage = Number(z.gueltig_tage) > 0 ? Math.min(365, Number(z.gueltig_tage)) : 7;
     const bis = new Date(Date.now() + (art === 'link' ? TAG : tage * TAG)), geheim = randomBytes(24).toString('base64url');
     await geheimnisSetzen(e.db, `${art === 'link' ? 'pruefl' : 'pruef'}.${id}`, ablegen(pruefsumme(`${id}_${geheim}`), bis));
-    await befehlAusfuehren(e.db, e.register, req.benutzer!, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'pruefzugang', art: 'aendern', objektId: id, werte: { [art === 'link' ? 'link_bis' : 'schluessel_bis']: bis.toISOString() } });
+    await befehlAusfuehren(e.db, e.register, req.benutzer!, { id: randomUUID(), objekt: 'pruefzugang', art: 'aendern', objektId: id, werte: { [art === 'link' ? 'link_bis' : 'schluessel_bis']: bis.toISOString() } });
     e.nachBefehlen();
     return { schluessel: `${art === 'link' ? 'bpl' : 'bpp'}_${id}_${geheim}`, bis: bis.toISOString() };
   };
@@ -78,7 +78,7 @@ export function prueferRouten(app: FastifyInstance, e: { db: Db; register: Modul
   });
   const anlegen = async (zugang: string, b: Record<string, unknown>): Promise<string> => {
     const text = (k: string, max: number) => String(b[k] ?? '').trim().slice(0, max), id = randomUUID();
-    await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'pruef_ki', objekt: 'pruefrat', art: 'anlegen', objektId: id, werte: {
+    await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), herkunft: 'pruef_ki', objekt: 'pruefrat', art: 'anlegen', objektId: id, werte: {
       titel: text('titel', 200), text: text('text', 8000), baustein: text('baustein', 300), regel: text('regel', 100), stand: 'offen', antwort: '',
       eingang: heuteBerlin(), zugang,
     } });

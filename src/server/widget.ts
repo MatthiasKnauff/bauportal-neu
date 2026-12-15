@@ -8,7 +8,7 @@ import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import { heuteIso } from '../kern/datum';
 import type { Db } from './db';
-import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
+import { Ablehnung, vorgangAusfuehren } from './protokoll';
 import { offenVon } from './offenmelden';
 import { naechste, OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
 import { erledigen, teilen } from '../module/post/todo';
@@ -34,7 +34,7 @@ export function widgetRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const vorlagen = h.objekt === 'aufgabe'
       ? erledigen({ id: h.id, werte: (await e.db.query('select herkunft from o_aufgabe where id = $1', [h.id])).rows[0] ?? {} })
       : [{ objekt: h.objekt, art: 'aendern' as const, objektId: h.id, werte: h.werte ?? { erledigt: true } }];
-    await vorgangAusfuehren(e.db, e.register, { id: req.benutzer!.id, name: req.benutzer!.name }, vorlagen.map((v) => ({ ...v, id: randomUUID(), gesehen: ALLES_GESEHEN }) as Befehl));
+    await vorgangAusfuehren(e.db, e.register, { id: req.benutzer!.id, name: req.benutzer!.name }, vorlagen.map((v) => ({ ...v, id: randomUUID() }) as Befehl));
     e.nachBefehlen();
     return { ok: true };
   });

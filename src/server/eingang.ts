@@ -12,7 +12,7 @@ import { letzterTermin, merkmale, namenVon, nurKenntnis, zuordnen, angesprochen,
 import { SYSTEM, type Db } from './db';
 import type { Benutzer } from './anmeldung';
 import { BUERO, mailAbo, mailsLesen, perApp } from './postfach';
-import { ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
+import { vorgangAusfuehren } from './protokoll';
 import { ADMIN_ROLLE } from '../kern/rechte';
 
 const tag = 86400000;
@@ -108,7 +108,7 @@ export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutze
     if (m.verlauf && z.projekt) verlaeufe[m.verlauf] = z.projekt;
     if (weise.nurSehen) { merke(m, 'neu', z.projekt); continue; }
     const id = randomUUID();
-    befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'posteingang', objekt: 'eingang', art: 'anlegen', objektId: id, werte: {
+    befehle.push({ id: randomUUID(), herkunft: 'posteingang', objekt: 'eingang', art: 'anlegen', objektId: id, werte: {
       benutzer: wer.id, betreff: m.betreff.slice(0, 300) || '(ohne Betreff)', von_name: m.vonName.slice(0, 160), von: m.von.slice(0, 200) || null, zeit: m.zeit.slice(0, 25),
       art: z.art, projekt: z.projekt, grund: z.grund, vorschau: m.vorschau.slice(0, 400), anhaenge: m.anhaenge.join(', ').slice(0, 400) || null,
       link: m.link.slice(0, 1000) || null, postfach: m.postfach, mail_id: m.id, quelle_id: m.quelle ?? null, verlauf: m.verlauf ?? null, erledigt: false, ...(schonGelesen.has(m.id) ? { gelesen: true } : {}) } });
@@ -116,7 +116,7 @@ export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutze
   if (!pf.length || fehler.length === pf.length) return { neu: 0, fehler: pf.length ? fehler : ['Für dich ist noch kein Postfach eingerichtet (Mein Konto → Postfach)'] };
   if (weise.nurSehen) return { neu: 0, fehler, bericht: bericht.sort((x, y) => y.zeit.localeCompare(x.zeit)) };
   if (weise.tage && !befehle.length) return { neu: 0, fehler };   // nachgeholt, nichts dazu – der Stand des regelmäßigen Lesens bleibt
-  befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'posteingang', objekt: 'benutzer', art: 'aendern', objektId: wer.id, werte: { eingang_stand: new Date().toISOString() } });
+  befehle.push({ id: randomUUID(), herkunft: 'posteingang', objekt: 'benutzer', art: 'aendern', objektId: wer.id, werte: { eingang_stand: new Date().toISOString() } });
   await vorgangAusfuehren(db, register, SYSTEM, befehle);
   return { neu: befehle.filter((b) => b.objekt === 'eingang').length, fehler };
 }

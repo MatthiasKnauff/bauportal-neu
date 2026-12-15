@@ -179,6 +179,18 @@ test('Gleichzeitige Änderungen: verschiedene Felder fließen zusammen, gleiches
   } finally { await weg(); }
 });
 
+test('Befehl ohne Stand (vom Server geschrieben): kein gleichzeitiges Überschreiben (Fehler 15.12.2026, „gelesen“ beim Öffnen einer Mail)', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung: anna, bau: ben } = await leute(db);
+    const id = randomUUID();
+    await tun(db, anna, { art: 'anlegen', objektId: id, werte: { name: 'Dach GmbH', telefon: '1' } });
+    const { gesehen: _g, ...ohne } = bef({ objektId: id, werte: { telefon: '2' } });
+    const p = await befehlAusfuehren(db, register, ben, ohne);
+    assert.equal(p.ueberschrieben, undefined, 'ohne Stand gilt der jetzige Stand');
+  } finally { await weg(); }
+});
+
 test('Rollen selbst anlegen, Ausnahme je Person, Bereiche der Verwaltung, alle Projekte je Rolle (28.11.2026)', async () => {
   const { db, weg } = await frischeDb();
   try {

@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import type { Db } from './db';
-import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren, type Absender } from './protokoll';
+import { Ablehnung, vorgangAusfuehren, type Absender } from './protokoll';
 
 export const TESTPROJEKT_NUMMER = 'A777';
 
@@ -42,7 +42,7 @@ const tag = (heute: Date, plus: number) => new Date(heute.getTime() + plus * 864
 export async function testprojektAnlegen(db: Db, register: Modulregister, wer: Absender, heute = new Date()): Promise<{ projekt: string; lvs: number; angebote: number }> {
   if ((await db.query('select 1 from o_projekt where nummer = $1 and not geloescht', [TESTPROJEKT_NUMMER])).rows.length) throw new Ablehnung(`Das Projekt ${TESTPROJEKT_NUMMER} gibt es schon – zum Neuanlegen erst in den Papierkorb legen.`);
   const z = zufall(777), b: Befehl[] = [];
-  const an = (objekt: string, werte: Record<string, unknown>, id = randomUUID()): string => { b.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt, art: 'anlegen', objektId: id, werte } as Befehl); return id; };
+  const an = (objekt: string, werte: Record<string, unknown>, id = randomUUID()): string => { b.push({ id: randomUUID(), objekt, art: 'anlegen', objektId: id, werte } as Befehl); return id; };
   const p = an('projekt', { name: 'Bauprojekt Bauportal Test', nummer: TESTPROJEKT_NUMMER, strasse: 'Teststraße 7', plz: '45127', ort: 'Essen', status: 'aktiv' });
   an('projekt_mitglied', { projekt: p, benutzer: wer.id });
 
@@ -85,7 +85,7 @@ export async function testprojektAnlegen(db: Db, register: Modulregister, wer: A
     });
     if (g.status === 'vergeben' && summen.length) {
       const bestes = summen.reduce((x, y) => (y.summe < x.summe ? y : x)), firma = bieter[summen.indexOf(bestes)]!.id;
-      b.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'angebot', art: 'aendern', objektId: bestes.angebot, werte: { beauftragt: true, auftragsdatum: tag(heute, -14 + gi * 2) } } as Befehl);
+      b.push({ id: randomUUID(), objekt: 'angebot', art: 'aendern', objektId: bestes.angebot, werte: { beauftragt: true, auftragsdatum: tag(heute, -14 + gi * 2) } } as Befehl);
       // Abrechnung: beim ersten Gewerk zwei Abschläge (einer geprüft und bezahlt), beim zweiten einer im Eingang
       const netto = Math.round(bestes.summe);
       if (gi === 0) {

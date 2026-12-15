@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { SYSTEM, type Db } from './db';
-import { Ablehnung, ALLES_GESEHEN, befehlAusfuehren, regelAnmelden } from './protokoll';
+import { Ablehnung, befehlAusfuehren, regelAnmelden } from './protokoll';
 
 export function zutunRegelAnmelden(): void {
   regelAnmelden('zutun_eigen', 'einmal', {
@@ -20,7 +20,7 @@ export function zutunRegelAnmelden(): void {
 /** Das alte „an“ eigener Abweichungen wird „wie“ (aus · nur Liste) – einmal, beim Start (05.12.2026) */
 export async function zutunEigenWie(db: Db, register: Modulregister): Promise<void> {
   for (const z of (await db.query("select id, an from o_zutun_eigen where coalesce(wie, '') = '' and an is not null and not geloescht and not exists (select 1 from kern_befehl k where k.objekt = 'zutun_eigen' and k.objekt_id = o_zutun_eigen.id and k.werte ? 'wie')")).rows)
-    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'zutun_eigen', art: 'aendern', objektId: String(z.id), werte: { wie: z.an === true ? 'liste' : 'aus' }, gesehen: ALLES_GESEHEN });
+    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'zutun_eigen', art: 'aendern', objektId: String(z.id), werte: { wie: z.an === true ? 'liste' : 'aus' } });
 }
 
 /** Doppelte eigene Abweichungen zusammenführen: es bleibt die zuletzt geänderte (Grundausstattung, beim Start). */
@@ -32,6 +32,6 @@ export async function zutunDoppelteAufraeumen(db: Db, register: Modulregister): 
   for (const z of doppelt) {
     const k = `${z.benutzer}|${z.regel}`;
     if (!schon.has(k)) { schon.add(k); continue; }
-    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'zutun_eigen', art: 'loeschen', objektId: String(z.id), gesehen: ALLES_GESEHEN });
+    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'zutun_eigen', art: 'loeschen', objektId: String(z.id) });
   }
 }

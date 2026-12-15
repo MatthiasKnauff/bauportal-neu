@@ -9,7 +9,7 @@ import { SYSTEM, alsBenutzer, type Db } from './db';
 import { pruefeBereich } from './bereich';
 import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
-import { Ablehnung, befehlAusfuehren, regelAnmelden, ALLES_GESEHEN } from './protokoll';
+import { Ablehnung, befehlAusfuehren, regelAnmelden } from './protokoll';
 
 const JPEG = 'data:image/jpeg;base64,';
 const BILD_HOECHSTENS = 1024 * 1024;
@@ -30,7 +30,7 @@ export function meldungRouten(app: FastifyInstance, e: { db: Db; register: Modul
       if (bild.length > BILD_HOECHSTENS || bild[0] !== 0xff || bild[1] !== 0xd8) throw new Ablehnung('Das Bild ließ sich nicht lesen.');
     }
     const id = randomUUID();
-    await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'meldung', art: 'anlegen', objektId: id, werte: {
+    await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), objekt: 'meldung', art: 'anlegen', objektId: id, werte: {
       art, kurz: text.split('\n')[0]!.slice(0, 120), text, stand: 'neu', antwort: '', von: req.benutzer!.id, zeit: new Date().toISOString().slice(0, 16).replace('T', ' '),
       app: String(b.app ?? '').slice(0, 80), projekt: String(b.projekt ?? '').slice(0, 160), kontext: String(b.kontext ?? '').slice(0, 8000), bild: !!bild, gelesen: false,
     } });
@@ -50,7 +50,7 @@ export function meldungRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const id = (req.params as { id: string }).id;
     const r = await alsBenutzer(e.db, SYSTEM, (c) => c.query('select 1 from o_meldung where id = $1 and von = $2 and not geloescht', [id, req.benutzer!.id]));
     if (!r.rowCount) throw new Ablehnung('Diese Frage gibt es nicht');
-    await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'meldung', art: 'aendern', objektId: id, werte: { gelesen: true } });
+    await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), objekt: 'meldung', art: 'aendern', objektId: id, werte: { gelesen: true } });
     e.nachBefehlen();
     return { ok: true };
   });

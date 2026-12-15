@@ -6,7 +6,7 @@ import { Eingabefehler } from '../kern/modell';
 import type { Modulregister } from '../kern/modul';
 import { ADMIN_ROLLE, type Rechte } from '../kern/rechte';
 import { SYSTEM, alsBenutzer, type Absender, type Db } from './db';
-import { befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { befehlAusfuehren } from './protokoll';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 
 const scryptP = promisify(scrypt) as (pw: string, salz: Buffer, laenge: number, o?: { N: number; r: number; p: number; maxmem: number }) => Promise<Buffer>;
@@ -93,8 +93,7 @@ export async function ersteinrichtung(db: Db, register: Modulregister, e: Einric
     if (await eingerichtet(db)) throw new Eingabefehler({}, 'Das Bauportal ist schon eingerichtet');
     const id = randomUUID();
     const p = await befehlAusfuehren(db, register, SYSTEM, {
-      id: randomUUID(), objekt: 'benutzer', art: 'anlegen', objektId: id, gesehen: ALLES_GESEHEN,
-      werte: { name: e.name, anmeldename: e.anmeldename, rolle: ADMIN_ROLLE },
+      id: randomUUID(), objekt: 'benutzer', art: 'anlegen', objektId: id,       werte: { name: e.name, anmeldename: e.anmeldename, rolle: ADMIN_ROLLE },
     });
     await kennwortSetzen(db, id, kennwort);
     const ich = { id, name: String(p.werte!.name), system: true };
@@ -104,7 +103,7 @@ export async function ersteinrichtung(db: Db, register: Modulregister, e: Einric
     // Vorgabe für ein neues Büro: ohne Projektnummern (08.12.2026) – BUERO_PROJEKTNUMMER=1 schaltet sie gleich ein (Deploy-Automatik, Tests)
     if (process.env.BUERO_PROJEKTNUMMER === '1') buero.projektnummer = true;
     if (Object.keys(buero).length) {
-      await befehlAusfuehren(db, register, ich, { id: randomUUID(), objekt: 'buero', art: 'aendern', objektId: BUERO_ID, werte: buero, gesehen: ALLES_GESEHEN });
+      await befehlAusfuehren(db, register, ich, { id: randomUUID(), objekt: 'buero', art: 'aendern', objektId: BUERO_ID, werte: buero });
     }
     if (e.musterprojekt === true) await musterprojektAnlegen(db, register, ich);
     return { id, name: ich.name, anmeldename: String(p.werte!.anmeldename), rolle: ADMIN_ROLLE, admin: true };
@@ -118,7 +117,7 @@ export async function ersteinrichtung(db: Db, register: Modulregister, e: Einric
  *  Deploy-Automatik (BUERO_MUSTERPROJEKT). Lässt sich jederzeit löschen. */
 export async function musterprojektAnlegen(db: Db, register: Modulregister, ich: Absender): Promise<void> {
   const anlegen = (objekt: string, werte: Record<string, unknown>, objektId = randomUUID()) =>
-    befehlAusfuehren(db, register, ich, { id: randomUUID(), objekt, art: 'anlegen', objektId, werte, gesehen: ALLES_GESEHEN });
+    befehlAusfuehren(db, register, ich, { id: randomUUID(), objekt, art: 'anlegen', objektId, werte });
   const bauherr = randomUUID();
   await anlegen('kontakt', { name: 'Familie Muster', art: 'bauherr', strasse: 'Musterweg 1', plz: '45127', ort: 'Essen' }, bauherr);
   await anlegen('projekt', { name: 'Musterprojekt Wohnhaus', nummer: 'M-001', bauherrschaft: bauherr, strasse: 'Musterweg 1', plz: '45127', ort: 'Essen',
@@ -151,13 +150,12 @@ export async function notfallzugang(db: Db, register: Modulregister, anmeldename
   if (!id) {
     if (!name) return 'Notfallzugang: kein Konto gefunden – NOTFALL_ANMELDENAME angeben, dann wird es angelegt';
     id = randomUUID();
-    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'benutzer', art: 'anlegen', objektId: id, gesehen: ALLES_GESEHEN,
-      werte: { name, anmeldename: name, rolle: ADMIN_ROLLE } });
+    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'benutzer', art: 'anlegen', objektId: id,       werte: { name, anmeldename: name, rolle: ADMIN_ROLLE } });
   } else {
     const aenderung: Record<string, unknown> = {};
     if (r.rows[0].rolle !== ADMIN_ROLLE) aenderung.rolle = ADMIN_ROLLE;
     if (r.rows[0].gesperrt) aenderung.gesperrt = false;
-    if (Object.keys(aenderung).length) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'benutzer', art: 'aendern', objektId: id, werte: aenderung, gesehen: ALLES_GESEHEN });
+    if (Object.keys(aenderung).length) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'benutzer', art: 'aendern', objektId: id, werte: aenderung });
   }
   await kennwortSetzen(db, id, k, vorlaeufig);   // vorläufig: Startkennwort eines neuen Büros – beim ersten Anmelden ein eigenes
   return `Notfallzugang: Kennwort für ${name || 'die Administrator:in'} gesetzt – NOTFALL_KENNWORT jetzt wieder aus dem Stack entfernen`;

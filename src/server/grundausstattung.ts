@@ -7,7 +7,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { ROLLEN, rolleId, rolleIn } from '../kern/rechte';
 import { SYSTEM, tabelle, type Db } from './db';
-import { befehlAusfuehren, vorgangAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { befehlAusfuehren, vorgangAusfuehren } from './protokoll';
 import { zutunDoppelteAufraeumen, zutunEigenWie } from './zutun';
 import type { Befehl } from '../kern/befehl';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
@@ -27,7 +27,7 @@ export function festeKennung(text: string): string {
 
 export async function grundausstattung(db: Db, register: Modulregister): Promise<void> {
   const system = (objekt: string, objektId: string, werte: Record<string, unknown>) =>
-    befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt, art: 'anlegen', objektId, werte, gesehen: ALLES_GESEHEN });
+    befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt, art: 'anlegen', objektId, werte });
 
   // Benutzer aus dem ersten Stand (Tabelle kern_benutzer) werden zu Objekten; Kennwörter ziehen mit um.
   const alt = await db.query("select to_regclass('kern_benutzer') as t");
@@ -54,7 +54,7 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
     const id = festeKennung(`recht:${r}:${objekt}`), x = da.get(id);
     if (!x) await system('recht', id, { rolle: rolleId(r), objekt, ...w });
     else if (!geaendert.has(id) && (x.lesen !== w.lesen || x.schreiben !== w.schreiben || x.loeschen !== w.loeschen))
-      await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'recht', art: 'aendern', objektId: id, werte: w, gesehen: ALLES_GESEHEN });
+      await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'recht', art: 'aendern', objektId: id, werte: w });
   };
   for (const r of ROLLEN) {
     if (r.name === 'admin') continue;   // darf immer alles
@@ -85,11 +85,11 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
   if (!pe) await system('post_einstellung', POST_EINSTELLUNG_ID, POST_EINSTELLUNG_AB_WERK);
   else {
     const fehlt = Object.fromEntries(Object.entries(POST_EINSTELLUNG_AB_WERK).filter(([k]) => pe[k] == null));
-    if (Object.keys(fehlt).length) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'post_einstellung', art: 'aendern', objektId: POST_EINSTELLUNG_ID, werte: fehlt, gesehen: ALLES_GESEHEN });
+    if (Object.keys(fehlt).length) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'post_einstellung', art: 'aendern', objektId: POST_EINSTELLUNG_ID, werte: fehlt });
   }
   // „Erledigtes verschwindet nach … Tagen“: ab Werk jetzt 7 (Wunsch 05.12.2026, vorher kurz 14) – solange niemand es selbst eingestellt hat
   if (pe && Number(pe.erledigt_tage) === 14 && !(await db.query("select 1 from kern_befehl where objekt = 'post_einstellung' and werte ? 'erledigt_tage' and benutzer_id <> $1", [SYSTEM.id])).rowCount)
-    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'post_einstellung', art: 'aendern', objektId: POST_EINSTELLUNG_ID, werte: { erledigt_tage: 7 }, gesehen: ALLES_GESEHEN });
+    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'post_einstellung', art: 'aendern', objektId: POST_EINSTELLUNG_ID, werte: { erledigt_tage: 7 } });
   // Zu-tun-Regeln (wie bisher): je Regel einmal mit dem Stand ab Werk. Die früheren Einstellungen „Termine“, „Verzug“ und „Verzug ab“
   // in Post & Vorgänge gehen dabei in die Regeln „Firma erwartet, nicht da“ und „Terminrüge vorschlagen“ über.
   for (const r of ZUTUN_REGELN) {
@@ -103,7 +103,7 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
   await zutunEigenWie(db, register);   // je Person und Art eine eigene Abweichung (server/zutun.ts)
   // „an“ wird „wie“ (05.12.2026): an → Meldung (wie bisher: die Windows-Meldung schaltet jede:r je Gerät ein), aus → aus – einmal
   for (const z of (await db.query("select id, an from o_zutun_regel where coalesce(wie, '') = '' and not geloescht")).rows)
-    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'zutun_regel', art: 'aendern', objektId: String(z.id), werte: { wie: z.an === true ? 'meldung' : 'aus' }, gesehen: ALLES_GESEHEN });
+    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'zutun_regel', art: 'aendern', objektId: String(z.id), werte: { wie: z.an === true ? 'meldung' : 'aus' } });
   // Vorinstallierte Designs (die Farbschemen des bisherigen Bauportals): je einmal; was das Büro gelöscht oder geändert hat, bleibt so
   for (const v of VORINSTALLIERT) {
     const id = festeKennung(`design:${v.schluessel}`);
@@ -121,14 +121,14 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
     if (!(await db.query('select 1 from o_druckvariable where id = $1', [id])).rowCount) await system('druckvariable', id, { name: 'datenschutzhinweise', text: DATENSCHUTZ_AB_WERK }); }
   // Erinnerungen, die früher bei gelöschten oder geänderten Sachen nur „verworfen“ wurden: gelöscht wie heute (sie sammeln sich sonst an)
   const verworfen = (await db.query("select id from o_nachricht where stand = 'verworfen' and art = 'erinnerung' and coalesce(quelle, '') <> '' and not geloescht")).rows;
-  if (verworfen.length) await vorgangAusfuehren(db, register, SYSTEM, verworfen.map((z) => ({ id: randomUUID(), objekt: 'nachricht', art: 'loeschen', objektId: String(z.id), gesehen: ALLES_GESEHEN } as Befehl)));
+  if (verworfen.length) await vorgangAusfuehren(db, register, SYSTEM, verworfen.map((z) => ({ id: randomUUID(), objekt: 'nachricht', art: 'loeschen', objektId: String(z.id) } as Befehl)));
   await personalAbgleichen(db, register);
   // Erledigt am (Entscheidung 06.12.2026): Erledigtes von früher ohne Datum bekommt es aus dem Protokoll – wann der Haken zuletzt gesetzt wurde
   for (const o of ['aufgabe', 'bericht_eintrag']) {
     const L = (await db.query(`select distinct on (k.objekt_id) k.objekt_id as id, to_char(k.zeit at time zone 'Europe/Berlin', 'YYYY-MM-DD') as tag from kern_befehl k
       join ${tabelle(o)} x on x.id = k.objekt_id and x.erledigt and coalesce(x.erledigt_am::text, '') = '' and not x.geloescht
       where k.objekt = $1 and k.werte->>'erledigt' = 'true' order by k.objekt_id, k.seq desc`, [o])).rows as { id: string; tag: string }[];
-    if (L.length) await vorgangAusfuehren(db, register, SYSTEM, L.map((z) => ({ id: randomUUID(), objekt: o, art: 'aendern', objektId: z.id, werte: { erledigt_am: z.tag }, gesehen: ALLES_GESEHEN } as Befehl)));
+    if (L.length) await vorgangAusfuehren(db, register, SYSTEM, L.map((z) => ({ id: randomUUID(), objekt: o, art: 'aendern', objektId: z.id, werte: { erledigt_am: z.tag } } as Befehl)));
   }
   // Bauherr:in aus dem Text einer Übernahme: einmal dem Kontakt zuordnen
   await bauherrZuordnen(db, register);
@@ -143,8 +143,8 @@ export async function bauherrZuordnen(db: Db, register: Modulregister): Promise<
     const name = p.bauherr.replace(/\s+/g, ' ').trim();
     const da = (await db.query('select id from o_kontakt where not geloescht and lower(name) = lower($1) order by (art = \'bauherr\') desc limit 1', [name])).rows[0] as { id: string } | undefined;
     const kontakt = da?.id ?? festeKennung(`bauherr:${name.toLowerCase()}`);
-    if (!da) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'kontakt', art: 'anlegen', objektId: kontakt, werte: { name, art: 'bauherr' }, gesehen: ALLES_GESEHEN });
-    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'projekt', art: 'aendern', objektId: p.id, werte: { bauherrschaft: kontakt, bauherr: '' }, gesehen: ALLES_GESEHEN });
+    if (!da) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'kontakt', art: 'anlegen', objektId: kontakt, werte: { name, art: 'bauherr' } });
+    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'projekt', art: 'aendern', objektId: p.id, werte: { bauherrschaft: kontakt, bauherr: '' } });
   }
   return offen.length;
 }
@@ -155,17 +155,17 @@ export async function personalAbgleichen(db: Db, register: Modulregister): Promi
   const alt = (await db.query("select 1 from information_schema.columns where table_name = 'o_personal_person' and column_name = 'kein_personal'")).rowCount
     ? (await db.query(`select distinct p.benutzer from o_personal_person p join o_benutzer b on b.id::text = p.benutzer::text where p.kein_personal and not p.geloescht
       and not exists (select 1 from kern_befehl k where k.objekt = 'benutzer' and k.objekt_id = b.id and k.werte ? 'kein_personal')`)).rows : [];   // einmal: solange am Konto noch nie etwas dazu stand
-  for (const z of alt) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'benutzer', art: 'aendern', objektId: String(z.benutzer), werte: { kein_personal: true }, gesehen: ALLES_GESEHEN });
+  for (const z of alt) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'benutzer', art: 'aendern', objektId: String(z.benutzer), werte: { kein_personal: true } });
   const fehlt = (await db.query(`select b.id from o_benutzer b where not b.geloescht and not coalesce(b.kein_personal, false)
     and not exists (select 1 from o_personal_person p where p.benutzer::text = b.id::text and not p.geloescht)`)).rows;
-  for (const z of fehlt) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'personal_person', art: 'anlegen', objektId: randomUUID(), werte: { benutzer: String(z.id) }, gesehen: ALLES_GESEHEN });
+  for (const z of fehlt) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'personal_person', art: 'anlegen', objektId: randomUUID(), werte: { benutzer: String(z.id) } });
   // Vorgesetzt stand bis 07.12.2026 am Benutzerkonto, jetzt in der Personalakte – einmal hinübertragen
   const MERK = 'personal.vorgesetzt_in_akte';
   if (!(await db.query('select 1 from kern_meta where schluessel = $1', [MERK])).rowCount) {
     if ((await db.query("select 1 from information_schema.columns where table_name = 'o_benutzer' and column_name = 'vorgesetzt'")).rowCount) {
       const alt = (await db.query(`select p.id, b.vorgesetzt::text as v from o_benutzer b join o_personal_person p on p.benutzer::text = b.id::text and not p.geloescht
         where b.vorgesetzt is not null and p.vorgesetzt is null`)).rows as { id: string; v: string }[];
-      for (const z of alt) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'personal_person', art: 'aendern', objektId: z.id, werte: { vorgesetzt: z.v }, gesehen: ALLES_GESEHEN });
+      for (const z of alt) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'personal_person', art: 'aendern', objektId: z.id, werte: { vorgesetzt: z.v } });
     }
     await db.query("insert into kern_meta (schluessel, wert) values ($1, 'ja') on conflict do nothing", [MERK]);
   }

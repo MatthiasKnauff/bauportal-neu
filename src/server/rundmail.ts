@@ -13,7 +13,7 @@ import { tabelle, type Db } from './db';
 import { werteAus } from './druck';
 import { logoDaten } from './buerodatei';
 import { nurAdmin } from './bereich';
-import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
+import { Ablehnung, vorgangAusfuehren } from './protokoll';
 
 async function laden(db: Db, register: Modulregister, id: string): Promise<{ r: Rundmail; an: string; von: string; adresse: string } | null> {
   const z = (await db.query(`select * from ${tabelle('rundmail')} where id = $1 and not geloescht`, [id])).rows[0];
@@ -51,10 +51,8 @@ export function rundmailRouten(app: FastifyInstance, e: { db: Db; register: Modu
     const jetzt = ortszeit(new Date());
     const id = String(q.id);
     await vorgangAusfuehren(db, e.register, ich, [
-      { id: randomUUID(), objekt: 'rundmail', art: 'aendern', objektId: id, gesehen: ALLES_GESEHEN,
-        werte: q.test ? { adresse } : { adresse, stand: 'verschickt', verschickt_am: `${jetzt.tag} ${jetzt.uhr}` } },
-      { id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), gesehen: ALLES_GESEHEN,
-        werte: { an, betreff: `${q.test ? '[Test] ' : ''}${x.r.betreff || 'Neu im Bauportal'}`, text: mailText(x.r, ich.name, adresse), art: 'mitteilung', stand: 'wartet', quelle: `rundmail|${id}` } }]);
+      { id: randomUUID(), objekt: 'rundmail', art: 'aendern', objektId: id,         werte: q.test ? { adresse } : { adresse, stand: 'verschickt', verschickt_am: `${jetzt.tag} ${jetzt.uhr}` } },
+      { id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(),         werte: { an, betreff: `${q.test ? '[Test] ' : ''}${x.r.betreff || 'Neu im Bauportal'}`, text: mailText(x.r, ich.name, adresse), art: 'mitteilung', stand: 'wartet', quelle: `rundmail|${id}` } }]);
     e.nachBefehlen();
     return { an };
   });

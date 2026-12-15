@@ -10,7 +10,7 @@ import { KENNUNG } from '../kern/modell';
 import { SYSTEM, alsBenutzer, spalte, tabelle, type Absender, type Db } from './db';
 import { dienst, ordnerDesProjekts, ordnerListe, projektordnerVon, sauber, vorschauenVorbereiten, zugang, type Projektdaten } from './ablage';
 import { IST_SUMME, gleicherInhalt } from './dateisummen';
-import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { Ablehnung, befehlAusfuehren } from './protokoll';
 import type { Benutzer } from './anmeldung';
 
 interface Gelistet { pfad: string; groesse: number; geaendert: string }
@@ -64,7 +64,7 @@ async function folgen(db: Db, register: Modulregister, wer: Absender, projekt: s
   for (const m of mitOriginal(register)) {
     const ids = await alsBenutzer(db, wer, async (c) => (await c.query(`select id from ${tabelle(m.name)} where ${spalte('projekt')} = $1 and ${spalte('ort')} = 'ablage' and ${spalte('pfad')} = $2 and not geloescht`, [projekt, von])).rows.map((r) => String(r.id)));
     for (const id of ids) {
-      await befehlAusfuehren(db, register, wer, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: m.name, art: 'aendern', objektId: id,
+      await befehlAusfuehren(db, register, wer, { id: randomUUID(), objekt: m.name, art: 'aendern', objektId: id,
         werte: { pfad: nach, ...(m.felder.some((f) => f.name === 'name') ? { name: nach.split('/').pop()! } : {}) } });
     }
   }

@@ -15,7 +15,6 @@ import { benutzerVon } from './altbuero';
 import { ARTEN } from '../module/zeiten/rechnen';
 import { GEHEIM, PERSONAL_EINSTELLUNG_ID } from '../module/personal/beipackzettel';
 import { geheimnisLesen, geheimnisSetzen } from './ablage';
-import { ALLES_GESEHEN } from './protokoll';
 import type { Befehl } from '../kern/befehl';
 import { randomUUID } from 'node:crypto';
 import { SYSTEM, alsBenutzer } from './db';
@@ -57,7 +56,7 @@ altBereich({ id: 'personal', titel: 'Personal und Zeiten (Akte, Fristen, Arbeits
   if (gehaltFeld && !einst?.gehalt_feld) ew.gehalt_feld = true;
   for (const [alt, neu] of [['personal_ag_pct', 'ag_pct'], ['personal_ausfall_pct', 'ausfall_pct'], ['personal_feiertage', 'feiertage'], ['personal_frist_jahre', 'frist_jahre']] as const)
     if (zahl(S.get(alt)) !== null && (einst?.[neu] == null || einst[neu] === '')) ew[neu] = zahl(S.get(alt));
-  const vorab: Befehl[] = einst && Object.keys(ew).length ? [{ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: HERKUNFT, objekt: 'personal_einstellung', art: 'aendern', objektId: PERSONAL_EINSTELLUNG_ID, werte: ew }] : [];
+  const vorab: Befehl[] = einst && Object.keys(ew).length ? [{ id: randomUUID(), herkunft: HERKUNFT, objekt: 'personal_einstellung', art: 'aendern', objektId: PERSONAL_EINSTELLUNG_ID, werte: ew }] : [];
   const geheim: [string, string, string][] = [];   // [Konto alt, Feld, Wert] – nach der Übernahme in den Geheimnisspeicher
 
   // Vorgesetzte:r stand im alten Bauportal am Konto (users.vorgesetzter) – hier in der Akte

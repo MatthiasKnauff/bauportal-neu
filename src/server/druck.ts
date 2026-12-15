@@ -14,7 +14,7 @@ import { type Marke, ANLAGEN_HOECHSTENS, ANLAGE_BILD, anlageBezug, bildAnlageHtm
 import { Eingabefehler, KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
-import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { Ablehnung, befehlAusfuehren } from './protokoll';
 import { briefbogenRaender, buerodatei, logoDaten } from './buerodatei';
 import { ablageHindernis, ablegen, dienst, originalGanz, geheimnisLesen, geheimnisLoeschen, geheimnisSetzen, ordnerZurRolle, platzhalterAus, type Projektdaten, vorhandenerUnterordner } from './ablage';
 import type { Benutzer } from './anmeldung';
@@ -268,7 +268,7 @@ export function vermerkBefehl(register: Modulregister, ausdruckId: string, objek
   const a = register.ausdrucke.find((x) => x.id === ausdruckId);
   if (!a?.vermerk) return null;
   const zeit = new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  return { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: a.objekt, art: 'aendern' as const, objektId, werte: { [a.vermerk]: `${text} · ${zeit}` } };
+  return { id: randomUUID(), objekt: a.objekt, art: 'aendern' as const, objektId, werte: { [a.vermerk]: `${text} · ${zeit}` } };
 }
 async function vermerken(db: Db, register: Modulregister, wer: Benutzer, ausdruckId: string, objektId: string, name: string, abgelegt: boolean): Promise<void> {
   const b = vermerkBefehl(register, ausdruckId, objektId, `${name}${abgelegt ? ' · im Projektordner' : ''}`);
@@ -321,7 +321,7 @@ export function druckRouten(app: FastifyInstance, e: { db: Db; register: Modulre
       [ausdruckId, objekt, createHash('sha256').update(s.html).digest('base64')]);
     await vermerken(e.db, e.register, wer, ausdruckId, objekt, `${s.name}${s.unterschrieben ? ' · unterschrieben' : ''}`, true);
     // mit dem Eintrag verknüpfen (Wunsch 04.12.2026): das PDF steht als Dokument an seiner Karte (Rechnung, Vorgang, Bericht …) und im Verlauf des Projekts
-    await befehlAusfuehren(e.db, e.register, wer, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'dokument', art: 'anlegen', objektId: randomUUID(),
+    await befehlAusfuehren(e.db, e.register, wer, { id: randomUUID(), objekt: 'dokument', art: 'anlegen', objektId: randomUUID(),
       werte: { projekt: s.projekt!, name: wo.pfad.split('/').pop() ?? s.name, art: a?.titel ?? 'PDF', eingang: heuteBerlin(), ort: 'ablage', pfad: wo.pfad, groesse: daten.length, bezug_objekt: a?.objekt ?? null, bezug: objekt } })
       .catch((err) => console.error('Dokument zum PDF:', err));
     return { pfad: wo.pfad, ...(kw ? { kennwort: true } : {}) };

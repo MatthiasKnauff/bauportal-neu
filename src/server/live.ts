@@ -7,7 +7,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
 import { SYSTEM, type Db } from './db';
 import { pruefeBereich } from './bereich';
-import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { Ablehnung, befehlAusfuehren } from './protokoll';
 
 const JPEG = 'data:image/jpeg;base64,';
 const BILD_HOECHSTENS = 1024 * 1024;
@@ -25,7 +25,7 @@ export interface LiveOffen { id: string; name: string; app: string; projekt: str
 
 export function liveRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   const meldungAendern = async (id: string, werte: Record<string, unknown>) => {
-    await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'meldung', art: 'aendern', objektId: id, werte: werte as never });
+    await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), objekt: 'meldung', art: 'aendern', objektId: id, werte: werte as never });
     e.nachBefehlen();
   };
   /** Ende der Sitzung: Bild und Zeiger sind weg, der Chat bleibt als Verlauf an der Meldung. */
@@ -54,7 +54,7 @@ export function liveRouten(app: FastifyInstance, e: { db: Db; register: Modulreg
     const text = String(b.text ?? '').trim().slice(0, 2000) || 'Bitte einmal auf meinen Bildschirm schauen.';
     for (const s of SITZUNGEN.values()) if (s.von === req.benutzer!.id) await beenden(s, 'beendet');   // höchstens eine je Person
     const id = randomUUID();
-    await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'meldung', art: 'anlegen', objektId: id, werte: {
+    await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), objekt: 'meldung', art: 'anlegen', objektId: id, werte: {
       art: 'live', kurz: text.split('\n')[0]!.slice(0, 120), text, stand: 'neu', antwort: '', von: req.benutzer!.id, zeit: new Date().toISOString().slice(0, 16).replace('T', ' '),
       app: String(b.app ?? '').slice(0, 80), projekt: String(b.projekt ?? '').slice(0, 160), kontext: String(b.kontext ?? '').slice(0, 8000), bild: false, gelesen: true,
     } });

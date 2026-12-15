@@ -10,7 +10,7 @@ import { Eingabefehler, KENNUNG } from '../kern/modell';
 import { alsBenutzer, type Absender, type Db } from './db';
 import { ablegen, dateiLesen, dienst, ordnerDesProjekts, originalGanz, originalSenden, type Projektdaten, vorschauAusAblage, vorschauSenden, woerterLesen } from './ablage';
 import { lvAusZeilen, zeilenAus } from '../module/ava/lvlesen';
-import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { Ablehnung, befehlAusfuehren } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { heuteIso } from '../kern/datum';
 import { dokumentErkennen } from '../kern/dokumenterkennung';
@@ -63,7 +63,7 @@ export async function dokumentAblegen(db: Db, register: Modulregister, umgebung:
   if (mitBild) await db.query('insert into kern_vorschau (id, bild) values ($1, $2)', [d.id, d.vorschau]);
   // Verweis auf vorhandenen gleichen Inhalt: der Eintrag heißt, wie gewählt – die Datei liegt unter ihrem Namen
   const name = wo.schon ? dateiname(d.name) : wo.pfad.split('/').pop()!.replace(/^[0-9a-f]{16}-/, '');
-  await befehlAusfuehren(db, register, wer, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'dokument', art: 'anlegen', objektId: d.id,
+  await befehlAusfuehren(db, register, wer, { id: randomUUID(), objekt: 'dokument', art: 'anlegen', objektId: d.id,
     werte: { projekt: d.projekt, name, art: d.art, eingang: d.eingang ?? heuteIso(), ort: wo.ort, pfad: wo.pfad, groesse: d.daten.length, bezug_objekt: d.bezugObjekt ?? null, bezug: d.bezug ?? null, quelle: d.quelle?.slice(0, 400) ?? null } });
   return { id: d.id, ort: wo.ort, name, pfad: wo.pfad, ...(wo.schon ? { schon: true } : {}) };
 }
@@ -110,7 +110,7 @@ export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modu
     const name = pfad.split('/').pop()!;
     const bild = ARTEN[endung(name)] ? await vorschauAusAblage(db, projektordner, pfad).catch((err) => { console.error('Vorschau aus der Ablage:', pfad, err); return null; }) : null;   // ohne Vorschau abgelegt – der Grund steht im Protokoll des Servers
     if (bild) await db.query('insert into kern_vorschau (id, bild) values ($1, $2) on conflict (id) do nothing', [id, bild]);
-    await befehlAusfuehren(db, e.register, req.benutzer!, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'dokument', art: 'anlegen', objektId: id,
+    await befehlAusfuehren(db, e.register, req.benutzer!, { id: randomUUID(), objekt: 'dokument', art: 'anlegen', objektId: id,
       werte: { projekt, name, art: String(b.art ?? '').slice(0, 120), eingang: heuteIso(), ort: 'ablage', pfad, groesse: Number(b.groesse) > 0 ? Math.round(Number(b.groesse)) : null, bezug_objekt: b.bezug_objekt || null, bezug: b.bezug || null } });
     e.nachBefehlen();
     return { id, name };

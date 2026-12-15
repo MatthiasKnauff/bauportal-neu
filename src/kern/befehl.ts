@@ -13,7 +13,7 @@ export interface Befehl {
   art: BefehlArt;
   objektId: string;
   werte?: Werte;     // bei anlegen: alle Felder, bei aendern: nur die geänderten
-  gesehen: number;   // Protokollstand, den der Absender kannte – daran erkennt der Server gleichzeitige Änderungen
+  gesehen?: number;  // Protokollstand, den der Absender kannte – daran erkennt der Server gleichzeitige Änderungen (ohne: der jetzige Stand, für Befehle des Servers)
   herkunft?: string; // woher die Werte stammen, wenn nicht von Hand eingegeben: z. B. „ifc“, „geschaetzt“, „assistent“
 }
 

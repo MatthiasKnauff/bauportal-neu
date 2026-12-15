@@ -9,7 +9,7 @@ import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { SYSTEM, alsBenutzer, type Db } from './db';
 import { nurAdmin } from './bereich';
-import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
+import { Ablehnung, vorgangAusfuehren } from './protokoll';
 import { pruefwertUebernehmen, type Benutzer } from './anmeldung';
 import { ROLLEN, rolleId } from '../kern/rechte';
 import { fotoAblegen } from './foto';
@@ -38,7 +38,7 @@ export interface Uebersetzt { kontakte: Fest[]; projekte: Fest[]; berichte: (Fes
 const ARTEN: Record<string, string> = { anwesende: 'anwesend', notizen: 'notiz', maengel: 'mangel', zu_erledigen: 'aufgabe', weisungen: 'weisung' };
 const zahl = (w: unknown) => { const n = Number(textVon(w).replace(',', '.').replace(/[^\d.-]/g, '')); return textVon(w) && Number.isFinite(n) ? n : null; };
 /** Kopf eines Befehls aus der Übernahme – gilt als gesehen, Herkunft „uebernahme“ */
-const kopf = () => ({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'uebernahme' as const });
+const kopf = () => ({ id: randomUUID(), herkunft: 'uebernahme' as const });
 
 function wetter(lage: string, niederschlag: string): string {
   const t = `${lage} ${niederschlag}`.toLowerCase();

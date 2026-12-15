@@ -21,21 +21,23 @@ function deute(e: unknown, m: ObjektModell): never {
   throw e;
 }
 
-export function pruefeBefehl(roh: unknown): Befehl {
+/** „gesehen“ der Befehle ohne Stand (die der Server selbst schreibt): der Stand, der jetzt gilt – nichts davon ist gleichzeitig überschrieben. */
+const ALLES_GESEHEN = Number.MAX_SAFE_INTEGER;
+
+export function pruefeBefehl(roh: unknown): Befehl & { gesehen: number } {
   const b = roh as Partial<Befehl> | null;
   if (!b || typeof b !== 'object') throw new Ablehnung('Befehl fehlt');
   if (typeof b.id !== 'string' || !UUID.test(b.id)) throw new Ablehnung('Befehl ohne gültige Kennung');
   if (typeof b.objektId !== 'string' || !UUID.test(b.objektId)) throw new Ablehnung('Befehl ohne gültiges Objekt');
   if (typeof b.objekt !== 'string') throw new Ablehnung('Befehl ohne Objektart');
   if (!BEFEHL_ARTEN.includes(b.art as never)) throw new Ablehnung('Unbekannter Befehl');
-  const gesehen = typeof b.gesehen === 'number' && Number.isFinite(b.gesehen) ? b.gesehen : 0;
+  // ohne Stand (Befehle, die der Server selbst schreibt): rechnet mit dem Stand, der jetzt gilt – nichts davon ist gleichzeitig überschrieben
+  // (Fehler 15.12.2026: „gelesen“ beim Öffnen einer Mail meldete, System habe es gleichzeitig geändert). Geräte geben ihren Stand immer mit.
+  const gesehen = typeof b.gesehen === 'number' && Number.isFinite(b.gesehen) ? b.gesehen : ALLES_GESEHEN;
   if (b.herkunft !== undefined && (typeof b.herkunft !== 'string' || !/^[a-z_]{1,20}$/.test(b.herkunft))) throw new Ablehnung('Ungültige Herkunft');
   return { id: b.id, objekt: b.objekt, art: b.art!, objektId: b.objektId, werte: b.werte, gesehen, ...(b.herkunft ? { herkunft: b.herkunft } : {}) };
 }
 
-/** „gesehen“ für Befehle, die der Server selbst schreibt: Er rechnet mit dem Stand, der jetzt gilt – nichts davon ist gleichzeitig
- *  überschrieben (sonst meldete jede Systemänderung, sie habe die Eingabe eines anderen überschrieben). */
-export const ALLES_GESEHEN = Number.MAX_SAFE_INTEGER;
 
 function ausZeile(r: Record<string, unknown>): Protokolliert {
   return {

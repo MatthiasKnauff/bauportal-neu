@@ -21,7 +21,7 @@ import { terminEinladung } from '../kern/termin';
 import { rundmailFuerVersand } from './rundmail';
 import { abschaltTeile } from './abmelden';
 import { pushAn, pushSenden } from './webpush';
-import { Ablehnung, ALLES_GESEHEN, vorgangAusfuehren } from './protokoll';
+import { Ablehnung, vorgangAusfuehren } from './protokoll';
 import { projektTitel, jsonAus } from '../kern/werttext';
 import { mailHtml, signaturHtml, signaturText, textZuHtml } from '../kern/signatur';
 import { mailHtmlKoerper } from '../kern/mailhtml';
@@ -133,14 +133,14 @@ export async function versandLauf(db: Db, register: Modulregister, umgebung: str
     const grund = !n.werte.faellig || String(n.werte.faellig).slice(0, 10) <= tag ? zurueckhalten(n, { aus: String(s.mail_aus ?? ''), stumm: still, tag }) : null;
     if (grund) halten.push({ id: n.id, grund }); else N.push(n);
   }
-  if (halten.length) await vorgangAusfuehren(db, register, SYSTEM, halten.map((h) => ({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'versand', objekt: 'nachricht', art: 'aendern' as const, objektId: h.id, werte: { stand: 'zurueckgehalten', fehler: h.grund } })));
+  if (halten.length) await vorgangAusfuehren(db, register, SYSTEM, halten.map((h) => ({ id: randomUUID(), herkunft: 'versand', objekt: 'nachricht', art: 'aendern' as const, objektId: h.id, werte: { stand: 'zurueckgehalten', fehler: h.grund } })));
   if (!N.length) return halten.length;
   // noch nicht eingerichtet: alles wartet weiter (außer auf dem Testserver, der ohnehin nichts verschickt)
   if (umgebung !== 'test' && !s.absender) return 0;
   const { pakete: P, lauf } = pakete(N, jetzt, { buendeln: String(s.buendeln ?? ''), uhrzeit: String(s.uhrzeit ?? ''), letzter: String(s.letzter_lauf ?? '') });
   if (!P.length) return 0;
   const zeit = `${ortszeit(jetzt).tag} ${ortszeit(jetzt).uhr}`;
-  const stand = (ids: string[], werte: Record<string, string>) => ids.map((id) => ({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'versand', objekt: 'nachricht', art: 'aendern' as const, objektId: id, werte }));
+  const stand = (ids: string[], werte: Record<string, string>) => ids.map((id) => ({ id: randomUUID(), herkunft: 'versand', objekt: 'nachricht', art: 'aendern' as const, objektId: id, werte }));
   const befehle = [], push: { fuer: string; titel: string; text: string }[] = [];
   if (umgebung === 'test') {
     for (const p of P) befehle.push(...stand(p.ids, { stand: 'zurueckgehalten', fehler: 'Der Testserver verschickt keine Mails.' }));
@@ -174,7 +174,7 @@ export async function versandLauf(db: Db, register: Modulregister, umgebung: str
       } catch (e) { befehle.push(...stand(p.ids, { stand: 'fehler', fehler: (e as Error).message.slice(0, 300) })); }
     }
   }
-  if (lauf) befehle.push({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'versand', objekt: 'mailserver', art: 'aendern' as const, objektId: MAILSERVER_ID, werte: { letzter_lauf: lauf } });
+  if (lauf) befehle.push({ id: randomUUID(), herkunft: 'versand', objekt: 'mailserver', art: 'aendern' as const, objektId: MAILSERVER_ID, werte: { letzter_lauf: lauf } });
   await vorgangAusfuehren(db, register, SYSTEM, befehle);
   // erst nach dem Vermerk „verschickt“: dieselben Erinnerungen als Windows-Meldung (Web-Push, wenn im Büro eingeschaltet)
   if (push.length && await pushAn(db)) for (const x of push) await pushSenden(db, x.fuer, x.titel, x.text);
@@ -202,8 +202,7 @@ export function versandRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const an = String((await db.query('select email from o_benutzer where id = $1', [req.benutzer!.id])).rows[0]?.email ?? '');
     if (!an.includes('@')) throw new Ablehnung('Für dich ist keine E-Mail-Adresse eingetragen (Mein Konto)');
     const titel = String(q.titel ?? '').slice(0, 200) || 'Bauportal';
-    await vorgangAusfuehren(db, e.register, req.benutzer!, [{ id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), gesehen: ALLES_GESEHEN,
-      werte: { an, betreff: `Am Rechner öffnen: ${titel}`, text: `Vom Handy an mich – am Rechner weiterbearbeiten:\n${url}`, art: 'mitteilung', stand: 'wartet', quelle: 'handy|link' } }]);
+    await vorgangAusfuehren(db, e.register, req.benutzer!, [{ id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(),       werte: { an, betreff: `Am Rechner öffnen: ${titel}`, text: `Vom Handy an mich – am Rechner weiterbearbeiten:\n${url}`, art: 'mitteilung', stand: 'wartet', quelle: 'handy|link' } }]);
     e.nachBefehlen();
     return { an };
   });

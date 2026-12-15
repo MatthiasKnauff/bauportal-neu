@@ -32,7 +32,7 @@ import type { Modulregister } from '../kern/modul';
 import { Eingabefehler } from '../kern/modell';
 import type { Protokolliert } from '../kern/befehl';
 import { SYSTEM, alsBenutzer, kennung, type Db } from './db';
-import { ALLES_GESEHEN, Ablehnung, befehlAusfuehren, befehleSeit, schnappschuss, stand } from './protokoll';
+import { Ablehnung, befehlAusfuehren, befehleSeit, schnappschuss, stand } from './protokoll';
 import * as anm from './anmeldung';
 import { versionKopieren, versionsregelnAnmelden } from './versionen';
 import { gebaeudemodellRegelnAnmelden } from './gebaeudemodell';
@@ -285,7 +285,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   app.post('/api/konto/einstellung', { preHandler: nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { feld?: unknown; wert?: unknown };
     if (!KONTO_FELDER.includes(String(b.feld))) throw new Ablehnung('Das stellt nur die Verwaltung ein');
-    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'benutzer', art: 'aendern', objektId: req.benutzer!.id, werte: { [String(b.feld)]: (b.wert ?? '') as string } });
+    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'benutzer', art: 'aendern', objektId: req.benutzer!.id, werte: { [String(b.feld)]: (b.wert ?? '') as string } });
     void verteilen();
     return { ok: true };
   });
@@ -313,7 +313,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     const z = await anm.zuruecksetzenAnfordern(db, (req.body as { wer?: unknown } | undefined)?.wer);
     if (z) {
       const basis = (process.env.BAUPORTAL_URL || `${req.protocol}://${req.headers.host ?? ''}`).replace(/\/+$/, '');
-      await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), werte: {
+      await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), werte: {
         an: z.email, betreff: 'Bauportal – Kennwort zurücksetzen', art: 'mitteilung', stand: 'wartet', quelle: `kennwort|${z.id}`,
         text: `Hallo ${z.name.split(' ')[0]},\n\nüber diesen Link vergibst du ein neues Kennwort (eine Stunde gültig):\n${basis}/?kennwort=${z.schluessel}\n\nHast du das nicht angefordert, lösch diese Mail einfach – dein bisheriges Kennwort gilt weiter.` } });
       void verteilen();

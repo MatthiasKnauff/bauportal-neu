@@ -13,7 +13,6 @@ import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { abgleicher, type Eintrag, type Zahl } from './uebernahme';
-import { ALLES_GESEHEN } from './protokoll';
 import { dienst } from './ablage';
 import { buerodateiSpeichern } from './buerodatei';
 import { altBereich, altTabellen, type AltLesen, altStore } from './altdb';
@@ -81,7 +80,7 @@ const STEMPEL_NAMEN: Record<string, string> = { buero: 'Bürostempel', pruef: 'P
 const PNG_KOPF = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const istPng = (b: Buffer) => b.length > 24 && b.subarray(0, 8).equals(PNG_KOPF);
 export const leer = (v: unknown) => v == null || String(v).trim() === '';
-export const kopf = () => ({ id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: HERKUNFT });
+export const kopf = () => ({ id: randomUUID(), herkunft: HERKUNFT });
 export const zahl0 = () => ({ neu: 0, geaendert: 0, entfernt: 0, unveraendert: 0, behalten: 0 });
 
 altBereich({ id: 'buero', titel: 'Büro: Anschrift, Logo, Briefbogen, Stempel, Signaturen, Unterschriften', tabellen: ['settings', 'buero_logo', 'bp_store'], planen: async (lesen, c, _register, db) => {

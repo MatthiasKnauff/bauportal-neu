@@ -5,7 +5,7 @@ import type { PoolClient } from 'pg';
 import { kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import type { Werte } from '../kern/modell';
 import { randomUUID } from 'node:crypto';
-import { ALLES_GESEHEN, regelAnmelden } from './protokoll';
+import { regelAnmelden } from './protokoll';
 import type { Befehl } from '../kern/befehl';
 import { RAUMBUCH, raumbuchAbgleich, raumbuchBauteile } from '../module/gebaeudemodell/raumbuch';
 import type { Eintrag } from './uebernahme';
@@ -27,7 +27,7 @@ export async function raumbuchNachfuehren(c: Pick<PoolClient, 'query'>, version:
   const ids = [...new Set(raeume.flatMap((r) => ['boden', 'wand', 'decke'].map((t) => r.werte[t]).filter(Boolean)))];
   const namen = new Map<string, string>(ids.length ? (await c.query('select id, name from o_aufbau where id = any($1)', [ids])).rows.map((z: Werte) => [String(z.id), String(z.name ?? '')]) : []);
   const vorhanden = (await c.query("select * from o_bauteil where version = $1 and not geloescht and kennung like $2", [version, RAUMBUCH + '%'])).rows.map((z: Werte) => ({ id: String(z.id), werte: z }));
-  const kopf = { gesehen: ALLES_GESEHEN, objekt: 'bauteil', herkunft: 'raumbuch' };
+  const kopf = { objekt: 'bauteil', herkunft: 'raumbuch' };
   const { anlegen, aendern, loeschen } = raumbuchAbgleich(raumbuchBauteile(raeume, (id) => namen.get(id) || 'ohne Namen'), vorhanden);
   const projekt = raeume[0]?.werte.projekt ?? vorhanden[0]?.werte.projekt ?? (await c.query('select projekt from o_version where id = $1', [version])).rows[0]?.projekt ?? null;
   return [

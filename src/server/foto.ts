@@ -11,7 +11,7 @@ import { ABLAGEROLLEN } from '../module/dateien/beipackzettel';
 
 /** Eine Rolle der Ablage (module/dateien) – die Ordner kommen nur noch aus den Ablageregeln (Entscheidung 07.12.2026). */
 export const rolleVon = (id: string) => ABLAGEROLLEN.find((r) => r.id === id)!;
-import { Ablehnung, befehlAusfuehren, ALLES_GESEHEN } from './protokoll';
+import { Ablehnung, befehlAusfuehren } from './protokoll';
 import type { Benutzer } from './anmeldung';
 
 const ARTEN: [string, (b: Buffer) => boolean][] = [
@@ -55,7 +55,7 @@ export async function fotoAblegen(db: Db, register: Modulregister, umgebung: str
   const wo = await ablegen(db, { umgebung, projekt: f.projekt, projektdaten: z.ordner, unterordner: z.unterordner, name, daten: f.original });
   const id = randomUUID();
   await db.query('insert into kern_vorschau (id, bild) values ($1, $2)', [id, f.vorschau]);
-  await befehlAusfuehren(db, register, wer, { id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'foto', art: 'anlegen', objektId: id, ...(f.herkunft ? { herkunft: f.herkunft } : {}),
+  await befehlAusfuehren(db, register, wer, { id: randomUUID(), objekt: 'foto', art: 'anlegen', objektId: id, ...(f.herkunft ? { herkunft: f.herkunft } : {}),
     werte: { projekt: f.projekt, bericht: f.bericht || null, eintrag: f.eintrag || null, bezug_objekt: zu ? zu.name : null, bezug: f.bezug || null, teil: f.teil || null, name: wo.schon ? name : wo.pfad.split('/').pop()!.replace(/^[0-9a-f]{16}-/, ''), beschriftung: f.beschriftung ?? '', ort: wo.ort, pfad: wo.pfad, reihe: Number(z.reihe), kennung: f.kennung ?? '' } });
   return { id, ort: wo.ort };
 }

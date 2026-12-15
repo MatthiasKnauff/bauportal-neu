@@ -9,7 +9,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { ANTRAG_ARTEN, ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
 import { ABW, NACHWEIS_KOPF, WIRKUNG, entscheider, kalenderVon, konto, nachweisZeilen, teamTage, personAus, sollMin, tage as tageVon, type Kalender, type Tag } from '../module/zeiten/rechnen';
 import { SYSTEM, darf, type Absender, type Db } from './db';
-import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
+import { Ablehnung, vorgangAusfuehren } from './protokoll';
 import { zeitenSummen } from './honorar';
 import { projektTitel } from '../kern/werttext';
 
@@ -137,7 +137,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (['rueckzug_ok', 'rueckzug_nein'].includes(aktion) && !a.rueckzug) throw new Ablehnung('Es gibt keinen Wunsch zum Zurückziehen');
     const p = await personVon(e.db, a.benutzer), l = await kalender(e.db);
     const T = new Map(((await e.db.query('select id, tag, abw from "o_zeit_tag" where benutzer = $1 and not geloescht and tag >= $2 and tag <= $3', [a.benutzer, a.von, a.bis])).rows as { id: string; tag: string; abw: string }[]).map((t) => [t.tag, t]));
-    const bef = (objekt: string, art: Befehl['art'], objektId: string, werte: Record<string, unknown>): Befehl => ({ id: randomUUID(), objekt, art, objektId, werte: werte as Befehl['werte'], gesehen: ALLES_GESEHEN });
+    const bef = (objekt: string, art: Befehl['art'], objektId: string, werte: Record<string, unknown>): Befehl => ({ id: randomUUID(), objekt, art, objektId, werte: werte as Befehl['werte'] });
     const entschieden = { entschieden_von: wer.name, entschieden: minuteBerlin(new Date()) };
     const befehle: Befehl[] = [];
     if (aktion === 'genehmigen') {
@@ -212,7 +212,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const wahl = aktion === 'tage' ? x.tage.filter((t) => (b.tage ?? []).includes(t)) : x.tage;
     if (x.ab && wahl.some((t) => t < x.ab)) throw new Ablehnung('Vergangene Tage ändert, wer Urlaub entscheidet');
     if (aktion === 'tage' && !wahl.length) throw new Ablehnung('Bitte Tage wählen');
-    const bef = (objekt: string, art: Befehl['art'], objektId: string, werte?: Record<string, unknown>): Befehl => ({ id: randomUUID(), objekt, art, objektId, ...(werte ? { werte: werte as Befehl['werte'] } : {}), gesehen: ALLES_GESEHEN });
+    const bef = (objekt: string, art: Befehl['art'], objektId: string, werte?: Record<string, unknown>): Befehl => ({ id: randomUUID(), objekt, art, objektId, ...(werte ? { werte: werte as Befehl['werte'] } : {}) });
     const befehle: Befehl[] = [], rueck: Rueck[] = [];
     for (const t of wahl) { const z = x.T.get(t); if (z && z.abw) { befehle.push(bef('zeit_tag', 'aendern', z.id, { abw: '' })); rueck.push({ objekt: 'zeit_tag', id: z.id, art: 'aendern', werte: { abw: z.abw } }); } }
     const a = x.antrag, halb = x.art === 'urlaub_halb' ? 0.5 : 1, n = String(wahl.length * halb).replace('.', ',');
@@ -250,7 +250,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (benutzer !== wer.id && !alles) throw new Ablehnung('Abwesenheiten anderer trägt ein, wer Urlaub entscheidet');
     const p = await personVon(e.db, benutzer), l = await kalender(e.db), tage = arbeitstage(p, l, von, bis);
     if (!tage.length) throw new Ablehnung('Im Zeitraum gibt es keinen Arbeitstag');
-    const bef = (objekt: string, a: Befehl['art'], objektId: string, werte: Record<string, unknown>): Befehl => ({ id: randomUUID(), objekt, art: a, objektId, werte: werte as Befehl['werte'], gesehen: ALLES_GESEHEN });
+    const bef = (objekt: string, a: Befehl['art'], objektId: string, werte: Record<string, unknown>): Befehl => ({ id: randomUUID(), objekt, art: a, objektId, werte: werte as Befehl['werte'] });
     const pflicht = (await e.db.query('select antrag_pflicht from "o_zeit_einstellung" where not geloescht limit 1')).rows[0]?.antrag_pflicht !== false;
     if (benutzer === wer.id && !alles && pflicht && ANTRAG_ARTEN.includes(art)) {
       if ((await e.db.query(`select 1 from "o_zeit_antrag" where benutzer = $1 and not geloescht and status in ('offen', 'genehmigt') and von <= $3 and bis >= $2`, [benutzer, von, bis])).rowCount) throw new Ablehnung('Für diesen Zeitraum gibt es schon einen Antrag');
@@ -280,9 +280,9 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
       if (!tabelle || !(await e.db.query(`select 1 from "${tabelle}" where id = $1 and benutzer = $2`, [s.id, benutzer])).rowCount) throw new Ablehnung('Das lässt sich nicht zurücknehmen');
       const erlaubt = s.objekt === 'zeit_tag' ? ['abw', 'vertretung'] : ['status', 'notiz'], w = Object.fromEntries(Object.entries(s.werte ?? {}).filter(([k]) => erlaubt.includes(k)));
       if (('abw' in w && w.abw !== '' && !ABW.some(([x]) => x === w.abw)) || ('status' in w && !['offen', 'genehmigt'].includes(String(w.status)))) throw new Ablehnung('Das lässt sich nicht zurücknehmen');
-      if (s.art === 'loeschen') befehle.push({ id: randomUUID(), objekt: s.objekt, art: 'loeschen', objektId: s.id, gesehen: ALLES_GESEHEN });
-      else if (s.art === 'wiederherstellen' && s.objekt === 'zeit_antrag') befehle.push({ id: randomUUID(), objekt: s.objekt, art: 'wiederherstellen', objektId: s.id, gesehen: ALLES_GESEHEN });
-      else if (s.art === 'aendern' && Object.keys(w).length) befehle.push({ id: randomUUID(), objekt: s.objekt, art: 'aendern', objektId: s.id, werte: w as Befehl['werte'], gesehen: ALLES_GESEHEN });
+      if (s.art === 'loeschen') befehle.push({ id: randomUUID(), objekt: s.objekt, art: 'loeschen', objektId: s.id });
+      else if (s.art === 'wiederherstellen' && s.objekt === 'zeit_antrag') befehle.push({ id: randomUUID(), objekt: s.objekt, art: 'wiederherstellen', objektId: s.id });
+      else if (s.art === 'aendern' && Object.keys(w).length) befehle.push({ id: randomUUID(), objekt: s.objekt, art: 'aendern', objektId: s.id, werte: w as Befehl['werte'] });
     }
     await vorgangAusfuehren(e.db, e.register, { ...SYSTEM, name: `${wer.name} (Abwesenheit rückgängig)` }, befehle);
     e.nachBefehlen();

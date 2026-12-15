@@ -6,7 +6,7 @@ import type { Befehl } from '../kern/befehl';
 import { kennungen } from '../kern/werttext';
 import { PERSONAL_EINSTELLUNG_ID } from '../module/personal/beipackzettel';
 import { kostensatz, personalwerte } from '../module/personal/kostensatz';
-import { ALLES_GESEHEN, Ablehnung, regelAnmelden } from './protokoll';
+import { Ablehnung, regelAnmelden } from './protokoll';
 import type { Verbindung } from './db';
 
 const ARBEITSZEIT = ['soll_woche', 'tage', 'urlaub'];
@@ -20,7 +20,7 @@ async function nachziehen(c: Verbindung, benutzer: string[]): Promise<Befehl[]> 
     where not z.geloescht and z.benutzer = any($1::uuid[])`, [benutzer])).rows;
   return zeilen.flatMap((z): Befehl[] => {
     const k = kostensatz(Number(z.gehalt), { soll: Number(z.soll_woche), tage: kennungen(z.tage).length, urlaub: Number(z.urlaub) }, e);
-    return k == null || Number(z.satz) === k ? [] : [{ id: randomUUID(), gesehen: ALLES_GESEHEN, objekt: 'zeit_person', art: 'aendern', objektId: String(z.id), werte: { satz: k } }];
+    return k == null || Number(z.satz) === k ? [] : [{ id: randomUUID(), objekt: 'zeit_person', art: 'aendern', objektId: String(z.id), werte: { satz: k } }];
   });
 }
 

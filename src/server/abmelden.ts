@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Modulregister } from '../kern/modul';
 import { SYSTEM, type Db } from './db';
-import { ALLES_GESEHEN, befehlAusfuehren } from './protokoll';
+import { befehlAusfuehren } from './protokoll';
 import { geprueft, signieren } from './signatur';
 import { heuteIso, datumText } from '../kern/datum';
 
@@ -75,7 +75,7 @@ export function abmeldenRouten(app: FastifyInstance, e: { db: Db; register: Modu
       const w = WAHL[f.get('wahl') ?? (f.get('List-Unsubscribe') === 'One-Click' ? 'aus' : '')];
       if (!w) return reply.code(400).type('text/plain; charset=utf-8').send('Unbekannte Wahl.');
       const bis = w.mails_bis ? plus(Number(w.mails_bis.slice(1))) : null;
-      await befehlAusfuehren(db, e.register, SYSTEM, { id: randomUUID(), gesehen: ALLES_GESEHEN, herkunft: 'abschalten', objekt: 'benutzer', art: 'aendern', objektId: b.id, werte: { mails: w.mails, mails_bis: bis } });
+      await befehlAusfuehren(db, e.register, SYSTEM, { id: randomUUID(), herkunft: 'abschalten', objekt: 'benutzer', art: 'aendern', objektId: b.id, werte: { mails: w.mails, mails_bis: bis } });
       e.nachBefehlen();
       const neu = { mails: w.mails, mails_bis: bis };
       return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(seite(b.name, standText(neu), bis ? `${w.text} ${datumText(bis)}.` : w.text));

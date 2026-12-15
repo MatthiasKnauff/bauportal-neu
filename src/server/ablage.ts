@@ -14,7 +14,7 @@ import type { Modulregister } from '../kern/modul';
 import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 
 import { pruefeBereich } from './bereich';
-import { ALLES_GESEHEN, Ablehnung, vorgangAusfuehren } from './protokoll';
+import { Ablehnung, vorgangAusfuehren } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { heuteIso } from '../kern/datum';
 import { MIT_VORSCHAU } from '../module/dateien/vorschauarten';
@@ -627,7 +627,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const alt = paare.map(([a]) => a);
     const treffer = await alsBenutzer(db, wer, async (c) => (await c.query(`select id, pfad from "o_dokument" where projekt = $1 and ort = 'ablage' and not geloescht
       and (pfad = any($2) or exists (select 1 from unnest($2::text[]) o where pfad like o || '/%'))`, [projekt, alt])).rows) as { id: string; pfad: string }[];
-    const befehle = treffer.flatMap((d) => { const p = paare.find(([a]) => d.pfad === a || d.pfad.startsWith(`${a}/`)); return p ? [{ id: randomUUID(), objekt: 'dokument', art: 'aendern' as const, objektId: d.id, werte: { pfad: p[1] + d.pfad.slice(p[0].length) }, gesehen: ALLES_GESEHEN }] : []; });
+    const befehle = treffer.flatMap((d) => { const p = paare.find(([a]) => d.pfad === a || d.pfad.startsWith(`${a}/`)); return p ? [{ id: randomUUID(), objekt: 'dokument', art: 'aendern' as const, objektId: d.id, werte: { pfad: p[1] + d.pfad.slice(p[0].length) } }] : []; });
     if (befehle.length) { await vorgangAusfuehren(db, e.register, wer, befehle); e.nachBefehlen(); }
   };
   const ausfuehrenAktion = async (wer: Benutzer, s: Schritt): Promise<{ neu: string[]; zurueck: Schritt[] }> => {
@@ -683,7 +683,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
       const z = await zugang(db), von = await akquiseOrdner(db, a), nach = await akquiseOrdner(db, { ...a, archiviert: an });
       if (await ordnerIn(z, von)) await dienst('/aktion', { zugang: z, art: 'verschieben', pfade: [von], ziel: nach.split('/').slice(0, -1).join('/') });
     }
-    await vorgangAusfuehren(db, e.register, wer, [{ id: randomUUID(), objekt: 'akquise', art: 'aendern', objektId: String(b.id), werte: { archiviert: an }, gesehen: ALLES_GESEHEN }]);
+    await vorgangAusfuehren(db, e.register, wer, [{ id: randomUUID(), objekt: 'akquise', art: 'aendern', objektId: String(b.id), werte: { archiviert: an } }]);
     e.nachBefehlen();
     return { ok: true };
   });
@@ -708,7 +708,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
         gefunden.clear();
       }
     }
-    await vorgangAusfuehren(db, e.register, wer, [{ id: randomUUID(), objekt: 'projekt', art: 'aendern', objektId: String(b.id), werte, gesehen: ALLES_GESEHEN }]);
+    await vorgangAusfuehren(db, e.register, wer, [{ id: randomUUID(), objekt: 'projekt', art: 'aendern', objektId: String(b.id), werte }]);
     e.nachBefehlen();
     return { ok: true, ordner: werte.ordner ?? null };
   });
@@ -762,7 +762,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (b.stamm && s.stamm) {
       try {
         const neu = ((await (await dienst('/aktion', { zugang: s.z, art: 'umbenennen', pfade: [s.pfad], name: s.stamm.neu }, 600000)).json()) as { neu: string[] }).neu[0];
-        if (neu) { await vorgangAusfuehren(db, e.register, wer, [{ id: randomUUID(), objekt: 'projekt', art: 'aendern', objektId: String(b.projekt), werte: { ordner: neu }, gesehen: ALLES_GESEHEN }]); e.nachBefehlen(); stamm = true; }
+        if (neu) { await vorgangAusfuehren(db, e.register, wer, [{ id: randomUUID(), objekt: 'projekt', art: 'aendern', objektId: String(b.projekt), werte: { ordner: neu } }]); e.nachBefehlen(); stamm = true; }
       } catch (err) { if (!(err instanceof Dienstfehler)) throw err; fehler.push(`${s.stamm.alt}: ${err.message}`); }
     }
     return { testserver: false, umbenannt, stamm, fehler };
