@@ -307,11 +307,14 @@ export function AllesOffen(p: Mitte): JSX.Element {
   const [online, { refetch: onlineNeu }] = createResource(() => projekt() ?? '', (pr) => ruf<{ eingaenge: OnlineEingang[] }>(`/api/online/eingang${pr ? `?projekt=${encodeURIComponent(pr)}` : ''}`).then((r) => r.eingaenge, () => [] as OnlineEingang[]));
   { const uhr = setInterval(() => { if (document.visibilityState === 'visible') void onlineNeu(); }, 60000); onCleanup(() => clearInterval(uhr)); }
   const alle = createMemo(() => [...(online() ?? []).filter((x) => !x.gesehen && !onlineGesehen().has(x.id)).map(onlinePunkt), ...offenePunkte(projekt())]);
-  const filterWahl = () => OFFEN_FILTER.filter((f) => f.k === 'alle' || alle().some((x) => passtFilter(x, f.k)));
+  // was im gewählten Umfang zu sehen ist – die Zahlen an den Filtern zählen genau das (Fehler 15.12.2026: „Alle 5“ über einer Liste mit
+  // einem Punkt – gezählt war auch, was „Meine Projekte“ ausblendet und was schon als To-do übernommen ist)
+  const imUmfang = createMemo(() => { const t = teilen(alle(), lebende('aufgabe')); return [...t.todos, ...t.vorschlaege.filter(vorschlagZeigen)]; });
+  const filterWahl = () => OFFEN_FILTER.filter((f) => f.k === 'alle' || imUmfang().some((x) => passtFilter(x, f.k)));
   const aktiv = () => (filterWahl().some((f) => f.k === filter()) ? filter() : 'alle');
   const passtSuche = (x: OffenPunkt) => { const q = suche().trim().toLowerCase(); return !q || `${x.titel} ${x.text} ${OFFEN_WORT[x.art]} ${x.projekt ? verweisname('projekt', x.projekt) : ''}`.toLowerCase().includes(q); };
   // zwei Spalten (05.12.2026): links Vorschläge, rechts die eigenen To-dos – beide gefiltert wie bisher
-  const geteilt = createMemo(() => { const t = teilen(alle().filter((x) => passtFilter(x, aktiv()) && passtSuche(x)), lebende('aufgabe')); return { ...t, vorschlaege: t.vorschlaege.filter(vorschlagZeigen) }; });
+  const geteilt = createMemo(() => teilen(imUmfang().filter((x) => passtFilter(x, aktiv()) && passtSuche(x)), lebende('aufgabe')));
   // Reihenfolge der Projekte (Wunsch 05.12.2026): nach Projektnummer, dann nach Name; ohne Nummer danach, ohne Projekt zuletzt
   const projektFolge = (a: string, b: string) => { const nr = (k: string) => String(sicht.projekt?.[k]?.werte.nummer ?? ''), name = (k: string) => String(sicht.projekt?.[k]?.werte.name ?? '');
     return Number(!a) - Number(!b) || Number(!nr(a)) - Number(!nr(b)) || nr(a).localeCompare(nr(b), 'de', { numeric: true }) || name(a).localeCompare(name(b), 'de'); };
@@ -390,7 +393,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
           <button type="button" role="radio" aria-checked={umfang() === 'alle'} classList={{ aktiv: umfang() === 'alle' }} onClick={() => umfangSetzen('alle')}>Alle Projekte</button></div>
         <Show when={filterWahl().length > 1}><div class="auswahl klein" role="radiogroup" aria-label="Was zeigen">   {/* nur „Alle“ – nichts zu wählen */}
           <For each={filterWahl()}>{(f) => <button type="button" role="radio" aria-checked={aktiv() === f.k} classList={{ aktiv: aktiv() === f.k }}
-            onClick={() => { setFilter(f.k); merken('post.offen.filter', f.k); }}>{f.titel} {alle().filter((x) => passtFilter(x, f.k)).length}</button>}</For></div></Show>
+            onClick={() => { setFilter(f.k); merken('post.offen.filter', f.k); }}>{f.titel} {imUmfang().filter((x) => passtFilter(x, f.k)).length}</button>}</For></div></Show>
       </div>
       <div class="ao-zwei" classList={{ 'ao-je-projekt': jeProjekt() }} style={{ '--vorschlag-b': `${vorschlagB()}px` }}>
         <section class="ao-spalte" classList={{ ziel: zielLinks() }} aria-label="Vorschläge"

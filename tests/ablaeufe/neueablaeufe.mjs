@@ -78,7 +78,12 @@ await a.getByRole('button', { name: /Nächster Schritt: Nachfrist/ }).click(); a
         ok(lebt((await S()).antragspunkt).some((x) => x.werte.text === 'Stellplatznachweis vor Baubeginn' && x.werte.version === v.id) && /Stellplatznachweis/.test(await k.innerText()), 'Punkt festgehalten, steht in der Liste'); } }
     ok((await bef('antragspunkt', 'anlegen', n1, { projekt: p.id, version: v.id, art: 'nachforderung', text: 'Entwässerungsplan fehlt', datum: '2026-12-01', frist: '2026-12-15', erledigt: false })).ok(), 'Nachforderung anlegen');
     await zu('Post & Vorgänge'); await a.getByRole('tab', { name: 'Alles offen' }).click(); await a.waitForTimeout(1200);
-    ok(await a.getByText(/Nachforderung: Entwässerungsplan fehlt/).count() >= 1, '„Alles offen“ zeigt die Nachforderung');
+    { const r = a.getByRole('radiogroup', { name: 'Welche Projekte' }), f = a.getByRole('radiogroup', { name: 'Was zeigen' });
+      // ab Werk „Meine Projekte“: mk arbeitet im Testprojekt nicht mit – die Zahl am Filter zählt nur, was die Liste zeigt
+      const zahl = async () => Number(((await f.getByRole('radio', { name: /^Alle/ }).innerText().catch(() => 'Alle 0')).match(/\d+/) ?? ['0'])[0]);
+      { const z = await zahl(), l = await a.locator('.ao-zwei .ao-zeile:not(.erledigt)').count(); ok(z === l, `Zahl am Filter = was die Liste zeigt (${z} / ${l})`); }
+      await r.getByRole('radio', { name: 'Alle Projekte' }).click(); await a.waitForTimeout(600); }
+    ok(await a.getByText(/Nachforderung: Entwässerungsplan fehlt/).count() >= 1, '„Alles offen“ (alle Projekte) zeigt die Nachforderung');
     await bef('antragspunkt', 'aendern', n1, { erledigt: true }); await a.waitForTimeout(900);
     ok(await a.getByText(/Nachforderung: Entwässerungsplan fehlt/).count() === 0, 'erledigt: nicht mehr offen'); } }
 
