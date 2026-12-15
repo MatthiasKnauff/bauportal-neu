@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: '2026-12-15-mailansicht', zeit: '2026-12-15T15:26', stand: 'NEU', app: 'post', titel: 'Mail-Ansicht aufgeräumt', text: 'Rechts steht die Mail bis zur Unterkante, darunter die Karte „Zuordnung“ (Projekt, Stichwörter, Vorgang, Aufgabe). Das Mail-Fenster füllt sich und hat eigene Knöpfe – auch Drucken.' },
+  { id: '2026-12-15-mailansicht', zeit: '2026-12-15T15:26', stand: '1d364f06', app: 'post', titel: 'Mail-Ansicht aufgeräumt', text: 'Rechts steht die Mail bis zur Unterkante, darunter die Karte „Zuordnung“ (Projekt, Stichwörter, Vorgang, Aufgabe). Das Mail-Fenster füllt sich und hat eigene Knöpfe – auch Drucken.' },
   { id: '2026-12-15-ausschreibungsdaten', zeit: '2026-12-15T14:56', stand: 'f86ca63b', app: 'ava', titel: 'Ausschreibungsdaten mit zwei Registern', text: 'Überall dasselbe Fenster: „Fürs gesamte Projekt“ und „LV …“ mit denselben Abschnitten. Textvorlagen stehen zweispaltig mit vollem Text und lassen sich direkt wählen.' },
   { id: '2026-12-15-mailarten', zeit: '2026-12-15T14:19', stand: '9fe2549a', app: 'post', ansicht: 'mails', titel: 'Mails: nach Art und mit Stichwörtern', text: 'Unter „Mails“ steht der Schriftverkehr je Art (Vorgänge, Rügen, Abnahmen …). An Mails lassen sich Stichwörter setzen; der Verlauf zeigt jetzt auch die Mails.' },
   { id: '2026-12-15-neuerordner', zeit: '2026-12-15T13:46', stand: 'd38698c1', app: 'dateien', titel: 'Neuer Ordner beim Ablegen – mit Prüfung', text: 'Beim Ablegen lässt sich gleich ein Unterordner anlegen. Gibt es schon einen ähnlichen, schlägt das Bauportal ihn vor.' },
