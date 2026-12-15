@@ -11,7 +11,7 @@ import { MINDESTLAENGE, schluesselHier, schluesselSetzen } from './partnerschlue
 import { Dienstfehler } from './ablage';
 import { pdfAus } from './druck';
 import { mitsehenSetzen } from './mitsehen';
-import { UNTERLAGEN, type Partnerdateien, type Unterlage, FOTO_SCHLUESSEL } from './partner';
+import { UNTERLAGEN, type LvUnterlage, type Partnerdateien, type Unterlage, FOTO_SCHLUESSEL, LV_UNTERLAGE_SCHLUESSEL, lvUnterlagenListe } from './partner';
 import { DATEI_HOECHSTENS } from './maildatei';   // die größte Datei, die als Link hierher kommt
 
 /** Was gespiegelt wird – Tabelle → Schlüsselspalte. Andere Tabellen nimmt der Spiegel nicht an. */
@@ -24,13 +24,15 @@ export const SPIEGEL: Record<string, string> = {
 export const dateiSchluessel = { plan: (freigabe: string) => `p${freigabe}`, vergabe: (freigabe: string) => `v${freigabe}`, unterlage: (art: Unterlage, angebot: string) => `u${art}-${angebot}`,
   /** eine Datei aus dem Mailclient, als Link verschickt – sie bleibt, solange der Link gilt (danach fehlt sie in „behalten“ und geht) */
   mail: (id: string) => `m${id}` };
-const SCHLUESSEL = new RegExp(`^((p|v|m|u(${UNTERLAGEN.map((u) => u.art).join('|')})-)[0-9a-f-]{36}|f[0-9a-f-]{36}-[0-9a-f-]{36})$`);
+// a<LV>: die Liste der Unterlagen eines LV (Name je Datei), a<LV>-<Dokument>: eine davon
+const SCHLUESSEL = new RegExp(`^((p|v|m|a|u(${UNTERLAGEN.map((u) => u.art).join('|')})-)[0-9a-f-]{36}|[fa][0-9a-f-]{36}-[0-9a-f-]{36})$`);
 
 const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'partnerportal');
 const datei = (s: string) => path.join(ordner(), s);
 
 /** Die Dateien der Partnerseiten aus dem Spiegel. */
 export function dateienAusDemSpiegel(): Partnerdateien {
+  const liste = (lv: string): LvUnterlage[] => { const f = datei(lvUnterlagenListe(lv)); try { return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as LvUnterlage[] : []; } catch { return []; } };
   const da = (s: string) => { if (!existsSync(datei(s))) throw new Dienstfehler('Diese Datei ist (noch) nicht hier', 404); return datei(s); };
   return {
     planPdf: async (freigabe) => readFileSync(da(dateiSchluessel.plan(freigabe))),
@@ -43,6 +45,9 @@ export function dateienAusDemSpiegel(): Partnerdateien {
       return aus; },
     foto: async (k) => (FOTO_SCHLUESSEL.test(k) && existsSync(datei(k)) ? readFileSync(datei(k)) : null),
     mailDatei: async (id) => (existsSync(datei(dateiSchluessel.mail(id))) ? readFileSync(datei(dateiSchluessel.mail(id))) : null),
+    lvUnterlagen: async (lv) => liste(lv),
+    lvUnterlage: async (lv, k) => { const u = LV_UNTERLAGE_SCHLUESSEL.test(k) ? liste(lv).find((x) => x.schluessel === k) : undefined;
+      return u && existsSync(datei(k)) ? { name: u.name, daten: readFileSync(datei(k)) } : null; },
   };
 }
 

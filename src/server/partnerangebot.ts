@@ -178,7 +178,7 @@ const MELDUNG: Record<string, [string, boolean]> = {
 };
 
 /** Die Seite des Online-Angebots (Formular oder, nach „Fertig“, nur lesen). */
-export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – in der Bieteransicht des Büros „/api/bieteransicht/<LV>“ */, f: Werte, meldung: string, handy?: { t: string; qr: string }, fotos: Record<string, string[]> = {}, fragen = ''): string {
+export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – in der Bieteransicht des Büros „/api/bieteransicht/<LV>“ */, f: Werte, meldung: string, handy?: { t: string; qr: string }, fotos: Record<string, string[]> = {}, fragen = '', unterlagen: { schluessel: string; name: string }[] = []): string {
   // zugeklappt beginnen (Wunsch 07.12.2026): nur die obersten Titel – außer es fehlen Preise (dann stehen die roten Zeilen offen da)
   const offen = meldung === 'fehlt', titelOz = l.positionen.filter((p) => p.w.art === 'titel').map((p) => String(p.w.oz ?? '')).filter(Boolean);
   const unterTitel = (oz: string) => titelOz.some((t) => t !== oz && oz.startsWith(`${t}.`));
@@ -217,12 +217,14 @@ export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – 
   const herunter = (klein = false) => `<p class="knoepfe dateiwahl${klein ? ' klein' : ''}"><a class="knopf haupt" href="${basis}/x83" download>LV als GAEB-Datei (X83) für Ihr Programm</a>
     <a class="knopf" href="${basis}/quittung">PDF-Quittung (Stand jetzt)</a></p>`;
   const schritt = (n: number, titel: string) => `<h3 class="schritt"><span class="nr">${n}</span>${titel}</h3>`;
+  // Unterlagen zur Ausschreibung (Wunsch 15.12.2026): was das Büro dem LV beigelegt hat (Pläne, Vorbemerkungen, Datenblätter …) – als Links
+  const beilagen = unterlagen.length ? `<div class="unterlagen-lv"><b>Unterlagen zur Ausschreibung</b><ul class="unterlagen">${unterlagen.map((u) => `<li><a href="${basis}/unterlagen/${u.schluessel}" download>${sicher(u.name)}</a></li>`).join('')}</ul></div>` : '';
   return `<div class="angebot"><div class="titelkarte"><h2>Angebot: ${sicher(String(l.lv.nummer ?? ''))} ${sicher(String(l.lv.name ?? ''))}</h2>
     ${nf ? `<p class="hinweis nachfrage">Nachfrage des Büros: ${nf} ${nf === 1 ? 'Position wurde' : 'Positionen wurden'} nach Ihrer Abgabe geändert oder ergänzt (gelb markiert). Nur dort tragen Sie Preis und Angaben neu ein – alles andere gilt wie abgegeben. Danach wieder „Jetzt bin ich fertig“.</p>` : ''}
     <p class="jkopf"><span>${zu ? `<b>Abgegeben am ${sicher(zeitBerlin(l.entwurf.fertig!))}</b>` : `Abgabe bis <b>${sicher(datum(String(f.gueltig_bis ?? '')))}${l.lv.abgabe_zeit ? `, ${sicher(String(l.lv.abgabe_zeit))}` : ''}</b>`}</span>
     <span>${l.einstellung.aendern === 'frist' && !zu ? 'Sie können bis zur Frist ändern – es gilt der letzte gespeicherte Stand.' : zu ? '' : 'Bis Sie „Jetzt bin ich fertig“ sagen, können Sie ändern.'}</span></p>
     ${zu ? '' : `<p class="h">So geht es: Preise hier eintragen <i>oder</i> die GAEB-Datei in Ihr Programm laden, dort das Angebot erstellen und unten wieder hochladen. Danach unterschreiben und abgeben.</p>`}
-    ${herunter()}</div>
+    ${herunter()}${beilagen}</div>
     ${m ? `<p class="${m[1] ? 'ok' : 'fehler'}">${m[0]}</p>` : ''}
     <p class="mitsehen-hinweis" role="status">● Das Büro sieht gerade mit – Ihre Eingaben kommen dort sofort an.</p>
     <form method="post" action="${basis}/angebot" id="pa-angebot">

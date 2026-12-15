@@ -9,7 +9,7 @@ import { PARTNERPORTAL_ID } from '../module/verwaltung/beipackzettel';
 import { type Db } from './db';
 import { werteAus } from './druck';
 import { pdfAus, pdfVon } from './druck';
-import { bauzeitenplanSeite, UNTERLAGEN, unterlageSeite, fotoSchluessel, positionsFotos, vergabeSeite } from './partner';
+import { bauzeitenplanSeite, UNTERLAGEN, unterlageSeite, fotoSchluessel, positionsFotos, vergabeSeite, lvUnterlagenDokumente, lvUnterlageSchluessel, lvUnterlagenListe } from './partner';
 import { eingaengeVerarbeiten } from './partnereingang';
 import { dateiSchluessel } from './partnerspiegel';
 import { mailLinks } from './maildatei';
@@ -111,6 +111,13 @@ async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Rec
   // Fotos an den Positionen der ausgeschriebenen LVs (nicht beauftragte Angebote: die Bieter:in soll sehen, was gemeint ist)
   const pos = tabellen.o_lv_position!.map((z) => String(z.id));
   for (const f of await positionsFotos(db, pos)) dateien.push({ schluessel: fotoSchluessel(f.position, f.id), signatur: sha(`${f.id}|${f.groesse}`), holen: f.holen });
+  // Unterlagen zur Ausschreibung an den LVs (Wunsch 15.12.2026): die Dateien und je LV die Liste mit ihren Namen
+  const beilagen = await lvUnterlagenDokumente(db, tabellen.o_lv!.map((z) => String(z.id)));
+  for (const d of beilagen) dateien.push({ schluessel: lvUnterlageSchluessel(d.lv, d.id), signatur: sha(`${d.id}|${d.groesse}`), holen: d.holen });
+  for (const lv of new Set(beilagen.map((d) => d.lv))) {
+    const json = JSON.stringify(beilagen.filter((d) => d.lv === lv).map((d) => ({ schluessel: lvUnterlageSchluessel(lv, d.id), name: d.name })));
+    dateien.push({ schluessel: lvUnterlagenListe(lv), signatur: sha(json), holen: async () => Buffer.from(json) });
+  }
   // Dateien aus dem Mailclient, als Link verschickt (server/maildatei.ts) – nur solange der Link gilt
   for (const m of await mailLinks(db)) dateien.push({ schluessel: dateiSchluessel.mail(m.id), signatur: sha(`${m.id}|${m.groesse}`), holen: m.holen });
   return { tabellen, dateien };

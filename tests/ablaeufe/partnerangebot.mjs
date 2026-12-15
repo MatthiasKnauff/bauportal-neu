@@ -23,6 +23,10 @@ await bef('kontakt', 'anlegen', firma, { art: 'firma', name: 'Dach Meier GmbH', 
 await bef('angebot', 'anlegen', ang, { projekt: p.id, lv, bieter: firma });
 await bef('freigabe', 'anlegen', fid, { projekt: p.id, name: 'Dach Meier GmbH', kontakt: firma, inhalt: 'angebot', ziel: ang, gueltig_bis: '2099-01-29', zurueckgezogen: false, schluessel: s, erstellt: new Date().toISOString() });
 
+// Unterlage zur Ausschreibung am LV (Versand & Rücklauf → Dateien des LV) – im Online-Angebot als Link (Wunsch 15.12.2026)
+{ const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF').toString('base64');
+  const r = await a.request.post(B + '/api/dokument/ablegen', { data: { id: crypto.randomUUID(), projekt: p.id, art: 'Unterlage für die Bieter:innen', name: 'Vorbemerkungen Dach.pdf', unterordner: '', inhalt: pdf, vorschau: '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAEAAQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD3+iiigD//2Q==', bezug_objekt: 'lv', bezug: lv } });
+  ok(r.ok(), 'Unterlage am LV abgelegt ' + (r.ok() ? '' : (await r.text()).slice(0, 200))); }
 const g = await (await br.newContext()).newPage(); g.on('pageerror', (e) => fehler.push(e.message));
 await g.goto(`${B}/partner/${s}`);
 const text = async () => g.locator('main').innerText();
@@ -110,6 +114,9 @@ ok(await g.locator('.angebot .block').count() >= 4 && (await g.locator('.angebot
 { const blk = g.locator('.block', { has: g.locator('h3', { hasText: 'Unterschrift' }) }), c = await blk.getByLabel('Feld zum Unterschreiben').boundingBox(), b = await blk.boundingBox(); await g.screenshot({ path: '/tmp/pruef/partner-unterschrift.png', fullPage: true });
   ok(!!c && !!b && c.height > 100 && c.width > 200 && c.y > b.y && c.y + c.height < b.y + b.height, `Feld zum Unterschreiben sichtbar im Block (${c ? `${Math.round(c.width)} × ${Math.round(c.height)}` : 'fehlt'})`); }
 // 10.12.2026: die Datei fürs eigene Programm (GAEB X83) oben und unten, Hochladen nur unten; Schritte nummeriert
+{ const u = g.locator('.unterlagen-lv a', { hasText: 'Vorbemerkungen Dach.pdf' }); ok(await u.count() === 1, 'Unterlagen zur Ausschreibung als Link');
+  if (await u.count()) { const r = await g.request.get(B + await u.getAttribute('href')); ok(r.ok() && (await r.body()).subarray(0, 5).toString() === '%PDF-' && /Vorbemerkungen/.test(decodeURIComponent(r.headers()['content-disposition'] ?? '')), 'Unterlage lässt sich herunterladen'); }
+  ok((await g.request.get(`${B}/partner/${s}/unterlagen/a${crypto.randomUUID()}-${crypto.randomUUID()}`)).status() === 404, 'fremde Unterlage: nicht gefunden'); }
 { const links = g.locator('a[href$="/x83"]'); ok(await links.count() === 2, 'GAEB-Datei zum Herunterladen oben und unten');
   const r = await g.request.get(await links.first().getAttribute('href').then((h) => new URL(h, g.url()).href)); ok(r.ok() && /GAEB/.test(await r.text()), 'X83 lässt sich herunterladen');
   ok(await g.locator('#pa-gaeb').count() === 1 && await g.locator('h3.schritt').count() >= 5, 'Hochladen nur einmal unten, Schritte nummeriert'); }
