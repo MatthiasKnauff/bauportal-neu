@@ -222,7 +222,8 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
     // die Apps im Ordner so groß wie die Kacheln auf der Startseite (Breite der Ordner-Kachel), bis zu drei nebeneinander
     // nie mehr Spalten, als nebeneinander passen (am Handy sonst zu schmal, die Namen brachen Silbe für Silbe – 05.12.2026)
     const kachel = offen()!.el.offsetWidth, passen = Math.max(1, Math.floor((innerWidth - 20 - 2 * 20 - 2 + 8) / (kachel + 8)));
-    const n = q.o.apps.filter((a) => stueck(a)).length, spalten = Math.min(passen, n <= 3 ? Math.max(1, n) : n === 4 ? 2 : 3);
+    // am Handy wie auf der Startseite: Symbole mit dem Namen darunter (15.12.2026 – in der schmalen Symbolbreite war der Text nicht lesbar), bis zu vier nebeneinander
+    const n = q.o.apps.filter((a) => stueck(a)).length, spalten = Math.min(passen, geraet() === 'handy' ? Math.min(4, n) : n <= 3 ? Math.max(1, n) : n === 4 ? 2 : 3);
     const breite = spalten * kachel + (spalten - 1) * 8 + 2 * 20 + 2;
     return <Schwebefenster titel={q.o.titel} onZu={zu} unter={offen()!.el} passend breite={breite}
       fuss={einrichten() ? <div class="reihe"><button type="button" class="knopf klein still" onClick={() => { zu(); ordnerSetzen(ordner().filter((o) => o.id !== q.o.id), `Ordner „${q.o.titel}“ aufgelöst`); }}>Ordner auflösen</button></div> : undefined}>
@@ -232,7 +233,7 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
           onWert={(w) => { const t = String(w ?? '').trim(); if (t && t !== q.o.titel) ordnerSetzen(ordner().map((o) => (o.id === q.o.id ? { ...o, titel: t } : o)), `Ordner heißt „${t}“`); }} />
       </Show>
       <div class="st-ordner-inhalt" role="list" aria-label={`Ordner ${q.o.titel}`}>
-        <For each={q.o.apps.filter((a) => stueck(a))}>{(a) => <div class="st-ordner-app" role="listitem">
+        <For each={q.o.apps.filter((a) => stueck(a))}>{(a) => <div class="st-ordner-app" classList={{ 'st-symbol': geraet() === 'handy' }} role="listitem">
           <button type="button" class="kachel app-kachel" onClick={() => { if (!einrichten()) { zu(); oeffnen(stueck(a)!); } }}><AppSymbol id={stueck(a)!.app} zeichen={stueck(a)!.zeichen} />
             <span class="app-kachel-text"><strong>{stueck(a)!.titel}</strong><span title={stueck(a)!.text}>{stueck(a)!.text}</span></span></button>
           <Show when={einrichten()}><button type="button" class="st-mini" title="Aus dem Ordner" aria-label={`${stueck(a)!.titel} aus dem Ordner`} onClick={() => raus(a)}>✕</button></Show>

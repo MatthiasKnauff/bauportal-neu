@@ -43,7 +43,9 @@ export function LvMarkiertLeiste(p: { ids: string[] }): JSX.Element {
 
 
 /** Eine Zeile unter einem LV (Stellschraube „unter“, z. B. die Rechnungen des Auftrags wie bisher unter „Rechnungen“). */
-export interface LvUnterzeile { id: string; titel: string; marke?: string; klein?: string; wert?: number | null; an?: boolean; onWahl: () => void }
+export interface LvUnterzeile { id: string; titel: string; marke?: string; klein?: string; wert?: number | null; an?: boolean; onWahl: () => void;
+  /** Doppelklick (z. B. die Rechnung im großen Fenster öffnen, wie bisher) */
+  onDoppelklick?: () => void }
 /** Stellschrauben: zusatz – Text unter dem LV-Namen; wert – Betrag rechts statt der geschätzten Summe (mit wertTitel als Spaltenkopf);
  *  unter – Zeilen unter dem LV (aufklappbar, das gewählte LV ist offen); ohne children steht die Liste allein in der Mitte (breit). */
 export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; wert?: (lv: Zeile) => number | null; wertTitel?: string; unter?: (lv: Zeile) => LvUnterzeile[]; children?: JSX.Element }): JSX.Element {
@@ -73,7 +75,7 @@ export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; wert?: (l
               <span class="lv-liste-summe">{geld(summe(l) || null)}</span>
             </button>
             <Show when={unter().length && offen(l)}><For each={unter()}>{(u) => (
-              <button type="button" class="lv-liste-unter" classList={{ an: !!u.an }} aria-current={u.an ? 'true' : undefined} onClick={() => { lvWaehlen(p.m, l.id); u.onWahl(); }}>
+              <button type="button" class="lv-liste-unter" classList={{ an: !!u.an }} aria-current={u.an ? 'true' : undefined} onClick={() => { lvWaehlen(p.m, l.id); u.onWahl(); }} onDblClick={() => u.onDoppelklick?.()}>
                 <span class="lv-liste-text"><b>{u.titel}{u.marke ? <span class="lv-liste-marke"> {u.marke}</span> : ''}</b><Show when={u.klein}><small>{u.klein}</small></Show></span>
                 <span class="lv-liste-summe">{u.wert == null ? '' : geld(u.wert)}</span>
               </button>)}</For></Show>

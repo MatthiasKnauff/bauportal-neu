@@ -7,7 +7,7 @@ const fehler = []; a.on('pageerror', (e) => fehler.push(e.message));
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.waitForTimeout(2500); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option').first().click(); await a.waitForTimeout(1200);
-await a.locator('.hg-kachel', { hasText: 'Bautagebuch heute' }).click(); await a.waitForTimeout(2000);
+await a.locator('.hg-kachel', { has: a.locator('b', { hasText: /^Bautagebuch$/ }) }).click(); await a.waitForTimeout(2000);
 await a.locator('.bt-kachel', { hasText: 'Anwesende' }).first().click(); await a.waitForTimeout(1000);
 await a.getByText('Firma hinzufügen').first().click(); await a.waitForTimeout(500);
 await a.locator('.auswahlliste-fenster input').last().fill('Muster Rohbau'); await a.waitForTimeout(300);

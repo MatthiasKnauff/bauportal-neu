@@ -78,8 +78,8 @@ const offen = (bericht: string, a: (typeof ABSCHNITTE)[number]) =>
   MIT_ERLEDIGT.includes(a.art ?? '') ? lebende('bericht_eintrag').filter((e) => e.werte.bericht === bericht && e.werte.art === a.art && e.werte.erledigt !== true).length : 0;
 // Am Handy (wie im bisherigen Bautagebuch): die Abschnitte als Kacheln; ein angetippter Abschnitt steht allein, „‹ Bericht“ führt zurück
 const [fokus, setFokus] = createSignal<string | null>(null);
-/** Handgriff von der Startseite (Handy, 15.12.2026): „Bautagebuch heute“ bzw. „Foto“ (schon aufgenommen) – die Berichtsseite holt ihn einmal ab */
-export const [btAbsicht, setBtAbsicht] = createSignal<{ art: 'heute' } | { art: 'foto'; dateien: File[] } | null>(null);
+/** Handgriff „Foto“ von der Startseite (Handy, 15.12.2026): schon aufgenommen – die Berichtsseite holt ihn einmal ab */
+export const [btAbsicht, setBtAbsicht] = createSignal<{ art: 'foto'; dateien: File[] } | null>(null);
 const [hinzu, setHinzu] = createSignal(false);   // Blatt „Hinzufügen“ – das ＋ unten in der Leiste
 const anzahl = (bericht: string, a: (typeof ABSCHNITTE)[number]) =>
   a.art ? lebende('bericht_eintrag').filter((e) => e.werte.bericht === bericht && e.werte.art === a.art).length : lebende('foto').filter((f) => f.werte.bericht === bericht).length;
@@ -560,7 +560,7 @@ export function Berichtsseite(p: Mitte) {
   };
   const [zuordnen, setZuordnen] = createSignal<File[] | null>(null);
   // Handgriff von der Startseite: in den Bericht von heute (fehlt er, wird er angelegt) – ein Foto gleich zum Zuordnen
-  createEffect(() => { const a = btAbsicht(); if (!a || !projektId()) return; untrack(() => { setBtAbsicht(null); heuteHolen(() => { if (a.art === 'foto') setZuordnen(a.dateien); }); }); });
+  createEffect(() => { const a = btAbsicht(); if (!a || !projektId()) return; untrack(() => { setBtAbsicht(null); heuteHolen(() => setZuordnen(a.dateien)); }); });
   // Ein älterer Bericht wird nur nach Rückfrage geändert (einmal je Bericht und Sitzung) – Tippen in Felder, Schalter, Knöpfe der Einträge
   const [frage, setFrage] = createSignal<{ weiter: () => void } | null>(null);
   const alt = () => { const b = bericht(); return !!b && !!b.werte.datum && String(b.werte.datum) < heute() && !altOk.has(b.id) && darf('tagesbericht', 'schreiben'); };

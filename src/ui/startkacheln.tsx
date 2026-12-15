@@ -166,19 +166,19 @@ export function MailWidget(p: { onApp: (modul: string, ansicht?: string) => void
 }
 
 /** Handgriffe (Handy, Entscheidung 15.12.2026 „plakativer“, Variante A): vier große Kacheln für das, was unterwegs am häufigsten ist –
- *  Bautagebuch heute (fehlt der Bericht, wird er angelegt), Foto (gleich aufnehmen, dann zuordnen), Mängel und Post mit ihrer Zahl. */
+ *  Bautagebuch (öffnet nur die App – „Bautagebuch heute“ legte bei mehrmaligem Drücken Geister an, Matthias 15.12.2026), Foto (gleich aufnehmen, dann zuordnen), Mängel und Post mit ihrer Zahl. */
 export function HandgriffeWidget(p: { projekt?: string; onApp: (modul: string, ansicht?: string) => void }): JSX.Element {
   const offen = createMemo(() => offenePunkte(p.projekt ?? null));
   const maengel = () => offen().filter((x) => x.art === 'mangel'), heute = heuteIso();
   const mails = () => offen().filter((x) => x.art === 'mail').length;
-  const tagebuch = () => { setBtAbsicht({ art: 'heute' }); p.onApp('bautagebuch'); };
+  const tagebuch = () => p.onApp('bautagebuch');
   const foto = (f: File[]) => { if (!f.length) return; setBtAbsicht({ art: 'foto', dateien: f }); p.onApp('bautagebuch'); };
   const maengelZeigen = () => { merken('post.offen.filter', 'mangel'); p.onApp('post', 'offen'); };
   const zahl = (n: number) => (n ? <span class="hg-zahl">{n}</span> : null);
   return (
     <div class="hg">
       <Show when={darf('tagesbericht', 'lesen')}><button type="button" class="hg-kachel erst" onClick={tagebuch}><Zeichen name="bericht" groesse={30} />
-        <span><b>Bautagebuch heute</b><small>{p.projekt ? 'Bericht von heute – fehlt er, wird er angelegt' : 'erst oben ein Projekt wählen'}</small></span></button></Show>
+        <span><b>Bautagebuch</b><small>{p.projekt ? 'Berichte des Projekts' : 'erst oben ein Projekt wählen'}</small></span></button></Show>
       <Show when={darf('foto', 'schreiben')}><label class="hg-kachel"><Zeichen name="foto" groesse={30} /><span><b>Foto</b><small>ins heutige Bautagebuch</small></span>
         <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; foto(f); }} /></label></Show>
       <button type="button" class="hg-kachel" onClick={maengelZeigen}><Zeichen name="mangel" groesse={30} />{zahl(maengel().length)}

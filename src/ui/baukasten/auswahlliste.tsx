@@ -59,7 +59,8 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
     if (p.gesperrt) return;
     setSuche(''); setZeiger(Math.max(0, p.optionen.findIndex((o) => o.wert === p.wert))); messen(); setOffen(true);
     ak.an();
-    queueMicrotask(() => { (fenster?.querySelector('input') ?? fenster?.querySelector<HTMLElement>('[role=listbox]'))?.focus(); fenster?.querySelector('.gewaehlt')?.scrollIntoView({ block: 'nearest' }); });
+    // am Handy nicht ins Suchfeld: sonst kommt sofort die Tastatur und schiebt die Seite (die Liste klappte zu) – suchen erst nach Antippen
+    queueMicrotask(() => { ((matchMedia('(pointer: coarse)').matches ? null : fenster?.querySelector('input')) ?? fenster?.querySelector<HTMLElement>('[role=listbox]'))?.focus(); fenster?.querySelector('.gewaehlt')?.scrollIntoView({ block: 'nearest' }); });
   };
   const nimm = (o: Option | undefined) => { if (!o) return; zu(); if (o.wert !== p.wert) p.onWert(o.wert); wurzel.querySelector<HTMLElement>('.auswahlliste-knopf')?.focus(); };
   const neuNehmen = () => { const t = neuText(); zu(); p.neu!.tun(t); };

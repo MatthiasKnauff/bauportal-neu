@@ -39,6 +39,7 @@ import { belegDazu, rechnungEinlesen } from './rechnungeinlesen';
 import { RechnungImDokument, dokumentDer } from './rechnungdokument';
 import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
+import { alsFensterOeffnen } from './baukasten/detailkarte';
 import { hinweis } from './unterbau/meldungen';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { holen, merken } from './unterbau/speicher';
@@ -560,7 +561,7 @@ export function Rechnungen(m: Mitte): JSX.Element {
   ]));
   // wie bisher: in der Mitte der Baum Projekt › LV › Rechnungen mit dem Zahlbetrag, die Karte der gewählten Rechnung rechts
   const unter = (l: Zeile): LvUnterzeile[] => { const R = rechnungenVon(l.id), gew = lvVon(m)?.id === l.id ? a.r() : null;
-    return reihe(R).map((r) => ({ id: r.id, titel: rechnungTitel(r, R), marke: istGeprueft(r) ? '✓' : undefined, klein: r.werte.nummer ? `Nr. ${String(r.werte.nummer)}` : undefined, wert: zahlbetragNetto(r), an: gew?.id === r.id, onWahl: () => waehle(r.id) })); };
+    return reihe(R).map((r) => ({ id: r.id, titel: rechnungTitel(r, R), marke: istGeprueft(r) ? '✓' : undefined, klein: r.werte.nummer ? `Nr. ${String(r.werte.nummer)}` : undefined, wert: zahlbetragNetto(r), an: gew?.id === r.id, onWahl: () => waehle(r.id), onDoppelklick: () => alsFensterOeffnen(modell('rechnung'), r.id) })); };
   return (<>
     <SchrittFenster />
     <FreiVergebenFenster m={m} onRechnung={(r) => { waehle(r); schrittFuerSchritt(r); }} />
