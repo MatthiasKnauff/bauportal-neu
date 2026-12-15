@@ -140,11 +140,13 @@ await a.locator('.am-karte').getByRole('button', { name: 'Nachtrag für die Mehr
   await a.unroute('**/api/ki/text'); }
 // Auftrag ohne LV: Firma und Summe, Einzelrechnung ohne Einbehalt
 await a.getByRole('tab', { name: 'Rechnungen' }).click();
-await leiste.getByRole('button', { name: 'Auftrag ohne LV' }).click();
-const ol = a.locator('.fenster').filter({ hasText: 'Auftrag ohne LV' }); await ol.waitFor();
+await leiste.getByRole('button', { name: 'Auftrag frei vergeben …' }).click();
+const ol = a.locator('.fenster').filter({ hasText: 'Auftrag frei vergeben' }); await ol.waitFor();
+ok(await ol.getByRole('radio', { name: 'auf Grundlage eines LV' }).count() === 1 && await ol.getByRole('radio', { name: 'Rechnung ohne Auftrag' }).count() === 1, 'Ein Fenster, drei Arten');
+await ol.getByRole('radio', { name: 'ohne LV' }).click();
 await ol.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Maler Kunz' }).click();
 await ol.getByLabel(/Auftragssumme/).fill('800'); await ol.getByLabel(/Auftragssumme/).press('Tab');
-await ol.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(300);
+await ol.getByRole('button', { name: 'Vergeben' }).click(); await a.waitForTimeout(300);
 ok(/Maler Kunz \(ohne LV\)/.test(await a.locator('.lv-liste-lv.an').innerText()) && /800,00/.test(await a.locator('.lv-liste-lv.an').innerText()), 'Auftrag ohne LV gewählt, Auftrag 800');
 await leiste.getByRole('button', { name: 'Rechnung', exact: true }).click();
 ok(await a.getByRole('menuitem').count() === 2 && await a.getByRole('menuitem', { name: 'Einzelrechnung (ohne LV)' }).count() === 1, 'ohne LV: nur Einzel- und Stundenlohnrechnung');
@@ -157,5 +159,35 @@ await f2.getByRole('button', { name: '4 Abzüge' }).click();
 const l2 = await f2.locator('.ava-leiter').innerText();
 ok(/Leistungsstand netto \(Prüfung\)\s*280,00/.test(l2) && !/Einbehalt/.test(l2) && /Zahlbetrag netto\s*280,00/.test(l2) && /Kürzung\s*-20,00/.test(l2), 'Einzelrechnung: 280 geprüft, kein Einbehalt, Kürzung 20 – ' + l2.replace(/\s+/g, ' '));
 await f2.getByRole('button', { name: '5 Freigabe' }).click(); await f2.getByRole('button', { name: 'Fertig' }).click();
+// Rechnung ohne Auftrag (wie bisher): je Firma gesammelt, oben in der Liste, gleich mit der ersten Rechnung; „In einen Auftrag umwandeln“
+await leiste.getByRole('button', { name: 'Rechnung ohne Auftrag' }).click();
+{ const f = a.locator('.fenster').filter({ hasText: 'Auftrag frei vergeben' }); await f.waitFor();
+  await f.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Maler Kunz' }).click();
+  await f.getByRole('button', { name: 'Rechnung anlegen' }).click(); await a.waitForTimeout(600);
+  const sr = a.locator('.fenster').filter({ hasText: 'Rechnung prüfen' }); ok(await sr.count() === 1, 'Rechnung ohne Auftrag: gleich die Prüfung der Rechnung');
+  if (await sr.count()) await sr.getByRole('button', { name: 'Unterbrechen' }).click();
+  await a.waitForTimeout(300);
+  ok(/Maler Kunz \(ohne Auftrag\)/.test(await a.locator('.lv-liste-lv').first().innerText()), 'Rechnungen ohne Auftrag ganz oben in der Liste: ' + (await a.locator('.lv-liste-lv').allInnerTexts()).map((t) => t.split('\n')[0]).join(' | '));
+  const lvs = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.lv.filter((x) => !x.geloescht && x.werte.ohne_auftrag);
+  ok(lvs.length === 1, 'je Firma ein Eintrag „ohne Auftrag“');
+  await leiste.getByRole('button', { name: 'In einen Auftrag umwandeln' }).click(); await a.waitForTimeout(400);
+  ok(!(await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.lv.some((x) => !x.geloescht && x.werte.ohne_auftrag), 'In einen Auftrag umwandeln'); }
+// LV frei vergeben (ohne Angebotsverfahren): Preise wie geschätzt, eine davon eingetippt
+{ const lv2 = id(), q1 = id(), q2 = id();
+  await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [an('lv', { projekt, nummer: '040', name: 'Bodenbelag' }, lv2),
+    an('lv_position', { projekt, lv: lv2, oz: '01.0010', art: 'normal', kurztext: 'Parkett verlegen', menge: 50, einheit: 'm²', ep: 40 }, q1),
+    an('lv_position', { projekt, lv: lv2, oz: '01.0020', art: 'normal', kurztext: 'Sockelleisten', menge: 60, einheit: 'm', ep: 6 }, q2)] }) });
+  await a.waitForTimeout(1500);
+  await leiste.getByRole('button', { name: 'Auftrag frei vergeben …' }).click();
+  const f = a.locator('.fenster').filter({ hasText: 'Auftrag frei vergeben' }); await f.waitFor();
+  await f.getByRole('radio', { name: 'auf Grundlage eines LV' }).click();
+  await f.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Maler Kunz' }).click();
+  await f.getByLabel('Leistungsverzeichnis').click().catch(() => {}); const opt = a.getByRole('option', { name: /040 Bodenbelag/ }); if (await opt.count()) await opt.click();
+  await f.getByRole('radio', { name: 'Preise eintippen' }).click();
+  await f.getByLabel('EP 01.0010').fill('38'); await f.getByLabel('EP 01.0010').press('Tab');
+  await f.getByRole('button', { name: 'Vergeben' }).click(); await a.waitForTimeout(800);
+  const S = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte, ang = S.angebot.find((x) => !x.geloescht && x.werte.lv === lv2 && x.werte.beauftragt);
+  const pr = (pos) => S.angebot_preis.find((x) => !x.geloescht && x.werte.angebot === ang?.id && x.werte.position === pos)?.werte.ep;
+  ok(!!ang && ang.werte.bieter === k1 && pr(q1) === 38 && pr(q2) === 6, `LV frei vergeben: Auftrag an die Firma, eingetippter und geschätzter Preis (${pr(q1)} / ${pr(q2)})`); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

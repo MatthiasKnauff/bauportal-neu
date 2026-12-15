@@ -69,6 +69,8 @@ export const lv: ObjektModell = {
     // Auftrag ohne LV und Angebot (bisher „Zettelwirtschaft“): nur Firma (das beauftragte Angebot ohne Preise) und Auftragssumme;
     // abgerechnet wird mit Einzelrechnungen (Betrag oder Positionen von Hand)
     { name: 'ohne_lv', spalte: true, titel: 'Auftrag ohne LV (nur Firma und Summe)', art: 'ja_nein', gruppe: 'Ausschreibung' },
+    // Rechnungen ohne Auftrag (wie bisher, 15.12.2026): je Firma und Kostengruppe gesammelt, oben in der Liste – „In einen Auftrag umwandeln“ nimmt es zurück
+    { name: 'ohne_auftrag', spalte: true, titel: 'Rechnungen ohne Auftrag', art: 'ja_nein', gruppe: 'Ausschreibung', verborgen: true },
     { name: 'auftragssumme', spalte: true, titel: 'Auftragssumme netto in € (ohne LV)', art: 'zahl', gruppe: 'Ausschreibung' },
     { name: 'versand', spalte: true, titel: 'Versand an die Bieter:innen', art: 'datum', kartenBreite: 3, gruppe: 'Ausschreibung' },
     { name: 'rueckmeldung_bis', kurz: 'Rückmeldung bis', titel: 'Rückmeldung der Bieter:innen bis', art: 'datum', datumVorschlaege: [{ titel: '+3 Tage', tage: 3 }, { titel: '+1 Woche', wochen: 1 }, { titel: '1 Woche vor Abgabe', tage: -7, ab: 'abgabe' }], kartenBreite: 3, gruppe: 'Ausschreibung' },

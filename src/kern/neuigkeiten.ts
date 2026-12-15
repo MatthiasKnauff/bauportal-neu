@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-15-frei-vergeben', zeit: '2026-12-15T18:12', stand: 'NEU', app: 'ava', ansicht: 'rechnungen', titel: 'Auftrag frei vergeben, Rechnung ohne Auftrag', text: 'Unter „Rechnungen“: „Auftrag frei vergeben …“ – ohne LV (Firma und Summe), auf Grundlage eines LV (Preise wie geschätzt oder eingetippt) oder „Rechnung ohne Auftrag“: je Firma gesammelt, oben in der Liste, mit Rechnungsleiter wie jede Rechnung; „In einen Auftrag umwandeln“ macht später einen Auftrag daraus.' },
   { id: '2026-12-15-ablegen', zeit: '2026-12-15T17:39', stand: '39d16138', titel: 'Ablegen: Baum bleibt stehen, neuer Ordner neben dem Ordner', text: 'Der Ordnerbaum springt beim Aufklappen nicht mehr nach oben. „＋ Neuer Ordner …“ steht neben dem Ordnernamen, bei breitem Fenster steht der Baum rechts. Ohne Projektnummer setzt „{projekt}“ das erste Wort des Projektnamens ein.' },
   { id: '2026-12-15-scans', zeit: '2026-12-15T17:39', stand: '39d16138', titel: 'Scans werden richtig angezeigt', text: 'PDFs von Kopierern (z. B. Konica Minolta) mit besonderer Bildkompression (JBIG2, JPEG2000) erscheinen in der Ansicht nicht mehr leer.' },
   { id: '2026-12-15-orca', zeit: '2026-12-15T17:39', stand: '39d16138', app: 'ava', titel: 'ORCA: Langtexte sauber eingelesen', text: 'Langtexte mit einem Byte je Zeichen wurden als Zeichensalat gelesen und blockierten das Speichern. Weiche Trennstriche fallen weg, Texte ohne Vorspann kommen jetzt mit.' },

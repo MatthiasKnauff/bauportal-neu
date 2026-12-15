@@ -32,7 +32,8 @@ export const [lvBefehle, setLvBefehle] = createSignal<LvBefehle | null>(null);
 export const [lvReiter, setLvReiter] = createSignal<string | null>(null);
 
 /** Reihenfolge der LVs: nach Nummer, archivierte am Ende. */
-export const lvFolge = (a: Zeile, b: Zeile) => Number(!!a.werte.archiviert) - Number(!!b.werte.archiviert) || nachNummer(a, b);
+/** Reihenfolge der LVs: Rechnungen ohne Auftrag ganz oben (wie bisher), Archiviertes zuletzt, sonst nach Nummer */
+export const lvFolge = (a: Zeile, b: Zeile) => Number(!!a.werte.archiviert) - Number(!!b.werte.archiviert) || Number(!a.werte.ohne_auftrag) - Number(!b.werte.ohne_auftrag) || nachNummer(a, b);
 /** Das gewählte LV des Projekts – sonst sein erstes (nach Nummer). */
 /** Ausschreibungsdaten – überall dasselbe Fenster mit zwei Registern (Wunsch 15.12.2026): „Fürs gesamte Projekt“ und „LV …“ mit denselben
  *  Abschnitten (Ausschreibung, Angebotsaufforderung, Vertragsbedingungen, Ausführung); das LV hat oben „Nur dieses LV“ (Termine u. a.).
