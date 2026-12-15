@@ -12,6 +12,34 @@ import { darf } from './unterbau/api';
 import { istText } from '../kern/lvarten';
 import { nummerUndName, geld, projektTitel } from '../kern/werttext';
 import { positionenVon } from './lvquelle';
+import { lvsLoeschen } from './lvloeschen';
+
+// Mehrere LVs markieren (Wunsch 15.12.2026) – ein Baustein für die LV-Liste und den LV-Baum unter „Bearbeiten“: Strg-Klick nimmt eines
+// dazu oder heraus, Umschalt-Klick alle bis dorthin – dann Entf oder „Löschen …“; ein einfacher Klick wählt wieder nur eines
+const [markiert, setMarkiert] = createSignal<string[]>([]);
+export const lvMarkierung = {
+  /** die markierten LVs aus dieser Liste – erst ab zwei gilt es als Markierung */
+  mehrere: (ids: string[]) => { const m = markiert().filter((id) => ids.includes(id)); return m.length > 1 ? m : []; },
+  /** Klick auf ein LV: true, wenn er markiert hat (dann nicht wählen) */
+  klick: (e: MouseEvent, id: string, ids: string[], jetzt: string | undefined): boolean => {
+    const basis = markiert().length ? markiert() : jetzt ? [jetzt] : [];
+    if (e.ctrlKey || e.metaKey) { setMarkiert(basis.includes(id) ? basis.filter((x) => x !== id) : [...basis, id]); return true; }
+    if (e.shiftKey && basis.length) { const a = ids.indexOf(basis[basis.length - 1]!), b = ids.indexOf(id); setMarkiert([...new Set([...basis, ...ids.slice(Math.min(a, b), Math.max(a, b) + 1)])]); return true; }
+    setMarkiert([]); return false;
+  },
+  /** Entf löscht die markierten, Esc hebt auf – true, wenn die Taste dafür war */
+  taste: (e: KeyboardEvent, ids: string[]): boolean => { const m = lvMarkierung.mehrere(ids); if (!m.length) return false;
+    if (e.key === 'Delete' && darf('lv', 'loeschen')) { e.preventDefault(); lvsLoeschen(m); setMarkiert([]); return true; }
+    if (e.key === 'Escape') { e.preventDefault(); setMarkiert([]); return true; }
+    return false; },
+  aufheben: () => setMarkiert([]),
+};
+/** unter der Liste: „n LVs markiert · Löschen … · Aufheben“ */
+export function LvMarkiertLeiste(p: { ids: string[] }): JSX.Element {
+  return <Show when={lvMarkierung.mehrere(p.ids).length}><div class="lv-markiert" role="status"><span>{lvMarkierung.mehrere(p.ids).length} LVs markiert</span>
+    <Show when={darf('lv', 'loeschen')}><button type="button" class="knopf klein gefahr-text" onClick={() => { lvsLoeschen(lvMarkierung.mehrere(p.ids)); setMarkiert([]); }}>Löschen …</button></Show>
+    <button type="button" class="knopf klein" onClick={() => setMarkiert([])}>Aufheben</button></div></Show>;
+}
 
 
 /** Eine Zeile unter einem LV (Stellschraube „unter“, z. B. die Rechnungen des Auftrags wie bisher unter „Rechnungen“). */
@@ -26,16 +54,20 @@ export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; wert?: (l
   // LVs mit Unterzeilen: das gewählte ist offen; was der Benutzer auf- oder zuklappt, gilt in dieser Sitzung
   const [um, setUm] = createSignal<Set<string>>(new Set());
   const offen = (l: Zeile) => (lvVon(p.m)?.id === l.id) !== um().has(l.id);
+  const ids = () => lvs().map((x) => x.id), mehrere = () => lvMarkierung.mehrere(ids());
+  const klick = (e: MouseEvent, l: Zeile) => { if (!lvMarkierung.klick(e, l.id, ids(), lvVon(p.m)?.id)) lvWaehlen(p.m, l.id); };
+  const taste = (e: KeyboardEvent) => void lvMarkierung.taste(e, ids());
   const klappen = (l: Zeile) => { const n = new Set(um()); if (n.has(l.id)) n.delete(l.id); else n.add(l.id); setUm(n); };
   const liste = (
-    <nav class="lv-liste" classList={{ breit: !p.children }} aria-label="Leistungsverzeichnisse">
+    <nav class="lv-liste" classList={{ breit: !p.children }} aria-label="Leistungsverzeichnisse" onKeyDown={taste}>
       <Show when={p.wertTitel}><div class="lv-liste-kopf"><span>Bezeichnung</span><span>{p.wertTitel}</span></div></Show>
       <div class="lv-liste-projekt"><Klappe zu={zu()} titel={zu() ? 'LVs zeigen' : 'LVs zuklappen'} onKlick={() => setZu(!zu())} /><Ordner offen={!zu()} /><b>{projektTitel(projekt())}</b><span>{geld(lvs().reduce((s, l) => s + summe(l), 0) || null)}</span></div>
       <Show when={!zu()}><For each={lvs()}>{(l) => {
         const unter = () => p.unter?.(l) ?? [];
         return (
           <div class="lv-liste-reihe">
-            <button type="button" class="lv-liste-lv" classList={{ an: lvVon(p.m)?.id === l.id && !unter().some((u) => u.an) }} aria-current={lvVon(p.m)?.id === l.id ? 'true' : undefined} onClick={() => lvWaehlen(p.m, l.id)}>
+            <button type="button" class="lv-liste-lv" classList={{ an: lvVon(p.m)?.id === l.id && !unter().some((u) => u.an), markiert: mehrere().includes(l.id) }} aria-current={lvVon(p.m)?.id === l.id ? 'true' : undefined}
+              aria-pressed={mehrere().length ? mehrere().includes(l.id) : undefined} onClick={(e) => klick(e, l)}>
               <Show when={unter().length} fallback={<i class="klappe-platz" />}><Klappe zu={!offen(l)} onKlick={() => klappen(l)} /></Show><Ordner offen={unter().length > 0 && offen(l)} /><span class="lv-liste-text"><b>{nummerUndName(l.werte)}</b>
                 <small>{[p.wert ? '' : `${positionenVon(l.id).filter((q) => !istText(q.werte.art)).length} Pos.`, p.zusatz?.(l) ?? ''].filter(Boolean).join(' · ')}</small></span>
               <span class="lv-liste-summe">{geld(summe(l) || null)}</span>
@@ -47,6 +79,7 @@ export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; wert?: (l
               </button>)}</For></Show>
           </div>);
       }}</For></Show>
+      <LvMarkiertLeiste ids={ids()} />
       <LvArchiv m={p.m} />
     </nav>);
   return <Show when={p.children} fallback={<div class="lv-geteilt nur-liste">{liste}</div>}><div class="lv-geteilt">{liste}<div class="lv-geteilt-inhalt">{p.children}</div></div></Show>;

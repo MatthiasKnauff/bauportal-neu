@@ -48,5 +48,18 @@ ok(await a.getByRole('button', { name: 'LV wiederherstellen' }).count() === 1, '
 await a.getByRole('button', { name: 'LV wiederherstellen' }).click(); await a.waitForTimeout(400);
 s1 = await z();
 ok(!s1.weg, 'Klick auf „LV gelöscht ↩“ stellt es wieder her');
+// mehrere LVs auf einmal (Wunsch 15.12.2026): Strg-Klick markiert, Entf öffnet das Fenster, ohne Kette in den Papierkorb
+{ const P = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.projekt.find((x) => /Musterprojekt/.test(x.werte.name));
+  const l1 = crypto.randomUUID(), l2 = crypto.randomUUID();
+  await a.request.post(B + '/api/befehle', { data: { befehle: [l1, l2].map((id, i) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'anlegen', objektId: id, werte: { projekt: P.id, nummer: `9${i}`, name: `Weg ${i + 1}` } })) } });
+  await a.waitForTimeout(1200);
+  await a.locator('.lvt-lv', { hasText: 'Weg 1' }).first().click(); await a.waitForTimeout(400);
+  await a.locator('.lvt-lv', { hasText: 'Weg 2' }).first().click({ modifiers: ['Control'] }); await a.waitForTimeout(300);
+  ok(await a.locator('.lvt-lv.markiert').count() === 2 && /2 LVs markiert/.test(await a.locator('.lv-markiert').innerText()), 'Strg-Klick: zwei LVs markiert, Leiste „2 LVs markiert“');
+  await a.locator('.lvt').focus(); await a.keyboard.press('Delete');
+  const d = a.getByRole('dialog', { name: '2 Leistungsverzeichnisse löschen' }); await d.waitFor({ timeout: 5000 }).catch(() => {});
+  ok(await d.count() === 1, 'Entf: Fenster für beide LVs');
+  if (await d.count()) { await d.getByRole('button', { name: '2 LVs löschen' }).click(); await a.waitForTimeout(800);
+    const o = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.lv; ok([l1, l2].every((id) => o.find((x) => x.id === id)?.geloescht), 'beide LVs im Papierkorb'); } }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

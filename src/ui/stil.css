@@ -3626,3 +3626,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 
 /* Honorar → Übersicht (15.12.2026): Stufen als Filter über der Tabelle, wie im Verlauf */
 .ho-uebersicht { display: flex; flex-direction: column; gap: calc(10 * var(--px)); min-height: 0; }
+/* mehrere LVs markiert (15.12.2026): wie gewählt, nur heller; darunter die Leiste mit „Löschen …“ */
+.lv-liste-lv.markiert, .lvt-lv.markiert { background: var(--akzent-hell); }
+.lv-markiert { display: flex; gap: calc(8 * var(--px)); align-items: center; padding: calc(6 * var(--px)) calc(8 * var(--px)); flex-wrap: wrap; }
+.lv-mehrere { margin: 0 0 calc(10 * var(--px)); padding-left: calc(18 * var(--px)); }

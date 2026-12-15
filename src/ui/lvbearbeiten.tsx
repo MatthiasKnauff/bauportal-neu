@@ -54,7 +54,7 @@ import { zeilenwahl } from './baukasten/zeilenwahl';
 import { ausfuehren, ausfuehrenMehrere, lebende, nachEigenemSchritt, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
 import { eigenesLoeschen, loesche } from './baukasten/detailkarte';
 import { ablageZiel, setAblageZiel } from './dokumentablage';
-import { LvArchiv } from './lvliste';
+import { LvArchiv, LvMarkiertLeiste, lvMarkierung } from './lvliste';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { bezugMoeglich, istHinweis, istText } from '../kern/lvarten';
@@ -563,6 +563,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const bearbeitbareSpalten = (z: LvZeile) => spalten().map((x) => x.id).filter((x) => bearbeitbar(z, x));
   const taste = (e: KeyboardEvent) => {
     if (edit()) return;
+    if (lvMarkierung.taste(e, lvs().map((x) => x.id))) return;   // mehrere LVs markiert: Entf löscht sie, Esc hebt auf
     // Tasten aus Fenstern und Textfeldern, die im LV stehen (Bietertextergänzung, Nummerieren, Vorbemerkungen …), gehören dem Feld –
     // sonst löscht „Entf“ dort die markierte Zeile des LV (08.12.2026)
     if (tasteAusFenster(e) || (e.target as HTMLElement).closest('textarea, input:not([type="checkbox"]), [contenteditable="true"]')) return;
@@ -693,12 +694,12 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     return <>{l.werte.lv_weg ? <button type="button" class="pille lvt-weg" title={`LV gelöscht am ${String(l.werte.lv_weg)} – Angebote, Auftrag und Rechnungen sind geblieben. Klick: LV wiederherstellen`} onClick={(e) => { e.stopPropagation(); lvWiederherstellen(l.id); }}>LV gelöscht ↩</button> : null}{gewerk ? <span class="lvt-gewerk">{String(gewerk)}</span> : null}{st ? <span class={`pille lvt-stand ${st[1]}`}>{st[0]}</span> : null}
       {firma ? <span class="pille lvt-firma">{String(firma)}</span> : null}{l.werte.archiviert ? <span class="lvt-gewerk">im Archiv</span> : null}</>;
   };
-  const OrdnerZeile = (z: { ebene: number; offen: boolean; text: JSX.Element; summe: (s: BaumSpalte) => string; klick: () => void; klasse: string; dbl?: () => void; lv?: string }) => (
-    <div class={`lvt-zeile ${z.klasse}`} classList={{ ziel: !!z.lv && lvZiel() === z.lv }} data-lv={z.lv} role="row" onClick={z.klick} onDblClick={z.dbl}>
+  const OrdnerZeile = (z: { ebene: number; offen: boolean; text: JSX.Element; summe: (s: BaumSpalte) => string; klick: (e: MouseEvent) => void; klasse: string; dbl?: () => void; lv?: string; markiert?: string }) => (
+    <div class={`lvt-zeile ${z.klasse}`} classList={{ ziel: !!z.lv && lvZiel() === z.lv, markiert: !!z.markiert && lvMarkierung.mehrere(lvs().map((x) => x.id)).includes(z.markiert) }} data-lv={z.lv} role="row" onClick={z.klick} onDblClick={z.dbl}>
       <For each={spalten()}>{(s) => (
         <div class="lvt-zelle" classList={{ rechts: !!s.rechts }} style={{ width: `${s.breite}px` }}>
           <Show when={s.id === 'kurztext'} fallback={z.summe(s)}>
-            <span class="lvt-baum" style={{ 'padding-left': `calc(${z.ebene * 16} * var(--px))` }}><Klappe zu={!z.offen} onKlick={z.klick} /><Ordner offen={z.offen} />{z.text}</span>
+            <span class="lvt-baum" style={{ 'padding-left': `calc(${z.ebene * 16} * var(--px))` }}><Klappe zu={!z.offen} onKlick={() => z.klick(new MouseEvent('click'))} /><Ordner offen={z.offen} />{z.text}</span>
           </Show>
         </div>)}</For>
       <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" style={{ width: `${aktBreite()}px` }} /></Show>
@@ -706,7 +707,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   );
   // ein anderes LV anklicken: rechts sein Überblick – auch wenn vorher die Projektzeile gewählt war (Fehler 07.12.2026)
   const LvOrdner = (l: Zeile) => (
-    <OrdnerZeile ebene={1} offen={false} klasse="lvt-lv" lv={l.id} klick={() => { wahl.setMarkiert(null); setLvZeiger(null); setProjektKarte(false); lvWaehlen(p.m, l.id); setLvZu(false); }}
+    <OrdnerZeile ebene={1} offen={false} klasse="lvt-lv" lv={l.id} markiert={l.id} klick={(e) => { if (lvMarkierung.klick(e, l.id, lvs().map((x) => x.id), lv()?.id)) return; wahl.setMarkiert(null); setLvZeiger(null); setProjektKarte(false); lvWaehlen(p.m, l.id); setLvZu(false); }}
       text={<><b>{lvTitel(l)}</b><span class="lvt-still">{lvHinweis(l)}</span></>} summe={(s) => summeText(s, positionenDes(l.id, mitNt(l)))} />
   );
   // ---------- Rechte Spalte (wie bisher): Gliederungspunkt NT · ⇤ · ⇥ · Löschen; Position Eigenschaften · ¶ · Löschen ----------
@@ -810,7 +811,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
             <OrdnerZeile ebene={0} offen klasse={`lvt-projekt${projektKarte() && p.struktur ? ' gewaehlt' : ''}`} klick={() => { if (!p.struktur) return; wahl.setMarkiert(null); setLvZeiger(null); setProjektKarte(true); p.m.onOeffnen(); }} text={<><b>{projektTitel(projekt()?.werte)}</b><span class="lvt-zahl">{lvs().length}</span></>}
               summe={(s) => summeText(s, lvs().flatMap((l) => positionenDes(l.id, mitNt(l))))} />
             <For each={vorher()}>{LvOrdner}</For>
-            <OrdnerZeile ebene={1} offen={!lvZu()} klasse="lvt-lv offen" dbl={() => ausschreibungsdatenOeffnen({ projekt: String(lv()!.werte.projekt), lv: lv()! })} klick={() => { if (projektKarte()) { setProjektKarte(false); p.m.onWahl(lv()!.id); } else if (lvZeiger() || wahl.markiert()) { wahl.setMarkiert(null); setLvZeiger(null); p.m.onWahl(lv()!.id); } else setLvZu(!lvZu()); }}
+            <OrdnerZeile ebene={1} offen={!lvZu()} klasse="lvt-lv offen" markiert={lv()!.id} dbl={() => ausschreibungsdatenOeffnen({ projekt: String(lv()!.werte.projekt), lv: lv()! })} klick={(e) => { if (lvMarkierung.klick(e, lv()!.id, lvs().map((x) => x.id), lv()?.id)) return; if (projektKarte()) { setProjektKarte(false); p.m.onWahl(lv()!.id); } else if (lvZeiger() || wahl.markiert()) { wahl.setMarkiert(null); setLvZeiger(null); p.m.onWahl(lv()!.id); } else setLvZu(!lvZu()); }}
               text={<><b>{lvTitel(lv()!)}</b><span class="lvt-still">{lvHinweis(lv()!)}</span>
                 <Show when={p.struktur && vergeben()}><button type="button" class="lvt-sperre" onClick={(e) => { e.stopPropagation(); freischalten(); }} title={gesperrt() ? 'Beauftragt – Positionen sind Vertragsinhalt. Klick schaltet das Bearbeiten frei.' : 'Bearbeiten freigeschaltet – Klick sperrt wieder'}>{gesperrt() ? '🔒' : '🔓'}</button></Show></>}
               summe={(s) => summeText(s, positionen())} />
@@ -844,6 +845,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
               </Show>
             </>); }}</For>
             <For each={nachher()}>{LvOrdner}</For>
+            <LvMarkiertLeiste ids={lvs().map((x) => x.id)} />
             <LvArchiv m={p.m} ausser={lv()?.id} />
           </div>
           <Show when={p.fuss?.length}><div class="lvt-fuss">
