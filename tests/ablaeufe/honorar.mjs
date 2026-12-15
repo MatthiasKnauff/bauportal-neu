@@ -17,12 +17,12 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 const neu = a.getByRole('dialog', { name: 'Auftrag anlegen' }); await neu.waitFor();
 ok(await neu.getByLabel('Anfrage von').count() === 1 && await neu.getByLabel('Bindefrist').count() === 0 && await neu.getByLabel('Vertrag vom').count() === 0, 'Anlegen: Grundlagen und Anfrage – die späteren Stufen erst danach');
 await neu.getByRole('textbox', { name: /^Auftrag/ }).first().fill('Neubau EFH LPh 1–9'); await neu.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(600);
-const karte = a.locator('.platz-rechts .karte').first();
+const karte = a.locator('.ho-mitte');   // wie bisher: der Auftrag groß in der Mitte (15.12.2026)
 let au = (await S()).honorar_auftrag?.find((x) => x.werte.name === 'Neubau EFH LPh 1–9');
 ok(au && au.werte.status === 'anfrage' && au.werte.art === 'hoai' && au.werte.zone === '3' && au.werte.nk_p === 5, 'neu: Anfrage, nach HOAI, Zone III, Nebenkosten 5 %');
 const kosten = karte.getByLabel('Anrechenbare Kosten (€ netto)'); await kosten.fill('500000'); await kosten.press('Tab'); await a.waitForTimeout(500);
 
-const r = karte.locator('.ho-rechnung');
+const r = karte;
 ok(/Grundhonorar 62\.900,00 €/.test(await r.innerText()), 'Grundhonorar aus der Honorartafel (500.000 €, Zone III, Basis): 62.900 €');
 ok(/Leistungsphasen \(100 %\)\s*62\.900,00 €/.test(await r.innerText()), 'alle Phasen: 100 %');
 await r.getByRole('checkbox', { name: /LPh 9/ }).uncheck(); await a.waitForTimeout(400);
@@ -74,12 +74,11 @@ await karte.locator('.abfolge').getByRole('button', { name: /Auftrag/ }).click()
 // Rückgängig
 await a.getByRole('button', { name: /Zurück/ }).first().click(); await a.waitForTimeout(400);
 ok((await S()).honorar_auftrag.find((x) => x.werte.name === 'Neubau EFH LPh 1–9').werte.status === 'angebot', 'Rückgängig: wieder Angebot');
-await karte.locator('.ho-rechnung').scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/honorar.png' });
-// Reiter „Angebot (PDF)“: das Honorarangebot als Blatt in der Karte (wie bisher die Vorschau rechts)
-await karte.getByRole('tab', { name: 'Angebot (PDF)' }).click(); await a.waitForTimeout(1500);
-ok(await karte.locator('.druck-eingebettet').getByText(/Honorar/).count() >= 1 && await a.getByRole('dialog', { name: /Druckvorschau/ }).count() === 0, 'Reiter „Angebot (PDF)“ zeigt das Angebot in der Karte, ohne Fenster');
+await a.screenshot({ path: '/tmp/pruef/honorar.png' });
+// rechts wie bisher die Vorschau: das Honorarangebot als Blatt
+await a.waitForTimeout(1500);
+ok(await a.locator('.platz-rechts .druck-eingebettet').getByText(/Honorar/).count() >= 1 && await a.getByRole('dialog', { name: /Druckvorschau/ }).count() === 0, 'rechts das Angebot als PDF-Vorschau, ohne Fenster');
 await a.screenshot({ path: '/tmp/pruef/honorar-pdfreiter.png' });
-await karte.getByRole('tab').first().click(); await a.waitForTimeout(300);
 // Rechnungen (§ 15): Abschlag aus dem Leistungsstand, Stellen vergibt die Nummer, der nächste Abschlag zieht den ersten ab
 await karte.getByRole('button', { name: 'Auftrag erhalten ›' }).click(); await a.waitForTimeout(400);
 await karte.getByRole('button', { name: 'Vertrag (PDF) …' }).click();
@@ -113,9 +112,9 @@ await a.screenshot({ path: '/tmp/pruef/honorar-rechnung.png' });
 await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300);
 // LPh 2 halb erbracht → 2. Abschlag zieht den ersten ab
 await a.getByRole('tab', { name: 'Aufträge', exact: true }).click(); await a.waitForTimeout(700);
-await a.locator('.platz-mitte tbody tr', { hasText: 'Neubau EFH' }).click(); await a.waitForTimeout(400);
-const e2 = a.locator('.platz-rechts .karte').first().locator('.ho-rechnung').getByLabel('erbracht Vorplanung'); await e2.fill('50'); await e2.press('Tab'); await a.waitForTimeout(400);
-await a.locator('.platz-rechts .karte').first().getByRole('button', { name: 'Abschlag anlegen' }).click(); await a.waitForTimeout(600);
+await a.locator('.ho-links-auftrag', { hasText: 'Neubau EFH' }).click(); await a.waitForTimeout(400);
+const e2 = karte.getByLabel('erbracht Vorplanung'); await e2.fill('50'); await e2.press('Tab'); await a.waitForTimeout(400);
+await karte.getByRole('button', { name: 'Abschlag anlegen' }).click(); await a.waitForTimeout(600);
 const r2 = (await S()).honorar_rechnung.find((x) => x.werte.titel === '2. Abschlagsrechnung');
 ok(r2 && r2.werte.betrag === 2311.58, `2. Abschlag: kumuliert 3.632,48 € − 1.320,90 € = 2.311,58 € (${r2?.werte.betrag})`);
 // Fachplaner über uns: freigegebene Rechnung mit 10 % Zuschlag geht in die nächste Rechnung; beim Stellen steht, in welcher
@@ -124,7 +123,7 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [
   { id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_fremd', art: 'anlegen', objektId: fp, werte: { projekt: au.werte.projekt, auftrag: auId, leistung: 'Tragwerksplanung', beauftragt: 'buero', weiter: 'zuschlag', zuschlag_p: 10, auftrag_netto: 800 } },
   { id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_fremd_re', art: 'anlegen', objektId: fr, werte: { projekt: au.werte.projekt, fremd: fp, nr: 'T-1', datum: '2026-12-01', netto: 1000, status: 'freigegeben', weiter: true } }] } });
 await a.waitForTimeout(600);
-ok(/Tragwerksplanung · über uns · Auftrag 800 € · Rechnungen 1\.000 € – über dem Auftrag/.test(await a.locator('.platz-rechts .ho-fremd').innerText().catch(() => '')), 'am Auftrag: Fachplaner, Hinweis über dem Auftrag');
+ok(/Tragwerksplanung · über uns · Auftrag 800 € · Rechnungen 1\.000 € – über dem Auftrag/.test(await a.locator('.ho-mitte .ho-fremd').innerText().catch(() => '')), 'am Auftrag: Fachplaner, Hinweis über dem Auftrag');
 await a.getByRole('tab', { name: 'Rechnungen', exact: true }).click(); await a.waitForTimeout(700);
 await a.locator('.platz-mitte tbody tr', { hasText: '2. Abschlagsrechnung' }).click(); await a.waitForTimeout(400);
 await rk.getByRole('button', { name: 'Neu rechnen' }).click(); await a.waitForTimeout(400);

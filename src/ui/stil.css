@@ -3659,3 +3659,14 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .bt-kachel .anzahl { font-size: calc(30 * var(--px)); line-height: 1; } .bt-kachel .anzahl.leer { color: var(--rand-stark); }
 .bt-schritt-handy .bt-schritt-knopf.haupt { font-weight: 700; }
 .bt-kopf-kompakt .bt-schalter { margin-left: 0; flex-basis: 100%; }   /* die Chips links unter dem Wetter */
+/* Honorar – Aufträge wie im bisherigen Bauportal (15.12.2026): der Auftrag in der Mitte als Folge von Karten, links nach Stufe */
+.ho-mitte { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: calc(14 * var(--px)); padding: var(--aussen); }
+.ho-mitte > * { width: 100%; max-width: calc(980 * var(--px)); }
+.ho-block { border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); background: var(--flaeche); padding: calc(14 * var(--px)) calc(18 * var(--px)); }
+.ho-block > h3:first-child, .ho-block h4:first-child { margin-top: 0; }
+.ho-links { display: flex; flex-direction: column; gap: calc(10 * var(--px)); padding: calc(4 * var(--px)) 0; }
+.ho-links-gruppe h4 { margin: 0 0 calc(4 * var(--px)); font-size: calc(11 * var(--px)); text-transform: uppercase; letter-spacing: .04em; color: var(--text-still); }
+.ho-links-auftrag { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; font: inherit; color: var(--text); background: none; border: 0; border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(6 * var(--px)) calc(8 * var(--px)); cursor: pointer; }
+.ho-links-auftrag:hover { background: var(--still-hell); } .ho-links-auftrag.gewaehlt { background: var(--akzent-hell); font-weight: 600; }
+.ho-links-auftrag small { font-weight: 400; font-size: calc(12 * var(--px)); }
+.ho-links-ue { text-align: left; }

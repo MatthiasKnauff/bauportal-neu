@@ -3,7 +3,7 @@
 // dazu Umbauzuschlag, Nebenkosten, netto, MwSt., brutto und die Hinweise. Gerechnet wird mit module/honorar/rechnen.ts.
 import { handy } from './unterbau/geraet';
 import { DruckBlatt } from './druck';
-import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { LPH, MWST, STATUS, honorarHinweis, abrechnung, anrechenbar, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
 import { HONORAR_EINSTELLUNG_ID, RE_TEXT, VERSION_FELDER } from '../module/honorar/beipackzettel';
@@ -19,7 +19,7 @@ import type { Anpassung, Mitte } from './baukasten/anpassung';
 import type { ObjektModell } from '../kern/modell';
 import { Tabelle } from './baukasten/tabelle';
 import { alsFensterOeffnen } from './baukasten/detailkarte';
-import { springeZu } from './sprung';
+import { appOeffnen, springeZu } from './sprung';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { FeldEingabe } from './baukasten/feld';
@@ -153,15 +153,19 @@ function rechnungAnlegen(au: Zeile, art: 'abschlag' | 'schluss', zeiten: Record<
 }
 
 /** Fachplaner am Auftrag (wie bisher): je Fachplaner Auftrag, eingegangene Rechnungen, weiterberechnet und offen – Hinweis über dem Auftrag. */
-function FachplanerAmAuftrag(p: { z: Zeile }) {
+function FachplanerAmAuftrag(p: { z: Zeile; mitNeu?: boolean }) {
   const l = () => { const { F, R } = fremdVon(p.z.id); return F.map((f) => {
     const rs = R.filter((r) => r.fremd === f.id), ein = rs.filter((r) => r.status !== 'abgelehnt').reduce((s, r) => s + r.netto, 0);
     return { f, ein, pruefen: rs.filter((r) => ['eingang', 'geprueft'].includes(r.status)).length, ueber: f.auftrag_netto != null && f.auftrag_netto > 0 && ein > f.auftrag_netto + 0.005 };
   }); };
-  return <Show when={l().length}>
+  const neu = () => { const id = neueKennung(); ausfuehren({ objekt: 'honorar_fremd', art: 'anlegen', objektId: id, werte: { auftrag: p.z.id, projekt: p.z.werte.projekt ?? null, leistung: 'Fachplanung', beauftragt: 'buero', weiter: 'zuschlag', zuschlag_p: zahl(einstellung().fremd_zuschlag) } }, 'Fachplaner:in');
+    springeZu('honorar_fremd', id, { modul: 'honorar', ansicht: 'fachplaner' }); };
+  return <Show when={l().length || p.mitNeu}>
     <h4>Fachplaner & Fremdleistungen</h4>
+    <Show when={!l().length}><p class="still-text klein-text">Noch keine Fachplaner:innen. Tragwerk, TGA, Brandschutz, Vermessung … die über uns beauftragt sind, werden mit ihren Rechnungen hier geführt und in unserer Rechnung weiterberechnet.</p></Show>
     <ul class="ho-fremd"><For each={l()}>{(x) => <li classList={{ 'fehler-text': x.ueber }}>{x.f.leistung}{x.f.firma ? `, ${x.f.firma}` : ''} · {x.f.beauftragt === 'buero' ? 'über uns' : 'Bauherr:in direkt'}
       {x.f.auftrag_netto != null ? ` · Auftrag ${euro0(x.f.auftrag_netto)}` : ''} · Rechnungen {euro0(x.ein)}{x.pruefen ? ` · ${x.pruefen} zu prüfen` : ''}{x.ueber ? ' – über dem Auftrag' : ''}</li>}</For></ul>
+    <Show when={p.mitNeu && darf('honorar_fremd', 'schreiben')}><button type="button" class="knopf klein haupt" onClick={neu}>＋ Fachplaner:in</button></Show>
   </Show>;
 }
 
@@ -237,7 +241,7 @@ function KostenAusBaukosten(p: { z: Zeile }) {
 }
 
 /** Die Berechnung unter den Angaben: Leistungsphasen (beauftragt, Anteil, erbracht direkt änderbar – ein Schritt, ein Rückgängig). */
-function Berechnung(p: { z: Zeile }) {
+function Berechnung(p: { z: Zeile; teil?: 'phasen' | 'summe' }) {
   const a = createMemo(() => auftragAus(p.z.werte));
   const zeiten = zeitenVon(() => p.z);
   const k = createMemo(() => rechne(a(), zeiten()?.je ?? {}, nkAufwandVon(p.z.id)));
@@ -249,7 +253,7 @@ function Berechnung(p: { z: Zeile }) {
   const prozent = (v: string) => Math.max(0, Math.min(100, zahl(v)));
   return (
     <div class="ho-rechnung">
-      <Show when={a().art === 'hoai'}>
+      <Show when={a().art === 'hoai' && p.teil !== 'summe'}>
         <KostenAusBaukosten z={p.z} />
         <p class="still-text klein-text">{k().spanne ? `Honorartafel § 35, Zone ${['I', 'II', 'III', 'IV', 'V'][a().zone - 1]}: ${euro(k().spanne![0])} bis ${euro(k().spanne![1])} · ${satzText(a().satz)} → Grundhonorar ${euro(k().grund)}` : 'Anrechenbare Kosten eintragen (25.000 € bis 25 Mio. €).'}</p>
         <table class="ho-phasen">
@@ -267,6 +271,7 @@ function Berechnung(p: { z: Zeile }) {
             </tr>)}</For></tbody>
         </table>
       </Show>
+      <Show when={p.teil !== 'phasen'}>
       <dl class="ho-summen">
         <dt>{a().art === 'hoai' ? `Leistungsphasen (${a().art === 'hoai' ? k().phasen.filter((x) => x.an).reduce((s, x) => s + x.p, 0).toLocaleString('de-DE') : ''} %)` : a().art === 'pauschal' ? 'Pauschalhonorar' : 'nach Aufwand (abgerechnete Zeiten)'}</dt><dd>{euro(k().summeLph)}</dd>
         <Show when={k().umbau}><dt>Umbauzuschlag {a().umbau.toLocaleString('de-DE')} %</dt><dd>{euro(k().umbau)}</dd></Show>
@@ -279,9 +284,12 @@ function Berechnung(p: { z: Zeile }) {
       </dl>
       <Show when={zeiten()?.personen.length}><p class="still-text klein-text">Zeiten im Projekt: {zeiten()!.personen.map((x) => `${x.name} ${h(x.min)}`).join(' · ')}</p></Show>
       <Show when={k().warnungen.length}><ul class="ho-warnungen"><For each={k().warnungen}>{(w) => <li>{w}</li>}</For></ul></Show>
-      <VersionenAmAuftrag z={p.z} netto={() => k().netto} />
-      <FachplanerAmAuftrag z={p.z} />
-      <RechnungenAmAuftrag z={p.z} zeiten={() => zeiten()?.je ?? {}} />
+      </Show>
+      <Show when={!p.teil}>
+        <VersionenAmAuftrag z={p.z} netto={() => k().netto} />
+        <FachplanerAmAuftrag z={p.z} />
+        <RechnungenAmAuftrag z={p.z} zeiten={() => zeiten()?.je ?? {}} />
+      </Show>
     </div>
   );
 }
@@ -425,13 +433,62 @@ export const HONORAR_MITTE: Record<string, Anpassung> = {
   'honorar.uebersicht': { mitte: (m) => <HonorarUebersicht {...m} />, kartenOben: (z) => <Stufen z={z} />, kartenReiter: (z) => [{ titel: 'Angebot (PDF)', inhalt: () => <DruckBlatt ausdruck="honorar.angebot" objekt={z.id} /> }],
     neuVorgabe: (v, schon) => HONORAR_MITTE['honorar.auftraege']!.neuVorgabe!(v, schon) },
   'honorar.auftraege': {
-    kartenOben: (z) => <Stufen z={z} />,
-    // wie bisher die Vorschau rechts: das Honorarangebot als Blatt, zeichnet sich bei jeder Änderung neu
-    kartenReiter: (z) => [{ titel: 'Angebot (PDF)', inhalt: () => <DruckBlatt ausdruck="honorar.angebot" objekt={z.id} /> }],
+    // wie bisher (15.12.2026): der Auftrag groß in der Mitte, links die Aufträge nach Stufe, rechts das PDF – zeichnet sich bei jeder Änderung neu
+    mitte: (m) => <HonorarAuftraegeMitte {...m} />, links: (m) => <HonorarAuftraegeLinks {...m} />, linksTitel: 'Aufträge',
+    detailsTitel: 'PDF', details: (z) => <Show when={honorarPdf(z)} keyed>{(a) => <DruckBlatt ausdruck={a} objekt={z.id} />}</Show>, rechtsBreite: 520,
     // neu wie bisher: Stufe Anfrage, heute, nach HOAI mit allen Leistungsphasen, Zone III, Nebenkosten 5 %
     neuVorgabe: () => ({ status: 'anfrage', datum: heuteIso(), art: 'hoai', zone: '3', satz: 0, nk_art: 'pauschal', nk_p: 5, einheit: 15, lph: JSON.stringify(Object.fromEntries(LPH.map(([k, , p]) => [k, { an: true, p, erbracht: 0 }]))) }),
   },
 };
+
+// ---------- Aufträge wie im bisherigen Bauportal (15.12.2026): der gewählte Auftrag groß in der Mitte, links die Aufträge nach Stufe, rechts das PDF ----------
+/** Der Auftrag in der Mitte: Stufen mit dem Schritt, darunter die Abschnitte in der Reihenfolge wie bisher. */
+function AuftragMitte(p: { z: Zeile }) {
+  const m = modell('honorar_auftrag'), st = () => String(p.z.werte.status || 'anfrage');
+  const zeiten = zeitenVon(() => p.z);
+  const netto = createMemo(() => rechne(auftragAus(p.z.werte), zeiten()?.je ?? {}, nkAufwandVon(p.z.id)).netto);
+  return (
+    <div class="ho-mitte">
+      <Stufen z={p.z} />
+      <Show when={['beauftragt', 'vertrag', 'abrechnung', 'abgeschlossen'].includes(st())}><section class="ho-block"><RechnungenAmAuftrag z={p.z} zeiten={() => zeiten()?.je ?? {}} /></section></Show>
+      <Show when={st() !== 'abgeschlossen'}>
+        <section class="ho-block"><Detailkarte modell={m} zeile={p.z} ohneKopf ohneRahmen breit nurFelder={['name', 'projekt', 'auftraggeber', 'datum', 'art']} /></section>
+        <section class="ho-block"><VersionenAmAuftrag z={p.z} netto={netto} /></section>
+        <section class="ho-block"><h3>{p.z.werte.art === 'hoai' ? 'Grundlagen (HOAI 2021, Gebäude)' : 'Grundlagen'}</h3>
+          <Detailkarte modell={m} zeile={p.z} ohneKopf ohneRahmen breit nurGruppen={['Grundlagen']} />
+          <Berechnung z={p.z} teil="phasen" /></section>
+        <section class="ho-block"><FachplanerAmAuftrag z={p.z} mitNeu /></section>
+      </Show>
+      <section class="ho-block"><h3>Summe</h3><Berechnung z={p.z} teil="summe" /></section>
+      <section class="ho-block"><h3>Text im Angebot</h3><Detailkarte modell={m} zeile={p.z} ohneKopf ohneRahmen breit nurFelder={['notiz']} /></section>
+    </div>
+  );
+}
+export function HonorarAuftraegeMitte(mp: Mitte): JSX.Element {
+  const id = () => mp.gewaehlt() ?? mp.zeilen()[0]?.id ?? null;
+  const z = () => { const i = id(); return i ? sicht.honorar_auftrag?.[i] : undefined; };
+  createEffect(() => { if (!mp.gewaehlt() && mp.zeilen()[0]) mp.onWahl(mp.zeilen()[0]!.id); });
+  createEffect(() => mp.setReihe(mp.zeilen().map((x) => x.id)));
+  return <Show when={z()} keyed fallback={<div class="leer-hinweis"><h3>Hier gibt es noch keinen Honorarauftrag</h3><p class="still-text">Neu anlegen – nach HOAI, nach Aufwand oder pauschal: „Auftrag“ oben.</p></div>}>{(a) => <AuftragMitte z={a} />}</Show>;
+}
+/** Links (wie bisher): die Aufträge nach Stufe, die offenen zuerst; unten die abgelegten Überschläge. */
+export function HonorarAuftraegeLinks(mp: Mitte): JSX.Element {
+  const gruppen = () => STATUS.map(([k, t]) => ({ k, t, l: mp.zeilen().filter((z) => String(z.werte.status || 'anfrage') === k) })).filter((g) => g.l.length);
+  const ueberschlaege = () => lebende('honorar_ueberschlag').length;
+  return (
+    <nav class="ho-links" aria-label="Aufträge nach Stufe">
+      <For each={gruppen()}>{(g) => <div class="ho-links-gruppe">
+        <h4>{g.t}</h4>
+        <For each={g.l}>{(z) => <button type="button" class="ho-links-auftrag" classList={{ gewaehlt: mp.gewaehlt() === z.id }} onClick={() => mp.onWahl(z.id)}>
+          {String(z.werte.name ?? '')}<small class="still-text">{projektKurz(z.werte.projekt)}</small></button>}</For>
+      </div>}</For>
+      <Show when={ueberschlaege()}><button type="button" class="verweis ho-links-ue" onClick={() => appOeffnen('honorar', 'ueberschlag')}>💼 Abgelegte Überschläge ({ueberschlaege()})</button></Show>
+    </nav>
+  );
+}
+const projektKurz = (id: unknown) => { const p = id ? sicht.projekt?.[String(id)] : undefined; return p ? String(p.werte.nummer || String(p.werte.name ?? '').split(' ')[0]) : 'ohne Projekt'; };
+/** Rechts das PDF wie bisher: bis zum Auftrag das Angebot, danach der Vertrag. */
+export const honorarPdf = (z: Zeile) => (['beauftragt', 'vertrag'].includes(String(z.werte.status)) ? 'honorar.vertrag' : 'honorar.angebot');
 
 // ---------- Übersicht über alle Projekte (Entscheidung 15.12.2026, Variante B) ----------
 const UEBERSICHT: ObjektModell = { name: 'honorar_uebersicht', titel: 'Auftrag', titelMehrzahl: 'Aufträge', anzeigeFeld: 'name', rechte: { lesen: [], schreiben: [], loeschen: [] }, felder: [
