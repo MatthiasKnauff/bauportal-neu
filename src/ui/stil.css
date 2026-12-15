@@ -2941,7 +2941,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .zt-zelle[aria-selected=true] { outline: 2px solid var(--akzent); outline-offset: -2px; }
 .zt-neu td { background: var(--still-hell); }
 /* Mitarbeiter:innen – wer ist wann weg (eine Spalte je Tag, passt ohne waagerechten Rollbalken) */
-.zt-team { table-layout: fixed; width: 100%; border-collapse: collapse; font-size: .82em; }
+.zt-team { table-layout: fixed; width: 100%; min-width: calc((214 + 31 * 24) * var(--px)); border-collapse: collapse; font-size: .82em; }   /* je Tag mindestens 24 px – schmaler rollt es seitlich (Handy) */
 .zt-team th, .zt-team td { border: 1px solid var(--rand); padding: 2px 0; text-align: center; height: calc(26 * var(--px)); overflow: hidden; white-space: nowrap; }
 .zt-team th { font-weight: 500; color: var(--text-still); }
 .zt-team .zt-tn { width: calc(170 * var(--px)); text-align: left; padding: 0 calc(6 * var(--px)); text-overflow: ellipsis; font-size: 1.1em; color: var(--text); }
@@ -3699,3 +3699,4 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ho-links-stufe:hover { background: var(--still-hell); } .ho-links-stufe.hier { background: var(--akzent-hell); font-weight: 600; }
 .ho-links-punkt { display: inline-grid; place-items: center; width: calc(24 * var(--px)); height: calc(24 * var(--px)); border-radius: calc(calc(7 * var(--px)) * var(--rund)); background: var(--still-hell); color: var(--text-still); font-size: calc(13 * var(--px)); }
 .ho-links-stufe.fertig .ho-links-punkt { background: var(--gut-hell, #e8f5e9); color: var(--gut, #2e7d32); } .ho-links-stufe.jetzt .ho-links-punkt { background: var(--akzent); color: #fff; }
+.zh-team { overflow-x: auto; }   /* Monat mit einer Spalte je Tag: am Handy seitlich rollen (Ausnahme wie die Bieterspalten) */

@@ -621,17 +621,19 @@ export const ZEITEN_MITTE: Record<string, Anpassung> = {
 /** Am Handy (Beipackzettel handy: 'eigen'): Mein Tag wie im bisherigen Bauportal (zeiten-handy.js) – oben die Stechuhr (Ring mit der
  *  Arbeit des Tages, je nach Stand Kommen · Pause/Gehen · Tag bestätigen), darunter „Erfasst“ und „Vorschläge“ als Liste zum Antippen,
  *  ganz unten „Heute nicht da?“. Ziehen und Verschieben gibt es nur am Rechner; ＋ unten trägt eine Zeit von Hand ein. */
-const [handyReiter, setHandyReiter] = createSignal<'tag' | 'woche' | 'monat'>('tag');
-/** Am Handy die Reiter oben (wie bisher): Mein Tag · Woche · Monat & Urlaub – Woche und Monat nur zum Ansehen, ein Tipp auf einen Tag öffnet ihn. */
+const [handyReiter, setHandyReiter] = createSignal<'tag' | 'woche' | 'monat' | 'team'>('tag');
+/** Am Handy die Reiter oben (wie bisher): Mein Tag · Woche · Monat & Urlaub · Mitarbeiter:in – Woche und Monat nur zum Ansehen, ein Tipp auf einen Tag öffnet ihn. */
 export function ZeitenHandy() {
   return <div class="zh-rahmen">
     <div class="zh-reiter" role="tablist">
-      <For each={[['tag', 'Mein Tag'], ['woche', 'Woche'], ['monat', 'Monat & Urlaub']] as const}>{([id, t]) =>
+      <For each={[['tag', 'Mein Tag'], ['woche', 'Woche'], ['monat', 'Monat & Urlaub'], ['team', 'Mitarbeiter:in']] as const}>{([id, t]) =>
         <button type="button" role="tab" aria-selected={handyReiter() === id} classList={{ an: handyReiter() === id }} onClick={() => setHandyReiter(id)}>{t}</button>}</For>
     </div>
     <Show when={handyReiter() === 'tag'}><MeinTagHandy /></Show>
     <Show when={handyReiter() === 'woche'}><WocheHandy /></Show>
     <Show when={handyReiter() === 'monat'}><MonatHandy /></Show>
+    {/* wie bisher auch am Handy (15.12.2026): wer ist wann weg – derselbe Baustein wie am Rechner, zum Ansehen */}
+    <Show when={handyReiter() === 'team'}><div class="zh-team"><Team /></div></Show>
   </div>;
 }
 const zumTag = (t: string) => { setTag(t); setHandyReiter('tag'); };
