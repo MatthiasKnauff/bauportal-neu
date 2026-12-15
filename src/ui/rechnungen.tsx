@@ -164,7 +164,8 @@ function Zeilen(p: { r: Zeile }): JSX.Element {
   const eingabe = (z: Zeile, n: string) => <FeldEingabe feld={{ ...zfeld(n), titel: '' }} wert={z.werte[n] ?? null} gesperrt={!frei()} onWert={(w) => ausfuehren({ objekt: 'rechnungszeile', art: 'aendern', objektId: z.id, werte: { [n]: w } }, zfeld(n).titel)} />;
   type Sp = { name: string; titel: () => string; zahl?: boolean; fest?: boolean; zelle: (z: Zeile) => JSX.Element };
   const SPALTEN: Sp[] = [
-    { name: 'text', titel: () => (stunden() ? 'Stundenlohnarbeiten (Stundenzettel)' : 'Positionen der Rechnung (von Hand)'), fest: true, zelle: (z) => eingabe(z, 'text') },
+    ...(stunden() ? [] : [{ name: 'oz', titel: () => 'Pos.-Nr.', zelle: (z: Zeile) => eingabe(z, 'oz') }]),   // Stundenzettel ohne Positionsnummer
+    { name: 'text', titel: () => (stunden() ? 'Stundenlohnarbeiten (Stundenzettel)' : 'Positionstext (von Hand)'), fest: true, zelle: (z) => eingabe(z, 'text') },
     { name: 'menge', titel: () => 'Menge', zahl: true, zelle: (z) => eingabe(z, 'menge') },
     { name: 'einheit', titel: () => 'EH', zelle: (z) => eingabe(z, 'einheit') },
     { name: 'ep', titel: () => (stunden() ? 'Satz €' : 'EP €'), zahl: true, zelle: (z) => eingabe(z, 'ep') },

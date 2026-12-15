@@ -49,6 +49,8 @@ export function Kopfleiste(p: {
       </Show>
       <Show when={schritte() && rg()}>{(r) => (
         <Dialog titel="Rückgängig" onAbbrechen={() => setSchritte(false)} knoepfe={<>
+          {/* Dialoge schließen nur über Knöpfe – blieben Schritte übrig, gab es keinen Weg hinaus (15.12.2026) */}
+          <button type="button" class="knopf" onClick={() => setSchritte(false)}>Schließen</button>
           <button type="button" class="knopf" disabled={!r().vor()} onClick={() => r().onVor()}>↷ Wiederholen</button>
           <button type="button" class="knopf haupt" disabled={!r().zurueck()} onClick={() => { r().onZurueck(); if (!r().zurueck()) setSchritte(false); }}>↶ Letzten Schritt zurück</button></>}>
           <div class="undo-blatt" role="list">

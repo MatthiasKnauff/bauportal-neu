@@ -469,6 +469,7 @@ export const rechnungszeile: ObjektModell = {
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'rechnung', titel: 'Rechnung', art: 'verweis', ziel: 'rechnung', pflicht: true, inListe: true, breite: 160 },
+    { name: 'oz', titel: 'Pos.-Nr.', art: 'text', inListe: true, breite: 90 },   // Positionsnummer der Rechnung (Wunsch 15.12.2026, frei geprüfte Rechnung)
     { name: 'text', titel: 'Leistung', art: 'text', inListe: true, breite: 260 },
     { name: 'menge', titel: 'Menge', art: 'zahl', inListe: true, breite: 90 },
     { name: 'einheit', titel: 'EH', art: 'text', inListe: true, breite: 60 },

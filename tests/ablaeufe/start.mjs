@@ -98,9 +98,9 @@ await h.locator('.st-raster').waitFor(); await h.waitForTimeout(500);
 const ht = (id) => h.locator(`.st-teil[data-id="${id}"]`);
 ok(await h.locator('.st-suche').isVisible(), 'Handy: großes Suchfeld oben');
 const erste = await h.locator('.st-teil').first().getAttribute('data-id');
-ok(erste === 'w:zutun', 'Handy: „Zu tun“ zuerst');
+ok(erste === 'w:griffe' && await h.locator('.st-teil').nth(1).getAttribute('data-id') === 'w:zutun', 'Handy: oben die Handgriffe, darunter „Zu tun“ (15.12.2026)');
 const ka = await ht('a:bautagebuch').boundingBox();
-ok(ka.width < 200, 'Handy: Kacheln in zwei Spalten');
+ok(ka.width < 100, 'Handy: Apps als Symbole, vier je Reihe (15.12.2026)');
 for (const n of ['Suchen', 'Hilfe und Änderungen', 'Apps', 'Einstellungen']) ok(await h.locator('.kopf').getByRole('button', { name: n }).isVisible(), `Kopf am Handy: ${n}`);
 ok(!(await h.locator('.kopf-status').isVisible()), 'Kopf am Handy: Punkt nur bei Störung');
 // lange drücken → einrichten, ⤢ Größe
@@ -108,6 +108,8 @@ const p0 = await ht('a:adressen').boundingBox();
 await h.mouse.move(p0.x + 20, p0.y + 20); await h.mouse.down(); await h.waitForTimeout(600); await h.mouse.up();
 ok(await h.locator('.st-einrichten').count() === 1, 'Handy: lange drücken → einrichten');
 ok(await h.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) && (await h.locator('.st-knoepfe').boundingBox()).width <= 390, 'Handy beim Einrichten: Knöpfe passen in die Breite, nichts rutscht seitlich (05.12.2026)');
+await ht('a:adressen').getByRole('button', { name: 'Größe ändern' }).click(); await h.waitForTimeout(400);
+ok((await raster('start_handy'))?.items.find((x) => x.i === 'a:adressen')?.gr === 'k', 'Handy: ⤢ einmal – vom Symbol zur kleinen Kachel');
 await ht('a:adressen').getByRole('button', { name: 'Größe ändern' }).click(); await h.waitForTimeout(400);
 ok((await raster('start_handy'))?.items.find((x) => x.i === 'a:adressen')?.gr === 'b', 'Handy: ⤢ macht die Kachel breit – eigene Einrichtung fürs Handy');
 ok((await ht('a:adressen').boundingBox()).width > 300, '… und sie ist breit');
@@ -125,7 +127,7 @@ ok(await undo.isVisible() && /\d/.test(await undo.innerText()), 'Handy: ↶ mit 
 await undo.click(); const blatt = h.getByRole('dialog', { name: 'Rückgängig' });
 ok(await blatt.locator('.undo-schritt').count() > 0, 'Handy: Schritte als Liste');
 await blatt.getByRole('button', { name: '↶ Letzten Schritt zurück' }).click(); await h.waitForTimeout(500);
-ok(!(await raster('start_handy'))?.items.find((x) => x.i === 'a:adressen')?.gr, 'Handy: letzter Schritt zurückgenommen');
+ok((await raster('start_handy'))?.items.find((x) => x.i === 'a:adressen')?.gr === 'k', 'Handy: letzter Schritt zurückgenommen (wieder klein)');
 if (await blatt.count()) await blatt.getByRole('button', { name: /Schließen|Abbrechen|✕/ }).first().click();
 // Apps-Menü am Handy ganz im Bild, fünf Spalten (kompakt, 07.12.2026), dunkel wie die Kopfleiste
 await h.locator('.kopf').getByRole('button', { name: 'Apps' }).click();

@@ -14,7 +14,7 @@ import { AppSymbol, Zeichen } from './baukasten/zeichen';
 import { zeigeMenueUnter, type Menuepunkt } from './baukasten/kontextmenue';
 import { ZuTun, kleinesFenster } from './allesoffen';
 import { HeuteZeile } from './zeiten';
-import { BauzeitWidget, HonorarWidget, KostenWidget, MailWidget, TagebuchWidget, projektName } from './startkacheln';
+import { BauzeitWidget, HandgriffeWidget, HonorarWidget, KostenWidget, MailWidget, TagebuchWidget, projektName } from './startkacheln';
 import { handy } from './unterbau/geraet';
 import { meineDarstellungSetzen, meineWahl } from './unterbau/design';
 import { darf, ich } from './unterbau/api';
@@ -57,6 +57,8 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
     ...(hat('post') && darf('aufgabe', 'lesen') ? [{ id: 'w:zutun', titel: 'Zu tun', app: 'post', ansicht: 'offen', widget: (w: { onApp: (m: string, a?: string) => void }) => <ZuTun onAlle={() => w.onApp('post', 'offen')} oben={hat('zeiten') ? <HeuteZeile onKlick={() => w.onApp('zeiten')} /> : undefined}
       kopf={<button type="button" class="knopf mini still" title="Als kleines Fenster auf den Desktop – bleibt im Vordergrund" aria-label="Als kleines Fenster" onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => zeigeMenueUnter(e.currentTarget, [{ titel: '„Zu tun“ als kleines Fenster', tun: () => void kleinesFenster('zutun') }, { titel: '„Meine To-dos“ als kleines Fenster', tun: () => void kleinesFenster('todos') }])}>⧉</button>} /> }] : []),
+    // Handgriffe nur am Handy (Entscheidung 15.12.2026): ganz oben, über „Zu tun“
+    ...(geraet() === 'handy' ? [{ id: 'w:griffe', titel: 'Handgriffe', app: 'bautagebuch', widget: (w: { onApp: (m: string, a?: string) => void }) => <HandgriffeWidget projekt={p.projekt} onApp={w.onApp} /> }] : []),
     ...(hat('post') && darf('eingang', 'lesen') ? [{ id: 'w:mail', titel: 'Mail', app: 'post', ansicht: 'offen', widget: (w: { onApp: (m: string, a?: string) => void }) => <MailWidget onApp={w.onApp} /> }] : []),
     ...projektWidgets(),
   ]);
@@ -178,8 +180,8 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
   const lage = (t: Teil): JSX.CSSProperties => {
     if (geraet() === 'pc') return { 'grid-column': `${t.x + 1} / span ${t.w}`, 'grid-row': `${t.y + 1} / span ${t.h}` };
     const s = stufeVon(t, 'handy'), w = artVon(t.i) === 'w';   // Handy: 2 Spalten, Widgets breit, Apps halb (wie bisher)
-    // Höhe wie bisher aus dem Inhalt (die Namen der Apps passen in zwei Zeilen, Widgets so hoch wie nötig, höchstens 65 % der Höhe); groß = höher
-    return { 'grid-column': `span ${s === 'k' && !w ? 1 : 2}`, ...(w ? { 'max-height': s === 'g' ? 'none' : '65vh' } : { 'min-height': `calc(${s === 'g' ? 140 : 62} * var(--px))` }) };
+    // vier Spalten (15.12.2026): Symbol eine, klein zwei, breit und groß alle vier; Höhe aus dem Inhalt (Widgets höchstens 65 % der Höhe)
+    return { 'grid-column': `span ${w ? 4 : s === 's' ? 1 : s === 'k' ? 2 : 4}`, ...(w ? { 'max-height': s === 'g' ? 'none' : '65vh' } : s === 's' ? {} : { 'min-height': `calc(${s === 'g' ? 140 : 62} * var(--px))` }) };
   };
   const oeffnen = (s: Stueck) => { if (!einrichten()) p.onApp(s.app, s.ansicht); };
   /** „▾“ am Projekt-Widget (wie bisher): „aktuell: …“ folgt der Projektwahl oben, sonst ein festes Projekt – erst die eigenen, dann die anderen. */
@@ -265,11 +267,11 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
           const s = () => stueck(t.i)!;
           return (<Show when={!ordnerVon(t.i)} fallback={<OrdnerTeil t={t} />}>
             <Show when={stueck(t.i)}>
-              <div class="st-teil" role="listitem" data-id={t.i} style={lage(t)} classList={{ 'st-widget': artVon(t.i) === 'w', 'st-blass': geraet() === 'pc' && t.nur === 'handy', 'st-zieht': !!vorschau() && druck?.id === t.i }}
+              <div class="st-teil" role="listitem" data-id={t.i} style={lage(t)} classList={{ 'st-widget': artVon(t.i) === 'w', 'st-symbol': geraet() === 'handy' && artVon(t.i) === 'a' && stufeVon(t, 'handy') === 's', 'st-griffe': t.i === 'w:griffe', 'st-blass': geraet() === 'pc' && t.nur === 'handy', 'st-zieht': !!vorschau() && druck?.id === t.i }}
                 onPointerDown={(e) => runter(e, t.i, 'ziehen')}>
                 <Show when={artVon(t.i) === 'a'} fallback={
                   <section class="sw" aria-label={s().titel}>
-                    <Show when={t.i !== 'w:zutun'}><span class="sw-kopfzeile"><button type="button" class="sw-kopf" onClick={() => oeffnen(s())}>{s().titel}</button>
+                    <Show when={t.i !== 'w:zutun' && t.i !== 'w:griffe'}><span class="sw-kopfzeile"><button type="button" class="sw-kopf" onClick={() => oeffnen(s())}>{s().titel}</button>
                       <Show when={s().projekt}><span class="sw-projekt" onPointerDown={(e) => e.stopPropagation()}><ProjektDesWidgets id={t.i} titel={s().titel} /></span></Show></span></Show>
                     <div class="sw-rumpf">{s().widget!({ onApp: (m, a) => { if (!einrichten()) p.onApp(m, a); } })}</div>
                   </section>}>

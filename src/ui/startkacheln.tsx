@@ -15,6 +15,10 @@ import { karteOeffnen } from './unterbau/kartendialog';
 import { todoAusMail } from './mails';
 import { PosteingangEinstellung } from './verwaltungsseiten';
 import { Dialog } from './baukasten/dialog';
+import { Zeichen } from './baukasten/zeichen';
+import { offenePunkte } from './allesoffen';
+import { setBtAbsicht } from './bautagebuch';
+import { merken } from './unterbau/speicher';
 
 const projektName = (id: string) => { const w = sicht.projekt?.[id]?.werte; return projektTitel(w, ' · '); };
 const WOCHEN = 3;
@@ -157,6 +161,30 @@ export function MailWidget(p: { onApp: (modul: string, ansicht?: string) => void
         <button type="button" class="knopf klein still" title="Wann das Postfach gelesen wird" aria-label="Einstellungen des Posteingangs" onPointerDown={(e) => e.stopPropagation()} onClick={() => setEinst(true)}>⚙</button></span></Show>
       <Show when={einst()}><Dialog titel="Posteingang" onAbbrechen={() => setEinst(false)} knoepfe={<button type="button" class="knopf haupt" onClick={() => setEinst(false)}>Fertig</button>}>
         <PosteingangEinstellung /></Dialog></Show>
+    </div>
+  );
+}
+
+/** Handgriffe (Handy, Entscheidung 15.12.2026 „plakativer“, Variante A): vier große Kacheln für das, was unterwegs am häufigsten ist –
+ *  Bautagebuch heute (fehlt der Bericht, wird er angelegt), Foto (gleich aufnehmen, dann zuordnen), Mängel und Post mit ihrer Zahl. */
+export function HandgriffeWidget(p: { projekt?: string; onApp: (modul: string, ansicht?: string) => void }): JSX.Element {
+  const offen = createMemo(() => offenePunkte(p.projekt ?? null));
+  const maengel = () => offen().filter((x) => x.art === 'mangel'), heute = heuteIso();
+  const mails = () => offen().filter((x) => x.art === 'mail').length;
+  const tagebuch = () => { setBtAbsicht({ art: 'heute' }); p.onApp('bautagebuch'); };
+  const foto = (f: File[]) => { if (!f.length) return; setBtAbsicht({ art: 'foto', dateien: f }); p.onApp('bautagebuch'); };
+  const maengelZeigen = () => { merken('post.offen.filter', 'mangel'); p.onApp('post', 'offen'); };
+  const zahl = (n: number) => (n ? <span class="hg-zahl">{n}</span> : null);
+  return (
+    <div class="hg">
+      <Show when={darf('tagesbericht', 'lesen')}><button type="button" class="hg-kachel erst" onClick={tagebuch}><Zeichen name="bericht" groesse={30} />
+        <span><b>Bautagebuch heute</b><small>{p.projekt ? 'Bericht von heute – fehlt er, wird er angelegt' : 'erst oben ein Projekt wählen'}</small></span></button></Show>
+      <Show when={darf('foto', 'schreiben')}><label class="hg-kachel"><Zeichen name="foto" groesse={30} /><span><b>Foto</b><small>ins heutige Bautagebuch</small></span>
+        <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; foto(f); }} /></label></Show>
+      <button type="button" class="hg-kachel" onClick={maengelZeigen}><Zeichen name="mangel" groesse={30} />{zahl(maengel().length)}
+        <span><b>Mängel</b><small>{maengel().length ? `${maengel().length} offen${maengel().some((x) => x.faellig && x.faellig <= heute) ? ' · Frist erreicht' : ''}` : 'keine offenen'}</small></span></button>
+      <button type="button" class="hg-kachel" onClick={() => p.onApp('post', 'mails')}><Zeichen name="post" groesse={30} />{zahl(mails())}
+        <span><b>Post</b><small>{mails() ? `${mails()} ${mails() === 1 ? 'Mail' : 'Mails'} offen` : 'Mails und Vorgänge'}</small></span></button>
     </div>
   );
 }

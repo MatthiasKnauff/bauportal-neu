@@ -1100,7 +1100,19 @@ details.feldgruppe > summary { cursor: pointer; font-weight: 600; padding: calc(
 .kopf-rund.st-rund { border-color: var(--rand-stark); color: var(--text); font-size: calc(17 * var(--px)); font-weight: 700; }
 .kopf-rund.st-rund:disabled { opacity: .35; cursor: default; }
 .st-raster { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: var(--st-zeile); gap: var(--st-luecke); touch-action: pan-y; }
-.st-handy .st-raster { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; grid-auto-flow: row dense; }   /* wie bisher: Zeilen so hoch wie der Inhalt */
+.st-handy .st-raster { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: auto; grid-auto-flow: row dense; }   /* Zeilen so hoch wie der Inhalt; vier Spalten für die Symbole (15.12.2026) */
+/* Handy plakativer (15.12.2026): Apps als Symbol mit Namen darunter – vier je Reihe */
+.st-symbol > .kachel { flex-direction: column; align-items: center; justify-content: flex-start; gap: calc(4 * var(--px)); padding: calc(4 * var(--px)) 0; border: 0; background: none; box-shadow: none; text-align: center; }
+.st-symbol > .kachel .app-symbol { width: calc(56 * var(--px)); height: calc(56 * var(--px)); border-radius: calc(calc(16 * var(--px)) * var(--rund)); }
+.st-symbol > .kachel .app-kachel-text > span { display: none; }
+.st-symbol > .kachel .app-kachel-text > strong { font-size: calc(11.5 * var(--px)); font-weight: 500; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; }
+/* Handgriffe: vier große Kacheln, die erste betont */
+.st-teil.st-griffe > .sw { border: 0; background: none; overflow: visible; }   /* stärker als „.st-teil > .sw“ weiter unten – sonst lag eine weiße Fläche hinter den Kacheln */
+.hg { display: grid; grid-template-columns: 1fr 1fr; gap: calc(10 * var(--px)); }
+.hg-kachel { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: calc(10 * var(--px)); min-height: calc(112 * var(--px)); padding: calc(14 * var(--px)); text-align: left; font: inherit; color: var(--text); background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(calc(18 * var(--px)) * var(--rund)); cursor: pointer; }
+.hg-kachel.erst { background: linear-gradient(150deg, var(--akzent-hell), var(--flaeche) 70%); border-color: color-mix(in srgb, var(--akzent) 30%, var(--rand)); }
+.hg-kachel b { display: block; font-size: calc(17 * var(--px)); line-height: 1.15; } .hg-kachel small { display: block; color: var(--text-still); font-size: calc(12 * var(--px)); margin-top: calc(2 * var(--px)); }
+.hg-zahl { position: absolute; top: calc(12 * var(--px)); right: calc(12 * var(--px)); min-width: calc(22 * var(--px)); padding: 0 calc(7 * var(--px)); border-radius: 999px; background: var(--gefahr); color: #fff; font-weight: 700; font-size: calc(12.5 * var(--px)); text-align: center; line-height: calc(22 * var(--px)); }
 .st-teil { position: relative; min-width: 0; min-height: 0; display: flex; }
 .st-teil > .kachel { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .st-teil > .sw { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--rand); border-radius: calc(calc(14 * var(--px)) * var(--rund)); background: var(--flaeche); overflow: hidden; }

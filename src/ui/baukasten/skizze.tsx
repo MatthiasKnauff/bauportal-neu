@@ -272,7 +272,7 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     if (w.form === 'auswahl' || w.form === 'radier') return;
     // Unterschrift: der Kasten beginnt an der angetippten Stelle (Maß wie die Linien: beim Ausdruck rund 100 × 36 mm – Wunsch 11.12.2026: doppelt so groß)
     if (w.form === 'bild') {   // Unterschrift: Kasten wie eine Unterschriftszeile; Stempel: nach seinem Seitenverhältnis, mittig an der Stelle
-      const [x, y] = l.punkte[0]!, h = w.verhaeltnis ? p.dicke * 36 : p.dicke * 60, b = w.verhaeltnis ? Math.min(p.dicke * 110, h * w.verhaeltnis) : p.dicke * 166;
+      const [x, y] = l.punkte[0]!, h = w.verhaeltnis ? p.dicke * 36 : p.dicke * 78, b = w.verhaeltnis ? Math.min(p.dicke * 110, h * w.verhaeltnis) : p.dicke * 216;   // Unterschrift 15.12.2026 noch einmal 30 % größer
       p.onStrich(l.anker, { form: 'bild', farbe: w.farbe, punkte: w.verhaeltnis ? [[x - b / 2, y - h / 2], [x + b / 2, y + h / 2]] : [[x, y - h / 2], [x + b, y + h / 2]], text: w.text, bild: w.bild }); return;
     }
     if (!(ZWEI_PUNKTE.includes(w.form) && l.punkte.length < 2)) p.onStrich(l.anker, { form: w.form, farbe: w.farbe, punkte: l.punkte, ...(w.form === 'text' ? { text: w.text.trim() } : {}) });

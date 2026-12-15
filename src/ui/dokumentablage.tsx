@@ -10,7 +10,7 @@ import { dateiZeigen } from './baukasten/ansehen';
 import { dateiZiel } from '../kern/skizze';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import { HERKUNFT_TEXT, ablageordner, ordnerEinsetzen, wahlBezug, type Ablagerolle } from '../kern/ablageordner';
+import { HERKUNFT_TEXT, ablageordner, ordnerEinsetzen, projektKuerzel, wahlBezug, type Ablagerolle } from '../kern/ablageordner';
 import { dokumentErkennen, type Erkennung } from '../kern/dokumenterkennung';
 import type { Feld, ObjektModell, Wert, Werte } from '../kern/modell';
 import type { Ansicht, Beipackzettel, Dokumentart } from '../kern/modul';
@@ -28,7 +28,7 @@ import { darf, neueKennung, ruf, rufOhneUhr } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { heuteIso as heute } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
-import { nummerUndName, projektNummer } from '../kern/werttext';
+import { nummerUndName } from '../kern/werttext';
 
 interface Gelesen { seiten: string[]; ocr: boolean; vorschau: string }
 /** Was nach dem Ablegen geschehen soll (Eingangsordner: Scan verschieben) und ob die Seite vorbelegt (sonst nur die Erkennung). */
@@ -161,7 +161,7 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
   const muster = () => (regel()?.ordner.trim() ? regel()!.ordner : rolle().ordner);
   const bezug = () => wahlBezug(muster(), { firma: (werte().firma as string | null) ?? null, gewerk: gewerk() || null });
   const gemerkt = () => lebende('ablagewahl').find((x) => x.werte.projekt === projekt() && x.werte.art === art() && String(x.werte.bezug ?? '') === bezug());
-  const platz = () => ({ projekt: projektNummer(sicht.projekt?.[projekt()]?.werte), lv: lvName(lv()), firma: firmaName(), gewerk: gewerk(), datum: heute() });
+  const platz = () => ({ projekt: projektKuerzel(sicht.projekt?.[projekt()]?.werte), lv: lvName(lv()), firma: firmaName(), gewerk: gewerk(), datum: heute() });
   const vorschlag = createMemo(() => ablageordner(rolle(), { regel: regel(), wahl: gemerkt() ? String(gemerkt()!.werte.ordner ?? '') : undefined }, platz()));
   const [eigenerOrdner, setEigenerOrdner] = createSignal<string | null>(p.o.woher.ordner ?? null);
   // der vorgeschlagene Ordner, wie es ihn im Projekt schon gibt (Fehler 10.12.2026: „8. Fotos + Bautagebuch (wird angelegt)“ neben „A481 8. Fotos …“)

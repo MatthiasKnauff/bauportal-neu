@@ -83,9 +83,9 @@ export function freigabeTabellen(d: Abrechnung, r: E, mengen: E[]): { zahlbetrag
         return { zellen: [String(q?.werte.oz ?? ''), String(z.werte.datum ?? ''), String(z.werte.ort ?? ''), String(z.werte.rechenweg ?? '') + anteilText(z), bt == null ? '?' : `${bt >= 0 && String(z.werte.rechenweg ?? '').trim().startsWith('+') ? '+' : ''}${zt(bt)}`, String(q?.werte.einheit ?? '')] }; }) }];
   } else {
     const Z = d.zeilen.filter((z) => z.werte.rechnung === r.id);
-    if (Z.length) pruefblatt = [{ spalten: [{ titel: r.werte.art === 'stundenlohn' ? 'Stundenlohnarbeiten' : 'Leistung' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }, { titel: 'EP €', rechts: true }, { titel: 'Betrag €', rechts: true }],
-      zeilen: [...Z.map((z) => ({ zellen: [String(z.werte.text ?? ''), zt(zahl(z.werte.menge)), String(z.werte.einheit ?? ''), eur(zahl(z.werte.ep)), eur(gp(z.werte.menge, z.werte.ep))] })),
-        { zellen: ['Summe netto', '', '', '', eur(zeilenSumme(Z))], art: 'summe' as const }] }];
+    if (Z.length) pruefblatt = [{ spalten: [{ titel: 'Pos.' }, { titel: r.werte.art === 'stundenlohn' ? 'Stundenlohnarbeiten' : 'Leistung' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }, { titel: 'EP €', rechts: true }, { titel: 'Betrag €', rechts: true }],
+      zeilen: [...Z.map((z) => ({ zellen: [String(z.werte.oz ?? ''), String(z.werte.text ?? ''), zt(zahl(z.werte.menge)), String(z.werte.einheit ?? ''), eur(zahl(z.werte.ep)), eur(gp(z.werte.menge, z.werte.ep))] })),
+        { zellen: ['', 'Summe netto', '', '', '', eur(zeilenSumme(Z))], art: 'summe' as const }] }];
   }
   return { zahlbetrag, pruefblatt, massen };
 }

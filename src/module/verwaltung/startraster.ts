@@ -7,7 +7,7 @@ export interface Teil { i: string; x: number; y: number; w: number; h: number; n
 /** Ordner (Wunsch 05.12.2026): App-Kacheln gruppiert; apps = Kennungen „a:…“ in ihrer Reihenfolge */
 export interface Ordner { id: string; titel: string; apps: string[] }
 export interface Raster { items: Teil[]; weg: string[]; fest?: boolean; ordner?: Ordner[] }
-export type Stufe = 'k' | 'b' | 'g';
+export type Stufe = 's' | 'k' | 'b' | 'g';   // s: nur das Symbol (Handy, vier je Reihe – Entscheidung 15.12.2026 „plakativer“)
 export type Geraet = 'pc' | 'handy';
 
 export const SPALTEN = 12;
@@ -15,11 +15,11 @@ type Art = 'a' | 'w';
 export const artVon = (i: string): Art => (i[0] === 'w' ? 'w' : 'a');   // ein Ordner liegt wie eine App-Kachel
 /** je Art: Breite und Höhe von–bis in Feldern, und die Größe einer neuen Kachel / eines neuen Widgets */
 export const GRENZEN: Record<Art, { w: [number, number]; h: [number, number]; d: [number, number] }> = { a: { w: [2, 6], h: [1, 2], d: [3, 1] }, w: { w: [3, 12], h: [2, 16], d: [6, 4] } };
-const STANDARD: Record<string, [number, number]> = { 'w:zutun': [6, 9], 'w:kosten': [4, 4], 'w:honorar': [4, 4] };
-/** Größe ⤢ am Handy: klein → breit → groß → klein (am Rechner wird an der Ecke gezogen) */
-export const STUFE_NACH: Record<Stufe, Stufe> = { k: 'b', b: 'g', g: 'k' };
-export const STUFE_TITEL: Record<Stufe, string> = { k: 'klein', b: 'breit', g: 'groß' };
-const STUFE_MASS: Record<Art, Record<Stufe, [number, number]>> = { a: { k: [3, 1], b: [6, 1], g: [6, 2] }, w: { k: [4, 4], b: [12, 4], g: [6, 8] } };
+const STANDARD: Record<string, [number, number]> = { 'w:zutun': [6, 9], 'w:kosten': [4, 4], 'w:honorar': [4, 4], 'w:griffe': [12, 4] };
+/** Größe ⤢ am Handy: Symbol → klein → breit → groß → Symbol (Widgets ohne Symbol); am Rechner wird an der Ecke gezogen */
+export const STUFE_NACH: Record<Stufe, Stufe> = { s: 'k', k: 'b', b: 'g', g: 's' };
+export const STUFE_TITEL: Record<Stufe, string> = { s: 'Symbol', k: 'klein', b: 'breit', g: 'groß' };
+const STUFE_MASS: Record<Art, Record<Stufe, [number, number]>> = { a: { s: [2, 1], k: [3, 1], b: [6, 1], g: [6, 2] }, w: { s: [4, 4], k: [4, 4], b: [12, 4], g: [6, 8] } };
 
 export const ueberlappt = (a: Teil | Omit<Teil, 'i'>, b: Teil | Omit<Teil, 'i'>) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const unten = (L: Teil[], art?: Art) => L.filter((r) => !art || artVon(r.i) === art).reduce((m, r) => Math.max(m, r.y + r.h), 0);
@@ -44,7 +44,8 @@ export function layout(r: Raster | null, ids: string[], geraet: Geraet): Teil[] 
   for (const i of ids) {
     if (hat.has(i) || weg.has(i)) continue;
     const [w, h] = STANDARD[i] ?? GRENZEN[artVon(i)].d;
-    if (geraet === 'handy' && i === 'w:zutun') { L.forEach((t) => { t.y += h; }); L.push({ i, x: 0, y: 0, w: SPALTEN, h }); continue; }
+    // am Handy oben: die Handgriffe, darunter „Zu tun“
+    if (geraet === 'handy' && (i === 'w:zutun' || i === 'w:griffe')) { L.forEach((t) => { t.y += h; }); L.push({ i, x: 0, y: 0, w: SPALTEN, h }); continue; }
     if (artVon(i) === 'a') {   // freier Platz zwischen den Kacheln, sonst eine Zeile unter der letzten Kachel – was dort steht, rückt nach unten
       const u = unten(L, 'a');
       let p: { x: number; y: number } | null = null;
@@ -111,13 +112,14 @@ export function groesse(L0: Teil[], id: string, w: number, h: number): Teil[] {
   delete it.gr;
   return verdichten(L, it);
 }
-export const stufeVon = (it: Teil, geraet: Geraet): Stufe => it.gr ?? (geraet === 'handy' ? (artVon(it.i) === 'a' ? 'k' : 'b')
+export const stufeVon = (it: Teil, geraet: Geraet): Stufe => it.gr ?? (geraet === 'handy' ? (artVon(it.i) === 'a' ? 's' : 'b')
   : it.w >= 12 ? 'b' : it.w >= 6 && it.h >= (artVon(it.i) === 'a' ? 2 : 8) ? 'g' : it.w >= 6 && artVon(it.i) === 'a' ? 'b' : 'k');
 /** Nächste Größenstufe (⤢): am Rechner ändern sich dabei auch die Felder. */
 export function naechsteStufe(L0: Teil[], id: string, geraet: Geraet): Teil[] {
   const L = L0.map((r) => ({ ...r })), it = L.find((r) => r.i === id);
   if (!it) return L;
   it.gr = STUFE_NACH[stufeVon(it, geraet)];
+  if (it.gr === 's' && artVon(id) === 'w') it.gr = 'k';   // ein Widget hat kein Symbol
   if (geraet === 'pc') { const [w, h] = STUFE_MASS[artVon(id)][it.gr]; it.w = Math.min(w, SPALTEN); it.h = h; if (it.x + it.w > SPALTEN) it.x = SPALTEN - it.w; }
   return verdichten(L, it);
 }
