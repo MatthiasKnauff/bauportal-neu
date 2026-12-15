@@ -95,6 +95,9 @@ export interface ObjektModell {
   eingeklappt?: string[];
   /** Abschnitte, die beim Anlegen nicht im Fenster stehen – sie kommen erst später dran (z. B. die Stufen eines Honorarauftrags). */
   neuOhne?: string[];
+  /** Aus jedem Verweisfeld auf dieses Objekt „＋ … anlegen“ (mit Prüfung auf Vorhandenes) – vorbelegt mit diesen Werten; ein Feld kann mit
+   *  eigenem neuAnlegen anders vorbelegen (15.12.2026: Kontakt – Firma, Bauherr:in, Adresse überall hinzufügbar). */
+  ausVerweisAnlegen?: Werte;
   /** Abschnitte mit eigenem Fenster (z. B. die Ausschreibungsdaten am Projekt): Sie stehen nur dort (Karte mit nurGruppen), nicht noch
    *  einmal in der allgemeinen Karte des Objekts – keine Doppelungen. */
   eigeneFenster?: string[];

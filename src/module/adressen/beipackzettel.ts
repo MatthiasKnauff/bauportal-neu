@@ -7,6 +7,7 @@ export const kontakt: ObjektModell = {
   titel: 'Kontakt',
   titelMehrzahl: 'Kontakte',
   anzeigeFeld: 'name',
+  ausVerweisAnlegen: {},
   rechte: {
     lesen: ['bueroleitung', 'bauleitung', 'mitarbeiter'],
     schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'],

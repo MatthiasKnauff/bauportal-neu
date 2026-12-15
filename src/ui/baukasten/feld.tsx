@@ -326,8 +326,11 @@ export function FeldEingabe(p: {
 export const Schalter = (p: { titel: string; wert: boolean; onWert: (an: boolean) => void; gesperrt?: boolean }): JSX.Element =>
   <FeldEingabe feld={{ name: p.titel, titel: p.titel, art: 'ja_nein' }} wert={p.wert} gesperrt={p.gesperrt} onWert={(w) => p.onWert(w === true)} />;
 export function verweisNeu(f: Feld, onId: (id: string) => void): { titel: string; tun: (text: string) => void } | undefined {
-  return f.neuAnlegen && darf(f.ziel!, 'schreiben') ? { titel: `als ${modell(f.ziel!).titel} anlegen …`,
-    tun: (text) => setNeuAuftrag({ objekt: f.ziel!, start: { ...f.neuAnlegen, [modell(f.ziel!).anzeigeFeld]: text }, onId }) } : undefined;
+  const z = f.ziel ? modell(f.ziel) : undefined;
+  // ein Feld „Firma“ legt eine Firma an (sonst entscheidet man im Fenster)
+  const start = f.neuAnlegen ?? (z?.ausVerweisAnlegen ? { ...z.ausVerweisAnlegen, ...(f.name === 'firma' && z.felder.some((x) => x.name === 'art') ? { art: 'firma' } : {}) } : undefined);
+  return z && start && darf(z.name, 'schreiben') ? { titel: `als ${z.titel} anlegen …`,
+    tun: (text) => setNeuAuftrag({ objekt: z.name, start: { ...start, [z.anzeigeFeld]: text }, onId }) } : undefined;
 }
 
 /** Stellschraube „imProjekt“: zur Wahl stehen erst die Ziele, die im Projekt schon vorkommen – in diesem Feld früherer Einträge
