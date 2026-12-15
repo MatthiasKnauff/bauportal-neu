@@ -44,3 +44,14 @@ test('Schalter „Projektnummer verwenden“: aus (Vorgabe) heißt ein Projekt n
     assert.equal(ordnerEinsetzen('{projekt} 2. Ausschreibung', { projekt: 'A477' }), 'A477 2. Ausschreibung');
   } finally { projektnummerVerwenden(false); }
 });
+
+test('Ähnliche Ordner vor dem Anlegen (15.12.2026): Schreibweise, Nummer vorn, enthalten, Tippfehler', async () => {
+  const { aehnlicheOrdner } = await import('../src/kern/ablageordner');
+  const da = ['A481 4. Durchführung', 'Gesprächsnotizen', 'Angebote Vermesser', 'Fotos'];
+  assert.deepEqual(aehnlicheOrdner('gesprächsnotizen', da, 'A481'), ['Gesprächsnotizen']);
+  assert.deepEqual(aehnlicheOrdner('Durchfuehrung', da, 'A481'), ['A481 4. Durchführung']);
+  assert.deepEqual(aehnlicheOrdner('Vermesser', da, 'A481'), ['Angebote Vermesser']);
+  assert.deepEqual(aehnlicheOrdner('Gesprächsnotizn', da, 'A481'), ['Gesprächsnotizen']);
+  assert.deepEqual(aehnlicheOrdner('Statik', da, 'A481'), []);
+  assert.deepEqual(aehnlicheOrdner('Foto', da, 'A481'), ['Fotos'], 'Fotos/Foto: enthalten');
+});

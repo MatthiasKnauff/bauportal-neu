@@ -22,19 +22,35 @@ export function ordnerEinsetzen(muster: string, p: Platzhalter): string {
     .split('/').map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean).join('/');
 }
 
+/** Vergleichsschlüssel eines Ordnernamens: ohne Groß/klein, Umlaute, Projektnummer oder fremdes Kürzel vorn und Satzzeichen. */
+export function ordnerSchluessel(t: string, projektnummer: string): string {
+  const nr = projektnummer.trim().toLowerCase();
+  let k = t.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').trim();
+  if (nr && k.startsWith(nr)) k = k.slice(nr.length);
+  // auch ein fremdes Kürzel vorn zählt nicht (08.12.2026): Ordner aus der Projektvorlage heißen „A000 2. Ausschreibung“, solange sie niemand
+  // umbenannt hat – daneben entstand sonst ein zweites „A477 2. Ausschreibung“
+  k = k.replace(/^[a-z]{1,3}\d{2,5}(\.\d+)*(?=[\s._-])/, '');
+  return k.replace(/[^a-z0-9]+/g, '');
+}
+
+/** Ordner daneben, die einem neuen Namen ähneln (Wunsch 15.12.2026: vor dem Anlegen prüfen) – gleich bis auf Schreibweise und Nummer vorn,
+ *  einer im anderen enthalten (ab 4 Zeichen) oder höchstens zwei Buchstaben anders (ab 5 Zeichen). */
+export function aehnlicheOrdner(name: string, daneben: string[], projektnummer: string): string[] {
+  const ohneNummer = (k: string) => k.replace(/^\d+/, '');
+  const n = ohneNummer(ordnerSchluessel(name, projektnummer));
+  if (!n) return [];
+  const abstand = (a: string, b: string) => { const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) { let vor = d[0]!; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]!; d[j] = Math.min(d[j]! + 1, d[j - 1]! + 1, vor + (a[i - 1] === b[j - 1] ? 0 : 1)); vor = t; } }
+    return d[b.length]!; };
+  return daneben.filter((x) => { const k = ohneNummer(ordnerSchluessel(x, projektnummer)); if (!k) return false;
+    return k === n || (Math.min(k.length, n.length) >= 4 && (k.includes(n) || n.includes(k))) || (Math.min(k.length, n.length) >= 5 && abstand(k, n) <= 2); });
+}
+
 /** Vorhandene Ordner wiederfinden (Wunsch 07.12.2026: das Bauportal legte neben „A481 Angebote“ ein neues „Angebote“ an): Ebene für Ebene
  *  zählt ein vorhandener Ordner als derselbe, wenn er bis auf Groß-/Kleinschreibung, Umlaute, Satzzeichen und ein Projektkürzel vorn gleich
  *  heißt. Erst was es so nicht gibt, wird neu angelegt – mit dem Namen aus der Regel. vorhanden: alle Ordner relativ zum Projektordner. */
 export function vorhandenenOrdnerFinden(unterordner: string, vorhanden: string[], projektnummer: string): string {
-  const nr = projektnummer.trim().toLowerCase();
-  const schluessel = (t: string) => {
-    let k = t.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').trim();
-    if (nr && k.startsWith(nr)) k = k.slice(nr.length);
-    // auch ein fremdes Kürzel vorn zählt nicht (08.12.2026): Ordner aus der Projektvorlage heißen „A000 2. Ausschreibung“, solange sie niemand
-    // umbenannt hat – daneben entstand sonst ein zweites „A477 2. Ausschreibung“
-    k = k.replace(/^[a-z]{1,3}\d{2,5}(\.\d+)*(?=[\s._-])/, '');
-    return k.replace(/[^a-z0-9]+/g, '');
-  };
+  const schluessel = (t: string) => ordnerSchluessel(t, projektnummer);
   const kinder = new Map<string, string[]>();
   for (const o of vorhanden) { const i = o.lastIndexOf('/'), oben = i < 0 ? '' : o.slice(0, i); kinder.set(oben, [...(kinder.get(oben) ?? []), o.slice(i + 1)]); }
   const aus: string[] = [];

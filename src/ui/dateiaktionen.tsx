@@ -2,13 +2,13 @@
 // „Kopieren nach …“ / „Verschieben nach …“ (auch in ein anderes Projekt), Neuer Ordner, Löschen in den Papierkorb (30 Tage) mit
 // Wiederherstellen. Jede Änderung ist ein Schritt in der einen Reihe von Rückgängig (↶, Strg+Z) – der Server gibt die Gegenschritte
 // zurück. Ausgeführt wird am Server (server/ablage.ts → Dateidienst /aktion); der Testserver ändert die Ablage nie.
-import { Show, createResource, createSignal } from 'solid-js';
-import { PAPIERKORB } from '../kern/ablageordner';
+import { For, Show, createResource, createSignal } from 'solid-js';
+import { PAPIERKORB, aehnlicheOrdner } from '../kern/ablageordner';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import type { Menuepunkt } from './baukasten/kontextmenue';
-import { OrdnerBaum } from './dateien';
-import { lebende, schrittExtern } from './unterbau/abgleich';
+import { OrdnerBaum, ordnerInhalt } from './dateien';
+import { lebende, schrittExtern, sicht } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektTitel } from '../kern/werttext';
@@ -39,7 +39,8 @@ async function aktion(s: Schritt, titel: string, nachher: () => void): Promise<s
 // Zwischenablage (Strg+C / Strg+X) – gilt über Projekte hinweg
 const [ablage, setAblage] = createSignal<{ art: 'kopieren' | 'verschieben'; projekt: string; pfade: string[] } | null>(null);
 // Fenster: Name (Umbenennen, Neuer Ordner) und „… nach“
-const [nameFrage, setNameFrage] = createSignal<{ titel: string; wert: string; ok: (n: string) => void } | null>(null);
+// aehnlich: Namen daneben, die dem neuen ähneln – vor dem Anlegen zeigen, mit „… nehmen“ (Wunsch 15.12.2026)
+const [nameFrage, setNameFrage] = createSignal<{ titel: string; wert: string; ok: (n: string) => void; aehnlich?: (n: string) => string[]; nehmen?: (vorhanden: string) => void } | null>(null);
 const [nachFrage, setNachFrage] = createSignal<{ art: 'kopieren' | 'verschieben'; projekt: string; pfade: string[]; nachher: () => void; zielProjekt?: string } | null>(null);
 
 export interface DateiOrt { projekt: string; nachher: () => void }
@@ -52,8 +53,13 @@ export const einfuegen = (o: DateiOrt, ziel: string) => {
   void aktion({ art: a.art, projekt: a.projekt, pfade: a.pfade, ziel, zielProjekt: o.projekt }, `${titelVon(a.pfade)} ${a.art === 'kopieren' ? 'eingefügt' : 'verschoben'}`, o.nachher);
 };
 export const umbenennen = (o: DateiOrt, pfad: string) => setNameFrage({ titel: 'Umbenennen', wert: name(pfad), ok: (n) => { if (n !== name(pfad)) void aktion({ art: 'umbenennen', projekt: o.projekt, pfade: [pfad], name: n }, `Umbenannt in „${n}“`, o.nachher); } });
-/** danach: der neue Ordner (z. B. im Ablegen-Fenster gleich gewählt, 15.12.2026) */
-export const neuerOrdner = (o: DateiOrt, ziel: string, danach?: (pfad: string) => void) => setNameFrage({ titel: 'Neuer Ordner', wert: 'Neuer Ordner', ok: (n) => void aktion({ art: 'ordner', projekt: o.projekt, ziel, name: n }, `Ordner „${n}“ angelegt`, o.nachher).then((neu) => { if (neu[0]) danach?.(neu[0]); }) });
+/** danach: der neue (oder ein vorhandener ähnlicher) Ordner, z. B. im Ablegen-Fenster gleich gewählt · daneben: die Ordner, die es dort schon gibt –
+ *  ähnelt der Name einem davon, fragt das Fenster vorher (Wunsch 15.12.2026) */
+export const neuerOrdner = (o: DateiOrt, ziel: string, danach?: (pfad: string) => void, daneben: string[] = []) => {
+  const nr = String(sicht.projekt?.[o.projekt]?.werte.nummer ?? '');
+  setNameFrage({ titel: 'Neuer Ordner', wert: 'Neuer Ordner', aehnlich: (n) => aehnlicheOrdner(n, daneben, nr), nehmen: (x) => danach?.(ziel ? `${ziel}/${x}` : x),
+    ok: (n) => void aktion({ art: 'ordner', projekt: o.projekt, ziel, name: n }, `Ordner „${n}“ angelegt`, o.nachher).then((neu) => { if (neu[0]) danach?.(neu[0]); }) });
+};
 export const loeschen = (o: DateiOrt, pfade: string[]) => { if (pfade.length) void aktion({ art: 'loeschen', projekt: o.projekt, pfade }, `${titelVon(pfade)} in den Papierkorb gelegt`, o.nachher); };
 export const wiederherstellen = (o: DateiOrt, pfade: string[]) => { if (pfade.length) void aktion({ art: 'wiederherstellen', projekt: o.projekt, pfade }, `${titelVon(pfade)} wiederhergestellt`, o.nachher); };
 /** zielProjekt: vorgewählt (z. B. das Projekt, in das eine Akquise umgewandelt wurde) – sonst derselbe Ort */
@@ -100,7 +106,7 @@ export function ordnerMenue(o: DateiOrt, pfad: string): Menuepunkt[] {
   if (pfad === PAPIERKORB) return [{ titel: 'Gelöschtes bleibt 30 Tage, dann ist es endgültig weg', gesperrt: true }];
   if (imPapierkorb(pfad)) return [{ titel: 'Wiederherstellen', gesperrt: !!ro, tun: () => wiederherstellen(o, [pfad]) }];
   return [
-    { titel: 'Neuer Ordner …', gesperrt: !!ro, tun: () => neuerOrdner(o, pfad) },
+    { titel: 'Neuer Ordner …', gesperrt: !!ro, tun: () => neuerOrdner(o, pfad, undefined, (ordnerInhalt(o.projekt, pfad) ?? []).filter((e) => e.ordner).map((e) => e.name)) },
     { titel: 'Einfügen', kuerzel: 'Strg+V', gesperrt: !!ro || !ablage(), tun: () => einfuegen(o, pfad) },
     ...(pfad ? [
       { titel: 'Kopieren', tun: () => kopieren(o, [pfad], 'kopieren') },
@@ -132,10 +138,17 @@ export function DateiAktionenFenster() {
   const [mein] = createResource(() => !!nachFrage(), () => ruf<{ ordner: string }>('/api/meinordner').catch(() => ({ ordner: '' })));
   const ziele = () => [...(mein()?.ordner ? [{ wert: 'ich', titel: `Mein Ordner – ${mein()!.ordner}` }] : []), ...projekte()];
   return <>
-    <Show when={nameFrage()} keyed>{(f) => { setText(f.wert); const ok = () => { const n = text().trim(); if (!n) return; setNameFrage(null); f.ok(n); };
-      return <Dialog titel={f.titel} onAbbrechen={() => setNameFrage(null)} knoepfe={<><button type="button" class="knopf" onClick={() => setNameFrage(null)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>OK</button></>}>
-        <label class="feld"><span>Name</span><input value={text()} aria-label="Name" onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') ok(); }}
+    <Show when={nameFrage()} keyed>{(f) => { setText(f.wert); const [warnung, setWarnung] = createSignal<{ name: string; aehnlich: string[] } | null>(null);
+      const ok = (trotzdem = false) => { const n = text().trim(); if (!n) return;
+        const a = trotzdem ? [] : f.aehnlich?.(n) ?? [];
+        if (a.length) { setWarnung({ name: n, aehnlich: a }); return; }
+        setNameFrage(null); f.ok(n); };
+      return <Dialog titel={f.titel} onAbbrechen={() => setNameFrage(null)} knoepfe={<><button type="button" class="knopf" onClick={() => setNameFrage(null)}>Abbrechen</button>
+        <button type="button" class="knopf haupt" onClick={() => ok(!!warnung() && warnung()!.name === text().trim())}>{warnung() && warnung()!.name === text().trim() ? 'Trotzdem anlegen' : 'OK'}</button></>}>
+        <label class="feld"><span>Name</span><input value={text()} aria-label="Name" onInput={(e) => { setText(e.currentTarget.value); setWarnung(null); }} onKeyDown={(e) => { if (e.key === 'Enter') ok(); }}
           ref={(el) => setTimeout(() => { el.focus(); const i = el.value.lastIndexOf('.'); el.setSelectionRange(0, i > 0 ? i : el.value.length); })} /></label>
+        <Show when={warnung()}>{(w) => <div class="hinweis-kasten" role="alert"><span>Ähnlich gibt es hier schon:</span>
+          <For each={w().aehnlich}>{(x) => <button type="button" class="knopf klein" onClick={() => { setNameFrage(null); f.nehmen?.(x); }}>„{x}“ nehmen</button>}</For></div>}</Show>
       </Dialog>; }}</Show>
     <Show when={nachFrage()} keyed>{(f) => { setZielProjekt(f.zielProjekt ?? f.projekt); setZielOrdner('');
       const wurzel = () => (zielProjekt() === 'ich' ? mein()?.ordner ?? 'Mein Ordner' : String(lebende('projekt').find((p) => p.id === zielProjekt())?.werte.ordner ?? 'Projektordner'));

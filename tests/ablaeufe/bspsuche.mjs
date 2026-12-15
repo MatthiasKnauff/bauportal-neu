@@ -69,7 +69,14 @@ const ms = a.getByRole('dialog', { name: 'Mit Skizze?' }); await ms.waitFor(); a
   await f.getByRole('button', { name: /Neuer Ordner/ }).click(); const nd = a.getByRole('dialog', { name: 'Neuer Ordner' }); await nd.waitFor();
   await nd.getByLabel('Name').fill(neuName); await nd.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(1500);
   const feld = await f.getByLabel('Ordner im Projektordner').inputValue();
-  ok(feld.endsWith(`/${neuName}`) && fs.readdirSync(SMB, { recursive: true }).map(String).some((x) => x.endsWith(neuName)), `neuer Ordner angelegt und gewählt: ${feld}`); await f.getByRole('button', { name: 'Ablegen', exact: true }).click(); }
+  ok(feld.endsWith(`/${neuName}`) && fs.readdirSync(SMB, { recursive: true }).map(String).some((x) => x.endsWith(neuName)), `neuer Ordner angelegt und gewählt: ${feld}`);
+  // noch einmal fast derselbe Name im Ordner darüber: Hinweis mit „… nehmen“ statt eines zweiten Ordners (Wunsch 15.12.2026)
+  await f.locator('.ordner-baum').getByText(feld.split('/').slice(-2, -1)[0], { exact: true }).click(); await a.waitForTimeout(800);
+  await f.getByRole('button', { name: /Neuer Ordner/ }).click(); await nd.waitFor();
+  await nd.getByLabel('Name').fill(neuName.toLowerCase()); await nd.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300);
+  ok(await nd.getByRole('button', { name: `„${neuName}“ nehmen` }).count() === 1 && await nd.getByRole('button', { name: 'Trotzdem anlegen' }).count() === 1, 'ähnlicher Name: Hinweis mit „… nehmen“ und „Trotzdem anlegen“');
+  await nd.getByRole('button', { name: `„${neuName}“ nehmen` }).click(); await a.waitForTimeout(500);
+  ok((await f.getByLabel('Ordner im Projektordner').inputValue()) === feld, 'vorhandener Ordner genommen, kein zweiter angelegt'); await f.getByRole('button', { name: 'Ablegen', exact: true }).click(); }
 let neuDatei;
 for (let i = 0; i < 40 && !neuDatei; i++) { await a.waitForTimeout(500); neuDatei = fs.readdirSync(SMB, { recursive: true }).map(String).find((f) => /Angebotsbesprechung.*\.pdf$/.test(f) && !/unterschrieben|kommentiert/.test(f) && fs.statSync(`${SMB}/${f}`).mtimeMs > seit); }
 ok(!!neuDatei && fs.statSync(`${SMB}/${neuDatei}`).size > 5000, 'unterschriebenes Protokoll im Projektordner: ' + neuDatei);

@@ -79,7 +79,8 @@ export function OrdnerBaum(p: { projekt: string; wurzel: string; gewaehlt: strin
       </Show>
       <Show when={p.neuerOrdner && darf('dokument', 'schreiben')}>
         <button type="button" class="knopf klein still" title={`Neuer Ordner in „${p.gewaehlt.split('/').pop() || p.wurzel}“`}
-          onClick={() => neuerOrdner({ projekt: p.projekt, nachher: () => void holen(p.gewaehlt) }, p.gewaehlt, (pfad) => { void holen(p.gewaehlt).then(() => p.onWahl(pfad)); })}>＋ Neuer Ordner …</button>
+          onClick={() => neuerOrdner({ projekt: p.projekt, nachher: () => void holen(p.gewaehlt) }, p.gewaehlt, (pfad) => { void holen(p.gewaehlt).then(() => p.onWahl(pfad)); },
+            (ordnerInhalt(p.projekt, p.gewaehlt) ?? []).filter((e) => e.ordner).map((e) => e.name))}>＋ Neuer Ordner …</button>
       </Show>
     </div>
   );
