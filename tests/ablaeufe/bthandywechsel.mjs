@@ -22,6 +22,12 @@ const neuester = async (p) => { const t = (await snap()).tagesbericht.filter((x)
   .sort((a, b) => String(b.werte.datum).localeCompare(String(a.werte.datum)) || Number(b.werte.nummer) - Number(a.werte.nummer))[0]; return String(t.werte.nummer); };
 const n1 = await neuester(p1);
 ok((await oben()).startsWith(`${n1} · `), `oben der neueste Bericht des Projekts (Nr. ${n1}): „${await oben()}“`);
+// in der Liste einen anderen Bericht wählen: oben steht dann dieser (Fehler 15.12.2026 – oben blieb der erste stehen)
+for (const n of ['41', n1]) {
+  await h.getByRole('toolbar', { name: 'Menüleiste' }).locator('.mh-links .auswahlliste-knopf').click(); await h.waitForTimeout(300);
+  await h.getByRole('option', { name: new RegExp(`^${n} · `) }).click(); await h.waitForTimeout(600);
+  ok((await oben()).startsWith(`${n} · `) && (await h.locator('.bt-kopf').innerText()).includes(`Nr. ${n}`), `Bericht ${n} gewählt: oben und im Bericht ${n} („${await oben()}“)`);
+}
 await projekt(/Zweites Handyprojekt/);
 ok((await oben()).startsWith('7 · 20.11.2026'), `nach dem Projektwechsel der Bericht des neuen Projekts: „${await oben()}“`);
 ok(/20\.11\.2026/.test(await h.locator('.bt-kopf').innerText()), 'auch der Bericht selbst ist der des neuen Projekts');

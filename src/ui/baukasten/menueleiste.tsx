@@ -91,7 +91,9 @@ function HandyLeiste(p: MenueleisteP) {
   const ansichten = (): Menuepunkt[] => gebuendelt((p.reiter ?? []).map((r) => ({ gruppe: r.abschnitt ?? '', punkt: { titel: r.titel, an: r.id === p.aktiv, tun: () => p.onReiter?.(r.id) } })));
   return (
     <div class="menueleiste menueleiste-handy" classList={{ 'suche-auf': sucheAuf() }} role="toolbar" aria-label="Menüleiste">
-      <Show when={linksEigen()}>{(k) => <div class="mh-links" title={k().titel}>{k().inhalt!()}</div>}</Show>
+      {/* keyed: neu gezeichnet, sobald die App einen neuen Knopf schickt (Fehler 15.12.2026 – „k().inhalt!()“ übersetzt Solid zu einer einmal
+          festgehaltenen Funktion: die Berichtswahl am Handy blieb auf dem ersten Bericht stehen) */}
+      <Show when={linksEigen()} keyed>{(k) => <div class="mh-links" title={k.titel}>{k.inhalt!()}</div>}</Show>
       <Show when={!linksEigen() && (p.reiter?.length ?? 0) > 1}>
         <button type="button" class="mh-ansicht" aria-haspopup="menu" aria-label="Ansicht wählen" onClick={(e) => zeigeMenueUnter(e.currentTarget, ansichten())}>
           <span>{p.reiter!.find((r) => r.id === p.aktiv)?.titel ?? 'Ansicht'}</span> ▾</button>
