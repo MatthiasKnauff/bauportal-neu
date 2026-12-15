@@ -3675,7 +3675,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ho-re-liste { width: 100%; border-collapse: collapse; font-size: calc(13.5 * var(--px)); margin: calc(6 * var(--px)) 0; }
 .ho-re-liste th { text-align: left; font-weight: 600; color: var(--text-still); font-size: calc(12 * var(--px)); border-bottom: 1px solid var(--rand); padding: calc(4 * var(--px)); }
 .ho-re-liste td { border-bottom: 1px solid var(--rand); padding: calc(5 * var(--px)) calc(4 * var(--px)); vertical-align: top; } .ho-re-liste td.zahl, .ho-re-liste th.zahl { text-align: right; white-space: nowrap; }
-.ho-re-knoepfe { flex-wrap: wrap; gap: calc(4 * var(--px)); }
+.ho-re-knoepfe { flex-wrap: wrap; gap: calc(4 * var(--px)); justify-content: flex-start; }
 .ho-ue-hinweis { display: flex; align-items: center; justify-content: space-between; gap: calc(10 * var(--px)); flex-wrap: wrap; margin: var(--aussen) var(--aussen) 0; }
 .re-geprueft { display: flex; flex-wrap: wrap; align-items: flex-end; gap: calc(8 * var(--px)) calc(14 * var(--px)); }
 .re-geprueft > .feld, .re-geprueft > label { flex: 0 1 calc(260 * var(--px)); margin: 0; }
@@ -3685,3 +3685,17 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .lv-liste-gruppe-kopf { font-size: calc(12 * var(--px)); font-weight: 600; color: var(--text-still); padding: calc(4 * var(--px)) calc(8 * var(--px)); }
 .lv-liste-gruppe .lv-liste-unter { padding-left: calc(12 * var(--px)); } .lv-liste-gruppe .lv-liste-unter.tief { padding-left: calc(30 * var(--px)); }
 .fv-re { grid-template-columns: 1.4fr 1fr 1fr 1.2fr; }
+/* Bautagebuch am Handy plakativer (15.12.2026): je Abschnitt eine Farbe, mehr Abstand, rundere Ecken */
+.bt-kacheln { gap: calc(16 * var(--px)); }
+.bt-kacheln .bt-kachel { --f: var(--akzent); border: 2px solid color-mix(in srgb, var(--f) 45%, var(--rand)); background: color-mix(in srgb, var(--f) 9%, var(--flaeche)); border-radius: calc(calc(24 * var(--px)) * var(--rund)); min-height: calc(118 * var(--px)); }
+.bt-kacheln .bt-kachel .bt-symbol { background: color-mix(in srgb, var(--f) 22%, var(--flaeche)); color: var(--f); }
+.bt-kacheln .bt-kachel .anzahl { color: var(--f); } .bt-kacheln .bt-kachel .anzahl.leer { color: color-mix(in srgb, var(--f) 35%, var(--flaeche)); }
+.bt-kacheln .bt-anwesend { --f: #2e7d32; } .bt-kacheln .bt-notiz { --f: #7c3aed; } .bt-kacheln .bt-fotos { --f: #c77700; }
+.bt-kacheln .bt-mangel { --f: #c62828; } .bt-kacheln .bt-aufgabe { --f: #1d4ed8; } .bt-kacheln .bt-weisung { --f: #0e7490; }
+.ho-links-gew { display: flex; flex-direction: column; gap: calc(2 * var(--px)); margin-bottom: calc(6 * var(--px)); }
+.ho-links-titel { display: flex; flex-direction: column; font-weight: 700; padding: calc(8 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--akzent-hell); }
+.ho-links-titel small { font-weight: 400; }
+.ho-links-stufe { display: flex; align-items: center; gap: calc(10 * var(--px)); width: 100%; text-align: left; font: inherit; color: var(--text); background: none; border: 0; border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(6 * var(--px)) calc(10 * var(--px)); cursor: pointer; }
+.ho-links-stufe:hover { background: var(--still-hell); } .ho-links-stufe.hier { background: var(--akzent-hell); font-weight: 600; }
+.ho-links-punkt { display: inline-grid; place-items: center; width: calc(24 * var(--px)); height: calc(24 * var(--px)); border-radius: calc(calc(7 * var(--px)) * var(--rund)); background: var(--still-hell); color: var(--text-still); font-size: calc(13 * var(--px)); }
+.ho-links-stufe.fertig .ho-links-punkt { background: var(--gut-hell, #e8f5e9); color: var(--gut, #2e7d32); } .ho-links-stufe.jetzt .ho-links-punkt { background: var(--akzent); color: #fff; }

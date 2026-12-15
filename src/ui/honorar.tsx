@@ -467,7 +467,8 @@ function PdfKennwort(p: { objekt: string }) {
   );
 }
 
-export const HONORAR_KARTE: Record<string, Anpassung> = { honorar_einstellung: { kartenZusatz: () => <PdfKennwort objekt="honorar_einstellung" /> }, honorar_auftrag: { kartenZusatz: (z) => <Berechnung z={z} /> }, honorar_rechnung: { kartenZusatz: (r) => <RechnungKarte r={r} /> },
+// Auftrag auch im Fenster (z. B. ohne Projekt aus der Übersicht) mit den Stufen
+export const HONORAR_KARTE: Record<string, Anpassung> = { honorar_einstellung: { kartenZusatz: () => <PdfKennwort objekt="honorar_einstellung" /> }, honorar_auftrag: { kartenOben: (z) => <Stufen z={z} />, kartenZusatz: (z) => <Berechnung z={z} />, fensterGroesse: { breite: 980, hoehe: 1400 } }, honorar_rechnung: { kartenZusatz: (r) => <RechnungKarte r={r} /> },
   honorar_ueberschlag: { kartenZusatz: (z) => <Ueberschlag z={z} />, kartenOben: (z) => (handy() ? <UeberschlagErgebnis z={z} /> : undefined) } };
 
 export const HONORAR_MITTE: Record<string, Anpassung> = {
@@ -476,12 +477,13 @@ export const HONORAR_MITTE: Record<string, Anpassung> = {
   'honorar.fremdrechnungen': { neuVorgabe: () => ({ status: 'eingang', weiter: true, datum: heuteIso() }) },
   'honorar.rechnungen': { ohneNeu: true, detailsHinweis: 'Eine Rechnung anklicken. Neue Rechnungen legst du am Auftrag an („Abschlag anlegen“, „Schlussrechnung“).' },
   // Übersicht: dieselbe Karte wie unter „Aufträge“ (Stufen, Angebot als PDF), neu ohne Projekt möglich
-  'honorar.uebersicht': { mitte: (m) => <HonorarUebersicht {...m} />, kartenOben: (z) => <Stufen z={z} />, kartenReiter: (z) => [{ titel: 'Angebot (PDF)', inhalt: () => <DruckBlatt ausdruck="honorar.angebot" objekt={z.id} /> }],
+  'honorar.uebersicht': { mitte: (m) => <HonorarUebersicht {...m} />, ohneDetails: true,   // ein Klick öffnet den Auftrag unter „Aufträge“ (wie bisher groß in der Mitte)
+    kartenOben: (z) => <Stufen z={z} />, kartenReiter: (z) => [{ titel: 'Angebot (PDF)', inhalt: () => <DruckBlatt ausdruck="honorar.angebot" objekt={z.id} /> }],
     neuVorgabe: (v, schon) => HONORAR_MITTE['honorar.auftraege']!.neuVorgabe!(v, schon) },
   'honorar.auftraege': {
     // wie bisher (15.12.2026): der Auftrag groß in der Mitte, links die Aufträge nach Stufe, rechts das PDF – zeichnet sich bei jeder Änderung neu
     mitte: (m) => <HonorarAuftraegeMitte {...m} />, links: (m) => <HonorarAuftraegeLinks {...m} />, linksTitel: 'Aufträge',
-    detailsTitel: 'PDF', details: (z) => <Show when={honorarPdf(z)} keyed>{(a) => <DruckBlatt ausdruck={a} objekt={z.id} />}</Show>, rechtsBreite: 520,
+    detailsTitel: 'PDF', details: (z) => <Show when={honorarPdf(z)} keyed>{(a) => <DruckBlatt ausdruck={a} objekt={z.id} />}</Show>, rechtsBreite: 440,
     // neu wie bisher: Stufe Anfrage, heute, nach HOAI mit allen Leistungsphasen, Zone III, Nebenkosten 5 %
     neuVorgabe: () => ({ status: 'anfrage', datum: heuteIso(), art: 'hoai', zone: '3', satz: 0, nk_art: 'pauschal', nk_p: 5, einheit: 15, lph: JSON.stringify(Object.fromEntries(LPH.map(([k, , p]) => [k, { an: true, p, erbracht: 0 }]))) }),
   },
@@ -526,13 +528,23 @@ export function HonorarAuftraegeMitte(mp: Mitte): JSX.Element {
 }
 /** Links (wie bisher): die Aufträge nach Stufe, die offenen zuerst; unten die abgelegten Überschläge. */
 export function HonorarAuftraegeLinks(mp: Mitte): JSX.Element {
-  const gruppen = () => STATUS.map(([k, t]) => ({ k, t, l: mp.zeilen().filter((z) => String(z.werte.status || 'anfrage') === k) })).filter((g) => g.l.length);
+  // wie bisher: oben der gewählte Auftrag mit seinen Stufen (Klick zeigt den Schritt), darunter die anderen nach Stufe
+  const gew = () => { const id = mp.gewaehlt(); return id ? sicht.honorar_auftrag?.[id] : undefined; };
+  const gruppen = () => STATUS.map(([k, t]) => ({ k, t, l: mp.zeilen().filter((z) => z.id !== gew()?.id && String(z.werte.status || 'anfrage') === k) })).filter((g) => g.l.length);
   const ueberschlaege = () => lebende('honorar_ueberschlag').length;
+  const stufenLinks = (z: Zeile) => { const st = String(z.werte.status || 'anfrage'), cur = st === 'abgelehnt' ? 'angebot' : st, c = STUFEN.findIndex(([k]) => k === cur);
+    const zeig = () => { const g = gezeigt()[z.id]; return g && g.bei === st ? g.s : cur; };
+    return STUFEN.map(([k, t], i) => ({ k, t, fertig: i < c, jetzt: i === c, hier: zeig() === k, wahl: () => setGezeigt({ ...gezeigt(), [z.id]: { s: k, bei: st } }) })); };
   return (
     <nav class="ho-links" aria-label="Aufträge nach Stufe">
+      <Show when={gew()}>{(z) => <div class="ho-links-gew">
+        <div class="ho-links-titel">{String(z().werte.name ?? '')}<small class="still-text">{projektKurz(z().werte.projekt)}</small></div>
+        <For each={stufenLinks(z())}>{(x) => <button type="button" class="ho-links-stufe" classList={{ fertig: x.fertig, jetzt: x.jetzt, hier: x.hier }} onClick={x.wahl}>
+          <span class="ho-links-punkt" aria-hidden="true">{x.fertig ? '✓' : '○'}</span>{x.t}</button>}</For>
+      </div>}</Show>
       <For each={gruppen()}>{(g) => <div class="ho-links-gruppe">
         <h4>{g.t}</h4>
-        <For each={g.l}>{(z) => <button type="button" class="ho-links-auftrag" classList={{ gewaehlt: mp.gewaehlt() === z.id }} onClick={() => mp.onWahl(z.id)}>
+        <For each={g.l}>{(z) => <button type="button" class="ho-links-auftrag" onClick={() => mp.onWahl(z.id)}>
           {String(z.werte.name ?? '')}<small class="still-text">{projektKurz(z.werte.projekt)}</small></button>}</For>
       </div>}</For>
       <Show when={ueberschlaege()}><button type="button" class="verweis ho-links-ue" onClick={() => appOeffnen('honorar', 'ueberschlag')}>💼 Abgelegte Überschläge ({ueberschlaege()})</button></Show>
@@ -572,7 +584,7 @@ export function HonorarUebersicht(m: Mitte): JSX.Element {
         <For each={wahl.filter(([k]) => k === 'offen' || k === 'alle' || zeilen().some((z) => passt(z, k)))}>{([k, t]) => (
           <button type="button" role="radio" aria-checked={stufe() === k} classList={{ aktiv: stufe() === k }} onClick={() => setStufe(k)}>{t} {zeilen().filter((z) => passt(z, k)).length}</button>)}</For>
       </div>
-      <Tabelle modell={UEBERSICHT} zeilen={zeilen().filter((z) => passt(z, stufe()))} gewaehlt={m.gewaehlt()} onWahl={m.onWahl} onDoppelklick={oeffnen}
+      <Tabelle modell={UEBERSICHT} zeilen={zeilen().filter((z) => passt(z, stufe()))} gewaehlt={m.gewaehlt()} onWahl={(id) => { m.onWahl(id); const z = id ? sicht.honorar_auftrag?.[id] : undefined; if (z) oeffnen(z); }} onDoppelklick={oeffnen}
         leer={zeilen().length ? 'Nichts in dieser Stufe.' : 'Noch keine Honoraraufträge – „Neu“ legt eine Anfrage an, auch ohne Projekt.'} />
     </div>
   );

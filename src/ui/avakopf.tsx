@@ -77,7 +77,9 @@ export function lvVon(p: Mitte): Zeile | undefined {
 }
 /** Ein LV wählen – gilt dann in allen Ansichten der AVA (zeigt die Ansicht LVs, ist es dort auch gewählt). */
 export const lvWaehlen = (p: Mitte, id: string) => { setAktivesLv(id); if (p.alle().some((z) => z.id === id)) p.onWahl(id); };
-const lvListe = () => lebende('lv').filter((z) => z.werte.projekt === projektId())
+// die LVs dieser Ansicht (Stellschraube „nur“ – z. B. ohne die Einträge „ohne LV“ unter Besprechung & Vergabe), sonst alle des Projekts
+const lvListe = (p: Mitte) => { const hier = p.alle().filter((x) => !!sicht.lv?.[x.id]); return hier.length ? hier : lebende('lv'); };
+const lvWahl = (p: Mitte) => lvListe(p).filter((z) => z.werte.projekt === projektId())
   .sort(lvFolge)
   .map((z) => ({ wert: z.id, titel: `${lvName(z.id)}${z.werte.archiviert ? ' (Archiv)' : ''}${z.werte.lv_weg ? ' (LV gelöscht)' : ''}` }));
 
@@ -115,7 +117,7 @@ function AvaKopf(p: Mitte): JSX.Element {
       <div class="ansicht-kopf" aria-label="Leistungsverzeichnis">
         {/* wie im bisherigen Bauportal: oben das LV wählen – gilt dann in allen Ansichten der AVA */}
         <div class="kopf-titel"><span class="kopf-ansicht">{ansichtTitel()}{eigeneWahl() ? '' : ':'}</span>
-          <Show when={!eigeneWahl()}><span class="kopf-lv"><Auswahlliste titel="Leistungsverzeichnis" aussehen="titel" wert={z().id} optionen={lvListe()} onWert={(id) => lvWaehlen(p, id)} /></span></Show>
+          <Show when={!eigeneWahl()}><span class="kopf-lv"><Auswahlliste titel="Leistungsverzeichnis" aussehen="titel" wert={z().id} optionen={lvWahl(p)} onWert={(id) => lvWaehlen(p, id)} /></span></Show>
           {/* Stand aus den Daten, nicht mehr von Hand (Wunsch 09.12.2026) – „aufgehoben“ setzt der Knopf „Nicht vergeben“ */}
           <span class="kapsel-anzeige" title="Ergibt sich aus Versand, eingegangenen Angeboten, Auftrag und Rechnungen – „aufgehoben“ über „Nicht vergeben“"><small>Stand:</small> {LV_STATUS.find((o) => o.wert === lvStandVon(z()))?.titel}</span></div>
         <span class="kopf-rechts">

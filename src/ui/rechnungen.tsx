@@ -254,7 +254,9 @@ function Leistung(p: { r: Zeile; zumAufmass?: () => void }): JSX.Element {
 
 /** Rechenleiter bis zur Auszahlung – Nachlass und Skonto aus dem beauftragten Angebot, Sicherheiten, Bauabzugsteuer und
  *  Vertragsstrafe aus den Vertragsbedingungen des LV; offene Rechnungen mit dem Stand der Prüfung. */
-export function RechnungLeiter(p: { rechnung: Zeile }): JSX.Element {
+/** nurAnzeigen: ohne ＋, Schalter, Ziehen und Eingaben (Schritt Freigabe – bearbeitet wird im Schritt Abzüge, 15.12.2026) */
+export function RechnungLeiter(p: { rechnung: Zeile; nurAnzeigen?: boolean }): JSX.Element {
+  const schreib = () => !p.nurAnzeigen && darfSchreiben(p.rechnung);
   const lvId = () => String(p.rechnung.werte.lv ?? '');
   const bed = createMemo(() => bedingungenVon(lvId()));
   const zeilen = createMemo(() => { if (!lvId()) return []; const ep = epVon(lvId()); return leiter(rechnungenVon(lvId()), p.rechnung.id, bed(), (r) => leistungJetzt(r, ep)); });
@@ -268,7 +270,7 @@ export function RechnungLeiter(p: { rechnung: Zeile }): JSX.Element {
   let tabelle!: HTMLTableElement;
   const [ziel, setZiel] = createSignal<'netto' | 'brutto' | null>(null);
   type ZugAn = NonNullable<ReturnType<typeof zeilen>[number]['zug']>;
-  const darfZiehen = (q: ZugAn) => (q.art === 'rechnung' ? darfSchreiben(p.rechnung) : darf('lv', 'schreiben'));
+  const darfZiehen = (q: ZugAn) => (!p.nurAnzeigen && (q.art === 'rechnung' ? schreib() : darf('lv', 'schreiben')));
   const neu = (seite: 'netto' | 'brutto') => { const x = rechnungsAbzugAus(p.rechnung.werte.abzug);
     setze(p.rechnung, { abzug: JSON.stringify({ ...x, eigen: [...x.eigen, { id: neueKennung(), text: '', typ: 'eur', wert: 0, seite }] }) }, `Abzug ${seite} nur bei dieser Rechnung`); };
   const umsetzen = (q: ZugAn, seite: 'netto' | 'brutto') => {
@@ -291,23 +293,23 @@ export function RechnungLeiter(p: { rechnung: Zeile }): JSX.Element {
       <table class="ava-leiter" ref={tabelle}><tbody><For each={zeilen()}>{(z, i) => <>
         {/* wie bisher: Überschriften „Abzüge netto“ (nach dem Leistungsstand) und „Abzüge brutto“ (nach dem Zahlbetrag brutto) – mit ＋ (15.12.2026) */}
         <Show when={i() === 1}><tr class="lt-kopf" classList={{ 'lt-ziel': ziel() === 'netto' }}><td colSpan={3}>Abzüge netto
-          <Show when={darfSchreiben(p.rechnung)}><button type="button" class="knopf klein still lt-neu" onClick={() => neu('netto')}>＋ Abzug netto</button></Show></td></tr></Show>
+          <Show when={schreib()}><button type="button" class="knopf klein still lt-neu" onClick={() => neu('netto')}>＋ Abzug netto</button></Show></td></tr></Show>
         <tr classList={{ summe: !!z.summe, hinweis: !!z.hinweis, 'lt-aus': !!z.aus, 'lt-zieh': !!z.zug && darfZiehen(z.zug) }} onPointerDown={(e) => { if (z.zug) greifen(e, z.zug); }}
           title={z.zug && darfZiehen(z.zug) ? 'Ziehen: auf die andere Seite der Umsatzsteuer (netto ↔ brutto)' : undefined}>
-          <td class="lt-schalter"><Show when={z.schalter}><Schalter titel="" wert={!z.aus} gesperrt={!darfSchreiben(p.rechnung)} onWert={(an) => abzugSchalten(p.rechnung, z.schalter!, an, bed())} /></Show></td>
-          <td><Show when={z.zug?.art === 'rechnung' && darfSchreiben(p.rechnung) && z.zug} fallback={z.titel}>{(q) => <EinmalZeile r={p.rechnung} id={q().id} />}</Show><Show when={z.abweichend}><span class="lt-abw">bei dieser Rechnung {z.aus ? 'aus' : 'an'} – im Auftrag {z.aus ? 'an' : 'aus'}</span></Show></td>
-          <td class="zahl"><Show when={z.schalter === 'strafe' && !z.aus && darfSchreiben(p.rechnung)} fallback={`${eur(z.betrag)} €`}>
+          <td class="lt-schalter"><Show when={z.schalter}><Schalter titel="" wert={!z.aus} gesperrt={!schreib()} onWert={(an) => abzugSchalten(p.rechnung, z.schalter!, an, bed())} /></Show></td>
+          <td><Show when={z.zug?.art === 'rechnung' && schreib() && z.zug} fallback={z.titel}>{(q) => <EinmalZeile r={p.rechnung} id={q().id} />}</Show><Show when={z.abweichend}><span class="lt-abw">bei dieser Rechnung {z.aus ? 'aus' : 'an'} – im Auftrag {z.aus ? 'an' : 'aus'}</span></Show></td>
+          <td class="zahl"><Show when={z.schalter === 'strafe' && !z.aus && schreib()} fallback={`${eur(z.betrag)} €`}>
             <input class="lt-strafe" inputmode="decimal" value={zahl(p.rechnung.werte.strafe) ? eur(zahl(p.rechnung.werte.strafe)) : ''} placeholder="0,00" aria-label="Vertragsstrafe in €"
               onChange={(e) => { const t = e.currentTarget.value.trim().replace(/\./g, '').replace(',', '.'); const v = t ? Number(t) : null; if (v != null && !Number.isFinite(v)) return; setze(p.rechnung, { strafe: v }, 'Vertragsstrafe'); }} /> €</Show></td>
         </tr>
         <Show when={z.summe && z.titel === 'Zahlbetrag'}><tr class="lt-kopf lt-brutto" classList={{ 'lt-ziel': ziel() === 'brutto' }}><td colSpan={3}>Abzüge brutto
-          <Show when={darfSchreiben(p.rechnung)}><button type="button" class="knopf klein still lt-neu" onClick={() => neu('brutto')}>＋ Abzug brutto</button></Show></td></tr></Show>
+          <Show when={schreib()}><button type="button" class="knopf klein still lt-neu" onClick={() => neu('brutto')}>＋ Abzug brutto</button></Show></td></tr></Show>
       </>}</For>
         <Show when={zahl(p.rechnung.werte.betrag)}>{(() => { const d = () => Math.round((leistungJetzt(p.rechnung) - zahl(p.rechnung.werte.betrag)) * 100) / 100; return (
           <tr class="hinweis" classList={{ 're-kuerzung': d() < -0.5 }}><td /><td>gefordert netto {eur(zahl(p.rechnung.werte.betrag))} € – {d() < -0.5 ? 'Kürzung' : 'Differenz'}</td><td class="zahl">{eur(d())} €</td></tr>); })()}</Show></tbody></table>
       <Show when={vorschlag()}>{(v) => (
         <p class="still-text klein-text">Vertragsstrafe laut Vertragsbedingungen: {v().tage} Tage Verzug bis zur Abnahme → {eur(v().betrag)} €.{' '}
-          <Show when={darfSchreiben(p.rechnung)}><button type="button" class="knopf klein" onClick={() => setze(p.rechnung, { strafe: v().betrag }, 'Vertragsstrafe übernehmen')}>übernehmen</button></Show></p>)}
+          <Show when={schreib()}><button type="button" class="knopf klein" onClick={() => setze(p.rechnung, { strafe: v().betrag }, 'Vertragsstrafe übernehmen')}>übernehmen</button></Show></p>)}
       </Show>
     </Show>
   );
@@ -444,7 +446,7 @@ function SchrittFenster(): JSX.Element {
               </Show>
             </Show>
             <Show when={nr() === 4}><h3>Abzüge und Einbehalt</h3><p class="still-text klein-text">Was im Auftrag vereinbart ist, gilt ab Werk – hier je Rechnung änderbar.</p><Abzuege r={z()} /></Show>
-            <Show when={nr() === 5}><h3>Freigabe</h3><div class="re-zwei"><Freigabe r={z()} /><div><RechnungLeiter rechnung={z()} /></div></div></Show>
+            <Show when={nr() === 5}><h3>Freigabe</h3><div class="re-zwei"><Freigabe r={z()} /><div><RechnungLeiter rechnung={z()} nurAnzeigen /></div></div></Show>
           </div></div>
         </Dialog>
       );

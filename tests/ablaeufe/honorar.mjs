@@ -11,7 +11,7 @@ const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).jso
 ok(await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Honorar$/ }) }).count() === 1, 'Kachel „Honorar“');
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Honorar$/ }) }).click(); await a.waitForTimeout(800);
-ok(await a.locator('.ho-uebersicht').count() === 1, 'Honorar beginnt mit der Übersicht über alle Projekte');
+ok(await a.locator('.ho-uebersicht').count() === 0, 'Honorar beginnt wie bisher mit den Aufträgen');
 await a.getByRole('tab', { name: 'Aufträge', exact: true }).click(); await a.waitForTimeout(500);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Auftrag/ }).first().click(); await a.waitForTimeout(500);
 const neu = a.getByRole('dialog', { name: 'Auftrag anlegen' }); await neu.waitFor();
@@ -112,7 +112,8 @@ await a.screenshot({ path: '/tmp/pruef/honorar-rechnung.png' });
 await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300);
 // LPh 2 halb erbracht → 2. Abschlag zieht den ersten ab
 await a.getByRole('tab', { name: 'Aufträge', exact: true }).click(); await a.waitForTimeout(700);
-await a.locator('.ho-links-auftrag', { hasText: 'Neubau EFH' }).click(); await a.waitForTimeout(400);
+{ const ne = a.locator('.ho-links-auftrag', { hasText: 'Neubau EFH' }); if (await ne.count()) await ne.click(); await a.waitForTimeout(400); }
+ok(/Neubau EFH/.test(await a.locator('.ho-links-titel').innerText().catch(() => '')) && await a.locator('.ho-links-stufe').count() === 6, 'links wie bisher: der gewählte Auftrag mit seinen sechs Stufen');
 const e2 = karte.getByLabel('erbracht Vorplanung'); await e2.fill('50'); await e2.press('Tab'); await a.waitForTimeout(400);
 await karte.getByRole('button', { name: 'Abschlag anlegen' }).click(); await a.waitForTimeout(600);
 const r2 = (await S()).honorar_rechnung.find((x) => x.werte.titel === '2. Abschlagsrechnung');
@@ -150,7 +151,7 @@ await a.getByRole('tab', { name: 'Übersicht', exact: true }).click(); await a.w
   await u.getByRole('radio', { name: /^Anfrage/ }).click(); await a.waitForTimeout(300);
   const z = u.locator('tbody tr', { hasText: 'Kita Holsterhausen' }); ok(await z.count() === 1 && /ohne Projekt/.test(await z.innerText()) && /seit \d+ Tagen/.test(await z.innerText()), 'Anfrage ohne Projekt mit „seit … Tagen“');
   await z.click(); await a.waitForTimeout(600);
-  ok(await a.locator('.platz-rechts .ho-schritt').count() === 1, 'Klick: rechts der Auftrag mit seinen Stufen'); }
+  ok(await a.locator('.fenster, .schwebefenster').filter({ has: a.locator('.ho-schritt') }).count() >= 1 || await a.locator('.ho-mitte .ho-schritt').count() === 1, 'Klick: der Auftrag mit seinen Stufen (ohne Projekt im Fenster)'); }
 // Zahlungserinnerung (08.12.2026): Ausdruck zu einer Honorarrechnung
 { const re = ((await S()).honorar_rechnung ?? []).find((x) => !x.geloescht);
   if (re) { const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'honorar.mahnung', objekt: re.id } });

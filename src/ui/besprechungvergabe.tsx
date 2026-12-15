@@ -7,7 +7,7 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Mitte } from './baukasten/anpassung';
-import { gewaehltesLv } from './avakopf';
+import { lvVon } from './avakopf';
 import { angeboteVon, name, positionenVon, preiseVon } from './avadaten';
 import { wertung, zahl } from '../module/ava/rechnung';
 import { VergabeFenster } from './preisspiegel';
@@ -26,7 +26,7 @@ import { datumText } from '../kern/datum';
 const STAND = { kein: { zeichen: '○', titel: 'kein Protokoll' }, entwurf: { zeichen: '◐', titel: 'Entwurf' }, fertig: { zeichen: '●', titel: 'abgeschlossen' } };
 
 export function BesprechungVergabe(m: Mitte): JSX.Element {
-  const lv = () => gewaehltesLv();
+  const lv = () => lvVon(m);   // nur ein LV dieser Ansicht (keine Einträge „ohne LV“)
   const ang = createMemo(() => (lv() ? angeboteVon(lv()!.id) : []));
   const w = createMemo(() => {
     const l = lv(); if (!l) return [];

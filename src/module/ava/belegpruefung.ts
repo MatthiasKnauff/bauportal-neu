@@ -87,7 +87,8 @@ export function notizMarken(notizen: E[]): Marke[] {
 
 export const ANLAGEN: Record<string, Anlagequelle> = {
   // die Rechnung der Firma (Dokument an der Rechnung) mit den Korrekturen der Prüfung und den Notizen – hinten an der Rechnungsfreigabe
-  'ava.rechnung_firma': { bezug: 'rechnung', braucht: [...BRAUCHT, { objekt: 'rechnung_notiz', feld: 'rechnung', wert: 'id' }],
+  // auch Scan oder Foto: „Rechnung der Firma dazulegen“ nimmt PDF, JPG, PNG – angehängt wurde bisher nur ein PDF (15.12.2026)
+  'ava.rechnung_firma': { bezug: 'rechnung', bilder: true, braucht: [...BRAUCHT, { objekt: 'rechnung_notiz', feld: 'rechnung', wert: 'id' }],
     marken: (hole, r) => [...markenAus(pruefMarken(abrechnungAus(hole, r), r)), ...notizMarken(hole('rechnung_notiz', 'rechnung', r.id))] },
 };
 
