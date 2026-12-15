@@ -33,6 +33,7 @@ ok(await a.locator('.auswahlliste-fenster').count() === 1, 'Häkchen lassen das 
 await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 { const l = await a.locator('.vr-lvwahl').boundingBox(); ok(!!l && l.x < 500, 'LV-Auswahl oben links im Kopf'); }
 ok(/Gemeinsamer Versand · 2 LVs/.test(await a.locator('.vm').innerText()), 'zwei Häkchen: gemeinsamer Versand');
+ok(await a.locator('.vm .vr-lvkopf .vr-termine').count() === 2, 'je LV Abgabe und Rückmeldung neben dem LV (Wunsch 15.12.2026)');
 { const w = await a.locator('.vm .ps-rollen, .vm table').first().evaluate((e) => (e.closest('[class*=rollen]') ?? e.parentElement).scrollWidth - (e.closest('[class*=rollen]') ?? e.parentElement).clientWidth); ok(w <= 1, `ohne waagerechtes Rollen (${w} px)`); }
 await a.screenshot({ path: '/tmp/pruef/mehrlv.png' });
 const kName = S.kontakt.find((x) => x.id === beide).werte.name;

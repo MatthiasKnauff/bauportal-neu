@@ -626,6 +626,7 @@ function bitteNichtBeachten(l: Zeile, a: Zeile): void {
 function Unterlagen(p: { lvs: Zeile[]; stand: (l: Zeile) => string; mehrere?: boolean }): JSX.Element {
   const L = () => p.lvs, name = (l: Zeile) => nummerUndName(l.werte), projekt = () => String(L()[0]?.werte.projekt ?? '');
   const schreiben = () => darf('lv', 'schreiben');
+  const feld = (n: string) => modell('lv').felder.find((f) => f.name === n)!;
   const zuletzt = (l: Zeile) => lebende('nachricht').filter((x) => String(x.werte.anhaenge ?? '').includes(`x83|${l.id}`) || String(x.werte.anhaenge ?? '').includes(`druck|ava.lv|${l.id}`))
     .map((x) => String(x.werte.verschickt_am ?? '').slice(0, 10)).filter(Boolean).sort().at(-1) ?? '';
   // ein Häkchen für alle: an, wenn es an allen LVs an ist; setzen schreibt alle in einem Schritt
@@ -646,7 +647,12 @@ function Unterlagen(p: { lvs: Zeile[]; stand: (l: Zeile) => string; mehrere?: bo
   // wie bisher: hineingezogene Dateien werden Unterlagen des LV (nur beim einzelnen LV – im gemeinsamen Versand über „Vom Rechner …“)
   if (!p.mehrere) { createEffect(() => { const l = L()[0]; setAblageZiel(l && darf('dokument', 'schreiben') ? { titel: `Unterlage für die Bieter:innen · ${zu(l).titel}`, dateien: (f) => dokumenteAblegen(f, { zu: zu(l) }) } : undefined); }); onCleanup(() => setAblageZiel(undefined)); }
   const dateienDes = (l: Zeile) => <>
-    <Show when={p.mehrere}><h4 class="vr-lv">LV {name(l)} · {mitZahl(l)} {mitZahl(l) === 1 ? 'Datei' : 'Dateien'}</h4></Show>
+    {/* die Termine je LV neben dem LV (Wunsch 15.12.2026 – vorher oben rechts, nur beim einzelnen LV) */}
+    <div class="vr-lvkopf"><Show when={p.mehrere}><h4 class="vr-lv">LV {name(l)} · {mitZahl(l)} {mitZahl(l) === 1 ? 'Datei' : 'Dateien'}</h4></Show>
+      <div class="vr-termine">
+        <FeldEingabe kurz klein feld={feld('abgabe')} wert={l.werte.abgabe ?? null} gesperrt={!schreiben()} onWert={(w) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: l.id, werte: { abgabe: w } }, `Abgabe der Angebote · LV ${name(l)}`)} />
+        <FeldEingabe kurz klein feld={feld('rueckmeldung_bis')} wert={l.werte.rueckmeldung_bis ?? null} gesperrt={!schreiben()} onWert={(w) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: l.id, werte: { rueckmeldung_bis: w } }, `Rückmeldung bis · LV ${name(l)}`)} />
+      </div></div>
     <div class="vr-datei"><Zeichen name="pdf" groesse={16} /><span><b>LV {name(l)}.pdf</b><small>LV ohne Preise – entsteht beim Senden aus dem aktuellen Stand</small></span>
       <span class="pille">immer dabei</span><span class="vr-stand">{p.stand(l)}</span><button type="button" class="knopf klein" onClick={() => druckOeffnen('ava.lv', l.id)}>Ansehen</button></div>
     <Show when={l.werte.versand_ohne_x83 !== true}>
@@ -713,7 +719,6 @@ export function Versand(p: Mitte): JSX.Element {
     if (!an) { if (n.length === 1) { lvWaehlen(p, n[0]!); return []; } return n; }   // bleibt eins übrig: das ist dann das LV der Seite
     return [...(n.length === 0 && lv() && lv()!.id !== id ? [lv()!.id] : n), id].slice(0, 12);
   }) };
-  const feld = (n: string) => modell('lv').felder.find((f) => f.name === n)!;
   /** Wie bisher je Datei: noch nicht verschickt · wartet im Postausgang · verschickt am … (aus den Nachrichten mit diesen Unterlagen) */
   const unterlagenStand = createMemo(() => {
     const l = lv(); if (!l) return '';
@@ -755,10 +760,6 @@ export function Versand(p: Mitte): JSX.Element {
           optionen={lebende('lv').filter((l) => l.werte.projekt === projektId() && !l.werte.archiviert).sort(lvFolge).map((l) => { const n = angeboteVon(l.id).length; return { wert: l.id, titel: `${nummerUndName(l.werte)}${n ? ` · ${n} ${n === 1 ? 'Bieter:in' : 'Bieter:innen'}` : ''}` }; })}
           onWert={(w) => lvWaehlen(p, w)} haken={darf('nachricht', 'schreiben') ? { titel: 'mitverschicken (mehrere LVs, eine Mail je Firma)', an: haken.an, onHaken: haken.onHaken } : undefined} /></div>
       <Show when={mehr().length < 2 && lv()}>
-          <div class="vr-termine">
-            <FeldEingabe kurz klein feld={feld('abgabe')} wert={lv()!.werte.abgabe ?? null} gesperrt={!darf('lv', 'schreiben')} onWert={(w) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { abgabe: w } }, 'Abgabe der Angebote')} />
-            <FeldEingabe kurz klein feld={feld('rueckmeldung_bis')} wert={lv()!.werte.rueckmeldung_bis ?? null} gesperrt={!darf('lv', 'schreiben')} onWert={(w) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { rueckmeldung_bis: w } }, 'Rückmeldung bis')} />
-          </div>
           <div class="vr-zahlen">
             <span>angeschrieben <b>{z().angeschrieben}</b> von {bieter().length}</span><span class="vr-abgegeben">abgegeben <b>{z().abgegeben}</b></span>
             <span>wollen abgeben <b>{z().will_abgeben}</b></span><span class="vr-nicht">geben nicht ab <b>{z().gibt_nicht_ab}</b></span><span>offen <b>{z().offen}</b></span>

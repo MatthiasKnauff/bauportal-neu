@@ -19,7 +19,8 @@ await a.waitForTimeout(800);
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
 await a.locator('.vr-lvwahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Malerarbeiten/ }).first().click(); await a.waitForTimeout(300);
-{ const l = await a.locator('.vr-lvwahl').boundingBox(), t = await a.locator('.vr-termine').boundingBox(); ok(!!l && !!t && t.x > l.x + l.width && Math.abs(t.y - l.y) < 30, 'LV-Auswahl oben, beide Daten rechts daneben'); }
+{ const u = await a.locator('.vr-unterlagen').boundingBox(), t = await a.locator('.vr-unterlagen .vr-termine').boundingBox(); ok(!!u && !!t && t.y > u.y, 'beide Daten beim LV in den Unterlagen (Wunsch 15.12.2026 – nicht mehr oben rechts)'); }
+ok(await a.locator('.vr-kopf .vr-termine').count() === 0, 'oben keine Termine mehr');
 ok(await a.locator('.ansicht-kopf .kopf-lv').count() === 0, 'keine zweite LV-Wahl im Kopf (Entscheidung 07.12.2026)');
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
 ok(await leiste.getByRole('button', { name: 'Erinnern' }).isDisabled(), 'Erinnern gesperrt, solange niemand angeschrieben ist');

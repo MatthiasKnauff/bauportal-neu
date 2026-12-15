@@ -151,6 +151,9 @@ export function ObjektAnsicht(p: {
   // Sprung aus der Suche über alles: den Eintrag wählen und die Karte zeigen
   // Stellschraube anzahlLinks: die Zahl der Einträge hinter der Ansicht in der Liste links (wie bisher „Planversandliste 7“)
   if (a.anzahlLinks) createEffect(() => anzahlMelden(p.schluessel.replace(/\.alle$/, ''), lebend().length));
+  // anderes Projekt (feste Werte gewechselt): ein Eintrag, der nicht mehr dazugehört, ist nicht mehr gewählt (Fehler 15.12.2026 – das Bautagebuch
+  // zeigte nach dem Projektwechsel den Bericht des vorigen Projekts, die Berichtswahl am Handy blieb leer)
+  createEffect(on(() => JSON.stringify(fest()), () => { const id = untrack(gewaehlt); if (id && !lebend().some((z) => z.id === id)) setGewaehlt(null); }, { defer: true }));
   createEffect(() => { const s = sprungAbholen(m.name); if (s) { setGewaehlt(s.id); if (!s.still) queueMicrotask(() => rahmen.detailsZeigen()); } });
   // Browser-Zurück (07.12.2026): der offene Eintrag ist ein Schritt im Verlauf; zurück zu „ohne Eintrag“ schließt die Karte
   {
