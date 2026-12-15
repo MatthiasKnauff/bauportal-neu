@@ -9,6 +9,14 @@ os.environ["DIENST_SCHLUESSEL"] = "test"
 from fastapi.testclient import TestClient  # noqa: E402
 from impacket import ntlm  # noqa: E402
 from impacket.smbserver import SimpleSMBServer  # noqa: E402
+# wie Windows und Samba (14.12.2026): eine fehlende Datei meldet STATUS_OBJECT_NAME_NOT_FOUND – impacket meldet STATUS_NO_SUCH_FILE,
+# daran scheitert das Umbenennen von smbprotocol (es prüft vorher, ob das Ziel fehlt)
+from impacket import smbserver as _s  # noqa: E402
+_anlegen = _s.SMB2Commands.smb2Create
+def _wie_windows(connId, smbServer, recvPacket):
+    r = _anlegen(connId, smbServer, recvPacket)
+    return (r[0], r[1], _s.STATUS_OBJECT_NAME_NOT_FOUND) if r[2] == _s.STATUS_NO_SUCH_FILE else r
+_s.SMB2Commands.smb2Create = staticmethod(_wie_windows)
 
 import dienst  # noqa: E402
 

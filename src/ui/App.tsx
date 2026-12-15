@@ -77,6 +77,7 @@ import { ExcelVorschau } from './kostenexcel';
 import { Grundstueckskarte } from './grundstueckskarte';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import './projektarchiv';   // Status „Archiviert“ verschiebt auch den Projektordner (14.12.2026)
+import { RueckfrageFenster } from './rueckfrage';
 import { AnsichtAlsBanner, AnsichtAlsFenster, ansichtAlsMoeglich, ansichtAlsOeffnen } from './ansichtals';
 import { Formular } from './baukasten/formular';
 import { Hinweise } from './baukasten/hinweise';
@@ -117,7 +118,7 @@ export function App() {
   return (
     <>
       <Show when={zustand()?.umgebung === 'test'}><div class="banner">Testserver – wird {zustand()!.version}</div></Show>
-      <AnsichtAlsBanner /><AnsichtAlsFenster />
+      <AnsichtAlsBanner /><AnsichtAlsFenster /><RueckfrageFenster />
       <Switch fallback={<Mittetext text={stoerung() || 'Bauportal wird geladen …'}><Show when={stoerung()}><button class="knopf" onClick={laden}>Erneut versuchen</button></Show></Mittetext>}>
         {/* Handy: Seiten hinter den QR-Codes der Handy-Anmeldung – auch ohne Anmeldung am Handy */}
         <Match when={zustand() && handyLink.anmelden}><HandyBestaetigen token={handyLink.anmelden!} /></Match>

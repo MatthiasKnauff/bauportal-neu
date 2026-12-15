@@ -1000,8 +1000,17 @@ def _loesche(v: dict, pfad: str) -> None:
         smbclient.remove(pfad, **v)
 
 
+def _freigabe_von(pfad: str) -> str:
+    """\\\\server\\freigabe eines vollen Pfads"""
+    return "\\".join(pfad.split("\\")[:4]).lower()
+
+
 def _umlegen(v: dict, quelle: str, neu: str) -> None:
-    """Datei oder Ordner an eine neue Stelle: kopieren, dann das Alte löschen – wie _verschiebe, geht auf jedem Dateiserver."""
+    """Datei oder Ordner an eine neue Stelle. In derselben Freigabe benennt der Dateiserver um – sofort, auch bei großen Projektordnern
+    (14.12.2026: Kopieren und Löschen dauerte beim Archivieren länger als der Server wartet). In eine andere Freigabe: kopieren, dann löschen."""
+    if _freigabe_von(quelle) == _freigabe_von(neu):
+        smbclient.rename(quelle, neu, **v)
+        return
     _kopiere(v, quelle, neu)
     _loesche(v, quelle)
 

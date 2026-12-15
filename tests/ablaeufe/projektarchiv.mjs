@@ -20,7 +20,11 @@ await a.locator('.platz-mitte tbody tr', { hasText: 'Musterprojekt' }).first().c
 const karte = a.locator('.platz-rechts');
 { const r = karte.getByRole('radio', { name: 'Archiviert' });
   if (await r.count()) await r.first().click(); else { await karte.getByLabel('Status').first().click(); await a.getByRole('option', { name: 'Archiviert' }).click(); }
-  await a.waitForTimeout(1500); }
+  await a.waitForTimeout(400);
+  // erst die Rückfrage – vorher ändert sich nichts
+  const d = a.getByRole('dialog', { name: 'Projekt archivieren' });
+  ok(await d.count() === 1 && (await snap()).projekt.find((x) => x.id === pr.id).werte.status === 'aktiv', 'Rückfrage vor dem Archivieren, Stand noch „aktiv“');
+  await d.getByRole('button', { name: 'Archivieren' }).click(); await a.waitForTimeout(1500); }
 let p = (await snap()).projekt.find((x) => x.id === pr.id);
 ok(p.werte.status === 'archiviert' && p.werte.ordner === `Archiv/${ordner}` && fs.existsSync(`${SMB}/Archiv/${ordner}/2. Ausschreibung/LV.txt`) && !fs.existsSync(`${SMB}/${ordner}`),
   `Status „Archiviert“: Ordner nach „Archiv/${ordner}“ verschoben (${p.werte.ordner})`);
