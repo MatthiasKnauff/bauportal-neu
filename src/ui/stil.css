@@ -3603,3 +3603,5 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .orca-wahl { list-style: none; margin: calc(6 * var(--px)) 0 0; padding: 0; display: flex; flex-direction: column; }
 .orca-wahl li { display: flex; align-items: center; justify-content: space-between; gap: calc(12 * var(--px)); padding: calc(6 * var(--px)) 0; border-bottom: 1px solid var(--rand); }
 .orca-wahl-kopf { padding-bottom: calc(4 * var(--px)); border-bottom: 1px solid var(--rand); }
+
+.ml-stichworte { display: block; color: var(--akzent); font-size: calc(11 * var(--px)); }   /* Stichwörter an der Mail (15.12.2026) */

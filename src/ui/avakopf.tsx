@@ -46,7 +46,8 @@ export function ausschreibungsdatenOeffnen(z: { id: string; werte: Record<string
         l.werte.budget ? `${Number(l.werte.budget).toLocaleString('de-DE', { maximumFractionDigits: 0 })} €` : ''].filter(Boolean).join(' · ') } } });
 }
 /** Felder „Nur dieses LV“ wie bisher (bpcore/ausschreibung.py NUR_LV und VORSCHLAG) */
-const NUR_DIESES_LV = ['vergabenummer', 'gewerk', 'kostengruppe', 'budget', 'versand', 'abgabe', 'abgabe_zeit', 'eroeffnung', 'bindefrist', 'zuschlag', 'ausfuehrung_beginn', 'ausfuehrung_ende', 'notiz'];
+// „Rückmeldung bis“ wieder dabei (15.12.2026)
+const NUR_DIESES_LV = ['vergabenummer', 'gewerk', 'kostengruppe', 'budget', 'versand', 'rueckmeldung_bis', 'abgabe', 'abgabe_zeit', 'eroeffnung', 'bindefrist', 'zuschlag', 'ausfuehrung_beginn', 'ausfuehrung_ende', 'notiz'];
 /** Projektdaten wie bisher (BPHead.projektDaten): eine Seite mit einklappbaren Abschnitten, der erste offen. */
 export function projektdatenOeffnen(id: string): void {
   karteOeffnen({ objekt: 'projekt', id, titel: 'Projektdaten', unter: String(sicht.projekt?.[id]?.werte.name ?? ''), breite: 580, abschnitte: { schluessel: 'projektdaten' } });

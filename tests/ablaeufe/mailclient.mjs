@@ -104,5 +104,19 @@ ok(!!(await S()).eingang.find((x) => x.id === m2).werte.aufgabe, 'Menüleiste: T
   const r = await a.request.get(links.find((l) => /Lageplan/.test(l)));
   ok(r.ok() && (await r.text()) === 'Hallo Link', 'der Link liefert die Datei');
   ok((await a.request.get(B + '/partner/d/00000000-0000-4000-8000-000000000000/x.txt')).status() === 404, 'unbekannter Link: nicht da'); }
+// Gliederung je Art und Stichwörter (Wunsch 15.12.2026)
+{ await bef('eingang', 'aendern', m1, { stichworte: 'Statik, Bauantrag' });
+  await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(600);
+  await a.locator('.platz-links').getByText('Mails', { exact: true }).first().click(); await a.waitForTimeout(800);
+  const art = a.locator('.ml-ordner', { hasText: /^Mails/ });
+  ok(await a.getByText('Nach Art').count() >= 1 && await art.count() === 1, 'Gliederung: unter den Postfächern „Nach Art“');
+  await art.click(); await a.waitForTimeout(800);
+  ok(await a.locator('.post-verlauf tbody tr', { hasText: 'Statik Anbau' }).count() >= 1 && await a.locator('.post-verlauf [aria-label="Was zeigen"]').count() === 0, '„Mails“: die Mails des Projekts, ohne Chips');
+  ok(await a.locator('.post-verlauf tbody tr', { hasText: 'Statik, Bauantrag' }).count() >= 1, 'Stichwörter in der Liste');
+  await a.locator('.ml-ordner', { hasText: /^mail@example.org · Posteingang/ }).click(); await a.waitForTimeout(1000);
+  ok(await a.locator('.ml-stichworte', { hasText: '#Statik #Bauantrag' }).count() >= 1, 'Stichwörter an der Mail in der Liste');
+  await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: new RegExp(p.werte.name) }).first().click(); await a.waitForTimeout(600);
+  await a.locator('.platz-links').getByText('Verlauf', { exact: true }).click(); await a.waitForTimeout(800);
+  ok(/Mails [1-9]/.test(await a.locator('.post-verlauf [aria-label="Was zeigen"]').innerText()), 'Verlauf: Chip „Mails“ mit Zahl'); }
 ok(!fehler.length, 'keine JavaScript-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

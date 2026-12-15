@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-15-mailarten', zeit: '2026-12-15T14:19', stand: 'NEU', app: 'post', ansicht: 'mails', titel: 'Mails: nach Art und mit Stichwörtern', text: 'Unter „Mails“ steht der Schriftverkehr je Art (Vorgänge, Rügen, Abnahmen …). An Mails lassen sich Stichwörter setzen; der Verlauf zeigt jetzt auch die Mails.' },
   { id: '2026-12-15-neuerordner', zeit: '2026-12-15T13:46', stand: 'd38698c1', app: 'dateien', titel: 'Neuer Ordner beim Ablegen – mit Prüfung', text: 'Beim Ablegen lässt sich gleich ein Unterordner anlegen. Gibt es schon einen ähnlichen, schlägt das Bauportal ihn vor.' },
   { id: '2026-12-15-deckblatt', zeit: '2026-12-15T12:29', stand: '1ee0aaee', app: 'ava', ansicht: 'versand', titel: 'Versand: alles je LV, Assistent fürs Deckblatt', text: 'Termine, Ausschreibungsdaten und Dateien stehen je LV. Fehlt etwas fürs Deckblatt, fragt beim Senden ein Assistent danach – unterbrechen und später weitermachen geht.' },
   { id: '2026-12-15-maengelliste', zeit: '2026-12-15T12:29', stand: '1ee0aaee', app: 'post', titel: 'Abnahme: Mängelliste als eigenes Blatt', text: 'Die Mängel stehen auch in der Karte der Abnahme (mit Fotos); im Ausdruck folgt die Mängelliste als eigenes Blatt mit Unterschriften.' },

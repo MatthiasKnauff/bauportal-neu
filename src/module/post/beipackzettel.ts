@@ -197,6 +197,8 @@ export const eingang: ObjektModell = {
     { name: 'art', titel: 'Art', art: 'auswahl', inListe: true, breite: 120, kartenBreite: 3, gruppe: 'Mail', optionen: MAILARTEN.map((a) => ({ wert: a, titel: a })) },
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', inListe: true, breite: 200, gruppe: 'Mail' },
     { name: 'grund', titel: 'Zugeordnet, weil', art: 'text', spalte: true, breite: 220, gruppe: 'Mail' },
+    // Stichwörter (Wunsch 15.12.2026): frei, bekannte werden beim Tippen vorgeschlagen – filterbar in Mails und Verlauf, auch ohne Projekt
+    { name: 'stichworte', titel: 'Stichwörter', art: 'schlagworte', spalte: true, breite: 200, gruppe: 'Mail' },
     { name: 'vorschau', titel: 'Vorschau', art: 'langtext', gruppe: 'Mail' },
     { name: 'anhaenge', titel: 'Anhänge', art: 'text', spalte: true, breite: 200, gruppe: 'Mail' },
     { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', inListe: true, breite: 80, gruppe: 'Mail' },

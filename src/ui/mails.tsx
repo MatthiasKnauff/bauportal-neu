@@ -17,11 +17,13 @@ import { ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { partnerAdresse } from './freigaben';
 import { anhaengeVon } from '../module/verwaltung/versand';
 import { Zeichen } from './baukasten/zeichen';
+import { woerter } from './baukasten/schlagworte';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, neueKennung, ruf, zustand } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
+import { PostVerlauf, VERLAUF_ARTEN, alleProjekte, verlaufPasst, verlaufZeilen, type VerlaufArt } from './post';
 
 type Postfach = { id: string; adresse: string; eigen: boolean; senden: boolean };
 type Inhalt = { text: string; anhaenge: { id: string; name: string; groesse: number }[]; an: string[]; cc: string[]; nurVorschau: boolean };
@@ -88,7 +90,12 @@ function antwort(m: Zeile, art: 'antworten' | 'allen' | 'weiter', i?: Inhalt): E
     text: signatur() + zitat, von: standardVon(), projekt: m.werte.projekt ? String(m.werte.projekt) : undefined, ...(m.id ? { bezug: m.id } : {}) };
 }
 
+/** Arten unter „Mails“ (ohne Erinnerungen und To-dos – die stehen unter „Alles offen“, Entscheidung 15.12.2026) */
+const ARTEN_UNTER_MAILS = VERLAUF_ARTEN.filter((a) => a.k !== 'alle' && a.k !== 'eingegangen' && a.k !== 'entwurf');
+const imProjekt = (pr: unknown) => alleProjekte() || !projektId() || pr === projektId();
 export function MailsLinks(_: Mitte): JSX.Element {
+  const zeilenJeArt = createMemo(() => verlaufZeilen(imProjekt, []));
+  const artZahl = (k: VerlaufArt) => zeilenJeArt().filter((z) => verlaufPasst(z, k)).length;
   const [jetzt, setJetzt] = createSignal(Date.now());
   const t = setInterval(() => setJetzt(Date.now()), 15000); onCleanup(() => clearInterval(t));
   // im Postausgang, noch nicht hinaus (MC-3 C): zurückholen = aus dem Postausgang nehmen und wieder zum Bearbeiten öffnen
@@ -108,6 +115,10 @@ export function MailsLinks(_: Mitte): JSX.Element {
           <span>{p.adresse} · Posteingang</span><Show when={ungelesen(p.adresse)}><b>{ungelesen(p.adresse)}</b></Show></button>
         <button type="button" class="ml-ordner" classList={{ an: aktuell() === `aus:${p.id}` }} onClick={() => { setOrdner(`aus:${p.id}`); setDirektWahl(null); }}><span>{p.adresse} · Gesendet</span></button>
       </>}</For>
+      {/* je Art (Wunsch 15.12.2026): der Schriftverkehr unter „Mails“ – ein Klick zeigt in der Mitte nur diese Art (wie im Verlauf: dieses oder alle Projekte) */}
+      <small class="ml-ueber">Nach Art{alleProjekte() ? ' · alle Projekte' : ''}</small>
+      <For each={ARTEN_UNTER_MAILS}>{(a) => <button type="button" class="ml-ordner" classList={{ an: aktuell() === `art:${a.k}` }} onClick={() => { setOrdner(`art:${a.k}`); setDirektWahl(null); }}>
+        <span>{a.titel}</span><Show when={artZahl(a.k)}><small>{artZahl(a.k)}</small></Show></button>}</For>
       <Show when={wartend().length}>
         <small class="ml-ueber">Postausgang – noch zurückholbar</small>
         <For each={wartend()}>{(n) => <div class="ml-wartet"><span>„{String(n.werte.betreff ?? '')}“ geht um {zeitText(n.werte.senden_ab).slice(-5)} hinaus</span>
@@ -118,6 +129,10 @@ export function MailsLinks(_: Mitte): JSX.Element {
 }
 
 export function MailsMitte(m: Mitte): JSX.Element {
+  return <Show when={aktuell().startsWith('art:') ? aktuell().slice(4) as VerlaufArt : null} keyed fallback={<MailListe {...m} />}>
+    {(k) => <PostVerlauf {...m} fest={() => ({ ...m.fest(), projekt: projektId() ?? null })} festArt={k} />}</Show>;
+}
+function MailListe(m: Mitte): JSX.Element {
   const [gesendet, { refetch }] = createResource(() => (aktuell().startsWith('aus:') ? aktuell().slice(4) : null), (pf) => ruf<{ mails: Gesendet[] }>(`/api/mail/gesendet?pf=${encodeURIComponent(pf)}`).then((r) => r.mails, (e) => { fehlerMelden(e); return [] as Gesendet[]; }));
   // der ganze Posteingang aus dem Postfach (Wunsch 10.12.2026); Mails mit Eintrag im Bauportal (Projekt, gelesen, erledigt) zeigen diesen
   const [eingangLive, { refetch: eingangNeu }] = createResource(() => (aktuell().startsWith('ein:') ? pfVon(aktuell().slice(4)) : undefined),
@@ -173,6 +188,7 @@ export function MailsMitte(m: Mitte): JSX.Element {
             <span class="ml-kopf"><b>{vonText(x.z)}</b><small>{zeitText(x.z.werte.zeit)}{x.z.werte.anhaenge ? ' · 📎' : ''}</small></span>
             <span class="ml-betreff">{String(x.z.werte.betreff ?? '(ohne Betreff)')}</span>
             <small class="ml-projekt" classList={{ ohne: !x.z.werte.projekt }}>{x.z.werte.projekt ? projektName(String(x.z.werte.projekt)) : 'ohne Projekt – zuordnen'}{x.z.werte.erledigt === true ? ' · erledigt ✓' : ''}</small>
+            <Show when={x.z.werte.stichworte}><small class="ml-stichworte">{woerter(String(x.z.werte.stichworte)).map((w) => `#${w}`).join(' ')}</small></Show>
           </button>) : (
           <button type="button" class="ml-zeile" onContextMenu={(e) => menue(e, x)} onDblClick={() => { const d = direktWahl(); if (d) setMailFenster({ d }); }} classList={{ an: direktWahl()?.mid === (x.l.quelle ?? x.l.id), neu: !liveIstGelesen(x.l) }}
             onClick={() => { m.onWahl(null); setEntwurf(null); setDirektWahl({ pf: pfVon(aktuell().slice(4)) ?? '', art: 'Posteingang', mid: x.l.quelle ?? x.l.id, kopf: `Von ${x.l.vonName || x.l.von} <${x.l.von}>`, betreff: x.l.betreff, zeit: x.l.zeit, live: x.l }); }}>

@@ -34,7 +34,7 @@ import { FeldEingabe } from './baukasten/feld';
 import { Wahltabelle } from './baukasten/wahltabelle';
 import { Zeichen } from './baukasten/zeichen';
 import { druckOeffnen, verzeichnisDrucken } from './druck';
-import { allePositionenVon, angeboteVon, aufmassStand, bedingungenVon, epVon, gaebAusgeben, gpMit, lvZahlen, nachtragNeu, nachtragStandSetzen, name, positionenVon, preiseVon } from './avadaten';
+import { allePositionenVon, angeboteVon, aufmassStand, bedingungenVon, epVon, gpMit, lvZahlen, nachtragNeu, nachtragStandSetzen, name, positionenVon, preiseVon } from './avadaten';
 import { ergaenzungEinfuegen } from './textergaenzung';
 import { PositionElement } from './lvelement';
 import { rechenweg } from '../kern/rechenweg';
@@ -663,7 +663,7 @@ function Unterlagen(p: { lvs: Zeile[]; stand: (l: Zeile) => string; mehrere?: bo
       <span class="pille">immer dabei</span><span class="vr-stand">{p.stand(l)}</span><button type="button" class="knopf klein" onClick={() => druckOeffnen('ava.lv', l.id)}>Ansehen</button></div>
     <Show when={l.werte.versand_ohne_x83 !== true}>
       <div class="vr-datei"><Zeichen name="datei_runter" groesse={16} /><span><b>LV {name(l)}.x83</b><small>LV als GAEB-Datei – für die Kalkulation der Bieter:innen</small></span>
-        <span class="vr-stand">{p.stand(l)}</span><button type="button" class="knopf klein" disabled={!positionenVon(l.id).length} onClick={() => gaebAusgeben(l)}>Herunterladen</button></div></Show>
+        <span class="vr-stand">{p.stand(l)}</span></div></Show>
     <For each={unterlagenVon(l)}>{(d) => (
       <div class="vr-datei"><Zeichen name="dateien" groesse={16} /><span><b>{String(d.werte.name ?? '')}</b><small>{d.werte.ort === 'ablage' ? 'im Projektordner' : 'im Bauportal'}{d.werte.groesse ? ` · ${groesse(Number(d.werte.groesse))}` : ''}</small></span>
         <span class="vr-stand">{zuletzt(l) && String(d.werte.eingang ?? '') > zuletzt(l) ? 'neu seit dem letzten Versand' : zuletzt(l) ? `verschickt am ${datum(zuletzt(l))}` : 'noch nicht verschickt'}</span>
