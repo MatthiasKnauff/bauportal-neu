@@ -22,6 +22,7 @@ import { lebende } from './unterbau/abgleich';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import { FeldEingabe } from './baukasten/feld';
+import { ziehenAmFenster } from './unterbau/ziehen';
 
 export interface StartApp { id: string; name: string; beschreibung: string; zeichen?: string; kacheln?: { ansicht: string; titel: string; beschreibung: string; zeichen: string }[] }
 interface Stueck { id: string; titel: string; projekt?: string; zeichen?: string; app: string; ansicht?: string; text?: string; widget?: (p: { onApp: (modul: string, ansicht?: string) => void }) => JSX.Element }
@@ -124,8 +125,8 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
     const t = teile().find((x) => x.i === id); if (!t) return;
     const el = (e.currentTarget as HTMLElement).closest('.st-teil') as HTMLElement, r = el.getBoundingClientRect();
     druck = { id, art, x0: e.clientX, y0: e.clientY, t: { ...t }, dx: e.clientX - r.left, dy: e.clientY - r.top, bewegt: false };
-    // am Fenster lauschen: beim Ziehen wird das Teil neu gezeichnet, und losgelassen wird oft außerhalb des Rasters
-    addEventListener('pointermove', bewegen); addEventListener('pointerup', los); addEventListener('pointercancel', los);
+    // am Fenster lauschen (Baustein): beim Ziehen wird das Teil neu gezeichnet, und losgelassen wird oft außerhalb des Rasters
+    ziehenAmFenster(bewegen, los, e);
     e.preventDefault(); e.stopPropagation();
   };
   // Am oberen/unteren Rand rollt die Seite mit (05.12.2026: nach unten ziehen ging nicht weiter als bis zum Fensterrand)
@@ -164,7 +165,6 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
   };
   const los = () => {
     clearInterval(rollen); rollen = undefined; letztes = null;
-    removeEventListener('pointermove', bewegen); removeEventListener('pointerup', los); removeEventListener('pointercancel', los);
     const d = druck; druck = null;
     const ziel = ordnerZiel(); setOrdnerZiel(null);
     if (d && !d.bewegt && d.art === 'ziehen' && d.id.startsWith('o:')) { const el = document.querySelector<HTMLElement>(`.st-teil[data-id="${d.id}"]`); if (el) setOffen(offen()?.id === d.id ? null : { id: d.id, el }); }   // beim Einrichten: Klick öffnet den Ordner (Name, ✕ heraus)

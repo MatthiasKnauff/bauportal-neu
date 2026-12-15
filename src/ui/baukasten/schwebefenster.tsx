@@ -8,6 +8,7 @@ import { holen, merken } from '../unterbau/speicher';
 import { Kreuz } from './kreuz';
 import { herausziehen, hereinholen, type Loesart } from '../unterbau/ausserhalb';
 import { FensterHinaus, HinausKnopf } from './hinausknopf';
+import { ziehenAmFenster } from '../unterbau/ziehen';
 
 /** hg: Höhe, an der Ecke gezogen (05.12.2026 – vorher „h“, gemerkt auch ohne Ziehen; das alte gilt nicht mehr) */
 interface Lage { x: number; y: number; b?: number; hg?: number }
@@ -62,8 +63,7 @@ export function Schwebefenster(p: { titel: string; onZu: () => void; children: J
     const r = feld.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     kopf.setPointerCapture(e.pointerId);
     const bewegen = (m: PointerEvent) => setzen(m.clientX - dx, m.clientY - dy);
-    const los = (m: PointerEvent) => { kopf.removeEventListener('pointermove', bewegen); kopf.removeEventListener('pointerup', los); setzen(m.clientX - dx, m.clientY - dy); speichern(); };
-    kopf.addEventListener('pointermove', bewegen); kopf.addEventListener('pointerup', los);
+    ziehenAmFenster(bewegen, (m) => { setzen(m.clientX - dx, m.clientY - dy); speichern(); }, e);
   };
   const taste = (e: KeyboardEvent) => {
     if (!feld.contains(feld.ownerDocument.activeElement) || e.defaultPrevented) return;

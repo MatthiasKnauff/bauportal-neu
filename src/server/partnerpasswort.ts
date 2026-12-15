@@ -20,10 +20,13 @@ function pruefen(pw: string, gespeichert: string): boolean {
 }
 /** Wessen Passwort gilt: ein Link, der zu einem Sammel-Link gehört (mehrere LVs einer Firma, Entscheidung 14.12.2026), teilt dessen
  *  Passwort und Anmeldung – sonst der Link selbst. */
-async function schluessel(db: Db, freigabe: string): Promise<string> {
-  return String((await db.query(`select id from o_freigabe where inhalt = 'angebote' and not geloescht and zurueckgezogen is not true
-    and $1::text = any(string_to_array(ziel, ',')) limit 1`, [freigabe])).rows[0]?.id ?? freigabe);
+/** Der Sammel-Link, zu dem ein Link gehört (oder keiner) – auch für den Weg zurück zur Übersicht (partner.ts) */
+export async function sammelLinkVon(db: Db, freigabe: string): Promise<{ id: string; schluessel: string } | null> {
+  const z = (await db.query(`select id, schluessel from o_freigabe where inhalt = 'angebote' and not geloescht and zurueckgezogen is not true
+    and $1::text = any(string_to_array(ziel, ',')) limit 1`, [freigabe])).rows[0];
+  return z ? { id: String(z.id), schluessel: String(z.schluessel) } : null;
 }
+const schluessel = async (db: Db, freigabe: string): Promise<string> => (await sammelLinkVon(db, freigabe))?.id ?? freigabe;
 const zeile = async (db: Db, freigabe: string) => (await db.query('select * from kern_partner_passwort where freigabe = $1', [freigabe])).rows[0] as
   { hash: string; fehl: number; gesperrt_bis: Date | null; zurueck_hash: string | null; zurueck_bis: Date | null; zurueck_zuletzt: Date | null } | undefined;
 

@@ -5,6 +5,7 @@ import { Show, createSignal } from 'solid-js';
 import { aufgeklappt } from './aufgeklappt';
 import { Portal } from 'solid-js/web';
 import { portalZiel } from '../unterbau/ausserhalb';
+import { ziehenAmFenster } from '../unterbau/ziehen';
 
 const hexAus = (h: number, s: number, v: number): string => {
   const f = (n: number) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
@@ -39,8 +40,7 @@ export function Farbwahl(p: { wert: string; onWert: (hex: string) => void; titel
     const el = e.currentTarget as HTMLElement; el.setPointerCapture(e.pointerId);
     const lage = (x: PointerEvent) => { const r = el.getBoundingClientRect(); setzen(Math.min(1, Math.max(0, (x.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (x.clientY - r.top) / r.height))); };
     lage(e);
-    const weg = () => { el.removeEventListener('pointermove', lage); el.removeEventListener('pointerup', weg); };
-    el.addEventListener('pointermove', lage); el.addEventListener('pointerup', weg);
+    ziehenAmFenster(lage, undefined, e);
   };
   const uebernehmen = () => { zu(); p.onWert(hex()); };
   const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && offen()) { e.stopPropagation(); zu(); } };

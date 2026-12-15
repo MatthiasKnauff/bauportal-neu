@@ -109,15 +109,12 @@ export function spaltenwahl<S extends Spaltenart>(schluessel: string, moeglich: 
           if (!laeuft) { if (Math.abs(ev.clientX - x0) < 6) return; laeuft = true; }
           const u = unter(ev); if (u) setZug({ was: n, ...u });
         };
-        const ende = () => { removeEventListener('pointermove', bewegt); removeEventListener('pointerup', los); removeEventListener('keydown', taste, true); setZug(null); };
-        const los = () => {
-          const z = zug(); ende(); if (!laeuft || !z) return;
+        ziehenAmFenster(bewegt, () => {
+          const z = zug(); setZug(null); if (!laeuft || !z) return;
           // der Klick nach dem Ziehen sortiert nicht
           addEventListener('click', (k) => { k.stopPropagation(); k.preventDefault(); }, { capture: true, once: true });
           this_.setzen(z.was, z.ziel, z.seite);
-        };
-        const taste = (ev: KeyboardEvent) => { if (ev.key === 'Escape' && laeuft) { ev.stopPropagation(); laeuft = false; ende(); } };
-        addEventListener('pointermove', bewegt); addEventListener('pointerup', los); addEventListener('keydown', taste, true);
+        }, e, () => { if (!laeuft) return false; laeuft = false; setZug(null); return true; });
       },
     }),
     /** Griff an der rechten Kante eines Spaltenkopfs – in jeder Tabelle gleich, wie in Excel: ziehen ändert die Breite dieser

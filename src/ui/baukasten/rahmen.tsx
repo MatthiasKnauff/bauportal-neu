@@ -17,6 +17,7 @@ import { handy, handystufe, nurAnsehen, setHandyPlus } from '../unterbau/geraet'
 import { ruf, zustand } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
 import { merkenText, holenText } from '../unterbau/speicher';
+import { ziehenAmFenster } from '../unterbau/ziehen';
 
 /** Was das Portal jeder Ansicht mitgibt: die Reiter der App und Rückgängig/Wiederholen. */
 /** Wie weit die linke Seite je App gerollt ist: jede Ansicht baut ihren Rahmen neu – beim Wechsel der Ansicht bleibt die
@@ -58,8 +59,7 @@ export function Griff(p: { titel: string; wert: number; min: number; max: number
     const start = pos(e), w0 = p.wert, el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId); el.classList.add('zieht');
     const bewegen = (m: PointerEvent) => p.onWert(klemmen(w0 + (pos(m) - start) * p.richtung));
-    const los = () => { el.removeEventListener('pointermove', bewegen); el.removeEventListener('pointerup', los); el.classList.remove('zieht'); p.onFertig(p.wert); };
-    el.addEventListener('pointermove', bewegen); el.addEventListener('pointerup', los);
+    ziehenAmFenster(bewegen, () => { el.classList.remove('zieht'); p.onFertig(p.wert); }, e);
   };
   const taste = (e: KeyboardEvent) => {
     const d = e.key === (p.waagerecht ? 'ArrowUp' : 'ArrowLeft') ? -16 : e.key === (p.waagerecht ? 'ArrowDown' : 'ArrowRight') ? 16 : 0;

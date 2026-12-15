@@ -7,6 +7,7 @@
 import { For, Show, createSignal, onCleanup, type JSX } from 'solid-js';
 import { hm, type Eintrag } from '../module/zeiten/rechnen';
 import { zeigeMenue, type Menuepunkt } from './baukasten/kontextmenue';
+import { ziehenAmFenster } from './unterbau/ziehen';
 
 /** Was der Strahl zeigt – ein Tag. */
 export interface StrahlTag {
@@ -104,8 +105,7 @@ function lasso(e: PointerEvent) {
     document.querySelectorAll<HTMLElement>('.zs:not(.fest) .zs-b[data-mark]').forEach((b) => { const q = b.getBoundingClientRect(); if (q.right > l && q.left < r && q.bottom > t && q.top < u) neu.add(b.dataset.mark!); });
     setMarkiert(neu);
   };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (box) { box.remove(); lassoBis = Date.now(); } else if (!dazu) setMarkiert(new Set<string>()); };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+    ziehenAmFenster(mv, () => { if (box) { box.remove(); lassoBis = Date.now(); } else if (!dazu) setMarkiert(new Set<string>()); }, e);
 }
 const [kartenZug, setKartenZug] = createSignal<{ karte: Karte; x: number; y: number } | null>(null);
 
@@ -132,8 +132,7 @@ export function Ausschnitt(p: { bereich: [number, number]; setzen: (x: [number, 
     const a0 = m0 >= a && m0 <= b ? a : m0 - (b - a) / 2, x0 = e.clientX;
     if (a0 !== a) p.setzen(ausschnitt(a0, a0 + b - a));
     const mv = (ev: PointerEvent) => { const v = a0 + ((ev.clientX - x0) / r.width) * TAG; p.setzen(ausschnitt(v, v + b - a)); };
-    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+        ziehenAmFenster(mv, undefined, e);
   };
   return <div class="zs-zoom">
     <button type="button" class="knopf klein" title="Mehr vom Tag zeigen (Strg + Mausrad)" aria-label="Verkleinern" onClick={() => p.setzen(zoomen(p.bereich, 1 / 0.6))}>−</button>
@@ -181,8 +180,7 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
       const ro = oben.getBoundingClientRect();
       setZug({ key, von: v, bis: z, oben: ev.clientY >= ro.top - 6 && ev.clientY <= ro.bottom + 6 });
     };
-    const up = (ev: PointerEvent) => {
-      removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+    ziehenAmFenster(mv, (ev: PointerEvent) => {
       const z = zug(); setZug(null); setZielTag('');
       if (!bewegt || !z) { klick?.(ev); return; }
       const ziel = art === 'e' && modus === 'mitte' && p.aktionen.andererTag ? bahnTag(ev.clientX, ev.clientY) : '';
@@ -191,8 +189,7 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
       else if (art === 'v') { if (z.oben) p.aktionen.vorschlag(p.d.vorschlaege[Number(key.slice(1))]!, z.von, z.bis); }
       else if (art === 'p') { const P = p.d.pausen.map((x) => [...x] as [number, number]); P[Number(key.slice(1))] = [z.von, z.bis]; p.aktionen.pausen(P, 'Pause verschoben'); }
       else p.aktionen.kommenGehen(art === 'k' ? 'kommen' : 'gehen', z.von);
-    };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+    }, e);
     void el;
   };
   const lage = (key: string, von: number, bis: number) => { const z = zug(); return z && z.key === key ? [z.von, z.bis] as const : [von, bis] as const; };
@@ -290,8 +287,7 @@ export function Ablage(p: { karten: Karte[]; frei?: (text: string) => void }): J
     if (e.button !== 0) return; e.preventDefault();
     setKartenZug({ karte: k, x: e.clientX, y: e.clientY });
     const mv = (ev: PointerEvent) => setKartenZug({ karte: k, x: ev.clientX, y: ev.clientY });
-    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); for (const f of ablageZiele) f(); setKartenZug(null); };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+        ziehenAmFenster(mv, () => { for (const f of ablageZiele) f(); setKartenZug(null); }, e);
   };
   return <div class="zs-ablage" aria-label="In den Strahl ziehen"><small>In den Strahl ziehen:</small>
     <For each={p.karten}>{(k) => <span class="zs-karte" classList={{ pause: !!k.pause }} style={{ '--pf': k.pause ? 'var(--text-still)' : projektFarbe(k.projekt) }} onPointerDown={zieh(k)} title={`${k.titel} – in den Strahl ziehen`}>{k.pause ? '☕ ' : ''}{k.titel}

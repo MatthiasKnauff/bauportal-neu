@@ -3,6 +3,8 @@
 // wandern alle; mit Strg wird kopiert. Hält man über einem zugeklappten Punkt kurz still, klappt er auf. Am Rand rollt die
 // Fläche mit; Esc bricht ab. Wohin es geht und was beim Loslassen geschieht, sagt die Ansicht.
 
+import { ziehenAmFenster } from '../unterbau/ziehen';
+
 /** Kurz stillhalten über einem zugeklappten Punkt, dann klappt er auf (ms). */
 export const AUFKLAPPEN_NACH = 600;
 const SCHWELLE = 6;
@@ -44,8 +46,6 @@ export function zeilenZiehen<Z>(o: {
     const r = o.rollen.getBoundingClientRect(), d = letzte.clientY < r.top + 30 ? -12 : letzte.clientY > r.bottom - 30 ? 12 : 0;
     if (d) { o.rollen.scrollTop += d; bewegt(letzte); }
   }, 30);
-  const ende = () => { removeEventListener('pointermove', bewegt); removeEventListener('pointerup', los); removeEventListener('keydown', taste, true); clearInterval(rand); if (warten) clearTimeout(warten.uhr); o.onZug(null); };
-  const los = (ev: PointerEvent) => { const z = zug; ende(); if (z) { z.kopie = ev.ctrlKey || ev.metaKey; o.onAblegen(z); } };
-  const taste = (ev: KeyboardEvent) => { if (ev.key === 'Escape' && ids) { ev.preventDefault(); ev.stopPropagation(); zug = null; ende(); } };
-  addEventListener('pointermove', bewegt); addEventListener('pointerup', los); addEventListener('keydown', taste, true);
+  const ende = () => { clearInterval(rand); if (warten) clearTimeout(warten.uhr); o.onZug(null); };
+  ziehenAmFenster(bewegt, (ev) => { const z = zug; ende(); if (z) { z.kopie = ev.ctrlKey || ev.metaKey; o.onAblegen(z); } }, o.start, () => { if (!ids) return false; zug = null; ende(); return true; });
 }

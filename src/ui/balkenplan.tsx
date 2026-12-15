@@ -4,6 +4,7 @@
 // Bedienung wie gewohnt: Zelle anklicken und lostippen, F2, Enter/Tab/Esc; Einfg, Entf; Alt+Umschalt+Pfeile gliedern und
 // verschieben; Balken ziehen (verschieben), rechte Kante ziehen (Dauer), Punkt am Balkenende auf einen anderen ziehen (verknüpfen).
 import { projektTitel } from '../kern/werttext';
+import { ziehenAmFenster } from './unterbau/ziehen';
 import { tasteAusFenster } from './baukasten/tasten';
 import { leistungOeffnen } from './leistungsfenster';
 import { freigeben } from './freigaben';
@@ -289,8 +290,7 @@ export function Balkenplan(p: Mitte) {
   const teilerZiehen = (e: PointerEvent) => {
     if (e.button !== 0) return; e.preventDefault();
     const el = e.currentTarget as HTMLElement, x0 = e.clientX, w0 = breiteT(); el.setPointerCapture(e.pointerId);
-    el.onpointermove = (m) => setTeilWunsch(Math.round(w0 + m.clientX - x0));
-    el.onpointerup = () => { el.onpointermove = null; el.onpointerup = null; };
+    ziehenAmFenster((m) => setTeilWunsch(Math.round(w0 + m.clientX - x0)), undefined, e);
   };
 
   // ---------- Tabelle: Zeiger, Bearbeiten ----------
@@ -580,8 +580,7 @@ export function Balkenplan(p: Mitte) {
     if (art === 'link') {
       mausY = e.clientY; linkZeigen(e.clientX, e.clientY);
       const zieh = (m: PointerEvent) => { mausX = m.clientX; mausY = m.clientY; linkZeigen(m.clientX, m.clientY); };
-      const los = (u: PointerEvent) => { removeEventListener('pointermove', zieh); removeEventListener('pointerup', los); loslassen(u); };
-      addEventListener('pointermove', zieh); addEventListener('pointerup', los);
+      ziehenAmFenster(zieh, loslassen);
     }
     mitrollen(e.clientX);
   };

@@ -16,6 +16,7 @@ import { sicht } from './unterbau/abgleich';
 import { holen, merken } from './unterbau/speicher';
 import { karteDrucken } from './druck';
 import { massstabAus } from '../kern/kartendruck';
+import { ziehenAmFenster } from './unterbau/ziehen';
 
 interface Werte { punkt: { e: number; n: number }; flurstuecke: Flurstueck[]; werte: Record<string, string | number>; richtwerte: Richtwert[]; hinweise: string[] }
 const [offen, setOffen] = createSignal<{ projekt: string } | null>(null);
@@ -50,15 +51,13 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
     e.preventDefault(); feld.setPointerCapture(e.pointerId);
     const x0 = e.clientX, y0 = e.clientY;
     const bewegt = (x: PointerEvent) => setZug({ x: x.clientX - x0, y: x.clientY - y0 });
-    const fertig = (ev: PointerEvent) => {
-      feld.removeEventListener('pointermove', bewegt); feld.removeEventListener('pointerup', fertig);
+    ziehenAmFenster(bewegt, (ev: PointerEvent) => {
       const z = zug(); setZug({ x: 0, y: 0 });
       if (Math.abs(z.x) + Math.abs(z.y) > 3) { p.onMitte({ e: p.mitte.e - z.x * mpp(), n: p.mitte.n + z.y * mpp() }); return; }
       // ein Klick (kaum bewegt): diese Stelle wählen
       const r = feld.getBoundingClientRect();
       p.onPunkt?.({ e: Math.round((p.mitte.e + (ev.clientX - r.left - r.width / 2) * mpp()) * 100) / 100, n: Math.round((p.mitte.n - (ev.clientY - r.top - r.height / 2) * mpp()) * 100) / 100 });
-    };
-    feld.addEventListener('pointermove', bewegt); feld.addEventListener('pointerup', fertig);
+    }, e);
   };
   const rad = (e: WheelEvent) => { e.preventDefault(); p.onStufe(Math.max(0, Math.min(STUFEN.length - 1, p.stufe + (e.deltaY > 0 ? 1 : -1)))); };
   // Punkte: Lage im Bild aus dem Abstand zur Mitte

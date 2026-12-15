@@ -28,7 +28,7 @@ import { ANGEBOT_SKRIPT, angebotZu, auftragHtml, angebotHtml, angebotLage, vorsc
 import { datumText as datum, heuteIso, zeitBerlin } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
 import { htmlText as sicher } from '../kern/xml';
-import { festlegen, passwortPruefen, zugang, zugangHtml, zuruecksetzenAnfordern, zuruecksetzenGilt } from './partnerpasswort';
+import { festlegen, passwortPruefen, sammelLinkVon, zugang, zugangHtml, zuruecksetzenAnfordern, zuruecksetzenGilt } from './partnerpasswort';
 import { jsonAus } from '../kern/werttext';
 import { MAILDATEI, mailLinkDatei } from './maildatei';
 
@@ -268,8 +268,8 @@ function sammelHtml(lvs: Awaited<ReturnType<typeof sammelLvs>>): string {
 }
 /** Gehört ein LV-Link zu einem Sammel-Link, führt oben ein Link zurück zur Übersicht. */
 async function zurSammlung(db: Db, freigabe: string): Promise<string> {
-  const z = (await db.query(`select schluessel from o_freigabe where inhalt = 'angebote' and not geloescht and zurueckgezogen is not true and $1::text = any(string_to_array(ziel, ',')) limit 1`, [freigabe])).rows[0];
-  return z ? `<p class="sammel-zurueck"><a href="/partner/${encodeURIComponent(String(z.schluessel))}">← alle Leistungsverzeichnisse</a></p>` : '';
+  const z = await sammelLinkVon(db, freigabe);
+  return z ? `<p class="sammel-zurueck"><a href="/partner/${encodeURIComponent(z.schluessel)}">← alle Leistungsverzeichnisse</a></p>` : '';
 }
 
 export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; eingang: Eingangsstelle; dateien: Partnerdateien }): void {

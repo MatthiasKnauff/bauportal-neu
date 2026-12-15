@@ -6,6 +6,7 @@ import type { Zeile } from '../kern/befehl';
 import { ARTEN, ARTEN_JE_TYP, FORMEN, LA_TITEL, SPROSSEN, TYPEN, aufbauVon, vorlagenFuer, aufheben, blattAendern, blaetter, feldMass, fensterMasse, finde, istBlatt, ohneIds, stulpMoeglich,
   stulpUm, teilen, typSetzen, typenZurArt, zeichne, type Art, type Aufbau, type Form, type Massziel, type Typ, type Zeichnung } from '../module/ava/fensterbau';
 import { ausfuehren } from './unterbau/abgleich';
+import { ziehenAmFenster } from './unterbau/ziehen';
 import { ElementZubehoer } from './fensterzubehoer';
 import { istFensterArt } from '../module/ava/tueren';
 import { darf } from './unterbau/api';
@@ -106,8 +107,7 @@ function fensterLogik(p: { zeile: Zeile }) {
     if (!r || istBlatt(r.k)) return;
     const summe = r.k.teile.reduce((u, v) => u + v.g, 0) || 1, ist = laenge * r.k.teile[x.i]!.g / summe;
     const weiter = (ev: PointerEvent) => setEntwurf(feldMass(a0, x.teilung, x.i, ist + ((x.richtung === 'v' ? ev.clientX : ev.clientY) - start) * faktor / s0, laenge));
-    const los = () => { window.removeEventListener('pointermove', weiter); window.removeEventListener('pointerup', los); const n = entwurf(); setEntwurf(null); if (n) speichern(n, 'Pfosten verschoben'); };
-    window.addEventListener('pointermove', weiter); window.addEventListener('pointerup', los);
+    ziehenAmFenster(weiter, () => { const n = entwurf(); setEntwurf(null); if (n) speichern(n, 'Pfosten verschoben'); }, e);
   };
   return { darfIch, a, b, h, sel, setSel, bauarten, z, fsel, fund, blatt, speichern, vorlageAn, mass, massSetzen, massAendern, ziehen };
 }

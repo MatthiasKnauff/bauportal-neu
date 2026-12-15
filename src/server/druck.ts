@@ -49,10 +49,15 @@ async function einstellungenVon(c: Verbindung, ausdruck: string): Promise<Einste
   return e;
 }
 
-export async function seiteBauen(db: Db, register: Modulregister, wer: Absender, ausdruckId: string, objektId: string, ohne: string[] = [], mitSkizze = false, karte?: KartenAuftrag): Promise<{ html: string; briefbogen?: { daten: Buffer; alle: boolean }; anlagen: { daten: Buffer; marken: Marke[] }[]; name: string; projekt: string | null; projektdaten: Projektdaten | undefined; ordner: string; d: Druckdaten; e: Einstellungen; unterschrieben: boolean }> {
+/** Der Ausdruck mit seinem Modell – einmal statt an jeder Stelle */
+function ausdruckVon(register: Modulregister, ausdruckId: string) {
   const a = register.ausdrucke.find((x) => x.id === ausdruckId);
   if (!a) throw new Ablehnung('Diesen Ausdruck gibt es nicht');
-  const m = register.modell(a.objekt)!;
+  return { a, m: register.modell(a.objekt)! };
+}
+
+export async function seiteBauen(db: Db, register: Modulregister, wer: Absender, ausdruckId: string, objektId: string, ohne: string[] = [], mitSkizze = false, karte?: KartenAuftrag): Promise<{ html: string; briefbogen?: { daten: Buffer; alle: boolean }; anlagen: { daten: Buffer; marken: Marke[] }[]; name: string; projekt: string | null; projektdaten: Projektdaten | undefined; ordner: string; d: Druckdaten; e: Einstellungen; unterschrieben: boolean }> {
+  const { a, m } = ausdruckVon(register, ausdruckId);
   const t = await alsBenutzer(db, wer, async (c) => {
     // ohne Eintrag (a.frei, z. B. die Karte einer Anschrift): leere Werte – Platzhalter nur Büro, Datum und extra
     const zeile = a.frei && !objektId ? {} : (await c.query(`select * from ${tabelle(m.name)} where id = $1 and not geloescht`, [objektId])).rows[0];
@@ -197,9 +202,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
 
 /** Mehrere Einträge in einem PDF (z. B. ausgewählte Tagesberichte) – jeder wie einzeln gedruckt, nacheinander. */
 export async function seitenBauen(db: Db, register: Modulregister, wer: Benutzer, ausdruckId: string, ids: string[], ohne: string[] = []): Promise<{ html: string; name: string }> {
-  const a = register.ausdrucke.find((x) => x.id === ausdruckId);
-  if (!a) throw new Ablehnung('Diesen Ausdruck gibt es nicht');
-  const m = register.modell(a.objekt)!;
+  const { a, m } = ausdruckVon(register, ausdruckId);
   const teile: Seite[] = [];
   for (const id of ids) teile.push(await seiteBauen(db, register, wer, ausdruckId, id, ohne));
   if (teile.length === 1) return { html: teile[0]!.html, name: teile[0]!.name };
