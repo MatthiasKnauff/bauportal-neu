@@ -49,7 +49,7 @@ export interface LvUnterzeile { id: string; titel: string; marke?: string; klein
 /** Stellschrauben: zusatz – Text unter dem LV-Namen; wert – Betrag rechts statt der geschätzten Summe (mit wertTitel als Spaltenkopf);
  *  unter – Zeilen unter dem LV (aufklappbar, das gewählte LV ist offen); ohne children steht die Liste allein in der Mitte (breit). */
 export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; wert?: (lv: Zeile) => number | null; wertTitel?: string; unter?: (lv: Zeile) => LvUnterzeile[]; children?: JSX.Element }): JSX.Element {
-  const lvs = () => lebende('lv').filter((l) => l.werte.projekt === projektId() && !l.werte.archiviert).sort(lvFolge);
+  const lvs = () => p.m.alle().filter((l) => l.werte.projekt === projektId() && !l.werte.archiviert).sort(lvFolge);   // die LVs dieser Ansicht (Stellschraube „nur“)
   const projekt = () => sicht.projekt?.[projektId() ?? '']?.werte;
   const summe = (l: Zeile) => (p.wert ? p.wert(l) ?? 0 : summeGeschaetzt(positionenVon(l.id)));
   const [zu, setZu] = createSignal(false);   // Baum wie bisher: das Projekt klappt seine LVs auf und zu

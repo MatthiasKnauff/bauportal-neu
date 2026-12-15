@@ -353,7 +353,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   spaltePasstZeile = (z, f) => f.every(([id, t]) => { const s = spalteVon(id); return !s || spalteFilterPasst(id === 'kurztext' ? `${z.oz} ${wert(z, s)} ${String(nachId(z.id)?.werte.langtext ?? '')}` : wert(z, s), t); });
   // die LVs des Projekts (das gewählte offen, die anderen als Ordner), das Archiv nur, wenn es gewählt ist
   // ein gelöschtes LV, dessen Kette bleibt (lv_weg), steht nicht mehr in der Ausschreibung (LV bearbeiten) – in den übrigen Ansichten mit „LV gelöscht“
-  const lvs = createMemo(() => lebende('lv').filter((l) => l.werte.projekt === projektId() && (!l.werte.archiviert || l.id === lv()?.id) && !(p.struktur && l.werte.lv_weg)).sort(lvFolge));
+  // p.m.alle(): die LVs dieser Ansicht – mit ihrer Stellschraube „nur“ (z. B. keine Sammel-LVs der Rechnungen ohne Auftrag unter Leistungsverzeichnis, 15.12.2026)
+  const lvs = createMemo(() => p.m.alle().filter((l) => l.werte.projekt === projektId() && (!l.werte.archiviert || l.id === lv()?.id) && !(p.struktur && l.werte.lv_weg)).sort(lvFolge));
   const vorher = () => lvs().slice(0, Math.max(0, lvs().findIndex((l) => l.id === lv()?.id)));
   const nachher = () => lvs().slice(lvs().findIndex((l) => l.id === lv()?.id) + 1);
   const projekt = () => sicht.projekt?.[projektId() ?? ''];

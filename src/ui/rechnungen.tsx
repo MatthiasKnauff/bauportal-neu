@@ -62,9 +62,9 @@ function Kopf(p: { r: Zeile }): JSX.Element {
   const frist = () => pruefFrist(p.r.werte.eingang, p.r.werte.art);
   return (
     <div class="re-kopf">
-      {/* eine Zeile wie bisher: Rechnungsnr. · Datum · Eingang · gefordert · Einb. % */}
+      {/* eine Zeile wie bisher: Rechnungsnr. · Datum · Eingang · gefordert · Einb. % (Einzelrechnung, Rechnung ohne Auftrag: ohne Einbehalt – er gilt dort nicht, 15.12.2026) */}
       <div class="re-kopf-zeile"><RFeld r={p.r} n="nummer" titel="Rechnungsnr." /><RFeld r={p.r} n="datum" titel="Datum" /><RFeld r={p.r} n="eingang" titel="Eingang" />
-        <RFeld r={p.r} n="betrag" titel={ketteVon(p.r) === null ? 'gefordert netto' : 'gefordert (kumuliert, netto)'} /><RFeld r={p.r} n="einbehalt" titel="Einb. %" /></div>
+        <RFeld r={p.r} n="betrag" titel={ketteVon(p.r) === null ? 'gefordert netto' : 'gefordert (kumuliert, netto)'} /><Show when={!EINZELN.has(String(p.r.werte.art))}><RFeld r={p.r} n="einbehalt" titel="Einb. %" /></Show></div>
       <Show when={p.r.werte.art === 'schluss'}><RFeld r={p.r} n="abnahme" titel="Abnahme erfolgt am" />
         <Show when={!p.r.werte.abnahme}><p class="fehler-text klein-text">⚠ Abnahme noch nicht eingetragen. Ohne Abnahme ist die Schlusszahlung nicht fällig (§ 641 BGB, § 16 Abs. 3 VOB/B) und die Verjährungsfrist für Mängelansprüche beginnt nicht.</p></Show></Show>
       <Show when={!dokumentDer(p.r) && darfSchreiben(p.r)}><p><button type="button" class="knopf klein" title="PDF, Scan oder Foto der Rechnung: Angaben, Mengen laut Firma und die Stellen der Zahlen für „Prüfen im Dokument“" onClick={() => belegDazu(p.r)}>Rechnung der Firma dazulegen …</button></p></Show>
@@ -237,7 +237,10 @@ function Leistung(p: { r: Zeile; zumAufmass?: () => void }): JSX.Element {
   return (
     <div class="re-leistung">
       <Show when={nachAufmass(p.r)} fallback={<>
-        <Show when={p.r.werte.art !== 'stundenlohn' && !zeilenDer(p.r).length}><RFeld r={p.r} n="geprueft" titel={p.r.werte.art === 'sicherheit' ? 'freigegebener Betrag netto in € (leer: der vorbelegte)' : ketteVon(p.r) === null ? 'geprüfter Betrag netto in €' : 'geprüfter Leistungsstand netto (kumuliert) in €'} /></Show>
+        {/* daneben die Forderung und „wie gefordert“ (15.12.2026: das Feld lief allein über die ganze Breite) */}
+        <Show when={p.r.werte.art !== 'stundenlohn' && !zeilenDer(p.r).length}><div class="re-geprueft"><RFeld r={p.r} n="geprueft" titel={p.r.werte.art === 'sicherheit' ? 'freigegebener Betrag netto in € (leer: der vorbelegte)' : ketteVon(p.r) === null ? 'geprüfter Betrag netto in €' : 'geprüfter Leistungsstand netto (kumuliert) in €'} />
+          <Show when={p.r.werte.art !== 'sicherheit' && zahl(p.r.werte.betrag)}><span class="re-gefordert">gefordert <b>{eur(zahl(p.r.werte.betrag))} €</b></span>
+            <Show when={darfSchreiben(p.r) && zahl(p.r.werte.geprueft) !== zahl(p.r.werte.betrag)}><button type="button" class="knopf klein" onClick={() => setze(p.r, { geprueft: zahl(p.r.werte.betrag) }, 'geprüft wie gefordert')}>＝ wie gefordert</button></Show></Show></div></Show>
         <Zeilen r={p.r} /></>}>
         <p class="re-zahlen"><span>Leistungsstand nach Aufmaß <b>{eur(leistungJetzt(p.r))} €</b></span>
           <Show when={vergleich()?.firma}><span>laut Firma <b>{eur(vergleich()!.laut)} €</b></span></Show>
@@ -292,7 +295,7 @@ export function RechnungLeiter(p: { rechnung: Zeile }): JSX.Element {
         <tr classList={{ summe: !!z.summe, hinweis: !!z.hinweis, 'lt-aus': !!z.aus, 'lt-zieh': !!z.zug && darfZiehen(z.zug) }} onPointerDown={(e) => { if (z.zug) greifen(e, z.zug); }}
           title={z.zug && darfZiehen(z.zug) ? 'Ziehen: auf die andere Seite der Umsatzsteuer (netto ↔ brutto)' : undefined}>
           <td class="lt-schalter"><Show when={z.schalter}><Schalter titel="" wert={!z.aus} gesperrt={!darfSchreiben(p.rechnung)} onWert={(an) => abzugSchalten(p.rechnung, z.schalter!, an, bed())} /></Show></td>
-          <td>{z.titel}<Show when={z.abweichend}><span class="lt-abw">bei dieser Rechnung {z.aus ? 'aus' : 'an'} – im Auftrag {z.aus ? 'an' : 'aus'}</span></Show></td>
+          <td><Show when={z.zug?.art === 'rechnung' && darfSchreiben(p.rechnung) && z.zug} fallback={z.titel}>{(q) => <EinmalZeile r={p.rechnung} id={q().id} />}</Show><Show when={z.abweichend}><span class="lt-abw">bei dieser Rechnung {z.aus ? 'aus' : 'an'} – im Auftrag {z.aus ? 'an' : 'aus'}</span></Show></td>
           <td class="zahl"><Show when={z.schalter === 'strafe' && !z.aus && darfSchreiben(p.rechnung)} fallback={`${eur(z.betrag)} €`}>
             <input class="lt-strafe" inputmode="decimal" value={zahl(p.rechnung.werte.strafe) ? eur(zahl(p.rechnung.werte.strafe)) : ''} placeholder="0,00" aria-label="Vertragsstrafe in €"
               onChange={(e) => { const t = e.currentTarget.value.trim().replace(/\./g, '').replace(',', '.'); const v = t ? Number(t) : null; if (v != null && !Number.isFinite(v)) return; setze(p.rechnung, { strafe: v }, 'Vertragsstrafe'); }} /> €</Show></td>
@@ -302,7 +305,6 @@ export function RechnungLeiter(p: { rechnung: Zeile }): JSX.Element {
       </>}</For>
         <Show when={zahl(p.rechnung.werte.betrag)}>{(() => { const d = () => Math.round((leistungJetzt(p.rechnung) - zahl(p.rechnung.werte.betrag)) * 100) / 100; return (
           <tr class="hinweis" classList={{ 're-kuerzung': d() < -0.5 }}><td /><td>gefordert netto {eur(zahl(p.rechnung.werte.betrag))} € – {d() < -0.5 ? 'Kürzung' : 'Differenz'}</td><td class="zahl">{eur(d())} €</td></tr>); })()}</Show></tbody></table>
-      <EinmalAbzuege r={p.rechnung} />
       <Show when={vorschlag()}>{(v) => (
         <p class="still-text klein-text">Vertragsstrafe laut Vertragsbedingungen: {v().tage} Tage Verzug bis zur Abnahme → {eur(v().betrag)} €.{' '}
           <Show when={darfSchreiben(p.rechnung)}><button type="button" class="knopf klein" onClick={() => setze(p.rechnung, { strafe: v().betrag }, 'Vertragsstrafe übernehmen')}>übernehmen</button></Show></p>)}
@@ -317,20 +319,21 @@ function abzugSchalten(r: Zeile, k: string, an: boolean, b: Bedingungen): void {
   if (an === abzugImAuftrag(b, k)) delete n[k]; else n[k] = an;
   setze(r, { abzug: JSON.stringify({ ...x, an: n }) }, `Abzug ${an ? 'an' : 'aus'} (nur diese Rechnung)`);
 }
-/** Abzüge nur bei dieser Rechnung (wie bisher): Text, Wert, % oder € – netto vom Stand nach Nachlass, brutto vom Zahlbetrag; angelegt mit ＋ in der Rechenleiter. */
-function EinmalAbzuege(p: { r: Zeile }): JSX.Element {
-  const x = () => rechnungsAbzugAus(p.r.werte.abzug);
+/** Ein Abzug nur bei dieser Rechnung, direkt in seiner Zeile der Rechenleiter (15.12.2026: vorher als Liste unter der Leiter): Text, Wert, % oder €, ✕.
+ *  netto vom Stand nach Nachlass, brutto vom Zahlbetrag; angelegt mit ＋ im Abschnitt, auf die andere Seite per Drag & Drop. */
+function EinmalZeile(p: { r: Zeile; id: string }): JSX.Element {
+  const x = () => rechnungsAbzugAus(p.r.werte.abzug), z = () => x().eigen.find((y) => y.id === p.id);
   const schreib = (eigen: RechnungsAbzug['eigen'], titel: string) => setze(p.r, { abzug: JSON.stringify({ ...x(), eigen }) }, titel);
-  const aendere = (id: string, w: Partial<RechnungsAbzug['eigen'][number]>) => schreib(x().eigen.map((z) => (z.id === id ? { ...z, ...w } : z)), 'Abzug dieser Rechnung');
-  return (<>
-    <For each={x().eigen}>{(z) => <div class="lt-einmal">
-      <span class="lt-seite" title="Auf die andere Seite: die Zeile in der Rechenleiter ziehen">{z.seite}</span>
-      <input class="abz-name" value={z.text} placeholder="z. B. Reinigung durch den AG" disabled={!darfSchreiben(p.r)} aria-label="Abzug: Text" onChange={(e) => aendere(z.id, { text: e.currentTarget.value })} />
-      <input class="abz-wert" inputmode="decimal" value={String(z.wert).replace('.', ',')} disabled={!darfSchreiben(p.r)} aria-label="Abzug: Wert" onChange={(e) => { const v = Number(e.currentTarget.value.replace(/\./g, '').replace(',', '.')); if (Number.isFinite(v)) aendere(z.id, { wert: v }); }} />
-      <span class="abz-typ"><For each={[['pct', '%'], ['eur', '€']] as const}>{([t, txt]) => <button type="button" classList={{ an: z.typ === t }} disabled={!darfSchreiben(p.r)} onClick={() => aendere(z.id, { typ: t })}>{txt}</button>}</For></span>
-      <Show when={darfSchreiben(p.r)}><button type="button" class="knopf klein still" aria-label="Abzug entfernen" onClick={() => schreib(x().eigen.filter((y) => y.id !== z.id), 'Abzug dieser Rechnung entfernen')}>✕</button></Show>
-    </div>}</For>
-  </>);
+  const aendere = (w: Partial<RechnungsAbzug['eigen'][number]>) => schreib(x().eigen.map((y) => (y.id === p.id ? { ...y, ...w } : y)), 'Abzug dieser Rechnung');
+  return (
+    <Show when={z()}>{(a) => <span class="lt-einmal">
+      <span aria-hidden="true">−</span>
+      <input class="abz-name" value={a().text} placeholder="z. B. Reinigung durch den AG" aria-label="Abzug: Text" onChange={(e) => aendere({ text: e.currentTarget.value })} />
+      <input class="abz-wert" inputmode="decimal" value={String(a().wert).replace('.', ',')} aria-label="Abzug: Wert" onChange={(e) => { const v = Number(e.currentTarget.value.replace(/\./g, '').replace(',', '.')); if (Number.isFinite(v)) aendere({ wert: v }); }} />
+      <span class="abz-typ"><For each={[['pct', '%'], ['eur', '€']] as const}>{([t, txt]) => <button type="button" classList={{ an: a().typ === t }} onClick={() => aendere({ typ: t })}>{txt}</button>}</For></span>
+      <button type="button" class="knopf klein still" aria-label="Abzug entfernen" onClick={() => schreib(x().eigen.filter((y) => y.id !== p.id), 'Abzug dieser Rechnung entfernen')}>✕</button>
+    </span>}</Show>
+  );
 }
 
 /** 4 – Abzüge: Einbehalt dieser Rechnung (leer: wie im LV) und die Rechenleiter. */
@@ -411,16 +414,20 @@ function SchrittFenster(): JSX.Element {
       const z = () => sicht.rechnung![id]!;
       createEffect(() => setRechnungWahl(id));
       const lv = () => sicht.lv?.[String(z().werte.lv ?? '')];
+      // Einzelrechnung (auch Rechnung ohne Auftrag): kein Schritt „Wie prüfen?“ – dort gäbe es nur eine Erklärung (15.12.2026)
+      const mit = (n: number) => !(n === 2 && EINZELN.has(String(z().werte.art)));
+      const weiter = (d: 1 | -1) => { let n = nr() + d; while (n > 1 && n < 5 && !mit(n)) n += d; geh(n); };
+      createEffect(() => { if (!mit(nr())) geh(nr() + 1); });
       return (
         <Dialog titel={`Rechnung prüfen · ${name(z().werte.firma)} · ${rechnungTitel(z(), rechnungenVon(String(z().werte.lv ?? '')))}${z().werte.nummer ? ` Nr. ${String(z().werte.nummer)}` : ''}`} gross onAbbrechen={unterbrechen}
           knoepfe={<>
             <span class="re-fenster-links"><button type="button" class="knopf still" title="Fenster schließen – alles Eingetragene bleibt, beim nächsten „Schritt für Schritt“ geht es hier weiter" onClick={unterbrechen}>Unterbrechen</button>
-              <Show when={nr() > 1}><button type="button" class="knopf" onClick={() => geh(nr() - 1)}>← Zurück</button></Show></span>
+              <Show when={nr() > 1}><button type="button" class="knopf" onClick={() => weiter(-1)}>← Zurück</button></Show></span>
             <span class="re-summe">Leistungsstand netto <b>{eur(leistungJetzt(z()))} €</b>{zahl(z().werte.betrag) ? ` · gefordert ${eur(zahl(z().werte.betrag))} €` : ''}</span>
-            <Show when={nr() < 5} fallback={<button type="button" class="knopf haupt" onClick={() => { unterbrochen.delete(schritt()!.id); setSchritt(null); }}>Fertig</button>}><button type="button" class="knopf haupt" onClick={() => geh(nr() + 1)}>Weiter →</button></Show>
+            <Show when={nr() < 5} fallback={<button type="button" class="knopf haupt" onClick={() => { unterbrochen.delete(schritt()!.id); setSchritt(null); }}>Fertig</button>}><button type="button" class="knopf haupt" onClick={() => weiter(1)}>Weiter →</button></Show>
           </>}>
           <div class="re-fenster"><nav class="re-schritte" aria-label="Schritte">
-            <For each={SCHRITTE}>{(t, i) => <button type="button" classList={{ hier: nr() === i() + 1, ok: nr() > i() + 1 }} aria-current={nr() === i() + 1 ? 'step' : undefined} onClick={() => geh(i() + 1)}>{i() + 1} {t}</button>}</For>
+            <For each={SCHRITTE}>{(t, i) => <Show when={mit(i() + 1)}><button type="button" classList={{ hier: nr() === i() + 1, ok: nr() > i() + 1 }} aria-current={nr() === i() + 1 ? 'step' : undefined} onClick={() => geh(i() + 1)}>{SCHRITTE.slice(0, i() + 1).filter((_, k) => mit(k + 1)).length} {t}</button></Show>}</For>
           </nav>
           <div class="re-schritt">
             <Show when={nr() === 1}><h3>Rechnung</h3><Kopf r={z()} /></Show>
@@ -522,7 +529,8 @@ function FreieVergabe(p: { projekt: string; art: VergabeArt; lv?: Zeile; onZu: (
         <Show when={art() === 'lv'} fallback={<>
           <FeldEingabe feld={lvf('kostengruppe')} wert={kg()} onWert={(w) => setKg(w ? String(w) : null)} />
           <Show when={art() === 'ohne_lv'}><FeldEingabe feld={{ ...lvf('auftragssumme'), titel: 'Auftragssumme netto in € (leer: zählt, was abgerechnet wird)' }} wert={summe()} onWert={setSumme} /></Show></>}>
-          <FeldEingabe feld={{ name: 'lv', titel: 'Leistungsverzeichnis', art: 'auswahl', pflicht: true, optionen: offeneLvs().map((l) => ({ wert: l.id, titel: nummerUndName(l.werte) })) }} wert={lvId()} onWert={(w) => setLvId(w ? String(w) : null)} />
+          <Show when={offeneLvs().length} fallback={<p class="hinweis-kasten klein-text">Im Projekt gibt es noch kein LV ohne Auftrag. Ein LV legst du unter „Leistungsverzeichnis“ an (auch aus einer Datei, einem Katalog oder einem anderen Projekt) – oder du vergibst hier „Auftrag ohne LV“.</p>}>
+          <FeldEingabe feld={{ name: 'lv', titel: 'Leistungsverzeichnis', art: 'auswahl', pflicht: true, optionen: offeneLvs().map((l) => ({ wert: l.id, titel: nummerUndName(l.werte) })) }} wert={lvId()} onWert={(w) => setLvId(w ? String(w) : null)} /></Show>
           <div class="auswahl segment klein" role="radiogroup" aria-label="Preise"><button type="button" role="radio" aria-checked={preise() === 'geschaetzt'} classList={{ aktiv: preise() === 'geschaetzt' }} onClick={() => setPreise('geschaetzt')}>Preise wie geschätzt</button>
             <button type="button" role="radio" aria-checked={preise() === 'eintippen'} classList={{ aktiv: preise() === 'eintippen' }} onClick={() => setPreise('eintippen')}>Preise eintippen</button></div>
           <Show when={preise() === 'eintippen'}><table class="fv-preise"><thead><tr><th>OZ</th><th>Kurztext</th><th class="r">Menge</th><th class="r">EP €</th></tr></thead><tbody>

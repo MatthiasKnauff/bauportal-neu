@@ -3399,7 +3399,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ava-leiter tr.lt-zieh td { cursor: grab; } .ava-leiter tr.lt-zieh td:first-child::before { content: '⋮⋮'; color: var(--text-still); margin-right: calc(4 * var(--px)); }
 .ava-leiter tr.lt-kopf.lt-ziel td { background: var(--akzent-hell); outline: 2px dashed var(--akzent); outline-offset: -2px; }
 .ava-leiter .lt-neu { float: right; margin-top: calc(-2 * var(--px)); }
-.lt-einmal .lt-seite { font-size: calc(11 * var(--px)); color: var(--text-still); min-width: calc(42 * var(--px)); }
 .reihenliste > li.fest { cursor: default; } .reihenliste > li.fest:hover { background: transparent; }
 .abz-kopf h4 { margin: calc(10 * var(--px)) 0 calc(2 * var(--px)); }
 .ava-leiter tr.lt-kopf td { font-size: calc(11 * var(--px)); text-transform: uppercase; letter-spacing: .04em; color: var(--text-still); background: var(--still-hell); }
@@ -3678,3 +3677,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ho-re-liste td { border-bottom: 1px solid var(--rand); padding: calc(5 * var(--px)) calc(4 * var(--px)); vertical-align: top; } .ho-re-liste td.zahl, .ho-re-liste th.zahl { text-align: right; white-space: nowrap; }
 .ho-re-knoepfe { flex-wrap: wrap; gap: calc(4 * var(--px)); }
 .ho-ue-hinweis { display: flex; align-items: center; justify-content: space-between; gap: calc(10 * var(--px)); flex-wrap: wrap; margin: var(--aussen) var(--aussen) 0; }
+.re-geprueft { display: flex; flex-wrap: wrap; align-items: flex-end; gap: calc(8 * var(--px)) calc(14 * var(--px)); }
+.re-geprueft > .feld, .re-geprueft > label { flex: 0 1 calc(260 * var(--px)); margin: 0; }
+.re-gefordert { padding-bottom: calc(8 * var(--px)); color: var(--text-still); } .re-gefordert b { color: var(--text); }

@@ -59,8 +59,7 @@ ok(/1 Rechnung/.test(await f.locator('.re-schritte button.hier').innerText()), '
 await f.getByLabel('Rechnungsnr.').fill('S-1'); await f.getByLabel('Rechnungsnr.').press('Tab');
 await f.getByRole('button', { name: 'Weiter →' }).click();
 await a.screenshot({ path: '/tmp/pruef/rech-schritt2.png' });
-ok(/Stundenlohnrechnung: geprüft wird nach den Stundenzetteln/.test(await f.innerText()), '2: Stundenlohn ohne Wahl');
-await f.getByRole('button', { name: 'Weiter →' }).click();
+ok(!/Wie wird geprüft/.test(await f.innerText()) && await f.getByRole('button', { name: /Zeile \(Lohn/ }).count() === 1, 'Stundenlohn: ohne den Schritt „Wie prüfen?“ gleich die Stundenzettel (15.12.2026)');
 await f.getByRole('button', { name: /Zeile \(Lohn/ }).click(); await a.waitForTimeout(200);
 const zl = f.locator('.re-zeilen tbody tr').first();
 await zl.locator('input').nth(0).fill('Facharbeiter 12.06.'); await zl.locator('input').nth(0).press('Tab');
@@ -73,14 +72,14 @@ ok(/Leistungsstand netto \(Prüfung\)\s*220,00/.test(await f.locator('.ava-leite
 await f.locator('.ava-leiter').getByRole('button', { name: '＋ Abzug brutto' }).click(); await a.waitForTimeout(200);
 { const w = f.locator('.lt-einmal').last().getByLabel('Abzug: Wert'); await w.fill('20'); await w.press('Tab'); await a.waitForTimeout(250);
   const zeilenText = async () => (await f.locator('.ava-leiter tr').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
-  let Z = await zeilenText(); const ib = Z.findIndex((x) => /^Abzüge brutto/i.test(x)), ia = Z.findIndex((x) => /nur diese Rechnung/.test(x));
-  ok(ib >= 0 && ia > ib && Z.some((x) => /Auszahlung an die Firma/.test(x)), '4: Abzug brutto (nur diese Rechnung) unter „Abzüge brutto“: ' + Z.join(' | '));
-  const von = await f.locator('.ava-leiter tr', { hasText: 'nur diese Rechnung' }).boundingBox(), nach = await f.locator('.ava-leiter tr.lt-kopf').first().boundingBox();
-  await a.mouse.move(von.x + 140, von.y + von.height / 2); await a.mouse.down(); await a.mouse.move(von.x + 140, von.y - 10, { steps: 4 });
+  let Z = await zeilenText(); const ib = Z.findIndex((x) => /^Abzüge brutto/i.test(x)), ia = (await f.locator('.ava-leiter tr').evaluateAll((L) => L.findIndex((r) => !!r.querySelector('.lt-einmal'))));
+  ok(ib >= 0 && ia > ib && Z.some((x) => /Auszahlung an die Firma/.test(x)), '4: Abzug brutto (nur diese Rechnung) unter „Abzüge brutto“, direkt in seiner Zeile bearbeitbar: ' + Z.join(' | '));
+  const von = await f.locator('.ava-leiter tr', { has: a.locator('.lt-einmal') }).locator('td').last().boundingBox(), nach = await f.locator('.ava-leiter tr.lt-kopf').first().boundingBox();
+  await a.mouse.move(von.x + 10, von.y + von.height / 2); await a.mouse.down(); await a.mouse.move(von.x + 10, von.y - 10, { steps: 4 });
   await a.mouse.move(nach.x + 140, nach.y + nach.height / 2, { steps: 8 }); await a.mouse.up(); await a.waitForTimeout(300);
-  Z = await zeilenText(); const ib2 = Z.findIndex((x) => /^Abzüge brutto/i.test(x)), ia2 = Z.findIndex((x) => /nur diese Rechnung/.test(x));
-  ok(ia2 >= 0 && ia2 < ib2 && /netto/.test(await f.locator('.lt-einmal .lt-seite').last().innerText()), '4: per Drag & Drop auf die Nettoseite: ' + Z.join(' | '));
-  await f.locator('.lt-einmal').last().getByRole('button', { name: 'Abzug entfernen' }).click(); await a.waitForTimeout(200); }
+  Z = await zeilenText(); const ib2 = Z.findIndex((x) => /^Abzüge brutto/i.test(x)), ia2 = await f.locator('.ava-leiter tr').evaluateAll((L) => L.findIndex((r) => !!r.querySelector('.lt-einmal')));
+  ok(ia2 >= 0 && ia2 < ib2, '4: per Drag & Drop auf die Nettoseite: ' + Z.join(' | '));
+  await f.locator('.ava-leiter .lt-einmal').last().getByRole('button', { name: 'Abzug entfernen' }).click(); await a.waitForTimeout(200); }
 await f.getByRole('button', { name: 'Weiter →' }).click();
 await f.getByRole('button', { name: /abweichender Zahlbetrag/ }).click(); await a.waitForTimeout(200);
 ok(await f.getByRole('button', { name: /Prüfung abschließen/ }).isDisabled(), '5: freier Zahlbetrag ohne Begründung – Abschließen gesperrt');
@@ -169,12 +168,13 @@ ok(await a.getByRole('menuitem').count() === 2 && await a.getByRole('menuitem', 
 await a.getByRole('menuitem', { name: 'Einzelrechnung (ohne LV)' }).click();
 const f2 = a.locator('.fenster').filter({ hasText: 'Rechnung prüfen' }); await f2.waitFor();
 await f2.getByLabel('gefordert netto').fill('300'); await f2.getByLabel('gefordert netto').press('Tab');
-await f2.getByRole('button', { name: '3 Leistung' }).click();
+ok(await f2.getByLabel('Einb. %').count() === 0 && await f2.locator('.re-schritte button').count() === 4, 'Einzelrechnung: ohne Einbehalt im Kopf, ohne Schritt „Wie prüfen?“');
+await f2.getByRole('button', { name: '2 Leistung' }).click();
 await f2.getByLabel('geprüfter Betrag netto in €').fill('280'); await f2.getByLabel('geprüfter Betrag netto in €').press('Tab'); await a.waitForTimeout(200);
-await f2.getByRole('button', { name: '4 Abzüge' }).click();
+await f2.getByRole('button', { name: '3 Abzüge' }).click();
 const l2 = await f2.locator('.ava-leiter').innerText();
 ok(/Leistungsstand netto \(Prüfung\)\s*280,00/.test(l2) && !/Einbehalt/.test(l2) && /Zahlbetrag netto\s*280,00/.test(l2) && /Kürzung\s*-20,00/.test(l2), 'Einzelrechnung: 280 geprüft, kein Einbehalt, Kürzung 20 – ' + l2.replace(/\s+/g, ' '));
-await f2.getByRole('button', { name: '5 Freigabe' }).click(); await f2.getByRole('button', { name: 'Fertig' }).click();
+await f2.getByRole('button', { name: '4 Freigabe' }).click(); await f2.getByRole('button', { name: 'Fertig' }).click();
 // Rechnung ohne Auftrag (wie bisher): je Firma gesammelt, oben in der Liste, gleich mit der ersten Rechnung; „In einen Auftrag umwandeln“
 await leiste.getByRole('button', { name: 'Frei vergeben …' }).click();
 { const f = a.locator('.fenster').filter({ hasText: 'Frei vergeben' }); await f.waitFor(); await f.getByRole('radio', { name: 'Rechnung ohne Auftrag' }).click();
@@ -190,6 +190,11 @@ await leiste.getByRole('button', { name: 'Frei vergeben …' }).click();
       ok(await fw.count() === 1 && await fw.locator('input:not([disabled])').count() > 0, 'Doppelklick auf die Rechnung: großes Fenster, bearbeitbar');
       await a.keyboard.press('Escape'); await a.waitForTimeout(200); const x = fw.getByRole('button', { name: /Schließen|×|✕/ }).first(); if (await fw.count() && await x.count()) await x.click().catch(() => {}); await a.waitForTimeout(200); }
     else ok(false, 'keine Rechnungszeile unter dem LV'); }
+  // Sammel-LVs nur, wo sie hingehören (15.12.2026): nicht unter Leistungsverzeichnis, Versand & Rücklauf, Aufmaßprüfung; unter Aufträge erst als Auftrag
+  { const zu = async (ansicht) => { await a.goto(`${B}/?app=ava&ansicht=${ansicht}`); await a.waitForTimeout(1500); return a.locator('.platz-mitte, .platz-links').allInnerTexts().then((x) => x.join(' ')); };
+    for (const v of ['lv', 'versand', 'aufmass']) { const tx = await zu(v); ok(!/\(ohne Auftrag\)|\(ohne LV\)/.test(tx), `${v}: keine LVs ohne Positionen`); }
+    const tx = await zu('auftraege'); ok(!/\(ohne Auftrag\)/.test(tx), 'Aufträge: keine Rechnungen ohne Auftrag');
+    await zu('rechnungen'); await a.locator('.lv-liste-lv', { hasText: '(ohne Auftrag)' }).first().click(); await a.waitForTimeout(400); }
   const lvs = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.lv.filter((x) => !x.geloescht && x.werte.ohne_auftrag);
   ok(lvs.length === 1, 'je Firma ein Eintrag „ohne Auftrag“');
   await leiste.getByRole('button', { name: 'In einen Auftrag umwandeln' }).click(); await a.waitForTimeout(400);

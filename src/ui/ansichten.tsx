@@ -724,7 +724,8 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'bauzeitenplan.ablauf': { mitte: (m) => <PlanAblauf {...m} />, ohneNeu: true, detailsHinweis: 'Eine Kiste anklicken – hier steht dann ihre erste Leistung.' },
   // oben kein Suchfeld: es suchte in den Projektbeteiligten, die Tabelle zeigt Gewerke – gefiltert wird wie immer in der Filterzeile der Tabelle
   'bauzeitenplan.beteiligte': { mitte: (m) => <GewerkeFirmen {...m} />, menueMitte: () => <></>, neuTitel: 'Gewerk', detailsHinweis: 'Eine Zeile mit Firma anklicken – hier steht dann der Eintrag der Projektbeteiligten. Firma, Vergabe und Notiz direkt in der Tabelle.' },
-  'ava.lv': { mitte: (m) => <LvBearbeiten {...m} />, neuTitel: 'LV',
+  'ava.lv': { nur: (w) => !w.ohne_lv,   // LVs ohne Positionen (Auftrag ohne LV, Rechnungen ohne Auftrag) haben hier nichts zu suchen (15.12.2026)
+     mitte: (m) => <LvBearbeiten {...m} />, neuTitel: 'LV',
     detailsHinweis: 'Eine Zeile anklicken – hier stehen dann alle Angaben der Position (Kurz- und Langtext, Menge, Einheit, Preis), direkt änderbar.',
     // rechts wie bisher: Reiter Details · Kataloge · Bauteile; „Details“ zeigt die markierte Zeile des LV
     detailsReiter: (m) => ({ reiter: lvRechtsReiter(() => lvVon(m)), wahl: lvReiter, onWahl: setLvReiter }),
@@ -746,12 +747,14 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   // Besprechung & Vergabe wie im alten Bauportal (Mock „Besprechung“): Bieter:innen mit Rang und Stand des Protokolls, Vergabe, Bauvertrag danach
   'ava.bauvertraege': { mitte: (m) => <Bauvertraege {...m} />, ohneNeu: true, ohneDetails: true },   // Mock 10.12.2026: Aufträge links, der Vertrag groß daneben
   'ava.besprechungen': { mitte: (m) => <BesprechungVergabe {...m} />, ohneNeu: true, ohneDetails: true },   // das Protokoll steht groß in der Mitte (Mock 10.12.2026)
-  'ava.preisspiegel': { mitte: (m) => <Preisspiegel {...m} />, ohneNeu: true,
+  'ava.preisspiegel': { nur: (w) => !w.ohne_lv,   // LVs ohne Positionen (Auftrag ohne LV, Rechnungen ohne Auftrag) haben hier nichts zu suchen (15.12.2026)
+     mitte: (m) => <Preisspiegel {...m} />, ohneNeu: true,
     details: (_, heftzwecke, standard) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; const a = psAngebot() ? sicht.angebot?.[psAngebot()!] : undefined;
       return q && !q.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={q} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']} />
         : a && !a.geloescht ? <Detailkarte modell={modell('angebot')} zeile={a} heftzwecke={heftzwecke()} onZu={() => setPsAngebot(null)} verborgen={['projekt', 'lv']} zusatz={(z) => <><AngebotSumme angebot={z} /><BesprechungKnopf angebot={z} /></>} /> : standard(); },
     detailsHinweis: 'Links ein Leistungsverzeichnis wählen. Preise direkt in der Tabelle eintragen; „Vergeben an …“ beauftragt das Angebot.' },
-  'ava.auftraege': { mitte: (m) => <Auftraege {...m} />, ohneNeu: true,
+  'ava.auftraege': { nur: (w) => !w.ohne_auftrag,   // Rechnungen ohne Auftrag erst nach „In einen Auftrag umwandeln“
+     mitte: (m) => <Auftraege {...m} />, ohneNeu: true,
     detailsHinweis: 'Eine Position anklicken – hier steht dann ihre Karte. Ohne Auswahl: der Auftrag mit Nachträgen, Summen und Sicherheiten.',
     details: (z, heftzwecke) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; const n = q && q.werte.art === 'titel' && q.werte.nachtrag ? sicht.nachtrag?.[String(q.werte.nachtrag)] : undefined;
       if (n && !n.geloescht) return <Detailkarte modell={modell('nachtrag')} {...karteVon('nachtrag')} zeile={n} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', ...(pruefablaufFuer(String(n.werte.lv)) ? [] : NUR_PRUEFABLAUF)]} />;
@@ -761,7 +764,8 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
     details: (z, heftzwecke, standard) => { const r = gewaehlteRechnung(z.id); return r ? <RechnungRechts r={r} heftzwecke={heftzwecke()} /> : standard(); },
     // ist in der Ansicht kein LV gewählt (z. B. nur „dieses LV“), gilt das gewählte LV der AVA
     detailsOhneWahl: (heftzwecke) => { const l = gewaehltesLv(); const r = l ? gewaehlteRechnung(l.id) : null; return r ? <RechnungRechts r={r} heftzwecke={heftzwecke()} /> : undefined; } },
-  'ava.versand': { mitte: (m) => <Versand {...m} />, ohneNeu: true, detailsTitel: 'Adresse',
+  'ava.versand': { nur: (w) => !w.ohne_lv,   // LVs ohne Positionen (Auftrag ohne LV, Rechnungen ohne Auftrag) haben hier nichts zu suchen (15.12.2026)
+     mitte: (m) => <Versand {...m} />, ohneNeu: true, detailsTitel: 'Adresse',
     details: (_, heftzwecke, standard) => bieterAdresse(heftzwecke) ?? standard(), detailsOhneWahl: bieterAdresse,
     detailsHinweis: 'Ein Leistungsverzeichnis in der Liste wählen. Bieter:innen oben mit „Bieter:in“ dazunehmen; Rückmeldung, Nachfassen und Eingang direkt in der Tabelle.' },
   'post.mails': { mitte: (m) => <MailsMitte {...m} />, links: (m) => <MailsLinks {...m} />, linksTitel: 'Postfächer', ohneNeu: true, ohneDrucken: true,
@@ -771,10 +775,12 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
     detailsHinweis: 'Einen Punkt anklicken – hier steht dann, worum es geht: die Karte der Aufgabe, des Mangels oder Vorgangs; bei Termin und Verzug der Weg zur Terminrüge.' },
   'post.verlauf': { mitte: (m) => <><PostVerlauf {...m} mailZeigen={mailImFenster} /><MailFenster /></>, ohneNeu: true, detailsFremd: (id, heftzwecke, zu) => <VerlaufKarte id={id} heftzwecke={heftzwecke} zu={zu} />,
     detailsHinweis: 'Einen Eintrag anklicken – hier steht dann seine Karte mit den Dateien dazu; ein Doppelklick öffnet ihn groß.' },
-  'ava.nachverfolgen': { mitte: (m) => <Nachverfolgen {...m} />, detailsTitel: 'Adresse', details: (_, heftzwecke, standard) => bieterAdresse(heftzwecke) ?? standard(), detailsOhneWahl: bieterAdresse,
+  'ava.nachverfolgen': { nur: (w) => !w.ohne_lv,   // LVs ohne Positionen (Auftrag ohne LV, Rechnungen ohne Auftrag) haben hier nichts zu suchen (15.12.2026)
+     mitte: (m) => <Nachverfolgen {...m} />, detailsTitel: 'Adresse', details: (_, heftzwecke, standard) => bieterAdresse(heftzwecke) ?? standard(), detailsOhneWahl: bieterAdresse,
     detailsHinweis: 'Eine Bieter:in in der Tabelle anklicken – hier steht dann ihre Adresse mit dem Verlauf.' },
   'ava.kostenkontrolle': { mitte: (m) => <Kostenkontrolle {...m} />, ohneDetails: true },
-  'ava.aufmass': { mitte: (m) => <Aufmasspruefung {...m} />, ohneNeu: true,
+  'ava.aufmass': { nur: (w) => !w.ohne_lv,   // LVs ohne Positionen (Auftrag ohne LV, Rechnungen ohne Auftrag) haben hier nichts zu suchen (15.12.2026)
+     mitte: (m) => <Aufmasspruefung {...m} />, ohneNeu: true,
     detailsHinweis: 'Eine Position anklicken – hier stehen dann ihre Aufmaßzeilen (Datum, Ort, Rechenweg).',
     details: (_, heftzwecke, standard) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; return q && !q.geloescht && q.werte.art !== 'titel' ? <AufmassKarte position={q} heftzwecke={heftzwecke()} /> : standard(); } },
   // Fensterliste und Türliste (getrennt, Entscheidung 07.12.2026) über denselben Listen: Kopf fürs ganze Projekt, Listen im Menü,

@@ -68,7 +68,12 @@ export function gewaehltesLv(): Zeile | undefined {
 /** Das LV, um das es in der Ansicht geht: das dort gewählte (wenn die Ansicht LVs zeigt), sonst das gewählte LV der AVA. */
 export function lvVon(p: Mitte): Zeile | undefined {
   const z = sicht.lv?.[p.gewaehlt() ?? ''];
-  return z && !z.geloescht && z.werte.projekt === projektId() ? z : gewaehltesLv();
+  if (z && !z.geloescht && z.werte.projekt === projektId()) return z;
+  // zeigt die Ansicht LVs, nur eines von ihren (Stellschraube „nur“ – z. B. kein Sammel-LV der Rechnungen ohne Auftrag unter Leistungsverzeichnis)
+  const hier = p.alle().filter((x) => !!sicht.lv?.[x.id] && x.werte.projekt === projektId());
+  if (!hier.length && !p.alle().length) return gewaehltesLv();
+  const g = gewaehltesLv();
+  return g && (!hier.length || hier.some((x) => x.id === g.id)) ? g : [...hier].sort(lvFolge)[0];
 }
 /** Ein LV wählen – gilt dann in allen Ansichten der AVA (zeigt die Ansicht LVs, ist es dort auch gewählt). */
 export const lvWaehlen = (p: Mitte, id: string) => { setAktivesLv(id); if (p.alle().some((z) => z.id === id)) p.onWahl(id); };
