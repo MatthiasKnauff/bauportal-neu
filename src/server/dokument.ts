@@ -30,7 +30,7 @@ export async function ordnerNachArt(c: PoolClient, register: Modulregister, proj
   const art = arten.find((a) => a.art === e?.art), firma = kontakte.find((k) => k.id === e?.firma);
   const rolle = ABLAGEROLLEN.find((r) => r.id === art?.rolle) ?? ABLAGEROLLEN.find((r) => r.id === 'eingang')!;
   return ordnerZurRolle(c, rolle, { projekt, art: art?.art, firma: firma?.id ?? null, gewerk: firma?.gewerk ?? null },
-    { projekt: String(p?.nummer ?? ''), firma: firma?.name ?? '', gewerk: String(firma?.gewerk ?? ''), datum: e?.datum || heuteIso() });
+    { firma: firma?.name ?? '', gewerk: String(firma?.gewerk ?? ''), datum: e?.datum || heuteIso() });
 }
 import { endungVon as endung } from '../kern/ablageordner';
 

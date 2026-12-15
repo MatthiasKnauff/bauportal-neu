@@ -149,7 +149,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     // wohin „Im Projektordner ablegen“ das PDF legt: die Rolle des Ausdrucks (kern/ablageordner)
     const rolleId = (a.rolleJe && a.rolleJe.rollen[String(werte[a.rolleJe.feld] ?? '')]) || a.rolle;
     const rolle = rolleId ? register.ablagerolle(rolleId) : undefined;
-    const ordner = rolle && projektId ? await ordnerZurRolle(c, rolle, { projekt: projektId }, await platzhalterAus(c, register, m.name, objektId, werte, String(pz?.nummer ?? ''))) : '';
+    const ordner = rolle && projektId ? await ordnerZurRolle(c, rolle, { projekt: projektId }, await platzhalterAus(c, register, m.name, objektId, werte)) : '';
     // die Skizze über diesem Ausdruck (eigene Ebene) – nur auf Wunsch, so wie der Benutzer sie sehen darf
     const skizze = mitSkizze ? angeheftet((await c.query('select * from o_skizzenstrich where ziel = $1 and not geloescht order by zeit, id', [druckZiel(a.id, objektId)])).rows.map((z) => ({ werte: werteAus(register.modell('skizzenstrich')!, z) }))) : [];
     // Anlagen: das jüngste PDF mit diesem Bezug am Eintrag (bzw. alle), so wie der Benutzer es sehen darf (gelesen wird es nach dem Lesen der Daten)

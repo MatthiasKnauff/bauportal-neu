@@ -64,8 +64,7 @@ export function ordnerKnoten(projekt: string, wurzel: string, dazu: string[] = [
   return [{ id: '', titel: wurzel, kinder: unter('') }];
 }
 /** Ordner im Projektordner wählen (Baum-Baustein, gleicher Speicher wie die Dateien-Ansicht): der gewählte ist vorausgewählt und aufgeklappt. */
-/** Stellschraube neuerOrdner: „＋ Neuer Ordner …“ unter dem Baum – im gewählten Ordner, danach gewählt (Wunsch 15.12.2026, Ablegen-Fenster) */
-export function OrdnerBaum(p: { projekt: string; wurzel: string; gewaehlt: string; onWahl: (pfad: string) => void; onDoppelklick?: (pfad: string) => void; neuerOrdner?: boolean }): JSX.Element {
+export function OrdnerBaum(p: { projekt: string; wurzel: string; gewaehlt: string; onWahl: (pfad: string) => void; onDoppelklick?: (pfad: string) => void }): JSX.Element {
   const [stoerung, setStoerung] = createSignal('');
   const kette = (pfad: string) => ['', ...pfad.split('/').filter(Boolean).map((_, i, t) => t.slice(0, i + 1).join('/'))];
   const holen = (pfad: string) => ordnerHolen(p.projekt, pfad).then(() => setStoerung(''), (e: Error) => setStoerung(e.message));
@@ -77,10 +76,22 @@ export function OrdnerBaum(p: { projekt: string; wurzel: string; gewaehlt: strin
       <Show when={!stoerung()} fallback={<p class="feld-fehler" role="alert">{stoerung()}</p>}>
         <Baum titel="Ordnerbaum des Projektordners" knoten={ordnerKnoten(p.projekt, p.wurzel, [p.gewaehlt])} gewaehlt={p.gewaehlt} offen={offen} onWahl={p.onWahl} onDoppelklick={p.onDoppelklick} onAuf={(id) => void holen(id)} symbol={() => '▤'} />
       </Show>
-      <Show when={p.neuerOrdner && darf('dokument', 'schreiben')}>
-        <button type="button" class="knopf klein still" title={`Neuer Ordner in „${p.gewaehlt.split('/').pop() || p.wurzel}“`}
-          onClick={() => neuerOrdner({ projekt: p.projekt, nachher: () => void holen(p.gewaehlt) }, p.gewaehlt, (pfad) => { void holen(p.gewaehlt).then(() => p.onWahl(pfad)); },
-            (ordnerInhalt(p.projekt, p.gewaehlt) ?? []).filter((e) => e.ordner).map((e) => e.name))}>＋ Neuer Ordner …</button>
+    </div>
+  );
+}
+
+/** Der Ordner im Projektordner zum Eintippen (Ablegen-Fenster) – daneben „＋ Neuer Ordner …“ im eingetragenen Ordner, danach gewählt
+ *  (Wunsch 15.12.2026: neben dem Ordnernamen); ähnliche Ordner dort fragt das Namensfenster vorher ab. */
+export function OrdnerFeld(p: { projekt: string; wurzel: string; wert: string; onWert: (pfad: string) => void; gesperrt?: boolean }): JSX.Element {
+  const ziel = () => p.wert.trim().replace(/^\/+|\/+$/g, '');
+  const holen = (pfad: string) => ordnerHolen(p.projekt, pfad).catch(() => undefined);
+  return (
+    <div class="ordner-feld">
+      <input value={p.wert} disabled={p.gesperrt} onInput={(e) => p.onWert(e.currentTarget.value)} aria-label="Ordner im Projektordner" />
+      <Show when={!p.gesperrt && darf('dokument', 'schreiben')}>
+        <button type="button" class="knopf klein" title={`Neuer Ordner in „${ziel().split('/').pop() || p.wurzel}“`}
+          onClick={() => neuerOrdner({ projekt: p.projekt, nachher: () => void holen(ziel()) }, ziel(), (pfad) => { void holen(ziel()).then(() => p.onWert(pfad)); },
+            (ordnerInhalt(p.projekt, ziel()) ?? []).filter((e) => e.ordner).map((e) => e.name))}>＋ Neuer Ordner …</button>
       </Show>
     </div>
   );

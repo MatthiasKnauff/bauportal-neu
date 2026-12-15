@@ -6,12 +6,21 @@ import { orcaPreis, orcaText, orcaUmsetzen, type OrcaLvZeile, type OrcaPreis } f
 const z = (id: number, idParent: number, Nr: number, Art: string, Bez: string, mehr: Partial<OrcaLvZeile> = {}): OrcaLvZeile =>
   ({ id, idParent, Nr, Level: 0, OZ: '', Art, Bez, LTextID: null, Menge: null, Eh: null, PosArt1: 0, PosArt2: 0, ...mehr });
 /** LT-Feld wie in ORCA: 14 Bytes Kopf, Zahl der Zeichen, 2 Bytes, Text in UTF-16, danach Formatierung */
-const lt = (s: string) => { const b = Buffer.alloc(18 + 2 * s.length + 8); b.writeUInt16LE(s.length, 14); b.writeUInt16LE(2, 16); b.write(s, 18, 'utf16le'); return b; };
+const lt = (s: string) => { const b = Buffer.alloc(18 + 2 * s.length + 8); b[0] = 0xb1; b[1] = 0x04; b.writeUInt16LE(s.length, 14); b.writeUInt16LE(2, 16); b.write(s, 18, 'utf16le'); return b; };
 
 test('ORCA: Langtext aus dem LT-Feld (UTF-16, Umbrüche, Tabulatoren)', () => {
   assert.equal(orcaText(lt('Mauerwerk abbrechen\x0bDicke\t:\t24 cm\n')), 'Mauerwerk abbrechen\nDicke : 24 cm');
   assert.equal(orcaText(null), '');
   assert.equal(orcaText(Buffer.alloc(10)), '');
+});
+
+/** LT-Feld mit einem Byte je Zeichen (Art 0, Windows-1252) – so steht es in vielen echten Dateien */
+const lt1 = (s: string) => { const t = Buffer.from(s, 'latin1'); const b = Buffer.alloc(18 + t.length + 8); b[0] = 0xb1; b[1] = 0x04; b.writeUInt16LE(t.length, 14); b.writeUInt16LE(0, 16); t.copy(b, 18); return b; };
+test('ORCA: Langtext mit einem Byte je Zeichen, weiche Trennstriche, eingebettetes Objekt, Text ohne Vorspann (Fehler 15.12.2026)', () => {
+  const s = orcaText(lt1('Ober\x1fboden abtragen, Gr\xf6\xdfe 30 mm\n\x01\nLiefern'));
+  assert.equal(s, 'Oberboden abtragen, Größe 30 mm\n\nLiefern');
+  assert.ok(!/[\x00-\x08\x0e-\x1f]/.test(s), 'keine Steuerzeichen – sonst lehnt die Datenbank den Text ab');
+  assert.equal(orcaText(Buffer.from('Rockwool Rohrschale\n80 mm', 'latin1')), 'Rockwool Rohrschale\n80 mm', 'ohne Vorspann: der Text selbst');
 });
 
 test('ORCA: Gewerke mit Titeln, Positionen, Hinweistexten, Bedarf und den Preisen der Angebote', () => {

@@ -68,8 +68,7 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
     titel: titel.slice(0, 200), notiz, faellig: heuteIso(), erledigt: false, projekt: String(freigabe.projekt), personen: await ansprechpartner(db, String(freigabe.id)), von: null, partner: String(freigabe.id) });
   const ordnerDerFirma = (rolle: string) => alsBenutzer(db, SYSTEM, async (c) => {
     const ang = (await c.query('select id, lv, bieter from o_angebot where id::text = $1', [String(freigabe.ziel ?? '')])).rows[0] as { id: string; lv: string | null; bieter: string | null } | undefined;
-    const nummer = String((await c.query('select nummer from o_projekt where id = $1', [freigabe.projekt])).rows[0]?.nummer ?? '');
-    const platz = ang ? await platzhalterAus(c, register, 'angebot', ang.id, { lv: ang.lv, bieter: ang.bieter }, nummer) : { projekt: nummer, firma: String(freigabe.name ?? '') };
+    const platz = ang ? await platzhalterAus(c, register, 'angebot', ang.id, { lv: ang.lv, bieter: ang.bieter }) : { firma: String(freigabe.name ?? '') };
     return ordnerZurRolle(c, rolleVon(rolle), { projekt: String(freigabe.projekt) }, platz);
   });
   /** Das Angebots-PDF: die Quittung des abgegebenen Angebots (mit Unterschrift) und dahinter die Unterlagen dieses Links – PDFs im Original,

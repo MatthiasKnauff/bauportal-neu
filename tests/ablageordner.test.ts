@@ -30,18 +30,22 @@ test('Vorhandene Ordner wiederfinden: Projektnummer vorn, Groß/klein und Satzze
   assert.equal(f('A477 2. Ausschreibung/Leistungsverzeichnisse/LV/Fotos', vorlage, 'A477'), 'A000 2. Ausschreibung/A000 Leistungsverzeichnisse/LV/Fotos');
 });
 
-test('Schalter „Projektnummer verwenden“: aus (Vorgabe) heißt ein Projekt nur nach seinem Namen, Ordner ohne Nummer vorn', async () => {
+test('Schalter „Projektnummer verwenden“: aus (Vorgabe) heißt ein Projekt nur nach seinem Namen; {projekt} im Ordner ist dann das erste Wort des Namens', async () => {
   const { projektTitel, projektNummer, projektnummerVerwenden, mitProjektnummer } = await import('../src/kern/werttext');
-  const { ordnerEinsetzen } = await import('../src/kern/ablageordner');
+  const { ordnerEinsetzen, projektKuerzel } = await import('../src/kern/ablageordner');
   const p = { nummer: 'A477', name: 'Merziger Aue 1' };
   assert.equal(mitProjektnummer(), false, 'Vorgabe: aus');
   assert.equal(projektTitel(p), 'Merziger Aue 1'); assert.equal(projektTitel({ nummer: 'A477', name: '' }), 'A477', 'ohne Namen bleibt die Nummer');
   assert.equal(projektNummer(p), '');
-  assert.equal(ordnerEinsetzen('{projekt} 2. Ausschreibung/Leistungsverzeichnisse/LV {gewerk}/Fotos', { projekt: 'A477', gewerk: 'Fenster' }), '2. Ausschreibung/Leistungsverzeichnisse/LV Fenster/Fotos');
+  // Wunsch 15.12.2026: ohne Projektnummer das erste Wort des Namens – in der Regel die Nummer, nur nicht als solche eingetragen
+  assert.equal(projektKuerzel({ nummer: 'A477', name: 'B12 Merziger Aue 1' }), 'B12');
+  assert.equal(ordnerEinsetzen('{projekt} 2. Ausschreibung/LV {gewerk}', { projekt: projektKuerzel({ name: 'A480 Beckerfelder Straße' }), gewerk: 'Fenster' }), 'A480 2. Ausschreibung/LV Fenster');
+  assert.equal(projektKuerzel({ name: '' }), '', 'ohne Namen nichts');
   projektnummerVerwenden(true);
   try {
     assert.equal(projektTitel(p), 'A477 Merziger Aue 1'); assert.equal(projektTitel(p, ' · '), 'A477 · Merziger Aue 1'); assert.equal(projektNummer(p), 'A477');
-    assert.equal(ordnerEinsetzen('{projekt} 2. Ausschreibung', { projekt: 'A477' }), 'A477 2. Ausschreibung');
+    assert.equal(ordnerEinsetzen('{projekt} 2. Ausschreibung', { projekt: projektKuerzel(p) }), 'A477 2. Ausschreibung');
+    assert.equal(projektKuerzel({ nummer: '', name: 'C7 Haus' }), 'C7', 'Schalter an, aber keine Nummer: erstes Wort');
   } finally { projektnummerVerwenden(false); }
 });
 

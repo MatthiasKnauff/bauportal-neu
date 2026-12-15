@@ -3,7 +3,7 @@
 // Wiederherstellen. Jede Änderung ist ein Schritt in der einen Reihe von Rückgängig (↶, Strg+Z) – der Server gibt die Gegenschritte
 // zurück. Ausgeführt wird am Server (server/ablage.ts → Dateidienst /aktion); der Testserver ändert die Ablage nie.
 import { For, Show, createResource, createSignal } from 'solid-js';
-import { PAPIERKORB, aehnlicheOrdner } from '../kern/ablageordner';
+import { PAPIERKORB, aehnlicheOrdner, projektKuerzel } from '../kern/ablageordner';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import type { Menuepunkt } from './baukasten/kontextmenue';
@@ -56,7 +56,7 @@ export const umbenennen = (o: DateiOrt, pfad: string) => setNameFrage({ titel: '
 /** danach: der neue (oder ein vorhandener ähnlicher) Ordner, z. B. im Ablegen-Fenster gleich gewählt · daneben: die Ordner, die es dort schon gibt –
  *  ähnelt der Name einem davon, fragt das Fenster vorher (Wunsch 15.12.2026) */
 export const neuerOrdner = (o: DateiOrt, ziel: string, danach?: (pfad: string) => void, daneben: string[] = []) => {
-  const nr = String(sicht.projekt?.[o.projekt]?.werte.nummer ?? '');
+  const nr = projektKuerzel(sicht.projekt?.[o.projekt]?.werte);
   setNameFrage({ titel: 'Neuer Ordner', wert: 'Neuer Ordner', aehnlich: (n) => aehnlicheOrdner(n, daneben, nr), nehmen: (x) => danach?.(ziel ? `${ziel}/${x}` : x),
     ok: (n) => void aktion({ art: 'ordner', projekt: o.projekt, ziel, name: n }, `Ordner „${n}“ angelegt`, o.nachher).then((neu) => { if (neu[0]) danach?.(neu[0]); }) });
 };

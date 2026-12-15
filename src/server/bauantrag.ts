@@ -172,7 +172,7 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
     if (!a?.projekt) throw new Ablehnung('Diesen Antrag gibt es nicht');
     const name = String(b.name ?? '').trim() || 'Bauantrag unterschrieben.pdf';
     if (!/\.pdf$/i.test(name)) throw new Ablehnung('Bitte das unterschriebene PDF wählen');
-    const unterordner = await alsBenutzer(e.db, req.benutzer!, (c) => ordnerZurRolle(c, ABLAGEROLLEN.find((x) => x.id === 'baugenehmigung')!, { projekt: a.projekt! }, { projekt: String(a.nummer ?? ''), datum: heuteIso() }));
+    const unterordner = await alsBenutzer(e.db, req.benutzer!, (c) => ordnerZurRolle(c, ABLAGEROLLEN.find((x) => x.id === 'baugenehmigung')!, { projekt: a.projekt! }, { datum: heuteIso() }));
     const r = await unterschriebenAblegen(e, req.benutzer!, { projekt: a.projekt, art: 'Bauantrag (elektronisch unterschrieben)', name, unterordner,
       daten: Buffer.from(String(b.inhalt ?? ''), 'base64'), bezugObjekt: 'bauantrag', bezug: b.antrag });
     e.nachBefehlen();

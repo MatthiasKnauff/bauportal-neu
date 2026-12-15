@@ -5,7 +5,7 @@ import { For, Show, createSignal, type JSX } from 'solid-js';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Schalter } from './baukasten/feld';
 import { Dialog } from './baukasten/dialog';
-import { OrdnerBaum } from './dateien';
+import { OrdnerBaum, OrdnerFeld } from './dateien';
 import { sicht } from './unterbau/abgleich';
 import { ich, ruf } from './unterbau/api';
 import { fehlerMelden } from './unterbau/meldungen';
@@ -39,13 +39,14 @@ export function AblagefrageFenster(): JSX.Element {
     const ok = async () => { zu(); if (nicht()) await nichtMehrFragen(f.art, true, f.titel); await f.weiter(ordner().trim().replace(/^\/+|\/+$/g, '')); };
     const wurzel = () => String(sicht.projekt?.[f.projekt]?.werte.name ?? 'Projektordner');
     return (
-      <Dialog titel={`Ablegen – ${f.titel}`} onAbbrechen={zu}
+      <Dialog titel={`Ablegen – ${f.titel}`} breit onAbbrechen={zu}
         knoepfe={<><button type="button" class="knopf" onClick={zu}>Abbrechen</button><button type="button" class="knopf haupt" onClick={() => void ok()}>Ablegen</button></>}>
-        <div class="formular ablagefrage">
-          <p class="still-text">Wird abgelegt in <b>{wurzel()}{ordner() ? ` / ${ordner()}` : ''}</b>{f.name ? <> als <b>{f.name}</b></> : ''} – im Baum einen anderen Ordner wählen oder unten eintippen.</p>
-          <OrdnerBaum neuerOrdner projekt={f.projekt} wurzel={wurzel()} gewaehlt={ordner()} onWahl={setOrdner} onDoppelklick={(x) => { setOrdner(x); void ok(); }} />
-          <label class="feld"><span>Ordner im Projektordner</span><input value={ordner()} onInput={(e) => setOrdner(e.currentTarget.value)} /></label>
-          <Show when={f.eindeutig ?? true}><label class="druck-haken"><input type="checkbox" checked={nicht()} onChange={(e) => setNicht(e.currentTarget.checked)} /> für „{f.titel}“ nicht mehr fragen (Mein Konto → Ablage stellt es zurück)</label></Show>
+        {/* breit genug: der Baum rechts neben dem Übrigen (Wunsch 15.12.2026) */}
+        <div class="formular ablagefrage"><div class="ablage-angaben">
+          <p class="still-text">Wird abgelegt in <b>{wurzel()}{ordner() ? ` / ${ordner()}` : ''}</b>{f.name ? <> als <b>{f.name}</b></> : ''} – im Baum einen anderen Ordner wählen oder eintippen.</p>
+          <div class="feld"><span>Ordner im Projektordner</span><OrdnerFeld projekt={f.projekt} wurzel={wurzel()} wert={ordner()} onWert={setOrdner} /></div>
+          <Show when={f.eindeutig ?? true}><label class="druck-haken"><input type="checkbox" checked={nicht()} onChange={(e) => setNicht(e.currentTarget.checked)} /> für „{f.titel}“ nicht mehr fragen (Mein Konto → Ablage stellt es zurück)</label></Show></div>
+          <OrdnerBaum projekt={f.projekt} wurzel={wurzel()} gewaehlt={ordner()} onWahl={setOrdner} onDoppelklick={(x) => { setOrdner(x); void ok(); }} />
         </div>
       </Dialog>
     );

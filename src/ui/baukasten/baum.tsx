@@ -1,7 +1,7 @@
 // Baustein „Baum“ (Platz links): Gliederung mit Anzahl je Knoten, auf- und zuklappbar, mit Tastatur. Aussehen wie im
 // bisherigen Bauportal: Kästchen ⊞/⊟ zum Klappen, Ordner für Knoten mit Kindern. „Klappe“ und „Ordner“ nutzt auch die
 // Gliederung im Balkenplan – überall dasselbe Bild.
-import { For, Show, createEffect, createMemo, createSignal, on } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, on, untrack } from 'solid-js';
 import { Zeichen } from './zeichen';
 import { zeigeMenue, type Menuepunkt } from './kontextmenue';
 
@@ -59,10 +59,16 @@ export function Baum(p: {
   const oben = () => new Set(p.knoten.map((k) => k.id));
   const zu = () => ({ has: (id: string) => (oben().has(id) ? um().has(id) : !um().has(id)) });
   const eltern = (k: Knoten) => !!k.kinder?.length || !!k.hatKinder;
-  // Jede Zeile bleibt dasselbe Ding, solange ihr Knoten derselbe ist: Sonst baut <For> beim Auf-/Zuklappen alle Zeilen neu, und der Baum
-  // springt an den Anfang (08.12.2026, Kataloge).
-  const zeilen = new WeakMap<Knoten, { k: Knoten; tiefe: number }>();
-  const zeile = (k: Knoten, tiefe: number) => { let z = zeilen.get(k); if (!z || z.tiefe !== tiefe) zeilen.set(k, (z = { k, tiefe })); return z; };
+  // Jede Zeile bleibt dasselbe Ding, solange es ihren Knoten (dieselbe Kennung, dieselbe Tiefe) gibt: Sonst baut <For> alle Zeilen neu, und
+  // der Baum springt an den Anfang (08.12.2026, Kataloge). Auch wenn die Knoten neu berechnet werden (15.12.2026: Ordnerbaum beim Ablegen –
+  // nach dem Nachladen eines Ordners sind alle Knoten neue Objekte) – der Knoten selbst steht dann hinter der Zeile neu.
+  const zeilen = new Map<string, { setK: (k: Knoten) => void; z: { k: Knoten; tiefe: number } }>();
+  const zeile = (k: Knoten, tiefe: number) => {
+    let e = zeilen.get(k.id);
+    if (!e || e.z.tiefe !== tiefe) { const [knoten, setKnoten] = createSignal(k); e = { setK: (x) => setKnoten(() => x), z: { get k() { return knoten(); }, tiefe } }; zeilen.set(k.id, e); }
+    else if (untrack(() => e!.z.k) !== k) e.setK(k);
+    return e.z;
+  };
   const sichtbar = createMemo(() => {
     const aus: { k: Knoten; tiefe: number }[] = [];
     const lauf = (liste: Knoten[], tiefe: number) => { for (const k of liste) { aus.push(zeile(k, tiefe)); if (k.kinder?.length && !zu().has(k.id)) lauf(k.kinder, tiefe + 1); } };

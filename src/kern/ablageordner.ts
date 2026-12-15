@@ -15,10 +15,17 @@ export type Ablageherkunft = 'fest' | 'projekt' | 'buero' | 'werk';
 
 const PLATZ = /\{(projekt|lv|firma|gewerk|datum|art|nr)\}/g;
 
-/** Der Ordner mit eingesetzten Platzhaltern – was fehlt, fällt samt Leerzeichen weg; Zeichen, die Windows nicht mag, werden „-“. */
+/** Was {projekt} in Ablageordnern einsetzt (Wunsch 15.12.2026): die Projektnummer – ohne sie (Schalter „Projektnummer verwenden“ aus oder
+ *  keine eingetragen) das erste Wort des Projektnamens; das ist in der Regel die Nummer, nur nicht als solche eingetragen. */
+export function projektKuerzel(w: { nummer?: unknown; name?: unknown } | undefined): string {
+  const nr = String(w?.nummer ?? '').trim();
+  return mitProjektnummer() && nr ? nr : String(w?.name ?? '').trim().split(/\s+/)[0] ?? '';
+}
+
+/** Der Ordner mit eingesetzten Platzhaltern – was fehlt, fällt samt Leerzeichen weg; Zeichen, die Windows nicht mag, werden „-“.
+ *  {projekt}: das Kürzel des Projekts (projektKuerzel). */
 export function ordnerEinsetzen(muster: string, p: Platzhalter): string {
-  // {projekt} ist die Projektnummer – ohne den Schalter „Projektnummer verwenden“ bleibt sie leer („2. Ausschreibung“ statt „A477 2. Ausschreibung“)
-  return muster.replace(PLATZ, (_, k: keyof Platzhalter) => (k === 'projekt' && !mitProjektnummer() ? '' : p[k] ?? '').replace(/[\\/:*?"<>|]+/g, '-'))
+  return muster.replace(PLATZ, (_, k: keyof Platzhalter) => (p[k] ?? '').replace(/[\\/:*?"<>|]+/g, '-'))
     .split('/').map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean).join('/');
 }
 

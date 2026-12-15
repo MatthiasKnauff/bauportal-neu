@@ -17,7 +17,8 @@ export function PdfAnsicht(p: { inhalt: Blob; titel?: string; darueber?: JSX.Ele
     const pdfjs = await import('pdfjs-dist');
     pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
     void laden?.destroy();
-    const t = pdfjs.getDocument({ data: new Uint8Array(await b.arrayBuffer()) }); laden = t;
+    // die Hilfsdateien liefert der Build unter /pdfjs/ mit (vite.config.ts) – ohne sie bleiben Scans mit JBIG2/JPEG2000 leer (15.12.2026)
+    const t = pdfjs.getDocument({ data: new Uint8Array(await b.arrayBuffer()), wasmUrl: '/pdfjs/wasm/', iccUrl: '/pdfjs/iccs/', cMapUrl: '/pdfjs/cmaps/', standardFontDataUrl: '/pdfjs/standard_fonts/' }); laden = t;
     return t.promise;
   });
   onCleanup(() => void laden?.destroy());

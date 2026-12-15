@@ -41,14 +41,14 @@ export async function fotoAblegen(db: Db, register: Modulregister, umgebung: str
       if (!(await c.query(`select 1 from ${tabelle(zu.name)} where id = $1 and ${spalte(zu.projektFeld!)} = $2 and not geloescht`, [f.bezug, f.projekt])).rows.length) throw new Ablehnung('Den Eintrag gibt es nicht (mehr)');
       // Ordner nach den Ablageregeln (Entscheidung 07.12.2026): LV-Positionen neben das LV ihres Gewerks, sonst in den Fotoordner je Art
       const lvFoto = zu.name === 'lv_position', werte = lvFoto ? (await c.query('select lv from o_lv_position where id = $1', [f.bezug])).rows[0] ?? {} : {};
-      const platz = await platzhalterAus(c, register, zu.name, f.bezug!, werte, String(ordner?.nummer ?? ''));
+      const platz = await platzhalterAus(c, register, zu.name, f.bezug!, werte);
       const unterordner = await ordnerZurRolle(c, rolleVon(lvFoto ? 'fotos_lv' : 'fotos'), { projekt: f.projekt }, { ...platz, art: zu.titelMehrzahl });
       return { unterordner, ordner, reihe: (await c.query('select coalesce(max(reihe), 0) + 1 as n from o_foto where bezug = $1', [f.bezug])).rows[0].n as number };
     }
     const b = (await c.query('select nummer, datum from o_tagesbericht where id = $1 and projekt = $2 and not geloescht', [f.bericht, f.projekt])).rows[0];
     if (!b) throw new Ablehnung('Den Bericht gibt es nicht (mehr)');
     if (f.eintrag && !(await c.query('select 1 from o_bericht_eintrag where id = $1 and bericht = $2 and not geloescht', [f.eintrag, f.bericht])).rows.length) throw new Ablehnung('Den Eintrag gibt es in diesem Bericht nicht (mehr)');
-    const unterordner = await ordnerZurRolle(c, rolleVon('fotos_bautagebuch'), { projekt: f.projekt }, { projekt: String(ordner?.nummer ?? ''), datum: String(b.datum), nr: String(Number(b.nummer ?? 0)) });
+    const unterordner = await ordnerZurRolle(c, rolleVon('fotos_bautagebuch'), { projekt: f.projekt }, { datum: String(b.datum), nr: String(Number(b.nummer ?? 0)) });
     return { unterordner, ordner,
       reihe: (await c.query('select coalesce(max(reihe), 0) + 1 as n from o_foto where bericht = $1', [f.bericht])).rows[0].n as number };
   });

@@ -61,7 +61,7 @@ export function bauzeitenplanRouten(app: FastifyInstance, e: { db: Db; register:
     const hindernis = await ablageHindernis(e.db, e.umgebung, l.projektdaten);
     if (hindernis) throw new Ablehnung(hindernis);
     const rolle = e.register.ablagerolle('bauzeitenplan')!;
-    const unterordner = await alsBenutzer(e.db, req.benutzer!, (c) => ordnerZurRolle(c, rolle, { projekt: l.projekt }, { projekt: l.nummer, datum: heuteIso() }));
+    const unterordner = await alsBenutzer(e.db, req.benutzer!, (c) => ordnerZurRolle(c, rolle, { projekt: l.projekt }, { datum: heuteIso() }));
     const wo = await ablegen(e.db, { umgebung: e.umgebung, projekt: l.projekt, projektdaten: l.projektdaten, unterordner, name: dateiname(l), daten: await pdfAus(planDruck(plandaten(l), optionen(b.optionen)).html) });
     return { pfad: wo.pfad };
   });

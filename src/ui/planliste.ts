@@ -4,6 +4,7 @@ import { createMemo } from 'solid-js';
 import { PLAN_EINSTELLUNG_ID } from '../module/dateien/beipackzettel';
 import { ohnePlaene, ordnen, planEinstellung, planMuster, planordnerIn, type Datei } from '../module/dateien/planname';
 import { lebende, sicht } from './unterbau/abgleich';
+import { projektKuerzel } from '../kern/ablageordner';
 
 export function projektPlaene(projekt: () => string | undefined, dateien: () => Datei[]) {
   const E = createMemo(() => planEinstellung(sicht.plan_einstellung?.[PLAN_EINSTELLUNG_ID]?.werte));
@@ -13,7 +14,7 @@ export function projektPlaene(projekt: () => string | undefined, dateien: () => 
   const ausEigen = () => pp()?.werte.aus_eigen === true, aus = () => String(pp()?.werte.aus ?? '').split('\n').filter(Boolean);
   // ab Werk nur der Planordner (Wunsch 14.12.2026): Ablage-Rolle „Pläne“ mit der Regel des Büros, wie der Ordner im Projekt heißt
   const planordner = createMemo(() => planordnerIn(dateien(), planMuster(String(lebende('ablageregel').find((x) => x.werte.rolle === 'plaene')?.werte.ordner ?? '')),
-    String(sicht.projekt?.[projekt() ?? '']?.werte.nummer ?? '')));
+    projektKuerzel(sicht.projekt?.[projekt() ?? '']?.werte)));
   const plaene = createMemo(() => ordnen(dateien().filter((d) => !ohnePlaene(d.pfad, ausEigen(), aus(), planordner())), E(), zuordnung()));
   return { E, zuordnung, pp, ausEigen, aus, plaene, planordner };
 }

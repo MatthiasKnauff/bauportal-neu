@@ -14,15 +14,21 @@ export interface OrcaZeile { id: string; oz: string; ozOrca: string; art: 'titel
 export interface OrcaGewerk { id: string; oz: string; name: string; bieter: OrcaBieter[]; zeilen: OrcaZeile[] }
 export interface OrcaProjekt { name: string; gewerke: OrcaGewerk[] }
 
-/** Langtext aus dem Feld „LT“ der Tabelle „Texte“: ab Byte 14 die Zahl der Zeichen (16 Bit), ab Byte 18 der Text in UTF-16 (\n Absatz,
- *  \x0b Zeilenumbruch, Tabulatoren als Abstand). Leer, wenn der Inhalt nicht so aussieht. */
+/** Langtext aus dem Feld „LT“ der Tabelle „Texte“: ab Byte 14 die Zahl der Zeichen (16 Bit), ab Byte 16 die Art der Zeichen – 2: UTF-16,
+ *  0: ein Byte je Zeichen (Windows-1252) –, ab Byte 18 der Text (\n Absatz, \x0b Zeilenumbruch, Tabulatoren als Abstand). Die Art stand
+ *  vorher nicht in der Rechnung: Texte mit einem Byte je Zeichen wurden als UTF-16 gelesen, daraus wurde Zeichensalat mit Nullzeichen, den die
+ *  Datenbank ablehnt (Fehler 15.12.2026, großes LV aus ORCA). Ohne den Vorspann (erste Bytes B1 04) steht der Text gleich da (Windows-1252).
+ *  \x1f ist ein weicher Trennstrich (fällt weg), \x01 die Stelle eines eingebetteten Objekts (Bild, Tabelle – fällt weg). */
 export function orcaText(b: Uint8Array | null | undefined): string {
-  if (!b || b.length < 20) return '';
-  const n = b[14]! | (b[15]! << 8);
-  if (18 + 2 * n > b.length) return '';
-  let s = '';
-  for (let i = 0; i < n; i++) s += String.fromCharCode(b[18 + 2 * i]! | (b[19 + 2 * i]! << 8));
-  return s.replace(/\x0b/g, '\n').replace(/\r\n?/g, '\n').replace(/[ \t]*\t[ \t]*/g, ' ').split('\n').map((z) => z.trimEnd()).join('\n').trim();
+  if (!b?.length) return '';
+  let s: string;
+  if (b.length >= 18 && b[0] === 0xb1 && b[1] === 0x04) {
+    const n = b[14]! | (b[15]! << 8), breit = (b[16]! | (b[17]! << 8)) === 2;
+    if (18 + (breit ? 2 : 1) * n > b.length) return '';
+    s = breit ? new TextDecoder('utf-16le').decode(b.subarray(18, 18 + 2 * n)) : new TextDecoder('windows-1252').decode(b.subarray(18, 18 + n));
+  } else if (!b.includes(0)) s = new TextDecoder('windows-1252').decode(b);
+  else return '';
+  return s.replace(/[\x1f\x01]/g, '').replace(/\x0b/g, '\n').replace(/\r\n?/g, '\n').replace(/[ \t]*\t[ \t]*/g, ' ').split('\n').map((z) => z.trimEnd()).join('\n').trim();
 }
 
 const zahl = (v: unknown): number | null => { const x = typeof v === 'number' ? v : Number(String(v ?? '').replace(',', '.')); return v == null || v === '' || !Number.isFinite(x) ? null : x; };

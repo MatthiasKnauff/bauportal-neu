@@ -191,6 +191,14 @@ test('Befehl ohne Stand (vom Server geschrieben): kein gleichzeitiges Überschre
   } finally { await weg(); }
 });
 
+test('Nullzeichen in einem Text: der Befehl wird abgelehnt, nicht die ganze Sendung (Fehler 15.12.2026, ORCA-Langtext)', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung: anna } = await leute(db);
+    await assert.rejects(befehlAusfuehren(db, register, anna, bef({ art: 'anlegen', objektId: randomUUID(), werte: { name: 'Dach\u0000GmbH' } })), (e: Error) => e instanceof Ablehnung && /Nullzeichen/.test(e.message));
+  } finally { await weg(); }
+});
+
 test('Rollen selbst anlegen, Ausnahme je Person, Bereiche der Verwaltung, alle Projekte je Rolle (28.11.2026)', async () => {
   const { db, weg } = await frischeDb();
   try {

@@ -19,7 +19,7 @@ import { base64 } from './baukasten/dateiwahl';
 import { reiterFuerAlle } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { DateiKachel, OrdnerBaum } from './dateien';
+import { DateiKachel, OrdnerBaum, OrdnerFeld } from './dateien';
 import { nichtMehrFragen, ohneFrage } from './ablagefrage';
 import { FeldEingabe } from './baukasten/feld';
 import { projektId, mitProjektordner } from './projekt';
@@ -228,6 +228,7 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
     if (g() && !fehlt()) { direktLos = true; void ablegen(); }
   });
   const sichtbar = () => !ohneRueckfrage() || (!!g() && !!fehlt());
+  const wurzelName = () => String(sicht.projekt?.[projekt()]?.werte.name ?? 'Projektordner');
   return (<Show when={sichtbar()}>
     <Dialog titel={`Ablegen – ${p.o.datei.name}${p.rest ? ` (noch ${p.rest})` : ''}`} gross onAbbrechen={weiter} geaendert={() => true}
       knoepfe={<><button class="knopf" onClick={weiter}>Abbrechen</button>
@@ -257,16 +258,18 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
               )}</For>
               <div class="feld"><label>Dateiname im Projektordner</label><input value={name() ?? vorschlagName()} onInput={(e) => setName(e.currentTarget.value)} aria-label="Dateiname im Projektordner" /></div>
               <div class="feld"><label>Ordner im Projektordner</label>
-                {/* immer der Baum des Projektordners (wie in „Pläne und Dateien“), der Vorschlag vorausgewählt und aufgeklappt; darunter zum Eintippen eines neuen Ordners */}
-                <Show when={mitProjektordner(projekt()) && vorschlag().herkunft !== 'fest'}>
-                  <OrdnerBaum neuerOrdner projekt={projekt()} wurzel={String(sicht.projekt?.[projekt()]?.werte.name ?? 'Projektordner')} gewaehlt={ordner()} onWahl={(x) => setEigenerOrdner(x)}
-                    onDoppelklick={(x) => { setEigenerOrdner(x); if (g() && !fehlt() && !laeuft()) void ablegen(); }} />
-                </Show>
-                <input value={ordnerText()} disabled={vorschlag().herkunft === 'fest'} onInput={(e) => setEigenerOrdner(e.currentTarget.value)} aria-label="Ordner im Projektordner" />
+                <OrdnerFeld projekt={projekt()} wurzel={wurzelName()} wert={ordnerText()} gesperrt={vorschlag().herkunft === 'fest'} onWert={(x) => setEigenerOrdner(x)} />
                 <small class="still-text">{eigenerOrdner() != null && ordner() !== vorschlag().ordner ? 'eigene Wahl – das Projekt merkt sie sich' : HERKUNFT_TEXT[vorschlag().herkunft]}</small></div>
               <Show when={p.o.woher.direkt}><label class="haken-zeile"><input type="checkbox" checked={nichtFragen()} onChange={(e) => setNichtFragen(e.currentTarget.checked)} /> für „{a().titel}“ nicht mehr fragen (Mein Konto → Ablage stellt es zurück)</label></Show>
               <p class="still-text klein-text">{g()!.ocr ? 'Text per Texterkennung gelesen · ' : ''}{zu ? `gehört zu: ${zu.titel}` : modell() ? `daraus wird: ${modell()!.titel}` : 'wird nur abgelegt'}</p>
             </div>
+            {/* immer der Baum des Projektordners (wie in „Pläne und Dateien“), der Vorschlag vorausgewählt und aufgeklappt – breit genug rechts
+                neben dem Übrigen, sonst unter dem Bild (Wunsch 15.12.2026) */}
+            <Show when={mitProjektordner(projekt()) && vorschlag().herkunft !== 'fest'}>
+              <div class="dok-baum"><span class="still-text klein-text">Ordner im Projektordner</span>
+                <OrdnerBaum projekt={projekt()} wurzel={wurzelName()} gewaehlt={ordner()} onWahl={(x) => setEigenerOrdner(x)}
+                  onDoppelklick={(x) => { setEigenerOrdner(x); if (g() && !fehlt() && !laeuft()) void ablegen(); }} /></div>
+            </Show>
           </div>
         </Show>
       </Show>

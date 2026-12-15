@@ -5,7 +5,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID }
 import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { PAPIERKORB, ablageordner, vorhandenenOrdnerFinden, wahlBezug, type Ablagerolle, type Platzhalter, ordnerName, endungVon } from '../kern/ablageordner';
+import { PAPIERKORB, ablageordner, projektKuerzel, vorhandenenOrdnerFinden, wahlBezug, type Ablagerolle, type Platzhalter, ordnerName, endungVon } from '../kern/ablageordner';
 import { Eingabefehler, istKennung } from '../kern/modell';
 import { einsortieren, kuerzel, namenPlan, projektPfad, kuerzelVorschlag, vorlageFinden, vorlagePlan, type Baumeintrag } from '../module/projekte/projektordner';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
@@ -160,11 +160,13 @@ export async function ordnerZurRolle(c: Verbindung, rolle: Ablagerolle, q: { pro
   const r = (await c.query('select ordner, fest from o_ablageregel where rolle = $1 and not geloescht order by id limit 1', [rolle.id])).rows[0] as { ordner: string | null; fest: boolean | null } | undefined;
   const bezug = wahlBezug(r?.ordner?.trim() ? r.ordner : rolle.ordner, q);
   const wahl = q.projekt && q.art ? (await c.query('select ordner from o_ablagewahl where projekt = $1 and art = $2 and coalesce(bezug, \'\') = $3 and not geloescht order by id limit 1', [q.projekt, q.art, bezug])).rows[0]?.ordner as string | undefined : undefined;
-  return ablageordner(rolle, { regel: r ? { ordner: r.ordner ?? '', fest: !!r.fest } : undefined, wahl }, p).ordner;
+  // {projekt} kommt immer von hier: das Kürzel des Projekts (Nummer, sonst erstes Wort des Namens – Wunsch 15.12.2026)
+  const pr = q.projekt ? (await c.query('select nummer, name from o_projekt where id = $1', [q.projekt])).rows[0] as { nummer?: unknown; name?: unknown } | undefined : undefined;
+  return ablageordner(rolle, { regel: r ? { ordner: r.ordner ?? '', fest: !!r.fest } : undefined, wahl }, { ...p, projekt: projektKuerzel(pr) }).ordner;
 }
 
 /** Platzhalter des Ablageordners aus einem Eintrag: Projektnummer, LV (Nummer Name) mit seinem Gewerk, Firma (Feld firma oder bieter). */
-export async function platzhalterAus(c: Verbindung, register: Modulregister, objekt: string, id: string, werte: Record<string, unknown>, projektnummer: string): Promise<Platzhalter & { firmaId: string | null }> {
+export async function platzhalterAus(c: Verbindung, register: Modulregister, objekt: string, id: string, werte: Record<string, unknown>): Promise<Platzhalter & { firmaId: string | null }> {
   const name = async (ziel: string, wert: unknown) => {
     const m = register.modell(ziel);
     return m && typeof wert === 'string' && wert ? String((await c.query(`select ${spalte(m.anzeigeFeld)} as n from ${tabelle(m.name)} where id = $1`, [wert])).rows[0]?.n ?? '') : '';
@@ -174,7 +176,7 @@ export async function platzhalterAus(c: Verbindung, register: Modulregister, obj
   // Firma: das Feld „firma“ bzw. „bieter“, wenn es auf einen Kontakt verweist (im Protokoll der Besprechung ist „bieter“ ein Text)
   const firmaFeld = register.modell(objekt)?.felder.find((f) => (f.name === 'firma' || f.name === 'bieter') && f.art === 'verweis' && f.ziel === 'kontakt');
   const firmaId = firmaFeld ? ((werte[firmaFeld.name] as string | undefined) || null) : null;
-  return { projekt: projektnummer, lv: lv ? nummerUndName(lv) : '', gewerk: lv ? await name('gewerk', lv.gewerk) : '',
+  return { lv: lv ? nummerUndName(lv) : '', gewerk: lv ? await name('gewerk', lv.gewerk) : '',
     firma: await name('kontakt', firmaId), datum: heuteIso(), firmaId };
 }
 

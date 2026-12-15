@@ -28,6 +28,7 @@ import { dabeiAuf, dabeiMelden, einladen } from './skizze';
 import { dokumentAblegen } from './dokument';
 import { gleicherInhalt, summeVon } from './dateisummen';
 import type { Db } from './db';
+import { projektKuerzel } from '../kern/ablageordner';
 
 /** Dokument des Projekts statt Datei im Projektordner (Ziel „datei:dokument/<id>“ wie auf der Webseite) */
 const DOKUMENT = /^dokument\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
@@ -142,7 +143,7 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
       (await c.query('select plan, gewerk from o_plan_gewerk where projekt = $1 and not geloescht', [q.projekt])).rows,
       (await c.query('select * from o_plan_projekt where projekt = $1 and not geloescht', [q.projekt])).rows[0],
       String((await c.query("select ordner from o_ablageregel where rolle = 'plaene' and not geloescht limit 1")).rows[0]?.ordner ?? ''),
-      String((await c.query('select nummer from o_projekt where id = $1', [q.projekt])).rows[0]?.nummer ?? ''),
+      projektKuerzel((await c.query('select nummer, name from o_projekt where id = $1', [q.projekt])).rows[0]),
     ] as const);
     const E = planEinstellung(einst ? werteAus(register.modell('plan_einstellung')!, einst) : undefined);
     const w = pp ? werteAus(register.modell('plan_projekt')!, pp) : {};
@@ -188,7 +189,7 @@ export function pdfeditorRouten(app: FastifyInstance, e: { db: Db; register: Mod
     if (!id) {
       // Ordner nach den Ablageregeln (Entscheidung 07.12.2026): liegt das Original nicht im Projekt (sonst nähme er oben dieses), dann zu den Skizzen
       const unterordner = await alsBenutzer(db, req.benutzer!, async (c) => ordnerZurRolle(c, rolleVon('skizzen'), { projekt: String(b.projekt ?? '') },
-        { projekt: String((await c.query('select nummer from o_projekt where id = $1', [String(b.projekt ?? '')])).rows[0]?.nummer ?? ''), datum: heuteBerlin() }));
+        { datum: heuteBerlin() }));
       id = (await dokumentAblegen(db, register, e.umgebung, req.benutzer!, { id: randomUUID(), projekt: String(b.projekt ?? ''), art: 'Skizze', name, unterordner,
         daten, vorschau: Buffer.from(String(b.vorschau ?? ''), 'base64'), quelle: 'Bauportal PDF-Editor' })).id;
       e.nachBefehlen();

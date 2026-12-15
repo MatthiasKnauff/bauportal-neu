@@ -3,7 +3,7 @@
 // die Einträge (Dokumente, Fotos) folgen über den Abgleich des Projektordners. Der Testserver liest die Ablage nur.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
-import { ordnerUmbenennung } from '../kern/ablageordner';
+import { ordnerUmbenennung, projektKuerzel } from '../kern/ablageordner';
 import { darf, SYSTEM, type Db } from './db';
 import { Dienstfehler, dienst, ordnerDesProjekts, sauber, zugang, type Projektdaten, type Zugang } from './ablage';
 import { abgleichen } from './dateiabgleich';
@@ -25,7 +25,7 @@ export function ablageUmbenennenRouten(app: FastifyInstance, e: { db: Db; regist
     const P = (await db.query("select id, nummer, name, ordner from o_projekt where not geloescht and coalesce(status, '') <> 'archiviert' order by nummer")).rows as (Projektdaten & { id: string; name: string })[];
     const treffer: { id: string; name: string; ordner: string; von: string; name_neu: string }[] = [];
     for (const p of P) {
-      const u = ordnerUmbenennung(alt, neu, { projekt: String(p.nummer ?? '') });   // {projekt} gilt je Projekt (ab Werk z. B. „{projekt} 5. Protokolle“)
+      const u = ordnerUmbenennung(alt, neu, { projekt: projektKuerzel(p) });   // {projekt} gilt je Projekt (Kürzel: Nummer, sonst erstes Wort des Namens) (ab Werk z. B. „{projekt} 5. Protokolle“)
       if (!u) continue;
       const o = await ordnerDesProjekts(db, p), ziel = [...u.von.split('/').slice(0, -1), u.name].join('/');
       if (o && await da(z, sauber(o, u.von)) && !(await da(z, sauber(o, ziel)))) treffer.push({ id: p.id, name: [p.nummer, p.name].filter(Boolean).join(' · '), ordner: o, von: u.von, name_neu: u.name });

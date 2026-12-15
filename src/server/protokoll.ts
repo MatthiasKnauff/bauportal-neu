@@ -34,6 +34,9 @@ export function pruefeBefehl(roh: unknown): Befehl & { gesehen: number } {
   // ohne Stand (Befehle, die der Server selbst schreibt): rechnet mit dem Stand, der jetzt gilt – nichts davon ist gleichzeitig überschrieben
   // (Fehler 15.12.2026: „gelesen“ beim Öffnen einer Mail meldete, System habe es gleichzeitig geändert). Geräte geben ihren Stand immer mit.
   const gesehen = typeof b.gesehen === 'number' && Number.isFinite(b.gesehen) ? b.gesehen : ALLES_GESEHEN;
+  // Nullzeichen nimmt die Datenbank in keinem Text an: abgelehnt wie jede ungültige Eingabe, statt die ganze Sendung scheitern zu lassen –
+  // das Gerät schickte sie sonst endlos neu (Fehler 15.12.2026, Zeichensalat aus einem ORCA-Langtext)
+  if (b.werte !== undefined && JSON.stringify(b.werte).includes('\\u0000')) throw new Ablehnung('Ein Text enthält ungültige Zeichen (Nullzeichen) – bitte neu einlesen');
   if (b.herkunft !== undefined && (typeof b.herkunft !== 'string' || !/^[a-z_]{1,20}$/.test(b.herkunft))) throw new Ablehnung('Ungültige Herkunft');
   return { id: b.id, objekt: b.objekt, art: b.art!, objektId: b.objektId, werte: b.werte, gesehen, ...(b.herkunft ? { herkunft: b.herkunft } : {}) };
 }
