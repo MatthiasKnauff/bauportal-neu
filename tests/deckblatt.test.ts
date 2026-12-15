@@ -7,13 +7,15 @@ import { projekt } from '../src/module/projekte/beipackzettel';
 
 const A = ava.ausdrucke!.find((a) => a.id === 'ava.lv')!;
 
-test('Deckblatt des LV: die Felder vor dem ersten Umbruch, ohne Büro, Alternativen zusammen', () => {
+test('Deckblatt des LV: die Felder der Deckblätter (bis „u2“), ohne Büro, Alternativen zusammen', () => {
   const g = deckblattAngaben(A, lv, projekt);
   const namen = g.map((x) => (x.amProjekt ? `projekt.${x.feld}` : x.feld));
   for (const n of ['vergabenummer', 'abgabe', 'abgabe_zeit', 'eroeffnung', 'bindefrist', 'vergabeart', 'ausfuehrung_beginn', 'ausfuehrung_ende', 'vertragsart', 'abgabeort', 'austauschformat',
     'projekt.nummer', 'projekt.strasse', 'projekt.bauherrschaft']) assert.ok(namen.includes(n), n);
   assert.ok(!namen.some((n) => n.startsWith('buero')), 'nichts vom Büro');
-  assert.ok(!namen.includes('vorbemerkungen') && !namen.includes('strafe_prozent'), 'nichts nach dem Umbruch (Seite 2)');
+  assert.ok(!namen.includes('vorbemerkungen'), 'nichts nach den Deckblättern (Vorbemerkungen)');
+  assert.ok(namen.includes('vertragsart') && namen.includes('gewaehrleistung_jahre') && namen.includes('vb_zahlungsfrist'), 'Seite 2: die nötigen Vertragsbedingungen (15.12.2026)');
+  assert.ok(!namen.includes('strafe_prozent'), 'leer heißt „keine Vertragsstrafe“ – muss nicht da sein');
   assert.deepEqual(g.find((x) => x.feld === 'bauherrschaft')!.oder, ['projekt.bauherrschaft', 'projekt.bauherr']);
 });
 

@@ -26,7 +26,10 @@ export interface KartenAuftrag { objekt: string; id: string; titel: string; ohne
   /** Stellschraube: unten links „Löschen“ (in den Papierkorb, Rückgängig wie überall) – z. B. eine To-do aus „Alles offen“ */
   loeschbar?: boolean;
   /** Breite des Fensters in px (wie bisher: Projektdaten 580, Ausschreibungsdaten 620) */
-  breite?: number }
+  breite?: number;
+  /** Stellschraube: Registerkarten oben im Fenster, je eine eigene Karte (z. B. Ausschreibungsdaten „Fürs gesamte Projekt“ / „LV …“, 15.12.2026);
+   *  der offene Auftrag ist einer davon (gleicher Titel) · seit: Rückgängig-Stand beim ersten Öffnen – Abbrechen nimmt alles im Fenster zurück */
+  register?: { titel: string; auftrag: KartenAuftrag }[]; reiter?: string; seit?: number }
 const [karteImFenster, setKarteImFenster] = createSignal<KartenAuftrag | null>(null);
 export { karteImFenster, setKarteImFenster };
 /** Karte eines Eintrags im Fenster öffnen (ohneOben: ohne den Überblick über den Feldern, nur die Angaben). */

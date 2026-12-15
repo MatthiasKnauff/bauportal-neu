@@ -12,15 +12,16 @@ export interface DeckblattAngabe { feld: string; amProjekt: boolean; oder: strin
 export function deckblattAngaben(a: Ausdruck, objekt: ObjektModell, projekt: ObjektModell): DeckblattAngabe[] {
   const texte: string[] = [];
   for (const b of a.bloecke) {
-    if (b.art === 'umbruch') break;
+    if (b.art === 'umbruch' && (!a.deckblattBis || b.id === a.deckblattBis)) break;
     if (b.art === 'titel') texte.push(b.text, b.unter ?? '');
     else if (b.art === 'absatz' || b.art === 'kapitel') texte.push(b.text);
     else if (b.art === 'angaben') for (const z of b.zeilen) texte.push(...('paar' in z ? z.paar.map((x) => x.text) : [z.text]));
+    else if (b.art === 'felder') texte.push(...b.felder.map((f) => `{${f}}`));   // z. B. die Vertragsbedingungen auf Seite 2 des LV
   }
   const gibt = (n: string) => (n.startsWith('projekt.') ? projekt.felder.some((f) => f.name === n.slice(8)) : objekt.felder.some((f) => f.name === n));
   const aus: DeckblattAngabe[] = [];
   for (const t of texte) for (const [, roh] of t.matchAll(/\{([^}]+)\}/g)) {
-    const oder = roh!.split('|').map((x) => x.trim()).filter((x) => !x.startsWith('buero') && gibt(x));
+    const oder = roh!.split('|').map((x) => x.trim()).filter((x) => !x.startsWith('buero') && gibt(x) && !a.deckblattOhne?.includes(x));
     if (!oder.length || aus.some((x) => x.oder.join('|') === oder.join('|'))) continue;
     const erstes = oder[0]!;
     aus.push({ feld: erstes.replace(/^projekt\./, ''), amProjekt: erstes.startsWith('projekt.'), oder });

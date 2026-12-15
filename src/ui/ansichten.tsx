@@ -614,7 +614,7 @@ const MODUL_ANPASSUNG: Record<string, Anpassung> = { ava: AVA_OBEN, bauantrag: B
 const [fensterReiterWahl, setFensterReiterWahl] = createSignal<Record<string, string | null>>({});
 export function KarteImFensterZeigen() {
   return <Show when={karteImFenster()} keyed>{(k) => {
-    const m = modell(k.objekt), a = anpassung(k.objekt), start = verlauf().zurueck;
+    const m = modell(k.objekt), a = anpassung(k.objekt), start = k.seit ?? verlauf().zurueck;
     const [id, setId] = createSignal(k.id);
     // Rückgängig im schwebenden Fenster (wie bisher): nimmt zurück, was an diesem Eintrag seit dem Zeigen geändert wurde
     const [seit, setSeit] = createSignal(start);
@@ -654,6 +654,9 @@ export function KarteImFensterZeigen() {
         {(() => { const rest = () => <><Show when={k.neu && darf(k.objekt, 'schreiben')}><button type="button" class="knopf" title="neuer Eintrag darunter" onClick={() => gehe(k.neu!(id()))}>Neu</button></Show>
         <button type="button" class="knopf" data-abbrechen onClick={verwerfen}>Abbrechen</button><button type="button" class="knopf haupt" onClick={zu}>OK</button></>;
         return <Show when={k.loeschbar} fallback={rest()}><div class="knopf-paar">{rest()}</div></Show>; })()}</>}>
+      <Show when={k.register}>{(r) => <div class="fenster-register" role="tablist">
+        <For each={r()}>{(x) => <button type="button" role="tab" aria-selected={x.titel === k.reiter} classList={{ an: x.titel === k.reiter }}
+          onClick={() => { if (x.titel !== k.reiter) setKarteImFenster({ ...x.auftrag, register: r(), reiter: x.titel, seit: start }); }}>{x.titel}</button>}</For></div>}</Show>
       {karte(true)}
     </Dialog>;
   }}</Show>;
@@ -716,7 +719,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
         oben={(x) => <LvDetailsOben zeile={x} />} zusatz={(x) => <LvDetailsUnten zeile={x} />} einschub={{ ep: (x) => <ZuschlagAuf pos={x} /> }} />;
       // das LV selbst wie bisher: nur sein Überblick und „Im Archiv“, „Eigenschaften …“ öffnet die Ausschreibungsdaten; löschen: Menüleiste „Löschen“
       return z ? standard() : <Detailkarte modell={modell('lv')} {...karteVon('lv')} zeile={lv} {...rechts} nurFelder={['archiviert']}
-        zusatz={(x) => <div class="reihe"><button type="button" class="knopf klein" onClick={() => ausschreibungsdatenOeffnen(x)}>Eigenschaften …</button></div>} />;
+        zusatz={(x) => <div class="reihe"><button type="button" class="knopf klein" onClick={() => ausschreibungsdatenOeffnen({ projekt: String(x.werte.projekt), lv: x })}>Eigenschaften …</button></div>} />;
     } },
   // Besprechung & Vergabe wie im alten Bauportal (Mock „Besprechung“): Bieter:innen mit Rang und Stand des Protokolls, Vergabe, Bauvertrag danach
   'ava.bauvertraege': { mitte: (m) => <Bauvertraege {...m} />, ohneNeu: true, ohneDetails: true },   // Mock 10.12.2026: Aufträge links, der Vertrag groß daneben

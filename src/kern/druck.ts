@@ -139,6 +139,10 @@ export interface Ausdruck {
   /** beim Erzeugen gleich in den Projektordner (Entscheidung 04.12.2026 „je Ausdruck wie bisher“: Tagesbericht, Vertrag, Rechnung) –
    *  nur der ganze Ausdruck, und nur wenn er sich seit dem letzten Ablegen geändert hat; der Testserver legt nie ab */
   beimErzeugen?: boolean;
+  /** Deckblätter bis zu diesem Umbruch (Kennung) – sonst bis zum ersten; was darauf steht, muss vor dem Versand da sein (kern/deckblatt, 15.12.2026) */
+  deckblattBis?: string;
+  /** Felder der Deckblätter, die leer bleiben dürfen (leer heißt „keine“, z. B. keine Vertragsstrafe) */
+  deckblattOhne?: string[];
   ersetzen?: boolean;      // gleichnamige ältere Fassung ersetzen (die alte wandert in den Papierkorb), statt „ (2)“ anzuhängen – z. B. GEPRÜFT
   /** Briefbogen des Büros (Verwaltung → Büro) unterlegen ab Werk: 'erste' Seite (wie bisher das LV-Deckblatt) oder 'alle'; einstellbar: „seite.briefbogen“ */
   briefbogen?: 'erste' | 'alle';

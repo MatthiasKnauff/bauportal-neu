@@ -64,12 +64,13 @@ function TextKarten(p: { id: string; feld: Feld; wert: string; erbe?: { wert: We
   const [eigen, setEigen] = createSignal(eigenGewaehlt() ? p.wert : '');
   createEffect(() => { if (eigenGewaehlt()) setEigen(p.wert); });
   const [schreibt, setSchreibt] = createSignal(false);
-  const karte = (an: boolean, titel: JSX.Element, tun: () => void) => (
-    <button type="button" role="radio" class="textkarte" aria-checked={an} classList={{ aktiv: an }} disabled={p.gesperrt && !an} onClick={() => { if (!p.gesperrt) tun(); }}>{titel}</button>);
+  // an als Abfrage (Fehler 15.12.2026: als fester Wert übergeben, zeigte die Karte die Wahl erst nach dem erneuten Öffnen – es sah aus, als ließe sie sich nicht wählen)
+  const karte = (an: () => boolean, titel: JSX.Element, tun: () => void) => (
+    <button type="button" role="radio" class="textkarte" aria-checked={an()} classList={{ aktiv: an() }} disabled={p.gesperrt && !an()} onClick={() => { if (!p.gesperrt) tun(); }}>{titel}</button>);
   return (
     <div class="textkarten" role="radiogroup" id={p.id} aria-label={p.feld.titel}>
-      <Show when={p.erbe?.von}>{karte(!p.wert, <span><b>Standard {p.erbe!.von}</b><small>{String(p.erbe!.wert ?? '') || '– nichts –'}</small></span>, () => p.onWert(null))}</Show>
-      <For each={fest()}>{(o) => karte(p.wert === o.wert, <span>{o.titel}</span>, () => p.onWert(o.wert))}</For>
+      <Show when={p.erbe?.von}>{karte(() => !p.wert, <span><b>Standard {p.erbe!.von}</b><small>{String(p.erbe!.wert ?? '') || '– nichts –'}</small></span>, () => p.onWert(null))}</Show>
+      <For each={fest()}>{(o) => karte(() => p.wert === o.wert, <span>{o.titel}</span>, () => p.onWert(o.wert))}</For>
       <div class="textkarte eigen" classList={{ aktiv: eigenGewaehlt() || schreibt() }}>
         <button type="button" role="radio" class="textkarte-kopf" aria-checked={eigenGewaehlt()} disabled={p.gesperrt} onClick={() => { if (eigen().trim()) p.onWert(eigen().trim()); else setSchreibt(true); }}><b>Eigener Text</b>
           <small>{eigen() && !eigenGewaehlt() ? ' – gemerkt, ein Klick nimmt ihn wieder' : ''}</small></button>
@@ -207,12 +208,14 @@ export function FeldEingabe(p: {
   const typ = () => (p.feld.art === 'email' ? 'email' : p.feld.art === 'telefon' ? 'tel' : 'text');
   return (
     <div class="feld" data-art={p.feld.art} data-geerbt={geerbt() || undefined} style={p.feld.kartenBreite ? { '--karten-breite': String(p.feld.kartenBreite) } : undefined} classList={{ 'mit-fehler': !!p.fehler, klein: !!p.klein, kompakt: !!p.kompakt, 'mit-haken': !!p.haken && p.feld.art === 'ja_nein', knoepfe: knoepfe(), quer: p.feld.art === 'ja_nein', 'ohne-beschriftung': !!p.ohneBeschriftung,
-      breit: p.breit || (!p.feld.kartenBreite && ['langtext', 'mehrfach', 'schlagworte'].includes(p.feld.art)) || (!p.feld.kartenBreite && p.feld.art === 'auswahl' && p.feld.kacheln) || (!p.feld.kartenBreite && p.feld.art === 'auswahl' && !p.feld.eigeneWerte && !p.feld.alsListe && p.feld.optionen!.length <= 4 && p.feld.optionen!.length > 2) }}>
+      breit: p.breit || istTextvorlage(p.feld) || (!p.feld.kartenBreite && ['langtext', 'mehrfach', 'schlagworte'].includes(p.feld.art)) || (!p.feld.kartenBreite && p.feld.art === 'auswahl' && p.feld.kacheln) || (!p.feld.kartenBreite && p.feld.art === 'auswahl' && !p.feld.eigeneWerte && !p.feld.alsListe && p.feld.optionen!.length <= 4 && p.feld.optionen!.length > 2) }}>
       <label for={id} title={p.kurz && p.feld.kurz ? p.feld.titel : undefined}>{p.kurz && p.feld.kurz ? p.feld.kurz : p.feld.titel}{p.feld.pflicht ? ' *' : ''}<Show when={geerbt()}><span class="herkunft herkunft-geerbt" title="Leer – es gilt dieser Wert. Wer hier etwas einträgt, weicht davon ab.">{p.erbe!.von}</span></Show>
         <Show when={p.herkunft}><span class={`herkunft herkunft-${p.herkunft}`} title="Dieser Wert wurde nicht von Hand eingegeben. Sobald du ihn änderst, gilt er als eingegeben.">{HERKUNFT[p.herkunft!] ?? p.herkunft}</span></Show>
         {/* Lange Texte: Wenn das Büro eine KI eingeschaltet hat, kann sie hier einen Vorschlag machen */}
-        <Show when={p.feld.art === 'langtext' && !p.gesperrt && !p.ohneKi && kiAnbindungen(projektDes()).length}><button type="button" class="ki-knopf" title="Die KI macht einen Vorschlag – übernommen wird erst nach deiner Bestätigung" onClick={() => kiOeffnen({ titel: p.feld.titel, text: kiText(), projekt: projektDes(), aufgaben: p.feld.ki?.aufgaben, onUebernehmen: (t) => p.onWert(t, 'ki') })}>✦ KI</button></Show></label>
-      <Show when={p.erbe && eigen() && !p.gesperrt}>
+        <Show when={p.feld.art === 'langtext' && !p.gesperrt && !p.ohneKi && kiAnbindungen(projektDes()).length}><button type="button" class="ki-knopf" title="Die KI macht einen Vorschlag – übernommen wird erst nach deiner Bestätigung" onClick={() => kiOeffnen({ titel: p.feld.titel, text: kiText(), projekt: projektDes(), aufgaben: p.feld.ki?.aufgaben, onUebernehmen: (t) => p.onWert(t, 'ki') })}>✦ KI</button></Show>
+      </label>
+      {/* neben der Beschriftung, rechtsbündig (Raster in stil.css) – nicht darübergelegt und nicht in <label> (sonst öffnete ein Klick auch die Auswahl), 15.12.2026 */}
+        <Show when={p.erbe && eigen() && !p.gesperrt}>
         <span class="feld-erbe">
           <button type="button" class="knopf mini still" title={p.erbe!.von ? `Zurück auf den Wert ${p.erbe!.von}` : 'Leeren'} aria-label={`${p.feld.titel} zurücksetzen`} onClick={() => p.onWert(null)}>↺</button>
           <Show when={p.erbe!.hoch}><button type="button" class="knopf mini still" title={`Diesen Wert ${p.erbe!.hochTitel ?? ''} übernehmen – hier gilt er dann geerbt`} onClick={() => p.erbe!.hoch!()}>↑ {p.erbe!.hochTitel}</button></Show>
@@ -285,7 +288,8 @@ export function FeldEingabe(p: {
             </div>; })()}
         </Match>
         <Match when={p.feld.art === 'mehrfach'}>
-          <div class="auswahl" classList={{ klein: !!p.knoepfeKlein }} role="group" id={id} aria-label={p.feld.titel}>
+          {/* lange Sätze (z. B. „Sonstige Vereinbarungen“): gleich breite Kästchen in zwei Spalten statt unterschiedlich langer Ovale (15.12.2026) */}
+          <div class="auswahl" classList={{ klein: !!p.knoepfeKlein, saetze: mehrfachOptionen(p.feld, text()).some((o) => o.titel.length > 30) }} role="group" id={id} aria-label={p.feld.titel}>
             {/* nichts zur Wahl (z. B. noch keine Projektteams, 07.12.2026): sagen, statt nur die Überschrift zu zeigen */}
             <For each={mehrfachOptionen(p.feld, text())} fallback={<span class="still-text klein-text">Noch keine {p.feld.ziel ? modell(p.feld.ziel).titelMehrzahl : 'Werte'} angelegt.</span>}>{(o) => {
               const an = () => text().split(',').includes(o.wert);

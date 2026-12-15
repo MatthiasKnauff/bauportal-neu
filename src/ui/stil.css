@@ -168,7 +168,7 @@ main { flex: 1; min-height: 0; display: flex; }
    die Spalte des Rasters bleibt; lange Texte, Listen und Knöpfe behalten die volle Breite */
 .karte .feld[data-art=zahl] > :not(label), .karte .feld[data-art=datum] > :not(label) { max-width: calc(150 * var(--px)); }
 .karte .feld:is([data-art=text], [data-art=telefon], [data-art=verweis]) > :not(label) { max-width: calc(280 * var(--px)); }
-.karte .feld:is([data-art=email]) > :not(label), .karte .feld[data-art=auswahl] > :not(label, .auswahl, .auswahl-kacheln) { max-width: calc(320 * var(--px)); }
+.karte .feld:is([data-art=email]) > :not(label), .karte .feld[data-art=auswahl] > :not(label, .auswahl, .auswahl-kacheln, .textkarten) { max-width: calc(320 * var(--px)); }
 @container (min-width: 1000px) {
   .karte-gruppen { max-width: calc(1500 * var(--px)); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: calc(32 * var(--px)); align-items: start; }
   .karten-seite .karte-gruppen, .karte-mit-seite .karte-gruppen { display: block; max-width: none; }
@@ -599,8 +599,9 @@ a.knopf { display: inline-flex; align-items: center; text-decoration: none; colo
 .feld[data-geerbt] > :is(input, textarea), .feld[data-geerbt] .feld-mit-knopf > input, .auswahlliste.blass .auswahlliste-knopf { color: var(--text-still); font-style: italic; }
 .feld[data-geerbt] > .auswahl > button.aktiv { background: var(--akzent-hell); color: var(--text-still); font-style: italic; }   /* geerbt: nur angedeutet gefüllt */
 .feld[data-geerbt] > .schalter.aktiv { opacity: .55; }
-.feld:has(> .feld-erbe) { position: relative; }
-.feld-erbe { position: absolute; top: -2px; right: 0; display: flex; gap: 2px; }
+.feld:has(> .feld-erbe) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: calc(4 * var(--px)); }   /* „↺ ↑ fürs Projekt“ in der Zeile der Beschriftung (15.12.2026) */
+.feld:has(> .feld-erbe) > :not(label, .feld-erbe) { grid-column: 1 / -1; }
+.feld-erbe { display: inline-flex; gap: 2px; justify-self: end; }
 td.herkunft-geschaetzt { color: var(--text-still); font-style: italic; }
 td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--akzent) 35%, var(--flaeche)); }
 .vorschau-tabelle { margin: calc(12 * var(--px)) 0; width: 100%; } .vorschau-tabelle td { font-variant-numeric: tabular-nums; }
@@ -3051,7 +3052,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .tabelle tr.datei-ziel > td { background: var(--akzent-hell); box-shadow: inset 0 calc(1 * var(--px)) var(--akzent), inset 0 calc(-1 * var(--px)) var(--akzent); }
 /* Honorar – Versionen des Angebots (wie bisher): die geltende hervorgehoben */
 .ho-versionen .ho-vl { width: 100%; border-collapse: collapse; }
-.ho-versionen .ho-vl td { padding: calc(3 * var(--px)) calc(6 * var(--px)); border-bottom: calc(1 * var(--px)) solid var(--linie); }
+.ho-versionen .ho-vl td { padding: calc(3 * var(--px)) calc(6 * var(--px)); border-bottom: calc(1 * var(--px)) solid var(--rand); }
 .ho-versionen .ho-vl tr.gilt td { background: var(--akzent-hell); }
 .ho-versionen .ho-va { text-align: right; white-space: nowrap; }
 .ho-versionen .ho-vname { width: 100%; min-width: calc(120 * var(--px)); }
@@ -3383,7 +3384,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .re-fenster-links { display: flex; gap: calc(6 * var(--px)); }
 
 /* Knopf in einer Zelle des LV-Baums (BaumSpalte.knopf), z. B. → Menge der Firma übernehmen */
-.lvt-zellknopf { border: calc(1 * var(--px)) solid var(--linie); background: var(--flaeche); border-radius: calc(4 * var(--px)); padding: 0 calc(4 * var(--px)); margin-right: calc(4 * var(--px)); font-size: .85em; line-height: 1.4; cursor: pointer; color: var(--akzent); }
+.lvt-zellknopf { border: calc(1 * var(--px)) solid var(--rand); background: var(--flaeche); border-radius: calc(4 * var(--px)); padding: 0 calc(4 * var(--px)); margin-right: calc(4 * var(--px)); font-size: .85em; line-height: 1.4; cursor: pointer; color: var(--akzent); }
 .lvt-zellknopf:hover { background: var(--akzent-hell); }
 
 /* LV im Baum: Stand und Firma als farbige Ovale (Wunsch 09.12.2026) */
@@ -3402,8 +3403,9 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .neues-lv-kopie .neues-lv-rechts { flex: 1; }
 
 /* Textvorlagen als Karten (09.12.2026): der ganze Text, oben der Standard, zuletzt der eigene Text */
-.textkarten { display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
-.textkarte { display: block; width: 100%; text-align: left; border: calc(1 * var(--px)) solid var(--linie); background: var(--flaeche); border-radius: calc(8 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); font: inherit; color: inherit; cursor: pointer; }
+.textkarten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(6 * var(--px)); align-items: stretch; width: 100%; align-self: stretch; }   /* zweispaltig, voller Text, Eigener unten rechts (15.12.2026) */
+.textkarte.eigen { grid-column: 2; }
+.textkarte { display: flex; flex-direction: column; justify-content: flex-start; width: 100%; text-align: left; overflow-wrap: anywhere; align-self: stretch; border: calc(1 * var(--px)) solid var(--rand); background: var(--flaeche); border-radius: calc(8 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); font: inherit; color: inherit; cursor: pointer; }
 .textkarte b, .textkarte small { display: block; } .textkarte small { color: var(--text-still); margin-top: calc(2 * var(--px)); white-space: pre-line; }
 .textkarte.aktiv { border: calc(2 * var(--px)) solid var(--akzent); background: var(--akzent-hell); }
 .textkarte.eigen { display: flex; flex-direction: column; gap: calc(6 * var(--px)); cursor: default; }
@@ -3605,3 +3607,10 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .orca-wahl-kopf { padding-bottom: calc(4 * var(--px)); border-bottom: 1px solid var(--rand); }
 
 .ml-stichworte { display: block; color: var(--akzent); font-size: calc(11 * var(--px)); }   /* Stichwörter an der Mail (15.12.2026) */
+
+.fenster-register { display: flex; gap: calc(4 * var(--px)); border-bottom: calc(1 * var(--px)) solid var(--rand); margin-bottom: calc(10 * var(--px)); }
+.fenster-register button { border: calc(1 * var(--px)) solid var(--rand); border-bottom: 0; border-radius: calc(8 * var(--px)) calc(8 * var(--px)) 0 0; background: var(--still-hell); padding: calc(6 * var(--px)) calc(12 * var(--px)); font: inherit; color: var(--text-still); cursor: pointer; }
+.fenster-register button.an { color: var(--akzent); border-color: var(--akzent); background: var(--flaeche); position: relative; top: calc(1 * var(--px)); font-weight: 600; }   /* Registerkarten im Kartenfenster (15.12.2026) */
+
+.auswahl.saetze { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(6 * var(--px)); width: 100%; }
+.auswahl.saetze button { text-align: left; border-radius: calc(8 * var(--px)); min-height: calc(36 * var(--px)); height: auto; padding: calc(6 * var(--px)) calc(10 * var(--px)); white-space: normal; overflow-wrap: anywhere; }   /* lange Sätze als Kästchen (15.12.2026) */

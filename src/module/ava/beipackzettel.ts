@@ -31,12 +31,14 @@ export const FRISTARTEN = [{ wert: 'kt', titel: 'Kalendertagen (Mo–So)' }, { w
 export const ONLINE_AENDERN = [{ wert: 'fertig', titel: 'bis sie „Fertig“ sagt' }, { wert: 'frist', titel: 'bis zur Angebotsfrist (der letzte Stand gilt)' }];
 /** Online-Angebot: Bedarfspositionen Pflicht wie im LV (zählt in die Summe), nie oder immer. */
 export const ONLINE_BEDARF = [{ wert: 'lv', titel: 'wie im LV' }, { wert: 'nie', titel: 'nie Pflicht' }, { wert: 'immer', titel: 'immer Pflicht' }];
+/** Abschnitte der Ausschreibungsdaten – am LV und am Projekt dieselben (15.12.2026) */
+export const LV_ABSCHNITTE = ['Ausschreibung', 'Angebotsaufforderung', 'Vertragsbedingungen', 'Ausführung'];
 export const lv: ObjektModell = {
   name: 'lv', titel: 'Leistungsverzeichnis', titelMehrzahl: 'Leistungsverzeichnisse', anzeigeFeld: 'name', ersatzName: ['nummer'], sortierFeld: 'nummer',
   projektFeld: 'projekt', rechte,
   eingeklappt: ['Angebotsaufforderung', 'Vertragsbedingungen', 'Sicherheiten'],
   // was nur die Ausschreibung betrifft, steht nur unter „Ausschreibungsdaten“ (avakopf.tsx) – nicht noch einmal in der Karte des LV
-  eigeneFenster: ['Ausschreibung', 'Angebotsaufforderung', 'Vertragsbedingungen', 'Ausführung'],
+  eigeneFenster: LV_ABSCHNITTE,
   erben: { praefix: 'lv_', ebenen: [{ objekt: 'projekt', ueber: 'projekt', titel: 'vom Projekt' }, { objekt: 'buero', titel: 'vom Büro' }] },
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
@@ -594,7 +596,8 @@ export const ava: Beipackzettel = {
   // Ausschreibungsdaten in drei Ebenen (wie bisher): am Projekt für alle seine LVs, im Büro als Vorgabe – das LV erbt (kern/erben.ts)
   ergaenzt: [
     // nur unter „Ausschreibungsdaten“ in der Ausschreibung – nicht noch einmal in den Projektdaten
-    { objekt: 'projekt', felder: vorgabeFelder(lv, 'Ausschreibung (alle LVs)'), eigeneFenster: ['Ausschreibung (alle LVs)'], erben: { praefix: '', ebenen: [{ objekt: 'buero', titel: 'vom Büro' }] } },
+    // dieselben Abschnitte wie am LV (Wunsch 15.12.2026: zwei Register „Fürs gesamte Projekt“ / „LV …“ mit möglichst gleichem Inhalt) – Termine nicht
+    { objekt: 'projekt', felder: vorgabeFelder(lv, (f) => f.gruppe ?? 'Ausschreibung').map((f) => (f.name === 'lv_abgabe_zeit' ? { ...f, verborgen: true } : f)), eigeneFenster: LV_ABSCHNITTE, erben: { praefix: '', ebenen: [{ objekt: 'buero', titel: 'vom Büro' }] } },
     { objekt: 'buero', felder: [...vorgabeFelder(lv, 'Vorgaben für Ausschreibungen'),
       // Grundlagen der Angebotsbesprechung als Vorgabe des Büros (wie bisher „als Vorgabe des Büros merken“) – leer: ab Werk
       { name: 'nachtrag_grenze', titel: 'Nachträge mit Prüfablauf ab Auftragssumme netto in € (leer: nie automatisch)', art: 'zahl', gruppe: 'Vorgaben für Ausschreibungen' },
@@ -709,7 +712,9 @@ export const ava: Beipackzettel = {
   }, {
     // Das LV zum Versand an die Bieter:innen: Angaben zur Ausschreibung, Vorbemerkungen, Positionen mit EP/GP zum Ausfüllen,
     // Zusammenstellung, Angebotssumme und Unterschrift (einstellbar: mit den geschätzten Preisen, nur Kurztexte)
-    id: 'ava.lv', titel: 'Leistungsverzeichnis', objekt: 'lv',
+    // Deckblätter: Seite 1 und „Angaben zur Ausschreibung“ mit den Vertragsbedingungen (Wunsch 15.12.2026)
+    id: 'ava.lv', titel: 'Leistungsverzeichnis', objekt: 'lv', deckblattBis: 'u2',
+    deckblattOhne: ['strafe_prozent', 'strafe_tagart', 'strafe_max', 've_form', 've_prozent', 'ma_form', 'ma_prozent', 'vb_nachweise', 'vb_nachunternehmer', 'vb_energie', 'vereinbarungen'],
     dateiname: 'LV {nummer} {name}', fuss: '{buero} · Leistungsverzeichnis {nummer} {name}', rolle: 'lv', briefbogen: 'erste',
     kopf: { links: 'LV {nummer} {name}', rechts: '{projekt.nummer} {projekt.name}' },   // wie bisher ab Seite 2: links das LV, rechts das Projekt
     // Aufbau wie bisher (ava_lvdruck.py): Deckblatt (Projekt · Angebotsabgabe · Ausschreibende Stelle · Aufforderung), Seite 2 „Angaben zur

@@ -6,7 +6,8 @@ export async function deckblattFuellen(seite, B, lvIds) {
   let kg = S.kostengruppe?.find((x) => !x.geloescht)?.id ?? null; const firma = S.kontakt?.find((x) => !x.geloescht)?.id ?? null;
   if (!kg) { kg = crypto.randomUUID(); await seite.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'kostengruppe', art: 'anlegen', objektId: kg, werte: { nummer: '330', name: 'Außenwände', bezeichnung: '330 Außenwände', ebene: 2 } }] } }); }
   const LV = { vergabenummer: 'V-2026-01', abgabe: '2027-01-15', abgabe_zeit: '10:00', eroeffnung: '2027-01-15', bindefrist: '2027-02-26', vergabeart: 'Freihändige Vergabe',
-    ausfuehrung_beginn: '2027-03-01', ausfuehrung_ende: '2027-06-30', vertragsart: 'vob', abgabeort: 'im Büro der Ausschreibenden (Anschrift siehe Deckblatt)', austauschformat: 'GAEB DA XML (X83/X84)', aufforderung: 'Wir bitten um Ihr Angebot.', kostengruppe: kg };
+    ausfuehrung_beginn: '2027-03-01', ausfuehrung_ende: '2027-06-30', vertragsart: 'vob', abgabeort: 'im Büro der Ausschreibenden (Anschrift siehe Deckblatt)', austauschformat: 'GAEB DA XML (X83/X84)', aufforderung: 'Wir bitten um Ihr Angebot.', kostengruppe: kg,
+    gewaehrleistung_jahre: 4, vb_rechnungsstellung: 'Abschlagsrechnungen nach Aufmaß, Schlussrechnung nach Abnahme', vb_zahlungsfrist: '21 Tage nach Zugang der prüfbaren Rechnung' };
   const PR = { strasse: 'Musterweg 1', plz: '45127', ort: 'Essen', bauherrschaft: firma };
   const leer = (w) => w === null || w === undefined || w === '';
   const befehle = [], projekte = new Set();

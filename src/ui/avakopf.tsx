@@ -7,13 +7,13 @@ import { istZuschlag, zaehlt } from '../module/ava/rechnung';
 import { AppUmgebung } from './baukasten/rahmen';
 import type { Zeile } from '../kern/befehl';
 import { avaAbfolge, avaSchrittVon } from '../module/ava/abfolge';
-import { LV_STATUS, NICHT_GRUENDE } from '../module/ava/beipackzettel';
+import { LV_ABSCHNITTE, LV_STATUS, NICHT_GRUENDE } from '../module/ava/beipackzettel';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { anzeige } from './baukasten/feld';
 import { Zeichen } from './baukasten/zeichen';
 import { projektId, gewaehltesProjekt } from './projekt';
-import { karteOeffnen } from './unterbau/kartendialog';
+import { karteOeffnen, type KartenAuftrag } from './unterbau/kartendialog';
 import { ebenenWerte, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { geerbt, istLeer } from '../kern/erben';
 import type { Wert } from '../kern/modell';
@@ -34,16 +34,22 @@ export const [lvReiter, setLvReiter] = createSignal<string | null>(null);
 /** Reihenfolge der LVs: nach Nummer, archivierte am Ende. */
 export const lvFolge = (a: Zeile, b: Zeile) => Number(!!a.werte.archiviert) - Number(!!b.werte.archiviert) || nachNummer(a, b);
 /** Das gewählte LV des Projekts – sonst sein erstes (nach Nummer). */
-/** Die Ausschreibungsdaten eines LV als Fenster über der Ansicht – nur die Abschnitte, die nur die Ausschreibung betreffen
- *  (lv.eigeneFenster); Nummer, Bezeichnung, Gewerk usw. stehen in der Karte des LV. */
-export function ausschreibungsdatenOeffnen(z: { id: string; werte: Record<string, unknown> }): void {
-  // wie bisher (ava-lv.js lvDaten, Entscheidung D1): eine Seite – „Nur dieses LV“ oben, darunter einklappbar, was für alle LVs des Projekts gilt
+/** Ausschreibungsdaten – überall dasselbe Fenster mit zwei Registern (Wunsch 15.12.2026): „Fürs gesamte Projekt“ und „LV …“ mit denselben
+ *  Abschnitten (Ausschreibung, Angebotsaufforderung, Vertragsbedingungen, Ausführung); das LV hat oben „Nur dieses LV“ (Termine u. a.).
+ *  Offen ist das Register, das zum Ort passt: aus einem LV heraus das LV, aus Ansichten fürs ganze Projekt das Projekt. */
+export function ausschreibungsdatenOeffnen(o: { projekt: string; lv?: { id: string; werte: Record<string, unknown> }; offen?: 'projekt' | 'lv' }): void {
+  // wie bisher (ava-lv.js lvDaten, Entscheidung D1): „Nur dieses LV“ oben, darunter einklappbar die Abschnitte
   const kg = (w: Record<string, unknown>) => (w.kostengruppe ? `KG ${String(sicht.kostengruppe?.[String(w.kostengruppe)]?.werte.nummer ?? w.kostengruppe)}` : '');
-  karteOeffnen({ objekt: 'lv', id: z.id, titel: 'Ausschreibungsdaten', unter: `LV ${nummerUndName(z.werte)}`, breite: 620, ohneOben: true,
-    nurGruppen: modell('lv').eigeneFenster,
+  const projekt: KartenAuftrag = { objekt: 'projekt', id: o.projekt, titel: 'Ausschreibungsdaten', unter: String(sicht.projekt?.[o.projekt]?.werte.name ?? ''), breite: 760, ohneOben: true,
+    nurGruppen: LV_ABSCHNITTE, abschnitte: { schluessel: 'projekt-lvdaten' } };
+  const lv = o.lv;
+  const register = [{ titel: 'Fürs gesamte Projekt', auftrag: projekt }, ...(lv ? [{ titel: `LV ${nummerUndName(lv.werte)}`, auftrag: { objekt: 'lv', id: lv.id, titel: 'Ausschreibungsdaten',
+    unter: String(sicht.projekt?.[o.projekt]?.werte.name ?? ''), breite: 760, ohneOben: true, nurGruppen: LV_ABSCHNITTE,
     abschnitte: { schluessel: 'lvdaten', oben: { titel: 'Nur dieses LV', felder: NUR_DIESES_LV,
-      kurz: (l) => [sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name, kg(l.werte), l.werte.abgabe ? `Abgabe ${datumText(String(l.werte.abgabe))}` : '',
-        l.werte.budget ? `${Number(l.werte.budget).toLocaleString('de-DE', { maximumFractionDigits: 0 })} €` : ''].filter(Boolean).join(' · ') } } });
+      kurz: (l: Zeile) => [sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name, kg(l.werte), l.werte.abgabe ? `Abgabe ${datumText(String(l.werte.abgabe))}` : '',
+        l.werte.budget ? `${Number(l.werte.budget).toLocaleString('de-DE', { maximumFractionDigits: 0 })} €` : ''].filter(Boolean).join(' · ') } } } as KartenAuftrag }] : [])];
+  const offen = register[o.offen === 'projekt' || !lv ? 0 : 1]!;
+  karteOeffnen({ ...offen.auftrag, register, reiter: offen.titel });
 }
 /** Felder „Nur dieses LV“ wie bisher (bpcore/ausschreibung.py NUR_LV und VORSCHLAG) */
 // „Rückmeldung bis“ wieder dabei (15.12.2026)
@@ -93,7 +99,7 @@ function AvaKopf(p: Mitte): JSX.Element {
   /** Ausschreibungsdaten, die dieses LV anders hat als das Projekt (bzw. das Büro) – wie bisher als Zahl mit den Feldnamen als Hinweis. */
   const abweichend = () => { const z = lv(); if (!z) return []; const eb = ebenenWerte(m(), z.werte);
     return m().felder.filter((f) => f.erbt && !istLeer(z.werte[f.name]) && (() => { const g = geerbt(m(), f, eb); return !!g && String(g.wert) !== String(z.werte[f.name]); })()).map((f) => f.titel); };
-  const datenOeffnen = () => { const z = lv(); if (z) ausschreibungsdatenOeffnen(z); };
+  const datenOeffnen = () => { const z = lv(); if (z) ausschreibungsdatenOeffnen({ projekt: String(z.werte.projekt), lv: z }); };
   const app = useContext(AppUmgebung);
   const ansichtTitel = () => app?.reiter().find((r) => r.id === app.aktiv())?.titel ?? 'Ausschreibung';
   /** Ansichten mit eigener LV-Wahl im Inhalt (Versand: Dropdown mit Häkchen, Entscheidung 07.12.2026) – dort keine zweite im Kopf */
@@ -154,7 +160,7 @@ export function AvaProjektKopf(): JSX.Element {
           <Show when={wert('lv_vertragsart')}><span class="kopf-angabe"><small>Vertrag</small>{wert('lv_vertragsart')}</span></Show>
           <span class="kopf-angabe"><small>Strafe</small>{strafe()}</span>
           <button type="button" class="knopf klein" title="Projektdaten: Bauherr:in, Baustelle, Beteiligte, Termine – gelten für alle Apps des Projekts" onClick={() => projektdatenOeffnen(z().id)}><Zeichen name="bearbeiten" groesse={14} /> Projektdaten</button>
-          <button type="button" class="knopf klein" title="Ausschreibungsdaten des Projekts – gelten für alle LVs, solange ein LV nichts Eigenes einträgt" onClick={() => karteOeffnen({ objekt: 'projekt', id: z().id, titel: 'Ausschreibungsdaten', unter: 'alle LVs des Projekts', breite: 620, nurGruppen: ['Ausschreibung (alle LVs)'], abschnitte: { schluessel: 'projekt-lvdaten' } })}><Zeichen name="bearbeiten" groesse={14} /> Ausschreibungsdaten</button>
+          <button type="button" class="knopf klein" title="Ausschreibungsdaten des Projekts – gelten für alle LVs, solange ein LV nichts Eigenes einträgt" onClick={() => ausschreibungsdatenOeffnen({ projekt: z().id, lv: gewaehltesLv(), offen: 'projekt' })}><Zeichen name="bearbeiten" groesse={14} /> Ausschreibungsdaten</button>
         </span>
       </div>
     )}</Show>

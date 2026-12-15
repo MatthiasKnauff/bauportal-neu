@@ -3080,7 +3080,7 @@ test('Erben: LV ← Projekt ← Büro – leer gilt die Ebene darüber, eigener 
   const { vertragsbedingungenText, bedingungenAus } = await import('../src/module/ava/rechnung');
   const lvM = register.modell('lv')!, projektM = register.modell('projekt')!, bueroM = register.modell('buero')!;
   // das Register hat Projekt und Büro um die Vorgaben ergänzt – mit denselben Namen, das Projekt erbt selbst vom Büro
-  assert.ok(projektM.felder.some((f) => f.name === 'lv_vergabeart' && f.gruppe === 'Ausschreibung (alle LVs)'));
+  assert.ok(projektM.felder.some((f) => f.name === 'lv_vergabeart' && f.gruppe === 'Ausschreibung'));
   assert.ok(bueroM.felder.some((f) => f.name === 'lv_ve_prozent' && f.gruppe === 'Vorgaben für Ausschreibungen'));
   assert.equal(projektM.erben?.ebenen[0]?.objekt, 'buero');
   assert.ok(register.module.find((m) => m.id === 'projekte')!.objekte.find((o) => o.name === 'projekt')!.felder.some((f) => f.name === 'lv_vergabeart'), 'auch im Beipackzettel, den der Browser bekommt');

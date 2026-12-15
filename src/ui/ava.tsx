@@ -657,7 +657,7 @@ function Unterlagen(p: { lvs: Zeile[]; stand: (l: Zeile) => string; mehrere?: bo
       <div class="vr-lvknoepfe">
         <Show when={fehltAmLv(l).length}>{(_) => { const n = () => fehltAmLv(l).length; return <button type="button" class="knopf klein gefahr-text" title={`Fehlt fürs Deckblatt: ${fehltAmLv(l).map((x) => modell(x.amProjekt ? 'projekt' : 'lv').felder.find((f) => f.name === x.feld)?.titel ?? x.feld).join(', ')}`}
           onClick={() => angabenFragen([l])}>{n()} {n() === 1 ? 'Angabe fehlt' : 'Angaben fehlen'} – ausfüllen …</button>; }}</Show>
-        <button type="button" class="knopf klein" title="Ausschreibungsdaten dieses LV: Vergabenummer, Fristen, Ausführung, Kostenansatz" onClick={() => ausschreibungsdatenOeffnen(l)}><Zeichen name="bearbeiten" groesse={14} /> Ausschreibungsdaten</button>
+        <button type="button" class="knopf klein" title="Ausschreibungsdaten dieses LV: Vergabenummer, Fristen, Ausführung, Kostenansatz" onClick={() => ausschreibungsdatenOeffnen({ projekt: String(l.werte.projekt), lv: l })}><Zeichen name="bearbeiten" groesse={14} /> Ausschreibungsdaten</button>
       </div></div>
     <div class="vr-datei"><Zeichen name="pdf" groesse={16} /><span><b>LV {name(l)}.pdf</b><small>LV ohne Preise – entsteht beim Senden aus dem aktuellen Stand</small></span>
       <span class="pille">immer dabei</span><span class="vr-stand">{p.stand(l)}</span><button type="button" class="knopf klein" onClick={() => druckOeffnen('ava.lv', l.id)}>Ansehen</button></div>

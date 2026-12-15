@@ -12,7 +12,7 @@ const waehle = async (d, label, option) => { await d.locator('.feld').filter({ h
 // 1. Projektdaten ohne Ausschreibungsdaten (keine Doppelung); am Projekt für alle LVs vorgeben (hier über den Befehl)
 await kopf.getByRole('button', { name: /Projektdaten/ }).click();
 const pd = a.getByRole('dialog', { name: 'Projektdaten' }); await pd.waitFor();
-ok(await pd.locator('[data-gruppe="Ausschreibung (alle LVs)"]').count() === 0 && await pd.getByText('Bauherr:in').count() > 0, 'Projektdaten: keine Ausschreibungsdaten darin');
+ok(await pd.locator('[data-gruppe="Vertragsbedingungen"]').count() === 0 && await pd.getByText('Bauherr:in').count() > 0, 'Projektdaten: keine Ausschreibungsdaten darin');
 await pd.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300);
 const pr = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.projekt.find((x) => /Musterprojekt/.test(x.werte.name));
 await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'projekt', art: 'aendern', objektId: pr.id, werte: { lv_vergabeart: 'Beschränkte Ausschreibung' } }] } }); await a.waitForTimeout(500);

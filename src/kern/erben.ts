@@ -28,10 +28,11 @@ export function wirksam(m: ObjektModell, werte: Werte, ebenen: (Werte | undefine
 /** Die Felder, mit denen eine Ebene die Vorgaben hält: die erbenden Felder des Modells unter praefix + Name, in einer Gruppe
  *  (ohne die Felder, die es auf dieser Ebene nicht gibt). Sie erben selbst weiter (Projekt ← Büro: dieselben Namen, Präfix leer),
  *  leer heißt also auch hier: wie darüber. */
-export function vorgabeFelder(m: ObjektModell, gruppe: string, ohne: string[] = []): Feld[] {
+/** gruppe: ein Name für alle – oder je Feld (z. B. dieselben Abschnitte wie am LV, 15.12.2026) */
+export function vorgabeFelder(m: ObjektModell, gruppe: string | ((f: Feld) => string), ohne: string[] = []): Feld[] {
   const p = m.erben!.praefix;
   return m.felder.filter((f) => f.erbt && !ohne.includes(f.name)).map((f) => {
     const { inListe: _l, spalte: _s, wenn, ...rest } = f;
-    return { ...rest, name: p + f.name, gruppe, ...(wenn ? { wenn: Object.fromEntries(Object.entries(wenn).map(([k, v]) => [p + k, v])) } : {}) };
+    return { ...rest, name: p + f.name, gruppe: typeof gruppe === 'string' ? gruppe : gruppe(f), ...(wenn ? { wenn: Object.fromEntries(Object.entries(wenn).map(([k, v]) => [p + k, v])) } : {}) };
   });
 }
