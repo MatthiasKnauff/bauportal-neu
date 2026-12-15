@@ -3642,3 +3642,11 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .lv-liste-lv.markiert, .lvt-lv.markiert { background: var(--akzent-hell); }
 .lv-markiert { display: flex; gap: calc(8 * var(--px)); align-items: center; padding: calc(6 * var(--px)) calc(8 * var(--px)); flex-wrap: wrap; }
 .lv-mehrere { margin: 0 0 calc(10 * var(--px)); padding-left: calc(18 * var(--px)); }
+/* Bautagebuch am Handy plakativer (15.12.2026, Variante B): Kopf in einer Zeile, Kontrollen als Chips, große Zahlen in den Kacheln */
+.bt-kopf-kompakt .bt-kopf-titel h2 { font-size: calc(18 * var(--px)); margin: 0; } .bt-kopf-unter { display: block; color: var(--text-still); font-size: calc(12.5 * var(--px)); margin-top: calc(1 * var(--px)); }
+.bt-kopf-kompakt .bt-schalter button i { display: none; }
+.bt-kopf-kompakt .bt-schalter button.an::before { content: '✓'; font-weight: 700; color: var(--gut); }
+.bt-kopf-kompakt .bt-schalter button.an { color: var(--gut); }
+.bt-kachel .anzahl { font-size: calc(30 * var(--px)); line-height: 1; } .bt-kachel .anzahl.leer { color: var(--rand-stark); }
+.bt-schritt-handy .bt-schritt-knopf.haupt { font-weight: 700; }
+.bt-kopf-kompakt .bt-schalter { margin-left: 0; flex-basis: 100%; }   /* die Chips links unter dem Wetter */

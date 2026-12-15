@@ -17,9 +17,9 @@ export const dokument: ObjektModell = {
     { name: 'name', titel: 'Dateiname', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Dokument' },
     { name: 'art', titel: 'Art', art: 'text', inListe: true, breite: 160, gruppe: 'Dokument' },
     { name: 'eingang', titel: 'Eingang', art: 'datum', inListe: true, breite: 110, gruppe: 'Dokument' },
-    { name: 'ort', titel: 'Original liegt', art: 'auswahl', inListe: true, breite: 170, gruppe: 'Ablage', optionen: [{ wert: 'ablage', titel: 'im Projektordner' }, { wert: 'bauportal', titel: 'im Bauportal' }] },
-    { name: 'pfad', titel: 'Pfad des Originals', art: 'text', gruppe: 'Ablage' },
-    { name: 'groesse', titel: 'Größe (Bytes)', art: 'zahl', gruppe: 'Ablage' },
+    { name: 'ort', titel: 'Original liegt', art: 'auswahl', inListe: true, breite: 170, gruppe: 'Ablage', nurLesen: true, optionen: [{ wert: 'ablage', titel: 'im Projektordner' }, { wert: 'bauportal', titel: 'im Bauportal' }] },   // setzt der Server beim Ablegen – umstellen hieße das Original am falschen Ort suchen (15.12.2026)
+    { name: 'pfad', titel: 'Pfad des Originals', art: 'text', gruppe: 'Ablage', nurLesen: true },
+    { name: 'groesse', titel: 'Größe (Bytes)', art: 'zahl', gruppe: 'Ablage', nurLesen: true },
     { name: 'quelle', titel: 'Aus dem Eingangsordner', art: 'text', verborgen: true },
     { name: 'bezug_objekt', titel: 'Gehört zu (Art)', art: 'text', verborgen: true },
     { name: 'bezug', titel: 'Gehört zu', art: 'text', verborgen: true },

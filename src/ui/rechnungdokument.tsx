@@ -81,7 +81,7 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
     <Show when={dok()}>
       <Show when={korrigieren()}>
         <Dialog titel="Korrekturversion beginnen" onAbbrechen={() => setKorrigieren(false)}
-          knoepfe={<><button type="button" class="knopf" data-abbrechen>Abbrechen</button><button type="button" class="knopf haupt" onClick={() => { ausfuehren({ objekt: 'rechnung', art: 'aendern', objektId: p.r.id, werte: { korrektur_am: jetzt(), pruef_zusatz: 'NEU' } }, 'Korrekturversion der Prüfung'); setKorrigieren(false); }}>Korrekturversion beginnen</button></>}>
+          knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={() => setKorrigieren(false)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={() => { ausfuehren({ objekt: 'rechnung', art: 'aendern', objektId: p.r.id, werte: { korrektur_am: jetzt(), pruef_zusatz: 'NEU' } }, 'Korrekturversion der Prüfung'); setKorrigieren(false); }}>Korrekturversion beginnen</button></>}>
           <p>Die Rechnungsprüfung ist verschickt ({datumText(freigabeVerschickt(p.r))}) und bleibt so abgelegt.</p>
           <p>Für Änderungen eine Korrekturversion beginnen? Die verschickte Fassung bleibt unverändert; die Korrektur wird neu abgelegt („GEPRÜFT NEU“).</p>
         </Dialog>
@@ -89,7 +89,7 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
       <Show when={offen()}>{(o) => (
         <Dialog titel={o().id ? 'Notiz' : 'Notiz zum Rahmen'} onAbbrechen={() => setOffen(null)} geaendert={() => !!o().text.trim()}
           knoepfe={<><Show when={o().id}><button type="button" class="knopf gefahr" onClick={() => { ausfuehren({ objekt: 'rechnung_notiz', art: 'loeschen', objektId: o().id! }, 'Notiz gelöscht'); setOffen(null); }}>Löschen</button></Show>
-            <button type="button" class="knopf" data-abbrechen>Abbrechen</button><button type="button" class="knopf haupt" disabled={!o().text.trim()} onClick={speichern}>OK</button></>}>
+            <button type="button" class="knopf" data-abbrechen onClick={() => setOffen(null)}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!o().text.trim()} onClick={speichern}>OK</button></>}>
           <div class="formular">
             <label class="feld"><span>Notiz</span><textarea rows={4} value={o().text} placeholder="z. B. Länge vor Ort nachmessen – laut Plan 1,25 m" onInput={(e) => setOffen({ ...o(), text: e.currentTarget.value })} /></label>
             <label class="druck-haken"><input type="checkbox" checked={o().intern} onChange={(e) => setOffen({ ...o(), intern: e.currentTarget.checked })} /> nur intern – nicht in der Prüf-PDF für die Firma</label>

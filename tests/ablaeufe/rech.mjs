@@ -140,10 +140,14 @@ await a.locator('.am-karte').getByRole('button', { name: 'Nachtrag für die Mehr
   await a.unroute('**/api/ki/text'); }
 // Auftrag ohne LV: Firma und Summe, Einzelrechnung ohne Einbehalt
 await a.getByRole('tab', { name: 'Rechnungen' }).click();
-await leiste.getByRole('button', { name: 'Auftrag frei vergeben …' }).click();
-const ol = a.locator('.fenster').filter({ hasText: 'Auftrag frei vergeben' }); await ol.waitFor();
-ok(await ol.getByRole('radio', { name: 'auf Grundlage eines LV' }).count() === 1 && await ol.getByRole('radio', { name: 'Rechnung ohne Auftrag' }).count() === 1, 'Ein Fenster, drei Arten');
-await ol.getByRole('radio', { name: 'ohne LV' }).click();
+await leiste.getByRole('button', { name: 'Frei vergeben …' }).click();
+const ol = a.locator('.fenster').filter({ hasText: 'Frei vergeben' }); await ol.waitFor();
+await ol.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(200);
+ok(await ol.count() === 0, 'Frei vergeben: Abbrechen schließt das Fenster');
+await leiste.getByRole('button', { name: 'Frei vergeben …' }).click(); await ol.waitFor();
+ok(await ol.locator('[role=radio]').evaluateAll((L) => L.every((b) => b.scrollWidth <= b.clientWidth + 1)), 'Frei vergeben: kein Textüberlauf in den drei Arten');
+ok(await ol.getByRole('radio', { name: 'Auftrag auf Grundlage eines LV' }).count() === 1 && await ol.getByRole('radio', { name: 'Rechnung ohne Auftrag' }).count() === 1, 'Ein Fenster, drei Arten');
+await ol.getByRole('radio', { name: 'Auftrag ohne LV' }).click();
 await ol.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Maler Kunz' }).click();
 await ol.getByLabel(/Auftragssumme/).fill('800'); await ol.getByLabel(/Auftragssumme/).press('Tab');
 await ol.getByRole('button', { name: 'Vergeben' }).click(); await a.waitForTimeout(300);
@@ -160,8 +164,8 @@ const l2 = await f2.locator('.ava-leiter').innerText();
 ok(/Leistungsstand netto \(Prüfung\)\s*280,00/.test(l2) && !/Einbehalt/.test(l2) && /Zahlbetrag netto\s*280,00/.test(l2) && /Kürzung\s*-20,00/.test(l2), 'Einzelrechnung: 280 geprüft, kein Einbehalt, Kürzung 20 – ' + l2.replace(/\s+/g, ' '));
 await f2.getByRole('button', { name: '5 Freigabe' }).click(); await f2.getByRole('button', { name: 'Fertig' }).click();
 // Rechnung ohne Auftrag (wie bisher): je Firma gesammelt, oben in der Liste, gleich mit der ersten Rechnung; „In einen Auftrag umwandeln“
-await leiste.getByRole('button', { name: 'Rechnung ohne Auftrag' }).click();
-{ const f = a.locator('.fenster').filter({ hasText: 'Auftrag frei vergeben' }); await f.waitFor();
+await leiste.getByRole('button', { name: 'Frei vergeben …' }).click();
+{ const f = a.locator('.fenster').filter({ hasText: 'Frei vergeben' }); await f.waitFor(); await f.getByRole('radio', { name: 'Rechnung ohne Auftrag' }).click();
   await f.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Maler Kunz' }).click();
   await f.getByRole('button', { name: 'Rechnung anlegen' }).click(); await a.waitForTimeout(600);
   const sr = a.locator('.fenster').filter({ hasText: 'Rechnung prüfen' }); ok(await sr.count() === 1, 'Rechnung ohne Auftrag: gleich die Prüfung der Rechnung');
@@ -178,9 +182,9 @@ await leiste.getByRole('button', { name: 'Rechnung ohne Auftrag' }).click();
     an('lv_position', { projekt, lv: lv2, oz: '01.0010', art: 'normal', kurztext: 'Parkett verlegen', menge: 50, einheit: 'm²', ep: 40 }, q1),
     an('lv_position', { projekt, lv: lv2, oz: '01.0020', art: 'normal', kurztext: 'Sockelleisten', menge: 60, einheit: 'm', ep: 6 }, q2)] }) });
   await a.waitForTimeout(1500);
-  await leiste.getByRole('button', { name: 'Auftrag frei vergeben …' }).click();
-  const f = a.locator('.fenster').filter({ hasText: 'Auftrag frei vergeben' }); await f.waitFor();
-  await f.getByRole('radio', { name: 'auf Grundlage eines LV' }).click();
+  await leiste.getByRole('button', { name: 'Frei vergeben …' }).click();
+  const f = a.locator('.fenster').filter({ hasText: 'Frei vergeben' }); await f.waitFor();
+  await f.getByRole('radio', { name: 'Auftrag auf Grundlage eines LV' }).click();
   await f.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Maler Kunz' }).click();
   await f.getByLabel('Leistungsverzeichnis').click().catch(() => {}); const opt = a.getByRole('option', { name: /040 Bodenbelag/ }); if (await opt.count()) await opt.click();
   await f.getByRole('radio', { name: 'Preise eintippen' }).click();

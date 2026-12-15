@@ -23,10 +23,20 @@ export function Zeichenfeld(p: { bereit: (f: { bild: () => Promise<Blob | null>;
   let gemalt = false, zug: { x: number; y: number } | null = null;
   const stift = () => { const c = flaeche.getContext('2d')!; c.lineWidth = 2.6 * (flaeche.width / flaeche.clientWidth); c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#1b2a4a'; return c; };
   const punkt = (e: PointerEvent) => { const r = flaeche.getBoundingClientRect(); return { x: (e.clientX - r.left) * (flaeche.width / r.width), y: (e.clientY - r.top) * (flaeche.height / r.height) }; };
+  /** Nur der gezeichnete Bereich (mit etwas Luft) – so passt der Rahmen beim Setzen genau um die Unterschrift (15.12.2026). */
+  const zugeschnitten = () => {
+    const { width: w, height: h } = flaeche, d = flaeche.getContext('2d')!.getImageData(0, 0, w, h).data;
+    let l = w, o = h, r = -1, u = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3]) { if (x < l) l = x; if (x > r) r = x; if (y < o) o = y; if (y > u) u = y; }
+    const luft = 6; l = Math.max(0, l - luft); o = Math.max(0, o - luft); r = Math.min(w - 1, r + luft); u = Math.min(h - 1, u + luft);
+    const z = document.createElement('canvas'); z.width = r - l + 1; z.height = u - o + 1;
+    z.getContext('2d')!.drawImage(flaeche, l, o, z.width, z.height, 0, 0, z.width, z.height);
+    return z;
+  };
   const neu = () => { flaeche.getContext('2d')!.clearRect(0, 0, flaeche.width, flaeche.height); gemalt = false; };
   onMount(() => {
     flaeche.width = 900; flaeche.height = 300;
-    p.bereit({ leer: () => !gemalt, neu, bild: () => (gemalt ? new Promise((ok) => flaeche.toBlob((b) => ok(b), 'image/png')) : Promise.resolve(null)) });
+    p.bereit({ leer: () => !gemalt, neu, bild: () => (gemalt ? new Promise((ok) => zugeschnitten().toBlob((b) => ok(b), 'image/png')) : Promise.resolve(null)) });
   });
   return (
     <div class="unterschrift-feld">

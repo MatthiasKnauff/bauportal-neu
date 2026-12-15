@@ -376,7 +376,7 @@ export function ObjektAnsicht(p: {
             spaltenSatz={spSatz()} excel={excelBedienung()} gruppenKopf={a.tabelle?.gruppenKopf} zeilenNummern={a.tabelle?.zeilenNummern} festeSpalten={a.tabelle?.festeSpalten}
             ohneFilterzeile={a.tabelle?.ohneFilterzeile} filter={entwurf()} onFilter={(feld, text) => setEntwurf({ ...entwurf(), [feld]: text })} onFilterFest={spalteFest} filterWerte={(f) => lebend().map((z) => anzeige(f, roh(z).werte[f.name]))}
             onZelle={darf(m.name, 'schreiben') ? (z, f, w) => feldAendern(m, z, f, w) : undefined}
-            onWahl={setGewaehlt} onOeffnen={insErsteFeld} onDoppelklick={a.details ? undefined : (z) => setSchwebend(z.id)} onSuche={() => suchfeld.focus()}
+            onWahl={setGewaehlt} onOeffnen={insErsteFeld} onDoppelklick={a.doppelklick ?? (a.details ? undefined : (z) => setSchwebend(z.id))} onSuche={() => suchfeld.focus()}
             onLoeschen={darfLoeschen() ? (z) => loesche(m, z) : undefined}
             auswahl={auswahl} auswahlMenue={auswahl ? (e) => auswahlMenue(auswahl, auswahlBefehle(), e) : undefined}
             zeilenMenue={zeilenMenue} />}</Show>

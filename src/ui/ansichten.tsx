@@ -1,5 +1,6 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
+import { dateiZeigen } from './baukasten/ansehen';
 import { setVrGewaehlt, vrGewaehlt } from './bietertabelle';
 import { LvNachrichten, nachrichtenFuer, nachrichtenMarke, nachrichtenTitel } from './lvnachrichten';
 import { VordruckQuellen } from './vordruckquellen';
@@ -461,6 +462,8 @@ function VerlaufKarte(p: { id: string; heftzwecke: () => JSX.Element; zu: () => 
 // Was die Module an den Bausteinen einstellen – nur über die vorgesehenen Stellschrauben (baukasten/anpassung.ts).
 // Mehrere wählen: ein Feld für alle setzen und die Auswahl als Excel – dazu kommt vom Baustein der Papierkorb
 const ANPASSUNG: Record<string, Anpassung> = {
+  // abgelegtes Dokument: Doppelklick zeigt das Original (wie im Verlauf)
+  dokument: { doppelklick: (z) => { const url = `/api/dokument/original/${z.id}`, n = String(z.werte.name || 'Dokument'); dateiZeigen([{ name: n, url, laden: url }], n); } },
   // Zeiten: Arbeitszeit je Wochentag im Büro und je Person (ein Baustein)
   ...HONORAR_KARTE,
   ...AKQUISE_KARTE,

@@ -14,13 +14,13 @@ const ZEICHEN: Record<Form, string> = { stift: '✏️', marker: '🖍', pfeil: 
 
 /** form „auswahl“: nichts zeichnen, sondern Striche der Skizze auswählen (antippen oder Rahmen aufziehen) – nie Inhalte des PDFs.
  *  form „radier“ (Radiergummi, Wunsch 04.12.2026 wie im PDF-Editor): über Striche wischen löscht sie beim Loslassen (nur eigene). */
-export interface Werkzeug { form: Form | 'auswahl' | 'radier'; farbe: string; text: string; bild?: string; verhaeltnis?: number }   // verhaeltnis: Breite zu Höhe eines Stempels (sonst Unterschrift)
+export interface Werkzeug { form: Form | 'auswahl' | 'radier'; farbe: string; text: string; bild?: string; verhaeltnis?: number; stempel?: boolean }   // verhaeltnis: Breite zu Höhe des Bildes (Stempel oder Unterschrift)
 /** Die ausgewählten Striche (Kennungen) – eine Auswahl für die eine Fläche, auf der gerade skizziert wird. */
 export const [auswahl, setAuswahl] = createSignal<ReadonlySet<string>>(new Set());
 /** Was der Radiergummi beim Loslassen erwischt hat – die Werkzeugleiste löscht davon die eigenen (sie kennt, wem ein Strich gehört). */
 const [radiert, setRadiert] = createSignal<string[]>([]);
 /** Nach dem Setzen einer Unterschrift geht es mit dem Stift weiter. */
-export const nachStrich = (w: Werkzeug): Werkzeug => (w.form === 'bild' ? { ...w, form: 'stift', bild: undefined, verhaeltnis: undefined, text: '' } : w);
+export const nachStrich = (w: Werkzeug): Werkzeug => (w.form === 'bild' ? { ...w, form: 'stift', bild: undefined, verhaeltnis: undefined, stempel: undefined, text: '' } : w);
 export const WERKZEUG_AB_WERK: Werkzeug = { form: 'stift', farbe: FARBEN[0]!, text: '' };
 
 /** Wer einen Strich gezeichnet hat: Benutzer:in oder Partner:in (Freigabe) – für den Vermerk in der Leiste und im PDF. */
@@ -112,12 +112,12 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
       <Show when={p.wert.form === 'bild'} fallback={<Show when={!p.ablage}><div class="skizze-loeschen"><button class="knopf klein" onClick={() => setUnterschreiben(true)}>✍ Unterschreiben …</button>
         <Show when={stempelListe().length}><button class="knopf klein" onClick={() => setStempeln(true)}>Stempel …</button></Show>
         <Show when={p.einladen}><button class="knopf klein" title="Kolleg:innen oder Externe einladen – alle sehen Striche und Zeiger gleichzeitig" onClick={() => p.einladen!()}>👥 Einladen …</button></Show></div></Show>}>
-        <p class="still-text">Jetzt auf die Stelle tippen, an die {p.wert.verhaeltnis ? 'der Stempel' : 'die Unterschrift'} kommt.</p>
+        <p class="still-text">Jetzt auf die Stelle tippen, an die {p.wert.stempel ? 'der Stempel' : 'die Unterschrift'} kommt.</p>
         <button class="knopf still" onClick={() => p.onWert(nachStrich(p.wert))}>Doch nicht</button>
       </Show>
       <Show when={unterschreiben()}><UnterschriftFenster anderer={wer()} onZu={() => { setUnterschreiben(false); setWer(undefined); setRest([]); }}
-        onFertig={(g) => { setUnterschreiben(false); setWer(undefined); p.onWert({ ...p.wert, form: 'bild', bild: g.bild, text: g.text }); }} /></Show>
-      <Show when={stempeln()}><StempelWahl onZu={() => setStempeln(false)} onWahl={(bild, verhaeltnis) => { setStempeln(false); p.onWert({ ...p.wert, form: 'bild', bild, verhaeltnis, text: '' }); }} /></Show>
+        onFertig={(g) => { setUnterschreiben(false); setWer(undefined); const i = new Image(); i.onload = () => p.onWert({ ...p.wert, form: 'bild', bild: g.bild, text: g.text, stempel: false, verhaeltnis: i.naturalWidth / i.naturalHeight }); i.src = `/api/bild/${g.bild}`; }} /></Show>
+      <Show when={stempeln()}><StempelWahl onZu={() => setStempeln(false)} onWahl={(bild, verhaeltnis) => { setStempeln(false); p.onWert({ ...p.wert, form: 'bild', bild, verhaeltnis, stempel: true, text: '' }); }} /></Show>
       <div class="skizze-loeschen"><button class="knopf still klein" disabled={!eigene().length} onClick={weg}>Meinen letzten Strich löschen</button>
         <button class="knopf still klein" disabled={eigene().length < 2} onClick={alleWeg}>Alle meine Striche löschen</button></div>
       <Show when={p.dabei?.().length}><p class="skizze-dabei" aria-live="polite">Gerade dabei: <For each={p.dabei!()}>{(x) => <span><i style={{ background: farbeVon(x.von) }} />{x.name}</span>}</For></p></Show>
@@ -272,8 +272,8 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     if (w.form === 'auswahl' || w.form === 'radier') return;
     // Unterschrift: der Kasten beginnt an der angetippten Stelle (Maß wie die Linien: beim Ausdruck rund 100 × 36 mm – Wunsch 11.12.2026: doppelt so groß)
     if (w.form === 'bild') {   // Unterschrift: Kasten wie eine Unterschriftszeile; Stempel: nach seinem Seitenverhältnis, mittig an der Stelle
-      const [x, y] = l.punkte[0]!, h = w.verhaeltnis ? p.dicke * 36 : p.dicke * 78, b = w.verhaeltnis ? Math.min(p.dicke * 110, h * w.verhaeltnis) : p.dicke * 216;   // Unterschrift 15.12.2026 noch einmal 30 % größer
-      p.onStrich(l.anker, { form: 'bild', farbe: w.farbe, punkte: w.verhaeltnis ? [[x - b / 2, y - h / 2], [x + b / 2, y + h / 2]] : [[x, y - h / 2], [x + b, y + h / 2]], text: w.text, bild: w.bild }); return;
+      const [x, y] = l.punkte[0]!, v = w.verhaeltnis ?? 216 / 78, h0 = w.stempel ? p.dicke * 36 : p.dicke * 78, b = Math.min(w.stempel ? p.dicke * 110 : p.dicke * 216, h0 * v), h = b / v;   // Unterschrift 15.12.2026 noch einmal 30 % größer; Rahmen im Seitenverhältnis des Bildes
+      p.onStrich(l.anker, { form: 'bild', farbe: w.farbe, punkte: w.stempel ? [[x - b / 2, y - h / 2], [x + b / 2, y + h / 2]] : [[x, y - h / 2], [x + b, y + h / 2]], text: w.text, bild: w.bild }); return;
     }
     if (!(ZWEI_PUNKTE.includes(w.form) && l.punkte.length < 2)) p.onStrich(l.anker, { form: w.form, farbe: w.farbe, punkte: l.punkte, ...(w.form === 'text' ? { text: w.text.trim() } : {}) });
   };

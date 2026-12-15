@@ -19,6 +19,7 @@ import { lvWiederherstellen } from './lvloeschen';
 import { druckOeffnen } from './druck';
 import { NachtragsangebotFenster, nachtragsangebotEinlesen } from './nachtragsangebot';
 import { pruefablaufFuer } from './nachtragsakte';
+import { FreiVergebenFenster, freiVergebenKnopf } from './rechnungen';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -86,6 +87,7 @@ export function Auftraege(m: Mitte): JSX.Element {
   };
   const bauvertrag = () => { if (auftrag()) bauvertragOeffnen(auftrag()!); };
   const knoepfe = () => [
+    ...freiVergebenKnopf(lv(), auftrag()),
     ...(darf('nachtrag', 'schreiben') ? [{ titel: 'Gliederungspunkt', zeichen: 'gruppe_neu', gruppe: 'Nachtrag', gesperrt: !auftrag(), tun: ntGliederung },
       { titel: 'Position', zeichen: 'neu', gruppe: 'Nachtrag', gesperrt: !auftrag() || !nachtraege().length, tun: ntPosition },
       { titel: 'Nachtragsangebot', zeichen: 'import', gruppe: 'Übernehmen', gesperrt: !auftrag(), tun: () => nachtragsangebotEinlesen(lv()!) }] : []),
@@ -115,7 +117,7 @@ export function Auftraege(m: Mitte): JSX.Element {
         { objekt: 'nachtrag', art: 'loeschen', objektId: n.id }], `Nachtrag ${nr} löschen`) }] : [])]; };
   const menue = (q: Zeile): Menuepunkt[] => { const n = ntDerZeile(q);
     return n && darf('lv_position', 'loeschen') && n.werte.stand !== 'beauftragt' ? [{ titel: 'Diese Nachtragsposition löschen', gefahr: true, tun: () => ausfuehren({ objekt: 'lv_position', art: 'loeschen', objektId: q.id }, 'Nachtragsposition löschen') }] : []; };
-  return <><NachtragsangebotFenster /><LvBaum m={m} spalten={spalten} speicher="bp_spalten_auftraege" mitNachtraegen knoepfe={knoepfe} fuss={fuss()} bezeichnung={bezeichnung} titelMenue={titelMenue} menue={menue}
+  return <><NachtragsangebotFenster /><FreiVergebenFenster m={m} /><LvBaum m={m} spalten={spalten} speicher="bp_spalten_auftraege" mitNachtraegen knoepfe={knoepfe} fuss={fuss()} bezeichnung={bezeichnung} titelMenue={titelMenue} menue={menue}
     // LV gelöscht, die Kette ist geblieben (wie bisher): hier steht, dass es fehlt – mit „LV wiederherstellen“
     oben={() => (lv()?.werte.lv_weg ? <p class="hinweis-kasten lvt-hinweis-oben">Das LV ist gelöscht ({String(lv()!.werte.lv_weg)}) – Angebote, Auftrag und Rechnungen sind geblieben, in der Ausschreibung steht es nicht mehr.
       <Show when={darf('lv', 'schreiben')}> <button type="button" class="knopf klein" onClick={() => lvWiederherstellen(lv()!.id)}>LV wiederherstellen</button></Show></p>

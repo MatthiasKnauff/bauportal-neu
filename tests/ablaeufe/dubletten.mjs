@@ -35,6 +35,15 @@ await d.locator('.dok-schon').waitFor({ timeout: 15000 }).catch(async () => { aw
 ok(/liegt schon im Projekt/.test(await d.locator('.dok-schon').innerText()) && !(await d.getByLabel('trotzdem eine zweite Kopie ablegen').isChecked()), 'Fenster: „liegt schon im Projekt“, zweite Kopie aus');
 await d.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
 { const v = a.getByRole('dialog').filter({ hasText: 'verwerfen' }); if (await v.count()) await v.getByRole('button', { name: /Verwerfen/ }).click(); }
+// Doppelklick auf ein abgelegtes Dokument zeigt das Original (15.12.2026 – vorher dasselbe Kartenfenster); „Original liegt“ nur lesbar
+if (await a.locator('.projektwahl-knopf').innerText().then((x) => !/Musterprojekt/.test(x))) { await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).first().click(); await a.waitForTimeout(1000); }
+{ const zeile = a.locator('.tabelle tbody tr').filter({ hasText: 'erste.pdf' }).first();
+  if (await zeile.count()) { await zeile.dblclick(); await a.waitForTimeout(800);
+    ok(await a.locator('.ansehen, .pdf-ansicht, iframe[src*="/api/dokument/original/"]').count() > 0 && await a.locator('.fenster').filter({ hasText: 'Original liegt' }).count() === 0, 'Dokument: Doppelklick zeigt das Original');
+    await a.keyboard.press('Escape'); await a.waitForTimeout(300);
+    await zeile.click(); await a.waitForTimeout(300);
+    ok(await a.locator('.platz-rechts .feld').filter({ hasText: 'Original liegt' }).locator('button:not([disabled]), input:not([disabled])').count() === 0, 'Dokument: „Original liegt“ lässt sich nicht umschalten');
+  } else { await a.screenshot({ path: '/tmp/pruef/dok-liste.png' }); ok(false, 'Dokument erste.pdf in der Liste: ' + (await a.locator('.tabelle tbody tr').allInnerTexts()).slice(0, 3).join(' | ')); } }
 // 2) Abgleich des Projektordners (Test-Dateiserver, nur lesen)
 await bef([{ objekt: 'ablage', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000ab1a6', werte: { freigabe: '\\\\127.0.0.1:4456\\projekte', benutzer: 'bauportal' } }]);
 await a.request.post(B + '/api/ablage/kennwort', { data: { kennwort: 'geheim-geheim' } });

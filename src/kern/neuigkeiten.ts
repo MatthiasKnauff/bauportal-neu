@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-15-frei-vergeben', zeit: '2026-12-15T20:16', stand: 'NEU', app: 'ava', titel: 'Frei vergeben: ein Knopf', text: 'Auftrag frei vergeben und Rechnung ohne Auftrag in einem Knopf „Frei vergeben …“ – in Rechnungen und Aufträgen. Abbrechen schließt das Fenster. Dazu: Unterschrift-Rahmen passt, Doppelklick auf ein abgelegtes Dokument zeigt das Original, Bautagebuch am Handy kompakter.' },
   { id: '2026-12-15-handy-start', zeit: '2026-12-15T19:28', stand: '1141b8ef', titel: 'Startseite am Handy: Handgriffe und Symbole', text: 'Oben vier große Kacheln: Bautagebuch heute, Foto, Mängel und Post (mit Zahl). Darunter „Zu tun“, die Apps als Symbole, vier je Reihe. ⤢ unter „Startseite einrichten“: Symbol → klein → breit → groß.' },
   { id: '2026-12-15-unterschrift', zeit: '2026-12-15T19:28', stand: '1141b8ef', titel: 'Unterschrift größer', text: 'Eine gesetzte Unterschrift ist noch einmal 30 % größer.' },
   { id: '2026-12-15-posnr', zeit: '2026-12-15T19:28', stand: '1141b8ef', app: 'ava', ansicht: 'rechnungen', titel: 'Frei geprüfte Rechnung: Positionsnummer', text: 'Die Positionen von Hand haben vorn eine Spalte „Pos.-Nr.“, daneben den Positionstext – auch im Prüfblatt der Freigabe.' },

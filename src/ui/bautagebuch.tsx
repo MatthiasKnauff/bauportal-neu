@@ -434,11 +434,15 @@ function Kopf(p: { bericht: Zeile; werkzeuge: Werkzeuge; neu?: () => void; loesc
   const baustelle = () => { const x = projekt(); return x ? [x.strasse, [x.plz, x.ort].filter(Boolean).join(' ')].filter(Boolean).map(String).join(', ') : ''; };
   return (
     <>
-    <section class="bt-kopf bt-karte" id="abschnitt-kopf" aria-label="Tagesbericht">
+    {/* am Handy plakativer (Entscheidung 15.12.2026, Variante B): Kopf in einer Zeile – Nr. · heute, darunter Datum, Uhrzeit, Bauleitung; die Kontrollen als Chips */}
+    <section class="bt-kopf bt-karte" classList={{ 'bt-kopf-kompakt': handy() }} id="abschnitt-kopf" aria-label="Tagesbericht">
       <div class="bt-kopf-zeile">
         <span class="bt-symbol"><Zeichen name="bericht" groesse={18} /></span>
         <div class="bt-kopf-titel">
-          <h2>Tagesbericht <span class="bt-nr">Nr. {String(w().nummer ?? '')}</span></h2>
+          <Show when={handy()} fallback={<h2>Tagesbericht <span class="bt-nr">Nr. {String(w().nummer ?? '')}</span></h2>}>
+            <h2>Nr. {String(w().nummer ?? '')} · <span classList={{ 'bt-nicht-heute': nichtHeute() }}>{nichtHeute() ? datumText(w().datum) : 'heute'}</span></h2>
+            <small class="bt-kopf-unter">{[datumText(w().datum), w().uhrzeit ? `${String(w().uhrzeit)} Uhr` : '', bauleitung()].filter(Boolean).join(' · ')}</small>
+          </Show>
         </div>
         {/* ein Stift für den ganzen Kopf (29.11.2026: vorher je einer für Kopfdaten und Wetter – derselbe Zweck) */}
         <Show when={p.neu}><button type="button" class="knopf still bt-kopf-knopf" aria-label="Neuer Bericht" title="Neuer Bericht (heute)" onClick={() => p.neu!()}><Zeichen name="neu" groesse={18} /></button></Show>
@@ -446,6 +450,7 @@ function Kopf(p: { bericht: Zeile; werkzeuge: Werkzeuge; neu?: () => void; loesc
         <Show when={schreiben()}><KopfStift gruppe="Kopf" name="Kopfdaten bearbeiten" titel="Kopfdaten bearbeiten: Nummer, Datum, Uhrzeit, Bauleitung, Wetter" /></Show>
       </div>
       {/* wie bisher: Datum, Bauleitung, Bauherrschaft und Baustelle unter dem Titel über die ganze Breite – am Handy wird die Titelzeile sonst zu eng */}
+      <Show when={!handy()}>
       <p class="bt-info">
         <span classList={{ 'bt-nicht-heute': nichtHeute() }} title={nichtHeute() ? 'Älterer Bericht – Neues kommt in den Bericht von heute' : undefined}>
           <Zeichen name="kalender" groesse={15} />{datumText(w().datum)}{nichtHeute() ? ' · nicht von heute' : ''}{w().uhrzeit ? ` · ${String(w().uhrzeit)} Uhr` : ''}</span>
@@ -453,10 +458,11 @@ function Kopf(p: { bericht: Zeile; werkzeuge: Werkzeuge; neu?: () => void; loesc
         <Show when={bauherrVon(projekt(), sicht.kontakt)}>{(n) => <span title="Bauherrschaft"><Zeichen name="haus" groesse={15} />{n()}</span>}</Show>
         <Show when={baustelle()}><span class="bt-adresse" title="Baustelle"><Zeichen name="standort" groesse={15} />{baustelle()}</span></Show>
       </p>
+      </Show>
       <Show when={bearbeiten() && bearbeitenBei() === 'Kopf'}><KopfFelder bericht={p.bericht} gruppen={['Bericht', 'Wetter']} /></Show>
       <div class="bt-kopf-zeile bt-wetter">
         <div class="bt-wetter-inhalt">
-        <span><Zeichen name="wetter" groesse={16} /> {wetter().join(' · ') || 'kein Wetter eingetragen'}</span>
+        <span><Zeichen name="wetter" groesse={16} /> {(handy() ? wetter().slice(0, 3) : wetter()).join(' · ') || 'kein Wetter eingetragen'}</span>   {/* am Handy kurz: Temperatur, Wetter, Niederschlag */}
         <WetterHolen bericht={p.bericht} />
         <span class="bt-schalter">
           <For each={kontrollen()}>{(f) => (
@@ -631,7 +637,7 @@ export function Berichtsseite(p: Mitte) {
             {/* am Handy wie bisher: groß „Bericht Schritt für Schritt“, daneben ⚙ Schritte wählen */}
             <Show when={handy() && darf('bericht_eintrag', 'schreiben')}>
               <div class="bt-schritt-handy">
-                <button type="button" class="knopf bt-schritt-knopf" onClick={() => heuteHolen(() => werkzeuge.schritte?.())}><Zeichen name="schrittweise" groesse={18} /> Bericht Schritt für Schritt</button>
+                <button type="button" class="knopf haupt bt-schritt-knopf" onClick={() => heuteHolen(() => werkzeuge.schritte?.())}><Zeichen name="schrittweise" groesse={18} /> Bericht Schritt für Schritt</button>
                 <button type="button" class="knopf" aria-label="Schritte wählen" title="Schritte wählen" onClick={() => werkzeuge.schritteWaehlen?.()}><Zeichen name="einstellungen" groesse={18} /></button>
               </div>
             </Show>
@@ -641,7 +647,7 @@ export function Berichtsseite(p: Mitte) {
                   <For each={ABSCHNITTE}>{(a) => (
                     <button type="button" class={`bt-kachel bt-${a.id}`} onClick={() => setFokus(a.id)}>
                       <span class="bt-symbol"><Zeichen name={a.zeichen} groesse={18} /></span><b>{a.titel}</b>
-                      <Show when={anzahl(b().id, a)} fallback={<small class="still-text">{a.id === 'fotos' ? 'noch keine' : 'leer'}</small>}>
+                      <Show when={anzahl(b().id, a)} fallback={<span class="anzahl leer">0</span>}>   {/* groß auch die Null (15.12.2026) */}
                         <span class="anzahl">{anzahl(b().id, a)}</span><Show when={offen(b().id, a)}><small class="gefahr-text">{offen(b().id, a)} offen</small></Show>
                       </Show>
                     </button>

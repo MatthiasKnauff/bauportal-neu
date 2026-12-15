@@ -31,6 +31,8 @@ export interface Mitte {
 }
 
 export interface Anpassung {
+  /** Doppelklick auf einen Eintrag – statt ihn im beweglichen Fenster zu öffnen (z. B. ein Dokument: das Original ansehen, 15.12.2026). */
+  doppelklick?: (z: Zeile) => void;
   // --- Details (rechts) ---
   /** Weitere Abschnitte unter den Feldern der Detailkarte. */
   kartenZusatz?: (z: Zeile) => JSX.Element;

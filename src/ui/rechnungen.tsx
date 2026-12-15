@@ -19,6 +19,7 @@ import { FeldEingabe, Schalter } from './baukasten/feld';
 import { spaltenwahl } from './baukasten/spalten';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
 import type { Knopf } from './baukasten/menueleiste';
+import { springeZu } from './sprung';
 import { AppUmgebung } from './baukasten/rahmen';
 import { DruckBlatt, druckOeffnen } from './druck';
 import { lvZeiger, setLvZeiger } from './lvbearbeiten';
@@ -436,11 +437,21 @@ export function RechnungKarte(p: { r: Zeile; rechnungen: Zeile[] }): JSX.Element
   );
 }
 
-/** Auftrag frei vergeben (Entscheidung 15.12.2026: ein Fenster, drei Arten) – ohne Ausschreibung und Angebotsverfahren:
+/** Frei vergeben (Entscheidung 15.12.2026: ein Fenster, drei Arten, ein Knopf) – ohne Ausschreibung und Angebotsverfahren:
  *  „ohne LV“ (bisher „Zettelwirtschaft“): Firma, Kostengruppe, Summe – ein LV ohne Positionen, an die Firma vergeben, abgerechnet mit Einzelrechnungen;
  *  „auf Grundlage eines LV“: ein LV des Projekts an eine Firma, Preise wie geschätzt oder hier eingetippt;
  *  „Rechnung ohne Auftrag“: je Firma und Kostengruppe gesammelt (wie bisher), oben in der Liste – gleich mit der ersten Rechnung. */
 type VergabeArt = 'ohne_lv' | 'lv' | 'ohne_auftrag';
+const [frei, setFrei] = createSignal<{ art: VergabeArt; lv?: Zeile } | null>(null);
+/** Der eine Knopf „Frei vergeben …“ (15.12.2026: in Rechnungen und Aufträgen, nicht in der Aufmaßprüfung) – mit LV ohne Auftrag gleich „auf Grundlage eines LV“. */
+export const freiVergebenKnopf = (l?: Zeile, auftrag?: unknown): Knopf[] => (projektId() && darf('lv', 'schreiben') ? [{ titel: 'Frei vergeben …', zeichen: 'vertrag', gruppe: 'Neu',
+  hilfe: 'Auftrag ohne Ausschreibung (ohne LV oder auf Grundlage eines LV) oder Rechnung ohne Auftrag', tun: () => setFrei({ art: l && !auftrag && !l.werte.ohne_lv ? 'lv' : 'ohne_lv', lv: l }) }] : []);
+/** Das Fenster dazu: danach ist das LV gewählt; eine Rechnung ohne Auftrag geht an onRechnung (sonst in die Rechnungen springen). */
+export function FreiVergebenFenster(p: { m: Mitte; onRechnung?: (id: string) => void }): JSX.Element {
+  return <Show when={frei() && projektId()}><FreieVergabe projekt={projektId()!} art={frei()!.art} lv={frei()!.lv} onZu={() => setFrei(null)}
+    onFertig={(id, r) => { setFrei(null); lvWaehlen(p.m, id); if (r) { if (p.onRechnung) p.onRechnung(r); else { springeZu('rechnung', r, { modul: 'ava', ansicht: 'rechnungen' }); schrittFuerSchritt(r); } } }} /></Show>;
+}
+
 function FreieVergabe(p: { projekt: string; art: VergabeArt; lv?: Zeile; onZu: () => void; onFertig: (lv: string, rechnung?: string) => void }): JSX.Element {
   const lvf = (n: string) => modell('lv').felder.find((f) => f.name === n)!;
   const [art, setArt] = createSignal<VergabeArt>(p.art);
@@ -472,10 +483,10 @@ function FreieVergabe(p: { projekt: string; art: VergabeArt; lv?: Zeile; onZu: (
     ausfuehrenMehrere([{ objekt: 'lv', art: 'anlegen', objektId: lv, werte: { projekt: p.projekt, name: `${name(firma())} (ohne LV)`, kostengruppe: kg(), status: 'vergeben', ohne_lv: true, auftragssumme: summe(), ve_prozent: 0, ma_prozent: 0 } }, angebot(lv)], 'Auftrag ohne LV');
     p.onFertig(lv);
   };
-  const ARTEN: [VergabeArt, string][] = [['ohne_lv', 'ohne LV'], ['lv', 'auf Grundlage eines LV'], ['ohne_auftrag', 'Rechnung ohne Auftrag']];
+  const ARTEN: [VergabeArt, string][] = [['ohne_lv', 'Auftrag ohne LV'], ['lv', 'Auftrag auf Grundlage eines LV'], ['ohne_auftrag', 'Rechnung ohne Auftrag']];
   return (
-    <Dialog titel="Auftrag frei vergeben" breit={art() === 'lv' && preise() === 'eintippen'} onAbbrechen={p.onZu} geaendert={() => !!firma()}
-      knoepfe={<><button type="button" class="knopf" data-abbrechen>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>{art() === 'ohne_auftrag' ? 'Rechnung anlegen' : 'Vergeben'}</button></>}>
+    <Dialog titel="Frei vergeben" breit onAbbrechen={p.onZu} geaendert={() => !!firma()}
+      knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>{art() === 'ohne_auftrag' ? 'Rechnung anlegen' : 'Vergeben'}</button></>}>
       <div class="formular">
         <div class="auswahl segment" role="radiogroup" aria-label="Art der Vergabe"><For each={ARTEN}>{([k, t]) => <button type="button" role="radio" aria-checked={art() === k} classList={{ aktiv: art() === k }} onClick={() => setArt(k)}>{t}</button>}</For></div>
         <p class="still-text klein-text">{art() === 'ohne_lv' ? 'Für kleine Aufträge ohne Ausschreibung: nur Firma und Summe. Geprüft wird jede Rechnung für sich (Betrag oder Positionen von Hand), ohne Einbehalt; sie zählt in der Kostenkontrolle unter der Kostengruppe.'
@@ -502,7 +513,6 @@ export function Rechnungen(m: Mitte): JSX.Element {
   const lv = () => lvVon(m);
   const a = aufmassVon(() => lv()?.id);
   const z = createMemo(() => (lv() ? lvZahlen(lv()!.id) : undefined));
-  const [frei, setFrei] = createSignal<VergabeArt | null>(null);
   const waehle = (id: string) => { setRechnungWahl(id); };
   const letzte = () => { const R = a.rechnungen(); return a.r() && R.at(-1)?.id === a.r()!.id && !istGeprueft(a.r()!); };
   const wegwerfen = () => {
@@ -513,8 +523,7 @@ export function Rechnungen(m: Mitte): JSX.Element {
   };
   createEffect(() => m.setKnoepfe([
     ...(lv() && z()?.auftrag && darf('rechnung', 'schreiben') ? [{ titel: 'Rechnung', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: (e: MouseEvent) => neueRechnung(e, lv()!, (id) => { waehle(id); schrittFuerSchritt(id); }) }] : []),
-    ...(projektId() && darf('lv', 'schreiben') ? [{ titel: 'Auftrag frei vergeben …', zeichen: 'vertrag', gruppe: 'Neu', tun: () => setFrei(lv() && !z()?.auftrag && !lv()!.werte.ohne_lv ? 'lv' : 'ohne_lv') },
-      { titel: 'Rechnung ohne Auftrag', zeichen: 'rechnung', gruppe: 'Neu', tun: () => setFrei('ohne_auftrag') }] : []),
+    ...freiVergebenKnopf(lv(), z()?.auftrag),
     // wie bisher: aus den Rechnungen ohne Auftrag wird doch ein Auftrag (ohne LV, Summe = was abgerechnet wird)
     ...(lv()?.werte.ohne_auftrag && darf('lv', 'schreiben') ? [{ titel: 'In einen Auftrag umwandeln', zeichen: 'vertrag', gruppe: 'Bearbeiten', tun: () => {
       const l = lv()!; ausfuehren({ objekt: 'lv', art: 'aendern', objektId: l.id, werte: { ohne_auftrag: false, name: String(l.werte.name ?? '').replace(/ \(ohne Auftrag\)$/, ' (ohne LV)') } }, `${String(l.werte.name ?? 'LV')}: jetzt ein Auftrag`);
@@ -529,8 +538,7 @@ export function Rechnungen(m: Mitte): JSX.Element {
     return reihe(R).map((r) => ({ id: r.id, titel: rechnungTitel(r, R), marke: istGeprueft(r) ? '✓' : undefined, klein: r.werte.nummer ? `Nr. ${String(r.werte.nummer)}` : undefined, wert: zahlbetragNetto(r), an: gew?.id === r.id, onWahl: () => waehle(r.id) })); };
   return (<>
     <SchrittFenster />
-    <Show when={frei() && projektId()}><FreieVergabe projekt={projektId()!} art={frei()!} lv={lv()} onZu={() => setFrei(null)}
-      onFertig={(id, r) => { setFrei(null); lvWaehlen(m, id); if (r) { waehle(r); schrittFuerSchritt(r); } }} /></Show>
+    <FreiVergebenFenster m={m} onRechnung={(r) => { waehle(r); schrittFuerSchritt(r); }} />
     <LvListe m={m} wertTitel="Zahlbetrag" wert={(l) => { const z2 = lvZahlen(l.id); return z2.auftrag ? z2.stand.aktuell : null; }}
       zusatz={(l) => [l.werte.ohne_auftrag ? 'ohne Auftrag' : l.werte.ohne_lv ? 'ohne LV' : '', lvZahlen(l.id).auftrag ? `🔒 ${name(lvZahlen(l.id).auftrag!.werte.bieter)}` : l.werte.auftrag_ruht ? 'Auftrag ruht' : 'nicht vergeben'].filter(Boolean).join(' · ')} unter={unter} />
   </>);
