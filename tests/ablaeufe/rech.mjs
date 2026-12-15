@@ -162,7 +162,7 @@ await ol.getByRole('radio', { name: 'Auftrag ohne LV' }).click();
 await ol.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Maler Kunz' }).click();
 await ol.getByLabel(/Auftragssumme/).fill('800'); await ol.getByLabel(/Auftragssumme/).press('Tab');
 await ol.getByRole('button', { name: 'Vergeben' }).click(); await a.waitForTimeout(300);
-ok(/Maler Kunz \(ohne LV\)/.test(await a.locator('.lv-liste-lv.an').innerText()) && /800,00/.test(await a.locator('.lv-liste-lv.an').innerText()), 'Auftrag ohne LV gewählt, Auftrag 800');
+{ const g = a.locator('.lv-liste-gruppe .lv-liste-unter.an'); ok(/Maler Kunz \(ohne LV\)/.test(await g.innerText().catch(() => '')) && /800,00/.test(await g.innerText().catch(() => '')), 'Auftrag ohne LV in der Gruppe „Ohne LV“ gewählt, Auftrag 800'); }
 await leiste.getByRole('button', { name: 'Rechnung', exact: true }).click();
 ok(await a.getByRole('menuitem').count() === 2 && await a.getByRole('menuitem', { name: 'Einzelrechnung (ohne LV)' }).count() === 1, 'ohne LV: nur Einzel- und Stundenlohnrechnung');
 await a.getByRole('menuitem', { name: 'Einzelrechnung (ohne LV)' }).click();
@@ -179,13 +179,16 @@ await f2.getByRole('button', { name: '4 Freigabe' }).click(); await f2.getByRole
 await leiste.getByRole('button', { name: 'Frei vergeben …' }).click();
 { const f = a.locator('.fenster').filter({ hasText: 'Frei vergeben' }); await f.waitFor(); await f.getByRole('radio', { name: 'Rechnung ohne Auftrag' }).click();
   await f.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Maler Kunz' }).click();
+  // erst die Angaben der Rechnung im Fenster, angelegt bei „Rechnung anlegen“ (Entscheidung 15.12.2026)
+  await f.getByLabel('Rechnungsnr.').fill('R-77'); await f.getByLabel('gefordert netto').fill('783,75'); await f.getByLabel('gefordert netto').press('Tab');
   await f.getByRole('button', { name: 'Rechnung anlegen' }).click(); await a.waitForTimeout(600);
-  const sr = a.locator('.fenster').filter({ hasText: 'Rechnung prüfen' }); ok(await sr.count() === 1, 'Rechnung ohne Auftrag: gleich die Prüfung der Rechnung');
-  if (await sr.count()) await sr.getByRole('button', { name: 'Unterbrechen' }).click();
-  await a.waitForTimeout(300);
-  ok(/Maler Kunz \(ohne Auftrag\)/.test(await a.locator('.lv-liste-lv').first().innerText()), 'Rechnungen ohne Auftrag ganz oben in der Liste: ' + (await a.locator('.lv-liste-lv').allInnerTexts()).map((t) => t.split('\n')[0]).join(' | '));
+  ok(await a.locator('.fenster').filter({ hasText: 'Rechnung prüfen' }).count() === 0, 'Rechnung ohne Auftrag: kein Assistent von selbst');
+  { const r = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.rechnung.find((x) => !x.geloescht && x.werte.nummer === 'R-77');
+    ok(r && r.werte.betrag === 783.75 && r.werte.art === 'einzel', 'Rechnung mit Nr. und Forderung aus dem Fenster angelegt'); }
+  { const g = await a.locator('.lv-liste-gruppe').innerText().catch(() => '');
+    ok(/Ohne LV/.test(g) && /Maler Kunz · 1\. Rechnung|Maler Kunz · .*Rechnung/.test(g) && !(await a.locator('.lv-liste-lv', { hasText: '(ohne Auftrag)' }).count()), 'Gruppe „Ohne LV“: die Rechnung direkt, kein Ordner je Firma: ' + g.replace(/\s+/g, ' ')); }
   // Doppelklick auf die Rechnung öffnet sie im großen Fenster – bearbeitbar (15.12.2026: vorher geschah nichts)
-  { const z = a.locator('.lv-liste-unter').first(); if (await z.count()) { await z.dblclick(); await a.waitForTimeout(600);
+  { const z = a.locator('.lv-liste-gruppe .lv-liste-unter', { hasText: 'Rechnung' }).last(); if (await z.count()) { await z.dblclick(); await a.waitForTimeout(600);
       const fw = a.locator('.schwebefenster, .sf').filter({ hasText: /Rechnung/ }).last();
       ok(await fw.count() === 1 && await fw.locator('input:not([disabled])').count() > 0, 'Doppelklick auf die Rechnung: großes Fenster, bearbeitbar');
       await a.keyboard.press('Escape'); await a.waitForTimeout(200); const x = fw.getByRole('button', { name: /Schließen|×|✕/ }).first(); if (await fw.count() && await x.count()) await x.click().catch(() => {}); await a.waitForTimeout(200); }
@@ -194,7 +197,7 @@ await leiste.getByRole('button', { name: 'Frei vergeben …' }).click();
   { const zu = async (ansicht) => { await a.goto(`${B}/?app=ava&ansicht=${ansicht}`); await a.waitForTimeout(1500); return a.locator('.platz-mitte, .platz-links').allInnerTexts().then((x) => x.join(' ')); };
     for (const v of ['lv', 'versand', 'aufmass']) { const tx = await zu(v); ok(!/\(ohne Auftrag\)|\(ohne LV\)/.test(tx), `${v}: keine LVs ohne Positionen`); }
     const tx = await zu('auftraege'); ok(!/\(ohne Auftrag\)/.test(tx), 'Aufträge: keine Rechnungen ohne Auftrag');
-    await zu('rechnungen'); await a.locator('.lv-liste-lv', { hasText: '(ohne Auftrag)' }).first().click(); await a.waitForTimeout(400); }
+    await zu('rechnungen'); await a.locator('.lv-liste-gruppe .lv-liste-unter', { hasText: 'Maler Kunz ·' }).first().click(); await a.waitForTimeout(400); }
   const lvs = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.lv.filter((x) => !x.geloescht && x.werte.ohne_auftrag);
   ok(lvs.length === 1, 'je Firma ein Eintrag „ohne Auftrag“');
   await leiste.getByRole('button', { name: 'In einen Auftrag umwandeln' }).click(); await a.waitForTimeout(400);

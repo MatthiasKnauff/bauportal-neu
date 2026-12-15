@@ -45,11 +45,15 @@ export function LvMarkiertLeiste(p: { ids: string[] }): JSX.Element {
 /** Eine Zeile unter einem LV (Stellschraube „unter“, z. B. die Rechnungen des Auftrags wie bisher unter „Rechnungen“). */
 export interface LvUnterzeile { id: string; titel: string; marke?: string; klein?: string; wert?: number | null; an?: boolean; onWahl: () => void;
   /** Doppelklick (z. B. die Rechnung im großen Fenster öffnen, wie bisher) */
-  onDoppelklick?: () => void }
+  onDoppelklick?: () => void;
+  /** in einer Gruppe: das LV, zu dem die Zeile gehört (es wird beim Klick gewählt) */
+  lv?: string; tief?: boolean }
 /** Stellschrauben: zusatz – Text unter dem LV-Namen; wert – Betrag rechts statt der geschätzten Summe (mit wertTitel als Spaltenkopf);
  *  unter – Zeilen unter dem LV (aufklappbar, das gewählte LV ist offen); ohne children steht die Liste allein in der Mitte (breit). */
-export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; wert?: (lv: Zeile) => number | null; wertTitel?: string; unter?: (lv: Zeile) => LvUnterzeile[]; children?: JSX.Element }): JSX.Element {
-  const lvs = () => p.m.alle().filter((l) => l.werte.projekt === projektId() && !l.werte.archiviert).sort(lvFolge);   // die LVs dieser Ansicht (Stellschraube „nur“)
+export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; wert?: (lv: Zeile) => number | null; wertTitel?: string; unter?: (lv: Zeile) => LvUnterzeile[]; children?: JSX.Element;
+  /** Stellschraube: eine Gruppe über den LVs (z. B. „Rechnungen ohne Auftrag“, 15.12.2026) – ihre LVs stehen nicht noch einmal in der Liste, nur ihre Zeilen */
+  gruppe?: { titel: string; gehoert: (lv: Zeile) => boolean; zeilen: () => LvUnterzeile[] } }): JSX.Element {
+  const lvs = () => p.m.alle().filter((l) => l.werte.projekt === projektId() && !l.werte.archiviert && !p.gruppe?.gehoert(l)).sort(lvFolge);   // die LVs dieser Ansicht (Stellschraube „nur“)
   const projekt = () => sicht.projekt?.[projektId() ?? '']?.werte;
   const summe = (l: Zeile) => (p.wert ? p.wert(l) ?? 0 : summeGeschaetzt(positionenVon(l.id)));
   const [zu, setZu] = createSignal(false);   // Baum wie bisher: das Projekt klappt seine LVs auf und zu
@@ -63,6 +67,12 @@ export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; wert?: (l
   const liste = (
     <nav class="lv-liste" classList={{ breit: !p.children }} aria-label="Leistungsverzeichnisse" onKeyDown={taste}>
       <Show when={p.wertTitel}><div class="lv-liste-kopf"><span>Bezeichnung</span><span>{p.wertTitel}</span></div></Show>
+      <Show when={p.gruppe && p.gruppe.zeilen().length}><div class="lv-liste-gruppe"><div class="lv-liste-gruppe-kopf">{p.gruppe!.titel}</div>
+        <For each={p.gruppe!.zeilen()}>{(u) => (
+          <button type="button" class="lv-liste-unter" classList={{ an: !!u.an, tief: !!u.tief }} aria-current={u.an ? 'true' : undefined} onClick={() => { if (u.lv) lvWaehlen(p.m, u.lv); u.onWahl(); }} onDblClick={() => u.onDoppelklick?.()}>
+            <span class="lv-liste-text"><b>{u.titel}{u.marke ? <span class="lv-liste-marke"> {u.marke}</span> : ''}</b><Show when={u.klein}><small>{u.klein}</small></Show></span>
+            <span class="lv-liste-summe">{u.wert == null ? '' : geld(u.wert)}</span>
+          </button>)}</For></div></Show>
       <div class="lv-liste-projekt"><Klappe zu={zu()} titel={zu() ? 'LVs zeigen' : 'LVs zuklappen'} onKlick={() => setZu(!zu())} /><Ordner offen={!zu()} /><b>{projektTitel(projekt())}</b><span>{geld(lvs().reduce((s, l) => s + summe(l), 0) || null)}</span></div>
       <Show when={!zu()}><For each={lvs()}>{(l) => {
         const unter = () => p.unter?.(l) ?? [];

@@ -482,13 +482,16 @@ export const freiVergebenKnopf = (l?: Zeile, auftrag?: unknown): Knopf[] => (pro
 /** Das Fenster dazu: danach ist das LV gewählt; eine Rechnung ohne Auftrag geht an onRechnung (sonst in die Rechnungen springen). */
 export function FreiVergebenFenster(p: { m: Mitte; onRechnung?: (id: string) => void }): JSX.Element {
   return <Show when={frei() && projektId()}><FreieVergabe projekt={projektId()!} art={frei()!.art} lv={frei()!.lv} onZu={() => setFrei(null)}
-    onFertig={(id, r) => { setFrei(null); lvWaehlen(p.m, id); if (r) { if (p.onRechnung) p.onRechnung(r); else { springeZu('rechnung', r, { modul: 'ava', ansicht: 'rechnungen' }); schrittFuerSchritt(r); } } }} /></Show>;
+    onFertig={(id, r) => { setFrei(null); lvWaehlen(p.m, id); if (r) { if (p.onRechnung) p.onRechnung(r); else springeZu('rechnung', r, { modul: 'ava', ansicht: 'rechnungen' }); } }} /></Show>;
 }
 
 function FreieVergabe(p: { projekt: string; art: VergabeArt; lv?: Zeile; onZu: () => void; onFertig: (lv: string, rechnung?: string) => void }): JSX.Element {
   const lvf = (n: string) => modell('lv').felder.find((f) => f.name === n)!;
   const [art, setArt] = createSignal<VergabeArt>(p.art);
   const [firma, setFirma] = createSignal<string | null>(null), [kg, setKg] = createSignal<string | null>(null), [summe, setSumme] = createSignal<Wert>(null);
+  // Rechnung ohne Auftrag (Entscheidung 15.12.2026): erst das Fenster mit den Angaben der Rechnung, angelegt wird bei „Rechnung anlegen“
+  const [re, setRe] = createSignal<Record<string, Wert>>({ eingang: heute() });
+  const rf = (n: string) => modell('rechnung').felder.find((f) => f.name === n)!;
   const offeneLvs = () => lebende('lv').filter((l) => l.werte.projekt === p.projekt && !l.werte.ohne_lv && !l.werte.archiviert && !lvZahlen(l.id).auftrag).sort((a, b) => lvFolge(a, b));
   const [lvId, setLvId] = createSignal<string | null>(p.lv && !lvZahlen(p.lv.id).auftrag ? p.lv.id : offeneLvs()[0]?.id ?? null);
   const [preise, setPreise] = createSignal<'geschaetzt' | 'eintippen'>('geschaetzt'), [ep, setEp] = createSignal<Record<string, Wert>>({});
@@ -508,7 +511,7 @@ function FreieVergabe(p: { projekt: string; art: VergabeArt; lv?: Zeile; onZu: (
       const da = lebende('lv').find((l) => l.werte.projekt === p.projekt && l.werte.ohne_auftrag === true && (l.werte.kostengruppe ?? null) === kg() && lvZahlen(l.id).auftrag?.werte.bieter === firma());
       const lv = da?.id ?? neueKennung();
       if (!da) ausfuehrenMehrere([{ objekt: 'lv', art: 'anlegen', objektId: lv, werte: { projekt: p.projekt, name: `${name(firma())} (ohne Auftrag)`, kostengruppe: kg(), status: 'vergeben', ohne_lv: true, ohne_auftrag: true, ve_prozent: 0, ma_prozent: 0 } }, angebot(lv)], 'Rechnung ohne Auftrag');
-      const r = rechnungAnlegen(sicht.lv![lv]!, 'einzel');
+      const r = rechnungAnlegen(sicht.lv![lv]!, 'einzel', { firma: firma(), ...re() });
       if (r.grund) { hinweis(r.grund); p.onFertig(lv); } else p.onFertig(lv, r.id);
       return;
     }
@@ -524,11 +527,13 @@ function FreieVergabe(p: { projekt: string; art: VergabeArt; lv?: Zeile; onZu: (
         <div class="auswahl segment" role="radiogroup" aria-label="Art der Vergabe"><For each={ARTEN}>{([k, t]) => <button type="button" role="radio" aria-checked={art() === k} classList={{ aktiv: art() === k }} onClick={() => setArt(k)}>{t}</button>}</For></div>
         <p class="still-text klein-text">{art() === 'ohne_lv' ? 'Für kleine Aufträge ohne Ausschreibung: nur Firma und Summe. Geprüft wird jede Rechnung für sich (Betrag oder Positionen von Hand), ohne Einbehalt; sie zählt in der Kostenkontrolle unter der Kostengruppe.'
           : art() === 'lv' ? 'Ein LV des Projekts ohne Angebotsverfahren an eine Firma vergeben – die Preise wie geschätzt oder hier eingetippt; danach am Auftrag änderbar.'
-          : 'Eine Rechnung, zu der es keinen Auftrag gibt: je Firma und Kostengruppe gesammelt, oben in der Liste. Wird doch ein Auftrag daraus: „In einen Auftrag umwandeln“.'}</p>
+          : 'Eine Rechnung, zu der es keinen Auftrag gibt – sie steht unter „Rechnungen ohne Auftrag“ und zählt in der Kostenkontrolle. Wird doch ein Auftrag daraus: „In einen Auftrag umwandeln“.'}</p>
         <FeldEingabe feld={{ name: 'firma', titel: 'Firma', art: 'verweis', ziel: 'kontakt', pflicht: true }} wert={firma()} onWert={(w) => setFirma(w ? String(w) : null)} />
         <Show when={art() === 'lv'} fallback={<>
           <FeldEingabe feld={lvf('kostengruppe')} wert={kg()} onWert={(w) => setKg(w ? String(w) : null)} />
-          <Show when={art() === 'ohne_lv'}><FeldEingabe feld={{ ...lvf('auftragssumme'), titel: 'Auftragssumme netto in € (leer: zählt, was abgerechnet wird)' }} wert={summe()} onWert={setSumme} /></Show></>}>
+          <Show when={art() === 'ohne_lv'}><FeldEingabe feld={{ ...lvf('auftragssumme'), titel: 'Auftragssumme netto in € (leer: zählt, was abgerechnet wird)' }} wert={summe()} onWert={setSumme} /></Show>
+          <Show when={art() === 'ohne_auftrag'}><div class="re-kopf-zeile fv-re"><For each={[['nummer', 'Rechnungsnr.'], ['datum', 'Datum'], ['eingang', 'Eingang'], ['betrag', 'gefordert netto']] as const}>{([n, t]) =>
+            <FeldEingabe feld={{ ...rf(n), titel: t }} wert={re()[n] ?? null} onWert={(w) => setRe({ ...re(), [n]: w })} />}</For></div></Show></>}>
           <Show when={offeneLvs().length} fallback={<p class="hinweis-kasten klein-text">Im Projekt gibt es noch kein LV ohne Auftrag. Ein LV legst du unter „Leistungsverzeichnis“ an (auch aus einer Datei, einem Katalog oder einem anderen Projekt) – oder du vergibst hier „Auftrag ohne LV“.</p>}>
           <FeldEingabe feld={{ name: 'lv', titel: 'Leistungsverzeichnis', art: 'auswahl', pflicht: true, optionen: offeneLvs().map((l) => ({ wert: l.id, titel: nummerUndName(l.werte) })) }} wert={lvId()} onWert={(w) => setLvId(w ? String(w) : null)} /></Show>
           <div class="auswahl segment klein" role="radiogroup" aria-label="Preise"><button type="button" role="radio" aria-checked={preise() === 'geschaetzt'} classList={{ aktiv: preise() === 'geschaetzt' }} onClick={() => setPreise('geschaetzt')}>Preise wie geschätzt</button>
@@ -570,10 +575,20 @@ export function Rechnungen(m: Mitte): JSX.Element {
   // wie bisher: in der Mitte der Baum Projekt › LV › Rechnungen mit dem Zahlbetrag, die Karte der gewählten Rechnung rechts
   const unter = (l: Zeile): LvUnterzeile[] => { const R = rechnungenVon(l.id), gew = lvVon(m)?.id === l.id ? a.r() : null;
     return reihe(R).map((r) => ({ id: r.id, titel: rechnungTitel(r, R), marke: istGeprueft(r) ? '✓' : undefined, klein: r.werte.nummer ? `Nr. ${String(r.werte.nummer)}` : undefined, wert: zahlbetragNetto(r), an: gew?.id === r.id, onWahl: () => waehle(r.id), onDoppelklick: () => alsFensterOeffnen(modell('rechnung'), r.id) })); };
+  // „Ohne LV“ (Entscheidung 15.12.2026): Rechnungen ohne Auftrag direkt als Zeilen, Aufträge ohne LV mit ihren Rechnungen darunter – kein Ordner je Firma
+  const ohneLv = { titel: 'Ohne LV', gehoert: (l: Zeile) => l.werte.ohne_lv === true, zeilen: () => {
+    const L = lebende('lv').filter((l) => l.werte.projekt === projektId() && l.werte.ohne_lv === true && !l.werte.archiviert).sort(lvFolge), gew = a.r()?.id;
+    const reZeile = (l: Zeile, r: Zeile, R: Zeile[], tief: boolean): LvUnterzeile => ({ id: r.id, lv: l.id, tief, titel: l.werte.ohne_auftrag ? `${name(lvZahlen(l.id).auftrag?.werte.bieter ?? r.werte.firma)} · ${rechnungTitel(r, R)}` : rechnungTitel(r, R),
+      klein: [l.werte.ohne_auftrag && l.werte.kostengruppe ? `KG ${String(l.werte.kostengruppe)}` : '', r.werte.nummer ? `Nr. ${String(r.werte.nummer)}` : ''].filter(Boolean).join(' · ') || undefined,
+      marke: istGeprueft(r) ? '✓' : undefined, wert: zahlbetragNetto(r), an: gew === r.id, onWahl: () => waehle(r.id), onDoppelklick: () => alsFensterOeffnen(modell('rechnung'), r.id) });
+    return L.flatMap((l) => { const R = reihe(rechnungenVon(l.id));
+      if (l.werte.ohne_auftrag) return R.map((r) => reZeile(l, r, R, false));
+      return [{ id: l.id, lv: l.id, titel: nummerUndName(l.werte), klein: `Auftrag ohne LV${zahl(l.werte.auftragssumme) ? ` · ${eur(zahl(l.werte.auftragssumme))} €` : ''}`, wert: lvZahlen(l.id).stand.aktuell, an: lvVon(m)?.id === l.id && !gew, onWahl: () => setRechnungWahl(null) },
+        ...R.map((r) => reZeile(l, r, R, true))]; }); } };
   return (<>
     <SchrittFenster />
-    <FreiVergebenFenster m={m} onRechnung={(r) => { waehle(r); schrittFuerSchritt(r); }} />
-    <LvListe m={m} wertTitel="Zahlbetrag" wert={(l) => { const z2 = lvZahlen(l.id); return z2.auftrag ? z2.stand.aktuell : null; }}
+    <FreiVergebenFenster m={m} onRechnung={(r) => waehle(r)} />
+    <LvListe m={m} gruppe={ohneLv} wertTitel="Zahlbetrag" wert={(l) => { const z2 = lvZahlen(l.id); return z2.auftrag ? z2.stand.aktuell : null; }}
       zusatz={(l) => [l.werte.ohne_auftrag ? 'ohne Auftrag' : l.werte.ohne_lv ? 'ohne LV' : '', lvZahlen(l.id).auftrag ? `🔒 ${name(lvZahlen(l.id).auftrag!.werte.bieter)}` : l.werte.auftrag_ruht ? 'Auftrag ruht' : 'nicht vergeben'].filter(Boolean).join(' · ')} unter={unter} />
   </>);
 }

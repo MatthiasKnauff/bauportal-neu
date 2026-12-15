@@ -1,6 +1,7 @@
 // Prüfung einer Rechnung – an EINER Stelle für Aufmaßprüfung, Rechnungen und „Schritt für Schritt“: der Leistungsstand, wie ihn die
 // Prüfung gerade ergibt (nach Aufmaß: Stand je Position × EP des Auftrags; ohne Aufmaß: Zeilen von Hand oder der eingetragene
 // Betrag), Abschließen (Aufmaß und Betrag stehen fest) und Zurücknehmen (nur die letzte geprüfte ihrer Kette).
+import type { Wert } from '../kern/modell';
 import { createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
@@ -81,13 +82,13 @@ const sperreVon = (R: Zeile[], lv: Zeile, art: string) => {
 };
 /** Neue Rechnung des Auftrags anlegen (Menü „＋ Rechnung“, Karte des Auftrags „Sicherheit freigeben …“): die Freigabe der Sicherheit
  *  vorbelegt mit dem, was noch einbehalten ist; der Prüfweg wie bei der letzten Rechnung dieser Art. Gibt die Kennung oder den Grund, warum nicht. */
-export function rechnungAnlegen(lv: Zeile, art: string): { id?: string; grund?: string } {
+export function rechnungAnlegen(lv: Zeile, art: string, dazu: Record<string, Wert> = {}): { id?: string; grund?: string } {
   const R = rechnungenVon(lv.id), auftrag = angeboteVon(lv.id).find((a) => a.werte.beauftragt === true), titel = RECHNUNGSARTEN.find((a) => a.wert === art)?.titel ?? 'Rechnung';
   const { si, grund } = sperreVon(R, lv, art);
   if (grund) return { grund };
   const id = neueKennung(), vor = [...R].reverse().find((x) => x.werte.art === art);
   ausfuehren({ objekt: 'rechnung', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt ?? null, lv: lv.id, firma: auftrag?.werte.bieter ?? null, art, status: 'offen', eingang: heuteIso(),
-    ...(art === 'abschlag' || art === 'schluss' || art === 'nachtrag' ? { pruefweg: String(vor?.werte.pruefweg ?? 'aufmass') } : {}), ...(si ? { betrag: si.offen } : {}) } }, `Neue ${titel}`);
+    ...(art === 'abschlag' || art === 'schluss' || art === 'nachtrag' ? { pruefweg: String(vor?.werte.pruefweg ?? 'aufmass') } : {}), ...(si ? { betrag: si.offen } : {}), ...dazu } }, `Neue ${titel}`);
   return { id };
 }
 

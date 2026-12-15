@@ -3680,3 +3680,8 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .re-geprueft { display: flex; flex-wrap: wrap; align-items: flex-end; gap: calc(8 * var(--px)) calc(14 * var(--px)); }
 .re-geprueft > .feld, .re-geprueft > label { flex: 0 1 calc(260 * var(--px)); margin: 0; }
 .re-gefordert { padding-bottom: calc(8 * var(--px)); color: var(--text-still); } .re-gefordert b { color: var(--text); }
+/* Rechnungen: Gruppe „Ohne LV“ über den LVs (15.12.2026) – Rechnungen ohne Auftrag direkt, Aufträge ohne LV mit ihren Rechnungen */
+.lv-liste-gruppe { margin-bottom: calc(8 * var(--px)); border-bottom: 1px solid var(--rand); padding-bottom: calc(6 * var(--px)); }
+.lv-liste-gruppe-kopf { font-size: calc(12 * var(--px)); font-weight: 600; color: var(--text-still); padding: calc(4 * var(--px)) calc(8 * var(--px)); }
+.lv-liste-gruppe .lv-liste-unter { padding-left: calc(12 * var(--px)); } .lv-liste-gruppe .lv-liste-unter.tief { padding-left: calc(30 * var(--px)); }
+.fv-re { grid-template-columns: 1.4fr 1fr 1fr 1.2fr; }
