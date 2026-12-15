@@ -35,11 +35,9 @@ export const h = (min: number) => (min ? `${Math.floor(min / 60)}:${String(min %
 const STUFEN = STATUS.filter(([k]) => k !== 'abgelehnt');
 /** „Weiter ›“ je Stufe (wie bisher) – setzt die nächste Stufe und trägt das Datum dazu ein, wenn es noch fehlt. */
 const WEITER: Record<string, { titel: string; nach: string; datum?: string }> = {
-  anfrage: { titel: 'Angebot erstellen ›', nach: 'angebot' }, angebot: { titel: 'Auftrag erhalten ›', nach: 'beauftragt', datum: 'auftrag_datum' },
+  anfrage: { titel: 'Angebot erstellen ›', nach: 'angebot', datum: 'anfrage_datum' }, angebot: { titel: 'Auftrag erhalten ›', nach: 'beauftragt', datum: 'auftrag_datum' },
   beauftragt: { titel: 'Vertrag ›', nach: 'vertrag', datum: 'vertrag_datum' }, vertrag: { titel: 'Abrechnung ›', nach: 'abrechnung' }, abrechnung: { titel: 'Abgeschlossen ›', nach: 'abgeschlossen' },
 };
-/** Datum, das unter einer erledigten Stufe steht (wie bisher im Pfeil-Kasten). */
-const STUFEN_DATUM: Record<string, string[]> = { anfrage: ['anfrage_datum', 'datum'], angebot: ['angebot_gesendet'], beauftragt: ['auftrag_datum'], vertrag: ['vertrag_datum'] };
 const setzen = (z: Zeile, werte: Record<string, string | number | boolean | null>, titel: string) => ausfuehren({ objekt: 'honorar_auftrag', art: 'aendern', objektId: z.id, werte }, titel);
 
 /** „Auftrag erhalten ›“ (wie bisher): gilt noch keine Version, gilt danach die neueste – Stufe und „gilt“ in einem Schritt. Sonst undefined. */
@@ -88,19 +86,34 @@ function AbrechnungZahlen(p: { z: Zeile }) {
       <button type="button" class="knopf klein" onClick={() => rechnungAnlegen(p.z, 'schluss', zeiten()?.je ?? {})}>Schlussrechnung</button></div></Show>
   </>);
 }
+/** Der Schritt, der beim Auftrag gerade zu sehen ist: der gewählte, sonst der aktuelle (abgelehnt → Angebot). */
+function gezeigterSchritt(z: Zeile): string {
+  const st = String(z.werte.status || 'anfrage'), g = gezeigt()[z.id];
+  return g && g.bei === st ? g.s : st === 'abgelehnt' ? 'angebot' : st;
+}
 function Stufen(p: { z: Zeile }) {
   const st = () => String(p.z.werte.status || 'anfrage'), cur = () => (st() === 'abgelehnt' ? 'angebot' : st());
-  const zeig = () => { const g = gezeigt()[p.z.id]; return g && g.bei === st() ? g.s : cur(); }, i = () => STUFEN.findIndex(([k]) => k === zeig()), c = () => STUFEN.findIndex(([k]) => k === cur());
+  const zeig = () => gezeigterSchritt(p.z), i = () => STUFEN.findIndex(([k]) => k === zeig()), c = () => STUFEN.findIndex(([k]) => k === cur());
   const schreiben = () => darf('honorar_auftrag', 'schreiben');
   const w = () => (zeig() === cur() ? WEITER[st()] : undefined);
   const tag = () => (i() < c() ? 'erledigt' : i() === c() ? (st() === 'abgelehnt' ? 'abgelehnt' : 'aktuell') : i() === c() + 1 ? 'nächster Schritt' : 'später');
   const versionen = () => lebende('honorar_version').filter((v) => v.werte.auftrag === p.z.id), gilt = () => versionen().find((v) => v.werte.gilt === true);
   const bf = () => tageBis(p.z.werte.angebot_bindefrist);
   const gruppe = () => SCHRITT_GRUPPE[zeig()];
+  const zeiten = zeitenVon(() => p.z), erbracht = createMemo(() => rechne(auftragAus(p.z.werte), zeiten()?.je ?? {}, nkAufwandVon(p.z.id)).erbracht);
+  const wert = (f: string) => String(p.z.werte[f] ?? ''), d = (f: string) => datumText(wert(f));
+  const optText = (f: string) => modell('honorar_auftrag').felder.find((x) => x.name === f)?.optionen?.find((o) => o.wert === wert(f))?.titel ?? '';
+  // zweite Zeile im Pfeil-Kasten wie bisher (ohne Angabe: jetzt / als Nächstes / –)
+  const unterzeile = (id: string): string => ({
+    anfrage: [d('anfrage_datum'), wert('anfrage_von')].filter(Boolean).join(' · '),
+    angebot: st() === 'abgelehnt' ? `abgelehnt${wert('abgelehnt_datum') ? ` ${d('abgelehnt_datum')}` : ''}` : wert('angebot_gesendet') ? `gesendet ${d('angebot_gesendet')}` : versionen().length ? `${versionen().length} Version${versionen().length === 1 ? '' : 'en'}` : '',
+    beauftragt: wert('auftrag_datum') ? [d('auftrag_datum'), wert('auftrag_durch') ? optText('auftrag_durch') : ''].filter(Boolean).join(' · ') : '',
+    vertrag: d('vertrag_datum'), abrechnung: erbracht() ? `erbracht ${euro0(erbracht())}` : '',
+  } as Record<string, string>)[id] ?? '';
   return (
     <div class="ho-stufen">
       <Abfolgeleiste eingebettet pfeile schritte={STUFEN.map(([id, titel], n) => ({ id, titel, abgelehnt: id === 'angebot' && st() === 'abgelehnt',
-        zeile: n < c() ? (datumText(String((STUFEN_DATUM[id] ?? []).map((f) => p.z.werte[f]).find((v) => v) ?? '')) || 'erledigt') : n === c() ? (st() === 'abgelehnt' ? 'abgelehnt' : 'jetzt') : n === c() + 1 ? 'als Nächstes' : '–' }))} aktiv={cur()} hier={zeig()} onWahl={(id) => setGezeigt({ ...gezeigt(), [p.z.id]: { s: id, bei: st() } })} />
+        zeile: unterzeile(id) || (n < c() ? 'erledigt' : n === c() ? 'jetzt' : n === c() + 1 ? 'als Nächstes' : '–') }))} aktiv={cur()} hier={zeig()} onWahl={(id) => setGezeigt({ ...gezeigt(), [p.z.id]: { s: id, bei: st() } })} />
       <section class="ho-schritt" classList={{ jetzt: i() === c(), fertig: i() < c() }} aria-label={`Schritt ${STUFEN[i()]?.[1] ?? ''}`}>
         <h3>{STUFEN[i()]?.[1]} <span class="still-text klein-text">{tag()}</span>
           <Show when={schreiben() && zeig() !== cur()}> <button type="button" class="knopf klein still" title="Diesen Schritt als aktuellen Stand des Auftrags setzen"
@@ -499,23 +512,28 @@ export const HONORAR_MITTE: Record<string, Anpassung> = {
 // ---------- Aufträge wie im bisherigen Bauportal (15.12.2026): der gewählte Auftrag groß in der Mitte, links die Aufträge nach Stufe, rechts das PDF ----------
 /** Der Auftrag in der Mitte: Stufen mit dem Schritt, darunter die Abschnitte in der Reihenfolge wie bisher. */
 function AuftragMitte(p: { z: Zeile }) {
-  const m = modell('honorar_auftrag'), st = () => String(p.z.werte.status || 'anfrage');
+  const m = modell('honorar_auftrag');
   const zeiten = zeitenVon(() => p.z);
   const netto = createMemo(() => rechne(auftragAus(p.z.werte), zeiten()?.je ?? {}, nkAufwandVon(p.z.id)).netto);
+  // wie bisher: je gezeigtem Schritt nur, was dorthin gehört (Anfrage: Grunddaten · Angebot: + Versionen, Berechnung, Summe ·
+  // Auftrag: Grunddaten, Versionen, Summe · Vertrag: nur der Schritt · Abrechnung: Rechnungen, Berechnung, Fachplaner, Summe · Abgeschlossen: Rechnungen, Summe)
+  const sch = () => gezeigterSchritt(p.z), ist = (...l: string[]) => l.includes(sch());
   return (
     <div class="ho-mitte">
       <Stufen z={p.z} />
-      <Show when={['beauftragt', 'vertrag', 'abrechnung', 'abgeschlossen'].includes(st())}><section class="ho-block"><RechnungenAmAuftrag z={p.z} zeiten={() => zeiten()?.je ?? {}} /></section></Show>
-      <Show when={st() !== 'abgeschlossen'}>
-        <section class="ho-block"><Detailkarte modell={m} zeile={p.z} ohneKopf ohneRahmen breit nurFelder={['name', 'projekt', 'auftraggeber', 'datum', 'art']} /></section>
-        <section class="ho-block"><VersionenAmAuftrag z={p.z} netto={netto} /></section>
+      <Show when={ist('abrechnung', 'abgeschlossen')}><section class="ho-block"><RechnungenAmAuftrag z={p.z} zeiten={() => zeiten()?.je ?? {}} /></section></Show>
+      <Show when={ist('anfrage', 'angebot', 'beauftragt')}><section class="ho-block"><Detailkarte modell={m} zeile={p.z} ohneKopf ohneRahmen breit nurFelder={['name', 'projekt', 'auftraggeber', 'datum', 'art']} /></section></Show>
+      <Show when={ist('angebot', 'beauftragt')}><section class="ho-block"><VersionenAmAuftrag z={p.z} netto={netto} /></section></Show>
+      <Show when={ist('angebot', 'abrechnung')}>
         <section class="ho-block"><h3>{p.z.werte.art === 'hoai' ? 'Grundlagen (HOAI 2021, Gebäude)' : 'Grundlagen'}</h3>
           <Detailkarte modell={m} zeile={p.z} ohneKopf ohneRahmen breit nurGruppen={['Grundlagen']} />
           <Berechnung z={p.z} teil="phasen" /></section>
-        <section class="ho-block"><FachplanerAmAuftrag z={p.z} mitNeu /></section>
       </Show>
-      <section class="ho-block"><h3>Summe</h3><Berechnung z={p.z} teil="summe" /></section>
-      <section class="ho-block"><h3>Text im Angebot</h3><Detailkarte modell={m} zeile={p.z} ohneKopf ohneRahmen breit nurFelder={['notiz']} /></section>
+      <Show when={ist('abrechnung')}><section class="ho-block"><FachplanerAmAuftrag z={p.z} mitNeu /></section></Show>
+      <Show when={!ist('anfrage', 'vertrag')}>
+        <section class="ho-block"><h3>Summe</h3><Berechnung z={p.z} teil="summe" /></section>
+        <section class="ho-block"><h3>Text im Angebot</h3><Detailkarte modell={m} zeile={p.z} ohneKopf ohneRahmen breit nurFelder={['notiz']} /></section>
+      </Show>
     </div>
   );
 }
@@ -540,7 +558,7 @@ export function HonorarAuftraegeLinks(mp: Mitte): JSX.Element {
   const gruppen = () => STATUS.map(([k, t]) => ({ k, t, l: mp.zeilen().filter((z) => z.id !== gew()?.id && String(z.werte.status || 'anfrage') === k) })).filter((g) => g.l.length);
   const ueberschlaege = () => lebende('honorar_ueberschlag').length;
   const stufenLinks = (z: Zeile) => { const st = String(z.werte.status || 'anfrage'), cur = st === 'abgelehnt' ? 'angebot' : st, c = STUFEN.findIndex(([k]) => k === cur);
-    const zeig = () => { const g = gezeigt()[z.id]; return g && g.bei === st ? g.s : cur; };
+    const zeig = () => gezeigterSchritt(z);
     return STUFEN.map(([k, t], i) => ({ k, t, fertig: i < c, jetzt: i === c, hier: zeig() === k, wahl: () => setGezeigt({ ...gezeigt(), [z.id]: { s: k, bei: st } }) })); };
   return (
     <nav class="ho-links" aria-label="Aufträge nach Stufe">

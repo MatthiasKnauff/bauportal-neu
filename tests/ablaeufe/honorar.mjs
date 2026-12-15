@@ -20,6 +20,9 @@ await neu.getByRole('textbox', { name: /^Auftrag/ }).first().fill('Neubau EFH LP
 const karte = a.locator('.ho-mitte');   // wie bisher: der Auftrag groß in der Mitte (15.12.2026)
 let au = (await S()).honorar_auftrag?.find((x) => x.werte.name === 'Neubau EFH LPh 1–9');
 ok(au && au.werte.status === 'anfrage' && au.werte.art === 'hoai' && au.werte.zone === '3' && au.werte.nk_p === 5, 'neu: Anfrage, nach HOAI, Zone III, Nebenkosten 5 %');
+// wie bisher: die Berechnung steht im Schritt Angebot (in der Anfrage nur die Grunddaten)
+ok(await karte.getByLabel('Anrechenbare Kosten (€ netto)').count() === 0, 'Anfrage: nur die Grunddaten, noch keine Berechnung');
+await karte.locator('.abfolge.pfeile button', { hasText: 'Angebot' }).click(); await a.waitForTimeout(400);
 const kosten = karte.getByLabel('Anrechenbare Kosten (€ netto)'); await kosten.fill('500000'); await kosten.press('Tab'); await a.waitForTimeout(500);
 
 const r = karte;
@@ -59,6 +62,7 @@ ok(await r.locator('.ho-vl tr').count() === 1 && await r.locator('.ho-vl tr').fi
 await r.getByRole('radio', { name: 'je Auftrag' }).click(); await a.waitForTimeout(500);
 ok(await r.locator('.ho-vl tr').count() === 3 && /1 Version je Projekt/.test(await r.innerText()), 'zurück je Auftrag: wieder die drei, Hinweis auf die je Projekt');
 // Stufen: Weiter › setzt die nächste und das Datum
+await karte.locator('.abfolge.pfeile button', { hasText: 'Anfrage' }).click(); await a.waitForTimeout(300);
 await karte.getByRole('button', { name: 'Angebot erstellen ›' }).click(); await a.waitForTimeout(400);
 await karte.getByRole('button', { name: 'Auftrag erhalten ›' }).click(); await a.waitForTimeout(400);
 au = (await S()).honorar_auftrag.find((x) => x.werte.name === 'Neubau EFH LPh 1–9');
@@ -94,6 +98,8 @@ await karte.getByRole('button', { name: 'Widerrufsbelehrung (PDF) …' }).click(
   ok(await dv.getByText('Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.').count() === 1 && await dv.getByText('Muster-Widerrufsformular').count() >= 1
     && await dv.getByText(/Verlangen des vorzeitigen Beginns/).count() === 1, 'Widerrufsbelehrung (Muster), Formular, Empfangsbestätigung, vorzeitiger Beginn');
   await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300); }
+// wie bisher: die Rechnungen stehen im Schritt Abrechnung
+await karte.locator('.abfolge.pfeile button', { hasText: 'Abrechnung' }).click(); await a.waitForTimeout(300);
 await karte.getByRole('button', { name: 'Abschlag anlegen' }).click(); await a.waitForTimeout(600);
 let re = (await S()).honorar_rechnung ?? [];
 ok(re.length === 1 && re[0].werte.titel === '1. Abschlagsrechnung' && re[0].werte.status === 'entwurf' && re[0].werte.betrag === 1320.9, `1. Abschlag als Entwurf: 1.258 € + 5 % Nebenkosten = 1.320,90 € (${re[0]?.werte.betrag})`);
@@ -161,6 +167,7 @@ await a.getByRole('tab', { name: 'Übersicht', exact: true }).click(); await a.w
 await a.goto(B + '/?app=honorar&ansicht=auftraege'); await a.waitForTimeout(1500);
 { const ne = a.locator('.ho-links-auftrag', { hasText: 'Neubau EFH' }); if (await ne.count()) { await ne.click(); await a.waitForTimeout(600); }
   const mk = a.locator('.ho-mitte');
+  await mk.locator('.abfolge.pfeile button', { hasText: 'Abrechnung' }).click(); await a.waitForTimeout(300);
   ok(await mk.locator('.ho-re-liste tbody tr').count() >= 1 && await mk.locator('.ho-re-liste').getByRole('button', { name: 'PDF …' }).count() >= 1, 'am Auftrag: Rechnungen als Liste mit PDF und Knöpfen');
   await mk.locator('.abfolge').getByRole('button', { name: /Abrechnung/ }).click(); await a.waitForTimeout(300);
   ok(/erbracht/.test(await mk.locator('.ho-abr').innerText().catch(() => '')) && await mk.locator('.ho-schritt').getByRole('button', { name: '＋ Abschlag' }).count() === 1, 'Schritt Abrechnung: erbracht, netto, abgerechnet, offen – „＋ Abschlag“');
