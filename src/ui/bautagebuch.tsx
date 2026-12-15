@@ -752,7 +752,9 @@ export function BerichtDetails(z: Zeile, heftzwecke?: () => JSX.Element): JSX.El
       {(e) => <Detailkarte modell={modell('bericht_eintrag')} zeile={e()} ohneRahmen bestaetigen onZu={() => setEintrag(null)} verborgen={['projekt', 'bericht', 'reihe']} />}
     </Show>
   );
-  return (
+  return (<>
+    {/* am Handy steht die Seite rechts allein da: derselbe Zurück-Knopf wie in den Abschnitten (Fehler 15.12.2026 – aus der Großansicht eines Fotos kam man nicht zurück) */}
+    <Show when={handy()}><button type="button" class="knopf klein bt-zurueck" onClick={() => { setFoto(null); setEintrag(null); }}><Zeichen name="pfeil_links" groesse={16} /> {fokus() ? ABSCHNITTE.find((a) => a.id === fokus())?.titel ?? 'Bericht' : 'Bericht'}</button></Show>
     <Kartenrahmen klasse="bt-rechts" label="Details" heftzwecke={heftzwecke?.()} ohneInhaltRand
       reiterWahl={REITER_RECHTS.findIndex(([k]) => k === reiterRechts())} onReiterWahl={(i) => setReiterRechts(REITER_RECHTS[i]![0])}
       reiter={REITER_RECHTS.map(([k, t]) => ({ titel: t, inhalt: () => k === 'details' ? details()
@@ -760,7 +762,7 @@ export function BerichtDetails(z: Zeile, heftzwecke?: () => JSX.Element): JSX.El
           {(id) => <FotoGross ohneRahmen objekt="foto" id={id()} alle={fotos()} beschriftung="beschriftung" onWahl={setFoto} onZu={() => { setFoto(null); setReiterRechts('details'); }} />}
         </Show>
         : <BerichtPdf bericht={z} /> }))} />
-  );
+  </>);
 }
 /** Rechts ist am großen Bildschirm immer da (Reiter); am Handy nur, wenn ein Eintrag gewählt ist oder der Bericht bearbeitet wird. */
 export const berichtDetailsDa = () => !!eintrag() || !!foto();

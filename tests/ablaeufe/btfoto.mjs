@@ -24,5 +24,19 @@ ok(await a.locator('.platz-rechts img').count() >= 1, 'Klick zeigt es rechts gro
   await z2.dispatchEvent('dragover', { dataTransfer: dt }); await z2.dispatchEvent('drop', { dataTransfer: dt }); await a.waitForTimeout(1500);
   ok(await z2.locator('.bt-mini img').count() === 1, 'Foto auf den zweiten Mangel gezogen: hängt dort'); }
 ok(await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Standort' }).count() === 1, 'Menüleiste: Standort (Projekt nach Standort)');
+// am Handy (Fehler 15.12.2026): Bilder → Foto groß → zurück zu den Bildern und von dort zum Bericht
+{ const h = await (await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage(); h.on('pageerror', (e) => fehler.push(e.message));
+  await h.goto(B); await h.getByLabel('Anmeldename').fill('mk'); await h.getByLabel('Kennwort').fill('ein-langes-kennwort'); await h.getByRole('button', { name: 'Anmelden' }).click(); await h.locator('.st-raster').waitFor();
+  await h.locator('.projektwahl-knopf').click(); await h.getByRole('option', { name: /Musterprojekt/ }).first().click(); await h.waitForTimeout(500);
+  await h.locator('.kopf .marke').click(); await h.locator('.kachel').filter({ has: h.locator('strong', { hasText: /^Bautagebuch$/ }) }).click(); await h.waitForTimeout(1000);
+  await h.locator('.bt-kachel.bt-fotos').click(); await h.waitForTimeout(500);
+  await h.locator('main img, .platz-mitte img').first().click(); await h.waitForTimeout(600);
+  ok(await h.locator('.foto-ansicht').count() === 1, 'Handy: Foto groß');
+  const zurueck = h.locator('.bt-zurueck:visible').first();
+  ok(await zurueck.isVisible(), `Handy: Zurück-Knopf in der Großansicht („${(await zurueck.innerText()).trim()}“)`);
+  await zurueck.click(); await h.waitForTimeout(500);
+  ok(await h.locator('.foto-ansicht').count() === 0 && await h.locator('.bt-zurueck:visible', { hasText: 'Bericht' }).count() >= 1, 'Handy: zurück bei den Bildern, von dort „Bericht“');
+  await h.locator('.bt-zurueck:visible', { hasText: 'Bericht' }).first().click(); await h.waitForTimeout(500);
+  ok(await h.locator('.bt-kacheln').count() === 1, 'Handy: zurück im Bericht'); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();
