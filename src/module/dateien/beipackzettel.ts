@@ -148,6 +148,7 @@ export const ABLAGEROLLEN: Ablagerolle[] = [
   { id: 'abnahmen', titel: 'Abnahmen und Mängel', ordner: '{projekt} 4. Durchführung/Abnahmen + Mängel' },
   { id: 'brandschutz', titel: 'Brandschutzunterlagen je Firma', ordner: '{projekt} 4. Durchführung/Brandschutzunterlagen/{firma}' },
   { id: 'bauzeitenplan', titel: 'Bauzeitenplan', ordner: '{projekt} 4. Durchführung/Bauzeitenplan' },
+  { id: 'gespraechsnotizen', titel: 'Gesprächsnotizen', ordner: '{projekt} 4. Durchführung/Gesprächsnotizen' },   // Wunsch 15.12.2026
   { id: 'protokolle', titel: 'Protokolle', ordner: '{projekt} 5. Protokolle' },
   { id: 'bautagebuch', titel: 'Bautagebuch', ordner: '{projekt} 8. Fotos + Bautagebuch/Bautagebuch' },
   { id: 'fotos_bautagebuch', titel: 'Fotos im Bautagebuch (je Bericht)', ordner: '{projekt} 8. Fotos + Bautagebuch/Fotos/{datum} Bericht {nr}' },

@@ -29,6 +29,7 @@ await w.locator('.mw-mail').click(); await a.waitForTimeout(1200);
 ok(await a.locator('.ml-zeile.an', { hasText: 'Statik Anbau' }).count() === 1, 'Klick im Widget: Mailclient mit der Mail gewählt');
 ok(/Positionspläne/.test(await a.locator('.ml-text').innerText()) && await a.getByText('Nur die Vorschau').count() === 1, 'rechts: der Text (ohne Microsoft 365 die Vorschau)');
 ok(await a.locator('.ml-ordner.an', { hasText: 'mail@example.org · Posteingang' }).count() === 1, 'links: das Postfach der Mail');
+{ await a.locator('.ml-rechts').getByLabel('Projekt', { exact: true }).first().click(); await a.waitForTimeout(300); const o = await a.getByRole('option').first().innerText(); ok(o.trim() === '– ohne Projekt –', `Projekt der Mail: ganz oben „– ohne Projekt –“ (Wunsch 15.12.2026): „${o}“`); await a.keyboard.press('Escape'); await a.waitForTimeout(200); }
 await a.waitForTimeout(500);
 ok((await S()).eingang.find((x) => x.id === m1).werte.gelesen === true, 'geöffnet = gelesen (je Person)');
 ok(await a.locator('.ml-zeile.neu', { hasText: 'Nachforderung' }).count() === 1 && await a.locator('.ml-zeile.neu', { hasText: 'Statik' }).count() === 0, 'ungelesene fett, gelesene nicht');

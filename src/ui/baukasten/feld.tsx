@@ -306,7 +306,7 @@ export function FeldEingabe(p: {
         </Match>
         <Match when={p.feld.art === 'verweis'}>
           {(() => { const wahl = () => verweisWahl(p.feld, p.zusammenhang, p.objekt); return <Auswahlliste id={id} titel={p.feld.titel} platzhalter="wählen …" blass={geerbt()} wert={wert() === null ? null : String(wert())} gesperrt={p.gesperrt} onWert={(w) => p.onWert(w || null)}
-            optionen={[...(p.feld.pflicht ? [] : [{ wert: '', titel: '(keins)' }]), ...wahl().optionen]} weitere={wahl().weitere}
+            optionen={[...(p.feld.pflicht ? [] : [{ wert: '', titel: `– ohne ${modell(p.feld.ziel!)?.titel ?? 'Eintrag'} –` }]), ...wahl().optionen]} weitere={wahl().weitere}
             neu={verweisNeu(p.feld, (id) => p.onWert(id))} />; })()}
         </Match>
       </Switch>

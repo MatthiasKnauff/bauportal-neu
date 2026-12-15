@@ -253,6 +253,9 @@ export function MailOhneWahl(): JSX.Element {
   return <Show when={schreibenRechts() && entwurf()} keyed fallback={<Show when={direktWahl()} keyed fallback={<p class="still-text ml-leer">Eine Mail anklicken – hier steht sie dann zum Lesen.</p>}>{(d) => <DirektLesen d={d} />}</Show>}>
     {(e) => <div class="ml-rechts"><Schreiben e={e} /></div>}</Show>;
 }
+/** ganz oben in der Zuordnung (Wunsch 15.12.2026) – auch eine falsch erkannte Mail lässt sich so aus dem Projekt nehmen */
+const OHNE_PROJEKT = { wert: '', titel: '– ohne Projekt –' };
+
 /** Eine Mail direkt aus dem Postfach lesen; aus dem Posteingang lässt sie sich einem Projekt zuordnen – dann steht sie im Posteingang des Bauportals. */
 function DirektLesen(p: { d: Direkt }): JSX.Element {
   const d = p.d;
@@ -261,13 +264,13 @@ function DirektLesen(p: { d: Direkt }): JSX.Element {
   const projekte = () => lebende('projekt').map((x) => ({ wert: x.id, titel: projektName(x.id) })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true }));
   const zuordnen = (projekt: string) => { const l = d.live!;
     ausfuehren({ objekt: 'eingang', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, betreff: l.betreff.slice(0, 300) || '(ohne Betreff)', von_name: l.vonName.slice(0, 160), von: l.von || null,
-      zeit: l.zeit, art: 'Nachricht', projekt, grund: 'von Hand zugeordnet', vorschau: l.vorschau, anhaenge: l.anhaenge || null, link: l.link || null, postfach: l.postfach, mail_id: l.id,
-      quelle_id: l.quelle, verlauf: l.verlauf ?? null, gelesen: true, erledigt: false } }, `Mail „${l.betreff}“ zugeordnet`);
+      zeit: l.zeit, art: 'Nachricht', projekt: projekt || null, grund: projekt ? 'von Hand zugeordnet' : 'von Hand: ohne Projekt', vorschau: l.vorschau, anhaenge: l.anhaenge || null, link: l.link || null, postfach: l.postfach, mail_id: l.id,
+      quelle_id: l.quelle, verlauf: l.verlauf ?? null, gelesen: true, erledigt: false } }, projekt ? `Mail „${l.betreff}“ zugeordnet` : `Mail „${l.betreff}“ ohne Projekt`);
     setDirektWahl(null); };
   return <div class="ml-rechts"><Kartenrahmen label={d.art} titel={d.betreff || '(ohne Betreff)'}>
     <p class="still-text">{d.kopf} · {zeitText(d.zeit)}<Show when={d.live && i()?.an.length}> · an {i()!.an.join(', ')}</Show></p>
     <Show when={d.live && darf('eingang', 'schreiben')}>
-      <label class="ml-zuordnen">Projekt <Auswahlliste titel="Projekt" wert={d.live?.projekt ?? ''} optionen={projekte()} onWert={(v) => v && zuordnen(v)} /></label></Show>
+      <label class="ml-zuordnen">Projekt <Auswahlliste titel="Projekt" wert={d.live?.projekt ?? ''} optionen={[OHNE_PROJEKT, ...projekte()]} onWert={(v) => { if (v !== (d.live?.projekt ?? '')) zuordnen(v); }} /></label></Show>
     <MailText adresse={i() && !i()!.nurVorschau ? `/api/mail/html?pf=${encodeURIComponent(d.pf)}&mid=${encodeURIComponent(d.mid)}` : null} text={i()?.text} laedt={i.loading} />
     <Show when={i()?.anhaenge.length}><div class="ml-anhaenge"><For each={i()!.anhaenge}>{(a) =>
       <a class="knopf klein" href={`/api/mail/anhang?pf=${encodeURIComponent(d.pf)}&mid=${encodeURIComponent(d.mid)}&a=${encodeURIComponent(a.id)}`} download={a.name}>📎 {a.name}</a>}</For></div></Show>

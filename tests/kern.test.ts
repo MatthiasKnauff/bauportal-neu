@@ -542,6 +542,20 @@ test('Assistent: Schätzung aus den Angaben, Antworten am Gebäude, ein Plan ers
   } finally { await weg(); }
 });
 
+test('Ablageordner je Vorgangsart: die Gesprächsnotiz unter „4. Durchführung/Gesprächsnotizen“, andere Vorgänge unter „5. Protokolle“ (15.12.2026)', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db);
+    const als = { ...leitung, anmeldename: leitung.name, rolle: rolleId('bueroleitung'), admin: false };
+    const [p, g, a] = [randomUUID(), randomUUID(), randomUUID()];
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus Ablage', nummer: 'A900' } });
+    await tun(db, leitung, { objekt: 'postvorgang', art: 'anlegen', objektId: g, werte: { projekt: p, art: 'gespraech', datum: '2026-12-15' } });
+    await tun(db, leitung, { objekt: 'postvorgang', art: 'anlegen', objektId: a, werte: { projekt: p, art: 'akten', datum: '2026-12-15' } });
+    assert.equal((await seiteBauen(db, register, als, 'post.vorgang', g)).ordner, 'A900 4. Durchführung/Gesprächsnotizen');
+    assert.equal((await seiteBauen(db, register, als, 'post.vorgang', a)).ordner, 'A900 5. Protokolle');
+  } finally { await weg(); }
+});
+
 test('Druckwerk: Seite aus dem Objekt, Einstellungen des Büros, nur was man sehen darf', async () => {
   const { db, weg } = await frischeDb();
   try {
