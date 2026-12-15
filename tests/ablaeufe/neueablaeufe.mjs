@@ -33,7 +33,10 @@ await zu('Post & Vorgänge'); await a.waitForTimeout(400);
 ok(await a.getByRole('tab', { name: 'Besprechungen' }).count() === 0 && await a.getByRole('tab', { name: 'Vorgänge', exact: true }).count() === 0, 'Menü: Vorgänge, Abnahmen, Besprechungen sind keine eigenen Seiten mehr');
 await a.getByRole('tab', { name: 'Verlauf' }).click(); await a.locator('.post-verlauf').waitFor(); await a.getByRole('radio', { name: /^Besprechungen/ }).click(); await a.waitForTimeout(300);
 await a.locator('.post-verlauf tbody tr:not([aria-hidden])').filter({ hasText: 'Besprechung' }).first().click(); await a.waitForTimeout(800);
-ok(await a.getByText('Baubesprechung').count() >= 1 && await a.locator('.post-verlauf').count() === 0, 'Klick im Verlauf: die Seite „Besprechungen“ mit der Besprechung');
+ok(await a.locator('.platz-rechts .karte').count() >= 1 && /Baubesprechung|Thema/.test(await a.locator('.platz-rechts').innerText()) && await a.locator('.post-verlauf').count() === 1, 'Klick im Verlauf: rechts die Karte der Besprechung');
+await a.locator('.post-verlauf tbody tr:not([aria-hidden])').filter({ hasText: 'Besprechung' }).first().dblclick(); await a.waitForTimeout(800);
+ok(await a.locator('.schwebefenster').count() >= 1, 'Doppelklick im Verlauf: die Besprechung im Fenster');
+await a.locator('.schwebefenster').last().getByRole('button', { name: /Schließen|Fenster schließen/ }).first().click(); await a.waitForTimeout(300);
 const b2 = crypto.randomUUID(); await bef('baubesprechung', 'anlegen', b2, { projekt: p.id, nummer: 2, thema: 'Baubesprechung', datum: '2026-12-08' }); await a.waitForTimeout(800);
 await a.locator('tbody tr:not([aria-hidden])').filter({ hasText: '08.12.2026' }).first().click(); await a.waitForTimeout(500);
 { const kn = a.getByRole('button', { name: /2 offene Punkte aus Nr\. 1 übernehmen/ });
@@ -50,6 +53,7 @@ const fi = crypto.randomUUID(), rg = crypto.randomUUID();
 await bef('kontakt', 'anlegen', fi, { art: 'firma', name: 'Putz Krause GmbH' });
 await bef('postvorgang', 'anlegen', rg, { projekt: p.id, art: 'ruege13', datum: '2026-11-20', firma: fi, betreff: 'Mängelrüge nach Abnahme', text: '1. Riss im Putz', frist: '2026-12-04' });
 await a.getByRole('tab', { name: 'Verlauf' }).click(); await a.locator('.post-verlauf').waitFor(); await a.waitForTimeout(600);   // Vorgänge stehen im Verlauf (E1)
+await a.locator('.post-verlauf').getByRole('radio', { name: /^Alles/ }).click(); await a.waitForTimeout(300);   // oben stand noch „Besprechungen“
 await a.locator('tbody tr:not([aria-hidden])').filter({ hasText: 'Putz Krause' }).first().click(); await a.waitForTimeout(500);
 ok(await a.getByRole('button', { name: /Nächster Schritt: Nachfrist/ }).count() === 1 && await a.getByRole('button', { name: /Nächster Schritt: Ersatzvornahme/ }).count() === 1, 'Rüge nach Abnahme: nächster Schritt Nachfrist oder Ersatzvornahme');
 await a.getByRole('button', { name: /Nächster Schritt: Nachfrist/ }).click(); await a.waitForTimeout(900);

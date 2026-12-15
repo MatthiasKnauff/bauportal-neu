@@ -388,7 +388,7 @@ export function ObjektAnsicht(p: {
         detailsReiter={reiterRechts ? { titel: reiterRechts.reiter.map((r) => r.titel), wahl: reiterRechts.wahl, onWahl: reiterRechts.onWahl } : undefined}
         detailsHinweis={a.ohneDetails ? undefined : hinweisRechts}
         details={a.ohneDetails ? undefined : karte() ? (a.details ? a.details(karte()!, () => rahmen.heftzweckeRechts(), standardKarte) : standardKarte())
-          : a.detailsOhneWahl?.(() => rahmen.heftzweckeRechts()) ?? (reiterRechts && (!handy() || reiterRechts.wahl()) ? hinweisMitReitern() : undefined)} />
+          : (gewaehlt() && a.detailsFremd?.(gewaehlt()!, () => rahmen.heftzweckeRechts(), () => setGewaehlt(null))) || (a.detailsOhneWahl?.(() => rahmen.heftzweckeRechts()) ?? (reiterRechts && (!handy() || reiterRechts.wahl()) ? hinweisMitReitern() : undefined))} />
       <Show when={schwebZeile()}>{(z) => <Schwebefenster titel={objektname(m, z().werte) || m.titel} onZu={() => { setSchwebend(null); tabelle?.fokus(); }}>
         <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen onZu={() => setSchwebend(null)} zusatz={a.kartenZusatz} oben={a.kartenOben} seite={a.kartenSeite} einschub={a.kartenEinschub} reiter={a.kartenReiter} angabenTitel={a.kartenAngabenTitel} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />
       </Schwebefenster>}</Show>

@@ -119,6 +119,11 @@ ok(!!(await S()).eingang.find((x) => x.id === m2).werte.aufgabe, 'Menüleiste: T
   ok(await a.locator('.ml-stichworte', { hasText: '#Statik #Bauantrag' }).count() >= 1, 'Stichwörter an der Mail in der Liste');
   await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: new RegExp(p.werte.name) }).first().click(); await a.waitForTimeout(600);
   await a.locator('.platz-links').getByText('Verlauf', { exact: true }).click(); await a.waitForTimeout(800);
-  ok(/Mails [1-9]/.test(await a.locator('.post-verlauf [aria-label="Was zeigen"]').innerText()), 'Verlauf: Chip „Mails“ mit Zahl'); }
+  ok(/Mails [1-9]/.test(await a.locator('.post-verlauf [aria-label="Was zeigen"]').innerText()), 'Verlauf: Chip „Mails“ mit Zahl');
+  { const zl = a.locator('.post-verlauf tbody tr:not([aria-hidden])', { hasText: 'Statik Anbau' }).first(); await zl.click(); await a.waitForTimeout(800);
+    ok(await a.locator('.platz-rechts .ml-mail').count() === 1 && await a.locator('.platz-rechts .ml-zuordnung').count() === 1 && await a.locator('.post-verlauf').count() === 1, 'Verlauf: Klick auf eine Mail – rechts die Mail, der Verlauf bleibt');
+    await zl.dblclick(); await a.waitForTimeout(800);
+    ok(await a.locator('.schwebefenster .ml-fenster').count() === 1, 'Verlauf: Doppelklick – die Mail im eigenen Fenster');
+    await a.locator('.schwebefenster', { has: a.locator('.ml-fenster') }).getByRole('button', { name: 'Fenster schließen' }).click(); await a.waitForTimeout(300); } }
 ok(!fehler.length, 'keine JavaScript-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

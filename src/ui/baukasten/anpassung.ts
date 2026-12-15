@@ -109,6 +109,8 @@ export interface Anpassung {
   /** Statt der Detailkarte des gewählten Eintrags etwas anderes rechts; ohne Rückgabe bleibt der Platz rechts leer. */
   /** Rechts, solange keine Zeile der Ansicht gewählt ist – z. B. ein Eintrag aus einer anderen Objektart, den die Mitte zeigt (Alles offen); undefined: der Hinweis. */
   detailsOhneWahl?: (heftzwecke: () => JSX.Element) => JSX.Element | undefined;
+  /** gewählt ist ein Eintrag einer anderen Objektart, als die Ansicht führt (z. B. im Verlauf eine Mail, Nachricht oder Abnahme): seine Karte rechts; zu: die Wahl aufheben */
+  detailsFremd?: (id: string, heftzwecke: () => JSX.Element, zu: () => void) => JSX.Element | undefined;
   /** was zugeklappt an der Schiene steht (ab Werk der Name des Gewählten bzw. das Objekt), z. B. „Adresse“ (Wunsch 12.12.2026) */
   detailsTitel?: string;
   details?: (z: Zeile, heftzwecke: () => JSX.Element, standard: () => JSX.Element) => JSX.Element | undefined;   // heftzwecke: die eine Heftzwecke der rechten Seite (in den eigenen Kopf setzen); standard: die Karte, die sonst stünde

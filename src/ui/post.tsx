@@ -13,6 +13,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './un
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { Tabelle, type Sortierung, type TabellenSteuer } from './baukasten/tabelle';
 import { alsFensterOeffnen } from './baukasten/detailkarte';
+import { dateiZeigen } from './baukasten/ansehen';
 import { herunterladen } from './baukasten/herunterladen';
 import type { Mitte } from './baukasten/anpassung';
 import { Dialog } from './baukasten/dialog';
@@ -370,7 +371,16 @@ export const verlaufPasst = (z: VerlaufZeile, k: VerlaufArt) =>
 export const [alleProjekte, setAlleProjekte] = createSignal(holen('post.verlauf.alle', false));
 export type VerlaufArt = (typeof VERLAUF_ARTEN)[number]['k'];
 /** festArt: nur diese Art, ohne die Chips – unter „Mails“ in der Gliederung je Art (Wunsch 15.12.2026) */
-export function PostVerlauf(p: Mitte & { festArt?: VerlaufArt }): JSX.Element {
+/** Was online eingegangen ist, wie es der Verlauf gerade zeigt – für die Karte rechts (ansichten: VerlaufKarte). */
+export const [onlineImVerlauf, setOnlineImVerlauf] = createSignal<OnlineEingang[]>([]);
+/** Online Eingegangenes in der AVA öffnen (und als gesehen vermerken). */
+export function onlineOeffnen(e: OnlineEingang): void {
+  void ruf('/api/online/gesehen', { ids: [e.id] }).catch(fehlerMelden);
+  if (e.lv) springeZu('lv', e.lv, { projekt: e.projekt, modul: 'ava', ansicht: e.ansicht }); else appOeffnen('ava', e.ansicht ?? '');
+}
+
+/** mailZeigen: eine eingegangene Mail im eigenen Fenster (Doppelklick) – das Fenster gehört zu den Mails (mails.tsx). */
+export function PostVerlauf(p: Mitte & { festArt?: VerlaufArt; mailZeigen?: (z: Zeile) => void }): JSX.Element {
   const [artWahl, setArt] = createSignal<VerlaufArt>('alle'), art = () => p.festArt ?? artWahl(), [nurMeine, setNurMeine] = createSignal(false), [such, setSuch] = createSignal('');
   const [sortierung, setSortierung] = createSignal<Sortierung>({ feld: 'datum', ab: true });
   let steuer: TabellenSteuer | undefined;
@@ -379,17 +389,19 @@ export function PostVerlauf(p: Mitte & { festArt?: VerlaufArt }): JSX.Element {
   const im = (pr: unknown) => alleProjekte() || !projekt() || pr === projekt(), pn = (pr: unknown) => (alleProjekte() && pr ? verweisname('projekt', String(pr)) : '');
   // was online eingegangen ist (zentraler Eingang): Angebot, Rechnung, Nachtrag, Bieterfrage, Unterlagen …
   const [online] = createResource(() => (alleProjekte() ? '' : projekt()), (pr) => ruf<{ eingaenge: OnlineEingang[] }>(`/api/online/eingang${pr ? `?projekt=${encodeURIComponent(pr)}` : ''}`).then((r) => r.eingaenge, () => [] as OnlineEingang[]));
+  createEffect(() => setOnlineImVerlauf(online() ?? []));
   const roh = createMemo(() => verlaufZeilen(im, online() ?? []));
   const zeilen = createMemo((): (Zeile & { projekt: unknown; quelle: 'postvorgang' | 'nachricht' | 'abnahme' | 'dokument' | 'online' | 'baubesprechung' | 'eingang'; ruege: boolean; meins: boolean })[] => roh().map((z) => ({ ...z, werte: { ...z.werte, projektname: pn(z.projekt) } })));
   const passt = verlaufPasst;
   const gezeigt = () => { const q = such().trim().toLowerCase(); return zeilen().filter((z) => passt(z, art())
     && (!nurMeine() || z.meins) && (!q || Object.values(z.werte).join(' ').toLowerCase().includes(q))); };
-  const oeffnen = (id: string | null) => { const z = zeilen().find((x) => x.id === id); if (!z) return p.onWahl(null);
-    if (z.quelle === 'online') { const e = (online() ?? []).find((x) => `online:${x.id}` === z.id); void ruf('/api/online/gesehen', { ids: [e?.id] }).catch(fehlerMelden);
-      if (e?.lv) springeZu('lv', e.lv, { projekt: e.projekt, modul: 'ava', ansicht: e.ansicht }); else appOeffnen('ava', e?.ansicht ?? ''); return; }
-    if (z.quelle === 'baubesprechung') { springeZu('baubesprechung', z.id, { projekt: String(z.projekt ?? projekt()), modul: 'post', ansicht: 'besprechungen' }); return; } if (z.quelle === 'postvorgang') { if (p.festArt) springeZu('postvorgang', z.id, { projekt: String(z.projekt ?? projekt()), modul: 'post', ansicht: 'verlauf' }); else p.onWahl(z.id); }
-    // unter „Mails“ (festArt) ist die Ansicht die der Mails: die Mail rechts lesen; im Verlauf dorthin springen
-    else if (z.quelle === 'eingang') { if (p.festArt) p.onWahl(z.id); else springeZu('eingang', z.id, { projekt: String(z.projekt ?? projekt()), modul: 'post', ansicht: 'mails' }); } else if (z.quelle === 'dokument') window.open(`/api/dokument/original/${z.id}`, '_blank', 'noopener'); else if (z.quelle === 'abnahme') springeZu('abnahme', z.id, { projekt: projekt(), modul: 'post', ansicht: 'abnahmen' }); else alsFensterOeffnen(modell('nachricht'), z.id); };
+  // ein Klick zeigt rechts die Karte des Eintrags – was er auch ist (Wunsch 15.12.2026); ein Doppelklick öffnet ihn groß: im Fenster,
+  // als Datei zum Ansehen oder (online Eingegangenes, Besprechung) dort, wo er bearbeitet wird. Verbundene Dateien: Reiter „Dokumente“ der Karte.
+  const gross = (z: Zeile) => { const v = zeilen().find((x) => x.id === z.id); if (!v) return;
+    if (v.quelle === 'online') { const e = (online() ?? []).find((x) => `online:${x.id}` === v.id); if (e) onlineOeffnen(e); }
+    else if (v.quelle === 'eingang') p.mailZeigen?.(v);
+    else if (v.quelle === 'dokument') { const url = `/api/dokument/original/${v.id}`; const n = String(v.werte.betreff || 'Dokument'); dateiZeigen([{ name: n, url, laden: url }], n); }
+    else alsFensterOeffnen(modell(v.quelle), v.id); };
   // Export wie bisher als CSV (für Excel: Semikolon, mit BOM)
   const exportieren = () => { const z = steuer?.alsZeilen() ?? []; herunterladen('﻿' + z.map((r) => r.map((w) => `"${String(w instanceof Date ? w.toLocaleDateString('de-DE') : w ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n'),
     `Verlauf ${verweisname('projekt', projekt())}.csv`, 'text/csv;charset=utf-8'); };
@@ -407,7 +419,7 @@ export function PostVerlauf(p: Mitte & { festArt?: VerlaufArt }): JSX.Element {
         <label class="vr-nur"><input type="checkbox" checked={nurMeine()} onChange={(e) => setNurMeine(e.currentTarget.checked)} /> nur meine</label>
         <input type="search" class="nv-such" placeholder="Firma, Betreff, Art …" aria-label="Im Verlauf suchen" value={such()} onInput={(e) => setSuch(e.currentTarget.value)} />
       </div>
-      <Tabelle modell={alleProjekte() ? VERLAUF : VERLAUF_EIN_PROJEKT} zeilen={gezeigt()} gewaehlt={p.gewaehlt()} onWahl={oeffnen} sort={sortierung} onSort={setSortierung} steuer={(s) => (steuer = s)}
+      <Tabelle modell={alleProjekte() ? VERLAUF : VERLAUF_EIN_PROJEKT} zeilen={gezeigt()} gewaehlt={p.gewaehlt()} onWahl={p.onWahl} onDoppelklick={gross} sort={sortierung} onSort={setSortierung} steuer={(s) => (steuer = s)}
         leer={zeilen().length ? 'Nichts in dieser Auswahl.' : 'Mit diesem Projekt ging noch nichts hin und her – „Neu …“ legt etwas an.'} />
     </div>
   );

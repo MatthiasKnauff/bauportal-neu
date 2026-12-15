@@ -69,7 +69,7 @@ ok(!!ab.werte.abgeschlossen && /^[0-9a-f]{64}$/.test(ab.werte.pruefsumme ?? ''),
 // Ausdruck: Niederschrift mit Erklärung, Mängeln und den Unterschriften
 await d.getByRole('button', { name: 'Vorschau als PDF' }).click(); await a.waitForTimeout(1200);
 const blatt = await a.evaluate(() => { const w = document.querySelector('.druck-blatt-wurzel').shadowRoot; return { text: w.querySelector('.seite').innerText, bilder: w.querySelectorAll('.unterschriften img').length }; });
-ok(/Abnahmeniederschrift/.test(blatt.text) && /Die Leistungen werden abgenommen/.test(blatt.text) && /Putz im Treppenhaus/.test(blatt.text) && /nicht anwesend/.test(blatt.text) && blatt.bilder === 2,
+ok(/Abnahmeniederschrift/.test(blatt.text) && /Die Leistungen werden abgenommen/.test(blatt.text) && /Putz im Treppenhaus/.test(blatt.text) && /nicht anwesend/.test(blatt.text) && blatt.bilder === 4,   // Niederschrift und Mängelliste je zweimal unterschrieben
   `Ausdruck: Erklärung, Mängel, zwei Unterschriften, „nicht anwesend“ (${blatt.bilder} Bilder)`);
 const pdf = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'post.abnahme', objekt: ab.id } });
 ok(pdf.ok() && (await pdf.body()).length > 3000, 'PDF am Server (mit den Unterschriften)');

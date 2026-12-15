@@ -133,7 +133,7 @@ export function MailsLinks(_: Mitte): JSX.Element {
 
 export function MailsMitte(m: Mitte): JSX.Element {
   return <Show when={aktuell().startsWith('art:') ? aktuell().slice(4) as VerlaufArt : null} keyed fallback={<MailListe {...m} />}>
-    {(k) => <PostVerlauf {...m} fest={() => ({ ...m.fest(), projekt: projektId() ?? null })} festArt={k} />}</Show>;
+    {(k) => <PostVerlauf {...m} fest={() => ({ ...m.fest(), projekt: projektId() ?? null })} festArt={k} mailZeigen={mailImFenster} />}</Show>;
 }
 function MailListe(m: Mitte): JSX.Element {
   const [gesendet, { refetch }] = createResource(() => (aktuell().startsWith('aus:') ? aktuell().slice(4) : null), (pf) => ruf<{ mails: Gesendet[] }>(`/api/mail/gesendet?pf=${encodeURIComponent(pf)}`).then((r) => r.mails, (e) => { fehlerMelden(e); return [] as Gesendet[]; }));
@@ -151,26 +151,6 @@ function MailListe(m: Mitte): JSX.Element {
   const gewaehlt = () => (m.gewaehlt() ? sicht.eingang?.[m.gewaehlt()!] : undefined);
   // von außen gewählt (Widget, Suche): sein Posteingang
   createEffect(() => { const z = gewaehlt(), a = String(z?.werte.postfach ?? '').toLowerCase(); if (a && aktuell() !== `ein:${a}`) untrack(() => setOrdner(`ein:${a}`)); });
-  /** die Knöpfe zu einer Mail – in der Menüleiste (die gewählte) und im Mail-Fenster (die dort offene), Wunsch 15.12.2026 */
-  const mailKnoepfe = (z: () => Zeile | undefined, d: () => Direkt | null): Knopf[] => {
-    const inhaltZu = (id: string) => (gelesen()?.id === id ? gelesen()!.i : undefined);
-    const mitMail = (f: (z: Zeile) => void) => () => { const x = z(); if (x) f(x); else hinweis('Erst eine Mail anklicken.'); };
-    // Antworten und Weiterleiten gehen auch bei einer Mail ohne Eintrag (direkt aus dem Postfach)
-    const mitJederMail = (f: (z: Zeile, i?: Inhalt) => void) => () => { const x = z(), y = d();
-      if (x) f(x, inhaltZu(x.id)); else if (y?.live) f(alsZeile(y.live), inhaltZu(`d:${y.mid}`)); else hinweis('Erst eine Mail im Posteingang anklicken.'); };
-    return [
-      { titel: 'Antworten', zeichen: 'senden', gruppe: 'Mail', amHandy: true, tun: mitJederMail((x, i) => setEntwurf(antwort(x, 'antworten', i))) },
-      { titel: 'Allen antworten', zeichen: 'senden', gruppe: 'Mail', tun: mitJederMail((x, i) => setEntwurf(antwort(x, 'allen', i))) },
-      { titel: 'Weiterleiten', zeichen: 'senden', gruppe: 'Mail', tun: mitJederMail((x, i) => setEntwurf(antwort(x, 'weiter', i))) },
-      ...(schreiben ? [
-        { titel: 'Erledigt', zeichen: 'erledigt', gruppe: 'Bearbeiten', tun: mitMail((x) => ausfuehren({ objekt: 'eingang', art: 'aendern', objektId: x.id, werte: { erledigt: x.werte.erledigt !== true } }, x.werte.erledigt ? 'Mail wieder offen' : 'Mail erledigt')) },
-        { titel: 'Ungelesen', gruppe: 'Bearbeiten', tun: () => { const x = z(), l = d()?.live;
-          if (x) gelesenSetzen({ z: x }, false); else if (l) gelesenSetzen({ l }, false); else hinweis('Erst eine Mail anklicken.'); } },
-        { titel: 'To-do daraus', zeichen: 'aufgabe', gruppe: 'Bearbeiten', tun: mitMail(todoAusMail) },
-      ] : []),
-      { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: mitJederMail((x, i) => void mailDrucken(x, i, d())) },
-    ];
-  };
   const schreiben = darf('eingang', 'schreiben');
   createEffect(() => m.setKnoepfe([
     { titel: 'Neue Mail', zeichen: 'neu', gruppe: 'Neu', haupt: true, handyPlus: true, tun: () => { m.onWahl(null); setDirektWahl(null); setEntwurf({ an: '', cc: '', betreff: '', text: signatur(), von: standardVon() }); } },
@@ -232,11 +212,7 @@ function MailListe(m: Mitte): JSX.Element {
     {/* Schreiben als Pop-up (ab Werk): geschlossen wird über Verwerfen oder Senden – Verwerfen fragt, wenn schon etwas geschrieben ist */}
     <Show when={!schreibenRechts() && entwurf()} keyed>{(e) => <Schwebefenster titel={e.betreff || 'Neue Mail'} schluessel="mailschreiben" breite={780} hoehe={680} kopfAusInhalt ohneKreuz onZu={() => setEntwurf(null)}>
       <Schreiben e={e} /></Schwebefenster>}</Show>
-    {/* Doppelklick: die Mail in einem eigenen Fenster – groß zum Lesen, mit „Loslösen“ auch auf den zweiten Bildschirm */}
-    <Show when={mailFenster()} keyed>{(f) => <Schwebefenster titel="Mail" schluessel="mail" breite={900} hoehe={720} onZu={() => setMailFenster(null)}>
-      {/* eigene Knöpfe wie in der Menüleiste, für die Mail in diesem Fenster (Wunsch 15.12.2026) */}
-      <Menueleiste knoepfe={mailKnoepfe(() => ('z' in f ? sicht.eingang?.[f.z.id] : undefined), () => ('d' in f ? f.d : null))} />
-      <div class="ml-fenster">{'z' in f ? <MailLesen z={f.z} imFenster heftzwecke={() => null} /> : <DirektLesen d={f.d} imFenster />}</div></Schwebefenster>}</Show>
+    <MailFenster />
   </>);
 }
 
@@ -267,6 +243,39 @@ async function imProjektordner(url: string, name: string, mail: Zeile): Promise<
 
 /** Die Mail in einem eigenen Fenster (Doppelklick in der Liste, Wunsch 11.12.2026). */
 const [mailFenster, setMailFenster] = createSignal<{ z: Zeile } | { d: Direkt } | null>(null);
+/** die Knöpfe zu einer Mail – in der Menüleiste (die gewählte) und im Mail-Fenster (die dort offene), Wunsch 15.12.2026 */
+function mailKnoepfe(z: () => Zeile | undefined, d: () => Direkt | null): Knopf[] {
+  const inhaltZu = (id: string) => (gelesen()?.id === id ? gelesen()!.i : undefined);
+  const mitMail = (f: (z: Zeile) => void) => () => { const x = z(); if (x) f(x); else hinweis('Erst eine Mail anklicken.'); };
+  // Antworten und Weiterleiten gehen auch bei einer Mail ohne Eintrag (direkt aus dem Postfach)
+  const mitJederMail = (f: (z: Zeile, i?: Inhalt) => void) => () => { const x = z(), y = d();
+    if (x) f(x, inhaltZu(x.id)); else if (y?.live) f(alsZeile(y.live), inhaltZu(`d:${y.mid}`)); else hinweis('Erst eine Mail im Posteingang anklicken.'); };
+  return [
+    { titel: 'Antworten', zeichen: 'senden', gruppe: 'Mail', amHandy: true, tun: mitJederMail((x, i) => setEntwurf(antwort(x, 'antworten', i))) },
+    { titel: 'Allen antworten', zeichen: 'senden', gruppe: 'Mail', tun: mitJederMail((x, i) => setEntwurf(antwort(x, 'allen', i))) },
+    { titel: 'Weiterleiten', zeichen: 'senden', gruppe: 'Mail', tun: mitJederMail((x, i) => setEntwurf(antwort(x, 'weiter', i))) },
+    ...(darf('eingang', 'schreiben') ? [
+      { titel: 'Erledigt', zeichen: 'erledigt', gruppe: 'Bearbeiten', tun: mitMail((x) => ausfuehren({ objekt: 'eingang', art: 'aendern', objektId: x.id, werte: { erledigt: x.werte.erledigt !== true } }, x.werte.erledigt ? 'Mail wieder offen' : 'Mail erledigt')) },
+      { titel: 'Ungelesen', gruppe: 'Bearbeiten', tun: () => { const x = z(), l = d()?.live;
+        if (x) gelesenSetzen({ z: x }, false); else if (l) gelesenSetzen({ l }, false); else hinweis('Erst eine Mail anklicken.'); } },
+      { titel: 'To-do daraus', zeichen: 'aufgabe', gruppe: 'Bearbeiten', tun: mitMail(todoAusMail) },
+    ] : []),
+    { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: mitJederMail((x, i) => void mailDrucken(x, i, d())) },
+  ];
+}
+
+/** eine eingegangene Mail im eigenen Fenster zeigen (Doppelklick, auch aus dem Verlauf) */
+export const mailImFenster = (z: Zeile) => setMailFenster({ z });
+/** Doppelklick: die Mail in einem eigenen Fenster – groß zum Lesen, mit „Loslösen“ auch auf den zweiten Bildschirm. Steht in jeder Ansicht,
+ *  die Mails so öffnet (Mails, Verlauf). */
+export function MailFenster(): JSX.Element {
+  return (
+    <Show when={mailFenster()} keyed>{(f) => <Schwebefenster titel="Mail" schluessel="mail" breite={900} hoehe={720} onZu={() => setMailFenster(null)}>
+      {/* eigene Knöpfe wie in der Menüleiste, für die Mail in diesem Fenster (Wunsch 15.12.2026) */}
+      <Menueleiste knoepfe={mailKnoepfe(() => ('z' in f ? sicht.eingang?.[f.z.id] : undefined), () => ('d' in f ? f.d : null))} />
+      <div class="ml-fenster">{'z' in f ? <MailLesen z={f.z} imFenster heftzwecke={() => null} /> : <DirektLesen d={f.d} imFenster />}</div></Schwebefenster>}</Show>
+  );
+}
 
 /** Rechts: die gewählte Mail zum Lesen (Text und Anhänge vom Server), darunter das Schreiben, wenn gerade geantwortet wird. */
 /** unter der Mail: nur, was man an ihr einstellt – Betreff und Absender stehen schon oben (Wunsch 15.12.2026: sah aus wie zwei Mails) */

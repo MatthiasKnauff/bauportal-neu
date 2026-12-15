@@ -20,7 +20,7 @@ import { positionenZu } from './positionen';
 import { faktorVon, loehne } from './umrechnung';
 import { VerrechnungsloehneKnopf } from './verrechnungsloehne';
 import { BesprechungPunkte, besprechungVorgabe } from './baubesprechung';
-import { EinleitungDerArt, AusDemBautagebuch, FristInDieMaengel, NaechsterSchritt, NeueMaengelInsBautagebuch, setNeuWahlOffen, PostVerlauf, VorgangSchriftverkehr, vorgangVorgabe } from './post';
+import { EinleitungDerArt, AusDemBautagebuch, FristInDieMaengel, NaechsterSchritt, NeueMaengelInsBautagebuch, setNeuWahlOffen, PostVerlauf, onlineImVerlauf, onlineOeffnen, VorgangSchriftverkehr, vorgangVorgabe } from './post';
 import { AllesOffen, FristKnoepfe, OffenDetails, OffenSuche, offenGewaehlt } from './allesoffen';
 import { WikiDateien, WikiPruefung, WikiTitel } from './wiki';
 import { HandyGeraete } from './handy';
@@ -54,11 +54,12 @@ import { ElementBau, ElementErgebnis } from './tuerbau';
 import { FENSTER_SAETZE, TUER_SAETZE, TuerlisteOben, ersteListe, gewaehlteListe, neueZeileVorgabe, tuerKnoepfe } from './tuerliste';
 import { AUSSTATTUNG, gattungVon, type Gattung } from '../module/ava/tueren';
 import { Detailkarte, alsFensterOeffnen } from './baukasten/detailkarte';
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Rahmen } from './baukasten/rahmen';
 import { ObjektAnsicht } from './objektansicht';
 import { AlleDateien, DateienAnsicht } from './dateien';
 import { Bauvertraege } from './bauvertraege';
-import { MailLesen, MailOhneWahl, MailsLinks, MailsMitte } from './mails';
+import { MailFenster, MailLesen, MailOhneWahl, MailsLinks, MailsMitte, mailImFenster } from './mails';
 import { PosteingangPruefen } from './posteingangpruefen';
 import { DruckBlatt } from './druck';
 import { OfficeEinstellungen } from './office';
@@ -439,6 +440,24 @@ const EINSTELLUNG_ZUSATZ: Record<string, () => JSX.Element> = { 'verwaltung.app_
 // Für mich: eigenes Konto (Kennwort) und Darstellung (Design) – für jede:n, wie im bisherigen Bauportal
 
 const EIGENE: Record<string, () => JSX.Element> = { 'verwaltung.konto': MeinKonto, 'verwaltung.app_bautagebuch': AppBautagebuch, 'verwaltung.app_bauzeitenplan': AppBauzeitenplan, 'verwaltung.darstellung': Darstellung, 'verwaltung.rechte': () => <Rahmen schluessel="verwaltung.rechte" knoepfe={RECHTE_KNOEPFE()} inhalt={<Rechte />} />, 'verwaltung.buero': Buero, 'verwaltung.meldungen': MeldungenBuero, 'verwaltung.ablage': AblageVerbindung, 'verwaltung.mail': MailVersand, 'verwaltung.updates': Updates, 'verwaltung.sicherung': Datensicherung, 'verwaltung.ablagepruefung': AblageAufraeumen, 'verwaltung.angemeldet': Angemeldet, 'verwaltung.aufbau': AufbauAnsicht, 'verwaltung.uebernahme': Altdaten, 'verwaltung.neumail': NeuigkeitenMail, 'verwaltung.posteingang': PosteingangPruefen, 'verwaltung.app_office': OfficeEinstellungen, 'verwaltung.papierkorb': Papierkorb, 'dateien.dateien': DateienAnsicht, 'dateien.alle': () => <AlleDateien />, 'dateien.ich': () => <AlleDateien mein />, 'personal.akte': PersonalAkte, 'akquise.dateien': AkquiseDateien, 'wiki.dateien': WikiDateien, 'bautagebuch.suche': BautagebuchSuche, 'dateien.plaene': PlaeneAnsicht, 'dateien.doppelt': DoppelteDateien, 'dateien.eingang': EingangAnsicht };
+/** Verlauf (und unter Mails „Nach Art“): rechts die Karte des gewählten Eintrags, was er auch ist (Wunsch 15.12.2026) – mit den Einstellungen
+ *  seiner Objektart; die Dateien dazu im Reiter „Dokumente“ der Karte, die Anhänge einer Mail in der Mail. */
+const VERLAUF_OBJEKTE = ['eingang', 'postvorgang', 'nachricht', 'abnahme', 'baubesprechung', 'dokument'];
+function VerlaufKarte(p: { id: string; heftzwecke: () => JSX.Element; zu: () => void }): JSX.Element {
+  const art = createMemo(() => VERLAUF_OBJEKTE.find((o) => { const z = sicht[o]?.[p.id]; return z && !z.geloescht; }));
+  const online = () => onlineImVerlauf().find((x) => `online:${x.id}` === p.id);
+  return <Show when={art()} keyed fallback={<Show when={online()} keyed>{(e) => (
+    <Kartenrahmen label="Online eingegangen" titel={`Eingegangen: ${e.wort}`} heftzwecke={p.heftzwecke()} onZu={p.zu}>
+      <p>{[e.titel, e.text].filter(Boolean).join(' – ')}</p>
+      <p class="still-text">von {e.von} · {datumText(e.zeit.slice(0, 10))}{e.projekt ? ` · ${verweisname('projekt', e.projekt)}` : ''}</p>
+      <div class="knopfreihe"><button type="button" class="knopf haupt" onClick={() => onlineOeffnen(e)}>In der AVA öffnen</button></div>
+    </Kartenrahmen>)}</Show>}>
+    {(o) => { const z = () => sicht[o]![p.id]!, a = ANPASSUNG[o] ?? {};
+      return o === 'eingang' ? <MailLesen z={z()} heftzwecke={p.heftzwecke} />
+        : <Detailkarte modell={modell(o)} zeile={z()} heftzwecke={p.heftzwecke()} onZu={p.zu} zusatz={a.kartenZusatz} oben={a.kartenOben} seite={a.kartenSeite} einschub={a.kartenEinschub} reiter={a.kartenReiter} verborgen={['projekt']} />; }}
+  </Show>;
+}
+
 // Was die Module an den Bausteinen einstellen – nur über die vorgesehenen Stellschrauben (baukasten/anpassung.ts).
 // Mehrere wählen: ein Feld für alle setzen und die Auswahl als Excel – dazu kommt vom Baustein der Papierkorb
 const ANPASSUNG: Record<string, Anpassung> = {
@@ -743,10 +762,12 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
     details: (_, heftzwecke, standard) => bieterAdresse(heftzwecke) ?? standard(), detailsOhneWahl: bieterAdresse,
     detailsHinweis: 'Ein Leistungsverzeichnis in der Liste wählen. Bieter:innen oben mit „Bieter:in“ dazunehmen; Rückmeldung, Nachfassen und Eingang direkt in der Tabelle.' },
   'post.mails': { mitte: (m) => <MailsMitte {...m} />, links: (m) => <MailsLinks {...m} />, linksTitel: 'Postfächer', ohneNeu: true, ohneDrucken: true,
-    details: (z, heftzwecke) => <MailLesen z={z} heftzwecke={heftzwecke} />, detailsOhneWahl: () => <MailOhneWahl /> },
+    details: (z, heftzwecke) => <MailLesen z={z} heftzwecke={heftzwecke} />, detailsOhneWahl: () => <MailOhneWahl />,
+    detailsFremd: (id, heftzwecke, zu) => <VerlaufKarte id={id} heftzwecke={heftzwecke} zu={zu} /> },
   'post.offen': { mitte: (m) => <AllesOffen {...m} />, menueMitte: () => <OffenSuche />, neuTitel: 'To-do', ohneDrucken: true, detailsOhneWahl: (heftzwecke) => offenGewaehlt() ? <OffenDetails heftzwecke={heftzwecke} /> : undefined,
     detailsHinweis: 'Einen Punkt anklicken – hier steht dann, worum es geht: die Karte der Aufgabe, des Mangels oder Vorgangs; bei Termin und Verzug der Weg zur Terminrüge.' },
-  'post.verlauf': { mitte: (m) => <PostVerlauf {...m} />, ohneNeu: true, detailsHinweis: 'Einen Vorgang anklicken – hier steht dann seine Karte; eine Nachricht öffnet sich im eigenen Fenster.' },
+  'post.verlauf': { mitte: (m) => <><PostVerlauf {...m} mailZeigen={mailImFenster} /><MailFenster /></>, ohneNeu: true, detailsFremd: (id, heftzwecke, zu) => <VerlaufKarte id={id} heftzwecke={heftzwecke} zu={zu} />,
+    detailsHinweis: 'Einen Eintrag anklicken – hier steht dann seine Karte mit den Dateien dazu; ein Doppelklick öffnet ihn groß.' },
   'ava.nachverfolgen': { mitte: (m) => <Nachverfolgen {...m} />, detailsTitel: 'Adresse', details: (_, heftzwecke, standard) => bieterAdresse(heftzwecke) ?? standard(), detailsOhneWahl: bieterAdresse,
     detailsHinweis: 'Eine Bieter:in in der Tabelle anklicken – hier steht dann ihre Adresse mit dem Verlauf.' },
   'ava.kostenkontrolle': { mitte: (m) => <Kostenkontrolle {...m} />, ohneDetails: true },
