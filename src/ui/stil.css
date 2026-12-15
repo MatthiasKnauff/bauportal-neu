@@ -548,6 +548,25 @@ main { flex: 1; min-height: 0; display: flex; }
 .ansicht-kopf .kopf-firma.offen { background: var(--rand); color: var(--text-still); font-weight: 400; }
 .ansicht-kopf .kopf-rechts { margin-left: auto; display: flex; gap: calc(8 * var(--px)) calc(14 * var(--px)); align-items: center; flex-wrap: wrap; }
 .abfolge.eingebettet { padding: 0; border: 0; background: transparent; }   /* Stellschraube eingebettet */
+/* Stellschraube pfeile (wie bisher im Honorar-Ablauf): Pfeil-Kästen mit Titel und zweiter Zeile; erledigt grün hell mit ✓, der gezeigte Schritt in der Akzentfarbe (erledigt: kräftig grün), abgelehnt rot */
+.abfolge.pfeile { gap: 0; padding: calc(5 * var(--px)); background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(10 * var(--px) * var(--rund-bedien)); }
+.abfolge.pfeile li::after { display: none; }
+.abfolge.pfeile li { min-width: calc(72 * var(--px)); }
+.abfolge.pfeile button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 0; padding: calc(6 * var(--px)) calc(10 * var(--px)) calc(6 * var(--px)) calc(18 * var(--px)); border: 0; border-radius: 0; text-align: left;
+  background: color-mix(in srgb, var(--text) 6%, var(--flaeche)); color: var(--text-still); clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 0 100%, 11px 50%); }
+.abfolge.pfeile li:first-child button { padding-left: calc(11 * var(--px)); clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 0 100%); }
+.abfolge.pfeile span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: calc(13.5 * var(--px)); font-weight: 700; color: var(--text); }
+.abfolge.pfeile li[aria-current] span::before { content: none; }
+.abfolge.pfeile small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: calc(11.5 * var(--px)); }
+.abfolge.pfeile li.erledigt button { background: color-mix(in srgb, var(--gut) 18%, var(--flaeche)); }
+.abfolge.pfeile li.erledigt span::after { content: ' ✓'; color: var(--gut); }
+.abfolge.pfeile li.aktiv button { color: var(--text-still); font-weight: 400; }
+.abfolge.pfeile li[aria-current] button, .abfolge.pfeile li[aria-current] span { background: var(--akzent); color: #fff; }
+.abfolge.pfeile li[aria-current] span { background: none; }
+.abfolge.pfeile li.erledigt[aria-current] button { background: var(--gut); }
+.abfolge.pfeile li.erledigt[aria-current] span::after { color: #fff; }
+.abfolge.pfeile li.abgelehnt button, .abfolge.pfeile li.abgelehnt span { background: var(--gefahr); color: #fff; } .abfolge.pfeile li.abgelehnt span { background: none; }
+.abfolge.pfeile button:hover:not(:disabled) { filter: brightness(.96); }
 .marke-aktiv::before, .marke-ruht::before, .marke-archiviert::before { content: ''; display: inline-block; width: calc(8 * var(--px)); height: calc(8 * var(--px)); border-radius: 50%; margin-right: calc(6 * var(--px)); background: var(--gut); }
 .marke-ruht::before { background: var(--warn); } .marke-archiviert::before { background: var(--rand-stark); }
 .marke-gesperrt { font-size: calc(12 * var(--px)); font-weight: 600; color: var(--gefahr); background: var(--gefahr-hell); border-radius: calc(99 * var(--px)); padding: 2px calc(8 * var(--px)); }

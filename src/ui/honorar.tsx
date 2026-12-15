@@ -28,6 +28,7 @@ import { FormularDialog } from './baukasten/formular';
 import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { darf, modell, ruf } from './unterbau/api';
 import { Detailkarte } from './baukasten/detailkarte';
+import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { euro0, euro, projektTitel, nachNummer } from '../kern/werttext';
 
 export const h = (min: number) => (min ? `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h` : '–');
@@ -37,6 +38,8 @@ const WEITER: Record<string, { titel: string; nach: string; datum?: string }> = 
   anfrage: { titel: 'Angebot erstellen ›', nach: 'angebot' }, angebot: { titel: 'Auftrag erhalten ›', nach: 'beauftragt', datum: 'auftrag_datum' },
   beauftragt: { titel: 'Vertrag ›', nach: 'vertrag', datum: 'vertrag_datum' }, vertrag: { titel: 'Abrechnung ›', nach: 'abrechnung' }, abrechnung: { titel: 'Abgeschlossen ›', nach: 'abgeschlossen' },
 };
+/** Datum, das unter einer erledigten Stufe steht (wie bisher im Pfeil-Kasten). */
+const STUFEN_DATUM: Record<string, string[]> = { anfrage: ['anfrage_datum', 'datum'], angebot: ['angebot_gesendet'], beauftragt: ['auftrag_datum'], vertrag: ['vertrag_datum'] };
 const setzen = (z: Zeile, werte: Record<string, string | number | boolean | null>, titel: string) => ausfuehren({ objekt: 'honorar_auftrag', art: 'aendern', objektId: z.id, werte }, titel);
 
 /** „Auftrag erhalten ›“ (wie bisher): gilt noch keine Version, gilt danach die neueste – Stufe und „gilt“ in einem Schritt. Sonst undefined. */
@@ -96,7 +99,8 @@ function Stufen(p: { z: Zeile }) {
   const gruppe = () => SCHRITT_GRUPPE[zeig()];
   return (
     <div class="ho-stufen">
-      <Abfolgeleiste eingebettet schritte={STUFEN.map(([id, titel]) => ({ id, titel }))} aktiv={cur()} hier={zeig()} onWahl={(id) => setGezeigt({ ...gezeigt(), [p.z.id]: { s: id, bei: st() } })} />
+      <Abfolgeleiste eingebettet pfeile schritte={STUFEN.map(([id, titel], n) => ({ id, titel, abgelehnt: id === 'angebot' && st() === 'abgelehnt',
+        zeile: n < c() ? (datumText(String((STUFEN_DATUM[id] ?? []).map((f) => p.z.werte[f]).find((v) => v) ?? '')) || 'erledigt') : n === c() ? (st() === 'abgelehnt' ? 'abgelehnt' : 'jetzt') : n === c() + 1 ? 'als Nächstes' : '–' }))} aktiv={cur()} hier={zeig()} onWahl={(id) => setGezeigt({ ...gezeigt(), [p.z.id]: { s: id, bei: st() } })} />
       <section class="ho-schritt" classList={{ jetzt: i() === c(), fertig: i() < c() }} aria-label={`Schritt ${STUFEN[i()]?.[1] ?? ''}`}>
         <h3>{STUFEN[i()]?.[1]} <span class="still-text klein-text">{tag()}</span>
           <Show when={schreiben() && zeig() !== cur()}> <button type="button" class="knopf klein still" title="Diesen Schritt als aktuellen Stand des Auftrags setzen"
@@ -483,7 +487,10 @@ export const HONORAR_MITTE: Record<string, Anpassung> = {
   'honorar.auftraege': {
     // wie bisher (15.12.2026): der Auftrag groß in der Mitte, links die Aufträge nach Stufe, rechts das PDF – zeichnet sich bei jeder Änderung neu
     mitte: (m) => <HonorarAuftraegeMitte {...m} />, links: (m) => <HonorarAuftraegeLinks {...m} />, linksTitel: 'Aufträge',
-    detailsTitel: 'PDF', details: (z) => <Show when={honorarPdf(z)} keyed>{(a) => <DruckBlatt ausdruck={a} objekt={z.id} />}</Show>, rechtsBreite: 440,
+    detailsTitel: 'PDF', details: (z, heftzwecke) => (   // im Kartenrahmen wie alle Details – sonst bestimmte die Vorschau die Breite selbst und pendelte (16.12.2026)
+      <Kartenrahmen label="PDF" titel="PDF" heftzwecke={heftzwecke()} ohneInhaltRand>
+        <Show when={honorarPdf(z)} keyed>{(a) => <DruckBlatt ausdruck={a} objekt={z.id} />}</Show>
+      </Kartenrahmen>), rechtsBreite: 440,
     // neu wie bisher: Stufe Anfrage, heute, nach HOAI mit allen Leistungsphasen, Zone III, Nebenkosten 5 %
     neuVorgabe: () => ({ status: 'anfrage', datum: heuteIso(), art: 'hoai', zone: '3', satz: 0, nk_art: 'pauschal', nk_p: 5, einheit: 15, lph: JSON.stringify(Object.fromEntries(LPH.map(([k, , p]) => [k, { an: true, p, erbracht: 0 }]))) }),
   },
