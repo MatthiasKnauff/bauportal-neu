@@ -11,6 +11,8 @@ const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).jso
 ok(await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Honorar$/ }) }).count() === 1, 'Kachel „Honorar“');
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Honorar$/ }) }).click(); await a.waitForTimeout(800);
+ok(await a.locator('.ho-uebersicht').count() === 1, 'Honorar beginnt mit der Übersicht über alle Projekte');
+await a.getByRole('tab', { name: 'Aufträge', exact: true }).click(); await a.waitForTimeout(500);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Auftrag/ }).first().click(); await a.waitForTimeout(500);
 const neu = a.getByRole('dialog', { name: 'Auftrag anlegen' }); await neu.waitFor();
 ok(await neu.getByLabel('Anfrage von').count() === 1 && await neu.getByLabel('Bindefrist').count() === 0 && await neu.getByLabel('Vertrag vom').count() === 0, 'Anlegen: Grundlagen und Anfrage – die späteren Stufen erst danach');
@@ -140,6 +142,16 @@ await uk.getByRole('button', { name: '＋ Neue Akquise daraus' }).click(); await
 { const s = await S(), aq = (s.akquise ?? []).find((x) => x.werte.name === 'Anbau Garage'); ok(!!aq && s.honorar_ueberschlag.find((x) => !x.geloescht).werte.akquise === aq.id, '＋ Neue Akquise daraus: Akquise „Anbau Garage“, der Überschlag hängt daran'); }
 await uk.getByRole('button', { name: /In ein Projekt übernehmen|Projekt wählen/ }).first().click(); await a.getByRole('option', { name: /Musterprojekt/ }).click(); await a.waitForTimeout(600);
 { const s = await S(); ok(s.honorar_auftrag.some((x) => x.werte.name === 'Anbau Garage' && x.werte.status === 'angebot' && x.werte.kosten === 100000) && !(s.honorar_ueberschlag ?? []).some((x) => !x.geloescht), 'übernommen: Auftrag im Stand Angebot, Überschlag weg'); }
+// Übersicht über alle Projekte (Entscheidung 15.12.2026): Stufen mit Zahl, Anfrage ohne Projekt, Klick zeigt die Karte mit den Stufen
+await a.getByRole('tab', { name: 'Übersicht', exact: true }).click(); await a.waitForTimeout(700);
+{ const u = a.locator('.ho-uebersicht'); ok(await u.count() === 1 && /Musterprojekt/.test(await u.innerText()) && /Angebot/.test(await u.innerText()), 'Übersicht: Aufträge aus den Projekten mit Stufe');
+  const an = crypto.randomUUID(); await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_auftrag', art: 'anlegen', objektId: an, werte: { name: 'Kita Holsterhausen', status: 'anfrage', anfrage_datum: '2026-12-01', art: 'hoai' } }] } });
+  const ok1 = (await (await a.request.post(B + '/api/befehle', { data: { befehle: [] } })).ok()); void ok1; await a.waitForTimeout(1200);
+  ok((await S()).honorar_auftrag.some((x) => x.id === an && !x.werte.projekt), 'Anfrage ohne Projekt angelegt');
+  await u.getByRole('radio', { name: /^Anfrage/ }).click(); await a.waitForTimeout(300);
+  const z = u.locator('tbody tr', { hasText: 'Kita Holsterhausen' }); ok(await z.count() === 1 && /ohne Projekt/.test(await z.innerText()) && /seit \d+ Tagen/.test(await z.innerText()), 'Anfrage ohne Projekt mit „seit … Tagen“');
+  await z.click(); await a.waitForTimeout(600);
+  ok(await a.locator('.platz-rechts .ho-schritt').count() === 1, 'Klick: rechts der Auftrag mit seinen Stufen'); }
 // Zahlungserinnerung (08.12.2026): Ausdruck zu einer Honorarrechnung
 { const re = ((await S()).honorar_rechnung ?? []).find((x) => !x.geloescht);
   if (re) { const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'honorar.mahnung', objekt: re.id } });

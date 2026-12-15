@@ -13,7 +13,7 @@ export const honorarAuftrag: ObjektModell = {
   // die Angaben je Stufe stehen oben im Schritt (wie bisher „Honorar in Schritten“), nicht noch einmal unten in der Karte
   eigeneFenster: ['Anfrage', 'Angebot', 'Auftrag', 'Vertrag', 'Abrechnung'], neuOhne: ['Angebot', 'Auftrag', 'Vertrag', 'Abrechnung', 'Notiz'],
   felder: [
-    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt' },   // Anfrage und Angebot auch ohne Projekt (Entscheidung 15.12.2026) – das Projekt kommt mit dem Auftrag
     { name: 'name', titel: 'Auftrag', art: 'text', pflicht: true, inListe: true, breite: 260, kartenBreite: 6 },
     { name: 'status', titel: 'Stufe', art: 'auswahl', inListe: true, breite: 120, alsListe: true, optionen: opt(STATUS) },
     { name: 'art', titel: 'Honorar', art: 'auswahl', inListe: true, breite: 160, optionen: opt(ARTEN) },
@@ -67,7 +67,7 @@ export const VERSION_FELDER = ['art', 'auftraggeber', 'kosten', 'kosten_info', '
 export const honorarVersion: ObjektModell = {
   name: 'honorar_version', titel: 'Version', titelMehrzahl: 'Versionen', anzeigeFeld: 'name', sortierFeld: 'datum', projektFeld: 'projekt', rechte: NUR_BUEROLEITUNG,
   felder: [
-    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt' },   // wie am Auftrag: auch ohne Projekt
     { name: 'auftrag', titel: 'Auftrag', art: 'verweis', ziel: 'honorar_auftrag', pflicht: true },
     { name: 'name', titel: 'Version', art: 'text', pflicht: true, inListe: true },
     { name: 'datum', titel: 'gespeichert', art: 'datum', inListe: true },
@@ -301,6 +301,9 @@ export const honorar: Beipackzettel = {
     ],
   }],
   ansichten: [
+    // Übersicht über alle Projekte (Entscheidung 15.12.2026, Variante B): Anfragen, Angebote, Aufträge nach Stufen – auch ohne Projekt
+    { id: 'uebersicht', titel: 'Übersicht', abschnitt: 'Honorar', zeichen: 'liste', objekt: 'honorar_auftrag',
+      hilfe: 'Alle Honoraraufträge aller Projekte nach Stufen: Anfragen, Angebote, Aufträge, in Abrechnung, abgeschlossen, abgelehnt – mit Hinweisen (seit wann angefragt, nachfassen, Bindefrist, Vertrag fehlt). Eine Anfrage lässt sich auch ohne Projekt anlegen; das Projekt trägst du am Auftrag ein, sobald es ihn gibt. Ein Klick zeigt den Auftrag rechts, ein Doppelklick öffnet ihn im Projekt.' },
     { id: 'auftraege', titel: 'Aufträge', abschnitt: 'Honorar', zeichen: 'euro', objekt: 'honorar_auftrag', brauchtProjekt: true,
       hilfe: 'Je Projekt die Aufträge des Büros. Rechts der Auftrag: oben die Stufen (Anfrage → Angebot → Auftrag → Vertrag → Abrechnung → Abgeschlossen), darunter die Grundlagen und die Berechnung.\n\nNach HOAI: anrechenbare Kosten, Honorarzone und Honorarsatz (0 = Basishonorarsatz, 100 = oberer Honorarsatz) ergeben das Honorar für 100 % der Leistungen; die Leistungsphasen tragen ihren Anteil nach § 34 Abs. 3 (LPh 1 2 % · 2 7 % · 3 15 % · 4 3 % · 5 25 % · 6 10 % · 7 4 % · 8 32 % · 9 2 %). Nicht beauftragte Phasen fallen weg. Seit 2021 ist die HOAI kein verbindliches Preisrecht mehr – die Werte sind die übliche Orientierung.\n\nJe Phase steht, wie viel erbracht ist (für Abschläge) und was die Zeiterfassung dafür zeigt; übersteigt der Aufwand das Honorar, steht ein Hinweis da.' },
     { id: 'rechnungen', titel: 'Rechnungen', abschnitt: 'Honorar', zeichen: 'rechnung', objekt: 'honorar_rechnung', brauchtProjekt: true,

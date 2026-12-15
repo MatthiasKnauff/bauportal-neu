@@ -3,19 +3,23 @@
 // dazu Umbauzuschlag, Nebenkosten, netto, MwSt., brutto und die Hinweise. Gerechnet wird mit module/honorar/rechnen.ts.
 import { handy } from './unterbau/geraet';
 import { DruckBlatt } from './druck';
-import { For, Show, createMemo, createResource, createSignal } from 'solid-js';
+import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { LPH, MWST, STATUS, abrechnung, anrechenbar, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
+import { LPH, MWST, STATUS, honorarHinweis, abrechnung, anrechenbar, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
 import { HONORAR_EINSTELLUNG_ID, RE_TEXT, VERSION_FELDER } from '../module/honorar/beipackzettel';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { standLesen, versionsStand, type Stand } from '../module/honorar/druck';
 import { druckOeffnen } from './druck';
 import { festerStand, kostenVersionen } from './baukosten';
-import { sicht } from './unterbau/abgleich';
+import { sicht, verweisname } from './unterbau/abgleich';
 import { hinweis } from './unterbau/meldungen';
 import { neueKennung } from './unterbau/api';
 import { heuteIso, datumText } from '../kern/datum';
-import type { Anpassung } from './baukasten/anpassung';
+import type { Anpassung, Mitte } from './baukasten/anpassung';
+import type { ObjektModell } from '../kern/modell';
+import { Tabelle } from './baukasten/tabelle';
+import { alsFensterOeffnen } from './baukasten/detailkarte';
+import { springeZu } from './sprung';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { FeldEingabe } from './baukasten/feld';
@@ -417,6 +421,9 @@ export const HONORAR_MITTE: Record<string, Anpassung> = {
   'honorar.fachplaner': { neuVorgabe: () => ({ beauftragt: 'buero', weiter: 'zuschlag', zuschlag_p: zahl(einstellung().fremd_zuschlag) }) },
   'honorar.fremdrechnungen': { neuVorgabe: () => ({ status: 'eingang', weiter: true, datum: heuteIso() }) },
   'honorar.rechnungen': { ohneNeu: true, detailsHinweis: 'Eine Rechnung anklicken. Neue Rechnungen legst du am Auftrag an („Abschlag anlegen“, „Schlussrechnung“).' },
+  // Übersicht: dieselbe Karte wie unter „Aufträge“ (Stufen, Angebot als PDF), neu ohne Projekt möglich
+  'honorar.uebersicht': { mitte: (m) => <HonorarUebersicht {...m} />, kartenOben: (z) => <Stufen z={z} />, kartenReiter: (z) => [{ titel: 'Angebot (PDF)', inhalt: () => <DruckBlatt ausdruck="honorar.angebot" objekt={z.id} /> }],
+    neuVorgabe: (v, schon) => HONORAR_MITTE['honorar.auftraege']!.neuVorgabe!(v, schon) },
   'honorar.auftraege': {
     kartenOben: (z) => <Stufen z={z} />,
     // wie bisher die Vorschau rechts: das Honorarangebot als Blatt, zeichnet sich bei jeder Änderung neu
@@ -425,3 +432,38 @@ export const HONORAR_MITTE: Record<string, Anpassung> = {
     neuVorgabe: () => ({ status: 'anfrage', datum: heuteIso(), art: 'hoai', zone: '3', satz: 0, nk_art: 'pauschal', nk_p: 5, einheit: 15, lph: JSON.stringify(Object.fromEntries(LPH.map(([k, , p]) => [k, { an: true, p, erbracht: 0 }]))) }),
   },
 };
+
+// ---------- Übersicht über alle Projekte (Entscheidung 15.12.2026, Variante B) ----------
+const UEBERSICHT: ObjektModell = { name: 'honorar_uebersicht', titel: 'Auftrag', titelMehrzahl: 'Aufträge', anzeigeFeld: 'name', rechte: { lesen: [], schreiben: [], loeschen: [] }, felder: [
+  { name: 'stufe', titel: 'Stufe', art: 'text', inListe: true, breite: 120 },
+  { name: 'projektname', titel: 'Projekt', art: 'text', inListe: true, breite: 240 },
+  { name: 'name', titel: 'Auftrag', art: 'text', inListe: true, breite: 260 },
+  { name: 'auftraggeber', titel: 'Auftraggeber:in', art: 'text', inListe: true, breite: 200 },
+  { name: 'hinweis', titel: 'Hinweis', art: 'text', inListe: true, breite: 200 },
+  { name: 'netto', titel: 'Honorar netto in €', art: 'zahl', inListe: true, breite: 130 },
+  { name: 'datum', titel: 'seit', art: 'datum', inListe: true, breite: 110 },
+] };
+const OFFEN_STUFEN = new Set(['anfrage', 'angebot', 'beauftragt', 'vertrag', 'abrechnung']);
+/** Alle Aufträge aller Projekte nach Stufen (wie bisher links in der Liste): oben die Stufen als Filter mit Zahl, darunter die Tabelle.
+ *  Ein Klick zeigt den Auftrag rechts (mit den Stufen), ein Doppelklick öffnet ihn in seinem Projekt – ohne Projekt im Fenster. */
+export function HonorarUebersicht(m: Mitte): JSX.Element {
+  const [stufe, setStufe] = createSignal<string>('offen');
+  const zeilen = createMemo((): Zeile[] => m.alle().map((z) => {
+    const w = z.werte, hi = honorarHinweis(w, heuteIso()), pr = w.projekt ? sicht.projekt?.[String(w.projekt)] : undefined;
+    return { ...z, werte: { stufe: STATUS.find(([k]) => k === w.status)?.[1] ?? String(w.status ?? ''), projektname: pr ? projektTitel(pr.werte) : '– ohne Projekt –', name: w.name,
+      auftraggeber: w.auftraggeber ? verweisname('kontakt', String(w.auftraggeber)) : '', hinweis: hi.text, netto: rechne(auftragAus(w)).netto || null, datum: w.anfrage_datum || w.datum || null, status: w.status ?? null } } as Zeile;
+  }));
+  const passt = (z: Zeile, s: string) => (s === 'offen' ? OFFEN_STUFEN.has(String(z.werte.status)) : s === 'alle' || z.werte.status === s);
+  const wahl: [string, string][] = [['offen', 'Offen'], ...STATUS, ['alle', 'Alle']];
+  const oeffnen = (z: Zeile) => { const w = sicht.honorar_auftrag?.[z.id]?.werte; if (w?.projekt) springeZu('honorar_auftrag', z.id, { projekt: String(w.projekt), modul: 'honorar', ansicht: 'auftraege' }); else alsFensterOeffnen(modell('honorar_auftrag'), z.id); };
+  return (
+    <div class="ho-uebersicht">
+      <div class="auswahl klein" role="radiogroup" aria-label="Stufe">
+        <For each={wahl.filter(([k]) => k === 'offen' || k === 'alle' || zeilen().some((z) => passt(z, k)))}>{([k, t]) => (
+          <button type="button" role="radio" aria-checked={stufe() === k} classList={{ aktiv: stufe() === k }} onClick={() => setStufe(k)}>{t} {zeilen().filter((z) => passt(z, k)).length}</button>)}</For>
+      </div>
+      <Tabelle modell={UEBERSICHT} zeilen={zeilen().filter((z) => passt(z, stufe()))} gewaehlt={m.gewaehlt()} onWahl={m.onWahl} onDoppelklick={oeffnen}
+        leer={zeilen().length ? 'Nichts in dieser Stufe.' : 'Noch keine Honoraraufträge – „Neu“ legt eine Anfrage an, auch ohne Projekt.'} />
+    </div>
+  );
+}

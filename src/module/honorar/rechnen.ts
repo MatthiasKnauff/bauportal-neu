@@ -35,6 +35,18 @@ export const ZONEN = ['I', 'II', 'III', 'IV', 'V'];
 export const MWST = 19;
 /** Stufen eines Auftrags (wie bisher), in dieser Reihenfolge; „abgelehnt“ steht daneben. */
 export const STATUS: [string, string][] = [['anfrage', 'Anfrage'], ['angebot', 'Angebot'], ['beauftragt', 'Auftrag'], ['vertrag', 'Vertrag'], ['abrechnung', 'Abrechnung'], ['abgeschlossen', 'Abgeschlossen'], ['abgelehnt', 'abgelehnt']];
+/** Hinweis zu einem Auftrag in der Übersicht (wie bisher in der Liste links): seit wann angefragt, nachfassen, Bindefrist, Vertrag fehlt. */
+export function honorarHinweis(w: Record<string, unknown>, heute: string): { text: string; art: 'warn' | 'rot' | '' } {
+  const st = String(w.status ?? ''), tage = (iso: unknown) => (iso ? Math.round((Date.parse(heute) - Date.parse(String(iso).slice(0, 10))) / 864e5) : null);
+  if (st === 'anfrage') { const n = tage(w.anfrage_datum || w.datum); return n == null ? { text: '', art: '' } : { text: `seit ${n} ${n === 1 ? 'Tag' : 'Tagen'}`, art: n > 7 ? 'warn' : '' }; }
+  if (st === 'angebot') {
+    if (w.angebot_bindefrist && String(w.angebot_bindefrist) < heute) return { text: 'Bindefrist abgelaufen', art: 'rot' };
+    if (w.angebot_nachfassen && w.nachfassen_erledigt !== true && String(w.angebot_nachfassen) <= heute) return { text: 'nachfassen', art: 'warn' };
+    return { text: w.angebot_gesendet ? `gesendet vor ${tage(w.angebot_gesendet)} Tagen` : 'noch nicht gesendet', art: '' };
+  }
+  if (st === 'beauftragt') return { text: 'Vertrag fehlt', art: 'warn' };
+  return { text: '', art: '' };
+}
 export const ARTEN: [string, string][] = [['hoai', 'nach HOAI'], ['stunden', 'nach Aufwand (Stunden)'], ['pauschal', 'pauschal']];
 
 const klemme = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
