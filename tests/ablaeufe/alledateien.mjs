@@ -64,6 +64,11 @@ ok(/Stand \d\d\.\d\d\., \d\d:\d\d/.test(await a.locator('.zaehler').first().inne
 // Vorschaubilder wie bisher: was fehlt, zeigt „Vorschau folgt“ und wird nachgeladen, sobald es zu sehen ist
 { let n = 0; for (let i = 0; i < 20 && !n; i++) { await a.waitForTimeout(1000); n = await a.locator('.kachelliste-eintrag', { hasText: 'Riss.jpg' }).locator('img').count(); }
   ok(n === 1, 'Vorschaubild erscheint ohne Neuladen'); }
+// auch in der Wurzel des Projekts (15.12.2026): „nur dieser Ordner“ zeigt die Dateien direkt in der Wurzel
+{ const zahl = async () => Number((/^(\d+)/.exec(await a.locator('.zaehler').first().innerText()) ?? [])[1] ?? -1);
+  const alle = await zahl(); await a.getByRole('button', { name: 'mit Unterordnern' }).click(); await a.waitForTimeout(300);
+  const wurzel = await zahl(); ok(alle === 3 && wurzel >= 0 && wurzel < alle, `Wurzel: Schalter da, nur dieser Ordner ${wurzel} von ${alle}`);
+  await a.getByRole('button', { name: 'nur dieser Ordner' }).click(); await a.waitForTimeout(300); }
 await baum.getByText('Fotos', { exact: true }).click(); await a.waitForTimeout(400);
 ok(/^2 von 3 Dateien/.test(await a.locator('.zaehler').first().innerText()), 'Ordner Fotos: 2 Dateien mit Unterordnern');
 await a.getByRole('button', { name: 'mit Unterordnern' }).click(); await a.waitForTimeout(300);

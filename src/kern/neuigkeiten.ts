@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-15-wurzel-unterordner', zeit: '2026-12-15T08:12', stand: 'NEU', app: 'dateien', titel: 'Alle Dateien: Unterordner-Schalter auch in der Wurzel', text: 'Der Schalter „mit Unterordnern / nur dieser Ordner“ steht jetzt auch in der Wurzel des Projekts.' },
   { id: '2026-12-15-archiv-sofort', zeit: '2026-12-15T06:22', stand: 'f2f7cdcf', app: 'verwaltung', ansicht: 'projekte', titel: 'Archivieren: Rückfrage und sofortiges Verschieben', text: 'Archivieren und Zurückholen fragen vorher; der Ordner wird auf dem Dateiserver umbenannt statt kopiert – auch große Projekte sind sofort fertig, der Stand wechselt erst danach.' },
   { id: '2026-12-14-projektarchiv', zeit: '2026-12-14T15:21', stand: 'e8a3466c', app: 'verwaltung', ansicht: 'projekte', titel: 'Projekt archivieren mit Ordner', text: 'Der Status „Archiviert“ verschiebt jetzt auch den Projektordner in den Archivordner der Ablage – und beim Zurücksetzen wieder an seine alte Stelle.' },
   { id: '2026-12-14-loesen', zeit: '2026-12-14T14:28', stand: '2647134b', titel: 'Loslösen: obenauf oder als eigenes Fenster', text: '⧉ fragt jetzt: „Obenauf lösen“ (über allen Programmen, der Browser begrenzt die Größe auf etwa 80 % des Bildschirms) oder „Als eigenes Fenster lösen“ (frei groß bis Vollbild).' },

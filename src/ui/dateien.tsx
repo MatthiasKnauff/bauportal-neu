@@ -332,7 +332,8 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
   const alle = createMemo(() => (daten()?.dateien ?? []).map((d) => ({ ...d, name: d.pfad.split('/').pop()!, art: artVon(d.pfad), ordner: d.pfad.split('/').slice(0, -1).join('/') })));
   type D = ReturnType<typeof alle>[number];
   const nachPfad = createMemo(() => new Map(alle().map((d) => [d.pfad, d])));
-  const imOrdner = (d: D) => imPapierkorb(d.pfad) === imPapierkorb(ordner()) && (!ordner() || d.ordner === ordner() || (unter() && d.ordner.startsWith(`${ordner()}/`)));
+  // die Wurzel des Projekts ist ein Ordner wie jeder andere (15.12.2026): „nur dieser Ordner“ zeigt dort die Dateien direkt in der Wurzel
+  const imOrdner = (d: D) => imPapierkorb(d.pfad) === imPapierkorb(ordner()) && (d.ordner === ordner() || (unter() && (!ordner() || d.ordner.startsWith(`${ordner()}/`))));
   // alles außer der Art: daraus die Zahl je Art (wie bisher an den Knöpfen)
   const ohneArt = createMemo(() => { const w = suche().toLowerCase().split(/\s+/).filter(Boolean), grenze = zeitraum() ? Date.now() - Number(zeitraum()) * 86400000 : 0;
     return alle().filter((d) => imOrdner(d) && (!grenze || new Date(d.geaendert).getTime() >= grenze) && w.every((x) => d.pfad.toLowerCase().includes(x))); });
@@ -394,7 +395,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
                   <button type="button" class="chip" classList={{ aktiv: art() === k }} onClick={() => artWahl(k)}>{ART_ZEICHEN[k]} {t} <small>{artZahl()[k]}</small></button>}</For>
                 <div class="auswahl segment klein" role="radiogroup" aria-label="Zeitraum"><For each={ZEITEN}>{([k, t]) =>
                   <button type="button" role="radio" aria-checked={zeitraum() === k} classList={{ aktiv: zeitraum() === k }} onClick={() => zeitWahl(k)}>{t}</button>}</For></div>
-                <Show when={ordner()}><button type="button" class="chip" classList={{ aktiv: !unter() }} title="Umschalten: mit Unterordnern ↔ nur dieser Ordner" onClick={() => { setUnter(!unter()); merken('alle.unter', unter()); setMehr(0); }}>{unter() ? 'mit Unterordnern' : 'nur dieser Ordner'}</button></Show>
+                <button type="button" class="chip" classList={{ aktiv: !unter() }} title="Umschalten: mit Unterordnern ↔ nur dieser Ordner" onClick={() => { setUnter(!unter()); merken('alle.unter', unter()); setMehr(0); }}>{unter() ? 'mit Unterordnern' : 'nur dieser Ordner'}</button>
                 <div class="auswahl segment klein al-gr" role="radiogroup" aria-label="Größe">
                   <button type="button" role="radio" aria-checked={form() === 'liste'} classList={{ aktiv: form() === 'liste' }} onClick={() => setForm('liste')}>☰ Liste</button>
                   <For each={GROESSEN}>{(g) => <button type="button" role="radio" aria-checked={form() === g.form} classList={{ aktiv: form() === g.form }} title={g.titel} onClick={() => setForm(g.form)}>{g.form.toUpperCase()}</button>}</For></div>
