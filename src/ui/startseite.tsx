@@ -200,7 +200,7 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
   /** Die Kachel eines Ordners: bis zu vier Symbole seiner Apps, Name, Anzahl – ein Klick öffnet ihn. */
   const OrdnerTeil = (q: { t: Teil }) => {
     const o = () => ordnerVon(q.t.i)!, da = () => o().apps.filter((a) => stueck(a));
-    return <div class="st-teil" role="listitem" data-id={q.t.i} style={lage(q.t)} classList={{ 'st-blass': geraet() === 'pc' && q.t.nur === 'handy', 'st-zieht': !!vorschau() && druck?.id === q.t.i, 'st-ordner-ziel': ordnerZiel() === q.t.i }}
+    return <div class="st-teil" role="listitem" data-id={q.t.i} style={lage(q.t)} classList={{ 'st-blass': geraet() === 'pc' && q.t.nur === 'handy', 'st-zieht': !!vorschau() && druck?.id === q.t.i, 'st-ordner-ziel': ordnerZiel() === q.t.i, 'st-symbol': geraet() === 'handy' && stufeVon(q.t, 'handy') === 's' }}
       onPointerDown={(e) => runter(e, q.t.i, 'ziehen')}>
       <button type="button" class="kachel app-kachel st-ordner" aria-haspopup="dialog" aria-expanded={offen()?.id === q.t.i}
         onClick={(e) => setOffen(offen()?.id === q.t.i ? null : { id: q.t.i, el: e.currentTarget })}>

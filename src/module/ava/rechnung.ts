@@ -65,7 +65,9 @@ export function guenstigster(positionen: E[], angebote: E[], preis: (angebot: st
 export const UST = 0.19;
 export const BAUABZUG = 0.15;
 /** schalter: Schlüssel des Abzugs (je Rechnung an/aus); aus: in dieser Rechnung nicht abgezogen; abweichend: anders als im Auftrag. */
-export interface Leiterzeile { titel: string; betrag: number; summe?: boolean; hinweis?: boolean; schalter?: string; aus?: boolean; abweichend?: boolean }
+export interface Leiterzeile { titel: string; betrag: number; summe?: boolean; hinweis?: boolean; schalter?: string; aus?: boolean; abweichend?: boolean;
+  /** ziehbar auf die andere Seite der Umsatzsteuer (wie bisher): eigener Abzug des Auftrags oder nur dieser Rechnung */
+  zug?: { art: 'auftrag' | 'rechnung'; id: string; seite: 'netto' | 'brutto' } }
 
 // ---------- Abzüge als Rechenleiter (wie im bisherigen Bauportal, ava_abzuege.py – Wunsch 09.12.2026: „deutlich flexibler“) ----------
 /** Eigener Abzug des Auftrags: Umlage netto (Bauwasser, Baustrom …) oder Abzug brutto (Gegenforderung, Aufrechnung …), in % oder €. */
@@ -73,7 +75,7 @@ export interface EigenerAbzug { id: string; name: string; seite: 'netto' | 'brut
 /** Die Abzüge des Auftrags (Feld abzuege am LV): eigene Zeilen, Reihenfolge, feste Bausteine aus. */
 export interface AbzugsLeiter { eigen: EigenerAbzug[]; aus: string[] }
 /** Abzüge einer Rechnung (Feld abzug): je Zeile an/aus abweichend vom Auftrag und Abzüge nur bei dieser Rechnung. */
-export interface RechnungsAbzug { an: Record<string, boolean>; eigen: { id: string; text: string; typ: 'pct' | 'eur'; wert: number }[] }
+export interface RechnungsAbzug { an: Record<string, boolean>; eigen: { id: string; text: string; typ: 'pct' | 'eur'; wert: number; seite: 'netto' | 'brutto' }[] }
 /** Häufige Umlagen als eigene Knöpfe (wie bisher, auch im LV-Vordruck). */
 export const UMLAGEN = ['Bauwasser', 'Baustrom', 'Bauwesenversicherung', 'Baureinigung', 'Baubeschilderung'];
 /** Feste Bausteine, die sich je Auftrag und je Rechnung ab- und zuschalten lassen. */
@@ -84,7 +86,7 @@ export const leiterAus = (w: unknown): AbzugsLeiter => { const l = jsonAus<Abzug
     aus: Array.isArray(l.aus) ? l.aus.map(String) : [] }; };
 export const rechnungsAbzugAus = (w: unknown): RechnungsAbzug => { const r = jsonAus<RechnungsAbzug>(w, { an: {}, eigen: [] });
   return { an: r.an && typeof r.an === 'object' ? Object.fromEntries(Object.entries(r.an).filter(([, v]) => typeof v === 'boolean')) : {},
-    eigen: (Array.isArray(r.eigen) ? r.eigen : []).filter((z) => z && typeof z.id === 'string').map((z) => ({ id: z.id, text: String(z.text ?? ''), typ: z.typ === 'eur' ? 'eur' : 'pct', wert: zahl(z.wert) })) }; };
+    eigen: (Array.isArray(r.eigen) ? r.eigen : []).filter((z) => z && typeof z.id === 'string').map((z) => ({ id: z.id, text: String(z.text ?? ''), typ: z.typ === 'eur' ? 'eur' : 'pct', wert: zahl(z.wert), seite: z.seite === 'brutto' ? 'brutto' : 'netto' })) }; };
 /** Was im LV (Vertragsbedingungen) und im Auftrag (Nachlass, Skonto) für die Rechnungen gilt. */
 export interface Bedingungen {
   nachlass: number; nachlassEur?: number; skonto?: number; skontoTage?: number; skontoArt?: string;
@@ -135,7 +137,7 @@ function abzuege(r: E, b: Bedingungen, st: number) {
   const nachlass = frei || !abzugGilt(r, b, 'nachlass') ? 0 : r2(st * b.nachlass / 100 + (haupt ? b.nachlassEur ?? 0 : 0)), netto = r2(st - nachlass);
   const umlagen = frei ? [] : (b.abzuege?.eigen ?? []).filter((z) => z.seite === 'netto' && (z.typ === 'pct' || haupt)).map((z) => {
     const an = abzugGilt(r, b, `e:${z.id}`); return { z, an, betrag: an ? r2(z.typ === 'pct' ? netto * z.wert / 100 : z.wert) : 0 }; });
-  const einmal = rechnungsAbzugAus(r.werte.abzug).eigen.map((z) => ({ z, betrag: r2(z.typ === 'pct' ? netto * z.wert / 100 : z.wert) }));
+  const einmal = rechnungsAbzugAus(r.werte.abzug).eigen.filter((z) => z.seite === 'netto').map((z) => ({ z, betrag: r2(z.typ === 'pct' ? netto * z.wert / 100 : z.wert) }));
   const basis = r2(netto - umlagen.reduce((s, x) => s + x.betrag, 0) - einmal.reduce((s, x) => s + x.betrag, 0));
   const si = sicherheit(r, b), einbehaltAn = abzugGilt(r, b, 'einbehalt'), einbehalt = einbehaltAn ? r2(basis * si.satz / 100) : 0;
   return { nachlass, netto, umlagen, einmal, basis, si, einbehalt, einbehaltAn, anerkannt: r2(basis - einbehalt) };
@@ -189,7 +191,9 @@ export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | n
     // Abzüge brutto des Auftrags (Gegenforderung, Aufrechnung …): in % vom Zahlbetrag, in € nur in der Schlussrechnung – ohne Umsatzsteuer
     const bruttoZ = frei ? [] : (b.abzuege?.eigen ?? []).filter((z) => z.seite === 'brutto' && (z.typ === 'pct' || schluss)).map((z) => {
       const an = abzugGilt(r, b, `e:${z.id}`); return { z, an, betrag: an ? r2(z.typ === 'pct' ? brutto * z.wert / 100 : z.wert) : 0 }; });
-    const nachStrafe = r2(brutto - strafe - bruttoZ.reduce((s, x) => s + x.betrag, 0));
+    // Abzüge brutto nur dieser Rechnung: in % vom Zahlbetrag oder in €
+    const einmalB = rechnungsAbzugAus(r.werte.abzug).eigen.filter((z) => z.seite === 'brutto').map((z) => ({ z, betrag: r2(z.typ === 'pct' ? brutto * z.wert / 100 : z.wert) }));
+    const nachStrafe = r2(brutto - strafe - bruttoZ.reduce((s, x) => s + x.betrag, 0) - einmalB.reduce((s, x) => s + x.betrag, 0));
     const datum = String(r.werte.datum ?? r.werte.eingang ?? '');
     const bauAn = abzugGilt(r, b, 'bauabzug');
     const bau = bauAn && !(b.freistellungBis && b.freistellungBis >= (datum || '0000')) && nachStrafe > 0 ? r2(nachStrafe * BAUABZUG) : 0;
@@ -210,8 +214,8 @@ export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | n
     const vorn: Leiterzeile[] = [
       { titel: frei ? 'Freigabe der Sicherheit netto' : `Leistungsstand netto${live != null ? ' (Prüfung)' : r.werte.geprueft != null && r.werte.geprueft !== '' ? ' (geprüft)' : ' (angefordert)'}`, betrag: st },
       ...((b.nachlass || b.nachlassEur) && !frei ? [sz('nachlass', `− Nachlass ${[b.nachlass ? `${prozent(b.nachlass)} %` : '', b.nachlassEur ? `${prozent(b.nachlassEur)} €` : ''].filter(Boolean).join(' + ')}`, nachlass, abzugGilt(r, b, 'nachlass'))] : []),
-      ...umlagen.map((x) => sz(`e:${x.z.id}`, `− ${x.z.name}${x.z.typ === 'pct' ? ` ${prozent(x.z.wert)} %` : ''}`, x.betrag, x.an)),
-      ...einmal.map((x) => ({ titel: `− ${x.z.text || 'Abzug'}${x.z.typ === 'pct' ? ` ${prozent(x.z.wert)} %` : ''} (nur diese Rechnung)`, betrag: -x.betrag })),
+      ...umlagen.map((x) => ({ ...sz(`e:${x.z.id}`, `− ${x.z.name}${x.z.typ === 'pct' ? ` ${prozent(x.z.wert)} %` : ''}`, x.betrag, x.an), zug: { art: 'auftrag' as const, id: x.z.id, seite: 'netto' as const } })),
+      ...einmal.map((x) => ({ titel: `− ${x.z.text || 'Abzug'}${x.z.typ === 'pct' ? ` ${prozent(x.z.wert)} %` : ''} (nur diese Rechnung)`, betrag: -x.betrag, zug: { art: 'rechnung' as const, id: x.z.id, seite: 'netto' as const } })),
     ];
     const mitNetto = vorn.length > 1 && vorn.slice(1).some((z) => z.betrag);
     const z: Leiterzeile[] = [
@@ -224,9 +228,10 @@ export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | n
         : [{ titel: 'Zahlbetrag netto', betrag: zahlNetto, summe: true }]),
       { titel: `+ Umsatzsteuer ${UST * 100} %`, betrag: ust }, { titel: 'Zahlbetrag', betrag: brutto, summe: true },
       ...(schluss && (zahl(r.werte.strafe) || !strafeAn) ? [sz('strafe', '− Vertragsstrafe (ohne Umsatzsteuer)', zahl(r.werte.strafe), strafeAn)] : []),
-      ...bruttoZ.map((x) => sz(`e:${x.z.id}`, `− ${x.z.name}${x.z.typ === 'pct' ? ` ${prozent(x.z.wert)} % vom Zahlbetrag` : ' (Schlussrechnung)'}`, x.betrag, x.an)),
+      ...bruttoZ.map((x) => ({ ...sz(`e:${x.z.id}`, `− ${x.z.name}${x.z.typ === 'pct' ? ` ${prozent(x.z.wert)} % vom Zahlbetrag` : ' (Schlussrechnung)'}`, x.betrag, x.an), zug: { art: 'auftrag' as const, id: x.z.id, seite: 'brutto' as const } })),
+      ...einmalB.map((x) => ({ titel: `− ${x.z.text || 'Abzug'}${x.z.typ === 'pct' ? ` ${prozent(x.z.wert)} % vom Zahlbetrag` : ''} (nur diese Rechnung)`, betrag: -x.betrag, zug: { art: 'rechnung' as const, id: x.z.id, seite: 'brutto' as const } })),
       ...(bau || bauAn !== abzugImAuftrag(b, 'bauabzug') ? [sz('bauabzug', '− Bauabzugsteuer 15 % (ans Finanzamt)', bau, bauAn)] : []),
-      ...(strafe || bau || bruttoZ.some((x) => x.betrag) ? [{ titel: 'Auszahlung an die Firma', betrag: auszahlung, summe: true }] : []),
+      ...(strafe || bau || bruttoZ.some((x) => x.betrag) || einmalB.some((x) => x.betrag) ? [{ titel: 'Auszahlung an die Firma', betrag: auszahlung, summe: true }] : []),
     ];
     if (b.skonto && !frei && !skontoAn) z.push(sz('skonto', `− Skonto ${prozent(b.skonto)} %`, 0, false));
     if (skontoBetrag) {

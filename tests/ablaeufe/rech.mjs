@@ -69,6 +69,18 @@ await zl.locator('input').nth(3).fill('55'); await zl.locator('input').nth(3).pr
 ok(/220,00/.test(await f.locator('.re-zeilen tfoot').innerText()) && /Leistungsstand netto 220,00 €/.test(await f.locator('.re-summe').innerText()), '3: Stundenzettel 4 h × 55 = 220');
 await f.getByRole('button', { name: 'Weiter →' }).click();
 ok(/Leistungsstand netto \(Prüfung\)\s*220,00/.test(await f.locator('.ava-leiter').innerText()), '4: Rechenleiter mit 220');
+// 4: Abzug brutto nur dieser Rechnung anlegen und per Drag & Drop auf die Nettoseite ziehen (15.12.2026, wie bisher)
+await f.locator('.ava-leiter').getByRole('button', { name: '＋ Abzug brutto' }).click(); await a.waitForTimeout(200);
+{ const w = f.locator('.lt-einmal').last().getByLabel('Abzug: Wert'); await w.fill('20'); await w.press('Tab'); await a.waitForTimeout(250);
+  const zeilenText = async () => (await f.locator('.ava-leiter tr').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
+  let Z = await zeilenText(); const ib = Z.findIndex((x) => /^Abzüge brutto/i.test(x)), ia = Z.findIndex((x) => /nur diese Rechnung/.test(x));
+  ok(ib >= 0 && ia > ib && Z.some((x) => /Auszahlung an die Firma/.test(x)), '4: Abzug brutto (nur diese Rechnung) unter „Abzüge brutto“: ' + Z.join(' | '));
+  const von = await f.locator('.ava-leiter tr', { hasText: 'nur diese Rechnung' }).boundingBox(), nach = await f.locator('.ava-leiter tr.lt-kopf').first().boundingBox();
+  await a.mouse.move(von.x + 140, von.y + von.height / 2); await a.mouse.down(); await a.mouse.move(von.x + 140, von.y - 10, { steps: 4 });
+  await a.mouse.move(nach.x + 140, nach.y + nach.height / 2, { steps: 8 }); await a.mouse.up(); await a.waitForTimeout(300);
+  Z = await zeilenText(); const ib2 = Z.findIndex((x) => /^Abzüge brutto/i.test(x)), ia2 = Z.findIndex((x) => /nur diese Rechnung/.test(x));
+  ok(ia2 >= 0 && ia2 < ib2 && /netto/.test(await f.locator('.lt-einmal .lt-seite').last().innerText()), '4: per Drag & Drop auf die Nettoseite: ' + Z.join(' | '));
+  await f.locator('.lt-einmal').last().getByRole('button', { name: 'Abzug entfernen' }).click(); await a.waitForTimeout(200); }
 await f.getByRole('button', { name: 'Weiter →' }).click();
 await f.getByRole('button', { name: /abweichender Zahlbetrag/ }).click(); await a.waitForTimeout(200);
 ok(await f.getByRole('button', { name: /Prüfung abschließen/ }).isDisabled(), '5: freier Zahlbetrag ohne Begründung – Abschließen gesperrt');

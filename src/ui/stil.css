@@ -1104,12 +1104,14 @@ details.feldgruppe > summary { cursor: pointer; font-weight: 600; padding: calc(
 /* Handy plakativer (15.12.2026): Apps als Symbol mit Namen darunter – vier je Reihe */
 .st-symbol > .kachel { flex-direction: column; align-items: center; justify-content: flex-start; gap: calc(4 * var(--px)); padding: calc(4 * var(--px)) 0; border: 0; background: none; box-shadow: none; text-align: center; }
 .st-symbol > .kachel .app-symbol { width: calc(56 * var(--px)); height: calc(56 * var(--px)); border-radius: calc(calc(16 * var(--px)) * var(--rund)); }
+.st-symbol > .st-ordner .st-ordner-symbole { width: calc(56 * var(--px)); height: calc(56 * var(--px)); padding: calc(6 * var(--px)); box-sizing: border-box; border: 2px solid var(--rand-stark); border-radius: calc(calc(16 * var(--px)) * var(--rund)); background: var(--flaeche); }   /* Ordner am Handy wie ein Symbol (15.12.2026) */
+.st-handy .st-teil:not(.st-griffe) > .sw { border: 2px solid var(--rand-stark); border-radius: calc(calc(20 * var(--px)) * var(--rund)); }   /* Umrandungen am Handy kräftiger */
 .st-symbol > .kachel .app-kachel-text > span { display: none; }
 .st-symbol > .kachel .app-kachel-text > strong { font-size: calc(11.5 * var(--px)); font-weight: 500; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; }
 /* Handgriffe: vier große Kacheln, die erste betont */
-.st-teil.st-griffe > .sw { border: 0; background: none; overflow: visible; }   /* stärker als „.st-teil > .sw“ weiter unten – sonst lag eine weiße Fläche hinter den Kacheln */
-.hg { display: grid; grid-template-columns: 1fr 1fr; gap: calc(10 * var(--px)); }
-.hg-kachel { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: calc(10 * var(--px)); min-height: calc(112 * var(--px)); padding: calc(14 * var(--px)); text-align: left; font: inherit; color: var(--text); background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(calc(18 * var(--px)) * var(--rund)); cursor: pointer; }
+.st-teil.st-griffe > .sw, .st-teil.st-griffe .sw-rumpf { border: 0; background: none; overflow: visible; }   /* auch der Rumpf: sein overflow schnitt die Kacheln als Rahmen ab (15.12.2026) */   /* stärker als „.st-teil > .sw“ weiter unten – sonst lag eine weiße Fläche hinter den Kacheln */
+.hg { display: grid; grid-template-columns: 1fr 1fr; gap: calc(20 * var(--px)); }   /* Lücke deutlich größer (15.12.2026) */
+.hg-kachel { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: calc(10 * var(--px)); min-height: calc(112 * var(--px)); padding: calc(14 * var(--px)); text-align: left; font: inherit; color: var(--text); background: var(--flaeche); border: 2px solid var(--rand-stark); border-radius: calc(calc(26 * var(--px)) * var(--rund)); cursor: pointer; }
 .hg-kachel.erst { background: linear-gradient(150deg, var(--akzent-hell), var(--flaeche) 70%); border-color: color-mix(in srgb, var(--akzent) 30%, var(--rand)); }
 .hg-kachel b { display: block; font-size: calc(17 * var(--px)); line-height: 1.15; } .hg-kachel small { display: block; color: var(--text-still); font-size: calc(12 * var(--px)); margin-top: calc(2 * var(--px)); }
 .hg-zahl { position: absolute; top: calc(12 * var(--px)); right: calc(12 * var(--px)); min-width: calc(22 * var(--px)); padding: 0 calc(7 * var(--px)); border-radius: 999px; background: var(--gefahr); color: #fff; font-weight: 700; font-size: calc(12.5 * var(--px)); text-align: center; line-height: calc(22 * var(--px)); }
@@ -3393,6 +3395,13 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ava-leiter td.lt-schalter { width: calc(56 * var(--px)); padding-right: calc(6 * var(--px)); } .ava-leiter td.lt-schalter .feld { margin: 0; }
 .ava-leiter tr.lt-aus td:not(.lt-schalter) { color: var(--text-still); text-decoration: line-through; }
 .ava-leiter .lt-abw { color: var(--warn, #c77700); font-size: calc(12 * var(--px)); margin-left: calc(6 * var(--px)); }
+/* Abzüge ziehen (15.12.2026): ziehbare Zeilen mit Griff-Zeiger, die Zielseite hervorgehoben; ＋ rechts in der Überschrift */
+.ava-leiter tr.lt-zieh td { cursor: grab; } .ava-leiter tr.lt-zieh td:first-child::before { content: '⋮⋮'; color: var(--text-still); margin-right: calc(4 * var(--px)); }
+.ava-leiter tr.lt-kopf.lt-ziel td { background: var(--akzent-hell); outline: 2px dashed var(--akzent); outline-offset: -2px; }
+.ava-leiter .lt-neu { float: right; margin-top: calc(-2 * var(--px)); }
+.lt-einmal .lt-seite { font-size: calc(11 * var(--px)); color: var(--text-still); min-width: calc(42 * var(--px)); }
+.reihenliste > li.fest { cursor: default; } .reihenliste > li.fest:hover { background: transparent; }
+.abz-kopf h4 { margin: calc(10 * var(--px)) 0 calc(2 * var(--px)); }
 .ava-leiter tr.lt-kopf td { font-size: calc(11 * var(--px)); text-transform: uppercase; letter-spacing: .04em; color: var(--text-still); background: var(--still-hell); }
 .ava-leiter input.lt-strafe { width: calc(90 * var(--px)); text-align: right; }
 .lt-einmal { display: flex; align-items: center; gap: calc(6 * var(--px)); margin-top: calc(4 * var(--px)); } .lt-einmal input.abz-name { flex: 1; }

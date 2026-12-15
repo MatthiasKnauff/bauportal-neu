@@ -169,6 +169,16 @@ ok(await a.locator('.hinweis.fehler').count() >= 1, 'unlesbarer Rechenweg: Meldu
   ok(/Aufmaß \/ Rechnung der Firma/.test(await a.locator('.am-karte .am-unterlagen').innerText()), 'Karte: Aufmaß / Rechnung der Firma zur Rechnung');
   await a.locator('.am-karte').getByRole('tab', { name: 'Abzüge' }).click(); await a.waitForTimeout(200);
   ok(/Abzüge netto/.test(await a.locator('.am-karte').innerText()), 'Reiter Abzüge: die Abzüge des Auftrags');
+  // eine Liste über die Umsatzsteuer hinweg (15.12.2026): Bauwasser anlegen und unter „Abzüge brutto“ ziehen
+  { const k = a.locator('.am-karte'); await k.getByRole('button', { name: '+ Bauwasser' }).click(); await a.waitForTimeout(300);
+    const iB = await k.locator('.abz-liste > li').evaluateAll((li) => li.findIndex((x) => x.querySelector('.abz-name')?.value === 'Bauwasser'));
+    const zeile = k.locator('.abz-liste > li').nth(iB), kopf = k.locator('.abz-liste > li.fest').nth(1);
+    const v = await zeile.boundingBox(), n = await kopf.boundingBox();
+    await a.mouse.move(v.x + 8, v.y + v.height / 2); await a.mouse.down(); await a.mouse.move(v.x + 8, v.y + v.height / 2 + 10, { steps: 3 });
+    await a.mouse.move(n.x + 8, n.y + n.height - 2, { steps: 8 }); await a.mouse.up(); await a.waitForTimeout(400);
+    const L = await k.locator('.abz-liste > li').evaluateAll((li) => li.map((x) => x.classList.contains('fest') ? (x.textContent.includes('brutto') ? '§B' : '§N') : (x.querySelector('.abz-name')?.value ?? '?')));
+    ok(L.indexOf('Bauwasser') > L.indexOf('§B'), 'Abzüge: Bauwasser per Drag & Drop nach der Umsatzsteuer: ' + L.join(' '));
+    await k.locator('.abz-liste > li').nth(L.indexOf('Bauwasser')).getByRole('button', { name: 'Abzug entfernen' }).click(); await a.waitForTimeout(200); }
   await a.locator('.am-karte').getByRole('tab', { name: 'Aufmaß' }).click(); await a.waitForTimeout(200); }
 // Aus dem Raumbuch (wie bisher): Räume des Gebäudemodells → je Raum eine Aufmaßzeile; Rückgängig nimmt alle in einem Schritt zurück
 { const ver = id(), geb = id(), gs = id();

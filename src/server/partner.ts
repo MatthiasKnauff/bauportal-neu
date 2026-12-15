@@ -87,7 +87,7 @@ export async function bauzeitenplanSeite(db: Db, register: Modulregister, schlue
 
 /** skript: ein kleines eigenes Skript (Unterschrift zeichnen, gewählte Dateien zeigen) – nur mit Nonce erlaubt, sonst bleibt die Seite ohne Skript. */
 export const seite = (titel: string, innen: string, skript = '') => { const nonce = skript ? randomBytes(16).toString('base64') : '';
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="robots" content="noindex, nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'self'${nonce ? `; script-src 'nonce-${nonce}'; connect-src 'self'` : ''}"><title>${sicher(titel)}</title>
 <style>body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#1e1e1e;background:#f6f6f3}
 header{display:flex;gap:14px;align-items:center;padding:12px 18px;background:#fff;border-bottom:1px solid #e2e2dc}header img{max-height:38px;max-width:150px}

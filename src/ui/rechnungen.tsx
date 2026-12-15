@@ -6,7 +6,7 @@ import { For, Show, createEffect, createMemo, createSignal, useContext, type JSX
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { geprueft as istGeprueft, ketteVon, nachAufmass, pruefFrist, pruefung, rechnungTitel, reihe, standAus, zeilenBis, zeilenSumme } from '../module/ava/aufmass';
-import { EINZELN, abzugImAuftrag, gp, istZuschlag, leiter, rechnungsAbzugAus, strafeVorschlag, zaehlt, zahl, type Bedingungen, type RechnungsAbzug } from '../module/ava/rechnung';
+import { EINZELN, abzugImAuftrag, gp, istZuschlag, leiter, leiterAus, rechnungsAbzugAus, strafeVorschlag, zaehlt, zahl, type Bedingungen, type RechnungsAbzug } from '../module/ava/rechnung';
 import { bedingungenVon, gpMit, lvZahlen, nachtragNeu, name } from './avadaten';
 import { Aufmasspruefung, AufmassKarte } from './aufmasspruefung';
 import { lvFolge, lvVon, lvWaehlen } from './avakopf';
@@ -40,6 +40,7 @@ import { RechnungImDokument, dokumentDer } from './rechnungdokument';
 import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { zeilenZiehen } from './baukasten/zeilenzug';
 import { holen, merken } from './unterbau/speicher';
 import { Griff } from './baukasten/rahmen';
 import { datumText, heuteIso as heute } from '../kern/datum';
@@ -259,20 +260,44 @@ export function RechnungLeiter(p: { rechnung: Zeile }): JSX.Element {
     if (w.art !== 'schluss' || (w.strafe != null && w.strafe !== '') || !abnahme) return null;
     return strafeVorschlag(bed(), Math.round(leistungJetzt(p.rechnung) * (1 - bed().nachlass / 100) * 100) / 100, abnahme);
   });
+  // Abzüge auf die andere Seite der Umsatzsteuer ziehen (wie bisher, 15.12.2026): eigene des Auftrags (gilt für alle seine Rechnungen) oder nur dieser Rechnung
+  let tabelle!: HTMLTableElement;
+  const [ziel, setZiel] = createSignal<'netto' | 'brutto' | null>(null);
+  type ZugAn = NonNullable<ReturnType<typeof zeilen>[number]['zug']>;
+  const darfZiehen = (q: ZugAn) => (q.art === 'rechnung' ? darfSchreiben(p.rechnung) : darf('lv', 'schreiben'));
+  const neu = (seite: 'netto' | 'brutto') => { const x = rechnungsAbzugAus(p.rechnung.werte.abzug);
+    setze(p.rechnung, { abzug: JSON.stringify({ ...x, eigen: [...x.eigen, { id: neueKennung(), text: '', typ: 'eur', wert: 0, seite }] }) }, `Abzug ${seite} nur bei dieser Rechnung`); };
+  const umsetzen = (q: ZugAn, seite: 'netto' | 'brutto') => {
+    if (q.art === 'rechnung') { const x = rechnungsAbzugAus(p.rechnung.werte.abzug); setze(p.rechnung, { abzug: JSON.stringify({ ...x, eigen: x.eigen.map((y) => (y.id === q.id ? { ...y, seite } : y)) }) }, `Abzug ${seite}`); return; }
+    const lv = sicht.lv?.[lvId()]; if (!lv) return; const l = leiterAus(lv.werte.abzuege), a = l.eigen.find((y) => y.id === q.id);
+    ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv.id, werte: { abzuege: JSON.stringify({ ...l, eigen: [...l.eigen.filter((y) => y.id !== q.id), { ...a!, seite }] }) } }, `${a?.name ?? 'Abzug'} ${seite}`);
+    hinweis(`„${a?.name ?? 'Abzug'}“ steht jetzt ${seite === 'netto' ? 'vor' : 'nach'} der Umsatzsteuer – für alle Rechnungen des Auftrags.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+  };
+  const greifen = (e: PointerEvent, q: ZugAn) => {
+    if (!darfZiehen(q) || e.button !== 0 || (e.target as HTMLElement).closest('input, button, a, .schalter')) return;
+    e.preventDefault();
+    const seiteBei = (ev: PointerEvent): 'netto' | 'brutto' | null => { const t = tabelle.getBoundingClientRect(), b = tabelle.querySelector('.lt-brutto')?.getBoundingClientRect();
+      if (ev.clientY < t.top - 20 || ev.clientY > t.bottom + 20) return null; return b && ev.clientY >= b.top ? 'brutto' : 'netto'; };
+    zeilenZiehen<'netto' | 'brutto'>({ start: e, ids: () => [q.id], ziel: (ev) => { const s2 = seiteBei(ev); return s2 && s2 !== q.seite ? s2 : null; },
+      onZug: (z2) => setZiel(z2 ? z2.ziel : null), onAblegen: (z2) => { setZiel(null); umsetzen(q, z2.ziel); } });
+  };
   return (
     <Show when={zeilen().length} fallback={<p class="still-text klein-text">Mit dem Auftrag (LV) rechnet die Karte die Auszahlung: Nachlass, Sicherheiten, bisherige Zahlungen, Umsatzsteuer, Bauabzugsteuer.</p>}>
       <h3 class="ava-leiter-titel">Rechenleiter</h3>
-      <table class="ava-leiter"><tbody><For each={zeilen()}>{(z, i) => <>
-        {/* wie bisher: Überschriften „Abzüge netto“ (nach dem Leistungsstand) und „Abzüge brutto“ (nach dem Zahlbetrag brutto) */}
-        <Show when={i() === 1}><tr class="lt-kopf"><td colSpan={3}>Abzüge netto</td></tr></Show>
-        <tr classList={{ summe: !!z.summe, hinweis: !!z.hinweis, 'lt-aus': !!z.aus }}>
+      <table class="ava-leiter" ref={tabelle}><tbody><For each={zeilen()}>{(z, i) => <>
+        {/* wie bisher: Überschriften „Abzüge netto“ (nach dem Leistungsstand) und „Abzüge brutto“ (nach dem Zahlbetrag brutto) – mit ＋ (15.12.2026) */}
+        <Show when={i() === 1}><tr class="lt-kopf" classList={{ 'lt-ziel': ziel() === 'netto' }}><td colSpan={3}>Abzüge netto
+          <Show when={darfSchreiben(p.rechnung)}><button type="button" class="knopf klein still lt-neu" onClick={() => neu('netto')}>＋ Abzug netto</button></Show></td></tr></Show>
+        <tr classList={{ summe: !!z.summe, hinweis: !!z.hinweis, 'lt-aus': !!z.aus, 'lt-zieh': !!z.zug && darfZiehen(z.zug) }} onPointerDown={(e) => { if (z.zug) greifen(e, z.zug); }}
+          title={z.zug && darfZiehen(z.zug) ? 'Ziehen: auf die andere Seite der Umsatzsteuer (netto ↔ brutto)' : undefined}>
           <td class="lt-schalter"><Show when={z.schalter}><Schalter titel="" wert={!z.aus} gesperrt={!darfSchreiben(p.rechnung)} onWert={(an) => abzugSchalten(p.rechnung, z.schalter!, an, bed())} /></Show></td>
           <td>{z.titel}<Show when={z.abweichend}><span class="lt-abw">bei dieser Rechnung {z.aus ? 'aus' : 'an'} – im Auftrag {z.aus ? 'an' : 'aus'}</span></Show></td>
           <td class="zahl"><Show when={z.schalter === 'strafe' && !z.aus && darfSchreiben(p.rechnung)} fallback={`${eur(z.betrag)} €`}>
             <input class="lt-strafe" inputmode="decimal" value={zahl(p.rechnung.werte.strafe) ? eur(zahl(p.rechnung.werte.strafe)) : ''} placeholder="0,00" aria-label="Vertragsstrafe in €"
               onChange={(e) => { const t = e.currentTarget.value.trim().replace(/\./g, '').replace(',', '.'); const v = t ? Number(t) : null; if (v != null && !Number.isFinite(v)) return; setze(p.rechnung, { strafe: v }, 'Vertragsstrafe'); }} /> €</Show></td>
         </tr>
-        <Show when={z.summe && z.titel === 'Zahlbetrag' && zeilen().slice(i() + 1).some((y) => !!y.schalter || !y.hinweis)}><tr class="lt-kopf"><td colSpan={3}>Abzüge brutto</td></tr></Show>
+        <Show when={z.summe && z.titel === 'Zahlbetrag'}><tr class="lt-kopf lt-brutto" classList={{ 'lt-ziel': ziel() === 'brutto' }}><td colSpan={3}>Abzüge brutto
+          <Show when={darfSchreiben(p.rechnung)}><button type="button" class="knopf klein still lt-neu" onClick={() => neu('brutto')}>＋ Abzug brutto</button></Show></td></tr></Show>
       </>}</For>
         <Show when={zahl(p.rechnung.werte.betrag)}>{(() => { const d = () => Math.round((leistungJetzt(p.rechnung) - zahl(p.rechnung.werte.betrag)) * 100) / 100; return (
           <tr class="hinweis" classList={{ 're-kuerzung': d() < -0.5 }}><td /><td>gefordert netto {eur(zahl(p.rechnung.werte.betrag))} € – {d() < -0.5 ? 'Kürzung' : 'Differenz'}</td><td class="zahl">{eur(d())} €</td></tr>); })()}</Show></tbody></table>
@@ -291,19 +316,19 @@ function abzugSchalten(r: Zeile, k: string, an: boolean, b: Bedingungen): void {
   if (an === abzugImAuftrag(b, k)) delete n[k]; else n[k] = an;
   setze(r, { abzug: JSON.stringify({ ...x, an: n }) }, `Abzug ${an ? 'an' : 'aus'} (nur diese Rechnung)`);
 }
-/** „+ Abzug nur bei dieser Rechnung“ (wie bisher): Text, Wert, % oder € – netto vom Stand nach Nachlass. */
+/** Abzüge nur bei dieser Rechnung (wie bisher): Text, Wert, % oder € – netto vom Stand nach Nachlass, brutto vom Zahlbetrag; angelegt mit ＋ in der Rechenleiter. */
 function EinmalAbzuege(p: { r: Zeile }): JSX.Element {
   const x = () => rechnungsAbzugAus(p.r.werte.abzug);
   const schreib = (eigen: RechnungsAbzug['eigen'], titel: string) => setze(p.r, { abzug: JSON.stringify({ ...x(), eigen }) }, titel);
   const aendere = (id: string, w: Partial<RechnungsAbzug['eigen'][number]>) => schreib(x().eigen.map((z) => (z.id === id ? { ...z, ...w } : z)), 'Abzug dieser Rechnung');
   return (<>
     <For each={x().eigen}>{(z) => <div class="lt-einmal">
+      <span class="lt-seite" title="Auf die andere Seite: die Zeile in der Rechenleiter ziehen">{z.seite}</span>
       <input class="abz-name" value={z.text} placeholder="z. B. Reinigung durch den AG" disabled={!darfSchreiben(p.r)} aria-label="Abzug: Text" onChange={(e) => aendere(z.id, { text: e.currentTarget.value })} />
       <input class="abz-wert" inputmode="decimal" value={String(z.wert).replace('.', ',')} disabled={!darfSchreiben(p.r)} aria-label="Abzug: Wert" onChange={(e) => { const v = Number(e.currentTarget.value.replace(/\./g, '').replace(',', '.')); if (Number.isFinite(v)) aendere(z.id, { wert: v }); }} />
       <span class="abz-typ"><For each={[['pct', '%'], ['eur', '€']] as const}>{([t, txt]) => <button type="button" classList={{ an: z.typ === t }} disabled={!darfSchreiben(p.r)} onClick={() => aendere(z.id, { typ: t })}>{txt}</button>}</For></span>
       <Show when={darfSchreiben(p.r)}><button type="button" class="knopf klein still" aria-label="Abzug entfernen" onClick={() => schreib(x().eigen.filter((y) => y.id !== z.id), 'Abzug dieser Rechnung entfernen')}>✕</button></Show>
     </div>}</For>
-    <Show when={darfSchreiben(p.r)}><button type="button" class="knopf klein" onClick={() => schreib([...x().eigen, { id: neueKennung(), text: '', typ: 'eur', wert: 0 }], 'Abzug nur bei dieser Rechnung')}>+ Abzug nur bei dieser Rechnung</button></Show>
   </>);
 }
 

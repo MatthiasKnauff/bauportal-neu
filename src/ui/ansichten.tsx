@@ -591,7 +591,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   // ohne Reiter (12.12.2026): das Formular steht immer zuerst da; Papier über die Menüleiste, der Rückweg als Leiste über dem Formular
   besprechung: {
     kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} />, bauherr: (z) => <BauherrWahl z={z} /> } },
-  rechnung: { kartenZusatz: (z) => <RechnungLeiter rechnung={z} />,
+  rechnung: { kartenZusatz: (z) => <RechnungLeiter rechnung={z} />, fensterGroesse: { breite: 1180, hoehe: 1400 },   // im Fenster so groß wie „Rechnung prüfen“ (15.12.2026); die Höhe endet am Bildschirmrand
     knoepfe: (z) => (darf('rechnung', 'schreiben') ? [{ titel: 'Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(z.projekt)) }] : []) },
   // Fotos wie im bisherigen Bauportal: Vorschaubilder nebeneinander, rechts das Foto groß (‹ 1 von n › blättert)
   foto: {
