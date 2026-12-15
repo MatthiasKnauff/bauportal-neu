@@ -25,7 +25,7 @@ import { EinleitungDerArt, AusDemBautagebuch, FristInDieMaengel, NaechsterSchrit
 import { AllesOffen, FristKnoepfe, OffenDetails, OffenSuche, offenGewaehlt } from './allesoffen';
 import { WikiDateien, WikiPruefung, WikiTitel } from './wiki';
 import { HandyGeraete } from './handy';
-import { AbnahmeKnoepfe, abnahmeNeu } from './abnahme';
+import { AbnahmeKnoepfe, AbnahmeMaengel, ErklaerungHinweis, abnahmeNeu } from './abnahme';
 import { BauvertragArt, BesprechungAbgleich, BauherrWahl, BesprechungKnopf, GrundlagenMerken } from './besprechung';
 import { GRUNDLAGEN } from '../module/ava/besprechung';
 import { BueroDatei } from './buerodatei';
@@ -553,7 +553,9 @@ const ANPASSUNG: Record<string, Anpassung> = {
         const z = a ? lebende(a.objekt).sort((x, y) => y.id.localeCompare(x.id))[0] : undefined; if (a && z) layoutNeuOeffnen(a.id, z.id); }} />; } }] : []) },
   // wie bisher „＋ Neu …“: erst wählen, was angelegt wird (Vorgang, Nachricht, Schreiben nach VOB/B)
   // Abnahme vor Ort (wie bisher): oben in der Karte Stand, „Abnahme vor Ort öffnen“, PDF, Nachtrag; neu über „Abnahme vor Ort“
+  // in der Karte wie im Ablauf vor Ort: nach den Teilnehmer:innen die Mängel (mit Fotos), unter der Erklärung der Satz zur Mängelliste (15.12.2026)
   abnahme: { ohneNeu: true, kartenOben: (z) => <AbnahmeKnoepfe z={z} />,
+    kartenEinschub: { 'Teilnehmer:in': (z) => <fieldset class="abnahme-maengel"><legend>Mängel</legend><AbnahmeMaengel id={z.id} /></fieldset>, 'Erklärung': (z) => <ErklaerungHinweis id={z.id} /> },
     knoepfe: (f) => (darf('abnahme', 'schreiben') && f.projekt ? [{ titel: 'Abnahme vor Ort', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => abnahmeNeu(String(f.projekt)) }] : []) },
   // Wiki: Prüfung unter der Karte, „zu prüfen“ vor dem Titel in der Liste
   wiki_eintrag: { kartenZusatz: (z) => <WikiPruefung z={z} />, zelle: (f, z) => (f.name === 'titel' ? <WikiTitel z={z} /> : undefined),

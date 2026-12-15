@@ -14,7 +14,9 @@ import { geld, mitProjektnummer, jsonAus } from './werttext';
 import { htmlText as sicher } from './xml';
 import { KARTE_CSS, karteHtml, kartenMass, angabenAn, legendeWo, type KartenDruck } from './kartendruck';
 
-export type Druckblock =
+/** Jeder Block kann nurMit haben: die Kennung eines Listenblocks – der Block steht nur da, wenn diese Liste Einträge hat (z. B. das Blatt
+ *  „Mängelliste“ hinter der Abnahme nur mit Mängeln, 15.12.2026). */
+export type Druckblock = { nurMit?: string } & (
   | { id: string; art: 'briefkopf' }                                   // Büro links, Projekt rechts
   | { id: string; art: 'titel'; text: string; unter?: string }         // Überschrift; {feld} wird ersetzt
   | { id: string; art: 'felder'; felder: string[]; linien?: string[]; titel?: string; einspaltig?: boolean }   // Beschriftung + Wert, nebeneinander; linien: diese Felder als Linie zum Ausfüllen (Blanko); titel: Überschrift (einstellbar); einspaltig: eine Angabe je Zeile, darf über die Seite laufen (wie ein Protokoll)
@@ -67,7 +69,7 @@ export type Druckblock =
   // Korrekturen der Prüfung) – im PDF hinten angehängt, in der Vorschau als Zeile „Anlage: …“; weglassen wie jeder Block
   | { id: string; art: 'anlage'; quelle: string; titel: string }
   // Karte (Grundstückskarte): den Ausschnitt bringt der Druckauftrag mit (kern/kartendruck.ts); rechts Angaben und Legende, einstellbar
-  | { id: string; art: 'karte'; titel: string };
+  | { id: string; art: 'karte'; titel: string });
 
 /** Eine Anmerkung auf einer Seite eines angehängten Dokuments (Anteile der Seite, oben links; Seite ab 1). */
 export interface Marke { seite: number; art: 'text' | 'strich' | 'haken' | 'kreuz' | 'rahmen' | 'notiz'; x0: number; y0: number; x1: number; y1: number; text?: string; farbe: string; gross?: boolean }
@@ -629,6 +631,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
   const feld = (name: string) => m.felder.find((f) => f.name === name)!;
   const vorlage = vorlageVon(a, e, d.layout);
   const teile = vorlage.bloecke.map((b) => {
+    if (b.nurMit && !d.kinder(b.nurMit).length) return '';
     if (b.art === 'formularkopf') {
       const rechts = d.logo ? `<img class="logo" src="${sicher(d.logo)}" alt="">` : `<b>${sicher(String(d.buero.name ?? ''))}</b>`;
       return huelle(b.id, 'formkopf', `<span class="formtitel" data-stelle="${b.id}.text">${sicher(ein(e[`${b.id}.text`] || b.text))}</span>${rechts}`);

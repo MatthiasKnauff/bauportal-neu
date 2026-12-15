@@ -1869,7 +1869,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .vm-drin small { color: var(--text-still); font-size: calc(11 * var(--px)); }
 .vr-seite { height: 100%; overflow: auto; padding: calc(6 * var(--px)) calc(10 * var(--px)) calc(14 * var(--px)); box-sizing: border-box; }   /* rollt als Ganzes – wie .lv-geteilt */
 .vr-inhalt { display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
-.vr-kopf { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(18 * var(--px)); align-items: flex-end; } .vr-lvwahl { flex: 0 1 calc(280 * var(--px)); min-width: calc(180 * var(--px)); } .vr-termine { display: flex; gap: calc(10 * var(--px)); margin-left: auto; } .vr-termine .feld { width: calc(140 * var(--px)); margin-bottom: 0; font-size: calc(13 * var(--px)); } .vr-termine .feld label { white-space: nowrap; } .vr-kopf > .vr-zahlen { flex-basis: 100%; }
+.vr-kopf { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(18 * var(--px)); align-items: flex-end; } .vr-lvwahl { flex: 0 1 calc(280 * var(--px)); min-width: calc(180 * var(--px)); } .vr-termine { display: flex; gap: calc(10 * var(--px)); } .vr-termine .feld { width: calc(140 * var(--px)); margin-bottom: 0; font-size: calc(13 * var(--px)); } .vr-termine .feld label { white-space: nowrap; } .vr-kopf > .vr-zahlen { flex-basis: 100%; }
 .auswahlliste-haken { flex: none; margin: 0 calc(8 * var(--px)) 0 0; align-self: center; }
 .vr-unterlagen { border: 1.5px solid var(--akzent); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) calc(12 * var(--px)); background: var(--flaeche); } .vr-unterlagen h3 { margin: 0 0 calc(6 * var(--px)); font-size: calc(14 * var(--px)); }
 .vr-datei { display: flex; align-items: center; gap: calc(10 * var(--px)); padding: calc(6 * var(--px)) 0; border-top: 1px solid var(--rand); } .vr-mit { display: inline-flex; gap: calc(4 * var(--px)); align-items: center; font-size: calc(12.5 * var(--px)); white-space: nowrap; } .vr-dazu { gap: calc(8 * var(--px)); padding: calc(6 * var(--px)) 0; } .vr-datei > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; } .vr-datei small { color: var(--text-still); }
@@ -3584,7 +3584,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .schwebefenster-kopf > .blaetter-pfeil[aria-label="Voriger Eintrag"] { margin-left: auto; }
 .schwebefenster-kopf > .blaetter-pfeil + .blaetter-pfeil + .hinaus-knopf { margin-left: calc(4 * var(--px)); }
 /* gemeinsamer Versand: die Unterlagen je LV nebeneinander (12.12.2026) */
-.vr-lvkopf { display: flex; align-items: flex-end; gap: calc(18 * var(--px)); margin: calc(10 * var(--px)) 0 calc(4 * var(--px)); } .vr-lv { margin: 0; font-size: calc(13 * var(--px)); }   /* gemeinsamer Versand: je LV seine Dateien (14.12.2026) */
+.vr-lvkopf { display: flex; flex-wrap: wrap; align-items: flex-end; gap: calc(6 * var(--px)) calc(18 * var(--px)); margin: calc(10 * var(--px)) 0 calc(4 * var(--px)); } .vr-lvknoepfe { display: flex; gap: calc(6 * var(--px)); margin-left: auto; } .vr-lv { margin: 0; font-size: calc(13 * var(--px)); }   /* gemeinsamer Versand: je LV seine Dateien (14.12.2026) */
 .vr-optionen { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)) calc(18 * var(--px)); padding: calc(8 * var(--px)) 0; border-top: 1px solid var(--rand); }   /* Optionen einmal für alle */
 /* Mailclient: Anhänge unter dem Text (12.12.2026) */
 .ml-dateien { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); }

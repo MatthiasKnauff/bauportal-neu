@@ -19,7 +19,8 @@ import { auswahlAnlegen } from './baukasten/auswahl';
 import { NACHTRAGSSTAENDE, RUECKMELDUNGEN } from '../module/ava/beipackzettel';
 import type { Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { lvBefehle, lvFolge, lvVon, lvWaehlen, projektdatenOeffnen } from './avakopf';
+import { ausschreibungsdatenOeffnen, lvBefehle, lvFolge, lvVon, lvWaehlen, projektdatenOeffnen } from './avakopf';
+import { LvAngabenFenster, angabenFragen, fehltAmLv, vorDemVersand } from './lvangaben';
 import { appOeffnen, springeZu } from './sprung';
 import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht, wirksameWerte } from './unterbau/abgleich';
 import { Kreuz } from './baukasten/kreuz';
@@ -633,12 +634,12 @@ function Unterlagen(p: { lvs: Zeile[]; stand: (l: Zeile) => string; mehrere?: bo
   const alle = (f: (l: Zeile) => boolean) => L().every(f);
   const setzen = (werte: (l: Zeile) => Werte, titel: string) => ausfuehrenMehrere(L().map((l) => ({ objekt: 'lv', art: 'aendern' as const, objektId: l.id, werte: werte(l) })), titel);
   const online = (l: Zeile) => wirksameWerte(modell('lv'), l.werte).online_angebot === true;
-  const [ordner, setOrdner] = createSignal(false);
-  let wahl!: HTMLInputElement;
+  // Dateien je LV (Wunsch 15.12.2026 – vorher einmal für alle gewählten LVs)
+  const [ordner, setOrdner] = createSignal<Zeile | null>(null);
   const zu = (l: Zeile) => ({ objekt: 'lv', id: l.id, titel: `LV ${name(l)}`, art: 'unterlage' });
-  const ausOrdner = async (liste: Gewaehlt[]) => {
-    setOrdner(false);
-    for (const { pfad, groesse: bytes } of liste) for (const l of L()) {
+  const ausOrdner = async (l: Zeile, liste: Gewaehlt[]) => {
+    setOrdner(null);
+    for (const { pfad, groesse: bytes } of liste) {
       try { await ruf('/api/dokument/verweis', { id: neueKennung(), projekt: String(l.werte.projekt ?? ''), pfad, groesse: bytes, art: 'Unterlage für die Bieter:innen', bezug_objekt: 'lv', bezug: l.id }); hinweis(`„${pfad.split('/').pop()}“ bei den Unterlagen von LV ${name(l)}`); }
       catch (e) { fehlerMelden(e); }
     }
@@ -647,11 +648,16 @@ function Unterlagen(p: { lvs: Zeile[]; stand: (l: Zeile) => string; mehrere?: bo
   // wie bisher: hineingezogene Dateien werden Unterlagen des LV (nur beim einzelnen LV – im gemeinsamen Versand über „Vom Rechner …“)
   if (!p.mehrere) { createEffect(() => { const l = L()[0]; setAblageZiel(l && darf('dokument', 'schreiben') ? { titel: `Unterlage für die Bieter:innen · ${zu(l).titel}`, dateien: (f) => dokumenteAblegen(f, { zu: zu(l) }) } : undefined); }); onCleanup(() => setAblageZiel(undefined)); }
   const dateienDes = (l: Zeile) => <>
-    {/* die Termine je LV neben dem LV (Wunsch 15.12.2026 – vorher oben rechts, nur beim einzelnen LV) */}
+    {/* je LV neben dem LV (Wunsch 15.12.2026 – vorher oben rechts bzw. einmal für alle): Termine, Ausschreibungsdaten, was fürs Deckblatt fehlt, Dateien */}
     <div class="vr-lvkopf"><Show when={p.mehrere}><h4 class="vr-lv">LV {name(l)} · {mitZahl(l)} {mitZahl(l) === 1 ? 'Datei' : 'Dateien'}</h4></Show>
       <div class="vr-termine">
         <FeldEingabe kurz klein feld={feld('abgabe')} wert={l.werte.abgabe ?? null} gesperrt={!schreiben()} onWert={(w) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: l.id, werte: { abgabe: w } }, `Abgabe der Angebote · LV ${name(l)}`)} />
         <FeldEingabe kurz klein feld={feld('rueckmeldung_bis')} wert={l.werte.rueckmeldung_bis ?? null} gesperrt={!schreiben()} onWert={(w) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: l.id, werte: { rueckmeldung_bis: w } }, `Rückmeldung bis · LV ${name(l)}`)} />
+      </div>
+      <div class="vr-lvknoepfe">
+        <Show when={fehltAmLv(l).length}>{(_) => { const n = () => fehltAmLv(l).length; return <button type="button" class="knopf klein gefahr-text" title={`Fehlt fürs Deckblatt: ${fehltAmLv(l).map((x) => modell(x.amProjekt ? 'projekt' : 'lv').felder.find((f) => f.name === x.feld)?.titel ?? x.feld).join(', ')}`}
+          onClick={() => angabenFragen([l])}>{n()} {n() === 1 ? 'Angabe fehlt' : 'Angaben fehlen'} – ausfüllen …</button>; }}</Show>
+        <button type="button" class="knopf klein" title="Ausschreibungsdaten dieses LV: Vergabenummer, Fristen, Ausführung, Kostenansatz" onClick={() => ausschreibungsdatenOeffnen(l)}><Zeichen name="bearbeiten" groesse={14} /> Ausschreibungsdaten</button>
       </div></div>
     <div class="vr-datei"><Zeichen name="pdf" groesse={16} /><span><b>LV {name(l)}.pdf</b><small>LV ohne Preise – entsteht beim Senden aus dem aktuellen Stand</small></span>
       <span class="pille">immer dabei</span><span class="vr-stand">{p.stand(l)}</span><button type="button" class="knopf klein" onClick={() => druckOeffnen('ava.lv', l.id)}>Ansehen</button></div>
@@ -664,6 +670,14 @@ function Unterlagen(p: { lvs: Zeile[]; stand: (l: Zeile) => string; mehrere?: bo
         <button type="button" class="knopf klein" onClick={() => dateiZeigen([{ name: String(d.werte.name ?? 'Dokument'), url: `/api/dokument/original/${d.id}`, laden: `/api/dokument/original/${d.id}` }], String(d.werte.name ?? 'Dokument'))}>Ansehen</button>
         <Show when={darf('dokument', 'schreiben')}><button type="button" class="knopf klein" title={d.werte.ort === 'ablage' ? 'Nicht mehr mitschicken – die Datei bleibt im Projektordner' : 'Nicht mehr mitschicken – die Datei bleibt im Bauportal (Papierkorb)'}
           onClick={() => ausfuehren({ objekt: 'dokument', art: 'loeschen', objektId: d.id }, `„${String(d.werte.name ?? '')}“ nicht mehr bei den Unterlagen`)}>Entfernen</button></Show></div>)}</For>
+    <Show when={darf('dokument', 'schreiben')}>{(_) => { let wahl!: HTMLInputElement; return (
+      <div class="reihe vr-dazu">
+        {/* „Aus dem Projektordner“ links (Wunsch 12.12.2026) */}
+        <button type="button" class="knopf klein" disabled={!mitProjektordner(projekt())} onClick={() => setOrdner(l)}
+          title={mitProjektordner(projekt()) ? `Eine Datei aus dem Projektordner für LV ${name(l)} – sie bleibt, wo sie ist` : OHNE_ORDNER}>Aus dem Projektordner …</button>
+        <button type="button" class="knopf klein" title={`Dateien vom Rechner für LV ${name(l)}${p.mehrere ? '' : ' (oder hierher ziehen)'} – sie werden im Ordner der Ausschreibung abgelegt`} onClick={() => wahl.click()}>Vom Rechner …</button>
+        <input ref={wahl} type="file" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) dokumenteAblegen(f, { zu: zu(l) }); }} />
+      </div>); }}</Show>
   </>;
   return (
     <section class="vr-unterlagen" aria-label="Unterlagen für die Bieter:innen">
@@ -676,17 +690,8 @@ function Unterlagen(p: { lvs: Zeile[]; stand: (l: Zeile) => string; mehrere?: bo
         <label class="vr-mit" title={alle(online) ? 'Jede Firma bekommt in der Mail ihren eigenen Link – Preise online eintragen oder GAEB hochladen, bis zur Angebotsabgabe' : 'Aus – die Firmen geben ihr Angebot wie bisher ab'}>
           <input type="checkbox" disabled={!schreiben()} checked={alle(online)} onChange={(e) => { const an = e.currentTarget.checked; setzen(() => ({ online_angebot: an }), 'Angebot online abgeben lassen'); }} /> Online-Angebot (Link je Bieter:in)</label>
       </div>
-      <Show when={darf('dokument', 'schreiben')}>
-        <div class="reihe vr-dazu">
-          {/* „Aus dem Projektordner“ links (Wunsch 12.12.2026) */}
-          <button type="button" class="knopf klein" disabled={!mitProjektordner(projekt())} onClick={() => setOrdner(true)}
-            title={mitProjektordner(projekt()) ? `Eine Datei aus dem Projektordner – sie bleibt, wo sie ist${p.mehrere ? '; sie kommt zu jedem LV' : ''}` : OHNE_ORDNER}>Aus dem Projektordner …</button>
-          <button type="button" class="knopf klein" title={`Dateien vom Rechner${p.mehrere ? ' – sie kommen zu jedem LV' : ' (oder hierher ziehen)'} – sie werden im Ordner der Ausschreibung abgelegt`} onClick={() => wahl.click()}>Vom Rechner …</button>
-          <input ref={wahl} type="file" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) for (const l of L()) dokumenteAblegen(f, { zu: zu(l) }); }} />
-        </div>
-      </Show>
       <Show when={!p.mehrere}><p class="still-text klein-text">„An Bieter:innen senden“ legt je Firma eine Mail in den Postausgang; PDF und X83 entstehen beim Verschicken aus dem dann aktuellen Stand, die übrigen Unterlagen gehen im Original mit.</p></Show>
-      <Show when={ordner()}><ProjektDateiWahl projekt={projekt()} titel={`Unterlagen für die Bieter:innen${p.mehrere ? '' : ` · LV ${name(L()[0]!)}`}`} onWahl={(x) => void ausOrdner(x)} onZu={() => setOrdner(false)} /></Show>
+      <Show when={ordner()} keyed>{(l) => <ProjektDateiWahl projekt={projekt()} titel={`Unterlagen für die Bieter:innen · LV ${name(l)}`} onWahl={(x) => void ausOrdner(l, x)} onZu={() => setOrdner(null)} />}</Show>
     </section>
   );
 }
@@ -729,7 +734,8 @@ export function Versand(p: Mitte): JSX.Element {
   });
   /** Ein Lauf über den einen Mail-Dialog: Unterlagen entstehen beim Versand, „angeschrieben am“ hält derselbe Schritt fest. nur: diese Firmen
    *  (einzeln senden, „bitte nicht beachten“) – sonst alle, vorab angehakt wie der Lauf es will. */
-  const anBieter = (lauf: Lauf, nur?: Zeile[]) => versandOeffnen(lv()!, lauf, nur);
+  // vor dem ersten Versand: fehlt etwas fürs Deckblatt, fragt erst der Assistent (Wunsch 15.12.2026)
+  const anBieter = (lauf: Lauf, nur?: Zeile[]) => { const l = lv()!; if (lauf === 'versand') vorDemVersand([l], () => versandOeffnen(l, lauf, nur)); else versandOeffnen(l, lauf, nur); };
   const nochNicht = () => bieter().filter((a) => !a.werte.angeschrieben && adresseVon(a).includes('@') && a.werte.rueckmeldung !== 'gibt_nicht_ab');
   createEffect(() => p.setKnoepfe([
     ...(wahlLvs().length && darf('angebot', 'schreiben') ? [{ titel: 'Bieter:in', zeichen: 'person_neu', gruppe: 'Neu', tun: () => setDazu(true) }] : []),
@@ -786,6 +792,7 @@ export function Versand(p: Mitte): JSX.Element {
       </Show>
       {/* wie bisher die Adressen mit ihren Filtern, darunter wählen – nach dem Übernehmen wieder weg; im gemeinsamen Versand für alle gewählten LVs (14.12.2026) */}
       <Show when={dazu() && wahlLvs().length}><BieterWahl lvs={wahlLvs()} onZu={() => setDazu(false)} /></Show>
+      <LvAngabenFenster />
     </div></div>
   );
 }
@@ -860,7 +867,7 @@ function MehrereVersand(p: { ids: string[]; onAufheben: () => void }): JSX.Eleme
       <Tabelle modell={MODELL()} zeilen={zeilen()} gewaehlt={null} onWahl={() => undefined} auswahl={auswahl} zelle={zelle}
         leer="Die gewählten LVs haben noch keine Bieter:innen – „Neu → Bieter:in“ nimmt Firmen in alle gewählten LVs auf." />
       <div class="hinweis-kasten vr-jetzt"><span><b>{auswahl.anzahl()} {auswahl.anzahl() === 1 ? 'Firma' : 'Firmen'} gewählt</b><small> ＋ = Firma auch für dieses LV anfragen. Fristen bleiben je LV und stehen so im Text.</small></span>
-        <button type="button" class="knopf haupt" disabled={!auswahl.anzahl()} onClick={senden}>✉ An {auswahl.anzahl()} {auswahl.anzahl() === 1 ? 'Bieter:in' : 'Bieter:innen'} senden ({lvs().length} LVs) …</button></div>
+        <button type="button" class="knopf haupt" disabled={!auswahl.anzahl()} onClick={() => vorDemVersand(lvs(), senden)}>✉ An {auswahl.anzahl()} {auswahl.anzahl() === 1 ? 'Bieter:in' : 'Bieter:innen'} senden ({lvs().length} LVs) …</button></div>
     </div>
   );
 }

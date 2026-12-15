@@ -1,6 +1,7 @@
 // Versand an Bieter:innen: „An Bieter:innen senden“ → Mail-Dialog mit Text, Empfänger:innen, Anhängen → Postausgang;
 // „angeschrieben am“ im selben Schritt; Rückgängig nimmt beides zurück
 import { chromium } from 'playwright';
+import { deckblattFuellen } from './deckblatt.mjs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -24,6 +25,32 @@ ok(await a.locator('.vr-kopf .vr-termine').count() === 0, 'oben keine Termine me
 ok(await a.locator('.ansicht-kopf .kopf-lv').count() === 0, 'keine zweite LV-Wahl im Kopf (Entscheidung 07.12.2026)');
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
 ok(await leiste.getByRole('button', { name: 'Erinnern' }).isDisabled(), 'Erinnern gesperrt, solange niemand angeschrieben ist');
+// Deckblatt (Wunsch 15.12.2026): neben dem LV steht, was fehlt; beim Senden fragt erst der Assistent – Schließen unterbricht, „ausfüllen“ nimmt ihn wieder auf
+ok(await a.locator('.vr-kopf').getByRole('button', { name: /Ausschreibungsdaten/ }).count() === 0 && await a.locator('.ansicht-kopf').getByRole('button', { name: /Ausschreibungsdaten/ }).count() === 0, 'im Versand oben kein Knopf Ausschreibungsdaten mehr');
+ok(await a.locator('.vr-lvkopf').getByRole('button', { name: /Ausschreibungsdaten/ }).count() === 1, 'Ausschreibungsdaten beim LV');
+const fehltKnopf = a.locator('.vr-lvkopf').getByRole('button', { name: /Angabe(n)? fehl/ });
+const vorher = Number((await fehltKnopf.innerText()).match(/\d+/)?.[0] ?? 0);
+ok(vorher > 0, `neben dem LV: „${await fehltKnopf.innerText()}“`);
+await leiste.getByRole('button', { name: 'An Bieter:innen senden' }).click(); await a.waitForTimeout(500);
+const asst = a.getByRole('dialog', { name: /Angaben fürs Deckblatt/ });
+ok(await asst.count() === 1 && await a.getByRole('dialog', { name: 'Angebotsanfrage an Bieter:innen' }).count() === 0, 'Senden: erst der Assistent, noch keine Mail');
+ok(new RegExp(`Schritt 1 von ${vorher}`).test(await asst.innerText()), `je fehlende Angabe ein Schritt (${vorher})`);
+// eine Angabe im Assistenten eintragen (Vergabenummer, ein Textfeld), dann unterbrechen
+const textfeld = asst.locator('.lva-schritt input[type=text], .lva-schritt input:not([type])').first();
+let eingetragen = false;
+for (let i = 0; i < vorher && !eingetragen; i++) {
+  if (await textfeld.count()) { await textfeld.fill('V-TEST-1'); await textfeld.press('Tab'); await a.waitForTimeout(500); eingetragen = true; break; }
+  await asst.getByRole('button', { name: /Weiter/ }).click(); await a.waitForTimeout(200);
+}
+await asst.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(500);
+ok(await a.getByRole('dialog', { name: /Angaben fürs Deckblatt|Angebotsanfrage/ }).count() === 0, 'Schließen unterbricht – keine Mail');
+const danach = Number((await fehltKnopf.innerText()).match(/\d+/)?.[0] ?? 0);
+ok(!eingetragen || danach === vorher - 1, `Eingetragenes gilt sofort (${vorher} → ${danach})`);
+await fehltKnopf.click(); await a.waitForTimeout(400);
+ok(new RegExp(`Schritt 1 von ${danach}`).test(await asst.innerText()), 'wieder aufgenommen: nur noch, was fehlt');
+await asst.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
+await deckblattFuellen(a, B, (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.lv.filter((x) => !x.geloescht && /Maler/.test(x.werte.name)).map((x) => x.id)); await a.waitForTimeout(800);
+ok(await fehltKnopf.count() === 0, 'alles da: kein Hinweis mehr am LV');
 await leiste.getByRole('button', { name: 'An Bieter:innen senden' }).click();
 const d = a.getByRole('dialog', { name: 'Angebotsanfrage an Bieter:innen' }); await d.waitFor();
 ok(/Angebotsanfrage LV .*Maler/.test(await d.getByLabel('Betreff').inputValue()), 'Betreff mit LV');

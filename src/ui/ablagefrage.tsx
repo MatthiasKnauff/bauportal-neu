@@ -43,7 +43,7 @@ export function AblagefrageFenster(): JSX.Element {
         knoepfe={<><button type="button" class="knopf" onClick={zu}>Abbrechen</button><button type="button" class="knopf haupt" onClick={() => void ok()}>Ablegen</button></>}>
         <div class="formular ablagefrage">
           <p class="still-text">Wird abgelegt in <b>{wurzel()}{ordner() ? ` / ${ordner()}` : ''}</b>{f.name ? <> als <b>{f.name}</b></> : ''} – im Baum einen anderen Ordner wählen oder unten eintippen.</p>
-          <OrdnerBaum projekt={f.projekt} wurzel={wurzel()} gewaehlt={ordner()} onWahl={setOrdner} onDoppelklick={(x) => { setOrdner(x); void ok(); }} />
+          <OrdnerBaum neuerOrdner projekt={f.projekt} wurzel={wurzel()} gewaehlt={ordner()} onWahl={setOrdner} onDoppelklick={(x) => { setOrdner(x); void ok(); }} />
           <label class="feld"><span>Ordner im Projektordner</span><input value={ordner()} onInput={(e) => setOrdner(e.currentTarget.value)} /></label>
           <Show when={f.eindeutig ?? true}><label class="druck-haken"><input type="checkbox" checked={nicht()} onChange={(e) => setNicht(e.currentTarget.checked)} /> für „{f.titel}“ nicht mehr fragen (Mein Konto → Ablage stellt es zurück)</label></Show>
         </div>

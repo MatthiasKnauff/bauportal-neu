@@ -13,7 +13,7 @@ import { ablageZiel, setAblageZiel } from './dokumentablage';
 import { anzahlMelden } from './ansichtanzahl';
 import { For, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup, onMount, type JSX } from 'solid-js';
 import { auswahlAnlegen } from './baukasten/auswahl';
-import { dateiMenue, dateiTaste, imPapierkorb, ordnerMenue, zugDarf, zugFallen, zugStart, type DateiOrt } from './dateiaktionen';
+import { dateiMenue, dateiTaste, imPapierkorb, neuerOrdner, ordnerMenue, zugDarf, zugFallen, zugStart, type DateiOrt } from './dateiaktionen';
 import { appOeffnen } from './sprung';
 import { createStore } from 'solid-js/store';
 import type { Zeile } from '../kern/befehl';
@@ -64,7 +64,8 @@ export function ordnerKnoten(projekt: string, wurzel: string, dazu: string[] = [
   return [{ id: '', titel: wurzel, kinder: unter('') }];
 }
 /** Ordner im Projektordner wählen (Baum-Baustein, gleicher Speicher wie die Dateien-Ansicht): der gewählte ist vorausgewählt und aufgeklappt. */
-export function OrdnerBaum(p: { projekt: string; wurzel: string; gewaehlt: string; onWahl: (pfad: string) => void; onDoppelklick?: (pfad: string) => void }): JSX.Element {
+/** Stellschraube neuerOrdner: „＋ Neuer Ordner …“ unter dem Baum – im gewählten Ordner, danach gewählt (Wunsch 15.12.2026, Ablegen-Fenster) */
+export function OrdnerBaum(p: { projekt: string; wurzel: string; gewaehlt: string; onWahl: (pfad: string) => void; onDoppelklick?: (pfad: string) => void; neuerOrdner?: boolean }): JSX.Element {
   const [stoerung, setStoerung] = createSignal('');
   const kette = (pfad: string) => ['', ...pfad.split('/').filter(Boolean).map((_, i, t) => t.slice(0, i + 1).join('/'))];
   const holen = (pfad: string) => ordnerHolen(p.projekt, pfad).then(() => setStoerung(''), (e: Error) => setStoerung(e.message));
@@ -75,6 +76,10 @@ export function OrdnerBaum(p: { projekt: string; wurzel: string; gewaehlt: strin
     <div class="ordner-baum">
       <Show when={!stoerung()} fallback={<p class="feld-fehler" role="alert">{stoerung()}</p>}>
         <Baum titel="Ordnerbaum des Projektordners" knoten={ordnerKnoten(p.projekt, p.wurzel, [p.gewaehlt])} gewaehlt={p.gewaehlt} offen={offen} onWahl={p.onWahl} onDoppelklick={p.onDoppelklick} onAuf={(id) => void holen(id)} symbol={() => '▤'} />
+      </Show>
+      <Show when={p.neuerOrdner && darf('dokument', 'schreiben')}>
+        <button type="button" class="knopf klein still" title={`Neuer Ordner in „${p.gewaehlt.split('/').pop() || p.wurzel}“`}
+          onClick={() => neuerOrdner({ projekt: p.projekt, nachher: () => void holen(p.gewaehlt) }, p.gewaehlt, (pfad) => { void holen(p.gewaehlt).then(() => p.onWahl(pfad)); })}>＋ Neuer Ordner …</button>
       </Show>
     </div>
   );

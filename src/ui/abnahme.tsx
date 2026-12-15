@@ -2,7 +2,7 @@
 // Mängel mit Fotos, Erklärung, Unterschreiben. Jede Eingabe gilt sofort (Befehle mit Rückgängig). Sobald Auftraggeber:in oder
 // Auftragnehmer:in unterschrieben hat, ist der Inhalt fest (Sperre im Modell, entschieden in der Datenbank); danach gehen nur noch
 // die übrigen Unterschriften und „Abschließen“. Ergänzungen danach: Nachtrag (eine neue Abnahme mit Bezug).
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { PARTEIEN, alleDa, fehltNoch, gewaehrleistung } from '../module/post/abnahme';
@@ -79,33 +79,12 @@ function Ablauf(p: { id: string }) {
     <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen nurGruppen={['Angaben', 'Teilnehmer:in']} verborgen={['projekt', 'lv']} />
   </>);
 
-  // Mängel: je Mangel eine Zeile, Fotos daran (Original im Projektordner, wie im Bautagebuch); offene Mängel der Firma aus dem Bautagebuch
-  const fotos = (mangel: string) => lebende('foto').filter((f) => f.werte.teil === mangel);
-  const fotosDazu = (mangel: string, dateien: File[]) => void fotosHochladen('/api/foto', { projekt: w().projekt ?? null, bezug_objekt: 'abnahme', bezug: p.id, teil: mangel }, dateien);
-  const ausBautagebuch = () => { const da = new Set(maengel().map((x) => String(x.werte.eintrag ?? '')));
-    return w().firma ? lebende('bericht_eintrag').filter((e) => e.werte.projekt === w().projekt && e.werte.firma === w().firma && e.werte.art === 'mangel' && e.werte.erledigt !== true && !da.has(e.id)) : []; };
-  const uebernehmen = () => { const n = maengel().length;
-    ausfuehrenMehrere(ausBautagebuch().map((e, i) => ({ objekt: 'abnahme_mangel', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: w().projekt ?? null, abnahme: p.id, text: e.werte.text ?? '', reihe: n + i + 1, eintrag: e.id } })),
-      'Offene Mängel aus dem Bautagebuch übernehmen'); };
-  const maengelSchritt = () => (<>
-    <Unterliste titel="Mängel" ohneTitel objekt="abnahme_mangel" fest={{ projekt: w().projekt ?? null, abnahme: p.id }} haupt="text" platzhalter="Mangel – Art und Ort"
-      zusatz={(x) => (<span class="abnahme-fotos">
-        <For each={fotos(x.id)}>{(f) => <img src={`/api/foto/vorschau/${f.id}`} alt={String(f.werte.name ?? '')} />}</For>
-        <Show when={!zu() && darf('foto', 'schreiben')}><button type="button" class="knopf klein still" title="Foto aufnehmen oder wählen" aria-label="Foto zum Mangel"
-          onClick={() => dateiWaehlen('image/*', (d) => fotosDazu(x.id, [d]))}>📷</button></Show>
-      </span>)}
-      neuFotos={darf('foto', 'schreiben') ? (mangel, d) => fotosDazu(mangel, d) : undefined} />
-    <Show when={!maengel().length}><p class="still-text">Noch keine Mängel. Ohne Mängel unter „Erklärung“ „keine Mängel festgestellt“ wählen.</p></Show>
-    <Show when={!zu() && ausBautagebuch().length}>
-      <button type="button" class="knopf klein" onClick={uebernehmen}>Offene Mängel der Firma aus dem Bautagebuch übernehmen ({ausBautagebuch().length})</button>
-    </Show>
-  </>);
+  const maengelSchritt = () => <AbnahmeMaengel id={p.id} />;
 
   // Erklärung: angekreuzt, was zutrifft; die Mängelliste ergibt sich aus den eingetragenen Mängeln
   const erklaerung = () => (<>
     <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen nurGruppen={['Erklärung']} verborgen={['projekt']} />
-    <p class="still-text klein-text">{maengel().length ? `„Die festgestellten Mängel sind in der anliegenden Mängelliste enthalten.“ steht automatisch dabei (${maengel().length}).` : ''}{' '}
-      {(() => { const g = gewaehrleistung(w()); return g ? `Gewährleistungsfrist – Beginn ${de(g.beginn)}, Ende ${de(g.ende)}.` : 'Die Gewährleistung beginnt erst mit der Abnahme („Die Leistungen werden abgenommen“).'; })()}</p>
+    <ErklaerungHinweis id={p.id} />
   </>);
 
   // Unterschreiben: nacheinander am Gerät (Baustein Unterschrift); wer nicht da ist: „nicht anwesend“
@@ -206,4 +185,40 @@ function Ablauf(p: { id: string }) {
       { titel: 'Unterschreiben', inhalt: unterschriften },
     ]} />
   );
+}
+
+/** Mängel der Abnahme (je Mangel eine Zeile, Fotos daran; offene Mängel der Firma aus dem Bautagebuch) – im Ablauf vor Ort und in der Karte
+ *  derselbe Baustein (Wunsch 15.12.2026: in der Karte fehlten die Mängel). */
+export function AbnahmeMaengel(p: { id: string }): JSX.Element {
+  const w = () => sicht.abnahme?.[p.id]?.werte ?? {};
+  const maengel = () => lebende('abnahme_mangel').filter((x) => x.werte.abnahme === p.id);
+  const zu = () => fest('abnahme', w());
+  const fotos = (mangel: string) => lebende('foto').filter((f) => f.werte.teil === mangel);
+  const fotosDazu = (mangel: string, dateien: File[]) => void fotosHochladen('/api/foto', { projekt: w().projekt ?? null, bezug_objekt: 'abnahme', bezug: p.id, teil: mangel }, dateien);
+  const ausBautagebuch = () => { const da = new Set(maengel().map((x) => String(x.werte.eintrag ?? '')));
+    return w().firma ? lebende('bericht_eintrag').filter((e) => e.werte.projekt === w().projekt && e.werte.firma === w().firma && e.werte.art === 'mangel' && e.werte.erledigt !== true && !da.has(e.id)) : []; };
+  const uebernehmen = () => { const n = maengel().length;
+    ausfuehrenMehrere(ausBautagebuch().map((e, i) => ({ objekt: 'abnahme_mangel', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: w().projekt ?? null, abnahme: p.id, text: e.werte.text ?? '', reihe: n + i + 1, eintrag: e.id } })),
+      'Offene Mängel aus dem Bautagebuch übernehmen'); };
+  return (<>
+    <Unterliste titel="Mängel" ohneTitel objekt="abnahme_mangel" fest={{ projekt: w().projekt ?? null, abnahme: p.id }} haupt="text" platzhalter="Mangel – Art und Ort"
+      zusatz={(x) => (<span class="abnahme-fotos">
+        <For each={fotos(x.id)}>{(f) => <img src={`/api/foto/vorschau/${f.id}`} alt={String(f.werte.name ?? '')} />}</For>
+        <Show when={!zu() && darf('foto', 'schreiben')}><button type="button" class="knopf klein still" title="Foto aufnehmen oder wählen" aria-label="Foto zum Mangel"
+          onClick={() => dateiWaehlen('image/*', (d) => fotosDazu(x.id, [d]))}>📷</button></Show>
+      </span>)}
+      neuFotos={darf('foto', 'schreiben') ? (mangel, d) => fotosDazu(mangel, d) : undefined} />
+    <Show when={!maengel().length}><p class="still-text">Noch keine Mängel. Ohne Mängel unter „Erklärung“ „keine Mängel festgestellt“ wählen.</p></Show>
+    <Show when={!zu() && ausBautagebuch().length}>
+      <button type="button" class="knopf klein" onClick={uebernehmen}>Offene Mängel der Firma aus dem Bautagebuch übernehmen ({ausBautagebuch().length})</button>
+    </Show>
+  </>);
+}
+
+/** Unter der Erklärung: der Satz zur Mängelliste (steht von selbst dabei, sobald es Mängel gibt) und die Gewährleistungsfrist. */
+export function ErklaerungHinweis(p: { id: string }): JSX.Element {
+  const w = () => sicht.abnahme?.[p.id]?.werte ?? {};
+  const n = () => lebende('abnahme_mangel').filter((x) => x.werte.abnahme === p.id).length;
+  return <p class="still-text klein-text">{n() ? `„Die festgestellten Mängel sind in der anliegenden Mängelliste enthalten.“ steht automatisch dabei (${n()}).` : ''}{' '}
+    {(() => { const g = gewaehrleistung(w()); return g ? `Gewährleistungsfrist – Beginn ${de(g.beginn)}, Ende ${de(g.ende)}.` : 'Die Gewährleistung beginnt erst mit der Abnahme („Die Leistungen werden abgenommen“).'; })()}</p>;
 }

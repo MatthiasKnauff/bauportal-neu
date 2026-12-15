@@ -1,5 +1,6 @@
 // Versand: Unterlagen wie bisher – vom Rechner dazu, je Datei „Entfernen“, GAEB an/aus; die Mail nimmt genau diese mit – läuft nach ava.mjs
 import { chromium } from 'playwright';
+import { deckblattFuellen } from './deckblatt.mjs';
 import fs from 'node:fs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const fehler = [];
@@ -47,6 +48,7 @@ ok(/2 Dateien/.test(await u.locator('h3').innerText()), 'GAEB aus');
   await z.check(); await a.waitForTimeout(400);
   ok((await snap()).lv.find((x) => x.id === lv.id).werte.online_angebot === true, 'eingeschaltet: am LV gespeichert');
   await z.uncheck(); await a.waitForTimeout(400); }
+await deckblattFuellen(a, B); await a.waitForTimeout(600);   // fürs Deckblatt alles da – sonst fragt erst der Assistent (15.12.2026)
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'An Bieter:innen senden' }).click();
 const m = a.getByRole('dialog', { name: 'Angebotsanfrage an Bieter:innen' }); await m.waitFor();
 const t = await m.innerText();

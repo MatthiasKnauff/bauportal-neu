@@ -1,6 +1,7 @@
 // Mehrere LVs auf einmal (wie bisher): Häkchen an zwei LVs → Firma × LV, eine Mail je Firma mit allen ihren LVs; ＋ fragt eine Firma auch für ein LV an.
 // Dazu: Kachel „Nachverfolgen“ auf der Startseite, „Kopie an mich“ an die eigene Adresse, sonst ans Büro – läuft nach ava.mjs
 import { chromium } from 'playwright';
+import { deckblattFuellen } from './deckblatt.mjs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -47,6 +48,7 @@ if (nurZwei) {
   S = await snap(); ok(!S.angebot.some((x) => !x.geloescht && x.werte.lv === l1.id && x.werte.bieter === nurZwei) && await zeile.getByRole('button', { name: '＋' }).count() === 1, 'Häkchen wieder weg: die Firma ist nicht mehr in LV 1');
   await zeile.getByRole('button', { name: '＋' }).click(); await a.waitForTimeout(400);
 }
+await deckblattFuellen(a, B); await a.waitForTimeout(600);   // fürs Deckblatt alles da – sonst fragt erst der Assistent (15.12.2026)
 await a.locator('.vm').getByRole('button', { name: /senden \(2 LVs\)/ }).click();
 const d = a.getByRole('dialog').filter({ hasText: '2 LVs' }).last(); await d.waitFor();
 ok(/Anhänge je Firma/.test(await d.innerText()), 'Dialog: Anhänge je Firma');

@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-15-deckblatt', zeit: '2026-12-15T12:29', stand: 'NEU', app: 'ava', ansicht: 'versand', titel: 'Versand: alles je LV, Assistent fürs Deckblatt', text: 'Termine, Ausschreibungsdaten und Dateien stehen je LV. Fehlt etwas fürs Deckblatt, fragt beim Senden ein Assistent danach – unterbrechen und später weitermachen geht.' },
+  { id: '2026-12-15-maengelliste', zeit: '2026-12-15T12:29', stand: 'NEU', app: 'post', titel: 'Abnahme: Mängelliste als eigenes Blatt', text: 'Die Mängel stehen auch in der Karte der Abnahme (mit Fotos); im Ausdruck folgt die Mängelliste als eigenes Blatt mit Unterschriften.' },
   { id: '2026-12-15-gespraechsnotiz', zeit: '2026-12-15T10:52', stand: 'a8b6ec1c', app: 'post', titel: 'Gesprächsnotizen unter „Durchführung“', text: 'Eine Gesprächsnotiz wird jetzt unter „4. Durchführung/Gesprächsnotizen“ abgelegt – der Ordner wird vorher gezeigt und lässt sich ändern.' },
   { id: '2026-12-15-versandtermine', zeit: '2026-12-15T10:17', stand: '284ed055', app: 'ava', ansicht: 'versand', titel: 'Termine je LV im Versand', text: 'Abgabe und Rückmeldung stehen jetzt neben jedem LV – auch im gemeinsamen Versand mehrerer LVs.' },
   { id: '2026-12-15-wurzel-unterordner', zeit: '2026-12-15T08:12', stand: '17e89205', app: 'dateien', titel: 'Alle Dateien: Unterordner-Schalter auch in der Wurzel', text: 'Der Schalter „mit Unterordnern / nur dieser Ordner“ steht jetzt auch in der Wurzel des Projekts.' },

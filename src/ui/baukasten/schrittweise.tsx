@@ -8,6 +8,7 @@ export interface Schritt { titel: string; inhalt: () => JSX.Element }
 /** wahl: Schritte auslassen (wie bisher „Schritte wählen“ ⚙ je Benutzer:in) – aus: die Titel der ausgelassenen, setzen: speichert sie. */
 export function Schrittweise(p: { knopf: string; titel: string; schritte: Schritt[]; steuer?: (oeffnen: () => void, waehlen: () => void) => void;
   onZu?: () => void;   // das Fenster ist zu (Fertig, Abbrechen)
+  onFertig?: () => void;   // „Fertig“ im letzten Schritt (nicht „Schließen“) – z. B. danach weitermachen, wofür die Angaben fehlten
   wahl?: { aus: () => string[]; setzen: (aus: string[]) => void } }) {   // mit steuer: Knopf steht woanders (Menüleiste)
   const [nr, setNrRoh] = createSignal<number | null>(null);
   const setNr = (n: number | null) => { setNrRoh(n); if (n === null) p.onZu?.(); };
@@ -27,7 +28,7 @@ export function Schrittweise(p: { knopf: string; titel: string; schritte: Schrit
             <button class="knopf" onClick={() => setNr(null)}>Schließen</button>
             <span class="knopf-paar">
               <button class="knopf" disabled={nr() === 0} onClick={() => setNr(nr()! - 1)}>‹ Zurück</button>
-              <button class="knopf haupt" onClick={() => setNr(letzter() ? null : nr()! + 1)}>{letzter() ? 'Fertig' : 'Weiter ›'}</button>
+              <button class="knopf haupt" onClick={() => { if (!letzter()) { setNr(nr()! + 1); return; } setNr(null); p.onFertig?.(); }}>{letzter() ? 'Fertig' : 'Weiter ›'}</button>
             </span>
           </>}>
           {waehlen() ? (

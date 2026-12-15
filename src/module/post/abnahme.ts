@@ -111,6 +111,8 @@ export function erklaerungsText(w: Werte, maengel: number, datum: (iso: string) 
   return s.join('\n');
 }
 
+const UNTERSCHRIFTEN = PARTEIEN.map((x) => ({ text: x.titel, bild: `unterschrift_${x.k}`, name: `name_${x.k}`, fehlt: `fehlt_${x.k}` }));
+
 export const abnahmeAusdruck: Ausdruck = {
   id: 'post.abnahme', skizzieren: true, titel: 'Abnahmeniederschrift', objekt: 'abnahme', dateiname: 'Abnahme {firma} {abnahme_am}', rolle: 'protokolle', vermerk: 'pdf',
   fuss: '{buero} · {projekt} · Abnahme {firma} vom {abnahme_am}',
@@ -121,8 +123,13 @@ export const abnahmeAusdruck: Ausdruck = {
     { id: 'teilnehmer', art: 'felder', titel: 'Teilnehmer:in', felder: ['teilnehmer_ag', 'teilnehmer_arch', 'teilnehmer_an'] },
     { id: 'erklaerung', art: 'berechnet', quelle: 'abnahme.erklaerung', titel: 'für die Architekt:in/Ingenieur:in' },
     { id: 'an_erklaerung', art: 'text', feld: 'an_erklaerung' },
+    { id: 'unterschriften', art: 'unterschriften', parteien: UNTERSCHRIFTEN },
+    // die Mängelliste als eigenes Blatt wie in der Vorlage des Büros (Wunsch 15.12.2026): nur mit Mängeln, mit Angaben und eigenen Unterschriften
+    { id: 'm_umbruch', art: 'umbruch', nurMit: 'maengel' },
+    { id: 'm_titel', art: 'titel', text: 'Mängelliste zur Abnahmeniederschrift', unter: '{projekt}', nurMit: 'maengel' },
+    { id: 'm_angaben', art: 'felder', felder: ['firma', 'arbeiten', 'auftrag_vom', 'abnahme_am', 'ort'], nurMit: 'maengel' },
     { id: 'maengel', art: 'liste', objekt: 'abnahme_mangel', ueber: 'abnahme', titel: 'Mängel, Art und Ortsbezeichnung', spalten: ['reihe', 'text'] },
-    { id: 'unterschriften', art: 'unterschriften', parteien: PARTEIEN.map((x) => ({ text: x.titel, bild: `unterschrift_${x.k}`, name: `name_${x.k}`, fehlt: `fehlt_${x.k}` })) },
+    { id: 'm_unterschriften', art: 'unterschriften', parteien: UNTERSCHRIFTEN, nurMit: 'maengel' },
     { id: 'fotos', art: 'bilder', objekt: 'foto', ueber: 'bezug', titel: 'Fotos', beschriftung: 'beschriftung', neueSeite: true, nummern: true },
   ],
 };

@@ -109,9 +109,10 @@ function AvaKopf(p: Mitte): JSX.Element {
         <Show when={auftrag()} fallback={<span class="kopf-firma offen">{z().werte.status === 'aufgehoben' ? ['nicht vergeben', NICHT_GRUENDE.find((g) => g.wert && g.wert === z().werte.nicht_vergeben_grund)?.titel, z().werte.nicht_vergeben_am ? `am ${anzeige(modell('lv').felder.find((f) => f.name === 'nicht_vergeben_am')!, z().werte.nicht_vergeben_am)}` : ''].filter(Boolean).join(' · ') : 'noch nicht vergeben'}</span>}>
           {(a) => <span class="kopf-firma">{anzeige(modell('angebot').felder.find((f) => f.name === 'bieter')!, a().werte.bieter)}{a().werte.auftragsdatum ? ` · beauftragt am ${anzeige(modell('angebot').felder.find((f) => f.name === 'auftragsdatum')!, a().werte.auftragsdatum)}` : ''}</span>}
         </Show>
-        {angaben().map(([k, w, t]) => <button type="button" class="kopf-angabe" title={t ? `Eigene Angaben dieses LV: ${t}` : 'Ausschreibungsdaten öffnen'} onClick={datenOeffnen}><small>{k}</small>{w}</button>)}
+        {/* im Versand stehen sie je LV beim LV (Wunsch 15.12.2026) */}
+        {(eigeneWahl() ? [] : angaben()).map(([k, w, t]) => <button type="button" class="kopf-angabe" title={t ? `Eigene Angaben dieses LV: ${t}` : 'Ausschreibungsdaten öffnen'} onClick={datenOeffnen}><small>{k}</small>{w}</button>)}
           <button type="button" class="knopf klein" title="Projektdaten: Bauherr:in, Baustelle, Beteiligte, Termine – gelten für alle Apps des Projekts" onClick={() => projektdatenOeffnen(String(z().werte.projekt))}><Zeichen name="bearbeiten" groesse={14} /> Projektdaten</button>
-          <button type="button" class="knopf klein" title="Ausschreibungsdaten dieses LV: Vergabenummer, Fristen, Ausführung, Kostenansatz" onClick={datenOeffnen}><Zeichen name="bearbeiten" groesse={14} /> Ausschreibungsdaten</button>
+          <Show when={!eigeneWahl()}><button type="button" class="knopf klein" title="Ausschreibungsdaten dieses LV: Vergabenummer, Fristen, Ausführung, Kostenansatz" onClick={datenOeffnen}><Zeichen name="bearbeiten" groesse={14} /> Ausschreibungsdaten</button></Show>
         </span>
       </div>
     )}</Show>

@@ -542,6 +542,23 @@ test('Assistent: Schätzung aus den Angaben, Antworten am Gebäude, ein Plan ers
   } finally { await weg(); }
 });
 
+test('Abnahme: die Mängelliste als eigenes Blatt nach den Unterschriften – nur mit Mängeln (15.12.2026)', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db);
+    const als = { ...leitung, anmeldename: leitung.name, rolle: rolleId('bueroleitung'), admin: false };
+    const [p, a, b] = [randomUUID(), randomUUID(), randomUUID()];
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus Abnahme', nummer: 'A901' } });
+    for (const id of [a, b]) await tun(db, leitung, { objekt: 'abnahme', art: 'anlegen', objektId: id, werte: { projekt: p, arbeiten: 'Außenputz', abnahme_am: '2026-12-15' } });
+    await tun(db, leitung, { objekt: 'abnahme_mangel', art: 'anlegen', werte: { projekt: p, abnahme: a, text: 'Riss am Sockel Nordseite', reihe: 1 } as never });
+    const mit = (await seiteBauen(db, register, als, 'post.abnahme', a)).html, ohne = (await seiteBauen(db, register, als, 'post.abnahme', b)).html;
+    const i = mit.indexOf('Mängelliste zur Abnahmeniederschrift');
+    assert.ok(i > 0 && mit.indexOf('Riss am Sockel Nordseite') > i, 'mit Mängeln: eigenes Blatt, die Mängel darauf');
+    assert.ok(mit.indexOf('data-stelle="unterschriften"') < i && mit.indexOf('data-stelle="m_unterschriften"') > i, 'Unterschriften der Niederschrift davor, eigene danach');
+    assert.ok(!ohne.includes('Mängelliste zur Abnahmeniederschrift') && !ohne.includes('data-stelle="m_unterschriften"'), 'ohne Mängel kein Blatt');
+  } finally { await weg(); }
+});
+
 test('Ablageordner je Vorgangsart: die Gesprächsnotiz unter „4. Durchführung/Gesprächsnotizen“, andere Vorgänge unter „5. Protokolle“ (15.12.2026)', async () => {
   const { db, weg } = await frischeDb();
   try {

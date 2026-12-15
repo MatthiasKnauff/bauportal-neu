@@ -77,6 +77,8 @@ await a.getByRole('dialog', { name: /Druckvorschau/ }).getByRole('button', { nam
 await d.getByRole('button', { name: /Fertig|Weiter/ }).last().click(); await a.waitForTimeout(400);
 // Nachtrag aus der Karte
 const karte = a.locator('.platz-rechts');
+// in der Karte: die Mängel (wie im Ablauf, mit Fotos) und der Satz zur Mängelliste (15.12.2026)
+ok(await karte.locator('.abnahme-maengel').count() === 1 && await karte.locator('.abnahme-maengel input, .abnahme-maengel textarea').count() >= 1, 'Karte: Mängel nach den Teilnehmer:innen');
 await karte.getByRole('button', { name: 'Nachtrag …' }).click(); await a.waitForTimeout(800);
 const nt = (await S()).abnahme.find((x) => x.werte.nachtrag_zu === ab.id);
 ok(!!nt && nt.werte.firma === firma.id && nt.werte.vorbehalt === true && !nt.werte.inhalt_fest, 'Nachtrag: eigene Abnahme mit Bezug, Angaben übernommen');

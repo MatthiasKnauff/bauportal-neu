@@ -1,6 +1,7 @@
 // Online-Angebot beim Versand an Bieter:innen (06.12.2026): ist am LV „Angebot online abgeben lassen“ an, steht in der Mail je Firma
 // ihr eigener Link ({link}); beim Senden entsteht je Firma die Freigabe „angebot“ (gültig bis zur Abgabe). Läuft nach f2.mjs
 import { chromium } from 'playwright';
+import { deckblattFuellen } from './deckblatt.mjs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -18,6 +19,7 @@ await a.waitForTimeout(800);
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
 await a.locator('.vr-lvwahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Malerarbeiten/ }).first().click(); await a.waitForTimeout(300);
+await deckblattFuellen(a, B); await a.waitForTimeout(600);   // fürs Deckblatt alles da – sonst fragt erst der Assistent (15.12.2026)
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'An Bieter:innen senden' }).click();
 const d = a.getByRole('dialog', { name: 'Angebotsanfrage an Bieter:innen' }); await d.waitFor();
 const text = await d.getByLabel('Text', { exact: true }).inputValue();

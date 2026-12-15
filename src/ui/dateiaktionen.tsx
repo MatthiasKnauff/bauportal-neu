@@ -52,7 +52,8 @@ export const einfuegen = (o: DateiOrt, ziel: string) => {
   void aktion({ art: a.art, projekt: a.projekt, pfade: a.pfade, ziel, zielProjekt: o.projekt }, `${titelVon(a.pfade)} ${a.art === 'kopieren' ? 'eingefügt' : 'verschoben'}`, o.nachher);
 };
 export const umbenennen = (o: DateiOrt, pfad: string) => setNameFrage({ titel: 'Umbenennen', wert: name(pfad), ok: (n) => { if (n !== name(pfad)) void aktion({ art: 'umbenennen', projekt: o.projekt, pfade: [pfad], name: n }, `Umbenannt in „${n}“`, o.nachher); } });
-export const neuerOrdner = (o: DateiOrt, ziel: string) => setNameFrage({ titel: 'Neuer Ordner', wert: 'Neuer Ordner', ok: (n) => void aktion({ art: 'ordner', projekt: o.projekt, ziel, name: n }, `Ordner „${n}“ angelegt`, o.nachher) });
+/** danach: der neue Ordner (z. B. im Ablegen-Fenster gleich gewählt, 15.12.2026) */
+export const neuerOrdner = (o: DateiOrt, ziel: string, danach?: (pfad: string) => void) => setNameFrage({ titel: 'Neuer Ordner', wert: 'Neuer Ordner', ok: (n) => void aktion({ art: 'ordner', projekt: o.projekt, ziel, name: n }, `Ordner „${n}“ angelegt`, o.nachher).then((neu) => { if (neu[0]) danach?.(neu[0]); }) });
 export const loeschen = (o: DateiOrt, pfade: string[]) => { if (pfade.length) void aktion({ art: 'loeschen', projekt: o.projekt, pfade }, `${titelVon(pfade)} in den Papierkorb gelegt`, o.nachher); };
 export const wiederherstellen = (o: DateiOrt, pfade: string[]) => { if (pfade.length) void aktion({ art: 'wiederherstellen', projekt: o.projekt, pfade }, `${titelVon(pfade)} wiederhergestellt`, o.nachher); };
 /** zielProjekt: vorgewählt (z. B. das Projekt, in das eine Akquise umgewandelt wurde) – sonst derselbe Ort */
