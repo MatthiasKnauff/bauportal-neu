@@ -74,6 +74,8 @@ ok(!!(await S()).eingang.find((x) => x.id === m2).werte.aufgabe, 'Menüleiste: T
 // Doppelklick (11.12.2026): die Mail in einem eigenen Fenster, mit dem Text; schließen über ✕
 { await a.locator('.ml-zeile', { hasText: 'Statik Anbau' }).first().dblclick(); const f = a.locator('.schwebefenster', { has: a.locator('.ml-fenster') }); await f.waitFor(); await a.waitForTimeout(500);
   ok(/Statik Anbau/.test(await f.innerText()) && /Positionspläne/.test(await f.locator('.ml-text').innerText()), 'Doppelklick: Mail im eigenen Fenster mit Text');
+  ok(await f.getByRole('toolbar').getByRole('button', { name: /Drucken/ }).count() === 1 && await f.locator('.ml-zuordnung').count() === 1, 'Fenster: eigene Knopfleiste mit Drucken, Karte „Zuordnung“');
+  { const fb = await f.locator('.schwebefenster-inhalt').boundingBox(), mb = await f.locator('.ml-fenster').boundingBox(); ok(Math.abs((mb.y + mb.height) - (fb.y + fb.height)) < 4, 'Fenster: Inhalt füllt das Fenster'); }
   await f.getByRole('button', { name: 'Fenster schließen' }).click(); await a.waitForTimeout(300);
   ok(await a.locator('.ml-fenster').count() === 0, 'Fenster wieder zu'); }
 { const L = a.getByRole('toolbar', { name: 'Menüleiste' }), vorher = await a.locator('.ml-zeile').count();

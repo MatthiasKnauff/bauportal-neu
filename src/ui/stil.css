@@ -3520,12 +3520,15 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ml-kopf { display: flex; gap: calc(8 * var(--px)); } .ml-kopf b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ml-kopf small { color: var(--text-still); white-space: nowrap; }
 .ml-betreff { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ml-projekt { color: var(--text-still); } .ml-projekt.ohne { color: var(--gefahr); }
 .ml-leer { padding: calc(16 * var(--px)); }
-.ml-rechts { display: flex; flex-direction: column; gap: calc(10 * var(--px)); }
+.ml-rechts { display: flex; flex-direction: column; gap: calc(10 * var(--px)); height: 100%; min-height: 0; }
+/* bündig mit der Unterkante der Mitte (Wunsch 15.12.2026): die Mail füllt den Platz, ihr Text rollt in sich; die Zuordnung darunter in ihrer Höhe */
+.ml-mail { flex: 1; min-height: calc(240 * var(--px)); } .ml-mail > .karte-inhalt { display: flex; flex-direction: column; min-height: 0; } .ml-zuordnung { flex: none; }
+.ml-mail .ml-html, .ml-mail .ml-text { flex: 1; height: auto; max-height: none; min-height: calc(160 * var(--px)); }
 /* Lesen in voller Höhe (Wunsch 11.12.2026): der Text nutzt, was unter Kopf und Leiste frei ist – vorher endete er bei 60 % der Höhe */
 .ml-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; border-top: 1px solid var(--rand); padding-top: calc(10 * var(--px)); max-height: calc(100vh - 330 * var(--px)); min-height: calc(160 * var(--px)); overflow: auto; }
 .ml-html { display: block; width: 100%; height: calc(100vh - 360 * var(--px)); min-height: calc(260 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: #fff; }
 .ml-leiste { display: flex; gap: calc(6 * var(--px)); justify-content: flex-end; margin: 0 0 calc(4 * var(--px)); }
-.ml-fenster { padding: 0 calc(12 * var(--px)) calc(12 * var(--px)); height: 100%; overflow: auto; } .ml-fenster .ml-html { height: calc(100% - 150 * var(--px)); min-height: calc(320 * var(--px)); } .ml-fenster .ml-text { max-height: none; }
+.ml-fenster { padding: 0 calc(12 * var(--px)) calc(12 * var(--px)); flex: 1; min-height: 0; display: flex; flex-direction: column; }   /* der Inhalt füllt das Fenster (15.12.2026) */
 .ml-anhaenge { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin-top: calc(8 * var(--px)); }
 .ml-editor-rahmen { border: 1px solid var(--rand-stark); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--flaeche); }
 .ml-fmt-leiste { display: flex; gap: 2px; padding: calc(4 * var(--px)); border-bottom: 1px solid var(--rand); } .ml-fmt { min-width: calc(30 * var(--px)); }

@@ -743,7 +743,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
     details: (_, heftzwecke, standard) => bieterAdresse(heftzwecke) ?? standard(), detailsOhneWahl: bieterAdresse,
     detailsHinweis: 'Ein Leistungsverzeichnis in der Liste wählen. Bieter:innen oben mit „Bieter:in“ dazunehmen; Rückmeldung, Nachfassen und Eingang direkt in der Tabelle.' },
   'post.mails': { mitte: (m) => <MailsMitte {...m} />, links: (m) => <MailsLinks {...m} />, linksTitel: 'Postfächer', ohneNeu: true, ohneDrucken: true,
-    details: (z, heftzwecke, standard) => <MailLesen z={z} heftzwecke={heftzwecke} standard={standard} />, detailsOhneWahl: () => <MailOhneWahl /> },
+    details: (z, heftzwecke) => <MailLesen z={z} heftzwecke={heftzwecke} />, detailsOhneWahl: () => <MailOhneWahl /> },
   'post.offen': { mitte: (m) => <AllesOffen {...m} />, menueMitte: () => <OffenSuche />, neuTitel: 'To-do', ohneDrucken: true, detailsOhneWahl: (heftzwecke) => offenGewaehlt() ? <OffenDetails heftzwecke={heftzwecke} /> : undefined,
     detailsHinweis: 'Einen Punkt anklicken – hier steht dann, worum es geht: die Karte der Aufgabe, des Mangels oder Vorgangs; bei Termin und Verzug der Weg zur Terminrüge.' },
   'post.verlauf': { mitte: (m) => <PostVerlauf {...m} />, ohneNeu: true, detailsHinweis: 'Einen Vorgang anklicken – hier steht dann seine Karte; eine Nachricht öffnet sich im eigenen Fenster.' },

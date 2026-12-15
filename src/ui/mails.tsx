@@ -2,6 +2,9 @@
 // Posteingang und Gesendet) und was im Postausgang noch zurückholbar ist, in der Mitte die Mails, rechts die gewählte zum Lesen und das
 // Schreiben. Text und Anhänge holt der Server beim Öffnen (server/mailclient.ts); gelesen/ungelesen gilt je Person.
 import { MailText } from './baukasten/mailtext';
+import { Menueleiste, type Knopf } from './baukasten/menueleiste';
+import { Detailkarte } from './baukasten/detailkarte';
+import { htmlText } from '../kern/xml';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import type { Zeile } from '../kern/befehl';
@@ -20,7 +23,7 @@ import { Zeichen } from './baukasten/zeichen';
 import { woerter } from './baukasten/schlagworte';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
-import { darf, ich, neueKennung, ruf, zustand } from './unterbau/api';
+import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 import { PostVerlauf, VERLAUF_ARTEN, alleProjekte, verlaufPasst, verlaufZeilen, type VerlaufArt } from './post';
@@ -148,23 +151,30 @@ function MailListe(m: Mitte): JSX.Element {
   const gewaehlt = () => (m.gewaehlt() ? sicht.eingang?.[m.gewaehlt()!] : undefined);
   // von außen gewählt (Widget, Suche): sein Posteingang
   createEffect(() => { const z = gewaehlt(), a = String(z?.werte.postfach ?? '').toLowerCase(); if (a && aktuell() !== `ein:${a}`) untrack(() => setOrdner(`ein:${a}`)); });
-  const inhalt = () => (gelesen()?.id === m.gewaehlt() ? gelesen()!.i : undefined);
+  /** die Knöpfe zu einer Mail – in der Menüleiste (die gewählte) und im Mail-Fenster (die dort offene), Wunsch 15.12.2026 */
+  const mailKnoepfe = (z: () => Zeile | undefined, d: () => Direkt | null): Knopf[] => {
+    const inhaltZu = (id: string) => (gelesen()?.id === id ? gelesen()!.i : undefined);
+    const mitMail = (f: (z: Zeile) => void) => () => { const x = z(); if (x) f(x); else hinweis('Erst eine Mail anklicken.'); };
+    // Antworten und Weiterleiten gehen auch bei einer Mail ohne Eintrag (direkt aus dem Postfach)
+    const mitJederMail = (f: (z: Zeile, i?: Inhalt) => void) => () => { const x = z(), y = d();
+      if (x) f(x, inhaltZu(x.id)); else if (y?.live) f(alsZeile(y.live), inhaltZu(`d:${y.mid}`)); else hinweis('Erst eine Mail im Posteingang anklicken.'); };
+    return [
+      { titel: 'Antworten', zeichen: 'senden', gruppe: 'Mail', amHandy: true, tun: mitJederMail((x, i) => setEntwurf(antwort(x, 'antworten', i))) },
+      { titel: 'Allen antworten', zeichen: 'senden', gruppe: 'Mail', tun: mitJederMail((x, i) => setEntwurf(antwort(x, 'allen', i))) },
+      { titel: 'Weiterleiten', zeichen: 'senden', gruppe: 'Mail', tun: mitJederMail((x, i) => setEntwurf(antwort(x, 'weiter', i))) },
+      ...(schreiben ? [
+        { titel: 'Erledigt', zeichen: 'erledigt', gruppe: 'Bearbeiten', tun: mitMail((x) => ausfuehren({ objekt: 'eingang', art: 'aendern', objektId: x.id, werte: { erledigt: x.werte.erledigt !== true } }, x.werte.erledigt ? 'Mail wieder offen' : 'Mail erledigt')) },
+        { titel: 'Ungelesen', gruppe: 'Bearbeiten', tun: () => { const x = z(), l = d()?.live;
+          if (x) gelesenSetzen({ z: x }, false); else if (l) gelesenSetzen({ l }, false); else hinweis('Erst eine Mail anklicken.'); } },
+        { titel: 'To-do daraus', zeichen: 'aufgabe', gruppe: 'Bearbeiten', tun: mitMail(todoAusMail) },
+      ] : []),
+      { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: mitJederMail((x, i) => void mailDrucken(x, i, d())) },
+    ];
+  };
   const schreiben = darf('eingang', 'schreiben');
-  const mitMail = (f: (z: Zeile) => void) => () => { const z = gewaehlt(); if (z) f(z); else hinweis('Erst eine Mail anklicken.'); };
-  // Antworten und Weiterleiten gehen auch bei einer Mail ohne Eintrag (direkt aus dem Postfach)
-  const mitJederMail = (f: (z: Zeile, i?: Inhalt) => void) => () => { const z = gewaehlt(), d = direktWahl();
-    if (z) f(z, inhalt()); else if (d?.live) f(alsZeile(d.live), gelesen()?.id === `d:${d.mid}` ? gelesen()!.i : undefined); else hinweis('Erst eine Mail im Posteingang anklicken.'); };
   createEffect(() => m.setKnoepfe([
     { titel: 'Neue Mail', zeichen: 'neu', gruppe: 'Neu', haupt: true, handyPlus: true, tun: () => { m.onWahl(null); setDirektWahl(null); setEntwurf({ an: '', cc: '', betreff: '', text: signatur(), von: standardVon() }); } },
-    { titel: 'Antworten', zeichen: 'senden', gruppe: 'Mail', amHandy: true, tun: mitJederMail((z, i) => setEntwurf(antwort(z, 'antworten', i))) },
-    { titel: 'Allen antworten', zeichen: 'senden', gruppe: 'Mail', tun: mitJederMail((z, i) => setEntwurf(antwort(z, 'allen', i))) },
-    { titel: 'Weiterleiten', zeichen: 'senden', gruppe: 'Mail', tun: mitJederMail((z, i) => setEntwurf(antwort(z, 'weiter', i))) },
-    ...(schreiben ? [
-      { titel: 'Erledigt', zeichen: 'erledigt', gruppe: 'Bearbeiten', tun: mitMail((z) => ausfuehren({ objekt: 'eingang', art: 'aendern', objektId: z.id, werte: { erledigt: z.werte.erledigt !== true } }, z.werte.erledigt ? 'Mail wieder offen' : 'Mail erledigt')) },
-      { titel: 'Ungelesen', gruppe: 'Bearbeiten', tun: () => { const z = gewaehlt(), l = direktWahl()?.live;
-        if (z) gelesenSetzen({ z }, false); else if (l) gelesenSetzen({ l }, false); else hinweis('Erst eine Mail anklicken.'); } },
-      { titel: 'To-do daraus', zeichen: 'aufgabe', gruppe: 'Bearbeiten', tun: mitMail(todoAusMail) },
-    ] : []),
+    ...mailKnoepfe(gewaehlt, direktWahl),
     // Wunsch 11.12.2026: die Liste nach Projekten gegliedert (gemerkt) – „ohne Projekt“ zuerst, darunter je Projekt, die neueste Mail bestimmt die Folge
     { titel: 'Nach Projekten', zeichen: 'projekte', gruppe: 'Ansicht', an: nachProjekten(), hilfe: 'Die Mails nach Projekten gliedern – ein Klick auf die Überschrift klappt ein Projekt zu', tun: () => { setNachProjekten(!nachProjekten()); merken('bp.mails.nachprojekten', nachProjekten()); } },
     { titel: 'Jetzt abrufen', zeichen: 'aktualisieren', gruppe: 'Postfach', rechts: true, tun: () => { if (aktuell().startsWith('aus:')) void refetch(); else void ruf<{ neu: number; fehler: string[] }>('/api/eingang/abrufen', {}).then((r) => { void eingangNeu(); hinweis(r.fehler.length ? r.fehler.join(' · ') : r.neu ? `${r.neu} neue Mail${r.neu === 1 ? '' : 's'}` : 'Keine neuen Mails.'); }, fehlerMelden); } },
@@ -224,8 +234,24 @@ function MailListe(m: Mitte): JSX.Element {
       <Schreiben e={e} /></Schwebefenster>}</Show>
     {/* Doppelklick: die Mail in einem eigenen Fenster – groß zum Lesen, mit „Loslösen“ auch auf den zweiten Bildschirm */}
     <Show when={mailFenster()} keyed>{(f) => <Schwebefenster titel="Mail" schluessel="mail" breite={900} hoehe={720} onZu={() => setMailFenster(null)}>
-      <div class="ml-fenster">{'z' in f ? <MailLesen z={f.z} imFenster heftzwecke={() => null} standard={() => null} /> : <DirektLesen d={f.d} />}</div></Schwebefenster>}</Show>
+      {/* eigene Knöpfe wie in der Menüleiste, für die Mail in diesem Fenster (Wunsch 15.12.2026) */}
+      <Menueleiste knoepfe={mailKnoepfe(() => ('z' in f ? sicht.eingang?.[f.z.id] : undefined), () => ('d' in f ? f.d : null))} />
+      <div class="ml-fenster">{'z' in f ? <MailLesen z={f.z} imFenster heftzwecke={() => null} /> : <DirektLesen d={f.d} imFenster />}</div></Schwebefenster>}</Show>
   </>);
+}
+
+/** Eine Mail drucken (Wunsch 15.12.2026): Kopf (Betreff, Von, Eingang, An) und der Text so, wie er geschrieben wurde – über den Druck des Browsers.
+ *  Ein Rahmen ohne Skripte; gedruckt wird von hier aus. */
+async function mailDrucken(z: Zeile, i: Inhalt | undefined, d: Direkt | null): Promise<void> {
+  const adresse = sicht.eingang?.[z.id] ? `/api/mail/html?id=${encodeURIComponent(z.id)}` : d ? `/api/mail/html?pf=${encodeURIComponent(d.pf)}&mid=${encodeURIComponent(d.mid)}` : null;
+  const html = adresse && !i?.nurVorschau ? (await ruf<{ html: string }>(adresse).catch(() => ({ html: '' }))).html : '';
+  const kopf = [['Betreff', String(z.werte.betreff ?? '')], ['Von', `${vonText(z)} <${String(z.werte.von ?? '')}>`], ['Eingang', zeitText(z.werte.zeit)], ...(i?.an.length ? [['An', i.an.join(', ')]] : [])]
+    .map(([k, v]) => `<tr><th>${htmlText(k!)}</th><td>${htmlText(v!)}</td></tr>`).join('');
+  const rahmen = document.createElement('iframe');
+  rahmen.setAttribute('sandbox', 'allow-modals allow-same-origin'); rahmen.style.cssText = 'position:fixed;width:0;height:0;border:0;';
+  rahmen.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${htmlText(String(z.werte.betreff ?? 'Mail'))}</title><style>body{font-family:Arial,sans-serif;font-size:11pt;margin:15mm}table.kopf{border-collapse:collapse;margin-bottom:6mm}table.kopf th{text-align:left;padding:1mm 4mm 1mm 0;color:#555;font-weight:normal}pre{white-space:pre-wrap;font-family:inherit}</style></head><body><table class="kopf">${kopf}</table><hr>${html || `<pre>${htmlText(i?.text ?? '')}</pre>`}</body></html>`;
+  rahmen.onload = () => { rahmen.contentWindow?.print(); setTimeout(() => rahmen.remove(), 60000); };
+  document.body.appendChild(rahmen);
 }
 
 /** Anhänge, die sich ablegen lassen (wie beim Hineinziehen: PDF und Bilder). */
@@ -243,12 +269,14 @@ async function imProjektordner(url: string, name: string, mail: Zeile): Promise<
 const [mailFenster, setMailFenster] = createSignal<{ z: Zeile } | { d: Direkt } | null>(null);
 
 /** Rechts: die gewählte Mail zum Lesen (Text und Anhänge vom Server), darunter das Schreiben, wenn gerade geantwortet wird. */
-export function MailLesen(p: { z: Zeile; heftzwecke: () => JSX.Element; standard: () => JSX.Element; imFenster?: boolean }): JSX.Element {
+/** unter der Mail: nur, was man an ihr einstellt – Betreff und Absender stehen schon oben (Wunsch 15.12.2026: sah aus wie zwei Mails) */
+const ZUORDNUNG = ['projekt', 'stichworte', 'vorgang', 'aufgabe', 'erledigt'];
+export function MailLesen(p: { z: Zeile; heftzwecke: () => JSX.Element; imFenster?: boolean }): JSX.Element {
   const [i] = createResource(() => p.z.id, (id) => ruf<Inhalt>(`/api/mail/inhalt?id=${encodeURIComponent(id)}`).then((x) => { setGelesen({ id, i: x }); return x; },
     (e: Error) => ({ text: e.message, anhaenge: [], an: [], cc: [], nurVorschau: true })));
   return <div class="ml-rechts">
     <Show when={!p.imFenster && schreibenRechts() && entwurf()} keyed>{(e) => <Schreiben e={e} />}</Show>
-    <Kartenrahmen label="Mail" titel={String(p.z.werte.betreff ?? '(ohne Betreff)')} heftzwecke={p.heftzwecke()}>
+    <Kartenrahmen label="Mail" klasse="ml-mail" breit={p.imFenster} titel={String(p.z.werte.betreff ?? '(ohne Betreff)')} heftzwecke={p.heftzwecke()}>
       <p class="still-text">Von {vonText(p.z)} &lt;{String(p.z.werte.von ?? '')}&gt; · {zeitText(p.z.werte.zeit)}<Show when={i()?.an.length}> · an {i()!.an.join(', ')}</Show></p>
       <MailText adresse={i() && !i()!.nurVorschau ? `/api/mail/html?id=${encodeURIComponent(p.z.id)}` : null} text={i()?.text} laedt={i.loading} />
       <Show when={i()?.nurVorschau}><p class="still-text klein-text">Nur die Vorschau – der ganze Text kommt bei Mails, die ab jetzt eingehen.</p></Show>
@@ -260,8 +288,8 @@ export function MailLesen(p: { z: Zeile; heftzwecke: () => JSX.Element; standard
             onClick={() => void imProjektordner(url, a.name, p.z)}><Zeichen name="dateien" groesse={15} /></button></Show>
         </span>; }}</For></div></Show>
     </Kartenrahmen>
-    {/* Projekt, Vorgang, Aufgabe, Erledigt: die übliche Karte der Mail */}
-    {p.standard()}
+    <Kartenrahmen label="Zuordnung" titel="Zuordnung" breit={p.imFenster} klasse="ml-zuordnung">
+      <Detailkarte modell={modell('eingang')} zeile={p.z} ohneKopf ohneRahmen nurFelder={ZUORDNUNG} /></Kartenrahmen>
   </div>;
 }
 /** Rechts ohne gewählte Mail: eine neue Mail, eine direkt aus dem Postfach (Gesendet, Posteingang ohne Eintrag) oder der Hinweis. */
@@ -273,7 +301,7 @@ export function MailOhneWahl(): JSX.Element {
 const OHNE_PROJEKT = { wert: '', titel: '– ohne Projekt –' };
 
 /** Eine Mail direkt aus dem Postfach lesen; aus dem Posteingang lässt sie sich einem Projekt zuordnen – dann steht sie im Posteingang des Bauportals. */
-function DirektLesen(p: { d: Direkt }): JSX.Element {
+function DirektLesen(p: { d: Direkt; imFenster?: boolean }): JSX.Element {
   const d = p.d;
   const [i] = createResource(() => d.mid, (mid) => ruf<Inhalt>(`/api/mail/inhalt?pf=${encodeURIComponent(d.pf)}&mid=${encodeURIComponent(mid)}${d.live ? `&mail=${encodeURIComponent(d.live.id)}` : ''}`)
     .then((x) => { setGelesen({ id: `d:${mid}`, i: x }); if (d.live) setLiveGelesen((g) => ({ ...g, [d.live!.id]: true })); return x; }, (x: Error) => ({ text: d.live?.vorschau || x.message, anhaenge: [], an: [], cc: [], nurVorschau: true })));
@@ -283,7 +311,7 @@ function DirektLesen(p: { d: Direkt }): JSX.Element {
       zeit: l.zeit, art: 'Nachricht', projekt: projekt || null, grund: projekt ? 'von Hand zugeordnet' : 'von Hand: ohne Projekt', vorschau: l.vorschau, anhaenge: l.anhaenge || null, link: l.link || null, postfach: l.postfach, mail_id: l.id,
       quelle_id: l.quelle, verlauf: l.verlauf ?? null, gelesen: true, erledigt: false } }, projekt ? `Mail „${l.betreff}“ zugeordnet` : `Mail „${l.betreff}“ ohne Projekt`);
     setDirektWahl(null); };
-  return <div class="ml-rechts"><Kartenrahmen label={d.art} titel={d.betreff || '(ohne Betreff)'}>
+  return <div class="ml-rechts"><Kartenrahmen label={d.art} klasse="ml-mail" breit={p.imFenster} titel={d.betreff || '(ohne Betreff)'}>
     <p class="still-text">{d.kopf} · {zeitText(d.zeit)}<Show when={d.live && i()?.an.length}> · an {i()!.an.join(', ')}</Show></p>
     <Show when={d.live && darf('eingang', 'schreiben')}>
       <label class="ml-zuordnen">Projekt <Auswahlliste titel="Projekt" wert={d.live?.projekt ?? ''} optionen={[OHNE_PROJEKT, ...projekte()]} onWert={(v) => { if (v !== (d.live?.projekt ?? '')) zuordnen(v); }} /></label></Show>
