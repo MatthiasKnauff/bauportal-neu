@@ -156,5 +156,14 @@ await a.getByRole('tab', { name: 'Übersicht', exact: true }).click(); await a.w
   if (re) { const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'honorar.mahnung', objekt: re.id } });
     ok(r.status() === 200 && (await r.body()).subarray(0, 5).toString() === '%PDF-', 'Zahlungserinnerung als PDF ' + (r.status() === 200 ? '' : (await r.text()).slice(0, 200))); }
   else ok(false, 'keine Honorarrechnung für die Zahlungserinnerung'); }
+// wie bisher (15.12.2026): Rechnungen am Auftrag als Liste mit ihren Knöpfen, Schritt Abrechnung mit den Zahlen, „Neue Version“ im Angebot
+await a.goto(B + '/?app=honorar&ansicht=auftraege'); await a.waitForTimeout(1500);
+{ const ne = a.locator('.ho-links-auftrag', { hasText: 'Neubau EFH' }); if (await ne.count()) { await ne.click(); await a.waitForTimeout(600); }
+  const mk = a.locator('.ho-mitte');
+  ok(await mk.locator('.ho-re-liste tbody tr').count() >= 1 && await mk.locator('.ho-re-liste').getByRole('button', { name: 'PDF …' }).count() >= 1, 'am Auftrag: Rechnungen als Liste mit PDF und Knöpfen');
+  await mk.locator('.abfolge').getByRole('button', { name: /Abrechnung/ }).click(); await a.waitForTimeout(300);
+  ok(/erbracht/.test(await mk.locator('.ho-abr').innerText().catch(() => '')) && await mk.locator('.ho-schritt').getByRole('button', { name: '＋ Abschlag' }).count() === 1, 'Schritt Abrechnung: erbracht, netto, abgerechnet, offen – „＋ Abschlag“');
+  await mk.locator('.abfolge').getByRole('button', { name: /Angebot/ }).click(); await a.waitForTimeout(300);
+  ok(await mk.locator('.ho-schritt').getByRole('button', { name: 'Neue Version' }).count() === 1, 'Schritt Angebot: „Neue Version“'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

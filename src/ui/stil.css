@@ -3670,3 +3670,11 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ho-links-auftrag:hover { background: var(--still-hell); } .ho-links-auftrag.gewaehlt { background: var(--akzent-hell); font-weight: 600; }
 .ho-links-auftrag small { font-weight: 400; font-size: calc(12 * var(--px)); }
 .ho-links-ue { text-align: left; }
+.ho-abr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(10 * var(--px)); margin: calc(6 * var(--px)) 0; }
+.ho-abr dt { font-size: calc(12 * var(--px)); color: var(--text-still); } .ho-abr dd { margin: 0; padding: calc(6 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); font-variant-numeric: tabular-nums; }
+.ho-re-kopf { justify-content: space-between; align-items: baseline; }
+.ho-re-liste { width: 100%; border-collapse: collapse; font-size: calc(13.5 * var(--px)); margin: calc(6 * var(--px)) 0; }
+.ho-re-liste th { text-align: left; font-weight: 600; color: var(--text-still); font-size: calc(12 * var(--px)); border-bottom: 1px solid var(--rand); padding: calc(4 * var(--px)); }
+.ho-re-liste td { border-bottom: 1px solid var(--rand); padding: calc(5 * var(--px)) calc(4 * var(--px)); vertical-align: top; } .ho-re-liste td.zahl, .ho-re-liste th.zahl { text-align: right; white-space: nowrap; }
+.ho-re-knoepfe { flex-wrap: wrap; gap: calc(4 * var(--px)); }
+.ho-ue-hinweis { display: flex; align-items: center; justify-content: space-between; gap: calc(10 * var(--px)); flex-wrap: wrap; margin: var(--aussen) var(--aussen) 0; }

@@ -70,6 +70,21 @@ const tageBis = (iso: unknown) => (iso ? Math.round((new Date(`${String(iso)}T12
 
 /** Oben in der Karte (wie bisher „Honorar in Schritten“): die Stufenleiste – ein Klick zeigt den Schritt, darunter steht nur dieser
  *  Schritt mit seinen Angaben und Knöpfen; „Weiter ›“ setzt die nächste Stufe, „Als aktuellen Schritt setzen“ einen anderen. */
+/** Schritt Abrechnung (wie bisher): erbracht, Honorar netto, abgerechnet, offen (brutto) – darunter „＋ Abschlag“ und „Schlussrechnung“. */
+function AbrechnungZahlen(p: { z: Zeile }) {
+  const zeiten = zeitenVon(() => p.z);
+  const k = createMemo(() => rechne(auftragAus(p.z.werte), zeiten()?.je ?? {}, nkAufwandVon(p.z.id)));
+  const re = () => rechnungenVon(p.z.id).filter((r) => r.werte.status !== 'storniert' && r.werte.status !== 'entwurf');
+  const abgerechnet = () => re().reduce((s, r) => s + zahl(r.werte.betrag), 0);
+  const offen = () => re().filter((r) => r.werte.status !== 'bezahlt').reduce((s, r) => s + zahl(r.werte.betrag) * (1 + MWST / 100), 0);
+  return (<>
+    <dl class="ho-abr"><div><dt>erbracht</dt><dd>{euro0(k().erbracht)}</dd></div><div><dt>Honorar netto</dt><dd>{euro0(k().netto)}</dd></div>
+      <div><dt>abgerechnet</dt><dd>{euro0(abgerechnet())}</dd></div><div><dt>offen (brutto)</dt><dd>{euro0(offen())}</dd></div></dl>
+    <Show when={darf('honorar_rechnung', 'schreiben')}><div class="reihe">
+      <button type="button" class="knopf klein" onClick={() => rechnungAnlegen(p.z, 'abschlag', zeiten()?.je ?? {})}>＋ Abschlag</button>
+      <button type="button" class="knopf klein" onClick={() => rechnungAnlegen(p.z, 'schluss', zeiten()?.je ?? {})}>Schlussrechnung</button></div></Show>
+  </>);
+}
 function Stufen(p: { z: Zeile }) {
   const st = () => String(p.z.werte.status || 'anfrage'), cur = () => (st() === 'abgelehnt' ? 'angebot' : st());
   const zeig = () => { const g = gezeigt()[p.z.id]; return g && g.bei === st() ? g.s : cur(); }, i = () => STUFEN.findIndex(([k]) => k === zeig()), c = () => STUFEN.findIndex(([k]) => k === cur());
@@ -90,12 +105,14 @@ function Stufen(p: { z: Zeile }) {
           <p class="klein-text">Versionen: {versionen().length ? `${versionen().length}${gilt() ? ` · gilt: ${String(gilt()!.werte.name ?? '')}` : ''}` : 'noch keine'}
             <Show when={bf() != null && st() === 'angebot'}> · <span classList={{ 'warn-text': bf()! < 7 }}>{bf()! < 0 ? 'Bindefrist abgelaufen' : `noch ${bf()} Tag${bf() === 1 ? '' : 'e'} gebunden`}</span></Show></p>
         </Show>
+        <Show when={zeig() === 'abrechnung'}><AbrechnungZahlen z={p.z} /></Show>
         <Show when={zeig() === 'beauftragt'}><p class="klein-text">beauftragte Version: {gilt() ? String(gilt()!.werte.name ?? '') : versionen().length ? 'keine als „gilt“ markiert' : 'der jetzige Stand'}</p></Show>
         <Show when={gruppe()} fallback={<p class="still-text">{zeig() === cur() ? 'Der Auftrag ist abgeschlossen.' : 'Nach der Schlussrechnung hier abschließen.'}</p>}>
           <Detailkarte modell={modell('honorar_auftrag')} zeile={p.z} ohneKopf ohneRahmen nurGruppen={[gruppe()!]} verborgen={['projekt']} />
         </Show>
         <Show when={schreiben()}><div class="reihe">
           <Show when={zeig() === 'angebot'}>
+            <Show when={darf('honorar_version', 'schreiben')}><button type="button" class="knopf klein" title="Den jetzigen Stand als Version festhalten (z. B. „Angebot 2“)" onClick={() => neueVersion(p.z)}>Neue Version</button></Show>
             <button type="button" class="knopf klein" title="Honorarangebot als PDF – drucken, senden, ablegen" onClick={() => druckOeffnen('honorar.angebot', p.z.id)}>Angebot (PDF) …</button>
             <Show when={st() === 'angebot'}><button type="button" class="knopf klein" onClick={() => setzen(p.z, { status: 'abgelehnt', abgelehnt_datum: p.z.werte.abgelehnt_datum || heuteIso() }, 'Angebot abgelehnt')}>abgelehnt</button></Show>
             <Show when={st() === 'abgelehnt'}><span class="warn-text">abgelehnt{p.z.werte.abgelehnt_grund ? `: ${String(p.z.werte.abgelehnt_grund)}` : ''}</span><button type="button" class="knopf klein" onClick={() => setzen(p.z, { status: 'angebot' }, 'Wieder Angebot')}>wieder öffnen</button></Show>
@@ -169,14 +186,21 @@ function FachplanerAmAuftrag(p: { z: Zeile; mitNeu?: boolean }) {
   </Show>;
 }
 
+const RE_STAND: Record<string, string> = { entwurf: 'Entwurf', gestellt: 'gestellt', bezahlt: 'bezahlt', storniert: 'storniert' };
 /** Rechnungen am Auftrag: kurz je Rechnung, dazu „Abschlag anlegen“ und „Schlussrechnung“. */
 function RechnungenAmAuftrag(p: { z: Zeile; zeiten: () => Record<string, Zeitsumme> }) {
   const l = () => rechnungenVon(p.z.id);
   return (
     <div class="ho-rechnungen">
-      <h4>Rechnungen</h4>
+      <div class="reihe ho-re-kopf"><h4>Rechnungen</h4><span class="still-text klein-text">{(() => { const g = l().filter((r) => r.werte.status !== 'storniert' && r.werte.status !== 'entwurf'), n = g.reduce((s, r) => s + zahl(r.werte.betrag), 0), b = g.filter((r) => r.werte.status === 'bezahlt').reduce((s, r) => s + zahl(r.werte.betrag), 0);
+        return `abgerechnet ${euro(n)} netto · bezahlt ${euro(b * (1 + MWST / 100))} · offen ${euro((n - b) * (1 + MWST / 100))} brutto`; })()}</span></div>
       <Show when={l().length} fallback={<p class="still-text klein-text">Noch keine Rechnung.</p>}>
-        <ul><For each={l()}>{(r) => <li classList={{ 'still-text': r.werte.status === 'storniert' }}>{String(r.werte.titel ?? '')} {String(r.werte.nr ?? '')} · {String(r.werte.status ?? '')} · {euro(zahl(r.werte.betrag))} netto</li>}</For></ul>
+        <table class="ho-re-liste"><thead><tr><th>Rechnung</th><th>Datum</th><th class="zahl">netto</th><th class="zahl">brutto</th><th>Stand</th><th /></tr></thead>
+          <tbody><For each={l()}>{(r) => <tr classList={{ 'still-text': r.werte.status === 'storniert' }}>
+            <td><b>{String(r.werte.titel ?? '')}</b><br /><small class="still-text">Nr. {String(r.werte.nr || '–')}</small></td><td>{datumText(String(r.werte.datum ?? ''))}</td>
+            <td class="zahl">{euro(zahl(r.werte.betrag))}</td><td class="zahl">{euro(zahl(r.werte.brutto))}</td>
+            <td>{RE_STAND[String(r.werte.status ?? 'entwurf')] ?? String(r.werte.status ?? '')}{r.werte.status === 'bezahlt' && r.werte.bezahlt_am ? ` ${datumText(String(r.werte.bezahlt_am))}` : ''}</td>
+            <td><RechnungKnoepfe r={r} /></td></tr>}</For></tbody></table>
       </Show>
       <Show when={darf('honorar_rechnung', 'schreiben') && p.z.werte.status !== 'anfrage' && p.z.werte.status !== 'abgelehnt'}>
         <div class="reihe"><button type="button" class="knopf klein" onClick={() => rechnungAnlegen(p.z, 'abschlag', p.zeiten())}>Abschlag anlegen</button>
@@ -187,15 +211,16 @@ function RechnungenAmAuftrag(p: { z: Zeile; zeiten: () => Record<string, Zeitsum
 }
 
 /** Die Rechnung rechts: Betrag und Stand, „Neu rechnen“ (Entwurf), „Stellen“, „Bezahlt“, „Stornieren“, PDF. */
-function RechnungKarte(p: { r: Zeile }) {
+/** Was man mit einer Rechnung tun kann (wie bisher): PDF; Entwurf → „Stellen“ (die Berechnung wird eingefroren); gestellt → „Bezahlt“,
+ *  „zum Entwurf“ (nur die letzte), „Stornieren“; bezahlt → „nicht bezahlt“. Ein Baustein für die Karte und die Liste am Auftrag. */
+function RechnungKnoepfe(p: { r: Zeile }) {
   const au = () => sicht.honorar_auftrag?.[String(p.r.werte.auftrag ?? '')];
   const zeiten = zeitenVon(() => au() ?? p.r);
-  const s = () => standLesen(p.r.werte);
   const st = () => String(p.r.werte.status ?? 'entwurf');
   const schreiben = () => darf('honorar_rechnung', 'schreiben');
   const neu = () => { const a = au(); return a ? standFuer(a, p.r, zeiten()?.je ?? {}) : null; };
-  const veraltet = () => st() === 'entwurf' && !!neu() && JSON.stringify(neu()) !== JSON.stringify(s());
   const auf = (werte: Record<string, string | number | boolean | null>, titel: string) => ausfuehren({ objekt: 'honorar_rechnung', art: 'aendern', objektId: p.r.id, werte }, titel);
+  const letzte = () => { const l = rechnungenVon(String(p.r.werte.auftrag ?? '')).filter((x) => x.werte.status !== 'storniert'); return l[0]?.id === p.r.id; };
   const stellen = () => {
     const n = neu(); if (!n) return;
     const jahr = Number(String(p.r.werte.datum || heuteIso()).slice(0, 4));
@@ -205,9 +230,29 @@ function RechnungKarte(p: { r: Zeile }) {
     ausfuehrenMehrere([{ objekt: 'honorar_rechnung', art: 'aendern', objektId: p.r.id, werte: { status: 'gestellt', nr: String(p.r.werte.nr || reNummer(String(einstellung().re_muster ?? ''), jahr, lfd)), datum: String(p.r.werte.datum || heuteIso()), ...betraege(n) } },
       ...neuFremd.map((id) => ({ objekt: 'honorar_fremd_re', art: 'aendern' as const, objektId: id, werte: { re: p.r.id } }))], `${String(p.r.werte.titel)} stellen`);
   };
-  // Storno: die Fachplaner-Rechnungen sind wieder frei für die nächste Rechnung
-  const stornieren = () => ausfuehrenMehrere([{ objekt: 'honorar_rechnung', art: 'aendern', objektId: p.r.id, werte: { status: 'storniert' } },
-    ...lebende('honorar_fremd_re').filter((x) => x.werte.re === p.r.id).map((x) => ({ objekt: 'honorar_fremd_re', art: 'aendern' as const, objektId: x.id, werte: { re: null } }))], 'Rechnung stornieren');
+  // Storno und „zum Entwurf“: die Fachplaner-Rechnungen sind wieder frei für die nächste Rechnung
+  const frei = () => lebende('honorar_fremd_re').filter((x) => x.werte.re === p.r.id).map((x) => ({ objekt: 'honorar_fremd_re', art: 'aendern' as const, objektId: x.id, werte: { re: null } }));
+  const stornieren = () => ausfuehrenMehrere([{ objekt: 'honorar_rechnung', art: 'aendern', objektId: p.r.id, werte: { status: 'storniert' } }, ...frei()], 'Rechnung stornieren');
+  return (
+    <span class="reihe ho-re-knoepfe">
+      <button type="button" class="knopf klein" onClick={() => druckOeffnen('honorar.rechnung', p.r.id)}>PDF …</button>
+      <Show when={schreiben() && st() === 'entwurf'}><button type="button" class="knopf klein haupt" title="Rechnung stellen: die Berechnung wird eingefroren" onClick={stellen}>Stellen</button></Show>
+      <Show when={schreiben() && st() === 'gestellt'}><button type="button" class="knopf klein haupt" onClick={() => auf({ status: 'bezahlt', bezahlt_am: heuteIso(), bezahlt: zahl(p.r.werte.brutto) }, 'Rechnung bezahlt')}>Bezahlt</button>
+        <Show when={letzte()}><button type="button" class="knopf klein" title="Nur bei der letzten Rechnung" onClick={() => ausfuehrenMehrere([{ objekt: 'honorar_rechnung', art: 'aendern', objektId: p.r.id, werte: { status: 'entwurf' } }, ...frei()], 'Rechnung zum Entwurf')}>zum Entwurf</button></Show></Show>
+      <Show when={schreiben() && st() === 'bezahlt'}><button type="button" class="knopf klein" title="Zahlung zurücknehmen" onClick={() => auf({ status: 'gestellt', bezahlt_am: null, bezahlt: null }, 'Rechnung nicht bezahlt')}>nicht bezahlt</button></Show>
+      <Show when={schreiben() && (st() === 'gestellt' || st() === 'bezahlt')}><button type="button" class="knopf klein" onClick={stornieren}>Stornieren</button></Show>
+    </span>
+  );
+}
+/** Die Rechnung rechts: Betrag und Stand, „Neu rechnen“ (Entwurf) und die Knöpfe. */
+function RechnungKarte(p: { r: Zeile }) {
+  const au = () => sicht.honorar_auftrag?.[String(p.r.werte.auftrag ?? '')];
+  const zeiten = zeitenVon(() => au() ?? p.r);
+  const s = () => standLesen(p.r.werte);
+  const st = () => String(p.r.werte.status ?? 'entwurf');
+  const neu = () => { const a = au(); return a ? standFuer(a, p.r, zeiten()?.je ?? {}) : null; };
+  const veraltet = () => st() === 'entwurf' && !!neu() && JSON.stringify(neu()) !== JSON.stringify(s());
+  const auf = (werte: Record<string, string | number | boolean | null>, titel: string) => ausfuehren({ objekt: 'honorar_rechnung', art: 'aendern', objektId: p.r.id, werte }, titel);
   return (
     <div class="ho-re">
       <Show when={s()}>{(x) => <dl class="ho-summen">
@@ -218,12 +263,7 @@ function RechnungKarte(p: { r: Zeile }) {
       </dl>}</Show>
       <Show when={!String(sicht.buero?.[BUERO_ID]?.werte.steuernummer ?? '').trim()}><p class="hinweis-kasten klein-text">Auf die Rechnung gehört die Steuernummer oder USt-IdNr. des Büros (§ 14 Abs. 4 UStG) – bitte unter Verwaltung → Büro eintragen.</p></Show>
       <Show when={veraltet()}><p class="hinweis-kasten klein-text">Der Leistungsstand des Auftrags hat sich geändert. <button type="button" class="knopf klein" onClick={() => { const n = neu(); if (n) auf(betraege(n), 'Rechnung neu rechnen'); }}>Neu rechnen</button></p></Show>
-      <div class="reihe">
-        <button type="button" class="knopf klein" onClick={() => druckOeffnen('honorar.rechnung', p.r.id)}>PDF …</button>
-        <Show when={schreiben() && st() === 'entwurf'}><button type="button" class="knopf klein haupt" onClick={stellen}>Stellen</button></Show>
-        <Show when={schreiben() && st() === 'gestellt'}><button type="button" class="knopf klein haupt" onClick={() => auf({ status: 'bezahlt', bezahlt_am: heuteIso(), bezahlt: zahl(p.r.werte.brutto) }, 'Rechnung bezahlt')}>Bezahlt</button></Show>
-        <Show when={schreiben() && (st() === 'gestellt' || st() === 'bezahlt')}><button type="button" class="knopf klein" onClick={stornieren}>Stornieren</button></Show>
-      </div>
+      <RechnungKnoepfe r={p.r} />
       <Show when={st() !== 'entwurf'}><p class="still-text klein-text">Gestellt – die Berechnung ist festgehalten. Ein Storno gibt den Betrag für die nächste Rechnung wieder frei.</p></Show>
     </div>
   );
@@ -298,17 +338,23 @@ function Berechnung(p: { z: Zeile; teil?: 'phasen' | 'summe' }) {
  *  (Name vorgeschlagen „Angebot n“) – je Projekt mit allen Aufträgen des Projekts; eine gilt (die beauftragte – bei „Auftrag erhalten“ die
  *  neueste, wenn keine markiert ist), PDF je Version (je Projekt der Teil dieses Auftrags), „Laden“ sichert vorher den jetzigen Stand als
  *  Version und holt dann die gewählte zurück. Alles Befehle – Rückgängig wie überall. */
+/** Eine Version anlegen (Befehle): je Auftrag oder – je Projekt – mit allen Aufträgen des Projekts in einer Gruppe. */
+function versionAnlegen(z: Zeile, n: string, nettoHier?: () => number) {
+  const je = versionenJe(z.werte.projekt), gruppe = je === 'projekt' ? neueKennung() : null;
+  const auftraege = je === 'projekt' ? lebende('honorar_auftrag').filter((a) => a.werte.projekt === z.werte.projekt) : [z];
+  const netto = (a: Zeile) => (a.id === z.id && nettoHier ? nettoHier() : rechne(auftragAus(a.werte), {}, nkAufwandVon(a.id)).netto);
+  return auftraege.map((a) => ({ objekt: 'honorar_version', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: a.werte.projekt ?? null, auftrag: a.id, name: n, datum: heuteIso(), gilt: false,
+    netto: Math.round(netto(a) * 100) / 100, stand: JSON.stringify({ ...Object.fromEntries(VERSION_FELDER.map((f) => [f, a.werte[f] ?? null])), name: a.werte.name ?? null }), auftraggeber: a.werte.auftraggeber ?? null, gruppe } }));
+}
+/** „Neue Version“ im Schritt Angebot (wie bisher): der jetzige Stand als „Angebot n“. */
+function neueVersion(z: Zeile) { const n = `Angebot ${versionsGruppen(z).length + 1}`; ausfuehrenMehrere(versionAnlegen(z, n), `Version „${n}“ gespeichert`); }
 function VersionenAmAuftrag(p: { z: Zeile; netto: () => number }) {
   const je = () => versionenJe(p.z.werte.projekt);
   const liste = () => versionsGruppen(p.z, je());
   const andere = () => versionsGruppen(p.z, je() === 'projekt' ? 'auftrag' : 'projekt').length;
   const [name, setName] = createSignal('');
   const vorschlag = () => `Angebot ${liste().length + 1}`;
-  const auftraege = () => (je() === 'projekt' ? lebende('honorar_auftrag').filter((a) => a.werte.projekt === p.z.werte.projekt) : [p.z]);
-  const netto = (a: Zeile) => (a.id === p.z.id ? p.netto() : rechne(auftragAus(a.werte), {}, nkAufwandVon(a.id)).netto);
-  const neu = (n: string) => { const gruppe = je() === 'projekt' ? neueKennung() : null;
-    return auftraege().map((a) => ({ objekt: 'honorar_version', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: a.werte.projekt ?? null, auftrag: a.id, name: n, datum: heuteIso(), gilt: false,
-      netto: Math.round(netto(a) * 100) / 100, stand: JSON.stringify({ ...Object.fromEntries(VERSION_FELDER.map((f) => [f, a.werte[f] ?? null])), name: a.werte.name ?? null }), auftraggeber: a.werte.auftraggeber ?? null, gruppe } })); };
+  const neu = (n: string) => versionAnlegen(p.z, n, p.netto);
   const speichern = () => { const n = name().trim() || vorschlag(); ausfuehrenMehrere(neu(n), `Version „${n}“ gespeichert`); setName(''); };
   const setzeAlle = (v: VGruppe, werte: Record<string, string | boolean>) => v.glieder.map((x) => ({ objekt: 'honorar_version', art: 'aendern' as const, objektId: x.id, werte }));
   const gilt = (v: VGruppe, an: boolean) => ausfuehrenMehrere([...liste().filter((x) => an && x.schluessel !== v.schluessel).flatMap((x) => x.glieder.filter((g) => g.werte.gilt)
@@ -464,12 +510,19 @@ function AuftragMitte(p: { z: Zeile }) {
     </div>
   );
 }
+/** „Später“ beim Hinweis auf abgelegte Überschläge – bis zum nächsten Laden (wie bisher). */
+const [ueSpaeter, setUeSpaeter] = createSignal(false);
 export function HonorarAuftraegeMitte(mp: Mitte): JSX.Element {
   const id = () => mp.gewaehlt() ?? mp.zeilen()[0]?.id ?? null;
   const z = () => { const i = id(); return i ? sicht.honorar_auftrag?.[i] : undefined; };
   createEffect(() => { if (!mp.gewaehlt() && mp.zeilen()[0]) mp.onWahl(mp.zeilen()[0]!.id); });
   createEffect(() => mp.setReihe(mp.zeilen().map((x) => x.id)));
-  return <Show when={z()} keyed fallback={<div class="leer-hinweis"><h3>Hier gibt es noch keinen Honorarauftrag</h3><p class="still-text">Neu anlegen – nach HOAI, nach Aufwand oder pauschal: „Auftrag“ oben.</p></div>}>{(a) => <AuftragMitte z={a} />}</Show>;
+  const ue = () => lebende('honorar_ueberschlag').length;
+  return <>
+    <Show when={ue() && !ueSpaeter()}><div class="hinweis-kasten ho-ue-hinweis"><b>💼 {ue()} abgelegte{ue() === 1 ? 'r' : ''} Überschl{ue() === 1 ? 'ag' : 'äge'}</b> – daraus ein Honorarangebot machen?
+      <span class="reihe"><button type="button" class="knopf klein haupt" onClick={() => appOeffnen('honorar', 'ueberschlag')}>Ansehen …</button><button type="button" class="knopf klein" onClick={() => setUeSpaeter(true)}>Später</button></span></div></Show>
+    <Show when={z()} keyed fallback={<div class="leer-hinweis"><h3>Hier gibt es noch keinen Honorarauftrag</h3><p class="still-text">Neu anlegen – nach HOAI, nach Aufwand oder pauschal: „Auftrag“ oben.</p></div>}>{(a) => <AuftragMitte z={a} />}</Show>
+  </>;
 }
 /** Links (wie bisher): die Aufträge nach Stufe, die offenen zuerst; unten die abgelegten Überschläge. */
 export function HonorarAuftraegeLinks(mp: Mitte): JSX.Element {
