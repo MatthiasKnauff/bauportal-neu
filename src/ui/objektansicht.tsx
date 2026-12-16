@@ -377,6 +377,9 @@ export function ObjektAnsicht(p: {
         inhalt={a.mitte ? a.mitte(mitteP) : a.leer && !lebend().length ? a.leer(fest(), () => neuStart()) : alsKarten() ?
           <div class="kachel-flaeche">
             {/* wie im bisherigen Bauportal: über den Karten die Zahl und die Sortierung */}
+            <Show when={handy() && filter.projektSchalter()}>{(ps) => <div class="auswahl handy-projekt-schalter" role="radiogroup" aria-label="Welche Einträge">
+              <button type="button" role="radio" aria-checked={ps().an} classList={{ aktiv: ps().an }} onClick={() => ps().setzen(true)}>Am Projekt</button>
+              <button type="button" role="radio" aria-checked={!ps().an} classList={{ aktiv: !ps().an }} onClick={() => ps().setzen(false)}>Alle</button></div>}</Show>
             <div class="kachel-sortierung">
               <span class="still-text">{zeilen().length} {zeilen().length === 1 ? m.titel : m.titelMehrzahl}</span>
               <Auswahlliste titel="Sortieren nach" breite={180} wert={sort().feld} optionen={m.felder.filter((f) => f.inListe && !f.verborgen).map((f) => ({ wert: f.name, titel: f.titel }))} onWert={(f) => setSort({ feld: f, ab: false })} />

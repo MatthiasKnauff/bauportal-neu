@@ -3676,9 +3676,9 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .bt-kopf-kompakt .bt-schalter button i { display: none; }
 .bt-kopf-kompakt .bt-schalter button.an::before { content: '✓'; font-weight: 700; color: var(--gut); }
 .bt-kopf-kompakt .bt-schalter button.an { color: var(--gut); }
-.bt-kachel .anzahl { font-size: calc(30 * var(--px)); line-height: 1; } .bt-kachel .anzahl.leer { color: var(--rand-stark); }
+.bt-kachel .anzahl { font-size: calc(30 * var(--px)); line-height: 1; } .bt-kachel .anzahl.null { color: var(--rand-stark); }
 .bt-schritt-handy .bt-schritt-knopf.haupt { font-weight: 700; }
-.bt-kopf-kompakt .bt-schalter { margin-left: 0; flex-basis: 100%; }   /* die Chips links unter dem Wetter */
+.bt-kopf-kompakt .bt-schalter { margin-left: 0; gap: calc(4 * var(--px)); justify-content: flex-start; }   /* die Chips laufen hinter Wetter und Standort weiter (16.12.2026, vorher eigene Zeile) */
 /* Honorar – Aufträge wie im bisherigen Bauportal (15.12.2026): der Auftrag in der Mitte als Folge von Karten, links nach Stufe */
 .ho-mitte { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: calc(14 * var(--px)); padding: var(--aussen); }
 .ho-mitte > * { width: 100%; max-width: calc(980 * var(--px)); }
@@ -3707,10 +3707,10 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .lv-liste-gruppe .lv-liste-unter { padding-left: calc(12 * var(--px)); } .lv-liste-gruppe .lv-liste-unter.tief { padding-left: calc(30 * var(--px)); }
 .fv-re { grid-template-columns: 1.4fr 1fr 1fr 1.2fr; }
 /* Bautagebuch am Handy plakativer (15.12.2026): je Abschnitt eine Farbe, mehr Abstand, rundere Ecken */
-.bt-kacheln { gap: calc(16 * var(--px)); }
-.bt-kacheln .bt-kachel { --f: var(--akzent); border: 2px solid color-mix(in srgb, var(--f) 45%, var(--rand)); background: color-mix(in srgb, var(--f) 9%, var(--flaeche)); border-radius: calc(calc(24 * var(--px)) * var(--rund)); min-height: calc(118 * var(--px)); }
+.bt-kacheln { gap: calc(8 * var(--px)); }
+.bt-kacheln .bt-kachel { --f: var(--akzent); border: 2px solid color-mix(in srgb, var(--f) 45%, var(--rand)); background: color-mix(in srgb, var(--f) 9%, var(--flaeche)); border-radius: calc(calc(24 * var(--px)) * var(--rund)); }
 .bt-kacheln .bt-kachel .bt-symbol { background: color-mix(in srgb, var(--f) 22%, var(--flaeche)); color: var(--f); }
-.bt-kacheln .bt-kachel .anzahl { color: var(--f); } .bt-kacheln .bt-kachel .anzahl.leer { color: color-mix(in srgb, var(--f) 35%, var(--flaeche)); }
+.bt-kacheln .bt-kachel .anzahl { color: var(--f); } .bt-kacheln .bt-kachel .anzahl.null { color: color-mix(in srgb, var(--f) 35%, var(--flaeche)); }
 .bt-kacheln .bt-anwesend { --f: #2e7d32; } .bt-kacheln .bt-notiz { --f: #7c3aed; } .bt-kacheln .bt-fotos { --f: #c77700; }
 .bt-kacheln .bt-mangel { --f: #c62828; } .bt-kacheln .bt-aufgabe { --f: #1d4ed8; } .bt-kacheln .bt-weisung { --f: #0e7490; }
 .ho-links-gew { display: flex; flex-direction: column; gap: calc(2 * var(--px)); margin-bottom: calc(6 * var(--px)); }
@@ -3739,3 +3739,31 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .projekt-ordner { border: 1px solid var(--rand); border-radius: calc(10 * var(--px) * var(--rund)); padding: calc(6 * var(--px)) calc(12 * var(--px)) calc(10 * var(--px)); margin: calc(8 * var(--px)) 0; }
 .projekt-ordner .reihe { justify-content: space-between; align-items: center; }
 .projekt-aktionen { border-top: 1px solid var(--rand); padding-top: calc(10 * var(--px)); margin-top: calc(10 * var(--px)); }
+
+/* Handy: am Projekt / alle (z. B. Adressen) – ein Tipp, volle Breite */
+.handy-projekt-schalter { display: flex; gap: calc(6 * var(--px)); margin: 0 0 calc(10 * var(--px)); }
+.handy-projekt-schalter button { flex: 1; min-height: calc(42 * var(--px)); font-size: calc(16 * var(--px)); }
+
+/* Handy kompakt (Wunsch 16.12.2026: alles ohne Rollen auf einem Bildschirm): Kacheln einzeilig – Zeichen, Titel, Zahl rechts groß */
+.bt-kacheln:not(.mitte) .bt-kachel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: calc(6 * var(--px)); row-gap: 0; padding: calc(8 * var(--px)) calc(10 * var(--px)); min-height: calc(54 * var(--px)); }
+.bt-kacheln:not(.mitte) .bt-kachel .bt-symbol { grid-row: 1 / 3; width: calc(28 * var(--px)); height: calc(28 * var(--px)); }
+.bt-kacheln:not(.mitte) .bt-kachel b { font-size: calc(15 * var(--px)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-kacheln:not(.mitte) .bt-kachel .anzahl { grid-column: 3; grid-row: 1 / 3; font-size: calc(24 * var(--px)); }
+.bt-kacheln:not(.mitte) .bt-kachel:not(:has(small)) b { grid-row: 1 / 3; }
+.bt-kacheln:not(.mitte) .bt-kachel small { grid-column: 2; grid-row: 2; font-size: calc(12 * var(--px)); }
+/* Bautagebuch am Handy kompakt (Wunsch 16.12.2026: alles ohne Rollen auf einen Blick – Kopf, Wetter, Schritt-Knopf und Kacheln) */
+.bt-seite:has(.bt-kopf-kompakt) { gap: calc(8 * var(--px)); }
+.bt-seite:has(.bt-kopf-kompakt) .bt-reiter button { min-height: calc(32 * var(--px)); }
+.bt-kopf-kompakt { padding: calc(8 * var(--px)) calc(10 * var(--px)); }
+.bt-kopf-kompakt .bt-kopf-zeile { gap: calc(6 * var(--px)); }
+.bt-kopf-kompakt .bt-kopf-unter { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-kopf-kompakt .bt-kopf-knopf, .bt-kopf-kompakt .bt-stift { min-height: calc(38 * var(--px)); min-width: calc(38 * var(--px)); }
+.bt-kopf-kompakt .bt-wetter { margin-top: calc(4 * var(--px)); }
+.bt-kopf-kompakt .bt-wetter-inhalt { gap: calc(4 * var(--px)) calc(8 * var(--px)); }
+.bt-kopf-kompakt .bt-wetter-inhalt .knopf.klein { min-height: calc(30 * var(--px)); padding-block: 0; }
+.bt-kopf-kompakt .bt-schalter button { padding: calc(2 * var(--px)) calc(8 * var(--px)); font-size: calc(12 * var(--px)); }
+.bt-seite:has(.bt-kopf-kompakt) .bt-stand { margin: calc(-4 * var(--px)) calc(4 * var(--px)) 0; font-size: calc(12 * var(--px)); }
+.bt-seite:has(.bt-kopf-kompakt) .bt-stand .verlauf-knopf { min-height: calc(28 * var(--px)); }
+.bt-seite:has(.bt-kopf-kompakt) .bt-schritt-handy { margin: 0; }
+.bt-seite:has(.bt-kopf-kompakt) .bt-schritt-handy .knopf { min-height: calc(40 * var(--px)); }
+.bt-seite:has(.bt-kopf-kompakt) .bt-kacheln { margin-top: 0; }

@@ -18,5 +18,15 @@ await k.getByRole('button', { name: /Vom Projekt lösen/ }).click(); await a.wai
 ok(await k.locator('.kontakt-projekte li').count() === 0, 'vom Projekt gelöst');
 await a.keyboard.press('Control+z'); await a.waitForTimeout(300);
 ok(await k.locator('.kontakt-projekte li').count() === 1, 'Rückgängig: wieder beteiligt');
+// am Handy (16.12.2026): Adressen beginnen mit den Beteiligten des Projekts, ein Tipp zeigt alle
+await a.waitForTimeout(800);
+const h = await (await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage(); h.on('pageerror', (e) => fehler.push(e.message));
+await h.goto(B); await h.getByLabel('Anmeldename').fill('mk'); await h.getByLabel('Kennwort').fill('ein-langes-kennwort'); await h.getByRole('button', { name: 'Anmelden' }).click(); await h.locator('.st-raster').waitFor();
+await h.locator('.projektwahl-knopf').click(); await h.getByRole('option', { name: /Musterprojekt/ }).click(); await h.waitForTimeout(500);
+await h.goto(B + '/?app=adressen'); await h.waitForTimeout(1500);
+const sch = h.getByRole('radiogroup', { name: 'Welche Einträge' }), n = async () => Number((await h.locator('.kachel-sortierung .still-text').innerText().catch(() => '0')).match(/\d+/)?.[0] ?? 0);
+ok(await sch.getByRole('radio', { name: 'Am Projekt' }).getAttribute('aria-checked').catch(() => null) === 'true', 'Handy: Adressen starten „Am Projekt“');
+const amProjekt = await n(); await sch.getByRole('radio', { name: 'Alle' }).tap().catch(() => {}); await h.waitForTimeout(400); const alle = await n();
+ok(amProjekt >= 1 && alle > amProjekt, `Handy: ein Tipp auf „Alle“ zeigt alle Adressen (${amProjekt} → ${alle})`);
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

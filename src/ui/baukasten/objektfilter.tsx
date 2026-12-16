@@ -133,5 +133,10 @@ export function objektFilter(o: { schluessel: string; modell: ObjektModell; lfs:
     if (worte.length) { const texte = suchtexte(); l = l.filter((z) => { const t = texte.get(z.id) ?? ''; return worte.every((w) => (w.startsWith('-') && w.length > 1 ? !t.includes(w.slice(1)) : t.includes(w))); }); }
     return l;
   };
-  return { suche, setSuche, bed, setBed, arten, nimm, entwurf, setEntwurf, wirksam, spalteFest, linksAbschnitte, linksAn, linksNicht, linksWahl, filtern, feld };
+  /** Am Handy (Wunsch 16.12.2026): mit einem Tipp zwischen „am Projekt beteiligt“ und „alle“ – nur, wenn das gewählte Projekt Beteiligte hat. */
+  const projektSchalter = () => {
+    const pid = projektId(); if (betNr < 0 || !pid || ![...projekteVon().values()].some((l) => l.includes(pid))) return undefined;
+    return { an: werteIn(bed(), betKey).includes(pid), setzen: (an: boolean) => setBed(an ? umschalten(artWeg(bed(), betKey), betKey, pid) : artWeg(bed(), betKey)) };
+  };
+  return { suche, setSuche, bed, setBed, arten, nimm, entwurf, setEntwurf, wirksam, spalteFest, linksAbschnitte, linksAn, linksNicht, linksWahl, filtern, feld, projektSchalter };
 }

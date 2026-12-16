@@ -647,7 +647,7 @@ export function Berichtsseite(p: Mitte) {
                   <For each={ABSCHNITTE}>{(a) => (
                     <button type="button" class={`bt-kachel bt-${a.id}`} onClick={() => setFokus(a.id)}>
                       <span class="bt-symbol"><Zeichen name={a.zeichen} groesse={18} /></span><b>{a.titel}</b>
-                      <Show when={anzahl(b().id, a)} fallback={<span class="anzahl leer">0</span>}>   {/* groß auch die Null (15.12.2026) */}
+                      <Show when={anzahl(b().id, a)} fallback={<span class="anzahl null">0</span>}>   {/* groß auch die Null (15.12.2026) */}
                         <span class="anzahl">{anzahl(b().id, a)}</span><Show when={offen(b().id, a)}><small class="gefahr-text">{offen(b().id, a)} offen</small></Show>
                       </Show>
                     </button>

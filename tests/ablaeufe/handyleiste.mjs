@@ -15,11 +15,27 @@ let m = await masse();
 ok(Math.round(m.plaetze.bottom) >= Math.round(m.unten) && Math.round(m.mitte) === 390, `bildschirmfüllend: Inhalt bis zur Leiste unten, volle Breite (${Math.round(m.plaetze.bottom)}/${Math.round(m.unten)}, ${Math.round(m.mitte)} px)`);
 ok(m.leiste < 60, `Menüleiste eine Zeile (${Math.round(m.leiste)} px)`);
 ok(await L.getByRole('button', { name: 'Tabelle' }).count() === 0, 'kein Umschalter Karten/Tabelle am Handy');
+// Adressen am Handy (16.12.2026): beginnen mit den Beteiligten des Projekts, ein Tipp zeigt alle
+{ const sch = h.getByRole('radiogroup', { name: 'Welche Einträge' });
+  if (await sch.count()) {
+    const n = () => h.locator('.kachel-flaeche .kachel, .kachel-flaeche [role=listitem]').count();
+    const amProjekt = await n(); ok(await sch.getByRole('radio', { name: 'Am Projekt' }).getAttribute('aria-checked') === 'true', 'Adressen starten „Am Projekt“');
+    await sch.getByRole('radio', { name: 'Alle' }).tap(); await h.waitForTimeout(400); const alle = await n();
+    ok(alle > amProjekt, `ein Tipp auf „Alle“ zeigt alle Adressen (${amProjekt} → ${alle})`);
+    await sch.getByRole('radio', { name: 'Am Projekt' }).tap(); await h.waitForTimeout(400);
+  } else console.log('hinweis: Projekt ohne Beteiligte – kein Schalter'); }
 
 await zu('Bautagebuch');
 m = await masse();
 ok(m.leiste < 60, `Bautagebuch: eine Zeile (${Math.round(m.leiste)} px)`);
 ok(await L.getByRole('button', { name: 'PDF' }).isVisible() && await L.getByRole('button', { name: 'Standort' }).isVisible(), 'draußen: PDF und Standort (wie bisher)');
+// kompakt (16.12.2026): auf einem iPhone 13 (390 × 664 sichtbar) passt der Bericht samt Kacheln ohne Rollen
+if (await h.locator('.bt-kacheln').count()) {
+  await h.setViewportSize({ width: 390, height: 664 }); await h.waitForTimeout(400);
+  const r = await h.evaluate(() => { const s = document.querySelector('.bt-seite'); return { voll: s.scrollHeight, sicht: s.clientHeight }; });
+  ok(r.voll <= r.sicht + 2, `Bautagebuch am Handy ohne Rollen (${r.voll}/${r.sicht} px)`);
+  await h.setViewportSize({ width: 390, height: 844 }); await h.waitForTimeout(300);
+}
 ok(/^1 · \d\d\.\d\d\.\d{4}/.test(await L.locator('.mh-links').innerText()), 'links in der Leiste: der Bericht zum Wechseln, Nummer und Datum (wie bisher)');
 ok(await L.locator('.mh-suchen.klein').count() === 1, 'Suche daneben nur als Lupe (wie bisher) – das Datum hat Platz');
 ok(await h.getByRole('button', { name: 'Bericht Schritt für Schritt' }).isVisible(), 'groß: Bericht Schritt für Schritt');
