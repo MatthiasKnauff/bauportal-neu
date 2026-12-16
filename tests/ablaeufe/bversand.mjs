@@ -48,7 +48,22 @@ const danach = Number((await fehltKnopf.innerText()).match(/\d+/)?.[0] ?? 0);
 ok(!eingetragen || danach === vorher - 1, `Eingetragenes gilt sofort (${vorher} → ${danach})`);
 await fehltKnopf.click(); await a.waitForTimeout(400);
 ok(new RegExp(`Schritt 1 von ${danach}`).test(await asst.innerText()), 'wieder aufgenommen: nur noch, was fehlt');
+// Versand trotz fehlender Angaben (16.12.2026): „Ohne diese Angaben versenden …“ – Rückfrage mit der Liste; „Zurück zu den Angaben“ öffnet den Assistenten wieder
+ok(await asst.getByRole('button', { name: 'Ohne diese Angaben versenden …' }).count() === 0, 'nur ausfüllen (ohne Versand): kein Versand-Knopf');
 await asst.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
+await leiste.getByRole('button', { name: 'An Bieter:innen senden' }).click(); await a.waitForTimeout(500);
+await asst.getByRole('button', { name: 'Ohne diese Angaben versenden …' }).click(); await a.waitForTimeout(400);
+{ const t = a.getByRole('dialog', { name: 'Mit fehlenden Angaben versenden?' });
+  ok(await t.count() === 1 && (await t.locator('li').count()) === danach, `Rückfrage nennt die ${danach} fehlenden Angaben`);
+  await t.getByRole('button', { name: 'Zurück zu den Angaben' }).click(); await a.waitForTimeout(400);
+  ok(await asst.count() === 1, 'zurück im Assistenten');
+  await asst.getByRole('button', { name: 'Ohne diese Angaben versenden …' }).click(); await a.waitForTimeout(400);
+  await t.getByRole('button', { name: 'Trotzdem versenden' }).click(); await a.waitForTimeout(800);
+  const d0 = a.getByRole('dialog', { name: 'Angebotsanfrage an Bieter:innen' });
+  ok(await d0.count() === 1, 'Trotzdem versenden: der Mail-Dialog öffnet (gesendet wird erst dort)');
+  await d0.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
+  { const vf = a.getByRole('button', { name: /^Verwerfen/ }); if (await vf.count()) await vf.first().click(); await a.waitForTimeout(400); }
+  ok(await d0.count() === 0, 'Mail-Dialog verworfen'); }
 await deckblattFuellen(a, B, (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.lv.filter((x) => !x.geloescht && /Maler/.test(x.werte.name)).map((x) => x.id)); await a.waitForTimeout(800);
 ok(await fehltKnopf.count() === 0, 'alles da: kein Hinweis mehr am LV');
 await leiste.getByRole('button', { name: 'An Bieter:innen senden' }).click();

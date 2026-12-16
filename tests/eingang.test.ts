@@ -102,3 +102,18 @@ test('Mail einem Vorgang zuordnen: Vorschlag aus Betreff, Absender und offen', (
   assert.equal(m('AW: Mängelrüge Fenster Bad', 'info@fenster-meier.de', null), null, 'ohne Projekt: kein Vorschlag');
   assert.equal(vorgangVorschlag({ betreff: 'AW: Mängelrüge Fenster Bad', von: '', zeit: '2026-11-19T10:00:00Z', projekt: 'p1' }, V)?.id, 'r0', 'nur Vorgänge bis zur Mail');
 });
+
+test('Zuordnung: eigene Adressen des Büros gehören zu keinem Projekt (16.12.2026: alles landete in einem Projekt mit Kollegin als Bauleitung)', async () => {
+  const { eigeneAdressen } = await import('../src/module/post/eingang');
+  const eigen = eigeneAdressen(['ich@buero.de', 'mail@buero.de', 'privat@gmail.com']);
+  assert.ok(eigen.domains.has('buero.de') && !eigen.domains.has('gmail.com'));
+  const holte = merkmale({ id: 'p1', name: 'Auf dem Holte', nummer: 'A450.22', strasse: 'Auf dem Holte 32', ort: 'Bochum' },
+    [{ name: 'GK3 Büro GmbH', email: 'kollegin@buero.de' }, { name: 'Dach Meier', email: 'info@dach-meier.de' }], eigen);
+  const amts = merkmale({ id: 'p2', name: 'Amtsgerichtsstraße', nummer: 'A484', strasse: 'Amtsgerichtsstr. 9', ort: 'Duisburg' }, [], eigen);
+  assert.deepEqual(Object.keys(holte.mails), ['info@dach-meier.de']);
+  assert.ok(!Object.keys(holte.domains).includes('buero.de') && !Object.values(holte.firmen).includes('GK3 Büro GmbH'));
+  // von mir, ohne Projektbezug: nicht beim Projekt mit der Kollegin
+  assert.notEqual(zuordnen(mail({ von: 'kollegin@buero.de', betreff: 'Nachricht von unbekannt', vorschau: 'Viele Grüße GK3 Büro GmbH' }), [holte, amts], ['matthias'])?.projekt, 'p1');
+  // die Straße im Betreff gewinnt
+  assert.equal(zuordnen(mail({ von: 'p.dunker@rohbau.de', betreff: 'Schlussrechnung Amtsgerichtsstraße', vorschau: 'anbei die Schlussrechnung', cc: ['kollegin@buero.de'] }), [holte, amts], ['matthias'])?.projekt, 'p2');
+});

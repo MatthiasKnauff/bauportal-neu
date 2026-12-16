@@ -23,7 +23,7 @@ import { anhaengeVon } from '../module/verwaltung/versand';
 import { Zeichen } from './baukasten/zeichen';
 import { woerter } from './baukasten/schlagworte';
 import { zeigeMenue } from './baukasten/kontextmenue';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
@@ -158,6 +158,13 @@ function MailListe(m: Mitte): JSX.Element {
     ...mailKnoepfe(gewaehlt, direktWahl),
     // Wunsch 11.12.2026: die Liste nach Projekten gegliedert (gemerkt) – „ohne Projekt“ zuerst, darunter je Projekt, die neueste Mail bestimmt die Folge
     { titel: 'Nach Projekten', zeichen: 'projekte', gruppe: 'Ansicht', an: nachProjekten(), hilfe: 'Die Mails nach Projekten gliedern – ein Klick auf die Überschrift klappt ein Projekt zu', tun: () => { setNachProjekten(!nachProjekten()); merken('bp.mails.nachprojekten', nachProjekten()); } },
+    // nach geänderten Regeln (16.12.2026): automatisch Zugeordnetes neu rechnen – von Hand Zugeordnetes bleibt; ein Schritt, Rückgängig
+    { titel: 'Zuordnungen neu berechnen', zeichen: 'projekte', gruppe: 'Postfach', rechts: true, hilfe: 'Mails, die der Posteingang selbst einem Projekt zugeordnet hat, nach den heutigen Regeln neu zuordnen – von Hand Zugeordnetes bleibt',
+      tun: () => void ruf<{ aenderungen: { id: string; projekt: string | null; grund: string }[]; geprueft: number }>('/api/eingang/neu-zuordnen', {}).then((r) => {
+        if (!r.aenderungen.length) { hinweis(`${r.geprueft} automatisch zugeordnete Mails geprüft – alle stimmen nach den heutigen Regeln.`); return; }
+        ausfuehrenMehrere(r.aenderungen.map((x) => ({ objekt: 'eingang', art: 'aendern' as const, objektId: x.id, werte: { projekt: x.projekt, grund: x.grund }, herkunft: 'posteingang' })), 'Zuordnungen neu berechnet');
+        hinweis(`${r.aenderungen.length} von ${r.geprueft} Mails neu zugeordnet.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+      }, fehlerMelden) },
     { titel: 'Jetzt abrufen', zeichen: 'aktualisieren', gruppe: 'Postfach', rechts: true, tun: () => { if (aktuell().startsWith('aus:')) void refetch(); else void ruf<{ neu: number; fehler: string[] }>('/api/eingang/abrufen', {}).then((r) => { void eingangNeu(); hinweis(r.fehler.length ? r.fehler.join(' · ') : r.neu ? `${r.neu} neue Mail${r.neu === 1 ? '' : 's'}` : 'Keine neuen Mails.'); }, fehlerMelden); } },
   ]));
   type Eintrag = { z: Zeile } | { l: Live };

@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
-import { letzterTermin, merkmale, strassenKern, namenVon, nurKenntnis, zuordnen, angesprochen, type RohMail } from '../module/post/eingang';
+import { eigeneAdressen, letzterTermin, merkmale, strassenKern, namenVon, nurKenntnis, zuordnen, angesprochen, type RohMail } from '../module/post/eingang';
 import { SYSTEM, type Db } from './db';
 import type { Benutzer } from './anmeldung';
 import { BUERO, mailAbo, mailsLesen, perApp } from './postfach';
@@ -42,6 +42,8 @@ async function meineProjekte(db: Db, uid: string) {
     where not p.geloescht and coalesce(p.status, 'aktiv') <> 'archiviert' and ${projektSichtbarSql('p', '$1', '$2')}`, [uid, ADMIN_ROLLE])).rows;
   // die eigene Büroanschrift steht in jeder Signatur und jedem Rechnungskopf – ein Projekt an derselben Straße erkennt man daran nicht
   const buero = new Set((await db.query("select strasse from o_buero where not geloescht and coalesce(strasse, '') <> ''")).rows.map((r) => strassenKern(String(r.strasse))));
+  const eigen = eigeneAdressen((await db.query(`select email as a from o_buero where not geloescht union select email from o_benutzer union select absender from o_mailserver where not geloescht
+    union select absender from o_postfach where not geloescht union select adresse from o_gemeinsames_postfach where not geloescht`)).rows.map((r) => String(r.a ?? '')).filter(Boolean));
   return Promise.all(P.map(async (p) => {
     // Wer am Projekt beteiligt ist (11.12.2026 erweitert – vorher fehlten Bauherr:in und Beteiligte des Projekts, die Firmen aus Bauzeitenplan
     // und Rechnungen und alle Adressen, die als Kontaktweg „E-Mail“ stehen, wie sie die Übernahme aus dem alten Bauportal anlegt)
@@ -57,7 +59,7 @@ async function meineProjekte(db: Db, uid: string) {
         where not k.geloescht and coalesce(w.wert, '') <> ''`, [p.id])).rows;
     const strasse = buero.has(strassenKern(String(p.strasse ?? ''))) ? '' : String(p.strasse ?? '');
     return merkmale({ id: String(p.id), name: String(p.name ?? ''), nummer: String(p.nummer ?? ''), strasse, ort: String(p.ort ?? ''), ruht: p.ruht === true },
-      firmen.map((f) => ({ name: String(f.name ?? ''), email: String(f.email ?? '') })));
+      firmen.map((f) => ({ name: String(f.name ?? ''), email: String(f.email ?? '') })), eigen);
   }));
 }
 
@@ -149,6 +151,25 @@ export function eingangRouten(app: FastifyInstance, e: { db: Db; register: Modul
     if (laufend.has(wer.id)) return { neu: 0, fehler: ['Das Postfach wird gerade gelesen'] };
     laufend.add(wer.id);
     try { const r = await abrufen(e.db, e.register, wer, fetch, { tage: tageAus(req) }); if (r.neu) e.nachBefehlen(); return r; } finally { laufend.delete(wer.id); }
+  });
+
+  // Zuordnungen neu berechnen (16.12.2026, nach der Korrektur „eigene Adressen zählen nicht“): nur, was der Posteingang selbst zugeordnet
+  // hat und keine Person angefasst hat – neu nach den heutigen Regeln (Betreff, Anhänge, Vorschau, Absender, Verlauf). Der Server rechnet nur;
+  // ausgeführt wird in der Oberfläche als ein Schritt (Rückgängig).
+  app.post('/api/eingang/neu-zuordnen', { preHandler: e.nurAngemeldet }, async (req) => {
+    const wer = req.benutzer!;
+    const u = (await e.db.query('select name from o_benutzer where id = $1', [wer.id])).rows[0] as { name?: string } | undefined;
+    const { gelernt, verlaeufe, P, namen } = await zuordnungsWissen(e.db, wer.id, String(u?.name ?? ''));
+    const Z = (await e.db.query(`select id, projekt, von, betreff, vorschau, anhaenge, verlauf, postfach, zeit, grund from o_eingang where benutzer = $1 and not geloescht
+      and coalesce(_stand->'projekt'->>'herkunft', 'posteingang') = 'posteingang' and coalesce(grund, '') !~ '^von Hand' order by zeit`, [wer.id])).rows;
+    const aenderungen: { id: string; projekt: string | null; grund: string }[] = [];
+    for (const r of Z) {
+      const m: RohMail = { id: String(r.id), postfach: String(r.postfach ?? ''), von: String(r.von ?? '').toLowerCase(), vonName: '', an: [], cc: [], betreff: String(r.betreff ?? ''),
+        zeit: String(r.zeit ?? ''), vorschau: String(r.vorschau ?? ''), suchtext: '', anhaenge: String(r.anhaenge ?? '').split(', ').filter(Boolean), link: '', ...(r.verlauf ? { verlauf: String(r.verlauf) } : {}) };
+      const z = zuordnen(m, P, namen, gelernt, verlaeufe), neu = z?.projekt ?? null;
+      if (neu !== (r.projekt ?? null)) aenderungen.push({ id: String(r.id), projekt: neu, grund: z?.grund ?? 'ohne Projekt (neu berechnet)' });
+    }
+    return { aenderungen, geprueft: Z.length };
   });
 
   // Mails sofort (Wunsch 10.12.2026): wer „sofort“ eingestellt hat, für dessen Postfächer bei Microsoft 365 meldet Microsoft jede neue Mail

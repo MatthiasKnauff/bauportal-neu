@@ -53,7 +53,18 @@ export const FREEMAIL = new Set(['gmail.com', 'googlemail.com', 'web.de', 'gmx.d
 export const strassenKern = (s: string): string => falt(s).replace(/(strasse|str\.?)(?=[\s\d]|$)/g, '').replace(/[^a-z0-9]/g, '');
 
 /** Merkmale eines Projekts: Nummer, markante Wörter aus Name und Straße, Adressen und Domains seiner Firmen, Firmennamen. */
-export function merkmale(p: { id: string; name: string; nummer: string; strasse: string; ort: string; ruht?: boolean }, firmen: { name: string; email: string }[]): Projektmerkmale {
+/** Eigene Adressen und Domains des Büros (Benutzer:innen, Büro, Postfächer) – gehören zu keinem Projekt (16.12.2026: stand jemand aus dem Büro
+ *  als Bauleitung oder Objektplanung an einem Projekt, punktete jede Mail an oder vom Büro für dieses Projekt, dazu der Büroname in der Signatur). */
+export interface EigeneAdressen { mails: Set<string>; domains: Set<string> }
+export function eigeneAdressen(adressen: string[]): EigeneAdressen {
+  const mails = new Set(adressen.flatMap((x) => x.toLowerCase().split(/[;,\s]+/)).filter((x) => x.includes('@')));
+  return { mails, domains: new Set([...mails].map((e) => e.split('@')[1]!).filter((d) => d && !FREEMAIL.has(d))) };
+}
+const istEigen = (e: string, eigen?: EigeneAdressen) => !!eigen && (eigen.mails.has(e) || eigen.domains.has(e.split('@')[1] ?? ''));
+
+export function merkmale(p: { id: string; name: string; nummer: string; strasse: string; ort: string; ruht?: boolean }, firmenAlle: { name: string; email: string }[], eigen?: EigeneAdressen): Projektmerkmale {
+  // eigene Adressen weg; wer nur eigene hat (Kolleg:in, das Büro selbst), zählt gar nicht – auch nicht mit dem Namen
+  const firmen = firmenAlle.map((k) => ({ name: k.name, email: k.email.toLowerCase().split(/[;,\s]+/).filter((e) => e.includes('@') && !istEigen(e, eigen)).join(',') })).filter((k) => k.email);
   const worte = new Set<string>();
   for (const w of `${p.name} ${p.strasse}`.match(/[A-Za-zÄÖÜäöüß]{4,}/g) ?? []) {
     const f = falt(w).replace(/(strasse|str)$/, '');
