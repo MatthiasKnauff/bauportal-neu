@@ -5,7 +5,7 @@ import { handy } from './unterbau/geraet';
 import { DruckBlatt } from './druck';
 import { For, Show, createEffect, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { LPH, MWST, STATUS, honorarHinweis, abrechnung, anrechenbar, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
+import { LPH, MWST, STATUS, weiterberechnen, honorarHinweis, abrechnung, anrechenbar, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
 import { HONORAR_EINSTELLUNG_ID, RE_TEXT, VERSION_FELDER } from '../module/honorar/beipackzettel';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { standLesen, versionsStand, type Stand } from '../module/honorar/druck';
@@ -203,17 +203,40 @@ function rechnungAnlegen(au: Zeile, art: 'abschlag' | 'schluss', zeiten: Record<
 
 /** Fachplaner am Auftrag (wie bisher): je Fachplaner Auftrag, eingegangene Rechnungen, weiterberechnet und offen – Hinweis über dem Auftrag. */
 function FachplanerAmAuftrag(p: { z: Zeile; mitNeu?: boolean }) {
+  // wie bisher: Tabelle je Fachplaner:in – Auftrag, Rechnungen an uns, weiterberechnet, Zuschlag, offen, Stand; aufgeklappt die Angaben
+  // zum Ändern und ihre Rechnungen (Karte der Rechnung per Klick)
   const l = () => { const { F, R } = fremdVon(p.z.id); return F.map((f) => {
     const rs = R.filter((r) => r.fremd === f.id), ein = rs.filter((r) => r.status !== 'abgelehnt').reduce((s, r) => s + r.netto, 0);
-    return { f, ein, pruefen: rs.filter((r) => ['eingang', 'geprueft'].includes(r.status)).length, ueber: f.auftrag_netto != null && f.auftrag_netto > 0 && ein > f.auftrag_netto + 0.005 };
+    const w = rs.map((r) => ({ r, w: weiterberechnen(f, r) })), weiter = w.filter((x) => x.r.re).reduce((s, x) => s + x.w.netto + x.w.zuschlag, 0), offen = w.filter((x) => !x.r.re).reduce((s, x) => s + x.w.netto + x.w.zuschlag, 0);
+    const pruefen = rs.filter((r) => ['eingang', 'geprueft'].includes(r.status)).length;
+    const stand = f.beauftragt === 'bauherr' ? 'nur Koordination' : pruefen ? `${pruefen} zu prüfen` : offen ? 'noch nicht weiterberechnet' : rs.length ? 'abgerechnet' : 'keine Rechnung';
+    return { f, rs, ein, weiter, offen, stand, ueber: f.auftrag_netto != null && f.auftrag_netto > 0 && ein > f.auftrag_netto + 0.005 };
   }); };
+  const [auf, setAuf] = createSignal<Set<string>>(new Set());
+  const klapp = (id: string) => { const n = new Set(auf()); if (n.has(id)) n.delete(id); else n.add(id); setAuf(n); };
   const neu = () => { const id = neueKennung(); ausfuehren({ objekt: 'honorar_fremd', art: 'anlegen', objektId: id, werte: { auftrag: p.z.id, projekt: p.z.werte.projekt ?? null, leistung: 'Fachplanung', beauftragt: 'buero', weiter: 'zuschlag', zuschlag_p: zahl(einstellung().fremd_zuschlag) } }, 'Fachplaner:in');
     springeZu('honorar_fremd', id, { modul: 'honorar', ansicht: 'fachplaner' }); };
+  const summe = (k: 'ein' | 'weiter' | 'offen') => l().filter((x) => x.f.beauftragt !== 'bauherr').reduce((s, x) => s + x[k], 0);
   return <Show when={l().length || p.mitNeu}>
-    <h4>Fachplaner & Fremdleistungen</h4>
-    <Show when={!l().length}><p class="still-text klein-text">Noch keine Fachplaner:innen. Tragwerk, TGA, Brandschutz, Vermessung … die über uns beauftragt sind, werden mit ihren Rechnungen hier geführt und in unserer Rechnung weiterberechnet.</p></Show>
-    <ul class="ho-fremd"><For each={l()}>{(x) => <li classList={{ 'fehler-text': x.ueber }}>{x.f.leistung}{x.f.firma ? `, ${x.f.firma}` : ''} · {x.f.beauftragt === 'buero' ? 'über uns' : 'Bauherr:in direkt'}
-      {x.f.auftrag_netto != null ? ` · Auftrag ${euro0(x.f.auftrag_netto)}` : ''} · Rechnungen {euro0(x.ein)}{x.pruefen ? ` · ${x.pruefen} zu prüfen` : ''}{x.ueber ? ' – über dem Auftrag' : ''}</li>}</For></ul>
+    <div class="reihe ho-re-kopf"><h4>Fachplaner:in & Fremdleistungen</h4><Show when={l().length}><span class="still-text klein-text">über uns: Auftrag {euro(l().filter((x) => x.f.beauftragt !== 'bauherr').reduce((s, x) => s + (x.f.auftrag_netto ?? 0), 0))} · eingegangen {euro(summe('ein'))} · weiterberechnet {euro(summe('weiter'))} · offen {euro(summe('offen'))}</span></Show></div>
+    <Show when={l().length} fallback={<p class="still-text klein-text">Noch keine Fachplaner:innen. Tragwerk, TGA, Brandschutz, Vermessung … die über uns beauftragt sind, werden mit ihren Rechnungen hier geführt und in unserer Rechnung weiterberechnet.</p>}>
+      <table class="ho-re-liste ho-fremd-liste"><thead><tr><th>Fachplaner:in</th><th>beauftragt</th><th class="zahl">Auftrag netto</th><th class="zahl">Rechnungen an uns</th><th class="zahl">weiterberechnet</th><th class="zahl">Zuschlag</th><th class="zahl">offen</th><th>Stand</th><th /></tr></thead>
+        <tbody><For each={l()}>{(x) => <>
+          <tr class="ho-fremd-zeile" classList={{ auf: auf().has(x.f.id) }} onClick={() => klapp(x.f.id)}>
+            <td><b>{x.f.leistung || 'Fachplanung'}</b><br /><small class="still-text">{x.f.firma || '– Firma fehlt –'}</small></td>
+            <td>{x.f.beauftragt === 'bauherr' ? 'Bauherr:in direkt' : 'über uns'}</td>
+            <Show when={x.f.beauftragt !== 'bauherr'} fallback={<td colSpan={5} class="still-text">von der Bauherr:in direkt beauftragt – keine Abrechnung über uns</td>}>
+              <td class="zahl">{x.f.auftrag_netto != null ? euro(x.f.auftrag_netto) : '–'}</td><td class="zahl" classList={{ 'fehler-text': x.ueber }} title={x.ueber ? 'Mehr als der Auftrag' : undefined}>{euro(x.ein)}</td>
+              <td class="zahl">{euro(x.weiter)}</td><td class="zahl">{x.f.weiter === 'zuschlag' ? `${String(x.f.zuschlag_p).replace('.', ',')} %` : x.f.weiter === 'durch' ? 'durchgereicht' : 'nicht'}</td><td class="zahl">{euro(x.offen)}</td>
+            </Show>
+            <td>{x.stand}</td><td><button type="button" class="knopf mini still" aria-expanded={auf().has(x.f.id)} aria-label={auf().has(x.f.id) ? 'Zuklappen' : 'Aufklappen'}>{auf().has(x.f.id) ? '▾' : '▸'}</button></td></tr>
+          <Show when={auf().has(x.f.id) && sicht.honorar_fremd?.[x.f.id]}>{(z) => <tr class="ho-fremd-auf"><td colSpan={9}>
+            <Detailkarte modell={modell('honorar_fremd')} zeile={z()} ohneKopf ohneRahmen breit verborgen={['projekt', 'auftrag']} />
+            <Show when={x.rs.length}><ul class="ho-fremd-re"><For each={x.rs}>{(r) => <li><button type="button" class="verweis" onClick={() => springeZu('honorar_fremd_re', r.id, { modul: 'honorar', ansicht: 'fremdrechnungen' })}>
+              Rechnung {r.nr || '–'}{r.datum ? ` vom ${datumText(r.datum)}` : ''} · {euro(r.netto)} · {r.status}{r.re ? ' · weiterberechnet' : ''}</button></li>}</For></ul></Show>
+          </td></tr>}</Show>
+        </>}</For></tbody></table>
+    </Show>
     <Show when={p.mitNeu && darf('honorar_fremd', 'schreiben')}><button type="button" class="knopf klein haupt" onClick={neu}>＋ Fachplaner:in</button></Show>
   </Show>;
 }
@@ -234,6 +257,13 @@ function RechnungenAmAuftrag(p: { z: Zeile; zeiten: () => Record<string, Zeitsum
             <td>{RE_STAND[String(r.werte.status ?? 'entwurf')] ?? String(r.werte.status ?? '')}{r.werte.status === 'bezahlt' && r.werte.bezahlt_am ? ` ${datumText(String(r.werte.bezahlt_am))}` : ''}</td>
             <td><RechnungKnoepfe r={r} /></td></tr>}</For></tbody></table>
       </Show>
+      {/* wie bisher: Entwürfe gleich hier ausfüllen – Nummer, Datum, (Pauschal: erbracht %), Empfänger:in, Text */}
+      <For each={l().filter((r) => r.werte.status === 'entwurf')}>{(r) => (
+        <div class="ho-re-entwurf"><b>Entwurf: {String(r.werte.titel ?? '')}</b>
+          <Detailkarte modell={modell('honorar_rechnung')} zeile={r} ohneKopf ohneRahmen breit nurFelder={['nr', 'datum', ...(p.z.werte.art === 'pauschal' ? ['anteil'] : []), 'empfaenger', 'text']} />
+          <Show when={zahl(r.werte.betrag) < 0}><p class="warn-text klein-text">Die bisherigen Rechnungen übersteigen die erbrachte Leistung – der Betrag ist negativ (Gutschrift).</p></Show>
+          <p class="still-text klein-text">Der Entwurf rechnet mit dem aktuellen Leistungsstand{p.z.werte.art === 'hoai' ? ' („erbracht %“ je Leistungsphase)' : ''}; beim Stellen wird er eingefroren.</p>
+        </div>)}</For>
       <Show when={darf('honorar_rechnung', 'schreiben') && p.z.werte.status !== 'anfrage' && p.z.werte.status !== 'abgelehnt'}>
         <div class="reihe"><button type="button" class="knopf klein" onClick={() => rechnungAnlegen(p.z, 'abschlag', p.zeiten())}>Abschlag anlegen</button>
           <button type="button" class="knopf klein" onClick={() => rechnungAnlegen(p.z, 'schluss', p.zeiten())}>Schlussrechnung</button></div>

@@ -139,7 +139,12 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [
   { id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_fremd', art: 'anlegen', objektId: fp, werte: { projekt: au.werte.projekt, auftrag: auId, leistung: 'Tragwerksplanung', beauftragt: 'buero', weiter: 'zuschlag', zuschlag_p: 10, auftrag_netto: 800 } },
   { id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_fremd_re', art: 'anlegen', objektId: fr, werte: { projekt: au.werte.projekt, fremd: fp, nr: 'T-1', datum: '2026-12-01', netto: 1000, status: 'freigegeben', weiter: true } }] } });
 await a.waitForTimeout(600);
-ok(/Tragwerksplanung · über uns · Auftrag 800 € · Rechnungen 1\.000 € – über dem Auftrag/.test(await a.locator('.ho-mitte .ho-fremd').innerText().catch(() => '')), 'am Auftrag: Fachplaner, Hinweis über dem Auftrag');
+await a.locator('.ho-mitte .abfolge.pfeile button', { hasText: 'Abrechnung' }).click(); await a.waitForTimeout(300);
+{ const zf = a.locator('.ho-mitte .ho-fremd-liste tbody tr', { hasText: 'Tragwerksplanung' }).first(), t = await zf.innerText().catch(() => '');
+  ok(/über uns/.test(t) && /800,00 €/.test(t) && /1\.000,00 €/.test(t) && await zf.locator('.fehler-text').count() === 1 && /noch nicht weiterberechnet/.test(t), 'am Auftrag (wie bisher Tabelle): Fachplaner, Rechnungen über dem Auftrag rot ' + t.replace(/\s+/g, ' '));
+  await zf.click(); await a.waitForTimeout(300);
+  ok(await a.locator('.ho-mitte .ho-fremd-auf').getByLabel('Zuschlag (%)').count() === 1 && /Rechnung T-1/.test(await a.locator('.ho-mitte .ho-fremd-auf').innerText()), 'aufgeklappt: Angaben zum Ändern und die Rechnungen');
+  await zf.click(); await a.waitForTimeout(200); }
 await a.getByRole('tab', { name: 'Rechnungen', exact: true }).click(); await a.waitForTimeout(700);
 await a.locator('.platz-mitte tbody tr', { hasText: '2. Abschlagsrechnung' }).click(); await a.waitForTimeout(400);
 await rk.getByRole('button', { name: 'Neu rechnen' }).click(); await a.waitForTimeout(400);
@@ -189,7 +194,7 @@ await a.goto(B + '/?app=honorar&ansicht=auftraege'); await a.waitForTimeout(1500
       await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_rechnung', art: 'aendern', objektId: r0.id, werte: { empfaenger: ag.id } }] } }); await a.waitForTimeout(600);
       const [dl] = await Promise.all([a.waitForEvent('download', { timeout: 8000 }).catch(() => null), mk.locator('.ho-re-liste').getByRole('button', { name: 'E-Rechnung' }).first().click()]);
       const xml = dl ? await (await import('node:fs/promises')).readFile(await dl.path(), 'utf8') : '';
-      ok(/xrechnung_3\.0/.test(xml) && /<ram:IBANID>DE02120300000000202051<\/ram:IBANID>/.test(xml) && /XRechnung\.xml$/.test(dl?.suggestedFilename() ?? ''), 'E-Rechnung als XRechnung (XML) ' + (dl?.suggestedFilename() ?? 'kein Download')); }
+      ok(/xrechnung_3\.0/.test(xml) && /<ram:IBANID>DE02120300000000202051<\/ram:IBANID>/.test(xml) && /XRechnung\.xml$/.test(dl?.suggestedFilename() ?? ''), 'E-Rechnung als XRechnung (XML) ' + (dl?.suggestedFilename() ?? 'kein Download: ' + (await a.locator('.meldung, [role=status], [role=alert]').allInnerTexts()).join(' | '))); }
     else ok(false, 'Knopf „E-Rechnung“ an der gestellten Rechnung'); }
   await mk.locator('.abfolge').getByRole('button', { name: /Abrechnung/ }).click(); await a.waitForTimeout(300);
   ok(/erbracht/.test(await mk.locator('.ho-abr').innerText().catch(() => '')) && await mk.locator('.ho-schritt').getByRole('button', { name: '＋ Abschlag' }).count() === 1, 'Schritt Abrechnung: erbracht, netto, abgerechnet, offen – „＋ Abschlag“');

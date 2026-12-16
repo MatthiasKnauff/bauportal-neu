@@ -3725,3 +3725,10 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .feld-regler { width: 100%; } .feld-regler input[type=range] { flex: 1 1 calc(160 * var(--px)); width: auto; max-width: none; min-width: calc(120 * var(--px)); padding: 0; border: 0; background: none; accent-color: var(--akzent); }
 .feld-regler small { color: var(--text-still); font-size: calc(12 * var(--px)); }
 .feld-regler b { min-width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Honorar: Rechnungsentwurf am Auftrag (wie bisher inline) */
+.ho-re-entwurf { margin-top: calc(10 * var(--px)); padding: calc(10 * var(--px)) calc(12 * var(--px)); border: 1px dashed var(--warn); border-radius: calc(10 * var(--px) * var(--rund)); background: var(--warn-hell); }
+/* Honorar: Fachplaner am Auftrag (wie bisher Tabelle, aufklappbar) */
+.ho-fremd-zeile { cursor: pointer; } .ho-fremd-zeile:hover { background: var(--akzent-hell); } .ho-fremd-zeile.auf { background: var(--akzent-hell); }
+.ho-fremd-auf > td { padding: calc(8 * var(--px)) calc(12 * var(--px)) calc(12 * var(--px)); background: color-mix(in srgb, var(--akzent-hell) 40%, transparent); }
+.ho-fremd-re { margin: calc(6 * var(--px)) 0 0; padding-left: calc(18 * var(--px)); }
