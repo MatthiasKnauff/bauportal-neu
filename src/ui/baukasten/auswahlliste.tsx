@@ -54,11 +54,17 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
   const neuText = () => { const t = suche().trim(); return p.neu && t && !alle().some((o) => o.titel.toLowerCase() === t.toLowerCase()) ? t : ''; };
   const aktuell = () => alle().find((o) => o.wert === p.wert)?.titel ?? '';
   const mitSuche = () => !!p.suchen || p.optionen.length > 8 || !!p.neu || !!p.weitere;
-  const zu = () => { setOffen(false); ak.weg(); };
+  // am Handy (16.12.2026, Video: „immer noch hakelig“): ein Blatt über dem sichtbaren Bereich, Suchfeld oben – die Tastatur verkleinert das Blatt,
+  // statt die Seite zu schieben (vorher klappte die Liste unter dem Feld auf, das Suchfeld unten, und mit der Tastatur verrutschte alles)
+  const blatt = tippen();
+  const [sicht, setSicht] = createSignal({ oben: 0, hoehe: 600 });
+  const sichtMessen = () => { const v = window.visualViewport; setSicht({ oben: v ? v.offsetTop : 0, hoehe: v ? v.height : window.innerHeight }); };
+  const zu = () => { setOffen(false); ak.weg(); if (blatt) { window.visualViewport?.removeEventListener('resize', sichtMessen); window.visualViewport?.removeEventListener('scroll', sichtMessen); } };
   const ak = aufgeklappt({ knopf: () => wurzel, feld: () => fenster, messen, zu });
   const auf = () => {
     if (p.gesperrt) return;
     setSuche(''); setZeiger(Math.max(0, p.optionen.findIndex((o) => o.wert === p.wert))); messen(); setOffen(true);
+    if (blatt) { sichtMessen(); window.visualViewport?.addEventListener('resize', sichtMessen); window.visualViewport?.addEventListener('scroll', sichtMessen); }
     ak.an();
     // am Handy nicht ins Suchfeld: sonst kommt sofort die Tastatur und schiebt die Seite (die Liste klappte zu) – suchen erst nach Antippen
     queueMicrotask(() => { ((tippen() ? null : fenster?.querySelector('input')) ?? fenster?.querySelector<HTMLElement>('[role=listbox]'))?.focus(); fenster?.querySelector('.gewaehlt')?.scrollIntoView({ block: 'nearest' }); });
@@ -84,9 +90,11 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
       </button>
       <Show when={offen()}>
         <Portal mount={portalZiel(wurzel)}>
-        <div class="auswahlliste-fenster schwebt" ref={fenster} onKeyDown={taste}
-          style={{ left: `${lage().links}px`, width: `${lage().breite}px`, ...(lage().oben !== undefined ? { top: `${lage().oben}px` } : { bottom: `${lage().unten}px` }), '--liste-hoehe': `${lage().hoehe - (mitSuche() ? 52 : 12)}px` }}>
-          <Show when={mitSuche() && !p.weitere}>{suchfeld()}</Show>
+        <div class="auswahlliste-fenster schwebt" classList={{ blatt }} ref={fenster} onKeyDown={taste}
+          style={blatt ? { top: `${sicht().oben + 8}px`, height: `${Math.max(200, sicht().hoehe - 16)}px` }
+            : { left: `${lage().links}px`, width: `${lage().breite}px`, ...(lage().oben !== undefined ? { top: `${lage().oben}px` } : { bottom: `${lage().unten}px` }), '--liste-hoehe': `${lage().hoehe - (mitSuche() ? 52 : 12)}px` }}>
+          <Show when={blatt}><div class="auswahlliste-blattkopf"><b>{p.titel}</b><button type="button" class="knopf klein" onClick={zu}>Fertig</button></div></Show>
+          <Show when={mitSuche() && (!p.weitere || blatt)}>{suchfeld(blatt && p.weitere ? `${p.weitere.titel} suchen …` : 'Suchen')}</Show>
           <div role="listbox" tabindex="-1" aria-label={p.titel}>
             <For each={treffer()}>{(o, i) => (<>
               <Show when={i() === nahe().length && p.weitere}><div class="auswahlliste-trenner" role="presentation">{p.weitere!.titel}</div></Show>
@@ -97,7 +105,7 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
             <Show when={neuText()}><div role="option" aria-selected="false" class="auswahlliste-neu" onClick={neuNehmen}>＋ „{neuText()}“ {p.neu!.titel}</div></Show>
             <Show when={!treffer().length && !neuText()}><div class="auswahlliste-leer">{p.weitere && !suche() ? `Noch keine – unten suchen` : 'Kein Treffer'}</div></Show>
           </div>
-          <Show when={p.weitere}>{suchfeld(`${p.weitere!.titel} suchen …`)}</Show>
+          <Show when={p.weitere && !blatt}>{suchfeld(`${p.weitere!.titel} suchen …`)}</Show>
           <Show when={p.aktionen?.length}>
             <div class="auswahlliste-aktionen" role="group" aria-label="Befehle">
               <For each={p.aktionen}>{(a) => <button type="button" classList={{ 'gefahr-text': !!a.gefahr }} disabled={a.gesperrt} title={a.hilfe} onClick={() => { zu(); a.tun(); }}>{a.titel}</button>}</For>

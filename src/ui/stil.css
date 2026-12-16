@@ -348,6 +348,11 @@ main { flex: 1; min-height: 0; display: flex; }
 .auswahlliste-fenster [role=listbox] { max-height: calc(240 * var(--px)); overflow: auto; outline: none; }
 .auswahlliste-fenster.schwebt { position: fixed; right: auto; top: auto; z-index: 85; }   /* über Fenstern und schwebenden Karten (75) – am Seitenende eingehängt */
 .auswahlliste-fenster.schwebt [role=listbox] { max-height: max(calc(120 * var(--px)), var(--liste-hoehe, calc(240 * var(--px)))); }
+/* am Handy als Blatt über dem sichtbaren Bereich (16.12.2026): Kopf mit „Fertig“, Suchfeld oben, die Liste füllt den Rest */
+.auswahlliste-fenster.blatt { left: 8px; right: 8px; width: auto; display: flex; flex-direction: column; gap: calc(6 * var(--px)); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.auswahlliste-fenster.blatt [role=listbox] { flex: 1; max-height: none; min-height: 0; }
+.auswahlliste-fenster.blatt [role=option] { min-height: calc(40 * var(--px)); display: flex; align-items: center; }
+.auswahlliste-blattkopf { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--px)); padding: calc(2 * var(--px)) calc(4 * var(--px)); }
 .auswahlliste-fenster [role=option] { padding: calc(7 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); cursor: pointer; display: flex; align-items: baseline; }
 .auswahlliste-fenster [role=option].zeiger { background: var(--still); }
 .auswahlliste-fenster [role=option].gewaehlt { color: var(--akzent); font-weight: 600; }
@@ -3749,7 +3754,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .handy-projekt-schalter button { flex: 1; min-height: calc(42 * var(--px)); font-size: calc(16 * var(--px)); }
 
 /* Handy kompakt (Wunsch 16.12.2026: alles ohne Rollen auf einem Bildschirm): Kacheln einzeilig – Zeichen, Titel, Zahl rechts groß */
-.bt-kacheln:not(.mitte) .bt-kachel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: calc(6 * var(--px)); row-gap: 0; padding: calc(8 * var(--px)) calc(10 * var(--px)); min-height: calc(54 * var(--px)); }
+.bt-kacheln:not(.mitte) .bt-kachel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: calc(6 * var(--px)); row-gap: 0; padding: calc(8 * var(--px)) calc(10 * var(--px)); min-height: calc(62 * var(--px)); }
 .bt-kacheln:not(.mitte) .bt-kachel .bt-symbol { grid-row: 1 / 3; width: calc(28 * var(--px)); height: calc(28 * var(--px)); }
 .bt-kacheln:not(.mitte) .bt-kachel b { font-size: calc(15 * var(--px)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bt-kacheln:not(.mitte) .bt-kachel .anzahl { grid-column: 3; grid-row: 1 / 3; font-size: calc(24 * var(--px)); }
