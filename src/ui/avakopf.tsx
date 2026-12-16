@@ -101,7 +101,7 @@ function AvaKopf(p: Mitte): JSX.Element {
     const w = wirksameWerte(m(), lv()!.werte), kg = sicht.kostengruppe?.[String(w.kostengruppe ?? '')]?.werte.nummer;
     return ([['Gewerk', [anzeige(feld('gewerk'), w.gewerk), kg ? `KG ${String(kg)}` : ''].filter(Boolean).join(' · ')],
       ['Abgabe', [tag('abgabe', w.abgabe), w.abgabe ? String(w.abgabe_zeit ?? '') : ''].filter(Boolean).join(' ')], ['Bindefrist', tag('bindefrist', w.bindefrist)],
-      ['Vertrag', anzeige(feld('vertragsart'), w.vertragsart)], ['Strafe', strafe() || 'keine'],
+      ['Vertrag', [anzeige(feld('vertragsart'), w.vertragsart), w.verguetung && w.verguetung !== 'ep' ? anzeige(feld('verguetung'), w.verguetung) : ''].filter(Boolean).join(' · ')], ['Strafe', strafe() || 'keine'],
       ...(abweichend().length ? [['abweichend vom Projekt', String(abweichend().length), abweichend().join(', ')] as [string, string, string]] : [])] as [string, string, string?][]).filter(([, x]) => x);
   };
   /** Ausschreibungsdaten, die dieses LV anders hat als das Projekt (bzw. das Büro) – wie bisher als Zahl mit den Feldnamen als Hinweis. */

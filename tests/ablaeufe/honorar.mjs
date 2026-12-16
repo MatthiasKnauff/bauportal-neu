@@ -13,10 +13,10 @@ await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { nam
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Honorar$/ }) }).click(); await a.waitForTimeout(800);
 ok(await a.locator('.ho-uebersicht').count() === 0, 'Honorar beginnt wie bisher mit den Aufträgen');
 await a.getByRole('tab', { name: 'Aufträge', exact: true }).click(); await a.waitForTimeout(500);
-await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Auftrag/ }).first().click(); await a.waitForTimeout(500);
-const neu = a.getByRole('dialog', { name: 'Auftrag anlegen' }); await neu.waitFor();
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Anfrage', exact: true }).click(); await a.waitForTimeout(500);
+const neu = a.getByRole('dialog', { name: 'Anfrage anlegen' }); await neu.waitFor();
 ok(await neu.getByLabel('Anfrage von').count() === 1 && await neu.getByLabel('Bindefrist').count() === 0 && await neu.getByLabel('Vertrag vom').count() === 0, 'Anlegen: Grundlagen und Anfrage – die späteren Stufen erst danach');
-await neu.getByRole('textbox', { name: /^Auftrag/ }).first().fill('Neubau EFH LPh 1–9'); await neu.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(600);
+await neu.getByRole('textbox', { name: /^Bezeichnung/ }).first().fill('Neubau EFH LPh 1–9'); await neu.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(600);
 const karte = a.locator('.ho-mitte');   // wie bisher: der Auftrag groß in der Mitte (15.12.2026)
 let au = (await S()).honorar_auftrag?.find((x) => x.werte.name === 'Neubau EFH LPh 1–9');
 ok(au && au.werte.status === 'anfrage' && au.werte.art === 'hoai' && au.werte.zone === '3' && au.werte.nk_p === 5, 'neu: Anfrage, nach HOAI, Zone III, Nebenkosten 5 %');
@@ -201,4 +201,10 @@ await a.goto(B + '/?app=honorar&ansicht=auftraege'); await a.waitForTimeout(1500
   await mk.locator('.abfolge').getByRole('button', { name: /Angebot/ }).click(); await a.waitForTimeout(300);
   ok(await mk.locator('.ho-schritt').getByRole('button', { name: 'Neue Version' }).count() === 1, 'Schritt Angebot: „Neue Version“'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
+// umbenennen und löschen in jeder Stufe (16.12.2026)
+{ const k = a.locator('.ho-fuss'); await k.waitFor();
+  ok(await k.getByRole('button', { name: /löschen$/ }).count() === 1, 'Löschen-Knopf am Auftrag');
+  const vor = (await S()).honorar_auftrag.filter((x) => !x.geloescht).length;
+  await k.getByRole('button', { name: /löschen$/ }).click(); await a.waitForTimeout(600);
+  ok((await S()).honorar_auftrag.filter((x) => !x.geloescht).length === vor - 1, 'gelöscht'); }
 await br.close();

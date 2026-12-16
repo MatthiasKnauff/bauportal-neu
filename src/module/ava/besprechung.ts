@@ -4,6 +4,7 @@
 // folgen Felder mit der Herkunft „daten“ ihrer Quelle; von Hand geänderte bleiben und bekommen einen Hinweis.
 import { FRIST_WORT, UST, vertragsbedingungenText } from './rechnung';
 import type { Werte } from '../../kern/modell';
+import { ZAHLUNGSPLAN_VORGABE, istPauschal, preisText, verguetungVon } from './verguetung';
 import { istText } from '../../kern/lvarten';
 import { datumText as de } from '../../kern/datum';
 import { geld as eur, nummerUndName } from '../../kern/werttext';
@@ -31,7 +32,7 @@ export const GRUNDLAGE_UEBLICH: Record<string, string[]> = {
   gewaehrleistung: ['5 Jahre', '4 Jahre (VOB/B)', '2 Jahre'],
   einbehalt: ['5 % der Bruttoabrechnungssumme, ablösbar gegen Bürgschaft', '3 % der Bruttoabrechnungssumme, ablösbar gegen Bürgschaft', 'entfällt'],
 };
-export const PREIS_VORGABE = 'Die Leistungen werden nach Einheitspreisen abgerechnet.';
+export const PREIS_VORGABE = preisText('ep', 0);
 
 const zeilen = (...t: unknown[]) => t.map((x) => String(x ?? '').trim()).filter(Boolean).join('\n');
 const anschrift = (w: Werte | undefined) => (w ? [w.strasse, [w.plz, w.ort].filter(Boolean).join(' ')].map((x) => String(x ?? '').trim()).filter(Boolean).join(', ') : '');
@@ -80,7 +81,10 @@ export function ausDenDaten(q: Quellen): Werte {
     summe: q.netto ? `€ ${eur(q.netto)} netto zuzüglich MwSt. (brutto € ${eur(Math.round(q.netto * (1 + UST) * 100) / 100)})` : '',
     nachlass: a.nachlass ? `${String(a.nachlass).replace('.', ',')} %` : '',
     skonto: a.skonto ? `${String(a.skonto).replace('.', ',')} %${a.skonto_tage ? ` binnen ${String(a.skonto_tage)} ${FRIST_WORT[String(a.skonto_art ?? 'kt')] ?? 'Tagen'}` : ''}` : '',
-    preis: PREIS_VORGABE,
+    // Vergütung (16.12.2026): Vorgabe aus dem LV, Pauschalpreis = geprüfte Angebotssumme (verhandelt wird von Hand)
+    verguetung: verguetungVon(l.verguetung),
+    ...(istPauschal(l.verguetung) ? { pauschalsumme: q.netto ? Math.round(q.netto * 100) / 100 : '', abrechnung: String(l.abrechnung ?? '') || 'zahlungsplan', zahlungsplan: ZAHLUNGSPLAN_VORGABE } : {}),
+    preis: preisText(l.verguetung, q.netto),
     klaerung: q.klaerung ?? '',
     beginn: de(q.termine?.beginn) || de(l.ausfuehrung_beginn),
     fertig: de(q.termine?.fertig) || de(l.ausfuehrung_ende),

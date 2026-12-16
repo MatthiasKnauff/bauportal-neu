@@ -26,7 +26,7 @@ import { AllesOffen, FristKnoepfe, OffenDetails, OffenSuche, offenGewaehlt } fro
 import { WikiDateien, WikiPruefung, WikiTitel } from './wiki';
 import { HandyGeraete } from './handy';
 import { AbnahmeKnoepfe, AbnahmeMaengel, ErklaerungHinweis, abnahmeNeu } from './abnahme';
-import { BauvertragArt, BesprechungAbgleich, BauherrWahl, BesprechungKnopf, GrundlagenMerken } from './besprechung';
+import { BauvertragArt, BesprechungAbgleich, BauherrWahl, BesprechungKnopf, GrundlagenMerken, VerguetungPruefung } from './besprechung';
 import { GRUNDLAGEN } from '../module/ava/besprechung';
 import { BueroDatei } from './buerodatei';
 import { BueroStempel } from './stempel';
@@ -606,7 +606,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   bauvertrag: { kartenOben: (z) => <BauvertragArt z={z} />, kartenAngabenTitel: 'Am Bildschirm', kartenReiter: (z) => [{ titel: 'Auf Papier', inhalt: () => <DruckBlatt ausdruck="ava.bauvertrag" objekt={z.id} /> }] },
   // ohne Reiter (12.12.2026): das Formular steht immer zuerst da; Papier über die Menüleiste, der Rückweg als Leiste über dem Formular
   besprechung: {
-    kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} />, bauherr: (z) => <BauherrWahl z={z} /> } },
+    kartenOben: (z) => <BesprechungAbgleich z={z} />, kartenEinschub: { [GRUNDLAGEN[GRUNDLAGEN.length - 1]![0]]: (z) => <GrundlagenMerken z={z} />, bauherr: (z) => <BauherrWahl z={z} />, preis: (z) => <VerguetungPruefung z={z} /> } },
   rechnung: { kartenZusatz: (z) => <RechnungLeiter rechnung={z} />, fensterGroesse: { breite: 1180, hoehe: 1400 },   // im Fenster so groß wie „Rechnung prüfen“ (15.12.2026); die Höhe endet am Bildschirmrand
     knoepfe: (z) => (darf('rechnung', 'schreiben') ? [{ titel: 'Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(z.projekt)) }] : []) },
   // Fotos wie im bisherigen Bauportal: Vorschaubilder nebeneinander, rechts das Foto groß (‹ 1 von n › blättert)

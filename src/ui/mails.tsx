@@ -7,7 +7,8 @@ import { Detailkarte } from './baukasten/detailkarte';
 import { htmlText } from '../kern/xml';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
 import { Schwebefenster } from './baukasten/schwebefenster';
-import type { Zeile } from '../kern/befehl';
+import type { Vorlage, Zeile } from '../kern/befehl';
+import type { Wert } from '../kern/modell';
 import { feldtext } from '../kern/druck';
 import type { Feld } from '../kern/modell';
 import { FeldEingabe } from './baukasten/feld';
@@ -241,12 +242,24 @@ async function imProjektordner(url: string, name: string, mail: Zeile): Promise<
   dokumenteAblegen([new File([b], name, { type: b.type })], { quelle: `Mail: ${String(mail.werte.betreff ?? '')}`.slice(0, 200) });
 }
 
+/** Ein Eintrag im Posteingang des Bauportals für eine Mail direkt aus dem Postfach (noch ohne Eintrag) – beim Zuordnen, Erledigen, To-do. */
+function eintragAus(l: Live, werte: Record<string, Wert>): Vorlage {
+  return { objekt: 'eingang', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, betreff: l.betreff.slice(0, 300) || '(ohne Betreff)', von_name: l.vonName.slice(0, 160), von: l.von || null,
+    zeit: l.zeit, art: 'Nachricht', projekt: l.projekt || null, grund: l.grund || null, vorschau: l.vorschau, anhaenge: l.anhaenge || null, link: l.link || null, postfach: l.postfach, mail_id: l.id,
+    quelle_id: l.quelle, verlauf: l.verlauf ?? null, gelesen: true, erledigt: false, ...werte } };
+}
+
 /** Die Mail in einem eigenen Fenster (Doppelklick in der Liste, Wunsch 11.12.2026). */
 const [mailFenster, setMailFenster] = createSignal<{ z: Zeile } | { d: Direkt } | null>(null);
 /** die Knöpfe zu einer Mail – in der Menüleiste (die gewählte) und im Mail-Fenster (die dort offene), Wunsch 15.12.2026 */
 function mailKnoepfe(z: () => Zeile | undefined, d: () => Direkt | null): Knopf[] {
   const inhaltZu = (id: string) => (gelesen()?.id === id ? gelesen()!.i : undefined);
-  const mitMail = (f: (z: Zeile) => void) => () => { const x = z(); if (x) f(x); else hinweis('Erst eine Mail anklicken.'); };
+  // eine Mail direkt aus dem Postfach (ohne Eintrag, z. B. im Mail-Fenster geöffnet) bekommt erst ihren Eintrag (16.12.2026: vorher „Erst eine Mail anklicken“,
+  // obwohl sie offen war)
+  const mitMail = (f: (z: Zeile) => void) => () => { const x = z(), l = d()?.live;
+    if (x) { f(x); return; }
+    if (!l) { hinweis('Erst eine Mail anklicken.'); return; }
+    const v = eintragAus(l, {}); ausfuehren(v, `Mail „${l.betreff}“ in den Posteingang`); const neu = sicht.eingang?.[v.objektId]; if (neu) f(neu); };
   // Antworten und Weiterleiten gehen auch bei einer Mail ohne Eintrag (direkt aus dem Postfach)
   const mitJederMail = (f: (z: Zeile, i?: Inhalt) => void) => () => { const x = z(), y = d();
     if (x) f(x, inhaltZu(x.id)); else if (y?.live) f(alsZeile(y.live), inhaltZu(`d:${y.mid}`)); else hinweis('Erst eine Mail im Posteingang anklicken.'); };
@@ -296,9 +309,9 @@ export function MailLesen(p: { z: Zeile; heftzwecke: () => JSX.Element; imFenste
           <Show when={ABLEGBAR.test(a.name) && darf('dokument', 'schreiben')}><button type="button" class="knopf klein still" title="In den Projektordner ablegen" aria-label={`${a.name} in den Projektordner`}
             onClick={() => void imProjektordner(url, a.name, p.z)}><Zeichen name="dateien" groesse={15} /></button></Show>
         </span>; }}</For></div></Show>
+      {/* in derselben Karte (16.12.2026: zwei Bereiche – Mails direkt aus dem Postfach hatten nur einen) */}
+      <div class="ml-zuordnung"><Detailkarte modell={modell('eingang')} zeile={p.z} ohneKopf ohneRahmen nurFelder={ZUORDNUNG} /></div>
     </Kartenrahmen>
-    <Kartenrahmen label="Zuordnung" titel="Zuordnung" breit={p.imFenster} klasse="ml-zuordnung">
-      <Detailkarte modell={modell('eingang')} zeile={p.z} ohneKopf ohneRahmen nurFelder={ZUORDNUNG} /></Kartenrahmen>
   </div>;
 }
 /** Rechts ohne gewählte Mail: eine neue Mail, eine direkt aus dem Postfach (Gesendet, Posteingang ohne Eintrag) oder der Hinweis. */
@@ -316,17 +329,15 @@ function DirektLesen(p: { d: Direkt; imFenster?: boolean }): JSX.Element {
     .then((x) => { setGelesen({ id: `d:${mid}`, i: x }); if (d.live) setLiveGelesen((g) => ({ ...g, [d.live!.id]: true })); return x; }, (x: Error) => ({ text: d.live?.vorschau || x.message, anhaenge: [], an: [], cc: [], nurVorschau: true })));
   const projekte = () => lebende('projekt').map((x) => ({ wert: x.id, titel: projektName(x.id) })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true }));
   const zuordnen = (projekt: string) => { const l = d.live!;
-    ausfuehren({ objekt: 'eingang', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, betreff: l.betreff.slice(0, 300) || '(ohne Betreff)', von_name: l.vonName.slice(0, 160), von: l.von || null,
-      zeit: l.zeit, art: 'Nachricht', projekt: projekt || null, grund: projekt ? 'von Hand zugeordnet' : 'von Hand: ohne Projekt', vorschau: l.vorschau, anhaenge: l.anhaenge || null, link: l.link || null, postfach: l.postfach, mail_id: l.id,
-      quelle_id: l.quelle, verlauf: l.verlauf ?? null, gelesen: true, erledigt: false } }, projekt ? `Mail „${l.betreff}“ zugeordnet` : `Mail „${l.betreff}“ ohne Projekt`);
+    ausfuehren(eintragAus(l, { projekt: projekt || null, grund: projekt ? 'von Hand zugeordnet' : 'von Hand: ohne Projekt' }), projekt ? `Mail „${l.betreff}“ zugeordnet` : `Mail „${l.betreff}“ ohne Projekt`);
     setDirektWahl(null); };
   return <div class="ml-rechts"><Kartenrahmen label={d.art} klasse="ml-mail" breit={p.imFenster} titel={d.betreff || '(ohne Betreff)'}>
     <p class="still-text">{d.kopf} · {zeitText(d.zeit)}<Show when={d.live && i()?.an.length}> · an {i()!.an.join(', ')}</Show></p>
-    <Show when={d.live && darf('eingang', 'schreiben')}>
-      <label class="ml-zuordnen">Projekt <Auswahlliste titel="Projekt" wert={d.live?.projekt ?? ''} optionen={[OHNE_PROJEKT, ...projekte()]} onWert={(v) => { if (v !== (d.live?.projekt ?? '')) zuordnen(v); }} /></label></Show>
     <MailText adresse={i() && !i()!.nurVorschau ? `/api/mail/html?pf=${encodeURIComponent(d.pf)}&mid=${encodeURIComponent(d.mid)}` : null} text={i()?.text} laedt={i.loading} />
     <Show when={i()?.anhaenge.length}><div class="ml-anhaenge"><For each={i()!.anhaenge}>{(a) =>
       <a class="knopf klein" href={`/api/mail/anhang?pf=${encodeURIComponent(d.pf)}&mid=${encodeURIComponent(d.mid)}&a=${encodeURIComponent(a.id)}`} download={a.name}>📎 {a.name}</a>}</For></div></Show>
+    <Show when={d.live && darf('eingang', 'schreiben')}>
+      <div class="ml-zuordnung"><label class="ml-zuordnen">Projekt <Auswahlliste titel="Projekt" wert={d.live?.projekt ?? ''} optionen={[OHNE_PROJEKT, ...projekte()]} onWert={(v) => { if (v !== (d.live?.projekt ?? '')) zuordnen(v); }} /></label></div></Show>
   </Kartenrahmen></div>;
 }
 

@@ -8,13 +8,14 @@ import { NUR_BUEROLEITUNG } from '../../kern/rechte';
 const opt = (l: [string, string][]) => l.map(([wert, titel]) => ({ wert, titel }));
 
 export const honorarAuftrag: ObjektModell = {
-  name: 'honorar_auftrag', titel: 'Auftrag', titelMehrzahl: 'Aufträge', anzeigeFeld: 'name', sortierFeld: 'datum', projektFeld: 'projekt',
+  // 16.12.2026: am Anfang ist es noch kein Auftrag – der Titel folgt der Stufe (Anfrage, Angebot, danach Auftrag)
+  name: 'honorar_auftrag', titel: 'Auftrag', titelMehrzahl: 'Anfragen & Aufträge', artTitel: { feld: 'status', titel: { anfrage: 'Anfrage', angebot: 'Angebot', abgelehnt: 'Angebot' } }, anzeigeFeld: 'name', sortierFeld: 'datum', projektFeld: 'projekt',
   rechte: NUR_BUEROLEITUNG,
   // die Angaben je Stufe stehen oben im Schritt (wie bisher „Honorar in Schritten“), nicht noch einmal unten in der Karte
   eigeneFenster: ['Anfrage', 'Angebot', 'Auftrag', 'Vertrag', 'Abrechnung'], neuOhne: ['Angebot', 'Auftrag', 'Vertrag', 'Abrechnung', 'Notiz'],
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt' },   // Anfrage und Angebot auch ohne Projekt (Entscheidung 15.12.2026) – das Projekt kommt mit dem Auftrag
-    { name: 'name', titel: 'Auftrag', art: 'text', pflicht: true, inListe: true, breite: 260, kartenBreite: 6 },
+    { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 260, kartenBreite: 6 },
     { name: 'status', titel: 'Stufe', art: 'auswahl', inListe: true, breite: 120, alsListe: true, optionen: opt(STATUS) },
     { name: 'art', titel: 'Honorar', art: 'auswahl', inListe: true, breite: 160, optionen: opt(ARTEN) },
     { name: 'auftraggeber', titel: 'Auftraggeber:in', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200, imProjekt: [{ objekt: 'honorar_auftrag', feld: 'auftraggeber' }] },

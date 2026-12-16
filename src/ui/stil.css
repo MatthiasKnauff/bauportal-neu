@@ -3578,7 +3578,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ml-leer { padding: calc(16 * var(--px)); }
 .ml-rechts { display: flex; flex-direction: column; gap: calc(10 * var(--px)); height: 100%; min-height: 0; }
 /* bündig mit der Unterkante der Mitte (Wunsch 15.12.2026): die Mail füllt den Platz, ihr Text rollt in sich; die Zuordnung darunter in ihrer Höhe */
-.ml-mail { flex: 1; min-height: calc(240 * var(--px)); } .ml-mail > .karte-inhalt { display: flex; flex-direction: column; min-height: 0; } .ml-zuordnung { flex: none; }
+.ml-mail { flex: 1; min-height: calc(240 * var(--px)); } .ml-mail > .karte-inhalt { display: flex; flex-direction: column; min-height: 0; } .ml-zuordnung { flex: none; border-top: 1px solid var(--rand); margin-top: calc(10 * var(--px)); padding-top: calc(8 * var(--px)); }
 .ml-mail .ml-html, .ml-mail .ml-text { flex: 1; height: auto; max-height: none; min-height: calc(160 * var(--px)); }
 /* Lesen in voller Höhe (Wunsch 11.12.2026): der Text nutzt, was unter Kopf und Leiste frei ist – vorher endete er bei 60 % der Höhe */
 .ml-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; border-top: 1px solid var(--rand); padding-top: calc(10 * var(--px)); max-height: calc(100vh - 330 * var(--px)); min-height: calc(160 * var(--px)); overflow: auto; }

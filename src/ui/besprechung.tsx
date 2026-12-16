@@ -9,6 +9,7 @@ import { Dialog } from './baukasten/dialog';
 import { nachOz, wertung, zahl } from '../module/ava/rechnung';
 import { angeboteVon, positionenVon, preiseVon } from './avadaten';
 import { AG_ARTEN, AG_HINWEIS, vertragAusDaten, type AgArt } from '../module/ava/vertrag';
+import { istPauschal, preisText, verguetungHinweise, zahlungsplanPruefen } from '../module/ava/verguetung';
 import { FeldEingabe } from './baukasten/feld';
 import { lvZahlen } from './avadaten';
 import { einsatzAus } from '../module/bauzeitenplan/gewerke';
@@ -150,7 +151,27 @@ export function BauvertragArt(p: { z: Zeile }) {
     <FeldEingabe feld={feld()} wert={art()} gesperrt={!darf('bauvertrag', 'schreiben')} onWert={wechseln} />
     <Show when={AG_HINWEIS[art()]}><p class="still-text klein-text">{AG_HINWEIS[art()]}</p></Show>
     <p class="still-text klein-text">Aus Auftrag und Protokoll vorausgefüllt – jeder Text änderbar. Andere Art der Auftraggeber:in baut die Texte neu auf.</p>
+    <For each={vertragHinweise(p.z, art())}>{(t) => <p class="warn-kasten klein-text">{t}</p>}</For>
   </div>;
+}
+/** Fallstricke der Vergütungsform am Bauvertrag (Global-Pauschale, öffentliche AG, Zahlungsplan bei Privatpersonen) */
+function vertragHinweise(z: Zeile, art: AgArt): string[] {
+  const a = sicht.angebot?.[String(z.werte.angebot)], P = lebende('besprechung').find((b) => b.werte.angebot === a?.id)?.werte ?? {};
+  const form = P.verguetung ?? sicht.lv?.[String(a?.werte.lv)]?.werte.verguetung;
+  return [...verguetungHinweise(form, art), ...(istPauschal(form) && P.abrechnung === 'zahlungsplan' ? zahlungsplanPruefen(P.zahlungsplan, art === 'privat') : [])];
+}
+/** Unter „Preis“ im Protokoll (16.12.2026): Hinweise zur Vergütungsform, Prüfung des Zahlungsplans, Preistext passend zur Wahl. */
+export function VerguetungPruefung(p: { z: Zeile }) {
+  const w = () => p.z.werte;
+  const bgb = () => /bgb/i.test(String(w().vertragsgrundlage ?? ''));
+  const hinweise = () => [...verguetungHinweise(w().verguetung, ''), ...(istPauschal(w().verguetung) && w().abrechnung === 'zahlungsplan' ? zahlungsplanPruefen(w().zahlungsplan, bgb()) : [])];
+  const preis = () => preisText(w().verguetung, w().pauschalsumme);
+  return <>
+    <For each={hinweise()}>{(t) => <p class="warn-kasten klein-text">{t}</p>}</For>
+    <Show when={darf('besprechung', 'schreiben') && String(w().preis ?? '') !== preis()}>
+      <button type="button" class="verweis-knopf klein-text" onClick={() => ausfuehren({ objekt: 'besprechung', art: 'aendern', objektId: p.z.id, werte: { preis: preis() } }, 'Preistext zur Vergütung')}>Preistext zur Vergütung übernehmen: „{preis()}“</button>
+    </Show>
+  </>;
 }
 
 /** An der Karte des Angebots: Angebotsbesprechung und (nach der Vergabe) Bauvertrag – anlegen oder öffnen. */

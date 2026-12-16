@@ -18,9 +18,9 @@ import { hinweis } from './unterbau/meldungen';
 import { neueKennung } from './unterbau/api';
 import { heuteIso, datumText } from '../kern/datum';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
-import type { ObjektModell } from '../kern/modell';
+import { artTitelVon, type ObjektModell } from '../kern/modell';
 import { Tabelle } from './baukasten/tabelle';
-import { alsFensterOeffnen } from './baukasten/detailkarte';
+import { alsFensterOeffnen, loesche } from './baukasten/detailkarte';
 import { appOeffnen, springeZu } from './sprung';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -542,12 +542,12 @@ export const HONORAR_MITTE: Record<string, Anpassung> = {
   // Übersicht: dieselbe Karte wie unter „Aufträge“ (Stufen, Angebot als PDF), neu ohne Projekt möglich
   'honorar.uebersicht': { mitte: (m) => <HonorarUebersicht {...m} />, ohneDetails: true,   // ein Klick öffnet den Auftrag unter „Aufträge“ (wie bisher groß in der Mitte)
     kartenOben: (z) => <Stufen z={z} />, kartenReiter: (z) => [{ titel: 'Angebot (PDF)', inhalt: () => <DruckBlatt ausdruck="honorar.angebot" objekt={z.id} /> }],
-    neuVorgabe: (v, schon) => HONORAR_MITTE['honorar.auftraege']!.neuVorgabe!(v, schon) },
+    neuTitel: 'Anfrage', neuVorgabe: (v, schon) => HONORAR_MITTE['honorar.auftraege']!.neuVorgabe!(v, schon) },
   'honorar.auftraege': {
     // wie bisher (15.12.2026): der Auftrag groß in der Mitte, links die Aufträge nach Stufe, rechts das PDF – zeichnet sich bei jeder Änderung neu
     mitte: (m) => <HonorarAuftraegeMitte {...m} />, links: (m) => <HonorarAuftraegeLinks {...m} />,
     // wie bisher (16.12.2026): oben „Honorar · n Aufträge“, darunter gleich der Auftrag mit seinen Stufen – die Bereiche erst danach
-    linksTitel: (m) => { const n = m.alle().length; return `Honorar · ${n} ${n === 1 ? 'Auftrag' : 'Aufträge'}`; }, linksZuerst: true,
+    linksTitel: (m) => { const n = m.alle().length; return `Honorar · ${n} ${n === 1 ? 'Eintrag' : 'Anfragen & Aufträge'}`; }, linksZuerst: true, neuTitel: 'Anfrage',
     detailsTitel: 'PDF', details: (z, heftzwecke) => (   // im Kartenrahmen wie alle Details – sonst bestimmte die Vorschau die Breite selbst und pendelte (16.12.2026)
       <Kartenrahmen label="PDF" titel="PDF" heftzwecke={heftzwecke()} ohneInhaltRand>
         <Show when={honorarPdf(z)} keyed>{(a) => <DruckBlatt ausdruck={a} objekt={z.id} />}</Show>
@@ -582,6 +582,11 @@ function AuftragMitte(p: { z: Zeile }) {
         <section class="ho-block"><h3>Summe</h3><Berechnung z={p.z} teil="summe" /></section>
         <section class="ho-block"><h3>Text im Angebot</h3><Detailkarte modell={m} zeile={p.z} ohneKopf ohneRahmen breit nurFelder={['notiz']} /></section>
       </Show>
+      {/* umbenennen und löschen in jeder Stufe (16.12.2026) – die Bezeichnung steht sonst nur in Anfrage, Angebot und Auftrag */}
+      <section class="ho-block ho-fuss">
+        <Show when={!ist('anfrage', 'angebot', 'beauftragt')}><Detailkarte modell={m} zeile={p.z} ohneKopf ohneRahmen breit nurFelder={['name']} /></Show>
+        <Show when={darf('honorar_auftrag', 'loeschen')}><div class="karte-fuss"><button type="button" class="knopf gefahr" onClick={() => loesche(m, p.z)}>{artTitelVon(m, p.z.werte)} löschen</button></div></Show>
+      </section>
     </div>
   );
 }
@@ -596,7 +601,7 @@ export function HonorarAuftraegeMitte(mp: Mitte): JSX.Element {
   return <>
     <Show when={ue() && !ueSpaeter()}><div class="hinweis-kasten ho-ue-hinweis"><b>💼 {ue()} abgelegte{ue() === 1 ? 'r' : ''} Überschl{ue() === 1 ? 'ag' : 'äge'}</b> – daraus ein Honorarangebot machen?
       <span class="reihe"><button type="button" class="knopf klein haupt" onClick={() => appOeffnen('honorar', 'ueberschlag')}>Ansehen …</button><button type="button" class="knopf klein" onClick={() => setUeSpaeter(true)}>Später</button></span></div></Show>
-    <Show when={z()} keyed fallback={<div class="leer-hinweis"><h3>Hier gibt es noch keinen Honorarauftrag</h3><p class="still-text">Neu anlegen – nach HOAI, nach Aufwand oder pauschal: „Auftrag“ oben.</p></div>}>{(a) => <AuftragMitte z={a} />}</Show>
+    <Show when={z()} keyed fallback={<div class="leer-hinweis"><h3>Hier gibt es noch keine Anfrage und keinen Auftrag</h3><p class="still-text">Neu anlegen – nach HOAI, nach Aufwand oder pauschal: „Anfrage“ oben.</p></div>}>{(a) => <AuftragMitte z={a} />}</Show>
   </>;
 }
 /** Links (wie bisher): die Aufträge nach Stufe, die offenen zuerst; unten die abgelegten Überschläge. */

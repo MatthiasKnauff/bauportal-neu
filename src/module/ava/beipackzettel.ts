@@ -21,6 +21,7 @@ export const LV_STATUS = [
   { wert: 'vergeben', titel: 'vergeben' }, { wert: 'aufgehoben', titel: 'aufgehoben' }, { wert: 'abgerechnet', titel: 'abgerechnet' },
 ];
 
+import { ABRECHNUNG_PAUSCHAL, VERGUETUNGSARTEN } from './verguetung';
 export const VERTRAGSARTEN = [{ wert: 'vob', titel: 'VOB/B' }, { wert: 'bgb', titel: 'BGB' }];
 export const SICHERHEITSFORMEN = [{ wert: 'einbehalt', titel: 'Einbehalt' }, { wert: 'buergschaft', titel: 'Bürgschaft' }];
 export const TAGARTEN = [{ wert: 'wt', titel: 'Werktag' }, { wert: 'at', titel: 'Arbeitstag' }, { wert: 'kt', titel: 'Kalendertag' }];
@@ -97,6 +98,9 @@ export const lv: ObjektModell = {
     { name: 'vereinbarungen_weitere', titel: 'Weitere Vereinbarungen (je Zeile eine)', art: 'langtext', erbt: true, gruppe: 'Angebotsaufforderung' },
     // Vertragsbedingungen (wie im bisherigen Bauportal: Zahlen, mit denen die Rechnungen rechnen – Protokoll und Vertrag nehmen den Text daraus)
     { name: 'vertragsart', spalte: true, titel: 'Vertrag nach', art: 'auswahl', optionen: VERTRAGSARTEN, erbt: true, kartenBreite: 2, gruppe: 'Vertragsbedingungen' },
+    // Vergütungsform (16.12.2026): Vorgabe fürs LV, je Vergabe in der Angebotsbesprechung änderbar
+    { name: 'verguetung', titel: 'Vergütung', art: 'auswahl', optionen: VERGUETUNGSARTEN, erbt: true, kartenBreite: 3, gruppe: 'Vertragsbedingungen' },
+    { name: 'abrechnung', titel: 'Abschläge bei Pauschal', art: 'auswahl', optionen: ABRECHNUNG_PAUSCHAL, erbt: true, kartenBreite: 3, wenn: { verguetung: ['detailpauschal', 'globalpauschal'] }, gruppe: 'Vertragsbedingungen' },
     { name: 've_prozent', titel: 'Sicherheit Vertragserfüllung in %', art: 'zahl', erbt: true, kartenBreite: 2, gruppe: 'Vertragsbedingungen' },
     { name: 've_form', titel: 'als', art: 'auswahl', optionen: SICHERHEITSFORMEN, erbt: true, kartenBreite: 2, gruppe: 'Vertragsbedingungen' },
     { name: 'ma_prozent', titel: 'Sicherheit Mängelansprüche in %', art: 'zahl', erbt: true, kartenBreite: 2, gruppe: 'Vertragsbedingungen' },
@@ -546,6 +550,10 @@ export const besprechung: ObjektModell = {
     { name: 'gewerke', titel: 'Gewerk', art: 'text', kartenBreite: 2, gruppe: 'Angebot' },
     { name: 'nachlass', titel: 'Nachlass', art: 'text', vorschlagen: true, uebliche: ['kein Nachlass', '2 %', '3 %', '5 %'], kartenBreite: 2, gruppe: 'Angebot' },
     { name: 'skonto', titel: 'Skonto', art: 'text', vorschlagen: true, uebliche: ['kein Skonto', '2 % bei Zahlung innerhalb von 14 Tagen', '3 % bei Zahlung innerhalb von 10 Tagen'], kartenBreite: 4, gruppe: 'Angebot' },
+    { name: 'verguetung', titel: 'Vergütung', art: 'auswahl', optionen: VERGUETUNGSARTEN, kartenBreite: 3, gruppe: 'Angebot' },
+    { name: 'pauschalsumme', titel: 'Pauschalpreis netto in €', art: 'zahl', kartenBreite: 3, wenn: { verguetung: ['detailpauschal', 'globalpauschal'] }, gruppe: 'Angebot' },
+    { name: 'abrechnung', titel: 'Abschläge', art: 'auswahl', optionen: ABRECHNUNG_PAUSCHAL, kartenBreite: 3, wenn: { verguetung: ['detailpauschal', 'globalpauschal'] }, gruppe: 'Angebot' },
+    { name: 'zahlungsplan', titel: 'Zahlungsplan (je Zeile: Anteil in % und wann)', art: 'langtext', zeilen: 4, wenn: { abrechnung: ['zahlungsplan'] }, gruppe: 'Angebot' },
     { name: 'preis', titel: 'Preis', art: 'langtext', gruppe: 'Angebot' },
     { name: 'klaerung', titel: 'Klärungen zum Angebot', art: 'langtext', gruppe: 'Angebot' },
     { name: 'beginn', titel: 'Beginn', art: 'text', vorschlagen: true, uebliche: ['laut Bauzeitenplan', 'nach Abruf'], kartenBreite: 2, gruppe: 'Termine' },
@@ -742,7 +750,7 @@ export const ava: Beipackzettel = {
       { id: 'abgabe', art: 'angaben', zeilen: [
         { paar: [{ titel: 'Abgabe bis', text: '{abgabe}[ {abgabe_zeit} Uhr]' }, { titel: 'Eröffnung', text: '{eroeffnung}' }] },
         { paar: [{ titel: 'Bindefrist', text: '[bis {bindefrist}]' }, { titel: 'Vergabeart', text: '{vergabeart}' }] },
-        { paar: [{ titel: 'Ausführung', text: '{ausfuehrung_beginn}[ – {ausfuehrung_ende}]' }, { titel: 'Vertragsart', text: '{vertragsart}' }] },
+        { paar: [{ titel: 'Ausführung', text: '{ausfuehrung_beginn}[ – {ausfuehrung_ende}]' }, { titel: 'Vertragsart', text: '{vertragsart}[ · {verguetung}]' }] },
         { titel: 'Abgabeort', text: '{abgabeort}' },
         { titel: 'Austausch', text: '{austauschformat}' }] },
       { id: 'k_stelle', art: 'kapitel', text: 'Ausschreibende Stelle' },
@@ -752,7 +760,7 @@ export const ava: Beipackzettel = {
       { id: 'aufforderung', art: 'absatz', strich: true, text: '{aufforderung}' },
       { id: 'u1', art: 'umbruch' },
       { id: 'titel2', art: 'titel', text: 'Angaben zur Ausschreibung', unter: 'LV {nummer} · {name}' },
-      { id: 'vertrag', art: 'felder', titel: 'Vertragsbedingungen', einspaltig: true, felder: ['vertragsart', 'strafe_prozent', 'strafe_max', 've_form', 've_prozent', 'gewaehrleistung_jahre',
+      { id: 'vertrag', art: 'felder', titel: 'Vertragsbedingungen', einspaltig: true, felder: ['vertragsart', 'verguetung', 'abrechnung', 'strafe_prozent', 'strafe_max', 've_form', 've_prozent', 'gewaehrleistung_jahre',
         'ma_form', 'ma_prozent', 'vb_rechnungsstellung', 'vb_zahlungsfrist', 'vb_nachweise', 'vb_nachunternehmer', 'vb_energie'] },
       { id: 'vereinbarungen', art: 'felder', titel: 'Weitere Vereinbarungen', einspaltig: true, felder: ['vereinbarungen'] },
       { id: 'vereinbarungen_weitere', art: 'text', feld: 'vereinbarungen_weitere' },

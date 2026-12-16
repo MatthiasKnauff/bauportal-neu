@@ -3,8 +3,8 @@
 // „daten“), danach ist er ein eigenes Schriftstück, das man ändern kann.
 import type { Werte } from '../../kern/modell';
 import { GRUNDLAGEN } from './besprechung';
+import { pauschalZahlungText, verguetungText } from './verguetung';
 import { FRIST_WORT } from './rechnung';
-import { geld as eur } from '../../kern/werttext';
 
 /** Art der Auftraggeber:in (wie bisher): sie baut die Texte – Privatperson nach BGB, sonst VOB/B; öffentlich mit Hinweis auf deren Muster. */
 export const AG_ARTEN = [{ wert: 'unternehmen', titel: 'Unternehmen / Verein' }, { wert: 'privat', titel: 'Privatperson' }, { wert: 'oeffentlich', titel: 'öffentlicher Auftraggeber:in' }];
@@ -54,12 +54,10 @@ export function vertragAusDaten(q: Vertragsquellen): Werte {
     an: anschrift(q.bieter),
     gegenstand: `${q.gewerkName || String(l.name ?? '')} für das Bauvorhaben ${[p.nummer, p.name].filter(Boolean).join(' · ')}`.trim(),
     bestandteile: `${best.map((x, i) => `${i + 1}. ${x}`).join('\n')}\nBei Widersprüchen gelten die Bestandteile in dieser Reihenfolge.`,
-    verguetung: q.summe
-      ? `Einheitspreisvertrag. Abgerechnet wird nach den tatsächlich ausgeführten Mengen zu den Einheitspreisen des Angebots${nachlass ? `, abzüglich ${String(nachlass).replace('.', ',')} % Nachlass` : ''}. Vorläufige Auftragssumme: ${eur(q.summe)} € netto zuzüglich der gesetzlichen Umsatzsteuer.`
-      : 'Einheitspreisvertrag nach den Einheitspreisen des Angebots.',
+    verguetung: verguetungText({ form: P.verguetung ?? l.verguetung, pauschalsumme: P.pauschalsumme, summe: q.summe, nachlass, lvName: String(l.name ?? ''), bgb: verbraucher }),
     termine: zeilen(P.beginn ? `Beginn der Ausführung: ${String(P.beginn)}` : '', P.fertig ? `Fertigstellung: ${String(P.fertig)}` : '',
       P.bauzeitenplan ? 'Der Bauzeitenplan ist Vertragsbestandteil.' : '', g('vertragsstrafe') ? `Vertragsstrafe: ${g('vertragsstrafe')}` : ''),
-    zahlung: zeilen(`Abschlagszahlungen auf Grundlage prüfbarer Aufmaße und Rechnungen${verbraucher ? '' : ' nach § 16 VOB/B'}.`
+    zahlung: zeilen((pauschalZahlungText(P.verguetung ?? l.verguetung, P.abrechnung ?? l.abrechnung, P.zahlungsplan, verbraucher, verbraucher) ?? `Abschlagszahlungen auf Grundlage prüfbarer Aufmaße und Rechnungen${verbraucher ? '' : ' nach § 16 VOB/B'}.`)
       + (skonto ? ` Bei Zahlung innerhalb von ${String(a.skonto_tage ?? '…')} ${FRIST_WORT[String(a.skonto_art ?? 'kt')] ?? 'Tagen'} nach Eingang der prüfbaren Rechnung darf die Auftraggeber:in ${String(skonto).replace('.', ',')} % Skonto abziehen.` : ''),
       g('rechnungsstellung'), g('zahlungsfrist') ? `Zahlungsfrist Abschlagsrechnungen: ${g('zahlungsfrist')}` : ''),
     sicherheiten: zeilen(g('erfuellung') ? `Vertragserfüllung: ${g('erfuellung')}` : '', g('einbehalt') ? `Mängelansprüche: ${g('einbehalt')}` : ''),
