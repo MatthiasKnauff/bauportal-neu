@@ -56,6 +56,8 @@ export const kontakt: ObjektModell = {
     { name: 'ustid', titel: 'USt-IdNr. / Steuernummer', art: 'text', gruppe: 'Firma / Rechnung', wenn: { art: ['firma', 'bauherr', 'plotdienst'] } },
     { name: 'rechnung', titel: 'Rechnungsanschrift (falls abweichend)', art: 'langtext', gruppe: 'Firma / Rechnung', wenn: { art: ['firma', 'bauherr', 'plotdienst'] } },
     { name: 'oeffentlich', titel: 'Öffentliche:r Auftraggeber:in (Vergabe nach VOB/A bzw. UVgO)', art: 'ja_nein', gruppe: 'Firma / Rechnung', wenn: { art: ['firma', 'bauherr', 'behoerde'] } },
+    // Leitweg-ID (16.12.2026): öffentliche Auftraggeber:innen nehmen E-Rechnungen nur damit an – sie steht in der XRechnung als Käuferreferenz
+    { name: 'leitweg', titel: 'Leitweg-ID (für E-Rechnungen)', art: 'text', gruppe: 'Firma / Rechnung', wenn: { oeffentlich: ['true'] } },
     { name: 'notiz', titel: 'Notizen', art: 'langtext', gruppe: 'Notizen' },
     { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],

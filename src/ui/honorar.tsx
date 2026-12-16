@@ -9,6 +9,8 @@ import { LPH, MWST, STATUS, honorarHinweis, abrechnung, anrechenbar, auftragAus,
 import { HONORAR_EINSTELLUNG_ID, RE_TEXT, VERSION_FELDER } from '../module/honorar/beipackzettel';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { standLesen, versionsStand, type Stand } from '../module/honorar/druck';
+import { fehlt, xrechnung } from '../module/honorar/erechnung';
+import { herunterladen } from './baukasten/herunterladen';
 import { druckOeffnen } from './druck';
 import { festerStand, kostenVersionen } from './baukosten';
 import { sicht, verweisname } from './unterbau/abgleich';
@@ -153,6 +155,19 @@ export function zeitenVon(z: () => Zeile) {
 export const nkAufwandVon = (auftrag: string) => lebende('honorar_nk').filter((n) => n.werte.auftrag === auftrag).reduce((s, n) => s + zahl(n.werte.betrag), 0);
 const rechnungenVon = (auftrag: string) => lebende('honorar_rechnung').filter((r) => r.werte.auftrag === auftrag).sort((a, b) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')) || a.id.localeCompare(b.id));
 const einstellung = () => sicht.honorar_einstellung?.[HONORAR_EINSTELLUNG_ID]?.werte ?? {};
+/** E-Rechnung (XRechnung) einer gestellten Honorarrechnung – aus demselben Stand wie das PDF; fehlt etwas Vorgeschriebenes, sagt der Hinweis, was. */
+function eRechnungLaden(r: Zeile): void {
+  const au = sicht.honorar_auftrag?.[String(r.werte.auftrag ?? '')], b = sicht.buero?.[BUERO_ID]?.werte ?? {}, t = (x: unknown) => String(x ?? '').trim();
+  const kId = t(r.werte.empfaenger) || t(au?.werte.auftraggeber), k = kId ? sicht.kontakt?.[kId]?.werte ?? {} : {};
+  const pr = sicht.projekt?.[t(r.werte.projekt)]?.werte ?? {};
+  const d = { nr: t(r.werte.nr), datum: t(r.werte.datum), art: t(r.werte.art) || 'abschlag', text: t(r.werte.text) || undefined, zahlungsziel: Number(einstellung().zahlungsziel) || 14,
+    leistung: [t(au?.werte.name), projektTitel(pr, ' · ')].filter(Boolean).join(' · '), referenz: t(k.leitweg) || t(pr.nummer),
+    verkaeufer: { name: t(b.name), strasse: t(b.strasse), plz: t(b.plz), ort: t(b.ort), email: t(b.email), telefon: t(b.telefon), steuer: t(b.steuernummer), iban: t(b.iban), bic: t(b.bic) || undefined, kontoinhaber: t(b.kontoinhaber) || undefined },
+    kaeufer: { name: t(k.name), strasse: t(k.strasse), plz: t(k.plz), ort: t(k.ort), email: t(k.email) || undefined }, stand: standLesen(r.werte) };
+  const f = fehlt(d);
+  if (f.length || !d.stand) { hinweis(`Für die E-Rechnung fehlt: ${f.join(' · ')}`, { art: 'fehler' }); return; }
+  herunterladen(xrechnung({ ...d, stand: d.stand }), `${d.nr.replace(/[^\p{L}\p{N} ._-]/gu, '-')} XRechnung.xml`, 'application/xml');
+}
 
 /** Die Berechnung einer Rechnung (§ 15): der Leistungsstand des Auftrags jetzt, abzüglich der gestellten und bezahlten Rechnungen davor. */
 function standFuer(au: Zeile, r: { id?: string; werte: Record<string, unknown> }, zeiten: Record<string, Zeitsumme>): Stand {
@@ -253,6 +268,7 @@ function RechnungKnoepfe(p: { r: Zeile }) {
   return (
     <span class="reihe ho-re-knoepfe">
       <button type="button" class="knopf klein" onClick={() => druckOeffnen('honorar.rechnung', p.r.id)}>PDF …</button>
+      <Show when={st() === 'gestellt' || st() === 'bezahlt'}><button type="button" class="knopf klein" title="E-Rechnung im Format XRechnung (XML) – für Auftraggeber:innen, die E-Rechnungen verlangen (öffentliche mit Leitweg-ID)" onClick={() => eRechnungLaden(p.r)}>E-Rechnung</button></Show>
       <Show when={schreiben() && st() === 'entwurf'}><button type="button" class="knopf klein haupt" title="Rechnung stellen: die Berechnung wird eingefroren" onClick={stellen}>Stellen</button></Show>
       <Show when={schreiben() && st() === 'gestellt'}><button type="button" class="knopf klein haupt" onClick={() => auf({ status: 'bezahlt', bezahlt_am: heuteIso(), bezahlt: zahl(p.r.werte.brutto) }, 'Rechnung bezahlt')}>Bezahlt</button>
         <Show when={letzte()}><button type="button" class="knopf klein" title="Nur bei der letzten Rechnung" onClick={() => ausfuehrenMehrere([{ objekt: 'honorar_rechnung', art: 'aendern', objektId: p.r.id, werte: { status: 'entwurf' } }, ...frei()], 'Rechnung zum Entwurf')}>zum Entwurf</button></Show></Show>

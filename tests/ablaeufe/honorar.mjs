@@ -169,6 +169,19 @@ await a.goto(B + '/?app=honorar&ansicht=auftraege'); await a.waitForTimeout(1500
   const mk = a.locator('.ho-mitte');
   await mk.locator('.abfolge.pfeile button', { hasText: 'Abrechnung' }).click(); await a.waitForTimeout(300);
   ok(await mk.locator('.ho-re-liste tbody tr').count() >= 1 && await mk.locator('.ho-re-liste').getByRole('button', { name: 'PDF …' }).count() >= 1, 'am Auftrag: Rechnungen als Liste mit PDF und Knöpfen');
+  // E-Rechnung (XRechnung): ohne IBAN des Büros sagt der Hinweis, was fehlt – mit IBAN kommt die XML-Datei
+  { const k = mk.locator('.ho-re-liste').getByRole('button', { name: 'E-Rechnung' }).first();
+    if (await k.count()) { await k.click(); await a.waitForTimeout(400);
+      ok(/Für die E-Rechnung fehlt:.*IBAN/.test(await a.locator('.meldung, [role=status], [role=alert]').allInnerTexts().then((l) => l.join(' ')).catch(() => '')), 'E-Rechnung ohne IBAN: Hinweis, was fehlt');
+      await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'buero', art: 'aendern', objektId: (await S()).buero[0].id, werte: { iban: 'DE02 1203 0000 0000 2020 51', steuernummer: 'DE123456789', email: 'buero@example.org', telefon: '0201 1', strasse: 'Musterweg 1', plz: '45127', ort: 'Essen' } }] } });
+      await a.waitForTimeout(600);
+      const ag = (await S()).kontakt.find((x) => !x.geloescht && x.werte.ort);
+      const r0 = (await S()).honorar_rechnung.find((x) => ['gestellt', 'bezahlt'].includes(x.werte.status));
+      await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_rechnung', art: 'aendern', objektId: r0.id, werte: { empfaenger: ag.id } }] } }); await a.waitForTimeout(600);
+      const [dl] = await Promise.all([a.waitForEvent('download', { timeout: 8000 }).catch(() => null), mk.locator('.ho-re-liste').getByRole('button', { name: 'E-Rechnung' }).first().click()]);
+      const xml = dl ? await (await import('node:fs/promises')).readFile(await dl.path(), 'utf8') : '';
+      ok(/xrechnung_3\.0/.test(xml) && /<ram:IBANID>DE02120300000000202051<\/ram:IBANID>/.test(xml) && /XRechnung\.xml$/.test(dl?.suggestedFilename() ?? ''), 'E-Rechnung als XRechnung (XML) ' + (dl?.suggestedFilename() ?? 'kein Download')); }
+    else ok(false, 'Knopf „E-Rechnung“ an der gestellten Rechnung'); }
   await mk.locator('.abfolge').getByRole('button', { name: /Abrechnung/ }).click(); await a.waitForTimeout(300);
   ok(/erbracht/.test(await mk.locator('.ho-abr').innerText().catch(() => '')) && await mk.locator('.ho-schritt').getByRole('button', { name: '＋ Abschlag' }).count() === 1, 'Schritt Abrechnung: erbracht, netto, abgerechnet, offen – „＋ Abschlag“');
   await mk.locator('.abfolge').getByRole('button', { name: /Angebot/ }).click(); await a.waitForTimeout(300);
