@@ -1,4 +1,5 @@
 // Baustein „Kontextmenü“: kurzes Menü an der Maus – höchstens 9 Punkte (Regel seit 27.11.2026, vorher 6), überall gleich.
+import { tippen } from '../unterbau/geraet';
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js';
 import { fixLage } from '../unterbau/design';
 import { hinweis } from '../unterbau/meldungen';
@@ -65,7 +66,7 @@ function zeilenPunkte(t: Element): Menuepunkt[] {
   return [...normal.slice(0, HOECHSTENS - extra.length - (gefahr.length ? 1 : 0)), ...extra, ...gefahr.slice(0, 1)];   // Löschen immer zuletzt
 }
 function ueberall(e: MouseEvent): void {
-  if (e.defaultPrevented || e.shiftKey || matchMedia('(pointer: coarse)').matches) return;   // eigenes Menü der App · Browser gewünscht · Touch
+  if (e.defaultPrevented || e.shiftKey || tippen()) return;   // eigenes Menü der App · Browser gewünscht · Touch
   const t = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement;
   if (!t || t.closest('.kontextmenue, canvas, iframe, embed, object, video')) return;
   const f = t.closest<HTMLElement>(FELD);

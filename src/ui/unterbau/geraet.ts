@@ -15,6 +15,9 @@ const [handy, setHandy] = createSignal(!EIGENES_FENSTER && !!abfrage?.matches);
 abfrage?.addEventListener('change', (e) => setHandy(!EIGENES_FENSTER && e.matches));
 /** Schmales Fenster (Handy): die Plätze stehen nacheinander, unten die Leiste. */
 export { handy };
+/** Bedienung mit dem Finger (Handy, Tablet): kein Sprung ins erste Feld (die Tastatur ginge auf und schöbe die Seite), kein eigenes Kontextmenü.
+ *  w: das Fenster, in dem gefragt wird (herausgezogene Fenster). */
+export const tippen = (w: Window = window): boolean => w.matchMedia('(pointer: coarse)').matches;
 
 const [stufe, setStufe] = createSignal<Handystufe>('voll');
 /** Was die geöffnete App am Handy darf – setzt die Oberfläche beim Wechsel der App (Startseite: voll). */

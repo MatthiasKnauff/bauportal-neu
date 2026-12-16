@@ -8,7 +8,7 @@ import { Show, createSignal, onCleanup, onMount } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { herausziehen, hereinholen, portalZiel, type Loesart } from '../unterbau/ausserhalb';
 import { HinausKnopf } from './hinausknopf';
-import { handy } from '../unterbau/geraet';
+import { handy, tippen } from '../unterbau/geraet';
 import { ziehenAmFenster } from '../unterbau/ziehen';
 
 export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.Element; onAbbrechen?: () => void; geaendert?: () => boolean; breit?: boolean; gross?: boolean;
@@ -69,7 +69,8 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
     ziel.ownerDocument.addEventListener('keydown', taste, true);
     kasten.addEventListener('click', klick, true);
     // Im großen Fenster (z. B. Druckvorschau) steht oben etwas zum Ansehen – dort bleibt der Blick, kein Sprung ins erste Feld
-    if (p.gross) kasten.focus(); else (kasten.querySelector('input, textarea, button') as HTMLElement | null)?.focus();
+    // mit dem Finger ebenso: der Sprung ins erste Feld öffnete die Tastatur und schob die Seite (16.12.2026)
+    if (p.gross || tippen(kasten.ownerDocument.defaultView ?? window)) kasten.focus(); else (kasten.querySelector('input, textarea, button') as HTMLElement | null)?.focus();
   });
   onCleanup(() => { ziel.ownerDocument.removeEventListener('keydown', taste, true); kasten.ownerDocument.removeEventListener('keydown', taste, true); hereinholen(kasten.parentElement!); });
   return (
