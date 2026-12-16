@@ -28,6 +28,8 @@ ok(await zahl() === vorher, 'ein Rückgängig nimmt beide zurück');
 // wie bisher: eine neue Firma direkt hier anlegen – sie ist gleich angehakt
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Bieter:in' }).click(); await w.waitFor();
 await w.locator('.wt-kopf input').first().fill('Malerbetrieb Zuckerhut'); await a.waitForTimeout(300);
+{ const k = w.locator('.wt-kopf').getByRole('button', { name: /„Malerbetrieb Zuckerhut“ als neue Firma anlegen/ });
+  ok(await k.count() === 1 && await k.isVisible(), 'Knopf neben dem Suchfeld sichtbar (16.12.2026: stand unten im Fuß)'); }
 await w.getByRole('button', { name: /„Malerbetrieb Zuckerhut“ als neue Firma anlegen/ }).click(); await a.waitForTimeout(300);
 ok(/1 Bieter:in übernehmen/.test(await w.locator('.wt-fuss .knopf.haupt').innerText()), 'neue Firma angelegt und angehakt');
 await w.locator('.wt-fuss .knopf.haupt').click(); await a.waitForTimeout(500);

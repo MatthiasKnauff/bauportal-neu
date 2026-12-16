@@ -44,6 +44,10 @@ export function Wahltabelle(p: {
         <Filtersuche text={f.suche()} onText={f.setSuche} arten={f.arten()} ids={() => lebend().map((z) => z.id)} onNehmen={f.nimm} platzhalter={`${m.titelMehrzahl} durchsuchen und filtern`} onWeiter={() => undefined}
           onEnthaelt={(art, t) => f.setBed(enthaeltDazu(f.bed(), art, t))} />
         <span class="zaehler">{zeilen().length === lebend().length ? `${lebend().length} ${m.titelMehrzahl}` : `${zeilen().length} von ${lebend().length}`}</span>
+        {/* neben dem Suchfeld (16.12.2026: stand unten im Fuß, unter dem sichtbaren Bereich – „geht nicht“) */}
+        <Show when={p.neu && f.suche().trim()}>
+          <button type="button" class="knopf klein haupt" onClick={() => { const id = p.neu!.tun(f.suche().trim()); if (!auswahl.ids().has(id)) auswahl.umschalten(id); }}>＋ „{f.suche().trim()}“ {p.neu!.titel}</button>
+        </Show>
       </div>
       <div class="wt-koerper">
         <aside class="wt-links" aria-label="Filter">
@@ -59,9 +63,6 @@ export function Wahltabelle(p: {
       </div>
       <div class="wt-fuss">
         <Show when={p.hinweis}>{(h) => <span class="still-text klein-text">{h()}</span>}</Show>
-        <Show when={p.neu && f.suche().trim()}>
-          <button type="button" class="knopf klein" onClick={() => { const id = p.neu!.tun(f.suche().trim()); if (!auswahl.ids().has(id)) auswahl.umschalten(id); }}>＋ „{f.suche().trim()}“ {p.neu!.titel}</button>
-        </Show>
         <span class="wt-knoepfe">
           <button type="button" class="knopf" onClick={() => p.onAbbrechen()}>Abbrechen</button>
           <button type="button" class="knopf haupt" disabled={!auswahl.anzahl()} onClick={() => p.onUebernehmen([...auswahl.ids()])}>{p.knopf(auswahl.anzahl())}</button>
