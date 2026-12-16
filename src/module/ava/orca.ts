@@ -53,8 +53,12 @@ export function orcaUmsetzen(lv: OrcaLvZeile[], preise: OrcaPreis[], texte: Map<
       .map((p) => ({ nr: p.Nr, name: String(p.Bem).trim(), datum: tag(p.Datum), summe: zahl(p.GP) ?? 0, guenstig: ((p.Flags ?? 0) & 8) === 8 }));
     const nummern = new Set(bieter.map((b) => b.nr));
     const zeilen: OrcaZeile[] = [];
-    const gehen = (eltern: number, vorn: string) => (kinder.get(eltern) ?? []).forEach((z, i) => {
-      const oz = `${vorn}${vorn ? '.' : ''}${String(i + 1).padStart(4, '0')}`, titel = z.Art !== 'P' && z.Art !== 'T';
+    // wie GAEB (Entscheidung 16.12.2026): auf einer Ebene stehen Hinweise und Positionen vor den Untertiteln – ORCA mischt sie, dann gäbe es
+    // beim Ziehen Stellen ohne Ziel (ein Hinweis zwischen zwei Untertiteln landete im Gliederungspunkt darüber)
+    const istBlatt = (z: OrcaLvZeile) => z.Art === 'P' || z.Art === 'T';
+    const geordnet = (l: OrcaLvZeile[]) => [...l.filter(istBlatt), ...l.filter((z) => !istBlatt(z))];
+    const gehen = (eltern: number, vorn: string) => geordnet(kinder.get(eltern) ?? []).forEach((z, i) => {
+      const oz = `${vorn}${vorn ? '.' : ''}${String(i + 1).padStart(4, '0')}`, titel = !istBlatt(z);
       const lang = z.LTextID ? texte.get(z.LTextID) ?? '' : '';
       const art: OrcaZeile['art'] = titel ? 'titel' : z.Art === 'T' || z.PosArt1 === 4 ? 'hinweis' : z.PosArt2 === -1 ? 'bedarf' : 'normal';
       const p: Record<number, number> = {};

@@ -58,3 +58,12 @@ test('ORCA: Kurztext aus der ersten nicht leeren Zeile, leere Hinweiszeilen fall
   const g = orcaUmsetzen(lv, [], new Map([[60, '\n\n  Wand abbrechen\nca. 24 cm']]), 'A1').gewerke[0]!;
   assert.deepEqual(g.zeilen.map((x) => [x.art, x.kurztext]), [['normal', 'Wand abbrechen'], ['normal', 'Position 3 (ohne Text in ORCA)']]);
 });
+
+test('ORCA: Hinweise einer Ebene mit Untertiteln stehen davor (wie GAEB, Entscheidung 16.12.2026)', () => {
+  // im Titel 01: Untertitel A, Hinweis, Untertitel B – ORCA mischt; eingelesen kommt der Hinweis vor die Untertitel
+  const lv = [z(1, -1, 1, '0', ''), z(2, 0, 1, '1', 'Rohbau', { OZ: '13' }), z(3, 2, 1, '2', 'Titel 01', { OZ: '01' }),
+    z(4, 3, 1, '3', 'Untertitel A', { OZ: '01.01' }), z(5, 3, 2, 'T', 'Wichtiger Hinweis'), z(6, 3, 3, '3', 'Untertitel B', { OZ: '01.02' }),
+    z(7, 4, 1, 'P', 'Pos A', { Menge: 1, Eh: 'm' }), z(8, 6, 1, 'P', 'Pos B', { Menge: 1, Eh: 'm' })];
+  const g = orcaUmsetzen(lv, [], new Map(), 'Test').gewerke[0]!;
+  assert.deepEqual(g.zeilen.map((x) => `${x.oz} ${x.kurztext}`), ['0001 Titel 01', '0001.0001 Wichtiger Hinweis', '0001.0002 Untertitel A', '0001.0002.0001 Pos A', '0001.0003 Untertitel B', '0001.0003.0001 Pos B']);
+});
