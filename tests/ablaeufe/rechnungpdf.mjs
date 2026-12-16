@@ -109,5 +109,9 @@ await fc2.setFiles('/tmp/pruef/rechnung-pinsel.pdf'); await a.waitForTimeout(300
   ok(x.werte.nummer === 'R-2026-77' && x.werte.betrag === 2300 && x.werte.datum === '2026-12-02' && !!x.werte.auslese, 'dazugelegt: leere Angaben aus der Datei, Datum bleibt, Stellen gemerkt');
   ok(o2.rechnungsmenge.filter((y) => !y.geloescht && y.werte.rechnung === r2).length === 2 && o2.dokument.some((y) => !y.geloescht && y.werte.bezug === r2), 'Mengen laut Firma und Original bei der Rechnung'); }
 ok(await a.locator('details.re-dok').count() === 1 && await a.getByRole('button', { name: 'Rechnung der Firma dazulegen …' }).count() === 0, 'Dokument in der Karte, Knopf weg');
+// Rechnungsfreigabe: die Rechnung der Firma hängt hinten am PDF (mehr Seiten als die Freigabe allein)
+{ const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.freigabe', objekt: r2 } }), b = await r.body();
+  const seiten = (b.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+  ok(r.status() === 200 && seiten >= 2, `Rechnungsfreigabe mit der Rechnung der Firma als Anlage (${seiten} Seiten)`); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();
