@@ -12,6 +12,15 @@ export interface ERechnungDaten {
   verkaeufer: { name: string; strasse: string; plz: string; ort: string; email: string; telefon: string; steuer: string; iban: string; bic?: string; kontoinhaber?: string };
   kaeufer: { name: string; strasse: string; plz: string; ort: string; email?: string };
   stand: Stand;
+  auftragsdatum?: string;                                           // Beginn des Leistungszeitraums der ersten Rechnung
+}
+
+/** Leistungszeitraum einer Honorarrechnung (§ 14 UStG; XRechnung BG-14, Entscheidung 16.12.2026): vom Tag nach der letzten früheren
+ *  Rechnung – bei der ersten vom Auftragsdatum – bis zum Rechnungsdatum. Ohne bekannten Beginn nur das Ende. Für XRechnung und Ausdruck. */
+export function leistungszeitraum(s: Pick<Stand, 'frueher'>, datum: string, auftragsdatum?: string): { von?: string; bis: string } {
+  const vorher = s.frueher.map((x) => String(x.datum ?? '')).filter((x) => x && x < datum).sort().at(-1);
+  const von = vorher ? plusTage(vorher, 1) : auftragsdatum && auftragsdatum <= datum ? auftragsdatum : undefined;
+  return von && von <= datum ? { von, bis: datum } : { bis: datum };
 }
 
 /** Was für eine gültige XRechnung fehlt – leer: alles da. */
@@ -52,7 +61,7 @@ export function xrechnung(d: ERechnungDaten): string {
   const s = d.stand, z = zeilenVon(s), netto = z.reduce((a, x) => a + x.cent, 0), satz = s.mwst_p ?? 19;
   const steuer = Math.round((netto * satz) / 100), brutto = netto + steuer, v = d.verkaeufer, k = d.kaeufer;
   const ust = /^[A-Z]{2}[0-9A-Z]+$/.test(v.steuer.replace(/\s/g, ''));   // USt-IdNr. (DE…) – sonst Steuernummer
-  const faellig = plusTage(d.datum, d.zahlungsziel);
+  const faellig = plusTage(d.datum, d.zahlungsziel), lz = leistungszeitraum(s, d.datum, d.auftragsdatum);
   const anschrift = (a: { strasse: string; plz: string; ort: string }) =>
     `<ram:PostalTradeAddress><ram:PostcodeCode>${esc(a.plz)}</ram:PostcodeCode><ram:LineOne>${esc(a.strasse)}</ram:LineOne><ram:CityName>${esc(a.ort)}</ram:CityName><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress>`;
   const zeile = (x: { text: string; cent: number }, i: number) => `
@@ -107,6 +116,7 @@ export function xrechnung(d: ERechnungDaten): string {
         <ram:CalculatedAmount>${betrag(steuer)}</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>${betrag(netto)}</ram:BasisAmount>
         <ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>${satz}</ram:RateApplicablePercent>
       </ram:ApplicableTradeTax>
+      <ram:BillingSpecifiedPeriod>${lz.von ? `<ram:StartDateTime><udt:DateTimeString format="102">${tag(lz.von)}</udt:DateTimeString></ram:StartDateTime>` : ''}<ram:EndDateTime><udt:DateTimeString format="102">${tag(lz.bis)}</udt:DateTimeString></ram:EndDateTime></ram:BillingSpecifiedPeriod>
       <ram:SpecifiedTradePaymentTerms><ram:Description>${esc(`Zahlbar innerhalb von ${d.zahlungsziel} Tagen ohne Abzug`)}</ram:Description><ram:DueDateDateTime><udt:DateTimeString format="102">${tag(faellig)}</udt:DateTimeString></ram:DueDateDateTime></ram:SpecifiedTradePaymentTerms>
       <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
         <ram:LineTotalAmount>${betrag(netto)}</ram:LineTotalAmount>

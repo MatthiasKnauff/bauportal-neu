@@ -123,6 +123,9 @@ ok(re[0].werte.status === 'gestellt' && re[0].werte.nr === `${new Date().getFull
 await rk.getByRole('button', { name: 'PDF …' }).click();
 const dv = a.getByRole('dialog', { name: /Druckvorschau/ }); await dv.waitFor({ timeout: 20000 }); await a.waitForTimeout(1500);
 ok(await dv.getByText('1. Abschlagsrechnung Nr.').count() >= 1 && await dv.getByText(/^Erläuterung zur 1\. Abschlagsrechnung/).count() === 1 && await dv.getByText('Leistungsstand').count() >= 1, 'PDF: Rechnung und Erläuterung (Blatt 2 mit Leistungsstand)');
+// Leistungszeitraum (§ 14 UStG, 16.12.2026): erste Rechnung – ab dem Auftragsdatum („beauftragt am“) bis zum Rechnungsdatum
+{ const heute = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  ok(await dv.getByText('Leistungszeitraum').count() >= 1 && await dv.getByText(new RegExp(`– ${heute.replace(/\./g, '\\.')}`)).count() >= 1, 'PDF: Leistungszeitraum bis zum Rechnungsdatum unter dem Rechnungsbetrag'); }
 await a.screenshot({ path: '/tmp/pruef/honorar-rechnung.png' });
 await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300);
 // LPh 2 halb erbracht → 2. Abschlag zieht den ersten ab

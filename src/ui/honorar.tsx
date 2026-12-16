@@ -163,7 +163,7 @@ function eRechnungLaden(r: Zeile): void {
   const d = { nr: t(r.werte.nr), datum: t(r.werte.datum), art: t(r.werte.art) || 'abschlag', text: t(r.werte.text) || undefined, zahlungsziel: Number(einstellung().zahlungsziel) || 14,
     leistung: [t(au?.werte.name), projektTitel(pr, ' · ')].filter(Boolean).join(' · '), referenz: t(k.leitweg) || t(pr.nummer),
     verkaeufer: { name: t(b.name), strasse: t(b.strasse), plz: t(b.plz), ort: t(b.ort), email: t(b.email), telefon: t(b.telefon), steuer: t(b.steuernummer), iban: t(b.iban), bic: t(b.bic) || undefined, kontoinhaber: t(b.kontoinhaber) || undefined },
-    kaeufer: { name: t(k.name), strasse: t(k.strasse), plz: t(k.plz), ort: t(k.ort), email: t(k.email) || undefined }, stand: standLesen(r.werte) };
+    kaeufer: { name: t(k.name), strasse: t(k.strasse), plz: t(k.plz), ort: t(k.ort), email: t(k.email) || undefined }, stand: standLesen(r.werte), auftragsdatum: t(au?.werte.auftrag_datum) || undefined };
   const f = fehlt(d);
   if (f.length || !d.stand) { hinweis(`Für die E-Rechnung fehlt: ${f.join(' · ')}`, { art: 'fehler' }); return; }
   herunterladen(xrechnung({ ...d, stand: d.stand }), `${d.nr.replace(/[^\p{L}\p{N} ._-]/gu, '-')} XRechnung.xml`, 'application/xml');

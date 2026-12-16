@@ -39,3 +39,12 @@ test('XML: wohlgeformt, XRechnung 3.0, Summen und Leitweg-ID', () => {
   assert.ok(kind(w, 'rsm:SupplyChainTradeTransaction') || w);
   assert.match(x, /<ram:TypeCode>875<\/ram:TypeCode>/);
 });
+
+test('Leistungszeitraum (§ 14 UStG, 16.12.2026): seit der Vorrechnung bis zum Rechnungsdatum, die erste ab Auftragsdatum', async () => {
+  const { leistungszeitraum } = await import('../src/module/honorar/erechnung');
+  assert.deepEqual(leistungszeitraum(s, '2026-12-16'), { von: '2026-11-02', bis: '2026-12-16' }, 'Tag nach der Abschlagsrechnung vom 01.11.');
+  assert.deepEqual(leistungszeitraum({ frueher: [] }, '2026-12-16', '2026-03-01'), { von: '2026-03-01', bis: '2026-12-16' }, 'erste Rechnung: ab Auftragsdatum');
+  assert.deepEqual(leistungszeitraum({ frueher: [] }, '2026-12-16'), { bis: '2026-12-16' }, 'ohne Auftragsdatum: nur das Ende');
+  const x = xrechnung(daten);
+  assert.match(x, /<ram:BillingSpecifiedPeriod><ram:StartDateTime><udt:DateTimeString format="102">20261102<\/udt:DateTimeString><\/ram:StartDateTime><ram:EndDateTime><udt:DateTimeString format="102">20261216</);
+});

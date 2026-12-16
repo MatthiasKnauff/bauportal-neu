@@ -2,6 +2,7 @@
 // je Phase, Umbauzuschlag, Nebenkosten, Fremdleistungen und die bisherigen Rechnungen. Gedruckt wird aus der Berechnung, die an der
 // Rechnung steht (beim Stellen eingefroren) – im Browser und auf dem Server gleich.
 import { datumText } from '../../kern/datum';
+import { leistungszeitraum } from './erechnung';
 import type { DruckTabelle, Druckquelle } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { empfaenger } from '../bauantrag/anschreiben';
@@ -145,10 +146,13 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
     tabellen: (hole, e): DruckTabelle[] => { const z = empfaenger(hole('kontakt', 'id', String(e.werte.empfaenger ?? ''))[0]?.werte); return z.length ? [{ fliesstext: true, spalten: [{ titel: '' }], zeilen: z.map((t) => ({ zellen: [t] })) }] : []; },
   },
   'honorar.betrag': {
-    braucht: [],
-    tabellen: (_h, e): DruckTabelle[] => {
+    braucht: [{ objekt: 'honorar_auftrag', feld: 'id', wert: 'auftrag' }],   // Auftragsdatum: Beginn des Leistungszeitraums der ersten Rechnung
+    tabellen: (h, e): DruckTabelle[] => {
       const s = standLesen(e.werte); if (!s) return [];
-      return [zwei([['Leistung kumuliert (siehe Erläuterung)', euro(s.kum)], ...(s.bisher ? [['abzüglich bisheriger Rechnungen', `− ${euro(s.bisher)}`] as [string, string]] : []),
+      // Leistungszeitraum (§ 14 UStG, Entscheidung 16.12.2026): seit der Vorrechnung bis zum Rechnungsdatum – derselbe wie in der XRechnung
+      const datum = String(e.werte.datum ?? ''), au = h('honorar_auftrag', 'id', String(e.werte.auftrag ?? ''))[0];
+      const lz = datum ? leistungszeitraum(s, datum, String(au?.werte.auftrag_datum ?? '') || undefined) : undefined;
+      return [zwei([...(lz ? [['Leistungszeitraum', lz.von ? `${datumText(lz.von)} – ${datumText(lz.bis)}` : `bis ${datumText(lz.bis)}`] as [string, string]] : []),['Leistung kumuliert (siehe Erläuterung)', euro(s.kum)], ...(s.bisher ? [['abzüglich bisheriger Rechnungen', `− ${euro(s.bisher)}`] as [string, string]] : []),
         ['Rechnungsbetrag netto', euro(s.betrag), 'summe'], [`zuzüglich Umsatzsteuer ${pz(s.mwst_p)}`, euro(s.mwst)], ['Rechnungsbetrag brutto', euro(s.brutto), 'summe']])];
     },
   },
