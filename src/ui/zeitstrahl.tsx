@@ -4,7 +4,10 @@
 // Ziehen: Block in der Mitte verschieben, an den Griffen der Ränder Beginn/Ende (liegen über der Kommen/Gehen-Linie) – rastet auf den Takt ein; einen Vorschlag nach oben ziehen = übernehmen;
 // Kommen/Gehen-Linie ziehen. In der Woche: einen Block auf die Bahn eines anderen Tages ziehen = dorthin verschieben. Klick in eine freie Stelle: Zeit eintragen, Pause hier, Kommen/Gehen. Entf oder ✕ löscht.
 // Kärtchen (Projekte, Büro, Pause) unter dem Strahl lassen sich hineinziehen. Gespeichert wird über die Aktionen von zeiten.tsx.
-import { For, Show, createSignal, onCleanup, type JSX } from 'solid-js';
+import { For, Show, createResource, createSignal, onCleanup, type JSX } from 'solid-js';
+import { Dialog } from './baukasten/dialog';
+import { vorschlagsliste } from './baukasten/vorschlagsliste';
+import { ruf } from './unterbau/api';
 import { hm, type Eintrag } from '../module/zeiten/rechnen';
 import { zeigeMenue, type Menuepunkt } from './baukasten/kontextmenue';
 import { ziehenAmFenster } from './unterbau/ziehen';
@@ -279,11 +282,33 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
   );
 }
 
+/** „Frei …“ als kleines Fenster (Wunsch 16.12.2026): Text tippen, darunter was im ganzen Büro schon frei eingetragen wurde (Baustein Vorschlagsliste) */
+function FreiFenster(p: { onText: (t: string) => void; onZu: () => void }): JSX.Element {
+  const [text, setText] = createSignal('');
+  const [texte] = createResource(() => ruf<{ texte: { text: string; anzahl: number }[] }>('/api/zeiten/freitexte').then((r) => r.texte, () => []));
+  const treffer = () => { const q = text().trim().toLocaleLowerCase('de'); return (texte() ?? []).filter((x) => x.text.toLocaleLowerCase('de').includes(q) && x.text.toLocaleLowerCase('de') !== q).slice(0, 8); };
+  const v = vorschlagsliste({ eintraege: treffer, nehmen: (x: { text: string }) => p.onText(x.text) });
+  const ok = () => { const t = text().trim(); if (t) p.onText(t); };
+  return (
+    <Dialog titel="Freier Eintrag" onAbbrechen={p.onZu}
+      knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!text().trim()} onClick={ok}>OK</button></>}>
+      <div class="zs-frei-fenster">
+        <input placeholder="z. B. Fortbildung, Akquise, Büroorga …" aria-label="Freier Text" value={text()} ref={(el) => queueMicrotask(() => el.focus())}
+          onInput={(e) => { setText(e.currentTarget.value); v.getippt(); }} onFocus={v.oeffnen} onBlur={v.schliessen}
+          onKeyDown={(e) => { if (v.taste(e)) return; if (e.key === 'Enter') { e.preventDefault(); ok(); } }} />
+        <Show when={v.offen() && treffer().length}>
+          <ul class="filter-vorschlaege" {...v.kasten} aria-label="Vorschläge aus dem Büro"><For each={treffer()}>{(x, i) => <li {...v.eintrag(i())}><span>{x.text}</span><span class="anzahl">{x.anzahl}</span></li>}</For></ul>
+        </Show>
+      </div>
+    </Dialog>
+  );
+}
 // Ablage: Kärtchen zum Hineinziehen (wie bisher) – eigene und heutige Projekte, Büro, Pause
 const ablageZiele = new Set<() => void>();
 /** frei: ein Feld wie das Kärtchen „Büro“ für eigenen Text – Enter legt ein Kärtchen dazu (Wunsch 14.12.2026) */
 /** projektKarte: Knopf „＋ Projekt …“ – eigenes Kärtchen mit Projekt und Tätigkeit anlegen (das Fenster bringt die App mit) */
 export function Ablage(p: { karten: Karte[]; frei?: (text: string) => void; projektKarte?: () => void }): JSX.Element {
+  const [freiOffen, setFreiOffen] = createSignal(false);
   const zieh = (k: Karte) => (e: PointerEvent) => {
     if (e.button !== 0) return; e.preventDefault();
     setKartenZug({ karte: k, x: e.clientX, y: e.clientY });
@@ -293,8 +318,8 @@ export function Ablage(p: { karten: Karte[]; frei?: (text: string) => void; proj
   return <div class="zs-ablage" aria-label="In den Strahl ziehen"><small>In den Strahl ziehen:</small>
     <For each={p.karten}>{(k) => <span class="zs-karte" classList={{ pause: !!k.pause }} style={{ '--pf': k.pause ? 'var(--text-still)' : projektFarbe(k.projekt) }} onPointerDown={zieh(k)} title={`${k.titel} – in den Strahl ziehen`}><span class="zs-karte-text">{k.pause ? '☕ ' : ''}{k.titel}</span>
       <Show when={k.weg}><button type="button" class="zs-karte-weg" title={`„${k.titel}“ nicht mehr anbieten`} aria-label={`${k.titel} entfernen`} onPointerDown={(e) => e.stopPropagation()} onClick={() => k.weg!()}>×</button></Show></span>}</For>
-    <Show when={p.frei}><input class="zs-karte zs-frei" placeholder="Frei …" aria-label="Freier Eintrag" title="Eigenen Text eintragen, Enter – dann in den Strahl ziehen"
-      onKeyDown={(e) => { const t = e.currentTarget.value.trim(); if (e.key === 'Enter' && t) { p.frei!(t); e.currentTarget.value = ''; } }} /></Show>
+    <Show when={p.frei}><button type="button" class="zs-karte zs-frei" title="Eigenes Kärtchen mit freiem Text – mit Vorschlägen aus dem ganzen Büro" onClick={() => setFreiOffen(true)}>Frei …</button></Show>
+    <Show when={freiOffen() && p.frei}><FreiFenster onText={(t) => { p.frei!(t); setFreiOffen(false); }} onZu={() => setFreiOffen(false)} /></Show>
     <Show when={p.projektKarte}><button type="button" class="zs-karte zs-frei" title="Eigenes Kärtchen mit Projekt und Tätigkeit (z. B. A498 · LPh 5)" onClick={() => p.projektKarte!()}>＋ Projekt …</button></Show>
     <Show when={kartenZug()}>{(z) => <span class="zs-karte zs-geist" style={{ left: `${z().x}px`, top: `${z().y}px`, '--pf': z().karte.pause ? 'var(--text-still)' : projektFarbe(z().karte.projekt) }}>{z().karte.titel}</span>}</Show>
   </div>;

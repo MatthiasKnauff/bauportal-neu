@@ -138,6 +138,14 @@ ok(await g.locator('.handyqr svg').count() === 1, 'QR-Code zum Unterschreiben am
     await ti.click(); ok(await unter.count() > 0 && await unter.first().isHidden(), 'Titel zugeklappt: Positionen darunter ausgeblendet');
     await ti.click(); ok(await unter.first().isVisible(), 'wieder aufgeklappt'); }
   ok(await g.locator('.zeichnen-form').getByRole('button', { name: 'Zurücksetzen' }).count() === 1, 'Unterschrift zurücksetzen'); }
+// Unterschreiben am Handy (Entscheidung 16.12.2026): hochkant nur „Handy drehen“, quer die Fläche – Name und Knöpfe rechts daneben
+{ const ziel = await g.locator('.unterschreiben form.zeichnen-form').getAttribute('action');
+  const h = await (await br.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true })).newPage(); await h.goto(B + ziel);
+  ok(await h.getByText('Bitte das Handy quer drehen').isVisible() && !(await h.locator('canvas.zeichnen').isVisible()), 'Handy hochkant: „Bitte das Handy quer drehen“, keine Fläche');
+  await h.setViewportSize({ width: 844, height: 390 }); await h.waitForTimeout(300);
+  const c = await h.locator('canvas.zeichnen').boundingBox(), n = await h.getByLabel('Name der unterschreibenden Person').boundingBox();
+  ok(!(await h.getByText('Bitte das Handy quer drehen').isVisible()) && !!c && c.width > 450 && c.height > 200 && !!n && n.x >= c.x + c.width, `Handy quer: Fläche ${Math.round(c?.width ?? 0)}×${Math.round(c?.height ?? 0)}, Name rechts daneben (verdeckt nichts)`);
+  await h.close(); }
 // iPhone (Fehler 07.12.2026): ändert sich die Breite nach dem Laden, muss der Strich trotzdem unter dem Finger liegen
 { const vp = g.viewportSize(); await g.setViewportSize({ width: Math.round(vp.width * 0.6), height: vp.height }); await g.waitForTimeout(300);
   const c0 = g.locator('canvas.zeichnen').first(); await c0.scrollIntoViewIfNeeded(); const b = await c0.boundingBox();

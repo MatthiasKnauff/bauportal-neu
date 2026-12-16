@@ -3797,3 +3797,29 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 @media (max-width: 820px) { .bilder-raster figcaption .knopf.foto-weg { width: calc(32 * var(--px)); height: calc(32 * var(--px)); } }
 /* Ziehen mit Strg kopiert (16.12.2026): an der Ziellinie sichtbar */
 .lvt-ziel.kopie::after { content: attr(data-kopie); position: absolute; right: 0; top: calc(-11 * var(--px)); padding: 1px calc(6 * var(--px)); border-radius: calc(8 * var(--px)); background: var(--akzent); color: #fff; font-size: calc(11 * var(--px)); font-weight: 600; }
+
+/* „Frei …“ als kleines Fenster (16.12.2026): Vorschläge aus dem Büro unter dem Feld */
+.zs-frei-fenster { position: relative; min-width: calc(320 * var(--px)); } .zs-frei-fenster input { width: 100%; }
+/* Stellschraube passend am Feld (16.12.2026): die Eingabe nur so breit wie ihr Inhalt üblich ist */
+.feld[style*="--feld-max"] > :not(label, .feld-erbe, .herkunft) { max-width: var(--feld-max); }
+/* Angaben fürs Deckblatt (Mock entschieden 16.12.2026): eine Seite in drei Blöcken, roter Punkt = fehlt, Zähler je LV */
+.lva-lvs { display: flex; gap: calc(6 * var(--px)); flex-wrap: wrap; margin: calc(6 * var(--px)) 0 calc(4 * var(--px)); }
+.lva-lvs button { border: 1px solid var(--rand); background: var(--flaeche); border-radius: 99px; padding: calc(3 * var(--px)) calc(11 * var(--px)); font: inherit; font-size: calc(12.5 * var(--px)); cursor: pointer; }
+.lva-lvs button.an { background: var(--akzent); border-color: var(--akzent); color: #fff; }
+.lva-zahl { display: inline-block; min-width: calc(18 * var(--px)); padding: 0 calc(5 * var(--px)); margin-left: calc(5 * var(--px)); border-radius: 99px; background: var(--gefahr); color: #fff; font-size: calc(11 * var(--px)); text-align: center; }
+.lva-lvs button.an .lva-zahl { background: #fff; color: var(--gefahr); }
+.lva-block { border-bottom: 1px solid var(--rand); padding: calc(6 * var(--px)) 0 calc(10 * var(--px)); }
+.lva-block:last-child { border-bottom: 0; }
+.lva-block h3 { font-size: calc(12 * var(--px)); text-transform: uppercase; letter-spacing: .04em; color: var(--text-still); margin: calc(6 * var(--px)) 0; }
+.lva-reihe { display: flex; align-items: center; gap: calc(8 * var(--px)); padding: calc(3 * var(--px)) 0; min-height: calc(40 * var(--px)); }
+/* wie im Mock: Beschriftung links in einer Spalte, die Eingabe daneben – kompakt untereinander */
+.lva-reihe > .feld { flex: 1 1 auto; min-width: 0; margin: 0; display: grid; grid-template-columns: calc(190 * var(--px)) minmax(0, 1fr); column-gap: calc(10 * var(--px)); align-items: center; }
+.lva-reihe > .feld > label { grid-column: 1; margin: 0; }
+.lva-reihe > .feld > :not(label) { grid-column: 2; }
+.lva-reihe > .lva-marke { margin-bottom: 0; }
+@media (max-width: 700px) { .lva-reihe { flex-wrap: wrap; } .lva-reihe > .feld { grid-template-columns: 1fr; } .lva-reihe > .feld > :not(label) { grid-column: 1; } }
+.lva-reihe.fehlt > .feld > label::after { content: " •"; color: var(--gefahr); font-weight: 700; }
+.lva-marke { font-size: calc(11.5 * var(--px)); border-radius: 99px; padding: calc(2 * var(--px)) calc(8 * var(--px)); white-space: nowrap; background: var(--still-hell); color: var(--text-still); border: 1px solid var(--rand); margin-bottom: calc(6 * var(--px)); }
+.lva-marke.projekt { background: var(--akzent-hell); color: var(--akzent); }
+.lva-marke.plan { background: color-mix(in srgb, var(--gut, #15803d) 12%, var(--flaeche)); color: var(--gut, #15803d); cursor: pointer; font: inherit; font-size: calc(12 * var(--px)); }
+.lva-stand { font-size: calc(12.5 * var(--px)); color: var(--text-still); align-self: center; } .lva-stand b { color: var(--gut, #15803d); }

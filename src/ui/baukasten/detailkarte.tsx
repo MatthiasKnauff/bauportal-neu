@@ -6,14 +6,14 @@ import { For, Show, createEffect, createMemo, createSignal, untrack, type JSX } 
 import { createStore } from 'solid-js/store';
 import { Eingabefehler, artTitelVon, gilt, kartenFolge, leerwert, pruefeWerte, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
 import type { Zeile } from '../../kern/befehl';
-import { ausfuehren, ausfuehrenMehrere, ebenenWerte, fest, lebende, objektname, rueckgaengig, sicht, verlauf, verweisname } from '../unterbau/abgleich';
+import { ausfuehren, ebenenWerte, fest, lebende, objektname, rueckgaengig, sicht, verlauf, verweisname } from '../unterbau/abgleich';
 import { feldtext } from '../../kern/druck';
 import { aehnlicheEintraege } from '../../kern/aehnlich';
 import { karteOeffnen } from '../unterbau/kartendialog';
-import { geerbt, wirksam } from '../../kern/erben';
+import { wirksam } from '../../kern/erben';
 import { darf, modell, neueKennung, rufOhneUhr } from '../unterbau/api';
 import { Dialog, VerwerfenFrage } from './dialog';
-import { FeldEingabe, anzeige } from './feld';
+import { FeldEingabe, anzeige, erbeAmFeld } from './feld';
 import { hinweis } from '../unterbau/meldungen';
 import { spaltenZiehbar } from './spalten';
 
@@ -143,15 +143,7 @@ export function Detailkarte(p: {
   // Gruppen nach Titel (Text) und Felder als Teile des Modells: eine Änderung zeichnet nichts neu (Fokus, offene Gruppen bleiben)
   const gruppenListe = createMemo(() => gruppen(p.modell, wirksame(), p.verborgen).filter((g) => (p.nurGruppen ? p.nurGruppen.includes(g.titel) : !p.modell.eigeneFenster?.includes(g.titel))));
   const gruppenTitel = createMemo(() => gruppenListe().map((g) => g.titel), undefined, { equals: (a, b) => a.length === b.length && a.every((x, i) => x === b[i]) });
-  const erbe = (f: Feld) => {
-    const e = p.modell.erben; if (!f.erbt || !e) return undefined;
-    const g = geerbt(p.modell, f, ebenen()), oben = e.ebenen[0]!, ziel = oben.ueber ? String(p.zeile.werte[oben.ueber] ?? '') : modell(oben.objekt).einzeln ?? '';
-    const w = p.zeile.werte[f.name];
-    return { wert: g?.wert ?? null, von: g ? e.ebenen[g.ebene]!.titel : undefined, hochTitel: oben.titel.replace(/^vom /, 'fürs '),
-      hoch: ziel && w != null && w !== '' && darf(oben.objekt, 'schreiben') ? () => ausfuehrenMehrere([
-        { objekt: oben.objekt, art: 'aendern', objektId: ziel, werte: { [e.praefix + f.name]: w } },
-        { objekt: p.modell.name, art: 'aendern', objektId: p.zeile.id, werte: { [f.name]: null } }], `${f.titel} ${oben.titel.replace(/^vom /, 'fürs ')} übernehmen`) : undefined };
-  };
+  const erbe = (f: Feld) => erbeAmFeld(p.modell, p.zeile, f);
   let karte!: HTMLElement;
   createEffect(() => {
     const g = p.gruppe; if (!g) return;

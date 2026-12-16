@@ -1,10 +1,11 @@
 // Baustein „Feld“: ein Eingabefeld, erzeugt aus der Feldbeschreibung im Datenmodell.
 import { Schlagworte, vorkommen } from './schlagworte';
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, createUniqueId, type JSX } from 'solid-js';
-import type { Feld, Wert, Werte } from '../../kern/modell';
-import { HERKUNFT } from '../../kern/befehl';
+import type { Feld, ObjektModell, Wert, Werte } from '../../kern/modell';
+import { HERKUNFT, type Zeile } from '../../kern/befehl';
+import { geerbt } from '../../kern/erben';
 import { feldtext } from '../../kern/druck';
-import { ausfuehrenMehrere, feldWerte, gemerkt, lebende, objektname, sicht, verweisname } from '../unterbau/abgleich';
+import { ausfuehrenMehrere, ebenenWerte, feldWerte, gemerkt, lebende, objektname, sicht, verweisname } from '../unterbau/abgleich';
 import { darf, ich, modell, neueKennung } from '../unterbau/api';
 import { Auswahlliste } from './auswahlliste';
 import { PersonenWahl } from './personenwahl';
@@ -163,6 +164,22 @@ function TextVorschlag(p: { id: string; feld: Feld; wert: string; objekt: string
   );
 }
 
+/** Stellschraube erbe für ein Feld eines Eintrags, der erbt (kern/erben.ts): Wert und Herkunft der Ebene darüber, „↑ fürs Projekt“ setzt den
+ *  eigenen Wert dort und leert ihn hier – ein Schritt. Für die Detailkarte und alles, was dieselben Felder zeigt (z. B. Angaben fürs Deckblatt). */
+export function erbeAmFeld(m: ObjektModell, z: Zeile, f: Feld): { wert: Wert; von?: string; hoch?: () => void; hochTitel?: string } | undefined {
+  const e = m.erben; if (!f.erbt || !e) return undefined;
+  const g = geerbt(m, f, ebenenWerte(m, z.werte)), oben = e.ebenen[0]!, ziel = oben.ueber ? String(z.werte[oben.ueber] ?? '') : modell(oben.objekt).einzeln ?? '';
+  const w = z.werte[f.name];
+  return { wert: g?.wert ?? null, von: g ? e.ebenen[g.ebene]!.titel : undefined, hochTitel: oben.titel.replace(/^vom /, 'fürs '),
+    hoch: ziel && w != null && w !== '' && darf(oben.objekt, 'schreiben') ? () => ausfuehrenMehrere([
+      { objekt: oben.objekt, art: 'aendern', objektId: ziel, werte: { [e.praefix + f.name]: w } },
+      { objekt: m.name, art: 'aendern', objektId: z.id, werte: { [f.name]: null } }], `${f.titel} ${oben.titel.replace(/^vom /, 'fürs ')} übernehmen`) : undefined };
+}
+
+/** Breite für Felder bekannter Länge (Stellschraube passend) – undefined: so breit wie der Platz */
+const passendeBreite = (f: Feld): string | undefined => (f.name === 'plz' ? '7em' : f.art === 'datum' ? '12em' : /(^|_)(zeit|uhrzeit)$/.test(f.name) ? '8em'
+  : f.art === 'zahl' ? (f.geld ? '11em' : '8em') : f.art === 'telefon' ? '15em' : f.art === 'email' ? '24em' : undefined);
+
 export function FeldEingabe(p: {
   feld: Feld; wert: Wert; fehler?: string; onWert: (w: Wert, herkunft?: string) => void; sofort?: boolean; gesperrt?: boolean;
   herkunft?: string;     // woher der Wert stammt, wenn nicht von Hand
@@ -185,6 +202,8 @@ export function FeldEingabe(p: {
   kontext?: (e: MouseEvent, el: HTMLTextAreaElement) => void;
   /** Stellschraube: Blase direkt unter der Eingabe, über dem Folgenden – schiebt nichts (z. B. „Schon vorhanden“ beim Anlegen) */
   blase?: JSX.Element;
+  /** Stellschraube passend (16.12.2026): Felder, deren Länge man kennt (Datum, Uhrzeit, Zahl, PLZ, Telefon …), nur so breit wie nötig – z. B. in Abfragen */
+  passend?: boolean;
 }) {
   const id = createUniqueId();
   const eigen = () => p.wert !== null && p.wert !== undefined && p.wert !== '';
@@ -211,7 +230,7 @@ export function FeldEingabe(p: {
   const knoepfe = () => p.feld.art === 'auswahl' && !p.feld.eigeneWerte && (p.feld.kartenBreite ?? 3) === 3 && (!!p.feld.alsKnoepfe || !(p.feld.alsListe || p.feld.optionen!.length > 4));
   const typ = () => (p.feld.art === 'email' ? 'email' : p.feld.art === 'telefon' ? 'tel' : 'text');
   return (
-    <div class="feld" data-art={p.feld.art} data-geerbt={geerbt() || undefined} style={p.feld.kartenBreite ? { '--karten-breite': String(p.feld.kartenBreite) } : undefined} classList={{ 'mit-fehler': !!p.fehler, klein: !!p.klein, kompakt: !!p.kompakt, 'mit-haken': !!p.haken && p.feld.art === 'ja_nein', knoepfe: knoepfe(), quer: p.feld.art === 'ja_nein', 'ohne-beschriftung': !!p.ohneBeschriftung,
+    <div class="feld" data-art={p.feld.art} data-geerbt={geerbt() || undefined} style={{ ...(p.feld.kartenBreite ? { '--karten-breite': String(p.feld.kartenBreite) } : {}), ...(p.passend && passendeBreite(p.feld) ? { '--feld-max': passendeBreite(p.feld) } : {}) }} classList={{ 'mit-fehler': !!p.fehler, klein: !!p.klein, kompakt: !!p.kompakt, 'mit-haken': !!p.haken && p.feld.art === 'ja_nein', knoepfe: knoepfe(), quer: p.feld.art === 'ja_nein', 'ohne-beschriftung': !!p.ohneBeschriftung,
       breit: p.breit || istTextvorlage(p.feld) || (!p.feld.kartenBreite && ['langtext', 'mehrfach', 'schlagworte'].includes(p.feld.art)) || (!p.feld.kartenBreite && p.feld.art === 'auswahl' && p.feld.kacheln) || (!p.feld.kartenBreite && p.feld.art === 'auswahl' && !p.feld.eigeneWerte && !p.feld.alsListe && p.feld.optionen!.length <= 4 && p.feld.optionen!.length > 2) }}>
       <label for={id} title={p.kurz && p.feld.kurz ? p.feld.titel : undefined}>{p.kurz && p.feld.kurz ? p.feld.kurz : p.feld.titel}{p.feld.pflicht ? ' *' : ''}<Show when={geerbt()}><span class="herkunft herkunft-geerbt" title="Leer – es gilt dieser Wert. Wer hier etwas einträgt, weicht davon ab.">{p.erbe!.von}</span></Show>
         <Show when={p.herkunft}><span class={`herkunft herkunft-${p.herkunft}`} title="Dieser Wert wurde nicht von Hand eingegeben. Sobald du ihn änderst, gilt er als eingegeben.">{HERKUNFT[p.herkunft!] ?? p.herkunft}</span></Show>

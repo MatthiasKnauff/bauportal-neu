@@ -127,6 +127,9 @@ const freiDazu = (text: string) => {
   if (freieKarten().some((x) => String(x.werte.text).toLocaleLowerCase('de') === text.toLocaleLowerCase('de'))) return;
   ausfuehren({ objekt: 'feld_eintrag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, feld: FREI, text, aus: false } }, `Kärtchen „${text}“`);
 };
+// Projekte, die ich unter den letzten nicht mehr angeboten haben will (16.12.2026) – wird das Projekt wieder gewählt, steht es als gewähltes da
+const NICHT_ANBIETEN = 'zeit_eintrag.nichtanbieten';
+const nichtAnbieten = () => lebende('feld_eintrag').filter((x) => x.werte.feld === NICHT_ANBIETEN && x.werte.benutzer === ich().id);
 // eigene Projektkärtchen (Wunsch 15.12.2026): Projekt mit Tätigkeit, nur meine – gemerkt als „Projekt|Tätigkeit“
 const PROJEKTKARTE = 'zeit_eintrag.projektkarte';
 const projektKarten = () => lebende('feld_eintrag').filter((x) => x.werte.feld === PROJEKTKARTE && x.werte.benutzer === ich().id && x.werte.aus !== true)
@@ -155,8 +158,11 @@ function ProjektKarteFenster() {
 const karten = createMemo((): Karte[] => {
   const grenze = verschoben(heuteIso(), -14), oft = new Map<string, number>();
   for (const z of lebende('zeit_eintrag')) if (String(z.werte.tag) >= grenze && z.werte.projekt) oft.set(String(z.werte.projekt), (oft.get(String(z.werte.projekt)) ?? 0) + 1);
-  const ids = [...new Set([...(projektId() ? [projektId()!] : []), ...[...oft].sort((a, b) => b[1] - a[1]).map(([id]) => id)])].filter((id) => sicht.projekt?.[id]).slice(0, 7);
-  return [...ids.map((id) => ({ id, titel: projektName(id), projekt: id, art: 'lph5' })),
+  // × an den Projekten der letzten zwei Wochen (Wunsch 16.12.2026): „nicht mehr anbieten“ – das gewählte Projekt steht immer da
+  const weg = new Set(nichtAnbieten().map((x) => String(x.werte.text)));
+  const ids = [...new Set([...(projektId() ? [projektId()!] : []), ...[...oft].sort((a, b) => b[1] - a[1]).map(([id]) => id).filter((id) => !weg.has(id))])].filter((id) => sicht.projekt?.[id]).slice(0, 7);
+  return [...ids.map((id) => ({ id, titel: projektName(id), projekt: id, art: 'lph5',
+      ...(id === projektId() ? {} : { weg: () => ausfuehren({ objekt: 'feld_eintrag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, feld: NICHT_ANBIETEN, text: id, aus: true } }, `„${projektName(id)}“ nicht mehr anbieten`) }) })),
     ...projektKarten().map((k) => ({ id: `pk:${k.x.id}`, titel: `${projektName(k.projekt)} · ${artName(k.art)}`, projekt: k.projekt, art: k.art,
       weg: () => ausfuehren({ objekt: 'feld_eintrag', art: 'loeschen', objektId: k.x.id }, `„${projektName(k.projekt)} · ${artName(k.art)}“ nicht mehr anbieten`) })),
     { id: 'buero', titel: 'Büro', projekt: '', art: 'buero' },

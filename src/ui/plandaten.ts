@@ -5,7 +5,9 @@ import type { L, VM } from '../module/bauzeitenplan/bearbeiten';
 import type { Art } from '../module/bauzeitenplan/rechnung';
 import { gemerkt, lebende, lebendeMit } from './unterbau/abgleich';
 import { geltendeVersion } from './projekt';
-import { heuteIso } from '../kern/datum';
+import { datumKurz, heuteIso } from '../kern/datum';
+import { einsatzAus } from '../module/bauzeitenplan/gewerke';
+import { isoAus } from '../module/bauzeitenplan/kalender';
 
 /** Die Versionen des Bauzeitenplans eines Projekts. */
 export const planVersionen = (projekt: string): Zeile[] => lebende('version').filter((v) => v.werte.projekt === projekt && v.werte.bereich === 'bauzeitenplan');
@@ -29,3 +31,15 @@ export const vorgaengerDaten = (version: string) => ({
 });
 /** Datum kurz mit Wochentag (z. B. „Mo., 08.12.26“) – Termine im Bauzeitenplan */
 export const tagKurz = (iso?: string) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' }) : '');
+
+/** Termine einer Leistung aus dem gültigen Bauzeitenplan des Projekts: alle Vorgänge dieses Gewerks (VOB/C) oder dieser Firma – frühester
+ *  Beginn, spätestes Ende, Unterbrechungen. Für die Angebotsbesprechung und die Angaben fürs Deckblatt (16.12.2026). */
+export function planTermine(projekt: string, o: { gewerk?: string; firma?: string }): { beginn: string; fertig: string; unterbrechung: string; plan: string } | undefined {
+  const v = aktuelleVersion(projekt); if (!v || (!o.gewerk && !o.firma)) return undefined;
+  const ids = new Set(lebende('vorgang').filter((x) => x.werte.version === v.id && ((o.gewerk && x.werte.vob === o.gewerk) || (o.firma && x.werte.firma === o.firma))).map((x) => x.id));
+  if (!ids.size) return undefined;
+  const e = einsatzAus(planDerVersion(v.id), ids);
+  if (!e.length) return undefined;
+  return { beginn: isoAus(e[0]![0]), fertig: isoAus(e.at(-1)![1]), unterbrechung: e.length > 1 ? e.map(([a, b]) => `${datumKurz(isoAus(a))}–${datumKurz(isoAus(b))}`).join(', ') : '',
+    plan: `Version „${String(v.werte.name ?? '')}“` };
+}

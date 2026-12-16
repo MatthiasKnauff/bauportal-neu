@@ -12,20 +12,18 @@ import { AG_ARTEN, AG_HINWEIS, vertragAusDaten, type AgArt } from '../module/ava
 import { istPauschal, preisText, verguetungHinweise, zahlungsplanPruefen } from '../module/ava/verguetung';
 import { FeldEingabe } from './baukasten/feld';
 import { lvZahlen } from './avadaten';
-import { einsatzAus } from '../module/bauzeitenplan/gewerke';
-import { isoAus } from '../module/bauzeitenplan/kalender';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { protokollSuchen, type Fund } from '../module/ava/protokollsuche';
-import { aktuelleVersion, planDerVersion } from './plandaten';
+import { planTermine } from './plandaten';
 import { springeZu } from './sprung';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { druckenMitUnterschrift } from './druck';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dokumenteAblegen } from './dokumentablage';
-import { datumKurz as kurz, heuteIso } from '../kern/datum';
+import { heuteIso } from '../kern/datum';
 import { jsonAus } from '../kern/werttext';
 
 
@@ -47,18 +45,8 @@ function quellen(angebot: Werte): Quellen {
       (a, p) => { const x = pr.get(`${a}:${p}`)?.werte.ep; return x == null || x === '' ? null : zahl(x); });
   }
   // Termine: die Leistungen des Plans mit diesem Gewerk nach VOB/C oder dieser Firma
-  const v = projekt ? aktuelleVersion(projekt) : undefined;
-  if (v) {
-    const ids = new Set(lebende('vorgang').filter((x) => x.werte.version === v.id && ((lv?.gewerk && x.werte.vob === lv.gewerk) || (angebot.bieter && x.werte.firma === angebot.bieter))).map((x) => x.id));
-    if (ids.size) {
-      const e = einsatzAus(planDerVersion(v.id), ids);
-      if (e.length) q.termine = {
-        beginn: isoAus(e[0]![0]), fertig: isoAus(e.at(-1)![1]),
-        unterbrechung: e.length > 1 ? e.map(([a, b]) => `${kurz(isoAus(a))}–${kurz(isoAus(b))}`).join(', ') : '',
-        plan: `Version „${String(v.werte.name ?? '')}“`,
-      };
-    }
-  }
+  const t = projekt ? planTermine(projekt, { gewerk: lv?.gewerk ? String(lv.gewerk) : undefined, firma: angebot.bieter ? String(angebot.bieter) : undefined }) : undefined;
+  if (t) q.termine = t;
   return q;
 }
 

@@ -40,3 +40,12 @@ test('Ohne „Projektnummer verwenden“ fragt der Assistent nicht nach der Proj
     assert.ok(deckblattAngaben(A, lv, projekt).some((x) => x.amProjekt && x.feld === 'nummer'));
   } finally { projektnummerVerwenden(vorher); }
 });
+
+test('Ausführung „laut Bauzeitenplan“ mit den Daten in Klammern (16.12.2026); ohne den Schalter nur die Daten – und gefragt wird nicht danach', async () => {
+  const { einsetzen } = await import('../src/kern/druck');
+  const text = "[{ausfuehrung_plan} (]{ausfuehrung_beginn}[ – {ausfuehrung_ende}][{ausfuehrung_plan:klammerzu}]";
+  const d = (w: Record<string, unknown>) => einsetzen(text, lv, { werte: w as never, buero: {}, projekt: '', verweis: () => '', kinder: () => [], bild: () => '', modell: () => lv });
+  assert.equal(d({ ausfuehrung_beginn: '2027-04-12', ausfuehrung_ende: '2027-05-28', ausfuehrung_plan: 'plan' }), 'laut Bauzeitenplan (12.04.2027 – 28.05.2027)');
+  assert.equal(d({ ausfuehrung_beginn: '2027-04-12', ausfuehrung_ende: '2027-05-28' }), '12.04.2027 – 28.05.2027');
+  assert.ok(!deckblattAngaben(A, lv, projekt).some((x) => x.feld === 'ausfuehrung_plan'), 'der Schalter fehlt nie');
+});

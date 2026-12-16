@@ -44,6 +44,15 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const p = (await e.db.query('select soll_woche, tage, arbeitszeit, urlaub, uebertrag, saldo_start, ab, aus from "o_zeit_person" where benutzer = $1 and not geloescht limit 1', [req.benutzer!.id])).rows[0] ?? null;
     return { person: p, land: await land(e.db), vertretung: await standardVertretung(e.db, req.benutzer!.id) };
   });
+  // „Frei …“ (Wunsch 16.12.2026): was im ganzen Büro schon als freier Eintrag (ohne Projekt) geschrieben wurde – nur die Texte, ohne Personen,
+  // die häufigsten zuerst; dazu die freien Kärtchen aller. Für die Vorschläge im kleinen Fenster.
+  app.get('/api/zeiten/freitexte', { preHandler: e.nurAngemeldet }, async () => {
+    const r = await e.db.query(`select text, count(*)::int as anzahl from (
+        select trim(notiz) as text from "o_zeit_eintrag" where projekt is null and not geloescht and coalesce(trim(notiz), '') <> ''
+        union all select trim(text) from "o_feld_eintrag" where feld = 'zeit_eintrag.frei' and not geloescht and aus is not true and coalesce(trim(text), '') <> '') t
+      group by text order by count(*) desc, text limit 200`);
+    return { texte: r.rows.map((x) => ({ text: String(x.text), anzahl: Number(x.anzahl) })) };
+  });
   // Standardvertretung einer anderen Person (Abwesenheit eintragen im Kalender) – nur für wer Urlaub entscheidet
   app.get('/api/zeiten/vertretung', { preHandler: e.nurAngemeldet }, async (req) => {
     const benutzer = String((req.query as { benutzer?: string }).benutzer ?? '');

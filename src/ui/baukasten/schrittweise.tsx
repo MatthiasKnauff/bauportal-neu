@@ -8,9 +8,6 @@ export interface Schritt { titel: string; inhalt: () => JSX.Element }
 /** wahl: Schritte auslassen (wie bisher „Schritte wählen“ ⚙ je Benutzer:in) – aus: die Titel der ausgelassenen, setzen: speichert sie. */
 export function Schrittweise(p: { knopf: string; titel: string; schritte: Schritt[]; steuer?: (oeffnen: () => void, waehlen: () => void) => void;
   onZu?: () => void;   // das Fenster ist zu (Fertig, Abbrechen)
-  onFertig?: () => void;   // „Fertig“ im letzten Schritt (nicht „Schließen“) – z. B. danach weitermachen, wofür die Angaben fehlten
-  /** Stellschraube: ein weiterer Knopf neben „Schließen“ (z. B. „Ohne diese Angaben versenden …“) – schließt das Fenster und ruft tun */
-  zusatz?: { titel: string; tun: () => void };
   wahl?: { aus: () => string[]; setzen: (aus: string[]) => void } }) {   // mit steuer: Knopf steht woanders (Menüleiste)
   const [nr, setNrRoh] = createSignal<number | null>(null);
   const setNr = (n: number | null) => { setNrRoh(n); if (n === null) p.onZu?.(); };
@@ -28,10 +25,9 @@ export function Schrittweise(p: { knopf: string; titel: string; schritte: Schrit
           knoepfe={waehlen() ? <button class="knopf haupt" onClick={() => { setWaehlen(false); setNr(0); }}>Fertig</button> : <>
             {/* links: jederzeit schließen – jede Eingabe gilt schon (Dialoge schließen nur über Knöpfe) */}
             <button class="knopf" onClick={() => setNr(null)}>Schließen</button>
-            {p.zusatz && <button class="knopf" onClick={() => { const z = p.zusatz!; setNr(null); z.tun(); }}>{p.zusatz.titel}</button>}
             <span class="knopf-paar">
               <button class="knopf" disabled={nr() === 0} onClick={() => setNr(nr()! - 1)}>‹ Zurück</button>
-              <button class="knopf haupt" onClick={() => { if (!letzter()) { setNr(nr()! + 1); return; } setNr(null); p.onFertig?.(); }}>{letzter() ? 'Fertig' : 'Weiter ›'}</button>
+              <button class="knopf haupt" onClick={() => { if (!letzter()) { setNr(nr()! + 1); return; } setNr(null); }}>{letzter() ? 'Fertig' : 'Weiter ›'}</button>
             </span>
           </>}>
           {waehlen() ? (

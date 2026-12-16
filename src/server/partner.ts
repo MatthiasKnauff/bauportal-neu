@@ -114,7 +114,10 @@ table.lv td{vertical-align:top}.pfotos{display:flex;flex-wrap:wrap;gap:6px;margi
 .fragen{list-style:none;padding:0;margin:0 0 10px}.fragen li{border-left:3px solid #cfcfc8;padding:2px 10px;margin:8px 0}.fragen p{margin:2px 0}.fragen small{color:#666}
 .zeichnen-linie{position:absolute;left:8%;right:8%;bottom:26%;border-bottom:1px dashed #9aa;pointer-events:none}
 .zeichnen-unten{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.zeichnen-unten input{flex:1 1 180px;font:inherit;padding:10px;border:1px solid #cfcfc8;border-radius:8px}
-@media (orientation:landscape){.nur-hoch{display:none}}
+.zeichnen-drehen{display:none}
+@media (orientation:portrait) and (max-width:600px){.zeichnen-voll .zeichnen-platz,.zeichnen-voll .zeichnen-unten{display:none}.zeichnen-drehen{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;font-size:18px;color:#444}.zeichnen-drehen span{font-size:64px;line-height:1;display:inline-block;animation:drehen 2.4s ease-in-out infinite}}
+@keyframes drehen{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:landscape) and (max-height:600px){.zeichnen-voll{display:grid;grid-template-columns:minmax(0,1fr) 210px;grid-template-rows:auto minmax(0,1fr);column-gap:10px}.zeichnen-voll>.h,.zeichnen-voll>.fehler{grid-column:1/3}.zeichnen-voll .zeichnen-platz{grid-column:1;grid-row:2;min-height:0}.zeichnen-voll .zeichnen-unten{grid-column:2;grid-row:2;flex-direction:column;align-items:stretch;justify-content:flex-end}.zeichnen-voll .zeichnen-unten input{flex:none}}
 canvas.zeichnen{display:block;width:100%;height:170px;border:1px solid #cfcfc8;border-radius:10px;background:#fff;touch-action:none}.handyqr{display:flex;gap:12px;align-items:center}.handyqr svg{width:120px;height:120px;flex:none}
 .summe{font-size:16px}
 .mitsehen-hinweis{display:none;margin:0 0 10px;padding:8px 12px;border-radius:8px;background:#fff4d6;color:#7a5200;font-weight:600}body.mitsehen .mitsehen-hinweis{display:block}

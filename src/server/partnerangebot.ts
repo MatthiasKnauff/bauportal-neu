@@ -283,9 +283,11 @@ export function auftragHtml(l: Lage, s: string, unterlagen: { art: string; titel
 export function zeichnenHtml(s: string, t: string, stand: '' | 'leer' | 'genug' | 'danke'): string {
   if (stand === 'danke') return '<main class="angebot"><section class="block"><h3>Danke – Ihre Unterschrift steht jetzt im Angebot.</h3><p>Am Rechner die Angebotsseite neu laden; mit „Jetzt bin ich fertig“ geht sie mit dem Angebot an das Büro. Sie können dieses Fenster schließen.</p></section></main>';
   const m = stand === 'leer' ? '<p class="fehler">Bitte unterschreiben und den Namen eintragen.</p>' : stand === 'genug' ? '<p class="fehler">Heute sind schon genug Dateien angekommen – bitte morgen wieder.</p>' : '';
-  // wie bisher am Handy (07.12.2026): die Zeichenfläche füllt den Bildschirm – quer gehalten noch breiter; Name und Knöpfe darunter
+  // am Handy (Entscheidung 16.12.2026): unterschrieben wird quer – hochkant steht nur „Handy drehen“; quer stehen Name und Knöpfe rechts
+  // neben der Fläche, damit das Namensfeld (und die Tastatur) die Unterschrift nicht verdeckt
   return `<form method="post" action="/partner/${s}/zeichnen/${t}" class="zeichnen-form zeichnen-voll">
-    <p class="h"><b>Unterschrift zum Online-Angebot</b> – mit dem Finger auf die Linie. <span class="nur-hoch">Quer gehalten ist mehr Platz.</span></p>${m}
+    <p class="h"><b>Unterschrift zum Online-Angebot</b> – mit dem Finger auf die Linie.</p>${m}
+    <div class="zeichnen-drehen" role="status"><span aria-hidden="true">📱</span><b>Bitte das Handy quer drehen</b><small>Dann ist genug Platz zum Unterschreiben.</small></div>
     <div class="zeichnen-platz"><canvas class="zeichnen" aria-label="Feld zum Unterschreiben"></canvas><i class="zeichnen-linie" aria-hidden="true"></i></div><input type="hidden" name="bild">
     <div class="zeichnen-unten knoepfe"><input type="text" name="name" required maxlength="120" placeholder="Name der unterschreibenden Person" aria-label="Name der unterschreibenden Person">
     <button type="button" class="zweit" data-loeschen>Zurücksetzen</button> <button type="submit">Schicken</button></div></form>`;

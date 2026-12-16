@@ -125,6 +125,8 @@ export const lv: ObjektModell = {
     // Ausführung
     { name: 'ausfuehrung_beginn', spalte: true, titel: 'Ausführungsbeginn', art: 'datum', kartenBreite: 3, gruppe: 'Ausführung' },
     { name: 'ausfuehrung_ende', spalte: true, titel: 'Fertigstellung der Leistung', art: 'datum', kartenBreite: 3, gruppe: 'Ausführung' },
+    // „laut Bauzeitenplan“ (16.12.2026): gesetzt, wenn die Daten aus dem gültigen Bauzeitenplan kommen – auf dem Deckblatt mit den Daten in Klammern
+    { name: 'ausfuehrung_plan', titel: 'Ausführung nach', art: 'auswahl', optionen: [{ wert: 'plan', titel: 'laut Bauzeitenplan' }], alsKnoepfe: true, kartenBreite: 3, gruppe: 'Ausführung' },
     // Sicherheiten im Lauf des Auftrags (wie im bisherigen Bauportal): Bürgschaft eingegangen = kein Einbehalt mehr; Abnahme → Ende der Verjährung
     { name: 've_eingang', titel: 'Bürgschaft Vertragserfüllung eingegangen am', art: 'datum', kartenBreite: 3, gruppe: 'Sicherheiten', wenn: { ve_form: ['buergschaft'] } },
     { name: 've_rueckgabe', titel: 'zurückgegeben am', art: 'datum', kartenBreite: 3, gruppe: 'Sicherheiten', wenn: { ve_form: ['buergschaft'] } },
@@ -732,7 +734,7 @@ export const ava: Beipackzettel = {
     // Zusammenstellung, Angebotssumme und Unterschrift (einstellbar: mit den geschätzten Preisen, nur Kurztexte)
     // Deckblätter: Seite 1 und „Angaben zur Ausschreibung“ mit den Vertragsbedingungen (Wunsch 15.12.2026)
     id: 'ava.lv', titel: 'Leistungsverzeichnis', objekt: 'lv', deckblattBis: 'u2',
-    deckblattOhne: ['verguetung', 'strafe_prozent', 'strafe_tagart', 'strafe_max', 've_form', 've_prozent', 'ma_form', 'ma_prozent', 'vb_nachweise', 'vb_nachunternehmer', 'vb_energie', 'vereinbarungen'],
+    deckblattOhne: ['ausfuehrung_plan', 'verguetung', 'strafe_prozent', 'strafe_tagart', 'strafe_max', 've_form', 've_prozent', 'ma_form', 'ma_prozent', 'vb_nachweise', 'vb_nachunternehmer', 'vb_energie', 'vereinbarungen'],
     dateiname: 'LV {nummer} {name}', fuss: '{buero} · Leistungsverzeichnis {nummer} {name}', rolle: 'lv', briefbogen: 'erste',
     kopf: { links: 'LV {nummer} {name}', rechts: '{projekt.nummer} {projekt.name}' },   // wie bisher ab Seite 2: links das LV, rechts das Projekt
     // Aufbau wie bisher (ava_lvdruck.py): Deckblatt (Projekt · Angebotsabgabe · Ausschreibende Stelle · Aufforderung), Seite 2 „Angaben zur
@@ -750,7 +752,7 @@ export const ava: Beipackzettel = {
       { id: 'abgabe', art: 'angaben', zeilen: [
         { paar: [{ titel: 'Abgabe bis', text: '{abgabe}[ {abgabe_zeit} Uhr]' }, { titel: 'Eröffnung', text: '{eroeffnung}' }] },
         { paar: [{ titel: 'Bindefrist', text: '[bis {bindefrist}]' }, { titel: 'Vergabeart', text: '{vergabeart}' }] },
-        { paar: [{ titel: 'Ausführung', text: '{ausfuehrung_beginn}[ – {ausfuehrung_ende}]' }, { titel: 'Vertragsart', text: '{vertragsart}[ · {verguetung}]' }] },
+        { paar: [{ titel: 'Ausführung', text: '[{ausfuehrung_plan} (]{ausfuehrung_beginn}[ – {ausfuehrung_ende}][{ausfuehrung_plan:klammerzu}]' }, { titel: 'Vertragsart', text: '{vertragsart}[ · {verguetung}]' }] },
         { titel: 'Abgabeort', text: '{abgabeort}' },
         { titel: 'Austausch', text: '{austauschformat}' }] },
       { id: 'k_stelle', art: 'kapitel', text: 'Ausschreibende Stelle' },

@@ -35,30 +35,33 @@ ok(vorher > 0, `neben dem LV: „${await fehltKnopf.innerText()}“`);
 await leiste.getByRole('button', { name: 'An Bieter:innen senden' }).click(); await a.waitForTimeout(500);
 const asst = a.getByRole('dialog', { name: /Angaben fürs Deckblatt/ });
 ok(await asst.count() === 1 && await a.getByRole('dialog', { name: 'Angebotsanfrage an Bieter:innen' }).count() === 0, 'Senden: erst der Assistent, noch keine Mail');
-ok(new RegExp(`Schritt 1 von ${vorher}`).test(await asst.innerText()), `je fehlende Angabe ein Schritt (${vorher})`);
-// eine Angabe im Assistenten eintragen (Vergabenummer, ein Textfeld), dann unterbrechen
-const textfeld = asst.locator('.lva-schritt input[type=text], .lva-schritt input:not([type])').first();
-let eingetragen = false;
-for (let i = 0; i < vorher && !eingetragen; i++) {
-  if (await textfeld.count()) { await textfeld.fill('V-TEST-1'); await textfeld.press('Tab'); await a.waitForTimeout(500); eingetragen = true; break; }
-  await asst.getByRole('button', { name: /Weiter/ }).click(); await a.waitForTimeout(200);
-}
+// eine Seite in drei Blöcken (Mock entschieden 16.12.2026): rote Punkte an dem, was fehlt, Zähler unten
+ok(await asst.locator('.lva-block h3').count() >= 2 && await asst.locator('.lva-reihe.fehlt').count() === vorher, `eine Seite in Blöcken, ${vorher} Angaben rot markiert`);
+ok(new RegExp(`fehlt noch: ${vorher}`).test(await asst.locator('.lva-stand').innerText()), `unten: „fehlt noch: ${vorher}“`);
+// Felder bekannter Länge nur so breit wie nötig (Datum schmaler als ein Textfeld)
+{ const dat = await asst.locator('.lva-reihe[data-feld=abgabe] .feld > :not(label)').first().boundingBox(), txt = await asst.locator('.lva-reihe[data-feld=vergabenummer] .feld > :not(label)').first().boundingBox();
+  ok(!!dat && !!txt && dat.width < txt.width * 0.7, `Datum schmal (${Math.round(dat?.width ?? 0)} px), Text breit (${Math.round(txt?.width ?? 0)} px)`); }
+// eine Angabe eintragen (Vergabenummer), der rote Punkt geht sofort weg; dann unterbrechen
+const textfeld = asst.locator('.lva-reihe[data-feld=vergabenummer] input').first();
+const eingetragen = (await textfeld.count()) > 0 && (await asst.locator('.lva-reihe.fehlt[data-feld=vergabenummer]').count()) === 1;
+if (eingetragen) { await textfeld.fill('V-TEST-1'); await textfeld.press('Tab'); await a.waitForTimeout(500);
+  ok(await asst.locator('.lva-reihe.fehlt[data-feld=vergabenummer]').count() === 0, 'eingetragen: kein roter Punkt mehr'); }
 await asst.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(500);
 ok(await a.getByRole('dialog', { name: /Angaben fürs Deckblatt|Angebotsanfrage/ }).count() === 0, 'Schließen unterbricht – keine Mail');
 const danach = Number((await fehltKnopf.innerText()).match(/\d+/)?.[0] ?? 0);
 ok(!eingetragen || danach === vorher - 1, `Eingetragenes gilt sofort (${vorher} → ${danach})`);
 await fehltKnopf.click(); await a.waitForTimeout(400);
-ok(new RegExp(`Schritt 1 von ${danach}`).test(await asst.innerText()), 'wieder aufgenommen: nur noch, was fehlt');
-// Versand trotz fehlender Angaben (16.12.2026): „Ohne diese Angaben versenden …“ – Rückfrage mit der Liste; „Zurück zu den Angaben“ öffnet den Assistenten wieder
-ok(await asst.getByRole('button', { name: 'Ohne diese Angaben versenden …' }).count() === 0, 'nur ausfüllen (ohne Versand): kein Versand-Knopf');
+ok(await asst.locator('.lva-reihe.fehlt').count() === danach, 'wieder geöffnet: rot nur noch, was fehlt');
+// nur ausfüllen (ohne Versand): „Fertig“; aus dem Versand: „Fertig – weiter zum Versand“ – fehlt noch etwas, erst die Rückfrage mit der Liste
+ok(await asst.getByRole('button', { name: 'Fertig', exact: true }).count() === 1, 'nur ausfüllen: Knopf „Fertig“');
 await asst.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
 await leiste.getByRole('button', { name: 'An Bieter:innen senden' }).click(); await a.waitForTimeout(500);
-await asst.getByRole('button', { name: 'Ohne diese Angaben versenden …' }).click(); await a.waitForTimeout(400);
+await asst.getByRole('button', { name: 'Fertig – weiter zum Versand' }).click(); await a.waitForTimeout(400);
 { const t = a.getByRole('dialog', { name: 'Mit fehlenden Angaben versenden?' });
   ok(await t.count() === 1 && (await t.locator('li').count()) === danach, `Rückfrage nennt die ${danach} fehlenden Angaben`);
   await t.getByRole('button', { name: 'Zurück zu den Angaben' }).click(); await a.waitForTimeout(400);
-  ok(await asst.count() === 1, 'zurück im Assistenten');
-  await asst.getByRole('button', { name: 'Ohne diese Angaben versenden …' }).click(); await a.waitForTimeout(400);
+  ok(await asst.count() === 1, 'zurück bei den Angaben');
+  await asst.getByRole('button', { name: 'Fertig – weiter zum Versand' }).click(); await a.waitForTimeout(400);
   await t.getByRole('button', { name: 'Trotzdem versenden' }).click(); await a.waitForTimeout(800);
   const d0 = a.getByRole('dialog', { name: 'Angebotsanfrage an Bieter:innen' });
   ok(await d0.count() === 1, 'Trotzdem versenden: der Mail-Dialog öffnet (gesendet wird erst dort)');

@@ -105,11 +105,25 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-einst.png' });
   ok(await M.locator('.zt-vorschlag').count() === 2, 'wieder geöffnet: die zwei Vorschläge stehen wieder da');
   { const t = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.zeit_tag.find((x) => x.werte.tag === '2026-12-01' && !x.geloescht);   // Kommen/Gehen des Bestätigens wieder leer – weiter wie vorher
     await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'zeit_tag', art: 'aendern', objektId: t.id, werte: { kommen: '', gehen: '', pause: null } }] } }); await a.waitForTimeout(600); }
-  // freier Eintrag (14.12.2026): Feld „Frei …“ legt ein Kärtchen an, × nimmt es wieder weg
-  const frei = M.getByRole('textbox', { name: 'Freier Eintrag' }); await frei.fill('Fortbildung Brandschutz'); await frei.press('Enter'); await a.waitForTimeout(400);
+  // freier Eintrag (14.12.2026; als kleines Fenster mit Vorschlägen aus dem Büro 16.12.2026): „Frei …“ legt ein Kärtchen an, × nimmt es wieder weg
+  await M.getByRole('button', { name: 'Frei …' }).click();
+  { const d = a.getByRole('dialog', { name: 'Freier Eintrag' }); await d.waitFor(); const f = d.getByRole('textbox', { name: 'Freier Text' });
+    await f.fill('Fortbildung Brandschutz'); await f.press('Enter'); await a.waitForTimeout(400); }
   ok(await M.locator('.zs-karte', { hasText: 'Fortbildung Brandschutz' }).count() === 1, 'freies Kärtchen neben „Büro“');
   await M.getByRole('button', { name: 'Fortbildung Brandschutz entfernen' }).click(); await a.waitForTimeout(400);
   ok(await M.locator('.zs-karte', { hasText: 'Fortbildung Brandschutz' }).count() === 0, '× nimmt das Kärtchen weg');
+  // Vorschläge aus dem Büro: was schon frei eingetragen wurde, steht beim Tippen darunter
+  { const t = crypto.randomUUID(), ich = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.benutzer.find((b) => b.werte.anmeldename === 'mk');
+    await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'zeit_eintrag', art: 'anlegen', objektId: t, werte: { benutzer: ich.id, tag: '2026-11-03', von: '08:00', bis: '09:00', art: 'buero', notiz: 'Akquise Messe' } }] } }); }
+  await M.getByRole('button', { name: 'Frei …' }).click();
+  { const d = a.getByRole('dialog', { name: 'Freier Eintrag' }); await d.waitFor(); const f = d.getByRole('textbox', { name: 'Freier Text' });
+    await f.fill('akq'); await a.waitForTimeout(600);
+    ok(await a.getByRole('option', { name: /Akquise Messe/ }).count() === 1, 'Frei …: Vorschlag aus dem Büro beim Tippen');
+    await a.getByRole('option', { name: /Akquise Messe/ }).click(); await a.waitForTimeout(400); }
+  ok(await M.locator('.zs-karte', { hasText: 'Akquise Messe' }).count() === 1, 'Vorschlag gewählt: Kärtchen angelegt');
+  await M.getByRole('button', { name: 'Akquise Messe entfernen' }).click(); await a.waitForTimeout(300);
+  // × auch an den Projekten der letzten zwei Wochen (nicht am gewählten)
+  ok(await M.locator('.zs-karte', { hasText: 'Büro' }).first().getByRole('button').count() === 0, 'Büro bleibt fest (ohne ×)');
   // eigenes Projektkärtchen mit Tätigkeit (15.12.2026): „＋ Projekt …“ – Projekt und Tätigkeit wählen, × nimmt es wieder weg
   await M.getByRole('button', { name: '＋ Projekt …' }).click();
   { const d = a.getByRole('dialog', { name: 'Eigenes Projektkärtchen' }); await d.waitFor();

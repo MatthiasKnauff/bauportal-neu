@@ -443,6 +443,8 @@ export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte
     if (form === 'wochentag') { const t = String(ww[feldname] ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? WOCHENTAGE[new Date(`${t.slice(0, 10)}T12:00:00Z`).getUTCDay()]! : ''; }
     const v = ww[feldname];
     const t = v == null || v === '' ? '' : feldtext(f, v, d.verweis);   // leer bleibt leer (nicht der Titel der leeren Auswahl, z. B. „keine Angabe“)
+    // {feld:klammerzu}: „)“, wenn das Feld einen Wert hat – schließt eine Klammer, die „[{feld} (]“ geöffnet hat (z. B. „laut Bauzeitenplan (…)“)
+    if (form === 'klammerzu') return t ? ')' : '';
     return t;
   };
   const wert = (k: string) => k.split('|').map(eins).find((x) => x !== '') ?? '';
