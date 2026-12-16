@@ -88,7 +88,14 @@ jobs:
         id: meta
         run: bash .github/scripts/meta.sh
 
+      # vorübergehend (16.12.2026, Docker Hub 429 für GitHub-Runner): Buildkit und alle Basis-Images (FROM node/python/alpine …)
+      # über Googles Docker-Hub-Spiegel – dieselben Images; auf Zuruf von Matthias diese Zeilen wieder entfernen
       - uses: docker/setup-buildx-action@v3
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - uses: docker/login-action@v3
         with:
