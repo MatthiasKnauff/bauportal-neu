@@ -52,7 +52,15 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
   const jetzt = () => { const d = new Date(), z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
   const [zug, setZug] = createSignal<{ seite: number; x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [offen, setOffen] = createSignal<{ id?: string; seite: number; rahmen: string; text: string; intern: boolean } | null>(null);
+  // mit dem Finger: Wischen rollt die Seite, Antippen hakt ab (Fehler 15.12.2026: am Tablet ging Abhaken gar nicht) – der Klick kommt nur beim Tippen, nie beim Rollen
+  let finger = false;
+  const tippen = (e: MouseEvent, seite: number) => {
+    if (!finger) return; finger = false;
+    const q = (e.currentTarget as HTMLElement).getBoundingClientRect(), k = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000;
+    haken(seite, k((e.clientY - q.top) / q.height), Math.max(0, k((e.clientX - q.left) / q.width) - 0.012));
+  };
   const runter = (e: PointerEvent, seite: number) => {
+    finger = e.pointerType === 'touch';
     if (e.button !== 0 || e.pointerType === 'touch' || gesperrt() || !darf('rechnung', 'schreiben')) return;   // am Handy rollt Wischen die Seite
     const el = e.currentTarget as HTMLElement, q = el.getBoundingClientRect(), x = (e.clientX - q.left) / q.width, y = (e.clientY - q.top) / q.height;
     const k = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000;
@@ -69,7 +77,7 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
       : { objekt: 'rechnung_notiz', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.r.werte.projekt ?? null, rechnung: p.r.id, seite: o.seite, rahmen: o.rahmen, text: o.text.trim(), intern: o.intern } }, o.id ? 'Notiz geändert' : 'Notiz angelegt');
     setOffen(null); };
   const notizenAuf = (n: number) => <>
-    <div class="re-dok-ebene" onPointerDown={(e) => runter(e, n)} />
+    <div class="re-dok-ebene" onPointerDown={(e) => runter(e, n)} onClick={(e) => tippen(e, n)} />
     <For each={notizen().filter((x) => Number(x.werte.seite) === n)}>{(x) => { const r = () => notizRahmen(x); return <Show when={r()}>
       <span class="re-dok-nrahmen" classList={{ intern: x.werte.intern === true }} style={{ left: prozent(r()![0]), top: prozent(r()![1]), width: prozent(r()![2] - r()![0]), height: prozent(r()![3] - r()![1]) }} />
       <button type="button" class="re-dok-notiz" classList={{ intern: x.werte.intern === true }} style={{ left: prozent(Math.min(r()![0], 0.7)), top: prozent(r()![3] + 0.004) }} title="Notiz ändern oder löschen" disabled={!schreiben()}
