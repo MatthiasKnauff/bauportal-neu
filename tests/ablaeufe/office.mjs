@@ -170,5 +170,14 @@ await karte.getByRole('button', { name: 'zurückholen' }).first().click();
 await a.getByText(/zurückgeholt/).waitFor();
 ok(fs.readFileSync(`${SMB}/2026-01 Office/Schriftverkehr/Brief an Bauherrn.docx`).length > 500, 'Fassung zurückgeholt (wieder das leere Dokument)');
 ok(fs.readdirSync(`${SMB}/2026-01 Office/Schriftverkehr/_Fassungen/Brief an Bauherrn`).some((n) => /vor Zurückholen/.test(n)), 'der Stand davor ist selbst eine Fassung');
+// „Neue Datei …“ unter Abgelegte Dokumente (16.12.2026): Ordner im Fenster wählen, danach als Dokument in der Liste und im Office geöffnet
+await a.goto(B + '/?app=dateien&ansicht=dokumente'); await a.waitForTimeout(1500);
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Neue Datei …' }).click();
+{ const d2 = a.getByRole('dialog', { name: 'Neue Datei' }); await d2.waitFor();
+  await d2.getByLabel('Ordner im Projektordner').fill('Schriftverkehr');
+  await d2.getByRole('button', { name: 'Dokument', exact: true }).click(); await d2.getByLabel(/^Name/).fill('Aktennotiz Test');
+  await d2.getByRole('button', { name: 'Anlegen' }).click(); await a.locator('.office-fenster').waitFor(); await a.waitForTimeout(800);
+  const dk = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.dokument.find((x) => !x.geloescht && x.werte.pfad === 'Schriftverkehr/Aktennotiz Test.docx');
+  ok(!!dk && dk.werte.ort === 'ablage' && fs.existsSync(`${SMB}/2026-01 Office/Schriftverkehr/Aktennotiz Test.docx`), 'Abgelegte Dokumente: „Neue Datei …“ im gewählten Ordner, als Dokument in der Liste, im Office geöffnet'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close(); attrappe.close();

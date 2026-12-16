@@ -13,6 +13,8 @@ import { Dialog } from './baukasten/dialog';
 import { Rahmen } from './baukasten/rahmen';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ruf } from './unterbau/api';
+import { sicht } from './unterbau/abgleich';
+import { OrdnerFeld } from './dateien';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 import { BUERO_DOKUMENTE, OFFICE_NEU, bearbeitbar } from '../module/dateien/office';
@@ -88,7 +90,9 @@ function Editor(p: { o: Offen }) {
 }
 
 /** „＋ Neu“: leere Datei oder Kopie einer Büro-Vorlage im Ordner anlegen – dann gleich im Editor öffnen. */
-export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void; onFertig: (pfad: string) => void }) {
+/** ordnerWahl (Stellschraube, 16.12.2026): der Ordner lässt sich im Fenster wählen (z. B. aus „Abgelegte Dokumente“) – sonst steht er fest. */
+export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void; onFertig: (pfad: string) => void; ordnerWahl?: boolean }) {
+  const [ordner, setOrdner] = createSignal(p.ordner);
   const [art, setArt] = createSignal('docx');
   const [vorlage, setVorlage] = createSignal('');
   // Vorlagen im Stil des Büros (Wunsch 07.12.2026): Brief, Protokoll, Aktennotiz … – je einmal mit Briefpapier und einmal für vorgedrucktes
@@ -104,7 +108,7 @@ export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void
   const anlegen = async () => {
     setLaeuft(true);
     try {
-      const r = await ruf<{ pfad: string; testserver: boolean }>('/api/office/neu', { projekt: p.projekt, ordner: p.ordner, name: name(), art: art(), vorlage: vorlage() || undefined,
+      const r = await ruf<{ pfad: string; testserver: boolean }>('/api/office/neu', { projekt: p.projekt, ordner: ordner().trim().replace(/^\/+|\/+$/g, ''), name: name(), art: art(), vorlage: vorlage() || undefined,
         ...(bd() ? { buero: buero(), unterlegt: unterlegt() } : {}) });
       if (r.testserver) { hinweis('Testserver: Die Ablage wird nur gelesen – die Datei wurde nicht angelegt.'); p.onZu(); return; }
       p.onFertig(r.pfad);
@@ -132,7 +136,10 @@ export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void
         </Show>
         <label class="feld breit"><span>Name (leer: {bd() ? bd()!.name : vorlage() ? 'wie die Vorlage' : OFFICE_NEU.find((x) => x.art === art())!.name})</span><input type="text" value={name()} onInput={(e) => setName(e.currentTarget.value)} /></label>
       </div>
-      <p class="still-text">Ort: {p.ordner || '(oberste Ebene des Projektordners)'} – gibt es den Namen schon, bekommt die neue Datei „ (2)“.</p>
+      <Show when={p.ordnerWahl} fallback={<p class="still-text">Ort: {p.ordner || '(oberste Ebene des Projektordners)'} – gibt es den Namen schon, bekommt die neue Datei „ (2)“.</p>}>
+        <div class="feld breit"><span>Ordner im Projektordner (leer: oberste Ebene)</span><OrdnerFeld projekt={p.projekt} wurzel={String(sicht.projekt?.[p.projekt]?.werte.name ?? 'Projektordner')} wert={ordner()} onWert={setOrdner} /></div>
+        <p class="still-text klein-text">Gibt es den Namen dort schon, bekommt die neue Datei „ (2)“.</p>
+      </Show>
     </Dialog>
   );
 }

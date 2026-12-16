@@ -47,7 +47,7 @@ import { versionenBauen } from './baukasten/versionen';
 import type { Versionsweg } from '../kern/modul';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { VerwerfenFrage, Dialog } from './baukasten/dialog';
-import { hinweis } from './unterbau/meldungen';
+import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import type { Anpassung } from './baukasten/anpassung';
 import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen, gewaehltesLv, lvBefehle, lvReiter, lvVon, setLvReiter } from './avakopf';
 import { KatasterHolen } from './kataster';
@@ -63,7 +63,7 @@ import { Bauvertraege } from './bauvertraege';
 import { MailFenster, MailLesen, MailOhneWahl, MailsLinks, MailsMitte, mailImFenster } from './mails';
 import { PosteingangPruefen } from './posteingangpruefen';
 import { DruckBlatt } from './druck';
-import { OfficeEinstellungen } from './office';
+import { OfficeEinstellungen, OfficeNeu, officeAn, officeOeffnen } from './office';
 import { Papierkorb } from './papierkorb';
 import { PlaeneAnsicht, planuebergabe } from './plaene';
 import { BautagebuchSuche } from './btsuche';
@@ -370,6 +370,7 @@ function KontaktKachel(p: { kontakt: Zeile }) {
 }
 
 // ---------- Adressen: in welchen Projekten ein Kontakt beteiligt ist – dazunehmen (＋) und lösen (✕) wie bisher ----------
+const [dokNeu, setDokNeu] = createSignal<string | null>(null);
 /** Je Kontakt seine Beteiligungen an (lebenden) Projekten, nach Projektnummer – einmal für alle (Reiter „Projekte“ und Spalte „Projekte“). */
 const beteiligungen = createRoot(() => createMemo(() => {
   const je = new Map<string, { b: Zeile; projekt: Zeile }[]>();
@@ -471,7 +472,12 @@ function VerlaufKarte(p: { id: string; heftzwecke: () => JSX.Element; zu: () => 
 // Mehrere wählen: ein Feld für alle setzen und die Auswahl als Excel – dazu kommt vom Baustein der Papierkorb
 const ANPASSUNG: Record<string, Anpassung> = {
   // abgelegtes Dokument: Doppelklick zeigt das Original (wie im Verlauf)
-  dokument: { doppelklick: (z) => { const url = `/api/dokument/original/${z.id}`, n = String(z.werte.name || 'Dokument'); dateiZeigen([{ name: n, url, laden: url }], n); } },
+  // „Neue Datei …“ fürs eingebaute Office (Wunsch 15.12.2026): Ordner im Fenster wählen, danach steht sie als Dokument in der Liste und öffnet sich
+  dokument: { knoepfe: (z) => (officeAn() && darf('dokument', 'schreiben') && z.projekt ? [{ titel: 'Neue Datei …', zeichen: 'neu', gruppe: 'Neu', tun: () => setDokNeu(String(z.projekt)) }] : []),
+    oben: () => <Show when={dokNeu()} keyed>{(pr) => <OfficeNeu projekt={pr} ordner="" ordnerWahl onZu={() => setDokNeu(null)} onFertig={(pfad) => {
+      setDokNeu(null);
+      void ruf<{ id: string }>('/api/dokument/verweis', { projekt: pr, pfad, id: neueKennung(), art: 'Dokument' }).then(() => officeOeffnen(pr, pfad), fehlerMelden); }} />}</Show>,
+    doppelklick: (z) => { const url = `/api/dokument/original/${z.id}`, n = String(z.werte.name || 'Dokument'); dateiZeigen([{ name: n, url, laden: url }], n); } },
   // Zeiten: Arbeitszeit je Wochentag im Büro und je Person (ein Baustein)
   ...HONORAR_KARTE,
   ...AKQUISE_KARTE,
