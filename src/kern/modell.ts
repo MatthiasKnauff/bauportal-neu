@@ -62,6 +62,7 @@ export interface Feld {
   nurLesen?: boolean;      // steht in der Karte, lässt sich aber nicht ändern (z. B. „Angelegt von“ – wer es angelegt hat, 05.12.2026)
   verborgen?: boolean;     // führt das Programm selbst (z. B. die Reihenfolge) – steht in keiner Karte
   nurMit?: string;         // Feld gilt nur, wenn es das im Büro gibt (Merkmal, z. B. „ki_extern“: eine externe KI ist eingerichtet) – sonst steht es nirgends
+  geld?: boolean;          // bei art = zahl: außerhalb der Eingabe mit Tausenderpunkten und zwei Nachkommastellen (z. B. anrechenbare Kosten 850.000,00)
   regler?: { min: number; max: number; schritt?: number; links?: string; rechts?: string; einheit?: string };   // bei art = zahl: als Schieber (z. B. Honorarsatz Basis … oben)
   einheit?: string;        // bei art = zahl: Feld mit der Einheit dieser Menge – die Tabelle zeigt dann unten die Summe der gezeigten Zeilen
   kurz?: string;           // kurzer Titel für den Spaltenkopf (z. B. „Anz.“ statt „Anzahl“); der volle Titel steht als Hinweis daran
@@ -202,7 +203,9 @@ export function pruefeFeld(f: Feld, roh: unknown): Wert {
   switch (f.art) {
     case 'zahl': {
       if (roh === null || roh === '' || roh === undefined) return null;
-      const z = typeof roh === 'number' ? roh : Number(String(roh).replace(',', '.'));
+      // wie man hier schreibt: Komma als Dezimalzeichen, Punkte als Tausender („850.000,00“, „850.000“); ohne Komma bleibt ein einzelner Punkt Dezimalpunkt („3.5“)
+      const t = String(roh).trim().replace(/\s/g, '');
+      const z = typeof roh === 'number' ? roh : t.includes(',') ? Number(t.replace(/\./g, '').replace(',', '.')) : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? Number(t.replace(/\./g, '')) : Number(t);
       if (!Number.isFinite(z)) throw new Error('Bitte eine Zahl eintragen');
       return z;
     }

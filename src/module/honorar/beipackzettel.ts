@@ -20,12 +20,12 @@ export const honorarAuftrag: ObjektModell = {
     { name: 'auftraggeber', titel: 'Auftraggeber:in', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200, imProjekt: [{ objekt: 'honorar_auftrag', feld: 'auftraggeber' }] },
     { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 100 },
     // Grundlagen des Honorars
-    { name: 'kosten', titel: 'Anrechenbare Kosten (€ netto)', art: 'zahl', gruppe: 'Grundlagen', wenn: { art: ['hoai'] } },
+    { name: 'kosten', titel: 'Anrechenbare Kosten (€ netto)', art: 'zahl', geld: true, gruppe: 'Grundlagen', wenn: { art: ['hoai'] } },
     { name: 'kosten_info', titel: 'Woher die Kosten kommen', art: 'text', gruppe: 'Grundlagen', wenn: { art: ['hoai'] } },
     { name: 'zone', titel: 'Honorarzone', art: 'auswahl', alsKnoepfe: true, gruppe: 'Grundlagen', wenn: { art: ['hoai'] }, optionen: ZONEN.map((titel, i) => ({ wert: String(i + 1), titel })) },   // wie bisher I … V nebeneinander
     { name: 'satz', titel: 'Honorarsatz (% der Spanne zwischen Basis und oberem Satz)', art: 'zahl', gruppe: 'Grundlagen', wenn: { art: ['hoai'] }, regler: { min: 0, max: 100, schritt: 5, links: 'Basis', rechts: 'oben', einheit: '%' } },   // wie bisher als Schieber
     { name: 'umbau', titel: 'Umbauzuschlag § 36 (%)', art: 'zahl', gruppe: 'Grundlagen', kartenBreite: 2, wenn: { art: ['hoai'] } },
-    { name: 'pauschal', titel: 'Pauschalhonorar (€ netto)', art: 'zahl', gruppe: 'Grundlagen', wenn: { art: ['pauschal'] } },
+    { name: 'pauschal', titel: 'Pauschalhonorar (€ netto)', art: 'zahl', geld: true, gruppe: 'Grundlagen', wenn: { art: ['pauschal'] } },
     { name: 'satz_h', titel: 'Stundensatz (€; leer: je Person)', art: 'zahl', gruppe: 'Grundlagen', kartenBreite: 2, wenn: { art: ['stunden'] } },
     { name: 'einheit', titel: 'Abrechnungseinheit (Minuten)', art: 'zahl', gruppe: 'Grundlagen', kartenBreite: 2, wenn: { art: ['stunden'] } },
     { name: 'nk_art', titel: 'Nebenkosten', art: 'auswahl', alsKnoepfe: true, gruppe: 'Grundlagen', optionen: [{ wert: 'pauschal', titel: 'pauschal in %' }, { wert: 'aufwand', titel: 'nach Aufwand' }] },

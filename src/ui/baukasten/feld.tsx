@@ -191,7 +191,10 @@ export function FeldEingabe(p: {
   const geerbt = () => !eigen() && !!p.erbe?.von;
   const wert = (): Wert => (geerbt() ? p.erbe!.wert : p.wert);
   // Zahlen stehen mit Komma da, wie man sie hier schreibt
-  const text = () => (wert() === null || wert() === undefined ? '' : typeof wert() === 'number' ? String(wert()).replace('.', ',') : String(wert()));
+  const [imFeld, setImFeld] = createSignal(false);
+  // Stellschraube geld: außerhalb der Eingabe 850.000,00 – beim Tippen die Zahl ohne Tausenderpunkte
+  const text = () => (wert() === null || wert() === undefined ? '' : typeof wert() === 'number'
+    ? (p.feld.geld && !imFeld() ? (wert() as number).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(wert()).replace('.', ',')) : String(wert()));
   // sofort = jede Eingabe melden (Fenster „Neu“), sonst erst beim Verlassen des Feldes (Detailkarte)
   const melden = (e: Event) => {
     const w = (e.currentTarget as HTMLInputElement | HTMLTextAreaElement).value;
@@ -199,7 +202,8 @@ export function FeldEingabe(p: {
   };
   const ereignis = () => (p.sofort ? { onInput: melden } : { onChange: melden });
   const eingabe = () => <input id={id} type={typ()} inputMode={p.feld.art === 'zahl' ? 'decimal' : undefined} value={text()} autocomplete="off" readOnly={p.gesperrt} maxLength={p.feld.art === 'text' && p.feld.grenze ? p.feld.grenze : undefined}
-    onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} {...ereignis()} />;
+    onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} {...ereignis()}
+    onFocus={(e) => { if (p.feld.geld) { setImFeld(true); e.currentTarget.value = text(); } }} onBlur={() => setImFeld(false)} />;
   // Stellschraube „ki“: die Felder, die als Grundlage mitgehen (z. B. Kurztext und Einheit), vor dem eigenen Text
   const projektDes = () => String(p.zusammenhang?.projekt ?? '') || undefined;   // Projekt des Eintrags (Keine externe KI)
   const kiText = () => [...(p.objekt ? p.feld.ki?.aus ?? [] : []).map((n) => [n, String(p.zusammenhang?.[n] ?? '').trim()]).filter(([, w]) => w).map(([n, w]) => `${modell(p.objekt!).felder.find((f) => f.name === n)?.titel ?? n}: ${w}`), text()].filter(Boolean).join('\n\n');
