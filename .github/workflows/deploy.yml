@@ -22,7 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18-alpine
+        # vorübergehend (16.12.2026, Docker Hub 429 für GitHub-Runner): dasselbe offizielle Image aus Amazons Spiegel –
+        # auf Zuruf von Matthias zurück auf postgres:18-alpine
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_PASSWORD: test
         ports:
