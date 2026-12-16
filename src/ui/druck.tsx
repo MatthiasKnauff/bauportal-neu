@@ -9,7 +9,7 @@ import { seitenSetzen } from './seiten';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { ANLAGEN, DRUCKQUELLEN } from '../module/druckquellen';
 import { ANLAGEN_HOECHSTENS, LV_WAHL, teileVon, alsAnlage, anlageBezug, BRIEFBOGEN_WAHL, CSS, bloeckeUeber, FORMATE, briefbogenArt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
-import type { Feld, ObjektModell, Wert } from '../kern/modell';
+import { gilt, type Feld, type ObjektModell, type Wert } from '../kern/modell';
 import type { Zeile } from '../kern/befehl';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { bueroDateiAdresse } from './buerodatei';
@@ -181,7 +181,11 @@ export function perMailSenden(ausdruckId: string, objekt: string, ohne: string[]
     ...(signiert ? { text: `{anrede}\n\nanbei erhalten Sie unser Schreiben – qualifiziert elektronisch unterschrieben (sign-me).\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` } : {}),
     // elektronisch unterschrieben (sign-me): genau das zurückgegebene PDF – nicht neu erzeugt, sonst wäre die Unterschrift weg
     anhaenge: [signiert ? { titel: String(signiert.werte.name ?? datei), anhang: { art: 'dokument', id: signiert.id } }
-      : { titel: datei, anhang: { art: 'druck', ausdruck: a.id, id: objekt, ...(ohne.length ? { ohne } : {}), ...(karte ? { karte: JSON.stringify(karte) } : {}) } }],
+      : { titel: datei, anhang: { art: 'druck', ausdruck: a.id, id: objekt, ...(ohne.length ? { ohne } : {}), ...(karte ? { karte: JSON.stringify(karte) } : {}) } },
+      // Stellschraube mailMit: weitere Ausdrucke desselben Eintrags, wenn ihre Bedingung gilt (z. B. Widerrufsbelehrung zum Vertrag)
+      ...(signiert || karte ? [] : (a.mailMit ?? []).filter((x) => gilt({ name: '', titel: '', art: 'text', wenn: x.wenn }, sicht[a.objekt]?.[objekt]?.werte ?? {}, m)).flatMap((x) => {
+        const b = zustand()!.module.flatMap((y) => y.ausdrucke ?? []).find((y) => y.id === x.ausdruck), bd = b ? objektDaten(b, modell(b.objekt), objekt) : undefined;
+        return b ? [{ titel: bd ? dateiname(b, modell(b.objekt), bd) : `${b.titel}.pdf`, anhang: { art: 'druck' as const, ausdruck: b.id, id: objekt } }] : []; }))],
     quelle: () => `${a.objekt}|${objekt}` });   // die Mail gehört zum Ausgedruckten (z. B. die Rüge ist damit verschickt, Verlauf)
 }
 

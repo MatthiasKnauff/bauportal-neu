@@ -219,7 +219,8 @@ export const honorar: Beipackzettel = {
   // Rechnung wie bisher: Blatt 1 auf dem Briefbogen, Blatt 2 die Erläuterung (Grundlagen, Leistungsstand je Phase, Nebenkosten, bisherige Rechnungen)
   ausdrucke: [{
     // Architektenvertrag (wie bisher) aus dem Stand des Auftrags – in der Vorschau unterschreiben (auch am Handy mit dem Finger)
-    id: 'honorar.vertrag', skizzieren: true, titel: 'Architektenvertrag', objekt: 'honorar_auftrag', rolle: 'honorar', beimErzeugen: true, vermerk: 'vertrag_ablage', kennwort: 'honorar_einstellung',
+    id: 'honorar.vertrag', skizzieren: true, mailMit: [{ ausdruck: 'honorar.widerruf', wenn: { vertrag_verbraucher: ['true'], vertrag_ort: ['', 'ausserhalb', 'fern'] } }],   // wie bisher: Verbraucher:in außerhalb/fern → Belehrung als Anlage
+    titel: 'Architektenvertrag', objekt: 'honorar_auftrag', rolle: 'honorar', beimErzeugen: true, vermerk: 'vertrag_ablage', kennwort: 'honorar_einstellung',
     dateiname: 'Architektenvertrag {name} {projekt} {heute}', fuss: '{buero} · {projekt} · Architektenvertrag', kopf: { links: 'Architektenvertrag', rechts: '{projekt.nummer} {projekt.name}' },
     bloecke: [
       { id: 'titel', art: 'titel', text: 'Architektenvertrag', unter: 'Vertrag über Architektenleistungen (§§ 650p ff. BGB, HOAI 2021)' },

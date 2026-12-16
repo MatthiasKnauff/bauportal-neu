@@ -98,6 +98,15 @@ await karte.getByRole('button', { name: 'Widerrufsbelehrung (PDF) …' }).click(
   ok(await dv.getByText('Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.').count() === 1 && await dv.getByText('Muster-Widerrufsformular').count() >= 1
     && await dv.getByText(/Verlangen des vorzeitigen Beginns/).count() === 1, 'Widerrufsbelehrung (Muster), Formular, Empfangsbestätigung, vorzeitiger Beginn');
   await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300); }
+// wie bisher: der Vertrag per Mail hat die Widerrufsbelehrung als zweite Anlage (Verbraucher:in im Fernabsatz)
+await karte.getByRole('button', { name: 'Vertrag (PDF) …' }).click();
+{ const dv = a.getByRole('dialog', { name: /Druckvorschau/ }); await dv.waitFor({ timeout: 20000 }); await a.waitForTimeout(800);
+  await dv.getByRole('button', { name: 'Per Mail senden …' }).click();
+  const m = a.getByRole('dialog', { name: /per Mail senden/ }); await m.waitFor(); const t = await m.innerText();
+  ok(/Architektenvertrag.*\.pdf/.test(t) && /Widerruf.*\.pdf/i.test(t), 'Vertrag per Mail: Widerrufsbelehrung als Anlage dabei');
+  await m.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
+  const ja = a.getByRole('dialog').getByRole('button', { name: /Verwerfen|Ja/ }); if (await ja.count()) { await ja.first().click(); await a.waitForTimeout(300); }
+  const dv2 = a.getByRole('dialog', { name: /Druckvorschau/ }); if (await dv2.count()) await dv2.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); await a.waitForTimeout(300); }
 // wie bisher: die Rechnungen stehen im Schritt Abrechnung
 await karte.locator('.abfolge.pfeile button', { hasText: 'Abrechnung' }).click(); await a.waitForTimeout(300);
 await karte.getByRole('button', { name: 'Abschlag anlegen' }).click(); await a.waitForTimeout(600);
