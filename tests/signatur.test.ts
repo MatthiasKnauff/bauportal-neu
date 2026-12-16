@@ -65,3 +65,11 @@ test('Sicherheiten: Begehung drei Monate vor Ende der Verjährung, Bürgschaften
   assert.equal(sicherheitsErinnerung('begehung', { ...lv, abnahme: '' }, ''), null);
   assert.equal(sicherheitsErinnerung('begehung', { nummer: '1', abnahme: '2026-06-15' }, '')!.faellig, '2030-03-15');   // ohne Angabe 4 Jahre
 });
+
+test('Bieterfrage: Antwort an alle oder einzelne (16.12.2026)', async () => {
+  const { antwortAn } = await import('../src/module/ava/bieterversand');
+  assert.equal(antwortAn({ id: 'f', werte: {} }, 'a1'), true, 'leer: an alle');
+  assert.equal(antwortAn({ id: 'f', werte: { antwort_an: 'a1' } }, 'a1'), true);
+  assert.equal(antwortAn({ id: 'f', werte: { antwort_an: 'a1' } }, 'a2'), false, 'nur die Fragende');
+  assert.equal(antwortAn({ id: 'f', werte: { antwort_an: 'a1,a3' } }, 'a3'), true);
+});

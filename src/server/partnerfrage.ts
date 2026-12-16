@@ -19,7 +19,7 @@ export function fragenHtml(s: string, bisher: FrageEingereicht[], offen: boolean
   const liste = bisher.length ? `<ul class="fragen">${bisher.map((f) => `<li><small>${sicher(zeitBerlin(f.zeit))}</small><p>${sicher(f.text).replace(/\n/g, '<br>')}</p></li>`).join('')}</ul>` : '';
   if (!offen && !liste) return '';
   return `<section class="block"><h3>Fragen zur Ausschreibung</h3>
-    <p class="h">Unklarheiten im Leistungsverzeichnis? Fragen Sie hier. Die Antwort geht an alle Bieter:innen gleich – ohne zu nennen, wer gefragt hat.</p>
+    <p class="h">Unklarheiten im Leistungsverzeichnis? Fragen Sie hier. Das Büro antwortet per Mail – geht die Antwort an alle Bieter:innen, steht nicht dabei, wer gefragt hat.</p>
     ${liste}${offen ? `<form method="post" action="/partner/${s}/frage"><p><label for="pa-frage">Ihre Frage</label><textarea id="pa-frage" name="frage" maxlength="${FRAGE_LAENGE}" required></textarea></p>
       <p class="knoepfe"><button type="submit" class="zweit">Frage stellen</button></p></form>` : ''}</section>`;
 }

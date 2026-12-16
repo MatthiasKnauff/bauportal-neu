@@ -14,7 +14,7 @@ import { punktWie, spaeterBis, ZUTUN_REGELN, type RegelStand } from '../module/p
 import { ausPlaenen, budgetAus, offenFuer, planversandAus, regelnVon, type OffenDaten } from '../module/post/quellen';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { Zeichen } from './baukasten/zeichen';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { vorgangVorschlag, vorschlag } from '../module/post/eingang';
 import { anhangText } from '../module/verwaltung/versand';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
@@ -157,7 +157,7 @@ function mailVorgang(id: string) {
   const m = sicht.eingang?.[id]?.werte;
   if (!m || m.vorgang) return null;
   const mails = (k: unknown) => String(sicht.kontakt?.[String(k ?? '')]?.werte.email ?? '').split(/[;,\s]+/).filter((x) => x.includes('@'));
-  const V = lebende('postvorgang').filter((v) => v.werte.projekt === m.projekt).map((v) => ({ id: v.id, projekt: String(v.werte.projekt ?? ''), betreff: String(v.werte.betreff ?? ''),
+  const V = lebendeMit('postvorgang', 'projekt', m.projekt).map((v) => ({ id: v.id, projekt: String(v.werte.projekt ?? ''), betreff: String(v.werte.betreff ?? ''),
     datum: String(v.werte.datum ?? ''), erledigt: v.werte.erledigt === true, firmaMails: mails(v.werte.firma) }));
   const r = vorgangVorschlag({ betreff: String(m.betreff ?? ''), von: String(m.von ?? ''), zeit: String(m.zeit ?? ''), projekt: m.projekt ? String(m.projekt) : null }, V);
   return r ? { ...r, betreff: String(sicht.postvorgang?.[r.id]?.werte.betreff ?? ''), datum: String(sicht.postvorgang?.[r.id]?.werte.datum ?? '') } : null;

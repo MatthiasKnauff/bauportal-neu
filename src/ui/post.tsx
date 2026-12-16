@@ -9,7 +9,7 @@ import type { Vorlage, Zeile } from '../kern/befehl';
 import { neuerBericht } from '../module/bautagebuch/beipackzettel';
 import { kopieWerte, type ObjektModell, type Werte } from '../kern/modell';
 import { FOLGESATZ, FOLGESCHRITTE, KUENDIGUNG, RUEGEN, VORGANGSARTEN } from '../module/post/beipackzettel';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { Tabelle, type Sortierung, type TabellenSteuer } from './baukasten/tabelle';
 import { alsFensterOeffnen } from './baukasten/detailkarte';
@@ -247,7 +247,7 @@ export function NeuWahl() {
     if (k === 'nachricht' || k === 'datei') {
       // An: die Beteiligten des Projekts und die beauftragten Firmen aus der Ausschreibung – dazu frei eingetippte Adressen
       const beauftragt = lebende('angebot').filter((x) => x.werte.beauftragt === true && sicht.lv?.[String(x.werte.lv)]?.werte.projekt === projekt).map((x) => String(x.werte.bieter ?? ''));
-      const ids = [...new Set([...lebende('projekt_kontakt').filter((z) => z.werte.projekt === projekt).map((z) => String(z.werte.kontakt ?? '')), ...beauftragt].filter(Boolean))];
+      const ids = [...new Set([...lebendeMit('projekt_kontakt', 'projekt', projekt).map((z) => String(z.werte.kontakt ?? '')), ...beauftragt].filter(Boolean))];
       mailSchreiben({ titel: k === 'datei' ? 'Datei versenden' : 'Nachricht', projekt, ids, vorab: [], betreff: '', anhaenge: [], dateien: k === 'datei' });
       return;
     }
@@ -298,7 +298,7 @@ export function VorgangSchriftverkehr(p: { z: Zeile }): JSX.Element {
     .sort((a, b) => String(b.werte.verschickt_am || b.werte.faellig || '').localeCompare(String(a.werte.verschickt_am || a.werte.faellig || '')));
   const pdfs = () => lebende('dokument').filter((d) => d.werte.bezug_objekt === 'postvorgang' && d.werte.bezug === p.z.id);
   // eingegangene Mails, die jemand diesem Vorgang zugeordnet hat (Posteingang, je Person – jede:r sieht die eigenen)
-  const eingegangen = () => lebende('eingang').filter((m) => m.werte.vorgang === p.z.id).sort((a, b) => String(b.werte.zeit ?? '').localeCompare(String(a.werte.zeit ?? '')));
+  const eingegangen = () => [...lebendeMit('eingang', 'vorgang', p.z.id)].sort((a, b) => String(b.werte.zeit ?? '').localeCompare(String(a.werte.zeit ?? '')));
   const stand = (n: Zeile) => modell('nachricht').felder.find((f) => f.name === 'stand')?.optionen?.find((o) => o.wert === n.werte.stand)?.titel ?? String(n.werte.stand ?? '');
   return (
     <Show when={mails().length || pdfs().length || eingegangen().length}>

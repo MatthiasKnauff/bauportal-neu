@@ -18,7 +18,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { FeldEingabe } from './baukasten/feld';
 import { spaltenZiehbar } from './baukasten/spalten';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { feldAendern } from './baukasten/detailkarte';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
@@ -46,7 +46,7 @@ const azBuero = () => arbeitszeitLesen(einst()?.arbeitszeit);
 const abwName = Object.fromEntries(ABW);
 
 const tagZeile = (t: string) => lebende('zeit_tag').find((z) => z.werte.tag === t) as Zeile | undefined;
-const zeitenAm = (t: string) => lebende('zeit_eintrag').filter((z) => z.werte.tag === t).sort((a, b) => String(a.werte.von).localeCompare(String(b.werte.von)));
+const zeitenAm = (t: string) => [...lebendeMit('zeit_eintrag', 'tag', t)].sort((a, b) => String(a.werte.von).localeCompare(String(b.werte.von)));
 const alsEintrag = (z: Zeile): Eintrag => ({ id: z.id, von: String(z.werte.von ?? ''), bis: String(z.werte.bis ?? ''), projekt: String(z.werte.projekt ?? ''), art: String(z.werte.art ?? 'sonst'), notiz: String(z.werte.notiz ?? ''), quelle: String(z.werte.quelle ?? 'hand') });
 const alsTag = (z: Zeile | undefined, t: string): Partial<Tag> => (z ? { tag: t, kommen: String(z.werte.kommen ?? ''), gehen: String(z.werte.gehen ?? ''), pause: z.werte.pause == null || z.werte.pause === '' ? null : Number(z.werte.pause), pausen: pausenLesen(z.werte.pausen), abw: String(z.werte.abw ?? ''), notiz: String(z.werte.notiz ?? ''), bestaetigt: String(z.werte.bestaetigt ?? '') } : { tag: t });
 /** Zeitkonto bis heute aus allen Tagen (Tag „Zeiten“ und Abwesenheiten). */

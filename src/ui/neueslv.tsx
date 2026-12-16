@@ -12,7 +12,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { neuesLvAusDatei } from './lvimport';
-import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 
@@ -27,7 +27,7 @@ const WEGE: { wert: Weg; titel: string; text: string }[] = [
 ];
 const lvTitel = (l: Zeile) => [l.werte.nummer, l.werte.name].filter(Boolean).join(' · ');
 /** Nummern der LV im Projekt – die nächste freie (zweistellig, wie bisher) und ob eine schon vergeben ist („1“ = „01“). */
-const nummernIm = (projekt: string) => lebende('lv').filter((l) => l.werte.projekt === projekt).map((l) => l.werte.nummer);
+const nummernIm = (projekt: string) => lebendeMit('lv', 'projekt', projekt).map((l) => l.werte.nummer);
 
 export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: string, weg: Weg) => void }) {
   const m = modell('lv'), feld = (n: string) => m.felder.find((f) => f.name === n)!;
@@ -39,7 +39,7 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
   const [quelle, setQuelle] = createSignal(lvs()[0]?.id ?? '');
   const [mengen, setMengen] = createSignal(true);
   // Nachträge des kopierten LV (Wunsch 15.12.2026): auf Nachfrage mit – im neuen LV als Ergänzung (dort gibt es noch keinen Auftrag)
-  const [mitNachtraegen, setMitNachtraegen] = createSignal(false);
+  const [mitNachtraegen, setMitNachtraegen] = createSignal(true);   // vorgewählt wie beim ORCA-Import (16.12.2026: der Standard soll gleich sein)
   const nachtraegeDer = (lv: string) => lebende('lv_position').filter((z) => z.werte.lv === lv && z.werte.nachtrag).length;
   const kw = kostenWahl(p.projekt), kv = kw.versionen, kq = kw.quelle;
   const ausKosten = () => {

@@ -27,7 +27,7 @@ import { zeichnerVon } from './baukasten/skizze';
 import { groesse } from './ordnerfenster';
 import { gewaehltesProjekt } from './projekt';
 import { mailSchreiben } from './versand';
-import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, ich, neueKennung } from './unterbau/api';
 import { dokumenteAblegen } from './dokumentablage';
 import { hinweis } from './unterbau/meldungen';
@@ -121,7 +121,7 @@ export function PlaeneAnsicht(): JSX.Element {
   // versendet: je PDF (Dateiname) wann und an wen – aus der Planversandliste
   const versand = createMemo(() => {
     const m = new Map<string, { datum: string; an: string }[]>();
-    for (const v of lebende('planversand').filter((z) => z.werte.projekt === projekt()?.id).sort((a, b) => String(b.werte.datum ?? '').localeCompare(String(a.werte.datum ?? ''))))
+    for (const v of [...lebendeMit('planversand', 'projekt', projekt()?.id)].sort((a, b) => String(b.werte.datum ?? '').localeCompare(String(a.werte.datum ?? ''))))
       for (const n of String(v.werte.dateien ?? '').split('\n').filter(Boolean)) m.set(n, [...(m.get(n) ?? []), { datum: String(v.werte.datum ?? ''), an: String(v.werte.empfaenger ?? '') }]);
     return m;
   });

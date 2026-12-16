@@ -51,3 +51,10 @@ test('ORCA: Gewerke mit Titeln, Positionen, Hinweistexten, Bedarf und den Preise
   assert.equal(orcaPreis(g.zeilen[4]!, 2), null, 'Preis 0: kein Schätzpreis');
   assert.equal(g.zeilen[2]!.menge, null, 'Hinweistext ohne Menge');
 });
+
+test('ORCA: Kurztext aus der ersten nicht leeren Zeile, leere Hinweiszeilen fallen weg (16.12.2026: „Kurztext darf nicht leer sein“)', () => {
+  const lv = [z(1, -1, 1, '0', ''), z(2, 0, 1, '1', 'Abbruch', { OZ: '00' }), z(3, 2, 1, 'P', '', { OZ: '1', LTextID: 60, Menge: 2, Eh: 'm²' }),
+    z(4, 2, 2, 'T', '', {}), z(5, 2, 3, 'P', '', { OZ: '3', Menge: 1, Eh: 'Stk' })];
+  const g = orcaUmsetzen(lv, [], new Map([[60, '\n\n  Wand abbrechen\nca. 24 cm']]), 'A1').gewerke[0]!;
+  assert.deepEqual(g.zeilen.map((x) => [x.art, x.kurztext]), [['normal', 'Wand abbrechen'], ['normal', 'Position 3 (ohne Text in ORCA)']]);
+});

@@ -3,7 +3,7 @@
 import { projektTitel } from '../kern/werttext';
 import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import { isoAus, tagAus } from '../module/bauzeitenplan/kalender';
-import { sicht, lebende } from './unterbau/abgleich';
+import { sicht, lebende, lebendeMit } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { lvZahlen } from './avadaten';
 import { festerStand, kostenVersionen } from './baukosten';
@@ -52,7 +52,7 @@ export function BauzeitWidget(p: { projekt: string; onApp: (modul: string, ansic
 
 /** Bautagebuch des Projekts: wie viele Berichte, der letzte – und ob heute noch einer fehlt. */
 export function TagebuchWidget(p: { projekt: string; onApp: (modul: string, ansicht?: string) => void }): JSX.Element {
-  const berichte = createMemo(() => lebende('tagesbericht').filter((b) => b.werte.projekt === p.projekt).sort((a, b) => (String(a.werte.datum) < String(b.werte.datum) ? 1 : -1)));
+  const berichte = createMemo(() => [...lebendeMit('tagesbericht', 'projekt', p.projekt)].sort((a, b) => (String(a.werte.datum) < String(b.werte.datum) ? 1 : -1)));
   return (
     <button type="button" class="sw-inhalt" onClick={() => p.onApp('bautagebuch')} title="Bautagebuch öffnen">
       <span class="still-text">{berichte().length ? `${berichte().length === 1 ? '1 Bericht' : `${berichte().length} Berichte`} · zuletzt Nr. ${berichte()[0]!.werte.nummer ?? ''} vom ${kurz(String(berichte()[0]!.werte.datum ?? ''))}` : 'Noch keine Tagesberichte.'}</span>
@@ -103,14 +103,14 @@ const STUFE: Record<string, string> = { ...Object.fromEntries(STATUS), beauftrag
 /** Honorarstand des Projekts (wie bisher, nur für die Büroleitung): je Auftrag Honorar netto, erbracht (HOAI) und Aufwand laut Zeiten –
  *  rot, wenn der Aufwand das Honorar übersteigt. Die Zeiten kommen als Summen vom Server (je Auftrag mit seiner Einheit und seinem Satz). */
 export function HonorarWidget(p: { projekt: string; onApp: (modul: string, ansicht?: string) => void }): JSX.Element {
-  const auftraege = createMemo(() => lebende('honorar_auftrag').filter((a) => a.werte.projekt === p.projekt));
+  const auftraege = createMemo(() => lebendeMit('honorar_auftrag', 'projekt', p.projekt));
   const [zeiten] = createResource(() => auftraege().map((a) => `${a.id}|${Number(a.werte.einheit) || 15}|${Number(a.werte.satz_h) || 0}`).join(','), async () => {
     const R: Record<string, Record<string, Zeitsumme>> = {};
     await Promise.all(auftraege().map(async (a) => { R[a.id] = (await ruf<{ je: Record<string, Zeitsumme> }>(`/api/honorar/zeiten?projekt=${p.projekt}&einheit=${Number(a.werte.einheit) || 15}&satz=${Number(a.werte.satz_h) || 0}`).catch(() => ({ je: {} }))).je; }));
     return R;
   });
   const zeilen = createMemo(() => auftraege().map((a) => {
-    const k = rechne(auftragAus(a.werte), zeiten()?.[a.id] ?? {}, lebende('honorar_nk').filter((n) => n.werte.auftrag === a.id).reduce((s, n) => s + zahl(n.werte.betrag), 0));
+    const k = rechne(auftragAus(a.werte), zeiten()?.[a.id] ?? {}, lebendeMit('honorar_nk', 'auftrag', a.id).reduce((s, n) => s + zahl(n.werte.betrag), 0));
     return { id: a.id, name: String(a.werte.name ?? ''), status: String(a.werte.status ?? ''), hoai: a.werte.art === 'hoai', netto: k.netto, erbracht: k.erbracht, aufwand: k.istKosten };
   }));
   const summe = createMemo(() => zeilen().reduce((s, a) => ({ n: s.n + (BEAUFTRAGT.includes(a.status) ? a.netto : 0), i: s.i + a.aufwand }), { n: 0, i: 0 }));

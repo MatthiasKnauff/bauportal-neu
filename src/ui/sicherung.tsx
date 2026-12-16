@@ -193,7 +193,7 @@ function Zurueckspielen(p: { x: Sicherung; von: Von; onFertig: (neu?: Stand) => 
 /** Ein einzelnes Projekt sichern, endgültig löschen und später wieder einspielen (Entscheidung 07.12.2026, nur Administrator:innen):
  *  Löschen geht erst, wenn das Paket nach der letzten Änderung heruntergeladen wurde. Dateien im Projektordner bleiben. */
 function Projektpaket() {
-  const projekte = () => lebende('projekt').sort(nachNummer);
+  const projekte = () => [...lebende('projekt')].sort(nachNummer);
   const [wahl, setWahl] = createSignal<string | null>(null);
   const [stand, { refetch }] = createResource(wahl, (id) => ruf<{ paket: { zeit: string; von: string } | null; aktuell: boolean }>(`/api/projektpaket/${id}/stand`));
   const [frage, setFrage] = createSignal(false), [laeuft, setLaeuft] = createSignal(false);

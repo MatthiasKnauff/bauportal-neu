@@ -10,7 +10,7 @@ import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { positionenZu } from './positionen';
 import { faktorVon } from './umrechnung';
-import { ausfuehrenMehrere, lebende } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebendeMit } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { geld } from '../kern/werttext';
@@ -50,7 +50,7 @@ export function BaukastenWahl(p: { aufbau: Zeile; onZu: () => void }) {
     const a = p.aufbau, zus = { projekt: a.werte.projekt ?? null, version: a.werte.version ?? null, aufbau: a.id };
     const befehle: Vorlage[] = [
       { objekt: 'aufbau', art: 'aendern', objektId: a.id, werte: { ...aufbau, ...(String(a.werte.name ?? '').trim() ? {} : { name: String(v.name ?? '') }) } },
-      ...lebende('aufbau_schicht').filter((s) => s.werte.aufbau === a.id).map((s) => ({ objekt: 'aufbau_schicht', art: 'loeschen' as const, objektId: s.id })),
+      ...lebendeMit('aufbau_schicht', 'aufbau', a.id).map((s) => ({ objekt: 'aufbau_schicht', art: 'loeschen' as const, objektId: s.id })),
       ...schichten.map((w) => ({ objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...zus, ...w } })),
     ];
     ausfuehrenMehrere(befehle, `Aufbau aus dem Baukasten (${String(v.code)})`);

@@ -165,7 +165,7 @@ export async function entwurfSpeichern(db: Db, freigabe: string, e: Entwurf): Pr
 const MELDUNG: Record<string, [string, boolean]> = {
   gespeichert: ['Gespeichert.', true], fertig: ['Danke – Ihr Angebot ist abgegeben. Ändern geht jetzt nicht mehr; die Quittung können Sie weiter herunterladen.', true],
   fehlt: ['Noch nicht abgegeben – es fehlen Preise für Pflichtpositionen (rot markiert).', false], gaeb: ['Die Preise aus Ihrer GAEB-Datei sind eingetragen – bitte prüfen und speichern bzw. abgeben.', true],
-  gaeb_leer: ['In der Datei waren keine Preise zu Positionen dieses LV.', false], gaeb_fehler: ['Die Datei ließ sich nicht als GAEB lesen (X84, X83 oder D84).', false],
+  gaeb_leer: ['In der Datei waren keine Preise zu Positionen dieses LV.', false], gaeb_fehler: ['Die Datei ließ sich nicht als GAEB lesen (X84 oder X83).', false],
   verlaengerung: ['Ihre Bitte um Verlängerung ist angekommen. Eine Woche wird ohne Weiteres gewährt; das neue Datum steht gleich oben.', true],
   zu: ['Das Angebot ist abgegeben – ändern geht nicht mehr.', false],
   rechnung: ['Danke – Ihre Rechnung ist eingereicht. Die Bauleitung prüft sie.', true], rechnung_nummer: ['Bitte die Rechnungsnummer eintragen.', false],

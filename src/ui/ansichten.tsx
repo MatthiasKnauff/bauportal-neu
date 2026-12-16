@@ -1,7 +1,7 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
 import { dateiZeigen } from './baukasten/ansehen';
-import { setVrGewaehlt, vrGewaehlt } from './bietertabelle';
+import { AntwortAn, setVrGewaehlt, vrGewaehlt } from './bietertabelle';
 import { LvNachrichten, nachrichtenFuer, nachrichtenMarke, nachrichtenTitel } from './lvnachrichten';
 import { VordruckQuellen } from './vordruckquellen';
 import type { Feld, Wert } from '../kern/modell';
@@ -40,7 +40,7 @@ import { KORB_QUELLEN, KorbKnopf, baudatenKnoepfe, korbStellschrauben } from './
 import { For, Show, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
 import type { Ansicht, Beipackzettel } from '../kern/modul';
 import type { Zeile } from '../kern/befehl';
-import { ausfuehren, ausfuehrenMehrere, gemerkt, sicht, lebende, rueckgaengig, verlauf, verweisname } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, gemerkt, sicht, lebende, lebendeMit, rueckgaengig, verlauf, verweisname } from './unterbau/abgleich';
 import { ausdrucke, darf, darfBereich, ich, istAdmin, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { bauherrVon, gewaehlteVersion, projektId, waehleVersion, gewaehltesProjekt } from './projekt';
 import { versionenBauen } from './baukasten/versionen';
@@ -207,7 +207,7 @@ function Mitglieder(p: { projekt: Zeile }) {
 function Beteiligte(p: { projekt: Zeile }) {
   const schreiben = () => darf('projekt_kontakt', 'schreiben');
   const name = (id: unknown) => String(sicht.kontakt?.[String(id)]?.werte.name ?? '(Kontakt nicht sichtbar)');
-  const eintraege = createMemo(() => lebende('projekt_kontakt').filter((e) => e.werte.projekt === p.projekt.id).sort((a, b) => name(a.werte.kontakt).localeCompare(name(b.werte.kontakt), 'de')));
+  const eintraege = createMemo(() => [...lebendeMit('projekt_kontakt', 'projekt', p.projekt.id)].sort((a, b) => name(a.werte.kontakt).localeCompare(name(b.werte.kontakt), 'de')));
   const frei = createMemo(() => {
     const drin = new Set(eintraege().map((e) => e.werte.kontakt));
     return lebende('kontakt').filter((k) => !drin.has(k.id)).map((k) => ({ wert: k.id, titel: [k.werte.name, k.werte.gewerk].filter(Boolean).join(' – ') })).sort((a, b) => a.titel.localeCompare(b.titel, 'de'));
@@ -258,11 +258,11 @@ function AufbauSchichten(p: { aufbau: Zeile }) {
   const rechen = () => rechenmodell(typVonArt(p.aufbau.werte.art), alle().map((s) => s.werte), (id) => (id ? sicht.baustoff?.[String(id)]?.werte : undefined));
   const u = () => { const b = rechen(); return b.schichten.length && !fehlt(b).length ? physikU(b).u : null; };
   const dicke = () => alle().reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0);
-  const nutzer = () => lebende('bauteil').filter((b) => b.werte.aufbau === p.aufbau.id);
+  const nutzer = () => lebendeMit('bauteil', 'aufbau', p.aufbau.id);
   const bauteile = () => nutzer().length;
   const zahl = (x: number, n = 1) => x.toLocaleString('de', { maximumFractionDigits: n });
   // Aus dem Baukasten: Preis je Einheit aus den Positionen der Schichten, Kosten = Preis × Menge der Bauteile
-  const alle = () => lebende('aufbau_schicht').filter((s) => s.werte.aufbau === p.aufbau.id);
+  const alle = () => lebendeMit('aufbau_schicht', 'aufbau', p.aufbau.id);
   const preis = createMemo(() => { const codes = [...teileLesen(p.aufbau.werte.teile), ...alle().flatMap((s) => teileLesen(s.werte.teile))].map((t) => t[0]); return codes.length ? aufbauPreis(p.aufbau, alle(), positionenZu(codes), faktorVon) : null; });
   const einheit = () => String(p.aufbau.werte.einheit ?? 'm2');
   const menge = () => nutzer().filter((b) => String(b.werte.einheit ?? 'm2') === einheit()).reduce((x, b) => x + (Number(b.werte.menge) || 0), 0);
@@ -305,7 +305,7 @@ function Abhaengigkeiten(p: { vorgang: Zeile }) {
   const plan = createMemo(() => (version() ? planDerVersion(version()) : undefined));
   const zeile = () => plan()?.zeilen.find((z) => z.id === p.vorgang.id);
   const nrVon = (id: string) => plan()?.zeilen.find((z) => z.id === id)?.nr;
-  const nach = () => lebende('verknuepfung').filter((l) => l.werte.von === p.vorgang.id)
+  const nach = () => lebendeMit('verknuepfung', 'von', p.vorgang.id)
     .map((l) => { const id = String(l.werte.nach); return `${nrVon(id) ?? ''} ${String(sicht.vorgang?.[id]?.werte.name ?? '')}`.trim(); }).filter(Boolean).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
   const [fehler, setFehler] = createSignal('');
   const setzen = (text: string) => {
@@ -411,7 +411,7 @@ function KontaktProjekte(p: { kontakt: Zeile }) {
 
 // ---------- Adressen: Schriftverkehr mit einem Kontakt (wie bisher Reiter „Schriftverkehr“) – alle Mails der Versandstelle an ihn ----------
 function KontaktSchriftverkehr(p: { kontakt: Zeile }) {
-  const adressen = () => new Set([p.kontakt.werte.email, ...lebende('kontaktweg').filter((w) => w.werte.kontakt === p.kontakt.id).flatMap((w) => [w.werte.art === 'email' ? w.werte.wert : '', w.werte.email])]
+  const adressen = () => new Set([p.kontakt.werte.email, ...lebendeMit('kontaktweg', 'kontakt', p.kontakt.id).flatMap((w) => [w.werte.art === 'email' ? w.werte.wert : '', w.werte.email])]
     .map((x) => String(x ?? '').trim().toLowerCase()).filter((x) => x.includes('@')));
   const zeit = (n: Zeile) => String(n.werte.verschickt_am || n.werte.faellig || '');
   const liste = () => lebende('nachricht').filter((n) => n.werte.kontakt === p.kontakt.id || adressen().has(String(n.werte.an ?? '').trim().toLowerCase())).sort((a, b) => zeit(b).localeCompare(zeit(a)));
@@ -578,6 +578,8 @@ const ANPASSUNG: Record<string, Anpassung> = {
     return { art: 'normal', oz: naechsteOz(vorh.filter((x) => x.werte.lv === schon.lv && !x.werte.nachtrag)) };
   } },
   angebot: { kartenZusatz: (z) => <><AngebotSumme angebot={z} /><BesprechungKnopf angebot={z} /></> },
+  // Bieterfrage: unter der Antwort, an wen sie geht (16.12.2026)
+  bieterfrage: { kartenEinschub: { Antwort: (z) => <AntwortAn z={z} /> }, fensterEinschub: { Antwort: (z) => <AntwortAn z={z} /> } },
   // Post & Vorgänge: neu von heute und von mir; der Satz der Art im Schreiben an die Firma
   drucklayout: { kartenZusatz: (z) => <LayoutBearbeiten layout={z} oeffnen={layoutOeffnen} objektVon={(id) => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === id)?.objekt} />,
     // Neues Layout (11.12.2026: Layouts entstehen hier, nicht mehr in jeder Druckvorschau): Ausdruck wählen – der Layouteditor öffnet mit dem
@@ -585,7 +587,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     knoepfe: () => (darf('drucklayout', 'schreiben') ? [{ titel: 'Neues Layout', gruppe: 'Neu', tun: () => {}, inhalt: () => {
       const wahl = () => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).filter((a) => lebende(a.objekt).length).map((a) => ({ wert: a.id, titel: a.titel })).sort((x, y) => x.titel.localeCompare(y.titel, 'de'));
       return <Auswahlliste titel="Neues Layout für …" platzhalter="Neues Layout für …" wert="" optionen={wahl()} onWert={(id) => { const a = zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === id);
-        const z = a ? lebende(a.objekt).sort((x, y) => y.id.localeCompare(x.id))[0] : undefined; if (a && z) layoutNeuOeffnen(a.id, z.id); }} />; } }] : []) },
+        const z = a ? [...lebende(a.objekt)].sort((x, y) => y.id.localeCompare(x.id))[0] : undefined; if (a && z) layoutNeuOeffnen(a.id, z.id); }} />; } }] : []) },
   // wie bisher „＋ Neu …“: erst wählen, was angelegt wird (Vorgang, Nachricht, Schreiben nach VOB/B)
   // Abnahme vor Ort (wie bisher): oben in der Karte Stand, „Abnahme vor Ort öffnen“, PDF, Nachtrag; neu über „Abnahme vor Ort“
   // in der Karte wie im Ablauf vor Ort: nach den Teilnehmer:innen die Mängel (mit Fotos), unter der Erklärung der Satz zur Mängelliste (15.12.2026)

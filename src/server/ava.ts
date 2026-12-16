@@ -11,7 +11,7 @@ import { abgleicher, merken, type Vorschau } from './uebernahme';
 import { istText } from '../kern/lvarten';
 import MDBReader from 'mdb-reader';
 import { herkunftText } from '../module/ava/kopierquelle';
-import { orcaText, orcaUmsetzen, type OrcaLvZeile, type OrcaPreis, type OrcaProjekt } from '../module/ava/orca';
+import { orcaText, orcaUmsetzen, type OrcaAufZeile, type OrcaLvZeile, type OrcaPreis, type OrcaProjekt } from '../module/ava/orca';
 
 // ORCA-Projektdateien sind Access-Datenbanken (.mdb) – deren Format reicht bis 2 GB, also nimmt das Einlesen auch so viel an
 const ORCA_GRENZE = 2 * 1024 * 1024 * 1024;
@@ -81,11 +81,13 @@ export function avaRouten(app: FastifyInstance, e: { db: Db; register: Modulregi
     if (!['LV', 'EPreise', 'Texte'].every((t) => namen.has(t))) throw new Ablehnung('Das ist keine Projektdatei von ORCA AVA (.ava)');
     const lv = r.getTable('LV').getData({ columns: ['id', 'idParent', 'Nr', 'Level', 'OZ', 'Art', 'Bez', 'LTextID', 'Menge', 'Eh', 'PosArt1', 'PosArt2'] }) as unknown as OrcaLvZeile[];
     const preise = r.getTable('EPreise').getData({ columns: ['IDParent', 'Nr', 'Bem', 'Datum', 'Flags', 'EP', 'GP', 'Deleted'] }) as unknown as OrcaPreis[];
-    const gebraucht = new Set(lv.map((z) => z.LTextID).filter((x): x is number => !!x));
+    // die Aufträge für die Nachträge (16.12.2026) – ältere Dateien ohne die Tabelle haben keine
+    const auf = namen.has('Auf') ? r.getTable('Auf').getData({ columns: ['id', 'idParent', 'Nr', 'Level', 'OZ', 'Art', 'Bez', 'LTextID', 'VMenge', 'VEP', 'Eh', 'Flags', 'idLV'] }) as unknown as OrcaAufZeile[] : [];
+    const gebraucht = new Set([...lv, ...auf.filter((z) => ((z.Flags ?? 0) & 4) === 4)].map((z) => z.LTextID).filter((x): x is number => !!x));
     const texte = new Map<number, string>();
     for (const t of r.getTable('Texte').getData({ columns: ['ID', 'LT'] }) as { ID: number; LT: Buffer | null }[]) if (gebraucht.has(t.ID)) texte.set(t.ID, orcaText(t.LT));
     // Projektname aus den Einstellungen der Datei (DB_Options: 4 Nummer, 3 Bezeichnung)
     const opt = namen.has('DB_Options') ? new Map((r.getTable('DB_Options').getData({ columns: ['Key', 'Value'] }) as { Key: number; Value: string | null }[]).map((o) => [o.Key, String(o.Value ?? '')])) : new Map<number, string>();
-    return orcaUmsetzen(lv, preise, texte, [opt.get(4), opt.get(3)].filter(Boolean).join(' · '));
+    return orcaUmsetzen(lv, preise, texte, [opt.get(4), opt.get(3)].filter(Boolean).join(' · '), auf);
   });
 }

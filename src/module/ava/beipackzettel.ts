@@ -187,14 +187,18 @@ export const lvPosition: ObjektModell = {
 export const bieterfrage: ObjektModell = {
   name: 'bieterfrage', titel: 'Bieterfrage', titelMehrzahl: 'Bieterfragen', anzeigeFeld: 'frage', sortierFeld: 'eingang',
   projektFeld: 'projekt', rechte,
+  // wer gefragt hat, steht fest (16.12.2026: war wählbar)
+  sperre: { einmal: [['lv', 'angebot']] },
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true, verborgen: true },
     { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', pflicht: true, gleich: ['projekt'], inListe: true, breite: 200, gruppe: 'Frage' },
     { name: 'angebot', titel: 'Gefragt hat (Bieter:in)', art: 'verweis', ziel: 'angebot', gleich: ['lv'], inListe: true, breite: 200, gruppe: 'Frage' },
     { name: 'eingang', titel: 'Eingegangen am', art: 'datum', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Frage' },
     { name: 'frage', titel: 'Frage', art: 'langtext', pflicht: true, inListe: true, breite: 320, gruppe: 'Frage' },
-    { name: 'antwort', titel: 'Antwort (geht an alle Bieter:innen)', art: 'langtext', inListe: true, breite: 320, gruppe: 'Antwort' },
-    { name: 'verschickt_am', titel: 'an alle verschickt am', art: 'datum', inListe: true, breite: 130, kartenBreite: 2, gruppe: 'Antwort' },
+    { name: 'antwort', titel: 'Antwort', art: 'langtext', inListe: true, breite: 320, gruppe: 'Antwort' },
+    // an wen die Antwort geht (16.12.2026): leer = alle angeschriebenen Bieter:innen, sonst die Angebote (Kennungen, mit Komma) – gewählt unter der Antwort
+    { name: 'antwort_an', titel: 'Antwort an', art: 'text', verborgen: true, grenze: 4000 },
+    { name: 'verschickt_am', titel: 'verschickt am', art: 'datum', inListe: true, breite: 130, kartenBreite: 2, gruppe: 'Antwort' },
   ],
 };
 

@@ -48,6 +48,16 @@ if (nurZwei) {
   S = await snap(); ok(!S.angebot.some((x) => !x.geloescht && x.werte.lv === l1.id && x.werte.bieter === nurZwei) && await zeile.getByRole('button', { name: '＋' }).count() === 1, 'Häkchen wieder weg: die Firma ist nicht mehr in LV 1');
   await zeile.getByRole('button', { name: '＋' }).click(); await a.waitForTimeout(400);
 }
+// Auswahl (16.12.2026): „keine“ bleibt keine, das letzte Häkchen weg bleibt weg – vorher hakte die Vorauswahl sofort wieder alle an
+{ const kopf = a.locator('.vm thead input[type=checkbox]').first(), zahl = async () => Number((await a.locator('.vm .vr-jetzt b').innerText()).match(/\d+/)?.[0] ?? -1);
+  const vorher = await zahl();
+  await kopf.click(); await a.waitForTimeout(300); if (await zahl() !== 0) { await kopf.click(); await a.waitForTimeout(300); }
+  ok(await zahl() === 0, `„keine“ wählt alle ab (${await zahl()})`);
+  const k1 = a.locator('.vm tbody tr input[type=checkbox]').first(); await k1.click(); await a.waitForTimeout(200);
+  ok(await zahl() === 1, 'eine einzeln gewählt'); await k1.click(); await a.waitForTimeout(300);
+  ok(await zahl() === 0, 'das letzte Häkchen weg: bleibt weg');
+  await kopf.click(); await a.waitForTimeout(300); ok(await zahl() > 0, `„alle“ wählt alle (${await zahl()})`);
+  if (await zahl() !== vorher) { await kopf.click(); await a.waitForTimeout(200); for (const c of await a.locator('.vm tbody tr input[type=checkbox]').all()) { if (await zahl() >= vorher) break; await c.click(); } } }
 await deckblattFuellen(a, B); await a.waitForTimeout(600);   // fürs Deckblatt alles da – sonst fragt erst der Assistent (15.12.2026)
 await a.locator('.vm').getByRole('button', { name: /senden \(2 LVs\)/ }).click();
 const d = a.getByRole('dialog').filter({ hasText: '2 LVs' }).last(); await d.waitFor();

@@ -28,7 +28,7 @@ const spalteNr = async (kopf) => (await a.locator('.lvt-kopf .lvt-zelle').allInn
 const zelle = async (text, kopf) => baumZeile(text).locator('.lvt-zelle').nth(await spalteNr(kopf));
 const eintragen = async (text, kopf, wert) => { const z = await zelle(text, kopf); await z.click(); await a.keyboard.press("F2"); const e = a.locator('.lvt-edit'); await e.fill(wert); await e.press('Enter'); await a.waitForTimeout(150); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape'); };
 const eintragenTab = async (text, kopf, wert) => { const z = await zelle(text, kopf); await z.click(); await a.keyboard.press("F2"); const e = a.locator('.lvt-edit'); await e.fill(wert); await e.press('Tab'); await a.keyboard.press('Escape'); };
-const lvOeffnen = async (name) => { const r = a.locator('.lvt-lv:not(.offen)', { hasText: name }); if (await r.count()) await r.first().click(); await a.waitForTimeout(300); };
+const lvOeffnen = async (name) => { await a.locator('.lvt-lv', { hasText: name }).first().waitFor({ timeout: 3000 }).catch(() => {}); const r = a.locator('.lvt-lv:not(.offen)', { hasText: name }); if (await r.count()) await r.first().click(); await a.waitForTimeout(300); };   // Rückmeldungen des Servers kommen gesammelt (ein Bild später)
 const k = a.locator('.platz-rechts .karte');
 await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await lvOeffnen('Malerarbeiten');
 await k.waitFor();

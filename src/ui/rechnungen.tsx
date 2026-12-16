@@ -38,7 +38,7 @@ import { AbzugsEditor } from './abzuege';
 import { abschliessen, aufmassVon, epVon, leistungJetzt, neueRechnung, rechnungAnlegen, rechnungenVon, setRechnungWahl, zeilenDer, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
 import { belegDazu, rechnungEinlesen } from './rechnungeinlesen';
 import { RechnungImDokument, dokumentDer } from './rechnungdokument';
-import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { alsFensterOeffnen } from './baukasten/detailkarte';
 import { hinweis } from './unterbau/meldungen';
@@ -90,7 +90,7 @@ function OhneLvPosition(p: { r: Zeile }): JSX.Element {
   const a = () => ausleseVon(p.r), alle = () => a()?.zeilen ?? [], Z = () => offeneZeilen(a());
   const summe = () => Math.round(Z().reduce((s, z) => s + z.gp, 0) * 100) / 100;
   // wie bisher „Mit KI zuordnen“: die offenen Zeilen und die Positionen des LV gehen über den KI-Ausgang; je Zeile ein Vorschlag, der erst mit ✓ gilt
-  const positionen = () => lebende('lv_position').filter((q) => q.werte.lv === p.r.werte.lv);
+  const positionen = () => lebendeMit('lv_position', 'lv', p.r.werte.lv);
   const [vorschlag, setVorschlag] = createSignal(new Map<number, { position: string; p: number; grund: string }>());
   const [kiLaeuft, setKiLaeuft] = createSignal(false);
   const anbindung = () => kiAnbindungen(String(p.r.werte.projekt ?? '') || undefined)[0];
@@ -129,7 +129,7 @@ function OhneLvPosition(p: { r: Zeile }): JSX.Element {
     }
     const auftrag = l ? lebende('angebot').find((g) => g.werte.lv === l.id && g.werte.beauftragt === true)?.id ?? null : null;
     const n = weg === 'nachtrag' && l ? nachtragNeu(l, `Aus Rechnung ${String(p.r.werte.nummer ?? '')}`.trim()) : undefined;
-    const b = ohneOzBefehle(weg, p.r, x, { positionen: l ? lebende('lv_position').filter((q) => q.werte.lv === l.id) : [], auftrag, ...(n ? { nachtrag: { id: n.id, nr: n.nr } } : {}) }, neueKennung);
+    const b = ohneOzBefehle(weg, p.r, x, { positionen: l ? lebendeMit('lv_position', 'lv', l.id) : [], auftrag, ...(n ? { nachtrag: { id: n.id, nr: n.nr } } : {}) }, neueKennung);
     ausfuehrenMehrere([...(n ? [{ ...n.befehl, werte: { ...n.befehl.werte, stand: 'beauftragt', beauftragt_am: heute() } }] : []), ...b], `Zeilen ohne LV-Position: ${titel(weg)}`);
     hinweis(`${Z().length} ${Z().length === 1 ? 'Zeile' : 'Zeilen'} übernommen (${titel(weg)}) – rückgängig mit Strg+Z.`);
   };
@@ -199,7 +199,7 @@ function Zeilen(p: { r: Zeile }): JSX.Element {
     const frei = l.werte.ohne_lv === true, auftrag = frei ? null : lebende('angebot').find((g) => g.werte.lv === l.id && g.werte.beauftragt === true)?.id ?? null;
     const n = frei ? undefined : nachtragNeu(l, `Aus ${rechnungTitel(p.r, rechnungenVon(l.id))}`);
     const x = insLv(zs.map((z) => ({ text: String(z.werte.text ?? ''), menge: z.werte.menge == null || z.werte.menge === '' ? null : zahl(z.werte.menge), einheit: String(z.werte.einheit ?? '') || null,
-      ep: frei || z.werte.ep == null || z.werte.ep === '' ? null : zahl(z.werte.ep) })), { lv: l.id, projekt: l.werte.projekt ?? null, positionen: lebende('lv_position').filter((q) => q.werte.lv === l.id), auftrag,
+      ep: frei || z.werte.ep == null || z.werte.ep === '' ? null : zahl(z.werte.ep) })), { lv: l.id, projekt: l.werte.projekt ?? null, positionen: lebendeMit('lv_position', 'lv', l.id), auftrag,
       ...(n ? { nachtrag: { id: n.id, nr: n.nr } } : {}), titel: `Aus ${rechnungTitel(p.r, rechnungenVon(l.id))}`, langtext: `aus ${rechnungTitel(p.r, rechnungenVon(l.id))}${p.r.werte.nummer ? ` Nr. ${String(p.r.werte.nummer)}` : ''}` }, neueKennung);
     ausfuehrenMehrere([...(n ? [{ ...n.befehl, werte: { ...n.befehl.werte, stand: 'beauftragt', beauftragt_am: heute() } }] : []), ...x.befehle,
       ...zs.map((z, i): Vorlage => ({ objekt: 'rechnungszeile', art: 'aendern', objektId: z.id, werte: { position: x.positionen[i]! } }))], zs.length === 1 ? 'Position ins LV' : `${zs.length} Positionen ins LV`);
@@ -239,7 +239,7 @@ function Leistung(p: { r: Zeile; zumAufmass?: () => void }): JSX.Element {
   const vergleich = createMemo(() => {
     if (!nachAufmass(p.r)) return null;
     const ep = epVon(lvId()), stand = standAus(zeilenBis(lebende('aufmass').filter((a) => a.werte.lv === lvId()), rechnungenVon(lvId()), p.r));
-    const firma = new Map(lebende('rechnungsmenge').filter((m) => m.werte.rechnung === p.r.id).map((m) => [String(m.werte.position), zahl(m.werte.menge)]));
+    const firma = new Map(lebendeMit('rechnungsmenge', 'rechnung', p.r.id).map((m) => [String(m.werte.position), zahl(m.werte.menge)]));
     const pos = lebende('lv_position').filter((q) => q.werte.lv === lvId() && zaehlt(q));
     let laut = 0, abw = 0, offen = 0;
     for (const q of pos) {
@@ -361,8 +361,8 @@ function Abzuege(p: { r: Zeile }): JSX.Element {
 /** Text für den Prüfvermerk aus den Abweichungen zur Firma: „Pos. 01.0010: 200 statt 210 m²“. */
 function abweichungenText(r: Zeile): string {
   if (!nachAufmass(r)) return '';
-  const lvId = String(r.werte.lv ?? ''), stand = standAus(zeilenBis(lebende('aufmass').filter((a) => a.werte.lv === lvId), rechnungenVon(lvId), r));
-  return lebende('rechnungsmenge').filter((m) => m.werte.rechnung === r.id).map((m) => {
+  const lvId = String(r.werte.lv ?? ''), stand = standAus(zeilenBis(lebendeMit('aufmass', 'lv', lvId), rechnungenVon(lvId), r));
+  return lebendeMit('rechnungsmenge', 'rechnung', r.id).map((m) => {
     const q = sicht.lv_position?.[String(m.werte.position)]; const s = stand.get(String(m.werte.position)) ?? 0, f = zahl(m.werte.menge);
     return q && !q.geloescht && Math.abs(s - f) > 0.0005 ? `Pos. ${String(q.werte.oz ?? '')}: ${s.toLocaleString('de-DE')} statt ${f.toLocaleString('de-DE')} ${String(q.werte.einheit ?? '')}`.trim() : '';
   }).filter(Boolean).join('; ');
@@ -576,7 +576,7 @@ export function Rechnungen(m: Mitte): JSX.Element {
   const wegwerfen = () => {
     const r = a.r(); if (!r) return;
     const weg = (objekt: string, Z: Zeile[]): Vorlage[] => Z.map((x) => ({ objekt, art: 'loeschen' as const, objektId: x.id }));
-    const dazu = [...weg('rechnungsmenge', lebende('rechnungsmenge').filter((x) => x.werte.rechnung === r.id)), ...weg('rechnungszeile', zeilenDer(r))];
+    const dazu = [...weg('rechnungsmenge', lebendeMit('rechnungsmenge', 'rechnung', r.id)), ...weg('rechnungszeile', zeilenDer(r))];
     ausfuehrenMehrere([...dazu, { objekt: 'rechnung', art: 'loeschen', objektId: r.id }], 'Rechnung in den Papierkorb'); setRechnungWahl(null);
   };
   createEffect(() => m.setKnoepfe([

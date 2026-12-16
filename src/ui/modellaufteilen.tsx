@@ -9,7 +9,7 @@ import { quelleVon } from '../module/ava/lvplan';
 import { MODELL, gliederungText } from '../module/ava/modellplan';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { lvAbgleichBefehle, lvName, lvOffen, modellQuelle, positionenVon } from './lvquelle';
-import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { nachNummer } from '../kern/werttext';
@@ -30,7 +30,7 @@ export function aufteilenAnlegen(projekt: string): Aufteilen {
   const gruppen = createMemo(() => {
     const m = new Map<string, { name: string; anzahl: number; schon: string[] }>();
     for (const z of q.plan()) if (z.art === 'normal') { const g = z.aufteilung || 'ohne Zuordnung'; (m.get(g) ?? m.set(g, { name: g, anzahl: 0, schon: [] }).get(g)!).anzahl++; }
-    for (const lv of lebende('lv').filter((l) => l.werte.projekt === projekt)) {
+    for (const lv of lebendeMit('lv', 'projekt', projekt)) {
       const im = new Set(positionenVon(lv.id).filter((x) => quelleVon(x) === MODELL).map((x) => String(x.werte.quelle)));
       if (!im.size) continue;
       for (const z of q.plan(lv)) if (z.art === 'normal' && im.has(z.schluessel)) { const e = m.get(z.aufteilung || 'ohne Zuordnung'); if (e && !e.schon.includes(lv.id)) e.schon.push(lv.id); }
@@ -50,7 +50,7 @@ export function aufteilenAnlegen(projekt: string): Aufteilen {
   const ziel = (g: string) => wahl()[g] ?? vorschlag(gruppen().find((x) => x.name === g) ?? { name: g, schon: [] });
   const ausfuehren = (): string[] => {
     const befehle: Vorlage[] = [], betroffen: string[] = [];
-    const nummern: unknown[] = lebende('lv').filter((l) => l.werte.projekt === projekt).map((l) => l.werte.nummer);
+    const nummern: unknown[] = lebendeMit('lv', 'projekt', projekt).map((l) => l.werte.nummer);
     // Ziel → Gruppen; je neuer Gruppe ein eigenes LV
     const je = new Map<string, { lv: Zeile; neu: boolean; gruppen: Set<string> }>();
     for (const g of gruppen()) {

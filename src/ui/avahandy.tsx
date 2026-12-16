@@ -14,7 +14,7 @@ import { gewaehltesLv, lvFolge, setAktivesLv } from './avakopf';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { projektId } from './projekt';
 import { leistungJetzt, rechnungenVon } from './rechnungpruefen';
-import { lebende, sicht } from './unterbau/abgleich';
+import { lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { istHinweis, istText } from '../kern/lvarten';
 import { lvName } from './lvquelle';
 import { euro } from '../kern/werttext';
@@ -118,7 +118,7 @@ function Auftraege(p: { lvs: Zeile[]; oeffne: (id: string) => void }): JSX.Eleme
 function LvPositionen(p: { lv: Zeile; lang: string | null; setLang: (id: string | null) => void; zu: Set<string>; setZu: (s: Set<string>) => void }): JSX.Element {
   const z = createMemo(() => lvZahlen(p.lv.id));
   const ep = createMemo(() => { const e = epVon(p.lv.id); return z().auftrag ? (q: Zeile) => e(q) : (q: Zeile) => (q.werte.ep != null && q.werte.ep !== '' ? zahl(q.werte.ep) : null); });
-  const alle = createMemo(() => nachOz(lebende('lv_position').filter((q) => q.werte.lv === p.lv.id)));
+  const alle = createMemo(() => nachOz(lebendeMit('lv_position', 'lv', p.lv.id)));
   const nt = (q: Zeile) => (q.werte.nachtrag ? sicht.nachtrag?.[String(q.werte.nachtrag)] : undefined);
   const unter = (t: Zeile) => { const k = `${String(t.werte.oz ?? '')}.`; return alle().filter((q) => String(q.werte.oz ?? '').startsWith(k)); };
   const versteckt = (q: Zeile) => [...p.zu].some((id) => { const t = sicht.lv_position?.[id]; return !!t && t.id !== q.id && String(q.werte.oz ?? '').startsWith(`${String(t.werte.oz ?? '')}.`); });
@@ -151,7 +151,7 @@ function LvPositionen(p: { lv: Zeile; lang: string | null; setLang: (id: string 
 function Aufmass(p: { lv: Zeile | undefined; lang: string | null; setLang: (id: string | null) => void }): JSX.Element {
   const d = createMemo(() => {
     if (!p.lv) return null;
-    const R = rechnungenVon(p.lv.id), stand = standAus(zeilenBis(lebende('aufmass').filter((a) => a.werte.lv === p.lv!.id), R, null));
+    const R = rechnungenVon(p.lv.id), stand = standAus(zeilenBis(lebendeMit('aufmass', 'lv', p.lv!.id), R, null));
     const P = nachOz(lebende('lv_position').filter((q) => q.werte.lv === p.lv!.id && !istText(q.werte.art)));
     return { P, stand, mit: P.filter((q) => stand.get(q.id)).length, z: lvZahlen(p.lv.id) };
   });

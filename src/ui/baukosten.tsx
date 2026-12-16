@@ -21,7 +21,7 @@ import { positionenGeholt, positionenZu } from './positionen';
 import { faktorVon, katalogPreis } from './umrechnung';
 import { GLIEDERUNG_AB_WERK, MODELL, bauteileInsLv, gliederungLesen, gliederungText, modellCodes, type LvGliederung } from '../module/ava/modellplan';
 import { aktuelleVersion, planDerVersion } from './plandaten';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
 import { feldAendern } from './baukasten/detailkarte';
@@ -277,7 +277,7 @@ function Bauteile(p: Mitte) {
 function Kennwerte(p: Mitte) {
   const d = daten(p);
   const version = () => modellVersion(d.projekt());
-  const gebaeude = () => lebende('gebaeude').filter((g) => g.werte.version === version()?.id);
+  const gebaeude = () => lebendeMit('gebaeude', 'version', version()?.id);
   const bgf = () => gebaeude().reduce((x, g) => x + bgfVon(g), 0);
   const art = () => String(gebaeude()[0]?.werte.nutzung ?? '');
   const artName = (a: string) => modell('gebaeude').felder.find((f) => f.name === 'nutzung')?.optionen?.find((o) => o.wert === a)?.titel ?? (a || '–');
@@ -288,7 +288,7 @@ function Kennwerte(p: Mitte) {
     const k = festerStand(pr.id);
     const gv = lebende('version').filter((v) => v.werte.projekt === pr.id && v.werte.bereich === 'gebaeudemodell'), g = gv.find((v) => v.werte.gueltig) ?? gv[0];
     if (!k || !g) return [];
-    const geb = lebende('gebaeude').filter((x) => x.werte.version === g.id);
+    const geb = lebendeMit('gebaeude', 'version', g.id);
     return [{ projekt: pr.id, name: projektTitel(pr.werte), art: String(geb[0]?.werte.nutzung ?? ''), bgf: geb.reduce((x, y) => x + bgfVon(y), 0),
       bauwerk: k.ergebnis.bauwerk, stufe: STUFEN.find((t) => t.wert === k.e.stufe)?.titel ?? '' }];
   }), art()));
@@ -377,7 +377,7 @@ function Mittelabfluss(p: Mitte) {
 export function festerStand(projekt: string): { id: string; ergebnis: Ergebnis; e: Einstellungen } | null {
   const kv = kostenVersionen(projekt)[0], ke = kv && lebende('kostenermittlung').find((k) => k.werte.version === kv.id), st = ke && standLesen(ke.werte.stand);
   if (!kv || !ke || !st) return null;
-  const an: Record<string, Ansatz> = Object.fromEntries(lebende('kostenansatz').filter((a) => a.werte.version === kv.id).map((a) => [String(a.werte.schluessel), { ep: a.werte.ep as number | null, menge: a.werte.menge as number | null }]));
+  const an: Record<string, Ansatz> = Object.fromEntries(lebendeMit('kostenansatz', 'version', kv.id).map((a) => [String(a.werte.schluessel), { ep: a.werte.ep as number | null, menge: a.werte.menge as number | null }]));
   const e = einstellungen(ke.werte);
   return { id: ke.id, ergebnis: rechnen(kostenzeilen(st, an), e), e };
 }

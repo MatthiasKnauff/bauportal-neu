@@ -14,7 +14,7 @@ import { spaltenwahl } from './baukasten/spalten';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { Zeichen } from './baukasten/zeichen';
 import { name, lvName } from './avadaten';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung } from './unterbau/api';
 import { alsFensterOeffnen } from './baukasten/detailkarte';
 import { hinweis } from './unterbau/meldungen';
@@ -29,9 +29,9 @@ export const STAND_RUECKLAUF: Record<Ruecklauf, string> = { abgegeben: 'abgegebe
 export const HOECHSTENS_NOTIZEN = 10;
 
 /** Telefonnotizen einer Bieter:in, älteste zuerst. */
-export const notizenVon = (a: Zeile) => lebende('telefonnotiz').filter((n) => n.werte.angebot === a.id).sort((x, y) => String(x.werte.zeit ?? '').localeCompare(String(y.werte.zeit ?? '')));
+export const notizenVon = (a: Zeile) => [...lebendeMit('telefonnotiz', 'angebot', a.id)].sort((x, y) => String(x.werte.zeit ?? '').localeCompare(String(y.werte.zeit ?? '')));
 /** Ansprechpersonen der Firma (Adressen, Kontaktwege „Ansprechpartner:in“). */
-export const personenDer = (kontakt: string): Person[] => personenAus(lebende('kontaktweg').filter((w) => w.werte.kontakt === kontakt).map((w) => w.werte), String(sicht.kontakt?.[kontakt]?.werte.email ?? ''));
+export const personenDer = (kontakt: string): Person[] => personenAus(lebendeMit('kontaktweg', 'kontakt', kontakt).map((w) => w.werte), String(sicht.kontakt?.[kontakt]?.werte.email ?? ''));
 /** An wen die Mails an diese Bieter:in gehen: eigene Wahl, sonst die Adresse der Firma. */
 export const adresseVon = (a: Zeile) => String(a.werte.an_email || sicht.kontakt?.[String(a.werte.bieter ?? '')]?.werte.email || '');
 /** Anrede für die Mails an diese Bieter:in: eigene, sonst die der gewählten Ansprechperson, sonst „Damen und Herren“. */
@@ -58,7 +58,7 @@ export function notizAnlegen(a: Zeile, text: string): void {
 export function bieterEntfernen(e: MouseEvent, a: Zeile, bitteNichtBeachten: (a: Zeile) => void): void {
   if (a.werte.beauftragt === true) { hinweis('Die beauftragte Bieter:in lässt sich erst nach „Vergabe aufheben“ entfernen.', { art: 'fehler' }); return; }
   const weg = () => {
-    ausfuehrenMehrere([...lebende('angebot_preis').filter((x) => x.werte.angebot === a.id).map((x) => ({ objekt: 'angebot_preis', art: 'loeschen' as const, objektId: x.id })),
+    ausfuehrenMehrere([...lebendeMit('angebot_preis', 'angebot', a.id).map((x) => ({ objekt: 'angebot_preis', art: 'loeschen' as const, objektId: x.id })),
       ...notizenVon(a).map((x) => ({ objekt: 'telefonnotiz', art: 'loeschen' as const, objektId: x.id })),
       { objekt: 'angebot', art: 'loeschen', objektId: a.id }] as Vorlage[], `${name(a.werte.bieter)} entfernt`);
     hinweis(`${name(a.werte.bieter)} entfernt – rückgängig mit Strg+Z. In den Adressen bleibt die Firma.`);
@@ -76,6 +76,9 @@ const BREITE: Record<string, string> = { bieter: '34%', an: '24%', stand: '9.5re
 
 /** angeklickte Bieter:in (Angebot) – rechts steht dann ihre Adresskarte (Versand & Rücklauf, Nachverfolgen; 12.12.2026) */
 export const [vrGewaehlt, setVrGewaehlt] = createSignal<string | null>(null);
+
+/** Spalten aus den Adressen, die die Tabellen des Versands zusätzlich zeigen können (Wunsch 16.12.2026). */
+export const ADRESS_SPALTEN: [string, string][] = [['ansprechpartner', 'Ansprechpartner:in'], ['telefon', 'Telefon'], ['mobil', 'Mobil'], ['strasse', 'Straße, Nr.'], ['plz', 'PLZ'], ['ort', 'Ort'], ['gewerk', 'Gewerk'], ['web', 'Internet'], ['tags', 'Tags']];
 
 export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; /** Spalte Projekt (Nachverfolgen über alle Projekte, 09.12.2026) */ mitProjekt?: boolean; onLv?: (lv: string) => void; onEinzeln?: (a: Zeile) => void; onBitteNichtBeachten?: (a: Zeile) => void;
   onErinnern?: (a: Zeile) => void;   // Nachverfolgen: je Firma „📞 angerufen“ und „✉ erinnern“ (nur diese Firma)
@@ -106,7 +109,7 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; /** Spalte 
       <Show when={st === 'will_abgeben' && a.werte.zusage_bis}><small> bis {kurz(a.werte.zusage_bis)}</small></Show></>; } },
     // Bieterfragen (Entscheidung 10.12.2026): keine eigene Seite – sie stehen hier bei der Bieter:in (dazu das To-do je LV); ein Klick öffnet die Frage
     // mit dem Feld für die Antwort, die über Versand → „Bieterfragen beantworten“ an alle geht
-    { name: 'fragen', titel: 'Fragen', zelle: (a) => { const f = lebende('bieterfrage').filter((x) => x.werte.angebot === a.id).sort((x, y) => String(y.werte.eingang ?? '').localeCompare(String(x.werte.eingang ?? '')));
+    { name: 'fragen', titel: 'Fragen', zelle: (a) => { const f = [...lebendeMit('bieterfrage', 'angebot', a.id)].sort((x, y) => String(y.werte.eingang ?? '').localeCompare(String(x.werte.eingang ?? '')));
       const offen = f.filter((x) => !String(x.werte.antwort ?? '').trim()).length;
       // Frage vom Büro eintragen (Entscheidung 11.12.2026, z. B. nach einem Anruf – seit die eigene Seite weg ist, ging das nicht mehr):
       // legt die Frage bei dieser Bieter:in an und öffnet sie zum Schreiben
@@ -123,6 +126,8 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; /** Spalte 
       <Show when={nachfassenFaellig(a, heute())}><small class="gefahr-text"> fällig</small></Show></Show>; } },
     { name: 'eingang', titel: 'Angebot', zelle: (a) => <Show when={a.werte.eingang} fallback={<Show when={schreiben() && ruecklaufVon(a) !== 'gibt_nicht_ab'}><button type="button" class="knopf klein" onClick={() => aendern(a, { eingang: heute() }, 'Angebot eingegangen')}>eingegangen</button></Show>}>
       {datum(a.werte.eingang)}</Show> },
+    // weitere Spalten aus den Adressen (16.12.2026) – ab Werk aus, über die Spaltenwahl
+    ...ADRESS_SPALTEN.map(([n, t]): Sp => ({ name: `k_${n}`, titel: t, zelle: (a) => { const v = sicht.kontakt?.[String(a.werte.bieter ?? '')]?.werte[n]; return <span class="klein-text">{v == null ? '' : String(v)}</span>; } })),
     // Versand: je Firma senden bzw. erneut senden (Wunsch 06.12.2026) – Mail-Dialog nur für diese Firma, gesendet wird erst dort
     ...(p.onEinzeln && !p.onErinnern ? [{ name: 'senden', titel: '', zelle: (a: Zeile) => <Show when={darf('nachricht', 'schreiben') && adresseVon(a).includes('@') && ruecklaufVon(a) !== 'gibt_nicht_ab'}>
       <button type="button" class="knopf klein" title={a.werte.angeschrieben ? 'Die Anfrage noch einmal an diese Firma – im Mail-Dialog, gesendet wird erst dort' : 'Anfrage nur an diese Firma – im Mail-Dialog, gesendet wird erst dort'}
@@ -133,7 +138,7 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; /** Spalte 
   ];
   // ab Werk wie bisher: Versand – Firma, An, Stand, zuletzt; Nachverfolgen – Projekt, LV, Firma, Stand, zuletzt, nächster Anruf, angerufen/erinnern (der Rest in der Spaltenwahl)
   // Nachverfolgen (09.12.2026): dazu „Projekt · LV“ – Abgabe steht schon in der Zeile des LV
-  const abWerk = (n: string) => (p.onErinnern ? ['projekt', 'bieter', 'stand', 'zuletzt', 'nachfassen', 'fragen', 'tun'].includes(n) : p.mitLv ? n !== 'an' : ['bieter', 'an', 'stand', 'zuletzt', 'fragen', 'senden'].includes(n));
+  const abWerk = (n: string) => !n.startsWith('k_') && (p.onErinnern ? ['projekt', 'bieter', 'stand', 'zuletzt', 'nachfassen', 'fragen', 'tun'].includes(n) : p.mitLv ? n !== 'an' : ['bieter', 'an', 'stand', 'zuletzt', 'fragen', 'senden'].includes(n));
   const spw = spaltenwahl(p.speicher ?? (p.mitLv ? 'bp_spalten_nachverfolgen2' : 'bp_spalten_versand3'), SPALTEN.map((x) => ({ name: x.name, titel: x.titel.replace('­', ''), inListe: abWerk(x.name), fest: x.fest })));
   const [feld, setFeld] = createSignal<{ x: number; y: number } | null>(null);
   const sichtbar = () => spw.sichtbare().map((x) => SPALTEN.find((y) => y.name === x.name)!);
@@ -226,4 +231,23 @@ function BieterEinzelheiten(p: { a: Zeile; onEinzeln?: (a: Zeile) => void }): JS
       </div>
     </div>
   );
+}
+
+/** „Antwort an“ unter der Antwort einer Bieterfrage (16.12.2026): Pulldown mit Häkchen – „Alle Bieter:innen“ (Vorgabe) oder einzelne,
+ *  die Fragende zuerst. Leer heißt alle; der Lauf „Bieterfragen beantworten“ schickt jeder Bieter:in nur die Antworten an sie. */
+export function AntwortAn(p: { z: Zeile }): JSX.Element {
+  const ALLE = '*';
+  const gewaehlt = () => String(p.z.werte.antwort_an ?? '').split(',').filter(Boolean);
+  const bieter = () => [...lebendeMit('angebot', 'lv', p.z.werte.lv)].filter((a) => a.werte.angeschrieben || a.id === p.z.werte.angebot)
+    .sort((a, b) => Number(b.id === p.z.werte.angebot) - Number(a.id === p.z.werte.angebot) || name(a.werte.bieter).localeCompare(name(b.werte.bieter), 'de'));
+  const setzen = (l: string[]) => ausfuehren({ objekt: 'bieterfrage', art: 'aendern', objektId: p.z.id, werte: { antwort_an: l.join(',') || null } }, 'Antwort an');
+  const MEHR = '+';   // angezeigt, wenn mehrere einzelne gewählt sind (wie die Projektwahl in Nachverfolgen)
+  const wert = () => (!gewaehlt().length ? ALLE : gewaehlt().length === 1 ? gewaehlt()[0]! : MEHR);
+  return <div class="feld"><label>Antwort an</label>
+    <Auswahlliste titel="Antwort an" wert={wert()} gesperrt={!darf('bieterfrage', 'schreiben')}
+      optionen={[{ wert: ALLE, titel: 'Alle Bieter:innen' }, ...(gewaehlt().length > 1 ? [{ wert: MEHR, titel: `${gewaehlt().length} Bieter:innen` }] : []),
+        ...bieter().map((a) => ({ wert: a.id, titel: `${name(a.werte.bieter)}${a.id === p.z.werte.angebot ? ' (hat gefragt)' : ''}` }))]}
+      haken={{ titel: 'Antwort an', an: (w) => (w === ALLE ? !gewaehlt().length : gewaehlt().includes(w)),
+        onHaken: (w, an) => setzen(w === ALLE || w === MEHR ? [] : an ? [...gewaehlt(), w] : gewaehlt().filter((x) => x !== w)) }}
+      onWert={(w) => { if (w !== MEHR) setzen(!w || w === ALLE ? [] : [String(w)]); }} /></div>;
 }

@@ -3,14 +3,14 @@
 import { Show, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { kostenrahmen, type Indexwert, type Kennwert } from '../module/gebaeudemodell/kosten';
-import { lebende } from './unterbau/abgleich';
+import { lebende, lebendeMit } from './unterbau/abgleich';
 import { euro0 } from '../kern/werttext';
 
 const zahl = (w: unknown) => (w == null || w === '' ? null : Number(w));
 
 const INDEX = () => lebende('baupreisindex').map((x): Indexwert => ({ jahr: Number(x.werte.jahr), quartal: String(x.werte.quartal ?? ''), wohn: Number(x.werte.wohn), buero: Number(x.werte.buero), gewerbe: Number(x.werte.gewerbe) }));
 /** Brutto-Grundfläche eines Gebäudes: eingetragen, sonst die Summe seiner Geschosse. */
-export const bgfVon = (g: Zeile) => zahl(g.werte.bgf) ?? lebende('geschoss').filter((x) => x.werte.gebaeude === g.id).reduce((s, x) => s + (zahl(x.werte.flaeche) ?? 0), 0);
+export const bgfVon = (g: Zeile) => zahl(g.werte.bgf) ?? lebendeMit('geschoss', 'gebaeude', g.id).reduce((s, x) => s + (zahl(x.werte.flaeche) ?? 0), 0);
 /** Kostenrahmen eines Gebäudes aus den Gebäudekennwerten der Kataloge und dem Baupreisindex (Rechnung: module/gebaeudemodell/kosten.ts). */
 export const rahmenVon = (g: Zeile) => kostenrahmen(g.werte, bgfVon(g),
   lebende('gebaeudekennwert').map((k): Kennwert => ({ nummer: String(k.werte.nummer ?? ''), gebaeudeart: String(k.werte.gebaeudeart ?? ''), ausfuehrung: String(k.werte.ausfuehrung ?? ''),

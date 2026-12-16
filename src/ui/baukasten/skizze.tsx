@@ -3,7 +3,7 @@
 // Gezeichnet wird mit denselben Bausteinen wie im PDF (kern/skizze.ts).
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount } from 'solid-js';
 import { EIN_TIPP, FARBEN, FARB_TITEL, FORM_TITEL, WERKZEUGE, ZWEI_PUNKTE, angeheftet, aufSeite, skaliert, strichGruppe, strichLinien, strichPfad, verschoben, type Angeheftet, type BildAdresse, type Form, type Strich } from '../../kern/skizze';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from '../unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebendeMit, sicht } from '../unterbau/abgleich';
 import { ich, neueKennung, rufOhneUhr } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
 import { FeldEingabe } from './feld';
@@ -34,7 +34,7 @@ export function zeichnerVon(zeilen: { werte: Record<string, unknown> }[]): { nam
 }
 
 /** Die Striche auf einem Ziel, älteste zuerst. */
-export const striche = (ziel: string) => lebende('skizzenstrich').filter((z) => z.werte.ziel === ziel).sort((a, b) => String(a.werte.zeit).localeCompare(String(b.werte.zeit)) || a.id.localeCompare(b.id));
+export const striche = (ziel: string) => [...lebendeMit('skizzenstrich', 'ziel', ziel)].sort((a, b) => String(a.werte.zeit).localeCompare(String(b.werte.zeit)) || a.id.localeCompare(b.id));
 
 export function strichSpeichern(projekt: string, ziel: string, anker: string, s: Strich): void {
   ausfuehren({ objekt: 'skizzenstrich', art: 'anlegen', objektId: neueKennung(), werte: {

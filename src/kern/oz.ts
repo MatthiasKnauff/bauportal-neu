@@ -23,7 +23,7 @@ export function ozVergleich(a: unknown, b: unknown): number {
 }
 
 /** LV-Reihenfolge: nach OZ; stehen in einem Titel Positionen und Untertitel nebeneinander (01.0010 und 01.01), kommen die
- *  Positionen zuerst – sonst entschiede die zufällige Stellenzahl. Bei gleicher OZ die Reihenfolge des Eintrags. */
+ *  Positionen zuerst – sonst entschiede die zufällige Stellenzahl; gleich lange Nummern stehen in ihrer Folge. Bei gleicher OZ die Reihenfolge des Eintrags. */
 export function lvVergleich(a: E, b: E): number {
   const x = teile(a.werte.oz), y = teile(b.werte.oz);
   for (let i = 0; i < Math.max(x.length, y.length); i++) {
@@ -31,7 +31,9 @@ export function lvVergleich(a: E, b: E): number {
     if (y[i] === undefined) return 1;
     if (x[i] === y[i]) continue;
     const blattX = i === x.length - 1 && a.werte.art !== 'titel', blattY = i === y.length - 1 && b.werte.art !== 'titel';
-    if (blattX !== blattY) return blattX ? -1 : 1;
+    // nur bei verschieden langen Nummern (01.0010 neben 01.01) – gleich lange (0003 neben 0001, z. B. aus ORCA) stehen in ihrer Folge (16.12.2026:
+    // ein Hinweistext zwischen zwei Titeln rutschte vor alle Titel)
+    if (blattX !== blattY && x[i]!.length !== y[i]!.length) return blattX ? -1 : 1;
     return teilVergleich(x[i]!, y[i]!);
   }
   return Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0);

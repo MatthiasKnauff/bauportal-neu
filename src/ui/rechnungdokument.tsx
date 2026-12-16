@@ -8,7 +8,7 @@ import type { Zeile } from '../kern/befehl';
 import { ausleseVon, hakenSchluessel, hakenVon, hakenWeiter, notizRahmen, ohneAuto, pruefMarken } from '../module/ava/belegpruefung';
 import { abrechnungAus } from '../module/ava/freigabe';
 import { PdfAnsicht } from './baukasten/pdfansicht';
-import { ausfuehren, lebende } from './unterbau/abgleich';
+import { ausfuehren, lebende, lebendeMit } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { ziehenAmFenster } from './unterbau/ziehen';
@@ -46,7 +46,7 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
     aria-label={z.ok === null ? 'noch nicht geprüft' : z.ok ? 'stimmt' : 'korrigiert'} title={z.hand ? (z.ok ? 'von Hand abgehakt – Klick macht daraus ein Kreuz' : 'von Hand angekreuzt – Klick nimmt es weg') : z.ok === null ? 'noch nicht geprüft – Klick: von Hand abhaken' : z.ok ? 'errechnet: stimmt – Klick: rotes Kreuz' : 'errechnet: weicht ab – Klick: von Hand abhaken'}
     onClick={(e) => { e.stopPropagation(); haken(n, z.y, z.x); }}>{zeichenText(z)}</button>}</For>;
   // Notizen (wie bisher L1): mit der Maus einen Rahmen ziehen, Text dazu – „nur intern“ bleibt aus der Prüf-PDF; Klick ändert oder löscht
-  const notizen = createMemo(() => lebende('rechnung_notiz').filter((x) => x.werte.rechnung === p.r.id));
+  const notizen = createMemo(() => lebendeMit('rechnung_notiz', 'rechnung', p.r.id));
   const gesperrt = () => notizenGesperrt(p.r), schreiben = () => darf('rechnung_notiz', 'schreiben') && !gesperrt();
   const [korrigieren, setKorrigieren] = createSignal(false);
   const jetzt = () => { const d = new Date(), z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };

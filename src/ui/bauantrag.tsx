@@ -18,7 +18,7 @@ import { dateiWaehlen } from './baukasten/dateiwahl';
 import { mailSchreiben } from './versand';
 import { base64 } from './baukasten/dateiwahl';
 import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
-import { rueckgaengig, ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
+import { rueckgaengig, ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektId, mitProjektordner, OHNE_ORDNER } from './projekt';
@@ -53,7 +53,7 @@ const gebaeude = () => {
   const pr = projektId(); if (!pr) return [];
   const v = lebende('version').filter((x) => x.werte.projekt === pr && x.werte.bereich === 'gebaeudemodell');
   const g = v.find((x) => x.werte.gueltig) ?? v[0];
-  return g ? lebende('gebaeude').filter((x) => x.werte.version === g.id).map((x) => x.werte) : [];
+  return g ? lebendeMit('gebaeude', 'version', g.id).map((x) => x.werte) : [];
 };
 
 /** Was beim Einreichen festgehalten wird: die wirksamen Angaben je „ziel.feld“ und die Werte für die Vordrucke. */

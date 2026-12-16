@@ -17,7 +17,7 @@ import { lvVon } from './avakopf';
 import type { Mitte } from './baukasten/anpassung';
 import { LV_SPALTEN, LvBaum, lvBlaettern, lvSpalteLesen, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
 import { geld as eur } from '../kern/werttext';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { nachtragAnlegen } from './avadaten';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -196,7 +196,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     ...(darf('nachtrag', 'schreiben') ? [{ titel: 'Position (Nachtrag)', zeichen: 'nachtrag', gruppe: 'Neu', tun: () => { const n = nachtragAnlegen(lv()!, 'Nachtrag', [{ kurztext: 'Neue Nachtragsposition', einheit: 'Stk', menge: null, ep: null }]);
       setLvZeiger(n.position!); hinweis(`Nachtrag ${n.nr} mit einer Position angelegt – Bezeichnung und EP unter „Aufträge“, das Aufmaß hier rechts.`); } },
       { titel: 'Gliederungspunkt (Nachtrag)', zeichen: 'gruppe_neu', gruppe: 'Neu', tun: () => { const n = nachtragAnlegen(lv()!, 'Neuer Nachtrag'); setLvZeiger(n.titel); hinweis(`Nachtrag ${n.nr} angelegt – Positionen darunter unter „Aufträge“.`); } }] : [])] : []);
-  const positionen = () => lebende('lv_position').filter((q) => q.werte.lv === lv()?.id);
+  const positionen = () => lebendeMit('lv_position', 'lv', lv()?.id);
   return (<>
     <LvBaum m={m} spalten={spalten} speicher={`bp_spalten_aufmass_${kum() ? 'k' : 'e'}`} ansicht="aufmass" mitNachtraegen doppelklick={(q) => { setErfassen(q.id); m.detailsZeigen?.(); }} ohneHinweise knoepfe={() => [...neuKnoepfe(), ...knoepfe()]} nur={mitAufmass} fuss={fuss()}
       oben={() => (<>

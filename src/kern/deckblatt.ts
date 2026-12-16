@@ -3,6 +3,7 @@
 // Deckblättern des LV erscheint“ muss da sein – sonst fragt der Assistent danach).
 import type { Ausdruck } from './druck';
 import { istLeer } from './erben';
+import { mitProjektnummer } from './werttext';
 import type { ObjektModell, Werte } from './modell';
 
 /** Eine Angabe des Deckblatts: ihr Feld (am Objekt oder am Projekt) mit den Feldern, die sie ebenso erfüllen ({a|b}). */
@@ -21,7 +22,8 @@ export function deckblattAngaben(a: Ausdruck, objekt: ObjektModell, projekt: Obj
   const gibt = (n: string) => (n.startsWith('projekt.') ? projekt.felder.some((f) => f.name === n.slice(8)) : objekt.felder.some((f) => f.name === n));
   const aus: DeckblattAngabe[] = [];
   for (const t of texte) for (const [, roh] of t.matchAll(/\{([^}]+)\}/g)) {
-    const oder = roh!.split('|').map((x) => x.trim()).filter((x) => !x.startsWith('buero') && gibt(x) && !a.deckblattOhne?.includes(x));
+    // ohne „Projektnummer verwenden“ (Büro) steht die Nummer nirgends – also auch nicht danach fragen (16.12.2026)
+    const oder = roh!.split('|').map((x) => x.trim()).filter((x) => !x.startsWith('buero') && gibt(x) && !a.deckblattOhne?.includes(x) && (x !== 'projekt.nummer' || mitProjektnummer()));
     if (!oder.length || aus.some((x) => x.oder.join('|') === oder.join('|'))) continue;
     const erstes = oder[0]!;
     aus.push({ feld: erstes.replace(/^projekt\./, ''), amProjekt: erstes.startsWith('projekt.'), oder });

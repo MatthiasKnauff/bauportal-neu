@@ -23,7 +23,7 @@ import { DateiKachel, OrdnerBaum, OrdnerFeld } from './dateien';
 import { nichtMehrFragen, ohneFrage } from './ablagefrage';
 import { FeldEingabe } from './baukasten/feld';
 import { projektId, mitProjektordner } from './projekt';
-import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, neueKennung, ruf, rufOhneUhr } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { heuteIso as heute } from '../kern/datum';
@@ -108,7 +108,7 @@ const lvName = (lv: Zeile | undefined) => (lv ? nummerUndName(lv.werte) : '');
 
 function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; rest: number }) {
   const g = () => p.o.stand().gelesen;
-  const kontakte = createMemo(() => lebende('kontakt').sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de')));
+  const kontakte = createMemo(() => [...lebende('kontakt')].sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de')));
   const projekte = createMemo(() => lebende('projekt'));
   const buero = String(sicht.buero?.[BUERO_ID]?.werte.name ?? '');
   const erkannt = createMemo((): Erkennung | undefined => g() && dokumentErkennen(g()!.seiten.join('\n'), { arten: p.arten, projekte: projekte().map((z) => ({ id: z.id, ...z.werte })), kontakte: kontakte().map((z) => ({ id: z.id, name: z.werte.name })), ausser: buero ? [buero] : [] }));
@@ -280,7 +280,7 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
 // Jede Karte, zu deren Eintrag Dokumente abgelegt sind, bekommt den Reiter „Dokumente“
 reiterFuerAlle.push((m, z) => {
   if (m.name === 'dokument') return undefined;
-  const d = lebende('dokument').filter((x) => x.werte.bezug === z.id);
+  const d = lebendeMit('dokument', 'bezug', z.id);
   return d.length ? { titel: `Dokumente (${d.length})`, inhalt: () => <DokumentListe dokumente={d} /> } : undefined;
 });
 

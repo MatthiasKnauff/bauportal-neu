@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { deckblattAngaben, fehlendeAngaben } from '../src/kern/deckblatt';
 import { ava, lv } from '../src/module/ava/beipackzettel';
 import { projekt } from '../src/module/projekte/beipackzettel';
+import { projektnummerVerwenden } from '../src/kern/werttext';
+
+projektnummerVerwenden(true);   // die ersten Prüfungen mit Projektnummer (Büro-Schalter an)
 
 const A = ava.ausdrucke!.find((a) => a.id === 'ava.lv')!;
 
@@ -25,4 +28,15 @@ test('Fehlende Angaben: leer in allen Alternativen', () => {
   const n = f.map((x) => (x.amProjekt ? `projekt.${x.feld}` : x.feld));
   assert.ok(!n.includes('abgabe') && !n.includes('projekt.bauherrschaft') && !n.includes('projekt.nummer'), 'vorhandene (auch über die Alternative) fehlen nicht');
   assert.ok(n.includes('bindefrist') && n.includes('eroeffnung') && n.includes('nummer'), 'leere fehlen (auch die Nummer des LV)');
+});
+
+test('Ohne „Projektnummer verwenden“ fragt der Assistent nicht nach der Projektnummer (16.12.2026)', async () => {
+  const { projektnummerVerwenden, mitProjektnummer } = await import('../src/kern/werttext');
+  const vorher = mitProjektnummer();
+  try {
+    projektnummerVerwenden(false);
+    assert.ok(!deckblattAngaben(A, lv, projekt).some((x) => x.amProjekt && x.feld === 'nummer'));
+    projektnummerVerwenden(true);
+    assert.ok(deckblattAngaben(A, lv, projekt).some((x) => x.amProjekt && x.feld === 'nummer'));
+  } finally { projektnummerVerwenden(vorher); }
 });

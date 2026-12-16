@@ -20,12 +20,12 @@ import { xlsxSchreiben } from '../kern/xlsx';
 import type { Feld } from '../kern/modell';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { ZubehoerDialog } from './fensterzubehoer';
-import { ausfuehrenMehrere, lebende, rueckgaengig, sicht, verlauf } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht, verlauf } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 
-const listenVon = (projekt: string) => lebende('tuerliste').filter((z) => z.werte.projekt === projekt).sort((a, b) => String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
+const listenVon = (projekt: string) => [...lebendeMit('tuerliste', 'projekt', projekt)].sort((a, b) => String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
 /** Einträge einer Liste – mit Gattung nur die Fenster bzw. nur die Türen (Fensterliste und Türliste getrennt, Entscheidung 07.12.2026). */
 export const tuerenVon = (liste: string, g?: Gattung) => lebende('tuer').filter((z) => z.werte.liste === liste && (!g || gattungVon(z.werte) === g));
 /** Fenster- bzw. Türliste: Name der Gattung für Texte */
@@ -47,7 +47,7 @@ export function ausDemModell(projekt: string, listeGewaehlt: string | undefined,
   const bauteile = modellBauteile(projekt).filter((b) => b.werte.art === (g === 'fenster' ? 'fenster' : 'tuer'));
   if (!bauteile.length) { hinweis(`Im Gebäudemodell gibt es keine ${NAME[g].eintraege} (IFC einlesen oder Bauteile anlegen).`, { art: 'fehler' }); return; }
   const liste = listeGewaehlt ?? listenVon(projekt)[0]?.id;
-  const schon = new Set(liste ? lebende('tuer').filter((t) => t.werte.liste === liste).map((t) => t.werte.bauteil) : []);
+  const schon = new Set(liste ? lebendeMit('tuer', 'liste', liste).map((t) => t.werte.bauteil) : []);
   const geschoss = (id: unknown) => String(sicht.geschoss?.[String(id ?? '')]?.werte.name ?? '');
   const neu = bauteile.filter((b) => !schon.has(b.id)).sort((a, b) => geschoss(a.werte.geschoss).localeCompare(geschoss(b.werte.geschoss), 'de', { numeric: true }) || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
   if (!neu.length) { hinweis(`Alle ${NAME[g].eintraege} des Gebäudemodells stehen schon in der Liste.`); return; }
@@ -143,7 +143,7 @@ export function nrDahinter(vor: string, vergeben: Set<string>, g: Gattung): stri
 /** Neue Zeile wie bisher: die Ausführung der Vorlage, Raum und Bemerkung leer. Sie steht unter der aktivierten Zeile, sonst am Ende der Liste
  *  (Wunsch 08.12.2026) – die Nr. ist danach gewählt (nrDahinter), denn die Liste ist nach Nr. sortiert. */
 export const neueZeileVorgabe = (vorhandene: Zeile[], g: Gattung, nach?: Zeile): Record<string, string | number | boolean | null> => {
-  const eigene = (nach ? lebende('tuer').filter((z) => z.werte.liste === nach.werte.liste) : vorhandene).filter((z) => gattungVon(z.werte) === g);
+  const eigene = (nach ? lebendeMit('tuer', 'liste', nach.werte.liste) : vorhandene).filter((z) => gattungVon(z.werte) === g);
   const vorlage = nach && gattungVon(nach.werte) === g ? nach : [...eigene].sort(nachNr).at(-1);
   // ohne aktivierte Zeile ans Ende: hinter die größte Nr. – leere Nr. stehen vorn und zählen nicht
   const vor = nach && gattungVon(nach.werte) === g ? String(nach.werte.nr ?? '') : String([...eigene].filter((z) => String(z.werte.nr ?? '').trim()).sort(nachNr).at(-1)?.werte.nr ?? '');

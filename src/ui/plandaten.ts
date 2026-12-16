@@ -3,7 +3,7 @@ import type { Zeile } from '../kern/befehl';
 import { planAus, type Plan } from '../module/bauzeitenplan/plan';
 import type { L, VM } from '../module/bauzeitenplan/bearbeiten';
 import type { Art } from '../module/bauzeitenplan/rechnung';
-import { gemerkt, lebende } from './unterbau/abgleich';
+import { gemerkt, lebende, lebendeMit } from './unterbau/abgleich';
 import { geltendeVersion } from './projekt';
 import { heuteIso } from '../kern/datum';
 
@@ -24,8 +24,8 @@ export const alsL = (x: Zeile): L => ({ id: x.id, von: String(x.werte.von), nach
   vonAbschnitt: x.werte.von_abschnitt == null ? null : Number(x.werte.von_abschnitt), nachAbschnitt: x.werte.nach_abschnitt == null ? null : Number(x.werte.nach_abschnitt) });
 /** Vorgänge und Verknüpfungen einer Version in der Form, die vorgaengerSetzen rechnet (Karte des Vorgangs, Leistungsfenster). */
 export const vorgaengerDaten = (version: string) => ({
-  V: lebende('vorgang').filter((v) => v.werte.version === version).sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0)).map(alsVM),
-  L: lebende('verknuepfung').filter((x) => x.werte.version === version).map(alsL),
+  V: [...lebendeMit('vorgang', 'version', version)].sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0)).map(alsVM),
+  L: lebendeMit('verknuepfung', 'version', version).map(alsL),
 });
 /** Datum kurz mit Wochentag (z. B. „Mo., 08.12.26“) – Termine im Bauzeitenplan */
 export const tagKurz = (iso?: string) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' }) : '');

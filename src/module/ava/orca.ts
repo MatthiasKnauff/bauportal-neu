@@ -9,9 +9,14 @@ export interface OrcaLvZeile { id: number; idParent: number; Nr: number; Level: 
 /** Zeile der ORCA-Tabelle „EPreise“: je Position bzw. Gewerk und Bieter (Nr > 0) der Preis; am Gewerk Name (Bem), Datum, Summe, Flags (8 = günstigstes). */
 export interface OrcaPreis { IDParent: number; Nr: number; Bem: string | null; Datum: Date | string | null; Flags: number | null; EP: string | number | null; GP: string | number | null; Deleted?: boolean }
 
+/** Zeile der ORCA-Tabelle „Auf“ (Aufträge als Baum wie „LV“; idLV: das ausgeschriebene Gewerk; VMenge/VEP Auftragsmenge und -preis;
+ *  Flags & 4 = Nachtragsposition, ihr Nachtrag ist der nächste Titel darüber mit „Nachtrag“ im Namen). */
+export interface OrcaAufZeile { id: number; idParent: number; Nr: number; Level: number; OZ: string | null; Art: string | null; Bez: string | null; LTextID: number | null; VMenge: number | null; VEP: string | number | null; Eh: string | null; Flags: number | null; idLV: number | null }
+/** Ein Nachtrag des Auftrags zu einem Gewerk (16.12.2026): Titel und Positionen mit Auftragsmenge und -preis. */
+export interface OrcaNachtrag { titel: string; zeilen: { kurztext: string; langtext: string; menge: number | null; einheit: string; ep: number | null }[] }
 export interface OrcaBieter { nr: number; name: string; datum: string; summe: number; guenstig: boolean }
 export interface OrcaZeile { id: string; oz: string; ozOrca: string; art: 'titel' | 'normal' | 'bedarf' | 'hinweis'; kurztext: string; langtext: string; menge: number | null; einheit: string; preise: Record<number, number> }
-export interface OrcaGewerk { id: string; oz: string; name: string; bieter: OrcaBieter[]; zeilen: OrcaZeile[] }
+export interface OrcaGewerk { id: string; oz: string; name: string; bieter: OrcaBieter[]; zeilen: OrcaZeile[]; nachtraege?: OrcaNachtrag[] }
 export interface OrcaProjekt { name: string; gewerke: OrcaGewerk[] }
 
 /** Langtext aus dem Feld „LT“ der Tabelle „Texte“: ab Byte 14 die Zahl der Zeichen (16 Bit), ab Byte 16 die Art der Zeichen – 2: UTF-16,
@@ -36,7 +41,7 @@ const tag = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : 
 
 /** Die Tabellen „LV“, „EPreise“ und die Langtexte (Kennung → Text) als Gewerke mit Bieter:innen und Zeilen.
  *  Ordnung wie in ORCA (Nr je Ebene); die OZ im Baum ist eine laufende, nur für die Gliederung (die von ORCA steht in ozOrca). */
-export function orcaUmsetzen(lv: OrcaLvZeile[], preise: OrcaPreis[], texte: Map<number, string>, name = ''): OrcaProjekt {
+export function orcaUmsetzen(lv: OrcaLvZeile[], preise: OrcaPreis[], texte: Map<number, string>, name = '', auf: OrcaAufZeile[] = []): OrcaProjekt {
   const kinder = new Map<number, OrcaLvZeile[]>();
   for (const z of lv) { const l = kinder.get(z.idParent) ?? []; l.push(z); kinder.set(z.idParent, l); }
   for (const l of kinder.values()) l.sort((a, b) => a.Nr - b.Nr || a.id - b.id);
@@ -54,15 +59,40 @@ export function orcaUmsetzen(lv: OrcaLvZeile[], preise: OrcaPreis[], texte: Map<
       const art: OrcaZeile['art'] = titel ? 'titel' : z.Art === 'T' || z.PosArt1 === 4 ? 'hinweis' : z.PosArt2 === -1 ? 'bedarf' : 'normal';
       const p: Record<number, number> = {};
       for (const x of je.get(z.id) ?? []) { const ep = zahl(x.EP); if (nummern.has(x.Nr) && ep != null) p[x.Nr] = ep; }
-      zeilen.push({ id: `orca:${z.id}`, oz, ozOrca: String(z.OZ ?? '').trim(), art, kurztext: String(z.Bez ?? '').trim() || lang.split('\n')[0]!.slice(0, 110), langtext: titel ? '' : lang,
+      // Kurztext: die Bezeichnung, sonst die erste nicht leere Zeile des Langtexts (16.12.2026: vorher die erste Zeile, auch wenn sie leer war –
+      // der Server lehnte die Position ab). Ganz leere Hinweiszeilen (Abstand in ORCA) kommen nicht mit; eine Position ohne jeden Text heißt nach ihrer OZ.
+      const kurz = String(z.Bez ?? '').trim() || (lang.split('\n').find((l) => l.trim()) ?? '').trim().slice(0, 110);
+      if (!kurz && art === 'hinweis') return;
+      zeilen.push({ id: `orca:${z.id}`, oz, ozOrca: String(z.OZ ?? '').trim(), art, kurztext: kurz || `${titel ? 'Titel' : 'Position'} ${String(z.OZ ?? '').trim() || oz} (ohne Text in ORCA)`, langtext: titel ? '' : lang,
         menge: art === 'titel' || art === 'hinweis' ? null : zahl(z.Menge), einheit: art === 'titel' || art === 'hinweis' ? '' : String(z.Eh ?? '').trim(), preise: art === 'normal' || art === 'bedarf' ? p : {} });
       if (titel) gehen(z.id, oz);
     });
     gehen(g.id, '');
-    gewerke.push({ id: `orca:${g.id}`, oz: String(g.OZ ?? '').trim(), name: String(g.Bez ?? '').trim() || 'Gewerk', bieter, zeilen });
+    const nt = orcaNachtraege(auf, g.id, texte);
+    gewerke.push({ id: `orca:${g.id}`, oz: String(g.OZ ?? '').trim(), name: String(g.Bez ?? '').trim() || 'Gewerk', bieter, zeilen, ...(nt.length ? { nachtraege: nt } : {}) });
   }
   return { name, gewerke };
 }
 
 /** Preis einer Zeile nach der Wahl: eine Bieter-Nr., „mittel“ (Mittel der Angebote mit Preis) oder „aus“ (ohne Preis). */
 export const orcaPreis = (z: OrcaZeile, wahl: number | 'mittel' | 'aus'): number | null => angebotsPreis(z.preise, wahl);
+
+/** Die Nachträge der Aufträge zu einem Gewerk (idLV): Nachtragspositionen (Flags & 4), gruppiert nach dem nächsten Titel darüber mit
+ *  „Nachtrag“ im Namen (ohne einen solchen: „Nachtrag“), in der Reihenfolge wie in ORCA. */
+export function orcaNachtraege(auf: OrcaAufZeile[], gewerk: number, texte: Map<number, string>): OrcaNachtrag[] {
+  const kinder = new Map<number, OrcaAufZeile[]>();
+  for (const z of auf) { const l = kinder.get(z.idParent) ?? []; l.push(z); kinder.set(z.idParent, l); }
+  for (const l of kinder.values()) l.sort((a, b) => a.Nr - b.Nr || a.id - b.id);
+  const aus = new Map<string, OrcaNachtrag>();
+  const gehen = (eltern: number, nt: string) => (kinder.get(eltern) ?? []).forEach((z) => {
+    const bez = String(z.Bez ?? '').trim();
+    if (z.Art !== 'P' && z.Art !== 'T') { gehen(z.id, nt || (/nachtrag/i.test(bez) ? bez : '')); return; }
+    if (z.Art !== 'P' || ((z.Flags ?? 0) & 4) !== 4) return;
+    const titel = nt || 'Nachtrag', lang = z.LTextID ? texte.get(z.LTextID) ?? '' : '';
+    const n = aus.get(titel) ?? aus.set(titel, { titel, zeilen: [] }).get(titel)!;
+    n.zeilen.push({ kurztext: bez || (lang.split('\n').find((l) => l.trim()) ?? '').trim().slice(0, 110) || `Position ${String(z.OZ ?? '').trim()} (ohne Text in ORCA)`,
+      langtext: lang, menge: zahl(z.VMenge), einheit: String(z.Eh ?? '').trim(), ep: zahl(z.VEP) });
+  });
+  for (const a of auf.filter((x) => x.Level === 1 && x.idLV === gewerk).sort((x, y) => x.Nr - y.Nr || x.id - y.id)) gehen(a.id, '');
+  return [...aus.values()];
+}

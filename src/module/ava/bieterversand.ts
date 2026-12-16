@@ -28,7 +28,7 @@ export const LAEUFE: Record<Lauf, { titel: string; knopf: string; betreff: strin
       + 'Der Auftrag wurde inzwischen vergeben. Ihr Angebot konnten wir dabei leider nicht berücksichtigen.\n\n'
       + 'Wir würden uns freuen, Sie bei künftigen Ausschreibungen wieder anfragen zu dürfen.\n\nMit freundlichen Grüßen\n\n{signatur}' },
   // Bieterfragen (08.12.2026): die Antworten gehen an alle angeschriebenen Bieter:innen gleich – ohne zu nennen, wer gefragt hat
-  antworten: { titel: 'Antworten auf Bieterfragen an alle', knopf: 'Bieterfragen beantworten', unterlagen: false,
+  antworten: { titel: 'Antworten auf Bieterfragen', knopf: 'Bieterfragen beantworten', unterlagen: false,
     betreff: 'Antworten auf Bieterfragen: {lv} – {projekt}',
     text: '{anrede}\n\nzu unserer Anfrage {lv} für das Bauvorhaben {bauvorhaben} haben uns Fragen erreicht. Damit alle denselben Stand haben, erhalten Sie die Fragen und unsere Antworten:\n\n{fragen}\n\n'
       + 'Bitte legen Sie die Antworten Ihrem Angebot zugrunde. Abgabe des Angebots bis {abgabe}.\n\nMit freundlichen Grüßen\n\n{signatur}' },
@@ -37,6 +37,8 @@ export const LAEUFE: Record<Lauf, { titel: string; knopf: string; betreff: strin
 /** Die Bieterfragen, die beantwortet, aber noch nicht an alle verschickt sind – in der Reihenfolge des Eingangs. */
 export const offeneAntworten = (fragen: E[]): E[] => fragen.filter((f) => String(f.werte.antwort ?? '').trim() && !f.werte.verschickt_am)
   .sort((a, b) => String(a.werte.eingang ?? '').localeCompare(String(b.werte.eingang ?? '')));
+/** Geht die Antwort an diese Bieter:in (Angebot)? „antwort_an“ leer: an alle. */
+export const antwortAn = (f: E, angebot: string): boolean => { const l = String(f.werte.antwort_an ?? '').split(',').filter(Boolean); return !l.length || l.includes(angebot); };
 /** {fragen} im Text der Mail: nummeriert, je Frage und Antwort – ohne die Firma. */
 export const fragenText = (fragen: E[]): string => fragen.map((f, i) => `Frage ${i + 1}: ${String(f.werte.frage ?? '').trim()}\nAntwort: ${String(f.werte.antwort ?? '').trim()}`).join('\n\n');
 

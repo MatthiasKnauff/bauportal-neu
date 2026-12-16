@@ -9,7 +9,7 @@ import { heuteIso } from '../kern/datum';
 import { neuesBauteil } from '../module/waermeschutz/beipackzettel';
 import { bauantragEingereicht, de, grenzen, grundlagen, typTitel, zehnProzent, zeilen, type Daten, type Zeile as WsZeile } from '../module/waermeschutz/nachweis';
 import { fassung, ohneSchichten, sollVon, typVonArt } from '../module/waermeschutz/regeln';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -32,7 +32,7 @@ export function wsDaten(projekt: () => string, version: () => string) {
   const nachweis = () => lebende('ws_nachweis').find((n) => n.werte.version === version()) as Zeile | undefined;
   const daten = (): Daten => ({
     bauteile: lebende('ws_bauteil').filter((b) => b.werte.version === version()),
-    schichten: (a) => lebende('aufbau_schicht').filter((s) => s.werte.aufbau === a).map((s) => s.werte),
+    schichten: (a) => lebendeMit('aufbau_schicht', 'aufbau', a).map((s) => s.werte),
     baustoff: (id) => (id ? sicht.baustoff?.[String(id)]?.werte : undefined),
     modellFlaeche: (a0) => { const a = String(sicht.aufbau?.[a0]?.werte.ursprung || a0);   // Arbeitsstand: die Fläche der Bauteile des Modell-Aufbaus
       const b = lebende('bauteil').filter((x) => x.werte.aufbau === a && String(x.werte.einheit ?? 'm2') === 'm2'); return b.length ? b.reduce((s, x) => s + (Number(x.werte.menge) || 0), 0) : null; },
@@ -206,7 +206,7 @@ function VorlageWahl(p: { b: Zeile }) {
 }
 /** Den Aufbau eines Bauteils in den Bauteilkatalog des Büros übernehmen (wie bisher) – die neue Karte zeigt ihn zum Umbenennen. */
 function inDenKatalog(b: Zeile, a: Zeile) {
-  const id = neueKennung(), schichten = lebende('aufbau_schicht').filter((x) => x.werte.aufbau === a.id).sort((x, y) => Number(x.werte.reihe) - Number(y.werte.reihe))
+  const id = neueKennung(), schichten = [...lebendeMit('aufbau_schicht', 'aufbau', a.id)].sort((x, y) => Number(x.werte.reihe) - Number(y.werte.reihe))
     .map((x) => Object.fromEntries(Object.entries(x.werte).filter(([k, w]) => !ZUSAMMENHANG.includes(k) && w != null && w !== '')));
   ausfuehren({ objekt: 'ws_katalog', art: 'anlegen', objektId: id, werte: { name: String(a.werte.name ?? ''), typ: String(b.werte.typ ?? ''), herkunft: projektTitel(String(b.werte.projekt ?? '')), schichten: JSON.stringify(schichten) } },
     `„${String(a.werte.name ?? '')}“ in den Bauteilkatalog übernommen`);
@@ -226,7 +226,7 @@ function KatalogSchichten(p: { k: Zeile }) {
 // Bauteil des Modells zeigt darauf, darum nicht in Kosten und LV; Liste und Auswahl im Modell lassen sie weg); ↩ gibt sie ins Gebäudemodell
 // zurück – dann rechnen Kosten und Ausschreibung damit.
 const BAUPHYSIK = ['material', 'dicke', 'baustoff', 'lambda', 'mu', 'sd', 'gefach_baustoff', 'gefach_breite', 'gefach_abstand', 'gefach_flucht'];
-const schichtenVon = (a: string) => lebende('aufbau_schicht').filter((x) => x.werte.aufbau === a).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0));
+const schichtenVon = (a: string) => [...lebendeMit('aufbau_schicht', 'aufbau', a)].sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0));
 function arbeitsstand(b: Zeile, a: Zeile) {
   const id = neueKennung();   // in der Version des Modells (Versionen gehören zu ihrem Bereich) – Liste und Auswahl im Modell zeigen sie nicht (ursprung)
   ausfuehrenMehrere([{ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { ...a.werte, ursprung: a.id } },
@@ -325,7 +325,7 @@ export const WAERMESCHUTZ_MITTE: Record<string, Anpassung> = {
   'waermeschutz.nachweis': { mitte: (p) => <Nachweis {...p} />, ohneNeu: true, menueMitte: () => <></> },
   'waermeschutz.bauteile': {
     knoepfe: (zus) => [...wsKnoepfe(), ...(darf('ws_bauteil', 'schreiben') ? [{ titel: 'Aus dem Gebäudemodell', zeichen: 'gebaeude', gruppe: 'Modell',
-      tun: () => { const pr = String(zus.projekt ?? ''), v = String(zus.version ?? ''); ausDemModell(pr, v, lebende('ws_bauteil').filter((b) => b.werte.version === v),
+      tun: () => { const pr = String(zus.projekt ?? ''), v = String(zus.version ?? ''); ausDemModell(pr, v, lebendeMit('ws_bauteil', 'version', v),
         grundlagen(lebende('ws_nachweis').find((n) => n.werte.version === v)?.werte).vorhaben === 'neubau'); } }] : [])],
   },
 };

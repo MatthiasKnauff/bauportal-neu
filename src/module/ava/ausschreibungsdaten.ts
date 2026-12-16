@@ -8,7 +8,7 @@ export const UHRZEITEN = liste('09:00', '10:00', '10:30', '11:00', '12:00', '14:
 export const ABGABEORTE = liste('im Büro der Ausschreibenden (Anschrift siehe Deckblatt)', 'bei der Bauherrschaft', 'über die Vergabeplattform', 'per E-Mail an die Ausschreibenden');
 export const AUFFORDERUNGEN = liste('Sollten Sie an der Ausführung der folgenden Leistungen interessiert sein, bitten wir um die termingerechte Abgabe Ihres Angebots.',
   'Wir bitten um Ihr Angebot für die folgenden Leistungen bis zum Abgabetermin.', 'Im Auftrag der Bauherrschaft bitten wir um ein Angebot für die nachstehenden Leistungen.');
-export const AUSTAUSCHFORMATE = liste('GAEB DA XML (X83) – Angebot gern als X84', 'GAEB 90 (D83) – Angebot gern als D84', 'nur PDF / Papier');
+export const AUSTAUSCHFORMATE = liste('GAEB DA XML (X83) – Angebot gern als X84', 'nur PDF / Papier');
 export const VEREINBARUNGEN = [
   { wert: 'abgabetermin', titel: 'Gewertet werden nur Angebote, die bis zum Abgabetermin eingehen.' },
   { wert: 'vollstaendig', titel: 'Gewertet werden nur vollständig ausgefüllte Unterlagen.' },

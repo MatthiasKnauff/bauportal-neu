@@ -1050,6 +1050,10 @@ td.aktiv-zelle { outline: 2px solid var(--akzent); outline-offset: -2px; }
 /* Abschnitte wie bisher (Projektdaten, Ausschreibungsdaten): Kopf mit Titel und rechts kurz, was drinsteht */
 details.abschnitt { border-bottom: 1px solid var(--rand); padding: 2px 0; }
 details.abschnitt > summary { display: flex; align-items: baseline; gap: calc(6 * var(--px)); padding: calc(8 * var(--px)) 0; cursor: pointer; user-select: none; }
+details.abschnitt > summary::-webkit-details-marker { display: none; }
+/* das Dreieck zeigt, dass der Abschnitt aufklappt (16.12.2026: mit display:flex fiel das des Browsers weg) */
+details.abschnitt > summary::before { content: '▸'; align-self: center; width: calc(12 * var(--px)); color: var(--text-still); font-size: calc(12 * var(--px)); transition: transform .12s; }
+details.abschnitt[open] > summary::before { transform: rotate(90deg); }
 details.abschnitt > summary b { font-weight: 600; } details.abschnitt > summary small { margin-left: auto; color: var(--text-still); text-align: right; font-size: calc(12 * var(--px)); }
 details.abschnitt > .feldgruppe-inhalt { padding: calc(2 * var(--px)) 0 calc(10 * var(--px)) calc(20 * var(--px)); }
 details.feldgruppe > summary { cursor: pointer; font-weight: 600; padding: calc(6 * var(--px)) 0; }

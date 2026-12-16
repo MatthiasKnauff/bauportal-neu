@@ -5,7 +5,7 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { LAYOUT, layoutAbWerk, layoutAus, papier, platzhalter, vorlageVon, type Ausdruck, type Einstellungen, type Layout, type Layoutfeld } from '../kern/druck';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
-import { ausfuehren, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
+import { ausfuehren, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { modell, neueKennung } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
 import { ziehenAmFenster } from './unterbau/ziehen';
@@ -39,7 +39,7 @@ export function Layouteditor(p: { a: Ausdruck; m: ObjektModell; e: () => Einstel
   // Neues Layout: auf der Vorlage, die gerade gilt – und gleich gewählt
   const anlegen = () => {
     // ab Werk: jede Angabe des Kopfs ein eigenes Feld (Logo, Büro, Absender, Empfänger, Datum, Betreff) – der Inhalt darunter (L2)
-    const id = neueKennung(), anzahl = lebende('drucklayout').filter((l) => l.werte.ausdruck === p.a.id).length;
+    const id = neueKennung(), anzahl = lebendeMit('drucklayout', 'ausdruck', p.a.id).length;
     const ab = layoutAbWerk(p.a, p.m, p.e(), papier(p.a, p.e()).breite, neueKennung);
     ausfuehren({ objekt: 'drucklayout', art: 'anlegen', objektId: id, werte: { name: `Eigenes Layout${anzahl ? ` ${anzahl + 1}` : ''}`, ausdruck: p.a.id, grundlage: gewaehlt(),
       felder: JSON.stringify(ab.felder), inhalt_oben: ab.inhaltOben, folge_oben: null, reihenfolge: '', ohne: ab.ohne.join(',') } }, 'Layout anlegen');
@@ -47,7 +47,7 @@ export function Layouteditor(p: { a: Ausdruck; m: ObjektModell; e: () => Einstel
   };
   const loeschen = () => { const z = eintrag(); if (!z) return; if (p.gilt === LAYOUT + z.id) p.setzen('seite.vorlage', layout()?.grundlage ?? ''); ausfuehren({ objekt: 'drucklayout', art: 'loeschen', objektId: z.id }, 'Layout löschen'); setLayoutWahl(null); p.zeigen(null); };
   // Leiste oben (Entwurf): Layout ▾ · Neu · Rückgängig · Fertig
-  const layouts = () => lebende('drucklayout').filter((l) => l.werte.ausdruck === p.a.id).sort((x, y) => String(x.werte.name).localeCompare(String(y.werte.name), 'de'));
+  const layouts = () => [...lebendeMit('drucklayout', 'ausdruck', p.a.id)].sort((x, y) => String(x.werte.name).localeCompare(String(y.werte.name), 'de'));
   const neuesFeld = (art: Layoutfeld['art']) => {
     const l = layout(); if (!l) return;
     // ein neues Feld kommt unter die vorhandenen (nicht auf sie drauf)
@@ -196,7 +196,7 @@ export function Layouteditor(p: { a: Ausdruck; m: ObjektModell; e: () => Einstel
 /** An der Karte eines Layouts (Verwaltung → Vorlagen): „Layout bearbeiten“ öffnet die Druckvorschau des jüngsten Eintrags, den der Ausdruck druckt. */
 export function LayoutBearbeiten(p: { layout: { id: string; werte: Record<string, Wert> }; oeffnen: (ausdruck: string, objekt: string, layout: string) => void; objektVon: (ausdruck: string) => string | undefined }) {
   const ausdruck = () => String(p.layout.werte.ausdruck ?? '');
-  const eintrag = () => { const o = p.objektVon(ausdruck()); return o ? lebende(o).sort((x, y) => y.id.localeCompare(x.id))[0] : undefined; };
+  const eintrag = () => { const o = p.objektVon(ausdruck()); return o ? [...lebende(o)].sort((x, y) => y.id.localeCompare(x.id))[0] : undefined; };
   return (
     <Show when={eintrag()} fallback={<p class="still-text klein-text">Zum Bearbeiten braucht es mindestens einen Eintrag, der so gedruckt wird.</p>}>{(z) => (
       <button class="knopf" onClick={() => p.oeffnen(ausdruck(), z().id, p.layout.id)}>Layout bearbeiten …</button>)}

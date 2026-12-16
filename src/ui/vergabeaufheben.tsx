@@ -7,7 +7,7 @@
 import { Show, createSignal, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { Dialog } from './baukasten/dialog';
-import { ausfuehrenMehrere, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { darf, ich } from './unterbau/api';
 import { jsonAus } from '../kern/werttext';
 import { hinweis } from './unterbau/meldungen';
@@ -22,8 +22,8 @@ export const ruhenderAuftrag = (lv: Zeile | undefined): Zeile | undefined => {
 /** Was am Auftrag hängt: Rechnungen, Nachträge mit Zeilen im LV oder Betrag – und leere Nachträge (die gehen einfach mit weg). */
 function haengtDaran(lv: string) {
   const mitZeile = new Set(lebende('lv_position').filter((q) => q.werte.lv === lv && q.werte.nachtrag).map((q) => String(q.werte.nachtrag)));
-  const alle = lebende('nachtrag').filter((x) => x.werte.lv === lv), leer = alle.filter((x) => !mitZeile.has(x.id) && !Number(x.werte.betrag ?? 0));
-  return { rechnungen: lebende('rechnung').filter((r) => r.werte.lv === lv).length, nachtraege: alle.length - leer.length, leer };
+  const alle = lebendeMit('nachtrag', 'lv', lv), leer = alle.filter((x) => !mitZeile.has(x.id) && !Number(x.werte.betrag ?? 0));
+  return { rechnungen: lebendeMit('rechnung', 'lv', lv).length, nachtraege: alle.length - leer.length, leer };
 }
 const befehle = (lv: Zeile, a: Zeile, ruht: boolean, leer: Zeile[]): Vorlage[] => [
   ...leer.map((x) => ({ objekt: 'nachtrag', art: 'loeschen' as const, objektId: x.id })),
@@ -99,9 +99,9 @@ export function auftragWiederherstellen(lv: Zeile): void {
 }
 function LoeschenFenster(p: { lv: string }) {
   const lv = () => sicht.lv?.[p.lv], a = () => beauftragt(p.lv);
-  const nt = () => lebende('nachtrag').filter((x) => x.werte.lv === p.lv);
+  const nt = () => lebendeMit('nachtrag', 'lv', p.lv);
   const pos = () => { const n = new Set(nt().map((x) => x.id)); return lebende('lv_position').filter((q) => q.werte.lv === p.lv && n.has(String(q.werte.nachtrag ?? ''))); };
-  const rechnungen = () => lebende('rechnung').filter((r) => r.werte.lv === p.lv).length;
+  const rechnungen = () => lebendeMit('rechnung', 'lv', p.lv).length;
   const zu = () => setLoeschenOffen(null);
   const los = () => { const l = lv(), x = a(); zu(); if (!l || !x) return;
     const w: AuftragWeg = { angebot: x.id, datum: x.werte.auftragsdatum ? String(x.werte.auftragsdatum) : undefined, nachtraege: nt().map((n) => n.id), positionen: pos().map((q) => q.id),

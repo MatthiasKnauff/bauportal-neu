@@ -22,7 +22,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { ausschreibungsdatenOeffnen, lvBefehle, lvFolge, lvVon, lvWaehlen, projektdatenOeffnen } from './avakopf';
 import { LvAngabenFenster, angabenFragen, fehltAmLv, vorDemVersand } from './lvangaben';
 import { appOeffnen, springeZu } from './sprung';
-import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht, wirksameWerte } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht, wirksameWerte } from './unterbau/abgleich';
 import { Kreuz } from './baukasten/kreuz';
 import { appErlaubt, darf, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { holen, merken } from './unterbau/speicher';
@@ -48,8 +48,8 @@ import { groesse } from './ordnerfenster';
 import { bezuege, bezugMoeglich, istText, istZuschlag, zuschlagAuf } from '../kern/lvarten';
 import { lvVergleich } from '../kern/oz';
 import { verweisNur } from './baukasten/feld';
-import { LAEUFE, fragenText, laufText, offeneAntworten, sammelText, sammelWerte, textMerken, vorab, type Lauf } from '../module/ava/bieterversand';
-import { BieterTabelle, bieterEntfernen, adresseVon, anredeVonAngebot, datum, notizenVon } from './bietertabelle';
+import { LAEUFE, antwortAn, fragenText, laufText, offeneAntworten, sammelText, sammelWerte, textMerken, vorab, type Lauf } from '../module/ava/bieterversand';
+import { ADRESS_SPALTEN, BieterTabelle, bieterEntfernen, adresseVon, anredeVonAngebot, datum, notizenVon } from './bietertabelle';
 import { STUFEN, lvLage } from '../module/ava/lvlage';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
@@ -409,7 +409,7 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
   const z = createMemo(() => (lv() ? lvZahlen(lv()!.id) : undefined));
   const auftrag = () => z()?.auftrag, nachlass = () => z()?.nachlass ?? 0, haupt = () => z()?.haupt ?? 0;
   const stand = () => z()!.stand, abgerechnet = () => z()?.abgerechnet ?? 0;
-  const nachtraege = createMemo(() => (lv() ? lebende('nachtrag').filter((n) => n.werte.lv === lv()!.id).sort((a, b) => ozVergleich(a.werte.nummer, b.werte.nummer)) : []));
+  const nachtraege = createMemo(() => (lv() ? [...lebendeMit('nachtrag', 'lv', lv()!.id)].sort((a, b) => ozVergleich(a.werte.nummer, b.werte.nummer)) : []));
   const alle = createMemo(() => (lv() ? allePositionenVon(lv()!.id) : []));
   const posVon = (n: Zeile) => alle().filter((q) => q.werte.nachtrag === n.id && q.werte.art !== 'titel');
   return (
@@ -456,7 +456,7 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
  *  Bürgschaft (eingegangen, zurückgegeben), Abnahme und Ende der Verjährung. Eingetragen wird im LV unter „Sicherheiten“. */
 function Sicherheiten(p: { lv: Zeile }): JSX.Element {
   const w = () => wirksameWerte(modell('lv'), p.lv.werte), b = () => bedingungenVon(p.lv.id);
-  const stand = () => sicherheitStand(lebende('rechnung').filter((r) => r.werte.lv === p.lv.id), b());
+  const stand = () => sicherheitStand(lebendeMit('rechnung', 'lv', p.lv.id), b());
   const de = (d: unknown) => (d ? new Date(`${String(d)}T12:00:00`).toLocaleDateString('de-DE') : '');
   const art = (form: unknown, satz: number | undefined, eingang: unknown, rueckgabe: unknown, standard: number) => {
     const s = `${String(satz ?? standard).replace('.', ',')} %`;
@@ -556,7 +556,7 @@ function bieterlisteExcel(lvText: string, bieter: Zeile[]): void {
 }
 
 /** Unterlagen für die Bieter:innen (wie bisher): die Dokumente, die beim LV liegen – Pläne, Dateien aus dem Projektordner, vom Rechner. */
-const unterlagenVon = (l: Zeile) => lebende('dokument').filter((d) => d.werte.bezug === l.id).sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de'));
+const unterlagenVon = (l: Zeile) => [...lebendeMit('dokument', 'bezug', l.id)].sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de'));
 /** Was davon nicht mitgeht (je LV gemerkt, Kennungen „a,b“). */
 
 /** Was mit einem LV an die Bieter:innen geht: LV als PDF, GAEB X83 (abschaltbar) und die Unterlagen, die mitgehen sollen. */
@@ -584,7 +584,11 @@ const mitLinkAbsatz = (text: string, abgabe: Wert | undefined) => (text.includes
 export function versandOeffnen(l: Zeile, lauf: Lauf, nur?: Zeile[]): void {
   const b = angeboteVon(l.id), pw = sicht.projekt?.[String(l.werte.projekt)]?.werte, bw = sicht.buero?.[BUERO_ID]?.werte;
   // Bieterfragen: die beantworteten, noch nicht verschickten Fragen dieses LV stehen als {fragen} im Text
-  const fragen = lauf === 'antworten' ? offeneAntworten(lebende('bieterfrage').filter((f) => f.werte.lv === l.id)) : [], mehr: Record<string, string> = lauf === 'antworten' ? { fragen: fragenText(fragen) } : {};
+  // je Bieter:in nur die Fragen, deren Antwort an sie geht (16.12.2026: „Antwort an“ alle oder einzelne) – {fragen} je Mail
+  // gehen alle Antworten an alle, steht der Text gleich fertig im Dialog; sonst setzt der Versand {fragen} je Mail
+  const fragen = lauf === 'antworten' ? offeneAntworten(lebendeMit('bieterfrage', 'lv', l.id)) : [], jeMail = fragen.some((f) => String(f.werte.antwort_an ?? ''));
+  const mehr: Record<string, string> = lauf === 'antworten' && !jeMail ? { fragen: fragenText(fragen) } : {};
+  const fragenFuer = (k: string) => { const a = b.find((x) => x.werte.bieter === k); return a ? fragen.filter((f) => antwortAn(f, a.id)) : []; };
   const t = laufText(lauf, l.werte, pw, bw, false, mehr);
   const von = (k: string) => b.find((a) => a.werte.bieter === k);
   // Online-Angebot (06.12.2026): je Bieter:in ein eigener Link ins Partnerportal, gültig bis zur Angebotsabgabe – {link} je Firma
@@ -595,13 +599,14 @@ export function versandOeffnen(l: Zeile, lauf: Lauf, nur?: Zeile[]): void {
     t.text = mitLinkAbsatz(t.text, lw.abgabe);
   }
   mailSchreiben({ titel: nur?.length === 1 ? `${LAEUFE[lauf].titel}: ${name(nur[0]!.werte.bieter)}` : LAEUFE[lauf].titel, projekt: String(l.werte.projekt ?? '') || undefined, betreff: t.betreff, text: t.text,
-    ids: (nur ?? b).map((a) => String(a.werte.bieter)), vorab: (nur ?? vorab(lauf, b)).map((a) => String(a.werte.bieter)),
+    ids: (nur ?? b).map((a) => String(a.werte.bieter)), vorab: (nur ?? vorab(lauf, b)).filter((a) => lauf !== 'antworten' || fragen.some((f) => antwortAn(f, a.id))).map((a) => String(a.werte.bieter)),
     an: (k) => { const a = von(k); return a ? adresseVon(a) : undefined; }, anrede: (k) => { const a = von(k); return a ? anredeVonAngebot(a) : undefined; },
     vorlage: laufText(lauf, l.werte, pw, bw, true, mehr),
     merken: darf('lv', 'schreiben') ? { titel: 'Text für dieses LV merken', tun: (bt, tx) => [{ objekt: 'lv', art: 'aendern', objektId: l.id, werte: { versand_texte: textMerken(lauf, l.werte, pw, bw, bt, tx, mehr) } }] } : undefined,
     anhaenge: LAEUFE[lauf].unterlagen ? lvAnhaenge(l) : undefined,
     quelle: (k) => `angebot|${von(k)?.id ?? ''}`,
-    platzhalter: online ? (k) => { const a = von(k), x = a ? links.get(a.id) : undefined; return { link: x ? partnerLink(x.schluessel) : '' }; } : undefined,
+    platzhalter: online ? (k) => { const a = von(k), x = a ? links.get(a.id) : undefined; return { link: x ? partnerLink(x.schluessel) : '' }; }
+      : jeMail ? (k) => ({ fragen: fragenText(fragenFuer(k)) }) : undefined,
     dazu: (ks) => [
       ...(lauf === 'versand' ? b.filter((a) => ks.includes(String(a.werte.bieter)) && !a.werte.angeschrieben).map((a) => ({ objekt: 'angebot', art: 'aendern' as const, objektId: a.id, werte: { angeschrieben: heute() } })) : []),
       ...(lauf === 'absage' ? b.filter((a) => ks.includes(String(a.werte.bieter)) && !a.werte.abgesagt).map((a) => ({ objekt: 'angebot', art: 'aendern' as const, objektId: a.id, werte: { abgesagt: heute() } })) : []),
@@ -743,10 +748,10 @@ export function Versand(p: Mitte): JSX.Element {
       // Absagen erst nach der Vergabe: wenn ein Angebot beauftragt ist und es unterlegene mit Angebot gibt
       // warum der Knopf grau ist, steht am Knopf (Wunsch 11.12.2026 – „Bieterfragen beantworten“ war grau, ohne dass man erfuhr, warum)
       ...(!darf('nachricht', 'schreiben') ? {} : l === 'antworten' && !bieter().some((a) => a.werte.angeschrieben) ? { hilfe: 'Gesperrt: Es ist noch niemand angeschrieben.' }
-        : l === 'antworten' && !offeneAntworten(lebende('bieterfrage').filter((f) => f.werte.lv === lv()!.id)).length ? { hilfe: 'Gesperrt: Keine Bieterfrage hat eine Antwort, die noch nicht verschickt ist. Antwort eintragen: unter „Nachverfolgen“ in der Spalte „Fragen“ die Frage öffnen.' }
+        : l === 'antworten' && !offeneAntworten(lebendeMit('bieterfrage', 'lv', lv()!.id)).length ? { hilfe: 'Gesperrt: Keine Bieterfrage hat eine Antwort, die noch nicht verschickt ist. Antwort eintragen: unter „Nachverfolgen“ in der Spalte „Fragen“ die Frage öffnen.' }
         : l === 'absage' && !bieter().some((a) => a.werte.beauftragt === true) ? { hilfe: 'Gesperrt: Absagen gehen erst nach der Vergabe.' }
         : l !== 'versand' && l !== 'absage' && l !== 'antworten' && !bieter().some((a) => a.werte.angeschrieben) ? { hilfe: 'Gesperrt: Es ist noch niemand angeschrieben.' } : {}),
-      gesperrt: !darf('nachricht', 'schreiben') || (l === 'antworten' ? !offeneAntworten(lebende('bieterfrage').filter((f) => f.werte.lv === lv()!.id)).length || !bieter().some((a) => a.werte.angeschrieben) : l === 'absage' ? !bieter().some((a) => a.werte.beauftragt === true) || !vorab('absage', bieter()).length : l !== 'versand' && !bieter().some((a) => a.werte.angeschrieben)), tun: () => anBieter(l) })) : []),
+      gesperrt: !darf('nachricht', 'schreiben') || (l === 'antworten' ? !offeneAntworten(lebendeMit('bieterfrage', 'lv', lv()!.id)).length || !bieter().some((a) => a.werte.angeschrieben) : l === 'absage' ? !bieter().some((a) => a.werte.beauftragt === true) || !vorab('absage', bieter()).length : l !== 'versand' && !bieter().some((a) => a.werte.angeschrieben)), tun: () => anBieter(l) })) : []),
     { titel: 'Nachverfolgen', zeichen: 'telefon', gruppe: 'Nachverfolgen', tun: () => springeZu('lv', lv()?.id ?? '', { modul: 'ava', ansicht: 'nachverfolgen' }) },
     // Wunsch 09.12.2026: die Seite des Online-Angebots so ansehen, wie die Bieter:innen sie bekommen (ohne Link, Eingaben gesperrt)
     // im gemeinsamen Versand (14.12.2026): die Übersicht des Links für alle LVs, von dort je LV seine Seite
@@ -772,12 +777,13 @@ export function Versand(p: Mitte): JSX.Element {
           </div>
       </Show>
       </div>
-      <Show when={mehr().length < 2} fallback={<MehrereVersand ids={mehr()} onAufheben={() => setMehr([])} />}>
+      <Show when={mehr().length < 2} fallback={<MehrereVersand ids={mehr()} onAufheben={() => setMehr([])} onDazu={darf('angebot', 'schreiben') ? () => setDazu(true) : undefined} />}>
       <Show when={lv()} fallback={<LvFehlt />}>
         <Unterlagen lvs={[lv()!]} stand={() => unterlagenStand()} />
         <Show when={nochNicht().length && darf('nachricht', 'schreiben')}>
           <div class="hinweis-kasten vr-jetzt"><span><b>{nochNicht().length} {nochNicht().length === 1 ? 'Bieter:in' : 'Bieter:innen'} noch nicht angeschrieben</b>
-            <small> {nochNicht().slice(0, 4).map((a) => name(a.werte.bieter)).join(', ')}{nochNicht().length > 4 ? ' …' : ''}</small></span>
+            <small> {nochNicht().slice(0, 4).map((a) => name(a.werte.bieter)).join(', ')}{nochNicht().length > 4 ? ' …' : ''}</small>
+            <Show when={darf('angebot', 'schreiben')}> <button type="button" class="verweis" onClick={() => setDazu(true)}>Bieter:in hinzufügen</button></Show></span>
             <button type="button" class="knopf haupt" title="Mail-Dialog öffnen – gesendet wird erst dort" onClick={() => anBieter('versand')}>✉ An {nochNicht().length} senden …</button></div>
         </Show>
         <div class="vr-kopfzeile"><h3 class="vr-titel">Bieter:innen</h3>
@@ -799,7 +805,7 @@ export function Versand(p: Mitte): JSX.Element {
 
 /** Mehrere LVs in einem Versand (wie bisher): Firma je Zeile, je LV eine Spalte (☑ steht drin · ＋ auch dafür anfragen). Gesendet wird über
  *  den einen Mail-Dialog – je Firma eine Mail mit allen ihren LVs und deren Unterlagen; „angeschrieben am“ setzt derselbe Schritt je LV. */
-function MehrereVersand(p: { ids: string[]; onAufheben: () => void }): JSX.Element {
+function MehrereVersand(p: { ids: string[]; onAufheben: () => void; /** „Bieter:in hinzufügen“ im Kasten unten (16.12.2026) */ onDazu?: () => void }): JSX.Element {
   const lvs = createMemo(() => p.ids.map((id) => sicht.lv?.[id]).filter((l): l is Zeile => !!l && !l.geloescht).sort(lvFolge));
   const lvName = (l: Zeile) => nummerUndName(l.werte);
   /** je Firma: ihr Angebot je LV */
@@ -811,11 +817,16 @@ function MehrereVersand(p: { ids: string[]; onAufheben: () => void }): JSX.Eleme
   const erstes = (je: Map<string, Zeile>) => [...je.values()][0]!;
   const MODELL = createMemo((): ObjektModell => ({ name: 'ava_versand_mehrere', titel: 'Firma', titelMehrzahl: 'Firmen', anzeigeFeld: 'firma', sortierFeld: 'firma', rechte: { lesen: [], schreiben: [], loeschen: [] },
     felder: [{ name: 'firma', titel: 'Firma', art: 'text', inListe: true, breite: 220 }, { name: 'email', titel: 'E-Mail', art: 'text', inListe: true, breite: 190 },
+      // weitere Spalten aus den Adressen, über die Spaltenwahl einzublenden (16.12.2026)
+      ...ADRESS_SPALTEN.map(([n, t]) => ({ name: `k_${n}`, titel: t, art: 'text' as const, spalte: true, breite: 140 })),
       ...lvs().map((l) => ({ name: `lv_${l.id}`, titel: lvName(l).slice(0, 18), art: 'text' as const, inListe: true, breite: 90 }))] }));
-  const zeilen = createMemo((): Zeile[] => firmen().map((x) => ({ id: x.k, geloescht: false, werte: { firma: name(x.k), email: adresseVon(erstes(x.je)) } })));
+  const zeilen = createMemo((): Zeile[] => firmen().map((x) => { const k = sicht.kontakt?.[x.k]?.werte ?? {};
+    return { id: x.k, geloescht: false, werte: { firma: name(x.k), email: adresseVon(erstes(x.je)), ...Object.fromEntries(ADRESS_SPALTEN.map(([n]) => [`k_${n}`, k[n] ?? null])) } }; }));
   const auswahl = auswahlAnlegen();
   // vorgewählt (wie bisher): mit E-Mail und einem LV, das noch nicht raus ist
-  createEffect(() => { if (auswahl.anzahl()) return; auswahl.alle(firmen().filter((x) => adresseVon(erstes(x.je)).includes('@')
+  // nur einmal, sobald Firmen da sind (16.12.2026: vorher bei jeder leeren Auswahl – „keine“ oder das letzte Häkchen weg hakte sofort wieder alle an)
+  let vorgewaehlt = false;
+  createEffect(() => { if (vorgewaehlt || !firmen().length) return; vorgewaehlt = true; auswahl.alle(firmen().filter((x) => adresseVon(erstes(x.je)).includes('@')
     && [...x.je.values()].some((a) => !a.werte.angeschrieben && a.werte.rueckmeldung !== 'gibt_nicht_ab')).map((x) => x.k), true); });
   const anfragen = (l: Zeile, k: string) => ausfuehren({ objekt: 'angebot', art: 'anlegen', objektId: neueKennung(), werte: { projekt: l.werte.projekt ?? null, lv: l.id, bieter: k } }, `${name(k)} auch für ${lvName(l)} anfragen`);
   const zelle = (f: Feld, z: Zeile): JSX.Element | undefined => {
@@ -866,7 +877,8 @@ function MehrereVersand(p: { ids: string[]; onAufheben: () => void }): JSX.Eleme
       <Unterlagen lvs={lvs()} stand={(l) => `Abgabe ${l.werte.abgabe ? datum(l.werte.abgabe) : 'kein Termin'}`} mehrere />
       <Tabelle modell={MODELL()} zeilen={zeilen()} gewaehlt={null} onWahl={() => undefined} auswahl={auswahl} zelle={zelle}
         leer="Die gewählten LVs haben noch keine Bieter:innen – „Neu → Bieter:in“ nimmt Firmen in alle gewählten LVs auf." />
-      <div class="hinweis-kasten vr-jetzt"><span><b>{auswahl.anzahl()} {auswahl.anzahl() === 1 ? 'Firma' : 'Firmen'} gewählt</b><small> ＋ = Firma auch für dieses LV anfragen. Fristen bleiben je LV und stehen so im Text.</small></span>
+      <div class="hinweis-kasten vr-jetzt"><span><b>{auswahl.anzahl()} {auswahl.anzahl() === 1 ? 'Firma' : 'Firmen'} gewählt</b><small> ＋ = Firma auch für dieses LV anfragen. Fristen bleiben je LV und stehen so im Text.</small>
+        <Show when={p.onDazu}> <button type="button" class="verweis" onClick={() => p.onDazu!()}>Bieter:in hinzufügen</button></Show></span>
         <button type="button" class="knopf haupt" disabled={!auswahl.anzahl()} onClick={() => vorDemVersand(lvs(), senden)}>✉ An {auswahl.anzahl()} {auswahl.anzahl() === 1 ? 'Bieter:in' : 'Bieter:innen'} senden ({lvs().length} LVs) …</button></div>
     </div>
   );
@@ -905,7 +917,7 @@ const [nvZu, setNvZu] = createSignal<Set<string>>(new Set(holen<string[]>('nv:zu
 const [nvOhneAbsage, setNvOhneAbsage] = createSignal(holen<boolean>('nv:ohneabsage', false));
 // Projekte (Mock „Nachverfolgen nach Projekten“): leer = alle; Klick auf einen Namen wählt nur dieses, der Haken nimmt weitere dazu
 const [nvProjekte, setNvProjekte] = createSignal<string[]>(holen<string[]>('nv:projekte', []));
-export function Nachverfolgen(_p: Mitte): JSX.Element {
+export function Nachverfolgen(p: Mitte): JSX.Element {
   const [nurFaellig, setNurFaellig] = createSignal(false), [such, setSuch] = createSignal('');
   const tage = (iso: string) => Math.round((new Date(`${iso.slice(0, 10)}T12:00`).getTime() - new Date(`${heute()}T12:00`).getTime()) / 864e5);
   // verschickt = mindestens eine Bieter:in angeschrieben; erledigt = vergeben, nicht vergeben oder alle haben geantwortet
@@ -929,6 +941,12 @@ export function Nachverfolgen(_p: Mitte): JSX.Element {
     unterwegs: lauf().length, da: lauf().reduce((s, x) => s + x.z.abgegeben, 0), von: lauf().reduce((s, x) => s + x.b.length, 0) }));
   const umschalten = (id: string) => { const n = new Set(nvZu()); if (n.has(id)) n.delete(id); else n.add(id); setNvZu(n); merken('nv:zu', [...n].slice(-200)); };
   const zeigen = (l: Zeile, ansicht: string) => springeZu('lv', l.id, { modul: 'ava', ansicht, projekt: String(l.werte.projekt ?? '') });
+  // „Bieterfragen beantworten“ auch hier (16.12.2026, vorher nur unter Versand & Rücklauf): derselbe Lauf je LV – mit mehreren LVs mit offener Antwort erst die Wahl
+  const mitAntwort = () => lvs().filter((x) => passt(x) && x.b.some((a) => a.werte.angeschrieben) && offeneAntworten(lebendeMit('bieterfrage', 'lv', x.l.id)).length);
+  createEffect(() => p.setKnoepfe(darf('nachricht', 'schreiben') ? [{ titel: LAEUFE.antworten.knopf, zeichen: 'senden', gruppe: 'Versand', gesperrt: !mitAntwort().length,
+    ...(mitAntwort().length ? {} : { hilfe: 'Gesperrt: Keine Bieterfrage hat eine Antwort, die noch nicht verschickt ist. Antwort eintragen: in der Spalte „Fragen“ die Frage öffnen.' }),
+    tun: (e: MouseEvent) => { const m = mitAntwort(); if (m.length === 1) versandOeffnen(m[0]!.l, 'antworten');
+      else zeigeMenue(e, m.map((x) => ({ titel: `${projektTitel(x.projekt)} · ${nummerUndName(x.l.werte)}`, tun: () => versandOeffnen(x.l, 'antworten') }))); } }] : []));
   return (
     <div class="preisspiegel-flaeche nachverfolgen">
       <div class="nv-kopf">

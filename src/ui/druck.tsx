@@ -15,7 +15,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { bueroDateiAdresse } from './buerodatei';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { nachOz } from '../kern/oz';
-import { ausfuehren, lebende, objektname, sicht, verweisname } from './unterbau/abgleich';
+import { ausfuehren, lebende, lebendeMit, objektname, sicht, verweisname } from './unterbau/abgleich';
 import { darf, druckeBlob, holeDatei, ladeDatei, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { DruckNachFormat, formateVon } from './druckformat';
 import { teilPdf } from '../kern/papierformat';
@@ -133,7 +133,7 @@ function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: 
 }
 
 /** Layouts des Büros zu einem Ausdruck. */
-export const layoutsVon = (ausdruck: string) => lebende('drucklayout').filter((l) => l.werte.ausdruck === ausdruck).sort((x, y) => String(x.werte.name).localeCompare(String(y.werte.name), 'de'));
+export const layoutsVon = (ausdruck: string) => [...lebendeMit('drucklayout', 'ausdruck', ausdruck)].sort((x, y) => String(x.werte.name).localeCompare(String(y.werte.name), 'de'));
 /** Das gewählte Layout und die eigenen Variablen des Büros für die Druckdaten. */
 export function layoutDaten(e: Einstellungen): Pick<Druckdaten, 'layout' | 'variablen'> {
   const w = e['seite.vorlage'] ?? '', z = w.startsWith(LAYOUT) ? sicht.drucklayout?.[w.slice(LAYOUT.length)] : undefined;
@@ -175,7 +175,7 @@ export function perMailSenden(ausdruckId: string, objekt: string, ohne: string[]
   if (!a) return;
   const m = modell(a.objekt), d = objektDaten(a, m, objekt), datei = karte ? `${karte.titel}.pdf` : d ? dateiname(a, m, d) : `${a.titel}.pdf`;
   const pid = m.projektFeld === 'id' ? objekt : m.projektFeld ? String(sicht[a.objekt]?.[objekt]?.werte[m.projektFeld] ?? '') : '';
-  const ids = [...new Set(lebende('projekt_kontakt').filter((z) => z.werte.projekt === pid).map((z) => String(z.werte.kontakt ?? '')).filter(Boolean))];
+  const ids = [...new Set(lebendeMit('projekt_kontakt', 'projekt', pid).map((z) => String(z.werte.kontakt ?? '')).filter(Boolean))];
   mailSchreiben({ titel: `${a.titel} per Mail senden`, projekt: pid || undefined, ids, vorab: [], betreff: datei.replace(/\.pdf$/, ''),
     // wie bisher: die Mail sagt, dass das Schreiben qualifiziert elektronisch unterschrieben ist
     ...(signiert ? { text: `{anrede}\n\nanbei erhalten Sie unser Schreiben – qualifiziert elektronisch unterschrieben (sign-me).\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` } : {}),

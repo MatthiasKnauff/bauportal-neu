@@ -32,8 +32,13 @@ export const geaendert = (objekt: string): number => zaehlerFuer(objekt)[0]();
 /** Baustein „gemerkt“: rechnet etwas aus den Einträgen eines Objekts (z. B. alle Werte eines Felds, die Auswahl eines Verweises) – auch aus mehreren Objekten
  *  einmal und merkt es sich, bis sich an diesem Objekt etwas ändert. So geht eine Karte nicht bei jedem Öffnen alle Einträge durch. */
 const merker = new Map<string, { stand: string; wert: unknown }>();
+// Während eines Blocks von Änderungen (batch) stehen die Daten schon neu, die Zähler aber noch alt – dann nichts merken (16.12.2026:
+// sonst sah eine Liste ein neues LV früher als der Rest der Oberfläche, und ein schneller Klick darauf ging ins Leere)
+let imBlock = 0;
+const block = (f: () => void) => { imBlock++; try { batch(f); } finally { imBlock--; } };
 export function gemerkt<T>(objekte: string | string[], schluessel: string, rechnen: () => T): T {
   const l = typeof objekte === 'string' ? [objekte] : objekte;
+  if (imBlock) { for (const o of l) geaendert(o); return untrack(rechnen); }   // trotzdem verfolgen
   const stand = l.map((o) => geaendert(o)).join(':'), k = `${l.join(',')}\u0000${schluessel}`, da = merker.get(k);
   if (da && da.stand === stand) return da.wert as T;
   const wert = untrack(rechnen);
@@ -43,7 +48,15 @@ export function gemerkt<T>(objekte: string | string[], schluessel: string, rechn
 /** Alle verschiedenen Werte eines Felds (z. B. eigene Kontaktarten), sortiert. */
 export const feldWerte = (objekt: string, feld: string): string[] => gemerkt(objekt, `werte:${feld}`, () =>
   [...new Set(lebende(objekt).map((z) => String(z.werte[feld] ?? '')))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'de')));
-export const lebende = (objekt: string): Zeile[] => { geaendert(objekt); return untrack(() => Object.values(sicht[objekt] ?? {}).filter((z) => !z.geloescht)); };
+// gemerkt (16.12.2026): vorher bei jedem Aufruf über alle Einträge – z. B. „Positionen eines LV“ je LV und je Zeichnen über tausende Positionen.
+// Die Liste gehört allen: nicht verändern (sortieren nur als Kopie).
+export const lebende = (objekt: string): Zeile[] => gemerkt(objekt, 'lebende', () => Object.values(sicht[objekt] ?? {}).filter((z) => !z.geloescht));
+/** Die nicht gelöschten Einträge mit diesem Wert in einem Feld (z. B. die Positionen eines LV) – einmal je Änderung gruppiert, dann nachgeschlagen. */
+export const lebendeMit = (objekt: string, feld: string, wert: unknown): Zeile[] => gemerkt(objekt, `nach:${feld}`, () => {
+  const m = new Map<string, Zeile[]>();
+  for (const z of lebende(objekt)) { const k = String(z.werte[feld] ?? ''), l = m.get(k); if (l) l.push(z); else m.set(k, [z]); }
+  return m;
+}).get(String(wert ?? '')) ?? [];
 /** Werte der Ebenen, von denen ein Modell erbt (kern/erben.ts) – aus der Sicht, fein verfolgt. */
 export function ebenenWerte(m: ObjektModell, werte: Werte): (Werte | undefined)[] {
   return (m.erben?.ebenen ?? []).map((e) => {
@@ -65,6 +78,18 @@ let sichtKennung = '';
 let modelle = new Map<string, ObjektModell>();
 const bestaetigt = new Map<string, Map<string, Zeile>>();   // Stand des Servers
 let wartend: Befehl[] = [];                                  // eigene Befehle, die der Server noch nicht bestätigt hat
+// dieselben je Objekt und ihre Nummer im Gerätespeicher (16.12.2026: vorher wurde für jeden Befehl die ganze Reihe durchsucht – beim Anlegen
+// vieler tausend Positionen, z. B. aus ORCA, wuchs die Arbeit im Quadrat und die Seite antwortete minutenlang nicht)
+const wartendJe = new Map<string, Befehl[]>();
+const nrVon = new Map<string, number>(), wegNachAdd = new Set<string>();
+const schl = (objekt: string, id: string) => `${objekt}\u0000${id}`;
+function wartendDazu(b: Befehl): void { wartend.push(b); const k = schl(b.objekt, b.objektId), l = wartendJe.get(k); if (l) l.push(b); else wartendJe.set(k, [b]); }
+function wartendWeg(id: string): Befehl | undefined {
+  const i = wartend.findIndex((w) => w.id === id); if (i < 0) return undefined;
+  const [b] = wartend.splice(i, 1), k = schl(b!.objekt, b!.objektId), l = wartendJe.get(k)!.filter((w) => w.id !== id);
+  if (l.length) wartendJe.set(k, l); else wartendJe.delete(k);
+  return b;
+}
 const gesendet = new Set<string>();
 let stand = 0;
 let strom: EventSource | null = null;
@@ -103,8 +128,9 @@ const karte = (objekt: string) => {
 const kopie = (z: Zeile): Zeile => ({ id: z.id, geloescht: z.geloescht, werte: { ...z.werte }, ...(z.herkunft ? { herkunft: { ...z.herkunft } } : {}) });
 function neuRechnen(objekt: string, id: string): void {
   let z = karte(objekt).get(id);
-  for (const w of wartend) if (w.objekt === objekt && w.objektId === id) z = anwenden(z, w);
+  for (const w of wartendJe.get(schl(objekt, id)) ?? []) z = anwenden(z, w);
   if (z && sicht[objekt]?.[id]) setSicht(objekt, id, reconcile(z));
+  else if (z && sicht[objekt]) setSicht(objekt, id, kopie(z));   // neu: nur diese eine Zeile setzen (produce lief über das ganze Objekt – bei tausenden neuen Zeilen spürbar)
   else setSicht(objekt, produce((o) => { if (z) o[id] = kopie(z); else delete o[id]; }));
   melde(objekt);
 }
@@ -117,7 +143,7 @@ function allesRechnen(): void {
   }
   setSicht(reconcile(neu));
   for (const name of modelle.keys()) melde(name);
-  for (const w of wartend) neuRechnen(w.objekt, w.objektId);
+  for (const l of [...wartendJe.values()]) neuRechnen(l[0]!.objekt, l[0]!.objektId);
 }
 
 // ---------- Start ----------
@@ -135,7 +161,7 @@ export async function starte(z: Zustand): Promise<void> {
       // Sieht der Benutzer inzwischen anderes (Rolle, Rechte, Projekte), wird der Bestand neu geholt.
       stand = sk === z.sichtKennung ? (st ?? 0) : 0;
       if (stand) for (const e of zeilen as (Zeile & { objekt: string })[]) karte(e.objekt).set(e.id, { id: e.id, geloescht: e.geloescht, werte: e.werte, ...(e.herkunft ? { herkunft: e.herkunft } : {}) });
-      wartend = (schlange as { befehl: Befehl }[]).map((e) => e.befehl);
+      for (const e of schlange as { nr: number; befehl: Befehl }[]) { wartendDazu(e.befehl); nrVon.set(e.befehl.id, e.nr); }
     } else {
       // anderes Bauportal oder anderer Benutzer: nichts Altes zeigen
       schreibe((t2) => { t2.objectStore('zeilen').clear(); t2.objectStore('wartend').clear(); t2.objectStore('meta').clear();
@@ -194,7 +220,7 @@ function verbinde(): void {
   if (strom && strom.readyState !== EventSource.CLOSED) return;
   strom?.close();
   const s = (strom = new EventSource(`/api/strom?seit=${stand}`));
-  s.onmessage = (e) => vomServer(JSON.parse(e.data) as Protokolliert);
+  s.onmessage = (e) => vomServerSammeln(JSON.parse(e.data) as Protokolliert);
   s.addEventListener('aktuell', (e) => {
     // eine andere Datenbank (z. B. eine Sicherung zurückgespielt): nichts Altes zeigen und nichts Wartendes senden – neu starten
     const k = (JSON.parse((e as MessageEvent<string>).data || '{}') as { kennung?: string }).kennung;
@@ -216,26 +242,42 @@ function verbinde(): void {
   };
 }
 
-function vomServer(b: Protokolliert): void {
+// Was der Server meldet, kommt gesammelt an die Oberfläche (16.12.2026): je Meldung neu gerechnet, zählte z. B. die Liste aller Positionen bei
+// jedem der tausenden Befehle eines großen ORCA-Imports neu – die Seite antwortete minutenlang nicht. Jetzt ein Block je kurzer Pause, ein Schreibvorgang.
+let eingang: Protokolliert[] = [], eingangUhr: ReturnType<typeof setTimeout> | null = null;
+function vomServerSammeln(b: Protokolliert): void {
+  eingang.push(b);
+  eingangUhr ??= setTimeout(() => {
+    const l = eingang; eingang = []; eingangUhr = null;
+    const schreiben: ((t: IDBTransaction) => void)[] = [];
+    block(() => { for (const x of l) vomServer(x, schreiben); });
+    if (schreiben.length) schreibe((t) => { for (const f of schreiben) f(t); });
+  }, 16);
+}
+function vomServer(b: Protokolliert, schreiben?: ((t: IDBTransaction) => void)[]): void {
   if (b.seq <= stand) return;
   const k = karte(b.objekt);
   const z = anwenden(k.get(b.objektId), b);
   if (z) k.set(z.id, z);
   stand = b.seq;
-  const i = wartend.findIndex((w) => w.id === b.id);
-  if (i >= 0) { wartend.splice(i, 1); gesendet.delete(b.id); setWartendAnzahl(wartend.length); }
-  schreibe((t) => {
+  const eigen = wartendWeg(b.id);
+  if (eigen) { gesendet.delete(b.id); setWartendAnzahl(wartend.length); }
+  const sq = stand;
+  const f = (t: IDBTransaction) => {
     if (z) t.objectStore('zeilen').put({ objekt: b.objekt, ...z });
-    t.objectStore('meta').put(stand, 'stand');
-    if (i >= 0) loescheWartend(t, b.id);
-  });
+    t.objectStore('meta').put(sq, 'stand');
+    if (eigen) loescheWartend(t, b.id);
+  };
+  if (schreiben) schreiben.push(f); else schreibe(f);
   neuRechnen(b.objekt, b.objektId);
   if (b.ueberschrieben) meldeGleichzeitig(b);
 }
 
+/** Direkt über die Nummer – ist das Speichern des Befehls noch unterwegs, löscht es ihn gleich danach. */
 function loescheWartend(t: IDBTransaction, id: string): void {
-  const c = t.objectStore('wartend').openCursor();
-  c.onsuccess = () => { const cur = c.result; if (!cur) return; if (cur.value.befehl.id === id) cur.delete(); else cur.continue(); };
+  const nr = nrVon.get(id);
+  if (nr === undefined) { wegNachAdd.add(id); return; }
+  t.objectStore('wartend').delete(nr); nrVon.delete(id);
 }
 
 function meldeGleichzeitig(b: Protokolliert): void {
@@ -269,20 +311,30 @@ export function ausfuehrenMehrere(vs: Vorlage[], titel: string): void {
   if (!vs.length) return;
   const gegen: Vorlage[] = [];
   // als ein Block: wer zusieht (z. B. der Balkenplan), sieht erst den fertigen Stand, keine halben Zwischenstände
-  batch(() => { for (const v of vs) { gegen.unshift(gegenbefehl(sicht[v.objekt]?.[v.objektId], v)); eigenAnwenden(v); } });
+  const neu: Befehl[] = [];
+  block(() => { for (const v of vs) { gegen.push(gegenbefehl(sicht[v.objekt]?.[v.objektId], v)); eigenAnwenden(v, neu); } });
+  gegen.reverse();   // zurück in umgekehrter Folge (vorher unshift je Befehl – bei tausenden Befehlen ebenfalls quadratisch)
+  merkeWartend(neu);
   zurueck.push({ gegen, wieder: vs, titel });
   if (zurueck.length > 200) zurueck.shift();
   vor.length = 0;
   setVerlauf({ zurueck: zurueck.length, vor: 0 });
   for (const f of nachEigenemSchritt) f({ wieder: vs, gegen });
 }
-function eigenAnwenden(v: Vorlage): void {
+/** sammeln: im Gerät erst gemeinsam merken (merkeWartend) – ein Schritt mit vielen Befehlen ist ein Schreibvorgang, nicht einer je Befehl. */
+function eigenAnwenden(v: Vorlage, sammeln?: Befehl[]): void {
   const b: Befehl = { ...v, werte: v.werte && { ...v.werte }, id: neueKennung(), gesehen: stand };
-  wartend.push(b);
+  wartendDazu(b);
   setWartendAnzahl(wartend.length);
-  schreibe((t) => t.objectStore('wartend').add({ befehl: b }));
+  if (sammeln) sammeln.push(b); else merkeWartend([b]);
   neuRechnen(b.objekt, b.objektId);
   void senden();
+}
+function merkeWartend(bs: Befehl[]): void {
+  if (!bs.length) return;
+  schreibe((t) => { const st = t.objectStore('wartend');
+    for (const b of bs) { const q = st.add({ befehl: b }); q.onsuccess = () => { const nr = q.result as number;
+      if (wegNachAdd.delete(b.id)) idb?.transaction(['wartend'], 'readwrite').objectStore('wartend').delete(nr); else nrVon.set(b.id, nr); }; } });
 }
 
 /** Einen Schritt außerhalb der Befehle in die Reihe von Rückgängig stellen (z. B. eine Datei verschoben) – dieselbe Reihe, dasselbe ↶. */
@@ -292,7 +344,7 @@ export function schrittExtern(titel: string, extern: NonNullable<Schritt['extern
   vor.length = 0;
   setVerlauf({ zurueck: zurueck.length, vor: 0 });
 }
-const zuruecknehmen = (s: Schritt) => { if (s.extern) void s.extern.zurueck().catch(fehlerMelden); else batch(() => { for (const g of s.gegen) eigenAnwenden(g); }); };
+const zuruecknehmen = (s: Schritt) => { if (s.extern) void s.extern.zurueck().catch(fehlerMelden); else { const neu: Befehl[] = []; block(() => { for (const g of s.gegen) eigenAnwenden(g, neu); }); merkeWartend(neu); } };
 export function rueckgaengig(): void {
   const s = zurueck.pop();
   if (!s) return;
@@ -316,7 +368,7 @@ export function wiederholen(): void {
   zurueck.push(s);
   setVerlauf({ zurueck: zurueck.length, vor: vor.length });
   if (s.extern) void s.extern.wieder().catch(fehlerMelden);
-  else batch(() => { for (const w of s.wieder) eigenAnwenden(w); });
+  else { const neu: Befehl[] = []; block(() => { for (const w of s.wieder) eigenAnwenden(w, neu); }); merkeWartend(neu); }
   hinweis(`Wiederholt: ${s.titel}`);
 }
 
@@ -341,9 +393,8 @@ async function senden(): Promise<void> {
       for (const e of r.ergebnis) {
         if (!e.fehler) { gesendet.add(e.id); continue; }
         // Der Server hat abgelehnt: die Änderung im Gerät zurücknehmen und Bescheid sagen.
-        const i = wartend.findIndex((w) => w.id === e.id);
-        if (i < 0) continue;
-        const [w] = wartend.splice(i, 1);
+        const w = wartendWeg(e.id);
+        if (!w) continue;
         schreibe((t) => loescheWartend(t, e.id));
         neuRechnen(w!.objekt, w!.objektId);
         hinweis(`Nicht gespeichert: ${e.fehler}`, { art: 'fehler' });

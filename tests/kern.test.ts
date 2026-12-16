@@ -1402,6 +1402,10 @@ test('GAEB: Hinweistext bleibt in seinem Titel, Kopfangaben (Nummer, Gliederung,
   assert.deepEqual([d.nummer, d.name, d.maske, d.eroeffnung, d.abgabeort], ['11', 'WDVS', '2:4:10', '2025-08-14', 'Büro Essen']);
   const pos = d.posten.map((x, i) => ({ id: x.kennung, werte: { oz: x.oz, art: x.art, kurztext: x.kurztext, langtext: x.langtext, menge: x.menge, einheit: x.einheit, reihe: i + 1 } }));
   assert.deepEqual(nachOz(pos).map((x) => x.werte.oz), ['01', '01.9', '01.9a', '01.10', '10', '10.0', '10.1'], 'Hinweise an ihrer Stelle – „9a“ vor „10“');
+  // gleich lange Nummern in ihrer Folge (16.12.2026, ORCA): ein Hinweis zwischen zwei Titeln bleibt dazwischen; verschieden lange: Positionen vor Untertiteln
+  const h = [{ werte: { oz: '0001', art: 'titel' } }, { werte: { oz: '0003', art: 'hinweis' } }, { werte: { oz: '0002', art: 'titel' } }, { werte: { oz: '0004', art: 'titel' } }];
+  assert.deepEqual(nachOz(h).map((x) => x.werte.oz), ['0001', '0002', '0003', '0004']);
+  assert.deepEqual(nachOz([{ werte: { oz: '01.01', art: 'titel' } }, { werte: { oz: '01.0010', art: 'normal' } }]).map((x) => x.werte.oz), ['01.0010', '01.01']);
   const x = g.lvAlsX83({ nummer: d.nummer ?? null, name: d.name, oz_maske: d.maske ?? null, eroeffnung: d.eroeffnung ?? null, abgabeort: d.abgabeort ?? null }, pos, 'A1').xml;
   assert.match(x, /RNoPart="10"><LblTx><p><span>Stundenlohn<\/span><\/p><\/LblTx><BoQBody><Itemlist><Remark/, 'Hinweis im Titel, vor der Position');
   assert.match(x, /<Name>11<\/Name><LblBoQ>WDVS<\/LblBoQ><BoQBkdn><Type>BoQLevel<\/Type><Length>2<\/Length><Num>Yes<\/Num><\/BoQBkdn><BoQBkdn><Type>Item<\/Type><Length>4</);

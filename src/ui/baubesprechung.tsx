@@ -6,7 +6,7 @@ import type { Werte } from '../kern/modell';
 import { heuteIso } from '../kern/datum';
 import { offeneVon } from '../module/post/baubesprechung';
 import { Unterliste } from './baukasten/unterliste';
-import { ausfuehrenMehrere, lebende } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
 import { darf, ich, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 
@@ -18,7 +18,7 @@ export function besprechungVorgabe(vorhandene: Zeile[], schon: Record<string, un
     uhrzeit: letzte?.naechste_uhrzeit ?? letzte?.uhrzeit ?? null, teilnehmer: letzte?.teilnehmer ?? null, teilnehmer_buero: letzte?.teilnehmer_buero ?? ich().id, teilnehmer_text: letzte?.teilnehmer_text ?? null };
 }
 
-const punkteVon = (id: string) => lebende('besprechungspunkt').filter((p) => p.werte.besprechung === id);
+const punkteVon = (id: string) => lebendeMit('besprechungspunkt', 'besprechung', id);
 
 export function BesprechungPunkte(p: { z: Zeile }): JSX.Element {
   const w = () => p.z.werte;

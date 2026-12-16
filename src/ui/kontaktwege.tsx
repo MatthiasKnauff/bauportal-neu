@@ -5,7 +5,7 @@ import { zeigeMenue } from './baukasten/kontextmenue';
 import { For, Show, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld } from '../kern/modell';
-import { ausfuehren, gemerkt, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
+import { ausfuehren, gemerkt, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { Dialog } from './baukasten/dialog';
@@ -26,7 +26,7 @@ const ARTEN: Record<string, { zeichen: string; titel: string; knopf: string; bez
 };
 const nur = (n: string) => String(n ?? '').replace(/[^\d+]/g, '');
 const wegeVon = (kontakt: string) => gemerkt('kontaktweg', `wege:${kontakt}`, () =>
-  lebende('kontaktweg').filter((w) => w.werte.kontakt === kontakt).sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0)));
+  [...lebendeMit('kontaktweg', 'kontakt', kontakt)].sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0)));
 
 /** Oben in der Karte: direkt anrufen, schreiben, hinfahren, ins Handy übernehmen. */
 export function KontaktOben(p: { kontakt: Zeile }) {

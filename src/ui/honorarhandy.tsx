@@ -12,7 +12,7 @@ import { FeldEingabe } from './baukasten/feld';
 import { druckOeffnen } from './druck';
 import { h, nkAufwandVon, zeitenVon } from './honorar';
 import { appOeffnen } from './sprung';
-import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 
@@ -87,7 +87,7 @@ function Auftrag(p: { z: Zeile }): JSX.Element {
       <Balken ist={k().istKosten} soll={k().netto} />
     </div>);
   const Z = (q: { t: string; w: string }) => <span class="mv-zeile"><span>{q.t}</span>{q.w}</span>;
-  const nk = () => lebende('honorar_nk').filter((n) => n.werte.auftrag === p.z.id).sort((x, y) => String(y.werte.datum ?? '').localeCompare(String(x.werte.datum ?? '')));
+  const nk = () => [...lebendeMit('honorar_nk', 'auftrag', p.z.id)].sort((x, y) => String(y.werte.datum ?? '').localeCompare(String(x.werte.datum ?? '')));
   const fahrt = () => (zeiten()?.je as Record<string, { min: number }> | undefined)?.fahrt?.min ?? 0;
   const NKART: Record<string, string> = { plot: 'Plotauftrag', fahrt: 'Fahrt', sonst: 'Sonstiges' };
   return (

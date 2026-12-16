@@ -12,7 +12,7 @@ import { gattungVon, insLvArt, quellenId, tuerenInsLv, type Gattung } from '../m
 import type { Gebaeudedaten } from '../module/ava/fensterzubehoer';
 import { traufhoehe } from '../module/gebaeudemodell/schaetzung';
 import { geltendeVersion } from './projekt';
-import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 /** Warum ein LV nicht mehr geändert wird – nach seinem Stand (Wunsch 07.12.2026: nicht immer „vergeben“) */
@@ -26,7 +26,7 @@ export const lvOffen = (lv: Zeile): boolean => !GESPERRT_WEIL[String(lv.werte.st
 export interface LvQuelle { id: string; titel: string; plan: (lv?: Zeile) => LvZeilePlan[];   // lv: für dessen Gliederung (Gebäudemodell, Kostenermittlung)
   teil?: boolean; bereit?: () => boolean }
 
-export const positionenVon = (lv: string) => lebende('lv_position').filter((z) => z.werte.lv === lv && !z.werte.nachtrag);
+export const positionenVon = (lv: string) => lebendeMit('lv_position', 'lv', lv).filter((z) => !z.werte.nachtrag);
 
 /** Die gewählte (sonst gültige, sonst erste) Version des Gebäudemodells. */
 export function modellVersion(projekt: string): Zeile | undefined {
@@ -96,7 +96,7 @@ export function direktZeilen(element: { id: string; werte: Zeile['werte'] }, g: 
   return z.map((x, i) => (i === 0 ? { ...x, schluessel: direktSchluessel(element.id, g) } : x));
 }
 /** Alle Quellen, die ein LV des Projekts speisen können. */
-export const quellenVon = (projekt: string): LvQuelle[] => [modellQuelle(projekt), ...lebende('tuerliste').filter((l) => l.werte.projekt === projekt).flatMap((l) => [tuerQuelle(l, 'fenster'), tuerQuelle(l, 'tuer')])];
+export const quellenVon = (projekt: string): LvQuelle[] => [modellQuelle(projekt), ...lebendeMit('tuerliste', 'projekt', projekt).flatMap((l) => [tuerQuelle(l, 'fenster'), tuerQuelle(l, 'tuer')])];
 
 const planFuer = (lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>) => (q.teil ? teilplan(q.plan(lv), positionenVon(lv.id), q.id, gewaehlt) : q.plan(lv));
 export const lvAbgleich = (lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>): Abgleich => abgleichen(planFuer(lv, q, gewaehlt), positionenVon(lv.id), q.id);
@@ -143,7 +143,7 @@ function lvBefehle(lv: Zeile, a: Abgleich, loeschen: string[] = []): Vorlage[] {
 /** Ein neues LV (noch nicht angelegt – der Befehl läuft mit dem Abgleich in einem Vorgang). */
 export function neuesLv(projekt: string, name: string): Zeile {
   // die nächste freie Nummer (wie bisher, nicht „Anzahl + 1“ – das ergab doppelte; doppelte lehnt der Server ab)
-  const nr = naechsteLaufnummer(lebende('lv').filter((l) => l.werte.projekt === projekt).map((l) => l.werte.nummer));
+  const nr = naechsteLaufnummer(lebendeMit('lv', 'projekt', projekt).map((l) => l.werte.nummer));
   return { id: neueKennung(), werte: { projekt, nummer: nr, name, status: 'bearbeitung' } } as unknown as Zeile;
 }
 

@@ -245,7 +245,8 @@ export function Tabelle(p: {
   };
   // Filterzeile: von außen gesteuert oder hier – dann zählt der Text, den die Zelle zeigt
   const [eigenerFilter, setEigenerFilter] = createSignal<Record<string, string>>({});
-  const filterZeile = () => !p.ohneFilterzeile;
+  // ohne eine einzige Zeile gibt es nichts zu filtern (16.12.2026) – die Filterzeile kommt mit der ersten Zeile; ist ein Filter gesetzt, bleibt sie
+  const filterZeile = () => !p.ohneFilterzeile && (p.zeilen.length > 0 || Object.values((p.onFilter ? p.filter : eigenerFilter()) ?? {}).some(Boolean));
   const filterText = (f: string) => (p.onFilter ? p.filter?.[f] : eigenerFilter()[f]) ?? '';
   const filterSetzen = (f: string, t: string) => (p.onFilter ? p.onFilter(f, t) : setEigenerFilter({ ...eigenerFilter(), [f]: t }));
   const gefiltert = createMemo(() => {

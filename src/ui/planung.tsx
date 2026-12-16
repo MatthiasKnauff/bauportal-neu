@@ -10,7 +10,7 @@ import { angabenAusGebaeude, assistent, katalogAus, type Angaben, type KLeistung
 import { teileAus } from '../module/bauzeitenplan/teile';
 import { gilt, type Feld } from '../kern/modell';
 import type { Zeile } from '../kern/befehl';
-import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
 import { darf, istAdmin, modell, neueKennung, ruf } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
 import { Dialog } from './baukasten/dialog';
@@ -36,7 +36,7 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
   // das Gebäude aus der gültigen Version des Gebäudemodells
   const gmVersion = () => lebende('version').find((x) => (p.gebaeudeVersion ? x.id === p.gebaeudeVersion : x.werte.projekt === p.projekt && x.werte.bereich === 'gebaeudemodell' && x.werte.gueltig));
   const geb = (): Zeile | undefined => { const v = gmVersion(); return v ? lebende('gebaeude').find((x) => x.werte.version === v.id) : undefined; };
-  const bauteile = () => { const v = gmVersion(); return v ? lebende('bauteil').filter((x) => x.werte.version === v.id) : []; };
+  const bauteile = () => { const v = gmVersion(); return v ? lebendeMit('bauteil', 'version', v.id) : []; };
   const geschosse = () => { const v = gmVersion(); return v ? lebende('geschoss').filter((x) => x.werte.version === v.id && Number(x.werte.ebene) >= 0).length : 0; };
   const gm = modell('gebaeude');
   const darfGeb = () => darf('gebaeude', 'schreiben');
@@ -107,7 +107,7 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
     ausfuehrenMehrere(vs as Parameters<typeof ausfuehrenMehrere>[0], `Vorlage „${String(v.werte.name ?? '')}“ laden`);
     setVorlageFenster(null);
   };
-  const vorlagen = () => lebende('planvorlage').sort((x, y) => String(x.werte.name).localeCompare(String(y.werte.name), 'de'));
+  const vorlagen = () => [...lebende('planvorlage')].sort((x, y) => String(x.werte.name).localeCompare(String(y.werte.name), 'de'));
 
   // ------------------------------------------------------------------ Leistungen
   const [suche, setSuche] = createSignal('');

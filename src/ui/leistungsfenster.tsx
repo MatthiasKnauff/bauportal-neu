@@ -15,7 +15,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { Farbwahl } from './baukasten/farbwahl';
 import { karteOeffnen } from './unterbau/kartendialog';
 import { planDerVersion, tagKurz, vorgaengerDaten } from './plandaten';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { fehlerMelden } from './unterbau/meldungen';
 
@@ -97,7 +97,7 @@ function Vorgaenger(p: { v: Zeile }) {
 
 /** Reiter des Fensters (Stellschraube fensterReiter der Karte) */
 export function leistungReiter(v: Zeile): AngabenReiter[] {
-  const gruppe = !!terminVon(v)?.gruppe, n = lebende('verknuepfung').filter((l) => l.werte.nach === v.id).length, mitAbs = !gruppe && Number(v.werte.dauer ?? 0) > 1;
+  const gruppe = !!terminVon(v)?.gruppe, n = lebendeMit('verknuepfung', 'nach', v.id).length, mitAbs = !gruppe && Number(v.werte.dauer ?? 0) > 1;
   return [
     { titel: 'Allgemein', felder: [], dazu: (z) => <Allgemein v={z} /> },
     { titel: n ? `Vorgänger (${n})` : 'Vorgänger', felder: [], dazu: (z) => <Vorgaenger v={z} /> },

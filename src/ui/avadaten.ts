@@ -11,7 +11,7 @@ import { standAus, zeilenBis } from '../module/ava/aufmass';
 import { epAus } from '../module/ava/freigabe';
 import { lvAlsPlanung, lvAlsX83, lvAlsX86 } from '../module/ava/gaeb';
 import { herunterladen } from './baukasten/herunterladen';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht, wirksameWerte } from './unterbau/abgleich';
 import { NACHTRAGSSTAENDE } from '../module/ava/beipackzettel';
 import { heuteIso } from '../kern/datum';
 import { projektTitel } from '../kern/werttext';
@@ -21,28 +21,28 @@ export const lvName = (id: unknown): string => { const l = sicht.lv?.[String(id 
 
 export const name = (kontakt: unknown) => String(sicht.kontakt?.[String(kontakt ?? '')]?.werte.name ?? 'Bieter:in');
 /** Positionen der Ausschreibung (ohne Nachträge) – Preisspiegel, Summen, GAEB. */
-export const positionenVon = (lv: string) => nachOz(lebende('lv_position').filter((p) => p.werte.lv === lv && ausgeschrieben(p)));
+export const positionenVon = (lv: string) => nachOz(lebendeMit('lv_position', 'lv', lv).filter((p) => ausgeschrieben(p)));
 /** Alle Positionen eines Auftrags, mit Nachträgen – Aufmaß und Abrechnung. */
-export const allePositionenVon = (lv: string) => nachOz(lebende('lv_position').filter((p) => p.werte.lv === lv));
+export const allePositionenVon = (lv: string) => nachOz([...lebendeMit('lv_position', 'lv', lv)]);
 /** Bedingungen der Rechnungen eines LV: Vertragsbedingungen (mit Erben) und Nachlass, Skonto des beauftragten Angebots. */
 export const bedingungenVon = (lv: string): Bedingungen => bedingungenAus(wirksameWerte(modell('lv'), sicht.lv?.[lv]?.werte), angeboteVon(lv).find((a) => a.werte.beauftragt === true)?.werte,
-  lebende('zahlung').filter((z) => z.werte.lv === lv).map((z) => z.werte));
-export const angeboteVon = (lv: string) => lebende('angebot').filter((a) => a.werte.lv === lv).sort((a, b) => name(a.werte.bieter).localeCompare(name(b.werte.bieter), 'de'));
+  lebendeMit('zahlung', 'lv', lv).map((z) => z.werte));
+export const angeboteVon = (lv: string) => [...lebendeMit('angebot', 'lv', lv)].sort((a, b) => name(a.werte.bieter).localeCompare(name(b.werte.bieter), 'de'));
 /** Preise eines LV: „angebot:position“ → Eintrag. */
 export const preiseVon = (angebote: Zeile[]) => { const ids = new Set(angebote.map((a) => a.id)); return new Map(lebende('angebot_preis').filter((x) => ids.has(String(x.werte.angebot))).map((x) => [`${x.werte.angebot}:${x.werte.position}`, x])); };
 /** EP des Auftrags je Position (Nachtragspositionen: ihr eigener EP) – null: kein Preis. */
 export const epVon = (lvId: string) => { const ang = angeboteVon(lvId); return epAus(ang, [...preiseVon(ang).values()]); };
 
-const rechnungenDes = (lvId: string) => lebende('rechnung').filter((r) => r.werte.lv === lvId).sort((a, b) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')));
+const rechnungenDes = (lvId: string) => [...lebendeMit('rechnung', 'lv', lvId)].sort((a, b) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')));
 /** Aufgemessene Menge je Position bis heute (alle Aufmaße des LV) – Leistungsstand und Karte der Position. */
-export const aufmassStand = (lvId: string, rechnungen = rechnungenDes(lvId)) => standAus(zeilenBis(lebende('aufmass').filter((a) => a.werte.lv === lvId), rechnungen, null));
+export const aufmassStand = (lvId: string, rechnungen = rechnungenDes(lvId)) => standAus(zeilenBis(lebendeMit('aufmass', 'lv', lvId), rechnungen, null));
 
 /** Die Zahlen eines LV an einer Stelle (Karte, Aufträge, Kostenkontrolle): Schätzung, bestes Angebot, Auftrag, Nachträge, abgerechnet. */
 export interface LvZahlen { schaetzung: number; bestes: number | null; besterAngebot: string | null; besterBieter: string; auftrag: Zeile | undefined; haupt: number; nachlass: number; stand: Auftragsstand; leistung: number; abgerechnet: number; rechnungen: number; angebote: number /* gewertete Angebote */ }
 export function lvZahlen(lvId: string): LvZahlen {
   const angebote = angeboteVon(lvId);
   const z = lvZahlenAus({ lv: sicht.lv?.[lvId], positionen: allePositionenVon(lvId), angebote, preise: [...preiseVon(angebote).values()],
-    nachtraege: lebende('nachtrag').filter((n) => n.werte.lv === lvId), rechnungen: rechnungenDes(lvId), aufmass: lebende('aufmass').filter((a) => a.werte.lv === lvId) });
+    nachtraege: lebendeMit('nachtrag', 'lv', lvId), rechnungen: rechnungenDes(lvId), aufmass: lebendeMit('aufmass', 'lv', lvId) });
   return { ...z, auftrag: z.auftrag as Zeile | undefined, besterBieter: name(angebote.find((a) => a.id === z.besterAngebot)?.werte.bieter) };
 }
 
@@ -77,7 +77,7 @@ export function gpMit(q: Zeile, menge: (y: Zeile) => number = lvMenge, ep: (y: Z
 
 /** Neuer Nachtrag des LV („N3“, angemeldet heute) als Befehl – für „Nachtrag anlegen“ (Aufträge, Aufmaß) und NT am Gliederungspunkt. */
 export function nachtragNeu(lv: Zeile, name: string): { id: string; nr: string; befehl: Vorlage } {
-  const nr = naechsterNachtrag(lebende('nachtrag').filter((n) => n.werte.lv === lv.id)), id = neueKennung();
+  const nr = naechsterNachtrag(lebendeMit('nachtrag', 'lv', lv.id)), id = neueKennung();
   return { id, nr, befehl: { objekt: 'nachtrag', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt ?? null, lv: lv.id, nummer: nr, name, stand: 'angemeldet', angemeldet: heuteIso() } } };
 }
 
@@ -99,7 +99,7 @@ export function nachtragAnlegen(lv: Zeile, name: string, positionen: Record<stri
 
 /** Stand eines LV aus seinen Daten (module/ava/lvstand.ts, Wunsch 09.12.2026: nicht mehr von Hand) – „aufgehoben“ setzt nur „Nicht vergeben“. */
 export function lvStandVon(lv: Zeile): LvStand {
-  const ang = lebende('angebot').filter((a) => a.werte.lv === lv.id), mitPreis = new Set([...preiseVon(ang).values()].map((x) => String(x.werte.angebot)));
+  const ang = lebendeMit('angebot', 'lv', lv.id), mitPreis = new Set([...preiseVon(ang).values()].map((x) => String(x.werte.angebot)));
   return lvStand({ aufgehoben: lv.werte.status === 'aufgehoben', angeschrieben: ang.filter((a) => a.werte.angeschrieben).length,
     eingegangen: ang.filter((a) => a.werte.eingang || mitPreis.has(a.id)).length, vergeben: ang.some((a) => a.werte.beauftragt === true),
     abgerechnet: !lv.werte.auftrag_ruht && lebende('rechnung').some((r) => r.werte.lv === lv.id) });

@@ -15,21 +15,21 @@ import { angeboteVon, bedingungenVon, epVon } from './avadaten';
 import { sicherheitStand } from '../module/ava/rechnung';
 import { geld } from '../kern/werttext';
 export { epVon };
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { hinweis } from './unterbau/meldungen';
 import { heuteIso as heute, heuteIso } from '../kern/datum';
 
 /** Gewählte Rechnung (Aufmaßprüfung, Rechnungen) – sonst die offene. */
 export const [rechnungWahl, setRechnungWahl] = createSignal<string | null>(null);
 
-export const rechnungenVon = (lvId: string) => reihe(lebende('rechnung').filter((r) => r.werte.lv === lvId));
+export const rechnungenVon = (lvId: string) => reihe(lebendeMit('rechnung', 'lv', lvId));
 type E = { id: string; werte: Werte };
-export const zeilenDer = (r: E) => lebende('rechnungszeile').filter((z) => z.werte.rechnung === r.id);
+export const zeilenDer = (r: E) => lebendeMit('rechnungszeile', 'rechnung', r.id);
 
 /** Leistungsstand netto, wie die Prüfung ihn gerade ergibt (Rechnung in module/ava/freigabe.ts). */
 export function leistungJetzt(r: E, ep = epVon(String(r.werte.lv ?? ''))): number {
   const lvId = String(r.werte.lv ?? '');
-  return leistungAus({ rechnungen: rechnungenVon(lvId), positionen: abrechenbar(lebende('lv_position').filter((q) => q.werte.lv === lvId), lebende('nachtrag').filter((n) => n.werte.lv === lvId), NUR_BEAUFTRAGTE(sicht.buero?.[BUERO_ID]?.werte)), aufmass: lebende('aufmass').filter((a) => a.werte.lv === lvId), zeilen: zeilenDer(r) }, r, ep);
+  return leistungAus({ rechnungen: rechnungenVon(lvId), positionen: abrechenbar(lebendeMit('lv_position', 'lv', lvId), lebendeMit('nachtrag', 'lv', lvId), NUR_BEAUFTRAGTE(sicht.buero?.[BUERO_ID]?.werte)), aufmass: lebendeMit('aufmass', 'lv', lvId), zeilen: zeilenDer(r) }, r, ep);
 }
 
 /** Zurücknehmen nur bei der letzten geprüften Rechnung ihrer Kette (spätere bauen sonst darauf auf). */
@@ -48,7 +48,7 @@ export function abschliessen(r: Zeile): void {
   hinweis(`Geprüft: Leistungsstand netto ${betrag.toLocaleString('de-DE', { minimumFractionDigits: 2 })} € – ${nachAufmass(r) ? 'das Aufmaß steht fest' : 'der Betrag steht fest'}.`);
 }
 export function zuruecknehmen(r: Zeile): void {
-  const fest = nachAufmass(r) && ketteVon(r) !== null ? lebende('aufmass').filter((z) => z.werte.rechnung === r.id) : [];
+  const fest = nachAufmass(r) && ketteVon(r) !== null ? lebendeMit('aufmass', 'rechnung', r.id) : [];
   ausfuehrenMehrere([...fest.map((z) => ({ objekt: 'aufmass', art: 'aendern' as const, objektId: z.id, werte: { rechnung: null } })),
     { objekt: 'rechnung', art: 'aendern', objektId: r.id, werte: { status: 'offen', geprueft_am: null } }], `Prüfung ${String(r.werte.nummer ?? '')} zurückgenommen`);
 }
@@ -63,7 +63,7 @@ export function aufmassVon(lvId: () => string | undefined) {
   const auftrag = createMemo(() => (lvId() ? angeboteVon(lvId()!).find((a) => a.werte.beauftragt === true) : undefined));
   const epf = createMemo(() => (lvId() ? epVon(lvId()!) : () => null));
   const ep = (q: Zeile) => epf()(q);
-  const firma = createMemo(() => new Map(lebende('rechnungsmenge').filter((m) => m.werte.rechnung === r()?.id).map((m) => [String(m.werte.position), m])));
+  const firma = createMemo(() => new Map(lebendeMit('rechnungsmenge', 'rechnung', r()?.id).map((m) => [String(m.werte.position), m])));
   const fest = () => !!r() && istGeprueft(r()!);
   /** Zeilen dieser Rechnung für eine Position – nur ihre, nie die früherer Rechnungen (09.12.2026): offen die laufenden, geprüft und
    *  bei Stundenlohn ihre eigenen. Was früher aufgemessen wurde, steht nur als Summe in „bis zur vorigen“. */

@@ -20,7 +20,7 @@ import { druckOeffnen } from './druck';
 import { NachtragsangebotFenster, nachtragsangebotEinlesen } from './nachtragsangebot';
 import { pruefablaufFuer } from './nachtragsakte';
 import { FreiVergebenFenster, freiVergebenKnopf } from './rechnungen';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 
@@ -35,7 +35,7 @@ export function Auftraege(m: Mitte): JSX.Element {
     const x = preise().get(`${auftrag()?.id}:${q.id}`); return x && x.werte.ep != null && x.werte.ep !== '' ? zahl(x.werte.ep) : null;
   };
   // abgerechnet: Stand des Aufmaßes (alle Rechnungen und das laufende) – wie die Kennzahl „Leistungsstand“
-  const stand = createMemo(() => standAus(zeilenBis(lebende('aufmass').filter((a) => a.werte.lv === lv()?.id), lebende('rechnung').filter((r) => r.werte.lv === lv()?.id), null)));
+  const stand = createMemo(() => standAus(zeilenBis(lebendeMit('aufmass', 'lv', lv()?.id), lebendeMit('rechnung', 'lv', lv()?.id), null)));
   const geprueft = (q: Zeile) => stand().get(q.id) ?? null;
   // Ein beauftragter Nachtrag ist Vertragsinhalt wie der Hauptauftrag (wie bisher einzeln gesperrt) – erst den Stand zurücksetzen
   const ntBeauftragt = (q: Zeile) => sicht.nachtrag?.[String(q.werte.nachtrag ?? '')]?.werte.stand === 'beauftragt';
@@ -69,7 +69,7 @@ export function Auftraege(m: Mitte): JSX.Element {
     zeile('Prognose (dazu offene Nachträge)', () => z()?.stand.prognose),
   ];
   // ---------- Nachträge anlegen (Gliederungspunkt „N1 …“ und Positionen darunter) ----------
-  const nachtraege = () => (lv() ? lebende('nachtrag').filter((n) => n.werte.lv === lv()!.id) : []);
+  const nachtraege = () => (lv() ? lebendeMit('nachtrag', 'lv', lv()!.id) : []);
   const ntGliederung = () => {
     if (!lv() || !auftrag()) return;
     const n = nachtragAnlegen(lv()!, 'Neuer Nachtrag');
@@ -113,7 +113,7 @@ export function Auftraege(m: Mitte): JSX.Element {
     return [{ titel: `Positionen zu ${nr} hinzufügen`, gesperrt: n.werte.stand === 'beauftragt', tun: () => { setLvZeiger(q.id); ntPosition(); } },
       { titel: `Stand ${nr}`, unter: NACHTRAGSSTAENDE.map((s) => ({ titel: s.titel, an: n.werte.stand === s.wert, tun: () => nachtragStandSetzen(n, s.wert) })) },
       ...(darf('lv_position', 'loeschen') ? [{ titel: `Nachtrag ${nr} löschen`, gefahr: true, gesperrt: n.werte.stand === 'beauftragt', tun: () => ausfuehrenMehrere([
-        ...lebende('lv_position').filter((x) => x.werte.nachtrag === n.id).map((x) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: x.id })),
+        ...lebendeMit('lv_position', 'nachtrag', n.id).map((x) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: x.id })),
         { objekt: 'nachtrag', art: 'loeschen', objektId: n.id }], `Nachtrag ${nr} löschen`) }] : [])]; };
   const menue = (q: Zeile): Menuepunkt[] => { const n = ntDerZeile(q);
     return n && darf('lv_position', 'loeschen') && n.werte.stand !== 'beauftragt' ? [{ titel: 'Diese Nachtragsposition löschen', gefahr: true, tun: () => ausfuehren({ objekt: 'lv_position', art: 'loeschen', objektId: q.id }, 'Nachtragsposition löschen') }] : []; };

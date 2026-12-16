@@ -77,7 +77,7 @@ const HINWEIS = 'Klick wählt · Strg+Klick dazu/weg · Umschalt+Klick von–bis
 /** Reiter „Kataloge“ rechts im LV (wie bisher; Knopf „Kataloge“ in der Menüleiste öffnet ihn). */
 export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const g = gemerkt();
-  const projekte = () => lebende('projekt').sort((a, b) => Number(b.id === p.ziel.werte.projekt) - Number(a.id === p.ziel.werte.projekt) || nachNummer(a, b));
+  const projekte = () => [...lebende('projekt')].sort((a, b) => Number(b.id === p.ziel.werte.projekt) - Number(a.id === p.ziel.werte.projekt) || nachNummer(a, b));
   // Projekte als Quelle (Wunsch 14.12.2026): oben nur die eigenen aktiven (dazu dieses und das gewählte), alle anderen über die Suche darunter
   const meine = createMemo(() => new Set(lebende('projekt_mitglied').filter((m) => m.werte.benutzer === ich().id).map((m) => String(m.werte.projekt))));
   const obenProjekt = (x: Zeile) => x.id === p.ziel.werte.projekt || x.id === quelle() || (meine().has(x.id) && (x.werte.status ?? 'aktiv') === 'aktiv');

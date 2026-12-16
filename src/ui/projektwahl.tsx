@@ -6,7 +6,7 @@ import { projektNummer, projektTitel } from '../kern/werttext';
 import { projektordnerFragen } from './projektordner';
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { ausfuehren, sicht, lebende } from './unterbau/abgleich';
+import { ausfuehren, sicht, lebende, lebendeMit } from './unterbau/abgleich';
 import { darf, ich, istAdmin, modell, neueKennung, ruf } from './unterbau/api';
 import { rolleId } from '../kern/rechte';
 import { NeuFenster, alsFensterOeffnen } from './baukasten/detailkarte';
@@ -124,7 +124,7 @@ function WahlFenster(p: { unter?: HTMLElement; onZu: () => void; onNeu: (werte: 
   };
   let liste!: HTMLDivElement;
   const rollen = () => queueMicrotask(() => liste.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }));
-  const bauleitung = (id: string) => lebende('projekt_mitglied').filter((m) => m.werte.projekt === id).map((m) => sicht.benutzer?.[String(m.werte.benutzer)])
+  const bauleitung = (id: string) => lebendeMit('projekt_mitglied', 'projekt', id).map((m) => sicht.benutzer?.[String(m.werte.benutzer)])
     .filter((b) => b && b.werte.rolle === rolleId('bauleitung')).map((b) => String(b!.werte.name)).join(', ');
   const karte = (x: Zeile) => `https://www.google.com/maps?q=${encodeURIComponent(adresse(x) || String(x.werte.name))}&hl=de&z=14&output=embed`;
 

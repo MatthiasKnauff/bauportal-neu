@@ -8,7 +8,7 @@ import { abgleichen, quelleVon, skizzeFuer, standVon, type LvZeilePlan } from '.
 import { PLATZ_FELDER, bemNach, freitextRueckfluss, gattungVon, quelleLesen, textRueckfluss, type Gattung } from '../module/ava/tueren';
 import { istText } from '../kern/lvarten';
 import { skizzeImg } from '../kern/druck';
-import { ausfuehren, ausfuehrenMehrere, lebende, nachEigenemSchritt, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebendeMit, nachEigenemSchritt, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { karteImFenster, karteOeffnen } from './unterbau/kartendialog';
 import { direktPlan, direktSchluessel, direktZeilen, kgWerte, lvAbgleichBefehle, lvOffen, tuerPlan, tuerQuelle } from './lvquelle';
@@ -97,7 +97,7 @@ nachEigenemSchritt.add(({ wieder }) => {
     const neu: Zeile['werte'] = z.schluessel !== p.werte.quelle ? { quelle: z.schluessel } : {};
     const plan = [{ ...z, schluessel: String(p.werte.quelle) }, ...zeilen.slice(1)], lv = sicht.lv?.[String(p.werte.lv ?? '')];
     // Zubehör (Fensterbank, Rollladen …) als eigene Positionen dahinter – neu anlegen bis zur Vergabe (danach: Nachtrag)
-    const da = lebende('lv_position').filter((x) => x.werte.lv === p.werte.lv), a = abgleichen(plan, da, quelleVon(p));
+    const da = lebendeMit('lv_position', 'lv', p.werte.lv), a = abgleichen(plan, da, quelleVon(p));
     const offen = !!lv && !lv.geloescht && lvOffen(lv);
     // kommt Zubehör dazu oder fällt weg, geht es über den Abgleich des LV (einsortieren hinter die Position, nummerieren) – am Element
     // wieder ausgeschaltetes Zubehör wird gelöscht, nicht auf Menge 0 gesetzt (Wunsch 11.12.2026)

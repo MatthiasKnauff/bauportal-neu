@@ -10,7 +10,7 @@ import { auftragAus, rechne } from '../module/honorar/rechnen';
 import type { Anpassung } from './baukasten/anpassung';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
-import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { ordnerName } from '../kern/ablageordner';
 import { AlleDateien, ordnerFestlegen } from './dateien';
 import { Rahmen } from './baukasten/rahmen';
@@ -23,7 +23,7 @@ import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { euro0 } from '../kern/werttext';
 import { Mittetext } from './baukasten/leereseite';
 
-const ueberschlaegeVon = (id: string) => lebende('honorar_ueberschlag').filter((u) => u.werte.akquise === id);
+const ueberschlaegeVon = (id: string) => lebendeMit('honorar_ueberschlag', 'akquise', id);
 
 function Umwandeln(p: { z: Zeile; onZu: () => void }) {
   const [nummer, setNummer] = createSignal(naechsteNummer(lebende('projekt').map((x) => String(x.werte.nummer || x.werte.name || ''))) || 'A001');

@@ -23,7 +23,7 @@ import { druckOeffnen } from './druck';
 import { NICHT_GRUENDE } from '../module/ava/beipackzettel';
 import { ergaenzungen } from '../kern/textergaenzung';
 import { fehlendeAngaben, fehlendeText } from '../module/ava/bieterangaben';
-import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
 import { darf, modell, neueKennung, ruf } from './unterbau/api';
 import { freigeben } from './freigaben';
 import { verweisNeu } from './baukasten/feld';
@@ -74,7 +74,7 @@ export function Preisspiegel(m: Mitte): JSX.Element {
   const fehlendeVon = (a: Zeile, pos: Zeile[]) => fehlendeAngaben(pos.map((q) => ({ id: q.id, oz: String(q.werte.oz ?? ''), langtext: String(q.werte.langtext ?? '') })),
     (id) => { const x = preise().get(`${a.id}:${id}`)?.werte.angaben; return x == null ? undefined : String(x); }, (id) => preis(a.id, id) != null);
   // wie bisher geplant: die Telefonnotizen der Bieter:in im Tooltip über ihrem Namen (die letzten drei)
-  const telefon = (a: Zeile) => { const n = lebende('telefonnotiz').filter((x) => x.werte.angebot === a.id).sort((x, y) => String(y.werte.zeit ?? '').localeCompare(String(x.werte.zeit ?? ''))).slice(0, 3);
+  const telefon = (a: Zeile) => { const n = [...lebendeMit('telefonnotiz', 'angebot', a.id)].sort((x, y) => String(y.werte.zeit ?? '').localeCompare(String(x.werte.zeit ?? ''))).slice(0, 3);
     return n.length ? `\nTelefonnotizen:\n${n.map((x) => `${datumText(String(x.werte.zeit ?? '').slice(0, 10))} ${String(x.werte.text ?? '')}`).join('\n')}` : ''; };
   const fragtNachAngaben = createMemo(() => positionen().some((q) => ergaenzungen(String(q.werte.langtext ?? '')).some((e) => e.pflicht)));
   const bieterSpalte = (a: Zeile): BaumSpalte => ({

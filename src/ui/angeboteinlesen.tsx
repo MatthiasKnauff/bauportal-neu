@@ -13,7 +13,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe, Schalter } from './baukasten/feld';
 import { DOKUMENTE, vorschlagAus } from './dateilesen';
-import { ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { lvName } from './avadaten';
@@ -33,7 +33,7 @@ const NEU = 'neu';
 const EP: Feld = { name: 'ep', titel: 'EP', art: 'zahl', geld: true };
 
 function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
-  const lvs = () => lebende('lv').filter((l) => l.werte.projekt === p.a.projekt).sort(nachNummer);
+  const lvs = () => [...lebendeMit('lv', 'projekt', p.a.projekt)].sort(nachNummer);
   const [lv, setLv] = createSignal<string>(p.a.lv && sicht.lv?.[p.a.lv] ? p.a.lv : NEU);
   const [bieter, setBieter] = createSignal<string | null>(p.a.bieter);
   const [mitPositionen, setMitPositionen] = createSignal(true), [mitAngebot, setMitAngebot] = createSignal(true);
@@ -71,7 +71,7 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
       projekt: p.a.projekt, lv: { id: lvId, ...(lv() === NEU ? { neu: { name: name().trim(), nummer: nr(), gewerk: gewerk() ? String(gewerk()) : null } } : {}) },
       positionen: mitPositionen(), angebot: mitAngebot() ? { bieter: bieter()!, vorhanden: vh?.id ?? null, eingang: heuteIso() } : null,
       ...(mitAngebot() && vergeben() ? { vergeben: { datum: heuteIso(), ep: ep() } } : {}),
-    }, positionen(), vh ? lebende('angebot_preis').filter((x) => x.werte.angebot === vh.id).map((x) => ({ id: x.id, position: String(x.werte.position) })) : [], neueKennung);
+    }, positionen(), vh ? lebendeMit('angebot_preis', 'angebot', vh.id).map((x) => ({ id: x.id, position: String(x.werte.position) })) : [], neueKennung);
     ausfuehrenMehrere(e.befehle, mitAngebot() ? `Angebot ${vergeben() ? 'eingelesen und vergeben' : 'eingelesen'}: ${verweisname('kontakt', bieter()!)}` : `LV-Vorlage aus ${datei()}`);
     p.onZu(); p.a.onFertig?.(lvId);
     hinweis([lv() === NEU ? `LV „${name().trim()}“ angelegt` : '', e.neuePositionen || e.titel ? `${e.titel} Titel und ${e.neuePositionen} Positionen ins LV` : '',

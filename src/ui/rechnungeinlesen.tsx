@@ -23,7 +23,7 @@ import { Dialog } from './baukasten/dialog';
 import { FeldEingabe, Schalter } from './baukasten/feld';
 import { DOKUMENTE, type Gelesen } from './dateilesen';
 import { dokumenteAblegen } from './dokumentablage';
-import { ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { spaltenZiehbar } from './baukasten/spalten';
@@ -61,7 +61,7 @@ export async function lesen(f: File): Promise<Quelle | null> {
 function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
   const [q, setQ] = createSignal<Quelle | null>(null), [liest, setLiest] = createSignal(false);
   const kontakte = createMemo(() => lebende('kontakt').filter((k) => k.werte.art !== 'person').sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de')));
-  const lvs = createMemo(() => lebende('lv').filter((l) => l.werte.projekt === p.projekt).sort(nachNummer));
+  const lvs = createMemo(() => [...lebendeMit('lv', 'projekt', p.projekt)].sort(nachNummer));
   const [firma, setFirma] = createSignal<string | null>(p.lv ? String(auftragVon(p.lv)?.werte.bieter ?? '') || null : null);
   const [lv, setLv] = createSignal<string>(p.lv ?? '');
   const [art, setArt] = createSignal('abschlag'), [nummer, setNummer] = createSignal(''), [datum, setDatum] = createSignal(''), [betrag, setBetrag] = createSignal<number | null>(null);
@@ -112,7 +112,7 @@ function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
       lv: { id: lvId, ...(lvNeu() ? { neu: { name: name().trim(), nummer: nr(), gewerk: null } } : {}) }, positionen: lvNeu() || mitPositionen(),
       angebot: angebot ? { bieter: firma()!, vorhanden: vh?.id ?? null, eingang: heuteIso() } : null, auftrag: angebot && mitAuftrag(),
       rechnung: { art: art(), nummer: nummer().trim(), datum: datum(), betrag: betrag(), firma: firma(), eingang: heuteIso() }, ohne,
-    }, p.projekt, positionen(), vh ? lebende('angebot_preis').filter((a) => a.werte.angebot === vh.id).map((a) => ({ id: a.id, position: String(a.werte.position) })) : [], neueKennung, x.auslese);
+    }, p.projekt, positionen(), vh ? lebendeMit('angebot_preis', 'angebot', vh.id).map((a) => ({ id: a.id, position: String(a.werte.position) })) : [], neueKennung, x.auslese);
     ausfuehrenMehrere(e.befehle, `Rechnung ${nummer() || x.name} eingelesen`);
     p.onZu();
     hinweis([`Rechnung ${nummer() || ''} von ${verweisname('kontakt', firma()!)} angelegt`.replace('  ', ' '), lvNeu() ? `LV „${name().trim()}“ mit ${e.neuePositionen} Positionen` : e.neuePositionen ? `${e.neuePositionen} Positionen ins LV` : '',
@@ -193,8 +193,8 @@ export function belegDazu(r: Zeile): void {
     const w = r.werte, leer = (v: unknown) => v == null || v === '';
     const kopf = { ...(leer(w.nummer) && x.r.nummer ? { nummer: x.r.nummer } : {}), ...(leer(w.datum) && x.r.datum ? { datum: x.r.datum } : {}), ...(leer(w.betrag) && x.r.netto ? { betrag: x.r.netto } : {}),
       ...(x.auslese ? { auslese: JSON.stringify(x.auslese) } : {}) };
-    const pos = nachOz(lebende('lv_position').filter((q) => q.werte.lv === lvId));
-    const da = new Map(lebende('rechnungsmenge').filter((m) => m.werte.rechnung === r.id).map((m) => [String(m.werte.position), m]));
+    const pos = nachOz(lebendeMit('lv_position', 'lv', lvId));
+    const da = new Map(lebendeMit('rechnungsmenge', 'rechnung', r.id).map((m) => [String(m.werte.position), m]));
     const t = mengenZuordnen(x.r.zeilen.filter((z) => z.oz).map((z) => ({ oz: z.oz, menge: z.menge })), pos).treffer;
     const m = lv ? mengenBefehle(t, lv, r.id, da) : [];
     ausfuehrenMehrere([...(Object.keys(kopf).length ? [{ objekt: 'rechnung', art: 'aendern' as const, objektId: r.id, werte: kopf }] : []), ...m], `Rechnung der Firma gelesen: ${f.name}`);

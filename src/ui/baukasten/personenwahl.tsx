@@ -8,7 +8,7 @@
 // wechselt ein Klick: nicht gewählt → gewählt → nicht (durchgestrichen) → nicht gewählt.
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import { Auswahlliste, type Option } from './auswahlliste';
-import { lebende, verweisname } from '../unterbau/abgleich';
+import { lebende, lebendeMit, verweisname } from '../unterbau/abgleich';
 import { holen, merken } from '../unterbau/speicher';
 import type { Werte } from '../../kern/modell';
 import { OHNE, TEAM, personenTeile, teamLeute } from '../../kern/personen';
@@ -59,7 +59,7 @@ export function PersonenWahl(p: { id: string; titel: string; wert: string; gespe
     const frei = leute().filter((b) => !drin().has(b.wert) && !teile().ohne.includes(b.wert)), schon = new Set<string>(), aus = (gruppe: string, ids: string[]) => {
       const s = new Set(ids); const r = frei.filter((b) => s.has(b.wert) && !schon.has(b.wert)).map((b) => ({ ...b, gruppe })); r.forEach((b) => schon.add(b.wert)); return r; };
     const projekt = String(p.zusammenhang?.projekt ?? '');
-    const beteiligt = projekt ? lebende('projekt_mitglied').filter((m) => m.werte.projekt === projekt).map((m) => String(m.werte.benutzer)) : [];
+    const beteiligt = projekt ? lebendeMit('projekt_mitglied', 'projekt', projekt).map((m) => String(m.werte.benutzer)) : [];
     const oft = Object.entries(holen<Record<string, number>>(OFT, {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([i]) => i);
     return [...teams().filter((t) => (p.teams ? !teile().teams.includes(t.id) && !teile().ohneTeams.includes(t.id) : t.leute.some((i) => !drin().has(i)))).map((t) => ({ wert: `team:${t.id}`, titel: `${t.titel} (${t.leute.length})`, gruppe: p.teams ? 'Teams' : 'Teams – alle einsetzen' })),
       ...aus('Am Projekt beteiligt', beteiligt), ...aus('Oft gewählt', oft), ...aus('Alle', frei.map((b) => b.wert))];

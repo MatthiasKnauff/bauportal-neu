@@ -13,7 +13,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { UnterschriftFenster } from './baukasten/unterschrift';
 import { fotosHochladen } from './baukasten/bilder';
 import { dateiWaehlen } from './baukasten/dateiwahl';
-import { ausfuehren, ausfuehrenMehrere, fest, lebende, sicht, verweisname } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, fest, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { druckOeffnen } from './druck';
@@ -60,7 +60,7 @@ function Ablauf(p: { id: string }) {
   const z = () => sicht.abnahme![p.id]!;
   const w = () => z().werte;
   const m = modell('abnahme');
-  const maengel = () => lebende('abnahme_mangel').filter((x) => x.werte.abnahme === p.id);
+  const maengel = () => lebendeMit('abnahme_mangel', 'abnahme', p.id);
   const zu = () => fest('abnahme', w());
   const schreiben = () => darf('abnahme', 'schreiben');
   const setzen = (werte: Werte, titel: string) => ausfuehren({ objekt: 'abnahme', art: 'aendern', objektId: p.id, werte }, titel);
@@ -191,9 +191,9 @@ function Ablauf(p: { id: string }) {
  *  derselbe Baustein (Wunsch 15.12.2026: in der Karte fehlten die Mängel). */
 export function AbnahmeMaengel(p: { id: string }): JSX.Element {
   const w = () => sicht.abnahme?.[p.id]?.werte ?? {};
-  const maengel = () => lebende('abnahme_mangel').filter((x) => x.werte.abnahme === p.id);
+  const maengel = () => lebendeMit('abnahme_mangel', 'abnahme', p.id);
   const zu = () => fest('abnahme', w());
-  const fotos = (mangel: string) => lebende('foto').filter((f) => f.werte.teil === mangel);
+  const fotos = (mangel: string) => lebendeMit('foto', 'teil', mangel);
   const fotosDazu = (mangel: string, dateien: File[]) => void fotosHochladen('/api/foto', { projekt: w().projekt ?? null, bezug_objekt: 'abnahme', bezug: p.id, teil: mangel }, dateien);
   const ausBautagebuch = () => { const da = new Set(maengel().map((x) => String(x.werte.eintrag ?? '')));
     return w().firma ? lebende('bericht_eintrag').filter((e) => e.werte.projekt === w().projekt && e.werte.firma === w().firma && e.werte.art === 'mangel' && e.werte.erledigt !== true && !da.has(e.id)) : []; };
@@ -218,7 +218,7 @@ export function AbnahmeMaengel(p: { id: string }): JSX.Element {
 /** Unter der Erklärung: der Satz zur Mängelliste (steht von selbst dabei, sobald es Mängel gibt) und die Gewährleistungsfrist. */
 export function ErklaerungHinweis(p: { id: string }): JSX.Element {
   const w = () => sicht.abnahme?.[p.id]?.werte ?? {};
-  const n = () => lebende('abnahme_mangel').filter((x) => x.werte.abnahme === p.id).length;
+  const n = () => lebendeMit('abnahme_mangel', 'abnahme', p.id).length;
   return <p class="still-text klein-text">{n() ? `„Die festgestellten Mängel sind in der anliegenden Mängelliste enthalten.“ steht automatisch dabei (${n()}).` : ''}{' '}
     {(() => { const g = gewaehrleistung(w()); return g ? `Gewährleistungsfrist – Beginn ${de(g.beginn)}, Ende ${de(g.ende)}.` : 'Die Gewährleistung beginnt erst mit der Abnahme („Die Leistungen werden abgenommen“).'; })()}</p>;
 }

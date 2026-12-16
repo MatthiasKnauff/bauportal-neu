@@ -14,7 +14,7 @@ import { anzeige } from './baukasten/feld';
 import { Zeichen } from './baukasten/zeichen';
 import { projektId, gewaehltesProjekt } from './projekt';
 import { karteOeffnen, type KartenAuftrag } from './unterbau/kartendialog';
-import { ebenenWerte, lebende, sicht, wirksameWerte } from './unterbau/abgleich';
+import { ebenenWerte, lebende, lebendeMit, sicht, wirksameWerte } from './unterbau/abgleich';
 import { geerbt, istLeer } from '../kern/erben';
 import type { Wert } from '../kern/modell';
 import { modell } from './unterbau/api';
@@ -63,7 +63,7 @@ export function projektdatenOeffnen(id: string): void {
 export function gewaehltesLv(): Zeile | undefined {
   const pr = projektId(), imProjekt = (z: Zeile | undefined) => (z && !z.geloescht && z.werte.projekt === pr ? z : undefined);
   return imProjekt(sicht.lv?.[aktivesLv() ?? ''])
-    ?? lebende('lv').filter((z) => z.werte.projekt === pr).sort(lvFolge)[0];
+    ?? [...lebendeMit('lv', 'projekt', pr)].sort(lvFolge)[0];
 }
 /** Das LV, um das es in der Ansicht geht: das dort gewählte (wenn die Ansicht LVs zeigt), sonst das gewählte LV der AVA. */
 export function lvVon(p: Mitte): Zeile | undefined {
@@ -138,7 +138,7 @@ function AvaKopf(p: Mitte): JSX.Element {
 function abfolge(p: Mitte, ansicht: string) {
   const z = lvVon(p);
   if (!z) return undefined;
-  const ang = lebende('angebot').filter((a) => a.werte.lv === z.id);
+  const ang = lebendeMit('angebot', 'lv', z.id);
   const { schritte, stand } = avaAbfolge({
     status: lvStandVon(z),
     angeschrieben: ang.length, eingegangen: ang.filter((a) => a.werte.eingang).length,

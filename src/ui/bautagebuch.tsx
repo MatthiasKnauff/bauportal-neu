@@ -9,7 +9,7 @@ import { appOeffnen, springeZu } from './sprung';
 import { For, Show, createEffect, createMemo, createResource, createRoot, createSignal, on, onCleanup, untrack, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Feld, Wert } from '../kern/modell';
-import { ausfuehren, ausfuehrenMehrere, rueckgaengig, sicht, lebende, beimServer } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, rueckgaengig, sicht, lebende, lebendeMit, beimServer } from './unterbau/abgleich';
 import { RUEGE_AB, erwartet, laufendAm, taetigkeitVorschlag, type Laufend } from '../module/bautagebuch/soll';
 import { MIT_ERLEDIGT, neuerBericht } from '../module/bautagebuch/beipackzettel';
 import { planDerVersion, planVersionen } from './plandaten';
@@ -82,7 +82,7 @@ const [fokus, setFokus] = createSignal<string | null>(null);
 export const [btAbsicht, setBtAbsicht] = createSignal<{ art: 'foto'; dateien: File[] } | null>(null);
 const [hinzu, setHinzu] = createSignal(false);   // Blatt „Hinzufügen“ – das ＋ unten in der Leiste
 const anzahl = (bericht: string, a: (typeof ABSCHNITTE)[number]) =>
-  a.art ? lebende('bericht_eintrag').filter((e) => e.werte.bericht === bericht && e.werte.art === a.art).length : lebende('foto').filter((f) => f.werte.bericht === bericht).length;
+  a.art ? lebende('bericht_eintrag').filter((e) => e.werte.bericht === bericht && e.werte.art === a.art).length : lebendeMit('foto', 'bericht', bericht).length;
 // Das „+“ jedes Abschnitts – auch aus dem Menüband erreichbar (Eintrag, Foto, Mangel)
 const neuIn = new Map<string, () => void>();
 const zumAbschnitt = (id: string) => document.getElementById(`abschnitt-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -330,7 +330,7 @@ function FotoZuordnen(p: { bericht: Zeile; dateien: File[]; onZu: () => void }) 
 }
 /** Fotos zu einem Eintrag (wie bisher): klein in der Zeile, groß unter „Bilder“; die Kamera nimmt eins dazu. */
 function EintragFotos(p: { eintrag: Zeile }): JSX.Element {
-  const fotos = createMemo(() => lebende('foto').filter((f) => f.werte.eintrag === p.eintrag.id));
+  const fotos = createMemo(() => lebendeMit('foto', 'eintrag', p.eintrag.id));
   let wahl!: HTMLInputElement;
   const dazu = async () => { const d = [...(wahl.files ?? [])]; wahl.value = ''; await fotosAnEintrag(p.eintrag, d); };
   return (
@@ -754,7 +754,7 @@ function BerichtPdf(p: { bericht: Zeile }) {
 
 const REITER_RECHTS = [['details', 'Details'], ['foto', 'Foto'], ['pdf', 'PDF']] as const;
 export function BerichtDetails(z: Zeile, heftzwecke?: () => JSX.Element): JSX.Element {
-  const fotos = () => lebende('foto').filter((f) => f.werte.bericht === z.id).sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0) || String(a.werte.name).localeCompare(String(b.werte.name)));
+  const fotos = () => [...lebendeMit('foto', 'bericht', z.id)].sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0) || String(a.werte.name).localeCompare(String(b.werte.name)));
   const gezeigt = () => (foto() && fotos().some((f) => f.id === foto()) ? foto()! : fotos()[0]?.id);
   const details = () => (
     <Show when={eintrag() && sicht.bericht_eintrag?.[eintrag()!] && !sicht.bericht_eintrag[eintrag()!]!.geloescht ? sicht.bericht_eintrag[eintrag()!] : undefined}

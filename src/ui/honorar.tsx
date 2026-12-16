@@ -27,7 +27,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { FeldEingabe } from './baukasten/feld';
 import { Dialog } from './baukasten/dialog';
 import { FormularDialog } from './baukasten/formular';
-import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
 import { darf, modell, ruf } from './unterbau/api';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
@@ -99,7 +99,7 @@ function Stufen(p: { z: Zeile }) {
   const schreiben = () => darf('honorar_auftrag', 'schreiben');
   const w = () => (zeig() === cur() ? WEITER[st()] : undefined);
   const tag = () => (i() < c() ? 'erledigt' : i() === c() ? (st() === 'abgelehnt' ? 'abgelehnt' : 'aktuell') : i() === c() + 1 ? 'nächster Schritt' : 'später');
-  const versionen = () => lebende('honorar_version').filter((v) => v.werte.auftrag === p.z.id), gilt = () => versionen().find((v) => v.werte.gilt === true);
+  const versionen = () => lebendeMit('honorar_version', 'auftrag', p.z.id), gilt = () => versionen().find((v) => v.werte.gilt === true);
   const bf = () => tageBis(p.z.werte.angebot_bindefrist);
   const gruppe = () => SCHRITT_GRUPPE[zeig()];
   const zeiten = zeitenVon(() => p.z), erbracht = createMemo(() => rechne(auftragAus(p.z.werte), zeiten()?.je ?? {}, nkAufwandVon(p.z.id)).erbracht);
@@ -152,8 +152,8 @@ export function zeitenVon(z: () => Zeile) {
     (q) => ruf<{ je: Record<string, Zeitsumme>; personen: { name: string; min: number }[] }>(`/api/honorar/zeiten?projekt=${q.projekt}&einheit=${q.einheit}&satz=${q.satz}`).catch(() => ({ je: {}, personen: [] })));
   return zeiten;
 }
-export const nkAufwandVon = (auftrag: string) => lebende('honorar_nk').filter((n) => n.werte.auftrag === auftrag).reduce((s, n) => s + zahl(n.werte.betrag), 0);
-const rechnungenVon = (auftrag: string) => lebende('honorar_rechnung').filter((r) => r.werte.auftrag === auftrag).sort((a, b) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')) || a.id.localeCompare(b.id));
+export const nkAufwandVon = (auftrag: string) => lebendeMit('honorar_nk', 'auftrag', auftrag).reduce((s, n) => s + zahl(n.werte.betrag), 0);
+const rechnungenVon = (auftrag: string) => [...lebendeMit('honorar_rechnung', 'auftrag', auftrag)].sort((a, b) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')) || a.id.localeCompare(b.id));
 const einstellung = () => sicht.honorar_einstellung?.[HONORAR_EINSTELLUNG_ID]?.werte ?? {};
 /** E-Rechnung (XRechnung) einer gestellten Honorarrechnung – aus demselben Stand wie das PDF; fehlt etwas Vorgeschriebenes, sagt der Hinweis, was. */
 function eRechnungLaden(r: Zeile): void {
@@ -179,7 +179,7 @@ function standFuer(au: Zeile, r: { id?: string; werte: Record<string, unknown> }
 }
 /** Fachplaner eines Auftrags und ihre Rechnungen (für die Weiterberechnung). */
 function fremdVon(auftrag: string): { F: Fachplaner[]; R: FremdRechnung[] } {
-  const F = lebende('honorar_fremd').filter((f) => f.werte.auftrag === auftrag).map((f) => ({ id: f.id, leistung: String(f.werte.leistung ?? ''),
+  const F = lebendeMit('honorar_fremd', 'auftrag', auftrag).map((f) => ({ id: f.id, leistung: String(f.werte.leistung ?? ''),
     firma: String(sicht.kontakt?.[String(f.werte.kontakt ?? '')]?.werte.name ?? ''), beauftragt: String(f.werte.beauftragt || 'buero'), weiter: String(f.werte.weiter || 'zuschlag'),
     zuschlag_p: zahl(f.werte.zuschlag_p), auftrag_netto: f.werte.auftrag_netto == null ? null : zahl(f.werte.auftrag_netto) }));
   const ids = new Set(F.map((f) => f.id));
@@ -293,7 +293,7 @@ function RechnungKnoepfe(p: { r: Zeile }) {
       ...neuFremd.map((id) => ({ objekt: 'honorar_fremd_re', art: 'aendern' as const, objektId: id, werte: { re: p.r.id } }))], `${String(p.r.werte.titel)} stellen`);
   };
   // Storno und „zum Entwurf“: die Fachplaner-Rechnungen sind wieder frei für die nächste Rechnung
-  const frei = () => lebende('honorar_fremd_re').filter((x) => x.werte.re === p.r.id).map((x) => ({ objekt: 'honorar_fremd_re', art: 'aendern' as const, objektId: x.id, werte: { re: null } }));
+  const frei = () => lebendeMit('honorar_fremd_re', 're', p.r.id).map((x) => ({ objekt: 'honorar_fremd_re', art: 'aendern' as const, objektId: x.id, werte: { re: null } }));
   const stornieren = () => ausfuehrenMehrere([{ objekt: 'honorar_rechnung', art: 'aendern', objektId: p.r.id, werte: { status: 'storniert' } }, ...frei()], 'Rechnung stornieren');
   return (
     <span class="reihe ho-re-knoepfe">
@@ -404,7 +404,7 @@ function Berechnung(p: { z: Zeile; teil?: 'phasen' | 'summe' }) {
 /** Eine Version anlegen (Befehle): je Auftrag oder – je Projekt – mit allen Aufträgen des Projekts in einer Gruppe. */
 function versionAnlegen(z: Zeile, n: string, nettoHier?: () => number) {
   const je = versionenJe(z.werte.projekt), gruppe = je === 'projekt' ? neueKennung() : null;
-  const auftraege = je === 'projekt' ? lebende('honorar_auftrag').filter((a) => a.werte.projekt === z.werte.projekt) : [z];
+  const auftraege = je === 'projekt' ? lebendeMit('honorar_auftrag', 'projekt', z.werte.projekt) : [z];
   const netto = (a: Zeile) => (a.id === z.id && nettoHier ? nettoHier() : rechne(auftragAus(a.werte), {}, nkAufwandVon(a.id)).netto);
   return auftraege.map((a) => ({ objekt: 'honorar_version', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: a.werte.projekt ?? null, auftrag: a.id, name: n, datum: heuteIso(), gilt: false,
     netto: Math.round(netto(a) * 100) / 100, stand: JSON.stringify({ ...Object.fromEntries(VERSION_FELDER.map((f) => [f, a.werte[f] ?? null])), name: a.werte.name ?? null }), auftraggeber: a.werte.auftraggeber ?? null, gruppe } }));

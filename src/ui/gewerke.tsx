@@ -17,7 +17,7 @@ import { FilterFeld } from './baukasten/tabelle';
 import type { Feld } from '../kern/modell';
 import { Dialog } from './baukasten/dialog';
 import { herunterladen } from './baukasten/herunterladen';
-import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { aktuelleVersion, planDerVersion } from './plandaten';
@@ -37,7 +37,7 @@ export function GewerkeFirmen(p: Mitte) {
   const projekt = () => projektId();
   const version = createMemo(() => (projekt() ? aktuelleVersion(projekt()!) : undefined));
   const plan = createMemo(() => (version() ? planDerVersion(version()!.id) : undefined));
-  const leistungen = createMemo(() => (version() ? lebende('vorgang').filter((v) => v.werte.version === version()!.id) : []));
+  const leistungen = createMemo(() => (version() ? lebendeMit('vorgang', 'version', version()!.id) : []));
   const beteiligte = () => p.alle();
   // Farben der Gewerke: am Kalender der Version („Gewerke & Farben“) – sonst fest aus dem Namen
   const kalender = createMemo(() => (version() ? lebende('zeitplan').find((z) => z.werte.version === version()!.id) : undefined));

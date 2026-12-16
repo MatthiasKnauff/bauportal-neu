@@ -12,7 +12,7 @@ import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Bereich, Beipackzettel } from '../kern/modul';
 import type { ObjektModell, Rechtart } from '../kern/modell';
 import { ADMIN_ROLLE, ROLLEN, rolleIn } from '../kern/rechte';
-import { ausfuehrenMehrere, gemerkt, lebende, sicht } from './unterbau/abgleich';
+import { ausfuehrenMehrere, gemerkt, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { istAdmin, modell, neueKennung, zustand } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -137,11 +137,11 @@ export function Rechte() {
   // Spalten: Rollen oder Personen (mit ihrer Rolle)
   const spalten = bestaendig((): { wer: Wer; titel: string; unter: string; id: string }[] => person() && sichtArt() === 'rollen'
     ? personen().filter((b) => b.id === person()).map((b) => ({ wer: { rolle: String(b.werte.rolle), benutzer: b.id }, titel: String(b.werte.name), unter: rolleName(String(b.werte.rolle)), id: b.id }))
-    : rollenListe().map((r) => ({ wer: { rolle: r.id }, titel: String(r.werte.titel), unter: ((n) => `${n} ${n === 1 ? 'Person' : 'Personen'}`)(lebende('benutzer').filter((b) => b.werte.rolle === r.id).length), id: r.id })), (x) => x.id);
+    : rollenListe().map((r) => ({ wer: { rolle: r.id }, titel: String(r.werte.titel), unter: ((n) => `${n} ${n === 1 ? 'Person' : 'Personen'}`)(lebendeMit('benutzer', 'rolle', r.id).length), id: r.id })), (x) => x.id);
   const wer = (w: Wer) => (w.benutzer ? personName(w.benutzer) : rolleName(w.rolle));
   const mitAusnahme = createMemo(() => new Set(lebende('recht').map((r) => String(r.werte.benutzer ?? '')).filter(Boolean)));
   const loeschbar = (r: Zeile) => !ROLLEN.some((x) => x.id === r.id) && !lebende('benutzer').some((b) => b.werte.rolle === r.id);
-  const loeschen = (r: Zeile) => tun([{ objekt: 'rolle', art: 'loeschen', objektId: r.id }, ...lebende('recht').filter((z) => z.werte.rolle === r.id).map((z): Vorlage => ({ objekt: 'recht', art: 'loeschen', objektId: z.id }))], `Rolle „${r.werte.titel}“ löschen`);
+  const loeschen = (r: Zeile) => tun([{ objekt: 'rolle', art: 'loeschen', objektId: r.id }, ...lebendeMit('recht', 'rolle', r.id).map((z): Vorlage => ({ objekt: 'recht', art: 'loeschen', objektId: z.id }))], `Rolle „${r.werte.titel}“ löschen`);
   const ausnahmeZeichen = (w: Wer, objekte: string[]) => {
     if (!w.benutzer || !objekte.some((o) => ausnahme(w, o))) return '';
     const mehr = objekte.some((o) => { const a = gilt(w, o), r = gilt({ rolle: w.rolle }, o); return (a.lesen && !r.lesen) || (a.schreiben && !r.schreiben) || (a.loeschen && !r.loeschen); });

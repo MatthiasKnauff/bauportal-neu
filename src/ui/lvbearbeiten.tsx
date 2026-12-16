@@ -51,7 +51,7 @@ import type { Knopf } from './baukasten/menueleiste';
 import { spaltenwahl, zusatzMessen, type Spaltenart } from './baukasten/spalten';
 import { Zeichen } from './baukasten/zeichen';
 import { zeilenwahl } from './baukasten/zeilenwahl';
-import { ausfuehren, ausfuehrenMehrere, lebende, nachEigenemSchritt, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, nachEigenemSchritt, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
 import { eigenesLoeschen, loesche } from './baukasten/detailkarte';
 import { ablageZiel, setAblageZiel } from './dokumentablage';
 import { LvArchiv, LvMarkiertLeiste, lvMarkierung } from './lvliste';
@@ -120,7 +120,7 @@ export const lvBlaettern = () => {
   return i < 0 ? undefined : { nr: i + 1, anzahl: ids.length, onSchritt: (s: -1 | 1) => { const n = ids[i + s]; if (n) setLvZeiger(n); } };
 };
 const aendern = (id: string, werte: Record<string, Wert>, titel: string) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: id, werte }, titel);
-const positionenDes = (lv: string, mitNachtraegen: boolean) => lebende('lv_position').filter((x) => x.werte.lv === lv && (mitNachtraegen || !x.werte.nachtrag));
+const positionenDes = (lv: string, mitNachtraegen: boolean) => lebendeMit('lv_position', 'lv', lv).filter((x) => mitNachtraegen || !x.werte.nachtrag);
 /** Teil-LV: mehrere markierte Zeilen oder ein markierter Gliederungspunkt – sonst das ganze LV (eine angeklickte Position ist nur der Zeiger) */
 const teilWahl = (l: Zeile): string[] | undefined => {
   const { lv, ids } = lvMarkiert(), q = ids.length === 1 ? sicht.lv_position?.[ids[0]!] : undefined;
@@ -784,7 +784,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
           <div class="lvt-vorbem"><div class="reihe"><label for="lvt-vorbem">Vorbemerkungen</label>
             <Show when={darf('lv', 'schreiben') && !gesperrt() && lebende('vorbemerkung').length}>
               <span ref={vbWahl} class="lvt-vbwahl"><Auswahlliste titel="Vorbemerkung aus den Katalogen" platzhalter="+ aus den Katalogen einfügen …" wert={null}
-                optionen={lebende('vorbemerkung').sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0)).map((v) => ({ wert: v.id, titel: [v.werte.nummer, v.werte.titel].filter(Boolean).join(' ') }))}
+                optionen={[...lebende('vorbemerkung')].sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0)).map((v) => ({ wert: v.id, titel: [v.werte.nummer, v.werte.titel].filter(Boolean).join(' ') }))}
                 onWert={(id) => vorbemerkungAnhaengen(id)} /></span></Show></div>
             <textarea id="lvt-vorbem" rows={6} value={String(lv()!.werte.vorbemerkungen ?? '')} readOnly={!darf('lv', 'schreiben') || gesperrt()} placeholder="Vorbemerkungen zum LV – gelten für alle Positionen (Baustelle, Ausführung, Abrechnung …)"
               onContextMenu={(e) => { if (darf('lv', 'schreiben') && !gesperrt() && vbWahl) zeigeMenue(e, [{ titel: 'Vorbemerkung aus den Katalogen …', tun: () => vbWahl!.querySelector('button')?.click() }]); }}
