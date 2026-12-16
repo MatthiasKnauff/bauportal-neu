@@ -33,7 +33,9 @@ export function lvVergleich(a: E, b: E): number {
     const blattX = i === x.length - 1 && a.werte.art !== 'titel', blattY = i === y.length - 1 && b.werte.art !== 'titel';
     // nur bei verschieden langen Nummern (01.0010 neben 01.01) – gleich lange (0003 neben 0001, z. B. aus ORCA) stehen in ihrer Folge (16.12.2026:
     // ein Hinweistext zwischen zwei Titeln rutschte vor alle Titel)
-    if (blattX !== blattY && x[i]!.length !== y[i]!.length) return blattX ? -1 : 1;
+    // die Breite ohne den Buchstaben eines Hinweises („01a“ hinter dem Titel 01 ist so breit wie „01“)
+    const breite = (t: string) => t.replace(/[a-z]+$/i, '').length;
+    if (blattX !== blattY && breite(x[i]!) !== breite(y[i]!)) return blattX ? -1 : 1;
     return teilVergleich(x[i]!, y[i]!);
   }
   return Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0);

@@ -19,7 +19,7 @@ import { rechenweg } from '../kern/rechenweg';
 import { For, Show, createEffect, createMemo, createRoot, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
-import { ebeneAendern, ozSchluessel, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
+import { ebeneAendern, ozSchluessel, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, hinweisEinfuegen, hinweiseUmstellen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ablageAus, type Ablage } from '../module/ava/kopierquelle';
 import { lvAblage, setLvAblage, setLvZielfeld } from './kopierquelle';
@@ -299,6 +299,17 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const versandt = () => lv()?.werte.status === 'versendet' || lv()?.werte.status === 'angebote';
   const gesperrt = () => { frei(); return lvGesperrt(lv()); };
   const schreiben = () => darf('lv_position', 'schreiben') && !gesperrt();
+  // Hinweistexte ohne Nummer (16.12.2026, „Automatisch umstellen“): ältere LVs, die noch nicht versandt sind, bekommen beim Öffnen einmal
+  // die Schlüssel der Zeile davor – ein Schritt, rückgängig zu machen. Versandte LVs bleiben, wie sie bei den Bieter:innen sind.
+  const umgestellt = new Set<string>();
+  createEffect(() => {
+    const l = lv(); if (!l || umgestellt.has(l.id) || !schreiben() || versandt()) return;
+    umgestellt.add(l.id);
+    const m = untrack(() => hinweiseUmstellen(zeilen().filter((z) => !nachId(z.id)?.werte.nachtrag)));
+    if (!m.size) return;
+    ausfuehrenMehrere([...m].map(([k, v]) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: k, werte: { oz: v } })), 'Hinweistexte ohne Nummer');
+    hinweis(`${m.size === 1 ? 'Ein Hinweistext hat' : `${m.size} Hinweistexte haben`} jetzt keine eigene Nummer mehr – die Positionen zählen ohne sie.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+  });
   const wahl = zeilenwahl({ reihe: () => zeilen().map((z) => z.id), sichtbar: () => sichtbar().map((z) => z.id), onZeiger: (id) => { setLvZeiger(id); if (id && !p.m.gewaehlt() && lv()) p.m.onWahl(lv()!.id); } });
   createEffect(() => setLvMarkiert({ lv: lv()?.id ?? '', ids: wahl.gewaehlt() }));
   onCleanup(() => setLvMarkiert({ lv: '', ids: [] }));
@@ -371,7 +382,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   type Ed = { id: string; spalte: string; text: string; alles?: boolean };   // alles: Text markiert (neue Zeile – Tippen ersetzt den Vorschlag)
   const [edit, setEdit] = createSignal<Ed | null>(null);
   const [spalte, setSpalte] = createSignal('kurztext');
-  const bearbeitbar = (z: LvZeile, s: string) => (s === 'oz' ? !!p.struktur : s === 'kurztext' ? !!p.struktur || (!!nachId(z.id) && !!p.bezeichnung?.darf(nachId(z.id)!)) : !z.titel && !!spalteVon(s)?.setzen);
+  const bearbeitbar = (z: LvZeile, s: string) => (s === 'oz' ? !!p.struktur && !z.text : s === 'kurztext' ? !!p.struktur || (!!nachId(z.id) && !!p.bezeichnung?.darf(nachId(z.id)!)) : !z.titel && !!spalteVon(s)?.setzen);
   const uebernehmen = (): boolean => {
     const e = edit(); if (!e) return true;
     const q = nachId(e.id), z = nachZeile().get(e.id), t = e.text.trim();
@@ -419,6 +430,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     const Z = zeilen(), id = neueKennung(), markiert = wahl.markiert();
     const ebene = letzteEbene() && Z.some((z) => z.id === letzteEbene()) ? letzteEbene() : [...Z].reverse().find((z) => z.titel)?.id ?? null;
     const oz = titel ? einfuegeStelle(Z, markiert ?? Z[Z.length - 1]?.id ?? null, true, maske(), id)
+      : istHinweis(art) ? hinweisEinfuegen(Z, markiert ? { nach: markiert } : { amEnde: ebene }, id)
       : positionEinfuegen(Z, markiert ? { nach: markiert } : { amEnde: ebene }, maske(), id);
     ausfuehrenMehrere([
       { objekt: 'lv_position', art: 'anlegen', objektId: id, werte: { projekt: lv()!.werte.projekt ?? null, lv: lv()!.id, oz: oz.get(id)!, art: titel ? 'titel' : art, kurztext: titel ? 'Neuer Gliederungspunkt' : istHinweis(art) ? 'Neuer Hinweistext' : 'Neue Position', menge: null, einheit: titel || istHinweis(art) ? '' : 'Stk', ep: null } },
@@ -835,7 +847,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
                           <Klappe zu={zu().has(z().id)} onKlick={(e) => umschalten(z().id, e.altKey)} /></Show>
                         <Show when={z().titel} fallback={Art(nachId(id))}><Zeichen name="gliederung" groesse={14} /></Show>
                         {/* OZ und Text werden an ihrer Stelle eingetippt – eingerückt wie die Zeile (14.12.2026: das Feld stand ganz links) */}
-                        <Show when={edit()?.id === z().id && edit()?.spalte === 'oz'} fallback={<span class="lvt-oz" title={p.struktur ? 'Zum Verschieben die Zeile greifen und ziehen (Strg: kopieren)' : undefined}>{z().oz}</span>}>{eingabeFeld('OZ', id)}</Show>
+                        <Show when={edit()?.id === z().id && edit()?.spalte === 'oz'} fallback={<span class="lvt-oz" title={p.struktur ? 'Zum Verschieben die Zeile greifen und ziehen (Strg: kopieren)' : undefined}>{z().text ? '' : z().oz}</span>}>{eingabeFeld('OZ', id)}</Show>
                         <Show when={edit()?.id === z().id && edit()?.spalte === 'kurztext'} fallback={<span class="lvt-text">{wert(z(), s)}</span>}>{eingabeFeld(s.titel, id)}</Show><Show when={!z().titel && (mitAnhang().has(id) || !!nachId(id)?.werte.skizze)}><span class="lvt-anhang" title="Fotos oder Dokumente an dieser Position"><Zeichen name="foto" groesse={17} /></span></Show><Show when={!z().titel && !istText(nachId(id)?.werte.art) && elementArt(nachId(id))}>{(g) => <button type="button" class="lvt-marke element" aria-label={g() === 'fenster' ? 'Fenster bearbeiten' : 'Tür bearbeiten'} title={g() === 'fenster' ? 'Fenster aus der Fensterliste – Klick öffnet es im Fensterbau' : 'Tür aus der Türliste – Klick öffnet sie im Türbauer'}
                           onClick={(e) => { e.stopPropagation(); const x = elementeVon(nachId(id)!); if (x?.ids.length) elementOeffnen(x.ids[0]!, x.g, x.ids); else hinweis('Das Element steht nicht mehr in der Liste.'); }} onDblClick={(e) => e.stopPropagation()}>{g() === 'fenster' ? 'F' : 'T'}</button>}</Show><Show when={!z().titel && nachId(id)?.werte.schwerpunkt === true}><span class="lvt-marke" title="Schwerpunktposition">S</span></Show></span> : <>{(() => { const q = !z().titel ? nachId(id) : undefined, k = q && s.knopf?.(q); return k ? <button type="button" class="lvt-zellknopf" title={k.titel} aria-label={k.titel}
                         onClick={(e) => { e.stopPropagation(); k.tun(); }} onDblClick={(e) => e.stopPropagation()}>{k.text}</button> : null; })()}{abweichungVon(z(), s)}{wert(z(), s)}</>}>

@@ -4,9 +4,12 @@
 
 import type { Werte } from '../../kern/modell';
 import { nachOz } from '../../kern/oz';
+import { istHinweis } from '../../kern/lvarten';
 
 type E = { id: string; werte: Werte };
-export interface LvZeile { id: string; ebene: number; titel: boolean; oz: string; eltern: string | null }
+/** text: Hinweistext/Vorbemerkung – ohne eigene Nummer: OZ der Zeile davor mit Buchstaben („01.0010a“, vor der ersten Position „01.0a“),
+ *  nur zum Ordnen; sichtbar steht keine OZ, beim Nummerieren zählt sie nicht mit (16.12.2026, wie GAEB: Hinweise haben keine OZ). */
+export interface LvZeile { id: string; ebene: number; titel: boolean; oz: string; eltern: string | null; text?: boolean }
 export interface OzMaske { titel: number[]; position: number; schritt: number }   // Stellen je Titelebene, Stellen der Position, Schrittweite
 export const MASKE_VORGABE: OzMaske = { titel: [2, 2, 2, 2], position: 4, schritt: 10 };
 
@@ -16,8 +19,8 @@ const teile = (oz: unknown) => String(oz ?? '').split('.').filter(Boolean);
 export const ozSchluessel = (oz: unknown) => teile(String(oz ?? '').trim().toUpperCase()).map((t) => t.replace(/^0+(?=.)/, '')).join('.');
 /** Zeilen, deren OZ es im LV schon gibt (ohne OZ zählt nicht). */
 export function doppelteOz(zeilen: LvZeile[]): LvZeile[] {
-  const n = new Map<string, number>(); for (const z of zeilen) if (z.oz) n.set(ozSchluessel(z.oz), (n.get(ozSchluessel(z.oz)) ?? 0) + 1);
-  return zeilen.filter((z) => z.oz && n.get(ozSchluessel(z.oz))! > 1);
+  const n = new Map<string, number>(); for (const z of zeilen) if (z.oz && !z.text) n.set(ozSchluessel(z.oz), (n.get(ozSchluessel(z.oz)) ?? 0) + 1);
+  return zeilen.filter((z) => z.oz && !z.text && n.get(ozSchluessel(z.oz))! > 1);
 }
 
 /** Zeilen in LV-Reihenfolge mit Ebene: ein Titel hängt am nächsten Titel davor, dessen OZ ein Anfang seiner ist; eine Position am letzten Titel. */
@@ -27,7 +30,7 @@ export function lvZeilen(positionen: E[]): LvZeile[] {
     const oz = String(z.werte.oz ?? ''), titel = istTitel(z);
     while (stapel.length && !oz.startsWith(`${stapel[stapel.length - 1]!.oz}.`)) stapel.pop();
     const eltern = stapel[stapel.length - 1] ?? null;
-    const zeile: LvZeile = { id: z.id, ebene: eltern ? eltern.ebene + 1 : 0, titel, oz, eltern: eltern?.id ?? null };
+    const zeile: LvZeile = { id: z.id, ebene: eltern ? eltern.ebene + 1 : 0, titel, oz, eltern: eltern?.id ?? null, ...(istHinweis(z.werte.art) ? { text: true } : {}) };
     aus.push(zeile);
     if (titel) stapel.push(zeile);
   }
@@ -39,20 +42,78 @@ const stellen = (n: number, k: number) => String(n).padStart(k, '0');
 /** Neu nummerieren nach der Maske, in der jetzigen Reihenfolge. → Kennung → neue OZ (nur, was sich ändert). */
 export function nummerieren(zeilen: LvZeile[], m: OzMaske = MASKE_VORGABE): Map<string, string> {
   const neu = new Map<string, string>(), zaehler = new Map<string | null, { t: number; p: number }>(), oz = new Map<string | null, string>([[null, '']]);
+  const anker = new Map<string | null, string>(), buchstaben = new Map<string, number>();   // je Ebene die letzte Position · je Anker die Hinweise
   for (const z of zeilen) {
     const c = zaehler.get(z.eltern) ?? { t: 0, p: 0 }; zaehler.set(z.eltern, c);
     const vorn = oz.get(z.eltern) ?? '', ebeneT = z.eltern ? (zeilen.find((x) => x.id === z.eltern)!.ebene + 1) : 0;
+    if (z.text) {   // überzählt: hinter der Position davor (oder vorn im Titel) mit Buchstaben
+      const basis = anker.get(z.eltern) ?? (vorn ? `${vorn}.0` : '0'), k = buchstaben.get(basis) ?? 0; buchstaben.set(basis, k + 1);
+      const ganz = basis + buchstabe(k);
+      oz.set(z.id, ganz); if (ganz !== z.oz) neu.set(z.id, ganz);
+      continue;
+    }
     const eigen = z.titel ? stellen(++c.t, m.titel[Math.min(ebeneT, m.titel.length - 1)] ?? 2) : stellen((++c.p) * m.schritt, m.position);
     const ganz = vorn ? `${vorn}.${eigen}` : eigen;
     oz.set(z.id, ganz);
+    anker.set(z.eltern, ganz);   // hinter einem Untertitel: „01.02a“ sortiert hinter dessen Inhalt
     if (ganz !== z.oz) neu.set(z.id, ganz);
   }
   return neu;
 }
+/** a, b, … z, za, zb … – Buchstaben für Hinweise hinter derselben Zeile (sortieren in ihrer Folge) */
+const buchstabe = (k: number) => 'z'.repeat(Math.floor(k / 25)) + String.fromCharCode(97 + (k % 25));
+const ankerVon = (oz: string) => oz.replace(/[a-z]+$/, '');
+/** „hinter einem Hinweis“ heißt für eine neue Position oder einen Titel: hinter seiner Zeile davor (bzw. vorn in seinem Titel, null: vorn im LV) */
+function ohneHinweis(zeilen: LvZeile[], nach: string | null): string | null {
+  const n = nach ? zeilen.find((z) => z.id === nach) : undefined;
+  if (!n?.text) return nach;
+  const a = ankerVon(n.oz);
+  if (a === '0') return null;
+  if (a.endsWith('.0')) return n.eltern;
+  return zeilen.find((z) => !z.text && z.oz === a)?.id ?? n.eltern;
+}
+/** Einmalige Umstellung (16.12.2026, „Automatisch umstellen“): Hinweise mit eigener Nummer bekommen den Schlüssel der Zeile davor;
+ *  die Nummern der Positionen bleiben, wie sie sind. → Kennung → neue OZ (leer: nichts zu tun). */
+export function hinweiseUmstellen(zeilen: LvZeile[]): Map<string, string> {
+  const aus = new Map<string, string>(), anker = new Map<string | null, string>(), k = new Map<string, number>();
+  for (const z of zeilen) {
+    if (!z.text) { anker.set(z.eltern, z.oz); continue; }
+    const vorn = z.eltern ? zeilen.find((x) => x.id === z.eltern)!.oz : '';
+    const basis = anker.get(z.eltern) ?? (vorn ? `${vorn}.0` : '0'), n = k.get(basis) ?? 0; k.set(basis, n + 1);
+    const o = basis + buchstabe(n);
+    if (o !== z.oz) aus.set(z.id, o);
+  }
+  return aus;
+}
+/** Hinweise wandern mit ihrer Zeile (16.12.2026): bekommt eine Position oder ein Titel eine neue OZ, tun es die Hinweise dahinter
+ *  („0010a“ → „0020a“) – ergänzt die Änderungen um sie. */
+export function hinweiseMitnehmen(zeilen: LvZeile[], neu: Map<string, string>): Map<string, string> {
+  const alt = new Map(zeilen.map((z) => [z.id, z.oz]));
+  const umbenannt = new Map<string, string>();
+  for (const [id, o] of neu) { const z = zeilen.find((x) => x.id === id); if (z && !z.text) umbenannt.set(alt.get(id)!, o); }
+  if (!umbenannt.size) return neu;
+  const aus = new Map(neu);
+  for (const z of zeilen) if (z.text && !aus.has(z.id)) { const a = ankerVon(z.oz), n = umbenannt.get(a); if (n !== undefined) aus.set(z.id, n + z.oz.slice(a.length)); }
+  return aus;
+}
+/** Einen Hinweis hinter „nach“ einordnen (16.12.2026, auch auf der obersten Ebene): hinter einer Position an sie gehängt, auf einen
+ *  Titel als erster darin, hinter einen anderen Hinweis gleich nach ihm; sonst (null) ganz vorn im LV. Die Hinweise am selben Anker
+ *  zählen neu durch. → Kennung → OZ (der neue und die nachrückenden). */
+export function hinweisEinordnen(zeilen: LvZeile[], id: string, nach: string | null): Map<string, string> {
+  const rest = zeilen.filter((z) => z.id !== id), n = nach ? rest.find((z) => z.id === nach) : undefined;
+  const basis = !n ? '0' : n.text ? ankerVon(n.oz) : n.titel ? `${n.oz}.0` : n.oz;
+  const am = rest.filter((z) => z.text && ankerVon(z.oz) === basis);
+  const stelle = n?.text ? am.findIndex((z) => z.id === n.id) + 1 : 0;
+  const reihe = [...am.slice(0, stelle).map((z) => z.id), id, ...am.slice(stelle).map((z) => z.id)];
+  const aus = new Map<string, string>();
+  reihe.forEach((x, k) => { const o = basis + buchstabe(k); if (x === id || zeilen.find((z) => z.id === x)?.oz !== o) aus.set(x, o); });
+  return aus;
+}
 
 /** OZ für eine neue Zeile hinter „nach“ (oder am Ende des Titels „in“): zwischen den Nachbarn, wenn Platz ist; sonst die nächste freie. */
-export function neueOz(zeilen: LvZeile[], o: { nach?: string | null; titel: boolean }, m: OzMaske = MASKE_VORGABE): string {
-  const markiert = o.nach ? zeilen.find((z) => z.id === o.nach) : undefined;
+export function neueOz(zeilenAlle: LvZeile[], o: { nach?: string | null; titel: boolean }, m: OzMaske = MASKE_VORGABE): string {
+  const zeilen = zeilenAlle.filter((z) => !z.text), nachId = ohneHinweis(zeilenAlle, o.nach ?? null);   // Hinweise zählen nicht mit
+  const markiert = nachId ? zeilen.find((z) => z.id === nachId) : undefined;
   // neue Position hinter einem Titel: als erste darin; neuer Titel hinter einer Position: hinter deren Titel auf seiner Ebene
   // (Titel und Positionen stehen nie nebeneinander in einem Titel – so bleibt es ein gültiges GAEB-LV)
   const nach = markiert && !markiert.titel && o.titel && markiert.eltern ? zeilen.find((z) => z.id === markiert.eltern) : markiert;
@@ -85,10 +146,11 @@ export function verschieben(zeilen: LvZeile[], ids: string[], nach: string | nul
   const mit = new Set(wurzeln.flatMap((w) => [w.id, ...(w.titel ? zeilen.filter((z) => unter(z, w)).map((z) => z.id) : [])]));
   // der Stand ohne die bewegten Zeilen; jede Wurzel kommt hinter die vorige
   let rest = zeilen.filter((z) => !mit.has(z.id));
-  const neu = new Map<string, string>(), art = (z: LvZeile) => (z.titel ? 'titel' : 'normal');
+  const neu = new Map<string, string>(), art = (z: LvZeile) => (z.titel ? 'titel' : z.text ? 'hinweis' : 'normal');
   let anker = nach;
   for (const w of wurzeln) {
-    const stelle = anker ? einfuegeStelle(rest, anker, w.titel, m, w.id) : new Map([[w.id, w.titel ? '00' : '0000']]);
+    const stelle = w.text ? hinweisEinordnen([...rest, w], w.id, anker)   // ein Hinweis hängt sich an seinen neuen Platz (16.12.2026)
+      : anker ? einfuegeStelle(rest, anker, w.titel, m, w.id) : new Map([[w.id, w.titel ? '00' : '0000']]);
     const oz = stelle.get(w.id)!;
     neu.set(w.id, oz);
     // aufgerückte Nachbarn (kein Platz an der Stelle): ihre neue OZ gilt auch für die nächsten Wurzeln
@@ -221,7 +283,10 @@ export const maskeBeispiel = (m: OzMaske): { titel: string[]; positionen: string
 /** Eine neue Zeile direkt hinter „nach“ (Position hinter einem Titel: als erste darin; Titel hinter einer Position: hinter deren
  *  Titel). Ist zwischen den Nachbarn keine Nummer frei, rücken die Geschwister danach auf – Titel mit allem darunter –, sonst
  *  stünde die neue an falscher Stelle. → Kennung → OZ (die neue Zeile unter „neu“, dazu die aufgerückten). */
-export function einfuegeStelle(zeilen: LvZeile[], nach: string | null, titel: boolean, m: OzMaske = MASKE_VORGABE, neu = '\u0000neu'): Map<string, string> {
+export function einfuegeStelle(zeilenAlle: LvZeile[], nachMit: string | null, titel: boolean, m: OzMaske = MASKE_VORGABE, neu = '\u0000neu'): Map<string, string> {
+  return hinweiseMitnehmen(zeilenAlle, einfuegeOhneHinweise(zeilenAlle.filter((z) => !z.text), ohneHinweis(zeilenAlle, nachMit), titel, m, neu));
+}
+function einfuegeOhneHinweise(zeilen: LvZeile[], nach: string | null, titel: boolean, m: OzMaske, neu: string): Map<string, string> {
   const oz = neueOz(zeilen, { nach, titel }, m), markiert = zeilen.find((z) => z.id === nach);
   const n = markiert && !markiert.titel && titel && markiert.eltern ? zeilen.find((z) => z.id === markiert.eltern) : markiert;
   const eltern = n ? (n.titel && !titel ? n.id : n.eltern) : null;
@@ -250,4 +315,9 @@ export function einfuegeStelle(zeilen: LvZeile[], nach: string | null, titel: bo
 export function positionEinfuegen(zeilen: LvZeile[], wo: { nach: string | null } | { amEnde: string | null }, m: OzMaske = MASKE_VORGABE, neu = '\u0000neu'): Map<string, string> {
   const nach = 'nach' in wo ? wo.nach : ([...zeilen].reverse().find((z) => z.eltern === wo.amEnde && !z.titel)?.id ?? wo.amEnde);
   return einfuegeStelle(zeilen, nach, false, m, neu);
+}
+/** Neuer Hinweistext (16.12.2026): an derselben Stelle wie eine neue Position, aber ohne Nummer – keine Position rückt auf. */
+export function hinweisEinfuegen(zeilen: LvZeile[], wo: { nach: string | null } | { amEnde: string | null }, neu = '\u0000neu'): Map<string, string> {
+  const nach = 'nach' in wo ? wo.nach : ([...zeilen].reverse().find((z) => z.eltern === wo.amEnde && !z.titel)?.id ?? wo.amEnde);
+  return hinweisEinordnen(zeilen, neu, nach);
 }

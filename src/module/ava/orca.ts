@@ -57,20 +57,23 @@ export function orcaUmsetzen(lv: OrcaLvZeile[], preise: OrcaPreis[], texte: Map<
     // beim Ziehen Stellen ohne Ziel (ein Hinweis zwischen zwei Untertiteln landete im Gliederungspunkt darüber)
     const istBlatt = (z: OrcaLvZeile) => z.Art === 'P' || z.Art === 'T';
     const geordnet = (l: OrcaLvZeile[]) => [...l.filter(istBlatt), ...l.filter((z) => !istBlatt(z))];
-    const gehen = (eltern: number, vorn: string) => geordnet(kinder.get(eltern) ?? []).forEach((z, i) => {
-      const oz = `${vorn}${vorn ? '.' : ''}${String(i + 1).padStart(4, '0')}`, titel = !istBlatt(z);
-      const lang = z.LTextID ? texte.get(z.LTextID) ?? '' : '';
+    // Hinweise ohne eigene Nummer (16.12.2026): überzählt, OZ der Zeile davor mit Buchstaben (wie hinweisEinordnen im LV-Baum)
+    const gehen = (eltern: number, vorn: string) => { let n = 0, anker = vorn ? `${vorn}.0` : '0', k = 0; geordnet(kinder.get(eltern) ?? []).forEach((z) => {
+      const titel = !istBlatt(z), lang = z.LTextID ? texte.get(z.LTextID) ?? '' : '';
       const art: OrcaZeile['art'] = titel ? 'titel' : z.Art === 'T' || z.PosArt1 === 4 ? 'hinweis' : z.PosArt2 === -1 ? 'bedarf' : 'normal';
+      const kurzVorab = String(z.Bez ?? '').trim() || lang.trim();
+      if (art === 'hinweis' && !kurzVorab) return;
+      const oz = art === 'hinweis' ? anker + 'z'.repeat(Math.floor(k / 25)) + String.fromCharCode(97 + (k++ % 25)) : `${vorn}${vorn ? '.' : ''}${String(++n).padStart(4, '0')}`;
+      if (art !== 'hinweis' && !titel) { anker = oz; k = 0; }
       const p: Record<number, number> = {};
       for (const x of je.get(z.id) ?? []) { const ep = zahl(x.EP); if (nummern.has(x.Nr) && ep != null) p[x.Nr] = ep; }
       // Kurztext: die Bezeichnung, sonst die erste nicht leere Zeile des Langtexts (16.12.2026: vorher die erste Zeile, auch wenn sie leer war –
       // der Server lehnte die Position ab). Ganz leere Hinweiszeilen (Abstand in ORCA) kommen nicht mit; eine Position ohne jeden Text heißt nach ihrer OZ.
       const kurz = String(z.Bez ?? '').trim() || (lang.split('\n').find((l) => l.trim()) ?? '').trim().slice(0, 110);
-      if (!kurz && art === 'hinweis') return;
       zeilen.push({ id: `orca:${z.id}`, oz, ozOrca: String(z.OZ ?? '').trim(), art, kurztext: kurz || `${titel ? 'Titel' : 'Position'} ${String(z.OZ ?? '').trim() || oz} (ohne Text in ORCA)`, langtext: titel ? '' : lang,
         menge: art === 'titel' || art === 'hinweis' ? null : zahl(z.Menge), einheit: art === 'titel' || art === 'hinweis' ? '' : String(z.Eh ?? '').trim(), preise: art === 'normal' || art === 'bedarf' ? p : {} });
       if (titel) gehen(z.id, oz);
-    });
+    }); };
     gehen(g.id, '');
     const nt = orcaNachtraege(auf, g.id, texte);
     gewerke.push({ id: `orca:${g.id}`, oz: String(g.OZ ?? '').trim(), name: String(g.Bez ?? '').trim() || 'Gewerk', bieter, zeilen, ...(nt.length ? { nachtraege: nt } : {}) });

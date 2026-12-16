@@ -89,7 +89,7 @@ export function angebotsLvTabelle(positionen: E[], angebot: E, preise: E[], mitL
   const zeilen: DruckTabelle['zeilen'] = [];
   for (const q of P) {
     if (q.werte.art === 'titel') { zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), '', '', '', ''], art: 'titel' }); continue; }
-    if (istText(q.werte.art)) { zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), '', '', '', ''], art: 'hinweis' }); if (mitLang) langZeile(zeilen, q, 6); continue; }
+    if (istText(q.werte.art)) { zeilen.push({ zellen: ['', String(q.werte.kurztext ?? ''), '', '', '', ''], art: 'hinweis' }); if (mitLang) langZeile(zeilen, q, 6); continue; }
     const e = preis('', q.id), m = zahl(q.werte.menge), g = e == null ? null : Math.round(m * e * 100) / 100;
     zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), mengeText(m), String(q.werte.einheit ?? ''), e == null ? '–' : eur(e), g == null || !zaehlt(q) ? '' : eur(g)], art: zaehlt(q) ? undefined : 'hinweis' });
     if (mitLang) langZeile(zeilen, q, 6);

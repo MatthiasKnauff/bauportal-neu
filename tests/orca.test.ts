@@ -38,9 +38,9 @@ test('ORCA: Gewerke mit Titeln, Positionen, Hinweistexten, Bedarf und den Preise
   assert.deepEqual(p.gewerke.map((g) => g.name), ['Rohbauarbeiten', 'Gerüst']);
   const g = p.gewerke[0]!;
   assert.deepEqual(g.bieter, [{ nr: 1, name: 'Firma A', datum: '2026-04-14', summe: 900, guenstig: false }, { nr: 2, name: 'Firma B', datum: '2026-04-20', summe: 700, guenstig: true }]);
-  // Reihenfolge nach Nr (Abbruch vor Mauerarbeiten), Gliederung über die laufende OZ
+  // Reihenfolge nach Nr (Abbruch vor Mauerarbeiten), Gliederung über die laufende OZ; Hinweise ohne Nummer an der Zeile davor
   assert.deepEqual(g.zeilen.map((x) => [x.oz, x.ozOrca, x.art, x.kurztext]), [
-    ['0001', '01', 'titel', 'Abbruch'], ['0001.0001', '1', 'normal', 'Wand abbrechen'], ['0001.0002', '', 'hinweis', 'Stundenlohn'],
+    ['0001', '01', 'titel', 'Abbruch'], ['0001.0001', '1', 'normal', 'Wand abbrechen'], ['0001.0001a', '', 'hinweis', 'Stundenlohn'],
     ['0002', '02', 'titel', 'Mauerarbeiten'], ['0002.0001', '1', 'bedarf', 'Sturz']]);
   const wand = g.zeilen[1]!;
   assert.equal(wand.langtext, 'Wand abbrechen\nca. 24 cm');
@@ -65,5 +65,5 @@ test('ORCA: Hinweise einer Ebene mit Untertiteln stehen davor (wie GAEB, Entsche
     z(4, 3, 1, '3', 'Untertitel A', { OZ: '01.01' }), z(5, 3, 2, 'T', 'Wichtiger Hinweis'), z(6, 3, 3, '3', 'Untertitel B', { OZ: '01.02' }),
     z(7, 4, 1, 'P', 'Pos A', { Menge: 1, Eh: 'm' }), z(8, 6, 1, 'P', 'Pos B', { Menge: 1, Eh: 'm' })];
   const g = orcaUmsetzen(lv, [], new Map(), 'Test').gewerke[0]!;
-  assert.deepEqual(g.zeilen.map((x) => `${x.oz} ${x.kurztext}`), ['0001 Titel 01', '0001.0001 Wichtiger Hinweis', '0001.0002 Untertitel A', '0001.0002.0001 Pos A', '0001.0003 Untertitel B', '0001.0003.0001 Pos B']);
+  assert.deepEqual(g.zeilen.map((x) => `${x.oz} ${x.kurztext}`), ['0001 Titel 01', '0001.0a Wichtiger Hinweis', '0001.0001 Untertitel A', '0001.0001.0001 Pos A', '0001.0002 Untertitel B', '0001.0002.0001 Pos B']);
 });
