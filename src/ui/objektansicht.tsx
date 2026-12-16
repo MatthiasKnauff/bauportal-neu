@@ -159,8 +159,8 @@ export function ObjektAnsicht(p: {
         has: (t, k) => k in extra || Reflect.has(t, k), ownKeys: (t) => [...new Set([...Reflect.ownKeys(t), ...Object.keys(extra)])],
         getOwnPropertyDescriptor: (t, k) => (typeof k === 'string' && k in extra ? { value: extra[k], enumerable: true, configurable: true } : Reflect.getOwnPropertyDescriptor(t, k)) });
       // die Tabelle sortiert auf den rohen Daten (unwrap) – auch dort mit den Rechenwerten
-      const roh = () => { const r = unwrap(z); return { ...r, werte: { ...r.werte, ...extra } }; };
-      const aus = new Proxy(z, { get: (t, k) => (k === 'werte' ? werte : k === $RAW ? roh() : Reflect.get(t, k)) });
+      const r = unwrap(z), roh = { ...r, werte: Object.assign(Object.create(r.werte) as Zeile['werte'], extra) };   // Rechenwerte vorn, der Rest liest durch
+      const aus = new Proxy(z, { get: (t, k) => (k === 'werte' ? werte : k === $RAW ? roh : Reflect.get(t, k)) });
       vorige.set(z.id, { z, w, aus }); return aus;
     });
     return l;
