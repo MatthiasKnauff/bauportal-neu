@@ -37,7 +37,7 @@ import { KontaktOben, Kontaktwege, anschriftVon, mitAnsprechpartner, routeUrl } 
 import { Nachschlagen } from './baukasten/nachschlagen';
 import { LvDokument, lvDokumente } from './lvdokument';
 import { KORB_QUELLEN, KorbKnopf, baudatenKnoepfe, korbStellschrauben } from './korb';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
 import type { Ansicht, Beipackzettel } from '../kern/modul';
 import type { Zeile } from '../kern/befehl';
 import { ausfuehren, ausfuehrenMehrere, gemerkt, sicht, lebende, rueckgaengig, verlauf, verweisname } from './unterbau/abgleich';
@@ -370,12 +370,20 @@ function KontaktKachel(p: { kontakt: Zeile }) {
 }
 
 // ---------- Adressen: in welchen Projekten ein Kontakt beteiligt ist – dazunehmen (＋) und lösen (✕) wie bisher ----------
+/** Je Kontakt seine Beteiligungen an (lebenden) Projekten, nach Projektnummer – einmal für alle (Reiter „Projekte“ und Spalte „Projekte“). */
+const beteiligungen = createRoot(() => createMemo(() => {
+  const je = new Map<string, { b: Zeile; projekt: Zeile }[]>();
+  for (const b of lebende('projekt_kontakt')) {
+    const projekt = sicht.projekt?.[String(b.werte.projekt)]; if (!projekt || projekt.geloescht) continue;
+    const k = String(b.werte.kontakt); (je.get(k) ?? je.set(k, []).get(k)!).push({ b, projekt });
+  }
+  for (const l of je.values()) l.sort((a, b) => String(a.projekt.werte.nummer ?? '').localeCompare(String(b.projekt.werte.nummer ?? ''), 'de', { numeric: true }));
+  return je;
+}));
 function KontaktProjekte(p: { kontakt: Zeile }) {
   const vergabe = (w: unknown) => modell('projekt_kontakt').felder.find((f) => f.name === 'vergabe')?.optionen?.find((o) => o.wert === w)?.titel;
   const schreiben = () => darf('projekt_kontakt', 'schreiben');
-  const liste = () => lebende('projekt_kontakt').filter((b) => b.werte.kontakt === p.kontakt.id)
-    .map((b) => ({ b, projekt: sicht.projekt?.[String(b.werte.projekt)] })).filter((x) => x.projekt && !x.projekt.geloescht)
-    .sort((a, b) => String(a.projekt!.werte.nummer ?? '').localeCompare(String(b.projekt!.werte.nummer ?? ''), 'de', { numeric: true }));
+  const liste = () => beteiligungen().get(p.kontakt.id) ?? [];
   const pname = (z: Zeile) => [z.werte.nummer, z.werte.name].filter(Boolean).join(' · ');
   const frei = () => { const drin = new Set(liste().map((x) => x.projekt!.id)); return lebende('projekt').filter((z) => !drin.has(z.id)).sort((a, b) => pname(a).localeCompare(pname(b), 'de', { numeric: true })).map((z) => ({ wert: z.id, titel: pname(z) })); };
   const dazu = (pid: string) => {
@@ -610,6 +618,9 @@ const ANPASSUNG: Record<string, Anpassung> = {
     knoepfe: () => [...(darf('kontakt', 'schreiben') ? [{ titel: 'Vom Bildschirm …', zeichen: 'foto', gruppe: 'Neu', tun: () => void kontaktVomBildschirm() }, { titel: 'Aus kopiertem Text', zeichen: 'einfuegen', gruppe: 'Neu', tun: () => void kontaktAusKopiertemText() },
       { titel: 'Einlesen …', zeichen: 'datei_hoch', gruppe: 'Datei', rechts: true, tun: () => adressenEinlesen() }] : []), ...(darf('kontakt', 'loeschen') ? [{ titel: 'Aufräumen', zeichen: 'aufraeumen', gruppe: 'Liste', tun: () => aufraeumenOeffnen() }] : [])],
     auswahl: kontaktAuswahl,   // mehrere wählen: Projekt, Ändern, Ausgeben, Zusammenführen
+    // Spalte „Projekte“ (Wunsch 16.12.2026): die Projektnummern, an denen der Kontakt beteiligt ist
+    rechenSpalten: [{ feld: { name: 'projekte', titel: 'Projekte', art: 'text', inListe: true, breite: 160 },
+      wert: (z) => (beteiligungen().get(z.id) ?? []).map((x) => String(x.projekt.werte.nummer || x.projekt.werte.name || '')).join(', ') || null }],
   },
   vorgang: { mitte: (m) => <Balkenplan {...m} />, kartenEinschub: { Termine: (z) => <Abhaengigkeiten vorgang={z} /> },
     // Doppelklick: „Leistungsinformationen“ wie bisher (bisher 640 × 520 bei kleineren Feldern – hier 720 × 640, Reiter Allgemein · Vorgänger · Abschnitte · Notizen)

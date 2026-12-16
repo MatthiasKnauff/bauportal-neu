@@ -143,6 +143,11 @@ export function ObjektAnsicht(p: {
     if (ast()) { const soll = ast().slice(2); const tiefe = soll.split(TRENNER).length; l = l.filter((z) => pfad(z, tiefe) === soll); }
     return l;
   });
+  // Rechenspalten (Stellschraube rechenSpalten): nur die Tabelle bekommt die Felder und die Zeilen mit ihren Werten
+  const mTabelle: ObjektModell = a.rechenSpalten ? { ...m, felder: [...m.felder, ...a.rechenSpalten.map((r) => ({ nurLesen: true, ...r.feld }))] } : m;
+  const tabellenZeilen = createMemo(() => (a.rechenSpalten
+    ? zeilen().map((z) => ({ ...z, werte: { ...z.werte, ...Object.fromEntries(a.rechenSpalten!.map((r) => [r.feld.name, r.wert(z)])) } }))
+    : zeilen()));
   // Kacheln in derselben Sortierung wie die Tabelle – danach blättert auch die Karte
   const kachelZeilen = createMemo(() => sortieren(zeilen(), m, sort()));
   // Die Karte zeigt nur, was zum Zusammenhang gehört: nach dem Wechsel von Projekt oder Version bleibt keine fremde Karte stehen.
@@ -372,7 +377,7 @@ export function ObjektAnsicht(p: {
             </div>
           </Show>
           <Show when={spSatz()?.id ?? '-'} keyed>{(_satz) =>
-          <Tabelle ziehen={baumZiehen ? zeileZiehen : undefined} modell={m} zeilen={zeilen()} sort={sort} onSort={setSort} onReihe={setReihe} gewaehlt={gewaehlt()} leer={leer()} steuer={(s) => (tabelle = s)} zelle={a.zelle}
+          <Tabelle ziehen={baumZiehen ? zeileZiehen : undefined} modell={mTabelle} zeilen={tabellenZeilen()} sort={sort} onSort={setSort} onReihe={setReihe} gewaehlt={gewaehlt()} leer={leer()} steuer={(s) => (tabelle = s)} zelle={a.zelle}
             spaltenSatz={spSatz()} excel={excelBedienung()} gruppenKopf={a.tabelle?.gruppenKopf} zeilenNummern={a.tabelle?.zeilenNummern} festeSpalten={a.tabelle?.festeSpalten}
             ohneFilterzeile={a.tabelle?.ohneFilterzeile} filter={entwurf()} onFilter={(feld, text) => setEntwurf({ ...entwurf(), [feld]: text })} onFilterFest={spalteFest} filterWerte={(f) => lebend().map((z) => anzeige(f, roh(z).werte[f.name]))}
             onZelle={darf(m.name, 'schreiben') ? (z, f, w) => feldAendern(m, z, f, w) : undefined}

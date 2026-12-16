@@ -9,7 +9,7 @@ import type { Spaltensatz } from './spalten';
 export interface AuswahlHilfen { excel: (ids: string[]) => void; drucken?: (ids: string[]) => void; aendern: (ids: string[]) => void }
 import type { JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
-import type { Feld, Werte } from '../../kern/modell';
+import type { Feld, Wert, Werte } from '../../kern/modell';
 import type { Menuepunkt } from './kontextmenue';
 import type { Knoten } from './baum';
 import type { Knopf } from './menueleiste';
@@ -95,6 +95,9 @@ export interface Anpassung {
   /** Die Tabelle wie eine Liste zum Ausfüllen (z. B. die Türliste): Spaltensätze als Reiter über der Tabelle (der letzte ohne Spalten
    *  = alle Felder in ihrer Reihenfolge), Gruppen über den Spaltenköpfen, Zeilennummern, feste Spalten, ohne Filterzeile, Hinweis darunter. */
   tabelle?: { saetze?: Spaltensatz[]; excel?: boolean /* Bedienung wie in Excel */; gruppenKopf?: boolean; zeilenNummern?: boolean; festeSpalten?: string[]; ohneFilterzeile?: boolean; /** festgehaltene Filter rechts in der Reiterzeile statt links (Tür- und Fensterliste, 09.12.2026) */ filterOben?: boolean; hinweis?: string };
+  /** Spalten, die aus anderen Daten folgen (nur in der Tabelle: sortieren, filtern, Spaltenwahl wie gewohnt; nicht änderbar) –
+   *  z. B. bei den Adressen die Projekte, an denen ein Kontakt beteiligt ist (16.12.2026). */
+  rechenSpalten?: { feld: Feld; wert: (z: Zeile) => Wert }[];
   /** Eigene Darstellung einer Tabellenzelle; ohne Rückgabe gilt die übliche. */
   zelle?: (f: Feld, z: Zeile) => JSX.Element | undefined;
   /** Zusätzliche Punkte im Kontextmenü einer Zeile (insgesamt bleiben es höchstens 9). */

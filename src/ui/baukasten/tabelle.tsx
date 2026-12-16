@@ -26,6 +26,8 @@ import { holen, merken } from '../unterbau/speicher';
 const ZEILE_AB_WERK = 37;
 /** Diese Feldarten lassen sich in der Zelle schreiben; Ja/Nein schaltet der Doppelklick um. Alles andere öffnet die Karte. */
 const IN_ZELLE = ['text', 'zahl', 'datum', 'email', 'telefon'];
+/** In der Zelle änderbar: die Art passt und das Feld ist nicht nur zum Lesen (z. B. „Angelegt von“, Rechenspalten). */
+const inZelle = (f: Feld) => IN_ZELLE.includes(f.art) && !f.nurLesen;
 
 // ☎ und ✉ hinter Telefonnummern und E-Mail-Adressen – direkt anrufen oder schreiben (wie im bisherigen Bauportal)
 function Verbinden(p: { f: Feld; w: Wert | undefined }) {
@@ -333,11 +335,11 @@ export function Tabelle(p: {
     const schritt: Record<string, number> = { ArrowDown: i + 1, ArrowUp: i - 1, PageDown: i + seite, PageUp: i - seite, Home: 0, End: l.length - 1 };
     if (e.key in schritt) { e.preventDefault(); waehle(l[Math.max(0, Math.min(l.length - 1, schritt[e.key]!))]); }
     else if (e.key === 'Enter' && l[i] && p.onOeffnen) { e.preventDefault(); p.onOeffnen(l[i]); }
-    else if (e.key === 'F2' && l[i]) { const f = (zelle()?.id === l[i].id && spalten.sichtbare().find((x) => x.name === zelle()!.feld && IN_ZELLE.includes(x.art))) || spalten.sichtbare().find((x) => p.onZelle && IN_ZELLE.includes(x.art)); if (f && p.onZelle) { e.preventDefault(); setInArbeit({ id: l[i].id, feld: f.name }); } }
+    else if (e.key === 'F2' && l[i]) { const f = (zelle()?.id === l[i].id && spalten.sichtbare().find((x) => x.name === zelle()!.feld && inZelle(x))) || spalten.sichtbare().find((x) => p.onZelle && inZelle(x)); if (f && p.onZelle) { e.preventDefault(); setInArbeit({ id: l[i].id, feld: f.name }); } }
     else if (e.key === ' ' && l[i] && p.onZelle && zelle()?.id === l[i].id) {   // Leertaste schaltet Ja/Nein in der angeklickten Zelle
-      const f = m.felder.find((x) => x.name === zelle()!.feld); if (f?.art === 'ja_nein' && !p.zelle?.(f, l[i])) { e.preventDefault(); p.onZelle(l[i], f, l[i].werte[f.name] !== true); } }
+      const f = m.felder.find((x) => x.name === zelle()!.feld); if (f?.art === 'ja_nein' && !f.nurLesen && !p.zelle?.(f, l[i])) { e.preventDefault(); p.onZelle(l[i], f, l[i].werte[f.name] !== true); } }
     else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && l[i] && p.onZelle && zelle()?.id === l[i].id) {   // Zelle angeklickt und tippen
-      const f = m.felder.find((x) => x.name === zelle()!.feld); if (f && IN_ZELLE.includes(f.art) && f.art !== 'datum') { e.preventDefault(); setInArbeit({ id: l[i].id, feld: f.name, start: e.key }); } }
+      const f = m.felder.find((x) => x.name === zelle()!.feld); if (f && inZelle(f) && f.art !== 'datum') { e.preventDefault(); setInArbeit({ id: l[i].id, feld: f.name, start: e.key }); } }
     else if (e.key === 'Delete' && l[i] && p.onLoeschen) { e.preventDefault(); const z = l[i]; waehle(l[i + 1] ?? l[i - 1]); p.onLoeschen(z); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && p.auswahl) { e.preventDefault(); p.auswahl.alle(reihe(), true); }
     else if (e.key === 'Escape' && p.auswahl?.anzahl()) { e.preventDefault(); p.auswahl.leeren(); }
@@ -356,7 +358,7 @@ export function Tabelle(p: {
     const iso = f.art === 'datum' ? datumAusText(feld.value) : feld.value;   // Datum wie man es schreibt (27.11.26, +1w) → JJJJ-MM-TT
     const fehler = feld.value === zeigen(f, z.werte[f.name]) ? undefined : iso === null ? 'Bitte ein Datum eintragen (TT.MM.JJJJ)' : p.onZelle!(z, f, iso);
     if (fehler) { setInArbeit({ id: z.id, feld: f.name, fehler }); feld.focus(); return; }
-    const reihe = spalten.sichtbare().filter((x) => IN_ZELLE.includes(x.art));
+    const reihe = spalten.sichtbare().filter((x) => inZelle(x));
     const naechste = weiter ? reihe[reihe.indexOf(f) + weiter] : undefined;
     setInArbeit(naechste ? { id: z.id, feld: naechste.name } : null);
     if (!naechste) kasten.focus();
@@ -460,7 +462,7 @@ export function Tabelle(p: {
                     onMouseDown={(e) => { if (e.detail > 1) e.preventDefault(); }}   /* Doppelklick öffnet den Eintrag – kein Wort markieren */
                     onPointerDown={(e) => { if (!p.excel || e.button !== 0 || inArbeit()) return; const r = fenster().von + i(), c = nutz().indexOf(f); if (e.shiftKey && anker()) { e.preventDefault(); setEnde({ r, c }); } else { setAnker({ r, c }); setEnde({ r, c }); } ziehen = 'markieren'; }}
                     onPointerEnter={(e) => { if (!p.excel || !(e.buttons & 1)) return; const r = fenster().von + i(); if (ziehen === 'markieren') setEnde({ r, c: nutz().indexOf(f) }); else if (ziehen === 'fuellen' && bereich()) setFuellZiel(r > bereich()!.r2 ? r : null); }}
-                    onClick={() => setZelle({ id: z.id, feld: f.name })} onDblClick={() => { if (p.excel && p.onZelle && IN_ZELLE.includes(f.art)) setInArbeit({ id: z.id, feld: f.name }); else doppelklick(z); }}>
+                    onClick={() => setZelle({ id: z.id, feld: f.name })} onDblClick={() => { if (p.excel && p.onZelle && inZelle(f)) setInArbeit({ id: z.id, feld: f.name }); else doppelklick(z); }}>
                     <Show when={p.excel && bereich() && fenster().von + i() === bereich()!.r2 && nutz().indexOf(f) === bereich()!.c2 && !inArbeit()}>
                       <i class="fuellgriff" title="Ziehen: nach unten ausfüllen (Zahlen und Nummern zählen hoch) · Doppelklick: bis zur letzten Zeile" onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); ziehen = 'fuellen'; }}
                         onDblClick={(e) => { e.stopPropagation(); ziehen = null; setFuellZiel(null); const bis = sortiert().length - 1; if (bis > bereich()!.r2) ausfuellen('unten', true, bis); }} />
