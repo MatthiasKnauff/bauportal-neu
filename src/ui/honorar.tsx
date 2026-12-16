@@ -545,7 +545,9 @@ export const HONORAR_MITTE: Record<string, Anpassung> = {
     neuVorgabe: (v, schon) => HONORAR_MITTE['honorar.auftraege']!.neuVorgabe!(v, schon) },
   'honorar.auftraege': {
     // wie bisher (15.12.2026): der Auftrag groß in der Mitte, links die Aufträge nach Stufe, rechts das PDF – zeichnet sich bei jeder Änderung neu
-    mitte: (m) => <HonorarAuftraegeMitte {...m} />, links: (m) => <HonorarAuftraegeLinks {...m} />, linksTitel: 'Aufträge',
+    mitte: (m) => <HonorarAuftraegeMitte {...m} />, links: (m) => <HonorarAuftraegeLinks {...m} />,
+    // wie bisher (16.12.2026): oben „Honorar · n Aufträge“, darunter gleich der Auftrag mit seinen Stufen – die Bereiche erst danach
+    linksTitel: (m) => { const n = m.alle().length; return `Honorar · ${n} ${n === 1 ? 'Auftrag' : 'Aufträge'}`; }, linksZuerst: true,
     detailsTitel: 'PDF', details: (z, heftzwecke) => (   // im Kartenrahmen wie alle Details – sonst bestimmte die Vorschau die Breite selbst und pendelte (16.12.2026)
       <Kartenrahmen label="PDF" titel="PDF" heftzwecke={heftzwecke()} ohneInhaltRand>
         <Show when={honorarPdf(z)} keyed>{(a) => <DruckBlatt ausdruck={a} objekt={z.id} />}</Show>
@@ -609,7 +611,7 @@ export function HonorarAuftraegeLinks(mp: Mitte): JSX.Element {
   return (
     <nav class="ho-links" aria-label="Aufträge nach Stufe">
       <Show when={gew()}>{(z) => <div class="ho-links-gew">
-        <div class="ho-links-titel">{String(z().werte.name ?? '')}<small class="still-text">{projektKurz(z().werte.projekt)}</small></div>
+        <div class="ho-links-titel">{z().werte.projekt ? `${projektKurz(z().werte.projekt)} ` : ''}{String(z().werte.name ?? '')}</div>   {/* wie bisher: „A481 Architektenleistungen LPh 1–9“ */}
         <For each={stufenLinks(z())}>{(x) => <button type="button" class="ho-links-stufe" classList={{ fertig: x.fertig, jetzt: x.jetzt, hier: x.hier }} onClick={x.wahl}>
           <span class="ho-links-punkt" aria-hidden="true">{x.fertig ? '✓' : '○'}</span>{x.t}</button>}</For>
       </div>}</Show>
