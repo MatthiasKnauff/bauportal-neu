@@ -15,7 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
-  { id: 'netzbieter-1216', zeit: '2026-12-16T12:12', stand: 'NEU', app: 'ava', ansicht: 'versand', titel: 'Bieter:innen aus dem Netz', text: 'Bei „Bieter:in“ im Versand: „Im Netz suchen …“ findet Firmen des Gewerks am Ort (OpenStreetMap). Fehlt die E-Mail, kommt sie beim Übernehmen aus dem Impressum. Nach der Vergabe fragt das Bauportal, ob Netz-Firmen ohne Angebot aus den Adressen sollen.' },
+  { id: 'netzbieter-1216', zeit: '2026-12-16T12:12', stand: 'a9df5680', app: 'ava', ansicht: 'versand', titel: 'Bieter:innen aus dem Netz', text: 'Bei „Bieter:in“ im Versand: „Im Netz suchen …“ findet Firmen des Gewerks am Ort (OpenStreetMap). Fehlt die E-Mail, kommt sie beim Übernehmen aus dem Impressum. Nach der Vergabe fragt das Bauportal, ob Netz-Firmen ohne Angebot aus den Adressen sollen.' },
   { id: 'pauschal-1216', zeit: '2026-12-16T11:46', stand: 'd3e798d2', app: 'ava', titel: 'Pauschalvertrag', text: 'Am LV unter Vertragsbedingungen „Vergütung“: Einheitspreis, Detail- oder Global-Pauschal. In der Angebotsbesprechung je Vergabe änderbar, mit Pauschalpreis und Abschlägen nach Zahlungsplan oder Leistungsstand. Der Bauvertrag schreibt die passenden Texte, der Zahlungsplan wird geprüft.' },
   { id: 'mailkarte-1216', zeit: '2026-12-16T11:46', stand: 'd3e798d2', app: 'post', ansicht: 'mails', titel: 'Mail in einer Karte', text: 'Die Zuordnung steht unten in der Mail-Karte – rechts und im Pop-up immer gleich, nicht mehr zwei Bereiche.' },
   { id: 'mailpopup-1216', zeit: '2026-12-16T11:46', stand: 'd3e798d2', app: 'post', ansicht: 'mails', titel: 'Knöpfe im Mail-Pop-up', text: 'Erledigt, To-do und Ungelesen gehen jetzt auch bei Mails direkt aus dem Postfach.' },
