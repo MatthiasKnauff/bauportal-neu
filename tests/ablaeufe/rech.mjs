@@ -202,6 +202,21 @@ await leiste.getByRole('button', { name: 'Frei vergeben …' }).click();
   ok(lvs.length === 1, 'je Firma ein Eintrag „ohne Auftrag“');
   await leiste.getByRole('button', { name: 'In einen Auftrag umwandeln' }).click(); await a.waitForTimeout(400);
   ok(!(await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.lv.some((x) => !x.geloescht && x.werte.ohne_auftrag), 'In einen Auftrag umwandeln'); }
+// Rechnung ohne Auftrag mit Positionen → „Ein LV daraus machen“ (16.12.2026): eigenes LV, vergeben, die Rechnung als Schlussrechnung dazu
+{ const sl = id(), sa = id(), r9 = id(), zl = [{ text: 'Estrich CT-C25', menge: 80, einheit: 'm2', ep: 24, gp: 1920, seite: 1, zeile: [0, 0, 1, 0.1] }, { text: 'Randdämmstreifen', menge: 60, einheit: 'm', ep: 1.5, gp: 90, seite: 1, zeile: [0, 0.1, 1, 0.2] }];
+  await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [
+    an('lv', { projekt, name: 'Maler Kunz (ohne Auftrag)', status: 'vergeben', ohne_lv: true, ohne_auftrag: true, ve_prozent: 0, ma_prozent: 0 }, sl), an('angebot', { projekt, lv: sl, bieter: k1, beauftragt: true }, sa),
+    an('rechnung', { projekt, lv: sl, firma: k1, art: 'einzel', nummer: 'R-90', datum: '2026-12-10', status: 'offen', auslese: JSON.stringify({ stellen: {}, summen: {}, zeilen: zl }) }, r9)] }) });
+  await a.goto(`${B}/?app=ava&ansicht=rechnungen`); await a.waitForTimeout(1500);
+  await a.locator('.lv-liste-gruppe .lv-liste-unter', { hasText: 'Maler Kunz ·' }).first().click(); await a.waitForTimeout(400);
+  const box = a.locator('.re-karte .re-ohne'); await box.waitFor();
+  ok(await box.getByRole('button', { name: 'Als Positionen ins LV' }).count() === 0 && await box.getByRole('button', { name: 'Ein LV daraus machen' }).count() === 1, 'Rechnung ohne Auftrag: „Ein LV daraus machen“ statt „ins LV“');
+  await box.getByRole('button', { name: 'Ein LV daraus machen' }).click(); await a.waitForTimeout(800);
+  const s9 = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte, re9 = s9.rechnung.find((x) => x.id === r9), neu = s9.lv.find((x) => x.id === re9.werte.lv);
+  const pos9 = s9.lv_position.filter((x) => !x.geloescht && x.werte.lv === neu?.id), auf9 = s9.angebot.find((x) => !x.geloescht && x.werte.lv === neu?.id && x.werte.beauftragt);
+  ok(neu && !neu.werte.ohne_lv && pos9.length === 2 && auf9?.werte.bieter === k1 && re9.werte.art === 'schluss', `eigenes LV mit 2 Positionen, an Maler Kunz vergeben, Rechnung als Schlussrechnung (${neu?.werte.name})`);
+  ok(s9.lv.find((x) => x.id === sl)?.geloescht === true, 'das leere Sammel-LV ist weg');
+  ok(s9.rechnungsmenge.filter((x) => !x.geloescht && x.werte.rechnung === r9).map((x) => x.werte.menge).sort((x, y) => x - y).join() === '60,80', 'Menge laut Firma je Position'); }
 // LV frei vergeben (ohne Angebotsverfahren): Preise wie geschätzt, eine davon eingetippt
 { const lv2 = id(), q1 = id(), q2 = id();
   await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [an('lv', { projekt, nummer: '040', name: 'Bodenbelag' }, lv2),

@@ -24,7 +24,7 @@ export interface Stelle { seite: number; zeile: Rahmen; menge?: Rahmen; ep?: Rah
 /** Zeile der Rechnung ohne Ordnungszahl (Regie, Material, Zulagen …) – wie bisher „In der PDF ohne LV-Position“. */
 export interface OhneOz { text: string; menge: number; einheit: string; ep: number; gp: number; seite: number; zeile: Rahmen; pos?: string /* einer LV-Position zugeordnet (Menge laut Firma) */ }
 /** Wie die Zeilen ohne Ordnungszahl übernommen sind (ein Weg je Rechnung, wie bisher). */
-export type OhneOzWeg = 'positionen' | 'nachtrag' | 'stundenlohn' | 'frei';
+export type OhneOzWeg = 'positionen' | 'nachtrag' | 'stundenlohn' | 'frei' | 'lv';
 export interface Auslese { stellen: Record<string, Stelle>; summen: Partial<Record<'netto' | 'ust' | 'brutto', Zahlstelle>>; ocr?: boolean; zeilen?: OhneOz[]; uebernommen?: OhneOzWeg }
 
 /** Zeile aus /api/datei/lv mit den Zahlen darin (Stelle und Wert). */
@@ -167,6 +167,23 @@ export function insLv(zeilen: { text: string; menge: number | null; einheit: str
     if (k.auftrag && z.ep != null) b.push({ objekt: 'angebot_preis', art: 'anlegen', objektId: id(), werte: { projekt, angebot: k.auftrag, position: pos, ep: z.ep } });
   });
   return { befehle: b, positionen: ids };
+}
+
+/** Rechnung ohne Auftrag mit Positionen → eigenes LV (Entscheidung 16.12.2026: „Wenn die Rechnung Positionen enthält, dann ja“): je Zeile eine
+ *  Position, an die Firma vergeben mit ihren Preisen (Auftrag), die Rechnung zieht als Schlussrechnung dorthin, Menge laut Firma je Position –
+ *  geprüft nach Aufmaß, in der Kostenkontrolle je Position. Bleibt im Sammel-LV „ohne Auftrag“ keine Rechnung übrig, geht es mit seinem Auftrag weg. */
+export function lvAusRechnung(r: E, auslese: Auslese, k: { firma: string; firmaName: string; kostengruppe: Werte[string]; sammel?: { lv: string; auftrag: string | null } }, id: () => string): Vorlage[] {
+  const Z = offeneZeilen(auslese), projekt = r.werte.projekt ?? null, lv = id(), auftrag = id(), nr = String(r.werte.nummer ?? '').trim();
+  if (!Z.length) return [];
+  const b: Vorlage[] = [
+    { objekt: 'lv', art: 'anlegen', objektId: lv, werte: { projekt, name: `${k.firmaName}${nr ? ` – Rechnung ${nr}` : ''}`.trim(), kostengruppe: k.kostengruppe ?? null, status: 'vergeben', ve_prozent: 0, ma_prozent: 0 } },
+    { objekt: 'angebot', art: 'anlegen', objektId: auftrag, werte: { projekt, lv, bieter: k.firma, beauftragt: true, auftragsdatum: r.werte.datum ?? r.werte.eingang ?? null } },
+  ];
+  const neu = insLv(Z, { lv, projekt, positionen: [], auftrag, titel: '' }, id);
+  b.push(...neu.befehle, ...neu.positionen.map((pos, i): Vorlage => ({ objekt: 'rechnungsmenge', art: 'anlegen', objektId: id(), werte: { projekt, rechnung: r.id, position: pos, menge: Z[i]!.menge } })));
+  b.push({ objekt: 'rechnung', art: 'aendern', objektId: r.id, werte: { lv, art: 'schluss', pruefweg: 'aufmass', auslese: JSON.stringify({ ...auslese, uebernommen: 'lv' }) } });
+  if (k.sammel) b.push(...(k.sammel.auftrag ? [{ objekt: 'angebot', art: 'loeschen' as const, objektId: k.sammel.auftrag }] : []), { objekt: 'lv', art: 'loeschen', objektId: k.sammel.lv });
+  return b;
 }
 
 /** Die Zahlen einer Zeile (deutsch geschrieben) mit ihrer Stelle – für /api/datei/lv. */

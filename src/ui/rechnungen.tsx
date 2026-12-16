@@ -24,7 +24,7 @@ import { AppUmgebung } from './baukasten/rahmen';
 import { DruckBlatt, druckOeffnen } from './druck';
 import { lvZeiger, setLvZeiger } from './lvbearbeiten';
 import { geld as eur, mengeText, nummerUndName } from '../kern/werttext';
-import { insLv, offeneZeilen, ohneOzBefehle, zuordnenBefehle, zuordnenFrage, zuordnenLesen, type OhneOzWeg } from '../module/ava/rechnungimport';
+import { insLv, lvAusRechnung, offeneZeilen, ohneOzBefehle, zuordnenBefehle, zuordnenFrage, zuordnenLesen, type OhneOzWeg } from '../module/ava/rechnungimport';
 import { kiAnbindungen } from './baukasten/ki';
 import { ruf } from './unterbau/api';
 import { ausleseVon } from '../module/ava/belegpruefung';
@@ -80,6 +80,8 @@ const OHNE_WEGE: [OhneOzWeg, string, string, boolean][] = [
   ['nachtrag', 'Als Nachtrag ins LV (beauftragt)', 'Ein neuer Nachtrag (beauftragt) mit je Zeile einer Position – Menge laut Firma, EP der Firma im Auftrag', true],
   ['stundenlohn', 'Als Stundenlohnrechnung übernehmen', 'Die Rechnung wird Stundenlohnrechnung – die Zeilen werden ihre Lohn-, Geräte- und Materialzeilen', false],
   ['frei', 'Summe frei übernehmen', 'Ohne Aufmaß: die Summe der Zeilen als geprüften Betrag eintragen', false],
+  // nur bei einer Rechnung ohne Auftrag (16.12.2026) – dort statt „ins LV“ und „Nachtrag“, die es da nicht gibt
+  ['lv', 'Ein LV daraus machen', 'Jede Zeile wird Position eines eigenen LV, an die Firma vergeben mit ihren Preisen; die Rechnung wird Schlussrechnung dazu, geprüft nach Aufmaß, in der Kostenkontrolle je Position', true],
 ];
 /** Zeilen der Rechnung der Firma ohne Ordnungszahl (wie bisher „In der PDF ohne LV-Position“: Regie, Material, Zulagen …) –
  *  gezeigt mit Summe und auf einem der vier Wege übernommen (module/ava/rechnungimport ohneOzBefehle), ein Schritt zum Rückgängigmachen. */
@@ -110,8 +112,20 @@ function OhneLvPosition(p: { r: Zeile }): JSX.Element {
   const ozVon = (id: string) => String(sicht.lv_position?.[id]?.werte.oz ?? ''), kurzVon = (id: string) => String(sicht.lv_position?.[id]?.werte.kurztext ?? '').slice(0, 40);
   const lv = () => sicht.lv?.[String(p.r.werte.lv ?? '')];
   const titel = (w: OhneOzWeg) => OHNE_WEGE.find((x) => x[0] === w)![1];
+  const ohneAuftrag = () => lv()?.werte.ohne_auftrag === true;
+  const wege = () => OHNE_WEGE.filter(([w]) => (ohneAuftrag() ? w !== 'positionen' && w !== 'nachtrag' : w !== 'lv'));
   const uebernehmen = (weg: OhneOzWeg) => {
     const x = a(), l = lv(); if (!x) return;
+    if (weg === 'lv' && l) {
+      const sammelAuftrag = lebende('angebot').find((g) => g.werte.lv === l.id && g.werte.beauftragt === true)?.id ?? null;
+      const firma = String(sammelAuftrag ? sicht.angebot?.[sammelAuftrag]?.werte.bieter ?? '' : p.r.werte.firma ?? '');
+      const allein = !lebende('rechnung').some((r) => r.werte.lv === l.id && r.id !== p.r.id);
+      const b = lvAusRechnung(p.r, x, { firma, firmaName: name(firma), kostengruppe: l.werte.kostengruppe ?? null, ...(allein ? { sammel: { lv: l.id, auftrag: sammelAuftrag } } : {}) }, neueKennung);
+      ausfuehrenMehrere(b, p.r.werte.nummer ? `Aus Rechnung ${String(p.r.werte.nummer)} ein LV` : 'Aus der Rechnung ein LV');
+      hinweis(`LV angelegt: ${Z().length} ${Z().length === 1 ? 'Position' : 'Positionen'}, an ${name(firma)} vergeben – die Rechnung ist jetzt Schlussrechnung dazu.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+      springeZu('rechnung', p.r.id, { modul: 'ava', ansicht: 'rechnungen' });   // die Rechnung steht jetzt unter dem neuen LV
+      return;
+    }
     const auftrag = l ? lebende('angebot').find((g) => g.werte.lv === l.id && g.werte.beauftragt === true)?.id ?? null : null;
     const n = weg === 'nachtrag' && l ? nachtragNeu(l, `Aus Rechnung ${String(p.r.werte.nummer ?? '')}`.trim()) : undefined;
     const b = ohneOzBefehle(weg, p.r, x, { positionen: l ? lebende('lv_position').filter((q) => q.werte.lv === l.id) : [], auftrag, ...(n ? { nachtrag: { id: n.id, nr: n.nr } } : {}) }, neueKennung);
@@ -132,7 +146,7 @@ function OhneLvPosition(p: { r: Zeile }): JSX.Element {
         <Show when={a()?.uebernommen} fallback={<Show when={darfSchreiben(p.r) && Z().length}><div class="re-ohne-wege">
           <Show when={anbindung() && positionen().length}><button type="button" class="knopf klein" disabled={kiLaeuft()} title="Die Zeilen ohne Ordnungszahl per KI den Positionen des LV zuordnen – die Zeilen und die Kurztexte gehen über den KI-Ausgang; übernommen wird erst mit ✓"
             onClick={() => void mitKi()}>{kiLaeuft() ? '✨ KI ordnet zu …' : '✨ Mit KI zuordnen'}</button></Show>
-          <For each={OHNE_WEGE}>{([w, t, hilfe, mitLv]) => <button type="button" class="knopf klein" classList={{ haupt: w === 'stundenlohn' }} title={hilfe} disabled={mitLv && !lv()} onClick={() => uebernehmen(w)}>{w === 'frei' ? `${t} (${eur(summe())} €)` : t}</button>}</For>
+          <For each={wege()}>{([w, t, hilfe, mitLv]) => <button type="button" class="knopf klein" classList={{ haupt: w === 'stundenlohn' }} title={hilfe} disabled={mitLv && !lv()} onClick={() => uebernehmen(w)}>{w === 'frei' ? `${t} (${eur(summe())} €)` : t}</button>}</For>
         </div></Show>}>{(w) => <p class="still-text klein-text">✓ Übernommen: {titel(w())}</p>}</Show>
       </div>
     </Show>
