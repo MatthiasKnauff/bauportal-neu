@@ -420,8 +420,10 @@ function SchrittFenster(): JSX.Element {
       const mit = (n: number) => !(n === 2 && EINZELN.has(String(z().werte.art)));
       const weiter = (d: 1 | -1) => { let n = nr() + d; while (n > 1 && n < 5 && !mit(n)) n += d; geh(n); };
       createEffect(() => { if (!mit(nr())) geh(nr() + 1); });
+      // ohne Aufmaß schmaler (Wunsch 15.12.2026 „Maske schmaler“) – mit Aufmaß stehen Tabelle und Karte nebeneinander
       return (
-        <Dialog titel={`Rechnung prüfen · ${name(z().werte.firma)} · ${rechnungTitel(z(), rechnungenVon(String(z().werte.lv ?? '')))}${z().werte.nummer ? ` Nr. ${String(z().werte.nummer)}` : ''}`} gross onAbbrechen={unterbrechen}
+        <Dialog titel={`Rechnung prüfen · ${name(z().werte.firma)} · ${rechnungTitel(z(), rechnungenVon(String(z().werte.lv ?? '')))}${z().werte.nummer ? ` Nr. ${String(z().werte.nummer)}` : ''}`}
+          gross breite={nachAufmass(z()) && lv() ? undefined : 940} onAbbrechen={unterbrechen}
           knoepfe={<>
             <span class="re-fenster-links"><button type="button" class="knopf still" title="Fenster schließen – alles Eingetragene bleibt, beim nächsten „Schritt für Schritt“ geht es hier weiter" onClick={unterbrechen}>Unterbrechen</button>
               <Show when={nr() > 1}><button type="button" class="knopf" onClick={() => weiter(-1)}>← Zurück</button></Show></span>
