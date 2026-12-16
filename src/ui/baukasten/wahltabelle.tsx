@@ -58,7 +58,7 @@ export function Wahltabelle(p: {
         </div>
       </div>
       <div class="wt-fuss">
-        <Show when={p.hinweis}><span class="still-text klein-text">{p.hinweis}</span></Show>
+        <Show when={p.hinweis}>{(h) => <span class="still-text klein-text">{h()}</span>}</Show>
         <Show when={p.neu && f.suche().trim()}>
           <button type="button" class="knopf klein" onClick={() => { const id = p.neu!.tun(f.suche().trim()); if (!auswahl.ids().has(id)) auswahl.umschalten(id); }}>＋ „{f.suche().trim()}“ {p.neu!.titel}</button>
         </Show>

@@ -6,6 +6,7 @@ import { KENNUNG } from '../kern/modell';
 import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
 import type { Benutzer } from './anmeldung';
+import { impressumLesen } from './impressum';
 
 const geo = () => process.env.WETTER_GEO_URL ?? 'https://nominatim.openstreetmap.org';
 const dienst = (alt: boolean) => process.env.WETTER_URL ?? (alt ? 'https://archive-api.open-meteo.com/v1/archive' : 'https://api.open-meteo.com/v1/forecast');
@@ -88,10 +89,12 @@ export async function wetterFuer(db: Db, wer: Benutzer, projektId: string, datum
 
 /** Vorschläge aus dem Netz zu einem Kontakt (wie bisher, OpenStreetMap): Name, nahe der Baustelle bzw. dem Ort – mit Anschrift, Telefon, E-Mail, Internet. */
 export interface NetzVorschlag { name: string; strasse: string; plz: string; ort: string; telefon: string; email: string; web: string }
-export async function netzVorschlaege(name: string, ort: string): Promise<NetzVorschlag[]> {
-  const q = [name, ort].filter(Boolean).join(', ');
+export const netzVorschlaege = (name: string, ort: string): Promise<NetzVorschlag[]> => netzSuche([name, ort].filter(Boolean).join(', '), 6);
+/** Firmen eines Gewerks am Ort (16.12.2026, Bieter:innen aus dem Netz): „Dachdecker in Essen“ – OpenStreetMap kennt die Berufe als Suchwörter. */
+export const bieterImNetz = (gewerk: string, ort: string): Promise<NetzVorschlag[]> => netzSuche(`${gewerk} in ${ort}`, 25);
+async function netzSuche(q: string, limit: number): Promise<NetzVorschlag[]> {
   const t = await holen<{ name?: string; display_name: string; address?: Record<string, string>; extratags?: Record<string, string> }[]>(
-    `${geo()}/search?format=jsonv2&limit=6&addressdetails=1&extratags=1&countrycodes=de,at,ch,lu&q=${encodeURIComponent(q)}`, 'Die Kartensuche (OpenStreetMap)');
+    `${geo()}/search?format=jsonv2&limit=${limit}&addressdetails=1&extratags=1&countrycodes=de,at,ch,lu&q=${encodeURIComponent(q)}`, 'Die Kartensuche (OpenStreetMap)');
   return t.map((x) => { const a = x.address ?? {}, e = x.extratags ?? {};
     return { name: x.name || x.display_name.split(',')[0]!, strasse: [a.road, a.house_number].filter(Boolean).join(' '), plz: a.postcode ?? '', ort: a.city ?? a.town ?? a.village ?? a.municipality ?? '',
       telefon: e.phone ?? e['contact:phone'] ?? '', email: e.email ?? e['contact:email'] ?? '', web: e.website ?? e['contact:website'] ?? '' }; })
@@ -118,6 +121,16 @@ export function wetterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (
     if (name.length < 3) throw new Ablehnung('Bitte zuerst den Namen eintragen');
     return { vorschlaege: await netzVorschlaege(name, String(b.ort ?? '').trim().slice(0, 80)) };
   });
+
+  // Bieter:innen aus dem Netz (16.12.2026): hinaus gehen nur Gewerk und Ort, kein Projekt, kein Name
+  app.post('/api/bieter/netz', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { gewerk?: unknown; ort?: unknown };
+    const gewerk = String(b.gewerk ?? '').trim().slice(0, 80), ort = String(b.ort ?? '').trim().slice(0, 80);
+    if (gewerk.length < 3 || ort.length < 2) throw new Ablehnung('Bitte Gewerk und Ort eintragen');
+    return { vorschlaege: await bieterImNetz(gewerk, ort) };
+  });
+  // E-Mail und Telefon aus dem Impressum der Internetseite (Pflichtangaben nach § 5 DDG)
+  app.post('/api/kontakt/impressum', { preHandler: e.nurAngemeldet }, async (req) => ({ ...(await impressumLesen(String((req.body as { web?: unknown } | undefined)?.web ?? ''))) }));
 
   app.post('/api/plz', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = (req.body ?? {}) as { strasse?: unknown; ort?: unknown };

@@ -9,6 +9,7 @@ import type { Vorlage, Zeile } from '../kern/befehl';
 import { nachfassenFaellig, ruecklaufVon, ruecklaufZaehlen, nachtragNetto, ozVergleich, wertung, zaehlt, zahl, gewaehrleistungBis, sicherheitStand } from '../module/ava/rechnung';
 import type { Feld, ObjektModell, Wert, Werte } from '../kern/modell';
 import { Dialog } from './baukasten/dialog';
+import { NetzAufraeumen, NetzBieter, gewerkSuchwort } from './netzbieter';
 import { PositionKarte } from './positionkarte';
 import { herkunftLesen } from '../module/ava/kopierquelle';
 import { quelleVon } from '../module/ava/lvplan';
@@ -780,6 +781,7 @@ export function Versand(p: Mitte): JSX.Element {
       <Show when={mehr().length < 2} fallback={<MehrereVersand ids={mehr()} onAufheben={() => setMehr([])} onDazu={darf('angebot', 'schreiben') ? () => setDazu(true) : undefined} />}>
       <Show when={lv()} fallback={<LvFehlt />}>
         <Unterlagen lvs={[lv()!]} stand={() => unterlagenStand()} />
+        <NetzAufraeumen lv={lv()!} />
         <Show when={nochNicht().length && darf('nachricht', 'schreiben')}>
           <div class="hinweis-kasten vr-jetzt"><span><b>{nochNicht().length} {nochNicht().length === 1 ? 'Bieter:in' : 'Bieter:innen'} noch nicht angeschrieben</b>
             <small> {nochNicht().slice(0, 4).map((a) => name(a.werte.bieter)).join(', ')}{nochNicht().length > 4 ? ' …' : ''}</small>
@@ -895,6 +897,7 @@ function BieterWahl(p: { lvs: Zeile[]; onZu: () => void }): JSX.Element {
   const gewerkName = namen.join(', ');
   const passt = (z: Zeile) => namen.some((n) => gewerkPasst(String(z.werte.gewerk ?? ''), n));
   const gewerke = [...new Set(lebende('kontakt').filter((z) => z.werte.art !== 'person' && passt(z)).map((z) => String(z.werte.gewerk)))];
+  const [netz, setNetz] = createSignal(false);   // Bieter:innen aus dem Netz (16.12.2026)
   const uebernehmen = (ids: string[]) => {
     ausfuehrenMehrere(p.lvs.flatMap((l, i) => ids.filter((id) => !je[i]!.has(id)).map((id) => ({ objekt: 'angebot', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: l.werte.projekt ?? null, lv: l.id, bieter: id } }))),
       ids.length === 1 ? 'Bieter:in hinzufügen' : `${ids.length} Bieter:innen hinzufügen`);
@@ -904,7 +907,10 @@ function BieterWahl(p: { lvs: Zeile[]; onZu: () => void }): JSX.Element {
     nur={(z) => !da.has(z.id) && z.werte.art !== 'person'} knopf={(n) => (n ? `${n} ${n === 1 ? 'Bieter:in' : 'Bieter:innen'} übernehmen` : 'Übernehmen')}
     neu={{ titel: 'als neue Firma anlegen', tun: (name) => { const id = neueKennung();   // wie bisher: direkt hier, mit dem Gewerk des LV (bleibt so im Filter)
       ausfuehren({ objekt: 'kontakt', art: 'anlegen', objektId: id, werte: { name, art: 'firma', gewerk: gewerke[0] ?? (gewerkName || null) } }, `Firma „${name}“ anlegen`); return id; } }}
-    hinweis={gewerke.length ? `Gefiltert auf das Gewerk ${p.lvs.length > 1 ? 'der LVs' : 'des LV'} (${gewerkName}) – den Filter entfernen für alle Firmen.` : gewerkName ? `Keine Firma mit passendem Gewerk zu „${gewerkName}“ – alle Firmen.` : undefined} onUebernehmen={uebernehmen} onAbbrechen={p.onZu} />;
+    hinweis={<>{gewerke.length ? `Gefiltert auf das Gewerk ${p.lvs.length > 1 ? 'der LVs' : 'des LV'} (${gewerkName}) – den Filter entfernen für alle Firmen. ` : gewerkName ? `Keine Firma mit passendem Gewerk zu „${gewerkName}“ – alle Firmen. ` : ''}
+      <Show when={darf('kontakt', 'schreiben')}><button type="button" class="verweis" onClick={() => setNetz(true)}>Im Netz suchen …</button></Show>
+      <Show when={netz()}><NetzBieter gewerk={gewerke[0] ?? gewerkSuchwort(gewerkName)} ort={String(sicht.projekt?.[String(p.lvs[0]!.werte.projekt)]?.werte.ort ?? '')}
+        lvTitel={p.lvs.map((l) => `LV ${String(l.werte.nummer ?? '')} ${String(l.werte.name ?? '')}`.trim()).join(', ')} onZu={() => setNetz(false)} onFirmen={(ids) => { setNetz(false); uebernehmen(ids); }} /></Show></>} onUebernehmen={uebernehmen} onAbbrechen={p.onZu} />;
 }
 
 /** Nachverfolgen (wie im bisherigen Bauportal, ava-nachverfolgen.js): alle verschickten LVs über die Projekte („meine Projekte“ oder alle),

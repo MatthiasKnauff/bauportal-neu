@@ -3779,3 +3779,8 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 /* Angebot einlesen → gleich vergeben: Preise prüfen (16.12.2026) */
 .ae-preise { margin-top: calc(10 * var(--px)); } .ae-preise td.zahl .feld { margin: 0; } .ae-preise td.zahl input { width: calc(110 * var(--px)); text-align: right; }
 .ae-preise tr.geaendert td { background: var(--warn-hell, #fff7e0); } .ae-preise tfoot td { border-top: 2px solid var(--rand-stark); }
+/* Bieter:innen aus dem Netz (16.12.2026) */
+.nb-suche { gap: calc(10 * var(--px)); align-items: flex-end; flex-wrap: wrap; } .nb-suche label { display: flex; flex-direction: column; gap: calc(4 * var(--px)); }
+.nb-liste { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow-y: auto; border-top: 1px solid var(--rand); }
+.nb-liste li { border-bottom: 1px solid var(--rand); } .nb-treffer { display: flex; gap: calc(10 * var(--px)); align-items: flex-start; padding: calc(8 * var(--px)) calc(4 * var(--px)); cursor: pointer; }
+.nb-treffer > span { display: flex; flex-direction: column; gap: calc(2 * var(--px)); min-width: 0; }
