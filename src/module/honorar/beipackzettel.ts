@@ -23,7 +23,7 @@ export const honorarAuftrag: ObjektModell = {
     { name: 'kosten', titel: 'Anrechenbare Kosten (€ netto)', art: 'zahl', gruppe: 'Grundlagen', wenn: { art: ['hoai'] } },
     { name: 'kosten_info', titel: 'Woher die Kosten kommen', art: 'text', gruppe: 'Grundlagen', wenn: { art: ['hoai'] } },
     { name: 'zone', titel: 'Honorarzone', art: 'auswahl', alsKnoepfe: true, gruppe: 'Grundlagen', wenn: { art: ['hoai'] }, optionen: ZONEN.map((titel, i) => ({ wert: String(i + 1), titel })) },   // wie bisher I … V nebeneinander
-    { name: 'satz', titel: 'Honorarsatz (0 Basis … 100 oberer Satz, % der Spanne)', art: 'zahl', gruppe: 'Grundlagen', wenn: { art: ['hoai'] } },
+    { name: 'satz', titel: 'Honorarsatz (% der Spanne zwischen Basis und oberem Satz)', art: 'zahl', gruppe: 'Grundlagen', wenn: { art: ['hoai'] }, regler: { min: 0, max: 100, schritt: 5, links: 'Basis', rechts: 'oben', einheit: '%' } },   // wie bisher als Schieber
     { name: 'umbau', titel: 'Umbauzuschlag § 36 (%)', art: 'zahl', gruppe: 'Grundlagen', kartenBreite: 2, wenn: { art: ['hoai'] } },
     { name: 'pauschal', titel: 'Pauschalhonorar (€ netto)', art: 'zahl', gruppe: 'Grundlagen', wenn: { art: ['pauschal'] } },
     { name: 'satz_h', titel: 'Stundensatz (€; leer: je Person)', art: 'zahl', gruppe: 'Grundlagen', kartenBreite: 2, wenn: { art: ['stunden'] } },

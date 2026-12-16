@@ -62,6 +62,7 @@ export interface Feld {
   nurLesen?: boolean;      // steht in der Karte, lässt sich aber nicht ändern (z. B. „Angelegt von“ – wer es angelegt hat, 05.12.2026)
   verborgen?: boolean;     // führt das Programm selbst (z. B. die Reihenfolge) – steht in keiner Karte
   nurMit?: string;         // Feld gilt nur, wenn es das im Büro gibt (Merkmal, z. B. „ki_extern“: eine externe KI ist eingerichtet) – sonst steht es nirgends
+  regler?: { min: number; max: number; schritt?: number; links?: string; rechts?: string; einheit?: string };   // bei art = zahl: als Schieber (z. B. Honorarsatz Basis … oben)
   einheit?: string;        // bei art = zahl: Feld mit der Einheit dieser Menge – die Tabelle zeigt dann unten die Summe der gezeigten Zeilen
   kurz?: string;           // kurzer Titel für den Spaltenkopf (z. B. „Anz.“ statt „Anzahl“); der volle Titel steht als Hinweis daran
   alsListe?: boolean;      // bei art = auswahl: immer als Pulldown (Auswahlliste), auch bei wenigen Werten

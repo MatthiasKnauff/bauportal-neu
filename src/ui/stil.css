@@ -3719,3 +3719,9 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ho-links-punkt { display: inline-grid; place-items: center; width: calc(24 * var(--px)); height: calc(24 * var(--px)); border-radius: calc(calc(7 * var(--px)) * var(--rund)); background: var(--still-hell); color: var(--text-still); font-size: calc(13 * var(--px)); }
 .ho-links-stufe.fertig .ho-links-punkt { background: var(--gut-hell, #e8f5e9); color: var(--gut, #2e7d32); } .ho-links-stufe.jetzt .ho-links-punkt { background: var(--akzent); color: #fff; }
 .zh-team { overflow-x: auto; }   /* Monat mit einer Spalte je Tag: am Handy seitlich rollen (Ausnahme wie die Bieterspalten) */
+
+/* Feld als Schieber (Stellschraube regler) */
+.feld-regler { display: flex; align-items: center; gap: calc(8 * var(--px)); min-height: calc(36 * var(--px)); }
+.feld-regler { width: 100%; } .feld-regler input[type=range] { flex: 1 1 calc(160 * var(--px)); width: auto; max-width: none; min-width: calc(120 * var(--px)); padding: 0; border: 0; background: none; accent-color: var(--akzent); }
+.feld-regler small { color: var(--text-still); font-size: calc(12 * var(--px)); }
+.feld-regler b { min-width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }

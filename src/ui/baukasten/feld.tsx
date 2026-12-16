@@ -230,6 +230,12 @@ export function FeldEingabe(p: {
           </div>
         </Show>
       }>
+        {/* Stellschraube regler (16.12.2026, wie bisher der Honorarsatz): Schieber mit Beschriftung links/rechts, daneben der Wert */}
+        <Match when={p.feld.art === 'zahl' && p.feld.regler}>{(r) => (
+          <span class="feld-regler"><small>{r().links}</small>
+            <input id={id} type="range" min={r().min} max={r().max} step={r().schritt ?? 1} value={Number(wert() ?? r().min)} disabled={p.gesperrt}
+              onChange={(e) => p.onWert(e.currentTarget.value)} />
+            <small>{r().rechts}</small><b>{text() || String(r().min)}{r().einheit ? ` ${r().einheit}` : ''}</b></span>)}</Match>
         <Match when={p.feld.art === 'text' && p.feld.vorschlagen && p.objekt}>
           <TextVorschlag id={id} feld={p.feld} wert={text()} objekt={p.objekt!} gesperrt={p.gesperrt} sofort={p.sofort} onWert={p.onWert} />
         </Match>
