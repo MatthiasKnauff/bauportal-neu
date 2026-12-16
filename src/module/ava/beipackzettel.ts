@@ -612,6 +612,9 @@ export const ava: Beipackzettel = {
     { art: 'angebot', titel: 'Angebot', objekt: 'angebot', ansichten: ['angebote', 'preisspiegel', 'versand', 'nachverfolgen', 'besprechungen'], rolle: 'angebote',
       merkmale: ['\\bangebot\\b', 'angebotsnummer', 'angebot\\s*nr', 'unser angebot', 'bindefrist', 'angebotssumme'], nummerWort: 'angebot',
       felder: { lv: 'lv', firma: 'bieter', eingang: 'eingang' }, vorhanden: ['lv', 'bieter'], vorgaben: { rueckmeldung: 'angebot' } },
+    // nur ablegen (Wunsch 15.12.2026): ein Angebot, das kein Angebot im Preisspiegel wird (z. B. Angebot für etwas außerhalb eines LV) –
+    // das Original kommt in den Ordner für Angebote (oder einen frei gewählten), ohne Eintrag; erkannt wird es nie von selbst
+    { art: 'angebot_ablage', titel: 'Angebot (nur ablegen)', rolle: 'angebote', merkmale: [] },
     { art: 'rechnung', titel: 'Abschlagsrechnung', objekt: 'rechnung', ansichten: ['rechnungen', 'aufmass', 'auftraege'], rolle: 'rechnungspruefung',
       merkmale: ['abschlagsrechnung', 'teilrechnung', '\\brechnung\\b', 'rechnungsnummer', 'rechnung\\s*nr', 'rechnungsdatum', 'zahlbar bis'], nummerWort: 'rechnung',
       felder: { lv: 'lv', firma: 'firma', nummer: 'nummer', datum: 'datum', betrag: 'betrag', eingang: 'eingang' }, vorgaben: { art: 'abschlag', status: 'offen' } },
