@@ -35,7 +35,7 @@ import { LvListe, type LvUnterzeile } from './lvliste';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { reiterFuerAlle } from './baukasten/detailkarte';
 import { AbzugsEditor } from './abzuege';
-import { abschliessen, aufmassVon, epVon, leistungJetzt, neueRechnung, rechnungAnlegen, rechnungenVon, setRechnungWahl, zeilenDer, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
+import { abschliessen, aufmassVon, epVon, leistungJetzt, neueRechnung, rechnungAnlegen, rechnungenVon, rechnungLoeschbar, rechnungWegwerfen, setRechnungWahl, zeilenDer, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
 import { belegDazu, rechnungEinlesen } from './rechnungeinlesen';
 import { RechnungImDokument, dokumentDer } from './rechnungdokument';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
@@ -156,15 +156,16 @@ function OhneLvPosition(p: { r: Zeile }): JSX.Element {
 
 /** 2 – Wie wird geprüft? (Stundenlohn: immer mit Stundenzetteln.) */
 function Pruefweg(p: { r: Zeile }): JSX.Element {
-  // drei Wege wie bisher (Schritt 2): ohne Aufmaß · Mengen eintragen · mit Rechenweg – Mengen und Rechenwege bleiben beim Wechsel erhalten
+  // zwei Wege (16.12.2026: „Mengen eintragen“ und „mit Rechenweg“ waren derselbe – der Rechenweg geht in der Tabelle immer, mehrere
+  // Zeilen mit Ort/Bauteil rechts in der Karte); ältere Rechnungen mit „rechenweg“ gelten als „Mit Aufmaß“
   const WEGE = [['ohne', '💶', 'Ohne Aufmaß', 'Pauschal, kleine Rechnungen, Abschlag nach Zahlungsplan: den geprüften Leistungsstand eintragen – oder die Positionen von Hand.'],
-    ['aufmass', '✏️', 'Mit Aufmaß – Mengen eintragen', 'Je Position die geprüfte Menge (kumuliert) eintippen, z. B. aus der Massenermittlung der Firma abgehakt. Eine Zeile je Position.'],
-    ['rechenweg', '📐', 'Mit Aufmaß – mit Rechenweg', 'Je Position Aufmaßzeilen mit Ort/Bauteil und Rechenweg (2 × 3,50 × 2,75 …), auch aus dem Raumbuch. Für Schlussrechnungen und strittige Mengen.']] as const;
+    ['aufmass', '✏️', 'Mit Aufmaß', 'Je Position die geprüfte Menge (kumuliert) oder den Rechenweg (2 × 3,50 × 2,75 …) in der Tabelle eintippen. Mehrere Zeilen mit Ort/Bauteil, auch aus dem Raumbuch, rechts in der Karte.']] as const;
+  const weg = () => (p.r.werte.pruefweg === 'ohne' ? 'ohne' : 'aufmass');
   return (
     <Show when={!EINZELN.has(String(p.r.werte.art))} fallback={<p class="still-text">{p.r.werte.art === 'sicherheit' ? 'Freigabe der Sicherheit (VOB/B § 17): der einbehaltene Betrag wird gegen die Bürgschaft ausgetauscht oder nach Ablauf der Verjährung zurückgegeben – ohne Nachlass, Einbehalt und Skonto, die Umsatzsteuer kommt dazu.' : p.r.werte.art === 'einzel' ? 'Rechnung ohne LV: geprüft wird der Betrag – oder die Positionen von Hand. Jede Rechnung steht für sich, ohne Einbehalt.' : 'Stundenlohnrechnung: geprüft wird nach den Stundenzetteln (Lohn, Gerät, Material).'}</p>}>
       <div class="re-wege" role="radiogroup" aria-label="Wie wird geprüft?">
         <For each={WEGE}>{([w, ic, t, txt]) => (
-          <button type="button" role="radio" class="re-weg" classList={{ an: (p.r.werte.pruefweg || 'aufmass') === w }} aria-checked={(p.r.werte.pruefweg || 'aufmass') === w} disabled={!darfSchreiben(p.r)}
+          <button type="button" role="radio" class="re-weg" classList={{ an: weg() === w }} aria-checked={weg() === w} disabled={!darfSchreiben(p.r)}
             onClick={() => setze(p.r, { pruefweg: w }, 'Wie geprüft wird')}><span class="re-weg-ic">{ic}</span><b>{t}</b><small>{txt}</small></button>)}</For>
       </div>
     </Show>
@@ -401,7 +402,8 @@ function PruefKnoepfe(p: { r: Zeile }): JSX.Element {
         <span class="pille gut">geprüft{p.r.werte.geprueft_am ? ` am ${datumText(p.r.werte.geprueft_am)}` : ''}</span>
         <Show when={zuruecknehmbar(p.r) && darf('rechnung', 'schreiben')}><button type="button" class="knopf" onClick={() => zuruecknehmen(p.r)}>Prüfung zurücknehmen</button></Show>
       </Show>
-      <button type="button" class="knopf" onClick={() => druckOeffnen('ava.freigabe', p.r.id)}>⎙ Rechnungsfreigabe / PDF …</button>
+      <button type="button" class="knopf" title="Ein PDF: Rechnungsfreigabe, Prüfblatt, Massenermittlung und die Rechnung der Firma mit den Prüfzeichen – was hinein soll, im Druckfenster wählen" onClick={() => druckOeffnen('ava.freigabe', p.r.id)}>⎙ Freigabepaket (PDF) …</button>
+      <small class="still-text klein-text re-paket">Freigabe · Prüfblatt · Massenermittlung · Rechnung der Firma mit Prüfzeichen</small>
       <Show when={fehlt()}><small class="fehler-text">{fehlt()}</small></Show>
     </div>
   );
@@ -456,7 +458,7 @@ function SchrittFenster(): JSX.Element {
                 <div class="re-aufmass">
                   <div class="re-aufmass-baum"><div class="re-aufmass-knoepfe"><For each={knoepfe()}>{(k) => <button type="button" class="knopf klein" disabled={k.gesperrt} onClick={(e) => k.tun(e)}>{k.titel}</button>}</For></div><Aufmasspruefung {...mitte()} /></div>
                   {/* Schieber zwischen Tabelle und Karte (Wunsch 09.12.2026) – gemerkt; ab Werk so breit, dass die Aufmaßzeilen ganz hineinpassen */}
-                  <Show when={z().werte.pruefweg === 'rechenweg' && lvZeiger() && sicht.lv_position?.[lvZeiger()!]}><Griff titel="Breite der Aufmaßkarte" wert={kartenBreite()} min={300} max={900} werk={KARTE_AB_WERK} richtung={-1} dezent
+                  <Show when={lvZeiger() && sicht.lv_position?.[lvZeiger()!]}><Griff titel="Breite der Aufmaßkarte" wert={kartenBreite()} min={300} max={900} werk={KARTE_AB_WERK} richtung={-1} dezent
                     onWert={setKartenBreite} onFertig={(w) => merken('re.aufmass.karte', w)} />
                   <div class="re-aufmass-karte" style={{ 'flex-basis': `${kartenBreite()}px` }}><AufmassKarte position={sicht.lv_position![lvZeiger()!]!} heftzwecke={<Kreuz titel="Schließen" onZu={() => setLvZeiger(null)} />} /></div></Show>
                 </div>
@@ -572,13 +574,6 @@ export function Rechnungen(m: Mitte): JSX.Element {
   const a = aufmassVon(() => lv()?.id);
   const z = createMemo(() => (lv() ? lvZahlen(lv()!.id) : undefined));
   const waehle = (id: string) => { setRechnungWahl(id); };
-  const letzte = () => { const R = a.rechnungen(); return a.r() && R.at(-1)?.id === a.r()!.id && !istGeprueft(a.r()!); };
-  const wegwerfen = () => {
-    const r = a.r(); if (!r) return;
-    const weg = (objekt: string, Z: Zeile[]): Vorlage[] => Z.map((x) => ({ objekt, art: 'loeschen' as const, objektId: x.id }));
-    const dazu = [...weg('rechnungsmenge', lebendeMit('rechnungsmenge', 'rechnung', r.id)), ...weg('rechnungszeile', zeilenDer(r))];
-    ausfuehrenMehrere([...dazu, { objekt: 'rechnung', art: 'loeschen', objektId: r.id }], 'Rechnung in den Papierkorb'); setRechnungWahl(null);
-  };
   createEffect(() => m.setKnoepfe([
     ...(lv() && z()?.auftrag && darf('rechnung', 'schreiben') ? [{ titel: 'Rechnung', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: (e: MouseEvent) => neueRechnung(e, lv()!, (id) => { waehle(id); schrittFuerSchritt(id); }) }] : []),
     ...freiVergebenKnopf(lv(), z()?.auftrag),
@@ -587,9 +582,9 @@ export function Rechnungen(m: Mitte): JSX.Element {
       const l = lv()!; ausfuehren({ objekt: 'lv', art: 'aendern', objektId: l.id, werte: { ohne_auftrag: false, name: String(l.werte.name ?? '').replace(/ \(ohne Auftrag\)$/, ' (ohne LV)') } }, `${String(l.werte.name ?? 'LV')}: jetzt ein Auftrag`);
       hinweis('Jetzt ein Auftrag ohne LV – die Rechnungen bleiben.', { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); } }] : []),
     ...(a.r() ? [{ titel: 'Schritt für Schritt', zeichen: 'liste_aufgaben', gruppe: 'Prüfen', tun: () => schrittFuerSchritt(a.r()!.id, istGeprueft(a.r()!) ? 5 : 2) },
-      { titel: 'Rechnungsfreigabe', zeichen: 'drucken', gruppe: 'Ausgabe', tun: () => druckOeffnen('ava.freigabe', a.r()!.id) }] : []),
+      { titel: 'Freigabepaket', zeichen: 'drucken', gruppe: 'Ausgabe', tun: () => druckOeffnen('ava.freigabe', a.r()!.id) }] : []),
     ...(lv() && darf('rechnung', 'schreiben') ? [{ titel: 'Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(lv()!.werte.projekt), lv()!.id) }] : []),
-    ...(letzte() && darf('rechnung', 'loeschen') ? [{ titel: 'In den Papierkorb', zeichen: 'loeschen', gruppe: 'Löschen', rot: true, tun: wegwerfen }] : []),
+    ...(rechnungLoeschbar(a.r()) && darf('rechnung', 'loeschen') ? [{ titel: 'In den Papierkorb', zeichen: 'loeschen', gruppe: 'Löschen', rot: true, tun: () => rechnungWegwerfen(a.r()!) }] : []),
   ]));
   // wie bisher: in der Mitte der Baum Projekt › LV › Rechnungen mit dem Zahlbetrag, die Karte der gewählten Rechnung rechts
   const unter = (l: Zeile): LvUnterzeile[] => { const R = rechnungenVon(l.id), gew = lvVon(m)?.id === l.id ? a.r() : null;

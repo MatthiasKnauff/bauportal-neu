@@ -147,7 +147,7 @@ async function aufmassUndRechnungen(lesen: AltLesen, da: Set<string>, a: ReturnT
     const hand = d.hand && typeof d.hand === 'object' ? d.hand as Alt : null;
     reE.push({ kennung: rk, werte: () => ({ projekt, lv: lvVon(r.lv_id), firma: auftragFirma.get(String(r.lv_id)) ?? null, art, nummer: textVon(r.re_nr), bezeichnung: textVon(d.titel),
       lfd: String(r.nr ?? ''), datum: tagAus(r.datum), eingang: tagAus(r.eingang), betrag: art === 'sicherheit' ? zahl(d.betrag) : zahl(r.gefordert),
-      geprueft: d.frei != null ? zahl(d.frei) : null, pruefweg: art === 'stundenlohn' || d.frei != null ? 'ohne' : 'rechenweg',
+      geprueft: d.frei != null ? zahl(d.frei) : null, pruefweg: art === 'stundenlohn' || d.frei != null ? 'ohne' : 'aufmass',
       einbehalt: d.einbehalt_hand ? zahl(d.einbehalt) : null, strafe: zahl(d.strafe), zahlbetrag_hand: hand ? zahl(hand.betrag) : null, hand_grund: hand ? textVon(hand.grund) : '',
       status: textVon(d.bezahlt) ? 'bezahlt' : textVon(r.status) === 'geprueft' ? 'geprueft' : 'offen', bezahlt_am: tagAus(d.bezahlt), gezahlt: zahl(d.gezahlt), notiz: textVon(r.notiz) }) });
     const fm = d.firma_mengen && typeof d.firma_mengen === 'object' ? d.firma_mengen as Alt : {};

@@ -38,6 +38,15 @@ export function zuruecknehmbar(r: Zeile): boolean {
   const R = rechnungenVon(String(r.werte.lv ?? '')), k = ketteVon(r);
   return k === null || !R.slice(R.findIndex((x) => x.id === r.id) + 1).some((x) => ketteVon(x) === k && istGeprueft(x));
 }
+/** Löschen geht bei der letzten Rechnung des LV, solange sie nicht geprüft ist (nach „Prüfung zurücknehmen“ wieder) – in Rechnungen und Aufmaß gleich (16.12.2026). */
+export const rechnungLoeschbar = (r: Zeile | undefined | null): boolean => !!r && !istGeprueft(r) && rechnungenVon(String(r.werte.lv ?? '')).at(-1)?.id === r.id;
+/** Die Rechnung mit ihren Mengen laut Firma und Zeilen in den Papierkorb – ein Schritt, ein Rückgängig. Ihre Aufmaßzeilen bleiben (sie zählen dann zur nächsten). */
+export function rechnungWegwerfen(r: Zeile): void {
+  if (!rechnungLoeschbar(r)) return;
+  const weg = (objekt: string, Z: Zeile[]): Vorlage[] => Z.map((x) => ({ objekt, art: 'loeschen' as const, objektId: x.id }));
+  ausfuehrenMehrere([...weg('rechnungsmenge', lebendeMit('rechnungsmenge', 'rechnung', r.id)), ...weg('rechnungszeile', zeilenDer(r)), { objekt: 'rechnung', art: 'loeschen', objektId: r.id }], 'Rechnung in den Papierkorb');
+  if (rechnungWahl() === r.id) setRechnungWahl(null);
+}
 /** Prüfung abschließen: laufende Aufmaßzeilen gehören dann zu dieser Rechnung, der geprüfte Leistungsstand steht fest. */
 export function abschliessen(r: Zeile): void {
   const lvId = String(r.werte.lv ?? ''), betrag = leistungJetzt(r);

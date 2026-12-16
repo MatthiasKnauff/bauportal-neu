@@ -99,7 +99,7 @@ await a.locator('.lvt-zeilen').waitFor();
 ok(await a.getByRole('tab', { name: 'Aufmaßprüfung' }).getAttribute('aria-selected') === 'true' && /R-2/.test(await a.locator('.am-rechnung.an').innerText()), '„Zur Aufmaßprüfung“: dort mit R-2');
 // Freigabe: Vorschau mit Zahlbetrag, Prüfblatt, Massenermittlung
 await a.getByRole('tab', { name: 'Rechnungen' }).click(); await a.locator('.lv-liste-unter', { hasText: 'R-2' }).click();
-await a.locator('.re-karte').getByRole('button', { name: /Rechnungsfreigabe/ }).click();
+await a.locator('.re-karte').getByRole('button', { name: /Freigabepaket/ }).click();
 const dv = a.locator('.fenster').filter({ hasText: 'Rechnungsfreigabe' }); await dv.waitFor(); await a.waitForTimeout(500);
 const vt = await dv.locator('.bogen').innerText().catch(() => '');
 ok(/Zahlbetrag/.test(vt) && /Prüfblatt/.test(vt) && /Massenermittlung/.test(vt) && /Wand: 10\*12 \+ 10\*8/.test(vt) && /1\.500,00/.test(vt), 'Vorschau: Zahlbetrag, Prüfblatt, Massenermittlung – ' + vt.replace(/\s+/g, ' ').slice(0, 300));

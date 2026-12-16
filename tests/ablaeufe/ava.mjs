@@ -121,7 +121,7 @@ ok(/2\. Abschlagsrechnung/.test(await a.locator('.re-karte h2').innerText()), 'K
 await a.locator('.re-karte').getByRole('radio', { name: /Ohne Aufmaß/ }).click(); await a.waitForTimeout(200);
 const lt = await a.locator('.re-karte .ava-leiter').innerText();
 ok(/Zahlbetrag\s*1\.130,50 €/.test(lt) && /bisherige Zahlungen netto\s*-950,00 €/.test(lt), 'Rechenleiter (ohne Aufmaß, angefordert): 2.000 − 5 % − bisherige 950 netto = 950 + USt = 1.130,50 – ' + lt.replace(/\s+/g, ' '));
-await a.locator('.re-karte').getByRole('radio', { name: /Mengen eintragen/ }).click(); await a.waitForTimeout(200);
+await a.locator('.re-karte').getByRole('radio', { name: /Mit Aufmaß/ }).click(); await a.waitForTimeout(200);
 ok(/Leistungsstand netto \(Prüfung\)\s*0,00/.test(await a.locator('.re-karte .ava-leiter').innerText()), 'nach Aufmaß: Leistungsstand aus dem (noch leeren) Aufmaß');
 // Aufträge: Sicherheiten des Auftrags
 await a.getByRole('tab', { name: 'Aufträge' }).click(); await a.waitForTimeout(300);
@@ -137,13 +137,21 @@ ok(await a.locator('.lvt-zeile[data-id]', { has: a.locator('.lvt-edit') }).filte
 await a.locator('.lvt-edit').fill('80'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(150); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape');
 await eintragen('01.0010', '2. AR (Stand)', 'Wand: 10*12 + 10*8'); await a.waitForTimeout(300);
 { const t = (await (await zelle('01.0010', '2. AR (Stand)')).innerText()).trim(); ok(t === '← 200' || t === '←200' || t === '200', '01.0010 aufgemessen 200 (Rechenweg) – ' + t); }
+{ const rw = (await baumZeile('01.0010').locator('.lvt-zelle[data-spalte="zuwachs"]').innerText()).trim(); ok(/10\*12 \+ 10\*8 → \+200/.test(rw), 'Rechenweg zeigt die Rechnung (16.12.2026): ' + rw); }
+// lt. Firma mit „+“: Zuwachs dieser Rechnung auf den vorigen Stand (16.12.2026)
+{ const zw = (s) => Number((/-?[\d.]+(,\d+)?/.exec(String(s))?.[0] ?? '0').replace(/\./g, '').replace(',', '.')) || 0;
+  const vor = zw((await baumZeile('01.0020').locator('.lvt-zelle[data-spalte="vor"]').innerText()).trim());
+  const z = await zelle('01.0020', 'lt. Firma'); await z.click(); await a.keyboard.press('F2'); await a.locator('.lvt-edit').fill('+ 5'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(200); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape');
+  const f = zw((await baumZeile('01.0020').locator('.lvt-zelle[data-spalte="firma"]').innerText()).trim());
+  ok(Math.abs(f - (vor + 5)) < 0.001, `lt. Firma „+ 5“ = bisher ${vor} + 5 → ${f}`);
+  await z.click(); await a.keyboard.press('F2'); await a.locator('.lvt-edit').fill('80'); await a.locator('.lvt-edit').press('Enter'); await a.waitForTimeout(200); if (await a.locator('.lvt-edit').count()) await a.locator('.lvt-edit').press('Escape'); }
 // Spalte „Abgleich Firma“ ist ab Werk aus (wie bisher) – für die Prüfung einschalten
 await a.locator('.lvt-kopf').first().click({ button: 'right' }); await a.getByRole('dialog', { name: 'Spalten' }).getByLabel('Abgleich Firma').check(); await a.keyboard.press('Escape');
 const pz = async (oz) => (await baumZeile(oz).locator('.lvt-zelle[data-spalte="pruef"]').innerText()).trim();
 ok(await pz('01.0010') === '✗' && await pz('01.0020') === '○', '01.0010: 210 laut Firma, 200 geprüft → ✗; 01.0020 noch offen ○');
 let amf = await a.locator('.lvt-fuss').innerText();
 ok(/1\.500,00/.test(amf) && /2\.295,00/.test(amf), 'Leistungsstand geprüft 1.500, laut Firma 2.295 – ' + amf.replace(/\s+/g, ' '));
-ok(await leisteM.getByRole('button', { name: '← alle geprüften zur Firma (1)' }).count() === 1, 'Knopf ← alle geprüften zur Firma (1): 01.0010 weicht ab');
+ok(await leisteM.getByRole('button', { name: /← alle geprüften zur Firma/ }).count() === 0, 'kein ← alle geprüften zur Firma mehr (16.12.2026)');
 await leisteM.getByRole('button', { name: '→ alle Mengen der Firma (2)' }).click(); await a.waitForTimeout(300);
 // bei 01.0010 ist schon selbst aufgemessen: Rückfrage (10.12.2026) – überschreiben
 await a.getByRole('dialog', { name: /Eigene Mengen überschreiben/ }).getByRole('button', { name: 'Ja, überschreiben' }).click(); await a.waitForTimeout(300);
