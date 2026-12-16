@@ -80,7 +80,7 @@ export function Bilder(p: {
             <figcaption>
               <input aria-label={`Beschriftung: ${z.werte.name}`} placeholder="Beschriftung" value={String(z.werte[p.beschriftung] ?? '')} readOnly={!schreiben()}
                 onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onChange={(e) => feldAendern(m(), z, m().felder.find((f) => f.name === p.beschriftung)!, e.currentTarget.value)} />
-              <Show when={darf(p.objekt, 'loeschen')}><button class="knopf klein still" aria-label={`Foto entfernen: ${z.werte.name}`} title="Aus dem Bericht entfernen" onClick={() => weg(z)}>×</button></Show>
+              <Show when={darf(p.objekt, 'loeschen')}><button class="knopf klein still foto-weg" aria-label={`Foto entfernen: ${z.werte.name}`} title="Aus dem Bericht entfernen" onClick={() => weg(z)}>×</button></Show>
             </figcaption>
           </figure>
         )}</For>

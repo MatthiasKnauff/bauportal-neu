@@ -72,6 +72,9 @@ ok(await feld.locator('img').count() === 1, 'kein PDF: Hinweis, der Briefbogen b
   await wahl('ohne'); await v.waitForTimeout(800);
   x = await blatt();
   ok(!/briefbogen\.png/.test(x.bild) && x.oben < 44, 'Vorschau: „ohne“ – kein Briefbogen ' + JSON.stringify(x));
+  await wahl('auf Briefpapier – erste Seite'); await v.waitForTimeout(800);
+  x = await blatt();
+  ok(/briefbogen\.png/.test(x.bild) && /svg/.test(x.bild) && /gradient/.test(x.bild), 'Vorschau „auf Briefpapier“: Briefbogen blass mit Hinweis „Briefpapier einlegen“ (16.12.2026)');
   await wahl('unterlegen – erste Seite'); await v.waitForTimeout(500);
   await v.close(); }
 await feld.getByRole('button', { name: 'Entfernen' }).click(); await a.waitForTimeout(800);

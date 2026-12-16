@@ -1,5 +1,6 @@
 // Angaben des LV-Deckblatts vor dem Versand (Wunsch 15.12.2026): fehlt etwas, was auf dem Deckblatt steht, fragt ein Assistent Schritt für
 // Schritt danach – „Schließen“ unterbricht (alles Eingetragene gilt schon), „ausfüllen“ am LV nimmt ihn wieder auf, bei den Angaben, die noch fehlen.
+import { Dialog } from './baukasten/dialog';
 import { Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { deckblattAngaben, fehlendeAngaben, type DeckblattAngabe } from '../kern/deckblatt';
@@ -28,9 +29,23 @@ export function vorDemVersand(lvs: Zeile[], weiter: () => void): void {
   if (lvs.some((l) => fehltAmLv(l).length)) angabenFragen(lvs, weiter); else weiter();
 }
 
+const [trotzdem, setTrotzdem] = createSignal<{ lvs: Zeile[]; weiter: () => void } | null>(null);
+/** Rückfrage vor dem Versand mit fehlenden Angaben: was fehlt (bleibt auf dem Deckblatt leer) – zurück zu den Angaben oder trotzdem versenden. */
+function TrotzdemFrage(): JSX.Element {
+  return <Show when={trotzdem()} keyed>{(t) => {
+    const fehlt = t.lvs.flatMap((l) => fehltAmLv(l).map((x) => `${modell(x.amProjekt ? 'projekt' : 'lv').felder.find((y) => y.name === x.feld)?.titel ?? x.feld}${t.lvs.length > 1 && !x.amProjekt ? ` (LV ${nummerUndName(l.werte)})` : x.amProjekt ? ' (Projekt)' : ''}`));
+    return <Dialog titel="Mit fehlenden Angaben versenden?" onAbbrechen={() => setTrotzdem(null)}
+      knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={() => { setTrotzdem(null); angabenFragen(t.lvs, t.weiter); }}>Zurück zu den Angaben</button>
+        <button type="button" class="knopf haupt" onClick={() => { setTrotzdem(null); t.weiter(); }}>Trotzdem versenden</button></>}>
+      <p>{fehlt.length === 1 ? 'Diese Angabe fehlt noch und bleibt auf dem Deckblatt leer:' : `Diese ${fehlt.length} Angaben fehlen noch und bleiben auf dem Deckblatt leer:`}</p>
+      <ul class="warn-liste">{fehlt.map((x) => <li>{x}</li>)}</ul>
+    </Dialog>;
+  }}</Show>;
+}
+
 /** Das Fenster des Assistenten – einmal in der Ansicht, die ihn braucht. */
 export function LvAngabenFenster(): JSX.Element {
-  return <Show when={frage()} keyed>{(f) => {
+  return <><TrotzdemFrage /><Show when={frage()} keyed>{(f) => {
     // die Schritte stehen beim Öffnen fest – was man einträgt, verschwindet nicht unter den Händen
     const schritte: Schritt[] = f.lvs.flatMap((l) => fehltAmLv(l).map((x): Schritt => {
       const m = modell(x.amProjekt ? 'projekt' : 'lv'), feld = m.felder.find((y) => y.name === x.feld)!;
@@ -43,9 +58,11 @@ export function LvAngabenFenster(): JSX.Element {
             onWert={(w) => ausfuehren({ objekt: m.name, art: 'aendern', objektId: id, werte: { [x.feld]: w } }, feld.titel)} />
         </div> };
     }));
-    const fertig = () => { const w = f.weiter; if (w && !f.lvs.some((l) => fehltAmLv(l).length)) w(); };
+    // Versand auch mit unvollständigen Angaben (16.12.2026): fehlt noch etwas, erst die Rückfrage mit der Liste – „Trotzdem versenden“
+    const fertig = () => { const w = f.weiter; if (!w) return; if (!f.lvs.some((l) => fehltAmLv(l).length)) w(); else setTrotzdem({ lvs: f.lvs, weiter: w }); };
     if (!schritte.length) { queueMicrotask(() => { setFrage(null); fertig(); }); return null; }
     return <Schrittweise knopf="" titel={f.lvs.length > 1 ? `Angaben fürs Deckblatt · ${f.lvs.length} LVs` : `Angaben fürs Deckblatt · LV ${nummerUndName(f.lvs[0]!.werte)}`} schritte={schritte}
-      steuer={(oeffnen) => queueMicrotask(oeffnen)} onZu={() => setFrage(null)} onFertig={fertig} />;
-  }}</Show>;
+      steuer={(oeffnen) => queueMicrotask(oeffnen)} onZu={() => setFrage(null)} onFertig={fertig}
+      zusatz={f.weiter ? { titel: 'Ohne diese Angaben versenden …', tun: fertig } : undefined} />;
+  }}</Show></>;
 }

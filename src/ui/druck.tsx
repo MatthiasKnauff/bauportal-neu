@@ -8,7 +8,7 @@ import { uebertragSetzen } from '../kern/uebertrag';
 import { seitenSetzen } from './seiten';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { ANLAGEN, DRUCKQUELLEN } from '../module/druckquellen';
-import { ANLAGEN_HOECHSTENS, LV_WAHL, teileVon, alsAnlage, anlageBezug, BRIEFBOGEN_WAHL, CSS, bloeckeUeber, FORMATE, briefbogenArt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { ANLAGEN_HOECHSTENS, LV_WAHL, teileVon, alsAnlage, anlageBezug, BRIEFBOGEN_WAHL, CSS, bloeckeUeber, FORMATE, briefbogenArt, briefbogenUnterlegt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import { gilt, type Feld, type ObjektModell, type Wert } from '../kern/modell';
 import type { Zeile } from '../kern/befehl';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
@@ -279,13 +279,21 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const bogenArt = () => (bueroDateiAdresse('briefbogen') ? briefbogenArt(a, mitTeilen()) : undefined);
   const [bogenRaender] = createResource(() => (bogenArt() ? bueroDateiAdresse('briefbogen') : false), () => ruf<{ raender: { oben: number; unten: number } | null }>('/api/buero/briefbogen/raender').then((r) => r.raender));
   const bogen = () => { const r = bogenArt() && bogenRaender(); return r ? { ...r, alle: bogenArt() === 'alle', bild: bueroDateiAdresse('briefbogen.png', 'briefbogen') } : null; };
+  // „auf Briefpapier“ (16.12.2026): der Briefbogen wird nicht gedruckt – in der Vorschau nur ganz blass, schräg darüber der Hinweis,
+  // Briefpapier einzulegen; „unterlegen“: so, wie er im PDF steht
+  const bogenHintergrund = () => {
+    const b = bogen()!, m = blattMass(), lage = `top / ${m.breite}mm ${m.hoehe}mm ${b.alle ? 'repeat-y' : 'no-repeat'}`;
+    if (briefbogenUnterlegt(a, mitTeilen())) return `url("${b.bild}") ${lage}, `;
+    const hinweis = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${m.breite} ${m.hoehe}'><text x='50%' y='50%' text-anchor='middle' font-family='Arial' font-size='14' fill='rgba(180,40,40,.45)' transform='rotate(-35 ${m.breite / 2} ${m.hoehe / 2})'>Briefpapier einlegen</text></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(hinweis)}") ${lage}, linear-gradient(rgba(255,255,255,.85), rgba(255,255,255,.85)) ${lage}, url("${b.bild}") ${lage}, `;
+  };
   const [gezeichnet, setGezeichnet] = createSignal(0);   // das Blatt ist neu gezeichnet
   createEffect(() => {
     const d = daten();
     const wurzel = blatt.shadowRoot ?? blatt.attachShadow({ mode: 'open' });
     if (!d) { wurzel.innerHTML = ''; return; }
     wurzel.innerHTML = `<style>${CSS(schriftgroesse(mitTeilen()))}
-      .bogen { zoom: ${breite() ? Math.min(1, (breite() - 28) / (blattMass().breite / 25.4 * 96)) : 1}; box-sizing: border-box; width: ${blattMass().breite}mm; min-height: ${blattMass().hoehe}mm; margin: 0 auto; padding: ${bogen()?.oben ?? vorlage().rand.oben}mm ${vorlage().rand.rechts}mm ${bogen()?.unten ?? vorlage().rand.unten}mm ${vorlage().rand.links}mm; background: ${bogen() ? `url("${bogen()!.bild}") top / ${blattMass().breite}mm ${blattMass().hoehe}mm ${bogen()!.alle ? 'repeat-y' : 'no-repeat'}, ` : ''}${modus() === 'layout' ? '' : `repeating-linear-gradient(to bottom, transparent 0 ${blattMass().hoehe - 0.4}mm, #9aa0a6 ${blattMass().hoehe - 0.4}mm ${blattMass().hoehe}mm), `}#fff; box-shadow: 0 2px 14px rgba(0,0,0,.18); display: flex; flex-direction: column; }
+      .bogen { zoom: ${breite() ? Math.min(1, (breite() - 28) / (blattMass().breite / 25.4 * 96)) : 1}; box-sizing: border-box; width: ${blattMass().breite}mm; min-height: ${blattMass().hoehe}mm; margin: 0 auto; padding: ${bogen()?.oben ?? vorlage().rand.oben}mm ${vorlage().rand.rechts}mm ${bogen()?.unten ?? vorlage().rand.unten}mm ${vorlage().rand.links}mm; background: ${bogen() ? bogenHintergrund() : ''}${modus() === 'layout' ? '' : `repeating-linear-gradient(to bottom, transparent 0 ${blattMass().hoehe - 0.4}mm, #9aa0a6 ${blattMass().hoehe - 0.4}mm ${blattMass().hoehe}mm), `}#fff; box-shadow: 0 2px 14px rgba(0,0,0,.18); display: flex; flex-direction: column; }
       .seite { flex: 1; }
       .bogen.ohne-fuss > .fuss { visibility: hidden; }   /* letzte Seite auf dem Briefbogen: im PDF ohne Fußzeile */
       .leer { opacity: .45; }

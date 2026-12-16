@@ -52,11 +52,32 @@ export const feldWerte = (objekt: string, feld: string): string[] => gemerkt(obj
 // Die Liste gehört allen: nicht verändern (sortieren nur als Kopie).
 export const lebende = (objekt: string): Zeile[] => gemerkt(objekt, 'lebende', () => Object.values(sicht[objekt] ?? {}).filter((z) => !z.geloescht));
 /** Die nicht gelöschten Einträge mit diesem Wert in einem Feld (z. B. die Positionen eines LV) – einmal je Änderung gruppiert, dann nachgeschlagen. */
-export const lebendeMit = (objekt: string, feld: string, wert: unknown): Zeile[] => gemerkt(objekt, `nach:${feld}`, () => {
+const gruppiert = (objekt: string, feld: string) => gemerkt(objekt, `nach:${feld}`, () => {
   const m = new Map<string, Zeile[]>();
   for (const z of lebende(objekt)) { const k = String(z.werte[feld] ?? ''), l = m.get(k); if (l) l.push(z); else m.set(k, [z]); }
   return m;
-}).get(String(wert ?? '')) ?? [];
+});
+// Jede Gruppe hat ihr eigenes Signal (16.12.2026, Tempo großer LVs): es meldet sich nur, wenn sich die Mitglieder der Gruppe ändern
+// (dazu, weg, in eine andere Gruppe). Vorher hing jede Liste am Zähler des ganzen Objekts – eine geänderte OZ in einem LV rechnete die
+// Positionen und Summen aller LVs neu. Geänderte Werte einzelner Zeilen folgen weiter fein über „sicht“ (Zeilen bleiben dieselben, reconcile).
+const gruppen = new Map<string, Map<string, { zeichen: string; signal: ReturnType<typeof createSignal<number>> }>>();
+const zeichen = (l: Zeile[] | undefined) => (l ?? []).map((z) => z.id).join(',');
+const zuPruefen = new Set<string>();
+function gruppenPruefen(objekt: string): void {
+  for (const [k, je] of gruppen) {
+    const [o, feld] = k.split('\u0000') as [string, string]; if (o !== objekt) continue;
+    const m = gruppiert(o, feld);
+    for (const [wert, g] of je) { const z = zeichen(m.get(wert)); if (z !== g.zeichen) { g.zeichen = z; g.signal[1]((n) => n + 1); } }
+  }
+}
+export const lebendeMit = (objekt: string, feld: string, wert: unknown): Zeile[] => {
+  const k = `${objekt}\u0000${feld}`, w = String(wert ?? '');
+  let je = gruppen.get(k); if (!je) gruppen.set(k, (je = new Map()));
+  let g = je.get(w);
+  if (!g) { g = { zeichen: '', signal: createRoot(() => createSignal(0)) }; je.set(w, g); g.zeichen = zeichen(untrack(() => gruppiert(objekt, feld)).get(w)); }
+  g.signal[0]();
+  return untrack(() => gruppiert(objekt, feld)).get(w) ?? [];
+};
 /** Werte der Ebenen, von denen ein Modell erbt (kern/erben.ts) – aus der Sicht, fein verfolgt. */
 export function ebenenWerte(m: ObjektModell, werte: Werte): (Werte | undefined)[] {
   return (m.erben?.ebenen ?? []).map((e) => {
@@ -66,7 +87,11 @@ export function ebenenWerte(m: ObjektModell, werte: Werte): (Werte | undefined)[
 }
 /** Die wirksamen Werte eines Eintrags: eigene, leere erbende Felder mit dem Wert der Ebene darüber (LV ← Projekt ← Büro). */
 export const wirksameWerte = (m: ObjektModell, werte: Werte | undefined): Werte => (werte && m.erben ? wirksam(m, werte, ebenenWerte(m, werte)).werte : werte ?? {});
-const melde = (objekt: string) => zaehlerFuer(objekt)[1]((n) => n + 1);
+const melde = (objekt: string) => {
+  zaehlerFuer(objekt)[1]((n) => n + 1);
+  // die Gruppen danach einmal prüfen (nach dem ganzen Block von Änderungen, vor dem nächsten Zeichnen)
+  if (gruppen.size && !zuPruefen.has(objekt)) { zuPruefen.add(objekt); queueMicrotask(() => { zuPruefen.delete(objekt); batch(() => gruppenPruefen(objekt)); }); }
+};
 
 interface Schritt { gegen: Vorlage[]; wieder: Vorlage[]; titel: string;
   /** Stellschraube: ein Schritt außerhalb der Befehle (z. B. Dateien auf dem Dateiserver) – Rückgängig und Wiederholen rufen diese auf */

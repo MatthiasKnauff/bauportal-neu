@@ -891,10 +891,10 @@ export function uebertragMasse(a: Ausdruck, e: Einstellungen, d?: Druckdaten, br
 /** Das Skript, das im PDF den Übertrag setzt – mit seiner Prüfsumme in die Sicherheitsregel der Seite (der Server rechnet sie aus). */
 export const uebertragSkript = (m: UebertragMasse): string => `(${uebertragSetzen.toString()})(document, ${JSON.stringify(m)});`;
 
-/** Ob und wie der Briefbogen unterlegt wird (Einstellung „seite.briefbogen“, sonst ab Werk des Ausdrucks). */
-export const briefbogenArt = (a: Ausdruck, e: Einstellungen): 'erste' | 'alle' | undefined => { const v = e['seite.briefbogen'] ?? a.briefbogen ?? 'ohne'; return v === 'erste' || v === 'papier_erste' ? 'erste' : v === 'alle' || v === 'papier_alle' ? 'alle' : undefined; };
+/** Ob und wie der Briefbogen unterlegt wird (Einstellung „seite.briefbogen“, sonst ab Werk des Ausdrucks). Leer = wie ab Werk (16.12.2026: leer galt als „ohne“). */
+export const briefbogenArt = (a: Ausdruck, e: Einstellungen): 'erste' | 'alle' | undefined => { const v = e['seite.briefbogen'] || a.briefbogen || 'ohne'; return v === 'erste' || v === 'papier_erste' ? 'erste' : v === 'alle' || v === 'papier_alle' ? 'alle' : undefined; };
 /** „auf Briefpapier“ (wie bisher): Ränder wie beim Briefbogen, aber nichts unterlegt – gedruckt wird auf das vorgedruckte Papier des Büros. */
-export const briefbogenUnterlegt = (a: Ausdruck, e: Einstellungen): boolean => !String(e['seite.briefbogen'] ?? a.briefbogen ?? '').startsWith('papier');
+export const briefbogenUnterlegt = (a: Ausdruck, e: Einstellungen): boolean => !String(e['seite.briefbogen'] || a.briefbogen || '').startsWith('papier');
 /** Wahl „Briefbogen“ an der Seite eines Ausdrucks – dieselbe in der Druckvorschau und im Layout */
 export const BRIEFBOGEN_WAHL = [{ wert: 'ohne', titel: 'ohne' }, { wert: 'erste', titel: 'unterlegen – erste Seite' }, { wert: 'alle', titel: 'unterlegen – alle Seiten' },
   { wert: 'papier_erste', titel: 'auf Briefpapier – erste Seite' }, { wert: 'papier_alle', titel: 'auf Briefpapier – alle Seiten' }];

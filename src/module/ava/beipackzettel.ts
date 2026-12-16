@@ -74,8 +74,8 @@ export const lv: ObjektModell = {
     { name: 'ohne_auftrag', spalte: true, titel: 'Rechnungen ohne Auftrag', art: 'ja_nein', gruppe: 'Ausschreibung', verborgen: true },
     { name: 'auftragssumme', spalte: true, titel: 'Auftragssumme netto in € (ohne LV)', art: 'zahl', gruppe: 'Ausschreibung' },
     { name: 'versand', spalte: true, titel: 'Versand an die Bieter:innen', art: 'datum', kartenBreite: 3, gruppe: 'Ausschreibung' },
-    { name: 'rueckmeldung_bis', kurz: 'Rückmeldung bis', titel: 'Rückmeldung der Bieter:innen bis', art: 'datum', datumVorschlaege: [{ titel: '+3 Tage', tage: 3 }, { titel: '+1 Woche', wochen: 1 }, { titel: '1 Woche vor Abgabe', tage: -7, ab: 'abgabe' }], kartenBreite: 3, gruppe: 'Ausschreibung' },
-    { name: 'abgabe', spalte: true, kurz: 'Abgabe bis', titel: 'Angebotsabgabe bis', art: 'datum', datumVorschlaege: [{ titel: '+2 Wochen', wochen: 2 }, { titel: '+3 Wochen', wochen: 3 }, { titel: '+4 Wochen', wochen: 4 }], kartenBreite: 3, gruppe: 'Ausschreibung' },
+    { name: 'rueckmeldung_bis', kurz: 'Rückmeldung bis', titel: 'Rückmeldung der Bieter:innen bis', art: 'datum', datumVorschlaege: [{ titel: '+3 Tage nach Versand', tage: 3, ab: 'versand' }, { titel: '+1 Woche nach Versand', wochen: 1, ab: 'versand' }, { titel: '1 Woche vor Abgabe', tage: -7, ab: 'abgabe' }], kartenBreite: 3, gruppe: 'Ausschreibung' },
+    { name: 'abgabe', spalte: true, kurz: 'Abgabe bis', titel: 'Angebotsabgabe bis', art: 'datum', datumVorschlaege: [{ titel: '+2 Wochen nach Versand', wochen: 2, ab: 'versand' }, { titel: '+3 Wochen nach Versand', wochen: 3, ab: 'versand' }, { titel: '+4 Wochen nach Versand', wochen: 4, ab: 'versand' }], kartenBreite: 3, gruppe: 'Ausschreibung' },
     { name: 'abgabe_zeit', titel: 'Uhrzeit', art: 'auswahl', optionen: UHRZEITEN, eigeneWerte: true, erbt: true, kartenBreite: 3, gruppe: 'Ausschreibung' },
     { name: 'abgabeort', titel: 'Abgabeort', art: 'auswahl', optionen: ABGABEORTE, eigeneWerte: true, erbt: true, gruppe: 'Ausschreibung' },
     // Vergabe (Wunsch 07.12.2026): Begründung des Vergabevorschlags und die Freigabe durch die Bauherr:in – analog (Unterschrift auf dem Vergabevorschlag, hier vermerkt)
@@ -117,7 +117,7 @@ export const lv: ObjektModell = {
     { name: 'vb_energie', titel: 'Energie- / Medienkosten', art: 'auswahl', optionen: ENERGIE, eigeneWerte: true, erbt: true, gruppe: 'Vertragsbedingungen' },
     // Nachträge (wie bisher je Projekt umschaltbar): einfach (Stand und Betrag) oder mit Prüfablauf (Akte, drei Beträge, Fristen,
     // Nachtragsempfehlung) – leer überall: ab der Auftragssumme, die das Büro für den Prüfablauf festlegt (module/ava/nachtragsablauf.ts)
-    { name: 'nachtrag_ablauf', titel: 'Nachträge', art: 'auswahl', optionen: NACHTRAGSABLAEUFE, erbt: true, gruppe: 'Vertragsbedingungen' },
+    { name: 'nachtrag_ablauf', titel: 'Nachträge', art: 'auswahl', optionen: NACHTRAGSABLAEUFE, kacheln: true, erbt: true, gruppe: 'Vertragsbedingungen' },
     { name: 'bauabzug', titel: 'Bauabzugsteuer einbehalten (§ 48 EStG)', art: 'ja_nein', kartenBreite: 3, gruppe: 'Vertragsbedingungen' },
     { name: 'freistellung_bis', titel: 'Freistellungsbescheinigung gültig bis', art: 'datum', kartenBreite: 3, gruppe: 'Vertragsbedingungen' },
     // Abzüge als Rechenleiter (wie bisher, Wunsch 09.12.2026): eigene Zeilen netto/brutto, feste aus – module/ava/rechnung.ts AbzugsLeiter
@@ -732,7 +732,7 @@ export const ava: Beipackzettel = {
     // Zusammenstellung, Angebotssumme und Unterschrift (einstellbar: mit den geschätzten Preisen, nur Kurztexte)
     // Deckblätter: Seite 1 und „Angaben zur Ausschreibung“ mit den Vertragsbedingungen (Wunsch 15.12.2026)
     id: 'ava.lv', titel: 'Leistungsverzeichnis', objekt: 'lv', deckblattBis: 'u2',
-    deckblattOhne: ['strafe_prozent', 'strafe_tagart', 'strafe_max', 've_form', 've_prozent', 'ma_form', 'ma_prozent', 'vb_nachweise', 'vb_nachunternehmer', 'vb_energie', 'vereinbarungen'],
+    deckblattOhne: ['verguetung', 'strafe_prozent', 'strafe_tagart', 'strafe_max', 've_form', 've_prozent', 'ma_form', 'ma_prozent', 'vb_nachweise', 'vb_nachunternehmer', 'vb_energie', 'vereinbarungen'],
     dateiname: 'LV {nummer} {name}', fuss: '{buero} · Leistungsverzeichnis {nummer} {name}', rolle: 'lv', briefbogen: 'erste',
     kopf: { links: 'LV {nummer} {name}', rechts: '{projekt.nummer} {projekt.name}' },   // wie bisher ab Seite 2: links das LV, rechts das Projekt
     // Aufbau wie bisher (ava_lvdruck.py): Deckblatt (Projekt · Angebotsabgabe · Ausschreibende Stelle · Aufforderung), Seite 2 „Angaben zur
@@ -760,7 +760,7 @@ export const ava: Beipackzettel = {
       { id: 'aufforderung', art: 'absatz', strich: true, text: '{aufforderung}' },
       { id: 'u1', art: 'umbruch' },
       { id: 'titel2', art: 'titel', text: 'Angaben zur Ausschreibung', unter: 'LV {nummer} · {name}' },
-      { id: 'vertrag', art: 'felder', titel: 'Vertragsbedingungen', einspaltig: true, felder: ['vertragsart', 'verguetung', 'abrechnung', 'strafe_prozent', 'strafe_max', 've_form', 've_prozent', 'gewaehrleistung_jahre',
+      { id: 'vertrag', art: 'felder', titel: 'Vertragsbedingungen', einspaltig: true, felder: ['vertragsart', 'strafe_prozent', 'strafe_max', 've_form', 've_prozent', 'gewaehrleistung_jahre',
         'ma_form', 'ma_prozent', 'vb_rechnungsstellung', 'vb_zahlungsfrist', 'vb_nachweise', 'vb_nachunternehmer', 'vb_energie'] },
       { id: 'vereinbarungen', art: 'felder', titel: 'Weitere Vereinbarungen', einspaltig: true, felder: ['vereinbarungen'] },
       { id: 'vereinbarungen_weitere', art: 'text', feld: 'vereinbarungen_weitere' },

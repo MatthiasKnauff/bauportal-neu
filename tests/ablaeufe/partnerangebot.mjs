@@ -264,6 +264,7 @@ ok((await S()).angebot_preis.some((x) => x.werte.angebot === ang2 && x.werte.ep 
 { const r = await a.request.get(`${B}/api/bieteransicht/${lv}`); const t = await r.text();
   ok(r.status() === 200 && /Vorschau fürs Büro/.test(t) && /Dachziegel verlegen/.test(t) && /<fieldset disabled/.test(t), 'Bieteransicht: Seite des LV, gesperrt');
   ok(/class="zeichnen"/.test(t) && /x83/.test(t), 'Bieteransicht zeigt auch das Feld zum Unterschreiben und die GAEB-Datei (10.12.2026)');
+  ok(/<svg[^>]*>[\s\S]*?<path/.test(t) && /Beispiel – bei der Bieter:in führt der QR-Code/.test(t), 'Bieteransicht zeigt den QR-Code (Beispiel) wie bei der Bieter:in (16.12.2026)');
   // Fehler 10.12.2026: die Knöpfe verwiesen auf „/partner/vorschau/…“ – der Download kam als „x83.htm, keine Datei“
   const hrefs = [...t.matchAll(/href="([^"]*\/(?:x83|quittung))"/g)].map((m) => m[1]);
   ok(hrefs.length >= 2 && hrefs.every((h) => h.startsWith(`/api/bieteransicht/${lv}/`)), 'Bieteransicht: Download-Knöpfe zeigen auf die Bieteransicht');

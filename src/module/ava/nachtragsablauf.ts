@@ -5,7 +5,7 @@ import type { Werte } from '../../kern/modell';
 import { datumText as tag } from '../../kern/datum';
 import { nummerUndName } from '../../kern/werttext';
 
-export const NACHTRAGSABLAEUFE = [{ wert: 'einfach', titel: 'einfach (Stand und Betrag)' }, { wert: 'pruefung', titel: 'mit Prüfablauf (Akte, drei Beträge, Fristen, Empfehlung)' }];
+export const NACHTRAGSABLAEUFE = [{ wert: 'einfach', titel: 'Einfach', beschreibung: 'Stand und Betrag' }, { wert: 'pruefung', titel: 'Mit Prüfablauf', beschreibung: 'Akte, drei Beträge, Fristen, Empfehlung' }];
 
 /** Gilt für diesen Auftrag der Prüfablauf? ablauf: der wirksame Wert des LV (geerbt); grenze: Auftragssumme des Büros. */
 export function mitPruefablauf(ablauf: unknown, grenze: unknown, auftragssumme: number): boolean {

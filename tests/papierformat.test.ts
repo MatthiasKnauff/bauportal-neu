@@ -38,6 +38,7 @@ test('Briefbogen: unterlegen oder „auf Briefpapier“ (Ränder wie beim Briefb
   const { briefbogenArt, briefbogenUnterlegt } = await import('../src/kern/druck');
   const a = { briefbogen: 'erste' } as unknown as Parameters<typeof briefbogenArt>[0];
   assert.equal(briefbogenArt(a, {}), 'erste'); assert.equal(briefbogenUnterlegt(a, {}), true);
+  assert.equal(briefbogenArt(a, { 'seite.briefbogen': '' }), 'erste');   // leer gespeichert = wie ab Werk (16.12.2026)
   assert.equal(briefbogenArt(a, { 'seite.briefbogen': 'papier_alle' }), 'alle'); assert.equal(briefbogenUnterlegt(a, { 'seite.briefbogen': 'papier_alle' }), false);
   assert.equal(briefbogenArt(a, { 'seite.briefbogen': 'ohne' }), undefined);
 });

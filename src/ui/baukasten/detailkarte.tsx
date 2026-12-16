@@ -212,7 +212,8 @@ export function Detailkarte(p: {
   const abschnitte = () => <For each={abschnittTitel()}>{(titel, i) => {
     const g = { titel, get felder() { return abschnittListe().find((x) => x.titel === titel)?.felder ?? []; } };
     return <details class="abschnitt" data-gruppe={titel} open={untrack(() => offen(titel, i()))} onToggle={(e) => { try { localStorage.setItem(klappSchluessel(titel), e.currentTarget.open ? '1' : '0'); } catch { /* ohne Speicher */ } }}>
-      <summary><b>{titel}</b><small>{kurz(g, i())}</small></summary>
+      {/* nur Dreieck und Titel klappen (16.12.2026: ein Klick auf den Hinweis rechts schloss den Abschnitt, der Inhalt sprang) */}
+      <summary><b>{titel}</b><small class="abschnitt-kurz" onClick={(e) => e.preventDefault()}>{kurz(g, i())}</small></summary>
       <div class="feldgruppe-inhalt"><For each={g.felder}>{(f) => feldZeile(f)}</For></div>{p.einschub?.[titel]?.(p.zeile)}
     </details>;
   }}</For>;

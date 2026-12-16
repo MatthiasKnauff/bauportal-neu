@@ -621,7 +621,9 @@ export function bieteransichtRoute(app: FastifyInstance, e: { db: Db; register: 
     const kopf = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(buero)}</b><small>${sicher(projekt)}${l.lv.abgabe ? ` · gültig bis ${datum(String(l.lv.abgabe))}` : ''}</small></div></header>`;
     const hinweis = '<p class="fehler" style="margin:0 0 12px">Vorschau fürs Büro: So sieht die Bieter:in die Seite nach dem Öffnen ihres Links (und dem Festlegen ihres Passworts). Eingaben sind hier gesperrt.</p>';
     // mit allem, was die Bieter:in sieht – auch dem Feld zum Unterschreiben (Fehler 10.12.2026: ohne Handy-Link fehlte es in der Vorschau)
-    const innen = angebotHtml(l, `/api/bieteransicht/${encodeURIComponent(lv)}`, { gueltig_bis: l.lv.abgabe ?? '' }, '', { t: 'vorschau', qr: '<p class="h">(hier steht für die Bieter:in der QR-Code fürs Handy)</p>' }, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml('vorschau', [], true), await e.dateien.lvUnterlagen(l.lvId));
+    // QR-Code wie bei der Bieter:in (16.12.2026) – in der Vorschau auf eine Beispieladresse ohne Funktion
+    const vorschauQr = `${await QRCode.toString(`${req.protocol}://${req.host}/partner/vorschau`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' })}<p class="h">Beispiel – bei der Bieter:in führt der QR-Code zum Unterschreiben am Handy.</p>`;
+    const innen = angebotHtml(l, `/api/bieteransicht/${encodeURIComponent(lv)}`, { gueltig_bis: l.lv.abgabe ?? '' }, '', { t: 'vorschau', qr: vorschauQr }, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml('vorschau', [], true), await e.dateien.lvUnterlagen(l.lvId));
     // aus der Übersicht mehrerer LVs geöffnet: oben zurück, wie beim Sammel-Link der Bieter:in
     const sammel = String((req.query as { sammel?: string }).sammel ?? '').split(',').filter((x) => /^[\w-]+$/.test(x));
     const zurueck = sammel.length > 1 ? `<p class="sammel-zurueck"><a href="/api/bieteransicht/sammel/${sammel.map(encodeURIComponent).join(',')}">← alle Leistungsverzeichnisse</a></p>` : '';
