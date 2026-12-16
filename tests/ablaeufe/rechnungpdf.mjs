@@ -109,6 +109,11 @@ await fc2.setFiles('/tmp/pruef/rechnung-pinsel.pdf'); await a.waitForTimeout(300
   ok(x.werte.nummer === 'R-2026-77' && x.werte.betrag === 2300 && x.werte.datum === '2026-12-02' && !!x.werte.auslese, 'dazugelegt: leere Angaben aus der Datei, Datum bleibt, Stellen gemerkt');
   ok(o2.rechnungsmenge.filter((y) => !y.geloescht && y.werte.rechnung === r2).length === 2 && o2.dokument.some((y) => !y.geloescht && y.werte.bezug === r2), 'Mengen laut Firma und Original bei der Rechnung'); }
 ok(await a.locator('details.re-dok').count() === 1 && await a.getByRole('button', { name: 'Rechnung der Firma dazulegen …' }).count() === 0, 'Dokument in der Karte, Knopf weg');
+// im Fenster „Rechnung prüfen“, Schritt 3: rechts das Dokument zum Abhaken (16.12.2026: fehlte dort)
+{ const L = a.getByRole('toolbar', { name: 'Menüleiste' }); await L.getByRole('button', { name: 'Schritt für Schritt' }).click();
+  const f = a.getByRole('dialog', { name: /Rechnung prüfen/ }); await f.waitFor(); await f.getByRole('tab', { name: /Leistung/ }).or(f.getByRole('button', { name: /3 Leistung/ })).first().click(); await a.waitForTimeout(800);
+  ok(await f.locator('details.re-dok').count() === 1, 'Fenster Schritt 3: Rechnung der Firma im Dokument');
+  await f.getByRole('button', { name: 'Unterbrechen' }).click(); await a.waitForTimeout(300); }
 // Rechnungsfreigabe: die Rechnung der Firma hängt hinten am PDF (mehr Seiten als die Freigabe allein)
 { const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.freigabe', objekt: r2 } }), b = await r.body();
   const seiten = (b.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;

@@ -3786,3 +3786,4 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .nb-treffer > span { display: flex; flex-direction: column; gap: calc(2 * var(--px)); min-width: 0; }
 /* die zum Schreiben vorgewählte Zelle (16.12.2026: dunkler) – in allen Tabellen mit Zellzeiger gleich */
 .lvt-zelle.zeiger, .bzp-zelle.zeiger { box-shadow: inset 0 0 0 2px var(--akzent); background-color: color-mix(in srgb, var(--akzent) 14%, var(--flaeche)); }
+.re-aufmass-dok { overflow-y: auto; }

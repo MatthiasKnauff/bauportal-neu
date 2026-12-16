@@ -27,8 +27,9 @@ const DAZU: Record<string, string> = { nachverfolgen: 'versand', angebote: 'prei
 export function avaAbfolge(i: AvaInhalt): { schritte: AvaSchritt[]; stand: string } {
   const erreicht: Record<string, boolean> = {
     lv: true,
-    versand: ['versendet', 'angebote', 'vergeben'].includes(i.status) || i.angeschrieben > 0,
-    preisspiegel: ['angebote', 'vergeben'].includes(i.status) || i.eingegangen > 0,
+    // „vergeben“ allein heißt nicht versendet (16.12.2026: frei vergeben nach LV stand als versandt da)
+    versand: ['versendet', 'angebote'].includes(i.status) || i.angeschrieben > 0,
+    preisspiegel: i.status === 'angebote' || i.eingegangen > 0,
     besprechungen: i.besprochen,
     auftraege: i.vergeben,
     aufmass: i.vergeben && i.aufmass,
@@ -40,7 +41,9 @@ export function avaAbfolge(i: AvaInhalt): { schritte: AvaSchritt[]; stand: strin
   }
   let stand = 'lv';
   for (const s of SCHRITTE) if (erreicht[s.id]) stand = s.id;
-  return { schritte: SCHRITTE, stand };
+  // ohne Versand und Angebote vergeben (frei vergeben): diese Schritte entfallen – sonst stünden sie als erledigt da
+  const ohneBieter = i.vergeben && !erreicht.versand && !erreicht.preisspiegel;
+  return { schritte: ohneBieter ? SCHRITTE.map((s) => (s.id === 'versand' || s.id === 'preisspiegel' ? { ...s, weg: true } : s)) : SCHRITTE, stand };
 }
 
 /** Der Schritt einer Ansicht der AVA (für die Markierung „hier“); keiner, wenn die Ansicht nicht im Ablauf steht. */

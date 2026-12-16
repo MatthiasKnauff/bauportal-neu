@@ -454,13 +454,14 @@ function SchrittFenster(): JSX.Element {
             <Show when={nr() === 1}><h3>Rechnung</h3><Kopf r={z()} /></Show>
             <Show when={nr() === 2}><h3>Wie wird geprüft?</h3><Pruefweg r={z()} /><p class="still-text klein-text">Vorgeschlagen ist der Weg der letzten Rechnung dieser Art. Wechseln geht auch später – Aufmaß und Zeilen bleiben erhalten.</p></Show>
             <Show when={nr() === 3}>
-              <Show when={nachAufmass(z()) && lv()} fallback={<><h3>Leistung</h3><Leistung r={z()} /></>}>
+              <Show when={nachAufmass(z()) && lv()} fallback={<><h3>Leistung</h3><Leistung r={z()} /><FirmaImDokument r={z()} mitKnopf /></>}>
                 <div class="re-aufmass">
                   <div class="re-aufmass-baum"><div class="re-aufmass-knoepfe"><For each={knoepfe()}>{(k) => <button type="button" class="knopf klein" disabled={k.gesperrt} onClick={(e) => k.tun(e)}>{k.titel}</button>}</For></div><Aufmasspruefung {...mitte()} /></div>
                   {/* Schieber zwischen Tabelle und Karte (Wunsch 09.12.2026) – gemerkt; ab Werk so breit, dass die Aufmaßzeilen ganz hineinpassen */}
                   <Show when={lvZeiger() && sicht.lv_position?.[lvZeiger()!]}><Griff titel="Breite der Aufmaßkarte" wert={kartenBreite()} min={300} max={900} werk={KARTE_AB_WERK} richtung={-1} dezent
                     onWert={setKartenBreite} onFertig={(w) => merken('re.aufmass.karte', w)} />
                   <div class="re-aufmass-karte" style={{ 'flex-basis': `${kartenBreite()}px` }}><AufmassKarte position={sicht.lv_position![lvZeiger()!]!} heftzwecke={<Kreuz titel="Schließen" onZu={() => setLvZeiger(null)} />} /></div></Show>
+                  <Show when={!(lvZeiger() && sicht.lv_position?.[lvZeiger()!])}><div class="re-aufmass-karte re-aufmass-dok" style={{ 'flex-basis': `${kartenBreite()}px` }}><FirmaImDokument r={z()} mitKnopf /></div></Show>
                 </div>
               </Show>
             </Show>
@@ -473,6 +474,14 @@ function SchrittFenster(): JSX.Element {
   );
 }
 
+/** Die Rechnung der Firma zum Abhaken (16.12.2026: im Fenster „Rechnung prüfen“ fehlte sie, ohne PDF gab es keinen Hinweis) – in Karte
+ *  und Fenster gleich; ohne PDF der Weg, eins dazuzulegen. */
+function FirmaImDokument(p: { r: Zeile; /** der Knopf zum Dazulegen – nicht, wo der Kopf der Rechnung ihn schon zeigt (Karte) */ mitKnopf?: boolean }): JSX.Element {
+  return <Show when={dokumentDer(p.r)} fallback={<p class="still-text klein-text re-dok-fehlt">Abhaken im Dokument: an dieser Rechnung hängt noch kein PDF der Firma{p.mitKnopf ? '.' : ' – oben „Rechnung der Firma dazulegen …“.'}
+    <Show when={p.mitKnopf && darfSchreiben(p.r)}> <button type="button" class="knopf klein" onClick={() => belegDazu(p.r)}>Rechnung der Firma dazulegen …</button></Show></p>}>
+    <RechnungImDokument r={p.r} /></Show>;
+}
+
 /** Karte der Rechnung (Mitte der Ansicht „Rechnungen“): alles untereinander. */
 export function RechnungKarte(p: { r: Zeile; rechnungen: Zeile[] }): JSX.Element {
   const app = useContext(AppUmgebung);
@@ -483,7 +492,7 @@ export function RechnungKarte(p: { r: Zeile; rechnungen: Zeile[] }): JSX.Element
       <Kopf r={p.r} />
       <h3>Prüfen</h3><Pruefweg r={p.r} />
       <Leistung r={p.r} zumAufmass={() => { setRechnungWahl(p.r.id); app?.onReiter('aufmass'); }} />
-      <RechnungImDokument r={p.r} />
+      <FirmaImDokument r={p.r} />
       <Abzuege r={p.r} />
       <h3>Freigabe</h3><Freigabe r={p.r} />
       <Show when={p.r.werte.abgelegt}><p class="re-abgelegt">📁 Geprüft abgelegt: <code>{String(p.r.werte.abgelegt)}</code></p></Show>

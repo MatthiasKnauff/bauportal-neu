@@ -2107,6 +2107,11 @@ test('AVA: Ablauf des LV aus seinem Inhalt', async () => {
   assert.equal(weg.stand, 'auftraege');
   assert.equal(weg.schritte.find((s) => s.id === 'auftraege')!.titel, 'nicht vergeben');
   assert.deepEqual(weg.schritte.filter((s) => s.weg).map((s) => s.id), ['aufmass', 'rechnungen']);
+  // frei vergeben nach LV (16.12.2026): Versand und Angebote entfallen, statt als erledigt dazustehen
+  const frei = avaAbfolge({ ...leer, status: 'vergeben', vergeben: true });
+  assert.equal(frei.stand, 'auftraege');
+  assert.deepEqual(frei.schritte.filter((s) => s.weg).map((s) => s.id), ['versand', 'preisspiegel']);
+  assert.deepEqual(avaAbfolge({ ...leer, status: 'vergeben', angeschrieben: 2, eingegangen: 1, vergeben: true }).schritte.filter((s) => s.weg), []);
   assert.equal(avaSchrittVon('nachverfolgen'), 'versand');
   assert.equal(avaSchrittVon('kostenkontrolle'), undefined);
 });
