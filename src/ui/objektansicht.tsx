@@ -387,8 +387,9 @@ export function ObjektAnsicht(p: {
         detailsTitel={a.detailsTitel ?? ((karte() && objektname(m, karte()!.werte)) || m.titel)}
         detailsReiter={reiterRechts ? { titel: reiterRechts.reiter.map((r) => r.titel), wahl: reiterRechts.wahl, onWahl: reiterRechts.onWahl } : undefined}
         detailsHinweis={a.ohneDetails ? undefined : hinweisRechts}
+        // am Handy stehen Details statt der Liste – ohne Wahl also nie (sonst fehlte z. B. unter „Mails“ die Liste, 16.12.2026)
         details={a.ohneDetails ? undefined : karte() ? (a.details ? a.details(karte()!, () => rahmen.heftzweckeRechts(), standardKarte) : standardKarte())
-          : (gewaehlt() && a.detailsFremd?.(gewaehlt()!, () => rahmen.heftzweckeRechts(), () => setGewaehlt(null))) || (a.detailsOhneWahl?.(() => rahmen.heftzweckeRechts()) ?? (reiterRechts && (!handy() || reiterRechts.wahl()) ? hinweisMitReitern() : undefined))} />
+          : (gewaehlt() && a.detailsFremd?.(gewaehlt()!, () => rahmen.heftzweckeRechts(), () => setGewaehlt(null))) || ((handy() ? undefined : a.detailsOhneWahl?.(() => rahmen.heftzweckeRechts())) ?? (reiterRechts && (!handy() || reiterRechts.wahl()) ? hinweisMitReitern() : undefined))} />
       <Show when={schwebZeile()}>{(z) => <Schwebefenster titel={objektname(m, z().werte) || m.titel} onZu={() => { setSchwebend(null); tabelle?.fokus(); }}>
         <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen onZu={() => setSchwebend(null)} zusatz={a.kartenZusatz} oben={a.kartenOben} seite={a.kartenSeite} einschub={a.kartenEinschub} reiter={a.kartenReiter} angabenTitel={a.kartenAngabenTitel} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />
       </Schwebefenster>}</Show>

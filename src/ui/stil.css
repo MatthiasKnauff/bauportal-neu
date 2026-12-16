@@ -3519,8 +3519,8 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .zh-form { display: grid; gap: calc(9 * var(--px)); } .zh-form label { display: grid; gap: calc(3 * var(--px)); font-size: calc(13 * var(--px)); color: var(--text-still); } .zh-zz { display: grid; grid-template-columns: 1fr 1fr; gap: calc(8 * var(--px)); }
 /* Zeiten am Handy: Reiter, Woche und Monat & Urlaub (Werte wie bisher, zeiten-handy.js) */
 .zh-rahmen { display: flex; flex-direction: column; min-height: 0; }
-.zh-reiter { display: flex; gap: calc(4 * var(--px)); padding: calc(8 * var(--px)) calc(16 * var(--px)) 0; overflow-x: auto; }
-.zh-reiter button { flex: none; border: 0; background: none; font: inherit; font-size: calc(14 * var(--px)); padding: calc(6 * var(--px)) calc(10 * var(--px)); border-radius: calc(999 * var(--px)); color: var(--text-still); cursor: pointer; }
+.zh-reiter { display: flex; gap: calc(2 * var(--px)); padding: calc(8 * var(--px)) calc(8 * var(--px)) 0; }   /* vier Reiter passen in die Breite (mit „Mitarbeiter:in“) */
+.zh-reiter button { flex: 1 1 auto; white-space: nowrap; border: 0; background: none; font: inherit; font-size: calc(13.5 * var(--px)); padding: calc(6 * var(--px)) calc(6 * var(--px)); border-radius: calc(999 * var(--px)); color: var(--text-still); cursor: pointer; }
 .zh-reiter button.an { background: var(--akzent-hell); color: var(--akzent); font-weight: 600; }
 .zh-nav { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--px)); } .zh-nav b { font-size: calc(16 * var(--px)); }
 .zh-rund { width: calc(37 * var(--px)); height: calc(37 * var(--px)); border-radius: 50%; border: 1px solid var(--rand); background: var(--flaeche); font: inherit; font-size: calc(18 * var(--px)); cursor: pointer; } .zh-rund:disabled { opacity: .35; cursor: default; }
