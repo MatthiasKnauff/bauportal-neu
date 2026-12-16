@@ -282,7 +282,8 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
 // Ablage: Kärtchen zum Hineinziehen (wie bisher) – eigene und heutige Projekte, Büro, Pause
 const ablageZiele = new Set<() => void>();
 /** frei: ein Feld wie das Kärtchen „Büro“ für eigenen Text – Enter legt ein Kärtchen dazu (Wunsch 14.12.2026) */
-export function Ablage(p: { karten: Karte[]; frei?: (text: string) => void }): JSX.Element {
+/** projektKarte: Knopf „＋ Projekt …“ – eigenes Kärtchen mit Projekt und Tätigkeit anlegen (das Fenster bringt die App mit) */
+export function Ablage(p: { karten: Karte[]; frei?: (text: string) => void; projektKarte?: () => void }): JSX.Element {
   const zieh = (k: Karte) => (e: PointerEvent) => {
     if (e.button !== 0) return; e.preventDefault();
     setKartenZug({ karte: k, x: e.clientX, y: e.clientY });
@@ -290,10 +291,11 @@ export function Ablage(p: { karten: Karte[]; frei?: (text: string) => void }): J
         ziehenAmFenster(mv, () => { for (const f of ablageZiele) f(); setKartenZug(null); }, e);
   };
   return <div class="zs-ablage" aria-label="In den Strahl ziehen"><small>In den Strahl ziehen:</small>
-    <For each={p.karten}>{(k) => <span class="zs-karte" classList={{ pause: !!k.pause }} style={{ '--pf': k.pause ? 'var(--text-still)' : projektFarbe(k.projekt) }} onPointerDown={zieh(k)} title={`${k.titel} – in den Strahl ziehen`}>{k.pause ? '☕ ' : ''}{k.titel}
+    <For each={p.karten}>{(k) => <span class="zs-karte" classList={{ pause: !!k.pause }} style={{ '--pf': k.pause ? 'var(--text-still)' : projektFarbe(k.projekt) }} onPointerDown={zieh(k)} title={`${k.titel} – in den Strahl ziehen`}><span class="zs-karte-text">{k.pause ? '☕ ' : ''}{k.titel}</span>
       <Show when={k.weg}><button type="button" class="zs-karte-weg" title={`„${k.titel}“ nicht mehr anbieten`} aria-label={`${k.titel} entfernen`} onPointerDown={(e) => e.stopPropagation()} onClick={() => k.weg!()}>×</button></Show></span>}</For>
     <Show when={p.frei}><input class="zs-karte zs-frei" placeholder="Frei …" aria-label="Freier Eintrag" title="Eigenen Text eintragen, Enter – dann in den Strahl ziehen"
       onKeyDown={(e) => { const t = e.currentTarget.value.trim(); if (e.key === 'Enter' && t) { p.frei!(t); e.currentTarget.value = ''; } }} /></Show>
+    <Show when={p.projektKarte}><button type="button" class="zs-karte zs-frei" title="Eigenes Kärtchen mit Projekt und Tätigkeit (z. B. A498 · LPh 5)" onClick={() => p.projektKarte!()}>＋ Projekt …</button></Show>
     <Show when={kartenZug()}>{(z) => <span class="zs-karte zs-geist" style={{ left: `${z().x}px`, top: `${z().y}px`, '--pf': z().karte.pause ? 'var(--text-still)' : projektFarbe(z().karte.projekt) }}>{z().karte.titel}</span>}</Show>
   </div>;
 }

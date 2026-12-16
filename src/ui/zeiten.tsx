@@ -127,12 +127,39 @@ const freiDazu = (text: string) => {
   if (freieKarten().some((x) => String(x.werte.text).toLocaleLowerCase('de') === text.toLocaleLowerCase('de'))) return;
   ausfuehren({ objekt: 'feld_eintrag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, feld: FREI, text, aus: false } }, `Kärtchen „${text}“`);
 };
+// eigene Projektkärtchen (Wunsch 15.12.2026): Projekt mit Tätigkeit, nur meine – gemerkt als „Projekt|Tätigkeit“
+const PROJEKTKARTE = 'zeit_eintrag.projektkarte';
+const projektKarten = () => lebende('feld_eintrag').filter((x) => x.werte.feld === PROJEKTKARTE && x.werte.benutzer === ich().id && x.werte.aus !== true)
+  .map((x) => { const [projekt = '', art = ''] = String(x.werte.text ?? '').split('|'); return { x, projekt, art }; }).filter((k) => sicht.projekt?.[k.projekt] && !sicht.projekt[k.projekt]!.geloescht);
+const [projektKarteNeu, setProjektKarteNeu] = createSignal(false);
+function ProjektKarteFenster() {
+  const [projekt, setProjekt] = createSignal(projektId() ?? ''), [art, setArt] = createSignal('lph5');
+  const ok = () => {
+    if (!projekt()) { hinweis('Bitte ein Projekt wählen.', { art: 'fehler' }); return; }
+    const text = `${projekt()}|${art()}`;
+    if (!projektKarten().some((k) => String(k.x.werte.text) === text))
+      ausfuehren({ objekt: 'feld_eintrag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, feld: PROJEKTKARTE, text, aus: false } }, `Kärtchen „${projektName(projekt())} · ${artName(art())}“`);
+    setProjektKarteNeu(false);
+  };
+  return (
+    <Dialog titel="Eigenes Projektkärtchen" onAbbrechen={() => setProjektKarteNeu(false)}
+      knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={() => setProjektKarteNeu(false)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>OK</button></>}>
+      <div class="formular">
+        <label class="feld"><span>Projekt</span><Auswahlliste titel="Projekt" suchen platzhalter="Projekt wählen …" wert={projekt()} optionen={lebende('projekt').filter((z) => z.werte.status !== 'archiviert').sort(nachNummer).map((z) => ({ wert: z.id, titel: projektTitel(z.werte, ' · ') }))} onWert={setProjekt} /></label>
+        <label class="feld"><span>Tätigkeit</span><Auswahlliste titel="Tätigkeit" wert={art()} optionen={ARTEN.map(([wert, titel]) => ({ wert, titel }))} onWert={setArt} /></label>
+      </div>
+    </Dialog>
+  );
+}
 /** Kärtchen zum Hineinziehen (wie bisher): das gewählte und die Projekte der letzten zwei Wochen zuerst, dann Büro. */
 const karten = createMemo((): Karte[] => {
   const grenze = verschoben(heuteIso(), -14), oft = new Map<string, number>();
   for (const z of lebende('zeit_eintrag')) if (String(z.werte.tag) >= grenze && z.werte.projekt) oft.set(String(z.werte.projekt), (oft.get(String(z.werte.projekt)) ?? 0) + 1);
   const ids = [...new Set([...(projektId() ? [projektId()!] : []), ...[...oft].sort((a, b) => b[1] - a[1]).map(([id]) => id)])].filter((id) => sicht.projekt?.[id]).slice(0, 7);
-  return [...ids.map((id) => ({ id, titel: projektName(id), projekt: id, art: 'lph5' })), { id: 'buero', titel: 'Büro', projekt: '', art: 'buero' },
+  return [...ids.map((id) => ({ id, titel: projektName(id), projekt: id, art: 'lph5' })),
+    ...projektKarten().map((k) => ({ id: `pk:${k.x.id}`, titel: `${projektName(k.projekt)} · ${artName(k.art)}`, projekt: k.projekt, art: k.art,
+      weg: () => ausfuehren({ objekt: 'feld_eintrag', art: 'loeschen', objektId: k.x.id }, `„${projektName(k.projekt)} · ${artName(k.art)}“ nicht mehr anbieten`) })),
+    { id: 'buero', titel: 'Büro', projekt: '', art: 'buero' },
     ...freieKarten().map((x) => ({ id: `frei:${x.id}`, titel: String(x.werte.text), projekt: '', art: 'buero', notiz: String(x.werte.text),
       weg: () => ausfuehren({ objekt: 'feld_eintrag', art: 'loeschen', objektId: x.id }, `„${String(x.werte.text)}“ nicht mehr anbieten`) }))];
 });
@@ -238,7 +265,8 @@ function MeinTag(_: Mitte) {
         <For each={k().offen.slice(0, 6)}>{(t) => <button type="button" class="knopf klein" onClick={() => setTag(t)}>{tagname(t)}</button>}</For></p></Show>
       <Ausschnitt bereich={bereich()} setzen={setSicht} />
       <Zeitstrahl d={strahlTag(tag(), vor())} bereich={bereich()} projektName={projektName} artName={artName} projekte={karten} aktionen={aktionenFuer(tag())} onAusschnitt={setSicht} mehrere={MEHRERE} />
-      <Show when={!r().bestaetigt}><Ablage karten={[...karten(), { id: 'pause', titel: 'Pause', projekt: '', art: '', pause: true }]} frei={freiDazu} /></Show>
+      <Show when={!r().bestaetigt}><Ablage karten={[...karten(), { id: 'pause', titel: 'Pause', projekt: '', art: '', pause: true }]} frei={freiDazu} projektKarte={() => setProjektKarteNeu(true)} /></Show>
+      <Show when={projektKarteNeu()}><ProjektKarteFenster /></Show>
       <div class="zt-arbeitszeit" role="group" aria-label="Arbeitszeit">
         <label>Kommen <Uhr titel="Kommen" wert={tagZeile(tag())?.werte.kommen as string ?? ''} vorgabe={r().kommen || r().kommenVorgabe} gesperrt={fest()} onWert={(w) => tagSetzen(tag(), { kommen: w }, 'Kommen eingetragen')} /></label>
         <label>Gehen <Uhr titel="Gehen" wert={tagZeile(tag())?.werte.gehen as string ?? ''} vorgabe={r().gehen || r().gehenVorgabe} gesperrt={fest()} onWert={(w) => tagSetzen(tag(), { gehen: w }, 'Gehen eingetragen')} /></label>

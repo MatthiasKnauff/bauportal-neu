@@ -110,6 +110,15 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-einst.png' });
   ok(await M.locator('.zs-karte', { hasText: 'Fortbildung Brandschutz' }).count() === 1, 'freies Kärtchen neben „Büro“');
   await M.getByRole('button', { name: 'Fortbildung Brandschutz entfernen' }).click(); await a.waitForTimeout(400);
   ok(await M.locator('.zs-karte', { hasText: 'Fortbildung Brandschutz' }).count() === 0, '× nimmt das Kärtchen weg');
+  // eigenes Projektkärtchen mit Tätigkeit (15.12.2026): „＋ Projekt …“ – Projekt und Tätigkeit wählen, × nimmt es wieder weg
+  await M.getByRole('button', { name: '＋ Projekt …' }).click();
+  { const d = a.getByRole('dialog', { name: 'Eigenes Projektkärtchen' }); await d.waitFor();
+    if (/Projekt wählen/.test(await d.innerText())) { await d.getByRole('button', { name: /^Projekt/ }).first().click(); await a.getByRole('option', { name: /Musterprojekt/ }).first().click(); }
+    await d.getByRole('button', { name: /^Tätigkeit/ }).click(); await a.getByRole('option', { name: /LPh 8/ }).click();
+    await d.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(400); }
+  ok(await M.locator('.zs-karte', { hasText: /LPh 8/ }).count() === 1, 'eigenes Projektkärtchen „Projekt · LPh 8“');
+  await M.locator('.zs-karte', { hasText: /LPh 8/ }).getByRole('button', { name: /entfernen/ }).click(); await a.waitForTimeout(400);
+  ok(await M.locator('.zs-karte', { hasText: /LPh 8/ }).count() === 0, '× nimmt das Projektkärtchen weg');
   await M.locator('.zt-vorschlag').nth(1).getByRole('button', { name: 'Vorschlag verwerfen' }).click(); await a.waitForTimeout(300);
   ok(await M.locator('.zt-vorschlag').count() === 1, 'verworfen: einer bleibt');
   await M.locator('.zt-vorschlag').first().getByTitle('Vorschlag übernehmen').click(); await a.waitForTimeout(300);
