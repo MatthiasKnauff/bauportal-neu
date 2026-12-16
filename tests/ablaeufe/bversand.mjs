@@ -10,12 +10,13 @@ await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabe
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 let S = await snap();
-const lv = S.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name));
+const lv = S.lv.find((x) => !x.geloescht && /^Malerarbeiten/.test(x.werte.name));
 const ang = S.angebot.filter((x) => !x.geloescht && x.werte.lv === lv.id);
-await a.request.post(B + '/api/befehle', { data: { befehle: [
+const vorbereitet = await a.request.post(B + '/api/befehle', { data: { befehle: [
   ...ang.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'angebot', art: 'aendern', objektId: x.id, werte: { angeschrieben: null } })),
   ...ang.map((x, i) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'kontakt', art: 'aendern', objektId: x.werte.bieter, werte: { email: `bieter${i}@beispiel.de` } })),
   { id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'aendern', objektId: lv.id, werte: { abgabe: '2026-12-10', rueckmeldung_bis: '2026-12-01' } }] } });
+ok(vorbereitet.ok(), 'Vorbereitung angenommen: ' + vorbereitet.status() + ' ' + (vorbereitet.ok() ? '' : (await vorbereitet.text()).slice(0, 200)));
 await a.waitForTimeout(800);
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
@@ -70,7 +71,7 @@ await leiste.getByRole('button', { name: 'An Bieter:innen senden' }).click();
 const d = a.getByRole('dialog', { name: 'Angebotsanfrage an Bieter:innen' }); await d.waitFor();
 ok(/Angebotsanfrage LV .*Maler/.test(await d.getByLabel('Betreff').inputValue()), 'Betreff mit LV');
 const text = await d.getByLabel('Text', { exact: true }).inputValue();
-ok(text.includes('bis 01.12.2026') && text.includes('bis 10.12.2026'), 'Text mit Rückmeldung und Abgabe');
+ok(text.includes('bis 01.12.2026') && text.includes('bis 10.12.2026'), 'Text mit Rückmeldung und Abgabe: ' + text.slice(0, 300).replace(/\s+/g, ' '));
 const dt = await d.innerText();
 ok(/\.pdf/.test(dt) && /\.X83/.test(dt), 'Anhänge PDF und X83 genannt');
 ok(new RegExp(`In den Postausgang \\(${ang.length}\\)`).test(dt), `alle ${ang.length} noch nicht Angeschriebenen angehakt`);
