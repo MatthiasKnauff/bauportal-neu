@@ -64,6 +64,8 @@ import { geld as eur, nummerUndName, projektTitel } from '../kern/werttext';
 import { gewaehltesProjekt, mitProjektordner, OHNE_ORDNER, projektId } from './projekt';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { LvFehlt } from './lvbearbeiten';
+import { istHinweis } from '../kern/lvarten';
+import { OzBloecke } from './ozbloecke';
 
 /** Karte eines LV: die Summen – geschätzt, Angebote (günstigstes), Auftrag, abgerechnet. */
 
@@ -197,6 +199,8 @@ export function LvDetailsOben(p: { zeile: Zeile }): JSX.Element {
     <Show when={b()?.sperre()}>{(s) => <div class="lv-sperre" classList={{ frei: s() === 'frei' }} role="note"><Zeichen name="schluessel" groesse={16} />
       <span>Beauftragt an {firma()} – {s() === 'frei' ? 'Bearbeiten freigeschaltet' : 'Positionen gesperrt'}</span>
       <button type="button" class="knopf klein" onClick={() => b()?.freischalten()}>{s() === 'frei' ? 'Wieder sperren' : 'Freischalten'}</button></div>}</Show>
+    {/* die Ordnungszahl in Blöcken – von Hand änderbar (16.12.2026); Hinweistexte haben keine */}
+    <Show when={!istHinweis(p.zeile.werte.art)}><OzBloecke pos={p.zeile} gesperrt={b()?.sperre() === 'gesperrt'} /></Show>
   </Show>;
 }
 /** … darunter (wie bisher): Gesamtpreis und EP des Auftrags, „Details bearbeiten …“ (das Fenster „Eigenschaften“) und ob die Position ein Nachtrag ist. */

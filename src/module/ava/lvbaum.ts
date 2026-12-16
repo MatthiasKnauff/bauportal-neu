@@ -7,7 +7,7 @@ import { nachOz } from '../../kern/oz';
 import { istHinweis } from '../../kern/lvarten';
 
 type E = { id: string; werte: Werte };
-/** text: Hinweistext/Vorbemerkung – ohne eigene Nummer: OZ der Zeile davor mit Buchstaben („01.0010a“, vor der ersten Position „01.0a“),
+/** text: Hinweistext/Vorbemerkung – ohne eigene Nummer: OZ der Zeile davor mit „~“ und Buchstaben („01.0010~a“, vor der ersten Position „01.0~a“),
  *  nur zum Ordnen; sichtbar steht keine OZ, beim Nummerieren zählt sie nicht mit (16.12.2026, wie GAEB: Hinweise haben keine OZ). */
 export interface LvZeile { id: string; ebene: number; titel: boolean; oz: string; eltern: string | null; text?: boolean }
 export interface OzMaske { titel: number[]; position: number; schritt: number }   // Stellen je Titelebene, Stellen der Position, Schrittweite
@@ -60,9 +60,11 @@ export function nummerieren(zeilen: LvZeile[], m: OzMaske = MASKE_VORGABE): Map<
   }
   return neu;
 }
-/** a, b, … z, za, zb … – Buchstaben für Hinweise hinter derselben Zeile (sortieren in ihrer Folge) */
-const buchstabe = (k: number) => 'z'.repeat(Math.floor(k / 25)) + String.fromCharCode(97 + (k % 25));
-const ankerVon = (oz: string) => oz.replace(/[a-z]+$/, '');
+/** ~a, ~b, … ~z, ~za … – Zusatz für Hinweise hinter derselben Zeile (sortieren in ihrer Folge) */
+const buchstabe = (k: number) => '~' + 'z'.repeat(Math.floor(k / 25)) + String.fromCharCode(97 + (k % 25));
+// „~“ trennt den Zusatz des Hinweises von der Zeile davor (16.12.2026, weil „0030a“ eine echte Indexstelle sein kann); ältere Schlüssel
+// („0030a“ an einem Hinweis) stellt hinweiseUmstellen beim Öffnen um – bis dahin gilt der Buchstabe als Zusatz
+const ankerVon = (oz: string) => (oz.includes('~') ? oz.replace(/~[a-z]+$/, '') : oz.replace(/[a-z]+$/, ''));
 /** „hinter einem Hinweis“ heißt für eine neue Position oder einen Titel: hinter seiner Zeile davor (bzw. vorn in seinem Titel, null: vorn im LV) */
 function ohneHinweis(zeilen: LvZeile[], nach: string | null): string | null {
   const n = nach ? zeilen.find((z) => z.id === nach) : undefined;
@@ -84,6 +86,33 @@ export function hinweiseUmstellen(zeilen: LvZeile[]): Map<string, string> {
     if (o !== z.oz) aus.set(z.id, o);
   }
   return aus;
+}
+/** Indexstelle (GAEB, 16.12.2026): ein Zeichen hinter der Positionsnummer – Buchstabe oder Ziffer, z. B. „0030a“. */
+export const INDEX = /^[A-Za-z0-9]$/;
+/** Die Teile einer Positions-OZ: die Nummern der Gliederung, die Positionsnummer und die Indexstelle (leer: keine). */
+export function ozZerlegen(oz: string, m: OzMaske = MASKE_VORGABE): { gliederung: string[]; nummer: string; index: string } {
+  const t = oz.split('.'), letzt = t.pop() ?? '';
+  return { gliederung: t, nummer: letzt.slice(0, m.position), index: letzt.slice(m.position) };
+}
+/** OZ einer Position von Hand ändern (Detailkarte, Tabelle – 16.12.2026): jede Gliederungsnummer, die Positionsnummer und die Indexstelle.
+ *  Geht nur, was Sinn ergibt: die Gliederung gibt es, die Nummer hat die Stellen der OZ-Maske (Lücken sind frei), die Indexstelle ist ein
+ *  Zeichen, und keine andere Zeile hat dieselbe OZ. Ergebnis: die Änderungen (mit den Hinweisen dahinter) oder warum nicht. */
+export function positionsOzAendern(zeilen: LvZeile[], id: string, t: { gliederung: string[]; nummer: string; index: string }, m: OzMaske = MASKE_VORGABE):
+  { aenderungen: Map<string, string>; fehler?: undefined } | { fehler: string; aenderungen?: undefined } {
+  const z = zeilen.find((x) => x.id === id);
+  if (!z || z.titel || z.text) return { fehler: 'Nur Positionen haben eine eigene Nummer.' };
+  const vorn = t.gliederung.map((x) => x.trim()).join('.');
+  const titel = zeilen.find((x) => x.titel && !x.text && x.oz === vorn);
+  if (vorn && !titel) return { fehler: `Einen Gliederungspunkt ${vorn} gibt es in diesem LV nicht.` };
+  const nummer = t.nummer.trim(), index = t.index.trim();
+  if (!/^\d+$/.test(nummer) || nummer.length !== m.position) return { fehler: `Die Positionsnummer hat ${m.position} Ziffern (z. B. ${'0'.repeat(m.position - 2)}30).` };
+  if (!Number(nummer)) return { fehler: 'Die Positionsnummer darf nicht 0 sein.' };
+  if (index && !INDEX.test(index)) return { fehler: 'Die Indexstelle ist ein einzelnes Zeichen – Buchstabe oder Ziffer.' };
+  const oz = `${vorn ? `${vorn}.` : ''}${nummer}${index}`;
+  if (oz === z.oz) return { aenderungen: new Map() };
+  const schon = zeilen.find((x) => x.id !== id && !x.text && ozSchluessel(x.oz) === ozSchluessel(oz));
+  if (schon) return { fehler: `Die OZ ${oz} ist schon vergeben (${schon.titel ? 'Gliederung' : 'Position'}).` };
+  return { aenderungen: hinweiseMitnehmen(zeilen, new Map([[id, oz]])) };
 }
 /** Hinweise wandern mit ihrer Zeile (16.12.2026): bekommt eine Position oder ein Titel eine neue OZ, tun es die Hinweise dahinter
  *  („0010a“ → „0020a“) – ergänzt die Änderungen um sie. */
@@ -120,7 +149,7 @@ export function neueOz(zeilenAlle: LvZeile[], o: { nach?: string | null; titel: 
   const eltern = nach ? (nach.titel && !o.titel ? nach.id : nach.eltern) : null;
   const geschwister = zeilen.filter((z) => z.eltern === eltern && z.titel === o.titel);
   const vorn = eltern ? zeilen.find((z) => z.id === eltern)!.oz : '';
-  const nummer = (z: LvZeile) => Number(teile(z.oz).pop() ?? 0) || 0;
+  const nummer = (z: LvZeile) => Number(/^\d*/.exec(teile(z.oz).pop() ?? '')![0]) || 0;   // Ziffern vorn – „0030a“ (Indexstelle) ist 30
   const k = o.titel ? m.titel[Math.min(eltern ? zeilen.find((z) => z.id === eltern)!.ebene + 1 : 0, m.titel.length - 1)] ?? 2 : m.position;
   const davor = nach && nach.eltern === eltern && nach.titel === o.titel ? nummer(nach) : nach && nach.titel && !o.titel ? 0 : Math.max(0, ...geschwister.map(nummer));
   const dahinter = geschwister.map(nummer).filter((n) => n > davor).sort((a, b) => a - b)[0];
@@ -292,7 +321,7 @@ function einfuegeOhneHinweise(zeilen: LvZeile[], nach: string | null, titel: boo
   const eltern = n ? (n.titel && !titel ? n.id : n.eltern) : null;
   const gruppe = zeilen.filter((z) => z.eltern === eltern && z.titel === titel);
   const stelle = n ? (n.titel && !titel ? 0 : gruppe.findIndex((z) => z.id === n.id) + 1) : gruppe.length;
-  const nummer = (o: string) => Number(teile(o).pop() ?? 0) || 0;
+  const nummer = (o: string) => Number(/^\d*/.exec(teile(o).pop() ?? '')![0]) || 0;
   const vor = gruppe[stelle - 1], hinter = gruppe[stelle];
   if ((!vor || nummer(vor.oz) < nummer(oz)) && (!hinter || nummer(oz) < nummer(hinter.oz))) return new Map([[neu, oz]]);
   // kein Platz: die Gruppe in der neuen Reihenfolge durchzählen (Titel in Einerschritten, Positionen im Schritt der Maske)

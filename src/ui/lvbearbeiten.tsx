@@ -19,7 +19,7 @@ import { rechenweg } from '../kern/rechenweg';
 import { For, Show, createEffect, createMemo, createRoot, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
-import { ebeneAendern, ozSchluessel, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, hinweisEinfuegen, hinweiseUmstellen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
+import { ebeneAendern, ozSchluessel, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, positionsOzAendern, ozZerlegen, hinweisEinfuegen, hinweiseUmstellen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ablageAus, type Ablage } from '../module/ava/kopierquelle';
 import { lvAblage, setLvAblage, setLvZielfeld } from './kopierquelle';
@@ -390,6 +390,14 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     if (e.spalte === 'oz') {
       if (t === z.oz) { setEdit(null); return true; }
       if (!t) { hinweis('Die OZ darf nicht leer sein.', { art: 'fehler' }); return false; }
+      // Positionen: dieselbe Prüfung wie in der Detailkarte (Gliederung gibt es, Stellen, Indexstelle, nicht vergeben – 16.12.2026)
+      if (!z.titel) {
+        const r = positionsOzAendern(zeilen(), e.id, ozZerlegen(t, maske()), maske());
+        if (r.fehler !== undefined) { hinweis(r.fehler, { art: 'fehler' }); return false; }
+        const a = r.aenderungen;
+        if (a.size) ausfuehrenMehrere([...a].map(([id, oz]) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: id, werte: { oz } })), 'OZ');
+        setEdit(null); return true;
+      }
       const schon = zeilen().find((x) => x.id !== e.id && x.oz && ozSchluessel(x.oz) === ozSchluessel(t));
       if (schon) { hinweis(`Die OZ ${t} gibt es schon (${schon.titel ? 'Gliederung' : 'Position'} ${schon.oz}).`, { art: 'fehler' }); return false; }
       aendern(e.id, { oz: t }, 'OZ');

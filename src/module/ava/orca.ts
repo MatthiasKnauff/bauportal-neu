@@ -63,7 +63,7 @@ export function orcaUmsetzen(lv: OrcaLvZeile[], preise: OrcaPreis[], texte: Map<
       const art: OrcaZeile['art'] = titel ? 'titel' : z.Art === 'T' || z.PosArt1 === 4 ? 'hinweis' : z.PosArt2 === -1 ? 'bedarf' : 'normal';
       const kurzVorab = String(z.Bez ?? '').trim() || lang.trim();
       if (art === 'hinweis' && !kurzVorab) return;
-      const oz = art === 'hinweis' ? anker + 'z'.repeat(Math.floor(k / 25)) + String.fromCharCode(97 + (k++ % 25)) : `${vorn}${vorn ? '.' : ''}${String(++n).padStart(4, '0')}`;
+      const oz = art === 'hinweis' ? anker + '~' + 'z'.repeat(Math.floor(k / 25)) + String.fromCharCode(97 + (k++ % 25)) : `${vorn}${vorn ? '.' : ''}${String(++n).padStart(4, '0')}`;
       if (art !== 'hinweis' && !titel) { anker = oz; k = 0; }
       const p: Record<number, number> = {};
       for (const x of je.get(z.id) ?? []) { const ep = zahl(x.EP); if (nummern.has(x.Nr) && ep != null) p[x.Nr] = ep; }

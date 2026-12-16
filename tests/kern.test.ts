@@ -1401,7 +1401,7 @@ test('GAEB: Hinweistext bleibt in seinem Titel, Kopfangaben (Nummer, Gliederung,
   const d = g.gaebLesen(datei);
   assert.deepEqual([d.nummer, d.name, d.maske, d.eroeffnung, d.abgabeort], ['11', 'WDVS', '2:4:10', '2025-08-14', 'Büro Essen']);
   const pos = d.posten.map((x, i) => ({ id: x.kennung, werte: { oz: x.oz, art: x.art, kurztext: x.kurztext, langtext: x.langtext, menge: x.menge, einheit: x.einheit, reihe: i + 1 } }));
-  assert.deepEqual(nachOz(pos).map((x) => x.werte.oz), ['01', '01.9', '01.9a', '01.10', '10', '10.0', '10.1'], 'Hinweise an ihrer Stelle – „9a“ vor „10“');
+  assert.deepEqual(nachOz(pos).map((x) => x.werte.oz), ['01', '01.9', '01.9~a', '01.10', '10', '10.0~a', '10.1'], 'Hinweise an ihrer Stelle – „9~a“ vor „10“');
   // gleich lange Nummern in ihrer Folge (16.12.2026, ORCA): ein Hinweis zwischen zwei Titeln bleibt dazwischen; verschieden lange: Positionen vor Untertiteln
   const h = [{ werte: { oz: '0001', art: 'titel' } }, { werte: { oz: '0003', art: 'hinweis' } }, { werte: { oz: '0002', art: 'titel' } }, { werte: { oz: '0004', art: 'titel' } }];
   assert.deepEqual(nachOz(h).map((x) => x.werte.oz), ['0001', '0002', '0003', '0004']);
@@ -3987,7 +3987,7 @@ test('GAEB DA 2000 (P83/P84): Schlüsselwörter, OZ nach LVGlied, RTF-Texte, Win
   const lv = g.gaebLesen(g.gaebDekodieren(new Uint8Array(Buffer.from(p83, 'latin1'))));
   assert.equal(lv.dp, '83'); assert.equal(lv.name, 'Malerarbeiten'); assert.equal(lv.projekt, 'A481 Tierheim Essen');
   assert.deepEqual(lv.posten.map((x) => [x.oz, x.art, x.kurztext, x.menge, x.einheit]), [
-    ['0', 'hinweis', 'Vorbemerkungen', null, ''], ['01', 'titel', 'Innenwände', null, ''], ['01.0010', 'normal', 'Wände streichen', 200, 'm2'], ['01.0020', 'bedarf', 'Risse schließen', 10, 'm']]);
+    ['0~a', 'hinweis', 'Vorbemerkungen', null, ''], ['01', 'titel', 'Innenwände', null, ''], ['01.0010', 'normal', 'Wände streichen', 200, 'm2'], ['01.0020', 'bedarf', 'Risse schließen', 10, 'm']]);
   assert.equal(lv.posten[0]!.langtext, 'Vorbemerkungen\nAlle Weiße Flächen', 'RTF: \\par als Zeile, \\\'xx als Windows-1252');
   assert.equal(lv.posten[2]!.langtext, 'Dispersionsfarbe, zweimal\nWeiß {matt}', 'RTF: Gruppen und maskierte Klammern');
   const p84 = p83.replace('[DP]83[end]', '[DP]84[end]\n#begin[AN]\n[Name1]Maler Müller GmbH[end]\n#end[AN]').replace('[OZ]010010[end]', '[OZ]010010[end]\n[EP]7,50[end]\n[GB]1500,00[end]');

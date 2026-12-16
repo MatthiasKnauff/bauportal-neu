@@ -99,7 +99,7 @@ export const lv: ObjektModell = {
     // Vertragsbedingungen (wie im bisherigen Bauportal: Zahlen, mit denen die Rechnungen rechnen – Protokoll und Vertrag nehmen den Text daraus)
     { name: 'vertragsart', spalte: true, titel: 'Vertrag nach', art: 'auswahl', optionen: VERTRAGSARTEN, erbt: true, kartenBreite: 2, gruppe: 'Vertragsbedingungen' },
     // Vergütungsform (16.12.2026): Vorgabe fürs LV, je Vergabe in der Angebotsbesprechung änderbar
-    { name: 'verguetung', titel: 'Vergütung', art: 'auswahl', optionen: VERGUETUNGSARTEN, erbt: true, kartenBreite: 3, gruppe: 'Vertragsbedingungen' },
+    { name: 'verguetung', titel: 'Vergütung', art: 'auswahl', optionen: VERGUETUNGSARTEN, alsListe: true, erbt: true, kartenBreite: 3, gruppe: 'Vertragsbedingungen' },
     { name: 'abrechnung', titel: 'Abschläge bei Pauschal', art: 'auswahl', optionen: ABRECHNUNG_PAUSCHAL, erbt: true, kartenBreite: 3, wenn: { verguetung: ['detailpauschal', 'globalpauschal'] }, gruppe: 'Vertragsbedingungen' },
     { name: 've_prozent', titel: 'Sicherheit Vertragserfüllung in %', art: 'zahl', erbt: true, kartenBreite: 2, gruppe: 'Vertragsbedingungen' },
     { name: 've_form', titel: 'als', art: 'auswahl', optionen: SICHERHEITSFORMEN, erbt: true, kartenBreite: 2, gruppe: 'Vertragsbedingungen' },
@@ -555,7 +555,7 @@ export const besprechung: ObjektModell = {
     { name: 'gewerke', titel: 'Gewerk', art: 'text', kartenBreite: 2, gruppe: 'Angebot' },
     { name: 'nachlass', titel: 'Nachlass', art: 'text', vorschlagen: true, uebliche: ['kein Nachlass', '2 %', '3 %', '5 %'], kartenBreite: 2, gruppe: 'Angebot' },
     { name: 'skonto', titel: 'Skonto', art: 'text', vorschlagen: true, uebliche: ['kein Skonto', '2 % bei Zahlung innerhalb von 14 Tagen', '3 % bei Zahlung innerhalb von 10 Tagen'], kartenBreite: 4, gruppe: 'Angebot' },
-    { name: 'verguetung', titel: 'Vergütung', art: 'auswahl', optionen: VERGUETUNGSARTEN, kartenBreite: 3, gruppe: 'Angebot' },
+    { name: 'verguetung', titel: 'Vergütung', art: 'auswahl', optionen: VERGUETUNGSARTEN, alsListe: true, kartenBreite: 3, gruppe: 'Angebot' },
     { name: 'pauschalsumme', titel: 'Pauschalpreis netto in €', art: 'zahl', kartenBreite: 3, wenn: { verguetung: ['detailpauschal', 'globalpauschal'] }, gruppe: 'Angebot' },
     { name: 'abrechnung', titel: 'Abschläge', art: 'auswahl', optionen: ABRECHNUNG_PAUSCHAL, kartenBreite: 3, wenn: { verguetung: ['detailpauschal', 'globalpauschal'] }, gruppe: 'Angebot' },
     { name: 'zahlungsplan', titel: 'Zahlungsplan (je Zeile: Anteil in % und wann)', art: 'langtext', zeilen: 4, wenn: { abrechnung: ['zahlungsplan'] }, gruppe: 'Angebot' },

@@ -757,7 +757,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
       // eine Position wie bisher: Kopf „OZ Kurztext“, nur Kurztext, Menge, Einheit, EP, Art, Kostengruppe, Langtext – alles Weitere unter „Details bearbeiten …“;
       // ein Gliederungspunkt zeigt nur seinen Überblick
       if (z && !z.geloescht) return <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={z} blaettern={lvBlaettern()} {...rechts} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']}
-        kopfTitel={(x) => [x.werte.oz, x.werte.kurztext].filter(Boolean).join(' ')} nurFelder={z.werte.art === 'titel' ? [] : LV_DETAILS_FELDER} gesperrt={lvBefehle()?.sperre() === 'gesperrt'}
+        kopfTitel={(x) => [x.werte.oz, x.werte.kurztext].filter(Boolean).join(' ')} nurFelder={z.werte.art === 'titel' ? (titelLeer(z) ? ['art'] : []) : LV_DETAILS_FELDER} gesperrt={lvBefehle()?.sperre() === 'gesperrt'}
         oben={(x) => <LvDetailsOben zeile={x} />} zusatz={(x) => <LvDetailsUnten zeile={x} />} einschub={{ ep: (x) => <ZuschlagAuf pos={x} /> }} />;
       // das LV selbst wie bisher: nur sein Überblick und „Im Archiv“, „Eigenschaften …“ öffnet die Ausschreibungsdaten; löschen: Menüleiste „Löschen“
       return z ? standard() : <Detailkarte modell={modell('lv')} {...karteVon('lv')} zeile={lv} {...rechts} nurFelder={['archiviert']}
@@ -832,6 +832,9 @@ const lvRechtsReiter = (lv: () => Zeile | undefined): KartenReiter[] => (nachric
   { titel: 'Nachrichten', titelText: nachrichtenTitel, marke: nachrichtenMarke, inhalt: () => <Show when={lv()}>{(l) => <LvNachrichten lv={l()} />}</Show> }]);
 /** Felder der Details rechts im LV (wie bisher) */
 const LV_DETAILS_FELDER = ['kurztext', 'menge', 'einheit', 'ep', 'art', 'kostengruppe', 'langtext'];
+/** Ein Gliederungspunkt ohne Inhalt lässt sich über „Art“ wieder in eine Position umstellen (Fehler 16.12.2026: der Weg zurück fehlte);
+ *  mit Positionen darunter nicht – eine Position mit Inhalt wäre kein gültiges LV. */
+const titelLeer = (t: Zeile) => { const vorn = `${String(t.werte.oz ?? '')}.`; return !lebendeMit('lv_position', 'lv', String(t.werte.lv ?? '')).some((q) => q.id !== t.id && String(q.werte.oz ?? '').startsWith(vorn)); };
 export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), oben: ANPASSUNG[objekt]?.kartenOben, seite: ANPASSUNG[objekt]?.kartenSeite, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, angabenTitel: ANPASSUNG[objekt]?.kartenAngabenTitel, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
 
 export function sichtbar(a: Ansicht): boolean {

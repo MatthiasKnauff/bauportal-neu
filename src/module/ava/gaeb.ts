@@ -103,7 +103,7 @@ export function gaebLesen(quelle: string): GaebLv {
       } else if (k.name === 'Itemlist') {
         for (const it of k.kinder) {
           if (it.name === 'Item') {
-            const oz = vorne + (it.attr.RNoPart ?? '').trim(); davor = (it.attr.RNoPart ?? '').trim();
+            const nr = (it.attr.RNoPart ?? '').trim() + (it.attr.RNoIndex ?? '').trim(), oz = vorne + nr; davor = nr;   // RNoIndex: Indexstelle („0030a“)
             const d = kind(it, 'Description'), ct = kind(d, 'CompleteText');
             const lang = text(kind(ct, 'DetailTxt')) || text(kind(d, 'DetailTxt'));
             const kurz = text(kind(ct, 'OutlineText')) || text(kind(d, 'OutlineText')) || lang.split('\n')[0]!.slice(0, 200);
@@ -118,7 +118,7 @@ export function gaebLesen(quelle: string): GaebLv {
             imTitel.set(titel, [...(imTitel.get(titel) ?? []), kennung]);
             if (/^(yes|true|1)$/i.test(alleText(kind(it, 'MarkupIt')))) markiert.push(kennung);
           } else if (it.name === 'MarkupItem') {
-            const oz = vorne + (it.attr.RNoPart ?? '').trim(), d = kind(it, 'Description'); davor = (it.attr.RNoPart ?? '').trim();
+            const nr = (it.attr.RNoPart ?? '').trim() + (it.attr.RNoIndex ?? '').trim(), oz = vorne + nr, d = kind(it, 'Description'); davor = nr;
             const lang = text(kind(d, 'CompleteText', 'DetailTxt')) || text(kind(d, 'DetailTxt'));
             const kurz = text(kind(d, 'CompleteText', 'OutlineText')) || text(kind(d, 'OutlineText')) || 'Zuschlag';
             const p: GaebPosten = { kennung: it.attr.ID || `oz:${oz}`, oz, art: 'zuschlag', kurztext: kurz, langtext: lang !== kurz ? lang : '', menge: null, einheit: '%', ep: zahl(alleText(kind(it, 'Markup'))),
@@ -144,10 +144,9 @@ export function gaebLesen(quelle: string): GaebLv {
  *  bekommen sie die OZ hinter der Zeile davor mit Buchstaben („10.2a“), vor der ersten Position „10.0“. Vorher (oz leer) rutschten
  *  sie an den Anfang des LV und kamen beim Ausgeben außerhalb ihres Titels heraus (13.12.2026). */
 function hinweisOz(vorne: string, davor: string, schon: Set<string>): string {
-  const basis = `${vorne}${davor || '0'}`;
-  if (!davor && !schon.has(basis)) { schon.add(basis); return basis; }
-  for (let i = 0; i < 26; i++) { const oz = `${basis}${String.fromCharCode(97 + i)}`; if (!schon.has(oz)) { schon.add(oz); return oz; } }
-  return basis;
+  // wie im LV-Baum (16.12.2026): Nummer der Zeile davor (vorn im Titel „0“), „~“ und Buchstaben – „0030a“ bleibt frei für eine Indexstelle
+  const basis = `${vorne}${davor || '0'}~`;
+  for (let i = 0; ; i++) { const oz = basis + 'z'.repeat(Math.floor(i / 25)) + String.fromCharCode(97 + (i % 25)); if (!schon.has(oz)) { schon.add(oz); return oz; } }
 }
 
 // ---------- GAEB DA 2000 (P81–P86) ----------
@@ -281,7 +280,7 @@ export function gaebMengen(quelle: string): { dp: string; paare: { oz: string; m
       else if (k.name === 'Itemlist') for (const it of k.kinder.filter((x) => x.name === 'Item')) {
         const qd = kind(it, 'QtyDeterm');
         ansaetze += qd?.kinder.filter((x) => x.name === 'QDetermItem').length ?? 0;
-        paare.push({ oz: vorne + (it.attr.RNoPart ?? '').trim(), menge: zahl(alleText(kind(qd, 'Qty')) || alleText(kind(it, 'Qty')) || alleText(kind(it, 'QtySplit', 'Qty'))) });
+        paare.push({ oz: vorne + (it.attr.RNoPart ?? '').trim() + (it.attr.RNoIndex ?? '').trim(), menge: zahl(alleText(kind(qd, 'Qty')) || alleText(kind(it, 'Qty')) || alleText(kind(it, 'QtySplit', 'Qty'))) });
       }
     }
   };
@@ -301,6 +300,9 @@ export function gaebSchreiben(lv: { projekt: string; name: string; nummer: strin
   const oben = (x: Omit<GaebPosten, 'kennung'>) => titel.filter((t) => t !== x && t.oz && x.oz.startsWith(`${t.oz}.`)).reduce((a, t) => (t.oz.length > a.length ? t.oz : a), '');
   const unter = (oz: string) => posten.filter((x) => oben(x) === oz);
   const teil = (oz: string, vorne: string) => (vorne ? oz.slice(vorne.length + 1) : oz);
+  // Positionsnummer und Indexstelle (16.12.2026): „0030a“ → RNoPart="0030" RNoIndex="a"
+  const nr = (oz: string, vorne: string) => { const t = teil(oz, vorne), m = /^(\d+)([A-Za-z0-9])?$/.exec(t);
+    return m && m[2] && m[1]!.length === maskeLesen(lv.maske).position ? `RNoPart="${xmlText(m[1]!)}" RNoIndex="${xmlText(m[2])}"` : `RNoPart="${xmlText(t)}"`; };
   let n = 0;
   const id = () => `ID_${++n}`;
   // Positionen bekommen feste IDs nach ihrer OZ – darauf verweisen Zuschläge (zuschlagAuf: OZ der Positionen)
@@ -308,13 +310,13 @@ export function gaebSchreiben(lv: { projekt: string; name: string; nummer: strin
   const item = (x: Omit<GaebPosten, 'kennung'>, vorne: string) => {
     if (x.art === 'zuschlag') {
       const satz = ohnePreise ? null : preis?.(x.oz) ?? null;
-      return `<MarkupItem ID="${pid.get(x.oz) ?? id()}" RNoPart="${xmlText(teil(x.oz, vorne))}"><MarkupType>ListInSubQty</MarkupType>`
+      return `<MarkupItem ID="${pid.get(x.oz) ?? id()}" ${nr(x.oz, vorne)}><MarkupType>ListInSubQty</MarkupType>`
         + (x.zuschlagAuf ?? []).filter((oz) => pid.has(oz)).map((oz) => `<MarkupSubQty><RefItem IDRef="${pid.get(oz)}"/></MarkupSubQty>`).join('')
         + `${satz != null ? `<Markup>${satz.toFixed(3)}</Markup>` : ''}<Description><CompleteText>${x.langtext ? `<DetailTxt><Text>${gaebText(x.langtext)}</Text></DetailTxt>` : ''}<OutlineText><OutlTxt><TextOutlTxt>${p(x.kurztext)}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></MarkupItem>`;
     }
     if (istHinweis(x.art)) return `<Remark ID="${id()}"><Description><CompleteText><DetailTxt><Text>${p(x.langtext || x.kurztext)}</Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt>${p(x.kurztext)}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Remark>`;
     const ep = ohnePreise ? null : preis?.(x.oz) ?? null;
-    return `<Item ID="${pid.get(x.oz) ?? id()}" RNoPart="${xmlText(teil(x.oz, vorne))}">${x.art === 'bedarf' ? '<Provis>WithoutTotal</Provis>' : ''}${x.art === 'pauschal' ? '<LumpSumItem>Yes</LumpSumItem>' : ''}${x.art === 'alternativ' ? '<ALNGroupNo>1</ALNGroupNo><ALNSerNo>1</ALNSerNo>' : ''}${x.bezugsZiel ? '<RefDescr>Ref</RefDescr>' : ''}${x.bezug && pid.has(x.bezug) ? `<RefDescr>Rep</RefDescr><RefRNo IDRef="${pid.get(x.bezug)}"/>` : ''}`
+    return `<Item ID="${pid.get(x.oz) ?? id()}" ${nr(x.oz, vorne)}>${x.art === 'bedarf' ? '<Provis>WithoutTotal</Provis>' : ''}${x.art === 'pauschal' ? '<LumpSumItem>Yes</LumpSumItem>' : ''}${x.art === 'alternativ' ? '<ALNGroupNo>1</ALNGroupNo><ALNSerNo>1</ALNSerNo>' : ''}${x.bezugsZiel ? '<RefDescr>Ref</RefDescr>' : ''}${x.bezug && pid.has(x.bezug) ? `<RefDescr>Rep</RefDescr><RefRNo IDRef="${pid.get(x.bezug)}"/>` : ''}`
       + `<Qty>${x.menge ?? 0}</Qty><QU>${xmlText(gaebEinheit(x.einheit))}</QU>${ep != null ? `<UP>${ep.toFixed(2)}</UP>` : ''}`
       + `<Description><CompleteText><DetailTxt><Text>${x.langtext ? gaebText(x.langtext, ohnePreise ? [] : x.antworten) : p(x.kurztext)}</Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt>${p(x.kurztext)}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>`;
   };
@@ -328,7 +330,9 @@ export function gaebSchreiben(lv: { projekt: string; name: string; nummer: strin
   // (13.12.2026: gingen beim Ausgeben verloren – andere Programme lesen die OZ ohne Gliederung anders)
   const m = maskeLesen(lv.maske), tiefe = Math.max(0, ...titel.map((t) => t.oz.split('.').length));
   const bkdn = [...Array.from({ length: Math.min(tiefe, 4) }, (_, i) => `<BoQBkdn><Type>BoQLevel</Type><Length>${m.titel[Math.min(i, m.titel.length - 1)]}</Length><Num>Yes</Num></BoQBkdn>`),
-    `<BoQBkdn><Type>Item</Type><Length>${m.position}</Length><Num>Yes</Num></BoQBkdn>`].join('');
+    `<BoQBkdn><Type>Item</Type><Length>${m.position}</Length><Num>Yes</Num></BoQBkdn>`,
+    // Indexstelle, wenn eine Position eine hat (16.12.2026)
+    ...(posten.some((x) => x.art !== 'titel' && !istHinweis(x.art) && new RegExp(`(^|\\.)\\d{${m.position}}[A-Za-z0-9]$`).test(x.oz)) ? ['<BoQBkdn><Type>Index</Type><Length>1</Length><Num>No</Num></BoQBkdn>'] : [])].join('');
   const eroeffnung = /^\d{4}-\d{2}-\d{2}/.exec(String(lv.eroeffnung ?? ''))?.[0], abgabeort = String(lv.abgabeort ?? '').trim();
   return `<?xml version="1.0" encoding="UTF-8"?>\n<GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA${dp}/3.2"><GAEBInfo><Version>3.2</Version><ProgSystem>Bauportal</ProgSystem><Date>${heuteIso()}</Date></GAEBInfo>`
     + `<PrjInfo><NamePrj>${xmlText(lv.projekt)}</NamePrj><Cur>EUR</Cur><CurLbl>Euro</CurLbl></PrjInfo><Award><DP>${dp}</DP>`

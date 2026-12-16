@@ -3826,3 +3826,12 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 /* Online-Angebot ungeprüft bis zur Freischaltung (16.12.2026) */
 .ps-ungeprueft { display: block; color: var(--gefahr); font-weight: 700; font-size: calc(10.5 * var(--px)); text-transform: uppercase; letter-spacing: .03em; }
 .ps-ungeprueft-hinweis { border-left: 4px solid var(--gefahr); background: color-mix(in srgb, var(--gefahr) 8%, var(--flaeche)); padding: calc(8 * var(--px)) calc(10 * var(--px)); border-radius: calc(6 * var(--px)); }
+/* Ordnungszahl in Blöcken (16.12.2026): je Gliederungsebene, Positionsnummer, Indexstelle – nur so breit wie die Stellen */
+.oz-bloecke { display: flex; flex-wrap: wrap; align-items: center; gap: calc(4 * var(--px)) calc(10 * var(--px)); margin: calc(2 * var(--px)) 0 calc(8 * var(--px)); }
+.oz-titel { font-size: calc(12 * var(--px)); color: var(--text-still); }
+.oz-reihe { display: inline-flex; align-items: center; gap: calc(2 * var(--px)); }
+.oz-block { font: inherit; font-variant-numeric: tabular-nums; text-align: center; padding: calc(3 * var(--px)) calc(4 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(5 * var(--px)) * var(--rund-bedien)); }
+.oz-block.index { border-style: dashed; }
+.oz-punkt { color: var(--text-still); }
+.oz-bloecke.fehler .oz-block { border-color: var(--gefahr); }
+.oz-fehler { flex-basis: 100%; color: var(--gefahr); font-size: calc(12 * var(--px)); }

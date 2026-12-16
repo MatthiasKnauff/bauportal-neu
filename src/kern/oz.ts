@@ -30,11 +30,20 @@ export function lvVergleich(a: E, b: E): number {
     if (x[i] === undefined) return -1;
     if (y[i] === undefined) return 1;
     if (x[i] === y[i]) continue;
+    const breite = (t: string) => /^\d*/.exec(t)![0].length;   // Stellen der Zahl vorn (ohne Indexstelle und Hinweis-Zusatz)
     const blattX = i === x.length - 1 && a.werte.art !== 'titel', blattY = i === y.length - 1 && b.werte.art !== 'titel';
-    // nur bei verschieden langen Nummern (01.0010 neben 01.01) – gleich lange (0003 neben 0001, z. B. aus ORCA) stehen in ihrer Folge (16.12.2026:
-    // ein Hinweistext zwischen zwei Titeln rutschte vor alle Titel)
-    // die Breite ohne den Buchstaben eines Hinweises („01a“ hinter dem Titel 01 ist so breit wie „01“)
-    const breite = (t: string) => t.replace(/[a-z]+$/i, '').length;
+    // Hinweistexte (ohne eigene Nummer) tragen die OZ der Zeile davor mit „~“ und Buchstaben („01.0010~a“; „0~a“ vorn im Titel) –
+    // sie stehen dort, wo ihre Zeile steht, gleich hinter ihr und allem darunter (16.12.2026; „0030a“ ist eine echte Indexstelle)
+    const hx = x[i]!.includes('~'), hy = y[i]!.includes('~');
+    if (hx || hy) {
+      const ax = x[i]!.split('~')[0]!, ay = y[i]!.split('~')[0]!;
+      if (ax === '0' || ay === '0') return ax === ay ? teilVergleich(x[i]!, y[i]!) : ax === '0' ? -1 : 1;
+      if (ax === ay) return hx && hy ? teilVergleich(x[i]!, y[i]!) : hx ? 1 : -1;   // hinter ihrer Zeile und deren Inhalt
+      // deutlich verschieden breit (Titel „01“ neben Position „0010“): die Position steht vor dem Untertitel – ein Hinweis gehört zu seiner
+      // Zeile; sonst nach der Zahl (GAEB ohne führende Nullen: „9~a“ vor „10“)
+      if (Math.abs(breite(ax) - breite(ay)) >= 2) return breite(ax) > breite(ay) ? -1 : 1;
+      return teilVergleich(ax, ay);
+    }
     if (blattX !== blattY && breite(x[i]!) !== breite(y[i]!)) return blattX ? -1 : 1;
     return teilVergleich(x[i]!, y[i]!);
   }

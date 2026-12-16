@@ -39,5 +39,29 @@ ok((await oz()).length === vorher.length, 'Rückgängig nimmt die Kopie zurück'
   await a.mouse.up(); await a.keyboard.up('Control'); await a.waitForTimeout(600);
   ok((await oz()).length === vorher.length + 1, `Strg vorher gedrückt: kopiert (${(await oz()).length} Zeilen)`);
   await a.keyboard.press('Control+z'); await a.waitForTimeout(400); }
+// OZ von Hand in der Detailkarte (16.12.2026): Blöcke je Ebene, Nummer, Indexstelle – vergebene Nummer abgelehnt, Lücke und Index gehen
+{ const liste = await oz(), i = liste.findIndex((x) => /\.\d{4}$/.test(x) && liste.includes(x.replace(/\d{4}$/, (n) => String(Number(n) + 10).padStart(4, '0'))));
+  if (i < 0) ok(false, 'zwei Positionen nebeneinander gefunden: ' + liste.join(' '));
+  else {
+    const alt = liste[i], naechste = alt.replace(/\d{4}$/, (n) => String(Number(n) + 10).padStart(4, '0'));
+    await pos(i).click(); await a.waitForTimeout(400);
+    const b = a.locator('.oz-bloecke'); ok(await b.count() === 1 && await b.locator('.oz-block').count() === alt.split('.').length + 1, `Detailkarte: OZ in ${alt.split('.').length + 1} Blöcken (${alt})`);
+    await b.getByLabel('Positionsnummer').fill(naechste.split('.').pop()); await b.getByLabel('Positionsnummer').press('Enter'); await a.waitForTimeout(300);
+    ok(/schon vergeben/.test(await b.innerText()) && (await oz()).includes(alt), `vergebene Nummer ${naechste} abgelehnt`);
+    await b.getByLabel('Positionsnummer').press('Escape');
+    const luecke = alt.replace(/\d{4}$/, (n) => String(Number(n) + 5).padStart(4, '0'));
+    await b.getByLabel('Positionsnummer').fill(luecke.split('.').pop()); await b.getByLabel(/Indexstelle/).fill('a'); await b.getByLabel(/Indexstelle/).press('Enter'); await a.waitForTimeout(500);
+    ok((await oz()).includes(luecke + 'a') && !(await oz()).includes(alt), `Lücke mit Indexstelle: ${alt} → ${luecke}a`);
+    await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Zurück', exact: true }).click(); await a.waitForTimeout(500);
+    ok((await oz()).includes(alt), 'Rückgängig: wieder ' + alt + ' – ' + (await oz()).join(' ')); }
+}
+// Art „Titel“ und wieder zurück (Fehler 16.12.2026: der Weg zurück fehlte – ein Gliederungspunkt zeigte rechts kein „Art“ mehr)
+{ const liste = await oz(), i = liste.length - 1, ozp = liste[i];
+  await pos(i).click(); await a.waitForTimeout(400);
+  const artFeld = () => a.locator('.feld[data-art=auswahl]', { has: a.locator('label', { hasText: /^Art(\s|aus|$)/ }) }).locator('.auswahlliste-knopf');
+  await artFeld().click(); await a.getByRole('option', { name: 'Titel', exact: true }).click(); await a.waitForTimeout(500);
+  ok(await artFeld().count() === 1, `${ozp} als Titel: „Art“ steht rechts weiter da`);
+  await artFeld().click(); await a.getByRole('option', { name: 'Position', exact: true }).click(); await a.waitForTimeout(500);
+  ok(await a.locator('.oz-bloecke').count() === 1, 'zurück zur Position: wieder mit Ordnungszahl-Blöcken'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();
