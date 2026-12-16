@@ -246,6 +246,8 @@ ok((await S()).aufgabe.some((x) => /bittet um weitere Verlängerung/.test(String
 ok(await g.getByLabel('Ihre Frage').count() === 1, 'Feld für Bieterfragen bis zur Abgabe');
 await g.getByLabel('Ihre Frage').fill('Ist das Mauerwerk mit Kalksandstein gemeint?'); await g.getByRole('button', { name: 'Frage stellen' }).click();
 ok(/Frage ist beim Büro angekommen/.test(await text()) && /Kalksandstein gemeint/.test(await text()), 'Frage gestellt, steht auf der Seite');
+await g.waitForTimeout(300);
+ok(/#fragen$/.test(g.url()) && await g.evaluate(() => scrollY) > 200 && /Frage ist beim Büro angekommen/.test(await g.locator('#fragen').innerText()), `nach „Frage stellen“ bei den Fragen geblieben, Meldung dort (scrollY ${await g.evaluate(() => Math.round(scrollY))})`);
 await g.getByLabel('Ihre Frage').fill('Gibt es Pläne zum Rohbau?'); await g.getByRole('button', { name: 'Frage stellen' }).click();
 { const o = await S(), fr = o.bieterfrage.filter((x) => !x.geloescht && x.werte.lv === lv2);
   ok(fr.length === 2 && fr.every((x) => x.werte.angebot === ang2 && x.werte.eingang === new Date().toLocaleDateString('sv', { timeZone: 'Europe/Berlin' })), 'Bauportal: zwei Bieterfragen mit Absender und Eingang');

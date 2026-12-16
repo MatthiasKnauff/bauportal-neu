@@ -7,7 +7,7 @@ import { Stamp, Euro, Signature, PanelsTopLeft, ArrowLeft,
   FileDown, FileText, FileUp, Flag, Folder, FolderKanban, GitBranch, Grid3x3, History, House, ImagePlus, Info, KeyRound, LayoutGrid, Library,
   List, ListPlus, ListMinus, ListTree, Mail, MapPin, Merge, Mic, NotebookPen, NotebookText, PanelLeft, PanelRight, PanelRightClose, Paintbrush, Pencil, Plus, Printer,
   Redo2, RefreshCw, Search, Send, Settings, Share2, ShieldCheck, Sparkles, StickyNote, Table, Trash2, TriangleAlert, Undo2, Upload, UserPlus,
-  User, Users, Workflow, Maximize2, Crosshair, X, Route, Spline, ZoomIn, ZoomOut, Pin, PinOff, Scissors, SquareSplitHorizontal, ClipboardPaste, CopyPlus, Link, Unlink, Box, ScrollText, Receipt, Scale, Lightbulb, Ruler, Handshake, FilePlus2, Mailbox, MessagesSquare, MessageCircleQuestionMark, ChartColumn, PhoneCall, AppWindow, DoorOpen, Palette, MessageSquareText, ThermometerSnowflake, Clock3, Car, type IconNode, FilePen, MailOpen,
+  User, Users, Funnel, Workflow, Maximize2, Crosshair, X, Route, Spline, ZoomIn, ZoomOut, Pin, PinOff, Scissors, SquareSplitHorizontal, ClipboardPaste, CopyPlus, Link, Unlink, Box, ScrollText, Receipt, Scale, Lightbulb, Ruler, Handshake, FilePlus2, Mailbox, MessagesSquare, MessageCircleQuestionMark, ChartColumn, PhoneCall, AppWindow, DoorOpen, Palette, MessageSquareText, ThermometerSnowflake, Clock3, Car, type IconNode, FilePen, MailOpen,
 } from 'lucide';
 
 const ZEICHEN = {
@@ -23,7 +23,7 @@ const ZEICHEN = {
   // Fachliches
   assistent: Sparkles, satz: MessageSquareText, standort: MapPin, wetter: Cloud, diktieren: Mic, schrittweise: Send, foto: Camera, foto_neu: ImagePlus,
   bericht_neu: CalendarPlus, bericht: NotebookText, notiz: StickyNote, notiz_neu: NotebookPen, mangel: TriangleAlert, aufgabe: ClipboardCheck,
-  weisung: Flag, person: User, haus: House, personen: Users, person_neu: UserPlus, kontakt: Contact, adressen: BookUser, projekte: FolderKanban, dateien: Folder,
+  weisung: Flag, filter: Funnel, person: User, haus: House, personen: Users, person_neu: UserPlus, kontakt: Contact, adressen: BookUser, projekte: FolderKanban, dateien: Folder,
   gebaeude: Building2, katalog: BookOpen, kataloge: Library, baudaten: Database, einruecken: IndentIncrease, ausruecken: IndentDecrease, nach_oben: ArrowUp, nach_unten: ArrowDown, version: GitBranch, meilenstein: Diamond, gruppe_neu: ListPlus, plan: ChartGantt,
   bauantrag: Stamp, unterschreiben: Signature, wiki: Lightbulb, post: Mailbox, vorgang: MessagesSquare, frage: MessageCircleQuestionMark, glocke: Bell, anheften: Pin, loesen: PinOff, ablauf: Workflow, kritisch: Route, pfeile: Spline, groesser: ZoomIn, kleiner: ZoomOut, einpassen: Maximize2, zielen: Crosshair, bausteine: Blocks, modell3d: Box, ausschreibung: ScrollText, rechnung: Receipt, preisspiegel: Scale, aufmass: Ruler, vertrag: Handshake, protokoll: FilePen, brief: MailOpen, nachtrag: FilePlus2, kosten: ChartColumn, telefon: PhoneCall, fensterliste: AppWindow, tuer: DoorOpen, farben: Palette, pruefung: ShieldCheck, liste_aufgaben: ClipboardList, start: House, waermeschutz: ThermometerSnowflake, uhr: Clock3, fahrt: Car, vorort: MapPin, euro: Euro,
 } satisfies Record<string, IconNode>;

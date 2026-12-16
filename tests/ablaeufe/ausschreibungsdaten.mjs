@@ -23,6 +23,12 @@ const karten = d.locator('.textkarten').first();
 { const t = karten.locator('.textkarte').first(); ok(await t.evaluate((el) => el.scrollHeight <= el.clientHeight + 1), 'Text nicht abgeschnitten'); }
 { const f = d.locator('.feld:has(> .feld-erbe)').first(); const l = await f.locator('> label').boundingBox(), e = await f.locator('> .feld-erbe').boundingBox(), w = await f.locator('> :not(label, .feld-erbe)').first().boundingBox();
   ok(!!l && !!e && !!w && Math.abs((e.y + e.height) - (l.y + l.height)) < 8 && e.y + e.height <= w.y + 2 && e.x > l.x, '„↑ fürs Projekt“ in der Zeile der Beschriftung, nicht über dem Feld'); }
+// Register bleiben beim Rollen oben stehen (16.12.2026)
+{ const inhalt = d.locator('.fenster-inhalt'); const vor = await d.locator('.fenster-register').boundingBox();
+  await inhalt.evaluate((el) => { el.scrollTop = el.scrollHeight; }); await a.waitForTimeout(200);
+  const nach = await d.locator('.fenster-register').boundingBox(), gerollt = await inhalt.evaluate((el) => el.scrollTop);
+  ok(gerollt > 50 && !!vor && !!nach && Math.abs(nach.y - vor.y) < 3, `Register stehen beim Rollen (gerollt ${gerollt}px, ${Math.round(vor?.y ?? 0)} → ${Math.round(nach?.y ?? 0)})`);
+  await inhalt.evaluate((el) => { el.scrollTop = 0; }); }
 await d.getByRole('tab', { name: 'Fürs gesamte Projekt' }).click(); await a.waitForTimeout(800);
 const d2 = a.getByRole('dialog').last();
 ok(await d2.getByRole('tab', { selected: true }).innerText() === 'Fürs gesamte Projekt', 'Register gewechselt');

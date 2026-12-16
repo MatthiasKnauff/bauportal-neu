@@ -22,7 +22,7 @@ import { logoDaten } from './buerodatei';
 import { heuteGeschickt, type Eingangsstelle } from './partnereingang';
 import { siehtMit } from './mitsehen';
 import { GAEB_MENGE, auftragPreise, ausFormular, eingereicht, gaebAnlage, einreichenMerken, nachtraegeVon, nachtragAusFormular, nachtragHtml, rechnungHtml } from './partnerauftrag';
-import { FRAGE_LAENGE, fragenHtml, fragenVon } from './partnerfrage';
+import { FRAGE_LAENGE, FRAGE_MELDUNGEN, fragenHtml, fragenVon } from './partnerfrage';
 import { lvAlsX83 } from '../module/ava/gaeb';
 import { ANGEBOT_SKRIPT, angebotZu, auftragHtml, angebotHtml, angebotLage, vorschauLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, zeichnenHtml, type Entwurf, type Lage } from './partnerangebot';
 import { datumText as datum, heuteIso, zeitBerlin } from '../kern/datum';
@@ -299,7 +299,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
   app.register(async (inner) => {
     inner.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 2 * 1024 * 1024 }, (_req, body, fertig) => fertig(null, new URLSearchParams(String(body))));
     inner.addContentTypeParser('multipart/form-data', { parseAs: 'buffer', bodyLimit: 20 * 1024 * 1024 }, (_req, body, fertig) => fertig(null, body));
-    const hin = (reply: FastifyReply, s: string, m: string) => reply.code(303).header('location', `/partner/${encodeURIComponent(s)}?m=${encodeURIComponent(m)}`).send();
+    const hin = (reply: FastifyReply, s: string, m: string) => reply.code(303).header('location', `/partner/${encodeURIComponent(s)}?m=${encodeURIComponent(m)}${FRAGE_MELDUNGEN.has(m) ? '#fragen' : ''}`).send();
     // Online-Angebot nur nach Anmeldung mit dem Passwort des Links (06.12.2026) – sonst zurück auf die Seite (Passwort festlegen / anmelden)
     const lage = async (req: FastifyRequest, s: string) => { const g = await freigabeZu(db, register, s); if (!g || g.f.inhalt !== 'angebot' || (await zugang(db, req, g.id)) !== 'drin') return null;
       const l = await angebotLage(db, register, g); return l ? { g, l } : null; };
@@ -521,7 +521,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       // Adresse des Portals, die z. B. vor dem Umzug noch auf eine Adresse zeigt, die es noch nicht gibt (Fehler 07.12.2026)
       const t = zeichnenLink(g.id, (req.params as { s: string }).s), basis = `${req.protocol}://${req.host}`;
       const qr = await QRCode.toString(`${basis}/partner/${s}/zeichnen/${t}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
-      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${await zurSammlung(db, g.id)}${angebotHtml(l, `/partner/${s}`, g.f, String((req.query as { m?: string }).m ?? ''), { t, qr }, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml(s, await fragenVon(db, g.id), !angebotZu(l)), await e.dateien.lvUnterlagen(l.lvId))}</main>`, ANGEBOT_SKRIPT));
+      return antwort(reply, 200, seite(`Angebot ${g.projektName}`, `${kopf}<main>${await zurSammlung(db, g.id)}${angebotHtml(l, `/partner/${s}`, g.f, FRAGE_MELDUNGEN.has(m) ? '' : m, { t, qr }, await e.dateien.fotos(l.positionen.map((p) => p.id)), fragenHtml(s, await fragenVon(db, g.id), !angebotZu(l), m), await e.dateien.lvUnterlagen(l.lvId))}</main>`, ANGEBOT_SKRIPT));
     }
     if (g.f.inhalt === 'angebote') {   // Sammel-Link: mehrere LVs einer Firma (14.12.2026) – mit dem Passwort des Links, das auch auf den LV-Seiten gilt
       const z = await zugang(db, req, g.id), m = String((req.query as { m?: string }).m ?? '');

@@ -162,7 +162,7 @@ export async function entwurfSpeichern(db: Db, freigabe: string, e: Entwurf): Pr
   await db.query('insert into kern_partner_angebot (freigabe, daten) values ($1, $2) on conflict (freigabe) do update set daten = excluded.daten', [freigabe, JSON.stringify(e)]);
 }
 
-const MELDUNG: Record<string, [string, boolean]> = {
+export const MELDUNG: Record<string, [string, boolean]> = {
   gespeichert: ['Gespeichert.', true], fertig: ['Danke – Ihr Angebot ist abgegeben. Ändern geht jetzt nicht mehr; die Quittung können Sie weiter herunterladen.', true],
   fehlt: ['Noch nicht abgegeben – es fehlen Preise für Pflichtpositionen (rot markiert).', false], gaeb: ['Die Preise aus Ihrer GAEB-Datei sind eingetragen – bitte prüfen und speichern bzw. abgeben.', true],
   gaeb_leer: ['In der Datei waren keine Preise zu Positionen dieses LV.', false], gaeb_fehler: ['Die Datei ließ sich nicht als GAEB lesen (X84 oder X83).', false],
@@ -191,7 +191,7 @@ export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – 
     const art = String(p.w.art || 'normal'), oz = sicher(String(p.w.oz ?? ''));
     // Gliederung auf- und zuklappen (Wunsch 07.12.2026): Klick auf einen Titel blendet alles darunter aus (data-oz, ANGEBOT_SKRIPT)
     if (art === 'titel') return `<tr class="titel" data-oz="${oz}" tabindex="0" aria-expanded="${offen ? 'true' : 'false'}"${weg(oz)}><td><span class="klapp" aria-hidden="true">${offen ? '▾' : '▸'}</span> ${oz}</td><td colspan="5"><b>${sicher(String(p.w.kurztext ?? ''))}</b></td></tr>`;
-    if (!MIT_PREIS.has(art)) return `<tr class="text" data-oz="${oz}"${weg(oz)}><td>${oz}</td><td colspan="5"><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id, p.w)}</td></tr>`;
+    if (!MIT_PREIS.has(art)) return `<tr class="text" data-oz="${oz}"${weg(oz)}><td></td><td colspan="5"><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id, p.w)}</td></tr>`;
     const ep = l.entwurf.ep[p.id], gp = ep == null ? null : (art === 'pauschal' ? 1 : Number(p.w.menge ?? 0)) * ep;
     const zusatzArt = art === 'bedarf' ? ' <small>(Bedarf)</small>' : art === 'alternativ' ? ' <small>(Alternative)</small>' : art === 'zuschlag' ? ' <small>(Zuschlag in %)</small>' : '';
     const fest = !positionOffen(l, p.id), klasse = [rot.has(p.id) ? 'rot' : '', nf && !fest ? 'nachfrage' : ''].filter(Boolean).join(' ');

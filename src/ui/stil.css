@@ -3572,6 +3572,8 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ml-gruppe { display: flex; align-items: center; gap: calc(6 * var(--px)); width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--rand); background: var(--grund); font: inherit; font-size: calc(13 * var(--px)); padding: calc(6 * var(--px)) calc(10 * var(--px)); cursor: pointer; position: sticky; top: 0; z-index: 1; }
 .ml-gruppe b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ml-gruppe-pfeil { display: inline-flex; transition: rotate .12s; } .ml-gruppe-pfeil.zu { rotate: -90deg; }
 .ml-gruppe-neu { color: var(--akzent); font-weight: 600; font-size: calc(12 * var(--px)); }
+.ml-zeile.mit-haken { position: relative; padding-left: calc(36 * var(--px)); } .ml-zeile > .auswahl-haken { position: absolute; left: calc(12 * var(--px)); top: calc(12 * var(--px)); }
+.ml-zeile.markiert { background: var(--akzent-hell); }
 .ml-zeile.neu { color: var(--text); } .ml-zeile.neu .ml-betreff { font-weight: 600; } .ml-zeile.an { background: var(--akzent-hell); border-left-color: var(--akzent); }
 .ml-kopf { display: flex; gap: calc(8 * var(--px)); } .ml-kopf b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ml-kopf small { color: var(--text-still); white-space: nowrap; }
 .ml-betreff { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ml-projekt { color: var(--text-still); } .ml-projekt.ohne { color: var(--gefahr); }
@@ -3667,7 +3669,9 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 
 .ml-stichworte { display: block; color: var(--akzent); font-size: calc(11 * var(--px)); }   /* Stichwörter an der Mail (15.12.2026) */
 
-.fenster-register { display: flex; gap: calc(4 * var(--px)); border-bottom: calc(1 * var(--px)) solid var(--rand); margin-bottom: calc(10 * var(--px)); }
+.fenster-register { display: flex; gap: calc(4 * var(--px)); border-bottom: calc(1 * var(--px)) solid var(--rand); margin-bottom: calc(10 * var(--px));
+  /* bleiben beim Rollen oben stehen (16.12.2026) – deckt dabei den Rand des Fensterinhalts mit ab */
+  position: sticky; top: calc(-14 * var(--px)); z-index: 2; background: var(--flaeche); margin-top: calc(-14 * var(--px)); padding-top: calc(14 * var(--px)); }
 .fenster-register button { border: calc(1 * var(--px)) solid var(--rand); border-bottom: 0; border-radius: calc(8 * var(--px)) calc(8 * var(--px)) 0 0; background: var(--still-hell); padding: calc(6 * var(--px)) calc(12 * var(--px)); font: inherit; color: var(--text-still); cursor: pointer; }
 .fenster-register button.an { color: var(--akzent); border-color: var(--akzent); background: var(--flaeche); position: relative; top: calc(1 * var(--px)); font-weight: 600; }   /* Registerkarten im Kartenfenster (15.12.2026) */
 
@@ -3753,13 +3757,13 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .handy-projekt-schalter { display: flex; gap: calc(6 * var(--px)); margin: 0 0 calc(10 * var(--px)); }
 .handy-projekt-schalter button { flex: 1; min-height: calc(42 * var(--px)); font-size: calc(16 * var(--px)); }
 
-/* Handy kompakt (Wunsch 16.12.2026: alles ohne Rollen auf einem Bildschirm): Kacheln einzeilig – Zeichen, Titel, Zahl rechts groß */
-.bt-kacheln:not(.mitte) .bt-kachel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: calc(6 * var(--px)); row-gap: 0; padding: calc(8 * var(--px)) calc(10 * var(--px)); min-height: calc(62 * var(--px)); }
-.bt-kacheln:not(.mitte) .bt-kachel .bt-symbol { grid-row: 1 / 3; width: calc(28 * var(--px)); height: calc(28 * var(--px)); }
-.bt-kacheln:not(.mitte) .bt-kachel b { font-size: calc(15 * var(--px)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bt-kacheln:not(.mitte) .bt-kachel .anzahl { grid-column: 3; grid-row: 1 / 3; font-size: calc(24 * var(--px)); }
+/* Handy kompakt (Wunsch 16.12.2026: alles ohne Rollen auf einem Bildschirm): Kacheln einzeilig – Zeichen, Titel, Zahl rechts groß; etwas größer (16.12.2026, 74 px statt 54) */
+.bt-kacheln:not(.mitte) .bt-kachel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: calc(6 * var(--px)); row-gap: calc(2 * var(--px)); padding: calc(10 * var(--px)) calc(12 * var(--px)); min-height: calc(74 * var(--px)); column-gap: calc(8 * var(--px)); }
+.bt-kacheln:not(.mitte) .bt-kachel .bt-symbol { grid-row: 1 / 3; width: calc(36 * var(--px)); height: calc(36 * var(--px)); }
+.bt-kacheln:not(.mitte) .bt-kachel b { font-size: calc(17 * var(--px)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-kacheln:not(.mitte) .bt-kachel .anzahl { grid-column: 3; grid-row: 1 / 3; font-size: calc(30 * var(--px)); }
 .bt-kacheln:not(.mitte) .bt-kachel:not(:has(small)) b { grid-row: 1 / 3; }
-.bt-kacheln:not(.mitte) .bt-kachel small { grid-column: 2; grid-row: 2; font-size: calc(12 * var(--px)); }
+.bt-kacheln:not(.mitte) .bt-kachel small { grid-column: 2; grid-row: 2; font-size: calc(13 * var(--px)); }
 /* Bautagebuch am Handy kompakt (Wunsch 16.12.2026: alles ohne Rollen auf einen Blick – Kopf, Wetter, Schritt-Knopf und Kacheln) */
 .bt-seite:has(.bt-kopf-kompakt) { gap: calc(8 * var(--px)); }
 .bt-seite:has(.bt-kopf-kompakt) .bt-reiter button { min-height: calc(32 * var(--px)); }

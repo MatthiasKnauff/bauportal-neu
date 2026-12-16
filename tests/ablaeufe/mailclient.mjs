@@ -85,6 +85,22 @@ ok(!!(await S()).eingang.find((x) => x.id === m2).werte.aufgabe, 'Menüleiste: T
   ok(await a.locator('.ml-zeile').count() < vorher, 'Klick auf die Überschrift klappt das Projekt zu');
   await a.locator('.ml-gruppe').first().click(); await L.getByRole('button', { name: 'Nach Projekten' }).click(); await a.waitForTimeout(300);
   ok(await a.locator('.ml-gruppe').count() === 0, 'noch einmal: wieder eine Liste'); }
+// Mehrere Mails wählen (16.12.2026): Strg+Klick nimmt die gewählte mit, Haken ab dann, Leiste mit Befehlen; „Nur dieses Projekt“ (gemerkt)
+{ await a.locator('.ml-zeile', { hasText: 'Statik Anbau' }).first().click(); await a.waitForTimeout(200);
+  await a.locator('.ml-zeile', { hasText: 'Nachforderung' }).first().click({ modifiers: ['Control'] }); await a.waitForTimeout(300);
+  ok(await a.locator('.ml-zeile.markiert').count() === 2 && await a.locator('.ml-zeile .auswahl-haken').count() >= 2, `Strg+Klick: zwei Mails gewählt, Haken sichtbar (${await a.locator('.ml-zeile.markiert').count()})`);
+  const leiste = a.getByRole('toolbar', { name: 'Auswahl' });
+  ok(/2 von \d+ gewählt/.test(await leiste.innerText()), 'Leiste: „2 von … gewählt“');
+  await leiste.getByRole('button', { name: 'Als ungelesen markieren' }).click(); await a.waitForTimeout(500);
+  ok(await a.locator('.ml-zeile.neu', { hasText: 'Statik Anbau' }).count() === 1 && await a.locator('.ml-zeile.neu', { hasText: 'Nachforderung' }).count() === 1, 'beide wieder ungelesen');
+  await leiste.getByRole('button', { name: 'Auswahl aufheben' }).click(); await a.waitForTimeout(200);
+  ok(await a.locator('.ml-zeile .auswahl-haken').count() === 0, 'Auswahl aufgehoben: keine Haken mehr');
+  const L = a.getByRole('toolbar', { name: 'Menüleiste' }), alle = await a.locator('.ml-zeile').count();
+  const k = L.getByRole('button', { name: 'Nur dieses Projekt' });
+  if (await k.isEnabled()) { await k.click(); await a.waitForTimeout(300);
+    ok(await a.locator('.ml-zeile').count() < alle && await a.locator('.ml-zeile', { hasText: 'Statik Anbau' }).count() >= 1, `Nur dieses Projekt: ${alle} → ${await a.locator('.ml-zeile').count()} Mails`);
+    await k.click(); await a.waitForTimeout(300); }
+  else ok(true, 'Nur dieses Projekt: kein Projekt gewählt – gesperrt'); }
 // Anhänge (12.12.2026): über den Knopf, klein als Anhang (oder als Link), ab 25 MB die Frage „Link oder Anhang“
 { await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Neue Mail' }).click(); await a.waitForTimeout(400);
   const w = a.locator('.ml-schreiben');
