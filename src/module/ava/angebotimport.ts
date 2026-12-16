@@ -12,7 +12,13 @@ export interface Kette {
   lv: { id: string; neu?: { name: string; nummer: string; gewerk: string | null } };   // neu: das LV wird angelegt
   positionen: boolean;   // Positionen, die das LV noch nicht hat, aus dem Angebot anlegen
   angebot: { bieter: string; vorhanden: string | null; eingang: string } | null;   // null: nur LV-Vorlage
+  /** gleich vergeben (Entscheidung 16.12.2026: Angebot ohne Ausschreibung einlesen und in einem Schritt beauftragen – die Preise vorher
+   *  geprüft und wo nötig geändert): Auftragsdatum, geänderte EP je OZ */
+  vergeben?: { datum: string; ep: Record<string, number | null> };
 }
+/** Die Positionen mit Preisen aus der Tabelle – zum Prüfen vor dem Vergeben. */
+export const preisZeilen = (tabelle: string[][]) => lvAusTabelle(tabelle).zeilen.filter((z) => z.art !== 'titel')
+  .map((z) => ({ oz: z.oz, kurztext: z.kurztext, menge: z.menge, einheit: z.einheit, ep: z.ep }));
 export interface Einlesung { befehle: Vorlage[]; neuePositionen: number; titel: number; preise: number; ohneOz: string[] }
 
 /** Befehle für LV-Positionen aus einer gelesenen Tabelle (ohne Preise – Preise sind Sache des Angebots). */
@@ -29,7 +35,9 @@ export function positionsBefehle(lv: string, projekt: string | null, zeilen: LvE
 /** Die ganze Kette als Befehle: LV (neu), fehlende Positionen, Angebot mit Preisen. vorhanden: Positionen des gewählten LV. */
 export function angebotEinlesen(tabelle: string[][], k: Kette, vorhanden: E[], preiseDa: { id: string; position: string }[], id: () => string): Einlesung {
   const befehle: Vorlage[] = [];
-  if (k.lv.neu) befehle.push({ objekt: 'lv', art: 'anlegen', objektId: k.lv.id, werte: { projekt: k.projekt, nummer: k.lv.neu.nummer, name: k.lv.neu.name, gewerk: k.lv.neu.gewerk, status: k.angebot ? 'angebote' : 'bearbeitung' } });
+  const vg = k.angebot ? k.vergeben : undefined;
+  if (k.lv.neu) befehle.push({ objekt: 'lv', art: 'anlegen', objektId: k.lv.id, werte: { projekt: k.projekt, nummer: k.lv.neu.nummer, name: k.lv.neu.name, gewerk: k.lv.neu.gewerk, status: vg ? 'vergeben' : k.angebot ? 'angebote' : 'bearbeitung' } });
+  else if (vg) befehle.push({ objekt: 'lv', art: 'aendern', objektId: k.lv.id, werte: { status: 'vergeben' } });
   const lv = lvAusTabelle(tabelle, vorhanden);
   let alle = vorhanden, neuePositionen = 0, titel = 0;
   if (k.positionen || k.lv.neu) {
@@ -41,9 +49,14 @@ export function angebotEinlesen(tabelle: string[][], k: Kette, vorhanden: E[], p
   let preise = 0, ohneOz: string[] = [];
   if (k.angebot) {
     const angebot = k.angebot.vorhanden ?? id();
-    if (!k.angebot.vorhanden) befehle.push({ objekt: 'angebot', art: 'anlegen', objektId: angebot, werte: { projekt: k.projekt, lv: k.lv.id, bieter: k.angebot.bieter, eingang: k.angebot.eingang } });
+    const auftrag: Werte = vg ? { beauftragt: true, auftragsdatum: vg.datum } : {};
+    if (!k.angebot.vorhanden) befehle.push({ objekt: 'angebot', art: 'anlegen', objektId: angebot, werte: { projekt: k.projekt, lv: k.lv.id, bieter: k.angebot.bieter, eingang: k.angebot.eingang, ...auftrag } });
+    else if (vg) befehle.push({ objekt: 'angebot', art: 'aendern', objektId: angebot, werte: auftrag });
     const e = preiseAusTabelle(tabelle, alle);
     const da = new Map(preiseDa.map((x) => [x.position, x.id]));
+    // im Prüfschritt geänderte Preise (je OZ)
+    const ozVon = new Map(alle.map((q) => [q.id, String(q.werte.oz ?? '')]));
+    if (vg) for (const x of e.preise) { const oz = ozVon.get(x.position) ?? ''; if (oz in vg.ep) x.ep = vg.ep[oz] as number; }
     for (const x of e.preise) {
       befehle.push(da.has(x.position) ? { objekt: 'angebot_preis', art: 'aendern', objektId: da.get(x.position)!, werte: { ep: x.ep } }
         : { objekt: 'angebot_preis', art: 'anlegen', objektId: id(), werte: { projekt: k.projekt, angebot, position: x.position, ep: x.ep } });

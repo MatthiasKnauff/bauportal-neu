@@ -3409,6 +3409,13 @@ test('Angebot einlesen als Kette: neues LV aus dem Angebot, fehlende Positionen 
   const b = angebotEinlesen(tab, { projekt: 'p', lv: { id: 'L2' }, positionen: true, angebot: { bieter: 'F', vorhanden: 'A', eingang: '' } }, da, [{ id: 'pr1', position: 'q1' }], id);
   assert.deepEqual(b.befehle.map((x) => `${x.objekt}:${x.art}`), ['lv_position:anlegen', 'angebot_preis:aendern', 'angebot_preis:anlegen']);
   assert.deepEqual([b.befehle[1]!.objektId, b.befehle[1]!.werte!.ep], ['pr1', 48]);
+  // gleich vergeben (16.12.2026): LV vergeben, Angebot beauftragt, im Prüfschritt geänderte Preise je OZ
+  const g = angebotEinlesen(tab, { projekt: 'p', lv: { id: 'L3', neu: { name: 'WDVS', nummer: '04', gewerk: null } }, positionen: true, angebot: { bieter: 'F', vorhanden: null, eingang: '2026-12-16' }, vergeben: { datum: '2026-12-16', ep: { '01.2': 3.2 } } }, [], [], id);
+  const ga = g.befehle.find((x) => x.objekt === 'angebot')!;
+  assert.deepEqual([g.befehle[0]!.werte!.status, ga.werte!.beauftragt, ga.werte!.auftragsdatum], ['vergeben', true, '2026-12-16']);
+  assert.deepEqual(g.befehle.filter((x) => x.objekt === 'angebot_preis').map((x) => x.werte!.ep), [48, 3.2]);
+  const { preisZeilen } = await import('../src/module/ava/angebotimport');
+  assert.deepEqual(preisZeilen(tab).map((z) => [z.oz, z.ep]), [['01.1', 48], ['01.2', 3.5]]);
   // ohne „fehlende Positionen“: nur die passenden Preise, der Rest wird genannt
   const c = angebotEinlesen(tab, { projekt: 'p', lv: { id: 'L2' }, positionen: false, angebot: { bieter: 'F', vorhanden: 'A', eingang: '' } }, da, [], id);
   assert.deepEqual([c.befehle.length, c.ohneOz], [1, ['01.2']]);

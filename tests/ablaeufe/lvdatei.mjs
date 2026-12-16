@@ -117,6 +117,23 @@ const np = nl ? S.lv_position.filter((x) => !x.geloescht && x.werte.lv === nl.id
 const na = nl ? S.angebot.find((x) => !x.geloescht && x.werte.lv === nl.id) : null;
 const npr = na ? S.angebot_preis.filter((x) => !x.geloescht && x.werte.angebot === na.id).map((x) => x.werte.ep).sort((x, y) => x - y) : [];
 ok(nl && np.length === 2 && na?.werte.bieter === k2.id && JSON.stringify(npr) === '[4.5,65]', `Angebot ohne LV: LV „Aus Angebot“ mit ${np.length} Positionen, Angebot mit Preisen ${JSON.stringify(npr)}`);
+// Angebot ohne Ausschreibung gleich vergeben (16.12.2026): Preise vorher prüfen und ändern
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Angebot', exact: true }).click();
+{ const h = a.getByRole('dialog').filter({ hasText: 'Angebot einlesen' }); await h.waitFor();
+  await h.locator('.kette-glied').first().locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: 'Neues LV aus dem Angebot' }).click();
+  const [w5] = await Promise.all([a.waitForEvent('filechooser'), h.getByRole('button', { name: 'PDF, Scan, Foto oder Word …' }).click()]);
+  await w5.setFiles('/tmp/pruef/angebot.pdf'); await h.getByText(/Erkannt: 2 Positionen/).waitFor({ timeout: 60000 });
+  await h.getByLabel('Bezeichnung').fill('Gleich vergeben');
+  await h.locator('.kette-glied').nth(1).locator('.auswahlliste-knopf').click(); await a.getByRole('option', { name: new RegExp(k2.werte.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click();
+  await h.locator('.kette-glied').nth(2).getByRole('switch').click();
+  const t = h.getByRole('table', { name: 'Preise prüfen' }); await t.waitFor();
+  ok(await t.locator('tbody tr').count() === 2, 'gleich vergeben: zwei Positionen zum Prüfen');
+  const ep1 = t.locator('tbody tr').first().locator('input'); await ep1.fill('60'); await ep1.press('Tab');
+  await h.getByRole('button', { name: 'Übernehmen und vergeben' }).click(); await a.waitForTimeout(800);
+  S = await snap();
+  const gl = S.lv.find((x) => !x.geloescht && x.werte.name === 'Gleich vergeben'), ga = gl && S.angebot.find((x) => !x.geloescht && x.werte.lv === gl.id);
+  const gp = ga ? S.angebot_preis.filter((x) => !x.geloescht && x.werte.angebot === ga.id).map((x) => x.werte.ep).sort((x, y) => x - y) : [];
+  ok(gl?.werte.status === 'vergeben' && ga?.werte.beauftragt === true && gp.includes(60), `gleich vergeben: LV vergeben, Auftrag, geänderter Preis ${JSON.stringify(gp)}`); }
 // Neues LV gleich aus der Datei (wie „Aus einer GAEB-Datei“): das LV heißt wie die Datei, danach dasselbe Fenster
 await a.getByRole('tab', { name: 'Leistungsverzeichnis' }).first().click(); await a.waitForTimeout(400);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'LV', exact: true }).click();

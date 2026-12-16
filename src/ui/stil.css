@@ -3767,3 +3767,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .bt-seite:has(.bt-kopf-kompakt) .bt-schritt-handy { margin: 0; }
 .bt-seite:has(.bt-kopf-kompakt) .bt-schritt-handy .knopf { min-height: calc(40 * var(--px)); }
 .bt-seite:has(.bt-kopf-kompakt) .bt-kacheln { margin-top: 0; }
+/* Angebot einlesen → gleich vergeben: Preise prüfen (16.12.2026) */
+.ae-preise { margin-top: calc(10 * var(--px)); } .ae-preise td.zahl .feld { margin: 0; } .ae-preise td.zahl input { width: calc(110 * var(--px)); text-align: right; }
+.ae-preise tr.geaendert td { background: var(--warn-hell, #fff7e0); } .ae-preise tfoot td { border-top: 2px solid var(--rand-stark); }

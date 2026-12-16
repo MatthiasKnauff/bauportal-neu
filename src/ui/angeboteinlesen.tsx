@@ -1,11 +1,12 @@
 // Angebot einlesen – wie beim LV aus Excel, PDF, Scan, Foto oder Word. Als Kette mit Schiebern (Entscheidung 01.12.2026):
 // LV → Angebot. Das LV ist das gewählte, ein anderes des Projekts oder ein neues aus dem Angebot; fehlende Positionen kommen
 // auf Wunsch aus dem Angebot dazu. Ohne „Angebot“ wird es nur eine LV-Vorlage (die Preise der Firma dann als Schätzpreis).
-// Gerechnet in module/ava/angebotimport, ausgeführt als ein Schritt (ein Rückgängig).
-import { Show, createMemo, createSignal, type JSX } from 'solid-js';
+// Gerechnet in module/ava/angebotimport, ausgeführt als ein Schritt (ein Rückgängig). Drittes Glied „Auftrag“ (Entscheidung 16.12.2026):
+// ein Angebot ohne Ausschreibung gleich vergeben – vorher die Preise je Position prüfen und wo nötig ändern.
+import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import { heuteIso } from '../kern/datum';
-import { naechsteLaufnummer, type Wert } from '../kern/modell';
-import { angebotEinlesen as kette, vorschau } from '../module/ava/angebotimport';
+import { naechsteLaufnummer, pruefeFeld, type Feld, type Wert } from '../kern/modell';
+import { angebotEinlesen as kette, preisZeilen, vorschau } from '../module/ava/angebotimport';
 import { alsTabelle } from '../module/ava/lvlesen';
 import { dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -29,6 +30,7 @@ export function AngebotEinlesenFenster(): JSX.Element {
 }
 
 const NEU = 'neu';
+const EP: Feld = { name: 'ep', titel: 'EP', art: 'zahl', geld: true };
 
 function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
   const lvs = () => lebende('lv').filter((l) => l.werte.projekt === p.a.projekt).sort(nachNummer);
@@ -42,6 +44,10 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
   const firmen = () => lebende('kontakt').filter((k) => k.werte.art !== 'person').map((k) => ({ wert: k.id, titel: [k.werte.name, k.werte.gewerk].filter(Boolean).join(' – ') })).sort((a, b) => a.titel.localeCompare(b.titel, 'de'));
   const vorhanden = () => (lv() === NEU || !bieter() ? null : lebende('angebot').find((x) => x.werte.lv === lv() && x.werte.bieter === bieter()) ?? null);
   const nr = () => naechsteLaufnummer(lvs().map((l) => l.werte.nummer));
+  const [vergeben, setVergeben] = createSignal(false), [ep, setEp] = createSignal<Record<string, number | null>>({});
+  const zeilen = createMemo(() => (tabelle() && vergeben() ? preisZeilen(tabelle()!) : []));
+  const epVon = (z: { oz: string; ep: number | null }) => (z.oz in ep() ? ep()[z.oz]! : z.ep);
+  const auftragssumme = () => Math.round(zeilen().reduce((s, z) => s + (epVon(z) ?? 0) * (z.menge ?? 0), 0) * 100) / 100;
 
   const lesen = (t: string[][], d: string) => { setTabelle(t); setDatei(d); if (!name()) setName(d.replace(/\.[^.]+$/, '')); };
   const excel = () => tabelleWaehlen((d, z) => lesen(z, d));
@@ -64,16 +70,17 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
     const e = kette(tabelle()!, {
       projekt: p.a.projekt, lv: { id: lvId, ...(lv() === NEU ? { neu: { name: name().trim(), nummer: nr(), gewerk: gewerk() ? String(gewerk()) : null } } : {}) },
       positionen: mitPositionen(), angebot: mitAngebot() ? { bieter: bieter()!, vorhanden: vh?.id ?? null, eingang: heuteIso() } : null,
+      ...(mitAngebot() && vergeben() ? { vergeben: { datum: heuteIso(), ep: ep() } } : {}),
     }, positionen(), vh ? lebende('angebot_preis').filter((x) => x.werte.angebot === vh.id).map((x) => ({ id: x.id, position: String(x.werte.position) })) : [], neueKennung);
-    ausfuehrenMehrere(e.befehle, mitAngebot() ? `Angebot eingelesen: ${verweisname('kontakt', bieter()!)}` : `LV-Vorlage aus ${datei()}`);
+    ausfuehrenMehrere(e.befehle, mitAngebot() ? `Angebot ${vergeben() ? 'eingelesen und vergeben' : 'eingelesen'}: ${verweisname('kontakt', bieter()!)}` : `LV-Vorlage aus ${datei()}`);
     p.onZu(); p.a.onFertig?.(lvId);
     hinweis([lv() === NEU ? `LV „${name().trim()}“ angelegt` : '', e.neuePositionen || e.titel ? `${e.titel} Titel und ${e.neuePositionen} Positionen ins LV` : '',
-      mitAngebot() ? `${e.preise} Preise von ${verweisname('kontakt', bieter()!)}` : ''].filter(Boolean).join(', ') + ' – rückgängig mit Strg+Z.');
+      mitAngebot() ? `${e.preise} Preise von ${verweisname('kontakt', bieter()!)}${vergeben() ? ', vergeben' : ''}` : ''].filter(Boolean).join(', ') + ' – rückgängig mit Strg+Z.');
   };
   const eur = (n: number) => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
   return (
     <Dialog titel="Angebot einlesen" breit onAbbrechen={p.onZu}
-      knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!!fehlt()} title={fehlt() || undefined} onClick={uebernehmen}>Übernehmen</button></>}>
+      knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!!fehlt()} title={fehlt() || undefined} onClick={uebernehmen}>{mitAngebot() && vergeben() ? 'Übernehmen und vergeben' : 'Übernehmen'}</button></>}>
       <div class="formular">
         <div class="reihe">
           <button type="button" class="knopf" onClick={dokument} disabled={liest()}>{liest() ? 'Wird gelesen …' : 'PDF, Scan, Foto oder Word …'}</button>
@@ -105,7 +112,20 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
               <p class="still-text klein-text">{vorhanden() ? 'Hat schon ein Angebot in diesem LV – die Preise werden ersetzt.' : 'Kommt als Bieter:in ins LV, eingegangen heute.'}</p>
             </Show>
           </section>
+          <div class="kette-pfeil" aria-hidden="true">→</div>
+          <section class="kette-glied" classList={{ aus: !mitAngebot() || !vergeben() }}>
+            <h4>Auftrag</h4>
+            <Schalter titel={vergeben() ? 'gleich vergeben' : 'aus – erst Angebot'} wert={mitAngebot() && vergeben()} onWert={setVergeben} gesperrt={!mitAngebot()} />
+            <p class="still-text klein-text">{vergeben() ? 'Ohne Ausschreibung an die Firma, Auftrag von heute – die Preise unten vorher prüfen.' : 'Das Angebot kommt in den Preisspiegel.'}</p>
+          </section>
         </div>
+        <Show when={mitAngebot() && vergeben() && zeilen().length}>
+          <table class="tabelle schmal ae-preise" aria-label="Preise prüfen"><thead><tr><th>OZ</th><th>Kurztext</th><th class="zahl">Menge</th><th>EH</th><th class="zahl">EP €</th><th class="zahl">GP €</th></tr></thead>
+            <tbody><For each={zeilen()}>{(z) => <tr classList={{ geaendert: z.oz in ep() }}><td>{z.oz}</td><td>{z.kurztext}</td><td class="zahl">{z.menge == null ? '' : z.menge.toLocaleString('de-DE')}</td><td>{z.einheit}</td>
+              <td class="zahl"><FeldEingabe ohneBeschriftung feld={{ ...EP, titel: `EP ${z.oz}` }} wert={epVon(z)} onWert={(w) => { try { const x = pruefeFeld(EP, w); setEp({ ...ep(), [z.oz]: typeof x === 'number' ? x : null }); } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } }} /></td>
+              <td class="zahl">{eur((epVon(z) ?? 0) * (z.menge ?? 0))}</td></tr>}</For></tbody>
+            <tfoot><tr><td colspan="5">Auftragssumme netto</td><td class="zahl"><b>{eur(auftragssumme())}</b></td></tr></tfoot></table>
+        </Show>
       </div>
     </Dialog>
   );
