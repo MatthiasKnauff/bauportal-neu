@@ -220,17 +220,17 @@ function FachplanerAmAuftrag(p: { z: Zeile; mitNeu?: boolean }) {
   return <Show when={l().length || p.mitNeu}>
     <div class="reihe ho-re-kopf"><h4>Fachplaner:in & Fremdleistungen</h4><Show when={l().length}><span class="still-text klein-text">über uns: Auftrag {euro(l().filter((x) => x.f.beauftragt !== 'bauherr').reduce((s, x) => s + (x.f.auftrag_netto ?? 0), 0))} · eingegangen {euro(summe('ein'))} · weiterberechnet {euro(summe('weiter'))} · offen {euro(summe('offen'))}</span></Show></div>
     <Show when={l().length} fallback={<p class="still-text klein-text">Noch keine Fachplaner:innen. Tragwerk, TGA, Brandschutz, Vermessung … die über uns beauftragt sind, werden mit ihren Rechnungen hier geführt und in unserer Rechnung weiterberechnet.</p>}>
-      <table class="ho-re-liste ho-fremd-liste"><thead><tr><th>Fachplaner:in</th><th>beauftragt</th><th class="zahl">Auftrag netto</th><th class="zahl">Rechnungen an uns</th><th class="zahl">weiterberechnet</th><th class="zahl">Zuschlag</th><th class="zahl">offen</th><th>Stand</th><th /></tr></thead>
+      <table class="ho-re-liste ho-fremd-liste"><thead><tr><th>Fachplaner:in</th><th>beauftragt</th><th class="zahl">Auftrag netto</th><th class="zahl">Rechnungen an uns</th><th class="zahl">weiterberechnet</th><th class="zahl">Zuschlag</th><th class="zahl">offen</th><th>Stand</th></tr></thead>
         <tbody><For each={l()}>{(x) => <>
           <tr class="ho-fremd-zeile" classList={{ auf: auf().has(x.f.id) }} onClick={() => klapp(x.f.id)}>
-            <td><b>{x.f.leistung || 'Fachplanung'}</b><br /><small class="still-text">{x.f.firma || '– Firma fehlt –'}</small></td>
+            <td><button type="button" class="knopf mini still" aria-expanded={auf().has(x.f.id)} aria-label={auf().has(x.f.id) ? 'Zuklappen' : 'Aufklappen'}>{auf().has(x.f.id) ? '▾' : '▸'}</button> <b>{x.f.leistung || 'Fachplanung'}</b><br /><small class="still-text">{x.f.firma || '– Firma fehlt –'}</small></td>
             <td>{x.f.beauftragt === 'bauherr' ? 'Bauherr:in direkt' : 'über uns'}</td>
             <Show when={x.f.beauftragt !== 'bauherr'} fallback={<td colSpan={5} class="still-text">von der Bauherr:in direkt beauftragt – keine Abrechnung über uns</td>}>
               <td class="zahl">{x.f.auftrag_netto != null ? euro(x.f.auftrag_netto) : '–'}</td><td class="zahl" classList={{ 'fehler-text': x.ueber }} title={x.ueber ? 'Mehr als der Auftrag' : undefined}>{euro(x.ein)}</td>
               <td class="zahl">{euro(x.weiter)}</td><td class="zahl">{x.f.weiter === 'zuschlag' ? `${String(x.f.zuschlag_p).replace('.', ',')} %` : x.f.weiter === 'durch' ? 'durchgereicht' : 'nicht'}</td><td class="zahl">{euro(x.offen)}</td>
             </Show>
-            <td>{x.stand}</td><td><button type="button" class="knopf mini still" aria-expanded={auf().has(x.f.id)} aria-label={auf().has(x.f.id) ? 'Zuklappen' : 'Aufklappen'}>{auf().has(x.f.id) ? '▾' : '▸'}</button></td></tr>
-          <Show when={auf().has(x.f.id) && sicht.honorar_fremd?.[x.f.id]}>{(z) => <tr class="ho-fremd-auf"><td colSpan={9}>
+            <td>{x.stand}</td></tr>
+          <Show when={auf().has(x.f.id) && sicht.honorar_fremd?.[x.f.id]}>{(z) => <tr class="ho-fremd-auf"><td colSpan={8}>
             <Detailkarte modell={modell('honorar_fremd')} zeile={z()} ohneKopf ohneRahmen breit verborgen={['projekt', 'auftrag']} />
             <Show when={x.rs.length}><ul class="ho-fremd-re"><For each={x.rs}>{(r) => <li><button type="button" class="verweis" onClick={() => springeZu('honorar_fremd_re', r.id, { modul: 'honorar', ansicht: 'fremdrechnungen' })}>
               Rechnung {r.nr || '–'}{r.datum ? ` vom ${datumText(r.datum)}` : ''} · {euro(r.netto)} · {r.status}{r.re ? ' · weiterberechnet' : ''}</button></li>}</For></ul></Show>

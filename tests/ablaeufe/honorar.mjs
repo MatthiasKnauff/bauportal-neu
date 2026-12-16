@@ -190,8 +190,8 @@ await a.goto(B + '/?app=honorar&ansicht=auftraege'); await a.waitForTimeout(1500
       await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'buero', art: 'aendern', objektId: (await S()).buero[0].id, werte: { iban: 'DE02 1203 0000 0000 2020 51', steuernummer: 'DE123456789', email: 'buero@example.org', telefon: '0201 1', strasse: 'Musterweg 1', plz: '45127', ort: 'Essen' } }] } });
       await a.waitForTimeout(600);
       const ag = (await S()).kontakt.find((x) => !x.geloescht && x.werte.ort);
-      const r0 = (await S()).honorar_rechnung.find((x) => ['gestellt', 'bezahlt'].includes(x.werte.status));
-      await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_rechnung', art: 'aendern', objektId: r0.id, werte: { empfaenger: ag.id } }] } }); await a.waitForTimeout(600);
+      const R0 = (await S()).honorar_rechnung.filter((x) => !x.geloescht && ['gestellt', 'bezahlt'].includes(x.werte.status));
+      await a.request.post(B + '/api/befehle', { data: { befehle: R0.map((r0) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_rechnung', art: 'aendern', objektId: r0.id, werte: { empfaenger: ag.id } })) } }); await a.waitForTimeout(1000);
       const [dl] = await Promise.all([a.waitForEvent('download', { timeout: 8000 }).catch(() => null), mk.locator('.ho-re-liste').getByRole('button', { name: 'E-Rechnung' }).first().click()]);
       const xml = dl ? await (await import('node:fs/promises')).readFile(await dl.path(), 'utf8') : '';
       ok(/xrechnung_3\.0/.test(xml) && /<ram:IBANID>DE02120300000000202051<\/ram:IBANID>/.test(xml) && /XRechnung\.xml$/.test(dl?.suggestedFilename() ?? ''), 'E-Rechnung als XRechnung (XML) ' + (dl?.suggestedFilename() ?? 'kein Download: ' + (await a.locator('.meldung, [role=status], [role=alert]').allInnerTexts()).join(' | '))); }
