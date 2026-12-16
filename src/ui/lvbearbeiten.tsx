@@ -459,7 +459,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const ozSetzen = (neu: Map<string, string>, titel: string) => { if (neu.size) ausfuehrenMehrere([...neu].map(([id, oz]) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: id, werte: { oz } })), titel); };
   // Ziehen (Baustein Zeilen ziehen): die ganze Zeile ist der Griff, mehrere gewählte wandern zusammen, Strg kopiert,
   // über einem zugeklappten Gliederungspunkt kurz stillhalten klappt ihn auf
-  const [zug, setZug] = createSignal<{ ids: string[]; nach: string | null; y: number; h?: number } | null>(null);
+  const [zug, setZug] = createSignal<{ ids: string[]; nach: string | null; y: number; h?: number; kopie?: boolean } | null>(null);
   const zeileUnter = (ev: PointerEvent) => (document.elementFromPoint(ev.clientX, ev.clientY) as Element | null)?.closest<HTMLElement>('.lvt-zeile[data-id]') ?? null;
   /** Einfügelinie unter der Maus: hinter welcher Zeile, und wo die Linie steht – auch für Zeilen aus der Kopierquelle. */
   /** aufOrdner (Wunsch 11.12.2026): Positionen auf einen Gliederungspunkt gezogen landen an dessen Anfang – der ganze Gliederungspunkt ist
@@ -482,7 +482,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       start: e, rollen: flaeche,
       ids: () => { if (!wahl.istGewaehlt(id)) wahl.setMarkiert(id); return wahl.gewaehlt(); },
       ziel: (ev) => { const l = anderesLv(ev); return l ? { nach: null, y: 0, lv: l } : zielUnter(ev, wahl.gewaehlt().every((x) => !nachZeile().get(x)?.titel)); },
-      onZug: (z) => { setLvZiel(z?.ziel.lv ?? null); setZug(z && !z.ziel.lv ? { ids: z.ids, ...z.ziel } : null); },
+      onZug: (z) => { setLvZiel(z?.ziel.lv ?? null); setZug(z && !z.ziel.lv ? { ids: z.ids, ...z.ziel, kopie: z.kopie } : null); },
       zu: (ev) => { const r = zeileUnter(ev); return r && zu().has(r.dataset.id!) ? r.dataset.id! : null; },
       aufklappen: (x) => umschalten(x),
       onAblegen: (z) => {
@@ -815,7 +815,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
             <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" style={{ width: `${aktBreite()}px` }} /></Show>
           </div>
           <div class="lvt-zeilen">
-            <Show when={zug()}>{(g) => <div class="lvt-ziel" classList={{ ordner: g().h != null }} style={{ top: `${g().y - 1}px`, ...(g().h != null ? { height: `${g().h}px` } : {}) }} />}</Show>
+            <Show when={zug()}>{(g) => <div class="lvt-ziel" classList={{ ordner: g().h != null, kopie: !!g().kopie }} data-kopie={g().kopie ? '+ Kopie' : undefined} style={{ top: `${g().y - 1}px`, ...(g().h != null ? { height: `${g().h}px` } : {}) }} />}</Show>
             <OrdnerZeile ebene={0} offen klasse={`lvt-projekt${projektKarte() && p.struktur ? ' gewaehlt' : ''}`} klick={() => { if (!p.struktur) return; wahl.setMarkiert(null); setLvZeiger(null); setProjektKarte(true); p.m.onOeffnen(); }} text={<><b>{projektTitel(projekt()?.werte)}</b><span class="lvt-zahl">{lvs().length}</span></>}
               summe={(s) => summeText(s, lvs().flatMap((l) => positionenDes(l.id, mitNt(l))))} />
             <For each={vorher()}>{LvOrdner}</For>

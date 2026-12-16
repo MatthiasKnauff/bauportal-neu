@@ -3791,3 +3791,5 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 /* ✕ auf dem Foto rund – auch am Handy, wo Knöpfe sonst mindestens 44 px hoch sind (16.12.2026: war oval) */
 .bilder-raster figcaption .knopf.foto-weg { min-height: 0; aspect-ratio: 1; }
 @media (max-width: 820px) { .bilder-raster figcaption .knopf.foto-weg { width: calc(32 * var(--px)); height: calc(32 * var(--px)); } }
+/* Ziehen mit Strg kopiert (16.12.2026): an der Ziellinie sichtbar */
+.lvt-ziel.kopie::after { content: attr(data-kopie); position: absolute; right: 0; top: calc(-11 * var(--px)); padding: 1px calc(6 * var(--px)); border-radius: calc(8 * var(--px)); background: var(--akzent); color: #fff; font-size: calc(11 * var(--px)); font-weight: 600; }
