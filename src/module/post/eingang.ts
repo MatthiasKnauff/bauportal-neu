@@ -19,7 +19,9 @@ export interface Projektmerkmale { id: string; name: string; nummer: string; wor
   /** Straße mit Hausnummer der Baustelle als Muster (gefaltet) und wie sie heißt */
   anschrift?: { rx: string; text: string };
   /** ruhendes oder abgeschlossenes Projekt – zählt mit, aktive gehen bei Gleichstand vor */
-  ruht?: boolean }
+  ruht?: boolean;
+  /** die markanten Teile der Bezeichnung, auch kurze mit Ziffern („gls“, „d43“) – stehen alle in der Mail, ist das Projekt gemeint */
+  kennworte?: string[] }
 
 export const falt = (s: unknown): string => ohneUmlaute(s)
   .normalize('NFKD').replace(/[̀-ͯ]/g, '');
@@ -43,8 +45,12 @@ const STOPP = new Set(['neubau', 'umbau', 'anbau', 'sanierung', 'erweiterung', '
   'muelheim', 'herne', 'gladbeck', 'recklinghausen', 'musterprojekt', 'neue', 'neuer', 'neues', 'alte', 'alter', 'altes', 'nord', 'sued', 'west', 'dach',
   'wohnung', 'buero', 'garage', 'ausbau', 'einbau', 'aufstockung', 'umnutzung', 'abbruch', 'rueckbau', 'familie', 'herr', 'frau', 'gmbh', 'stadt', 'innen',
   'aussen', 'fenster', 'fassade', 'keller', 'dachgeschoss', 'einfamilienhaus', 'mehrfamilienhaus', 'doppelhaus', 'reihenhaus', 'objekt', 'teil', 'ring']);
+const KLEINWORT = new Set(['und', 'der', 'die', 'das', 'den', 'dem', 'des', 'fuer', 'von', 'mit', 'zum', 'zur', 'bei', 'auf', 'aus', 'the', 'and']);
 export const FREEMAIL = new Set(['gmail.com', 'googlemail.com', 'web.de', 'gmx.de', 'gmx.net', 't-online.de', 'outlook.com', 'hotmail.com', 'hotmail.de',
   'live.de', 'yahoo.de', 'yahoo.com', 'icloud.com', 'me.com', 'aol.com', 'freenet.de', 'arcor.de', 'posteo.de', 'mailbox.org']);
+
+/** Straße mit Hausnummer zum Vergleich („Grillostr. 24“ = „Grillostraße 24“). */
+export const strassenKern = (s: string): string => falt(s).replace(/(strasse|str\.?)(?=[\s\d]|$)/g, '').replace(/[^a-z0-9]/g, '');
 
 /** Merkmale eines Projekts: Nummer, markante Wörter aus Name und Straße, Adressen und Domains seiner Firmen, Firmennamen. */
 export function merkmale(p: { id: string; name: string; nummer: string; strasse: string; ort: string; ruht?: boolean }, firmen: { name: string; email: string }[]): Projektmerkmale {
@@ -64,7 +70,8 @@ export function merkmale(p: { id: string; name: string; nummer: string; strasse:
   const sn = /^(.*?[a-z])[\s.-]*(\d+)\s*([a-z])?\b/.exec(falt(p.strasse).trim());
   const stamm = sn ? sn[1]!.replace(/[\s-]*(strasse|str\.?)$/, '') : '';
   const anschrift = sn && stamm.length >= 3 ? { rx: `(?<![a-z])${stamm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[\s-]+/g, '[\\s-]*')}[\\s-]*(?:strasse|str\\.?)?\\s*${sn[2]}${sn[3] ? `\\s*${sn[3]}` : ''}(?![0-9])`, text: p.strasse.trim() } : undefined;
-  return { id: p.id, name: p.name, nummer: falt(p.nummer).replace(/\s+/g, ''), worte: [...worte], mails, domains, firmen: namen, ...(anschrift ? { anschrift } : {}), ...(p.ruht ? { ruht: true } : {}) };
+  const kennworte = [...new Set(falt(p.name).match(/[a-z0-9]+/g) ?? [])].filter((w) => (w.length >= 3 || /\d/.test(w)) && !STOPP.has(w) && !KLEINWORT.has(w) && w !== falt(p.ort) && w !== falt(p.nummer));
+  return { id: p.id, name: p.name, nummer: falt(p.nummer).replace(/\s+/g, ''), worte: [...worte], kennworte, mails, domains, firmen: namen, ...(anschrift ? { anschrift } : {}), ...(p.ruht ? { ruht: true } : {}) };
 }
 
 /** Die Projektnummer im Text (Betreff, Text, Anhänge), egal wie geschrieben: „A481“, „A 481“, „A-481“, „2026-014“, „2026/014“ – Buchstaben und
@@ -90,34 +97,65 @@ export const nurKenntnis = (m: Pick<RohMail, 'an' | 'cc'>, wir: Set<string>): bo
   !!(m.an.length || m.cc.length) && !m.an.some((a) => wir.has(a.toLowerCase())) && m.cc.some((a) => wir.has(a.toLowerCase()));
 
 export interface Zugeordnet { projekt: string | null; grund: string; art: string; persoenlich: boolean }
-/** Einem der eigenen Projekte zuordnen (wie bisher, Punkte je Grund – der beste gewinnt). Ohne Projekt bleibt eine Mail nur, wenn sie
- *  einen persönlich anspricht; sonst null (gehört nicht in die Übersicht). gelernt: Absender → Projekt aus früheren Zuordnungen. */
+
+/** Nur der eigene Text der Mail: ab dem zitierten Verlauf („Von: … Gesendet:“, „-----Ursprüngliche Nachricht-----“, „Am … schrieb …:“)
+ *  stehen alte Mails – oft aus anderen Projekten, dazu unsere eigene Signatur mit Büroanschrift. Das zählt für die Zuordnung nicht. */
+export function eigenerText(t: string): string {
+  const rx = /(?:^|\s)(?:von|from)\s*:\s.{0,300}?\s(?:gesendet|sent|datum|date)\s*:|-{2,}\s*(?:urspr(?:ue|u|ü)ngliche nachricht|original message|weitergeleitete nachricht|forwarded message)|(?:^|\s)am\s(?:\d{1,2}\.|(?:mo|di|mi|do|fr|sa|so)[a-z]*\.?,?\s).{0,90}?\sschrieb\s.{0,120}?:|(?:^|\s)on\s(?:\d|mon|tue|wed|thu|fri|sat|sun).{0,90}?\swrote\s?:/i;
+  const i = t.search(rx);
+  return i < 0 ? t : t.slice(0, i);
+}
+/** Wörter eines gefalteten Texts als Menge (für Treffer auf ganze Wörter statt Wortanfänge). */
+const woerter = (t: string): Set<string> => new Set(t.match(/[a-z0-9]+/g) ?? []);
+/** ein Wort steht im Text – ganz oder mit üblicher Endung (Tierheims, Grillostraße → grillo) */
+const hat = (W: Set<string>, t: string, w: string) => W.has(w) || new RegExp(`(?<![a-z])${w}(?:s|es|n|en|er|strasse|str)?(?![a-z])`).test(t);
+
+/** Einem der eigenen Projekte zuordnen. Jedes Projekt sammelt Punkte aus allen Gründen (vorher zählte nur der stärkste, und der
+ *  Absender schlug die Projektbezeichnung im Betreff – 16.12.2026). Gründe, die auf mehrere Projekte passen (Firma in mehreren Projekten),
+ *  zählen anteilig. Gelesen werden Betreff, Anhangnamen und nur der eigene Text der Mail, nicht der zitierte Verlauf.
+ *  Ohne Projekt bleibt eine Mail nur, wenn sie einen persönlich anspricht; sonst null (gehört nicht in die Übersicht).
+ *  gelernt: Absender → Projekt aus Zuordnungen, die eine Person getroffen oder bestätigt hat. */
 export function zuordnen(m: RohMail, P: Projektmerkmale[], namen: string[], gelernt: Record<string, string> = {}, verlaeufe: Record<string, string> = {}): Zugeordnet | null {
-  const t = falt([m.betreff, m.suchtext || m.vorschau, m.anhaenge.join(' ')].join(' '));
+  const b = falt([m.betreff, m.anhaenge.join(' ')].join(' ')), x = falt(eigenerText(m.suchtext || m.vorschau)), t = `${b} ${x}`;
+  const Wb = woerter(b), Wx = woerter(x);
   const beteiligt = [...m.an, ...m.cc].map((a) => a.toLowerCase()).filter(Boolean), von = m.von.toLowerCase(), domain = von.split('@')[1] ?? '';
-  let best: { punkte: number; p: Projektmerkmale; grund: string } | null = null;
-  // wie viele Projekte ein Wort im Namen tragen: ein einzelnes Wort zählt nur, wenn es zu genau einem Projekt gehört
-  const haeufig = new Map<string, number>();
-  for (const p of P) for (const w of p.worte) haeufig.set(w, (haeufig.get(w) ?? 0) + 1);
+  // wie vielen Projekten ein Merkmal gehört: was auf mehrere passt, sagt allein wenig
+  const zahl = new Map<string, number>(), zaehle = (k: string) => zahl.set(k, (zahl.get(k) ?? 0) + 1);
   for (const p of P) {
-    let grund = '', punkte = 0;
-    if (nummerRx(p.nummer)?.test(t)) { grund = `Projektnummer ${p.nummer.toUpperCase()}`; punkte = 4; }
-    else if (m.verlauf && verlaeufe[m.verlauf] === p.id) { grund = 'Antwort im selben Mailverlauf'; punkte = 3.6; }
-    else if (p.anschrift && new RegExp(p.anschrift.rx).test(t)) { grund = `Baustelle: ${p.anschrift.text}`; punkte = 3.3; }
-    else if (p.mails[von]) { grund = `Absender: ${p.mails[von]}`; punkte = 3; }
-    else if (p.domains[domain]) { grund = `Firma: ${p.domains[domain]}`; punkte = 2.5; }
-    else if (gelernt[von] === p.id) { grund = 'Absender schrieb schon zu diesem Projekt'; punkte = 2.4; }
+    for (const w of new Set([...p.worte, ...(p.kennworte ?? [])])) zaehle(`w:${w}`);
+    for (const e of Object.keys(p.mails)) zaehle(`m:${e}`);
+    for (const d of Object.keys(p.domains)) zaehle(`d:${d}`);
+    for (const f of Object.keys(p.firmen)) zaehle(`f:${f}`);
+  }
+  const anteil = (k: string) => 1 / (zahl.get(k) ?? 1);
+  let best: { punkte: number; p: Projektmerkmale; grund: string } | null = null;
+  for (const p of P) {
+    const G: [number, string][] = [];
+    const nr = nummerRx(p.nummer);
+    if (nr?.test(b)) G.push([5, `Projektnummer ${p.nummer.toUpperCase()}`]);
+    else if (nr?.test(x)) G.push([4, `Projektnummer ${p.nummer.toUpperCase()}`]);
+    // die Bezeichnung des Projekts (z. B. „GLS D43“): alle markanten Teile stehen im Betreff oder im Text
+    const kw = p.kennworte ?? [];
+    if (kw.length >= 2 && kw.every((w) => Wb.has(w))) G.push([4.5, `Projekt im Betreff: ${p.name}`]);
+    else if (kw.length >= 2 && kw.every((w) => Wb.has(w) || Wx.has(w))) G.push([3.5, `Projekt im Text: ${p.name}`]);
     else {
-      const mit = beteiligt.find((a) => p.mails[a]) ?? beteiligt.find((a) => p.domains[a.split('@')[1] ?? '']);
-      const worte = p.worte.filter((w) => new RegExp(`\\b${w}`).test(t)).sort();
-      const firma = Object.entries(p.firmen).find(([k]) => t.includes(k))?.[1];
-      if (mit) { grund = `Beteiligt: ${p.mails[mit] ?? p.domains[mit.split('@')[1] ?? '']}`; punkte = 2; }
-      else if (worte.length >= 2) { grund = `Stichworte: ${worte.slice(0, 2).join(', ')}`; punkte = 1.5 + Math.min(worte.length, 6) / 100; }   // mehr Treffer gewinnen
-      else if (firma) { grund = `Firma im Text: ${firma}`; punkte = 1.2; }
-      else if (worte.length && haeufig.get(worte[0]!) === 1) { grund = `Stichwort: ${worte[0]}`; punkte = 1; }
+      const imB = p.worte.filter((w) => hat(Wb, b, w)), imX = p.worte.filter((w) => !imB.includes(w) && hat(Wx, x, w));
+      const pt = Math.min(3, imB.reduce((s, w) => s + 1.2 * anteil(`w:${w}`), 0) + imX.reduce((s, w) => s + 1 * anteil(`w:${w}`), 0));
+      if (pt >= 0.8) G.push([pt, `Stichwort${imB.length + imX.length > 1 ? 'e' : ''}: ${[...imB, ...imX].sort().slice(0, 3).join(', ')}`]);
     }
-    if (p.ruht) punkte -= 0.3;   // aktive Projekte gehen vor
-    if (punkte > 0 && (!best || punkte > best.punkte)) best = { punkte, p, grund };
+    if (p.anschrift && new RegExp(p.anschrift.rx).test(t)) G.push([3.3, `Baustelle: ${p.anschrift.text}`]);
+    if (m.verlauf && verlaeufe[m.verlauf] === p.id) G.push([3, 'Antwort im selben Mailverlauf']);
+    if (p.mails[von]) G.push([3 * anteil(`m:${von}`), `Absender: ${p.mails[von]}`]);
+    else if (p.domains[domain]) G.push([2.5 * anteil(`d:${domain}`), `Firma: ${p.domains[domain]}`]);
+    if (gelernt[von] === p.id) G.push([2, 'Absender schrieb schon zu diesem Projekt']);
+    const mit = beteiligt.find((a) => p.mails[a]) ?? beteiligt.find((a) => p.domains[a.split('@')[1] ?? '']);
+    if (mit && !p.mails[von] && !p.domains[domain]) G.push([1.5 * (p.mails[mit] ? anteil(`m:${mit}`) : anteil(`d:${mit.split('@')[1]}`)), `Beteiligt: ${p.mails[mit] ?? p.domains[mit.split('@')[1] ?? '']}`]);
+    const firma = Object.keys(p.firmen).find((k) => new RegExp(`(?<![a-z0-9])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`).test(t));
+    if (firma && !p.mails[von] && !p.domains[domain]) G.push([1.2 * anteil(`f:${firma}`), `Firma im Text: ${p.firmen[firma]}`]);
+    if (!G.length) continue;
+    G.sort((a, c) => c[0] - a[0]);
+    const punkte = G.reduce((s, [n]) => s + n, 0) - (p.ruht ? 0.3 : 0);   // aktive Projekte gehen vor
+    if (punkte >= 1 && (!best || punkte > best.punkte)) best = { punkte, p, grund: G.slice(0, 2).map(([, g]) => g).join(' · ') };
   }
   if (best) return { projekt: best.p.id, grund: best.grund, art: artVon(m), persoenlich: false };
   if (angesprochen(m.suchtext || m.vorschau, namen)) return { projekt: null, grund: 'persönlich angesprochen', art: artVon(m), persoenlich: true };

@@ -30,7 +30,7 @@ test('Posteingang: Zuordnung zu den eigenen Projekten', () => {
   assert.equal(zuordnen(mail({ betreff: 'Tel. 0201 4810', von: 'x@y.de' }), P, []), null);
   // Antwort im selben Mailverlauf, Baustelle mit Hausnummer, ruhende Projekte zählen mit – aktive gehen vor
   assert.equal(zuordnen(mail({ betreff: 'AW: Frage', von: 'x@y.de', verlauf: 'v1' }), P, [], {}, { v1: 'p2' })?.grund, 'Antwort im selben Mailverlauf');
-  for (const text of ['Baustelle Grillostr. 24', 'Anlieferung Grillo-Straße 24 morgen', 'grillostrasse24']) assert.equal(zuordnen(mail({ betreff: 'Lieferung', von: 'x@y.de', suchtext: text }), Q.concat(P), [])?.grund, 'Baustelle: Grillostraße 24', text);
+  for (const text of ['Baustelle Grillostr. 24', 'Anlieferung Grillo-Straße 24 morgen', 'grillostrasse24']) assert.match(zuordnen(mail({ betreff: 'Lieferung', von: 'x@y.de', suchtext: text }), Q.concat(P), [])?.grund ?? '', /^Baustelle: Grillostraße 24/, text);
   assert.equal(zuordnen(mail({ betreff: 'Lieferung', von: 'x@y.de', suchtext: 'Grillostraße 245' }), Q, []), null);
   const R = [merkmale({ id: 'r1', name: 'Praxis Altbau', nummer: 'C10', strasse: '', ort: '', ruht: true }, [{ name: 'Maler Blau', email: 'info@maler-blau.de' }]), merkmale({ id: 'r2', name: 'Praxis Neubau', nummer: 'C20', strasse: '', ort: '' }, [{ name: 'Maler Blau', email: 'info@maler-blau.de' }])];
   assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'info@maler-blau.de' }), R, [])?.projekt, 'r2');
@@ -39,6 +39,26 @@ test('Posteingang: Zuordnung zu den eigenen Projekten', () => {
   assert.deepEqual([pers?.projekt, pers?.persoenlich], [null, true]);
   assert.ok(!angesprochen('Mit freundlichen Grüßen, Matthias', ['matthias']));
   assert.ok(nurKenntnis(mail({ an: ['x@y.de'], cc: ['ich@buero.de'] }), new Set(['ich@buero.de'])));
+});
+
+test('Posteingang: Zuordnung – Bezeichnung schlägt Absender, Verlauf und Signatur zählen nicht, mehrdeutige Firmen anteilig (16.12.2026)', () => {
+  const firma = { name: 'Elektro Funke GmbH', email: 'info@funke-elektro.de' };
+  const S = [merkmale({ id: 's1', name: 'GLS D43 Essen', nummer: '', strasse: 'Hafenstraße 5', ort: 'Essen' }, []),
+    merkmale({ id: 's2', name: 'Beckerfelder Straße', nummer: 'A480', strasse: 'Beckerfelder Straße 84', ort: 'Duisburg' }, [firma]),
+    merkmale({ id: 's3', name: 'Tierheim', nummer: 'A470', strasse: 'Grillostraße 24', ort: 'Essen' }, [firma])];
+  // die Projektbezeichnung im Betreff schlägt den Absender, der zu einem anderen Projekt gehört
+  assert.equal(zuordnen(mail({ betreff: 'GLS D43 – Angebot Elektro', von: 'info@funke-elektro.de' }), S, [])?.projekt, 's1');
+  assert.match(zuordnen(mail({ betreff: 'Angebot', von: 'x@y.de', suchtext: 'anbei das Angebot für GLS D43, Grüße' }), S, [])?.grund ?? '', /^Projekt im Text: GLS D43/);
+  // eine Firma in zwei Projekten entscheidet allein nichts mehr nach Reihenfolge – der Text sagt, welches
+  assert.equal(zuordnen(mail({ betreff: 'Rechnung', von: 'info@funke-elektro.de', suchtext: 'Rechnung Tierheim, Nachtrag' }), S, [])?.projekt, 's3');
+  // der zitierte Verlauf (alte Mails, eigene Signatur) zählt nicht
+  const alt = 'Danke, passt so. Von: Matthias Knauff Gesendet: Montag, 14. Dezember 2026 Betreff: A480 Beckerfelder Straße 84';
+  assert.equal(zuordnen(mail({ betreff: 'Termin', von: 'x@y.de', suchtext: alt }), S, []), null);
+  assert.equal(zuordnen(mail({ betreff: 'Termin', von: 'x@y.de', suchtext: 'Treffen am Tierheim. Am 14.12.2026 um 10:12 schrieb Max Muster: A480' }), S, [])?.projekt, 's3');
+  // Wortanfänge zählen nicht: „Hafenstraße“ steckt nicht in „Hafenrundfahrt“, ein Firmenname nicht mitten in einem Wort
+  assert.equal(zuordnen(mail({ betreff: 'Deine Rechnung', von: 'rechnung@mobilfunk.example', suchtext: 'Ihre Hafenrundfahrt-Option, Tarif Tierheimat' }), S, []), null);
+  // Absender, Firma, Bezeichnung: alles zusammen zählt
+  assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'info@funke-elektro.de' }), S, [], { 'info@funke-elektro.de': 's2' })?.projekt, 's2');
 });
 
 test('Posteingang: Prüfpflicht, Abrufzeit, wie lange sichtbar', () => {

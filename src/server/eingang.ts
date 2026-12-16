@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
-import { letzterTermin, merkmale, namenVon, nurKenntnis, zuordnen, angesprochen, type RohMail } from '../module/post/eingang';
+import { letzterTermin, merkmale, strassenKern, namenVon, nurKenntnis, zuordnen, angesprochen, type RohMail } from '../module/post/eingang';
 import { SYSTEM, type Db } from './db';
 import type { Benutzer } from './anmeldung';
 import { BUERO, mailAbo, mailsLesen, perApp } from './postfach';
@@ -40,6 +40,8 @@ async function meineProjekte(db: Db, uid: string) {
   // auch ruhende und abgeschlossene Projekte (11.12.2026: Mails zur Gewährleistung blieben ohne Projekt) – nur archivierte nicht
   const P = (await db.query(`select p.id, p.name, p.nummer, p.strasse, p.ort, coalesce(p.status, 'aktiv') <> 'aktiv' as ruht from o_projekt p
     where not p.geloescht and coalesce(p.status, 'aktiv') <> 'archiviert' and ${projektSichtbarSql('p', '$1', '$2')}`, [uid, ADMIN_ROLLE])).rows;
+  // die eigene Büroanschrift steht in jeder Signatur und jedem Rechnungskopf – ein Projekt an derselben Straße erkennt man daran nicht
+  const buero = new Set((await db.query("select strasse from o_buero where not geloescht and coalesce(strasse, '') <> ''")).rows.map((r) => strassenKern(String(r.strasse))));
   return Promise.all(P.map(async (p) => {
     // Wer am Projekt beteiligt ist (11.12.2026 erweitert – vorher fehlten Bauherr:in und Beteiligte des Projekts, die Firmen aus Bauzeitenplan
     // und Rechnungen und alle Adressen, die als Kontaktweg „E-Mail“ stehen, wie sie die Übernahme aus dem alten Bauportal anlegt)
@@ -53,14 +55,24 @@ async function meineProjekte(db: Db, uid: string) {
       select k.name, k.email from o_kontakt k join beteiligt b on b.id = k.id where not k.geloescht and coalesce(k.email, '') <> ''
       union select k.name, w.wert from o_kontakt k join beteiligt b on b.id = k.id join o_kontaktweg w on w.kontakt = k.id and not w.geloescht and w.art = 'email'
         where not k.geloescht and coalesce(w.wert, '') <> ''`, [p.id])).rows;
-    return merkmale({ id: String(p.id), name: String(p.name ?? ''), nummer: String(p.nummer ?? ''), strasse: String(p.strasse ?? ''), ort: String(p.ort ?? ''), ruht: p.ruht === true },
+    const strasse = buero.has(strassenKern(String(p.strasse ?? ''))) ? '' : String(p.strasse ?? '');
+    return merkmale({ id: String(p.id), name: String(p.name ?? ''), nummer: String(p.nummer ?? ''), strasse, ort: String(p.ort ?? ''), ruht: p.ruht === true },
       firmen.map((f) => ({ name: String(f.name ?? ''), email: String(f.email ?? '') })));
   }));
 }
 
 /** Was die Zuordnung einer Person weiß: ihre Projekte mit Merkmalen, gelernte Absender, Mailverläufe, ihr Name (für „angesprochen“). */
 async function zuordnungsWissen(db: Db, uid: string, name: string) {
-  const gelernt = Object.fromEntries((await db.query('select von, projekt from o_eingang where benutzer = $1 and projekt is not null and not geloescht order by zeit', [uid])).rows.map((r) => [String(r.von), String(r.projekt)]));
+  // gelernt wird nur, was eine Person zugeordnet hat (Herkunft des Projekts nicht der Posteingang) oder was die Mail selbst eindeutig sagt
+  // (Projektnummer, Bezeichnung, Baustelle) – vorher lernte die Zuordnung aus ihren eigenen Treffern, und ein Fehlgriff zog jede weitere
+  // Mail desselben Absenders nach (16.12.2026: Handyrechnung landete Monat für Monat im selben Projekt). Schrieb ein Absender zu mehreren
+  // Projekten, lernt sie nichts.
+  const gel = new Map<string, Set<string>>();
+  for (const r of (await db.query(`select von, projekt from o_eingang where benutzer = $1 and projekt is not null and not geloescht and coalesce(von, '') <> ''
+      and (coalesce(_stand->'projekt'->>'herkunft', '') <> 'posteingang' or grund ~ '^(Projektnummer|Projekt im|Baustelle|von Hand)')`, [uid])).rows) {
+    const v = String(r.von); (gel.get(v) ?? gel.set(v, new Set()).get(v)!).add(String(r.projekt));
+  }
+  const gelernt = Object.fromEntries([...gel].filter(([, s]) => s.size === 1).map(([v, s]) => [v, [...s][0]!]));
   const verlaeufe: Record<string, string> = Object.fromEntries((await db.query("select verlauf, projekt from o_eingang where benutzer = $1 and projekt is not null and coalesce(verlauf, '') <> '' and not geloescht order by zeit", [uid])).rows.map((r) => [String(r.verlauf), String(r.projekt)]));
   return { gelernt, verlaeufe, P: await meineProjekte(db, uid), namen: namenVon(name) };
 }
