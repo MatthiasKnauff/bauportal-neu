@@ -38,6 +38,9 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
   const lvs = () => lebende('lv').filter((l) => l.werte.projekt === quellProjekt()).sort(nachNummer);
   const [quelle, setQuelle] = createSignal(lvs()[0]?.id ?? '');
   const [mengen, setMengen] = createSignal(true);
+  // Nachträge des kopierten LV (Wunsch 15.12.2026): auf Nachfrage mit – im neuen LV als Ergänzung (dort gibt es noch keinen Auftrag)
+  const [mitNachtraegen, setMitNachtraegen] = createSignal(false);
+  const nachtraegeDer = (lv: string) => lebende('lv_position').filter((z) => z.werte.lv === lv && z.werte.nachtrag).length;
   const kw = kostenWahl(p.projekt), kv = kw.versionen, kq = kw.quelle;
   const ausKosten = () => {
     if (!kw.bereit()) return;
@@ -66,8 +69,8 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
     const befehle: Vorlage[] = [{ objekt: 'lv', art: 'anlegen', objektId: id, werte: {
       projekt: p.projekt, nummer: nr().trim(), name: bez, gewerk: gewerk() ?? vorlage?.werte.gewerk ?? null, status: 'bearbeitung',
       ...(vorlage ? { vorbemerkungen: vorlage.werte.vorbemerkungen ?? null, oz_maske: vorlage.werte.oz_maske ?? null, kostengruppe: vorlage.werte.kostengruppe ?? null } : {}) } }];
-    if (vorlage) for (const x of lebende('lv_position').filter((z) => z.werte.lv === vorlage.id && !z.werte.nachtrag))
-      befehle.push({ objekt: 'lv_position', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.projekt, lv: id, oz: x.werte.oz ?? '', art: x.werte.art ?? 'normal', kurztext: x.werte.kurztext ?? '', langtext: x.werte.langtext ?? null, einheit: x.werte.einheit ?? null, menge: mengen() ? x.werte.menge ?? null : null } });
+    if (vorlage) for (const x of lebende('lv_position').filter((z) => z.werte.lv === vorlage.id && (!z.werte.nachtrag || mitNachtraegen())))
+      befehle.push({ objekt: 'lv_position', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.projekt, lv: id, oz: x.werte.oz ?? '', art: x.werte.art ?? 'normal', kurztext: x.werte.kurztext ?? '', langtext: x.werte.langtext ?? null, einheit: x.werte.einheit ?? null, menge: mengen() ? x.werte.menge ?? null : null, ...(x.werte.nachtrag ? { ergaenzung: true } : {}) } });
     ausfuehrenMehrere(befehle, vorlage ? `LV als Kopie von ${lvTitel(vorlage)}` : 'Neues LV');
     if (vorlage) hinweis(`${befehle.length - 1} Zeilen aus ${lvTitel(vorlage)} kopiert${mengen() ? '' : ' (ohne Mengen)'} – ohne Preise.`);
     return id;
@@ -95,6 +98,8 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
             <span class="neues-lv-rechts" />
             <Auswahlliste titel="LV" wert={quelle()} optionen={lvs().map((l) => ({ wert: l.id, titel: lvTitel(l) }))} onWert={setQuelle} />
             <label class="druck-haken"><input type="checkbox" checked={mengen()} onChange={(e) => setMengen(e.currentTarget.checked)} /> Mengen übernehmen</label>
+            <Show when={quelle() && nachtraegeDer(quelle())}>{(n) => <label class="druck-haken" title="Die Nachtragspositionen kommen als Ergänzung ins neue LV">
+              <input type="checkbox" checked={mitNachtraegen()} onChange={(e) => setMitNachtraegen(e.currentTarget.checked)} /> Nachträge mitnehmen ({n()} Zeile{n() === 1 ? '' : 'n'}, als Ergänzung)</label>}</Show>
           </div>
         </Show>
       </div>
