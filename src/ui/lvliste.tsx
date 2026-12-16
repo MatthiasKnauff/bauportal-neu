@@ -52,7 +52,9 @@ export interface LvUnterzeile { id: string; titel: string; marke?: string; klein
  *  unter – Zeilen unter dem LV (aufklappbar, das gewählte LV ist offen); ohne children steht die Liste allein in der Mitte (breit). */
 export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; wert?: (lv: Zeile) => number | null; wertTitel?: string; unter?: (lv: Zeile) => LvUnterzeile[]; children?: JSX.Element;
   /** Stellschraube: eine Gruppe über den LVs (z. B. „Rechnungen ohne Auftrag“, 15.12.2026) – ihre LVs stehen nicht noch einmal in der Liste, nur ihre Zeilen */
-  gruppe?: { titel: string; gehoert: (lv: Zeile) => boolean; zeilen: () => LvUnterzeile[] } }): JSX.Element {
+  gruppe?: { titel: string; gehoert: (lv: Zeile) => boolean; zeilen: () => LvUnterzeile[] };
+  /** Stellschraube (16.12.2026): was ohne ein LV und ohne Zeilen der Gruppe steht – sonst stünde der Projektordner allein da */
+  leer?: JSX.Element }): JSX.Element {
   const lvs = () => p.m.alle().filter((l) => l.werte.projekt === projektId() && !l.werte.archiviert && !p.gruppe?.gehoert(l)).sort(lvFolge);   // die LVs dieser Ansicht (Stellschraube „nur“)
   const projekt = () => sicht.projekt?.[projektId() ?? '']?.werte;
   const summe = (l: Zeile) => (p.wert ? p.wert(l) ?? 0 : summeGeschaetzt(positionenVon(l.id)));
@@ -94,7 +96,8 @@ export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; wert?: (l
       <LvMarkiertLeiste ids={ids()} />
       <LvArchiv m={p.m} />
     </nav>);
-  return <Show when={p.children} fallback={<div class="lv-geteilt nur-liste">{liste}</div>}><div class="lv-geteilt">{liste}<div class="lv-geteilt-inhalt">{p.children}</div></div></Show>;
+  const leer = () => !!p.leer && !lvs().length && !p.gruppe?.zeilen().length && !lebende('lv').some((l) => l.werte.projekt === projektId() && l.werte.archiviert);
+  return <Show when={!leer()} fallback={p.leer}><Show when={p.children} fallback={<div class="lv-geteilt nur-liste">{liste}</div>}><div class="lv-geteilt">{liste}<div class="lv-geteilt-inhalt">{p.children}</div></div></Show></Show>;
 }
 
 /** Baustein „Archiv“ unter den LVs (wie bisher in jedem Baum der AVA): zugeklappt „Archiv n“, offen je archiviertem LV

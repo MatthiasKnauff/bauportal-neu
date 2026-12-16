@@ -13,6 +13,7 @@ import { lvFolge, lvVon, lvWaehlen } from './avakopf';
 import { positionenVon } from './lvquelle';
 import { istText } from '../kern/lvarten';
 import { projektId } from './projekt';
+import { LeereSeite } from './baukasten/leereseite';
 import type { Mitte } from './baukasten/anpassung';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe, Schalter } from './baukasten/feld';
@@ -37,7 +38,7 @@ import { AbzugsEditor } from './abzuege';
 import { abschliessen, aufmassVon, epVon, leistungJetzt, neueRechnung, rechnungAnlegen, rechnungenVon, setRechnungWahl, zeilenDer, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
 import { belegDazu, rechnungEinlesen } from './rechnungeinlesen';
 import { RechnungImDokument, dokumentDer } from './rechnungdokument';
-import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { alsFensterOeffnen } from './baukasten/detailkarte';
 import { hinweis } from './unterbau/meldungen';
@@ -606,7 +607,8 @@ export function Rechnungen(m: Mitte): JSX.Element {
   return (<>
     <SchrittFenster />
     <FreiVergebenFenster m={m} onRechnung={(r) => waehle(r)} />
-    <LvListe m={m} gruppe={ohneLv} wertTitel="Zahlbetrag" wert={(l) => { const z2 = lvZahlen(l.id); return z2.auftrag ? z2.stand.aktuell : null; }}
+    <LvListe m={m} gruppe={ohneLv} leer={<LeereSeite mitte titel={`Rechnungen gibt es für ${verweisname('projekt', projektId() ?? '') || 'dieses Projekt'} noch nicht`}>
+      <p class="still-text">Rechnungen gehören zu einem Auftrag: erst ein LV anlegen und vergeben – oder mit „Frei vergeben …“ einen Auftrag ohne LV oder gleich eine Rechnung ohne Auftrag anlegen.</p></LeereSeite>} wertTitel="Zahlbetrag" wert={(l) => { const z2 = lvZahlen(l.id); return z2.auftrag ? z2.stand.aktuell : null; }}
       zusatz={(l) => [l.werte.ohne_auftrag ? 'ohne Auftrag' : l.werte.ohne_lv ? 'ohne LV' : '', lvZahlen(l.id).auftrag ? `🔒 ${name(lvZahlen(l.id).auftrag!.werte.bieter)}` : l.werte.auftrag_ruht ? 'Auftrag ruht' : 'nicht vergeben'].filter(Boolean).join(' · ')} unter={unter} />
   </>);
 }
