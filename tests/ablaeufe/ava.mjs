@@ -37,6 +37,14 @@ ok(/Schätzung\s*2\.400 €/.test(await k.innerText()), 'LV-Karte rechts: Summe 
 const oz = (await a.locator('.lvt-zeilen .lvt-zeile[data-id] .lvt-oz').allInnerTexts()).map((x) => x.trim());
 ok(oz.join(',') === '01,01.0010,01.0020,01.0030', 'Positionen nach OZ im Baum: ' + oz.join(','));
 ok(/Schätzung\s*2\.400 €/.test(await a.locator('.kennzahlen').innerText()), 'Kennzahl Schätzung in der Leiste');
+// Menge als Rechenweg direkt in der Tabelle (16.12.2026): Ergebnis in der Zelle, Rechenweg an der Position; danach wieder wie vorher
+{ const vorher = (await (await zelle('01.0030', 'Menge')).innerText()).trim();
+  await eintragen('01.0030', 'Menge', '2*3 + 4'); await a.waitForTimeout(300); if (await a.locator('.lvt-edit').count()) await a.keyboard.press('Escape');
+  const S = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte;
+  const q = S.lv_position.find((x) => !x.geloescht && x.werte.oz === '01.0030' && (S.lv.find((l) => l.id === x.werte.lv)?.werte.name ?? '').length);
+  ok((await (await zelle('01.0030', 'Menge')).innerText()).trim() === '10' && S.lv_position.some((x) => !x.geloescht && x.werte.oz === '01.0030' && x.werte.mengen_rechenweg === '2*3 + 4' && x.werte.menge === 10), 'Menge „2*3 + 4“ → 10, Rechenweg an der Position');
+  await eintragen('01.0030', 'Menge', vorher); await a.waitForTimeout(300); if (await a.locator('.lvt-edit').count()) await a.keyboard.press('Escape');
+  ok((await (await zelle('01.0030', 'Menge')).innerText()).trim() === vorher, 'wieder ' + vorher + ' (Zahl löscht den Rechenweg)'); }
 // neue Position unter der markierten: nächste OZ
 await baumZeile('01.0030').click(); await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Position', exact: true }).click();
 await a.locator('.lvt-edit').waitFor(); await a.keyboard.press('Escape');

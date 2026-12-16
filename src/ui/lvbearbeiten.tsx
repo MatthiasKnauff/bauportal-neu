@@ -15,6 +15,7 @@ import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { passt, suchworte } from '../module/ava/suche';
 import { avaSuchtext } from './avasuche';
+import { rechenweg } from '../kern/rechenweg';
 import { For, Show, createEffect, createMemo, createRoot, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
@@ -197,7 +198,13 @@ export const LV_SPALTEN: BaumSpalte[] = [
       aendern(q.id, { bezug: ziel.id }, 'Bezug auf Position');
     } },
   { id: 'menge', titel: 'Menge', breite: 70, rechts: true, wert: (q) => zahlText(q.werte.menge),
-    setzen: (q, t) => { const n = zahlAus(t); if (typeof n === 'string') return n; aendern(q.id, { menge: n }, 'Menge'); } },
+    // Rechenweg direkt in der Zelle (16.12.2026, wie im Aufmaß): „4,5*5 + 2*16,25“ wird Rechenweg der Position, die Menge sein Ergebnis;
+    // eine Zahl ist die Menge (ein alter Rechenweg passt dann nicht mehr und geht weg)
+    roh: (q) => String(q.werte.mengen_rechenweg ?? '').trim() || zahlText(q.werte.menge),
+    setzen: (q, t) => { const n = zahlAus(t);
+      if (typeof n !== 'string') { aendern(q.id, { menge: n, ...(q.werte.mengen_rechenweg ? { mengen_rechenweg: null } : {}) }, 'Menge'); return; }
+      const r = rechenweg(t); if (r.summe == null) return 'Bitte eine Zahl oder einen Rechenweg eintragen, z. B. 12,5 oder 4,5*5 + 2*16,25';
+      aendern(q.id, { menge: Math.round(r.summe * 1000) / 1000, mengen_rechenweg: t.trim() }, 'Menge aus Rechenweg'); } },
   { id: 'einheit', titel: 'EH', breite: 46, wert: (q) => (istZuschlag(q.werte.art) ? '%' : String(q.werte.einheit ?? '')), setzen: (q, t) => aendern(q.id, { einheit: t }, 'Einheit') },
   { id: 'art', titel: 'Art', breite: 38, hilfe: 'N Normal · E Bedarf · A Wahl · P Pauschal · S Stundenlohn · H Hinweistext', wert: (q) => ART_KURZ[String(q.werte.art ?? 'normal')] ?? '',
     setzen: (q, t) => { const w = ART_AUS[t.toUpperCase()]; if (!w) return 'Art: N Normal · E Bedarf · A Wahl · P Pauschal · S Stundenlohn · H Hinweistext'; aendern(q.id, { art: w }, 'Art'); } },
