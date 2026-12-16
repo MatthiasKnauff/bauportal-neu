@@ -5,9 +5,9 @@ import { anzahlMelden } from './ansichtanzahl';
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack, useContext, type JSX } from 'solid-js';
 import { sprungAbholen } from './sprung';
 import { karteSchliessen, setOffenerEintrag } from './adresse';
-import { unwrap } from 'solid-js/store';
+import { unwrap, $RAW } from 'solid-js/store';
 import { ReiterOhneWahl } from './baukasten/kartenrahmen';
-import { Eingabefehler, kopieWerte, pruefeWerte, type ObjektModell, type Werte } from '../kern/modell';
+import { Eingabefehler, kopieWerte, pruefeWerte, type ObjektModell, type Wert, type Werte } from '../kern/modell';
 import { enthaeltDazu, satz, werteIn } from '../kern/filterbedingung';
 import { objektFilter } from './baukasten/objektfilter';
 import { projektId } from './projekt';
@@ -145,9 +145,26 @@ export function ObjektAnsicht(p: {
   });
   // Rechenspalten (Stellschraube rechenSpalten): nur die Tabelle bekommt die Felder und die Zeilen mit ihren Werten
   const mTabelle: ObjektModell = a.rechenSpalten ? { ...m, felder: [...m.felder, ...a.rechenSpalten.map((r) => ({ nurLesen: true, ...r.feld }))] } : m;
-  const tabellenZeilen = createMemo(() => (a.rechenSpalten
-    ? zeilen().map((z) => ({ ...z, werte: { ...z.werte, ...Object.fromEntries(a.rechenSpalten!.map((r) => [r.feld.name, r.wert(z)])) } }))
-    : zeilen()));
+  // dieselbe Zeile bleibt dasselbe Objekt, solange sich weder der Eintrag noch seine Rechenwerte ändern – sonst zeichnete die Tabelle bei
+  // jeder Änderung alle Zeilen neu und eine angefangene Eingabe in der Zelle ginge verloren (Fehler 16.12.2026)
+  const vorige = new Map<string, { z: Zeile; w: Wert[]; aus: Zeile }>();
+  const tabellenZeilen = createMemo(() => {
+    if (!a.rechenSpalten) return zeilen();
+    const l = zeilen().map((z) => {
+      const w = a.rechenSpalten!.map((r) => r.wert(z)), v = vorige.get(z.id);
+      if (v && v.z === z && v.w.every((x, i) => x === w[i])) return v.aus;
+      // liest durch auf den Eintrag (bleibt aktuell), nur die Rechenwerte kommen dazu
+      const extra = Object.fromEntries(a.rechenSpalten!.map((r, i) => [r.feld.name, w[i]!]));
+      const werte = new Proxy(z.werte, { get: (t, k) => (typeof k === 'string' && k in extra ? extra[k] : Reflect.get(t, k)),
+        has: (t, k) => k in extra || Reflect.has(t, k), ownKeys: (t) => [...new Set([...Reflect.ownKeys(t), ...Object.keys(extra)])],
+        getOwnPropertyDescriptor: (t, k) => (typeof k === 'string' && k in extra ? { value: extra[k], enumerable: true, configurable: true } : Reflect.getOwnPropertyDescriptor(t, k)) });
+      // die Tabelle sortiert auf den rohen Daten (unwrap) – auch dort mit den Rechenwerten
+      const roh = () => { const r = unwrap(z); return { ...r, werte: { ...r.werte, ...extra } }; };
+      const aus = new Proxy(z, { get: (t, k) => (k === 'werte' ? werte : k === $RAW ? roh() : Reflect.get(t, k)) });
+      vorige.set(z.id, { z, w, aus }); return aus;
+    });
+    return l;
+  });
   // Kacheln in derselben Sortierung wie die Tabelle – danach blättert auch die Karte
   const kachelZeilen = createMemo(() => sortieren(zeilen(), m, sort()));
   // Die Karte zeigt nur, was zum Zusammenhang gehört: nach dem Wechsel von Projekt oder Version bleibt keine fremde Karte stehen.
