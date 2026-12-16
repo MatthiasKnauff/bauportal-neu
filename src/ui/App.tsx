@@ -41,7 +41,7 @@ import { Verlauf } from './baukasten/verlauf';
 import { WerDarfHier } from './rechte';
 import { NeuImFensterZeigen } from './baukasten/detailkarte';
 import { adresseLesen, offenerEintrag, ortMelden, setKarteSchliessen, verlaufBeobachten, type Ort } from './adresse';
-import { AnsichtZeigen, FENSTER, KarteImFensterZeigen, handyAppVon, karteVon, kartenZusatz, sichtbar } from './ansichten';
+import { AnsichtZeigen, FENSTER, KarteImFensterZeigen, handyAppVon, karteVon, sichtbar } from './ansichten';
 import { Kontextmenue, type Menuepunkt } from './baukasten/kontextmenue';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
@@ -545,7 +545,7 @@ function Portal() {
       <DokumentAblage module={z().module} modul={modul()?.modul} ansicht={ansicht()} />
       <Kopfleiste marke="Bauportal" logo={<KopfLogo />} aktuell={modul()?.modul.name} aktuellId={modul()?.modul.id} aktuellZeichen={modul()?.modul.zeichen} rueckgaengig={rg} onEinstellungen={einstellungenOeffnen} onStart={() => { setModulId(''); setAnsichtId(''); }}
         status={{ text: speicherStand(), art: lage() === 'getrennt' ? 'getrennt' : wartendAnzahl() > 0 ? 'wartet' : 'gut' }}
-        projekt={<Show when={projekte().length || darf('projekt', 'schreiben')}><Projektwahl kartenZusatz={kartenZusatz('projekt')} /></Show>}
+        projekt={<Show when={projekte().length || darf('projekt', 'schreiben')}><Projektwahl /></Show>}
         onSuche={() => setSuche(true)} hilfe={hilfeMenue} hilfeNeu={neuAnzahl() + antworten() + wartende()}
         apps={appsReihe()} aktuellAnsicht={ansichtId()} appAdresse={(id, ans) => `${location.pathname}${id ? `?app=${encodeURIComponent(id)}${ans ? `&ansicht=${encodeURIComponent(ans)}` : ''}` : ''}`} projektName={projektId() && sicht.projekt?.[projektId()!] ? String(sicht.projekt[projektId()!]!.werte.name ?? '') : ''} onApp={(id, ans) => oeffne(id, ans ?? '')}
         benutzer={ich().name} menueFuss={`${String(sicht.rolle?.[ich().rolle]?.werte.titel ?? '')} · Version ${z().version}`}

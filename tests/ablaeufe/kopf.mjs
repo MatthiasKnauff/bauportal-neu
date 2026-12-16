@@ -15,7 +15,7 @@ ok(/Decke über EG/.test(t) && /Leistung · Musterprojekt Wohnhaus/.test(t), 'Su
 await a.screenshot({ path: '/tmp/pruef/kopf-1.png' });
 await d.getByRole('option', { name: /Decke über EG/ }).first().click(); await a.waitForTimeout(900);
 ok(/Bauzeitenplan/.test(await a.locator('.kopf').innerText()) && /Musterprojekt/.test(await a.locator('.kopf').innerText()), 'Sprung: Bauzeitenplan des Projekts');
-ok(/Decke über EG/.test(await a.locator('.platz-rechts').innerText()), 'Sprung: Karte der Leistung rechts');
+ok(await a.locator('.platz-rechts').evaluate((e) => [...e.querySelectorAll('input, button')].some((x) => /Decke über EG/.test(x.value || x.textContent))), 'Sprung: Karte der Leistung rechts');   // der Name steht im Feld (Wert, nicht Text)
 await a.screenshot({ path: '/tmp/pruef/kopf-sprung.png' });
 const h = await (await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage(); h.on('pageerror', (e) => fehler.push(e.message));
 await h.goto(B); await h.getByLabel('Anmeldename').fill('mk'); await h.getByLabel('Kennwort').fill('ein-langes-kennwort'); await h.getByRole('button', { name: 'Anmelden' }).click();

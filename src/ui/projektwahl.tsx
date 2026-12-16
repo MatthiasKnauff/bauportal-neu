@@ -9,7 +9,7 @@ import type { Zeile } from '../kern/befehl';
 import { ausfuehren, sicht, lebende } from './unterbau/abgleich';
 import { darf, ich, istAdmin, modell, neueKennung, ruf } from './unterbau/api';
 import { rolleId } from '../kern/rechte';
-import { Detailkarte, NeuFenster } from './baukasten/detailkarte';
+import { NeuFenster, alsFensterOeffnen } from './baukasten/detailkarte';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import { bauherrVon, projektId, setProjektId } from './projekt';
 import { handy } from './unterbau/geraet';
@@ -44,7 +44,7 @@ export function ProjektFehlt(): JSX.Element {
     <button type="button" class="knopf haupt" onClick={projektwahlOeffnen}>Projekt wählen …</button></Mittetext>;
 }
 
-export function Projektwahl(p: { kartenZusatz: (z: Zeile) => JSX.Element }) {
+export function Projektwahl() {
   let knopf!: HTMLButtonElement;
   const [neu, setNeu] = createSignal<Record<string, string> | null>(null);
   const aktuell = () => (projektId() ? sicht.projekt?.[projektId()!] : undefined);
@@ -57,7 +57,7 @@ export function Projektwahl(p: { kartenZusatz: (z: Zeile) => JSX.Element }) {
         </button>
       </div>
       <Show when={offen()}>
-        <WahlFenster unter={knopf} kartenZusatz={p.kartenZusatz} onZu={() => setOffen(false)} onNeu={(werte) => { setOffen(false); setNeu(werte); }} />
+        <WahlFenster unter={knopf} onZu={() => setOffen(false)} onNeu={(werte) => { setOffen(false); setNeu(werte); }} />
       </Show>
       <Show when={neu()}>{(start) => <NeuFenster modell={modell('projekt')} start={start()} onZu={(id, neu) => { setNeu(null); if (id) { projektWaehlen(id); if (neu !== false) void projektordnerFragen(id); } }} />}</Show>
     </>
@@ -66,9 +66,9 @@ export function Projektwahl(p: { kartenZusatz: (z: Zeile) => JSX.Element }) {
 
 // Projektwahl und Projekteinstellungen in EINEM verschiebbaren, in der Größe änderbaren Fenster: links die Projekte,
 // rechts die Vorschau – oder, mit ✎ / F2, die Einstellungen des Projekts (Projektkarte mit Ordner, Beteiligten, Mitgliedern).
-function WahlFenster(p: { unter?: HTMLElement; kartenZusatz: (z: Zeile) => JSX.Element; onZu: () => void; onNeu: (werte: Record<string, string>) => void }) {
-  const [bearbeiten, setBearbeiten] = createSignal<string | null>(null);
-  const bearbeitet = () => (bearbeiten() ? sicht.projekt?.[bearbeiten()!] : undefined);
+function WahlFenster(p: { unter?: HTMLElement; onZu: () => void; onNeu: (werte: Record<string, string>) => void }) {
+  // ✎ / F2: die eine Projektkarte als Fenster (Entscheidung 15.12.2026) – dieselbe wie in der Verwaltung
+  const bearbeiten = (id: string) => { p.onZu(); alsFensterOeffnen(modell('projekt'), id); };
   const projekte = () => lebende('projekt');
   const mein = (id: string) => lebende('projekt_mitglied').some((m) => m.werte.projekt === id && m.werte.benutzer === ich().id);
   const [q, setQ] = createSignal('');
@@ -120,7 +120,7 @@ function WahlFenster(p: { unter?: HTMLElement; kartenZusatz: (z: Zeile) => JSX.E
     if (e.key === 'ArrowDown') { e.preventDefault(); setSel((i) => Math.min(n - 1, i + 1)); rollen(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((i) => Math.max(0, i - 1)); rollen(); }
     else if (e.key === 'Enter' && gewaehlt()) { e.preventDefault(); waehlen(gewaehlt()!); }
-    else if (e.key === 'F2' && gewaehlt() && !handy()) { e.preventDefault(); setBearbeiten(gewaehlt()!.id); }
+    else if (e.key === 'F2' && gewaehlt() && !handy()) { e.preventDefault(); bearbeiten(gewaehlt()!.id); }
   };
   let liste!: HTMLDivElement;
   const rollen = () => queueMicrotask(() => liste.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }));
@@ -132,7 +132,7 @@ function WahlFenster(p: { unter?: HTMLElement; kartenZusatz: (z: Zeile) => JSX.E
     <Schwebefenster titel="Projekt wählen" schluessel="projektwahl" breite={960} hoehe={600} unter={p.unter} onZu={p.onZu}
       kopfZusatz={<Show when={anlegen}><button type="button" class="knopf klein haupt" onClick={() => p.onNeu({ name: q().trim() })}>＋ Neues Projekt</button></Show>}>
       <div class="pw" ref={rahmen} onKeyDown={taste}>
-        <div class="pw-links" hidden={!breit() && !!bearbeitet()}>
+        <div class="pw-links">
           <input type="search" class="suche" placeholder="Projekt suchen – Nummer, Name oder Adresse" aria-label="Projekt suchen" value={q()} autocomplete="off"
             onInput={(e) => { setQ(e.currentTarget.value); setSel(0); }} />
           <div class="auswahl pw-filter" role="radiogroup" aria-label="Filter">
@@ -144,13 +144,13 @@ function WahlFenster(p: { unter?: HTMLElement; kartenZusatz: (z: Zeile) => JSX.E
               <div class="pw-gruppe">{g.titel}</div>
               <For each={g.zeilen}>{(x) => (
                 <div class="pw-zeile" role="option" aria-selected={gewaehlt()?.id === x.id} classList={{ aktiv: x.id === projektId() }}
-                  onClick={() => waehlen(x)} onMouseMove={() => { if (!bearbeiten()) setSel(reihe().indexOf(x)); }}>
+                  onClick={() => waehlen(x)} onMouseMove={() => setSel(reihe().indexOf(x))}>
                   <button type="button" class="pw-stern" classList={{ an: fav(x.id) }} aria-label={fav(x.id) ? 'Favorit entfernen' : 'Als Favorit oben anheften'}
                     onClick={(e) => { e.stopPropagation(); merken(x.id, { favorit: !fav(x.id) }); }}>{fav(x.id) ? '★' : '☆'}</button>
                   <Show when={projektNummer(x.werte)}><b>{projektNummer(x.werte)}</b></Show>
                   <span class="pw-name">{String(x.werte.name ?? '')}<Show when={x.werte.ort}><small> · {String(x.werte.ort)}</small></Show>
                     <Show when={filter() !== 'meine' && !mein(x.id)}><small title="Projekt anderer Bauleiter:innen"> 👥</small></Show></span>
-                  <Show when={!handy()}><button type="button" class="knopf still klein" aria-label="Bearbeiten" title="Bearbeiten (F2)" onClick={(e) => { e.stopPropagation(); setBearbeiten(x.id); }}>✎</button></Show>
+                  <Show when={!handy()}><button type="button" class="knopf still klein" aria-label="Bearbeiten" title="Bearbeiten (F2)" onClick={(e) => { e.stopPropagation(); bearbeiten(x.id); }}>✎</button></Show>
                 </div>
               )}</For>
             </>}</For>
@@ -162,13 +162,7 @@ function WahlFenster(p: { unter?: HTMLElement; kartenZusatz: (z: Zeile) => JSX.E
           </div>
           <Show when={!handy()}><small class="still-text">↑↓ wählen · Enter öffnen · F2 bearbeiten</small></Show>
         </div>
-        <Show when={bearbeitet()}>{(z) => (
-          <div class="pw-einstellungen">
-            <button type="button" class="knopf klein still" onClick={() => setBearbeiten(null)}>‹ zurück zur Vorschau</button>
-            <Detailkarte modell={modell('projekt')} zeile={z()} zusatz={p.kartenZusatz} />
-          </div>
-        )}</Show>
-        <Show when={breit() && !bearbeitet() && gewaehlt()}>{(x) => (
+        <Show when={breit() && gewaehlt()}>{(x) => (
           <aside class="pw-vorschau" aria-label="Vorschau">
             <iframe class="pw-karte" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Karte" src={karte(x())} />
             <b>{titel(x())}</b>
@@ -179,7 +173,7 @@ function WahlFenster(p: { unter?: HTMLElement; kartenZusatz: (z: Zeile) => JSX.E
               <dt>Stand</dt><dd>{modell('projekt').felder.find((f) => f.name === 'status')!.optionen!.find((o) => o.wert === x().werte.status)?.titel ?? '–'}</dd>
             </dl>
             <div class="pw-knoepfe">
-              <button type="button" class="knopf" onClick={() => setBearbeiten(x().id)}>✎ Bearbeiten</button>
+              <button type="button" class="knopf" onClick={() => bearbeiten(x().id)}>✎ Bearbeiten</button>
               <button type="button" class="knopf" onClick={() => merken(x().id, { favorit: !fav(x().id) })}>{fav(x().id) ? '★ Favorit' : '☆ Favorit'}</button>
             </div>
           </aside>

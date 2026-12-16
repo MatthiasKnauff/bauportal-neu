@@ -142,7 +142,7 @@ import { karteImFenster, setKarteImFenster } from './unterbau/kartendialog';
 import { heuteIso, datumText } from '../kern/datum';
 import { holenText, merkenText } from './unterbau/speicher';
 import { langtextMenue } from './textergaenzung';
-import { AblageVerbindung, Angemeldet, AppBautagebuch, AppBauzeitenplan, Darstellung, KontoAnmeldung, MeinKonto, m365Holen } from './verwaltungsseiten';
+import { AblageVerbindung, Angemeldet, AppBautagebuch, AppBauzeitenplan, Darstellung, KontoAnmeldung, MeinKonto, ProjektAktionen, ProjektOrdnerWahl, m365Holen } from './verwaltungsseiten';
 import { LeereSeite } from './baukasten/leereseite';
 import { projektNummer, projektTitel } from '../kern/werttext';
 import { PartnerportalStand } from './freigaben';
@@ -493,8 +493,8 @@ const ANPASSUNG: Record<string, Anpassung> = {
   importkatalog: { kartenZusatz: (z) => <Show when={darf('importkatalog', 'schreiben')}><ImportKatalogKarte katalog={z} /></Show> },
   projekt: {
     kachel: (z) => <ProjektKachel projekt={z} />,   // Projekte als Karten (wie im bisherigen Bauportal)
-    // Beteiligte vor der Notiz, „Wer arbeitet mit“ danach (01.12.2026); den Projektordner ordnet die Verwaltung zu (Ablage & Server)
-    kartenZusatz: (z) => <Mitglieder projekt={z} />,
+    // Beteiligte vor der Notiz, „Wer arbeitet mit“ danach (01.12.2026); der Projektordner steht in der Karte (Entscheidung 15.12.2026: eine Projektkarte)
+    kartenZusatz: (z) => <><ProjektOrdnerWahl projekt={z} /><Mitglieder projekt={z} /><ProjektAktionen projekt={z} /></>,
     nachNeu: (id) => void projektordnerFragen(id),   // Projektordner nach der Vorlage des Büros (wie bisher)
     kartenEinschub: { Grundstück: (z) => <KatasterHolen projekt={z} />, Termine: (z) => <Beteiligte projekt={z} /> },
     zelle: (f, z) => (f.name === 'status' ? <span class={`marke-${z.werte.status}`}>{f.optionen!.find((o) => o.wert === z.werte.status)?.titel}</span> : undefined),

@@ -34,9 +34,17 @@ ok(/Noch keine Projektteams angelegt|Teams/.test(t) && await d.getByRole('button
 await d.getByRole('button', { name: 'Abbrechen' }).click();
 if (await a.getByRole('alertdialog').count()) { await a.getByRole('alertdialog').getByRole('button', { name: 'Verwerfen' }).click(); await a.waitForTimeout(300); }   // die gewählte Bauherr:in von oben
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Verwaltung$/ }) }).click(); await a.waitForTimeout(600);
+// eine Projektkarte (Entscheidung 15.12.2026): der Ordner steht in der Karte, die Liste unter „Ablage & Server“ entfällt
 await a.getByText('Ablage & Server', { exact: true }).first().click(); await a.waitForTimeout(800);
-const f = a.locator('aside.karte[aria-label="Projektordner"]');
-ok(await f.locator('tr', { hasText: 'Musterprojekt' }).count() === 1 && /nach Projektnummer/.test(await f.locator('tr', { hasText: 'Musterprojekt' }).innerText()), 'Verwaltung: Projektordner je Projekt (leer: nach Projektnummer)');
-ok(await f.getByRole('button', { name: /Ordner für .*Musterprojekt.* wählen/ }).count() === 1, 'Ordner dort wählbar');
+ok(await a.locator('aside.karte[aria-label="Projektordner"]').count() === 0, 'Ablage & Server: keine eigene Projektordner-Liste mehr');
+await a.getByText('Projekte', { exact: true }).first().click(); await a.waitForTimeout(800);
+await a.locator('tr', { hasText: 'Musterprojekt' }).first().click(); await a.waitForTimeout(600);
+{ const o = a.locator('.platz-rechts fieldset.projekt-ordner');
+  ok(await o.count() === 1 && /nach Projektnummer/.test(await o.innerText()) && await o.getByRole('button', { name: /Ordner für .*Musterprojekt.* wählen/ }).count() === 1, 'Verwaltung → Projekte: Ordner in der Projektkarte (leer: nach Projektnummer), wählbar');
+  ok(await a.locator('.platz-rechts .projekt-aktionen').getByRole('button', { name: 'Archivieren' }).count() === 1 && await a.locator('.platz-rechts .projekt-aktionen').getByRole('button', { name: 'Löschen …' }).count() === 1, 'unten in der Karte: Archivieren und Löschen …'); }
+// aus der Kopfleiste: ✎ öffnet dieselbe Karte als Fenster
+await a.locator('.projektwahl-knopf').click(); await a.waitForTimeout(400);
+await a.locator('.pw-zeile', { hasText: 'Musterprojekt' }).first().getByRole('button', { name: 'Bearbeiten' }).click(); await a.waitForTimeout(600);
+ok(await a.locator('.fenster, .schwebefenster').locator('fieldset.projekt-ordner').count() === 1 && await a.getByRole('dialog', { name: 'Projekt wählen' }).count() === 0, 'Kopfleiste ✎: dieselbe Projektkarte als Fenster (mit Ordner)');
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

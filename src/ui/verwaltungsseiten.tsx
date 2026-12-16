@@ -21,6 +21,7 @@ import { VorOrtErkennen } from './vorort';
 import { Rahmen } from './baukasten/rahmen';
 import { MeinOrdnerWahl } from './dateien';
 import { OrdnerFenster } from './ordnerfenster';
+import { projektLoeschenOeffnen } from './projektloeschen';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { pruefzeile } from './baukasten/pruefzeile';
 import { SIGNATUR_PLATZHALTER, SIGNATUR_STANDARD, htmlBereinigen, htmlHatInhalt, signaturHtml, signaturText, textZuHtml } from '../kern/signatur';
@@ -28,34 +29,33 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { SCHRITT_TITEL } from './bautagebuch';
 import { holen, merken } from './unterbau/speicher';
 import { appOeffnen } from './sprung';
-import { nachNummer } from '../kern/werttext';
 
 
-// ---------- Verwaltung → Ablage & Server: Projektordner je Projekt (leer: gefunden nach der Projektnummer) ----------
-function ProjektOrdner() {
-  const [wahl, setWahl] = createSignal<Zeile | null>(null);
-  const projekte = () => lebende('projekt').sort(nachNummer);
-  const setzen = (z: Zeile, ordner: string) => ausfuehren({ objekt: 'projekt', art: 'aendern', objektId: z.id, werte: { ordner } }, ordner ? `Ordner von „${z.werte.name}“ zuordnen` : `Ordner von „${z.werte.name}“: wieder nach Projektnummer`);
-  const schreiben = () => darf('projekt', 'schreiben');
+// ---------- Projektkarte: Ordner auf dem Dateiserver (Entscheidung 15.12.2026: nur noch in der Karte, die Liste unter „Ablage & Server“ entfällt) ----------
+export function ProjektOrdnerWahl(p: { projekt: Zeile }) {
+  const [wahl, setWahl] = createSignal(false);
+  const setzen = (ordner: string) => ausfuehren({ objekt: 'projekt', art: 'aendern', objektId: p.projekt.id, werte: { ordner } }, ordner ? `Ordner von „${String(p.projekt.werte.name ?? '')}“ zuordnen` : `Ordner von „${String(p.projekt.werte.name ?? '')}“: wieder nach Projektnummer`);
   return (
-    <Kartenrahmen label="Projektordner" titel="Projektordner">
-      <p class="still-text klein-text">Ohne Eintrag findet das Bauportal den Ordner über die Projektnummer (Ordner, dessen Name mit ihr beginnt).</p>
-      <table ref={spaltenZiehbar('projektordner')} class="ablagerollen projektordner">
-        <thead><tr><th>Projekt</th><th>Ordner auf dem Dateiserver</th><th /></tr></thead>
-        <tbody>
-          <For each={projekte()}>{(z) => (
-            <tr>
-              <td>{[z.werte.nummer, z.werte.name].filter(Boolean).join(' · ')}</td>
-              <td title={String(z.werte.ordner ?? '')}>{String(z.werte.ordner ?? '') || <span class="still-text">nach Projektnummer</span>}</td>
-              <td><Show when={schreiben()}><span class="reihe knoepfe-zeile">
-                <button class="knopf klein" onClick={() => setWahl(z)} aria-label={`Ordner für ${String(z.werte.name ?? '')} wählen`}>wählen …</button>
-                <Show when={z.werte.ordner}><button class="knopf klein still" title="wieder nach der Projektnummer finden" onClick={() => setzen(z, '')}>✕</button></Show></span></Show></td>
-            </tr>
-          )}</For>
-        </tbody>
-      </table>
-      <Show when={wahl()} keyed>{(z) => <OrdnerFenster start={String(z.werte.ordner ?? '')} onZu={() => setWahl(null)} onWahl={(pfad) => { setWahl(null); setzen(z, pfad); }} />}</Show>
-    </Kartenrahmen>
+    <fieldset class="projekt-ordner"><legend>Ordner auf dem Dateiserver</legend>
+      <div class="reihe"><span title={String(p.projekt.werte.ordner ?? '')}>{String(p.projekt.werte.ordner ?? '') || <span class="still-text">nach Projektnummer</span>}</span>
+        <Show when={darf('projekt', 'schreiben')}><span class="reihe knoepfe-zeile">
+          <button type="button" class="knopf klein" onClick={() => setWahl(true)} aria-label={`Ordner für ${String(p.projekt.werte.name ?? '')} wählen`}>wählen …</button>
+          <Show when={p.projekt.werte.ordner}><button type="button" class="knopf klein still" title="wieder nach der Projektnummer finden (Ordner, dessen Name mit ihr beginnt)" onClick={() => setzen('')}>nach Projektnummer</button></Show></span></Show></div>
+      <Show when={wahl()}><OrdnerFenster start={String(p.projekt.werte.ordner ?? '')} onZu={() => setWahl(false)} onWahl={(pfad) => { setWahl(false); setzen(pfad); }} /></Show>
+    </fieldset>
+  );
+}
+
+/** Unten in der Projektkarte (Entscheidung 15.12.2026): Archivieren und Löschen – derselbe Ort, ob aus der Kopfleiste oder der Verwaltung. */
+export function ProjektAktionen(p: { projekt: Zeile }) {
+  const archiv = () => p.projekt.werte.status === 'archiviert';
+  return (
+    <Show when={darf('projekt', 'schreiben') || darf('projekt', 'loeschen')}>
+      <div class="reihe projekt-aktionen">
+        <Show when={darf('projekt', 'schreiben')}><button type="button" class="knopf klein" onClick={() => ausfuehren({ objekt: 'projekt', art: 'aendern', objektId: p.projekt.id, werte: { status: archiv() ? 'aktiv' : 'archiviert' } }, archiv() ? `„${String(p.projekt.werte.name ?? '')}“ wieder aktiv` : `„${String(p.projekt.werte.name ?? '')}“ archivieren`)}>{archiv() ? 'Wieder aktiv' : 'Archivieren'}</button></Show>
+        <Show when={darf('projekt', 'loeschen')}><button type="button" class="knopf klein gefahr" onClick={() => projektLoeschenOeffnen(p.projekt.id)}>Löschen …</button></Show>
+      </div>
+    </Show>
   );
 }
 
@@ -111,7 +111,7 @@ export function AblageVerbindung() {
           </Show>
         </fieldset>
       )} />
-    )}</Show><AblageRollen /><ProjektOrdner /></section>} />
+    )}</Show><AblageRollen /></section>} />
   );
 }
 
