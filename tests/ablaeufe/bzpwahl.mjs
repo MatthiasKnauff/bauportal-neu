@@ -104,6 +104,12 @@ await zeilen.nth(ra).click(); await a.keyboard.press('Delete'); await a.waitForT
 { const d = a.getByRole('dialog', { name: 'Leistungen löschen' }); if (await d.count()) await d.getByRole('button', { name: 'Gesamtzeit verkürzen' }).click(); }
 await a.getByRole('button', { name: 'In alle 2 Kopien übernehmen' }).click(); await a.waitForTimeout(500);
 ok((await namen()).filter((x) => x === 'Ringanker').length === 0, 'im Master gelöscht → auch in den Kopien');
+// in der letzten Kopie geändert (16.12.2026): „Überall übernehmen“ – in den Master und die andere Kopie
+{ const alle = (await namen()).map((x, i) => [x, i]).filter(([x]) => x === 'Mauerwerk EG'), letzte = alle[alle.length - 1][1];
+  await zeilen.nth(letzte).locator('.bzp-zelle').nth(2).dblclick(); await a.keyboard.press('Control+a'); await a.keyboard.type('9'); await a.keyboard.press('Enter');
+  await a.getByRole('button', { name: 'Überall übernehmen (2)' }).click(); await a.waitForTimeout(500);
+  const d = await zeilen.evaluateAll((l) => l.filter((z) => z.querySelectorAll('.bzp-zelle')[1].textContent.trim() === 'Mauerwerk EG').map((z) => z.querySelectorAll('.bzp-zelle')[2].textContent.trim()));
+  ok(d.length === 3 && d.every((x) => x === '9 T'), 'Dauer in einer Kopie → überall: ' + d.join(', ')); }
 await a.screenshot({ path: '/tmp/pruef/bzpwahl.png' });
 ok(!fehler.length, 'keine Fehler ' + fehler.join(' | '));
 await br.close();

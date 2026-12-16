@@ -462,7 +462,10 @@ export function Balkenplan(p: Mitte) {
   const masterSchritt = ({ wieder, gegen }: { wieder: KernVorlage[]; gegen: KernVorlage[] }) => {
     const r = masterNachziehen(wieder, gegen, { v: V_, l: L_, werte: (id) => sicht.vorgang?.[id]?.werte, linkAlt: (id) => sicht.verknuepfung?.[id]?.werte,
       kopienDer: (id) => vorgaenge().filter((x) => x.werte.kopie_von === id).map((x) => x.id), z: zu(), neu: neueKennung, autom: autom() });
-    if (r) hinweis(`„${r.mname}“ ist Master von ${r.kopien} ${r.kopien === 1 ? 'Kopie' : 'Kopien'}.`, { aktion: { titel: `In ${r.kopien === 1 ? 'die Kopie' : `alle ${r.kopien} Kopien`} übernehmen`, tun: () => ausfuehrenMehrere(r.uebernehmen(), `Änderung am Master „${r.mname}“ in die Kopien übernehmen`) } });
+    if (!r) return;
+    // geändert in einer Kopie oder einer gleich aufgebauten Gruppe (Gebäude, Geschosse, Wohnungen – 16.12.2026): überall übernehmen?
+    if (r.gleich) hinweis(`„${r.mname}“ gibt es noch ${r.kopien === 1 ? 'einmal' : `${r.kopien}-mal`} gleich aufgebaut.`, { aktion: { titel: r.kopien === 1 ? 'Dort auch übernehmen' : `Überall übernehmen (${r.kopien})`, tun: () => ausfuehrenMehrere(r.uebernehmen(), `Änderung in „${r.mname}“ überall übernehmen`) } });
+    else hinweis(`„${r.mname}“ ist Master von ${r.kopien} ${r.kopien === 1 ? 'Kopie' : 'Kopien'}.`, { aktion: { titel: `In ${r.kopien === 1 ? 'die Kopie' : `alle ${r.kopien} Kopien`} übernehmen`, tun: () => ausfuehrenMehrere(r.uebernehmen(), `Änderung am Master „${r.mname}“ in die Kopien übernehmen`) } });
   };
   nachEigenemSchritt.add(masterSchritt); onCleanup(() => nachEigenemSchritt.delete(masterSchritt));
   // Gruppieren …: Gliederung nach Gebäudeteil, Bauphase, Gewerk, Firma neu bilden (im Fenster mit Vorschau)

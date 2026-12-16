@@ -2878,6 +2878,23 @@ test('Bauzeitenplan: Änderung am Master in die Kopien (nur wo die Kopie noch wi
   assert.ok(r); assert.equal(r!.kopien, 2); assert.equal(r!.mname, 'Haus 1');
   assert.deepEqual(r!.uebernehmen(), [{ objekt: 'vorgang', art: 'aendern', objektId: 'A2', werte: { dauer: 6 } }]);   // A3 von Hand geändert: bleibt
   assert.equal(masterNachziehen([{ objekt: 'vorgang', art: 'aendern', objektId: 'A', werte: { pct: 5 } }], [], u), null);
+  // in einer Kopie geändert (16.12.2026): auf Nachfrage in den Master und die übrigen Kopien
+  const rk = masterNachziehen([{ objekt: 'vorgang', art: 'aendern', objektId: 'A3', werte: { dauer: 9 } }], [{ objekt: 'vorgang', art: 'aendern', objektId: 'A3', werte: { dauer: 6 } }], u);
+  assert.equal(rk?.gleich, true); assert.deepEqual(rk!.uebernehmen(), [{ objekt: 'vorgang', art: 'aendern', objektId: 'A', werte: { dauer: 9 } }]);   // A2 von Hand anders: bleibt
+  // gleich aufgebaute Gruppen ohne Duplizieren (Gebäude, Geschosse, Wohnungen): gleiche Ebene, darunter dieselben Leistungen in derselben Folge
+  const g = [{ id: 'H', reihe: 1, ebene: 0 }, { id: 'W1', reihe: 2, ebene: 1 }, { id: 'e1', reihe: 3, ebene: 2 }, { id: 'm1', reihe: 4, ebene: 2 },
+    { id: 'W2', reihe: 5, ebene: 1 }, { id: 'e2', reihe: 6, ebene: 2 }, { id: 'm2', reihe: 7, ebene: 2 }, { id: 'W3', reihe: 8, ebene: 1 }, { id: 'e3', reihe: 9, ebene: 2 }];
+  const gw: Record<string, Record<string, string | number>> = { H: { name: 'Haus' }, W1: { name: 'Wohnung 1' }, W2: { name: 'Wohnung 2' }, W3: { name: 'Wohnung 3' },
+    e1: { name: 'Estrich', dauer: 3 }, m1: { name: 'Maler', dauer: 2 }, e2: { name: 'Estrich', dauer: 2 }, m2: { name: 'Maler', dauer: 2 }, e3: { name: 'Estrich', dauer: 2 } };
+  const ug = { ...u, v: () => g, werte: (id: string) => gw[id] };
+  const rg = masterNachziehen([{ objekt: 'vorgang', art: 'aendern', objektId: 'e1', werte: { dauer: 3 } }], [{ objekt: 'vorgang', art: 'aendern', objektId: 'e1', werte: { dauer: 2 } }], ug);
+  assert.deepEqual([rg?.mname, rg?.kopien, rg?.gleich], ['Wohnung 1', 1, true]);   // Wohnung 3 ist anders aufgebaut
+  assert.deepEqual(rg!.uebernehmen(), [{ objekt: 'vorgang', art: 'aendern', objektId: 'e2', werte: { dauer: 3 } }]);
+  // auch ein umbenannter Eintrag: verglichen wird mit dem vorigen Namen; der Name der Gruppe selbst bleibt eigen
+  gw.m1 = { name: 'Malerarbeiten', dauer: 2 };
+  assert.deepEqual(masterNachziehen([{ objekt: 'vorgang', art: 'aendern', objektId: 'm1', werte: { name: 'Malerarbeiten' } }], [{ objekt: 'vorgang', art: 'aendern', objektId: 'm1', werte: { name: 'Maler' } }], ug)!.uebernehmen(),
+    [{ objekt: 'vorgang', art: 'aendern', objektId: 'm2', werte: { name: 'Malerarbeiten' } }]);
+  assert.equal(masterNachziehen([{ objekt: 'vorgang', art: 'aendern', objektId: 'W1', werte: { name: 'Whg. 1' } }], [{ objekt: 'vorgang', art: 'aendern', objektId: 'W1', werte: { name: 'Wohnung 1' } }], ug), null);
   const { pfeilWege } = await import('../src/module/bauzeitenplan/pfeile');
   const t = new Map([['a', { s: 0, f: 2, kritisch: true, abschnitte: [] }], ['b', { s: 2, f: 4, kritisch: true, abschnitte: [] }]]) as never;
   const p = pfeilWege([{ id: 'l', von: 'a', nach: 'b', art: 'ea', abstand: 0 }], t, new Map([['a', 0], ['b', 1]]), 'kritisch', null, { x: (w) => w * 10, xEnde: (_s, f) => f * 10, h: 30 });

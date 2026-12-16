@@ -1,5 +1,7 @@
 // Master und Kopien im Bauzeitenplan: Eine Änderung am Master geht auf Nachfrage in alle Kopien – reine Rechnung
-// (vorher im Balkenplan selbst). Übernommen wird nur, was in einer Kopie noch so steht wie vorher im Master (von Hand
+// (vorher im Balkenplan selbst). Seit 16.12.2026 auch die Änderung in einer Kopie (in den Master und die übrigen Kopien) und in
+// Gruppen, die es gleich aufgebaut mehrfach gibt, ohne dass sie per Duplizieren entstanden sind (Gebäude, Geschosse, Wohnungen –
+// z. B. aus dem Planungsassistenten oder der Übernahme): gleiche Ebene, darunter dieselben Leistungen in derselben Folge. Übernommen wird nur, was in einer Kopie noch so steht wie vorher im Master (von Hand
 // Geändertes bleibt); der Name der obersten Zeile bleibt in jeder Kopie ihr eigener. Neue Zeilen im Master kommen an die
 // entsprechende Stelle jeder Kopie, gelöschte nehmen ihre Gegenstücke mit (Kette überbrückt wie bei Entf).
 import type { Wert } from '../../kern/modell';
@@ -17,8 +19,42 @@ export interface MasterUmfeld {
   z: W; neu: () => string; autom: boolean;
 }
 
-/** Was ein eigener Schritt für die Kopien bedeutet – null, wenn er keinen Master berührt. */
-export function masterNachziehen(wieder: Befehl[], gegen: Befehl[], u: MasterUmfeld): { mname: string; kopien: number; uebernehmen: () => Vorlage[] } | null {
+/** Wo eine Zeile noch einmal vorkommt: in Master und Kopien (über kopie_von) oder in gleich aufgebauten Gruppen. gruppe: die Gruppe,
+ *  die mehrfach da ist; ziele: die Gegenstücke der Zeile; oben: die Zeile ist selbst die oberste der Gruppe (ihr Name bleibt eigen).
+ *  name: Name einer Zeile (für eine gerade geänderte der vorige). */
+export function gegenstuecke(v: VM[], id: string, name: (id: string) => string): { art: 'master' | 'kopie' | 'gleich'; gruppe: string; ziele: string[]; oben: boolean } | null {
+  const i = v.findIndex((x) => x.id === id); if (i < 0) return null;
+  const r = v[i]!;
+  // Master und Kopien: das Gegenstück im Master, dann in jeder Kopie
+  const imMaster = (k: number) => { const e = v[k]!.ebene; for (let j = k; j >= 0; j--) if (v[j]!.master && v[j]!.ebene <= e && block(v, j) > k) return v[j]!; return undefined; };
+  const m = imMaster(i);
+  const rm = m ? r.id : r.kopieVon ? r.kopieVon : undefined;
+  const mm = m ?? (rm ? imMaster(v.findIndex((x) => x.id === rm)) : undefined);
+  if (mm && rm) {
+    const K = kopienVon(v, mm.id);
+    const ziele = [rm, ...K.map((k) => (rm === mm.id ? k.top : k.glieder.get(rm))).filter((x): x is string => !!x)].filter((x) => x !== r.id);
+    const oben = rm === mm.id;
+    if (ziele.length) return { art: m ? 'master' : 'kopie', gruppe: name(mm.id), ziele, oben };
+  }
+  // gleich aufgebaute Gruppen: von innen nach außen die erste umgebende Gruppe, die es noch einmal gibt
+  const nm = new Map<string, string>(), n = (x: VM) => nm.get(x.id) ?? (nm.set(x.id, name(x.id).trim().toLowerCase()), nm.get(x.id)!);
+  const bau = (g: number) => { const e = block(v, g); if (e - g !== block(v, i0g) - i0g) return ''; return v.slice(g + 1, e).map((x) => `${x.ebene - v[g]!.ebene}:${n(x)}`).join('|'); };
+  let i0g = i;
+  for (let g = i, e = r.ebene + 1; g >= 0; g--) {
+    if (v[g]!.ebene >= e) continue;
+    e = v[g]!.ebene;
+    if (block(v, g) <= g + 1 || block(v, g) <= i) continue;   // keine Gruppe oder die Zeile liegt nicht darin
+    i0g = g; const b = bau(g), off = i - g;
+    const andere = v.map((_, k) => k).filter((k) => k !== g && v[k]!.ebene === e && block(v, k) > k + 1 && bau(k) === b);
+    if (andere.length) return { art: 'gleich', gruppe: name(v[g]!.id), ziele: andere.map((k) => v[k + off]!.id), oben: off === 0 };
+    if (e === 0) break;
+  }
+  return null;
+}
+
+/** Was ein eigener Schritt für die Kopien bedeutet – null, wenn er keinen Master berührt. gleich: geändert in einer Kopie oder einer
+ *  gleich aufgebauten Gruppe (dann „überall“ statt „in die Kopien“). */
+export function masterNachziehen(wieder: Befehl[], gegen: Befehl[], u: MasterUmfeld): { mname: string; kopien: number; gleich?: boolean; uebernehmen: () => Vorlage[] } | null {
   const v = u.v(), l = u.l();
   const aenderungen = wieder.filter((b) => b.objekt === 'vorgang' && b.art === 'aendern' && Object.keys(b.werte ?? {}).some((k) => MASTERFELDER.includes(k)));
   const neue = wieder.filter((b) => b.objekt === 'vorgang' && b.art === 'anlegen' && !b.werte?.kopie_von);
@@ -28,15 +64,16 @@ export function masterNachziehen(wieder: Befehl[], gegen: Befehl[], u: MasterUmf
   const masterVon = (id: string) => { let i = v.findIndex((x) => x.id === id); if (i < 0) return undefined; const e = v[i]!.ebene, an = i;
     for (; i >= 0; i--) if (v[i]!.master && v[i]!.ebene <= e && block(v, i) > an) return v[i]!; return undefined; };
   const name = (id: string) => String(u.werte(id)?.name ?? '');
-  const befehle: Vorlage[] = [], spaeter: (() => Vorlage[])[] = []; let kopien = 0, mname = '';
+  // für den Vergleich des Aufbaus zählt bei den gerade geänderten Zeilen ihr voriger Name
+  const vorher = (id: string) => { const g = gegen.find((x) => x.objektId === id && x.werte && 'name' in x.werte); return g ? String(g.werte!.name ?? '') : name(id); };
+  const befehle: Vorlage[] = [], spaeter: (() => Vorlage[])[] = []; let kopien = 0, mname = '', gleich = false;
   for (const b of aenderungen) {
-    const m = masterVon(b.objektId); if (!m) continue;
-    const K = kopienVon(v, m.id); if (!K.length) continue;
-    kopien = K.length; mname = name(m.id);
-    const alt = gegen.find((g) => g.objektId === b.objektId)?.werte ?? {};
-    for (const k of K) {
-      const ziel = k.glieder.get(b.objektId), z0 = ziel ? u.werte(ziel) : undefined; if (!ziel || !z0) continue;
-      const w = Object.fromEntries(Object.entries(b.werte ?? {}).filter(([f]) => MASTERFELDER.includes(f) && !(f === 'name' && b.objektId === m.id) && (z0[f] ?? null) === (alt[f] ?? null)));
+    const g = gegenstuecke(v, b.objektId, vorher); if (!g) continue;
+    kopien = Math.max(kopien, g.ziele.length); mname = g.gruppe; gleich = g.art !== 'master';
+    const alt = gegen.find((x) => x.objektId === b.objektId)?.werte ?? {};
+    for (const ziel of g.ziele) {
+      const z0 = u.werte(ziel); if (!z0) continue;
+      const w = Object.fromEntries(Object.entries(b.werte ?? {}).filter(([f]) => MASTERFELDER.includes(f) && !(f === 'name' && g.oben) && (z0[f] ?? null) === (alt[f] ?? null)));
       if (Object.keys(w).length) befehle.push({ objekt: 'vorgang', art: 'aendern', objektId: ziel, werte: w });
     }
   }
@@ -59,5 +96,5 @@ export function masterNachziehen(wieder: Befehl[], gegen: Befehl[], u: MasterUmf
     befehle.push(...loeschen(v, l, gegenstuecke, u.z, u.neu, u.autom));   // wie Entf: Kette überbrücken, Verknüpfungen mit weg
   }
   if (!befehle.length && !spaeter.length) return null;
-  return { mname, kopien, uebernehmen: () => [...befehle, ...spaeter.flatMap((f) => f())] };
+  return { mname, kopien, ...(gleich ? { gleich } : {}), uebernehmen: () => [...befehle, ...spaeter.flatMap((f) => f())] };
 }
