@@ -38,6 +38,8 @@ ok(await aufmass() === 1 && await her.count() === 1, 'und wieder hin');
 { const l = a.getByRole('toolbar', { name: 'Menüleiste' }); const k = l.getByRole('button', { name: 'Rechnung in den Papierkorb' });
   ok(await k.count() === 1, 'Aufmaß: „Rechnung in den Papierkorb“ bei der letzten offenen Rechnung'); await k.click(); await a.waitForTimeout(500);
   const S = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte;
-  ok(S.rechnung.filter((x) => !x.geloescht && x.werte.lv === S.lv_position.find((q) => q.id === p1)?.werte.lv).length === 0, 'Rechnung gelöscht'); }
+  const lvId = S.lv_position.find((q) => q.id === p1)?.werte.lv;
+  ok(S.rechnung.filter((x) => !x.geloescht && x.werte.lv === lvId).length === 0, 'Rechnung gelöscht');
+  ok(S.aufmass.filter((x) => !x.geloescht && x.werte.lv === lvId).length === 0, 'ihr Aufmaß ist mit weg (16.12.2026)'); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

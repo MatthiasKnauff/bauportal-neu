@@ -15,7 +15,7 @@ import { angeboteVon, bedingungenVon, epVon } from './avadaten';
 import { sicherheitStand } from '../module/ava/rechnung';
 import { geld } from '../kern/werttext';
 export { epVon };
-import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { hinweis } from './unterbau/meldungen';
 import { heuteIso as heute, heuteIso } from '../kern/datum';
 
@@ -40,11 +40,15 @@ export function zuruecknehmbar(r: Zeile): boolean {
 }
 /** Löschen geht bei der letzten Rechnung des LV, solange sie nicht geprüft ist (nach „Prüfung zurücknehmen“ wieder) – in Rechnungen und Aufmaß gleich (16.12.2026). */
 export const rechnungLoeschbar = (r: Zeile | undefined | null): boolean => !!r && !istGeprueft(r) && rechnungenVon(String(r.werte.lv ?? '')).at(-1)?.id === r.id;
-/** Die Rechnung mit ihren Mengen laut Firma und Zeilen in den Papierkorb – ein Schritt, ein Rückgängig. Ihre Aufmaßzeilen bleiben (sie zählen dann zur nächsten). */
+/** Die Rechnung mit ihren Mengen laut Firma, Zeilen und ihrem Aufmaß in den Papierkorb – ein Schritt, ein Rückgängig (16.12.2026: das Aufmaß
+ *  blieb vorher stehen und zählte ohne Rechnung weiter). Zum Aufmaß gehören die ihr zugeordneten Zeilen und die laufenden des LV ohne Rechnung –
+ *  sie gehören zur offenen letzten Rechnung. */
 export function rechnungWegwerfen(r: Zeile): void {
   if (!rechnungLoeschbar(r)) return;
   const weg = (objekt: string, Z: Zeile[]): Vorlage[] => Z.map((x) => ({ objekt, art: 'loeschen' as const, objektId: x.id }));
-  ausfuehrenMehrere([...weg('rechnungsmenge', lebendeMit('rechnungsmenge', 'rechnung', r.id)), ...weg('rechnungszeile', zeilenDer(r)), { objekt: 'rechnung', art: 'loeschen', objektId: r.id }], 'Rechnung in den Papierkorb');
+  const aufmass = lebendeMit('aufmass', 'lv', String(r.werte.lv ?? '')).filter((z) => z.werte.rechnung === r.id || (!z.werte.rechnung && ketteVon(r) !== null));
+  ausfuehrenMehrere([...weg('aufmass', aufmass), ...weg('rechnungsmenge', lebendeMit('rechnungsmenge', 'rechnung', r.id)), ...weg('rechnungszeile', zeilenDer(r)), { objekt: 'rechnung', art: 'loeschen', objektId: r.id }], 'Rechnung in den Papierkorb');
+  hinweis(`Rechnung${aufmass.length ? ` mit ${aufmass.length} Aufmaßzeile${aufmass.length === 1 ? '' : 'n'}` : ''} im Papierkorb.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
   if (rechnungWahl() === r.id) setRechnungWahl(null);
 }
 /** Prüfung abschließen: laufende Aufmaßzeilen gehören dann zu dieser Rechnung, der geprüfte Leistungsstand steht fest. */

@@ -18,7 +18,7 @@ import type { Mitte } from './baukasten/anpassung';
 import { LV_SPALTEN, LvBaum, lvBlaettern, lvSpalteLesen, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
 import { rechenweg } from '../kern/rechenweg';
 import { geld as eur } from '../kern/werttext';
-import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { nachtragAnlegen } from './avadaten';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -179,6 +179,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
       { titel: `nur in ${rechnungKurz(a.r()!, a.rechnungen())}`, zeichen: 'aufmass', gruppe: 'Zeigen', an: nurRechnung(), tun: () => setNurRechnung(true) }] : []),
   ];
   const [nurRechnung, setNurRechnung] = createSignal(false);
+  const verwaist = () => (lv() ? lebendeMit('aufmass', 'lv', lvId()) : []);
   const mitAufmass = () => { const r = a.r(); if (!nurRechnung() || !r) return null;
     const ids = new Set(lebende('aufmass').filter((z) => z.werte.lv === lvId() && (z.werte.rechnung === r.id || (!z.werte.rechnung && !istGeprueft(r)))).map((z) => String(z.werte.position)));
     return (q: Zeile) => ids.has(q.id); };
@@ -195,6 +196,11 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
         <RechnungsLeiste rechnungen={a.rechnungen()} gewaehlt={a.r()} onWahl={setRechnungWahl} leer="Noch keine Rechnung – Aufmaß gibt es nur zu einer Rechnung; unter „Rechnungen“ eine anlegen.">
           <Show when={a.r() && lv()}><span class="am-einlesen"><AufmassEinlesen lv={lv()!} rechnung={a.r()!} positionen={positionen()} mengen={a.firma()} /></span></Show>
         </RechnungsLeiste>
+        {/* Aufmaß ohne jede Rechnung (16.12.2026: blieb nach dem Löschen der Rechnung stehen) – zählt nirgends, lässt sich hier entfernen */}
+        <Show when={!a.rechnungen().length && verwaist().length && darf('aufmass', 'loeschen')}><div class="hinweis-kasten lvt-hinweis-oben reihe">
+          <span>{verwaist().length} {verwaist().length === 1 ? 'Aufmaßzeile gehört' : 'Aufmaßzeilen gehören'} zu keiner Rechnung mehr (die Rechnung wurde gelöscht).</span>
+          <button type="button" class="knopf klein" onClick={() => { ausfuehrenMehrere(verwaist().map((z) => ({ objekt: 'aufmass', art: 'loeschen' as const, objektId: z.id })), 'Aufmaß ohne Rechnung entfernen');
+            hinweis('Aufmaß ohne Rechnung im Papierkorb.', { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); }}>Entfernen</button></div></Show>
         <Show when={a.fest()}><p class="hinweis-kasten lvt-hinweis-oben">🔒 {String(a.r()!.werte.nummer ?? 'Diese Rechnung')} ist geprüft – das Aufmaß steht fest. Ändern erst nach „Prüfung zurücknehmen“ (nur bei der letzten).</p></Show>
         <Show when={a.r() && !nachAufmass(a.r()!)}><p class="hinweis-kasten lvt-hinweis-oben">{rechnungTitel(a.r()!, a.rechnungen())} wird ohne Aufmaß geprüft ({a.r()!.werte.art === 'stundenlohn' ? 'Stundenzettel' : 'Betrag oder Positionen von Hand'}) – unter „Rechnungen“.</p></Show>
         <RuhtHinweis lv={lv()} />
