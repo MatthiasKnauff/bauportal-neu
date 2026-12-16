@@ -328,6 +328,9 @@ export const angebot: ObjektModell = {
     { name: 'kennung', titel: 'Kennung (GAEB)', art: 'text', verborgen: true },
     // Online-Angebot im Partnerportal (06.12.2026): Stand und was die Bieter:in zusätzlich anbietet – nur lesen, es kommt aus dem Portal
     { name: 'online', titel: 'Online-Angebot', art: 'text', nurLesen: true, kartenBreite: 6, gruppe: 'Angebot' },
+    // ungeprüft bis zur Freischaltung (16.12.2026): ein Online-Angebot sieht erst ein:e Mitarbeiter:in an – vorher rot im Preisspiegel, keine Vergabe;
+    // jeder neue Stand aus dem Partnerportal hebt die Freischaltung wieder auf
+    { name: 'online_frei', titel: 'Online-Angebot freigeschaltet', art: 'text', nurLesen: true, kartenBreite: 6, gruppe: 'Angebot' },
     { name: 'online_zusatz', titel: 'Zusätzliche Positionen der Bieter:in', art: 'langtext', nurLesen: true, gruppe: 'Angebot' },
   ],
 };

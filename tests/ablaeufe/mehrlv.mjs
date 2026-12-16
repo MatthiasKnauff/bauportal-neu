@@ -28,6 +28,7 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Aussch
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
 const name = (l) => [l.werte.nummer, l.werte.name].filter(Boolean).join(' ');
 await a.locator('.vr-lvwahl .auswahlliste-knopf').click();   // LV-Auswahl oben als Dropdown, vorne Häkchen zum Mitverschicken
+ok(await a.locator('.auswahlliste-haken:checked').count() === 1, 'das offene LV ist von Anfang an angehakt (16.12.2026)');
 await a.getByRole('checkbox', { name: new RegExp(`^${name(l1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}.*mitverschicken`) }).check();
 await a.getByRole('checkbox', { name: new RegExp(`^${name(l2).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}.*mitverschicken`) }).check();
 ok(await a.locator('.auswahlliste-fenster').count() === 1, 'Häkchen lassen das Dropdown offen');
@@ -90,7 +91,7 @@ const zweite = (await a.getByRole('option').nth(1).innerText()).split(' · ')[0]
 await a.locator('.auswahlliste-haken').nth(0).check(); await a.locator('.auswahlliste-haken').nth(1).check(); await a.waitForTimeout(400);
 ok(await a.locator('.vm').count() === 1, 'zwei Häkchen: gemeinsamer Versand');
 await a.locator('.auswahlliste-haken').nth(0).uncheck(); await a.waitForTimeout(400);
-ok(await a.locator('.vm').count() === 0 && await a.locator('.auswahlliste-haken:checked').count() === 0, 'Häkchen des ersten LV entfernt: wieder ein LV');
+ok(await a.locator('.vm').count() === 0 && await a.locator('.auswahlliste-haken:checked').count() === 1, 'Häkchen des ersten LV entfernt: wieder ein LV (nur sein Häkchen steht)');
 await a.keyboard.press('Escape');
 ok((await a.locator('.vr-lvwahl .auswahlliste-knopf').innerText()).includes(zweite), 'das übrige LV ist jetzt gewählt: ' + zweite);
 // Bieter:innen auch im gemeinsamen Versand hinzufügen (Fehler 14.12.2026: ging nur bei einem LV) – die Firma kommt in alle gewählten LVs

@@ -171,6 +171,19 @@ ok(/ist abgegeben/.test(await text()) && await g.getByLabel('Einheitspreis 01.00
 ok(/Schneefanggitter/.test(await text()) && /4\.908,00/.test(await text()), 'zusätzliche Position und Summe (120 × 25,40 + 1.500 + 12 × 30)');
 const an = (await S()).angebot.find((x) => x.id === ang)?.werte;
 ok(/abgegeben am/.test(String(an?.online ?? '')) && !!an?.eingang && an?.nachlass === 2, 'Bauportal: abgegeben, Eingang, Nachlass');
+// ungeprüft bis zur Freischaltung (16.12.2026): rot im Preisspiegel, Vergabe gesperrt; „Freischalten“ nimmt es auf
+ok(!an?.online_frei, 'Online-Angebot noch nicht freigeschaltet');
+{ const lvName = String((await S()).lv.find((x) => x.id === lv)?.werte.name ?? '');
+  await a.goto(B); await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).first().click(); await a.waitForTimeout(400);
+  await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(800);
+  await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await a.waitForTimeout(400);
+  const r = a.locator('.lvt-lv', { hasText: lvName }); if (await r.count()) { await r.first().click(); await a.waitForTimeout(400); }
+  await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click(); await a.locator('.lvt-tabelle').waitFor(); await a.waitForTimeout(500);
+  const kopf = a.locator('.ps-kopf-bieter', { has: a.locator('.ps-ungeprueft') });
+  ok(await kopf.count() === 1, 'Preisspiegel: die Spalte des Online-Angebots rot „ungeprüft“');
+  await kopf.click(); await a.waitForTimeout(300);
+  await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Freischalten' }).click(); await a.waitForTimeout(600);
+  ok(!!(await S()).angebot.find((x) => x.id === ang)?.werte.online_frei && await a.locator('.ps-ungeprueft').count() === 0, 'Freischalten: nicht mehr ungeprüft (mit Datum und Name)'); }
 ok(/Schneefanggitter/.test(String(an?.online_zusatz ?? '')) && /verzinkt, mit Halterungen/.test(String(an?.online_zusatz ?? '')), 'Bauportal: zusätzliche Position mit Langtext am Angebot');
 // Angebots-PDF (Wunsch 07.12.2026): Quittung mit Unterschrift und alle Unterlagen in einem PDF im Angebotsordner
 { const d = (await S()).dokument?.filter((x) => !x.geloescht && /online abgegeben\)\.pdf$/.test(String(x.werte.name ?? ''))) ?? [];

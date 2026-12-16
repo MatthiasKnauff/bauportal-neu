@@ -722,10 +722,12 @@ export function Versand(p: Mitte): JSX.Element {
   const bieter = createMemo(() => (lv() ? angeboteVon(lv()!.id) : []));
   const z = createMemo(() => ruecklaufZaehlen(bieter()));
   const [dazu, setDazu] = createSignal(false);
-  /** Häkchen an den LVs im Baum (wie bisher): ab zwei die Bieter:innen aller zusammen – eine Mail je Firma. Das erste Häkchen nimmt das offene LV mit. */
+  /** Häkchen an den LVs im Baum (wie bisher): ab zwei die Bieter:innen aller zusammen – eine Mail je Firma. Das offene LV ist von Anfang an
+   *  angehakt (Wunsch 16.12.2026) – das erste weitere Häkchen nimmt es mit. */
   const [mehr, setMehr] = createSignal<string[]>([]);
   const wahlLvs = () => (mehr().length > 1 ? mehr().map((id) => sicht.lv?.[id]).filter((x): x is Zeile => !!x && !x.geloescht) : lv() ? [lv()!] : []);
-  const haken = { an: (id: string) => mehr().includes(id), onHaken: (id: string, an: boolean) => setMehr((m) => {
+  const haken = { an: (id: string) => (mehr().length ? mehr().includes(id) : id === lv()?.id), onHaken: (id: string, an: boolean) => setMehr((m) => {
+    if (!m.length && !an && id === lv()?.id) return m;   // das offene LV allein bleibt angehakt – es ist das LV der Seite
     const n = m.filter((x) => x !== id);
     if (!an) { if (n.length === 1) { lvWaehlen(p, n[0]!); return []; } return n; }   // bleibt eins übrig: das ist dann das LV der Seite
     return [...(n.length === 0 && lv() && lv()!.id !== id ? [lv()!.id] : n), id].slice(0, 12);

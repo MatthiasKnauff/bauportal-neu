@@ -3823,3 +3823,6 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .lva-marke.projekt { background: var(--akzent-hell); color: var(--akzent); }
 .lva-marke.plan { background: color-mix(in srgb, var(--gut, #15803d) 12%, var(--flaeche)); color: var(--gut, #15803d); cursor: pointer; font: inherit; font-size: calc(12 * var(--px)); }
 .lva-stand { font-size: calc(12.5 * var(--px)); color: var(--text-still); align-self: center; } .lva-stand b { color: var(--gut, #15803d); }
+/* Online-Angebot ungeprüft bis zur Freischaltung (16.12.2026) */
+.ps-ungeprueft { display: block; color: var(--gefahr); font-weight: 700; font-size: calc(10.5 * var(--px)); text-transform: uppercase; letter-spacing: .03em; }
+.ps-ungeprueft-hinweis { border-left: 4px solid var(--gefahr); background: color-mix(in srgb, var(--gefahr) 8%, var(--flaeche)); padding: calc(8 * var(--px)) calc(10 * var(--px)); border-radius: calc(6 * var(--px)); }

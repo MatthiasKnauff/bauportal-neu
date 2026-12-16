@@ -30,6 +30,7 @@ export async function angebotUebernehmen(db: Db, register: Modulregister, befehl
   const zusatz = [...(e.zusatz ?? []).map((z) => `${z.kurztext} – ${z.menge ?? 1} ${z.einheit || 'psch'} à ${euro(z.ep)}${z.langtext ? `\n   ${z.langtext.replace(/\n/g, '\n   ')}` : ''}`), ...(e.bemerkung ? [`Bemerkung: ${e.bemerkung}`] : [])].join('\n');
   await befehl('angebot', 'aendern', String(a.id), {
     online: e.fertig ? `abgegeben am ${zeitBerlin(e.fertig)}` : `in Arbeit – zuletzt gespeichert ${zeitBerlin(e.geaendert ?? new Date().toISOString())}`,
+    online_frei: null,   // neuer Stand: erst wieder ansehen und freischalten (16.12.2026)
     online_zusatz: zusatz || null, nachlass: e.nachlass ?? null, skonto: e.skonto ?? null, skonto_tage: e.skonto_tage ?? null,
     ...(e.fertig ? { eingang: tagBerlin(e.fertig) } : {}) });
   return true;

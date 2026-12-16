@@ -23,8 +23,8 @@ import { druckOeffnen } from './druck';
 import { NICHT_GRUENDE } from '../module/ava/beipackzettel';
 import { ergaenzungen } from '../kern/textergaenzung';
 import { fehlendeAngaben, fehlendeText } from '../module/ava/bieterangaben';
-import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
-import { darf, modell, neueKennung, ruf } from './unterbau/api';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
+import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { freigeben } from './freigaben';
 import { verweisNeu } from './baukasten/feld';
 import { hinweis } from './unterbau/meldungen';
@@ -32,6 +32,7 @@ import { datumText, heuteIso as heute } from '../kern/datum';
 import { abweichungHtml, abweichungProzent } from '../kern/abweichung';
 import { holenText, merkenText } from './unterbau/speicher';
 import { ruhenderAuftrag, vergabeAufheben } from './vergabeaufheben';
+import { freischaltText, onlineUngeprueft } from '../module/ava/onlineangebot';
 
 /** Gewählte Bieter:in im Preisspiegel (Klick auf den Spaltenkopf, wie bisher) – rechts steht ihre Karte. */
 export const [psAngebot, setPsAngebot] = createSignal<string | null>(null);
@@ -80,7 +81,8 @@ export function Preisspiegel(m: Mitte): JSX.Element {
   const bieterSpalte = (a: Zeile): BaumSpalte => ({
     id: `a:${a.id}`, titel: name(a.werte.bieter), breite: 108, rechts: true, frei: true,
     kopf: () => <span class="ps-kopf-bieter" classList={{ aus: a.werte.ausgeschlossen === true, gewaehlt: psAngebot() === a.id }} role="button" tabIndex={0} title={`${a.werte.ausgeschlossen === true ? 'ausgeschlossen – nicht gewertet' : 'Klick: Angaben zum Angebot rechts'}${telefon(a)}`}
-      onClick={(e) => { e.stopPropagation(); setLvZeiger(null); setPsAngebot(a.id); m.detailsZeigen?.(); }}>{name(a.werte.bieter)}{a.werte.beauftragt === true ? ' ✓' : ''}</span>,
+      onClick={(e) => { e.stopPropagation(); setLvZeiger(null); setPsAngebot(a.id); m.detailsZeigen?.(); }}>{name(a.werte.bieter)}{a.werte.beauftragt === true ? ' ✓' : ''}
+      <Show when={onlineUngeprueft(a.werte)}><small class="ps-ungeprueft" title="Online abgegeben, noch nicht angesehen – erst freischalten, dann zählt es für die Vergabe">ungeprüft</small></Show></span>,
     wert: (q) => { const e = preis(a.id, q.id); return e == null ? '' : `${eur(e)}${istZuschlag(q.werte.art) ? ' %' : ''}`; }, roh: (q) => zahlText(preis(a.id, q.id)),
     // Bieterangaben (wie bisher): die Angabe der Bieter:in – fehlt sie, gilt der Vorschlag des Büros als angeboten (VHB 213 Nr. 8)
     hinweis: (q) => {
@@ -130,6 +132,10 @@ export function Preisspiegel(m: Mitte): JSX.Element {
   const knoepfe = () => [
     ...(darf('angebot', 'schreiben') && (lv() ? !vergeben() : !!projektId()) ? [{ titel: 'Angebot', zeichen: 'import', gruppe: 'Neu', tun: einlesen }] : []),
     ...(darf('angebot', 'schreiben') && lv() && !vergeben() ? [{ titel: 'Bieter:in', zeichen: 'person_neu', gruppe: 'Neu', tun: () => setBieterOffen(true) }] : []),
+    // Online-Angebot freischalten (16.12.2026): für das rechts gewählte, solange es ungeprüft ist
+    ...(darf('angebot', 'schreiben') && ang().some((x) => onlineUngeprueft(x.werte)) ? [{ titel: 'Freischalten', zeichen: 'haken', gruppe: 'Vergabe',
+      gesperrt: !ang().some((x) => x.id === psAngebot() && onlineUngeprueft(x.werte)), hinweis: 'Das rechts gewählte Online-Angebot ist angesehen – es zählt dann für die Vergabe',
+      tun: () => { const x = ang().find((y) => y.id === psAngebot()); if (x) onlineFreischalten(x); } }] : []),
     ...(lv() ? [{ titel: 'Besprechung', zeichen: 'vertrag', gruppe: 'Vergabe', gesperrt: !ang().length, tun: () => { const a = ang().find((x) => x.id === psAngebot()) ?? ang().find((x) => x.werte.beauftragt === true) ?? ang().find((x) => wVon(x)?.rang === 1); if (a) besprechungOeffnen(a); } }] : []),
     // Freigabe der Vergabe durch die Bauherr:in online (08.12.2026): Link über das Partnerportal; auf Papier über Drucken → Vergabevorschlag
     ...(lv() && darf('freigabe', 'schreiben') ? [{ titel: 'Freigabe Bauherr:in', zeichen: 'senden', gruppe: 'Vergabe', gesperrt: !ang().length, hinweis: ang().length ? 'Den Vergabevorschlag online freigeben lassen' : 'erst mit Angeboten',
@@ -179,10 +185,18 @@ export function BieterDazu(p: { lv: Zeile; onZu: () => void; vorgabe?: Record<st
   );
 }
 
+/** Online-Angebot freischalten (16.12.2026): angesehen – zählt jetzt im Preisspiegel und darf vergeben werden; Rückgängig wie überall. */
+export function onlineFreischalten(a: Zeile): void {
+  ausfuehren({ objekt: 'angebot', art: 'aendern', objektId: a.id, werte: { online_frei: freischaltText(new Date(), ich().name) } }, `Online-Angebot von ${name(a.werte.bieter)} freigeschaltet`);
+  hinweis(`Online-Angebot von ${name(a.werte.bieter)} freigeschaltet.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+}
+
 /** Vergeben (wie bisher nach dem Preisspiegel): an wen, Summe nach Nachlass, Auftragsdatum. */
 export function VergabeFenster(p: { lv: Zeile; angebot: Zeile; summe: number; onZu: () => void }) {
   const [datum, setDatum] = createSignal(heute());
+  const ungeprueft = () => onlineUngeprueft(sicht.angebot?.[p.angebot.id]?.werte ?? p.angebot.werte);
   const ok = () => {
+    if (ungeprueft()) return;
     const bieter = name(p.angebot.werte.bieter), summe = p.summe;
     // ruht ein Auftrag an eine andere Firma (Vergabe aufgehoben, Nachträge/Rechnungen geblieben), gehörten die sonst plötzlich zur neuen
     const ruht = ruhenderAuftrag(p.lv);
@@ -196,8 +210,10 @@ export function VergabeFenster(p: { lv: Zeile; angebot: Zeile; summe: number; on
     hinweis(`Vergeben an ${bieter} – ${eur(summe)} € netto. Bauvertrag oder Auftragsschreiben unter „Aufträge“.`);
   };
   return (
-    <Dialog titel="Vergeben" onAbbrechen={p.onZu} knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" onClick={ok}>Vergeben</button></>}>
+    <Dialog titel="Vergeben" onAbbrechen={p.onZu} knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" disabled={ungeprueft()} title={ungeprueft() ? 'Erst das Online-Angebot ansehen und freischalten' : undefined} onClick={ok}>Vergeben</button></>}>
       <div class="formular">
+        <Show when={ungeprueft()}><p class="ps-ungeprueft-hinweis">Das Online-Angebot ist noch <b>ungeprüft</b> – erst ansehen, dann freischalten. Vorher wird nicht vergeben.
+          <Show when={darf('angebot', 'schreiben')}> <button type="button" class="knopf klein" onClick={() => onlineFreischalten(p.angebot)}>Freischalten</button></Show></p></Show>
         <p>An <b>{name(p.angebot.werte.bieter)}</b> · Wertung netto <b>{eur(p.summe)} €</b></p>
         <FeldEingabe feld={{ name: 'auftragsdatum', titel: 'Auftrag vom', art: 'datum' }} wert={datum()} onWert={(w) => setDatum(String(w ?? heute()))} />
         <p class="still-text">Danach sind die Positionen Vertragsinhalt (Änderungen als Nachtrag) und die Angebote stehen fest. „Vergabe aufheben“ nimmt das zurück.</p>
