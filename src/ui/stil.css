@@ -227,6 +227,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .unterliste li { border: 1px solid var(--rand); border-radius: calc(calc(9 * var(--px)) * var(--rund)); padding: calc(5 * var(--px)) calc(6 * var(--px)); background: var(--flaeche); }
 .unterliste li.erledigt .unterliste-zeile input, .unterliste li.erledigt .unterliste-text { text-decoration: line-through; color: var(--text-still); }
 .unterliste-zeile { display: flex; align-items: center; gap: calc(6 * var(--px)); }
+.unterliste-griff { cursor: grab; color: var(--text-still); user-select: none; padding: 0 calc(2 * var(--px)); } .unterliste li.ziel { outline: 2px dashed var(--akzent); }
 .unterliste-zeile input { flex: 1; min-width: 0; min-height: calc(30 * var(--px)); border: 0; background: transparent; padding: 0 calc(4 * var(--px)); font: inherit; }
 .unterliste-text { flex: 1; min-width: 0; min-height: calc(30 * var(--px)); border: 0; background: transparent; padding: calc(5 * var(--px)) calc(4 * var(--px)); font: inherit; line-height: 1.35; resize: none; overflow: hidden; box-sizing: border-box; }
 .unterliste-text:focus { outline: 2px solid var(--akzent); border-radius: calc(calc(5 * var(--px)) * var(--rund)); }
@@ -353,13 +354,13 @@ main { flex: 1; min-height: 0; display: flex; }
 .auswahlliste-fenster.blatt [role=listbox] { flex: 1; max-height: none; min-height: 0; }
 .auswahlliste-fenster.blatt [role=option] { min-height: calc(40 * var(--px)); display: flex; align-items: center; }
 .auswahlliste-blattkopf { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--px)); padding: calc(2 * var(--px)) calc(4 * var(--px)); }
-.auswahlliste-fenster [role=option] { padding: calc(7 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); cursor: pointer; display: flex; align-items: baseline; }
+.auswahlliste-fenster [role=option] { padding: calc(4 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); cursor: pointer; display: flex; align-items: baseline; }
 .auswahlliste-fenster [role=option].zeiger { background: var(--still); }
 .auswahlliste-fenster [role=option].gewaehlt { color: var(--akzent); font-weight: 600; }
 /* Stellschrauben zahl und aktionen: Zahl vorn im Knopf, Befehle abgesetzt unter der Liste */
 .auswahlliste-zahl { flex: none; min-width: calc(24 * var(--px)); height: calc(24 * var(--px)); border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); background: var(--gut); color: #fff; font-weight: 700; font-size: calc(13 * var(--px)); display: grid; place-items: center; }
 .auswahlliste-aktionen { display: flex; flex-direction: column; margin-top: calc(4 * var(--px)); padding-top: calc(4 * var(--px)); border-top: 1px solid var(--rand); }
-.auswahlliste-aktionen button { padding: calc(7 * var(--px)) calc(10 * var(--px)); border: 0; background: transparent; border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); text-align: left; cursor: pointer; color: var(--text); font: inherit; }
+.auswahlliste-aktionen button { padding: calc(4 * var(--px)) calc(10 * var(--px)); border: 0; background: transparent; border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); text-align: left; cursor: pointer; color: var(--text); font: inherit; }
 .auswahlliste-aktionen button:hover:not(:disabled) { background: var(--still); } .auswahlliste-aktionen button:disabled { color: var(--text-still); cursor: default; }
 .auswahlliste-aktionen .gefahr-text:not(:disabled) { color: var(--gefahr); }
 .auswahlliste-leer { padding: calc(8 * var(--px)) calc(10 * var(--px)); color: var(--text-still); }
@@ -2830,6 +2831,17 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .ws-ergebnis p { margin: calc(4 * var(--px)) 0; }
 .ws-grafik { display: block; margin-top: calc(8 * var(--px)); width: 100%; height: auto; background: var(--flaeche); border: 1px solid var(--rand); border-radius: calc(calc(6 * var(--px)) * var(--rund)); }
 .ws-klein { font-size: 10px; fill: var(--text-still); }
+/* Schichtaufbau (ui/schichtaufbau.tsx, 17.12.2026): Ergebnisleiste und Querschnitt zum Bearbeiten */
+.ws-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)) calc(10 * var(--px)); margin: calc(4 * var(--px)) 0; }
+.ws-leiste-u { font-size: calc(18 * var(--px)); }
+.ws-balken { position: relative; flex: 1 1 calc(160 * var(--px)); min-width: calc(120 * var(--px)); height: calc(10 * var(--px)); background: var(--still-hell); border-radius: calc(5 * var(--px)); overflow: hidden; }
+.ws-balken-wert { height: 100%; background: var(--gut); } .ws-balken-wert.warn { background: var(--warn); } .ws-balken-wert.gefahr { background: var(--gefahr); }
+.ws-balken-strich { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text-still); opacity: .5; } .ws-balken-strich.soll { width: 2px; opacity: 1; background: var(--text); }
+.ws-fehlt { color: var(--gefahr); }
+.ws-grafik.bearbeiten .ws-lage { cursor: grab; } .ws-lage.wandert { opacity: .45; }
+.ws-fuge { fill: transparent; cursor: ew-resize; } .ws-fuge:hover { fill: var(--akzent); fill-opacity: .25; }
+.ws-plus { cursor: pointer; opacity: .35; } .ws-plus:hover { opacity: 1; } .ws-plus circle { fill: var(--akzent); } .ws-plus text { fill: #fff; font-size: 10px; pointer-events: none; }
+.ws-querschnitt { margin-top: calc(8 * var(--px)); } .ws-querschnitt > .knopf { margin-top: calc(4 * var(--px)); }
 .neues-lv-gliederung { display: grid; gap: calc(6 * var(--px)); margin-top: calc(10 * var(--px)); }
 .neues-lv-kgs { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(16 * var(--px)); }
 /* Korb der Kataloge (wie bisher): gesammelte Positionen – Zeile in der Liste gekennzeichnet, Reiter „Korb“ rechts */

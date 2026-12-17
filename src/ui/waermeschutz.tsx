@@ -16,6 +16,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { MUSTER, aufbauSchichten, baustoffKennung, musterBaustoffe, type Muster } from '../module/waermeschutz/muster';
 import { feldAendern } from './baukasten/detailkarte';
 import { Unterliste } from './baukasten/unterliste';
+import { Ergebnisleiste, Querschnitt } from './schichtaufbau';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { hinweis } from './unterbau/meldungen';
 import { karteOeffnen } from './unterbau/kartendialog';
@@ -130,24 +131,6 @@ function Nachweis(p: Mitte) {
 }
 
 // ---------- Karte eines Bauteils: Schichten des Aufbaus und das Ergebnis ----------
-/** Temperaturverlauf im Querschnitt (Winter −5/20 °C): Schichten maßstäblich, innen links. */
-function Querschnitt(p: { z: WsZeile }) {
-  const B = 420, H = 180, L = 36, R = 36;
-  const r = () => p.z.r!, dicke = () => Math.max(r().dicke, 0.01);
-  const x = (m: number) => L + (m / dicke()) * (B - L - R);
-  const y = (t: number) => 12 + ((20 - t) / 25) * (H - 30);
-  const lagen = () => { let a = 0; return p.z.modell!.schichten.map((s) => { const v = a; a += s.d; return { von: v, bis: a, s }; }); };
-  return (
-    <svg class="ws-grafik" viewBox={`0 0 ${B} ${H}`} role="img" aria-label="Temperaturverlauf im Querschnitt">
-      <For each={lagen()}>{(l, i) => <rect x={x(l.von)} y={6} width={Math.max(1, x(l.bis) - x(l.von))} height={H - 22} fill={l.s.stoff.farbe || (i() % 2 ? 'var(--still-hell)' : 'var(--flaeche)')} stroke="var(--rand)"><title>{l.s.stoff.name} {de(l.s.d * 100, 1)} cm</title></rect>}</For>
-      <polyline fill="none" stroke="var(--gefahr)" stroke-width="2" points={r().winter.punkte.map((q) => `${x(q.x)},${y(q.t)}`).join(' ')} />
-      <line x1={x(0) - 30} x2={x(0)} y1={y(20)} y2={y(r().winter.tsi)} stroke="var(--gefahr)" stroke-dasharray="3 3" />
-      <line x1={x(dicke())} x2={x(dicke()) + 30} y1={y(r().winter.tse)} y2={y(-5)} stroke="var(--gefahr)" stroke-dasharray="3 3" />
-      <text x={4} y={y(20) - 4} class="ws-klein">20 °C</text><text x={B - 34} y={y(-5) - 4} class="ws-klein">−5 °C</text>
-      <text x={x(0) + 3} y={H - 4} class="ws-klein">innen {de(r().winter.tsi, 1)} °C</text><text x={x(dicke()) - 3} y={H - 4} text-anchor="end" class="ws-klein">außen {de(r().winter.tse, 1)} °C</text>
-    </svg>
-  );
-}
 /** Glaser-Diagramm: über der diffusionsäquivalenten Luftschichtdicke der Sättigungsdampfdruck und der Dampfdruck (Tauperiode). */
 function Glaser(p: { z: WsZeile }) {
   const B = 420, H = 180, L = 40, R = 12;
@@ -254,13 +237,17 @@ function BauteilBauphysik(p: { b: Zeile }) {
   const z = () => d.zeilen().find((x) => x.id === p.b.id);
   const aufbau = () => (p.b.werte.aufbau ? sicht.aufbau?.[String(p.b.werte.aufbau)] : undefined);
   const schreiben = () => darf('aufbau_schicht', 'schreiben') && darf('aufbau', 'schreiben');
+  // Schichtaufbau (Ergebnisleiste, Querschnitt): bearbeiten nur im Arbeitsstand – wie die Liste der Schichten
+  const schichten = () => { const a = aufbau(); return a && !a.geloescht ? schichtenVon(a.id) : []; };
+  const bearbeitbar = () => schreiben() && !!aufbau()?.werte.ursprung;
+  const fest = () => ({ projekt: aufbau()?.werte.projekt ?? null, version: aufbau()?.werte.version ?? null, aufbau: aufbau()?.id ?? null });
   return (
     <Show when={z()}>{(x) => <>
       <Show when={!ohneSchichten(x().typ)}>
         <Show when={aufbau() && !aufbau()!.geloescht ? aufbau() : undefined} fallback={<p class="still-text">Oben einen Aufbau aus dem Gebäudemodell wählen{schreiben() ? ' oder ' : '.'}<Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => aufbauAnlegen(p.b)}>Neuer Aufbau</button> oder <span class="ws-muster"><VorlageWahl b={p.b} /></span></Show></p>}>
           {(a) => <>
             <Unterliste titel="Schichten (wie im Plan: außen → innen, Decken oben → unten)" objekt="aufbau_schicht" fest={{ projekt: a().werte.projekt ?? null, version: a().werte.version ?? null, aufbau: a().id }} nurLesen={!a().werte.ursprung}
-              haupt="material" neben={['dicke', 'baustoff', 'lambda', 'mu']} platzhalter="Schicht eingeben und Enter"
+              haupt="material" neben={['dicke', 'baustoff', 'lambda', 'mu']} platzhalter="Schicht eingeben und Enter" verschieben
               zusatz={(s) => <button type="button" class="knopf klein still" title="Gefach (Sparren, Ständer, Balken): zweiter Baustoff mit Breite und Abstand"
                 onClick={() => karteOeffnen({ objekt: 'aufbau_schicht', id: s.id, titel: `Gefach – ${String(s.werte.material || 'Schicht')}`, nurGruppen: ['Gefach'] })}>{s.werte.gefach_baustoff ? 'Gefach ✓' : 'Gefach …'}</button>} />
             <Show when={a().werte.ursprung} fallback={<p class="still-text klein-text">Der Aufbau „{String(a().werte.name ?? '')}“ kommt aus dem Gebäudemodell.
@@ -274,8 +261,8 @@ function BauteilBauphysik(p: { b: Zeile }) {
         </Show>
       </Show>
       <section class="ws-ergebnis" aria-label="Ergebnis">
-        <p><b>U = {x().u == null ? '–' : `${de(x().u, 3)} W/(m²K)`}</b>{x().umax != null ? ` · U max ${de(x().umax)}` : ''} · <Stufe z={x()} />
-          {x().flaeche != null ? ` · ${de(x().flaeche, 1)} m²${x().flaecheAusModell ? ' (aus dem Gebäudemodell)' : ''}` : ''}</p>
+        <Ergebnisleiste z={x()} schichten={schichten()} schreiben={bearbeitbar()} />
+        <Show when={x().flaeche != null}><p class="still-text klein-text">{de(x().flaeche, 1)} m²{x().flaecheAusModell ? ' (aus dem Gebäudemodell)' : ''}</p></Show>
         <Show when={x().fehlt.length}><p class="kos-hinweis">Ohne λ: {x().fehlt.join(', ')} – Baustoff wählen oder λ eintragen.</p></Show>
         <Show when={x().r}>{(r) => <>
           <Show when={r().u.inhomogen}><p class="still-text klein-text">Mit Gefachen: R oben {de(r().u.rOben)} / unten {de(r().u.rUnten)} m²K/W{r().u.zulaessig ? '' : ' – Verhältnis über 1,5: das vereinfachte Verfahren ist nicht zulässig'}.</p></Show>
@@ -284,7 +271,7 @@ function BauteilBauphysik(p: { b: Zeile }) {
             : <span class="kos-ampel gut">kein Tauwasser</span>}</p>
           <For each={r().glaser.holz}>{(h) => <p class={`kos-ampel ${h.zunahme <= h.grenze ? 'gut' : 'gefahr'}`}>Holzfeuchte {h.name}: +{de(h.zunahme * 100, 1)} % (zulässig {de(h.grenze * 100, 0)} %)</p>}</For>
           <p class="still-text">Sommer: Phasenverschiebung {de(r().sommer.phasenverschiebung, 1)} h · Dekrement {de(r().sommer.dekrement)} · Dicke {de(r().dicke * 100, 1)} cm · {de(r().masse, 0)} kg/m²</p>
-          <Querschnitt z={x()} /><Glaser z={x()} />
+          <Querschnitt z={x()} schichten={schichten()} schreiben={bearbeitbar()} fest={fest()} /><Glaser z={x()} />
         </>}</Show>
       </section>
     </>}</Show>

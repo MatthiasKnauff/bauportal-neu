@@ -39,7 +39,7 @@ ok(wb.length === 1 && wb[0].werte.aufbau === auf && wb[0].werte.typ === 'wand' &
 await a.locator('.platz-mitte tbody tr', { hasText: 'AW WDVS' }).click(); await a.waitForTimeout(800);
 const rechts = async () => (await a.locator('.platz-rechts').innerText()).replace(/\s+/g, ' ');
 let R = await rechts();
-ok(/U = 0,202 W\/\(m²K\)/.test(R) && /U max 0,24/.test(R), 'Karte: U-Wert 0,202 gegen 0,24');
+ok(/U = 0,202 W\/\(m²K\)/.test(R) && /Soll ≤ 0,24/.test(R), 'Karte: U-Wert 0,202 gegen 0,24');
 ok(/120,0 m² \(aus dem Gebäudemodell\)/.test(R), 'Fläche aus dem Gebäudemodell (80 + 40 m²)');
 ok(/kein Tauwasser/.test(R) && /fRsi 0,95/.test(R) && /Phasenverschiebung/.test(R), 'Tauwasser, fRsi und sommerlicher Wärmeschutz');
 ok(await a.locator('.platz-rechts .ws-grafik').count() === 2, 'Querschnitt mit Temperaturverlauf und Glaser-Diagramm');
@@ -73,6 +73,27 @@ await a.locator('.platz-rechts').getByRole('button', { name: 'Schichten hier än
   ok(S.aufbau_schicht.find((x) => x.id === s1.id).werte.dicke === 10 && S.ws_bauteil.find((b) => b.id === wb[0].id).werte.aufbau === auf && S.aufbau.find((x) => x.id === kopie.id).geloescht,
     '↩: Dicke im Gebäudemodell, das Bauteil zeigt wieder auf den Aufbau des Modells, die Kopie ist weg'); }
 await bef([{ objekt: 'aufbau_schicht', objektId: s1.id, werte: { dicke: 16 } }], 'aendern'); await a.waitForTimeout(800);
+// Schichtaufbau (Vergleich mit dem alten Bauportal 17.12.2026): Ergebnisleiste mit „fehlt: x cm“, ＋ an der Fuge, innen ↔ außen – nur im Arbeitsstand
+ok(await a.locator('.platz-rechts .ws-leiste').count() === 1 && await a.locator('.platz-rechts .ws-plus').count() === 0, 'Ergebnisleiste da, Querschnitt ohne ＋ (Schichten des Modells)');
+await a.locator('.platz-rechts').getByRole('button', { name: 'Schichten hier ändern' }).click(); await a.waitForTimeout(800);
+{ const zahl = async () => { const S = await snap(), k = S.aufbau.find((x) => !x.geloescht && x.werte.ursprung === auf); return { k, n: S.aufbau_schicht.filter((x) => !x.geloescht && x.werte.aufbau === k?.id).length }; };
+  const vorher = await zahl();
+  ok(await a.locator('.platz-rechts .ws-plus').count() === vorher.n + 1 && await a.locator('.platz-rechts .ws-fuge').count() === vorher.n, `Arbeitsstand: ${vorher.n + 1}× ＋ an den Fugen, ${vorher.n} Fugen zum Ziehen`);
+  await a.locator('.platz-rechts .ws-plus').first().click(); await a.waitForTimeout(800);
+  ok((await zahl()).n === vorher.n + 1, '＋ an der Fuge: neue Schicht');
+  await a.keyboard.press('Control+z'); await a.waitForTimeout(800);
+  ok((await zahl()).n === vorher.n, 'Rückgängig: wieder weg');
+  { const k1 = (await snap()).aufbau_schicht.find((x) => !x.geloescht && x.werte.aufbau === vorher.k.id && x.werte.reihe === 1);
+    await bef([{ objekt: 'aufbau_schicht', objektId: k1.id, werte: { dicke: 10 } }], 'aendern'); await a.waitForTimeout(1000); }   // wie oben: U 0,310
+  const leiste = await a.locator('.platz-rechts .ws-leiste').innerText();
+  ok(/fehlt: [\d,]+ cm/.test(leiste) && /Soll ≤/.test(leiste), 'U über dem Soll: „fehlt: x cm“ – ' + leiste.replace(/\s+/g, ' '));
+  await a.locator('.platz-rechts .ws-leiste').getByRole('button', { name: /Dämmung .* dicker/ }).click(); await a.waitForTimeout(1000);
+  const nach = await a.locator('.platz-rechts .ws-leiste').innerText();
+  ok(!/fehlt:/.test(nach) && /erfüllt/.test(nach), 'Dämmung dicker: Soll erreicht – ' + nach.replace(/\s+/g, ' '));
+  const reihe = async () => (await snap()).aufbau_schicht.filter((x) => !x.geloescht && x.werte.aufbau === vorher.k.id).sort((x, y) => x.werte.reihe - y.werte.reihe).map((x) => x.werte.material).join('|');
+  const r0 = await reihe(); await a.locator('.platz-rechts').getByRole('button', { name: 'innen ↔ außen tauschen' }).click(); await a.waitForTimeout(800);
+  ok(await reihe() === r0.split('|').reverse().join('|'), 'innen ↔ außen tauschen: Reihenfolge umgekehrt');
+  await a.locator('.platz-rechts').getByRole('button', { name: 'Verwerfen' }).click(); await a.waitForTimeout(800); }
 // Musteraufbau (wie bisher „＋ Bauteil … als Musteraufbau“): Aufbau im Gebäudemodell mit den Schichten in dessen Reihenfolge (außen → innen)
 { const K = { putz_kalkgips: 0.7, ks_1800: 0.99, eps_035: 0.035, putz_wdvs: 0.7 };
   await bef(Object.entries(K).map(([k, l]) => ({ objekt: 'baustoff', werte: { name: `Muster ${k}`, kategorie: 'Dämmstoffe', lambda: l, rho: 1000, mu: 10, c: 1000, kennung: `bs-${k}` } })));

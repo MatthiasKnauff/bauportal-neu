@@ -18,7 +18,8 @@ export const TYPEN = [
 /** Fenster und Türen: U aus dem Datenblatt, keine Schichten. */
 export const ohneSchichten = (typ: string) => typ === 'fenster' || typ === 'tuer';
 /** Aufbauten stehen außen → innen (Decken und Dächer oben → unten): bei Kellerdecke, Bodenplatte und Decke über Außenluft ist oben innen. */
-const OBEN_INNEN = ['kellerdecke', 'bodenplatte', 'decke_aussen'];
+/** Bauteile, deren Schichten von oben nach unten schon innen → außen liegen (sonst kehrt das Rechenmodell die Reihenfolge um) */
+export const OBEN_INNEN = ['kellerdecke', 'bodenplatte', 'decke_aussen'];
 
 export interface Massnahme { nr: string; text: string; u19: number; u12: number | null }
 // Anlage 7: Höchstwerte nach der Maßnahme am Bauteil – bei ≥ 19 °C und bei 12 bis < 19 °C Innentemperatur (null: keine Anforderung)
@@ -121,4 +122,16 @@ export function typVonArt(art: unknown): string {
     case 'tuer': return 'tuer';
     default: return 'wand';
   }
+}
+
+/** Wie viel dicker die Dämmung werden muss, damit U das Soll erreicht (wie bisher „fehlt: x cm → Dämmung dicker“): die Schicht mit dem
+ *  kleinsten λ (keine Luftschicht) bekommt den fehlenden Widerstand ΔR = 1/Umax − 1/U, Dicke Δd = ΔR · λ, auf 0,5 cm aufgerundet.
+ *  index: Stelle im Rechenmodell (innen → außen); null, wenn das Soll schon erreicht ist oder es keine Dämmschicht gibt. */
+export function daemmungFehlt(b: Bauteil, u: number | null, umax: number | null): { index: number; cm: number; name: string } | null {
+  if (u == null || umax == null || u <= umax) return null;
+  let index = -1, lambda = Infinity;
+  b.schichten.forEach((s, i) => { const l = s.stoff.lambda; if (!s.stoff.luft && l && l > 0 && l < lambda) { lambda = l; index = i; } });
+  if (index < 0) return null;
+  const cm = Math.ceil((1 / umax - 1 / u) * lambda * 100 * 2 - 1e-9) / 2;
+  return { index, cm: Math.max(0.5, cm), name: b.schichten[index]!.stoff.name };
 }

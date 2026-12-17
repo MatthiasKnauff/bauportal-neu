@@ -45,3 +45,15 @@ test('Wärmeschutz: Aufbau außen → innen wird innen → außen gerechnet, Bau
   const ohne = zeilen({}, { ...d, baustoff: () => undefined });
   assert.deepEqual(ohne[0]!.fehlt.length, 2, 'ohne Baustoff fehlt λ'); assert.equal(ohne[0]!.u, null);
 });
+
+test('Wärmeschutz: „fehlt: x cm“ – die Dämmschicht (kleinstes λ) wird so viel dicker, dass U das Soll erreicht (17.12.2026)', async () => {
+  const { daemmungFehlt } = await import('../src/module/waermeschutz/regeln');
+  const { berechne } = await import('../src/module/waermeschutz/physik');
+  const st = (name: string, lambda: number) => ({ name, lambda, rho: 1000, mu: 10, c: 1000 });
+  const b = (d: number) => ({ typ: 'wand', schichten: [{ stoff: st('Putz', 0.7), d: 0.015 }, { stoff: st('KS', 0.99), d: 0.175 }, { stoff: st('EPS 035', 0.035), d }, { stoff: st('Putz', 0.7), d: 0.008 }] });
+  const u = (d: number) => berechne(b(d) as never).u.u;
+  const f = daemmungFehlt(b(0.06) as never, u(0.06), 0.24)!;
+  assert.equal(f.index, 2); assert.equal(f.name, 'EPS 035');
+  assert.ok(u(0.06 + f.cm / 100) <= 0.24 && u(0.06 + (f.cm - 0.5) / 100) > 0.24, `${f.cm} cm reichen, 0,5 cm weniger nicht`);
+  assert.equal(daemmungFehlt(b(0.16) as never, u(0.16), 0.24), null, 'Soll erreicht: nichts');
+});

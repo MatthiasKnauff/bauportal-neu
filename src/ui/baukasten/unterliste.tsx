@@ -6,7 +6,7 @@ import type { JSX } from 'solid-js';
 import { listenfolge } from '../../kern/druck';
 import { gilt, leerwert, type Feld, type ObjektModell, type Werte } from '../../kern/modell';
 import type { Zeile } from '../../kern/befehl';
-import { ausfuehren, fest, sicht, verweisname } from '../unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, fest, sicht, verweisname } from '../unterbau/abgleich';
 import { darf, modell, neueKennung } from '../unterbau/api';
 import { Auswahlliste } from './auswahlliste';
 import { feldAendern } from './detailkarte';
@@ -14,6 +14,13 @@ import { FeldEingabe } from './feld';
 import { kiAnbindungen, kiOeffnen } from './ki';
 import { Zeichen } from './zeichen';
 import { hinweis } from '../unterbau/meldungen';
+
+/** Neue Reihenfolge einer Liste mit Feld „reihe“ als EIN Schritt (ein Rückgängig): nur die Einträge, deren Platz sich ändert.
+ *  Gemeinsam für die Unterliste und andere Bausteine, die Einträge umsortieren (z. B. den Querschnitt eines Aufbaus). */
+export function reiheSetzen(objekt: string, zeilen: Zeile[], titel: string): void {
+  const vs = zeilen.flatMap((z, i) => (Number(z.werte.reihe) === i + 1 ? [] : [{ objekt, art: 'aendern' as const, objektId: z.id, werte: { reihe: i + 1 } }]));
+  if (vs.length) ausfuehrenMehrere(vs, titel);
+}
 
 export function Unterliste(p: {
   titel: string;
@@ -37,6 +44,8 @@ export function Unterliste(p: {
   /** Stellschraube „neuAufTippen“ (wie bisher am Handy im Bautagebuch): statt des offenen Eingabefelds nur „＋ … hinzufügen“ – das Feld
    *  öffnet sich darauf und schließt nach dem Hinzufügen oder Verwerfen wieder */
   neuAufTippen?: boolean;
+  /** Stellschraube „verschieben“ (Regel: Dinge direkt verschiebbar, 17.12.2026): Einträge am ⋮⋮ ziehen oder mit Strg+↑/↓ – das Modell braucht „reihe“ */
+  verschieben?: boolean;
 }) {
   const m = (): ObjektModell => modell(p.objekt);
   const feld = (n: string): Feld => m().felder.find((f) => f.name === n)!;
@@ -69,6 +78,13 @@ export function Unterliste(p: {
   const weg = (z: Zeile) => ausfuehren({ objekt: p.objekt, art: 'loeschen', objektId: z.id }, `${p.titel}: Eintrag entfernen`);
   const zeilentitel = (z: Zeile) => (p.neuUeber && z.werte[p.neuUeber] ? verweisname(feld(p.neuUeber).ziel!, String(z.werte[p.neuUeber])) : String(z.werte[p.haupt] ?? ''));
   const neben = (z: Zeile) => (p.neben ?? []).map(feld).filter((f) => gilt(f, z.werte, m()));
+  // Umsortieren: an die Stelle von „ziel“ (davor bzw. beim Ziehen nach unten dahinter) – ein Schritt
+  const ordnen = (id: string, nach: number) => {
+    const l = [...eintraege()], von = l.findIndex((z) => z.id === id); if (von < 0 || nach < 0 || nach >= l.length || von === nach) return;
+    const [z] = l.splice(von, 1); l.splice(nach, 0, z!); reiheSetzen(p.objekt, l, `${p.titel}: Reihenfolge`);
+  };
+  const umsortieren = () => !!p.verschieben && schreiben() && !!feld('reihe');
+  let gezogen: string | null = null;
   return (
     <fieldset class="unterliste" aria-label={p.titel}
       // Fotos auf die Liste gezogen (nicht auf einen Eintrag): neuer Eintrag hier, die Fotos sind schon dabei – Text eingeben (wie bisher)
@@ -80,10 +96,19 @@ export function Unterliste(p: {
       <ul>
         <For each={eintraege()}>{(z) => (
           <li classList={{ erledigt: !!p.haken && z.werte[p.haken] === true, gewaehlt: p.gewaehlt === z.id }} onFocusIn={() => p.onWahl?.(z.id)} onClick={() => p.onWahl?.(z.id)}
-            onDragOver={(e) => { if (p.onDateien && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('ziel'); } }}
+            onKeyDown={(e) => { if (!umsortieren() || !(e.ctrlKey || e.metaKey) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return; e.preventDefault();
+              const i = eintraege().findIndex((x) => x.id === z.id); ordnen(z.id, i + (e.key === 'ArrowUp' ? -1 : 1)); }}
+            onDragOver={(e) => { if ((p.onDateien && e.dataTransfer?.types.includes('Files')) || (gezogen && gezogen !== z.id)) { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('ziel'); } }}
             onDragLeave={(e) => e.currentTarget.classList.remove('ziel')}
-            onDrop={(e) => { if (!p.onDateien || !e.dataTransfer?.files.length) return; e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.remove('ziel'); p.onDateien(z, [...e.dataTransfer.files]); }}>
+            onDrop={(e) => { e.currentTarget.classList.remove('ziel');
+              if (gezogen) { e.preventDefault(); e.stopPropagation(); const id = gezogen; gezogen = null; ordnen(id, eintraege().findIndex((x) => x.id === z.id)); return; }
+              if (!p.onDateien || !e.dataTransfer?.files.length) return; e.preventDefault(); e.stopPropagation(); p.onDateien(z, [...e.dataTransfer.files]); }}>
             <div class="unterliste-zeile">
+              <Show when={umsortieren()}>
+                <span class="unterliste-griff" draggable={true} title="Ziehen = verschieben · Strg+↑/↓" aria-label={`Verschieben: ${zeilentitel(z)}`}
+                  onDragStart={(e) => { gezogen = z.id; e.dataTransfer?.setData('text/plain', zeilentitel(z)); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; }}
+                  onDragEnd={() => { gezogen = null; }}>⋮⋮</span>
+              </Show>
               <Show when={p.haken}>
                 <button type="button" role="checkbox" class="haken" classList={{ an: z.werte[p.haken!] === true }} aria-checked={z.werte[p.haken!] === true} aria-label={`${feld(p.haken!).titel}: ${zeilentitel(z)}`} disabled={!schreiben()}
                   onClick={() => feldAendern(m(), z, feld(p.haken!), z.werte[p.haken!] !== true)}>{z.werte[p.haken!] === true ? '✓' : ''}</button>
