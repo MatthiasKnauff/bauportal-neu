@@ -27,7 +27,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { holenText, merkenText } from './unterbau/speicher';
 import { RuhtHinweis, ruhenderAuftrag } from './vergabeaufheben';
-import { loeschAssistent } from './baukasten/loeschassistent';
+import { avaLoeschenKnopf } from './avaloeschen';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { RaumWahl, raeumeVon, type Raum } from './raumwahl';
@@ -175,7 +175,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
       : { titel: 'Prüfung abschließen', zeichen: 'haken', gruppe: 'Prüfen', tun: () => abschliessen(a.r()!) }] : []),
     ...(a.r() && schreiben() ? [{ titel: `→ alle Mengen der Firma (${nachRechts().length})`, zeichen: 'datei_runter', gruppe: 'Übernehmen', gesperrt: !nachRechts().length, tun: () => uebernehmen(nachRechts()) }] : []),
     // die letzte Rechnung löschen (16.12.2026, wie unter „Rechnungen“) – nicht geprüft bzw. nach „Prüfung zurücknehmen“
-    ...(a.r() && darf('rechnung', 'loeschen') ? [{ titel: 'Löschen …', zeichen: 'loeschen', gruppe: 'Löschen', rot: true, rechts: true, tun: () => loeschAssistent({ objekt: 'rechnung', id: a.r()!.id }) }] : []),
+    ...avaLoeschenKnopf(() => (a.r() ? { objekt: 'rechnung', id: a.r()!.id } : null), lv),
     // wie bisher: nur die Positionen mit Aufmaß in der gewählten Rechnung zeigen
     ...(a.r() && nachAufmass(a.r()!) ? [{ titel: 'Alle Positionen', zeichen: 'liste', gruppe: 'Zeigen', an: !nurRechnung(), tun: () => setNurRechnung(false) },
       { titel: `nur in ${rechnungKurz(a.r()!, a.rechnungen())}`, zeichen: 'aufmass', gruppe: 'Zeigen', an: nurRechnung(), tun: () => setNurRechnung(true) }] : []),

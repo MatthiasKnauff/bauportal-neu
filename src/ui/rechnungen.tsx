@@ -15,7 +15,7 @@ import { istText } from '../kern/lvarten';
 import { projektId } from './projekt';
 import { LeereSeite } from './baukasten/leereseite';
 import type { Mitte } from './baukasten/anpassung';
-import { loeschAssistent } from './baukasten/loeschassistent';
+import { avaLoeschenKnopf } from './avaloeschen';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe, Schalter } from './baukasten/feld';
 import { spaltenwahl } from './baukasten/spalten';
@@ -594,7 +594,7 @@ export function Rechnungen(m: Mitte): JSX.Element {
     ...(a.r() ? [{ titel: 'Schritt für Schritt', zeichen: 'liste_aufgaben', gruppe: 'Prüfen', tun: () => schrittFuerSchritt(a.r()!.id, istGeprueft(a.r()!) ? 5 : 2) },
       { titel: 'Freigabepaket', zeichen: 'drucken', gruppe: 'Ausgabe', tun: () => druckOeffnen('ava.freigabe', a.r()!.id) }] : []),
     ...(lv() && darf('rechnung', 'schreiben') ? [{ titel: 'Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(lv()!.werte.projekt), lv()!.id) }] : []),
-    ...(a.r() && darf('rechnung', 'loeschen') ? [{ titel: 'Löschen …', zeichen: 'loeschen', gruppe: 'Löschen', rot: true, rechts: true, tun: () => loeschAssistent({ objekt: 'rechnung', id: a.r()!.id }) }] : []),
+    ...avaLoeschenKnopf(() => (a.r() ? { objekt: 'rechnung', id: a.r()!.id } : null), lv),
   ]));
   // wie bisher: in der Mitte der Baum Projekt › LV › Rechnungen mit dem Zahlbetrag, die Karte der gewählten Rechnung rechts
   const unter = (l: Zeile): LvUnterzeile[] => { const R = rechnungenVon(l.id), gew = lvVon(m)?.id === l.id ? a.r() : null;

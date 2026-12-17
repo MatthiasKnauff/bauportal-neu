@@ -2,7 +2,7 @@
 // Hier die reine Rechnung – im Browser und in den Tests gleich: Sollzeit je Tag (Arbeitstage, Feiertage des Bundeslands), Takt und
 // Ordnen der Zeiten (Überschneidungen, Gleiches verbinden), Pause (Lücken, gesetzliche Mindestpause, Vorgabe), Ist, Zeitkonto und Urlaub.
 // Gezählt wird erst, was bestätigt ist; Abwesenheiten wirken nach ihrer Art (Urlaub, Krank, Ausgleich, ohne Soll).
-import { datumText } from '../../kern/datum';
+import { datumText, plusTage } from '../../kern/datum';
 import { feiertage, tagAus, wochentag } from '../bauzeitenplan/kalender';
 import { jsonAus } from '../../kern/werttext';
 
@@ -264,4 +264,15 @@ export function entscheider(antragsteller: string, vorgesetzt: string | null | u
   if (vorgesetzt && vorgesetzt !== antragsteller && mitRecht.includes(vorgesetzt)) return [vorgesetzt];
   const andere = mitRecht.filter((x) => x !== antragsteller);
   return andere.length ? andere : mitRecht;
+}
+
+/** Tätigkeit beim Hineinziehen eines Projekts (Wunsch 17.12.2026, ein Kärtchen je Projekt): stand in den letzten zwei Wochen beim
+ *  Projekt immer dieselbe Tätigkeit, gilt sie ohne Rückfrage; sonst wird gefragt – vorgewählt die zuletzt erfasste (ohne: LPh 5).
+ *  eintraege: meine Zeiteinträge. */
+export function artFuerProjekt(eintraege: { tag: unknown; projekt: unknown; art: unknown; von?: unknown }[], projekt: string, heute: string, tage = 14): { art: string; fragen: boolean } {
+  const ab = plusTage(heute, -tage);
+  const beim = eintraege.filter((e) => String(e.projekt ?? '') === projekt && String(e.art ?? '')).sort((a, b) => `${String(a.tag)} ${String(a.von ?? '')}`.localeCompare(`${String(b.tag)} ${String(b.von ?? '')}`));
+  const zuletzt = String(beim.at(-1)?.art ?? '') || 'lph5';
+  const neu = beim.filter((e) => String(e.tag) >= ab && String(e.tag) <= heute);
+  return neu.length && neu.every((e) => e.art === neu[0]!.art) ? { art: String(neu[0]!.art), fragen: false } : { art: zuletzt, fragen: true };
 }

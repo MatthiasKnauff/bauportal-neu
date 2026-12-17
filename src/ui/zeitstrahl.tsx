@@ -307,8 +307,7 @@ function FreiFenster(p: { onText: (t: string) => void; onZu: () => void }): JSX.
 // Ablage: Kärtchen zum Hineinziehen (wie bisher) – eigene und heutige Projekte, Büro, Pause
 const ablageZiele = new Set<() => void>();
 /** frei: ein Feld wie das Kärtchen „Büro“ für eigenen Text – Enter legt ein Kärtchen dazu (Wunsch 14.12.2026) */
-/** projektKarte: Knopf „＋ Projekt …“ – eigenes Kärtchen mit Projekt und Tätigkeit anlegen (das Fenster bringt die App mit) */
-export function Ablage(p: { karten: Karte[]; frei?: (text: string) => void; projektKarte?: () => void }): JSX.Element {
+export function Ablage(p: { karten: Karte[]; frei?: (text: string) => void }): JSX.Element {
   const [freiOffen, setFreiOffen] = createSignal(false);
   const zieh = (k: Karte) => (e: PointerEvent) => {
     if (e.button !== 0) return; e.preventDefault();
@@ -321,7 +320,6 @@ export function Ablage(p: { karten: Karte[]; frei?: (text: string) => void; proj
       <Show when={k.weg}><button type="button" class="zs-karte-weg" title={`„${k.titel}“ nicht mehr anbieten`} aria-label={`${k.titel} entfernen`} onPointerDown={(e) => e.stopPropagation()} onClick={() => k.weg!()}>×</button></Show></span>}</For>
     <Show when={p.frei}><button type="button" class="zs-karte zs-frei" title="Eigenes Kärtchen mit freiem Text – mit Vorschlägen aus dem ganzen Büro" onClick={() => setFreiOffen(true)}>Frei …</button></Show>
     <Show when={freiOffen() && p.frei}><FreiFenster onText={(t) => { p.frei!(t); setFreiOffen(false); }} onZu={() => setFreiOffen(false)} /></Show>
-    <Show when={p.projektKarte}><button type="button" class="zs-karte zs-frei" title="Eigenes Kärtchen mit Projekt und Tätigkeit (z. B. A498 · LPh 5)" onClick={() => p.projektKarte!()}>＋ Projekt …</button></Show>
     <Show when={kartenZug()}>{(z) => <span class="zs-karte zs-geist" style={{ left: `${z().x}px`, top: `${z().y}px`, '--pf': z().karte.pause ? 'var(--text-still)' : projektFarbe(z().karte.projekt) }}>{z().karte.titel}</span>}</Show>
   </div>;
 }

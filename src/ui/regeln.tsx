@@ -3,6 +3,7 @@
 // · Assistent Schritt für Schritt (Baustein Schrittweise): erst das Büro (Bürovorlage, dann freigeben), danach jede Person – vorausgefüllt
 //   „auf Grundlage der aktuellen Einstellungen“ oder „neu beginnen“; jederzeit neu aufrufbar. Bis die Person ihn durchlaufen hat, zeigt
 //   „Alles offen“ nur eigene Aufgaben und Erinnerungen (zutun.ts anwenden: eingerichtet).
+// · Nur über den Assistenten (17.12.2026: die lange Seite zum direkten Ändern fällt weg).
 // · Bausteine (wie Blockly): je Regel „Wenn … und … dann … melden …“, Werte über ▾ änderbar; eigene Regeln frei zusammenstecken (zutun_zusatz).
 // · Pflicht: das Büro legt einzelne Regeln fest, die niemand für sich abschaltet.
 // · Übersicht in der Verwaltung: wer eingerichtet hat.
@@ -56,7 +57,7 @@ export const Zaehler = (p: { n: { liste: number; melden: number } | undefined; w
 // ———————————————————————— Bausteine ————————————————————————
 
 /** Ein Baustein „Wenn … und … dann … melden …“ – Werte über ▾. */
-function Baustein(p: { m: Modus; r: Regel; s: RegelStand; mitZahl: boolean; zahl?: { liste: number; melden: number } }): JSX.Element {
+function Baustein(p: { m: Modus; r: Regel; s: RegelStand; zahl?: { liste: number; melden: number } }): JSX.Element {
   const an = () => p.s.wie !== 'aus';
   const gesperrt = () => !darfAendern(p.m);
   const pflichtFuerMich = () => p.m === 'ich' && p.s.pflicht;
@@ -87,7 +88,7 @@ function Baustein(p: { m: Modus; r: Regel; s: RegelStand; mitZahl: boolean; zahl
           <Show when={p.s.wie === 'meldung' || p.s.wie === 'mail'}> zu <Auswahlliste titel={`${p.r.titel}: Meldung/Mail zu`} optionen={UMFANG_WAHL} wert={p.s.umfang} gesperrt={gesperrt()} onWert={(w) => setzen(p.m, p.r.key, { umfang: w })} /></Show></span>
         <Show when={p.m === 'buero'}><label class="rb-teil rb-pflicht-wahl" title="Niemand kann diese Regel für sich abschalten">
           <input type="checkbox" checked={z()?.werte.pflicht === true} disabled={gesperrt()} onChange={(e) => setzen('buero', p.r.key, { pflicht: e.currentTarget.checked })} /> Pflicht</label></Show>
-        <Show when={p.mitZahl}><Zaehler n={p.zahl} wie={p.s.wie} /></Show>
+        <Zaehler n={p.zahl} wie={p.s.wie} />
       </div>
     </div>
   );
@@ -114,9 +115,9 @@ function ZusatzBaustein(p: { z: { id: string; werte: Werte } }): JSX.Element {
 }
 
 /** Die Regeln als Bausteine – im Büro die Vorlage, für mich meine Regeln (mit eigenen, zusammengesteckten). Optional nur ein Bereich. */
-export function RegelBausteine(p: { m: Modus; bereich?: Bereich; ohneZaehler?: boolean; ohneZusammenstecken?: boolean }): JSX.Element {
+export function RegelBausteine(p: { m: Modus; bereich?: Bereich }): JSX.Element {
   const s = createMemo(() => stand(p.m));
-  const zahl = createMemo(() => (p.ohneZaehler ? {} : p.m === 'buero'
+  const zahl = createMemo(() => (p.m === 'buero'
     ? jeRegel(Object.fromEntries(Object.entries(buerostand()).map(([k, x]) => [k, { ...x, fuer: [], ohne: [] }])))   // „für“ außen vor: was die Einstellung bewirkt
     : jeRegel()));
   const regeln = () => regelnSichtbar(p.m).filter((r) => !p.bereich || r.bereich === p.bereich);
@@ -128,9 +129,9 @@ export function RegelBausteine(p: { m: Modus; bereich?: Bereich; ohneZaehler?: b
   };
   return (
     <div class="rb-liste">
-      <For each={regeln()}>{(r) => <Baustein m={p.m} r={r} s={s()[r.key]!} mitZahl={!p.ohneZaehler} zahl={(zahl() as Record<string, { liste: number; melden: number }>)[r.key]} />}</For>
+      <For each={regeln()}>{(r) => <Baustein m={p.m} r={r} s={s()[r.key]!} zahl={(zahl() as Record<string, { liste: number; melden: number }>)[r.key]} />}</For>
       <For each={zusatz()}>{(z) => <ZusatzBaustein z={z} />}</For>
-      <Show when={p.m === 'ich' && !p.ohneZusammenstecken}>
+      <Show when={p.m === 'ich'}>
         <Show when={neu()} fallback={<button type="button" class="knopf still rb-neu" onClick={() => setNeu(true)}>＋ Regel zusammenstecken</button>}>
           <div class="rb-block rb-eigen"><span class="rb-schalter"><b>Eigene Regel</b></span>
             <div class="rb-satz"><span class="rb-teil rb-wenn">Wenn <Auswahlliste titel="Wenn" offenLassen optionen={regelnSichtbar('ich').filter((r) => !p.bereich || r.bereich === p.bereich).map((r) => ({ wert: r.key, titel: r.titel }))}
@@ -216,7 +217,7 @@ function Assistent(p: { m: Modus; onZu: () => void }): JSX.Element {
     ...BEREICHE.filter((b) => regelnSichtbar(p.m).some((r) => r.bereich === b.k)).map((b) => ({ titel: b.titel, inhalt: () => (
       <div>
         <p class="still-text">Jede Zeile ist eine Regel: Schalter vorn an oder aus, dahinter die Werte über ▾. {p.m === 'buero' ? '„Pflicht“: niemand kann die Regel für sich abschalten.' : 'Mit „＋ Regel zusammenstecken“ baust du eine eigene dazu.'}</p>
-        <RegelBausteine m={p.m} bereich={b.k} ohneZaehler />
+        <RegelBausteine m={p.m} bereich={b.k} />
       </div>) })),
     { titel: p.m === 'buero' ? 'Prüfen & freigeben' : 'Prüfen & übernehmen', inhalt: () => (
       <div class="ra-pruefen">

@@ -13,7 +13,7 @@ import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { heuteIso, datumText } from '../kern/datum';
-import { FuerAlle, RegelBausteine, RegelnUebersicht, eingerichtetAm, regelAssistent } from './regeln';
+import { RegelnUebersicht, eingerichtetAm, regelAssistent } from './regeln';
 
 const feld = (objekt: string, name: string) => modell(objekt).felder.find((f) => f.name === name)!;
 /** Eine Einstellung eines einzelnen Eintrags des Büros (Mailserver, Post & Vorgänge) – gespeichert als Befehl wie überall. */
@@ -43,12 +43,8 @@ export function MeldungenBuero(): JSX.Element {
     </Kartenrahmen></Show>
     {/* Regeln für „Alles offen“ (17.12.2026): Bürovorlage per Assistent, Stand je Person, Regeln als Bausteine – statt der Tabelle */}
     <Kartenrahmen label="Regeln für „Alles offen“" titel="Regeln für „Alles offen“">
-      <p class="still-text klein-text">Erst richtet das Büro die Vorlage ein und gibt sie frei, danach jede Person ihre Regeln – bis dahin zeigt „Alles offen“ nur eigene Aufgaben und Erinnerungen. „Pflicht“: niemand kann die Regel für sich abschalten.</p>
+      <p class="still-text klein-text">Erst richtet das Büro die Vorlage ein und gibt sie frei, danach jede Person ihre Regeln – bis dahin zeigt „Alles offen“ nur eigene Aufgaben und Erinnerungen. Geändert wird nur über den Assistenten (17.12.2026). „Pflicht“: niemand kann die Regel für sich abschalten.</p>
       <RegelnUebersicht />
-    </Kartenrahmen>
-    <Kartenrahmen label="Bürovorlage als Bausteine" titel="Bürovorlage als Bausteine">
-      <p class="still-text klein-text">Je Regel: Wenn … und … dann … melden … – Werte über ▾. Gezählt wird live, was die Regel gerade bewirkt.</p>
-      <RegelBausteine m="buero" />
     </Kartenrahmen>
       <Kartenrahmen label="Erinnerungen aus dem Bauzeitenplan" titel="Erinnerungen aus dem Bauzeitenplan">
     <p class="still-text klein-text">Kommt eine Firma zum ersten Mal auf die Baustelle, bekommt die Bauleitung des Projekts einige Tage vorher eine Erinnerung – nur aus der gültigen Version. Wird eine Leistung gelöscht oder verschoben, verschwindet die wartende Erinnerung gleich mit.</p>
@@ -69,12 +65,10 @@ export function MeineMeldungen(): JSX.Element {
     <>
       {/* Meine Regeln für „Alles offen“ (17.12.2026): Assistent und Bausteine statt der Tabelle */}
       <Kartenrahmen label="Meine Regeln für „Alles offen“" titel="Meine Regeln für „Alles offen“">
-      <p class="still-text klein-text">Was „Alles offen“ dir zeigt und wie du davon erfährst. Ab Werk gilt die Vorlage des Büros; hier weichst du für dich ab. Was jemand dir ausdrücklich schickt, kommt immer.{String(meins().email ?? '') ? '' : ' Ohne E-Mail-Adresse am Konto gehen keine Mails hinaus.'}
+      <p class="still-text klein-text">Was „Alles offen“ dir zeigt und wie du davon erfährst. Ab Werk gilt die Vorlage des Büros; im Assistenten weichst du für dich ab. Was jemand dir ausdrücklich schickt, kommt immer.{String(meins().email ?? '') ? '' : ' Ohne E-Mail-Adresse am Konto gehen keine Mails hinaus.'}
         {eingerichtetAm() ? ` Eingerichtet am ${datumText(eingerichtetAm())}.` : ''}</p>
       <div class="reihe"><button type="button" class="knopf" onClick={() => regelAssistent('ich')}>{eingerichtetAm() ? 'Assistent neu starten …' : 'Regeln einrichten …'}</button></div>
-      <FuerAlle m="ich" />
       <FeldEingabe feld={feld('benutzer', 'erinnerung')} wert={meins().erinnerung ?? ''} onWert={(w) => konto('erinnerung', w)} />
-      <RegelBausteine m="ich" />
       <Show when={zurueck().length}>
         <h4>Zurückgestellt und ausgeblendet</h4>
         <ul class="zutun-zurueck"><For each={zurueck()}>{(z) => (

@@ -7,7 +7,6 @@
 import { Show, createSignal, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { Dialog } from './baukasten/dialog';
-import { loeschAssistent } from './baukasten/loeschassistent';
 import { ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { jsonAus } from '../kern/werttext';
@@ -85,8 +84,6 @@ function Fenster(p: { lv: string }) {
 // Positionen. Das LV aus der Ausschreibung bleibt. Rechnungen bleiben auch, haben danach aber keinen Auftrag mehr (Warnung vorher). Was gelöscht
 // wurde, merkt sich das LV (auftrag_weg) – „Auftrag wiederherstellen“ holt es zurück.
 type AuftragWeg = { angebot: string; datum?: string; nachtraege: string[]; positionen: string[]; wann: string };
-/** Auftrag löschen (Aufträge): der Löschassistent (17.12.2026) am beauftragten Angebot – Nachträge und Rechnungen hängen daran und gehen auf Wunsch mit. */
-export const auftragLoeschen = (lv: Zeile): void => { const a = beauftragt(lv.id); if (a) loeschAssistent({ objekt: 'angebot', id: a.id }); };
 export const geloeschterAuftrag = (lv: Zeile | undefined): AuftragWeg | undefined => (lv?.werte.auftrag_weg ? jsonAus<AuftragWeg>(lv.werte.auftrag_weg, undefined as unknown as AuftragWeg) : undefined);
 export function auftragWiederherstellen(lv: Zeile): void {
   const w = geloeschterAuftrag(lv); if (!w) return;

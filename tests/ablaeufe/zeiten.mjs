@@ -124,15 +124,26 @@ await a.screenshot({ path: '/tmp/pruef/zeiten-einst.png' });
   await M.getByRole('button', { name: 'Akquise Messe entfernen' }).click(); await a.waitForTimeout(300);
   // × auch an den Projekten der letzten zwei Wochen (nicht am gewählten)
   ok(await M.locator('.zs-karte', { hasText: 'Büro' }).first().getByRole('button').count() === 0, 'Büro bleibt fest (ohne ×)');
-  // eigenes Projektkärtchen mit Tätigkeit (15.12.2026): „＋ Projekt …“ – Projekt und Tätigkeit wählen, × nimmt es wieder weg
-  await M.getByRole('button', { name: '＋ Projekt …' }).click();
-  { const d = a.getByRole('dialog', { name: 'Eigenes Projektkärtchen' }); await d.waitFor();
-    if (/Projekt wählen/.test(await d.innerText())) { await d.getByRole('button', { name: /^Projekt/ }).first().click(); await a.getByRole('option', { name: /Musterprojekt/ }).first().click(); }
-    await d.getByRole('button', { name: /^Tätigkeit/ }).click(); await a.getByRole('option', { name: /LPh 8/ }).click();
-    await d.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(400); }
-  ok(await M.locator('.zs-karte', { hasText: /LPh 8/ }).count() === 1, 'eigenes Projektkärtchen „Projekt · LPh 8“');
-  await M.locator('.zs-karte', { hasText: /LPh 8/ }).getByRole('button', { name: /entfernen/ }).click(); await a.waitForTimeout(400);
-  ok(await M.locator('.zs-karte', { hasText: /LPh 8/ }).count() === 0, '× nimmt das Projektkärtchen weg');
+  // ein Kärtchen je Projekt (17.12.2026, statt „＋ Projekt …“): beim Loslassen fragt eine kleine Liste am Eintrag nach der Tätigkeit
+  { ok(await M.getByRole('button', { name: '＋ Projekt …' }).count() === 0, 'kein „＋ Projekt …“ mehr');
+    if (await a.locator('.projektwahl-knopf').count()) { await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).first().click(); await a.waitForTimeout(500); }   // das gewählte Projekt steht immer als Kärtchen da
+    const k = M.locator('.zs-karte:not(.pause):not(.zs-frei)').filter({ hasNotText: /^Büro/ }).first();
+    if (await k.count()) {
+      // in den letzten zwei Wochen zwei verschiedene Tätigkeiten beim Projekt – dann wird gefragt
+      const S0 = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte, mk = S0.benutzer.find((b) => b.werte.anmeldename === 'mk'), pr = S0.projekt.find((x) => /Musterprojekt/.test(x.werte.name));
+      const gestern = new Date(Date.now() - 86400000).toLocaleDateString('sv'), h1 = crypto.randomUUID(), h2 = crypto.randomUUID();
+      await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [[h1, 'lph2', '07:00', '07:30'], [h2, 'lph3', '07:30', '08:00']].map(([id, art, von, bis]) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'zeit_eintrag', art: 'anlegen', objektId: id, werte: { benutzer: mk.id, tag: gestern, von, bis, projekt: pr.id, art } })) } }); await a.waitForTimeout(600);
+      const vorher = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.zeit_eintrag.filter((x) => !x.geloescht).length;
+      const kb = await k.boundingBox(), bb = await M.locator('.zs-bahn').first().boundingBox();
+      await a.mouse.move(kb.x + 10, kb.y + kb.height / 2); await a.mouse.down(); await a.mouse.move(bb.x + bb.width * 0.85, bb.y + bb.height / 2, { steps: 10 }); await a.mouse.up(); await a.waitForTimeout(600);
+      const l = a.getByRole('listbox', { name: 'Tätigkeit' });
+      ok(await l.count() === 1, 'Projekt losgelassen: Liste „Tätigkeit“ am neuen Eintrag');
+      if (await l.count()) { await a.getByRole('option', { name: /LPh 8/ }).click(); await a.waitForTimeout(500); }
+      const neu = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.zeit_eintrag.filter((x) => !x.geloescht);
+      ok(neu.length === vorher + 1 && neu.some((x) => x.werte.art === 'lph8' && x.werte.tag === '2026-12-01'), 'Eintrag mit der gewählten Tätigkeit (LPh 8)');
+      for (let i = 0; i < 2; i++) { await a.getByRole('button', { name: /Zurück/ }).first().click(); await a.waitForTimeout(400); }
+      await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [h1, h2].map((id) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'zeit_eintrag', art: 'loeschen', objektId: id })) } }); await a.waitForTimeout(400);
+    } else ok(false, 'kein Projektkärtchen zum Ziehen'); }
   await M.locator('.zt-vorschlag').nth(1).getByRole('button', { name: 'Vorschlag verwerfen' }).click(); await a.waitForTimeout(300);
   ok(await M.locator('.zt-vorschlag').count() === 1, 'verworfen: einer bleibt');
   await M.locator('.zt-vorschlag').first().getByTitle('Vorschlag übernehmen').click(); await a.waitForTimeout(300);

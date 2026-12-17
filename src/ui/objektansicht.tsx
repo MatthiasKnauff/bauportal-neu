@@ -23,7 +23,8 @@ import type { Menuepunkt } from './baukasten/kontextmenue';
 import { Seitenliste } from './baukasten/seitenliste';
 import { sammelfilter, type LinksFilter } from '../kern/modul';
 import { Schwebefenster } from './baukasten/schwebefenster';
-import { Detailkarte, NeuFenster, alsFensterOeffnen, loesche, feldAendern } from './baukasten/detailkarte';
+import { Detailkarte, NeuFenster, alsFensterOeffnen, loesche, feldAendern, eigenesLoeschen } from './baukasten/detailkarte';
+import { loeschAssistent } from './baukasten/loeschassistent';
 import { anzeige, excelWert } from './baukasten/feld';
 import { AppUmgebung, Rahmen, type RahmenSteuer } from './baukasten/rahmen';
 import { Tabelle, sortieren, type ExcelBedienung, type Sortierung, type TabellenSteuer } from './baukasten/tabelle';
@@ -359,6 +360,9 @@ export function ObjektAnsicht(p: {
           ...(darf(m.name, 'schreiben') && !a.ohneNeu ? [{ titel: a.neuTitel ?? m.titel, zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => (a.mitte && mitteNeu ? mitteNeu() : neuStart()) }] : []),
           ...(a.knoepfe?.(fest(), auswahl) ?? []),
           ...(a.mitte ? mitteKnoepfe() : []),
+          // Löschen … (Wunsch 17.12.2026: überall oben rechts) – der gewählte Eintrag im Löschassistenten (mit allem, was daran hängt), außer die Ansicht hat ein eigenes
+          ...(karte() && darfLoeschen() && ![...(a.knoepfe?.(fest(), auswahl) ?? []), ...(a.mitte ? mitteKnoepfe() : [])].some((k) => k.gruppe === 'Löschen')
+            ? [{ titel: 'Löschen …', zeichen: 'loeschen', gruppe: 'Löschen', rot: true, rechts: true, tun: () => { const z = karte()!; if (eigenesLoeschen[m.name]) eigenesLoeschen[m.name]!(z); else loeschAssistent({ objekt: m.name, id: z.id }); } }] : []),
           ...(a.kachel && !a.mitte && !handy() ? [{ titel: 'Karten', zeichen: 'kacheln', gruppe: 'Ansicht', an: kacheln(), tun: () => { if (!kacheln()) formWechseln(); } },
             { titel: 'Tabelle', zeichen: 'tabelle', gruppe: 'Ansicht', an: !kacheln(), tun: () => { if (kacheln()) formWechseln(); } }] : []),
           // Spalten wählen: Rechtsklick auf den Tabellenkopf (kein eigener Knopf – Entscheidung 27.11.2026)

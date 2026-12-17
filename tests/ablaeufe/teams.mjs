@@ -33,15 +33,18 @@ ok(await karte.getByRole('radiogroup', { name: 'Benachrichtigungen in diesem Pro
 // Verwaltung → Meldungen: Wie (aus · nur Liste · Meldung · Mail), Meldung/Mail zu, für (Teams, Rollen, Personen)
 await a.locator('.platz-links').getByText('Meldungen', { exact: true }).first().click(); await a.waitForTimeout(600);
 // Regeln als Bausteine (17.12.2026): Schalter, melden ▾, Meldung/Mail zu ▾, für
-const tab = a.locator('.meldungen .rb-liste');
-ok(await tab.locator('.rb-block').count() === 22, 'Meldungen: die 22 Arten des Büros als Bausteine');
+await a.locator('.meldungen').getByRole('button', { name: 'Bürovorlage bearbeiten …' }).click();
+const bd = a.getByRole('dialog').last(); await bd.waitFor();
+await bd.getByRole('button', { name: /Weiter/ }).click(); await a.waitForTimeout(200); await bd.getByRole('button', { name: /Weiter/ }).click(); await a.waitForTimeout(300);   // Rechnungen & Nachträge
+const tab = bd.locator('.rb-liste');
+ok(await tab.locator('.rb-block').count() >= 4, 'Bürovorlage im Assistenten: Bausteine je Bereich');
 const zeile = tab.locator('.rb-block').filter({ hasText: 'Skontofrist läuft ab' }).first();
 await zeile.getByRole('button', { name: /: melden:/ }).click(); await a.getByRole('option', { name: 'dazu Mail' }).click(); await a.waitForTimeout(500);
 ok((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.wie === 'mail', 'Skonto auf „Mail“ gestellt');
 await zeile.getByRole('button', { name: /Meldung\/Mail zu/ }).click(); await a.getByRole('option', { name: 'nur übernommene' }).click(); await a.waitForTimeout(500);
 ok((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.umfang === 'todos', 'Skonto: Mail nur zu meinen To-dos');
 // live: zählt mit den Einstellungen – aus → „–“ (05.12.2026)
-{ const m = tab.locator('.rb-block').filter({ hasText: 'Mängel, Weisungen' }).first();
+{ const m = tab.locator('.rb-block').filter({ hasText: 'Nachträge ohne Entscheidung' }).first();
   await m.locator('.rb-schalter input').uncheck(); await a.waitForTimeout(600);
   const aus = await m.locator('.meld-zahl').innerText();
   await m.locator('.rb-schalter input').check(); await a.waitForTimeout(600);
@@ -59,6 +62,7 @@ ok((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.umfang
   ok(w.split(',').includes(`-t:${t}`) && await fuer.locator('.personenwahl-chip.nicht').count() === 1, 'Team-Knopf in der Mitte angeklickt: NICHT – ' + w);
   await fuer.locator('.personenwahl-chip.nicht .personenwahl-weg').click(); await a.waitForTimeout(500);
   ok(!String((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.fuer).includes(t), '✕ nimmt das Team heraus'); }
+await bd.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
 // je Person und Art nur eine eigene Abweichung (05.12.2026: zwei widersprachen sich, „für mich“ sprang zurück)
 { const ich = (await S()).benutzer.find((b) => b.werte.name === 'Matthias');
   const e1 = await post(befehl('zutun_eigen', 'anlegen', crypto.randomUUID(), { benutzer: ich.id, regel: 'wiki', wie: 'aus' }));

@@ -227,8 +227,22 @@ await a.getByRole('tab', { name: 'Mein Konto', exact: true }).click();
 const zr = a.locator('.zutun-zurueck'); await zr.waitFor();
 ok(/nicht da/.test(await zr.innerText()) && /bis /.test(await zr.innerText()), 'Mein Konto zeigt Zurückgestelltes: ' + (await zr.innerText()).replace(/\s+/g, ' '));
 await zr.getByRole('button', { name: 'wieder zeigen' }).click(); await a.waitForTimeout(400);
-// Regeln als Bausteine (17.12.2026) statt der Tabelle
-const regeln = a.locator('aside.karte[aria-label="Meine Regeln für „Alles offen“"] .rb-liste'); ok(await regeln.locator('.rb-block:not(.rb-eigen)').count() === 22, 'Mein Konto → Meldungen: als Büroleitung alle 22 Arten als Bausteine');
+// Regeln nur noch Schritt für Schritt (17.12.2026): Mein Konto zeigt den Knopf, der Assistent die Bausteine je Bereich
+const kk = a.locator('aside.karte[aria-label="Meine Regeln für „Alles offen“"]');
+ok(await kk.locator('.rb-block').count() === 0, 'Mein Konto → Meldungen: keine lange Seite mehr, nur der Assistent');
+await kk.getByRole('button', { name: /Assistent neu starten|Regeln einrichten/ }).click();
+const ad = a.getByRole('dialog').last(); await ad.waitFor();
+await ad.getByRole('button', { name: /Weiter/ }).click(); await a.waitForTimeout(300);   // Wie melden
+// Benachrichtigungen per Mail an mich aus – auch bis zu einem Tag (wie bisher „Keine Mails an mich“)
+const mk = ad.locator('.rb-fuer-alle');
+await mk.getByRole('radio', { name: 'aus', exact: true }).click(); await a.waitForTimeout(500);
+const ichW = async () => (await S()).benutzer.find((x) => x.werte.mails === 'aus')?.werte ?? {};
+ok((await ichW()).mails === 'aus' && await mk.getByText(/aus bis einschließlich/).count() > 0, 'Benachrichtigungen per Mail: aus – „aus bis“ erscheint');
+await mk.getByRole('radio', { name: 'an', exact: true }).click(); await a.waitForTimeout(500);
+ok(!(await ichW()).mails, 'wieder an');
+await ad.getByRole('button', { name: /Weiter/ }).click(); await a.waitForTimeout(200);   // Rechnungen & Nachträge
+await ad.getByRole('button', { name: /Weiter/ }).click(); await a.waitForTimeout(300);   // Baustelle & Termine
+const regeln = ad.locator('.rb-liste');
 ok(/wie Büro/.test(await regeln.locator('.rb-block').first().locator('.meld-herkunft').innerText()), 'klein „wie Büro“ am Baustein');
 { const t = await regeln.locator('.rb-block', { hasText: 'Firma erwartet, nicht da' }).locator('.meld-zahl').innerText(); ok(/^1 in der Liste/.test(t), 'Zähler je Art (live): „Firma erwartet, nicht da“ – ' + t); }
 // für mich aus, dann „wie Büro“ zurück
@@ -237,13 +251,7 @@ ok(/wie Büro/.test(await regeln.locator('.rb-block').first().locator('.meld-her
   ok(/persönlich/.test(await z.locator('.meld-herkunft').innerText()), 'für mich aus: klein „persönlich“');
   await z.locator('.meld-herkunft').getByRole('button', { name: 'wie Büro' }).click(); await a.waitForTimeout(800);
   ok(!/persönlich/.test(await z.locator('.meld-herkunft').innerText()) && /^\d+ in der Liste/.test(await z.locator('.meld-zahl').innerText()), '„wie Büro“: zurück auf die Einstellung des Büros – die Art zählt wieder'); }
-// Benachrichtigungen per Mail an mich aus – auch bis zu einem Tag (wie bisher „Keine Mails an mich“)
-const mk = a.locator('aside.karte[aria-label="Meine Regeln für „Alles offen“"] .rb-fuer-alle');
-await mk.getByRole('radio', { name: 'aus', exact: true }).click(); await a.waitForTimeout(500);
-const ichW = async () => (await S()).benutzer.find((x) => x.werte.mails === 'aus')?.werte ?? {};
-ok((await ichW()).mails === 'aus' && await mk.getByText(/aus bis einschließlich/).count() > 0, 'Benachrichtigungen per Mail: aus – „aus bis“ erscheint');
-await mk.getByRole('radio', { name: 'an', exact: true }).click(); await a.waitForTimeout(500);
-ok(!(await ichW()).mails, 'wieder an');
+await ad.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300);
 // Ein Klick am Hinweis: „Diese Art nicht mehr zeigen“ (Kontextmenü) – nur für mich, wieder an unter Mein Konto → Meldungen
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(500);
 await a.getByRole('tab', { name: /Alles offen/ }).first().click(); await a.waitForTimeout(500);
@@ -256,7 +264,7 @@ ok(await liste.locator('.ao-zeile').filter({ hasText: 'nicht da' }).count() === 
 await a.locator('.kopf').getByRole('button', { name: 'Einstellungen' }).click(); await a.waitForTimeout(600);
 const mb = a.locator('.platz-mitte .meldungen');
 ok(await mb.getByRole('heading', { name: 'Meldungen' }).count() === 1 && await mb.getByText('Erinnerungen aus den Bauzeitenplänen verschicken').count() > 0, '⚙ in Post & Vorgänge führt zu Verwaltung → Meldungen (eine Seite)');
-ok(await mb.locator('.rb-block').count() === 22, 'Meldungen: alle 22 Arten des Büros als Bausteine');
+ok(await mb.locator('.rb-block').count() === 0 && await mb.getByRole('button', { name: 'Bürovorlage bearbeiten …' }).count() === 1, 'Meldungen: Bürovorlage nur über den Assistenten');
 await mb.locator('.meld-notbremse').getByRole('radio', { name: 'Benachrichtigungen aus' }).click(); await a.waitForTimeout(500);
 ok(await mb.locator('.meld-notbremse.aktiv').count() === 1 && (await S()).mailserver?.[0]?.werte.mail_aus === 'benachrichtigungen', 'Notbremse: Benachrichtigungen aus – rot markiert');
 await mb.locator('.meld-notbremse').getByRole('radio', { name: 'normal' }).click(); await a.waitForTimeout(500);

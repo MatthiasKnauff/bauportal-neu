@@ -10,7 +10,7 @@ import { herunterladen } from './unterbau/herunterladen';
 import { Tabelle, type TabellenSteuer } from './baukasten/tabelle';
 import { heuteIso } from '../kern/datum';
 import { tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
-import { ABW, ARTEN, TEAM_ART, WIRKUNG, feiertag, pausenLesen, arbeitszeitLesen, dauer, hm, kalenderVon, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
+import { ABW, ARTEN, TEAM_ART, WIRKUNG, feiertag, pausenLesen, artFuerProjekt, arbeitszeitLesen, dauer, hm, kalenderVon, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
 import { ANTRAG_ARTEN, ANTRAG_STATUS, ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
 import { Dialog } from './baukasten/dialog';
 import { vorOrt, vorschlaege, type Puls, type Vorschlag } from '../module/zeiten/vorschlag';
@@ -134,41 +134,28 @@ const freiDazu = (text: string) => {
 // Projekte, die ich unter den letzten nicht mehr angeboten haben will (16.12.2026) – wird das Projekt wieder gewählt, steht es als gewähltes da
 const NICHT_ANBIETEN = 'zeit_eintrag.nichtanbieten';
 const nichtAnbieten = () => lebende('feld_eintrag').filter((x) => x.werte.feld === NICHT_ANBIETEN && x.werte.benutzer === ich().id);
-// eigene Projektkärtchen (Wunsch 15.12.2026): Projekt mit Tätigkeit, nur meine – gemerkt als „Projekt|Tätigkeit“
-const PROJEKTKARTE = 'zeit_eintrag.projektkarte';
-const projektKarten = () => lebende('feld_eintrag').filter((x) => x.werte.feld === PROJEKTKARTE && x.werte.benutzer === ich().id && x.werte.aus !== true)
-  .map((x) => { const [projekt = '', art = ''] = String(x.werte.text ?? '').split('|'); return { x, projekt, art }; }).filter((k) => sicht.projekt?.[k.projekt] && !sicht.projekt[k.projekt]!.geloescht);
-const [projektKarteNeu, setProjektKarteNeu] = createSignal(false);
-function ProjektKarteFenster() {
-  const [projekt, setProjekt] = createSignal(projektId() ?? ''), [art, setArt] = createSignal('lph5');
-  const ok = () => {
-    if (!projekt()) { hinweis('Bitte ein Projekt wählen.', { art: 'fehler' }); return; }
-    const text = `${projekt()}|${art()}`;
-    if (!projektKarten().some((k) => String(k.x.werte.text) === text))
-      ausfuehren({ objekt: 'feld_eintrag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, feld: PROJEKTKARTE, text, aus: false } }, `Kärtchen „${projektName(projekt())} · ${artName(art())}“`);
-    setProjektKarteNeu(false);
-  };
-  return (
-    <Dialog titel="Eigenes Projektkärtchen" onAbbrechen={() => setProjektKarteNeu(false)}
-      knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={() => setProjektKarteNeu(false)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>OK</button></>}>
-      <div class="formular">
-        <label class="feld"><span>Projekt</span><Auswahlliste titel="Projekt" suchen platzhalter="Projekt wählen …" wert={projekt()} optionen={lebende('projekt').filter((z) => z.werte.status !== 'archiviert').sort(nachNummer).map((z) => ({ wert: z.id, titel: projektTitel(z.werte, ' · ') }))} onWert={setProjekt} /></label>
-        <label class="feld"><span>Tätigkeit</span><Auswahlliste titel="Tätigkeit" wert={art()} optionen={taetigkeiten()} onWert={setArt} /></label>
-      </div>
-    </Dialog>
-  );
+// Tätigkeit beim Hineinziehen (Wunsch 17.12.2026, ein Kärtchen je Projekt): gefragt wird mit einer kleinen Liste am neuen Eintrag – nicht,
+// wenn beim Projekt zwei Wochen lang immer dieselbe Tätigkeit stand (artFuerProjekt); ändern lässt sie sich jederzeit am Eintrag
+const [artFrage, setArtFrage] = createSignal<{ tag: string; id: string; art: string } | null>(null);
+function ArtFrage(): JSX.Element {
+  return <Show when={artFrage()} keyed>{(f) => {
+    // der neue Eintrag steht erst nach dem nächsten Zeichnen im Strahl – dann die Liste darunter
+    const [r, setR] = createSignal<DOMRect | null>(null);
+    onMount(() => requestAnimationFrame(() => { const el = document.querySelector(`[data-mark="${f.tag}|e${f.id}"]`); if (el) setR(el.getBoundingClientRect()); else setArtFrage(null); }));
+    return <Show when={r()}>{(rr) => <div class="zt-artfrage" style={{ left: `${rr().left}px`, top: `${rr().bottom + 2}px` }}>
+      <Auswahlliste titel="Tätigkeit" wert={f.art} optionen={taetigkeiten()} gleichAuf mindestens={240} onZu={() => setArtFrage(null)}
+        onWert={(w) => ausfuehren({ objekt: 'zeit_eintrag', art: 'aendern', objektId: f.id, werte: { art: w } }, `Tätigkeit: ${artName(w)}`)} /></div>}</Show>;
+  }}</Show>;
 }
 /** Kärtchen zum Hineinziehen (wie bisher): das gewählte und die Projekte der letzten zwei Wochen zuerst, dann Büro. */
-const karten = createMemo((): Karte[] => {
+const karten = createMemo((): Karte[] => {   // Projekte ohne Tätigkeit (art ''): die kommt beim Loslassen (Wunsch 17.12.2026)
   const grenze = verschoben(heuteIso(), -14), oft = new Map<string, number>();
   for (const z of lebende('zeit_eintrag')) if (String(z.werte.tag) >= grenze && z.werte.projekt) oft.set(String(z.werte.projekt), (oft.get(String(z.werte.projekt)) ?? 0) + 1);
   // × an den Projekten der letzten zwei Wochen (Wunsch 16.12.2026): „nicht mehr anbieten“ – das gewählte Projekt steht immer da
   const weg = new Set(nichtAnbieten().map((x) => String(x.werte.text)));
   const ids = [...new Set([...(projektId() ? [projektId()!] : []), ...[...oft].sort((a, b) => b[1] - a[1]).map(([id]) => id).filter((id) => !weg.has(id))])].filter((id) => sicht.projekt?.[id]).slice(0, 7);
-  return [...ids.map((id) => ({ id, titel: projektName(id), projekt: id, art: 'lph5',
+  return [...ids.map((id) => ({ id, titel: projektName(id), projekt: id, art: '',
       ...(id === projektId() ? {} : { weg: () => ausfuehren({ objekt: 'feld_eintrag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, feld: NICHT_ANBIETEN, text: id, aus: true } }, `„${projektName(id)}“ nicht mehr anbieten`) }) })),
-    ...projektKarten().map((k) => ({ id: `pk:${k.x.id}`, titel: `${projektName(k.projekt)} · ${artName(k.art)}`, projekt: k.projekt, art: k.art,
-      weg: () => ausfuehren({ objekt: 'feld_eintrag', art: 'loeschen', objektId: k.x.id }, `„${projektName(k.projekt)} · ${artName(k.art)}“ nicht mehr anbieten`) })),
     { id: 'buero', titel: 'Büro', projekt: '', art: 'buero' },
     ...freieKarten().map((x) => ({ id: `frei:${x.id}`, titel: String(x.werte.text), projekt: '', art: 'buero', notiz: String(x.werte.text),
       weg: () => ausfuehren({ objekt: 'feld_eintrag', art: 'loeschen', objektId: x.id }, `„${String(x.werte.text)}“ nicht mehr anbieten`) }))];
@@ -192,7 +179,10 @@ function aktionenFuer(t: string): StrahlAktionen {
   const E = () => zeitenAm(t).map(alsEintrag);
   return {
     zeit: (id, von, bis) => { const b = zeitenBefehle(t, E().map((e) => (e.id === id ? { ...e, von: hm(von), bis: hm(bis) } : e)), id); if (b.length) ausfuehrenMehrere(b, 'Zeit verschoben'); },
-    neu: (von, bis, projekt, art, notiz = '') => { const id = neueKennung(); ausfuehrenMehrere(zeitenBefehle(t, [...E(), { id, von: hm(von), bis: hm(bis), projekt, art, notiz, quelle: 'hand' }], id), 'Zeit eingetragen'); },
+    neu: (von, bis, projekt, art0, notiz = '') => {
+      const id = neueKennung(), w = projekt && !art0 ? artFuerProjekt(lebende('zeit_eintrag').filter((z) => z.werte.benutzer === ich().id).map((z) => ({ tag: z.werte.tag, projekt: z.werte.projekt, art: z.werte.art, von: z.werte.von })), projekt, heuteIso()) : null, art = art0 || w?.art || 'buero';
+      if (w?.fragen) queueMicrotask(() => setArtFrage({ tag: t, id, art }));
+      ausfuehrenMehrere(zeitenBefehle(t, [...E(), { id, von: hm(von), bis: hm(bis), projekt, art, notiz, quelle: 'hand' }], id), 'Zeit eingetragen'); },
     loeschen: (id) => ausfuehren({ objekt: 'zeit_eintrag', art: 'loeschen', objektId: id }, 'Zeit gelöscht'),
     vorschlag: (v, von, bis) => { const id = neueKennung(); ausfuehrenMehrere(zeitenBefehle(t, [...E(), { ...v, id, von: hm(von), bis: hm(bis), notiz: '' }], id), 'Vorschlag übernommen'); },
     verwerfen: (v) => tagSetzen(t, { verworfen: JSON.stringify([...verworfenLesen(t), [minuten(v.von), minuten(v.bis)]]) }, 'Vorschlag verworfen'),
@@ -281,8 +271,8 @@ function MeinTag(_: Mitte) {
         <For each={k().offen.slice(0, 6)}>{(t) => <button type="button" class="knopf klein" onClick={() => setTag(t)}>{tagname(t)}</button>}</For></p></Show>
       <Ausschnitt bereich={bereich()} setzen={setSicht} />
       <Zeitstrahl d={strahlTag(tag(), vor())} bereich={bereich()} projektName={projektName} artName={artName} projekte={karten} aktionen={aktionenFuer(tag())} onAusschnitt={setSicht} mehrere={MEHRERE} />
-      <Show when={!r().bestaetigt}><Ablage karten={[...karten(), { id: 'pause', titel: 'Pause', projekt: '', art: '', pause: true }]} frei={freiDazu} projektKarte={() => setProjektKarteNeu(true)} /></Show>
-      <Show when={projektKarteNeu()}><ProjektKarteFenster /></Show>
+      <Show when={!r().bestaetigt}><Ablage karten={[...karten(), { id: 'pause', titel: 'Pause', projekt: '', art: '', pause: true }]} frei={freiDazu} /></Show>
+      <ArtFrage />
       <div class="zt-arbeitszeit" role="group" aria-label="Arbeitszeit">
         <label>Kommen <Uhr titel="Kommen" wert={tagZeile(tag())?.werte.kommen as string ?? ''} vorgabe={r().kommen || r().kommenVorgabe} gesperrt={fest()} onWert={(w) => tagSetzen(tag(), { kommen: w }, 'Kommen eingetragen')} /></label>
         <label>Gehen <Uhr titel="Gehen" wert={tagZeile(tag())?.werte.gehen as string ?? ''} vorgabe={r().gehen || r().gehenVorgabe} gesperrt={fest()} onWert={(w) => tagSetzen(tag(), { gehen: w }, 'Gehen eingetragen')} /></label>
@@ -345,7 +335,7 @@ function Woche(_: Mitte) {
         <b class="zt-datum">Woche {tagname(montag())} – {tagname(verschoben(montag(), 6))}</b>
         <button type="button" class="knopf klein" aria-label="Woche danach" onClick={() => setTag(verschoben(tag(), 7))}>▶</button>
       </div>
-      <div class="zt-wstrahl">
+      <div class="zt-wstrahl"><ArtFrage />
         <For each={tageW()}>{(r) => <div class="zt-wzeile">
           <button type="button" class="knopf-link" onClick={() => { setTag(r.tag); appOeffnen('zeiten', 'tag'); }}>{tagname(r.tag)}<small>{r.feiertag || (r.abw ? abwName[r.abw] : '')}</small></button>
           <Zeitstrahl d={strahlTag(r.tag, [])} bereich={bereichVon(tageW().map((x) => strahlTag(x.tag, [])))} klein projektName={projektName} artName={artName} projekte={karten} aktionen={aktionenFuer(r.tag)} mehrere={MEHRERE} />

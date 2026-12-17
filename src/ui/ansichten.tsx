@@ -763,8 +763,8 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
       if (z && !z.geloescht) return <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={z} blaettern={lvBlaettern()} {...rechts} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']}
         kopfTitel={(x) => [x.werte.oz, x.werte.kurztext].filter(Boolean).join(' ')} nurFelder={z.werte.art === 'titel' ? [] : LV_DETAILS_FELDER} gesperrt={lvBefehle()?.sperre() === 'gesperrt'}
         oben={(x) => <LvDetailsOben zeile={x} />} zusatz={(x) => <LvDetailsUnten zeile={x} />} einschub={{ ep: (x) => <ZuschlagAuf pos={x} /> }} />;
-      // das LV selbst wie bisher: nur sein Überblick und „Im Archiv“, „Eigenschaften …“ öffnet die Ausschreibungsdaten; löschen: Menüleiste „Löschen“
-      return z ? standard() : <Detailkarte modell={modell('lv')} {...karteVon('lv')} zeile={lv} {...rechts} nurFelder={['archiviert']}
+      // das LV selbst: nur sein Überblick – „Im Archiv“ hier nicht (Wunsch 17.12.2026), „Eigenschaften …“ öffnet die Ausschreibungsdaten; löschen: Menüleiste „Löschen …“
+      return z ? standard() : <Detailkarte modell={modell('lv')} {...karteVon('lv')} zeile={lv} {...rechts} nurFelder={[]}
         zusatz={(x) => <div class="reihe"><button type="button" class="knopf klein" onClick={() => ausschreibungsdatenOeffnen({ projekt: String(x.werte.projekt), lv: x })}>Eigenschaften …</button></div>} />;
     } },
   // Besprechung & Vergabe wie im alten Bauportal (Mock „Besprechung“): Bieter:innen mit Rang und Stand des Protokolls, Vergabe, Bauvertrag danach

@@ -34,7 +34,8 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 const d = a.getByRole('dialog', { name: 'Löschen' }); await d.waitFor();
 const t = (await d.innerText()).replace(/\s+/g, ' ');
 ok(/Leistungsverzeichnis/.test(t) && /Position/.test(t) && /Angebot/.test(t) && /Rechnung/.test(t) && await d.locator('.la-bild').count() === 1, 'Kette als Bild: ' + t.slice(0, 240));
-ok(await d.locator('.la-knoten.hier').count() === 1 && await d.locator('.la-knoten.weg').count() === await d.locator('.la-knoten').count(), 'vorgewählt: das LV mit allem, was daran hängt');
+ok(await d.locator('.la-knoten.hier').count() === 1 && await d.locator('.la-knoten.weg').count() === await d.locator('.la-knoten:not(.la-leer)').count(), 'vorgewählt: das LV mit allem, was daran hängt');
+ok(/Nachträge: keine/.test(await d.innerText()), 'leere Stufen sichtbar: „Nachträge: keine“');
 const z = async () => { const s = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte; const l = s.lv.find((x) => x.id === lv);
   return { papierkorb: !!l?.geloescht, pos: s.lv_position.filter((x) => x.werte.lv === lv && !x.geloescht).length, re: s.rechnung.filter((x) => x.werte.lv === lv && !x.geloescht).length, ang: s.angebot.filter((x) => x.werte.lv === lv && !x.geloescht).length }; };
 // nur eine Rechnung: Schnellwahl „nur das Gewählte“ wählt das LV allein – das geht nicht ohne seine Kinder, also eine Rechnung anklicken

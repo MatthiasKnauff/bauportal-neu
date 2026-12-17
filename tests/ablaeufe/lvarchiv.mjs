@@ -9,9 +9,11 @@ await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').c
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 let S = await snap();
-// wie bisher: Archivieren in der Karte des LV („Im Archiv“), nicht in der Menüleiste
+// „Im Archiv“ steht nicht mehr in der Karte des LV (Wunsch 17.12.2026) – archiviert wird über „Mehrere LVs“ bzw. hier über den Befehl
 ok(await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Archivieren' }).count() === 0, 'Menüleiste wie bisher: kein Archivieren');
-await a.locator('.platz-rechts .feld', { has: a.locator('label', { hasText: /Im Archiv/ }) }).getByRole('switch').click(); await a.waitForTimeout(400);
+ok(await a.locator('.platz-rechts .feld', { has: a.locator('label', { hasText: /Im Archiv/ }) }).count() === 0, 'Karte des LV: kein „Im Archiv“');
+{ const l = S.lv.find((x) => !x.geloescht && /Maler/.test(String(x.werte.name)));
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'aendern', objektId: l.id, werte: { archiviert: true } }] } }); await a.waitForTimeout(600); }
 S = await snap(); const arch = S.lv.filter((x) => !x.geloescht && x.werte.archiviert);
 ok(arch.length === 1, 'Archivieren setzt „Im Archiv“');
 

@@ -2,7 +2,7 @@
 // Die aufgeklappte Liste liegt über allem (am Seitenende eingehängt, fest positioniert): In einem Fenster oder einer Karte,
 // die selbst rollt, würde sie sonst abgeschnitten. Reicht der Platz unter dem Knopf nicht, klappt sie nach oben auf.
 import { tippen } from '../unterbau/geraet';
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createMemo, createSignal, onMount } from 'solid-js';
 import { aufgeklappt } from './aufgeklappt';
 import { Portal } from 'solid-js/web';
 import { portalZiel } from '../unterbau/ausserhalb';
@@ -37,7 +37,9 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
    *  Tabellenzelle) · wachsen – nimmt in einer Zeile den Rest · breite – fest in px · mindestens – Mindestbreite in px */
   voll?: boolean; wachsen?: boolean; breite?: number; mindestens?: number;
   /** Stellschraube „entfernen“: ✕ an den Einträgen, die es erlauben (z. B. eine gelesene ORCA-Datei wieder aus den Quellen nehmen, 09.12.2026) */
-  entfernen?: { titel: string; bei: (w: string) => boolean; tun: (w: string) => void } }) {
+  entfernen?: { titel: string; bei: (w: string) => boolean; tun: (w: string) => void };
+  /** Stellschraube „gleichAuf“ (17.12.2026, Tätigkeit beim Hineinziehen in den Zeitstrahl): die Liste ist beim Erscheinen schon offen; onZu: sie ging zu */
+  gleichAuf?: boolean; onZu?: () => void }) {
   const [offen, setOffen] = createSignal(false);
   const [suche, setSuche] = createSignal('');
   const [zeiger, setZeiger] = createSignal(0);
@@ -64,7 +66,7 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
   const blatt = tippen();
   const [sicht, setSicht] = createSignal({ oben: 0, hoehe: 600 });
   const sichtMessen = () => { const v = window.visualViewport; setSicht({ oben: v ? v.offsetTop : 0, hoehe: v ? v.height : window.innerHeight }); };
-  const zu = () => { setOffen(false); ak.weg(); if (blatt) { window.visualViewport?.removeEventListener('resize', sichtMessen); window.visualViewport?.removeEventListener('scroll', sichtMessen); } };
+  const zu = () => { setOffen(false); ak.weg(); p.onZu?.(); if (blatt) { window.visualViewport?.removeEventListener('resize', sichtMessen); window.visualViewport?.removeEventListener('scroll', sichtMessen); } };
   const ak = aufgeklappt({ knopf: () => wurzel, feld: () => fenster, messen, zu });
   const auf = () => {
     if (p.gesperrt) return;
@@ -74,6 +76,7 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
     // am Handy nicht ins Suchfeld: sonst kommt sofort die Tastatur und schiebt die Seite (die Liste klappte zu) – suchen erst nach Antippen
     queueMicrotask(() => { ((tippen() ? null : fenster?.querySelector('input')) ?? fenster?.querySelector<HTMLElement>('[role=listbox]'))?.focus(); fenster?.querySelector('.gewaehlt')?.scrollIntoView({ block: 'nearest' }); });
   };
+  if (p.gleichAuf) onMount(() => queueMicrotask(auf));
   const nimm = (o: Option | undefined) => { if (!o) return; if (p.offenLassen) { p.onWert(o.wert); return; } zu(); if (o.wert !== p.wert) p.onWert(o.wert); wurzel.querySelector<HTMLElement>('.auswahlliste-knopf')?.focus(); };
   const neuNehmen = () => { const t = neuText(); zu(); p.neu!.tun(t); };
   const suchfeld = (platzhalter = 'Suchen') => <input type="search" placeholder={platzhalter} aria-label={`${p.titel} suchen`} value={suche()} onInput={(e) => { setSuche(e.currentTarget.value); setZeiger(0); }} />;

@@ -140,3 +140,12 @@ test('Arbeitsfreie Tage des Büros (14.12.2026): einzeln und als Zeitraum, ohne 
   assert.equal(tagRechnen(P, K, ARBEITSZEIT_AB_WERK, '2026-12-24', { tag: '2026-12-24' }, []).feiertag, 'Heiligabend');
   assert.equal(sollMin(P, '2026-12-25', K), 0, 'gesetzliche Feiertage gelten weiter');
 });
+
+test('Tätigkeit beim Hineinziehen: zwei Wochen dieselbe – ohne Rückfrage, sonst fragen mit der letzten vorgewählt (17.12.2026)', async () => {
+  const { artFuerProjekt } = await import('../src/module/zeiten/rechnen');
+  const e = (tag: string, art: string, projekt = 'p') => ({ tag, art, projekt, von: '08:00' });
+  assert.deepEqual(artFuerProjekt([], 'p', '2026-12-17'), { art: 'lph5', fragen: true });
+  assert.deepEqual(artFuerProjekt([e('2026-12-10', 'lph3'), e('2026-12-15', 'lph3'), e('2026-11-01', 'lph2')], 'p', '2026-12-17'), { art: 'lph3', fragen: false });
+  assert.deepEqual(artFuerProjekt([e('2026-12-10', 'lph3'), e('2026-12-15', 'lph5')], 'p', '2026-12-17'), { art: 'lph5', fragen: true });
+  assert.deepEqual(artFuerProjekt([e('2026-11-20', 'lph6'), e('2026-12-15', 'lph8', 'q')], 'p', '2026-12-17'), { art: 'lph6', fragen: true }, 'älter als zwei Wochen: fragen, die letzte vorgewählt');
+});

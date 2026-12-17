@@ -55,17 +55,19 @@ s = await S();
 ok(!!s.benutzer.find((x) => x.id === ich.id)?.werte.regeln_eingerichtet, 'eingerichtet am Konto');
 ok(await liste.locator('.ra-hinweis').count() === 0 && /Riss Treppenhaus Regeltest/.test(await liste.innerText()), 'danach füllt sich „Alles offen“: ' + (await liste.innerText()).replace(/\s+/g, ' ').slice(0, 400));
 
-// Mein Konto → Meldungen: Bausteine, eine eigene Regel zusammenstecken und entfernen
+// eine eigene Regel zusammenstecken und entfernen – im Assistenten (nur dort, 17.12.2026)
 await a.goto(B + '/?app=verwaltung&ansicht=konto'); await a.waitForTimeout(1200);
 const karte = a.getByRole('complementary', { name: 'Meine Regeln für „Alles offen“' }); await karte.scrollIntoViewIfNeeded().catch(() => {});
-if (await karte.count()) {
-  ok(await karte.locator('.rb-block').count() >= 5, 'Mein Konto: meine Regeln als Bausteine');
-  await karte.getByRole('button', { name: '＋ Regel zusammenstecken' }).click();
-  await karte.locator('.rb-eigen').getByRole('button').first().click(); await a.getByRole('option', { name: 'Skontofrist läuft ab' }).click(); await a.waitForTimeout(600);
-  s = await S();
-  ok(s.zutun_zusatz.some((x) => x.werte.benutzer === ich.id && x.werte.regel === 'skonto'), 'eigene Regel zusammengesteckt');
-  await karte.getByRole('button', { name: /entfernen/ }).first().click(); await a.waitForTimeout(600);
-  s = await S(); ok(!s.zutun_zusatz.some((x) => !x.geloescht && x.werte.benutzer === ich.id), 'eigene Regel entfernt');
-} else ok(false, 'Mein Konto → Meldungen nicht gefunden');
+ok(await karte.locator('.rb-block').count() === 0, 'Mein Konto: keine lange Seite, nur der Assistent');
+await karte.getByRole('button', { name: /Assistent neu starten/ }).click();
+const d2 = a.getByRole('dialog').last(); await d2.waitFor();
+await d2.getByRole('button', { name: /Weiter/ }).click(); await a.waitForTimeout(200); await d2.getByRole('button', { name: /Weiter/ }).click(); await a.waitForTimeout(300);   // Rechnungen & Nachträge
+await d2.getByRole('button', { name: '＋ Regel zusammenstecken' }).click();
+await d2.locator('.rb-eigen').getByRole('button').first().click(); await a.getByRole('option', { name: 'Skontofrist läuft ab' }).click(); await a.waitForTimeout(600);
+s = await S();
+ok(s.zutun_zusatz.some((x) => x.werte.benutzer === ich.id && x.werte.regel === 'skonto'), 'eigene Regel zusammengesteckt');
+await d2.getByRole('button', { name: /entfernen/ }).first().click(); await a.waitForTimeout(600);
+s = await S(); ok(!s.zutun_zusatz.some((x) => !x.geloescht && x.werte.benutzer === ich.id), 'eigene Regel entfernt');
+await d2.getByRole('button', { name: 'Schließen' }).click();
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

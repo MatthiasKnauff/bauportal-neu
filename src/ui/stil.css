@@ -3896,3 +3896,7 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .ra-hinweis.klein { padding: calc(6 * var(--px)) calc(10 * var(--px)); }
 .ra-uebersicht td.rot { color: var(--gefahr); }
 .ra-uebersicht td.still { color: var(--text-still); }
+/* Zeiten (17.12.2026): Tätigkeit gleich nach dem Hineinziehen – die Liste hängt am neuen Eintrag */
+.zt-artfrage { position: fixed; z-index: 50; }
+.la-knoten.la-leer { cursor: default; border-style: dashed; color: var(--text-still); background: transparent; }
+.la-geschwister { display: flex; gap: calc(8 * var(--px)); align-items: center; margin: calc(6 * var(--px)) 0; }
