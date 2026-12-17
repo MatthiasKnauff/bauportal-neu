@@ -184,7 +184,7 @@ export interface Ausdruck {
 /** Schalter und weggelassene Einträge eines berechneten Blocks aus den Einstellungen dieses Ausdrucks. */
 export const wahlVon = (e: Einstellungen, block: string): Wahl => ({ an: (n) => e[`${block}.${n}`] === 'ja', ohne: (k) => e[`ohne.${k}`] === 'ja' });
 /** Was bei der Auswahl in der Druckvorschau (wie in ORCA, 12.12.2026) je LV-Block nur für diesen Ausdruck gilt – Stelle `<block>.<name>`. */
-export const LV_WAHL = ['preise', 'kurz', 'titelseite', 'fenster', 'tueren'] as const;
+export const LV_WAHL = ['preise', 'kurz', 'titelseite', 'fenster', 'tueren', 'fenster_ohne_mass', 'tueren_ohne_mass', 'ohne_fotos'] as const;
 const WAHL_WERT = /^(ja|nein|alle|keine|)$/;
 /** Die Stellen, die ein Ausdruck für die Auswahl kennt (nur sie gelten aus der Liste „ohne“ als `stelle=wert`). */
 export const wahlStellen = (a: Ausdruck): string[] => a.bloecke.flatMap((b) => (b.art === 'lv' ? LV_WAHL.map((n) => `${b.id}.${n}`) : []));
@@ -837,8 +837,11 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, alleEintrae
   let ersterTitel = true;
   const z = nachOz(eintraege), alle = nachKennung(eintraege), bez = bezuege(z);
   const leer = '<span class="leer">…………</span>';   // wie bisher: Punkte zum Ausfüllen
-  // Ansichten der Fenster und Türen: je Gattung alle, keine oder wie an der Position eingestellt (Stellen „<block>.fenster“ / „<block>.tueren“)
-  const ansicht = (w: Werte) => { const g = elementGattung(w.quelle); return ansichtImDruck(w, g ? e[`${b.id}.${g === 'fenster' ? 'fenster' : 'tueren'}`] : undefined) ? skizzeImg(w.skizze) : ''; };
+  // Ansichten der Fenster und Türen: je Gattung alle, keine oder wie an der Position eingestellt (Stellen „<block>.fenster“ / „<block>.tueren“);
+  // „<block>.fenster_ohne_mass“ / „.tueren_ohne_mass“ = ja: ohne Maße · „<block>.ohne_fotos“ = ja: ohne Fotos (Wunsch 17.12.2026; ja/nein wie die übrigen Schalter)
+  const ansicht = (w: Werte) => { const g = elementGattung(w.quelle), k = g === 'fenster' ? 'fenster' : 'tueren';
+    return ansichtImDruck(w, g ? e[`${b.id}.${k}`] : undefined) ? skizzeImg(g && e[`${b.id}.${k}_ohne_mass`] === 'ja' && w.skizze_ohne ? w.skizze_ohne : w.skizze) : ''; };
+  const fotos = (id: string) => (e[`${b.id}.ohne_fotos`] === 'ja' ? [] : bilder?.get(id) ?? []);
   const offen: { oz: string; text: string; ebene: number; summe: number }[] = [];
   const oben: { oz: string; text: string; summe: number }[] = [];
   let gesamt = 0;
@@ -860,7 +863,7 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, alleEintrae
     const zu = istZuschlag(art), menge = zu ? mengeVon({ id: '', werte: w }, alle, (y) => zahlVon(y.werte.menge), (y) => zahlVon(y.werte.ep)) : zahlVon(w.menge);
     const ep = zahlVon(w.ep), gp = Math.round(menge * ep * 100) / 100, zaehlt = zaehltZurSumme(w), merk = merktext(w);
     if (zaehlt) { if (offen.length) offen[offen.length - 1]!.summe += gp; else gesamt += gp; }
-    zeilen.push(`<tr${zaehlt && gp ? ` data-gp="${gp}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${!nurKurz && bez.kennzeichen(id) ? `<div class="lv-bezug">${sicher(bez.kennzeichen(id))}</div>` : ''}${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}${!nurKurz && (bilder?.get(id) || ansicht(w)) ? `<div class="lv-bilder">${ansicht(w)}${(bilder?.get(id) ?? []).join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
+    zeilen.push(`<tr${zaehlt && gp ? ` data-gp="${gp}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${!nurKurz && bez.kennzeichen(id) ? `<div class="lv-bezug">${sicher(bez.kennzeichen(id))}</div>` : ''}${lang ? `<div class="lang">${sicher(lang)}</div>` : ''}${!nurKurz && (fotos(id).length || ansicht(w)) ? `<div class="lv-bilder">${ansicht(w)}${fotos(id).join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
       + `<td class="zahl">${zu ? `auf ${zuschlagAuf(w).length} Pos.` : w.menge != null && w.menge !== '' ? sicher(menge.toLocaleString('de', { maximumFractionDigits: 3 })) : ''}</td><td>${zu ? '%' : sicher(String(w.einheit ?? ''))}</td>`
       + `<td class="betrag">${preise ? (ep ? geld(ep) : '') : leer}</td><td class="betrag">${zaehlt ? (preise ? geld(gp) : leer) : ''}</td></tr>`);
   }

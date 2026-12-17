@@ -181,6 +181,7 @@ export const lvPosition: ObjektModell = {
     { name: 'ergaenzung', titel: 'Ergänzung nach dem Versand', art: 'ja_nein', inListe: true, gruppe: 'Position' },
     { name: 'quelle', titel: 'Aus Liste oder Modell', art: 'text', verborgen: true },
     { name: 'skizze', titel: 'Ansicht (aus der Fenster- & Türliste)', art: 'text', verborgen: true, grenze: 200000 },
+    { name: 'skizze_ohne', titel: 'Ansicht ohne Maße (wenn die Ansicht Maße trägt)', art: 'text', verborgen: true, grenze: 200000 },
     { name: 'ohne_skizze', titel: 'Ansicht nicht im LV', art: 'ja_nein', verborgen: true },
     { name: 'skizze_mass', titel: 'Ansicht mit Maßen', art: 'text', verborgen: true },   // „ja“/„nein“ – leer: Vorgabe mit Maßen (Türen und Fenster, 09.12.2026)   // die Ansicht wurde an der Position aus dem LV genommen – der Abgleich bringt sie nicht wieder (08.12.2026)
     { name: 'quelle_stand', titel: 'Stand der Quelle bei der letzten Übernahme', art: 'text', verborgen: true },   // je Feld, was die Quelle zuletzt geliefert hat (module/ava/lvplan.ts standVon) – Änderungen im LV bleiben, bis ↩   // Schlüssel „Quelle|Gruppe|…“ (module/ava/lvplan.ts) – hält LV und Quelle abgleichbar

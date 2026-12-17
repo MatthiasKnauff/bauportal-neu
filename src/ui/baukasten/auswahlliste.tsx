@@ -28,8 +28,11 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
   weitere?: { titel: string; optionen: Option[] };
   /** Suchfeld immer (sonst erst ab 9 Einträgen) – z. B. die Projekte */
   suchen?: boolean;
-  /** Stellschraube „haken“: vor jedem Eintrag ein Häkchen, das die Liste offen lässt (z. B. mehrere LVs zusammen verschicken) – ein Klick auf den Text wählt wie immer */
-  haken?: { an: (w: string) => boolean; onHaken: (w: string, an: boolean) => void; titel: string };
+  /** Stellschraube „haken“: vor jedem Eintrag ein Häkchen, das die Liste offen lässt (z. B. mehrere LVs zusammen verschicken) – ein Klick auf den Text wählt wie immer.
+   *  bei: nur vor diesen Einträgen (die übrigen werden gewählt, z. B. „wie Position / alle / keine“ neben „mit Maßen“) */
+  haken?: { an: (w: string) => boolean; onHaken: (w: string, an: boolean) => void; titel: string; bei?: (w: string) => boolean };
+  /** Stellschraube „offenLassen“: ein Klick wählt, die Liste bleibt offen (mehrere Einstellungen in einer Liste, z. B. Ansichten & Fotos im Druck) */
+  offenLassen?: boolean;
   /** Stellschrauben der Breite (statt sie von außen per CSS zu überschreiben, 10.12.2026): voll – die ganze Breite des Platzes (z. B. in einer
    *  Tabellenzelle) · wachsen – nimmt in einer Zeile den Rest · breite – fest in px · mindestens – Mindestbreite in px */
   voll?: boolean; wachsen?: boolean; breite?: number; mindestens?: number;
@@ -71,7 +74,7 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
     // am Handy nicht ins Suchfeld: sonst kommt sofort die Tastatur und schiebt die Seite (die Liste klappte zu) – suchen erst nach Antippen
     queueMicrotask(() => { ((tippen() ? null : fenster?.querySelector('input')) ?? fenster?.querySelector<HTMLElement>('[role=listbox]'))?.focus(); fenster?.querySelector('.gewaehlt')?.scrollIntoView({ block: 'nearest' }); });
   };
-  const nimm = (o: Option | undefined) => { if (!o) return; zu(); if (o.wert !== p.wert) p.onWert(o.wert); wurzel.querySelector<HTMLElement>('.auswahlliste-knopf')?.focus(); };
+  const nimm = (o: Option | undefined) => { if (!o) return; if (p.offenLassen) { p.onWert(o.wert); return; } zu(); if (o.wert !== p.wert) p.onWert(o.wert); wurzel.querySelector<HTMLElement>('.auswahlliste-knopf')?.focus(); };
   const neuNehmen = () => { const t = neuText(); zu(); p.neu!.tun(t); };
   const suchfeld = (platzhalter = 'Suchen') => <input type="search" placeholder={platzhalter} aria-label={`${p.titel} suchen`} value={suche()} onInput={(e) => { setSuche(e.currentTarget.value); setZeiger(0); }} />;
   const taste = (e: KeyboardEvent) => {
@@ -102,7 +105,7 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
               <Show when={i() === nahe().length && p.weitere}><div class="auswahlliste-trenner" role="presentation">{p.weitere!.titel}</div></Show>
               <Show when={o.gruppe && o.gruppe !== treffer()[i() - 1]?.gruppe}><div class="auswahlliste-trenner" role="presentation">{o.gruppe}</div></Show>
               <div role="option" aria-selected={o.wert === p.wert || !!p.gewaehlt?.(o.wert)} classList={{ zeiger: zeiger() === i(), gewaehlt: o.wert === p.wert || !!p.gewaehlt?.(o.wert) }}
-                onMouseEnter={() => setZeiger(i())} onClick={() => nimm(o)} onContextMenu={(e) => { if (p.kontext) { e.preventDefault(); zu(); p.kontext(e, o.wert); } }}><Show when={p.haken}><input type="checkbox" class="auswahl-haken auswahlliste-haken" checked={p.haken!.an(o.wert)} aria-label={`${o.titel}: ${p.haken!.titel}`} title={p.haken!.titel} onClick={(e) => e.stopPropagation()} onChange={(e) => p.haken!.onHaken(o.wert, e.currentTarget.checked)} /></Show>{o.titel}<Show when={o.anzahl !== undefined}><span class="auswahlliste-anzahl">{o.anzahl}</span></Show><Show when={p.entfernen?.bei(o.wert)}><button type="button" class="auswahlliste-weg" title={p.entfernen!.titel} aria-label={`${o.titel}: ${p.entfernen!.titel}`} onClick={(e) => { e.stopPropagation(); p.entfernen!.tun(o.wert); }}>✕</button></Show></div>
+                onMouseEnter={() => setZeiger(i())} onClick={() => nimm(o)} onContextMenu={(e) => { if (p.kontext) { e.preventDefault(); zu(); p.kontext(e, o.wert); } }}><Show when={p.haken && (p.haken.bei?.(o.wert) ?? true)}><input type="checkbox" class="auswahl-haken auswahlliste-haken" checked={p.haken!.an(o.wert)} aria-label={`${o.titel}: ${p.haken!.titel}`} title={p.haken!.titel} onClick={(e) => e.stopPropagation()} onChange={(e) => p.haken!.onHaken(o.wert, e.currentTarget.checked)} /></Show>{o.titel}<Show when={o.anzahl !== undefined}><span class="auswahlliste-anzahl">{o.anzahl}</span></Show><Show when={p.entfernen?.bei(o.wert)}><button type="button" class="auswahlliste-weg" title={p.entfernen!.titel} aria-label={`${o.titel}: ${p.entfernen!.titel}`} onClick={(e) => { e.stopPropagation(); p.entfernen!.tun(o.wert); }}>✕</button></Show></div>
             </>)}</For>
             <Show when={neuText()}><div role="option" aria-selected="false" class="auswahlliste-neu" onClick={neuNehmen}>＋ „{neuText()}“ {p.neu!.titel}</div></Show>
             <Show when={!treffer().length && !neuText()}><div class="auswahlliste-leer">{p.weitere && !suche() ? `Noch keine – unten suchen` : 'Kein Treffer'}</div></Show>

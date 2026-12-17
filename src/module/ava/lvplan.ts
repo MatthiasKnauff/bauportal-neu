@@ -24,6 +24,12 @@ export function abdruck(s: string): string {
 
 /** Die Ansicht einer Planzeile für eine Position: mit Maßen, wenn die Position es will („ja“) bzw. nichts sagt und die Quelle es vorgibt. */
 export const skizzeFuer = (z: LvZeilePlan, w: Werte): string => ((w.skizze_mass === 'ja' || (w.skizze_mass !== 'nein' && z.massVorgabe)) && z.skizzeMass ? z.skizzeMass : z.skizze ?? '');
+/** Ansicht für die Felder der Position: `skizze` wie gewählt, `skizze_ohne` dieselbe ohne Maße, wenn `skizze` Maße trägt – damit der Ausdruck
+ *  die Maße weglassen kann (Druckvorschau „Ansichten & Fotos“, Wunsch 17.12.2026). */
+export const skizzeWerte = (z: LvZeilePlan, w: Werte): { skizze: string | null; skizze_ohne: string | null } => {
+  const s = skizzeFuer(z, w);
+  return { skizze: s || null, skizze_ohne: s && z.skizze && s !== z.skizze ? z.skizze : null };
+};
 export const quelleVon = (p: E) => String(p.werte.quelle ?? '').split('|')[0] ?? '';
 
 /** Stand der Quelle bei der letzten Übernahme (Wunsch 05.12.2026): je Feld ein Fingerabdruck. Damit ist klar, wer geändert hat –
@@ -58,8 +64,9 @@ export function abgleichen(plan: LvZeilePlan[], vorhanden: E[], quelle: string):
     if (z.menge != null && quelleNeu('menge') && Number(p.werte.menge ?? 0) !== z.menge) w.menge = z.menge;
     // die Ansicht folgt immer der Liste – mit oder ohne Maße, wie die Position es sagt. „Nicht im LV“ (ohne_skizze) nimmt sie nur aus dem
     // Ausdruck: an der Position bleibt sie blass stehen (09.12.2026)
-    const skizze = skizzeFuer(z, p.werte);
-    if (skizze !== String(p.werte.skizze ?? '')) w.skizze = skizze || null;
+    const sk = skizzeWerte(z, p.werte);
+    if ((sk.skizze ?? '') !== String(p.werte.skizze ?? '')) w.skizze = sk.skizze;
+    if ((sk.skizze_ohne ?? '') !== String(p.werte.skizze_ohne ?? '')) w.skizze_ohne = sk.skizze_ohne;
     if (Object.keys(w).length || (st && standVon(z) !== String(p.werte.quelle_stand))) w.quelle_stand = standVon(z);
     if (Object.keys(w).length) erg.aendern.push({ id: p.id, werte: w }); else erg.gleich++;
   }

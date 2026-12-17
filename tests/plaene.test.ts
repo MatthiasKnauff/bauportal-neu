@@ -9,6 +9,12 @@ test('Plannamen lesen: Projekt, Kennung, Nummer, Index, Titel, laufende Nummer �
   assert.equal(e.proj, 'A450.2'); assert.equal(e.kennung, 'ELT'); assert.equal(e.nr, '5.1.1.3'); assert.equal(e.lfd, '7'); assert.equal(e.ext, '.dwg'); assert.equal(e.titel, 'Elektro OG');
   assert.equal(lies('a526 P (Fenster) 5.1.4.1 Positionsplan.pdf')!.kennung, 'P (Fenster)');
   assert.equal(lies('A481 Tierheim NEU_5008_A481 5.1.4.10. Balkonplatten_7.pdf')!.nr, '5.1.4.10', 'Plannummer mitten im Namen');
+  // jede Kennung aus kurzen Kürzeln, Plannummer ohne Projekt irgendwo im Namen (Wunsch 17.12.2026)
+  assert.deepEqual(lies('A497 BA GR 4.1.1.2 103.pdf'), { proj: 'A497', kennung: 'BA GR', nr: '4.1.1.2', teile: ['4', '1', '1', '2'], index: '', titel: '', lfd: '103', ext: '.pdf' });
+  const o = lies('Grundriss EG 5.1.1.2 INDEX C geändert_4.pdf')!;
+  assert.deepEqual([o.proj, o.nr, o.index, o.titel, o.lfd], ['', '5.1.1.2', 'C', 'Grundriss EG geändert', '4']);
+  assert.equal(lies('Protokoll 12.12.2026.pdf'), null, 'ein Datum ist keine Plannummer');
+  assert.equal(lies('Neubaukasten Thermo NB 4.0 RI 202405 01-A3 Übersicht.pdf'), null);
   assert.equal(lies('Protokoll Baubesprechung.pdf'), null);
 });
 
@@ -34,6 +40,7 @@ test('Stände ordnen: neuester Index vorn, jüngste Kopie gilt, CAD dazu, nur CA
   assert.equal(g.titel, 'Grundriss EG neu', 'Titel vom neuesten Stand'); assert.equal(g.phaseName, 'Ausführungsplan'); assert.equal(g.planartName, 'Grundriss'); assert.equal(g.geschoss, 'EG');
   assert.equal(P.find((p) => p.kennung === 'ELT')!.gewerk, 'Elektro Müller'); assert.equal(P.find((p) => p.kennung === 'ELT')!.gewerkQuelle, 'zugeordnet');
   assert.ok(!P.some((p) => p.nr === '5.1.3.1'), 'nur CAD: kein Plan');
+  assert.equal(ordnen([d('A497 BA GR 4.1.1.2 103.pdf')], PLAN_AB_WERK)[0]!.titel, 'Grundriss EG', 'ohne Titel im Namen: aus Planart und Geschoss');
   const f = P.find((p) => p.frei)!; assert.equal(f.titel, 'Baustelleneinrichtung'); assert.equal(f.gewerk, 'alle Firmen');
   assert.equal(planzeile(versandplan(g, g.staende[0]!, true)), '– 5.1.1.2 Index B Grundriss EG neu – [A526 5.1.1.2 INDEX B Grundriss EG neu.pdf] (+ CAD: A526 5.1.1.2 INDEX B Grundriss EG neu.dwg)');
 });

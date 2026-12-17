@@ -73,7 +73,18 @@ await lvDrucken(a, pr.werte.name, /Druckprobe/);
   ok(!/Angebotsabgabe/.test(await blatt()) && /Angaben zur Ausschreibung/.test(await blatt()), 'Deckblatt ab: verschwindet sofort aus der Vorschau');
   await v.getByRole('checkbox', { name: 'Deckblatt' }).click(); await a.waitForTimeout(500);
   ok(/Angebotsabgabe/.test(await blatt()), 'Deckblatt wieder an');
-  ok(await v.getByRole('radiogroup', { name: /Ansichten der Fenster/ }).count() === 1 || await v.getByText('Ansichten der Fenster').count() >= 1, 'Ansichten der Fenster: alle / keine / wie an der Position');
+  // Ansichten & Fotos (17.12.2026): eine Auswahlliste – Fenster und Türen je wie Position / alle / keine und mit Maßen, dazu Fotos; sie bleibt offen
+  const aw = v.locator('.auswahlliste-knopf', { hasText: 'Fenster wie Position' });
+  ok(await aw.count() === 1 && /Fotos/.test(await aw.innerText()), 'Ansichten & Fotos: ab Werk wie Position, mit Fotos');
+  await aw.click(); await a.waitForTimeout(300);
+  const liste = a.getByRole('listbox', { name: 'Ansichten & Fotos' });
+  ok(await liste.getByRole('option').count() === 9, 'je drei Möglichkeiten für Fenster und Türen, Maße, Fotos');
+  await liste.getByRole('option', { name: 'keine' }).first().click(); await a.waitForTimeout(300);
+  ok(await liste.isVisible(), 'die Liste bleibt offen');
+  await liste.getByRole('checkbox', { name: /Fotos mitdrucken/ }).click(); await a.waitForTimeout(300);
+  await a.keyboard.press('Escape'); await a.waitForTimeout(300);
+  ok(/Fenster keine/.test(await aw.innerText().catch(() => '')) || /Fenster keine/.test(await v.locator('.auswahlliste-knopf', { hasText: 'Fenster keine' }).innerText()), 'Fenster: keine');
+  ok(/ohne Fotos/.test(await v.locator('.auswahlliste-knopf', { hasText: 'Fenster keine' }).innerText()), 'ohne Fotos');
   // gilt nur für diesen Ausdruck: die Einstellung des Büros bleibt
   const vorher = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.druckeinstellung ?? {};
   await v.getByRole('checkbox', { name: /Kurztexte/i }).click(); await a.waitForTimeout(500);

@@ -4,7 +4,7 @@
 // (sie kommt dann auch beim Abgleichen nicht wieder) und wieder zeigen.
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import { abgleichen, quelleVon, skizzeFuer, standVon, type LvZeilePlan } from '../module/ava/lvplan';
+import { abgleichen, quelleVon, skizzeWerte, standVon, type LvZeilePlan } from '../module/ava/lvplan';
 import { PLATZ_FELDER, bemNach, freitextRueckfluss, gattungVon, quelleLesen, textRueckfluss, type Gattung } from '../module/ava/tueren';
 import { istText } from '../kern/lvarten';
 import { skizzeImg } from '../kern/druck';
@@ -53,7 +53,7 @@ export function elementAnlegen(pos: Zeile, g: Gattung, oeffnen = true): void {
   const id = neueKennung(), werte = { ...neueZeileVorgabe(tuerenVon(liste), g), projekt, liste, anzahl: 1 };
   const z = direktPlan({ id, werte }, g), lv = sicht.lv?.[String(pos.werte.lv ?? '')];
   ausfuehrenMehrere([{ objekt: 'tuer', art: 'anlegen', objektId: id, werte },
-    { objekt: 'lv_position', art: 'aendern', objektId: pos.id, werte: { quelle: direktSchluessel(id, g), ...(z ? { quelle_stand: standVon(z), kurztext: pos.werte.kurztext || z.kurztext, langtext: z.langtext, skizze: skizzeFuer(z, pos.werte) || null } : {}), einheit: pos.werte.einheit || 'St',
+    { objekt: 'lv_position', art: 'aendern', objektId: pos.id, werte: { quelle: direktSchluessel(id, g), ...(z ? { quelle_stand: standVon(z), kurztext: pos.werte.kurztext || z.kurztext, langtext: z.langtext, ...skizzeWerte(z, pos.werte) } : {}), einheit: pos.werte.einheit || 'St',
       // Kostengruppe, wenn die Position noch keine hat (eine eigene Wahl bleibt)
       ...(z && !pos.werte.kostengruppe && !pos.werte.kg_2008 && lv ? kgWerte(z, lv) : {}) } }],
   `${g === 'fenster' ? 'Fenster' : 'Tür'} zur Position ${String(pos.werte.oz ?? '')}`.trim());
@@ -65,7 +65,7 @@ export function elementLoesen(pos: Zeile): void {
   // direkt angehängt: das Element kommt in den Papierkorb. Aus der Liste (Entscheidung 09.12.2026): die Elemente bleiben in der Liste,
   // sind aber „nicht ins LV“ – sonst legte der nächste Abgleich die Position wieder an.
   const el = direktElement(pos), ausListe = el ? [] : elementeVon(pos)?.ids ?? [];
-  ausfuehrenMehrere([{ objekt: 'lv_position', art: 'aendern', objektId: pos.id, werte: { quelle: null, quelle_stand: null, skizze: null, ohne_skizze: null, skizze_mass: null } },
+  ausfuehrenMehrere([{ objekt: 'lv_position', art: 'aendern', objektId: pos.id, werte: { quelle: null, quelle_stand: null, skizze: null, skizze_ohne: null, ohne_skizze: null, skizze_mass: null } },
     ...(el ? [{ objekt: 'tuer', art: 'loeschen' as const, objektId: el.id }] : []),
     ...ausListe.map((id) => ({ objekt: 'tuer', art: 'aendern' as const, objektId: id, werte: { nicht_ins_lv: true } }))], `Position ${String(pos.werte.oz ?? '')}: wieder eine normale Position`.trim());
 }
@@ -143,7 +143,7 @@ nachEigenemSchritt.add(({ wieder }) => {
       // derselbe Schlüssel schon an einer anderen Position dieses LV (die Ausführung gibt es dort schon): den Schlüssel lassen, das Abgleichen führt zusammen
       const schluesselFrei = z && !Object.values(sicht.lv_position ?? {}).some((q) => q.id !== p.id && !q.geloescht && q.werte.lv === p.werte.lv && q.werte.quelle === z.schluessel);
       ausfuehrenMehrere([...e.ids.filter((id) => Object.keys(je.get(id)!).length).map((id) => ({ objekt: 'tuer', art: 'aendern' as const, objektId: id, werte: je.get(id)! })),
-        ...(z ? [{ objekt: 'lv_position', art: 'aendern' as const, objektId: p.id, werte: { ...(schluesselFrei ? { quelle: z.schluessel } : {}), quelle_stand: standVon(z), skizze: skizzeFuer(z, p.werte) || null } }] : [])],
+        ...(z ? [{ objekt: 'lv_position', art: 'aendern' as const, objektId: p.id, werte: { ...(schluesselFrei ? { quelle: z.schluessel } : {}), quelle_stand: standVon(z), ...skizzeWerte(z, p.werte) } }] : [])],
       `${e.g === 'fenster' ? 'Fenster' : 'Tür'} ${e.ids.map(nr).join(', ')}: aus dem LV-Text geändert`);
     });
   }
@@ -159,7 +159,7 @@ export function PositionElement(p: { pos: Zeile; /** mit den Schaltern „Fenste
   const ansicht = (aus: boolean) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte: { ohne_skizze: aus ? true : null } }, aus ? 'Ansicht nicht im LV' : 'Ansicht im LV');
   const mitMass = () => p.pos.werte.skizze_mass === 'ja' || (p.pos.werte.skizze_mass !== 'nein' && !!e()?.plan?.massVorgabe);
   const mass = (an: boolean) => { const w = { skizze_mass: an ? 'ja' : 'nein' }, z = e()?.plan;
-    ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte: { ...w, ...(z ? { skizze: skizzeFuer(z, w) || null } : {}) } }, an ? 'Ansicht mit Maßen' : 'Ansicht ohne Maße'); };
+    ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte: { ...w, ...(z ? skizzeWerte(z, w) : {}) } }, an ? 'Ansicht mit Maßen' : 'Ansicht ohne Maße'); };
   // Schalter: an einer Position ohne Quelle, an einem direkt angehängten Element und an Positionen aus der Fenster- & Türliste (aus: aus dem LV lösen) –
   // nicht an Positionen aus Gebäudemodell oder Kosten
   const direkt = () => !!direktElement(p.pos);

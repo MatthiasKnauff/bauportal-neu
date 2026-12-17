@@ -1485,6 +1485,10 @@ test('LV-Ausdruck: Ansichten der Fenster und Türen – wie an der Position, all
   assert.deepEqual([ansichtImDruck(an, undefined), ansichtImDruck(aus, undefined), ansichtImDruck(aus, 'alle'), ansichtImDruck(an, 'keine'), ansichtImDruck({}, 'alle')], [true, false, true, false, false]);
   const z = { schluessel: 's', art: 'normal' as const, kurztext: '', langtext: '', menge: 1, einheit: 'St', herkunft: [], skizze: 'ohne', skizzeMass: 'mit', massVorgabe: true };
   assert.deepEqual([skizzeFuer(z, {}), skizzeFuer(z, { skizze_mass: 'nein' }), skizzeFuer({ ...z, massVorgabe: false }, {}), skizzeFuer({ ...z, massVorgabe: false }, { skizze_mass: 'ja' })], ['mit', 'ohne', 'ohne', 'mit']);
+  // Druckvorschau „Ansichten & Fotos“ (17.12.2026): die Position trägt die Ansicht ohne Maße dazu, wenn ihre Ansicht Maße hat
+  const { skizzeWerte } = await import('../src/module/ava/lvplan');
+  assert.deepEqual([skizzeWerte(z, {}), skizzeWerte(z, { skizze_mass: 'nein' }), skizzeWerte({ ...z, skizze: undefined, skizzeMass: undefined }, {})],
+    [{ skizze: 'mit', skizze_ohne: 'ohne' }, { skizze: 'ohne', skizze_ohne: null }, { skizze: null, skizze_ohne: null }]);
 });
 
 test('Fenster- & Türliste: Rückfluss aus dem LV-Text – geänderte Merkmalszeilen ändern das Element, freier Text nicht', async () => {
@@ -2280,6 +2284,9 @@ test('Druckvorschau wie in ORCA (12.12.2026): Teile aus dem Aufbau, Auswahl je L
   assert.equal(e['kopf.aus'], 'ja'); assert.equal(e['u1.aus'], 'ja', 'mit dem Deckblatt fällt sein Seitenumbruch weg – keine leere Seite');
   assert.equal(e['titel2.aus'], undefined);
   assert.equal(e['positionen.kurz'], 'ja'); assert.equal(e['positionen.fenster'], 'keine'); assert.equal(e['positionen.preise'], '', '„nein“ hebt die Vorgabe des Büros auf');
+  // Ansichten & Fotos (17.12.2026): „ja“ lässt weg, „nein“ hebt das Weglassen des Büros für diesen Ausdruck auf
+  const f = ohneTeile(lv, ['positionen.ohne_fotos=ja', 'positionen.fenster_ohne_mass=nein', 'positionen.tueren=']);
+  assert.deepEqual([f['positionen.ohne_fotos'], f['positionen.fenster_ohne_mass'], f['positionen.tueren']], ['ja', '', '']);
   assert.equal(e['titel.text'], undefined, 'nur die Stellen der Auswahl'); assert.equal(e['unbekannt.kurz'], undefined);
   // ohne Seitenumbruch: Kopf und Schluss gehören fest dazu
   assert.deepEqual(teileVon(register.ausdrucke.find((x) => x.id === 'ava.eroeffnung')!), []);

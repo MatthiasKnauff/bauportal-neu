@@ -72,7 +72,8 @@ function eintraege(ausdruck: string) {
 }
 
 /** Was sich an einer angeklickten Stelle einstellen lässt – beschrieben als Felder, gezeigt mit dem Baustein „Feld“. */
-function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: string; felder: (Feld & { stelle: string; vorgabe?: string })[] } {
+/** ansichten: Kennung des LV-Blocks – dazu die Auswahlliste „Ansichten & Fotos“ (AnsichtenWahl) */
+function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: string; felder: (Feld & { stelle: string; vorgabe?: string })[]; ansichten?: string } {
   const zeigen = (s: string): Feld & { stelle: string } => ({ name: 'zeigen', titel: 'Im Ausdruck zeigen', art: 'ja_nein', stelle: `${s}.aus` });
   const [blockId, rest] = stelle.split('.') as [string, string | undefined];
   if (blockId === 'seite') return { titel: 'Seite', felder: [
@@ -116,9 +117,7 @@ function stellschrauben(a: Ausdruck, m: ObjektModell, stelle: string): { titel: 
     { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id),
     { name: 'preise', titel: 'Mit den geschätzten Preisen (sonst leer zum Ausfüllen)', kurz: 'mit Schätzpreisen', art: 'ja_nein', stelle: `${b.id}.preise` },
     { name: 'kurz', titel: 'Nur Kurztexte (ohne Langtexte)', kurz: 'nur Kurztexte', art: 'ja_nein', stelle: `${b.id}.kurz` },
-    { name: 'titelseite', titel: 'Jeder Titel auf neuer Seite (oberste Gliederungsebene)', kurz: 'Titel auf neuer Seite', art: 'ja_nein', stelle: `${b.id}.titelseite` },
-    { name: 'fenster', titel: 'Ansichten der Fenster', kurz: 'Fenster', art: 'auswahl', optionen: [{ wert: '', titel: 'wie Position' }, { wert: 'alle', titel: 'alle' }, { wert: 'keine', titel: 'keine' }], stelle: `${b.id}.fenster`, vorgabe: '' },
-    { name: 'tueren', titel: 'Ansichten der Türen', kurz: 'Türen', art: 'auswahl', optionen: [{ wert: '', titel: 'wie Position' }, { wert: 'alle', titel: 'alle' }, { wert: 'keine', titel: 'keine' }], stelle: `${b.id}.tueren`, vorgabe: '' }] };
+    { name: 'titelseite', titel: 'Jeder Titel auf neuer Seite (oberste Gliederungsebene)', kurz: 'Titel auf neuer Seite', art: 'ja_nein', stelle: `${b.id}.titelseite` }], ansichten: b.id };
   if (b.art === 'berechnet') { const q = DRUCKQUELLEN[b.quelle]?.papier; return { titel: b.titel, felder: [
     { name: 'titel', titel: 'Überschrift des Abschnitts', art: 'text', stelle: `${b.id}.titel`, vorgabe: b.titel }, zeigen(b.id),
     ...(DRUCKQUELLEN[b.quelle]?.schalter ?? []).filter((s) => !s.oben).map((s) => ({ name: s.name, titel: s.titel, art: 'ja_nein' as const, stelle: `${b.id}.${s.name}` })),
@@ -472,6 +471,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
                 <For each={lvWahl().filter((f) => f.art === 'ja_nein')}>{(f) => <FeldEingabe kompakt haken kurz feld={f} wert={wertVon(f, mitTeilen())} onWert={(w) => waehlen(f.stelle, w === true ? 'ja' : 'nein')} />}</For>
               </div>
               <For each={lvWahl().filter((f) => f.art !== 'ja_nein')}>{(f) => <FeldEingabe kompakt knoepfeKlein kurz feld={f} wert={wertVon(f, mitTeilen())} onWert={(w) => waehlen(f.stelle, String(w ?? ''))} />}</For>
+              <For each={a.bloecke.filter((b) => b.art === 'lv')}>{(b) => <AnsichtenWahl block={b.id} wert={(st) => mitTeilen()[st] ?? ''} setzen={waehlen} />}</For>
               <For each={obenSchalter.filter((f) => !f.name.endsWith('_schaetzung') || wertVon(obenSchalter.find((g) => f.name.startsWith(g.name) && g.name !== f.name) ?? f))}>{(f) =>
                 <FeldEingabe knoepfeKlein feld={f} wert={wertVon(f)} onWert={(w) => wertSetzen(f, w)} />}</For>
               <Show when={waehlbar}>{(wb) => { const k = (id: string) => `${wb().objekt}:${id}`;
@@ -499,6 +499,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
                   <FeldEingabe ohneBeschriftung knoepfeKlein feld={{ name: 'papier_lage', titel: 'Ausrichtung', art: 'auswahl', alsKnoepfe: true, optionen: [{ wert: 'hoch', titel: 'hoch' }, { wert: 'quer', titel: 'quer' }] }} wert={quer() ? 'quer' : 'hoch'} onWert={(w) => setzenAus(a3(), w === 'quer')} />
                 </div>; })()}
             </Show>}</For>
+            <Show when={schrauben().ansichten}>{(b) => <AnsichtenWahl block={b()} wert={(st) => e()[st] ?? ''} setzen={(st, w) => setzen(st, w === 'nein' ? '' : w)} />}</Show>
             <Show when={schrauben().felder.some((f) => f.art === 'text' && /\{/.test(f.vorgabe ?? ''))}>
               <p class="still-text klein-text">In geschweiften Klammern stehen Platzhalter, die beim Drucken ersetzt werden: {platzhalter(m).map((k) => `{${k}}`).join(' ')}</p>
             </Show>
@@ -576,6 +577,23 @@ export function Druck() {
   // je geöffnetem Auftrag ein eigenes Fenster (keyed): beim Schließen liest nichts mehr den leeren Auftrag
   const finden = (id: string) => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === id);
   return <Show when={offen()} keyed>{(o) => <Show when={finden(o.ausdruck)}>{(a) => <Druckfenster ausdruck={a()} objekt={o.objekt} umfaenge={o.umfaenge} mehrere={o.mehrere} unterschreiben={o.unterschreiben} layout={o.layout} modus={o.modus} karte={o.karte} ohne={o.ohne} auswahl={o.auswahl} />}</Show>}</Show>;
+}
+
+/** Ansichten & Fotos im LV (Wunsch 17.12.2026): eine Auswahlliste – Fenster und Türen je „wie Position / alle / keine“ und „mit Maßen“, dazu
+ *  „Fotos mitdrucken“. Ab Werk: wie Position, mit Maßen, mit Fotos. Stellen „<block>.fenster“, „.fenster_ohne_mass“, „.tueren“, „.tueren_ohne_mass“, „.ohne_fotos“ (ja = weglassen). */
+function AnsichtenWahl(p: { block: string; wert: (stelle: string) => string; setzen: (stelle: string, wert: string) => void }): JSX.Element {
+  const s = (n: string) => `${p.block}.${n}`;
+  const GATTUNG = [{ n: 'fenster', titel: 'Fenster' }, { n: 'tueren', titel: 'Türen' }];
+  const WIE = [{ w: '', titel: 'wie Position' }, { w: 'alle', titel: 'alle' }, { w: 'keine', titel: 'keine' }];
+  const optionen = [...GATTUNG.flatMap((g) => [...WIE.map((x) => ({ wert: `${g.n}=${x.w}`, titel: x.titel, gruppe: g.titel })), { wert: `${g.n}_ohne_mass`, titel: 'mit Maßen', gruppe: g.titel }]),
+    { wert: 'ohne_fotos', titel: 'Fotos mitdrucken', gruppe: 'Fotos' }];
+  const an = (w: string) => p.wert(s(w)) !== 'ja';   // Haken an = nicht weglassen
+  const gewaehlt = (w: string) => { const [n, v] = w.split('='); return v === undefined ? an(w) : p.wert(s(n!)) === v; };
+  const kurz = () => GATTUNG.map((g) => `${g.titel} ${WIE.find((x) => x.w === p.wert(s(g.n)))?.titel ?? 'wie Position'}${p.wert(s(g.n)) !== 'keine' && !an(`${g.n}_ohne_mass`) ? ', ohne Maße' : ''}`).join(' · ') + (an('ohne_fotos') ? ' · Fotos' : ' · ohne Fotos');
+  return <div class="feld"><label>Ansichten & Fotos</label>
+    <Auswahlliste titel="Ansichten & Fotos" wert={null} optionen={optionen} platzhalter={kurz()} gewaehlt={gewaehlt} offenLassen
+      onWert={(w) => { const [n, v] = w.split('='); if (v === undefined) p.setzen(s(w), an(w) ? 'ja' : 'nein'); else p.setzen(s(n!), v); }}
+      haken={{ titel: 'mitdrucken', bei: (w) => !w.includes('='), an, onHaken: (w, x) => p.setzen(s(w), x ? 'nein' : 'ja') }} /></div>;
 }
 
 /** Einträge zum An- und Abhaken für diesen Ausdruck (Bieter:innen im Preisspiegel, Gliederungspunkte im LV) – „n von m im Ausdruck“ */

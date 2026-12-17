@@ -3,7 +3,9 @@
 //
 // Aufbau:  <Projekt> [<Kennung>] <Nummer> [INDEX <Buchstabe>] <Titel> [_<lfd. Nr.>]
 //   Projekt   A526 (Buchstabe + drei Ziffern, ggf. mit Unterprojekt A450.2)
-//   Kennung   optional: AA Außenanlage, ELT Elektro, FL Fliesenspiegel, FK Farbkonzept, P (…) Positionsplan, AP/IP Außen-/Innenputz, NA Nachtrag
+//   Kennung   optional: AA Außenanlage, ELT Elektro, FL Fliesenspiegel, FK Farbkonzept, P (…) Positionsplan, AP/IP Außen-/Innenputz, NA Nachtrag –
+//             und jede andere aus ein bis drei kurzen Kürzeln (z. B. „BA GR“, Wunsch 17.12.2026: Pläne auch dann erkennen)
+//   ohne Projekt: eine Plannummer mit mindestens vier Stellen irgendwo im Namen (z. B. „Grundriss 5.1.1.2 EG“) – Projekt leer
 //   Nummer    Stellen nach Einstellung, ab Werk Phase . Variante . Planart . laufende Nummer (bei Grundrissen das Geschoss: 1 = KG, 2 = EG …)
 //   INDEX B   Planstand – ohne Index der Ursprungsplan; der höchste Buchstabe ist der neueste Stand
 import type { Werte } from '../../kern/modell';
@@ -59,18 +61,21 @@ export function planEinstellung(w: Werte | undefined): PlanEinstellung {
 }
 
 export interface PlanInfo { proj: string; kennung: string; nr: string; teile: string[]; index: string; titel: string; lfd: string; ext: string }
-const KENNUNG = 'AA|ELT|FL|FK|AP|IP|NA|P\\s*\\([^)]*\\)|P';
+const KENNUNG = 'P\\s*\\([^)]*\\)|[A-Za-zÄÖÜäöü]{1,4}(?:[\\s_-]+[A-Za-zÄÖÜäöü]{1,4}){0,2}';
 const KERN = `(?<proj>[A-Za-z]\\d{3}(?:\\.\\d+)*)[\\s_-]+(?:(?<gw>${KENNUNG})[\\s_-]+)?(?<nr>\\d+(?:[._]\\d+){1,5})(?!\\d)[._\\s-]*(?<rest>.*)$`;
 const RX = new RegExp(`^${KERN}`, 'i'), RX2 = new RegExp(`(?<![A-Za-z0-9])${KERN}`, 'gi');
-const IDX = /(?:^|[\s_-])(?:INDEX|IDX)[\s_.-]*([A-Z])(?=$|[\s_.-])/i, LFD = /[\s_-]+(\d{1,3})$/;
+const RX3 = /(?<![\w.])(?<nr>\d{1,2}(?:\.\d{1,2}){3,5})(?!\.?\d)[._\s-]*(?<rest>.*)$/;   // ohne Projekt: nur mit Punkten, jede Stelle ein- oder zweistellig
+const IDX = /(?:^|[\s_-])(?:INDEX|IDX)[\s_.-]*([A-Z])(?=$|[\s_.-])/i, LFD = /(?:^|[\s_-]+)(\d{1,3})$/;
 
 /** Dateiname → Teile des Plannamens, oder null (passt nicht zum Schema). */
 export function lies(dateiname: string): PlanInfo | null {
   const p = dateiname.lastIndexOf('.'), stamm = (p > 0 ? dateiname.slice(0, p) : dateiname).trim(), ext = p > 0 ? dateiname.slice(p).toLowerCase() : '';
   let m = RX.exec(stamm);
   if (!m) { const alle = [...stamm.matchAll(RX2)]; m = alle.at(-1) ?? null; }   // Plannummer mitten im Namen
+  let davor = '';
+  if (!m) { m = RX3.exec(stamm); if (m) davor = stamm.slice(0, m.index); }   // ohne Projekt: der Text davor gehört zum Titel
   if (!m?.groups) return null;
-  let rest = m.groups.rest ?? '', index = '', lfd = '';
+  let rest = [davor, m.groups.rest ?? ''].map((x) => x.trim()).filter(Boolean).join(' '), index = '', lfd = '';
   const mi = IDX.exec(rest);
   if (mi) { index = mi[1]!.toUpperCase(); rest = `${rest.slice(0, mi.index)} ${rest.slice(mi.index + mi[0].length)}`; }
   const ml = LFD.exec(rest);
@@ -78,7 +83,7 @@ export function lies(dateiname: string): PlanInfo | null {
   const teile = m.groups.nr!.split(/[._]/);
   let gw = (m.groups.gw ?? '').split(/\s+/).join(' ');
   gw = gw.toLowerCase().startsWith('p') && gw.includes('(') ? gw[0]!.toUpperCase() + gw.slice(1) : gw.toUpperCase();
-  return { proj: m.groups.proj!.toUpperCase(), kennung: gw, nr: teile.join('.'), teile, index, titel: rest.replace(/_+/g, ' ').split(/\s+/).join(' ').replace(/^[\s.-]+|[\s.-]+$/g, ''), lfd, ext };
+  return { proj: (m.groups.proj ?? '').toUpperCase(), kennung: gw, nr: teile.join('.'), teile, index, titel: rest.replace(/_+/g, ' ').split(/\s+/).join(' ').replace(/^[\s.-]+|[\s.-]+$/g, ''), lfd, ext };
 }
 
 /** Laufende Nummer bei Grundrissen → Geschoss: 1 = KG, 2 = EG, 3 = 1. OG … */
@@ -146,6 +151,7 @@ export function ordnen(dateien: Datei[], e: PlanEinstellung, zuordnung: Record<s
       return { index: s.index, pdf: pdfs[0] ?? null, cad: s.cad, kopien: Math.max(0, pdfs.length - 1) };
     }).filter((s) => s.pdf || s.cad.length);
     if (!p.staende.some((s) => s.pdf)) continue;   // nur CAD-Dateien: kein Plan zum Versenden
+    if (!p.titel) p.titel = [p.planartName, p.geschoss].filter(Boolean).join(' ');   // nur Nummer im Namen (z. B. „A497 BA GR 4.1.1.2 103“): Titel aus Planart und Geschoss
     const g = zuordnung[p.key];
     Object.assign(p, g ? { gewerk: g, gewerkQuelle: 'zugeordnet' } : (({ gewerk, quelle }) => ({ gewerk, gewerkQuelle: quelle }))(gewerkVon(p, e)));
     aus.push(p);
