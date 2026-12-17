@@ -119,13 +119,8 @@ ok(!!(await S()).eingang.find((x) => x.id === m2).werte.aufgabe, 'Menüleiste: T
   { const fb = await f.locator('.schwebefenster-inhalt').boundingBox(), mb = await f.locator('.ml-fenster').boundingBox(); ok(Math.abs((mb.y + mb.height) - (fb.y + fb.height)) < 4, 'Fenster: Inhalt füllt das Fenster'); }
   await f.getByRole('button', { name: 'Fenster schließen' }).click(); await a.waitForTimeout(300);
   ok(await a.locator('.ml-fenster').count() === 0, 'Fenster wieder zu'); }
-{ const L = a.getByRole('toolbar', { name: 'Menüleiste' }), vorher = await a.locator('.ml-zeile').count();
-  await L.getByRole('button', { name: 'Nach Projekten' }).click(); await a.waitForTimeout(400);
-  ok(await a.locator('.ml-gruppe').count() >= 1 && await a.locator('.ml-zeile').count() === vorher, 'Nach Projekten: Überschriften je Projekt, alle Mails noch da');
-  await a.locator('.ml-gruppe').first().click(); await a.waitForTimeout(300);
-  ok(await a.locator('.ml-zeile').count() < vorher, 'Klick auf die Überschrift klappt das Projekt zu');
-  await a.locator('.ml-gruppe').first().click(); await L.getByRole('button', { name: 'Nach Projekten' }).click(); await a.waitForTimeout(300);
-  ok(await a.locator('.ml-gruppe').count() === 0, 'noch einmal: wieder eine Liste'); }
+// „Nach Projekten“ ist durch die Register ersetzt (Entscheidung 17.12.2026)
+ok(await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Nach Projekten' }).count() === 0, 'kein Schalter „Nach Projekten“ mehr – die Register ersetzen ihn');
 // Mehrere Mails wählen (16.12.2026): Strg+Klick nimmt die gewählte mit, Haken ab dann, Leiste mit Befehlen; „Nur dieses Projekt“ (gemerkt)
 { await a.locator('.ml-zeile', { hasText: 'Statik Anbau' }).first().click(); await a.waitForTimeout(200);
   await a.locator('.ml-zeile', { hasText: 'Nachforderung' }).first().click({ modifiers: ['Control'] }); await a.waitForTimeout(300);
