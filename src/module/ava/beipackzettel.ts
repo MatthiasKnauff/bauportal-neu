@@ -141,7 +141,8 @@ export const lv: ObjektModell = {
 };
 
 export const POSITIONSARTEN = [
-  { wert: 'titel', titel: 'Titel' }, { wert: 'normal', titel: 'Position' }, { wert: 'bedarf', titel: 'Bedarfsposition (ohne GP)' },
+  // Titel ↔ Position wird nicht umgeschaltet (Entscheidung 17.12.2026: „macht keinen Sinn“) – Titel steht nur bei Titeln selbst in der Liste
+  { wert: 'titel', titel: 'Titel', wenn: { art: ['titel'] } }, { wert: 'normal', titel: 'Position' }, { wert: 'bedarf', titel: 'Bedarfsposition (ohne GP)' },
   { wert: 'alternativ', titel: 'Alternativposition (ohne GP)' }, { wert: 'pauschal', titel: 'Pauschal' }, { wert: 'stundenlohn', titel: 'Stundenlohn' },
   { wert: 'hinweis', titel: 'Hinweistext' }, { wert: 'vorbemerkung', titel: 'Vorbemerkung' },
   { wert: 'zuschlag', titel: 'Zuschlag (% auf Positionen)' },

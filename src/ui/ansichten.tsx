@@ -561,8 +561,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   lv_position: { kartenFeldKontext: { langtext: (z, e, el) => langtextMenue(e, el, (t) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: z.id, werte: { langtext: t } }, 'Bietertextergänzung')) },
     // Fenster „Eigenschaften“ wie bisher (ava-bearbeiten.js eigDialog): 760 × 640, Reiter Allgemein · Weiteres (Kostengruppen als Tabelle) · Menge · Foto (Drag & Drop ins Fenster); Felder wie in jeder Karte
     fensterGroesse: { breite: 760, hoehe: 640 },
-    // die Art auch am Gliederungspunkt – sonst gab es nach „Titel“ keinen Rückweg zur Position (17.12.2026)
-    fensterReiter: (z) => (z.werte.art === 'titel' ? [{ titel: 'Gliederungspunkt', felder: ['art', 'kurztext'], links: true, dazu: (q) => <GliederungNachtrag titel={q} /> }] : [
+    fensterReiter: (z) => (z.werte.art === 'titel' ? [{ titel: 'Gliederungspunkt', felder: ['kurztext'], links: true, dazu: (q) => <GliederungNachtrag titel={q} /> }] : [
       // Menge, Einheit, EP und Rechenweg als ein Block unter dem Langtext (Wunsch 09.12.2026) – der Langtext nimmt die freie Höhe
       // die Ordnungszahl in Blöcken wie in den Details rechts (Hinweistexte haben keine eigene) – 17.12.2026
       { titel: 'Allgemein', felder: ['oz', 'kurztext', 'langtext'], block: ['menge', 'einheit', 'ep', 'mengen_rechenweg'], hoch: 'langtext', links: true,
@@ -573,7 +572,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
           ...(z.werte.kg_1981 ? [{ text: 'DIN 276 (1981)', feld: 'kg_1981' }] : []), { text: 'Leistungsbereiche', feld: 'leistungsbereich' }] } },
       { titel: 'Fenster & Türen', felder: [], dazu: (q) => <PositionElement pos={q} schalter /> },   // an der Stelle des Reiters „Menge“ (09.12.2026)
       { titel: 'Fotos & Dokumente', felder: [], dazu: (q) => <PositionBilder pos={q} offen ohneElement /> }]),   // ein Register für alles an der Position (Wunsch 07.12.2026)
-    fensterEinschub: { kurztext: (z) => <BezugMarke pos={z} />, langtext: (z) => <BieterKnopf pos={z} />, art: (z) => (z.werte.art === 'titel' ? <></> : <><ZuschlagAuf pos={z} /><PositionSchalter pos={z} /></>), bezug: (z) => <><BezugHinweis pos={z} /><Quellverweis pos={z} /></>, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} /> },
+    fensterEinschub: { kurztext: (z) => <BezugMarke pos={z} />, langtext: (z) => <BieterKnopf pos={z} />, art: (z) => <><ZuschlagAuf pos={z} /><PositionSchalter pos={z} /></>, bezug: (z) => <><BezugHinweis pos={z} /><Quellverweis pos={z} /></>, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} /> },
     fensterDateien: (z) => { const t = `Position ${String(z.werte.oz ?? '')} ${String(z.werte.kurztext ?? '')}`.trim();
       return { titel: `Fotos und Skizzen zu ${t}`, dateien: (f) => dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: z.id, titel: t, art: 'lvbild' }, direkt: true }) }; },
     kartenOben: (z) => <GliederungUeberblick titel={z} />, kartenZusatz: (z) => PositionSumme({ pos: z }), kartenEinschub: { kurztext: (z) => <BezugMarke pos={z} />, bezug: (z) => <BezugHinweis pos={z} />, ep: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, langtext: (z) => <PositionBilder pos={z} /> }, neuVorgabe: (vorh, schon) => {
@@ -762,7 +761,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
       // eine Position wie bisher: Kopf „OZ Kurztext“, nur Kurztext, Menge, Einheit, EP, Art, Kostengruppe, Langtext – alles Weitere unter „Details bearbeiten …“;
       // ein Gliederungspunkt zeigt nur seinen Überblick
       if (z && !z.geloescht) return <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={z} blaettern={lvBlaettern()} {...rechts} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']}
-        kopfTitel={(x) => [x.werte.oz, x.werte.kurztext].filter(Boolean).join(' ')} nurFelder={z.werte.art === 'titel' ? (titelLeer(z) ? ['art'] : []) : LV_DETAILS_FELDER} gesperrt={lvBefehle()?.sperre() === 'gesperrt'}
+        kopfTitel={(x) => [x.werte.oz, x.werte.kurztext].filter(Boolean).join(' ')} nurFelder={z.werte.art === 'titel' ? [] : LV_DETAILS_FELDER} gesperrt={lvBefehle()?.sperre() === 'gesperrt'}
         oben={(x) => <LvDetailsOben zeile={x} />} zusatz={(x) => <LvDetailsUnten zeile={x} />} einschub={{ ep: (x) => <ZuschlagAuf pos={x} /> }} />;
       // das LV selbst wie bisher: nur sein Überblick und „Im Archiv“, „Eigenschaften …“ öffnet die Ausschreibungsdaten; löschen: Menüleiste „Löschen“
       return z ? standard() : <Detailkarte modell={modell('lv')} {...karteVon('lv')} zeile={lv} {...rechts} nurFelder={['archiviert']}
@@ -837,9 +836,6 @@ const lvRechtsReiter = (lv: () => Zeile | undefined): KartenReiter[] => (nachric
   { titel: 'Nachrichten', titelText: nachrichtenTitel, marke: nachrichtenMarke, inhalt: () => <Show when={lv()}>{(l) => <LvNachrichten lv={l()} />}</Show> }]);
 /** Felder der Details rechts im LV (wie bisher) */
 const LV_DETAILS_FELDER = ['kurztext', 'menge', 'einheit', 'ep', 'art', 'kostengruppe', 'langtext'];
-/** Ein Gliederungspunkt ohne Inhalt lässt sich über „Art“ wieder in eine Position umstellen (Fehler 16.12.2026: der Weg zurück fehlte);
- *  mit Positionen darunter nicht – eine Position mit Inhalt wäre kein gültiges LV. */
-const titelLeer = (t: Zeile) => { const vorn = `${String(t.werte.oz ?? '')}.`; return !lebendeMit('lv_position', 'lv', String(t.werte.lv ?? '')).some((q) => q.id !== t.id && String(q.werte.oz ?? '').startsWith(vorn)); };
 export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), oben: ANPASSUNG[objekt]?.kartenOben, seite: ANPASSUNG[objekt]?.kartenSeite, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, angabenTitel: ANPASSUNG[objekt]?.kartenAngabenTitel, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
 
 export function sichtbar(a: Ansicht): boolean {
