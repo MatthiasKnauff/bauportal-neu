@@ -611,6 +611,7 @@ export function versandOeffnen(l: Zeile, lauf: Lauf, nur?: Zeile[]): void {
     quelle: (k) => `angebot|${von(k)?.id ?? ''}`,
     platzhalter: online ? (k) => { const a = von(k), x = a ? links.get(a.id) : undefined; return { link: x ? partnerLink(x.schluessel) : '' }; }
       : jeMail ? (k) => ({ fragen: fragenText(fragenFuer(k)) }) : undefined,
+    jeEmpfaenger: true,
     dazu: (ks) => [
       ...(lauf === 'versand' ? b.filter((a) => ks.includes(String(a.werte.bieter)) && !a.werte.angeschrieben).map((a) => ({ objekt: 'angebot', art: 'aendern' as const, objektId: a.id, werte: { angeschrieben: heute() } })) : []),
       ...(lauf === 'absage' ? b.filter((a) => ks.includes(String(a.werte.bieter)) && !a.werte.abgesagt).map((a) => ({ objekt: 'angebot', art: 'aendern' as const, objektId: a.id, werte: { abgesagt: heute() } })) : []),
@@ -867,7 +868,7 @@ function MehrereVersand(p: { ids: string[]; onAufheben: () => void; /** „Biete
       ids: ks.map((x) => x.k), vorab: ks.map((x) => x.k),
       an: (k) => { const x = firmen().find((y) => y.k === k); return x ? adresseVon(erstes(x.je)) : undefined; },
       anrede: (k) => { const x = firmen().find((y) => y.k === k); return x ? anredeVonAngebot(erstes(x.je)) : undefined; },
-      anhaengeJe: (k) => je(k).flatMap(lvAnhaenge), platzhalter: (k) => ({ ...sammelWerte(je(k).map((l) => l.werte)), link: linkVon(k) }),
+      anhaengeJe: (k) => je(k).flatMap(lvAnhaenge), jeEmpfaenger: true, platzhalter: (k) => ({ ...sammelWerte(je(k).map((l) => l.werte)), link: linkVon(k) }),
       quelle: (k) => `angebot|${firmen().find((y) => y.k === k)?.je.get(je(k)[0]?.id ?? '')?.id ?? ''}`,
       dazu: (gesendet) => [...firmen().filter((x) => gesendet.includes(x.k)).flatMap((x) => [...x.je.values()].filter((a) => !a.werte.angeschrieben))
         .map((a) => ({ objekt: 'angebot', art: 'aendern' as const, objektId: a.id, werte: { angeschrieben: heute() } })),

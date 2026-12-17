@@ -4,6 +4,7 @@
 // Vergabe aufheben (ui/vergabeaufheben), Nicht vergeben. Hinweistexte und Nachträge stehen nicht im Preisspiegel.
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
+import type { Werte } from '../kern/modell';
 import { istZuschlag, lvMenge, wertung, zaehlt, zahl } from '../module/ava/rechnung';
 import { angeboteVon, gpMit, name, preiseVon } from './avadaten';
 import { lvVon } from './avakopf';
@@ -33,6 +34,7 @@ import { abweichungHtml, abweichungProzent } from '../kern/abweichung';
 import { holenText, merkenText } from './unterbau/speicher';
 import { ruhenderAuftrag, vergabeAufheben } from './vergabeaufheben';
 import { freischaltText, onlineUngeprueft } from '../module/ava/onlineangebot';
+import { bemerkungen, hatBemerkung, hoch } from '../module/ava/bemerkung';
 
 /** Gewählte Bieter:in im Preisspiegel (Klick auf den Spaltenkopf, wie bisher) – rechts steht ihre Karte. */
 export const [psAngebot, setPsAngebot] = createSignal<string | null>(null);
@@ -64,6 +66,8 @@ export function Preisspiegel(m: Mitte): JSX.Element {
     return abweichungProzent(pos.filter(zaehlt).reduce((t, q) => t + gpMit(q, lvMenge, (y) => preis(a.id, y.id)), 0), bezugGp(pos)); };
   const positionen = () => (lv() ? lebende('lv_position').filter((q) => q.werte.lv === lv()!.id && !q.werte.nachtrag) : []);
   const w = createMemo(() => wertung(positionen(), ang(), preis));
+  // Bemerkungen je Position und Bieter:in (17.12.2026): Nummer an der Zelle wie im Ausdruck, rot bei „unbrauchbar“, orange bei „kritisch“
+  const bem = createMemo(() => new Map(bemerkungen(positionen(), ang(), [...preise().values()]).map((b) => [`${b.angebot}:${b.position}`, b])));
   const darfPreise = () => darf('angebot_preis', 'schreiben') && !vergeben();
   const setzen = (a: Zeile, q: Zeile, text: string): string | void => {
     const n = zahlAus(text); if (typeof n === 'string') return n;
@@ -83,15 +87,17 @@ export function Preisspiegel(m: Mitte): JSX.Element {
     kopf: () => <span class="ps-kopf-bieter" classList={{ aus: a.werte.ausgeschlossen === true, gewaehlt: psAngebot() === a.id }} role="button" tabIndex={0} title={`${a.werte.ausgeschlossen === true ? 'ausgeschlossen – nicht gewertet' : 'Klick: Angaben zum Angebot rechts'}${telefon(a)}`}
       onClick={(e) => { e.stopPropagation(); setLvZeiger(null); setPsAngebot(a.id); m.detailsZeigen?.(); }}>{name(a.werte.bieter)}{a.werte.beauftragt === true ? ' ✓' : ''}
       <Show when={onlineUngeprueft(a.werte)}><small class="ps-ungeprueft" title="Online abgegeben, noch nicht angesehen – erst freischalten, dann zählt es für die Vergabe">ungeprüft</small></Show></span>,
-    wert: (q) => { const e = preis(a.id, q.id); return e == null ? '' : `${eur(e)}${istZuschlag(q.werte.art) ? ' %' : ''}`; }, roh: (q) => zahlText(preis(a.id, q.id)),
+    wert: (q) => { const e = preis(a.id, q.id), b = bem().get(`${a.id}:${q.id}`); return `${e == null ? '' : `${eur(e)}${istZuschlag(q.werte.art) ? ' %' : ''}`}${b ? ` ${hoch(b.nr)}` : ''}`; }, roh: (q) => zahlText(preis(a.id, q.id)),
     // Bieterangaben (wie bisher): die Angabe der Bieter:in – fehlt sie, gilt der Vorschlag des Büros als angeboten (VHB 213 Nr. 8)
     hinweis: (q) => {
+      const b = bem().get(`${a.id}:${q.id}`); if (b) return `Bemerkung ${b.nr}${b.unbrauchbar ? ' – macht das Angebot unbrauchbar' : b.kritisch ? ' – kritisch' : ''}${b.text ? `: ${b.text}` : ''}`;
       const x = preise().get(`${a.id}:${q.id}`)?.werte.angaben; if (x) return `Angaben der Bieter:in – ${String(x)}`;
       const f = fehlendeVon(a, [q])[0]; if (f) return `Angabe fehlt: ${f.fragen.join(', ')} – vor der Vergabe nachfordern`;
       const v = ergaenzungen(String(q.werte.langtext ?? '')).filter((e) => e.art === 'bieter' && e.wert).map((e) => `${e.frage}: ${e.wert}`);
       return v.length && preis(a.id, q.id) != null ? `Keine Angabe der Bieter:in – der Vorschlag gilt als angeboten: ${v.join(' · ')}` : undefined;
     },
-    klasse: (q) => { const e = preis(a.id, q.id); if (e == null || a.werte.ausgeschlossen === true) return undefined; const v = vergleich(q); return v.min != null && e === v.min ? 'guenstig' : v.mittel && Math.abs(e / v.mittel - 1) > 0.3 ? 'abweichend' : undefined; },
+    klasse: (q) => { const b = bem().get(`${a.id}:${q.id}`); if (b?.unbrauchbar) return 'unbrauchbar'; if (b?.kritisch) return 'kritisch';
+      const e = preis(a.id, q.id); if (e == null || a.werte.ausgeschlossen === true) return undefined; const v = vergleich(q); return v.min != null && e === v.min ? 'guenstig' : v.mittel && Math.abs(e / v.mittel - 1) > 0.3 ? 'abweichend' : undefined; },
     summe: (pos) => pos.filter(zaehlt).reduce((s, q) => s + gpMit(q, lvMenge, (y) => preis(a.id, y.id)), 0),
     abweichung: (pos) => abweichungVon(a, pos),
     ...(darfPreise() ? { setzen: (q: Zeile, t: string) => setzen(a, q, t) } : {}),
@@ -166,6 +172,46 @@ export function Preisspiegel(m: Mitte): JSX.Element {
     <Show when={bieterDruck() && lv()}><BieterDruckWahl art={bieterDruck()!} lv={lv()!} angebote={ang()} onZu={() => setBieterDruck(null)} /></Show>
     <Show when={vergabe()} keyed>{(a) => <VergabeFenster lv={lv()!} angebot={a} summe={wVon(a)?.nachLass ?? 0} onZu={() => setVergabe(null)} />}</Show>
   </>);
+}
+
+/** Reiter „Bemerkungen“ einer Position im Preisspiegel (17.12.2026): je Bieter:in Text, „kritisch“ und „macht Angebot unbrauchbar“ – am
+ *  Angebotspreis (fehlt er, entsteht er ohne EP). „Unbrauchbar“ schließt das Angebot im selben Schritt aus (Herkunft „unbrauchbar“); der letzte
+ *  Haken weg nimmt nur diesen Ausschluss zurück, nicht einen von Hand. Bietertexte (Angaben aus GAEB/Online-Angebot) stehen als Vorschlag dabei. */
+export const bemerkungenAnzahl = (q: Zeile) => lebendeMit('angebot_preis', 'position', q.id).filter((x) => hatBemerkung(x.werte)).length;
+export function PositionBemerkungen(p: { pos: Zeile }): JSX.Element {
+  const lv = () => sicht.lv?.[String(p.pos.werte.lv ?? '')];
+  const ang = createMemo(() => (lv() ? angeboteVon(lv()!.id) : []));
+  const preisVon = (a: Zeile) => lebendeMit('angebot_preis', 'angebot', a.id).find((x) => x.werte.position === p.pos.id);
+  const gesperrt = () => !darf('angebot_preis', 'schreiben') || ['vergeben', 'abgerechnet'].includes(String(lv()?.werte.status ?? ''));
+  const setzen = (a: Zeile, werte: Werte, titel: string) => {
+    const x = preisVon(a), unbr = werte.unbrauchbar;
+    const preisBefehl = x ? { objekt: 'angebot_preis', art: 'aendern' as const, objektId: x.id, werte }
+      : { objekt: 'angebot_preis', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: a.werte.projekt ?? null, angebot: a.id, position: p.pos.id, ...werte } };
+    const zA = sicht.angebot?.[a.id] ?? a;
+    const andere = lebendeMit('angebot_preis', 'angebot', a.id).some((y) => y.id !== x?.id && y.werte.unbrauchbar === true);
+    const ausschluss = unbr === true && zA.werte.ausgeschlossen !== true ? [{ objekt: 'angebot', art: 'aendern' as const, objektId: a.id, werte: { ausgeschlossen: true }, herkunft: 'unbrauchbar' }]
+      : unbr === false && !andere && zA.herkunft?.ausgeschlossen === 'unbrauchbar' ? [{ objekt: 'angebot', art: 'aendern' as const, objektId: a.id, werte: { ausgeschlossen: false } }] : [];
+    ausfuehrenMehrere([preisBefehl, ...ausschluss], `${titel} ${name(a.werte.bieter)}`);
+  };
+  return (
+    <div class="ps-bemerkungen">
+      <Show when={ang().length} fallback={<p class="still-text">Noch keine Angebote.</p>}>
+        <For each={ang()}>{(a) => { const x = () => preisVon(a)?.werte; const angaben = () => String(x()?.angaben ?? '').trim();
+          return <div class="ps-bemerkung" classList={{ unbrauchbar: x()?.unbrauchbar === true, kritisch: x()?.kritisch === true && x()?.unbrauchbar !== true }}>
+            <div class="reihe"><b>{name(a.werte.bieter)}</b><span class="abstand" /><span class="still-text">{x()?.ep == null || x()?.ep === '' ? 'ohne EP' : `EP ${eur(zahl(x()!.ep))} €`}</span></div>
+            <FeldEingabe feld={{ name: 'bemerkung', titel: 'Bemerkung', art: 'langtext', zeilen: 2 }} wert={(x()?.bemerkung as string) ?? null} gesperrt={gesperrt()}
+              onWert={(w) => setzen(a, { bemerkung: String(w ?? '').trim() || null }, 'Bemerkung')} />
+            <Show when={angaben() && !String(x()?.bemerkung ?? '').trim() && !gesperrt()}>
+              <p class="still-text klein-text">Bietertext: „{angaben()}“ <button type="button" class="knopf klein still" onClick={() => setzen(a, { bemerkung: angaben() }, 'Bemerkung')}>Als Bemerkung übernehmen</button></p></Show>
+            <div class="reihe">
+              <label class="haken-zeile"><input type="checkbox" disabled={gesperrt()} checked={x()?.kritisch === true} onChange={(e) => setzen(a, { kritisch: e.currentTarget.checked }, 'Kritisch')} /> Kritisch</label>
+              <label class="haken-zeile ps-unbrauchbar"><input type="checkbox" disabled={gesperrt()} checked={x()?.unbrauchbar === true} onChange={(e) => setzen(a, { unbrauchbar: e.currentTarget.checked }, 'Unbrauchbar')} /> Macht Angebot unbrauchbar</label>
+            </div>
+          </div>; }}</For>
+        <p class="still-text klein-text">Die Nummer steht im Preisspiegel an der Zelle und im Ausdruck als Fußnote („Bemerkungen als Fußnoten“ in der Druckvorschau). „Unbrauchbar“ nimmt das Angebot aus der Wertung.</p>
+      </Show>
+    </div>
+  );
 }
 
 /** Bieter:in aus den Adressen ins LV (Preisspiegel, Versand) – passendes Gewerk zuerst; vorgabe: z. B. heute angeschrieben. */

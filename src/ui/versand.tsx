@@ -155,6 +155,9 @@ export interface MailAuftrag {
   /** je Kontakt eigene Anhänge und Platzhalter (z. B. mehrere LVs auf einmal: jede Firma ihre LVs, {lvs} als Liste) */
   anhaengeJe?: (kontaktId: string) => { titel: string; anhang: Anhang }[];
   platzhalter?: (kontaktId: string) => Record<string, string>;
+  /** Stellschraube „jeEmpfaenger“ (Wunsch 17.12.2026, LV-Versand): die Mail jeder Empfänger:in einzeln ansehen (◀ ▶ blättern, Klick auf den Namen),
+   *  jede einzeln änderbar; „Vorlage für alle“ bearbeitet den gemeinsamen Text */
+  jeEmpfaenger?: boolean;
 }
 const [mailAn, setMailAn] = createSignal<MailAuftrag | null>(null);
 /** „Mail an alle“ für gewählte Kontakte öffnen (je Kontakt eine eigene Mail, {anrede} wird ersetzt). */
@@ -229,20 +232,28 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
     hinweis(`Als Vorlage „${name}“ gespeichert${projektName() ? ' – der Projektname wird beim Einsetzen ersetzt' : ''}.`);
   };
   const anzahl = () => mit().length + freie().length;
+  const fuellen = (t: string, k?: Zeile) => Object.entries(k ? a.platzhalter?.(k.id) ?? {} : {}).reduce((x, [n, w]) => x.replaceAll(`{${n}}`, w), t.replaceAll('{anrede}', k ? anrede(k) : 'Sehr geehrte Damen und Herren,').replaceAll('{firma}', k ? String(k.werte.name ?? '') : ''));
+  // Stellschraube jeEmpfaenger: eigens geänderte Mails je Kontakt; sonst gilt die Vorlage, ausgefüllt für die Empfänger:in
+  const [eigene, setEigene] = createSignal<Record<string, { betreff: string; text: string }>>({});
+  const [zeige, setZeige] = createSignal<string | null>(null);   // Kontakt oder „vorlage“; ab Werk die erste Empfänger:in
+  const mailVon = (k: Zeile) => eigene()[k.id] ?? { betreff: fuellen(betreff().trim(), k), text: fuellen(text(), k) };
+  const offen = () => (!a.jeEmpfaenger || zeige() === 'vorlage' ? null : mit().find((k) => k.id === zeige()) ?? mit()[0] ?? null);
+  const stelle = () => { const k = offen(); return k ? mit().indexOf(k) : -1; };
+  const blaettern = (d: number) => { const n = mit().length; if (!n) return; const i = stelle() + d; setZeige(i < 0 || i >= n ? 'vorlage' : mit()[i]!.id); };
+  const eigenSetzen = (feld: 'betreff' | 'text', w: string) => { const k = offen()!; setEigene((e) => ({ ...e, [k.id]: { ...mailVon(k), [feld]: w } })); };
   const ok = () => {
     if (!betreff().trim()) { hinweis('Bitte einen Betreff eintragen.', { art: 'fehler' }); return; }
     if (a.dateien && !dateien().length) { hinweis('Bitte mindestens eine Datei wählen.', { art: 'fehler' }); return; }
     const anhaengeFuer = (k: Zeile) => [...(a.anhaengeJe?.(k.id) ?? a.anhaenge ?? []), ...dateien()].map((x) => anhangText(x.anhang)).join('\n') || null;
-    const fuellen = (t: string, k?: Zeile) => Object.entries(k ? a.platzhalter?.(k.id) ?? {} : {}).reduce((x, [n, w]) => x.replaceAll(`{${n}}`, w), t.replaceAll('{anrede}', k ? anrede(k) : 'Sehr geehrte Damen und Herren,').replaceAll('{firma}', k ? String(k.werte.name ?? '') : ''));
     const namen = [...mit().map((k) => String(k.werte.name ?? '')), ...freie()];
     const erste = mit()[0], pf = vonMir() ? meinPostfach()!.id : null;
-    ausfuehrenMehrere([...mit().map((k) => ({ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: adresse(k), kontakt: k.id, betreff: fuellen(betreff().trim(), k), postfach: pf,
-      text: fuellen(text(), k), art: 'mitteilung', stand: 'wartet', projekt: a.projekt ?? null, quelle: a.quelle?.(k.id) ?? `kontakt|${k.id}`, anhaenge: anhaengeFuer(k) } })),
+    ausfuehrenMehrere([...mit().map((k) => ({ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: adresse(k), kontakt: k.id, betreff: mailVon(k).betreff.trim(), postfach: pf,
+      text: mailVon(k).text, art: 'mitteilung', stand: 'wartet', projekt: a.projekt ?? null, quelle: a.quelle?.(k.id) ?? `kontakt|${k.id}`, anhaenge: anhaengeFuer(k) } })),
     ...freie().map((x) => ({ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: x, kontakt: null, betreff: fuellen(betreff().trim()), postfach: pf,
       text: fuellen(text()), art: 'mitteilung', stand: 'wartet', projekt: a.projekt ?? null, quelle: `adresse|${x}`, anhaenge: [...(a.anhaenge ?? []), ...dateien()].map((y) => anhangText(y.anhang)).join('\n') || null } })),
     // Kopie an mich (wie bisher): eine Mail wie die erste, ohne Anhänge
-    ...(kopie() && namen.length && meineMail().includes('@') ? [{ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: meineMail(), betreff: `Kopie: ${fuellen(betreff().trim(), erste)}`, postfach: pf,
-      text: `Kopie der Mail an ${namen.length} ${namen.length === 1 ? 'Empfänger:in' : 'Empfänger:innen'} (${namen.join(', ')}):\n\n${fuellen(text(), erste)}`, art: 'mitteilung', stand: 'wartet', projekt: a.projekt ?? null, quelle: 'kopie' } }] : []),
+    ...(kopie() && namen.length && meineMail().includes('@') ? [{ objekt: 'nachricht', art: 'anlegen' as const, objektId: neueKennung(), werte: { an: meineMail(), betreff: `Kopie: ${erste ? mailVon(erste).betreff.trim() : fuellen(betreff().trim())}`, postfach: pf,
+      text: `Kopie der Mail an ${namen.length} ${namen.length === 1 ? 'Empfänger:in' : 'Empfänger:innen'} (${namen.join(', ')}):\n\n${erste ? mailVon(erste).text : fuellen(text())}`, art: 'mitteilung', stand: 'wartet', projekt: a.projekt ?? null, quelle: 'kopie' } }] : []),
     ...(a.merken && merk() && (betreff() !== (a.betreff ?? '') || text() !== (a.text ?? '')) ? a.merken.tun(betreff(), text()) : []),
     ...(a.dazu?.(mit().map((k) => k.id), dateien().map((x) => x.titel)) ?? [])], `${a.titel}: ${anzahl()} Mails`);
     hinweis(`${anzahl()} ${anzahl() === 1 ? 'Mail steht' : 'Mails stehen'} im Postausgang – rückgängig mit Strg+Z, solange sie noch nicht verschickt sind.`);
@@ -259,7 +270,8 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
           <div class="mail-an" role="group" aria-labelledby="mail-an-titel">
             <Show when={mitAdresse().length || freie().length} fallback={<p class="still-text klein-text">{a.projekt ? 'Im Projekt hat noch niemand mit E-Mail-Adresse eine Rolle.' : 'Noch keine Empfänger:in.'} Unten einen Kontakt aus den Adressen wählen oder eine Adresse eintragen.</p>}>
               <div class="mail-an-liste">
-                <For each={mitAdresse()}>{(k) => <label><input type="checkbox" checked={gewaehlt().has(k.id)} onChange={() => umschalten(k.id)} /> <span class="mail-an-name">{String(k.werte.name ?? '')}</span> <small class="still-text">{adresse(k)}</small></label>}</For>
+                <For each={mitAdresse()}>{(k) => <label><input type="checkbox" checked={gewaehlt().has(k.id)} onChange={() => umschalten(k.id)} /> <Show when={a.jeEmpfaenger} fallback={<span class="mail-an-name">{String(k.werte.name ?? '')}</span>}>
+                  <button type="button" class="knopf-link mail-an-name" classList={{ aktiv: offen()?.id === k.id }} title="Mail an diese Empfänger:in ansehen und ändern" onClick={() => setZeige(k.id)}>{String(k.werte.name ?? '')}{eigene()[k.id] ? ' ✎' : ''}</button></Show> <small class="still-text">{adresse(k)}</small></label>}</For>
                 <For each={freie()}>{(x) => <span class="pille">{x}<button type="button" class="knopf klein still" aria-label={`${x} herausnehmen`} onClick={() => setFreie((l) => l.filter((y) => y !== x))}>✕</button></span>}</For>
               </div>
             </Show>
@@ -270,8 +282,27 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
             </div>
           </div>
         </div>
-        <div class="feld"><label for="mail-betreff">Betreff</label><input id="mail-betreff" value={betreff()} onInput={(e) => setBetreff(e.currentTarget.value)} /></div>
-        <div class="feld"><label for="mail-text">Text</label><textarea id="mail-text" rows={10} value={text()} onInput={(e) => setText(e.currentTarget.value)} /></div>
+        {/* jeEmpfaenger: ◀ ▶ blättert durch die Mails (vor der ersten bzw. nach der letzten steht die Vorlage für alle) */}
+        <Show when={a.jeEmpfaenger && mit().length}>
+          <div class="mail-blaettern">
+            <button type="button" class="knopf klein" aria-label="Vorherige Mail" onClick={() => blaettern(-1)}>◀</button>
+            <span class="mail-blaettern-titel">{offen() ? <>Mail an <b>{String(offen()!.werte.name ?? '')}</b> ({stelle() + 1} von {mit().length}){eigene()[offen()!.id] ? ' · eigens geändert' : ''}</> : <>Vorlage für alle ({mit().length} {mit().length === 1 ? 'Mail' : 'Mails'})</>}</span>
+            <button type="button" class="knopf klein" aria-label="Nächste Mail" onClick={() => blaettern(1)}>▶</button>
+            <Show when={offen() && eigene()[offen()!.id]}><button type="button" class="knopf klein still" onClick={() => { const id = offen()!.id; setEigene((e) => { const n = { ...e }; delete n[id]; return n; }); }}>↺ wie die Vorlage</button></Show>
+            <span class="abstand" />
+            <Show when={offen()} fallback={<button type="button" class="knopf klein" onClick={() => setZeige(null)}>Mails ansehen</button>}>
+              <button type="button" class="knopf klein" onClick={() => setZeige('vorlage')}>Vorlage für alle bearbeiten</button></Show>
+          </div>
+          <Show when={offen() && eigene()[offen()!.id]}><p class="still-text klein-text">Diese Mail ist eigens geändert – Änderungen an der Vorlage gelten für sie nicht mehr.</p></Show>
+        </Show>
+        <Show when={offen()} fallback={<>
+          <div class="feld"><label for="mail-betreff">Betreff</label><input id="mail-betreff" value={betreff()} onInput={(e) => setBetreff(e.currentTarget.value)} /></div>
+          <div class="feld"><label for="mail-text">Text</label><textarea id="mail-text" rows={10} value={text()} onInput={(e) => setText(e.currentTarget.value)} /></div></>}>
+          {(k) => <>
+            <div class="feld"><label for="mail-betreff">Betreff</label><input id="mail-betreff" value={mailVon(k()).betreff} onInput={(e) => eigenSetzen('betreff', e.currentTarget.value)} /></div>
+            <div class="feld"><label for="mail-text">Text</label><textarea id="mail-text" rows={10} value={mailVon(k()).text} onInput={(e) => eigenSetzen('text', e.currentTarget.value)} /></div>
+            <Show when={a.anhaengeJe ?? a.anhaenge}><p class="still-text klein-text">Anhänge: <b>{[...(a.anhaengeJe?.(k().id) ?? a.anhaenge ?? []), ...dateien()].map((x) => x.titel).join(' · ') || 'keine'}</b></p></Show></>}
+        </Show>
         {/* Absender (28.11.2026): Projektmails ab Werk über das Büro; mit eigenem Postfach wählbar „von mir“ */}
         <Show when={meinPostfach()}>
           <div class="auswahl segment" role="radiogroup" aria-label="Absender">

@@ -74,7 +74,7 @@ import { Planung, planungsReiter, setPlanungsReiter } from './planung';
 import { LayoutBearbeiten } from './layouteditor';
 import { handy, nurAnsehen } from './unterbau/geraet';
 import { ansehen } from './baukasten/ansehen';
-import { Preisspiegel, psAngebot, setPsAngebot } from './preisspiegel';
+import { PositionBemerkungen, Preisspiegel, bemerkungenAnzahl, psAngebot, setPsAngebot } from './preisspiegel';
 import { BesprechungVergabe } from './besprechungvergabe';
 import { Auftraege } from './auftraege';
 import { AufmassKarte, Aufmasspruefung } from './aufmasspruefung';
@@ -773,7 +773,9 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'ava.preisspiegel': { nur: (w) => !w.ohne_lv,   // LVs ohne Positionen (Auftrag ohne LV, Rechnungen ohne Auftrag) haben hier nichts zu suchen (15.12.2026)
      mitte: (m) => <Preisspiegel {...m} />, ohneNeu: true,
     details: (_, heftzwecke, standard) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; const a = psAngebot() ? sicht.angebot?.[psAngebot()!] : undefined;
-      return q && !q.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={q} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']} />
+      // Bemerkungen je Bieter:in als eigener Reiter (17.12.2026), neben den Reitern der Position
+      return q && !q.geloescht ? <Detailkarte modell={modell('lv_position')} {...karteVon('lv_position')} zeile={q} blaettern={lvBlaettern()} heftzwecke={heftzwecke()} onZu={() => setLvZeiger(null)} verborgen={['projekt', 'lv', 'reihe']}
+        reiter={(z) => [...(karteVon('lv_position').reiter?.(z) ?? []), ...(istHinweis(z.werte.art) || z.werte.art === 'titel' ? [] : [{ titel: `Bemerkungen${bemerkungenAnzahl(z) ? ` (${bemerkungenAnzahl(z)})` : ''}`, inhalt: () => <PositionBemerkungen pos={z} /> }])]} />
         : a && !a.geloescht ? <Detailkarte modell={modell('angebot')} zeile={a} heftzwecke={heftzwecke()} onZu={() => setPsAngebot(null)} verborgen={['projekt', 'lv']} zusatz={(z) => <><AngebotSumme angebot={z} /><BesprechungKnopf angebot={z} /></>} /> : standard(); },
     detailsHinweis: 'Links ein Leistungsverzeichnis wählen. Preise direkt in der Tabelle eintragen; „Vergeben an …“ beauftragt das Angebot.' },
   'ava.auftraege': { nur: (w) => !w.ohne_auftrag,   // Rechnungen ohne Auftrag erst nach „In einen Auftrag umwandeln“

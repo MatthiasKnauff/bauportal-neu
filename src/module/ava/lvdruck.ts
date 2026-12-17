@@ -9,12 +9,13 @@ import { nachOz, wertung, zaehlt, zahl } from './rechnung';
 import { geld as eur, mengeText } from '../../kern/werttext';
 import { datumText } from '../../kern/datum';
 import { abweichungProzent } from '../../kern/abweichung';
+import { bemerkungen, fussnote, hoch } from './bemerkung';
 
 type E = { id: string; werte: Werte };
 
 /** Was der Preisspiegel außer EP und GP der Bieter:innen zeigt (Schalter in der Druckvorschau, Wunsch 10.12.2026): den Schätzpreis des LV,
  *  den Mittelwert der Bieter:innen und je Preis die Abweichung als kleinen Balken – vom Mittelwert oder vom Schätzpreis. */
-export interface PreisspiegelMit { lang?: boolean; schaetzung?: boolean; mittel?: boolean; abweichung?: 'mittel' | 'schaetzung' | null }
+export interface PreisspiegelMit { lang?: boolean; schaetzung?: boolean; mittel?: boolean; abweichung?: 'mittel' | 'schaetzung' | null; /** Bemerkungen als Fußnoten (17.12.2026) */ bemerkungen?: boolean }
 
 /** Preisspiegel (Wunsch 07.12.2026): je Position EP und GP jeder Bieter:in nebeneinander (günstigster EP mit ◆), je Titel die Summe,
  *  unten Summe, nach Nachlass und Rang. Je mehr Spalten, desto schmaler; der Positionstext steht schmal auf höchstens zwei Zeilen. */
@@ -30,6 +31,9 @@ export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[],
   const mittelEp = (q: E) => { const v = gewertet.map((a) => preis(a.id, q.id)).filter((x): x is number => x != null); return v.length ? v.reduce((t, x) => t + x, 0) / v.length : null; };
   const gp = (q: E, e: number | null) => (e == null || !zaehlt(q) ? null : Math.round(zahl(q.werte.menge) * e * 100) / 100);
   const bezugEp = mit.abweichung === 'schaetzung' ? schaetzEp : mit.abweichung === 'mittel' ? mittelEp : null;
+  // Bemerkungen (17.12.2026): Nummer am EP, der Text als Fußnote unter dem Preisspiegel – fortlaufend nach OZ, dann Bieter:in
+  const B = mit.bemerkungen ? bemerkungen(P, A, preise) : [], nrVon = new Map(B.map((b) => [`${b.angebot}:${b.position}`, b.nr]));
+  const mitNr = (a: E, q: E, t: string) => { const nr = nrVon.get(`${a.id}:${q.id}`); return nr ? `${t} ${hoch(nr)}` : t; };
   // Spalten: OZ, Leistung, Menge, EH, dann je Bieter:in EP | GP, danach wahlweise Schätzung und Mittel (EP | GP)
   const extra = [...(mit.schaetzung ? [{ titel: 'Schätzung', ep: schaetzEp }] : []), ...(mit.mittel ? [{ titel: 'Mittelwert', ep: mittelEp }] : [])];
   const gruppen = A.length + extra.length, n = 4 + 2 * gruppen, leer = (k: number) => Array.from({ length: k }, () => '');
@@ -49,7 +53,7 @@ export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[],
     const e = A.map((a) => preis(a.id, q.id)), min = Math.min(...e.filter((x): x is number => x != null)), m = zahl(q.werte.menge);
     const ex = extra.map((x) => x.ep(q)), bezug = bezugEp?.(q) ?? null;
     zeilen.push({ zellen: [oz, String(q.werte.kurztext ?? ''), mengeText(m), String(q.werte.einheit ?? ''),
-      ...e.flatMap((x) => (x == null ? ['–', ''] : [`${x === min && A.length > 1 ? '◆ ' : ''}${eur(x)}`, gp(q, x) == null ? '' : eur(gp(q, x)!)])),
+      ...e.flatMap((x, k) => (x == null ? [mitNr(A[k]!, q, '–'), ''] : [mitNr(A[k]!, q, `${x === min && A.length > 1 ? '◆ ' : ''}${eur(x)}`), gp(q, x) == null ? '' : eur(gp(q, x)!)])),
       ...ex.flatMap((x) => (x == null ? ['–', ''] : [eur(Math.round(x * 100) / 100), gp(q, x) == null ? '' : eur(gp(q, x)!)]))], art: zaehlt(q) ? undefined : 'hinweis',
       ...(bezugEp ? { abweichung: [null, null, null, null, ...e.flatMap((x) => [abweichungProzent(x, bezug), null]), ...ex.flatMap(() => [null, null])] } : {}) });
     for (const t of offen) { [...e, ...ex].forEach((x, k) => { t.je[k]! += gp(q, x) ?? 0; }); t.bezug += gp(q, bezug) ?? 0; }
@@ -70,7 +74,8 @@ export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[],
   // Breiten nach dem Inhalt (kern/druck.ts, Tabellen mit Gruppen): EP und GP je Bieter:in eng beieinander, den Rest nimmt der Text
   return [{ eng: true, zusammen: schluss, gruppen: [{ titel: '', spalten: 4 }, ...A.map((a) => ({ titel: firma(String(a.werte.bieter)), spalten: 2 })), ...extra.map((x) => ({ titel: x.titel, spalten: 2 }))],
     spalten: [{ titel: 'OZ' }, { titel: 'Leistung', zweizeilig: true }, { titel: 'Menge', rechts: true }, { titel: 'EH' },
-      ...Array.from({ length: gruppen }).flatMap(() => [{ titel: 'EP', rechts: true }, { titel: 'GP', rechts: true }])], zeilen }];
+      ...Array.from({ length: gruppen }).flatMap(() => [{ titel: 'EP', rechts: true }, { titel: 'GP', rechts: true }])], zeilen },
+    ...(B.length ? [{ titel: 'Bemerkungen', fliesstext: true, spalten: [{ titel: '' }], zeilen: B.map((b) => ({ zellen: [fussnote(b, firma(String(A.find((a) => a.id === b.angebot)?.werte.bieter ?? '')))] })) }] : [])];
 }
 
 /** Langtext einer Position als eigene Zeile unter ihr (zweite Spalte), wenn sie einen hat. */
@@ -163,10 +168,11 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
     { objekt: 'kontakt', feld: 'id', aus: { objekt: 'angebot', feld: 'bieter' } }],
   tabellen: (hole, lv, wahl) => { const A = hole('angebot', 'lv', lv.id).filter((a) => !wahl?.ohne(`angebot:${a.id}`)), ids = new Set(A.map((a) => a.id));   // die vor dem Druck gewählten Bieter:innen
     return preisspiegelTabelle(hole('lv_position', 'lv', lv.id), A, hole('angebot_preis', 'projekt', String(lv.werte.projekt ?? '')).filter((x) => ids.has(String(x.werte.angebot))), firmaVon(hole),
-      { lang: !!wahl?.an('lang'), schaetzung: !!wahl?.an('schaetzung'), mittel: !!wahl?.an('mittel'), abweichung: wahl?.an('abweichung') ? (wahl.an('abweichung_schaetzung') ? 'schaetzung' : 'mittel') : null }); },
+      { lang: !!wahl?.an('lang'), schaetzung: !!wahl?.an('schaetzung'), mittel: !!wahl?.an('mittel'), abweichung: wahl?.an('abweichung') ? (wahl.an('abweichung_schaetzung') ? 'schaetzung' : 'mittel') : null, bemerkungen: !wahl?.an('bemerkungen.aus') }); },
   // Wunsch 10.12.2026: Schätzpreis und Mittelwert gut sichtbar oben in der Vorschau, die Bieter:innen als Auswahlliste mit Häkchen
   schalter: [{ name: 'schaetzung', titel: 'Schätzpreis', oben: true }, { name: 'mittel', titel: 'Mittelwert', oben: true },
     { name: 'abweichung', titel: 'Abweichung als Balken', oben: true }, { name: 'abweichung_schaetzung', titel: 'Abweichung vom Schätzpreis (sonst vom Mittelwert)', oben: true },
+    { name: 'bemerkungen.aus', titel: 'Bemerkungen als Fußnoten', oben: true },   // ab Werk an („.aus“: der Haken zeigt an, solange nicht abgewählt)
     { name: 'lang', titel: 'Mit Langtexten' }],
   waehlbar: { titel: 'Bieter:innen', objekt: 'angebot', feld: 'lv', name: (w, zu) => String(zu('kontakt', String(w.bieter ?? ''))?.name ?? 'Bieter:in'), ohne: (w) => w.ausgeschlossen === true },
     // Wunsch 07.12.2026: immer quer; 10.12.2026: A4 bis 8 Bieter:innen, A3 bis 16 (vier feste Spalten, dann EP und GP je Spaltengruppe –

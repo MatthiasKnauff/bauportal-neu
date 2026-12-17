@@ -78,9 +78,21 @@ ok(text.includes('bis 01.12.2026') && text.includes('bis 10.12.2026'), 'Text mit
 const dt = await d.innerText();
 ok(/\.pdf/.test(dt) && /\.X83/.test(dt), 'Anhänge PDF und X83 genannt');
 ok(new RegExp(`In den Postausgang \\(${ang.length}\\)`).test(dt), `alle ${ang.length} noch nicht Angeschriebenen angehakt`);
+// je Bieter:in (17.12.2026): ab Werk die erste Mail ausgefüllt, ◀ ▶ blättert, jede einzeln änderbar, „Vorlage für alle bearbeiten“
+ok(!text.includes('{anrede}') && /Mail an .* \(1 von \d+\)/.test(dt), 'ab Werk die Mail der ersten Bieter:in, Anrede eingesetzt');
+await d.getByRole('button', { name: 'Vorlage für alle bearbeiten' }).click(); await a.waitForTimeout(200);
+ok((await d.getByLabel('Text', { exact: true }).inputValue()).includes('{anrede}') && /Vorlage für alle/.test(await d.innerText()), 'Vorlage für alle: mit {anrede}');
+await d.getByRole('button', { name: 'Nächste Mail' }).click(); await d.getByRole('button', { name: 'Nächste Mail' }).click(); await a.waitForTimeout(200);
+ok(/\(2 von \d+\)/.test(await d.innerText()), '▶ blättert zur zweiten Mail');
+const zweite = await d.locator('.mail-blaettern-titel b').innerText();
+await d.getByLabel('Text', { exact: true }).fill('Nur für diese Firma.'); await a.waitForTimeout(200);
+ok(/eigens geändert/.test(await d.innerText()), 'einzeln geändert');
+await d.getByRole('button', { name: 'Vorherige Mail' }).click(); await a.waitForTimeout(200);
+ok(!(await d.getByLabel('Text', { exact: true }).inputValue()).includes('Nur für diese Firma'), 'die erste bleibt wie die Vorlage');
 await d.getByRole('button', { name: /In den Postausgang/ }).click(); await a.waitForTimeout(900);
 S = await snap();
 const N = S.nachricht.filter((x) => !x.geloescht && /Angebotsanfrage/.test(x.werte.betreff));
+ok(N.filter((n) => n.werte.text === 'Nur für diese Firma.').length === 1, 'die einzeln geänderte Mail geht so raus, nur an diese eine Firma (' + zweite + ')');
 ok(N.length === ang.length && N.every((n) => n.werte.anhaenge === `druck|ava.lv|${lv.id}\nx83|${lv.id}` && !n.werte.text.includes('{anrede}')), `${N.length} Nachrichten mit Anhängen, Anrede ersetzt`);
 ok(S.angebot.filter((x) => x.werte.lv === lv.id && !x.geloescht).every((x) => x.werte.angeschrieben), '„angeschrieben am“ gesetzt');
 ok(!(await leiste.getByRole('button', { name: 'Erinnern' }).isDisabled()), 'Erinnern jetzt möglich');

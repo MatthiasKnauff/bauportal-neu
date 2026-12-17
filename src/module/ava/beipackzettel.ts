@@ -346,6 +346,10 @@ export const angebotPreis: ObjektModell = {
     { name: 'position', titel: 'Position', art: 'verweis', ziel: 'lv_position', pflicht: true },
     { name: 'ep', titel: 'EP in €', art: 'zahl' },
     { name: 'angaben', titel: 'Angaben der Bieter:in (Fabrikat, Typ …)', art: 'text' },   // aus den Bietertextergänzungen des X84
+    // Bemerkungen im Preisspiegel (17.12.2026, module/ava/bemerkung.ts): „unbrauchbar“ schließt das Angebot aus (ausgeschlossen, Herkunft „unbrauchbar“)
+    { name: 'bemerkung', titel: 'Bemerkung', art: 'langtext' },
+    { name: 'kritisch', titel: 'Kritisch', art: 'ja_nein' },
+    { name: 'unbrauchbar', titel: 'Macht Angebot unbrauchbar', art: 'ja_nein' },
     { name: 'kennung', titel: 'Kennung (GAEB)', art: 'text', verborgen: true },
   ],
 };
@@ -891,6 +895,9 @@ export const ava: Beipackzettel = {
       { id: 'ergebnis', art: 'text', feld: 'ergebnis' },
       { id: 'schluss', art: 'absatz', text: 'Dieses Protokoll wird bei einer Auftragserteilung Bestandteil des Vertrages!' },   // wie bisher
       { id: 'unterschriften', art: 'unterschriften', parteien: ['Bauherr:in', 'Architekt:in', 'Bieter:in'] },
+      // Wunsch 17.12.2026: eigene Unterschrift der Bieter:in – unser LV-Text gilt allein, auch bei einem Angebot in eigener Form
+      { id: 'erklaerung', art: 'absatz', text: 'Erklärung der Bieter:in: Auch wenn das Angebot ganz oder teilweise in eigener Form abgegeben wurde, entspricht es in allen Angaben dem Leistungsverzeichnis der Auftraggeber:in. Maßgeblich ist allein der Text dieses Leistungsverzeichnisses; nur er wird Vertragsbestandteil. Abweichende Texte, Angaben oder Bedingungen aus den Unterlagen der Bieter:in gelten nicht.' },
+      { id: 'unterschrift_bieter', art: 'unterschriften', parteien: ['Bieter:in (Erklärung)'] },
     ],
   }, {
     // Blanko für die Baustelle (wie bisher): Kopf, Bieter:in, Angebot und Klärungspunkte stehen drin, die Gesprächsfelder sind Linien
@@ -912,6 +919,9 @@ export const ava: Beipackzettel = {
       { id: 'ergebnis', art: 'text', feld: 'ergebnis', linien: 6 },
       { id: 'schluss', art: 'absatz', text: 'Dieses Protokoll wird bei einer Auftragserteilung Bestandteil des Vertrages!' },
       { id: 'unterschriften', art: 'unterschriften', parteien: ['Bauherr:in', 'Architekt:in', 'Bieter:in'] },
+      // Wunsch 17.12.2026: eigene Unterschrift der Bieter:in – unser LV-Text gilt allein, auch bei einem Angebot in eigener Form
+      { id: 'erklaerung', art: 'absatz', text: 'Erklärung der Bieter:in: Auch wenn das Angebot ganz oder teilweise in eigener Form abgegeben wurde, entspricht es in allen Angaben dem Leistungsverzeichnis der Auftraggeber:in. Maßgeblich ist allein der Text dieses Leistungsverzeichnisses; nur er wird Vertragsbestandteil. Abweichende Texte, Angaben oder Bedingungen aus den Unterlagen der Bieter:in gelten nicht.' },
+      { id: 'unterschrift_bieter', art: 'unterschriften', parteien: ['Bieter:in (Erklärung)'] },
     ],
   }],
   ansichten: [

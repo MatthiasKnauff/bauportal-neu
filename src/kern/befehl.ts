@@ -18,7 +18,7 @@ export interface Befehl {
 }
 
 /** Herkunft der Werte, die nicht von Hand eingegeben wurden. Von Hand = keine Angabe. */
-export const HERKUNFT: Record<string, string> = { daten: 'aus den Daten', ifc: 'aus IFC', geschaetzt: 'geschätzt', ki: 'von der KI', katalog: 'aus dem Katalog', wetterdienst: 'vom Wetterdienst', kataster: 'aus dem Kataster', assistent: 'vom Assistenten', plan: 'aus dem Plan', uebernahme: 'übernommen', aufraeumen: 'beim Aufräumen', pruef_ki: 'von der Prüf-KI', gaeb: 'aus GAEB', dokument: 'aus dem Dokument', netz: 'aus dem Netz (OpenStreetMap)', raumbuch: 'aus dem Raumbuch', kosten: 'aus der Kostenermittlung' };
+export const HERKUNFT: Record<string, string> = { daten: 'aus den Daten', ifc: 'aus IFC', geschaetzt: 'geschätzt', ki: 'von der KI', katalog: 'aus dem Katalog', wetterdienst: 'vom Wetterdienst', kataster: 'aus dem Kataster', assistent: 'vom Assistenten', plan: 'aus dem Plan', uebernahme: 'übernommen', aufraeumen: 'beim Aufräumen', pruef_ki: 'von der Prüf-KI', gaeb: 'aus GAEB', dokument: 'aus dem Dokument', netz: 'aus dem Netz (OpenStreetMap)', raumbuch: 'aus dem Raumbuch', kosten: 'aus der Kostenermittlung', unbrauchbar: 'wegen einer unbrauchbaren Position (Preisspiegel)' };
 /** Herkunft von Zeilen, die der Server selbst aus anderen führt (z. B. Bauteile aus dem Raumbuch): eine Kopie der Version kopiert sie nicht – sie entstehen dort neu. */
 export const ABGELEITET = new Set(['raumbuch']);
 /**

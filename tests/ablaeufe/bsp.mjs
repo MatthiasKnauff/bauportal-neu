@@ -45,7 +45,12 @@ ok(await k.locator('.herkunft-daten').count() >= 5, 'Felder tragen „aus den Da
     ok(await a.locator('.bv-wege').count() === 1 && /Protokoll anlegen/.test(await a.locator('.bv-wege').innerText()), 'Bieter:in ohne Protokoll: drei Wege (Am Bildschirm · Auf Papier · Zurück)');
     ok(/Anlegen/.test(await ml.innerText()), 'Menüleiste: Protokoll anlegen');
     await a.locator('.bv-bieter li', { hasText: 'Kunz' }).locator('.bv-zeile').click(); await a.waitForTimeout(300);
-    ok(await k.getByLabel('Vertragsstrafe').count() === 1, 'zurück zu Kunz: Protokoll wieder rechts'); }
+    ok(await k.getByLabel('Vertragsstrafe').count() === 1, 'zurück zu Kunz: Protokoll wieder rechts');
+    // die drei Wege auch mit Protokoll (17.12.2026), ohne es zu löschen
+    await a.getByRole('button', { name: /Am Bildschirm · Auf Papier/ }).click(); await a.waitForTimeout(300);
+    ok(await a.locator('.bv-wege').count() === 1 && /Protokoll öffnen/.test(await a.locator('.bv-wege').innerText()) && await k.getByLabel('Vertragsstrafe').count() === 0, 'mit Protokoll: die drei Wege erreichbar');
+    await a.locator('.bv-wege').getByRole('button', { name: 'Protokoll öffnen' }).click(); await a.waitForTimeout(300);
+    ok(await k.getByLabel('Vertragsstrafe').count() === 1, 'Protokoll öffnen: wieder das Protokoll'); }
   else ok(false, 'zweite Bieter:in fehlt im Ablauf'); }
 await a.screenshot({ path: '/tmp/pruef/bsp-1.png' });
 // von Hand: Nachlass; dann ändert sich das Angebot – Hinweis statt Überschreiben

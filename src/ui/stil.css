@@ -995,7 +995,7 @@ body.ausserhalb { margin: 0; height: 100vh; overflow: hidden; background: var(--
 .personenwahl-chip { display: inline-flex; align-items: stretch; }
 .auswahl .personenwahl-chip > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: calc(6 * var(--px)); }
 .auswahl .personenwahl-chip > .personenwahl-weg { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; padding: 0 calc(8 * var(--px)); }
-.auswahl .personenwahl-chip.nicht > button:first-child, .auswahl button.nicht { text-decoration: line-through; background: var(--wahl-hg); color: var(--fehler, #b42318); border-color: currentColor; }
+.auswahl .personenwahl-chip.nicht > button:first-child, .auswahl button.nicht { text-decoration: line-through; background: var(--wahl-hg); color: var(--gefahr); border-color: currentColor; }
 .auswahl .personenwahl-chip > button:first-child:disabled:not(.nicht) { cursor: default; opacity: 1; }   /* so groß wie der Inhalt (Stellschraube passend) */
 .schwebefenster-kopf strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(18 * var(--px)); }
 .schwebefenster-inhalt > * { width: 100%; }
@@ -1802,7 +1802,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .dok-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(130 * var(--px)), 1fr)); gap: calc(10 * var(--px)); }
 .dok-kachel-platz { position: relative; min-width: 0; }
 .dok-weg { position: absolute; top: calc(4 * var(--px)); right: calc(4 * var(--px)); width: calc(24 * var(--px)); height: calc(24 * var(--px)); border-radius: 50%; border: 1px solid var(--rand-stark); background: var(--flaeche); color: var(--text-still); cursor: pointer; line-height: 1; }
-.dok-weg:hover { color: var(--fehler, #b42318); border-color: currentColor; }
+.dok-weg:hover { color: var(--gefahr); border-color: currentColor; }
 .dok-kachel { display: block; text-decoration: none; color: inherit; }
 /* breit genug: der Ordnerbaum rechts neben den Angaben (Wunsch 15.12.2026); sonst steht er unter dem Bild */
 .dok-baum { display: flex; flex-direction: column; gap: calc(4 * var(--px)); min-width: 0; }
@@ -1884,6 +1884,12 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .kennzahl { display: flex; align-items: baseline; gap: calc(6 * var(--px)); padding: 2px calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(7 * var(--px)) * var(--rund)); background: var(--flaeche); line-height: 1.2; }
 .kennzahl small { font-size: calc(11 * var(--px)); color: var(--text-still); white-space: nowrap; } .kennzahl b { font-size: calc(12.5 * var(--px)); white-space: nowrap; }
 .lvt-zelle.guenstig { background: var(--gut-hell); color: var(--gut); font-weight: 700; } .lvt-zelle.abweichend { background: var(--warn-hell); color: var(--warn); }
+/* Bemerkungen im Preisspiegel (17.12.2026): unbrauchbar rot, kritisch orange umrandet */
+.lvt-zelle.unbrauchbar { background: var(--gefahr-hell); color: var(--gefahr); font-weight: 700; } .lvt-zelle.kritisch { box-shadow: inset 0 0 0 2px var(--warn); }
+.ps-bemerkungen { display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
+.ps-bemerkung { border: 1px solid var(--rand); border-radius: var(--radius, 6px); padding: calc(8 * var(--px)); display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
+.ps-bemerkung.unbrauchbar { border-color: var(--gefahr); background: var(--gefahr-hell); } .ps-bemerkung.kritisch { border-color: var(--warn); }
+.ps-bemerkung .abstand { flex: 1; } .ps-unbrauchbar { color: var(--gefahr); font-weight: 600; }
 .ps-kopf-bieter { font-weight: 600; cursor: pointer; } .ps-kopf-bieter.gewaehlt { color: var(--akzent); text-decoration: underline; } .ps-kopf-bieter.aus { text-decoration: line-through; color: var(--text-still); }
 .ps-felder { display: inline-flex; gap: calc(4 * var(--px)); } .ps-feld { width: calc(46 * var(--px)); height: calc(24 * var(--px)); padding: 0 calc(4 * var(--px)); text-align: right; font: inherit; border: 1px solid var(--rand-stark); border-radius: calc(calc(4 * var(--px)) * var(--rund)); }
 .pille { display: inline-block; padding: 0 calc(7 * var(--px)); border-radius: calc(9 * var(--px)); font-size: calc(11 * var(--px)); line-height: calc(17 * var(--px)); background: var(--still); color: var(--text-still); font-weight: 600; } .pille.gut { background: var(--gut-hell); color: var(--gut); }
@@ -2095,6 +2101,11 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .mail-an { display: flex; flex-direction: column; gap: calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: var(--rund-klein, calc(8 * var(--px))); padding: calc(8 * var(--px)) calc(10 * var(--px)); font-size: calc(13 * var(--px)); }
 .mail-an-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(260 * var(--px)), 1fr)); gap: calc(4 * var(--px)) calc(12 * var(--px)); max-height: calc(180 * var(--px)); overflow-y: auto; align-items: center; }
 .mail-an-liste .pille { justify-self: start; }
+/* Mail je Empfänger:in (17.12.2026): Name als Knopf, ◀ ▶ blättern */
+.mail-an-liste .knopf-link { border: 0; background: none; font: inherit; color: var(--akzent); cursor: pointer; padding: 0; text-align: left; }
+.mail-an-liste .knopf-link.aktiv { font-weight: 600; text-decoration: underline; }
+.mail-blaettern { display: flex; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; }
+.mail-blaettern .abstand { flex: 1; }
 .mail-an-dazu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: calc(8 * var(--px)); align-items: center; }
 .mail-an-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mail-an .pille { display: inline-flex; align-items: center; gap: calc(4 * var(--px)); }
@@ -3490,6 +3501,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 /* Bauvertrag: Art der Auftraggeber:in über den Angaben */
 .bv-art { display: flex; flex-direction: column; gap: calc(4 * var(--px)); padding: calc(6 * var(--px)) 0; } .bv-art p { margin: 0; }
 /* ohne Protokoll: die drei Wege wie bisher nebeneinander */
+.bv-zu-wegen { align-self: flex-start; margin-bottom: calc(6 * var(--px)); }
 .bv-wege { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(8 * var(--px)); max-width: calc(860 * var(--px)); }
 .bv-wege > div { display: flex; flex-direction: column; gap: calc(6 * var(--px)); align-items: flex-start; border: 1px solid var(--rand); border-radius: var(--radius, 6px); padding: calc(10 * var(--px)); background: var(--flaeche); }
 .bv-wege span { font-size: calc(12.5 * var(--px)); color: var(--text-still); } .bv-wege > div > :last-child { margin-top: auto; }

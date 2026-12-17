@@ -41,6 +41,8 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
   const stand = (p: Zeile | undefined) => (!p ? STAND.kein : p.werte.stand === 'abgeschlossen' ? STAND.fertig : STAND.entwurf);
   const [vergabe, setVergabe] = createSignal<Zeile | null>(null);
   const [abschluss, setAbschluss] = createSignal(false);
+  // die drei Wege auch mit Protokoll erreichbar (Wunsch 17.12.2026: bisher nur, wenn man das Protokoll löscht) – mit Protokoll ab Werk das Protokoll
+  const [wege, setWege] = createSignal(false);
   // gewählt ist eine Bieter:in (wie bisher) – mit Protokoll steht es rechts; ohne Wahl die beauftragte, sonst Rang 1
   const [bieter, setBieter] = createSignal<string | null>(null);
   // aus einem Sprung (Angebotsbesprechung öffnen, Suche): die Bieter:in dieses Protokolls (Fehler 11.12.2026: stand bei der beauftragten)
@@ -48,6 +50,7 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
   const gewaehlt = createMemo(() => { const l = zeilen(), wahl = bieter() ?? ausSprung();
     return l.find((z) => z.a.id === wahl) ?? l.find((z) => z.a.werte.beauftragt === true) ?? l[0]; });
   createEffect(on(() => lv()?.id, () => setBieter(null), { defer: true }));
+  createEffect(on(() => gewaehlt()?.a.id, () => setWege(false), { defer: true }));
   // Mock „Protokoll“ (10.12.2026): links die Bieter:innen, daneben groß das Protokoll – nicht im schmalen Detailbereich
   const waehlen = (a: Zeile) => setBieter(a.id);
   const anlegen = (a: Zeile) => { const id = besprechungAnlegen(a); if (id) setBieter(a.id); return id; };
@@ -118,11 +121,13 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
         </div>
         <div class="bv-rechts">
         <Show when={gewaehlt()}>{(z) => <>
-          <Show when={z().p}>{(p) => <Detailkarte modell={modell('besprechung')} zeile={sicht.besprechung?.[p().id] ?? p()} {...karteVon('besprechung')} breit kopfTitel={() => `Angebotsbesprechung · ${name(z().a.werte.bieter)}`} verborgen={['projekt', 'lv', 'angebot']} />}</Show>
-          <Show when={!z().p && darf('besprechung', 'schreiben')}>
+          <Show when={z().p && !wege()}><button type="button" class="knopf klein still bv-zu-wegen" onClick={() => setWege(true)}>Am Bildschirm · Auf Papier · Zurück in die Plattform …</button></Show>
+          <Show when={!wege() && z().p}>{(p) => <Detailkarte modell={modell('besprechung')} zeile={sicht.besprechung?.[p().id] ?? p()} {...karteVon('besprechung')} breit kopfTitel={() => `Angebotsbesprechung · ${name(z().a.werte.bieter)}`} verborgen={['projekt', 'lv', 'angebot']} />}</Show>
+          <Show when={(!z().p || wege()) && darf('besprechung', 'schreiben')}>
             <div class="bv-wege">
               <div><b>Am Bildschirm</b><span>Vorausgefüllt aus Projekt, Angebot und Preisspiegel – im Gespräch ergänzen, „Abschließen“ übernimmt Nachlass und Skonto.</span>
-                <button type="button" class="knopf haupt" onClick={() => void anlegen(z().a)}>Protokoll anlegen</button></div>
+                <Show when={z().p} fallback={<button type="button" class="knopf haupt" onClick={() => void anlegen(z().a)}>Protokoll anlegen</button>}>
+                  <button type="button" class="knopf haupt" onClick={() => setWege(false)}>Protokoll öffnen</button></Show></div>
               <div><b>Auf Papier</b><span>Blanko für die Baustelle: Kopf, Bieter:in, Angebot und Klärungspunkte stehen drin, die Gesprächsfelder sind Linien.</span>
                 <button type="button" class="knopf" onClick={() => mitProtokoll(z().a, (x) => druckOeffnen('ava.besprechung_blanko', x.id))}>Blanko drucken</button></div>
               <div><b>Zurück in die Plattform</b><span>Ausgefülltes Blatt als Scan oder Foto einlesen – oder im Projektordner suchen lassen.</span>
@@ -130,7 +135,7 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
                   <Show when={mitProjektordner(String(l().werte.projekt ?? ''))}><button type="button" class="knopf" onClick={() => mitProtokoll(z().a, (x) => void besprechungImOrdnerSuchen(x))}>Suchen</button></Show></span></div>
             </div>
           </Show>
-          <Show when={z().p}>{(p) => <ProtokollFunde z={p()} />}</Show>
+          <Show when={!wege() && z().p}>{(p) => <ProtokollFunde z={p()} />}</Show>
           <input ref={datei} type="file" accept=".pdf,image/*" hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; mitProtokoll(z().a, (x) => besprechungEinlesen(x, f)); }} />
           <Show when={abschluss() && z().p}>{(p) => <Abschliessen z={p()} onZu={() => setAbschluss(false)} />}</Show>
         </>}</Show>
