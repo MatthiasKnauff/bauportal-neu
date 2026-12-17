@@ -47,5 +47,12 @@ ok(['Malerbetrieb Netzfund GmbH', 'Farben Ohnemail', 'Maler Kunz'].every((n) => 
   const s2 = await S();
   ok(s2.kontakt.find((x) => x.werte.name === 'Malerbetrieb Netzfund GmbH')?.geloescht === true && await a.locator('.vr-jetzt', { hasText: 'aus der Netzsuche' }).count() === 0, 'entfernt, Frage weg');
   ok(/Malerbetrieb Netzfund/.test(await a.locator('.vr-tabelle, .bieter-tabelle, main').first().innerText()), 'im Versand bleibt der Name stehen'); }
+// Mülleimer an der Bieter:in (18.12.2026): nimmt sie nur aus der Liste – kein Löschassistent, Rückgängig im Hinweis
+{ const z = a.locator('tr', { hasText: 'Maler Kunz' }).first();
+  await z.getByRole('button', { name: 'Maler Kunz entfernen' }).click(); await a.waitForTimeout(600);
+  const s3 = await (await a.request.get(B + '/api/schnappschuss')).json();
+  const kunz = s3.objekte.kontakt.find((k) => k.werte.name === 'Maler Kunz');
+  const ang = s3.objekte.angebot.filter((x) => x.werte.bieter === kunz.id && x.werte.lv === lv.id);
+  ok(ang.length && ang.every((x) => x.geloescht) && await a.getByRole('dialog').count() === 0 && !kunz.geloescht, 'Bieter:in aus der Liste genommen, ohne Löschassistent, Firma bleibt in den Adressen'); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

@@ -14,7 +14,7 @@ import { spaltenwahl } from './baukasten/spalten';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { Zeichen } from './baukasten/zeichen';
 import { name, lvName } from './avadaten';
-import { ausfuehren, lebende, lebendeMit, sicht } from './unterbau/abgleich';
+import { ausfuehren, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung } from './unterbau/api';
 import { alsFensterOeffnen } from './baukasten/detailkarte';
 import { loeschAssistent } from './baukasten/loeschassistent';
@@ -58,8 +58,13 @@ export function notizAnlegen(a: Zeile, text: string): void {
 /** Bieter:in aus dem LV nehmen: Angebot mit Preisen und Notizen in den Papierkorb – ein Rückgängig für alles. Schon angeschrieben:
  *  wie bisher auf Wunsch gleich eine Mail „Bitte nicht beachten“ (über den Mail-Dialog, gesendet wird erst dort). */
 export function bieterEntfernen(e: MouseEvent, a: Zeile, bitteNichtBeachten: (a: Zeile) => void): void {
-  // der Löschassistent (17.12.2026): Angebot mit Preisen und Notizen – beauftragt auch Nachträge und Rechnungen, wenn gewünscht
-  const weg = () => loeschAssistent({ objekt: 'angebot', id: a.id });
+  // aus der Liste nehmen (Wunsch 18.12.2026): nur die Bieter:in – mit Angebot und Preisen in den Papierkorb, Rückgängig im Hinweis; den
+  // Löschassistenten nur, wenn sie den Auftrag hat (dann hängen Nachträge und Rechnungen daran)
+  const weg = () => {
+    if (a.werte.beauftragt === true) { loeschAssistent({ objekt: 'angebot', id: a.id }); return; }
+    ausfuehren({ objekt: 'angebot', art: 'loeschen', objektId: a.id }, `${name(a.werte.bieter)} aus der Bieterliste`);
+    hinweis(`${name(a.werte.bieter)} aus der Bieterliste genommen.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+  };
   if (!a.werte.angeschrieben) { weg(); return; }
   zeigeMenue(e, [{ titel: `Entfernen (angeschrieben am ${datum(a.werte.angeschrieben)})`, gefahr: true, tun: weg },
     { titel: 'Entfernen und „Bitte nicht beachten“ senden …', gefahr: true, tun: () => { bitteNichtBeachten(a); weg(); } }]);
