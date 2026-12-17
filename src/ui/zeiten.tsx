@@ -228,7 +228,8 @@ const MEHRERE: StrahlMehrere = {
   },
 };
 
-function MeinTag(_: Mitte) {
+/** Der gewählte Tag – am Rechner wie am Handy dieselbe Rechnung: Tagesrechnung, Zeiten, Vorschläge aus dem Puls und das Konto. */
+function tagStand() {
   const r = createMemo(() => rechnung(tag()));
   const zeiten = createMemo(() => zeitenAm(tag()).map(alsEintrag));
   const vor = createMemo((): Vorschlag[] => {
@@ -239,9 +240,14 @@ function MeinTag(_: Mitte) {
     const echt = (pr: string, ri: 'hin' | 'zurueck') => zeiten().some((e) => e.quelle === 'unterwegs' && e.projekt === pr && e.notiz === (ri === 'hin' ? 'zur Baustelle' : 'zurück ins Büro'));
     return vorschlaege(p?.pulse ?? [], zeiten(), verworfenLesen(tag()), takt(), j, vorOrt(besuche, echt));
   });
+  const k = createMemo(() => kontoHeute(person(), kalender()));
+  return { r, zeiten, vor, k };
+}
+
+function MeinTag(_: Mitte) {
+  const { r, zeiten, vor, k } = tagStand();
   const uebernehmen = (v: Vorschlag[]) => { const id = neueKennung(); ausfuehrenMehrere(zeitenBefehle(tag(), [...zeiten(), ...v.map((x, i) => ({ ...x, id: i ? neueKennung() : id, notiz: '' }))], v.length === 1 ? id : undefined), v.length === 1 ? 'Vorschlag übernommen' : `${v.length} Vorschläge übernommen`); };
   const verwerfen = (v: Vorschlag) => tagSetzen(tag(), { verworfen: JSON.stringify([...verworfenLesen(tag()), [minuten(v.von), minuten(v.bis)]]) }, 'Vorschlag verworfen');
-  const k = createMemo(() => kontoHeute(person(), kalender()));
   const fest = () => r().bestaetigt;
   const bereich = (): [number, number] => strahlSicht() ?? bereichVon([strahlTag(tag(), vor())]);
   const aendern = (e: Eintrag, w: Partial<Eintrag>, titel: string) => zeitenSchreiben(tag(), zeiten().map((x) => (x.id === e.id ? { ...x, ...w } : x)), e.id, titel);
@@ -741,16 +747,7 @@ function MonatHandy() {
   </div>;
 }
 function MeinTagHandy() {
-  const r = createMemo(() => rechnung(tag()));
-  const zeiten = createMemo(() => zeitenAm(tag()).map(alsEintrag));
-  const vor = createMemo((): Vorschlag[] => {
-    const p = pulsTag(); if (r().bestaetigt) return [];
-    const j = p?.jetzt.startsWith(tag()) ? Number(p.jetzt.slice(11, 13)) * 60 + Number(p.jetzt.slice(14, 16)) + 1 : null;
-    const besuche = lebende('vorort_besuch').filter((b) => b.werte.tag === tag()).map((b) => ({ projekt: String(b.werte.projekt ?? ''), von: String(b.werte.von ?? ''), bis: String(b.werte.bis ?? '') }));
-    const echt = (pr: string, ri: 'hin' | 'zurueck') => zeiten().some((e) => e.quelle === 'unterwegs' && e.projekt === pr && e.notiz === (ri === 'hin' ? 'zur Baustelle' : 'zurück ins Büro'));
-    return vorschlaege(p?.pulse ?? [], zeiten(), verworfenLesen(tag()), takt(), j, vorOrt(besuche, echt));
-  });
-  const k = createMemo(() => kontoHeute(person(), kalender()));
+  const { r, zeiten, vor, k } = tagStand();
   const [jetzt, setJetzt] = createSignal(new Date());
   const uhr = setInterval(() => setJetzt(new Date()), 30_000); onCleanup(() => clearInterval(uhr));
   const jm = () => jetzt().getHours() * 60 + jetzt().getMinutes();

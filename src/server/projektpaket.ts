@@ -21,12 +21,17 @@ export function projektpaketRouten(app: FastifyInstance, e: { db: Db; register: 
   const modelle = () => register.alleModelle.filter((m) => m.projektFeld);
   const wo = (m: { projektFeld?: string }) => (m.projektFeld === 'id' ? 'id' : `"${m.projektFeld}"`);
   const merker = (id: string) => `projektpaket:${id}`;
-  const letzteAenderung = async (id: string) => Number((await db.query('select coalesce(max(seq), 0)::bigint as s from kern_befehl where projekt_id = $1 or objekt_id = $1', [id])).rows[0].s);
-
-  app.get('/api/projektpaket/:id', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+  /** Nur für die Verwaltung: die Kennung des Projekts aus dem Pfad */
+  const projektAus = (req: FastifyRequest): string => {
     nurAdmin(req);
     const id = (req.params as { id: string }).id;
     if (!istKennung(id)) throw new Ablehnung('Dieses Projekt gibt es nicht');
+    return id;
+  };
+  const letzteAenderung = async (id: string) => Number((await db.query('select coalesce(max(seq), 0)::bigint as s from kern_befehl where projekt_id = $1 or objekt_id = $1', [id])).rows[0].s);
+
+  app.get('/api/projektpaket/:id', { preHandler: e.nurAngemeldet }, async (req, reply) => {
+    const id = projektAus(req);
     const p = (await db.query(`select * from ${tabelle('projekt')} where id = $1`, [id])).rows[0] as Record<string, unknown> | undefined;
     if (!p) throw new Ablehnung('Dieses Projekt gibt es nicht');
     const seq = await letzteAenderung(id);
@@ -45,18 +50,14 @@ export function projektpaketRouten(app: FastifyInstance, e: { db: Db; register: 
 
   // Stand: gibt es ein Paket nach der letzten Änderung? (sonst ist „Endgültig löschen“ gesperrt)
   app.get('/api/projektpaket/:id/stand', { preHandler: e.nurAngemeldet }, async (req) => {
-    nurAdmin(req);
-    const id = (req.params as { id: string }).id;
-    if (!istKennung(id)) throw new Ablehnung('Dieses Projekt gibt es nicht');
+    const id = projektAus(req);
     const m = (await db.query('select wert from kern_meta where schluessel = $1', [merker(id)])).rows[0];
     const p = m ? JSON.parse(String(m.wert)) as { seq: number; zeit: string; von: string } : null;
     return { paket: p ? { zeit: p.zeit, von: p.von } : null, aktuell: !!p && p.seq >= await letzteAenderung(id) };
   });
 
   app.post('/api/projektpaket/:id/loeschen', { preHandler: e.nurAngemeldet }, async (req) => {
-    nurAdmin(req);
-    const id = (req.params as { id: string }).id;
-    if (!istKennung(id)) throw new Ablehnung('Dieses Projekt gibt es nicht');
+    const id = projektAus(req);
     const m = (await db.query('select wert from kern_meta where schluessel = $1', [merker(id)])).rows[0];
     if (!m || (JSON.parse(String(m.wert)) as { seq: number }).seq < await letzteAenderung(id)) throw new Ablehnung('Erst das Projektpaket herunterladen – danach wurde am Projekt noch etwas geändert');
     const c = await db.connect();

@@ -20,6 +20,14 @@ await neu.getByRole('textbox', { name: /^Bezeichnung/ }).first().fill('Neubau EF
 const karte = a.locator('.ho-mitte');   // wie bisher: der Auftrag groß in der Mitte (15.12.2026)
 let au = (await S()).honorar_auftrag?.find((x) => x.werte.name === 'Neubau EFH LPh 1–9');
 ok(au && au.werte.status === 'anfrage' && au.werte.art === 'hoai' && au.werte.zone === '3' && au.werte.nk_p === 5, 'neu: Anfrage, nach HOAI, Zone III, Nebenkosten 5 %');
+// wie bisher: ohne eigenen Wert ist die Auftraggeber:in die Bauherr:in des Projekts („vom Projekt“, 17.12.2026)
+{ const O = await S(), k = O.kontakt.find((x) => !x.geloescht && x.werte.name), pr = au?.werte.projekt;
+  if (pr && k) {
+    await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'projekt', art: 'aendern', objektId: pr, werte: { bauherrschaft: k.id } }] } }); await a.waitForTimeout(900);
+    const feld = karte.locator('.feld[data-geerbt]', { hasText: 'Auftraggeber:in' }).first();
+    const t = await feld.innerText().catch(() => '');
+    ok(!au.werte.auftraggeber && t.includes(String(k.werte.name)) && /vom Projekt/.test(t), `Auftraggeber:in ohne eigenen Wert = Bauherr:in des Projekts (${t.replace(/\s+/g, ' ').slice(0, 80)})`);
+  } else ok(false, 'Auftraggeber:in vom Projekt: Projekt oder Kontakt fehlt im Test'); }
 // wie bisher: die Berechnung steht im Schritt Angebot (in der Anfrage nur die Grunddaten)
 ok(await karte.getByLabel('Anrechenbare Kosten (€ netto)').count() === 0, 'Anfrage: nur die Grunddaten, noch keine Berechnung');
 await karte.locator('.abfolge.pfeile button', { hasText: 'Angebot' }).click(); await a.waitForTimeout(400);

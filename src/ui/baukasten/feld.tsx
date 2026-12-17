@@ -3,7 +3,7 @@ import { Schlagworte, vorkommen } from './schlagworte';
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, createUniqueId, type JSX } from 'solid-js';
 import type { Feld, ObjektModell, Wert, Werte } from '../../kern/modell';
 import { HERKUNFT, type Zeile } from '../../kern/befehl';
-import { geerbt } from '../../kern/erben';
+import { ebenenFeld, geerbt } from '../../kern/erben';
 import { feldtext } from '../../kern/druck';
 import { ausfuehrenMehrere, ebenenWerte, feldWerte, gemerkt, lebende, objektname, sicht, verweisname } from '../unterbau/abgleich';
 import { darf, ich, modell, neueKennung } from '../unterbau/api';
@@ -173,7 +173,7 @@ export function erbeAmFeld(m: ObjektModell, z: Zeile, f: Feld): { wert: Wert; vo
   const w = z.werte[f.name];
   return { wert: g?.wert ?? null, von: g ? e.ebenen[g.ebene]!.titel : undefined, hochTitel: oben.titel.replace(/^vom /, 'fürs '),
     hoch: ziel && w != null && w !== '' && darf(oben.objekt, 'schreiben') ? () => ausfuehrenMehrere([
-      { objekt: oben.objekt, art: 'aendern', objektId: ziel, werte: { [e.praefix + f.name]: w } },
+      { objekt: oben.objekt, art: 'aendern', objektId: ziel, werte: { [ebenenFeld(m, f)]: w } },
       { objekt: m.name, art: 'aendern', objektId: z.id, werte: { [f.name]: null } }], `${f.titel} ${oben.titel.replace(/^vom /, 'fürs ')} übernehmen`) : undefined };
 }
 

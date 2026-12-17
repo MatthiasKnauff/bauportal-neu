@@ -11,6 +11,8 @@ import { nurAdmin } from './bereich';
 import { merken, type Vorschau, type Zahl } from './uebernahme';
 import { geheimnisLesen, geheimnisSetzen } from './ablage';
 import { Ablehnung } from './protokoll';
+import type { Feld, Wert } from '../kern/modell';
+import { tagAus, wertAusText } from '../kern/werttext';
 
 export interface AltDbZugang { host: string; port: number; datenbank: string; benutzer: string; kennwort: string }
 /** Lesezugriff auf die alte Datenbank: eine Abfrage, Ergebnis als Zeilen. */
@@ -96,4 +98,14 @@ export function altdbRouten(app: FastifyInstance, e: { db: Db; register: Modulre
     const plan = await mitAltDb(await altDbZugang(db), (lesen) => alsBenutzer(db, req.benutzer!, (c) => b.planen(lesen, c, e.register, db)));
     return merken(req.benutzer!.id, plan, plan.danach);
   });
+}
+
+/** Ein alter Wert für ein Feld des neuen Modells – gelesen wie beim Eintippen (wertAusText). Passt er nicht (z. B. eine Wahl, die es
+ *  hier nicht gibt), fällt er weg statt die Übernahme abzulehnen; Verweise u. ä. kommen nicht aus dem alten Format. Vorher je Bereich
+ *  eine eigene Kopie – im Bauantrag wurde dabei aus „12.5“ 125 (alle Punkte als Tausender gelesen). */
+export function altWert(f: Feld, v: unknown): Wert | undefined {
+  if (v == null || v === '' || !['zahl', 'ja_nein', 'datum', 'auswahl', 'text', 'langtext'].includes(f.art)) return undefined;
+  if (typeof v === 'number') return f.art === 'zahl' ? v : altWert(f, String(v));
+  const w = wertAusText(f, f.art === 'datum' ? tagAus(v) : typeof v === 'object' ? JSON.stringify(v) : String(v));
+  return w === '' || w === null ? undefined : w;
 }

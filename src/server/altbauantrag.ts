@@ -4,10 +4,10 @@
 // Tabellen – kein Code. Was der Antrag aus Projekt, Adressen und Büro holt (Beteiligte, Grundstück), kommt mit deren Übernahme.
 // Kennungen „altdb:bauantrag:12“ …: wiederholbar, von Hand Geändertes bleibt. Die hochgeladenen Unterlagen und Vordrucke (PDF in der
 // alten Datenbank) übernimmt das nicht – die Vordrucke holt das Bauportal selbst neu von der Seite des Landes.
-import type { Feld, Werte } from '../kern/modell';
+import type { Werte } from '../kern/modell';
 import { jsonAus, textVon, tagAus } from '../kern/werttext';
 import { abgleicher, type Eintrag } from './uebernahme';
-import { altBereich, altTabellen } from './altdb';
+import { altBereich, altTabellen, altWert } from './altdb';
 import { nachschlagen } from './altava';
 import { benutzerVon } from './altbuero';
 
@@ -17,19 +17,6 @@ const LAENDER: Record<string, string> = { BW: 'Baden-Württemberg', BY: 'Bayern'
   MV: 'Mecklenburg-Vorpommern', NI: 'Niedersachsen', NW: 'Nordrhein-Westfalen', RP: 'Rheinland-Pfalz', SL: 'Saarland', SN: 'Sachsen', ST: 'Sachsen-Anhalt',
   SH: 'Schleswig-Holstein', TH: 'Thüringen' };
 const STAND: Record<string, string> = { entwurf: 'entwurf', eingereicht: 'eingereicht', genehmigt: 'genehmigt', abgelehnt: 'abgelehnt', zurueckgenommen: 'zurueckgenommen' };
-
-/** Ein Wert für ein Feld des neuen Modells – passt er nicht (z. B. eine Wahl, die es hier nicht gibt), fällt er weg statt die Übernahme abzulehnen. */
-function passend(f: Feld, v: unknown): unknown {
-  if (v == null || v === '') return undefined;
-  switch (f.art) {
-    case 'zahl': { const n = Number(String(v).replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : undefined; }
-    case 'ja_nein': return v === true || v === 1 || v === '1' || v === 'true' || v === 'ja';
-    case 'datum': return tagAus(v) || undefined;
-    case 'auswahl': return f.optionen?.some((o) => o.wert === textVon(v)) || (f.eigeneWerte && textVon(v).length <= 60) ? textVon(v) : undefined;
-    case 'text': case 'langtext': return typeof v === 'object' ? JSON.stringify(v) : textVon(v);
-    default: return undefined;   // Verweise u. ä. nicht aus dem alten Format
-  }
-}
 
 altBereich({ id: 'bauantrag', titel: 'Bauanträge (Anträge als Versionen, Bauvorlagen, Einreichungen)', tabellen: ['bauantrag'], planen: async (lesen, c, register) => {
   const da = await altTabellen(lesen), n = await nachschlagen(c), wer = await benutzerVon(lesen, c, da);
@@ -45,9 +32,9 @@ altBereich({ id: 'bauantrag', titel: 'Bauanträge (Anträge als Versionen, Bauvo
     versionen.push({ kennung: `altdb:bauantragversion:${x.id}`, werte: { projekt, bereich: 'bauantrag', name: textVon(x.name) || 'Bauantrag', notiz: '' } });   // welcher gilt, regelt das Bauportal (je Bereich genau einer)
     const version = () => a.ort.version!.get(`altdb:bauantragversion:${x.id}`)!;
     const w: Werte = {};
-    for (const f of m.felder) if (!SELBST.has(f.name) && f.name in d) { const p = passend(f, d[f.name]); if (p !== undefined) w[f.name] = p as never; }
+    for (const f of m.felder) if (!SELBST.has(f.name) && f.name in d) { const p = altWert(f, d[f.name]); if (p !== undefined) w[f.name] = p as never; }
     const bezug = ['aenderung', 'ergaenzung'].includes(textVon(v.bezug)) ? textVon(v.bezug) : 'neu';
-    antraege.push({ kennung: vk, werte: () => ({ ...w, projekt, version: version(), verfahren: (passend(m.felder.find((f) => f.name === 'verfahren')!, x.verfahren) as string | undefined) ?? 'baugenehmigung',
+    antraege.push({ kennung: vk, werte: () => ({ ...w, projekt, version: version(), verfahren: (altWert(m.felder.find((f) => f.name === 'verfahren')!, x.verfahren) as string | undefined) ?? 'baugenehmigung',
       bundesland: LAENDER[textVon(x.land)] ?? '', stand: STAND[textVon(x.status)] ?? 'entwurf', bezug, aenderung: bezug === 'aenderung' ? textVon(v.aenderung) : '',
       ursprung: v.ursprung != null ? a.ort.version?.get(`altdb:bauantragversion:${v.ursprung}`) ?? null : null, entwurf: d.ev_benutzer != null ? wer(d.ev_benutzer) : null }) });
     // Bauvorlagen: nur die mit einem Stand oder Dateien von Hand – ohne Eintrag erkennt das Bauportal sie wie bisher an den Dateien

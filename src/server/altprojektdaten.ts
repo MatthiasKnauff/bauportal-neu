@@ -3,10 +3,10 @@
 // (Objektplanung, Tragwerk, SiGeKo, Bauleitung, Nachweise, Baustelle …) als Projektbeteiligte. Die Projekte selbst (Name, Anschrift,
 // Ordner) kommen mit dem Bautagebuch. Gelesen wird nur das Datenformat – kein Code. Nur Felder, die hier noch leer sind oder aus der
 // Übernahme stammen, werden gesetzt: von Hand Geändertes bleibt.
-import type { Feld, Werte } from '../kern/modell';
-import { jsonAus, textVon, tagAus } from '../kern/werttext';
+import type { Werte } from '../kern/modell';
+import { jsonAus, textVon } from '../kern/werttext';
 import { abgleicher, type Eintrag } from './uebernahme';
-import { altBereich, altTabellen } from './altdb';
+import { altBereich, altTabellen, altWert } from './altdb';
 import { nachschlagen } from './altava';
 import { benutzerVon } from './altbuero';
 
@@ -17,18 +17,6 @@ const UMBENANNT: Record<string, string> = { bauherr: 'bauherrschaft', budget: 'k
 /** Beteiligte (alt je Rolle ein Kontakt am Projekt) – hier Projektbeteiligte mit der Rolle als Aufgabe */
 const ROLLEN: Record<string, string> = { baustelle: 'Baustelle', projektsteuerung: 'Projektsteuerung', objektplanung: 'Objektplanung / Architekt:in', tragwerk: 'Tragwerksplanung',
   sigeko: 'SiGeKo', bauleitung: 'Bauleiter:in (nach Landesbauordnung)', nw_waerme: 'Wärmeschutz- / Energienachweis', nw_schall: 'Schallschutznachweis', nw_brand: 'Brandschutznachweis' };
-
-function passend(f: Feld, v: unknown): unknown {
-  if (v == null || v === '') return undefined;
-  switch (f.art) {
-    case 'zahl': { const n = Number(String(v).replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return Number.isFinite(n) ? n : undefined; }
-    case 'ja_nein': return v === true || v === 1 || v === '1' || v === 'true' || v === 'ja';
-    case 'datum': return tagAus(v) || undefined;
-    case 'auswahl': return f.optionen?.some((o) => o.wert === textVon(v)) || (f.eigeneWerte && textVon(v).length <= 60) ? textVon(v) : undefined;
-    case 'text': case 'langtext': return textVon(v);
-    default: return undefined;
-  }
-}
 
 altBereich({ id: 'projektdaten', titel: 'Projektdaten (Bauherrschaft, Grundstück, Genehmigung, Termine), Projektbeteiligte und Projektleitung', tabellen: ['bp_store', 'projects'], planen: async (lesen, c, register) => {
   const da = await altTabellen(lesen), n = await nachschlagen(c);
@@ -46,7 +34,7 @@ altBereich({ id: 'projektdaten', titel: 'Projektdaten (Bauherrschaft, Grundstüc
       if (k.endsWith('_kid') || ROLLEN[k] || SELBST.has(k)) continue;
       const f = felder.get(UMBENANNT[k] ?? k); if (!f || SELBST.has(f.name)) continue;
       if (f.art === 'verweis' && f.ziel === 'kontakt') { const id = n.kontakt(d[`${k}_kid`], v); if (id) w[f.name] = id; else if (textVon(v)) ohneKontakt++; continue; }
-      const p = passend(f, v); if (p !== undefined) w[f.name] = p as never;
+      const p = altWert(f, v); if (p !== undefined) w[f.name] = p as never;
     }
     if (textVon(d.bauherr)) w.bauherr = textVon(d.bauherr);   // der Name bleibt auch als Text (wie bei der Übernahme des Bautagebuchs)
     // das Projekt gibt es schon (aus dem Bautagebuch): es wird über seine Kennung weitergeführt, nicht neu angelegt

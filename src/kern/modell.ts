@@ -71,6 +71,9 @@ export interface Feld {
   alsKnoepfe?: boolean;    // bei art = auswahl: immer als Knopfreihe, auch bei vielen Werten (z. B. die Werkzeuge beim Skizzieren – schnell umschalten)
   datumVorschlaege?: DatumVorschlag[];   // bei art = datum: drei Vorschläge zum Antippen im Kalender (ab Werk +1 Woche · +2 Wochen · +1 Monat ab heute)
   erbt?: boolean;          // leer gilt der Wert der Ebene darüber (Modell „erben“, z. B. LV ← Projekt ← Büro) – kern/erben.ts
+  /** Stellschraube zu erbt (17.12.2026): so heißt das Feld auf den Ebenen, wenn es dort anders heißt (z. B. die Auftraggeber:in eines
+   *  Honorarauftrags ← die Bauherr:in des Projekts); ohne: praefix + Name. Solche Felder sind keine Vorgabefelder der Ebene, sie gibt es dort schon. */
+  erbtVon?: string;
 }
 
 /** Ebenen, von denen Felder mit „erbt“ ihren Wert nehmen, solange sie leer sind – in dieser Reihenfolge (z. B. erst Projekt, dann Büro).

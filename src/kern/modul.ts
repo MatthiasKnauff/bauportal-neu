@@ -4,6 +4,7 @@
 import { pruefeModell, type Erben, type Feld, type ObjektModell, type Werte } from './modell';
 import { alleBloecke, spaltenFeld, type Ausdruck } from './druck';
 import type { Ablagerolle } from './ablageordner';
+import { ebenenFeld } from './erben';
 
 export interface Beipackzettel {
   id: string;
@@ -169,12 +170,12 @@ export class Modulregister {
       this.modelle.set(m.name, neu);
       for (const [id, x] of this.zettel) if (x.objekte.includes(m)) this.zettel.set(id, { ...x, objekte: x.objekte.map((o) => (o === m ? neu : o)) });
     }
-    // Erben: die Ebenen gibt es, und sie halten jedes erbende Feld unter praefix + Name
+    // Erben: die Ebenen gibt es, und sie halten jedes erbende Feld unter praefix + Name (oder erbtVon)
     for (const m of this.modelle.values()) if (m.erben) for (const e of m.erben.ebenen) {
       const ziel = this.modelle.get(e.objekt);
       if (!ziel) throw new Error(`„${m.name}“ erbt von „${e.objekt}“, das fehlt`);
       if (e.ueber ? !m.felder.some((f) => f.name === e.ueber && f.art === 'verweis' && f.ziel === e.objekt) : !ziel.einzeln) throw new Error(`„${m.name}“ erbt von „${e.objekt}“: kein Weg dorthin`);
-      for (const f of m.felder.filter((x) => x.erbt)) if (!ziel.felder.some((x) => x.name === m.erben!.praefix + f.name)) throw new Error(`„${m.name}.${f.name}“ erbt, aber „${e.objekt}“ hat kein Feld „${m.erben.praefix + f.name}“`);
+      for (const f of m.felder.filter((x) => x.erbt)) if (!ziel.felder.some((x) => x.name === ebenenFeld(m, f))) throw new Error(`„${m.name}.${f.name}“ erbt, aber „${e.objekt}“ hat kein Feld „${ebenenFeld(m, f)}“`);
     }
     for (const k of this.kataloge) {
       if (!!k.objekt === !!k.nachschlag) throw new Error(`Katalog „${k.id}“: genau eins von Objekt oder Nachschlag angeben`);

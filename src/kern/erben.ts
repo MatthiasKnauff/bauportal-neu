@@ -3,12 +3,14 @@
 import type { Feld, ObjektModell, Wert, Werte } from './modell';
 
 export const istLeer = (w: Wert | undefined): boolean => w === null || w === undefined || w === '';
+/** Der Name, unter dem die Ebenen den Wert eines erbenden Felds halten: praefix + Name, oder erbtVon, wenn er dort anders heißt. */
+export const ebenenFeld = (m: ObjektModell, f: Feld): string => f.erbtVon ?? (m.erben?.praefix ?? '') + f.name;
 
 /** Was ein erbendes Feld von den Ebenen bekäme (ohne den eigenen Wert): Wert und Nummer der Ebene. */
 export function geerbt(m: ObjektModell, f: Feld, ebenen: (Werte | undefined)[]): { wert: Wert; ebene: number } | undefined {
   if (!f.erbt || !m.erben) return undefined;
   for (let i = 0; i < ebenen.length; i++) {
-    const w = ebenen[i]?.[m.erben.praefix + f.name];
+    const w = ebenen[i]?.[ebenenFeld(m, f)];
     if (!istLeer(w)) return { wert: w!, ebene: i };
   }
   return undefined;
@@ -31,7 +33,7 @@ export function wirksam(m: ObjektModell, werte: Werte, ebenen: (Werte | undefine
 /** gruppe: ein Name für alle – oder je Feld (z. B. dieselben Abschnitte wie am LV, 15.12.2026) */
 export function vorgabeFelder(m: ObjektModell, gruppe: string | ((f: Feld) => string), ohne: string[] = []): Feld[] {
   const p = m.erben!.praefix;
-  return m.felder.filter((f) => f.erbt && !ohne.includes(f.name)).map((f) => {
+  return m.felder.filter((f) => f.erbt && !f.erbtVon && !ohne.includes(f.name)).map((f) => {
     const { inListe: _l, spalte: _s, wenn, ...rest } = f;
     return { ...rest, name: p + f.name, gruppe: typeof gruppe === 'string' ? gruppe : gruppe(f), ...(wenn ? { wenn: Object.fromEntries(Object.entries(wenn).map(([k, v]) => [p + k, v])) } : {}) };
   });

@@ -27,7 +27,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { FeldEingabe } from './baukasten/feld';
 import { Dialog } from './baukasten/dialog';
 import { FormularDialog } from './baukasten/formular';
-import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, wirksameWerte } from './unterbau/abgleich';
 import { darf, modell, ruf } from './unterbau/api';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
@@ -75,8 +75,7 @@ const tageBis = (iso: unknown) => (iso ? Math.round((new Date(`${String(iso)}T12
  *  Schritt mit seinen Angaben und Knöpfen; „Weiter ›“ setzt die nächste Stufe, „Als aktuellen Schritt setzen“ einen anderen. */
 /** Schritt Abrechnung (wie bisher): erbracht, Honorar netto, abgerechnet, offen (brutto) – darunter „＋ Abschlag“ und „Schlussrechnung“. */
 function AbrechnungZahlen(p: { z: Zeile }) {
-  const zeiten = zeitenVon(() => p.z);
-  const k = createMemo(() => rechne(auftragAus(p.z.werte), zeiten()?.je ?? {}, nkAufwandVon(p.z.id)));
+  const { zeiten, k } = honorarVon(() => p.z);
   const re = () => rechnungenVon(p.z.id).filter((r) => r.werte.status !== 'storniert' && r.werte.status !== 'entwurf');
   const abgerechnet = () => re().reduce((s, r) => s + zahl(r.werte.betrag), 0);
   const offen = () => re().filter((r) => r.werte.status !== 'bezahlt').reduce((s, r) => s + zahl(r.werte.betrag) * (1 + MWST / 100), 0);
@@ -102,7 +101,7 @@ function Stufen(p: { z: Zeile }) {
   const versionen = () => lebendeMit('honorar_version', 'auftrag', p.z.id), gilt = () => versionen().find((v) => v.werte.gilt === true);
   const bf = () => tageBis(p.z.werte.angebot_bindefrist);
   const gruppe = () => SCHRITT_GRUPPE[zeig()];
-  const zeiten = zeitenVon(() => p.z), erbracht = createMemo(() => rechne(auftragAus(p.z.werte), zeiten()?.je ?? {}, nkAufwandVon(p.z.id)).erbracht);
+  const { k: rechnung } = honorarVon(() => p.z), erbracht = () => rechnung().erbracht;
   const wert = (f: string) => String(p.z.werte[f] ?? ''), d = (f: string) => datumText(wert(f));
   const optText = (f: string) => modell('honorar_auftrag').felder.find((x) => x.name === f)?.optionen?.find((o) => o.wert === wert(f))?.titel ?? '';
   // zweite Zeile im Pfeil-Kasten wie bisher (ohne Angabe: jetzt / als Nächstes / –)
@@ -153,12 +152,20 @@ export function zeitenVon(z: () => Zeile) {
   return zeiten;
 }
 export const nkAufwandVon = (auftrag: string) => lebendeMit('honorar_nk', 'auftrag', auftrag).reduce((s, n) => s + zahl(n.werte.betrag), 0);
+/** Die Rechnung eines Auftrags mit den Zeiten des Projekts und den Nebenkosten nach Aufwand – überall dieselbe (Angaben, Abrechnung, Handy). */
+export function honorarVon(z: () => Zeile) {
+  const zeiten = zeitenVon(z);
+  const k = createMemo(() => rechne(auftragAus(z().werte), zeiten()?.je ?? {}, nkAufwandVon(z().id)));
+  return { zeiten, k };
+}
 const rechnungenVon = (auftrag: string) => [...lebendeMit('honorar_rechnung', 'auftrag', auftrag)].sort((a, b) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')) || a.id.localeCompare(b.id));
 const einstellung = () => sicht.honorar_einstellung?.[HONORAR_EINSTELLUNG_ID]?.werte ?? {};
+/** Die Auftraggeber:in, wie sie gilt: der eigene Wert, sonst die Bauherr:in des Projekts (Feld erbt, wie bisher). */
+export const auftraggeberVon = (au: Zeile | undefined): string => (au ? String(wirksameWerte(modell('honorar_auftrag'), au.werte).auftraggeber ?? '') : '');
 /** E-Rechnung (XRechnung) einer gestellten Honorarrechnung – aus demselben Stand wie das PDF; fehlt etwas Vorgeschriebenes, sagt der Hinweis, was. */
 function eRechnungLaden(r: Zeile): void {
   const au = sicht.honorar_auftrag?.[String(r.werte.auftrag ?? '')], b = sicht.buero?.[BUERO_ID]?.werte ?? {}, t = (x: unknown) => String(x ?? '').trim();
-  const kId = t(r.werte.empfaenger) || t(au?.werte.auftraggeber), k = kId ? sicht.kontakt?.[kId]?.werte ?? {} : {};
+  const kId = t(r.werte.empfaenger) || auftraggeberVon(au), k = kId ? sicht.kontakt?.[kId]?.werte ?? {} : {};
   const pr = sicht.projekt?.[t(r.werte.projekt)]?.werte ?? {};
   const d = { nr: t(r.werte.nr), datum: t(r.werte.datum), art: t(r.werte.art) || 'abschlag', text: t(r.werte.text) || undefined, zahlungsziel: Number(einstellung().zahlungsziel) || 14,
     leistung: [t(au?.werte.name), projektTitel(pr, ' · ')].filter(Boolean).join(' · '), referenz: t(k.leitweg) || t(pr.nummer),
@@ -196,7 +203,7 @@ function rechnungAnlegen(au: Zeile, art: 'abschlag' | 'schluss', zeiten: Record<
   if (l.some((r) => r.werte.art === 'schluss')) { hinweis('Die Schlussrechnung ist gestellt – danach keine weitere Rechnung.', { art: 'fehler' }); return; }
   const n = l.filter((r) => r.werte.art === 'abschlag').length + 1, id = neueKennung();
   const werte = { projekt: au.werte.projekt as string, auftrag: au.id, art, titel: art === 'schluss' ? 'Schlussrechnung' : `${n}. Abschlagsrechnung`, status: 'entwurf', datum: heuteIso(),
-    empfaenger: (au.werte.auftraggeber as string) || null, text: RE_TEXT.replace('{ziel}', String(einstellung().zahlungsziel || 14)), anteil: null, nr: '' };
+    empfaenger: auftraggeberVon(au) || null, text: RE_TEXT.replace('{ziel}', String(einstellung().zahlungsziel || 14)), anteil: null, nr: '' };
   ausfuehren({ objekt: 'honorar_rechnung', art: 'anlegen', objektId: id, werte: { ...werte, ...betraege(standFuer(au, { id, werte }, zeiten)) } }, `${werte.titel} anlegen`);
   hinweis(`${werte.titel} als Entwurf angelegt – unter „Rechnungen“.`);
 }
@@ -346,8 +353,7 @@ function KostenAusBaukosten(p: { z: Zeile }) {
 /** Die Berechnung unter den Angaben: Leistungsphasen (beauftragt, Anteil, erbracht direkt änderbar – ein Schritt, ein Rückgängig). */
 function Berechnung(p: { z: Zeile; teil?: 'phasen' | 'summe' }) {
   const a = createMemo(() => auftragAus(p.z.werte));
-  const zeiten = zeitenVon(() => p.z);
-  const k = createMemo(() => rechne(a(), zeiten()?.je ?? {}, nkAufwandVon(p.z.id)));
+  const { zeiten, k } = honorarVon(() => p.z);
   const schreiben = () => darf('honorar_auftrag', 'schreiben');
   const phase = (key: string, werte: Partial<Phasen[string]>, titel: string) => {
     const l = phasenLesen(p.z.werte.lph); l[key] = { ...l[key]!, ...werte };
@@ -561,8 +567,7 @@ export const HONORAR_MITTE: Record<string, Anpassung> = {
 /** Der Auftrag in der Mitte: Stufen mit dem Schritt, darunter die Abschnitte in der Reihenfolge wie bisher. */
 function AuftragMitte(p: { z: Zeile }) {
   const m = modell('honorar_auftrag');
-  const zeiten = zeitenVon(() => p.z);
-  const netto = createMemo(() => rechne(auftragAus(p.z.werte), zeiten()?.je ?? {}, nkAufwandVon(p.z.id)).netto);
+  const { zeiten, k: rechnung } = honorarVon(() => p.z), netto = () => rechnung().netto;
   // wie bisher: je gezeigtem Schritt nur, was dorthin gehört (Anfrage: Grunddaten · Angebot: + Versionen, Berechnung, Summe ·
   // Auftrag: Grunddaten, Versionen, Summe · Vertrag: nur der Schritt · Abrechnung: Rechnungen, Berechnung, Fachplaner, Summe · Abgeschlossen: Rechnungen, Summe)
   const sch = () => gezeigterSchritt(p.z), ist = (...l: string[]) => l.includes(sch());
@@ -651,7 +656,7 @@ export function HonorarUebersicht(m: Mitte): JSX.Element {
   const zeilen = createMemo((): Zeile[] => m.alle().map((z) => {
     const w = z.werte, hi = honorarHinweis(w, heuteIso()), pr = w.projekt ? sicht.projekt?.[String(w.projekt)] : undefined;
     return { ...z, werte: { stufe: STATUS.find(([k]) => k === w.status)?.[1] ?? String(w.status ?? ''), projektname: pr ? projektTitel(pr.werte) : '– ohne Projekt –', name: w.name,
-      auftraggeber: w.auftraggeber ? verweisname('kontakt', String(w.auftraggeber)) : '', hinweis: hi.text, netto: rechne(auftragAus(w)).netto || null, datum: w.anfrage_datum || w.datum || null, status: w.status ?? null } } as Zeile;
+      auftraggeber: auftraggeberVon(z) ? verweisname('kontakt', auftraggeberVon(z)) : '', hinweis: hi.text, netto: rechne(auftragAus(w)).netto || null, datum: w.anfrage_datum || w.datum || null, status: w.status ?? null } } as Zeile;
   }));
   const passt = (z: Zeile, s: string) => (s === 'offen' ? OFFEN_STUFEN.has(String(z.werte.status)) : s === 'alle' || z.werte.status === s);
   const wahl: [string, string][] = [['offen', 'Offen'], ...STATUS, ['alle', 'Alle']];

@@ -13,12 +13,14 @@ export const honorarAuftrag: ObjektModell = {
   rechte: NUR_BUEROLEITUNG,
   // die Angaben je Stufe stehen oben im Schritt (wie bisher „Honorar in Schritten“), nicht noch einmal unten in der Karte
   eigeneFenster: ['Anfrage', 'Angebot', 'Auftrag', 'Vertrag', 'Abrechnung'], neuOhne: ['Angebot', 'Auftrag', 'Vertrag', 'Abrechnung', 'Notiz'],
+  // die Auftraggeber:in ist ohne eigenen Wert die Bauherr:in des Projekts (wie bisher: „vom Projekt“, eigener Wert mit ↺ zurück)
+  erben: { praefix: '', ebenen: [{ objekt: 'projekt', ueber: 'projekt', titel: 'vom Projekt' }] },
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt' },   // Anfrage und Angebot auch ohne Projekt (Entscheidung 15.12.2026) – das Projekt kommt mit dem Auftrag
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 260, kartenBreite: 6 },
     { name: 'status', titel: 'Stufe', art: 'auswahl', inListe: true, breite: 120, alsListe: true, optionen: opt(STATUS) },
     { name: 'art', titel: 'Honorar', art: 'auswahl', inListe: true, breite: 160, optionen: opt(ARTEN) },
-    { name: 'auftraggeber', titel: 'Auftraggeber:in', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200, imProjekt: [{ objekt: 'honorar_auftrag', feld: 'auftraggeber' }] },
+    { name: 'auftraggeber', titel: 'Auftraggeber:in', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200, imProjekt: [{ objekt: 'honorar_auftrag', feld: 'auftraggeber' }], erbt: true, erbtVon: 'bauherrschaft' },
     { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 100 },
     // Grundlagen des Honorars
     { name: 'kosten', titel: 'Anrechenbare Kosten (€ netto)', art: 'zahl', geld: true, kartenBreite: 2, gruppe: 'Grundlagen', wenn: { art: ['hoai'] } },

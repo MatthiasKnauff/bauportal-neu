@@ -7,7 +7,7 @@ import { sicht, lebende, lebendeMit } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { lvZahlen } from './avadaten';
 import { festerStand, kostenVersionen } from './baukosten';
-import { STATUS, auftragAus, rechne, zahl, type Zeitsumme } from '../module/honorar/rechnen';
+import { STATUS, auftragAus, rechne, type Zeitsumme } from '../module/honorar/rechnen';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { datumKurz as kurz, datumText, heuteIso } from '../kern/datum';
 import { mailOeffnen, postfachLesen } from './post';
@@ -18,6 +18,7 @@ import { Dialog } from './baukasten/dialog';
 import { Zeichen } from './baukasten/zeichen';
 import { offenePunkte } from './allesoffen';
 import { setBtAbsicht } from './bautagebuch';
+import { nkAufwandVon } from './honorar';
 import { merken } from './unterbau/speicher';
 
 const projektName = (id: string) => { const w = sicht.projekt?.[id]?.werte; return projektTitel(w, ' · '); };
@@ -110,7 +111,7 @@ export function HonorarWidget(p: { projekt: string; onApp: (modul: string, ansic
     return R;
   });
   const zeilen = createMemo(() => auftraege().map((a) => {
-    const k = rechne(auftragAus(a.werte), zeiten()?.[a.id] ?? {}, lebendeMit('honorar_nk', 'auftrag', a.id).reduce((s, n) => s + zahl(n.werte.betrag), 0));
+    const k = rechne(auftragAus(a.werte), zeiten()?.[a.id] ?? {}, nkAufwandVon(a.id));
     return { id: a.id, name: String(a.werte.name ?? ''), status: String(a.werte.status ?? ''), hoai: a.werte.art === 'hoai', netto: k.netto, erbracht: k.erbracht, aufwand: k.istKosten };
   }));
   const summe = createMemo(() => zeilen().reduce((s, a) => ({ n: s.n + (BEAUFTRAGT.includes(a.status) ? a.netto : 0), i: s.i + a.aufwand }), { n: 0, i: 0 }));

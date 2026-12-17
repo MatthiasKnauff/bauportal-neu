@@ -5,12 +5,12 @@
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { datumText, heuteIso } from '../kern/datum';
-import { ARTEN, STATUS, ZONEN, auftragAus, rechne, satzText } from '../module/honorar/rechnen';
+import { ARTEN, STATUS, ZONEN, auftragAus, satzText } from '../module/honorar/rechnen';
 import { euro, euro0, projektTitel } from '../kern/werttext';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { druckOeffnen } from './druck';
-import { h, nkAufwandVon, zeitenVon } from './honorar';
+import { auftraggeberVon, h, honorarVon } from './honorar';
 import { appOeffnen } from './sprung';
 import { ausfuehren, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
@@ -60,8 +60,7 @@ function Liste(): JSX.Element {
 }
 
 function AuftragKarte(p: { a: Zeile }): JSX.Element {
-  const zeiten = zeitenVon(() => p.a);
-  const k = createMemo(() => rechne(auftragAus(p.a.werte), zeiten()?.je ?? {}, nkAufwandVon(p.a.id)));
+  const { k } = honorarVon(() => p.a);
   return (
     <button type="button" class="mv-karte" onClick={() => { setOffen(p.a.id); setReiter('ue'); scrollTo(0, 0); }}>
       <span class="mv-kopf"><b><i class="ho-punkt" style={{ background: farbe(p.a.werte.status) }} />{String(p.a.werte.name ?? '')}</b><b>{euro0(k().netto)}</b></span>
@@ -74,8 +73,7 @@ function AuftragKarte(p: { a: Zeile }): JSX.Element {
 
 function Auftrag(p: { z: Zeile }): JSX.Element {
   const a = createMemo(() => auftragAus(p.z.werte));
-  const zeiten = zeitenVon(() => p.z);
-  const k = createMemo(() => rechne(a(), zeiten()?.je ?? {}, nkAufwandVon(p.z.id)));
+  const { zeiten, k } = honorarVon(() => p.z);
   const [nkNeu, setNkNeu] = createSignal(false);
   const anheften = () => { const an = !fest(); setFest(an); try { localStorage.setItem(FEST, an ? '1' : '0'); } catch { /* nur für diese Sitzung */ } };
   const Summe = () => (
@@ -108,7 +106,7 @@ function Auftrag(p: { z: Zeile }): JSX.Element {
           <div class="mv-karte">
             <Z t="Projekt" w={projektTitel(sicht.projekt?.[String(p.z.werte.projekt ?? '')]?.werte)} />
             <Z t="Art" w={ART[a().art] ?? ''} /><Z t="Stand" w={STAND[String(p.z.werte.status)] ?? ''} />
-            <Show when={p.z.werte.auftraggeber}><Z t="Auftraggeber:in" w={String(sicht.kontakt?.[String(p.z.werte.auftraggeber)]?.werte.name ?? '')} /></Show>
+            <Show when={auftraggeberVon(p.z)}>{(ag) => <Z t="Auftraggeber:in" w={String(sicht.kontakt?.[ag()]?.werte.name ?? '')} />}</Show>
             <Show when={p.z.werte.datum}><Z t="Datum" w={datumText(p.z.werte.datum)} /></Show>
           </div>
           <Show when={a().art === 'hoai'}><div class="mv-karte">
