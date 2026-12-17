@@ -7,7 +7,7 @@ import { gpVon, lvEp, lvMenge, nachKennung, nachOz, zaehlt, zahl } from './rechn
 import { istHinweis, istText } from '../../kern/lvarten';
 
 type E = { id: string; werte: Werte };
-const ART: Record<string, string> = { titel: 'Titel', normal: 'Normal', bedarf: 'Bedarf', alternativ: 'Wahl', pauschal: 'Pauschal', stundenlohn: 'Stundenlohn', hinweis: 'Hinweis', vorbemerkung: 'Vorbemerkung', zuschlag: 'Zuschlag' };
+export const ART: Record<string, string> = { titel: 'Titel', normal: 'Normal', bedarf: 'Bedarf', alternativ: 'Wahl', pauschal: 'Pauschal', stundenlohn: 'Stundenlohn', hinweis: 'Hinweis', vorbemerkung: 'Vorbemerkung', zuschlag: 'Zuschlag' };
 const ART_AUS = Object.fromEntries(Object.entries(ART).map(([k, t]) => [t.toLowerCase(), k])) as Record<string, string>;
 export const EXCEL_KOPF = ['OZ', 'Art', 'Kurztext', 'Langtext', 'Menge', 'EH', 'EP', 'GP'];
 

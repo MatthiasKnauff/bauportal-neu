@@ -161,7 +161,8 @@ function g2kBaum(q: string): G2K {
     const oben = stapel[stapel.length - 1]!;
     if (m[1]) { const k: G2K = { name: m[1].trim(), werte: [], kinder: [] }; oben.kinder.push(k); stapel.push(k); }
     else if (m[2]) { const n = m[2].trim().toLowerCase(); const i = stapel.map((x) => x.name.toLowerCase()).lastIndexOf(n); if (i > 0) stapel.length = i; }
-    else oben.werte.push([m[3]!.trim(), m[4]!]);
+    // mehrzeilige Werte: die Einrückung der Datei vor den Folgezeilen gehört nicht zum Text (P84 Kuphal, 17.12.2026: „\n      Höhe …“)
+    else oben.werte.push([m[3]!.trim(), m[4]!.replace(/(\r?\n) +/g, '$1')]);
   }
   return wurzel;
 }

@@ -10,21 +10,15 @@ import { ziehenAmFenster } from './unterbau/ziehen';
 import { ElementZubehoer } from './fensterzubehoer';
 import { istFensterArt } from '../module/ava/tueren';
 import { darf } from './unterbau/api';
-import { fokus } from './baukasten/fokus';
+import { MassPlatz } from './baukasten/massplatz';
 
 /** Die Zeichnung als SVG-Elemente; mit felder/pfosten anklickbar bzw. ziehbar. */
 export function FensterAnsicht(p: { z: Zeichnung; kennung: string; hoehe?: number; gewaehlt?: string; onFeld?: (id: string) => void;
   onZiehen?: (e: PointerEvent, x: Zeichnung['pfosten'][number]) => void; onMass?: (ziel: Massziel, mm: number) => void; titel: string }): JSX.Element {
   const clip = () => `fb-${p.kennung}`;
-  let platz!: HTMLDivElement;
-  // Maß der Kette direkt ändern (Wunsch 07.12.2026): Klick auf die Zahl → Eingabe an ihrer Stelle; Enter oder Verlassen übernimmt, Esc verwirft
-  const [bearb, setBearb] = createSignal<{ ziel: Massziel; x: number; y: number } | null>(null);
-  const oeffnen = (e: MouseEvent, ziel: Massziel) => { const r = (e.currentTarget as SVGTextElement).getBoundingClientRect(), o = platz.getBoundingClientRect();
-    setBearb({ ziel, x: r.left + r.width / 2 - o.left, y: r.top + r.height / 2 - o.top }); };
-  const fertig = (el: HTMLInputElement, uebernehmen: boolean) => { const b = bearb(); if (!b) return; setBearb(null);
-    const v = Math.round(Number(el.value.replace(',', '.'))); if (uebernehmen && v > 0 && v !== Math.round(b.ziel.mm)) p.onMass!(b.ziel, v); };
+  // Maß der Kette direkt ändern (Wunsch 07.12.2026) – Baustein Maßplatz (wie im Türbauer); der Schlüssel ist die Nummer des Texts
   return (
-    <div class="fb-ansicht-platz" ref={platz}>
+    <MassPlatz onMass={p.onMass ? (k, mm) => p.onMass!(p.z.texte[Number(k)]!.mass!, mm) : undefined}>
       <svg viewBox={`0 0 ${p.z.breite} ${p.z.hoehe}`} width="100%" height={p.hoehe ?? p.z.hoehe} role="img" aria-label={p.titel} class="fb-ansicht">
         <defs><clipPath id={clip()}><path d={p.z.innen} /></clipPath></defs>
         <For each={p.z.rahmen}>{(x) => <path d={x.d} fill={x.fill} stroke="#333" stroke-width={x.sw} />}</For>
@@ -35,17 +29,12 @@ export function FensterAnsicht(p: { z: Zeichnung; kennung: string; hoehe?: numbe
             onClick={() => p.onFeld!(f.id)}><title>{`Feld ${f.nr}`}</title></rect>}</For></Show>
         </g>
         <For each={p.z.linien}>{(l) => <line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke="#333" stroke-width={l.sw} />}</For>
-        <For each={p.z.texte}>{(t) => <text x={t.x} y={t.y} font-size={String(t.size)} text-anchor="middle" transform={t.drehen || undefined} font-weight={String(t.gewicht)} fill="#1e1e1e"
-          class={p.onMass && t.mass ? 'fb-masszahl' : undefined} onClick={p.onMass && t.mass ? (e) => oeffnen(e, t.mass!) : undefined}>{t.t}<Show when={p.onMass && t.mass}><title>Klicken: Maß ändern</title></Show></text>}</For>
+        <For each={p.z.texte}>{(t, i) => <text x={t.x} y={t.y} font-size={String(t.size)} text-anchor="middle" transform={t.drehen || undefined} font-weight={String(t.gewicht)} fill="#1e1e1e"
+          data-mass={p.onMass && t.mass ? String(i()) : undefined} data-mm={t.mass ? String(t.mass.mm) : undefined}>{t.t}<Show when={p.onMass && t.mass}><title>Klicken: Maß ändern</title></Show></text>}</For>
         <Show when={p.onZiehen}><For each={p.z.pfosten}>{(x) => <rect x={x.x} y={x.y} width={x.w} height={x.h} class="fb-pfosten" classList={{ senkrecht: x.richtung === 'v' }}
           onPointerDown={(e) => p.onZiehen!(e, x)}><title>Ziehen: Pfosten verschieben</title></rect>}</For></Show>
       </svg>
-      <Show when={bearb()}>{(b) => (
-        <input type="number" step="10" class="fb-zahl fb-masseingabe" aria-label="Maß in mm" style={{ left: `${b().x}px`, top: `${b().y}px` }} value={Math.round(b().ziel.mm)}
-          ref={(el) => fokus(el, () => { el.select(); })}
-          onKeyDown={(e) => { if (e.key === 'Enter') fertig(e.currentTarget, true); else if (e.key === 'Escape') { e.stopPropagation(); fertig(e.currentTarget, false); } }}
-          onBlur={(e) => fertig(e.currentTarget, true)} />)}</Show>
-    </div>
+    </MassPlatz>
   );
 }
 

@@ -86,7 +86,7 @@ test('Zubehör der Fenster: Vorbemerkung je Liste, Auswahl je Fenster, Positione
   const plan = tuerenInsLv(F, 'L', { zubehoer: arten });
   const zub = plan.filter((z) => z.schluessel.includes('|zub|'));
   assert.equal(zub.length, 3); assert.equal(zub[2]!.katalog, '014.01'); assert.match(zub[0]!.langtext, /F1/);
-  assert.match(zub[0]!.langtext, /in 2 Einzellängen liefern und montieren/, 'Fensterbank: Stückzahl im Text (13.12.2026)'); assert.match(zub[1]!.langtext, /in 3 Einzellängen/);
+  assert.match(zub[0]!.langtext, /In 2 Einzellängen liefern und montieren\.$/, 'Fensterbank: Stückzahl im Text (13.12.2026)'); assert.match(zub[1]!.langtext, /In 3 Einzellängen/);
   assert.match(zub[0]!.langtext, /End- und Kopfstücke/); assert.doesNotMatch(zub[0]!.langtext, /Rollladen/, 'Maßhinweis je Art (14.12.2026)');
   const { zubehoerMasshinweis } = await import('../src/module/ava/fensterzubehoer');
   assert.match(zubehoerMasshinweis('rollo'), /Rollladenkastens/); assert.doesNotMatch(zubehoerMasshinweis('rollo'), /Fensterbank/);
@@ -219,4 +219,17 @@ test('Türbauer: jedes Zubehör ist ein zulässiger Wert der Ausstattung (14.12.
   const { ZUBEHOER } = await import('../src/module/ava/tuerbau'), { AUSSTATTUNG } = await import('../src/module/ava/tueren');
   const erlaubt = new Set(AUSSTATTUNG.map((a) => a.wert));
   for (const k of [...ZUBEHOER.innen, ...ZUBEHOER.aussen]) assert.ok(erlaubt.has(k), `${k} fehlt in AUSSTATTUNG`);
+});
+
+test('Türbauer: Maße der Kette anklickbar (data-mass) und eingetippt – Gesamtmaß, Seitenteil, Oberlicht, Tür dazwischen (17.12.2026)', async () => {
+  const tb = await import('../src/module/ava/tuerbau');
+  const w = { art: 'Innentür', b: 2100, h: 2500, tuerbau: JSON.stringify({ seitenteil: 'rechts', stB: 800, oberlicht: true, olH: 400 }) };
+  const svg = tb.tuerSvg(w);
+  const masse = [...svg.matchAll(/data-mass="(\w+)" data-mm="(\d+)"/g)].map((m) => `${m[1]}=${m[2]}`);
+  assert.deepEqual(masse, ['tuerB=1300', 'stB=800', 'b=2100', 'olH=400', 'tuerH=2100', 'h=2500']);
+  assert.deepEqual(tb.kettenMass(w, 'b', 2200), { b: 2200 });
+  assert.deepEqual(tb.kettenMass(w, 'tuerB', 1000), { b: 1800 }, 'Tür schmaler: Seitenteil bleibt, Gesamtbreite folgt');
+  assert.deepEqual(tb.kettenMass(w, 'tuerH', 2000), { h: 2400 }, 'Tür niedriger: Oberlicht bleibt');
+  assert.equal(tb.tuerbauVon({ ...w, ...tb.kettenMass(w, 'stB', 600) }).stB, 600);
+  assert.equal(tb.tuerbauVon({ ...w, ...tb.kettenMass(w, 'olH', 300) }).olH, 300);
 });

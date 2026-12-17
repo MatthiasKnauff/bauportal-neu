@@ -43,5 +43,5 @@ loeschKette.rechnung = {
 /** „Löschen …“ in jeder Ansicht der AVA (Wunsch 17.12.2026: immer oben rechts erreichbar): der gewählte Eintrag (Rechnung, Angebot, Auftrag …),
  *  sonst das LV der Ansicht – im Löschassistenten, wo die übrigen Stufen der Kette wählbar sind. */
 export const avaLoeschenKnopf = (gewaehlt: () => Ref | null | undefined, lv: () => Zeile | null | undefined): Knopf[] =>
-  (gewaehlt() || lv()) && darf('lv', 'loeschen') ? [{ titel: 'Löschen …', zeichen: 'loeschen', gruppe: 'Löschen', rot: true, rechts: true,
+  (gewaehlt() || lv()) && darf('lv', 'loeschen') ? [{ titel: 'Löschen …', zeichen: 'loeschen', gruppe: 'Kette', rot: true, rechts: true,
     tun: () => { const g = gewaehlt(); loeschAssistent(g ?? { objekt: 'lv', id: lv()!.id }); } }] : [];

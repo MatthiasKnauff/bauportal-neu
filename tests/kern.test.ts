@@ -3410,6 +3410,69 @@ test('Angebot aus PDF wie bisher: Spaltenköpfe, Menge vor dem Text, OZ „01. .
   assert.deepEqual(lvAusZeilen(zeilenAus([c]), 1).filter((x) => x.art === 'normal').map((x) => x.oz), ['01.1', '01.2']);
 });
 
+test('Freie Firmenangebote (17.12.2026, Aufbau wie Gertz, Exner, Wilhelmi – Positionen erfunden): Massen-Spalte, Zwischenüberschrift als Hinweis, alternativ/optional, Pauschale ohne Menge, Gerüst-Einheiten, „… als:“', async () => {
+  const { zeilenAus, lvAusZeilen, alsTabelle } = await import('../src/module/ava/lvlesen');
+  const { lvAusTabelle } = await import('../src/module/ava/lvexcel');
+  // Zeilen mit eigenem Abstand: [y, [[x, Text] …]] – Überschriften stehen abgesetzt
+  const seite = (zeilen: [number, [number, string][]][]) => ({ bild: null, woerter: zeilen.flatMap(([y, z]) => z.map(([x, t]) => [x, y, x + t.length * 0.007, y + 0.012, t] as [number, number, number, number, string])) });
+  const a = seite([
+    [0.20, [[0.08, 'Pos.'], [0.16, 'Massen'], [0.27, 'Leistungsbeschreibung'], [0.74, 'EP'], [0.88, 'Gesamt']]],
+    [0.24, [[0.08, '01'], [0.27, 'Baustelle'], [0.34, 'einrichten'], [0.88, '400,00'], [0.94, '€']]],
+    [0.27, [[0.27, 'Arbeiten'], [0.33, 'im'], [0.35, 'Keller:']]],
+    [0.30, [[0.08, '02'], [0.16, '10,00'], [0.21, 'm²'], [0.27, 'Putz'], [0.31, 'abschlagen'], [0.74, '20,00'], [0.78, '€'], [0.88, '200,00'], [0.94, '€']]],
+    [0.315, [[0.27, 'und'], [0.30, 'entsorgen']]],
+    [0.33, [[0.08, '03'], [0.16, '10,00'], [0.21, 'm²'], [0.27, 'Putz'], [0.31, 'neu'], [0.74, '30,00'], [0.78, '€'], [0.88, 'alternativ']]],
+    [0.345, [[0.08, '04'], [0.27, 'System'], [0.32, 'Muster'], [0.88, '900,00'], [0.94, '€']]],
+    [0.36, [[0.27, 'bestehend'], [0.33, 'aus:']]]]);
+  const v = lvAusZeilen(zeilenAus([a]), 1);
+  assert.deepEqual(v.map((x) => [x.art, x.oz, x.kurztext, x.menge, x.einheit, x.ep, x.gp]), [
+    ['normal', '01', 'Baustelle einrichten', 1, 'psch', 400, 400],
+    ['hinweis', '01a', 'Arbeiten im Keller', null, '', null, null],
+    ['normal', '02', 'Putz abschlagen', 10, 'm²', 20, 200],
+    ['alternativ', '03', 'Putz neu', 10, 'm²', 30, null],
+    ['normal', '04', 'System Muster', 1, 'psch', 900, 900]], 'Massen-Spalte, Überschrift mit Abstand als Hinweis, „bestehend aus:“ ohne Abstand bleibt Text');
+  assert.equal(v[2]!.langtext, 'und entsorgen');
+  const t = lvAusTabelle(alsTabelle(v, { mengen: true, preise: true }));
+  assert.deepEqual(t.zeilen.map((z) => z.art), ['normal', 'hinweis', 'normal', 'alternativ', 'normal'], 'Hinweis und Wahl kommen so ins LV');
+  // AVA-Ausdruck mit „Optional“ und Gerüst-Einheit, Stunden als „Stunde(n)“, Firmen-Langtext „… verlegen als:“
+  const b = seite([
+    [0.20, [[0.05, 'Position'], [0.15, 'Text'], [0.6, 'Menge'], [0.66, 'Einh'], [0.73, 'Einzelpreis'], [0.86, 'Gesamtpreis']]],
+    [0.23, [[0.05, '01.1'], [0.15, 'Gerüst'], [0.19, 'vorhalten'], [0.6, '100,00'], [0.66, 'm²Wo'], [0.76, '0,30'], [0.88, '30,00']]],
+    [0.25, [[0.05, '01.2'], [0.15, 'Meister'], [0.6, '1,00'], [0.66, 'h'], [0.76, '60,00'], [0.88, 'Optional']]],
+    [0.27, [[0.05, '01.3'], [0.15, 'Monteur'], [0.6, '4,00'], [0.64, 'Stunde(n)'], [0.76, '50,00'], [0.88, '200,00']]],
+    [0.29, [[0.05, '01.4'], [0.15, 'Mantelleitung'], [0.26, 'liefern'], [0.6, '10,00'], [0.66, 'm'], [0.76, '3,00'], [0.88, '30,00']]],
+    [0.305, [[0.15, 'und'], [0.18, 'verlegen'], [0.24, 'als:']]],
+    [0.32, [[0.15, 'NYM-J'], [0.2, '3x1,5']]]]);
+  const w = lvAusZeilen(zeilenAus([b]), 1);
+  assert.deepEqual(w.map((x) => [x.art, x.oz, x.kurztext, x.menge, x.einheit, x.ep, x.gp]), [
+    ['normal', '01.1', 'Gerüst vorhalten', 100, 'm²Wo', 0.3, 30],
+    ['bedarf', '01.2', 'Meister', 1, 'h', 60, null],
+    ['normal', '01.3', 'Monteur', 4, 'h', 50, 200],
+    ['normal', '01.4', 'NYM-J 3x1,5', 10, 'm', 3, 30]]);
+  assert.equal(w[3]!.langtext, 'Mantelleitung liefern\nund verlegen als:\nNYM-J 3x1,5', 'der ganze Text bleibt im Langtext');
+});
+
+test('Angebot prüfen (17.12.2026, Befunde wie bei Gertz, Assenmacher, Wilhelmi – Positionen erfunden): Rechenfehler, Betrag ohne Menge doppelt, Summe, Bedingungen, Alternative in Klammern', async () => {
+  const { angebotPruefen } = await import('../src/module/ava/angebotpruefen');
+  const { zeilenAus, lvAusZeilen } = await import('../src/module/ava/lvlesen');
+  const p = (art: string, oz: string, menge: number | null, ep: number | null, gp: number | null, kurztext = 'Arbeit ' + oz) =>
+    ({ art, oz, kurztext, langtext: '', menge, einheit: menge === null ? '' : 'm²', ep, gp, zeilen: [] }) as import('../src/module/ava/lvlesen').Vorschlag;
+  const v = [p('titel', '01', null, null, null), p('normal', '01.1', 10, 20, 210), p('normal', '01.2', 2, 50, 100), p('normal', '01.3', null, null, 100, 'Pauschal'),
+    p('normal', '01.4', 1, null, null), p('normal', '01.5', 3, 10, 30, 'Fenster'), p('normal', '01.6', 3, 10, 30, 'Fenster'), p('alternativ', '01.7', 1, 99, 99)];
+  const b = angebotPruefen(v, ['Summe netto 480,00 €', 'Die Abrechnung erfolgt nach tatsächlichem Aufwand.', 'Vor Arbeitsbeginn sind 30% fällig.', 'zahlbar innerhalb 8 Tagen ohne Abzug']);
+  assert.deepEqual(b.map((x) => [x.art, x.oz]), [['rechnung', '01.1'], ['preis', '01.3'], ['preis', '01.4'], ['doppelt', '01.3'], ['summe', null],
+    ['bedingung', null], ['bedingung', null], ['bedingung', null]], 'gleiche Fenster sind kein Befund, die Alternative zählt nicht zur Summe');
+  assert.match(b[4]!.text, /470,00 €.*480,00 €/);
+  assert.deepEqual(b.slice(5).map((x) => x.text.split(':')[0]), ['Abrechnung nach Aufwand', 'Vorauszahlung oder Anzahlung', 'kein Skonto (ohne Abzug)']);
+  assert.deepEqual(angebotPruefen(v.slice(1, 3), ['Gesamtsumme 368,90 €']).filter((x) => x.art === 'summe'), [], 'die Summe brutto (× 1,19) ist kein Befund');
+  // Gesamtpreis in Klammern = Alternative; eine Artikelnummer in Klammern am Zeilenende nicht
+  const w = (x: number, y: number, t: string) => [x, y, x + t.length * 0.007, y + 0.012, t] as [number, number, number, number, string];
+  const s = { bild: null, woerter: [w(0.08, 0.2, 'Pos.'), w(0.2, 0.2, 'Beschreibung'), w(0.6, 0.2, 'Menge'), w(0.73, 0.2, 'Preis'), w(0.86, 0.2, 'Gesamt'),
+    w(0.08, 0.24, '1'), w(0.2, 0.24, 'Fenster'), w(0.26, 0.24, '(101.291)'), w(0.6, 0.24, '1,00'), w(0.65, 0.24, 'St'), w(0.73, 0.24, '500,00'), w(0.86, 0.24, '500,00'),
+    w(0.08, 0.28, '2'), w(0.2, 0.28, 'Fenster'), w(0.26, 0.28, 'Holz'), w(0.6, 0.28, '1,00'), w(0.65, 0.28, 'St'), w(0.73, 0.28, '600,00'), w(0.86, 0.28, '(600,00)')] };
+  assert.deepEqual(lvAusZeilen(zeilenAus([s]), 1).map((x) => [x.art, x.oz, x.gp]), [['normal', '1', 500], ['alternativ', '2', 600]]);
+});
+
 test('Angebot einlesen als Kette: neues LV aus dem Angebot, fehlende Positionen dazu, nur LV-Vorlage, Preise ersetzen', async () => {
   const { angebotEinlesen, vorschau } = await import('../src/module/ava/angebotimport');
   const tab = [['OZ', 'Art', 'Kurztext', 'Langtext', 'Menge', 'EH', 'EP'], ['01', 'Titel', 'Abbruch', '', '', '', ''], ['01.1', 'Normal', 'Schiefer abbrechen', 'inkl. Entsorgung', '280', 'm²', '48'], ['01.2', 'Normal', 'Untergrund', '', '430', 'm²', '3,5']];
@@ -4002,6 +4065,9 @@ test('GAEB DA 2000 (P83/P84): Schlüsselwörter, OZ nach LVGlied, RTF-Texte, Win
   assert.equal(a.dp, '84'); assert.equal(a.bieter, 'Maler Müller GmbH');
   assert.deepEqual(a.posten.filter((x) => x.ep != null).map((x) => [x.oz, x.ep]), [['01.0010', 7.5]], 'P84: Einheitspreis an der Position');
   assert.equal(g.rtfText('{\\rtf1{\\fonttbl\\f0 Arial;}\\uc1\\u8364?uro\\par}'), '€uro', 'RTF: Unicode mit Ersatzzeichen');
+  // eingerückte Datei (Mosaik, 17.12.2026): die Einrückung vor den Folgezeilen eines Langtexts gehört nicht zum Text
+  const ein = p84.replace('[Kurztext]Risse schließen[end]', '[Langtext]Risse schließen\n      Breite\t:\tbis 2 mm[end]\n      [Kurztext]Risse schließen[end]');
+  assert.equal(g.gaebLesen(g.gaebDekodieren(new Uint8Array(Buffer.from(ein, 'latin1')))).posten[3]!.langtext, 'Risse schließen\nBreite\t:\tbis 2 mm');
 });
 
 test('Wärmeschutz: Musteraufbauten wie bisher – Reihenfolge im Gebäudemodell', async () => {

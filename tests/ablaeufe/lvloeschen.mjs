@@ -29,7 +29,7 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Aussch
 await a.getByRole('tab', { name: 'Leistungsverzeichnis' }).click();
 await a.waitForTimeout(500); if (await a.locator('.lvt-lv.offen').count()) { await a.locator('.lvt-lv.offen').click(); await a.waitForTimeout(300); }
 const rz = a.locator('.lvt-lv', { hasText: 'Löschtest' }); await rz.first().click(); await a.waitForTimeout(300);
-await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Löschen', exact: true }).click();   // wie bisher über die Menüleiste
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Löschen …' }).click();   // der eine Knopf „Löschen …“ (Gruppe „Kette“, 17.12.2026)
 // Löschassistent (17.12.2026): die Kette als Bild – vorgewählt das LV mit allem, was daran hängt; geprüfte Rechnungen erst nach Eintippen der Firma
 const d = a.getByRole('dialog', { name: 'Löschen' }); await d.waitFor();
 const t = (await d.innerText()).replace(/\s+/g, ' ');

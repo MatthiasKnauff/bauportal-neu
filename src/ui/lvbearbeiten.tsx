@@ -53,7 +53,7 @@ import { spaltenwahl, zusatzMessen, type Spaltenart } from './baukasten/spalten'
 import { Zeichen } from './baukasten/zeichen';
 import { zeilenwahl } from './baukasten/zeilenwahl';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, nachEigenemSchritt, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
-import { eigenesLoeschen, loesche } from './baukasten/detailkarte';
+import { eigenesLoeschen } from './baukasten/detailkarte';
 import { ablageZiel, setAblageZiel } from './dokumentablage';
 import { LvArchiv, LvMarkiertLeiste, lvMarkierung } from './lvliste';
 import { darf, modell, neueKennung } from './unterbau/api';
@@ -590,7 +590,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       ...lvDateiKnoepfe(lv()!)] : []),
     // vergeben: derselbe Knopf wie unter Aufträge, Besprechung & Vergabe und Preisspiegel (Wunsch 12.12.2026 statt „Gesperrt“) – Freischalten bleibt am Schloss im Baum
     ...(p.struktur && vergeben() && darf('lv', 'schreiben') ? [{ titel: 'Vergabe aufheben', zeichen: 'zurueck', gruppe: 'Vertrag', tun: () => vergabeAufheben(lv()!) }] : []),
-    ...(p.struktur && lv() && darf('lv', 'loeschen') ? [{ titel: 'Löschen', zeichen: 'loeschen', rot: true, gruppe: 'LV', rechts: true, tun: () => loesche(modell('lv'), lv()!) }] : []),
+    // LV löschen nur noch über „Löschen …“ (Löschassistent mit der Kette, Wunsch 17.12.2026)
   ]));
   // ---------- Tastatur ----------
   let flaeche!: HTMLDivElement;

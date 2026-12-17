@@ -3309,9 +3309,10 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .fb-kennzahlen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(6 * var(--px)); }
 .fb-kennzahlen div { background: var(--still-hell); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(6 * var(--px)) calc(8 * var(--px)); display: flex; flex-direction: column; font-size: calc(12 * var(--px)); color: var(--text-still); min-width: 0; }
 .fb-kennzahlen b { font-size: calc(13 * var(--px)); color: var(--text); overflow-wrap: anywhere; }
-.fb-ansicht-platz { position: relative; }
-.fb-ansicht text.fb-masszahl { pointer-events: auto; cursor: pointer; } .fb-ansicht text.fb-masszahl:hover { fill: var(--akzent); text-decoration: underline; }
-.fb-masseingabe { position: absolute; transform: translate(-50%, -50%); z-index: 2; }
+
+/* Baustein Maßplatz: Maßzahlen anklicken und eintippen (Fensterbau, Türbauer) */
+.massplatz { position: relative; } .massplatz.bearbeitbar [data-mass] { pointer-events: auto; cursor: pointer; } .massplatz.bearbeitbar [data-mass]:hover { fill: var(--akzent); text-decoration: underline; }
+.massplatz-eingabe { position: absolute; transform: translate(-50%, -50%); z-index: 2; }
 /* Türbauer: Ansicht der Tür, Schritte mit Nummer */
 .tb-ansicht { display: flex; justify-content: center; } .tb-ansicht svg { max-width: 100%; height: auto; max-height: 60vh; }
 .tb-ergebnis .fb-kennzahlen { grid-template-columns: repeat(2, minmax(0, 1fr)); }

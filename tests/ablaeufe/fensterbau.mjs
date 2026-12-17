@@ -73,9 +73,9 @@ ok(S.lv_position.some((x) => !x.geloescht && /Rohbaumaße \(Maueröffnung\)/.tes
   await w.goto(`${B}/?karte=tuer:${id}`); const fb2 = w.locator('.fensterbau'), an2 = w.locator('.fb-ergebnis'); await fb2.waitFor(); await w.waitForTimeout(500);
   ok(await w.locator('.karte-mit-seite').evaluate((e) => getComputedStyle(e).display) === 'grid' && await w.locator('.karte-seite').evaluate((e) => getComputedStyle(e).position) === 'sticky', 'eigenes Fenster: Ansicht links (stehend), Angaben rechts');
   ok(await w.locator('details.feldgruppe[data-gruppe="Ausführung"]').evaluate((e) => !e.open), 'Ausführung anfangs zugeklappt');
-  const zahl = an2.locator('text.fb-masszahl', { hasText: /^1\.230/ }); ok(await zahl.count() === 1, 'Breite 1.230 in der Kette anklickbar');
-  await zahl.click(); const ein = an2.locator('.fb-masseingabe'); await ein.waitFor(); await ein.fill('1250'); await ein.press('Enter'); await w.waitForTimeout(500);
-  ok(Number((await f01()).werte.b) === 1250 && await an2.locator('text.fb-masszahl', { hasText: /^1\.250/ }).count() === 1, 'Breite in der Kette geändert: 1.250');
+  const zahl = an2.locator('text[data-mass]', { hasText: /^1\.230/ }); ok(await zahl.count() === 1, 'Breite 1.230 in der Kette anklickbar');
+  await zahl.click(); const ein = an2.locator('.massplatz-eingabe'); await ein.waitFor(); await ein.fill('1250'); await ein.press('Enter'); await w.waitForTimeout(500);
+  ok(Number((await f01()).werte.b) === 1250 && await an2.locator('text[data-mass]', { hasText: /^1\.250/ }).count() === 1, 'Breite in der Kette geändert: 1.250');
   // Rückgängig im eigenen Fenster (Wunsch 07.12.2026): Knopf „Zurück“ und Strg+Z
   await w.getByRole('button', { name: 'Zurück', exact: true }).click();   // im Kopf der Karte (08.12.2026: keine eigene Menüleiste mehr) await w.waitForTimeout(500);
   ok(Number((await f01()).werte.b) === 1230, 'eigenes Fenster: „Zurück“ nimmt die Breite zurück');

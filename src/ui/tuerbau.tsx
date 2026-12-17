@@ -2,9 +2,10 @@
 // für Schritt zum Anklicken (Türart, Flügel und Anschlag, Türblatt, Lichtausschnitt, Zarge/Rahmen, Beschlag, Anforderungen, Zubehör).
 // Links die Ansicht von der Bandseite mit dem Normmaß nach DIN 18101 aus dem Rohbaumaß. Jede Wahl ist ein Befehl (Rückgängig);
 // eigene Werte bleiben in den Feldern der Karte möglich. Rechnung und Ansicht: module/ava/tuerbau.ts.
+import { MassPlatz } from './baukasten/massplatz';
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { NORM_BREITEN, NORM_BREITEN_2FLG, NORM_HOEHEN, SCHRITTE, ZUBEHOER_TEXT, bauerVon, maulweite, massSetzen, normEinzel, normmass, oberlichtHoehe, seitenteilBreite, tuerSvg, tuerbauVon, wahlSetzen, wertVon, zweifluegelig, type Schritt } from '../module/ava/tuerbau';
+import { NORM_BREITEN, NORM_BREITEN_2FLG, NORM_HOEHEN, SCHRITTE, ZUBEHOER_TEXT, bauerVon, maulweite, massSetzen, normEinzel, normmass, oberlichtHoehe, seitenteilBreite, tuerSvg, tuerbauVon, wahlSetzen, wertVon, zweifluegelig, kettenMass, type Schritt, type TuerMass } from '../module/ava/tuerbau';
 import { AUSSTATTUNG, istFensterArt } from '../module/ava/tueren';
 import { aufbauVon, inMm, typAusArt, typSetzen, typenZurArt } from '../module/ava/fensterbau';
 import { ausfuehren } from './unterbau/abgleich';
@@ -54,7 +55,9 @@ function TuerErgebnis(p: { zeile: Zeile }): JSX.Element {
   const b = () => inMm(w().b), h = () => inMm(w().h);
   return (
     <section class="fb-ergebnis tb-ergebnis" aria-label="Ansicht der Tür">
-      <div class="tb-ansicht" innerHTML={tuerSvg(w(), 300, true, `k${p.zeile.id}`)} />
+      {/* Maße der Kette anklicken und eintippen – wie im Fensterbau (Baustein Maßplatz, 17.12.2026) */}
+      <MassPlatz klasse="tb-ansicht" svg={tuerSvg(w(), 300, true, `k${p.zeile.id}`)} onMass={darf('tuer', 'schreiben') ? (k, v) => ausfuehren({ objekt: 'tuer', art: 'aendern', objektId: p.zeile.id,
+        werte: kettenMass(w(), k as TuerMass, v) as Zeile['werte'] }, `${nr(p.zeile)}: Maß`) : undefined} />
       <div class="fb-kennzahlen">
         <div><span>Rohbaumaß</span><b>{b() && h() ? `${mm(b())} × ${mm(h())} mm` : '– bitte Breite und Höhe eintragen'}</b></div>
         <Show when={n()} fallback={<div><span>{innen() ? 'Normmaß' : 'Rahmenaußenmaß'}</span><b>{innen() ? '–' : b() && h() ? `ca. ${mm(b() - 20)} × ${mm(h() - 10)} mm` : '–'}</b></div>}>

@@ -159,6 +159,16 @@ export function wahlSetzen(werte: Werte, f: Schritt['felder'][number], wert: str
   return { tuerbau: tuerbauText(bau as Tuerbau), ausstattung: [...haken].join(',') || null };
 }
 /** Ein Maß des Türbaus setzen (mm bzw. Anzahl) – leer nimmt wieder die Vorgabe. */
+/** Die Maße der Maßkette in der Türansicht: Gesamtbreite/-höhe, Seitenteil, Oberlicht und die Tür dazwischen */
+export type TuerMass = 'b' | 'h' | 'stB' | 'olH' | 'tuerB' | 'tuerH';
+/** Ein Maß der Kette geändert (Türbauer): die Werte für das Element – die Tür dazwischen ändert das Gesamtmaß, Seitenteil und Oberlicht bleiben */
+export function kettenMass(werte: Werte, mass: TuerMass, mm: number): Werte {
+  const B = inMm(werte.b) || 885, H = inMm(werte.h) || 2130, bau = tuerbauVon(werte);
+  if (mass === 'b' || mass === 'h') return { [mass]: mm };
+  if (mass === 'stB' || mass === 'olH') return massSetzen(werte, mass, mm);
+  if (mass === 'tuerB') return { b: Math.round(mm + seitenteilBreite(bau, B) * (bau.seitenteil === 'beide' ? 2 : bau.seitenteil ? 1 : 0)) };
+  return { h: Math.round(mm + oberlichtHoehe(bau, H)) };
+}
 export function massSetzen(werte: Werte, feld: 'stB' | 'olH' | 'bk', wert: number | null): Werte {
   const bau = { ...tuerbauVon(werte) }; bau[feld] = wert && wert > 0 ? Math.round(wert) : undefined;
   return { tuerbau: tuerbauText(bau) };
@@ -290,14 +300,15 @@ export function tuerSvg(werte: Werte, platz = 260, mitMass = true, kennung = 't'
     const yb = y0 + H * s + 16, xr = x0 + B * s + 16, f = 'font-family="sans-serif" font-size="11" fill="#1e1e1e" text-anchor="middle"';
     const klein = f.replace('font-size="11"', 'font-size="9.5"');
     // Maßkette: mit Seitenteil bzw. Oberlicht zuerst die Teile, außen das Gesamtmaß
-    const kette = (von: number, bis: number, y: number, zahl: number, ff = f) => teile.push(`<line x1="${r(x0 + von * s)}" y1="${r(y)}" x2="${r(x0 + bis * s)}" y2="${r(y)}" stroke="${linie}" stroke-width="0.8"/>`
-      + [von, bis].map((q) => `<line x1="${r(x0 + q * s)}" y1="${r(y - 3)}" x2="${r(x0 + q * s)}" y2="${r(y + 3)}" stroke="${linie}" stroke-width="0.8"/>`).join('') + `<text x="${r(x0 + (von + bis) / 2 * s)}" y="${r(y + 12)}" ${ff}>${Math.round(zahl)}</text>`);
-    const ketteH = (von: number, bis: number, x: number, zahl: number, ff = f) => teile.push(`<line x1="${r(x)}" y1="${r(y0 + von * s)}" x2="${r(x)}" y2="${r(y0 + bis * s)}" stroke="${linie}" stroke-width="0.8"/>`
-      + [von, bis].map((q) => `<line x1="${r(x - 3)}" y1="${r(y0 + q * s)}" x2="${r(x + 3)}" y2="${r(y0 + q * s)}" stroke="${linie}" stroke-width="0.8"/>`).join('') + `<text x="${r(x + 11)}" y="${r(y0 + (von + bis) / 2 * s)}" ${ff} transform="rotate(-90 ${r(x + 11)} ${r(y0 + (von + bis) / 2 * s)})">${Math.round(zahl)}</text>`);
-    if (links || rechts) { if (links) kette(0, links, yb, links, klein); kette(links, B - rechts, yb, B - links - rechts, klein); if (rechts) kette(B - rechts, B, yb, rechts, klein); }
-    kette(0, B, links || rechts ? yb + 18 : yb, B);
-    if (olH) { ketteH(0, olH, xr, olH, klein); ketteH(olH, H, xr, H - olH, klein); }
-    ketteH(0, H, olH ? xr + 18 : xr, H);
+    const kette = (von: number, bis: number, y: number, zahl: number, ff: string, mass: TuerMass) => teile.push(`<line x1="${r(x0 + von * s)}" y1="${r(y)}" x2="${r(x0 + bis * s)}" y2="${r(y)}" stroke="${linie}" stroke-width="0.8"/>`
+      + [von, bis].map((q) => `<line x1="${r(x0 + q * s)}" y1="${r(y - 3)}" x2="${r(x0 + q * s)}" y2="${r(y + 3)}" stroke="${linie}" stroke-width="0.8"/>`).join('') + `<text x="${r(x0 + (von + bis) / 2 * s)}" y="${r(y + 12)}" ${ff} data-mass="${mass}" data-mm="${Math.round(zahl)}">${Math.round(zahl)}</text>`);
+    const ketteH = (von: number, bis: number, x: number, zahl: number, ff: string, mass: TuerMass) => teile.push(`<line x1="${r(x)}" y1="${r(y0 + von * s)}" x2="${r(x)}" y2="${r(y0 + bis * s)}" stroke="${linie}" stroke-width="0.8"/>`
+      + [von, bis].map((q) => `<line x1="${r(x - 3)}" y1="${r(y0 + q * s)}" x2="${r(x + 3)}" y2="${r(y0 + q * s)}" stroke="${linie}" stroke-width="0.8"/>`).join('') + `<text x="${r(x + 11)}" y="${r(y0 + (von + bis) / 2 * s)}" ${ff} transform="rotate(-90 ${r(x + 11)} ${r(y0 + (von + bis) / 2 * s)})" data-mass="${mass}" data-mm="${Math.round(zahl)}">${Math.round(zahl)}</text>`);
+    // jede Zahl mit ihrem Maß (data-mass) – im Türbauer anklicken und eintippen (Baustein Maßplatz, 17.12.2026)
+    if (links || rechts) { if (links) kette(0, links, yb, links, klein, 'stB'); kette(links, B - rechts, yb, B - links - rechts, klein, 'tuerB'); if (rechts) kette(B - rechts, B, yb, rechts, klein, 'stB'); }
+    kette(0, B, links || rechts ? yb + 18 : yb, B, f, 'b');
+    if (olH) { ketteH(0, olH, xr, olH, klein, 'olH'); ketteH(olH, H, xr, H - olH, klein, 'tuerH'); }
+    ketteH(0, H, olH ? xr + 18 : xr, H, f, 'h');
     if (!schiebe && t(werte, 'din')) teile.push(`<text x="${r(x0 + B * s / 2)}" y="${r(y0 - 8)}" ${f}>${htmlText(t(werte, 'din'))}</text>`);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${HH}" width="${W}" height="${HH}" role="img" aria-label="Ansicht der Tür" data-k="${htmlText(kennung)}">${teile.join('')}</svg>`;

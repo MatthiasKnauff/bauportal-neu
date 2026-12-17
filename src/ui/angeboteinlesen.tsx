@@ -8,6 +8,7 @@ import { heuteIso } from '../kern/datum';
 import { naechsteLaufnummer, pruefeFeld, type Feld, type Wert } from '../kern/modell';
 import { angebotEinlesen as kette, preisZeilen, vorschau } from '../module/ava/angebotimport';
 import { alsTabelle } from '../module/ava/lvlesen';
+import { angebotPruefen, type Befund } from '../module/ava/angebotpruefen';
 import { dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
@@ -39,6 +40,7 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
   const [mitPositionen, setMitPositionen] = createSignal(true), [mitAngebot, setMitAngebot] = createSignal(true);
   const [name, setName] = createSignal(''), [gewerk, setGewerk] = createSignal<Wert>(null);
   const [tabelle, setTabelle] = createSignal<string[][] | null>(null), [datei, setDatei] = createSignal(''), [liest, setLiest] = createSignal(false);
+  const [befunde, setBefunde] = createSignal<Befund[]>([]);   // was beim Lesen einer Datei auffällt (Rechenfehler, Summe, Bedingungen)
   const positionen = () => (lv() === NEU ? [] : lebende('lv_position').filter((q) => q.werte.lv === lv() && !q.werte.nachtrag));
   const v = createMemo(() => { const t = tabelle(); if (!t) return null; try { return vorschau(t, positionen()); } catch (e) { return { fehler: (e as Error).message }; } });
   const firmen = () => lebende('kontakt').filter((k) => k.werte.art !== 'person').map((k) => ({ wert: k.id, titel: [k.werte.name, k.werte.gewerk].filter(Boolean).join(' – ') })).sort((a, b) => a.titel.localeCompare(b.titel, 'de'));
@@ -50,8 +52,8 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
   const auftragssumme = () => Math.round(zeilen().reduce((s, z) => s + (epVon(z) ?? 0) * (z.menge ?? 0), 0) * 100) / 100;
 
   const lesen = (t: string[][], d: string) => { setTabelle(t); setDatei(d); if (!name()) setName(d.replace(/\.[^.]+$/, '')); };
-  const excel = () => tabelleWaehlen((d, z) => lesen(z, d));
-  const ausDokument = async (f: File) => { setLiest(true); try { const g = await vorschlagAus(f); if (g) lesen(alsTabelle(g.vorschlag, { mengen: true, preise: true }), f.name); } finally { setLiest(false); } };
+  const excel = () => tabelleWaehlen((d, z) => { setBefunde([]); lesen(z, d); });
+  const ausDokument = async (f: File) => { setLiest(true); try { const g = await vorschlagAus(f); if (g) { setBefunde(angebotPruefen(g.vorschlag, g.zeilen.map((z) => z.text))); lesen(alsTabelle(g.vorschlag, { mengen: true, preise: true }), f.name); } } finally { setLiest(false); } };
   const dokument = () => dateiWaehlen(DOKUMENTE, ausDokument);
   if (p.a.datei) void ausDokument(p.a.datei);
 
@@ -90,6 +92,10 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
         <Show when={v()}>{(x) => <Show when={!('fehler' in x())} fallback={<p class="fehler">{(x() as { fehler: string }).fehler}</p>}>
           {(() => { const y = x() as ReturnType<typeof vorschau>; return <p class="still-text">Erkannt: {lebendeZahl(y)}{y.summe ? ` · Summe ${eur(y.summe)} netto` : ''}</p>; })()}
         </Show>}</Show>
+        <Show when={befunde().length}>
+          <div class="kos-hinweis" role="note"><b>Beim Lesen aufgefallen</b> <span class="still-text">– bitte vor dem Übernehmen ansehen</span>
+            <div class="kos-befunde-rahmen"><ul class="kos-befunde"><For each={befunde()}>{(b) => <li>{b.oz ? <b>Pos. {b.oz}: </b> : null}{b.text}</li>}</For></ul></div></div>
+        </Show>
         <div class="kette" role="group" aria-label="Was angelegt wird">
           <section class="kette-glied" classList={{ aus: lv() !== NEU && !mitPositionen() }}>
             <h4>Leistungsverzeichnis</h4>

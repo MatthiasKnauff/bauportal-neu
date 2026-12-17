@@ -109,6 +109,9 @@ function systemText(gruppe: string, gemeinsam: Werte, zubehoer: string[] = []): 
   return z.length ? z.join('\n') : '(Hersteller/System, Profile, Oberfläche, Beschläge, Anschlüsse – bitte ergänzen)';
 }
 /** Langtext einer Position: Einbaupositionen, Räume, Typ, Maße und was von der Systembeschreibung abweicht. */
+/** Schlusssatz jeder Fenster- und Türposition (Wunsch 17.12.2026) */
+const liefern = (gruppe: string) => (gruppe === 'Fenster' ? 'Das Fenster wie beschrieben liefern und montieren.' : 'Die Tür wie beschrieben liefern und montieren.');
+
 function positionsText(liste: E[], gemeinsam: Werte, gruppe: string): string {
   const w = liste[0]!.werte, z = [`Einbauposition: ${liste.map((x) => t(x.werte, 'nr') || '?').join(', ')}`];
   const raeume = liste.map((x) => t(x.werte, 'raumname') || t(x.werte, 'raum')).filter(Boolean);
@@ -128,6 +131,7 @@ function positionsText(liste: E[], gemeinsam: Werte, gruppe: string): string {
   for (const k of JA_NEIN[gruppe] ?? []) z.push(`${AUSSTATTUNG.find((a) => a.wert === k)!.titel}: ${hat.has(k) ? 'ja' : 'nein'}`);
   for (const a of AUSSTATTUNG) if (hat.has(a.wert) && !(JA_NEIN[gruppe] ?? []).includes(a.wert) && !ausstattung(gemeinsam).has(a.wert) && !istZubehoer(w, a.wert)) z.push(a.titel);
   z.push(...[...new Set(liste.flatMap((x) => t(x.werte, 'bem').split('\n').map((b) => b.trim()).filter(Boolean)))].sort());   // jede Zeile der Bemerkungen einmal
+  z.push(liefern(gruppe));   // am Ende immer „… liefern und montieren“ (Wunsch 17.12.2026)
   return z.join('\n');
 }
 
@@ -220,7 +224,7 @@ export function tuerenInsLv(tueren: E[], listeId: string, art: InsLvArt | boolea
     }
     // Zubehör je Ausführung (Fensterbänke, Rollläden …): Menge aus den Fenstern, Nummer und Preis aus den Katalogen
     if (gruppe === 'Fenster') for (const z of zubehoerPositionen(zubehoer, T, gebaeude)) aus.push({ schluessel: `${listeId}|${gruppe}|zub|${z.k}|${z.j}`, art: 'normal', kg: kgVon(gruppe, z.k), kurztext: z.kurztext,
-      langtext: `Einbauposition: ${z.herkunft.map((id) => { const w = T.find((x) => x.id === id)!.werte; return `${t(w, 'nr') || '?'}${t(w, 'b') && t(w, 'h') ? ` (${t(w, 'b')} × ${t(w, 'h')})` : ''}`; }).join(', ')}${z.einheit === 'm' ? `\nin ${z.stueck} ${z.stueck === 1 ? 'Einzellänge' : 'Einzellängen'} liefern und montieren` : ''}\n${zubehoerMasshinweis(z.k)}`, menge: z.menge, einheit: z.einheit, herkunft: z.herkunft,
+      langtext: `Einbauposition: ${z.herkunft.map((id) => { const w = T.find((x) => x.id === id)!.werte; return `${t(w, 'nr') || '?'}${t(w, 'b') && t(w, 'h') ? ` (${t(w, 'b')} × ${t(w, 'h')})` : ''}`; }).join(', ')}\n${zubehoerMasshinweis(z.k)}\n${z.einheit === 'm' ? `In ${z.stueck} ${z.stueck === 1 ? 'Einzellänge' : 'Einzellängen'} liefern und montieren.` : 'Liefern und montieren.'}`, menge: z.menge, einheit: z.einheit, herkunft: z.herkunft,
       ...(z.code ? { katalog: z.code } : {}), ...(z.ep != null ? { ep: z.ep } : {}) });
   }
   return aus;

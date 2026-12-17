@@ -26,6 +26,12 @@ ok(await a.locator('.platz-rechts .fb-feldkarte').count() === 0 && await a.locat
 { const k = (await erg.locator('.fb-kennzahlen').innerText()).replace(/\s+/g, ' ');
   ok(/Rohbaumaß 885 × 2\.130 mm/.test(k) && /Baurichtmaß \(DIN 18101\) 875 × 2\.125 mm/.test(k) && /Türblatt gefälzt 860 × 2\.110 mm/.test(k) && /Zargenfalzmaß 841 × 2\.108 mm/.test(k) && /lichter Durchgang ca\. 811 × 2\.093 mm/.test(k), 'Normmaß nach DIN 18101: ' + k);
   ok(await erg.locator('svg').count() === 1 && /DIN L/.test(await erg.locator('svg').innerHTML()), 'Ansicht von der Bandseite mit DIN L'); }
+// Maß in der Maßkette anklicken und eintippen – wie im Fensterbau (Baustein Maßplatz, 17.12.2026); Zurück nimmt es wieder
+{ const zahl = erg.locator('text[data-mass="h"]'); ok(await zahl.count() === 1, 'Höhe 2130 in der Kette anklickbar');
+  await zahl.click(); const ein = erg.locator('.massplatz-eingabe'); await ein.waitFor(); await ein.fill('2200'); await ein.press('Enter'); await a.waitForTimeout(500);
+  ok(Number((await t01()).werte.h) === 2200 && await erg.locator('text[data-mass="h"]').textContent() === '2200', 'Höhe in der Kette geändert: 2200');
+  await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Zurück' }).click(); await a.waitForTimeout(500);
+  ok(Number((await t01()).werte.h || 0) !== 2200, 'Zurück: Höhe wie vorher'); }
 // Normbreite wählen setzt das Rohbaumaß auf die Wandöffnung
 await tb.getByRole('radiogroup', { name: 'Normbreite (Baurichtmaß, mm)' }).getByRole('radio', { name: '1.000', exact: true }).click(); await a.waitForTimeout(400);
 ok((await t01()).werte.b === 1010 && /Baurichtmaß \(DIN 18101\) 1\.000 × 2\.125/.test((await erg.locator('.fb-kennzahlen').innerText()).replace(/\s+/g, ' ')), 'Normbreite 1000 → Rohbaumaß 1010');
