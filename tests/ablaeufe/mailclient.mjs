@@ -33,6 +33,47 @@ ok(await a.locator('.ml-ordner.an', { hasText: 'mail@example.org · Posteingang'
 await a.waitForTimeout(500);
 ok((await S()).eingang.find((x) => x.id === m1).werte.gelesen === true, 'geöffnet = gelesen (je Person)');
 ok(await a.locator('.ml-zeile.neu', { hasText: 'Nachforderung' }).count() === 1 && await a.locator('.ml-zeile.neu', { hasText: 'Statik' }).count() === 0, 'ungelesene fett, gelesene nicht');
+// Projekte als Register über dem Posteingang (17.12.2026, Variante B): Alle · Ohne Projekt · je Projekt; Reihe per Drag & Drop
+{ const rl = a.getByRole('tablist', { name: 'Projekte' });
+  ok(await rl.getByRole('tab', { name: /^Alle/ }).count() === 1 && await rl.getByRole('tab', { name: /^Ohne Projekt/ }).count() === 1 && await rl.locator(`[data-register="${p.id}"]`).count() === 1, 'Register: Alle, Ohne Projekt, das Projekt');
+  await rl.getByRole('tab', { name: /^Ohne Projekt/ }).click(); await a.waitForTimeout(300);
+  ok(await a.locator('.ml-zeile', { hasText: 'Nachforderung' }).count() === 1 && await a.locator('.ml-zeile', { hasText: 'Statik' }).count() === 0, 'Register „Ohne Projekt“: nur Mails ohne Projekt');
+  const p2 = o.projekt.find((x) => !x.geloescht && x.id !== p.id);
+  if (p2) {
+    await bef('eingang', 'anlegen', crypto.randomUUID(), { benutzer: ich.id, betreff: 'Rückfrage Fenster', von_name: 'Tischlerei Brand', von: 'tb@example.org', zeit: '2026-12-08T09:00:00Z', art: 'Nachricht', projekt: p2.id, vorschau: '…', postfach: 'mail@example.org', mail_id: 't:3', erledigt: false, gelesen: true });
+    await a.waitForTimeout(800);
+    const namen = async () => (await rl.getByRole('tab').allInnerTexts()).map((t) => t.replace(/\s*\d+$/, '').trim());
+    const vorher = await namen(), b1 = await rl.getByRole('tab').nth(2).boundingBox(), b2 = await rl.getByRole('tab').nth(3).boundingBox();
+    await a.mouse.move(b1.x + 10, b1.y + b1.height / 2); await a.mouse.down(); await a.mouse.move(b1.x + 30, b1.y + b1.height / 2, { steps: 3 });
+    await a.mouse.move(b2.x + b2.width - 4, b2.y + b2.height / 2, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(300);
+    const nachher = await namen();
+    ok(nachher[2] === vorher[3] && nachher[3] === vorher[2], `Register per Drag & Drop umgestellt (${vorher.slice(2).join(', ')} → ${nachher.slice(2).join(', ')})`);
+    await a.reload(); await a.locator('.st-raster, .ml-liste').first().waitFor(); await a.waitForTimeout(800);
+  }
+  await a.getByRole('tablist', { name: 'Projekte' }).getByRole('tab', { name: /^Alle/ }).click(); await a.waitForTimeout(300);
+}
+// Drag & Drop einer Mail auf ein Register (17.12.2026): ordnet sie dem Projekt zu (ein Schritt, Rückgängig)
+{ const rl = a.getByRole('tablist', { name: 'Projekte' }), z = a.locator('.ml-zeile', { hasText: 'Nachforderung' });
+  const zr = rl.locator(`[data-register="${p.id}"]`), bz = await z.boundingBox(), ziel = await zr.boundingBox();
+  await a.mouse.move(bz.x + 40, bz.y + 15); await a.mouse.down(); await a.mouse.move(bz.x + 40, bz.y + 5, { steps: 3 });
+  await a.mouse.move(ziel.x + ziel.width / 2, ziel.y + ziel.height / 2, { steps: 8 });
+  ok(await rl.locator('button.ablage').count() === 1, 'beim Ziehen ist das Register markiert');
+  await a.mouse.up(); await a.waitForTimeout(600);
+  ok((await S()).eingang.find((x) => x.id === m2).werte.projekt === p.id, 'Mail per Drag & Drop aufs Register dem Projekt zugeordnet');
+  await a.keyboard.press('Control+z'); await a.waitForTimeout(600);
+  ok(!(await S()).eingang.find((x) => x.id === m2).werte.projekt, 'Rückgängig nimmt die Zuordnung zurück');
+}
+// „gelesen“ nur über den Knopf (Mein Konto → Posteingang, 17.12.2026): Öffnen lässt die Mail ungelesen, der Knopf „Gelesen“ setzt es
+await bef('benutzer', 'aendern', ich.id, { mail_gelesen: 'knopf' }); await a.waitForTimeout(600);
+{ await a.locator('.ml-zeile', { hasText: 'Nachforderung' }).click(); await a.waitForTimeout(900);
+  const mN = (await S()).eingang.find((x) => x.id === m2);
+  ok(mN.werte.gelesen !== true, 'Einstellung „nur über den Knopf“: Öffnen lässt die Mail ungelesen');
+  await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Gelesen', exact: true }).click(); await a.waitForTimeout(500);
+  ok((await S()).eingang.find((x) => x.id === m2).werte.gelesen === true, 'Knopf „Gelesen“ markiert die Mail als gelesen');
+  ok(await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Ungelesen', exact: true }).count() === 1, 'der Knopf zeigt danach „Ungelesen“');
+  await bef('benutzer', 'aendern', ich.id, { mail_gelesen: 'oeffnen' });
+  await a.locator('.ml-zeile', { hasText: 'Statik Anbau' }).click(); await a.waitForTimeout(400);
+}
 // Antworten → Postausgang mit Verzögerung, zurückholen
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Antworten', exact: true }).click(); await a.waitForTimeout(400);
 const sc = a.locator('.ml-schreiben');

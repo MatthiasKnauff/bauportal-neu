@@ -1,6 +1,8 @@
 // Mailclient in Post & Vorgänge (Mock „Mailclient im Bauportal“, MC-1 … MC-6 vom 10.12.2026): links die Postfächer (das allgemeine vorn,
 // Posteingang und Gesendet) und was im Postausgang noch zurückholbar ist, in der Mitte die Mails, rechts die gewählte zum Lesen und das
 // Schreiben. Text und Anhänge holt der Server beim Öffnen (server/mailclient.ts); gelesen/ungelesen gilt je Person.
+import { Registerleiste, registerUnter, type Register } from './baukasten/registerleiste';
+import { zeilenZiehen } from './baukasten/zeilenzug';
 import { MailText } from './baukasten/mailtext';
 import { Menueleiste, type Knopf } from './baukasten/menueleiste';
 import { Detailkarte } from './baukasten/detailkarte';
@@ -55,11 +57,18 @@ const [gelesen, setGelesen] = createSignal<{ id: string; i: Inhalt } | null>(nul
 /** Gelesen/ungelesen der Mails ohne Eintrag, hier schon geändert (bis der Posteingang neu geholt ist) */
 const [liveGelesen, setLiveGelesen] = createSignal<Record<string, boolean>>({});
 const [nachProjekten, setNachProjekten] = createSignal(holen('bp.mails.nachprojekten', false));
-// Entscheidung 16.12.2026: „nur fürs Projekt“ filtert die Liste auf das gewählte Projekt (gemerkt)
-const [nurProjekt, setNurProjekt] = createSignal(holen('bp.mails.nurprojekt', false));
+// Projekte als Register über dem Posteingang (Entscheidung 17.12.2026, Variante B): „alle“, „-“ = ohne Projekt oder ein Projekt (gemerkt);
+// „Nur dieses Projekt“ (16.12.2026) wählt das Register des oben gewählten Projekts. Die Reihe der Projekt-Register stellt man per Drag & Drop um (gemerkt).
+const [projektReiter, setProjektReiter] = createSignal<string>(holen('bp.mails.reiter', 'alle'));
+const reiterWaehlen = (id: string) => { setProjektReiter(id); merken('bp.mails.reiter', id); };
+const [reiterReihe, setReiterReihe] = createSignal<string[]>(holen('bp.mails.reiterreihe', []));
+/** Register für Projekte mit Mails der letzten 30 Tage; Projekte mit nur älteren Mails stehen unter „weitere …“ (Entscheidung 17.12.2026) */
+const REITER_TAGE = 30;
 const [zu, setZu] = createSignal<Record<string, boolean>>(holen('bp.mails.zu', {}));
 /** Schreiben (Antworten, Weiterleiten, neue Mail) als Pop-up – oder, wenn so umgestellt (gemerkt), rechts unter der Mail (Wunsch 12.12.2026) */
 const [schreibenRechts, setSchreibenRechts] = createSignal(holen('bp.mails.schreibenrechts', false));
+/** „gelesen“ beim Öffnen von selbst – oder nur über den Knopf (Mein Konto → Posteingang, Wunsch 17.12.2026); der Server richtet sich nach derselben Einstellung */
+const gelesenVonSelbst = () => sicht.benutzer?.[ich().id]?.werte.mail_gelesen !== 'knopf';
 const liveIstGelesen = (l: Live) => liveGelesen()[l.id] ?? l.gelesen === true;
 /** Gelesen/ungelesen setzen (je Person): mit Eintrag im Bauportal am Eintrag, sonst direkt im Postfach. */
 const gelesenSetzen = (x: { z: Zeile } | { l: Live }, an: boolean) => {
@@ -145,15 +154,34 @@ function MailListe(m: Mitte): JSX.Element {
   const [eingangLive, { refetch: eingangNeu }] = createResource(() => (aktuell().startsWith('ein:') ? pfVon(aktuell().slice(4)) : undefined),
     (pf) => ruf<{ mails: Live[] }>(`/api/mail/posteingang?pf=${encodeURIComponent(pf)}`).then((r) => r.mails, (e) => { fehlerMelden(e); return [] as Live[]; }));
   type Eintrag = { z: Zeile } | { l: Live };
-  const mails = createMemo((): Eintrag[] => {
+  const projektVon = (x: Eintrag) => String(('z' in x ? x.z.werte.projekt : x.l.projekt) ?? '');
+  const alleMails = createMemo((): Eintrag[] => {
     if (!aktuell().startsWith('ein:')) return [];
     const eintraege = m.zeilen().filter((z) => String(z.werte.postfach ?? '').toLowerCase() === aktuell().slice(4));
     const nachMail = new Map(eintraege.map((z) => [String(z.werte.mail_id ?? ''), z]));
     const live = eingangLive() ?? [], dabei = new Set(live.map((l) => l.id));
     return [...live.map((l): Eintrag => (nachMail.has(l.id) ? { z: nachMail.get(l.id)! } : { l })), ...eintraege.filter((z) => !dabei.has(String(z.werte.mail_id ?? ''))).map((z): Eintrag => ({ z }))]
-      .filter((x) => !nurProjekt() || !projektId() || ('z' in x ? x.z.werte.projekt : x.l.projekt) === projektId())
       .sort((a, b) => zeitVon(b).localeCompare(zeitVon(a)));
   });
+  const istNeu = (x: Eintrag) => ('z' in x ? x.z.werte.gelesen !== true : !liveIstGelesen(x.l));
+  // die Register: „Alle“, „Ohne Projekt“, dann je Projekt – eigene Reihe zuerst, die übrigen nach ihrer neuesten Mail
+  // die Register (Entscheidung 17.12.2026): „Alle“ und „Ohne Projekt“ fest vorn, dann je Projekt mit Mail in den letzten 30 Tagen – eigene Reihe zuerst,
+  // die übrigen nach ihrer neuesten Mail; Projekte mit älteren Mails nur unter „weitere …“
+  const reiterDaten = createMemo(() => {
+    const je = new Map<string, Eintrag[]>();
+    for (const x of alleMails()) { const pr = projektVon(x); je.set(pr, [...(je.get(pr) ?? []), x]); }
+    const grenze = new Date(Date.now() - REITER_TAGE * 864e5).toISOString(), reihe = reiterReihe(), neueste = (id: string) => zeitVon(je.get(id)![0]!);
+    const reg = (id: string, titel: string, l: Eintrag[]): Register => ({ id, titel, zahl: l.length, neu: l.filter(istNeu).length });
+    const projekte = [...je.keys()].filter(Boolean), frisch = projekte.filter((id) => neueste(id) >= grenze);
+    frisch.sort((a, b) => { const ia = reihe.indexOf(a), ib = reihe.indexOf(b);
+      return ia >= 0 || ib >= 0 ? (ia < 0 ? Infinity : ia) - (ib < 0 ? Infinity : ib) : neueste(b).localeCompare(neueste(a)); });
+    return { register: [reg('alle', 'Alle', alleMails()), reg('-', 'Ohne Projekt', je.get('') ?? []), ...frisch.map((id) => reg(id, projektName(id), je.get(id)!))],
+      weitere: projekte.filter((id) => neueste(id) < grenze).sort((a, b) => neueste(b).localeCompare(neueste(a))).map((id) => reg(id, projektName(id), je.get(id)!)) };
+  });
+  const register = () => reiterDaten().register;
+  // ein gemerktes Projekt ohne Mails in diesem Postfach hat kein Register – dann gilt „Alle“
+  const reiter = () => ([...register(), ...reiterDaten().weitere].some((r) => r.id === projektReiter()) ? projektReiter() : 'alle');
+  const mails = createMemo(() => { const r = reiter(); return r === 'alle' ? alleMails() : alleMails().filter((x) => projektVon(x) === (r === '-' ? '' : r)); });
   const gewaehlt = () => (m.gewaehlt() ? sicht.eingang?.[m.gewaehlt()!] : undefined);
   // von außen gewählt (Widget, Suche): sein Posteingang
   createEffect(() => { const z = gewaehlt(), a = String(z?.werte.postfach ?? '').toLowerCase(); if (a && aktuell() !== `ein:${a}`) untrack(() => setOrdner(`ein:${a}`)); });
@@ -162,8 +190,8 @@ function MailListe(m: Mitte): JSX.Element {
     { titel: 'Neue Mail', zeichen: 'neu', gruppe: 'Neu', haupt: true, handyPlus: true, tun: () => { m.onWahl(null); setDirektWahl(null); setEntwurf({ an: '', cc: '', betreff: '', text: signatur(), von: standardVon() }); } },
     ...mailKnoepfe(gewaehlt, direktWahl),
     // Wunsch 11.12.2026: die Liste nach Projekten gegliedert (gemerkt) – „ohne Projekt“ zuerst, darunter je Projekt, die neueste Mail bestimmt die Folge
-    { titel: 'Nur dieses Projekt', zeichen: 'filter', gruppe: 'Ansicht', an: nurProjekt(), gesperrt: !projektId(), hilfe: projektId() ? `Nur Mails zu ${projektName(projektId()!)} zeigen` : 'Erst oben ein Projekt wählen',
-      tun: () => { setNurProjekt(!nurProjekt()); merken('bp.mails.nurprojekt', nurProjekt()); } },
+    { titel: 'Nur dieses Projekt', zeichen: 'filter', gruppe: 'Ansicht', an: !!projektId() && reiter() === projektId(), gesperrt: !projektId(), hilfe: projektId() ? `Nur Mails zu ${projektName(projektId()!)} zeigen` : 'Erst oben ein Projekt wählen',
+      tun: () => reiterWaehlen(reiter() === projektId() ? 'alle' : projektId()!) },
     { titel: 'Nach Projekten', zeichen: 'projekte', gruppe: 'Ansicht', an: nachProjekten(), hilfe: 'Die Mails nach Projekten gliedern – ein Klick auf die Überschrift klappt ein Projekt zu', tun: () => { setNachProjekten(!nachProjekten()); merken('bp.mails.nachprojekten', nachProjekten()); } },
     // nach geänderten Regeln (16.12.2026): automatisch Zugeordnetes neu rechnen – von Hand Zugeordnetes bleibt; ein Schritt, Rückgängig
     { titel: 'Zuordnungen neu berechnen', zeichen: 'projekte', gruppe: 'Postfach', rechts: true, hilfe: 'Mails, die der Posteingang selbst einem Projekt zugeordnet hat, nach den heutigen Regeln neu zuordnen – von Hand Zugeordnetes bleibt',
@@ -200,6 +228,21 @@ function MailListe(m: Mitte): JSX.Element {
   };
   const tasteKlick = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (e.currentTarget as HTMLElement).click(); } };
   const gewaehlteEintraege = (ids: string[]) => mails().filter((x) => ids.includes(schluessel(x)));
+  /** Mails einem Projekt zuordnen (leer: ohne Projekt) – über „Projekt zuordnen“ oder per Drag & Drop auf ein Register; ein Schritt, Rückgängig */
+  const zuordnen = (l: Eintrag[], projekt: string) => {
+    if (!l.length) return;
+    const werte = { projekt: projekt || null, grund: projekt ? 'von Hand zugeordnet' : 'von Hand: ohne Projekt' };
+    ausfuehrenMehrere(l.map((x) => ('z' in x ? { objekt: 'eingang', art: 'aendern' as const, objektId: x.z.id, werte } : eintragAus(x.l, werte))), `${l.length} Mails zugeordnet`);
+    hinweis(`${l.length === 1 ? 'Mail' : `${l.length} Mails`} ${projekt ? `${projektName(projekt)} zugeordnet` : 'ohne Projekt'}.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+  };
+  // Drag & Drop auf ein Register (Wunsch 17.12.2026): die angefasste Mail – oder, ist sie mit anderen gewählt, alle gewählten – kommt in dieses Projekt
+  const [ablage, setAblage] = createSignal<string | null>(null);
+  const ziehen = (e: PointerEvent, x: Eintrag) => {
+    if (!schreiben || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    zeilenZiehen<string>({ start: e, ids: () => (auswahl.hat(schluessel(x)) ? [...auswahl.ids()] : [schluessel(x)]),
+      ziel: (ev) => { const r = registerUnter(ev); return r && r !== 'alle' ? r : null; }, onZug: (z) => setAblage(z ? z.ziel : null),
+      onAblegen: (z) => zuordnen(gewaehlteEintraege(z.ids).filter((y) => projektVon(y) !== (z.ziel === '-' ? '' : z.ziel)), z.ziel === '-' ? '' : z.ziel) });
+  };
   const befehle: AuswahlBefehl[] = [
     { titel: 'Als gelesen markieren', tun: (ids) => { for (const x of gewaehlteEintraege(ids)) gelesenSetzen(x, true); } },
     { titel: 'Als ungelesen markieren', tun: (ids) => { for (const x of gewaehlteEintraege(ids)) gelesenSetzen(x, false); } },
@@ -208,21 +251,17 @@ function MailListe(m: Mitte): JSX.Element {
         ausfuehrenMehrere(z.map((q) => ({ objekt: 'eingang', art: 'aendern' as const, objektId: q.id, werte: { erledigt: true } })), `${z.length} Mails erledigt`);
         hinweis(`${z.length} Mails erledigt.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); } },
       { titel: 'Projekt zuordnen', menue: (ids: string[]) => [...(projektId() ? [{ wert: projektId()!, titel: projektName(projektId()!) }] : []), OHNE_PROJEKT]
-        .map((o) => ({ titel: o.wert ? `Zu ${o.titel}` : 'Ohne Projekt', tun: () => {
-          const l = gewaehlteEintraege(ids);
-          ausfuehrenMehrere(l.map((x) => ('z' in x ? { objekt: 'eingang', art: 'aendern' as const, objektId: x.z.id, werte: { projekt: o.wert || null, grund: o.wert ? 'von Hand zugeordnet' : 'von Hand: ohne Projekt' } }
-            : eintragAus(x.l, { projekt: o.wert || null, grund: o.wert ? 'von Hand zugeordnet' : 'von Hand: ohne Projekt' }))), `${l.length} Mails zugeordnet`);
-          hinweis(`${l.length} Mails ${o.wert ? `${o.titel} zugeordnet` : 'ohne Projekt'}.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); } })) }] : []),
+        .map((o) => ({ titel: o.wert ? `Zu ${o.titel}` : 'Ohne Projekt', tun: () => zuordnen(gewaehlteEintraege(ids), o.wert) })) }] : []),
   ];
   const zeile = (x: Eintrag): JSX.Element => ('z' in x ? (
-          <div role="button" tabindex="0" class="ml-zeile" onKeyDown={tasteKlick} onContextMenu={(e) => menue(e, x)} classList={{ an: m.gewaehlt() === x.z.id, neu: x.z.werte.gelesen !== true, erledigt: x.z.werte.erledigt === true, markiert: auswahl.hat(schluessel(x)), 'mit-haken': auswahl.anzahl() > 0 }} onClick={(e) => { if (mehrfach(e, x)) return; setEntwurf(null); setDirektWahl(null); m.onWahl(x.z.id); }} onDblClick={() => setMailFenster({ z: x.z })}>
+          <div role="button" tabindex="0" class="ml-zeile" onKeyDown={tasteKlick} onContextMenu={(e) => menue(e, x)} onPointerDown={(e) => ziehen(e, x)} classList={{ an: m.gewaehlt() === x.z.id, neu: x.z.werte.gelesen !== true, erledigt: x.z.werte.erledigt === true, markiert: auswahl.hat(schluessel(x)), 'mit-haken': auswahl.anzahl() > 0 }} onClick={(e) => { if (mehrfach(e, x)) return; setEntwurf(null); setDirektWahl(null); m.onWahl(x.z.id); }} onDblClick={() => setMailFenster({ z: x.z })}>
             <span class="ml-kopf"><b>{vonText(x.z)}</b><small>{zeitText(x.z.werte.zeit)}{x.z.werte.anhaenge ? ' · 📎' : ''}</small></span>
             <span class="ml-betreff">{String(x.z.werte.betreff ?? '(ohne Betreff)')}</span>
             <small class="ml-projekt" classList={{ ohne: !x.z.werte.projekt }}>{x.z.werte.projekt ? projektName(String(x.z.werte.projekt)) : 'ohne Projekt – zuordnen'}{x.z.werte.erledigt === true ? ' · erledigt ✓' : ''}</small>
             <Show when={x.z.werte.stichworte}><small class="ml-stichworte">{woerter(String(x.z.werte.stichworte)).map((w) => `#${w}`).join(' ')}</small></Show>
             <Show when={auswahl.anzahl() > 0}><Haken auswahl={auswahl} id={schluessel(x)} name={String(x.z.werte.betreff ?? 'Mail')} reihe={reihe} /></Show>
           </div>) : (
-          <div role="button" tabindex="0" class="ml-zeile" onKeyDown={tasteKlick} onContextMenu={(e) => menue(e, x)} onDblClick={() => { const d = direktWahl(); if (d) setMailFenster({ d }); }} classList={{ an: direktWahl()?.mid === (x.l.quelle ?? x.l.id), neu: !liveIstGelesen(x.l), markiert: auswahl.hat(schluessel(x)), 'mit-haken': auswahl.anzahl() > 0 }}
+          <div role="button" tabindex="0" class="ml-zeile" onKeyDown={tasteKlick} onContextMenu={(e) => menue(e, x)} onPointerDown={(e) => ziehen(e, x)} onDblClick={() => { const d = direktWahl(); if (d) setMailFenster({ d }); }} classList={{ an: direktWahl()?.mid === (x.l.quelle ?? x.l.id), neu: !liveIstGelesen(x.l), markiert: auswahl.hat(schluessel(x)), 'mit-haken': auswahl.anzahl() > 0 }}
             onClick={(e) => { if (mehrfach(e, x)) return; m.onWahl(null); setEntwurf(null); setDirektWahl({ pf: pfVon(aktuell().slice(4)) ?? '', art: 'Posteingang', mid: x.l.quelle ?? x.l.id, kopf: `Von ${x.l.vonName || x.l.von} <${x.l.von}>`, betreff: x.l.betreff, zeit: x.l.zeit, live: x.l }); }}>
             <span class="ml-kopf"><b>{x.l.vonName || x.l.von}</b><small>{zeitText(x.l.zeit)}{x.l.anhaenge ? ' · 📎' : ''}</small></span>
             <span class="ml-betreff">{x.l.betreff || '(ohne Betreff)'}</span>
@@ -233,11 +272,14 @@ function MailListe(m: Mitte): JSX.Element {
   const gruppen = createMemo(() => {
     const G = new Map<string, Eintrag[]>();
     for (const x of mails()) { const p = 'z' in x ? String(x.z.werte.projekt ?? '') : (x.l.projekt ?? ''); G.set(p, [...(G.get(p) ?? []), x]); }
-    const neu = (x: Eintrag) => ('z' in x ? x.z.werte.gelesen !== true : !liveIstGelesen(x.l));
-    return [...G].map(([id, l]) => ({ id: id || '-', titel: id ? projektName(id) : 'Ohne Projekt', mails: l, neu: l.filter(neu).length }))
+    return [...G].map(([id, l]) => ({ id: id || '-', titel: id ? projektName(id) : 'Ohne Projekt', mails: l, neu: l.filter(istNeu).length }))
       .sort((a, b) => Number(b.id === '-') - Number(a.id === '-') || zeitVon(b.mails[0]!).localeCompare(zeitVon(a.mails[0]!)));
   });
   return (<>
+    <Show when={aktuell().startsWith('ein:')}>
+      <Registerleiste label="Projekte" register={register()} weitere={reiterDaten().weitere} wahl={reiter()} onWahl={reiterWaehlen} fest={2} ablage={ablage()}
+        onReihe={(ids) => { setReiterReihe(ids); merken('bp.mails.reiterreihe', ids); }} />
+    </Show>
     <div class="ml-liste">
       <Show when={aktuell().startsWith('aus:')} fallback={
         <Show when={nachProjekten()} fallback={<For each={mails()} fallback={leer()}>{zeile}</For>}>
@@ -312,8 +354,10 @@ function mailKnoepfe(z: () => Zeile | undefined, d: () => Direkt | null): Knopf[
     { titel: 'Weiterleiten', zeichen: 'senden', gruppe: 'Mail', tun: mitJederMail((x, i) => setEntwurf(antwort(x, 'weiter', i))) },
     ...(darf('eingang', 'schreiben') ? [
       { titel: 'Erledigt', zeichen: 'erledigt', gruppe: 'Bearbeiten', tun: mitMail((x) => ausfuehren({ objekt: 'eingang', art: 'aendern', objektId: x.id, werte: { erledigt: x.werte.erledigt !== true } }, x.werte.erledigt ? 'Mail wieder offen' : 'Mail erledigt')) },
-      { titel: 'Ungelesen', gruppe: 'Bearbeiten', tun: () => { const x = z(), l = d()?.live;
-        if (x) gelesenSetzen({ z: x }, false); else if (l) gelesenSetzen({ l }, false); else hinweis('Erst eine Mail anklicken.'); } },
+      // ein Knopf zum Umschalten (17.12.2026): zeigt, was ein Klick tut
+      (() => { const x = z(), l = d()?.live, an = x ? x.werte.gelesen === true : l ? liveIstGelesen(l) : true;
+        return { titel: an ? 'Ungelesen' : 'Gelesen', gruppe: 'Bearbeiten', hilfe: an ? 'Die Mail wieder als ungelesen markieren' : 'Die Mail als gelesen markieren',
+          tun: () => { if (x) gelesenSetzen({ z: x }, !an); else if (l) gelesenSetzen({ l }, !an); else hinweis('Erst eine Mail anklicken.'); } }; })(),
       { titel: 'To-do daraus', zeichen: 'aufgabe', gruppe: 'Bearbeiten', tun: mitMail(todoAusMail) },
     ] : []),
     { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: mitJederMail((x, i) => void mailDrucken(x, i, d())) },
@@ -369,7 +413,7 @@ const OHNE_PROJEKT = { wert: '', titel: '– ohne Projekt –' };
 function DirektLesen(p: { d: Direkt; imFenster?: boolean }): JSX.Element {
   const d = p.d;
   const [i] = createResource(() => d.mid, (mid) => ruf<Inhalt>(`/api/mail/inhalt?pf=${encodeURIComponent(d.pf)}&mid=${encodeURIComponent(mid)}${d.live ? `&mail=${encodeURIComponent(d.live.id)}` : ''}`)
-    .then((x) => { setGelesen({ id: `d:${mid}`, i: x }); if (d.live) setLiveGelesen((g) => ({ ...g, [d.live!.id]: true })); return x; }, (x: Error) => ({ text: d.live?.vorschau || x.message, anhaenge: [], an: [], cc: [], nurVorschau: true })));
+    .then((x) => { setGelesen({ id: `d:${mid}`, i: x }); if (d.live && gelesenVonSelbst()) setLiveGelesen((g) => ({ ...g, [d.live!.id]: true })); return x; }, (x: Error) => ({ text: d.live?.vorschau || x.message, anhaenge: [], an: [], cc: [], nurVorschau: true })));
   const projekte = () => lebende('projekt').map((x) => ({ wert: x.id, titel: projektName(x.id) })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true }));
   const zuordnen = (projekt: string) => { const l = d.live!;
     ausfuehren(eintragAus(l, { projekt: projekt || null, grund: projekt ? 'von Hand zugeordnet' : 'von Hand: ohne Projekt' }), projekt ? `Mail „${l.betreff}“ zugeordnet` : `Mail „${l.betreff}“ ohne Projekt`);

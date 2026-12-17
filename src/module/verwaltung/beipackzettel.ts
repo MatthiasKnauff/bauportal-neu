@@ -61,7 +61,7 @@ export const benutzer: ObjektModell = {
   ],
 };
 /** Was jede:r am eigenen Konto selbst einstellt (server: /api/konto/einstellung) – sonst ändert Benutzer nur die Verwaltung. */
-export const KONTO_FELDER = ['ablage_ohne_frage', 'ablage_nicht_fragen', 'funktion', 'telefon', 'mailsignatur', 'mailsignatur_html', 'erinnerung', 'mails', 'mails_bis', 'regeln_eingerichtet', 'schritte_aus', 'neu_gesehen', 'bauvorlage', 'beruf', 'kammer', 'kammernr', 'eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage'];   // Bauvorlage: App Bauantrag · Posteingang: Post & Vorgänge   // Bauvorlage: Felder der App Bauantrag
+export const KONTO_FELDER = ['ablage_ohne_frage', 'ablage_nicht_fragen', 'funktion', 'telefon', 'mailsignatur', 'mailsignatur_html', 'erinnerung', 'mails', 'mails_bis', 'regeln_eingerichtet', 'schritte_aus', 'neu_gesehen', 'bauvorlage', 'beruf', 'kammer', 'kammernr', 'eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage', 'mail_gelesen'];   // Bauvorlage: App Bauantrag · Posteingang: Post & Vorgänge   // Bauvorlage: Felder der App Bauantrag
 
 export const recht: ObjektModell = {
   name: 'recht',

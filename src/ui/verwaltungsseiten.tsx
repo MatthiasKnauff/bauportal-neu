@@ -263,7 +263,7 @@ export function MeinKonto() {
 }
 /** Wann das Postfach gelesen wird (Rhythmus, Uhrzeit, Tage in „Alles offen“) – in Mein Konto und am Mail-Widget der Startseite (Wunsch 10.12.2026). */
 export function PosteingangEinstellung() {
-  return <For each={['eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? (n === 'eingang_rhythmus' ? 'tag' : n === 'eingang_uhrzeit' ? '08:00' : 1)}
+  return <For each={['eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage', 'mail_gelesen']}>{(n) => <FeldEingabe feld={modell('benutzer').felder.find((f) => f.name === n)!} wert={sicht.benutzer?.[ich().id]?.werte[n] ?? ({ eingang_rhythmus: 'tag', eingang_uhrzeit: '08:00', eingang_tage: 1, mail_gelesen: 'oeffnen' } as Record<string, string | number>)[n]!}
     onWert={(w) => void kontoEinstellung(n, w)} />}</For>;
 }
 /** Mein Konto → E-Mail-Signatur (wie bisher): eigene als Text mit Platzhaltern, wahlweise als HTML aus Outlook/Word eingefügt (hat Vorrang in der Mail). */

@@ -24,8 +24,10 @@ export function zeilenZiehen<Z>(o: {
   zu?: (ev: PointerEvent) => string | null; aufklappen?: (id: string) => void;
   /** rollt am oberen/unteren Rand mit */
   rollen?: HTMLElement;
+  /** Stellschraube „waagerecht“ (17.12.2026, Register nebeneinander): gezogen wird ab ein paar Pixeln Weg zur Seite */
+  waagerecht?: boolean;
 }): void {
-  const y0 = o.start.clientY;
+  const y0 = o.start.clientY, x0 = o.start.clientX;
   let zug: Zug<Z> | null = null, ids: string[] | null = null, letzte: PointerEvent | null = null;
   let warten: { id: string; uhr: ReturnType<typeof setTimeout> } | null = null;
   const stillhalten = (ev: PointerEvent) => {
@@ -36,7 +38,7 @@ export function zeilenZiehen<Z>(o: {
   };
   const bewegt = (ev: PointerEvent) => {
     letzte = ev;
-    if (!ids) { if (Math.abs(ev.clientY - y0) < SCHWELLE) return; ids = o.ids(); }
+    if (!ids) { if (Math.abs(o.waagerecht ? ev.clientX - x0 : ev.clientY - y0) < SCHWELLE) return; ids = o.ids(); }
     const z = o.ziel(ev);
     if (z !== null) { zug = { ids, ziel: z, kopie: ev.ctrlKey || ev.metaKey }; o.onZug(zug); }
     stillhalten(ev);

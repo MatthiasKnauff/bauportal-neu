@@ -143,7 +143,8 @@ await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); 
 // LPh 2 halb erbracht → 2. Abschlag zieht den ersten ab
 await a.getByRole('tab', { name: 'Aufträge', exact: true }).click(); await a.waitForTimeout(700);
 { const ne = a.locator('.ho-links-auftrag', { hasText: 'Neubau EFH' }); if (await ne.count()) await ne.click(); await a.waitForTimeout(400); }
-ok(/Neubau EFH/.test(await a.locator('.ho-links-titel').innerText().catch(() => '')) && await a.locator('.ho-links-stufe').count() === 6, 'links wie bisher: der gewählte Auftrag mit seinen sechs Stufen');
+{ const H = (await S()).honorar_auftrag.filter((x) => !x.geloescht), ne = H.find((y) => /Neubau EFH/.test(y.werte.name));
+  ok(await a.locator('.ho-links-auftrag.gewaehlt', { hasText: 'Neubau EFH' }).count() === 1 && await a.locator('.ho-links-auftrag').count() === H.filter((x) => x.werte.projekt === ne?.werte.projekt).length, 'links: alle Aufträge des Projekts untereinander, der gewählte markiert (17.12.2026)'); }
 const e2 = karte.getByLabel('erbracht Vorplanung'); await e2.fill('50'); await e2.press('Tab'); await a.waitForTimeout(400);
 await karte.getByRole('button', { name: 'Abschlag anlegen' }).click(); await a.waitForTimeout(600);
 const r2 = (await S()).honorar_rechnung.find((x) => x.werte.titel === '2. Abschlagsrechnung');
@@ -159,6 +160,12 @@ await a.locator('.ho-mitte .abfolge.pfeile button', { hasText: 'Abrechnung' }).c
   ok(/über uns/.test(t) && /800,00 €/.test(t) && /1\.000,00 €/.test(t) && await zf.locator('.fehler-text').count() === 1 && /noch nicht weiterberechnet/.test(t), 'am Auftrag (wie bisher Tabelle): Fachplaner, Rechnungen über dem Auftrag rot ' + t.replace(/\s+/g, ' '));
   await zf.click(); await a.waitForTimeout(300);
   ok(await a.locator('.ho-mitte .ho-fremd-auf').getByLabel('Zuschlag (%)').count() === 1 && /Rechnung T-1/.test(await a.locator('.ho-mitte .ho-fremd-auf').innerText()), 'aufgeklappt: Angaben zum Ändern und die Rechnungen');
+  // ＋ Rechnung gleich am Auftrag (17.12.2026): neue Fachplaner-Rechnung, aufgeklappt zum Ausfüllen – kein Sprung in eine andere Ansicht
+  const vor = (await S()).honorar_fremd_re.filter((x) => !x.geloescht && x.werte.fremd === fp).length;
+  await a.locator('.ho-mitte .ho-fremd-auf').getByRole('button', { name: '＋ Rechnung' }).click(); await a.waitForTimeout(500);
+  const fr2 = (await S()).honorar_fremd_re.filter((x) => !x.geloescht && x.werte.fremd === fp);
+  ok(fr2.length === vor + 1 && await a.locator('.ho-mitte .ho-fremd-auf').getByLabel('Rechnungsnummer').count() === 1 && await a.locator('.ho-mitte .abfolge.pfeile').count() === 1, '＋ Rechnung am Auftrag: neue Fachplaner-Rechnung aufgeklappt, man bleibt im Auftrag');
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_fremd_re', art: 'loeschen', objektId: fr2.find((x) => x.id !== fr).id }] } }); await a.waitForTimeout(400);
   await zf.click(); await a.waitForTimeout(200); }
 await a.getByRole('tab', { name: 'Rechnungen', exact: true }).click(); await a.waitForTimeout(700);
 await a.locator('.platz-mitte tbody tr', { hasText: '2. Abschlagsrechnung' }).click(); await a.waitForTimeout(400);
@@ -179,6 +186,7 @@ await uk.getByRole('button', { name: /In ein Projekt übernehmen|Projekt wählen
 { const s = await S(); ok(s.honorar_auftrag.some((x) => x.werte.name === 'Anbau Garage' && x.werte.status === 'angebot' && x.werte.kosten === 100000) && !(s.honorar_ueberschlag ?? []).some((x) => !x.geloescht), 'übernommen: Auftrag im Stand Angebot, Überschlag weg'); }
 // Übersicht über alle Projekte (Entscheidung 15.12.2026): Stufen mit Zahl, Anfrage ohne Projekt, Klick zeigt die Karte mit den Stufen
 await a.getByRole('tab', { name: 'Übersicht', exact: true }).click(); await a.waitForTimeout(700);
+ok(await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Anfrage ohne Projekt', exact: true }).count() === 1, 'Übersicht: Menüleiste wie unter Aufträge, „Anfrage ohne Projekt“ (17.12.2026)');
 { const u = a.locator('.ho-uebersicht'); ok(await u.count() === 1 && /Musterprojekt/.test(await u.innerText()) && /Angebot/.test(await u.innerText()), 'Übersicht: Aufträge aus den Projekten mit Stufe');
   const an = crypto.randomUUID(); await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_auftrag', art: 'anlegen', objektId: an, werte: { name: 'Kita Holsterhausen', status: 'anfrage', anfrage_datum: '2026-12-01', art: 'hoai' } }] } });
   const ok1 = (await (await a.request.post(B + '/api/befehle', { data: { befehle: [] } })).ok()); void ok1; await a.waitForTimeout(1200);

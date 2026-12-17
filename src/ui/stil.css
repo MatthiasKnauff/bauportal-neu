@@ -3724,7 +3724,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ho-block { border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); background: var(--flaeche); padding: calc(14 * var(--px)) calc(18 * var(--px)); }
 .ho-block > h3:first-child, .ho-block h4:first-child { margin-top: 0; }
 .ho-links { display: flex; flex-direction: column; gap: calc(10 * var(--px)); padding: calc(4 * var(--px)) 0; }
-.ho-links-gruppe h4 { margin: 0 0 calc(4 * var(--px)); font-size: calc(11 * var(--px)); text-transform: uppercase; letter-spacing: .04em; color: var(--text-still); }
 .ho-links-auftrag { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; font: inherit; color: var(--text); background: none; border: 0; border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(6 * var(--px)) calc(8 * var(--px)); cursor: pointer; }
 .ho-links-auftrag:hover { background: var(--still-hell); } .ho-links-auftrag.gewaehlt { background: var(--akzent-hell); font-weight: 600; }
 .ho-links-auftrag small { font-weight: 400; font-size: calc(12 * var(--px)); }
@@ -3755,13 +3754,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .bt-kacheln .bt-kachel .anzahl { color: var(--f); } .bt-kacheln .bt-kachel .anzahl.null { color: color-mix(in srgb, var(--f) 35%, var(--flaeche)); }
 .bt-kacheln .bt-anwesend { --f: #2e7d32; } .bt-kacheln .bt-notiz { --f: #7c3aed; } .bt-kacheln .bt-fotos { --f: #c77700; }
 .bt-kacheln .bt-mangel { --f: #c62828; } .bt-kacheln .bt-aufgabe { --f: #1d4ed8; } .bt-kacheln .bt-weisung { --f: #0e7490; }
-.ho-links-gew { display: flex; flex-direction: column; gap: calc(2 * var(--px)); margin-bottom: calc(6 * var(--px)); }
-.ho-links-titel { display: flex; flex-direction: column; font-weight: 700; padding: calc(8 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--akzent-hell); }
-.ho-links-titel small { font-weight: 400; }
-.ho-links-stufe { display: flex; align-items: center; gap: calc(10 * var(--px)); width: 100%; text-align: left; font: inherit; color: var(--text); background: none; border: 0; border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(6 * var(--px)) calc(10 * var(--px)); cursor: pointer; }
-.ho-links-stufe:hover { background: var(--still-hell); } .ho-links-stufe.hier { background: var(--akzent-hell); font-weight: 600; }
-.ho-links-punkt { display: inline-grid; place-items: center; width: calc(24 * var(--px)); height: calc(24 * var(--px)); border-radius: calc(calc(7 * var(--px)) * var(--rund)); background: var(--still-hell); color: var(--text-still); font-size: calc(13 * var(--px)); }
-.ho-links-stufe.fertig .ho-links-punkt { background: var(--gut-hell, #e8f5e9); color: var(--gut, #2e7d32); } .ho-links-stufe.jetzt .ho-links-punkt { background: var(--akzent); color: #fff; }
 .zh-team { overflow-x: auto; }   /* Monat mit einer Spalte je Tag: am Handy seitlich rollen (Ausnahme wie die Bieterspalten) */
 
 /* Feld als Schieber (Stellschraube regler) */
@@ -3913,3 +3905,16 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .zt-artfrage { position: fixed; z-index: 50; }
 .la-knoten.la-leer { cursor: default; border-style: dashed; color: var(--text-still); background: transparent; }
 .la-geschwister { display: flex; gap: calc(8 * var(--px)); align-items: center; margin: calc(6 * var(--px)) 0; }
+/* Baustein Registerleiste (17.12.2026, Variante B): eine Zeile Register, was nicht passt, steht unter „weitere …“ – nie ein Rollbalken */
+.registerleiste { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 2px; height: calc(31 * var(--px)); overflow: hidden; flex: none; border-bottom: 2px solid var(--akzent); padding: 0 calc(4 * var(--px)); }
+.registerleiste.mit-mehr { padding-right: calc(150 * var(--px)); position: relative; }
+.registerleiste > button { flex: none; display: inline-flex; align-items: baseline; gap: calc(5 * var(--px)); max-width: calc(190 * var(--px)); margin-top: calc(4 * var(--px)); border: 1px solid var(--rand); border-bottom: 0;
+  border-radius: calc(6 * var(--px)) calc(6 * var(--px)) 0 0; background: var(--still-hell); padding: calc(4 * var(--px)) calc(10 * var(--px)); font: inherit; font-size: calc(12.5 * var(--px)); color: var(--text); cursor: pointer; white-space: nowrap; }
+.registerleiste > button.ziehbar { touch-action: none; }
+.registerleiste-titel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.registerleiste > button small { color: var(--text-still); font-size: calc(11 * var(--px)); } .registerleiste > button small.neu { color: var(--akzent); font-weight: 700; }
+.registerleiste > button:hover { background: var(--still); }
+.registerleiste > button.an { background: var(--akzent); border-color: var(--akzent); color: #fff; font-weight: 600; } .registerleiste > button.an small { color: #fff; }
+.registerleiste > button.linie-vor { box-shadow: inset 3px 0 0 var(--akzent); } .registerleiste > button.linie-nach { box-shadow: inset -3px 0 0 var(--akzent); }
+.registerleiste-mehr { position: absolute; right: calc(4 * var(--px)); bottom: calc(3 * var(--px)); max-width: calc(144 * var(--px)); }
+.registerleiste > button.ablage { outline: 2px dashed var(--akzent); outline-offset: -2px; background: var(--akzent-hell); color: var(--akzent); }

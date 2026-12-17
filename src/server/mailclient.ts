@@ -74,13 +74,15 @@ export function mailclientRouten(app: FastifyInstance, e: { db: Db; register: Mo
   // eine Mail lesen: aus dem Posteingang des Bauportals (id) oder direkt aus einem Ordner des Postfachs (pf + mid: Gesendet, Posteingang ohne Eintrag)
   app.get('/api/mail/inhalt', { preHandler: e.nurAngemeldet }, async (req) => {
     const q = req.query as { id?: string; pf?: string; mid?: string; mail?: string };
+    // beim Öffnen gelesen – außer die Person setzt „gelesen“ nur über den Knopf (Mein Konto → Posteingang, 17.12.2026)
+    const vonSelbst = (await db.query('select mail_gelesen from o_benutzer where id = $1', [req.benutzer!.id])).rows[0]?.mail_gelesen !== 'knopf';
     if (q.pf) {
       const p = await meins(req.benutzer!, q.pf), i = await mailInhalt(db, register, p.id, String(q.mid ?? ''), false);
-      if (q.mail) await gelesenSetzen(req.benutzer!.id, q.mail, true);
+      if (q.mail && vonSelbst) await gelesenSetzen(req.benutzer!.id, q.mail, true);
       return { ...i, nurVorschau: false };
     }
     const wer = req.benutzer!, { m, p } = await eingang(wer, q.id);
-    if (!m.gelesen) {
+    if (!m.gelesen && vonSelbst) {
       await befehlAusfuehren(db, register, wer, { id: randomUUID(), herkunft: 'mailclient', objekt: 'eingang', art: 'aendern', objektId: m.id, werte: { gelesen: true } });
       e.nachBefehlen();
     }

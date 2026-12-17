@@ -236,7 +236,7 @@ function FachplanerAmAuftrag(p: { z: Zeile; mitNeu?: boolean }) {
   const [auf, setAuf] = createSignal<Set<string>>(new Set());
   const klapp = (id: string) => { const n = new Set(auf()); if (n.has(id)) n.delete(id); else n.add(id); setAuf(n); };
   const neu = () => { const id = neueKennung(); ausfuehren({ objekt: 'honorar_fremd', art: 'anlegen', objektId: id, werte: { auftrag: p.z.id, projekt: p.z.werte.projekt ?? null, leistung: 'Fachplanung', beauftragt: 'buero', weiter: 'zuschlag', zuschlag_p: zahl(einstellung().fremd_zuschlag) } }, 'Fachplaner:in');
-    springeZu('honorar_fremd', id, { modul: 'honorar', ansicht: 'fachplaner' }); };
+    klapp(id); };   // bleibt im Auftrag (17.12.2026: vorher Sprung in die Ansicht „Fachplaner“ – man kam nicht zurück): die neue Zeile steht aufgeklappt zum Ausfüllen
   const summe = (k: 'ein' | 'weiter' | 'offen') => l().filter((x) => x.f.beauftragt !== 'bauherr').reduce((s, x) => s + x[k], 0);
   return <Show when={l().length || p.mitNeu}>
     <div class="reihe ho-re-kopf"><h4>Fachplaner:in & Fremdleistungen</h4><Show when={l().length}><span class="still-text klein-text">über uns: Auftrag {euro(l().filter((x) => x.f.beauftragt !== 'bauherr').reduce((s, x) => s + (x.f.auftrag_netto ?? 0), 0))} · eingegangen {euro(summe('ein'))} · weiterberechnet {euro(summe('weiter'))} · offen {euro(summe('offen'))}</span></Show></div>
@@ -253,8 +253,12 @@ function FachplanerAmAuftrag(p: { z: Zeile; mitNeu?: boolean }) {
             <td>{x.stand}</td></tr>
           <Show when={auf().has(x.f.id) && sicht.honorar_fremd?.[x.f.id]}>{(z) => <tr class="ho-fremd-auf"><td colSpan={8}>
             <Detailkarte modell={modell('honorar_fremd')} zeile={z()} ohneKopf ohneRahmen breit verborgen={['projekt', 'auftrag']} />
-            <Show when={x.rs.length}><ul class="ho-fremd-re"><For each={x.rs}>{(r) => <li><button type="button" class="verweis" onClick={() => springeZu('honorar_fremd_re', r.id, { modul: 'honorar', ansicht: 'fremdrechnungen' })}>
-              Rechnung {r.nr || '–'}{r.datum ? ` vom ${datumText(r.datum)}` : ''} · {euro(r.netto)} · {r.status}{r.re ? ' · weiterberechnet' : ''}</button></li>}</For></ul></Show>
+            {/* die Rechnungen dieser Fachplaner:in gleich hier (17.12.2026: vorher Sprung in die Ansicht „Fachplaner-Rechnungen“) – aufklappen zum Ausfüllen */}
+            <Show when={x.rs.length}><ul class="ho-fremd-re"><For each={x.rs}>{(r) => <li><button type="button" class="verweis" aria-expanded={auf().has(r.id)} onClick={() => klapp(r.id)}>
+              {auf().has(r.id) ? '▾' : '▸'} Rechnung {r.nr || '–'}{r.datum ? ` vom ${datumText(r.datum)}` : ''} · {euro(r.netto)} · {r.status}{r.re ? ' · weiterberechnet' : ''}</button>
+              <Show when={auf().has(r.id) && sicht.honorar_fremd_re?.[r.id]}>{(rz) => <Detailkarte modell={modell('honorar_fremd_re')} zeile={rz()} ohneKopf ohneRahmen breit verborgen={['projekt', 'fremd']} />}</Show></li>}</For></ul></Show>
+            <Show when={darf('honorar_fremd_re', 'schreiben')}><button type="button" class="knopf klein" onClick={() => { const id = neueKennung();
+              ausfuehren({ objekt: 'honorar_fremd_re', art: 'anlegen', objektId: id, werte: { fremd: x.f.id, projekt: p.z.werte.projekt ?? null, status: 'eingang', weiter: true, datum: heuteIso() } }, 'Fachplaner-Rechnung'); klapp(id); }}>＋ Rechnung</button></Show>
           </td></tr>}</Show>
         </>}</For></tbody></table>
     </Show>
@@ -580,7 +584,8 @@ export const HONORAR_MITTE: Record<string, Anpassung> = {
   // Übersicht: dieselbe Karte wie unter „Aufträge“ (Stufen, Angebot als PDF), neu ohne Projekt möglich
   'honorar.uebersicht': { mitte: (m) => <HonorarUebersicht {...m} />, ohneDetails: true,   // ein Klick öffnet den Auftrag unter „Aufträge“ (wie bisher groß in der Mitte)
     kartenOben: (z) => <Stufen z={z} />, kartenReiter: (z) => [{ titel: 'Angebot (PDF)', inhalt: () => <DruckBlatt ausdruck="honorar.angebot" objekt={z.id} /> }],
-    neuTitel: 'Anfrage', neuVorgabe: (v, schon) => HONORAR_MITTE['honorar.auftraege']!.neuVorgabe!(v, schon) },
+    // Entscheidung 17.12.2026: Menüleiste wie unter „Aufträge“; neu angelegt wird hier ohne Projekt – so heißt der Knopf auch
+    neuTitel: 'Anfrage ohne Projekt', neuVorgabe: (v, schon) => HONORAR_MITTE['honorar.auftraege']!.neuVorgabe!(v, schon) },
   'honorar.auftraege': {
     // wie bisher (15.12.2026): der Auftrag groß in der Mitte, links die Aufträge nach Stufe, rechts das PDF – zeichnet sich bei jeder Änderung neu
     mitte: (m) => <HonorarAuftraegeMitte {...m} />, links: (m) => <HonorarAuftraegeLinks {...m} />,
@@ -644,40 +649,28 @@ export function HonorarAuftraegeMitte(mp: Mitte): JSX.Element {
     <Show when={z()} keyed fallback={<div class="leer-hinweis"><h3>Hier gibt es noch keine Anfrage und keinen Auftrag</h3><p class="still-text">Neu anlegen – nach HOAI, nach Aufwand oder pauschal: „Anfrage“ oben.</p></div>}>{(a) => <AuftragMitte z={a} />}</Show>
   </>;
 }
-/** Links (wie bisher): die Aufträge nach Stufe, die offenen zuerst; unten die abgelegten Überschläge. */
+/** Links (Wunsch 17.12.2026): alle Aufträge des Projekts untereinander, egal in welcher Stufe – der gewählte markiert; die Stufen stehen nur
+ *  einmal, in der Abfolge-Leiste der Mitte (vorher wie im alten Bauportal: der gewählte oben mit eigener Stufenliste, die anderen nach Stufe gruppiert). */
 export function HonorarAuftraegeLinks(mp: Mitte): JSX.Element {
-  // wie bisher: oben der gewählte Auftrag mit seinen Stufen (Klick zeigt den Schritt), darunter die anderen nach Stufe
-  const gew = () => { const id = mp.gewaehlt(); return id ? sicht.honorar_auftrag?.[id] : undefined; };
-  const gruppen = () => STATUS.map(([k, t]) => ({ k, t, l: mp.zeilen().filter((z) => z.id !== gew()?.id && String(z.werte.status || 'anfrage') === k) })).filter((g) => g.l.length);
   const ueberschlaege = () => lebende('honorar_ueberschlag').length;
-  const stufenLinks = (z: Zeile) => { const st = String(z.werte.status || 'anfrage'), cur = st === 'abgelehnt' ? 'angebot' : st, c = STUFEN.findIndex(([k]) => k === cur);
-    const zeig = () => gezeigterSchritt(z);
-    return STUFEN.map(([k, t], i) => ({ k, t, fertig: i < c, jetzt: i === c, hier: zeig() === k, wahl: () => setGezeigt({ ...gezeigt(), [z.id]: { s: k, bei: st } }) })); };
   return (
-    <nav class="ho-links" aria-label="Aufträge nach Stufe">
-      <Show when={gew()}>{(z) => <div class="ho-links-gew">
-        <div class="ho-links-titel">{z().werte.projekt ? `${projektKurz(z().werte.projekt)} ` : ''}{String(z().werte.name ?? '')}</div>   {/* wie bisher: „A481 Architektenleistungen LPh 1–9“ */}
-        <For each={stufenLinks(z())}>{(x) => <button type="button" class="ho-links-stufe" classList={{ fertig: x.fertig, jetzt: x.jetzt, hier: x.hier }} onClick={x.wahl}>
-          <span class="ho-links-punkt" aria-hidden="true">{x.fertig ? '✓' : '○'}</span>{x.t}</button>}</For>
-      </div>}</Show>
-      <For each={gruppen()}>{(g) => <div class="ho-links-gruppe">
-        <h4>{g.t}</h4>
-        <For each={g.l}>{(z) => <LinksAuftrag z={z} onWahl={() => mp.onWahl(z.id)} />}</For>
-      </div>}</For>
+    <nav class="ho-links" aria-label="Aufträge">
+      <For each={mp.zeilen()}>{(z) => <LinksAuftrag z={z} gewaehlt={mp.gewaehlt() === z.id} onWahl={() => mp.onWahl(z.id)} />}</For>
       <Show when={ueberschlaege()}><button type="button" class="verweis ho-links-ue" onClick={() => appOeffnen('honorar', 'ueberschlag')}>💼 Abgelegte Überschläge ({ueberschlaege()})</button></Show>
     </nav>
   );
 }
-/** Ein Auftrag in der Liste links (wie bisher): Name und Projekt, rechts der kurze Hinweis der Stufe – oder „!“, wenn der Aufwand laut
+/** Ein Auftrag in der Liste links: Bezeichnung, darunter Stufe und Projekt, rechts der kurze Hinweis der Stufe – oder „!“, wenn der Aufwand laut
  *  Zeiten über dem Honorar liegt (die Warnungen beim Darüberfahren). */
-function LinksAuftrag(p: { z: Zeile; onWahl: () => void }): JSX.Element {
+function LinksAuftrag(p: { z: Zeile; gewaehlt: boolean; onWahl: () => void }): JSX.Element {
   const { k } = honorarVon(() => p.z);
   const h = () => honorarKurz(p.z.werte, heuteIso(), lebendeMit('honorar_version', 'auftrag', p.z.id).length);
   const warn = () => k().warnungen;
-  return <button type="button" class="ho-links-auftrag" onClick={() => p.onWahl()}>
-    <span class="ho-links-zeile">{String(p.z.werte.name ?? '')}<Show when={warn().length || h().kurz}>
+  const stufe = () => STATUS.find(([s]) => s === String(p.z.werte.status || 'anfrage'))?.[1] ?? '';
+  return <button type="button" class="ho-links-auftrag" classList={{ gewaehlt: p.gewaehlt }} aria-current={p.gewaehlt ? 'true' : undefined} onClick={() => p.onWahl()}>
+    <span class="ho-links-zeile">{String(p.z.werte.name ?? '').trim() || 'ohne Bezeichnung'}<Show when={warn().length || h().kurz}>
       <b class="ho-links-hinweis" classList={{ gefahr: !!warn().length }} title={warn().length ? warn().join('\n') : h().lang}>{warn().length ? '!' : h().kurz}</b></Show></span>
-    <small class="still-text">{projektKurz(p.z.werte.projekt)}</small></button>;
+    <small class="still-text">{stufe()} · {projektKurz(p.z.werte.projekt)}</small></button>;
 }
 const projektKurz = (id: unknown) => { const p = id ? sicht.projekt?.[String(id)] : undefined; return p ? String(p.werte.nummer || String(p.werte.name ?? '').split(' ')[0]) : 'ohne Projekt'; };
 /** Rechts das PDF wie bisher: bis zum Auftrag das Angebot, danach der Vertrag. */

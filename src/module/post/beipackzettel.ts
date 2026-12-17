@@ -202,9 +202,9 @@ export const aufgabe: ObjektModell = {
 export const eingang: ObjektModell = {
   name: 'eingang', titel: 'Mail', titelMehrzahl: 'Posteingang', anzeigeFeld: 'betreff', sortierFeld: 'zeit', eigenFeld: 'benutzer',
   rechte: { lesen: OHNE_GAST, schreiben: OHNE_GAST, loeschen: OHNE_GAST },
-  // eine eingegangene Mail ist, wie sie kam (Wunsch 15.12.2026): Betreff, Absender, Eingang, Text, Anhänge, Postfach sind fest – zuordnen (Projekt,
+  // eine eingegangene Mail ist, wie sie kam (Wunsch 15.12.2026): Betreff, Absender, Eingang, Text, Anhänge, Postfach sind fest – zuordnen (Projekt mit Grund,
   // Vorgang, To-do, erledigt) bleibt; der Server selbst (System) schreibt sie weiter
-  sperre: { einmal: [['zeit', 'betreff', 'von_name', 'von', 'vorschau', 'anhaenge', 'postfach', 'grund']] },
+  sperre: { einmal: [['zeit', 'betreff', 'von_name', 'von', 'vorschau', 'anhaenge', 'postfach']] },
   felder: [
     { name: 'benutzer', titel: 'Für', art: 'verweis', ziel: 'benutzer', pflicht: true, verborgen: true },
     { name: 'betreff', titel: 'Betreff', art: 'text', inListe: true, breite: 320, gruppe: 'Mail' },
@@ -249,6 +249,8 @@ export const post: Beipackzettel = {
     { name: 'eingang_uhrzeit', titel: 'Uhrzeit (hh:mm)', art: 'text', gruppe: 'Posteingang', verborgen: true },
     { name: 'eingang_tage', titel: 'Tage in „Alles offen“ (ohne Wochenende)', art: 'zahl', gruppe: 'Posteingang', verborgen: true },
     { name: 'eingang_stand', titel: 'Zuletzt gelesen', art: 'text', verborgen: true },
+    // Wunsch 17.12.2026: „gelesen“ beim Öffnen von selbst (ab Werk) oder nur über den Knopf „Gelesen“
+    { name: 'mail_gelesen', titel: 'Mails als gelesen markieren', art: 'auswahl', alsListe: true, optionen: [{ wert: 'oeffnen', titel: 'beim Öffnen von selbst' }, { wert: 'knopf', titel: 'nur über den Knopf „Gelesen“' }], gruppe: 'Posteingang', verborgen: true },
   ] }, { objekt: 'mailserver', felder: [
     { name: 'eingang_fuer', titel: 'Posteingang des Büro-Postfachs sehen', art: 'mehrfach', ziel: 'benutzer', gruppe: 'Posteingang' },
     // wie bisher: das eigene Postfach jeder Person über die App des Büros (Adresse aus dem Benutzerkonto) – ohne Anmeldung; wer selbst eins
