@@ -5,7 +5,7 @@ import { handy } from './unterbau/geraet';
 import { DruckBlatt } from './druck';
 import { For, Show, createEffect, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { LPH, MWST, STATUS, weiterberechnen, honorarHinweis, honorarKurz, abrechnung, anrechenbar, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
+import { LPH, MWST, STATUS, weiterberechnen, honorarHinweis, honorarKurz, kostenQuelle, abrechnung, anrechenbar, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
 import { HONORAR_EINSTELLUNG_ID, RE_TEXT, VERSION_FELDER } from '../module/honorar/beipackzettel';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { standLesen, versionsStand, type Stand } from '../module/honorar/druck';
@@ -339,14 +339,32 @@ function RechnungKarte(p: { r: Zeile }) {
   );
 }
 
-/** Anrechenbare Kosten aus der gültigen Kostenermittlung (wie bisher): KG 300 + KG 400 nach § 33 Abs. 2. */
+/** Anrechenbare Kosten aus der gültigen Kostenermittlung (wie bisher): KG 300 + KG 400 nach § 33 Abs. 2. Sie folgen ihr, solange am Auftrag kein
+ *  eigener Wert steht (leer oder mit Herkunft „aus der Kostenermittlung“) und noch keine Rechnung gestellt ist – nachgezogen, wenn der Auftrag
+ *  gezeigt wird (wie bisher beim Öffnen). Danach: von Hand eingetragen = eigener Wert (↺ folgt wieder), gestellt = festgehalten. */
+const nachgezogen = new Set<string>();   // je Auftrag und Betrag einmal – ein Rückgängig wird nicht gleich wieder überschrieben
 function KostenAusBaukosten(p: { z: Zeile }) {
   const st = () => festerStand(String(p.z.werte.projekt ?? '')), name = () => String(kostenVersionen(String(p.z.werte.projekt ?? ''))[0]?.werte.name ?? '');
   const betrag = () => { const x = st(); return x ? anrechenbar(x.ergebnis.kg300, x.ergebnis.kg400) : 0; };
-  return <Show when={st() && betrag() && darf('honorar_auftrag', 'schreiben')}>
-    <p class="klein-text"><button type="button" class="knopf klein" title="KG 300 voll, KG 400 bis 25 % voll, darüber zur Hälfte (§ 33 Abs. 2)"
-      onClick={() => setzen(p.z, { kosten: betrag(), kosten_info: `Kostenermittlung „${name()}“: KG 300 ${euro0(st()!.ergebnis.kg300)} + KG 400 ${euro0(st()!.ergebnis.kg400)} (§ 33 Abs. 2)` }, 'Anrechenbare Kosten aus der Kostenermittlung')}>
-      Aus der Kostenermittlung: {euro0(betrag())}</button>{zahl(p.z.werte.kosten) && Math.abs(zahl(p.z.werte.kosten) - betrag()) > 1 ? <span class="still-text"> – steht anders am Auftrag</span> : ''}</p>
+  const fest = () => lebendeMit('honorar_rechnung', 'auftrag', p.z.id).some((r) => r.werte.status === 'gestellt' || r.werte.status === 'bezahlt');
+  const quelle = () => kostenQuelle(p.z.werte.kosten, p.z.herkunft?.kosten, fest());
+  const folgt = () => quelle() === 'kosten';
+  const anders = () => Math.abs(zahl(p.z.werte.kosten) - betrag()) > 0.5;
+  const uebernehmen = (titel: string) => ausfuehren({ objekt: 'honorar_auftrag', art: 'aendern', objektId: p.z.id, herkunft: 'kosten',
+    werte: { kosten: betrag(), kosten_info: `Kostenermittlung „${name()}“: KG 300 ${euro0(st()!.ergebnis.kg300)} + KG 400 ${euro0(st()!.ergebnis.kg400)} (§ 33 Abs. 2)` } }, titel);
+  createEffect(() => {
+    if (p.z.werte.art !== 'hoai' || !st() || !betrag() || !folgt() || !anders() || !darf('honorar_auftrag', 'schreiben')) return;
+    const k = `${p.z.id}:${betrag()}`; if (nachgezogen.has(k)) return; nachgezogen.add(k);
+    uebernehmen('Anrechenbare Kosten folgen der Kostenermittlung');
+  });
+  return <Show when={st() && betrag()}>
+    <Show when={!fest()} fallback={<p class="klein-text still-text">festgehalten – Rechnung gestellt{anders() ? ` · die Kostenermittlung sagt jetzt ${euro0(betrag())}` : ''}</p>}>
+      <Show when={!folgt() && darf('honorar_auftrag', 'schreiben')}>
+        <p class="klein-text"><button type="button" class="knopf klein" title="Wieder der Kostenermittlung folgen – KG 300 voll, KG 400 bis 25 % voll, darüber zur Hälfte (§ 33 Abs. 2)"
+          onClick={() => uebernehmen('Anrechenbare Kosten wieder aus der Kostenermittlung')}>↺ {euro0(betrag())} aus der Kostenermittlung</button>
+          <span class="still-text"> – am Auftrag steht ein eigener Wert</span></p>
+      </Show>
+    </Show>
   </Show>;
 }
 

@@ -61,6 +61,12 @@ export function honorarKurz(w: Record<string, unknown>, heute: string, versionen
   if (st === 'vertrag' && !(w.vertrag_bh === true && w.vertrag_buero === true)) return { kurz: 'Unterschr.', lang: `Unterschrift fehlt: ${[w.vertrag_bh === true ? '' : 'Bauherr:in', w.vertrag_buero === true ? '' : 'Büro'].filter(Boolean).join(', ')}` };
   return { kurz: '', lang: '' };
 }
+/** Woher die anrechenbaren Kosten eines Auftrags kommen (wie bisher „MJ-C1“): fest, sobald eine Rechnung gestellt ist; eigener Wert, wenn von
+ *  Hand eingetragen; sonst folgen sie der Kostenermittlung (leer oder mit Herkunft „kosten“). */
+export function kostenQuelle(kosten: unknown, herkunft: string | undefined, rechnungGestellt: boolean): 'fest' | 'eigen' | 'kosten' {
+  if (rechnungGestellt) return 'fest';
+  return herkunft === 'kosten' || kosten == null || kosten === '' ? 'kosten' : 'eigen';
+}
 export const ARTEN: [string, string][] = [['hoai', 'nach HOAI'], ['stunden', 'nach Aufwand (Stunden)'], ['pauschal', 'pauschal']];
 
 const klemme = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));

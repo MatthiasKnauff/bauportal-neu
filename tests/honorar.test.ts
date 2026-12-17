@@ -155,3 +155,11 @@ test('honorarKurz: kurzer Hinweis je Stufe wie bisher', async () => {
   assert.equal(honorarKurz({ status: 'vertrag', vertrag_bh: true }, '2026-12-17', 0).lang, 'Unterschrift fehlt: Büro');
   assert.equal(honorarKurz({ status: 'vertrag', vertrag_bh: true, vertrag_buero: true }, '2026-12-17', 0).kurz, '');
 });
+
+test('kostenQuelle: anrechenbare Kosten folgen der Kostenermittlung, bis eigener Wert oder Rechnung gestellt', async () => {
+  const { kostenQuelle } = await import('../src/module/honorar/rechnen');
+  assert.equal(kostenQuelle(null, undefined, false), 'kosten');       // neu: folgt
+  assert.equal(kostenQuelle(480000, 'kosten', false), 'kosten');      // übernommen: folgt weiter
+  assert.equal(kostenQuelle(500000, undefined, false), 'eigen');      // von Hand
+  assert.equal(kostenQuelle(480000, 'kosten', true), 'fest');         // Rechnung gestellt
+});
