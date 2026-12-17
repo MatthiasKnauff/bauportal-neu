@@ -5,7 +5,7 @@ import { Show, createMemo, createSignal, type JSX } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import type { ObjektModell } from '../../kern/modell';
 import type { Zeile } from '../../kern/befehl';
-import { sammelfilter, type LinksFilter } from '../../kern/modul';
+import { sammelfilter, type LinksFilter, type SuchArt } from '../../kern/modul';
 import { objektFilter } from './objektfilter';
 import { enthaeltDazu } from '../../kern/filterbedingung';
 import { Filterkaesten, Filtersuche } from './filterkaesten';
@@ -17,7 +17,7 @@ import { lebende } from '../unterbau/abgleich';
 
 export function Wahltabelle(p: {
   schluessel: string; modell: ObjektModell;
-  linksFilter?: LinksFilter[]; suchArten?: { titel: string; felder: string[] }[];
+  linksFilter?: LinksFilter[]; suchArten?: SuchArt[];
   /** nur diese Einträge stehen zur Wahl (z. B. ohne die schon gewählten, ohne Personen) */
   nur?: (z: Zeile) => boolean;
   /** oben einsortiert (z. B. Firmen mit passendem Gewerk) */

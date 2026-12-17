@@ -21,7 +21,7 @@ import type { Knopf } from './baukasten/menueleiste';
 import { Baum, type Knoten } from './baukasten/baum';
 import type { Menuepunkt } from './baukasten/kontextmenue';
 import { Seitenliste } from './baukasten/seitenliste';
-import { sammelfilter, type LinksFilter } from '../kern/modul';
+import { sammelfilter, type LinksFilter, type SuchArt } from '../kern/modul';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import { Detailkarte, NeuFenster, alsFensterOeffnen, loesche, feldAendern, eigenesLoeschen } from './baukasten/detailkarte';
 import { loeschAssistent } from './baukasten/loeschassistent';
@@ -47,7 +47,7 @@ export function ObjektAnsicht(p: {
   schluessel: string; modell: ObjektModell; baum?: string[]; anpassung?: Anpassung;
   baumZiehen?: boolean;          // Stellschraube: Zeilen auf einen Ast des Baums ziehen setzt dessen Werte (wie bisher im Wiki: Kapitel)
   linksFilter?: LinksFilter[];   // links Filter in Abschnitten statt des Baums
-  suchArten?: { titel: string; felder: string[] }[];   // weitere Arten der Filterbedingung, nur über das Suchfeld
+  suchArten?: SuchArt[];   // weitere Arten der Filterbedingung, nur über das Suchfeld
   fest?: () => Werte;            // Zusammenhang: nur Einträge mit diesen Werten (Projekt, Version); neue bekommen sie
   unterMenue?: JSX.Element;      // z. B. die Dialoge der Versionen
   linksOben?: () => JSX.Element; // oben in der Gliederung, z. B. die Auswahl der Version

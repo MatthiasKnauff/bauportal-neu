@@ -93,6 +93,9 @@ export interface Versionsbereich { bereich: string; titel: string; wege: Version
  *  1 = nur „neu setzen“ (Zugänge: Kennwörter und Schlüssel, den Wert sieht niemand). „ändern“ gibt auch das Schreiben der Objekte. */
 export interface Bereich { id: string; titel: string; erklaerung: string; stufen: 1 | 2 | 3; objekte?: string[] }
 
+/** Eine Art im Suchfeld: Felder des Eintrags; unter: dazu Felder der Einträge, die auf ihn verweisen (17.12.2026: weitere
+ *  Ansprechpartner:innen eines Kontakts – Kontaktwege der Art „Person“), wenn: nur solche mit diesen Werten. */
+export interface SuchArt { titel: string; felder: string[]; unter?: { objekt: string; verweis: string; felder: string[]; wenn?: Record<string, string[]> } }
 export interface Ansicht {
   id: string;
   titel: string;
@@ -118,7 +121,7 @@ export interface Ansicht {
   /** Links statt des Baums: Filter in Abschnitten (wie im bisherigen Bauportal, z. B. Kontakte nach Art, Gewerke, Ämter). */
   linksFilter?: LinksFilter[];
   /** Weitere Arten für die Filterbedingung, die nur über das Suchfeld kommen (Vorschläge nach Art), z. B. Ort, Funktion, Tag. */
-  suchArten?: { titel: string; felder: string[] }[];
+  suchArten?: SuchArt[];
   nachschlag?: string;        // statt eines Objekts: einen großen Katalog seitenweise durchsuchen (Baustein Nachschlagen)
 }
 
@@ -188,6 +191,8 @@ export class Modulregister {
       const m = a.objekt ? this.modelle.get(a.objekt) : undefined;
       const felder = [...(a.linksFilter ?? []).flatMap((l) => (l.feld ? [l.feld] : [])), ...(a.suchArten ?? []).flatMap((x) => x.felder)];
       for (const f of felder) if (!m?.felder.some((x) => x.name === f)) throw new Error(`Ansicht „${a.id}“: Feld „${f}“ für den Filter fehlt`);
+      for (const u of (a.suchArten ?? []).flatMap((x) => (x.unter ? [x.unter] : []))) { const um = this.modelle.get(u.objekt);
+        for (const f of [u.verweis, ...u.felder, ...Object.keys(u.wenn ?? {})]) if (!um?.felder.some((x) => x.name === f)) throw new Error(`Ansicht „${a.id}“: Feld „${u.objekt}.${f}“ für die Suche fehlt`); }
       if (a.einstellungen && !this.modelle.has(a.einstellungen)) throw new Error(`Ansicht „${a.id}“: Objekt „${a.einstellungen}“ für die Einstellungen fehlt`);
     }
     // Verweise mit „imProjekt“: die genannten Objekte gehören zu einem Projekt und haben das Feld

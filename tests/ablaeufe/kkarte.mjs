@@ -7,7 +7,7 @@ await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('m
 await a.locator('.st-raster').waitFor();
 await a.locator('.kachel', { has: a.locator('strong', { hasText: /^Adressen$/ }) }).click();
 await a.getByRole('button', { name: 'Tabelle', exact: true }).click().catch(() => {});
-await a.locator('tbody tr:not([aria-hidden])').first().click();
+await a.locator('tbody tr:not([aria-hidden])').first().locator('td').nth(1).click();   // auf den Namen – die Mitte der Zeile ist der Telefonlink
 const k = a.locator('.karte'); await k.waitFor();
 ok(await k.getByRole('link', { name: 'Ins Handy' }).isVisible(), 'oben: Ins Handy');
 // jeder Knopf „＋ weitere …“ steht direkt unter dem ersten Eintrag seiner Art
@@ -28,6 +28,13 @@ await k.getByRole('button', { name: /Ansprechpartner:in$/ }).click();
 const p = wege(/Ansprechpartner:in$/).locator('.kw-block').last();
 ok(await p.getByLabel('Vorname Name').isVisible() && await p.getByLabel('Amt / Abteilung').isVisible() && await p.getByLabel(/^E-Mail \(leer/).isVisible(), 'Ansprechpartner:in mit eigenen Feldern');
 await p.getByLabel('Vorname Name').fill('Max Muster'); await p.getByLabel('Vorname Name').press('Tab');
+ok(await p.getByLabel('Mobil').isVisible() && await p.getByLabel('Telefon').isVisible(), 'Ansprechpartner:in mit Telefon und Mobil (17.12.2026)');
+// Suche nach einer weiteren Ansprechperson findet die Firma (17.12.2026)
+{ const firma = (await a.locator('tbody tr:not([aria-hidden])').first().locator('td').nth(1).innerText()).trim(); await a.waitForTimeout(400);
+  await a.getByRole('toolbar', { name: 'Menüleiste' }).getByLabel('Suchen und filtern').fill('Max Muster'); await a.waitForTimeout(500);
+  const zeilen = await a.locator('.platz-mitte tbody tr:not([aria-hidden])').allInnerTexts();
+  ok(zeilen.length >= 1 && zeilen.some((t) => t.includes(firma.slice(0, 12))), `Suche „Max Muster“ findet die Firma ${firma}: ${zeilen.length} Zeile(n)`);
+  await a.getByRole('toolbar', { name: 'Menüleiste' }).getByLabel('Suchen und filtern').fill(''); await a.waitForTimeout(300); }
 await k.getByRole('button', { name: /weitere Anschrift/ }).click();
 ok(await wege(/weitere Anschrift/).locator('.kw-block').last().getByLabel('PLZ').isVisible(), 'Anschrift mit Straße, PLZ, Ort');
 await a.screenshot({ path: '/tmp/pruef/kkarte.png' });

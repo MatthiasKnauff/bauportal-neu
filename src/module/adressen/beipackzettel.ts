@@ -84,6 +84,7 @@ export const kontaktweg: ObjektModell = {
     { name: 'bezeichnung', kartenBreite: 3, titel: 'Bezeichnung', art: 'text', vorschlagen: true },   // z. B. Zentrale, Rechnungen, Lager – bei Ansprechpartner:innen die Funktion
     { name: 'amt', kartenBreite: 3, titel: 'Amt / Abteilung', art: 'text', vorschlagen: true, wenn: { art: ['person'] } },
     { name: 'telefon', kartenBreite: 3, titel: 'Telefon', art: 'telefon', wenn: { art: ['person'] } },
+    { name: 'mobil', kartenBreite: 3, titel: 'Mobil', art: 'telefon', wenn: { art: ['person'] } },   // Telefon-Arten je Ansprechperson (17.12.2026)
     { name: 'email', kartenBreite: 3, titel: 'E-Mail (leer = die der Firma)', art: 'email', wenn: { art: ['person'] } },
     { name: 'strasse', kartenBreite: 3, titel: 'Straße, Nr.', art: 'text', wenn: { art: ['anschrift'] } },
     { name: 'plz', kartenBreite: 1, titel: 'PLZ', art: 'text', wenn: { art: ['anschrift'] }, plzAus: ['strasse', 'ort'] },
@@ -123,6 +124,7 @@ export const adressen: Beipackzettel = {
       { feld: 'gewerk', titel: 'Ämter der Behörden', art: 'Amt', nur: { art: ['behoerde'] } },
     ],
     // dazu im Suchfeld: Vorschläge nach Art – wie im bisherigen Bauportal
-    suchArten: [{ titel: 'Name', felder: ['name', 'ansprechpartner'] }, { titel: 'Ort', felder: ['ort'] }, { titel: 'Funktion', felder: ['funktion'] },
+    suchArten: [{ titel: 'Name', felder: ['name', 'ansprechpartner'], unter: { objekt: 'kontaktweg', verweis: 'kontakt', felder: ['wert'], wenn: { art: ['person'] } } },   // auch weitere Ansprechpartner:innen (17.12.2026)
+      { titel: 'Ort', felder: ['ort'] }, { titel: 'Funktion', felder: ['funktion'] },
       { titel: 'Stichwort', felder: ['stichworte'] }, { titel: 'Tag', felder: ['tags'] }] }],
 };

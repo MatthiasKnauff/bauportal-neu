@@ -8,7 +8,7 @@ import { LEER, artWeg, enthaeltDazu, erfuellt, hat, umkreisDazu, umschalten, wer
 import { km, ortSchluessel, umkreisAus, type Umkreis } from '../../kern/umkreis';
 import { ortPunkt } from '../unterbau/orte';
 import type { Zeile } from '../../kern/befehl';
-import type { LinksFilter } from '../../kern/modul';
+import type { LinksFilter, SuchArt } from '../../kern/modul';
 import type { FilterArt } from './filterkaesten';
 import type { SeitenAbschnitt } from './seitenliste';
 import { anzeige } from './feld';
@@ -18,7 +18,7 @@ import { vergleich } from '../../kern/werttext';
 
 
 /** projektId: das oben gewählte Projekt (für „Beteiligte“) – von der Ansicht hereingereicht, der Baukasten kennt die Projektwahl nicht. */
-export function objektFilter(o: { schluessel: string; modell: ObjektModell; lfs: LinksFilter[]; suchArten?: { titel: string; felder: string[] }[]; lebend: () => Zeile[]; projektId: () => string | null | undefined;
+export function objektFilter(o: { schluessel: string; modell: ObjektModell; lfs: LinksFilter[]; suchArten?: SuchArt[]; lebend: () => Zeile[]; projektId: () => string | null | undefined;
   /** Start: diese Werte je Feld als Filter (z. B. Art = Firmen); dann beginnt die Liste nicht mit den Beteiligten des Projekts */
   start?: { feld: string; werte: string[] }[] }) {
   const projektId = o.projektId;
@@ -59,13 +59,26 @@ export function objektFilter(o: { schluessel: string; modell: ObjektModell; lfs:
   const projektName = (id: string) => String(sicht.projekt?.[id]?.werte.name ?? '(Projekt nicht sichtbar)');
   // ohne Abhängigkeit vom Speicher: neu gerechnet wird über „lebend“ (geaendert) – sonst liefe eine Rechnung mit Kennungen, die es nach dem Abgleich nicht mehr gibt
   const werteVon = (id: string) => untrack(() => roh(sicht[m.name]![id]!).werte);
+  // Suchart mit „unter“: dazu die Werte der Einträge, die auf den Eintrag verweisen (z. B. weitere Ansprechpartner:innen eines Kontakts)
+  const unterWerte = createMemo(() => (p.suchArten ?? []).map((sa) => {
+    const u = sa.unter; if (!u) return undefined;
+    geaendert(u.objekt);
+    const k = new Map<string, string[]>();
+    for (const x of lebende(u.objekt)) {
+      if (!Object.entries(u.wenn ?? {}).every(([f, ws]) => ws.includes(String(x.werte[f] ?? '')))) continue;
+      const id = String(x.werte[u.verweis] ?? ''); if (!id) continue;
+      const l = k.get(id) ?? k.set(id, []).get(id)!;
+      for (const f of u.felder) { const v = String(x.werte[f] ?? '').trim(); if (v) l.push(v); }
+    }
+    return k;
+  }));
   const arten = createMemo((): FilterArt[] => [
     ...lfs.map((lf, nr): FilterArt => {
       if (lf.beteiligt) return { key: `l${nr}`, titel: lf.art ?? lf.titel, werte: (id) => projekteVon().get(id) ?? [], wertTitel: projektName };
       const f = feld(lf.feld!);
       return { key: `l${nr}`, titel: lf.art ?? lf.titel, werte: (id) => { const w = werteVon(id); return nurPasst(lf, w) ? liste(f, w[lf.feld!]) : []; }, wertTitel: f.art === 'auswahl' || f.art === 'verweis' ? (w) => anzeige(f, w) || w : undefined };
     }),
-    ...(p.suchArten ?? []).map((sa, i): FilterArt => ({ key: `s${i}`, titel: sa.titel, werte: (id) => { const w = werteVon(id); return sa.felder.flatMap((n) => liste(feld(n), w[n])); } })),
+    ...(p.suchArten ?? []).map((sa, i): FilterArt => ({ key: `s${i}`, titel: sa.titel, werte: (id) => { const w = werteVon(id); return [...sa.felder.flatMap((n) => liste(feld(n), w[n])), ...(unterWerte()[i]?.get(id) ?? [])]; } })),
     // Filter im Spaltenkopf: je Spalte eine Art („enthält“) – sie stehen links in den Filterkästen und lassen sich dort verknüpfen
     ...m.felder.filter((f) => !f.verborgen).map((f): FilterArt => ({ key: `f:${f.name}`, titel: f.titel, werte: (id) => [anzeige(f, werteVon(id)[f.name])],
       vorschlagen: !lfs.some((lf) => lf.feld === f.name && !lf.nur), ...(f.umkreis ? { abstand: (id: string, um?: string) => abstandZurBaustelle(f, werteVon(id), um) } : {}) })),
@@ -123,7 +136,8 @@ export function objektFilter(o: { schluessel: string; modell: ObjektModell; lfs:
   const umgesetzt = m.felder.filter((f) => f.art === 'auswahl' || f.art === 'mehrfach' || f.art === 'datum' || f.art === 'verweis');
   const suchtext = (z: Zeile) => { const w = roh(z).werte; return Object.values(w).join(' ') + ' ' + umgesetzt.map((f) => anzeige(f, w[f.name])).join(' '); };
   // einmal je Datenstand, nicht bei jedem Tastendruck für alle Zeilen neu (Namen verwiesener Einträge folgen über die Abhängigkeit)
-  const suchtexte = createMemo(() => new Map(lebend().map((z) => [z.id, suchtext(z).toLowerCase()])));
+  // dazu die Werte der Sucharten mit „unter“ (weitere Ansprechpartner:innen u. ä.)
+  const suchtexte = createMemo(() => { const u = unterWerte(); return new Map(lebend().map((z) => [z.id, `${suchtext(z)} ${u.flatMap((m) => m?.get(z.id) ?? []).join(' ')}`.toLowerCase()])); });
   /** Die Einträge, die zu Filter und Suche passen. */
   const filtern = (l: Zeile[]): Zeile[] => {
     const b = wirksam();
