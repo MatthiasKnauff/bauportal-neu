@@ -11,6 +11,7 @@ import { ruf } from './unterbau/api';
 import { hm, type Eintrag } from '../module/zeiten/rechnen';
 import { zeigeMenue, type Menuepunkt } from './baukasten/kontextmenue';
 import { ziehenAmFenster } from './unterbau/ziehen';
+import { fokus } from './baukasten/fokus';
 
 /** Was der Strahl zeigt – ein Tag. */
 export interface StrahlTag {
@@ -293,7 +294,7 @@ function FreiFenster(p: { onText: (t: string) => void; onZu: () => void }): JSX.
     <Dialog titel="Freier Eintrag" onAbbrechen={p.onZu}
       knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!text().trim()} onClick={ok}>OK</button></>}>
       <div class="zs-frei-fenster">
-        <input placeholder="z. B. Fortbildung, Akquise, Büroorga …" aria-label="Freier Text" value={text()} ref={(el) => queueMicrotask(() => el.focus())}
+        <input placeholder="z. B. Fortbildung, Akquise, Büroorga …" aria-label="Freier Text" value={text()} ref={fokus}
           onInput={(e) => { setText(e.currentTarget.value); v.getippt(); }} onFocus={v.oeffnen} onBlur={v.schliessen}
           onKeyDown={(e) => { if (v.taste(e)) return; if (e.key === 'Enter') { e.preventDefault(); ok(); } }} />
         <Show when={v.offen() && treffer().length}>

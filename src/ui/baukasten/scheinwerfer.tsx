@@ -2,6 +2,7 @@
 // in einer Karte daneben – Schritt für Schritt (Zurück · Weiter · Fertig). Die Stelle ist eine CSS-Auswahl; erscheint sie erst nach dem
 // Wechsel in die App, wartet der Scheinwerfer bis zu drei Sekunden auf sie, sonst steht die Karte in der Mitte.
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js';
+import { fokus } from './fokus';
 
 export interface Schritt { titel: string; text: string; ziel?: string; ueber?: string }
 
@@ -38,7 +39,7 @@ export function Scheinwerfer(p: { schritte: Schritt[]; onZu: () => void }) {
             <For each={p.schritte}>{(_, i) => <i classList={{ an: i() === nr() }} />}</For></Show></div>
           <button type="button" class="knopf still" onClick={p.onZu}>Beenden</button>
           <button type="button" class="knopf" disabled={nr() === 0} onClick={() => setNr(nr() - 1)}>Zurück</button>
-          <button type="button" class="knopf haupt" ref={(b) => queueMicrotask(() => b.focus())} onClick={() => (letzter() ? p.onZu() : setNr(nr() + 1))}>{letzter() ? 'Fertig' : 'Weiter'}</button>
+          <button type="button" class="knopf haupt" ref={fokus} onClick={() => (letzter() ? p.onZu() : setNr(nr() + 1))}>{letzter() ? 'Fertig' : 'Weiter'}</button>
         </div>
       </div>
     </div>

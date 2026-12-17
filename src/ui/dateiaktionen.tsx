@@ -12,6 +12,7 @@ import { lebende, schrittExtern, sicht } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektTitel } from '../kern/werttext';
+import { fokus } from './baukasten/fokus';
 
 type Schritt = { art: string; projekt: string; pfade?: string[]; ziel?: string; zielProjekt?: string; name?: string };
 const [lage] = createResource(() => ruf<{ nurLesen: boolean }>('/api/ablage/zustand').catch(() => ({ nurLesen: true })));
@@ -146,7 +147,7 @@ export function DateiAktionenFenster() {
       return <Dialog titel={f.titel} onAbbrechen={() => setNameFrage(null)} knoepfe={<><button type="button" class="knopf" onClick={() => setNameFrage(null)}>Abbrechen</button>
         <button type="button" class="knopf haupt" onClick={() => ok(!!warnung() && warnung()!.name === text().trim())}>{warnung() && warnung()!.name === text().trim() ? 'Trotzdem anlegen' : 'OK'}</button></>}>
         <label class="feld"><span>Name</span><input value={text()} aria-label="Name" onInput={(e) => { setText(e.currentTarget.value); setWarnung(null); }} onKeyDown={(e) => { if (e.key === 'Enter') ok(); }}
-          ref={(el) => setTimeout(() => { el.focus(); const i = el.value.lastIndexOf('.'); el.setSelectionRange(0, i > 0 ? i : el.value.length); })} /></label>
+          ref={(el) => fokus(el, () => { const i = el.value.lastIndexOf('.'); el.setSelectionRange(0, i > 0 ? i : el.value.length); })} /></label>
         <Show when={warnung()}>{(w) => <div class="hinweis-kasten" role="alert"><span>Ähnlich gibt es hier schon:</span>
           <For each={w().aehnlich}>{(x) => <button type="button" class="knopf klein" onClick={() => { setNameFrage(null); f.nehmen?.(x); }}>„{x}“ nehmen</button>}</For></div>}</Show>
       </Dialog>; }}</Show>

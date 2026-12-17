@@ -29,7 +29,7 @@ import { appErlaubt, darf, modell, neueKennung, ruf, zustand } from './unterbau/
 import { holen, merken } from './unterbau/speicher';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { zeigeMenue } from './baukasten/kontextmenue';
-import { herunterladen } from './baukasten/herunterladen';
+import { herunterladen } from './unterbau/herunterladen';
 import { xlsxSchreiben } from '../kern/xlsx';
 import { FeldEingabe } from './baukasten/feld';
 import { Wahltabelle } from './baukasten/wahltabelle';

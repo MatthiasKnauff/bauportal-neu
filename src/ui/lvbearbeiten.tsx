@@ -19,7 +19,7 @@ import { rechenweg } from '../kern/rechenweg';
 import { For, Show, createEffect, createMemo, createRoot, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
-import { ebeneAendern, ozSchluessel, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, positionsOzAendern, ozZerlegen, hinweisEinfuegen, hinweiseUmstellen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
+import { ebeneAendern, elternTitel, ozSchluessel, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, positionsOzAendern, ozZerlegen, hinweisEinfuegen, hinweiseUmstellen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ablageAus, type Ablage } from '../module/ava/kopierquelle';
 import { lvAblage, setLvAblage, setLvZielfeld } from './kopierquelle';
@@ -65,6 +65,7 @@ import { geld, nummerUndName, projektTitel } from '../kern/werttext';
 import { merken, holen } from './unterbau/speicher';
 import { positionsfenster } from './unterbau/kartendialog';
 import { LeereSeite } from './baukasten/leereseite';
+import { fokus } from './baukasten/fokus';
 
 /** Eine Spalte des LV-Baums (die erste, „Bezeichnung“, bringt der Baustein selbst mit). */
 export interface BaumSpalte {
@@ -266,6 +267,12 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   createEffect(() => setLvReihe(zeilen().filter((z) => !z.titel).map((z) => z.id)));
   const nachZeile = createMemo(() => new Map(zeilen().map((z) => [z.id, z])));   // Zeilen über ihre Kennung – die Darstellung hängt an der Kennung, nicht am Objekt (sonst ginge ein offenes Feld bei jedem Abgleich verloren)
   const nachId = (id: string) => sicht.lv_position?.[id];
+  /** Was eine neue Zeile von ihrem Gliederungspunkt übernimmt (17.12.2026): eine Ergänzung nach dem Versand oder ein Nachtrag gilt für
+   *  alles darunter – auch für Zeilen, die später hineinkommen (vorher waren sie normale Positionen mitten in der Ergänzung). */
+  const vomTitel = (Z: LvZeile[], oz: string): Record<string, unknown> => {
+    const t = elternTitel(Z, oz), w = t ? nachId(t.id)?.werte : undefined;
+    return { ...(w?.ergaenzung ? { ergaenzung: true } : {}), ...(w?.nachtrag ? { nachtrag: w.nachtrag } : {}) };
+  };
   // GAEB-Prüfhinweis (wie bisher in der Leiste): gleiche Tiefe der Positionen, höchstens 4 Ebenen, keine übersprungene Ebene
   // geprüft wird, was als GAEB hinausgeht: das LV ohne Nachträge (X83)
   const gaeb = createMemo(() => gaebPruefung(lvZeilen(positionen().filter((q) => !q.werte.nachtrag)), (id) => istHinweis(nachId(id)?.werte.art)));
@@ -441,7 +448,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       : istHinweis(art) ? hinweisEinfuegen(Z, markiert ? { nach: markiert } : { amEnde: ebene }, id)
       : positionEinfuegen(Z, markiert ? { nach: markiert } : { amEnde: ebene }, maske(), id);
     ausfuehrenMehrere([
-      { objekt: 'lv_position', art: 'anlegen', objektId: id, werte: { projekt: lv()!.werte.projekt ?? null, lv: lv()!.id, oz: oz.get(id)!, art: titel ? 'titel' : art, kurztext: titel ? 'Neuer Gliederungspunkt' : istHinweis(art) ? 'Neuer Hinweistext' : 'Neue Position', menge: null, einheit: titel || istHinweis(art) ? '' : 'Stk', ep: null } },
+      { objekt: 'lv_position', art: 'anlegen', objektId: id, werte: { ...vomTitel(Z, oz.get(id)!), projekt: lv()!.werte.projekt ?? null, lv: lv()!.id, oz: oz.get(id)!, art: titel ? 'titel' : art, kurztext: titel ? 'Neuer Gliederungspunkt' : istHinweis(art) ? 'Neuer Hinweistext' : 'Neue Position', menge: null, einheit: titel || istHinweis(art) ? '' : 'Stk', ep: null } },
       ...[...oz].filter(([k]) => k !== id).map(([k, v]) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: k, werte: { oz: v } }))], titel ? 'Gliederungspunkt einfügen' : istHinweis(art) ? 'Hinweistext einfügen' : 'Position einfügen');
     setLvZu(false); wahl.setMarkiert(id); if (inZeile) queueMicrotask(() => bearbeiten(id, 'kurztext', undefined, true));
   };
@@ -451,7 +458,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     const id = neueKennung(), r = gliederungEinfuegen(zeilen(), id, wahl.markiert(), wahl.gewaehlt(), maske().titel.length);
     if (typeof r === 'string') { hinweis(r, { art: 'fehler' }); return; }
     const oz = nummerieren(r, maske()), mit = r.filter((z) => z.eltern === id).length;
-    ausfuehrenMehrere([{ objekt: 'lv_position', art: 'anlegen', objektId: id, werte: { projekt: lv()!.werte.projekt ?? null, lv: lv()!.id, oz: oz.get(id) ?? '', art: 'titel', kurztext: 'Neuer Gliederungspunkt' } },
+    ausfuehrenMehrere([{ objekt: 'lv_position', art: 'anlegen', objektId: id, werte: { ...vomTitel(zeilen(), oz.get(id) ?? ''), projekt: lv()!.werte.projekt ?? null, lv: lv()!.id, oz: oz.get(id) ?? '', art: 'titel', kurztext: 'Neuer Gliederungspunkt' } },
       ...[...oz].filter(([k]) => k !== id).map(([k, v]) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: k, werte: { oz: v } }))], mit ? `Gliederungspunkt mit ${mit} ${mit === 1 ? 'Position' : 'Positionen'}` : 'Gliederungspunkt einfügen');
     if (mit) hinweis(`${mit === 1 ? 'Die Position steht' : `Die ${mit} Positionen stehen`} jetzt unter ${oz.get(id)} – rückgängig mit Strg+Z.`);
     setLvZu(false); wahl.setMarkiert(id); queueMicrotask(() => bearbeiten(id, 'kurztext', undefined, true));
@@ -544,7 +551,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     const tmp = lvZeilen([...vorhanden.map((z) => ({ id: z.id, werte: { oz: z.oz, art: z.titel ? 'titel' : 'normal' } })), ...a.map((x, i) => ({ id: neueIds[i]!, werte: { oz: vorl[i]!, art: x.titel ? 'titel' : 'normal' } }))]);
     const anker = ende ? [...vorhanden].reverse().find((z) => !z.eltern)?.id ?? null : nach;
     const oz = verschieben(tmp, wurzeln.map((r) => neueIds[a.indexOf(r)]!), anker, m);
-    const b: Vorlage[] & { ids?: string[] } = [...a.map((x, i) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: neueIds[i]!, werte: { ...x.werte, projekt: ziel.werte.projekt ?? null, lv: ziel.id, oz: oz.get(neueIds[i]!) ?? vorl[i]! } })),
+    const b: Vorlage[] & { ids?: string[] } = [...a.map((x, i) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: neueIds[i]!, werte: { ...x.werte, ...vomTitel(vorhanden, oz.get(neueIds[i]!) ?? ''), projekt: ziel.werte.projekt ?? null, lv: ziel.id, oz: oz.get(neueIds[i]!) ?? vorl[i]! } })),
       // aufgerückte Zeilen (kein Platz an der Stelle) im selben Schritt
       ...[...oz].filter(([k]) => !neueIds.includes(k)).map(([k, v]) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: k, werte: { oz: v } }))];
     b.ids = neueIds;
@@ -793,7 +800,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   };
   /** Eingabe einer Zelle (F2, Enter, Tippen, neue Zeile) – in der Kurztext-Spalte an der Stelle von OZ bzw. Text, eingerückt wie die Zeile.
    *  Nur die Kennung: die Zeile erst beim Tastendruck lesen – sonst baut jede Änderung an der Zeile (z. B. Nummerieren) das Feld neu und es verliert den Fokus. */
-  const eingabeFeld = (titel: string, id: string) => <input class="lvt-edit" value={edit()!.text} aria-label={titel} ref={(el) => queueMicrotask(() => { el.focus(); if (edit()?.alles) el.select(); else el.setSelectionRange(el.value.length, el.value.length); })}
+  const eingabeFeld = (titel: string, id: string) => <input class="lvt-edit" value={edit()!.text} aria-label={titel} ref={(el) => fokus(el, () => { if (edit()?.alles) el.select(); else el.setSelectionRange(el.value.length, el.value.length); })}
     onInput={(e) => setEdit({ ...edit()!, text: e.currentTarget.value })} onKeyDown={(e) => { const z = nachZeile().get(id); if (z) editTaste(e, z); }} onBlur={() => { const e = edit(); if (e && e.id === id) uebernehmen(); }} />;
   const Aktionen = (z: LvZeile) => {
     const q = () => nachId(z.id), darfS = () => schreiben(), darfL = () => schreiben() && darf('lv_position', 'loeschen');

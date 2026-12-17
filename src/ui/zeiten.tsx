@@ -6,7 +6,7 @@ import { For, Show, createMemo, createResource, createSignal, onCleanup, onMount
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { xlsxSchreiben } from '../kern/xlsx';
-import { herunterladen } from './baukasten/herunterladen';
+import { herunterladen } from './unterbau/herunterladen';
 import { Tabelle, type TabellenSteuer } from './baukasten/tabelle';
 import { heuteIso } from '../kern/datum';
 import { tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';

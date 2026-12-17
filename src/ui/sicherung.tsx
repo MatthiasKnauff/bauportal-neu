@@ -9,13 +9,12 @@ import { Detailkarte } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { FormularDialog } from './baukasten/formular';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
-import { modell } from './unterbau/api';
+import { ladeDatei, modell, ruf } from './unterbau/api';
 import { lebende, sicht } from './unterbau/abgleich';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { SICHERUNGSZIEL_ID, SICHERUNG_ONEDRIVE_ID } from '../module/verwaltung/beipackzettel';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Rahmen } from './baukasten/rahmen';
-import { ruf } from './unterbau/api';
 import { groesse } from './ordnerfenster';
 
 interface Sicherung { name: string; zeit: string; art: 'auto' | 'manuell' | 'vor'; groesse: number }
@@ -200,7 +199,8 @@ function Projektpaket() {
   const projekt = () => (wahl() ? sicht.projekt?.[wahl()!] : undefined);
   const titel = () => projektTitel(projekt()?.werte);
   let datei!: HTMLInputElement;
-  const herunterladen = () => { const a = document.createElement('a'); a.href = `/api/projektpaket/${wahl()}`; a.download = ''; a.click(); setTimeout(() => void refetch(), 1500); };
+  // der Stand („Paket von …“) erst, wenn das Paket da ist – vorher auf Verdacht nach 1,5 s (Fehler 17.12.2026: bei großen Projekten zu früh)
+  const herunterladen = () => void ladeDatei(`/api/projektpaket/${wahl()}`).then(() => refetch(), fehlerMelden);
   const loeschen = async () => {
     setLaeuft(true);
     try { const r = await ruf<{ eintraege: number }>(`/api/projektpaket/${wahl()}/loeschen`, {}); hinweis(`„${titel()}“ endgültig gelöscht (${r.eintraege} Einträge) – das Paket holt es zurück.`); setFrage(false); setWahl(null); }

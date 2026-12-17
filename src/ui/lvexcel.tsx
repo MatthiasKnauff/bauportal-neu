@@ -8,7 +8,7 @@ import { xlsxSchreiben } from '../kern/xlsx';
 import { positionsBefehle } from '../module/ava/angebotimport';
 import { lvAlsTabelle, lvAusTabelle, type LvEinlesung } from '../module/ava/lvexcel';
 import { Dialog } from './baukasten/dialog';
-import { herunterladen } from './baukasten/herunterladen';
+import { herunterladen } from './unterbau/herunterladen';
 import { ausfuehrenMehrere } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';

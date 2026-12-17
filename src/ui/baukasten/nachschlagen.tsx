@@ -19,7 +19,7 @@ import { ReiterOhneWahl, type KartenReiter } from './kartenrahmen';
 import { Filterkaesten, Filtersuche, type FilterArt } from './filterkaesten';
 import { LEER, enthaeltDazu, umschalten, werteIn, type Bedingung } from '../../kern/filterbedingung';
 import type { Menuepunkt } from './kontextmenue';
-import { herunterladen } from './herunterladen';
+import { herunterladen } from '../unterbau/herunterladen';
 import { xlsxSchreiben } from '../../kern/xlsx';
 import { hinweis } from '../unterbau/meldungen';
 import { heuteIso } from '../../kern/datum';

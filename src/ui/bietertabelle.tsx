@@ -20,6 +20,7 @@ import { alsFensterOeffnen } from './baukasten/detailkarte';
 import { hinweis } from './unterbau/meldungen';
 import { datumKurz as kurz, heuteIso } from '../kern/datum';
 import { nummerUndName, projektNummer, projektTitel } from '../kern/werttext';
+import { fokus } from './baukasten/fokus';
 
 export const heute = heuteIso;
 const jetzt = () => { const d = new Date(); return `${d.toLocaleDateString('sv')}T${d.toTimeString().slice(0, 5)}`; };
@@ -213,7 +214,7 @@ function BieterEinzelheiten(p: { a: Zeile; onEinzeln?: (a: Zeile) => void }): JS
         <For each={notizen()}>{(n, i) => <div class="vr-notiz"><i>{i() + 1}</i><span class="vr-zeit">{zeitText(n.werte.zeit)}</span>
           <Show when={inArbeit() === n.id} fallback={<span class="vr-notiz-text" classList={{ aenderbar: darf('telefonnotiz', 'schreiben') }} title={darf('telefonnotiz', 'schreiben') ? 'Klicken zum Ändern' : undefined}
             onClick={() => { if (darf('telefonnotiz', 'schreiben')) setInArbeit(n.id); }}>{String(n.werte.text ?? '')}<Show when={n.werte.wer}><small> · {String(n.werte.wer)}</small></Show></span>}>
-            <input class="vr-notiz-feld" value={String(n.werte.text ?? '')} aria-label="Telefonnotiz ändern" ref={(el) => queueMicrotask(() => el.focus())}
+            <input class="vr-notiz-feld" value={String(n.werte.text ?? '')} aria-label="Telefonnotiz ändern" ref={fokus}
               onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { e.currentTarget.value = String(n.werte.text ?? ''); e.currentTarget.blur(); } }}
               onBlur={(e) => { const t = e.currentTarget.value.trim(); setInArbeit(null); if (t && t !== String(n.werte.text ?? '')) ausfuehren({ objekt: 'telefonnotiz', art: 'aendern', objektId: n.id, werte: { text: t } }, 'Telefonnotiz ändern'); }} />
           </Show>

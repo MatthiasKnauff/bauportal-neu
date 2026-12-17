@@ -10,7 +10,7 @@ import { HONORAR_EINSTELLUNG_ID, RE_TEXT, VERSION_FELDER } from '../module/honor
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { standLesen, versionsStand, type Stand } from '../module/honorar/druck';
 import { fehlt, xrechnung } from '../module/honorar/erechnung';
-import { herunterladen } from './baukasten/herunterladen';
+import { herunterladen } from './unterbau/herunterladen';
 import { druckOeffnen } from './druck';
 import { festerStand, kostenVersionen } from './baukosten';
 import { sicht, verweisname } from './unterbau/abgleich';

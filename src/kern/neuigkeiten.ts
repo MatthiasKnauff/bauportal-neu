@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: 'lv-ergaenzung-titel', zeit: '2026-12-17T01:55', stand: 'NEU', app: 'ava', ansicht: 'lv', titel: 'Neue Zeilen in einer Ergänzung', text: 'Eine Position oder ein Gliederungspunkt, der in einen als Ergänzung (oder Nachtrag) markierten Gliederungspunkt eingefügt wird, ist jetzt auch Ergänzung (bzw. gehört zum Nachtrag) – auch beim Einfügen aus der Kopierquelle.' },
+  { id: 'projektpaket-stand', zeit: '2026-12-17T01:55', stand: 'NEU', titel: 'Projektpaket: Stand stimmt sofort', text: 'Nach dem Herunterladen eines Projektpakets steht „Paket vom …“ erst da, wenn das Paket wirklich angekommen ist – auch bei großen Projekten.' },
   { id: 'lv-bezug-rechtsklick', zeit: '2026-12-17T01:19', stand: 'f4929377', app: 'ava', ansicht: 'lv', titel: 'Bezug auf … per Rechtsklick', text: 'Im LV über die rechte Maustaste „Bezug auf …“ wählen und dann die Position anklicken, auf die sich die Position bezieht. Esc bricht ab, Rückgängig geht wie immer.' },
   { id: 'suche-schnell', zeit: '2026-12-17T01:19', stand: 'f4929377', titel: 'Suche in großen Listen schneller', text: 'Beim Tippen in die Suche (z. B. Adressen mit 5000 Kontakten) erscheint die gefilterte Liste sofort; die Vorschläge darunter kommen einen Augenblick später.' },
   { id: 'schiene-zu', zeit: '2026-12-17T01:19', stand: 'f4929377', titel: 'Gelöste Seiten klappen wieder zu', text: 'Wer mit der Maus an den Rand fährt und gleich wieder weg, ohne in die aufgeklappte Seite zu gehen, hat sie nicht mehr offen stehen.' },

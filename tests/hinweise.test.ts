@@ -1,7 +1,7 @@
 // Hinweistexte ohne Nummer (16.12.2026): überzählt, an der Zeile davor mit Buchstaben, wandern mit, auch auf der obersten Ebene
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { einfuegeStelle, hinweisEinordnen, hinweiseUmstellen, lvZeilen, nummerieren, positionEinfuegen, verschieben } from '../src/module/ava/lvbaum';
+import { einfuegeStelle, elternTitel, hinweisEinordnen, hinweiseUmstellen, lvZeilen, nummerieren, positionEinfuegen, verschieben } from '../src/module/ava/lvbaum';
 
 const E = (id: string, oz: string, art = 'normal') => ({ id, werte: { oz, art } });
 const anwenden = (z: ReturnType<typeof lvZeilen>, m: Map<string, string>) => lvZeilen(z.map((x) => ({ id: x.id, werte: { oz: m.get(x.id) ?? x.oz, art: x.titel ? 'titel' : x.text ? 'hinweis' : 'normal' } })));
@@ -80,4 +80,13 @@ test('GAEB: Indexstelle hin und zurück (RNoPart + RNoIndex, Gliederung mit Inde
   assert.match(x, /<BoQBkdn><Type>Index<\/Type><Length>1<\/Length>/);
   const l = gaebLesen(x);
   assert.deepEqual(l.posten.filter((p) => p.art !== 'titel').map((p) => p.oz), ['01.0010', '01.0010a']);
+});
+
+test('elternTitel: der Gliederungspunkt einer neuen OZ (Ergänzung/Nachtrag gehen auf neue Zeilen über)', () => {
+  const z = lvZeilen([E('t1', '01', 'titel'), E('t11', '01.01', 'titel'), E('p1', '01.01.0010'), E('t2', '02', 'titel'), E('t10', '10', 'titel')]);
+  assert.equal(elternTitel(z, '01.01.0020')?.id, 't11');
+  assert.equal(elternTitel(z, '01.0010')?.id, 't1');
+  assert.equal(elternTitel(z, '10.0010')?.id, 't10');   // „1“ ist kein Anfang von „10“
+  assert.equal(elternTitel(z, '0010'), null);
+  assert.equal(elternTitel(z, '01.01.0010~a')?.id, 't11');
 });

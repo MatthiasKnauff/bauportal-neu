@@ -6,6 +6,7 @@ import type { Beipackzettel } from '../../kern/modul';
 import type { Rechtart } from '../../kern/modell';
 import type { Rechte } from '../../kern/rechte';
 import { merken, vergessen } from './speicher';
+import { herunterladen } from './herunterladen';
 
 export interface Benutzer { id: string; name: string; anmeldename: string; rolle: string; admin: boolean; vorlaeufig?: boolean; /** Ansicht als … (nur ansehen) */ als?: { echt: string; echtName: string; titel: string } }   // rolle: Kennung des Objekts „rolle“
 export interface Zustand {
@@ -77,13 +78,11 @@ export const holeDatei = (pfad: string, body?: unknown): Promise<{ blob: Blob; n
   return { blob: await r.blob(), name: decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(r.headers.get('content-disposition') ?? '')?.[1] ?? 'Datei') };
 });
 
-/** Holt eine Datei vom Server und legt sie über den Browser beim Benutzer ab. */
-export async function ladeDatei(pfad: string, body: unknown): Promise<void> {
+/** Holt eine Datei vom Server und legt sie über den Browser beim Benutzer ab (Baustein „Herunterladen“) – fertig, wenn sie da ist.
+ *  Ohne body: einfaches Holen (GET). */
+export async function ladeDatei(pfad: string, body?: unknown): Promise<void> {
   const d = await holeDatei(pfad, body);
-  const verweis = document.createElement('a');
-  verweis.href = URL.createObjectURL(d.blob); verweis.download = d.name;
-  verweis.click();
-  setTimeout(() => URL.revokeObjectURL(verweis.href), 60000);
+  herunterladen(d.blob, d.name);
 }
 
 /** Den Druckdialog des Browsers für ein PDF öffnen, das schon da ist (z. B. die Seiten eines Formats – „Drucken nach Format“). */

@@ -32,6 +32,7 @@ import { FeldEingabe } from './baukasten/feld';
 import { RaumWahl, raeumeVon, type Raum } from './raumwahl';
 import { DokumentListe, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { AbzugsEditor } from './abzuege';
+import { fokus } from './baukasten/fokus';
 
 const buero = () => sicht.buero?.[BUERO_ID]?.werte;
 
@@ -212,7 +213,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
       return <Dialog titel="Eigene Mengen überschreiben?" breite={560} onAbbrechen={() => setUeberschreiben(null)} knoepfe={<>
         <button type="button" class="knopf klein" onClick={() => setUeberschreiben(null)}>Abbrechen</button>
         <span class="knopf-paar"><button type="button" class="knopf klein" onClick={() => zu(true)}>Ja, überschreiben</button>
-          <button type="button" class="knopf klein haupt" ref={(b) => queueMicrotask(() => b.focus())} onClick={() => zu(false)}>Nein, eigene behalten</button></span></>}>
+          <button type="button" class="knopf klein haupt" ref={fokus} onClick={() => zu(false)}>Nein, eigene behalten</button></span></>}>
         <p>{eine ? `Bei ${String(u().mit[0]!.werte.oz ?? 'der Position')} hast du schon selbst aufgemessen.` : `Bei ${n} Positionen hast du schon selbst aufgemessen.`} Soll die Menge der Firma {eine ? 'sie' : 'diese'} überschreiben?
           {u().ohne.length ? ` Die ${u().ohne.length === 1 ? 'Position' : `${u().ohne.length} Positionen`} ohne eigenes Aufmaß ${u().ohne.length === 1 ? 'bekommt' : 'bekommen'} die Menge der Firma in jedem Fall.` : ''}</p>
       </Dialog>; }}</Show>

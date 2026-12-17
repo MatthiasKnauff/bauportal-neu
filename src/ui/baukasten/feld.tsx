@@ -15,6 +15,7 @@ import { hinweis } from '../unterbau/meldungen';
 import { vorschlagsliste } from './vorschlagsliste';
 import { kiAnbindungen, kiOeffnen } from './ki';
 import { setNeuAuftrag } from './neuimfenster';
+import { fokus } from './fokus';
 
 // Auswahl mit eigenen Werten (wie die Kontaktart im bisherigen Bauportal): die festen Optionen, dann die eigenen, die es
 // schon gibt, zuletzt „eigene … “ – das öffnet an derselben Stelle ein Eingabefeld (kein Systemdialog).
@@ -47,7 +48,7 @@ function EigeneAuswahl(p: { id: string; feld: Feld; wert: string; objekt?: strin
     <Show when={eingabe()} fallback={<div class="eigene-auswahl" onPointerDown={() => setAngefasst(true)} onFocusIn={() => setAngefasst(true)} onKeyDown={() => setAngefasst(true)}>
       <Auswahlliste id={p.id} titel={p.feld.titel} optionen={optionen()} wert={p.wert} blass={p.blass} gesperrt={p.gesperrt} onWert={(w) => (w === EIGEN ? setEingabe(true) : p.onWert(w))} /></div>}>
       <input id={p.id} type="text" maxLength={60} autocomplete="off" placeholder={`${p.feld.eigenerWert?.beispiel ?? `Eigene ${p.feld.titel}, z. B. Planer:in, Versorger`} – Enter übernimmt`} aria-label={`Eigene ${p.feld.titel}`}
-        ref={(el) => queueMicrotask(() => el.focus())}
+        ref={fokus}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); uebernehmen(e.currentTarget.value); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEingabe(false); } }}
         onBlur={(e) => uebernehmen(e.currentTarget.value)} />
     </Show>

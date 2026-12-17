@@ -36,6 +36,12 @@ await zeile('Mauerwerk').getByRole('button', { name: 'Erg.' }).click(); await a.
 S = await snap();
 { const q = (k) => S.lv_position.find((x) => x.werte.lv === lv2 && x.werte.kurztext === k && !x.geloescht);
   ok(q('Mauerwerk').werte.ergaenzung === true && q('Wand 24').werte.ergaenzung === true && !q('Aushub').werte.ergaenzung, 'Erg.: der Punkt und alles darunter sind Ergänzung'); }
+// eine neue Position im Ergänzungs-Punkt ist auch Ergänzung (17.12.2026) – Einfg unter „Wand 24“
+await zeile('Wand 24').click(); await a.keyboard.press('Insert'); await a.waitForTimeout(400);
+await a.keyboard.press('Control+a'); await a.keyboard.type('Wand 11,5'); await a.keyboard.press('Enter'); await a.waitForTimeout(600);
+S = await snap();
+ok(S.lv_position.find((x) => x.werte.lv === lv2 && x.werte.kurztext === 'Wand 11,5' && !x.geloescht)?.werte.ergaenzung === true, 'neue Position im Ergänzungs-Punkt ist Ergänzung');
+await a.keyboard.press('Escape'); await zeile('Wand 11,5').click(); await a.keyboard.press('Delete'); await a.waitForTimeout(600);
 await zeile('Mauerwerk').getByRole('button', { name: 'Erg.' }).click(); await a.waitForTimeout(600);
 S = await snap(); ok(!S.lv_position.find((x) => x.werte.lv === lv2 && x.werte.kurztext === 'Wand 24').werte.ergaenzung, 'Erg. noch einmal: aufgehoben');
 await stand('vergeben'); await a.locator('.lvt-sperre').first().click(); await a.waitForTimeout(300);

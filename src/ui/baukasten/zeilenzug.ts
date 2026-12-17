@@ -47,5 +47,14 @@ export function zeilenZiehen<Z>(o: {
     if (d) { o.rollen.scrollTop += d; bewegt(letzte); }
   }, 30);
   const ende = () => { clearInterval(rand); if (warten) clearTimeout(warten.uhr); o.onZug(null); };
-  ziehenAmFenster(bewegt, (ev) => { const z = zug; ende(); if (z) { z.kopie = ev.ctrlKey || ev.metaKey; o.onAblegen(z); } }, o.start, () => { if (!ids) return false; zug = null; ende(); return true; });
+  ziehenAmFenster(bewegt, (ev) => { const z = zug; ende(); if (ids) klickNachZugSchlucken(ev.view ?? window); if (z) { z.kopie = ev.ctrlKey || ev.metaKey; o.onAblegen(z); } }, o.start, () => { if (!ids) return false; zug = null; ende(); return true; });
+}
+
+/** Nach einem echten Zug schickt der Browser beim Loslassen noch einen Klick auf die Zeile darunter – der ist kein Klick und wird
+ *  geschluckt (vorher im Bauzeitenplan selbst mit Merker und Zeitgeber, in den anderen Ansichten gar nicht). Kommt keiner (Maus über
+ *  etwas anderem losgelassen), gilt die Sperre nur bis zum nächsten Drücken. */
+function klickNachZugSchlucken(w: Window): void {
+  const klick = (e: MouseEvent) => { e.stopPropagation(); e.preventDefault(); weg(); };
+  const weg = () => { w.removeEventListener('click', klick, true); w.removeEventListener('pointerdown', weg, true); };
+  w.addEventListener('click', klick, true); w.addEventListener('pointerdown', weg, true);
 }

@@ -262,6 +262,13 @@ export function gaebPruefung(zeilen: LvZeile[], hinweis: (id: string) => boolean
 }
 
 /** Die Zeile und alles darunter (in LV-Reihenfolge). */
+/** Der Gliederungspunkt, in dem eine (neue) OZ steht: der Titel mit dem längsten passenden Anfang – null: oberste Ebene. */
+export function elternTitel(zeilen: LvZeile[], oz: string): LvZeile | null {
+  let best: LvZeile | null = null;
+  for (const z of zeilen) if (z.titel && z.oz && oz.startsWith(`${z.oz}.`) && (!best || z.oz.length > best.oz.length)) best = z;
+  return best;
+}
+
 export function mitUnterzeilen(zeilen: LvZeile[], id: string): LvZeile[] {
   const i = zeilen.findIndex((z) => z.id === id); if (i < 0) return [];
   const e = zeilen[i]!.ebene; let j = i + 1;

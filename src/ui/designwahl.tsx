@@ -14,6 +14,7 @@ import { handyleistePlaetze } from './unterbau/geraet';
 import { designAus, meineDarstellungSetzen, meineWahl, schriftenNeu } from './unterbau/design';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import type { Zeile } from '../kern/befehl';
+import { fokus } from './baukasten/fokus';
 
 const STANDARD_HELL: Record<string, string> = { akzent: '#1d4ed8', grund: '#f6f6f3', flaeche: '#fff', still: '#f1f1ed', text: '#1c1c1a' };
 
@@ -104,7 +105,7 @@ export function Darstellungsseite() {
         </button>}>
         <div class="design-karte aktiv">
           {vorschau()}
-          <input class="design-umbenennen" value={titel} aria-label="Neuer Name des Designs" ref={(el) => queueMicrotask(() => { el.focus(); el.select(); })}
+          <input class="design-umbenennen" value={titel} aria-label="Neuer Name des Designs" ref={(el) => fokus(el, () => { el.select(); })}
             onKeyDown={(e) => { if (e.key === 'Enter') nameSetzen(id, e.currentTarget.value); else if (e.key === 'Escape') { e.stopPropagation(); setUmbenennen(null); } }}
             onBlur={(e) => nameSetzen(id, e.currentTarget.value)} />
         </div>

@@ -10,7 +10,7 @@ import { lvZahlenAus } from '../module/ava/zahlen';
 import { standAus, zeilenBis } from '../module/ava/aufmass';
 import { epAus } from '../module/ava/freigabe';
 import { lvAlsPlanung, lvAlsX83, lvAlsX86 } from '../module/ava/gaeb';
-import { herunterladen } from './baukasten/herunterladen';
+import { herunterladen } from './unterbau/herunterladen';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht, wirksameWerte } from './unterbau/abgleich';
 import { NACHTRAGSSTAENDE } from '../module/ava/beipackzettel';
 import { heuteIso } from '../kern/datum';

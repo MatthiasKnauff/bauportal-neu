@@ -16,7 +16,7 @@ import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { FilterFeld } from './baukasten/tabelle';
 import type { Feld } from '../kern/modell';
 import { Dialog } from './baukasten/dialog';
-import { herunterladen } from './baukasten/herunterladen';
+import { herunterladen } from './unterbau/herunterladen';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';

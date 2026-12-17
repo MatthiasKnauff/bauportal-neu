@@ -9,7 +9,7 @@ import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Rahmen } from './baukasten/rahmen';
 import { Fortschritt } from './baukasten/fortschritt';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { herunterladen } from './baukasten/herunterladen';
+import { herunterladen } from './unterbau/herunterladen';
 import { Datumsfeld } from './baukasten/datum';
 import { ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';

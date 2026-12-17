@@ -17,6 +17,7 @@ if (typeof window !== 'undefined') {
 }
 
 import type { MeineFrage } from '../kern/antworten';
+import { fokus } from './baukasten/fokus';
 export type { MeineFrage };
 /** Ungelesene Antworten auf eigene Fragen (Zusatz am „?“-Menü). */
 export async function meineFragen(): Promise<MeineFrage[]> { return ruf<MeineFrage[]>('/api/meldung/meine'); }
@@ -75,7 +76,7 @@ export function MeldenFenster(p: { art: 'fehler' | 'frage' | 'live'; app: string
       <div class="melden" style={{ visibility: versteckt() ? 'hidden' : undefined }}
         onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); ausDatei(e.dataTransfer?.files[0]); }}>
         <div class="feld"><label for="melden-text">{p.art === 'frage' ? 'Worum geht es? Die Helfer im Büro antworten hier und per Mail.' : p.art === 'live' ? 'Worum geht es? (kurz, gern leer lassen)' : 'Was ist passiert – und was hättest du erwartet?'}</label>
-          <textarea id="melden-text" rows={5} maxLength={8000} value={text()} onInput={(e) => setText(e.currentTarget.value)} ref={(el) => queueMicrotask(() => el.focus())}
+          <textarea id="melden-text" rows={5} maxLength={8000} value={text()} onInput={(e) => setText(e.currentTarget.value)} ref={fokus}
             placeholder={p.art === 'frage' ? 'z. B. Wie lege ich im LV eine Bedarfsposition an?' : 'z. B. Ich habe im LV auf „Speichern“ geklickt, dann war die Position weg.'} /></div>
         <Show when={p.art === 'live'}><p class="still-text">Nach „Bildschirm teilen“ fragt der Browser, was geteilt wird – am besten <b>diesen Tab</b>. Wer im Büro hilft, sieht deine Ansicht, zeigt mit einem roten Zeiger und schreibt dir. Beenden kannst du jederzeit oben in der roten Leiste.</p></Show>
         <Show when={p.art !== 'live'}>        <div class="melden-bild">

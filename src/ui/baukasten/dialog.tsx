@@ -70,7 +70,9 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
     kasten.addEventListener('click', klick, true);
     // Im großen Fenster (z. B. Druckvorschau) steht oben etwas zum Ansehen – dort bleibt der Blick, kein Sprung ins erste Feld
     // mit dem Finger ebenso: der Sprung ins erste Feld öffnete die Tastatur und schob die Seite (16.12.2026)
-    if (p.gross || tippen(kasten.ownerDocument.defaultView ?? window)) kasten.focus(); else (kasten.querySelector('input, textarea, button') as HTMLElement | null)?.focus();
+    // Stellschraube autofocus: ein Feld damit geht vor (z. B. die Suche unter Umschaltern) – sonst das erste Feld (17.12.2026: das Attribut
+    // allein wirkte im Dialog nicht, der Sprung ins erste Feld kam danach)
+    if (p.gross || tippen(kasten.ownerDocument.defaultView ?? window)) kasten.focus(); else (kasten.querySelector<HTMLElement>('[autofocus]') ?? kasten.querySelector<HTMLElement>('input, textarea, button'))?.focus();
   });
   onCleanup(() => { ziel.ownerDocument.removeEventListener('keydown', taste, true); kasten.ownerDocument.removeEventListener('keydown', taste, true); hereinholen(kasten.parentElement!); });
   return (

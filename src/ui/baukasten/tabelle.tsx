@@ -21,6 +21,7 @@ import { objektname } from '../unterbau/abgleich';
 import { handy } from '../unterbau/geraet';
 import { masz } from '../unterbau/design';
 import { holen, merken } from '../unterbau/speicher';
+import { fokus } from './fokus';
 
 /** Zeilenhöhe wie in stil.css (.tabelle td) – mit dem Maßstab der Oberfläche */
 const ZEILE_AB_WERK = 37;
@@ -470,7 +471,7 @@ export function Tabelle(p: {
                         onDblClick={(e) => { e.stopPropagation(); ziehen = null; setFuellZiel(null); const bis = sortiert().length - 1; if (bis > bereich()!.r2) ausfuellen('unten', true, bis); }} />
                     </Show>
                     <Show when={inArbeit()?.id === z.id && inArbeit()?.feld === f.name} fallback={p.zelle?.(f, z) ?? (f.art === 'schlagworte' ? <span class="marken"><For each={woerter(String(z.werte[f.name] ?? ''))}>{(w) => <span class="marke-klein">{w}</span>}</For></span> : <><Verbinden f={f} w={z.werte[f.name]} />{anzeige(f, z.werte[f.name])}</>)}>
-                      <input ref={(el) => queueMicrotask(() => { el.focus(); if (inArbeit()?.start === undefined) el.select?.(); })} type="text" placeholder={f.art === 'datum' ? 'TT.MM.JJJJ' : undefined} inputMode={f.art === 'zahl' ? 'decimal' : undefined} value={inArbeit()?.start ?? zeigen(f, z.werte[f.name])}
+                      <input ref={(el) => fokus(el, () => { if (inArbeit()?.start === undefined) el.select?.(); })} type="text" placeholder={f.art === 'datum' ? 'TT.MM.JJJJ' : undefined} inputMode={f.art === 'zahl' ? 'decimal' : undefined} value={inArbeit()?.start ?? zeigen(f, z.werte[f.name])}
                         aria-label={f.titel} aria-invalid={!!inArbeit()?.fehler} title={inArbeit()?.fehler} classList={{ falsch: !!inArbeit()?.fehler }}
                         onKeyDown={(e) => eingabeTaste(e, z, f)} onBlur={(e) => fertig(z, f, e.currentTarget)} onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} />
                     </Show>

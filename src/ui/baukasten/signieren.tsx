@@ -9,7 +9,7 @@ import { datumText } from '../../kern/datum';
 import { darf, ruf } from '../unterbau/api';
 import { hinweis, fehlerMelden } from '../unterbau/meldungen';
 import { base64, dateiWaehlen } from './dateiwahl';
-import { herunterladen } from './herunterladen';
+import { herunterladen } from '../unterbau/herunterladen';
 
 export const SIGN_ME = 'https://cloud.sign-me.de/signature/start';
 

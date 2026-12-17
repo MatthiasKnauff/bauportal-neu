@@ -15,7 +15,7 @@ import { tuerPruefen } from '../module/ava/tuerpruefung';
 import { gattungVon, quellenId, type Gattung } from '../module/ava/tueren';
 import { normmass } from '../module/ava/tuerbau';
 import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
-import { herunterladen } from './baukasten/herunterladen';
+import { herunterladen } from './unterbau/herunterladen';
 import { xlsxSchreiben } from '../kern/xlsx';
 import type { Feld } from '../kern/modell';
 import { zeigeMenue } from './baukasten/kontextmenue';

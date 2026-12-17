@@ -1,4 +1,4 @@
-// Baustein „Herunterladen“: eine Datei aus dem Browser speichern (Export aus Tabellen, Plänen …).
+// Unterbau „Herunterladen“: eine Datei aus dem Browser speichern (Export aus Tabellen, Plänen …; ladeDatei holt sie vorher vom Server).
 
 export function herunterladen(inhalt: string | Blob, name: string, typ = 'application/octet-stream'): void {
   const a = document.createElement('a');

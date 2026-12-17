@@ -43,7 +43,7 @@ import { PlanDrucken } from './plandruck';
 import { zuNachDetail, type Detailstufe } from '../module/bauzeitenplan/druck';
 import { setPlanungsReiter } from './planung';
 import { holen, merken } from './unterbau/speicher';
-import { herunterladen } from './baukasten/herunterladen';
+import { herunterladen } from './unterbau/herunterladen';
 import { csvAus, mspdiAus, planJsonAus } from '../module/bauzeitenplan/austausch';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
 import { masz } from './unterbau/design';
@@ -53,6 +53,7 @@ import { handy as geraetHandy } from './unterbau/geraet';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { heuteIso } from '../kern/datum';
 import { planGrundlage } from './plangrundlage';
+import { fokus } from './baukasten/fokus';
 
 // Zeilen- und Kopfhöhe wie in stil.css (.bzp-zeile, .bzp-kopf) – mit dem Maßstab der Oberfläche (Schriftgröße · Dichte)
 const H = () => masz(30), KOPF = () => masz(46);
@@ -683,7 +684,6 @@ export function Balkenplan(p: Mitte) {
   };
   // ---------- Zeilen ziehen (links in der Tabelle): die gewählten an eine andere Stelle; mit Strg als Kopie ----------
   const [zeilenZug, setZeilenZug] = createSignal<{ ids: string[]; ziel: number; kopie: boolean } | null>(null);
-  let klickSchlucken = false;
   const zeileDruecken = (e: PointerEvent, id: string) => {
     if (e.button !== 0 || !schreiben() || edit() || (e.target as Element).closest('input, .klappe, button')) return;
     const liste = (e.currentTarget as HTMLElement).parentElement!;
@@ -695,7 +695,6 @@ export function Balkenplan(p: Mitte) {
       ziel: (m) => stelle(m),
       onZug: (z) => setZeilenZug(z ? { ids: z.ids, ziel: z.ziel, kopie: z.kopie } : null),
       onAblegen: (z) => {
-        klickSchlucken = true; setTimeout(() => (klickSchlucken = false));
         const l = sichtbar(), v = V_(), i = z.ziel, ziel = i < l.length ? v.findIndex((x) => x.id === l[i]!.id) : v.length;
         if (z.kopie) einfuegenBei(ablageAus(v, L_(), z.ids, werteVon), ziel, undefined, `${anzahlText(bloeckeVon(v, z.ids).reduce((n, [a, b]) => n + b - a, 0))} kopieren`);
         else tun(verschiebenNach(v, z.ids, ziel), `${anzahlText(z.ids.length)} verschieben`);
@@ -913,7 +912,7 @@ export function Balkenplan(p: Mitte) {
               const t = () => erg().termine.get(v.id);
               return (
                 <div class="bzp-links bzp-zeile" classList={{ 'soll-neu': vgl()?.je.get(v.id)?.art === 'neu', gewaehlt: v.id === markiert() || istGewaehlt(v.id), gruppe: !!t()?.gruppe, kritisch: kritisch() && !!t()?.kritisch }} role="row" aria-selected={istGewaehlt(v.id)}
-                  onClick={(e) => { if (!klickSchlucken) zeileKlick(e, v.id); }} onPointerDown={(e) => zeileDruecken(e, v.id)} onDblClick={() => oeffnen(v.id)} onContextMenu={(e) => balkenMenue(e, v)}>
+                  onClick={(e) => zeileKlick(e, v.id)} onPointerDown={(e) => zeileDruecken(e, v.id)} onDblClick={() => oeffnen(v.id)} onContextMenu={(e) => balkenMenue(e, v)}>
                   <For each={spalten()}>{(s) => (
                     <div class="bzp-zelle" role="gridcell" classList={{ rechts: !!s.rechts, zeiger: v.id === markiert() && spalte() === s.id, fest: !!(s.id === 'anfang' && v.werte.anfang_nicht_vor) }} style={{ width: `${s.breite}px` }}
                       onClick={() => setSpalte(s.id)} onDblClick={(e) => { if (BEARBEITBAR.has(s.id) && schreiben()) { e.stopPropagation(); bearbeiten(v.id, s.id); } }}>
@@ -925,7 +924,7 @@ export function Balkenplan(p: Mitte) {
                               {wert(v, 'name')}
                             </span>
                           : wert(v, s.id)}>
-                        <input class="bzp-eingabe" value={edit()!.text} ref={(el) => queueMicrotask(() => { el.focus(); if (edit()?.text.length !== 1) el.select(); })}
+                        <input class="bzp-eingabe" value={edit()!.text} ref={(el) => fokus(el, () => { if (edit()?.text.length !== 1) el.select(); })}
                           onInput={(e) => setEdit({ ...edit()!, text: e.currentTarget.value })} onKeyDown={eingabeTaste} onBlur={() => { if (edit()) uebernehmen() || setEdit(null); }} />
                       </Show>
                     </div>
@@ -939,7 +938,7 @@ export function Balkenplan(p: Mitte) {
                 <div class="bzp-zelle" style={{ width: `${spalten()[0]!.breite}px` }} />
                 <div class="bzp-zelle" style={{ width: `${spalten()[1]!.breite}px` }}>
                   <Show when={edit()?.id === 'neu'} fallback={<span class="still-text">+ Neue Leistung …</span>}>
-                    <input class="bzp-eingabe" value={edit()!.text} placeholder="Bezeichnung, Enter" ref={(el) => queueMicrotask(() => el.focus())}
+                    <input class="bzp-eingabe" value={edit()!.text} placeholder="Bezeichnung, Enter" ref={fokus}
                       onInput={(e) => setEdit({ ...edit()!, text: e.currentTarget.value })} onKeyDown={eingabeTaste} onBlur={() => { if (edit()?.id === 'neu') uebernehmen(); }} />
                   </Show>
                 </div>

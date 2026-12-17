@@ -10,6 +10,7 @@ import { ziehenAmFenster } from './unterbau/ziehen';
 import { ElementZubehoer } from './fensterzubehoer';
 import { istFensterArt } from '../module/ava/tueren';
 import { darf } from './unterbau/api';
+import { fokus } from './baukasten/fokus';
 
 /** Die Zeichnung als SVG-Elemente; mit felder/pfosten anklickbar bzw. ziehbar. */
 export function FensterAnsicht(p: { z: Zeichnung; kennung: string; hoehe?: number; gewaehlt?: string; onFeld?: (id: string) => void;
@@ -41,7 +42,7 @@ export function FensterAnsicht(p: { z: Zeichnung; kennung: string; hoehe?: numbe
       </svg>
       <Show when={bearb()}>{(b) => (
         <input type="number" step="10" class="fb-zahl fb-masseingabe" aria-label="Maß in mm" style={{ left: `${b().x}px`, top: `${b().y}px` }} value={Math.round(b().ziel.mm)}
-          ref={(el) => queueMicrotask(() => { el.focus(); el.select(); })}
+          ref={(el) => fokus(el, () => { el.select(); })}
           onKeyDown={(e) => { if (e.key === 'Enter') fertig(e.currentTarget, true); else if (e.key === 'Escape') { e.stopPropagation(); fertig(e.currentTarget, false); } }}
           onBlur={(e) => fertig(e.currentTarget, true)} />)}</Show>
     </div>

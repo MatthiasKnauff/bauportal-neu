@@ -14,7 +14,7 @@ import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
 import { Tabelle, type Sortierung, type TabellenSteuer } from './baukasten/tabelle';
 import { alsFensterOeffnen } from './baukasten/detailkarte';
 import { dateiZeigen } from './baukasten/ansehen';
-import { herunterladen } from './baukasten/herunterladen';
+import { herunterladen } from './unterbau/herunterladen';
 import type { Mitte } from './baukasten/anpassung';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';

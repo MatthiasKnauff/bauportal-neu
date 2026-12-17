@@ -29,7 +29,7 @@ import { neueTodoOeffnen } from './neuetodo';
 import { Griff } from './baukasten/rahmen';
 import { zeigeMenueUnter } from './baukasten/kontextmenue';
 import { xlsxSchreiben } from '../kern/xlsx';
-import { herunterladen } from './baukasten/herunterladen';
+import { herunterladen } from './unterbau/herunterladen';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import type { Mitte } from './baukasten/anpassung';
 import { holen, merken } from './unterbau/speicher';

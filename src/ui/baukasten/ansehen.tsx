@@ -10,7 +10,7 @@ import { base64 } from './dateiwahl';
 import { hinweis, fehlerMelden } from '../unterbau/meldungen';
 import { angeheftet } from '../../kern/skizze';
 import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, pdfMitSkizze, Skizzenebene, strichSpeichern, stricheAendern, striche, zeigerAlsStriche, type Dabei, type Zeiger } from './skizze';
-import { herunterladen } from './herunterladen';
+import { herunterladen } from '../unterbau/herunterladen';
 import { MailText } from './mailtext';
 
 /** skizze: auf dieses PDF lässt sich skizzieren (E3, 27.11.2026) – die Striche liegen als eigene Ebene darauf (Ziel, Projekt). */

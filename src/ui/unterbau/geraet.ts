@@ -49,12 +49,13 @@ export function desktopWaehlen(app: string, an: boolean): void {
  *  Knöpfe bleiben über der Tastatur), und solange getippt wird, trägt die Seite „tastatur“ (die Leiste unten geht weg). */
 if (typeof window !== 'undefined' && window.visualViewport) {
   const vv = window.visualViewport, r = document.documentElement;
-  const tippt = () => { const e = document.activeElement; return !!e && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) || (e as HTMLElement).isContentEditable); };
-  const anpassen = () => {
+  const tippt = (e: Element | null) => !!e && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) || (e as HTMLElement).isContentEditable);
+  // fokus: das Element mit dem Fokus – beim Verlassen eines Feldes nennt das Ereignis, wohin er geht (vorher 50 ms gewartet, bis es feststand)
+  const anpassen = (fokus: Element | null = document.activeElement) => {
     r.style.setProperty('--sicht-oben', `${vv.offsetTop}px`); r.style.setProperty('--sicht-h', `${vv.height}px`);
-    r.classList.toggle('tastatur', handy() && tippt() && vv.height < innerHeight - 120);
+    r.classList.toggle('tastatur', handy() && tippt(fokus) && vv.height < innerHeight - 120);
   };
-  vv.addEventListener('resize', anpassen); vv.addEventListener('scroll', anpassen);
-  addEventListener('focusin', anpassen); addEventListener('focusout', () => setTimeout(anpassen, 50));
+  vv.addEventListener('resize', () => anpassen()); vv.addEventListener('scroll', () => anpassen());
+  addEventListener('focusin', () => anpassen()); addEventListener('focusout', (e) => anpassen(e.relatedTarget instanceof Element ? e.relatedTarget : null));
   anpassen();
 }
