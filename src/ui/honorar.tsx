@@ -5,7 +5,7 @@ import { handy } from './unterbau/geraet';
 import { DruckBlatt } from './druck';
 import { For, Show, createEffect, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { LPH, MWST, STATUS, weiterberechnen, honorarHinweis, abrechnung, anrechenbar, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
+import { LPH, MWST, STATUS, weiterberechnen, honorarHinweis, honorarKurz, abrechnung, anrechenbar, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
 import { HONORAR_EINSTELLUNG_ID, RE_TEXT, VERSION_FELDER } from '../module/honorar/beipackzettel';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { standLesen, versionsStand, type Stand } from '../module/honorar/druck';
@@ -627,12 +627,22 @@ export function HonorarAuftraegeLinks(mp: Mitte): JSX.Element {
       </div>}</Show>
       <For each={gruppen()}>{(g) => <div class="ho-links-gruppe">
         <h4>{g.t}</h4>
-        <For each={g.l}>{(z) => <button type="button" class="ho-links-auftrag" onClick={() => mp.onWahl(z.id)}>
-          {String(z.werte.name ?? '')}<small class="still-text">{projektKurz(z.werte.projekt)}</small></button>}</For>
+        <For each={g.l}>{(z) => <LinksAuftrag z={z} onWahl={() => mp.onWahl(z.id)} />}</For>
       </div>}</For>
       <Show when={ueberschlaege()}><button type="button" class="verweis ho-links-ue" onClick={() => appOeffnen('honorar', 'ueberschlag')}>💼 Abgelegte Überschläge ({ueberschlaege()})</button></Show>
     </nav>
   );
+}
+/** Ein Auftrag in der Liste links (wie bisher): Name und Projekt, rechts der kurze Hinweis der Stufe – oder „!“, wenn der Aufwand laut
+ *  Zeiten über dem Honorar liegt (die Warnungen beim Darüberfahren). */
+function LinksAuftrag(p: { z: Zeile; onWahl: () => void }): JSX.Element {
+  const { k } = honorarVon(() => p.z);
+  const h = () => honorarKurz(p.z.werte, heuteIso(), lebendeMit('honorar_version', 'auftrag', p.z.id).length);
+  const warn = () => k().warnungen;
+  return <button type="button" class="ho-links-auftrag" onClick={() => p.onWahl()}>
+    <span class="ho-links-zeile">{String(p.z.werte.name ?? '')}<Show when={warn().length || h().kurz}>
+      <b class="ho-links-hinweis" classList={{ gefahr: !!warn().length }} title={warn().length ? warn().join('\n') : h().lang}>{warn().length ? '!' : h().kurz}</b></Show></span>
+    <small class="still-text">{projektKurz(p.z.werte.projekt)}</small></button>;
 }
 const projektKurz = (id: unknown) => { const p = id ? sicht.projekt?.[String(id)] : undefined; return p ? String(p.werte.nummer || String(p.werte.name ?? '').split(' ')[0]) : 'ohne Projekt'; };
 /** Rechts das PDF wie bisher: bis zum Auftrag das Angebot, danach der Vertrag. */

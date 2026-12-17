@@ -7,7 +7,7 @@ const pruef = (ok, t) => console.log(ok ? 'ok  ' : 'FEHLT', t);
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
 // langes LV (Fehler 10.12.2026): die Vorschau muss wie das PDF umbrechen – auch bei Tabellen mit Spaltenbreiten (colgroup)
-{ const o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte, lv = o.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name));
+{ const o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte, lv = o.lv.find((x) => !x.geloescht && x.werte.name === 'Malerarbeiten');   // genau dieses (ava.mjs legt auch „Maler aus GAEB“ an)
   const ang = o.angebot.filter((x) => !x.geloescht && x.werte.lv === lv.id), neu = () => crypto.randomUUID(), bef = [];
   bef.push({ id: neu(), gesehen: 0, objekt: 'lv_position', art: 'anlegen', objektId: neu(), werte: { projekt: lv.werte.projekt, lv: lv.id, oz: '02', art: 'titel', kurztext: 'Weitere Arbeiten' } });
   for (let i = 1; i <= 30; i++) { const id = neu(); bef.push({ id: neu(), gesehen: 0, objekt: 'lv_position', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt, lv: lv.id, oz: `02.${String(i * 10).padStart(4, '0')}`, art: 'normal', kurztext: `Position ${i}`, menge: i, einheit: 'Stk', ep: 10 + i } });

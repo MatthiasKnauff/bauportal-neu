@@ -194,8 +194,10 @@ export const wahlStellen = (a: Ausdruck): string[] => a.bloecke.flatMap((b) => (
  *  Der erste Abschnitt vor einem Umbruch heißt „Deckblatt“. Ohne Umbruch nur die Blöcke mit eigener Überschrift; nur ab zwei Abschnitten. */
 export function teileVon(a: Ausdruck): { titel: string; bloecke: string[] }[] {
   const fest = a.teile ?? [], vergeben = new Set(fest.flatMap((t) => t.bloecke));
-  const eigen = (b: Druckblock) => b.art === 'lv' || b.art === 'berechnet' || b.art === 'bilder' || b.art === 'liste' || b.art === 'verzeichnis' || b.art === 'schreiblinien'
-    || b.art === 'anlage' || (b.art === 'text' && !!b.kapitel);
+  // ein eigener, abwählbarer Teil – außer er steht ausdrücklich ohne Überschrift im Fluss (titel: '', z. B. Betrag und Empfänger mitten in
+  // einer Rechnung; vorher wurde jeder davon ein Teil „Abschnitt n“, 17.12.2026)
+  const eigen = (b: Druckblock) => !('titel' in b && b.titel === '') && (b.art === 'lv' || b.art === 'berechnet' || b.art === 'bilder' || b.art === 'liste'
+    || b.art === 'verzeichnis' || b.art === 'schreiblinien' || b.art === 'anlage' || (b.art === 'text' && !!b.kapitel));
   const name = (b: Druckblock): string => ('titel' in b && typeof b.titel === 'string' && b.titel ? b.titel : b.art === 'titel' || b.art === 'kapitel' ? b.text : b.art === 'text' ? b.feld.charAt(0).toUpperCase() + b.feld.slice(1).replace(/_/g, ' ') : '');
   const ab: { bloecke: Druckblock[]; umbruch: boolean }[] = [];
   for (const b of a.bloecke) {

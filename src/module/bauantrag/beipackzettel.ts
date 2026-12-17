@@ -179,6 +179,7 @@ export const bauantragModul: Beipackzettel = {
     // Anschreiben mit Anlagenliste – erste Seiten des Antragspakets (Stufe 3)
     id: 'bauantrag.anschreiben', skizzieren: true, titel: 'Anschreiben', objekt: 'bauantrag', rolle: 'baugenehmigung',
     dateiname: 'Bauantrag {projekt} {heute}', fuss: '{buero} · {projekt}',
+    teile: [{ titel: 'Anlagen', bloecke: ['anlagen'] }],   // die Liste der Anlagen lässt sich weglassen (der Brief selbst nicht)
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
       { id: 'an', art: 'berechnet', quelle: 'bauantrag.empfaenger', titel: '' },

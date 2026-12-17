@@ -47,6 +47,20 @@ export function honorarHinweis(w: Record<string, unknown>, heute: string): { tex
   if (st === 'beauftragt') return { text: 'Vertrag fehlt', art: 'warn' };
   return { text: '', art: '' };
 }
+/** Kurzer Hinweis je Auftrag in der Liste links (wie bisher „stufeHinweis“): kurz neben dem Namen, lang beim Darüberfahren. */
+export function honorarKurz(w: Record<string, unknown>, heute: string, versionen: number): { kurz: string; lang: string } {
+  const st = String(w.status ?? ''), tage = (iso: unknown) => Math.round((Date.parse(heute) - Date.parse(String(iso).slice(0, 10))) / 864e5);
+  if (st === 'anfrage') { const d = w.anfrage_datum || w.datum; if (!d) return { kurz: '', lang: '' }; const n = tage(d); return { kurz: `${n} T.`, lang: `Anfrage seit ${n} ${n === 1 ? 'Tag' : 'Tagen'}` }; }
+  if (st === 'angebot') {
+    const bf = w.angebot_bindefrist ? tage(w.angebot_bindefrist) : null;
+    const lang = [versionen ? `${versionen} ${versionen === 1 ? 'Version' : 'Versionen'}` : '', w.angebot_gesendet ? `gesendet ${datumText(w.angebot_gesendet)}` : 'noch nicht gesendet',
+      bf == null ? '' : bf > 0 ? 'Bindefrist abgelaufen' : `Bindefrist noch ${-bf} ${bf === -1 ? 'Tag' : 'Tage'}`].filter(Boolean).join(' · ');
+    return { kurz: versionen ? `v${versionen}` : w.angebot_gesendet ? 'ges.' : '', lang };
+  }
+  if (st === 'beauftragt') return { kurz: 'o. Vertrag', lang: 'beauftragt, Vertrag fehlt noch' };
+  if (st === 'vertrag' && !(w.vertrag_bh === true && w.vertrag_buero === true)) return { kurz: 'Unterschr.', lang: `Unterschrift fehlt: ${[w.vertrag_bh === true ? '' : 'Bauherr:in', w.vertrag_buero === true ? '' : 'Büro'].filter(Boolean).join(', ')}` };
+  return { kurz: '', lang: '' };
+}
 export const ARTEN: [string, string][] = [['hoai', 'nach HOAI'], ['stunden', 'nach Aufwand (Stunden)'], ['pauschal', 'pauschal']];
 
 const klemme = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));

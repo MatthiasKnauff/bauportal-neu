@@ -144,3 +144,14 @@ test('Honorarangebot (wie bisher): Stundensatz des Büros, wenn der Auftrag kein
   assert.match(t, /Stundensatz 95,00 €/, 'der Satz des Auftrags geht vor');
   assert.match(t, /Nebenkosten nach Aufwand \(§ 14 HOAI\) \| 150,00 €/);
 });
+
+test('honorarKurz: kurzer Hinweis je Stufe wie bisher', async () => {
+  const { honorarKurz } = await import('../src/module/honorar/rechnen');
+  assert.deepEqual(honorarKurz({ status: 'anfrage', anfrage_datum: '2026-12-08' }, '2026-12-17', 0), { kurz: '9 T.', lang: 'Anfrage seit 9 Tagen' });
+  assert.equal(honorarKurz({ status: 'angebot' }, '2026-12-17', 2).kurz, 'v2');
+  assert.equal(honorarKurz({ status: 'angebot', angebot_gesendet: '2026-12-01' }, '2026-12-17', 0).kurz, 'ges.');
+  assert.match(honorarKurz({ status: 'angebot', angebot_bindefrist: '2026-12-10' }, '2026-12-17', 0).lang, /Bindefrist abgelaufen/);
+  assert.equal(honorarKurz({ status: 'beauftragt' }, '2026-12-17', 0).kurz, 'o. Vertrag');
+  assert.equal(honorarKurz({ status: 'vertrag', vertrag_bh: true }, '2026-12-17', 0).lang, 'Unterschrift fehlt: Büro');
+  assert.equal(honorarKurz({ status: 'vertrag', vertrag_bh: true, vertrag_buero: true }, '2026-12-17', 0).kurz, '');
+});

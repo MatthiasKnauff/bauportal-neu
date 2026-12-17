@@ -3702,6 +3702,9 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ho-links-auftrag { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; font: inherit; color: var(--text); background: none; border: 0; border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(6 * var(--px)) calc(8 * var(--px)); cursor: pointer; }
 .ho-links-auftrag:hover { background: var(--still-hell); } .ho-links-auftrag.gewaehlt { background: var(--akzent-hell); font-weight: 600; }
 .ho-links-auftrag small { font-weight: 400; font-size: calc(12 * var(--px)); }
+.ho-links-zeile { display: flex; gap: calc(6 * var(--px)); width: 100%; align-items: baseline; }
+.ho-links-hinweis { margin-left: auto; font-size: calc(11 * var(--px)); font-weight: 600; color: var(--text-still); white-space: nowrap; }
+.ho-links-hinweis.gefahr { color: var(--gefahr); }
 .ho-links-ue { text-align: left; }
 .ho-abr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(10 * var(--px)); margin: calc(6 * var(--px)) 0; }
 .ho-abr dt { font-size: calc(12 * var(--px)); color: var(--text-still); } .ho-abr dd { margin: 0; padding: calc(6 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); font-variant-numeric: tabular-nums; }

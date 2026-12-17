@@ -280,6 +280,8 @@ export const honorar: Beipackzettel = {
   }, {
     id: 'honorar.rechnung', skizzieren: true, titel: 'Rechnung', objekt: 'honorar_rechnung', rolle: 'honorar', beimErzeugen: true, kennwort: 'honorar_einstellung', briefbogen: 'erste',
     dateiname: '{titel} {nr} {projekt}', fuss: '{buero} · {projekt} · {titel} {nr}', kopf: { links: '{titel} {nr}', rechts: '{projekt.nummer} {projekt.name}' },
+    // wie bisher: Blatt 1 die Rechnung, Blatt 2 die Erläuterung – nur die lässt sich weglassen (mit ihrem Seitenumbruch)
+    teile: [{ titel: 'Erläuterung (Blatt 2)', bloecke: ['umbruch', 'erlaeuterung_titel', 'erlaeuterung'] }],
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
       { id: 'an', art: 'berechnet', quelle: 'honorar.empfaenger', titel: '' },
