@@ -8,6 +8,8 @@ export interface Ebene {
   /** über dem Luftbild durchsichtig */ durchsichtig: boolean; vorgabe: boolean; quelle: string;
   /** anderer Kartendienst (Entscheidung 04.12.2026): bkg – Bundesamt für Kartographie und Geodäsie; stadt – die Dienste der Städte zum Thema, im Büro hinterlegt */
   basis?: 'bkg' | 'stadt' | 'zeichnung';   // zeichnung: zeichnet das Bauportal selbst (Gebäudehöhen) – kein Kartendienst, nicht im PDF
+  /** fertige Kacheln von NRW (WMTS, 18.12.2026: schneller als ein WMS-Bild je Kachel) – Pfad bis vor das Raster und Endung; dienst/layer bleiben für den PDF-Druck */
+  wmts?: { pfad: string; endung: string };
   /** bei basis „stadt“: welche Dienste aus der Liste im Büro (Bebauungspläne oder Denkmäler) */
   thema?: StadtThema;
   /** nur bis zu diesem Maßstab sichtbar (Meter je Bildpunkt; der Dienst liefert darüber nichts, z. B. Kataster bis 1:5 500) */
@@ -22,10 +24,10 @@ export interface Ebene {
 /** Reihenfolge = von unten nach oben. Zuerst Kataster (Entscheidung 30.11.2026). */
 export const EBENEN: Ebene[] = [
   // blasse Grundkarte (DTK schwarz-weiß, hell gezeigt): Hintergrund für farbige Ebenen – eine Ebene wie jede andere, ab Werk an
-  { id: 'blass', titel: 'Blasse Karte (Hintergrund)', dienst: '/geobasis/wms_nw_dtk', layer: 'nw_dtk_sw', format: 'image/png', durchsichtig: false, vorgabe: true, deckkraft: 45, quelle: 'Geobasis NRW, DTK' },
+  { id: 'blass', titel: 'Blasse Karte (Hintergrund)', dienst: '/geobasis/wms_nw_dtk', layer: 'nw_dtk_sw', wmts: { pfad: '/geobasis/wmts_nw_dtk/tiles/nw_dtk_sw', endung: '.png' }, format: 'image/png', durchsichtig: false, vorgabe: true, deckkraft: 45, quelle: 'Geobasis NRW, DTK' },
   // Grundkarte für die Übersicht (App „Karte“): Topographische Karte, in allen Maßstäben
-  { id: 'karte', titel: 'Topographische Karte', dienst: '/geobasis/wms_nw_dtk', layer: 'nw_dtk_col', format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DTK' },
-  { id: 'luftbild', titel: 'Luftbild', dienst: '/geobasis/wms_nw_dop', layer: 'nw_dop_rgb', format: 'image/jpeg', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DOP' },
+  { id: 'karte', titel: 'Topographische Karte', dienst: '/geobasis/wms_nw_dtk', layer: 'nw_dtk_col', wmts: { pfad: '/geobasis/wmts_nw_dtk/tiles/nw_dtk_col', endung: '.png' }, format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DTK' },
+  { id: 'luftbild', titel: 'Luftbild', dienst: '/geobasis/wms_nw_dop', layer: 'nw_dop_rgb', wmts: { pfad: '/geobasis/wmts_nw_dop/tiles/nw_dop', endung: '' }, format: 'image/jpeg', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DOP' },
   { id: 'gelaende', titel: 'Gelände (Schummerung)', dienst: '/geobasis/wms_nw_dgm-schummerung', layer: 'nw_dgm-schummerung_pan', format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DGM' },
   { id: 'versickerung', titel: 'Boden: Versickerungseignung', dienst: '/gd/bk050', layer: 'Versickerungseignung', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW, BK50' },
   { id: 'erdwaerme', titel: 'Erdwärme: Wärmeleitfähigkeit bis 2 m', dienst: '/gd/bk050', layer: '2_Meter_Waermeleitfaehigkeit_in_W_m_K', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW, BK50 (Erdwärmekollektoren)' },
@@ -56,9 +58,19 @@ export const EBENEN: Ebene[] = [
 ];
 export const ebene = (id: string) => EBENEN.find((x) => x.id === id);
 
-/** Maßstäbe der Karte: Meter je Bildpunkt (fein → grob). */
-export const STUFEN = [0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 6.4, 12.8, 25.6, 51.2];   // die groben für die Übersicht aller Baustellen
+// Kachelraster von NRW (WMTS „EPSG_25832_16“, Capabilities von wmts.nrw.de, 18.12.2026): Ursprung oben links, Ebenen 00–16, je 256 Bildpunkte;
+// Meter je Bildpunkt = Maßstabszahl × 0,28 mm. Alle Ebenen der Karte nutzen dieses Raster – die fertigen Kacheln von NRW direkt, die übrigen
+// Dienste werden auf genau dieselben Kacheln angefragt.
+export const RASTER = { e: -46133.17, n: 6301219.54, name: 'EPSG_25832_16', massstab16: 266.5911979812214 };
+/** Meter je Bildpunkt einer Ebene des Rasters */
+const ebeneMpp = (z: number) => RASTER.massstab16 * 2 ** (16 - z) * 0.00028;
+/** Maßstäbe der Karte: Meter je Bildpunkt (fein → grob) – Ebene 16 bis 6 des Rasters (rund 7,5 cm bis 76 m je Bildpunkt). */
+export const STUFEN = Array.from({ length: 11 }, (_, i) => ebeneMpp(16 - i));   // die groben für die Übersicht aller Baustellen
 export const STUFE_AB_WERK = 1;
+/** Ebene des Rasters zu einer Stufe der Karte („00“–„16“) */
+export const rasterEbene = (stufe: number) => String(16 - stufe).padStart(2, '0');
+/** Adresse einer fertigen Kachel von NRW */
+export const wmtsAdresse = (basis: string, e: Ebene, stufe: number, i: number, j: number) => `${basis}${e.wmts!.pfad}/${RASTER.name}/${rasterEbene(stufe)}/${i}/${j}${e.wmts!.endung}`;
 
 export type Ausschnitt = [number, number, number, number];   // Rechtswert/Hochwert links unten, rechts oben (EPSG:25832)
 /** Ausschnitt um die Mitte (e, n) für ein Bild von b × h Bildpunkten. */
@@ -197,12 +209,13 @@ export function legendeAus(xml: string, layer: string): string | null {
 export const getLegend = (basis: string, e: Ebene, layer: string) => `${basis}${e.dienst}?${new URLSearchParams({ SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetLegendGraphic', LAYER: layer, FORMAT: 'image/png', SLD_VERSION: '1.1.0' })}`;
 
 // ---------- Kacheln (Wunsch 04.12.2026: schneller, mit Zwischenspeicher) ----------
-// Statt eines Bilds je Ausschnitt ein festes Raster je Maßstab: 256 × 256 Bildpunkte, ausgerichtet am UTM-Gitter. Beim Verschieben kommen
-// nur die neuen Ränder dazu; jede Kachel hat eine feste Adresse – Browser und Server merken sie sich.
+// Statt eines Bilds je Ausschnitt ein festes Raster je Maßstab: 256 × 256 Bildpunkte im Kachelraster von NRW (Spalte i nach rechts, Zeile j
+// nach unten ab dem Ursprung oben links). Beim Verschieben kommen nur die neuen Ränder dazu; jede Kachel hat eine feste Adresse – Browser und
+// Server merken sie sich.
 export const KACHEL = 256;
 export const kachelAusschnitt = (stufe: number, i: number, j: number): Ausschnitt => {
   const k = KACHEL * STUFEN[stufe]!;
-  return [i * k, j * k, (i + 1) * k, (j + 1) * k].map((x) => Math.round(x * 100) / 100) as Ausschnitt;
+  return [RASTER.e + i * k, RASTER.n - (j + 1) * k, RASTER.e + (i + 1) * k, RASTER.n - j * k].map((x) => Math.round(x * 100) / 100) as Ausschnitt;
 };
 /** Die Kacheln, die einen Ausschnitt (Mitte, Maßstab, b × h Bildpunkte) bedecken – mit einem Rand von einer Kachel (schon geladen,
  *  wenn man verschiebt); links/oben: Lage im Bild in Bildpunkten. */
@@ -210,8 +223,8 @@ export function kachelnFuer(mitte: { e: number; n: number }, stufe: number, b: n
   const mpp = STUFEN[stufe]!, k = KACHEL * mpp;
   const x0 = mitte.e - (b / 2) * mpp, y1 = mitte.n + (h / 2) * mpp, x1 = mitte.e + (b / 2) * mpp, y0 = mitte.n - (h / 2) * mpp;
   const aus: { i: number; j: number; links: number; oben: number }[] = [];
-  for (let j = Math.floor(y0 / k) - rand; j <= Math.floor(y1 / k) + rand; j++)
-    for (let i = Math.floor(x0 / k) - rand; i <= Math.floor(x1 / k) + rand; i++)
-      aus.push({ i, j, links: Math.round((i * k - x0) / mpp), oben: Math.round((y1 - (j + 1) * k) / mpp) });
+  for (let j = Math.floor((RASTER.n - y1) / k) - rand; j <= Math.floor((RASTER.n - y0) / k) + rand; j++)
+    for (let i = Math.floor((x0 - RASTER.e) / k) - rand; i <= Math.floor((x1 - RASTER.e) / k) + rand; i++)
+      aus.push({ i, j, links: Math.round((RASTER.e + i * k - x0) / mpp), oben: Math.round((y1 - (RASTER.n - j * k)) / mpp) });
   return aus;
 }

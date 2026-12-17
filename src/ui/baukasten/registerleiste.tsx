@@ -16,7 +16,9 @@ export function Registerleiste(p: { label: string; register: Register[]; wahl: s
    *  Das Ziel findet der Ziehende über data-register am Register (registerUnter). */
   ablage?: string | null;
   /** Stellschraube „weitere“: Register, die nie in der Zeile stehen, nur unter „weitere …“ (z. B. Projekte ohne Mail in den letzten 30 Tagen) */
-  weitere?: Register[] }): JSX.Element {
+  weitere?: Register[];
+  /** Stellschraube „onWeg“ (Wunsch 18.12.2026): ein × an jedem Register außer den festen – blendet es aus (wohin, entscheidet die Ansicht) */
+  onWeg?: (id: string) => void }): JSX.Element {
   let leiste!: HTMLDivElement;
   // wie viele Register in die Zeile passen – gemessen an der Lage der Knöpfe (umbrechende stehen tiefer)
   const [passen, setPassen] = createSignal(Infinity);
@@ -58,6 +60,8 @@ export function Registerleiste(p: { label: string; register: Register[]; wahl: s
           title={(r.hilfe ?? r.titel) + (p.onReihe && i() >= (p.fest ?? 0) ? ' – per Drag & Drop umstellen' : '')} onClick={() => p.onWahl(r.id)} onPointerDown={(e) => greifen(e, i())}>
           <span class="registerleiste-titel">{r.titel}</span>
           <Show when={r.zahl !== undefined}><small classList={{ neu: !!r.neu }}>{r.neu ? r.neu : r.zahl}</small></Show>
+          <Show when={p.onWeg && i() >= (p.fest ?? 0)}><span class="registerleiste-weg" role="button" aria-label={`${r.titel} ausblenden`} title="Ausblenden – steht dann unter „weitere …“"
+            onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); p.onWeg!(r.id); }}>×</span></Show>
         </button>)}</For>
       <Show when={uebrig().length}>
         <span class="registerleiste-mehr">

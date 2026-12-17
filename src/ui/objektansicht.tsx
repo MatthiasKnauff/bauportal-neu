@@ -417,7 +417,7 @@ export function ObjektAnsicht(p: {
         }
         detailsTitel={a.detailsTitel ?? ((karte() && objektname(m, karte()!.werte)) || m.titel)}
         detailsReiter={reiterRechts ? { titel: reiterRechts.reiter.map((r) => r.titel), wahl: reiterRechts.wahl, onWahl: reiterRechts.onWahl } : undefined}
-        detailsHinweis={a.ohneDetails ? undefined : hinweisRechts}
+        detailsHinweis={a.ohneDetails || a.rechtsNurMitInhalt ? undefined : hinweisRechts}
         // am Handy stehen Details statt der Liste – ohne Wahl also nie (sonst fehlte z. B. unter „Mails“ die Liste, 16.12.2026)
         details={a.ohneDetails ? undefined : karte() ? (a.details ? a.details(karte()!, () => rahmen.heftzweckeRechts(), standardKarte) : standardKarte())
           : (gewaehlt() && a.detailsFremd?.(gewaehlt()!, () => rahmen.heftzweckeRechts(), () => setGewaehlt(null))) || ((handy() ? undefined : a.detailsOhneWahl?.(() => rahmen.heftzweckeRechts())) ?? (reiterRechts && (!handy() || reiterRechts.wahl()) ? hinweisMitReitern() : undefined))} />

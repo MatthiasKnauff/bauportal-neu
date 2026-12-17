@@ -19,6 +19,7 @@ const srv = http.createServer((q, r) => {
   if (u.pathname === '/alkis') return r.end('<wfs:FeatureCollection xmlns:wfs="w" xmlns:ave="a"><wfs:member><ave:Flurstueck><ave:gemarkung>Altendorf</ave:gemarkung><ave:flur>3</ave:flur><ave:flstnrzae>123</ave:flstnrzae><ave:flstnrnen>4</ave:flstnrnen><ave:flaeche>412,5</ave:flaeche><ave:lagebeztxt>Musterweg 1</ave:lagebeztxt></ave:Flurstueck></wfs:member></wfs:FeatureCollection>');
   if (u.pathname === '/dgm') { r.statusCode = 503; return r.end(); }
   if (u.searchParams.get('REQUEST') === 'GetFeatureInfo') { r.setHeader('content-type', 'application/geo+json'); return r.end(JSON.stringify({ type: 'FeatureCollection', features: [{ properties: { BRW: '420', NUTA: 'W', BRZNAME: 'Altendorf Süd', STAG: '2026-01-01' } }] })); }
+  if (u.pathname.includes('/tiles/')) { r.setHeader('content-type', 'image/png'); return r.end(png(256, 256, u.pathname.includes('dop') ? [120, 160, 100, 255] : [0, 0, 0, 0])); }   // fertige Kacheln von NRW (WMTS)
   if (u.searchParams.get('REQUEST') === 'GetMap') {
     const b = Number(u.searchParams.get('WIDTH')), h = Number(u.searchParams.get('HEIGHT'));
     const farbe = u.pathname.includes('dop') ? [120, 160, 100, 255] : u.pathname.includes('boris') ? [255, 200, 0, 90] : [0, 0, 0, 0];

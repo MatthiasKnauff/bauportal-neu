@@ -52,6 +52,13 @@ ok(await a.locator('.ml-zeile.neu', { hasText: 'Nachforderung' }).count() === 1 
   }
   await a.getByRole('tablist', { name: 'Projekte' }).getByRole('tab', { name: /^Alle/ }).click(); await a.waitForTimeout(300);
 }
+// × am Projekt-Register (18.12.2026): blendet es aus – es steht unter „weitere …“, dort gewählt, kommt es zurück
+{ const rl = a.getByRole('tablist', { name: 'Projekte' });
+  await rl.getByRole('button', { name: new RegExp(`${p.werte.name.slice(0, 10)}.* ausblenden`) }).click(); await a.waitForTimeout(400);
+  ok(await rl.locator(`[data-register="${p.id}"]`).count() === 0 && await rl.locator('.registerleiste-mehr').count() === 1, '× blendet das Projekt aus, es steht unter „weitere …“');
+  await rl.locator('.registerleiste-mehr .auswahlliste-knopf').click(); await a.getByRole('option', { name: new RegExp(p.werte.name.slice(0, 10)) }).first().click(); await a.waitForTimeout(400);
+  ok(await rl.locator(`[data-register="${p.id}"]`).count() === 1, 'unter „weitere …“ gewählt: wieder in der Leiste');
+  await rl.getByRole('tab', { name: /^Alle/ }).click(); await a.waitForTimeout(300); }
 // Drag & Drop einer Mail auf ein Register (17.12.2026): ordnet sie dem Projekt zu (ein Schritt, Rückgängig)
 { const rl = a.getByRole('tablist', { name: 'Projekte' }), z = a.locator('.ml-zeile', { hasText: 'Nachforderung' });
   const zr = rl.locator(`[data-register="${p.id}"]`), bz = await z.boundingBox(), ziel = await zr.boundingBox();

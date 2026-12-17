@@ -427,6 +427,9 @@ function Berechnung(p: { z: Zeile; teil?: 'phasen' | 'summe' }) {
         <Show when={a().art === 'hoai' && k().erbracht}><dt>erbracht (für Abschläge)</dt><dd>{euro(k().erbracht)}</dd></Show>
         <dt>Zeiterfassung</dt><dd>{h(k().istMin)}{k().istKosten ? ` · ${euro(k().istKosten)}` : ''}</dd>
       </dl>
+      {/* wie bisher: bei Nebenkosten nach Aufwand der Hinweis auf die erfasste Fahrzeit – eingetragen wird sie von Hand als Fahrt (Ansicht Nebenkosten) */}
+      <Show when={a().nk_art === 'aufwand' && zeiten()?.je.fahrt?.min}>{(_) => { const f = zeiten()!.je.fahrt!;
+        return <p class="still-text klein-text">Fahrzeit laut Zeiten: {h(f.min)}{f.kosten ? ` (${euro0(f.kosten)} zum Stundensatz)` : ''} – bei Bedarf als Fahrt bei den Nebenkosten eintragen.</p>; }}</Show>
       <Show when={zeiten()?.personen.length}><p class="still-text klein-text">Zeiten im Projekt: {zeiten()!.personen.map((x) => `${x.name} ${h(x.min)}`).join(' · ')}</p></Show>
       <Show when={k().warnungen.length}><ul class="ho-warnungen"><For each={k().warnungen}>{(w) => <li>{w}</li>}</For></ul></Show>
       </Show>

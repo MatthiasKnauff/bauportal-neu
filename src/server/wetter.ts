@@ -1,6 +1,7 @@
 // Wetter zum Standort eines Projekts: Die Anschrift der Baustelle wird einmal in Koordinaten übersetzt (OpenStreetMap),
 // das Wetter für Tag und Stunde kommt von Open-Meteo. Hinaus gehen nur Anschrift bzw. Koordinaten – kein Name, kein Projekt.
 // Geholt wird auf Knopfdruck; die Werte tragen danach die Marke „vom Wetterdienst“ und lassen sich überschreiben.
+import { firmenAusOsm, osmBerufe, overpassAbfrage, type NetzFirma, type OsmElement } from '../kern/osmberufe';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { KENNUNG } from '../kern/modell';
 import { alsBenutzer, type Db } from './db';
@@ -88,10 +89,18 @@ export async function wetterFuer(db: Db, wer: Benutzer, projektId: string, datum
 }
 
 /** Vorschläge aus dem Netz zu einem Kontakt (wie bisher, OpenStreetMap): Name, nahe der Baustelle bzw. dem Ort – mit Anschrift, Telefon, E-Mail, Internet. */
-export interface NetzVorschlag { name: string; strasse: string; plz: string; ort: string; telefon: string; email: string; web: string }
+export type NetzVorschlag = NetzFirma;
 export const netzVorschlaege = (name: string, ort: string): Promise<NetzVorschlag[]> => netzSuche([name, ort].filter(Boolean).join(', '), 6);
-/** Firmen eines Gewerks am Ort (16.12.2026, Bieter:innen aus dem Netz): „Dachdecker in Essen“ – OpenStreetMap kennt die Berufe als Suchwörter. */
-export const bieterImNetz = (gewerk: string, ort: string): Promise<NetzVorschlag[]> => netzSuche(`${gewerk} in ${ort}`, 25);
+/** Firmen eines Gewerks am Ort (16.12.2026, Bieter:innen aus dem Netz): das Gewerk als Berufe, wie OpenStreetMap sie führt, im Umkreis
+ *  des Orts aus der OSM-Datenabfrage (kern/osmberufe.ts) – die Freitextsuche kennt keine Berufe und fand nie etwas (18.12.2026). */
+export async function bieterImNetz(gewerk: string, ort: string): Promise<NetzVorschlag[]> {
+  const berufe = osmBerufe(gewerk);
+  if (!berufe.length) throw new Ablehnung(`Zu „${gewerk}“ kennt OpenStreetMap keinen Beruf – bitte z. B. „Dachdecker“, „Maler“, „Elektro“ oder „Sanitär“ eintragen`);
+  const o = await ortSuchen(ort, true);
+  const r = await holen<{ elements?: OsmElement[] }>(`${overpass()}?data=${encodeURIComponent(overpassAbfrage(berufe, o.lat, o.lon))}`, 'Die Firmensuche (OpenStreetMap)');
+  return firmenAusOsm(r.elements ?? [], o.lat, o.lon);
+}
+const overpass = () => process.env.OVERPASS_URL ?? 'https://overpass-api.de/api/interpreter';
 async function netzSuche(q: string, limit: number): Promise<NetzVorschlag[]> {
   const t = await holen<{ name?: string; display_name: string; address?: Record<string, string>; extratags?: Record<string, string> }[]>(
     `${geo()}/search?format=jsonv2&limit=${limit}&addressdetails=1&extratags=1&countrycodes=de,at,ch,lu&q=${encodeURIComponent(q)}`, 'Die Kartensuche (OpenStreetMap)');

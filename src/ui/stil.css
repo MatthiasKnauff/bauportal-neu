@@ -3915,3 +3915,6 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .registerleiste > button.linie-vor { box-shadow: inset 3px 0 0 var(--akzent); } .registerleiste > button.linie-nach { box-shadow: inset -3px 0 0 var(--akzent); }
 .registerleiste-mehr { position: absolute; right: calc(4 * var(--px)); bottom: calc(3 * var(--px)); max-width: calc(144 * var(--px)); }
 .registerleiste > button.ablage { outline: 2px dashed var(--akzent); outline-offset: -2px; background: var(--akzent-hell); color: var(--akzent); }
+.registerleiste-weg { margin-left: calc(2 * var(--px)); padding: 0 calc(3 * var(--px)); border-radius: 3px; color: var(--text-still); line-height: 1; }
+.registerleiste-weg:hover { background: rgba(0, 0, 0, .12); color: var(--text); }
+.registerleiste > button.an .registerleiste-weg { color: #fff; }

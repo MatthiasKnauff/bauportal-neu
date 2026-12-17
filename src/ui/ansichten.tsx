@@ -60,7 +60,7 @@ import { Rahmen } from './baukasten/rahmen';
 import { ObjektAnsicht } from './objektansicht';
 import { AlleDateien, DateienAnsicht } from './dateien';
 import { Bauvertraege } from './bauvertraege';
-import { MailFenster, MailLesen, MailOhneWahl, MailsLinks, MailsMitte, mailImFenster } from './mails';
+import { MailFenster, MailLesen, mailOhneWahl, MailsLinks, MailsMitte, mailImFenster } from './mails';
 import { PosteingangPruefen } from './posteingangpruefen';
 import { DruckBlatt } from './druck';
 import { OfficeEinstellungen, OfficeNeu, officeAn, officeOeffnen } from './office';
@@ -794,7 +794,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
     details: (_, heftzwecke, standard) => bieterAdresse(heftzwecke) ?? standard(), detailsOhneWahl: bieterAdresse,
     detailsHinweis: 'Ein Leistungsverzeichnis in der Liste wählen. Bieter:innen oben mit „Bieter:in“ dazunehmen; Rückmeldung, Nachfassen und Eingang direkt in der Tabelle.' },
   'post.mails': { mitte: (m) => <MailsMitte {...m} />, links: (m) => <MailsLinks {...m} />, linksTitel: 'Postfächer', ohneNeu: true, ohneDrucken: true,
-    details: (z, heftzwecke) => <MailLesen z={z} heftzwecke={heftzwecke} />, detailsOhneWahl: () => <MailOhneWahl />,
+    details: (z, heftzwecke) => <MailLesen z={z} heftzwecke={heftzwecke} />, detailsOhneWahl: mailOhneWahl, rechtsNurMitInhalt: true,
     detailsFremd: (id, heftzwecke, zu) => <VerlaufKarte id={id} heftzwecke={heftzwecke} zu={zu} /> },
   'post.offen': { mitte: (m) => <AllesOffen {...m} />, menueMitte: () => <OffenSuche />, neuTitel: 'To-do', ohneDrucken: true, detailsOhneWahl: (heftzwecke) => offenGewaehlt() ? <OffenDetails heftzwecke={heftzwecke} /> : undefined,
     detailsHinweis: 'Einen Punkt anklicken – hier steht dann, worum es geht: die Karte der Aufgabe, des Mangels oder Vorgangs; bei Termin und Verzug der Weg zur Terminrüge.' },

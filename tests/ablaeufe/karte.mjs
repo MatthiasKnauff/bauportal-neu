@@ -23,6 +23,7 @@ const srv = http.createServer((q, r) => {
   if (u.pathname === '/dgm') { r.statusCode = 503; return r.end(); }
   if (u.searchParams.get('REQUEST') === 'GetFeatureInfo' && u.searchParams.get('INFO_FORMAT') === 'text/html') { r.setHeader('content-type', 'text/html'); return r.end('<table><tr><td><a href="https://beispiel.de/plaene/BP-12.pdf">Plan 12 (PDF)</a></td></tr><img src="https://beispiel.de/x.png"></table>'); }
   if (u.searchParams.get('REQUEST') === 'GetFeatureInfo') { r.setHeader('content-type', 'application/geo+json'); return r.end(JSON.stringify({ type: 'FeatureCollection', features: [{ properties: { BRW: '420', NUTA: 'W', BRZNAME: 'Altendorf Süd', STAG: '2026-01-01' } }] })); }
+  if (u.pathname.includes('/tiles/')) { r.setHeader('content-type', 'image/png'); return r.end(png(256, 256, u.pathname.includes('dop') ? [120, 160, 100, 255] : [0, 0, 0, 0])); }   // fertige Kacheln von NRW (WMTS)
   if (u.searchParams.get('REQUEST') === 'GetMap') {
     const b = Number(u.searchParams.get('WIDTH')), h = Number(u.searchParams.get('HEIGHT'));
     const farbe = u.pathname.includes('dop') ? [120, 160, 100, 255] : u.pathname.includes('boris') ? [255, 200, 0, 90] : [0, 0, 0, 0];
@@ -42,7 +43,7 @@ await a.locator('.platz-rechts .gk-werte table').waitFor({ timeout: 10000 });
 ok(/123\/4/.test(await a.locator('.platz-rechts .gk-werte').innerText()), 'vorgewählt: die Baustelle des Projekts mit Flurstück 123/4');
 ok(await a.getByRole('checkbox', { name: 'Topographische Karte' }).isChecked() && await a.getByRole('checkbox', { name: /Kataster/ }).isChecked(), 'Ebenen: Topographische Karte und Kataster');
 await a.locator('.kt .gk-schicht').first().waitFor();
-ok(gefragt.some((x) => x.includes('wms_nw_dtk') && x.includes('nw_dtk_col')), 'Grundkarte von Geobasis NRW (DTK) geholt');
+ok(gefragt.some((x) => x.includes('/geobasis/wmts_nw_dtk/tiles/nw_dtk_col/EPSG_25832_16/')), 'Grundkarte als fertige Kacheln von Geobasis NRW (WMTS, 18.12.2026)');
 ok(await a.locator('.kt .gk-marke.an').count() === 1, 'die gewählte Baustelle als Punkt hervorgehoben');
 ok(/Musterprojekt/.test(await a.locator('.platz-rechts .gk-rechts').innerText()) && await a.locator('.kt .gk-rechts').count() === 0, 'Werte und Ebenen in der rechten Seite (Wunsch 04.12.2026), nicht in der Mitte');
 { const l = a.locator('.platz-rechts').getByRole('button', { name: 'Als bewegliches Fenster lösen' }); ok(await l.count() === 1, 'rechte Seite wie überall: anheften, schweben, als Fenster lösen');

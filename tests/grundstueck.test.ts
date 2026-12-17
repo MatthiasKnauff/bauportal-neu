@@ -74,7 +74,14 @@ test('Kacheln: festes Raster je Maßstab, bedecken den Ausschnitt lückenlos', a
   const { kachelnFuer, kachelAusschnitt, KACHEL } = await import('../src/kern/grundstueckskarte');
   const L = kachelnFuer({ e: 362000, n: 5702000 }, 1, 800, 600, 0);
   assert.ok(L.some((k) => k.links <= 0 && k.oben <= 0) && L.some((k) => k.links + KACHEL >= 800 && k.oben + KACHEL >= 600), 'Ecken bedeckt');
-  assert.deepEqual(kachelAusschnitt(1, 10, 20), [512, 1024, 563.2, 1075.2], 'Ausschnitt einer Kachel fest');
+  // Raster von NRW (EPSG_25832_16): Ursprung oben links, Stufe 1 = Ebene 15 (0,1493 m je Bildpunkt, 38,22 m je Kachel)
+  const k = 256 * 533.1823959624464 * 0.00028;
+  assert.deepEqual(kachelAusschnitt(1, 10, 20), [-46133.17 + 10 * k, 6301219.54 - 21 * k, -46133.17 + 11 * k, 6301219.54 - 20 * k].map((x) => Math.round(x * 100) / 100), 'Ausschnitt einer Kachel im Raster von NRW');
+  { const { wmtsAdresse, ebene } = await import('../src/kern/grundstueckskarte');
+    assert.equal(wmtsAdresse('https://www.wmts.nrw.de', ebene('karte')!, 1, 10, 20), 'https://www.wmts.nrw.de/geobasis/wmts_nw_dtk/tiles/nw_dtk_col/EPSG_25832_16/15/10/20.png', 'fertige Kachel von NRW');
+    assert.equal(wmtsAdresse('https://www.wmts.nrw.de', ebene('luftbild')!, 0, 1, 2), 'https://www.wmts.nrw.de/geobasis/wmts_nw_dop/tiles/nw_dop/EPSG_25832_16/16/1/2'); }
+  // die Kachel unter einem Punkt enthält ihn
+  { const m = { e: 362000, n: 5702000 }, x = kachelnFuer(m, 3, 2, 2, 0)[0]!, a = kachelAusschnitt(3, x.i, x.j); assert.ok(a[0] <= m.e && m.e <= a[2] && a[1] <= m.n && m.n <= a[3], 'Punkt liegt in seiner Kachel'); }
   assert.ok(kachelnFuer({ e: 362000, n: 5702000 }, 1, 800, 600).length > L.length, 'mit Rand: eine Kachel mehr ringsum');
 });
 

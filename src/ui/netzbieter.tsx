@@ -2,6 +2,7 @@
 // Firmen des Gewerks am Ort der Baustelle, mit Anschrift, Telefon, Internet; fehlt die E-Mail, kommt sie beim Übernehmen aus
 // dem Impressum der Internetseite. Übernommene Firmen werden Adressen (Notiz „aus dem Netz“) und gleich Bieter:innen.
 // Hinaus gehen nur Gewerk und Ort bzw. die Internetseite der Firma – kein Projekt, kein Name des Büros.
+import type { NetzFirma } from '../kern/osmberufe';
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
 import { ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
@@ -11,10 +12,9 @@ import { darf, neueKennung, ruf } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { heuteIso } from '../kern/datum';
 
-export interface NetzFirma { name: string; strasse: string; plz: string; ort: string; telefon: string; email: string; web: string }
 const schluessel = (n: string) => n.toLowerCase().replace(/gmbh|&|co\.?|kg|e\.\s?k\.|[^a-zäöüß0-9]/g, '');
 
-/** Suchwort fürs Gewerk: aus „Dachdeckungsarbeiten“ wird „Dachdeckung“ – OpenStreetMap kennt Berufe (Dachdecker, Maler, Tischler) */
+/** Suchwort fürs Gewerk (zum Lesen und Ändern im Feld): aus „Dachdeckungsarbeiten“ wird „Dachdeckung“ – der Server übersetzt es in die Berufe von OpenStreetMap (kern/osmberufe.ts) */
 export const gewerkSuchwort = (gewerk: string) => gewerk.split(/[,;/]| und /)[0]!.replace(/arbeiten$/i, '').replace(/-$/, '').trim();
 
 export function NetzBieter(p: { gewerk: string; ort: string; lvTitel: string; onFirmen: (ids: string[]) => void; onZu: () => void }): JSX.Element {
@@ -55,7 +55,7 @@ export function NetzBieter(p: { gewerk: string; ort: string; lvTitel: string; on
       <label>Ort <input type="text" value={ort()} onInput={(e) => setOrt(e.currentTarget.value)} /></label>
       <button type="submit" class="knopf" disabled={laeuft()}>Suchen</button>
     </form>
-    <p class="still-text klein-text">Aus OpenStreetMap – nur Firmen mit Eintrag dort. Fehlt die E-Mail, wird sie beim Übernehmen aus dem Impressum der Internetseite gelesen.</p>
+    <p class="still-text klein-text">Aus OpenStreetMap: Firmen des passenden Berufs im Umkreis von 25 km – nur, wer dort eingetragen ist. Fehlt die E-Mail, wird sie beim Übernehmen aus dem Impressum der Internetseite gelesen.</p>
     <Show when={treffer()} fallback={<p class="still-text">{laeuft() ? 'Suche läuft …' : ''}</p>}>{(t) =>
       <Show when={t().length} fallback={<p class="still-text">Nichts gefunden – anderes Wort fürs Gewerk (z. B. „Dachdecker“ statt „Dachdeckung“) oder einen größeren Ort versuchen.</p>}>
         <ul class="nb-liste"><For each={t()}>{(f, i) => { const da = () => vorhanden().has(schluessel(f.name));

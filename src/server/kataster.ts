@@ -13,12 +13,13 @@ import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
 import { baustelleVon, ortSuchen } from './wetter';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { KACHEL, STUFEN, ausDienst, ausschnittLesen, stadtDienste, type StadtThema, ebene, infoBei, kachelAusschnitt, linksAus, getFeatureInfo, getMap, getMapBei, inNrwUtm, legendeAus, richtwerteLesen, type Ausschnitt, type Ebene, type Richtwert } from '../kern/grundstueckskarte';
+import { KACHEL, STUFEN, wmtsAdresse, ausDienst, ausschnittLesen, stadtDienste, type StadtThema, ebene, infoBei, kachelAusschnitt, linksAus, getFeatureInfo, getMap, getMapBei, inNrwUtm, legendeAus, richtwerteLesen, type Ausschnitt, type Ebene, type Richtwert } from '../kern/grundstueckskarte';
 import { angabenZeilen, bildpunkte, druckAusschnitt, kartenQuellen, type KartenAuftrag, type KartenDruck } from '../kern/kartendruck';
 
 const WFS = () => process.env.ALKIS_URL ?? 'https://www.wfs.nrw.de/geobasis/wfs_nw_alkis_vereinfacht';
 const WCS = () => process.env.DGM_URL ?? 'https://www.wcs.nrw.de/geobasis/wcs_nw_dgm';
 const WMS = () => process.env.WMS_NRW_URL ?? 'https://www.wms.nrw.de';   // Kartendienste von NRW (Grundstückskarte)
+const WMTS = () => process.env.WMTS_NRW_URL ?? 'https://www.wmts.nrw.de';   // fertige Kacheln von NRW (Karte, Luftbild)
 const BKG = () => process.env.BKG_URL ?? 'https://sgx.geodatenzentrum.de';   // Bund: Hinweiskarte Starkregengefahren (Entscheidung 04.12.2026)
 const LOD2 = () => process.env.LOD2_URL ?? 'https://ogc-api.nrw.de/3dg/v1';   // 3D-Gebäudemodell LoD2 von Geobasis NRW (Umgebung im 3D-Modell)
 const EPSG = 'urn:ogc:def:crs:EPSG::25832';
@@ -354,7 +355,8 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
     if (!eb || !Number.isInteger(st) || st < 0 || st >= STUFEN.length || !Number.isInteger(i) || !Number.isInteger(j) || !Number.isInteger(n)) throw new Ablehnung('Kachel ungültig');
     const a = kachelAusschnitt(st, i, j);
     if (!inNrwUtm(a)) return reply.code(204).send();   // außerhalb von NRW: nichts
-    const adresse = await bildAdresse(e.db, req.benutzer!, eb, n, a, KACHEL, KACHEL);
+    // Karte und Luftbild als fertige Kacheln von NRW (WMTS, gleiches Raster), die übrigen Ebenen als WMS-Bild genau dieser Kachel
+    const adresse = eb.wmts ? wmtsAdresse(WMTS(), eb, st, i, j) : await bildAdresse(e.db, req.benutzer!, eb, n, a, KACHEL, KACHEL);
     const k = adresse;   // die Adresse beim Dienst ist der Schlüssel (enthält Ebene, Ausschnitt und bei Bebauungsplänen den Dienst der Stadt)
     let v = kacheln.get(k);
     if (v) { kacheln.delete(k); kacheln.set(k, v); }   // zuletzt gebraucht: nach hinten

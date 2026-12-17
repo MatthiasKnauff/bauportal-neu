@@ -59,7 +59,11 @@ const [liveGelesen, setLiveGelesen] = createSignal<Record<string, boolean>>({});
 // Projekte als Register über dem Posteingang (Entscheidung 17.12.2026, Variante B): „alle“, „-“ = ohne Projekt oder ein Projekt (gemerkt);
 // „Nur dieses Projekt“ (16.12.2026) wählt das Register des oben gewählten Projekts. Die Reihe der Projekt-Register stellt man per Drag & Drop um (gemerkt).
 const [projektReiter, setProjektReiter] = createSignal<string>(holen('bp.mails.reiter', 'alle'));
-const reiterWaehlen = (id: string) => { setProjektReiter(id); merken('bp.mails.reiter', id); };
+// ausgeblendete Projekt-Register (× am Register, Wunsch 18.12.2026, gemerkt): stehen unter „weitere …“; dort gewählt, kommen sie zurück
+const [reiterAus, setReiterAus] = createSignal<string[]>(holen('bp.mails.reiteraus', []));
+const reiterAusSetzen = (l: string[]) => { setReiterAus(l); merken('bp.mails.reiteraus', l); };
+const reiterWaehlen = (id: string) => { setProjektReiter(id); merken('bp.mails.reiter', id); if (reiterAus().includes(id)) reiterAusSetzen(reiterAus().filter((x) => x !== id)); };
+const reiterWeg = (id: string) => { reiterAusSetzen([...reiterAus(), id]); if (projektReiter() === id) reiterWaehlen('alle'); };
 const [reiterReihe, setReiterReihe] = createSignal<string[]>(holen('bp.mails.reiterreihe', []));
 /** Register für Projekte mit Mails der letzten 30 Tage; Projekte mit nur älteren Mails stehen unter „weitere …“ (Entscheidung 17.12.2026) */
 const REITER_TAGE = 30;
@@ -164,17 +168,19 @@ function MailListe(m: Mitte): JSX.Element {
   const istNeu = (x: Eintrag) => ('z' in x ? x.z.werte.gelesen !== true : !liveIstGelesen(x.l));
   // die Register: „Alle“, „Ohne Projekt“, dann je Projekt – eigene Reihe zuerst, die übrigen nach ihrer neuesten Mail
   // die Register (Entscheidung 17.12.2026): „Alle“ und „Ohne Projekt“ fest vorn, dann je Projekt mit Mail in den letzten 30 Tagen – eigene Reihe zuerst,
-  // die übrigen nach ihrer neuesten Mail; Projekte mit älteren Mails nur unter „weitere …“
+  // die übrigen nach Zahl der Mails im Zeitraum; Projekte mit älteren Mails nur unter „weitere …“
   const reiterDaten = createMemo(() => {
     const je = new Map<string, Eintrag[]>();
     for (const x of alleMails()) { const pr = projektVon(x); je.set(pr, [...(je.get(pr) ?? []), x]); }
     const grenze = new Date(Date.now() - REITER_TAGE * 864e5).toISOString(), reihe = reiterReihe(), neueste = (id: string) => zeitVon(je.get(id)![0]!);
+    // die meistbeschäftigten vorn (Entscheidung 17.12.2026): wie viele Mails im Zeitraum – bei Gleichstand die neueste Mail
+    const haeufig = (id: string) => je.get(id)!.filter((x) => zeitVon(x) >= grenze).length;
     const reg = (id: string, titel: string, l: Eintrag[]): Register => ({ id, titel, zahl: l.length, neu: l.filter(istNeu).length });
-    const projekte = [...je.keys()].filter(Boolean), frisch = projekte.filter((id) => neueste(id) >= grenze);
+    const aus = new Set(reiterAus()), projekte = [...je.keys()].filter(Boolean), frisch = projekte.filter((id) => neueste(id) >= grenze && !aus.has(id));
     frisch.sort((a, b) => { const ia = reihe.indexOf(a), ib = reihe.indexOf(b);
-      return ia >= 0 || ib >= 0 ? (ia < 0 ? Infinity : ia) - (ib < 0 ? Infinity : ib) : neueste(b).localeCompare(neueste(a)); });
+      return ia >= 0 || ib >= 0 ? (ia < 0 ? Infinity : ia) - (ib < 0 ? Infinity : ib) : haeufig(b) - haeufig(a) || neueste(b).localeCompare(neueste(a)); });
     return { register: [reg('alle', 'Alle', alleMails()), reg('-', 'Ohne Projekt', je.get('') ?? []), ...frisch.map((id) => reg(id, projektName(id), je.get(id)!))],
-      weitere: projekte.filter((id) => neueste(id) < grenze).sort((a, b) => neueste(b).localeCompare(neueste(a))).map((id) => reg(id, projektName(id), je.get(id)!)) };
+      weitere: projekte.filter((id) => neueste(id) < grenze || aus.has(id)).sort((a, b) => neueste(b).localeCompare(neueste(a))).map((id) => reg(id, projektName(id), je.get(id)!)) };
   });
   const register = () => reiterDaten().register;
   // ein gemerktes Projekt ohne Mails in diesem Postfach hat kein Register – dann gilt „Alle“
@@ -267,7 +273,7 @@ function MailListe(m: Mitte): JSX.Element {
           </div>));
   return (<>
     <Show when={aktuell().startsWith('ein:')}>
-      <Registerleiste label="Projekte" register={register()} weitere={reiterDaten().weitere} wahl={reiter()} onWahl={reiterWaehlen} fest={2} ablage={ablage()}
+      <Registerleiste label="Projekte" register={register()} weitere={reiterDaten().weitere} wahl={reiter()} onWahl={reiterWaehlen} fest={2} ablage={ablage()} onWeg={reiterWeg}
         onReihe={(ids) => { setReiterReihe(ids); merken('bp.mails.reiterreihe', ids); }} />
     </Show>
     <div class="ml-liste">
@@ -386,10 +392,11 @@ export function MailLesen(p: { z: Zeile; heftzwecke: () => JSX.Element; imFenste
     </Kartenrahmen>
   </div>;
 }
-/** Rechts ohne gewählte Mail: eine neue Mail, eine direkt aus dem Postfach (Gesendet, Posteingang ohne Eintrag) oder der Hinweis. */
-export function MailOhneWahl(): JSX.Element {
-  return <Show when={schreibenRechts() && entwurf()} keyed fallback={<Show when={direktWahl()} keyed fallback={<p class="still-text ml-leer">Eine Mail anklicken – hier steht sie dann zum Lesen.</p>}>{(d) => <DirektLesen d={d} />}</Show>}>
-    {(e) => <div class="ml-rechts"><Schreiben e={e} /></div>}</Show>;
+/** Rechts ohne gewählte Mail: eine neue Mail oder eine direkt aus dem Postfach (Gesendet, Posteingang ohne Eintrag) – sonst nichts, dann ist
+ *  der rechte Bereich weg (Wunsch 18.12.2026, Stellschraube rechtsNurMitInhalt; vorher grau „Eine Mail anklicken …“). */
+export function mailOhneWahl(): JSX.Element | undefined {
+  const e = schreibenRechts() ? entwurf() : null, d = direktWahl();
+  return e ? <div class="ml-rechts"><Schreiben e={e} /></div> : d ? <DirektLesen d={d} /> : undefined;
 }
 /** ganz oben in der Zuordnung (Wunsch 15.12.2026) – auch eine falsch erkannte Mail lässt sich so aus dem Projekt nehmen */
 const OHNE_PROJEKT = { wert: '', titel: '– ohne Projekt –' };
