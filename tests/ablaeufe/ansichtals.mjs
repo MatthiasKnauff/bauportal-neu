@@ -19,6 +19,9 @@ ok(z.benutzer.als?.titel.includes(rolle.werte.titel) && z.sichtKennung !== vorhe
 ok(vorher.rechte.zeit_person?.lesen === true && z.rechte.zeit_person?.lesen === false, 'Rechte der Rolle: Arbeitszeitmodelle nicht lesbar');
 const w = await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'kontakt', art: 'anlegen', objektId: crypto.randomUUID(), werte: { name: 'Darf nicht', art: 'firma' } }] } });
 ok(w.status() === 403, 'nur ansehen: Änderungen abgelehnt');
+// Fehler 17.12.2026: in der Ansicht als … kam alle 5 s „Senden fehlgeschlagen – ich versuche es erneut“ – das Gerät sendet nichts und wiederholt nichts
+await a.locator('.kachel').first().click().catch(() => {}); await a.waitForTimeout(6000);
+ok(await a.getByText('Senden fehlgeschlagen').count() === 0, 'Ansicht als: keine Meldung „Senden fehlgeschlagen“');
 await a.locator('.ansicht-als').getByRole('button', { name: 'Beenden' }).click(); await a.waitForTimeout(2500);
 ok(await a.locator('.ansicht-als').count() === 0 && !(await (await a.request.get(B + '/api/zustand')).json()).benutzer.als, 'Beenden: wieder als ich selbst');
 // als Person (über die Schnittstelle wie der Dialog): der Server sieht die Sitzung als diese Person

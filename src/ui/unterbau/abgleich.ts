@@ -9,7 +9,7 @@ import { anwenden, gegenbefehl, type Befehl, type Protokolliert, type Vorlage, t
 import { gesperrt, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
 import { benennen } from '../../kern/druck';
 import { wirksam } from '../../kern/erben';
-import { Netzfehler, Serverfehler, merkeZustand, modell, neueKennung, rufOhneUhr, type Benutzer, type Zustand } from './api';
+import { Netzfehler, Serverfehler, merkeZustand, modell, neueKennung, rufOhneUhr, zustand, type Benutzer, type Zustand } from './api';
 import { hinweis, fehlerMelden } from './meldungen';
 
 const anzeige = (f: Feld, w: Wert | undefined) => f.optionen?.find((o) => o.wert === w)?.titel ?? String(w ?? '');
@@ -325,15 +325,22 @@ function meldeGleichzeitig(b: Protokolliert): void {
 
 // ---------- Eigene Änderungen ----------
 /** Führt einen Befehl aus: wirkt sofort im Gerät, geht dann an den Server. */
+/** „Ansicht als …“ ist nur zum Ansehen (17.12.2026): eine Änderung nimmt das Gerät gar nicht erst an – vorher sendete es sie, der Server
+ *  lehnte ab, und das Senden wiederholte sich mit „Senden fehlgeschlagen“. */
+function nurAnsehen(): boolean {
+  const als = zustand()?.benutzer?.als; if (!als) return false;
+  hinweis(`Ansicht als ${als.titel} – nur ansehen. Zum Ändern die Ansicht beenden.`, { art: 'fehler' });
+  return true;
+}
 export function ausfuehren(v: Vorlage, titel: string, ohneVerlauf = false): void {
-  if (ohneVerlauf) { eigenAnwenden(v); return; }
+  if (ohneVerlauf) { if (!nurAnsehen()) eigenAnwenden(v); return; }
   ausfuehrenMehrere([v], titel);
 }
 /** Wer auf eigene Schritte reagieren will (z. B. der Bauzeitenplan: „Änderung am Master in die Kopien übernehmen?“) – nicht bei Rückgängig/Wiederholen. */
 export const nachEigenemSchritt = new Set<(schritt: { wieder: Vorlage[]; gegen: Vorlage[] }) => void>();
 /** Mehrere Befehle als ein Schritt: Rückgängig nimmt sie zusammen zurück (z. B. Vorgang löschen und die Kette überbrücken). */
 export function ausfuehrenMehrere(vs: Vorlage[], titel: string): void {
-  if (!vs.length) return;
+  if (!vs.length || nurAnsehen()) return;
   const gegen: Vorlage[] = [];
   // als ein Block: wer zusieht (z. B. der Balkenplan), sieht erst den fertigen Stand, keine halben Zwischenstände
   const neu: Befehl[] = [];
@@ -406,6 +413,13 @@ export function beimServer(objektId: string): Promise<void> {
   })));
 }
 
+/** Der Server hat eine Änderung abgelehnt: im Gerät zurücknehmen */
+function abgelehnt(id: string): void {
+  const w = wartendWeg(id);
+  if (!w) return;
+  schreibe((t) => loescheWartend(t, id));
+  neuRechnen(w.objekt, w.objektId);
+}
 async function senden(): Promise<void> {
   if (sendet) return;
   sendet = true;
@@ -417,17 +431,18 @@ async function senden(): Promise<void> {
       if (strom?.readyState === EventSource.OPEN) setLage('verbunden');
       for (const e of r.ergebnis) {
         if (!e.fehler) { gesendet.add(e.id); continue; }
-        // Der Server hat abgelehnt: die Änderung im Gerät zurücknehmen und Bescheid sagen.
-        const w = wartendWeg(e.id);
-        if (!w) continue;
-        schreibe((t) => loescheWartend(t, e.id));
-        neuRechnen(w!.objekt, w!.objektId);
-        hinweis(`Nicht gespeichert: ${e.fehler}`, { art: 'fehler' });
+        abgelehnt(e.id); hinweis(`Nicht gespeichert: ${e.fehler}`, { art: 'fehler' });
       }
       setWartendAnzahl(wartend.length);
     }
   } catch (e) {
     if (e instanceof Serverfehler && e.status === 401) setAbgelaufen(true);
+    // lehnt der Server das ganze Paket grundsätzlich ab (4xx, z. B. „nur ansehen“), hilft Wiederholen nicht: zurücknehmen, einmal Bescheid sagen
+    else if (e instanceof Serverfehler && e.status >= 400 && e.status < 500) {
+      for (const w of wartend.filter((x) => !gesendet.has(x.id))) abgelehnt(w.id);
+      setWartendAnzahl(wartend.length); hinweis(`Nicht gespeichert: ${e.message}`, { art: 'fehler' });
+      return;
+    }
     else if (e instanceof Netzfehler) setLage('getrennt');   // der Live-Strom merkt einen Abriss manchmal erst später
     else { console.error(e); hinweis('Senden fehlgeschlagen – ich versuche es erneut.', { art: 'fehler' }); }
     setTimeout(() => void senden(), 5000);
