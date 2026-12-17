@@ -135,3 +135,6 @@ export function daemmungFehlt(b: Bauteil, u: number | null, umax: number | null)
   const cm = Math.ceil((1 / umax - 1 / u) * lambda * 100 * 2 - 1e-9) / 2;
   return { index, cm: Math.max(0.5, cm), name: b.schichten[index]!.stoff.name };
 }
+
+/** Art des Aufbaus im Gebäudemodell zu einer Bauteilart des Wärmeschutzes (neuer Aufbau, Übernahme) */
+export const AUFBAU_ART: Record<string, string> = { wand: 'aussenwand', steildach: 'dach', flachdach: 'dach', ogd: 'decke', kellerdecke: 'decke', decke_aussen: 'decke', bodenplatte: 'bodenplatte', erdwand: 'aussenwand', innenwand: 'innenwand' };

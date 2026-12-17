@@ -82,6 +82,8 @@ import './altbuero';
 import './altplaene';
 import './altpersonal';
 import './althonorar';
+import './altwaermeschutz';
+import './altbaukosten';
 import './altbauantrag';
 import './altprojektdaten';
 import { handbuchRouten } from './handbuch';

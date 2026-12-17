@@ -8,7 +8,7 @@ import type { Wert, Werte } from '../kern/modell';
 import { heuteIso } from '../kern/datum';
 import { neuesBauteil } from '../module/waermeschutz/beipackzettel';
 import { bauantragEingereicht, de, grenzen, grundlagen, typTitel, zehnProzent, zeilen, type Daten, type Zeile as WsZeile } from '../module/waermeschutz/nachweis';
-import { fassung, ohneSchichten, sollVon, typVonArt } from '../module/waermeschutz/regeln';
+import { AUFBAU_ART, fassung, ohneSchichten, sollVon, typVonArt } from '../module/waermeschutz/regeln';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
@@ -162,7 +162,6 @@ function ausMuster(m: Muster): Vorlage | null {
 const katalogSchichten = (k: Zeile): Werte[] => { const L = jsonAus<Werte[]>(k.werte.schichten, []); return Array.isArray(L) ? L : []; };
 const ausKatalog = (k: Zeile): Vorlage => ({ name: String(k.werte.name ?? ''), titel: `Aufbau „${String(k.werte.name ?? '')}“ aus dem Bauteilkatalog`, schichten: katalogSchichten(k) });
 
-const ART_VON_TYP: Record<string, string> = { wand: 'aussenwand', steildach: 'dach', flachdach: 'dach', ogd: 'decke', kellerdecke: 'decke', decke_aussen: 'decke', bodenplatte: 'bodenplatte', erdwand: 'aussenwand', innenwand: 'innenwand' };
 /** Neuer Aufbau im Gebäudemodell für dieses Bauteil (in der geltenden Version) – leer (die Schichten trägt man danach hier ein) oder aus
  *  einer Vorlage mit ihren Schichten (wie bisher „＋ Bauteil … als Musteraufbau oder aus dem Bauteilkatalog des Büros“). */
 function aufbauAnlegen(b: Zeile, vorlage?: Vorlage) {
@@ -170,7 +169,7 @@ function aufbauAnlegen(b: Zeile, vorlage?: Vorlage) {
   if (!v) { hinweis('Für das Projekt gibt es noch kein Gebäudemodell – erst dort eine Version anlegen.'); return; }
   const id = neueKennung(), typ = String(b.werte.typ), fest = { projekt: pr, version: v.id };
   const schichten = (vorlage?.schichten ?? []).map((w, i) => ({ objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...w, ...fest, aufbau: id, reihe: i + 1 } }));
-  ausfuehrenMehrere([{ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { ...fest, name: vorlage?.name ?? String(b.werte.name || typTitel(typ)), art: ART_VON_TYP[typ] ?? '' } }, ...schichten,
+  ausfuehrenMehrere([{ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { ...fest, name: vorlage?.name ?? String(b.werte.name || typTitel(typ)), art: AUFBAU_ART[typ] ?? '' } }, ...schichten,
     { objekt: 'ws_bauteil', art: 'aendern', objektId: b.id, werte: { aufbau: id } }], vorlage?.titel ?? 'Aufbau für das Bauteil anlegen');
 }
 /** Musteraufbau oder Aufbau aus dem Bauteilkatalog des Büros wählen: die zur Art des Bauteils oben, die übrigen über die Suche. */

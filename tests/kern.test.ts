@@ -4589,6 +4589,77 @@ test('Umzug aus der alten Datenbank: Bauanträge als Versionen', async () => {
   } finally { await weg(); }
 });
 
+test('Umzug aus der alten Datenbank: Wärmeschutz – Nachweise als Versionen, Schichten als Aufbau im Gebäudemodell, Katalog, eigene Baustoffe (17.12.2026)', async () => {
+  const { altBereichVon } = await import('../src/server/altdb');
+  await import('../src/server/altwaermeschutz');
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db);
+    const pid = randomUUID(), ks = randomUUID();
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: pid, werte: { name: 'Haus A', kennung: 'alt:projekt:7' } });
+    await tun(db, admin, { objekt: 'baustoff', art: 'anlegen', objektId: ks, werte: { name: 'Kalksandstein 1800', lambda: 0.99, rho: 1800, mu: 15, c: 1000, kennung: 'bs-ks_1800' } });
+    // bisher innen → außen: Putz, KS, eigene Dämmung, Putz
+    const S = [{ m: 'putz_kalkgips', d: 1, name: 'Innenputz' }, { m: 'ks_1800', d: 17.5 }, { m: 'eigen_daemm', d: 16 }, { m: 'eigen', d: 0.8, lam: 0.7, name: 'Außenputz' }];
+    const alt: Record<string, unknown[]> = {
+      tabellen: [{ t: 'ws_nachweis' }, { t: 'ws_katalog' }, { t: 'ws_baustoff' }],
+      ws_baustoff: [{ id: 1, schluessel: 'eigen_daemm', kat: 'Dämmstoffe', name: 'Hersteller-EPS 032', lambda: 0.032, rho: 20, mu: 50, c: 1500, art: '', holz: '', herkunft: 'eigen' }],
+      ws_nachweis: [{ id: 3, project_id: 7, name: 'Nachweis Sanierung', data: JSON.stringify({ grundlagen: { vorhaben: 'aenderung', zone: '19', notiz: 'Erste Fassung', unbekannt: 'x' },
+        bauteile: [{ id: 'b1', kurz: 'AW 1', name: 'Außenwand Nord', typ: 'wand', massnahme: '1a', flaeche: 42, schichten: S }, { id: 'f1', name: 'Fenster', typ: 'fenster', uw: 0.95 }] }) }],
+      ws_katalog: [{ id: 5, name: 'Wand WDVS', typ: 'wand', schichten: JSON.stringify(S) }],
+    };
+    const lesen = async (sql: string) => { const t = /from (\w+)/.exec(sql)![1]!; return (t === 'information_schema' ? alt.tabellen : alt[t] ?? []) as never; };
+    const plan = await alsBenutzer(db, admin, (c) => altBereichVon('waermeschutz')!.planen(lesen, c, register, db));
+    await vorgangAusfuehren(db, register, admin, plan.liste);
+    const o = (await schnappschuss(db, register, admin)).objekte;
+    const v = o.version!.filter((x) => x.werte.bereich === 'waermeschutz');
+    assert.deepEqual(v.map((x) => x.werte.name), ['Nachweis Sanierung']);
+    assert.equal(o.version!.filter((x) => x.werte.bereich === 'gebaeudemodell').length, 1, 'ohne Gebäudemodell: eine Version dafür');
+    assert.deepEqual([o.ws_nachweis![0]!.werte.vorhaben, o.ws_nachweis![0]!.werte.notiz], ['aenderung', 'Erste Fassung']);
+    const aw = o.ws_bauteil!.find((b) => b.werte.kurz === 'AW 1')!, fe = o.ws_bauteil!.find((b) => b.werte.typ === 'fenster')!;
+    assert.deepEqual([aw.werte.massnahme, aw.werte.flaeche, fe.werte.uw, fe.werte.aufbau], ['1a', 42, 0.95, null]);
+    const lagen = o.aufbau_schicht!.filter((x) => x.werte.aufbau === aw.werte.aufbau).sort((x, y) => Number(x.werte.reihe) - Number(y.werte.reihe));
+    const eps = o.baustoff!.find((x) => x.werte.kennung === 'bs-eigen_daemm')!;
+    assert.deepEqual(lagen.map((x) => [x.werte.material, x.werte.dicke]), [['Außenputz', 0.8], ['Hersteller-EPS 032', 16], ['Kalksandstein 1800', 17.5], ['Innenputz', 1]], 'außen → innen wie im Plan');
+    assert.deepEqual([lagen[1]!.werte.baustoff, lagen[2]!.werte.baustoff, lagen[0]!.werte.lambda], [eps.id, ks, 0.7], 'eigener und eingebauter Baustoff, λ von Hand');
+    const k = JSON.parse(String(o.ws_katalog![0]!.werte.schichten));
+    assert.deepEqual(k.map((x: { material: string }) => x.material), ['Außenputz', 'Hersteller-EPS 032', 'Kalksandstein 1800', 'Innenputz']);
+    { const l2 = (await alsBenutzer(db, admin, (c) => altBereichVon('waermeschutz')!.planen(lesen, c, register, db))).liste; assert.equal(l2.length, 0, 'noch einmal: nichts doppelt ' + JSON.stringify(l2)); }
+  } finally { await weg(); }
+});
+
+test('Umzug aus der alten Datenbank: Baukosten – Kostenermittlungen als Versionen, Stand der Bauteile, Excel-Liste, Preise von Hand (17.12.2026)', async () => {
+  const { altBereichVon } = await import('../src/server/altdb');
+  await import('../src/server/altbaukosten');
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db);
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: randomUUID(), werte: { name: 'Haus A', kennung: 'alt:projekt:7' } });
+    const alt: Record<string, unknown[]> = {
+      tabellen: [{ t: 'bk_projects' }],
+      bk_projects: [
+        { id: 1, project_id: 7, name: 'Kostenschätzung', stufe: 'schaetzung', data: JSON.stringify({ risiko: 5, nk: 20, mwst: 19, notes: 'grob',
+          bauteile: [{ id: 'w1', kg: '331', name: 'Außenwand KS', menge: 120, einheit: 'm²', ep: 95, ep_von: 80, ep_bis: 110, quelle: 'ifc' }, { id: 'f1', kg: '334', name: 'Fenster', menge: 12, einheit: 'St', ep: 800 }],
+          preise: { w1: 100 }, mengen: { f1: 14 } }) },
+        { id: 2, project_id: 7, name: 'Liste Kollegen', stufe: 'berechnung', data: JSON.stringify({ nk_fest: 30000,
+          excel: { datei: 'kosten.xls', zeilen: [{ id: 'xl:1', kg: '444', kg_alt: '441', name: 'Starkstrom', name_alt: 'Hochspannung', betrag: 12000 }], befunde: [{ art: 'umgesetzt', kg: '444', text: '441 → 444' }], liste: ['441'], namen_alt: { 441: 'Hochspannung' } },
+          preise: { 'xl:1': 12500 } }) }],
+    };
+    const lesen = async (sql: string) => { const t = /from (\w+)/.exec(sql)![1]!; return (t === 'information_schema' ? alt.tabellen : alt[t] ?? []) as never; };
+    const plan = await alsBenutzer(db, admin, (c) => altBereichVon('baukosten')!.planen(lesen, c, register, db));
+    await vorgangAusfuehren(db, register, admin, plan.liste);
+    const o = (await schnappschuss(db, register, admin)).objekte;
+    assert.deepEqual(o.version!.filter((x) => x.werte.bereich === 'baukosten').map((x) => x.werte.name).sort(), ['Kostenschätzung', 'Liste Kollegen']);
+    const k1 = o.kostenermittlung!.find((x) => x.werte.stufe === 'schaetzung')!, k2 = o.kostenermittlung!.find((x) => x.werte.stufe === 'berechnung')!;
+    const st = JSON.parse(String(k1.werte.stand));
+    assert.deepEqual(st.map((z: { schluessel: string; art: string; menge: number; ep: number }) => [z.schluessel, z.art, z.menge, z.ep]), [['alt:w1', 'aussenwand', 120, 95], ['alt:f1', 'fenster', 12, 800]]);
+    assert.deepEqual([k1.werte.risiko, k1.werte.nk, k1.werte.notiz, k2.werte.nk_fest], [5, 20, 'grob', 30000]);
+    assert.equal(JSON.parse(String(k2.werte.excel)).war['xl:1'], '441', 'Excel: alte Kostengruppe „war …“');
+    const an = o.kostenansatz!.map((x) => [x.werte.schluessel, x.werte.ep, x.werte.menge]).sort();
+    assert.deepEqual(an, [['alt:f1', null, 14], ['alt:w1', 100, null], ['xl:1', 12500, null]]);
+    { const l2 = (await alsBenutzer(db, admin, (c) => altBereichVon('baukosten')!.planen(lesen, c, register, db))).liste; assert.equal(l2.length, 0, 'noch einmal: nichts doppelt ' + JSON.stringify(l2)); }
+  } finally { await weg(); }
+});
+
 test('Umzug aus der alten Datenbank: Projektdaten und Beteiligte', async () => {
   const { altBereichVon } = await import('../src/server/altdb');
   await import('../src/server/altprojektdaten');

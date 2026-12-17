@@ -32,6 +32,7 @@ export const kostenermittlung: ObjektModell = {
     { name: 'stand', titel: 'Stand der Bauteile', art: 'langtext', verborgen: true },
     // aus einer Excel-Liste eingelesen (wie bisher): Datei, Befunde, alte Kostengruppen als JSON – dann sind die Zeilen des Stands die Beträge der Liste
     { name: 'excel', titel: 'Aus Excel', art: 'langtext', verborgen: true },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -43,6 +44,7 @@ export const kostenansatz: ObjektModell = {
     { name: 'schluessel', titel: 'Kostenzeile', art: 'text', pflicht: true },
     { name: 'ep', titel: 'Einheitspreis von Hand in €', art: 'zahl' },
     { name: 'menge', titel: 'Menge von Hand', art: 'zahl' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 

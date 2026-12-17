@@ -34,6 +34,7 @@ export const wsNachweis: ObjektModell = {
     { name: 'soll', titel: 'Anforderung', art: 'auswahl', alsListe: true, gruppe: 'Anforderung', optionen: SOLL.map((s) => ({ wert: s.wert, titel: s.titel })) },
     { name: 'eingereicht', titel: 'eingereicht am', art: 'datum', kartenBreite: 3, gruppe: 'Eingereicht' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -61,6 +62,7 @@ export const wsBauteil: ObjektModell = {
     { name: 'uw', titel: 'U-Wert laut Datenblatt in W/(m²K)', art: 'zahl', kartenBreite: 3, gruppe: 'Aufbau', wenn: { typ: ['fenster', 'tuer'] } },
     { name: 'einordnung', titel: 'Einordnung (z. B. Lage, Geschoss)', art: 'text', spalte: true, breite: 160, gruppe: 'Bauteil' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
@@ -75,6 +77,7 @@ export const wsKatalog: ObjektModell = {
     { name: 'herkunft', titel: 'übernommen aus', art: 'text', inListe: true, breite: 240, gruppe: 'Aufbau' },
     { name: 'schichten', titel: 'Schichten', art: 'text', verborgen: true, grenze: 20000 },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
+    { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };
 
