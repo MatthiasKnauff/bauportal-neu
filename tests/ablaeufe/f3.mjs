@@ -3,6 +3,7 @@ const B = 'http://localhost:8000';
 const br = await chromium.launch();
 const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+// Läuft nach fuellen.mjs (5004 Kontakte)
 const c = await br.newContext({ viewport: { width: 1400, height: 880 } });
 const a = await c.newPage();
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
@@ -62,8 +63,8 @@ await a.keyboard.press('Control+z');
 await a.getByText(`${vorEntf} Kontakte`).waitFor();
 ok(true, 'Strg+Z holt zurück');
 
-// Spalten
-await a.getByRole('button', { name: 'Spalten', exact: true }).click();
+// Spalten: Rechtsklick auf den Kopf wie in jeder Tabelle (einen eigenen Knopf „Spalten“ gibt es nicht mehr)
+await a.locator('thead tr').first().click({ button: 'right' });
 const sf = a.getByRole('dialog', { name: 'Spalten' });
 await sf.getByRole('checkbox', { name: 'Mobil', exact: true }).click();
 await sf.getByRole('checkbox', { name: 'Art', exact: true }).click();
@@ -77,14 +78,16 @@ const g = await th.locator('.griff').boundingBox();
 await a.mouse.move(g.x + 4, g.y + 10); await a.mouse.down(); await a.mouse.move(g.x + 84, g.y + 10); await a.mouse.up();
 ok(Math.abs((await th.boundingBox()).width - b0 - 80) < 3, 'Spaltenbreite ziehen');
 await a.locator('thead th', { hasText: 'Ort' }).dragTo(a.locator('thead th', { hasText: 'Name' }), { targetPosition: { x: 5, y: 10 } });
-kopf = await a.locator('thead th').allInnerTexts();
+// nur Köpfe mit Text: vorne steht die Häkchen-Spalte, darunter die Filterzeile
+const kopfTexte = async () => (await a.locator('thead th').allInnerTexts()).filter((t) => t.trim());
+kopf = await kopfTexte();
 ok(kopf[0].startsWith('Ort'), 'Spalte am Kopf ziehen: ' + kopf.join(' | '));
 await a.reload(); await a.getByText('5004 Kontakte').waitFor();
-ok((await a.locator('thead th').allInnerTexts())[0].startsWith('Ort'), 'Spalten bleiben nach Neuladen');
+ok((await kopfTexte())[0].startsWith('Ort'), 'Spalten bleiben nach Neuladen');
 await a.locator('thead tr').first().click({ button: 'right' });
 await a.getByRole('dialog', { name: 'Spalten' }).getByRole('button', { name: 'Standard' }).click();
 await a.keyboard.press('Escape');
-ok((await a.locator('thead th').allInnerTexts())[0].startsWith('Firma / Name'), 'Rechtsklick am Kopf: Spalten-Feld, „Standard“ setzt zurück');
+ok((await kopfTexte())[0].startsWith('Firma / Name'), 'Rechtsklick am Kopf: Spalten-Feld, „Standard“ setzt zurück');
 
 // Kontextmenü Zeile: Duplizieren
 await a.locator(Z).nth(2).click({ button: 'right' });
@@ -97,12 +100,13 @@ await a.getByText('5005 Kontakte').waitFor();
 
 // Karte zuklappen, eigenes Fenster
 await a.locator('.platz-rechts').getByRole('button', { name: 'Lösen – blendet sich aus' }).click();
-ok(await a.locator('.schiene.rechts').isVisible() && !(await a.locator('.karte').count()), 'Karte zugeklappt: schmale Leiste mit „Details“');
+await a.mouse.move(400, 400); await a.waitForTimeout(400);   // solange die Maus darüber steht, schweben die gelösten Details noch
+ok(await a.locator('.schiene.rechts').isVisible() && !(await a.locator('.karte:not(.karte-hinweis)').count()), 'Karte zugeklappt: schmale Leiste mit „Details“');
 await a.screenshot({ path: '/tmp/pruef/f3-2-reiter.png' });
 { const r = await a.locator('.schiene.rechts .schiene-senk').boundingBox(); await a.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 3 }); await a.locator('.platz-rechts.schwebend').waitFor(); }
 // die Karte allein im eigenen Browserfenster (?karte=…, so öffnet sie das kleine Fenster „Zu tun“) – aus dem Bauportal zieht man Fenster seit 11.12.2026 hinaus
-const kId = await a.evaluate(async () => { const k = document.querySelector('.platz-rechts .karte-kopf, .platz-rechts .karte')?.textContent ?? ''; const S = (await (await fetch('/api/schnappschuss')).json()).objekte;
-  return (S.kontakt.find((x) => !x.geloescht && x.werte.name && k.includes(x.werte.name)) ?? S.kontakt.find((x) => !x.geloescht)).id; });
+const kName = await a.locator('.platz-rechts .karte').getByLabel('Firma / Name *', { exact: true }).inputValue();
+const kId = await a.evaluate(async (n) => (await (await fetch('/api/schnappschuss')).json()).objekte.kontakt.find((x) => !x.geloescht && x.werte.name === n).id, kName);
 const fenster = await c.newPage(); await fenster.goto(B + `/?karte=kontakt:${kId}`);
 fenster.on('pageerror', (e) => fehler.push('JS(Fenster): ' + e.message));
 await fenster.locator('.kartenfenster .karte').waitFor();

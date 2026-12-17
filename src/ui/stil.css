@@ -3835,3 +3835,5 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .oz-punkt { color: var(--text-still); }
 .oz-bloecke.fehler .oz-block { border-color: var(--gefahr); }
 .oz-fehler { flex-basis: 100%; color: var(--gefahr); font-size: calc(12 * var(--px)); }
+/* „Bezug auf …“: Hinweis, solange die Bezugsposition gewählt wird (16.12.2026) */
+.lvt-bezugwahl { display: flex; align-items: center; gap: calc(8 * var(--px)); margin: 0 0 calc(6 * var(--px)); padding: calc(6 * var(--px)) calc(10 * var(--px)); border-radius: calc(6 * var(--px)); background: var(--akzent-hell); color: var(--akzent); font-size: calc(13 * var(--px)); }

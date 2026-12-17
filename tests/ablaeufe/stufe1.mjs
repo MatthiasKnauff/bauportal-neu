@@ -2,6 +2,7 @@ import { chromium } from 'playwright';
 const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + (n === 'Projekte' ? 'Verwaltung' : n) + '$') }) }).click(); if (n === 'Projekte') await s.getByRole('tab', { name: 'Projekte', exact: true }).click(); };
 const br = await chromium.launch(); const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+// Läuft nach bzp.mjs (braucht Leistungen im Bauzeitenplan)
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage();
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();

@@ -89,7 +89,7 @@ ok(await feldKnopf('Bauteilart').count() === 1, 'Sammelfilter links im 3D: Knopf
   const r = bild.locator('.gr-raum:not(.frei)');
   ok(await r.count() === 1 && /Wohnen – 1[0-9],?\d* m²/.test(await r.locator('title').textContent()), 'Grundriss: Raum „0.01 Wohnen“ aus dem Raumbuch – ' + await r.locator('title').textContent().catch(() => '–'));
   await r.locator('path').click({ force: true }); await a.waitForTimeout(300);
-  ok(await r.evaluate((x) => x.classList.contains('an')) && /Wohnen/.test(await a.locator('.platz-rechts').innerText()), 'Grundriss: Klick auf den Raum zeigt rechts seine Karte'); }
+  ok(await r.evaluate((x) => x.classList.contains('an')) && /Wohnen/.test(await a.locator('.platz-rechts').getByLabel(/^Bezeichnung/).inputValue()), 'Grundriss: Klick auf den Raum zeigt rechts seine Karte'); }
 await a.getByRole('tab', { name: 'Bauteile', exact: true }).click();
 await a.locator(Z, { hasText: 'Außenwand Nord' }).waitFor();
 const vorher = await a.locator(Z).count();

@@ -686,9 +686,22 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         ...(bau ? [neuUnter(false)] : []),
         ...ablage,
         ...(bau && !istHinweis(q?.werte.art) ? [artUnter] : []),
+        ...(bau && q && !mehrere && (modell('lv_position').felder.find((f) => f.name === 'bezug')?.wenn?.art ?? []).includes(String(q.werte.art ?? 'normal')) ? [{ titel: 'Bezug auf …', tun: () => setBezugVon(q.id) }] : []),
         { titel: lang().has(z.id) ? 'Langtext zuklappen' : 'Langtext zeigen', tun: () => umschaltenLang(z.id) },
         ...auftrag,
         ...weg]);
+  };
+  // „Bezug auf …“ (Wunsch 16.12.2026): im Kontextmenü wählen, dann die Position anklicken, auf die sich diese bezieht – Esc bricht ab;
+  // geprüft wie beim Eintippen in der Spalte „Bezug“ (eine vollständig beschriebene Position davor mit derselben Einheit)
+  const [bezugVon, setBezugVon] = createSignal<string | null>(null);
+  createEffect(() => { if (!bezugVon()) return;   // solange gewählt wird, bricht Esc ab – wo auch immer der Fokus steht
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setBezugVon(null); } };
+    window.addEventListener('keydown', esc, true); onCleanup(() => window.removeEventListener('keydown', esc, true)); });
+  const bezugNehmen = (zielId: string) => {
+    const von = bezugVon(); setBezugVon(null);
+    const q = von ? nachId(von) : undefined, ziel = nachId(zielId); if (!q || !ziel || ziel.id === q.id) return;
+    const f = spalteVon('bezug')!.setzen!(q, String(ziel.werte.oz ?? ''));
+    if (f) hinweis(f, { art: 'fehler' }); else hinweis(`Bezug: ${String(q.werte.oz ?? '')} bezieht sich auf ${String(ziel.werte.oz ?? '')}.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
   };
   const titelIds = createMemo(() => zeilen().filter((z) => z.titel).map((z) => z.id));
   // Gliederungspunkte mit ihrer Ebene (1 = oberste) – für „1 2 3 Alle“, Alt-Klick und „*“ (ganzer Ast)
@@ -817,6 +830,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
               onContextMenu={(e) => { if (darf('lv', 'schreiben') && !gesperrt() && vbWahl) zeigeMenue(e, [{ titel: 'Vorbemerkung aus den Katalogen …', tun: () => vbWahl!.querySelector('button')?.click() }]); }}
               onChange={(e) => ausfuehren({ objekt: 'lv', art: 'aendern', objektId: lv()!.id, werte: { vorbemerkungen: e.currentTarget.value } }, 'Vorbemerkungen')} /></div>
         </Show>
+        <Show when={bezugVon()}><p class="lvt-bezugwahl" role="status">Position anklicken, auf die sich {String(nachId(bezugVon()!)?.werte.oz ?? '')} bezieht · <button type="button" class="knopf klein" onClick={() => setBezugVon(null)}>Abbrechen (Esc)</button></p></Show>
         <Show when={treffer()}><p class="still-text klein-text lvt-treffer">{[...treffer()!].filter((id) => !zeilen().find((z) => z.id === id)?.titel).length} Treffer{suche().trim() ? ` für „${suche().trim()}“` : ''}{spFilterAn().length ? ' mit Spaltenfilter' : ''} in diesem LV
           <Show when={spFilterAn().length}> <button type="button" class="knopf klein still" onClick={() => setSpFilter({})}>Filter aufheben</button></Show></p></Show>
         {p.oben?.(lv()!)}
@@ -845,7 +859,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
               summe={(s) => summeText(s, positionen())} />
             <For each={sichtbar().map((x) => x.id)} fallback={<Show when={!lvZu()}><p class="still-text lvt-leer">Noch keine Positionen. Mit „Gliederung“ und „Position“ oben anfangen, aus dem Gebäudemodell übernehmen oder eine GAEB-Datei einlesen.</p></Show>}>{(id) => { const z = () => nachZeile().get(id)!; return (<>
               <div class="lvt-zeile" data-id={id} role="row" aria-level={z().ebene + 3} aria-selected={wahl.istGewaehlt(z().id)} classList={{ titel: z().titel, gewaehlt: wahl.istGewaehlt(z().id) || wahl.markiert() === z().id, 'lvt-hinweis': istHinweis(nachId(z().id)?.werte.art), 'lvt-nt': !!nachId(z().id)?.werte.nachtrag, 'lvt-entfaellt': nachId(z().id)?.werte.entfaellt === true }}
-                onClick={(e) => { if (!edit()) wahl.klick(e, z().id); }} onDblClick={(e) => zeileDoppelt(e, id)} onContextMenu={(e) => menue(e, z())} onPointerDown={(e) => zugStart(e, id)}>
+                onClick={(e) => { if (bezugVon()) { if (!z().titel && !z().text) bezugNehmen(z().id); return; } if (!edit()) wahl.klick(e, z().id); }} onDblClick={(e) => zeileDoppelt(e, id)} onContextMenu={(e) => menue(e, z())} onPointerDown={(e) => zugStart(e, id)}>
                 <For each={spalten()}>{(s) => (
                    <div class={`lvt-zelle ${(!z().titel && nachId(id) && s.klasse?.(nachId(id)!)) || ''}`} role="gridcell" data-spalte={s.id} title={(!z().titel && nachId(id) && s.hinweis?.(nachId(id)!)) || undefined} classList={{ rechts: !!s.rechts, zeiger: wahl.markiert() === z().id && spalte() === s.id, ed: bearbeitbar(z(), s.id), 'mit-hinweis': !z().titel && !!nachId(id) && !!s.hinweis?.(nachId(id)!) }} style={{ width: `${s.breite}px` }}
                     onClick={() => setSpalte(s.id)}>

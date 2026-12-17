@@ -241,10 +241,13 @@ ok(await a.locator('.ba-fest').count() === 1 && await a.locator('.ba-schritt .fe
 await abf.getByRole('button', { name: /Ausdruck/ }).click(); await a.waitForTimeout(300);
 // 7. Alles offen: Nachreichen mit Frist
 await a.getByTitle('Zur Startseite').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Post & Vorgänge$/ }) }).click(); await a.waitForTimeout(700);
+await a.getByRole('tab', { name: /Alles offen/ }).first().click(); await a.waitForTimeout(500);   // die App merkt sich die letzte Ansicht
 const n = a.locator('.ao-zeile', { hasText: 'Standsicherheitsnachweis' });
 ok(await n.count() === 0, 'Alles offen: Nachreichen erst 7 Tage vor der Frist (Zu-tun-Regel wie bisher)');
 { const r = ((await S()).zutun_regel ?? []).find((x) => x.werte.regel === 'nachreichen');
-  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'zutun_regel', art: 'aendern', objektId: r.id, werte: { wert: 365 } }] } }); await a.waitForTimeout(600); }
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'zutun_regel', art: 'aendern', objektId: r.id, werte: { wert: 365, an: true } }   /* ab Werk aus (zurückhaltend voreingestellt) */] } }); await a.waitForTimeout(600); }
+// mk steht nicht im Team des Musterprojekts – „Alle Projekte“ zeigt es
+{ const alle = a.getByRole('radio', { name: 'Alle Projekte' }).or(a.getByRole('button', { name: 'Alle Projekte' })).first(); if (await alle.count()) { await alle.click(); await a.waitForTimeout(500); } }
 ok(await n.count() === 1 && /15\.01\./.test(await n.innerText()), 'Alles offen: Nachreichen mit Frist (Regel 365 Tage vorher)');
 await n.locator('.ao-inhalt').click(); await a.waitForTimeout(300);
 await a.locator('.platz-rechts').getByRole('button', { name: 'Öffnen' }).click(); await a.waitForTimeout(800);

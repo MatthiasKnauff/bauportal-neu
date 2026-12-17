@@ -5,11 +5,14 @@ const B = 'http://localhost:8000';
 const br = await chromium.launch(); const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+// fehlt etwas fürs Deckblatt, kommen vor dem Mail-Fenster erst die Angaben (16.12.2026) – hier gleich „Trotzdem versenden“
+const ueberAngaben = async () => { await a.waitForTimeout(500); const f = a.getByRole('dialog', { name: 'Angaben fürs Deckblatt' });
+  if (await f.count()) { await f.getByRole('button', { name: /^Fertig/ }).click(); await a.getByRole('dialog', { name: 'Mit fehlenden Angaben versenden?' }).getByRole('button', { name: 'Trotzdem versenden' }).click(); } };
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 let S = await snap();
-const lv = S.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name));
+const lv = S.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name) && S.angebot.some((g) => !g.geloescht && g.werte.lv === x.id));   // nach ava.mjs gibt es mehrere Maler-LVs
 const ang = S.angebot.filter((x) => !x.geloescht && x.werte.lv === lv.id);
 const k0 = ang[0].werte.bieter;
 await a.request.post(B + '/api/befehle', { data: { befehle: [
@@ -39,7 +42,7 @@ ok(N.length === 2 && N.some((x) => x.werte.text === 'angerufen') && N.every((x) 
 ok(/☎/.test(await zeile.innerText()), 'zuletzt: ☎');
 // einzeln senden: Dialog nur für diese Firma, an die Ansprechperson, mit ihrer Anrede
 ok(/✉ senden/.test(await zeile.innerText()) && (await zeile.evaluate((e) => e.getBoundingClientRect().height)) < 60, 'Zeile einzeilig, mit „✉ senden“');
-await zeile.getByRole('button', { name: '✉ senden' }).click();
+await zeile.getByRole('button', { name: '✉ senden' }).click(); await ueberAngaben();
 const d = a.getByRole('dialog').filter({ hasText: 'Angebotsanfrage' }).last(); await d.waitFor();
 const dt = await d.innerText();
 ok(/Sehr geehrte Frau Kalk,/.test(dt) && !/bieter1@/.test(dt), 'Einzeln senden: nur diese Firma, Anrede der Ansprechperson');
@@ -49,7 +52,7 @@ S = await snap();
 const m = S.nachricht.filter((x) => !x.geloescht && x.werte.quelle === `angebot|${ang[0].id}`);
 ok(m.length === 1 && m[0].werte.an === 'kalk@beispiel.de' && /^Sehr geehrte Frau Kalk,/.test(m[0].werte.text), 'Mail an die Ansprechperson');
 ok(/✉ erneut/.test(await zeile.innerText()), 'nach dem Senden: „✉ erneut“');
-await a.getByRole('button', { name: /Alle erneut senden/ }).click();
+await a.getByRole('button', { name: /Alle erneut senden/ }).click(); await ueberAngaben();
 { const d2 = a.getByRole('dialog').filter({ hasText: 'Angebotsanfrage' }).last(); await d2.waitFor();
   ok(await d2.locator('.mail-an input[type=checkbox]:checked').count() >= 2, 'Alle erneut senden: alle Bieter:innen angehakt');
   await d2.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300); const j = a.getByRole('button', { name: /Verwerfen|Ja/ }); if (await j.count()) await j.first().click(); }
@@ -66,9 +69,12 @@ ok(await det.getByText('Abgabe zugesagt bis').count() === 1, 'will abgeben: „z
 // Nachverfolgen: alle Projekte, LV-Zeile, erinnern nur diese Firma
 await a.getByRole('tab', { name: 'Nachverfolgen' }).click(); await a.waitForTimeout(600);
 ok(await a.getByRole('radio', { name: 'meine Projekte' }).count() === 0, 'kein Knopf „meine Projekte“ mehr – alle Projekte, eingegrenzt mit der Projektwahl (09.12.2026)');
+// die Abgabefrist des Vorlaufs ist ein festes Datum – je nach Tag „laufend“ oder „Frist vorbei“; geprüft wird unter „alle“
+await a.getByRole('radiogroup', { name: 'Stand' }).getByRole('radio', { name: /^alle/ }).click(); await a.waitForTimeout(300);
+for (const k of await a.locator('.nv-projekt-kopf[aria-expanded="false"]').all()) { await k.click(); await a.waitForTimeout(200); }   // Projekte aufklappen
 const nv = a.locator('.nv-lv', { hasText: 'Malerarbeiten' }).first();
 ok(await nv.count() === 1 && /Rücklauf 0\//.test(await nv.innerText()), 'Nachverfolgen: LV-Zeile mit Rücklauf');
-ok(/laufend 1/.test(await a.locator('.nv-kopf').innerText()), 'Filter mit Anzahl');
+ok(/alle 1/.test(await a.locator('.nv-kopf').innerText()) && /(laufend|Frist vorbei) 1/.test(await a.locator('.nv-kopf').innerText()), 'Filter mit Anzahl');
 await nv.getByRole('button', { name: '✉ erinnern' }).first().click();
 const e = a.getByRole('dialog').filter({ hasText: 'erinnern' }).last(); await e.waitFor();
 ok((await e.innerText()).includes(name0) && /Erinnerung/.test(await e.getByLabel('Betreff').inputValue()), 'erinnern: nur diese Firma');
@@ -90,7 +96,9 @@ await a.locator('.nv-kopf').getByRole('button', { name: 'Drucken …' }).click()
 ok(await a.getByRole('menuitem', { name: /Letzter Stand/ }).count() === 1 && await a.getByRole('menuitem', { name: /Alle Anrufe/ }).count() === 1, 'Drucken: letzter Stand oder alle Anrufe');
 await a.getByRole('menuitem', { name: /Letzter Stand/ }).click();
 { const d = a.getByRole('dialog', { name: /Druckvorschau/ }); await d.waitFor({ timeout: 15000 }); await a.waitForTimeout(800);
-  ok(/Nachverfolgung – letzter Stand/.test(await d.innerText()) && /A3 quer/.test(await d.innerText()), 'Ausdruck: A3 quer, letzter Stand');
+  // Papier steht als Schalter da (A4/A3, hoch/quer) – gewählt: A3 quer
+  const an = async (n) => (await d.getByRole('radio', { name: n, exact: true }).getAttribute('aria-checked')) === 'true';
+  ok(/Nachverfolgung – letzter Stand/.test(await d.innerText()) && await an('A3') && await an('quer'), 'Ausdruck: A3 quer, letzter Stand');
   await a.keyboard.press('Escape'); await a.waitForTimeout(300); }
 await a.locator('.nv-kopf input[type=search]').fill('gibtsnicht'); await a.waitForTimeout(200);
 ok(/Nichts in dieser Auswahl/.test(await a.locator('.nachverfolgen').innerText()), 'Suche filtert');

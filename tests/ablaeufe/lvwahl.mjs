@@ -63,5 +63,15 @@ ok((await oz()).length === vorher.length, 'Rückgängig nimmt die Kopie zurück'
   ok(await artFeld().count() === 1, `${ozp} als Titel: „Art“ steht rechts weiter da`);
   await artFeld().click(); await a.getByRole('option', { name: 'Position', exact: true }).click(); await a.waitForTimeout(500);
   ok(await a.locator('.oz-bloecke').count() === 1, 'zurück zur Position: wieder mit Ordnungszahl-Blöcken'); }
+// „Bezug auf …“ (Wunsch 16.12.2026): Kontextmenü, dann die Bezugsposition anklicken; Esc bricht ab
+{ const liste = await oz(), i = liste.length - 1, j = liste.findIndex((x) => /\.\d{4}$/.test(x));
+  await zeilen.nth(i).click({ button: 'right' }); await a.getByRole('menuitem', { name: 'Bezug auf …' }).click(); await a.waitForTimeout(200);
+  ok(await a.locator('.lvt-bezugwahl').isVisible(), 'Bezug auf …: Hinweis „Position anklicken …“');
+  await a.keyboard.press('Escape'); await a.waitForTimeout(200);
+  ok(await a.locator('.lvt-bezugwahl').count() === 0, 'Esc bricht ab');
+  await zeilen.nth(i).click({ button: 'right' }); await a.getByRole('menuitem', { name: 'Bezug auf …' }).click(); await a.waitForTimeout(200);
+  await pos(j).click(); await a.waitForTimeout(500);
+  const meldung = await a.locator('.meldung, [role=status], [role=alert]').allInnerTexts().then((t) => t.join(' '));
+  ok(/bezieht sich auf|Als Bezug geht nur/.test(meldung) && await a.locator('.lvt-bezugwahl').count() === 0, `Klick auf ${liste[j]}: Bezug gesetzt oder begründet abgelehnt – ${meldung.slice(0, 140)}`); }
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

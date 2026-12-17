@@ -4,7 +4,7 @@
 // oder Kasten; darunter die ganze Bedingung als Satz.
 // Filtersuche (oben im Suchfeld): beim Tippen Vorschläge nach Art aus den Daten selbst, mit Anzahl; ein Vorschlag wird
 // Filter, „-wort“ schlägt NICHT vor, freier Text bleibt Volltextsuche.
-import { For, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from 'solid-js';
 import { vorschlagsliste } from './vorschlagsliste';
 import { umkreisAus, umkreisText, type Umkreis } from '../../kern/umkreis';
 import { artWeg, hat, nichtWechseln, opWechseln, satz, umschalten, werteIn, wertText, wertWeg, gruppeWeg, wort, zwischenWechseln, type Bedingung } from '../../kern/filterbedingung';
@@ -95,15 +95,24 @@ export function Filtersuche(p: {
   const v = vorschlagsliste({ eintraege: () => flach(), nehmen: (x: Vorschlag) => nimm(x) });
   // Je Art einmal je Datenstand: welche Werte es gibt, wie oft, und ihr Titel klein geschrieben – beim Tippen wird nur noch darin
   // gesucht (vorher bei jedem Tastendruck alle Einträge mal alle Arten: bei 2000 Adressen über 100 ms).
-  const verzeichnis = createMemo(() => {
-    if (!v.offen()) return [];
-    const ids = p.ids();
-    return p.arten.filter((art) => art.vorschlagen !== false).map((art) => {
-      const z = new Map<string, number>();
-      for (const id of ids) for (const w of new Set(art.werte(id))) if (w) z.set(w, (z.get(w) ?? 0) + 1);
-      return { art, werte: [...z].map(([w, n]) => ({ w, n: art.anzahl?.(w) ?? n, t: klein(art.wertTitel?.(w) ?? w) })) };
-    });
+  // 17.12.2026: gezählt wird nicht mehr im Tastendruck – bei 5000 Adressen kostete schon das Öffnen der Liste über 200 ms. Die Zählung
+  // läuft in der Leerlaufzeit nach dem ersten Tippen und gilt, bis sich die Einträge (ids) oder die Arten ändern; die Vorschläge
+  // erscheinen einen Augenblick später, das Tippen und die gefilterte Tabelle sind sofort da.
+  type Verzeichnis = { art: FilterArt; werte: { w: string; n: number; t: string }[] }[];
+  const zaehlen = (ids: string[], arten: FilterArt[]): Verzeichnis => arten.filter((art) => art.vorschlagen !== false).map((art) => {
+    const z = new Map<string, number>();
+    for (const id of ids) for (const w of new Set(art.werte(id))) if (w) z.set(w, (z.get(w) ?? 0) + 1);
+    return { art, werte: [...z].map(([w, n]) => ({ w, n: art.anzahl?.(w) ?? n, t: klein(art.wertTitel?.(w) ?? w) })) };
   });
+  const [gezaehlt, setGezaehlt] = createSignal<{ ids: string[]; arten: FilterArt[]; v: Verzeichnis } | null>(null);
+  createEffect(() => {
+    if (!v.offen()) return;
+    const ids = p.ids(), arten = p.arten, g = untrack(gezaehlt);
+    if (g && g.ids === ids && g.arten === arten) return;
+    const h = requestIdleCallback(() => setGezaehlt({ ids, arten, v: untrack(() => zaehlen(ids, arten)) }), { timeout: 400 });
+    onCleanup(() => cancelIdleCallback(h));
+  });
+  const verzeichnis = (): Verzeichnis => (v.offen() ? gezaehlt()?.v ?? [] : []);
   const liste = createMemo((): { art: FilterArt; l: [string, number][] }[] => {
     const roh = p.text.trim(), q = klein(roh.startsWith('-') ? roh.slice(1) : roh);
     if (!v.offen() || !q) return [];

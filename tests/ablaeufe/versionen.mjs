@@ -51,8 +51,9 @@ await a.getByText('Alles gespeichert').waitFor();
 await neueVersion('nach Bauherrengespräch', 'Aus der aktuellen Version');
 await a.locator(P, { hasText: 'Dachstuhl' }).waitFor();
 ok(await a.locator(P).count() === 2, 'Kopie aus der aktuellen Version: beide Leistungen da');
-await a.locator(P, { hasText: 'Dachstuhl' }).locator('.bzp-zelle').first().dblclick();
-await a.locator('.karte').getByLabel('Dauer in Arbeitstagen').fill('20'); await a.locator('.karte').getByLabel('Dauer in Arbeitstagen').press('Tab');
+// ein Klick markiert die Leistung, rechts stehen ihre Angaben (Doppelklick auf eine Zelle bearbeitet die Zelle selbst)
+await a.locator(P, { hasText: 'Dachstuhl' }).locator('.bzp-zelle').first().click(); await a.waitForTimeout(300);
+{ const k = a.locator('.platz-rechts .karte'); await k.getByLabel('Dauer in Arbeitstagen').fill('20'); await k.getByLabel('Dauer in Arbeitstagen').press('Tab'); }
 await a.locator(P, { hasText: '20 T' }).waitFor();
 await zuVersion('Startversion');
 await a.locator(P, { hasText: '15 T' }).waitFor();

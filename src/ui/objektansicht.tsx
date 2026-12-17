@@ -136,6 +136,8 @@ export function ObjektAnsicht(p: {
     return [{ id: '', titel: `Alle ${m.titelMehrzahl}`, anzahl: lebend().length, kinder: ebene(lebend(), 0, '') }];
   });
   // ---------- Filter (Baustein Objektfilter): Abschnitte links, Suchfeld, Spaltenköpfe ----------
+  // die Kennungen der lebenden Einträge – ein Wert je Datenstand (die Vorschläge der Suche zählen nur neu, wenn er sich ändert)
+  const lebendIds = createMemo(() => lebend().map((z) => z.id));
   const filter = objektFilter({ schluessel: p.schluessel, modell: m, lfs, suchArten: p.suchArten, lebend, projektId });
   const { suche, setSuche, bed, setBed, arten, nimm, entwurf, setEntwurf, wirksam, spalteFest, linksAbschnitte, linksAn, linksNicht, linksWahl } = filter;
   const zeilen = createMemo(() => {
@@ -243,7 +245,7 @@ export function ObjektAnsicht(p: {
           <Show when={arten().length} fallback={
             <input ref={suchfeld} class="suche" type="search" placeholder={`${m.titelMehrzahl} durchsuchen`} aria-label="Suchen" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)}
               onKeyDown={(e) => { if ((e.key === 'ArrowDown' || e.key === 'Enter') && tabelle && !alsKarten()) { e.preventDefault(); tabelle.fokus(); tabelle.ersteWaehlen(); } }} />}>
-            <Filtersuche ref={(el) => (suchfeld = el)} text={suche()} onText={setSuche} arten={arten()} ids={() => lebend().map((z) => z.id)} onNehmen={nimm} platzhalter={`${m.titelMehrzahl} durchsuchen und filtern`}
+            <Filtersuche ref={(el) => (suchfeld = el)} text={suche()} onText={setSuche} arten={arten()} ids={lebendIds} onNehmen={nimm} platzhalter={`${m.titelMehrzahl} durchsuchen und filtern`}
               onWeiter={() => { if (tabelle && !alsKarten()) { tabelle.fokus(); tabelle.ersteWaehlen(); } }} />
           </Show>
           <span class="zaehler">{zeilen().length === lebend().length ? `${lebend().length} ${lebend().length === 1 ? m.titel : m.titelMehrzahl}` : `${zeilen().length} von ${lebend().length}`}</span>
@@ -370,7 +372,7 @@ export function ObjektAnsicht(p: {
         baumTitel={typeof a.linksTitel === 'function' ? a.linksTitel(mitteP) : a.linksTitel ?? 'Gliederung'}
         baumZuerst={a.linksZuerst}
         // links über der Gliederung immer die Filterkästen: Filter links, aus dem Suchfeld und aus den Spaltenköpfen – verknüpfbar
-        baum={a.links ? a.links(mitteP) : lfs.length ? <><div class="filter-dazu"><Filtersuche text={dazuText()} onText={setDazuText} arten={arten()} ids={() => lebend().map((z) => z.id)} onNehmen={nimm} onEnthaelt={(art, t) => setBed(enthaeltDazu(bed(), art, t))} onWeiter={() => undefined} platzhalter={`Filter hinzufügen: ${arten().filter((x) => x.vorschlagen !== false).slice(0, 3).map((x) => x.titel).join(', ')} …`} name="Filter hinzufügen" /></div><Show when={!a.tabelle?.filterOben}><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /></Show><Show when={baumFelder.length}><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} knotenMenue={knotenMenue} /></Show><Seitenliste art="filter" name="Filter" abschnitte={linksAbschnitte()} aktiv={linksAn} nicht={linksNicht} onWahl={linksWahl} /></>
+        baum={a.links ? a.links(mitteP) : lfs.length ? <><div class="filter-dazu"><Filtersuche text={dazuText()} onText={setDazuText} arten={arten()} ids={lebendIds} onNehmen={nimm} onEnthaelt={(art, t) => setBed(enthaeltDazu(bed(), art, t))} onWeiter={() => undefined} platzhalter={`Filter hinzufügen: ${arten().filter((x) => x.vorschlagen !== false).slice(0, 3).map((x) => x.titel).join(', ')} …`} name="Filter hinzufügen" /></div><Show when={!a.tabelle?.filterOben}><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /></Show><Show when={baumFelder.length}><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} knotenMenue={knotenMenue} /></Show><Seitenliste art="filter" name="Filter" abschnitte={linksAbschnitte()} aktiv={linksAn} nicht={linksNicht} onWahl={linksWahl} /></>
           : baumFelder.length ? <><Show when={!a.tabelle?.filterOben}><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /></Show><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} symbol={a.baumSymbol} knotenMenue={knotenMenue}
             ablegen={baumZiehen ? { darf: (id) => !!id && gezogen.length > 0, fallen: (id) => inAstLegen(id) } : undefined} /></>
           : bed().gruppen.length && !a.tabelle?.filterOben ? <Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /> : undefined}

@@ -36,14 +36,16 @@ export interface RahmenSteuer { detailsZeigen: () => void; detailsZuklappen: () 
 const LINKS = 240, RECHTS = 400;   // Breiten ab Werk wie bisher – rechts breit genug für zwei Spalten in der Karte
 
 /** Nicht angeheftete Seite (Fehler 05.12.2026): geht die Maus in etwas, das aus ihr aufgeklappt ist (Auswahlliste, Kalender, Vorschläge,
- *  Kontextmenü, Fenster – liegen über allem am Seitenende), hat sie die Seite nicht verlassen. */
+ *  Kontextmenü, Fenster – liegen über allem am Seitenende), hat sie die Seite nicht verlassen.
+ *  Stellschraube auch: wohin die Maus außerdem darf, ohne dass zugeht – an der Schiene die aufgeklappte Seite daneben (Fehler 17.12.2026:
+ *  wer an den Rand fuhr und ohne Umweg über die Seite wieder weg, hatte sie offen stehen, bis er einmal hinein- und wieder hinausfuhr). */
 const AUFGEKLAPPT = '.auswahlliste-fenster, .datum-fenster, .filter-vorschlaege, .kontextmenue, .fenster-hinter, .schwebefenster';
-function verlassen(e: MouseEvent, zu: () => void): void {
-  const seite = e.currentTarget as Element;
-  if (!(e.relatedTarget instanceof Element && e.relatedTarget.closest(AUFGEKLAPPT))) { zu(); return; }
+function verlassen(e: MouseEvent, zu: () => void, auch?: string): void {
+  const seite = e.currentTarget as Element, erlaubt = auch ? `${AUFGEKLAPPT}, ${auch}` : AUFGEKLAPPT;
+  if (!(e.relatedTarget instanceof Element && e.relatedTarget.closest(erlaubt))) { zu(); return; }
   // im Aufgeklappten: zu erst, wenn die Maus weder dort noch auf der Seite ist
   const bewegt = (m: PointerEvent) => { const t = m.target instanceof Element ? m.target : null;
-    if (t && seite.contains(t)) { weg(); return; } if (t?.closest(AUFGEKLAPPT)) return; weg(); zu(); };
+    if (t && seite.contains(t)) { weg(); return; } if (t?.closest(erlaubt)) return; weg(); zu(); };
   const weg = () => document.removeEventListener('pointermove', bewegt);
   document.addEventListener('pointermove', bewegt);
 }
@@ -198,7 +200,7 @@ export function Rahmen(p: {
   // (irgendwo) gleitet der ganze Bereich auf, oben bündig mit der Leiste; ohne Ansichten der Name senkrecht. Rechts eine Leiste mit „Details“ senkrecht (später z. B. „Vorschau“).
   // Oben die Heftzwecke zum Anheften; über dem Namen gleitet der Bereich wie bisher über den Inhalt.
   const SchieneLinks = () => (
-    <nav class="schiene links" aria-label={`${linksTitel()} – zugeklappt`} onMouseEnter={() => setLinksSchwebt(true)}>
+    <nav class="schiene links" aria-label={`${linksTitel()} – zugeklappt`} onMouseEnter={() => setLinksSchwebt(true)} onMouseLeave={(e) => verlassen(e, () => setLinksSchwebt(false), '.platz-links.schwebend')}>
       {heftzwecke(linksZu, setLinksZu, setLinksSchwebt)}
       <Show when={ansichten().length > 1} fallback={<button type="button" class="schiene-senk" title="Einblenden" onMouseEnter={() => setLinksSchwebt(true)} onClick={() => setLinksSchwebt(true)}><span>{linksTitel()}</span></button>}>
         <For each={ansichten()}>{(r, i) => <>
@@ -208,7 +210,7 @@ export function Rahmen(p: {
       </Show>
     </nav>);
   const SchieneRechts = () => (
-    <nav class="schiene rechts" aria-label="Details – zugeklappt">
+    <nav class="schiene rechts" aria-label="Details – zugeklappt" onMouseLeave={(e) => verlassen(e, () => setRechtsSchwebt(false), '.platz-rechts.schwebend')}>
       {heftzwecke(rechtsZu, setRechtsZu, setRechtsSchwebt)}
       <Show when={p.detailsReiter} fallback={
         <button type="button" class="schiene-senk an" title="Einblenden" onMouseEnter={() => setRechtsSchwebt(true)} onClick={() => setRechtsSchwebt(true)}><span>{p.detailsTitel ?? 'Details'}</span></button>}>{(r) => (
@@ -246,7 +248,7 @@ export function Rahmen(p: {
             <Griff titel={`Breite ${p.baumTitel ?? 'Gliederung'}`} wert={linksBreite()} min={160} max={520} werk={LINKS} richtung={1} onWert={setLinksBreite} onFertig={(w) => breiteMerken('links', w)} />
           </Show>
           <Show when={linksZu() && linksSchwebt() && !schmal()}>
-            <aside class="platz-links schwebend" aria-label={p.baumTitel ?? 'Gliederung'} onMouseLeave={(e) => verlassen(e, () => setLinksSchwebt(false))}>{linksInhalt()}</aside>
+            <aside class="platz-links schwebend" aria-label={p.baumTitel ?? 'Gliederung'} onMouseLeave={(e) => verlassen(e, () => setLinksSchwebt(false), '.schiene.links')}>{linksInhalt()}</aside>
           </Show>
         </Show>
         <section class="platz-mitte">{app?.ueberInhalt?.()}{p.inhalt}</section>
@@ -263,7 +265,7 @@ export function Rahmen(p: {
             </Schwebefenster>
           </Show>
           <Show when={rechtsWeg() && !rechtsFrei() && rechtsSchwebt()}>
-            <div class="platz-rechts schwebend" onMouseLeave={(e) => verlassen(e, () => setRechtsSchwebt(false))}>{rechtsInhalt()}</div>
+            <div class="platz-rechts schwebend" onMouseLeave={(e) => verlassen(e, () => setRechtsSchwebt(false), '.schiene.rechts')}>{rechtsInhalt()}</div>
           </Show>
         </Show>
       </div>

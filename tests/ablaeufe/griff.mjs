@@ -9,10 +9,10 @@ await a.locator('.platz-links').waitFor();
 const breite = async (s) => (await a.locator(s).first().boundingBox()).width;
 const l0 = await breite('.platz-links'), r0 = await breite('.platz-rechts .karte');
 const g = await a.getByRole('separator', { name: /Breite Gliederung/ }).boundingBox();
-await a.mouse.move(g.x + 6, g.y + g.height / 2); await a.mouse.down(); await a.mouse.move(g.x + 106, g.y + g.height / 2, { steps: 5 }); await a.mouse.up();
+await a.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await a.mouse.down(); await a.mouse.move(g.x + g.width / 2 + 100, g.y + g.height / 2, { steps: 5 }); await a.mouse.up();   // in der Mitte greifen – der Griff ist schmal
 ok(Math.abs(await breite('.platz-links') - l0 - 100) < 3, `links breiter gezogen: ${l0} → ${await breite('.platz-links')}`);
 const h = await a.getByRole('separator', { name: 'Breite der Details' }).boundingBox();
-await a.mouse.move(h.x + 6, h.y + h.height / 2); await a.mouse.down(); await a.mouse.move(h.x - 94, h.y + h.height / 2, { steps: 5 }); await a.mouse.up();
+await a.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await a.mouse.down(); await a.mouse.move(h.x + h.width / 2 - 100, h.y + h.height / 2, { steps: 5 }); await a.mouse.up();
 ok(Math.abs(await breite('.platz-rechts .karte') - r0 - 100) < 3, `rechts breiter gezogen: ${r0} → ${await breite('.platz-rechts .karte')}`);
 await a.screenshot({ path: '/tmp/pruef/griff.png' });
 await a.reload(); await a.locator('.platz-links').waitFor();
