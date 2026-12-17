@@ -32,7 +32,7 @@ function oeffnen(x: number, y: number, punkte: Menuepunkt[]): void {
 
 // ---------- überall (wie bisher, head.js): wo eine App kein eigenes Menü hat, das Menü aus dem, was dort ist ----------
 // im Eingabefeld die Grundpunkte zum Bearbeiten; an einer Zeile oder Karte ihre Knöpfe (dasselbe wie ein Klick, Löschen zuletzt), dazu Text bzw.
-// Markiertes kopieren und Links. Nichts Passendes: das Menü des Browsers. Umschalt + rechte Maustaste: immer das Menü des Browsers.
+// Markiertes kopieren und Links; ohne eigene Knöpfe die Knöpfe der Menüleiste (17.12.2026). Umschalt + rechte Maustaste: das Menü des Browsers.
 const FELD = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=range]):not([type=color]), textarea, [contenteditable=""], [contenteditable="true"]';
 const ZEILE = 'tr, li, [role="listitem"], [role="row"], [role="treeitem"], .karte, .kachel, .bt-karte, .kq-zeile, fieldset';
 const kopieren = (t: string) => void navigator.clipboard?.writeText(t).then(() => hinweis('Kopiert.'), () => hinweis('Kopieren bitte mit Strg+C.'));
@@ -48,8 +48,19 @@ function feldPunkte(f: HTMLInputElement | HTMLTextAreaElement | HTMLElement): Me
     { titel: 'Einfügen', kuerzel: 'Strg+V', gesperrt: ro, tun: () => void navigator.clipboard?.readText().then((t) => { f.focus(); document.execCommand('insertText', false, t); }, () => hinweis('Einfügen bitte mit Strg+V – der Browser erlaubt das hier nicht.')) },
     { titel: 'Alles markieren', kuerzel: 'Strg+A', tun: () => { f.focus(); if ('select' in f) (f as HTMLInputElement).select(); else document.execCommand('selectAll'); } }];
 }
+/** Die Knöpfe der Menüleiste (dasselbe wie ein Klick darauf) – Rückgängig und Wiederholen ans Ende */
+function leistenPunkte(): Menuepunkt[] {
+  const leiste = document.querySelector('[role="toolbar"][aria-label="Menüleiste"]'), gesehen = new Set<string>();
+  const alle = leiste ? Array.from(leiste.querySelectorAll<HTMLElement>('button.band-knopf:not([disabled])')).filter(sichtbar).flatMap((b): Menuepunkt[] => {
+    const tx = knopfText(b); if (!tx || gesehen.has(tx)) return []; gesehen.add(tx);
+    return [{ titel: tx, tun: () => b.click(), gefahr: b.classList.contains('rot') || /lösch|entfern|papierkorb/i.test(tx) }];
+  }) : [];
+  const rueck = (k: Menuepunkt) => /^(Zurück|Wieder)$/.test(k.titel);
+  return [...alle.filter((k) => !rueck(k)), ...alle.filter(rueck)];
+}
 function zeilenPunkte(t: Element): Menuepunkt[] {
   let z: Element | null = t.closest(ZEILE);
+  const z0 = z;   // die Zeile bzw. Karte unter der Maus – für „Text kopieren“, auch wenn sie selbst keine Knöpfe hat
   while (z && (z.getBoundingClientRect().height > innerHeight * 0.75 || !z.querySelector('button, a[href]'))) z = z.parentElement?.closest(ZEILE) ?? null;
   const knoepfe: Menuepunkt[] = [], gesehen = new Set<string>();
   if (z) for (const b of Array.from(z.querySelectorAll<HTMLElement>('button:not([disabled]):not([role="tab"]):not([role="menuitem"])'))) {
@@ -61,7 +72,13 @@ function zeilenPunkte(t: Element): Menuepunkt[] {
   if (sel) extra.push({ titel: 'Kopieren', kuerzel: 'Strg+C', tun: () => kopieren(sel) });
   else if (z) { const zt = (z as HTMLElement).innerText.replace(/\n{2,}/g, '\n').trim(); if (zt && zt.length < 2000) extra.push({ titel: 'Text kopieren', tun: () => kopieren(zt.replace(/\t/g, ' ')) }); }
   if (link && !/^javascript:/i.test(link.getAttribute('href') ?? '')) extra.push({ titel: 'Link öffnen', tun: () => link.click() }, { titel: 'Link kopieren', tun: () => kopieren(link.href) });
-  if (!knoepfe.length && !link) return sel ? extra : [];   // ohne Knöpfe nur, wenn etwas markiert ist – sonst das Menü des Browsers
+  // ohne eigene Knöpfe (leere Fläche, Summenzeile, Kärtchen …): die Knöpfe der Menüleiste dieser Ansicht (17.12.2026: „konsequent überall
+  // die rechte Maustaste als Kontextmenü“) – Rückgängig/Wiederholen hinten, Löschen zuletzt
+  if (!knoepfe.length && !link) {
+    if (z0 && !sel) { const zt = (z0 as HTMLElement).innerText.replace(/\n{2,}/g, '\n').trim(); if (zt && zt.length < 2000 && !extra.length) extra.push({ titel: 'Text kopieren', tun: () => kopieren(zt.replace(/\t/g, ' ')) }); }
+    knoepfe.push(...leistenPunkte());
+    if (!knoepfe.length) return extra;
+  }
   const gefahr = knoepfe.filter((k) => k.gefahr), normal = knoepfe.filter((k) => !k.gefahr);
   return [...normal.slice(0, HOECHSTENS - extra.length - (gefahr.length ? 1 : 0)), ...extra, ...gefahr.slice(0, 1)];   // Löschen immer zuletzt
 }

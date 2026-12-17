@@ -22,7 +22,15 @@ p = await punkte();
 ok(p.some((x) => /Logo hochladen/.test(x)) && p.includes('Text kopieren'), 'Karte: ihre Knöpfe und „Text kopieren“ – ' + p.join(' · '));
 await a.keyboard.press('Escape'); await a.waitForTimeout(100);
 ok(await menue.count() === 0, 'Esc schließt');
+// ohne eigene Knöpfe (leere Detailkarte): die Knöpfe der Menüleiste dieser Ansicht und „Text kopieren“ (17.12.2026: rechte Maustaste konsequent überall)
+await a.goto('http://localhost:8000/?app=adressen'); await a.waitForTimeout(1500);
+{ const leiste = (await a.getByRole('toolbar', { name: 'Menüleiste' }).locator('button.band-knopf:not([disabled])').evaluateAll((bs) => bs.filter((b) => b.offsetWidth).map((b) => (b.getAttribute('aria-label') || b.textContent || '').replace(/\s+/g, ' ').trim())));
+  await a.locator('.karte-hinweis').first().click({ button: 'right', position: { x: 30, y: 60 } }); await a.waitForTimeout(200);
+  p = await punkte();
+  ok(p.includes('Text kopieren') && leiste.length > 0 && leiste.slice(0, 3).every((k) => p.some((x) => x.startsWith(k))), 'leere Karte: Menüleiste ' + leiste.slice(0, 3).join(' · ') + ' – Menü ' + p.join(' · '));
+  await a.keyboard.press('Escape'); await a.waitForTimeout(100); }
 // Umschalt: das Menü des Browsers
+await a.goto('http://localhost:8000/?app=verwaltung'); await a.waitForTimeout(800); await a.getByText('Büro & Standort', { exact: true }).first().click(); await a.waitForTimeout(800);
 await feld.click({ button: 'right', modifiers: ['Shift'] }); await a.waitForTimeout(200);
 ok(await menue.count() === 0, 'Umschalt + rechte Maustaste: kein eigenes Menü');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
