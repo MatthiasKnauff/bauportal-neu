@@ -90,11 +90,15 @@ export function satzText(satz: number, kurz = false): string {
 /** (von, bis) für anrechenbare Kosten und Honorarzone (1–5), linear zwischen den Tafelwerten (§ 13). Außerhalb der Tafel
  *  (unter 25.000 € / über 25 Mio. €): null – dort ist das Honorar frei zu vereinbaren. */
 export function tafel(kosten: number, zone: number): [number, number] | null {
+  const w = tafelRoh(kosten, zone); return w && [rund2(w[0]), rund2(w[1])];
+}
+/** Wie tafel, aber ungerundet – zum Weiterrechnen (Honorar, Mittelsatz): gerundet wird erst das Ergebnis, nicht vorher (sonst 1 Cent daneben). */
+function tafelRoh(kosten: number, zone: number): [number, number] | null {
   const z = klemme(Math.round(zone || 3), 1, 5) - 1;
   if (kosten < TAFEL[0]![0] || kosten > TAFEL[TAFEL.length - 1]![0]) return null;
   for (let i = 0; i < TAFEL.length - 1; i++) {
     const [k1, w1] = TAFEL[i]!, [k2, w2] = TAFEL[i + 1]!;
-    if (k1 <= kosten && kosten <= k2) { const t = (kosten - k1) / (k2 - k1); return [rund2(w1[z]![0] + (w2[z]![0] - w1[z]![0]) * t), rund2(w1[z]![1] + (w2[z]![1] - w1[z]![1]) * t)]; }
+    if (k1 <= kosten && kosten <= k2) { const t = (kosten - k1) / (k2 - k1); return [w1[z]![0] + (w2[z]![0] - w1[z]![0]) * t, w1[z]![1] + (w2[z]![1] - w1[z]![1]) * t]; }
   }
   return null;
 }
@@ -139,7 +143,7 @@ const eur = (x: number) => Math.round(x).toLocaleString('de-DE');
 /** Honorar eines Auftrags. zeiten: je Tätigkeit (lph1…, sonst) aus der Zeiterfassung; nkAufwand: Nebenkosten nach Aufwand (Summe). */
 export function rechne(a: Auftrag, zeiten: Record<string, Zeitsumme> = {}, nkAufwand = 0): Ergebnis {
   const warn: string[] = [];
-  const sp = a.art === 'hoai' ? tafel(a.kosten, a.zone) : null;
+  const sp = a.art === 'hoai' ? tafelRoh(a.kosten, a.zone) : null;   // ungerundet: gerundet wird erst das Honorar
   if (a.art === 'hoai' && !sp && a.kosten > 0) warn.push('Anrechenbare Kosten außerhalb der Honorartafel (25.000 € bis 25 Mio. €) – Honorar frei vereinbaren.');
   const grund = sp ? rund2(sp[0] + ((sp[1] - sp[0]) * a.satz) / 100) : 0;
   let summeLph = 0, erbracht = 0;
@@ -167,19 +171,46 @@ export function rechne(a: Auftrag, zeiten: Record<string, Zeitsumme> = {}, nkAuf
 export const aufrunden = (minuten: number, einheit = 15) => Math.ceil(Math.max(0, minuten) / Math.max(1, einheit)) * Math.max(1, einheit);
 
 export const RE_ART: Record<string, string> = { abschlag: 'Abschlagsrechnung', schluss: 'Schlussrechnung' };
-export interface Frueher { nr: string; art: string; datum: string; betrag: number }
-/** Abschlags- bzw. Schlussrechnung (§ 15): die bis heute erbrachte Leistung kumuliert abzüglich der bisherigen (gestellten, nicht
- *  stornierten) Rechnungen. anteil: bei Pauschalhonorar der erbrachte Anteil in %; fremd: weiterberechnete Fremdleistungen kumuliert. */
-export function abrechnung(a: Auftrag, k: Ergebnis, frueher: Frueher[] = [], anteilPauschal = 0, fremd: { text: string; betrag: number }[] = []) {
+/** Eine frühere Rechnung des Auftrags. zahlung: was darauf gezahlt wurde, netto (Wunsch 17.12.2026, Rechnung wie A494 A10: abgezogen werden
+ *  die Zahlungen, nicht die Rechnungen) – null: noch nichts gezahlt (dann zählt die offene Rechnung); ohne das Feld: Stand von vorher. */
+export interface Frueher { nr: string; art: string; datum: string; betrag: number; zahlung?: number | null; zahlungBrutto?: number | null; storniert?: boolean }
+/** Zusätzliche Arbeiten (Wunsch 17.12.2026): Leistung, Laborkosten, Stunden der Inhaber:in bzw. Mitarbeiter:in – „ohne Berechnung“
+ *  steht mit im Ausdruck, zählt aber nicht. Die Nebenkosten (pauschal) gelten auch für sie. */
+export interface Zusatz { text: string; menge: number; einheit: string; ep: number; ohne: boolean; betrag: number }
+/** Was von einer früheren Rechnung abgeht: gezahlt → die Zahlung (netto); noch offen (oder Stand von vorher) → die Rechnung, damit nichts doppelt gefordert wird; storniert → nichts */
+export const abzugVon = (f: Frueher): number => (f.storniert ? 0 : f.zahlung == null ? f.betrag : f.zahlung);
+/** Was auf eine Rechnung gezahlt wurde: der Betrag „bezahlt“ (brutto), bei Stand „bezahlt“ ohne Betrag die ganze Rechnung – netto und brutto. */
+export function gezahlt(w: { status?: unknown; bezahlt?: unknown; brutto?: unknown }, mwst_p = MWST): { netto: number; brutto: number } | null {
+  const b = Number(w.bezahlt) > 0 ? Number(w.bezahlt) : w.status === 'bezahlt' ? Number(w.brutto) || 0 : 0;
+  return b > 0 ? { netto: rund2(b / (1 + mwst_p / 100)), brutto: rund2(b) } : null;
+}
+/** Abschlags- bzw. Schlussrechnung (§ 15): die bis heute erbrachte Leistung kumuliert abzüglich der Zahlungen auf die bisherigen Rechnungen
+ *  (Stände von vorher: der Rechnungen). anteil: bei Pauschalhonorar der erbrachte Anteil in %; fremd: weiterberechnete Fremdleistungen
+ *  kumuliert; zusatz: zusätzliche Arbeiten kumuliert – mit den Leistungsphasen Grundlage der pauschalen Nebenkosten. */
+export function abrechnung(a: Auftrag, k: Ergebnis, frueher: Frueher[] = [], anteilPauschal = 0, fremd: { text: string; betrag: number }[] = [], zusatz: Zusatz[] = []) {
   const zeilen = a.art === 'hoai' ? k.phasen.filter((p) => p.an && p.honorar).map((p) => ({ key: p.key, name: p.name, p: p.p, honorar: p.honorar, erbracht: p.erbracht, betrag: rund2((p.honorar * p.erbracht) / 100) })) : [];
   let lph: number, anteil: number | null, umbau = 0;
   if (a.art === 'hoai') { lph = rund2(zeilen.reduce((s, z) => s + z.betrag, 0)); umbau = rund2((lph * a.umbau) / 100); anteil = k.summeLph ? Math.round((lph / k.summeLph) * 1000) / 10 : 0; }
   else if (a.art === 'pauschal') { anteil = Math.round(klemme(anteilPauschal, 0, 100) * 10) / 10; lph = rund2((k.summeLph * anteil) / 100); }
   else { anteil = null; lph = k.summeLph; }
-  const nk = a.nk_art === 'pauschal' ? rund2(((lph + umbau) * a.nk_p) / 100) : k.nk;
+  const zusatzSumme = rund2(zusatz.reduce((s, x) => s + (x.ohne ? 0 : x.betrag), 0)), zwischen = rund2(lph + umbau + zusatzSumme);
+  const nk = a.nk_art === 'pauschal' ? rund2((zwischen * a.nk_p) / 100) : k.nk;
   const fremdSumme = rund2(fremd.reduce((s, x) => s + x.betrag, 0));
-  const kum = rund2(lph + umbau + nk + fremdSumme), bisher = rund2(frueher.reduce((s, x) => s + x.betrag, 0)), betrag = rund2(kum - bisher), mwst = rund2((betrag * MWST) / 100);
-  return { zeilen, anteil, lph, umbau, nk, fremd, fremdSumme, kum, frueher, bisher, betrag, mwst, brutto: rund2(betrag + mwst) };
+  const kum = rund2(zwischen + nk + fremdSumme), bisher = rund2(frueher.reduce((s, x) => s + abzugVon(x), 0)), betrag = rund2(kum - bisher), mwst = rund2((betrag * MWST) / 100);
+  return { zeilen, anteil, lph, umbau, zusatz, zusatzSumme, zwischen, nk, fremd, fremdSumme, kum, frueher, bisher, betrag, mwst, brutto: rund2(betrag + mwst) };
+}
+
+/** Die Honorartafel um die anrechenbaren Kosten (Wunsch 17.12.2026, Rechnung wie A494 A10): Tafelwert darunter, interpolierter Wert,
+ *  Tafelwert darüber – je mit Basis-, Mittel- und oberem Satz. null außerhalb der Tafel. */
+export function tafelNachbarn(kosten: number, zone: number): { kosten: number; art: 'tafel' | 'wert'; basis: number; mitte: number; oben: number }[] | null {
+  const z = klemme(Math.round(zone || 3), 1, 5) - 1, w = tafelRoh(kosten, zone); if (!w) return null;
+  // der Mittelsatz wie das Honorar bei 50 % (rechne), damit beide Zahlen gleich sind
+  const zeile = (k: number, art: 'tafel' | 'wert', [b, o]: [number, number]) => ({ kosten: k, art, basis: rund2(b), mitte: rund2(b + ((o - b) * 50) / 100), oben: rund2(o) });
+  const genau = TAFEL.find(([k]) => k === kosten); if (genau) return [zeile(kosten, 'tafel', genau[1][z]!)];
+  const i = TAFEL.findIndex(([k], j) => k < kosten && kosten < (TAFEL[j + 1]?.[0] ?? k));
+  const [k1, w1] = TAFEL[i]!;
+  const [k2, w2] = TAFEL[i + 1]!;
+  return [zeile(k1, 'tafel', w1[z]!), zeile(kosten, 'wert', w), zeile(k2, 'tafel', w2[z]!)];
 }
 
 /** Rechnungsnummer aus dem Muster des Büros: „{jahr}-{lfd:03}“ → 2026-007, „HR{jahr2}/{lfd}“ → HR26/7. */

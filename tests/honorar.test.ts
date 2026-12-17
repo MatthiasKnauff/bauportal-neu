@@ -163,3 +163,44 @@ test('kostenQuelle: anrechenbare Kosten folgen der Kostenermittlung, bis eigener
   assert.equal(kostenQuelle(500000, undefined, false), 'eigen');      // von Hand
   assert.equal(kostenQuelle(480000, 'kosten', true), 'fest');         // Rechnung gestellt
 });
+
+test('Rechnung wie A494 A10 (17.12.2026, nur die Zahlen): Tafel mit Nachbarn, zusätzliche Arbeiten mit Nebenkosten, Zahlungen statt Rechnungen abgezogen', async () => {
+  const { tafelNachbarn, gezahlt } = await import('../src/module/honorar/rechnen');
+  assert.deepEqual(tafelNachbarn(241380, 3), [
+    { kosten: 200000, art: 'tafel', basis: 27863, mitte: 31307, oben: 34751 },
+    { kosten: 241380, art: 'wert', basis: 32877.43, mitte: 36941.09, oben: 41004.76 },
+    { kosten: 300000, art: 'tafel', basis: 39981, mitte: 44922.5, oben: 49864 }]);
+  assert.deepEqual(tafelNachbarn(200000, 3)!.map((z) => z.art), ['tafel'], 'auf dem Tafelwert: nur die eine Zeile');
+  const lph = { lph1: { an: true, p: 2, erbracht: 100 }, lph2: { an: true, p: 7, erbracht: 50 }, lph3: { an: true, p: 7.5, erbracht: 100 }, lph4: { an: false, p: 3, erbracht: 0 },
+    lph5: { an: true, p: 20, erbracht: 100 }, lph6: { an: true, p: 5, erbracht: 100 }, lph7: { an: true, p: 4, erbracht: 80 }, lph8: { an: true, p: 32, erbracht: 85 }, lph9: { an: false, p: 2, erbracht: 0 } };
+  const a = auftragAus({ art: 'hoai', kosten: 241380, zone: 3, satz: 50, umbau: 22.5, nk_art: 'pauschal', nk_p: 5, lph: JSON.stringify(lph) }), k = rechne(a);
+  assert.equal(k.grund, 36941.09);
+  const zusatz = [{ text: 'Laborkosten', menge: 1, einheit: '', ep: 370.11, ohne: false, betrag: 370.11 }, { text: 'Inhaber:in', menge: 1, einheit: 'Std.', ep: 120, ohne: false, betrag: 120 },
+    { text: 'Mitarbeiter:in', menge: 0, einheit: 'Std.', ep: 80, ohne: false, betrag: 0 }, { text: 'Rissmarken', menge: 1, einheit: '', ep: 0, ohne: true, betrag: 0 }];
+  const z = (nr: string, brutto: number | null, storniert = false) => { const g = brutto ? gezahlt({ bezahlt: brutto }) : null; return { nr, art: 'abschlag', datum: '2026-01-01', betrag: nr === 'A6' ? 0 : 9999, zahlung: g?.netto ?? null, zahlungBrutto: g?.brutto ?? null, ...(storniert ? { storniert } : {}) }; };
+  const frueher = [z('A1', 3109.89), z('A2', 4240.76), z('A3', 10290.9), z('A4', 6549.45), z('A5', 4240.76), z('A6', null), z('A7', null, true), z('A8', null, true), z('A9', 3958.04)];
+  const r = abrechnung(a, k, frueher, 0, [], zusatz);
+  // die Vorlage (Tabellenkalkulation) rechnet „erbracht“ vom ungerundeten Phasenhonorar – hier vom gedruckten (LPh 7: 1.477,64 × 80 % = 1.182,11), je Zeile nachrechenbar
+  assert.deepEqual([r.lph, r.umbau, r.zusatzSumme, r.zwischen, r.nk, r.kum], [25267.7, 5685.23, 490.11, 31443.04, 1572.15, 33015.19]);
+  assert.deepEqual([r.bisher, r.betrag, r.mwst], [27218.31, 5796.88, 1101.41], 'Zahlungen netto abgezogen; A7/A8 storniert zählen nicht');
+  assert.equal(abrechnung(a, k, [z('A6', null), { ...z('B', null), betrag: 500 }]).bisher, 500, 'noch offen: die Rechnung selbst – nichts doppelt gefordert');
+  assert.deepEqual(gezahlt({ status: 'bezahlt', brutto: 119 }), { netto: 100, brutto: 119 }, 'bezahlt ohne Betrag: die ganze Rechnung');
+  assert.equal(abrechnung(a, k, [{ nr: 'alt', art: 'abschlag', datum: '2026-01-01', betrag: 1000 }]).bisher, 1000, 'Stände von vorher: die Rechnung selbst');
+});
+
+test('Ausdruck der Rechnung (17.12.2026): Tafel um die Kosten, Kostengrundlage, zusätzliche Arbeiten, Zahlbetrag netto · MwSt · brutto mit Zahlungsziel', async () => {
+  const { DRUCKQUELLEN } = await import('../src/module/honorar/druck');
+  const a = auftragAus({ art: 'hoai', kosten: 241380, zone: 3, satz: 50, nk_art: 'pauschal', nk_p: 5, lph: JSON.stringify({ lph1: { an: true, p: 2, erbracht: 100 } }) }), k = rechne(a);
+  const zusatz = [{ text: 'Laborkosten', menge: 1, einheit: '', ep: 370.11, ohne: false, betrag: 370.11 }, { text: 'Rissmarken', menge: 1, einheit: '', ep: 0, ohne: true, betrag: 0 }];
+  const frueher = [{ nr: 'R1', art: 'abschlag', datum: '2026-10-01', betrag: 500, zahlung: 400, zahlungBrutto: 476 }, { nr: 'R2', art: 'abschlag', datum: '2026-10-15', betrag: 0, storniert: true }];
+  const s = { ...abrechnung(a, k, frueher, 0, [], zusatz), art: 'hoai', kosten: 241380, zone: 3, satz: 50, grund: k.grund, summeLph: k.summeLph, nk_art: 'pauschal', nk_p: 5, umbau_p: 0, mwst_p: 19, kosten_info: 'Kostenschätzung KG 300 + 400', ziel: 7 };
+  const e = { id: 'r', werte: { stand: JSON.stringify(s), datum: '2026-11-17', auftrag: 'au' } };
+  const text = (t: { zeilen: { zellen: string[] }[]; titel?: string }[]) => t.map((x) => `${x.titel ?? ''}: ${x.zeilen.map((z) => z.zellen.join(' | ')).join(' / ')}`).join('\n');
+  const er = text(DRUCKQUELLEN['honorar.erlaeuterung']!.tabellen!(() => [], e as never, {} as never) as never);
+  assert.match(er, /Kostengrundlage \| Kostenschätzung KG 300 \+ 400/);
+  assert.match(er, /Honorartafel § 35 HOAI, Honorarzone III: 200\.000,00 € \| Tafelwert \| 27\.863,00 € \| 31\.307,00 € \| 34\.751,00 € \/ 241\.380,00 € \| interpoliert \| 32\.877,43 € \| 36\.941,09 €/);
+  assert.match(er, /Zusätzliche Arbeiten: Laborkosten \| 1,00 \| 370,11 € \| 370,11 € \/ Rissmarken \|  \|  \| ohne Berechnung/);
+  const be = text(DRUCKQUELLEN['honorar.betrag']!.tabellen!(() => [], e as never, {} as never) as never);
+  assert.match(be, /Rechnungsbetrag \| [\d.]+,\d\d € \| [\d.]+,\d\d € \| [\d.]+,\d\d € \/ abzüglich: .* \/ Zahlung auf Abschlagsrechnung R1 \| -400,00 € \| -76,00 € \| -476,00 € \/ Storniert: Abschlagsrechnung R2 .* \/ Zahlbetrag/);
+  assert.match(be, /innerhalb von 7 Tagen/);
+});

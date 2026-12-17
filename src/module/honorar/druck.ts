@@ -6,7 +6,7 @@ import { leistungszeitraum } from './erechnung';
 import type { DruckTabelle, Druckquelle } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { empfaenger } from '../bauantrag/anschreiben';
-import { ARTEN, MWST, auftragAus, rechne, satzText, ZONEN, type abrechnung } from './rechnen';
+import { ARTEN, MWST, auftragAus, rechne, satzText, tafelNachbarn, ZONEN, type abrechnung } from './rechnen';
 import { BUERO_ID } from '../verwaltung/beipackzettel';
 import { HONORAR_EINSTELLUNG_ID } from './beipackzettel';
 import { euro, projektTitel, jsonAus } from '../../kern/werttext';
@@ -15,7 +15,9 @@ import { euro, projektTitel, jsonAus } from '../../kern/werttext';
 export function versionsStand(w: Werte): Werte { const x = jsonAus<Werte>(w.stand, {}); return typeof x === 'object' ? x : {}; }
 
 /** Was an der Rechnung steht: die Abrechnung und die Grundlagen des Auftrags zur Zeit der Rechnung. */
-export type Stand = ReturnType<typeof abrechnung> & { art: string; kosten: number; zone: number; satz: number; grund: number; summeLph: number; nk_art: string; nk_p: number; umbau_p: number; mwst_p: number };
+// Stände von vor dem 17.12.2026 haben weder zusatz/zwischen noch kosten_info/ziel – der Ausdruck kommt ohne sie aus
+export type Stand = Omit<ReturnType<typeof abrechnung>, 'zusatz' | 'zusatzSumme' | 'zwischen'> & Partial<Pick<ReturnType<typeof abrechnung>, 'zusatz' | 'zusatzSumme' | 'zwischen'>>
+  & { art: string; kosten: number; zone: number; satz: number; grund: number; summeLph: number; nk_art: string; nk_p: number; umbau_p: number; mwst_p: number; kosten_info?: string; ziel?: number };
 export function standLesen(w: Werte): Stand | null { const x = jsonAus<Stand | null>(w.stand, null); return x && typeof x === 'object' && 'betrag' in x ? x : null; }
 
 const pz = (v: number) => `${(v ?? 0).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
@@ -152,8 +154,24 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
       // Leistungszeitraum (§ 14 UStG, Entscheidung 16.12.2026): seit der Vorrechnung bis zum Rechnungsdatum – derselbe wie in der XRechnung
       const datum = String(e.werte.datum ?? ''), au = h('honorar_auftrag', 'id', String(e.werte.auftrag ?? ''))[0];
       const lz = datum ? leistungszeitraum(s, datum, String(au?.werte.auftrag_datum ?? '') || undefined) : undefined;
-      return [zwei([...(lz ? [['Leistungszeitraum', lz.von ? `${datumText(lz.von)} – ${datumText(lz.bis)}` : `bis ${datumText(lz.bis)}`] as [string, string]] : []),['Leistung kumuliert (siehe Erläuterung)', euro(s.kum)], ...(s.bisher ? [['abzüglich bisheriger Rechnungen', `− ${euro(s.bisher)}`] as [string, string]] : []),
-        ['Rechnungsbetrag netto', euro(s.betrag), 'summe'], [`zuzüglich Umsatzsteuer ${pz(s.mwst_p)}`, euro(s.mwst)], ['Rechnungsbetrag brutto', euro(s.brutto), 'summe']])];
+      const t: DruckTabelle[] = lz ? [zwei([['Leistungszeitraum', lz.von ? `${datumText(lz.von)} – ${datumText(lz.bis)}` : `bis ${datumText(lz.bis)}`]])] : [];
+      // Rechnungsbetrag und Zahlbetrag in drei Spalten netto · MwSt · brutto (Wunsch 17.12.2026, wie A494 A10): die Leistung kumuliert,
+      // abzüglich der Zahlungen auf die Rechnungen davor (stornierte genannt, noch offene mit ihrem Betrag) – Stände von vorher: der Rechnungen
+      const mw = (n: number) => Math.round(n * s.mwst_p) / 100, drei = (n: number, m = mw(n)) => [euro(n), euro(m), euro(Math.round((n + m) * 100) / 100)];
+      const zeilen: DruckTabelle['zeilen'] = [{ zellen: ['Rechnungsbetrag', ...drei(s.kum)] }];
+      if (s.frueher.length) zeilen.push({ zellen: ['abzüglich:', '', '', ''] });
+      for (const f of s.frueher) {
+        const was = `${f.art === 'schluss' ? 'Schlussrechnung' : 'Abschlagsrechnung'} ${f.nr}`;
+        if (f.storniert) zeilen.push({ zellen: [`Storniert: ${was}`, '', '', ''] });
+        else if (f.zahlung === undefined) zeilen.push({ zellen: [`${was} vom ${datumText(f.datum)}`, ...drei(-f.betrag)] });
+        else if (f.zahlung === null) zeilen.push({ zellen: [`${was} vom ${datumText(f.datum)} (offen)`, ...drei(-f.betrag)] });
+        else zeilen.push({ zellen: [`Zahlung auf ${was}`, ...drei(-f.zahlung, -(Math.round(((f.zahlungBrutto ?? 0) - f.zahlung) * 100) / 100))] });
+      }
+      zeilen.push({ zellen: [s.frueher.length ? 'Zahlbetrag' : 'Rechnungsbetrag', euro(s.betrag), euro(s.mwst), euro(s.brutto)], art: 'summe' });
+      if (!s.frueher.length) zeilen.splice(0, 1);
+      t.push({ spalten: [{ titel: '' }, { titel: 'netto', rechts: true }, { titel: `MwSt. ${pz(s.mwst_p)}`, rechts: true }, { titel: 'brutto', rechts: true }], zeilen, zusammen: zeilen.length });
+      if (s.ziel && s.brutto > 0) t.push(absaetze('', [`Bitte überweisen Sie den Betrag innerhalb von ${s.ziel} Tagen auf unsere unten stehende Kontoverbindung.`]));
+      return t;
     },
   },
   'honorar.erlaeuterung': {
@@ -162,18 +180,26 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
       const s = standLesen(e.werte); if (!s) return [];
       const t: DruckTabelle[] = [];
       t.push({ titel: 'Grundlagen', ...zwei([['Honorar', ARTEN.find(([k]) => k === s.art)?.[1] ?? s.art],
-        ...(s.art === 'hoai' ? [['Anrechenbare Kosten', euro(s.kosten)], ['Honorarzone', ZONEN[s.zone - 1] ?? ''], ['Honorarsatz', satzText(s.satz)], ['Honorar für 100 % der Leistungen', euro(s.grund)]] as [string, string][] : []),
+        ...(s.art === 'hoai' ? [['Anrechenbare Kosten', euro(s.kosten)], ...(s.kosten_info ? [['Kostengrundlage', s.kosten_info]] : []), ['Honorarzone', ZONEN[s.zone - 1] ?? ''], ['Honorarsatz', satzText(s.satz)], ['Honorar für 100 % der Leistungen', euro(s.grund)]] as [string, string][] : []),
         ['Honorar gesamt (beauftragte Leistungen)', euro(s.summeLph)]]) });
+      // Honorartafel § 35 um die anrechenbaren Kosten (Wunsch 17.12.2026, wie A494 A10): Tafelwert darunter, interpoliert, darüber
+      const tn = s.art === 'hoai' ? tafelNachbarn(s.kosten, s.zone) : null;
+      if (tn) t.push({ titel: `Honorartafel § 35 HOAI, Honorarzone ${ZONEN[s.zone - 1] ?? ''}`, spalten: [{ titel: 'anrechenbare Kosten', rechts: true }, { titel: '' }, { titel: 'Basishonorarsatz', rechts: true }, { titel: 'Mittelsatz', rechts: true }, { titel: 'oberer Honorarsatz', rechts: true }],
+        zeilen: tn.map((z) => ({ zellen: [euro(z.kosten), z.art === 'tafel' ? 'Tafelwert' : 'interpoliert', euro(z.basis), euro(z.mitte), euro(z.oben)], ...(z.art === 'wert' ? { art: 'summe' as const } : {}) })) });
       if (s.zeilen.length) t.push({ titel: 'Leistungsstand', spalten: [{ titel: 'Leistungsphase' }, { titel: 'Anteil', rechts: true }, { titel: 'Honorar', rechts: true }, { titel: 'erbracht', rechts: true }, { titel: 'Betrag', rechts: true }],
         zeilen: [...s.zeilen.map((z) => ({ zellen: [`${z.key.replace('lph', 'LPh ')} ${z.name}`, pz(z.p), euro(z.honorar), pz(z.erbracht), euro(z.betrag)] })), { zellen: ['Summe Leistungsphasen', '', '', s.anteil != null ? pz(s.anteil) : '', euro(s.lph)], art: 'summe' as const }] });
       else t.push(zwei([[s.art === 'pauschal' ? `Pauschalhonorar, erbracht ${pz(s.anteil ?? 0)}` : 'Leistungen nach Aufwand', euro(s.lph)]]));
+      if (s.zusatz?.length) t.push({ titel: 'Zusätzliche Arbeiten', spalten: [{ titel: '' }, { titel: 'Menge', rechts: true }, { titel: 'Preis', rechts: true }, { titel: 'Betrag', rechts: true }],
+        zeilen: [...s.zusatz.map((x) => ({ zellen: x.ohne ? [x.text, '', '', 'ohne Berechnung'] : [x.text, `${x.menge.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${x.einheit ? ` ${x.einheit}` : ''}`, euro(x.ep), euro(x.betrag)] })),
+          { zellen: ['Summe zusätzliche Arbeiten', '', '', euro(s.zusatzSumme ?? 0)], art: 'summe' as const }] });
       const z: [string, string, ('summe' | undefined)?][] = [];
       if (s.umbau) z.push([`Umbauzuschlag ${pz(s.umbau_p)}`, euro(s.umbau)]);
-      z.push([s.nk_art === 'pauschal' ? `Nebenkosten ${pz(s.nk_p)}` : 'Nebenkosten nach Aufwand', euro(s.nk)]);
+      if (s.zwischen != null && (s.umbau || s.zusatzSumme)) z.push(['Zwischensumme', euro(s.zwischen), 'summe']);
+      z.push([s.nk_art === 'pauschal' ? `zuzüglich Nebenkosten ${pz(s.nk_p)}` : 'Nebenkosten nach Aufwand', euro(s.nk)]);
       for (const f of s.fremd) z.push([f.text, euro(f.betrag)]);
-      z.push(['Leistung kumuliert netto', euro(s.kum), 'summe']);
-      for (const f of s.frueher) z.push([`abzüglich ${f.art === 'schluss' ? 'Schlussrechnung' : 'Abschlagsrechnung'} ${f.nr} vom ${datumText(f.datum)}`, `− ${euro(f.betrag)}`]);
-      z.push(['Rechnungsbetrag netto', euro(s.betrag), 'summe']);
+      z.push(['Summe netto (Leistung kumuliert)', euro(s.kum), 'summe']);
+      const mw = Math.round(s.kum * s.mwst_p) / 100;
+      z.push([`${pz(s.mwst_p)} MwSt.`, euro(mw)], ['Rechnungsbetrag brutto', euro(Math.round((s.kum + mw) * 100) / 100), 'summe']);
       t.push(zwei(z));
       return t;
     },

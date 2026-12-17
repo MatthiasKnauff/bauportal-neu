@@ -102,6 +102,7 @@ export const honorarEinstellung: ObjektModell = {
   name: 'honorar_einstellung', titel: 'Einstellungen Honorar', titelMehrzahl: 'Einstellungen Honorar', anzeigeFeld: 're_muster', einzeln: HONORAR_EINSTELLUNG_ID, rechte: NUR_BUEROLEITUNG,
   felder: [
     { name: 'satz', titel: 'Stundensatz des Büros (€, wenn bei der Person keiner steht)', art: 'zahl', gruppe: 'Zeiten' },
+    { name: 'satz_inhaber', titel: 'Stundensatz Inhaber:in für zusätzliche Arbeiten (€)', art: 'zahl', gruppe: 'Zeiten' },
     { name: 're_muster', titel: 'Rechnungsnummer ({jahr}, {jahr2}, {lfd:03})', art: 'text', gruppe: 'Rechnungen' },
     { name: 'zahlungsziel', titel: 'Zahlungsziel (Tage)', art: 'zahl', gruppe: 'Rechnungen', kartenBreite: 2 },
     { name: 'haftpflicht', titel: 'Berufshaftpflichtversicherung (für den Vertrag, z. B. Versicherer und Deckungssummen)', art: 'text', gruppe: 'Vertrag' },
@@ -207,6 +208,23 @@ export const honorarNk: ObjektModell = {
   ],
 };
 
+/** Zusätzliche Arbeiten je Auftrag (Wunsch 17.12.2026, Rechnung wie A494 A10): Leistungen außerhalb der Leistungsphasen, z. B. Laborkosten,
+ *  Stunden der Inhaber:in oder Mitarbeiter:in – kumuliert in jeder Rechnung ab ihrem Datum, „ohne Berechnung“ nur genannt. Ohne Preis gilt bei
+ *  Stunden der Stundensatz aus den Einstellungen. Die pauschalen Nebenkosten gelten auch für sie. */
+export const honorarZusatz: ObjektModell = {
+  name: 'honorar_zusatz', titel: 'Zusätzliche Arbeit', titelMehrzahl: 'Zusätzliche Arbeiten', anzeigeFeld: 'text', sortierFeld: 'datum', projektFeld: 'projekt', rechte: NUR_BUEROLEITUNG,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'auftrag', titel: 'Auftrag', art: 'verweis', ziel: 'honorar_auftrag', pflicht: true, inListe: true, breite: 200 },
+    { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 100 },
+    { name: 'art', titel: 'Art', art: 'auswahl', inListe: true, breite: 170, optionen: opt([['leistung', 'Leistung / Auslage'], ['inhaber', 'Stunden Inhaber:in'], ['mitarbeiter', 'Stunden Mitarbeiter:in']]) },
+    { name: 'text', titel: 'Was', art: 'text', pflicht: true, inListe: true, breite: 280 },
+    { name: 'menge', titel: 'Menge', art: 'zahl', inListe: true, breite: 80 },
+    { name: 'ep', titel: 'Preis (€ netto; leer bei Stunden: Stundensatz)', art: 'zahl', geld: true, inListe: true, breite: 120 },
+    { name: 'ohne', titel: 'ohne Berechnung', art: 'ja_nein', inListe: true, breite: 120 },
+  ],
+};
+
 export const LPH_TITEL = Object.fromEntries(LPH.map(([k, t]) => [k, t]));
 
 export const honorar: Beipackzettel = {
@@ -218,7 +236,7 @@ export const honorar: Beipackzettel = {
   beschreibung: 'Die Aufträge des Büros je Projekt – Anfrage, Angebot, Auftrag, Vertrag und Abrechnung; Honorar nach HOAI, nach Aufwand oder pauschal, mit dem Abgleich der Zeiten.',
   braucht: ['projekte', 'adressen', 'zeiten'],
   handy: 'ansicht',
-  objekte: [honorarAuftrag, honorarVersion, honorarProjekt, honorarRechnung, honorarFremd, honorarFremdRe, honorarNk, honorarUeberschlag, honorarEinstellung],
+  objekte: [honorarAuftrag, honorarVersion, honorarProjekt, honorarRechnung, honorarFremd, honorarFremdRe, honorarNk, honorarZusatz, honorarUeberschlag, honorarEinstellung],
   // Rechnung wie bisher: Blatt 1 auf dem Briefbogen, Blatt 2 die Erläuterung (Grundlagen, Leistungsstand je Phase, Nebenkosten, bisherige Rechnungen)
   ausdrucke: [{
     // Architektenvertrag (wie bisher) aus dem Stand des Auftrags – in der Vorschau unterschreiben (auch am Handy mit dem Finger)
@@ -320,6 +338,8 @@ export const honorar: Beipackzettel = {
       hilfe: 'Rechnungen der Fachplaner an uns: eingegangen → geprüft → freigegeben → bezahlt (oder abgelehnt). Freigegebene und bezahlte mit „weiterberechnen“ gehen in unsere nächste Abschlags- bzw. Schlussrechnung; beim Stellen steht dann, in welcher. Übersteigen die Rechnungen den Auftrag, steht ein Hinweis am Fachplaner.' },
     { id: 'nebenkosten', titel: 'Nebenkosten', abschnitt: 'Honorar', zeichen: 'liste', objekt: 'honorar_nk', brauchtProjekt: true, handy: 'voll',   // wie bisher: unterwegs erfassen
       hilfe: 'Nebenkosten nach Aufwand (§ 14 HOAI) je Auftrag: Plotaufträge, Fahrten, Sonstiges. Sie zählen bei Aufträgen mit „Nebenkosten nach Aufwand“.' },
+    { id: 'zusatz', titel: 'Zusätzliche Arbeiten', abschnitt: 'Honorar', zeichen: 'liste', objekt: 'honorar_zusatz', brauchtProjekt: true,
+      hilfe: 'Arbeiten außerhalb der Leistungsphasen je Auftrag – Leistungen, Auslagen wie Laborkosten, Stunden der Inhaber:in oder Mitarbeiter:in. Sie stehen ab ihrem Datum in jeder Rechnung des Auftrags (kumuliert), „ohne Berechnung“ nur zur Information; die pauschalen Nebenkosten gelten auch für sie.' },
     { id: 'ueberschlag', titel: 'Honorar überschlagen', abschnitt: 'Büro', zeichen: 'kosten', objekt: 'honorar_ueberschlag', handy: 'voll',   // Wunsch 09.12.2026: unterwegs schnell rechnen
       hilfe: 'Schnell ein Honorar überschlagen – ohne Projekt: anrechenbare Kosten, Honorarzone, Honorarsatz, Umbau und Nebenkosten, Leistungsphasen wie bei einem Auftrag. Abgelegt bleibt der Überschlag hier, bis er in ein Projekt übernommen (dann ein Auftrag im Stand „Angebot“) oder gelöscht wird.' },
     // die Einstellungen stehen unter Verwaltung → Apps (Entscheidung 05.12.2026, wie bisher) – ⚙ in der App führt dorthin

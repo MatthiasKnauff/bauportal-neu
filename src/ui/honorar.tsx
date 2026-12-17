@@ -5,7 +5,7 @@ import { handy } from './unterbau/geraet';
 import { DruckBlatt } from './druck';
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { LPH, MWST, STATUS, weiterberechnen, honorarHinweis, honorarKurz, kostenQuelle, abrechnung, anrechenbar, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
+import { LPH, MWST, STATUS, weiterberechnen, honorarHinweis, honorarKurz, kostenQuelle, abrechnung, anrechenbar, gezahlt, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
 import { HONORAR_EINSTELLUNG_ID, RE_TEXT, VERSION_FELDER } from '../module/honorar/beipackzettel';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { standLesen, versionsStand, type Stand } from '../module/honorar/druck';
@@ -183,9 +183,20 @@ function eRechnungLaden(r: Zeile): void {
 function standFuer(au: Zeile, r: { id?: string; werte: Record<string, unknown> }, zeiten: Record<string, Zeitsumme>): Stand {
   const a = auftragAus(au.werte), k = rechne(a, zeiten, nkAufwandVon(au.id));
   const vorher = rechnungenVon(au.id).filter((x) => x.id !== r.id && ['gestellt', 'bezahlt'].includes(String(x.werte.status)));
-  const frueher = vorher.map((x) => ({ nr: String(x.werte.nr ?? ''), art: String(x.werte.art ?? 'abschlag'), datum: String(x.werte.datum ?? ''), betrag: zahl(x.werte.betrag) }));
+  // abgezogen werden die Zahlungen (Wunsch 17.12.2026, wie A494 A10); stornierte Rechnungen davor stehen mit „Storniert“ da
+  const datum = String(r.werte.datum ?? '') || heuteIso();
+  const storniert = rechnungenVon(au.id).filter((x) => x.id !== r.id && x.werte.status === 'storniert' && String(x.werte.datum ?? '') <= datum);
+  const frueher = [...vorher, ...storniert].sort((x, y) => String(x.werte.datum ?? '').localeCompare(String(y.werte.datum ?? '')) || String(x.werte.nr ?? '').localeCompare(String(y.werte.nr ?? ''), 'de', { numeric: true }))
+    .map((x) => { const g = gezahlt(x.werte); return { nr: String(x.werte.nr ?? ''), art: String(x.werte.art ?? 'abschlag'), datum: String(x.werte.datum ?? ''), betrag: zahl(x.werte.betrag),
+      zahlung: g?.netto ?? null, zahlungBrutto: g?.brutto ?? null, ...(x.werte.status === 'storniert' ? { storniert: true } : {}) }; });
   const { F, R } = fremdVon(au.id), fremd = fremdZeilen(F, R, new Set([...vorher.map((x) => x.id), ...(r.id ? [r.id] : [])])).map(({ text, betrag }) => ({ text, betrag }));
-  return { ...abrechnung(a, k, frueher, zahl(r.werte.anteil), fremd), art: a.art, kosten: a.kosten, zone: a.zone, satz: a.satz, grund: k.grund, summeLph: k.summeLph, nk_art: a.nk_art, nk_p: a.nk_p, umbau_p: a.umbau, mwst_p: MWST };
+  const e = einstellung(), satzVon = (art: string) => (art === 'inhaber' ? zahl(e.satz_inhaber) : art === 'mitarbeiter' ? zahl(e.satz) : 0);
+  const zusatz = lebendeMit('honorar_zusatz', 'auftrag', au.id).filter((x) => !x.werte.datum || String(x.werte.datum) <= datum)
+    .sort((x, y) => String(x.werte.datum ?? '').localeCompare(String(y.werte.datum ?? '')))
+    .map((x) => { const art = String(x.werte.art || 'leistung'), menge = x.werte.menge == null ? 1 : zahl(x.werte.menge), ep = x.werte.ep == null ? satzVon(art) : zahl(x.werte.ep);
+      return { text: String(x.werte.text ?? ''), menge, einheit: art === 'leistung' ? '' : 'Std.', ep, ohne: x.werte.ohne === true, betrag: Math.round(menge * ep * 100) / 100 }; });
+  return { ...abrechnung(a, k, frueher, zahl(r.werte.anteil), fremd, zusatz), art: a.art, kosten: a.kosten, zone: a.zone, satz: a.satz, grund: k.grund, summeLph: k.summeLph, nk_art: a.nk_art, nk_p: a.nk_p, umbau_p: a.umbau, mwst_p: MWST,
+    kosten_info: String(au.werte.kosten_info ?? '').trim(), ziel: Number(e.zahlungsziel) || 14 };
 }
 /** Fachplaner eines Auftrags und ihre Rechnungen (für die Weiterberechnung). */
 function fremdVon(auftrag: string): { F: Fachplaner[]; R: FremdRechnung[] } {
