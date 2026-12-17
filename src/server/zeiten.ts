@@ -12,6 +12,7 @@ import { SYSTEM, darf, type Absender, type Db } from './db';
 import { Ablehnung, vorgangAusfuehren } from './protokoll';
 import { zeitenSummen } from './honorar';
 import { projektTitel } from '../kern/werttext';
+import { heuteBerlin } from '../kern/datum';
 
 interface Antrag { id: string; benutzer: string; von: string; bis: string; art: string; tage: string; notiz: string; vertretung: string; status: string; antwort: string; entschieden_von: string; entschieden: string; rueckzug: boolean; name: string }
 const land = async (db: Db) => String((await db.query('select bundesland from "o_buero" where id = $1', [BUERO_ID])).rows[0]?.bundesland || 'NW');
@@ -264,7 +265,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if (benutzer === wer.id && !alles && pflicht && ANTRAG_ARTEN.includes(art)) {
       if ((await e.db.query(`select 1 from "o_zeit_antrag" where benutzer = $1 and not geloescht and status in ('offen', 'genehmigt') and von <= $3 and bis >= $2`, [benutzer, von, bis])).rowCount) throw new Ablehnung('Für diesen Zeitraum gibt es schon einen Antrag');
       const id = randomUUID();
-      await vorgangAusfuehren(e.db, e.register, wer, [bef('zeit_antrag', 'anlegen', id, { benutzer, von, bis, art, tage: tage.length * (art === 'urlaub_halb' ? 0.5 : 1), notiz, vertretung, status: 'offen' })]);
+      await vorgangAusfuehren(e.db, e.register, wer, [bef('zeit_antrag', 'anlegen', id, { benutzer, von, bis, art, tage: tage.length * (art === 'urlaub_halb' ? 0.5 : 1), notiz, vertretung, status: 'offen', beantragt: heuteBerlin() })]);
       e.nachBefehlen();
       return { beantragt: true, tage: tage.length, rueck: { benutzer, schritte: [{ objekt: 'zeit_antrag', id, art: 'loeschen' }] } };
     }

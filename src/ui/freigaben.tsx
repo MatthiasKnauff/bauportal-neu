@@ -12,6 +12,7 @@ import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { BUERO_ID, PARTNERPORTAL_ID } from '../module/verwaltung/beipackzettel';
 import { datumText as datum, heuteIso } from '../kern/datum';
+import { vomServer } from './unterbau/vomserver';
 
 export type FreigebenAuftrag = { projekt: string; inhalt: 'vergabe'; titel: string; lv: string; lvTitel: string } | {   // Vergabevorschlag: die Bauherr:in gibt online frei (08.12.2026)
   projekt: string; inhalt: 'bauzeitenplan'; titel: string;
@@ -25,8 +26,8 @@ export const freigeben = (a: FreigebenAuftrag) => setAuftrag(a);
 /** Wo das Partnerportal läuft: der eigene Server (Verwaltung → Partnerportal) oder hier im Bauportal. */
 // Wohin die Links zeigen: auf den eigenen Server nur, wenn das Bauportal wirklich dorthin abgleicht (Adresse UND Schlüssel im Stack) –
 // sonst kennt der eigene Server die Freigabe nicht („Link gilt nicht“, 06.12.2026). Das sagt der Server; ohne Abgleich das Bauportal selbst.
-const [abgleichAdresse] = createResource(() => String(sicht.partnerportal?.[PARTNERPORTAL_ID]?.werte.adresse ?? ''),
-  () => ruf<{ adresse: string | null }>('/api/partner/abgleich').then((x) => x.adresse).catch(() => null));
+const [abgleichAdresse] = vomServer(() => String(sicht.partnerportal?.[PARTNERPORTAL_ID]?.werte.adresse ?? ''),
+  () => ruf<{ adresse: string | null }>('/api/partner/abgleich').then((x) => x.adresse), null as string | null);
 export const partnerAdresse = () => (abgleichAdresse() ?? '').replace(/\/+$/, '') || location.origin;
 export const partnerLink = (schluessel: string) => `${partnerAdresse()}/partner/${schluessel}`;
 

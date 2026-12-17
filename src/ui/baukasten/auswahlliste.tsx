@@ -56,6 +56,8 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
   const mitSuche = () => !!p.suchen || p.optionen.length > 8 || !!p.neu || !!p.weitere;
   // am Handy (16.12.2026, Video: „immer noch hakelig“): ein Blatt über dem sichtbaren Bereich, Suchfeld oben – die Tastatur verkleinert das Blatt,
   // statt die Seite zu schieben (vorher klappte die Liste unter dem Feld auf, das Suchfeld unten, und mit der Tastatur verrutschte alles)
+  // „Finger als Hauptzeigegerät“ (pointer: coarse): Handy und iPad – ein Laptop mit Touchscreen hat Maus/Touchpad als Hauptzeigegerät und
+  // bekommt die Liste (geprüft 17.12.2026, so gewollt)
   const blatt = tippen();
   const [sicht, setSicht] = createSignal({ oben: 0, hoehe: 600 });
   const sichtMessen = () => { const v = window.visualViewport; setSicht({ oben: v ? v.offsetTop : 0, hoehe: v ? v.height : window.innerHeight }); };

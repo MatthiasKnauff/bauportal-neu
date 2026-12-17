@@ -87,6 +87,9 @@ export interface AngabenReiter { titel: string; felder: string[]; dazu?: (z: Zei
   block?: string[];
   /** dieses Feld (ein Langtext) nimmt die freie Höhe des Fensters – was darunter steht, bleibt sichtbar */
   hoch?: string;
+  /** Stellschraube (17.12.2026): ein Feld durch eine eigene Eingabe ersetzen, die Beschriftung bleibt (z. B. die Ordnungszahl in Blöcken);
+   *  liefert sie nichts (undefined), steht das Feld wie sonst da */
+  statt?: Record<string, (z: Zeile) => JSX.Element | undefined>;
 }
 export function Detailkarte(p: {
   modell: ObjektModell; zeile: Zeile;
@@ -158,7 +161,9 @@ export function Detailkarte(p: {
     <fieldset data-gruppe={t.titel} classList={{ 'beschriftung-links': !!t.links, 'mit-hoch': !!t.hoch && geltende().has(t.hoch) }} data-hoch={t.hoch}>
       <Show when={t.tabelle}>{(tb) => <div class="feld breit karten-tabelle-feld"><label>{tb().titel ?? ''}</label><table ref={spaltenZiehbar(`karte.${p.modell.name}.${t.titel}`)} class="karten-tabelle"><thead><tr><th>{tb().kopf[0]}</th><th>{tb().kopf[1]}</th></tr></thead>
         <tbody><For each={tb().zeilen.filter((x) => geltende().has(x.feld))}>{(x) => <tr><td>{x.text}</td><td>{feldZeile(geltende().get(x.feld)!, true)}</td></tr>}</For></tbody></table></div>}</Show>
-      <For each={t.felder.filter((n) => geltende().has(n))}>{(n) => feldZeile(geltende().get(n)!)}</For>
+      {/* statt: auch für ein Feld „nur lesen“ (z. B. die OZ) – die eigene Eingabe prüft selbst, was geht */}
+      <For each={t.felder.filter((n) => geltende().has(n) || !!t.statt?.[n])}>{(n) => { const s = t.statt?.[n]?.(p.zeile), f = geltende().get(n) ?? p.modell.felder.find((x) => x.name === n)!;
+        return s ? <div class="feld"><label>{f.titel}</label>{s}</div> : geltende().has(n) ? feldZeile(f) : null; }}</For>
       <Show when={t.block?.some((n) => geltende().has(n))}><div class="feld-block" style={{ 'grid-template-columns': t.block!.filter((n) => geltende().has(n)).map((n) => `minmax(0, ${Math.max(geltende().get(n)!.kartenBreite ?? 3, 2)}fr)`).join(' ') }}>
         {/* im Block die kurze Beschriftung des Felds (wie im Tabellenkopf), damit sie in die schmale Spalte passt */}
         <For each={t.block!.filter((n) => geltende().has(n))}>{(n) => { const f = geltende().get(n)!; return feldZeile(f.kurz ? { ...f, titel: f.kurz } : f); }}</For></div></Show>

@@ -1,4 +1,4 @@
-// Teil-LV (Entscheidung 14.12.2026): „LV drucken …“ druckt das im LV Markierte – in der Vorschau je Gliederungspunkt korrigierbar
+// Teil-LV (Entscheidung 14.12.2026, geändert 17.12.2026): „LV drucken …“ druckt ab Werk alles; in der Vorschau ein Schalter „Alles drucken | Nur Auswahl drucken“
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
@@ -18,12 +18,14 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 const d = a.getByRole('dialog', { name: /Druckvorschau/ }); await d.waitFor({ timeout: 15000 }); await a.waitForTimeout(1200);
 const blatt = async () => d.locator('.lv').first().innerText().catch(() => '');
 let t = await blatt();
-ok(/Wand mauern/.test(t) && !/Grube ausheben/.test(t), 'markierter Gliederungspunkt: nur er mit seinem Inhalt im Ausdruck');
-const knopf = d.locator('.feld', { hasText: 'Gliederungspunkte' }).locator('.auswahlliste-knopf');
-ok(/1 von 2/.test(await knopf.innerText()), 'Vorschau: 1 von 2 Gliederungspunkten');
-await knopf.click(); await a.getByRole('checkbox', { name: /mitdrucken.*Teil Erdbau|Teil Erdbau/ }).first().check(); await a.waitForTimeout(1200);
+ok(/Wand mauern/.test(t) && /Grube ausheben/.test(t), 'ab Werk alles im Ausdruck, auch wenn im Baum etwas markiert ist');
+ok(await d.locator('.feld', { hasText: 'Gliederungspunkte' }).count() === 0, 'keine Gliederungspunkte zum Anhaken mehr');
+await d.getByRole('radio', { name: 'Nur Auswahl drucken' }).click(); await a.waitForTimeout(1200);
 t = await blatt();
-ok(/Wand mauern/.test(t) && /Grube ausheben/.test(t), 'per Häkchen korrigiert: Teil Erdbau wieder im Ausdruck');
+ok(/Wand mauern/.test(t) && !/Grube ausheben/.test(t), '„Nur Auswahl drucken“: nur der markierte Gliederungspunkt mit seinem Inhalt');
+await d.getByRole('radio', { name: 'Alles drucken' }).click(); await a.waitForTimeout(1200);
+t = await blatt();
+ok(/Grube ausheben/.test(t), '„Alles drucken“: wieder das ganze LV');
 await a.keyboard.press('Escape'); await a.waitForTimeout(200);
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

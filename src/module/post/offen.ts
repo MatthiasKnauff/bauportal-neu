@@ -61,7 +61,8 @@ export interface OffenQuellen {
   personalFristen?: Z[];   // Fristen je Person (nur, wer Personal sieht)
   personen?: Z[];       // Personal (nur, wer Personal sieht): Akten Ausgeschiedener nach der Aufbewahrungsfrist
   urlaubOffen?: { id: string; name: string; von: string; bis: string; art: string; tage: number; vertretung: string; rueckzug: boolean }[];   // für wer Urlaub entscheidet (vom Server)
-  eigeneAntraege?: Z[]; // eigene Urlaubsanträge (entschieden in der letzten Woche)
+  eigeneAntraege?: Z[]; // eigene Urlaubsanträge (entschieden in der letzten Woche; offene nach antragErinnern Tagen ohne Antwort)
+  antragErinnern?: number;   // nach so vielen Tagen ohne Antwort ein Hinweis an die Person (0 = nie)
   akquisen?: Z[];       // Akquisen (nur, wer sie sieht): Wiedervorlage fällig
   ueberschlaege?: Z[];  // Honorar-Überschläge (nur, wer Akquisen sieht): die ohne Akquise zum Zuordnen
   ueberschlaegeSammeln?: boolean;   // Einstellungen Akquise: ein Sammel-Eintrag statt einer je Überschlag (wie bisher)
@@ -215,7 +216,13 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   for (const u of q.urlaubOffen ?? []) aus.push({ key: `ua:${u.id}`, art: 'urlaub', titel: `${u.rueckzug ? 'Zurückziehen erbeten' : 'Urlaubsantrag'} von ${u.name}: ${datumText(u.von)} – ${datumText(u.bis)}`, projekt: '', faellig: u.von,
     text: `${u.tage.toLocaleString('de-DE')} Arbeitstag${u.tage === 1 ? '' : 'e'}${u.vertretung ? ` · Vertretung ${u.vertretung}` : ''}`, ziel: { objekt: 'zeit_antrag', id: u.id }, regel: 'urlaub' });
   for (const a of q.eigeneAntraege ?? []) {
-    const st = String(a.werte.status ?? ''), e = String(a.werte.entschieden ?? '').slice(0, 10);
+    const st = String(a.werte.status ?? ''), e = String(a.werte.entschieden ?? '').slice(0, 10), b = String(a.werte.beantragt ?? ''), n = q.antragErinnern ?? 3;
+    // wie bisher: noch ohne Antwort nach n Tagen – ein Hinweis, damit man nachfragt
+    if (st === 'offen' && b && n > 0 && plusTage(b, n) <= q.heute) {
+      aus.push({ key: `uo:${a.id}`, art: 'urlaub', titel: `Urlaubsantrag ${datumText(String(a.werte.von))} – ${datumText(String(a.werte.bis))} noch ohne Antwort`, projekt: '', faellig: plusTage(b, n),
+        text: `beantragt am ${datumText(b)} – bitte nachfragen`, ziel: { objekt: 'zeit_antrag', id: a.id }, regel: 'urlaub' });
+      continue;
+    }
     if (!['genehmigt', 'abgelehnt'].includes(st) || !e || plusTage(e, 7) < q.heute) continue;
     aus.push({ key: `ue:${a.id}`, art: 'urlaub', titel: `Urlaub ${datumText(String(a.werte.von))} – ${datumText(String(a.werte.bis))} ${st}`, projekt: '', faellig: '',
       text: String(a.werte.antwort || `entschieden von ${String(a.werte.entschieden_von ?? '')}`), ziel: { objekt: 'zeit_antrag', id: a.id }, regel: 'urlaub' });

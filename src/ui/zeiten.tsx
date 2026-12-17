@@ -2,7 +2,7 @@
 // Urlaub (Abwesenheiten im Kalender, Zeitkonto). Jede:r sieht nur die eigenen Tage. Die Rechnung: module/zeiten/rechnen.ts; das eigene
 // Arbeitszeitmodell kommt vom Server (/api/zeiten/ich), die Einstellungen des Büros aus „zeit_einstellung“.
 import { AbwesenheitFenster, EintragenFenster, abwesenheitEintragen, abwesenheitOeffnen } from './abwesenheit';
-import { For, Show, createMemo, createResource, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
+import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { xlsxSchreiben } from '../kern/xlsx';
@@ -31,6 +31,7 @@ import { setHandyPlus } from './unterbau/geraet';
 import { Ablage, Ausschnitt, Zeitstrahl, bereichVon, projektFarbe, type StrahlMehrere, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
 import { projektTitel, jsonAus, nachNummer } from '../kern/werttext';
 import { vomServer } from './unterbau/vomserver';
+import { optionenFuer } from './baukasten/feld';
 
 const [tag, setTag] = createSignal(heuteIso());
 const verschoben = (t: string, n: number) => new Date((tagAus(t) + n) * 864e5).toISOString().slice(0, 10);
@@ -121,6 +122,8 @@ const woher = (v: Vorschlag) => (v.quelle === 'vorort' ? '📍 vor Ort (Baustell
 const verworfenLesen = (t: string): [number, number][] => { const v = jsonAus<[number, number][]>(tagZeile(t)?.werte.verworfen, []); return Array.isArray(v) ? v : []; };
 
 const artName = (a: string) => ARTEN.find(([k]) => k === a)?.[1].replace(/^LPh (\d) .*/, 'LPh $1') ?? a;
+/** Die Tätigkeiten zur Auswahl – die festen und die eigenen aus den Einstellungen (Stellschraube optionenAus am Feld, wie bisher „＋ Neue Tätigkeit“) */
+const taetigkeiten = () => optionenFuer(modell('zeit_eintrag').felder.find((f) => f.name === 'art')!);
 // freie Einträge (Wunsch 14.12.2026): eigene Kärtchen neben „Büro“, nur meine – gemerkt wie die eigenen Sätze der Felder (feld_eintrag)
 const FREI = 'zeit_eintrag.frei';
 const freieKarten = () => lebende('feld_eintrag').filter((x) => x.werte.feld === FREI && x.werte.benutzer === ich().id && x.werte.aus !== true);
@@ -150,7 +153,7 @@ function ProjektKarteFenster() {
       knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={() => setProjektKarteNeu(false)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>OK</button></>}>
       <div class="formular">
         <label class="feld"><span>Projekt</span><Auswahlliste titel="Projekt" suchen platzhalter="Projekt wählen …" wert={projekt()} optionen={lebende('projekt').filter((z) => z.werte.status !== 'archiviert').sort(nachNummer).map((z) => ({ wert: z.id, titel: projektTitel(z.werte, ' · ') }))} onWert={setProjekt} /></label>
-        <label class="feld"><span>Tätigkeit</span><Auswahlliste titel="Tätigkeit" wert={art()} optionen={ARTEN.map(([wert, titel]) => ({ wert, titel }))} onWert={setArt} /></label>
+        <label class="feld"><span>Tätigkeit</span><Auswahlliste titel="Tätigkeit" wert={art()} optionen={taetigkeiten()} onWert={setArt} /></label>
       </div>
     </Dialog>
   );
@@ -297,7 +300,7 @@ function MeinTag(_: Mitte) {
             <td><Uhr titel="Von" wert={e.von} gesperrt={fest()} onWert={(w) => w && setzen(e, { von: w }, 'Zeit geändert')} /></td>
             <td><Uhr titel="Bis" wert={e.bis} gesperrt={fest()} onWert={(w) => w && setzen(e, { bis: w }, 'Zeit geändert')} /></td>
             <td><Auswahlliste titel="Projekt" gesperrt={fest()} wert={e.projekt} optionen={projektOptionen()} platzhalter="Projekt wählen" onWert={(w) => setzen(e, { projekt: w }, 'Projekt geändert')} /></td>
-            <td><Auswahlliste titel="Tätigkeit" gesperrt={fest()} wert={e.art} optionen={ARTEN.map(([wert, titel]) => ({ wert, titel }))} onWert={(w) => setzen(e, { art: w }, 'Tätigkeit geändert')} /></td>
+            <td><Auswahlliste titel="Tätigkeit" gesperrt={fest()} wert={e.art} optionen={taetigkeiten()} onWert={(w) => setzen(e, { art: w }, 'Tätigkeit geändert')} /></td>
             <td><FeldEingabe feld={TEXT('notiz', 'Notiz')} ohneBeschriftung gesperrt={fest()} wert={e.notiz || null} onWert={(w) => setzen(e, { notiz: String(w ?? '') }, 'Notiz geändert')} /></td>
             <td class="z">{dauer(Math.max(0, (minuten(e.bis) ?? 0) - (minuten(e.von) ?? 0)))}</td>
             <td><Show when={!fest()}><button type="button" class="knopf klein" aria-label="Zeit entfernen" title="Zeit entfernen" onClick={() => (e.id ? ausfuehren({ objekt: 'zeit_eintrag', art: 'loeschen', objektId: e.id }, 'Zeit entfernt') : setEntwurf(null))}>✕</button></Show></td>
@@ -387,7 +390,7 @@ function AntragDialog(p: { von: string; bis: string; art: string; onZu: () => vo
   const ok = () => {
     if (!n()) { hinweis('Im Zeitraum gibt es keinen Arbeitstag.', { art: 'fehler' }); return; }
     if (lebende('zeit_antrag').some((a) => ['offen', 'genehmigt'].includes(String(a.werte.status)) && String(a.werte.von) <= p.bis && String(a.werte.bis) >= p.von)) { hinweis('Für diesen Zeitraum gibt es schon einen Antrag.', { art: 'fehler' }); return; }
-    ausfuehren({ objekt: 'zeit_antrag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, von: p.von, bis: p.bis, art: art(), tage: n(), notiz: notiz(), vertretung: vertretung(), status: 'offen' } }, `${abwName[art()]} beantragt`);
+    ausfuehren({ objekt: 'zeit_antrag', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, von: p.von, bis: p.bis, art: art(), tage: n(), notiz: notiz(), vertretung: vertretung(), status: 'offen', beantragt: heuteIso() } }, `${abwName[art()]} beantragt`);
     p.onZu();
   };
   return <Dialog titel="Abwesenheit beantragen" onAbbrechen={p.onZu} knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>Beantragen</button></>}>
@@ -622,16 +625,18 @@ export const ZEITEN_OBEN: Anpassung = { ohneNeu: true, linksTitel: 'Zeiten', men
         { titel: 'Fahrt …', zeichen: 'fahrt', gruppe: 'Erfassen', tun: (e: MouseEvent) => zeigeMenue(e, Object.entries(RICHTUNG).map(([k, t]) => ({ titel: `Einsteigen – ${t}`, tun: () => laufStarten(k) }))) }])] };
 /** Auswertung (wie bisher, für die Büroleitung): Stunden je Projekt und Tätigkeit, Kosten nach Stundensatz – eine Tabelle wie jede
  *  (Spalten wählen, sortieren, filtern), Excel über die Menüleiste. Die Summen rechnet der Server (die Zeiten sieht jede:r nur für sich). */
-const AUSWERTUNG: ObjektModell = { name: 'zeit_auswertung', titel: 'Projekt', titelMehrzahl: 'Projektzeiten', anzeigeFeld: 'projekt', rechte: { lesen: [], schreiben: [], loeschen: [] },
+/** die Spalten je Tätigkeit – auch die eigenen aus den Einstellungen (Spaltenname = Kennung oder Text der Tätigkeit) */
+const auswertungModell = (): ObjektModell => ({ name: 'zeit_auswertung', titel: 'Projekt', titelMehrzahl: 'Projektzeiten', anzeigeFeld: 'projekt', rechte: { lesen: [], schreiben: [], loeschen: [] },
   felder: [{ name: 'projekt', titel: 'Projekt', art: 'text', inListe: true, breite: 260 }, { name: 'gesamt', titel: 'Stunden', art: 'zahl', inListe: true, breite: 90 },
-    ...ARTEN.map(([k, t]) => ({ name: k, titel: t.replace(/^LPh (\d) .*/, 'LPh $1'), art: 'zahl' as const, inListe: !['fahrt', 'sonst'].includes(k), breite: 72 })),
-    { name: 'kosten', titel: 'Kosten (€)', art: 'zahl', inListe: true, breite: 110 }, { name: 'personen', titel: 'Wer', art: 'text', inListe: true, breite: 260 }] };
+    ...taetigkeiten().map(({ wert: k, titel: t }) => ({ name: k, titel: t.replace(/^LPh (\d) .*/, 'LPh $1'), art: 'zahl' as const, inListe: !['fahrt', 'sonst'].includes(k), breite: 72 })),
+    { name: 'kosten', titel: 'Kosten (€)', art: 'zahl', inListe: true, breite: 110 }, { name: 'personen', titel: 'Wer', art: 'text', inListe: true, breite: 260 }] });
 function Auswertung(p: Mitte) {
-  const [d] = createResource(() => ruf<{ projekte: { id: string; name: string; je: Record<string, { min: number; kosten: number }>; personen: { name: string; min: number }[]; ohneSatz: number }[] }>('/api/zeiten/auswertung')
-    .catch((e: Error) => { fehlerMelden(e); return { projekte: [] }; }));
+  type Projektzeiten = { id: string; name: string; je: Record<string, { min: number; kosten: number }>; personen: { name: string; min: number }[]; ohneSatz: number };
+  const [d] = vomServer(() => true, () => ruf<{ projekte: Projektzeiten[] }>('/api/zeiten/auswertung'), { projekte: [] as Projektzeiten[] });
+  const modellA = createMemo(auswertungModell);
   const std = (m: number) => Math.round((m / 60) * 100) / 100;
   const zeilen = createMemo((): Zeile[] => (d()?.projekte ?? []).map((x) => ({ id: x.id, geloescht: false, werte: {
-    projekt: x.name, gesamt: std(Object.values(x.je).reduce((s, z) => s + z.min, 0)), ...Object.fromEntries(ARTEN.map(([k]) => [k, x.je[k] ? std(x.je[k]!.min) : null])),
+    projekt: x.name, gesamt: std(Object.values(x.je).reduce((s, z) => s + z.min, 0)), ...Object.fromEntries(taetigkeiten().map(({ wert: k }) => [k, x.je[k] ? std(x.je[k]!.min) : null])),
     kosten: Math.round(Object.values(x.je).reduce((s, z) => s + z.kosten, 0)), personen: x.personen.map((y) => `${y.name} ${hm(y.min)}`).join(', ') } })));
   let tabelle: TabellenSteuer | undefined;
   const xlsx = (z: Parameters<typeof xlsxSchreiben>[0], blatt: string, datei: string) => herunterladen(new Blob([xlsxSchreiben(z, blatt)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), datei);
@@ -644,7 +649,7 @@ function Auswertung(p: Mitte) {
     <div class="zt-seite">
       <p class="still-text klein-text">Stunden je Projekt und Tätigkeit aus der Zeiterfassung (alle Personen), Kosten nach dem Stundensatz der Person (Arbeitszeitmodell), sonst dem des Büros (Verwaltung → Apps → Honorar). „Arbeitszeitnachweis …“: je Person und Tag eines Monats Kommen, Gehen, Pause und Arbeitszeit – für Lohn und Steuerbüro.</p>
       <Show when={d()} fallback={<p class="still-text">Wird gerechnet …</p>}>
-        <Tabelle modell={AUSWERTUNG} zeilen={zeilen()} gewaehlt={null} reihenfolgeFest steuer={(s) => (tabelle = s)} leer="Noch keine Zeiten mit Projekt." onWahl={() => undefined} />
+        <Tabelle modell={modellA()} zeilen={zeilen()} gewaehlt={null} reihenfolgeFest steuer={(s) => (tabelle = s)} leer="Noch keine Zeiten mit Projekt." onWahl={() => undefined} />
       </Show>
     </div>
   );
@@ -835,7 +840,7 @@ function BlockFenster(p: { b: { art: 'e' | 'v' | 'n'; e: Eintrag }; onZu: () => 
       <div class="zh-zz"><label>von<FeldEingabe feld={TEXT('von', 'von')} ohneBeschriftung wert={von() || null} onWert={(w) => setVon(uhr(w))} /></label>
         <label>bis<FeldEingabe feld={TEXT('bis', 'bis')} ohneBeschriftung wert={bis() || null} onWert={(w) => setBis(uhr(w))} /></label></div>
       <label>Projekt<Auswahlliste titel="Projekt" wert={pr()} optionen={projektOptionen()} onWert={setPr} /></label>
-      <label>Tätigkeit<Auswahlliste titel="Tätigkeit" wert={art()} optionen={ARTEN.map(([wert, titel]) => ({ wert, titel }))} onWert={setArt} /></label>
+      <label>Tätigkeit<Auswahlliste titel="Tätigkeit" wert={art()} optionen={taetigkeiten()} onWert={setArt} /></label>
     </div>
   </Dialog>;
 }

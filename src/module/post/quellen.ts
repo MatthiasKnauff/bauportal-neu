@@ -101,6 +101,7 @@ export function offenFuer(d: OffenDaten, dazu: Partial<OffenQuellen>, o: { proje
     personen: d.darf('personal_person', 'lesen') ? d.lebende('personal_person') : [],
     akteFristJahre: akteFrist(d.lebende('personal_einstellung')[0]?.werte),
     eigeneAntraege: d.lebende('zeit_antrag').filter((a) => a.werte.benutzer === d.ich),
+    antragErinnern: ((v) => (v == null || v === '' ? 3 : Math.max(0, Number(v) || 0)))(d.lebende('zeit_einstellung')[0]?.werte.antrag_erinnern),
     honorar: d.darf('honorar_auftrag', 'lesen') ? im(d.lebende('honorar_auftrag')) : [],
     honorarRechnungen: d.darf('honorar_rechnung', 'lesen') ? im(d.lebende('honorar_rechnung')).map((z) => ({ z, ziel: d.honorarZiel })) : [],
     mails: im(d.lebende('eingang').filter((x) => x.werte.benutzer === d.ich)), mailTage: Number(ichW.eingang_tage) || 1,

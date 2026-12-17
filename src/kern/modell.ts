@@ -23,6 +23,9 @@ export interface Feld {
   /** In der Karte und im Fenster „anlegen“ vor den übrigen Feldern (z. B. „Art“ der Adressen ganz oben, wie bisher) – Tabellen und Listen behalten die Reihenfolge der Felder. */
   kartenZuerst?: boolean;
   eigeneWerte?: boolean;   // bei art = auswahl: außer den Optionen auch eigene Werte (z. B. eigene Kontaktarten) – sie erscheinen danach in der Auswahl
+  /** Stellschraube (17.12.2026): weitere Optionen aus einem Textfeld eines einzelnen Eintrags, je Zeile eine – z. B. die eigenen Tätigkeiten
+   *  unter Einstellungen Zeiten. Wer sie ändern darf, entscheiden die Rechte an diesem Eintrag; alle anderen wählen nur aus. */
+  optionenAus?: { objekt: string; feld: string };
   /** bei eigeneWerte: wie der Punkt für einen eigenen Wert heißt und was im Eingabefeld als Beispiel steht (ab Werk „eigene <Titel> …“) */
   eigenerWert?: { titel: string; beispiel: string };
   textvorlage?: boolean;   // bei auswahl + eigeneWerte: die Optionen sind ganze Texte – Karten mit „Standard“, Vorlagen und „Eigener Text“ statt Liste
@@ -250,7 +253,7 @@ export function pruefeFeld(f: Feld, roh: unknown): Wert {
     case 'auswahl': {
       const w = String(roh ?? '').replace(/\s+/g, ' ').trim();
       if (f.optionen!.some((o) => o.wert === w)) return w;
-      if (f.eigeneWerte && w && w.length <= 60) return w;
+      if ((f.eigeneWerte || f.optionenAus) && w && w.length <= 60) return w;
       throw new Error('Bitte einen Eintrag aus der Liste wählen');
     }
     default: {

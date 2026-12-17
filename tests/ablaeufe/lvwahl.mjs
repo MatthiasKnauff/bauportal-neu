@@ -63,6 +63,20 @@ ok((await oz()).length === vorher.length, 'Rückgängig nimmt die Kopie zurück'
   ok(await artFeld().count() === 1, `${ozp} als Titel: „Art“ steht rechts weiter da`);
   await artFeld().click(); await a.getByRole('option', { name: 'Position', exact: true }).click(); await a.waitForTimeout(500);
   ok(await a.locator('.oz-bloecke').count() === 1, 'zurück zur Position: wieder mit Ordnungszahl-Blöcken'); }
+// auch im Fenster „Eigenschaften …“ (17.12.2026): auf „Allgemein“ die Ordnungszahl in Blöcken statt eines Textfelds
+{ const liste = await oz(), i = liste.findIndex((x) => /\.\d{4}$/.test(x));
+  await pos(i).click({ button: 'right' }); await a.locator('.kontextmenue').getByText('Eigenschaften …').click(); await a.waitForTimeout(500);
+  const f = a.locator('.schwebefenster').last();
+  ok(await f.locator('.oz-bloecke').count() === 1 && await f.getByLabel('Positionsnummer').count() === 1, 'Eigenschaften: Ordnungszahl in Blöcken');
+  // Art auf Titel und zurück im Fenster (17.12.2026): der Gliederungspunkt hat die Art auch – sonst kein Rückweg; die Auswahl klappt als Liste auf, kein Blatt
+  const artWahl = async (t) => { await f.getByRole('button', { name: /^Art/ }).first().click(); await a.waitForTimeout(200);
+    ok(await a.locator('.auswahlliste-fenster.blatt').count() === 0, 'Art: aufklappende Liste, kein Pop-up');
+    await a.getByRole('option', { name: t, exact: true }).click(); await a.waitForTimeout(500); };
+  await f.getByRole('tab', { name: 'Weiteres' }).click(); await artWahl('Titel');
+  ok(/Gliederungspunkt/.test(await f.innerText()) && await f.getByText('Die Position ist eine Nachtragsposition').count() === 0, 'im Fenster auf Titel umgeschaltet: Art bleibt, keine Schalter der Position');
+  await artWahl('Position');
+  ok(await f.getByRole('tab', { name: 'Allgemein' }).count() === 1, 'im Fenster zurück zur Position');
+  await f.getByRole('button', { name: /schließen|Schließen/ }).first().click().catch(() => a.keyboard.press('Escape')); await a.waitForTimeout(300); }
 // „Bezug auf …“ (Wunsch 16.12.2026): Kontextmenü, dann die Bezugsposition anklicken; Esc bricht ab
 { const liste = await oz(), i = liste.length - 1, j = liste.findIndex((x) => /\.\d{4}$/.test(x));
   await zeilen.nth(i).click({ button: 'right' }); await a.getByRole('menuitem', { name: 'Bezug auf …' }).click(); await a.waitForTimeout(200);

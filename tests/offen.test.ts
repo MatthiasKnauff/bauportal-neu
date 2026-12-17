@@ -246,3 +246,14 @@ test('Alles offen: Personalakte löschen nach der eingestellten Aufbewahrungsfri
   assert.equal(allesOffen({ ...q, akteFristJahre: akteFrist({ frist_jahre: 2 }) }).filter((x) => x.key === 'pa:p1').length, 1);
   assert.equal(akteFrist({ frist_jahre: '' }), undefined); assert.equal(akteFrist({ frist_jahre: 99 }), 30);
 });
+
+test('Urlaubsantrag ohne Antwort: nach n Tagen ein Hinweis an die Person (wie bisher, 0 = nie)', () => {
+  // nur die Urlaubsquellen – jede andere Liste leer
+  const leer = <T extends object>(t: T) => new Proxy(t, { get: (o, k) => (k in o ? o[k as keyof T] : []) });
+  const basis = { heute: '2026-12-17', ich: { id: 'u1', email: '' }, name: () => '', berichte: {} };
+  const a = z('a1', { benutzer: 'u1', von: '2027-01-04', bis: '2027-01-08', status: 'offen', beantragt: '2026-12-13' });
+  const titel = (n?: number) => allesOffen(leer({ ...basis, eigeneAntraege: [a], antragErinnern: n }) as never).map((p) => p.titel).join(' | ');
+  assert.match(titel(3), /noch ohne Antwort/);
+  assert.doesNotMatch(titel(5), /noch ohne Antwort/);
+  assert.doesNotMatch(titel(0), /noch ohne Antwort/);
+});

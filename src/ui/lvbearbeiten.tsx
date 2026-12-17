@@ -139,7 +139,7 @@ export function lvDateiKnoepfe(l: Zeile): Knopf[] {
       { titel: 'GAEB X81 – Leistungsbeschreibung', hinweis: 'für Planer:innen, ohne Preise', tun: () => gaebPlanungAusgeben(l, '81') },
       { titel: 'GAEB X82 – Kostenansatz', hinweis: 'mit den geschätzten EP', tun: () => gaebPlanungAusgeben(l, '82') }]) },
     { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
-      { titel: 'LV drucken …', tun: () => druckOeffnen('ava.lv', l.id, undefined, undefined, teilWahl(l)) },
+      { titel: 'LV drucken …', tun: () => druckOeffnen('ava.lv', l.id, undefined, undefined, undefined, teilWahl(l)) },
       { titel: 'Preisspiegel …', hinweis: angebote ? undefined : 'erst mit Angeboten', gesperrt: !angebote, tun: () => druckOeffnen('ava.preisspiegel', l.id) },
       { titel: 'Vergabevorschlag …', hinweis: angebote ? undefined : 'erst mit Angeboten', gesperrt: !angebote, tun: () => druckOeffnen('ava.vergabevorschlag', l.id) },
       { titel: 'Massenermittlung …', hinweis: aufmass ? undefined : 'erst mit Aufmaß', gesperrt: !aufmass, tun: () => druckOeffnen('ava.massenermittlung', l.id) }]) },

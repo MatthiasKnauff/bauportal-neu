@@ -14,7 +14,6 @@ import type { Zeile } from '../kern/befehl';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { bueroDateiAdresse } from './buerodatei';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { nachOz } from '../kern/oz';
 import { ausfuehren, lebende, lebendeMit, objektname, sicht, verweisname } from './unterbau/abgleich';
 import { darf, druckeBlob, holeDatei, ladeDatei, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { DruckNachFormat, formateVon } from './druckformat';
@@ -41,10 +40,12 @@ import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, Skiz
 export const logoAdresse = (): string => bueroDateiAdresse('logo');
 export interface Umfang { titel: string; ids: string[]; filter: string }
 type Druckauftrag = { ausdruck: string; objekt: string; umfaenge?: Umfang[]; mehrere?: string[]; unterschreiben?: string[]; layout?: string; modus?: 'ansehen' | 'skizzieren' | 'layout'; karte?: KartenAuftrag;
-  /** von Anfang an weggelassen (z. B. „angebot:<Kennung>“: vor dem Druck abgewählte Bieter:innen im Preisspiegel) */ ohne?: string[] };
+  /** von Anfang an weggelassen (z. B. „angebot:<Kennung>“: vor dem Druck abgewählte Bieter:innen im Preisspiegel) */ ohne?: string[];
+  /** was für „Nur Auswahl drucken“ wegfällt (Teil-LV: alles außer dem im Baum Markierten) – ab Werk wird alles gedruckt (17.12.2026) */ auswahl?: string[] };
 const [offen, setOffen] = createSignal<Druckauftrag | null>(null);
 /** Einen Eintrag drucken – oder mehrere (mehrere: alle Kennungen) nacheinander in einem PDF; die Vorschau zeigt den ersten. */
-export const druckOeffnen = (ausdruck: string, objekt: string, mehrere?: string[], modus?: Druckauftrag['modus'], ohne?: string[]) => setOffen({ ausdruck, objekt, mehrere: mehrere && mehrere.length > 1 ? mehrere : undefined, modus, ...(ohne?.length ? { ohne } : {}) });
+export const druckOeffnen = (ausdruck: string, objekt: string, mehrere?: string[], modus?: Druckauftrag['modus'], ohne?: string[], auswahl?: string[]) =>
+  setOffen({ ausdruck, objekt, mehrere: mehrere && mehrere.length > 1 ? mehrere : undefined, modus, ...(ohne?.length ? { ohne } : {}), ...(auswahl?.length ? { auswahl } : {}) });
 /** Digital unterschreiben (wie bisher): die Vorschau öffnet im Skizzieren und fragt der Reihe nach die Unterschriften ab – '' heißt ich,
  *  sonst der Name einer anderen Person am Gerät (z. B. die Bieter:in). */
 export const unterschreibenOeffnen = (ausdruck: string, objekt: string, reihe: string[]) => setOffen({ ausdruck, objekt, unterschreiben: reihe });
@@ -191,7 +192,7 @@ export function perMailSenden(ausdruckId: string, objekt: string, ohne: string[]
 
 /** eingebettet: nur das Blatt (z. B. als Reiter „PDF“ in einer Karte, wie bisher die Vorschau rechts) – ohne Fenster, Leiste und Einstellungen;
  *  es zeichnet sich bei jeder Änderung neu, ein Klick auf einen Wert öffnet ihn wie in der Druckvorschau. */
-function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang[]; mehrere?: string[]; unterschreiben?: string[]; layout?: string; modus?: 'ansehen' | 'skizzieren' | 'layout'; eingebettet?: boolean; karte?: KartenAuftrag; ohne?: string[] }) {
+function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang[]; mehrere?: string[]; unterschreiben?: string[]; layout?: string; modus?: 'ansehen' | 'skizzieren' | 'layout'; eingebettet?: boolean; karte?: KartenAuftrag; ohne?: string[]; auswahl?: string[] }) {
   const a = p.ausdruck;
   const [umfangNr, setUmfangNr] = createSignal(0);
   const umfang = () => p.umfaenge?.[umfangNr()];
@@ -240,16 +241,12 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   // Auswahl wie in ORCA (12.12.2026): Teile zum Abwählen und je LV-Block Preise, Kurztexte, Titel je Seite und Ansichten – nur für diesen Ausdruck
   const teile = teileVon(a);
   const lvWahl = createMemo(() => a.bloecke.filter((b) => b.art === 'lv').flatMap((b) => stellschrauben(a, m, b.id).felder.filter((f) => (LV_WAHL as readonly string[]).includes(f.name))));
-  // je LV-Block seine Gliederungspunkte zum An- und Abhaken; an: der Punkt mit allem darunter wieder im Ausdruck
-  const lvTitel = createMemo(() => a.bloecke.flatMap((b) => (b.art === 'lv' ? [{ objekt: b.objekt, zeilen: lebende(b.objekt).filter((x) => x.werte[b.ueber] === p.objekt && !(b.ohne && x.werte[b.ohne])) }] : []))
-    .map((t) => ({ ...t, titel: nachOz(t.zeilen).filter((x) => x.werte.art === 'titel') })).filter((t) => t.titel.length));
-  const titelSetzen = (t: { objekt: string; zeilen: Zeile[] }, id: string, an: boolean) => {
-    const oz = String(t.zeilen.find((x) => x.id === id)?.werte.oz ?? ''), darunter = new Set([id, ...t.zeilen.filter((x) => oz && String(x.werte.oz ?? '').startsWith(`${oz}.`)).map((x) => x.id)].map((x) => `${t.objekt}:${x}`));
-    setOhne((o) => (an ? o.filter((x) => !darunter.has(x)) : o.includes(`${t.objekt}:${id}`) ? o : [...o, `${t.objekt}:${id}`]));
-  };
+  // Teil-LV (Wunsch 17.12.2026): statt Gliederungspunkte einzeln anzuhaken ein Schalter „Alles drucken | Nur Auswahl drucken“ – ab Werk alles
+  const [nurAuswahl, setNurAuswahl] = createSignal(false);
+  const wegDamit = () => (nurAuswahl() && p.auswahl ? [...ohne(), ...p.auswahl] : ohne());
   /** „stelle=wert“ in der Auswahl dieses Ausdrucks – ersetzt eine frühere Wahl derselben Stelle */
   const waehlen = (stelle: string, wert: string) => setOhne((o) => [...o.filter((x) => !x.startsWith(`${stelle}=`)), `${stelle}=${wert}`]);
-  const mitTeilen = createMemo((): Einstellungen => ({ ...e(), ...ohneTeile(a, ohne()) }));
+  const mitTeilen = createMemo((): Einstellungen => ({ ...e(), ...ohneTeile(a, wegDamit()) }));
   // Karte (Grundstückskarte): der Ausschnitt gilt nur für diesen Ausdruck – in der Vorschau verschieben (ziehen) und zoomen (Rad, ＋/−)
   const [karte, setKarte] = createSignal(p.karte);
   const kartenWerte = kartenQuellen(karte);
@@ -376,7 +373,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const wertSetzen = (f: Feld & { stelle: string; vorgabe?: string }, w: Wert) =>
     setzen(f.stelle, f.art === 'ja_nein' ? ((f.stelle.endsWith('.aus') ? !w : !!w) ? 'ja' : '') : (String(w ?? '') === (f.vorgabe ?? '') ? '' : String(w ?? '')));
 
-  const anfrage = (mitSkizze = false) => ({ ...(a.verzeichnis ? { ausdruck: a.id, ids: umfang()?.ids ?? [], filter: umfang()?.filter ?? '' } : p.mehrere ? { ausdruck: a.id, ids: p.mehrere } : { ausdruck: a.id, objekt: p.objekt }), ohne: ohne(), ...(mitSkizze ? { skizze: true } : {}), ...(karte() ? { karte: karte() } : {}) });
+  const anfrage = (mitSkizze = false) => ({ ...(a.verzeichnis ? { ausdruck: a.id, ids: umfang()?.ids ?? [], filter: umfang()?.filter ?? '' } : p.mehrere ? { ausdruck: a.id, ids: p.mehrere } : { ausdruck: a.id, objekt: p.objekt }), ohne: wegDamit(), ...(mitSkizze ? { skizze: true } : {}), ...(karte() ? { karte: karte() } : {}) });
   const drucken = () => mitSkizzeFragen(async (mit) => {
     setLaeuft(true);
     // Seiten in mehreren Papierformaten (z. B. A4 + A3) → je Format ein Druckauftrag, sonst verkleinert der Browser (01.12.2026)
@@ -399,12 +396,12 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   });
   const ablegenNach = async (mit: boolean, ordner: string) => {
     setLaeuft(true);
-    try { const r = await ruf<{ pfad: string; kennwort?: boolean }>('/api/druck/ablegen', { ausdruck: a.id, objekt: p.objekt, ohne: ohne(), ordner, ...(mit ? { skizze: true } : {}), ...(karte() ? { karte: karte() } : {}) }); hinweis(`Im Projektordner abgelegt${r.kennwort ? ' (mit Kennwort)' : ''}: ${r.pfad}`); }
+    try { const r = await ruf<{ pfad: string; kennwort?: boolean }>('/api/druck/ablegen', { ausdruck: a.id, objekt: p.objekt, ohne: wegDamit(), ordner, ...(mit ? { skizze: true } : {}), ...(karte() ? { karte: karte() } : {}) }); hinweis(`Im Projektordner abgelegt${r.kennwort ? ' (mit Kennwort)' : ''}: ${r.pfad}`); }
     catch (err) { fehlerMelden(err); }
     finally { setLaeuft(false); }
   };
   const projektId = () => (m.projektFeld === 'id' ? p.objekt : m.projektFeld ? String(sicht[a.objekt]?.[p.objekt]?.werte[m.projektFeld] ?? '') : '');
-  const perMail = () => { const id = p.objekt, teile = ohne(), k = karte(); setOffen(null); perMailSenden(a.id, id, teile, k); };
+  const perMail = () => { const id = p.objekt, teile = wegDamit(), k = karte(); setOffen(null); perMailSenden(a.id, id, teile, k); };
   const schrauben = createMemo(() => stellschrauben(a, m, stelle()));
   // Arten der Vorschau: Ansehen, Skizzieren (wo der Ausdruck es vorsieht); Layout bearbeiten gehört in die Verwaltung (Entscheidung 11.12.2026) –
   // die Art „Layout“ gibt es nur, wenn die Vorschau von dort als Layouteditor geöffnet wurde
@@ -480,9 +477,9 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
               <Show when={waehlbar}>{(wb) => { const k = (id: string) => `${wb().objekt}:${id}`;
                 return <HakenListe titel={wb().titel} einheit="" eintraege={waehlbare().map((x) => ({ wert: x.id, titel: wb().name(x.werte, (o, id) => sicht[o]?.[id]?.werte) }))}
                   an={(w) => !ohne().includes(k(w))} setzen={(w, an) => { if (an === ohne().includes(k(w))) umschalten(k(w)); }} />; }}</Show>
-              {/* Teil-LV (14.12.2026): ab Werk das im LV Markierte, hier je Gliederungspunkt korrigierbar */}
-              <For each={lvTitel()}>{(t) => <HakenListe titel="Gliederungspunkte" einheit=" Gliederungspunkten" eintraege={t.titel.map((x) => ({ wert: x.id, titel: `${String(x.werte.oz ?? '')} ${String(x.werte.kurztext ?? '')}`.trim() }))}
-                an={(w) => !ohne().includes(`${t.objekt}:${w}`)} setzen={(w, an) => titelSetzen(t, w, an)} />}</For>
+              <Show when={p.auswahl?.length}><div class="auswahl klein" role="radiogroup" aria-label="Umfang">
+                <button type="button" role="radio" aria-checked={!nurAuswahl()} classList={{ aktiv: !nurAuswahl() }} onClick={() => setNurAuswahl(false)}>Alles drucken</button>
+                <button type="button" role="radio" aria-checked={nurAuswahl()} classList={{ aktiv: nurAuswahl() }} onClick={() => setNurAuswahl(true)}>Nur Auswahl drucken</button></div></Show>
               </div>
             </Show>
             <Show when={(p.umfaenge?.length ?? 0) > 1}>
@@ -578,7 +575,7 @@ export function DruckBlatt(p: { ausdruck: string; objekt: string }) {
 export function Druck() {
   // je geöffnetem Auftrag ein eigenes Fenster (keyed): beim Schließen liest nichts mehr den leeren Auftrag
   const finden = (id: string) => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === id);
-  return <Show when={offen()} keyed>{(o) => <Show when={finden(o.ausdruck)}>{(a) => <Druckfenster ausdruck={a()} objekt={o.objekt} umfaenge={o.umfaenge} mehrere={o.mehrere} unterschreiben={o.unterschreiben} layout={o.layout} modus={o.modus} karte={o.karte} ohne={o.ohne} />}</Show>}</Show>;
+  return <Show when={offen()} keyed>{(o) => <Show when={finden(o.ausdruck)}>{(a) => <Druckfenster ausdruck={a()} objekt={o.objekt} umfaenge={o.umfaenge} mehrere={o.mehrere} unterschreiben={o.unterschreiben} layout={o.layout} modus={o.modus} karte={o.karte} ohne={o.ohne} auswahl={o.auswahl} />}</Show>}</Show>;
 }
 
 /** Einträge zum An- und Abhaken für diesen Ausdruck (Bieter:innen im Preisspiegel, Gliederungspunkte im LV) – „n von m im Ausdruck“ */

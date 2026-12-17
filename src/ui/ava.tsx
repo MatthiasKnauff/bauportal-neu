@@ -46,7 +46,7 @@ import { positionZeigen } from './lvzeigen';
 import { zahlText } from './lvbearbeiten';
 import { DokumentListe, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { groesse } from './ordnerfenster';
-import { bezuege, bezugMoeglich, istText, istZuschlag, zuschlagAuf } from '../kern/lvarten';
+import { bezuege, bezugMoeglich, istHinweis, istText, istZuschlag, zuschlagAuf } from '../kern/lvarten';
 import { lvVergleich } from '../kern/oz';
 import { verweisNur } from './baukasten/feld';
 import { LAEUFE, antwortAn, fragenText, laufText, offeneAntworten, sammelText, sammelWerte, textMerken, vorab, type Lauf } from '../module/ava/bieterversand';
@@ -64,7 +64,6 @@ import { geld as eur, nummerUndName, projektTitel } from '../kern/werttext';
 import { gewaehltesProjekt, mitProjektordner, OHNE_ORDNER, projektId } from './projekt';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { LvFehlt } from './lvbearbeiten';
-import { istHinweis } from '../kern/lvarten';
 import { OzBloecke } from './ozbloecke';
 
 /** Karte eines LV: die Summen – geschätzt, Angebote (günstigstes), Auftrag, abgerechnet. */

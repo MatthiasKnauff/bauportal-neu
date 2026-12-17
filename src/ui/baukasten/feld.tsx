@@ -21,8 +21,16 @@ import { fokus } from './fokus';
 // schon gibt, zuletzt „eigene … “ – das öffnet an derselben Stelle ein Eingabefeld (kein Systemdialog).
 const EIGEN = '\u0000eigen';
 /** Optionen einer Auswahl, die im Zusammenhang gelten (Stellschraube „wenn“ an der Option). */
-export const optionenFuer = (f: Feld, zusammenhang?: Werte) =>
-  f.optionen!.filter((o) => !o.wenn || Object.entries(o.wenn).every(([k, l]) => l.includes(String(zusammenhang?.[k] ?? ''))));
+export const optionenFuer = (f: Feld, zusammenhang?: Werte) => [
+  ...f.optionen!.filter((o) => !o.wenn || Object.entries(o.wenn).every(([k, l]) => l.includes(String(zusammenhang?.[k] ?? '')))),
+  ...weitereOptionen(f)];
+/** Stellschraube optionenAus: die Zeilen des Textfelds im einzelnen Eintrag (z. B. eigene Tätigkeiten) – ohne die, die es schon gibt */
+function weitereOptionen(f: Feld): NonNullable<Feld['optionen']> {
+  if (!f.optionenAus) return [];
+  const id = modell(f.optionenAus.objekt).einzeln, da = new Set(f.optionen!.map((o) => o.wert));
+  const text = String((id ? sicht[f.optionenAus.objekt]?.[id]?.werte[f.optionenAus.feld] : '') ?? '');
+  return [...new Set(text.split('\n').map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 60)).filter((x) => x && !da.has(x)))].map((w) => ({ wert: w, titel: w }));
+}
 /** Optionen einer Mehrfach-Auswahl: fest aus dem Modell oder – mit „ziel“ – die Einträge des Ziels (z. B. Benutzer:innen); Gewähltes bleibt. */
 /** Ab so vielen Möglichkeiten zeigt „mehrfach“ nur die gewählten und eine Auswahl mit Suche zum Hinzufügen */
 const MEHRFACH_VIELE = 12;

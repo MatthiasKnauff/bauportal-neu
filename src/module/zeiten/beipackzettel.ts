@@ -6,6 +6,8 @@ import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
 import { ALLE, OHNE_GAST } from '../../kern/rechte';
 import { ABW, ARTEN, TAKTE } from './rechnen';
+/** Woher die eigenen Tätigkeiten kommen (Einstellungen Zeiten) */
+const TAETIGKEITEN = { objekt: 'zeit_einstellung', feld: 'taetigkeiten' };
 
 const eigen = { lesen: OHNE_GAST, schreiben: OHNE_GAST, loeschen: OHNE_GAST };
 const benutzer = { name: 'benutzer', titel: 'Für', art: 'verweis' as const, ziel: 'benutzer', pflicht: true, verborgen: true };
@@ -37,7 +39,7 @@ export const zeitEintrag: ObjektModell = {
     { name: 'von', titel: 'Von', art: 'text', pflicht: true },
     { name: 'bis', titel: 'Bis', art: 'text', pflicht: true },
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt' },
-    { name: 'art', titel: 'Tätigkeit', art: 'auswahl', optionen: ARTEN.map(([wert, titel]) => ({ wert, titel })) },
+    { name: 'art', titel: 'Tätigkeit', art: 'auswahl', optionen: ARTEN.map(([wert, titel]) => ({ wert, titel })), optionenAus: TAETIGKEITEN },
     { name: 'notiz', titel: 'Notiz', art: 'text' },
     { name: 'quelle', titel: 'Woher', art: 'auswahl', verborgen: true, optionen: [{ wert: 'hand', titel: 'von Hand' }, { wert: 'puls', titel: 'Arbeit in der Plattform' }, { wert: 'vorort', titel: 'vor Ort' }, { wert: 'fahrt', titel: 'Fahrt (geschätzt)' }, { wert: 'unterwegs', titel: 'Fahrt' }, { wert: 'stoppuhr', titel: 'Stoppuhr' }] },
     { name: 'km', titel: 'km', art: 'zahl', verborgen: true },   // Fahrt: Abstand Einsteigen–Aussteigen
@@ -60,6 +62,7 @@ export const zeitAntrag: ObjektModell = {
     { name: 'notiz', titel: 'Notiz', art: 'text' },
     { name: 'vertretung', titel: 'Vertretung', art: 'text' },
     { name: 'status', titel: 'Stand', art: 'auswahl', optionen: ANTRAG_STATUS },
+    { name: 'beantragt', titel: 'Beantragt am', art: 'datum' },   // für den Hinweis „noch keine Antwort“ (wie bisher)
     { name: 'antwort', titel: 'Antwort', art: 'text' },
     { name: 'entschieden_von', titel: 'Entschieden von', art: 'text' },
     { name: 'entschieden', titel: 'Entschieden am', art: 'text' },
@@ -94,7 +97,7 @@ export const vorortBesuch: ObjektModell = {
 export const zeitLauf: ObjektModell = {
   name: 'zeit_lauf', titel: 'Laufende Zeit', titelMehrzahl: 'Laufende Zeiten', anzeigeFeld: 'start', eigenFeld: 'benutzer', rechte: eigen,
   felder: [benutzer, { name: 'start', titel: 'Seit', art: 'text', pflicht: true }, { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt' },
-    { name: 'art', titel: 'Tätigkeit', art: 'auswahl', optionen: ARTEN.map(([wert, titel]) => ({ wert, titel })) }, { name: 'notiz', titel: 'Notiz', art: 'text' },
+    { name: 'art', titel: 'Tätigkeit', art: 'auswahl', optionen: ARTEN.map(([wert, titel]) => ({ wert, titel })), optionenAus: TAETIGKEITEN }, { name: 'notiz', titel: 'Notiz', art: 'text' },
     { name: 'fahrt', titel: 'Fahrt', art: 'text', verborgen: true }],   // {richtung, ab:{lat,lng}} – der Start nur bis zum Aussteigen (für die km)
 };
 /** Arbeitszeitmodell je Person (wie bisher) – pflegt die Büroleitung. */
@@ -124,7 +127,11 @@ export const zeitEinstellung: ObjektModell = {
   felder: [
     { name: 'takt', titel: 'Takt: alle Zeiten auf so viele Minuten runden', art: 'auswahl', gruppe: 'Zeiten', optionen: TAKTE.map((t) => ({ wert: String(t), titel: `${t} Minuten` })) },
     { name: 'arbeitszeit', titel: 'Arbeitszeit je Wochentag', art: 'langtext', verborgen: true, gruppe: 'Zeiten' },
+    // wie bisher „＋ Neue Tätigkeit …“: eigene Tätigkeiten für alle – anlegen darf, wer die Einstellungen ändern darf (Admin, Geschäftsführung)
+    { name: 'taetigkeiten', titel: 'Weitere Tätigkeiten (je Zeile eine, z. B. „Akquise“, „Wettbewerb“)', art: 'langtext', gruppe: 'Tätigkeiten' },
     { name: 'antrag_pflicht', titel: 'Urlaub, Frei und Fortbildung müssen beantragt werden', art: 'ja_nein', gruppe: 'Urlaub' },
+    // wie bisher: ein Hinweis an die Person, wenn nach so vielen Tagen niemand geantwortet hat (leer: 3, 0 = nie)
+    { name: 'antrag_erinnern', titel: 'Hinweis an die Person, wenn nach … Tagen niemand geantwortet hat (0 = nie, leer = 3)', art: 'zahl', gruppe: 'Urlaub' },
     // arbeitsfreie Tage des Büros (Wunsch 14.12.2026) über die Feiertage des Bundeslands hinaus – ohne Soll, für alle
     { name: 'freie_tage', titel: 'Arbeitsfreie Tage (je Zeile „24.12.2026 Heiligabend“ oder „27.12.2026 – 30.12.2026 Betriebsruhe“)', art: 'langtext', gruppe: 'Zeiten' },
   ],

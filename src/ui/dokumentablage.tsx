@@ -30,6 +30,7 @@ import { heuteIso as heute } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { nummerUndName } from '../kern/werttext';
 import { antwortFehler } from './unterbau/api';
+import { vomServer } from './unterbau/vomserver';
 
 interface Gelesen { seiten: string[]; ocr: boolean; vorschau: string }
 /** Was nach dem Ablegen geschehen soll (Eingangsordner: Scan verschieben) und ob die Seite vorbelegt (sonst nur die Erkennung). */
@@ -181,8 +182,8 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
   const fehlt = () => !projekt() ? 'Projekt wählen' : feld('lv')?.pflicht && !werte().lv ? 'LV wählen' : feld('firma')?.pflicht && !werte().firma ? 'Firma wählen' : '';
   // Dubletten-Schutz (02.12.2026): liegt derselbe Inhalt schon im Projekt, wird nur ein Verweis darauf eingetragen;
   // eine zweite Kopie nur, wenn ausdrücklich eingeschaltet (aus beim Öffnen)
-  const [schon] = createResource(() => (p.o.stand().summe && projekt() ? [projekt(), p.o.stand().summe!] as const : undefined),
-    ([pr, su]) => rufOhneUhr<{ ort?: string; pfad?: string; name?: string }>(`/api/datei/schon?projekt=${pr}&summe=${su}`).catch((): { pfad?: string } => ({})));
+  const [schon] = vomServer(() => (p.o.stand().summe && projekt() ? [projekt(), p.o.stand().summe!] as const : undefined),
+    ([pr, su]) => rufOhneUhr<{ ort?: string; pfad?: string; name?: string }>(`/api/datei/schon?projekt=${pr}&summe=${su}`), {} as { ort?: string; pfad?: string; name?: string });
   const [zweiteKopie, setZweiteKopie] = createSignal(false);
   const [laeuft, setLaeuft] = createSignal(false);
   const ablegen = async () => {
