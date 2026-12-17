@@ -30,11 +30,12 @@ import { holen, merken, vergessen } from './unterbau/speicher';
 import { setHandyPlus } from './unterbau/geraet';
 import { Ablage, Ausschnitt, Zeitstrahl, bereichVon, projektFarbe, type StrahlMehrere, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
 import { projektTitel, jsonAus, nachNummer } from '../kern/werttext';
+import { vomServer } from './unterbau/vomserver';
 
 const [tag, setTag] = createSignal(heuteIso());
 const verschoben = (t: string, n: number) => new Date((tagAus(t) + n) * 864e5).toISOString().slice(0, 10);
 // das eigene Arbeitszeitmodell – erst, wenn jemand angemeldet ist (je Anmeldung neu)
-const [ich_, { refetch: ichNeu }] = createResource(() => zustand()?.benutzer?.id, () => ruf<{ person: Record<string, unknown> | null; land: string; vertretung?: string }>('/api/zeiten/ich').catch(() => ({ person: null, land: 'NW', vertretung: '' })));
+const [ich_, { refetch: ichNeu }] = vomServer(() => zustand()?.benutzer?.id, () => ruf<{ person: Record<string, unknown> | null; land: string; vertretung?: string }>('/api/zeiten/ich'), { person: null, land: 'NW', vertretung: '' });
 /** Standardvertretung (Personalakte) – bei jeder Abwesenheit vorgeschlagen (Entscheidung 07.12.2026) */
 const standardVertretung = () => ich_()?.vertretung ?? '';
 const person = () => personAus(ich_()?.person ?? undefined);
@@ -112,7 +113,7 @@ function Datumsleiste() {
 }
 
 /** Pulse des Tages (nur die eigenen) – heute jede Minute neu. */
-const [pulsTag, { refetch: pulsNeu }] = createResource(() => (zustand()?.benutzer ? tag() : undefined), (t) => ruf<{ pulse: Puls[]; jetzt: string }>(`/api/zeiten/puls?tag=${t}`).catch(() => ({ pulse: [], jetzt: '' })));
+const [pulsTag, { refetch: pulsNeu }] = vomServer(() => (zustand()?.benutzer ? tag() : undefined), (t) => ruf<{ pulse: Puls[]; jetzt: string }>(`/api/zeiten/puls?tag=${t}`), { pulse: [], jetzt: '' });
 setInterval(() => { if (tag() === heuteIso() && document.visibilityState === 'visible') void pulsNeu(); }, 60_000);
 const appName = (id: string) => zustand()?.module.find((m) => m.id === id)?.name ?? id;
 /** Woher ein Vorschlag kommt – steht offen in der Liste (wie bisher). */
@@ -402,7 +403,7 @@ function AntragDialog(p: { von: string; bis: string; art: string; onZu: () => vo
 /** Büroleitung: offene Anträge entscheiden (wie bisher) – mit Resturlaub und wer sonst weg ist. Die Anträge kommen vom Server. */
 interface Antrag { id: string; name: string; von: string; bis: string; art: string; tage: number; notiz: string; vertretung: string; status: string; antwort: string; rueckzug: boolean; rest: number; beantragt: number; auchWeg: { name: string; von: string; bis: string; status: string }[] }
 export function Antraege() {
-  const [liste, { refetch }] = createResource(() => ruf<{ antraege: Antrag[] }>('/api/zeiten/antraege').catch((e: Error) => { fehlerMelden(e); return { antraege: [] }; }));
+  const [liste, { refetch }] = vomServer(() => true, () => ruf<{ antraege: Antrag[] }>('/api/zeiten/antraege'), { antraege: [] as Antrag[] });
   const [ablehnen, setAblehnen] = createSignal<{ a: Antrag; aktion: string } | null>(null);
   const [grund, setGrund] = createSignal('');
   const entscheiden = async (a: Antrag, aktion: string, antwort = '') => {
@@ -457,7 +458,7 @@ type TeamPerson = { id: string; name: string; abw: Record<string, string>; soll_
  *  Abwesenheit eintragen bzw. beantragen; in der eigenen Zeile immer, in anderen, wer Urlaub entscheidet. */
 export function Team(p: { eintragen?: boolean }) {
   const monat = () => tag().slice(0, 7);
-  const [d, { refetch }] = createResource(monat, (m) => ruf<{ alles: boolean; personen: TeamPerson[] }>(`/api/zeiten/team?monat=${m}`).catch((e: Error) => { fehlerMelden(e); return { alles: false, personen: [] }; }));
+  const [d, { refetch }] = vomServer(monat, (m) => ruf<{ alles: boolean; personen: TeamPerson[] }>(`/api/zeiten/team?monat=${m}`), { alles: false, personen: [] as TeamPerson[] });
   const T = createMemo(() => { const [j, m] = monat().split('-').map(Number) as [number, number]; return tage(`${monat()}-01`, new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10)); });
   const frei = (t: string) => { const w = new Date(`${t}T12:00:00Z`).getUTCDay(); return w === 0 || w === 6 || !!feiertag(t, kalender()); };
   const n = (v: number | undefined) => String(v ?? 0).replace('.', ',');

@@ -45,6 +45,7 @@ import { neueVersionOeffnen } from './baukasten/versionen';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { Unterschreiben, alsAnfrage, type Signatur } from './baukasten/signieren';
 import { signMeAn } from './druck';
+import { antwortPruefen } from './unterbau/api';
 
 /** Der Eintrag dieses Antrags (je Version einer – angelegt, sobald etwas eingetragen wird). */
 const antragVon = (p: Mitte): Zeile | undefined => p.alle()[0];
@@ -638,7 +639,7 @@ const PDF_OEFFNEN = async (pfad: string, body: unknown, fehlerText: string) => {
   const fenster = window.open('', '_blank');
   try {
     const r = await fetch(pfad, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? fehlerText);
+    await antwortPruefen(r, fehlerText);
     const fehlt = decodeURIComponent(r.headers.get('x-fehlt') ?? '');
     if (fehlt) hinweis(`Nicht im Paket (kein PDF oder nicht lesbar): ${fehlt}`);
     const url = URL.createObjectURL(await r.blob());
@@ -687,7 +688,7 @@ function EinzelVorschau(p: { titel: string; laden: () => Promise<Blob> }): JSX.E
     </div>
   );
 }
-const holeBlob = async (r: Response, fehler: string) => { if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? fehler); return r.blob(); };
+const holeBlob = async (r: Response, fehler: string) => (await antwortPruefen(r, fehler)).blob();
 
 /** Links unter den Schritten wie bisher: die gewählten amtlichen Vordrucke (offene Angaben) und die Pläne & Anlagen (Stand) – ein Klick zeigt sie rechts. */
 function AntragLinks(p: Mitte): JSX.Element {
@@ -806,7 +807,7 @@ const paketVorschau = createRoot(() => {
   const [pdf] = createResource(() => ruhig() || false, async (body) => {
     laufend?.abort(); laufend = new AbortController();
     const r = await fetch('/api/bauantrag/paket', { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: laufend.signal });
-    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? 'Das Paket ließ sich nicht erstellen');
+    await antwortPruefen(r, 'Das Paket ließ sich nicht erstellen');
     return r.blob();
   });
   const wunsch = (a: string) => { if (a === gewuenscht) return; gewuenscht = a; clearTimeout(uhr); uhr = window.setTimeout(() => setRuhig(a), ruhig() ? 1200 : 0); };
@@ -891,7 +892,7 @@ const unterschrieben = (antrag: string) => lebende('dokument').filter((x) => x.w
 function PaketUnterschreiben(p: { antrag: string; anfrage: () => Record<string, unknown> }): JSX.Element {
   const pdfa = async () => {
     const r = await fetch('/api/bauantrag/paket', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...p.anfrage(), pdfa: true }) });
-    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? 'Das PDF/A ließ sich nicht erstellen');
+    await antwortPruefen(r, 'Das PDF/A ließ sich nicht erstellen');
     return { blob: await r.blob(), name: `Bauantrag ${String(sicht.bauantrag?.[p.antrag]?.werte.name ?? '').trim() || 'Paket'} (PDF-A).pdf` };
   };
   return <Unterschreiben erklaerung="Für die digitale Einreichung: das Paket als PDF/A laden (eine Ausfertigung), bei sign-me qualifiziert unterschreiben und das unterschriebene PDF hier zurückgeben." pdfa={pdfa}

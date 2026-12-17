@@ -18,6 +18,7 @@ import { OrdnerFeld } from './dateien';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 import { BUERO_DOKUMENTE, OFFICE_NEU, bearbeitbar } from '../module/dateien/office';
+import { vomServer } from './unterbau/vomserver';
 
 const [an, setAn] = createSignal<boolean | null>(null);
 /** Ist Bauportal Office eingerichtet? (einmal beim Server gefragt) */
@@ -104,7 +105,7 @@ export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void
   const bd = () => BUERO_DOKUMENTE.find((x) => x.id === buero());
   const [name, setName] = createSignal('');
   const [laeuft, setLaeuft] = createSignal(false);
-  const [vorlagen] = createResource(() => ruf<{ ordner: string; vorlagen: { name: string; art: string }[] }>('/api/office/vorlagen').catch(() => ({ ordner: '', vorlagen: [] })));
+  const [vorlagen] = vomServer(() => true, () => ruf<{ ordner: string; vorlagen: { name: string; art: string }[] }>('/api/office/vorlagen'), { ordner: '', vorlagen: [] as { name: string; art: string }[] });
   const anlegen = async () => {
     setLaeuft(true);
     try {
@@ -146,7 +147,7 @@ export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void
 
 /** In der Karte einer Office-Datei: frühere Fassungen, zurückholbar (der Stand davor wird selbst eine Fassung). */
 export function OfficeFassungen(p: { projekt: string; pfad: string; nachher: () => void }) {
-  const [liste, { refetch }] = createResource(() => p.pfad, (pfad) => ruf<{ fassungen: { name: string; groesse: number; geaendert: string }[] }>(`/api/office/fassungen?projekt=${p.projekt}&pfad=${encodeURIComponent(pfad)}`).catch(() => ({ fassungen: [] })));
+  const [liste, { refetch }] = vomServer(() => p.pfad, (pfad) => ruf<{ fassungen: { name: string; groesse: number; geaendert: string }[] }>(`/api/office/fassungen?projekt=${p.projekt}&pfad=${encodeURIComponent(pfad)}`), { fassungen: [] as { name: string; groesse: number; geaendert: string }[] });
   const holen = async (fassung: string) => {
     try {
       const r = await ruf<{ testserver: boolean }>('/api/office/zurueckholen', { projekt: p.projekt, pfad: p.pfad, fassung });
@@ -170,7 +171,7 @@ const PLATZHALTER: ObjektModell = { name: 'office_platzhalter', titel: 'Platzhal
   { name: 'name', titel: 'Platzhalter', art: 'text', inListe: true, breite: 260 }, { name: 'titel', titel: 'Bedeutung', art: 'text', inListe: true, breite: 420 },
   { name: 'gruppe', titel: 'Gruppe', art: 'text', inListe: true, breite: 200 }] };
 export function OfficeEinstellungen() {
-  const [v] = createResource(() => ruf<{ ordner: string; vorlagen: { name: string }[] }>('/api/office/vorlagen').catch((e: Error) => ({ ordner: '', vorlagen: [], fehler: e.message })));
+  const [v] = vomServer(() => true, () => ruf<{ ordner: string; vorlagen: { name: string }[] }>('/api/office/vorlagen'), { ordner: '', vorlagen: [] as { name: string }[] });
   const [ph] = createResource(() => ruf<{ allgemein: Ph[]; projekt: Ph[]; verweise: { titel: string; felder: Ph[] }[]; buero: Ph[]; eigen: Ph[] }>('/api/office/platzhalter'));
   const kopieren = (n: string) => void navigator.clipboard?.writeText(`{${n}}`).then(() => hinweis(`{${n}} kopiert – in die Vorlage einfügen.`));
   const alle = () => { const p = ph(); return p ? [...p.allgemein.map((x) => ({ ...x, gruppe: 'Allgemein' })), ...p.projekt.map((x) => ({ ...x, gruppe: 'Projekt' })),

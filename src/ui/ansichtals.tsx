@@ -1,12 +1,13 @@
 // Ansicht als … (Entscheidung 14.12.2026): Admins sehen das Bauportal als eine Person oder eine Rolle – nur ansehen, protokolliert.
 // Der Server sieht die Sitzung dann als diese Person bzw. Rolle (Rechte aus der Datenbank) und lehnt jede Änderung ab; oben steht rot,
 // als wen man gerade sieht, mit „Beenden“.
-import { For, Show, createResource, createSignal, type JSX } from 'solid-js';
+import { For, Show, createSignal, type JSX } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { lebende } from './unterbau/abgleich';
 import { ich, ruf, zustand } from './unterbau/api';
 import { fehlerMelden } from './unterbau/meldungen';
+import { vomServer } from './unterbau/vomserver';
 
 const [offen, setOffen] = createSignal(false);
 export const ansichtAlsOeffnen = () => setOffen(true);
@@ -26,7 +27,7 @@ export function AnsichtAlsBanner(): JSX.Element {
 export function AnsichtAlsFenster(): JSX.Element {
   return <Show when={offen()}>{(() => {
     const [art, setArt] = createSignal<'benutzer' | 'rolle'>('benutzer'), [wahl, setWahl] = createSignal('');
-    const [protokoll] = createResource(() => ruf<{ von: string; bis: string | null; wer: string; als: string }[]>('/api/ansicht-als/protokoll').catch(() => []));
+    const [protokoll] = vomServer(() => true, () => ruf<{ von: string; bis: string | null; wer: string; als: string }[]>('/api/ansicht-als/protokoll'), [] as { von: string; bis: string | null; wer: string; als: string }[]);
     const personen = () => lebende('benutzer').filter((b) => b.id !== ich().id && b.werte.gesperrt !== true).map((b) => ({ wert: b.id, titel: String(b.werte.name ?? '') }));
     const rollen = () => lebende('rolle').map((r) => ({ wert: r.id, titel: String(r.werte.titel ?? '') }));
     const zeit = (t: string | null) => (t ? new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : 'läuft');

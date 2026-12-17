@@ -9,12 +9,11 @@ import { FeldEingabe } from './feld';
 import { ich, ruf, rufOhneUhr } from '../unterbau/api';
 import { QrWarten, type HandyVorgang } from './qrwarten';
 import { hinweis, fehlerMelden } from '../unterbau/meldungen';
+import { antwortPruefen } from '../unterbau/api';
 
 export const pngSenden = async (pfad: string, png: Blob): Promise<{ id?: string }> => {
   const r = await fetch(pfad, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/png' }, body: png });
-  const j = await r.json().catch(() => ({})) as { id?: string; fehler?: string };
-  if (!r.ok) throw new Error(j.fehler ?? `Fehler ${r.status}`);
-  return j;
+  return await (await antwortPruefen(r)).json() as { id?: string };
 };
 
 /** Das Zeichenfeld: dunkle Linie auf hellem Grund, „Neu“ leert es. bild() liefert das PNG, solange etwas gezeichnet ist. */

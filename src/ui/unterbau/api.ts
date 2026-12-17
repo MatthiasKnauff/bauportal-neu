@@ -69,12 +69,20 @@ export async function rufOhneUhr<T>(pfad: string, body?: unknown): Promise<T> {
   return daten as T;
 }
 
+/** Antwort des Servers, die nicht ok ist: der Fehler mit seiner Meldung (sonst dem Ersatztext). Für alles, was fetch selbst aufruft
+ *  (eigene Inhaltsart, Abbruch, Zusatzköpfe) – vorher las jede Stelle die Meldung selbst aus. */
+export async function antwortFehler(r: Response, sonst = `Fehler ${r.status}`): Promise<Serverfehler> {
+  return new Serverfehler(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? sonst, r.status);
+}
+/** Die Antwort, wenn sie ok ist – sonst wird ihr Fehler geworfen. */
+export async function antwortPruefen(r: Response, sonst?: string): Promise<Response> { if (!r.ok) throw await antwortFehler(r, sonst); return r; }
+
 /** Holt eine Datei vom Server (z. B. ein PDF) – als Inhalt mit dem Namen, den der Server ihr gibt. Ohne body: einfaches Holen (GET). */
 export const holeDatei = (pfad: string, body?: unknown): Promise<{ blob: Blob; name: string }> => mitWarteHinweis(async () => {
   let r: Response;
   try { r = await fetch(pfad, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
   catch { throw new Netzfehler('Keine Verbindung zum Server'); }
-  if (!r.ok) throw new Serverfehler((await r.json().catch(() => ({}))).fehler ?? `Fehler ${r.status}`, r.status);
+  await antwortPruefen(r);
   return { blob: await r.blob(), name: decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(r.headers.get('content-disposition') ?? '')?.[1] ?? 'Datei') };
 });
 

@@ -2,7 +2,7 @@
 // „Kopieren nach …“ / „Verschieben nach …“ (auch in ein anderes Projekt), Neuer Ordner, Löschen in den Papierkorb (30 Tage) mit
 // Wiederherstellen. Jede Änderung ist ein Schritt in der einen Reihe von Rückgängig (↶, Strg+Z) – der Server gibt die Gegenschritte
 // zurück. Ausgeführt wird am Server (server/ablage.ts → Dateidienst /aktion); der Testserver ändert die Ablage nie.
-import { For, Show, createResource, createSignal } from 'solid-js';
+import { For, Show, createSignal } from 'solid-js';
 import { PAPIERKORB, aehnlicheOrdner, projektKuerzel } from '../kern/ablageordner';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -13,9 +13,10 @@ import { darf, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektTitel } from '../kern/werttext';
 import { fokus } from './baukasten/fokus';
+import { vomServer } from './unterbau/vomserver';
 
 type Schritt = { art: string; projekt: string; pfade?: string[]; ziel?: string; zielProjekt?: string; name?: string };
-const [lage] = createResource(() => ruf<{ nurLesen: boolean }>('/api/ablage/zustand').catch(() => ({ nurLesen: true })));
+const [lage] = vomServer(() => true, () => ruf<{ nurLesen: boolean }>('/api/ablage/zustand'), { nurLesen: true });
 /** Ändern geht nicht: Testserver (liest nur) oder ohne Recht – mit dem Grund als Hinweis */
 export const nurLesen = () => (lage()?.nurLesen ? 'Der Testserver darf den Dateiserver nur lesen – Dateien ändern geht auf dem Produktivserver' : !darf('dokument', 'schreiben') ? 'Dateien ändern darf, wer Dokumente schreiben darf' : '');
 export const imPapierkorb = (pf: string) => pf === PAPIERKORB || pf.startsWith(`${PAPIERKORB}/`);
@@ -136,7 +137,7 @@ export function DateiAktionenFenster() {
   const projekte = () => lebende('projekt').filter((p) => p.werte.ordner && p.werte.status !== 'archiviert')
     .map((p) => ({ wert: p.id, titel: projektTitel(p.werte) })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true }));
   // „Mein Ordner“ steht obenan, wenn er gewählt ist (wie bisher: auch zwischen Projekt und eigenem Ordner)
-  const [mein] = createResource(() => !!nachFrage(), () => ruf<{ ordner: string }>('/api/meinordner').catch(() => ({ ordner: '' })));
+  const [mein] = vomServer(() => !!nachFrage(), () => ruf<{ ordner: string }>('/api/meinordner'), { ordner: '' });
   const ziele = () => [...(mein()?.ordner ? [{ wert: 'ich', titel: `Mein Ordner – ${mein()!.ordner}` }] : []), ...projekte()];
   return <>
     <Show when={nameFrage()} keyed>{(f) => { setText(f.wert); const [warnung, setWarnung] = createSignal<{ name: string; aehnlich: string[] } | null>(null);

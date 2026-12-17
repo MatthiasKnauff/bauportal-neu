@@ -6,14 +6,14 @@ import { stempelListe } from './baukasten/stempel';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { ausfuehren } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
+import { pngSenden } from './baukasten/unterschrift';
 
 
 async function hochladen(datei: File): Promise<void> {
   const png = await verkleinern(datei, { breite: 600, hoehe: 600 });
   const bild = await createImageBitmap(png);
-  const r = await fetch('/api/bild', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/png' }, body: png });
-  const j = await r.json().catch(() => ({})) as { id?: string; fehler?: string };
-  if (!r.ok || !j.id) throw new Error(j.fehler ?? `Fehler ${r.status}`);
+  const j = await pngSenden('/api/bild', png);   // derselbe Weg wie für Unterschriften
+  if (!j.id) throw new Error('Das Bild kam nicht an');
   ausfuehren({ objekt: 'stempel', art: 'anlegen', objektId: neueKennung(), werte: { name: datei.name.replace(/\.[^.]+$/, ''), bild: j.id, verhaeltnis: Math.round((bild.width / bild.height) * 1000) / 1000 } }, 'Stempel anlegen');
 }
 

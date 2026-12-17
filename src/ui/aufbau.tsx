@@ -11,6 +11,7 @@ import { sicht as daten } from './unterbau/abgleich';
 import { ich, ruf, zustand } from './unterbau/api';
 import { Rahmen, type RahmenSteuer } from './baukasten/rahmen';
 import { spaltenZiehbar } from './baukasten/spalten';
+import { antwortPruefen } from './unterbau/api';
 
 interface Aufbau {
   quelltext: Quelltext | null;
@@ -218,7 +219,7 @@ function Quelltext(p: { pfad: string }) {
   const [zeigen, setZeigen] = createSignal(false);
   const [text] = createResource(() => (zeigen() && an() ? p.pfad : false), async (pfad) => {
     const r = await fetch(`/api/aufbau/quelltext?pfad=${encodeURIComponent(pfad)}`, { credentials: 'same-origin' });
-    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? `Fehler ${r.status}`);
+    await antwortPruefen(r);
     return r.text();
   });
   return (

@@ -1,7 +1,7 @@
 // Widgets der Startseite zum oben gewählten Projekt (wie bisher): „Bauzeitenplan“ – die nächsten drei Wochen als Balken, rot im
 // Verzug, grün fertig – „Bautagebuch“ – der letzte Tagesbericht –, „Kostenstand“ und „Honorarstand“. Ein Klick öffnet die App. Gelesen wird im Gerät.
 import { projektTitel } from '../kern/werttext';
-import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
+import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import { isoAus, tagAus } from '../module/bauzeitenplan/kalender';
 import { sicht, lebende, lebendeMit } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
@@ -20,6 +20,7 @@ import { offenePunkte } from './allesoffen';
 import { setBtAbsicht } from './bautagebuch';
 import { nkAufwandVon } from './honorar';
 import { merken } from './unterbau/speicher';
+import { vomServer } from './unterbau/vomserver';
 
 const projektName = (id: string) => { const w = sicht.projekt?.[id]?.werte; return projektTitel(w, ' · '); };
 const WOCHEN = 3;
@@ -105,11 +106,11 @@ const STUFE: Record<string, string> = { ...Object.fromEntries(STATUS), beauftrag
  *  rot, wenn der Aufwand das Honorar übersteigt. Die Zeiten kommen als Summen vom Server (je Auftrag mit seiner Einheit und seinem Satz). */
 export function HonorarWidget(p: { projekt: string; onApp: (modul: string, ansicht?: string) => void }): JSX.Element {
   const auftraege = createMemo(() => lebendeMit('honorar_auftrag', 'projekt', p.projekt));
-  const [zeiten] = createResource(() => auftraege().map((a) => `${a.id}|${Number(a.werte.einheit) || 15}|${Number(a.werte.satz_h) || 0}`).join(','), async () => {
+  const [zeiten] = vomServer(() => auftraege().map((a) => `${a.id}|${Number(a.werte.einheit) || 15}|${Number(a.werte.satz_h) || 0}`).join(','), async () => {
     const R: Record<string, Record<string, Zeitsumme>> = {};
-    await Promise.all(auftraege().map(async (a) => { R[a.id] = (await ruf<{ je: Record<string, Zeitsumme> }>(`/api/honorar/zeiten?projekt=${p.projekt}&einheit=${Number(a.werte.einheit) || 15}&satz=${Number(a.werte.satz_h) || 0}`).catch(() => ({ je: {} }))).je; }));
+    await Promise.all(auftraege().map(async (a) => { R[a.id] = (await ruf<{ je: Record<string, Zeitsumme> }>(`/api/honorar/zeiten?projekt=${p.projekt}&einheit=${Number(a.werte.einheit) || 15}&satz=${Number(a.werte.satz_h) || 0}`)).je; }));
     return R;
-  });
+  }, {} as Record<string, Record<string, Zeitsumme>>);
   const zeilen = createMemo(() => auftraege().map((a) => {
     const k = rechne(auftragAus(a.werte), zeiten()?.[a.id] ?? {}, nkAufwandVon(a.id));
     return { id: a.id, name: String(a.werte.name ?? ''), status: String(a.werte.status ?? ''), hoai: a.werte.art === 'hoai', netto: k.netto, erbracht: k.erbracht, aufwand: k.istKosten };

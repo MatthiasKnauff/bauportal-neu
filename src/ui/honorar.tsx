@@ -3,7 +3,7 @@
 // dazu Umbauzuschlag, Nebenkosten, netto, MwSt., brutto und die Hinweise. Gerechnet wird mit module/honorar/rechnen.ts.
 import { handy } from './unterbau/geraet';
 import { DruckBlatt } from './druck';
-import { For, Show, createEffect, createMemo, createResource, createSignal, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { LPH, MWST, STATUS, weiterberechnen, honorarHinweis, honorarKurz, kostenQuelle, abrechnung, anrechenbar, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
 import { HONORAR_EINSTELLUNG_ID, RE_TEXT, VERSION_FELDER } from '../module/honorar/beipackzettel';
@@ -14,7 +14,7 @@ import { herunterladen } from './unterbau/herunterladen';
 import { druckOeffnen } from './druck';
 import { festerStand, kostenVersionen } from './baukosten';
 import { sicht, verweisname } from './unterbau/abgleich';
-import { hinweis } from './unterbau/meldungen';
+import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { neueKennung } from './unterbau/api';
 import { heuteIso, datumText } from '../kern/datum';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
@@ -32,6 +32,9 @@ import { darf, modell, ruf } from './unterbau/api';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { euro0, euro, projektTitel, nachNummer } from '../kern/werttext';
+import { Zeichen } from './baukasten/zeichen';
+import { projektdatenOeffnen } from './avakopf';
+import { vomServer } from './unterbau/vomserver';
 
 export const h = (min: number) => (min ? `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h` : '–');
 const STUFEN = STATUS.filter(([k]) => k !== 'abgelehnt');
@@ -147,8 +150,8 @@ function Stufen(p: { z: Zeile }) {
 
 /** Die Zeiten eines Projekts je Tätigkeit (Summen vom Server – die einzelnen Zeiten sieht jede:r nur für sich). */
 export function zeitenVon(z: () => Zeile) {
-  const [zeiten] = createResource(() => ({ projekt: String(z().werte.projekt ?? ''), einheit: Number(z().werte.einheit) || 15, satz: Number(z().werte.satz_h) || 0 }),
-    (q) => ruf<{ je: Record<string, Zeitsumme>; personen: { name: string; min: number }[] }>(`/api/honorar/zeiten?projekt=${q.projekt}&einheit=${q.einheit}&satz=${q.satz}`).catch(() => ({ je: {}, personen: [] })));
+  const [zeiten] = vomServer(() => ({ projekt: String(z().werte.projekt ?? ''), einheit: Number(z().werte.einheit) || 15, satz: Number(z().werte.satz_h) || 0 }),
+    (q) => ruf<{ je: Record<string, Zeitsumme>; personen: { name: string; min: number }[] }>(`/api/honorar/zeiten?projekt=${q.projekt}&einheit=${q.einheit}&satz=${q.satz}`), { je: {}, personen: [] });
   return zeiten;
 }
 export const nkAufwandVon = (auftrag: string) => lebendeMit('honorar_nk', 'auftrag', auftrag).reduce((s, n) => s + zahl(n.werte.betrag), 0);
@@ -530,15 +533,15 @@ function Ueberschlag(p: { z: Zeile }) {
 /** Kennwort der PDFs im Projektordner (wie bisher in den Einstellungen): Verträge und Rechnungen, die abgelegt werden, sind damit
  *  verschlüsselt (AES-256) und lassen sich auch ohne Bauportal öffnen – nur mit dem Kennwort. Es wird nie wieder angezeigt. */
 function PdfKennwort(p: { objekt: string }) {
-  const [lage, { refetch }] = createResource(() => ruf<{ gesetzt: boolean; fehler?: string }>(`/api/druck/kennwort?objekt=${p.objekt}`).catch((e: Error) => ({ gesetzt: false, fehler: e.message })));
+  const [lage, { refetch, fehler }] = vomServer(() => p.objekt, (o) => ruf<{ gesetzt: boolean }>(`/api/druck/kennwort?objekt=${o}`), { gesetzt: false });
   const [offen, setOffen] = createSignal<'setzen' | 'entfernen' | null>(null);
   const schreiben = () => darf(p.objekt, 'schreiben');
-  const entfernen = async () => { try { await ruf('/api/druck/kennwort', { objekt: p.objekt, entfernen: true }); hinweis('Kennwort entfernt – was ab jetzt abgelegt wird, ist ohne Kennwort lesbar.'); } catch (e) { hinweis((e as Error).message); } setOffen(null); void refetch(); };
+  const entfernen = async () => { try { await ruf('/api/druck/kennwort', { objekt: p.objekt, entfernen: true }); hinweis('Kennwort entfernt – was ab jetzt abgelegt wird, ist ohne Kennwort lesbar.'); } catch (e) { fehlerMelden(e); } setOffen(null); refetch(); };
   return (
     <fieldset class="ho-kennwort">
       <legend>Kennwort der PDFs im Projektordner</legend>
       <p class="still-text klein-text">Verträge und Rechnungen, die im Projektordner abgelegt werden, sind damit verschlüsselt (AES-256). Sie lassen sich auch ohne Bauportal öffnen – nur mit diesem Kennwort. Das Kennwort wird nie wieder angezeigt – bitte gut aufbewahren. Es gilt für alles, was ab jetzt abgelegt wird.</p>
-      <div class="reihe"><span classList={{ 'feld-fehler': !!lage()?.fehler }}>{lage() === undefined ? '…' : lage()!.fehler ? `Nicht abzufragen: ${lage()!.fehler}` : lage()!.gesetzt ? '●●●●●●●● gesetzt' : 'kein Kennwort – PDFs offen'}</span>
+      <div class="reihe"><span classList={{ 'feld-fehler': !!fehler() }}>{lage() === undefined ? '…' : fehler() ? `Nicht abzufragen: ${fehler()}` : lage()!.gesetzt ? '●●●●●●●● gesetzt' : 'kein Kennwort – PDFs offen'}</span>
         <Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => setOffen('setzen')}>{lage()?.gesetzt ? 'Ändern …' : 'Kennwort setzen …'}</button>
           <Show when={lage()?.gesetzt}><button type="button" class="knopf klein" onClick={() => setOffen('entfernen')}>Entfernen …</button></Show></Show></div>
       <Show when={offen() === 'setzen'}>
@@ -593,7 +596,10 @@ function AuftragMitte(p: { z: Zeile }) {
     <div class="ho-mitte">
       <Stufen z={p.z} />
       <Show when={ist('abrechnung', 'abgeschlossen')}><section class="ho-block"><RechnungenAmAuftrag z={p.z} zeiten={() => zeiten()?.je ?? {}} /></section></Show>
-      <Show when={ist('anfrage', 'angebot', 'beauftragt')}><section class="ho-block"><Detailkarte modell={m} zeile={p.z} ohneKopf ohneRahmen breit nurFelder={['name', 'projekt', 'auftraggeber', 'datum', 'art']} /></section></Show>
+      <Show when={ist('anfrage', 'angebot', 'beauftragt')}><section class="ho-block"><Detailkarte modell={m} zeile={p.z} ohneKopf ohneRahmen breit nurFelder={['name', 'projekt', 'auftraggeber', 'datum', 'art']} />
+        {/* wie bisher „✎ Projektdaten“ am Auftrag (Wunsch 17.12.2026): Bauherr:in, Baustelle, Beteiligte, ohne die App zu wechseln – dieselben wie in der AVA */}
+        <Show when={p.z.werte.projekt && darf('projekt', 'schreiben')}><p class="klein-text"><button type="button" class="knopf klein" title="Projektdaten: Bauherr:in, Baustelle, Beteiligte, Termine – gelten für alle Apps des Projekts"
+          onClick={() => projektdatenOeffnen(String(p.z.werte.projekt))}><Zeichen name="bearbeiten" groesse={14} /> Projektdaten</button></p></Show></section></Show>
       <Show when={ist('angebot', 'beauftragt')}><section class="ho-block"><VersionenAmAuftrag z={p.z} netto={netto} /></section></Show>
       <Show when={ist('angebot', 'abrechnung')}>
         <section class="ho-block"><h3>{p.z.werte.art === 'hoai' ? 'Grundlagen (HOAI 2021, Gebäude)' : 'Grundlagen'}</h3>

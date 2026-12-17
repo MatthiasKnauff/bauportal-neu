@@ -28,6 +28,10 @@ ok(au && au.werte.status === 'anfrage' && au.werte.art === 'hoai' && au.werte.zo
     const t = await feld.innerText().catch(() => '');
     ok(!au.werte.auftraggeber && t.includes(String(k.werte.name)) && /vom Projekt/.test(t), `Auftraggeber:in ohne eigenen Wert = Bauherr:in des Projekts (${t.replace(/\s+/g, ' ').slice(0, 80)})`);
   } else ok(false, 'Auftraggeber:in vom Projekt: Projekt oder Kontakt fehlt im Test'); }
+// wie bisher „✎ Projektdaten“ am Auftrag (17.12.2026): öffnet die Projektdaten im Fenster
+await karte.getByRole('button', { name: 'Projektdaten', exact: true }).click(); await a.waitForTimeout(500);
+ok(await a.getByText('Projektdaten', { exact: true }).count() >= 1 && await a.locator('.schwebefenster, [role=dialog]').filter({ hasText: 'Bauherr' }).count() >= 1, '„Projektdaten“ am Auftrag öffnet die Projektdaten');
+await a.keyboard.press('Escape'); await a.waitForTimeout(300);
 // wie bisher: die Berechnung steht im Schritt Angebot (in der Anfrage nur die Grunddaten)
 ok(await karte.getByLabel('Anrechenbare Kosten (€ netto)').count() === 0, 'Anfrage: nur die Grunddaten, noch keine Berechnung');
 await karte.locator('.abfolge.pfeile button', { hasText: 'Angebot' }).click(); await a.waitForTimeout(400);

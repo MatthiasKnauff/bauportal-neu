@@ -6,6 +6,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { sicht } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
+import { antwortPruefen } from './unterbau/api';
 
 const RAND = { breite: 900, hoehe: 360 };   // größer braucht der Briefkopf nicht
 
@@ -46,7 +47,7 @@ export function BueroDatei(p: { name: 'logo' | 'briefbogen' }) {
     try {
       const inhalt = a.vorbereiten ? await a.vorbereiten(datei) : datei;
       const r = await fetch(`/api/buero/datei/${p.name}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': a.typ }, body: inhalt });
-      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? `Fehler ${r.status}`);
+      await antwortPruefen(r);
       hinweis(a.fertig);
     } catch (e) { hinweis(`${a.titel} nicht übernommen: ${(e as Error).message}`, { art: 'fehler' }); }
     finally { setLaeuft(false); eingabe.value = ''; }

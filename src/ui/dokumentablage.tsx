@@ -29,6 +29,7 @@ import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { heuteIso as heute } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { nummerUndName } from '../kern/werttext';
+import { antwortFehler } from './unterbau/api';
 
 interface Gelesen { seiten: string[]; ocr: boolean; vorschau: string }
 /** Was nach dem Ablegen geschehen soll (Eingangsordner: Scan verschieben) und ob die Seite vorbelegt (sonst nur die Erkennung). */
@@ -315,7 +316,7 @@ export function EingangAnsicht(): JSX.Element {
   const ablegen = async (liste: EingangDatei[]) => {
     for (const d of liste) {
       const r = await fetch(`/api/eingang/datei?name=${encodeURIComponent(d.name)}`);
-      if (!r.ok) { hinweis(((await r.json().catch(() => ({}))) as { fehler?: string }).fehler ?? `„${d.name}“ ließ sich nicht holen`, { art: 'fehler' }); continue; }
+      if (!r.ok) { fehlerMelden(await antwortFehler(r, `„${d.name}“ ließ sich nicht holen`)); continue; }
       dokumenteAblegen([new File([await r.blob()], d.name)], { quelle: quelle(d), ohneSeite: true,
         nachher: async () => { await ruf('/api/eingang/fertig', { name: d.name }); await laden(); } });
     }

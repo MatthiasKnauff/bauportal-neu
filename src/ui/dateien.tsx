@@ -11,7 +11,7 @@ import { dateiZiel } from '../kern/skizze';
 import { base64 } from './baukasten/dateiwahl';
 import { ablageZiel, setAblageZiel } from './dokumentablage';
 import { anzahlMelden } from './ansichtanzahl';
-import { For, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup, onMount, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from 'solid-js';
 import { auswahlAnlegen } from './baukasten/auswahl';
 import { dateiMenue, dateiTaste, imPapierkorb, neuerOrdner, ordnerMenue, zugDarf, zugFallen, zugStart, type DateiOrt } from './dateiaktionen';
 import { appOeffnen } from './sprung';
@@ -37,6 +37,7 @@ import { holen, holenText, merken, merkenText } from './unterbau/speicher';
 import { PAPIERKORB } from '../kern/ablageordner';
 import { MIT_VORSCHAU } from '../module/dateien/vorschauarten';
 import { Mittetext } from './baukasten/leereseite';
+import { vomServer } from './unterbau/vomserver';
 
 
 // Der Inhalt der Projektordner, einmal geholt für alle Stellen (Dateien-Ansicht, Ordner beim Ablegen): Projekt|Pfad -> Einträge
@@ -261,7 +262,7 @@ type Info = { gruppen: [string, [string, string][]][]; gps: [number, number] | n
 /** Was in der Datei steht (wie bisher, beim ersten Ansehen gelesen und gemerkt): Aufnahme, Kamera, Ort mit der nächsten Baustelle, PDF-Seiten
  *  und -Format, Verfasser:in der Office-Datei – dazu „Pfad kopieren“. */
 function DateiInfo(p: { projekt: string; pfad: string; basis: string; stand: string }) {
-  const [info] = createResource(() => `${p.projekt}|${p.pfad}|${p.stand}`, () => ruf<Info>(`/api/ablage/info?projekt=${p.projekt}&pfad=${encodeURIComponent(p.pfad)}&stand=${encodeURIComponent(p.stand)}`).catch((e: Error) => ({ gruppen: [], gps: null, fehler: e.message } as Info)));
+  const [info, { fehler: infoFehler }] = vomServer(() => `${p.projekt}|${p.pfad}|${p.stand}`, () => ruf<Info>(`/api/ablage/info?projekt=${p.projekt}&pfad=${encodeURIComponent(p.pfad)}&stand=${encodeURIComponent(p.stand)}`), { gruppen: [], gps: null } as Info);
   const km = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
   // der Ordner der Datei mit dem Server davor (Wunsch 08.12.2026): in die Adresszeile des Explorers eingefügt, steht man gleich im Verzeichnis –
   // ohne Dateiname, mit \\ statt / (Freigabe aus Verwaltung → Ablage & Server)
@@ -274,7 +275,7 @@ function DateiInfo(p: { projekt: string; pfad: string; basis: string; stand: str
       <Show when={i().gps}>{(g) => <><h4>Ort</h4><dl class="angaben"><dt>Koordinaten</dt><dd>{g().map((v) => String(v).replace('.', ',')).join(' · ')}</dd>
         <Show when={i().naehe}>{(n) => <><dt>Nähe</dt><dd>{n().projekt} ({km(n().meter)}){n().eigenes ? '' : ' – anderes Projekt'}</dd></>}</Show></dl>
         <a class="knopf klein" href={`https://www.openstreetmap.org/?mlat=${g()[0]}&mlon=${g()[1]}#map=17/${g()[0]}/${g()[1]}`} target="_blank" rel="noopener">In der Karte zeigen ↗</a></>}</Show>
-      <Show when={i().fehler}><p class="still-text klein-text">{i().fehler}</p></Show>
+      <Show when={i().fehler || infoFehler()}><p class="still-text klein-text">{i().fehler || infoFehler()}</p></Show>
     </>}</Show>
     <div class="reihe"><button type="button" class="knopf klein" title="Den Ordner der Datei mit dem Server davor – zum Einfügen in die Adresszeile des Explorers" onClick={kopieren}>Pfad kopieren</button></div>
   </div>;
@@ -313,7 +314,7 @@ export function ordnerFestlegen(objekt: string, z: Zeile, basis: string, was: st
 export interface DateiOrtFremd { pid: string; titel: string; schluessel: string; ohneVorschau?: boolean }
 export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
   const projekt = gewaehltesProjekt;
-  const [mein] = createResource(() => p.mein, () => ruf<{ ordner: string }>('/api/meinordner').catch(() => ({ ordner: '' })));
+  const [mein] = vomServer(() => p.mein, () => ruf<{ ordner: string }>('/api/meinordner'), { ordner: '' });
   // Personalakte, Akquise (wie bisher): derselbe Baustein mit einem Ort ohne Projekt – was dort erlaubt ist und protokolliert wird, regelt der Server
   const pid = (): string | undefined => (p.ort ? p.ort.pid : p.mein ? (mein()?.ordner ? 'ich' : undefined) : projekt()?.id);
   const eigen = !!(p.mein || p.ort);   // nicht am Projekt: kein Office, keine Skizzen; Hineinziehen legt in den gewählten Ordner
@@ -449,11 +450,11 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
  *  der Ordner mit dem eigenen Namen, wenn es ihn gibt. Sehen und ändern nur die Person selbst. */
 type MeinStand = { ordner: string; wurzel?: string; liste?: string[]; vorschlag?: string; fehler?: string };
 export function MeinOrdnerWahl() {
-  const [d, { mutate }] = createResource(() => ruf<MeinStand>('/api/meinordner?liste=1').catch((e: Error): MeinStand => ({ ordner: '', fehler: e.message })));
+  const [d, { mutate, fehler }] = vomServer(() => true, () => ruf<MeinStand>('/api/meinordner?liste=1'), { ordner: '' } as MeinStand);
   const setzen = (o: string) => void ruf<{ ordner: string }>('/api/meinordner', { ordner: o }).then((r) => { mutate({ ...d()!, ordner: r.ordner }); hinweis(r.ordner ? `Mein Ordner: ${r.ordner}` : 'Kein eigener Ordner mehr gewählt.'); }, fehlerMelden);
   return <Kartenrahmen label="Mein Ordner" titel="Mein Ordner">
     <p class="still-text klein-text">Dein Ordner auf dem Dateiserver – in „Pläne &amp; Dateien“ unter „Benutzerordner“, nur für dich sichtbar.{d()?.wurzel ? ` Gewählt wird ein Ordner in ${d()!.wurzel}.` : ''}</p>
-    <Show when={!d()?.fehler} fallback={<p class="feld-fehler">{d()!.fehler}</p>}>
+    <Show when={!fehler()} fallback={<p class="feld-fehler">{fehler()}</p>}>
       <div class="feld"><label>Ordner</label>
         <Auswahlliste titel="Mein Ordner" platzhalter={d()?.vorschlag && !d()?.ordner ? `Vorschlag: ${d()!.vorschlag}` : 'Ordner wählen'} wert={d()?.ordner ?? ''}
           optionen={[{ wert: '', titel: '– keiner –' }, ...(d()?.liste ?? []).map((x) => ({ wert: x, titel: x }))]} onWert={setzen} /></div>
