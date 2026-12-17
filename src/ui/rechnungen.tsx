@@ -15,6 +15,7 @@ import { istText } from '../kern/lvarten';
 import { projektId } from './projekt';
 import { LeereSeite } from './baukasten/leereseite';
 import type { Mitte } from './baukasten/anpassung';
+import { loeschAssistent } from './baukasten/loeschassistent';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe, Schalter } from './baukasten/feld';
 import { spaltenwahl } from './baukasten/spalten';
@@ -35,7 +36,7 @@ import { LvListe, type LvUnterzeile } from './lvliste';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { reiterFuerAlle } from './baukasten/detailkarte';
 import { AbzugsEditor } from './abzuege';
-import { abschliessen, aufmassVon, epVon, leistungJetzt, neueRechnung, rechnungAnlegen, rechnungenVon, rechnungLoeschbar, rechnungWegwerfen, setRechnungWahl, zeilenDer, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
+import { abschliessen, aufmassVon, epVon, leistungJetzt, neueRechnung, rechnungAnlegen, rechnungenVon, setRechnungWahl, zeilenDer, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
 import { belegDazu, rechnungEinlesen } from './rechnungeinlesen';
 import { RechnungImDokument, dokumentDer } from './rechnungdokument';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
@@ -593,7 +594,7 @@ export function Rechnungen(m: Mitte): JSX.Element {
     ...(a.r() ? [{ titel: 'Schritt für Schritt', zeichen: 'liste_aufgaben', gruppe: 'Prüfen', tun: () => schrittFuerSchritt(a.r()!.id, istGeprueft(a.r()!) ? 5 : 2) },
       { titel: 'Freigabepaket', zeichen: 'drucken', gruppe: 'Ausgabe', tun: () => druckOeffnen('ava.freigabe', a.r()!.id) }] : []),
     ...(lv() && darf('rechnung', 'schreiben') ? [{ titel: 'Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(lv()!.werte.projekt), lv()!.id) }] : []),
-    ...(rechnungLoeschbar(a.r()) && darf('rechnung', 'loeschen') ? [{ titel: 'In den Papierkorb', zeichen: 'loeschen', gruppe: 'Löschen', rot: true, tun: () => rechnungWegwerfen(a.r()!) }] : []),
+    ...(a.r() && darf('rechnung', 'loeschen') ? [{ titel: 'Löschen …', zeichen: 'loeschen', gruppe: 'Löschen', rot: true, rechts: true, tun: () => loeschAssistent({ objekt: 'rechnung', id: a.r()!.id }) }] : []),
   ]));
   // wie bisher: in der Mitte der Baum Projekt › LV › Rechnungen mit dem Zahlbetrag, die Karte der gewählten Rechnung rechts
   const unter = (l: Zeile): LvUnterzeile[] => { const R = rechnungenVon(l.id), gew = lvVon(m)?.id === l.id ? a.r() : null;

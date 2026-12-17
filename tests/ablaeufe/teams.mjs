@@ -32,19 +32,20 @@ ok(!String(o.projektteam.find((x) => x.id === t).werte.projekte ?? '').includes(
 ok(await karte.getByRole('radiogroup', { name: 'Benachrichtigungen in diesem Projekt' }).or(karte.getByLabel('Benachrichtigungen in diesem Projekt')).count() >= 1, 'Projektkarte: Regler „Benachrichtigungen in diesem Projekt“');
 // Verwaltung → Meldungen: Wie (aus · nur Liste · Meldung · Mail), Meldung/Mail zu, für (Teams, Rollen, Personen)
 await a.locator('.platz-links').getByText('Meldungen', { exact: true }).first().click(); await a.waitForTimeout(600);
-const tab = a.locator('.meld-regeln');
-ok((await tab.locator('thead th').allInnerTexts()).join('|').startsWith('Art|Wie|Meldung/Mail zu|Schwelle|für'), 'Meldungen: Spalten Art · Wie · Meldung/Mail zu · Schwelle · für');
-const zeile = tab.locator('tbody tr').filter({ hasText: 'Skontofrist läuft ab' });
-await zeile.getByRole('radio', { name: 'Mail' }).click(); await a.waitForTimeout(500);
+// Regeln als Bausteine (17.12.2026): Schalter, melden ▾, Meldung/Mail zu ▾, für
+const tab = a.locator('.meldungen .rb-liste');
+ok(await tab.locator('.rb-block').count() === 22, 'Meldungen: die 22 Arten des Büros als Bausteine');
+const zeile = tab.locator('.rb-block').filter({ hasText: 'Skontofrist läuft ab' }).first();
+await zeile.getByRole('button', { name: /: melden:/ }).click(); await a.getByRole('option', { name: 'dazu Mail' }).click(); await a.waitForTimeout(500);
 ok((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.wie === 'mail', 'Skonto auf „Mail“ gestellt');
-await zeile.getByRole('radio', { name: 'nur übernommene' }).click(); await a.waitForTimeout(500);
+await zeile.getByRole('button', { name: /Meldung\/Mail zu/ }).click(); await a.getByRole('option', { name: 'nur übernommene' }).click(); await a.waitForTimeout(500);
 ok((await S()).zutun_regel.find((z) => z.werte.regel === 'skonto')?.werte.umfang === 'todos', 'Skonto: Mail nur zu meinen To-dos');
-// „jetzt (live)“: zählt mit den Einstellungen – aus → „–“ (05.12.2026)
-{ const m = tab.locator('tbody tr').filter({ hasText: 'Mängel, Weisungen' });
-  await m.getByRole('radio', { name: 'aus' }).click(); await a.waitForTimeout(600);
+// live: zählt mit den Einstellungen – aus → „–“ (05.12.2026)
+{ const m = tab.locator('.rb-block').filter({ hasText: 'Mängel, Weisungen' }).first();
+  await m.locator('.rb-schalter input').uncheck(); await a.waitForTimeout(600);
   const aus = await m.locator('.meld-zahl').innerText();
-  await m.getByRole('radio', { name: 'nur Liste' }).click(); await a.waitForTimeout(600);
-  ok(aus === '–' && /in der Liste/.test(await m.locator('.meld-zahl').innerText() + ' in der Liste'), `jetzt (live): aus „${aus}“, nur Liste „${await m.locator('.meld-zahl').innerText()}“`); }
+  await m.locator('.rb-schalter input').check(); await a.waitForTimeout(600);
+  ok(aus === '–', `live: aus „${aus}“, an „${await m.locator('.meld-zahl').innerText()}“`); }
 // „für“ mit Team (05.12.2026): das Team bleibt als Team stehen, eine Person darunter ausgenommen (durchgestrichen)
 { const fuer = zeile.getByRole('group', { name: 'für Personen und Teams' });
   await fuer.getByRole('button', { name: /hinzufügen/ }).click(); await a.getByRole('option', { name: new RegExp(tn) }).click(); await a.waitForTimeout(500);

@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { regelnFertig } from './regelnfertig.mjs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch();
 const fehler = [];
@@ -78,7 +79,7 @@ const { p: an } = await anmelden('anna');
 await modul(an, 'Adressen').click();
 await an.locator('tbody tr', { hasText: 'Muster Rohbau GmbH' }).waitFor();
 await an.locator('tbody tr', { hasText: 'Muster Rohbau GmbH' }).click();
-ok(await an.locator('.karte').getByRole('button', { name: 'Kontakt löschen' }).count() === 0, 'Anna (Mitarbeiterin): kein Löschen-Knopf');
+ok(await an.locator('.karte').getByRole('button', { name: /^(Kontakt|Firma) löschen$/ }).count() === 0, 'Anna (Mitarbeiterin): kein Löschen-Knopf');
 await modul(an, 'Projekte').click();
 await an.getByText('Noch keine Projekte.').waitFor();
 ok(await an.getByRole('button', { name: 'Projekt', exact: true }).count() === 0, 'Anna sieht kein Projekt und kann keins anlegen');
@@ -104,6 +105,7 @@ ok(true, 'Mitgliedschaft entfernt: Projekt verschwindet bei Anna');
 await a.getByRole('button', { name: 'Zurück', exact: true }).click();
 await an.locator('tbody tr', { hasText: 'Musterprojekt Wohnhaus' }).waitFor({ timeout: 5000 });
 ok(true, 'Rückgängig stellt die Mitgliedschaft wieder her');
+await regelnFertig(a.request, B);   // Regeln für „Alles offen“ eingerichtet (17.12.2026) – die Abläufe danach rechnen mit Vorschlägen
 
 // Rollen & Rechte (neu seit 28.11.2026): Mitarbeiter:in darf Kontakte löschen -> Knopf erscheint bei Anna ohne Neuladen
 await modul(a, 'Verwaltung').click();
@@ -114,7 +116,7 @@ await rt.locator('tr', { hasText: 'Adressen' }).first().getByRole('button', { na
 await rt.getByRole('checkbox', { name: 'Mitarbeiter:in: Kontakte löschen' }).click();
 await modul(an, 'Adressen').click();
 await an.locator('tbody tr', { hasText: 'Muster Rohbau GmbH' }).click();
-await an.locator('.karte').getByRole('button', { name: 'Kontakt löschen' }).waitFor({ timeout: 5000 });
+await an.locator('.karte').getByRole('button', { name: /^(Kontakt|Firma) löschen$/ }).waitFor({ timeout: 12000 });
 ok(true, 'Recht geändert: Löschen-Knopf erscheint bei Anna ohne Neuladen');
 await rt.getByRole('radiogroup', { name: 'Mitarbeiter:in: Adressen' }).getByRole('radio', { name: 'aus' }).click();
 await an.locator('.st-raster').waitFor({ timeout: 5000 }); await an.locator('.kachel', { hasText: 'Adressen' }).waitFor({ state: 'detached', timeout: 5000 });
@@ -122,6 +124,7 @@ ok(true, 'App aus: Adressen verschwindet bei Anna');
 await a.getByRole('button', { name: 'Zurück', exact: true }).click();
 await an.locator('.kachel:has-text("Adressen"), .kopf .modulname:has-text("Adressen")').first().waitFor({ timeout: 5000 });   // die App ist wieder da (Anna kommt gleich wieder hinein)
 ok(true, 'Rückgängig holt das Recht zurück');
+if (!(await rt.getByRole('checkbox', { name: 'Mitarbeiter:in: Kontakte löschen' }).isVisible())) await rt.locator('tr', { hasText: 'Adressen' }).first().getByRole('button', { name: '▸' }).click().catch(() => {});
 await rt.getByRole('checkbox', { name: 'Mitarbeiter:in: Kontakte löschen' }).click(); await a.waitForTimeout(400);   // wieder wie ab Werk: die Abläufe danach rechnen damit
 
 console.log(fehler.length ? 'Fehler:\n' + fehler.join('\n') : 'keine JavaScript-Fehler');

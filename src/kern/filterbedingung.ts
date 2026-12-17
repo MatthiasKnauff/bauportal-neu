@@ -3,7 +3,7 @@
 // NICHT sein (ausschließen). Reine Logik ohne Oberfläche – die Filterkästen und das Suchfeld bauen darauf.
 
 export type Verknuepfung = 'und' | 'oder';
-import { umkreisText, type Umkreis } from './umkreis';
+import { umkreisKurz, umkreisText, type Umkreis } from './umkreis';
 
 export interface FilterWert { w: string; nicht: boolean; enthaelt?: boolean; km?: number; um?: string }   // um: Ort als Mitte des Umkreises (leer: die Baustelle)   // enthaelt: Teil des Textes (Filter im Spaltenkopf), sonst der ganze Wert; km: im Umkreis der Baustelle (w leer)
 export interface FilterGruppe { art: string; op: Verknuepfung; werte: FilterWert[] }
@@ -84,7 +84,8 @@ export function satz(b: Bedingung, titel: (art: string) => string, wertTitel: (a
 }
 export const wort = (v: Verknuepfung) => WORT[v];
 /** Ein Wert, wie er im Kasten und im Satz steht. */
-export const wertText = (v: FilterWert, titel: (w: string) => string): string => (v.km ? umkreisText({ km: v.km, um: v.um ?? '' }) : v.enthaelt ? `enthält „${v.w}“` : titel(v.w));
+/** kurz: im Filterkasten (Umkreis als „+10 km“), sonst wie im Satz darunter */
+export const wertText = (v: FilterWert, titel: (w: string) => string, kurz = false): string => (v.km ? (kurz ? umkreisKurz : umkreisText)({ km: v.km, um: v.um ?? '' }) : v.enthaelt ? `enthält „${v.w}“` : titel(v.w));
 
 /** Umkreis zu einer Art (Spalte Ort): ersetzt einen schon gesetzten Umkreis dieser Art. */
 export function umkreisDazu(b: Bedingung, art: string, u: Umkreis): Bedingung {

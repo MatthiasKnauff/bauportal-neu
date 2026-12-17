@@ -28,7 +28,7 @@ const rz = a.locator('.lvt-lv:not(.offen)', { hasText: 'Ruhender Auftrag' }); if
 const seite = (n) => a.locator('.seitenliste, .platz-links').getByText(n, { exact: true }).first().click();
 await seite('Aufträge'); await a.waitForTimeout(700);
 const snap = async () => { const s = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte;
-  return { beauftragt: s.angebot.find((x) => x.id === ag)?.werte.beauftragt === true, ruht: s.lv.find((x) => x.id === lv)?.werte.auftrag_ruht ?? null, status: s.lv.find((x) => x.id === lv)?.werte.status,
+  return { beauftragt: ((x) => !!x && !x.geloescht && x.werte.beauftragt === true)(s.angebot.find((x) => x.id === ag)), ruht: s.lv.find((x) => x.id === lv)?.werte.auftrag_ruht ?? null, status: s.lv.find((x) => x.id === lv)?.werte.status,
     re: !s.rechnung.find((x) => x.id === re)?.geloescht, nt: !s.nachtrag.find((x) => x.id === n1)?.geloescht, datum: s.angebot.find((x) => x.id === ag)?.werte.auftragsdatum }; };
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Vergabe aufheben' }).click();
 const d = a.getByRole('dialog', { name: 'Vergabe aufheben' }); await d.waitFor();
@@ -51,14 +51,16 @@ s = await snap();
 ok(s.beauftragt && !s.ruht && s.status === 'vergeben' && s.datum === '2026-04-10', 'Wieder beauftragen: Auftrag wie vorher – ' + JSON.stringify(s));
 ok(await a.locator('.ruht-hinweis').count() === 0 && await a.locator('.lvt-zeilen .lvt-zeile', { hasText: 'Sockel streichen' }).count() === 1, 'der Hinweis ist weg, der Nachtrag steht wieder im Auftrag');
 // Auftrag löschen (12.12.2026): nur der Auftrag mit seinem Baum, das LV bleibt; Rechnungen mit Warnung; wiederherstellen
-await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Auftrag löschen' }).click();
-{ const dl = a.getByRole('dialog', { name: 'Auftrag löschen' }); await dl.waitFor(); const t2 = (await dl.innerText()).replace(/\s+/g, ' ');
-  ok(/1 Nachtrag/.test(t2) && /keinen Auftrag mehr/.test(t2) && /das LV aus der Ausschreibung/.test(t2), 'Auftrag löschen: was weg ist, was bleibt, Warnung zur Rechnung – ' + t2.slice(0, 200));
-  await dl.getByRole('button', { name: 'Auftrag löschen' }).click(); await a.waitForTimeout(600); }
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Löschen …' }).click();
+// Löschassistent (17.12.2026): am beauftragten Angebot, Nachtrag und Rechnung hängen daran – vorgewählt mit allem; Rückgängig holt alles zurück
+{ const dl = a.getByRole('dialog', { name: 'Löschen' }); await dl.waitFor(); const t2 = (await dl.innerText()).replace(/\s+/g, ' ');
+  ok(/beauftragt/.test(t2) && /Nachtrag/.test(t2) && /Rechnung/.test(t2), 'Auftrag löschen: die Kette mit Nachtrag und Rechnung – ' + t2.slice(0, 200));
+  const best = dl.locator('#la-bestaetigen'); if (await best.count()) { const soll = /„([^“]+)“/.exec(await dl.locator('label[for=la-bestaetigen]').innerText())?.[1] ?? ''; await best.fill(soll); }
+  await dl.getByRole('button', { name: /in den Papierkorb/ }).click(); await a.waitForTimeout(600); }
 s = await snap();
-ok(!s.beauftragt && !s.nt && s.re && s.status === 'versendet', 'gelöscht: Auftrag und Nachtrag weg, Rechnung bleibt – ' + JSON.stringify(s));
-await a.locator('.ruht-hinweis').getByRole('button', { name: 'Auftrag wiederherstellen' }).click(); await a.waitForTimeout(600);
+ok(!s.beauftragt && !s.nt && !s.re && s.status === 'versendet', 'gelöscht: Auftrag mit Nachtrag und Rechnung, das LV steht wieder in der Ausschreibung – ' + JSON.stringify(s));
+await a.keyboard.press('Control+z'); await a.waitForTimeout(800);
 s = await snap();
-ok(s.beauftragt && s.nt && s.status === 'vergeben' && s.datum === '2026-04-10', 'Auftrag wiederherstellen: mit Nachtrag und Auftragsdatum – ' + JSON.stringify(s));
+ok(s.beauftragt && s.nt && s.re && s.status === 'vergeben' && s.datum === '2026-04-10', 'Rückgängig: mit Nachtrag, Rechnung und Auftragsdatum – ' + JSON.stringify(s));
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

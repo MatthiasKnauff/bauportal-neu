@@ -24,7 +24,17 @@ export interface OffenDaten {
 }
 /** Regeln, wie sie für diese Person gelten (Büro, eigene Abweichungen, Teams und Rollen in „für“) */
 export const regelnVon = (d: OffenDaten): Record<string, RegelStand> =>
-  regelnFuer(d.lebende('zutun_regel'), d.lebende('zutun_eigen').filter((x) => x.werte.benutzer === d.ich), { teams: d.lebende('projektteam'), benutzer: d.lebende('benutzer') });
+  regelnFuer(d.lebende('zutun_regel'), d.lebende('zutun_eigen').filter((x) => x.werte.benutzer === d.ich), { teams: d.lebende('projektteam'), benutzer: d.lebende('benutzer') },
+    d.lebende('zutun_zusatz').filter((x) => x.werte.benutzer === d.ich));
+/** Regeln eingerichtet (17.12.2026): das Büro hat seine Vorlage freigegeben und die Person ihren Assistenten durchlaufen */
+export const eingerichtetVon = (d: OffenDaten): boolean => !!d.lebende('post_einstellung')[0]?.werte.regeln_freigabe
+  && !!d.lebende('benutzer').find((b) => b.id === d.ich)?.werte.regeln_eingerichtet;
+/** Welche Projekte meine sind (Mitglied, oder das Projekt hat keine Mitglieder) – für „meine Projekte“ der Regeln */
+export function kontextVon(d: OffenDaten): { ich: string; heute: string; meine: (projekt: string) => boolean } {
+  const mitglied = d.lebende('projekt_mitglied');
+  const meine = new Set(mitglied.filter((m) => m.werte.benutzer === d.ich).map((m) => String(m.werte.projekt))), mitMitgliedern = new Set(mitglied.map((m) => String(m.werte.projekt)));
+  return { ich: d.ich, heute: d.heute, meine: (pr) => meine.has(pr) || !mitMitgliedern.has(pr) };
+}
 /** Regler je Projekt (lauter · leiser · aus) */
 export const stufeVon = (d: OffenDaten) => { const m = new Map(d.lebende('zutun_projekt').map((z) => [String(z.werte.projekt), String(z.werte.stufe ?? '')])); return (pr: string) => m.get(pr) ?? ''; };
 
@@ -108,7 +118,5 @@ export function offenFuer(d: OffenDaten, dazu: Partial<OffenQuellen>, o: { proje
     vordrucke: projekt || !d.darf('vordruck', 'schreiben') ? [] : d.lebende('vordruck').filter((v) => ['neu', 'geaendert', 'entfallen'].includes(String(v.werte.abgleich ?? ''))).map((v) => ({ id: v.id, titel: `${v.werte.nr ? `Anlage ${String(v.werte.nr)} ` : ''}${String(v.werte.titel ?? '')}`.trim(), abgleich: String(v.werte.abgleich) })),
     wiki: projekt || !d.darf('wiki_pruefung', 'schreiben') ? [] : d.lebende('wiki_eintrag').filter((w) => !wikiStand(w, d.lebende('wiki_pruefung')).geprueft).map((w) => ({ id: w.id, titel: String(w.werte.titel ?? '') })) });
   if (o.roh) return punkte;
-  const mitglied = d.lebende('projekt_mitglied');
-  const meine = new Set(mitglied.filter((m) => m.werte.benutzer === d.ich).map((m) => String(m.werte.projekt))), mitMitgliedern = new Set(mitglied.map((m) => String(m.werte.projekt)));
-  return anwenden(punkte, rg, { ich: d.ich, heute: d.heute, meine: (pr) => meine.has(pr) || !mitMitgliedern.has(pr), zustand: d.lebende('zutun_zustand').filter((x) => x.werte.benutzer === d.ich), stufe: stufeVon(d) });
+  return anwenden(punkte, rg, { ...kontextVon(d), zustand: d.lebende('zutun_zustand').filter((x) => x.werte.benutzer === d.ich), stufe: stufeVon(d), eingerichtet: eingerichtetVon(d) });
 }

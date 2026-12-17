@@ -35,8 +35,10 @@ ok(await aufmass() === 0 && await hin.count() === 1 && await her.count() === 0, 
 await hin.click(); await a.waitForTimeout(500);
 ok(await aufmass() === 1 && await her.count() === 1, 'und wieder hin');
 // die letzte, ungeprüfte Rechnung lässt sich auch hier löschen (16.12.2026) – ein Rückgängig holt sie zurück
-{ const l = a.getByRole('toolbar', { name: 'Menüleiste' }); const k = l.getByRole('button', { name: 'Rechnung in den Papierkorb' });
+{ const l = a.getByRole('toolbar', { name: 'Menüleiste' }); const k = l.getByRole('button', { name: 'Löschen …' });
   ok(await k.count() === 1, 'Aufmaß: „Rechnung in den Papierkorb“ bei der letzten offenen Rechnung'); await k.click(); await a.waitForTimeout(500);
+  // Löschassistent (17.12.2026): die Rechnung mit ihrem Aufmaß vorgewählt
+  const dl = a.getByRole('dialog', { name: 'Löschen' }); await dl.waitFor(); await dl.getByRole('button', { name: /in den Papierkorb/ }).click(); await a.waitForTimeout(500);
   const S = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte;
   const lvId = S.lv_position.find((q) => q.id === p1)?.werte.lv;
   ok(S.rechnung.filter((x) => !x.geloescht && x.werte.lv === lvId).length === 0, 'Rechnung gelöscht');

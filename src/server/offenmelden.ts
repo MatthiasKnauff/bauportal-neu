@@ -15,7 +15,7 @@ import { werteAus } from './druck';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { Ablehnung, regelAnmelden, vorgangAusfuehren } from './protokoll';
 import { planLaden } from './bauzeitenplan';
-import { ausPlaenen, budgetAus, nachreichenAus, offenFuer, planversandAus, regelnVon, stufeVon, type OffenDaten } from '../module/post/quellen';
+import { ausPlaenen, budgetAus, nachreichenAus, offenFuer, planversandAus, regelnVon, stufeVon, kontextVon, type OffenDaten } from '../module/post/quellen';
 import { punktWie } from '../module/post/zutun';
 import { teilen } from '../module/post/todo';
 import { OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
@@ -23,7 +23,7 @@ import { HONORAR_EINSTELLUNG_ID } from '../module/honorar/beipackzettel';
 import { pushAn, pushSenden } from './webpush';
 
 type Z = { id: string; werte: Werte };
-const OBJEKTE = ['zutun_regel', 'zutun_eigen', 'zutun_zustand', 'zutun_projekt', 'projektteam', 'benutzer', 'projekt', 'projekt_mitglied', 'tagesbericht', 'aufgabe', 'bericht_eintrag',
+const OBJEKTE = ['zutun_regel', 'zutun_eigen', 'zutun_zusatz', 'zutun_zustand', 'post_einstellung', 'zutun_projekt', 'projektteam', 'benutzer', 'projekt', 'projekt_mitglied', 'tagesbericht', 'aufgabe', 'bericht_eintrag',
   'postvorgang', 'nachricht', 'rechnung', 'nachtrag', 'angebot', 'lv', 'akquise', 'akquise_einstellung', 'honorar_ueberschlag', 'personal_frist', 'personal_person', 'personal_einstellung', 'zeit_antrag', 'zeit_einstellung', 'honorar_auftrag', 'honorar_rechnung', 'eingang',
   'vordruck', 'wiki_eintrag', 'wiki_pruefung', 'version', 'kontakt', 'plan_projekt', 'planversand', 'bauvorlage'];
 const RECHTE = ['rechnung:schreiben', 'nachtrag:schreiben', 'angebot:lesen', 'lv:lesen', 'akquise:lesen', 'honorar_ueberschlag:lesen', 'personal_frist:lesen', 'personal_person:lesen', 'honorar_auftrag:lesen',
@@ -87,7 +87,7 @@ export async function offenMeldenLauf(db: Db, register: Modulregister, umgebung:
       const wer: Absender = { id: String(p.id), name: String(p.name ?? '') };
       const { d, versionen, l } = await datenVon(db, register, wer);
       const rg = regelnVon(d);
-      const laut = Object.values(rg).filter((s) => s.wie === 'mail' || s.wie === 'meldung');
+      const laut = Object.values(rg).filter((s) => [s.wie, ...s.zusatz.map((z) => z.wie)].some((w) => w === 'mail' || w === 'meldung'));
       const stufen = d.lebende('zutun_projekt').some((z) => z.werte.stufe === 'lauter');
       const wartet = (await db.query("select 1 from o_nachricht where quelle = $1 and stand = 'wartet' and not geloescht", [`offen|${p.id}`])).rowCount;
       if (!laut.length && !stufen && !wartet) continue;   // nichts, das hinausginge (und nichts in der Pipeline)
@@ -102,7 +102,7 @@ export async function offenMeldenLauf(db: Db, register: Modulregister, umgebung:
       if (erstmals) { if (!neu.length) await db.query("insert into kern_offen_gemeldet (benutzer, key) values ($1, '-') on conflict do nothing", [wer.id]); continue; }   // was schon da war, gilt als bekannt
       const { vorschlaege } = teilen(punkte, d.lebende('aufgabe'));
       const uebernommen = new Set(punkte.filter((x) => !vorschlaege.some((y) => y.key === x.key)).map((x) => x.key));
-      const wie = (x: OffenPunkt) => punktWie(x, rg, { stufe: stufeVon(d), uebernommen });
+      const kontext = kontextVon(d), wie = (x: OffenPunkt) => punktWie(x, rg, { stufe: stufeVon(d), uebernommen, kontext });
       const wartend = (await db.query("select id from o_nachricht where quelle = $1 and stand = 'wartet' and not geloescht limit 1", [`offen|${wer.id}`])).rows[0]?.id as string | undefined;
       const imPostausgang = new Set([...da].filter(([, n]) => n && n === wartend).map(([k]) => k));
       const mail = punkte.filter((x) => (imPostausgang.has(x.key) || neu.includes(x)) && wie(x) === 'mail');

@@ -7,7 +7,8 @@ import { FeldEingabe } from './baukasten/feld';
 import { Show, createSignal, onCleanup, type JSX } from 'solid-js';
 import { holen, merken } from './unterbau/speicher';
 import { hinweis } from './unterbau/meldungen';
-import { meineRegeln, offenePunkte, projektStufe } from './allesoffen';
+import { meineRegeln, offenDaten, offenePunkte, projektStufe } from './allesoffen';
+import { kontextVon } from '../module/post/quellen';
 import { punktWie } from '../module/post/zutun';
 import { teilen } from '../module/post/todo';
 import { lebende } from './unterbau/abgleich';
@@ -56,7 +57,7 @@ function kandidaten() {
   const { vorschlaege: v, todos } = teilen(alle, aufgaben);
   // je Art „Meldung“ (05.12.2026) – mit Regler je Projekt und „nur meine To-dos“ (die übernommenen Vorschläge stehen nicht mehr links)
   const uebernommen = new Set(alle.map((x) => x.key).filter((k) => !v.some((y) => y.key === k)));
-  const vorschlaege = alle.filter((x) => x.ziel.objekt !== 'aufgabe' && punktWie(x, rg, { stufe: projektStufe, uebernommen }) === 'meldung');
+  const vorschlaege = alle.filter((x) => x.ziel.objekt !== 'aufgabe' && punktWie(x, rg, { stufe: projektStufe, uebernommen, kontext: kontextVon(offenDaten()) }) === 'meldung');
   const heute = heuteIso();
   return [...vorschlaege.map((x) => ({ k: x.key, t: x.titel })), ...todos.filter((x) => x.art !== 'warte' && x.faellig && x.faellig <= heute).map((x) => ({ k: `f:${x.key}:${heute}`, t: `Fällig: ${x.titel}` }))];
 }

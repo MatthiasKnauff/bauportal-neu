@@ -24,3 +24,5 @@ export function umkreisAus(text: string): Umkreis | null {
 }
 /** Wie der Umkreis im Filter steht. */
 export const umkreisText = (u: Umkreis): string => `im Umkreis von ${u.km} km um ${u.um || 'die Baustelle'}`;
+/** kurz für den Filterkasten (Wunsch 17.12.2026: lang war er abgeschnitten): „+10 km“ um die Baustelle, „Bochum +50 km“ */
+export const umkreisKurz = (u: Umkreis): string => `${u.um ? `${u.um} ` : ''}+${u.km} km`;

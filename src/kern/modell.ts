@@ -77,6 +77,9 @@ export interface Feld {
   /** Stellschraube zu erbt (17.12.2026): so heißt das Feld auf den Ebenen, wenn es dort anders heißt (z. B. die Auftraggeber:in eines
    *  Honorarauftrags ← die Bauherr:in des Projekts); ohne: praefix + Name. Solche Felder sind keine Vorgabefelder der Ebene, sie gibt es dort schon. */
   erbtVon?: string;
+  /** bei art = verweis (17.12.2026, Löschassistent): der Eintrag gehört zum verwiesenen – wird der gelöscht, geht dieser mit (z. B. Position → LV,
+   *  Rechnungszeile → Rechnung). Andere Verweise (Bieter:in → Kontakt, Bezugsposition) sind nur Bezüge. */
+  eltern?: boolean;
 }
 
 /** Ebenen, von denen Felder mit „erbt“ ihren Wert nehmen, solange sie leer sind – in dieser Reihenfolge (z. B. erst Projekt, dann Büro).

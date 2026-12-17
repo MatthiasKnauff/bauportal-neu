@@ -55,6 +55,8 @@ export const postEinstellung: ObjektModell = {
   rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung'], loeschen: [] },
   felder: [
     { name: 'plan_erinnern', titel: 'Erinnerungen aus den Bauzeitenplänen verschicken', art: 'ja_nein', gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
+    // Bürovorlage der Regeln (17.12.2026): erst nach der Freigabe richtet jede Person ihren Assistenten ein
+    { name: 'regeln_freigabe', titel: 'Bürovorlage der Regeln freigegeben am', art: 'datum', gruppe: 'Alles offen', verborgen: true },
     { name: 'erledigt_tage', titel: 'Erledigtes in Alles offen verschwindet nach … Tagen', art: 'zahl', gruppe: 'Alles offen' },
     { name: 'vorlauf', titel: 'Vorlauf: so viele Tage vor dem ersten Einsatz einer Firma erinnern', art: 'zahl', kartenBreite: 3, gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
     { name: 'luecke', titel: '„Wieder“ ab so vielen Tagen Pause – kürzere Pausen zählen als ein Einsatz', art: 'zahl', kartenBreite: 3, gruppe: 'Erinnerungen aus dem Bauzeitenplan' },
@@ -91,6 +93,8 @@ export const zutunRegel: ObjektModell = {
     { name: 'wert', titel: 'Schwelle', art: 'zahl', inListe: true, breite: 90 },
     { name: 'fuer', titel: 'für (leer: alle Beteiligten)', art: 'mehrfach', ziel: 'benutzer', teams: true, inListe: true, breite: 220 },
     { name: 'fuer_rollen', titel: 'für Rollen', art: 'mehrfach', ziel: 'rolle' },
+    // Pflicht (17.12.2026): niemand kann die Regel für sich abschalten
+    { name: 'pflicht', titel: 'Pflicht (niemand kann sie abschalten)', art: 'ja_nein', inListe: true, breite: 90 },
     { name: 'projekte', titel: 'Projekte', art: 'auswahl', inListe: true, breite: 150, optionen: [{ wert: 'meine', titel: 'meine (Mitglied)' }, { wert: 'alle', titel: 'alle, die ich sehe' }] },
   ],
 };
@@ -106,6 +110,19 @@ export const zutunEigen: ObjektModell = {
     { name: 'umfang', titel: 'Meldung/Mail zu (leer: wie im Büro)', art: 'auswahl', optionen: [{ wert: '', titel: 'wie im Büro' }, ...UMFANG_WAHL] },
     { name: 'wert', titel: 'Schwelle (leer: wie im Büro)', art: 'zahl' },
     { name: 'projekte', titel: 'Projekte', art: 'auswahl', optionen: [{ wert: '', titel: 'wie im Büro' }, { wert: 'meine', titel: 'meine' }, { wert: 'alle', titel: 'alle' }] },
+  ],
+};
+/** Selbst zusammengesteckte Regel (17.12.2026, Bausteine): noch einmal dieselbe Art mit eigener Schwelle, eigenen Projekten und eigener Meldung –
+ *  zusätzlich zur Regel des Büros (z. B. Rechnungsprüfung schon 14 Tage vorher, aber nur als Liste). Je Person. */
+export const zutunZusatz: ObjektModell = {
+  name: 'zutun_zusatz', titel: 'Eigene Regel', titelMehrzahl: 'Eigene Regeln', anzeigeFeld: 'regel', eigenFeld: 'benutzer',
+  rechte: { lesen: OHNE_GAST, schreiben: OHNE_GAST, loeschen: OHNE_GAST },
+  felder: [
+    { name: 'benutzer', titel: 'Für', art: 'verweis', ziel: 'benutzer', pflicht: true, verborgen: true },
+    { name: 'regel', titel: 'Wenn', art: 'auswahl', optionen: REGEL_WAHL, pflicht: true },
+    { name: 'wie', titel: 'melden', art: 'auswahl', optionen: WIE_WAHL },
+    { name: 'wert', titel: 'Schwelle', art: 'zahl' },
+    { name: 'projekte', titel: 'Projekte', art: 'auswahl', optionen: [{ wert: 'meine', titel: 'meine Projekte' }, { wert: 'alle', titel: 'alle, die ich sehe' }] },
   ],
 };
 /** Punkt aus „Alles offen“ für mich zurückgestellt (bis) oder ausgeblendet – je Person. */
@@ -224,7 +241,7 @@ export const post: Beipackzettel = {
   beschreibung: 'Vorgänge auf der Baustelle festhalten (Telefonat, Gespräch, Anordnung, Behinderung, Bedenken, Begehung …), als PDF an die Firma und im Verlauf je Projekt und Kontakt.',
   braucht: ['projekte', 'adressen', 'dateien'],
   handy: 'voll',
-  objekte: [aufgabe, postvorgang, abnahme, abnahme_mangel, baubesprechung, besprechungspunkt, postEinstellung, eingang, zutunRegel, zutunEigen, zutunZustand, zutunProjekt],
+  objekte: [aufgabe, postvorgang, abnahme, abnahme_mangel, baubesprechung, besprechungspunkt, postEinstellung, eingang, zutunRegel, zutunEigen, zutunZusatz, zutunZustand, zutunProjekt],
   // Posteingang je Person: wann abgerufen wird, wie lange eine Mail in „Alles offen“ steht; der Stand setzt der Abruf.
   // Nur unter Mein Konto beim eigenen Postfach (Entscheidung 07.12.2026) – an der Karte des Benutzerkontos in der Verwaltung nicht
   ergaenzt: [{ objekt: 'benutzer', felder: [

@@ -9,7 +9,7 @@ import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { beitrag, unterNull, geprueft as istGeprueft, ketteVon, mehrmenge, nachAufmass, pruefung, rechnungTitel, mitVorzeichen, rechnungKurz, vorige, zeileAus } from '../module/ava/aufmass';
-import { abschliessen, aufmassVon, neueRechnung, rechnungLoeschbar, rechnungWegwerfen, setRechnungWahl, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
+import { abschliessen, aufmassVon, neueRechnung, setRechnungWahl, zuruecknehmbar, zuruecknehmen } from './rechnungpruefen';
 import { gp, istZuschlag, lvMenge, zaehlt, zahl } from '../module/ava/rechnung';
 import { gpMit } from './avadaten';
 import { AufmassEinlesen } from './aufmasseinlesen';
@@ -27,6 +27,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { holenText, merkenText } from './unterbau/speicher';
 import { RuhtHinweis, ruhenderAuftrag } from './vergabeaufheben';
+import { loeschAssistent } from './baukasten/loeschassistent';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { RaumWahl, raeumeVon, type Raum } from './raumwahl';
@@ -174,7 +175,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
       : { titel: 'Prüfung abschließen', zeichen: 'haken', gruppe: 'Prüfen', tun: () => abschliessen(a.r()!) }] : []),
     ...(a.r() && schreiben() ? [{ titel: `→ alle Mengen der Firma (${nachRechts().length})`, zeichen: 'datei_runter', gruppe: 'Übernehmen', gesperrt: !nachRechts().length, tun: () => uebernehmen(nachRechts()) }] : []),
     // die letzte Rechnung löschen (16.12.2026, wie unter „Rechnungen“) – nicht geprüft bzw. nach „Prüfung zurücknehmen“
-    ...(rechnungLoeschbar(a.r()) && darf('rechnung', 'loeschen') ? [{ titel: 'Rechnung in den Papierkorb', zeichen: 'loeschen', gruppe: 'Löschen', rot: true, tun: () => rechnungWegwerfen(a.r()!) }] : []),
+    ...(a.r() && darf('rechnung', 'loeschen') ? [{ titel: 'Löschen …', zeichen: 'loeschen', gruppe: 'Löschen', rot: true, rechts: true, tun: () => loeschAssistent({ objekt: 'rechnung', id: a.r()!.id }) }] : []),
     // wie bisher: nur die Positionen mit Aufmaß in der gewählten Rechnung zeigen
     ...(a.r() && nachAufmass(a.r()!) ? [{ titel: 'Alle Positionen', zeichen: 'liste', gruppe: 'Zeigen', an: !nurRechnung(), tun: () => setNurRechnung(false) },
       { titel: `nur in ${rechnungKurz(a.r()!, a.rechnungen())}`, zeichen: 'aufmass', gruppe: 'Zeigen', an: nurRechnung(), tun: () => setNurRechnung(true) }] : []),

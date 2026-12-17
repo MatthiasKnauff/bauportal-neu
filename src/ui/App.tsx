@@ -1,4 +1,7 @@
 // Das Portal: Einrichtung, Anmeldung, Startseite mit den Kacheln und der Rahmen um jedes Modul (Kopfleiste, Reiter, Rückgängig).
+import { RegelAssistentFenster } from './regeln';
+import { LoeschAssistentFenster } from './baukasten/loeschassistent';
+import './avaloeschen';
 import { Zeichen, type Zeichenname } from './baukasten/zeichen';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { projektnummerVerwenden } from '../kern/werttext';
@@ -152,6 +155,7 @@ export function App() {
       <VergabeAufheben />
       <KorbNachUebernehmen />
       <MailAnAlleFenster />
+      <LoeschAssistentFenster /><RegelAssistentFenster />
       <DateiAktionenFenster />
       <SkizzeEinladenFenster />
       <Show when={bereit() && !einzelkarte && !miniLink}><SkizzeEinladungen /></Show>

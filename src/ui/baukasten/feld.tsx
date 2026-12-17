@@ -367,8 +367,10 @@ export function verweisNeu(f: Feld, onId: (id: string) => void): { titel: string
   const z = f.ziel ? modell(f.ziel) : undefined;
   // ein Feld „Firma“ legt eine Firma an (sonst entscheidet man im Fenster)
   const start = f.neuAnlegen ?? (z?.ausVerweisAnlegen ? { ...z.ausVerweisAnlegen, ...(f.name === 'firma' && z.felder.some((x) => x.name === 'art') ? { art: 'firma' } : {}) } : undefined);
+  // getippt wird Firma, Name oder E-Mail-Adresse (Wunsch 17.12.2026): eine Adresse kommt ins Feld E-Mail, sonst in den Namen
+  const feldFuer = (text: string) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim()) && z?.felder.some((x) => x.name === 'email') ? 'email' : z!.anzeigeFeld);
   return z && start && darf(z.name, 'schreiben') ? { titel: `als ${z.titel} anlegen …`,
-    tun: (text) => setNeuAuftrag({ objekt: z.name, start: { ...start, [z.anzeigeFeld]: text }, onId }) } : undefined;
+    tun: (text) => setNeuAuftrag({ objekt: z.name, start: { ...start, [feldFuer(text)]: text.trim() }, onId }) } : undefined;
 }
 
 /** Stellschraube „imProjekt“: zur Wahl stehen erst die Ziele, die im Projekt schon vorkommen – in diesem Feld früherer Einträge

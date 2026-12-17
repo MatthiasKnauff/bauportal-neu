@@ -1,5 +1,6 @@
 // Baustein „Detailkarte“ (Platz rechts): alle Felder eines Objekts, erzeugt aus dem Datenmodell.
 // Jede Änderung eines Feldes ist ein Befehl – sofort wirksam, mit Rückgängig.
+import { hatKette, loeschAssistent } from './loeschassistent';
 import { Kartenrahmen } from './kartenrahmen';
 import { neuAuftrag, setNeuAuftrag } from './neuimfenster';
 import { For, Show, createEffect, createMemo, createSignal, untrack, type JSX } from 'solid-js';
@@ -68,6 +69,8 @@ export const reiterFuerAlle: ((modell: ObjektModell, z: Zeile) => { titel: strin
 
 export function loesche(m: ObjektModell, z: Zeile): void {
   if (eigenesLoeschen[m.name]) { eigenesLoeschen[m.name]!(z); return; }
+  // hängt etwas daran (Kette aus den Verweisen mit „eltern“): der Löschassistent zeigt sie und nimmt sie auf Wunsch mit (17.12.2026)
+  if (hatKette({ objekt: m.name, id: z.id })) { loeschAssistent({ objekt: m.name, id: z.id }); return; }
   const name = objektname(m, z.werte);
   ausfuehren({ objekt: m.name, art: 'loeschen', objektId: z.id }, `„${name}“ löschen`);
   hinweis(`„${name}“ gelöscht.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });

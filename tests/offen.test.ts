@@ -257,3 +257,25 @@ test('Urlaubsantrag ohne Antwort: nach n Tagen ein Hinweis an die Person (wie bi
   assert.doesNotMatch(titel(5), /noch ohne Antwort/);
   assert.doesNotMatch(titel(0), /noch ohne Antwort/);
 });
+
+test('Regeln für „Alles offen“ (17.12.2026): erst eingerichtet, Pflicht, selbst zusammengesteckte Regeln', async () => {
+  const zt = await import('../src/module/post/zutun');
+  const heute = '2026-12-17';
+  const p = (key: string, regel: string | undefined, faellig = '', projekt = 'p1') => ({ key, art: 'rechnung' as const, titel: key, text: '', projekt, faellig, ziel: { objekt: 'rechnung', id: key }, regel });
+  const L = [p('r1', 'rechnungen', '2026-12-30'), p('e1', 'erinnerungen', heute), p('a1', undefined)];
+  const z = (id: string, werte: Werte) => ({ id, werte });
+  const o = { ich: 'ich', heute, meine: (pr: string) => pr === 'p1', zustand: [] };
+  // nicht eingerichtet: nur eigene Aufgaben und Erinnerungen
+  assert.deepEqual(zt.anwenden(L, zt.regelnFuer([], []), { ...o, eingerichtet: false }).map((x) => x.key), ['e1', 'a1']);
+  // Rechnungsprüfung ab Werk 7 Tage vorher: am 30.12. fällig, heute noch nicht; eigene Regel mit 14 Tagen zeigt sie
+  const ohne = zt.anwenden(L, zt.regelnFuer([], []), { ...o, eingerichtet: true });
+  assert.ok(!ohne.some((x) => x.key === 'r1'), 'ab Werk erst 7 Tage vorher');
+  const mit = zt.regelnFuer([], [], undefined, [z('zz', { regel: 'rechnungen', wie: 'mail', wert: 14, projekte: 'meine' })]);
+  assert.ok(zt.anwenden(L, mit, { ...o, eingerichtet: true }).some((x) => x.key === 'r1'), 'zusammengesteckt: 14 Tage vorher');
+  assert.equal(zt.punktWie(L[0]!, mit, { stufe: () => '', uebernommen: new Set(['r1']), kontext: o }), 'mail', 'die lauteste Variante meldet');
+  // Pflicht: das eigene „aus“ gilt nicht
+  const pf = zt.regelnFuer([z('b', { regel: 'rechnungen', wie: 'liste', pflicht: true })], [z('e', { regel: 'rechnungen', wie: 'aus' })]);
+  assert.equal(pf.rechnungen!.wie, 'liste'); assert.ok(pf.rechnungen!.pflicht);
+  const ohnePflicht = zt.regelnFuer([z('b', { regel: 'rechnungen', wie: 'liste' })], [z('e', { regel: 'rechnungen', wie: 'aus' })]);
+  assert.equal(ohnePflicht.rechnungen!.wie, 'aus');
+});

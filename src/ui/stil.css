@@ -2104,8 +2104,9 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 /* Mail je Empfänger:in (17.12.2026): Name als Knopf, ◀ ▶ blättern */
 .mail-an-liste .knopf-link { border: 0; background: none; font: inherit; color: var(--akzent); cursor: pointer; padding: 0; text-align: left; }
 .mail-an-liste .knopf-link.aktiv { font-weight: 600; text-decoration: underline; }
-.mail-blaettern { display: flex; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; }
-.mail-blaettern .abstand { flex: 1; }
+.mail-blaettern { display: flex; align-items: center; gap: calc(8 * var(--px)); }
+.mail-blaettern-titel { flex: 1; min-width: 0; }
+.mail-blaettern-knoepfe { gap: calc(8 * var(--px)); }
 .mail-an-dazu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: calc(8 * var(--px)); align-items: center; }
 .mail-an-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mail-an .pille { display: inline-flex; align-items: center; gap: calc(4 * var(--px)); }
@@ -3795,6 +3796,8 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .bt-seite:has(.bt-kopf-kompakt) .bt-schritt-handy { margin: 0; }
 .bt-seite:has(.bt-kopf-kompakt) .bt-schritt-handy .knopf { min-height: calc(40 * var(--px)); }
 .bt-seite:has(.bt-kopf-kompakt) .bt-kacheln { margin-top: 0; }
+/* die Kacheln füllen den Bildschirm bis unten (17.12.2026): die Seite ist eine Spalte, das Raster nimmt den Rest, alle Zeilen gleich hoch */
+.bt-seite:has(.bt-kopf-kompakt) .bt-kacheln { flex: 1 0 auto; grid-auto-rows: minmax(calc(90 * var(--px)), 1fr); }
 /* Angebot einlesen → gleich vergeben: Preise prüfen (16.12.2026) */
 .ae-preise { margin-top: calc(10 * var(--px)); } .ae-preise td.zahl .feld { margin: 0; } .ae-preise td.zahl input { width: calc(110 * var(--px)); text-align: right; }
 .ae-preise tr.geaendert td { background: var(--warn-hell, #fff7e0); } .ae-preise tfoot td { border-top: 2px solid var(--rand-stark); }
@@ -3852,3 +3855,44 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .oz-fehler { flex-basis: 100%; color: var(--gefahr); font-size: calc(12 * var(--px)); }
 /* „Bezug auf …“: Hinweis, solange die Bezugsposition gewählt wird (16.12.2026) */
 .lvt-bezugwahl { display: flex; align-items: center; gap: calc(8 * var(--px)); margin: 0 0 calc(6 * var(--px)); padding: calc(6 * var(--px)) calc(10 * var(--px)); border-radius: calc(6 * var(--px)); background: var(--akzent-hell); color: var(--akzent); font-size: calc(13 * var(--px)); }
+/* Löschassistent (17.12.2026): am Rechner die Kette als Bild (Spalten von links nach rechts), am Handy eingerückt */
+.la-bild { display: flex; gap: calc(10 * var(--px)); align-items: center; overflow-x: auto; padding: calc(6 * var(--px)) 0; }
+.la-spalte { display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
+.la-pfeil { color: var(--text-still); font-size: calc(18 * var(--px)); }
+.la-liste { display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
+.la-knoten { display: flex; gap: calc(8 * var(--px)); align-items: flex-start; border: 1px solid var(--rand); border-radius: var(--radius, 6px); padding: calc(8 * var(--px)) calc(10 * var(--px)); background: var(--flaeche); min-width: calc(170 * var(--px)); cursor: pointer; }
+.la-knoten.weg { border-color: var(--gefahr); background: var(--gefahr-hell); }
+.la-knoten.teil { border-style: dashed; border-color: var(--gefahr); }
+.la-knoten.hier { box-shadow: 0 0 0 2px var(--akzent); }
+.la-hier { color: var(--akzent); font-weight: 600; }
+
+/* Regeln für „Alles offen“ als Bausteine (17.12.2026, wie Blockly): je Regel ein Block, die Teile als farbige Stücke */
+.rb-liste { display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
+.rb-block { border: 1px solid var(--rand); border-left: calc(5 * var(--px)) solid var(--akzent); border-radius: var(--rund); background: var(--flaeche); padding: calc(8 * var(--px)) calc(10 * var(--px)); display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
+.rb-block.aus { border-left-color: var(--rand-stark); opacity: .65; }
+.rb-block.rb-eigen { border-left-color: var(--gut); border-style: dashed; border-left-style: solid; }
+.rb-schalter { display: flex; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; }
+.rb-pflicht { font-size: calc(11 * var(--px)); padding: 0 calc(6 * var(--px)); border-radius: var(--rund); background: var(--warn-hell); color: var(--text); border: 1px solid var(--warn); }
+.rb-satz { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); }
+.rb-teil { display: inline-flex; align-items: center; gap: calc(5 * var(--px)); padding: calc(3 * var(--px)) calc(8 * var(--px)); border-radius: var(--rund); background: var(--akzent-hell); }
+.rb-wenn { background: var(--akzent-hell); }
+.rb-und { background: var(--still-hell); }
+.rb-dann { background: var(--gut-hell); }
+.rb-melden { background: var(--warn-hell); }
+.rb-pflicht-wahl { background: transparent; border: 1px dashed var(--rand-stark); }
+.rb-wert.fest { font-weight: 600; }
+.rb-zahl { width: calc(56 * var(--px)); }
+.rb-fuer { display: inline-flex; flex-wrap: wrap; gap: calc(4 * var(--px)); align-items: center; }
+.rb-neu { align-self: flex-start; }
+.rb-fuer-alle { display: flex; flex-direction: column; gap: calc(6 * var(--px)); margin-bottom: calc(10 * var(--px)); }
+/* Assistent */
+.ra-wahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(220 * var(--px)), 1fr)); gap: calc(10 * var(--px)); margin-top: calc(10 * var(--px)); }
+.ra-karte { display: flex; flex-direction: column; gap: calc(4 * var(--px)); text-align: left; padding: calc(12 * var(--px)); border: 1px solid var(--rand); border-radius: var(--rund); background: var(--flaeche); cursor: pointer; }
+.ra-karte span { color: var(--text-still); }
+.ra-karte.aktiv { border-color: var(--akzent); box-shadow: 0 0 0 2px var(--akzent); }
+.ra-summe { margin: 0 0 calc(10 * var(--px)); padding-left: calc(18 * var(--px)); }
+.ra-hinweis { border: 1px solid var(--akzent); background: var(--akzent-hell); border-radius: var(--rund); padding: calc(10 * var(--px)) calc(12 * var(--px)); margin-bottom: calc(10 * var(--px)); }
+.ra-hinweis p { margin: calc(4 * var(--px)) 0 calc(8 * var(--px)); }
+.ra-hinweis.klein { padding: calc(6 * var(--px)) calc(10 * var(--px)); }
+.ra-uebersicht td.rot { color: var(--gefahr); }
+.ra-uebersicht td.still { color: var(--text-still); }

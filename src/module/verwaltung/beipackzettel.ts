@@ -44,6 +44,8 @@ export const benutzer: ObjektModell = {
       optionen: [{ wert: '', titel: 'nur an mich' }, { wert: 'bauleitung', titel: 'an mich und die Bauleitung des Projekts' }] },
     // Mails an mich (wie bisher „Keine Mails an mich“): Benachrichtigungen (Erinnerungen, automatische Mitteilungen) – was jemand selbst abschickt, kommt immer
     { name: 'mails', titel: 'Benachrichtigungen per Mail', art: 'auswahl', alsKnoepfe: true, gruppe: 'Benutzer', verborgen: true, optionen: [{ wert: '', titel: 'an' }, { wert: 'aus', titel: 'aus' }] },
+    // Regeln für „Alles offen“ (17.12.2026): an dem Tag den Assistenten durchlaufen – vorher zeigt „Alles offen“ nur eigene Aufgaben und Erinnerungen
+    { name: 'regeln_eingerichtet', titel: 'Regeln für „Alles offen“ eingerichtet am', art: 'datum', gruppe: 'Benutzer', verborgen: true },
     { name: 'mails_bis', titel: 'aus bis einschließlich (leer: bis ich sie wieder anschalte)', art: 'datum', gruppe: 'Benutzer', verborgen: true, wenn: { mails: ['aus'] } },
     { name: 'schritte_aus', titel: 'Bei „Schritt für Schritt“ ausgelassen', art: 'text', verborgen: true },
     // Ablage (Regel 10.12.2026): vor dem Speichern immer den gewählten Ordner zeigen, änderbar – für eindeutig zuzuordnende Dateien abschaltbar,
@@ -59,7 +61,7 @@ export const benutzer: ObjektModell = {
   ],
 };
 /** Was jede:r am eigenen Konto selbst einstellt (server: /api/konto/einstellung) – sonst ändert Benutzer nur die Verwaltung. */
-export const KONTO_FELDER = ['ablage_ohne_frage', 'ablage_nicht_fragen', 'funktion', 'telefon', 'mailsignatur', 'mailsignatur_html', 'erinnerung', 'mails', 'mails_bis', 'schritte_aus', 'neu_gesehen', 'bauvorlage', 'beruf', 'kammer', 'kammernr', 'eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage'];   // Bauvorlage: App Bauantrag · Posteingang: Post & Vorgänge   // Bauvorlage: Felder der App Bauantrag
+export const KONTO_FELDER = ['ablage_ohne_frage', 'ablage_nicht_fragen', 'funktion', 'telefon', 'mailsignatur', 'mailsignatur_html', 'erinnerung', 'mails', 'mails_bis', 'regeln_eingerichtet', 'schritte_aus', 'neu_gesehen', 'bauvorlage', 'beruf', 'kammer', 'kammernr', 'eingang_rhythmus', 'eingang_uhrzeit', 'eingang_tage'];   // Bauvorlage: App Bauantrag · Posteingang: Post & Vorgänge   // Bauvorlage: Felder der App Bauantrag
 
 export const recht: ObjektModell = {
   name: 'recht',

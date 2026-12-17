@@ -30,7 +30,7 @@ ok(/30 km/.test(await ort.getAttribute('placeholder')), 'Spalte Ort: Hinweis „
 await ort.fill('20 km'); await ort.press('Enter');
 for (let i = 0; i < 20 && (await namen()).join() !== 'Umkreis Bochum GmbH,Umkreis Essen GmbH'; i++) await a.waitForTimeout(1000);
 ok((await namen()).join() === 'Umkreis Bochum GmbH,Umkreis Essen GmbH', '20 km um die Baustelle (Essen): Bochum und Essen, nicht Berlin und kein unbekannter Ort – ' + (await namen()).join(', '));
-ok(/im Umkreis von 20 km um die Baustelle/.test(await a.locator('.filterkaesten').innerText()), 'Filterkasten: „im Umkreis von 20 km um die Baustelle“');
+ok(/\+20 km/.test(await a.locator('.filterkaesten').innerText()), 'Filterkasten: kurz „+20 km“ (17.12.2026)');
 ok(gefragt.length > 0 && gefragt.every((q) => !/Geheimstraße|GmbH|Musterweg/.test(q)), 'zum Kartendienst nur PLZ und Ort: ' + [...new Set(gefragt)].join(' | '));
 // im Suchfeld: „500 km“ → Vorschlag Ort
 await a.locator('.filterkaesten .filter-x').first().click(); await a.waitForTimeout(300);
@@ -46,6 +46,6 @@ ok((await namen()).join() === 'Umkreis Essen GmbH', '„+10km“: nur Essen (Boc
 await ort.fill('Berlin + 50 km'); await ort.press('Enter');
 for (let i = 0; i < 20 && (await namen()).join() !== 'Umkreis Berlin GmbH'; i++) await a.waitForTimeout(1000);
 ok((await namen()).join() === 'Umkreis Berlin GmbH', '„Berlin + 50 km“: um Berlin – ' + (await namen()).join(', '));
-ok(/im Umkreis von 50 km um Berlin/.test(await a.locator('body').innerText()), 'Filterkasten: „im Umkreis von 50 km um Berlin“');
+ok(/Berlin \+50 km/.test(await a.locator('.filterkaesten').innerText()), 'Filterkasten: „Berlin +50 km“');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close(); srv.close();

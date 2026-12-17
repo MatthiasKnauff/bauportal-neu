@@ -8,6 +8,8 @@ export interface Schritt { titel: string; inhalt: () => JSX.Element }
 /** wahl: Schritte auslassen (wie bisher „Schritte wählen“ ⚙ je Benutzer:in) – aus: die Titel der ausgelassenen, setzen: speichert sie. */
 export function Schrittweise(p: { knopf: string; titel: string; schritte: Schritt[]; steuer?: (oeffnen: () => void, waehlen: () => void) => void;
   onZu?: () => void;   // das Fenster ist zu (Fertig, Abbrechen)
+  /** Stellschraube (17.12.2026, Regel-Assistent): „Fertig“ im letzten Schritt tut noch etwas (z. B. freigeben) – mit eigenem Text */
+  fertig?: { text: string; tun: () => void };
   wahl?: { aus: () => string[]; setzen: (aus: string[]) => void } }) {   // mit steuer: Knopf steht woanders (Menüleiste)
   const [nr, setNrRoh] = createSignal<number | null>(null);
   const setNr = (n: number | null) => { setNrRoh(n); if (n === null) p.onZu?.(); };
@@ -27,7 +29,7 @@ export function Schrittweise(p: { knopf: string; titel: string; schritte: Schrit
             <button class="knopf" onClick={() => setNr(null)}>Schließen</button>
             <span class="knopf-paar">
               <button class="knopf" disabled={nr() === 0} onClick={() => setNr(nr()! - 1)}>‹ Zurück</button>
-              <button class="knopf haupt" onClick={() => { if (!letzter()) { setNr(nr()! + 1); return; } setNr(null); }}>{letzter() ? 'Fertig' : 'Weiter ›'}</button>
+              <button class="knopf haupt" onClick={() => { if (!letzter()) { setNr(nr()! + 1); return; } p.fertig?.tun(); setNr(null); }}>{letzter() ? p.fertig?.text ?? 'Fertig' : 'Weiter ›'}</button>
             </span>
           </>}>
           {waehlen() ? (

@@ -7,7 +7,8 @@ import type { Vorlage, Zeile } from '../kern/befehl';
 import { BUERO_ID, MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import { alsVorlage, anhaengeVon, anhangText, anredeVon, passtAnmeldung, vorlageEinsetzen, type Anhang } from '../module/verwaltung/versand';
 import { Detailkarte } from './baukasten/detailkarte';
-import { FeldEingabe } from './baukasten/feld';
+import { FeldEingabe, verweisNeu } from './baukasten/feld';
+import type { Feld } from '../kern/modell';
 import { gilt, type Werte } from '../kern/modell';
 import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
 import { Dialog } from './baukasten/dialog';
@@ -160,6 +161,8 @@ export interface MailAuftrag {
   jeEmpfaenger?: boolean;
 }
 const [mailAn, setMailAn] = createSignal<MailAuftrag | null>(null);
+/** dasselbe „als Kontakt anlegen“ wie in jedem Kontaktfeld (Baustein verweisNeu) */
+const KONTAKT_FELD: Feld = { name: 'kontakt', titel: 'Kontakt', art: 'verweis', ziel: 'kontakt' };
 /** „Mail an alle“ für gewählte Kontakte öffnen (je Kontakt eine eigene Mail, {anrede} wird ersetzt). */
 export const mailAnAlle = (ids: string[], titel = 'Mail an alle', projekt?: string) => setMailAn({ ids, projekt, titel });
 /** Derselbe Dialog mit allen Stellschrauben (z. B. Unterlagen an Bieter:innen). */
@@ -272,11 +275,13 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
               <div class="mail-an-liste">
                 <For each={mitAdresse()}>{(k) => <label><input type="checkbox" checked={gewaehlt().has(k.id)} onChange={() => umschalten(k.id)} /> <Show when={a.jeEmpfaenger} fallback={<span class="mail-an-name">{String(k.werte.name ?? '')}</span>}>
                   <button type="button" class="knopf-link mail-an-name" classList={{ aktiv: offen()?.id === k.id }} title="Mail an diese Empfänger:in ansehen und ändern" onClick={() => setZeige(k.id)}>{String(k.werte.name ?? '')}{eigene()[k.id] ? ' ✎' : ''}</button></Show> <small class="still-text">{adresse(k)}</small></label>}</For>
-                <For each={freie()}>{(x) => <span class="pille">{x}<button type="button" class="knopf klein still" aria-label={`${x} herausnehmen`} onClick={() => setFreie((l) => l.filter((y) => y !== x))}>✕</button></span>}</For>
+                <For each={freie()}>{(x) => <span class="pille">{x}<Show when={verweisNeu(KONTAKT_FELD, () => {})}><button type="button" class="knopf klein still" title="Als Kontakt in die Adressen" aria-label={`${x} als Kontakt anlegen`}
+                  onClick={() => verweisNeu(KONTAKT_FELD, (id) => { setFreie((l) => l.filter((y) => y !== x)); kontaktDazu(id); })!.tun(x)}>＋ Kontakt</button></Show><button type="button" class="knopf klein still" aria-label={`${x} herausnehmen`} onClick={() => setFreie((l) => l.filter((y) => y !== x))}>✕</button></span>}</For>
               </div>
             </Show>
             <div class="mail-an-dazu">
-              <Auswahlliste titel="Kontakt aus den Adressen" platzhalter="＋ Kontakt aus den Adressen …" optionen={waehlbar()} wert={null} onWert={kontaktDazu} />
+              {/* Firma, Name oder E-Mail eintippen – gibt es sie nicht, „als Kontakt anlegen …“ (17.12.2026, wie in jedem Kontaktfeld) */}
+              <Auswahlliste titel="Kontakt aus den Adressen" platzhalter="＋ Kontakt aus den Adressen …" optionen={waehlbar()} wert={null} onWert={kontaktDazu} neu={verweisNeu(KONTAKT_FELD, kontaktDazu)} />
               <div class="feld"><input type="email" aria-label="Weitere Adresse" placeholder="Weitere Adresse, z. B. name@firma.de" value={neueAdresse()} onInput={(e) => setNeueAdresse(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); adresseDazu(); } }} /></div>
               <button type="button" class="knopf" disabled={!neueAdresse().trim()} onClick={adresseDazu}>Dazu</button>
             </div>
@@ -288,10 +293,12 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
             <button type="button" class="knopf klein" aria-label="Vorherige Mail" onClick={() => blaettern(-1)}>◀</button>
             <span class="mail-blaettern-titel">{offen() ? <>Mail an <b>{String(offen()!.werte.name ?? '')}</b> ({stelle() + 1} von {mit().length}){eigene()[offen()!.id] ? ' · eigens geändert' : ''}</> : <>Vorlage für alle ({mit().length} {mit().length === 1 ? 'Mail' : 'Mails'})</>}</span>
             <button type="button" class="knopf klein" aria-label="Nächste Mail" onClick={() => blaettern(1)}>▶</button>
-            <Show when={offen() && eigene()[offen()!.id]}><button type="button" class="knopf klein still" onClick={() => { const id = offen()!.id; setEigene((e) => { const n = { ...e }; delete n[id]; return n; }); }}>↺ wie die Vorlage</button></Show>
-            <span class="abstand" />
+          </div>
+          {/* Knöpfe immer in der Zeile darunter, der Pfeil ▶ steht ganz rechts – nichts springt beim Blättern (17.12.2026) */}
+          <div class="reihe mail-blaettern-knoepfe">
             <Show when={offen()} fallback={<button type="button" class="knopf klein" onClick={() => setZeige(null)}>Mails ansehen</button>}>
               <button type="button" class="knopf klein" onClick={() => setZeige('vorlage')}>Vorlage für alle bearbeiten</button></Show>
+            <Show when={offen() && eigene()[offen()!.id]}><button type="button" class="knopf klein still" onClick={() => { const id = offen()!.id; setEigene((e) => { const n = { ...e }; delete n[id]; return n; }); }}>↺ wie die Vorlage</button></Show>
           </div>
           <Show when={offen() && eigene()[offen()!.id]}><p class="still-text klein-text">Diese Mail ist eigens geändert – Änderungen an der Vorlage gelten für sie nicht mehr.</p></Show>
         </Show>

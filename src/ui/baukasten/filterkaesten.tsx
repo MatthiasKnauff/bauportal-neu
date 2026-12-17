@@ -65,7 +65,7 @@ export function Filterkaesten(p: { bedingung: Bedingung; arten: FilterArt[]; onA
                 <Show when={k() > 0}><button type="button" class="filter-op" title="Verknüpfung innerhalb – Klick: ODER ↔ UND" onClick={() => p.onAendern(opWechseln(p.bedingung, i()))}>{wort(g.op)}</button></Show>
                 <span class="filterwert" classList={{ nicht: v.nicht }}>
                   <button type="button" class="filterwert-text" aria-pressed={v.nicht} title={v.nicht ? 'NICHT – Klick: wieder einschließen' : 'Klick: NICHT (ausschließen)'} onClick={() => p.onAendern(nichtWechseln(p.bedingung, i(), k()))}>
-                    {v.nicht ? 'nicht ' : ''}{wertText(v, (w) => titel(g.art, w))}
+                    {v.nicht ? 'nicht ' : ''}{wertText(v, (w) => titel(g.art, w), true)}
                   </button>
                   <button type="button" class="filter-x" aria-label={`${titel(g.art, v.w)} aus dem Filter nehmen`} title="Aus dem Filter nehmen" onClick={() => p.onAendern(wertWeg(p.bedingung, i(), k()))}>✕</button>
                 </span>

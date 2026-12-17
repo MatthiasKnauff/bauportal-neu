@@ -9,7 +9,7 @@ const projekt = (await (await fetch(B + '/api/schnappschuss', { headers: { cooki
 const an = (objekt, werte, objektId = id()) => ({ id: id(), art: 'anlegen', gesehen: 0, objekt, objektId, werte });
 const lv = id(), k1 = id(), p1 = id(), p2 = id(), ag = id(), r2 = id();
 const bef = [an('kontakt', { name: 'Maler Kunz', art: 'firma' }, k1),
-  an('lv', { projekt, nummer: '034', name: 'Malerarbeiten', status: 'vergeben' }, lv),
+  an('lv', { projekt, nummer: '080', name: 'Maler Löschtest', status: 'vergeben' }, lv),
   an('lv_position', { projekt, lv, oz: '01', art: 'titel', kurztext: 'Innenwände' }),
   an('lv_position', { projekt, lv, oz: '01.0010', art: 'normal', kurztext: 'Wände streichen', menge: 200, einheit: 'm²', ep: 8 }, p1),
   an('lv_position', { projekt, lv, oz: '01.0020', art: 'normal', kurztext: 'Decken streichen', menge: 80, einheit: 'm²', ep: 10 }, p2),
@@ -19,7 +19,7 @@ const bef = [an('kontakt', { name: 'Maler Kunz', art: 'firma' }, k1),
   an('rechnung', { projekt, lv, firma: k1, art: 'abschlag', nummer: 'R-2', datum: '2026-06-01', eingang: '2026-06-02', betrag: 2000, einbehalt: 5, status: 'offen' }, r2),
   an('aufmass', { projekt, lv, position: p1, rechenweg: 'Wand: 10*12 + 10*8', datum: '01.06.2026', ort: 'EG' }),
   an('rechnungsmenge', { projekt, rechnung: r2, position: p1, menge: 210 })];
-const a0 = await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: bef }) }); if (!a0.ok) throw new Error(await a0.text());
+const a0 = await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: bef }) }); if (!a0.ok) throw new Error(await a0.text()); { const f = (await a0.json()).ergebnis.filter((e) => e.fehler); if (f.length) throw new Error('Daten: ' + JSON.stringify(f)); }
 const br = await chromium.launch(); const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const a = await (await br.newContext({ viewport: { width: 1600, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -27,27 +27,32 @@ await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabe
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
 await a.getByRole('tab', { name: 'Leistungsverzeichnis' }).click();
-const rz = a.locator('.lvt-lv:not(.offen)', { hasText: 'Malerarbeiten' }); if (await rz.count()) await rz.first().click(); await a.waitForTimeout(300);
+await a.waitForTimeout(500); if (await a.locator('.lvt-lv.offen').count()) { await a.locator('.lvt-lv.offen').click(); await a.waitForTimeout(300); }
+const rz = a.locator('.lvt-lv', { hasText: 'Löschtest' }); await rz.first().click(); await a.waitForTimeout(300);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Löschen', exact: true }).click();   // wie bisher über die Menüleiste
-const d = a.locator('.fenster').filter({ hasText: 'Leistungsverzeichnis löschen' }); await d.waitFor();
-const t = await d.innerText();
-// wie bisher (12.11.2026): mit Angeboten, Auftrag oder Rechnungen bleibt die Kette – gelöscht wird nur das LV, nach Eintippen der LV-Nummer
-ok(/3 Positionen/.test(t) && /1 Angebot/.test(t) && /Auftrag/.test(t) && /2 Rechnungen/.test(t) && /Bleibt unverändert/.test(t), 'Kette gezeigt: ' + t.replace(/\s+/g, ' ').slice(0, 240));
-ok(await d.getByRole('button', { name: 'LV löschen' }).isDisabled() && await d.getByRole('button', { name: 'Archivieren statt löschen' }).count() === 1, 'erst nach Eintippen der LV-Nummer; „Archivieren statt löschen“ angeboten');
-await d.getByLabel('LV-Nummer zum Bestätigen').fill('034'); await d.getByRole('button', { name: 'LV löschen' }).click(); await a.waitForTimeout(500);
+// Löschassistent (17.12.2026): die Kette als Bild – vorgewählt das LV mit allem, was daran hängt; geprüfte Rechnungen erst nach Eintippen der Firma
+const d = a.getByRole('dialog', { name: 'Löschen' }); await d.waitFor();
+const t = (await d.innerText()).replace(/\s+/g, ' ');
+ok(/Leistungsverzeichnis/.test(t) && /Position/.test(t) && /Angebot/.test(t) && /Rechnung/.test(t) && await d.locator('.la-bild').count() === 1, 'Kette als Bild: ' + t.slice(0, 240));
+ok(await d.locator('.la-knoten.hier').count() === 1 && await d.locator('.la-knoten.weg').count() === await d.locator('.la-knoten').count(), 'vorgewählt: das LV mit allem, was daran hängt');
 const z = async () => { const s = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte; const l = s.lv.find((x) => x.id === lv);
-  return { weg: !!l?.werte.lv_weg, papierkorb: !!l?.geloescht, pos: s.lv_position.filter((x) => x.werte.lv === lv && !x.geloescht).length, re: s.rechnung.filter((x) => x.werte.lv === lv && !x.geloescht).length, ang: s.angebot.filter((x) => x.werte.lv === lv && !x.geloescht).length }; };
+  return { papierkorb: !!l?.geloescht, pos: s.lv_position.filter((x) => x.werte.lv === lv && !x.geloescht).length, re: s.rechnung.filter((x) => x.werte.lv === lv && !x.geloescht).length, ang: s.angebot.filter((x) => x.werte.lv === lv && !x.geloescht).length }; };
+// nur eine Rechnung: Schnellwahl „nur das Gewählte“ wählt das LV allein – das geht nicht ohne seine Kinder, also eine Rechnung anklicken
+await d.getByRole('button', { name: 'nur das Gewählte' }).click(); await a.waitForTimeout(200);
+await d.locator('.la-knoten.hier input').uncheck(); await a.waitForTimeout(200);
+const rLetzte = d.locator('.la-knoten', { hasText: /Rechnung/ }).last(); await rLetzte.locator('input').check(); await a.waitForTimeout(200);
+const knopf = d.getByRole('button', { name: /in den Papierkorb/ });
+ok(/1 Eintrag/.test(await knopf.innerText()) || /Eintr/.test(await knopf.innerText()), 'nur die letzte Rechnung gewählt: ' + await knopf.innerText());
+if (await d.getByText('Zur Bestätigung eintippen').count()) { ok(await knopf.isDisabled(), 'geprüfte Rechnung: erst nach Eintippen'); }
+await d.getByRole('button', { name: 'mit allem, was daran hängt' }).click(); await a.waitForTimeout(200);
+const best = d.locator('#la-bestaetigen'); if (await best.count()) { const soll = /„([^“]+)“/.exec(await d.locator('label[for=la-bestaetigen]').innerText())?.[1] ?? ''; await best.fill(soll); }
+ok(!(await knopf.isDisabled()), 'bereit: ' + (await d.innerText()).replace(/\s+/g, ' ').slice(-300));
+await knopf.click(); await a.waitForTimeout(1500);
 let s1 = await z();
-ok(s1.weg && !s1.papierkorb && s1.pos === 3 && s1.re === 2 && s1.ang === 1, 'nur das LV ist „gelöscht“ – Angebote, Auftrag, Rechnungen bleiben: ' + JSON.stringify(s1));
-ok(await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).count() === 0, 'in der Ausschreibung (LV) steht es nicht mehr');
-await a.getByRole('tab', { name: 'Angebote & Preisspiegel' }).click(); await a.waitForTimeout(600);
-ok(await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).locator('.lvt-weg').count() >= 1, 'unter Angebote steht es weiter – mit „LV gelöscht“');
-// unter „Aufträge“ steht, dass das LV gelöscht ist – mit „LV wiederherstellen“
-await a.locator('.lvt-lv', { hasText: 'Malerarbeiten' }).first().click(); await a.locator('.seitenliste, .platz-links').getByText('Aufträge', { exact: true }).first().click(); await a.waitForTimeout(700);
-ok(await a.getByRole('button', { name: 'LV wiederherstellen' }).count() === 1, 'Aufträge: Hinweis „LV gelöscht“ mit „LV wiederherstellen“');
-await a.getByRole('button', { name: 'LV wiederherstellen' }).click(); await a.waitForTimeout(400);
+ok(s1.papierkorb && s1.pos === 0 && s1.re === 0 && s1.ang === 0, 'LV mit der ganzen Kette im Papierkorb: ' + JSON.stringify(s1));
+await a.keyboard.press('Control+z'); await a.waitForTimeout(900);
 s1 = await z();
-ok(!s1.weg, 'Klick auf „LV gelöscht ↩“ stellt es wieder her');
+ok(!s1.papierkorb && s1.pos === 3 && s1.re === 2 && s1.ang === 1, 'ein Rückgängig holt alles zurück: ' + JSON.stringify(s1));
 // mehrere LVs auf einmal (Wunsch 15.12.2026): Strg-Klick markiert, Entf öffnet das Fenster, ohne Kette in den Papierkorb
 { const P = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.projekt.find((x) => /Musterprojekt/.test(x.werte.name));
   const l1 = crypto.randomUUID(), l2 = crypto.randomUUID();

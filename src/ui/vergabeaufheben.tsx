@@ -7,8 +7,9 @@
 import { Show, createSignal, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { Dialog } from './baukasten/dialog';
+import { loeschAssistent } from './baukasten/loeschassistent';
 import { ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
-import { darf, ich } from './unterbau/api';
+import { darf } from './unterbau/api';
 import { jsonAus } from '../kern/werttext';
 import { hinweis } from './unterbau/meldungen';
 
@@ -84,9 +85,8 @@ function Fenster(p: { lv: string }) {
 // Positionen. Das LV aus der Ausschreibung bleibt. Rechnungen bleiben auch, haben danach aber keinen Auftrag mehr (Warnung vorher). Was gelöscht
 // wurde, merkt sich das LV (auftrag_weg) – „Auftrag wiederherstellen“ holt es zurück.
 type AuftragWeg = { angebot: string; datum?: string; nachtraege: string[]; positionen: string[]; wann: string };
-const [loeschenOffen, setLoeschenOffen] = createSignal<string | null>(null);
-/** Auftrag löschen (Aufträge) – fragt immer nach, mit Rechnungen mit Warnung. */
-export const auftragLoeschen = (lv: Zeile): void => { if (beauftragt(lv.id)) setLoeschenOffen(lv.id); };
+/** Auftrag löschen (Aufträge): der Löschassistent (17.12.2026) am beauftragten Angebot – Nachträge und Rechnungen hängen daran und gehen auf Wunsch mit. */
+export const auftragLoeschen = (lv: Zeile): void => { const a = beauftragt(lv.id); if (a) loeschAssistent({ objekt: 'angebot', id: a.id }); };
 export const geloeschterAuftrag = (lv: Zeile | undefined): AuftragWeg | undefined => (lv?.werte.auftrag_weg ? jsonAus<AuftragWeg>(lv.werte.auftrag_weg, undefined as unknown as AuftragWeg) : undefined);
 export function auftragWiederherstellen(lv: Zeile): void {
   const w = geloeschterAuftrag(lv); if (!w) return;
@@ -97,35 +97,6 @@ export function auftragWiederherstellen(lv: Zeile): void {
     { objekt: 'lv', art: 'aendern', objektId: lv.id, werte: { status: 'vergeben', auftrag_weg: null } }], 'Auftrag wiederherstellen');
   hinweis(`Der Auftrag an ${name(sicht.angebot?.[w.angebot]?.werte.bieter)} ist wieder da – mit Nachträgen.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
 }
-function LoeschenFenster(p: { lv: string }) {
-  const lv = () => sicht.lv?.[p.lv], a = () => beauftragt(p.lv);
-  const nt = () => lebendeMit('nachtrag', 'lv', p.lv);
-  const pos = () => { const n = new Set(nt().map((x) => x.id)); return lebende('lv_position').filter((q) => q.werte.lv === p.lv && n.has(String(q.werte.nachtrag ?? ''))); };
-  const rechnungen = () => lebendeMit('rechnung', 'lv', p.lv).length;
-  const zu = () => setLoeschenOffen(null);
-  const los = () => { const l = lv(), x = a(); zu(); if (!l || !x) return;
-    const w: AuftragWeg = { angebot: x.id, datum: x.werte.auftragsdatum ? String(x.werte.auftragsdatum) : undefined, nachtraege: nt().map((n) => n.id), positionen: pos().map((q) => q.id),
-      wann: `${new Date().toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })} · ${ich().name}` };
-    ausfuehrenMehrere([
-      ...w.positionen.map((id) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: id })),
-      ...w.nachtraege.map((id) => ({ objekt: 'nachtrag', art: 'loeschen' as const, objektId: id })),
-      { objekt: 'angebot', art: 'aendern', objektId: x.id, werte: { beauftragt: false, auftragsdatum: null } },
-      { objekt: 'lv', art: 'aendern', objektId: l.id, werte: { status: 'versendet', auftrag_weg: JSON.stringify(w) } }], `Auftrag an ${name(x.werte.bieter)} löschen`);
-    hinweis(`Der Auftrag an ${name(x.werte.bieter)} ist gelöscht – das LV bleibt. „Auftrag wiederherstellen“ unter „Aufträge“ holt ihn zurück.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
-  return (
-    <Dialog titel="Auftrag löschen" breite={600} onAbbrechen={zu}
-      knoepfe={<><button type="button" class="knopf" onClick={zu}>Abbrechen</button><button type="button" class="knopf gefahr" onClick={los}>Auftrag löschen</button></>}>
-      <p>Auftrag an <b>{name(a()?.werte.bieter)}</b> löschen?</p>
-      <div class="lv-kette-spalten">
-        <div class="weg"><b>Wird gelöscht</b><ul><li>der Auftrag (die Beauftragung)</li>
-          <Show when={nt().length}><li>{nt().length} {nt().length === 1 ? 'Nachtrag' : 'Nachträge'}{pos().length ? ` mit ${pos().length} ${pos().length === 1 ? 'Position' : 'Positionen'}` : ''}</li></Show></ul></div>
-        <div class="bleibt"><b>Bleibt</b><ul><li>das LV aus der Ausschreibung mit den Angeboten</li><Show when={rechnungen()}><li>{rechnungen()} {rechnungen() === 1 ? 'Rechnung' : 'Rechnungen'}</li></Show></ul></div>
-      </div>
-      <Show when={rechnungen()}><p class="hinweis-kasten">Achtung: {rechnungen() === 1 ? 'Die Rechnung hat' : `Die ${rechnungen()} Rechnungen haben`} danach keinen Auftrag mehr.</p></Show>
-      <p class="still-text klein-text">„Rückgängig“ oder „Auftrag wiederherstellen“ (unter „Aufträge“) holt den Auftrag mit seinen Nachträgen zurück.</p>
-    </Dialog>
-  );
-}
 /** Über Aufträge, Aufmaßprüfung und Rechnungen, solange der Auftrag gelöscht ist – mit „Auftrag wiederherstellen“. */
 export function AuftragWegHinweis(p: { lv: Zeile | undefined }): JSX.Element {
   return <Show when={!beauftragt(p.lv?.id ?? '') && geloeschterAuftrag(p.lv)}>{(w) =>
@@ -134,5 +105,5 @@ export function AuftragWegHinweis(p: { lv: Zeile | undefined }): JSX.Element {
 }
 /** Einmal in der App eingehängt. */
 export function VergabeAufheben() {
-  return <><Show when={offen()} keyed>{(id) => <Fenster lv={id} />}</Show><Show when={loeschenOffen()} keyed>{(id) => <LoeschenFenster lv={id} />}</Show></>;
+  return <><Show when={offen()} keyed>{(id) => <Fenster lv={id} />}</Show></>;
 }

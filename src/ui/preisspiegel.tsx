@@ -19,6 +19,7 @@ import { gaebEinlesen } from './uebernahme';
 import { angebotEinlesenOeffnen } from './angeboteinlesen';
 import { lvWaehlen } from './avakopf';
 import { projektId } from './projekt';
+import { loeschAssistent } from './baukasten/loeschassistent';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { druckOeffnen } from './druck';
 import { NICHT_GRUENDE } from '../module/ava/beipackzettel';
@@ -159,6 +160,9 @@ export function Preisspiegel(m: Mitte): JSX.Element {
       { titel: 'Eröffnungsprotokoll …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => druckOeffnen('ava.eroeffnung', lv()!.id) },
       { titel: 'Vergabevorschlag …', hinweis: ang().length ? undefined : 'erst mit Angeboten', gesperrt: !ang().length, tun: () => druckOeffnen('ava.vergabevorschlag', lv()!.id) },
       { titel: 'LV …', tun: () => druckOeffnen('ava.lv', lv()!.id) }]) }] : []),
+    // Löschen … (17.12.2026): oben rechts wie überall – die rechts gewählte Bieter:in, sonst das LV, im Löschassistenten
+    ...(lv() && darf('angebot', 'loeschen') ? [{ titel: 'Löschen …', zeichen: 'loeschen', gruppe: 'Löschen', rot: true, rechts: true,
+      tun: () => { const a = ang().find((x) => x.id === psAngebot()); loeschAssistent(a ? { objekt: 'angebot', id: a.id } : { objekt: 'lv', id: lv()!.id }); } }] : []),
     ...((lv() || projektId()) && darf('angebot', 'schreiben') ? [{ titel: 'Import', zeichen: 'import', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, [
       { titel: 'GAEB-Angebot (X84) …', gesperrt: !lv(), tun: () => gaebEinlesen(String(lv()!.werte.projekt), lv()!.id) },
       { titel: 'Angebot aus PDF, Scan, Foto, Word oder Excel …', gesperrt: !!lv() && !darfPreise(), tun: einlesen }]) }] : []),

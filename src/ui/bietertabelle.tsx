@@ -2,7 +2,7 @@
 // die Einzelheiten auf: Ansprechperson und E-Mail-Adresse, Anrede, Stand mit „zugesagt bis“ bzw. Grund, Telefonnotizen (höchstens 10)
 // mit „📞 angerufen“ und nächstem Anruf. Ein Baustein für „Versand & Rücklauf“ (ein LV) und „Nachverfolgen“ (alle LVs).
 import { For, Show, createSignal, type JSX } from 'solid-js';
-import type { Vorlage, Zeile } from '../kern/befehl';
+import type { Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { RUECKMELDUNGEN } from '../module/ava/beipackzettel';
 import { anredeFuer, personenAus, type Person } from '../module/ava/bieterversand';
@@ -14,9 +14,10 @@ import { spaltenwahl } from './baukasten/spalten';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { Zeichen } from './baukasten/zeichen';
 import { name, lvName } from './avadaten';
-import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
+import { ausfuehren, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung } from './unterbau/api';
 import { alsFensterOeffnen } from './baukasten/detailkarte';
+import { loeschAssistent } from './baukasten/loeschassistent';
 import { hinweis } from './unterbau/meldungen';
 import { datumKurz as kurz, heuteIso } from '../kern/datum';
 import { nummerUndName, projektNummer, projektTitel } from '../kern/werttext';
@@ -57,13 +58,8 @@ export function notizAnlegen(a: Zeile, text: string): void {
 /** Bieter:in aus dem LV nehmen: Angebot mit Preisen und Notizen in den Papierkorb – ein Rückgängig für alles. Schon angeschrieben:
  *  wie bisher auf Wunsch gleich eine Mail „Bitte nicht beachten“ (über den Mail-Dialog, gesendet wird erst dort). */
 export function bieterEntfernen(e: MouseEvent, a: Zeile, bitteNichtBeachten: (a: Zeile) => void): void {
-  if (a.werte.beauftragt === true) { hinweis('Die beauftragte Bieter:in lässt sich erst nach „Vergabe aufheben“ entfernen.', { art: 'fehler' }); return; }
-  const weg = () => {
-    ausfuehrenMehrere([...lebendeMit('angebot_preis', 'angebot', a.id).map((x) => ({ objekt: 'angebot_preis', art: 'loeschen' as const, objektId: x.id })),
-      ...notizenVon(a).map((x) => ({ objekt: 'telefonnotiz', art: 'loeschen' as const, objektId: x.id })),
-      { objekt: 'angebot', art: 'loeschen', objektId: a.id }] as Vorlage[], `${name(a.werte.bieter)} entfernt`);
-    hinweis(`${name(a.werte.bieter)} entfernt – rückgängig mit Strg+Z. In den Adressen bleibt die Firma.`);
-  };
+  // der Löschassistent (17.12.2026): Angebot mit Preisen und Notizen – beauftragt auch Nachträge und Rechnungen, wenn gewünscht
+  const weg = () => loeschAssistent({ objekt: 'angebot', id: a.id });
   if (!a.werte.angeschrieben) { weg(); return; }
   zeigeMenue(e, [{ titel: `Entfernen (angeschrieben am ${datum(a.werte.angeschrieben)})`, gefahr: true, tun: weg },
     { titel: 'Entfernen und „Bitte nicht beachten“ senden …', gefahr: true, tun: () => { bitteNichtBeachten(a); weg(); } }]);

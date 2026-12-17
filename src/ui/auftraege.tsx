@@ -95,8 +95,8 @@ export function Auftraege(m: Mitte): JSX.Element {
       { titel: 'Bauvertrag', zeichen: 'vertrag', gruppe: 'Vertrag', tun: bauvertrag },
       { titel: 'Auftragsschreiben', zeichen: 'brief', gruppe: 'Vertrag', tun: () => { const id = bauvertragVon(auftrag()!); if (id) druckOeffnen('ava.auftragsschreiben', id); } },
       ...(darf('lv', 'schreiben') ? [{ titel: 'Vergabe aufheben', zeichen: 'zurueck', gruppe: 'Vertrag', tun: () => vergabeAufheben(lv()!) },
-        // Löschen unter Aufträge (12.12.2026): nur der Auftrag mit seinem Baum – das LV bleibt, Rechnungen mit Warnung
-        { titel: 'Auftrag löschen', zeichen: 'loeschen', gruppe: 'Vertrag', rot: true, tun: () => auftragLoeschen(lv()!) }] : [])] : []),
+        // Löschen … (17.12.2026): oben rechts wie überall – der Löschassistent am beauftragten Angebot
+        { titel: 'Löschen …', zeichen: 'loeschen', gruppe: 'Löschen', rot: true, rechts: true, tun: () => auftragLoeschen(lv()!) }] : [])] : []),
     // Nachträge einfach oder mit Prüfablauf (wie bisher je Projekt) – gilt für alle LVs des Projekts, die nichts eigenes haben
     ...(lv() && auftrag() && darf('projekt', 'schreiben') ? (['einfach', 'pruefung'] as const).map((w) => ({ titel: w === 'einfach' ? 'einfach' : 'mit Prüfablauf', zeichen: w === 'einfach' ? 'liste' : 'pruefung', gruppe: 'Nachträge',
       an: pruefablaufFuer(lv()!.id) === (w === 'pruefung'), tun: () => ausfuehren({ objekt: 'projekt', art: 'aendern', objektId: String(lv()!.werte.projekt), werte: { lv_nachtrag_ablauf: w } }, `Nachträge ${w === 'einfach' ? 'einfach' : 'mit Prüfablauf'}`) })) : []),

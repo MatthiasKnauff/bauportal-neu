@@ -10,7 +10,7 @@ await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabe
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 let S = await snap();
-const lv = S.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name));
+const lv = S.lv.find((x) => !x.geloescht && x.werte.nummer === '034');
 const ang = S.angebot.filter((x) => !x.geloescht && x.werte.lv === lv.id);
 await a.request.post(B + '/api/befehle', { data: { befehle: [
   ...ang.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'angebot', art: 'aendern', objektId: x.id, werte: { angeschrieben: null, eingang: null, beauftragt: false } })),
@@ -46,7 +46,7 @@ ok(/2 Dateien/.test(await u.locator('h3').innerText()), 'GAEB aus');
 // Online-Angebot hier sichtbar und schaltbar (06.12.2026) – zählt nicht als Datei
 { const z = u.getByRole('checkbox', { name: /Online-Angebot/ }); ok(await z.count() === 1 && !(await z.isChecked()), 'Online-Angebot: Häkchen bei den Unterlagen, aus (14.12.2026: einmal für alle LVs)');
   await z.check(); await a.waitForTimeout(400);
-  ok((await snap()).lv.find((x) => x.id === lv.id).werte.online_angebot === true, 'eingeschaltet: am LV gespeichert');
+  { const w = (await snap()).lv.find((x) => x.id === lv.id).werte; ok(w.online_angebot === true, 'eingeschaltet: am LV gespeichert ' + JSON.stringify(w.online_angebot) + ' ' + await z.isChecked()); }
   await z.uncheck(); await a.waitForTimeout(400); }
 await deckblattFuellen(a, B); await a.waitForTimeout(600);   // fürs Deckblatt alles da – sonst fragt erst der Assistent (15.12.2026)
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'An Bieter:innen senden' }).click();

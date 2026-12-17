@@ -1,6 +1,7 @@
 // „Alles offen“ in der Oberfläche (wie bisher, eine Liste, zwei Orte): in Post & Vorgänge die ganze Liste, nach Zeit gegliedert,
 // mit Auswahl oben, Haken und „+ Neue Aufgabe“; die Startseite zeigt die nächsten Punkte daraus (startkacheln.tsx).
 // Gerechnet wird in module/post/offen.ts – hier nur, woher die Einträge kommen und wie sie aussehen.
+import { eingerichtetAm, freigabe, regelAssistent } from './regelnstand';
 import { projektTitel } from '../kern/werttext';
 import { erledigen as todoErledigen, erledigte, herkunftLesen, teilen, uebernehmen as todoUebernehmen, zuruecklegen } from '../module/post/todo';
 import { HONORAR_EINSTELLUNG_ID } from '../module/honorar/beipackzettel';
@@ -11,7 +12,7 @@ import type { OnlineEingang } from '../module/post/online';
 import { verzeichnisDrucken } from './druck';
 import { allesOffen, nachZeit, naechste, passtFilter, OFFEN_FILTER, OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
 import { punktWie, spaeterBis, ZUTUN_REGELN, type RegelStand } from '../module/post/zutun';
-import { ausPlaenen, budgetAus, offenFuer, planversandAus, regelnVon, type OffenDaten } from '../module/post/quellen';
+import { ausPlaenen, budgetAus, offenFuer, planversandAus, regelnVon, kontextVon, eingerichtetVon, type OffenDaten } from '../module/post/quellen';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { Zeichen } from './baukasten/zeichen';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
@@ -62,7 +63,7 @@ function urlaubOffen() {
 export const offenDaten = (): OffenDaten => ({ lebende, darf: (o, a) => darf(o, a), name: verweisname, ich: ich().id, heute: heute(),
   honorarZiel: Number(sicht.honorar_einstellung?.[HONORAR_EINSTELLUNG_ID]?.werte.zahlungsziel) || 14 });
 export function offenePunkte(projekt?: string | null, roh = false, regeln?: Record<string, RegelStand>): OffenPunkt[] {
-  const rg = regeln ?? meineRegeln(), an = (k: string) => roh || rg[k]?.an !== false;
+  const rg = regeln ?? meineRegeln(), an = (k: string) => roh || rg[k]?.an !== false || !!rg[k]?.zusatz.length;
   const projekte = projekt ? [projekt] : [...new Set(lebende('version').filter((v) => v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig).map((v) => String(v.werte.projekt)))];
   const plaene = darf('vorgang', 'lesen') && (an('terminruege') || an('verzug') || an('vergabe') || an('firma') || an('tagesbericht')) ? projekte.flatMap((pr) => {
     const v = planVersionen(pr).find((x) => x.werte.gueltig);
@@ -85,10 +86,10 @@ export function eigeneRegelSetzen(key: string, werte: Werte, text = 'Zu-tun-Rege
  *  hinausgehen (Umfang, Regler je Projekt). rg: andere Regeln als meine – z. B. die des Büros (Verwaltung → Meldungen, ohne „für“). */
 export function jeRegel(rg?: Record<string, RegelStand>): Record<string, { liste: number; melden: number }> {
   const r = rg ?? meineRegeln(), punkte = offenePunkte(null, false, r), n: Record<string, { liste: number; melden: number }> = {};
-  const { vorschlaege } = teilen(punkte, lebende('aufgabe')), uebernommen = new Set(punkte.filter((x) => !vorschlaege.some((y) => y.key === x.key)).map((x) => x.key));
+  const kontext = kontextVon(offenDaten()), { vorschlaege } = teilen(punkte, lebende('aufgabe')), uebernommen = new Set(punkte.filter((x) => !vorschlaege.some((y) => y.key === x.key)).map((x) => x.key));
   for (const x of punkte) if (x.regel) {
     const z = (n[x.regel] ??= { liste: 0, melden: 0 }); z.liste++;
-    const w = punktWie(x, r, { stufe: projektStufe, uebernommen }); if (w === 'mail' || w === 'meldung') z.melden++;
+    const w = punktWie(x, r, { stufe: projektStufe, uebernommen, kontext }); if (w === 'mail' || w === 'meldung') z.melden++;
   }
   return n;
 }
@@ -382,6 +383,8 @@ export function AllesOffen(p: Mitte): JSX.Element {
         ...(maengel().length ? [{ titel: `Mängelliste (${maengel().length})`, tun: () => verzeichnisDrucken('bautagebuch.maengelliste', [{ titel: 'Die offenen Mängel der Liste', ids: maengel(), filter: `offen · ${filterText()}` }]) }] : [])];
       if (punkte.length === 1) punkte[0]!.tun(); else zeigeMenueUnter(e.currentTarget as Element, punkte); } }] : []),
     { titel: 'Excel', zeichen: 'export', gruppe: 'Ausgabe', rechts: true, tun: excelAusgeben },
+    // Regeln (17.12.2026): der Assistent jederzeit neu aufrufbar
+    { titel: 'Regeln …', zeichen: 'einstellungen', gruppe: 'Regeln', rechts: true, hilfe: 'Was „Alles offen“ zeigt und wie du davon erfährst – Schritt für Schritt', tun: () => regelAssistent('ich') },
   ]));
   return (
     <div class="alles-offen">
@@ -398,6 +401,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
       <div class="ao-zwei" classList={{ 'ao-je-projekt': jeProjekt() }} style={{ '--vorschlag-b': `${vorschlagB()}px` }}>
         <section class="ao-spalte" classList={{ ziel: zielLinks() }} aria-label="Vorschläge"
           onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-todo')) { e.preventDefault(); setZielLinks(true); } }} onDragLeave={() => setZielLinks(false)} onDrop={zurueckFallen}>
+          <RegelnHinweis />
           <h2 class="ao-spalte-kopf">Vorschläge <small class="still-text">{geteilt().vorschlaege.length} · was das Bauportal findet – herüberziehen, später oder ausblenden</small></h2>
           <div class="ao-liste" role="list">
             <For each={gruppen()} fallback={<p class="still-text">Keine Vorschläge.</p>}>{(g) => <>
@@ -557,4 +561,28 @@ export async function kleinesFenster(art: 'zutun' | 'todos'): Promise<void> {
 export function MiniListe(p: { art: 'zutun' | 'todos' }): JSX.Element {
   const portal = () => window.open('/?app=post&ansicht=offen', 'bauportal');
   return <div class="mini-liste"><ZuTun nurTodos={p.art === 'todos'} anzahl={20} onAlle={portal} oeffnen={(x) => fensterNebenan(`/?karte=${x.ziel.objekt}:${x.ziel.id}`, `bauportal-karte-${x.ziel.id}`, { b: 560, h: 760 })} /></div>;
+}
+
+// ———————————————————————— Hinweis in „Alles offen“ ————————————————————————
+
+/** Oben in „Alles offen“: solange die Regeln nicht eingerichtet sind (dann ist die Liste leer), oder wenn das Büro die Vorlage danach geändert hat */
+export function RegelnHinweis(): JSX.Element {
+  const ein = () => eingerichtetVon(offenDaten());
+  const geaendert = () => ein() && freigabe() > eingerichtetAm();
+  return <>
+    <Show when={!ein()}>
+      <div class="ra-hinweis" role="note">
+        <b>Hier erscheint, was du erledigen sollst.</b>
+        <Show when={freigabe()} fallback={<Show when={darf('zutun_regel', 'schreiben')} fallback={<p>Das Büro richtet die Regeln gerade ein. Bis dahin stehen hier deine eigenen Aufgaben und Erinnerungen.</p>}>
+          <p>Noch gibt es keine Bürovorlage. Richte sie Schritt für Schritt ein und gib sie frei – danach richtet jede Person ihre Regeln ein.</p>
+          <button type="button" class="knopf haupt" onClick={() => regelAssistent('buero')}>Bürovorlage einrichten …</button></Show>}>
+          <p>Noch sind keine Regeln eingerichtet. Der Assistent fragt dich Schritt für Schritt, was du sehen willst – vorausgefüllt mit der Vorlage des Büros. Selbst angelegte Aufgaben und Erinnerungen stehen weiter da.</p>
+          <button type="button" class="knopf haupt" onClick={() => regelAssistent('ich')}>Regeln einrichten …</button>
+        </Show>
+      </div>
+    </Show>
+    <Show when={geaendert()}>
+      <p class="ra-hinweis klein" role="note">Das Büro hat die Vorlage am {datumText(freigabe())} geändert. <button type="button" class="verweis-knopf" onClick={() => regelAssistent('ich')}>Meine Regeln ansehen …</button></p>
+    </Show>
+  </>;
 }

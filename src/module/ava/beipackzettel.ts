@@ -156,7 +156,7 @@ export const lvPosition: ObjektModell = {
     { name: 'katalog', titel: 'aus den Katalogen (Nr. der Position)', art: 'text', verborgen: true },
     { name: 'herkunft', titel: 'Übernommen aus', art: 'text', verborgen: true },   // Katalog, anderes LV oder ORCA-Datei mit dem Namen von damals (module/ava/kopierquelle.ts Herkunft)   // für die eigenen Preise aus Vergaben
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
-    { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', pflicht: true, breite: 200 },
+    { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', eltern: true, pflicht: true, breite: 200 },
     { name: 'oz', titel: 'OZ', art: 'text', inListe: true, breite: 100, kartenBreite: 2, gruppe: 'Position', nurLesen: true },   // geändert wird sie im LV (Prüfung auf gleiche OZ), nicht in der Karte
     { name: 'art', titel: 'Art', art: 'auswahl', optionen: POSITIONSARTEN, inListe: true, breite: 120, kartenBreite: 4, gruppe: 'Position' },
     { name: 'kurztext', titel: 'Kurztext', art: 'text', pflicht: true, inListe: true, breite: 360, kartenBreite: 6, gruppe: 'Position' },
@@ -176,7 +176,7 @@ export const lvPosition: ObjektModell = {
     { name: 'kg_1981', titel: 'KG DIN 276 (1981)', art: 'text', spalte: true, breite: 80, kartenBreite: 2, gruppe: 'Weiteres' },   // nur noch, wo es aus alten Katalogen steht
     { name: 'bezug', titel: 'Bezug auf Position', art: 'verweis', ziel: 'lv_position', gleich: ['lv'], zeigeDavor: 'oz', kartenBreite: 6, gruppe: 'Weiteres', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'zuschlag_auf', titel: 'Zuschlag auf (Positionen)', art: 'text', verborgen: true },   // Kennungen „a,b,c“ – gewählt an der Karte (kern/lvarten.ts)
-    { name: 'nachtrag', titel: 'Nachtrag', art: 'verweis', ziel: 'nachtrag', inListe: true, breite: 160, gruppe: 'Position' },   // leer: Position der Ausschreibung; mit Nachtrag: erst nach der Vergabe, nicht im Preisspiegel
+    { name: 'nachtrag', titel: 'Nachtrag', art: 'verweis', ziel: 'nachtrag', eltern: true, inListe: true, breite: 160, gruppe: 'Position' },   // leer: Position der Ausschreibung; mit Nachtrag: erst nach der Vergabe, nicht im Preisspiegel
     // Ergänzung (Entscheidung 14.12.2026): nach dem Versand, vor der Vergabe dazugekommen – gehört zur Ausschreibung, die Bieter:innen erfahren sie nachträglich
     { name: 'ergaenzung', titel: 'Ergänzung nach dem Versand', art: 'ja_nein', inListe: true, gruppe: 'Position' },
     { name: 'quelle', titel: 'Aus Liste oder Modell', art: 'text', verborgen: true },
@@ -199,8 +199,8 @@ export const bieterfrage: ObjektModell = {
   sperre: { einmal: [['lv', 'angebot']] },
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true, verborgen: true },
-    { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', pflicht: true, gleich: ['projekt'], inListe: true, breite: 200, gruppe: 'Frage' },
-    { name: 'angebot', titel: 'Gefragt hat (Bieter:in)', art: 'verweis', ziel: 'angebot', gleich: ['lv'], inListe: true, breite: 200, gruppe: 'Frage' },
+    { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', eltern: true, pflicht: true, gleich: ['projekt'], inListe: true, breite: 200, gruppe: 'Frage' },
+    { name: 'angebot', titel: 'Gefragt hat (Bieter:in)', art: 'verweis', ziel: 'angebot', eltern: true, gleich: ['lv'], inListe: true, breite: 200, gruppe: 'Frage' },
     { name: 'eingang', titel: 'Eingegangen am', art: 'datum', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Frage' },
     { name: 'frage', titel: 'Frage', art: 'langtext', pflicht: true, inListe: true, breite: 320, gruppe: 'Frage' },
     { name: 'antwort', titel: 'Antwort', art: 'langtext', inListe: true, breite: 320, gruppe: 'Antwort' },
@@ -216,7 +216,7 @@ export const telefonnotiz: ObjektModell = {
   projektFeld: 'projekt', rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
-    { name: 'angebot', titel: 'Bieter:in (Angebot)', art: 'verweis', ziel: 'angebot', pflicht: true, inListe: true, breite: 220 },
+    { name: 'angebot', titel: 'Bieter:in (Angebot)', art: 'verweis', ziel: 'angebot', eltern: true, pflicht: true, inListe: true, breite: 220 },
     { name: 'zeit', titel: 'Zeit', art: 'text', inListe: true, breite: 130 },   // JJJJ-MM-TTThh:mm – sortiert richtig
     { name: 'wer', titel: 'Wer', art: 'text', inListe: true, breite: 140 },
     { name: 'text', titel: 'Notiz', art: 'text', pflicht: true, inListe: true, breite: 320 },
@@ -255,7 +255,7 @@ export const tuer: ObjektModell = {
   felder: [
     // Projekt und Liste nicht in der Karte (Wunsch 09.12.2026): es gilt immer die gerade offene Liste
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true, karteWenn: KARTE_NIE },
-    { name: 'liste', titel: 'Liste', art: 'verweis', ziel: 'tuerliste', pflicht: true, breite: 180, karteWenn: KARTE_NIE },
+    { name: 'liste', titel: 'Liste', art: 'verweis', ziel: 'tuerliste', eltern: true, pflicht: true, breite: 180, karteWenn: KARTE_NIE },
     { name: 'nr', kurz: 'Nr.', titel: 'Einbaupos. / Tür-Nr.', art: 'text', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Lage' },
     { name: 'geschoss', kurz: 'Geschoss', titel: 'Geschoss', art: 'text', vorschlagen: true, inListe: true, breite: 80, kartenBreite: 1, gruppe: 'Lage' },
     { name: 'raum', kurz: 'Raum-Nr.', spalte: true, titel: 'Raum-Nr.', art: 'text', inListe: false, breite: 80, kartenBreite: 1, gruppe: 'Lage' },
@@ -293,7 +293,7 @@ export const angebot: ObjektModell = {
   erben: { praefix: '', ebenen: [{ objekt: 'lv', ueber: 'lv', titel: 'aus dem LV' }] },   // gebunden bis ← Zuschlags- und Bindefrist des LV
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
-    { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', pflicht: true, inListe: true, breite: 220, gruppe: 'Angebot' },
+    { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', eltern: true, pflicht: true, inListe: true, breite: 220, gruppe: 'Angebot' },
     { name: 'bieter', titel: 'Bieter:in', art: 'verweis', ziel: 'kontakt', pflicht: true, inListe: true, breite: 220, gruppe: 'Angebot', neuAnlegen: { art: 'firma' } },   // nicht in den Adressen: gleich als Firma anlegen (02.12.2026)
     { name: 'angeschrieben', spalte: true, titel: 'Angeschrieben am', art: 'datum', gruppe: 'Versand' },
     { name: 'abgesagt', spalte: true, titel: 'Absage verschickt am', art: 'datum', gruppe: 'Versand' },   // Absage des Büros nach der Vergabe (Lauf „Absagen“)
@@ -342,8 +342,8 @@ export const angebotPreis: ObjektModell = {
   projektFeld: 'projekt', rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
-    { name: 'angebot', titel: 'Angebot', art: 'verweis', ziel: 'angebot', pflicht: true },
-    { name: 'position', titel: 'Position', art: 'verweis', ziel: 'lv_position', pflicht: true },
+    { name: 'angebot', titel: 'Angebot', art: 'verweis', ziel: 'angebot', eltern: true, pflicht: true },
+    { name: 'position', titel: 'Position', art: 'verweis', ziel: 'lv_position', eltern: true, pflicht: true },
     { name: 'ep', titel: 'EP in €', art: 'zahl' },
     { name: 'angaben', titel: 'Angaben der Bieter:in (Fabrikat, Typ …)', art: 'text' },   // aus den Bietertextergänzungen des X84
     // Bemerkungen im Preisspiegel (17.12.2026, module/ava/bemerkung.ts): „unbrauchbar“ schließt das Angebot aus (ausgeschlossen, Herkunft „unbrauchbar“)
@@ -369,7 +369,7 @@ export const nachtrag: ObjektModell = {
   projektFeld: 'projekt', rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
-    { name: 'lv', titel: 'Auftrag (LV)', art: 'verweis', ziel: 'lv', pflicht: true, inListe: true, breite: 200, gruppe: 'Nachtrag' },
+    { name: 'lv', titel: 'Auftrag (LV)', art: 'verweis', ziel: 'lv', eltern: true, pflicht: true, inListe: true, breite: 200, gruppe: 'Nachtrag' },
     { name: 'nummer', titel: 'Nachtrags-Nr.', art: 'text', inListe: true, breite: 80, kartenBreite: 2, gruppe: 'Nachtrag' },
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 260, kartenBreite: 4, gruppe: 'Nachtrag' },
     { name: 'grund', titel: 'Grund', art: 'auswahl', optionen: NACHTRAGSGRUENDE, inListe: true, breite: 200, gruppe: 'Nachtrag' },
@@ -403,9 +403,9 @@ export const aufmass: ObjektModell = {
   projektFeld: 'projekt', rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
-    { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', pflicht: true },
+    { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', eltern: true, pflicht: true },
     { name: 'position', titel: 'Position', art: 'verweis', ziel: 'lv_position', pflicht: true, inListe: true, breite: 220 },
-    { name: 'rechnung', titel: 'Rechnung (leer: laufend)', art: 'verweis', ziel: 'rechnung', inListe: true, breite: 160 },
+    { name: 'rechnung', titel: 'Rechnung (leer: laufend)', art: 'verweis', ziel: 'rechnung', eltern: true, inListe: true, breite: 160 },
     { name: 'datum', titel: 'Datum', art: 'text', inListe: true, breite: 100, kartenBreite: 2 },
     { name: 'ort', titel: 'Ort / Bauteil', art: 'text', inListe: true, breite: 160, kartenBreite: 4 },
     { name: 'rechenweg', titel: 'Rechenweg (Stand, oder „+ …“ als Zuwachs)', art: 'text', pflicht: true, inListe: true, breite: 240 },
@@ -423,8 +423,8 @@ export const rechnungsmenge: ObjektModell = {
   projektFeld: 'projekt', rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
-    { name: 'rechnung', titel: 'Rechnung', art: 'verweis', ziel: 'rechnung', pflicht: true, inListe: true, breite: 160 },
-    { name: 'position', titel: 'Position', art: 'verweis', ziel: 'lv_position', pflicht: true, inListe: true, breite: 220 },
+    { name: 'rechnung', titel: 'Rechnung', art: 'verweis', ziel: 'rechnung', eltern: true, pflicht: true, inListe: true, breite: 160 },
+    { name: 'position', titel: 'Position', art: 'verweis', ziel: 'lv_position', eltern: true, pflicht: true, inListe: true, breite: 220 },
     { name: 'menge', titel: 'Menge (Stand) laut Firma', art: 'zahl', inListe: true, breite: 120 },
     { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
@@ -437,7 +437,7 @@ export const rechnung: ObjektModell = {
   projektFeld: 'projekt', rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
-    { name: 'lv', titel: 'Auftrag (LV)', art: 'verweis', ziel: 'lv', inListe: true, breite: 220, gruppe: 'Rechnung' },
+    { name: 'lv', titel: 'Auftrag (LV)', art: 'verweis', ziel: 'lv', eltern: true, inListe: true, breite: 220, gruppe: 'Rechnung' },
     { name: 'firma', titel: 'Firma', art: 'verweis', ziel: 'kontakt', inListe: true, breite: 200, gruppe: 'Rechnung' },
     { name: 'art', titel: 'Art', art: 'auswahl', optionen: RECHNUNGSARTEN, inListe: true, breite: 160, gruppe: 'Rechnung' },
     { name: 'nummer', titel: 'Rechnungsnummer', art: 'text', inListe: true, breite: 140, gruppe: 'Rechnung' },
@@ -487,7 +487,7 @@ export const rechnungszeile: ObjektModell = {
   projektFeld: 'projekt', rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
-    { name: 'rechnung', titel: 'Rechnung', art: 'verweis', ziel: 'rechnung', pflicht: true, inListe: true, breite: 160 },
+    { name: 'rechnung', titel: 'Rechnung', art: 'verweis', ziel: 'rechnung', eltern: true, pflicht: true, inListe: true, breite: 160 },
     { name: 'oz', titel: 'Pos.-Nr.', art: 'text', inListe: true, breite: 90 },   // Positionsnummer der Rechnung (Wunsch 15.12.2026, frei geprüfte Rechnung)
     { name: 'text', titel: 'Leistung', art: 'text', inListe: true, breite: 260 },
     { name: 'menge', titel: 'Menge', art: 'zahl', inListe: true, breite: 90 },
@@ -508,7 +508,7 @@ export const zahlung: ObjektModell = {
   name: 'zahlung', titel: 'Zahlung ohne Rechnung', titelMehrzahl: 'Zahlungen ohne Rechnung', anzeigeFeld: 'bezeichnung', sortierFeld: 'datum', projektFeld: 'projekt', rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
-    { name: 'lv', titel: 'Auftrag (LV)', art: 'verweis', ziel: 'lv', pflicht: true },
+    { name: 'lv', titel: 'Auftrag (LV)', art: 'verweis', ziel: 'lv', eltern: true, pflicht: true },
     { name: 'bezeichnung', titel: 'Bezeichnung', art: 'text', inListe: true, breite: 220 },
     { name: 'art', titel: 'Art', art: 'auswahl', optionen: ZAHLUNGSARTEN, inListe: true, breite: 130 },
     { name: 'datum', titel: 'gezahlt am', art: 'datum', inListe: true, breite: 110 },
@@ -522,7 +522,7 @@ export const rechnungNotiz: ObjektModell = {
   projektFeld: 'projekt', rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
-    { name: 'rechnung', titel: 'Rechnung', art: 'verweis', ziel: 'rechnung', pflicht: true, inListe: true, breite: 160 },
+    { name: 'rechnung', titel: 'Rechnung', art: 'verweis', ziel: 'rechnung', eltern: true, pflicht: true, inListe: true, breite: 160 },
     { name: 'text', titel: 'Notiz', art: 'langtext', pflicht: true, inListe: true, breite: 320 },
     { name: 'intern', titel: 'nur intern – nicht in der Prüf-PDF für die Firma', art: 'ja_nein', inListe: true, breite: 90 },
     { name: 'seite', titel: 'Seite', art: 'zahl', verborgen: true },
@@ -538,7 +538,7 @@ export const besprechung: ObjektModell = {
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', pflicht: true, inListe: true, breite: 220, gruppe: 'Besprechung' },
-    { name: 'angebot', titel: 'Angebot (Bieter:in)', art: 'verweis', ziel: 'angebot', pflicht: true, inListe: true, breite: 220, gruppe: 'Besprechung' },
+    { name: 'angebot', titel: 'Angebot (Bieter:in)', art: 'verweis', ziel: 'angebot', eltern: true, pflicht: true, inListe: true, breite: 220, gruppe: 'Besprechung' },
     { name: 'stand', titel: 'Stand', art: 'auswahl', inListe: true, breite: 120, gruppe: 'Besprechung', optionen: [{ wert: 'entwurf', titel: 'Entwurf' }, { wert: 'abgeschlossen', titel: 'abgeschlossen' }] },
     { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 110, kartenBreite: 2, gruppe: 'Besprechung' },
     { name: 'uhrzeit', spalte: true, titel: 'Uhrzeit', art: 'text', kartenBreite: 1, gruppe: 'Besprechung' },
@@ -587,7 +587,7 @@ export const bauvertrag: ObjektModell = {
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'lv', titel: 'Auftrag (LV)', art: 'verweis', ziel: 'lv', pflicht: true, inListe: true, breite: 220, gruppe: 'Vertrag' },
-    { name: 'angebot', titel: 'Angebot (Auftragnehmer:in)', art: 'verweis', ziel: 'angebot', pflicht: true, inListe: true, breite: 220, gruppe: 'Vertrag' },
+    { name: 'angebot', titel: 'Angebot (Auftragnehmer:in)', art: 'verweis', ziel: 'angebot', eltern: true, pflicht: true, inListe: true, breite: 220, gruppe: 'Vertrag' },
     { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 110, gruppe: 'Vertrag' },
     // Wahl mit Neuaufbau der Texte steht als Einschub an der Karte (ui/besprechung.tsx BauvertragArt) – wie bisher Knöpfe
     { name: 'ag_art', titel: 'Auftraggeber:in ist', art: 'auswahl', optionen: AG_ARTEN, alsKnoepfe: true, gruppe: 'Vertrag', karteWenn: KARTE_NIE },
