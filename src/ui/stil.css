@@ -397,6 +397,12 @@ main { flex: 1; min-height: 0; display: flex; }
 .matrix.rechte td { padding-inline: calc(3 * var(--px)); }
 .matrix.rechte .auswahl.segment.klein { gap: 0; }
 .matrix.rechte thead th small { display: block; font-weight: 400; color: var(--text-still); }
+/* Rollen & Rechte: die Tabelle rollt selbst, der Kopf mit den Rollen steht oben, die Spalte mit den Apps links (18.12.2026) */
+.blatt > .tabelle-rollen.rechte-rollen { flex: 1 1 auto; min-height: calc(200 * var(--px)); }
+.matrix.rechte thead th { position: sticky; top: 0; z-index: 2; }
+.matrix.rechte tbody th { position: sticky; left: 0; z-index: 1; background: var(--flaeche); }
+.matrix.rechte thead th:first-child { left: 0; z-index: 3; }
+.matrix.rechte tr.gruppe th { position: static; }
 .matrix.rechte tr.gruppe th { background: var(--still-hell); font-size: calc(13 * var(--px)); }
 .matrix.rechte tr.gruppe th small { display: inline; margin-left: calc(6 * var(--px)); }
 .matrix.rechte tr.art th { font-weight: 400; padding-left: calc(34 * var(--px)); }
@@ -2881,7 +2887,8 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 .skizze-loeschen { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); }
 /* Skizzieren am Handy kompakt (Entscheidung 18.12.2026, Variante A): eine Zeile unten, quer eine Spalte rechts – nichts zu rollen.
    Werkzeug und Farbe klappen als Auswahl darüber bzw. links daneben auf. */
-.skizze-leiste { position: fixed; z-index: 70; left: 0; right: 0; bottom: 0; background: var(--flaeche); box-shadow: 0 -2px 12px rgba(0,0,0,.12);
+.skizze-leiste { position: fixed; z-index: 70; left: 0; right: 0; bottom: 0; background: var(--flaeche); color: var(--text);   /* eigene Farben – in „Ansehen“ (dunkel) kam sonst helle Schrift auf hellen Grund (18.12.2026) */
+  box-shadow: 0 -2px 12px rgba(0,0,0,.12);
   padding: calc(8 * var(--px)) calc(10 * var(--px)) calc(calc(8 * var(--px)) + env(safe-area-inset-bottom)); }
 .skizze-leiste-knoepfe { display: flex; align-items: center; gap: calc(6 * var(--px)); }
 .skizze-leiste-knoepfe .knopf { min-height: calc(44 * var(--px)); min-width: calc(44 * var(--px)); justify-content: center; }
@@ -2891,7 +2898,7 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
   border-radius: calc(calc(12 * var(--px)) * var(--rund)); box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: calc(8 * var(--px)); }
 .skizze-wahl .feld > label { display: none; }
 .skizze-wahl:not(.farben):not(.skizze-zusatz) .auswahl { display: grid; grid-template-columns: repeat(6, 1fr); gap: calc(6 * var(--px)); }
-.skizze-wahl:not(.farben):not(.skizze-zusatz) .auswahl button { flex-direction: column; min-height: calc(52 * var(--px)); padding: 2px; font-size: calc(11 * var(--px)); white-space: nowrap; overflow: hidden; }
+.skizze-wahl:not(.farben):not(.skizze-zusatz) .auswahl button { display: flex; align-items: center; justify-content: center; border-radius: calc(calc(10 * var(--px)) * var(--rund)); flex-direction: column; line-height: 1.15; min-height: calc(52 * var(--px)); padding: 2px; font-size: calc(10 * var(--px)); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; }
 .skizze-wahl:not(.farben):not(.skizze-zusatz) .auswahl-zeichen { margin: 0; font-size: calc(18 * var(--px)); }
 .skizze-wahl.farben .auswahl { justify-content: space-between; }
 .skizze-wahl.skizze-zusatz { display: flex; align-items: center; gap: calc(8 * var(--px)); } .skizze-wahl.skizze-zusatz .feld { flex: 1; margin: 0; }

@@ -154,8 +154,13 @@ test('Zu-tun-Regeln: Skonto, Vergabe vor Baubeginn, Firma fehlt, Tagesbericht fe
   assert.ok(an().some((x) => x.key === 's:r1')); assert.ok(!an().some((x) => ['vergabe', 'firma', 'bericht'].includes(x.art)), 'ab Werk aus (wie bisher)');
   const rg2 = zt.regelnFuer([z('x', { regel: 'skonto', an: true, wert: 1 }), z('y', { regel: 'vergabe', an: true })], []);
   assert.ok(!an({ rg: rg2 }).some((x) => x.key === 's:r1'), 'Skonto erst 1 Tag vorher'); assert.ok(an({ rg: rg2 }).some((x) => x.art === 'vergabe'));
-  assert.ok(an({ meine: () => false }).some((x) => x.key === 's:r1'), 'ab Werk alle Projekte, die ich sehe');
-  assert.ok(!an({ meine: () => false, rg: zt.regelnFuer([z('x', { regel: 'skonto', projekte: 'meine' })], []) }).some((x) => x.key === 's:r1'), 'nur meine Projekte');
+  // „Projekte“ der Regel gilt für Meldung und Mail (18.12.2026, ab Werk „meine“) – die Liste wählt ihre Projekte selbst
+  assert.ok(an({ meine: () => false }).some((x) => x.key === 's:r1'), 'Liste: auch Projekte außerhalb von „meine“');
+  { const p1 = L.find((x) => x.key === 's:r1')!, ohne = { ich: 'ich', heute, meine: () => false }, mit = { ich: 'ich', heute, meine: () => true };
+    assert.equal(zt.punktWie(p1, rg, { stufe: () => '', uebernommen: new Set([p1.key]), kontext: ohne }), 'liste', 'ab Werk: nicht meine Projekte melden sich nicht');
+    assert.notEqual(zt.punktWie(p1, rg, { stufe: () => '', uebernommen: new Set([p1.key]), kontext: mit }), 'liste', 'meine Projekte melden sich');
+    const alle = zt.regelnFuer([z('x', { regel: 'skonto', projekte: 'alle' })], []);
+    assert.notEqual(zt.punktWie(p1, alle, { stufe: () => '', uebernommen: new Set([p1.key]), kontext: ohne }), 'liste', '„alle, die ich sehe“: meldet sich überall'); }
   assert.ok(!an({ zustand: [z('t', { key: 's:r1', bis: '2026-12-02' })] }).some((x) => x.key === 's:r1'), 'später: bis morgen weg');
   assert.ok(an({ zustand: [z('t', { key: 's:r1', bis: heute })] }).some((x) => x.key === 's:r1'), 'ab dem Tag wieder da');
   assert.ok(!an({ zustand: [z('t', { key: 's:r1', aus: true })] }).some((x) => x.key === 's:r1'), 'ausgeblendet');

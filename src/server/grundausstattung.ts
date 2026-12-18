@@ -42,9 +42,14 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
   }
 
   // Rollen ab Werk (Entscheidung 28.11.2026: Rollen lassen sich selbst anlegen) – einmal; Umbenanntes bleibt, wie es ist
+  // „Alle Projekte sehen“ folgt dem Stand ab Werk, solange es im Büro niemand umgestellt hat (18.12.2026 – wie die Rechte unten; vorher blieb
+  // eine Rolle, die früher angelegt wurde, auf ihrem alten Wert)
   for (const r of ROLLEN) {
-    if ((await db.query('select 1 from o_rolle where id = $1', [r.id])).rowCount) continue;
-    await system('rolle', r.id, { titel: r.titel, erklaerung: r.erklaerung, alle_projekte: r.alleProjekte, kennung: r.name });
+    const da = (await db.query('select alle_projekte from o_rolle where id = $1', [r.id])).rows[0] as { alle_projekte: boolean | null } | undefined;
+    if (!da) { await system('rolle', r.id, { titel: r.titel, erklaerung: r.erklaerung, alle_projekte: r.alleProjekte, kennung: r.name }); continue; }
+    if (r.name === 'admin' || (da.alle_projekte === true) === r.alleProjekte) continue;
+    const selbst = (await db.query("select 1 from kern_befehl where objekt = 'rolle' and objekt_id = $1 and art = 'aendern' and benutzer_id <> $2 and werte ? 'alle_projekte' limit 1", [r.id, SYSTEM.id])).rowCount;
+    if (!selbst) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'rolle', art: 'aendern', objektId: r.id, werte: { alle_projekte: r.alleProjekte } });
   }
   // Rechte ab Werk: je Rolle und Objekt ein Eintrag. Was das Büro geändert hat, bleibt, wie es ist; was nie jemand geändert hat,
   // folgt dem Stand ab Werk (z. B. ein neues Recht, das eine Regel braucht).

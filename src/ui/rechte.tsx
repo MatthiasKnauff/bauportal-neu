@@ -164,7 +164,8 @@ export function Rechte() {
         ? 'Ein Klick hier ist eine Ausnahme nur für diese Person (＋ zusätzlich, − entzogen); stimmt sie wieder mit der Rolle überein, gilt wieder die Rolle.'
         : sichtArt() === 'verwaltung' ? '– taucht nicht auf · sehen = nur lesen · ändern. „Zugänge“ = Kennwörter und Schlüssel neu setzen – sehen kann sie niemand.'
           : 'Ein Klick gilt sofort für alle mit dieser Rolle – Rückgängig wie überall. Administrator:innen dürfen immer alles. Klick auf den Namen einer Rolle: umbenennen, erklären, „sieht alle Projekte“. ' + (istAdmin() ? 'Eine neue Rolle legt „＋ Rolle“ oben in der Menüleiste an (als Kopie einer vorhandenen).' : 'Neue Rollen anlegen dürfen nur Administrator:innen.')}</p>
-      <div class="tabelle-rollen">
+      {/* die Tabelle rollt selbst – so bleiben die Rollen oben und die Apps links stehen (Wunsch 18.12.2026) */}
+      <div class="tabelle-rollen rechte-rollen">
         <table ref={spaltenZiehbar('rechte.matrix')} class="matrix rechte">
           <thead><tr><th>{sichtArt() === 'verwaltung' ? 'Bereich' : 'Recht'}</th><For each={spalten()}>{(s) => (
             <th><Show when={!person() && istAdmin()} fallback={<span>{s.titel}</span>}>

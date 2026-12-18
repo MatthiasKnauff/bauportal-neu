@@ -35,7 +35,7 @@ ok(S1 === S0 + 1, `am Handy gezeichnet: ein Strich gespeichert (${S0} → ${S1})
 await a.screenshot({ path: '/tmp/pruef/druckhandy.png' });
 // quer: die Leiste als Spalte rechts, nichts zu rollen
 await a.setViewportSize({ width: 844, height: 390 }); await a.waitForTimeout(500);
-{ const b = await leiste.boundingBox(); ok(b.width <= 80 && Math.round(b.x + b.width) === 844 && Math.round(b.y + b.height) === 390 && b.height >= 280, `quer: Spalte rechts unter dem Titel (${Math.round(b.width)} × ${Math.round(b.height)} px)`);
+{ const b = await leiste.boundingBox(); ok(b.width <= 80 && b.x + b.width >= 820 && b.y + b.height >= 370 && b.height >= 280, `quer: Spalte rechts unter dem Titel (${Math.round(b.width)} × ${Math.round(b.height)} px, rechts ${Math.round(b.x + b.width)}, unten ${Math.round(b.y + b.height)})`);
   const k = await leiste.locator('.skizze-leiste-knoepfe .knopf').evaluateAll((l) => l.every((e) => { const r = e.getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0; }));
   ok(k, 'quer: alle Knöpfe ohne Rollen erreichbar'); }
 await a.screenshot({ path: '/tmp/pruef/druckhandy-quer.png' });

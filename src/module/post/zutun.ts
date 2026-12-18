@@ -65,7 +65,7 @@ export function fuerAufloesen(w: Werte, k: { teams: Z[]; benutzer: Z[] }): strin
   return [...new Set([...personenVon(w.fuer, (id) => t.get(id)), ...k.benutzer.filter((b) => r.has(String(b.werte.rolle ?? ''))).map((b) => b.id)])];
 }
 
-/** Regeln, wie sie für mich gelten (ab Werk alle Projekte, die ich sehe – wie in „Alles offen“ bisher; „meine“ = Mitglied): ab Werk ← Büro (zutun_regel) ← eigene Abweichung (zutun_eigen, nur meine). Eigenes „wie“ gilt auch,
+/** Regeln, wie sie für mich gelten (ab Werk meine Projekte = Mitglied, wie in „Alles offen“ – bis 18.12.2026 alle, die ich sehe): ab Werk ← Büro (zutun_regel) ← eigene Abweichung (zutun_eigen, nur meine). Eigenes „wie“ gilt auch,
  *  wenn die Regel im Büro aus ist oder für andere eingestellt ist (wie bisher). Ab Werk: was an ist, als Meldung (die Windows-Meldung schaltet jede:r je Gerät selbst ein). */
 export function regelnFuer(buero: Z[], eigene: Z[], k: { teams: Z[]; benutzer: Z[] } = { teams: [], benutzer: [] }, zusatz: Z[] = []): Record<string, RegelStand> {
   const b = new Map(buero.map((z) => [String(z.werte.regel), z.werte])), e = new Map(eigene.map((z) => [String(z.werte.regel), z.werte]));
@@ -73,10 +73,10 @@ export function regelnFuer(buero: Z[], eigene: Z[], k: { teams: Z[]; benutzer: Z
     const w = b.get(r.key) ?? {}, x = e.get(r.key) ?? {};
     const wie = wieAus(w) ?? (r.an ? 'meldung' : 'aus');
     const s: RegelStand = { key: r.key, an: wie !== 'aus', wie, umfang: w.umfang === 'alle' ? 'alle' : 'todos', wert: r.schwelle ? (zahl(w.wert) ?? r.schwelle.wert) : null,
-      fuer: fuerAufloesen(w, k), ohne: ausgenommen(w.fuer, (id) => k.teams.find((x) => x.id === id)?.werte), projekte: w.projekte === 'meine' ? 'meine' : 'alle', eigen: false,
+      fuer: fuerAufloesen(w, k), ohne: ausgenommen(w.fuer, (id) => k.teams.find((x) => x.id === id)?.werte), projekte: w.projekte === 'alle' ? 'alle' : 'meine', eigen: false,   // ab Werk „meine Projekte“ wie in Alles offen (Entscheidung 18.12.2026)
       pflicht: w.pflicht === true && wie !== 'aus',
       zusatz: zusatz.filter((z) => z.werte.regel === r.key && WIE.includes(z.werte.wie as Wie) && z.werte.wie !== 'aus')
-        .map((z) => ({ id: z.id, wie: z.werte.wie as Wie, wert: r.schwelle ? (zahl(z.werte.wert) ?? r.schwelle.wert) : null, projekte: z.werte.projekte === 'meine' ? 'meine' as const : 'alle' as const })) };
+        .map((z) => ({ id: z.id, wie: z.werte.wie as Wie, wert: r.schwelle ? (zahl(z.werte.wert) ?? r.schwelle.wert) : null, projekte: z.werte.projekte === 'alle' ? 'alle' as const : 'meine' as const })) };
     const xw0 = WIE.includes(x.wie as Wie) ? x.wie as Wie : null;
     const xw = xw0 === 'aus' && s.pflicht ? null : xw0;   // Pflicht: abschalten geht nicht, leiser/lauter schon   // eigene: nur „wie“ – das alte „an“ ist beim Start übernommen (ja/nein kann nicht leer sein, „wie im Büro“ ging sonst nicht)
     if (xw) { s.wie = xw; s.an = xw !== 'aus'; if (s.an) { s.fuer = []; s.ohne = []; } s.eigen = true; }
@@ -101,7 +101,9 @@ export function punktWie(p: OffenPunkt, rg: Record<string, RegelStand>, o: { stu
   const stufe = p.projekt ? o.stufe(p.projekt) : '';
   if (!s) return projektWie('meldung', stufe);
   // die lauteste der Varianten, die den Punkt zeigen (Regel des Büros/eigene Einstellung und selbst zusammengesteckte)
-  const varianten = [s.wie, ...(o.kontext ? s.zusatz.filter((z) => zeigt(p, s, z, o.kontext!, false)).map((z) => z.wie) : [])];
+  // Projekte außerhalb von „meine“ melden sich nicht – sie stehen nur in der Liste
+  const eigene = o.kontext && s.projekte === 'meine' && p.projekt && !o.kontext.meine(p.projekt) ? 'liste' as Wie : s.wie;
+  const varianten = [eigene, ...(o.kontext ? s.zusatz.filter((z) => zeigt(p, s, z, o.kontext!, false)).map((z) => z.wie) : [])];
   const w = projektWie(varianten.reduce((a, b) => (WIE.indexOf(b) > WIE.indexOf(a) ? b : a), 'aus' as Wie), stufe);
   if ((w === 'meldung' || w === 'mail') && s.umfang === 'todos' && !o.uebernommen.has(p.key)) return 'liste';
   return w;
@@ -122,7 +124,9 @@ export function anwenden(punkte: OffenPunkt[], rg: Record<string, RegelStand>, o
     const s = p.regel ? rg[p.regel] : undefined;
     if (s) {
       if (o.eingerichtet === false && !OHNE_EINRICHTEN.has(p.regel!)) return false;
-      if (!zeigt(p, s, { wie: s.wie, wert: s.wert, projekte: s.projekte }, o, true) && !s.zusatz.some((v) => zeigt(p, s, v, o, false))) return false;
+      // „Projekte“ einer Regel gilt für Meldung und Mail (punktWie) – die Liste in Alles offen wählt ihre Projekte selbst (Meine · Alle · dieses),
+      // sonst sah „Alle Projekte“ nur die eigenen (18.12.2026)
+      if (!zeigt(p, s, { wie: s.wie, wert: s.wert, projekte: 'alle' }, o, true) && !s.zusatz.some((v) => zeigt(p, s, { ...v, projekte: 'alle' }, o, false))) return false;
     }
     const st = z.get(p.key);
     return !st || (st.aus !== true && !(String(st.bis ?? '') > o.heute));

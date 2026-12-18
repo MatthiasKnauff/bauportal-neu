@@ -12,6 +12,9 @@ await verwaltung(a, 'Rollen & Rechte');
 const t = a.locator('table.rechte');
 await t.waitFor();
 ok(await t.locator('thead th').count() >= 5, 'Spalten je Rolle (ohne Administrator:in)');
+{ const sc = a.locator('.rechte-rollen'); await sc.evaluate((e) => { e.scrollTop = 600; }); await a.waitForTimeout(300);
+  const k = await t.locator('thead th').nth(1).boundingBox(), r = await sc.boundingBox();
+  ok(Math.abs(k.y - r.y) < 3, `Rollen bleiben beim Rollen oben stehen (${Math.round(k.y)} / ${Math.round(r.y)})`); await a.screenshot({ path: '/tmp/pruef/re.png' }); await sc.evaluate((e) => { e.scrollTop = 0; }); }
 // neue Rolle als Kopie
 await a.locator('.menueleiste').getByRole('button', { name: /^Rolle$/ }).click();
 const d = a.getByRole('dialog', { name: 'Neue Rolle' });
