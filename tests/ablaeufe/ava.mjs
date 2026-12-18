@@ -79,7 +79,9 @@ ok(await a.locator('.lvt-zelle.guenstig').count() === 2, 'je Position das günst
   await a.waitForTimeout(600);
   ok(/Telefonnotizen:\n04\.12\.2026 Preis 01\.0020 bestätigt/.test(await a.locator('.ps-kopf-bieter', { hasText: 'Maler Kunz' }).getAttribute('title')), 'Telefonnotizen im Tooltip der Bieter:in'); }
 const vNr = await spalteNr('Maler Kunz');
-await a.locator('.lvt-fuss .lvt-zeile').last().locator('.lvt-zelle').nth(vNr).getByRole('button', { name: 'Vergeben …' }).click();
+// über die Spalte (data-spalte), nicht die laufende Nummer – die Beschriftung im Fuß überspannt die Spalten bis zur ersten mit Wert (18.12.2026)
+{ const sp = await a.locator('.lvt-kopf .lvt-zelle').nth(vNr).getAttribute('data-spalte');
+  await a.locator('.lvt-fuss .lvt-zeile').last().locator(`.lvt-zelle[data-spalte="${sp}"]`).getByRole('button', { name: 'Vergeben …' }).click(); }
 await a.getByRole('dialog', { name: 'Vergeben' }).getByRole('button', { name: 'Vergeben' }).click();
 await a.locator('.lvt-fuss .pille', { hasText: 'beauftragt' }).waitFor();
 ok(true, 'Vergeben: beauftragt');

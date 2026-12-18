@@ -38,7 +38,8 @@ export function OzBloecke(p: { pos: Zeile; gesperrt?: boolean }): JSX.Element {
           {block(() => jetzt().gliederung[i()] ?? g, (v) => { const t = jetzt(); setzen({ ...t, gliederung: t.gliederung.map((x, k) => (k === i() ? v : x)) }); }, m().titel[i()] ?? 2, `Gliederung Ebene ${i() + 1}`)}
           <span class="oz-punkt">.</span></>}</For>
         {block(() => jetzt().nummer, (v) => setzen({ ...jetzt(), nummer: v }), m().position, 'Positionsnummer', 'nummer')}
-        {block(() => jetzt().index, (v) => setzen({ ...jetzt(), index: v }), 0, 'Indexstelle (ein Zeichen, leer: keine)', 'index')}
+        {/* die Indexstelle nur, wo die Position eine hat (18.12.2026: leer stand sie als gestricheltes Feld ohne erkennbare Aufgabe da) */}
+        <Show when={teile().index}>{block(() => jetzt().index, (v) => setzen({ ...jetzt(), index: v }), 0, 'Indexstelle (ein Zeichen, leer: keine)', 'index')}</Show>
       </span>
       <Show when={fehler()}><span class="oz-fehler" role="alert">{fehler()}</span></Show>
     </div>

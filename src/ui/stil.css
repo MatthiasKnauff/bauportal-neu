@@ -1045,8 +1045,9 @@ td.aktiv-zelle { outline: 2px solid var(--akzent); outline-offset: -2px; }
 .karte-inhalt.ohne-rand { padding: 0; border-width: 0; display: flex; flex-direction: column; min-height: 0; }
 .karten-seite > .karte-inhalt { gap: calc(12 * var(--px)); overflow: visible; }   /* Detailkarte als ganze Seite: jede Gruppe eine Karte (Stellschraube gruppenAlsKarten) */
 .karte-reiter-zwecke { margin-left: auto; display: inline-flex; align-self: center; }
-.karte-reiter { display: flex; flex-wrap: wrap; gap: 0 2px; padding: 0 calc(12 * var(--px)); border-bottom: 1px solid var(--rand); }
-.karte-reiter button[role="tab"] { border: 0; background: transparent; padding: calc(8 * var(--px)) calc(10 * var(--px)); cursor: pointer; color: var(--text-still); border-bottom: 2px solid transparent; font-weight: 600; }
+.karte-reiter { display: flex; flex-wrap: wrap; gap: 0 2px; padding: 0 calc(8 * var(--px));   /* kompakt (18.12.2026): fünf Reiter (Details · Dokument · Kataloge · Bauteile · Nachrichten) in einer Zeile */
+  border-bottom: 1px solid var(--rand); }
+.karte-reiter button[role="tab"] { border: 0; background: transparent; padding: calc(8 * var(--px)) calc(6 * var(--px)); font-size: calc(13.5 * var(--px)); white-space: nowrap; cursor: pointer; color: var(--text-still); border-bottom: 2px solid transparent; font-weight: 600; }
 .karte-reiter button[role="tab"][aria-selected="true"] { color: var(--akzent); border-bottom-color: var(--akzent); }
 /* Marke am Reiter (Stellschraube marke): rot = Ungesehenes, blinkt = frisch eingegangen */
 .karte-reiter button[role="tab"].rot { color: var(--gefahr); } .karte-reiter button[role="tab"].rot[aria-selected="true"] { border-bottom-color: var(--gefahr); }

@@ -43,6 +43,8 @@ export interface Feld {
   /** bei art = mehrfach auf Benutzer (To-dos, 18.12.2026): Knöpfe „sieht es“ und – noch ein Klick – rot „zuständig“; gespeichert „s:<Person>“ bzw. die Person.
    *  Mit Projekt sehen es alle Mitglieder (stehen als Knöpfe da, lassen sich nicht abwählen) – gelesen über kern/personen.ts */
   zustaendig?: boolean;
+  /** Beschriftung je Wert eines anderen Felds (18.12.2026: „EP geschätzt in €“, bei Zuschlagspositionen „Zuschlag: Satz in %“ – ein Titel für beides war zu lang) */
+  titelJe?: { feld: string; titel: Record<string, string> };
   zuerst?: { feld: string; ziel: string };   // bei Verweis: oben die Ziele, deren Feld „ziel“ den Wert des eigenen Felds „feld“ enthält (z. B. Firmen des Gewerks)
   /** bei Verweis: oben die Ziele, die im Projekt schon vorkommen – in diesem Feld früherer Einträge und in den genannten Objekten (z. B. Beteiligte) */
   imProjekt?: { objekt: string; feld: string }[];

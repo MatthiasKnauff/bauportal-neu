@@ -901,11 +901,16 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
           <Show when={p.fuss?.length}><div class="lvt-fuss">
             {/* fest unter der Liste, immer ganz sichtbar – ohne eigenes Scrollen und ohne Trenner (Entscheidung 11.12.2026: es scrollt nur die Liste) */}
             <div class="lvt-fuss-zeilen">
-            <For each={p.fuss ?? []}>{(f) => (
-              <div class={`lvt-zeile ${f.klasse ?? ''}`} role="row">
-                <For each={spalten()}>{(s, i) => <div class="lvt-zelle" classList={{ rechts: true }} style={{ width: `${s.breite}px` }} data-spalte={s.id}>{i() === 0 ? f.titel : f.wert(s, positionen())}</div>}</For>
+            <For each={p.fuss ?? []}>{(f) => {
+              // die Beschriftung reicht über die Spalten bis zur ersten mit einem Wert (18.12.2026: in der ersten Spalte allein brach sie um)
+              const werte = createMemo(() => spalten().map((s, i) => (i === 0 ? '' : f.wert(s, positionen()))));
+              const bis = createMemo(() => { const w = werte(), j = w.findIndex((x, i) => i > 0 && x !== '' && x !== null && x !== undefined); return j < 0 ? 1 : j; });
+              return <div class={`lvt-zeile ${f.klasse ?? ''}`} role="row">
+                <div class="lvt-zelle" classList={{ rechts: true }} style={{ width: `${spalten().slice(0, bis()).reduce((n, s) => n + s.breite, 0)}px` }} data-spalte={spalten()[0]?.id}>{f.titel}</div>
+                <For each={spalten().slice(bis())}>{(s, i) => <div class="lvt-zelle" classList={{ rechts: true }} style={{ width: `${s.breite}px` }} data-spalte={s.id}>{werte()[i() + bis()]}</div>}</For>
                 <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" style={{ width: `${aktBreite()}px` }} /></Show>
-              </div>)}</For>
+              </div>;
+            }}</For>
           </div></div></Show>
         </div>
       </Show>
