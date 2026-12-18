@@ -12,7 +12,7 @@ import http from 'node:http';
 import net from 'node:net';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
-import { BUERO_DOKUMENTE, FASSUNGEN, OFFICE_ENDUNGEN, OFFICE_NEU, ausDateiKennung, bearbeitbar, dateiKennung, discoveryLesen, editorAdresse, fassungsZiel, neuerName } from '../module/dateien/office';
+import { BUERO_DOKUMENTE, FASSUNGEN, PAPIERE, type Papier, OFFICE_ENDUNGEN, OFFICE_NEU, ausDateiKennung, bearbeitbar, dateiKennung, discoveryLesen, editorAdresse, fassungsZiel, neuerName } from '../module/dateien/office';
 import type { Benutzer } from './anmeldung';
 import { Dienstfehler, dateipfad, dienst, ordnerDesProjekts, projektordnerVon, sauber, zugang, type Eintrag } from './ablage';
 import { alsBenutzer, darf, tabelle, type Db } from './db';
@@ -69,7 +69,7 @@ async function ersetzen(db: Db, ordner: string, pfad: string, daten: Buffer, fas
 
 /** Was officeRouten anderen Stellen gibt: Schlüssel und Adresse des Editors für eine Datei (auch für den PDF-Editor) */
 export type OfficeOeffnen = (req: FastifyRequest, wer: Benutzer, projekt: unknown, pfad: unknown) => Promise<{ url: string; token: string; ttl: number; schreiben: boolean; herkunft: string }>;
-export interface OfficeNeu { projekt?: string; ordner?: string; name?: string; art?: string; vorlage?: string; /** BUERO_DOKUMENTE */ buero?: string; unterlegt?: boolean }
+export interface OfficeNeu { projekt?: string; ordner?: string; name?: string; art?: string; vorlage?: string; /** BUERO_DOKUMENTE */ buero?: string; /** Word: Briefbogen, Ränder oder Bürokopf */ papier?: Papier }
 /** was der PDF-Editor von Bauportal Office braucht – dieselben Wege wie „Dateien“ (Öffnen, ＋ Neu mit Vorlagen) */
 export interface Office {
   oeffnen: OfficeOeffnen;
@@ -162,11 +162,19 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     if ([FASSUNGEN, '_Papierkorb'].includes(ziel.split('/')[0] ?? '')) throw new Dienstfehler('Bitte einen normalen Ordner wählen', 400);
     let daten: Buffer, art: string;
     const bd = BUERO_DOKUMENTE.find((x) => x.id === b.buero);
-    if (bd) {   // Vorlage im Stil des Büros: Briefbogen (hinterlegt oder nur seine Ränder), Logo, Absender – dann die Platzhalter
-      const bogen = bd.briefpapier ? await buerodatei(db, 'briefbogen') : null, logo = await buerodatei(db, 'logo');
+    if (bd) {   // Vorlage im Stil des Büros: Briefbogen (hinterlegt oder nur seine Ränder) oder Bürokopf, Logo, Absender – dann die Platzhalter
+      const papier: Papier = PAPIERE.some((x) => x.wert === b.papier) ? b.papier! : 'briefbogen';
+      const bogen = bd.briefpapier && papier !== 'kopf' ? await buerodatei(db, 'briefbogen') : null, logo = await buerodatei(db, 'logo');
       const bw = (await db.query(`select * from ${tabelle('buero')} where id = $1`, [BUERO_ID])).rows[0] as Record<string, unknown> | undefined;
-      const absender = [bw?.name, bw?.strasse, [bw?.plz, bw?.ort].filter(Boolean).join(' ')].map((x) => String(x ?? '').trim()).filter(Boolean).join(' · ');
-      daten = Buffer.from(await (await dienst('/buerodokument', { art: bd.id, unterlegt: b.unterlegt !== false, absender,
+      const t = (x: unknown) => String(x ?? '').trim(), liste = (...x: unknown[]) => x.map(t).filter(Boolean).join(' · ');
+      const ort = [bw?.plz, bw?.ort].map(t).filter(Boolean).join(' ');
+      const absender = liste(bw?.name, bw?.strasse, ort);
+      // Bürokopf (19.12.2026): Anschrift oben, Kontakt und Bank unten – aus den Bürodaten, Leeres fällt weg
+      const kopf = { name: t(bw?.name), anschrift: liste(bw?.strasse, ort), kontakt: liste(bw?.name, bw?.telefon ? `Tel. ${t(bw.telefon)}` : '', bw?.email, bw?.web),
+        bank: liste(bw?.iban ? `IBAN ${t(bw.iban)}` : '', bw?.bic ? `BIC ${t(bw.bic)}` : '', bw?.steuernummer ? `St.-Nr. ${t(bw.steuernummer)}` : '') };
+      // im Projekt (Entscheidung 07.12.2026): der Brief an die Bauherr:in, im Betreff das Bauvorhaben
+      const brief = await briefImProjekt(wer, String(b.projekt ?? ''));
+      daten = Buffer.from(await (await dienst('/buerodokument', { art: bd.id, papier, absender, kopf, ...brief,
         ...(bogen ? { briefbogen: bogen.toString('base64') } : {}), ...(logo ? { logo: logo.toString('base64') } : {}) }, 120000)).arrayBuffer());
       art = bd.art;
       daten = await platzhalterEinsetzen(wer, String(b.projekt ?? ''), daten, art);
@@ -196,6 +204,15 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const werte = await platzhalterWerte(wer, projekt, [...new Set(schluessel.values())]);
     const fuellen = Object.fromEntries([...schluessel].flatMap(([feld, k]) => (werte[k] ? [[feld, werte[k]!]] : [])));
     return Object.keys(fuellen).length ? Buffer.from(await (await dienst('/formular/fuellen', { inhalt, werte: fuellen }, 120000)).arrayBuffer()) : daten;
+  };
+  /** Anschrift der Bauherr:in und Betreff mit dem Bauvorhaben – für den Brief, wenn er in einem Projekt entsteht (sonst Lücken zum Ausfüllen). */
+  const briefImProjekt = async (wer: Benutzer, projekt: string): Promise<{ empfaenger?: string[]; betreff?: string }> => {
+    if (!istKennung(projekt)) return {};
+    const w = await platzhalterWerte(wer, projekt, ['projekt.name', 'projekt.strasse', 'projekt.ort', 'bauherrschaft', 'bauherrschaft.strasse', 'bauherrschaft.plz', 'bauherrschaft.ort']);
+    const zeile = (...x: (string | undefined)[]) => x.map((y) => (y ?? '').trim()).filter(Boolean).join(' ');
+    const empfaenger = [w.bauherrschaft, w['bauherrschaft.strasse'], zeile(w['bauherrschaft.plz'], w['bauherrschaft.ort'])].map((x) => (x ?? '').trim()).filter(Boolean);
+    const bv = [w['projekt.name'], zeile(w['projekt.strasse'], w['projekt.ort'])].map((x) => (x ?? '').trim()).filter(Boolean).join(', ');
+    return { ...(empfaenger.length ? { empfaenger } : {}), ...(bv ? { betreff: `Bauvorhaben ${bv} – [Betreff]` } : {}) };
   };
   const platzhalterEinsetzen = async (wer: Benutzer, projekt: string, daten: Buffer, art: string): Promise<Buffer> => {
     if (art === 'pdf') return await pdfFuellen(wer, projekt, daten);

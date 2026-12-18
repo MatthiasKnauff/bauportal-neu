@@ -77,15 +77,24 @@ const brief = Buffer.from(await (await a.request.get(B + '/api/buero/datei/gesch
 
 // Vorlagen im Stil des Büros (Wunsch 07.12.2026): Protokoll auf dem Briefbogen bzw. nur mit seinen Rändern, Tabelle und Präsentation
 { const { execFileSync } = await import('node:child_process');
-  const neu = async (buero, unterlegt, name) => (await (await a.request.post(B + '/api/office/neu', { data: { projekt: p, ordner: 'Schriftverkehr', buero, unterlegt, name } })).json()).pfad;
+  const neu = async (buero, papier, name) => (await (await a.request.post(B + '/api/office/neu', { data: { projekt: p, ordner: 'Schriftverkehr', buero, papier, name } })).json()).pfad;
   const xml = (pfad, teil) => { fs.writeFileSync('/tmp/pruef/bd.zip', fs.readFileSync(`${SMB}/2026-01 Office/${pfad}`)); return execFileSync('unzip', ['-p', '/tmp/pruef/bd.zip', teil]).toString(); };
-  const p1 = await neu('protokoll', true, 'Protokoll 1'), p2 = await neu('protokoll', false, 'Protokoll 2');
+  const p1 = await neu('protokoll', 'briefbogen', 'Protokoll 1'), p2 = await neu('protokoll', 'raender', 'Protokoll 2');
   const d1 = xml(p1, 'word/document.xml'), d2 = xml(p2, 'word/document.xml');
   ok(/Protokoll/.test(d1) && /Musterprojekt/.test(d1) && !/\{projekt\.name\}/.test(d1) && /headerReference/.test(d1), 'Protokoll auf dem Briefbogen, Projekt eingesetzt');
   ok(!/headerReference/.test(d2) && /w:pgMar w:top="2552"/.test(d2), 'Protokoll für Druck auf Briefpapier: ohne Bild, mit den Rändern des Briefbogens');
-  ok(/Aktennotiz/.test(xml(await neu('aktennotiz', true, 'Notiz'), 'word/document.xml')), 'Aktennotiz');
-  ok(/Bezeichnung/.test(xml(await neu('tabelle', true, 'Kosten'), 'xl/worksheets/sheet1.xml')), 'Tabelle im Bürostil (Excel)');
-  ok(/Titel der Präsentation/.test(xml(await neu('praesentation', true, 'Vortrag'), 'ppt/slides/slide1.xml')), 'Präsentation im Bürostil'); }
+  ok(/Aktenvermerk/.test(xml(await neu('aktennotiz', 'briefbogen', 'Notiz'), 'word/document.xml')), 'Aktenvermerk');
+  // vervollständigt 19.12.2026 (Entscheidung 07.12.): Bürokopf ohne Briefbogen, Brief Form A, Gutachten, Kurzmitteilung, Telefonnotiz, Excel-Vorlagen
+  const k = await neu('brief_a', 'kopf', 'Brief A'), dk = xml(k, 'word/document.xml'), kk = xml(k, 'word/bkopf2.xml');
+  ok(/footerReference/.test(dk) && /w:pgMar w:top="1531"/.test(dk) && /NUMPAGES/.test(kk) && !/behindDoc/.test(dk), 'Bürokopf: Kopf und Fuß aus den Bürodaten, Folgeseiten „Seite x von y“, Form A oben 27 mm');
+  const pn = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.projekt.find((x) => x.id === p).werte.name;
+  ok(dk.includes(`Bauvorhaben ${pn}`), 'Brief im Projekt: Betreff mit dem Bauvorhaben');
+  for (const [id, t, teil] of [['gutachten', 'Ergebnis und Empfehlung', 'word/document.xml'], ['kurzmitteilung', 'zur Stellungnahme', 'word/document.xml'], ['telefonnotiz', 'bittet um Rückruf', 'word/document.xml'],
+    ['flaechen', 'Nutzung (DIN 277)', 'xl/*.xml'], ['aufmass', 'Regiebericht', 'xl/*.xml'], ['kosten', 'Kostenberechnung', 'xl/*.xml']])
+    ok(xml(await neu(id, 'kopf', `Probe ${id}`), teil).includes(t), `Vorlage ${id}`);
+  const kopfzeile = xml(await neu('tabelle', 'briefbogen', 'Kosten'), 'xl/*.xml');
+  ok(/Bezeichnung/.test(kopfzeile) && kopfzeile.includes(pn) && !/\{heute\}/.test(kopfzeile) && !/\{projekt\.name\}/.test(kopfzeile), 'Tabelle im Bürostil – Platzhalter auch in Kopf- und Fußzeile eingesetzt');
+  ok(/Titel der Präsentation/.test(xml(await neu('praesentation', 'briefbogen', 'Vortrag'), 'ppt/slides/slide1.xml')), 'Präsentation im Bürostil'); }
 
 // Platzhalter in Vorlagen (Wunsch 01.12.2026): {projekt.name}, {heute}, {ich} – auch über mehrere Läufe verteilt („{pro“ „jekt.name}“)
 { const { execFileSync } = await import('node:child_process');
@@ -126,7 +135,10 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Pläne
 await a.locator('.alle-baum').getByText('Schriftverkehr').first().click(); await a.waitForTimeout(400);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Datei', exact: true }).click();
 const d = a.getByRole('dialog', { name: 'Neue Datei' });
-ok(await d.getByRole('button', { name: 'Protokoll' }).count() === 2 && await d.getByRole('button', { name: 'Präsentation im Bürostil' }).count() === 1, 'Neue Datei: Briefarten mit Briefpapier und für vorgedrucktes Papier, dazu Tabelle/Präsentation');
+ok(await d.getByRole('button', { name: 'Protokoll' }).count() === 3 && await d.getByRole('button', { name: 'Präsentation im Bürostil' }).count() === 1 && await d.getByRole('button', { name: 'Kosten DIN 276' }).count() === 1, 'Neue Datei: Word-Vorlagen mit Briefbogen, für vorgedrucktes Papier und mit Bürokopf, dazu die Excel-Vorlagen und die Präsentation');
+await d.locator('details.office-spick summary').click(); await a.waitForTimeout(800);
+{ const t = await d.locator('.office-platzhalter').innerText(); ok(/\{[a-z]+[.a-z]*\}/.test(t), 'Spickzettel der Platzhalter im Neu-Dialog: ' + t.replace(/\s+/g, ' ').slice(0, 120)); }
+await d.locator('details.office-spick summary').click();
 await d.getByRole('button', { name: 'Protokoll' }).nth(1).click();
 ok(await d.getByRole('button', { name: 'Protokoll' }).nth(1).evaluate((e) => e.classList.contains('an')) && !(await d.getByRole('button', { name: 'Protokoll' }).first().evaluate((e) => e.classList.contains('an'))) && await d.getByLabel('Briefpapier hinterlegen').count() === 0, 'eine Wahl, kein zweiter Schalter');
 await d.getByRole('button', { name: 'Dokument', exact: true }).click();

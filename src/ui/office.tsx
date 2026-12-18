@@ -17,7 +17,7 @@ import { sicht } from './unterbau/abgleich';
 import { OrdnerFeld } from './dateien';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
-import { BUERO_DOKUMENTE, OFFICE_NEU, bearbeitbar } from '../module/dateien/office';
+import { BUERO_DOKUMENTE, OFFICE_NEU, PAPIERE, bearbeitbar, type Papier } from '../module/dateien/office';
 import { vomServer } from './unterbau/vomserver';
 
 const [an, setAn] = createSignal<boolean | null>(null);
@@ -96,12 +96,12 @@ export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void
   const [ordner, setOrdner] = createSignal(p.ordner);
   const [art, setArt] = createSignal('docx');
   const [vorlage, setVorlage] = createSignal('');
-  // Vorlagen im Stil des Büros (Wunsch 07.12.2026): Brief, Protokoll, Aktennotiz … – je einmal mit Briefpapier und einmal für vorgedrucktes
-  // Papier (nur die Ränder des Briefbogens); kein zweiter Schalter, der von der ersten Wahl abhängt (Wunsch 08.12.2026)
+  // Vorlagen im Stil des Büros (Wunsch 07.12.2026): Brief, Protokoll, Aktenvermerk … – je Papier eine Zeile (Briefbogen, vorgedrucktes
+  // Papier, Bürokopf – 19.12.2026); kein zweiter Schalter, der von der ersten Wahl abhängt (Wunsch 08.12.2026)
   const [buero, setBuero] = createSignal('');
-  const [unterlegt, setUnterlegt] = createSignal(true);
-  const bueroKnopf = (x: (typeof BUERO_DOKUMENTE)[number], mit: boolean) => (
-    <button type="button" classList={{ an: buero() === x.id && unterlegt() === mit }} onClick={() => { setBuero(x.id); setUnterlegt(mit); setArt(x.art); setVorlage(''); }}>{x.titel}</button>);
+  const [papier, setPapier] = createSignal<Papier>('briefbogen');
+  const bueroKnopf = (x: (typeof BUERO_DOKUMENTE)[number], pa: Papier) => (
+    <button type="button" classList={{ an: buero() === x.id && (!x.briefpapier || papier() === pa) }} onClick={() => { setBuero(x.id); setPapier(pa); setArt(x.art); setVorlage(''); }}>{x.titel}</button>);
   const bd = () => BUERO_DOKUMENTE.find((x) => x.id === buero());
   const [name, setName] = createSignal('');
   const [laeuft, setLaeuft] = createSignal(false);
@@ -110,7 +110,7 @@ export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void
     setLaeuft(true);
     try {
       const r = await ruf<{ pfad: string; testserver: boolean }>('/api/office/neu', { projekt: p.projekt, ordner: ordner().trim().replace(/^\/+|\/+$/g, ''), name: name(), art: art(), vorlage: vorlage() || undefined,
-        ...(bd() ? { buero: buero(), unterlegt: unterlegt() } : {}) });
+        ...(bd() ? { buero: buero(), ...(bd()!.briefpapier ? { papier: papier() } : {}) } : {}) });
       if (r.testserver) { hinweis('Testserver: Die Ablage wird nur gelesen – die Datei wurde nicht angelegt.'); p.onZu(); return; }
       p.onFertig(r.pfad);
     } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
@@ -122,14 +122,11 @@ export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void
         <div class="feld breit"><span>Leer</span><div class="auswahl">
           <For each={OFFICE_NEU}>{(x) => <button type="button" classList={{ an: !vorlage() && !buero() && art() === x.art }} onClick={() => { setArt(x.art); setVorlage(''); setBuero(''); }}>{x.titel}</button>}</For>
         </div></div>
-        <div class="feld breit"><span>Mit Briefpapier</span><div class="auswahl">
-          <For each={BUERO_DOKUMENTE.filter((x) => x.briefpapier)}>{(x) => bueroKnopf(x, true)}</For>
-        </div></div>
-        <div class="feld breit"><span title="ohne Bild – nur die Ränder des Briefbogens, zum Drucken auf vorgedrucktes Briefpapier">Für vorgedrucktes Papier</span><div class="auswahl">
-          <For each={BUERO_DOKUMENTE.filter((x) => x.briefpapier)}>{(x) => bueroKnopf(x, false)}</For>
-        </div></div>
+        <For each={PAPIERE}>{(pa) => <div class="feld breit"><span title={pa.hilfe}>{pa.titel}</span><div class="auswahl">
+          <For each={BUERO_DOKUMENTE.filter((x) => x.briefpapier)}>{(x) => bueroKnopf(x, pa.wert)}</For>
+        </div></div>}</For>
         <div class="feld breit"><span>Im Stil des Büros</span><div class="auswahl">
-          <For each={BUERO_DOKUMENTE.filter((x) => !x.briefpapier)}>{(x) => bueroKnopf(x, true)}</For>
+          <For each={BUERO_DOKUMENTE.filter((x) => !x.briefpapier)}>{(x) => bueroKnopf(x, 'briefbogen')}</For>
         </div></div>
         <Show when={vorlagen()?.vorlagen.length}>
           <label class="feld breit"><span>oder aus einer Büro-Vorlage</span>
@@ -137,6 +134,8 @@ export function OfficeNeu(p: { projekt: string; ordner: string; onZu: () => void
         </Show>
         <label class="feld breit"><span>Name (leer: {bd() ? bd()!.name : vorlage() ? 'wie die Vorlage' : OFFICE_NEU.find((x) => x.art === art())!.name})</span><input type="text" value={name()} onInput={(e) => setName(e.currentTarget.value)} /></label>
       </div>
+      {/* Spickzettel (Entscheidung 07.12.2026): welche Platzhalter eigene Vorlagen kennen – zugeklappt */}
+      <details class="office-spick"><summary>Platzhalter für eigene Vorlagen …</summary><PlatzhalterListe /></details>
       <Show when={p.ordnerWahl} fallback={<p class="still-text">Ort: {p.ordner || '(oberste Ebene des Projektordners)'} – gibt es den Namen schon, bekommt die neue Datei „ (2)“.</p>}>
         <div class="feld breit"><span>Ordner im Projektordner (leer: oberste Ebene)</span><OrdnerFeld projekt={p.projekt} wurzel={String(sicht.projekt?.[p.projekt]?.werte.name ?? 'Projektordner')} wert={ordner()} onWert={setOrdner} /></div>
         <p class="still-text klein-text">Gibt es den Namen dort schon, bekommt die neue Datei „ (2)“.</p>
@@ -170,14 +169,22 @@ type Ph = { name: string; titel: string };
 const PLATZHALTER: ObjektModell = { name: 'office_platzhalter', titel: 'Platzhalter', titelMehrzahl: 'Platzhalter', anzeigeFeld: 'name', rechte: { lesen: [], schreiben: [], loeschen: [] }, felder: [
   { name: 'name', titel: 'Platzhalter', art: 'text', inListe: true, breite: 260 }, { name: 'titel', titel: 'Bedeutung', art: 'text', inListe: true, breite: 420 },
   { name: 'gruppe', titel: 'Gruppe', art: 'text', inListe: true, breite: 200 }] };
-export function OfficeEinstellungen() {
-  const [v] = vomServer(() => true, () => ruf<{ ordner: string; vorlagen: { name: string }[] }>('/api/office/vorlagen'), { ordner: '', vorlagen: [] as { name: string }[] });
+/** Platzhalter als durchsuchbare Tabelle – Klick kopiert (Verwaltung → Office und der Spickzettel im Neu-Dialog, 19.12.2026). */
+export function PlatzhalterListe() {
   const [ph] = createResource(() => ruf<{ allgemein: Ph[]; projekt: Ph[]; verweise: { titel: string; felder: Ph[] }[]; buero: Ph[]; eigen: Ph[] }>('/api/office/platzhalter'));
   const kopieren = (n: string) => void navigator.clipboard?.writeText(`{${n}}`).then(() => hinweis(`{${n}} kopiert – in die Vorlage einfügen.`));
   const alle = () => { const p = ph(); return p ? [...p.allgemein.map((x) => ({ ...x, gruppe: 'Allgemein' })), ...p.projekt.map((x) => ({ ...x, gruppe: 'Projekt' })),
     ...p.verweise.flatMap((g) => g.felder.map((x) => ({ ...x, gruppe: `Projekt → ${g.titel}` }))), ...p.buero.map((x) => ({ ...x, gruppe: 'Büro' })), ...p.eigen.map((x) => ({ ...x, gruppe: 'Eigene Variablen' }))] : []; };
   // als Tabelle wie überall (05.12.2026): Filterzeile je Spalte (filtert die Tabelle selbst), Spaltenauswahl, Sortieren – Klick auf eine Zeile kopiert
   const zeilen = () => alle().map((x) => ({ id: x.name, geloescht: false, werte: { name: `{${x.name}}`, titel: x.titel, gruppe: x.gruppe } })) as unknown as Zeile[];
+  return <>
+    <p class="still-text klein-text">In geschweiften Klammern in einer Vorlage – beim Anlegen setzt das Bauportal den Wert ein. Mehrere zur Wahl: {'{bauherr.name|projekt.bauherr}'} – der erste mit Wert. Klick kopiert.</p>
+    <div class="office-platzhalter"><Tabelle modell={PLATZHALTER} zeilen={zeilen()} gewaehlt={null} onWahl={(id) => { if (id) kopieren(id); }}
+      leer={ph() ? 'Kein Platzhalter passt.' : 'Wird gelesen …'} /></div>
+  </>;
+}
+export function OfficeEinstellungen() {
+  const [v] = vomServer(() => true, () => ruf<{ ordner: string; vorlagen: { name: string }[] }>('/api/office/vorlagen'), { ordner: '', vorlagen: [] as { name: string }[] });
   return <Rahmen schluessel="verwaltung.app_office" inhalt={<section class="blatt frei">
     <Kartenrahmen label="Office" titel="Office">
       <p class="still-text">Word-, Excel- und PowerPoint-Dateien direkt im Bauportal öffnen und bearbeiten. Neue Dateien entstehen in jeder App mit Dateien über „Neu ▸ aus Vorlage“ – aus den Büro-Vorlagen, dazu „Kopfbogen“ und „Geschäftsbrief“ aus dem Briefbogen des Büros.</p>
@@ -188,10 +195,6 @@ export function OfficeEinstellungen() {
         <p class="still-text klein-text">Im Ordner „{v()!.ordner}“: {v()!.vorlagen.map((x) => x.name).join(' · ')}</p>
       </Show>
       </Kartenrahmen>
-      <Kartenrahmen label="Platzhalter" titel="Platzhalter">
-      <p class="still-text klein-text">In geschweiften Klammern in einer Vorlage – beim Anlegen setzt das Bauportal den Wert ein. Mehrere zur Wahl: {'{bauherr.name|projekt.bauherr}'} – der erste mit Wert. Klick kopiert.</p>
-      <div class="office-platzhalter"><Tabelle modell={PLATZHALTER} zeilen={zeilen()} gewaehlt={null} onWahl={(id) => { if (id) kopieren(id); }}
-        leer={ph() ? 'Kein Platzhalter passt.' : 'Wird gelesen …'} /></div>
-    </Kartenrahmen>
+      <Kartenrahmen label="Platzhalter" titel="Platzhalter"><PlatzhalterListe /></Kartenrahmen>
   </section>} />;
 }

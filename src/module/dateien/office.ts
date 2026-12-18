@@ -10,16 +10,31 @@ export const OFFICE_NEU: { art: string; titel: string; name: string }[] = [
   { art: 'docx', titel: 'Dokument', name: 'Neues Dokument' }, { art: 'xlsx', titel: 'Tabelle', name: 'Neue Tabelle' },
   { art: 'pptx', titel: 'Präsentation', name: 'Neue Präsentation' }, { art: 'odg', titel: 'Zeichnung', name: 'Neue Zeichnung' },
 ];
-/** Vorlagen des Büros zum Neu-Erstellen (Wunsch 07.12.2026): im Stil des Büros erzeugt (Dateidienst /buerodokument), Projekt, Datum
- *  und Verfasser:in über Platzhalter schon eingesetzt. briefpapier: auf dem Briefbogen des Büros – hinterlegt oder nur mit seinen Rändern
- *  für den Druck auf vorgedrucktes Briefpapier (Kontrollkästchen). */
+/** Vorlagen des Büros zum Neu-Erstellen (Wunsch 07.12.2026, vervollständigt 19.12.2026): im Stil des Büros erzeugt (Dateidienst
+ *  /buerodokument), Projekt, Datum und Verfasser:in über Platzhalter schon eingesetzt; im Projekt der Brief an die Bauherr:in mit dem
+ *  Bauvorhaben im Betreff. briefpapier: Word auf Papier des Büros – Briefbogen hinterlegt, nur seine Ränder (Druck auf vorgedrucktes
+ *  Briefpapier) oder der Bürokopf aus Logo und Bürodaten (geht auch ohne Briefbogen). */
 export const BUERO_DOKUMENTE: { id: string; art: string; titel: string; name: string; briefpapier?: boolean }[] = [
-  { id: 'brief', art: 'docx', titel: 'Brief nach DIN 5008', name: 'Brief', briefpapier: true },
+  { id: 'brief', art: 'docx', titel: 'Brief DIN 5008 Form B', name: 'Brief', briefpapier: true },
+  { id: 'brief_a', art: 'docx', titel: 'Brief DIN 5008 Form A', name: 'Brief', briefpapier: true },
   { id: 'protokoll', art: 'docx', titel: 'Protokoll', name: 'Protokoll', briefpapier: true },
-  { id: 'aktennotiz', art: 'docx', titel: 'Aktennotiz', name: 'Aktennotiz', briefpapier: true },
-  { id: 'kopfbogen', art: 'docx', titel: 'Leeres Blatt (Briefbogen)', name: 'Dokument', briefpapier: true },
+  { id: 'aktennotiz', art: 'docx', titel: 'Aktenvermerk', name: 'Aktenvermerk', briefpapier: true },
+  { id: 'gutachten', art: 'docx', titel: 'Gutachten / Bericht', name: 'Gutachten', briefpapier: true },
+  { id: 'kurzmitteilung', art: 'docx', titel: 'Kurzmitteilung', name: 'Kurzmitteilung', briefpapier: true },
+  { id: 'telefonnotiz', art: 'docx', titel: 'Telefonnotiz', name: 'Telefonnotiz', briefpapier: true },
+  { id: 'kopfbogen', art: 'docx', titel: 'Leeres Blatt', name: 'Dokument', briefpapier: true },
   { id: 'tabelle', art: 'xlsx', titel: 'Tabelle im Bürostil', name: 'Tabelle' },
+  { id: 'flaechen', art: 'xlsx', titel: 'Flächen DIN 277 / WoFlV', name: 'Flächen' },
+  { id: 'aufmass', art: 'xlsx', titel: 'Aufmaß und Regiebericht', name: 'Aufmaß' },
+  { id: 'kosten', art: 'xlsx', titel: 'Kosten DIN 276', name: 'Kosten DIN 276' },
   { id: 'praesentation', art: 'pptx', titel: 'Präsentation im Bürostil', name: 'Präsentation' },
+];
+/** Papier einer Word-Vorlage: Briefbogen hinterlegt · nur seine Ränder (vorgedrucktes Briefpapier) · Bürokopf aus Logo und Bürodaten. */
+export type Papier = 'briefbogen' | 'raender' | 'kopf';
+export const PAPIERE: { wert: Papier; titel: string; hilfe: string }[] = [
+  { wert: 'briefbogen', titel: 'Mit Briefbogen', hilfe: 'der hochgeladene Briefbogen liegt hinter dem Text' },
+  { wert: 'raender', titel: 'Für vorgedrucktes Papier', hilfe: 'ohne Bild – nur die Ränder des Briefbogens, zum Drucken auf vorgedrucktes Briefpapier' },
+  { wert: 'kopf', titel: 'Mit Bürokopf', hilfe: 'Logo und Anschrift oben, Kontakt und Bank unten, Folgeseiten mit „Seite x von y“ – auch ohne Briefbogen' },
 ];
 export const FASSUNGEN = '_Fassungen';
 

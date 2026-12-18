@@ -1362,13 +1362,15 @@ def _briefbogen_seite(seite) -> tuple[bytes, float, float]:
     return aus.getvalue(), (kopf + 1) / n, fuss / n
 
 
-def _brief_inhalt(oben: int, kopf_mm: float, absender: str) -> str:
+def _brief_inhalt(oben: int, kopf_mm: float, absender: str, form: str = "B", empfaenger: list | None = None, betreff: str = "") -> str:
     """Brief nach DIN 5008 Form B auf dem Briefbogen: Anschriftfeld (Rücksendeangabe, Empfänger:in) ab 45 mm und Informationsblock
     rechts ab 50 mm als feste Rahmen auf der Seite, darunter Betreff, Anrede, Text und Gruß. Reicht der Kopf des Briefbogens
-    tiefer, rücken Anschriftfeld und Informationsblock mit (3 mm Abstand). Zum Ausfüllen in eckigen Klammern, grau; {Platzhalter} setzt das Bauportal ein."""
+    tiefer, rücken Anschriftfeld und Informationsblock mit (3 mm Abstand). Zum Ausfüllen in eckigen Klammern, grau; {Platzhalter} setzt das Bauportal ein.
+    Form A (19.12.2026): Anschriftfeld ab 27 mm, Informationsblock ab 32 mm. Im Projekt angelegt: Anschrift der Bauherr:in und Betreff mit
+    dem Bauvorhaben (empfaenger, betreff) – sonst Lücken zum Ausfüllen."""
     from xml.sax.saxutils import escape
     mm = 56.7
-    y0 = max(45.0, kopf_mm + 3)
+    y0 = max(27.0 if form == "A" else 45.0, kopf_mm + 3)
     def lauf(t: str, gross: int = 22, grau: bool = False, fett: bool = False) -> str:
         rp = f'<w:sz w:val="{gross}"/>' + ('<w:color w:val="808080"/>' if grau else '') + ('<w:b/>' if fett else '')
         return f'<w:r><w:rPr>{rp}</w:rPr><w:t xml:space="preserve">{escape(t)}</w:t></w:r>'
@@ -1380,29 +1382,33 @@ def _brief_inhalt(oben: int, kopf_mm: float, absender: str) -> str:
                 f'w:x="{round(x * mm)}" w:y="{round(y * mm)}"/>' + (f'<w:tabs><w:tab w:val="left" w:pos="{round(tab * mm)}"/></w:tabs>' if tab else ''))
     anschrift = rahmen(25, y0, 80, 45)   # Anschriftfeld ab 20 mm, Text an der Fluchtlinie (25 mm)
     absatz = [f'<w:p><w:pPr>{anschrift}<w:spacing w:before="{round(9 * mm)}" w:after="{round(3.7 * mm)}"/></w:pPr>{lauf(absender, 14) if absender else text("[Absender · Straße · PLZ Ort]", gross=14)}</w:p>']
-    absatz += [f'<w:p><w:pPr>{anschrift}</w:pPr>{text(z)}</w:p>' for z in ["[Firma]", "[Name]", "[Straße Hausnummer]", "[PLZ Ort]"]]
+    absatz += [f'<w:p><w:pPr>{anschrift}</w:pPr>{text(z)}</w:p>' for z in (empfaenger or ["[Firma]", "[Name]", "[Straße Hausnummer]", "[PLZ Ort]"])]
     info = rahmen(125, y0 + 5, 65, 40, 30)
     # was das Bauportal weiß, setzt es beim Anlegen ein (/platzhalter: Projekt, wer anlegt, Datum); [ ] bleibt zum Ausfüllen
     zeilen = [("Ihr Zeichen", "[ ]"), ("Ihre Nachricht vom", "[ ]"), ("Unser Zeichen", "{projekt.nummer|projekt}"), ("Name", "{ich}"),
               ("Telefon", "{ich.telefon}"), ("E-Mail", "{ich.email}"), ("", ""), ("Datum", "{heute}")]
     absatz += [f'<w:p><w:pPr>{info}</w:pPr>{lauf(k + (":" if k else ""), 16)}{"<w:r><w:tab/></w:r>" if k else ""}{text(v, gross=18)}</w:p>' for k, v in zeilen]
     vor = max(0, round((y0 + 53.4) * mm) - oben)   # Betreff 2 Zeilen unter dem Anschriftfeld
-    absatz.append(f'<w:p><w:pPr><w:spacing w:before="{vor}"/></w:pPr>{text("[Betreff]", fett=True)}</w:p>')
+    absatz.append(f'<w:p><w:pPr><w:spacing w:before="{vor}"/></w:pPr>{text(betreff or "[Betreff]", fett=True)}</w:p>')
     for z in ["", "", "Sehr geehrte Damen und Herren,", "", "[Text]", "", "Mit freundlichen Grüßen", "", "", "", "{ich}"]:
         absatz.append(f'<w:p>{text(z)}</w:p>')
     return "".join(absatz)
 
 
-def _docx_paket(seiten: list, inhalt: str, unterlegt: bool = True) -> bytes:
+def _docx_paket(seiten: list, inhalt: str, unterlegt: bool = True, kopf: dict | None = None) -> bytes:
     """Ein Word-Dokument auf dem Briefbogen: seiten = Seiten des Briefbogens (PNG, Kopf, Fuß – _briefbogen_seite), Seite 1 hinter der
     ersten Seite, Seite 2 (wenn da) hinter den Folgeseiten. Ränder nach DIN 5008 (links 25 mm, rechts 20 mm), oben und unten so, dass
     der Text Kopf und Fuß nicht berührt. unterlegt=False: dieselben Ränder ohne Bild – zum Drucken auf vorgedrucktes Briefpapier.
-    Ohne Briefbogen: oben 45 mm, unten 20 mm."""
+    Ohne Briefbogen: oben 45 mm, unten 20 mm.
+    kopf (19.12.2026, „Bürokopf“ ohne Briefbogen-PDF): Logo und Büro oben rechts auf Seite 1, unten die Bürodaten; Folgeseiten oben
+    „Büro · Seite x von y“ – {"logo": PNG|None, "name", "anschrift", "kontakt", "bank", "oben_mm"}."""
     import zipfile
     mm = 56.7   # Twips je mm
     def raender(kopf: float, fuss: float) -> tuple[int, int]:
         return round(max(45, kopf * 297 + 12) * mm), round(max(20, (1 - fuss) * 297 + 12) * mm)   # 12 mm Abstand zu Kopf und Fuß
     oben, unten = raender(seiten[0][1], seiten[0][2]) if seiten else (round(45 * mm), round(20 * mm))
+    if kopf:
+        seiten, oben, unten = [], round(float(kopf.get("oben_mm") or 45) * mm), round(28 * mm)
     bilder = seiten if unterlegt else []
     w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
     r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -1428,12 +1434,16 @@ def _docx_paket(seiten: list, inhalt: str, unterlegt: bool = True) -> bytes:
                    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
                    '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
                    + "".join(f'<Override PartName="/word/header{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' for i in range(1, len(bilder) + 1))
+                   + ("".join(f'<Override PartName="/word/{t}{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.{"header" if t == "bkopf" else "footer"}+xml"/>'
+                              for t in ("bkopf", "bfuss") for i in (1, 2)) if kopf else "")
                    + '</Types>')
         z.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
         z.writestr("word/_rels/document.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
                    '<Relationship Id="rIdStile" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
                    + "".join(f'<Relationship Id="rIdKopf{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header{i}.xml"/>' for i in range(1, len(bilder) + 1))
+                   + ("".join(f'<Relationship Id="rIdB{"k" if t == "bkopf" else "f"}{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{"header" if t == "bkopf" else "footer"}" Target="{t}{i}.xml"/>'
+                              for t in ("bkopf", "bfuss") for i in (1, 2)) if kopf else "")
                    + '</Relationships>')
         z.writestr("word/styles.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="{w}"><w:docDefaults><w:rPrDefault><w:rPr>'
                    '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:lang w:val="de-DE"/></w:rPr></w:rPrDefault>'
@@ -1447,12 +1457,55 @@ def _docx_paket(seiten: list, inhalt: str, unterlegt: bool = True) -> bytes:
             z.writestr(f"word/_rels/header{i}.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
                        f'<Relationship Id="rIdBild" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/briefbogen{i}.png"/></Relationships>')
             z.writestr(f"word/media/briefbogen{i}.png", png)
-        kopf = (f'<w:headerReference w:type="first" r:id="rIdKopf1"/><w:headerReference w:type="default" r:id="rIdKopf2"/>' if zwei
-                else '<w:headerReference w:type="default" r:id="rIdKopf1"/>' if bilder else '')
+        verweise = (f'<w:headerReference w:type="first" r:id="rIdKopf1"/><w:headerReference w:type="default" r:id="rIdKopf2"/>' if zwei
+                    else '<w:headerReference w:type="default" r:id="rIdKopf1"/>' if bilder else '')
+        abstand = ('w:header="0" w:footer="0"')
+        if kopf:
+            for name, teil in _buerokopf_teile(kopf).items():
+                z.writestr(name, teil)
+            verweise = ('<w:headerReference w:type="first" r:id="rIdBk1"/><w:headerReference w:type="default" r:id="rIdBk2"/>'
+                        '<w:footerReference w:type="first" r:id="rIdBf1"/><w:footerReference w:type="default" r:id="rIdBf2"/>')
+            abstand, zwei = f'w:header="{round(10 * mm)}" w:footer="{round(8 * mm)}"', True
         z.writestr("word/document.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}" xmlns:r="{r}"><w:body>{inhalt}<w:sectPr>'
-                   f'{kopf}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="{oben}" w:right="{round(20 * mm)}" w:bottom="{unten}" w:left="{round(25 * mm)}" '
-                   f'w:header="0" w:footer="0" w:gutter="0"/>{"<w:titlePg/>" if zwei else ""}</w:sectPr></w:body></w:document>')
+                   f'{verweise}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="{oben}" w:right="{round(20 * mm)}" w:bottom="{unten}" w:left="{round(25 * mm)}" '
+                   f'{abstand} w:gutter="0"/>{"<w:titlePg/>" if zwei else ""}</w:sectPr></w:body></w:document>')
     return aus.getvalue()
+
+
+def _buerokopf_teile(k: dict) -> dict:
+    """Kopf- und Fußzeilen des Bürokopfs (ohne Briefbogen-PDF): Seite 1 oben rechts Logo (sonst der Name groß) und Anschrift, unten
+    Kontakt und Bank in kleiner Schrift; Folgeseiten oben rechts „Büro · Seite x von y“, unten nichts."""
+    from xml.sax.saxutils import escape
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    ns = (f'xmlns:w="{w}" xmlns:r="{r}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+          'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"')
+    def p(inhalt: str, rechts: bool = True, gross: int = 16, mitte: bool = False, grau: bool = True) -> str:
+        jc = "center" if mitte else "right" if rechts else "left"
+        return (f'<w:p><w:pPr><w:jc w:val="{jc}"/><w:spacing w:after="0"/></w:pPr>' + inhalt.replace("§RPR§", f'<w:rPr><w:sz w:val="{gross}"/>{"<w:color w:val=\"606060\"/>" if grau else ""}</w:rPr>') + '</w:p>')
+    lauf = lambda t: f'<w:r>§RPR§<w:t xml:space="preserve">{escape(t)}</w:t></w:r>'
+    feld = lambda f: f'<w:fldSimple w:instr=" {f} "><w:r>§RPR§<w:t>1</w:t></w:r></w:fldSimple>'
+    teile, logo = {}, k.get("logo")
+    if logo:
+        from PIL import Image
+        b = Image.open(io.BytesIO(logo)); hoch = 18.0; breit = min(70.0, hoch * b.width / max(1, b.height))
+        cx, cy = round(breit * 36000), round(breit * 36000 * b.height / max(1, b.width))
+        oben = ('<w:p><w:pPr><w:jc w:val="right"/><w:spacing w:after="60"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+                f'<wp:extent cx="{cx}" cy="{cy}"/><wp:docPr id="90" name="Logo"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                '<pic:pic><pic:nvPicPr><pic:cNvPr id="90" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+                f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>')
+        teile["word/_rels/bkopf1.xml.rels"] = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                                               '<Relationship Id="rIdLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.png"/></Relationships>')
+        teile["word/media/logo.png"] = logo
+    else:
+        oben = p(lauf(k.get("name") or ""), gross=28, grau=False)
+    kopf1 = oben + p(lauf(k.get("anschrift") or ""))
+    kopf2 = p(lauf(f'{k.get("name") or ""} · Seite ') + feld("PAGE") + lauf(" von ") + feld("NUMPAGES"))
+    fuss1 = p(lauf(k.get("kontakt") or ""), mitte=True, gross=14) + (p(lauf(k["bank"]), mitte=True, gross=14) if k.get("bank") else "")
+    kopfteil = lambda tag, inhalt: f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:{tag} {ns}>{inhalt}</w:{tag}>'
+    teile.update({"word/bkopf1.xml": kopfteil("hdr", kopf1), "word/bkopf2.xml": kopfteil("hdr", kopf2),
+                  "word/bfuss1.xml": kopfteil("ftr", fuss1), "word/bfuss2.xml": kopfteil("ftr", "<w:p/>")})
+    return teile
 
 
 def _briefbogen_seiten(daten: bytes) -> list:
@@ -1521,45 +1574,205 @@ def _protokoll_inhalt() -> str:
 
 
 def _aktennotiz_inhalt() -> str:
-    """Aktennotiz: Projekt, Datum, Verfasser:in, Betreff, Beteiligte, Inhalt."""
-    return _absaetze([("Aktennotiz", 32, True, 200), "Projekt: {projekt.nummer} {projekt.name}", "Datum: {heute}", "Verfasst von: {ich}",
+    """Aktenvermerk (bisher „Aktennotiz“): Projekt, Datum, Verfasser:in, Betreff, Beteiligte, Inhalt."""
+    return _absaetze([("Aktenvermerk", 32, True, 200), "Projekt: {projekt.nummer} {projekt.name}", "Datum: {heute}", "Verfasst von: {ich}",
                       "Gesprächspartner:innen: [ ]", ("Art: [Telefonat / Ortstermin / Gespräch]", 22, False, 240), ("Betreff: [ ]", 22, True, 200),
                       "[Inhalt]", "", "", ("Verteiler: [ ]", 20, False, 0)])
 
 
-def _xlsx_buero(farbe: str, logo: bytes | None) -> bytes:
-    """Tabelle im Stil des Büros: oben Logo und Büro, Projekt und Stand, darunter eine Tabelle mit Kopfzeile in der Farbe des Büros."""
+def _kaestchen(texte: list[str]) -> str:
+    """Ankreuzkästchen (☐) je Zeile – zum Ausfüllen am Rechner oder auf dem Ausdruck."""
+    return _absaetze([f"☐  {t}" for t in texte])
+
+
+def _gutachten_inhalt() -> str:
+    """Gutachten / Bericht (Entscheidung 07.12.2026): Titel, Angaben zum Auftrag, Gliederung nach üblichem Aufbau, Schlussformel."""
+    return _absaetze([("[Gutachten / Bericht]", 36, True, 120), ("[Titel – z. B. Feuchteschaden Kellerwand]", 26, True, 360),
+                      "Bauvorhaben: {projekt.nummer} {projekt.name}", "Auftraggeber:in: {bauherrschaft}", "Verfasser:in: {ich}", ("Datum: {heute}", 22, False, 360),
+                      ("1  Auftrag und Fragestellung", 26, True, 120), ("[Wer hat was beauftragt, welche Fragen sind zu beantworten?]", 22, False, 240),
+                      ("2  Unterlagen und Grundlagen", 26, True, 120), ("[Pläne, Verträge, Normen, Regelwerke]", 22, False, 240),
+                      ("3  Ortsbesichtigung", 26, True, 120), ("[Datum, Anwesende, Wetter, Vorgehen]", 22, False, 240),
+                      ("4  Feststellungen", 26, True, 120), ("[Befund – sachlich, mit Fotos und Messwerten]", 22, False, 240),
+                      ("5  Bewertung", 26, True, 120), ("[Ursachen, Einordnung nach den anerkannten Regeln der Technik]", 22, False, 240),
+                      ("6  Ergebnis und Empfehlung", 26, True, 120), ("[Antworten auf die Fragen, Maßnahmen, Kosten]", 22, False, 480),
+                      "Ich versichere, dieses Gutachten unparteiisch und nach bestem Wissen und Gewissen erstellt zu haben.", "", "", "", "{ich}", "{buero}"])
+
+
+def _kurzmitteilung_inhalt() -> str:
+    """Kurzmitteilung (Kurzbrief): Empfänger:in, Bauvorhaben, was beiliegt, Kästchen wofür, kurzer Text."""
+    return (_absaetze([("Kurzmitteilung", 32, True, 200), "An: [Name, Firma]", "Bauvorhaben: {projekt.nummer} {projekt.name}", ("Datum: {heute}", 22, False, 240),
+                       ("Anlagen: [ ]", 22, False, 240), ("Wir senden Ihnen", 22, True, 120)])
+            + _kaestchen(["zur Kenntnis", "zur Prüfung", "zur Stellungnahme", "zur Freigabe", "zur Unterschrift", "zum Verbleib",
+                          "mit Dank zurück", "wie besprochen", "mit der Bitte um Rückruf"])
+            + _absaetze(["", ("Bemerkung: [ ]", 22, False, 480), "Mit freundlichen Grüßen", "", "{ich}"]))
+
+
+def _telefonnotiz_inhalt() -> str:
+    """Telefonnotiz: wann, wer, für wen, Rückruf ja/nein, worum es ging, was zu tun ist."""
+    return (_absaetze([("Telefonnotiz", 32, True, 200), "Datum, Uhrzeit: {heute}, [ ] Uhr", "Bauvorhaben: {projekt.nummer} {projekt.name}",
+                       "Anrufer:in: [Name, Firma]", "Telefon: [ ]", "Für: [ ]", ("Angenommen von: {ich}", 22, False, 240)])
+            + _kaestchen(["bittet um Rückruf", "ruft wieder an", "zur Kenntnis"])
+            + _absaetze(["", ("Gesprächsinhalt", 22, True, 80), "[ ]", "", "", ("Zu erledigen", 22, True, 80), "[ ]", "", ("Erledigt am: [ ]  von: [ ]", 20, False, 0)]))
+
+
+def _xlsx_rahmen(titel: str, farbe: str, logo: bytes | None, blatt: str = "Tabelle"):
+    """Arbeitsmappe im Stil des Büros: oben Büro, Titel, Projekt und Stand, rechts das Logo; Kopf- und Fußzeile mit Büro, Projekt und
+    „Seite x von y“ (Platzhalter setzt das Bauportal ein). Gibt Mappe, Blatt und die Hilfen für Kopfzeilen und Ränder zurück."""
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-    wb = Workbook(); ws = wb.active; ws.title = "Tabelle"
+    wb = Workbook(); ws = wb.active; ws.title = blatt
     f = (farbe or "#2f6f4f").lstrip("#").upper()
-    ws["A1"] = "{buero.name}"; ws["A1"].font = Font(bold=True, size=14, color=f)
-    ws["A2"] = "{projekt.nummer} {projekt.name}"; ws["A2"].font = Font(size=11)
-    ws["A3"] = "Stand: {heute}"; ws["A3"].font = Font(size=9, color="707070")
-    if logo:
-        from openpyxl.drawing.image import Image as XImage
-        from PIL import Image
-        b = Image.open(io.BytesIO(logo)); b.thumbnail((220, 60)); t = io.BytesIO(); b.save(t, "PNG")
-        bild = XImage(t); ws.add_image(bild, "F1")
-    kopf = ["Nr.", "Bezeichnung", "Menge", "Einheit", "Einzelpreis €", "Gesamt €", "Bemerkung"]
     rand = Side(style="thin", color="B0B0B0")
-    for i, t in enumerate(kopf, 1):
-        c = ws.cell(row=5, column=i, value=t)
-        c.font = Font(bold=True, color="FFFFFF"); c.fill = PatternFill("solid", fgColor=f); c.alignment = Alignment(vertical="center")
-        c.border = Border(top=rand, bottom=rand, left=rand, right=rand)
+    def stil(ws):
+        ws["A1"] = "{buero.name}"; ws["A1"].font = Font(bold=True, size=14, color=f)
+        ws["A2"] = titel; ws["A2"].font = Font(bold=True, size=12)
+        ws["A3"] = "{projekt.nummer} {projekt.name} · Stand: {heute}"; ws["A3"].font = Font(size=9, color="707070")
+        if logo:
+            from openpyxl.drawing.image import Image as XImage
+            from PIL import Image
+            b = Image.open(io.BytesIO(logo)); b.thumbnail((220, 60)); t = io.BytesIO(); b.save(t, "PNG")
+            ws.add_image(XImage(t), "F1")
+        ws.page_setup.orientation = "landscape"; ws.page_setup.fitToWidth = 1; ws.page_setup.fitToHeight = 0; ws.sheet_properties.pageSetUpPr.fitToPage = True
+        ws.oddHeader.left.text = "{buero.name}"; ws.oddHeader.right.text = "{projekt.nummer} {projekt.name}"
+        ws.oddFooter.left.text = titel; ws.oddFooter.right.text = "Seite &P von &N"
+    def kopfzeile(ws, zeile: int, kopf: list[str]):
+        for i, t in enumerate(kopf, 1):
+            c = ws.cell(row=zeile, column=i, value=t)
+            c.font = Font(bold=True, color="FFFFFF"); c.fill = PatternFill("solid", fgColor=f); c.alignment = Alignment(vertical="center", wrap_text=True)
+            c.border = Border(top=rand, bottom=rand, left=rand, right=rand)
+        ws.freeze_panes = ws.cell(row=zeile + 1, column=1)
+        ws.print_title_rows = f"{zeile}:{zeile}"
+    def raster(ws, von: int, bis: int, spalten: int):
+        for r in range(von, bis + 1):
+            for i in range(1, spalten + 1):
+                ws.cell(row=r, column=i).border = Border(top=rand, bottom=rand, left=rand, right=rand)
+    def breiten(ws, b: list[int]):
+        from openpyxl.utils import get_column_letter
+        for i, x in enumerate(b, 1):
+            ws.column_dimensions[get_column_letter(i)].width = x
+    stil(ws)
+    return wb, ws, {"stil": stil, "kopfzeile": kopfzeile, "raster": raster, "breiten": breiten, "fett": lambda c: setattr(c, "font", Font(bold=True)), "farbe": f}
+
+
+def _xlsx_speichern(wb) -> bytes:
+    aus = io.BytesIO(); wb.save(aus); return aus.getvalue()
+
+
+def _xlsx_flaechen(farbe: str, logo: bytes | None) -> bytes:
+    """Flächen nach DIN 277 und Wohnfläche nach WoFlV: je Raum Nutzungsgruppe (NUF 1–7, TF 8, VF 9), Fläche und Anrechnungsfaktor;
+    darunter die Summen je Gruppe und die Wohnfläche (Fläche × Faktor)."""
+    wb, ws, h = _xlsx_rahmen("Flächen nach DIN 277 / Wohnfläche nach WoFlV", farbe, logo, "Flächen")
+    kopf = ["Raum-Nr.", "Raum", "Geschoss", "Nutzung (DIN 277)", "Fläche m²", "Faktor WoFlV", "Wohnfläche m²", "Bemerkung"]
+    h["kopfzeile"](ws, 5, kopf); h["raster"](ws, 6, 45, len(kopf)); h["breiten"](ws, [10, 30, 10, 18, 12, 12, 14, 28])
+    from openpyxl.worksheet.datavalidation import DataValidation
+    gruppen = ["NUF 1 Wohnen und Aufenthalt", "NUF 2 Büroarbeit", "NUF 3 Produktion", "NUF 4 Lagern", "NUF 5 Bildung", "NUF 6 Heilen", "NUF 7 Sonstige",
+               "TF 8 Technik", "VF 9 Verkehr"]
+    dv = DataValidation(type="list", formula1='"' + ",".join(g.split(" ", 2)[0] + " " + g.split(" ", 2)[1] for g in gruppen) + '"', allow_blank=True)
+    ws.add_data_validation(dv); dv.add("D6:D45")
+    for r in range(6, 46):
+        ws.cell(row=r, column=5).number_format = "#,##0.00"; ws.cell(row=r, column=6).number_format = "0.00"
+        ws.cell(row=r, column=7, value=f'=IF(E{r}="","",E{r}*IF(F{r}="",1,F{r}))').number_format = "#,##0.00"
+    z = 47
+    ws.cell(row=z, column=2, value="Summen nach DIN 277"); h["fett"](ws.cell(row=z, column=2))
+    for i, g in enumerate(gruppen):
+        k = " ".join(g.split(" ", 2)[:2])
+        ws.cell(row=z + 1 + i, column=2, value=g)
+        ws.cell(row=z + 1 + i, column=5, value=f'=SUMIF($D$6:$D$45,"{k}",$E$6:$E$45)').number_format = "#,##0.00"
+    n = z + 1 + len(gruppen)
+    ws.cell(row=n, column=2, value="Nutzungsfläche NUF (1–7)"); ws.cell(row=n, column=5, value=f"=SUM(E{z + 1}:E{z + 7})").number_format = "#,##0.00"
+    ws.cell(row=n + 1, column=2, value="Netto-Raumfläche NRF"); ws.cell(row=n + 1, column=5, value=f"=SUM(E{z + 1}:E{z + 9})").number_format = "#,##0.00"
+    ws.cell(row=n + 2, column=2, value="Wohnfläche nach WoFlV"); ws.cell(row=n + 2, column=7, value="=SUM(G6:G45)").number_format = "#,##0.00"
+    for c in (ws.cell(row=n, column=2), ws.cell(row=n + 1, column=2), ws.cell(row=n + 2, column=2)):
+        h["fett"](c)
+    ws.cell(row=n + 4, column=2, value="Faktor WoFlV: 1 = voll (lichte Höhe ab 2 m), 0,5 = 1–2 m Höhe sowie Wintergärten, Schwimmbäder (unbeheizt), 0,25 = Balkone, Loggien, Terrassen (in der Regel), 0 = unter 1 m")
+    return _xlsx_speichern(wb)
+
+
+def _xlsx_aufmass(farbe: str, logo: bytes | None) -> bytes:
+    """Aufmaß und Regiebericht: Blatt „Aufmaß“ (Position, Ort, Anzahl × Länge × Breite × Höhe = Menge) und Blatt „Regiebericht“
+    (Lohn, Material, Geräte mit Betrag und Summe, Unterschriften)."""
+    wb, ws, h = _xlsx_rahmen("Aufmaß", farbe, logo, "Aufmaß")
+    kopf = ["Pos.", "Bezeichnung", "Ort / Achse", "Anzahl", "Länge m", "Breite m", "Höhe m", "Menge", "Einheit", "Bemerkung"]
+    h["kopfzeile"](ws, 5, kopf); h["raster"](ws, 6, 45, len(kopf)); h["breiten"](ws, [9, 32, 16, 8, 9, 9, 9, 11, 8, 24])
+    for r in range(6, 46):
+        for c in (5, 6, 7):
+            ws.cell(row=r, column=c).number_format = "#,##0.000"
+        ws.cell(row=r, column=8, value=f'=IF(AND(D{r}="",E{r}="",F{r}="",G{r}=""),"",IF(D{r}="",1,D{r})*IF(E{r}="",1,E{r})*IF(F{r}="",1,F{r})*IF(G{r}="",1,G{r}))').number_format = "#,##0.000"
+    from openpyxl.styles import Font
+    rb = wb.create_sheet("Regiebericht"); h["stil"](rb); rb["A2"] = "Regiebericht (Stundenlohnarbeiten)"
+    rb["A4"] = "Datum: [ ]   Firma: [ ]   Auftrag / LV: [ ]"; rb["A4"].font = Font(size=10)
+    kopf2 = ["Art", "Bezeichnung / Name", "Qualifikation", "Menge / Std.", "Einheit", "Satz €", "Betrag €", "Bemerkung"]
+    h["kopfzeile"](rb, 6, kopf2); h["raster"](rb, 7, 30, len(kopf2)); h["breiten"](rb, [10, 30, 16, 12, 9, 11, 13, 24])
+    for i, art in enumerate(["Lohn"] * 8 + ["Material"] * 8 + ["Gerät"] * 8):
+        r = 7 + i
+        rb.cell(row=r, column=1, value=art)
+        rb.cell(row=r, column=6).number_format = "#,##0.00"
+        rb.cell(row=r, column=7, value=f'=IF(D{r}*F{r}=0,"",D{r}*F{r})').number_format = "#,##0.00"
+    rb.cell(row=31, column=6, value="Summe netto"); h["fett"](rb.cell(row=31, column=6))
+    rb.cell(row=31, column=7, value="=SUM(G7:G30)").number_format = "#,##0.00"; h["fett"](rb.cell(row=31, column=7))
+    rb["A34"] = "Ausgeführt (Firma): ____________________"; rb["E34"] = "Anerkannt (Bauleitung): ____________________"
+    rb["A35"] = "Die Anerkennung bestätigt Art und Umfang der Arbeiten, nicht die Vergütungspflicht dem Grunde nach (§ 15 VOB/B)."; rb["A35"].font = Font(size=8, color="707070")
+    return _xlsx_speichern(wb)
+
+
+def _xlsx_kosten(farbe: str, logo: bytes | None) -> bytes:
+    """Kosten nach DIN 276 (Fassung 2018): Kostengruppen der ersten und zweiten Ebene (Bauwerk 300/400 in der zweiten), je Stufe
+    Kostenschätzung, -berechnung, -anschlag und -feststellung; Summen je Hauptgruppe und gesamt, Abweichung Feststellung zu Berechnung."""
+    wb, ws, h = _xlsx_rahmen("Kosten nach DIN 276", farbe, logo, "Kosten DIN 276")
+    kopf = ["KG", "Bezeichnung", "Kostenschätzung €", "Kostenberechnung €", "Kostenanschlag €", "Kostenfeststellung €", "Abweichung zur Berechnung €", "Bemerkung"]
+    h["kopfzeile"](ws, 5, kopf); h["breiten"](ws, [7, 42, 16, 17, 16, 18, 18, 24])
+    gruppen = [("100", "Grundstück", []), ("200", "Vorbereitende Maßnahmen", []),
+               ("300", "Bauwerk – Baukonstruktionen", [("310", "Baugrube / Erdbau"), ("320", "Gründung, Unterbau"), ("330", "Außenwände / Vertikale Baukonstruktionen, außen"),
+                ("340", "Innenwände / Vertikale Baukonstruktionen, innen"), ("350", "Decken / Horizontale Baukonstruktionen"), ("360", "Dächer"), ("370", "Infrastrukturanlagen"),
+                ("380", "Baukonstruktive Einbauten"), ("390", "Sonstige Maßnahmen für Baukonstruktionen")]),
+               ("400", "Bauwerk – Technische Anlagen", [("410", "Abwasser-, Wasser-, Gasanlagen"), ("420", "Wärmeversorgungsanlagen"), ("430", "Raumlufttechnische Anlagen"),
+                ("440", "Elektrische Anlagen"), ("450", "Kommunikations-, sicherheits- und informationstechnische Anlagen"), ("460", "Förderanlagen"),
+                ("470", "Nutzungsspezifische und verfahrenstechnische Anlagen"), ("480", "Gebäude- und Anlagenautomation"), ("490", "Sonstige Maßnahmen für technische Anlagen")]),
+               ("500", "Außenanlagen und Freiflächen", []), ("600", "Ausstattung und Kunstwerke", []), ("700", "Baunebenkosten", []), ("800", "Finanzierung", [])]
+    from openpyxl.styles import PatternFill
+    hell = PatternFill("solid", fgColor="EEF2EF")
+    r, haupt = 6, []
+    for kg, name, unter in gruppen:
+        ws.cell(row=r, column=1, value=kg); ws.cell(row=r, column=2, value=name)
+        for c in (1, 2): h["fett"](ws.cell(row=r, column=c))
+        kopfzeile = r; r += 1
+        for ukg, uname in unter:
+            ws.cell(row=r, column=1, value=ukg); ws.cell(row=r, column=2, value="   " + uname); r += 1
+        for c in range(3, 7):
+            col = "CDEF"[c - 3]
+            if unter:
+                ws.cell(row=kopfzeile, column=c, value=f"=SUM({col}{kopfzeile + 1}:{col}{r - 1})")
+            h["fett"](ws.cell(row=kopfzeile, column=c))
+        for zeile in range(kopfzeile, r):
+            for c in range(3, 8):
+                ws.cell(row=zeile, column=c).number_format = "#,##0.00"
+            ws.cell(row=zeile, column=7, value=f'=IF(OR(D{zeile}="",F{zeile}=""),"",F{zeile}-D{zeile})')
+            if zeile == kopfzeile:
+                for c in range(1, 9): ws.cell(row=zeile, column=c).fill = hell
+        haupt.append(kopfzeile)
+    h["raster"](ws, 6, r - 1, len(kopf))
+    ws.cell(row=r, column=2, value="Gesamtkosten (100–800)"); h["fett"](ws.cell(row=r, column=2))
+    ws.cell(row=r + 1, column=2, value="Bauwerkskosten (300 + 400)"); h["fett"](ws.cell(row=r + 1, column=2))
+    for c in range(3, 8):
+        col = "CDEFG"[c - 3]
+        ws.cell(row=r, column=c, value="=" + "+".join(f"N({col}{z})" for z in haupt)).number_format = "#,##0.00"
+        ws.cell(row=r + 1, column=c, value=f"=N({col}{haupt[2]})+N({col}{haupt[3]})").number_format = "#,##0.00"
+        h["fett"](ws.cell(row=r, column=c)); h["fett"](ws.cell(row=r + 1, column=c))
+    ws.cell(row=r + 3, column=2, value="Beträge brutto oder netto einheitlich angeben – hier: [brutto / netto]")
+    return _xlsx_speichern(wb)
+
+
+def _xlsx_buero(farbe: str, logo: bytes | None) -> bytes:
+    """Tabelle im Stil des Büros: oben Logo und Büro, Projekt und Stand, darunter eine Tabelle mit Kopfzeile in der Farbe des Büros."""
+    wb, ws, h = _xlsx_rahmen("Tabelle", farbe, logo)
+    kopf = ["Nr.", "Bezeichnung", "Menge", "Einheit", "Einzelpreis €", "Gesamt €", "Bemerkung"]
+    h["kopfzeile"](ws, 5, kopf); h["raster"](ws, 6, 25, len(kopf)); h["breiten"](ws, [8, 44, 10, 9, 14, 14, 28])
     for r in range(6, 26):
-        for i in range(1, len(kopf) + 1):
-            ws.cell(row=r, column=i).border = Border(top=rand, bottom=rand, left=rand, right=rand)
         ws.cell(row=r, column=6, value=f"=IF(C{r}*E{r}=0,\"\",C{r}*E{r})").number_format = "#,##0.00"
         ws.cell(row=r, column=5).number_format = "#,##0.00"
-    ws.cell(row=26, column=5, value="Summe").font = Font(bold=True)
-    ws.cell(row=26, column=6, value="=SUM(F6:F25)").font = Font(bold=True); ws.cell(row=26, column=6).number_format = "#,##0.00"
-    for k, b in zip("ABCDEFG", [8, 44, 10, 9, 14, 14, 28]):
-        ws.column_dimensions[k].width = b
-    ws.freeze_panes = "A6"
-    ws.page_setup.orientation = "landscape"; ws.page_setup.fitToWidth = 1; ws.sheet_properties.pageSetUpPr.fitToPage = True
-    ws.oddFooter.left.text = "{buero.name}"; ws.oddFooter.right.text = "Seite &P von &N"
-    aus = io.BytesIO(); wb.save(aus); return aus.getvalue()
+    ws.cell(row=26, column=5, value="Summe"); h["fett"](ws.cell(row=26, column=5))
+    ws.cell(row=26, column=6, value="=SUM(F6:F25)").number_format = "#,##0.00"; h["fett"](ws.cell(row=26, column=6))
+    return _xlsx_speichern(wb)
 
 
 def _pptx_buero(farbe: str, logo: bytes | None) -> bytes:
@@ -1609,35 +1822,54 @@ def _farbe_aus_logo(logo: bytes) -> str:
 
 
 class Buerodokument(BaseModel):
-    art: str                     # brief · protokoll · aktennotiz · kopfbogen (Word) · tabelle (Excel) · praesentation (PowerPoint)
-    briefbogen: str | None = None  # PDF des Briefbogens als Base64 (Word)
-    unterlegt: bool = True       # Briefbogen hinterlegen – sonst nur seine Ränder (Druck auf Briefpapier)
+    art: str                     # brief · brief_a · protokoll · aktennotiz · gutachten · kurzmitteilung · telefonnotiz · kopfbogen (Word)
+                                 # tabelle · flaechen · aufmass · kosten (Excel) · praesentation (PowerPoint)
+    briefbogen: str | None = None  # PDF des Briefbogens als Base64 (Word, Papier „briefbogen“ und „raender“)
+    unterlegt: bool = True       # alt: Briefbogen hinterlegen – sonst nur seine Ränder
+    papier: str = ""             # briefbogen (hinterlegt) · raender (Druck auf Briefpapier) · kopf (Bürokopf aus Logo und Bürodaten); leer: nach unterlegt
     absender: str = ""
     farbe: str = ""              # #rrggbb (Excel, PowerPoint)
-    logo: str | None = None      # PNG als Base64 (Excel, PowerPoint)
+    logo: str | None = None      # PNG als Base64 (Excel, PowerPoint, Bürokopf)
+    kopf: dict[str, str] = {}    # Bürokopf: name, anschrift, kontakt, bank
+    empfaenger: list[str] = []   # Brief: Anschrift (im Projekt die Bauherr:in) – leer: Lücken zum Ausfüllen
+    betreff: str = ""            # Brief: Betreff (im Projekt mit dem Bauvorhaben)
+
+
+_WORD = {"brief", "brief_a", "protokoll", "aktennotiz", "gutachten", "kurzmitteilung", "telefonnotiz", "kopfbogen"}
+_EXCEL = {"tabelle": _xlsx_buero, "flaechen": _xlsx_flaechen, "aufmass": _xlsx_aufmass, "kosten": _xlsx_kosten}
 
 
 @app.post("/buerodokument")
 def buerodokument(a: Buerodokument, x_schluessel: str | None = Header(default=None)):
-    """Vorlagen des Büros zum Neu-Erstellen (Wunsch 07.12.2026): Brief nach DIN 5008, Protokoll, Aktennotiz, leerer Kopfbogen – auf dem
-    Briefbogen hinterlegt oder nur mit seinen Rändern für den Druck auf Briefpapier; Tabelle und Präsentation im Stil des Büros.
-    {Platzhalter} setzt das Bauportal danach ein (/platzhalter). Gespeichert wird hier nichts."""
+    """Vorlagen des Büros zum Neu-Erstellen (Wunsch 07.12.2026, vervollständigt 19.12.2026): Word – Brief nach DIN 5008 Form A und B,
+    Protokoll, Aktenvermerk, Gutachten/Bericht, Kurzmitteilung, Telefonnotiz, leeres Blatt; je Vorlage das Papier: Briefbogen hinterlegt,
+    nur seine Ränder (Druck auf Briefpapier) oder der Bürokopf aus Logo und Bürodaten (auch ohne Briefbogen-PDF). Excel – Tabelle,
+    Flächen DIN 277/WoFlV, Aufmaß und Regiebericht, Kosten DIN 276; Präsentation. {Platzhalter} setzt das Bauportal danach ein."""
     _pruefe(x_schluessel)
     logo = base64.b64decode(a.logo) if a.logo else None
     farbe = a.farbe or (_farbe_aus_logo(logo) if logo else "")
-    if a.art == "tabelle":
-        return Response(_xlsx_buero(farbe, logo), media_type="application/octet-stream")
+    if a.art in _EXCEL:
+        return Response(_EXCEL[a.art](farbe, logo), media_type="application/octet-stream")
     if a.art == "praesentation":
         return Response(_pptx_buero(farbe, logo), media_type="application/octet-stream")
-    seiten = _briefbogen_seiten(_formular_pdf(a.briefbogen)) if a.briefbogen else []
-    mm = 56.7
-    kopf_mm = seiten[0][1] * 297 if seiten else 0
-    oben = round(max(45, kopf_mm + 12) * mm)
-    inhalt = {"brief": lambda: _brief_inhalt(oben, kopf_mm, a.absender), "protokoll": _protokoll_inhalt, "aktennotiz": _aktennotiz_inhalt,
-              "kopfbogen": lambda: "<w:p/>"}.get(a.art)
-    if not inhalt:
+    if a.art not in _WORD:
         raise Fehler("Diese Vorlage gibt es nicht", 400)
-    return Response(_docx_paket(seiten, inhalt(), a.unterlegt), media_type="application/octet-stream")
+    papier = a.papier or ("briefbogen" if a.unterlegt else "raender")
+    form = "A" if a.art == "brief_a" else "B"
+    mm = 56.7
+    if papier == "kopf":
+        seiten, kopf_mm = [], 0.0
+        kopf = {**a.kopf, "logo": logo, "oben_mm": 27 if form == "A" else 45}
+        oben = round((27 if form == "A" else 45) * mm)
+    else:
+        seiten = _briefbogen_seiten(_formular_pdf(a.briefbogen)) if a.briefbogen else []
+        kopf_mm, kopf = (seiten[0][1] * 297 if seiten else 0), None
+        oben = round(max(27 if form == "A" and not seiten else 45, kopf_mm + 12) * mm)
+    brief = lambda: _brief_inhalt(oben, kopf_mm, a.absender, form, a.empfaenger or None, a.betreff)
+    inhalt = {"brief": brief, "brief_a": brief, "protokoll": _protokoll_inhalt, "aktennotiz": _aktennotiz_inhalt, "gutachten": _gutachten_inhalt,
+              "kurzmitteilung": _kurzmitteilung_inhalt, "telefonnotiz": _telefonnotiz_inhalt, "kopfbogen": lambda: "<w:p/>"}[a.art]
+    paket = _docx_paket(seiten, inhalt(), papier == "briefbogen", kopf)
+    return Response(paket, media_type="application/octet-stream")
 
 
 class Briefbogen(BaseModel):
@@ -1730,6 +1962,10 @@ _PH = re.compile(r"\{([a-z0-9_.:|]+)\}")
 _TEILE = {"docx": (r"word/(document|header\d*|footer\d*)\.xml", r"<w:p[ >].*?</w:p>", r"(<w:t(?:\s[^>]*)?>)(.*?)(</w:t>)"),
           "pptx": (r"ppt/slides/slide\d+\.xml", r"<a:p>.*?</a:p>", r"(<a:t>)(.*?)(</a:t>)"),
           "xlsx": (r"xl/sharedStrings\.xml", r"<si>.*?</si>", r"(<t(?:\s[^>]*)?>)(.*?)(</t>)"),
+          # Zellen mit Text direkt im Blatt (inlineStr – so schreibt openpyxl ohne sharedStrings, 19.12.2026)
+          "xlsx_zelle": (r"xl/worksheets/sheet\d+\.xml", r"<is>.*?</is>", r"(<t(?:\s[^>]*)?>)(.*?)(</t>)"),
+          # Kopf- und Fußzeilen der Blätter (19.12.2026): der Text steht als Ganzes im Element (Steuerzeichen wie &P bleiben)
+          "xlsx_kopf": (r"xl/worksheets/sheet\d+\.xml", r"<(?:odd|even|first)(?:Header|Footer)>.*?</(?:odd|even|first)(?:Header|Footer)>", r"(<(?:odd|even|first)(?:Header|Footer)>)(.*?)(</(?:odd|even|first)(?:Header|Footer)>)"),
           "odf": (r"(content|styles)\.xml", r"<text:p[ >].*?</text:p>", None)}
 
 
@@ -1775,15 +2011,19 @@ def platzhalter(a: Platzhalter, x_schluessel: str | None = Header(default=None))
     art = "docx" if "word/document.xml" in namen else "pptx" if "ppt/presentation.xml" in namen else "xlsx" if "xl/workbook.xml" in namen else "odf" if "content.xml" in namen else ""
     if not art:
         return {"schluessel": []} if a.werte is None else Response(daten, media_type="application/octet-stream")
-    teil, absatz, lauf = _TEILE[art]
+    teile = [_TEILE[art]] + ([_TEILE["xlsx_zelle"], _TEILE["xlsx_kopf"]] if art == "xlsx" else [])
     gefunden, aus = set(), io.BytesIO()
+    # in Excel-Kopfzeilen ist „&“ ein Steuerzeichen – eingesetzte Werte dort mit „&&“
+    kopfwerte = {k: v.replace("&", "&&") for k, v in a.werte.items()} if a.werte is not None else None
     with zipfile.ZipFile(aus, "w", zipfile.ZIP_DEFLATED) as neu:
         for info in z.infolist():
             b = z.read(info.filename)
-            if re.fullmatch(teil, info.filename):
-                x = b.decode("utf-8")
-                x = re.sub(absatz, lambda m: _ph_absatz(m.group(0), lauf, a.werte, gefunden), x, flags=re.S)
-                b = x.encode("utf-8")
+            for teil, absatz, lauf in teile:
+                if re.fullmatch(teil, info.filename):
+                    x = b.decode("utf-8")
+                    w = kopfwerte if absatz.startswith("<(?:odd") else a.werte
+                    x = re.sub(absatz, lambda m: _ph_absatz(m.group(0), lauf, w, gefunden), x, flags=re.S)
+                    b = x.encode("utf-8")
             # mimetype von OpenDocument steht unkomprimiert vorn
             neu.writestr(info, b, compress_type=zipfile.ZIP_STORED if info.filename == "mimetype" else zipfile.ZIP_DEFLATED)
     if a.werte is None:

@@ -295,6 +295,20 @@ def main() -> None:
         assert "xl/worksheets/sheet1.xml" in zipfile.ZipFile(io.BytesIO(c.post("/buerodokument", json={"art": "tabelle"}, headers=k).content)).namelist()
         assert "ppt/slides/slide2.xml" in zipfile.ZipFile(io.BytesIO(c.post("/buerodokument", json={"art": "praesentation"}, headers=k).content)).namelist()
         assert c.post("/buerodokument", json={"art": "gibtsnicht"}, headers=k).status_code == 400
+        # vervollständigt 19.12.2026: Bürokopf (Logo, Bürodaten, Folgeseiten „Seite x von y“), Form A oben 27 mm, Empfänger und Betreff aus dem Projekt
+        r = c.post("/buerodokument", json={"art": "brief_a", "papier": "kopf", "kopf": {"name": "GK3", "anschrift": "Weg 1 · 45127 Essen", "kontakt": "Tel. 1", "bank": ""},
+                   "empfaenger": ["Max Muster", "Musterweg 2", "45128 Essen"], "betreff": "Bauvorhaben Haus – [Betreff]"}, headers=k)
+        dz = zipfile.ZipFile(io.BytesIO(r.content)); doc = dz.read("word/document.xml").decode()
+        assert r.status_code == 200 and 'w:top="1531"' in doc and "Max Muster" in doc and "Bauvorhaben Haus" in doc and "footerReference" in doc, doc[:400]
+        assert "NUMPAGES" in dz.read("word/bkopf2.xml").decode() and "Weg 1" in dz.read("word/bkopf1.xml").decode()
+        for art in ("gutachten", "kurzmitteilung", "telefonnotiz", "flaechen", "aufmass", "kosten"):
+            assert c.post("/buerodokument", json={"art": art, "papier": "kopf"}, headers=k).status_code == 200, art
+        # Platzhalter auch in Kopf- und Fußzeilen der Excel-Blätter („&“ dort verdoppelt)
+        x = base64.b64encode(c.post("/buerodokument", json={"art": "tabelle"}, headers=k).content).decode()
+        assert "projekt.name" in c.post("/platzhalter", json={"inhalt": x}, headers=k).json()["schluessel"]
+        neu = c.post("/platzhalter", json={"inhalt": x, "werte": {"projekt.name": "Haus & Hof", "projekt.nummer": "", "buero.name": "GK3", "heute": "19.12.2026"}}, headers=k).content
+        blatt = zipfile.ZipFile(io.BytesIO(neu)).read("xl/worksheets/sheet1.xml").decode()
+        assert "Haus &amp;&amp; Hof" in blatt and "{projekt.name}" not in blatt and "{heute}" not in blatt and "19.12.2026" in blatt, blatt[-600:]
         # Brief (09.12.2026): Informationsblock mit Platzhaltern, die /platzhalter beim Anlegen füllt – Anschrift bleibt zum Ausfüllen
         r = c.post("/buerodokument", json={"art": "brief", "absender": "GK3 · Frankenstr. 1 · 45134 Essen"}, headers=k)
         inhalt = base64.b64encode(r.content).decode()
