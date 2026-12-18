@@ -48,9 +48,15 @@ await a.locator('.ao-todos').getByText('Mein Projekt-To-do').first().click(); aw
 const wahl = karte.locator('.zustaendig-wahl');
 ok(await wahl.count() === 1 && /Knust/.test(await wahl.innerText()) && /Matthias/.test(await wahl.innerText()), 'Für wen: die Projektmitglieder als Knöpfe');
 ok(await wahl.locator('.personenwahl-chip.zustaendig').filter({ hasText: 'Matthias' }).count() === 1, 'ich: rot „zuständig“');
+const reihe = async () => (await wahl.locator('.personenwahl-chip button.aktiv').allInnerTexts()).map((t) => t.replace(/zuständig/, '').trim());
+const vorher = await reihe();
 await wahl.locator('.personenwahl-chip').filter({ hasText: 'Knust' }).locator('button.aktiv').click(); await a.waitForTimeout(600);
 const w = (await S()).aufgabe.find((x) => x.id === mein).werte.personen;
-ok(String(w).split(',').includes(knust), 'Knust per Klick zuständig: ' + w);
+ok(String(w).split(',').includes(knust) && !String(w).split(',').includes(ich.id), 'Knust per Klick zuständig, ich nicht mehr (genau eine Person): ' + w);
+ok(JSON.stringify(await reihe()) === JSON.stringify(vorher), 'Reihenfolge der Knöpfe bleibt beim Klick');
+ok(await wahl.locator('.personenwahl-chip.zustaendig').count() === 1, 'genau ein roter Knopf');
+// ein Knopf ohne ✕ ist ein ganzes Oval (nicht rechts abgeschnitten)
+ok(await wahl.locator('.personenwahl-chip').filter({ hasText: 'Knust' }).locator('button.aktiv').evaluate((e) => getComputedStyle(e).borderTopRightRadius !== '0px'), 'Knopf ohne ✕: ganzes Oval');
 ok(await wahl.locator('.personenwahl-chip').filter({ hasText: 'Knust' }).locator('.personenwahl-weg').count() === 0, 'Mitglieder lassen sich nicht abwählen');
 await a.screenshot({ path: '/tmp/pruef/todosandere.png' });
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));

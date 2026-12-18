@@ -2,8 +2,6 @@
 // gewählte Titel bringen alles darunter mit; Mengen und Preise (als Schätzung) wahlweise. Dieselbe Ablage nimmt Kopieren/Einfügen.
 import type { Werte } from '../../kern/modell';
 import type { LvZeile } from './lvbaum';
-import { entitaeten } from '../../kern/xml';
-import { einheitGleich } from '../../kern/einheiten';
 
 export type Ablage = { titel: boolean; oz: string; werte: Werte }[];
 /** Was beim Kopieren einer Zeile mitgeht. */
@@ -71,35 +69,4 @@ export function zeileAusLink(titel: string, url: string, ordner: boolean): { tit
   const herkunft = herkunftText({ art: 'netz', name: seite, url });
   return ordner ? { titel: true, werte: { art: 'titel', kurztext: t.slice(0, 300), herkunft } }
     : { titel: false, werte: { art: 'normal', kurztext: t.slice(0, 300), langtext: '', menge: null, einheit: '', ep: null, herkunft } };
-}
-
-/** Kennung einer Position auf ausschreiben.de aus ihrem Link (…/catalog/<Katalog>/catalogItem/<Kennung>) – sonst null. */
-export const ausschreibenKennung = (url: string): string | null => /^https:\/\/(www\.)?ausschreiben\.de\/.*\/catalogItem\/([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})/i.exec(url)?.[2] ?? null;
-
-/** Text aus den HTML-Absätzen von ausschreiben.de: die Seite bricht Absätze wie im Druckbild in Zeilen-Absätze um – endet ein Absatz mit
- *  Leerzeichen, geht der Satz im nächsten weiter; leere Absätze trennen Abschnitte, fette (Überschriften) stehen in eigener Zeile. */
-export function textAusHtml(html: string): string {
-  const teile = [...html.matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/gi)].map((m) => ({ fett: /font-weight:\s*bold/i.test(m[1]!),
-    text: entitaeten(m[2]!.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')).replace(/\u00a0/g, ' ') }));
-  if (!teile.length) return entitaeten(html.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')).trim();
-  let aus = '', weiter = false;
-  for (const t of teile) {
-    const z = t.text.replace(/[ \t]+/g, ' ');
-    if (!z.trim()) { aus = aus.trimEnd() + '\n\n'; weiter = false; continue; }
-    aus += aus && !aus.endsWith('\n') ? (weiter && !t.fett ? ' ' : '\n') : '';
-    aus += z.trim();
-    weiter = /\s$/.test(z) && !t.fett;
-  }
-  return aus.replace(/\n{3,}/g, '\n\n').trim();
-}
-
-/** Kurztext, Langtext und Einheit einer Position aus der Antwort von ausschreiben.de (Entscheidung 18.12.2026: beim Ziehen aus dem
- *  Katalogbaum holt das Bauportal den Text über die Adresse, mit der die Seite ihn selbst lädt – keine offizielle Schnittstelle). */
-export function positionAusAusschreiben(d: unknown): { kurztext: string; langtext: string; einheit: string } | null {
-  type Eintrag = { viewGroup?: number; title?: string | null; text?: string | null; additionalInfos?: { title?: string; text?: string }[] | null };
-  const gruppen = (d as { viewGroups?: { viewGroup?: number; viewGroupItems?: Eintrag[] }[] } | null)?.viewGroups ?? [];
-  const e = gruppen.flatMap((g) => g.viewGroupItems ?? []).find((x) => x.viewGroup === 100 && (x.text || x.title));
-  if (!e) return null;
-  const einheit = String(e.additionalInfos?.find((a) => a.title === 'unit')?.text ?? '').trim();
-  return { kurztext: String(e.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 300), langtext: e.text ? textAusHtml(e.text) : '', einheit: einheit ? einheitGleich(einheit) : '' };
 }

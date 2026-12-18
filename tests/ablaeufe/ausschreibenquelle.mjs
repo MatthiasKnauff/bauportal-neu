@@ -1,0 +1,35 @@
+// ausschreiben.de als Quelle der Kopierquelle (18.12.2026): Kataloge A–Z, Baum eines Herstellers, Suche, Übernehmen holt den Text vom Server.
+// Der Weg ins Netz ist hier ersetzt (der Prüfserver ist ohne Internet). Läuft nach ava.mjs
+import { chromium } from 'playwright';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+const G1 = '0f0f0f0f-1234-4abc-8def-0123456789ab', G2 = 'dd510435-1949-48d2-ac41-e6f04ed84c35';
+await a.route('**/api/netz/ausschreiben/kataloge', (r) => r.fulfill({ json: { kataloge: [{ key: 'muster_putz', titel: 'Muster GmbH – Putze' }] } }));
+await a.route('**/api/netz/ausschreiben/baum/muster_putz', (r) => r.fulfill({ json: { baum: [{ id: 'f1', titel: 'Innenputz', ordner: true, kinder: [{ id: G1, titel: 'Kalkputz innen', ordner: false }] }] } }));
+await a.route('**/api/netz/ausschreiben/suche?*', (r) => r.fulfill({ json: { gesamt: 1, treffer: [{ id: G2, titel: 'Gipsputz einlagig', teaser: '', katalog: 'muster_putz', katalogName: 'Muster GmbH – Putze' }] } }));
+await a.route('**/api/netz/ausschreiben/positionen', (r) => { const ids = JSON.parse(r.request().postData()).ids;
+  r.fulfill({ json: { positionen: Object.fromEntries(ids.map((id) => [id, { kurztext: id === G1 ? 'Kalkputz innen' : 'Gipsputz einlagig', langtext: 'Langtext von ausschreiben.de', einheit: 'm²' }])) } }); });
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
+await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
+await a.locator('.lvt-zeilen .lvt-zeile[data-id]').first().waitFor();
+await a.locator('.lvt-zeilen').getByText(/Maler aus G/).first().click(); await a.waitForTimeout(400);
+const vorher = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.lv_position.length;
+await a.locator('.menueleiste').getByRole('button', { name: 'Kataloge' }).click();
+const q = a.locator('.kopierquelle'); await q.waitFor();
+await q.getByRole('button', { name: /Quelle:/ }).first().click(); await a.getByRole('option', { name: 'ausschreiben.de' }).click();
+await q.getByText('Muster GmbH – Putze').click(); await q.getByText('Innenputz', { exact: true }).click();
+await q.locator('.kb-pos', { hasText: 'Kalkputz innen' }).locator('.auswahl-haken').check();
+await q.getByRole('button', { name: '← Übernehmen' }).click(); await a.waitForTimeout(1000);
+let o = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.lv_position;
+let p = o.find((x) => x.werte.kurztext === 'Kalkputz innen');
+ok(!!p && p.werte.langtext === 'Langtext von ausschreiben.de' && p.werte.einheit === 'm²' && new RegExp(G1).test(p.werte.herkunft ?? ''), 'Baum: Position mit Langtext, Einheit und Quelle übernommen');
+await q.locator('.kb-kopf input[type=search]').fill('Gipsputz'); await q.locator('.kb-pos', { hasText: 'Gipsputz einlagig' }).waitFor();
+await q.locator('.kb-pos', { hasText: 'Gipsputz einlagig' }).locator('.auswahl-haken').check();
+await q.getByRole('button', { name: '← Übernehmen' }).click(); await a.waitForTimeout(1000);
+o = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.lv_position;
+ok(o.some((x) => x.werte.kurztext === 'Gipsputz einlagig') && o.length === vorher + 2, 'Suche: Treffer übernommen');
+ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
+await br.close();

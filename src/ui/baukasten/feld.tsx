@@ -318,7 +318,7 @@ export function FeldEingabe(p: {
           {(() => { const alle = () => mehrfachOptionen(p.feld, text()), drin = () => new Set(text().split(',').filter(Boolean));
             return <div class="auswahl" classList={{ klein: !!p.knoepfeKlein }} role="group" id={id} aria-label={p.feld.titel}>
               {/* wie die Personenwahl (05.12.2026): Knopf mit ✕ daneben, „＋ Projekt …“ benannt nach dem, was gewählt wird */}
-              <For each={alle().filter((o) => drin().has(o.wert))}>{(o) => <span class="personenwahl-chip"><button type="button" class="aktiv" disabled={p.gesperrt}>{o.titel}</button>
+              <For each={alle().filter((o) => drin().has(o.wert))}>{(o) => <span class="personenwahl-chip mit-weg"><button type="button" class="aktiv" disabled={p.gesperrt}>{o.titel}</button>
                 <button type="button" class="personenwahl-weg" disabled={p.gesperrt} aria-label={`${o.titel} herausnehmen`} title="Herausnehmen"
                   onClick={() => p.onWert(text().split(',').filter((w) => w && w !== o.wert).join(','))}>✕</button></span>}</For>
               <Show when={!p.gesperrt}><Auswahlliste titel={`${p.feld.titel}: hinzufügen`} aussehen="chip" platzhalter={`＋ ${p.feld.ziel ? modell(p.feld.ziel).titel : 'Wert'} …`} wert={null} optionen={alle().filter((o) => !drin().has(o.wert))}

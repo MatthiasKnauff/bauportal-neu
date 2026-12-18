@@ -11,7 +11,7 @@ import { Auswahlliste, type Option } from './auswahlliste';
 import { lebende, lebendeMit, verweisname } from '../unterbau/abgleich';
 import { holen, merken } from '../unterbau/speicher';
 import type { Werte } from '../../kern/modell';
-import { OHNE, SIEHT, TEAM, personenTeile, sichtbarVon, teamLeute } from '../../kern/personen';
+import { OHNE, SIEHT, TEAM, personenTeile, teamLeute } from '../../kern/personen';
 import { ich } from '../unterbau/api';
 import { kennungen } from '../../kern/werttext';
 
@@ -53,7 +53,7 @@ export function PersonenWahl(p: { id: string; titel: string; wert: string; gespe
   // NICHT für eine Person ergibt nur Sinn, wenn ein Team gewählt ist, aus dem sie herausfällt (05.12.2026: allein durchgestrichen hieß es nichts)
   const nichtMoeglich = () => !!p.teams && teile().teams.length > 0;
   const wenigeKlick = (id: string) => (drin().has(id) ? (nichtMoeglich() ? nicht(id) : weg(id)) : teile().ohne.includes(id) ? weg(OHNE + id) : setzen([...drin(), id]));
-  const chip = (x: string, titel: string, istNicht: boolean) => <span class="personenwahl-chip" classList={{ nicht: istNicht }}>
+  const chip = (x: string, titel: string, istNicht: boolean) => <span class="personenwahl-chip mit-weg" classList={{ nicht: istNicht }}>
     <button type="button" role="checkbox" aria-checked={istNicht ? 'mixed' : 'true'} class="aktiv" disabled={p.gesperrt || !p.teams || (!istNicht && !x.startsWith(TEAM) && !nichtMoeglich())}
       title={istNicht ? 'NICHT – Klick: wieder gemeint' : 'Klick: NICHT (durchgestrichen)'} onClick={() => nicht(x)}>{titel}</button>
     <button type="button" class="personenwahl-weg" disabled={p.gesperrt} aria-label={`${titel} herausnehmen`} title="Herausnehmen" onClick={() => weg(istNicht ? OHNE + x : x)}>✕</button>
@@ -93,33 +93,35 @@ export function PersonenWahl(p: { id: string; titel: string; wert: string; gespe
 
 function ZustaendigWahl(p: { id: string; titel: string; wert: string; gesperrt?: boolean; klein?: boolean; zusammenhang?: Werte; onWert: (w: string) => void }): JSX.Element {
   const roh = () => kennungen(p.wert);
-  const teile = createMemo(() => personenTeile(p.wert));
-  const zust = createMemo(() => new Set(teile().personen));
+  const zust = createMemo(() => personenTeile(p.wert).personen[0] ?? null);   // genau eine Person (Entscheidung 18.12.2026)
   const projekt = () => String(p.zusammenhang?.projekt ?? '');
   const von = () => String(p.zusammenhang?.von ?? '') || ich().id;
   const mitglieder = createMemo(() => (projekt() ? lebendeMit('projekt_mitglied', 'projekt', projekt()).map((m) => String(m.werte.benutzer)) : []));
   const name = (id: string) => verweisname('benutzer', id);
-  const knoepfe = createMemo(() => [...new Set([...mitglieder(), ...(projekt() ? [] : [von()]), ...sichtbarVon(p.wert), ...teile().personen])].sort((a, b) => name(a).localeCompare(name(b), 'de')));
+  // feste Reihenfolge (Wunsch 18.12.2026): die Mitglieder nach Namen, danach wer dazugeholt ist in der Reihenfolge des Dazuholens –
+  // ein Klick ändert nur die Farbe, nie den Platz
+  const knoepfe = createMemo(() => [...new Set([...[...mitglieder()].sort((a, b) => name(a).localeCompare(name(b), 'de')), ...(projekt() ? [] : [von()]),
+    ...roh().filter((x) => !x.startsWith(TEAM) && !x.startsWith(OHNE)).map((x) => (x.startsWith(SIEHT) ? x.slice(SIEHT.length) : x))])]);
   const fest = (id: string) => mitglieder().includes(id) || id === von();
-  /** Klick: sieht es ↔ zuständig (rot) */
-  const klick = (id: string) => p.onWert((zust().has(id)
-    ? roh().map((x) => (x === id ? (fest(id) ? '' : SIEHT + id) : x)).filter(Boolean)
-    : [...roh().filter((x) => x !== SIEHT + id), id]).join(','));
-  const weg = (id: string) => p.onWert(roh().filter((x) => x !== id && x !== SIEHT + id).join(','));
+  /** Klick: diese Person wird zuständig, die bisherige sieht es nur noch – an ihrem Platz */
+  const klick = (id: string) => { const alt = zust(); if (alt === id) return;
+    const l = roh().map((x) => (x === SIEHT + id ? id : x === alt ? (fest(alt) ? '' : SIEHT + alt) : x)).filter(Boolean);
+    p.onWert((l.includes(id) ? l : [...l, id]).join(',')); };
+  const weg = (id: string) => p.onWert(roh().filter((x) => x !== SIEHT + id).join(','));
   const optionen = createMemo((): Option[] => lebende('benutzer').filter((b) => b.werte.gesperrt !== true && !knoepfe().includes(b.id))
     .map((b) => ({ wert: b.id, titel: name(b.id) })).sort((a, b) => a.titel.localeCompare(b.titel, 'de')));
   return (
     <div class="auswahl personenwahl zustaendig-wahl" classList={{ klein: !!p.klein }} role="group" id={p.id} aria-label={p.titel}>
-      <For each={knoepfe()}>{(id) => <span class="personenwahl-chip" classList={{ zustaendig: zust().has(id) }}>
-        <button type="button" role="checkbox" aria-checked={zust().has(id)} class="aktiv" disabled={p.gesperrt}
-          title={zust().has(id) ? 'zuständig – Klick: sieht es nur' : 'sieht es – Klick: zuständig'} onClick={() => klick(id)}>{name(id)}<Show when={zust().has(id)}><small> zuständig</small></Show></button>
-        <Show when={!fest(id)}><button type="button" class="personenwahl-weg" disabled={p.gesperrt} aria-label={`${name(id)} herausnehmen`} title="Sieht es nicht mehr" onClick={() => weg(id)}>✕</button></Show>
+      <For each={knoepfe()}>{(id) => <span class="personenwahl-chip" classList={{ zustaendig: zust() === id, 'mit-weg': !fest(id) && zust() !== id }}>
+        <button type="button" role="radio" aria-checked={zust() === id} class="aktiv" disabled={p.gesperrt}
+          title={zust() === id ? 'zuständig – ein Klick auf einen anderen Namen gibt es ab' : 'sieht es – Klick: wird zuständig'} onClick={() => klick(id)}>{name(id)}<Show when={zust() === id}><small> zuständig</small></Show></button>
+        <Show when={!fest(id) && zust() !== id}><button type="button" class="personenwahl-weg" disabled={p.gesperrt} aria-label={`${name(id)} herausnehmen`} title="Sieht es nicht mehr" onClick={() => weg(id)}>✕</button></Show>
       </span>}</For>
       <Show when={!p.gesperrt}>
-        <Auswahlliste titel={`${p.titel}: hinzufügen`} aussehen="chip" platzhalter={projekt() ? '＋ zuständig …' : '＋ Person …'} wert={null} optionen={optionen()}
-          onWert={(w) => { if (w) p.onWert([...roh(), projekt() ? w : SIEHT + w].join(',')); }} />
+        <Auswahlliste titel={`${p.titel}: hinzufügen`} aussehen="chip" platzhalter="＋ kann sehen …" wert={null} optionen={optionen()}
+          onWert={(w) => { if (w) p.onWert([...roh(), SIEHT + w].join(',')); }} />
       </Show>
-      <small class="still-text klein-text">{projekt() ? 'Alle im Projekt sehen es · Klick auf einen Namen: zuständig (rot)' : 'Nur die Genannten sehen es · Klick auf einen Namen: zuständig (rot)'}</small>
+      <small class="still-text klein-text">{`${projekt() ? 'Alle im Projekt sehen es' : 'Nur die Genannten sehen es'} · zuständig ist genau eine Person (rot) – Klick auf einen Namen gibt es ab`}</small>
     </div>
   );
 }

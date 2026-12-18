@@ -18,6 +18,8 @@ import { zeilenZiehen } from './baukasten/zeilenzug';
 import { Griff } from './baukasten/rahmen';
 import { merken as speichern, holen, ablageHolen, ablageMerken } from './unterbau/speicher';
 import { Dialog } from './baukasten/dialog';
+import { ADE_PREFIX, AusschreibenBaum } from './ausschreibenquelle';
+import { ausschreibenLink } from '../module/ava/ausschreiben';
 import { KatalogBaum, katalogAnzahl, katalogeLaden, katalogNamen, type Katalogzeile } from './katalogbaum';
 import { ausKorb, korb, korbLeeren, korbWerte } from './korb';
 import { geld, projektTitel, nachNummer } from '../kern/werttext';
@@ -37,7 +39,7 @@ export const [lvAblage, setLvAblage] = createSignal<Ablage | null>(null);
 
 // Quellen: ein Katalog als Baum (alle Kataloge des Verbunds: Positionsdatenbank, eingelesene, eigene Positionen – Wunsch 07.12.2026 wie bisher),
 // der Katalog-Korb oder ein LV eines Projekts
-const BAUM = 'katalog:baum:', KORB = 'katalog:korb', ORCA = 'datei:orca';
+const BAUM = 'katalog:baum:', KORB = 'katalog:korb', ORCA = 'datei:orca', ADE = 'katalog:ausschreiben';   // ausschreiben.de (18.12.2026)
 const baumName = (q: string) => (q.startsWith(BAUM) ? q.slice(BAUM.length) : null);
 const MERKER = 'bp.kopierquelle';
 const QUELLE_BREITE = 320;   // ab Werk (vorher so breit wie der Text)
@@ -84,7 +86,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   katalogeLaden();
   // früher gemerkte Quellen (Positionsdatenbank, eingelesener Katalog, eigene Positionen) sind jetzt Kataloge im Baum
   const alt = (q?: string) => (q === 'katalog:position' ? BAUM + 'Positionsdatenbank' : q?.startsWith('katalog:import:') ? BAUM + q.slice(15) : q === 'katalog:eigen' ? BAUM + 'Eigene Positionen des Büros' : q);
-  const [quelle, setQuelle] = createSignal<string>(((q) => (q && (q.startsWith(BAUM) || q === KORB || q === ORCA || sicht.projekt?.[q]) ? q
+  const [quelle, setQuelle] = createSignal<string>(((q) => (q && (q.startsWith(BAUM) || q === KORB || q === ADE || q === ORCA || sicht.projekt?.[q]) ? q
     : q?.startsWith(ORCA) ? (orcas().some((x) => orcaQuelle(x.id) === q) ? q : ORCA) : String(p.ziel.werte.projekt ?? '')))(alt(g.quelle)));
   const istOrca = () => quelle().startsWith(ORCA);
   const orca = () => orcas().find((x) => orcaQuelle(x.id) === quelle()) ?? null;
@@ -155,13 +157,24 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const darunter = (id: string) => zeilen().filter((z) => darueber(z.id).includes(id)).map((z) => z.id);
   const sichtbar = createMemo(() => { const versteckt = new Set<string>(); return zeilen().filter((z) => { if (z.eltern && (versteckt.has(z.eltern) || zu().has(z.eltern))) { versteckt.add(z.id); return false; } return true; }); });
   const [suche, setSuche] = createSignal('');   // Katalog-Korb: grenzt ein
-  const katalog = () => quelle() === KORB || !!baumName(quelle());
+  const ade = () => quelle() === ADE;
+  const katalog = () => quelle() === KORB || ade() || !!baumName(quelle());
   // im Baum geladene Katalogzeilen – für „Übernehmen“ der angehakten
   const geladen = new Map<string, Katalogzeile>();
   // ---- Quelle Katalog-Korb (wie bisher): was in den Katalogen gesammelt ist, alles da – die Suche grenzt nur ein ----
   const korbTreffer = createMemo(() => { const w = suche().toLowerCase().split(/\s+/).filter(Boolean);
     return korb().map((x) => ({ id: x.id, werte: korbWerte(x) })).filter((t) => w.every((x) => [t.werte.code, t.werte.kurz, t.werte.grundtext].join(' ').toLowerCase().includes(x))); });
   const liste = () => (quelle() === KORB ? korbTreffer() : [...gewaehlt()].map((id) => geladen.get(id)).filter((z): z is Katalogzeile => !!z));
+  /** ausschreiben.de: den Text der gewählten Positionen holt der Server erst beim Übernehmen; ohne Preis – den Schätzpreis sucht das LV */
+  const adeAblage = async (): Promise<Ablage> => {
+    const t = liste().filter((x) => x.id.startsWith(ADE_PREFIX)); if (!t.length) return [];
+    const r = await ruf<{ positionen: Record<string, { kurztext: string; langtext: string; einheit: string }> }>('/api/netz/ausschreiben/positionen', { ids: t.map((x) => String(x.werte.guid)) });
+    return t.flatMap((x, i) => { const q = r.positionen[String(x.werte.guid)]; if (!q) return [];
+      return [{ titel: false, oz: `a${String(i).padStart(5, '0')}`, werte: { art: 'normal', kurztext: q.kurztext || String(x.werte.kurz ?? ''), langtext: q.langtext, einheit: q.einheit, menge: null, ep: null,
+        herkunft: JSON.stringify({ art: 'netz', name: `ausschreiben.de · ${String(x.werte.hersteller ?? '')}`, url: ausschreibenLink(String(x.werte.ade_katalog), String(x.werte.guid)) } satisfies Herkunft) } }]; });
+  };
+  /** was ins LV geht – bei ausschreiben.de erst nach der Antwort des Servers */
+  const ablageFuer = (): Promise<Ablage> => (ade() ? adeAblage().catch((f: unknown) => { fehlerMelden(f); return []; }) : Promise.resolve(ablage()));
   // nach dem Übernehmen aus dem Korb (wie bisher): leeren? – alles übernommen: leeren oder behalten; ein Teil: die übernommenen heraus, alles leeren oder behalten
   const nachKorb = (ids: string[]) => { if (quelle() === KORB && ids.length) setKorbFrage(ids); };
   const anzahl = () => (katalog() ? gewaehlt().size : ablage().filter((x) => !x.titel).length);
@@ -171,7 +184,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
     const pr = sicht.projekt?.[quelle()]?.werte, l = sicht.lv?.[lvId() ?? '']?.werte;
     return { art: 'lv', id, name: [pr ? projektTitel(pr, ' ') : '', `LV ${[l?.nummer, l?.name].filter(Boolean).join(' ')}`, `Pos. ${oz}`].filter(Boolean).join(' · ') }; };
   const katalogHerkunft = (t: Katalogzeile): Herkunft => ({ art: 'katalog', id: t.id, name: [quelle() === KORB ? 'Katalog-Korb' : quelle().slice(BAUM.length), String(t.werte.code ?? ''), String(t.werte.kurz ?? '')].filter(Boolean).join(' · ') });
-  const ablage = (): Ablage => { if (katalog()) { const t = liste().filter((x) => gewaehlt().has(x.id)); return ablageAusKatalog(t.map((x) => x.werte), { preis: katalogEp, herkunft: (i) => katalogHerkunft(t[i]!) }); }
+  const ablage = (): Ablage => { if (ade()) return []; if (katalog()) { const t = liste().filter((x) => gewaehlt().has(x.id)); return ablageAusKatalog(t.map((x) => x.werte), { preis: katalogEp, herkunft: (i) => katalogHerkunft(t[i]!) }); }
     return ablageAus(zeilen(), (id) => nachId().get(id)?.werte, [...gewaehlt()], { mengen: mengen(), preise: preise(), herkunft }); };
   // Ziehen ins LV (Baustein Zeilen ziehen): die angefasste Zeile kommt zur Auswahl, alle gewählten wandern an die Einfügelinie
   const ziehen = (e: PointerEvent, id: string) => {
@@ -183,16 +196,16 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
       // wie bisher: eine gewählte Zeile nimmt alle gewählten mit, eine nicht gewählte nur sich selbst
       ids: () => { if (!gewaehlt().has(id)) setGewaehlt(new Set([id])); return [...gewaehlt()]; },
       ziel: (ev) => f.ziel(ev), onZug: (z) => f.zug(z?.ziel ?? null),
-      onAblegen: (z) => { const a = ablage(); if (a.length) { const ids = [...gewaehlt()]; f.ablegen(a, z.ziel.nach); setGewaehlt(new Set<string>()); nachKorb(ids); } } });
+      onAblegen: (z) => { const ids = [...gewaehlt()]; void ablageFuer().then((a) => { if (a.length) { f.ablegen(a, z.ziel.nach); setGewaehlt(new Set<string>()); nachKorb(ids); } }); } });
   };
-  const uebernehmen = () => { const a = ablage(); if (!a.length) return; const ids = [...gewaehlt()]; setLvAblage(a); setGewaehlt(new Set<string>()); nachKorb(ids); };
+  const uebernehmen = () => { const ids = [...gewaehlt()]; void ablageFuer().then((a) => { if (!a.length) return; setLvAblage(a); setGewaehlt(new Set<string>()); nachKorb(ids); }); };
   // wie bisher: oben die Kataloge mit ihrer Zahl an Positionen, darunter die Projekte
-  const quellen = () => [...katalogNamen().map((k) => ({ wert: BAUM + k, titel: k, gruppe: 'Kataloge', anzahl: katalogAnzahl(k) })), { wert: KORB, titel: 'Katalog-Korb', gruppe: 'Kataloge', anzahl: korb().length },
+  const quellen = () => [...katalogNamen().map((k) => ({ wert: BAUM + k, titel: k, gruppe: 'Kataloge', anzahl: katalogAnzahl(k) })), { wert: KORB, titel: 'Katalog-Korb', gruppe: 'Kataloge', anzahl: korb().length }, { wert: ADE, titel: 'ausschreiben.de', gruppe: 'Kataloge' },
     ...projekte().filter(obenProjekt).map(projektOption),
     ...orcas().map((x) => ({ wert: orcaQuelle(x.id), titel: `ORCA: ${x.datei}`, gruppe: 'Dateien' })), { wert: ORCA, titel: orcas().length ? '＋ Weitere ORCA-Datei (.ava) …' : 'ORCA AVA (.ava) …', gruppe: 'Dateien' }];
   // Katalog als Baum (Entwurf 08.12.2026): Quelle und Gewerk nebeneinander, Preise und „← Übernehmen“ unter den Filtern – beides reicht die
   // Kopierquelle dem Katalogbaum; bei den anderen Quellen (LV eines Projekts, Korb) stehen sie wie bisher im Kopf.
-  const baum = () => !!baumName(quelle());
+  const baum = () => !!baumName(quelle()) || ade();
   // Quelle über dem Katalogbaum (Wunsch 09.12.2026): breiter ab Werk, weil Projektnamen lang sein können, und mit dem Griff rechts daneben ziehbar (gemerkt)
   const [quelleB, setQuelleB] = createSignal(Number(gemerkt().quelleBreite) || QUELLE_BREITE);
   const auswahlQuelle = () => <Auswahlliste titel="Quelle" vorsatz="Quelle:" aussehen={baum() ? 'kapsel' : 'feld'} wachsen={baum()} optionen={quellen()} weitere={{ titel: 'Andere Projekte', optionen: projekte().filter((x) => !obenProjekt(x)).map(projektOption) }} wert={quelle()} onWert={(w) => { waehle(w); if (w === ORCA) orcaOeffnen(); }}
@@ -254,6 +267,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
               </div>;
             }}</For>
           </Show>}>
+          <Show when={!ade()} fallback={<AusschreibenBaum auswahl={auswahl} reihe={reihe} klick={klick} ziehen={ziehen} onGeladen={(z) => z.forEach((x) => geladen.set(x.id, x))} vorn={quelleWahl()} aktionen={optionen()} />}>
           <Show when={baumName(quelle())} keyed fallback={
             <Show when={liste().length} fallback={<p class="still-text">{korb().length ? 'Nichts gefunden.' : 'Der Korb ist leer – in den Katalogen Positionen mit „＋ In den Korb“ sammeln.'}</p>}>
               <For each={liste()}>{(t) => <div role="listitem" class="kq-zeile" data-qid={t.id} classList={{ an: gewaehlt().has(t.id) }} onClick={(e) => klick(e, t.id)} onDblClick={() => doppel(t)} onPointerDown={(e) => ziehen(e, t.id)}>
@@ -262,6 +276,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
                 <span class="kq-menge">{String(t.werte.einheit ?? '')}</span><span class="kq-ep">{geld(katalogEp(t.werte))}</span></div>}</For>
             </Show>}>
             {(k) => <KatalogBaum katalog={k} auswahl={auswahl} reihe={reihe} klick={klick} onDoppel={doppel} onGeladen={(z) => z.forEach((x) => geladen.set(x.id, x))} preis={katalogEp} preisWarnung={katalogEpWarnung} ziehen={ziehen} vorn={quelleWahl()} aktionen={optionen()} epFeld={() => (preisart() === 'von' ? 'ep_von' : preisart() === 'bis' ? 'ep_bis' : 'ep_mittel')} />}
+          </Show>
           </Show>
         </Show>
       </div>

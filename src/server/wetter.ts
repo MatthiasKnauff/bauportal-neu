@@ -8,7 +8,6 @@ import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { impressumLesen } from './impressum';
-import { ausschreibenKennung, positionAusAusschreiben } from '../module/ava/kopierquelle';
 
 const geo = () => process.env.WETTER_GEO_URL ?? 'https://nominatim.openstreetmap.org';
 const dienst = (alt: boolean) => process.env.WETTER_URL ?? (alt ? 'https://archive-api.open-meteo.com/v1/archive' : 'https://api.open-meteo.com/v1/forecast');
@@ -28,7 +27,8 @@ export async function ortSuchen(anschrift: string, genau = false): Promise<{ lat
   return genau ? ort : { ...ort, lat: r(ort.lat), lon: r(ort.lon) };
 }
 
-async function holen<T>(adresse: string, dienst = 'Der Wetterdienst'): Promise<T> {
+/** JSON von einem Dienst im Netz – mit Zeitgrenze und verständlicher Meldung, wenn er nicht antwortet. */
+export async function holen<T>(adresse: string, dienst = 'Der Wetterdienst'): Promise<T> {
   let r: Response;
   try { r = await fetch(adresse, { signal: AbortSignal.timeout(20000), headers: { accept: 'application/json', 'user-agent': 'Bauportal (Wetter zum Tagesbericht, Adressen ergänzen)' } }); }
   catch { throw new Ablehnung(`${dienst} ist gerade nicht erreichbar`); }
@@ -140,15 +140,6 @@ export function wetterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (
     const gewerk = String(b.gewerk ?? '').trim().slice(0, 80), ort = String(b.ort ?? '').trim().slice(0, 80);
     if (gewerk.length < 3 || ort.length < 2) throw new Ablehnung('Bitte Gewerk und Ort eintragen');
     return { vorschlaege: await bieterImNetz(gewerk, ort) };
-  });
-  // Position aus ausschreiben.de (18.12.2026): beim Ziehen aus dem Katalogbaum gibt der Browser nur den Link mit – Kurztext, Langtext und
-  // Einheit holt der Server über die Adresse, mit der die Seite sie selbst lädt (keine offizielle Schnittstelle: ändert ORCA sie, kommt eine Meldung)
-  app.post('/api/netz/ausschreiben', { preHandler: e.nurAngemeldet }, async (req) => {
-    const k = ausschreibenKennung(String((req.body as { url?: unknown } | undefined)?.url ?? ''));
-    if (!k) throw new Ablehnung('Das ist kein Link auf eine Position von ausschreiben.de');
-    const p = positionAusAusschreiben(await holen<unknown>(`https://catalog.ausschreiben.de/api/v3/CatalogView/catalogItemGuid/${k}/details`, 'ausschreiben.de'));
-    if (!p) throw new Ablehnung('ausschreiben.de liefert zu diesem Eintrag keinen Text');
-    return p;
   });
   // E-Mail und Telefon aus dem Impressum der Internetseite (Pflichtangaben nach § 5 DDG)
   app.post('/api/kontakt/impressum', { preHandler: e.nurAngemeldet }, async (req) => ({ ...(await impressumLesen(String((req.body as { web?: unknown } | undefined)?.web ?? ''))) }));

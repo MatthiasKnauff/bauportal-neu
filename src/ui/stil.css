@@ -1006,8 +1006,7 @@ body.ausserhalb { margin: 0; height: 100vh; overflow: hidden; background: var(--
 /* Personen so groß wie der Knopf „＋ Person …“ daneben (Chip-Größe, 18.12.2026) – nicht in der großen Größe der übrigen Auswahl */
 .personenwahl { --wahl-hoehe: calc(30 * var(--px)); --wahl-abstand: calc(4 * var(--px)); } .personenwahl button { font-size: calc(13 * var(--px)); }   /* so hoch wie der Chip „＋ Person …“ (30 px) */
 .auswahl.personenwahl .personenwahl-chip > button:first-child { padding-left: calc(10 * var(--px)); }
-.auswahl .personenwahl-chip > button:first-child:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: calc(6 * var(--px)); }   /* eckig nur, wenn das ✕ folgt – ein fester Name ist ganz rund */
-.auswahl .personenwahl-chip > button:only-child { padding-right: calc(12 * var(--px)); }
+.auswahl .personenwahl-chip.mit-weg > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: calc(6 * var(--px)); }   /* eckig nur mit ✕ dahinter (Klasse mit-weg) – sonst das ganze Oval */
 .auswahl .personenwahl-chip > .personenwahl-weg { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; padding: 0 calc(8 * var(--px)); }
 .auswahl .personenwahl-chip.nicht > button:first-child, .auswahl button.nicht { text-decoration: line-through; background: var(--wahl-hg); color: var(--gefahr); border-color: currentColor; }
 .auswahl .personenwahl-chip > button:first-child:disabled:not(.nicht) { cursor: default; opacity: 1; }   /* so groß wie der Inhalt (Stellschraube passend) */

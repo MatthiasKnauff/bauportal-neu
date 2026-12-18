@@ -253,7 +253,10 @@ export function pruefeFeld(f: Feld, roh: unknown): Wert {
       const teile = (roh ?? '').split(',').filter(Boolean);
       // mehrere Verweise (Feld mit „ziel“, z. B. Bauleitung vor Ort): Kennungen, jede einmal
       if (f.ziel) { const k = (w: string) => (f.zustaendig && w.startsWith('s:') ? w.slice(2) : f.teams ? w.replace(/^-?(t:)?/, '') : w);   // s: „sieht es“ (To-dos)
-        if (teile.some((w) => !KENNUNG.test(k(w)))) throw new Error('Ungültiger Verweis'); return [...new Set(teile.map((w) => w.toLowerCase()))].join(','); }
+        if (teile.some((w) => !KENNUNG.test(k(w)))) throw new Error('Ungültiger Verweis');
+        // zuständig ist immer genau eine Person (Entscheidung 18.12.2026) – mehr als eine gibt es nicht
+        if (f.zustaendig && teile.filter((w) => !w.startsWith('s:') && !/^-?t:|^-/.test(w)).length > 1) throw new Error('Zuständig ist immer genau eine Person');
+        return [...new Set(teile.map((w) => w.toLowerCase()))].join(','); }
       if (teile.some((w) => !f.optionen!.some((o) => o.wert === w))) throw new Error('Bitte Einträge aus der Liste wählen');
       return f.optionen!.filter((o) => teile.includes(o.wert)).map((o) => o.wert).join(',');
     }

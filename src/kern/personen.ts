@@ -11,6 +11,17 @@ export const SIEHT = 's:';
 /** Wer ein To-do nur sieht (ohne Projekt: nur sie und die Zuständigen; mit Projekt sehen es ohnehin alle Mitglieder) */
 export const sichtbarVon = (wert: unknown): string[] => kennungen(wert).filter((x) => x.startsWith(SIEHT)).map((x) => x.slice(SIEHT.length));
 
+/** Zuständig ist immer genau eine Person (Entscheidung 18.12.2026): die erste genannte Person; alle weiteren sehen es nur („s:“), Teams und
+ *  Ausnahmen bleiben. Ist niemand genannt, wird `ersatz` zuständig (z. B. wer es anlegt). */
+export function einerZustaendig(wert: unknown, ersatz?: string | null): string {
+  const l = kennungen(wert), person = (x: string) => !x.startsWith(SIEHT) && !x.startsWith(TEAM) && !x.startsWith(OHNE);
+  const zust = l.find(person) ?? ersatz ?? null;
+  const rest = l.filter((x) => x !== zust && x !== SIEHT + zust).map((x) => (person(x) ? SIEHT + x : x));
+  return [...new Set([...(zust ? [zust] : []), ...rest])].join(',');
+}
+/** Wie viele Personen zuständig sind (nicht nur „sieht es“) */
+export const zustaendigeZahl = (wert: unknown): number => kennungen(wert).filter((x) => !x.startsWith(SIEHT) && !x.startsWith(TEAM) && !x.startsWith(OHNE)).length;
+
 /** Aufgeteilt: Personen, Teams, ausgenommene Personen, ausgenommene Teams */
 export function personenTeile(wert: unknown): { personen: string[]; teams: string[]; ohne: string[]; ohneTeams: string[] } {
   const l = kennungen(wert).filter((x) => !x.startsWith(SIEHT)), neg = l.filter((x) => x.startsWith(OHNE)).map((x) => x.slice(OHNE.length)), pos = l.filter((x) => !x.startsWith(OHNE));
