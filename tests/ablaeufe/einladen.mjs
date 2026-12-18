@@ -20,7 +20,7 @@ ok(await e.getByRole('link', { name: 'Per WhatsApp' }).count() === 1 && /wa\.me\
 await e.getByRole('button', { name: 'Link kopieren' }).click(); await a.waitForTimeout(300);
 const link = await a.evaluate(() => navigator.clipboard.readText());
 ok(/\?skizze=druck%3A/.test(link), 'Link kopiert: ' + link.slice(0, 80));
-const petra = e.getByRole('button', { name: 'Petra Prüf' });
+const petra = e.getByRole('button', { name: 'Petra Prüf', exact: true });
 ok(await petra.count() === 1, 'Kolleg:innen zur Wahl');
 ok(await e.getByRole('checkbox', { name: /zusätzlich per E-Mail/ }).isChecked(), 'zusätzlich per E-Mail: ab Werk an');
 await petra.click(); await e.getByRole('button', { name: 'Einladen', exact: true }).click();
@@ -39,8 +39,8 @@ const ein = async (x) => { const p = await (await br.newContext({ viewport: { wi
 const an = await ein('anna');
 await d.getByRole('button', { name: '👥 Einladen …' }).click(); await e.waitFor();
 await a.waitForTimeout(600);
-ok(/\bda\b/.test(await e.getByRole('button', { name: 'Anna' }).getAttribute('class')) && !/\bda\b/.test(await e.getByRole('button', { name: 'Petra Prüf' }).getAttribute('class')), 'Anna ist als „gerade angemeldet“ markiert, Petra nicht');
-await e.getByRole('button', { name: 'Anna' }).click(); await e.getByRole('checkbox', { name: /zusätzlich per E-Mail/ }).uncheck();
+ok(/\bda\b/.test(await e.getByRole('button', { name: 'Anna', exact: true }).getAttribute('class')) && !/\bda\b/.test(await e.getByRole('button', { name: 'Petra Prüf', exact: true }).getAttribute('class')), 'Anna ist als „gerade angemeldet“ markiert, Petra nicht');
+await e.getByRole('button', { name: 'Anna', exact: true }).click(); await e.getByRole('checkbox', { name: /zusätzlich per E-Mail/ }).uncheck();
 await e.getByRole('button', { name: 'Einladen', exact: true }).click(); await e.waitFor({ state: 'detached' });
 ok(await a.getByRole('dialog', { name: 'Zum gemeinsamen Skizzieren einladen' }).count() === 0, 'ohne Mail: kein Mail-Dialog');
 const h = an.locator('.einladung-hinweis'); await h.waitFor({ timeout: 8000 });
@@ -50,5 +50,13 @@ const da = an.getByRole('dialog', { name: /Druckvorschau/ }); await da.waitFor({
 ok((await da.getByRole('radio', { name: 'Skizzieren' }).getAttribute('aria-checked')) === 'true' && await an.locator('.einladung-hinweis').count() === 0, 'Mitmachen: Druckvorschau beim Skizzieren, Hinweis weg');
 await a.waitForTimeout(2500);
 { const t = await d.locator('.skizze-dabei').innerText().catch(() => ''); ok(/Gerade dabei:[\s\S]*Anna/.test(t), 'bei mir: „Gerade dabei: Anna“ ' + t); if (!t) { console.log((await d.locator('.skizze-werkzeug').innerText().catch(() => 'kein werkzeug')).slice(0, 400)); console.log(await an.locator('.skizze-werkzeug').innerText().catch(() => 'anna kein werkzeug')); } }
+// zurückziehen (18.12.2026): Petra eingeladen (ohne Mail), im Fenster „Eingeladen, noch nicht dabei: Petra Prüf ✕“ – ✕ nimmt die Einladung zurück
+await d.getByRole('button', { name: '👥 Einladen …' }).click(); await e.waitFor();
+await e.getByRole('button', { name: 'Petra Prüf', exact: true }).click(); await e.getByRole('checkbox', { name: /zusätzlich per E-Mail/ }).uncheck();
+await e.getByRole('button', { name: 'Einladen', exact: true }).click(); await e.waitFor({ state: 'detached' });
+await d.getByRole('button', { name: '👥 Einladen …' }).click(); await e.waitFor(); await a.waitForTimeout(800);
+ok(/Eingeladen, noch nicht dabei:[\s\S]*Petra Prüf/.test(await e.innerText()), 'offene Einladung steht im Fenster');
+await e.getByRole('button', { name: 'Einladung an Petra Prüf zurückziehen' }).click(); await a.waitForTimeout(800);
+ok(!/Eingeladen, noch nicht dabei/.test(await e.innerText()), '✕: Einladung zurückgezogen');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

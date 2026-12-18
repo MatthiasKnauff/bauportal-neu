@@ -190,7 +190,7 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
  *  (Ausdruck mm, PDF-Seite Tausendstel der Breite); jePx: Einheiten je Bildschirmpunkt; dicke: Linie in Einheiten.
  *  Die Ebene liegt im selben (positionierten) Kasten wie das Blatt; stand: ändert sich, wenn das Blatt neu gezeichnet ist. */
 export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; striche: () => Angeheftet[]; zeiger?: () => Angeheftet[]; stand?: () => unknown;
-  jePx: (anker: Element) => number; dicke: number; bild?: BildAdresse; onStrich: (anker: string, s: Strich) => void; onZeigen?: (anker: string, x: number, y: number) => void;
+  jePx: (anker: Element) => number; dicke: number; bild?: BildAdresse; onStrich: (anker: string, s: Strich) => void; onZeigen?: (anker: string, x: number, y: number, entwurf?: Zeiger['entwurf']) => void;
   /** Stellschraube: Auswählen kann verschieben und (Unterschrift, Stempel) die Größe ändern – ohne: nur auswählen und löschen */
   onAendern?: (neu: { id: string; punkte: [number, number][] }[]) => void }) {
   let ebene!: HTMLDivElement, fest!: SVGGElement, live!: SVGGElement;
@@ -221,10 +221,13 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     return a ? { el: a, anker: a.hasAttribute('data-ziel') ? `ziel:${a.getAttribute('data-ziel')}` : `stelle:${a.getAttribute('data-stelle')}` } : null;
   };
   const punkt = (x: number, y: number, el: Element): [number, number] => { const r = el.getBoundingClientRect(), k = p.jePx(el); return [(x - r.left) * k, (y - r.top) * k]; };
-  let lauf: { el: Element; anker: string; punkte: [number, number][]; start: [number, number]; id: number } | null = null, bild = 0, zuletztGezeigt = 0;
+  // r, k, g: Lage und Maßstab des Ankers, einmal beim Aufsetzen gemessen (18.12.2026: je Mauspunkt neu gemessen, musste der Browser nach jedem
+  // gezeichneten Bild die ganze Druckvorschau neu durchrechnen – der eigene Strich zog zäh nach). Während eines Strichs bewegt sich das Blatt nicht.
+  let lauf: { el: Element; anker: string; punkte: [number, number][]; start: [number, number]; id: number; r: DOMRect; k: number; g: { x: number; y: number; s: number } } | null = null, bild = 0, zuletztGezeigt = 0;
+  const imLauf = (x: number, y: number): [number, number] => [(x - lauf!.r.left) * lauf!.k, (y - lauf!.r.top) * lauf!.k];
   const zeigen = () => {   // einmal je Bild: nur der eine Strich, der gerade entsteht
     if (bild) return;
-    bild = requestAnimationFrame(() => { bild = 0; if (!lauf) { live.innerHTML = ''; return; } const w = p.werkzeug(), g = lage(lauf.el);
+    bild = requestAnimationFrame(() => { bild = 0; if (!lauf) { live.innerHTML = ''; return; } const w = p.werkzeug(), g = lauf.g;
       if (w.form === 'auswahl' || w.form === 'radier') return;
       live.setAttribute('transform', `translate(${g.x} ${g.y}) scale(${g.s})`);
       live.innerHTML = strichPfad({ form: w.form, farbe: w.farbe, punkte: lauf.punkte, text: w.text, bild: w.bild }, p.dicke, p.bild); });
@@ -271,7 +274,7 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     }
     if ((w.form === 'text' && !w.text.trim()) || (w.form === 'bild' && !w.bild)) return;
     const a = ankerUnter(ev.clientX, ev.clientY); if (!a) return;
-    { const q = punkt(ev.clientX, ev.clientY, a.el); lauf = { ...a, punkte: [q], start: q, id: ev.pointerId }; }
+    { const r = a.el.getBoundingClientRect(), k = p.jePx(a.el), q: [number, number] = [(ev.clientX - r.left) * k, (ev.clientY - r.top) * k]; lauf = { ...a, punkte: [q], start: q, id: ev.pointerId, r, k, g: lage(a.el) }; }
     ebene.setPointerCapture(ev.pointerId); zeigen();
   };
   const bewegt = (ev: PointerEvent) => {
@@ -290,12 +293,12 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
       Object.assign(zug.rahmen.style, { left: `${l}px`, top: `${o}px`, width: `${Math.abs(ev.clientX - zug.x)}px`, height: `${Math.abs(ev.clientY - zug.y)}px` }); return;
     }
     // der eigene Zeiger für die anderen (gesendet wird ohnehin nur alle 300 ms) – auch ohne zu zeichnen, dann höchstens alle 100 ms nachgesehen
-    if (p.onZeigen && p.an() && (lauf || Date.now() - zuletztGezeigt > 100)) { zuletztGezeigt = Date.now(); const a = lauf ?? ankerUnter(ev.clientX, ev.clientY); if (a) { const q = punkt(ev.clientX, ev.clientY, a.el); p.onZeigen(a.anker, q[0], q[1]); } }
+    if (p.onZeigen && p.an() && (lauf || Date.now() - zuletztGezeigt > 100)) { zuletztGezeigt = Date.now(); const a = lauf ?? ankerUnter(ev.clientX, ev.clientY); if (a) { const q = lauf ? imLauf(ev.clientX, ev.clientY) : punkt(ev.clientX, ev.clientY, a.el); p.onZeigen(a.anker, q[0], q[1], lauf && !['auswahl', 'radier', 'bild', 'text'].includes(p.werkzeug().form) ? { form: p.werkzeug().form as Form, farbe: p.werkzeug().farbe, punkte: lauf.punkte.slice(-600) } : undefined); } }
     if (!lauf || ev.pointerId !== lauf.id) return;
     const f = p.werkzeug().form; if (f === 'auswahl' || f === 'radier' || EIN_TIPP.includes(f)) return;
     // Pfeil wie im PDF-Editor: die Spitze dort, wo man zu ziehen beginnt (im Strich liegt die Spitze am letzten Punkt)
-    if (ZWEI_PUNKTE.includes(f)) { const q = punkt(ev.clientX, ev.clientY, lauf.el); lauf.punkte = f === 'pfeil' ? [q, lauf.start] : [lauf.start, q]; }
-    else for (const e of ev.getCoalescedEvents?.() ?? [ev]) { const q = punkt(e.clientX, e.clientY, lauf.el), l = lauf.punkte.at(-1)!; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.25 * p.dicke) lauf.punkte.push(q); }
+    if (ZWEI_PUNKTE.includes(f)) { const q = imLauf(ev.clientX, ev.clientY); lauf.punkte = f === 'pfeil' ? [q, lauf.start] : [lauf.start, q]; }
+    else for (const e of ev.getCoalescedEvents?.() ?? [ev]) { const q = imLauf(e.clientX, e.clientY), l = lauf.punkte.at(-1)!; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.25 * p.dicke) lauf.punkte.push(q); }
     zeigen();
   };
   const hoch = (ev: PointerEvent) => {
@@ -332,6 +335,7 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
       p.onStrich(l.anker, { form: 'bild', farbe: w.farbe, punkte: w.stempel ? [[x - b / 2, y - h / 2], [x + b / 2, y + h / 2]] : [[x, y - h / 2], [x + b, y + h / 2]], text: w.text, bild: w.bild }); return;
     }
     if (!(ZWEI_PUNKTE.includes(w.form) && l.punkte.length < 2)) p.onStrich(l.anker, { form: w.form, farbe: w.farbe, punkte: l.punkte, ...(w.form === 'text' ? { text: w.text.trim() } : {}) });
+    { const q = l.punkte.at(-1); if (q && p.onZeigen) p.onZeigen(l.anker, q[0], q[1]); }   // den Entwurf bei den anderen gleich zurücknehmen – jetzt kommt der fertige Strich
   };
   return (
     <div class="skizzenebene" classList={{ an: p.an(), auswahl: p.werkzeug().form === 'auswahl', radier: p.werkzeug().form === 'radier' }} ref={ebene} style={{ 'touch-action': p.an() ? 'none' : 'auto' }}
@@ -386,33 +390,34 @@ export async function pdfMitSkizze(daten: Uint8Array, zeilen: { werte: Record<st
 
 // Gemeinsam skizzieren (E5, wie bisher): wo die anderen gerade zeigen. Solange skizziert wird, meldet das Gerät etwa
 // dreimal je Sekunde den eigenen Zeiger (nur bei Bewegung) und holt jede Sekunde die der anderen.
-export interface Zeiger { von: string; name: string; anker: string; x: number; y: number }
+export interface Zeiger { von: string; name: string; anker: string; x: number; y: number; entwurf?: { form: Form; farbe: string; punkte: [number, number][] } }
 const ZEIGERFARBEN = ['#e5484d', '#2f7fe0', '#1f9d55', '#e08a00', '#8e4ec6', '#0e9aa7'];
 export const farbeVon = (id: string) => ZEIGERFARBEN[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % ZEIGERFARBEN.length]!;
 
 /** Aufrufen, wenn das Skizzieren beginnt; die Rückgabe beendet es. zeiger: die der anderen; zeigen: den eigenen melden. */
 export interface Dabei { von: string; name: string }
-export function gemeinsam(ziel: string): { zeiger: () => Zeiger[]; dabei: () => Dabei[]; zeigen: (anker: string, x: number, y: number) => void; ende: () => void } {
+export function gemeinsam(ziel: string): { zeiger: () => Zeiger[]; dabei: () => Dabei[]; zeigen: (anker: string, x: number, y: number, entwurf?: Zeiger['entwurf']) => void; ende: () => void } {
   const [zeiger, setZeiger] = createSignal<Zeiger[]>([]);
   const [dabei, setDabei] = createSignal<Dabei[]>([]);
-  let offen: { anker: string; x: number; y: number } | null = null, zuletzt = 0, aus = false;
-  const senden = async (z?: { anker: string; x: number; y: number } | { anker: '' }) => {
+  let offen: { anker: string; x: number; y: number; entwurf?: Zeiger['entwurf'] } | null = null, zuletzt = 0, aus = false;
+  const senden = async (z?: { anker: string; x: number; y: number; entwurf?: Zeiger['entwurf'] } | { anker: '' }) => {
     try {
       const r = await rufOhneUhr<{ zeiger: Zeiger[]; dabei?: Dabei[] }>('/api/skizze/zeiger', { ziel, ...(z ?? {}) });
       if (!aus) { setZeiger((alt) => (JSON.stringify(alt) === JSON.stringify(r.zeiger) ? alt : r.zeiger)); setDabei((alt) => (JSON.stringify(alt) === JSON.stringify(r.dabei ?? []) ? alt : r.dabei ?? [])); }   // nur bei Änderung – sonst zeichnete jede Antwort neu
     }
     catch { /* ohne Netz: keine Zeiger, die Striche kommen über den Abgleich nach */ }
   };
-  const takt = setInterval(() => { if (offen && Date.now() - zuletzt > 300) { zuletzt = Date.now(); const z = offen; offen = null; void senden(z); } else if (Date.now() - zuletzt > 1000) { zuletzt = Date.now(); void senden(); } }, 150);
+  const takt = setInterval(() => { if (offen && Date.now() - zuletzt > 120) { zuletzt = Date.now(); const z = offen; offen = null; void senden(z); } else if (Date.now() - zuletzt > (dabei().length ? 250 : 1000)) { zuletzt = Date.now(); void senden(); } }, 60);
   void senden();   // gleich ankündigen: die anderen sehen sofort, wer dazugekommen ist
   const ende = () => { if (aus) return; aus = true; clearInterval(takt); setZeiger([]); setDabei([]); void senden({ anker: '' }); };
   onCleanup(ende);
-  return { zeiger, dabei, zeigen: (anker, x, y) => { offen = { anker, x, y }; }, ende };
+  // mit jemandem zusammen: Zeiger und der Strich, der gerade entsteht, alle 120 ms; zuhören alle 250 ms (18.12.2026, vorher 300 ms bzw. 1 s)
+  return { zeiger, dabei, zeigen: (anker, x, y, entwurf) => { offen = { anker, x, y, ...(entwurf ? { entwurf } : {}) }; }, ende };
 }
 
 /** Die Zeiger der anderen als Striche (Ring und Name in ihrer Farbe) – gezeichnet wie die Skizze. groesse: Ring in Einheiten des Ziels. */
 export const zeigerAlsStriche = (l: Zeiger[], groesse: number): Angeheftet[] => l.flatMap((z) => {
   const farbe = farbeVon(z.von);
-  return [{ anker: z.anker, strich: { form: 'kreis' as const, farbe, punkte: [[z.x - groesse, z.y - groesse], [z.x + groesse, z.y + groesse]] as [number, number][] } },
+  return [...(z.entwurf ? [{ anker: z.anker, strich: { form: z.entwurf.form, farbe: z.entwurf.farbe, punkte: z.entwurf.punkte } }] : []),{ anker: z.anker, strich: { form: 'kreis' as const, farbe, punkte: [[z.x - groesse, z.y - groesse], [z.x + groesse, z.y + groesse]] as [number, number][] } },
     { anker: z.anker, strich: { form: 'text' as const, farbe, punkte: [[z.x + groesse * 1.4, z.y + groesse * 2.6]] as [number, number][], text: z.name } }];
 });

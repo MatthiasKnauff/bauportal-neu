@@ -21,7 +21,8 @@ function Partnerplan() {
   const [pdf] = createResource(async () => { const r = await fetch(`${basis}/datei`); if (!r.ok) throw new Error('Dieser Link gilt nicht (mehr).'); return r.blob(); });
   const [stand, setStand] = createSignal<Gelesen | null>(null), [fehler, setFehler] = createSignal('');
   const holen = async () => { try { const r = await fetch(`${basis}/striche`, { cache: 'no-store' }); if (!r.ok) throw new Error('Dieser Link gilt nicht (mehr).'); setStand(await r.json() as Gelesen); } catch (e) { setFehler((e as Error).message); } };
-  onMount(() => { void holen(); const t = setInterval(() => void holen(), 6000); onCleanup(() => clearInterval(t)); });
+  // alle 2 s, solange die Seite sichtbar ist (18.12.2026, vorher 6 s) – im Hintergrund nicht
+  onMount(() => { void holen(); const t = setInterval(() => { if (document.visibilityState === 'visible') void holen(); }, 2000); onCleanup(() => clearInterval(t)); });
   // der Name an den eigenen Strichen: einmal eintragen, im Browser gemerkt, jederzeit änderbar
   const [name, setName] = createSignal(gemerkt()), [nameFrage, setNameFrage] = createSignal(!gemerkt());
   const nameSetzen = (n: string) => { const t = n.replace(/\s+/g, ' ').trim().slice(0, 60); if (!t) return; setName(t); try { localStorage.setItem(NAME, t); } catch { /* nur für diesen Besuch */ } setNameFrage(false); };

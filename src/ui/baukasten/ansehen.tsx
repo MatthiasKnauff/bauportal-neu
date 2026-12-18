@@ -65,12 +65,12 @@ export function Ansehen() {
   const skizze = () => (jetzt()?.typ === 'pdf' ? jetzt()!.skizze : undefined);
   const kannSkizzieren = () => !!skizze() && darf('skizzenstrich', 'schreiben');
   const aufDatei = () => (skizze() ? striche(skizze()!.ziel) : []);
-  const [mit, setMit] = createSignal<{ zeiger: () => Zeiger[]; dabei: () => Dabei[]; zeigen: (anker: string, x: number, y: number) => void } | null>(null);
+  const [mit, setMit] = createSignal<{ zeiger: () => Zeiger[]; dabei: () => Dabei[]; zeigen: (anker: string, x: number, y: number, entwurf?: Zeiger['entwurf']) => void } | null>(null);
   createEffect(() => { const s = skizze(); if (!skizzieren() || !s) { setMit(null); return; } setMit(gemeinsam(s.ziel)); onCleanup(() => setMit(null)); });
   // Skizzieren: die Zeichenebene über den Seiten (Maße in Tausendsteln der Seitenbreite) – die Seiten selbst werden nie neu gezeichnet
   const zeichenebene = () => <Skizzenebene an={skizzieren} werkzeug={werkzeug} dicke={2.5} jePx={(a) => 1000 / a.getBoundingClientRect().width}
     striche={() => angeheftet(aufDatei()).map((x) => ({ ...x, gewaehlt: !!x.id && auswahl().has(x.id) }))} zeiger={() => zeigerAlsStriche(mit()?.zeiger() ?? [], 6)}
-    onStrich={(anker, st) => { const s = skizze(); if (s) strichSpeichern(s.projekt, s.ziel, anker, st); setWerkzeug(nachStrich(werkzeug())); }} onAendern={stricheAendern} onZeigen={(anker, x, y) => mit()?.zeigen(anker, x, y)} />;
+    onStrich={(anker, st) => { const s = skizze(); if (s) strichSpeichern(s.projekt, s.ziel, anker, st); setWerkzeug(nachStrich(werkzeug())); }} onAendern={stricheAendern} onZeigen={(anker, x, y, entwurf) => mit()?.zeigen(anker, x, y, entwurf)} />;
   // Wahlweise im PDF-Editor kommentieren
   const imEditor = () => { const s = skizze(); if (s) void imEditorOeffnen(s.projekt, planPfad()); };
   const [frage, setFrage] = createSignal(false);

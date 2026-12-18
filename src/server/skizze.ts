@@ -9,7 +9,8 @@ import { SYSTEM, type Db } from './db';
 import { Ablehnung, vorgangAusfuehren } from './protokoll';
 
 const FRISCH = 4000;   // so lange gilt ein Zeiger ohne neue Bewegung
-export interface Skizzenzeiger { von: string; name: string; anker: string; x: number; y: number }
+/** entwurf: der Strich, der gerade entsteht (18.12.2026) – die anderen sehen ihn schon beim Zeichnen, nicht erst nach dem Loslassen */
+export interface Skizzenzeiger { von: string; name: string; anker: string; x: number; y: number; entwurf?: { form: string; farbe: string; punkte: [number, number][] } }
 const ZEIGER = new Map<string, Map<string, Skizzenzeiger & { zeit: number }>>();   // je Ziel, je Person
 const DABEI = new Map<string, Map<string, { von: string; name: string; zeit: number }>>();   // wer gerade mitskizziert (je Ziel, je Person) – auch ohne Bewegung
 
@@ -47,16 +48,35 @@ export function skizzeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const b = (req.body ?? {}) as { an?: unknown; ziel?: unknown; projekt?: unknown; name?: unknown };
     return einladen(e, req.benutzer!, { an: b.an, ziel: String(b.ziel ?? ''), projekt: String(b.projekt ?? '') || null, name: String(b.name ?? '') });
   });
+  // eigene offene Einladungen auf dieses Blatt – und zurückziehen (Wunsch 18.12.2026). Die Einladung gehört der eingeladenen Person
+  // (nur sie sieht sie), deshalb über das Programm – erlaubt nur, wer eingeladen hat.
+  app.get('/api/skizze/einladungen', { preHandler: e.nurAngemeldet }, async (req) => {
+    const ziel = String((req.query as { ziel?: unknown }).ziel ?? '').slice(0, 600);
+    const r = await e.db.query(`select x.id, x.an, coalesce(b.name, '') as name from "o_skizze_einladung" x left join "o_benutzer" b on b.id = x.an
+      where x.ziel = $1 and x.von = $2 and not x.geloescht and x.erledigt is not true order by b.name`, [ziel, req.benutzer!.id]);
+    return { einladungen: r.rows.map((z) => ({ id: String(z.id), an: String(z.an), name: String(z.name) })) };
+  });
+  app.post('/api/skizze/zurueckziehen', { preHandler: e.nurAngemeldet }, async (req) => {
+    const id = String((req.body as { id?: unknown } | undefined)?.id ?? '');
+    const r = await e.db.query('select von from "o_skizze_einladung" where id = $1 and not geloescht', [id]);
+    if (!r.rowCount) return { ok: true };   // schon weg (angenommen, später, zurückgezogen)
+    if (String(r.rows[0].von) !== req.benutzer!.id) throw new Ablehnung('Zurückziehen kann nur, wer eingeladen hat');
+    await vorgangAusfuehren(e.db, e.register, { ...SYSTEM, name: req.benutzer!.name }, [{ id: randomUUID(), objekt: 'skizze_einladung', art: 'loeschen', objektId: id }]);
+    e.nachBefehlen();
+    return { ok: true };
+  });
   // eigenen Zeiger setzen (oder mit leerem Anker zurücknehmen) – Antwort: die Zeiger der anderen auf diesem Ziel
   app.post('/api/skizze/zeiger', { preHandler: e.nurAngemeldet }, async (req) => {
-    const b = (req.body ?? {}) as { ziel?: unknown; anker?: unknown; x?: unknown; y?: unknown };
+    const b = (req.body ?? {}) as { ziel?: unknown; anker?: unknown; x?: unknown; y?: unknown; entwurf?: { form?: unknown; farbe?: unknown; punkte?: unknown } };
     const ziel = String(b.ziel ?? '').slice(0, 600);
     if (!/^(druck|datei):/.test(ziel)) throw new Ablehnung('Worauf gezeigt wird, fehlt');
     const wer = req.benutzer!, jetzt = Date.now();
     const hier = ZEIGER.get(ziel) ?? new Map();
     ZEIGER.set(ziel, hier);
     const anker = String(b.anker ?? '').slice(0, 300), x = Number(b.x), y = Number(b.y);
-    if (anker && Number.isFinite(x) && Number.isFinite(y)) hier.set(wer.id, { von: wer.id, name: wer.name, anker, x, y, zeit: jetzt });
+    const e0 = b.entwurf, pk = Array.isArray(e0?.punkte) ? (e0!.punkte as unknown[]).slice(-600).filter((q): q is [number, number] => Array.isArray(q) && q.length === 2 && q.every((n) => Number.isFinite(Number(n)))).map(([a, c]) => [Number(a), Number(c)] as [number, number]) : [];
+    const entwurf = e0 && pk.length && /^[a-z]{2,10}$/.test(String(e0.form)) && /^#[0-9a-f]{6}$/i.test(String(e0.farbe)) ? { form: String(e0.form), farbe: String(e0.farbe), punkte: pk } : undefined;
+    if (anker && Number.isFinite(x) && Number.isFinite(y)) hier.set(wer.id, { von: wer.id, name: wer.name, anker, x, y, zeit: jetzt, ...(entwurf ? { entwurf } : {}) });
     else if (b.anker === '') hier.delete(wer.id);
     for (const [k, z] of hier) if (jetzt - z.zeit > FRISCH) hier.delete(k);
     if (!hier.size) ZEIGER.delete(ziel);

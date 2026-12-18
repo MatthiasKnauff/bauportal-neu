@@ -115,6 +115,9 @@ function Fenster(p: { e: Einladung; onZu: () => void }) {
   const [wahl, setWahl] = createSignal<Set<string>>(new Set());
   const [mail, setMail] = createSignal(true);
   const [da] = createResource(() => ruf<{ ids: string[] }>('/api/angemeldet').then((r) => new Set(r.ids), () => new Set<string>()));
+  // offene eigene Einladungen auf dieses Blatt – zurückziehen mit ✕ (Wunsch 18.12.2026), der Hinweis verschwindet bei der Person sofort
+  const [offen, { refetch: offenNeu }] = createResource(() => ruf<{ einladungen: { id: string; an: string; name: string }[] }>(`/api/skizze/einladungen?ziel=${encodeURIComponent(p.e.ziel)}`).then((r) => r.einladungen, () => []));
+  const zurueckziehen = async (id: string, wer: string) => { try { await ruf('/api/skizze/zurueckziehen', { id }); hinweis(`Einladung an ${wer} zurückgezogen.`); void offenNeu(); } catch (e) { fehlerMelden(e); } };
   const umschalten = (id: string) => { const s = new Set(wahl()); if (s.has(id)) s.delete(id); else s.add(id); setWahl(s); };
   const text = `Ich lade dich ein, mit mir gemeinsam zu skizzieren: „${p.e.name}“ im Bauportal.\n${link}\n\nWer den Link öffnet, sieht die Striche und Zeiger aller gleichzeitig.`;
   // wie bisher: einladen heißt, der Hinweis erscheint bei ihnen im Bauportal; die Mail mit dem Link kommt auf Wunsch dazu
@@ -137,6 +140,8 @@ function Fenster(p: { e: Einladung; onZu: () => void }) {
             <For each={kolleg()}>{(b) => <button type="button" class="chip" classList={{ aktiv: wahl().has(b.id), da: !!da()?.has(b.id) }} aria-pressed={wahl().has(b.id)} title={da()?.has(b.id) ? 'gerade angemeldet' : undefined} onClick={() => umschalten(b.id)}>{String(b.werte.name ?? '')}</button>}</For>
           </div>
           <label class="einladen-mail"><input type="checkbox" checked={mail()} onChange={(e) => setMail(e.currentTarget.checked)} /> zusätzlich per E-Mail (mit Link)</label>
+          <Show when={offen()?.length}><p class="still-text klein-text einladen-links">Eingeladen, noch nicht dabei: <For each={offen()}>{(x) => <span class="chip">{x.name}
+            <button type="button" class="knopf mini still" title="Einladung zurückziehen" aria-label={`Einladung an ${x.name} zurückziehen`} onClick={() => void zurueckziehen(x.id, x.name)}>✕</button></span>}</For></p></Show>
         </Show>
         <div class="einladen-wege">
           <button type="button" class="knopf klein" onClick={() => void kopieren()}>Link kopieren</button>
