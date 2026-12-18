@@ -21,6 +21,7 @@ import { merken as speichern, holen, ablageHolen, ablageMerken } from './unterba
 import { Dialog } from './baukasten/dialog';
 import { ADE_PREFIX, AusschreibenBaum } from './ausschreibenquelle';
 import { ausschreibenLink } from '../module/ava/ausschreiben';
+import { adePositionen } from './ausschreiben';
 import { KatalogBaum, katalogAnzahl, katalogeLaden, katalogNamen, type Katalogzeile } from './katalogbaum';
 import { ausKorb, korb, korbLeeren, korbWerte } from './korb';
 import { geld, projektTitel, nachNummer } from '../kern/werttext';
@@ -166,11 +167,11 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const korbTreffer = createMemo(() => { const w = suche().toLowerCase().split(/\s+/).filter(Boolean);
     return korb().map((x) => ({ id: x.id, werte: korbWerte(x) })).filter((t) => w.every((x) => [t.werte.code, t.werte.kurz, t.werte.grundtext].join(' ').toLowerCase().includes(x))); });
   const liste = () => (quelle() === KORB ? korbTreffer() : [...gewaehlt()].map((id) => geladen.get(id)).filter((z): z is Katalogzeile => !!z));
-  /** ausschreiben.de: den Text der gewählten Positionen holt der Server erst beim Übernehmen; ohne Preis – den Schätzpreis sucht das LV */
+  /** ausschreiben.de: den Text der gewählten Positionen holt der Browser erst beim Übernehmen; ohne Preis – den Schätzpreis sucht das LV */
   const adeAblage = async (): Promise<Ablage> => {
     const t = liste().filter((x) => x.id.startsWith(ADE_PREFIX)); if (!t.length) return [];
-    const r = await ruf<{ positionen: Record<string, { kurztext: string; langtext: string; einheit: string }> }>('/api/netz/ausschreiben/positionen', { ids: t.map((x) => String(x.werte.guid)) });
-    return t.flatMap((x, i) => { const q = r.positionen[String(x.werte.guid)]; if (!q) return [];
+    const r = await adePositionen(t.map((x) => String(x.werte.guid)));
+    return t.flatMap((x, i) => { const q = r[String(x.werte.guid)]; if (!q) return [];
       return [{ titel: false, oz: `a${String(i).padStart(5, '0')}`, werte: { art: 'normal', kurztext: q.kurztext || String(x.werte.kurz ?? ''), langtext: q.langtext, einheit: q.einheit, menge: null, ep: null,
         herkunft: JSON.stringify({ art: 'netz', name: `ausschreiben.de · ${String(x.werte.hersteller ?? '')}`, url: ausschreibenLink(String(x.werte.ade_katalog), String(x.werte.guid)) } satisfies Herkunft) } }]; });
   };

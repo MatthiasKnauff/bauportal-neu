@@ -33,8 +33,8 @@ await zeilen.last().evaluate((el, u) => { const dt = new DataTransfer(); dt.setD
   el.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true })); el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); }, 'https://ausschreiben.de/catalog/beispiel/catalogItem/0003');
 await a.waitForTimeout(800);
 ok((await S()).lv_position.some((x) => x.werte.kurztext === 'Attika abdichten') && !(await a.getByText(/kann das LV nicht einlesen/).count()), 'Link mit Bild als Datei: Position, kein Import-Fehler');
-// ausschreiben.de-Link mit Kennung: Kurztext, Langtext und Einheit kommen vom Server (der Weg ins Netz ist hier ersetzt)
-await a.route('**/api/netz/ausschreiben', (r) => r.fulfill({ json: { kurztext: 'Fugen verschließen', langtext: 'Fugen mit Dichtstoff verschließen.', einheit: 'm' } }));
+// ausschreiben.de-Link mit Kennung: Kurztext, Langtext und Einheit holt der Browser (die Antwort von ausschreiben.de ist hier ersetzt)
+await a.route('https://catalog.ausschreiben.de/api/v3/CatalogView/catalogItemGuid/*/details', (r) => r.fulfill({ json: { viewGroups: [{ viewGroup: 100, viewGroupItems: [{ viewGroup: 100, title: 'Fugen verschließen', text: '<p>Fugen mit Dichtstoff verschließen.</p>', additionalInfos: [{ title: 'unit', text: 'm' }] }] }] }, headers: { 'access-control-allow-origin': '*' } }));
 const mit = 'https://ausschreiben.de/catalog/beispiel/catalogItem/0f0f0f0f-1234-4abc-8def-0123456789ab';
 await fallen(zeilen.last(), { 'text/plain': mit, 'text/uri-list': mit, 'text/html': `<a href="${mit}"><img src="https://ausschreiben.de/assets/orca/catalogTree/outline_note.svg"><div> Fugen verschließen </div></a>` });
 await a.waitForTimeout(800);

@@ -23,6 +23,7 @@ import { ebeneAendern, elternTitel, ozSchluessel, gaebPruefung, gliederungEinfue
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ablageAus, herkunftLesen, positionAusText, zeileAusLink, type Ablage } from '../module/ava/kopierquelle';
 import { ausschreibenKennung } from '../module/ava/ausschreiben';
+import { adePosition } from './ausschreiben';
 import { lvAblage, setLvAblage, setLvZielfeld } from './kopierquelle';
 import { dateienVomRechner } from './baukasten/dateienziehen';
 import { istZuschlag, summeGeschaetzt, zaehlt, zahl } from '../module/ava/rechnung';
@@ -58,7 +59,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, nachEigenemSchritt,
 import { eigenesLoeschen } from './baukasten/detailkarte';
 import { ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { LvArchiv, LvMarkiertLeiste, lvMarkierung } from './lvliste';
-import { darf, modell, neueKennung, ruf } from './unterbau/api';
+import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { SchaetzpreisFenster, schaetzpreiseSuchen, type Gesetzt, type Offen } from './schaetzpreis';
 import { schaetzHerkunft, schaetzText } from '../module/kataloge/schaetzpreis';
@@ -627,8 +628,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       const name = `„${String(z.werte.kurztext).slice(0, 50)}“`;
       if (z.titel) { anlegen(z.werte, `Gliederungspunkt ${name} angelegt.`); return; }
       if (!k) { anlegen(z.werte, `Position ${name} angelegt – den Langtext gibt die Seite beim Ziehen nicht mit: dort den Text markieren und ziehen, oder über „Quelle ↗“ öffnen.`); return; }
-      // ausschreiben.de: Kurztext, Langtext und Einheit holt der Server (Entscheidung 18.12.2026)
-      void ruf<{ kurztext: string; langtext: string; einheit: string }>('/api/netz/ausschreiben', { url: ziel }).then(
+      // ausschreiben.de: Kurztext, Langtext und Einheit holt der Browser (Entscheidung 18.12.2026)
+      void adePosition(k).then(
         (t) => gezogenEinfuegen({ ...z.werte, kurztext: t.kurztext || String(z.werte.kurztext), langtext: t.langtext, einheit: t.einheit },
           nach, `Position „${(t.kurztext || String(z.werte.kurztext)).slice(0, 50)}“ von ausschreiben.de übernommen`),
         (f: unknown) => anlegen(z.werte, `Position ${name} angelegt – den Text konnte das Bauportal nicht holen (${f instanceof Error ? f.message : 'Fehler'}): auf der Seite den Text markieren und ziehen.`));

@@ -59,7 +59,6 @@ import { ablagepruefungRouten } from './ablagepruefung';
 import { nachschlagRouten } from './nachschlagen';
 import { allplanRouten, baudatenImportRouten } from './baudatenimport';
 import { wetterRouten } from './wetter';
-import { ausschreibenRouten } from './ausschreiben';
 import { katasterRouten } from './kataster';
 import { zeitenRouten } from './zeiten';
 import { vorortRouten } from './vorort';
@@ -475,7 +474,6 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   planAssistentRouten(app, { db, register, nurAngemeldet });
   kiRouten(app, { db, nurAngemeldet });
   wetterRouten(app, { db, nurAngemeldet });
-  ausschreibenRouten(app, { nurAngemeldet });
   orteRouten(app, { db, nurAngemeldet });
   katasterRouten(app, { db, nurAngemeldet });
   zeitenRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });

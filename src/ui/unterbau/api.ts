@@ -44,7 +44,7 @@ export class Netzfehler extends Error {}
 export const [wartetLange, setWartetLange] = createSignal(0);
 
 /** Etwas tun, das dauern kann – nach 1,5 Sekunden zählt es als „wartet“ (Warte-Hinweis), bis es fertig ist. */
-async function mitWarteHinweis<T>(tun: () => Promise<T>): Promise<T> {
+export async function mitWarteHinweis<T>(tun: () => Promise<T>): Promise<T> {
   let lange = false;
   const uhr = setTimeout(() => { lange = true; setWartetLange((n) => n + 1); }, 1500);
   try { return await tun(); }

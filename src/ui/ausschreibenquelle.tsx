@@ -1,6 +1,6 @@
 // ausschreiben.de als Quelle in der Kopierquelle (Entscheidung 18.12.2026 „Suche + Baum im Bauportal“): oben die Suche, ohne Suche die
 // Hersteller-Kataloge A–Z; aufgeklappt ihr Baum (Ordner und Positionen). Positionen anhaken und „← Übernehmen“ oder ins LV ziehen –
-// den Text holt der Server erst dann (server/ausschreiben.ts), den Schätzpreis das LV (Positionen aus dem Netz ohne Preis).
+// den Text holt der Browser erst dann (ui/ausschreiben.ts), den Schätzpreis das LV (Positionen aus dem Netz ohne Preis).
 // Zeilen wie im Katalogbaum (dieselben Klassen), Auswahl über den Baustein Auswahl der Kopierquelle.
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Werte } from '../kern/modell';
@@ -8,7 +8,7 @@ import type { AdeKnoten, AdeTreffer } from '../module/ava/ausschreiben';
 import { Klappe, Ordner } from './baukasten/baum';
 import { Haken, type Auswahl } from './baukasten/auswahl';
 import { Filtersuche } from './baukasten/filterkaesten';
-import { ruf } from './unterbau/api';
+import { adeBaum, adeKataloge, adeSuche } from './ausschreiben';
 import { fehlerMelden } from './unterbau/meldungen';
 
 export const ADE_PREFIX = 'ade:';
@@ -16,7 +16,6 @@ export type AdeZeile = { id: string; werte: Werte };
 const zeile = (guid: string, titel: string, katalog: string, hersteller: string): AdeZeile => ({ id: ADE_PREFIX + guid, werte: { kurz: titel, guid, ade_katalog: katalog, hersteller } });
 
 let kataloge: Promise<{ key: string; titel: string }[]> | null = null;
-const baeume = new Map<string, Promise<AdeKnoten[]>>();
 
 export function AusschreibenBaum(p: { auswahl: Auswahl; reihe: () => string[]; klick: (e: MouseEvent, id: string) => void; ziehen: (e: PointerEvent, id: string) => void;
   onGeladen: (z: AdeZeile[]) => void; vorn?: JSX.Element; aktionen?: JSX.Element }): JSX.Element {
@@ -25,20 +24,19 @@ export function AusschreibenBaum(p: { auswahl: Auswahl; reihe: () => string[]; k
   const [inhalt, setInhalt] = createSignal<Record<string, AdeKnoten[] | 'laedt'>>({});
   const [treffer, setTreffer] = createSignal<{ treffer: AdeTreffer[]; gesamt: number } | null>(null);
   const [eingabe, setEingabe] = createSignal('');
-  (kataloge ??= ruf<{ kataloge: { key: string; titel: string }[] }>('/api/netz/ausschreiben/kataloge').then((r) => r.kataloge)).then(setListe, (f: unknown) => { kataloge = null; fehlerMelden(f); setListe([]); });
+  (kataloge ??= adeKataloge()).then(setListe, (f: unknown) => { kataloge = null; fehlerMelden(f); setListe([]); });
   const klappen = (k: string) => { const s = new Set(auf()); if (s.has(k)) { s.delete(k); setAuf(s); return; } s.add(k); setAuf(s); };
   const katalogAuf = (k: { key: string; titel: string }) => {
     klappen(k.key); if (inhalt()[k.key]) return;
     setInhalt({ ...inhalt(), [k.key]: 'laedt' });
-    if (!baeume.has(k.key)) baeume.set(k.key, ruf<{ baum: AdeKnoten[] }>(`/api/netz/ausschreiben/baum/${encodeURIComponent(k.key)}`).then((r) => r.baum));
-    baeume.get(k.key)!.then((b) => { setInhalt({ ...inhalt(), [k.key]: b }); const alle: AdeZeile[] = [];
+    adeBaum(k.key).then((b) => { setInhalt({ ...inhalt(), [k.key]: b }); const alle: AdeZeile[] = [];
       const sammeln = (l: AdeKnoten[]) => l.forEach((x) => (x.ordner ? sammeln(x.kinder ?? []) : alle.push(zeile(x.id, x.titel, k.key, k.titel)))); sammeln(b); p.onGeladen(alle); },
-    (f: unknown) => { baeume.delete(k.key); const n = { ...inhalt() }; delete n[k.key]; setInhalt(n); fehlerMelden(f); });
+    (f: unknown) => { const n = { ...inhalt() }; delete n[k.key]; setInhalt(n); fehlerMelden(f); });
   };
   let warte: ReturnType<typeof setTimeout> | undefined;
   const suchen = async (t: string) => {
     if (t.trim().length < 3) { setTreffer(null); return; }
-    try { const r = await ruf<{ treffer: AdeTreffer[]; gesamt: number }>(`/api/netz/ausschreiben/suche?text=${encodeURIComponent(t.trim())}`);
+    try { const r = await adeSuche(t);
       p.onGeladen(r.treffer.map((x) => zeile(x.id, x.titel, x.katalog, x.katalogName))); setTreffer(r); } catch (f) { fehlerMelden(f); }
   };
   const tippen = (t: string) => { setEingabe(t); clearTimeout(warte); warte = setTimeout(() => void suchen(t), 400); };

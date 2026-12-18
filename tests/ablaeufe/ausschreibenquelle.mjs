@@ -1,15 +1,16 @@
-// ausschreiben.de als Quelle der Kopierquelle (18.12.2026): Kataloge A–Z, Baum eines Herstellers, Suche, Übernehmen holt den Text vom Server.
-// Der Weg ins Netz ist hier ersetzt (der Prüfserver ist ohne Internet). Läuft nach ava.mjs
+// ausschreiben.de als Quelle der Kopierquelle (18.12.2026): Kataloge A–Z, Baum eines Herstellers, Suche, Übernehmen holt den Text – alles aus dem Browser.
+// Die Antworten von ausschreiben.de sind hier ersetzt (der Prüfserver ist ohne Internet). Läuft nach ava.mjs
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 const G1 = '0f0f0f0f-1234-4abc-8def-0123456789ab', G2 = 'dd510435-1949-48d2-ac41-e6f04ed84c35';
-await a.route('**/api/netz/ausschreiben/kataloge', (r) => r.fulfill({ json: { kataloge: [{ key: 'muster_putz', titel: 'Muster GmbH – Putze' }] } }));
-await a.route('**/api/netz/ausschreiben/baum/muster_putz', (r) => r.fulfill({ json: { baum: [{ id: 'f1', titel: 'Innenputz', ordner: true, kinder: [{ id: G1, titel: 'Kalkputz innen', ordner: false }] }] } }));
-await a.route('**/api/netz/ausschreiben/suche?*', (r) => r.fulfill({ json: { gesamt: 1, treffer: [{ id: G2, titel: 'Gipsputz einlagig', teaser: '', katalog: 'muster_putz', katalogName: 'Muster GmbH – Putze' }] } }));
-await a.route('**/api/netz/ausschreiben/positionen', (r) => { const ids = JSON.parse(r.request().postData()).ids;
-  r.fulfill({ json: { positionen: Object.fromEntries(ids.map((id) => [id, { kurztext: id === G1 ? 'Kalkputz innen' : 'Gipsputz einlagig', langtext: 'Langtext von ausschreiben.de', einheit: 'm²' }])) } }); });
+const cors = { 'access-control-allow-origin': '*' };
+await a.route('https://catalog.ausschreiben.de/api/v3/CatalogsAz/az', (r) => r.fulfill({ json: { M: [{ key: 'muster_putz', title: 'Muster GmbH – Putze' }] }, headers: cors }));
+await a.route('https://adeprod0sa.blob.core.windows.net/live-catalog-public/catalog/muster_putz/cache/tree_br.json', (r) => r.fulfill({ json: [[1, '00000000000000000000000000000001', 'Muster GmbH – Putze', 1, [[2, '00000000000000000000000000000002', 'Innenputz', 1, [[3, G1.replace(/-/g, ''), 'Kalkputz innen', 6]]]]]], headers: cors }));
+await a.route('https://searchservice.ausschreiben.de/api/v3/Search/searchTerm/**', (r) => r.fulfill({ json: { totalCatalogItemHitsCount: 1, catalogItemHits: [{ guid: G2, titleHtml: 'Gipsputz einlagig', teaserHtml: '', catalogKey: 'muster_putz', catalogName: 'Muster GmbH – Putze', itemType: 0 }] }, headers: cors }));
+await a.route('https://catalog.ausschreiben.de/api/v3/CatalogView/catalogItemGuid/*/details', (r) => { const g = r.request().url().split('/').at(-2);
+  r.fulfill({ json: { viewGroups: [{ viewGroup: 100, viewGroupItems: [{ viewGroup: 100, title: g === G1 ? 'Kalkputz innen' : 'Gipsputz einlagig', text: '<p>Langtext von ausschreiben.de</p>', additionalInfos: [{ title: 'unit', text: 'm2' }] }] }] }, headers: cors }); });
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
