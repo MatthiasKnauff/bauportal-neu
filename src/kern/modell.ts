@@ -40,6 +40,9 @@ export interface Feld {
   ziel?: string;           // bei art = verweis: Name des Objekts, auf das verwiesen wird; bei art = mehrfach: mehrere Verweise darauf („a,b“)
   /** bei art = mehrfach, ziel = benutzer: auch Teams wählbar („t:<Team>“, wer später dazukommt, ist dabei) und Ausnahmen („-<Person>“) – gelesen über kern/personen.ts */
   teams?: boolean;
+  /** bei art = mehrfach auf Benutzer (To-dos, 18.12.2026): Knöpfe „sieht es“ und – noch ein Klick – rot „zuständig“; gespeichert „s:<Person>“ bzw. die Person.
+   *  Mit Projekt sehen es alle Mitglieder (stehen als Knöpfe da, lassen sich nicht abwählen) – gelesen über kern/personen.ts */
+  zustaendig?: boolean;
   zuerst?: { feld: string; ziel: string };   // bei Verweis: oben die Ziele, deren Feld „ziel“ den Wert des eigenen Felds „feld“ enthält (z. B. Firmen des Gewerks)
   /** bei Verweis: oben die Ziele, die im Projekt schon vorkommen – in diesem Feld früherer Einträge und in den genannten Objekten (z. B. Beteiligte) */
   imProjekt?: { objekt: string; feld: string }[];
@@ -242,7 +245,7 @@ export function pruefeFeld(f: Feld, roh: unknown): Wert {
       if (roh !== null && roh !== undefined && typeof roh !== 'string') throw new Error('Auswahl erwartet');
       const teile = (roh ?? '').split(',').filter(Boolean);
       // mehrere Verweise (Feld mit „ziel“, z. B. Bauleitung vor Ort): Kennungen, jede einmal
-      if (f.ziel) { const k = (w: string) => (f.teams ? w.replace(/^-?(t:)?/, '') : w);
+      if (f.ziel) { const k = (w: string) => (f.zustaendig && w.startsWith('s:') ? w.slice(2) : f.teams ? w.replace(/^-?(t:)?/, '') : w);   // s: „sieht es“ (To-dos)
         if (teile.some((w) => !KENNUNG.test(k(w)))) throw new Error('Ungültiger Verweis'); return [...new Set(teile.map((w) => w.toLowerCase()))].join(','); }
       if (teile.some((w) => !f.optionen!.some((o) => o.wert === w))) throw new Error('Bitte Einträge aus der Liste wählen');
       return f.optionen!.filter((o) => teile.includes(o.wert)).map((o) => o.wert).join(',');

@@ -73,6 +73,7 @@ test('Aufgabe: für wen, Erinnerung zur Fälligkeit, Mitteilung', async () => {
   const { aufgabeErinnerung, aufgabeFuer, aufgabeMitteilung } = await import('../src/module/post/aufgabe');
   assert.deepEqual(aufgabeFuer({ personen: 'a,b', von: 'c' }), ['a', 'b']);
   assert.deepEqual(aufgabeFuer({ personen: '', von: 'c' }), ['c']);
+  assert.deepEqual(aufgabeFuer({ personen: 's:x', von: 'c' }), ['c'], 'nur „sieht es“: zuständig ist, wer es angelegt hat');
   assert.equal(aufgabeErinnerung({ titel: 'X' }, ''), null);
   assert.equal(aufgabeErinnerung({ titel: 'X', faellig: '2026-12-01', erledigt: true }, ''), null);
   assert.equal(aufgabeErinnerung({ titel: 'X', faellig: '2026-12-01', erinnerung: '1w' }, '')!.faellig, '2026-11-24', 'eine Woche vorher');
@@ -283,4 +284,23 @@ test('Regeln für „Alles offen“ (17.12.2026): erst eingerichtet, Pflicht, se
   assert.equal(pf.rechnungen!.wie, 'liste'); assert.ok(pf.rechnungen!.pflicht);
   const ohnePflicht = zt.regelnFuer([z('b', { regel: 'rechnungen', wie: 'liste' })], [z('e', { regel: 'rechnungen', wie: 'aus' })]);
   assert.equal(ohnePflicht.rechnungen!.wie, 'aus');
+});
+
+test('To-dos anderer (18.12.2026): mit Projekt sieht sie, wer das Projekt sieht; ohne Projekt nur Markierte; abhaken nur Zuständige', async () => {
+  const { allesOffen } = await import('../src/module/post/offen');
+  const { teilen } = await import('../src/module/post/todo');
+  const { regelnFuer, punktWie } = await import('../src/module/post/zutun');
+  const z = (id: string, werte: Record<string, unknown>) => ({ id, werte });
+  const q = { ich: { id: 'ich', email: '' }, heute: '2026-12-18', eintraege: [], berichte: {}, vorgaenge: [], verzug: [], nachrichten: [], name: (_o: string, id: string) => id, team: () => undefined,
+    aufgaben: [z('p1', { titel: 'Projekt-To-do von Knust', projekt: 'P', von: 'knust', personen: 'knust' }),
+      z('o1', { titel: 'Ohne Projekt, mir gezeigt', von: 'knust', personen: 'knust,s:ich' }),
+      z('o2', { titel: 'Ohne Projekt, nicht für mich', von: 'knust', personen: 'knust' }),
+      z('m1', { titel: 'Mir zuständig', projekt: 'P', von: 'knust', personen: 's:knust,ich' })] } as never;
+  const L = allesOffen(q), t = teilen(L, []);
+  assert.deepEqual(t.andere.map((x) => x.ziel.id).sort(), ['o1', 'p1']);
+  assert.ok(t.andere.every((x) => !x.haken), 'ohne Haken – abhaken nur Zuständige und wer es angelegt hat');
+  assert.match(t.andere.find((x) => x.ziel.id === 'p1')!.text, /zuständig: knust/);
+  assert.deepEqual(t.todos.map((x) => x.ziel.id), ['m1'], 'zuständig: bei mir oben');
+  const rg = regelnFuer([], []);
+  assert.equal(punktWie(t.andere[0]!, rg, { stufe: () => '', uebernommen: new Set() }), 'liste', 'To-dos anderer melden sich nicht');
 });

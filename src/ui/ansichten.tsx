@@ -1,5 +1,6 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
+import { personenVon } from '../kern/personen';
 import { dateiZeigen } from './baukasten/ansehen';
 import { AntwortAn, setVrGewaehlt, vrGewaehlt } from './bietertabelle';
 import { LvNachrichten, nachrichtenFuer, nachrichtenMarke, nachrichtenTitel } from './lvnachrichten';
@@ -472,6 +473,8 @@ function VerlaufKarte(p: { id: string; heftzwecke: () => JSX.Element; zu: () => 
 
 // Was die Module an den Bausteinen einstellen – nur über die vorgesehenen Stellschrauben (baukasten/anpassung.ts).
 // Mehrere wählen: ein Feld für alle setzen und die Auswahl als Excel – dazu kommt vom Baustein der Papierkorb
+/** To-dos: ändern und abhaken nur die Zuständigen und wer es angelegt hat (Entscheidung 18.12.2026) – die anderen sehen es nur */
+const aufgabeNurAnsehen = (z: Zeile): boolean => { const an = personenVon(z.werte.personen, (id) => sicht.projektteam?.[id]?.werte); return !(an.includes(ich().id) || String(z.werte.von ?? '') === ich().id || (!an.length && !z.werte.von)); };
 const ANPASSUNG: Record<string, Anpassung> = {
   // abgelegtes Dokument: Doppelklick zeigt das Original (wie im Verlauf)
   // „Neue Datei …“ fürs eingebaute Office (Wunsch 15.12.2026): Ordner im Fenster wählen, danach steht sie als Dokument in der Liste und öffnet sich
@@ -548,7 +551,9 @@ const ANPASSUNG: Record<string, Anpassung> = {
   ws_bauteil: WS_BAUTEIL,
   ws_katalog: WS_KATALOG,
   nachricht: { kartenZusatz: (z) => <NachrichtAnhaenge nachricht={z} /> },
-  aufgabe: { kartenZusatz: (z) => <FristKnoepfe objekt="aufgabe" z={z} datum="faellig" /> },
+  // ändern und abhaken nur die Zuständigen und wer es angelegt hat (Entscheidung 18.12.2026) – die anderen sehen es nur
+  aufgabe: { kartenZusatz: (z) => <FristKnoepfe objekt="aufgabe" z={z} datum="faellig" />,
+    kartenGesperrt: aufgabeNurAnsehen },
   bericht_eintrag: { kartenZusatz: (z) => <Show when={['mangel', 'weisung', 'aufgabe'].includes(String(z.werte.art))}><FristKnoepfe objekt="bericht_eintrag" z={z} datum="frist" /></Show> },
   // Fehler & Fragen: das Bildschirmfoto der Meldung (verkleinert, nur für den Bereich „System“)
   // Fehler & Fragen: der Eingang für „?“ → „Fehler melden“ / „Frage stellen“ – angelegt wird dort, nicht hier (ohne „Neu“); leer erklärt die Seite sich selbst
@@ -796,7 +801,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'post.mails': { mitte: (m) => <MailsMitte {...m} />, links: (m) => <MailsLinks {...m} />, linksTitel: 'Postfächer', ohneNeu: true, ohneDrucken: true,
     details: (z, heftzwecke) => <MailLesen z={z} heftzwecke={heftzwecke} />, detailsOhneWahl: mailOhneWahl, rechtsNurMitInhalt: true,
     detailsFremd: (id, heftzwecke, zu) => <VerlaufKarte id={id} heftzwecke={heftzwecke} zu={zu} /> },
-  'post.offen': { mitte: (m) => <AllesOffen {...m} />, menueMitte: () => <OffenSuche />, neuTitel: 'To-do', ohneDrucken: true, detailsOhneWahl: (heftzwecke) => offenGewaehlt() ? <OffenDetails heftzwecke={heftzwecke} /> : undefined,
+  'post.offen': { kartenGesperrt: aufgabeNurAnsehen, mitte: (m) => <AllesOffen {...m} />, menueMitte: () => <OffenSuche />, neuTitel: 'To-do', ohneDrucken: true, detailsOhneWahl: (heftzwecke) => offenGewaehlt() ? <OffenDetails heftzwecke={heftzwecke} /> : undefined,
     detailsHinweis: 'Einen Punkt anklicken – hier steht dann, worum es geht: die Karte der Aufgabe, des Mangels oder Vorgangs; bei Termin und Verzug der Weg zur Terminrüge.' },
   'post.verlauf': { mitte: (m) => <><PostVerlauf {...m} mailZeigen={mailImFenster} /><MailFenster /></>, ohneNeu: true, detailsFremd: (id, heftzwecke, zu) => <VerlaufKarte id={id} heftzwecke={heftzwecke} zu={zu} />,
     detailsHinweis: 'Einen Eintrag anklicken – hier steht dann seine Karte mit den Dateien dazu; ein Doppelklick öffnet ihn groß.' },
@@ -838,7 +843,7 @@ const lvRechtsReiter = (lv: () => Zeile | undefined): KartenReiter[] => (nachric
   { titel: 'Nachrichten', titelText: nachrichtenTitel, marke: nachrichtenMarke, inhalt: () => <Show when={lv()}>{(l) => <LvNachrichten lv={l()} />}</Show> }]);
 /** Felder der Details rechts im LV (wie bisher) */
 const LV_DETAILS_FELDER = ['kurztext', 'menge', 'einheit', 'ep', 'art', 'kostengruppe', 'langtext'];
-export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), oben: ANPASSUNG[objekt]?.kartenOben, seite: ANPASSUNG[objekt]?.kartenSeite, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, angabenTitel: ANPASSUNG[objekt]?.kartenAngabenTitel, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
+export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), gesperrtWenn: ANPASSUNG[objekt]?.kartenGesperrt, oben: ANPASSUNG[objekt]?.kartenOben, seite: ANPASSUNG[objekt]?.kartenSeite, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, angabenTitel: ANPASSUNG[objekt]?.kartenAngabenTitel, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
 
 export function sichtbar(a: Ansicht): boolean {
   if (a.bereich && !darfBereich(a.bereich)) return false;

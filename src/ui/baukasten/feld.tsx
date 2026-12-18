@@ -311,7 +311,7 @@ export function FeldEingabe(p: {
           </div>
         </Match>
         <Match when={p.feld.art === 'mehrfach' && p.feld.ziel === 'benutzer'}>
-          <PersonenWahl id={id} titel={p.feld.titel} wert={text()} gesperrt={p.gesperrt} klein={!!p.knoepfeKlein} teams={!!p.feld.teams} zusammenhang={p.zusammenhang} onWert={(w) => p.onWert(w)} />
+          <PersonenWahl id={id} titel={p.feld.titel} wert={text()} gesperrt={p.gesperrt} klein={!!p.knoepfeKlein} teams={!!p.feld.teams} zustaendig={!!p.feld.zustaendig} zusammenhang={p.zusammenhang} onWert={(w) => p.onWert(w)} />
         </Match>
         <Match when={p.feld.art === 'mehrfach' && mehrfachOptionen(p.feld, text()).length > MEHRFACH_VIELE}>
           {/* viele zur Wahl (z. B. 100 Mitarbeiter:innen, 05.12.2026): nur die gewählten als Knöpfe (Klick nimmt heraus), dazu „＋“ mit Suche */}

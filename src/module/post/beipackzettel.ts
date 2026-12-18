@@ -183,7 +183,8 @@ export const aufgabe: ObjektModell = {
     { name: 'erinnerung', titel: 'Erinnerung', art: 'auswahl', kartenBreite: 3, gruppe: 'Aufgabe', optionen: ERINNERUNG_VORLAUF.map((x) => ({ wert: x.wert, titel: x.titel })) },
     { name: 'prio', titel: '❗ wichtig', art: 'ja_nein', inListe: true, breite: 80, kartenBreite: 3, gruppe: 'Aufgabe' },
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', inListe: true, breite: 220, gruppe: 'Aufgabe' },
-    { name: 'personen', titel: 'Für wen', art: 'mehrfach', ziel: 'benutzer', teams: true, inListe: true, breite: 200, gruppe: 'Aufgabe' },
+    // sieht es / zuständig (Entscheidung 18.12.2026): „s:<Person>“ sieht es nur, die Person selbst ist zuständig – mit Projekt sehen es alle Mitglieder
+    { name: 'personen', titel: 'Für wen', art: 'mehrfach', ziel: 'benutzer', teams: true, zustaendig: true, inListe: true, breite: 200, gruppe: 'Aufgabe' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Aufgabe' },
     { name: 'von', titel: 'Angelegt von', art: 'verweis', ziel: 'benutzer', nurLesen: true, spalte: true, breite: 160, gruppe: 'Herkunft' },
     // aus einem Vorschlag in „Alles offen“ herübergezogen (module/post/todo.ts): Schlüssel, Ziel und Haken des Vorschlags (JSON)

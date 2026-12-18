@@ -53,3 +53,4 @@ for x in neueablaeufe akte alledateien projektarchiv baumspringt appsmenue aufra
   for v in $(echo "$vor" | tr '+' ' '); do timeout 300 node $v.mjs >/dev/null 2>&1; done
   r=$(timeout 400 node "$R/$s.mjs" 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "$s: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
 done
+lauf; echo "todosandere: $(timeout 300 node todosandere.mjs 2>&1 | grep -cE "^FEHLT|Error")"

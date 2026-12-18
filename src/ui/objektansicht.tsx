@@ -349,7 +349,7 @@ export function ObjektAnsicht(p: {
   if (reiterRechts) createEffect(on(gewaehlt, (g) => { if (g) reiterRechts.onWahl(null); }, { defer: true }));
   const hinweisMitReitern = () => <ReiterOhneWahl hinweis={hinweisRechts} r={reiterRechts!} heftzwecke={rahmen.heftzweckeRechts()} schmal={handy()} />;
   // die Karte, die rechts steht (eine Ansicht mit eigenen Details kann sie mitbenutzen)
-  const standardKarte = () => <Show when={karte()}>{(z) => <Detailkarte modell={m} zeile={z()} blaettern={blaettern()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} zusatz={a.kartenZusatz} oben={a.kartenOben} seite={a.kartenSeite} einschub={a.kartenEinschub} reiter={reiterRechts ? (z) => [...(a.kartenReiter?.(z) ?? []), ...reiterRechts.reiter] : a.kartenReiter} angabenTitel={a.kartenAngabenTitel}
+  const standardKarte = () => <Show when={karte()}>{(z) => <Detailkarte modell={m} zeile={z()} blaettern={blaettern()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} zusatz={a.kartenZusatz} oben={a.kartenOben} seite={a.kartenSeite} einschub={a.kartenEinschub} gesperrtWenn={a.kartenGesperrt} reiter={reiterRechts ? (z) => [...(a.kartenReiter?.(z) ?? []), ...reiterRechts.reiter] : a.kartenReiter} angabenTitel={a.kartenAngabenTitel}
     reiterGewaehlt={reiterRechts?.wahl()} onReiterGewaehlt={reiterRechts?.onWahl} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />}</Show>;
   return (
     <div class="ansicht" ref={wurzel} onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && (e.target as HTMLElement).closest('.karte')) { e.preventDefault(); tabelle?.fokus(); } }}>
@@ -423,7 +423,7 @@ export function ObjektAnsicht(p: {
         details={a.ohneDetails ? undefined : karte() ? (a.details ? a.details(karte()!, () => rahmen.heftzweckeRechts(), standardKarte) : standardKarte())
           : (gewaehlt() && a.detailsFremd?.(gewaehlt()!, () => rahmen.heftzweckeRechts(), () => setGewaehlt(null))) || ((handy() ? undefined : a.detailsOhneWahl?.(() => rahmen.heftzweckeRechts())) ?? (reiterRechts && (!handy() || reiterRechts.wahl()) ? hinweisMitReitern() : undefined))} />
       <Show when={schwebZeile()}>{(z) => <Schwebefenster titel={objektname(m, z().werte) || m.titel} onZu={() => { setSchwebend(null); tabelle?.fokus(); }}>
-        <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen onZu={() => setSchwebend(null)} zusatz={a.kartenZusatz} oben={a.kartenOben} seite={a.kartenSeite} einschub={a.kartenEinschub} reiter={a.kartenReiter} angabenTitel={a.kartenAngabenTitel} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />
+        <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen onZu={() => setSchwebend(null)} zusatz={a.kartenZusatz} oben={a.kartenOben} seite={a.kartenSeite} einschub={a.kartenEinschub} gesperrtWenn={a.kartenGesperrt} reiter={a.kartenReiter} angabenTitel={a.kartenAngabenTitel} symbole={a.kartenSymbole} verborgen={Object.keys(fest())} />
       </Schwebefenster>}</Show>
       <Show when={auswahl}>{(aw) => <Auswahlleiste auswahl={aw()} reihe={reiheJetzt} befehle={auswahlBefehle().filter((x) => !x.nurMenue)} />}</Show>
       <Show when={wegFrage()}>{(w) => (

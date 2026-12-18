@@ -247,7 +247,7 @@ export function OffenZeile(p: { x: OffenPunkt; gewaehlt?: boolean; onKlick: () =
         <button type="button" class="ao-haken" disabled={!darf(p.x.haken!.objekt, 'schreiben')} title={p.erledigt ? 'Wieder offen' : 'Erledigt'} aria-label={`${p.erledigt ? 'Wieder offen' : 'Erledigt'}: ${p.x.titel}`} onClick={erledigen} /></Show>
       <button type="button" class="ao-inhalt" title="Klick: Details · Doppelklick: Eigenschaften als Fenster" onClick={() => p.onKlick()} onDblClick={() => eigenschaften(p.x)}>
         <Show when={p.mitProjekt && p.x.projekt}><span class="ao-projekt-klein">{projektKurz(p.x.projekt)}</span></Show>
-        <span class="ao-titel"><Show when={p.x.art !== 'aufgabe' || p.x.herkunft}><span class={`ao-art ao-${p.x.herkunft ?? p.x.art}`}>{OFFEN_WORT[p.x.herkunft ?? p.x.art]}</span></Show><Show when={p.x.wichtig}><span class="ao-wichtig" title="wichtig">❗</span></Show>{p.x.titel}</span>
+        <span class="ao-titel"><Show when={(p.x.art !== 'aufgabe' && p.x.art !== 'andere') || p.x.herkunft}><span class={`ao-art ao-${p.x.herkunft ?? p.x.art}`}>{OFFEN_WORT[p.x.herkunft ?? p.x.art]}</span></Show><Show when={p.x.wichtig}><span class="ao-wichtig" title="wichtig">❗</span></Show>{p.x.titel}</span>
         <Show when={!p.kompakt}><span class="ao-text">{p.x.text}</span></Show>
       </button>
       <em class="ao-datum">{kurz(p.x.faellig)}</em>
@@ -349,6 +349,13 @@ export function AllesOffen(p: Mitte): JSX.Element {
     return [...m.entries()].map(([k, L0]) => { const L = zuerst(L0); return { k, titel: name(k), punkte: L, erledigt: erledigt().todos.filter((x) => x.projekt === k), rot: L.some((x) => !!x.faellig && x.faellig < heute()) }; })
       .sort((a, b) => projektFolge(a.k, b.k));
   });
+  // To-dos anderer (Entscheidung 18.12.2026): eigener Bereich unter „Meine To-dos“, je Projekt – im Umfang wie die Vorschläge (Meine · Alle · dieses Projekt)
+  const andere = createMemo(() => (aktiv() === 'alle' || aktiv() === 'aufgabe' ? teilen(alle(), lebende('aufgabe')).andere.filter((x) => vorschlagZeigen(x) && passtSuche(x)) : []));
+  const andereKaesten = createMemo(() => {
+    const m = new Map<string, OffenPunkt[]>();
+    for (const x of nachZeit(andere(), heute()).flatMap((g) => g.punkte)) m.set(x.projekt, [...(m.get(x.projekt) ?? []), x]);
+    return [...m.entries()].map(([k, L]) => ({ k, titel: k ? verweisname('projekt', k) : 'ohne Projekt', punkte: zuerst(L), rot: L.some((x) => !!x.faellig && x.faellig < heute()) })).sort((a, b) => projektFolge(a.k, b.k));
+  });
   const rueber = (x: OffenPunkt) => { const id = inMeineTodos(x); if (id && offenWahl()?.key === x.key) { setOffenWahl(null); p.onWahl(id); } };
   const [ziel, setZiel] = createSignal(false);
   const fallen = (e: DragEvent) => { e.preventDefault(); setZiel(false); const k = e.dataTransfer?.getData('text/x-bp-offen'); const x = k ? alle().find((y) => y.key === k) : undefined; if (x) rueber(x); };
@@ -437,6 +444,15 @@ export function AllesOffen(p: Mitte): JSX.Element {
                       onZurueck={darf('aufgabe', 'schreiben') && ausVorschlag(x) ? () => { if (p.gewaehlt() === x.ziel.id) p.onWahl(null); zuDenVorschlaegen(x.ziel.id); } : undefined} />}</For>
                     <Erledigt punkte={k.erledigt} onKlick={waehle} />
                   </div></section>)}</For>
+            </div>
+          </Show>
+          <Show when={andere().length}>
+            <h2 class="ao-spalte-kopf ao-andere-kopf">To-dos anderer <small class="still-text">{andere().length} · zu Projekten, die du siehst, und was dir jemand zeigt – abhaken nur die Zuständigen</small></h2>
+            <div class="ao-kaesten ao-andere">
+              <For each={andereKaesten()}>{(k) => (
+                <section class="ao-kasten" aria-label={`To-dos anderer: ${k.titel}`}><h3 class="ao-kasten-kopf" classList={{ rot: k.rot }}>{k.titel} <small class="still-text">{k.punkte.length}</small></h3>
+                  <div class="ao-liste" role="list"><For each={k.punkte}>{(x) => <OffenZeile x={x} gewaehlt={p.gewaehlt() === x.ziel.id} onKlick={() => waehle(x)} />}</For></div>
+                </section>)}</For>
             </div>
           </Show>
         </section>

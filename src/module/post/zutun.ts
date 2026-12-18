@@ -97,6 +97,7 @@ export function projektWie(wie: Wie, stufe: string): Wie {
 
 /** Wie ein Punkt mich erreicht (für Meldung und Mail): Regel, Projekt-Regler, Umfang. Eigene To-dos ohne Regel: als Meldung (fällig). */
 export function punktWie(p: OffenPunkt, rg: Record<string, RegelStand>, o: { stufe: (projekt: string) => string; uebernommen: Set<string>; kontext?: { ich: string; heute: string; meine: (projekt: string) => boolean } }): Wie {
+  if (p.art === 'andere') return 'liste';   // To-dos anderer melden sich nie – nur die Zuständigen bekommen Bescheid
   const s = p.regel ? rg[p.regel] : undefined;
   const stufe = p.projekt ? o.stufe(p.projekt) : '';
   if (!s) return projektWie('meldung', stufe);

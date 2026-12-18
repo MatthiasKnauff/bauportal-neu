@@ -12,15 +12,16 @@ import { fristEnde } from '../ava/rechnung';
 import { NT_FRISTEN } from '../ava/nachtragsablauf';
 import { pruefpflicht, sichtbarBis } from './eingang';
 import { nurZeichen, euro0, nummerUndName, jsonAus } from '../../kern/werttext';
+import { sichtbarVon } from '../../kern/personen';
 import type { PlanStandZeile } from '../dateien/planname';
 
-export type OffenArt = 'aufgabe' | 'erledigen' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand' | 'honorar' | 'akquise' | 'personal' | 'urlaub' | 'eingegangen';
+export type OffenArt = 'aufgabe' | 'andere' | 'erledigen' | 'mangel' | 'weisung' | 'termin' | 'verzug' | 'rechnung' | 'skonto' | 'nachtrag' | 'vergabe' | 'firma' | 'bericht' | 'nachreichen' | 'mail' | 'vordruck' | 'wiki' | 'erinnerung' | 'frist' | 'warte' | 'budget' | 'planversand' | 'honorar' | 'akquise' | 'personal' | 'urlaub' | 'eingegangen';
 /** Auswahl oben in der Liste (wie bisher): „Alle“ ohne „Warte auf“. */
 // Entscheidung E2 (11.12.2026): „Wichtig“ ist kein Filter mehr, sondern der Schalter „Wichtiges zuerst“; „Zu erledigen“ heißt „Aus dem Bautagebuch“
 export const OFFEN_FILTER: { k: 'alle' | OffenArt | 'bautagebuch' | 'wichtig'; titel: string }[] = [
   { k: 'alle', titel: 'Alle' }, { k: 'aufgabe', titel: 'To-dos' }, { k: 'erledigen', titel: 'Aus dem Bautagebuch' }, { k: 'mail', titel: 'Mails' }, { k: 'eingegangen', titel: 'Eingegangen' }, { k: 'mangel', titel: 'Mängel' }, { k: 'weisung', titel: 'Weisungen' },
   { k: 'termin', titel: 'Termine' }, { k: 'verzug', titel: 'Verzug' }, { k: 'budget', titel: 'Budget' }, { k: 'planversand', titel: 'Pläne' }, { k: 'frist', titel: 'Fristen' }, { k: 'rechnung', titel: 'Rechnungen' }, { k: 'skonto', titel: 'Skonto' }, { k: 'nachtrag', titel: 'Nachträge' }, { k: 'vergabe', titel: 'Vergabe' }, { k: 'firma', titel: 'Firma fehlt' }, { k: 'bericht', titel: 'Tagesbericht' }, { k: 'nachreichen', titel: 'Nachreichen' }, { k: 'vordruck', titel: 'Vordrucke' }, { k: 'wiki', titel: 'Wiki' }, { k: 'erinnerung', titel: 'Erinnerungen' }, { k: 'warte', titel: 'Warte auf' }];
-export const OFFEN_WORT: Record<OffenArt, string> = { eingegangen: 'Eingegangen', aufgabe: 'To-do', erledigen: 'Aus dem Bautagebuch', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf', budget: 'Budget', planversand: 'Plan', honorar: 'Honorar', akquise: 'Akquise', personal: 'Personal', urlaub: 'Urlaub' };
+export const OFFEN_WORT: Record<OffenArt, string> = { eingegangen: 'Eingegangen', aufgabe: 'To-do', andere: 'To-do anderer', erledigen: 'Aus dem Bautagebuch', mangel: 'Mangel', weisung: 'Weisung', termin: 'Termin', verzug: 'Verzug', rechnung: 'Rechnung', skonto: 'Skonto', nachtrag: 'Nachtrag', vergabe: 'Vergabe', firma: 'Firma fehlt', bericht: 'Tagesbericht', nachreichen: 'Nachreichen', mail: 'Mail', vordruck: 'Vordruck', wiki: 'Wiki', erinnerung: 'Erinnerung', frist: 'Frist', warte: 'Warte auf', budget: 'Budget', planversand: 'Plan', honorar: 'Honorar', akquise: 'Akquise', personal: 'Personal', urlaub: 'Urlaub' };
 
 export interface OffenPunkt {
   key: string;
@@ -109,7 +110,16 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     if (a.werte.erledigt === true || a.werte.zurueckgelegt === true) continue;
     const an = personenVon(a.werte.personen, q.team), von = String(a.werte.von ?? '');
     const meins = an.includes(q.ich.id) || (!an.length && von === q.ich.id), warte = von === q.ich.id && an.length > 0 && !an.includes(q.ich.id);
-    if (!meins && !warte) continue;
+    // To-dos anderer (Entscheidung 18.12.2026): mit Projekt sieht sie, wer das Projekt sieht (die Daten kommen schon nur dafür an), ohne Projekt nur,
+    // wer markiert ist („sieht es“). Abhaken und ändern nur Zuständige und wer es angelegt hat – deshalb ohne Haken.
+    if (!meins && !warte) {
+      if (!a.werte.projekt && !sichtbarVon(a.werte.personen).includes(q.ich.id)) continue;
+      const zust = an.length ? an : von ? [von] : [];
+      aus.push({ key: `a:${a.id}`, art: 'andere', titel: erste(a.werte.titel) || 'Aufgabe', projekt: String(a.werte.projekt ?? ''), faellig: String(a.werte.faellig ?? ''),
+        text: [zust.length ? `zuständig: ${zust.map((id) => q.name('benutzer', id)).join(', ')}` : '', erste(a.werte.notiz)].filter(Boolean).join(' · '),
+        ziel: { objekt: 'aufgabe', id: a.id }, ...(a.werte.prio === true ? { wichtig: true } : {}) });
+      continue;
+    }
     aus.push({ key: `a:${a.id}`, art: warte ? 'warte' : 'aufgabe', titel: erste(a.werte.titel) || 'Aufgabe', projekt: String(a.werte.projekt ?? ''), faellig: String(a.werte.faellig ?? ''),
       text: [warte ? an.map((id) => q.name('benutzer', id)).join(', ') : von && von !== q.ich.id ? `von ${q.name('benutzer', von)}` : '', erste(a.werte.notiz)].filter(Boolean).join(' · '),
       ziel: { objekt: 'aufgabe', id: a.id }, haken: { objekt: 'aufgabe', id: a.id }, ...(a.werte.prio === true ? { wichtig: true } : {}), ...(herkunftArt(a.werte.herkunft) ? { herkunft: herkunftArt(a.werte.herkunft)! } : {}) });

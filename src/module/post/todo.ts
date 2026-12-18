@@ -17,10 +17,12 @@ export function herkunftLesen(text: unknown): Herkunft | null {
 }
 
 /** Eigene To-dos (Aufgaben, auch die anderer für mich, und worauf ich warte) und Vorschläge; schon übernommene Vorschläge fallen weg. */
-export function teilen(punkte: OffenPunkt[], aufgaben: { werte: Werte }[]): { todos: OffenPunkt[]; vorschlaege: OffenPunkt[] } {
+/** andere: To-dos anderer (18.12.2026) – eigener Bereich unter „Meine To-dos“ */
+export function teilen(punkte: OffenPunkt[], aufgaben: { werte: Werte }[]): { todos: OffenPunkt[]; vorschlaege: OffenPunkt[]; andere: OffenPunkt[] } {
   const uebernommen = new Set(aufgaben.filter((a) => a.werte.zurueckgelegt !== true).map((a) => herkunftLesen(a.werte.herkunft)?.key).filter((k): k is string => !!k));
   return {
-    todos: punkte.filter((x) => x.ziel.objekt === 'aufgabe'),
+    andere: punkte.filter((x) => x.art === 'andere'),
+    todos: punkte.filter((x) => x.ziel.objekt === 'aufgabe' && x.art !== 'andere'),
     vorschlaege: punkte.filter((x) => x.ziel.objekt !== 'aufgabe' && !uebernommen.has(x.key)),
   };
 }

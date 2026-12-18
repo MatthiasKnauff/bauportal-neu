@@ -6,10 +6,14 @@ import type { Werte } from './modell';
 import { kennungen } from './werttext';
 
 export const TEAM = 't:', OHNE = '-';
+/** „sieht es“ ohne zuständig zu sein (To-dos, 18.12.2026): „s:<Person>“ – zählt nicht zu den Personen des Felds */
+export const SIEHT = 's:';
+/** Wer ein To-do nur sieht (ohne Projekt: nur sie und die Zuständigen; mit Projekt sehen es ohnehin alle Mitglieder) */
+export const sichtbarVon = (wert: unknown): string[] => kennungen(wert).filter((x) => x.startsWith(SIEHT)).map((x) => x.slice(SIEHT.length));
 
 /** Aufgeteilt: Personen, Teams, ausgenommene Personen, ausgenommene Teams */
 export function personenTeile(wert: unknown): { personen: string[]; teams: string[]; ohne: string[]; ohneTeams: string[] } {
-  const l = kennungen(wert), neg = l.filter((x) => x.startsWith(OHNE)).map((x) => x.slice(OHNE.length)), pos = l.filter((x) => !x.startsWith(OHNE));
+  const l = kennungen(wert).filter((x) => !x.startsWith(SIEHT)), neg = l.filter((x) => x.startsWith(OHNE)).map((x) => x.slice(OHNE.length)), pos = l.filter((x) => !x.startsWith(OHNE));
   return { personen: pos.filter((x) => !x.startsWith(TEAM)), teams: pos.filter((x) => x.startsWith(TEAM)).map((x) => x.slice(TEAM.length)),
     ohne: neg.filter((x) => !x.startsWith(TEAM)), ohneTeams: neg.filter((x) => x.startsWith(TEAM)).map((x) => x.slice(TEAM.length)) };
 }
