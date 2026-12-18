@@ -15,8 +15,8 @@ Neuaufbau des Bauportals. Kein Code aus dem alten Bauportal.
 
 | | Server |
 |---|---|
-| Test | docker2 · Port 8300 · https://bauportal-test.knauff.info · Container `bauportal-test` (Dienste `bauportal-test-db` …) · Volumes `bauportal-test`, `bauportal-test-db` (bis 05.12.2026 `bauportal-neu-test`, einmalig umgezogen) |
-| Produktiv | docker3 · Port 8300 · https://bauportal.knauff.info · Container `bauportal` (Dienste `bauportal-db` …) · Volumes `bauportal`, `bauportal-db` (bis 05.12.2026 `bauportal-neu-prod`, einmalig umgezogen) |
+| Test | GK31 · https://bauportal-test.gk3-architektur.de (bis zum Umzug 10.12.2026: docker2, bauportal-test.knauff.info) · Container `bauportal-test` (Dienste `bauportal-test-db` …) · Volumes `bauportal-test`, `bauportal-test-db` (bis 05.12.2026 `bauportal-neu-test`, einmalig umgezogen) |
+| Produktiv | GK3 2 · https://bauportal.gk3-architektur.de (bis zum Umzug 10.12.2026: docker3, bauportal.knauff.info) · Container `bauportal` (Dienste `bauportal-db` …) · Volumes `bauportal`, `bauportal-db` (bis 05.12.2026 `bauportal-neu-prod`, einmalig umgezogen) |
 
 ## Was das Programm heute kann (Durchstich)
 

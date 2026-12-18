@@ -22,7 +22,7 @@ TypeScript (Server und Oberfläche, SolidJS), PostgreSQL; Python nur für Hilfsd
 ## Arbeitsablauf
 - Vor dem Push: `npm run typen` und `npm test` lokal grün; bei Oberflächen-Änderungen auch `npm run test:klick`.
 - Vor dem Push `git pull --rebase` (mehrere Sitzungen können parallel pushen).
-- Push auf `main` → Testserver (bauportal-test.knauff.info, docker2). Produktion (bauportal.knauff.info, docker3) nur über ein Release, das Matthias selbst freigibt.
+- Push auf `main` → Testserver (bauportal-test.gk3-architektur.de, GK31). Produktion (bauportal.gk3-architektur.de, GK3 2) nur über ein Release, das Matthias selbst freigibt.
 - Nach jedem Push melden: Liste der Änderungen, welcher Build grün ist und was damit auf dem Testserver ist, dazu der Freigabe-Link mit der nächsten Versionsnummer: `https://github.com/MatthiasKnauff/bauportal-neu/releases/new?tag=v<nächste Version>&target=main`. Wenn der Build fertig ist, eine Push-Nachricht schicken.
 - Fragen an Matthias zum Anklicken stellen, gesammelt am Anfang eines Blocks; nach seinem GO ohne Rückfrage bis zur ersten fertigen Version durcharbeiten.
 - **Nicht anhalten** (26.11.2026): ohne Pause weiterarbeiten, Rückfragen sammeln – Matthias fragt regelmäßig selbst, ob Fragen offen sind.
