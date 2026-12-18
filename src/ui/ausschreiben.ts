@@ -1,7 +1,7 @@
 // ausschreiben.de aus dem Browser lesen (18.12.2026): Anfragen vom Server beantwortet die Seite mit Fehler 400, aus dem Browser der Person
 // kommen dieselben Daten (die Seite erlaubt Anfragen von anderen Seiten). Gelesen wird über die Adressen, mit denen ausschreiben.de selbst
 // lädt – keine offizielle Schnittstelle; ändert ORCA sie, kommt eine Meldung. Hinaus gehen nur Suchwörter und Kennungen, nichts aus dem Projekt.
-import { baumAusAusschreiben, katalogeAusAz, positionAusAusschreiben, trefferAusSuche, guidMitStrichen, type AdeKnoten, type AdeTreffer } from '../module/ava/ausschreiben';
+import { baumAusAusschreiben, katalogeAusAz, positionAusAusschreiben, trefferAusSuche, guidMitStrichen, type AdeKnoten, type AdePosition, type AdeTreffer } from '../module/ava/ausschreiben';
 import { mitWarteHinweis } from './unterbau/api';
 
 const HOECHSTENS = 100;   // so viele Positionen gibt ausschreiben.de auch ohne Anmeldung auf einmal heraus
@@ -28,7 +28,6 @@ export async function adeSuche(text: string): Promise<{ treffer: AdeTreffer[]; g
   if (t.length < 3) return { treffer: [], gesamt: 0 };
   return trefferAusSuche(await mitWarteHinweis(() => holen<unknown>(`https://searchservice.ausschreiben.de/api/v3/Search/searchTerm/${encodeURIComponent(t)}/search?pageIndex=0&pageSize=60`)));
 }
-type AdePosition = { kurztext: string; langtext: string; einheit: string };
 const eine = async (guid: string): Promise<AdePosition> => {
   const p = positionAusAusschreiben(await holen<unknown>(`https://catalog.ausschreiben.de/api/v3/CatalogView/catalogItemGuid/${guidMitStrichen(guid)}/details`));
   if (!p) throw new Error('ausschreiben.de liefert zu diesem Eintrag keinen Text');

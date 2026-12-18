@@ -14,7 +14,7 @@ import { spaltenwahl } from './baukasten/spalten';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { Zeichen } from './baukasten/zeichen';
 import { name, lvName } from './avadaten';
-import { ausfuehren, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung } from './unterbau/api';
 import { alsFensterOeffnen } from './baukasten/detailkarte';
 import { loeschAssistent } from './baukasten/loeschassistent';
@@ -56,18 +56,24 @@ export function notizAnlegen(a: Zeile, text: string): void {
 }
 
 /** Bieter:in aus dem LV nehmen: Angebot mit Preisen und Notizen in den Papierkorb – ein Rückgängig für alles. Schon angeschrieben:
- *  wie bisher auf Wunsch gleich eine Mail „Bitte nicht beachten“ (über den Mail-Dialog, gesendet wird erst dort). */
-export function bieterEntfernen(e: MouseEvent, a: Zeile, bitteNichtBeachten: (a: Zeile) => void): void {
+ *  wie bisher auf Wunsch gleich eine Mail „Bitte nicht beachten“ (über den Mail-Dialog, gesendet wird erst dort).
+ *  Mehrere Angebote (18.12.2026: Mülleimer im gemeinsamen Versand – die Firma aus allen gewählten LVs) gehen in einem Schritt. */
+export function bieterEntfernen(e: MouseEvent, angebot: Zeile | Zeile[], bitteNichtBeachten: (a: Zeile) => void): void {
+  const alle = Array.isArray(angebot) ? angebot : [angebot];
+  if (!alle.length) return;
+  const wer = name(alle[0]!.werte.bieter);
   // aus der Liste nehmen (Wunsch 18.12.2026): nur die Bieter:in – mit Angebot und Preisen in den Papierkorb, Rückgängig im Hinweis; den
   // Löschassistenten nur, wenn sie den Auftrag hat (dann hängen Nachträge und Rechnungen daran)
   const weg = () => {
-    if (a.werte.beauftragt === true) { loeschAssistent({ objekt: 'angebot', id: a.id }); return; }
-    ausfuehren({ objekt: 'angebot', art: 'loeschen', objektId: a.id }, `${name(a.werte.bieter)} aus der Bieterliste`);
-    hinweis(`${name(a.werte.bieter)} aus der Bieterliste genommen.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+    const beauftragt = alle.find((a) => a.werte.beauftragt === true);
+    if (beauftragt) { loeschAssistent({ objekt: 'angebot', id: beauftragt.id }); return; }
+    ausfuehrenMehrere(alle.map((a) => ({ objekt: 'angebot', art: 'loeschen' as const, objektId: a.id })), `${wer} aus der Bieterliste`);
+    hinweis(`${wer} aus der Bieterliste genommen.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
   };
-  if (!a.werte.angeschrieben) { weg(); return; }
-  zeigeMenue(e, [{ titel: `Entfernen (angeschrieben am ${datum(a.werte.angeschrieben)})`, gefahr: true, tun: weg },
-    { titel: 'Entfernen und „Bitte nicht beachten“ senden …', gefahr: true, tun: () => { bitteNichtBeachten(a); weg(); } }]);
+  const angeschrieben = alle.filter((a) => a.werte.angeschrieben);
+  if (!angeschrieben.length) { weg(); return; }
+  zeigeMenue(e, [{ titel: `Entfernen (angeschrieben am ${datum(angeschrieben[0]!.werte.angeschrieben)})`, gefahr: true, tun: weg },
+    { titel: 'Entfernen und „Bitte nicht beachten“ senden …', gefahr: true, tun: () => { angeschrieben.forEach(bitteNichtBeachten); weg(); } }]);
 }
 
 /** Spaltenbreiten ab Werk (die Tabelle ist fest eingeteilt, damit jede Firma einzeilig bleibt und nichts waagerecht rollt) */

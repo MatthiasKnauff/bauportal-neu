@@ -1932,11 +1932,10 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .lv-liste-unter:hover { background: var(--still-hell); } .lv-liste-unter.an { background: var(--akzent-hell); box-shadow: inset 2px 0 0 var(--akzent); }
 .lv-liste-marke { color: var(--gut); font-weight: 600; }
 .bsp-funde { display: flex; flex-direction: column; gap: calc(4 * var(--px)); width: 100%; } .bsp-fund { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(13 * var(--px)); }
-.vm { display: flex; flex-direction: column; gap: calc(10 * var(--px)); min-width: 0; } .vm-kopf { display: flex; align-items: center; justify-content: space-between; gap: calc(10 * var(--px)); }
+.vm { display: flex; flex-direction: column; gap: calc(10 * var(--px)); min-width: 0; }
 .vm-lvs { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)) calc(16 * var(--px)); font-size: calc(13 * var(--px)); } .vm-lvs span { display: flex; flex-direction: column; } .vm-lvs small { color: var(--text-still); }
-.vm-drin { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
-.vm-drin:disabled { cursor: default; }
-.vm-drin small { color: var(--text-still); font-size: calc(11 * var(--px)); }
+.vm-lv { display: inline-flex; align-items: center; gap: calc(4 * var(--px)); cursor: pointer; }
+.vm-lv small { color: var(--text-still); font-size: calc(11 * var(--px)); }
 .vr-seite { height: 100%; overflow: auto; padding: calc(6 * var(--px)) calc(10 * var(--px)) calc(14 * var(--px)); box-sizing: border-box; }   /* rollt als Ganzes – wie .lv-geteilt */
 .vr-inhalt { display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-height: 100%; }   /* so hoch wie die Seite: die Bieterwahl füllt den Rest (18.12.2026) */
 .vr-kopf { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(18 * var(--px)); align-items: center; } .vr-lvwahl { flex: 0 1 calc(280 * var(--px)); min-width: calc(180 * var(--px)); } .vr-termine { display: flex; gap: calc(10 * var(--px)); } .vr-termine .feld { width: calc(140 * var(--px)); margin-bottom: 0; font-size: calc(13 * var(--px)); } .vr-termine .feld label { white-space: nowrap; } .vr-kopf > .vr-zahlen { flex: 1 1 auto; }   /* rechts neben dem LV (Wunsch 18.12.2026), nicht mehr in einer eigenen Zeile */

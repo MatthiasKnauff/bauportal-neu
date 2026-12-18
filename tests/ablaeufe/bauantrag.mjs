@@ -129,7 +129,11 @@ await a.locator('.ba-vorschau-kopf').getByRole('button', { name: /Antragspaket/ 
 // 5. Bauvorlagen: Statik wird nachgereicht bis …
 await abf.getByRole('button', { name: /Dokumente/ }).click(); await a.waitForTimeout(600);
 const st = a.locator('.ba-vorlage', { hasText: 'Standsicherheitsnachweis' });
+// beim Umschalten bleibt die Liste stehen (18.12.2026: sprang nach oben, weil jede Änderung alle Zeilen neu baute)
+await st.scrollIntoViewIfNeeded(); const oben = async () => a.evaluate(() => [...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 20 && e.contains(document.querySelector('.ba-liste'))).map((e) => e.scrollTop).join(','));
+const vorBv = await oben(), zeileVor = await st.evaluate((e) => e.getBoundingClientRect().top);
 await st.getByRole('radio', { name: 'wird nachgereicht' }).click(); await a.waitForTimeout(400);
+ok(await oben() === vorBv && Math.abs(await st.evaluate((e) => e.getBoundingClientRect().top) - zeileVor) < 2, `Umschalten: die Liste bleibt stehen (${vorBv} → ${await oben()})`);
 await st.locator('.feld', { hasText: 'Bis' }).locator('input').fill('15.01.2027'); await a.keyboard.press('Tab'); await a.waitForTimeout(500);
 let bv; for (let i = 0; i < 20 && bv?.werte.bis !== '2027-01-15'; i++) { await a.waitForTimeout(250); bv = ((await S()).bauvorlage ?? []).find((x) => x.werte.schluessel === 'statik'); }   // die Vorschau rechts rechnet mit
 ok(bv?.werte.stand === 'nachgereicht' && bv.werte.bis === '2027-01-15' && /15\.01\.2027/.test(await st.innerText()), 'Statik: wird nachgereicht bis 15.01.2027');

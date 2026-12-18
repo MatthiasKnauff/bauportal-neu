@@ -22,8 +22,8 @@ import type { Wert, Werte } from '../kern/modell';
 import { ebeneAendern, elternTitel, ozSchluessel, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, positionsOzAendern, ozZerlegen, hinweisEinfuegen, hinweiseUmstellen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ablageAus, herkunftLesen, positionAusText, zeileAusLink, type Ablage } from '../module/ava/kopierquelle';
-import { ausschreibenKennung } from '../module/ava/ausschreiben';
-import { adePosition } from './ausschreiben';
+import { ablageAusOrdner, ausschreibenAdresse, ausschreibenKennung, knotenSuchen, positionenUnter } from '../module/ava/ausschreiben';
+import { adeBaum, adeKataloge, adePosition, adePositionen } from './ausschreiben';
 import { lvAblage, setLvAblage, setLvZielfeld } from './kopierquelle';
 import { dateienVomRechner } from './baukasten/dateienziehen';
 import { istZuschlag, summeGeschaetzt, zaehlt, zahl } from '../module/ava/rechnung';
@@ -609,6 +609,16 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     hinweis(`${r.gesetzt.length} von ${ohne.length} Positionen ohne Preis haben einen Schätzpreis aus den Baudaten${r.offen.length ? ` – für ${r.offen.length} bitte wählen` : ''}${ohne.length - r.gesetzt.length - r.offen.length ? `, für ${ohne.length - r.gesetzt.length - r.offen.length} gibt es nichts Ähnliches` : ''}.`);
     if (r.offen.length) setSchaetzOffen(r.offen);
   };
+  /** Ein Ordner von ausschreiben.de mit allem darunter: Baum des Katalogs, Texte der Positionen (höchstens 100), als eine Ablage eingefügt. */
+  const ordnerVonAusschreiben = async (o: { katalog: string; guid: string }, nach: string | null) => {
+    const [baum, kataloge] = await Promise.all([adeBaum(o.katalog), adeKataloge()]);
+    const k = knotenSuchen(baum, o.guid);
+    if (!k) throw new Error('den Ordner gibt es im Katalog nicht');
+    const texte = await adePositionen(positionenUnter(k));
+    const a = ablageAusOrdner(k, o.katalog, kataloge.find((x) => x.key === o.katalog)?.titel ?? o.katalog, texte), n = a.filter((x) => !x.titel).length;
+    einfuegenAblage(a, nach);
+    hinweis(`Ordner „${k.titel.slice(0, 50)}“ mit ${n} ${n === 1 ? 'Position' : 'Positionen'} von ausschreiben.de übernommen.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+  };
   // Text aus einer Internetseite (z. B. ausschreiben.de) per Drag & Drop ins LV (Wunsch 18.12.2026): eine neue Position hinter der Zeile, auf die
   // losgelassen wird – erste Zeile Kurztext, der Rest Langtext (module/ava/kopierquelle). Dateien gehen weiter an den Import (ablageZiel).
   const mitText = (e: DragEvent) => !!e.dataTransfer && e.dataTransfer.types.includes('text/plain') && !dateienVomRechner(e.dataTransfer);
@@ -626,6 +636,9 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       const k = z.titel ? null : ausschreibenKennung(ziel);
       const anlegen = (werte: typeof z.werte, text: string) => { einfuegenAblage([{ titel: z.titel, oz: '', werte }], nach); hinweis(text, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
       const name = `„${String(z.werte.kurztext).slice(0, 50)}“`;
+      // ein Ordner von ausschreiben.de (Wunsch 18.12.2026): mit allem darunter – Unterordner als Gliederungspunkte, die Positionen mit Text
+      const ordner = z.titel ? ausschreibenAdresse(ziel) : null;
+      if (ordner) { void ordnerVonAusschreiben(ordner, nach).catch((f: unknown) => anlegen(z.werte, `Gliederungspunkt ${name} angelegt – den Inhalt konnte das Bauportal nicht holen (${f instanceof Error ? f.message : 'Fehler'}).`)); return; }
       if (z.titel) { anlegen(z.werte, `Gliederungspunkt ${name} angelegt.`); return; }
       if (!k) { anlegen(z.werte, `Position ${name} angelegt – den Langtext gibt die Seite beim Ziehen nicht mit: dort den Text markieren und ziehen, oder über „Quelle ↗“ öffnen.`); return; }
       // ausschreiben.de: Kurztext, Langtext und Einheit holt der Browser (Entscheidung 18.12.2026)

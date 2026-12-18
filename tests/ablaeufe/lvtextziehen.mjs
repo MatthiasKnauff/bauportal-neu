@@ -22,6 +22,20 @@ const ord = 'https://ausschreiben.de/catalog/beispiel/catalogItem/0002';
 await fallen(zeilen.last(), { 'text/plain': ord, 'text/uri-list': ord, 'text/html': `<a href="${ord}"><img src="https://ausschreiben.de/assets/orca/catalogTree/closedFolder.svg"><div> Untergrund Beton </div></a>` });
 await a.waitForTimeout(800);
 ok((await S()).lv_position.some((x) => x.werte.kurztext === 'Untergrund Beton' && x.werte.art === 'titel'), 'Ordner: Gliederungspunkt');
+// ein ganzer Ordner von ausschreiben.de (18.12.2026): mit Unterordnern und Positionen samt Text
+{ const cors = { 'access-control-allow-origin': '*' }, h = (n) => `${'0'.repeat(31)}${n}`, gs = (n) => `00000000-0000-0000-0000-00000000000${n}`;
+  await a.route('https://catalog.ausschreiben.de/api/v3/CatalogsAz/az', (r) => r.fulfill({ json: { M: [{ key: 'muster_dach', title: 'Muster Dach' }] }, headers: cors }));
+  await a.route('https://adeprod0sa.blob.core.windows.net/live-catalog-public/catalog/muster_dach/cache/tree_br.json', (r) => r.fulfill({ json: [[1, h(1), 'Muster Dach', 1, [[2, h(2), 'Abdichtung', 1,
+    [[3, h(3), 'Bitumen', 1, [[4, h(4), 'Bahn einlagig', 6]]], [5, h(5), 'Voranstrich', 6]]]]]], headers: cors }));
+  await a.route('https://catalog.ausschreiben.de/api/v3/CatalogView/catalogItemGuid/*/details', (r) => { const g = r.request().url().split('/').at(-2);
+    r.fulfill({ json: { viewGroups: [{ viewGroup: 100, viewGroupItems: [{ viewGroup: 100, title: g === gs(4) ? 'Bitumenbahn einlagig' : 'Voranstrich auftragen', text: '<p>Text aus dem Katalog.</p>', additionalInfos: [{ title: 'unit', text: 'm2' }] }] }] }, headers: cors }); });
+  const u = `https://ausschreiben.de/catalog/muster_dach/catalogItem/${gs(2)}`;
+  await fallen(zeilen.last(), { 'text/plain': u, 'text/uri-list': u, 'text/html': `<a href="${u}"><img src="https://ausschreiben.de/assets/orca/catalogTree/closedFolder.svg"><div> Abdichtung </div></a>` });
+  await a.waitForTimeout(1500);
+  const L = (await S()).lv_position.filter((x) => !x.geloescht), t = (k) => L.find((x) => x.werte.kurztext === k);
+  ok(t('Abdichtung')?.werte.art === 'titel' && t('Bitumen')?.werte.art === 'titel', 'ganzer Ordner: Ordner und Unterordner als Gliederungspunkte');
+  ok(t('Bitumenbahn einlagig')?.werte.einheit === 'm²' && /Text aus dem Katalog/.test(t('Bitumenbahn einlagig')?.werte.langtext ?? '') && !!t('Voranstrich auftragen'), 'mit allen Positionen darunter, samt Langtext und Einheit');
+  ok(String(t('Bitumenbahn einlagig')?.werte.oz ?? '').startsWith(String(t('Bitumen')?.werte.oz ?? 'x') + '.') && String(t('Bitumen')?.werte.oz ?? '').startsWith(String(t('Abdichtung')?.werte.oz ?? 'x') + '.'), 'Ebenen bleiben: ' + [t('Abdichtung'), t('Bitumen'), t('Bitumenbahn einlagig')].map((x) => x?.werte.oz).join(' › ')); }
 await fallen(zeilen.last(), { 'text/plain': 'Innenwandputz Q2\n\nKalkzementputz einlagig, 15 mm.\nMit Eckschutzschienen.' });
 await a.waitForTimeout(800);
 p = (await S()).lv_position.find((x) => x.werte.kurztext === 'Innenwandputz Q2');

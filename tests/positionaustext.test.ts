@@ -76,3 +76,17 @@ test('To-do: zuständig ist genau eine Person – die erste, die übrigen sehen 
   assert.throws(() => pruefeWerte(aufgabe, { personen: `${a},${b}` }, false), /genau eine Person|Zuständig/);
   assert.equal(pruefeWerte(aufgabe, { personen: `${a},s:${b}` }, false).personen, `${a},s:${b}`);
 });
+
+test('ausschreiben.de: ein ganzer Ordner per Drag & Drop – Unterordner als Gliederung, Positionen darunter (18.12.2026)', async () => {
+  const { ausschreibenAdresse, knotenSuchen, positionenUnter, ablageAusOrdner } = await import('../src/module/ava/ausschreiben');
+  const g = (n: number) => `0000000${n}-0000-4000-8000-00000000000${n}`;
+  assert.deepEqual(ausschreibenAdresse(`https://ausschreiben.de/catalog/beispiel%20ag/catalogItem/${g(1).replace(/-/g, '')}`), { katalog: 'beispiel ag', guid: g(1) });
+  assert.equal(ausschreibenAdresse('https://example.org/catalog/x/catalogItem/1'), null);
+  const baum = [{ id: g(1), titel: 'Wand', ordner: true, kinder: [{ id: g(2), titel: 'Putz', ordner: true, kinder: [{ id: g(3), titel: 'Gipsputz', ordner: false }] }, { id: g(4), titel: 'Anstrich', ordner: false }] }];
+  const k = knotenSuchen(baum, g(1))!;
+  assert.deepEqual(positionenUnter(k), [g(3), g(4)]);
+  const a = ablageAusOrdner(k, 'beispiel', 'Beispiel AG', { [g(3)]: { kurztext: 'Gipsputz Q2', langtext: 'Lang', einheit: 'm²' } });
+  assert.deepEqual(a.map((x) => [x.oz, x.titel, x.werte.kurztext]), [['1', true, 'Wand'], ['1.1', true, 'Putz'], ['1.1.1', false, 'Gipsputz Q2'], ['1.2', false, 'Anstrich']]);
+  assert.equal(a[2]!.werte.einheit, 'm²');
+  assert.ok(String(a[3]!.werte.herkunft).includes('ausschreiben.de · Beispiel AG'));
+});

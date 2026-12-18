@@ -4,6 +4,8 @@
 // Reine Textfunktionen: Server und Tests gleich.
 import { entitaeten } from '../../kern/xml';
 import { einheitGleich } from '../../kern/einheiten';
+import type { Werte } from '../../kern/modell';
+import { herkunftText, type Ablage } from './kopierquelle';
 
 /** Kennung (GUID) aus 32 Hex-Zeichen, wie sie der Katalogbaum führt, in der Schreibweise der Links (8-4-4-4-12). */
 export const guidMitStrichen = (h: string) => (/^[0-9a-f]{32}$/i.test(h) ? `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}` : h).toLowerCase();
@@ -41,6 +43,36 @@ export function katalogeAusAz(roh: unknown): { key: string; titel: string }[] {
 
 /** Kennung einer Position auf ausschreiben.de aus ihrem Link (…/catalog/<Katalog>/catalogItem/<Kennung>) – sonst null. */
 export const ausschreibenKennung = (url: string): string | null => /^https:\/\/(www\.)?ausschreiben\.de\/.*\/catalogItem\/([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})/i.exec(url)?.[2] ?? null;
+
+/** Katalog und Kennung aus einem Link auf ausschreiben.de (Position oder Ordner) – sonst null. */
+export function ausschreibenAdresse(url: string): { katalog: string; guid: string } | null {
+  const m = /^https:\/\/(www\.)?ausschreiben\.de\/catalog\/([^/?#]+)\/catalogItem\/([0-9a-f]{8}(-?[0-9a-f]{4}){3}-?[0-9a-f]{12})/i.exec(url);
+  return m ? { katalog: decodeURIComponent(m[2]!), guid: guidMitStrichen(m[3]!.replace(/-/g, '')) } : null;
+}
+/** Ein Knoten im Katalogbaum über seine Kennung. */
+export function knotenSuchen(l: AdeKnoten[], guid: string): AdeKnoten | null {
+  for (const k of l) { if (k.id === guid) return k; const t = knotenSuchen(k.kinder ?? [], guid); if (t) return t; }
+  return null;
+}
+/** Kennungen aller Positionen unter einem Ordner (alle Ebenen). */
+export const positionenUnter = (o: AdeKnoten): string[] => (o.ordner ? (o.kinder ?? []).flatMap(positionenUnter) : [o.id]);
+export type AdePosition = { kurztext: string; langtext: string; einheit: string };
+const herkunftVon = (katalog: string, guid: string, hersteller: string) => herkunftText({ art: 'netz', name: `ausschreiben.de · ${hersteller}`, url: ausschreibenLink(katalog, guid) });
+/** Werte einer LV-Position aus ausschreiben.de – ohne Menge und Preis (den Schätzpreis sucht das LV). */
+export const positionsWerte = (katalog: string, guid: string, hersteller: string, kurz: string, t: AdePosition | undefined): Werte =>
+  ({ art: 'normal', kurztext: t?.kurztext || kurz, langtext: t?.langtext ?? '', einheit: t?.einheit ?? '', menge: null, ep: null, herkunft: herkunftVon(katalog, guid, hersteller) });
+/** Ein Ordner mit allem darunter als Ablage (Wunsch 18.12.2026: ein ganzer Ordner per Drag & Drop) – Ordner werden Gliederungspunkte,
+ *  die Ebenen bleiben (OZ 1, 1.1, 1.1.1 …; das LV nummeriert beim Einfügen nach seiner Maske). */
+export function ablageAusOrdner(o: AdeKnoten, katalog: string, hersteller: string, texte: Record<string, AdePosition>): Ablage {
+  const aus: Ablage = [];
+  const rein = (k: AdeKnoten, oz: string) => {
+    if (!k.ordner) { aus.push({ titel: false, oz, werte: positionsWerte(katalog, k.id, hersteller, k.titel, texte[k.id]) }); return; }
+    aus.push({ titel: true, oz, werte: { art: 'titel', kurztext: k.titel.slice(0, 300), herkunft: herkunftVon(katalog, k.id, hersteller) } });
+    (k.kinder ?? []).forEach((x, i) => rein(x, `${oz}.${i + 1}`));
+  };
+  rein(o, '1');
+  return aus;
+}
 
 /** Text aus den HTML-Absätzen von ausschreiben.de: die Seite bricht Absätze wie im Druckbild in Zeilen-Absätze um – endet ein Absatz mit
  *  Leerzeichen, geht der Satz im nächsten weiter; leere Absätze trennen Abschnitte, fette (Überschriften) stehen in eigener Zeile. */

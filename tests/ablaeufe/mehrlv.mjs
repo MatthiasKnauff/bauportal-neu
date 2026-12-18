@@ -34,31 +34,39 @@ await a.getByRole('checkbox', { name: new RegExp(`^${name(l2).replace(/[.*+?^${}
 ok(await a.locator('.auswahlliste-fenster').count() === 1, 'Häkchen lassen das Dropdown offen');
 await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 { const l = await a.locator('.vr-lvwahl').boundingBox(); ok(!!l && l.x < 500, 'LV-Auswahl oben links im Kopf'); }
-ok(/Gemeinsamer Versand · 2 LVs/.test(await a.locator('.vm').innerText()), 'zwei Häkchen: gemeinsamer Versand');
+ok(await a.locator('.vm').count() === 1 && /\(2 LVs\)/.test(await a.locator('.vm .vr-jetzt').innerText()) && await a.locator('.vm .vm-kopf').count() === 0, 'zwei Häkchen: gemeinsamer Versand (ohne Kasten oben, 18.12.2026)');
 ok(await a.locator('.vm .vr-lvkopf .vr-termine').count() === 2, 'je LV Abgabe und Rückmeldung neben dem LV (Wunsch 15.12.2026)');
 { const w = await a.locator('.vm .ps-rollen, .vm table').first().evaluate((e) => (e.closest('[class*=rollen]') ?? e.parentElement).scrollWidth - (e.closest('[class*=rollen]') ?? e.parentElement).clientWidth); ok(w <= 1, `ohne waagerechtes Rollen (${w} px)`); }
 await a.screenshot({ path: '/tmp/pruef/mehrlv.png' });
 const kName = S.kontakt.find((x) => x.id === beide).werte.name;
-// ＋ : eine Firma, die nur in LV 2 steht, auch für LV 1 anfragen
+// Haken je LV (18.12.2026): eine Firma, die nur in LV 2 steht, auch für LV 1 anfragen – und wieder abhaken; die Firma bleibt in der Liste
 if (nurZwei) {
-  const zeile = a.locator('.vm tbody tr', { hasText: S.kontakt.find((x) => x.id === nurZwei).werte.name }).first();
-  await zeile.getByRole('button', { name: '＋' }).click(); await a.waitForTimeout(400);
-  S = await snap(); ok(S.angebot.some((x) => !x.geloescht && x.werte.lv === l1.id && x.werte.bieter === nurZwei), '＋ fragt die Firma auch für das andere LV an');
-  // das Häkchen lässt sich wieder entfernen (12.12.2026) – noch nicht angeschrieben: gleich weg, das ＋ steht wieder da
-  await zeile.getByRole('checkbox', { name: new RegExp(`aus .*${l1.werte.name}`) }).click(); await a.waitForTimeout(500);
-  S = await snap(); ok(!S.angebot.some((x) => !x.geloescht && x.werte.lv === l1.id && x.werte.bieter === nurZwei) && await zeile.getByRole('button', { name: '＋' }).count() === 1, 'Häkchen wieder weg: die Firma ist nicht mehr in LV 1');
-  await zeile.getByRole('button', { name: '＋' }).click(); await a.waitForTimeout(400);
+  const fn = S.kontakt.find((x) => x.id === nurZwei).werte.name, zeile = a.locator('.vm tbody tr', { hasText: fn }).first();
+  const lv = (l) => zeile.getByRole('checkbox', { name: new RegExp(`${l.werte.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
+  ok(!(await lv(l1).isChecked()) && await lv(l2).isChecked(), 'normale Haken je LV: in LV 2 angehakt, in LV 1 nicht');
+  await lv(l1).click(); await a.waitForTimeout(400);
+  S = await snap(); ok(S.angebot.some((x) => !x.geloescht && x.werte.lv === l1.id && x.werte.bieter === nurZwei) && await lv(l1).isChecked(), 'Haken an: auch für LV 1 angefragt');
+  await lv(l1).click(); await lv(l2).click(); await a.waitForTimeout(500);
+  S = await snap(); ok(!S.angebot.some((x) => !x.geloescht && [l1.id, l2.id].includes(x.werte.lv) && x.werte.bieter === nurZwei), 'beide Haken weg: in keinem LV mehr');
+  ok(await a.locator('.vm tbody tr', { hasText: fn }).count() === 1 && !(await lv(l1).isChecked()) && !(await lv(l2).isChecked()), 'ohne Haken bleibt die Firma in der Liste');
+  await lv(l2).click(); await a.waitForTimeout(400);
+  S = await snap(); ok(S.angebot.some((x) => !x.geloescht && x.werte.lv === l2.id && x.werte.bieter === nurZwei), 'wieder angehakt: zurück in LV 2');
+  // Mülleimer vorne: erst er nimmt die Firma aus der Liste – Rückgängig holt sie zurück
+  await zeile.getByRole('button', { name: `${fn} aus der Bieterliste nehmen` }).click(); await a.waitForTimeout(500);
+  ok(await a.locator('.vm tbody tr', { hasText: fn }).count() === 0, 'Mülleimer: die Firma ist aus der Liste');
+  await a.keyboard.press('Control+z'); await a.waitForTimeout(500);
+  ok(await a.locator('.vm tbody tr', { hasText: fn }).count() === 1, 'Rückgängig: wieder da');
 }
 // Auswahl (16.12.2026): „keine“ bleibt keine, das letzte Häkchen weg bleibt weg – vorher hakte die Vorauswahl sofort wieder alle an
 { const kopf = a.locator('.vm thead input[type=checkbox]').first(), zahl = async () => Number((await a.locator('.vm .vr-jetzt b').innerText()).match(/\d+/)?.[0] ?? -1);
   const vorher = await zahl();
   await kopf.click(); await a.waitForTimeout(300); if (await zahl() !== 0) { await kopf.click(); await a.waitForTimeout(300); }
   ok(await zahl() === 0, `„keine“ wählt alle ab (${await zahl()})`);
-  const k1 = a.locator('.vm tbody tr input[type=checkbox]').first(); await k1.click(); await a.waitForTimeout(200);
+  const k1 = a.locator('.vm tbody tr td:first-child input[type=checkbox]').first(); await k1.click(); await a.waitForTimeout(200);
   ok(await zahl() === 1, 'eine einzeln gewählt'); await k1.click(); await a.waitForTimeout(300);
   ok(await zahl() === 0, 'das letzte Häkchen weg: bleibt weg');
   await kopf.click(); await a.waitForTimeout(300); ok(await zahl() > 0, `„alle“ wählt alle (${await zahl()})`);
-  if (await zahl() !== vorher) { await kopf.click(); await a.waitForTimeout(200); for (const c of await a.locator('.vm tbody tr input[type=checkbox]').all()) { if (await zahl() >= vorher) break; await c.click(); } } }
+  if (await zahl() !== vorher) { await kopf.click(); await a.waitForTimeout(200); for (const c of await a.locator('.vm tbody tr td:first-child input[type=checkbox]').all()) { if (await zahl() >= vorher) break; await c.click(); } } }
 await deckblattFuellen(a, B); await a.waitForTimeout(600);   // fürs Deckblatt alles da – sonst fragt erst der Assistent (15.12.2026)
 await a.locator('.vm').getByRole('button', { name: /senden \(2 LVs\)/ }).click();
 const d = a.getByRole('dialog').filter({ hasText: '2 LVs' }).last(); await d.waitFor();
@@ -83,8 +91,10 @@ await a.locator('.vm').getByRole('button', { name: /senden \(2 LVs\)/ }).click()
 const d2 = a.getByRole('dialog').filter({ hasText: '2 LVs' }).last(); await d2.waitFor();
 ok(/mk@beispiel\.de/.test(await d2.getByRole('checkbox', { name: 'Kopie an mich' }).evaluate((e) => e.closest('label').title)), '„Kopie an mich“ an die eigene Adresse');
 await d2.getByRole('button', { name: 'Abbrechen' }).click();
-await a.locator('.vm').getByRole('button', { name: 'Auswahl aufheben' }).click(); await a.waitForTimeout(300);
-ok(await a.locator('.vm').count() === 0, 'Auswahl aufheben: zurück zum einzelnen LV');
+// ohne Kasten „Auswahl aufheben“ (18.12.2026): das Häkchen des zweiten LV oben abnehmen
+await a.locator('.vr-lvwahl .auswahlliste-knopf').click();
+await a.getByRole('checkbox', { name: new RegExp(`^${name(l2).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}.*mitverschicken`) }).uncheck(); await a.keyboard.press('Escape'); await a.waitForTimeout(300);
+ok(await a.locator('.vm').count() === 0, 'Häkchen oben weg: zurück zum einzelnen LV');
 // Häkchen wieder weg (Wunsch 07.12.2026): bleibt ein LV übrig, ist es das LV der Seite – auch wenn alle schon angeschrieben sind (keine Schleife)
 await a.locator('.vr-lvwahl .auswahlliste-knopf').click(); await a.waitForTimeout(200);
 const zweite = (await a.getByRole('option').nth(1).innerText()).split(' · ')[0].trim();

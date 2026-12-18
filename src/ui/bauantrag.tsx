@@ -3,7 +3,7 @@
 // Detailkarte-Raster, Auswahlliste). Leere Felder zeigen, was die Quellen vorschlagen (wie das Erben). Gerechnet: module/bauantrag/antrag.ts.
 import { dateienVomRechner } from './baukasten/dateienziehen';
 import { nachreichenAus } from '../module/post/quellen';
-import { For, Show, createEffect, createMemo, createResource, createRoot, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
+import { For, Index, Show, createEffect, createMemo, createResource, createRoot, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
 import { ANTRAG_FELDER, BAUVORLAGEN, HAUPTSCHRITTE, SCHRITTE, hauptschrittVon, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
@@ -284,58 +284,58 @@ function Bauvorlagen(p: Mitte): JSX.Element {
       <Show when={dateienFehler()}><p class="feld-fehler">Projektordner nicht lesbar: {dateienFehler()}</p></Show>
       <Show when={!mitProjektordner(projektId() ?? '')}><p class="still-text klein-text">{OHNE_ORDNER}</p></Show>
       <ul class="ba-liste">
-        <For each={liste()}>{(b) => (
-          <li class="ba-vorlage" classList={{ fehlt: b.stand === 'offen' && b.pflicht, weg: b.stand === 'entfaellt' }}
-            onDragOver={(e) => { if (schreiben() && b.schluessel !== 'antrag' && dateienVomRechner(e.dataTransfer)) { e.preventDefault(); e.stopPropagation(); } }}
-            onDrop={(e) => { const f = [...(e.dataTransfer?.files ?? [])]; if (!f.length || !schreiben() || b.schluessel === 'antrag') return; e.preventDefault(); e.stopPropagation(); vomRechner(b, f); }}>
+        <Index each={liste()}>{(b) => (
+          <li class="ba-vorlage" classList={{ fehlt: b().stand === 'offen' && b().pflicht, weg: b().stand === 'entfaellt' }}
+            onDragOver={(e) => { if (schreiben() && b().schluessel !== 'antrag' && dateienVomRechner(e.dataTransfer)) { e.preventDefault(); e.stopPropagation(); } }}
+            onDrop={(e) => { const f = [...(e.dataTransfer?.files ?? [])]; if (!f.length || !schreiben() || b().schluessel === 'antrag') return; e.preventDefault(); e.stopPropagation(); vomRechner(b(), f); }}>
             <div class="ba-vorlage-kopf">
-              <b>{b.titel}{b.pflicht ? ' *' : ''}</b>
-              <div class="auswahl klein" role="radiogroup" aria-label={`Stand ${b.titel}`}>
-                <For each={BV_STAENDE}>{(s) => <button type="button" role="radio" aria-checked={b.stand === s.wert} classList={{ aktiv: b.stand === s.wert }} disabled={!schreiben() || b.schluessel === 'antrag'}
-                  onClick={() => setzen(b.schluessel, b.eintrag, { stand: s.wert }, `${b.titel}: ${s.titel}`)}>{s.titel}</button>}</For>
+              <b>{b().titel}{b().pflicht ? ' *' : ''}</b>
+              <div class="auswahl klein" role="radiogroup" aria-label={`Stand ${b().titel}`}>
+                <For each={BV_STAENDE}>{(s) => <button type="button" role="radio" aria-checked={b().stand === s.wert} classList={{ aktiv: b().stand === s.wert }} disabled={!schreiben() || b().schluessel === 'antrag'}
+                  onClick={() => setzen(b().schluessel, b().eintrag, { stand: s.wert }, `${b().titel}: ${s.titel}`)}>{s.titel}</button>}</For>
               </div>
             </div>
-            <Show when={b.schluessel === 'antrag'}><small class="still-text">kommt aus „Vordrucke“ (amtlicher Vordruck, aus dem Antrag ausgefüllt)</small></Show>
-            <Show when={b.schluessel !== 'antrag' && schreiben() && darf('dokument', 'schreiben')}>{(_) => { let wahl!: HTMLInputElement; return (
+            <Show when={b().schluessel === 'antrag'}><small class="still-text">kommt aus „Vordrucke“ (amtlicher Vordruck, aus dem Antrag ausgefüllt)</small></Show>
+            <Show when={b().schluessel !== 'antrag' && schreiben() && darf('dokument', 'schreiben')}>{(_) => { let wahl!: HTMLInputElement; return (
               <div class="ba-dazu">
                 <button type="button" class="knopf klein still" title="Dateien vom Rechner (oder auf die Zeile ziehen) – sie werden im Projektordner abgelegt" onClick={() => wahl.click()}>📎 Vom Rechner …</button>
-                <input ref={wahl} type="file" multiple hidden accept="application/pdf,.pdf,image/*,.tif,.tiff" onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) vomRechner(b, f); }} />
-                <button type="button" class="knopf klein still" disabled={!mitProjektordner(projektId() ?? '')} onClick={() => setAusOrdner(b)}
+                <input ref={wahl} type="file" multiple hidden accept="application/pdf,.pdf,image/*,.tif,.tiff" onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) vomRechner(b(), f); }} />
+                <button type="button" class="knopf klein still" disabled={!mitProjektordner(projektId() ?? '')} onClick={() => setAusOrdner(b())}
                   title={mitProjektordner(projektId() ?? '') ? 'Eine Datei aus dem Projektordner – sie bleibt, wo sie ist' : OHNE_ORDNER}>📁 Aus dem Projektordner …</button>
-                <Show when={b.schluessel === 'statistik'}><a class="knopf klein still" href={STATISTIK_ONLINE} target="_blank" rel="noopener" title="Bogen bei den Statistischen Ämtern online ausfüllen, das erzeugte PDF speichern und hier mit „Vom Rechner …“ (oder Hineinziehen) dazunehmen. Ohne das füllt das Bauportal den leeren Bogen unter „Vordrucke“ aus dem Antrag.">🌐 Online ausfüllen ↗</a></Show>
+                <Show when={b().schluessel === 'statistik'}><a class="knopf klein still" href={STATISTIK_ONLINE} target="_blank" rel="noopener" title="Bogen bei den Statistischen Ämtern online ausfüllen, das erzeugte PDF speichern und hier mit „Vom Rechner …“ (oder Hineinziehen) dazunehmen. Ohne das füllt das Bauportal den leeren Bogen unter „Vordrucke“ aus dem Antrag.">🌐 Online ausfüllen ↗</a></Show>
               </div>); }}</Show>
-            <Show when={b.dateien.length}>
-              <div class="ba-dateien"><For each={b.dateien}>{(x) => <span class="ba-datei">
+            <Show when={b().dateien.length}>
+              <div class="ba-dateien"><For each={b().dateien}>{(x) => <span class="ba-datei">
                 <a href={dateiLink(x)} title={x.pfad} onClick={(e) => { e.preventDefault(); const name = x.name || x.pfad.split('/').pop()!;
                   // wie bisher: ein PDF steht rechts (Reiter „PDF“), andere Dateien im Ansehen
                   if (/\.pdf$/i.test(name)) { setRechtsEinzeln({ titel: name, laden: async () => holeBlob(await fetch(dateiLink(x)), 'Die Datei lässt sich nicht laden') }); setRechtsReiter('PDF'); p.detailsZeigen?.(); }
                   else dateiZeigen([{ name, url: dateiLink(x), laden: dateiLink(x) }], name); }}>{x.name || x.pfad.split('/').pop()}</a>
-                <Show when={schreiben()}><button type="button" class="ba-loesen" title="Aus der Bauvorlage nehmen (die Datei bleibt im Projektordner)" aria-label={`${x.name || x.pfad.split('/').pop()} lösen`} onClick={() => loesen(x, b)}>✕</button></Show></span>}</For>
-                <Show when={!b.eintrag?.werte.stand && b.stand === 'da'}><small class="still-text">erkannt am Dateinamen</small></Show></div>
+                <Show when={schreiben()}><button type="button" class="ba-loesen" title="Aus der Bauvorlage nehmen (die Datei bleibt im Projektordner)" aria-label={`${x.name || x.pfad.split('/').pop()} lösen`} onClick={() => loesen(x, b())}>✕</button></Show></span>}</For>
+                <Show when={!b().eintrag?.werte.stand && b().stand === 'da'}><small class="still-text">erkannt am Dateinamen</small></Show></div>
             </Show>
-            <Show when={b.stand === 'nachgereicht'}>
+            <Show when={b().stand === 'nachgereicht'}>
               <div class="ba-nach">
-                <FeldEingabe feld={{ ...feld('liefert'), kartenBreite: undefined }} wert={b.eintrag?.werte.liefert ?? null} gesperrt={!schreiben()} zusammenhang={{ projekt: projektId() }} objekt="bauvorlage"
-                  onWert={(w) => setzen(b.schluessel, b.eintrag, { liefert: w }, `${b.titel}: liefert`)} />
-                <FeldEingabe feld={feld('bis')} wert={b.eintrag?.werte.bis ?? null} gesperrt={!schreiben() || !!b.eintrag?.werte.vorgang}
-                  onWert={(w) => setzen(b.schluessel, b.eintrag, { bis: w }, `${b.titel}: bis`)} />
+                <FeldEingabe feld={{ ...feld('liefert'), kartenBreite: undefined }} wert={b().eintrag?.werte.liefert ?? null} gesperrt={!schreiben()} zusammenhang={{ projekt: projektId() }} objekt="bauvorlage"
+                  onWert={(w) => setzen(b().schluessel, b().eintrag, { liefert: w }, `${b().titel}: liefert`)} />
+                <FeldEingabe feld={feld('bis')} wert={b().eintrag?.werte.bis ?? null} gesperrt={!schreiben() || !!b().eintrag?.werte.vorgang}
+                  onWert={(w) => setzen(b().schluessel, b().eintrag, { bis: w }, `${b().titel}: bis`)} />
                 <div class="feld"><label>oder vor Beginn von (Bauzeitenplan)</label>
-                  <Auswahlliste titel="Leistung im Bauzeitenplan" platzhalter={vorgaenge().length ? 'Leistung wählen …' : 'kein Bauzeitenplan'} wert={(b.eintrag?.werte.vorgang as string | null) ?? null} gesperrt={!schreiben() || !vorgaenge().length}
-                    optionen={[{ wert: '', titel: '(festes Datum)' }, ...vorgaenge()]} onWert={(w) => setzen(b.schluessel, b.eintrag, { vorgang: w || null }, `${b.titel}: vor Beginn von`)} /></div>
-                <Show when={b.eintrag?.werte.vorgang}>
-                  <FeldEingabe feld={feld('vorlauf')} wert={b.eintrag?.werte.vorlauf ?? null} gesperrt={!schreiben()} onWert={(w) => setzen(b.schluessel, b.eintrag, { vorlauf: w }, `${b.titel}: Tage vorher`)} />
+                  <Auswahlliste titel="Leistung im Bauzeitenplan" platzhalter={vorgaenge().length ? 'Leistung wählen …' : 'kein Bauzeitenplan'} wert={(b().eintrag?.werte.vorgang as string | null) ?? null} gesperrt={!schreiben() || !vorgaenge().length}
+                    optionen={[{ wert: '', titel: '(festes Datum)' }, ...vorgaenge()]} onWert={(w) => setzen(b().schluessel, b().eintrag, { vorgang: w || null }, `${b().titel}: vor Beginn von`)} /></div>
+                <Show when={b().eintrag?.werte.vorgang}>
+                  <FeldEingabe feld={feld('vorlauf')} wert={b().eintrag?.werte.vorlauf ?? null} gesperrt={!schreiben()} onWert={(w) => setzen(b().schluessel, b().eintrag, { vorlauf: w }, `${b().titel}: Tage vorher`)} />
                 </Show>
-                <Show when={nachFrist(b.eintrag?.werte ?? {}, beginnVon)}>{(fr) => <b class="ba-frist">Frist {kurz(fr())}</b>}</Show>
-                <Show when={b.eintrag?.werte.liefert}>
+                <Show when={nachFrist(b().eintrag?.werte ?? {}, beginnVon)}>{(fr) => <b class="ba-frist">Frist {kurz(fr())}</b>}</Show>
+                <Show when={b().eintrag?.werte.liefert}>
                   {/* vorbereitete Nachfrage (wie bisher) – geht über den Postausgang, nie von selbst */}
-                  <div><button type="button" class="knopf klein" onClick={() => mailSchreiben({ titel: 'Nachfrage Bauvorlage', projekt: projektId() ?? undefined, ids: [String(b.eintrag!.werte.liefert)],
-                    betreff: `${b.titel} – ${String(projekt()?.werte.name ?? '')}`, quelle: () => `bauvorlage|${b.eintrag!.id}`,
-                    text: `{anrede}\n\nfür den Bauantrag ${String(projekt()?.werte.name ?? '')} fehlt uns noch: ${b.titel}.${nachFrist(b.eintrag!.werte, beginnVon) ? ` Bitte senden Sie uns die Unterlage bis zum ${kurz(nachFrist(b.eintrag!.werte, beginnVon))}.` : ''}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` })}>✉ Jetzt nachfragen …</button></div>
+                  <div><button type="button" class="knopf klein" onClick={() => mailSchreiben({ titel: 'Nachfrage Bauvorlage', projekt: projektId() ?? undefined, ids: [String(b().eintrag!.werte.liefert)],
+                    betreff: `${b().titel} – ${String(projekt()?.werte.name ?? '')}`, quelle: () => `bauvorlage|${b().eintrag!.id}`,
+                    text: `{anrede}\n\nfür den Bauantrag ${String(projekt()?.werte.name ?? '')} fehlt uns noch: ${b().titel}.${nachFrist(b().eintrag!.werte, beginnVon) ? ` Bitte senden Sie uns die Unterlage bis zum ${kurz(nachFrist(b().eintrag!.werte, beginnVon))}.` : ''}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` })}>✉ Jetzt nachfragen …</button></div>
                 </Show>
               </div>
             </Show>
           </li>
-        )}</For>
+        )}</Index>
       </ul>
       <SchrittWeiter schritt="bauvorlagen" />
     </div>

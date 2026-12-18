@@ -3,7 +3,7 @@
 import { imPapierkorbAbgelegt } from '../kern/ablageordner';
 import { dateiZeigen } from './baukasten/ansehen';
 import { gewerkPasst } from '../module/ava/gewerkpasst';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack, type JSX } from 'solid-js';
 import { dateiFrage, imVerzeichnisLoeschen } from './dateifrage';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { nachfassenFaellig, ruecklaufVon, ruecklaufZaehlen, nachtragNetto, ozVergleich, wertung, zaehlt, zahl, gewaehrleistungBis, sicherheitStand } from '../module/ava/rechnung';
@@ -803,7 +803,7 @@ export function Versand(p: Mitte): JSX.Element {
           </div>
       </Show>
       </div>
-      <Show when={mehr().length < 2} fallback={<MehrereVersand ids={mehr()} onAufheben={() => setMehr([])} onDazu={darf('angebot', 'schreiben') ? () => setDazu(true) : undefined} />}>
+      <Show when={mehr().length < 2} fallback={<MehrereVersand ids={mehr()} onDazu={darf('angebot', 'schreiben') ? () => setDazu(true) : undefined} />}>
       <Show when={lv()} fallback={<LvFehlt />}>
         <Unterlagen lvs={[lv()!]} stand={() => unterlagenStand()} />
         <NetzAufraeumen lv={lv()!} />
@@ -832,40 +832,62 @@ export function Versand(p: Mitte): JSX.Element {
 
 /** Mehrere LVs in einem Versand (wie bisher): Firma je Zeile, je LV eine Spalte (☑ steht drin · ＋ auch dafür anfragen). Gesendet wird über
  *  den einen Mail-Dialog – je Firma eine Mail mit allen ihren LVs und deren Unterlagen; „angeschrieben am“ setzt derselbe Schritt je LV. */
-function MehrereVersand(p: { ids: string[]; onAufheben: () => void; /** „Bieter:in hinzufügen“ im Kasten unten (16.12.2026) */ onDazu?: () => void }): JSX.Element {
+/** Firmen im gemeinsamen Versand je LV-Auswahl, die ohne Haken in der Liste bleiben (solange die Seite offen ist) */
+const BEHALTEN = new Map<string, Set<string>>();
+function MehrereVersand(p: { ids: string[]; /** „Bieter:in hinzufügen“ im Kasten unten (16.12.2026) */ onDazu?: () => void }): JSX.Element {
   const lvs = createMemo(() => p.ids.map((id) => sicht.lv?.[id]).filter((l): l is Zeile => !!l && !l.geloescht).sort(lvFolge));
   const lvName = (l: Zeile) => nummerUndName(l.werte);
-  /** je Firma: ihr Angebot je LV */
-  const firmen = createMemo(() => {
+  /** je Firma: ihr Angebot je LV. Eine Firma bleibt in der Liste, auch wenn alle ihre Haken weg sind – bis zum Mülleimer vorne (Wunsch 18.12.2026);
+   *  gemerkt für diese LVs, solange die Seite offen ist */
+  const schluessel = [...p.ids].sort().join(',');
+  const [behalten, setBehalten] = createSignal<Set<string>>(new Set(BEHALTEN.get(schluessel) ?? []));
+  const mitAngebot = createMemo(() => {
     const f = new Map<string, Map<string, Zeile>>();
     for (const l of lvs()) for (const a of angeboteVon(l.id)) { const k = String(a.werte.bieter); if (!f.has(k)) f.set(k, new Map()); f.get(k)!.set(l.id, a); }
-    return [...f.entries()].map(([k, je]) => ({ k, je })).sort((a, b) => name(a.k).localeCompare(name(b.k), 'de'));
+    return f;
   });
-  const erstes = (je: Map<string, Zeile>) => [...je.values()][0]!;
+  // neu angefragte Firmen kommen dazu – nur wenn sich die Angebote ändern, nicht die Liste selbst (sonst holte der Mülleimer sie gleich zurück)
+  createEffect(on(mitAngebot, (f) => { const neu = [...f.keys()].filter((k) => !untrack(behalten).has(k)); if (neu.length) setBehalten((s) => new Set([...s, ...neu])); }));
+  createEffect(() => { BEHALTEN.set(schluessel, behalten()); });
+  const firmen = createMemo(() => [...new Set([...mitAngebot().keys(), ...behalten()])].filter((k) => sicht.kontakt?.[k] && !sicht.kontakt[k]!.geloescht)
+    .map((k) => ({ k, je: mitAngebot().get(k) ?? new Map<string, Zeile>() })).sort((a, b) => name(a.k).localeCompare(name(b.k), 'de')));
+  /** Mülleimer: die Firma aus allen gewählten LVs nehmen – und aus der Liste */
+  const firmaWeg = (e: MouseEvent, k: string) => { setBehalten((s) => { const n = new Set(s); n.delete(k); return n; });
+    bieterEntfernen(e, [...(mitAngebot().get(k)?.values() ?? [])], (x) => bitteNichtBeachten(sicht.lv![String(x.werte.lv)]!, x)); };
+  const erstes = (je: Map<string, Zeile>) => [...je.values()][0];
+  const adresse = (x: { k: string; je: Map<string, Zeile> }) => { const a = erstes(x.je); return a ? adresseVon(a) : String(sicht.kontakt?.[x.k]?.werte.email ?? ''); };
   const MODELL = createMemo((): ObjektModell => ({ name: 'ava_versand_mehrere', titel: 'Firma', titelMehrzahl: 'Firmen', anzeigeFeld: 'firma', sortierFeld: 'firma', rechte: { lesen: [], schreiben: [], loeschen: [] },
     felder: [{ name: 'firma', titel: 'Firma', art: 'text', inListe: true, breite: 220 }, { name: 'email', titel: 'E-Mail', art: 'text', inListe: true, breite: 190 },
       // weitere Spalten aus den Adressen, über die Spaltenwahl einzublenden (16.12.2026)
       ...ADRESS_SPALTEN.map(([n, t]) => ({ name: `k_${n}`, titel: t, art: 'text' as const, spalte: true, breite: 140 })),
       ...lvs().map((l) => ({ name: `lv_${l.id}`, titel: lvName(l).slice(0, 18), art: 'text' as const, inListe: true, breite: 90 }))] }));
   const zeilen = createMemo((): Zeile[] => firmen().map((x) => { const k = sicht.kontakt?.[x.k]?.werte ?? {};
-    return { id: x.k, geloescht: false, werte: { firma: name(x.k), email: adresseVon(erstes(x.je)), ...Object.fromEntries(ADRESS_SPALTEN.map(([n]) => [`k_${n}`, k[n] ?? null])) } }; }));
+    return { id: x.k, geloescht: false, werte: { firma: name(x.k), email: adresse(x), ...Object.fromEntries(ADRESS_SPALTEN.map(([n]) => [`k_${n}`, k[n] ?? null])) } }; }));
   const auswahl = auswahlAnlegen();
   // vorgewählt (wie bisher): mit E-Mail und einem LV, das noch nicht raus ist
   // nur einmal, sobald Firmen da sind (16.12.2026: vorher bei jeder leeren Auswahl – „keine“ oder das letzte Häkchen weg hakte sofort wieder alle an)
   let vorgewaehlt = false;
-  createEffect(() => { if (vorgewaehlt || !firmen().length) return; vorgewaehlt = true; auswahl.alle(firmen().filter((x) => adresseVon(erstes(x.je)).includes('@')
+  createEffect(() => { if (vorgewaehlt || !firmen().length) return; vorgewaehlt = true; auswahl.alle(firmen().filter((x) => adresse(x).includes('@')
     && [...x.je.values()].some((a) => !a.werte.angeschrieben && a.werte.rueckmeldung !== 'gibt_nicht_ab')).map((x) => x.k), true); });
+  /** gesendet wird an die angehakten Firmen, die in mindestens einem LV stehen */
+  const gewaehlt = createMemo(() => firmen().filter((x) => auswahl.hat(x.k) && x.je.size));
   const anfragen = (l: Zeile, k: string) => ausfuehren({ objekt: 'angebot', art: 'anlegen', objektId: neueKennung(), werte: { projekt: l.werte.projekt ?? null, lv: l.id, bieter: k } }, `${name(k)} auch für ${lvName(l)} anfragen`);
   const zelle = (f: Feld, z: Zeile): JSX.Element | undefined => {
+    // vorne der Mülleimer: nur er nimmt die Firma aus der Liste (Wunsch 18.12.2026)
+    if (f.name === 'firma') return <span class="vr-name"><span class="vr-firma">{name(z.id)}</span>
+      <Show when={darf('angebot', 'loeschen')}><button type="button" class="knopf klein still vr-weg" title="Aus der Bieterliste nehmen – aus allen gewählten LVs (in den Adressen bleibt die Firma)"
+        aria-label={`${name(z.id)} aus der Bieterliste nehmen`} onClick={(e) => { e.stopPropagation(); firmaWeg(e, z.id); }}><Zeichen name="loeschen" groesse={14} /></button></Show></span>;
     if (!f.name.startsWith('lv_')) return undefined;
-    const l = lvs().find((x) => `lv_${x.id}` === f.name)!, a = firmen().find((x) => x.k === z.id)?.je.get(l.id);
-    // Häkchen wieder weg (Wunsch 12.12.2026): derselbe Weg wie „Aus der Bieterliste nehmen“ – angeschrieben fragt er nach, beauftragt geht es nicht
-    return a ? <button type="button" class="vm-drin" role="checkbox" aria-checked="true" disabled={!darf('angebot', 'loeschen')} title={`${name(z.id)} aus ${lvName(l)} nehmen`} aria-label={`${name(z.id)} aus ${lvName(l)} nehmen`}
-        onClick={(e) => { e.stopPropagation(); bieterEntfernen(e, a, (x) => bitteNichtBeachten(l, x)); }}>☑{a.werte.angeschrieben ? <small> ✉ {datum(a.werte.angeschrieben)}</small> : null}</button>
-      : <button type="button" class="knopf klein" title={`Firma auch für ${lvName(l)} anfragen`} disabled={!darf('angebot', 'schreiben')} onClick={(e) => { e.stopPropagation(); anfragen(l, z.id); }}>＋</button>;
+    const l = lvs().find((x) => `lv_${x.id}` === f.name)!, a = () => mitAngebot().get(z.id)?.get(l.id);
+    // normale Haken je LV (Wunsch 18.12.2026): an = für dieses LV anfragen, aus = aus diesem LV nehmen (angeschrieben fragt nach, beauftragt geht
+    // über den Löschassistenten) – die Firma bleibt in der Liste. Der Haken zeigt immer den Stand der Daten, auch wenn das Nachfragen abgebrochen wird.
+    return <label class="vm-lv" title={a() ? `${name(z.id)} aus ${lvName(l)} nehmen` : `${name(z.id)} auch für ${lvName(l)} anfragen`} onClick={(e) => e.stopPropagation()}>
+      <input type="checkbox" checked={!!a()} disabled={!darf('angebot', a() ? 'loeschen' : 'schreiben')} aria-label={`${name(z.id)} – ${lvName(l)}`}
+        onChange={(e) => { const el = e.currentTarget, x = a(); if (x) bieterEntfernen(e as unknown as MouseEvent, x, (y) => bitteNichtBeachten(l, y)); else anfragen(l, z.id); el.checked = !!a(); }} />
+      <Show when={a()?.werte.angeschrieben}><small> ✉ {datum(a()!.werte.angeschrieben)}</small></Show></label>;
   };
   const senden = () => {
-    const ks = firmen().filter((x) => auswahl.hat(x.k)), pw = sicht.projekt?.[String(lvs()[0]!.werte.projekt)]?.werte, bw = sicht.buero?.[BUERO_ID]?.werte;
+    const ks = gewaehlt(), pw = sicht.projekt?.[String(lvs()[0]!.werte.projekt)]?.werte, bw = sicht.buero?.[BUERO_ID]?.werte;
     const je = (k: string) => lvs().filter((l) => firmen().find((x) => x.k === k)?.je.has(l.id));
     const t = sammelText(pw, bw);
     // Online-Angebot (14.12.2026): je LV mit Online-Angebot der Link der Firma; hat sie mehrere, steht in der Mail ein Link für alle
@@ -885,8 +907,8 @@ function MehrereVersand(p: { ids: string[]; onAufheben: () => void; /** „Biete
     if (links.size) t.text = mitLinkAbsatz(t.text, undefined);
     mailSchreiben({ titel: `Angebotsanfrage an Bieter:innen – ${lvs().length} LVs`, projekt: String(lvs()[0]!.werte.projekt ?? '') || undefined, betreff: t.betreff, text: t.text,
       ids: ks.map((x) => x.k), vorab: ks.map((x) => x.k),
-      an: (k) => { const x = firmen().find((y) => y.k === k); return x ? adresseVon(erstes(x.je)) : undefined; },
-      anrede: (k) => { const x = firmen().find((y) => y.k === k); return x ? anredeVonAngebot(erstes(x.je)) : undefined; },
+      an: (k) => { const x = firmen().find((y) => y.k === k); return x ? adresse(x) : undefined; },
+      anrede: (k) => { const a = firmen().find((y) => y.k === k)?.je.values().next().value; return a ? anredeVonAngebot(a) : undefined; },
       anhaengeJe: (k) => je(k).flatMap(lvAnhaenge), jeEmpfaenger: true, platzhalter: (k) => ({ ...sammelWerte(je(k).map((l) => l.werte)), link: linkVon(k) }),
       quelle: (k) => `angebot|${firmen().find((y) => y.k === k)?.je.get(je(k)[0]?.id ?? '')?.id ?? ''}`,
       dazu: (gesendet) => [...firmen().filter((x) => gesendet.includes(x.k)).flatMap((x) => [...x.je.values()].filter((a) => !a.werte.angeschrieben))
@@ -898,15 +920,13 @@ function MehrereVersand(p: { ids: string[]; onAufheben: () => void; /** „Biete
   };
   return (
     <div class="vm">
-      <div class="hinweis-kasten vm-kopf"><span><b>Gemeinsamer Versand · {lvs().length} LVs</b><small> Eine Firma, die in mehreren LVs steht, bekommt <b>eine</b> Mail mit allen ihren LVs und Unterlagen.</small></span>
-        <button type="button" class="knopf" onClick={p.onAufheben}>Auswahl aufheben</button></div>
       {/* die Unterlagen wie bei einem LV (12.12.2026) – je LV nebeneinander: PDF, GAEB X83, eigene Anhänge */}
       <Unterlagen lvs={lvs()} stand={(l) => `Abgabe ${l.werte.abgabe ? datum(l.werte.abgabe) : 'kein Termin'}`} mehrere />
       <Tabelle modell={MODELL()} zeilen={zeilen()} gewaehlt={null} onWahl={() => undefined} auswahl={auswahl} zelle={zelle}
         leer="Die gewählten LVs haben noch keine Bieter:innen – „Neu → Bieter:in“ nimmt Firmen in alle gewählten LVs auf." />
-      <div class="hinweis-kasten vr-jetzt"><span><b>{auswahl.anzahl()} {auswahl.anzahl() === 1 ? 'Firma' : 'Firmen'} gewählt</b><small> ＋ = Firma auch für dieses LV anfragen. Fristen bleiben je LV und stehen so im Text.</small>
+      <div class="hinweis-kasten vr-jetzt"><span><b>{gewaehlt().length} {gewaehlt().length === 1 ? 'Firma' : 'Firmen'} gewählt</b><small> Haken je LV = Firma für dieses LV anfragen. Fristen bleiben je LV und stehen so im Text.</small>
         <Show when={p.onDazu}> <button type="button" class="verweis" onClick={() => p.onDazu!()}>Bieter:in hinzufügen</button></Show></span>
-        <button type="button" class="knopf haupt" disabled={!auswahl.anzahl()} onClick={() => vorDemVersand(lvs(), senden)}>✉ An {auswahl.anzahl()} {auswahl.anzahl() === 1 ? 'Bieter:in' : 'Bieter:innen'} senden ({lvs().length} LVs) …</button></div>
+        <button type="button" class="knopf haupt" disabled={!gewaehlt().length} onClick={() => vorDemVersand(lvs(), senden)}>✉ An {gewaehlt().length} {gewaehlt().length === 1 ? 'Bieter:in' : 'Bieter:innen'} senden ({lvs().length} LVs) …</button></div>
     </div>
   );
 }
