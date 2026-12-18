@@ -185,7 +185,8 @@ export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | n
     const { nachlass, netto, umlagen, einmal, si, einbehalt, einbehaltAn, anerkannt } = abzuege(r, b, st);
     const vorherAn = abzugGilt(r, b, 'vorher'), bisher = folge && vorherAn ? (vorher[folge] ?? 0) : 0, rechnerisch = r2(anerkannt - bisher);
     const hand = r.werte.zahlbetrag_hand != null && r.werte.zahlbetrag_hand !== '' ? r2(zahl(r.werte.zahlbetrag_hand)) : null;
-    const zahlNetto = hand ?? rechnerisch, ust = r2(zahlNetto * UST), brutto = r2(zahlNetto + ust);
+    // § 13b UStG: keine Umsatzsteuer auf der Rechnung – der Auftraggeber führt sie ab; Zahlbetrag = netto
+    const ohneUst = r.werte.ust_13b === true, zahlNetto = hand ?? rechnerisch, ust = ohneUst ? 0 : r2(zahlNetto * UST), brutto = r2(zahlNetto + ust);
     const schluss = r.werte.art === 'schluss', strafeAn = abzugGilt(r, b, 'strafe');
     const strafe = schluss && strafeAn ? zahl(r.werte.strafe) : 0;
     // Abzüge brutto des Auftrags (Gegenforderung, Aufrechnung …): in % vom Zahlbetrag, in € nur in der Schlussrechnung – ohne Umsatzsteuer
@@ -226,7 +227,7 @@ export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | n
       ...(hand != null ? [{ titel: 'Zahlbetrag netto rechnerisch', betrag: rechnerisch, hinweis: true },
         { titel: `Zahlbetrag netto frei festgesetzt${r.werte.hand_grund ? ` – ${String(r.werte.hand_grund)}` : ' (Begründung fehlt)'}`, betrag: hand, summe: true }]
         : [{ titel: 'Zahlbetrag netto', betrag: zahlNetto, summe: true }]),
-      { titel: `+ Umsatzsteuer ${UST * 100} %`, betrag: ust }, { titel: 'Zahlbetrag', betrag: brutto, summe: true },
+      ohneUst ? { titel: 'Umsatzsteuer schuldet der Auftraggeber (§ 13b UStG)', betrag: 0, hinweis: true } : { titel: `+ Umsatzsteuer ${UST * 100} %`, betrag: ust }, { titel: 'Zahlbetrag', betrag: brutto, summe: true },
       ...(schluss && (zahl(r.werte.strafe) || !strafeAn) ? [sz('strafe', '− Vertragsstrafe (ohne Umsatzsteuer)', zahl(r.werte.strafe), strafeAn)] : []),
       ...bruttoZ.map((x) => ({ ...sz(`e:${x.z.id}`, `− ${x.z.name}${x.z.typ === 'pct' ? ` ${prozent(x.z.wert)} % vom Zahlbetrag` : ' (Schlussrechnung)'}`, x.betrag, x.an), zug: { art: 'auftrag' as const, id: x.z.id, seite: 'brutto' as const } })),
       ...einmalB.map((x) => ({ titel: `− ${x.z.text || 'Abzug'}${x.z.typ === 'pct' ? ` ${prozent(x.z.wert)} % vom Zahlbetrag` : ''} (nur diese Rechnung)`, betrag: -x.betrag, zug: { art: 'rechnung' as const, id: x.z.id, seite: 'brutto' as const } })),

@@ -48,3 +48,13 @@ test('Reihenfolge der Rechnungen: die laufende Nummer, nicht das Datum (Fehler 0
   const R = [r('a', '1', '', 'geprueft'), r('b', '2', '', 'geprueft'), r('c', '3', '2026-12-15', 'offen')];
   assert.deepEqual(R.map((x) => rechnungTitel(x, R)), ['1. Abschlagsrechnung', '2. Abschlagsrechnung', '3. Abschlagsrechnung']);
 });
+
+test('§ 13b UStG je Rechnung: keine Umsatzsteuer, Zahlbetrag = netto, Hinweis in der Leiter (18.12.2026)', () => {
+  const L = leiter(re({ ust_13b: true }), 'r1', b());
+  assert.equal(wert(L, /^Zahlbetrag netto$/), 9263.45);
+  assert.equal(wert(L, /^Zahlbetrag$/), 9263.45);
+  assert.ok(L.some((z) => /§ 13b UStG/.test(z.titel) && z.hinweis && z.betrag === 0));
+  assert.ok(!L.some((z) => /\+ Umsatzsteuer/.test(z.titel)));
+  // Vertragsstrafe 100 → 9.163,45; Bauabzugsteuer 15 % = 1.374,52 → 7.788,93
+  assert.equal(wert(L, /^Auszahlung an die Firma$/), 7788.93);
+});

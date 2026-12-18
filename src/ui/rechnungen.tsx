@@ -67,6 +67,8 @@ function Kopf(p: { r: Zeile }): JSX.Element {
       {/* eine Zeile wie bisher: Rechnungsnr. · Datum · Eingang · gefordert · Einb. % (Einzelrechnung, Rechnung ohne Auftrag: ohne Einbehalt – er gilt dort nicht, 15.12.2026) */}
       <div class="re-kopf-zeile"><RFeld r={p.r} n="nummer" titel="Rechnungsnr." /><RFeld r={p.r} n="datum" titel="Datum" /><RFeld r={p.r} n="eingang" titel="Eingang" />
         <RFeld r={p.r} n="betrag" titel={ketteVon(p.r) === null ? 'gefordert netto' : 'gefordert (kumuliert, netto)'} /><Show when={!EINZELN.has(String(p.r.werte.art))}><RFeld r={p.r} n="einbehalt" titel="Einb. %" /></Show></div>
+      {/* § 13b UStG (18.12.2026): ohne Umsatzsteuer – die Rechenleiter zeigt es, der Zahlbetrag ist netto */}
+      <RFeld r={p.r} n="ust_13b" titel="§ 13b UStG (ohne Umsatzsteuer)" />
       <Show when={p.r.werte.art === 'schluss'}><RFeld r={p.r} n="abnahme" titel="Abnahme erfolgt am" />
         <Show when={!p.r.werte.abnahme}><p class="fehler-text klein-text">⚠ Abnahme noch nicht eingetragen. Ohne Abnahme ist die Schlusszahlung nicht fällig (§ 641 BGB, § 16 Abs. 3 VOB/B) und die Verjährungsfrist für Mängelansprüche beginnt nicht.</p></Show></Show>
       <Show when={!dokumentDer(p.r) && darfSchreiben(p.r)}><p><button type="button" class="knopf klein" title="PDF, Scan oder Foto der Rechnung: Angaben, Mengen laut Firma und die Stellen der Zahlen für „Prüfen im Dokument“" onClick={() => belegDazu(p.r)}>Rechnung der Firma dazulegen …</button></p></Show>

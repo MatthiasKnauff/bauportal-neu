@@ -119,6 +119,11 @@ await a.locator('.am-karte').getByRole('button', { name: 'Nachtrag für die Mehr
   await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [an('rechnung', { projekt, lv, firma: k1, art: 'abschlag', nummer: 'R-3', datum: '2026-07-01', status: 'offen', auslese: JSON.stringify({ stellen: {}, summen: {}, zeilen: zl }) }, r3)] }) });
   await a.getByRole('tab', { name: 'Rechnungen' }).click(); await a.waitForTimeout(500); await a.locator('.lv-liste-unter', { hasText: 'R-3' }).click(); await a.waitForTimeout(300);
   const box = a.locator('.re-karte .re-ohne'); await box.waitFor();
+  // § 13b UStG (18.12.2026): Häkchen im Kopf – die Leiter ohne Umsatzsteuer, Zahlbetrag = netto
+  { const k = a.locator('.re-karte'); const h = k.getByRole('switch', { name: /§ 13b UStG/ });
+  await h.click(); await a.waitForTimeout(500); const t = await k.locator('.ava-leiter').innerText();
+  ok(/Umsatzsteuer schuldet der Auftraggeber \(§ 13b UStG\)/.test(t) && !/\+ Umsatzsteuer/.test(t) && (() => { const n = /Zahlbetrag netto\s*(-?[\d.,]+)/.exec(t)?.[1], z = /§ 13b UStG\)\s*0,00 €\s*Zahlbetrag\s*(-?[\d.,]+)/.exec(t)?.[1]; return !!n && n === z; })(), '§ 13b: Leiter ohne Umsatzsteuer, Zahlbetrag = netto – ' + t.replace(/\s+/g, ' ').slice(-160));
+  await h.click(); await a.waitForTimeout(400); ok(/\+ Umsatzsteuer 19 %/.test(await k.locator('.ava-leiter').innerText()), '§ 13b aus: wieder mit Umsatzsteuer'); }
   ok(/2 Zeilen · 455,00 € netto/.test(await box.innerText()) && await box.locator('tbody tr').count() === 2, 'Zeilen ohne LV-Position mit Summe');
   await box.getByRole('button', { name: 'Als Positionen ins LV' }).click(); await a.waitForTimeout(500);
   const pos = async () => (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte.lv_position.filter((x) => !x.geloescht && x.werte.lv === lv && x.werte.kurztext === 'Facharbeiter Std.');

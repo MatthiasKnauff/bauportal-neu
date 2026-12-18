@@ -28,8 +28,8 @@ export function ausleseVon(r: E): Auslese | null {
 export interface Summenzeile { art: 'netto' | 'ust' | 'brutto'; titel: string; firma: number | null; geprueft: number; ok: boolean | null; stelle?: Zahlstelle }
 export function summenKarte(d: Abrechnung, r: E): { zeilen: Summenzeile[]; zahlbetragNetto: number | null } {
   const A = ausleseVon(r), ep = epAus(d.angebote, d.preise), r2 = (x: number) => Math.round(x * 100) / 100;
-  const netto = r2(leistungAus(d, r, ep)), ust = r2(netto * UST);
-  const G = { netto, ust, brutto: r2(netto + ust) }, T = { netto: 'Netto', ust: `Umsatzsteuer ${UST * 100} %`, brutto: 'Brutto / Endsumme' };
+  const netto = r2(leistungAus(d, r, ep)), ust = r.werte.ust_13b === true ? 0 : r2(netto * UST);
+  const G = { netto, ust, brutto: r2(netto + ust) }, T = { netto: 'Netto', ust: r.werte.ust_13b === true ? 'Umsatzsteuer (§ 13b: keine)' : `Umsatzsteuer ${UST * 100} %`, brutto: 'Brutto / Endsumme' };
   const zeilen = (['netto', 'ust', 'brutto'] as const).map((art): Summenzeile => { const st = A?.summen[art];
     return { art, titel: T[art], firma: st?.wert ?? null, geprueft: G[art], ok: st ? Math.abs(st.wert - G[art]) <= 1 : null, ...(st ? { stelle: st } : {}) }; });
   const L = leiter(d.rechnungen, r.id, bedingungenAus(d.lv?.werte, d.angebote.find((x) => x.werte.beauftragt === true)?.werte, (d.zahlungen ?? []).map((z) => z.werte)), (x) => leistungAus(d, x, ep));

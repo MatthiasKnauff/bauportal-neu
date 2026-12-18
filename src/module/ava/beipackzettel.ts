@@ -464,6 +464,8 @@ export const rechnung: ObjektModell = {
     // frei festgesetzter Zahlbetrag (bisher „abweichender Zahlbetrag mit Begründung“): steht in der Rechenleiter, im Prüfblatt und in der Freigabe
     { name: 'zahlbetrag_hand', spalte: true, titel: 'Zahlbetrag netto, frei festgesetzt in €', art: 'zahl', gruppe: 'Prüfung' },
     { name: 'hand_grund', titel: 'Begründung des freien Zahlbetrags', art: 'text', gruppe: 'Prüfung' },
+    // § 13b UStG (18.12.2026): Bauleistung an eine:n Bauleistende:n – die Umsatzsteuer schuldet der Auftraggeber, die Rechnung ist netto
+    { name: 'ust_13b', spalte: true, titel: '§ 13b UStG – Steuerschuld beim Auftraggeber', art: 'ja_nein', gruppe: 'Prüfung' },
     { name: 'abgelegt', spalte: true, titel: 'Geprüft abgelegt (Pfad · Zeitpunkt)', art: 'text', verborgen: true },
     // aus der Datei der Firma gelesen (rechnungimport.Auslese): wo ihre Zahlen im Dokument stehen – für „Prüfen im Dokument“
     { name: 'auslese', titel: 'Stellen im Dokument der Firma', art: 'langtext', verborgen: true, grenze: 400000 },
