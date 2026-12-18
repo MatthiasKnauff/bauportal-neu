@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+    { id: 'rechte-langsam-1812', zeit: '2026-12-18T08:54', stand: 'NEU', app: 'verwaltung', titel: 'Rollen & Rechte wieder flott', text: 'Nach einem Klick in „Rollen × Rechte“ (z. B. eine App für eine Rolle aus) stand die Seite bis zu 15 Sekunden still. Ursache war ein Rechenweg, der während jeder Änderung alle Rechte je Zelle neu durchging – jetzt einmal je Änderung.' },
     { id: 'versand-vorlage-1812', zeit: '2026-12-18T07:07', stand: '0c57ddfa', app: 'ava', titel: 'Versand öffnet auf der Vorlage', text: 'Der Versanddialog zeigt zuerst wieder die Vorlage für alle (mit Platzhaltern wie {anrede}). Änderungen daran gelten für alle und werden mit „Text für dieses LV merken“ gespeichert. „Mails ansehen“ und ◀ ▶ zeigen die einzelnen Mails, die sich weiter einzeln ändern lassen.' },
     { id: 'lvabgleich-oz-1812', zeit: '2026-12-18T05:23', stand: '05f16de9', app: 'ava', titel: 'Aus Baukosten: Nummern bleiben', text: 'Ein LV aus der Kostenermittlung hat die Hinweistexte beim ersten Mal wie Positionen mitgezählt – beim nächsten „Aus Baukosten“ rückten dann alle Ordnungszahlen. Jetzt stimmen sie gleich, und ein zweites Übernehmen meldet „schon auf dem Stand“.' },
     { id: 'bt-loeschen-doppelt-1812', zeit: '2026-12-18T05:23', stand: '05f16de9', app: 'bautagebuch', titel: 'Löschen nur einmal', text: 'Im Bautagebuch stand „Löschen“ im Menü doppelt (am Handy unter ⋯). Jetzt nur noch einmal.' },

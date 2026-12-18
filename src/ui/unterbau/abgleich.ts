@@ -35,7 +35,9 @@ const merker = new Map<string, { stand: string; wert: unknown }>();
 // Während eines Blocks von Änderungen (batch) stehen die Daten schon neu, die Zähler aber noch alt – dann nichts merken (16.12.2026:
 // sonst sah eine Liste ein neues LV früher als der Rest der Oberfläche, und ein schneller Klick darauf ging ins Leere)
 let imBlock = 0;
-const block = (f: () => void) => { imBlock++; try { batch(f); } finally { imBlock--; } };
+// Der Zähler gilt nur für die Änderungen selbst: was Solid am Ende des Blocks neu rechnet, sieht die Zähler schon neu und darf merken
+// (18.12.2026 – vorher rechnete z. B. Rollen × Rechte je Zelle das ganze Verzeichnis neu, 15 s nach einem Klick)
+const block = (f: () => void) => batch(() => { imBlock++; try { f(); } finally { imBlock--; } });
 export function gemerkt<T>(objekte: string | string[], schluessel: string, rechnen: () => T): T {
   const l = typeof objekte === 'string' ? [objekte] : objekte;
   if (imBlock) { for (const o of l) geaendert(o); return untrack(rechnen); }   // trotzdem verfolgen
