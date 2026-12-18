@@ -13,7 +13,7 @@ import { ablageZiel, setAblageZiel } from './dokumentablage';
 import { anzahlMelden } from './ansichtanzahl';
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from 'solid-js';
 import { Auswahlleiste, auswahlAnlegen } from './baukasten/auswahl';
-import { dateiBefehle, dateiMenue, dateiTaste, imPapierkorb, neuerOrdner, ordnerMenue, zugDarf, zugFallen, zugStart, type DateiOrt } from './dateiaktionen';
+import { dateiBefehle, dateiMenue, dateiTaste, imPapierkorb, neuerOrdner, nurLesen, ordnerMenue, zugDarf, zugFallen, zugStart, type DateiOrt } from './dateiaktionen';
 import { appOeffnen } from './sprung';
 import { createStore } from 'solid-js/store';
 import { handy } from './unterbau/geraet';
@@ -118,12 +118,6 @@ const GROESSEN: { form: Exclude<Form, 'liste'>; titel: string; breite: number }[
 const [form, setFormRoh] = createSignal<Form>((() => { try { const f = localStorage.getItem(FORM); return f === 's' || f === 'm' || f === 'l' || f === 'liste' ? f : 'm'; } catch { return 'm'; } })());   // ab Werk Kacheln M (wie bisher)
 const setForm = (f: Form) => { setFormRoh(f); merkenText(FORM, f); };
 const kachelBreite = () => (handy() ? 120 : GROESSEN.find((g) => g.form === form())?.breite ?? 180);   // am Handy Zeilen mit kleinem Bild
-/** Knöpfe „Liste“ und „Kacheln“ (mit Größe) für die Menüleiste – in beiden Dateiansichten gleich. */
-const formKnoepfe = (): Knopf[] => [
-  { titel: 'Liste', zeichen: 'tabelle', gruppe: 'Ansicht', an: form() === 'liste', tun: () => setForm('liste') },
-  { titel: form() === 'liste' ? 'Kacheln' : `Kacheln ${GROESSEN.find((g) => g.form === form())!.titel.toLowerCase()}`, zeichen: 'kacheln', gruppe: 'Ansicht', an: form() !== 'liste',
-    tun: (e) => zeigeMenue(e, GROESSEN.map((g) => ({ titel: `${g.form === form() ? '✓ ' : ''}${g.titel}`, tun: () => setForm(g.form) }))) },
-];
 export const vorschauAdresse = (projekt: string, pfad: string, geaendert: string, breite: number) =>
   `/api/ablage/vorschau?projekt=${projekt}&pfad=${encodeURIComponent(pfad)}&geaendert=${encodeURIComponent(geaendert)}&breite=${breite}`;
 /** Eine Kachel: Vorschaubild (oder bei anderen Arten die Endung groß), darunter der Name. */
@@ -143,84 +137,6 @@ export function DateiKachel(p: { name: string; ordner?: boolean; vorschau?: stri
   );
 }
 
-export function DateienAnsicht() {
-  const projekt = gewaehltesProjekt;
-  const [pfad, setPfad] = createSignal('');
-  const [gewaehlt, setGewaehlt] = createSignal<string | null>(null);
-  const [stoerung, setStoerung] = createSignal('');
-  let rahmen!: RahmenSteuer;
-
-  // geladene Ordner aus dem gemeinsamen Speicher (Pfad -> Inhalt)
-  const ordner = new Proxy({} as Record<string, Eintrag[] | undefined>, { get: (_, k) => (projekt() ? ordnerInhalt(projekt()!.id, String(k)) : undefined) });
-  const hole = async (p: string, neu = false) => {
-    try { await ordnerHolen(projekt()!.id, p, neu); setStoerung(''); }
-    catch (e) { if (p === pfad()) setStoerung((e as Error).message); }
-  };
-  // Projekt gewechselt (oder sein Ordner geändert): von vorn
-  createEffect(on(() => [projekt()?.id, projekt()?.werte.ordner] as const, (neu, alt) => { if (alt && alt[0] === neu[0] && alt[1] !== neu[1] && projekt()) ordnerVergessen(projekt()!.id); setPfad(''); setGewaehlt(null); setStoerung(''); if (projekt()) void hole('', true); }));
-  createEffect(on(ordnerStand, () => { setPfad(''); setGewaehlt(null); if (projekt()) void hole('', true); }, { defer: true }));
-  const gehe = (p: string) => { setPfad(p); setGewaehlt(null); void hole(p); };
-
-  const knoten = createMemo((): Knoten[] => (projekt() ? ordnerKnoten(projekt()!.id, String(projekt()!.werte.name ?? 'Projekt')) : []));   // ohne Projekt (Ansicht offen, Projekt noch nicht gewählt) gibt es keinen Baum
-  const zeilen = createMemo((): Zeile[] => (ordner[pfad()] ?? []).map((e) => ({ id: e.name, geloescht: false,
-    werte: { name: e.name, art: e.ordner ? 'Ordner' : (endung(e.name).toUpperCase() || 'Datei'), groesse: e.ordner ? null : e.groesse, geaendert: e.geaendert } })));
-  const eintrag = (name: string | null) => (ordner[pfad()] ?? []).find((e) => e.name === name);
-  const datei = createMemo(() => { const e = eintrag(gewaehlt()); return e && !e.ordner ? e : undefined; });
-  const adresse = (name: string, laden = false) => `/api/ablage/datei?projekt=${projekt()!.id}&pfad=${encodeURIComponent(pfad() ? `${pfad()}/${name}` : name)}${laden ? '&laden=1' : ''}`;
-  const oeffne = (z: Zeile) => { const e = eintrag(z.id); if (!e) return; if (e.ordner) gehe(pfad() ? `${pfad()}/${e.name}` : e.name); else zeigen(e.name); };
-  // Fotos und PDFs im Fenster des Bauportals ansehen (mit ‹ › durch die übrigen im Ordner), alles andere herunterladen – nie ein neuer Tab
-  // Skizze auf PDFs (E3): Ziel ist der Pfad im Projektordner
-  const skizze = (name: string) => ({ projekt: projekt()!.id, ziel: dateiZiel(pfad() ? `${pfad()}/${name}` : name) });
-  const zeigen = (name: string) => (imOffice(name) ? void officeOeffnen(projekt()!.id, pfad() ? `${pfad()}/${name}` : name, () => void hole(pfad(), true))
-    : dateiZeigen((ordner[pfad()] ?? []).filter((x) => !x.ordner && !imOffice(x.name)).map((x) => ({ name: x.name, url: adresse(x.name), laden: adresse(x.name, true), skizze: skizze(x.name) })), name));
-  const [neu, setNeu] = createSignal(false);
-
-  const krumen = () => pfad().split('/').filter(Boolean);
-
-  return (
-    <Show when={projekt()} fallback={<Rahmen schluessel="dateien" inhalt={<ProjektFehlt />} />}>
-      <Rahmen schluessel="dateien" steuer={(s) => (rahmen = s)}
-        knoepfe={[...(officeAn() && darf('dokument', 'schreiben') ? [{ titel: 'Neu', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeu(true) } as Knopf] : []),
-          ...formKnoepfe(), { titel: 'Aktualisieren', zeichen: 'aktualisieren', gruppe: 'Ansicht', tun: () => void hole(pfad(), true) },
-          // Namen im Projektordner ans Projekt angleichen (Kürzel der Vorlage, Stammordner) – mit Vorschau, danach neu lesen
-          ...ordnernamenKnopf(projekt()?.id).map((k) => ({ ...k, gruppe: 'Ordner' }))]}
-        menueMitte={
-          <nav class="krumen" aria-label="Pfad">
-            <button onClick={() => gehe('')}>{String(projekt()!.werte.name)}</button>
-            <For each={krumen()}>{(t, i) => <><span aria-hidden="true">›</span><button onClick={() => gehe(krumen().slice(0, i() + 1).join('/'))}>{t}</button></>}</For>
-          </nav>
-        }
-        baumTitel="Ordner"
-        baum={<Baum titel="Ordner" knoten={knoten()} gewaehlt={pfad()} onWahl={gehe} onAuf={(id) => void hole(id)} symbol={() => '▤'} knotenMenue={(k) => [{ titel: 'Öffnen', tun: () => gehe(k.id) }]} />}
-        inhalt={
-          <Show when={!stoerung()} fallback={<Mittetext text={stoerung()} />}>
-            <Show when={form() === 'liste' && !handy()} fallback={
-              <Kacheln zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer={ordner[pfad()] ? 'Dieser Ordner ist leer.' : 'Ordner wird gelesen …'}
-                onWahl={(id) => setGewaehlt(id)} onOeffnen={() => { const e = eintrag(gewaehlt()); if (e?.ordner) gehe(pfad() ? `${pfad()}/${e.name}` : e.name); else if (e) rahmen.detailsZeigen(); }}
-                onDoppelklick={(z) => { const e = eintrag(z.id); if (e && !e.ordner) zeigen(e.name); }}
-                inhalt={(z) => { const e = eintrag(z.id)!; return <DateiKachel name={e.name} ordner={e.ordner} vorschau={!e.ordner && MIT_VORSCHAU.includes(endung(e.name)) ? vorschauAdresse(projekt()!.id, pfad() ? `${pfad()}/${e.name}` : e.name, e.geaendert, kachelBreite()) : undefined} />; }} />}>
-            <Tabelle modell={DATEI} zeilen={zeilen()} gewaehlt={gewaehlt()} onWahl={(id) => { setGewaehlt(id); if (id && eintrag(id) && !eintrag(id)!.ordner) rahmen.detailsZeigen(); }} onOeffnen={oeffne}
-              leer={ordner[pfad()] ? 'Dieser Ordner ist leer.' : 'Ordner wird gelesen …'}
-              zelle={(f, z) => (f.name === 'groesse' ? (z.werte.groesse === null ? '' : groesse(Number(z.werte.groesse))) : f.name === 'geaendert' ? zeit(String(z.werte.geaendert)) : f.name === 'name' && z.werte.art === 'Ordner' ? <span class="ordnername">▤ {String(z.werte.name)}</span> : undefined)}
-              zeilenMenue={(z) => (z.werte.art === 'Ordner' ? [{ titel: 'Öffnen', tun: () => oeffne(z) }] : [
-                { titel: 'Öffnen', tun: () => oeffne(z) },
-                { titel: 'Herunterladen', tun: () => { location.href = adresse(z.id, true); } },
-              ])} />
-            </Show>
-          </Show>
-        }
-        detailsTitel={datei()?.name}
-        details={datei() ? <DateiKarte name={datei()!.name} groesse={datei()!.groesse} geaendert={datei()!.geaendert} ordner={pfad()} adresse={(laden) => adresse(datei()!.name, laden)} zeigen={() => zeigen(datei()!.name)}
-          vorschau={vorschauAdresse(projekt()!.id, pfad() ? `${pfad()}/${datei()!.name}` : datei()!.name, datei()!.geaendert, 640)}
-          office={{ projekt: projekt()!.id, pfad: pfad() ? `${pfad()}/${datei()!.name}` : datei()!.name, nachher: () => void hole(pfad(), true) }}
-          onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} /> : undefined} />
-      <Show when={neu()}><OfficeNeu projekt={projekt()!.id} ordner={pfad()} onZu={() => setNeu(false)}
-        onFertig={(p) => { setNeu(false); if (imOffice(p)) { void hole(pfad(), true); void officeOeffnen(projekt()!.id, p, () => void hole(pfad(), true)); } else void hole(pfad(), true).then(() => zeigen(p.split('/').at(-1)!)); }} /></Show>
-    </Show>
-  );
-}
-
-/** Karte einer Datei rechts: Vorschau bei Bildern, Angaben, Öffnen und Herunterladen – in beiden Ansichten gleich. */
 export function DateiKarte(p: { name: string; groesse: number; geaendert: string; ordner: string; adresse: (laden?: boolean) => string; vorschau?: string /* ohne: kein Vorschaubild (z. B. Personalakte) */; onZu: () => void; heftzwecke: JSX.Element;
   /** Stellschraube: Bauportal Office – Bearbeiten im Editor und frühere Fassungen (Datei im Projektordner) */
   office?: { projekt: string; pfad: string; nachher: () => void };
@@ -336,6 +252,9 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
   // Ordnerbaum links wie bisher: Ordner wählen (Zahl mit Unterordnern), „mit Unterordnern“ oder „nur dieser Ordner“; der Papierkorb zeigt
   // sich nur, wenn er gewählt ist
   const [ordner, setOrdner] = createSignal(''), [unter, setUnter] = createSignal(holen('alle.unter', true));
+  const [neu, setNeu] = createSignal(false);
+  // Ordner auf dem Dateiserver umbenannt (z. B. „Ordnernamen angleichen“): neu einlesen
+  createEffect(on(ordnerStand, () => { if (!eigen) void laden(true); }, { defer: true }));
   createEffect(() => { const d = daten(); if (d) anzahlMelden(schluessel, d.dateien.filter((x) => !imPapierkorb(x.pfad)).length); });   // „Alle Dateien 1.234“ links wie bisher
   // Dateien ändern wie bisher (Kontextmenü, Strg+C/X/V, F2, Entf, Papierkorb) – mehrere mit Strg/Umschalt wählen
   const auswahl = auswahlAnlegen();
@@ -401,7 +320,10 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
       ? <Mittetext text={mein.loading ? 'Wird gelesen …' : 'Noch kein eigener Ordner gewählt.'}><Show when={!mein.loading}><button type="button" class="knopf" onClick={() => appOeffnen('verwaltung', 'konto')}>In Mein Konto festlegen</button></Show></Mittetext>
       : <ProjektFehlt />} />}>
       <Rahmen schluessel={schluessel} steuer={(x) => (rahmen = x)}
-        knoepfe={[...projektordnerKnopf(p.ort || p.mein ? undefined : projekt()?.id), ...ordnernamenKnopf(p.ort || p.mein ? undefined : projekt()?.id)]}
+        // „Neu“ wie bisher unter „Ordner“ (Zusammenlegung 18.12.2026): Office-Datei bzw. Unterordner im links gewählten Ordner
+        knoepfe={[...(!eigen && officeAn() && darf('dokument', 'schreiben') ? [{ titel: 'Datei', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeu(true) } as Knopf] : []),
+          { titel: 'Ordner', zeichen: 'gruppe_neu', gruppe: 'Neu', gesperrt: !!nurLesen(), tun: () => neuerOrdner(ort(), ordner(), (q) => setOrdner(q), (daten()?.ordner ?? []).filter((o) => o.startsWith(ordner() ? `${ordner()}/` : '') && !o.slice(ordner() ? ordner().length + 1 : 0).includes('/')).map((o) => o.split('/').pop()!)) } as Knopf,
+          ...projektordnerKnopf(p.ort || p.mein ? undefined : projekt()?.id), ...ordnernamenKnopf(p.ort || p.mein ? undefined : projekt()?.id)]}
         baumTitel="Ordner"
         baum={<><div class="alle-baum"><Baum titel="Ordner" knoten={baumKnoten()} gewaehlt={ordner()} onWahl={(id) => { setOrdner(id); setGewaehlt(null); auswahl.leeren(); }} offen={['']} knotenMenue={(k) => ordnerMenue(ort(), k.id)} ablegen={{ darf: zugDarf, fallen: (id, k) => zugFallen(ort(), id, k) }} /></div></>}
         inhalt={
@@ -446,6 +368,8 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
           vorschau={p.ort?.ohneVorschau ? undefined : vorschauAdresse(pid()!, datei()!.pfad, datei()!.geaendert, 640)} office={eigen ? undefined : { projekt: pid()!, pfad: datei()!.pfad, nachher: () => void laden() }}
           info={p.ort?.ohneVorschau ? undefined : { projekt: pid()!, pfad: datei()!.pfad, basis: eigen ? '' : String(projekt()!.werte.ordner ?? '') }}
           onZu={() => setGewaehlt(null)} heftzwecke={rahmen.heftzweckeRechts()} /> : undefined} />
+      <Show when={neu()}><OfficeNeu projekt={pid()!} ordner={ordner()} onZu={() => setNeu(false)}
+        onFertig={(q) => { setNeu(false); void laden(true); if (imOffice(q)) void officeOeffnen(pid()!, q, () => void laden(true)); }} /></Show>
     </Show>
   );
 }

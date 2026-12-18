@@ -26,7 +26,7 @@ await a.goto(B); await a.locator('.st-raster').waitFor(); await a.waitForTimeout
 while (await a.locator('.fenster-hinter').count()) { await a.keyboard.press('Escape'); await a.waitForTimeout(300); const x = a.getByRole('button', { name: /Schließen|Später|Verstanden|Gesehen/ }).first(); if (await x.count()) await x.click().catch(() => {}); }
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option').first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Pläne und Dateien$/ }) }).first().click(); await a.waitForTimeout(800);
-await a.locator('.platz-links').getByText('Alle Dateien', { exact: true }).click(); await a.waitForTimeout(1500);
+await a.locator('.platz-links .ansichten-nav').getByRole('tab', { name: /^Dateien/ }).click(); await a.waitForTimeout(1500);
 const baum = a.locator('.alle-baum [role=tree]').first(); await baum.waitFor();
 const zu = baum.locator('[role=treeitem][aria-expanded=false]');
 ok(await zu.count() > 20, 'Äste zum Aufklappen da: ' + await zu.count());

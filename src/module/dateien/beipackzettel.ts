@@ -209,7 +209,7 @@ export const dateien: Beipackzettel = {
   }],
   // Arten ohne eigene App (Entscheidung E2, 27.11.2026) – „Schaden / Versicherung“ bleibt Sonstiges Dokument mit Ordnerwahl
   dokumentarten: [
-    { art: 'dokument', titel: 'Sonstiges Dokument', rolle: 'eingang', ansichten: ['dateien', 'alle', 'dokumente'], merkmale: [] },
+    { art: 'dokument', titel: 'Sonstiges Dokument', rolle: 'eingang', ansichten: ['alle', 'dokumente'], merkmale: [] },
     { art: 'bescheid', titel: 'Bescheid der Behörde', rolle: 'baugenehmigung',
       merkmale: ['baugenehmigung', 'gebührenbescheid', 'bescheid', 'zwangsgeld', 'bauzustandsbesichtigung', 'bauaufsicht', 'rechtsbehelfsbelehrung'] },
     { art: 'protokoll', titel: 'Protokoll', rolle: 'protokolle', merkmale: ['protokoll', 'baubesprechung', 'niederschrift', 'teilnehmer', 'verteiler'] },
@@ -218,8 +218,8 @@ export const dateien: Beipackzettel = {
     { art: 'skizze', titel: 'Skizze / Detail der Firma', rolle: 'plaene', merkmale: ['skizze', '\\bdetail\\b', 'werkplan', 'montageplan', 'maßstab'] },
   ],
   ansichten: [
-    { id: 'dateien', titel: 'Ordner', abschnitt: 'Dateien', zeichen: 'dateien', brauchtProjekt: true },
-    { id: 'alle', titel: 'Alle Dateien', abschnitt: 'Dateien', zeichen: 'liste', brauchtProjekt: true,
+    // „Ordner“ und „Alle Dateien“ zusammengelegt (Entscheidung 18.12.2026): Ordnerbaum links, die Liste mit allen Filtern, „Neu“ für Datei und Ordner
+    { id: 'alle', titel: 'Dateien', abschnitt: 'Dateien', zeichen: 'dateien', brauchtProjekt: true,
       hilfe: 'Alle Dateien des Projektordners mit allen Unterordnern – links filtern nach Art, Zeitraum und Ordner – mehrere Werte verknüpfen (ODER, UND), ein Klick auf einen Filter im Kasten schließt ihn aus (NICHT); oben suchen (Name oder Ordner) oder beim Tippen einen Filter vorschlagen lassen. Neueste zuerst. Ein Klick zeigt rechts die Datei, ein Doppelklick öffnet sie.' },
     { id: 'eingang', titel: 'Eingang (Scans)', abschnitt: 'Dateien', zeichen: 'datei_hoch',
       hilfe: 'Der Eingangsordner auf dem Dateiserver (Verwaltung → Ablage), z. B. Scans vom Kopierer: je Datei „Ablegen“ – erkannt wird wie beim Hineinziehen; danach wandert der Scan in den Unterordner „verarbeitet“.' },

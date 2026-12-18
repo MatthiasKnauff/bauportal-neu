@@ -122,8 +122,9 @@ const ws = await a.evaluate(() => new Promise((fertig) => { const s = new WebSoc
 ok(ws === 'hallo', `WebSocket /office geht durch die App zum Editor (${ws})`);
 
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Pläne und Dateien$/ }) }).click();
-await a.getByText('Schriftverkehr').first().dblclick();
-await a.getByRole('button', { name: 'Neu', exact: true }).click();
+// „Dateien“ (Ordner und Alle Dateien zusammengelegt, 18.12.2026): Ordner links wählen, „Neu → Datei“ legt dort an
+await a.locator('.alle-baum').getByText('Schriftverkehr').first().click(); await a.waitForTimeout(400);
+await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Datei', exact: true }).click();
 const d = a.getByRole('dialog', { name: 'Neue Datei' });
 ok(await d.getByRole('button', { name: 'Protokoll' }).count() === 2 && await d.getByRole('button', { name: 'Präsentation im Bürostil' }).count() === 1, 'Neue Datei: Briefarten mit Briefpapier und für vorgedrucktes Papier, dazu Tabelle/Präsentation');
 await d.getByRole('button', { name: 'Protokoll' }).nth(1).click();

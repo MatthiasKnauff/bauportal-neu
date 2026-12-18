@@ -40,7 +40,7 @@ ok(await a.locator('.kachelliste-eintrag', { hasText: 'Notiz.txt' }).count() ===
 ok(/Alle Dateien\s*1/.test(await a.locator('.alle-baum').innerText()), 'Ordnerbaum: oben „Alle Dateien“ (der Name des Ordners steht nicht noch einmal da)');
 // aus dem Projekt kopieren (Strg+C) und im eigenen Ordner einfügen (Strg+V) – über zwei Freigaben
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option').first().click(); await a.waitForTimeout(500);
-await a.locator('.platz-links .ansichten-nav').getByText('Alle Dateien', { exact: true }).click(); await a.waitForTimeout(2000);
+await a.locator('.platz-links .ansichten-nav').getByRole('tab', { name: /^Dateien/ }).click(); await a.waitForTimeout(2000);
 await a.locator('.kachelliste-eintrag', { hasText: 'Liste.txt' }).click(); await a.keyboard.press('Control+c');
 await a.locator('.platz-links').getByText('Mein Ordner', { exact: true }).click(); await a.waitForTimeout(2000);
 await a.locator('.kachelliste-eintrag', { hasText: 'Notiz.txt' }).click(); await a.keyboard.press('Control+v'); await a.waitForTimeout(2500);

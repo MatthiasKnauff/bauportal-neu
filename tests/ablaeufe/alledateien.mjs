@@ -39,10 +39,10 @@ await a.goto(B); await a.locator('.st-raster').waitFor(); await a.waitForTimeout
 while (await a.locator('.fenster-hinter').count()) { await a.keyboard.press('Escape'); await a.waitForTimeout(300); const x = a.getByRole('button', { name: /Schließen|Später|Verstanden|Gesehen/ }).first(); if (await x.count()) await x.click().catch(() => {}); }
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option').first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Pläne und Dateien$/ }) }).first().click(); await a.waitForTimeout(800);
-await a.locator('.platz-links').getByText('Alle Dateien', { exact: true }).click(); await a.waitForTimeout(1500);
+await a.locator('.platz-links .ansichten-nav').getByRole('tab', { name: /^Dateien/ }).click(); await a.waitForTimeout(1500);
 const baum = a.locator('.alle-baum');
 ok(/Fotos\s*2/.test(await baum.innerText()) && /Leer\s*0/.test(await baum.innerText()), 'Ordnerbaum mit Zahlen (mit Unterordnern), auch leere Ordner – ' + (await baum.innerText()).replace(/\s+/g, ' ').slice(0, 120));
-{ const nav = (await a.locator('.ansichten-nav').first().innerText()).replace(/\s+/g, ' '); ok(/Alle Dateien 3\b/.test(nav), 'links „Alle Dateien 3“ wie bisher – ' + nav.slice(0, 160)); }
+{ const nav = (await a.locator('.ansichten-nav').first().innerText()).replace(/\s+/g, ' '); ok(/Dateien 3\b/.test(nav) && !/Ordner Alle Dateien/.test(nav), 'links „Dateien 3“ – „Ordner“ und „Alle Dateien“ zusammengelegt (18.12.2026) – ' + nav.slice(0, 160)); }
 { const h = (await baum.locator('.baum-zeile').first().boundingBox()).height; ok(h < 60, `oberster Ordner ist eine Zeile, kein Vollbild-Rahmen (${Math.round(h)} px)`); }
 ok(/Stand \d\d\.\d\d\., \d\d:\d\d/.test(await a.locator('.zaehler').first().innerText()), 'Stand der Liste');
 // Leiste oben wie im bisherigen Bauportal (Wunsch 11.12.2026): Art mit Anzahl, Zeitraum, Liste/S/M/L
