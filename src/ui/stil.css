@@ -2947,7 +2947,8 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 .einladen-links .chip { display: inline-flex; align-items: center; gap: 4px; margin: 2px 4px 2px 0; }
 /* Pläne (Planversand wie bisher): Index als Marke, ältere Stände blass, Leiste der Auswahl unter der Tabelle */
 .pl-liste { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-.pl-liste > .tabelle-rahmen, .pl-liste > div:first-child { flex: 1; min-height: 0; }
+.pl-liste > .tabelle-rahmen, .pl-liste > div:first-child:not(.pl-knoepfe), .pl-liste > .pl-knoepfe + div { flex: 1; min-height: 0; }
+.pl-liste > .pl-knoepfe { flex: none; padding: 0 0 calc(6 * var(--px)); } .pl-liste > .pl-knoepfe:empty { display: none; }
 .pl-idx { display: inline-block; min-width: calc(26 * var(--px)); text-align: center; border-radius: calc(6 * var(--px)); padding: 0 calc(5 * var(--px)); font-weight: 700; border: 1px solid var(--akzent); color: var(--akzent); }
 .pl-idx.ohne { border-color: var(--rand); color: var(--text-still); font-weight: 500; }
 tr.pl-alt td { opacity: .7; font-size: .95em; }
@@ -3645,7 +3646,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .ml-ueber { margin-top: calc(12 * var(--px)); color: var(--text-still); font-weight: 600; letter-spacing: .04em; font-size: calc(11 * var(--px)); text-transform: uppercase; }
 .ml-wartet { display: flex; flex-direction: column; gap: calc(4 * var(--px)); font-size: calc(12.5 * var(--px)); color: var(--text-still); padding: calc(4 * var(--px)) calc(9 * var(--px)); }
 .ml-liste { display: flex; flex-direction: column; overflow: auto; background: var(--flaeche); }
-.ml-zeile { display: flex; flex-direction: column; gap: 2px; text-align: left; border: 0; border-bottom: 1px solid var(--rand); border-left: 3px solid transparent; background: none; font: inherit; color: var(--text-still); padding: calc(9 * var(--px)) calc(13 * var(--px)); cursor: pointer; }
+.ml-zeile { user-select: none; -webkit-user-select: none; display: flex; flex-direction: column; gap: 2px; text-align: left; border: 0; border-bottom: 1px solid var(--rand); border-left: 3px solid transparent; background: none; font: inherit; color: var(--text-still); padding: calc(9 * var(--px)) calc(13 * var(--px)); cursor: pointer; }
 .ml-zeile.mit-haken { position: relative; padding-left: calc(36 * var(--px)); } .ml-zeile > .auswahl-haken { position: absolute; left: calc(12 * var(--px)); top: calc(12 * var(--px)); }
 .ml-zeile.markiert { background: var(--akzent-hell); }
 .ml-zeile.neu { color: var(--text); } .ml-zeile.neu .ml-betreff { font-weight: 600; } .ml-zeile.an { background: var(--akzent-hell); border-left-color: var(--akzent); }

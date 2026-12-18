@@ -56,6 +56,13 @@ await mitte.locator('tbody tr:not([aria-hidden])', { hasText: 'Schnitt' }).evalu
 { const f = mitte.getByLabel('Titel filtern'); await f.fill('grundriss'); await a.waitForTimeout(300);
   ok((await reihen()).length === 1, 'Spaltenfilter Titel „grundriss“: ein Plan');
   await f.fill(''); await a.waitForTimeout(300); ok((await reihen()).length === 4, 'Spaltenfilter leer: wieder alle'); }
+// Filter-Knöpfe über der Liste (18.12.2026): Phase und Planart mit Anzahl; Spalten Phase und Planart ab Werk
+{ const k = mitte.locator('.pl-knoepfe');
+  ok(await k.getByRole('button', { name: /^Grundriss/ }).count() === 1 && await k.getByRole('button', { name: /^Schnitt/ }).count() === 1, 'Filter-Knöpfe: Planarten');
+  await k.getByRole('button', { name: /^Schnitt/ }).click(); await a.waitForTimeout(300);
+  ok((await reihen()).length === 1 && /Schnitt A-A/.test((await reihen())[0]), 'Knopf „Schnitt“: nur der Schnitt');
+  await k.getByRole('button', { name: /^Schnitt/ }).click(); await a.waitForTimeout(300); ok((await reihen()).length === 4, 'noch einmal: wieder alle');
+  ok(await mitte.getByRole('columnheader', { name: /^Phase/ }).count() >= 1 && await mitte.getByRole('columnheader', { name: /^Planart/ }).count() >= 1, 'Spalten Phase und Planart ab Werk'); }
 // ältere Stände
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Ältere Stände' }).click(); await a.waitForTimeout(300);
 R = await reihen();
@@ -67,7 +74,7 @@ await bef([{ objekt: 'skizzenstrich', art: 'anlegen', objektId: crypto.randomUUI
 await a.waitForTimeout(800);
 ok(/📌 markiert · [0-9.]+ · Matthias/.test((await reihen()).find((t) => /Schnitt A-A/.test(t)) ?? '') && !/📌/.test((await reihen()).find((t) => /Elektro OG/.test(t)) ?? ''), 'Planliste: Schnitt „📌 markiert · Datum · Matthias“, Elektroplan nicht markiert');
 // Gewerk von Hand (Karte rechts)
-await mitte.locator('tbody tr', { hasText: 'Schnitt A-A' }).click(); await a.waitForTimeout(400);
+await mitte.locator('tbody tr', { hasText: 'Schnitt A-A' }).locator('td').nth(1).click(); await a.waitForTimeout(400);   // auf die Plannummer (die Mitte der Zeile kann das Gewerk sein)
 const rechts = a.locator('.platz-rechts');
 await rechts.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: 'Rohbau', exact: true }).click(); await a.waitForTimeout(500);
 // Planfreigabe (08.12.2026): Prüfvermerk in der Karte – steht danach unter dem Titel in der Liste, gilt für diesen Index
@@ -174,6 +181,24 @@ await d.getByRole('button', { name: 'Aus dem Projektordner …' }).click();
   const t2 = await d.innerText();
   ok(/Schnitt A-A\.pdf/.test(t2) && /Foto als PDF\.pdf/.test(t2), 'beide Dateien stehen bei den Unterlagen'); }
 }
+// eingeladen zum Skizzieren auf einem Plan (18.12.2026): wer den Plan verlässt, kommt an seine Stelle in der Planliste – außer „Hier bleiben“
+{ await a.keyboard.press('Escape'); await a.waitForTimeout(300);
+  for (const d of await a.getByRole('dialog').all()) { const ab = d.getByRole('button', { name: 'Abbrechen' }); if (await ab.count()) await ab.first().click().catch(() => {}); }
+  await a.goto(B + '/?app=post'); await a.waitForTimeout(1200);
+  const ichId = (await snap()).benutzer.find((x) => x.werte.anmeldename === 'mk').id;
+  const einl = async () => bef([{ objekt: 'skizze_einladung', art: 'anlegen', objektId: crypto.randomUUID(), werte: { an: ichId, von: ichId, ziel: 'datei:9. Pläne/A526 5.1.3.1 Schnitt A-A.pdf', projekt: pr.id, name: 'A526 5.1.3.1 Schnitt A-A.pdf', zeit: new Date().toISOString() } }]);
+  await einl(); await a.waitForTimeout(1000);
+  await a.locator('.einladung-hinweis').getByRole('button', { name: 'Mitmachen' }).click(); await a.waitForTimeout(1200);
+  await a.getByRole('button', { name: 'Schließen' }).first().click(); await a.waitForTimeout(400);
+  const f = a.getByRole('dialog', { name: 'Zur Planliste?' });
+  ok(await f.count() === 1, 'Plan verlassen: Frage „Zur Planliste?“');
+  await f.getByRole('button', { name: 'Zur Planliste' }).click(); await a.waitForTimeout(2500);
+  ok(await a.getByRole('tab', { name: /^Pläne( \d+)?$/ }).getAttribute('aria-selected') === 'true' && /Schnitt A-A/.test(await a.locator('.platz-mitte tbody tr.gewaehlt, .platz-mitte tbody tr[aria-selected="true"]').first().innerText().catch(() => '')), 'in der Planliste, der Plan gewählt');
+  await einl(); await a.waitForTimeout(1000);
+  await a.locator('.einladung-hinweis').getByRole('button', { name: 'Mitmachen' }).click(); await a.waitForTimeout(1200);
+  await a.getByRole('button', { name: 'Schließen' }).first().click(); await a.waitForTimeout(400);
+  await a.getByRole('dialog', { name: 'Zur Planliste?' }).getByRole('button', { name: 'Hier bleiben' }).click(); await a.waitForTimeout(400);
+  ok(await a.getByRole('dialog', { name: 'Zur Planliste?' }).count() === 0, '„Hier bleiben“: kein Sprung'); }
 fs.rmSync(w, { recursive: true, force: true });
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();

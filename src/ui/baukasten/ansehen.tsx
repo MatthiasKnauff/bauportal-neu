@@ -17,11 +17,12 @@ import { MailText } from './mailtext';
 /** skizze: auf dieses PDF lässt sich skizzieren (E3, 27.11.2026) – die Striche liegen als eigene Ebene darauf (Ziel, Projekt). */
 /** vorschau: kleines Bild für die Reihe links (sonst das Foto selbst bzw. „PDF“) */
 export interface Ansehbar { url: string; name: string; typ: 'bild' | 'pdf' | 'mail'; skizze?: { projekt: string; ziel: string }; vorschau?: string }
-const [reihe, setReihe] = createSignal<{ l: Ansehbar[]; i: number } | null>(null);
-export const ansehen = (l: Ansehbar[], start = 0, mitSkizze = false) => {
+const [reihe, setReihe] = createSignal<{ l: Ansehbar[]; i: number; nachZu?: () => void } | null>(null);
+/** nachZu: nach dem Schließen (z. B. Eingeladene:r verlässt den Plan → zur Planliste, 18.12.2026) */
+export const ansehen = (l: Ansehbar[], start = 0, mitSkizze = false, nachZu?: () => void) => {
   if (!l.length) return;
   const i = Math.max(0, Math.min(l.length - 1, start));
-  setReihe({ l, i }); if (mitSkizze) setGleichSkizzieren(true);
+  setReihe({ l, i, nachZu }); if (mitSkizze) setGleichSkizzieren(true);
 };
 /** Der Pfad eines Plans im Projektordner aus dem Ziel der Skizze („datei:<pfad>“) – leer für Dokumente und alles andere. */
 const planPfadVon = (ziel: string) => (ziel.startsWith('datei:') && !ziel.startsWith('datei:dokument/') ? ziel.slice(6) : '');
@@ -51,7 +52,7 @@ export function dateiZeigen(liste: { name: string; url: string; laden: string; s
 export function Ansehen() {
   const jetzt = () => { const r = reihe(); return r ? r.l[r.i] : undefined; };
   const schritt = (d: -1 | 1) => { const r = reihe(); if (r && r.l[r.i + d]) { setSkizzieren(false); setReihe({ ...r, i: r.i + d }); } };
-  const zu = () => { setSkizzieren(false); setReihe(null); };
+  const zu = () => { const nach = reihe()?.nachZu; setSkizzieren(false); setReihe(null); nach?.(); };
   // Vergrößern wie bisher (ansehen.js): − / % / +, Strg+Mausrad, Doppelklick (100 % → größer, sonst eine Stufe zurück);
   // 100 % = auf Breite. Beim Blättern wieder 100 %.
   const [zoom, setZoom] = createSignal(1);

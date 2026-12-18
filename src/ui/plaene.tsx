@@ -12,7 +12,8 @@ import type { Zeile } from '../kern/befehl';
 import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
-import { LEER, artWeg, enthaeltDazu, erfuellt, umschalten, type Bedingung } from '../kern/filterbedingung';
+import { sprungAbholen } from './sprung';
+import { LEER, artWeg, enthaeltDazu, erfuellt, umschalten, werteIn, type Bedingung } from '../kern/filterbedingung';
 import { PLAN_EINSTELLUNG_ID, PLAN_FREIGABEN } from '../module/dateien/beipackzettel';
 import { PLANVERSAND_VORLAGE, PLOT_AB_WERK, firmaPasst, ohnePlaene, planOrdner, type PlotOptionen, planStaende, planStandText, planzeile, plotText, versandplan, type Datei, type Plan, type Stand } from '../module/dateien/planname';
 import { FilterLinks, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
@@ -49,7 +50,9 @@ const PLAENE: ObjektModell = {
     { name: 'nr', titel: 'Plan-Nr.', art: 'text', inListe: true, breite: 130 }, { name: 'index', titel: 'Index', art: 'text', inListe: true, breite: 64 },
     { name: 'titel', titel: 'Titel', art: 'text', inListe: true, breite: 420 }, { name: 'geaendert', titel: 'Datum', art: 'text', inListe: true, breite: 100 },
     { name: 'gewerk', titel: 'Gewerk', art: 'text', inListe: true, breite: 190 }, { name: 'freigabe', titel: 'Geprüft', art: 'text', breite: 130 } /* als Spalte wählbar; ab Werk steht der Prüfvermerk unter dem Titel */, { name: 'versendet', titel: 'Versendet', art: 'text', inListe: true, breite: 170 },
-    { name: 'phase', titel: 'Phase', art: 'text', breite: 140 }, { name: 'planart', titel: 'Planart', art: 'text', breite: 130 },
+    // Phase und Planart ab Werk als Spalten, dazu Geschoss / lfd. Nr. und Variante aus den Stellen der Plannummer (Wunsch 18.12.2026)
+    { name: 'phase', titel: 'Phase', art: 'text', inListe: true, breite: 140 }, { name: 'planart', titel: 'Planart', art: 'text', inListe: true, breite: 120 },
+    { name: 'geschoss', titel: 'Geschoss / lfd. Nr.', kurz: 'Geschoss', art: 'text', breite: 90 }, { name: 'variante', titel: 'Gebäudetyp / Variante', kurz: 'Variante', art: 'text', breite: 80 },
     { name: 'cad', titel: 'CAD', art: 'text', breite: 60 },
     { name: 'markiert', titel: 'Markiert', art: 'text', inListe: true, breite: 230 },   // wie bisher „📌 markiert“: wer auf dem Plan skizziert hat
     { name: 'staende', titel: 'Stände', art: 'text', inListe: true, breite: 64 },        // wie bisher ▸ n: ältere Stände dieses Plans aufklappen
@@ -168,9 +171,12 @@ export function PlaeneAnsicht(): JSX.Element {
   function zeileVon(z: Z): Zeile { const v = versendet(z.s)[0]; return { id: z.id, geloescht: false, werte: {
     nr: z.p.frei ? '' : [z.p.kennung, z.p.nr].filter(Boolean).join(' '), index: z.p.frei ? '' : z.s.index || '–', titel: z.alt ? `älterer Stand · ${z.p.titel}` : z.p.titel,
     geaendert: datum(z.s.pdf!.geaendert), gewerk: z.p.gewerk || 'ohne Gewerk', freigabe: z.p.frei ? '' : freigabeText(z.p, z.s.index), versendet: v ? `✓ ${datumText(v.datum)} ${v.an}` : '', phase: [z.p.phase, z.p.phaseName].filter(Boolean).join(' '),
-    planart: [z.p.planartName, z.p.geschoss].filter(Boolean).join(' '), cad: z.s.cad.length ? String(z.s.cad.length) : '',
+    planart: z.p.planartName, geschoss: z.p.geschoss || z.p.lfd, variante: z.p.variante, cad: z.s.cad.length ? String(z.s.cad.length) : '',
     markiert: markiert(z.s).map((x) => x.name).join(', '), staende: z.alt ? 'älterer Stand' : String(Math.max(0, z.p.staende.filter((s) => s.pdf).length - 1) || '') } }; }
   const zeilen = createMemo((): Zeile[] => treffer().map(zeileVon));
+  // Sprung auf einen Plan (Pfad seines PDFs, z. B. wer als Eingeladene:r den Plan verlässt, 18.12.2026): die Zeile wählen, sobald die Liste da ist
+  createEffect(() => { if (!alleZeilen().length) return; const s = sprungAbholen('plan_liste'); if (!s) return;
+    const z = untrack(alleZeilen).find((x) => x.s.pdf?.pfad === s.id); if (z) { setGewaehlt(z.id); if (!s.still) queueMicrotask(() => rahmen.detailsZeigen()); } });
   // Dateien auf einen Plan ziehen (wie bisher): abgelegt wird über den Ablegen-Dialog, vorgeschlagen ist der Ordner dieses Plans
   const aufPlan = (z: Zeile, f: File[]) => {
     if (!darf('dokument', 'schreiben')) { hinweis('Zum Ablegen fehlt dir das Recht.', { art: 'fehler' }); return; }
@@ -300,6 +306,10 @@ export function PlaeneAnsicht(): JSX.Element {
           <Show when={!stoerung()} fallback={<Mittetext text={stoerung()} />}>
             <Show when={daten()} fallback={<Mittetext text="Der Projektordner wird gelesen …" />}>
               <div class="pl-liste">
+                {/* Filter-Knöpfe (Wunsch 18.12.2026): Phase und Planart mit Anzahl – dieselbe Filterbedingung wie links */}
+                <div class="al-leiste pl-knoepfe"><For each={(['phase', 'planart'] as const).flatMap((k) => abschnitte().find((a) => a.titel === TITEL[k])?.eintraege.map((e) => ({ k, ...e })) ?? [])}>{(e) => {
+                  const w = e.id.slice(e.k.length + 1);
+                  return <button type="button" class="chip" classList={{ aktiv: werteIn(bed(), e.k).includes(w) }} title={`${TITEL[e.k]}: ${w}`} onClick={() => setBed(umschalten(bed(), e.k, w))}>{w} <small>{e.anzahl}</small></button>; }}</For></div>
                 <Tabelle zeileDateien={aufPlan} modell={PLAENE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest auswahl={auswahl} zelle={zelle} zeilenHoehe={84}
                   filter={spaltenText()} onFilter={(f, t) => setSpaltenText({ ...spaltenText(), [f]: t })}
                   onFilterFest={(f, t) => { if (t.trim()) setBed(enthaeltDazu(bed(), `f:${f}`, t)); setSpaltenText({ ...spaltenText(), [f]: '' }); }}

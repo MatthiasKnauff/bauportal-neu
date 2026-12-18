@@ -3,6 +3,8 @@
 // Versandstelle). Oder den Link kopieren bzw. per WhatsApp schicken. Wer den Link öffnet,
 // ist dabei: dieselben Striche, die Zeiger der anderen. Externe ohne Anmeldung (18.12.2026 wieder, über das Partnerportal): im selben
 // Fenster ein eigener, befristeter Link nur für diese Datei – sie skizzieren mit, laden den Plan herunter und löschen nur eigene Striche.
+import { rueckfrage } from './rueckfrage';
+import { springeZu } from './sprung';
 import { For, Show, createMemo, createResource, createSignal } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht, verweisname } from './unterbau/abgleich';
@@ -32,7 +34,10 @@ export function skizzeOeffnen(ziel: string, projekt: string, name: string): void
   else if (art === 'datei') {
     const pfad = rest.join(':');
     const url = pfad.startsWith('dokument/') ? `/api/dokument/original/${pfad.slice(9)}` : `/api/ablage/datei?projekt=${encodeURIComponent(projekt)}&pfad=${encodeURIComponent(pfad)}`;
-    ansehen([{ url, name, typ: 'pdf', skizze: { projekt, ziel } }], 0, true);
+    // ein Plan des Projektordners (Wunsch 18.12.2026): wer ihn verlässt, kommt an seine Stelle in der Planliste – außer er verneint die Frage
+    const zurListe = pfad.startsWith('dokument/') ? undefined : () => rueckfrage({ titel: 'Zur Planliste?', text: `„${name}“ in der Planliste zeigen?`, ja: 'Zur Planliste', nein: 'Hier bleiben',
+      tun: async () => springeZu('plan_liste', pfad, { projekt, modul: 'dateien', ansicht: 'plaene' }) });
+    ansehen([{ url, name, typ: 'pdf', skizze: { projekt, ziel } }], 0, true, zurListe);
   }
 }
 

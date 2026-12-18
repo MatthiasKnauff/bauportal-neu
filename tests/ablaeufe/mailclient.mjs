@@ -69,6 +69,10 @@ ok(await a.locator('.ml-zeile.neu', { hasText: 'Nachforderung' }).count() === 1 
   ok((await S()).eingang.find((x) => x.id === m2).werte.projekt === p.id, 'Mail per Drag & Drop aufs Register dem Projekt zugeordnet');
   await a.keyboard.press('Control+z'); await a.waitForTimeout(600);
   ok(!(await S()).eingang.find((x) => x.id === m2).werte.projekt, 'Rückgängig nimmt die Zuordnung zurück');
+  // nach Umschalt+Klick (Video 18.12.2026): kein markierter Text in den Zeilen – sonst zog der Browser den Text statt der Mail
+  const erste = a.locator('.ml-zeile').first(); await erste.click(); await z.click({ modifiers: ['Shift'] }); await a.waitForTimeout(200);
+  ok(await a.evaluate(() => String(getSelection() ?? '').trim() === ''), 'Umschalt+Klick markiert keinen Text');
+  await a.getByRole('button', { name: 'Auswahl aufheben' }).first().click(); await a.waitForTimeout(200);
 }
 // „gelesen“ nur über den Knopf (Mein Konto → Posteingang, 17.12.2026): Öffnen lässt die Mail ungelesen, der Knopf „Gelesen“ setzt es
 await bef('benutzer', 'aendern', ich.id, { mail_gelesen: 'knopf' }); await a.waitForTimeout(600);
