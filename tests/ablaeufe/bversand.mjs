@@ -78,10 +78,11 @@ ok(text.includes('bis 01.12.2026') && text.includes('bis 10.12.2026'), 'Text mit
 const dt = await d.innerText();
 ok(/\.pdf/.test(dt) && /\.X83/.test(dt), 'Anhänge PDF und X83 genannt');
 ok(new RegExp(`In den Postausgang \\(${ang.length}\\)`).test(dt), `alle ${ang.length} noch nicht Angeschriebenen angehakt`);
-// je Bieter:in (17.12.2026): ab Werk die erste Mail ausgefüllt, ◀ ▶ blättert, jede einzeln änderbar, „Vorlage für alle bearbeiten“
-ok(!text.includes('{anrede}') && /Mail an .* \(1 von \d+\)/.test(dt), 'ab Werk die Mail der ersten Bieter:in, Anrede eingesetzt');
-await d.getByRole('button', { name: 'Vorlage für alle bearbeiten' }).click(); await a.waitForTimeout(200);
-ok((await d.getByLabel('Text', { exact: true }).inputValue()).includes('{anrede}') && /Vorlage für alle/.test(await d.innerText()), 'Vorlage für alle: mit {anrede}');
+// je Bieter:in (17.12.2026): ◀ ▶ blättert, jede einzeln änderbar – ab Werk die Vorlage (Entscheidung 18.12.2026), „Mails ansehen“ zeigt die erste
+ok(text.includes('{anrede}') && /Vorlage für alle/.test(dt), 'ab Werk die Vorlage für alle: mit {anrede}');
+await d.getByRole('button', { name: 'Mails ansehen' }).click(); await a.waitForTimeout(200);
+ok(!(await d.getByLabel('Text', { exact: true }).inputValue()).includes('{anrede}') && /Mail an .* \(1 von \d+\)/.test(await d.innerText()), 'Mails ansehen: die erste Bieter:in, Anrede eingesetzt');
+await d.getByRole('button', { name: 'Vorherige Mail' }).click(); await a.waitForTimeout(200);
 await d.getByRole('button', { name: 'Nächste Mail' }).click(); await d.getByRole('button', { name: 'Nächste Mail' }).click(); await a.waitForTimeout(200);
 ok(/\(2 von \d+\)/.test(await d.innerText()), '▶ blättert zur zweiten Mail');
 const zweite = await d.locator('.mail-blaettern-titel b').innerText();

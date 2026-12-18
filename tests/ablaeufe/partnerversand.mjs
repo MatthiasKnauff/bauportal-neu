@@ -9,7 +9,7 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
-const s0 = await S(), lv = s0.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name));
+const s0 = await S(), lv = s0.lv.find((x) => !x.geloescht && x.werte.name === 'Malerarbeiten');
 const ang = s0.angebot.filter((x) => !x.geloescht && x.werte.lv === lv.id);
 await a.request.post(B + '/api/befehle', { data: { befehle: [
   ...ang.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'angebot', art: 'aendern', objektId: x.id, werte: { angeschrieben: null } })),

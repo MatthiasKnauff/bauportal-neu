@@ -238,7 +238,7 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
   const fuellen = (t: string, k?: Zeile) => Object.entries(k ? a.platzhalter?.(k.id) ?? {} : {}).reduce((x, [n, w]) => x.replaceAll(`{${n}}`, w), t.replaceAll('{anrede}', k ? anrede(k) : 'Sehr geehrte Damen und Herren,').replaceAll('{firma}', k ? String(k.werte.name ?? '') : ''));
   // Stellschraube jeEmpfaenger: eigens geänderte Mails je Kontakt; sonst gilt die Vorlage, ausgefüllt für die Empfänger:in
   const [eigene, setEigene] = createSignal<Record<string, { betreff: string; text: string }>>({});
-  const [zeige, setZeige] = createSignal<string | null>(null);   // Kontakt oder „vorlage“; ab Werk die erste Empfänger:in
+  const [zeige, setZeige] = createSignal<string>('vorlage');   // Kontakt oder „vorlage“; ab Werk die Vorlage (Entscheidung 18.12.2026 – vorher die erste Empfänger:in)
   const mailVon = (k: Zeile) => eigene()[k.id] ?? { betreff: fuellen(betreff().trim(), k), text: fuellen(text(), k) };
   const offen = () => (!a.jeEmpfaenger || zeige() === 'vorlage' ? null : mit().find((k) => k.id === zeige()) ?? mit()[0] ?? null);
   const stelle = () => { const k = offen(); return k ? mit().indexOf(k) : -1; };
@@ -296,7 +296,7 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
           </div>
           {/* Knöpfe immer in der Zeile darunter, der Pfeil ▶ steht ganz rechts – nichts springt beim Blättern (17.12.2026) */}
           <div class="reihe mail-blaettern-knoepfe">
-            <Show when={offen()} fallback={<button type="button" class="knopf klein" onClick={() => setZeige(null)}>Mails ansehen</button>}>
+            <Show when={offen()} fallback={<button type="button" class="knopf klein" onClick={() => setZeige(mit()[0]?.id ?? 'vorlage')}>Mails ansehen</button>}>
               <button type="button" class="knopf klein" onClick={() => setZeige('vorlage')}>Vorlage für alle bearbeiten</button></Show>
             <Show when={offen() && eigene()[offen()!.id]}><button type="button" class="knopf klein still" onClick={() => { const id = offen()!.id; setEigene((e) => { const n = { ...e }; delete n[id]; return n; }); }}>↺ wie die Vorlage</button></Show>
           </div>

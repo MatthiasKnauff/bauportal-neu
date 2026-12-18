@@ -2,6 +2,7 @@
 // ein Passwort, dann die Übersicht; jedes LV wird auf seiner Seite einzeln abgegeben, ohne zweite Anmeldung. Bieteransicht fürs Büro: dieselbe
 // Übersicht. Läuft nach f2.mjs
 import { chromium } from 'playwright';
+import { deckblattFuellen } from './deckblatt.mjs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -20,8 +21,10 @@ for (const l of lvs) {
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click(); await a.waitForTimeout(600);
 await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitForTimeout(500);
+// erst das erste LV öffnen (nach ava.mjs steht sonst „Malerarbeiten“ offen und ginge mit), dann das zweite mitverschicken
+await a.locator('.vr-lvwahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: new RegExp(lvs[0].name) }).first().click(); await a.waitForTimeout(300);
 await a.locator('.vr-lvwahl .auswahlliste-knopf').click();
-for (const l of lvs) await a.getByRole('checkbox', { name: new RegExp(`${l.name}.*mitverschicken`) }).check();
+await a.getByRole('checkbox', { name: new RegExp(`${lvs[1].name}.*mitverschicken`) }).check();
 await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 // Bieteransicht fürs Büro: die Übersicht mit beiden LVs
 { const [v] = await Promise.all([a.context().waitForEvent('page'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Bieteransicht' }).click()]);
@@ -29,6 +32,7 @@ await a.keyboard.press('Escape'); await a.waitForTimeout(400);
   ok(lvs.every((l) => t.includes(l.name)) && /einzeln ab/.test(t), 'Bieteransicht: Übersicht mit beiden LVs');
   await v.getByRole('link', { name: new RegExp(lvs[0].name) }).click(); await v.waitForLoadState();
   ok(/alle Leistungsverzeichnisse/.test(await v.locator('main').innerText()), 'Bieteransicht: LV-Seite mit dem Weg zurück'); await v.close(); }
+await deckblattFuellen(a, B, lvs.map((l) => l.id)); await a.waitForTimeout(600);   // fürs Deckblatt alles da – sonst fragt erst der Assistent (15.12.2026)
 await a.locator('.vm').getByRole('button', { name: /senden \(2 LVs\)/ }).click();
 const d = a.getByRole('dialog').filter({ hasText: '2 LVs' }).last(); await d.waitFor();
 await d.getByRole('button', { name: /In den Postausgang/ }).click(); await a.waitForTimeout(1200);
