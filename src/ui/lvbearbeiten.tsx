@@ -21,7 +21,7 @@ import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { ebeneAendern, elternTitel, ozSchluessel, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, positionsOzAendern, ozZerlegen, hinweisEinfuegen, hinweiseUmstellen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { ablageAus, type Ablage } from '../module/ava/kopierquelle';
+import { ablageAus, ausschreibenKennung, positionAusText, zeileAusLink, type Ablage } from '../module/ava/kopierquelle';
 import { lvAblage, setLvAblage, setLvZielfeld } from './kopierquelle';
 import { istZuschlag, summeGeschaetzt, zaehlt, zahl } from '../module/ava/rechnung';
 import { Dialog } from './baukasten/dialog';
@@ -56,7 +56,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, nachEigenemSchritt,
 import { eigenesLoeschen } from './baukasten/detailkarte';
 import { ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { LvArchiv, LvMarkiertLeiste, lvMarkierung } from './lvliste';
-import { darf, modell, neueKennung } from './unterbau/api';
+import { darf, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { bezugMoeglich, istHinweis, istText } from '../kern/lvarten';
 import { lvVergleich } from '../kern/oz';
@@ -574,6 +574,39 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     ausfuehrenMehrere(b, a.length === 1 ? 'Zeile einfügen' : `${a.length} Zeilen einfügen`);
     wahl.mehrere(b.ids!);
   };
+  // Text aus einer Internetseite (z. B. ausschreiben.de) per Drag & Drop ins LV (Wunsch 18.12.2026): eine neue Position hinter der Zeile, auf die
+  // losgelassen wird – erste Zeile Kurztext, der Rest Langtext (module/ava/kopierquelle). Dateien gehen weiter an den Import (ablageZiel).
+  const mitText = (e: DragEvent) => !!e.dataTransfer && e.dataTransfer.types.includes('text/plain') && !e.dataTransfer.types.includes('Files');
+  const textUeber = (e: DragEvent) => { if (!mitText(e) || !p.struktur || !schreiben() || gesperrt()) return; e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; };
+  const textFallen = (e: DragEvent) => {
+    if (!mitText(e) || !p.struktur || !schreiben() || gesperrt()) return;
+    e.preventDefault();
+    const dt = e.dataTransfer!, auf = (e.target as Element | null)?.closest<HTMLElement>('.lvt-zeile[data-id]')?.dataset.id ?? null, nach = auf ?? wahl.markiert() ?? endeDerEbene();
+    // ein Eintrag aus einem Katalogbaum (Link mit Titel, z. B. ausschreiben.de): Titel und Link – Ordner werden Gliederungspunkte
+    const url = dt.getData('text/uri-list').split(/\r?\n/).find((z) => z && !z.startsWith('#')) ?? '';
+    const a = url ? new DOMParser().parseFromString(dt.getData('text/html'), 'text/html').querySelector('a') : null;
+    const ziel = a?.getAttribute('href') || url;
+    const z = a ? zeileAusLink(a.textContent ?? '', ziel, [...a.querySelectorAll('img')].some((i) => /folder/i.test(i.getAttribute('src') ?? ''))) : null;
+    if (z) {
+      const k = z.titel ? null : ausschreibenKennung(ziel);
+      const anlegen = (werte: typeof z.werte, text: string) => { einfuegenAblage([{ titel: z.titel, oz: '', werte }], nach); hinweis(text, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
+      const name = `„${String(z.werte.kurztext).slice(0, 50)}“`;
+      if (z.titel) { anlegen(z.werte, `Gliederungspunkt ${name} angelegt.`); return; }
+      if (!k) { anlegen(z.werte, `Position ${name} angelegt – den Langtext gibt die Seite beim Ziehen nicht mit: dort den Text markieren und ziehen, oder über „Quelle ↗“ öffnen.`); return; }
+      // ausschreiben.de: Kurztext, Langtext und Einheit holt der Server (Entscheidung 18.12.2026)
+      void ruf<{ kurztext: string; langtext: string; einheit: string }>('/api/netz/ausschreiben', { url: ziel }).then(
+        (t) => anlegen({ ...z.werte, kurztext: t.kurztext || String(z.werte.kurztext), langtext: t.langtext, einheit: t.einheit },
+          `Position „${(t.kurztext || String(z.werte.kurztext)).slice(0, 50)}“ von ausschreiben.de übernommen${t.einheit ? '' : ' – Einheit noch eintragen'}.`),
+        (f: unknown) => anlegen(z.werte, `Position ${name} angelegt – den Text konnte das Bauportal nicht holen (${f instanceof Error ? f.message : 'Fehler'}): auf der Seite den Text markieren und ziehen.`));
+      return;
+    }
+    const text = dt.getData('text/plain');
+    if (url && text.trim() === url.trim()) { hinweis('Gezogen wurde nur ein Link ohne Text – auf der Seite den Text der Position markieren und ziehen.', { art: 'fehler' }); return; }
+    const w = positionAusText(text);
+    if (!w) return;
+    einfuegenAblage([{ titel: false, oz: '', werte: w }], nach);
+    hinweis(`Position „${String(w.kurztext).slice(0, 50)}“ aus dem gezogenen Text angelegt – Menge und Einheit noch eintragen.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+  };
   const [neuFenster, setNeuFenster] = createSignal(false);
   p.m.setNeu(() => setNeuFenster(true));   // „LV“ unter Neu: Womit anfangen? (statt der leeren Karte)
   if (p.struktur) {
@@ -833,7 +866,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   };
   const Art = (q: Zeile | undefined) => { const k = ART_KURZ[String(q?.werte.art ?? 'normal')] ?? 'N'; return <i class={`lvt-art a-${k}`} classList={{ nt: !!q?.werte.nachtrag || !!q?.werte.ergaenzung }} aria-hidden="true">{k === 'N' || k === 'H' ? '' : k}</i>; };
   return (
-    <div class="lvt" ref={flaeche} tabIndex={0} onKeyDown={taste} role="treegrid" aria-label="Leistungsverzeichnis">
+    <div class="lvt" ref={flaeche} tabIndex={0} onKeyDown={taste} role="treegrid" aria-label="Leistungsverzeichnis" onDragOver={textUeber} onDrop={textFallen}>
       <Show when={p.struktur}><LvExcelFenster /><LvAusDateiFenster /></Show>
       <Show when={ausBaukosten() && lv()}><AusBaukosten lv={lv()!} onZu={() => setAusBaukosten(false)} /></Show>
       <Show when={p.struktur && neuFenster() && projektId()}><NeuesLv projekt={projektId()!} onZu={() => setNeuFenster(false)} onFertig={(id, weg) => { lvWaehlen(p.m, id); setLvZu(false); if (weg === 'modell') setLvReiter('Bauteile'); }} /></Show>

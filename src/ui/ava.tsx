@@ -353,7 +353,8 @@ export function Quellverweis(p: { pos: Zeile }): JSX.Element {
     <Show when={h() || liste()} fallback={<span class="still-text">eingegeben (ohne Quelle)</span>}>
       <Show when={h()} fallback={<Show when={liste()}>{(l) => <button type="button" class="verweis" disabled={!l().da} title="Zur Liste springen"
         onClick={() => { listeWaehlen(String(p.pos.werte.projekt ?? ''), l().id); springeZu('tuerliste', l().id, { modul: 'ava', ansicht: l().gattung === 'fenster' ? 'fenster' : 'tueren' }); }}>{l().name}</button>}</Show>}>
-        {(x) => <button type="button" class="verweis" title={x().art === 'orca' || x().art === 'gaeb' ? 'Aus einer eingelesenen Datei (die Datei selbst wird nicht gespeichert)' : 'Die Quelle im Fenster öffnen'} onClick={() => void zeigen()}>{x().name}</button>}
+        {(x) => x().art === 'netz' && x().url ? <a class="verweis" href={x().url} target="_blank" rel="noopener noreferrer" title="Die Seite, aus der die Zeile gezogen wurde, in einem neuen Tab öffnen">Quelle ↗ {x().name}</a>
+          : <button type="button" class="verweis" title={x().art === 'orca' || x().art === 'gaeb' ? 'Aus einer eingelesenen Datei (die Datei selbst wird nicht gespeichert)' : 'Die Quelle im Fenster öffnen'} onClick={() => void zeigen()}>{x().name}</button>}
       </Show>
     </Show>
     <Show when={offen()}>{(o) => <Dialog titel={String(o().zeile?.werte.kurz ?? '') || o().titel} breite={640} onAbbrechen={() => setOffen(null)} knoepfe={<button type="button" class="knopf haupt" onClick={() => setOffen(null)}>Schließen</button>}>

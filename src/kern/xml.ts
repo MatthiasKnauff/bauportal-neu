@@ -5,7 +5,8 @@
 export interface XmlKnoten { name: string; attr: Record<string, string>; kinder: XmlKnoten[]; text: string }
 
 const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-const entitaeten = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
+/** HTML-/XML-Entitäten auflösen (auch im Browser und für HTML-Texte von Internetseiten, ausschreiben.de). */
+export const entitaeten = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
   e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENT[e] ?? m);
 const ohneNs = (n: string) => n.slice(n.indexOf(':') + 1);
 
