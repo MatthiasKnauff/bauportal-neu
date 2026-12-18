@@ -22,7 +22,7 @@ ok(/Nachfolger: 6 Fenster/.test(await a.locator('.bzp-abhaengig').innerText()), 
   await g.fill('Rohbau'); await g.press('Tab'); await a.waitForTimeout(300);
   await kk.locator('.feld', { hasText: /^Firma/ }).locator('.auswahlliste-knopf').click(); await a.waitForTimeout(200);
   const o = await a.getByRole('option').allInnerTexts();
-  ok(/Rohbau/.test(o.find((x) => !/keins/.test(x)) ?? ''), 'Firma: Firmen des Gewerks oben – ' + o.slice(0, 4).join(' | '));
+  ok(/Rohbau/.test(o.find((x) => !/^– .* –$/.test(x.trim())) ?? ''), 'Firma: Firmen des Gewerks oben – ' + o.slice(0, 4).join(' | '));
   await a.keyboard.press('Escape'); await a.keyboard.press('Control+z'); await a.waitForTimeout(300); }
 await a.screenshot({ path: '/tmp/pruef/bzpkarte.png' });
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));

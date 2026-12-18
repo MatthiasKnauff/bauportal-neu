@@ -440,8 +440,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   }
   /** Neue Zeile (wie bisher) direkt unter der markierten; ohne Markierung am Ende der Gliederungsebene, in der zuletzt gearbeitet wurde
    *  (sonst am Ende des LV). Ist zwischen den Nachbarn keine OZ frei, rücken die Positionen danach auf – ein Schritt zum Rückgängigmachen. */
-  const neu = (titel: boolean, art = 'normal', inZeile = true) => {   // inZeile: gleich in der Zeile den Kurztext tippen (nicht aus dem Eigenschaften-Fenster)
-    if (!schreiben() || !lv()) return;
+  const neu = (titel: boolean, art = 'normal', inZeile = true): string | undefined => {   // inZeile: gleich in der Zeile den Kurztext tippen (nicht aus dem Eigenschaften-Fenster); gibt die neue Kennung zurück
+    if (!schreiben() || !lv()) return undefined;
     const Z = zeilen(), id = neueKennung(), markiert = wahl.markiert();
     const ebene = letzteEbene() && Z.some((z) => z.id === letzteEbene()) ? letzteEbene() : [...Z].reverse().find((z) => z.titel)?.id ?? null;
     const oz = titel ? einfuegeStelle(Z, markiert ?? Z[Z.length - 1]?.id ?? null, true, maske(), id)
@@ -451,6 +451,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       { objekt: 'lv_position', art: 'anlegen', objektId: id, werte: { ...vomTitel(Z, oz.get(id)!), projekt: lv()!.werte.projekt ?? null, lv: lv()!.id, oz: oz.get(id)!, art: titel ? 'titel' : art, kurztext: titel ? 'Neuer Gliederungspunkt' : istHinweis(art) ? 'Neuer Hinweistext' : 'Neue Position', menge: null, einheit: titel || istHinweis(art) ? '' : 'Stk', ep: null } },
       ...[...oz].filter(([k]) => k !== id).map(([k, v]) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: k, werte: { oz: v } }))], titel ? 'Gliederungspunkt einfügen' : istHinweis(art) ? 'Hinweistext einfügen' : 'Position einfügen');
     setLvZu(false); wahl.setMarkiert(id); if (inZeile) queueMicrotask(() => bearbeiten(id, 'kurztext', undefined, true));
+    return id;
   };
   /** Neuer Gliederungspunkt eine Ebene unter der markierten Zeile – gewählte Positionen kommen hinein (wie bisher). */
   const gliederung = () => {
@@ -646,7 +647,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const eigenschaften = (id: string) => {
     zeigen(id);
     positionsfenster(id, { reihe: lvReihe, onEintrag: zeigen,
-      neu: schreiben() && p.struktur ? (nach) => { wahl.setMarkiert(nach); neu(false, 'normal', false); return wahl.markiert() ?? undefined; } : undefined });
+      neu: schreiben() && p.struktur ? (nach) => { wahl.setMarkiert(nach); return neu(false, 'normal', false); } : undefined });
   };
   // Doppelklick wie bisher (ava-bearbeiten.js, ava-auftraege.js): Position → Eigenschaften (bzw. die Stellschraube), Gliederungspunkt → seine Eigenschaften.
   // Ein Feld ändern: Zelle anklicken und tippen, F2 oder Enter.

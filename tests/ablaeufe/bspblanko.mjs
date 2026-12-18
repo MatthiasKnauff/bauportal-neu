@@ -7,7 +7,7 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 const S = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
-const lv = S.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name)), an = S.angebot.find((x) => !x.geloescht && x.werte.lv === lv.id);
+const lv = S.lv.find((x) => !x.geloescht && x.werte.name === 'Malerarbeiten'), an = S.angebot.find((x) => !x.geloescht && x.werte.lv === lv.id);
 const id = crypto.randomUUID();
 const rr = await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'besprechung', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt, lv: lv.id, angebot: an.id, bieter: 'Farben Abel GmbH', gewerke: 'Malerarbeiten', rechtsform: 'GmbH, Essen', ergebnis: 'Alles klar' } }] } }); 
 const r = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.besprechung_blanko', objekt: id } });

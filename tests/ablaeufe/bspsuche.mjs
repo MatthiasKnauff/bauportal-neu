@@ -10,7 +10,7 @@ await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').c
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 let S = await snap();
 const bef = (b) => a.request.post(B + '/api/befehle', { data: { befehle: b.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, ...x })) } });
-const lv = S.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name)), an = S.angebot.find((x) => !x.geloescht && x.werte.lv === lv.id);
+const lv = S.lv.find((x) => !x.geloescht && x.werte.name === 'Malerarbeiten'), an = S.angebot.find((x) => !x.geloescht && x.werte.lv === lv.id);
 const firma = S.kontakt.find((x) => x.id === an.werte.bieter).werte.name;
 await bef([{ objekt: 'ablage', art: 'aendern', objektId: '00000000-0000-4000-8000-0000000ab1a6', werte: { freigabe: '\\\\127.0.0.1:4456\\projekte', benutzer: 'bauportal' } },
   { objekt: 'projekt', art: 'aendern', objektId: lv.werte.projekt, werte: { ordner: '2026-01 Musterprojekt' } }]);

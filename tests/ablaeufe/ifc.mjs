@@ -102,7 +102,7 @@ const nf = a.getByRole('dialog'); await nf.getByText(/als Raum annehmen/).waitFo
 ok(Number((await nf.getByLabel(/^Fläche/).inputValue()).replace(',', '.')) > 11, 'Neu-Fenster mit der Fläche: ' + await nf.getByLabel(/^Fläche/).inputValue());
 await nf.getByLabel(/^Bezeichnung/).fill('Bad'); await nf.getByRole('button', { name: 'Anlegen' }).click();
 await a.locator('.grundriss-bild g.gr-raum[data-flaeche].an').waitFor();
-ok(await frei.count() === 0 && /Bad/.test(await a.locator('.platz-rechts').innerText()), 'angenommen: Raum „Bad“, rechts seine Karte');
+ok(await frei.count() === 0 && await a.locator('.platz-rechts').getByLabel(/^Bezeichnung/).inputValue() === 'Bad', 'angenommen: Raum „Bad“, rechts seine Karte');
 console.log(fehler.length ? 'Fehler:\n' + fehler.join('\n') : 'keine JavaScript-Fehler');
 if (fehler.length) process.exitCode = 1;
 await br.close();

@@ -18,8 +18,9 @@ await knopf('Lösen').click().catch(() => {}); await a.waitForTimeout(300);
 ok(await knopf('Lösen').isDisabled(), 'Lösen: keine Verknüpfung mehr an der Kopie');
 await knopf('Verknüpfen').click(); await a.waitForTimeout(300);
 ok(!(await knopf('Lösen').isDisabled()), 'Verknüpfen: Kopie folgt der Leistung darüber');
-// Kopieren, Ausschneiden, Einfügen stehen im Kontextmenü (Menüleiste wie in der Ausschreibung, 27.11.2026)
-const kontext = async (t) => { await a.locator('.bzp-zeile.gewaehlt').first().click({ button: 'right' }); await a.locator('.kontextmenue').getByRole('menuitem', { name: t, exact: true }).click(); };
+// Kopieren, Ausschneiden, Einfügen stehen im Kontextmenü (Menüleiste wie in der Ausschreibung, 27.11.2026) –
+// seit 10.12.2026 im Untermenü „Bearbeiten ▸“ (höchstens 9 Punkte je Menü)
+const kontext = async (t) => { await a.locator('.bzp-zeile.gewaehlt').first().click({ button: 'right' }); await a.locator('.kontextmenue').getByRole('menuitem', { name: /^Bearbeiten/ }).click(); await a.locator('.kontextmenue').getByRole('menuitem', { name: t, exact: true }).click(); };
 await kontext('Kopieren'); await kontext('Einfügen darunter'); await a.waitForTimeout(400);
 ok(await a.locator('.bzp-zeile').count() === n0 + 2, 'Kopieren und Einfügen');
 await kontext('Ausschneiden'); await a.waitForTimeout(400);
