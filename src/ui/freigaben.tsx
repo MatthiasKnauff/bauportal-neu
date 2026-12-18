@@ -34,9 +34,10 @@ export const partnerLink = (schluessel: string) => `${partnerAdresse()}/partner/
 const plus = (monate: number) => { const d = new Date(); d.setMonth(d.getMonth() + monate); return d.toLocaleDateString('sv'); };
 
 /** Einen Link per Mail schicken – über den einen Mail-Dialog (zentrale Versandstelle). */
-const freigabeSenden = (f: { werte: Record<string, Wert> }, titel: string, projekt: string) => mailSchreiben({ titel: `${titel} senden`, projekt, ids: f.werte.kontakt ? [String(f.werte.kontakt)] : [],
+export const freigabeSenden = (f: { werte: Record<string, Wert> }, titel: string, projekt: string, freie: string[] = []) => mailSchreiben({ titel: `${titel} senden`, projekt, ids: f.werte.kontakt ? [String(f.werte.kontakt)] : [], freie,
   betreff: `${titel} ${verweisname('projekt', projekt)}`,
-  text: f.werte.inhalt === 'vergabe' ? `{anrede}\n\nüber diesen Link sehen Sie unseren Vergabevorschlag und können die Vergabe dort freigeben oder eine Rückfrage stellen. Beim ersten Aufruf legen Sie ein Passwort fest${f.werte.gueltig_bis ? `; der Link gilt bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n{signatur}`
+  text: f.werte.inhalt === 'skizze' ? `{anrede}\n\nüber diesen Link öffnen Sie den ${titel} und können darin einzeichnen – ohne Anmeldung${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}. Ihre Striche sehen wir im Büro; den Plan können Sie dort auch herunterladen:\n\n${partnerLink(String(f.werte.schluessel))}`
+  : f.werte.inhalt === 'vergabe' ? `{anrede}\n\nüber diesen Link sehen Sie unseren Vergabevorschlag und können die Vergabe dort freigeben oder eine Rückfrage stellen. Beim ersten Aufruf legen Sie ein Passwort fest${f.werte.gueltig_bis ? `; der Link gilt bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n{signatur}`
   : `{anrede}\n\nüber diesen Link sehen Sie den ${titel} – ohne Anmeldung, ${f.werte.art === 'fest' ? 'im Stand vom ' + datum(f.werte.erstellt) : 'immer im aktuellen Stand'}${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` });
 
 export function FreigebenFenster() {

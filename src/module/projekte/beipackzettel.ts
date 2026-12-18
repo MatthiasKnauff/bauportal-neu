@@ -177,7 +177,10 @@ export const version: ObjektModell = {
 export const FREIGABE_INHALTE = [{ wert: 'bauzeitenplan', titel: 'Terminplan' }, { wert: 'angebot', titel: 'Online-Angebot' },
   { wert: 'vergabe', titel: 'Vergabevorschlag zur Freigabe' },
   // 14.12.2026: ein Link für alle LVs einer Firma aus dem gemeinsamen Versand (ziel: die Links je LV „a,b“) – Passwort und Anmeldung gelten für alle
-  { wert: 'angebote', titel: 'Online-Angebot, mehrere LVs' }];   // 08.12.2026: die Bauherr:in gibt die Vergabe online frei (ziel: das LV)
+  { wert: 'angebote', titel: 'Online-Angebot, mehrere LVs' },
+  // 18.12.2026 (wieder, Neuanfang 06.12. hatte es gestrichen): ein Plan aus dem Projektordner zum Einzeichnen für Externe ohne Anmeldung
+  // (ziel: {pfad, name}); Striche kommen als Eingänge, Plan und Striche gehen in den Spiegel
+  { wert: 'skizze', titel: 'Plan zum Einzeichnen' }];   // 08.12.2026: die Bauherr:in gibt die Vergabe online frei (ziel: das LV)
 export const freigabe: ObjektModell = {
   name: 'freigabe', titel: 'Freigabe', titelMehrzahl: 'Freigaben', anzeigeFeld: 'name', projektFeld: 'projekt', sortierFeld: 'erstellt',
   rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] },

@@ -18,14 +18,17 @@ import { DATEI_HOECHSTENS } from './maildatei';   // die größte Datei, die als
 export const SPIEGEL: Record<string, string> = {
   o_buero: 'id', kern_buerodatei: 'name', o_projekt: 'id', o_freigabe: 'id',
   o_version: 'id', o_vorgang: 'id', o_verknuepfung: 'id', o_zeitplan: 'id', o_freier_tag: 'id', o_lv: 'id', o_lv_position: 'id', o_angebot: 'id', o_angebot_preis: 'id',
+  o_skizzenstrich: 'id',   // Plan zum Einzeichnen (18.12.2026): die Striche auf den freigegebenen Plänen
 };
 
 /** Schlüssel der Dateien im Spiegel: der Bauzeitenplan als PDF je Freigabe, die Unterlagen des Auftrags je Angebot. */
 export const dateiSchluessel = { plan: (freigabe: string) => `p${freigabe}`, vergabe: (freigabe: string) => `v${freigabe}`, unterlage: (art: Unterlage, angebot: string) => `u${art}-${angebot}`,
   /** eine Datei aus dem Mailclient, als Link verschickt – sie bleibt, solange der Link gilt (danach fehlt sie in „behalten“ und geht) */
-  mail: (id: string) => `m${id}` };
+  mail: (id: string) => `m${id}`,
+  /** der Plan einer Freigabe „Plan zum Einzeichnen“ */
+  skizze: (freigabe: string) => `s${freigabe}` };
 // a<LV>: die Liste der Unterlagen eines LV (Name je Datei), a<LV>-<Dokument>: eine davon
-const SCHLUESSEL = new RegExp(`^((p|v|m|a|u(${UNTERLAGEN.map((u) => u.art).join('|')})-)[0-9a-f-]{36}|[fa][0-9a-f-]{36}-[0-9a-f-]{36})$`);
+const SCHLUESSEL = new RegExp(`^((p|v|m|a|s|u(${UNTERLAGEN.map((u) => u.art).join('|')})-)[0-9a-f-]{36}|[fa][0-9a-f-]{36}-[0-9a-f-]{36})$`);
 
 const ordner = () => path.join(process.env.DATEN_PFAD ?? '/data', 'partnerportal');
 const datei = (s: string) => path.join(ordner(), s);
@@ -48,6 +51,7 @@ export function dateienAusDemSpiegel(): Partnerdateien {
     lvUnterlagen: async (lv) => liste(lv),
     lvUnterlage: async (lv, k) => { const u = LV_UNTERLAGE_SCHLUESSEL.test(k) ? liste(lv).find((x) => x.schluessel === k) : undefined;
       return u && existsSync(datei(k)) ? { name: u.name, daten: readFileSync(datei(k)) } : null; },
+    skizze: async (freigabe) => (existsSync(datei(dateiSchluessel.skizze(freigabe))) ? readFileSync(datei(dateiSchluessel.skizze(freigabe))) : null),
   };
 }
 

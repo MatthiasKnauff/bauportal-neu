@@ -60,7 +60,7 @@ export function strichPfad(s: Strich, dicke: number, bild: BildAdresse = bildImB
     return `<image href="${sicher(bild(s.bild ?? ''))}" x="${zahl(x)}" y="${zahl(y)}" width="${zahl(w)}" height="${zahl(h)}" preserveAspectRatio="xMinYMax meet"/>`
       + (s.text ? `<text x="${zahl(x)}" y="${zahl(y + h + dicke * 3.7)}" fill="#333" font-size="${zahl(dicke * 4)}" font-family="sans-serif">${sicher(s.text)}</text>` : '');
   }
-  if (s.form === 'wolke') return `<path d="${wolkeBogen(a, b, dicke).map(([p0, p1, r], i) => `${i ? '' : `M${zahl(p0[0])},${zahl(p0[1])} `}A${zahl(r)},${zahl(r)} 0 0 1 ${zahl(p1[0])},${zahl(p1[1])}`).join(' ')}" ${linie}/>`;
+  if (s.form === 'wolke') return `<path d="${wolkeBogen(a, b, dicke).map(([p0, p1, r], i) => `${i ? '' : `M${zahl(p0[0])},${zahl(p0[1])} `}A${zahl(r)},${zahl(r)} 0 1 1 ${zahl(p1[0])},${zahl(p1[1])}`).join(' ')}" ${linie}/>`;
   if (s.form === 'rechteck') return `<rect x="${zahl(Math.min(a[0], b[0]))}" y="${zahl(Math.min(a[1], b[1]))}" width="${zahl(Math.abs(b[0] - a[0]))}" height="${zahl(Math.abs(b[1] - a[1]))}" ${linie}/>`;
   if (s.form === 'marker') return `<path d="${s.punkte.map((p, i) => `${i ? 'L' : 'M'}${zahl(p[0])},${zahl(p[1])}`).join(' ')}" fill="none" stroke="${f}" stroke-opacity=".35" stroke-width="${zahl(dicke * 6)}" stroke-linecap="round" stroke-linejoin="round"/>`;
   if (s.form === 'pfeil' || s.form === 'kreuz') return `<path d="${strichLinien(s, dicke).map((z) => z.map((p, i) => `${i ? 'L' : 'M'}${zahl(p[0])},${zahl(p[1])}`).join(' ')).join(' ')}" ${linie}/>`;
@@ -130,11 +130,11 @@ export function strichLinien(s: Strich, dicke: number): [number, number][][] {
     return [Array.from({ length: 49 }, (_, i): [number, number] => [cx + rx * Math.cos((i / 48) * 2 * Math.PI), cy + ry * Math.sin((i / 48) * 2 * Math.PI)])];
   }
   if (s.form === 'rechteck') return [[[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]], [a[0], a[1]]]];
-  if (s.form === 'wolke') return [wolkeBogen(a, b, dicke).flatMap(([p0, p1, r], i) => {   // jeder Bogen als kurzer Linienzug (nach außen gewölbt)
+  if (s.form === 'wolke') return [wolkeBogen(a, b, dicke).flatMap(([p0, p1, r], i) => {   // jeder Bogen als kurzer Linienzug: der große Bogen nach außen
     const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2, dx = p1[0] - p0[0], dy = p1[1] - p0[1], l = Math.hypot(dx, dy) || 1, h = Math.sqrt(Math.max(0, r * r - (l / 2) ** 2));
-    const cx = mx - (dy / l) * h, cy = my + (dx / l) * h, w0 = Math.atan2(p0[1] - cy, p0[0] - cx); let w1 = Math.atan2(p1[1] - cy, p1[0] - cx);
-    if (w1 < w0) w1 += 2 * Math.PI;
-    return Array.from({ length: 9 }, (_, k): [number, number] => [cx + r * Math.cos(w0 + ((w1 - w0) * k) / 8), cy + r * Math.sin(w0 + ((w1 - w0) * k) / 8)]).slice(i ? 1 : 0);
+    const cx = mx + (dy / l) * h, cy = my - (dx / l) * h, w0 = Math.atan2(p0[1] - cy, p0[0] - cx);   // Mitte außen (Umlauf im Uhrzeigersinn)
+    let w1 = Math.atan2(p1[1] - cy, p1[0] - cx); while (w1 <= w0) w1 += 2 * Math.PI;   // wachsender Winkel = Uhrzeigersinn auf dem Bildschirm, wie im SVG
+    return Array.from({ length: 13 }, (_, k): [number, number] => [cx + r * Math.cos(w0 + ((w1 - w0) * k) / 12), cy + r * Math.sin(w0 + ((w1 - w0) * k) / 12)]).slice(i ? 1 : 0);
   })];
   if (s.form === 'kreuz') { const g = dicke * 5; return [[[a[0] - g, a[1] - g], [a[0] + g, a[1] + g]], [[a[0] + g, a[1] - g], [a[0] - g, a[1] + g]]]; }
   if (s.form === 'pfeil') {   // Spitze am Ende des Zugs
@@ -147,16 +147,25 @@ export function strichLinien(s: Strich, dicke: number): [number, number][][] {
   return [s.punkte];
 }
 
-/** Die Wolke: um das Rechteck aus a und b reihum Bögen (Anfang, Ende, Halbmesser), im Uhrzeigersinn, nach außen gewölbt – je Seite gleich lange
- *  Bögen von etwa zwölf Linienbreiten. Dieselben Bögen für die Anzeige (SVG) und das PDF (strichLinien). */
+/** Die Wolke (Wunsch 18.12.2026: „wolkiger, nicht ein Rechteck mit Wellen“): rundliche Bauschen reihum auf einem stark abgerundeten Umriss
+ *  innerhalb des aufgezogenen Rechtecks – je Bausch ein großer Bogen nach außen (mehr als ein Halbkreis), abwechselnd groß und kleiner, im
+ *  Uhrzeigersinn. Liefert je Bausch (Anfang, Ende, Halbmesser); dieselben Bögen für die Anzeige (SVG) und das PDF (strichLinien). */
 export function wolkeBogen(a: [number, number], b: [number, number], dicke: number): [[number, number], [number, number], number][] {
-  const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]), soll = dicke * 12;
-  const ecken: [number, number][] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], aus: [[number, number], [number, number], number][] = [];
-  for (let k = 0; k < 4; k++) {
-    const [p, q] = [ecken[k]!, ecken[k + 1]!], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (!l) continue;
-    const n = Math.max(1, Math.round(l / soll)), r = (l / n) * 0.6;   // Halbmesser etwas größer als der halbe Bogen: deutlich gewölbt
-    for (let i = 0; i < n; i++) aus.push([[p[0] + ((q[0] - p[0]) * i) / n, p[1] + ((q[1] - p[1]) * i) / n], [p[0] + ((q[0] - p[0]) * (i + 1)) / n, p[1] + ((q[1] - p[1]) * (i + 1)) / n], r]);
-  }
+  const soll = dicke * 18, w = Math.abs(b[0] - a[0]), hh = Math.abs(b[1] - a[1]);
+  const ein = Math.min(soll * 0.45, w / 4, hh / 4);   // so weit eingerückt, dass die Bauschen etwa am Rechteck enden
+  const x0 = Math.min(a[0], b[0]) + ein, x1 = Math.max(a[0], b[0]) - ein, y0 = Math.min(a[1], b[1]) + ein, y1 = Math.max(a[1], b[1]) - ein;
+  const rad = Math.min(x1 - x0, y1 - y0) * 0.35;
+  // der Umriss als feiner Linienzug: abgerundetes Rechteck, oben links beginnend, im Uhrzeigersinn
+  const zug: [number, number][] = [];
+  const ecke = (cx: number, cy: number, von: number) => { for (let k = 0; k <= 8; k++) { const t = von + (k / 8) * (Math.PI / 2); zug.push([cx + rad * Math.cos(t), cy + rad * Math.sin(t)]); } };
+  ecke(x1 - rad, y0 + rad, -Math.PI / 2); ecke(x1 - rad, y1 - rad, 0); ecke(x0 + rad, y1 - rad, Math.PI / 2); ecke(x0 + rad, y0 + rad, Math.PI); zug.push(zug[0]!);
+  const len: number[] = [0]; for (let k = 1; k < zug.length; k++) len.push(len[k - 1]! + Math.hypot(zug[k]![0] - zug[k - 1]![0], zug[k]![1] - zug[k - 1]![1]));
+  const ganz = len.at(-1)!; if (!ganz) return [];
+  const bei = (d: number): [number, number] => { let k = 1; while (k < len.length - 1 && len[k]! < d) k++; const t = (d - len[k - 1]!) / ((len[k]! - len[k - 1]!) || 1); return [zug[k - 1]![0] + (zug[k]![0] - zug[k - 1]![0]) * t, zug[k - 1]![1] + (zug[k]![1] - zug[k - 1]![1]) * t]; };
+  const muster = [1, 0.72, 0.88], n = Math.max(6, Math.round(ganz / (soll * 0.87)));   // abwechselnd große und kleinere Bauschen
+  const gew = Array.from({ length: n }, (_, i) => muster[i % 3]!), summe = gew.reduce((x, y) => x + y, 0);
+  const aus: [[number, number], [number, number], number][] = []; let d = 0;
+  for (const g of gew) { const e = d + (g / summe) * ganz, p = bei(d), q = bei(e); aus.push([p, q, Math.hypot(q[0] - p[0], q[1] - p[1]) * 0.52]); d = e; }
   return aus;
 }
 

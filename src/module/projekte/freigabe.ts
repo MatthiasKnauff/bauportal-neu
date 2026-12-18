@@ -33,3 +33,13 @@ export function neuerSchluessel(): string {
   const b = new Uint8Array(24); crypto.getRandomValues(b);
   return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+
+/** Plan zum Einzeichnen (18.12.2026): die eine Datei im Projektordner – nichts mit „..“, nur PDF; null: taugt nicht. */
+export interface FreigabeDatei { pfad: string; name: string }
+export function skizzeDatei(f: Werte): FreigabeDatei | null {
+  let d: unknown = null;
+  try { d = JSON.parse(String(f.ziel || 'null')); } catch { return null; }
+  if (!d || typeof d !== 'object') return null;
+  const { pfad, name } = d as Record<string, unknown>;
+  return typeof pfad === 'string' && typeof name === 'string' && pfad && !pfad.split(/[\\/]+/).includes('..') && /\.pdf$/i.test(pfad) ? { pfad, name } : null;
+}

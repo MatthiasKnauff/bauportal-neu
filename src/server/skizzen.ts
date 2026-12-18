@@ -15,7 +15,9 @@ export interface StrichNachAussen { id: string; eigen: boolean; von: string | nu
 /** Alle Striche eines Ziels (älteste zuerst); eigen: ob der Strich zur Anfragenden gehört. */
 export async function stricheAuf(db: Db, register: Modulregister, projekt: string, ziel: string, eigen: (w: Record<string, unknown>) => boolean): Promise<StrichNachAussen[]> {
   const m = register.modell('skizzenstrich')!;
-  const zeilen = (await db.query(`select s.*, coalesce(b.name, f.name) as zeichner from o_skizzenstrich s
+  // Name: die Benutzer:in, sonst der beim Öffnen eingetragene Name der externen Person, sonst „Für wen“ der Freigabe (im Spiegel des
+  // Partnerportals gibt es keine Benutzer – Striche des Büros tragen dort keinen Namen)
+  const zeilen = (await db.query(`select s.*, coalesce(b.name, nullif(s.partner_name, ''), f.name) as zeichner from o_skizzenstrich s
     left join o_benutzer b on b.id = s.von left join o_freigabe f on f.id = s.partner
     where s.projekt = $1 and s.ziel = $2 and not s.geloescht order by s.zeit, s.id`, [projekt, ziel])).rows;
   return zeilen.map((z) => {

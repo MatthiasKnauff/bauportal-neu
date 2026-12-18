@@ -2,6 +2,9 @@
 // Verwaltung → Partnerportal eine Adresse eingetragen und mit „Verbinden“ ein Schlüssel ausgetauscht (server/partnerschluessel.ts), schickt das
 // Bauportal alle 30 Sekunden, was freigegeben ist (Terminpläne, Online-Angebote), und holt die Eingänge ab. Nur das Bauportal
 // ruft an – der Server des Partnerportals kann das Bauportal nicht erreichen. Links auf /partner/… leitet das Bauportal dann dorthin.
+import { skizzeDatei } from '../module/projekte/freigabe';
+import { dateiZiel } from '../kern/skizze';
+import { dateiStand } from './ablage';
 import { createHash } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { heuteIso } from '../kern/datum';
@@ -9,7 +12,7 @@ import { PARTNERPORTAL_ID } from '../module/verwaltung/beipackzettel';
 import { type Db } from './db';
 import { werteAus } from './druck';
 import { pdfAus, pdfVon } from './druck';
-import { bauzeitenplanSeite, UNTERLAGEN, unterlageSeite, fotoSchluessel, positionsFotos, vergabeSeite, lvUnterlagenDokumente, lvUnterlageSchluessel, lvUnterlagenListe } from './partner';
+import { skizzePlan, bauzeitenplanSeite, UNTERLAGEN, unterlageSeite, fotoSchluessel, positionsFotos, vergabeSeite, lvUnterlagenDokumente, lvUnterlageSchluessel, lvUnterlagenListe } from './partner';
 import { eingaengeVerarbeiten } from './partnereingang';
 import { dateiSchluessel } from './partnerspiegel';
 import { mailLinks } from './maildatei';
@@ -60,7 +63,7 @@ const sha = (x: string | Buffer) => createHash('sha256').update(x).digest('hex')
 /** Was der Spiegel bekommt: die Zeilen (nur, was die gültigen Freigaben brauchen) und die Bauzeitenpläne als PDF. */
 async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Record<string, Record<string, unknown>[]>; dateien: Datei[] }> {
   const heute = heuteIso(), m = register.modell('freigabe')!;
-  const alle = (await db.query("select f.* from o_freigabe f join o_projekt p on p.id = f.projekt and not p.geloescht and coalesce(p.status, '') <> 'archiviert' where not f.geloescht and f.inhalt in ('bauzeitenplan', 'angebot', 'vergabe')")).rows;
+  const alle = (await db.query("select f.* from o_freigabe f join o_projekt p on p.id = f.projekt and not p.geloescht and coalesce(p.status, '') <> 'archiviert' where not f.geloescht and f.inhalt in ('bauzeitenplan', 'angebot', 'vergabe', 'skizze')")).rows;
   // wie freigabeZu: die Frist gilt nicht mehr, wenn das Angebot beauftragt ist
   const beauftragt = new Set((await db.query('select id::text as id from o_angebot where not geloescht and beauftragt')).rows.map((r) => String(r.id)));
   const gelten = alle.filter((z) => { const w = werteAus(m, z); return w.zurueckgezogen !== true && (beauftragt.has(String(w.ziel ?? '')) || !(w.gueltig_bis && String(w.gueltig_bis).slice(0, 10) < heute)); });
@@ -75,6 +78,7 @@ async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Rec
   // Online-Angebote: das Angebot der Bieter:in, ihr LV und dessen Positionen
   const angebote = gelten.filter((z) => w(z).inhalt === 'angebot').map((z) => String(w(z).ziel ?? '')).filter(Boolean);
   const lvs = angebote.length ? (await db.query('select distinct lv from o_angebot where id::text = any($1::text[])', [angebote])).rows.map((r) => String(r.lv)) : [];
+  const skizzen = gelten.filter((z) => w(z).inhalt === 'skizze').flatMap((z) => { const d = skizzeDatei(w(z)); return d ? [{ id: String(z.id), projekt: String(z.projekt), pfad: d.pfad }] : []; });
   const tabellen: Record<string, Record<string, unknown>[]> = {
     o_buero: await zeilen(db, 'select * from o_buero'),
     kern_buerodatei: await zeilen(db, "select * from kern_buerodatei where name = 'logo'"),
@@ -90,6 +94,9 @@ async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Rec
     o_lv_position: await zeilen(db, 'select * from o_lv_position where not geloescht and lv::text = any($1::text[])', [lvs]),
     // die vereinbarten Preise – nur beauftragter Angebote (für die Rechnung der Firma)
     o_angebot_preis: await zeilen(db, 'select * from o_angebot_preis where not geloescht and angebot::text = any($1::text[])', [angebote.filter((a) => beauftragt.has(a))]),
+    // Plan zum Einzeichnen (18.12.2026): die Striche auf den freigegebenen Plänen – alle, auch die des Büros
+    o_skizzenstrich: skizzen.length ? await zeilen(db, `select * from o_skizzenstrich where not geloescht and (${skizzen.map((_, i) => `(projekt::text = $${2 * i + 1} and ziel = $${2 * i + 2})`).join(' or ')})`,
+      skizzen.flatMap((x) => [x.projekt, dateiZiel(x.pfad)])) : [],
   };
   const dateien: Datei[] = [];
   for (const z of gelten) {
@@ -117,6 +124,12 @@ async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Rec
   for (const lv of new Set(beilagen.map((d) => d.lv))) {
     const json = JSON.stringify(beilagen.filter((d) => d.lv === lv).map((d) => ({ schluessel: lvUnterlageSchluessel(lv, d.id), name: d.name })));
     dateien.push({ schluessel: lvUnterlagenListe(lv), signatur: sha(json), holen: async () => Buffer.from(json) });
+  }
+  // Plan zum Einzeichnen: der Plan aus dem Projektordner – gelesen nur, wenn er sich geändert hat (Größe und Datum aus der Ordnerliste)
+  for (const x of skizzen) {
+    const p = (await db.query('select nummer, ordner from o_projekt where id = $1', [x.projekt])).rows[0];
+    const stand = await dateiStand(db, p, x.pfad).catch(() => null);
+    if (stand) dateien.push({ schluessel: dateiSchluessel.skizze(x.id), signatur: sha(`${x.pfad}|${stand}`), holen: async () => (await skizzePlan(db, x.projekt, x.pfad))! });
   }
   // Dateien aus dem Mailclient, als Link verschickt (server/maildatei.ts) – nur solange der Link gilt
   for (const m of await mailLinks(db)) dateien.push({ schluessel: dateiSchluessel.mail(m.id), signatur: sha(`${m.id}|${m.groesse}`), holen: m.holen });

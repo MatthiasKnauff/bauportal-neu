@@ -63,7 +63,7 @@ h1 { font-size: calc(24 * var(--px)); margin: 0; } h2 { font-size: calc(18 * var
 .auswahl button, .wahl-chips button { flex: 0 1 auto; min-height: var(--wahl-hoehe); padding: 0 calc(12 * var(--px)); border: 1px solid var(--wahl-rand); border-radius: var(--wahl-rund); background: var(--wahl-hg); color: var(--wahl-text); font: inherit; cursor: pointer; }
 .auswahl button:hover:not(:disabled), .wahl-chips button:hover:not(:disabled) { border-color: var(--wahl-aktiv-rand); }
 /* Stellschraube „klein“: schmale Knöpfe in einer Reihe über die ganze Breite (z. B. „dieses LV · Projekt · alle Projekte“) */
-.auswahl.klein { --wahl-abstand: 2px; flex-wrap: wrap; } .auswahl.klein button { flex: 1 1 auto; min-height: calc(26 * var(--px)); padding: 0 calc(6 * var(--px)); font-size: calc(12 * var(--px)); }
+.auswahl.klein { --wahl-abstand: 2px; flex-wrap: wrap; } .auswahl.klein button:not(.auswahl-farbe) { flex: 1 1 auto; min-height: calc(26 * var(--px)); padding: 0 calc(6 * var(--px)); font-size: calc(12 * var(--px)); }
 /* gewählt: ganz gefüllt (wie bisher), nicht fett – sonst würde der Knopf breiter und die anderen sprängen */
 .auswahl button.aktiv, .wahl-chips button.aktiv { border-color: var(--wahl-aktiv-rand); background: var(--wahl-aktiv-hg); color: var(--wahl-aktiv-text); }
 .schalter { flex: none; width: calc(44 * var(--px)); height: calc(24 * var(--px)); border-radius: calc(99 * var(--px)); border: 0; background: var(--rand-stark); padding: 2px; cursor: pointer; }
@@ -321,7 +321,8 @@ main { flex: 1; min-height: 0; display: flex; }
   html:not(.eigenes-fenster) .nur-schmal { display: inline-block; } html:not(.eigenes-fenster) .nur-breit { display: none; }
   html:not(.eigenes-fenster) .zaehler { display: none; }
   .raster { grid-template-columns: 1fr; }
-  html:not(.eigenes-fenster) :is(.knopf, .feld input, .auswahl button) { min-height: calc(44 * var(--px)); }
+  html:not(.eigenes-fenster) :is(.knopf, .feld input, .auswahl button:not(.auswahl-farbe)) { min-height: calc(44 * var(--px)); }
+  html:not(.eigenes-fenster) .auswahl .auswahl-farbe { width: calc(32 * var(--px)); height: calc(32 * var(--px)); }   /* Farbfelder fest und quadratisch, auf dem Handy etwas größer zum Tippen */
 }
 
 /* ---- F2: Rechte, Projekte, Einrichtung ---- */
@@ -2875,6 +2876,10 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 
 /* Knöpfe unter den Skizzenwerkzeugen: in einer Reihe, umbrechend */
 .skizze-loeschen { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); }
+/* Werkzeuge ein- und ausblenden (18.12.2026): zugeklappt eine Zeile mit aktuellem Werkzeug und Farbe */
+.skizze-kopf { display: flex; justify-content: flex-end; margin-bottom: calc(-6 * var(--px)); }
+.skizze-kompakt { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); align-items: center; }
+.skizze-kompakt .skizze-farbe { display: inline-block; width: calc(14 * var(--px)); height: calc(14 * var(--px)); border-radius: 3px; box-shadow: 0 0 0 1px var(--rand-stark); vertical-align: middle; }
 .auswahl-zeichen { margin-right: calc(4 * var(--px)); }
 /* Farben als Vierecke mit festem Maß (Wunsch 11.12.2026 – die Kreise wurden in der Knopfreihe gestaucht und waren eierig) */
 .auswahl .auswahl-farbe { flex: none; width: calc(24 * var(--px)); min-width: 0; height: calc(24 * var(--px)); min-height: 0; padding: 0; border-radius: calc(calc(4 * var(--px)) * var(--rund)); background: var(--farbe); border: 2px solid var(--flaeche); box-shadow: 0 0 0 1px var(--rand-stark); }
@@ -3918,3 +3923,6 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .registerleiste-weg { margin-left: calc(2 * var(--px)); padding: 0 calc(3 * var(--px)); border-radius: 3px; color: var(--text-still); line-height: 1; }
 .registerleiste-weg:hover { background: rgba(0, 0, 0, .12); color: var(--text); }
 .registerleiste > button.an .registerleiste-weg { color: #fff; }
+/* Partnerportal, Plan zum Einzeichnen (18.12.2026): der Name der externen Person beim ersten Öffnen */
+.partner-name { display: flex; gap: calc(10 * var(--px)); align-items: flex-end; padding: calc(12 * var(--px)) calc(14 * var(--px)); background: var(--akzent-hell); border-bottom: 1px solid var(--rand); }
+.partner-name label { flex: 1; display: flex; flex-direction: column; gap: calc(4 * var(--px)); font-size: calc(13 * var(--px)); }

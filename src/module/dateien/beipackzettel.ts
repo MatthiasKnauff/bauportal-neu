@@ -57,6 +57,7 @@ export const skizzenstrich: ObjektModell = {
     { name: 'bild', titel: 'Unterschrift (Bild)', art: 'text', verborgen: true },
     { name: 'von', titel: 'Von', art: 'verweis', ziel: 'benutzer', inListe: true, breite: 160 },
     { name: 'partner', titel: 'Von (Partnerportal)', art: 'verweis', ziel: 'freigabe', inListe: true, breite: 160 },   // Strich einer Partner:in über ihren Link
+    { name: 'partner_name', titel: 'Name (Partnerportal)', art: 'text', verborgen: true },   // beim Öffnen des Links eingetragen (18.12.2026)
     { name: 'zeit', titel: 'Zeit', art: 'text', inListe: true, breite: 150 },
   ],
 };

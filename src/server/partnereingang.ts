@@ -3,6 +3,8 @@
 // Ein Befehl im Bauportal wird daraus erst hier, beim Verarbeiten. So läuft dasselbe, ob das Partnerportal im Bauportal mitläuft
 // oder auf seinem eigenen Server: dort sammeln sich die Eingänge, und das Bauportal holt sie ab (server/partnerabgleich.ts) –
 // der Server des Partnerportals schreibt nie selbst ins Bauportal.
+import { skizzeDatei } from '../module/projekte/freigabe';
+import { dateiZiel } from '../kern/skizze';
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import type { Werte } from '../kern/modell';
@@ -31,7 +33,10 @@ export type Eingang =
   | { art: 'verlaengerung'; freigabe: string }
   | { art: 'vergabe'; freigabe: string; name: string; frei: boolean; text: string; zeit: string }   // Bauherr:in zum Vergabevorschlag: freigegeben oder Rückfrage
   | { art: 'frage'; freigabe: string; frage: FrageEingereicht }   // Bieterfrage von der Angebotsseite (09.12.2026)
-  | { art: 'zuruecksetzen'; freigabe: string; link: string };   // „Passwort vergessen“ am Bieter-Link: Mail mit dem Link zum Neusetzen
+  | { art: 'zuruecksetzen'; freigabe: string; link: string }   // „Passwort vergessen“ am Bieter-Link: Mail mit dem Link zum Neusetzen
+  // Plan zum Einzeichnen (18.12.2026): ein Strich der externen Person (mit dem Namen, den sie beim Öffnen eingetragen hat) bzw. weg damit
+  | { art: 'strich'; freigabe: string; id: string; werte: Record<string, unknown> }
+  | { art: 'strich_weg'; freigabe: string; id: string };
 
 /** Mit Vorschaubild abgelegt (PDF, Bilder) – Word und Excel kommen im Original ohne Vorschau. */
 const MIT_VORSCHAU = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp']);
@@ -173,6 +178,22 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
         await befehl('lv', 'aendern', String(lv.id), { vergabe_frei_am: tagBerlin(e.zeit),  vergabe_frei_durch: `${e.name} (online, ${wann})` });
         await todo(`Vergabe freigegeben: ${was}`, `${e.name} hat die Vergabe am ${wann} online freigegeben – jetzt kann beauftragt werden.`);
       } else await todo(`Rückfrage zum Vergabevorschlag ${was} von ${freigabe.name}`, e.text);
+      return true;
+    }
+    case 'strich': {
+      if ((await db.query('select 1 from o_skizzenstrich where id = $1', [e.id])).rows.length) return true;   // schon da (doppelt abgeholt)
+      const d = freigabe.inhalt === 'skizze' ? skizzeDatei({ ziel: freigabe.ziel }) : null;
+      if (!d || e.werte.ziel !== dateiZiel(d.pfad)) return true;   // nur auf den freigegebenen Plan
+      await befehl('skizzenstrich', 'anlegen', e.id, { ...e.werte, projekt: String(freigabe.projekt), von: null, partner: String(freigabe.id) });
+      // Meldung (Entscheidung 18.12.2026), nie zu viele: ein offenes To-do je Link sammelt – solange es offen ist, kommt kein weiteres
+      const titel = `Neue Striche von ${String(e.werte.partner_name || freigabe.name)} auf „${d.name}“`;
+      if (!(await db.query('select 1 from o_aufgabe where partner = $1 and not erledigt and not geloescht limit 1', [String(freigabe.id)])).rows.length)
+        await todo(titel, `Über den Link zum Einzeichnen (Partnerportal) – den Plan öffnen und „Skizzieren“ einschalten, um die Striche zu sehen.`);
+      return true;
+    }
+    case 'strich_weg': {
+      const z = (await db.query('select partner from o_skizzenstrich where id = $1 and not geloescht', [e.id])).rows[0];
+      if (z && z.partner === freigabe.id) await befehl('skizzenstrich', 'loeschen', e.id);   // nur eigene Striche
       return true;
     }
     case 'geoeffnet': await befehl('freigabe', 'aendern', String(freigabe.id), { geoeffnet: e.zeit }); return true;

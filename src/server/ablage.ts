@@ -289,6 +289,15 @@ export async function ordnerDesProjekts(db: Db, p: Projektdaten | undefined): Pr
   gefunden.set(code, { bis: Date.now() + (da ? 10 : 1) * 60000, pfad: da });
   return da;
 }
+/** Stand einer Datei im Projektordner („Größe|geändert“) aus der Liste ihres Ordners – ohne sie zu lesen (Spiegel des Partnerportals:
+ *  nur schicken, was sich geändert hat). null: nicht da. */
+export async function dateiStand(db: Db, p: Projektdaten | undefined, pfad: string): Promise<string | null> {
+  const ordner = await ordnerDesProjekts(db, p);
+  if (!ordner) return null;
+  const teile = sauber(pfad).split('/'), name = teile.pop()!;
+  const e = ((await ordnerIn(await zugang(db), sauber(ordner, ...teile))) ?? []).find((x) => !x.ordner && x.name === name);
+  return e ? `${e.groesse}|${e.geaendert}` : null;
+}
 /** Ordner des Projekts auf dem Dateiserver – nur, wenn die Person das Projekt sehen darf (das entscheidet die Datenbank). */
 export async function projektordnerVon(db: Db, wer: Absender, projekt: unknown): Promise<string> {
   const z = await alsBenutzer(db, wer, async (c) => (await c.query('select nummer, ordner from o_projekt where id = $1 and not geloescht', [istKennung(projekt) ? projekt : null])).rows[0]);

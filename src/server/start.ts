@@ -21,12 +21,13 @@ if (!partnerportal) {
   if (notfall) console.warn(notfall);
   for (const z of await einrichtungAusUmgebung(db, register, process.env)) console.warn(z);
 }
-const app = partnerportal ? await bauePartnerportal({ db, register, version: process.env.APP_VERSION ?? 'dev', umgebung: process.env.APP_ENV ?? 'dev' }) : await baueServer({
+const uiVerzeichnis = process.env.UI_DIR ?? path.join(hier, 'ui');
+const app = partnerportal ? await bauePartnerportal({ db, register, version: process.env.APP_VERSION ?? 'dev', umgebung: process.env.APP_ENV ?? 'dev', uiVerzeichnis }) : await baueServer({
   db,
   register,
   version: process.env.APP_VERSION ?? 'dev',
   umgebung: process.env.APP_ENV ?? 'dev',
-  uiVerzeichnis: process.env.UI_DIR ?? path.join(hier, 'ui'),
+  uiVerzeichnis,
 });
 const port = Number(process.env.PORT ?? 8000);
 await app.listen({ host: '0.0.0.0', port });

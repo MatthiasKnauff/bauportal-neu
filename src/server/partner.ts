@@ -2,12 +2,17 @@
 // jederzeit zurückziehbar – nur zwei Inhalte: der Terminplan (Bauzeitenplan) für die Bauherr:in und das Online-Angebot für die Bieter:innen
 // (server/partnerangebot.ts). Läuft im Bauportal mit oder auf dem eigenen Server (server/partnerportal.ts); was die Partner:in tut, wird
 // ein Eingang (server/partnereingang.ts). Gelesen wird als System; ob jemand die Freigabe anlegen durfte, entschied die Datenbank.
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { skizzeDatei } from '../module/projekte/freigabe';
+import { dateiZiel, strichVonAussen } from '../kern/skizze';
+import { stricheAuf } from './skizzen';
 import { pdfVon, seiteBauen } from './druck';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import QRCode from 'qrcode';
 import type { Modulregister } from '../kern/modul';
-import type { Werte } from '../kern/modell';
+import { istKennung, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { STANDARD, planDruck, type Plandaten } from '../module/bauzeitenplan/druck';
 import { planAus } from '../module/bauzeitenplan/plan';
@@ -218,6 +223,8 @@ export interface Partnerdateien {
   lvUnterlagen(lv: string): Promise<LvUnterlage[]>;
   /** eine davon – null: gibt es nicht */
   lvUnterlage(lv: string, schluessel: string): Promise<{ name: string; daten: Buffer } | null>;
+  /** der Plan einer Freigabe „Plan zum Einzeichnen“ (18.12.2026) – aus dem Projektordner bzw. dem Spiegel; null: nicht da */
+  skizze(freigabe: string, projekt: string, pfad: string): Promise<Buffer | null>;
 }
 export interface LvUnterlage { schluessel: string; name: string }
 /** Unterlage an einem LV: LV und Dokument im Schlüssel; die Liste je LV steht im Spiegel unter „a<LV>“ */
@@ -252,7 +259,13 @@ export function dateienHier(db: Db, register: Modulregister): Partnerdateien {
     foto: async (k) => { const m = FOTO_SCHLUESSEL.exec(k), d = m ? (await positionsFotos(db, [m[1]!])).find((x) => x.id === m[2]) : undefined; return d ? d.holen() : null; },
     mailDatei: (id) => mailLinkDatei(db, id),
     lvUnterlagen: async (lv) => (await lvUnterlagenDokumente(db, [lv])).map((d) => ({ schluessel: lvUnterlageSchluessel(lv, d.id), name: d.name })),
-    lvUnterlage: async (lv, k) => { const d = (await lvUnterlagenDokumente(db, [lv])).find((x) => lvUnterlageSchluessel(lv, x.id) === k); return d ? { name: d.name, daten: await d.holen() } : null; } };
+    lvUnterlage: async (lv, k) => { const d = (await lvUnterlagenDokumente(db, [lv])).find((x) => lvUnterlageSchluessel(lv, x.id) === k); return d ? { name: d.name, daten: await d.holen() } : null; },
+    skizze: (_f, projekt, pfad) => skizzePlan(db, projekt, pfad) };
+}
+/** Der Plan einer Freigabe „Plan zum Einzeichnen“ aus dem Projektordner (gelesen als System – den Zugriff hat der Schlüssel im Link entschieden). */
+export async function skizzePlan(db: Db, projekt: string, pfad: string): Promise<Buffer | null> {
+  const p = (await db.query('select nummer, ordner from o_projekt where id = $1 and not geloescht', [projekt])).rows[0];
+  return p ? originalGanz(db, { projekt, projektdaten: p, ort: 'ablage', pfad }) : null;
 }
 
 /** Dateien zum Online-Angebot (unterschriebene Seite, Unterlagen wie Datenblätter): PDF oder Foto, bis 20 MB je Sendung,
@@ -296,8 +309,44 @@ async function zurSammlung(db: Db, freigabe: string): Promise<string> {
   return z ? `<p class="sammel-zurueck"><a href="/partner/${encodeURIComponent(z.schluessel)}">← alle Leistungsverzeichnisse</a></p>` : '';
 }
 
-export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; eingang: Eingangsstelle; dateien: Partnerdateien }): void {
+export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; eingang: Eingangsstelle; dateien: Partnerdateien; uiVerzeichnis?: string }): void {
   const { db, register } = e;
+  // ---------- Plan zum Einzeichnen (18.12.2026, wieder): eigene kleine Seite (partner.html, ui/partner.tsx) mit dem PDF und der Zeichenebene –
+  // Striche der externen Person tragen die Freigabe und den Namen, den sie beim Öffnen einträgt; sie sieht auch die Striche des Büros und
+  // löscht nur eigene. Alles geht als Eingang ans Bauportal (auf dem eigenen Server des Partnerportals: abgeholt alle 30 Sekunden).
+  const skizzeZu = async (s: string) => { const g = await freigabeZu(db, register, s); const d = g && g.f.inhalt === 'skizze' ? skizzeDatei(g.f) : null; return g && d ? { g, d } : null; };
+  app.get('/partner/:s/striche', async (req, reply) => {
+    const x = await skizzeZu((req.params as { s: string }).s);
+    if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
+    const striche = await stricheAuf(db, register, String(x.g.f.projekt), dateiZiel(x.d.pfad), (w) => w.partner === x.g.id);
+    return reply.header('cache-control', 'no-store').send({ name: x.d.name, wer: String(x.g.f.name ?? ''), buero: x.g.buero, projekt: x.g.projektName, bis: x.g.f.gueltig_bis ?? null, striche });
+  });
+  app.get('/partner/:s/datei', async (req, reply) => {
+    const x = await skizzeZu((req.params as { s: string }).s);
+    const pdf = x ? await e.dateien.skizze(x.g.id, String(x.g.f.projekt), x.d.pfad).catch(() => null) : null;
+    if (!x || !pdf) return antwort(reply, 404, UNGUELTIG);
+    // ?laden=1: zum Herunterladen (Entscheidung 18.12.2026: Externe dürfen den Plan herunterladen), sonst für die Ansicht
+    return (req.query as { laden?: string }).laden ? dateiSenden(reply, x.d.name, pdf) : reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(pdf);
+  });
+  app.post('/partner/:s/striche', { bodyLimit: 700 * 1024 }, async (req, reply) => {
+    const x = await skizzeZu((req.params as { s: string }).s);
+    if (!x) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
+    const b = (req.body ?? {}) as Record<string, unknown>, st = strichVonAussen(b), name = String(b.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!st) return reply.code(400).send({ fehler: 'Dieser Strich lässt sich nicht speichern' });
+    if (!name) return reply.code(400).send({ fehler: 'Bitte zuerst Ihren Namen eintragen' });
+    const id = randomUUID();
+    if (!(await e.eingang({ art: 'strich', freigabe: x.g.id, id, werte: { ziel: dateiZiel(x.d.pfad), ...st, partner_name: name, zeit: new Date().toISOString() } })))
+      return reply.code(503).send({ fehler: 'Der Strich ließ sich gerade nicht speichern' });
+    return { id };
+  });
+  app.delete('/partner/:s/striche/:id', async (req, reply) => {
+    const q = req.params as { s: string; id: string }, x = await skizzeZu(q.s);
+    if (!x || !istKennung(q.id)) return reply.code(404).send({ fehler: 'Dieser Link gilt nicht (mehr)' });
+    const z = (await db.query('select partner from o_skizzenstrich where id = $1 and not geloescht', [q.id])).rows[0];
+    if (!z || z.partner !== x.g.id) return reply.code(403).send({ fehler: 'Nur eigene Striche lassen sich löschen' });
+    if (!(await e.eingang({ art: 'strich_weg', freigabe: x.g.id, id: q.id }))) return reply.code(503).send({ fehler: 'Der Strich ließ sich gerade nicht löschen' });
+    return { ok: true };
+  });
   // Online-Angebot: speichern, „Jetzt bin ich fertig“, um Verlängerung bitten, GAEB-Datei einlesen – jeder Stand wird ein Eingang
   app.register(async (inner) => {
     inner.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 2 * 1024 * 1024 }, (_req, body, fertig) => fertig(null, new URLSearchParams(String(body))));
@@ -534,7 +583,11 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       const z = await zugang(db, req, g.id), m = String((req.query as { m?: string }).m ?? '');
       return antwort(reply, 200, seite(`Vergabevorschlag ${g.projektName}`, `${kopf}<main>${z !== 'drin' ? zugangHtml(z, (req.params as { s: string }).s, m) : vergabeHtml(s, g.f, await vergabeAntwort(db, g.id), m)}</main>`));
     }
-    if (g.f.inhalt !== 'bauzeitenplan') return antwort(reply, 404, UNGUELTIG);   // nur Terminplan und Online-Angebot (Neuanfang 06.12.2026)
+    if (g.f.inhalt === 'skizze') {   // Plan zum Einzeichnen: die kleine Seite der Oberfläche (partner.html)
+      const html = e.uiVerzeichnis ? path.join(e.uiVerzeichnis, 'partner.html') : '';
+      return html && existsSync(html) && skizzeDatei(g.f) ? antwort(reply, 200, readFileSync(html, 'utf8')) : antwort(reply, 404, UNGUELTIG);
+    }
+    if (g.f.inhalt !== 'bauzeitenplan') return antwort(reply, 404, UNGUELTIG);   // sonst nur Terminplan (Neuanfang 06.12.2026)
     // am Handy wie im Bauportal „Jetzt“ (module/bauzeitenplan/jetzt.ts), am großen Bildschirm der Plan
     const d = await plandaten(db, register, g);
     return antwort(reply, 200, seite(`Bauzeitenplan ${g.projektName}`, `${kopf}<main><a class="knopf" href="/partner/${s}/pdf">PDF herunterladen</a>
