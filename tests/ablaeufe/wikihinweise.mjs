@@ -20,16 +20,18 @@ await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has
 await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click();
 const zeilen = a.locator('.lvt-zeilen .lvt-zeile[data-id]'); await zeilen.first().waitFor();
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
-if (await leiste.getByRole('button', { name: 'Gesperrt' }).count()) await leiste.getByRole('button', { name: 'Gesperrt' }).click();
-await zeilen.last().click(); await a.keyboard.press('Insert'); await a.waitForTimeout(400);
+// in ein LV im Entwurf (das LV des Vorlaufs ist vergeben und gesperrt – dort legt Einfg nichts an)
+await a.locator('.lvt-zeilen').getByText(/Maler aus G/).first().click(); await a.waitForTimeout(400); await zeilen.last().click(); await a.waitForTimeout(200); await a.keyboard.press('Insert'); await a.waitForTimeout(400);
 await a.keyboard.press('Control+a'); await a.keyboard.type('Wandflächen zweimal mit Anstrich versehen'); await a.keyboard.press('Enter'); await a.waitForTimeout(600);
 const w = a.locator('.wiki-warnung');
 ok(await w.count() === 1 && /Aufpassen bei/.test(await w.innerText()), 'Warnung beim Eintippen der Position');
 ok(await w.getByRole('button', { name: 'Anstrich auf frischem Putz' }).count() === 1 && !/ungeprüft/.test(await w.innerText()), 'nur der geprüfte Eintrag');
-const [fe] = await Promise.all([a.waitForEvent('popup'), w.getByRole('button', { name: 'Anstrich auf frischem Putz' }).click()]);
-await fe.waitForLoadState(); await fe.waitForTimeout(1200);
-const inh = (await fe.locator('body').innerText()) + (await fe.locator('textarea, input').evaluateAll((l) => l.map((x) => x.value).join(' ')));
-ok(/vier Wochen trocknen/.test(inh), 'Klick zeigt den Eintrag im eigenen Fenster'); await fe.close();
+// der Eintrag öffnet sich als schwebende Karte im Bauportal (kein eigenes Browserfenster mehr)
+await w.getByRole('button', { name: 'Anstrich auf frischem Putz' }).click(); await a.waitForTimeout(800);
+const fe = a.getByRole('dialog').filter({ hasText: /Anstrich auf frischem Putz/ }).last();
+const inh = (await fe.innerText()) + (await fe.locator('textarea, input').evaluateAll((l) => l.map((x) => x.value).join(' ')));
+ok(/vier Wochen trocknen/.test(inh), 'Klick zeigt den Eintrag als Karte');
+await fe.getByRole('button', { name: /Schließen|Abbrechen|OK/ }).first().click().catch(() => a.keyboard.press('Escape')); await a.waitForTimeout(300);
 await w.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(200);
 ok(await w.count() === 0, 'Warnung lässt sich schließen');
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));

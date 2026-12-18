@@ -154,6 +154,8 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
         <button type="button" class="knopf klein" aria-expanded="false" title="Werkzeuge einblenden" onClick={() => setZu(false)}>
           <span aria-hidden="true">{zeichenVon(p.wert.form)}</span> {titelVon(p.wert.form)} <i class="skizze-farbe" style={{ background: p.wert.farbe }} aria-hidden="true" /> Werkzeuge ▴</button>
         <button type="button" class="knopf klein" disabled={!eigene().length} title="Meinen letzten Strich löschen" aria-label="Meinen letzten Strich löschen" onClick={weg}>↶ Strich</button>
+        {/* auch zugeklappt sichtbar, was als Nächstes kommt (sonst stand der Hinweis nur in den ausgeblendeten Werkzeugen) */}
+        <Show when={p.wert.form === 'bild'}><span class="still-text klein-text">Jetzt auf die Stelle tippen, an die {p.wert.stempel ? 'der Stempel' : 'die Unterschrift'} kommt.</span></Show>
       </div>}>
       <div class="skizze-kopf"><button type="button" class="knopf mini still" aria-expanded="true" title="Werkzeuge ausblenden – das Blatt bleibt frei" onClick={() => setZu(true)}>▾ ausblenden</button></div>
       {formWahl()}
@@ -331,7 +333,10 @@ export function Skizzenebene(p: { an: () => boolean; werkzeug: () => Werkzeug; s
     if (w.form === 'auswahl' || w.form === 'radier') return;
     // Unterschrift: der Kasten beginnt an der angetippten Stelle (Maß wie die Linien: beim Ausdruck rund 100 × 36 mm – Wunsch 11.12.2026: doppelt so groß)
     if (w.form === 'bild') {   // Unterschrift: Kasten wie eine Unterschriftszeile; Stempel: nach seinem Seitenverhältnis, mittig an der Stelle
-      const [x, y] = l.punkte[0]!, v = w.verhaeltnis ?? 216 / 78, h0 = w.stempel ? p.dicke * 36 : p.dicke * 78, b = Math.min(w.stempel ? p.dicke * 110 : p.dicke * 216, h0 * v), h = b / v;   // Unterschrift 15.12.2026 noch einmal 30 % größer; Rahmen im Seitenverhältnis des Bildes
+      const [x0, y0] = l.punkte[0]!, v = w.verhaeltnis ?? 216 / 78, h0 = w.stempel ? p.dicke * 36 : p.dicke * 78, b = Math.min(w.stempel ? p.dicke * 110 : p.dicke * 216, h0 * v), h = b / v;
+      // der Kasten bleibt auf dem Blatt (18.12.2026): am Rand angetippt, rückt er hinein – sonst lag der Griff zum Vergrößern außerhalb, nicht erreichbar
+      const s = (l.el.closest('[data-ziel]') ?? l.el).getBoundingClientRect(), rand = { l: (s.left - l.r.left) * l.k, r: (s.right - l.r.left) * l.k, o: (s.top - l.r.top) * l.k, u: (s.bottom - l.r.top) * l.k };
+      const links = w.stempel ? x0 - b / 2 : x0, x = Math.max(rand.l, Math.min(rand.r - b, links)) + (w.stempel ? b / 2 : 0), y = Math.max(rand.o + h / 2, Math.min(rand.u - h / 2, y0));   // Unterschrift 15.12.2026 noch einmal 30 % größer; Rahmen im Seitenverhältnis des Bildes
       p.onStrich(l.anker, { form: 'bild', farbe: w.farbe, punkte: w.stempel ? [[x - b / 2, y - h / 2], [x + b / 2, y + h / 2]] : [[x, y - h / 2], [x + b, y + h / 2]], text: w.text, bild: w.bild }); return;
     }
     if (!(ZWEI_PUNKTE.includes(w.form) && l.punkte.length < 2)) p.onStrich(l.anker, { form: w.form, farbe: w.farbe, punkte: l.punkte, ...(w.form === 'text' ? { text: w.text.trim() } : {}) });

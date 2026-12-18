@@ -123,6 +123,7 @@ for (let i = 1; i <= 12; i++) await a.mouse.move(cb.x + 40 + i * 25, cb.y + cb.h
 await a.mouse.up();
 await u.getByRole('switch', { name: /Als meine Unterschrift speichern/ }).click();
 await u.getByRole('button', { name: 'Weiter: Stelle antippen' }).click(); await u.waitFor({ state: 'detached' });
+await d.getByText(/auf die Stelle tippen/).first().waitFor({ timeout: 8000 }).catch(() => {});   // das Bild der Unterschrift lädt erst – dann ist das Werkzeug bereit
 ok(/auf die Stelle tippen/.test(await d.innerText()), 'Hinweis: Stelle antippen');
 await a.mouse.click(x - 50, y + 120); await a.waitForTimeout(800);
 const us = (await striche()).filter((z) => z.werte.form === 'bild');
