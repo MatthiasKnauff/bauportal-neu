@@ -45,6 +45,8 @@ export interface Feld {
   zustaendig?: boolean;
   /** Beschriftung je Wert eines anderen Felds (18.12.2026: „EP geschätzt in €“, bei Zuschlagspositionen „Zuschlag: Satz in %“ – ein Titel für beides war zu lang) */
   titelJe?: { feld: string; titel: Record<string, string> };
+  /** Schreibweisen gleichsetzen: Tabelle klein geschrieben → eine Schreibweise (z. B. Mengeneinheiten Stk → St, kern/einheiten.ts, 18.12.2026); Unbekanntes bleibt */
+  gleichsetzen?: Record<string, string>;
   zuerst?: { feld: string; ziel: string };   // bei Verweis: oben die Ziele, deren Feld „ziel“ den Wert des eigenen Felds „feld“ enthält (z. B. Firmen des Gewerks)
   /** bei Verweis: oben die Ziele, die im Projekt schon vorkommen – in diesem Feld früherer Einträge und in den genannten Objekten (z. B. Beteiligte) */
   imProjekt?: { objekt: string; feld: string }[];
@@ -212,6 +214,9 @@ export function leerwert(f: Feld): Wert {
   return '';
 }
 
+/** Die eine Schreibweise aus einer Gleichsetz-Tabelle (Groß/klein und ein Punkt am Ende zählen nicht) – sonst der Text selbst. */
+export const gleichgesetzt = (t: string, tabelle: Record<string, string>) => tabelle[t.toLowerCase().replace(/\.$/, '').trim()] ?? t;
+
 export function pruefeFeld(f: Feld, roh: unknown): Wert {
   if (f.erbt && (roh === null || roh === undefined || roh === '')) return null;   // zurück auf den geerbten Wert
   switch (f.art) {
@@ -271,6 +276,7 @@ export function pruefeFeld(f: Feld, roh: unknown): Wert {
       t = f.art === 'langtext' ? t.replace(/\r\n/g, '\n').trimEnd() : t.replace(/\s+/g, ' ').trim();
       if (t.length > grenze) throw new Error(`Höchstens ${grenze} Zeichen`);
       if (f.klein) t = t.toLowerCase();
+      if (f.gleichsetzen) t = gleichgesetzt(t, f.gleichsetzen);
       if (f.art === 'email' && t && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) throw new Error('Das ist keine gültige E-Mail-Adresse');
       return t;
     }

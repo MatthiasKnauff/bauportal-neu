@@ -1,6 +1,7 @@
 // Modul Kataloge (früher „Kataloge“, wie im bisherigen Bauportal): Nachschlagelisten aus dem Katalog-Kanal –
 // Gewerke nach VOB/C, Kostengruppen nach DIN 276, später die Positionsdatenbank.
 import type { Beipackzettel, Nachschlag } from '../../kern/modul';
+import { MENGENEINHEITEN } from '../../kern/einheiten';
 import type { Feld, ObjektModell } from '../../kern/modell';
 import { ALLE, OHNE_GAST } from '../../kern/rechte';
 
@@ -149,7 +150,7 @@ export const position: Nachschlag = {
     { name: 'gruppe', titel: 'Gruppe', art: 'text', gruppe: 'Gliederung' },
     { name: 'code', titel: 'Nr.', art: 'text', inListe: true, breite: 165, gruppe: 'Position' },
     { name: 'kurz', titel: 'Kurztext', art: 'text', inListe: true, breite: 460, gruppe: 'Position' },
-    { name: 'einheit', titel: 'Einheit', art: 'text', inListe: true, breite: 64, gruppe: 'Position' },
+    { name: 'einheit', titel: 'Einheit', art: 'text', gleichsetzen: MENGENEINHEITEN, inListe: true, breite: 64, gruppe: 'Position' },
     { name: 'kg', titel: 'KG', art: 'text', inListe: true, breite: 60, gruppe: 'Position' },
     { name: 'grundtext', titel: 'Grundtext', art: 'langtext', gruppe: 'Langtext' },
     { name: 'langtext', titel: 'Folgetext', art: 'langtext', gruppe: 'Langtext' },
@@ -176,7 +177,7 @@ export const eigenePosition: ObjektModell = {
     { name: 'bereich', titel: 'Leistungsbereich', art: 'text', vorschlagen: true, spalte: true, breite: 200, gruppe: 'Position' },
     { name: 'code', titel: 'Nr.', art: 'text', inListe: true, breite: 150, kartenBreite: 2, gruppe: 'Position' },
     { name: 'kurz', titel: 'Kurztext (fürs LV nach GAEB höchstens 70 Zeichen)', art: 'text', grenze: 70, pflicht: true, inListe: true, breite: 420, kartenBreite: 4, gruppe: 'Position' },
-    { name: 'einheit', titel: 'Einheit', art: 'text', vorschlagen: true, inListe: true, breite: 64, kartenBreite: 2, gruppe: 'Position' },
+    { name: 'einheit', titel: 'Einheit', art: 'text', gleichsetzen: MENGENEINHEITEN, vorschlagen: true, inListe: true, breite: 64, kartenBreite: 2, gruppe: 'Position' },
     { name: 'kg', titel: 'KG', art: 'text', inListe: true, breite: 60, kartenBreite: 2, gruppe: 'Position' },
     { name: 'gewerk', titel: 'Gewerk', art: 'text', vorschlagen: true, spalte: true, kartenBreite: 2, gruppe: 'Position' },
     { name: 'grundtext', titel: 'Grundtext', art: 'langtext', gruppe: 'Langtext' },
@@ -228,7 +229,7 @@ export const importposition: Nachschlag = {
     { name: 'gruppe', titel: 'Gruppe', art: 'text', gruppe: 'Gliederung' },
     { name: 'code', titel: 'Nr.', art: 'text', inListe: true, breite: 150, gruppe: 'Position' },
     { name: 'kurz', titel: 'Kurztext', art: 'text', inListe: true, breite: 460, gruppe: 'Position' },
-    { name: 'einheit', titel: 'Einheit', art: 'text', inListe: true, breite: 64, gruppe: 'Position' },
+    { name: 'einheit', titel: 'Einheit', art: 'text', gleichsetzen: MENGENEINHEITEN, inListe: true, breite: 64, gruppe: 'Position' },
     { name: 'kg', titel: 'KG', art: 'text', inListe: true, breite: 60, gruppe: 'Position' },
     { name: 'langtext', titel: 'Langtext', art: 'langtext', gruppe: 'Langtext' },
     preis('ep_von', 'Tief'), preis('ep_mittel', 'Mittel'), preis('ep_bis', 'Hoch'),
@@ -273,7 +274,7 @@ export const bauteilvorlage: Nachschlag = {
     { name: 'gruppe', titel: 'Kostengruppe (3. Ebene)', art: 'text', gruppe: 'Gliederung' },
     { name: 'code', titel: 'Nr.', art: 'text', inListe: true, breite: 80, gruppe: 'Bauteil' },
     { name: 'name', titel: 'Bezeichnung', art: 'text', inListe: true, breite: 420, gruppe: 'Bauteil' },
-    { name: 'einheit', titel: 'Einheit', art: 'text', inListe: true, breite: 64, gruppe: 'Bauteil' },
+    { name: 'einheit', titel: 'Einheit', art: 'text', gleichsetzen: MENGENEINHEITEN, inListe: true, breite: 64, gruppe: 'Bauteil' },
     { name: 'kg', titel: 'KG', art: 'text', inListe: true, breite: 60, gruppe: 'Bauteil' },
     { name: 'lang', titel: 'Beschreibung', art: 'langtext', gruppe: 'Bauteil' },
     { name: 'bezug', titel: 'Menge', art: 'text', gruppe: 'Bauteil' },
@@ -317,7 +318,7 @@ export const korbPosition: ObjektModell = {
     { name: 'schluessel', titel: 'Kennung im Katalog', art: 'text', verborgen: true },
     { name: 'code', titel: 'Nr.', art: 'text', inListe: true },
     { name: 'kurz', titel: 'Kurztext', art: 'text', inListe: true },
-    { name: 'einheit', titel: 'Einheit', art: 'text', inListe: true },
+    { name: 'einheit', titel: 'Einheit', art: 'text', gleichsetzen: MENGENEINHEITEN, inListe: true },
     { name: 'werte', titel: 'Position', art: 'langtext', verborgen: true },
     { name: 'reihe', titel: 'Reihe', art: 'zahl', verborgen: true },
   ],

@@ -248,15 +248,21 @@ export function ZuschlagAuf(p: { pos: Zeile }): JSX.Element {
 
 /** Karte einer Position: der Gesamtpreis (und warum er nicht zählt), wenn vergeben der EP des Auftrags und das Aufmaß bisher (wie bisher). */
 /** nur: nur diese Zeile (im Fenster „Eigenschaften“ wie bisher: EP Auftrag unter „Allgemein“, Aufmaß unter „Menge“) */
-export function PositionSumme(p: { pos: Zeile; nur?: 'auftrag' | 'aufmass' }): JSX.Element {
+export function PositionSumme(p: { pos: Zeile; nur?: 'geschaetzt' | 'auftrag' | 'aufmass' }): JSX.Element {
   const lvId = () => String(p.pos.werte.lv ?? '');
   const epAuftrag = createMemo(() => (lvZahlen(lvId()).auftrag ? epVon(lvId())(p.pos) : null));
   const aufmass = createMemo(() => aufmassStand(lvId()).get(p.pos.id) ?? 0);
   const einheit = () => String(p.pos.werte.einheit ?? '');
+  // Anteil an der geschätzten Summe des LV; nach der Vergabe GP des Auftrags und der Unterschied zur Schätzung (Wunsch 18.12.2026)
+  const anteil = createMemo(() => { const summe = lvZahlen(lvId()).schaetzung; return summe ? gpMit(p.pos) / summe * 100 : null; });
+  const gpAuftrag = createMemo(() => gpMit(p.pos, undefined, epVon(lvId())));
+  const prozent = (x: number) => `${x.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
+  const abweichung = () => { const d = gpAuftrag() - gpMit(p.pos); return `${d >= 0 ? '+' : '−'}${eur(Math.abs(d))} € · ${d >= 0 ? '+' : '−'}${prozent(Math.abs(d) / gpMit(p.pos) * 100)} zur Schätzung`; };
   return <Show when={!istText(p.pos.werte.art)}>
-    <Show when={!p.nur}><p class="ava-gp">Gesamtpreis geschätzt: <b>{eur(gpMit(p.pos))} €</b>{!zaehlt(p.pos) ? ' – zählt nicht zur Summe des LV' : ''}</p></Show>
-    <Show when={p.nur !== 'aufmass' && epAuftrag() != null}><p class="ava-gp">EP Auftrag: <b>{eur(epAuftrag()!)} €</b></p></Show>
-    <Show when={p.nur !== 'auftrag' && (aufmass() || p.nur)}><p class="ava-gp">{aufmass() ? <>Aufmaß bisher: <b>{zahlText(aufmass())} {einheit()}</b>{zahl(p.pos.werte.menge) ? ` · ${Math.round(aufmass() / zahl(p.pos.werte.menge) * 100)} % der LV-Menge` : ''}</> : <span class="still-text">Aufmaß: noch keines</span>}</p></Show>
+    <Show when={!p.nur || p.nur === 'geschaetzt'}><p class="ava-gp">Gesamtpreis geschätzt: <b>{eur(gpMit(p.pos))} €</b>{!zaehlt(p.pos) ? ' – zählt nicht zur Summe des LV' : anteil() != null ? ` · ${prozent(anteil()!)} des LV` : ''}</p></Show>
+    <Show when={(!p.nur || p.nur === 'auftrag') && epAuftrag() != null}><p class="ava-gp">EP Auftrag: <b>{eur(epAuftrag()!)} €</b> · GP Auftrag: <b>{eur(gpAuftrag())} €</b>
+      <Show when={gpMit(p.pos)}>{' '}({abweichung()})</Show></p></Show>
+    <Show when={(!p.nur || p.nur === 'aufmass') && (aufmass() || p.nur)}><p class="ava-gp">{aufmass() ? <>Aufmaß bisher: <b>{zahlText(aufmass())} {einheit()}</b>{zahl(p.pos.werte.menge) ? ` · ${Math.round(aufmass() / zahl(p.pos.werte.menge) * 100)} % der LV-Menge` : ''}</> : <span class="still-text">Aufmaß: noch keines</span>}</p></Show>
   </Show>;
 }
 

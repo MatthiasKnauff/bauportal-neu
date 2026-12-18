@@ -113,7 +113,7 @@ function Fenster(p: { e: Einladung; onZu: () => void }) {
   const kolleg = () => lebende('benutzer').filter((b) => b.id !== ich().id && b.werte.gesperrt !== true)
     .sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de'));
   const [wahl, setWahl] = createSignal<Set<string>>(new Set());
-  const [mail, setMail] = createSignal(true);
+  const [mail, setMail] = createSignal(false);
   const [da] = createResource(() => ruf<{ ids: string[] }>('/api/angemeldet').then((r) => new Set(r.ids), () => new Set<string>()));
   // offene eigene Einladungen auf dieses Blatt – zurückziehen mit ✕ (Wunsch 18.12.2026), der Hinweis verschwindet bei der Person sofort
   const [offen, { refetch: offenNeu }] = createResource(() => ruf<{ einladungen: { id: string; an: string; name: string }[] }>(`/api/skizze/einladungen?ziel=${encodeURIComponent(p.e.ziel)}`).then((r) => r.einladungen, () => []));

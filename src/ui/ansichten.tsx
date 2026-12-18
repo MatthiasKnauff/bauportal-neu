@@ -570,7 +570,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
       // Menge, Einheit, EP und Rechenweg als ein Block unter dem Langtext (Wunsch 09.12.2026) – der Langtext nimmt die freie Höhe
       // die Ordnungszahl in Blöcken wie in den Details rechts (Hinweistexte haben keine eigene) – 17.12.2026
       { titel: 'Allgemein', felder: ['oz', 'kurztext', 'langtext'], block: ['menge', 'einheit', 'ep', 'mengen_rechenweg'], hoch: 'langtext', links: true,
-        statt: { oz: (q) => (istHinweis(q.werte.art) ? undefined : <OzBloecke pos={q} gesperrt={lvBefehle()?.sperre() === 'gesperrt'} />) }, dazu: (q) => <><PositionSumme pos={q} nur="auftrag" /><PositionSumme pos={q} nur="aufmass" /></> },
+        statt: { oz: (q) => (istHinweis(q.werte.art) ? undefined : <OzBloecke pos={q} gesperrt={lvBefehle()?.sperre() === 'gesperrt'} />) }, dazu: (q) => <><PositionSumme pos={q} nur="geschaetzt" /><PositionSumme pos={q} nur="auftrag" /><PositionSumme pos={q} nur="aufmass" /></> },
       { titel: 'Weiteres', felder: ['art', 'bezug'], links: true,
         tabelle: { titel: 'Kostengruppen', kopf: ['Kostenberechnung', 'Kostengruppe'], zeilen: [{ text: 'DIN 276 (2018-12)', feld: 'kostengruppe' }, { text: 'DIN 276-1 (2008-12) für die HOAI', feld: 'kg_2008' },
           // die Fassung von 1981 ist längst ersetzt – sie steht nur noch, wo sie aus alten Katalogen schon gesetzt ist

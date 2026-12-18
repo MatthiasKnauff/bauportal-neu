@@ -2,6 +2,7 @@
 // (Preisspiegel, Vergabe), Rechnungen je Auftrag. Fachlich wie im bisherigen Bauportal: ein LV ist eine Vergabeeinheit
 // (Gewerk), die Positionen sind nach Ordnungszahl (OZ) gegliedert – Titel enthalten Positionen.
 import { AUSSTATTUNG, FENSTER_ARTEN, NUR_FENSTER, NUR_TUER, TUER_WERTE } from './tueren';
+import { MENGENEINHEITEN } from '../../kern/einheiten';
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
 import { PROJEKTARBEIT } from '../../kern/rechte';
@@ -163,7 +164,7 @@ export const lvPosition: ObjektModell = {
     { name: 'langtext', titel: 'Langtext', art: 'langtext', gruppe: 'Position', ki: { aufgaben: ['langtext_mittel', 'langtext_kurz', 'langtext_lang'], aus: ['kurztext', 'einheit'] } },
     { name: 'kostengruppe', titel: 'Kostengruppe (DIN 276, leer: wie das LV)', art: 'verweis', ziel: 'kostengruppe', spalte: true, breite: 200, kartenBreite: 6, gruppe: 'Position' },
     { name: 'menge', titel: 'Menge', art: 'zahl', einheit: 'einheit', inListe: true, breite: 90, kartenBreite: 2, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
-    { name: 'einheit', titel: 'Einheit', art: 'text', vorschlagen: true, inListe: true, breite: 70, kartenBreite: 1, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
+    { name: 'einheit', titel: 'Einheit', art: 'text', gleichsetzen: MENGENEINHEITEN, vorschlagen: true, inListe: true, breite: 70, kartenBreite: 1, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'ep', titel: 'EP geschätzt in €', titelJe: { feld: 'art', titel: { zuschlag: 'Zuschlag: Satz in %' } }, kurz: 'EP geschätzt (€)', art: 'zahl', inListe: true, breite: 110, kartenBreite: 3, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn', 'zuschlag'] } },
     { name: 'mengen_rechenweg', titel: 'Rechenweg der Menge (z. B. 2 × 12,40 × 2,75 – 3 × 1,01 × 2,13)', kurz: 'Rechenweg Menge, z. B. 2 × 12,40 × 2,75', art: 'text', kartenBreite: 6, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'mit_gp', titel: 'Mit Gesamtpreis (zählt in die Summe)', art: 'ja_nein', spalte: true, kartenBreite: 6, gruppe: 'Menge und Preis', wenn: { art: ['bedarf'] } },
@@ -491,7 +492,7 @@ export const rechnungszeile: ObjektModell = {
     { name: 'oz', titel: 'Pos.-Nr.', art: 'text', inListe: true, breite: 90 },   // Positionsnummer der Rechnung (Wunsch 15.12.2026, frei geprüfte Rechnung)
     { name: 'text', titel: 'Leistung', art: 'text', inListe: true, breite: 260 },
     { name: 'menge', titel: 'Menge', art: 'zahl', inListe: true, breite: 90 },
-    { name: 'einheit', titel: 'EH', art: 'text', inListe: true, breite: 60 },
+    { name: 'einheit', titel: 'EH', art: 'text', gleichsetzen: MENGENEINHEITEN, inListe: true, breite: 60 },
     { name: 'ep', titel: 'EP / Satz in €', art: 'zahl', inListe: true, breite: 100 },
     // wie bisher „→ LV“: ins LV übernommen (Kostenkontrolle) – die Position dazu
     { name: 'position', titel: 'Im LV als Position', art: 'verweis', ziel: 'lv_position', verborgen: true },

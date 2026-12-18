@@ -12,6 +12,7 @@ import { nachOz } from '../../kern/oz';
 import { maskeLesen } from './lvbaum';
 import { heuteIso } from '../../kern/datum';
 import { nummerUndName } from '../../kern/werttext';
+import { einheitGleich } from '../../kern/einheiten';
 
 export interface GaebPosten {
   kennung: string;                 // ID aus der Datei oder die OZ – bleibt beim nächsten Einlesen derselbe Eintrag
@@ -260,8 +261,8 @@ function gaeb2000Lesen(quelle: string): GaebLv {
 
 // ---------- schreiben ----------
 /** GAEB-Mengeneinheiten (höchstens 4 Zeichen). */
-const EINHEIT: Record<string, string> = { 'm²': 'm2', qm: 'm2', 'm³': 'm3', cbm: 'm3', lfm: 'm', st: 'St', stk: 'St', stück: 'St', psch: 'psch', pauschal: 'psch', std: 'h', h: 'h', tag: 'd', t: 't', kg: 'kg' };
-const gaebEinheit = (e: string) => (EINHEIT[e.trim().toLowerCase()] ?? e.trim()).slice(0, 4);
+const GAEB_SCHREIBWEISE: Record<string, string> = { 'm²': 'm2', 'm³': 'm3', Tag: 'd' };   // so in GAEB-Dateien
+const gaebEinheit = (e: string) => { const g = einheitGleich(e); return (GAEB_SCHREIBWEISE[g] ?? g).slice(0, 4); };
 /** Mengen je OZ aus einer GAEB-Datei der Firma: X31 Mengenermittlung (QtyDeterm, Menge je Position mit den Ansätzen nach REB 23.003),
  *  X89 Rechnung, X84/X86 oder GAEB 2000 – für „Menge laut Firma“ an der Rechnung. ansaetze: Zahl der Aufmaßzeilen (nur X31). */
 export function gaebMengen(quelle: string): { dp: string; paare: { oz: string; menge: number | null }[]; ansaetze: number } {
