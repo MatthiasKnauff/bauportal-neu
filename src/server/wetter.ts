@@ -30,7 +30,7 @@ export async function ortSuchen(anschrift: string, genau = false): Promise<{ lat
 /** JSON von einem Dienst im Netz – mit Zeitgrenze und verständlicher Meldung, wenn er nicht antwortet. */
 export async function holen<T>(adresse: string, dienst = 'Der Wetterdienst'): Promise<T> {
   let r: Response;
-  try { r = await fetch(adresse, { signal: AbortSignal.timeout(20000), headers: { accept: 'application/json', 'user-agent': 'Bauportal (Wetter zum Tagesbericht, Adressen ergänzen)' } }); }
+  try { r = await fetch(adresse, { signal: AbortSignal.timeout(20000), headers: { accept: 'application/json', 'user-agent': 'Bauportal/1.0 (Wetter, Adressen, Kataloge)' } }); }   // nur ASCII im Header: ein „ä“ lehnt ausschreiben.de mit 400 ab (18.12.2026)
   catch { throw new Ablehnung(`${dienst} ist gerade nicht erreichbar`); }
   if (!r.ok) throw new Ablehnung(`${dienst} meldet Fehler ${r.status}`);
   return (await r.json()) as T;

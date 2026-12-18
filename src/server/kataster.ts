@@ -27,7 +27,7 @@ const EPSG = 'urn:ogc:def:crs:EPSG::25832';
 async function holen(adresse: string, accept: string): Promise<Buffer> {
   const host = new URL(adresse).host;
   let r: Response;
-  try { r = await fetch(adresse, { signal: AbortSignal.timeout(20000), headers: { accept, 'user-agent': 'Bauportal (Grundstück zur Baustelle)' } }); }
+  try { r = await fetch(adresse, { signal: AbortSignal.timeout(20000), headers: { accept, 'user-agent': 'Bauportal/1.0 (Grundstueck zur Baustelle)' } }); }
   catch { throw new Ablehnung(`${host} ist gerade nicht erreichbar`); }
   if (!r.ok) throw new Ablehnung(`${host} meldet Fehler ${r.status}`);
   return Buffer.from(await r.arrayBuffer());
