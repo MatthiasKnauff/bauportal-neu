@@ -103,7 +103,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     { id: 'stand', titel: a.r() ? `${rechnungKurz(a.r()!, a.rechnungen())} (Stand)` : kum() ? 'aufgemessen' : 'Aufmaß', breite: 92, rechts: true, hilfe: 'Stand bis einschließlich dieser Rechnung – eintippen: Rechenweg (z. B. 4,5*5 + 2*16,25), mit „+“ davor ein Zuwachs',
       wert: (q) => { const s = a.stand().get(q.id); const pct = zahl(q.werte.menge) ? Math.round((s ?? 0) / zahl(q.werte.menge) * 100) : null; return s == null ? '' : `${zahlText(s)}${pct != null && pct > 100 ? ` (${pct} %)` : ''}`; },
       klasse: (q) => { const m = mehrmenge(a.stand().get(q.id) ?? 0, zahl(q.werte.menge), buero()); return m ? `ueber-${m}` : undefined; },
-      roh: (q) => zahlText(a.stand().get(q.id)), setzen: direkt },
+      roh: (q) => zahlText(a.stand().get(q.id)), setzen: direkt, rechenweg: true },
     // Rechenweg (09.12.2026, eine Regel wie in der Karte): zeigt immer den Zuwachs dieser Rechnung mit Vorzeichen – die Summe ihrer Zeilen;
     // getippt mit „+“/„−“ ein Zuwachs, ohne Vorzeichen ein Stand (300 bei bisher 244,3 → +55,7)
     ...(kum() ? [{ id: 'zuwachs', titel: 'Rechenweg', breite: 120, rechts: true, hilfe: 'Zuwachs in dieser Rechnung – „+ 10“ oder „− 10“ ändert den Stand um 10, eine Zahl ohne Vorzeichen ist der Stand',
@@ -112,7 +112,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
         const wege = a.eigene(q.id).map((z) => String(z.werte.rechenweg ?? '').trim()).filter(Boolean);
         const nurZahl = wege.length === 1 && /^[+−-]?\s*[\d.,]+$/.test(wege[0]!);
         return !wege.length || nurZahl ? erg : `${wege.join(' ; ')} → ${erg || '0'}`; },
-      roh: (q: Zeile) => { const Z = a.eigene(q.id); return Z.length === 1 && mitVorzeichen(String(Z[0]!.werte.rechenweg ?? '')) ? String(Z[0]!.werte.rechenweg) : '+ '; }, setzen: direkt }] : []),
+      roh: (q: Zeile) => { const Z = a.eigene(q.id); return Z.length === 1 && mitVorzeichen(String(Z[0]!.werte.rechenweg ?? '')) ? String(Z[0]!.werte.rechenweg) : '+ '; }, setzen: direkt, rechenweg: true }] : []),
     // anerkannter Anteil (Wunsch 09.12.2026, wie rechts in der Karte): leer = 100 %; eintippbar, solange die Position eine Zeile in dieser Rechnung hat
     { id: 'anteil', titel: 'anerk. %', aus: true, breite: 64, rechts: true, hilfe: 'Anerkannter Anteil in Prozent (z. B. 70 für die Grobinstallation) – leer = 100 %',
       wert: (q) => { const A = [...new Set(a.eigene(q.id).map((z) => (z.werte.anteil == null || z.werte.anteil === '' ? '' : String(z.werte.anteil).replace('.', ','))))]; return A.length > 1 ? 'mehrere' : A[0] ? `${A[0]} %` : ''; },

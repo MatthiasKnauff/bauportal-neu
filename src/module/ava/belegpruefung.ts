@@ -6,8 +6,8 @@ import type { Werte } from '../../kern/modell';
 import { geprueft, standAus, zeilenBis } from './aufmass';
 import { ozSchluessel } from './aufmasslesen';
 import { BRAUCHT, abrechnungAus, epAus, leistungAus, type Abrechnung } from './freigabe';
-import { bedingungenAus, leiter } from './rechnung';
-import type { Auslese, Rahmen } from './rechnungimport';
+import { UST, bedingungenAus, leiter } from './rechnung';
+import type { Auslese, Rahmen, Zahlstelle } from './rechnungimport';
 import { geld, jsonAus } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
@@ -21,6 +21,19 @@ const mengeText = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigi
 /** Die Auslese einer Rechnung (beim Einlesen gemerkt) – null, wenn es keine gibt. */
 export function ausleseVon(r: E): Auslese | null {
   const a = jsonAus<Auslese | null>(r.werte.auslese, null); return a && typeof a === 'object' && a.stellen ? a : null;
+}
+
+/** Summen-Karte (wie bisher): Netto, Umsatzsteuer und Brutto laut Firma gegen die Prüfung – ✔ bis 1 € Abstand, ✘ darüber, ohne erkannte
+ *  Summe nichts; dazu der Zahlbetrag netto laut Prüfung (Rechenleiter). Die Stelle führt im Dokument zur Zahl der Firma. */
+export interface Summenzeile { art: 'netto' | 'ust' | 'brutto'; titel: string; firma: number | null; geprueft: number; ok: boolean | null; stelle?: Zahlstelle }
+export function summenKarte(d: Abrechnung, r: E): { zeilen: Summenzeile[]; zahlbetragNetto: number | null } {
+  const A = ausleseVon(r), ep = epAus(d.angebote, d.preise), r2 = (x: number) => Math.round(x * 100) / 100;
+  const netto = r2(leistungAus(d, r, ep)), ust = r2(netto * UST);
+  const G = { netto, ust, brutto: r2(netto + ust) }, T = { netto: 'Netto', ust: `Umsatzsteuer ${UST * 100} %`, brutto: 'Brutto / Endsumme' };
+  const zeilen = (['netto', 'ust', 'brutto'] as const).map((art): Summenzeile => { const st = A?.summen[art];
+    return { art, titel: T[art], firma: st?.wert ?? null, geprueft: G[art], ok: st ? Math.abs(st.wert - G[art]) <= 1 : null, ...(st ? { stelle: st } : {}) }; });
+  const L = leiter(d.rechnungen, r.id, bedingungenAus(d.lv?.werte, d.angebote.find((x) => x.werte.beauftragt === true)?.werte, (d.zahlungen ?? []).map((z) => z.werte)), (x) => leistungAus(d, x, ep));
+  return { zeilen, zahlbetragNetto: L.find((x) => x.titel === 'Zahlbetrag netto')?.betrag ?? null };
 }
 
 /** Korrekturen und Prüfzeichen einer Rechnung im Dokument der Firma. */

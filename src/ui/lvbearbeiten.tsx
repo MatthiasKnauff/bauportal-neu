@@ -84,6 +84,8 @@ export interface BaumSpalte {
   roh?: (pos: Zeile) => string;
   /** Tab springt über diese Spalte (selten gebraucht, z. B. Bezug) – Klick, F2 und Tippen in der Zelle gehen weiter */
   ohneTab?: boolean;
+  /** das Feld nimmt angetippte Zahlen auf (Baustein Zahl aufnehmen, z. B. aus der Rechnung im Dokument) */
+  rechenweg?: boolean;
   klasse?: (pos: Zeile) => string | undefined;
   /** Hinweis zur Zelle (Tooltip, kleine Marke in der Ecke), z. B. die Bieterangaben zu einem Preis */
   hinweis?: (pos: Zeile) => string | undefined;
@@ -892,7 +894,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   };
   /** Eingabe einer Zelle (F2, Enter, Tippen, neue Zeile) – in der Kurztext-Spalte an der Stelle von OZ bzw. Text, eingerückt wie die Zeile.
    *  Nur die Kennung: die Zeile erst beim Tastendruck lesen – sonst baut jede Änderung an der Zeile (z. B. Nummerieren) das Feld neu und es verliert den Fokus. */
-  const eingabeFeld = (titel: string, id: string) => <input class="lvt-edit" value={edit()!.text} aria-label={titel} ref={(el) => fokus(el, () => { if (edit()?.alles) el.select(); else el.setSelectionRange(el.value.length, el.value.length); })}
+  const eingabeFeld = (titel: string, id: string, rechenweg?: boolean) => <input class="lvt-edit" value={edit()!.text} aria-label={titel} data-rechenweg={rechenweg ? '' : undefined} ref={(el) => fokus(el, () => { if (edit()?.alles) el.select(); else el.setSelectionRange(el.value.length, el.value.length); })}
     onInput={(e) => setEdit({ ...edit()!, text: e.currentTarget.value })} onKeyDown={(e) => { const z = nachZeile().get(id); if (z) editTaste(e, z); }} onBlur={() => { const e = edit(); if (e && e.id === id) uebernehmen(); }} />;
   const Aktionen = (z: LvZeile) => {
     const q = () => nachId(z.id), darfS = () => schreiben(), darfL = () => schreiben() && darf('lv_position', 'loeschen');
@@ -973,7 +975,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
                         <Show when={edit()?.id === z().id && edit()?.spalte === 'kurztext'} fallback={<span class="lvt-text">{wert(z(), s)}</span>}>{eingabeFeld(s.titel, id)}</Show><Show when={!z().titel && (mitAnhang().has(id) || !!nachId(id)?.werte.skizze)}><span class="lvt-anhang" title="Fotos oder Dokumente an dieser Position"><Zeichen name="foto" groesse={17} /></span></Show><Show when={!z().titel && !istText(nachId(id)?.werte.art) && elementArt(nachId(id))}>{(g) => <button type="button" class="lvt-marke element" aria-label={g() === 'fenster' ? 'Fenster bearbeiten' : 'Tür bearbeiten'} title={g() === 'fenster' ? 'Fenster aus der Fensterliste – Klick öffnet es im Fensterbau' : 'Tür aus der Türliste – Klick öffnet sie im Türbauer'}
                           onClick={(e) => { e.stopPropagation(); const x = elementeVon(nachId(id)!); if (x?.ids.length) elementOeffnen(x.ids[0]!, x.g, x.ids); else hinweis('Das Element steht nicht mehr in der Liste.'); }} onDblClick={(e) => e.stopPropagation()}>{g() === 'fenster' ? 'F' : 'T'}</button>}</Show><Show when={!z().titel && nachId(id)?.werte.schwerpunkt === true}><span class="lvt-marke" title="Schwerpunktposition">S</span></Show></span> : <>{(() => { const q = !z().titel ? nachId(id) : undefined, k = q && s.knopf?.(q); return k ? <button type="button" class="lvt-zellknopf" title={k.titel} aria-label={k.titel}
                         onClick={(e) => { e.stopPropagation(); k.tun(); }} onDblClick={(e) => e.stopPropagation()}>{k.text}</button> : null; })()}{abweichungVon(z(), s)}{wert(z(), s)}</>}>
-                      {eingabeFeld(s.titel, id)}
+                      {eingabeFeld(s.titel, id, s.rechenweg)}
                     </Show>
                   </div>)}</For>
                 <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" role="gridcell" style={{ width: `${aktBreite()}px` }} onClick={(e) => e.stopPropagation()}>{Aktionen(z())}</div></Show>

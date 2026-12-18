@@ -5,13 +5,16 @@
 import { datumText } from '../kern/datum';
 import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { ausleseVon, hakenSchluessel, hakenVon, hakenWeiter, notizRahmen, ohneAuto, pruefMarken } from '../module/ava/belegpruefung';
+import { ausleseVon, hakenSchluessel, hakenVon, hakenWeiter, notizRahmen, ohneAuto, pruefMarken, summenKarte } from '../module/ava/belegpruefung';
+import type { Rahmen } from '../module/ava/rechnungimport';
+import { geld } from '../kern/werttext';
 import { abrechnungAus } from '../module/ava/freigabe';
 import { PdfAnsicht } from './baukasten/pdfansicht';
 import { ausfuehren, lebende, lebendeMit } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { ziehenAmFenster } from './unterbau/ziehen';
+import { zahlAufnehmen, zahlZiel } from './baukasten/zahlaufnehmen';
 
 /** Was die Sicht hat, als Abrechnung (dieselbe Rechnung wie im Ausdruck). */
 const hole = (o: string, f: string, w: string) => lebende(o).filter((k) => (f === 'id' ? k.id : String(k.werte[f] ?? '')) === w);
@@ -76,6 +79,17 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
     ausfuehren(o.id ? { objekt: 'rechnung_notiz', art: 'aendern', objektId: o.id, werte: { text: o.text.trim(), intern: o.intern } }
       : { objekt: 'rechnung_notiz', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.r.werte.projekt ?? null, rechnung: p.r.id, seite: o.seite, rahmen: o.rahmen, text: o.text.trim(), intern: o.intern } }, o.id ? 'Notiz geändert' : 'Notiz angelegt');
     setOffen(null); };
+  // Zahlen der Firma in den Rechenweg (wie bisher): steht der Cursor in einem Rechenweg (Aufmaß), nimmt ein Klick auf eine Zahl sie auf – sonst wird abgehakt
+  const zahlenAuf = (n: number) => <Show when={zahlZiel()}><For each={ausleseVon(p.r)?.zahlen?.[String(n)] ?? []}>{(z) =>
+    <button type="button" class="re-dok-zahl" style={{ left: prozent(z[0]), top: prozent(z[1]), width: prozent(z[2] - z[0]), height: prozent(z[3] - z[1]) }}
+      title={`${String(z[4]).replace('.', ',')} in den Rechenweg übernehmen`} aria-label={`${String(z[4]).replace('.', ',')} in den Rechenweg`}
+      onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); zahlAufnehmen(z[4]); }} />}</For></Show>;
+  // Summen-Karte (wie bisher): Netto, Umsatzsteuer, Brutto laut Firma gegen die Prüfung – Klick zeigt die Zahl im Dokument
+  const summen = createMemo(() => summenKarte(abrechnungAus(hole, p.r), p.r));
+  const [zeigen, setZeigen] = createSignal<{ seite: number; rahmen: Rahmen } | null>(null);
+  const zeigenAuf = (n: number) => <Show when={zeigen()?.seite === n}>{(_) => { const r = zeigen()!.rahmen;
+    return <span class="re-dok-zeigen" ref={(el) => queueMicrotask(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }))}
+      style={{ left: `calc(${prozent(r[0])} - 4px)`, top: `calc(${prozent(r[1])} - 3px)`, width: `calc(${prozent(r[2] - r[0])} + 8px)`, height: `calc(${prozent(r[3] - r[1])} + 6px)` }} />; }}</Show>;
   const notizenAuf = (n: number) => <>
     <div class="re-dok-ebene" onPointerDown={(e) => runter(e, n)} onClick={(e) => tippen(e, n)} />
     <For each={notizen().filter((x) => Number(x.werte.seite) === n)}>{(x) => { const r = () => notizRahmen(x); return <Show when={r()}>
@@ -111,9 +125,17 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
             <Show when={!ausleseVon(p.r)?.ocr && darf('rechnung', 'schreiben') && !gesperrt()}> <button type="button" class="knopf klein still" onClick={() => ausfuehren({ objekt: 'rechnung', art: 'aendern', objektId: p.r.id, werte: { ohne_auto: !ohneAuto(p.r) } }, ohneAuto(p.r) ? 'Errechnete Zeichen wiederhergestellt' : 'Errechnete Zeichen gelöscht')}>{ohneAuto(p.r) ? 'Errechnete Zeichen wieder zeigen' : 'Errechnete Zeichen löschen'}</button></Show>
             <Show when={ausleseVon(p.r)?.ocr}> Scan: ohne errechnete Zeichen – die Texterkennung ist dafür zu unsicher; von Hand abhaken geht.</Show></p>
         </Show>
+        <Show when={ausleseVon(p.r)}>
+          <table class="karten-tabelle re-summen"><caption><b>Summen</b> <span class="still-text klein-text">laut Firma gegen die Prüfung{summen().zeilen.some((z) => z.stelle) ? '' : ' – im Dokument nicht erkannt'}</span></caption>
+            <thead><tr><th /><th class="rechts">lt. Firma</th><th class="rechts">geprüft</th><th /></tr></thead>
+            <tbody><For each={summen().zeilen}>{(z) => <tr classList={{ zeigbar: !!z.stelle }} title={z.stelle ? 'im Dokument zeigen' : undefined} onClick={() => z.stelle && setZeigen({ seite: z.stelle.seite, rahmen: z.stelle.rahmen })}>
+              <td>{z.titel}</td><td class="rechts">{z.firma == null ? '–' : geld(z.firma)}</td><td class="rechts">{geld(z.geprueft)}</td>
+              <td class="re-summen-ok" classList={{ gut: z.ok === true, schlecht: z.ok === false }}>{z.ok == null ? '' : z.ok ? '✔' : '✘'}</td></tr>}</For>
+              <Show when={summen().zahlbetragNetto != null}><tr><td colspan="2" class="still-text">Zahlbetrag netto lt. Prüfung</td><td class="rechts"><b>{geld(summen().zahlbetragNetto!)}</b></td><td /></tr></Show></tbody></table>
+        </Show>
         <Show when={gesperrt()}><p class="hinweis-kasten re-dok-sperre">Verschickt am {datumText(freigabeVerschickt(p.r))} – Notizen bleiben, wie sie verschickt sind.
           <Show when={darf('rechnung', 'schreiben')}> <button type="button" class="knopf klein" onClick={() => setKorrigieren(true)}>Korrekturversion beginnen …</button></Show></p></Show>
-        <Show when={pdf()} fallback={<p class="still-text">Wird geladen …</p>}>{(b) => <div class="re-dok-seiten"><PdfAnsicht inhalt={b()} titel={String(dok()!.werte.name ?? 'Rechnung')} aufSeite={(n) => <>{notizenAuf(n)}{auf(n)}{zeichenAuf(n)}</>} /></div>}</Show>
+        <Show when={pdf()} fallback={<p class="still-text">Wird geladen …</p>}>{(b) => <div class="re-dok-seiten"><PdfAnsicht inhalt={b()} titel={String(dok()!.werte.name ?? 'Rechnung')} aufSeite={(n) => <>{notizenAuf(n)}{auf(n)}{zeichenAuf(n)}{zahlenAuf(n)}{zeigenAuf(n)}</>} /></div>}</Show>
       </details>
     </Show>
   );

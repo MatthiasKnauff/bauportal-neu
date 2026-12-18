@@ -69,6 +69,20 @@ const werte = await dok.locator('.re-dok-wert').allInnerTexts();
 ok(werte.includes('110,00') && werte.includes('1.375,00') && werte.includes('2.175,00') && werte.some((w) => /^Zahlbetrag lt\. Prüfung: [\d.]+,\d\d €$/.test(w)), 'im Dokument: geprüfte Menge, GP, Netto und Zahlbetrag rot: ' + werte.join(' | '));
 ok(await dok.locator('.re-dok-strich').count() === 3 && /3 Korrekturen/.test(await dok.locator('summary').innerText()), 'drei Zahlen der Firma durchgestrichen');
 ok((await dok.locator('.re-dok-zeichen').allInnerTexts()).sort().join('') === '✔✘', 'Prüfzeichen: ✘ an der korrigierten, ✔ an der stimmenden Zeile');
+// Summen-Karte (wie bisher): Netto der Firma gegen die Prüfung, Klick zeigt die Zahl im Dokument
+{ const t = dok.locator('table.re-summen'); const netto = t.locator('tr', { hasText: /^Netto/ }).first();
+  ok(/2\.300,00/.test(await netto.innerText()) && /2\.175,00/.test(await netto.innerText()) && /✘/.test(await netto.innerText()), 'Summen-Karte: Netto lt. Firma 2.300,00 gegen geprüft 2.175,00 ✘ – ' + (await netto.innerText()).replace(/\s+/g, ' '));
+  ok(/Zahlbetrag netto lt\. Prüfung/.test(await t.innerText()), 'Summen-Karte: Zahlbetrag netto lt. Prüfung');
+  await netto.click(); await a.waitForTimeout(400); ok(await dok.locator('.re-dok-zeigen').count() === 1, 'Klick auf die Summe: die Zahl im Dokument markiert'); }
+// Zahl aus dem Dokument in den Rechenweg (wie bisher, 18.12.2026): Cursor im Aufmaß, Klick auf die Zahl der Firma hängt sie an
+{ ok(await dok.locator('.re-dok-zahl').count() === 0, 'ohne Cursor im Rechenweg: keine Zahlen zum Übernehmen (Klick hakt ab)');
+  // ein Rechenweg-Feld (wie die Zelle „Stand“ im Aufmaß beim Bearbeiten: data-rechenweg)
+  await a.evaluate(() => { const i = document.createElement('input'); i.id = 'rw-probe'; i.setAttribute('data-rechenweg', ''); i.style.cssText = 'position:fixed;top:0;left:0;z-index:9999'; document.body.append(i); });
+  const ein = a.locator('#rw-probe'); await ein.fill('2'); await ein.focus(); const z = dok.locator('.re-dok-zahl[title^="120 "]').first(); await z.waitFor({ timeout: 3000 });
+  await z.click(); await a.waitForTimeout(200);
+  ok(await ein.inputValue() === '2 + 120' && await ein.evaluate((e) => e === document.activeElement), `Zahl angetippt: im Rechenweg „${await ein.inputValue()}“, das Feld behält den Cursor`);
+  await a.evaluate(() => document.getElementById('rw-probe')?.remove()); await a.waitForTimeout(200);
+  ok(await dok.locator('.re-dok-zahl').count() === 0, 'Cursor weg: wieder abhaken statt übernehmen'); }
 await dok.scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/rechnung-dokument.png' });
 // Notizen wie bisher: Rahmen ziehen, Text dazu – „nur intern“ bleibt aus der Prüf-PDF
 const notiz = async (y, text, intern) => {

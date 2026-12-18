@@ -25,7 +25,9 @@ export interface Stelle { seite: number; zeile: Rahmen; menge?: Rahmen; ep?: Rah
 export interface OhneOz { text: string; menge: number; einheit: string; ep: number; gp: number; seite: number; zeile: Rahmen; pos?: string /* einer LV-Position zugeordnet (Menge laut Firma) */ }
 /** Wie die Zeilen ohne Ordnungszahl übernommen sind (ein Weg je Rechnung, wie bisher). */
 export type OhneOzWeg = 'positionen' | 'nachtrag' | 'stundenlohn' | 'frei' | 'lv';
-export interface Auslese { stellen: Record<string, Stelle>; summen: Partial<Record<'netto' | 'ust' | 'brutto', Zahlstelle>>; ocr?: boolean; zeilen?: OhneOz[]; uebernommen?: OhneOzWeg }
+export interface Auslese { stellen: Record<string, Stelle>; summen: Partial<Record<'netto' | 'ust' | 'brutto', Zahlstelle>>; ocr?: boolean; zeilen?: OhneOz[]; uebernommen?: OhneOzWeg;
+  /** alle Zahlen je Seite (ab 1) mit Stelle – Antippen übernimmt sie in den Rechenweg (wie bisher, 18.12.2026) */
+  zahlen?: Record<string, [number, number, number, number, number][]> }
 
 /** Zeile aus /api/datei/lv mit den Zahlen darin (Stelle und Wert). */
 export interface LeseZeile { seite: number; x0: number; y0: number; x1: number; y1: number; text: string; zahlen?: [number, number, number, number, number][] }
@@ -75,13 +77,15 @@ export function rechnungAusDatei(zeilen: LeseZeile[], vorschlag: Vorschlag[]): {
     stellen[v.oz] = s;
   }
   const zeilenOhne = ohneOzAus(zeilen, vorschlag);
+  const zahlen: Record<string, [number, number, number, number, number][]> = {};
+  for (const z of zeilen) for (const x of z.zahlen ?? []) (zahlen[String(z.seite + 1)] ??= []).push(x);
   const summePos = zeilenR.reduce((x, z) => x + (z.gp ?? 0), 0);
   const gedruckt = summen.netto?.wert ?? null;
   // steht eine passende Nettosumme in der Rechnung, gilt die (Rundung); sonst die Summe der Positionen
   const netto = gedruckt != null && (!summePos || Math.abs(gedruckt - summePos) <= Math.max(1, Math.abs(summePos) * 0.02)) ? gedruckt : Math.round(summePos * 100) / 100;
   return {
     r: { nummer: nr, datum: dm ? iso(dm) : '', firma: '', netto, ust: summen.ust?.wert ?? null, brutto: summen.brutto?.wert ?? null, zahlbetrag: summen.brutto?.wert ?? null, zeilen: zeilenR, abzuege: [] },
-    auslese: { stellen, summen, ...(zeilenOhne.length ? { zeilen: zeilenOhne } : {}) }, titel: vorschlag.filter((v) => v.art === 'titel'),
+    auslese: { stellen, summen, ...(zeilenOhne.length ? { zeilen: zeilenOhne } : {}), ...(Object.keys(zahlen).length ? { zahlen } : {}) }, titel: vorschlag.filter((v) => v.art === 'titel'),
   };
 }
 
