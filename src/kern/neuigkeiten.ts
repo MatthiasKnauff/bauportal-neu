@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+    { id: 'pruefpflichten-weg-1812', zeit: '2026-12-18T14:20', stand: 'NEU', app: 'post', titel: 'Alte Prüfpflichten aufgeräumt', text: 'Die offenen Prüfpflicht-To-dos aus dem Posteingang von vor dem 18.12. (Angebot, Rechnung, Nachtrag, Pläne von … prüfen) sind einmalig für alle entfernt – sie standen lang unter „To-dos anderer“. Neue Prüfpflichten kommen weiter wie gewohnt.' },
     { id: 'einheiten-gleich-1812', zeit: '2026-12-18T13:38', stand: 'd629fb54', app: 'ava', titel: 'Einheiten einheitlich', text: 'Beim Eintragen und bei jedem Import werden die üblichen Schreibweisen gleichgesetzt: Stk, Stck, Stück → St · qm, m2 → m² · cbm, m3 → m³ · lfm, lfdm → m · Std → h · Pausch, pauschal → psch · Tage → Tag. Was das Bauportal nicht kennt, bleibt, wie es eingetragen ist.' },
     { id: 'gp-position-1812', zeit: '2026-12-18T13:38', stand: 'd629fb54', app: 'ava', titel: 'Gesamtpreis an der Position', text: 'Im Fenster „Eigenschaften“ einer Position steht unter Menge und EP jetzt der geschätzte Gesamtpreis mit seinem Anteil am LV – nach der Vergabe dazu der Gesamtpreis laut Auftrag und der Unterschied zur Schätzung. Rechts in der Karte genauso.' },
     { id: 'einladen-ohne-mail-1812', zeit: '2026-12-18T13:38', stand: 'd629fb54', app: 'dateien', titel: 'Einladen zum Skizzieren ohne Mail', text: 'Ab Werk geht die Einladung nur im Bauportal raus (Hinweis bei angemeldeten Kolleg:innen). Eine Mail mit Link gibt es, wenn du „zusätzlich per E-Mail“ anhakst.' },

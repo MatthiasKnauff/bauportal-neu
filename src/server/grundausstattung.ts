@@ -8,7 +8,7 @@ import type { Modulregister } from '../kern/modul';
 import { ROLLEN, rolleId, rolleIn } from '../kern/rechte';
 import { SYSTEM, tabelle, type Db } from './db';
 import { befehlAusfuehren, vorgangAusfuehren } from './protokoll';
-import { zutunAufBuerostandard, zutunDoppelteAufraeumen, zutunEigenWie } from './zutun';
+import { altePruefpflichtenWeg, zutunAufBuerostandard, zutunDoppelteAufraeumen, zutunEigenWie } from './zutun';
 import type { Befehl } from '../kern/befehl';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import { TEXTVORLAGEN_AB_WERK } from '../module/verwaltung/versand';
@@ -105,6 +105,7 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
     await system('zutun_regel', id, { regel: r.key, wie: an ? 'meldung' : 'aus', wert: 'wert' in frueher && frueher.wert != null ? frueher.wert : r.schwelle?.wert ?? null, projekte: 'alle' });
   }
   await zutunAufBuerostandard(db, register);   // einmal (18.12.2026)
+  await altePruefpflichtenWeg(db, register);   // einmal (18.12.2026)
   await zutunDoppelteAufraeumen(db, register);
   await zutunEigenWie(db, register);   // je Person und Art eine eigene Abweichung (server/zutun.ts)
   // „an“ wird „wie“ (05.12.2026): an → Meldung (wie bisher: die Windows-Meldung schaltet jede:r je Gerät ein), aus → aus – einmal

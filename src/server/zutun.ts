@@ -53,3 +53,11 @@ export async function zutunAufBuerostandard(db: Db, register: Modulregister): Pr
     }
   }
 }
+
+/** Einmal alle alten Prüfpflicht-To-dos weg (Matthias, 18.12.2026): offene, aus dem Posteingang als „Prüfpflicht“ angelegte To-dos von vor
+ *  heute – sie standen bei allen unter „To-dos anderer“. Über das Protokoll (rückgängig machbar). Wird nach der Freigabe wieder entfernt. */
+export async function altePruefpflichtenWeg(db: Db, register: Modulregister): Promise<void> {
+  const alt = (await db.query(`select a.id from o_aufgabe a where not a.geloescht and a.erledigt is not true and a.notiz like 'Prüfpflicht:%'
+    and coalesce((select min(k.zeit) from kern_befehl k where k.objekt = 'aufgabe' and k.objekt_id = a.id), '-infinity') < '2026-12-18T00:00:00+01:00'`)).rows as { id: string }[];
+  for (const z of alt) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'aufgabe', art: 'loeschen', objektId: String(z.id) });
+}
