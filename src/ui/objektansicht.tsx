@@ -361,7 +361,8 @@ export function ObjektAnsicht(p: {
           ...(a.knoepfe?.(fest(), auswahl) ?? []),
           ...(a.mitte ? mitteKnoepfe() : []),
           // Löschen … (Wunsch 17.12.2026: überall oben rechts) – der gewählte Eintrag im Löschassistenten (mit allem, was daran hängt), außer die Ansicht hat ein eigenes
-          ...(karte() && darfLoeschen() && ![...(a.knoepfe?.(fest(), auswahl) ?? []), ...(a.mitte ? mitteKnoepfe() : [])].some((k) => k.gruppe === 'Kette')
+          // (Gruppe Kette oder ein eigener Löschen-Knopf wie im Bautagebuch – sonst stand Löschen doppelt im Menü)
+          ...(karte() && darfLoeschen() && ![...(a.knoepfe?.(fest(), auswahl) ?? []), ...(a.mitte ? mitteKnoepfe() : [])].some((k) => k.gruppe === 'Kette' || k.zeichen === 'loeschen')
             ? [{ titel: 'Löschen …', zeichen: 'loeschen', gruppe: 'Kette', rot: true, rechts: true, tun: () => { const z = karte()!; if (eigenesLoeschen[m.name]) eigenesLoeschen[m.name]!(z); else loeschAssistent({ objekt: m.name, id: z.id }); } }] : []),
           ...(a.kachel && !a.mitte && !handy() ? [{ titel: 'Karten', zeichen: 'kacheln', gruppe: 'Ansicht', an: kacheln(), tun: () => { if (!kacheln()) formWechseln(); } },
             { titel: 'Tabelle', zeichen: 'tabelle', gruppe: 'Ansicht', an: !kacheln(), tun: () => { if (kacheln()) formWechseln(); } }] : []),

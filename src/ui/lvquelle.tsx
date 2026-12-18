@@ -5,6 +5,7 @@ import type { Meldung } from './baukasten/meldesymbol';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { naechsteLaufnummer, type Werte } from '../kern/modell';
 import { lvZeilen, maskeLesen, nummerieren, type LvZeile } from '../module/ava/lvbaum';
+import { istHinweis } from '../kern/lvarten';
 import { abgleichen, quelleVon, skizzeFuer, skizzeWerte, standVon, teilplan, type Abgleich, type LvZeilePlan } from '../module/ava/lvplan';
 import { MODELL, bauteileInsLv, modellCodes, gliederungLesen } from '../module/ava/modellplan';
 import { positionenGeholt, positionenZu } from './positionen';
@@ -125,7 +126,7 @@ function lvBefehle(lv: Zeile, a: Abgleich, loeschen: string[] = []): Vorlage[] {
     const vor = oben ? ordnung[nach]! : z.art === 'titel' || nach < 0 ? null : ordnung[nach]!;
     // unter den Titel der Nachbarzeile – oder unter sie selbst, wenn sie der Titel dieser Zeile ist
     const titel = oben ? oben.id : vor ? (vor.titel && z.schluessel.startsWith(`${schluessel.get(vor.id)}|`) ? vor.id : vor.eltern) : null;
-    const zeile: LvZeile = { id, ebene: titel ? (ordnung.find((x) => x.id === titel)?.ebene ?? 0) + 1 : 0, titel: z.art === 'titel', oz: '', eltern: titel };
+    const zeile: LvZeile = { id, ebene: titel ? (ordnung.find((x) => x.id === titel)?.ebene ?? 0) + 1 : 0, titel: z.art === 'titel', oz: '', eltern: titel, ...(istHinweis(z.art) ? { text: true } : {}) };   // Hinweistext ohne eigene Nummer, wie lvZeilen
     if (vor) ordnung.splice(nach + 1, 0, zeile); else ordnung.push(zeile);
     schluessel.set(id, z.schluessel);
     neuWerte.set(id, { projekt: lv.werte.projekt ?? null, lv: lv.id, art: z.art, kurztext: z.kurztext, langtext: z.langtext || null, menge: z.menge, einheit: z.einheit || null, quelle: z.schluessel, quelle_stand: standVon(z), ...kgWerte(z, lv), ...(z.katalog ? { katalog: z.katalog } : {}), ...(skizzeFuer(z, {}) ? skizzeWerte(z, {}) : {}), ...(z.ep != null ? { ep: z.ep } : {}) });
@@ -135,7 +136,9 @@ function lvBefehle(lv: Zeile, a: Abgleich, loeschen: string[] = []): Vorlage[] {
   const aendern = new Map(a.aendern.map((x) => [x.id, { ...x.werte }]));
   for (const id of weg) befehle.push({ objekt: 'lv_position', art: 'loeschen', objektId: id });
   for (const id of a.null) if (!weg.has(id)) aendern.set(id, { ...aendern.get(id), menge: 0 });
-  for (const [id, neu] of oz) if (!neuWerte.has(id)) aendern.set(id, { ...aendern.get(id), oz: neu });
+  const ozJetzt = new Map(vorhanden.map((p) => [p.id, String(p.werte.oz ?? '')]));
+  // nur, wo sich die OZ ändert – sonst war das LV nie „schon auf dem Stand“ (jede Zeile bekam ihre eigene OZ noch einmal)
+  for (const [id, neu] of oz) if (!neuWerte.has(id) && ozJetzt.get(id) !== neu) aendern.set(id, { ...aendern.get(id), oz: neu });
   for (const [id, werte] of aendern) befehle.push({ objekt: 'lv_position', art: 'aendern', objektId: id, werte });
   return befehle;
 }
