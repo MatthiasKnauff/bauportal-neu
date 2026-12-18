@@ -27,6 +27,7 @@ const schluessel = (pfad: string[]) => pfad.join('\u001f');
  *  Die am häufigsten geöffneten Gewerke eines Katalogs lädt der Baum still vorab (Wunsch 07.12.2026, „schnelles Öffnen durch Vorladen“). */
 const vorrat = new Map<string, Promise<{ gesamt: number; zeilen: Katalogzeile[] }>>();
 const VORLADEN = 5;
+const GETIPPT = new Map<string, string>();
 
 /** Die Kataloge des Verbunds (oberste Ebene der Gliederung) – für die Wahl der Quelle. */
 export const [katalogAeste, setKatalogAeste] = createSignal<Ast[] | null>(null);
@@ -103,9 +104,11 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
     } catch { hinweis('Der Katalog ließ sich nicht durchsuchen – keine Verbindung zum Server?', { art: 'fehler' }); }
   };
   // das Suchfeld: sucht kurz nach dem Tippen; die Gewerke des Katalogs sind die Vorschläge (mit der Zahl ihrer Positionen)
-  const [eingabe, setEingabe] = createSignal('');
+  // das Getippte bleibt je Katalog (18.12.2026): wird der Baum neu gebaut (Zeile im LV gewählt), steht die Suche wieder da
+  const [eingabe, setEingabe] = createSignal(GETIPPT.get(p.katalog) ?? '');
   let warte: ReturnType<typeof setTimeout> | undefined;
-  const tippen = (t: string) => { setEingabe(t); clearTimeout(warte); warte = setTimeout(() => void suchen(t), t.trim() ? 300 : 0); };
+  const tippen = (t: string) => { setEingabe(t); GETIPPT.set(p.katalog, t); clearTimeout(warte); warte = setTimeout(() => void suchen(t), t.trim() ? 300 : 0); };
+  if (eingabe().trim()) void suchen(eingabe());
   const gewerkArt = (): FilterArt => ({ key: 'gewerk', titel: 'Gewerke', werte: (k) => [k], wertTitel: (k) => { const a = gewerke().find((x) => schluessel(x.pfad) === k); return a ? titelVon(a) : k; },
     anzahl: (k) => gewerke().find((x) => schluessel(x.pfad) === k)?.anzahl ?? 0 });
   const filtern = (b: Bedingung) => { setBed(b); clearTimeout(warte); void suchen(eingabe()); };

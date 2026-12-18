@@ -16,14 +16,15 @@ export type AdeZeile = { id: string; werte: Werte };
 const zeile = (guid: string, titel: string, katalog: string, hersteller: string): AdeZeile => ({ id: ADE_PREFIX + guid, werte: { kurz: titel, guid, ade_katalog: katalog, hersteller } });
 
 let kataloge: Promise<{ key: string; titel: string }[]> | null = null;
+// Zustand außerhalb des Bausteins (18.12.2026): er bleibt, wenn die Kopierquelle neu gebaut wird (Zeile im LV gewählt) – Suche, Treffer, Aufgeklapptes
+const [liste, setListe] = createSignal<{ key: string; titel: string }[] | null>(null);
+const [auf, setAuf] = createSignal(new Set<string>());
+const [inhalt, setInhalt] = createSignal<Record<string, AdeKnoten[] | 'laedt'>>({});
+const [treffer, setTreffer] = createSignal<{ treffer: AdeTreffer[]; gesamt: number } | null>(null);
+const [eingabe, setEingabe] = createSignal('');
 
 export function AusschreibenBaum(p: { auswahl: Auswahl; reihe: () => string[]; klick: (e: MouseEvent, id: string) => void; ziehen: (e: PointerEvent, id: string) => void;
   onGeladen: (z: AdeZeile[]) => void; vorn?: JSX.Element; aktionen?: JSX.Element }): JSX.Element {
-  const [liste, setListe] = createSignal<{ key: string; titel: string }[] | null>(null);
-  const [auf, setAuf] = createSignal(new Set<string>());
-  const [inhalt, setInhalt] = createSignal<Record<string, AdeKnoten[] | 'laedt'>>({});
-  const [treffer, setTreffer] = createSignal<{ treffer: AdeTreffer[]; gesamt: number } | null>(null);
-  const [eingabe, setEingabe] = createSignal('');
   (kataloge ??= adeKataloge()).then(setListe, (f: unknown) => { kataloge = null; fehlerMelden(f); setListe([]); });
   const klappen = (k: string) => { const s = new Set(auf()); if (s.has(k)) { s.delete(k); setAuf(s); return; } s.add(k); setAuf(s); };
   const katalogAuf = (k: { key: string; titel: string }) => {

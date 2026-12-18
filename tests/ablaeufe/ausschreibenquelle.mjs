@@ -29,6 +29,9 @@ let p = o.find((x) => x.werte.kurztext === 'Kalkputz innen');
 ok(!!p && p.werte.langtext === 'Langtext von ausschreiben.de' && p.werte.einheit === 'm²' && new RegExp(G1).test(p.werte.herkunft ?? ''), 'Baum: Position mit Langtext, Einheit und Quelle übernommen');
 await q.locator('.kb-kopf input[type=search]').fill('Gipsputz'); await q.locator('.kb-pos', { hasText: 'Gipsputz einlagig' }).waitFor();
 await q.locator('.kb-pos', { hasText: 'Gipsputz einlagig' }).locator('.auswahl-haken').check();
+// eine Zeile im LV wählen (Ziel des Einfügens): die Kopierquelle bleibt, wie sie ist – Suche und Haken (Fehler 18.12.2026: fing neu an)
+await a.locator('.lvt-zeilen .lvt-zeile[data-id]').first().click(); await a.waitForTimeout(600);
+ok(await q.locator('.kb-pos', { hasText: 'Gipsputz einlagig' }).locator('.auswahl-haken').isChecked().catch(() => false), 'Zeile im LV gewählt: Suche und Haken bleiben');
 await q.getByRole('button', { name: '← Übernehmen' }).click(); await a.waitForTimeout(1000);
 o = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.lv_position;
 ok(o.some((x) => x.werte.kurztext === 'Gipsputz einlagig') && o.length === vorher + 2, 'Suche: Treffer übernommen');

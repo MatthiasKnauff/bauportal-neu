@@ -25,7 +25,7 @@ import { adePositionen } from './ausschreiben';
 import { KatalogBaum, katalogAnzahl, katalogeLaden, katalogNamen, type Katalogzeile } from './katalogbaum';
 import { ausKorb, korb, korbLeeren, korbWerte } from './korb';
 import { geld, projektTitel, nachNummer } from '../kern/werttext';
-import { Haken, auswahlAnlegen, auswahlKlick } from './baukasten/auswahl';
+import { Haken, auswahlAnlegen, auswahlKlick, type Auswahl } from './baukasten/auswahl';
 import { PositionKarte } from './positionkarte';
 import { EigenePreise } from './eigenepreise';
 import { orcaPreis, type OrcaProjekt } from '../module/ava/orca';
@@ -46,6 +46,10 @@ const baumName = (q: string) => (q.startsWith(BAUM) ? q.slice(BAUM.length) : nul
 const MERKER = 'bp.kopierquelle';
 const QUELLE_BREITE = 320;   // ab Werk (vorher so breit wie der Text)
 const merken = (w: Record<string, unknown>) => speichern(MERKER, { ...gemerkt(), ...w });
+/** Was angehakt und geladen ist, je LV – bleibt, wenn die Kopierquelle neu gebaut wird (Fehler 18.12.2026: eine Zeile im LV gewählt, und die rechte
+ *  Seite wechselt von „nichts gewählt“ zur Karte der Zeile – zwei Rahmen mit denselben Reitern; Suche und Haken waren dann weg) */
+const staende = new Map<string, { auswahl: Auswahl; geladen: Map<string, Katalogzeile> }>();
+const stand = (lv: string) => staende.get(lv) ?? (staende.set(lv, { auswahl: auswahlAnlegen(), geladen: new Map() }), staende.get(lv)!);
 const gemerkt = (): { quelle?: string; quelleBreite?: number; lv?: string; mengen?: boolean; preise?: boolean; preisart?: Preisart } => holen(MERKER, {});
 // ORCA AVA (Wunsch 08.12.2026): die gelesene Projektdatei bleibt, solange die Seite offen ist (nur im Browser, nie gespeichert) –
 // gewählt werden Gewerk und Angebot, dessen Einheitspreise beim Übernehmen die Schätzpreise werden (ab Werk das günstigste)
@@ -110,7 +114,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
       : { rot: false, text: 'Aus Angeboten, die nicht beauftragt wurden.' };
   };
   // Wählen wie in jeder Liste (Baustein Auswahl): Klick wählt, Strg+Klick dazu/weg, Umschalt+Klick von–bis
-  const auswahl = auswahlAnlegen(), gewaehlt = auswahl.ids;
+  const auswahl = stand(p.ziel.id).auswahl, gewaehlt = auswahl.ids;
   const setGewaehlt = (s: Set<string>) => { auswahl.leeren(); s.forEach((x) => auswahl.umschalten(x)); };
   let wurzel!: HTMLDivElement;
   const reihe = () => [...wurzel.querySelectorAll<HTMLElement>('[data-qid]')].map((x) => x.dataset.qid!);
@@ -162,7 +166,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const ade = () => quelle() === ADE;
   const katalog = () => quelle() === KORB || ade() || !!baumName(quelle());
   // im Baum geladene Katalogzeilen – für „Übernehmen“ der angehakten
-  const geladen = new Map<string, Katalogzeile>();
+  const geladen = stand(p.ziel.id).geladen;
   // ---- Quelle Katalog-Korb (wie bisher): was in den Katalogen gesammelt ist, alles da – die Suche grenzt nur ein ----
   const korbTreffer = createMemo(() => { const w = suche().toLowerCase().split(/\s+/).filter(Boolean);
     return korb().map((x) => ({ id: x.id, werte: korbWerte(x) })).filter((t) => w.every((x) => [t.werte.code, t.werte.kurz, t.werte.grundtext].join(' ').toLowerCase().includes(x))); });
