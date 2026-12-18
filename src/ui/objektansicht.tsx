@@ -51,6 +51,7 @@ export function ObjektAnsicht(p: {
   fest?: () => Werte;            // Zusammenhang: nur Einträge mit diesen Werten (Projekt, Version); neue bekommen sie
   unterMenue?: JSX.Element;      // z. B. die Dialoge der Versionen
   linksOben?: () => JSX.Element; // oben in der Gliederung, z. B. die Auswahl der Version
+  nebenSuche?: () => JSX.Element; // Stellschraube: neben dem Suchfeld, z. B. „Dieses Projekt · Alle Projekte“ (Wunsch 18.12.2026 – oben links ließ es die Gliederung springen)
 }) {
   const m = p.modell;
   const a = p.anpassung ?? {};
@@ -249,6 +250,7 @@ export function ObjektAnsicht(p: {
             <Filtersuche ref={(el) => (suchfeld = el)} text={suche()} onText={setSuche} arten={arten()} ids={lebendIds} onNehmen={nimm} platzhalter={`${m.titelMehrzahl} durchsuchen und filtern`}
               onWeiter={() => { if (tabelle && !alsKarten()) { tabelle.fokus(); tabelle.ersteWaehlen(); } }} />
           </Show>
+          {p.nebenSuche?.()}
           <span class="zaehler">{zeilen().length === lebend().length ? `${lebend().length} ${lebend().length === 1 ? m.titel : m.titelMehrzahl}` : `${zeilen().length} von ${lebend().length}`}</span>
   </>;
   const mitteP = { suchfeld: Suchfeld, auswahl, alle: lebend, zeilen, fest, gewaehlt, onWahl: setGewaehlt, onOeffnen: insErsteFeld, setReihe, setKnoepfe: setMitteKnoepfe, setNeu: (f: () => void) => { mitteNeu = f; }, detailsZeigen: () => rahmen.detailsZeigen() };

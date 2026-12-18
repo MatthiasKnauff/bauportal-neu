@@ -2,6 +2,7 @@
 // Bearbeiten direkt in der Zelle wie im bisherigen Bauportal: Zelle anklicken und tippen (oder F2); Doppelklick öffnet den
 // Eintrag (onDoppelklick, z. B. im Schwebefenster). Tastatur, Kontextmenü.
 // Im Dokument stehen nur die sichtbaren Zeilen – die Tabelle bleibt auch mit tausenden Einträgen schnell.
+import { dateienVomRechner } from './dateienziehen';
 import { hinweis } from '../unterbau/meldungen';
 import { tasteAusFenster } from './tasten';
 import { datumAusText, datumText } from '../../kern/datum';
@@ -163,7 +164,7 @@ export function Tabelle(p: {
   let ziehen: 'markieren' | 'fuellen' | null = null;
   // Stellschraube zeileDateien: Dateien vom Rechner auf eine Zeile – die Zeile unter dem Zeiger ist markiert
   const [dateiZeile, setDateiZeile] = createSignal('');
-  const mitDateien = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+  const mitDateien = (e: DragEvent) => dateienVomRechner(e.dataTransfer);
   const dateienZiel = (z: Zeile) => ({
     onDragOver: (e: DragEvent) => { if (!mitDateien(e)) return; e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; setDateiZeile(z.id); },
     onDragLeave: (e: DragEvent) => { if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null) && dateiZeile() === z.id) setDateiZeile(''); },

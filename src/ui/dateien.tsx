@@ -366,7 +366,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
     const kinder = (k: string): Knoten[] => [...n.keys()].filter((x) => x.split('/').length === (k ? k.split('/').length + 1 : 1) && (!k || x.startsWith(`${k}/`)))
       .sort((a, b) => Number(imPapierkorb(a)) - Number(imPapierkorb(b)) || a.localeCompare(b, 'de', { numeric: true }))
       .map((x) => ({ id: x, titel: x === PAPIERKORB ? '🗑 Papierkorb' : x.split('/').pop()!, anzahl: n.get(x) ?? 0, kinder: kinder(x) }));
-    return [{ id: '', titel: (p.ort ? p.ort.titel : p.mein ? mein()?.ordner : String(projekt()?.werte.ordner ?? 'Projektordner').split('/').pop()) || 'Projektordner', anzahl: alle().filter((d) => !imPapierkorb(d.pfad)).length, kinder: kinder('') }];
+    return [{ id: '', titel: (p.ort ? p.ort.titel : p.mein ? 'Alle Dateien' : String(projekt()?.werte.ordner ?? 'Projektordner').split('/').pop()) || 'Projektordner', anzahl: alle().filter((d) => !imPapierkorb(d.pfad)).length, kinder: kinder('') }];
   });
   const sortiert = createMemo(() => [...treffer()].sort((a, b) => (a.geaendert < b.geaendert ? 1 : -1)));
   const zeilen = createMemo((): Zeile[] => sortiert().slice(0, SCHRITT * (mehr() + 1)).map((d) => ({ id: d.pfad, geloescht: false,
@@ -407,15 +407,16 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
         inhalt={
           <Show when={!stoerung()} fallback={<Mittetext text={stoerung()} />}>
             <Show when={daten()} fallback={<Mittetext text="Der Projektordner wird gelesen …" />}>
-              {/* wie bisher über den Dateien: Suche, Art mit Anzahl, Zeitraum, „mit Unterordnern“, Größe; daneben der Stand der Liste */}
+              {/* wie bisher über den Dateien: Suche, „mit Unterordnern“, Art mit Anzahl, Zeitraum, Größe; daneben der Stand der Liste */}
               <div class="al-leiste">
                 <input type="search" class="al-such" placeholder="🔍 Name oder Ordner suchen …" aria-label="Dateien durchsuchen" value={suche()} onInput={(e) => { setSuche(e.currentTarget.value); setMehr(0); }} />
+                {/* vor den Filtern (Wunsch 18.12.2026): steht immer an derselben Stelle, wie viele Arten es auch gibt */}
+                <button type="button" class="chip" classList={{ aktiv: !unter() }} title="Umschalten: mit Unterordnern ↔ nur dieser Ordner" onClick={() => { setUnter(!unter()); merken('alle.unter', unter()); setMehr(0); }}>{unter() ? 'mit Unterordnern' : 'nur dieser Ordner'}</button>
                 <button type="button" class="chip" classList={{ aktiv: !art() }} onClick={() => artWahl('')}>Alle <small>{ohneArt().length}</small></button>
                 <For each={[...ARTEN.map(([k, t]) => [k, t] as const), ['andere', 'Sonstige'] as const].filter(([k]) => artZahl()[k])}>{([k, t]) =>
                   <button type="button" class="chip" classList={{ aktiv: art() === k }} onClick={() => artWahl(k)}>{ART_ZEICHEN[k]} {t} <small>{artZahl()[k]}</small></button>}</For>
                 <div class="auswahl segment klein" role="radiogroup" aria-label="Zeitraum"><For each={ZEITEN}>{([k, t]) =>
                   <button type="button" role="radio" aria-checked={zeitraum() === k} classList={{ aktiv: zeitraum() === k }} onClick={() => zeitWahl(k)}>{t}</button>}</For></div>
-                <button type="button" class="chip" classList={{ aktiv: !unter() }} title="Umschalten: mit Unterordnern ↔ nur dieser Ordner" onClick={() => { setUnter(!unter()); merken('alle.unter', unter()); setMehr(0); }}>{unter() ? 'mit Unterordnern' : 'nur dieser Ordner'}</button>
 <Show when={!handy()}>                <div class="auswahl segment klein al-gr" role="radiogroup" aria-label="Größe">
                   <button type="button" role="radio" aria-checked={form() === 'liste'} classList={{ aktiv: form() === 'liste' }} onClick={() => setForm('liste')}>☰ Liste</button>
                   <For each={GROESSEN}>{(g) => <button type="button" role="radio" aria-checked={form() === g.form} classList={{ aktiv: form() === g.form }} title={g.titel} onClick={() => setForm(g.form)}>{g.form.toUpperCase()}</button>}</For></div></Show>

@@ -24,6 +24,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { ablageAus, herkunftLesen, positionAusText, zeileAusLink, type Ablage } from '../module/ava/kopierquelle';
 import { ausschreibenKennung } from '../module/ava/ausschreiben';
 import { lvAblage, setLvAblage, setLvZielfeld } from './kopierquelle';
+import { dateienVomRechner } from './baukasten/dateienziehen';
 import { istZuschlag, summeGeschaetzt, zaehlt, zahl } from '../module/ava/rechnung';
 import { Dialog } from './baukasten/dialog';
 import { langtextMenue, ErgaenzungFenster } from './textergaenzung';
@@ -609,7 +610,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   };
   // Text aus einer Internetseite (z. B. ausschreiben.de) per Drag & Drop ins LV (Wunsch 18.12.2026): eine neue Position hinter der Zeile, auf die
   // losgelassen wird – erste Zeile Kurztext, der Rest Langtext (module/ava/kopierquelle). Dateien gehen weiter an den Import (ablageZiel).
-  const mitText = (e: DragEvent) => !!e.dataTransfer && e.dataTransfer.types.includes('text/plain') && !e.dataTransfer.types.includes('Files');
+  const mitText = (e: DragEvent) => !!e.dataTransfer && e.dataTransfer.types.includes('text/plain') && !dateienVomRechner(e.dataTransfer);
   const textUeber = (e: DragEvent) => { if (!mitText(e) || !p.struktur || !schreiben() || gesperrt()) return; e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; };
   const textFallen = (e: DragEvent) => {
     if (!mitText(e) || !p.struktur || !schreiben() || gesperrt()) return;

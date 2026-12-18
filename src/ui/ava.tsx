@@ -918,7 +918,7 @@ function BieterWahl(p: { lvs: Zeile[]; onZu: () => void }): JSX.Element {
       ids.length === 1 ? 'Bieter:in hinzufügen' : `${ids.length} Bieter:innen hinzufügen`);
     p.onZu();
   };
-  return <Wahltabelle schluessel="ava.bieterwahl" modell={modell('kontakt')} projektId={() => String(p.lvs[0]!.werte.projekt ?? '')} start={[{ feld: 'art', werte: ['firma'] }, ...(gewerke.length ? [{ feld: 'gewerk', werte: gewerke }] : [])]} linksFilter={ansicht()?.linksFilter} suchArten={ansicht()?.suchArten} titel="Bieter:innen aus den Adressen wählen"
+  return <Wahltabelle fuellen schluessel="ava.bieterwahl" modell={modell('kontakt')} projektId={() => String(p.lvs[0]!.werte.projekt ?? '')} start={[{ feld: 'art', werte: ['firma'] }, ...(gewerke.length ? [{ feld: 'gewerk', werte: gewerke }] : [])]} linksFilter={ansicht()?.linksFilter} suchArten={ansicht()?.suchArten} titel="Bieter:innen aus den Adressen wählen"
     nur={(z) => !da.has(z.id) && z.werte.art !== 'person'} knopf={(n) => (n ? `${n} ${n === 1 ? 'Bieter:in' : 'Bieter:innen'} übernehmen` : 'Übernehmen')}
     neu={{ titel: 'als neue Firma anlegen', tun: (name) => { const id = neueKennung();   // wie bisher: direkt hier, mit dem Gewerk des LV (bleibt so im Filter)
       ausfuehren({ objekt: 'kontakt', art: 'anlegen', objektId: id, werte: { name, art: 'firma', gewerk: gewerke[0] ?? (gewerkName || null) } }, `Firma „${name}“ anlegen`); return id; } }}

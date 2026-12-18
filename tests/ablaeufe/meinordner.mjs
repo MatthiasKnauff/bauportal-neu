@@ -27,7 +27,7 @@ const a = await ctx.newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B + '/?app=dateien&ansicht=ich'); await a.waitForTimeout(1500);
 while (await a.locator('.fenster-hinter').count()) { await a.keyboard.press('Escape'); await a.waitForTimeout(300); const x = a.getByRole('button', { name: /Schließen|Später|Verstanden|Gesehen/ }).first(); if (await x.count()) await x.click().catch(() => {}); }
 { const nav = (await a.locator('.platz-links .ansichten-nav').first().innerText()).replace(/\s+/g, ' ');
-  ok(/Benutzerordner – Matthias.*Mein Ordner/.test(nav), 'links „Benutzerordner – Matthias“ mit „Mein Ordner“ – ' + nav.slice(0, 200)); }
+  ok(/Dateien[\s\S]*Mein Ordner/.test(nav) && !/Benutzerordner/.test(nav), 'links „Mein Ordner“ im Abschnitt Dateien, ohne eigenen Kasten (18.12.2026) – ' + nav.slice(0, 200)); }
 ok(await a.getByRole('button', { name: 'In Mein Konto festlegen' }).count() === 1, 'ohne Ordner: „In Mein Konto festlegen“');
 await a.getByRole('button', { name: 'In Mein Konto festlegen' }).click(); await a.waitForTimeout(1500);
 const vor = a.getByRole('button', { name: `„${ich}“ übernehmen` });
@@ -37,10 +37,10 @@ ok((await ruf('/api/meinordner')).d?.ordner === ich, 'gewählt: Matthias');
 ok((await ruf('/api/meinordner', { ordner: '../projekte' })).status === 400, 'kein freier Pfad – nur Ordner der Benutzerordner');
 await a.goto(B + '/?app=dateien&ansicht=ich'); await a.waitForTimeout(2000);
 ok(await a.locator('.kachelliste-eintrag', { hasText: 'Notiz.txt' }).count() === 1, 'Mein Ordner zeigt die eigene Datei');
-ok(/Matthias\s*1/.test(await a.locator('.alle-baum').innerText()), 'Ordnerbaum mit dem eigenen Ordner obenan');
+ok(/Alle Dateien\s*1/.test(await a.locator('.alle-baum').innerText()), 'Ordnerbaum: oben „Alle Dateien“ (der Name des Ordners steht nicht noch einmal da)');
 // aus dem Projekt kopieren (Strg+C) und im eigenen Ordner einfügen (Strg+V) – über zwei Freigaben
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option').first().click(); await a.waitForTimeout(500);
-await a.locator('.platz-links').getByText('Alle Dateien', { exact: true }).click(); await a.waitForTimeout(2000);
+await a.locator('.platz-links .ansichten-nav').getByText('Alle Dateien', { exact: true }).click(); await a.waitForTimeout(2000);
 await a.locator('.kachelliste-eintrag', { hasText: 'Liste.txt' }).click(); await a.keyboard.press('Control+c');
 await a.locator('.platz-links').getByText('Mein Ordner', { exact: true }).click(); await a.waitForTimeout(2000);
 await a.locator('.kachelliste-eintrag', { hasText: 'Notiz.txt' }).click(); await a.keyboard.press('Control+v'); await a.waitForTimeout(2500);

@@ -904,7 +904,7 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   const umfangMoeglich = !bereich && !anpassung(m.name, schluessel).mitte && !anpassung(m.name, schluessel).fest;   // mit festem Zusammenhang (z. B. eine Türliste) nur im Projekt
   const [alle, setAlle] = createSignal(umfangMoeglich && holenText(`bp.umfang.${schluessel}`) === 'alle');
   const umfang = (a: boolean) => { setAlle(a); merkenText(`bp.umfang.${schluessel}`, a ? 'alle' : 'projekt'); };
-  // oben in der Gliederung links (wie „dieses LV · Projekt · alle Projekte“ in der Ausschreibung), nicht frei über dem Rahmen
+  // neben dem Suchfeld (Wunsch 18.12.2026: oben in der Gliederung schob es den Baum hinunter, sobald man die Ansicht wechselte); ohne Projekt oben links
   const umfangLeiste = () => (
     <div class="umfang-leiste">
       <div class="auswahl klein" role="radiogroup" aria-label="Umfang" title={alle() ? 'Gegliedert nach Projekt – du siehst die Projekte, in denen du mitarbeitest.' : undefined}>
@@ -915,12 +915,12 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   );
   return (
     <Show when={!alle()} fallback={
-      <ObjektAnsicht schluessel={`${schluessel}.alle`} modell={m} baum={[m.projektFeld!, ...(p.ansicht.baum ?? [])]} anpassung={anpassung(m.name, schluessel)} linksOben={umfangLeiste}
+      <ObjektAnsicht schluessel={`${schluessel}.alle`} modell={m} baum={[m.projektFeld!, ...(p.ansicht.baum ?? [])]} anpassung={anpassung(m.name, schluessel)} nebenSuche={umfangLeiste}
         fest={() => ({ ...p.ansicht.filter })} />}>
     <Show when={projekt()} fallback={<Rahmen schluessel={schluessel} linksOben={umfangMoeglich ? umfangLeiste : undefined} inhalt={<ProjektFehlt />} />}>
       <Show when={!bereich || aktiv()} fallback={<Rahmen schluessel={schluessel} unterMenue={versionen_!.Dialoge()} linksOben={linksOben}
         inhalt={leerAnlegen()} />}>
-        <ObjektAnsicht schluessel={schluessel} modell={m} baum={p.ansicht.baum} baumZiehen={p.ansicht.baumZiehen} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(m.name, schluessel)} unterMenue={bereich ? versionen_!.Dialoge() : undefined} linksOben={appOben || versionen_ || umfangMoeglich ? () => <>{linksOben()}{umfangMoeglich ? umfangLeiste() : null}</> : undefined}
+        <ObjektAnsicht schluessel={schluessel} modell={m} baum={p.ansicht.baum} baumZiehen={p.ansicht.baumZiehen} linksFilter={p.ansicht.linksFilter} suchArten={p.ansicht.suchArten} anpassung={anpassung(m.name, schluessel)} unterMenue={bereich ? versionen_!.Dialoge() : undefined} linksOben={appOben || versionen_ ? linksOben : undefined} nebenSuche={umfangMoeglich ? umfangLeiste : undefined}
           fest={() => ({ [m.projektFeld!]: projekt()!.id, ...(bereich ? { version: aktiv()!.id } : {}), ...p.ansicht.filter })} />
       </Show>
     </Show>

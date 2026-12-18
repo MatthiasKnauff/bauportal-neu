@@ -26,6 +26,13 @@ await fallen(zeilen.last(), { 'text/plain': 'Innenwandputz Q2\n\nKalkzementputz 
 await a.waitForTimeout(800);
 p = (await S()).lv_position.find((x) => x.werte.kurztext === 'Innenwandputz Q2');
 ok(!!p && /Kalkzementputz einlagig/.test(p.werte.langtext ?? ''), 'markierter Text: Position mit Kurz- und Langtext');
+// der Browser gibt das Bild des Baumeintrags auch als Datei mit (Fehler 18.12.2026: „outline_note_add.svg kann das LV nicht einlesen“)
+await zeilen.last().evaluate((el, u) => { const dt = new DataTransfer(); dt.setData('text/plain', u); dt.setData('text/uri-list', u);
+  dt.setData('text/html', `<a href="${u}"><img src="https://ausschreiben.de/assets/orca/catalogTree/outline_note_add.svg"><div> Attika abdichten </div></a>`);
+  dt.items.add(new File(['<svg/>'], 'outline_note_add.svg', { type: 'image/svg+xml' }));
+  el.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true })); el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); }, 'https://ausschreiben.de/catalog/beispiel/catalogItem/0003');
+await a.waitForTimeout(800);
+ok((await S()).lv_position.some((x) => x.werte.kurztext === 'Attika abdichten') && !(await a.getByText(/kann das LV nicht einlesen/).count()), 'Link mit Bild als Datei: Position, kein Import-Fehler');
 // ausschreiben.de-Link mit Kennung: Kurztext, Langtext und Einheit kommen vom Server (der Weg ins Netz ist hier ersetzt)
 await a.route('**/api/netz/ausschreiben', (r) => r.fulfill({ json: { kurztext: 'Fugen verschließen', langtext: 'Fugen mit Dichtstoff verschließen.', einheit: 'm' } }));
 const mit = 'https://ausschreiben.de/catalog/beispiel/catalogItem/0f0f0f0f-1234-4abc-8def-0123456789ab';

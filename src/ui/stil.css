@@ -965,9 +965,9 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .ansichten-nav { display: flex; flex-direction: column; gap: 1px; padding: calc(8 * var(--px)) calc(8 * var(--px)) calc(6 * var(--px)); border-bottom: 1px solid var(--rand); flex: none; }
 .ansichten-nav:last-child { border-bottom: 0; }   /* ohne Baum darunter kein Trennstrich */   /* mit Baum darunter: beide bekommen Platz, jede Liste rollt für sich */
 .ansichten-nav h3 { margin: calc(6 * var(--px)) 0 2px; padding: calc(5 * var(--px)) calc(8 * var(--px)); font-size: calc(12.5 * var(--px)); font-weight: 700; background: var(--still); border-radius: calc(calc(7 * var(--px)) * var(--rund)); }
-.ansichten-nav button { display: flex; align-items: center; gap: calc(9 * var(--px)); border: 0; background: transparent; padding: calc(5 * var(--px)) calc(8 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund-bedien)); font: inherit; text-align: left; cursor: pointer; }
-.ansichten-nav button:hover { background: var(--still); }
-.ansichten-nav button.aktiv { background: var(--akzent-hell); font-weight: 600; }
+.ansichten-nav:not(.seitenliste-chips) button { display: flex; align-items: center; gap: calc(9 * var(--px)); border: 0; background: transparent; padding: calc(5 * var(--px)) calc(8 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund-bedien)); font: inherit; text-align: left; cursor: pointer; }
+.ansichten-nav:not(.seitenliste-chips) button:hover { background: var(--still); }   /* die Filter-Chips (Seitenliste art filter) behalten Maße und Farben ihres Bausteins (18.12.2026: sonst zu hoch) */
+.ansichten-nav:not(.seitenliste-chips) button.aktiv { background: var(--akzent-hell); font-weight: 600; }
 /* der fette Titel des gewählten Eintrags braucht mehr Platz – den hält jeder Eintrag schon vor, sonst bricht er beim Wählen um und die Liste springt (07.12.2026) */
 .ansichten-nav .seitenliste-titel { display: inline-grid; } .ansichten-nav .seitenliste-titel::after { content: attr(data-titel); font-weight: 600; height: 0; visibility: hidden; overflow: hidden; }
 .ansichten-nav .seitenliste-titel { flex: 1; min-width: 0; overflow-wrap: break-word; hyphens: auto; } .ansichten-nav .seitenliste-anzahl { flex: 0 1 auto; max-width: 45%; text-align: right; color: var(--text-still); font-variant-numeric: tabular-nums; font-weight: 400; } .ansichten-nav .seitenliste-anzahl.offen { color: #b3261e; }   /* Anzahl rechtsbündig wie im bisherigen Bauportal */
@@ -977,6 +977,7 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .bzp-warnung { margin: 0; padding: calc(4 * var(--px)) calc(12 * var(--px)); border-bottom: 1px solid var(--rand); }
 .umfang-leiste { display: flex; margin-bottom: calc(8 * var(--px)); }
 .umfang-leiste .auswahl { flex: 1; }
+.menue-mitte .umfang-leiste { margin: 0; flex: none; } .menue-mitte .umfang-leiste .auswahl { flex: none; flex-wrap: nowrap; } .band-kompakt .menue-mitte .umfang-leiste { display: none; }   /* neben dem Suchfeld (18.12.2026); im schmalen Band wie der Zähler weg */
 /* Heftzwecke: angeheftet bleibt die Seite stehen, gelöst gleitet sie bei Bedarf über den Inhalt */
 .plaetze { position: relative; }
 .heftzwecke { border: 0; background: transparent; color: var(--text-still); width: calc(30 * var(--px)); height: calc(28 * var(--px)); padding: 0; align-items: center; justify-content: center; flex: none; border-radius: calc(calc(6 * var(--px)) * var(--rund)); cursor: pointer; display: inline-flex; }
@@ -1410,15 +1411,15 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .wahlliste button:hover { background: var(--still); } .wahlliste button.aktiv { background: var(--akzent-hell); font-weight: 600; }
 /* Filter links als Chips (Entscheidung C, Mock „Adressen links: drei Ideen“): Arten und die häufigsten Werte, der Rest über „alle …“
    oder „Filter hinzufügen“ – keine langen Listen mehr */
-.seitenliste-chips { padding: calc(4 * var(--px)) calc(8 * var(--px)) calc(10 * var(--px)); gap: calc(4 * var(--px)); }
-.seitenliste-chips h3 { margin: calc(10 * var(--px)) 2px calc(4 * var(--px)); font-size: calc(11 * var(--px)); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-still); background: none; padding: 0; }
-.seitenliste-chips .chips { display: flex; flex-wrap: wrap; gap: calc(5 * var(--px)); }
+.seitenliste-chips { padding: calc(4 * var(--px)) calc(8 * var(--px)) calc(6 * var(--px)); gap: calc(2 * var(--px)); }
+.seitenliste-chips h3 { margin: calc(6 * var(--px)) 2px calc(3 * var(--px)); font-size: calc(11 * var(--px)); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-still); background: none; padding: 0; }
+.seitenliste-chips .chips { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)); }
 /* Filter zugeklappt: je Feld eine Zeile „▸ Kostengruppe  12 Werte“; offen mit den häufigsten Werten */
 .seitenliste-chips .filter-abschnitt { border-bottom: 1px solid var(--rand); padding-bottom: calc(4 * var(--px)); }
 .seitenliste-chips .filter-abschnitt h3 { margin: calc(4 * var(--px)) 2px; }
 .seitenliste-chips .filter-abschnitt .abschnitt-kopf { justify-content: flex-start; gap: calc(6 * var(--px)); padding: calc(5 * var(--px)) 0; text-transform: none; letter-spacing: 0; font-size: calc(13 * var(--px)); font-weight: 600; color: var(--text); }
 .seitenliste-chips .filter-abschnitt .chips { padding: 0 0 calc(6 * var(--px)) calc(16 * var(--px)); }
-.seitenliste-chips .filter-felder { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); padding: calc(8 * var(--px)) 2px calc(4 * var(--px)); }
+.seitenliste-chips .filter-felder { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)); padding: calc(5 * var(--px)) 2px calc(2 * var(--px)); }
 .seitenliste-chips .filter-felder-titel { width: 100%; font-size: calc(12 * var(--px)); color: var(--text-still); }
 .auswahlliste-weg { margin-left: auto; flex: none; border: 0; background: none; color: var(--text-still); cursor: pointer; padding: 0 calc(4 * var(--px)); font-size: calc(12 * var(--px)); line-height: 1; } .auswahlliste-weg:hover { color: var(--gefahr, #b42318); }
 .auswahlliste-anzahl { margin-left: auto; padding-left: calc(12 * var(--px)); color: var(--text-still); font-size: calc(12 * var(--px)); }
@@ -1937,8 +1938,8 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .vm-drin:disabled { cursor: default; }
 .vm-drin small { color: var(--text-still); font-size: calc(11 * var(--px)); }
 .vr-seite { height: 100%; overflow: auto; padding: calc(6 * var(--px)) calc(10 * var(--px)) calc(14 * var(--px)); box-sizing: border-box; }   /* rollt als Ganzes – wie .lv-geteilt */
-.vr-inhalt { display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
-.vr-kopf { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(18 * var(--px)); align-items: flex-end; } .vr-lvwahl { flex: 0 1 calc(280 * var(--px)); min-width: calc(180 * var(--px)); } .vr-termine { display: flex; gap: calc(10 * var(--px)); } .vr-termine .feld { width: calc(140 * var(--px)); margin-bottom: 0; font-size: calc(13 * var(--px)); } .vr-termine .feld label { white-space: nowrap; } .vr-kopf > .vr-zahlen { flex-basis: 100%; }
+.vr-inhalt { display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-height: 100%; }   /* so hoch wie die Seite: die Bieterwahl füllt den Rest (18.12.2026) */
+.vr-kopf { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(18 * var(--px)); align-items: center; } .vr-lvwahl { flex: 0 1 calc(280 * var(--px)); min-width: calc(180 * var(--px)); } .vr-termine { display: flex; gap: calc(10 * var(--px)); } .vr-termine .feld { width: calc(140 * var(--px)); margin-bottom: 0; font-size: calc(13 * var(--px)); } .vr-termine .feld label { white-space: nowrap; } .vr-kopf > .vr-zahlen { flex: 1 1 auto; }   /* rechts neben dem LV (Wunsch 18.12.2026), nicht mehr in einer eigenen Zeile */
 .auswahlliste-haken { flex: none; margin: 0 calc(8 * var(--px)) 0 0; align-self: center; }
 .vr-unterlagen { border: 1.5px solid var(--akzent); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) calc(12 * var(--px)); background: var(--flaeche); } .vr-unterlagen h3 { margin: 0 0 calc(6 * var(--px)); font-size: calc(14 * var(--px)); }
 .vr-datei { display: flex; align-items: center; gap: calc(10 * var(--px)); padding: calc(6 * var(--px)) 0; border-top: 1px solid var(--rand); } .vr-mit { display: inline-flex; gap: calc(4 * var(--px)); align-items: center; font-size: calc(12.5 * var(--px)); white-space: nowrap; } .vr-dazu { gap: calc(8 * var(--px)); padding: calc(6 * var(--px)) 0; } .vr-datei > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; } .vr-datei small { color: var(--text-still); }
@@ -2249,6 +2250,7 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .kq-fuss { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--px)); padding-top: calc(8 * var(--px)); border-top: 1px solid var(--rand); }
 /* Wahltabelle (z. B. Bieter:innen aus den Adressen wählen): Filter links, Tabelle mit Haken, unten Abbrechen/Übernehmen */
 .wahltabelle { border: 1px solid var(--akzent); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--flaeche); margin: calc(8 * var(--px)) 0 calc(12 * var(--px)); display: flex; flex-direction: column; height: min(calc(560 * var(--px)), 70vh); }
+.wahltabelle.fuellen { flex: 1 1 0; height: auto; min-height: min(calc(360 * var(--px)), 60vh); }   /* füllt den Rest der Seite: ein Rollbalken (in der Tabelle) statt zwei */
 .wt-kopf { display: flex; align-items: center; gap: calc(12 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); border-bottom: 1px solid var(--rand); }
 .wt-kopf > .filterfeld, .wt-kopf > .filtersuche { flex: 1; }
 .wt-koerper { flex: 1; min-height: 0; display: flex; }

@@ -53,6 +53,7 @@ const [modelle, setModelle] = createSignal<ObjektModell[]>([]);
 /** Dateien zum Ablegen geben (Hineinziehen, Eingangsordner): eine nach der anderen. */
 /** Stellschraube der Seite: wohin hineingezogene Dateien gehören (z. B. Unterlagen eines LV, Fotos des Tagesberichts) – sonst in die allgemeine Ablage. */
 /** wo: das Element, über dem losgelassen wurde (z. B. eine Zeile des LV – ein Bild auf einer Position kommt an die Position, 18.12.2026) */
+import { dateienVomRechner } from './baukasten/dateienziehen';
 export const [ablageZiel, setAblageZiel] = createSignal<{ titel: string; dateien: (f: File[], wo: Element | null) => void }>();
 
 export function dokumenteAblegen(dateien: File[], woher: Woher = {}): void {
@@ -80,7 +81,7 @@ export function DokumentAblage(p: { module: Beipackzettel[]; modul?: Beipackzett
   setModelle(p.module.flatMap((m) => m.objekte));
   const [zieht, setZieht] = createSignal(false);
   let tiefe = 0;
-  const mitDateien = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+  const mitDateien = (e: DragEvent) => dateienVomRechner(e.dataTransfer);
   const rein = (e: DragEvent) => { if (!mitDateien(e)) return; e.preventDefault(); tiefe++; setZieht(true); };
   const ueber = (e: DragEvent) => { if (mitDateien(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; } };
   const raus = (e: DragEvent) => { if (!mitDateien(e)) return; tiefe = Math.max(0, tiefe - 1); if (!tiefe) setZieht(false); };

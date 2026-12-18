@@ -1,6 +1,7 @@
 // App Bauantrag in der Oberfläche (wie bisher): Schritte als Abfolge oben, je Schritt die Angaben mit Herkunft. Jede Angabe steht dort, wo
 // sie hingehört (Antrag, Projekt, Adressen, Konto, Büro) – geändert wird sie dort, mit denselben Bausteinen wie überall (Feldeingabe,
 // Detailkarte-Raster, Auswahlliste). Leere Felder zeigen, was die Quellen vorschlagen (wie das Erben). Gerechnet: module/bauantrag/antrag.ts.
+import { dateienVomRechner } from './baukasten/dateienziehen';
 import { nachreichenAus } from '../module/post/quellen';
 import { For, Show, createEffect, createMemo, createResource, createRoot, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
@@ -285,7 +286,7 @@ function Bauvorlagen(p: Mitte): JSX.Element {
       <ul class="ba-liste">
         <For each={liste()}>{(b) => (
           <li class="ba-vorlage" classList={{ fehlt: b.stand === 'offen' && b.pflicht, weg: b.stand === 'entfaellt' }}
-            onDragOver={(e) => { if (schreiben() && b.schluessel !== 'antrag' && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); } }}
+            onDragOver={(e) => { if (schreiben() && b.schluessel !== 'antrag' && dateienVomRechner(e.dataTransfer)) { e.preventDefault(); e.stopPropagation(); } }}
             onDrop={(e) => { const f = [...(e.dataTransfer?.files ?? [])]; if (!f.length || !schreiben() || b.schluessel === 'antrag') return; e.preventDefault(); e.stopPropagation(); vomRechner(b, f); }}>
             <div class="ba-vorlage-kopf">
               <b>{b.titel}{b.pflicht ? ' *' : ''}</b>
@@ -603,7 +604,7 @@ function EigeneUnterlagen(p: Mitte): JSX.Element {
   const ablegen = (f: File[]) => { const a = d.a(); if (a && f.length) dokumenteAblegen(f, { zu: { objekt: 'bauantrag', id: a.id, titel: 'Eigene Unterlage zum Bauantrag', art: 'bauantrag_unterlage' } }); };
   let wahl!: HTMLInputElement;
   return (
-    <div class="ba-ablegen" onDragOver={(e) => { if (darf_() && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); } }}
+    <div class="ba-ablegen" onDragOver={(e) => { if (darf_() && dateienVomRechner(e.dataTransfer)) { e.preventDefault(); e.stopPropagation(); } }}
       onDrop={(e) => { const f = [...(e.dataTransfer?.files ?? [])]; if (!f.length || !darf_()) return; e.preventDefault(); e.stopPropagation(); ablegen(f); }}>
       <Kartenrahmen maxBreite={900} untereinander label="Eigene Unterlagen" titel="Eigene Unterlagen" unterKopf={<p class="karte-untertitel still-text klein-text">PDF, Scan oder Foto – z. B. Formular der Stadt, Nachbarzustimmung, Vordruck eines anderen Landes</p>}>
       <Show when={liste().length}>

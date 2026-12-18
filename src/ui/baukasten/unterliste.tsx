@@ -1,6 +1,7 @@
 // Baustein „Unterliste“: Einträge, die an einem Objekt hängen, direkt in dessen Karte – z. B. die Mängel eines
 // Tagesberichts. Jede Zeile ist ein eigenes Objekt; Anlegen, Ändern und Entfernen sind Befehle wie überall.
 // Neue Einträge entstehen durch Tippen und Enter oder – bei „neuUeber“ – durch Auswahl aus einem Verweis (z. B. Firma).
+import { dateienVomRechner } from './dateienziehen';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { JSX } from 'solid-js';
 import { listenfolge } from '../../kern/druck';
@@ -88,7 +89,7 @@ export function Unterliste(p: {
   return (
     <fieldset class="unterliste" aria-label={p.titel}
       // Fotos auf die Liste gezogen (nicht auf einen Eintrag): neuer Eintrag hier, die Fotos sind schon dabei – Text eingeben (wie bisher)
-      onDragOver={(e) => { if (p.neuFotos && schreiben() && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); } }}
+      onDragOver={(e) => { if (p.neuFotos && schreiben() && dateienVomRechner(e.dataTransfer)) { e.preventDefault(); e.stopPropagation(); } }}
       onDrop={(e) => { if (!p.neuFotos || !schreiben() || !e.dataTransfer?.files.length) return; e.preventDefault(); e.stopPropagation();
         const f = [...e.dataTransfer.files].filter((x) => /^image\//.test(x.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(x.name)); if (!f.length) return;
         setFotos([...fotos(), ...f]); neuFeld?.focus(); }}>
@@ -98,7 +99,7 @@ export function Unterliste(p: {
           <li classList={{ erledigt: !!p.haken && z.werte[p.haken] === true, gewaehlt: p.gewaehlt === z.id }} onFocusIn={() => p.onWahl?.(z.id)} onClick={() => p.onWahl?.(z.id)}
             onKeyDown={(e) => { if (!umsortieren() || !(e.ctrlKey || e.metaKey) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return; e.preventDefault();
               const i = eintraege().findIndex((x) => x.id === z.id); ordnen(z.id, i + (e.key === 'ArrowUp' ? -1 : 1)); }}
-            onDragOver={(e) => { if ((p.onDateien && e.dataTransfer?.types.includes('Files')) || (gezogen && gezogen !== z.id)) { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('ziel'); } }}
+            onDragOver={(e) => { if ((p.onDateien && dateienVomRechner(e.dataTransfer)) || (gezogen && gezogen !== z.id)) { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('ziel'); } }}
             onDragLeave={(e) => e.currentTarget.classList.remove('ziel')}
             onDrop={(e) => { e.currentTarget.classList.remove('ziel');
               if (gezogen) { e.preventDefault(); e.stopPropagation(); const id = gezogen; gezogen = null; ordnen(id, eintraege().findIndex((x) => x.id === z.id)); return; }

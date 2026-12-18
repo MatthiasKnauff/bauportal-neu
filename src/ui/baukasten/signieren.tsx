@@ -3,6 +3,7 @@
 // zurückgeben (Drag & Drop oder Knopf) – der Server prüft es und legt es ab. Darunter die zurückgegebenen PDFs mit ihren Unterschriften.
 // Stellschrauben: erklaerung, pdfa (holt das PDF/A), zurueckgeben (schickt die Datei), dokumente (die zurückgegebenen), je Dokument extra.
 
+import { dateienVomRechner } from './dateienziehen';
 import { For, Show, createResource, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
 import { datumText } from '../../kern/datum';
@@ -50,7 +51,7 @@ export function Unterschreiben(p: { erklaerung: string; pdfa: () => Promise<{ bl
     catch (e) { fehlerMelden(e); } finally { setLaeuft(''); }
   };
   return (
-    <fieldset class="signieren" classList={{ ziel: ziel() }} onDragOver={(e) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); setZiel(true); } }}
+    <fieldset class="signieren" classList={{ ziel: ziel() }} onDragOver={(e) => { if (dateienVomRechner(e.dataTransfer)) { e.preventDefault(); setZiel(true); } }}
       onDragLeave={() => setZiel(false)} onDrop={(e) => { e.preventDefault(); setZiel(false); const f = e.dataTransfer?.files[0]; if (f) void abgeben(f); }}>
       <legend>Elektronisch unterschreiben (sign-me)</legend>
       <p class="still-text klein-text">{p.erklaerung} Zurückgeben per Drag & Drop oder „Unterschrieben zurückgeben …“.</p>

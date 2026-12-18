@@ -1,6 +1,7 @@
 // Kopierquelle (wie im bisherigen Bauportal, Reiter „Kataloge“): rechts neben dem LV ein anderes LV (dieses oder ein anderes Projekt), ein
 // Katalog als Baum (katalogbaum.tsx) oder der Katalog-Korb – nur lesen. Zeilen anhaken (ein Titel bringt alles darunter mit) und „← Übernehmen“: sie kommen unter die
 // markierte Zeile des LV (ohne Markierung ans Ende der Ebene, in der zuletzt gearbeitet wurde). Mengen und Preise wahlweise.
+import { dateienVomRechner } from './baukasten/dateienziehen';
 import { For, Show, createEffect, createMemo, createRoot, createSignal, on, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { lvZeilen } from '../module/ava/lvbaum';
@@ -232,7 +233,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   return (
     <div class="kopierquelle lv-quelle" ref={wurzel}
       // eine ORCA-Projektdatei (.ava) per Drag & Drop hineinziehen: wird gelesen und ist gleich die Quelle
-      onDragOver={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }}
+      onDragOver={(e) => { if (dateienVomRechner(e.dataTransfer)) e.preventDefault(); }}
       onDrop={(e) => { const d = [...(e.dataTransfer?.files ?? [])].find((x) => /\.ava$/i.test(x.name)); if (!d) return; e.preventDefault(); e.stopPropagation(); void orcaLesen(d).then((q) => { if (q) waehle(q); }); }}>
       <div class="kq-kopf">
         <Show when={!baum()}>{quelleWahl()}</Show>

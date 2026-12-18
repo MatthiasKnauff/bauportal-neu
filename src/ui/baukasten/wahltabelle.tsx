@@ -28,6 +28,8 @@ export function Wahltabelle(p: {
   /** Neuer Eintrag aus dem Suchtext (z. B. „als neue Firma anlegen“): legt an, gibt die Kennung zurück – er ist dann gleich angehakt */
   neu?: { titel: string; tun: (text: string) => string };
   onUebernehmen: (ids: string[]) => void; onAbbrechen: () => void;
+  /** Stellschraube fuellen (18.12.2026): so hoch wie der Platz bis zum Seitenende (die Seite muss dafür eine Spalte sein) – sonst feste Höhe */
+  fuellen?: boolean;
 }): JSX.Element {
   const m = p.modell;
   const lebend = createMemo(() => lebende(m.name).filter((z) => !p.nur || p.nur(z)));
@@ -38,7 +40,7 @@ export function Wahltabelle(p: {
   const auswahl = auswahlAnlegen();
   const [dazu, setDazu] = createSignal('');
   return (
-    <section class="wahltabelle" aria-label={p.titel}>
+    <section class="wahltabelle" classList={{ fuellen: !!p.fuellen }} aria-label={p.titel}>
       <div class="wt-kopf">
         <strong>{p.titel}</strong>
         <Filtersuche text={f.suche()} onText={f.setSuche} arten={f.arten()} ids={() => lebend().map((z) => z.id)} onNehmen={f.nimm} platzhalter={`${m.titelMehrzahl} durchsuchen und filtern`} onWeiter={() => undefined}
