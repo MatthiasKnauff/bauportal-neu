@@ -179,6 +179,7 @@ export const bauantragModul: Beipackzettel = {
     // Anschreiben mit Anlagenliste – erste Seiten des Antragspakets (Stufe 3)
     id: 'bauantrag.anschreiben', skizzieren: true, titel: 'Anschreiben', objekt: 'bauantrag', rolle: 'baugenehmigung',
     dateiname: 'Bauantrag {projekt} {heute}', fuss: '{buero} · {projekt}',
+    anschrift: { block: 'an' },   // Fensterbrief: die Behörde steht im Anschriftfeld (18.12.2026)
     teile: [{ titel: 'Anlagen', bloecke: ['anlagen'] }],   // die Liste der Anlagen lässt sich weglassen (der Brief selbst nicht)
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
@@ -192,7 +193,7 @@ export const bauantragModul: Beipackzettel = {
   }, {
     // Anschreiben an die Bauherrschaft (wie bisher): begleitet ihre Ausfertigung – einmal vorne im Paket
     id: 'bauantrag.anschreiben_bh', skizzieren: true, titel: 'Anschreiben an die Bauherrschaft', objekt: 'bauantrag', rolle: 'baugenehmigung',
-    dateiname: 'Bauantrag {projekt} Bauherrschaft {heute}', fuss: '{buero} · {projekt}',
+    dateiname: 'Bauantrag {projekt} Bauherrschaft {heute}', fuss: '{buero} · {projekt}', anschrift: { block: 'an' },
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
       { id: 'an', art: 'berechnet', quelle: 'bauantrag.empfaenger_bh', titel: '' },

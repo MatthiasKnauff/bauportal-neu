@@ -332,6 +332,16 @@ export function PositionSchalter(p: { pos: Zeile; nur?: 'nachtrag' }): JSX.Eleme
   </div>;
 }
 
+/** Materialpreis im Netz nachsehen (Entscheidung 18.12.2026): öffnet für Kurztext und Hersteller (falls von ausschreiben.de) eine Suche im Browser –
+ *  den Preis trägt man selbst ein. Kein automatisches Abholen: Shops erlauben das selten, und ein Materialpreis ist noch kein EP. */
+export function PreisImNetz(p: { pos: Zeile }): JSX.Element {
+  const suche = () => { const h = herkunftLesen(p.pos.werte.herkunft), hersteller = h?.art === 'netz' ? h.name.replace(/^[^·]*·\s*/, '') : '';
+    return [String(p.pos.werte.kurztext ?? ''), hersteller !== h?.name ? hersteller : '', 'Preis'].filter(Boolean).join(' ').slice(0, 200); };
+  return <Show when={String(p.pos.werte.kurztext ?? '').trim()}><div class="kn-reihe"><button type="button" class="verweis"
+    title="Öffnet die Suche im Browser – den Preis trägst du selbst ein. Ein Materialpreis ist noch kein Einheitspreis: Lohn, Gerät und Zuschläge fehlen."
+    onClick={() => window.open(`https://www.google.com/search?q=${encodeURIComponent(suche())}`, '_blank', 'noopener')}>Materialpreis im Netz nachsehen ↗</button></div></Show>;
+}
+
 /** Woher die Position stammt (wie bisher „Quellverweis“, nur zum Lesen): Kostenermittlung, GAEB, Gebäudemodell, Türliste … */
 /** Quellverweis (Wunsch 09.12.2026): woher die Position kam – Klick öffnet die Quelle im Fenster; gibt es sie nicht mehr (oder eine ORCA-Datei,
  *  die nie gespeichert wird), steht der Name von damals da. Positionen aus der Fenster- & Türliste nennen die Liste und springen hin. */

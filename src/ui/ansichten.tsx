@@ -105,7 +105,7 @@ import { KARTE_MITTE } from './karte';
 import { PERSONAL_KARTE, PERSONAL_MITTE, PersonalAkte } from './personal';
 import { WAERMESCHUTZ_MITTE, WAERMESCHUTZ_OBEN, WS_BAUTEIL, WS_KATALOG } from './waermeschutz';
 import { PositionElement } from './lvelement';
-import { BezugHinweis, BezugMarke, LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, Quellverweis, ZuschlagAuf } from './ava';
+import { BezugHinweis, BezugMarke, LvDetailsOben, LvDetailsUnten, AngebotSumme, AuftragKarte, GliederungUeberblick, ProjektUeberblick, Kostenkontrolle, Nachverfolgen, Versand, LvUeberblick, BieterKnopf, GliederungNachtrag, MengeAusRechenweg, PositionBilder, PositionSchalter, PositionSumme, PreisImNetz, Quellverweis, ZuschlagAuf } from './ava';
 import { RechnungLeiter, RechnungRechts, Rechnungen } from './rechnungen';
 import { AvaHandy } from './avahandy';
 import { HonorarHandy } from './honorarhandy';
@@ -578,7 +578,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
           ...(z.werte.kg_1981 ? [{ text: 'DIN 276 (1981)', feld: 'kg_1981' }] : []), { text: 'Leistungsbereiche', feld: 'leistungsbereich' }] } },
       { titel: 'Fenster & Türen', felder: [], dazu: (q) => <PositionElement pos={q} schalter /> },   // an der Stelle des Reiters „Menge“ (09.12.2026)
       { titel: 'Fotos & Dokumente', felder: [], dazu: (q) => <PositionBilder pos={q} offen ohneElement /> }]),   // ein Register für alles an der Position (Wunsch 07.12.2026)
-    fensterEinschub: { kurztext: (z) => <BezugMarke pos={z} />, langtext: (z) => <BieterKnopf pos={z} />, art: (z) => <><ZuschlagAuf pos={z} /><PositionSchalter pos={z} /></>, bezug: (z) => <><BezugHinweis pos={z} /><Quellverweis pos={z} /></>, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} /> },
+    fensterEinschub: { kurztext: (z) => <BezugMarke pos={z} />, langtext: (z) => <BieterKnopf pos={z} />, art: (z) => <><ZuschlagAuf pos={z} /><PositionSchalter pos={z} /></>, bezug: (z) => <><BezugHinweis pos={z} /><Quellverweis pos={z} /></>, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, ep: (z) => <PreisImNetz pos={z} /> },
     fensterDateien: (z) => { const t = `Position ${String(z.werte.oz ?? '')} ${String(z.werte.kurztext ?? '')}`.trim();
       return { titel: `Fotos und Skizzen zu ${t}`, dateien: (f) => dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: z.id, titel: t, art: 'lvbild' }, direkt: true }) }; },
     kartenOben: (z) => <GliederungUeberblick titel={z} />, kartenZusatz: (z) => PositionSumme({ pos: z }), kartenEinschub: { kurztext: (z) => <BezugMarke pos={z} />, bezug: (z) => <BezugHinweis pos={z} />, ep: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, langtext: (z) => <PositionBilder pos={z} /> }, neuVorgabe: (vorh, schon) => {

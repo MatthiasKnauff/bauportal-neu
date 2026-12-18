@@ -19,6 +19,15 @@ let p = (await S()).lv_position.find((x) => x.werte.kurztext === 'Innenputz Wand
 ok(!!p && Number(p.werte.ep) > 0 && p.werte.einheit === 'm²' && /Gipsputz/.test(p.werte.ep_herkunft ?? ''), `gezogen: Schätzpreis automatisch (${p?.werte.ep} € je ${p?.werte.einheit})`);
 const zelle = a.locator(`.lvt-zeile[data-id="${p?.id}"] .lvt-zelle[data-spalte="ep"]`);
 ok(/Schätzpreis von einer ähnlichen Position/.test(await zelle.getAttribute('title') ?? ''), 'Marke am EP mit Herkunft');
+// Materialpreis im Netz nachsehen (18.12.2026): öffnet die Suche mit dem Kurztext – eingetragen wird nichts
+{ await a.evaluate(() => { window.open = (u) => { window.__offen = u; return null; }; });
+  await a.locator(`.lvt-zeile[data-id="${p?.id}"] .lvt-text`).first().dblclick(); const e = a.getByRole('dialog').last(); await e.waitFor();
+  const knopf = e.getByRole('button', { name: /Materialpreis im Netz nachsehen/ });
+  for (const tab of await e.getByRole('tab').all()) { if (await knopf.isVisible()) break; await tab.click(); await a.waitForTimeout(150); }
+  await knopf.click();
+  const u = await a.evaluate(() => window.__offen ?? '');
+  ok(u.startsWith('https://www.google.com/search?q=') && decodeURIComponent(u).includes('Innenputz Wand Gipsputz'), 'Materialpreis: Suche mit dem Kurztext – ' + decodeURIComponent(u).slice(0, 90));
+  await e.getByRole('button', { name: 'Schließen' }).last().click(); await a.waitForTimeout(300); }
 // wenig ähnlich: Wahl im Fenster
 await fallen(zeilen.last(), 'Wandflächen innen verputzen\n\nPutz nach Wahl des AG.');
 const dlg = a.getByRole('dialog').filter({ hasText: 'Schätzpreise aus den Baudaten' }); await dlg.waitFor({ timeout: 8000 });

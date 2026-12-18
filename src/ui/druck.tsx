@@ -8,7 +8,7 @@ import { uebertragSetzen } from '../kern/uebertrag';
 import { seitenSetzen } from './seiten';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { ANLAGEN, DRUCKQUELLEN } from '../module/druckquellen';
-import { ANLAGEN_HOECHSTENS, LV_WAHL, teileVon, alsAnlage, anlageBezug, BRIEFBOGEN_WAHL, CSS, bloeckeUeber, FORMATE, briefbogenArt, briefbogenUnterlegt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { ANLAGEN_HOECHSTENS, layoutFuer, LV_WAHL, teileVon, alsAnlage, anlageBezug, BRIEFBOGEN_WAHL, CSS, bloeckeUeber, FORMATE, briefbogenArt, briefbogenUnterlegt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import { gilt, type Feld, type ObjektModell, type Wert } from '../kern/modell';
 import type { Zeile } from '../kern/befehl';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
@@ -262,7 +262,8 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
         extra: { anzahl: `${zeilen.length} ${zeilen.length === 1 ? m.titel : m.titelMehrzahl}`, filter: umfang()?.filter ?? '', datum: new Date().toLocaleDateString('de-DE') } };
     }
     const d = a.frei && !p.objekt ? freieDaten() : objektDaten(a, m, p.objekt);
-    return d ? { ...d, ...layoutDaten(e()), ...kartenDaten() } : null;
+    const l = layoutDaten(e());
+    return d ? { ...d, ...l, layout: layoutFuer(a, m, e(), l.layout), ...kartenDaten() } : null;
   });
 
   // Die Vorschau lebt in einem abgeschirmten Kasten: Die Schrift des Ausdrucks und die der Oberfläche stören sich nicht.

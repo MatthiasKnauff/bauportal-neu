@@ -2292,6 +2292,25 @@ test('Layout: Übertrag auf Folgeseiten – der Inhalt beginnt dort unter den Fe
   assert.ok(ohne.includes(`<div style="height:${ro}mm"></div>`) && ohne.includes(`height:${95 - ro}mm`), 'ohne Felder auf allen Seiten: Folgeseiten am Rand der Grundlage');
 });
 
+test('Fensterbrief (Stellschraube anschrift): Bauantrag-Anschreiben – die Behörde im Anschriftfeld, ein Layout des Büros geht vor', async () => {
+  const { druckInhalt, layoutFuer, layoutAus } = await import('../src/kern/druck');
+  const a = register.ausdrucke.find((x) => x.id === 'bauantrag.anschreiben')!, m = register.modell('bauantrag')!;
+  const l = layoutFuer(a, m, {}, undefined)!;
+  assert.ok(l.ohne!.includes('an') && l.ohne!.includes('kopf'), 'Anschrift-Block und Briefkopf stehen nicht noch einmal im Fluss');
+  const feld = l.felder.find((f) => f.art === 'text' && f.inhalt === '{block.an}')!;
+  assert.ok(feld && feld.x === 25 && feld.y === 50, 'Anschriftfeld nach DIN 5008 Form B');
+  const tab = (t: string[]) => [{ fliesstext: true, spalten: [{ titel: '' }], zeilen: t.map((x) => ({ zellen: [x] })) }];
+  const d = { werte: {}, buero: { name: 'GK3', strasse: 'Weg 1', plz: '45127', ort: 'Essen' }, projekt: 'Haus', verweis: () => '', kinder: () => [], bild: () => '', modell: (o: string) => register.modell(o)!,
+    berechnet: (id: string) => (id === 'an' ? tab(['Stadt Musterstadt', 'Bauordnungsamt', 'Rathausplatz 1', '12345 Musterstadt']) : []), layout: l } as never;
+  const html = druckInhalt(a, m, d, {});
+  assert.ok(html.includes('Stadt Musterstadt') && html.includes('Bauordnungsamt'), 'Behörde steht im Fenster');
+  assert.equal(html.split('Rathausplatz 1').length - 1, 1, 'und nur einmal');
+  const eigenes = layoutAus('x', { name: 'Eigen', grundlage: '', felder: '[]' });
+  assert.equal(layoutFuer(a, m, {}, eigenes), eigenes, 'gewähltes Layout des Büros bleibt');
+  const tb = register.ausdrucke.find((x) => x.id === 'bautagebuch.tagesbericht')!;
+  assert.equal(layoutFuer(tb, register.modell('tagesbericht')!, {}, undefined), undefined, 'ohne Stellschraube: kein Layout ab Werk');
+});
+
 test('Druckwerk: Teile weglassen (wie bisher „mit Fotos“) – nur für diesen Ausdruck, auch als Mail-Anhang', async () => {
   const { ohneTeile } = await import('../src/kern/druck');
   const { anhaengeVon, anhangText } = await import('../src/module/verwaltung/versand');

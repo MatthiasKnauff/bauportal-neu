@@ -174,6 +174,9 @@ export interface Ausdruck {
   /** ohne Eintrag druckbar (z. B. die Karte einer Anschrift ohne Projekt) – Platzhalter dann nur Büro, Datum und extra */
   frei?: boolean;
   rand?: Partial<Rand>;    // Seitenränder in mm, wenn anders als ab Werk (z. B. 25 mm links zum Abheften)
+  /** Stellschraube anschrift (18.12.2026): Fensterbrief nach DIN 5008 (Form B) auch ohne eigenes Layout – der berechnete Block steht im
+   *  Anschriftfeld (z. B. die Behörde beim Bauantrag), Datum rechts daneben, der Brief beginnt darunter. Ein Layout des Büros geht vor. */
+  anschrift?: { block: string };
   /** Teile, die man für einen einzelnen Ausdruck weglassen kann (wie bisher „mit Fotos“) – je Teil die Blöcke aller Vorlagen. */
   teile?: { titel: string; bloecke: string[] }[];
   /** Fassungen desselben Inhalts zur Wahl in der Druckvorschau (12.12.2026: ausgefüllt/blanko) – je Fassung ihr Ausdruck, auch dieser selbst. */
@@ -270,30 +273,42 @@ export function layoutAbWerk(a: Ausdruck, m: ObjektModell, e: Einstellungen, bre
     felder.push(text('{buero}\n{buero.strasse}\n{buero.plz} {buero.ort}\n[Tel. {buero.telefon}]\n{buero.email}', rechts - 75, 10, 75, 24, { groesse: 8.5, ausrichtung: 'rechts' }));
     ohne.push(kopf.id); unten = 34;
   }
-  if (firma) {   // Brief (DIN 5008, Form B): Rücksendeangabe, Anschrift, Datum auf Höhe der Anschrift
+  // Brief (DIN 5008, Form B): Rücksendeangabe, Anschrift, Datum auf Höhe der Anschrift – die Firma des Eintrags oder ein berechneter Block (Stellschraube anschrift)
+  const anschrift = a.anschrift ? `{block.${a.anschrift.block}}` : firma ? `{${firma.name}}\n{${firma.name}.strasse}\n{${firma.name}.plz} {${firma.name}.ort}` : '';
+  const brief = !!anschrift;
+  if (brief) {
     felder.push(text('{buero} · {buero.strasse} · {buero.plz} {buero.ort}', 25, 45, 85, 4, { groesse: 7 }));
-    felder.push(text(`{${firma.name}}\n{${firma.name}.strasse}\n{${firma.name}.plz} {${firma.name}.ort}`, 25, 50, 85, 30));
+    felder.push(text(anschrift, 25, 50, 85, 30));
     felder.push(text(datum, rechts - 50, 50, 50, 5, { ausrichtung: 'rechts' }));
+    if (a.anschrift) ohne.push(a.anschrift.block);
     unten = 98;
   }
-  const datumNeben = !firma && !!kopf;   // ohne Anschrift steht das Datum rechts in der Zeile des Titels (Kopf enger, 18.12.2026)
+  const datumNeben = !brief && !!kopf;   // ohne Anschrift steht das Datum rechts in der Zeile des Titels (Kopf enger, 18.12.2026)
   // die Angaben unter dem Titel (z. B. Frist, Uhrzeit): je Angabe ein eigenes Feld – was schon oben steht (Firma, Datum), nicht doppelt
   const angaben = titel ? g.bloecke[g.bloecke.indexOf(titel) + 1] : undefined;
   if (angaben?.art === 'felder' && !angaben.linien?.length) {
     const rest = angaben.felder.filter((n) => n !== firma?.name && n !== 'datum' && !(titel!.text + (titel!.unter ?? '')).includes(`{${n}}`) && m.felder.some((f) => f.name === n));
-    const x = firma ? rechts - 75 : r.links, w = 75;
-    let y = firma ? 57 : unten + 2;
-    for (const n of rest) { felder.push(text(`[${m.felder.find((f) => f.name === n)!.titel}: {${n}}]`, x, y, w, 4.5, { groesse: 9, ausrichtung: firma ? 'rechts' : 'links' })); y += 5; }
-    if (!firma) unten = y;
+    const x = brief ? rechts - 75 : r.links, w = 75;
+    let y = brief ? 57 : unten + 2;
+    for (const n of rest) { felder.push(text(`[${m.felder.find((f) => f.name === n)!.titel}: {${n}}]`, x, y, w, 4.5, { groesse: 9, ausrichtung: brief ? 'rechts' : 'links' })); y += 5; }
+    if (!brief) unten = y;
     ohne.push(angaben.id);
   }
   if (titel) {
-    const h = titel.unter ? 11 : 6, oben = unten + (firma ? 0 : 2);
+    const h = titel.unter ? 11 : 6, oben = unten + (brief ? 0 : 2);
     felder.push(text(`${titel.text}${titel.unter ? `\n${titel.unter}` : ''}`, r.links, oben, rechts - r.links - (datumNeben ? 55 : 0), h, { groesse: 12, fett: true }));
     if (datumNeben) felder.push(text(datum, rechts - 50, oben + .5, 50, 5, { ausrichtung: 'rechts' }));
     ohne.push(titel.id); unten = oben + h + 1;
   } else if (datumNeben) { felder.push(text(datum, rechts - 50, unten, 50, 5, { ausrichtung: 'rechts' })); unten += 6; }
   return { felder, ohne, inhaltOben: Math.max(r.oben, unten + 3) };
+}
+
+/** Das Layout eines Ausdrucks: das gewählte des Büros – sonst bei einem Fensterbrief (Stellschraube anschrift) das ab Werk, damit die Anschrift im Fenster steht. */
+export function layoutFuer(a: Ausdruck, m: ObjektModell, e: Einstellungen, gewaehlt: Layout | undefined): Layout | undefined {
+  if (gewaehlt || !a.anschrift) return gewaehlt;
+  let n = 0;
+  const l = layoutAbWerk(a, m, e, papier(a, e).breite, () => `abwerk-${++n}`);
+  return { id: 'abwerk', name: 'ab Werk', grundlage: '', felder: l.felder, ohne: l.ohne, inhaltOben: l.inhaltOben };
 }
 
 /** Die gewählte Vorlage eines Ausdrucks: Blöcke, Fußzeile, Stil, Ränder – mit einem Layout des Büros auf dessen Grundlage, die Blöcke in seiner Reihenfolge. */
@@ -436,6 +451,8 @@ export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte
     if (name === 'heute') return new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });   // Datum des Ausdrucks (z. B. im Briefkopf)
     const [ebene, feldname] = name.includes('.') ? name.split('.') as [string, string] : ['', name];
     if (ebene === 'buero') return String(d.buero[feldname] ?? '');
+    // {block.<id>}: der Text eines berechneten Blocks (z. B. die Anschrift im Fenster des Briefs, Stellschraube anschrift)
+    if (ebene === 'block') return (d.berechnet?.(feldname) ?? []).flatMap((t) => t.zeilen.map((z) => z.zellen.join(' ').trim())).filter(Boolean).join('\n');
     // Angabe des verwiesenen Eintrags, z. B. {firma.strasse} – Feld des Ziels mit dessen Anzeige
     const ref = ebene && ebene !== 'projekt' && ebene !== 'eigen' ? m.felder.find((x) => x.name === ebene && x.art === 'verweis' && x.ziel) : undefined;
     if (ref) { const id = werte[ref.name], zm = d.modell(ref.ziel!), zf = zm?.felder.find((x) => x.name === feldname), zw = id ? d.zielwerte?.(ref.ziel!, String(id)) : undefined;

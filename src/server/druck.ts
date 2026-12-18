@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { bilderDaten } from './bild';
-import { type Marke, ANLAGEN_HOECHSTENS, ANLAGE_BILD, anlageBezug, bildAnlageHtml, LAYOUT, bloeckeUeber, briefbogenArt, briefbogenUnterlegt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, kartenFlaeche, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
+import { type Marke, layoutFuer, ANLAGEN_HOECHSTENS, ANLAGE_BILD, anlageBezug, bildAnlageHtml, LAYOUT, bloeckeUeber, briefbogenArt, briefbogenUnterlegt, layoutAus, papierNachInhalt, alleBloecke, ohneTeile, dateiname, druckSeite, kartenFlaeche, druckSeiten, listenfolge, passt, uebertragMasse, uebertragSkript, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import { Eingabefehler, KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
@@ -169,7 +169,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
   // Unterschriften der Skizze und der Unterschriften-Blöcke (Felder mit dem Bild): das Bild selbst ins PDF
   const imBlock = alleBloecke(a).flatMap((b) => (b.art === 'unterschriften' ? b.parteien.flatMap((x) => (typeof x !== 'string' && x.bild && t.werte[x.bild] ? [String(t.werte[x.bild])] : [])) : []));
   const unterschriften = await bilderDaten(db, [...t.skizze.flatMap((x) => (x.strich.bild ? [x.strich.bild] : [])), ...imBlock]);
-  const d: Druckdaten = { ...t.lay, werte: t.werte, buero: t.buero, logo: await logoDaten(db), projekt: t.projekt, projektwerte: t.projektwerte, verweis: (ziel, id) => t.namen.get(`${ziel}:${id}`) ?? '', zielwerte: (ziel, id) => t.ziele.get(`${ziel}:${id}`), kinder: (id) => t.kinder.get(id) ?? [], modell: (o) => register.modell(o)!, bild: (id, objekt) => (objekt === 'bild' ? unterschriften.get(id) : bilder.get(id)) ?? '',
+  const d: Druckdaten = { ...t.lay, layout: layoutFuer(a, m, t.e, t.lay.layout), werte: t.werte, buero: t.buero, logo: await logoDaten(db), projekt: t.projekt, projektwerte: t.projektwerte, verweis: (ziel, id) => t.namen.get(`${ziel}:${id}`) ?? '', zielwerte: (ziel, id) => t.ziele.get(`${ziel}:${id}`), kinder: (id) => t.kinder.get(id) ?? [], modell: (o) => register.modell(o)!, bild: (id, objekt) => (objekt === 'bild' ? unterschriften.get(id) : bilder.get(id)) ?? '',
     berechnet: (blockId, wahl) => { const b = alleBloecke(a).find((x) => x.id === blockId); const q = b?.art === 'berechnet' ? DRUCKQUELLEN[b.quelle] : undefined;
       return q ? q.tabellen((o, f, w) => t.geholt.get(`${o}|${f}|${w}`) ?? [], { id: objektId, werte: t.werte }, wahl) : []; } };
   d.anlage = (blockId) => t.anlagen.get(blockId)?.map((x) => x.name).join(', ');
