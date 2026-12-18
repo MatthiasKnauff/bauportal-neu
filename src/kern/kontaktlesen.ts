@@ -6,6 +6,7 @@
 export interface KontaktVorschlag { name: string; art: 'firma' | 'bauherr'; anrede: string; ansprechpartner: string; funktion: string;
   strasse: string; plz: string; ort: string; telefon: string; mobil: string; email: string; web: string }
 
+const RECHTSFORM = /\b(gmbh|mbh|ag|kg|ohg|gbr|ug|e\.\s?k\.|e\.\s?v\.|partg|& co)\b/i;
 const FIRMA = /\b(gmbh|mbh|ag|kg|ohg|gbr|ug|e\.\s?k\.|e\.\s?v\.|partg|& co|inh\.|ingenieur|architekt|büro|planung|bau\w*|werk|dienst|service|handwerk|betrieb|stadt|amt|gemeinde|kreis|verwaltung)\b/i;
 const STRASSE = /(straße|strasse|str\.|weg|allee|platz|ring|gasse|damm|ufer|chaussee|pfad|markt|hof|steig|wall|graben|berg|feld|kamp|siepen|stieg)\s*\d/i;
 const TEL = /(?:\+\s?49|\(?0)[\d\s/()\-–.]{5,}\d/;
@@ -13,7 +14,10 @@ const TEL = /(?:\+\s?49|\(?0)[\d\s/()\-–.]{5,}\d/;
 const MOBIL = /^(?:\+\s?49\s?\(?0?\)?\s?|0)1[5-7]\d/;
 const nummer = (t: string) => (t.match(TEL)?.[0] ?? '').replace(/[–]/g, '-').replace(/\s+/g, ' ').trim();
 
-export function kontaktAusText(text: string): KontaktVorschlag {
+export function kontaktAusText(text: string): KontaktVorschlag { return kontaktTeile(text).v; }
+
+/** Wie kontaktAusText, dazu die Zeilen, die keinem Feld zugeordnet wurden (ohne Grußformel, Überschriften) – zum Ergänzen per Drag & Drop. */
+export function kontaktTeile(text: string): { v: KontaktVorschlag; rest: string[] } {
   const v: KontaktVorschlag = { name: '', art: 'firma', anrede: '', ansprechpartner: '', funktion: '', strasse: '', plz: '', ort: '', telefon: '', mobil: '', email: '', web: '' };
   // Zeilen auch an „|“, „•“ und breiten Lücken trennen: Signaturen und Briefköpfe stehen oft in einer Zeile oder in Spalten nebeneinander
   const zeilen = text.replace(/\s*\((?:at|ät)\)\s*|\s*\[(?:at|ät)\]\s*|\s+@\s+/gi, '@').split(/\r?\n|\s*[|•·]\s*|\t+| {3,}/)
@@ -47,15 +51,22 @@ export function kontaktAusText(text: string): KontaktVorschlag {
   const frei = zeilen.map((z, i) => ({ z, i })).filter((x) => !genutzt.has(x.i) && !/^(impressum|kontakt|anschrift|adresse|angaben gemäß.*|vertreten durch)\s*:?\s*$/i.test(x.z)
     && !/^((viele|beste|freundliche|herzliche|liebe)\s+grüße|mit freundlichen grüßen|grüße|mfg|lg|vg)\b/i.test(x.z)
     && !/^(ust|steuer|handelsregister|registergericht|hrb|amtsgericht|sitz)/i.test(x.z) && x.z.length <= 80);
+  const vergeben = new Set<string>();
+  // eine Zeile mit Rechtsform ist der Name, auch wenn davor schon ein Wort wie „Bauleitung“ nach Firma aussieht (18.12.2026)
+  const mitRechtsform = frei.find((x) => RECHTSFORM.test(x.z));
+  if (mitRechtsform) { v.name = mitRechtsform.z; vergeben.add(mitRechtsform.z); }
   for (const { z } of frei) {
+    if (vergeben.has(z)) continue;
     const person = z.match(/^(?:(?:geschäftsführ\w*|inhaber\w*|vertreten durch|ansprechpartner\w*)\s*:?\s*)?(herr|frau)?\s*((?:dr\.|prof\.|dipl\.-?\w*\.?)\s*)*([A-ZÄÖÜ][a-zäöüß]+(?:[-\s][A-ZÄÖÜ][a-zäöüß]+){1,2})$/i);
-    if (!v.name && FIRMA.test(z)) { v.name = z; continue; }
-    if (!v.ansprechpartner && person && !FIRMA.test(z)) { v.anrede = person[1] ? person[1][0]!.toUpperCase() + person[1].slice(1).toLowerCase() : ''; v.ansprechpartner = person[3]!; continue; }
-    if (!v.name) { v.name = z; continue; }
-    if (v.ansprechpartner && !v.funktion && z.length <= 40 && !/\d/.test(z)) v.funktion = z.replace(/:\s*$/, '');
+    if (!v.name && FIRMA.test(z)) { v.name = z; vergeben.add(z); continue; }
+    if (!v.ansprechpartner && person && !FIRMA.test(z)) { v.anrede = person[1] ? person[1][0]!.toUpperCase() + person[1].slice(1).toLowerCase() : ''; v.ansprechpartner = person[3]!; vergeben.add(z); continue; }
+    if (!v.name) { v.name = z; vergeben.add(z); continue; }
+    if (v.ansprechpartner && !v.funktion && z.length <= 40 && !/\d/.test(z)) { v.funktion = z.replace(/:\s*$/, ''); vergeben.add(z); }
   }
   // ohne Firma: eine Person allein ist Bauherr:in (Privatperson), ihr Name wird der Name
   if (!v.name && v.ansprechpartner) { v.name = v.ansprechpartner; v.ansprechpartner = ''; v.art = 'bauherr'; }
   else if (v.name && !FIRMA.test(v.name) && !v.ansprechpartner && /^[A-ZÄÖÜ][a-zäöüß]+(\s[A-ZÄÖÜ][a-zäöüß]+){1,2}$/.test(v.name)) v.art = 'bauherr';
-  return v;
+  const gruss = /^((viele|beste|freundliche|herzliche|liebe)\s+grüße|mit freundlichen grüßen|grüße|mfg|lg|vg)\b|^(impressum|kontakt|anschrift|adresse)\s*:?\s*$/i;
+  const rest = zeilen.filter((z, i) => !genutzt.has(i) && !vergeben.has(z) && !gruss.test(z));
+  return { v, rest };
 }

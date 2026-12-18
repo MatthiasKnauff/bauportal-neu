@@ -2548,7 +2548,8 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .ao-zwei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(14 * var(--px)); align-items: start; }
 @media (max-width: 900px) { .ao-zwei { grid-template-columns: minmax(0, 1fr); } }
 .ao-spalte { border: 1px solid var(--rand); border-radius: calc(12 * var(--px) * var(--rund)); padding: calc(10 * var(--px)) calc(12 * var(--px)); background: var(--flaeche); display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-width: 0; }
-.ao-spalte-kopf.ao-andere-kopf { margin-top: calc(18 * var(--px)); padding-top: calc(10 * var(--px)); border-top: 1px solid var(--rand); }   /* To-dos anderer unter den eigenen (18.12.2026) */
+.ao-spalte-kopf.ao-andere-kopf { margin-top: calc(4 * var(--px)); padding-top: calc(6 * var(--px)); }   /* To-dos anderer unter den eigenen (18.12.2026), getrennt durch den Griff */
+.ao-todos.mit-anderen > .ao-meine { flex: 0 0 var(--ao-meine-h); }   /* Höhe der eigenen To-dos am Trenner gezogen */   /* To-dos anderer unter den eigenen (18.12.2026) */
 .ao-spalte-kopf { margin: 0; font-size: calc(15 * var(--px)); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(8 * var(--px)); }
 .ao-spalte-kopf small { font-weight: 400; font-size: .8em; }
 .ao-spalte.ziel, .ao-kasten.ziel, .zutun-todos.ziel, .korb-liste.ziel { outline: 2px dashed var(--akzent); outline-offset: -4px; background: var(--akzent-hell); }
@@ -3980,3 +3981,15 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .zustaendig-wahl .personenwahl-chip.zustaendig > button.aktiv { background: var(--gefahr); border-color: var(--gefahr); color: #fff; }
 .zustaendig-wahl .personenwahl-chip.zustaendig small { font-size: .8em; opacity: .9; }
 .zustaendig-wahl > small { flex-basis: 100%; }
+
+/* Kontakt ergänzen mit Strg+V (18.12.2026): rot ist neu, alt durchgestrichen daneben, Kärtchen per Drag & Drop in ein Feld */
+.ke-felder { display: grid; gap: calc(4 * var(--px)); }
+.ke-feld { display: grid; grid-template-columns: calc(150 * var(--px)) 1fr; align-items: center; gap: calc(8 * var(--px)); padding: calc(4 * var(--px)) calc(6 * var(--px)); border: 1px solid var(--rand); border-radius: calc(6 * var(--px)); min-height: calc(34 * var(--px)); }
+.ke-feld.ziel { outline: 2px dashed var(--akzent); outline-offset: 1px; background: var(--akzent-hell); }
+.ke-titel { color: var(--text-still); font-size: calc(12.5 * var(--px)); } .ke-wert { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); align-items: center; }
+.ke-alt { color: var(--text-still); text-decoration: line-through; }
+.ke-karte, .ke-neu { color: var(--gefahr); font-weight: 600; }
+.ke-karte { display: inline-flex; align-items: center; gap: calc(4 * var(--px)); border: 1px solid var(--gefahr); border-radius: 999px; padding: 0 calc(4 * var(--px)) 0 calc(8 * var(--px)); cursor: grab; font-size: calc(13 * var(--px)); user-select: none; }
+.ke-person, .ke-rest { margin-top: calc(10 * var(--px)); padding: calc(8 * var(--px)); border: 1px dashed var(--gefahr); border-radius: calc(8 * var(--px)); }
+.ke-person { display: flex; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; } .ke-rest > div { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin-top: calc(6 * var(--px)); }
+.ke-rest > b { color: var(--gefahr); font-size: calc(12.5 * var(--px)); }

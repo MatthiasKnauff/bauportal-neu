@@ -28,6 +28,12 @@ if (await alleKnopf.count()) await alleKnopf.click(); await a.waitForTimeout(400
 const bereich = a.locator('.ao-andere');
 ok(await a.getByRole('heading', { name: /To-dos anderer/ }).count() === 1, 'Bereich „To-dos anderer“ unter „Meine To-dos“');
 const t = await bereich.innerText();
+// Trenner zwischen den eigenen und den anderen To-dos (18.12.2026): ziehen ändert die Höhe der eigenen
+{ const g = a.getByRole('separator', { name: /Höhe von „Meine To-dos“/ }).or(a.locator('.ao-todos .griff-trenner.waagerecht')).first();
+  const vor = (await a.locator('.ao-todos .ao-meine').boundingBox()).height, b = await g.boundingBox();
+  await a.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await a.mouse.down(); await a.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 120, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(200);
+  const nach = (await a.locator('.ao-todos .ao-meine').boundingBox()).height;
+  ok(nach > vor + 60, `Trenner gezogen: „Meine To-dos“ höher (${Math.round(vor)} → ${Math.round(nach)} px)`); }
 ok(/Fenstermaße prüfen/.test(t) && /zuständig: Knust/.test(t), 'Projekt-To-do von Knust, mit Zuständigem');
 ok(/Urlaubsplan abstimmen/.test(t) && !/Privates von Knust/.test(t), 'ohne Projekt: nur, was mir gezeigt wird');
 ok(await bereich.locator('.ao-haken:not(.leer)').count() === 0, 'ohne Haken – abhaken nur Zuständige');

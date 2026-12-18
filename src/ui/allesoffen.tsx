@@ -300,6 +300,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
   const [mitErledigt, setMitErledigt] = createSignal(holen('post.offen.erledigt', false)), [jeProjekt, setJeProjekt] = createSignal(holen('post.offen.jeprojekt', true));
   // Breite der Vorschläge neben den Kästen (Wunsch 05.12.2026): ziehbar wie zwischen den Plätzen, nur dezenter – gemerkt je Gerät
   const [vorschlagB, setVorschlagB] = createSignal(holen('post.offen.vorschlagbreite', 360));
+  const [meineH, setMeineH] = createSignal(holen('post.offen.meinehoehe', 260));
   const erledigtTage = () => Number(sicht.post_einstellung?.[POST_EINSTELLUNG_ID]?.werte.erledigt_tage ?? 7) || 7;
   // Entscheidung E2 (11.12.2026): „Wichtiges zuerst“ als Schalter (gemerkt) statt als Filter – Wichtiges steht in jeder Gruppe oben, nichts verschwindet
   const [wichtigZuerst, setWichtigZuerst] = createSignal(holen('post.offen.wichtigzuerst', false));
@@ -420,10 +421,10 @@ export function AllesOffen(p: Mitte): JSX.Element {
           </div>
         </section>
         <Show when={jeProjekt()}><Griff titel="Breite der Vorschläge" dezent wert={vorschlagB()} min={220} max={900} werk={360} richtung={1} onWert={setVorschlagB} onFertig={(w) => merken('post.offen.vorschlagbreite', w)} /></Show>
-        <section class="ao-spalte ao-todos" classList={{ ziel: ziel() }} aria-label="Meine To-dos"
+        <section class="ao-spalte ao-todos" classList={{ ziel: ziel(), 'mit-anderen': andere().length > 0 }} style={{ '--ao-meine-h': `${meineH()}px` }} aria-label="Meine To-dos"
           onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-offen')) { e.preventDefault(); setZiel(true); } }} onDragLeave={() => setZiel(false)} onDrop={fallen}>
           <h2 class="ao-spalte-kopf">Meine To-dos <Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title="Neue To-do" aria-label="Neue To-do" onClick={() => neueTodoOeffnen(projektId() ?? null)}><Zeichen name="neu" /></button></Show> <small class="still-text">{geteilt().todos.filter((x) => x.art !== 'warte').length} · nur was du anlegst oder herüberziehst</small></h2>
-          <Show when={jeProjekt()} fallback={<div class="ao-liste" role="list">
+          <Show when={jeProjekt()} fallback={<div class="ao-liste ao-meine" role="list">
             <For each={todoGruppen()} fallback={<p class="still-text">{aktiv() === 'warte' ? 'Du wartest auf nichts.' : 'Noch keine To-dos – einen Vorschlag von links herüberziehen oder oben anlegen.'}</p>}>{(g) => <>
               <h3 class="ao-gruppe" classList={{ rot: g.rot }}>{g.titel} · {g.punkte.length}</h3>
               <For each={g.punkte}>{(x) => <OffenZeile x={x} mitProjekt gewaehlt={p.gewaehlt() === x.ziel.id} onKlick={() => waehle(x)}
@@ -431,7 +432,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
             </>}</For>
             <Erledigt punkte={erledigt().todos} mitProjekt onKlick={waehle} />
           </div>}>
-            <div class="ao-kaesten">
+            <div class="ao-kaesten ao-meine">
               <For each={kaesten()} fallback={<p class="still-text">Noch keine To-dos.</p>}>{(k) => (
                 <section class="ao-kasten" aria-label={k.titel} classList={{ ziel: kastenZiel() === k.k }}
                   onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-todo-projekt')) { e.preventDefault(); e.stopPropagation(); setKastenZiel(k.k); } }}
@@ -447,6 +448,8 @@ export function AllesOffen(p: Mitte): JSX.Element {
             </div>
           </Show>
           <Show when={andere().length}>
+            {/* Trenner (Wunsch 18.12.2026): die Höhe der eigenen To-dos über den To-dos anderer ziehen – gemerkt */}
+            <Griff titel="Höhe von „Meine To-dos“" dezent waagerecht wert={meineH()} min={80} max={1200} werk={260} richtung={1} onWert={setMeineH} onFertig={(w) => merken('post.offen.meinehoehe', w)} />
             <h2 class="ao-spalte-kopf ao-andere-kopf">To-dos anderer <small class="still-text">{andere().length} · zu Projekten, die du siehst, und was dir jemand zeigt – abhaken nur die Zuständigen</small></h2>
             <div class="ao-kaesten ao-andere">
               <For each={andereKaesten()}>{(k) => (

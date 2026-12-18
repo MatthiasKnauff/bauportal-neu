@@ -37,6 +37,21 @@ await v.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout
 const S = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const k = S.kontakt.find((x) => /Kunz GmbH/.test(x.werte.name));
 ok(!!k && k.werte.plz === '45127' && k.werte.telefon === '0201 123456' && k.werte.art === 'firma', 'Anlegen: neuer Kontakt mit den Werten der Vorschau');
+// in der gewählten Karte eingefügter Text ergänzt diesen Kontakt (Entscheidung 18.12.2026): rot neu, Anschrift ersetzt (alt durchgestrichen),
+// weitere E-Mail dazu, Unbekanntes als Kärtchen – per Drag & Drop in ein Feld
+await a.evaluate(() => { const dt = new DataTransfer(); dt.setData('text/plain', 'Mit freundlichen Grüßen\nPeter Kunz\nMalermeister\nMalerbetrieb Kunz GmbH\nNeue Gasse 7\n45127 Essen\nkunz@maler-kunz.de\nwww.maler-kunz.de\nUSt-IdNr. DE123456789');
+  document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true })); });
+{ const d = a.getByRole('dialog', { name: /Kunz GmbH“ ergänzen/ }); await d.waitFor({ timeout: 10000 });
+  ok(/Hauptstraße 12/.test(await d.locator('.ke-alt').allInnerTexts().then((x) => x.join(' '))) && /Neue Gasse 7/.test(await d.innerText()), 'ergänzen: Anschrift ersetzt, alt durchgestrichen');
+  ok(await d.locator('.ke-karte', { hasText: 'kunz@maler-kunz.de' }).count() === 1, 'weitere E-Mail als Kärtchen');
+  const rest = d.locator('.ke-rest .ke-karte', { hasText: 'USt-IdNr' });
+  ok(await rest.count() === 1, 'Unbekanntes: Kärtchen unten');
+  await rest.dragTo(d.locator('.ke-feld', { hasText: 'Notizen' })); await a.waitForTimeout(200);
+  ok(await d.locator('.ke-feld', { hasText: 'Notizen' }).locator('.ke-karte', { hasText: 'USt-IdNr' }).count() === 1, 'per Drag & Drop in die Notiz gezogen');
+  await d.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(800);
+  const o = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte, kk = o.kontakt.find((x) => x.id === k.id);
+  ok(kk.werte.strasse === 'Neue Gasse 7' && /USt-IdNr/.test(kk.werte.notiz ?? '') && o.kontaktweg.some((x) => x.werte.kontakt === k.id && x.werte.wert === 'kunz@maler-kunz.de'), 'übernommen: Anschrift, Notiz, weitere E-Mail'); }
+await a.goto(B + '/?app=adressen'); await a.locator('.kopf').waitFor(); await a.waitForTimeout(1200);   // ohne gewählten Kontakt: Einfügen legt neu an
 // Strg+V mit einem ausgeschnittenen Bild (Windows-Ausschneidewerkzeug): ohne Fensterauswahl und ohne Rahmen gleich in die Vorschau
 await a.evaluate(async () => {
   const c = document.createElement('canvas'); c.width = 700; c.height = 420; const g = c.getContext('2d');

@@ -16,6 +16,8 @@ import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { bildschirmAufnehmen } from './unterbau/bildschirm';
 import { ziehenAmFenster } from './unterbau/ziehen';
 import { kiAnbindungen } from './baukasten/ki';
+import { offenerEintrag } from './adresse';
+import { kontaktErgaenzen } from './kontaktergaenzen';
 
 type Rahmen = { x: number; y: number; b: number; h: number };
 const [bild, setBild] = createSignal<HTMLCanvasElement | null>(null);
@@ -26,6 +28,8 @@ const [roh, setRoh] = createSignal('');
 /** Einfügen eines Bilds startet die Erkennung – nur in Adressen und mit Recht zum Anlegen (setzt das Portal). */
 export const [einfuegenAn, setEinfuegenAn] = createSignal(false);
 const WINDOWS = /Windows/i.test(navigator.userAgent);
+/** der gewählte Kontakt, wenn in seiner Karte eingefügt wurde – dann ergänzt der Text ihn statt einen neuen anzulegen */
+let ergaenzenFuer: string | null = null;
 
 /** Den Ausschnitt lesen (Rahmen in Bildpunkten des Bilds, ohne Rahmen das ganze Bild) und die Vorschau zeigen. */
 async function lesen(c: HTMLCanvasElement, rahmen: Rahmen | null): Promise<void> {
@@ -43,12 +47,14 @@ async function lesen(c: HTMLCanvasElement, rahmen: Rahmen | null): Promise<void>
 
 /** Aus Text (gelesen oder kopiert) den Vorschlag machen – false, wenn darin keine Anschrift steckt. */
 function ausText(text: string): boolean {
+  if (ergaenzenFuer) { const id = ergaenzenFuer; ergaenzenFuer = null; setBild(null); return kontaktErgaenzen(id, text); }   // in der Karte eines Kontakts eingefügt
   const v = kontaktAusText(text);
   if (!v.name && !v.email && !v.plz && !v.telefon) return false;
   setRoh(text); setVorschlag(v); return true;
 }
 /** Adressen → „Aus kopiertem Text“ (Wunsch 07.12.2026): Mail-Signatur, Impressum … mit Strg+C kopiert – ohne Bild, ohne Texterkennung. */
 export async function kontaktAusKopiertemText(): Promise<void> {
+  ergaenzenFuer = null;   // der Knopf legt immer neu an
   let t = '';
   try { t = await navigator.clipboard.readText(); } catch { hinweis('Der Browser gibt die Zwischenablage nicht heraus – in Adressen einfach Strg+V drücken.', { art: 'fehler' }); return; }
   if (!ausText(t)) hinweis('Im kopierten Text habe ich keine Anschrift erkannt.', { art: 'fehler' });
@@ -69,6 +75,7 @@ async function bildInAblage(): Promise<Blob | null> {
 /** Unter Windows: Rahmen des Ausschneide-Werkzeugs über dem ganzen Bildschirm; sonst den Bildschirm einmal aufnehmen (der Browser fragt,
  *  welches Fenster) – danach den Rahmen ziehen. */
 export async function kontaktVomBildschirm(): Promise<void> {
+  ergaenzenFuer = null;
   if (WINDOWS) {
     const vorher = await bildInAblage().then((b) => (b ? kennzeichen(b) : '')).catch(() => '');
     const a = document.createElement('a'); a.href = 'ms-screenclip:'; a.click();
@@ -117,9 +124,10 @@ export function KontaktVomBildschirm(): JSX.Element {
     // beim Loslassen gleich lesen (Wunsch 07.12.2026) – kein zweiter Klick
     ziehenAmFenster(bewegt, () => { const r = rahmen(); if (r && r.b > 20 && r.h > 10) void lesen(c, r); });
   };
-  // ein Bild in Adressen einfügen (Strg+V) – außer in einem Eingabefeld
+  // ein Bild in Adressen einfügen (Strg+V) – außer in einem Eingabefeld; ist ein Kontakt gewählt, ergänzt es ihn (Entscheidung 18.12.2026)
   const einfuegen = (e: ClipboardEvent) => {
     if (!einfuegenAn() || bild() || (e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable]')) return;
+    const o = offenerEintrag(); ergaenzenFuer = o?.objekt === 'kontakt' ? o.id : null;
     const f = [...(e.clipboardData?.items ?? [])].find((x) => x.type.startsWith('image/'))?.getAsFile();
     if (f) { e.preventDefault(); void kontaktAusBild(f); return; }
     // kopierter Text (Signatur, Impressum): gleich in die Vorschau, wenn eine Anschrift darin steckt

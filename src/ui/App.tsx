@@ -63,6 +63,7 @@ import { OrcaImportfenster } from './orcaimport';
 import { Aufraeumen } from './aufraeumen';
 import { TabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { KontaktVomBildschirm, setEinfuegenAn } from './bildschirmkontakt';
+import { KontaktErgaenzenFenster } from './kontaktergaenzen';
 import { AngebotEinlesenFenster } from './angeboteinlesen';
 import { sobaldDa } from './unterbau/sobald';
 import { KatalogAusProjekten } from './katalogausprojekten';
@@ -141,7 +142,7 @@ export function App() {
       <OrcaImportfenster />
       <Aufraeumen />
       <TabelleEinlesen />
-      <KontaktVomBildschirm />
+      <KontaktVomBildschirm /><KontaktErgaenzenFenster />
       <AngebotEinlesenFenster />
       <KatalogAusProjekten />
       <RechnungEinlesen />
