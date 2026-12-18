@@ -100,7 +100,9 @@ export async function bieterImNetz(gewerk: string, ort: string): Promise<NetzVor
   const r = await holen<{ elements?: OsmElement[] }>(`${overpass()}?data=${encodeURIComponent(overpassAbfrage(berufe, o.lat, o.lon))}`, 'Die Firmensuche (OpenStreetMap)');
   return firmenAusOsm(r.elements ?? [], o.lat, o.lon);
 }
-const overpass = () => process.env.OVERPASS_URL ?? 'https://overpass-api.de/api/interpreter';
+// Server der OSM-Datenabfrage (18.12.2026): nicht mehr overpass-api.de – der ist laut seinen Regeln für die OSM-Gemeinschaft, nicht für Apps
+// und gewerbliche Nutzung, und oft überlastet (Fehler 502). Private.coffee: dieselben Daten, ohne Schlüssel und ohne Mengenbegrenzung.
+const overpass = () => process.env.OVERPASS_URL ?? 'https://overpass.private.coffee/api/interpreter';
 async function netzSuche(q: string, limit: number): Promise<NetzVorschlag[]> {
   const t = await holen<{ name?: string; display_name: string; address?: Record<string, string>; extratags?: Record<string, string> }[]>(
     `${geo()}/search?format=jsonv2&limit=${limit}&addressdetails=1&extratags=1&countrycodes=de,at,ch,lu&q=${encodeURIComponent(q)}`, 'Die Kartensuche (OpenStreetMap)');
