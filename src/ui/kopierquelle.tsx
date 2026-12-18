@@ -12,9 +12,8 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { Ebenen, astKlappen, Klappe, Ordner } from './baukasten/baum';
 import { lvFolge } from './avakopf';
 import { lebende, sicht } from './unterbau/abgleich';
-import { katalogPreis, reihe as indexReihe } from './umrechnung';
-import { PREISART, eigenerUnsicher, erfahrungspreise, preisNachWahl, type Erfahrung, type Preisart } from '../module/kataloge/erfahrung';
-import { heuteIso } from '../kern/datum';
+import { eigenePreise, katalogEpNach } from './katalogpreise';
+import { PREISART, eigenerUnsicher, type Preisart } from '../module/kataloge/erfahrung';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { Griff } from './baukasten/rahmen';
 import { merken as speichern, holen, ablageHolen, ablageMerken } from './unterbau/speicher';
@@ -97,16 +96,8 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
   const [mengen, setMengen] = createSignal(g.mengen ?? true), [preise, setPreise] = createSignal(g.preise ?? true);
   // Kataloge: welcher Preis übernommen wird (08.12.2026, wie bisher „Preise aus den Baudaten“) – gemerkt je Person
   const [preisart, setPreisart] = createSignal<Preisart>(g.preisart && g.preisart in PREISART ? g.preisart : g.preise === false ? 'aus' : 'mittel');
-  const eigeneQuellen = createMemo(() => ({ positionen: lebende('lv_position'), angebote: lebende('angebot'), preise: lebende('angebot_preis'), lvs: sicht.lv ?? {}, hand: lebende('erfahrungspreis') }));
-  const eigeneJe = createMemo(() => { void eigeneQuellen(); return new Map<string, Erfahrung[]>(); });   // je Nr. einmal gerechnet, bis sich die Quellen ändern
-  const eigene = (w: Zeile['werte']): Erfahrung[] => {
-    const code = String(w.kennung ?? w.code ?? '').trim(), m = eigeneJe(); if (!code) return [];
-    if (!m.has(code)) m.set(code, erfahrungspreise(eigeneQuellen(), heuteIso(), () => katalogPreis(w), code, { kurz: String(w.kurz ?? ''), einheit: String(w.einheit ?? '') }, indexReihe()).get(code) ?? []);
-    return m.get(code)!;
-  };
-  /** Preis einer Katalogposition nach der Wahl – heute (Baupreisindex, Region, eigener Lohn); eigene Preise, wie sie notiert oder vergeben wurden. */
-  const katalogEp = (w: Zeile['werte']): number | null => preisNachWahl(preisart(), { von: katalogPreis(w, 'ep_von'), mittel: katalogPreis(w), bis: katalogPreis(w, 'ep_bis') },
-    preisart().startsWith('eigen') ? eigene(w) : []);
+  const eigene = eigenePreise;
+  const katalogEp = (w: Zeile['werte']): number | null => katalogEpNach(preisart(), w);
   /** Warnung zum Preis in der Liste: der eigene Preis stammt nur von einer ähnlichen Position (rot, mit der Position im Tooltip) oder aus nicht beauftragten Angeboten. */
   const katalogEpWarnung = (w: Zeile['werte']): { rot: boolean; text: string } | undefined => {
     if (!preisart().startsWith('eigen')) return undefined; const l = eigene(w), u = eigenerUnsicher(l); if (!u) return undefined;

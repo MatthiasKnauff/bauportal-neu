@@ -18,7 +18,7 @@ import { avaSuchtext } from './avasuche';
 import { rechenweg } from '../kern/rechenweg';
 import { For, Show, createEffect, createMemo, createRoot, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import type { Wert } from '../kern/modell';
+import type { Wert, Werte } from '../kern/modell';
 import { ebeneAendern, elternTitel, ozSchluessel, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, positionsOzAendern, ozZerlegen, hinweisEinfuegen, hinweiseUmstellen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ablageAus, ausschreibenKennung, positionAusText, zeileAusLink, type Ablage } from '../module/ava/kopierquelle';
@@ -58,6 +58,8 @@ import { ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { LvArchiv, LvMarkiertLeiste, lvMarkierung } from './lvliste';
 import { darf, modell, neueKennung, ruf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { SchaetzpreisFenster, kandidatenSuchen, schaetzPreisart, schaetzpreiseSuchen, type Gesetzt, type Offen } from './schaetzpreis';
+import { automatisch, schaetzHerkunft, schaetzText, schaetzWerte } from '../module/kataloge/schaetzpreis';
 import { bezugMoeglich, istHinweis, istText } from '../kern/lvarten';
 import { lvVergleich } from '../kern/oz';
 import { spalteFilterPasst } from '../kern/filterbedingung';
@@ -218,6 +220,7 @@ export const LV_SPALTEN: BaumSpalte[] = [
       aendern(q.id, { kostengruppe: kg.id }, 'Kostengruppe');
     } },
   { id: 'ep', titel: 'EP (Schätzung)', breite: 110, rechts: true, wert: (q) => (q.werte.ep === null || q.werte.ep === undefined || q.werte.ep === '' ? '' : `${geld(zahl(q.werte.ep))}${istZuschlag(q.werte.art) ? ' %' : ''}`), roh: (q) => zahlText(q.werte.ep),
+    hinweis: (q) => ((h) => (h ? schaetzText(h) : undefined))(schaetzHerkunft(q.werte)),   // Schätzpreis aus den Baudaten (18.12.2026): unsicher, mit Herkunft
     setzen: (q, t) => { const n = zahlAus(t); if (typeof n === 'string') return n; aendern(q.id, { ep: n }, 'Einheitspreis'); } },
   { id: 'gp', titel: 'GP', breite: 108, rechts: true, wert: (q) => (zaehlt(q) ? (q.werte.ep === null || q.werte.ep === undefined || q.werte.ep === '' ? '' : geld(gpMit(q))) : istHinweis(q.werte.art) ? '' : q.werte.entfaellt === true ? 'entfällt' : 'ohne GP'),
     summe: summeGeschaetzt },
@@ -568,11 +571,32 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     b.ids = neueIds;
     return b;
   };
-  const einfuegenAblage = (a: Ablage, nach: string | null) => {
-    if (!a.length || !p.struktur || !schreiben() || !lv()) return;
+  const einfuegenAblage = (a: Ablage, nach: string | null): string[] => {
+    if (!a.length || !p.struktur || !schreiben() || !lv()) return [];
     const b = ablageNach(a, lv()!, nach);
     ausfuehrenMehrere(b, a.length === 1 ? 'Zeile einfügen' : `${a.length} Zeilen einfügen`);
     wahl.mehrere(b.ids!);
+    return b.ids!;
+  };
+  // Schätzpreise aus den Baudaten (Entscheidung 18.12.2026): gezogene Positionen gleich beim Einfügen, sonst „Schätzpreise“ im Menü
+  const [schaetzOffen, setSchaetzOffen] = createSignal<Offen[] | null>(null);
+  const schaetzSetzen = (l: Gesetzt) => ausfuehrenMehrere(l.map((x) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: x.id, werte: x.werte })), l.length === 1 ? 'Schätzpreis aus den Baudaten' : `${l.length} Schätzpreise aus den Baudaten`);
+  /** eine gezogene Position einfügen – mit Schätzpreis, wenn eine Position der Baudaten zu mindestens 60 % passt, sonst zur Wahl */
+  const gezogenEinfuegen = async (werte: Werte, nach: string | null, text: string) => {
+    const kurz = String(werte.kurztext ?? ''), eh = String(werte.einheit ?? '');
+    const k = await kandidatenSuchen(kurz, eh).catch(() => []), s = automatisch(k) ? schaetzWerte(k[0]!, k[0]!.ep, schaetzPreisart(), !!eh.trim()) : null;
+    const id = einfuegenAblage([{ titel: false, oz: '', werte: { ...werte, ...(s ?? {}) } }], nach)[0];
+    hinweis(`${text}${s ? ` – Schätzpreis ${geld(Number(s.ep))} € aus den Baudaten (${Math.round(k[0]!.naehe * 100)} % ähnlich)` : k.length ? ' – für den Schätzpreis eine ähnliche Position wählen' : ''}.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+    if (!s && k.length && id) setSchaetzOffen([{ id, oz: String(nachId(id)?.werte.oz ?? ''), kurz, einheit: eh, kandidaten: k }]);
+  };
+  const schaetzpreise = async () => {
+    const ohne = zeilen().filter((z) => !z.titel).map((z) => nachId(z.id)).filter((q): q is Zeile => !!q && !istHinweis(q.werte.art) && !istZuschlag(q.werte.art)
+      && (q.werte.ep == null || q.werte.ep === '') && !!String(q.werte.kurztext ?? '').trim());
+    if (!ohne.length) { hinweis('Alle Positionen dieses LV haben schon einen Preis.'); return; }
+    const r = await schaetzpreiseSuchen(ohne);
+    if (r.gesetzt.length) schaetzSetzen(r.gesetzt);
+    hinweis(`${r.gesetzt.length} von ${ohne.length} Positionen ohne Preis haben einen Schätzpreis aus den Baudaten${r.offen.length ? ` – für ${r.offen.length} bitte wählen` : ''}${ohne.length - r.gesetzt.length - r.offen.length ? `, für ${ohne.length - r.gesetzt.length - r.offen.length} gibt es nichts Ähnliches` : ''}.`);
+    if (r.offen.length) setSchaetzOffen(r.offen);
   };
   // Text aus einer Internetseite (z. B. ausschreiben.de) per Drag & Drop ins LV (Wunsch 18.12.2026): eine neue Position hinter der Zeile, auf die
   // losgelassen wird – erste Zeile Kurztext, der Rest Langtext (module/ava/kopierquelle). Dateien gehen weiter an den Import (ablageZiel).
@@ -595,8 +619,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       if (!k) { anlegen(z.werte, `Position ${name} angelegt – den Langtext gibt die Seite beim Ziehen nicht mit: dort den Text markieren und ziehen, oder über „Quelle ↗“ öffnen.`); return; }
       // ausschreiben.de: Kurztext, Langtext und Einheit holt der Server (Entscheidung 18.12.2026)
       void ruf<{ kurztext: string; langtext: string; einheit: string }>('/api/netz/ausschreiben', { url: ziel }).then(
-        (t) => anlegen({ ...z.werte, kurztext: t.kurztext || String(z.werte.kurztext), langtext: t.langtext, einheit: t.einheit },
-          `Position „${(t.kurztext || String(z.werte.kurztext)).slice(0, 50)}“ von ausschreiben.de übernommen${t.einheit ? '' : ' – Einheit noch eintragen'}.`),
+        (t) => gezogenEinfuegen({ ...z.werte, kurztext: t.kurztext || String(z.werte.kurztext), langtext: t.langtext, einheit: t.einheit },
+          nach, `Position „${(t.kurztext || String(z.werte.kurztext)).slice(0, 50)}“ von ausschreiben.de übernommen`),
         (f: unknown) => anlegen(z.werte, `Position ${name} angelegt – den Text konnte das Bauportal nicht holen (${f instanceof Error ? f.message : 'Fehler'}): auf der Seite den Text markieren und ziehen.`));
       return;
     }
@@ -604,8 +628,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     if (url && text.trim() === url.trim()) { hinweis('Gezogen wurde nur ein Link ohne Text – auf der Seite den Text der Position markieren und ziehen.', { art: 'fehler' }); return; }
     const w = positionAusText(text);
     if (!w) return;
-    einfuegenAblage([{ titel: false, oz: '', werte: w }], nach);
-    hinweis(`Position „${String(w.kurztext).slice(0, 50)}“ aus dem gezogenen Text angelegt – Menge und Einheit noch eintragen.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+    void gezogenEinfuegen(w, nach, `Position „${String(w.kurztext).slice(0, 50)}“ aus dem gezogenen Text angelegt – Menge noch eintragen`);
   };
   const [neuFenster, setNeuFenster] = createSignal(false);
   p.m.setNeu(() => setNeuFenster(true));   // „LV“ unter Neu: Womit anfangen? (statt der leeren Karte)
@@ -624,7 +647,8 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       { titel: 'Nummerieren', zeichen: 'liste', gruppe: 'Bearbeiten', gesperrt: gesperrt() || !zeilen().length, tun: () => setNumFenster(true) }] : []),
     ...(p.struktur && lv() ? [{ titel: 'Kataloge', zeichen: 'kopieren', gruppe: 'Bearbeiten', an: lvReiter() === 'Kataloge', tun: () => setLvReiter(lvReiter() === 'Kataloge' ? null : 'Kataloge') },
       // wie bisher: Bauteile mit Mengen und Schätzpreisen aus einer Kostenermittlung (App Baukosten)
-      { titel: 'Aus Baukosten', zeichen: 'kosten', gruppe: 'Bearbeiten', gesperrt: gesperrt(), tun: () => setAusBaukosten(true) }] : []),
+      { titel: 'Aus Baukosten', zeichen: 'kosten', gruppe: 'Bearbeiten', gesperrt: gesperrt(), tun: () => setAusBaukosten(true) },
+      { titel: 'Schätzpreise', zeichen: 'kosten', gruppe: 'Bearbeiten', gesperrt: gesperrt() || !darf('lv_position', 'schreiben'), tun: () => void schaetzpreise() }] : []),
     ...(p.knoepfe?.() ?? []),
     ...(lv() ? [{ titel: 'Langtexte', zeichen: 'notiz', gruppe: 'Ansicht', an: lang().size > 0, tun: () => setLang(lang().size ? new Set<string>() : new Set(zeilen().filter((z) => !z.titel).map((z) => z.id))) }] : []),
     // Vorbemerkungen bleiben in der Leiste: hier werden sie auch angelegt (mit Auswahl aus den Katalogen) – im alten Portal kamen sie als Katalogzeilen
@@ -887,6 +911,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         {p.oben?.(lv()!)}
         <Show when={numFenster()}><NummerierenFenster maske={maske()} beispiel={zeilen()} onZu={() => setNumFenster(false)} onFertig={(m) => { setNumFenster(false); neuNummerieren(m); }} /></Show>
         <Show when={p.struktur}><ErgaenzungFenster /></Show>
+        <Show when={schaetzOffen()}>{(o) => <SchaetzpreisFenster offen={o()} setzen={schaetzSetzen} onZu={() => setSchaetzOffen(null)} />}</Show>
         <Show when={spaltenFeld()}>{(o) => <Spaltenfeld spalten={spw} ort={o()} onZu={() => setSpaltenFeld(null)} />}</Show>
         <div class="lvt-tabelle">
           <div class="lvt-zeile lvt-kopf" role="row" title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setSpaltenFeld({ x: e.clientX, y: e.clientY }); }}>

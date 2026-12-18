@@ -4003,3 +4003,7 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .kachelliste.als-zeilen { gap: 0; padding: 0; } .kachelliste.als-zeilen .kachelliste-eintrag { border-radius: 0; border-width: 0 0 1px; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
 .kachelliste.als-zeilen .kachelliste-eintrag.mit-haken { padding-left: calc(10 * var(--px)); } .kachelliste.als-zeilen .kachelliste-eintrag > .auswahl-haken { display: none; }
 .kachelliste.als-zeilen .kachelliste-eintrag.markiert .auswahl-haken { display: block; position: static; float: left; margin: calc(14 * var(--px)) calc(8 * var(--px)) 0 0; }
+/* Schätzpreise aus den Baudaten (18.12.2026): je Position eine Zeile – links die Position, rechts die Wahl */
+.sp-liste { display: grid; gap: 6px; margin-top: 8px; }
+.sp-zeile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px; align-items: center; }
+.sp-pos { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

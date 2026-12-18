@@ -20,6 +20,12 @@ export function suchbedingung(text: string): { art: 'code' | 'text'; wert: strin
   return woerter.length ? { art: 'text', wert: woerter.map((w) => `${w}:*`).join(' & ') } : null;
 }
 
+/** Ähnliche Einträge (Schätzpreise, 18.12.2026): irgendeines der Wörter ab drei Buchstaben oder mit Ziffern – sortiert wird nach Übereinstimmung. */
+export function aehnlichAbfrage(text: string): string | null {
+  const w = [...new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => x.length >= 3 || /\d/.test(x)))].slice(0, 12);
+  return w.length ? w.join(' | ') : null;
+}
+
 export function nachschlagRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   const nachschlag = (name: string) => { const n = e.register.nachschlag(name); if (!n) throw new Ablehnung('Diesen Katalog gibt es nicht'); return n; };
 
@@ -97,8 +103,10 @@ export function nachschlagRouten(app: FastifyInstance, e: { db: Db; register: Mo
   const abfrage = async (req: FastifyRequest) => {
     const n = nachschlag((req.params as { name: string }).name), werte: unknown[] = [];
     const von = await quelle(n, req.benutzer!, werte), x = await abgeleitetVon(n);
-    const wo = bedingung(n, req.query as Record<string, string>, werte, x);
-    return { n, von, wo, werte, x, reihe: reihenfolge(n, req.query as Record<string, string>, x) };
+    let wo = bedingung(n, req.query as Record<string, string>, werte, x), reihe = reihenfolge(n, req.query as Record<string, string>, x);
+    const t = aehnlichAbfrage(String((req.query as { aehnlich?: string }).aehnlich ?? ''));
+    if (t) { werte.push(t); const q = `to_tsquery('german', $${werte.length})`; wo += ` and such @@ ${q}`; reihe = `ts_rank(such, ${q}) desc, ${reihe}`; }
+    return { n, von, wo, werte, x, reihe };
   };
 
   app.get('/api/nachschlagen/:name', { preHandler: e.nurAngemeldet }, async (req) => {

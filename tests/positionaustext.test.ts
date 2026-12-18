@@ -34,3 +34,18 @@ test('ausschreiben.de: Kennung aus dem Link, Text aus den Druckbild-Absätzen, E
   assert.deepEqual(p, { kurztext: 'Belag verlegen', langtext: 'Lose verlegen.', einheit: 'St' });
   assert.equal(positionAusAusschreiben({ viewGroups: [] }), null);
 });
+
+test('Schätzpreis: ähnlichste Katalogposition mit gleicher Einheit, ab 60 % automatisch; Herkunft gilt, solange der EP gleich ist', async () => {
+  const { aehnlicheKatalogpositionen, automatisch, schaetzWerte, schaetzHerkunft } = await import('../src/module/kataloge/schaetzpreis');
+  const zeilen: { id: string; werte: Record<string, string> }[] = [{ id: 'a', werte: { kurz: 'Fugen mit Dichtstoff verschließen', einheit: 'm', katalog: 'Positionsdatenbank', code: '1.2' } },
+    { id: 'b', werte: { kurz: 'Fugen mit Dichtstoff verschließen', einheit: 'Stk' } },
+    { id: 'c', werte: { kurz: 'Fugen reinigen', einheit: 'lfm' } }];
+  const k = aehnlicheKatalogpositionen('Fugen verschließen mit Dichtstoff', 'm', zeilen);
+  assert.deepEqual(k.map((x) => x.id), ['a', 'c']);   // b hat eine andere Einheit, lfm ist m
+  assert.equal(automatisch(k), true);
+  const w = schaetzWerte(k[0]!, 12.5, 'mittel', false)!;
+  assert.equal(w.ep, 12.5); assert.equal(w.einheit, 'm');
+  assert.equal(schaetzHerkunft({ ...w })?.name, 'Positionsdatenbank · 1.2 · Fugen mit Dichtstoff verschließen');
+  assert.equal(schaetzHerkunft({ ...w, ep: 13 }), null);   // von Hand geändert: kein Schätzpreis mehr
+  assert.equal(automatisch(aehnlicheKatalogpositionen('Fugen reinigen und ausblasen', 'm', zeilen).slice(0)), false);
+});

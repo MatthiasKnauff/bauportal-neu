@@ -7,7 +7,7 @@ import { einheitGleich } from '../../kern/einheiten';
 
 export type Ablage = { titel: boolean; oz: string; werte: Werte }[];
 /** Was beim Kopieren einer Zeile mitgeht. */
-export const KOPIERT = ['art', 'kurztext', 'langtext', 'menge', 'einheit', 'ep', 'kostengruppe', 'katalog', 'herkunft'] as const;
+export const KOPIERT = ['art', 'kurztext', 'langtext', 'menge', 'einheit', 'ep', 'ep_herkunft', 'kostengruppe', 'katalog', 'herkunft'] as const;
 
 /** Woher eine Position ins LV kam (Wunsch 09.12.2026: Quellverweis in den Eigenschaften): Art, Kennung der Quelle (wenn es sie im Bauportal gibt)
  *  und der Name zur Zeit der Übernahme – bleibt lesbar, auch wenn die Quelle längst gelöscht ist. Kopieren im LV behält die Herkunft. */

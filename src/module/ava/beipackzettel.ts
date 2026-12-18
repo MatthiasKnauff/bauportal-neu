@@ -156,6 +156,7 @@ export const lvPosition: ObjektModell = {
   felder: [
     { name: 'katalog', titel: 'aus den Katalogen (Nr. der Position)', art: 'text', verborgen: true },
     { name: 'herkunft', titel: 'Übernommen aus', art: 'text', verborgen: true },   // Katalog, anderes LV oder ORCA-Datei mit dem Namen von damals (module/ava/kopierquelle.ts Herkunft)   // für die eigenen Preise aus Vergaben
+    { name: 'ep_herkunft', titel: 'Schätzpreis von', art: 'text', verborgen: true },   // ähnliche Katalogposition, Nähe und Preisart (module/kataloge/schaetzpreis.ts) – gilt, solange der EP gleich ist
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'lv', titel: 'Leistungsverzeichnis', art: 'verweis', ziel: 'lv', eltern: true, pflicht: true, breite: 200 },
     { name: 'oz', titel: 'OZ', art: 'text', inListe: true, breite: 100, kartenBreite: 2, gruppe: 'Position', nurLesen: true },   // geändert wird sie im LV (Prüfung auf gleiche OZ), nicht in der Karte
