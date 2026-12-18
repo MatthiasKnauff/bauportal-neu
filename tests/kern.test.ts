@@ -1106,6 +1106,45 @@ test('Adressen aufräumen: Doppelte finden, zusammenführen, Verweise wandern mi
   } finally { await app.close(); await weg(); }
 });
 
+test('Telefonanlage: Name zur Nummer und Yealink-Verzeichnis nur aus dem Büronetz mit Schlüssel, Ausschalten sperrt', async () => {
+  const { BUERO_ID } = await import('../src/module/verwaltung/beipackzettel');
+  const { db, weg } = await frischeDb();
+  const app = await baueServer({ db, register, version: 'v-test', umgebung: 'test' });
+  try {
+    const adresse = await app.listen({ host: '127.0.0.1', port: 0 });
+    const ruf = async (pfad: string, o: { body?: unknown; cookie?: string } = {}) => {
+      const r = await fetch(adresse + pfad, { method: o.body ? 'POST' : 'GET', headers: { ...(o.body ? { 'content-type': 'application/json' } : {}), ...(o.cookie ? { cookie: o.cookie } : {}) }, body: o.body ? JSON.stringify(o.body) : undefined });
+      const t = await r.text();
+      let daten: any = t; try { daten = JSON.parse(t); } catch { /* Text */ }
+      return { status: r.status, daten, cookie: r.headers.get('set-cookie')?.split(';')[0] };
+    };
+    await ruf('/api/einrichtung', { body: { name: 'Matthias', anmeldename: 'mk', kennwort: 'ein-langes-kennwort', bueroname: 'GK3' } });
+    const cookie = (await ruf('/api/anmelden', { body: { anmeldename: 'mk', kennwort: 'ein-langes-kennwort' } })).cookie!;
+    const anlage = randomUUID(), k = randomUUID();
+    await ruf('/api/befehle', { cookie, body: { befehle: [
+      bef({ objekt: 'telefonanlage', art: 'anlegen', objektId: anlage, werte: { name: 'FreePBX', aktiv: true } }),
+      bef({ art: 'anlegen', objektId: k, werte: { name: 'Muster Bau GmbH', art: 'firma', telefon: '0201 12345-0' } }),
+    ] } });
+    const schluessel = (await ruf('/api/telefon/schluessel', { cookie, body: { anlage } })).daten.schluessel as string;
+    assert.match(schluessel, /^bpt_/);
+    const name = (nr: string, s = schluessel) => ruf(`/api/telefon/name?schluessel=${s}&nummer=${encodeURIComponent(nr)}`);
+    assert.equal((await name('020112345 27')).status, 403, 'ohne eingetragenes Büronetz nichts');
+    await ruf('/api/befehle', { cookie, body: { befehle: [bef({ objekt: 'buero', objektId: BUERO_ID, werte: { buero_netze: '127.0.0.0/8' } })] } });
+    assert.deepEqual([(await name('020112345 27')).status, (await name('020112345 27')).daten], [200, 'Muster Bau GmbH']);
+    assert.equal((await name('0201 999999')).daten, '', 'unbekannt: leer');
+    assert.equal((await name('0201 12345', schluessel.slice(0, -2) + 'xx')).status, 401, 'falscher Schlüssel');
+    assert.equal((await ruf('/api/telefon/name?nummer=0201123450')).status, 401, 'ohne Schlüssel');
+    const xml = await ruf(`/api/telefon/yealink.xml?schluessel=${schluessel}&suche=muster`);
+    assert.match(xml.daten, /<Name>Muster Bau GmbH<\/Name><Telephone label="Telefon">0201123450<\/Telephone>/);
+    // ein neuer Schlüssel ersetzt den alten; Ausschalten sperrt sofort
+    const neu = (await ruf('/api/telefon/schluessel', { cookie, body: { anlage } })).daten.schluessel as string;
+    assert.equal((await name('0201123450')).status, 401, 'alter Schlüssel gilt nicht mehr');
+    assert.equal((await name('0201123450', neu)).status, 200);
+    await ruf('/api/befehle', { cookie, body: { befehle: [bef({ objekt: 'telefonanlage', objektId: anlage, werte: { aktiv: false } })] } });
+    assert.equal((await name('0201123450', neu)).status, 401);
+  } finally { await app.close(); await weg(); }
+});
+
 test('Prüf-KI: nur mit Schlüssel, nur lesen, Ratschläge landen in der Verwaltung, Ausschalten sperrt', async () => {
   const { db, weg } = await frischeDb();
   const app = await baueServer({ db, register, version: 'v-test', umgebung: 'test' });

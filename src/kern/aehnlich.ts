@@ -21,8 +21,12 @@ export function nameSchluessel(n: string): string {
   return ohneUmlaute(n)
     .replace(/[.,&+()/'"-]/g, ' ').replace(RECHTSFORMEN, ' ').replace(/\s+/g, '');
 }
-/** Telefonnummer zum Vergleichen: nur Ziffern, +49 als 0; kürzer als 6 Ziffern zählt nicht. */
-export const ziffern = (t: unknown): string => { const d = String(t ?? '').replace(/^\+49/, '0').replace(/\D/g, ''); return d.length >= 6 ? d : ''; };
+/** Telefonnummer zum Vergleichen: nur Ziffern in deutscher Schreibweise – „+49 (0)201 …“, „+49 201 …“ und „0049 201 …“ werden „0201 …“,
+ *  andere Länder „00…“; kürzer als 6 Ziffern zählt nicht. (Dubletten, Telefonbuch der Telefonanlage) */
+export const ziffern = (t: unknown): string => {
+  const s = String(t ?? '').trim().replace(/^\+\s*/, '00').replace(/\(0\)/g, ''), d = s.replace(/\D/g, '').replace(/^0049/, '0');
+  return d.length >= 6 ? d : '';
+};
 
 export type Grund = 'gleicher Name' | 'ähnlicher Name' | 'Name mit Zusatz' | 'gleiche E-Mail' | 'gleiche Telefonnummer' | 'gleiches Wort im Namen';
 /** Wörter eines Namens zum Vergleichen: klein, Umlaute ausgeschrieben, ohne Rechtsform, ab 4 Zeichen (z. B. „Knauff“ aus „Matthias Knauff“). */

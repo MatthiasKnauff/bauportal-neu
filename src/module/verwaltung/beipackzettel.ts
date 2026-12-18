@@ -478,6 +478,21 @@ export const pruefzugang: ObjektModell = {
     { name: 'link_bis', titel: 'Lese-Link gilt bis', art: 'text', verborgen: true },
   ],
 };
+// Telefonanlage (18.12.2026): die Anlage (z. B. FreePBX) und die Telefone holen sich aus den Adressen den Namen zu einer
+// anrufenden Nummer und das Telefonbuch (server/telefon.ts). Zugang nur aus dem Büronetz und mit dem Schlüssel in der Adresse.
+export const telefonanlage: ObjektModell = {
+  name: 'telefonanlage',
+  titel: 'Telefonanlage',
+  titelMehrzahl: 'Telefonanlagen',
+  anzeigeFeld: 'name',
+  rechte: { lesen: [], schreiben: [], loeschen: [] },
+  felder: [
+    { name: 'name', titel: 'Bezeichnung, z. B. „FreePBX Büro“', art: 'text', pflicht: true, inListe: true, breite: 260, gruppe: 'Anlage' },
+    { name: 'aktiv', titel: 'Eingeschaltet', art: 'ja_nein', inListe: true, breite: 120, gruppe: 'Anlage' },
+    { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Anlage' },
+    { name: 'schluessel_am', titel: 'Schlüssel erzeugt am', art: 'text', verborgen: true },
+  ],
+};
 export const RAT_STAENDE = [
   { wert: 'offen', titel: 'Offen' }, { wert: 'angenommen', titel: 'Angenommen' }, { wert: 'umgesetzt', titel: 'Umgesetzt' }, { wert: 'abgelehnt', titel: 'Abgelehnt' },
 ];
@@ -584,7 +599,7 @@ export const verwaltung: Beipackzettel = {
   beschreibung: 'Benutzer, Rollen und Rechte, Bürodaten, Ablage, KI, Updates, Aufbau und Prüf-KI.',
   braucht: [],
   ausdrucke: [kiVerfahren],
-  objekte: [rolle, benutzer, recht, buero, ablage, sicherungsziel, sicherungOnedrive, partnerportal, mailserver, postfach, gemeinsamesPostfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, textvorlage, stempel, ki_anbindung, pruefzugang, pruefrat, design, designWahl, feldEintrag],
+  objekte: [rolle, benutzer, recht, buero, ablage, sicherungsziel, sicherungOnedrive, partnerportal, mailserver, postfach, gemeinsamesPostfach, nachricht, rundmail, meldung, druckeinstellung, drucklayout, druckvariable, textvorlage, stempel, ki_anbindung, pruefzugang, pruefrat, telefonanlage, design, designWahl, feldEintrag],
   abgesetzt: ['Für mich'],   // wie im bisherigen Bauportal: „Für mich – <Name>“ farbig abgesetzt
   // Bereiche der Verwaltung (wie bisher je Rolle „– · sehen · ändern“, Entscheidung 28.11.2026); ab Werk nur Administrator:innen
   bereiche: [
@@ -595,6 +610,7 @@ export const verwaltung: Beipackzettel = {
     { id: 'postausgang', titel: 'Postausgang', erklaerung: 'alle Mails des Bauportals ansehen', stufen: 2 },
     { id: 'ki', titel: 'KI', erklaerung: 'KI-Anbindungen an/aus, Modell, Kostendeckel – die Schlüssel setzt, wer „Zugänge“ hat', stufen: 3, objekte: ['ki_anbindung'] },
     { id: 'pruefung', titel: 'Prüfung', erklaerung: 'Ratschläge und Zugänge der Prüf-KI', stufen: 3, objekte: ['pruefrat', 'pruefzugang'] },
+    { id: 'telefon', titel: 'Telefonanlage', erklaerung: 'Telefonbuch und Namen zur Rufnummer für Telefonanlage und Telefone', stufen: 3, objekte: ['telefonanlage'] },
     { id: 'system', titel: 'System', erklaerung: 'Datensicherung, Updates, Aufbau, Übernahme aus dem alten Bauportal, Fehler & Fragen – ändern nur Administrator:innen', stufen: 2, objekte: ['meldung', 'sicherungsziel'] },
     { id: 'zugaenge', titel: 'Zugänge: Schlüssel & Kennwörter', erklaerung: 'Kennwörter von Dateiserver und Mailserver, KI-Schlüssel neu setzen – den Wert sieht niemand', stufen: 1 },
   ],
@@ -612,6 +628,8 @@ export const verwaltung: Beipackzettel = {
     { id: 'rechte', titel: 'Rollen & Rechte', abschnitt: 'Einstellungen', zeichen: 'schluessel', bereich: 'mitarbeiter', hilfe: 'Wer darf was: je Rolle und App „an · nur lesen · aus“, aufklappbar je Art von Eintrag sehen, ändern, löschen. Unter „Wer darf was?“ Ausnahmen für einzelne Personen (＋ zusätzlich, − entzogen). Unter „Verwaltung“ je Rolle, welche Bereiche der Verwaltung sie sehen oder ändern darf. Rollen lassen sich anlegen (als Kopie einer vorhandenen), umbenennen und löschen, solange niemand sie hat.' },
     { id: 'partnerportal', titel: 'Partnerportal', abschnitt: 'Einstellungen', zeichen: 'personen', einstellungen: 'partnerportal',
       hilfe: 'Das Partnerportal läuft im Bauportal mit – oder auf einem eigenen Server mit eigener Adresse (z. B. partnerportal.ihr-buero.de). Dann schickt das Bauportal alle 30 Sekunden, was freigegeben ist, und holt Nachrichten, Dateien und Striche ab; der Server des Partnerportals kann das Bauportal selbst nie erreichen. Adresse eintragen, dann einmal „Verbinden“: das Bauportal erzeugt den Schlüssel für den Abgleich und übergibt ihn – das Partnerportal nimmt nur die erste Verbindung an, eine neue erst nach „Trennen“.' },
+    { id: 'telefonanlage', titel: 'Telefonanlage', abschnitt: 'Einstellungen', zeichen: 'telefon', objekt: 'telefonanlage', bereich: 'telefon',
+      hilfe: 'Die Adressen als Telefonbuch: Die Telefonanlage (z. B. FreePBX) fragt bei jedem Anruf nach dem Namen zur Nummer, die Telefone (z. B. Yealink) holen sich das Verzeichnis zum Suchen und Wählen. Anlage anlegen, einschalten, „Schlüssel erzeugen“ – die Adressen zum Eintragen stehen dann da. Abgefragt werden kann nur aus dem Büronetz (Büro & Standort).' },
     { id: 'ablage', titel: 'Ablage & Server', abschnitt: 'Einstellungen', zeichen: 'dateien', bereich: 'ablage', einstellungen: 'ablage', hilfe: 'Verbindung zum Dateiserver (Freigabe, Benutzer, Kennwort) für Pläne & Dateien und die Projektordner.' },
     { id: 'mail', titel: 'Mail & Versand', abschnitt: 'Einstellungen', zeichen: 'senden', bereich: 'mail', einstellungen: 'mailserver', hilfe: 'Die zentrale Versandstelle: Mailserver (SMTP, Kennwort) und Absender. Notbremse und Bündeln der Erinnerungen stehen unter Meldungen.' },
     { id: 'postfaecher', titel: 'Postfächer zuweisen', abschnitt: 'Einstellungen', zeichen: 'post', objekt: 'gemeinsames_postfach', bereich: 'mail',

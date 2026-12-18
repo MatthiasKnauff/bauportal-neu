@@ -134,6 +134,7 @@ import { rechnungEinlesen } from './rechnungeinlesen';
 import { EingangAnsicht, ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { kontaktAuswahl } from './kontaktauswahl';
 import { PruefSchluessel } from './pruefki';
+import { TelefonSchluessel } from './telefonanlage';
 import { MailVersand, NachrichtAnhaenge } from './versand';
 import { AvaSuche } from './avasuche';
 import { RECHTE_KNOEPFE, Rechte } from './rechte';
@@ -645,6 +646,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   leistungsvorlage: { kartenEinschub: { dauer: (z) => <DauerGelernt vorlage={z} />, vorgaenger: (z) => <VorgaengerGelernt vorlage={z} /> } },   // gelernte Dauer gleich unter der Richtdauer
   ki_anbindung: { kartenZusatz: (z) => <KiEinrichten anbindung={z} /> },
   pruefzugang: { kartenZusatz: (z) => <PruefSchluessel zugang={z} /> },
+  telefonanlage: { kartenZusatz: (z) => <TelefonSchluessel anlage={z} /> },
   benutzer: {
     kartenZusatz: (z) => <><KontoAnmeldung benutzer={z} /><HandyGeraete benutzer={z.id} /></>,
     // wie bisher: Konten aus Microsoft 365 übernehmen (nur Administrator:innen)

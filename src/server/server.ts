@@ -65,6 +65,7 @@ import { vorortRouten } from './vorort';
 import { diktatRouten } from './diktat';
 import { adressenRouten } from './adressen';
 import { prueferRouten } from './pruefer';
+import { telefonRouten } from './telefon';
 import { verlaufRouten } from './verlauf';
 import { papierkorbRouten } from './papierkorb';
 import { schriftRouten } from './schriften';
@@ -490,6 +491,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   aufbauRouten(app, { db, register, routen, langsam, nurAngemeldet });
   handbuchRouten(app, { db, register, version: e.version, routen, nurAngemeldet });
   prueferRouten(app, { db, register, routen, version: e.version, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  telefonRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   altdatenRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   altdbRouten(app, { db, register, nurAngemeldet });
   updateRouten(app, { db, register, version: e.version, umgebung: e.umgebung, nurAngemeldet });

@@ -5,29 +5,22 @@
 // eine einstellbare Zeit (ab Werk 7 Tage). Für KIs, die keinen eigenen Kopf schicken können (Chat), gibt es einen Lese-Link
 // (Schlüssel in der Adresse, nur GET, 24 Stunden) – Ratschläge kommen dann als Text zurück und werden in der Verwaltung eingefügt.
 import { heuteBerlin } from '../kern/datum';
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { REGELN, codeNetz, datenNetz, pruefen, umfeld, type Netz } from '../kern/aufbaunetz';
 import { KENNUNG } from '../kern/modell';
 import { ratschlaegeAusText } from '../kern/ratschlaege';
 import type { Modulregister } from '../kern/modul';
-import { geheimnisLesen, geheimnisSetzen } from './ablage';
 import { aufbauText, dateiText, diensteZustand, lies } from './aufbau';
 import { SYSTEM, type Db } from './db';
 import { pruefeBereich } from './bereich';
 import { Ablehnung, befehlAusfuehren } from './protokoll';
+import { schluesselErzeugen, schluesselGilt } from './zugangsschluessel';
 
-const pruefsumme = (t: string) => createHash('sha256').update(t).digest('hex');
 const OFFEN_HOECHSTENS = 100;
 
 declare module 'fastify' { interface FastifyRequest { pruefzugang?: { id: string; name: string; link?: string } } }
 const TAG = 86_400_000;
-/** Gespeichert: „Prüfsumme|gilt bis (ISO)“ – ohne Ablauf (Schlüssel von vor dem 01.12.2026) gilt er nicht mehr. */
-const ablegen = (summe: string, bis: Date) => `${summe}|${bis.toISOString()}`;
-const gilt = (gespeichert: string | null, ist: string): boolean => {
-  const [summe, bis] = (gespeichert ?? '').split('|');
-  return !!summe && !!bis && Date.parse(bis) > Date.now() && summe.length === ist.length && timingSafeEqual(Buffer.from(summe), Buffer.from(ist));
-};
 
 export function prueferRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; routen: string[]; version: string; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   // Schlüssel: bpp_<Kennung des Zugangs>_<Zufall>; geprüft gegen die gespeicherte Prüfsumme, nur bei eingeschaltetem Zugang
@@ -39,8 +32,7 @@ export function prueferRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const fehlt = () => reply.code(401).send({ fehler: 'Prüf-Schlüssel fehlt, ist abgelaufen oder gilt nicht – in Verwaltung → Prüf-KI einen neuen erzeugen' });
     if (!m) return fehlt();
     const z = (await e.db.query('select id, name from o_pruefzugang where id = $1 and aktiv and not geloescht', [m[1]])).rows[0];
-    const soll = z ? await geheimnisLesen(e.db, `${kopf ? 'pruef' : 'pruefl'}.${m[1]}`) : null;
-    if (!z || !gilt(soll, pruefsumme(`${m[1]}_${m[2]}`))) return fehlt();
+    if (!z || !(await schluesselGilt(e.db, `${kopf ? 'pruef' : 'pruefl'}.${m[1]}`, m[1]!, m[2]!))) return fehlt();
     req.pruefzugang = { id: z.id, name: z.name, ...(kopf ? {} : { link: m[0] }) };
   };
   const netz = (sicht: unknown): Netz => {
@@ -56,11 +48,11 @@ export function prueferRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const z = KENNUNG.test(id) ? (await e.db.query('select gueltig_tage from o_pruefzugang where id = $1 and not geloescht', [id])).rows[0] : null;
     if (!z) throw new Ablehnung('Den Zugang gibt es nicht');
     const tage = Number(z.gueltig_tage) > 0 ? Math.min(365, Number(z.gueltig_tage)) : 7;
-    const bis = new Date(Date.now() + (art === 'link' ? TAG : tage * TAG)), geheim = randomBytes(24).toString('base64url');
-    await geheimnisSetzen(e.db, `${art === 'link' ? 'pruefl' : 'pruef'}.${id}`, ablegen(pruefsumme(`${id}_${geheim}`), bis));
+    const bis = new Date(Date.now() + (art === 'link' ? TAG : tage * TAG));
+    const schluessel = await schluesselErzeugen(e.db, `${art === 'link' ? 'pruefl' : 'pruef'}.${id}`, art === 'link' ? 'bpl' : 'bpp', id, bis);
     await befehlAusfuehren(e.db, e.register, req.benutzer!, { id: randomUUID(), objekt: 'pruefzugang', art: 'aendern', objektId: id, werte: { [art === 'link' ? 'link_bis' : 'schluessel_bis']: bis.toISOString() } });
     e.nachBefehlen();
-    return { schluessel: `${art === 'link' ? 'bpl' : 'bpp'}_${id}_${geheim}`, bis: bis.toISOString() };
+    return { schluessel, bis: bis.toISOString() };
   };
   app.post('/api/pruefer/schluessel', { preHandler: e.nurAngemeldet }, async (req) => erzeugen(req, 'schluessel'));
   app.post('/api/pruefer/link', { preHandler: e.nurAngemeldet }, async (req) => erzeugen(req, 'link'));
