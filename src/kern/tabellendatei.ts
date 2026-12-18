@@ -1,7 +1,8 @@
-// Tabellen aus Dateien lesen – CSV (Semikolon, Komma oder Tab; UTF-8 oder Windows-1252) und Excel (.xlsx, erstes Blatt) –
+// Tabellen aus Dateien lesen – CSV (Semikolon, Komma oder Tab; UTF-8 oder Windows-1252), Excel (.xlsx, erstes Blatt) und Listen (Word, Text) –
 // ohne Zusatzbibliothek: Excel ist ein ZIP mit XML darin; entpackt wird mit dem eingebauten DecompressionStream.
 // Läuft im Browser und in Node gleich. Ergebnis: Kopfzeile und Zeilen als Text.
 import { istXls, xlsZellen } from './xlsdatei';
+import { istAufzaehlung, listeAlsTabelle, textAbsaetze, wordAbsaetze } from './listendatei';
 import { kind, kinder, xmlLesen, type XmlKnoten } from './xml';
 
 /** Text einer Zelle genau so, wie er steht (Zeilenumbrüche und Leerzeichen bleiben): alle <t> darin hintereinander, ohne Lautschrift (<rPh>). */
@@ -35,11 +36,11 @@ function textAus(b: Uint8Array): string {
 }
 
 /** Die Einträge eines ZIP (zentrales Verzeichnis), entpackt nach Bedarf. */
-async function zipLesen(b: Uint8Array): Promise<Map<string, () => Promise<Uint8Array>>> {
+export async function zipLesen(b: Uint8Array): Promise<Map<string, () => Promise<Uint8Array>>> {
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   let ende = -1;
   for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { ende = i; break; }
-  if (ende < 0) throw new Error('Die Datei ist kein Excel-Dokument (.xlsx).');
+  if (ende < 0) throw new Error('Die Datei ist kein Office-Dokument (.xlsx, .docx).');
   const anzahl = dv.getUint16(ende + 10, true);
   let p = dv.getUint32(ende + 16, true);
   const aus = new Map<string, () => Promise<Uint8Array>>();
@@ -123,8 +124,11 @@ export async function xlsxLesen(b: Uint8Array): Promise<string[][]> {
   return Array.from(zeilen, (x) => Array.from(x ?? [], (y) => y ?? '')).filter((x) => x.some((y) => y.trim()));
 }
 
-/** Liest eine Tabellendatei (nach der Endung): erste Zeile = Kopf. */
-export async function tabelleLesen(name: string, b: Uint8Array): Promise<Tabelle> {
+/** Liest eine Tabellendatei (nach der Endung): erste Zeile = Kopf. Word (.docx) und reiner Text mit Aufzählung (.txt mit „-“, „•“, „1.“)
+ *  sind Listen (kern/listendatei.ts): gruppe entscheidet dort, ob ein Absatz außerhalb der Aufzählung eine Überschrift ist (sonst Notiz). */
+export async function tabelleLesen(name: string, b: Uint8Array, gruppe?: (text: string) => boolean): Promise<Tabelle> {
+  if (/\.docx$/i.test(name)) return listeAlsTabelle(await wordAbsaetze(b), gruppe);
+  if (/\.txt$/i.test(name) && istAufzaehlung(textAus(b))) return listeAlsTabelle(textAbsaetze(textAus(b)), gruppe);
   const zeilen = /\.xls[xm]?$/i.test(name) ? await xlsxLesen(b) : csvLesen(textAus(b));
   if (!zeilen.length) throw new Error('In der Datei stehen keine Zeilen.');
   const breite = Math.max(...zeilen.map((z) => z.length));

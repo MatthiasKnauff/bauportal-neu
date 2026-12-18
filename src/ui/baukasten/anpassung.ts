@@ -129,6 +129,8 @@ export interface Anpassung {
   detailsHinweis?: string;
   /** Breite der Details rechts ab Werk (px) – z. B. die Karte der Rechnung breit wie bisher; ziehen am Griff bleibt gemerkt */
   rechtsBreite?: number;
+  /** Breiten links/rechts in allen Ansichten der App gleich (eine Abfolge wie im Bauantrag: einmal eingestellt, in jeder Stufe so – 18.12.2026) */
+  breiteJeApp?: boolean;
   /** Weitere Reiter rechts neben „Details“ (wie bisher im Bauzeitenplan „Planung“) – auch ohne gewählten Eintrag da; wahl/onWahl: welcher gilt.
    *  Wird ein Eintrag gewählt, springt die Ansicht auf „Details“. */
   detailsReiter?: (p: Mitte) => { reiter: KartenReiter[]; wahl: () => string | null; onWahl: (titel: string | null) => void;

@@ -52,7 +52,8 @@ const [modelle, setModelle] = createSignal<ObjektModell[]>([]);
 
 /** Dateien zum Ablegen geben (Hineinziehen, Eingangsordner): eine nach der anderen. */
 /** Stellschraube der Seite: wohin hineingezogene Dateien gehören (z. B. Unterlagen eines LV, Fotos des Tagesberichts) – sonst in die allgemeine Ablage. */
-export const [ablageZiel, setAblageZiel] = createSignal<{ titel: string; dateien: (f: File[]) => void }>();
+/** wo: das Element, über dem losgelassen wurde (z. B. eine Zeile des LV – ein Bild auf einer Position kommt an die Position, 18.12.2026) */
+export const [ablageZiel, setAblageZiel] = createSignal<{ titel: string; dateien: (f: File[], wo: Element | null) => void }>();
 
 export function dokumenteAblegen(dateien: File[], woher: Woher = {}): void {
   const passend = dateien.filter((d) => ENDUNGEN.test(d.name));
@@ -87,7 +88,7 @@ export function DokumentAblage(p: { module: Beipackzettel[]; modul?: Beipackzett
     if (!mitDateien(e)) return;
     e.preventDefault();
     const z = ablageZiel(), f = [...(e.dataTransfer?.files ?? [])];
-    if (z) { z.dateien(f); return; }   // das Ziel setzt die Seite nur, wenn man dort ablegen darf
+    if (z) { z.dateien(f, e.target instanceof Element ? e.target : null); return; }   // das Ziel setzt die Seite nur, wenn man dort ablegen darf
     if (!darf('dokument', 'schreiben')) { hinweis('Zum Ablegen fehlt dir das Recht.', { art: 'fehler' }); return; }
     dokumenteAblegen(f);
   };

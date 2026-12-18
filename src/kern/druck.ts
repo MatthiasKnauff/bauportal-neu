@@ -268,14 +268,15 @@ export function layoutAbWerk(a: Ausdruck, m: ObjektModell, e: Einstellungen, bre
   if (kopf) {
     felder.push({ id: neueId(), art: 'logo', x: r.links, y: 10, w: 45, h: 18 });
     felder.push(text('{buero}\n{buero.strasse}\n{buero.plz} {buero.ort}\n[Tel. {buero.telefon}]\n{buero.email}', rechts - 75, 10, 75, 24, { groesse: 8.5, ausrichtung: 'rechts' }));
-    ohne.push(kopf.id); unten = 36;
+    ohne.push(kopf.id); unten = 34;
   }
   if (firma) {   // Brief (DIN 5008, Form B): Rücksendeangabe, Anschrift, Datum auf Höhe der Anschrift
     felder.push(text('{buero} · {buero.strasse} · {buero.plz} {buero.ort}', 25, 45, 85, 4, { groesse: 7 }));
     felder.push(text(`{${firma.name}}\n{${firma.name}.strasse}\n{${firma.name}.plz} {${firma.name}.ort}`, 25, 50, 85, 30));
     felder.push(text(datum, rechts - 50, 50, 50, 5, { ausrichtung: 'rechts' }));
     unten = 98;
-  } else if (kopf) felder.push(text(datum, rechts - 50, unten, 50, 5, { ausrichtung: 'rechts' }));
+  }
+  const datumNeben = !firma && !!kopf;   // ohne Anschrift steht das Datum rechts in der Zeile des Titels (Kopf enger, 18.12.2026)
   // die Angaben unter dem Titel (z. B. Frist, Uhrzeit): je Angabe ein eigenes Feld – was schon oben steht (Firma, Datum), nicht doppelt
   const angaben = titel ? g.bloecke[g.bloecke.indexOf(titel) + 1] : undefined;
   if (angaben?.art === 'felder' && !angaben.linien?.length) {
@@ -287,10 +288,12 @@ export function layoutAbWerk(a: Ausdruck, m: ObjektModell, e: Einstellungen, bre
     ohne.push(angaben.id);
   }
   if (titel) {
-    felder.push(text(`${titel.text}${titel.unter ? `\n${titel.unter}` : ''}`, r.links, unten + (firma ? 0 : 6), rechts - r.links, 12, { groesse: 12, fett: true }));
-    ohne.push(titel.id); unten += (firma ? 0 : 6) + 14;
-  }
-  return { felder, ohne, inhaltOben: Math.max(r.oben, unten + 4) };
+    const h = titel.unter ? 11 : 6, oben = unten + (firma ? 0 : 2);
+    felder.push(text(`${titel.text}${titel.unter ? `\n${titel.unter}` : ''}`, r.links, oben, rechts - r.links - (datumNeben ? 55 : 0), h, { groesse: 12, fett: true }));
+    if (datumNeben) felder.push(text(datum, rechts - 50, oben + .5, 50, 5, { ausrichtung: 'rechts' }));
+    ohne.push(titel.id); unten = oben + h + 1;
+  } else if (datumNeben) { felder.push(text(datum, rechts - 50, unten, 50, 5, { ausrichtung: 'rechts' })); unten += 6; }
+  return { felder, ohne, inhaltOben: Math.max(r.oben, unten + 3) };
 }
 
 /** Die gewählte Vorlage eines Ausdrucks: Blöcke, Fußzeile, Stil, Ränder – mit einem Layout des Büros auf dessen Grundlage, die Blöcke in seiner Reihenfolge. */
@@ -476,14 +479,14 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   @media print { .lf.alle { position: fixed; } }
   table.folgeseiten { width: 100%; border-collapse: collapse; } table.folgeseiten > * > tr > td { padding: 0; border: 0; }
   [data-skizze] { position: relative; }
-  .briefkopf { display: flex; justify-content: space-between; align-items: center; gap: 12mm; padding-bottom: 3mm; border-bottom: .4mm solid #111; margin-bottom: 7mm; }
+  .briefkopf { display: flex; justify-content: space-between; align-items: center; gap: 12mm; padding-bottom: 2mm; border-bottom: .4mm solid #111; margin-bottom: 4mm; }   /* Kopf enger (18.12.2026) */
   .briefkopf .logo { max-height: 16mm; max-width: 45mm; object-fit: contain; margin-right: -6mm; }
   .briefkopf .buero { flex: 1; }
   .briefkopf b { display: block; font-size: 1.15em; }
   .briefkopf .rechts { text-align: right; }
   .briefkopf small, .unter { color: #444; font-size: .9em; }
-  h1 { font-size: 1.7em; line-height: 1.2; margin: 0 0 1mm; }
-  .titelblock { margin-bottom: 6mm; }
+  h1 { font-size: 1.45em; line-height: 1.2; margin: 0 0 .5mm; }
+  .titelblock { margin-bottom: 3mm; }
   .felder { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 10mm; margin-bottom: 6mm; break-inside: avoid; }
   .felder div { display: flex; gap: 3mm; border-bottom: .2mm solid #ccc; padding-bottom: 1mm; }
   .felder dt { flex: 0 0 38%; color: #444; }
@@ -604,6 +607,7 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .lv .zusammen { margin-top: 6mm; break-inside: avoid; }
   .lv .zusammen td { border-bottom: .2mm solid #ccc; }
   .lv .zusammen .gesamt td { font-weight: 700; border-bottom: .4mm solid #111; }
+  .berechnet h2 { font-size: 1.05em; margin: 0 0 1mm; break-after: avoid; } .berechnet h3 { font-size: 1em; margin: 2mm 0 1mm; break-after: avoid; }
   .berechnet table { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
   .berechnet th { text-align: left; font-weight: 600; border-bottom: .4mm solid #111; padding: .8mm 1.2mm; }
   .berechnet td { border-bottom: .2mm solid #ccc; padding: .8mm 1.2mm; vertical-align: top; }
@@ -613,8 +617,9 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .berechnet tbody.zusammen-bleiben { break-inside: avoid; }
   .berechnet table.eng { table-layout: fixed; font-size: 7.5pt; } .berechnet table.eng th, .berechnet table.eng td { padding: .5mm .8mm; overflow-wrap: anywhere; }
   .berechnet table.eng .rechts { white-space: normal; } .berechnet tr.gruppen th { text-align: center; border-bottom: .2mm solid #999; font-size: .95em; }
-  /* mit Gruppen (je Bieter:in EP | GP): Breite nach dem Inhalt – EP und GP eng beieinander, Abstand zwischen den Gruppen, den Rest nimmt der Text */
-  .berechnet table.mit-gruppen { table-layout: auto; } .berechnet table.mit-gruppen .in-gruppe { width: 1%; white-space: nowrap; }
+  /* mit Gruppen (je Bieter:in EP | GP): Breite nach dem Inhalt – EP und GP eng beieinander, Abstand zwischen den Gruppen; die Tabelle ist nur so breit
+     wie ihr Inhalt (höchstens die Seite), freier Platz bleibt am Ende statt zwischen Text und erster Bieter:in (18.12.2026) */
+  .berechnet table.mit-gruppen { table-layout: auto; width: auto; max-width: 100%; } .berechnet table.mit-gruppen .in-gruppe { width: 1%; white-space: nowrap; }
   .berechnet table.mit-gruppen .gruppe-anfang { padding-left: 5mm; } .berechnet table.mit-gruppen td.zweizeilig { min-width: 28mm; }
   /* mehr als vier Gruppen (Preisspiegel bis 8 Bieter:innen auf A4 quer): etwas kleiner und enger, damit alles aufs Blatt passt */
   .berechnet table.mit-gruppen.viele { font-size: 6.5pt; } .berechnet table.mit-gruppen.viele .gruppe-anfang { padding-left: 2.5mm; }
@@ -720,7 +725,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       const T = d.berechnet?.(b.id, wahlVon(e, b.id)) ?? [];
       if (!T.length) return '';
       // Gruppen (z. B. je Bieter:in „EP | GP“, Wunsch 10.12.2026): die Spalten einer Gruppe so schmal wie ihr Inhalt und eng beieinander,
-      // zwischen den Gruppen mehr Abstand, der Name mittig darüber – den Rest der Breite nimmt die Leistung
+      // zwischen den Gruppen mehr Abstand, der Name mittig darüber – die Tabelle so breit wie ihr Inhalt, der Rest bleibt rechts frei
       const gk = new Map<DruckTabelle, string[]>(), mitGruppen = (t: DruckTabelle) => !!t.gruppen?.some((g) => g.titel);
       const gruppenKlasse = (t: DruckTabelle): string[] => { const da = gk.get(t); if (da) return da; const k: string[] = []; let i = 0;
         // Spalten außerhalb der Gruppen (OZ, Menge, EH) ebenso knapp – nur der Text (zweizeilig) nimmt den Rest

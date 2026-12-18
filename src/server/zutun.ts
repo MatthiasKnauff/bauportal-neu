@@ -36,24 +36,6 @@ export async function zutunDoppelteAufraeumen(db: Db, register: Modulregister): 
   }
 }
 
-/** Einmal alle persönlichen Benachrichtigungen auf den Bürostandard (Matthias, 18.12.2026): Reste aus älteren Programmständen weg – eigene
- *  Abweichungen je Regel und selbst zusammengesteckte Regeln, über das Protokoll (rückgängig machbar). Die Regler je Projekt bleiben (die stellt
- *  das Büro ein). Bei Janine Knust nur „Projekte anderer“ zurück auf meine Projekte, ihre übrigen Einstellungen bleiben (seine Vorgabe).
- *  Was nach dem Stichtag jemand einstellt, bleibt. Wird nach der Freigabe wieder entfernt. */
-const BUEROSTANDARD_BIS = '2026-12-18T13:00:00+01:00';
-export async function zutunAufBuerostandard(db: Db, register: Modulregister): Promise<void> {
-  const nurProjekte = { zutun_eigen: '', zutun_zusatz: 'meine' } as const;
-  for (const objekt of ['zutun_eigen', 'zutun_zusatz'] as const) {
-    const alt = (await db.query(`select o.id, o.projekte, exists (select 1 from o_benutzer b where b.id = o.benutzer and lower(b.name) = 'janine knust') as ausnahme
-      from o_${objekt} o where not o.geloescht
-      and coalesce((select max(k.zeit) from kern_befehl k where k.objekt = $1 and k.objekt_id = o.id), '-infinity') < $2`, [objekt, BUEROSTANDARD_BIS])).rows as { id: string; projekte: string | null; ausnahme: boolean }[];
-    for (const z of alt) {
-      if (!z.ausnahme) await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt, art: 'loeschen', objektId: String(z.id) });
-      else if (z.projekte === 'alle') await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt, art: 'aendern', objektId: String(z.id), werte: { projekte: nurProjekte[objekt] } });
-    }
-  }
-}
-
 /** Einmal alle alten Prüfpflicht-To-dos weg (Matthias, 18.12.2026): offene, aus dem Posteingang als „Prüfpflicht“ angelegte To-dos von vor
  *  heute – sie standen bei allen unter „To-dos anderer“. Über das Protokoll (rückgängig machbar). Wird nach der Freigabe wieder entfernt. */
 export async function altePruefpflichtenWeg(db: Db, register: Modulregister): Promise<void> {

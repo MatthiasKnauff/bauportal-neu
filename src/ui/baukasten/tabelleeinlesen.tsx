@@ -4,7 +4,7 @@
 // Gelesen wird im Gerät – die Datei geht nirgends hin. Dieselbe Einlesung für jede Liste (Fenster- & Türliste, Adressen …).
 // Stellschrauben: eigene Erkennung der Spalten, Nachbereiten je Zeile, schon Vorhandenes erkennen (dann ergänzen · überspringen ·
 // doppelt anlegen – ergänzen füllt nur leere Felder), Hinweis, welche Spalte nicht fehlen darf.
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createMemo, createSignal, untrack } from 'solid-js';
 import type { Vorlage } from '../../kern/befehl';
 import type { Feld, ObjektModell, Werte } from '../../kern/modell';
 import { tabelleLesen, type Tabelle } from '../../kern/tabellendatei';
@@ -28,14 +28,17 @@ export interface Einlesung {
   braucht?: { felder: string[]; text: string };        // mindestens eins dieser Felder muss zugeordnet sein
   hinweis?: string;                                    // unter der Vorschau
   titel?: string;                                      // „<titel> einlesen“ (sonst die Mehrzahl des Objekts, z. B. Türen)
+  listen?: boolean;                                    // auch Listen aus Word oder Text (kern/listendatei.ts: Gruppe · Eintrag · Notiz · Erledigt)
+  gruppe?: (text: string) => boolean;                  // bei Listen: ist ein Absatz außerhalb der Aufzählung eine Überschrift (sonst Notiz zum Eintrag davor)
+  abgewaehlt?: (w: Werte) => boolean;                  // Zeilen, die ab Werk nicht eingelesen werden (z. B. schon Erledigtes)
 }
 export type Aktion = 'neu' | 'ergaenzen' | 'ueberspringen' | 'doppelt';
 const AKTIONEN: { wert: Aktion; titel: string }[] = [{ wert: 'ergaenzen', titel: 'ergänzen' }, { wert: 'ueberspringen', titel: 'überspringen' }, { wert: 'doppelt', titel: 'doppelt anlegen' }];
 const [offen, setOffen] = createSignal<{ name: string; t: Tabelle; e: Einlesung } | null>(null);
 
 export function tabelleEinlesen(e: Einlesung): void {
-  dateiWaehlen(TABELLEN, async (d) => {
-    try { setOffen({ name: d.name, t: await tabelleLesen(d.name, new Uint8Array(await d.arrayBuffer())), e }); }
+  dateiWaehlen(e.listen ? `${TABELLEN},.docx` : TABELLEN, async (d) => {
+    try { setOffen({ name: d.name, t: await tabelleLesen(d.name, new Uint8Array(await d.arrayBuffer()), e.gruppe), e }); }
     catch (err) { fehlerMelden(err); }
   });
 }
@@ -55,7 +58,7 @@ export function zuordnungVorschlagen(kopf: string[], felder: Feld[]): string[] {
 function EinlesenFenster(p: { name: string; t: Tabelle; e: Einlesung }) {
   const [zuordnung, setZuordnung] = createSignal(p.e.vorschlagen?.(p.t.kopf) ?? zuordnungVorschlagen(p.t.kopf, p.e.felder));
   const [aktion, setAktion] = createSignal<Record<number, Aktion>>({});   // geänderte Aktion bei „schon da“
-  const [aus, setAus] = createSignal<Set<number>>(new Set());   // abgewählte Zeilen
+  const [aus, setAus] = createSignal<Set<number>>(new Set());   // abgewählte Zeilen (ab Werk: was abgewaehlt sagt, s. u.)
   const feld = (n: string) => p.e.felder.find((f) => f.name === n);
   const zeilen = createMemo(() => p.t.zeilen.flatMap((z) => {
     const roh: Werte = {}, falsch: string[] = [];
@@ -65,6 +68,7 @@ function EinlesenFenster(p: { name: string; t: Tabelle; e: Einlesung }) {
     const vorhanden = p.e.vorhanden?.(werte);
     return [{ werte, falsch, vorhanden, aktion: (vorhanden ? 'ergaenzen' : 'neu') as Aktion }];
   }));
+  if (p.e.abgewaehlt) setAus(new Set(untrack(zeilen).flatMap((z, i) => (p.e.abgewaehlt!(z.werte) ? [i] : []))));
   const aktionVon = (i: number) => aktion()[i] ?? zeilen()[i]!.aktion;
   const zaehl = createMemo(() => {
     const z = { neu: 0, ergaenzen: 0, ueberspringen: 0 };

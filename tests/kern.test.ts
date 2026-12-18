@@ -3266,28 +3266,18 @@ test('Erledigt am (06.12.2026): beim Abhaken heute, ein mitgebrachtes Datum gilt
   } finally { await weg(); }
 });
 
-test('Benachrichtigungen einmal auf den Bürostandard (18.12.2026): alte eigene Abweichungen und Zusätze weg, später eingestellte bleiben, bei Janine Knust nur „Projekte anderer“', async () => {
+test('Alte Prüfpflicht-To-dos einmal weg (18.12.2026): von vor dem Stichtag, neue und andere bleiben', async () => {
   const { db, weg } = await frischeDb();
   try {
     const { admin } = await leute(db);
-    const alt = randomUUID(), neu = randomUUID(), zusatz = randomUUID();
-    await tun(db, admin, { objekt: 'zutun_eigen', art: 'anlegen', objektId: alt, werte: { benutzer: admin.id, regel: 'maengel', wie: 'aus' } });
-    await tun(db, admin, { objekt: 'zutun_zusatz', art: 'anlegen', objektId: zusatz, werte: { benutzer: admin.id, regel: 'maengel', wie: 'mail' } });
-    await tun(db, admin, { objekt: 'zutun_eigen', art: 'anlegen', objektId: neu, werte: { benutzer: admin.id, regel: 'skonto', wie: 'liste' } });
-    const kb = randomUUID(), knust = randomUUID();
-    await tun(db, SYSTEM, { objekt: 'benutzer', art: 'anlegen', objektId: kb, werte: { name: 'Janine Knust', anmeldename: 'jknust', rolle: rolleId('mitarbeiter') } });
-    await tun(db, SYSTEM, { objekt: 'zutun_eigen', art: 'anlegen', objektId: knust, werte: { benutzer: kb, regel: 'maengel', wie: 'mail', projekte: 'alle' } });
     const pAlt = randomUUID(), pNeu = randomUUID(), sonst = randomUUID();
     await tun(db, admin, { objekt: 'aufgabe', art: 'anlegen', objektId: pAlt, werte: { titel: 'Angebot von Firma prüfen und werten', notiz: 'Prüfpflicht: Angebot prüfen und werten.' } });
     await tun(db, admin, { objekt: 'aufgabe', art: 'anlegen', objektId: pNeu, werte: { titel: 'Rechnung von Firma prüfen', notiz: 'Prüfpflicht: Abschlagszahlungen …' } });
     await tun(db, admin, { objekt: 'aufgabe', art: 'anlegen', objektId: sonst, werte: { titel: 'Eigene Aufgabe', notiz: 'nichts weiter' } });
-    await db.query("update kern_befehl set zeit = '2026-12-10T10:00:00+01:00' where objekt_id = any($1)", [[alt, zusatz, knust, pAlt, sonst]]);
+    await db.query("update kern_befehl set zeit = '2026-12-10T10:00:00+01:00' where objekt_id = any($1)", [[pAlt, sonst]]);
     await grundausstattung(db, register);
-    const da = async (t: string, id: string) => !(await db.query(`select geloescht from o_${t} where id = $1`, [id])).rows[0].geloescht;
-    assert.deepEqual([await da('zutun_eigen', alt), await da('zutun_zusatz', zusatz), await da('zutun_eigen', neu), await da('zutun_eigen', knust)], [false, false, true, true]);
-    assert.deepEqual([await da('aufgabe', pAlt), await da('aufgabe', pNeu), await da('aufgabe', sonst)], [false, true, true], 'alte Prüfpflicht-To-dos weg, neue und andere bleiben');
-    const kw = (await db.query('select wie, projekte from o_zutun_eigen where id = $1', [knust])).rows[0];
-    assert.deepEqual([kw.wie, kw.projekte ?? ''], ['mail', ''], 'Janine Knust: nur „Projekte anderer“ zurück, „wie“ bleibt');
+    const da = async (id: string) => !(await db.query('select geloescht from o_aufgabe where id = $1', [id])).rows[0].geloescht;
+    assert.deepEqual([await da(pAlt), await da(pNeu), await da(sonst)], [false, true, true]);
   } finally { await weg(); }
 });
 

@@ -28,6 +28,10 @@ import { bezugAuf, erkennen, mitBezug, ruegeText, ruegeVorschlaege } from '../mo
 import type { Befehl } from './suche';
 import { projektId } from './projekt';
 import { heuteIso, datumText } from '../kern/datum';
+import { tabelleEinlesen, zuordnungVorschlagen } from './baukasten/tabelleeinlesen';
+import { projektZuText, todoAusZeile, type ProjektKurz } from '../module/post/todoimport';
+import { nurZeichen } from '../kern/werttext';
+import type { Feld } from '../kern/modell';
 
 const datumDe = (iso: unknown) => { const t = String(iso ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}` : '[Datum]'; };
 
@@ -406,7 +410,9 @@ export function PostVerlauf(p: Mitte & { festArt?: VerlaufArt; mailZeigen?: (z: 
   const exportieren = () => { const z = steuer?.alsZeilen() ?? []; herunterladen('﻿' + z.map((r) => r.map((w) => `"${String(w instanceof Date ? w.toLocaleDateString('de-DE') : w ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n'),
     `Verlauf ${verweisname('projekt', projekt())}.csv`, 'text/csv;charset=utf-8'); };
   // „Neu …“ kommt von der Objektart (ansichten: postvorgang) – hier nicht noch einmal (Fehler 15.12.2026: zwei Knöpfe „Neu …“)
-  p.setKnoepfe([{ titel: 'Export CSV', zeichen: 'export', gruppe: 'Datei', tun: exportieren }]);
+  // Import neben Export (Wunsch 18.12.2026): To-do-Listen aus Word, Excel oder Text – Überschrift bzw. Spalte „Projekt“ ordnet das Projekt zu
+  p.setKnoepfe([{ titel: 'Import To-dos …', zeichen: 'import', gruppe: 'Datei', tun: () => todosEinlesen(alleProjekte() ? null : projekt() || null) },
+    { titel: 'Export CSV', zeichen: 'export', gruppe: 'Datei', tun: exportieren }]);
   return (
     <div class="post-verlauf">
       <div class="nv-kopf">
@@ -438,4 +444,20 @@ export function ruegeAusSuche(text: string): Befehl[] {
       ...v.hinweise].filter(Boolean).join(' · '),
     tun: () => vorgangAnlegen(v.projekt, v.art, { firma: v.firma, text: ruegeText(v) || null, ...(v.maengelIds.length ? { maengel: v.maengelIds.join(',') } : {}), ...(v.bezug ? { bezug_auf: v.bezug.id } : {}) }),
   }));
+}
+
+/** To-dos einlesen (Baustein „Tabelle einlesen“ mit Listen): Gruppe/Projekt · Was ist zu tun? · Notiz · Fällig · Erledigt · wichtig.
+ *  Für mich angelegt; Durchgestrichenes (erledigt) ist ab Werk abgewählt. vorgabe: das Projekt, wenn die Zeile keins nennt. */
+export function todosEinlesen(vorgabe: string | null): void {
+  const m = modell('aufgabe'), projekte = (): ProjektKurz[] => lebende('projekt').map((x) => ({ id: x.id, nummer: String(x.werte.nummer ?? ''), name: String(x.werte.name ?? '') }));
+  const gruppeFeld: Feld = { name: 'projekt_text', titel: 'Projekt', kurz: 'Gruppe', art: 'text' };
+  const felder = [gruppeFeld, ...['titel', 'notiz', 'faellig', 'erledigt', 'prio'].map((n) => m.felder.find((f) => f.name === n)!)];
+  const NAMEN: Record<string, string> = { eintrag: 'titel', todo: 'titel', aufgabe: 'titel', wasistzutun: 'titel', bemerkung: 'notiz', fallig: 'faellig', frist: 'faellig', datum: 'faellig', wichtig: 'prio' };
+  tabelleEinlesen({ modell: m, felder, fest: { von: ich().id, personen: ich().id }, vorschau: ['projekt', 'titel', 'notiz', 'faellig', 'erledigt'], titel: 'To-dos', listen: true,
+    vorschlagen: (kopf) => zuordnungVorschlagen(kopf, felder).map((n, i) => n || NAMEN[nurZeichen(kopf[i] ?? '')] || ''),
+    gruppe: (t) => !!projektZuText(t, projekte()),
+    nachbereiten: (w) => (String(w.titel ?? '').trim() ? todoAusZeile(w, projekte(), vorgabe) : null),
+    abgewaehlt: (w) => w.erledigt === true,
+    braucht: { felder: ['titel'], text: 'Bitte die Spalte mit dem To-do („Was ist zu tun?“) zuordnen.' },
+    hinweis: 'Überschriften mit Projektnummer (z. B. „A480 …“) ordnen das Projekt zu; andere Absätze außerhalb der Aufzählung werden zur Notiz der To-do davor. Durchgestrichenes ist erledigt und ab Werk abgewählt.' });
 }

@@ -54,7 +54,7 @@ import { Zeichen } from './baukasten/zeichen';
 import { zeilenwahl } from './baukasten/zeilenwahl';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, nachEigenemSchritt, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
 import { eigenesLoeschen } from './baukasten/detailkarte';
-import { ablageZiel, setAblageZiel } from './dokumentablage';
+import { ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { LvArchiv, LvMarkiertLeiste, lvMarkierung } from './lvliste';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -435,7 +435,17 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   // Dateien ins LV ziehen = Import (02.12.2026): GAEB, Excel/CSV, PDF, Scan, Foto, Word – nach der Endung wie „Import …“
   if (p.struktur) {
     const vorher = untrack(ablageZiel);
-    createEffect(() => { const l = lv(); setAblageZiel(l && !gesperrt() && darf('lv_position', 'schreiben') ? { titel: `Import ins LV ${nummerUndName(l.werte)} · GAEB, Excel, PDF, Scan, Foto oder Word`, dateien: (f) => { for (const d of f) void lvImportDatei(l, d); } } : vorher); });
+    // Bilder auf einer Position (Wunsch 18.12.2026): an die Position (wie im Fenster „Eigenschaften“, Fotos & Dokumente), nicht als Import
+    const bildAufPosition = (f: File[], wo: Element | null) => {
+      const id = wo?.closest<HTMLElement>('.lvt-zeile[data-id]')?.dataset.id, q = id ? sicht.lv_position?.[id] : undefined;
+      const bilder = f.filter((d) => /\.(png|jpe?g|gif|webp|heic|heif|bmp|tiff?)$/i.test(d.name));
+      if (!q || q.werte.art === 'titel' || !bilder.length) return f;
+      const t = `Position ${String(q.werte.oz ?? '')} ${String(q.werte.kurztext ?? '')}`.trim();
+      dokumenteAblegen(bilder, { zu: { objekt: 'lv_position', id: q.id, titel: t, art: 'lvbild' }, direkt: true });
+      return f.filter((d) => !bilder.includes(d));
+    };
+    createEffect(() => { const l = lv(); setAblageZiel(l && !gesperrt() && darf('lv_position', 'schreiben') ? { titel: `Import ins LV ${nummerUndName(l.werte)} · GAEB, Excel, PDF, Scan, Foto oder Word – ein Bild auf einer Position kommt an die Position`,
+      dateien: (f, wo) => { for (const d of bildAufPosition(f, wo)) void lvImportDatei(l, d); } } : vorher); });
     onCleanup(() => setAblageZiel(vorher));
   }
   /** Neue Zeile (wie bisher) direkt unter der markierten; ohne Markierung am Ende der Gliederungsebene, in der zuletzt gearbeitet wurde

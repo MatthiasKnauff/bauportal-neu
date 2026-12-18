@@ -1132,7 +1132,7 @@ const bauantragKnoepfe = () => [
   { titel: 'Vordrucke des Landes', zeichen: 'kataloge', gruppe: 'Vordrucke', tun: () => appOeffnen('bauantrag', 'alle_vordrucke') },
   { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: () => appOeffnen('bauantrag', 'pruefen') },
 ];
-export const BAUANTRAG_OBEN: Anpassung = { abfolge, ohneNeu: true, linksTitel: 'Antrag', menueMitte: () => <></>, knoepfe: bauantragKnoepfe,
+export const BAUANTRAG_OBEN: Anpassung = { abfolge, breiteJeApp: true, ohneNeu: true, linksTitel: 'Antrag', menueMitte: () => <></>, knoepfe: bauantragKnoepfe,
   // rechts wie bisher: das Antragspaket als PDF (statt des Hinweises „Details“)
   links: (p) => <AntragLinks {...p} />,
   detailsReiter: (p) => ({ reiter: [{ titel: 'PDF', inhalt: () => <PaketVorschau {...p} /> }, { titel: 'Im PDF ausfüllen', inhalt: () => <ImPdf {...p} /> }], wahl: rechtsReiter, onWahl: setRechtsReiter, ohneHinweis: true }),

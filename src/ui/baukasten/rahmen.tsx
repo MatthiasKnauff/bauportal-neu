@@ -117,6 +117,7 @@ const HEFT_GROESSE = 18;   // eine Größe für alle Heftzwecken
 
 export function Rahmen(p: {
   schluessel: string;                       // merkt sich je Ansicht, was zugeklappt ist
+  breiteJe?: string;                        // die Breiten links/rechts gemerkt unter diesem Schlüssel statt je Ansicht (z. B. eine App mit Abfolge: in jeder Stufe gleich, 18.12.2026)
   rechtsWerk?: number;                      // Stellschraube: Breite der Details ab Werk (z. B. die Rechnungskarte breit wie bisher)
   kopf?: JSX.Element;                       // über Abfolge und Menüleiste: was die ganze Ansicht betrifft (z. B. das gewählte LV)
   abfolge?: { schritte: Schritt[]; aktiv: string; hier?: string; onWahl?: (id: string) => void };
@@ -144,11 +145,12 @@ export function Rahmen(p: {
   const setLinksZu = setze('links', setLinksZuRoh), setRechtsZu = setze('rechts', setRechtsZuRoh);
   // Heftzwecke wie im bisherigen Bauportal: „zu“ heißt gelöst – dann blendet sich die Seite aus und gleitet bei Bedarf über den Inhalt
   const [linksSchwebt, setLinksSchwebt] = createSignal(false), [rechtsSchwebt, setRechtsSchwebt] = createSignal(false);
-  // Breite links und rechts: am Griff ⋮ zwischen den Plätzen ziehen (Doppelklick: wie ab Werk) – gemerkt je Ansicht
-  const zahl = (seite: string, d: number) => Number(holenText(`bp_rahmen_${p.schluessel}_breite_${seite}`)) || d;
+  // Breite links und rechts: am Griff ⋮ zwischen den Plätzen ziehen (Doppelklick: wie ab Werk) – gemerkt je Ansicht (oder unter breiteJe)
+  const breiteMerk = (seite: string) => `bp_rahmen_${p.breiteJe ?? p.schluessel}_breite_${seite}`;
+  const zahl = (seite: string, d: number) => Number(holenText(breiteMerk(seite))) || d;
   const [linksBreite, setLinksBreite] = createSignal(zahl('links', LINKS));
   const [rechtsBreite, setRechtsBreite] = createSignal(zahl('rechts', p.rechtsWerk ?? RECHTS));
-  const breiteMerken = (seite: string, w: number) => { merkenText(`bp_rahmen_${p.schluessel}_breite_${seite}`, String(Math.round(w))); };
+  const breiteMerken = (seite: string, w: number) => { merkenText(breiteMerk(seite), String(Math.round(w))); };
 
   // Am Handy stehen die Plätze nacheinander: der Baum ist dort ein eigener Schritt, unabhängig vom Zuklappen am großen Bildschirm.
   const schmal = handy;

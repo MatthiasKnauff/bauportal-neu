@@ -1003,6 +1003,9 @@ body.ausserhalb { margin: 0; height: 100vh; overflow: hidden; background: var(--
 .auswahl .personenwahl-mitglied.ohne { text-decoration: line-through; opacity: .55; }
 /* gewählter Knopf: Mitte = NICHT umschalten, ✕ = herausnehmen; NICHT durchgestrichen (05.12.2026) */
 .personenwahl-chip { display: inline-flex; align-items: stretch; }
+/* Personen so groß wie der Knopf „＋ Person …“ daneben (Chip-Größe, 18.12.2026) – nicht in der großen Größe der übrigen Auswahl */
+.personenwahl { --wahl-hoehe: calc(26 * var(--px)); --wahl-abstand: calc(4 * var(--px)); } .personenwahl button { font-size: calc(13 * var(--px)); }
+.auswahl.personenwahl .personenwahl-chip > button:first-child { padding-left: calc(10 * var(--px)); }
 .auswahl .personenwahl-chip > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: calc(6 * var(--px)); }
 .auswahl .personenwahl-chip > .personenwahl-weg { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; padding: 0 calc(8 * var(--px)); }
 .auswahl .personenwahl-chip.nicht > button:first-child, .auswahl button.nicht { text-decoration: line-through; background: var(--wahl-hg); color: var(--gefahr); border-color: currentColor; }

@@ -816,8 +816,8 @@ export const ava: Beipackzettel = {
     dateiname: 'Preisspiegel {nummer} {name}', fuss: '{buero} · Preisspiegel {nummer} {name}', rolle: 'lv',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
-      { id: 'titel', art: 'titel', text: 'Preisspiegel', unter: '{nummer} {name}' },
-      { id: 'preise', art: 'berechnet', quelle: 'ava.preisspiegel', titel: 'Einheitspreise der Bieter:innen (◆ günstigster)' },
+      { id: 'titel', art: 'titel', text: 'Preisspiegel {nummer} {name}' },   // eine Zeile (Kopf enger, 18.12.2026)
+      { id: 'preise', art: 'berechnet', quelle: 'ava.preisspiegel', titel: 'Einheitspreise (◆ günstigster)' },
     ],
   }, {
     // Angebots-LV (Wunsch 07.12.2026): das LV mit den Preisen einer Bieter:in, wahlweise mit Langtexten
