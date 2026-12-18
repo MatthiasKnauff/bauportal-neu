@@ -15,20 +15,31 @@ await d.getByRole('button', { name: /^Einstellungen/ }).click(); await a.waitFor
 ok(await d.getByText('Was drucken?').isVisible(), '„Einstellungen ▴“ klappt auf');
 await d.getByRole('button', { name: /^Einstellungen/ }).click(); await a.waitForTimeout(300);
 await d.getByRole('radio', { name: 'Skizzieren' }).click(); await a.waitForTimeout(500);
-ok(await d.locator('.skizze-werkzeug').isVisible(), 'Skizzieren: die Werkzeuge stehen da');
-// Werkzeuge ausblenden (18.12.2026): auf Touch klappt die Leiste nach der Wahl eines Werkzeugs von selbst zu, „Werkzeuge ▴“ holt sie zurück
-await d.getByRole('radio', { name: /Marker/ }).click(); await a.waitForTimeout(300);
-ok(await d.locator('.skizze-werkzeug.zu .skizze-kompakt').isVisible() && !(await d.getByRole('radio', { name: /Kreis/ }).count()), 'Werkzeug gewählt: Leiste zugeklappt (Touch)');
-await d.getByRole('button', { name: /Werkzeuge ▴/ }).click(); await a.waitForTimeout(200);
-ok(await d.getByRole('radio', { name: /Kreis/ }).isVisible(), '„Werkzeuge ▴“ klappt wieder auf');
-await d.getByRole('button', { name: /ausblenden/ }).click(); await a.waitForTimeout(200);
-ok(await d.locator('.skizze-werkzeug.zu').count() === 1, '„▾ ausblenden“ von Hand');
-await d.locator('.fenster-inhalt').first().evaluate((e) => { e.scrollTop = 0; }); await a.waitForTimeout(200);   // nach dem Klicken in den Werkzeugen wieder zum Blatt
-const box = await d.locator('.druck-blatt-kasten').boundingBox();
+// am Handy (Entscheidung 18.12.2026, Variante A): Vollbild, oben „Fertig“, unten eine Zeile Werkzeug ▾ · Farbe ▾ · ↶ · ⋯ – quer eine Spalte rechts
+const v = a.getByRole('dialog', { name: /Skizzieren/ }); await v.waitFor();
+const leiste = v.locator('.skizze-leiste');
+ok(await leiste.isVisible() && await v.locator('.fenster-knoepfe').count() === 0 && await v.getByRole('button', { name: 'Fertig' }).isVisible(), 'Vollbild: Leiste unten, oben „Fertig“, keine Knöpfe unten');
+{ const b = await leiste.boundingBox(); ok(b.height <= 80 && Math.round(b.y + b.height) === 844, `hoch: eine Zeile unten (${Math.round(b.height)} px)`); }
+await leiste.getByRole('button', { name: /Werkzeug wählen|Stift/ }).first().click(); await a.waitForTimeout(200);
+ok(await v.locator('.skizze-wahl').getByRole('radio').count() === 11, 'Werkzeug ▾: alle elf Werkzeuge');
+await v.locator('.skizze-wahl').getByRole('radio', { name: /Marker/ }).click(); await a.waitForTimeout(200);
+ok(await v.locator('.skizze-wahl').count() === 0 && /Marker/.test(await leiste.innerText()), 'nach der Wahl zu, Marker steht in der Leiste');
+await leiste.getByRole('button', { name: 'Weitere Befehle' }).click(); await a.waitForTimeout(200);
+{ const m = await a.locator('.kontextmenue').innerText(); ok(/Unterschreiben/.test(m) && /Alle meine Striche löschen/.test(m) && /Ansehen/.test(m), '⋯: Unterschreiben, Alle meine Striche löschen, Ansehen'); }
+await a.keyboard.press('Escape'); await a.waitForTimeout(200);
+const box = await v.locator('.druck-blatt-kasten').boundingBox();
 const S0 = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.skizzenstrich?.length ?? 0;
 await a.mouse.move(box.x + 80, box.y + 120); await a.mouse.down(); await a.mouse.move(box.x + 160, box.y + 160, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(1500);
 const S1 = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.skizzenstrich?.length ?? 0;
 ok(S1 === S0 + 1, `am Handy gezeichnet: ein Strich gespeichert (${S0} → ${S1})`);
 await a.screenshot({ path: '/tmp/pruef/druckhandy.png' });
+// quer: die Leiste als Spalte rechts, nichts zu rollen
+await a.setViewportSize({ width: 844, height: 390 }); await a.waitForTimeout(500);
+{ const b = await leiste.boundingBox(); ok(b.width <= 80 && Math.round(b.x + b.width) === 844 && Math.round(b.y + b.height) === 390 && b.height >= 280, `quer: Spalte rechts unter dem Titel (${Math.round(b.width)} × ${Math.round(b.height)} px)`);
+  const k = await leiste.locator('.skizze-leiste-knoepfe .knopf').evaluateAll((l) => l.every((e) => { const r = e.getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0; }));
+  ok(k, 'quer: alle Knöpfe ohne Rollen erreichbar'); }
+await a.screenshot({ path: '/tmp/pruef/druckhandy-quer.png' });
+await v.getByRole('button', { name: 'Fertig' }).click(); await a.waitForTimeout(400);
+ok(await a.getByRole('dialog', { name: /Druckvorschau/ }).count() === 1, '„Fertig“: zurück zur Druckvorschau');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

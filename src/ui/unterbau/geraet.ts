@@ -13,6 +13,12 @@ const EIGENES_FENSTER = typeof location !== 'undefined' && /[?&]karte=/.test(loc
 if (EIGENES_FENSTER && typeof document !== 'undefined') document.documentElement.classList.add('eigenes-fenster');   // für die Stile (stil.css)
 const [handy, setHandy] = createSignal(!EIGENES_FENSTER && !!abfrage?.matches);
 abfrage?.addEventListener('change', (e) => setHandy(!EIGENES_FENSTER && e.matches));
+/** Handy hoch oder quer (18.12.2026, fürs Skizzieren): schmal wie oben – oder niedrig mit Fingerbedienung (ein Handy quer ist breiter als
+ *  820 px und gilt sonst als Rechner). */
+const abfrageTelefon = typeof matchMedia === 'function' ? matchMedia(`(max-width: ${HANDY_BREITE}px), (max-height: 520px) and (pointer: coarse)`) : null;
+const [telefon, setTelefon] = createSignal(!EIGENES_FENSTER && !!abfrageTelefon?.matches);
+abfrageTelefon?.addEventListener('change', (e) => setTelefon(!EIGENES_FENSTER && e.matches));
+export { telefon };
 /** Schmales Fenster (Handy): die Plätze stehen nacheinander, unten die Leiste. */
 export { handy };
 /** Bedienung mit dem Finger (Handy, Tablet): kein Sprung ins erste Feld (die Tastatur ginge auf und schöbe die Seite), kein eigenes Kontextmenü.

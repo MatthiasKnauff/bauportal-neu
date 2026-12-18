@@ -192,6 +192,8 @@ export function Rechte() {
                     <Show when={ausnahmeZeichen(s.wer, [`app:${m.id}`, ...objekteDer(m).map((o) => o.name)])}>{(z) => <i class="ausnahme" title="Ausnahme für diese Person">{z()}</i>}</Show></td>)}</For>
                 </tr>
                 <Show when={auf().has(m.id)}>
+                  {/* eigene Kopfzeile über den Häkchen (18.12.2026: darüber stand nur „an · nur lesen · aus“ der App – das las sich als Spaltenkopf) */}
+                  <tr class="art art-kopf"><th scope="row" /><For each={spalten()}>{() => <td><div class="haken-drei">{ARTEN.map((a) => <small>{a.titel}</small>)}</div></td>}</For></tr>
                   <For each={objekteDer(m)}>{(o) => (
                     <tr class="art"><th scope="row">{o.titelMehrzahl}</th><For each={spalten()}>{(s) => (
                       <td><div class="haken-drei"><For each={ARTEN}>{(a) => {

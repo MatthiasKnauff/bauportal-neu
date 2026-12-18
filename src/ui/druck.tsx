@@ -15,6 +15,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { bueroDateiAdresse } from './buerodatei';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ausfuehren, lebende, lebendeMit, objektname, sicht, verweisname } from './unterbau/abgleich';
+import { telefon } from './unterbau/geraet';
 import { darf, druckeBlob, holeDatei, ladeDatei, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { DruckNachFormat, formateVon } from './druckformat';
 import { teilPdf } from '../kern/papierformat';
@@ -410,23 +411,30 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
 
   // Angeklickt ist ein Verzeichnis (Überschrift oder Spalte): dann lassen sich die Spalten frei wählen und ordnen
   const verzeichnisBlock = () => { const b = alleBloecke(a).find((x) => x.id === stelle().split('.')[0]); return b?.art === 'verzeichnis' ? b : undefined; };
+  // am Handy skizzieren (Entscheidung 18.12.2026): Vollbild, oben nur „Fertig“, unten bzw. quer rechts die kompakte Werkzeugleiste – Ansicht und Layout unter ⋯
+  const handySkizze = () => telefon() && modus() === 'skizzieren';
+  const werkzeugleiste = () => <Skizzenwerkzeug ziel={ziel} wert={werkzeug()} onWert={setWerkzeug} reihe={p.unterschreiben} dabei={() => mit()?.dabei() ?? []}
+    einladen={() => skizzeEinladen({ ziel, projekt: projektId(), name: `${a.titel}${objektname(m, sicht[a.objekt]?.[p.objekt]?.werte ?? {}) ? ` ${objektname(m, sicht[a.objekt]?.[p.objekt]?.werte ?? {})}` : ''}` })}
+    mehr={() => arten().filter((x) => x.wert !== 'skizzieren').map((x) => ({ titel: x.titel, tun: () => setModus(x.wert as 'ansehen') }))} imFluss={handySkizze()} />;
   if (p.eingebettet) return (
     <div class="druck druck-eingebettet"><div class="druck-blatt" onClick={klick}><div class="druck-blatt-kasten"><div ref={blatt} class="druck-blatt-wurzel" /></div></div></div>
   );
   return (
-    <Dialog titel={`${a.titel}${p.mehrere ? ` – ${p.mehrere.length} in einem PDF, Vorschau des ersten` : ' – Druckvorschau'}`} gross onAbbrechen={schliessen}
-      knoepfe={<><button class="knopf" onClick={schliessen}>Schließen</button>
+    <Dialog titel={`${a.titel}${p.mehrere ? ` – ${p.mehrere.length} in einem PDF, Vorschau des ersten` : handySkizze() ? ' – Skizzieren' : ' – Druckvorschau'}`} gross onAbbrechen={schliessen}
+      vollbild={handySkizze()} titelRechts={handySkizze() ? <button type="button" class="knopf klein haupt" onClick={() => setModus('ansehen')}>Fertig</button> : undefined}
+      knoepfe={handySkizze() ? undefined : <><button class="knopf" onClick={schliessen}>Schließen</button>
         {/* digital unterschreiben (12.12.2026: ein Knopf „Drucken“ statt „Digital“ und „PDF“) – öffnet das Skizzieren, dort fragt die Reihe der Unterschriften */}
         <Show when={p.unterschreiben?.length && modus() === 'ansehen' && skizzierbar && darf('skizzenstrich', 'schreiben')}><button class="knopf" onClick={() => setModus('skizzieren')}>Unterschreiben</button></Show>
         <Show when={a.rolle && !p.mehrere}><button class="knopf" disabled={laeuft() || !daten() || test()} title={test() ? 'Der Testserver darf den Dateiserver nur lesen – ablegen geht auf dem Produktivserver' : ''} onClick={ablegen}>Im Projektordner ablegen</button></Show><Show when={a.signieren && einzeln && projektId() && signMeAn()}><button class="knopf" disabled={laeuft() || !daten()} title="Qualifiziert unterschreiben bei sign-me – danach per Mail senden" onClick={() => setSignieren(true)}>✍ Unterschreiben …</button></Show><Show when={projektId() && !p.mehrere && !a.verzeichnis}><button class="knopf" disabled={laeuft() || !daten()} onClick={perMail}>Per Mail senden …</button></Show><button class="knopf" disabled={laeuft() || !daten()} onClick={pdf}>PDF herunterladen</button><button class="knopf haupt" disabled={laeuft() || !daten()} onClick={drucken}>{laeuft() ? 'PDF wird erzeugt …' : 'Drucken'}</button></>}>
-      <div class="druck">
+      <div class="druck" classList={{ 'skizze-vollbild': handySkizze() }}>
         <div class="druck-blatt" onClick={klick}><div class="druck-blatt-kasten"><div ref={blatt} class="druck-blatt-wurzel" />
           {/* Skizzieren: eine eigene Ebene über dem Blatt – das Blatt wird beim Zeichnen nie neu aufgebaut; Maße in mm des Blatts */}
           <Show when={einzeln && skizzierbar}><Skizzenebene an={() => modus() === 'skizzieren'} werkzeug={werkzeug} striche={() => skizze().map((x) => ({ ...x, gewaehlt: !!x.id && auswahl().has(x.id) }))}
             zeiger={() => zeigerAlsStriche(mit()?.zeiger() ?? [], 1.4)} stand={gezeichnet} jePx={jePx} dicke={0.6}
             onStrich={(anker, s) => { strichSpeichern(projektId(), ziel, anker, s); setWerkzeug(nachStrich(werkzeug())); }} onAendern={stricheAendern} onZeigen={(anker, x, y) => mit()?.zeigen(anker, x, y)} /></Show>
         </div></div>
-        <Show when={einzeln || einstellen() || (p.umfaenge?.length ?? 0) > 1 || teile.length}>
+        <Show when={handySkizze()}>{werkzeugleiste()}</Show>
+        <Show when={!handySkizze() && (einzeln || einstellen() || (p.umfaenge?.length ?? 0) > 1 || teile.length)}>
           {/* am Handy (schmal) zugeklappt: unten nur die Leiste Ansehen · Skizzieren · Layout (beim Skizzieren dazu die Werkzeuge) – das Blatt bleibt frei */}
           <div class="druck-seite" classList={{ zu: einzeln && !einstellungOffen() }}>
             <Show when={einzeln}>
@@ -453,8 +461,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
                 <button type="button" class="knopf still klein" onClick={() => setWertWahl(null)}>Zurück zu den Einstellungen</button>
               </div>)}
             </Show>
-            <Show when={modus() === 'skizzieren'}><Skizzenwerkzeug ziel={ziel} wert={werkzeug()} onWert={setWerkzeug} reihe={p.unterschreiben} dabei={() => mit()?.dabei() ?? []}
-              einladen={() => skizzeEinladen({ ziel, projekt: projektId(), name: `${a.titel}${objektname(m, sicht[a.objekt]?.[p.objekt]?.werte ?? {}) ? ` ${objektname(m, sicht[a.objekt]?.[p.objekt]?.werte ?? {})}` : ''}` })} /></Show>
+            <Show when={modus() === 'skizzieren'}>{werkzeugleiste()}</Show>
             <Show when={modus() === 'layout'}><Layouteditor a={a} m={m} e={e} gilt={buero()['seite.vorlage'] ?? ''} setzen={setzen} blatt={blatt} jePx={jePx} blockTitel={(id) => stellschrauben(a, m, id).titel}
               zeigen={setBearbeitet} onFertig={() => setModus('ansehen')} /></Show>
             <Show when={modus() !== 'skizzieren' && modus() !== 'layout'}>

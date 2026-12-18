@@ -9,6 +9,7 @@ import { darf, ruf, zustand } from '../unterbau/api';
 import { base64 } from './dateiwahl';
 import { hinweis, fehlerMelden } from '../unterbau/meldungen';
 import { angeheftet } from '../../kern/skizze';
+import { telefon } from '../unterbau/geraet';
 import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, pdfMitSkizze, Skizzenebene, strichSpeichern, stricheAendern, striche, zeigerAlsStriche, type Dabei, type Zeiger } from './skizze';
 import { herunterladen } from '../unterbau/herunterladen';
 import { MailText } from './mailtext';
@@ -147,10 +148,15 @@ export function Ansehen() {
             <img src={jetzt()!.url} alt={jetzt()!.name} style={zoom() !== 1 ? { width: `${zoom() * 100}%`, 'max-width': 'none', 'max-height': 'none' } : undefined} />
           </Show>
           </Show>
-          <Show when={skizzieren() && skizze()}>{(s) => <div class="ansehen-skizze"><Skizzenwerkzeug ziel={s().ziel} wert={werkzeug()} onWert={setWerkzeug} dabei={() => mit()?.dabei() ?? []}
-            einladen={einladenBeimSkizzieren() ? () => einladenBeimSkizzieren()!({ ziel: s().ziel, projekt: s().projekt, name: jetzt()!.name, pfad: s().ziel.startsWith('datei:') && !s().ziel.startsWith('datei:dokument/') ? s().ziel.slice(6) : undefined }) : undefined} />
-            <Show when={planPfad()}><button class="knopf" disabled={laeuft() || !aufDatei().length || test()} title={test() ? 'Der Testserver darf den Dateiserver nur lesen – übernehmen geht auf dem Produktivserver' : 'Ein PDF mit den Kommentaren neben den Plan legen (kein neuer Planindex)'}
-              onClick={() => void uebernehmen()}>{laeuft() ? 'Wird übernommen …' : 'In den Plan übernehmen'}</button></Show></div>}</Show>
+          <Show when={skizzieren() && skizze()}>{(s) => {
+            const leiste = () => <Skizzenwerkzeug ziel={s().ziel} wert={werkzeug()} onWert={setWerkzeug} dabei={() => mit()?.dabei() ?? []}
+              einladen={einladenBeimSkizzieren() ? () => einladenBeimSkizzieren()!({ ziel: s().ziel, projekt: s().projekt, name: jetzt()!.name, pfad: s().ziel.startsWith('datei:') && !s().ziel.startsWith('datei:dokument/') ? s().ziel.slice(6) : undefined }) : undefined}
+              mehr={() => (planPfad() ? [{ titel: 'In den Plan übernehmen', gesperrt: laeuft() || !aufDatei().length || test(), tun: () => void uebernehmen() }] : [])} />;
+            // am Handy (18.12.2026): nur die kompakte Leiste unten bzw. quer rechts, „In den Plan übernehmen“ unter ⋯
+            return <Show when={!telefon()} fallback={leiste()}><div class="ansehen-skizze">{leiste()}
+              <Show when={planPfad()}><button class="knopf" disabled={laeuft() || !aufDatei().length || test()} title={test() ? 'Der Testserver darf den Dateiserver nur lesen – übernehmen geht auf dem Produktivserver' : 'Ein PDF mit den Kommentaren neben den Plan legen (kein neuer Planindex)'}
+                onClick={() => void uebernehmen()}>{laeuft() ? 'Wird übernommen …' : 'In den Plan übernehmen'}</button></Show></div></Show>;
+          }}</Show>
         </div>
         </div>
         <Show when={frage()}>

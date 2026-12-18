@@ -20,6 +20,6 @@ ok(await a.locator('.apps-eintrag.an').innerText() === 'Zeiten', 'die offene App
 ok(/\?app=zeiten$/.test(await a.locator('.apps-zelle').filter({ has: a.locator('.apps-eintrag', { hasText: /^Zeiten$/ }) }).locator('.apps-tab').getAttribute('href')) && await a.locator('.apps-tab').count() === namen.length, 'an jeder App „In neuem Tab öffnen“');
 await a.screenshot({ path: '/tmp/pruef/appsmenue.png' });
 await a.locator('.apps-eintrag', { hasText: 'LV-Stand' }).click(); await a.waitForTimeout(900);
-ok(/Nachverfolgen/.test(await a.locator('.platz-links [aria-selected=true], .platz-links .aktiv').first().innerText().catch(() => '')), 'LV-Nachverfolgung öffnet Ausschreibung → Nachverfolgen');
+ok(/ansicht=nachverfolgen/.test(a.url()) && (await a.getByRole('tab', { selected: true }).allInnerTexts()).includes('Nachverfolgen'), 'LV-Nachverfolgung öffnet Ausschreibung → Nachverfolgen');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();

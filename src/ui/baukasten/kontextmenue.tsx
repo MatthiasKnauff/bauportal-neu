@@ -97,7 +97,8 @@ export function Kontextmenue() {
   document.addEventListener('contextmenu', ueberall);
   onCleanup(() => document.removeEventListener('contextmenu', ueberall));
   // Esc schließt nur das Menü – nicht zugleich, was darunter auf Esc hört (z. B. die Auswahl)
-  const taste = (e: KeyboardEvent) => { if (e.key === 'Escape' && menue()) { e.preventDefault(); e.stopPropagation(); zu(); } };
+  // stopImmediatePropagation (18.12.2026): das Fenster hört ebenfalls am Dokument – stopPropagation hielt es nicht auf, Esc schloss Menü und Fenster
+  const taste = (e: KeyboardEvent) => { if (e.key === 'Escape' && menue()) { e.preventDefault(); e.stopImmediatePropagation(); zu(); } };
   const draussen = (e: MouseEvent) => { if (!(e.target as Element).closest?.('.kontextmenue')) zu(); };
   document.addEventListener('mousedown', draussen);
   document.addEventListener('keydown', taste, true);

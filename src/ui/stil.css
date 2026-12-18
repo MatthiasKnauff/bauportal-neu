@@ -291,6 +291,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .fenster h2 { padding: calc(18 * var(--px)) calc(20 * var(--px)) 0; }
 .fenster-titel { cursor: move; user-select: none; touch-action: none; display: flex; align-items: center; }
 /* Stellschraube vonUnten (wie bisher „Hinzufügen“ im Bautagebuch): am Handy unten angesetzt, oben gerundet, ✕ rechts im Titel */
+.fenster-titel-rechts { margin-left: auto; }   /* Stellschraube titelRechts (Dialog) */
 .fenster-zu { margin-left: auto; border: 0; background: none; font: inherit; font-size: calc(18 * var(--px)); color: var(--text-still); cursor: pointer; padding: 0 calc(4 * var(--px)); }
 .fenster.unten .fenster-titel { display: flex; align-items: center; }
 @media (max-width: 820px) { .fenster-titel { cursor: default; } .fenster.gross { resize: none; min-width: 0; } }
@@ -402,6 +403,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .matrix.rechte .klapp { border: 0; background: none; cursor: pointer; width: calc(20 * var(--px)); color: var(--text-still); }
 .matrix.rechte .ausnahme { font-style: normal; font-weight: 700; color: var(--akzent); margin-left: calc(4 * var(--px)); }
 .haken-drei { display: inline-flex; gap: calc(4 * var(--px)); }
+.art-kopf .haken-drei small { width: calc(28 * var(--px)); text-align: center; font-size: calc(10 * var(--px)); color: var(--text-still); overflow: visible; white-space: nowrap; }   /* Kopf über den Häkchen: Sehen · Ändern · Löschen */
 .auswahl.segment.klein button { min-height: calc(24 * var(--px)); font-size: calc(12 * var(--px)); padding: 0 calc(8 * var(--px)); white-space: nowrap; }
 .rechte-kopf { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)) calc(24 * var(--px)); align-items: center; margin-bottom: calc(6 * var(--px)); }
 .rechte-ausnahme { display: inline-flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); }
@@ -1866,7 +1868,8 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 /* wie bisher: entfallene Position durchgestrichen, Schwerpunktposition mit blauem „S“ */
 .lvt-zeile.lvt-entfaellt .lvt-text { text-decoration: line-through; color: var(--text-still); }
 .lvt-marke { flex: none; margin-left: calc(6 * var(--px)); padding: 0 calc(6 * var(--px)); border-radius: calc(999 * var(--px)); background: #1e5aa0; color: #fff; font: 700 calc(10 * var(--px))/calc(15 * var(--px)) system-ui, sans-serif; }
-.lvt-zeile.gewaehlt, .lvt-zeile.gewaehlt .lvt-zelle { background: var(--akzent-hell); }
+/* die angewählte Zeile deutlich (Wunsch 18.12.2026: kräftiger als das helle Akzentblau, die ganze Zeile) */
+.lvt-zeile.gewaehlt, .lvt-zeile.gewaehlt .lvt-zelle { background: color-mix(in srgb, var(--akzent) 24%, var(--flaeche)); }
 .lvt-baum { display: inline-flex; align-items: center; gap: calc(4 * var(--px)); max-width: 100%; min-width: 0; }
 .lvt-baum > b, .lvt-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .lvt-oz { flex: none; color: var(--text-still); font-variant-numeric: tabular-nums; margin-right: calc(4 * var(--px)); cursor: grab; }
@@ -2876,6 +2879,36 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 
 /* Knöpfe unter den Skizzenwerkzeugen: in einer Reihe, umbrechend */
 .skizze-loeschen { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); }
+/* Skizzieren am Handy kompakt (Entscheidung 18.12.2026, Variante A): eine Zeile unten, quer eine Spalte rechts – nichts zu rollen.
+   Werkzeug und Farbe klappen als Auswahl darüber bzw. links daneben auf. */
+.skizze-leiste { position: fixed; z-index: 70; left: 0; right: 0; bottom: 0; background: var(--flaeche); box-shadow: 0 -2px 12px rgba(0,0,0,.12);
+  padding: calc(8 * var(--px)) calc(10 * var(--px)) calc(calc(8 * var(--px)) + env(safe-area-inset-bottom)); }
+.skizze-leiste-knoepfe { display: flex; align-items: center; gap: calc(6 * var(--px)); }
+.skizze-leiste-knoepfe .knopf { min-height: calc(44 * var(--px)); min-width: calc(44 * var(--px)); justify-content: center; }
+.skizze-leiste-knoepfe .knopf.an { background: var(--wahl-aktiv-hg); border-color: var(--wahl-aktiv-rand); color: var(--wahl-aktiv-text); }
+.skizze-leiste .skizze-farbe { display: inline-block; width: calc(22 * var(--px)); height: calc(22 * var(--px)); border-radius: 5px; box-shadow: 0 0 0 1px var(--rand-stark); vertical-align: middle; }
+.skizze-wahl { position: absolute; left: calc(8 * var(--px)); right: calc(8 * var(--px)); bottom: calc(100% + calc(8 * var(--px))); background: var(--flaeche); border: 1px solid var(--rand);
+  border-radius: calc(calc(12 * var(--px)) * var(--rund)); box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: calc(8 * var(--px)); }
+.skizze-wahl .feld > label { display: none; }
+.skizze-wahl:not(.farben):not(.skizze-zusatz) .auswahl { display: grid; grid-template-columns: repeat(6, 1fr); gap: calc(6 * var(--px)); }
+.skizze-wahl:not(.farben):not(.skizze-zusatz) .auswahl button { flex-direction: column; min-height: calc(52 * var(--px)); padding: 2px; font-size: calc(11 * var(--px)); white-space: nowrap; overflow: hidden; }
+.skizze-wahl:not(.farben):not(.skizze-zusatz) .auswahl-zeichen { margin: 0; font-size: calc(18 * var(--px)); }
+.skizze-wahl.farben .auswahl { justify-content: space-between; }
+.skizze-wahl.skizze-zusatz { display: flex; align-items: center; gap: calc(8 * var(--px)); } .skizze-wahl.skizze-zusatz .feld { flex: 1; margin: 0; }
+/* quer (niedrig): eine Spalte rechts, nur Symbole; die Auswahl links daneben */
+@media (orientation: landscape) and (max-height: 520px) {
+  .skizze-leiste { left: auto; top: 0; width: calc(68 * var(--px)); padding: calc(10 * var(--px)) calc(10 * var(--px)) calc(10 * var(--px)) calc(10 * var(--px)); padding-right: max(calc(10 * var(--px)), env(safe-area-inset-right)); box-shadow: -2px 0 12px rgba(0,0,0,.12); }
+  .skizze-leiste-knoepfe { flex-direction: column; height: 100%; } .skizze-leiste-text { display: none; }
+  .skizze-wahl { left: auto; right: calc(100% + calc(8 * var(--px))); bottom: auto; top: calc(8 * var(--px)); width: min(calc(400 * var(--px)), calc(100vw - calc(100 * var(--px)))); }
+}
+/* Stellschraube imFluss: quer steht die Leiste im Aufbau des Orts (in der Druckvorschau rechts neben dem Blatt, unter dem Titel mit „Fertig“);
+   hoch bleibt sie unten am Rand, das Blatt hält dafür unten Platz frei */
+.druck.skizze-vollbild > .druck-blatt { padding-bottom: calc(80 * var(--px)); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .skizze-leiste.im-fluss { position: relative; inset: auto; width: calc(68 * var(--px)); z-index: 1; flex: none; }
+  .druck.skizze-vollbild { display: flex; flex-direction: row; height: 100%; min-height: 0; }
+  .druck.skizze-vollbild > .druck-blatt { flex: 1; min-height: 0; overflow: auto; margin: 0; padding-bottom: calc(8 * var(--px)); }
+}
 /* Werkzeuge ein- und ausblenden (18.12.2026): zugeklappt eine Zeile mit aktuellem Werkzeug und Farbe */
 .skizze-kopf { display: flex; justify-content: flex-end; margin-bottom: calc(-6 * var(--px)); }
 .skizze-kompakt { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); align-items: center; }
@@ -3814,7 +3847,8 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .nb-liste li { border-bottom: 1px solid var(--rand); } .nb-treffer { display: flex; gap: calc(10 * var(--px)); align-items: flex-start; padding: calc(8 * var(--px)) calc(4 * var(--px)); cursor: pointer; }
 .nb-treffer > span { display: flex; flex-direction: column; gap: calc(2 * var(--px)); min-width: 0; }
 /* die zum Schreiben vorgewählte Zelle (16.12.2026: dunkler) – in allen Tabellen mit Zellzeiger gleich */
-.lvt-zelle.zeiger, .bzp-zelle.zeiger { box-shadow: inset 0 0 0 2px var(--akzent); background-color: color-mix(in srgb, var(--akzent) 14%, var(--flaeche)); }
+/* 18.12.2026: dazu ein dünner roter Rahmen um die angewählte Zelle (wie früher) – die Zeile trägt die Farbe */
+.lvt-zelle.zeiger, .bzp-zelle.zeiger { box-shadow: inset 0 0 0 1.5px var(--gefahr); background-color: color-mix(in srgb, var(--akzent) 30%, var(--flaeche)); }
 .re-aufmass-dok { overflow-y: auto; }
 details.abschnitt summary .abschnitt-kurz { cursor: default; }
 /* ✕ auf dem Foto rund – auch am Handy, wo Knöpfe sonst mindestens 44 px hoch sind (16.12.2026: war oval) */

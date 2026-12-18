@@ -183,7 +183,7 @@ export const FREIGABE_INHALTE = [{ wert: 'bauzeitenplan', titel: 'Terminplan' },
   { wert: 'skizze', titel: 'Plan zum Einzeichnen' }];   // 08.12.2026: die Bauherr:in gibt die Vergabe online frei (ziel: das LV)
 export const freigabe: ObjektModell = {
   name: 'freigabe', titel: 'Freigabe', titelMehrzahl: 'Freigaben', anzeigeFeld: 'name', projektFeld: 'projekt', sortierFeld: 'erstellt',
-  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] },
+  rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung', 'mitarbeiter'] },   // löschen wie die Projektarbeit (18.12.2026)
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'name', titel: 'Für wen', art: 'text', pflicht: true, inListe: true, breite: 220 },

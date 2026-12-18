@@ -9,6 +9,8 @@ import { hinweis } from '../unterbau/meldungen';
 import { FeldEingabe } from './feld';
 import { UnterschriftFenster } from './unterschrift';
 import { StempelWahl, stempelListe } from './stempel';
+import { zeigeMenue, type Menuepunkt } from './kontextmenue';
+import { telefon } from '../unterbau/geraet';
 
 const ZEICHEN: Record<Form, string> = { stift: '✏️', marker: '🖍', pfeil: '↗', rechteck: '▭', wolke: '☁', kreis: '⭕', haken: '✔️', kreuz: '✖', text: 'T', bild: '✍' };
 
@@ -60,11 +62,19 @@ export interface Strichablage { striche: () => { id: string; werte: Record<strin
  *  „Werkzeuge ▴“) – das Blatt bleibt zum Zeichnen frei. Auf Touch-Geräten klappt sie nach der Wahl von Werkzeug oder Farbe von selbst zu,
  *  außer das Werkzeug braucht noch etwas (Text eintippen, Auswahl löschen, Unterschrift setzen). Gilt überall, wo skizziert wird. */
 /** Stellschraube dabei: wer gerade mitskizziert (gemeinsam) – Vermerk mit Farbe wie der Zeiger; darunter, wer auf diesem Blatt skizziert hat. */
-export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: Werkzeug) => void; reihe?: string[]; ablage?: Strichablage; einladen?: () => void; dabei?: () => Dabei[] }) {
+/** Stellschraube kompakt (Entscheidung 18.12.2026, ab Werk am Handy): eine Zeile unten – Werkzeug ▾ · Farbe ▾ · ↶ · ⋯ –, quer eine Spalte
+ *  rechts; Werkzeug und Farbe klappen als Auswahl auf und gehen nach der Wahl zu. Unter ⋯: Unterschreiben, Stempel, Einladen, „Alle meine
+ *  Striche löschen“ und was der Ort dazugibt (mehr, z. B. Ansicht und Layout der Druckvorschau). Nichts zu rollen, hoch wie quer. */
+export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: Werkzeug) => void; reihe?: string[]; ablage?: Strichablage; einladen?: () => void; dabei?: () => Dabei[];
+  kompakt?: boolean; mehr?: () => Menuepunkt[];
+  /** Stellschraube imFluss (kompakt): die Leiste steht im Aufbau des Orts (z. B. neben dem Blatt der Druckvorschau) statt fest am Bildschirmrand */
+  imFluss?: boolean }) {
   const alle = () => (p.ablage ? p.ablage.striche() : striche(p.ziel));
   const istEigen = (z: { werte: Record<string, unknown> }) => (p.ablage ? p.ablage.eigen(z) : z.werte.von === ich().id);
   const loeschen = (ids: string[], titel: string) => { if (p.ablage) p.ablage.loeschen(ids); else ausfuehrenMehrere(ids.map((id) => ({ objekt: 'skizzenstrich', art: 'loeschen' as const, objektId: id })), titel); };
   const eigene = () => alle().filter(istEigen);
+  const kompakt = () => p.kompakt ?? telefon();
+  const [offen, setOffen] = createSignal<'werkzeug' | 'farbe' | null>(null);   // kompakt: welche Auswahl aufgeklappt ist
   const [zu, setZu] = createSignal(false);
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const vonSelbstZu = (form: Werkzeug['form']) => { if (touch && !['text', 'auswahl', 'bild'].includes(form)) setZu(true); };
@@ -103,6 +113,41 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
     e.preventDefault(); auswahlWeg();
   };
   onMount(() => { addEventListener('keydown', taste); onCleanup(() => { removeEventListener('keydown', taste); setAuswahl(new Set<string>()); }); });
+  const formWahl = () => <FeldEingabe knoepfeKlein feld={{ name: 'form', titel: 'Werkzeug', art: 'auswahl', alsKnoepfe: true, optionen: [{ wert: 'auswahl', titel: 'Auswählen', zeichen: '⬚' }, { wert: 'radier', titel: 'Radiergummi', zeichen: '🧽' }, ...WERKZEUGE.map((f) => ({ wert: f, titel: FORM_TITEL[f], zeichen: ZEICHEN[f] }))] }}
+    wert={p.wert.form} onWert={(w) => { if (w !== 'auswahl') setAuswahl(new Set<string>()); const f = (w as Werkzeug['form']) || 'stift'; p.onWert({ ...p.wert, form: f, bild: undefined }); vonSelbstZu(f); setOffen(null); }} />;
+  const farbWahl = () => <FeldEingabe knoepfeKlein feld={{ name: 'farbe', titel: 'Farbe', art: 'auswahl', alsKnoepfe: true, alsFarben: true, optionen: FARBEN.map((wert, i) => ({ wert, titel: FARB_TITEL[i]! })) }}
+    wert={p.wert.farbe} onWert={(w) => { p.onWert({ ...p.wert, farbe: String(w || FARBEN[0]) }); vonSelbstZu(p.wert.form); setOffen(null); }} />;
+  const fenster = () => <>
+    <Show when={unterschreiben()}><UnterschriftFenster anderer={wer()} onZu={() => { setUnterschreiben(false); setWer(undefined); setRest([]); }}
+      onFertig={(g) => { setUnterschreiben(false); setWer(undefined); const i = new Image(); i.onload = () => p.onWert({ ...p.wert, form: 'bild', bild: g.bild, text: g.text, stempel: false, verhaeltnis: i.naturalWidth / i.naturalHeight }); i.src = `/api/bild/${g.bild}`; }} /></Show>
+    <Show when={stempeln()}><StempelWahl onZu={() => setStempeln(false)} onWahl={(bild, verhaeltnis) => { setStempeln(false); p.onWert({ ...p.wert, form: 'bild', bild, verhaeltnis, stempel: true, text: '' }); }} /></Show>
+  </>;
+  const weitere = (e: MouseEvent) => zeigeMenue(e, [
+    ...(p.ablage ? [] : [{ titel: '✍ Unterschreiben …', tun: () => setUnterschreiben(true) }, ...(stempelListe().length ? [{ titel: 'Stempel …', tun: () => setStempeln(true) }] : []),
+      ...(p.einladen ? [{ titel: '👥 Einladen …', tun: () => p.einladen!() }] : [])]),
+    { titel: 'Alle meine Striche löschen', gesperrt: eigene().length < 2, tun: alleWeg },
+    ...(p.mehr?.() ?? [])]);
+  if (kompakt()) return (
+    <div class="skizze-leiste" classList={{ 'im-fluss': !!p.imFluss }}>
+      <Show when={offen() === 'werkzeug'}><div class="skizze-wahl">{formWahl()}</div></Show>
+      <Show when={offen() === 'farbe'}><div class="skizze-wahl farben">{farbWahl()}</div></Show>
+      <Show when={p.wert.form === 'text'}><div class="skizze-wahl skizze-zusatz">
+        <FeldEingabe feld={{ name: 'text', titel: 'Text (dann auf die Stelle tippen)', art: 'text' }} wert={p.wert.text} onWert={(w) => p.onWert({ ...p.wert, text: String(w ?? '') })} /></div></Show>
+      <Show when={p.wert.form === 'bild'}><div class="skizze-wahl skizze-zusatz"><span>Auf die Stelle tippen, an die {p.wert.stempel ? 'der Stempel' : 'die Unterschrift'} kommt.</span>
+        <button type="button" class="knopf klein" onClick={() => p.onWert(nachStrich(p.wert))}>Doch nicht</button></div></Show>
+      <div class="skizze-leiste-knoepfe">
+        <button type="button" class="knopf an" aria-haspopup="true" aria-expanded={offen() === 'werkzeug'} title="Werkzeug wählen" onClick={() => setOffen(offen() === 'werkzeug' ? null : 'werkzeug')}>
+          <span aria-hidden="true">{zeichenVon(p.wert.form)}</span><span class="skizze-leiste-text"> {titelVon(p.wert.form)} ▾</span></button>
+        <button type="button" class="knopf" aria-haspopup="true" aria-expanded={offen() === 'farbe'} title="Farbe wählen" aria-label="Farbe wählen" onClick={() => setOffen(offen() === 'farbe' ? null : 'farbe')}>
+          <i class="skizze-farbe" style={{ background: p.wert.farbe }} aria-hidden="true" /><span class="skizze-leiste-text"> ▾</span></button>
+        <button type="button" class="knopf" disabled={!eigene().length} title="Meinen letzten Strich löschen" aria-label="Meinen letzten Strich löschen" onClick={weg}>↶<span class="skizze-leiste-text"> Strich</span></button>
+        <Show when={p.wert.form === 'auswahl'}><button type="button" class="knopf" disabled={!gewaehltEigene().length} title="Ausgewählte löschen" onClick={auswahlWeg}>🗑<span class="skizze-leiste-text"> {gewaehltEigene().length || ''}</span></button></Show>
+        <span class="luecke" />
+        <button type="button" class="knopf" aria-label="Weitere Befehle" title="Weitere Befehle" onClick={weitere}>⋯</button>
+      </div>
+      {fenster()}
+    </div>
+  );
   return (
     <div class="skizze-werkzeug" classList={{ zu: zu() }}>
       <Show when={!zu()} fallback={<div class="skizze-kompakt">
@@ -111,15 +156,13 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
         <button type="button" class="knopf klein" disabled={!eigene().length} title="Meinen letzten Strich löschen" aria-label="Meinen letzten Strich löschen" onClick={weg}>↶ Strich</button>
       </div>}>
       <div class="skizze-kopf"><button type="button" class="knopf mini still" aria-expanded="true" title="Werkzeuge ausblenden – das Blatt bleibt frei" onClick={() => setZu(true)}>▾ ausblenden</button></div>
-      <FeldEingabe knoepfeKlein feld={{ name: 'form', titel: 'Werkzeug', art: 'auswahl', alsKnoepfe: true, optionen: [{ wert: 'auswahl', titel: 'Auswählen', zeichen: '⬚' }, { wert: 'radier', titel: 'Radiergummi', zeichen: '🧽' }, ...WERKZEUGE.map((f) => ({ wert: f, titel: FORM_TITEL[f], zeichen: ZEICHEN[f] }))] }}
-        wert={p.wert.form} onWert={(w) => { if (w !== 'auswahl') setAuswahl(new Set<string>()); const f = (w as Werkzeug['form']) || 'stift'; p.onWert({ ...p.wert, form: f, bild: undefined }); vonSelbstZu(f); }} />
+      {formWahl()}
       <Show when={p.wert.form === 'radier'}><p class="still-text klein-text">Über Striche wischen – beim Loslassen sind die eigenen weg (Rückgängig holt sie zurück).</p></Show>
       <Show when={p.wert.form === 'auswahl'}>
         <p class="still-text klein-text">Einen Strich antippen oder einen Rahmen aufziehen – mit Umschalt dazu nehmen. Entf löscht die ausgewählten eigenen.</p>
         <button class="knopf" disabled={!gewaehltEigene().length} onClick={auswahlWeg}>Ausgewählte löschen{gewaehlt().length ? ` (${gewaehltEigene().length}${gewaehltEigene().length < gewaehlt().length ? ` von ${gewaehlt().length}` : ''})` : ''}</button>
       </Show>
-      <FeldEingabe knoepfeKlein feld={{ name: 'farbe', titel: 'Farbe', art: 'auswahl', alsKnoepfe: true, alsFarben: true, optionen: FARBEN.map((wert, i) => ({ wert, titel: FARB_TITEL[i]! })) }}
-        wert={p.wert.farbe} onWert={(w) => { p.onWert({ ...p.wert, farbe: String(w || FARBEN[0]) }); vonSelbstZu(p.wert.form); }} />
+      {farbWahl()}
       <Show when={p.wert.form === 'text'}>
         <FeldEingabe feld={{ name: 'text', titel: 'Text (dann auf die Stelle tippen)', art: 'text' }} wert={p.wert.text} onWert={(w) => p.onWert({ ...p.wert, text: String(w ?? '') })} />
       </Show>
@@ -129,9 +172,7 @@ export function Skizzenwerkzeug(p: { ziel: string; wert: Werkzeug; onWert: (w: W
         <p class="still-text">Jetzt auf die Stelle tippen, an die {p.wert.stempel ? 'der Stempel' : 'die Unterschrift'} kommt.</p>
         <button class="knopf still" onClick={() => p.onWert(nachStrich(p.wert))}>Doch nicht</button>
       </Show>
-      <Show when={unterschreiben()}><UnterschriftFenster anderer={wer()} onZu={() => { setUnterschreiben(false); setWer(undefined); setRest([]); }}
-        onFertig={(g) => { setUnterschreiben(false); setWer(undefined); const i = new Image(); i.onload = () => p.onWert({ ...p.wert, form: 'bild', bild: g.bild, text: g.text, stempel: false, verhaeltnis: i.naturalWidth / i.naturalHeight }); i.src = `/api/bild/${g.bild}`; }} /></Show>
-      <Show when={stempeln()}><StempelWahl onZu={() => setStempeln(false)} onWahl={(bild, verhaeltnis) => { setStempeln(false); p.onWert({ ...p.wert, form: 'bild', bild, verhaeltnis, stempel: true, text: '' }); }} /></Show>
+      {fenster()}
       <div class="skizze-loeschen"><button class="knopf klein" disabled={!eigene().length} onClick={weg}>Meinen letzten Strich löschen</button>
         <button class="knopf klein" disabled={eigene().length < 2} onClick={alleWeg}>Alle meine Striche löschen</button></div>
       <Show when={p.dabei?.().length}><p class="skizze-dabei" aria-live="polite">Gerade dabei: <For each={p.dabei!()}>{(x) => <span><i style={{ background: farbeVon(x.von) }} />{x.name}</span>}</For></p></Show>

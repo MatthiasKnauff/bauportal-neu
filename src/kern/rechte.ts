@@ -25,7 +25,8 @@ export const ADMIN_ROLLE = rolleId('admin');
 export const ALLE = ROLLEN.map((r) => r.name);
 export const OHNE_GAST = ALLE.filter((r) => r !== 'gast');
 /** Projektarbeit ab Werk: Büroleitung, Bauleitung und Mitarbeiter:innen schreiben, löschen nur Büroleitung und Bauleitung – lesen alle (auch Gäste) */
-export const PROJEKTARBEIT = { lesen: ALLE, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung'] };
+// löschen auch Mitarbeiter:in (Entscheidung 18.12.2026 – vorher nur Büro- und Bauleitung; z. B. konnte sie keine Gliederungspunkte im LV löschen)
+export const PROJEKTARBEIT = { lesen: ALLE, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung', 'mitarbeiter'] };
 /** wie PROJEKTARBEIT, aber nur im Büro – Gäste sehen es nicht */
 export const PROJEKTARBEIT_BUERO = { ...PROJEKTARBEIT, lesen: OHNE_GAST };
 /** nur die Büroleitung (Personal, Honorar, Akquise) */
