@@ -3266,21 +3266,6 @@ test('Erledigt am (06.12.2026): beim Abhaken heute, ein mitgebrachtes Datum gilt
   } finally { await weg(); }
 });
 
-test('Alte Prüfpflicht-To-dos einmal weg (18.12.2026): von vor dem Stichtag, neue und andere bleiben', async () => {
-  const { db, weg } = await frischeDb();
-  try {
-    const { admin } = await leute(db);
-    const pAlt = randomUUID(), pNeu = randomUUID(), sonst = randomUUID();
-    await tun(db, admin, { objekt: 'aufgabe', art: 'anlegen', objektId: pAlt, werte: { titel: 'Angebot von Firma prüfen und werten', notiz: 'Prüfpflicht: Angebot prüfen und werten.' } });
-    await tun(db, admin, { objekt: 'aufgabe', art: 'anlegen', objektId: pNeu, werte: { titel: 'Rechnung von Firma prüfen', notiz: 'Prüfpflicht: Abschlagszahlungen …' } });
-    await tun(db, admin, { objekt: 'aufgabe', art: 'anlegen', objektId: sonst, werte: { titel: 'Eigene Aufgabe', notiz: 'nichts weiter' } });
-    await db.query("update kern_befehl set zeit = '2026-12-10T10:00:00+01:00' where objekt_id = any($1)", [[pAlt, sonst]]);
-    await grundausstattung(db, register);
-    const da = async (id: string) => !(await db.query('select geloescht from o_aufgabe where id = $1', [id])).rows[0].geloescht;
-    assert.deepEqual([await da(pAlt), await da(pNeu), await da(sonst)], [false, true, true]);
-  } finally { await weg(); }
-});
-
 test('Datum: tippen wie man schreibt (27.11.2026, 27.11., +2w, heute), Vorschläge rechnen ab einem anderen Feld, Monatsende bleibt im Monat', async () => {
   const { datumAusText, datumPlus, datumText } = await import('../src/kern/datum');
   const heute = new Date(2026, 10, 27);

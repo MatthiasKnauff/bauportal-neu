@@ -268,11 +268,12 @@ def _inhaltstext(daten: bytes, endung: str) -> str:
     (erste 5 Seiten), Word, Excel, Mail, Text. Scans ohne Textebene bleiben leer."""
     if endung == "pdf":
         import pypdfium2 as pdfium
-        pdf = pdfium.PdfDocument(daten)
-        try:
-            return "\n".join(pdf[i].get_textpage().get_text_range() for i in range(min(5, len(pdf))))
-        finally:
-            pdf.close()
+        with _PDFIUM:
+            pdf = pdfium.PdfDocument(daten)
+            try:
+                return "\n".join(pdf[i].get_textpage().get_text_range() for i in range(min(5, len(pdf))))
+            finally:
+                pdf.close()
     if endung == "docx":
         import zipfile
         with zipfile.ZipFile(io.BytesIO(daten)) as z:
@@ -537,6 +538,11 @@ class Vorschau(Anfrage):
 
 
 VORSCHAU_GRENZE = 150 * 1024 * 1024   # größere Dateien bekommen kein Vorschaubild
+# pdfium (pypdfium2) ist nicht threadsicher: gleichzeitige Aufrufe aus mehreren Anfragen (z. B. vier Vorschaubilder auf einmal) brachten den
+# Dienst mit „double free“ zum Absturz (18.12.2026). Jeder Aufruf an pdfium läuft deshalb unter dieser einen Sperre – die Texterkennung
+# (tesseract) dazwischen nicht, sie braucht pdfium nicht.
+_PDFIUM = threading.RLock()
+
 _BILDER = {"jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff"}
 
 
@@ -548,13 +554,14 @@ def vorschaubild(daten: bytes, endung: str, breite: int) -> bytes:
     breite = max(64, min(1024, breite))
     if endung == "pdf":
         import pypdfium2 as pdfium
-        pdf = pdfium.PdfDocument(daten)
-        try:
-            seite = pdf[0]
-            b, _h = seite.get_size()
-            bild = seite.render(scale=min(4.0, breite / max(1.0, b))).to_pil()
-        finally:
-            pdf.close()
+        with _PDFIUM:
+            pdf = pdfium.PdfDocument(daten)
+            try:
+                seite = pdf[0]
+                b, _h = seite.get_size()
+                bild = seite.render(scale=min(4.0, breite / max(1.0, b))).to_pil()
+            finally:
+                pdf.close()
     elif endung in _BILDER:
         bild = Image.open(io.BytesIO(daten))
         bild.draft("RGB", (breite, breite * 4))   # JPEG gleich verkleinert dekodieren
@@ -626,18 +633,25 @@ def text_lesen(daten: bytes, endung: str) -> tuple[list[str], bool]:
     Image.MAX_IMAGE_PIXELS = 120_000_000
     if endung == "pdf":
         import pypdfium2 as pdfium
-        pdf = pdfium.PdfDocument(daten)
+        with _PDFIUM:
+            pdf = pdfium.PdfDocument(daten)
+            anzahl = len(pdf)
         seiten, ocr = [], False
         try:
-            for i in range(len(pdf)):
-                seite = pdf[i]
-                t = seite.get_textpage().get_text_range()
-                if (len(t.strip()) < 40 or _salat(t.split())) and i < OCR_SEITEN:   # Scan: keine Textebene oder nur Salat vom Kopierer
-                    b, _h = seite.get_size()
-                    t, ocr = _ocr(seite.render(scale=min(300 / 72, 2500 / max(1.0, b))).to_pil()), True
+            for i in range(anzahl):
+                with _PDFIUM:
+                    seite = pdf[i]
+                    t = seite.get_textpage().get_text_range()
+                    scan = (len(t.strip()) < 40 or _salat(t.split())) and i < OCR_SEITEN   # Scan: keine Textebene oder nur Salat vom Kopierer
+                    if scan:
+                        b, _h = seite.get_size()
+                        bild = seite.render(scale=min(300 / 72, 2500 / max(1.0, b))).to_pil()
+                if scan:
+                    t, ocr = _ocr(bild), True
                 seiten.append(t)
         finally:
-            pdf.close()
+            with _PDFIUM:
+                pdf.close()
         return seiten, ocr
     if endung in _BILDER:
         bild = ImageOps.exif_transpose(Image.open(io.BytesIO(daten)))
@@ -851,19 +865,23 @@ def woerter_lesen(daten: bytes, endung: str) -> tuple[list[dict], bool]:
     Image.MAX_IMAGE_PIXELS = 120_000_000
     if endung == "pdf":
         import pypdfium2 as pdfium
-        pdf = pdfium.PdfDocument(daten)
+        with _PDFIUM:
+            pdf = pdfium.PdfDocument(daten)
+            anzahl = min(len(pdf), SEITEN_GRENZE)
         seiten, ocr = [], False
         try:
-            for i in range(min(len(pdf), SEITEN_GRENZE)):
-                seite = pdf[i]
-                b, _h = seite.get_size()
-                bild = seite.render(scale=min(300 / 72, 2500 / max(1.0, b))).to_pil()
-                w = _pdf_woerter(seite)
+            for i in range(anzahl):
+                with _PDFIUM:
+                    seite = pdf[i]
+                    b, _h = seite.get_size()
+                    bild = seite.render(scale=min(300 / 72, 2500 / max(1.0, b))).to_pil()
+                    w = _pdf_woerter(seite)
                 if (sum(len(x[4]) for x in w) < 40 or _salat([x[4] for x in w])) and i < OCR_SEITEN:   # Scan: keine Textebene oder nur Salat vom Kopierer
                     w, ocr = _ocr_woerter(bild), True
                 seiten.append({"bild": _bild_b64(bild), "woerter": w})
         finally:
-            pdf.close()
+            with _PDFIUM:
+                pdf.close()
         return seiten, ocr
     if endung in _BILDER:
         bild = ImageOps.exif_transpose(Image.open(io.BytesIO(daten)))
@@ -1439,13 +1457,14 @@ def _docx_paket(seiten: list, inhalt: str, unterlegt: bool = True) -> bytes:
 
 def _briefbogen_seiten(daten: bytes) -> list:
     import pypdfium2 as pdfium
-    pdf = pdfium.PdfDocument(daten)
-    try:
-        if len(pdf) < 1:
-            raise Fehler("Das PDF hat keine Seite", 422)
-        return [_briefbogen_seite(pdf[i]) for i in range(min(2, len(pdf)))]
-    finally:
-        pdf.close()
+    with _PDFIUM:
+        pdf = pdfium.PdfDocument(daten)
+        try:
+            if len(pdf) < 1:
+                raise Fehler("Das PDF hat keine Seite", 422)
+            return [_briefbogen_seite(pdf[i]) for i in range(min(2, len(pdf)))]
+        finally:
+            pdf.close()
 
 
 def briefbogen_docx(daten: bytes, absender: str = "") -> tuple[bytes, bytes, bytes]:
@@ -1667,13 +1686,14 @@ def briefbogen_unterlegen(a: Unterlegen, x_schluessel: str | None = Header(defau
     import pypdfium2 as pdfium
     from pypdf import PdfReader, PdfWriter
     bb = _formular_pdf(a.briefbogen)
-    p = pdfium.PdfDocument(bb)
-    try:
-        if len(p) < 1:
-            raise Fehler("Der Briefbogen hat keine Seite", 422)
-        _png, kopf, fuss = _briefbogen_seite(p[0])
-    finally:
-        p.close()
+    with _PDFIUM:
+        p = pdfium.PdfDocument(bb)
+        try:
+            if len(p) < 1:
+                raise Fehler("Der Briefbogen hat keine Seite", 422)
+            _png, kopf, fuss = _briefbogen_seite(p[0])
+        finally:
+            p.close()
     oben, unten = round(max(45, kopf * 297 + 12)), round(max(20, (1 - fuss) * 297 + 12))
     if not a.pdf:
         return {"oben": oben, "unten": unten}

@@ -7,6 +7,7 @@ import { PAPIERKORB, aehnlicheOrdner, projektKuerzel } from '../kern/ablageordne
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import type { Menuepunkt } from './baukasten/kontextmenue';
+import type { AuswahlBefehl } from './baukasten/auswahl';
 import { OrdnerBaum, ordnerInhalt } from './dateien';
 import { lebende, schrittExtern, sicht } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
@@ -100,6 +101,16 @@ export function dateiMenue(o: DateiOrt, pfade: string[], oeffnen?: () => void, l
     { titel: 'Kopieren nach …', gesperrt: !!ro, tun: () => nach(o, pfade, 'kopieren') },
     { titel: 'Verschieben nach …', gesperrt: !!ro, tun: () => nach(o, pfade, 'verschieben') },
     { titel: 'Löschen', kuerzel: 'Entf', gefahr: true, gesperrt: !!ro, tun: () => loeschen(o, pfade) },
+  ];
+}
+/** Befehle für die Auswahlleiste (am Handy: lange tippen wählt, Entscheidung 18.12.2026) – dieselben Schritte wie im Kontextmenü, Löschen wie am PC
+ *  in den Papierkorb des Projektordners (30 Tage, Rückgängig). */
+export function dateiBefehle(o: DateiOrt): AuswahlBefehl[] {
+  const ro = () => nurLesen() || undefined;
+  return [
+    { titel: 'Kopieren nach …', gesperrt: ro, tun: (ids) => nach(o, ids, 'kopieren') },
+    { titel: 'Verschieben nach …', gesperrt: ro, tun: (ids) => nach(o, ids, 'verschieben') },
+    { titel: 'Löschen', gefahr: true, gesperrt: ro, tun: (ids) => loeschen(o, ids) },
   ];
 }
 /** Kontextmenü an einem Ordner im Baum */

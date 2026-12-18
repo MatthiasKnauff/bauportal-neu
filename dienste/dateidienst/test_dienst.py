@@ -203,6 +203,12 @@ def main() -> None:
         r = c.post("/vorschau", json={**v, "pfad": "2026-01 Haus A/Foto.jpg"}, headers=k)
         assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg", r.text
         assert Image.open(io.BytesIO(r.content)).size == (200, 150)
+        # viele Vorschaubilder gleichzeitig (18.12.2026): pdfium ist nicht threadsicher – ohne Sperre stürzte der Dienst ab („double free“)
+        pdf_bytes = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tests", "daten", "anlage_i_2.pdf"), "rb").read()   # ein echtes PDF – ein leeres stürzt auch ohne Sperre selten ab
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(8) as pool:
+            bilder = list(pool.map(lambda _i: dienst.vorschaubild(pdf_bytes, "pdf", 160), range(200)))
+        assert all(b[:2] == b"\xff\xd8" for b in bilder)
         r = c.post("/vorschau", json={**v, "pfad": "2026-01 Haus A/Plan.pdf"}, headers=k)
         assert r.status_code == 200 and Image.open(io.BytesIO(r.content)).size[0] == 200, r.text
         assert c.post("/vorschau", json={**v, "pfad": "2026-01 Haus A/Pläne/Grundriss EG.pdf"}, headers=k).status_code == 422, "kaputtes PDF"

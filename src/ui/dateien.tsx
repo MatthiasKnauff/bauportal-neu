@@ -12,10 +12,11 @@ import { base64 } from './baukasten/dateiwahl';
 import { ablageZiel, setAblageZiel } from './dokumentablage';
 import { anzahlMelden } from './ansichtanzahl';
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from 'solid-js';
-import { auswahlAnlegen } from './baukasten/auswahl';
-import { dateiMenue, dateiTaste, imPapierkorb, neuerOrdner, ordnerMenue, zugDarf, zugFallen, zugStart, type DateiOrt } from './dateiaktionen';
+import { Auswahlleiste, auswahlAnlegen } from './baukasten/auswahl';
+import { dateiBefehle, dateiMenue, dateiTaste, imPapierkorb, neuerOrdner, ordnerMenue, zugDarf, zugFallen, zugStart, type DateiOrt } from './dateiaktionen';
 import { appOeffnen } from './sprung';
 import { createStore } from 'solid-js/store';
+import { handy } from './unterbau/geraet';
 import type { Zeile } from '../kern/befehl';
 import type { ObjektModell } from '../kern/modell';
 
@@ -116,7 +117,7 @@ const FORM = 'bp.dateien.form';
 const GROESSEN: { form: Exclude<Form, 'liste'>; titel: string; breite: number }[] = [{ form: 's', titel: 'Klein', breite: 120 }, { form: 'm', titel: 'Mittel', breite: 180 }, { form: 'l', titel: 'Groß', breite: 280 }];
 const [form, setFormRoh] = createSignal<Form>((() => { try { const f = localStorage.getItem(FORM); return f === 's' || f === 'm' || f === 'l' || f === 'liste' ? f : 'm'; } catch { return 'm'; } })());   // ab Werk Kacheln M (wie bisher)
 const setForm = (f: Form) => { setFormRoh(f); merkenText(FORM, f); };
-const kachelBreite = () => GROESSEN.find((g) => g.form === form())?.breite ?? 180;
+const kachelBreite = () => (handy() ? 120 : GROESSEN.find((g) => g.form === form())?.breite ?? 180);   // am Handy Zeilen mit kleinem Bild
 /** Knöpfe „Liste“ und „Kacheln“ (mit Größe) für die Menüleiste – in beiden Dateiansichten gleich. */
 const formKnoepfe = (): Knopf[] => [
   { titel: 'Liste', zeichen: 'tabelle', gruppe: 'Ansicht', an: form() === 'liste', tun: () => setForm('liste') },
@@ -127,16 +128,17 @@ export const vorschauAdresse = (projekt: string, pfad: string, geaendert: string
   `/api/ablage/vorschau?projekt=${projekt}&pfad=${encodeURIComponent(pfad)}&geaendert=${encodeURIComponent(geaendert)}&breite=${breite}`;
 /** Eine Kachel: Vorschaubild (oder bei anderen Arten die Endung groß), darunter der Name. */
 /** Stellschrauben: zeichen statt der Endung (z. B. 📄 für PDF), unterzeile unter dem Namen (z. B. Größe · Datum), folgt: Vorschaubild kommt noch. */
-export function DateiKachel(p: { name: string; ordner?: boolean; vorschau?: string; folgt?: (el: HTMLElement) => void; zeichen?: string; unterzeile?: string }) {
+/** zeile: als Zeile mit kleinem Vorschaubild links (am Handy, Entscheidung 18.12.2026) */
+export function DateiKachel(p: { name: string; ordner?: boolean; vorschau?: string; folgt?: (el: HTMLElement) => void; zeichen?: string; unterzeile?: string; zeile?: boolean; titel?: JSX.Element }) {
   const [fehlt, setFehlt] = createSignal(false);
   return (
-    <figure class="datei-kachel" title={p.name}>
+    <figure class="datei-kachel" classList={{ zeile: !!p.zeile }} title={p.name}>
       <Show when={p.vorschau && !fehlt()} fallback={<div class="datei-kachel-art" classList={{ ordner: !!p.ordner, zeichen: !!p.zeichen }} ref={(el) => p.folgt?.(el)}>{p.ordner ? '▤' : p.zeichen ?? (endung(p.name).toUpperCase() || 'Datei')}
         <Show when={p.folgt}><span class="datei-kachel-folgt">Vorschau folgt</span></Show></div>}>
         <img src={p.vorschau} alt="" loading="lazy" decoding="async" onError={() => setFehlt(true)} />
       </Show>
-      <figcaption>{p.name}</figcaption>
-      <Show when={p.unterzeile}><small class="datei-kachel-unter">{p.unterzeile}</small></Show>
+      <figcaption>{p.titel ?? p.name}<Show when={p.zeile && p.unterzeile}><small class="datei-kachel-unter">{p.unterzeile}</small></Show></figcaption>
+      <Show when={!p.zeile && p.unterzeile}><small class="datei-kachel-unter">{p.unterzeile}</small></Show>
     </figure>
   );
 }
@@ -192,7 +194,7 @@ export function DateienAnsicht() {
         baum={<Baum titel="Ordner" knoten={knoten()} gewaehlt={pfad()} onWahl={gehe} onAuf={(id) => void hole(id)} symbol={() => '▤'} knotenMenue={(k) => [{ titel: 'Öffnen', tun: () => gehe(k.id) }]} />}
         inhalt={
           <Show when={!stoerung()} fallback={<Mittetext text={stoerung()} />}>
-            <Show when={form() === 'liste'} fallback={
+            <Show when={form() === 'liste' && !handy()} fallback={
               <Kacheln zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer={ordner[pfad()] ? 'Dieser Ordner ist leer.' : 'Ordner wird gelesen …'}
                 onWahl={(id) => setGewaehlt(id)} onOeffnen={() => { const e = eintrag(gewaehlt()); if (e?.ordner) gehe(pfad() ? `${pfad()}/${e.name}` : e.name); else if (e) rahmen.detailsZeigen(); }}
                 onDoppelklick={(z) => { const e = eintrag(z.id); if (e && !e.ordner) zeigen(e.name); }}
@@ -377,7 +379,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
   const daFragen = async (L: D[]) => { const id = pid(); if (!id || !L.length) return;
     for (let i = 0; i < L.length; i += 400) { const r = await ruf<{ da: string[] }>('/api/ablage/vorschau/da', { projekt: id, breite: vb(), dateien: L.slice(i, i + 400).map((d) => ({ pfad: d.pfad, geaendert: d.geaendert })) }).catch(() => ({ da: [] }));
       if (r.da.length) setBereit(new Set([...bereit(), ...r.da.map(schl)])); } };
-  createEffect(on(() => [zeilen(), vb()] as const, () => { if (form() === 'liste') return; void daFragen(zeilen().map((z) => nachPfad().get(z.id)!).filter((d) => d && mitBild(d.pfad) && !bereit().has(schl(d.pfad)))); }));
+  createEffect(on(() => [zeilen(), vb()] as const, () => { if (form() === 'liste' && !handy()) return; void daFragen(zeilen().map((z) => nachPfad().get(z.id)!).filter((d) => d && mitBild(d.pfad) && !bereit().has(schl(d.pfad)))); }));
   let gesehen = new Set<string>(), sicht: IntersectionObserver | undefined, bald: ReturnType<typeof setTimeout> | undefined, runden = 0;
   const melden = () => { const L = [...gesehen].map((x) => nachPfad().get(x)).filter((d): d is D => !!d && !bereit().has(schl(d.pfad))); gesehen = new Set(); const id = pid(); if (!id || !L.length) return;
     void ruf('/api/ablage/vorschau/wunsch', { projekt: id, breite: vb(), dateien: L.map((d) => ({ pfad: d.pfad, geaendert: d.geaendert })) }).then(() => { runden = 0; nachsehen(L); }, () => undefined); };
@@ -414,24 +416,26 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
                 <div class="auswahl segment klein" role="radiogroup" aria-label="Zeitraum"><For each={ZEITEN}>{([k, t]) =>
                   <button type="button" role="radio" aria-checked={zeitraum() === k} classList={{ aktiv: zeitraum() === k }} onClick={() => zeitWahl(k)}>{t}</button>}</For></div>
                 <button type="button" class="chip" classList={{ aktiv: !unter() }} title="Umschalten: mit Unterordnern ↔ nur dieser Ordner" onClick={() => { setUnter(!unter()); merken('alle.unter', unter()); setMehr(0); }}>{unter() ? 'mit Unterordnern' : 'nur dieser Ordner'}</button>
-                <div class="auswahl segment klein al-gr" role="radiogroup" aria-label="Größe">
+<Show when={!handy()}>                <div class="auswahl segment klein al-gr" role="radiogroup" aria-label="Größe">
                   <button type="button" role="radio" aria-checked={form() === 'liste'} classList={{ aktiv: form() === 'liste' }} onClick={() => setForm('liste')}>☰ Liste</button>
-                  <For each={GROESSEN}>{(g) => <button type="button" role="radio" aria-checked={form() === g.form} classList={{ aktiv: form() === g.form }} title={g.titel} onClick={() => setForm(g.form)}>{g.form.toUpperCase()}</button>}</For></div>
+                  <For each={GROESSEN}>{(g) => <button type="button" role="radio" aria-checked={form() === g.form} classList={{ aktiv: form() === g.form }} title={g.titel} onClick={() => setForm(g.form)}>{g.form.toUpperCase()}</button>}</For></div></Show>
                 <span class="al-stand"><span class="zaehler">{`${treffer().length === alle().length ? alle().length : `${treffer().length} von ${alle().length}`} Dateien${daten()!.abgeschnitten ? ' – sehr viele, nicht alle eingelesen' : ''}${standText()}`}</span>
                   <button type="button" class="link-knopf" title="Die Liste wird mit dem Abgleich regelmäßig eingelesen – hier jetzt neu lesen" onClick={() => void laden(true)}>Neu einlesen</button></span>
               </div>
               <Show when={form() === 'liste'} fallback={
-                <Kacheln ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer="Keine Dateien zu diesen Filtern." gruppe={(z) => zeitGruppe(String(z.werte.geaendert))} onWahl={(id) => setGewaehlt(id)}
+                <Kacheln alsZeilen={handy()} ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer="Keine Dateien zu diesen Filtern." gruppe={(z) => zeitGruppe(String(z.werte.geaendert))} onWahl={(id) => setGewaehlt(id)}
                   auswahl={auswahl} auswahlMenue={(e) => zeigeMenue(e, dateiMenue(ort(), [...auswahl.ids()]))} name={(z) => String(z.werte.name)}
                   zeilenMenue={(z) => dateiMenue(ort(), [z.id], () => zeigen(z.id), () => { location.href = adresse(z.id, true); })} onOeffnen={() => rahmen.detailsZeigen()} onDoppelklick={(z) => zeigen(z.id)}
-                  inhalt={(z) => <DateiKachel name={String(z.werte.name)} zeichen={ART_ZEICHEN[nachPfad().get(z.id)?.art ?? 'andere']}
-                    unterzeile={kachelBreite() > 160 ? `${groesse(Number(z.werte.groesse ?? 0))} · ${new Date(String(z.werte.geaendert)).toLocaleDateString('de-DE')}` : undefined} vorschau={mitBild(z.id) && bereit().has(schl(z.id)) ? vorschauAdresse(pid()!, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} folgt={mitBild(z.id) && !bereit().has(schl(z.id)) ? folgt(z.id) : undefined} />} />}>
+                  inhalt={(z) => <DateiKachel zeile={handy()} name={String(z.werte.name)} zeichen={ART_ZEICHEN[nachPfad().get(z.id)?.art ?? 'andere']}
+                    unterzeile={handy() || kachelBreite() > 160 ? `${groesse(Number(z.werte.groesse ?? 0))} · ${new Date(String(z.werte.geaendert)).toLocaleDateString('de-DE')}` : undefined} vorschau={mitBild(z.id) && bereit().has(schl(z.id)) ? vorschauAdresse(pid()!, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} folgt={mitBild(z.id) && !bereit().has(schl(z.id)) ? folgt(z.id) : undefined} />} />}>
               <Tabelle ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} modell={ALLE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest onWahl={(id) => { setGewaehlt(id); if (id) rahmen.detailsZeigen(); }}
                 onOeffnen={(z) => zeigen(z.id)} leer="Keine Dateien zu diesen Filtern."
                 zelle={(f, z) => (f.name === 'groesse' ? groesse(Number(z.werte.groesse)) : f.name === 'geaendert' ? zeit(String(z.werte.geaendert)) : String(z.werte[f.name] ?? ''))}
                 auswahl={auswahl} auswahlMenue={(e) => zeigeMenue(e, dateiMenue(ort(), [...auswahl.ids()]))}
                 zeilenMenue={(z) => dateiMenue(ort(), [z.id], () => zeigen(z.id), () => { location.href = adresse(z.id, true); })} />
               </Show>
+              {/* am Handy (Entscheidung 18.12.2026): lange tippen wählt – unten die Leiste mit Kopieren, Verschieben, Löschen */}
+              <Show when={handy()}><Auswahlleiste auswahl={auswahl} reihe={() => zeilen().map((z) => z.id)} befehle={dateiBefehle(ort())} /></Show>
               <Show when={sortiert().length > zeilen().length}><p class="al-mehr"><button type="button" class="knopf" onClick={() => setMehr(mehr() + 1)}>Weitere {Math.min(SCHRITT, sortiert().length - zeilen().length)} von {sortiert().length - zeilen().length} zeigen</button></p></Show>
             </Show>
           </Show>

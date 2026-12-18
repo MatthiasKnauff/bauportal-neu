@@ -20,8 +20,11 @@ import { FilterLinks, Filtersuche, type FilterArt } from './baukasten/filterkaes
 import { Rahmen, type RahmenSteuer } from './baukasten/rahmen';
 import { Tabelle } from './baukasten/tabelle';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { auswahlAnlegen } from './baukasten/auswahl';
-import { DateiKarte, vorschauAdresse } from './dateien';
+import { Auswahlleiste, auswahlAnlegen } from './baukasten/auswahl';
+import { Kacheln } from './baukasten/kacheln';
+import { handy } from './unterbau/geraet';
+import { dateiBefehle } from './dateiaktionen';
+import { DateiKachel, DateiKarte, vorschauAdresse } from './dateien';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dateiZiel } from '../kern/skizze';
 import { zeichnerVon } from './baukasten/skizze';
@@ -174,6 +177,8 @@ export function PlaeneAnsicht(): JSX.Element {
     planart: z.p.planartName, geschoss: z.p.geschoss || z.p.lfd, variante: z.p.variante, cad: z.s.cad.length ? String(z.s.cad.length) : '',
     markiert: markiert(z.s).map((x) => x.name).join(', '), staende: z.alt ? 'älterer Stand' : String(Math.max(0, z.p.staende.filter((s) => s.pdf).length - 1) || '') } }; }
   const zeilen = createMemo((): Zeile[] => treffer().map(zeileVon));
+  /** die PDFs der gewählten Pläne (Stand der Zeile) – für Löschen, Kopieren, Verschieben */
+  const pdfPfade = (ids: string[]) => ids.flatMap((id) => { const x = nachId().get(id); return x?.s.pdf ? [x.s.pdf.pfad] : []; });
   // Sprung auf einen Plan (Pfad seines PDFs, z. B. wer als Eingeladene:r den Plan verlässt, 18.12.2026): die Zeile wählen, sobald die Liste da ist
   createEffect(() => { if (!alleZeilen().length) return; const s = sprungAbholen('plan_liste'); if (!s) return;
     const z = untrack(alleZeilen).find((x) => x.s.pdf?.pfad === s.id); if (z) { setGewaehlt(z.id); if (!s.still) queueMicrotask(() => rahmen.detailsZeigen()); } });
@@ -310,13 +315,25 @@ export function PlaeneAnsicht(): JSX.Element {
                 <div class="al-leiste pl-knoepfe"><For each={(['phase', 'planart'] as const).flatMap((k) => abschnitte().find((a) => a.titel === TITEL[k])?.eintraege.map((e) => ({ k, ...e })) ?? [])}>{(e) => {
                   const w = e.id.slice(e.k.length + 1);
                   return <button type="button" class="chip" classList={{ aktiv: werteIn(bed(), e.k).includes(w) }} title={`${TITEL[e.k]}: ${w}`} onClick={() => setBed(umschalten(bed(), e.k, w))}>{w} <small>{e.anzahl}</small></button>; }}</For></div>
-                <Tabelle zeileDateien={aufPlan} modell={PLAENE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest auswahl={auswahl} zelle={zelle} zeilenHoehe={84}
+<Show when={!handy()} fallback={
+                  // am Handy (Entscheidung 18.12.2026): Zeilen mit Vorschaubild der ersten Seite, Index, Nummer · Phase · Gewerk · Datum; lange tippen wählt
+                  <Kacheln alsZeilen zeilen={zeilen()} gewaehlt={gewaehlt()} auswahl={auswahl} name={(z) => String(z.werte.titel)} breite={120}
+                    leer={alleZeilen().length ? 'Keine Pläne zu diesen Filtern.' : 'Im Projektordner sind keine Pläne.'} onWahl={(id) => setGewaehlt(id)} onOeffnen={() => rahmen.detailsZeigen()}
+                    inhalt={(z) => { const x = nachId().get(z.id)!; return <DateiKachel zeile name={x.p.titel} zeichen="PDF"
+                      titel={<span><Show when={!x.p.frei && x.s.index}><span class="pl-idx">{x.s.index}</span> </Show>{x.alt ? `älterer Stand · ${x.p.titel}` : x.p.titel}</span>}
+                      vorschau={x.s.pdf ? vorschauAdresse(projekt()!.id, x.s.pdf.pfad, x.s.pdf.geaendert, 160) : undefined}
+                      unterzeile={[x.p.frei ? 'ohne Plannummer' : [x.p.kennung, x.p.nr].filter(Boolean).join(' '), x.p.phaseName, x.p.gewerk, x.s.pdf ? datum(x.s.pdf.geaendert) : '', markiert(x.s).length ? '📌 markiert' : '', versendet(x.s).length ? '✓ versendet' : ''].filter(Boolean).join(' · ')} />; }} />}>
+                                <Tabelle zeileDateien={aufPlan} modell={PLAENE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest auswahl={auswahl} zelle={zelle} zeilenHoehe={84}
                   filter={spaltenText()} onFilter={(f, t) => setSpaltenText({ ...spaltenText(), [f]: t })}
                   onFilterFest={(f, t) => { if (t.trim()) setBed(enthaeltDazu(bed(), `f:${f}`, t)); setSpaltenText({ ...spaltenText(), [f]: '' }); }}
                   filterWerte={(f) => [...new Set(alleZeilen().map((z) => spalteWert(z, f.name)))]}
                   zeilenKlasse={(r) => ({ 'pl-alt': !!nachId().get(r.id)?.alt })}
                   onWahl={(id) => { setGewaehlt(id); if (id) rahmen.detailsZeigen(); }}
                   leer={alleZeilen().length ? 'Keine Pläne zu diesen Filtern.' : 'Im Projektordner sind keine Pläne nach der Plannummerierung (z. B. „A526 5.1.1.2 INDEX B Grundriss EG.pdf“) und keine PDFs.'} />
+                </Show>
+                <Show when={handy()}><Auswahlleiste auswahl={auswahl} reihe={() => zeilen().map((z) => z.id)} befehle={[
+                  { titel: 'Versenden …', gesperrt: () => (darf('nachricht', 'schreiben') ? undefined : 'Zum Versenden fehlt dir das Recht'), tun: () => senden('plaene') },
+                  ...dateiBefehle({ projekt: projekt()!.id, nachher: () => void laden(true) }).map((b) => ({ ...b, tun: (ids: string[]) => b.tun?.(pdfPfade(ids)) }))]} /></Show>
                 <Show when={auswahl.anzahl()}>
                   <div class="hinweis-kasten pl-wahl">
                     <span><b>{auswahl.anzahl()} {auswahl.anzahl() === 1 ? 'Plan' : 'Pläne'} gewählt</b> · {groesse(groesseGesamt())}</span>

@@ -1004,9 +1004,10 @@ body.ausserhalb { margin: 0; height: 100vh; overflow: hidden; background: var(--
 /* gewählter Knopf: Mitte = NICHT umschalten, ✕ = herausnehmen; NICHT durchgestrichen (05.12.2026) */
 .personenwahl-chip { display: inline-flex; align-items: stretch; }
 /* Personen so groß wie der Knopf „＋ Person …“ daneben (Chip-Größe, 18.12.2026) – nicht in der großen Größe der übrigen Auswahl */
-.personenwahl { --wahl-hoehe: calc(26 * var(--px)); --wahl-abstand: calc(4 * var(--px)); } .personenwahl button { font-size: calc(13 * var(--px)); }
+.personenwahl { --wahl-hoehe: calc(30 * var(--px)); --wahl-abstand: calc(4 * var(--px)); } .personenwahl button { font-size: calc(13 * var(--px)); }   /* so hoch wie der Chip „＋ Person …“ (30 px) */
 .auswahl.personenwahl .personenwahl-chip > button:first-child { padding-left: calc(10 * var(--px)); }
-.auswahl .personenwahl-chip > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: calc(6 * var(--px)); }
+.auswahl .personenwahl-chip > button:first-child:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: calc(6 * var(--px)); }   /* eckig nur, wenn das ✕ folgt – ein fester Name ist ganz rund */
+.auswahl .personenwahl-chip > button:only-child { padding-right: calc(12 * var(--px)); }
 .auswahl .personenwahl-chip > .personenwahl-weg { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; padding: 0 calc(8 * var(--px)); }
 .auswahl .personenwahl-chip.nicht > button:first-child, .auswahl button.nicht { text-decoration: line-through; background: var(--wahl-hg); color: var(--gefahr); border-color: currentColor; }
 .auswahl .personenwahl-chip > button:first-child:disabled:not(.nicht) { cursor: default; opacity: 1; }   /* so groß wie der Inhalt (Stellschraube passend) */
@@ -3993,3 +3994,12 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .ke-person, .ke-rest { margin-top: calc(10 * var(--px)); padding: calc(8 * var(--px)); border: 1px dashed var(--gefahr); border-radius: calc(8 * var(--px)); }
 .ke-person { display: flex; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; } .ke-rest > div { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin-top: calc(6 * var(--px)); }
 .ke-rest > b { color: var(--gefahr); font-size: calc(12.5 * var(--px)); }
+/* Datei als Zeile (am Handy, 18.12.2026): kleines Vorschaubild links, Name und Angaben rechts – eine Zeile je Datei bzw. Plan */
+.datei-kachel.zeile { flex-direction: row; align-items: center; gap: calc(10 * var(--px)); min-width: 0; }
+.datei-kachel.zeile img, .datei-kachel.zeile .datei-kachel-art { flex: none; width: calc(48 * var(--px)); height: calc(52 * var(--px)); aspect-ratio: auto; font-size: calc(12 * var(--px)); }
+.datei-kachel.zeile .datei-kachel-folgt { display: none; }
+.datei-kachel.zeile figcaption { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: calc(2 * var(--px)); font-size: calc(14.5 * var(--px)); font-weight: 600; -webkit-line-clamp: unset; }
+.datei-kachel.zeile .datei-kachel-unter { margin: 0; font-weight: 400; font-size: calc(12 * var(--px)); }
+.kachelliste.als-zeilen { gap: 0; padding: 0; } .kachelliste.als-zeilen .kachelliste-eintrag { border-radius: 0; border-width: 0 0 1px; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
+.kachelliste.als-zeilen .kachelliste-eintrag.mit-haken { padding-left: calc(10 * var(--px)); } .kachelliste.als-zeilen .kachelliste-eintrag > .auswahl-haken { display: none; }
+.kachelliste.als-zeilen .kachelliste-eintrag.markiert .auswahl-haken { display: block; position: static; float: left; margin: calc(14 * var(--px)) calc(8 * var(--px)) 0 0; }
