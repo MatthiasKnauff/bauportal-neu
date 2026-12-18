@@ -25,38 +25,52 @@ const betreffVon = (b: Briefdaten): string => {
   return bezug === 'aenderung' ? `Änderungsantrag zum Bauantrag${vom ? ` ${vom}` : ''}` : bezug === 'ergaenzung' ? `Ergänzung zum Bauantrag${vom ? ` ${vom}` : ''}` : VERFAHREN[s(b.antrag.verfahren) || 'baugenehmigung']!;
 };
 
-/** Anschreiben an die Bauherrschaft: begleitet ihre Ausfertigung des Antrags. */
+/** Anschreiben an die Bauherrschaft: begleitet ihre Ausfertigung des Antrags (Aufbau wie bisher: Betreff „Verfahren – Vorhaben“, Grundstück darunter). */
 export function briefBauherrschaft(b: Briefdaten): { betreff: string; zeilen: string[] } {
-  const vorhaben = s(b.antrag.bezeichnung) || s(b.projekt.beschreibung) || s(b.projekt.name), gs = grundstueckVon(b.projekt), betreff = betreffVon(b);
-  return { betreff, zeilen: [
-    `Bauvorhaben: ${vorhaben}`, ...(gs ? [`Grundstück: ${gs}`] : []), '',
-    'Guten Tag,',
-    `anbei erhalten Sie ${betreff.startsWith('Ergänzung') ? 'die' : 'den'} ${betreff}, wie ${betreff.startsWith('Ergänzung') ? 'sie' : 'er'} bei der Bauaufsicht eingereicht wird – eine Ausfertigung für Ihre Unterlagen.`,
+  const vorhaben = s(b.antrag.bezeichnung) || s(b.projekt.beschreibung) || s(b.projekt.name), gs = grundstueckVon(b.projekt), verf = betreffVon(b);
+  const ihn = verf.startsWith('Ergänzung') ? ['die', 'sie'] : ['den', 'er'];
+  return { betreff: [verf, vorhaben].filter(Boolean).join(' – '), zeilen: [
+    ...(gs ? [gs, ''] : []),
+    'Guten Tag,', '',
+    `anbei erhalten Sie ${ihn[0]} ${verf} für das Vorhaben „${vorhaben || '–'}“${gs ? ` auf dem Grundstück ${gs}` : ''}, wie ${ihn[1]} bei der Bauaufsicht eingereicht wird – eine Ausfertigung für Ihre Unterlagen.`, '',
     'Bitte prüfen Sie die Unterlagen und unterschreiben Sie dort, wo es vorgesehen ist. Für Rückfragen stehen wir Ihnen gern zur Verfügung.',
   ] };
 }
 
-/** Betreff und Text des Anschreibens – reine Rechnung. */
+/** Betreff und Text des Anschreibens – reine Rechnung. Aufbau wie im bisherigen Bauportal (18.12.2026 übernommen): Betreff „Verfahren –
+ *  Vorhaben“, darunter das Grundstück; der Text nennt Vorhaben und Grundstück, bei einer Ergänzung die nachgereichten Unterlagen, bei einer
+ *  Änderung, was sich ändert. Die Anlagen stehen nach Gruß und Unterschrift (anlagenZeilen). */
 export function brief(b: Briefdaten): { betreff: string; zeilen: string[]; anlagen: { nr: number; titel: string; stand: string }[] } {
   const a = b.antrag, p = b.projekt, bezug = s(a.bezug) || 'neu';
   const verfahren = VERFAHREN[s(a.verfahren) || 'baugenehmigung']!;
-  const betreff = betreffVon(b);
   const vorhaben = s(a.bezeichnung) || s(p.beschreibung) || s(p.name);
-  const grundstueck = grundstueckVon(p);
-  const bh = s(b.bauherr?.name);
+  const betreff = [betreffVon(b), vorhaben].filter(Boolean).join(' – ');
+  const grundstueck = grundstueckVon(p), auf = `für das Vorhaben „${vorhaben || '–'}“${grundstueck ? ` auf dem Grundstück ${grundstueck}` : ''}`;
   const anlagen = BAUVORLAGEN.map((v) => ({ v, e: b.bauvorlagen.find((x) => x.schluessel === v.schluessel) }))
     .map(({ v, e }) => ({ titel: v.titel, stand: e?.stand ? String(e.stand) : v.schluessel === 'antrag' ? 'da' : '' }))
     .filter((x) => (bezug === 'ergaenzung' ? x.stand === 'nachgereicht' || x.stand === 'da' : x.stand === 'da' || x.stand === 'nachgereicht'))
     .map((x, i) => ({ nr: i + 1, titel: x.titel, stand: x.stand === 'nachgereicht' ? (bezug === 'ergaenzung' ? 'liegt bei (nachgereicht)' : 'wird nachgereicht') : 'liegt bei' }));
+  const n = ausfertigungen(a).behoerde, verf = verfahren, nach = anlagen.filter((x) => x.stand === 'liegt bei (nachgereicht)');   // bei der Ergänzung: was nachgereicht wird
   const zeilen = [
-    `Bauvorhaben: ${vorhaben}`, ...(grundstueck ? [`Grundstück: ${grundstueck}`] : []), ...(bh ? [`Bauherrschaft: ${bh}`] : []), '',
-    'Sehr geehrte Damen und Herren,',
-    bezug === 'aenderung' ? `namens und im Auftrag der Bauherrschaft beantragen wir die Änderung des oben genannten Vorhabens.${s(a.aenderung) ? ` Es ändert sich: ${s(a.aenderung)}` : ''}`
-      : bezug === 'ergaenzung' ? 'namens und im Auftrag der Bauherrschaft reichen wir zum oben genannten Antrag die folgenden Unterlagen nach.'
-        : `namens und im Auftrag der Bauherrschaft reichen wir hiermit den ${verfahren.replace(/^Antrag/, 'Antrag')} für das oben genannte Vorhaben ein.`,
-    `${bezug === 'aenderung' ? 'Die geänderten Bauvorlagen liegen' : bezug === 'ergaenzung' ? 'Die Unterlagen liegen' : 'Die Bauvorlagen liegen'} in ${ausfertigungen(a).behoerde}-facher Ausfertigung bei; die Anlagen sind unten aufgeführt. Für Rückfragen stehen wir Ihnen gern zur Verfügung.`,
+    ...(grundstueck ? [grundstueck, ''] : []),
+    'Sehr geehrte Damen und Herren,', '',
+    bezug === 'aenderung' ? `im Auftrag der Bauherrschaft überreichen wir Ihnen zum ${betreffVon(b).replace(/^Änderungsantrag zum /, '')} ${auf} einen Änderungsantrag.`
+      : bezug === 'ergaenzung' ? `zum ${betreffVon(b).replace(/^Ergänzung zum /, '')} ${auf} reichen wir im Auftrag der Bauherrschaft folgende Unterlagen nach:`
+        : `im Auftrag der Bauherrschaft überreichen wir Ihnen den ${verf} ${auf}.`,
+    ...(bezug === 'ergaenzung' ? ['', ...((nach.length ? nach : anlagen).map((x) => `– ${x.titel}`).concat(anlagen.length ? [] : ['– …']))] : []),
+    ...(bezug === 'aenderung' && s(a.aenderung) ? ['', `Geändert wird: ${s(a.aenderung)}`] : []), '',
+    bezug === 'aenderung' ? `Die geänderten Bauvorlagen liegen in ${n}-facher Ausfertigung bei; alle übrigen Bauvorlagen gelten unverändert. Für Rückfragen stehen wir Ihnen gern zur Verfügung.`
+      : bezug === 'ergaenzung' ? `Die Unterlagen liegen in ${n}-facher Ausfertigung bei. Für Rückfragen stehen wir Ihnen gern zur Verfügung.`
+        : `Die Bauvorlagen liegen in ${n}-facher Ausfertigung bei; eine Aufstellung finden Sie unten. Für Rückfragen stehen wir Ihnen gern zur Verfügung.`,
   ];
   return { betreff, zeilen, anlagen };
+}
+
+/** Die Anlagen unter der Unterschrift (wie bisher): Überschrift mit den Ausfertigungen, was beiliegt, darunter fett „Wird nachgereicht: …“. */
+export function anlagenZeilen(b: Briefdaten): { titel: string; zeilen: { text: string; fett?: boolean }[] } {
+  const x = brief(b).anlagen, bei = x.filter((y) => y.stand !== 'wird nachgereicht'), nach = x.filter((y) => y.stand === 'wird nachgereicht');
+  return { titel: `Anlagen (Bauvorlagen in ${ausfertigungen(b.antrag).behoerde}-facher Ausfertigung)`,
+    zeilen: [...bei.map((y, i) => ({ text: `${i + 1}  ${y.titel}` })), ...(nach.length ? [{ text: `Wird nachgereicht: ${nach.map((y) => y.titel).join('; ')}`, fett: true }] : [])] };
 }
 
 /** Anschrift der Bauaufsicht in Zeilen. */
@@ -89,6 +103,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
   },
   'bauantrag.anlagen': {
     braucht: [{ objekt: 'projekt', feld: 'id', wert: 'projekt' }, { objekt: 'bauvorlage', feld: 'version', wert: 'version' }, { objekt: 'bauantrag', feld: 'version', wert: 'ursprung' }],
-    tabellen: (hole, e): DruckTabelle[] => { const b = brief(brieftabellen(hole, e)); return b.anlagen.length ? [{ spalten: [{ titel: 'Nr.', rechts: true }, { titel: 'Anlage' }, { titel: 'Stand' }], zeilen: b.anlagen.map((x) => ({ zellen: [String(x.nr), x.titel, x.stand] })) }] : []; },
+    tabellen: (hole, e): DruckTabelle[] => { const b = anlagenZeilen(brieftabellen(hole, e)); return b.zeilen.length ? [{ titel: b.titel, fliesstext: true, spalten: [{ titel: '' }],
+      zeilen: b.zeilen.map((z) => ({ zellen: [z.text], ...(z.fett ? { art: 'summe' as const } : {}) })) }] : []; },
   },
 };

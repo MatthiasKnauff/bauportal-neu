@@ -23,7 +23,7 @@ pruef(await a.locator('.platz-rechts').getByRole('button', { name: 'Eigenschafte
 await zeilen.filter({ hasText: 'Innenwände' }).first().click(); await a.waitForTimeout(500);
 let r = await rechts();
 pruef(/Anteil am LV/.test(r), 'Gliederungspunkt: Summe und Anteil am LV');
-pruef(/\d+\s+Innenwände/.test(r) && /Position hier/.test(r) && !/Position löschen/.test(r), 'Karte des Gliederungspunkts wie bisher: „OZ Bezeichnung“, „＋ Position hier“');
+pruef(/\d+\s+Innenwände/.test(r) && /Position hier/.test(r) && !/Position löschen/.test(r), 'Karte des Gliederungspunkts wie bisher: „OZ Bezeichnung“, „＋ Position hier“ – ' + r.replace(/\s+/g, ' ').slice(0, 300));
 await zeilen.filter({ hasText: 'Wände streichen' }).first().click({ button: 'right' }); await a.waitForTimeout(300);
 const km = await a.locator('.kontextmenue').innerText(); pruef(/Strg\+C/.test(km) && /Entf/.test(km), 'Kontextmenü mit Tastenkürzeln'); await a.keyboard.press('Escape');
 await leiste.getByRole('button', { name: 'Drucken' }).click(); await a.waitForTimeout(300);
@@ -59,9 +59,11 @@ pruef(/Massenermittlung/.test(t) && /Summe 01\.0010/.test(t), 'Massenermittlung 
 t = await pdf('ava.nachtragsempfehlung', nt.id, 'neu-ntempf');
 pruef(/Nachtragsempfehlung/.test(t) && /Entscheidung/.test(t), 'Nachtragsempfehlung');
 await a.getByRole('tab', { name: 'Aufträge', exact: true }).click(); await a.waitForTimeout(900);
-const lt = await leiste.innerText();
-pruef(/Protokoll/.test(lt) && /Auftragsschreiben/.test(lt) && /Vergabe aufheben/.test(lt) && /Nachtragsangebot/.test(lt), 'Aufträge: Protokoll, Auftragsschreiben, Vergabe aufheben, Nachtragsangebot');
-pruef(/mit Prüfablauf/.test(lt) && /Export/.test(lt), 'Aufträge: einfach/mit Prüfablauf, Export');
+// die Leiste klappt bei wenig Platz Gruppen zu Menüs zusammen – die Befehle stehen dann unter ihrem Gruppentitel (Knöpfe mit Namen)
+const da = async (n) => (await leiste.getByRole('button', { name: n }).count()) > 0 || (await leiste.locator(`[title*="${n}"], [aria-label*="${n}"]`).count()) > 0;
+const lt = (await Promise.all(['Protokoll', 'Auftragsschreiben', 'Vergabe aufheben', 'Nachtragsangebot', 'mit Prüfablauf', 'Export'].map(async (n) => [n, await da(n)]))).filter(([, d]) => !d).map(([n]) => n);
+pruef(!lt.slice(0, 4).some((n) => ['Protokoll', 'Auftragsschreiben', 'Vergabe aufheben', 'Nachtragsangebot'].includes(n)), 'Aufträge: Protokoll, Auftragsschreiben, Vergabe aufheben, Nachtragsangebot' + (lt.length ? ` – fehlt: ${lt.join(', ')}` : ''));
+pruef(!lt.includes('mit Prüfablauf') && !lt.includes('Export'), 'Aufträge: einfach/mit Prüfablauf, Export');
 await leiste.getByRole('button', { name: 'einfach' }).click(); await a.waitForTimeout(500);
 await a.locator('.lvt-zeilen .lvt-zeile').filter({ hasText: 'Neuer Nachtrag' }).first().click(); await a.waitForTimeout(600);
 r = await rechts(); pruef(!/Frist Prüfung/.test(r) && /Stand/.test(r), 'einfach: Akte ohne Prüfablauf-Felder');

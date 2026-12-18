@@ -169,6 +169,8 @@ export function GliederungUeberblick(p: { titel: Zeile }): JSX.Element {
   const warn = () => [g().ohneMenge ? `${g().ohneMenge} ${g().ohneMenge === 1 ? 'Position' : 'Positionen'} ohne Menge` : '', g().ohnePreis ? `${g().ohnePreis} ohne ${vergeben() ? 'Auftragspreis' : 'Einheitspreis'}` : ''].filter(Boolean);
   return (
     <Show when={p.titel.werte.art === 'titel'}><div class="lv-ueberblick">
+      {/* wie bisher „OZ Bezeichnung“ oben – der Kopf der Karte trägt in der Seitenleiste die Reiter */}
+      <h3 class="lvu-titel">{[String(p.titel.werte.oz ?? ''), String(p.titel.werte.kurztext ?? '')].filter(Boolean).join(' ')}</h3>
       <div class="lvu-kacheln">
         <div><small>Summe</small><b>{g().summe ? e0(g().summe) : '–'}</b></div>
         <div><small>Anteil am LV</small><b>{g().lvSumme ? `${pct(g().summe, g().lvSumme)} %` : '–'}</b></div>

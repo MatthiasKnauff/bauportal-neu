@@ -40,11 +40,16 @@ test('Bauantrag: Anschreiben – Betreff nach Art des Antrags, Anlagen mit Stand
   const p = { name: 'Haus M', strasse: 'Musterweg 1', plz: '45127', ort: 'Essen', gemarkung: 'Altenessen', flur: '3', flurstueck: '117' };
   const b = brief({ antrag: { verfahren: 'baugenehmigung', bezug: 'neu' }, projekt: p, bauherr: { name: 'Familie Muster' },
     bauvorlagen: [{ schluessel: 'lageplan', stand: 'da' }, { schluessel: 'statik', stand: 'nachgereicht' }, { schluessel: 'brandschutz', stand: 'entfaellt' }] });
-  assert.equal(b.betreff, 'Antrag auf Baugenehmigung');
-  assert.match(b.zeilen.join('\n'), /Grundstück: Musterweg 1, 45127 Essen · Gemarkung Altenessen, Flur 3, Flurstück 117/);
+  assert.equal(b.betreff, 'Antrag auf Baugenehmigung – Haus M');   // wie bisher: Verfahren – Vorhaben, das Grundstück darunter
+  assert.equal(b.zeilen[0], 'Musterweg 1, 45127 Essen · Gemarkung Altenessen, Flur 3, Flurstück 117');
+  assert.match(b.zeilen.join('\n'), /überreichen wir Ihnen den Antrag auf Baugenehmigung für das Vorhaben „Haus M“ auf dem Grundstück Musterweg 1/);
   assert.deepEqual(b.anlagen.map((x) => [x.nr, x.titel, x.stand]), [[1, 'Antragsformular', 'liegt bei'], [2, 'Amtlicher Lageplan', 'liegt bei'], [3, 'Standsicherheitsnachweis', 'wird nachgereicht']]);
   const e = brief({ antrag: { bezug: 'ergaenzung' }, projekt: p, ursprung: { eingereicht_am: '2026-10-01', aktenzeichen: '63-123/26' }, bauvorlagen: [{ schluessel: 'statik', stand: 'nachgereicht' }] });
-  assert.equal(e.betreff, 'Ergänzung zum Bauantrag vom 01.10.2026, Az. 63-123/26');
+  assert.equal(e.betreff, 'Ergänzung zum Bauantrag vom 01.10.2026, Az. 63-123/26 – Haus M');
+  assert.match(e.zeilen.join('\n'), /folgende Unterlagen nach:\n\n– Standsicherheitsnachweis/);
+  const { anlagenZeilen } = await import('../src/module/bauantrag/anschreiben');
+  const az = anlagenZeilen({ antrag: { verfahren: 'baugenehmigung', ausfertigungen: 3 }, projekt: p, bauvorlagen: [{ schluessel: 'lageplan', stand: 'da' }, { schluessel: 'statik', stand: 'nachgereicht' }] });
+  assert.deepEqual(az, { titel: 'Anlagen (Bauvorlagen in 2-facher Ausfertigung)', zeilen: [{ text: '1  Antragsformular' }, { text: '2  Amtlicher Lageplan' }, { text: 'Wird nachgereicht: Standsicherheitsnachweis', fett: true }] });
   // Ausfertigungen (wie bisher): die Zahl zählt alle Exemplare, eines davon geht an die Bauherrschaft – außer ohne ihr Anschreiben
   const { ausfertigungen, briefBauherrschaft } = await import('../src/module/bauantrag/anschreiben');
   assert.deepEqual(ausfertigungen({ ausfertigungen: 3 }), { insgesamt: 3, bauherrschaft: true, behoerde: 2 });
@@ -55,8 +60,8 @@ test('Bauantrag: Anschreiben – Betreff nach Art des Antrags, Anlagen mit Stand
   assert.match(brief({ antrag: { ausfertigungen: 4 }, projekt: p, bauvorlagen: [] }).zeilen.join('\n'), /in 3-facher Ausfertigung/);
   assert.match(e.zeilen.join('\n'), /Die Unterlagen liegen in 1-facher Ausfertigung bei/);
   const h = briefBauherrschaft({ antrag: { bezug: 'neu', bezeichnung: 'Neubau Einfamilienhaus' }, projekt: p, bauvorlagen: [] });
-  assert.equal(h.betreff, 'Antrag auf Baugenehmigung');
-  assert.match(h.zeilen.join('\n'), /anbei erhalten Sie den Antrag auf Baugenehmigung, wie er bei der Bauaufsicht eingereicht wird – eine Ausfertigung für Ihre Unterlagen/);
+  assert.equal(h.betreff, 'Antrag auf Baugenehmigung – Neubau Einfamilienhaus');
+  assert.match(h.zeilen.join('\n'), /anbei erhalten Sie den Antrag auf Baugenehmigung für das Vorhaben „Neubau Einfamilienhaus“ auf dem Grundstück Musterweg 1, 45127 Essen · Gemarkung Altenessen, Flur 3, Flurstück 117, wie er bei der Bauaufsicht eingereicht wird – eine Ausfertigung für Ihre Unterlagen/);
   assert.deepEqual(empfaenger({ name: 'Stadt Essen – Bauaufsicht', strasse: 'Lindenallee 10', plz: '45127', ort: 'Essen' }), ['Stadt Essen – Bauaufsicht', 'Lindenallee 10', '45127 Essen']);
 });
 
