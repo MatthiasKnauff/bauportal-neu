@@ -7,18 +7,27 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { KENNUNG } from '../kern/modell';
 import type { Modulregister } from '../kern/modul';
 import { imNetz } from '../kern/netz';
-import { nameZurNummer, telefonbuch, yealinkVerzeichnis, type KontaktZeile, type WegZeile } from '../kern/telefonbuch';
+import { nameZurNummer, telefonbuch, vorwahlAus, yealinkVerzeichnis, type KontaktZeile, type WegZeile } from '../kern/telefonbuch';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { pruefeBereich } from './bereich';
 import { tabelle, type Db } from './db';
 import { Ablehnung, befehlAusfuehren } from './protokoll';
 import { schluesselErzeugen, schluesselGilt } from './zugangsschluessel';
 
+declare module 'fastify' { interface FastifyRequest { telefonanlage?: { id: string; vorwahl: string } } }
+
+/** Ortsvorwahl der Anlage – leer: aus dem Telefon des Büros („0201 777861“ → 0201). */
+async function vorwahlDerAnlage(db: Db, eigene: unknown): Promise<string> {
+  const v = String(eigene ?? '').replace(/\D/g, '');
+  if (v) return v.startsWith('0') ? v : `0${v}`;
+  return vorwahlAus((await db.query(`select telefon from ${tabelle('buero')} where id = $1`, [BUERO_ID])).rows[0]?.telefon);
+}
+
 /** Das Telefonbuch aus allen Adressen (Kontakte, weitere Nummern, Ansprechpartner:innen). */
-export async function telefonbuchLaden(db: Db) {
+export async function telefonbuchLaden(db: Db, vorwahl = '') {
   const kontakte = (await db.query(`select id, name, ansprechpartner, telefon, mobil from ${tabelle('kontakt')} where not geloescht`)).rows as KontaktZeile[];
   const wege = (await db.query(`select kontakt, art, wert, bezeichnung, telefon, mobil from ${tabelle('kontaktweg')} where not geloescht and art in ('telefon', 'person')`)).rows as WegZeile[];
-  return telefonbuch(kontakte, wege);
+  return telefonbuch(kontakte, wege, vorwahl);
 }
 
 export function telefonRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
@@ -27,9 +36,10 @@ export function telefonRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const m = /^bpt_([0-9a-f-]{36})_([A-Za-z0-9_-]{20,})$/.exec(String((req.query as { schluessel?: unknown }).schluessel ?? ''));
     const netze = String((await e.db.query(`select coalesce(buero_netze, '') as n from ${tabelle('buero')} where id = $1`, [BUERO_ID])).rows[0]?.n ?? '');
     if (!imNetz(req.ip, netze)) return reply.code(403).type('text/plain; charset=utf-8').send('Nur aus dem Büronetz (Verwaltung → Büro & Standort)');
-    const da = m ? (await e.db.query(`select 1 from ${tabelle('telefonanlage')} where id = $1 and aktiv and not geloescht`, [m[1]])).rowCount : 0;
-    if (!m || !da || !(await schluesselGilt(e.db, `telefon.${m[1]}`, m[1]!, m[2]!)))
+    const a = m ? (await e.db.query(`select id, vorwahl from ${tabelle('telefonanlage')} where id = $1 and aktiv and not geloescht`, [m[1]])).rows[0] : undefined;
+    if (!m || !a || !(await schluesselGilt(e.db, `telefon.${m[1]}`, m[1]!, m[2]!)))
       return reply.code(401).type('text/plain; charset=utf-8').send('Schlüssel fehlt oder gilt nicht – in Verwaltung → Telefonanlage einen neuen erzeugen');
+    req.telefonanlage = { id: a.id, vorwahl: await vorwahlDerAnlage(e.db, a.vorwahl) };
   };
 
   // Neuer Schlüssel ersetzt den alten; er gilt, bis ein neuer erzeugt oder die Anlage ausgeschaltet wird
@@ -44,9 +54,11 @@ export function telefonRouten(app: FastifyInstance, e: { db: Db; register: Modul
   });
 
   // Name zur anrufenden Nummer – als reiner Text (FreePBX übernimmt die Antwort als Namen); leer, wenn niemand passt
-  app.get('/api/telefon/name', { preHandler: nurAnlage }, async (req, reply) =>
-    reply.type('text/plain; charset=utf-8').send(nameZurNummer(await telefonbuchLaden(e.db), (req.query as { nummer?: unknown }).nummer)));
+  app.get('/api/telefon/name', { preHandler: nurAnlage }, async (req, reply) => {
+    const v = req.telefonanlage!.vorwahl;
+    return reply.type('text/plain; charset=utf-8').send(nameZurNummer(await telefonbuchLaden(e.db, v), (req.query as { nummer?: unknown }).nummer, v));
+  });
   // Verzeichnis für die Yealink-Telefone; „suche“ filtert (am Telefon: …&suche=#SEARCH)
   app.get('/api/telefon/yealink.xml', { preHandler: nurAnlage }, async (req, reply) =>
-    reply.type('text/xml; charset=utf-8').send(yealinkVerzeichnis(await telefonbuchLaden(e.db), String((req.query as { suche?: unknown }).suche ?? ''))));
+    reply.type('text/xml; charset=utf-8').send(yealinkVerzeichnis(await telefonbuchLaden(e.db, req.telefonanlage!.vorwahl), String((req.query as { suche?: unknown }).suche ?? ''))));
 }

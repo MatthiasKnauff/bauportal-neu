@@ -489,6 +489,8 @@ export const telefonanlage: ObjektModell = {
   felder: [
     { name: 'name', titel: 'Bezeichnung, z. B. „FreePBX Büro“', art: 'text', pflicht: true, inListe: true, breite: 260, gruppe: 'Anlage' },
     { name: 'aktiv', titel: 'Eingeschaltet', art: 'ja_nein', inListe: true, breite: 120, gruppe: 'Anlage' },
+    // Ortsnummern ohne Vorwahl (in den Adressen oder vom Anruf) bekommen diese Vorwahl
+    { name: 'vorwahl', titel: 'Ortsvorwahl (leer: aus dem Telefon des Büros)', art: 'text', gruppe: 'Anlage' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Anlage' },
     { name: 'schluessel_am', titel: 'Schlüssel erzeugt am', art: 'text', verborgen: true },
   ],
