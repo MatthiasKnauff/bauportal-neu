@@ -55,7 +55,7 @@ ok(/<rect /.test(await ebene()), 'Rechteck');
 ok(await d.locator('.auswahl-farbe').count() === 8, 'acht Farben als Farbfelder');
 await d.getByRole('radio', { name: 'Grün' }).click(); await d.getByRole('radio', { name: /Wolke/ }).click();
 await a.mouse.move(x - 220, y + 60); await a.mouse.down(); await a.mouse.move(x - 170, y + 100); await a.mouse.up(); await a.waitForTimeout(500);
-ok(/<path d="M[^"]+A[\d.]+,[\d.]+ 0 0 1 [^"]+" fill="none" stroke="#1f9d55"/.test(await ebene()), 'Wolke aus Bögen, grün');
+ok(/<path d="M[^"]+A[\d.]+,[\d.]+ 0 1 1 [^"]+" fill="none" stroke="#1f9d55"/.test(await ebene()), 'Wolke aus Bauschen (große Bögen), grün');
 ok(/Skizziert von: .+ \(\d+\)/.test(await d.locator('.skizze-von').innerText()), 'Vermerk: ' + await d.locator('.skizze-von').innerText());
 await d.getByRole('button', { name: 'Meinen letzten Strich löschen' }).click(); await a.waitForTimeout(600);
 await d.getByRole('radio', { name: 'Rot' }).click();
@@ -85,14 +85,15 @@ ok(await d.locator('.detailkarte, [contenteditable]').count() === 0 && await a.e
 { const f = a.locator('.fenster', { hasText: /^Eigenschaften · Eintrag/ }); ok(await f.count() === 1, 'ein Eintrag öffnet seine Eigenschaften'); await f.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300); }
 await a.evaluate(() => { const w = document.querySelector('.druck-blatt-wurzel').shadowRoot; w.querySelector('[data-stelle] h2, h2[data-stelle], .formtitel').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); });
 await a.waitForTimeout(300);
-ok(/Einstellungen gelten für alle/.test(await d.innerText()), 'Überschrift: die Druckeinstellungen');
+ok(await d.locator('[title*="Einstellungen gelten für alle"]').count() > 0, 'Überschrift: die Druckeinstellungen');   // der Hinweis steht seit 14.12.2026 am ⓘ
 
 // Papier wie bisher: A4/A3, hoch/quer – gilt für den Ausdruck, Rückgängig wie überall
 await d.getByRole('button', { name: 'Einstellungen der Seite' }).click();
-await d.getByRole('radio', { name: 'A3 quer' }).click(); await a.waitForTimeout(400);
+// seit 14.12.2026 Größe und Ausrichtung als zwei Knopfreihen
+await d.getByRole('radio', { name: 'A3', exact: true }).click(); await d.getByRole('radio', { name: 'quer', exact: true }).click(); await a.waitForTimeout(400);
 const breiteMm = () => a.evaluate(() => getComputedStyle(document.querySelector('.druck-blatt-wurzel').shadowRoot.querySelector('.bogen')).width);
 ok(Math.abs(parseFloat(await breiteMm()) - 420 / 25.4 * 96) < 2, 'A3 quer: das Blatt ist 420 mm breit');
-await d.getByRole('radio', { name: 'A4 hoch' }).click(); await a.waitForTimeout(300);
+await d.getByRole('radio', { name: 'A4', exact: true }).click(); await d.getByRole('radio', { name: 'hoch', exact: true }).click(); await a.waitForTimeout(300);
 ok(Math.abs(parseFloat(await breiteMm()) - 210 / 25.4 * 96) < 2, 'zurück auf A4 hoch');
 
 // Ansehen: Klicks ändern nichts

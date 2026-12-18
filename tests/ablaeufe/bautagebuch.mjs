@@ -79,7 +79,7 @@ await k.locator('fieldset.bilder').scrollIntoViewIfNeeded(); await a.screenshot(
 await a.locator('.foto-ansicht').press('Escape');   // kein Kreuz mehr: Esc oder Reiter wechseln
 // Wunsch 10.12.2026: passen Datum/Uhrzeit des Fotos nicht zum Bericht, fragt ein kleines Fenster – „übernehmen“ setzt sie am Bericht
 { const bId = await a.evaluate(() => new URLSearchParams(location.search).get('eintrag') ?? '');
-  await k.locator('fieldset.bilder input[type=file]').setInputFiles([new URL('../daten/foto_exif_2025.jpg', import.meta.url).pathname]);
+  await k.locator('fieldset.bilder input[type=file]').setInputFiles([(process.env.BP_REPO ?? readFileSync('/tmp/pruef/bp_repo.txt', 'utf8').trim()) + '/tests/daten/foto_exif_2025.jpg']);
   const f = a.getByRole('dialog', { name: 'Fotos passen nicht zum Bericht' }); await f.waitFor({ timeout: 15000 });
   ok(/02\.06\.2025 um 10:10/.test(await f.innerText()), 'Rückfrage nennt Datum und Uhrzeit des Fotos');
   await f.getByRole('button', { name: 'Datum und Uhrzeit der Fotos übernehmen' }).click();

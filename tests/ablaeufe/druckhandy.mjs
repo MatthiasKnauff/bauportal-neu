@@ -16,6 +16,14 @@ ok(await d.getByText('Was drucken?').isVisible(), '„Einstellungen ▴“ klapp
 await d.getByRole('button', { name: /^Einstellungen/ }).click(); await a.waitForTimeout(300);
 await d.getByRole('radio', { name: 'Skizzieren' }).click(); await a.waitForTimeout(500);
 ok(await d.locator('.skizze-werkzeug').isVisible(), 'Skizzieren: die Werkzeuge stehen da');
+// Werkzeuge ausblenden (18.12.2026): auf Touch klappt die Leiste nach der Wahl eines Werkzeugs von selbst zu, „Werkzeuge ▴“ holt sie zurück
+await d.getByRole('radio', { name: /Marker/ }).click(); await a.waitForTimeout(300);
+ok(await d.locator('.skizze-werkzeug.zu .skizze-kompakt').isVisible() && !(await d.getByRole('radio', { name: /Kreis/ }).count()), 'Werkzeug gewählt: Leiste zugeklappt (Touch)');
+await d.getByRole('button', { name: /Werkzeuge ▴/ }).click(); await a.waitForTimeout(200);
+ok(await d.getByRole('radio', { name: /Kreis/ }).isVisible(), '„Werkzeuge ▴“ klappt wieder auf');
+await d.getByRole('button', { name: /ausblenden/ }).click(); await a.waitForTimeout(200);
+ok(await d.locator('.skizze-werkzeug.zu').count() === 1, '„▾ ausblenden“ von Hand');
+await d.locator('.fenster-inhalt').first().evaluate((e) => { e.scrollTop = 0; }); await a.waitForTimeout(200);   // nach dem Klicken in den Werkzeugen wieder zum Blatt
 const box = await d.locator('.druck-blatt-kasten').boundingBox();
 const S0 = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.skizzenstrich?.length ?? 0;
 await a.mouse.move(box.x + 80, box.y + 120); await a.mouse.down(); await a.mouse.move(box.x + 160, box.y + 160, { steps: 6 }); await a.mouse.up(); await a.waitForTimeout(1500);

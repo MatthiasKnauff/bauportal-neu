@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+    { id: 'druckhandy-ebene-1812', zeit: '2026-12-18T04:46', stand: 'NEU', app: 'bautagebuch', titel: 'Skizzieren am Handy: alle Werkzeuge antippbar', text: 'In der Druckvorschau am Handy lag die Zeichenfläche über dem oberen Teil der Werkzeuge – ein Tipp auf „Stift“ oder „▾ ausblenden“ zeichnete stattdessen. Jetzt liegen die Werkzeuge oben.' },
     { id: 'lv-neu-fenster-1812', zeit: '2026-12-18T02:22', stand: '4a087259', app: 'ava', titel: 'Neu im Fenster Eigenschaften', text: '„Neu“ unten im Fenster Eigenschaften einer Position zeigt jetzt gleich die neu angelegte Position – vorher blieb das Fenster auf der alten stehen.' },
     { id: 'skizze-extern-1812', zeit: '2026-12-18T01:34', stand: '05815b99', app: 'dateien', titel: 'Plan zum Einzeichnen für Externe', text: 'Beim Skizzieren unter „👥 Einladen …“: ein eigener, befristeter Link nur für diese Datei (7, 14 oder 30 Tage oder Datum). Externe tragen beim Öffnen ihren Namen ein, zeichnen mit, laden den Plan herunter und löschen nur eigene Striche. Neue Striche kommen als To-do. Zurückziehen jederzeit.' },
     { id: 'skizze-palette-1812', zeit: '2026-12-18T01:34', stand: '05815b99', app: 'dateien', titel: 'Werkzeuge ausblenden, neue Wolke', text: 'Die Werkzeuge lassen sich auf eine Zeile zusammenklappen; auf dem Handy und Tablet klappen sie nach der Wahl von selbst zu. „Strich löschen“ sind jetzt richtige Knöpfe. Die Wolke ist eine echte Bauschenwolke, die Farbfelder bleiben klein.' },

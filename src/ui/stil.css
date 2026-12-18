@@ -281,8 +281,8 @@ main { flex: 1; min-height: 0; display: flex; }
 @media (max-width: 900px) {
   .fenster.gross .fenster-inhalt { display: block; overflow: auto; padding-bottom: calc(12 * var(--px)); }
   .druck { display: block; } .druck-blatt { overflow: visible; padding: calc(8 * var(--px)); margin-bottom: calc(14 * var(--px)); }
-  /* E1: unten die Leiste mit den Arten, die Einstellungen als Blatt von unten */
-  .druck-seite { width: auto; position: sticky; bottom: 0; max-height: 46vh; overflow: auto; background: var(--flaeche); border-radius: calc(calc(14 * var(--px)) * var(--rund)) calc(calc(14 * var(--px)) * var(--rund)) 0 0; box-shadow: 0 calc(-4 * var(--px)) calc(16 * var(--px)) rgba(0,0,0,.12); padding: calc(10 * var(--px)) calc(12 * var(--px)); }
+  /* E1: unten die Leiste mit den Arten, die Einstellungen als Blatt von unten – über der Zeichenebene des Blatts (.skizzenebene, z-index 2) */
+  .druck-seite { width: auto; position: sticky; bottom: 0; z-index: 3; max-height: 46vh; overflow: auto; background: var(--flaeche); border-radius: calc(calc(14 * var(--px)) * var(--rund)) calc(calc(14 * var(--px)) * var(--rund)) 0 0; box-shadow: 0 calc(-4 * var(--px)) calc(16 * var(--px)) rgba(0,0,0,.12); padding: calc(10 * var(--px)) calc(12 * var(--px)); }
   .druck-arten { order: 99; position: sticky; bottom: calc(-10 * var(--px)); background: var(--flaeche); padding: calc(6 * var(--px)) 0; display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
   /* zugeklappt (02.12.2026): nur die Leiste (und beim Skizzieren die Werkzeuge) – das Blatt bleibt zum Ansehen und Zeichnen frei */
   .druck-seite.zu > :not(.druck-arten):not(.skizze-werkzeug) { display: none; }
