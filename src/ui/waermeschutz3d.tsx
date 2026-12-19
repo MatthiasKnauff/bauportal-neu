@@ -4,6 +4,7 @@
 import { Show, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { typTitel, type Zeile as WsZeile } from '../module/waermeschutz/nachweis';
+import { stufe } from '../module/waermeschutz/regeln';
 import { Ansicht3d, type Faerbung } from './baukasten/ansicht3d';
 import { netzDerVersion } from './gebaeude3d';
 import { modellBauteile, modellVersion } from './lvquelle';
@@ -14,7 +15,8 @@ const AMPEL = { gut: '#58b368', knapp: '#e9b949', drueber: '#d9534f', offen: '#b
 const ARTEN = ['#d8c4a1', '#c2694b', '#b0553d', '#9fa9b3', '#7f8c99', '#8b99a6', '#a58bb5', '#c9a26b', '#e6e3dc', '#7db5da', '#8a6a4f'];
 const de = (x: number, st: number) => x.toLocaleString('de-DE', { minimumFractionDigits: st, maximumFractionDigits: st });
 
-const ampel = (z: WsZeile) => (z.u == null ? AMPEL.offen : z.ok !== false ? AMPEL.gut : z.umax != null && z.u <= z.umax * 1.1 ? AMPEL.knapp : AMPEL.drueber);
+// dieselbe Bewertung wie in Karte und Prüfung (stufe, 19.12.2026 – vorher eigene Grenze ohne Rundung: „knapp drüber“ erschien rot)
+const ampel = (z: WsZeile) => { if (z.u == null) return AMPEL.offen; if (z.ok !== false) return AMPEL.gut; const s = stufe(z.u, z.umax ?? null)?.stufe; return s === 2 ? AMPEL.knapp : AMPEL.drueber; };
 
 export function Waermeschutz3d(p: { projekt: string; zeilen: () => WsZeile[]; gewaehlt: () => string | null; onWahl: (id: string | null) => void }) {
   const version = () => modellVersion(p.projekt)?.id ?? '';
