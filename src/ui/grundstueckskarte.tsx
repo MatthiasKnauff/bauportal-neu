@@ -5,7 +5,7 @@
 import { projektTitel } from '../kern/werttext';
 import { datumText } from '../kern/datum';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
-import { EBENEN, STUFEN, STUFE_AB_WERK, ausDienst, ausschnitt, stadtDienste, type StadtThema, ebene, kachelnFuer, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
+import { EBENEN, STUFEN, STUFE_AB_WERK, ausDienst, flaecheInhalt, streckeLaenge, timOnlineAdresse, type Messpunkt, ausschnitt, stadtDienste, type StadtThema, ebene, kachelnFuer, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
 import { Reihenliste } from './baukasten/reihenliste';
 import { Gebaeudehoehen } from './gebaeudehoehen';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
@@ -18,7 +18,7 @@ import { karteDrucken } from './druck';
 import { massstabAus } from '../kern/kartendruck';
 import { ziehenAmFenster } from './unterbau/ziehen';
 
-interface Werte { punkt: { e: number; n: number }; flurstuecke: Flurstueck[]; werte: Record<string, string | number>; richtwerte: Richtwert[]; hinweise: string[] }
+interface Werte { punkt: { e: number; n: number }; flurstuecke: Flurstueck[]; werte: Record<string, string | number>; richtwerte: Richtwert[]; hinweise: string[]; nutzungen?: string[] }
 const [offen, setOffen] = createSignal<{ projekt: string } | null>(null);
 /** Aus den Projektdaten: die Karte zur Baustelle des Projekts öffnen. */
 export const grundstueckOeffnen = (projekt: string) => setOffen({ projekt });
@@ -42,6 +42,24 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
     ro.observe(feld); onCleanup(() => ro.disconnect());
   });
   const mpp = () => STUFEN[p.stufe]!;
+  // Werkzeuge wie in TIM-online (Wunsch 19.12.2026): Wählen (Klick zeigt die Werte der Stelle), Strecke und Fläche messen, Koordinate
+  const [werkzeug, setWerkzeug] = createSignal<Werkzeug>('waehlen');
+  const [mess, setMess] = createSignal<Messpunkt[]>([]);
+  const [koord, setKoord] = createSignal<{ e: number; n: number; hoehe?: number | null } | null>(null);
+  const werkzeugSetzen = (w: Werkzeug) => { setWerkzeug(w); setMess([]); setKoord(null); };
+  const klick = (pt: Messpunkt) => {
+    const w = werkzeug();
+    if (w === 'waehlen') { p.onPunkt?.(pt); return; }
+    if (w === 'koordinate') {   // die Höhe gilt nur für die zuletzt angeklickte Stelle
+      setKoord(pt); const noch = () => koord()?.e === pt.e && koord()?.n === pt.n;
+      ruf<{ hoehe_nhn: number }>('/api/grundstueck/hoehe', pt).then((r) => { if (noch()) setKoord({ ...pt, hoehe: r.hoehe_nhn }); }, () => { if (noch()) setKoord({ ...pt, hoehe: null }); });
+      return; }
+    setMess([...mess(), pt]);
+  };
+  const taste = (e: KeyboardEvent) => { if (e.key === 'Escape' && (mess().length || koord())) { e.stopPropagation(); setMess([]); setKoord(null); } };
+  onMount(() => { addEventListener('keydown', taste, true); onCleanup(() => removeEventListener('keydown', taste, true)); });
+  /** Stelle der Karte → Bildpunkt im Feld (wie die Marken: Abstand zur Mitte, mit dem Verschieben) */
+  const bildpunkt = (q: Messpunkt) => [groesse().b / 2 + (q.e - p.mitte.e) / mpp() + zug().x, groesse().h / 2 - (q.n - p.mitte.n) / mpp() + zug().y] as const;
   const bbox = createMemo(() => (groesse().b ? ausschnitt(p.mitte.e, p.mitte.n, mpp(), groesse().b, groesse().h).join(',') : ''));
   createEffect(() => { if (bbox()) p.onAnsicht?.({ bbox: bbox(), mpp: mpp(), b: groesse().b, h: groesse().h }); });
   // Kacheln als Text „i,j,links,oben“: bleibt eine Kachel beim Verschieben dieselbe, bleibt auch ihr Bild stehen (nichts lädt neu)
@@ -56,14 +74,14 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
       if (Math.abs(z.x) + Math.abs(z.y) > 3) { p.onMitte({ e: p.mitte.e - z.x * mpp(), n: p.mitte.n + z.y * mpp() }); return; }
       // ein Klick (kaum bewegt): diese Stelle wählen
       const r = feld.getBoundingClientRect();
-      p.onPunkt?.({ e: Math.round((p.mitte.e + (ev.clientX - r.left - r.width / 2) * mpp()) * 100) / 100, n: Math.round((p.mitte.n - (ev.clientY - r.top - r.height / 2) * mpp()) * 100) / 100 });
+      klick({ e: Math.round((p.mitte.e + (ev.clientX - r.left - r.width / 2) * mpp()) * 100) / 100, n: Math.round((p.mitte.n - (ev.clientY - r.top - r.height / 2) * mpp()) * 100) / 100 });
     }, e);
   };
   const rad = (e: WheelEvent) => { e.preventDefault(); p.onStufe(Math.max(0, Math.min(STUFEN.length - 1, p.stufe + (e.deltaY > 0 ? 1 : -1)))); };
   // Punkte: Lage im Bild aus dem Abstand zur Mitte
   const lage = (m: Marke) => ({ left: `calc(50% + ${(m.e - p.mitte.e) / mpp() + zug().x}px)`, top: `calc(50% - ${(m.n - p.mitte.n) / mpp() - zug().y}px)` });
   return (
-    <div class="gk-karte" classList={{ klickbar: !!p.onPunkt }} ref={feld} onPointerDown={ziehen} onWheel={rad} role="img" aria-label="Karte">
+    <div class="gk-karte" classList={{ klickbar: !!p.onPunkt || werkzeug() !== 'waehlen', messen: werkzeug() !== 'waehlen' }} ref={feld} onPointerDown={ziehen} onWheel={rad} role="img" aria-label="Karte">
       <Show when={bbox()}>
         <For each={bilder(p.reihe, p.an, mpp())}>{(x) => { const deck = () => String((p.deckkraft?.(x.ebene.id) ?? x.ebene.deckkraft ?? 100) / 100);
           // Zeichnungen des Bauportals (Gebäudehöhen) an ihrer Stelle der Schichtung – zieht beim Verschieben mit wie die Kacheln
@@ -79,6 +97,33 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
       </Show>
       <For each={p.marken}>{(m) => <span class="gk-marke" classList={{ an: !!m.an, klickbar: !!p.onMarke }} style={lage(m)} title={m.titel} role={p.onMarke ? 'button' : undefined} aria-label={p.onMarke ? m.titel : undefined}
         onPointerDown={(e) => { if (p.onMarke) e.stopPropagation(); }} onClick={() => p.onMarke?.(m.id)} />}</For>
+      <Show when={mess().length && groesse().b}>
+        <svg class="gk-mess" width={groesse().b} height={groesse().h} aria-hidden="true">
+          <Show when={werkzeug() === 'flaeche' && mess().length > 2} fallback={<polyline points={mess().map((q) => bildpunkt(q).join(',')).join(' ')} />}>
+            <polygon points={mess().map((q) => bildpunkt(q).join(',')).join(' ')} /></Show>
+          <For each={mess()}>{(q) => <circle cx={bildpunkt(q)[0]} cy={bildpunkt(q)[1]} r="4" />}</For>
+        </svg>
+      </Show>
+      <Show when={koord()}>{(k) => <span class="gk-marke an" style={lage({ id: 'koordinate', e: k().e, n: k().n, titel: '' })} />}</Show>
+      <div class="gk-werkzeuge" role="toolbar" aria-label="Werkzeuge der Karte" onPointerDown={(e) => e.stopPropagation()}>
+        <For each={WERKZEUGE}>{(w) => <button type="button" class="knopf klein" classList={{ an: werkzeug() === w.id }} aria-pressed={werkzeug() === w.id} title={w.hilfe} onClick={() => werkzeugSetzen(w.id)}>{w.titel}</button>}</For>
+        <a class="knopf klein" href={timOnlineAdresse(p.mitte.e, p.mitte.n, mpp() / 0.00028)} target="_blank" rel="noopener noreferrer" title="Denselben Ausschnitt in TIM-online öffnen (neues Fenster)">TIM-online ↗</a>
+      </div>
+      <Show when={werkzeug() !== 'waehlen'}>
+        <div class="gk-messwert" role="status" onPointerDown={(e) => e.stopPropagation()}>
+          <Show when={werkzeug() === 'koordinate'} fallback={<>
+            <span>{werkzeug() === 'strecke'
+              ? (mess().length > 1 ? `Strecke ${zahl(streckeLaenge(mess()), 2)} m` : 'Punkte anklicken – die Strecke läuft von Punkt zu Punkt')
+              : (mess().length > 2 ? `Fläche ${zahl(flaecheInhalt(mess()), 2)} m² · Umfang ${zahl(streckeLaenge(mess(), true), 2)} m` : 'Ecken der Fläche nacheinander anklicken')}</span>
+            <Show when={mess().length}><button type="button" class="knopf klein still" onClick={() => setMess(mess().slice(0, -1))}>Letzten Punkt weg</button>
+              <button type="button" class="knopf klein still" onClick={() => setMess([])}>Neu</button></Show></>}>
+            <Show when={koord()} fallback={<span>Stelle anklicken – Koordinate und Geländehöhe</span>}>{(k) => <>
+              <span>E {zahl(k().e, 2)} · N {zahl(k().n, 2)} <small class="still-text">(UTM 32, ETRS89)</small>
+                {k().hoehe === undefined ? ' · Höhe …' : k().hoehe == null ? '' : ` · ${zahl(k().hoehe!, 2)} m ü. NHN`}</span>
+              <button type="button" class="knopf klein still" title="Rechtswert und Hochwert kopieren" onClick={() => navigator.clipboard?.writeText(`${k().e.toFixed(2)} ${k().n.toFixed(2)}`)}>Kopieren</button></>}</Show>
+          </Show>
+        </div>
+      </Show>
       <div class="gk-zoom" onPointerDown={(e) => e.stopPropagation()}>
         <button type="button" class="knopf klein" aria-label="Näher" disabled={p.stufe === 0} onClick={() => p.onStufe(p.stufe - 1)}>＋</button>
         <button type="button" class="knopf klein" aria-label="Weiter weg" disabled={p.stufe === STUFEN.length - 1} onClick={() => p.onStufe(p.stufe + 1)}>−</button>
@@ -88,6 +133,12 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
     </div>
   );
 }
+type Werkzeug = 'waehlen' | 'strecke' | 'flaeche' | 'koordinate';
+const WERKZEUGE: { id: Werkzeug; titel: string; hilfe: string }[] = [
+  { id: 'waehlen', titel: 'Wählen', hilfe: 'Klick zeigt Flurstück, Nutzung, Höhe und Bodenrichtwert der Stelle' },
+  { id: 'strecke', titel: 'Strecke', hilfe: 'Strecke messen: Punkte nacheinander anklicken' },
+  { id: 'flaeche', titel: 'Fläche', hilfe: 'Fläche messen: Ecken nacheinander anklicken' },
+  { id: 'koordinate', titel: 'Koordinate', hilfe: 'Koordinate (UTM 32) und Geländehöhe einer Stelle' }];
 /** Die Bilder von unten nach oben in der gewählten Schichtung (kern: schichten – genau die eingeschalteten); Bebauungspläne:
  *  ein Bild je Dienst einer Stadt (Büro → Kartendienste). */
 const dienste = (thema: StadtThema) => stadtDienste(sicht.buero?.[BUERO_ID]?.werte.bplan_dienste, thema);
@@ -123,8 +174,11 @@ export function GrundstueckWerte(p: { wo: { projekt?: string; anschrift?: string
       <Show when={werte()} fallback={<p class="still-text">{fehler() || 'Werte werden abgefragt …'}</p>}>{(w) => <>
         <table class="kos-summen klein" aria-label="Werte zum Grundstück"><tbody>
           <For each={fs()}>{(f) => <tr class="gk-wert" onClick={() => ein('kataster')} title="Ebene Kataster einschalten">
-            <td>Flurstück<div class="still-text klein-text">{f.gemarkung}, Flur {f.flur}</div></td><td class="z">{f.flurstueck}</td></tr>}</For>
+            <td>Flurstück<div class="still-text klein-text">{f.gemarkung}, Flur {f.flur}</div>
+              {/* Flurstücksauskunft wie in TIM-online (Wunsch 19.12.2026): Kennzeichen, Lage, Gemeinde */}
+              <div class="still-text klein-text">{[f.kennzeichen && `Kennzeichen ${f.kennzeichen}`, f.lage, f.gemeinde].filter(Boolean).join(' · ')}</div></td><td class="z">{f.flurstueck}</td></tr>}</For>
           <Show when={fs().some((f) => f.flaeche != null)}><tr class="gk-wert" onClick={() => ein('kataster')}><td>Fläche</td><td class="z">{zahl(fs().reduce((s, f) => s + (f.flaeche ?? 0), 0))} m²</td></tr></Show>
+          <Show when={w().nutzungen?.length}><tr><td>Tatsächliche Nutzung</td><td>{w().nutzungen!.join('; ')}</td></tr></Show>
           <Show when={w().werte.hoehe_nhn != null}><tr><td>Geländehöhe</td><td class="z">{zahl(Number(w().werte.hoehe_nhn), 2)} m ü. NHN</td></tr></Show>
           <For each={w().richtwerte}>{(r) => <tr class="gk-wert" onClick={() => ein('bodenrichtwert')} title="Ebene Bodenrichtwerte einschalten">
             <td>Bodenrichtwert<div class="still-text klein-text">{[r.nutzung, r.zone, r.stichtag && `Stichtag ${datumText(r.stichtag)}`].filter(Boolean).join(' · ')}</div></td>

@@ -71,6 +71,22 @@ export function flurstueckeLesen(gml: string, e: number, n: number): Flurstueck[
   return aus;
 }
 
+/** Tatsächliche Nutzung am Punkt (Flurstücksauskunft wie in TIM-online, Wunsch 19.12.2026): aus „ave:Nutzung“ desselben WFS –
+ *  die Flächen, in denen der Punkt liegt, als „Nutzungsart – Bezeichnung (Name)“, ohne Doppelte. */
+export function nutzungLesen(gml: string, e: number, n: number): string[] {
+  const wurzel = xmlLesen(gml), aus: string[] = [];
+  const suche = (k: XmlKnoten) => {
+    if (k.name !== 'Nutzung') { k.kinder.forEach(suche); return; }
+    const w: Record<string, string> = {}; let r: Punkt[][] = [];
+    for (const c of k.kinder) { if (c.kinder.length) r = r.concat(ringe(c)); else w[c.name] = c.text.trim(); }
+    if (!r[0] || !drin([e, n], r[0]) || r.slice(1).some((loch) => drin([e, n], loch))) return;
+    const t = [w.nutzart, w.bez].filter(Boolean).join(' – ') + (w.name ? ` (${w.name})` : '');
+    if (t && !aus.includes(t)) aus.push(t);
+  };
+  suche(wurzel);
+  return aus;
+}
+
 const norm = (t: string) => t.toLowerCase().replace(/ß/g, 'ss').replace(/strasse|str\./g, 'str').replace(/[^a-z0-9äöü]/g, '');
 /** „Grillostraße 24 a“ → Straße „grillostr“, Nummer „24a“ */
 const strNr = (t: string): [string, string] => { const m = /^(.*?)(\d+[a-z]?)$/.exec(norm(t)); return m ? [m[1]!, m[2]!] : [norm(t), '']; };

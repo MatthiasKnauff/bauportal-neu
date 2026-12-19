@@ -96,6 +96,7 @@ ok(gefragt.some((x) => /GetCapabilities/i.test(x)) || await a.locator('.platz-re
   const wurzel = a.locator('.druck-blatt-wurzel');
   const html0 = await wurzel.evaluate((w) => w.shadowRoot?.innerHTML ?? '');
   ok(/class="kbild"/.test(html0) && /class="kspalte"/.test(html0), 'PDF / Drucken öffnet die Druckseite: Karte mit Angaben rechts');
+  ok(/class="knord"/.test(html0) && /class="kleiste"/.test(html0) && /0 · \d+ m/.test(html0), 'Plan im Maßstab: Nordpfeil und Maßstabsleiste (19.12.2026)');
   const k = await wurzel.evaluate((w) => { const r = w.shadowRoot.querySelector('.kbild').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
   const bild0 = await wurzel.evaluate((w) => w.shadowRoot.querySelector('.kbild img')?.getAttribute('src'));
   await a.mouse.move(k.x + k.w / 2, k.y + k.h / 2); await a.mouse.down(); await a.mouse.move(k.x + k.w / 2 + 60, k.y + k.h / 2 + 20, { steps: 5 }); await a.mouse.up(); await a.waitForTimeout(500);

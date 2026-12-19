@@ -99,13 +99,21 @@ export function markeIn(a: Ausschnitt, p?: { e: number; n: number }): { x: numbe
 
 
 /** Der Block im Ausdruck: Karte links, rechts die Angaben (und die Legende), sonst die Legende unten */
+/** Maßstabsleiste (Wunsch 19.12.2026, Plan im Maßstab): eine runde Länge (1, 2 oder 5 × 10ⁿ m), die auf dem Papier 20 bis 50 mm lang ist */
+export function massstabsleiste(massstab: number): { meter: number; mm: number } {
+  for (let p = -1; p < 7; p++) for (const f of [1, 2, 5]) { const m = f * 10 ** p, mm = (m * 1000) / massstab; if (mm >= 20) return { meter: m, mm }; }
+  return { meter: massstab / 25, mm: 40 };
+}
+const leisteHtml = (massstab: number) => { const l = massstabsleiste(massstab);
+  return `<span class="kleiste" style="width:${l.mm.toFixed(2)}mm"><i></i><i></i></span><span class="kleiste-t">0 · ${l.meter.toLocaleString('de-DE')} m</span>`; };
+
 export function karteHtml(id: string, k: KartenDruck | undefined, e: Record<string, string>, mm: { breite: number; hoehe: number }, huelle: (stelle: string, klasse: string, innen: string) => string): string {
   if (!k) return `<div class="karte-warten">Karte wird geladen …</div>`;
   const a = druckAusschnitt(k.auftrag, mm), mk = markeIn(a, k.auftrag.punkt ?? k.auftrag.wo?.punkt);
   const lw = legendeWo(e, id), rechts = angabenAn(e, id);
   const legende = k.legenden.filter((l) => l.bilder.length || l.zeichen?.length).map((l) => `<div class="kl"><b>${htmlText(l.titel)}</b>${l.bilder.map((b) => `<img src="${htmlText(b)}" alt="">`).join('')}${(l.zeichen ?? []).map((z) => `<div class="kz"><span${z.linie ? ` style="border:0.5mm solid ${htmlText(z.linie)}"` : ''}>${z.zahl ? '123' : ''}</span>${htmlText(z.text)}</div>`).join('')}</div>`).join('');
   const angaben = k.angaben.length ? `<table class="ka">${k.angaben.map(([t, w]) => `<tr><td>${htmlText(t)}</td><td>${htmlText(w)}</td></tr>`).join('')}</table>` : '';
-  const bild = `<div class="kbild" data-karte="${id}" style="width:${mm.breite}mm;height:${mm.hoehe}mm">${k.bilder.map((b) => `<img src="${htmlText(b.src)}" alt=""${b.deckkraft < 100 ? ` style="opacity:${b.deckkraft / 100}"` : ''}>`).join('')}${mk ? `<span class="km" style="left:${mk.x.toFixed(2)}%;top:${mk.y.toFixed(2)}%"></span>` : ''}<span class="kmass">1 : ${k.auftrag.massstab.toLocaleString('de-DE')}</span></div>`;
+  const bild = `<div class="kbild" data-karte="${id}" style="width:${mm.breite}mm;height:${mm.hoehe}mm">${k.bilder.map((b) => `<img src="${htmlText(b.src)}" alt=""${b.deckkraft < 100 ? ` style="opacity:${b.deckkraft / 100}"` : ''}>`).join('')}${mk ? `<span class="km" style="left:${mk.x.toFixed(2)}%;top:${mk.y.toFixed(2)}%"></span>` : ''}<span class="kmass">${leisteHtml(k.auftrag.massstab)}1 : ${k.auftrag.massstab.toLocaleString('de-DE')}</span><span class="knord" title="Norden">N</span></div>`;
   const spalte = rechts || lw === 'rechts'
     ? `<div class="kspalte">${huelle(`${id}.angaben`, 'kangaben', angaben)}${lw === 'rechts' ? huelle(`${id}.legende`, 'klegende', legende) : ''}<p class="kq">${htmlText(k.quellen)}</p></div>` : '';
   return `<div class="karte">${bild}${spalte}</div>${lw === 'unten' ? huelle(`${id}.legende`, 'klegende unten', legende) : ''}${spalte ? '' : `<p class="kq">${htmlText(k.quellen)}</p>`}`;
@@ -117,6 +125,11 @@ export const KARTE_CSS = `
   .kbild img { position: absolute; inset: 0; width: 100%; height: 100%; }
   .kbild .km { position: absolute; width: 3.5mm; height: 3.5mm; margin: -1.75mm 0 0 -1.75mm; border-radius: 50%; background: #c22; border: 0.5mm solid #fff; }
   .kbild .kmass { position: absolute; left: 1.5mm; bottom: 1.5mm; background: rgba(255,255,255,.85); padding: 0.3mm 1.2mm; font-size: 7.5pt; }
+  .kbild .kleiste { display: flex; height: 1.4mm; border: 0.25mm solid #000; margin-bottom: 0.6mm; }
+  .kbild .kleiste i { flex: 1; } .kbild .kleiste i:first-child { background: #000; }
+  .kbild .kleiste-t { display: block; font-size: 6.5pt; margin-bottom: 0.4mm; }
+  .kbild .knord { position: absolute; right: 2mm; top: 2mm; width: 7mm; padding-top: 6mm; text-align: center; font: bold 8pt sans-serif; background: no-repeat center top / 4mm 6mm
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 12'%3E%3Cpath d='M4 0 8 12 4 9 0 12z' fill='%23000' stroke='%23fff' stroke-width='.6'/%3E%3C/svg%3E"); text-shadow: 0 0 1mm #fff; }
   .kspalte { flex: 1; min-width: 0; font-size: 8.5pt; }
   .kangaben table, table.ka { border-collapse: collapse; width: 100%; margin-bottom: 3mm; }
   table.ka td { padding: 0.8mm 1mm; border-bottom: 0.2mm solid #ddd; vertical-align: top; }

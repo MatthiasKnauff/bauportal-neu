@@ -16,6 +16,8 @@ const gefragt = [];
 const srv = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x'); gefragt.push(decodeURIComponent(q.url));
   if (u.pathname === '/search') { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify([{ lat: '51.4556', lon: '7.0116', address: { 'ISO3166-2-lvl4': 'DE-NW' } }])); }
+  // Flurstücksauskunft: tatsächliche Nutzung – eine Fläche rings um die Baustelle (51.4556 / 7.0116 ≈ E 361852, N 5702367)
+  if (u.pathname === '/alkis' && /Nutzung/.test(u.searchParams.get('TYPENAMES') ?? '')) return r.end('<wfs:FeatureCollection xmlns:wfs="w" xmlns:ave="a" xmlns:gml="g"><wfs:member><ave:Nutzung><ave:nutzart>Wohnbaufläche</ave:nutzart><ave:geometrie><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList srsDimension="2">361700 5702200 362000 5702200 362000 5702500 361700 5702500 361700 5702200</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></ave:geometrie></ave:Nutzung></wfs:member></wfs:FeatureCollection>');
   if (u.pathname === '/alkis') return r.end('<wfs:FeatureCollection xmlns:wfs="w" xmlns:ave="a"><wfs:member><ave:Flurstueck><ave:gemarkung>Altendorf</ave:gemarkung><ave:flur>3</ave:flur><ave:flstnrzae>123</ave:flstnrzae><ave:flstnrnen>4</ave:flstnrnen><ave:flaeche>412,5</ave:flaeche><ave:lagebeztxt>Musterweg 1</ave:lagebeztxt></ave:Flurstueck></wfs:member></wfs:FeatureCollection>');
   if (u.pathname === '/dgm') { r.statusCode = 503; return r.end(); }
   if (u.searchParams.get('REQUEST') === 'GetFeatureInfo') { r.setHeader('content-type', 'application/geo+json'); return r.end(JSON.stringify({ type: 'FeatureCollection', features: [{ properties: { BRW: '420', NUTA: 'W', BRZNAME: 'Altendorf Süd', STAG: '2026-01-01' } }] })); }
@@ -43,6 +45,7 @@ const werte = await d.locator('.gk-werte').innerText();
 ok(/123\/4/.test(werte) && /Altendorf, Flur 3/.test(werte) && /413 m²|412,5|413/.test(werte), 'Werte: Flurstück 123/4, Altendorf, Flur 3, Fläche');
 ok(/420 €\/m²/.test(werte) && /Stichtag 01\.01\.2026/.test(werte), 'Bodenrichtwert 420 €/m² mit Stichtag');
 ok(/Höhendienst|nicht erreichbar|Fehler/.test(werte), 'Höhe nicht da: Hinweis statt Abbruch');
+ok(/Tatsächliche Nutzung\s*Wohnbaufläche/.test(werte) && /Musterweg 1/.test(werte), 'Flurstücksauskunft: Lage und tatsächliche Nutzung (19.12.2026)');
 ok(await d.getByRole('checkbox', { name: /Kataster/ }).isChecked() && !(await d.getByRole('checkbox', { name: 'Luftbild' }).isChecked()), 'Kataster eingeschaltet, Luftbild aus');
 await d.locator('.gk-schicht').first().waitFor();
 ok(await d.locator('.gk-schicht').count() === 2 && (await d.locator('.gk-schicht').first().getAttribute('aria-label')) === 'Blasse Karte (Hintergrund)', 'ab Werk: blasse Karte unter dem Kataster');
@@ -74,6 +77,34 @@ ok(gefragt.filter((x) => x.includes('GetMap')).every((x) => /CRS=EPSG:25832/.tes
   const r = await a.request.get('http://localhost:8000' + await d.locator('.gk-kachel').first().getAttribute('src'));
   ok(r.status() === 200 && /max-age=604800/.test(r.headers()['cache-control'] ?? '') && gefragt.filter((x) => x.includes('GetMap')).length === n0, 'Kachel aus dem Zwischenspeicher des Servers, eine Woche im Browser'); }
 { const w = gefragt.filter((x) => x.includes('GetMap')).map((x) => /WIDTH=(\d+)/.exec(x)?.[1]); ok(w.length > 0 && w.every((x) => x === '256'), 'Karte aus Kacheln zu 256 × 256'); }
+// Werkzeuge wie in TIM-online (19.12.2026): Strecke, Fläche, Koordinate, Absprung nach TIM-online
+{ const W = d.getByRole('toolbar', { name: 'Werkzeuge der Karte' }), kb = await d.locator('.gk-karte').boundingBox(), mx = kb.x + kb.width / 2, my = kb.y + kb.height / 2;
+  const mpp = Number((await d.locator('.gk-massstab').innerText()).replace(/\D/g, '')) / 100;   // „x m“ auf 100 px
+  const tim = await W.getByRole('link', { name: /TIM-online/ }).getAttribute('href');
+  ok(/^https:\/\/www\.tim-online\.nrw\.de\/tim-online2\/\?center=36\d{4},570\d{4}&scale=\d+$/.test(tim ?? ''), 'TIM-online öffnet denselben Ort: ' + tim);
+  const geholt = gefragt.length;
+  await W.getByRole('button', { name: 'Strecke' }).click();
+  await a.mouse.click(mx - 100, my); await a.waitForTimeout(150); await a.mouse.click(mx + 100, my); await a.waitForTimeout(300);
+  const st = await d.locator('.gk-messwert').innerText(), soll = 200 * mpp;
+  const ist = Number(/Strecke ([\d.,]+) m/.exec(st)?.[1]?.replace(/\./g, '').replace(',', '.'));
+  ok(Math.abs(ist - soll) / soll < 0.03, `Strecke messen: ${st.split('\n')[0]} (200 px ≈ ${soll} m)`);
+  ok(gefragt.length === geholt && await d.locator('.gk-marke').count() === 1, 'beim Messen wird keine Stelle gewählt und nichts abgefragt');
+  await W.getByRole('button', { name: 'Fläche' }).click();
+  for (const [x, y] of [[-50, -50], [50, -50], [50, 50], [-50, 50]]) { await a.mouse.click(mx + x, my + y); await a.waitForTimeout(120); }
+  const fl = await d.locator('.gk-messwert').innerText(), fsoll = (100 * mpp) ** 2;
+  const fist = Number(/Fläche ([\d.,]+) m²/.exec(fl)?.[1]?.replace(/\./g, '').replace(',', '.'));
+  ok(Math.abs(fist - fsoll) / fsoll < 0.05 && /Umfang/.test(fl) && await d.locator('.gk-mess polygon').count() === 1, `Fläche messen: ${fl.split('\n')[0]} (≈ ${fsoll} m²)`);
+  await d.locator('.gk-messwert').getByRole('button', { name: 'Letzten Punkt weg' }).click();
+  ok(await d.locator('.gk-mess circle').count() === 3, 'Letzten Punkt weg');
+  await a.keyboard.press('Escape'); await a.waitForTimeout(200);
+  ok(await d.locator('.gk-mess').count() === 0 && await d.isVisible(), 'Esc löscht die Messung, das Fenster bleibt offen');
+  await W.getByRole('button', { name: 'Koordinate' }).click();
+  await a.mouse.click(mx, my); await a.waitForTimeout(800);
+  const ko = await d.locator('.gk-messwert').innerText();
+  ok(/E 361\.8\d\d,\d\d · N 5\.702\.3\d\d,\d\d/.test(ko) && /UTM 32/.test(ko), 'Koordinate der Stelle: ' + ko.split('\n')[0]);
+  ok(gefragt.some((x) => x.startsWith('/dgm')), 'Koordinate fragt die Geländehöhe ab');
+  await W.getByRole('button', { name: 'Wählen' }).click();
+  ok(await d.locator('.gk-messwert').count() === 0, 'Wählen: kein Messwert mehr'); }
 await a.screenshot({ path: '/tmp/pruef/grundstueck.png' });
 // schmal: Werte unter der Karte
 await a.setViewportSize({ width: 700, height: 900 }); await a.waitForTimeout(400);

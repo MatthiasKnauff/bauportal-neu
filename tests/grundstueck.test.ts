@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { stadtDienste, getMapBei, EBENEN, ausDienst, ausschnitt, ausschnittLesen, ebene, getFeatureInfo, getMap, inNrwUtm, richtwerteLesen } from '../src/kern/grundstueckskarte';
 
 test('Ebenen: Kataster zuerst eingeschaltet, Luftbild unten, nur bekannte', () => {
-  assert.deepEqual(EBENEN.map((x) => x.id), ['blass', 'karte', 'luftbild', 'gelaende', 'versickerung', 'erdwaerme', 'untergrund', 'bergbau', 'starkregen', 'hochwasser', 'bodenrichtwert', 'denkmal', 'bplan', 'kataster', 'hoehen']);
+  assert.deepEqual(EBENEN.map((x) => x.id), ['blass', 'karte', 'luftbild', 'gelaende', 'abk', 'uraufnahme', 'neuaufnahme', 'hoehenlinien', 'versickerung', 'erdwaerme', 'untergrund', 'bergbau', 'starkregen', 'hochwasser', 'bodenrichtwert', 'denkmal', 'bplan', 'kataster', 'hoehen']);
   // Gebäudehöhen (09.12.2026): eine Ebene wie die anderen, zeichnet aber das Bauportal – nicht im PDF, kein Kartendienst
   assert.deepEqual(EBENEN.filter((x) => !ausDienst(x)).map((x) => x.id), ['hoehen']);
   assert.equal(ebene('untergrund')!.layer, 'Planquadrate500m,NZ.HazardArea');   // mit dem 500-m-Raster: dort stehen Bergbau, Methan und Karst samt Legende (Wunsch 04.12.2026)
@@ -122,4 +122,33 @@ test('Links aus der Sachabfrage: bei mehreren Plänen steht der Planname vor dem
   assert.deepEqual(linksAus(block('Altstadt - Ost', 117) + block('Rüttenscheid Nord', 5), 'https://geodaten.metropoleruhr.de/inspire/bodennutzung/metropoleruhr'), [
     { text: 'Altstadt - Ost: Link zum Plan', url: 'https://wapps.essen.de/plan?ordnr=117' },
     { text: 'Rüttenscheid Nord: Link zum Plan', url: 'https://wapps.essen.de/plan?ordnr=5' }]);
+});
+
+test('Messen und TIM-online: Strecke, Umfang, Fläche, Adresse', async () => {
+  const { streckeLaenge, flaecheInhalt, timOnlineAdresse } = await import('../src/kern/grundstueckskarte');
+  const q = [{ e: 0, n: 0 }, { e: 30, n: 0 }, { e: 30, n: 40 }];
+  assert.equal(streckeLaenge(q), 70);
+  assert.equal(streckeLaenge(q, true), 120, 'ringsum zurück zum Anfang');
+  assert.equal(flaecheInhalt(q), 600);
+  assert.equal(flaecheInhalt([...q].reverse()), 600, 'Umlaufsinn egal');
+  assert.equal(flaecheInhalt(q.slice(0, 2)), 0);
+  assert.equal(timOnlineAdresse(361234.4, 5701234.6, 1000), 'https://www.tim-online.nrw.de/tim-online2/?center=361234,5701235&scale=1000');
+});
+
+test('Flurstücksauskunft: tatsächliche Nutzung am Punkt aus ave:Nutzung', async () => {
+  const { nutzungLesen } = await import('../src/kern/kataster');
+  const flaeche = (art: string, bez: string, name: string, x0: number) => `<wfs:member><ave:Nutzung><ave:nutzart>${art}</ave:nutzart>${bez ? `<ave:bez>${bez}</ave:bez>` : ''}${name ? `<ave:name>${name}</ave:name>` : ''}
+    <ave:geometrie><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList srsDimension="2">${x0} 0 ${x0 + 10} 0 ${x0 + 10} 10 ${x0} 10 ${x0} 0</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></ave:geometrie></ave:Nutzung></wfs:member>`;
+  const gml = `<wfs:FeatureCollection xmlns:wfs="w" xmlns:ave="a" xmlns:gml="g">${flaeche('Wohnbaufläche', '', '', 0)}${flaeche('Straßenverkehr', 'Fußgängerzone', 'Kettwiger Straße', 10)}${flaeche('Wohnbaufläche', '', '', 0)}</wfs:FeatureCollection>`;
+  assert.deepEqual(nutzungLesen(gml, 5, 5), ['Wohnbaufläche'], 'nur die Fläche unter dem Punkt, ohne Doppelte');
+  assert.deepEqual(nutzungLesen(gml, 15, 5), ['Straßenverkehr – Fußgängerzone (Kettwiger Straße)']);
+  assert.deepEqual(nutzungLesen(gml, 50, 5), []);
+});
+
+test('Plan im Maßstab: Maßstabsleiste mit runder Länge, 20 bis 50 mm', async () => {
+  const { massstabsleiste } = await import('../src/kern/kartendruck');
+  assert.deepEqual(massstabsleiste(500), { meter: 10, mm: 20 });
+  assert.deepEqual(massstabsleiste(1000), { meter: 20, mm: 20 });
+  assert.deepEqual(massstabsleiste(2500), { meter: 50, mm: 20 });
+  for (const m of [250, 2000, 5000, 10000, 25000]) { const l = massstabsleiste(m); assert.ok(l.mm >= 20 && l.mm <= 50, `1:${m} → ${l.meter} m = ${l.mm} mm`); }
 });

@@ -29,6 +29,11 @@ export const EBENEN: Ebene[] = [
   { id: 'karte', titel: 'Topographische Karte', dienst: '/geobasis/wms_nw_dtk', layer: 'nw_dtk_col', wmts: { pfad: '/geobasis/wmts_nw_dtk/tiles/nw_dtk_col', endung: '.png' }, format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DTK' },
   { id: 'luftbild', titel: 'Luftbild', dienst: '/geobasis/wms_nw_dop', layer: 'nw_dop_rgb', wmts: { pfad: '/geobasis/wmts_nw_dop/tiles/nw_dop', endung: '' }, format: 'image/jpeg', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DOP' },
   { id: 'gelaende', titel: 'Gelände (Schummerung)', dienst: '/geobasis/wms_nw_dgm-schummerung', layer: 'nw_dgm-schummerung_pan', format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, DGM' },
+  // Weitere Karten wie in TIM-online (Wunsch 19.12.2026): Amtliche Basiskarte, historische Karten, Höhenlinien – alle von Geobasis NRW
+  { id: 'abk', titel: 'Amtliche Basiskarte (ABK)', dienst: '/geobasis/wms_nw_abk', layer: 'nw_abk_col', format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, ABK' },
+  { id: 'uraufnahme', titel: 'Historisch: Uraufnahme 1836–1850', dienst: '/geobasis/wms_nw_uraufnahme', layer: 'nw_uraufnahme_rw', format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, Preußische Uraufnahme' },
+  { id: 'neuaufnahme', titel: 'Historisch: Neuaufnahme 1891–1912', dienst: '/geobasis/wms_nw_neuaufnahme', layer: 'nw_neuaufnahme', format: 'image/png', durchsichtig: false, vorgabe: false, quelle: 'Geobasis NRW, Preußische Neuaufnahme' },
+  { id: 'hoehenlinien', titel: 'Höhenlinien und Höhenpunkte', dienst: '/geobasis/wms_nw_hl_hp', layer: 'nw_hl_hp_hoehenlinien,nw_hl_hp_hoehenpunkte', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geobasis NRW, Höhenlinien aus dem DGM1' },
   { id: 'versickerung', titel: 'Boden: Versickerungseignung', dienst: '/gd/bk050', layer: 'Versickerungseignung', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW, BK50' },
   { id: 'erdwaerme', titel: 'Erdwärme: Wärmeleitfähigkeit bis 2 m', dienst: '/gd/bk050', layer: '2_Meter_Waermeleitfaehigkeit_in_W_m_K', format: 'image/png', durchsichtig: true, vorgabe: false, quelle: 'Geologischer Dienst NRW, BK50 (Erdwärmekollektoren)' },
   // Gefährdungspotenziale des Untergrundes (GDU, Bürgerversion): Bergbau, Methan, Karst, Erdbeben – anonymisiert in 500-m-Quadraten
@@ -228,3 +233,21 @@ export function kachelnFuer(mitte: { e: number; n: number }, stufe: number, b: n
       aus.push({ i, j, links: Math.round((RASTER.e + i * k - x0) / mpp), oben: Math.round((y1 - (RASTER.n - j * k)) / mpp) });
   return aus;
 }
+
+/** Messen in der Karte (Wunsch 19.12.2026, wie in TIM-online): Punkte in UTM 32 – Meter direkt aus den Koordinaten. */
+export type Messpunkt = { e: number; n: number };
+/** Länge des Linienzugs in m (bei „ringsum“ zurück zum ersten Punkt – der Umfang einer Fläche) */
+export function streckeLaenge(p: Messpunkt[], ringsum = false): number {
+  const q = ringsum && p.length > 2 ? [...p, p[0]!] : p;
+  let s = 0; for (let i = 1; i < q.length; i++) s += Math.hypot(q[i]!.e - q[i - 1]!.e, q[i]!.n - q[i - 1]!.n);
+  return s;
+}
+/** Fläche des Vielecks in m² (Gaußsche Trapezformel); unter drei Punkten 0 */
+export function flaecheInhalt(p: Messpunkt[]): number {
+  if (p.length < 3) return 0;
+  let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i]!, b = p[(i + 1) % p.length]!; s += a.e * b.n - b.e * a.n; }
+  return Math.abs(s) / 2;
+}
+/** Derselbe Ort in TIM-online (Parameter center und scale laut Hilfe von TIM-online, Koordinaten in UTM 32) */
+export const timOnlineAdresse = (e: number, n: number, massstab: number) =>
+  `https://www.tim-online.nrw.de/tim-online2/?center=${Math.round(e)},${Math.round(n)}&scale=${Math.round(massstab)}`;

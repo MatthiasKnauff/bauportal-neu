@@ -4011,3 +4011,13 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .sp-liste { display: grid; gap: 6px; margin-top: 8px; }
 .sp-zeile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px; align-items: center; }
 .sp-pos { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Werkzeuge der Karte (Wunsch 19.12.2026, wie in TIM-online): oben links Wählen · Strecke · Fläche · Koordinate · TIM-online, darunter der Messwert */
+.gk-werkzeuge { position: absolute; top: calc(8 * var(--px)); left: calc(8 * var(--px)); display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)); max-width: calc(100% - 60 * var(--px)); }
+.gk-werkzeuge .knopf.an { background: var(--akzent); color: #fff; border-color: var(--akzent); }
+.gk-werkzeuge a.knopf { text-decoration: none; }
+.gk-messwert { position: absolute; top: calc(44 * var(--px)); left: calc(8 * var(--px)); display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); max-width: calc(100% - 60 * var(--px)); padding: calc(4 * var(--px)) calc(8 * var(--px)); background: color-mix(in srgb, var(--flaeche) 92%, transparent); border: 1px solid var(--rand); border-radius: calc(calc(6 * var(--px)) * var(--rund)); font-size: .85em; font-variant-numeric: tabular-nums; }
+.gk-karte.messen { cursor: crosshair; }
+.gk-mess { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.gk-mess polyline, .gk-mess polygon { fill: color-mix(in srgb, var(--gefahr) 15%, transparent); stroke: var(--gefahr); stroke-width: 2.5; stroke-linejoin: round; }
+.gk-mess polyline { fill: none; }
+.gk-mess circle { fill: #fff; stroke: var(--gefahr); stroke-width: 2; }

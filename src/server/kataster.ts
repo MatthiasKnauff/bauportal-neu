@@ -7,7 +7,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { KENNUNG } from '../kern/modell';
 import { geoAusUtm32, hoehenAus, inModell, umgebungAus, type GebaeudeHoehe, type UmgebungsTeil } from '../kern/umgebung';
 import { netzLage } from './netz';
-import { flurstueckeDerBaustelle, flurstueckeLesen, inNrw, katasterWerte, utm32, type Flurstueck } from '../kern/kataster';
+import { flurstueckeDerBaustelle, flurstueckeLesen, nutzungLesen, inNrw, katasterWerte, utm32, type Flurstueck } from '../kern/kataster';
 import { xmlLesen, type XmlKnoten } from '../kern/xml';
 import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
@@ -206,13 +206,22 @@ export async function katasterFuer(db: Db, wer: Parameters<typeof alsBenutzer>[1
   return { werte: { ...(w ?? {}), ...(h != null ? { hoehe_nhn: h } : {}) }, flurstuecke: fs, hinweise, punkt: { e: Math.round(e * 100) / 100, n: Math.round(n * 100) / 100 } };
 }
 
-/** Grundstückskarte: die Werte zum Punkt – Kataster wie oben, dazu die Bodenrichtwerte (BORIS-NRW, Sachabfrage am Punkt). */
+/** Tatsächliche Nutzung am Punkt (ave:Nutzung, ±2 m) */
+async function nutzung(e: number, n: number): Promise<string[]> {
+  const q = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', TYPENAMES: 'ave:Nutzung', COUNT: '20', SRSNAME: EPSG,
+    BBOX: `${(e - 2).toFixed(2)},${(n - 2).toFixed(2)},${(e + 2).toFixed(2)},${(n + 2).toFixed(2)},${EPSG}` });
+  return nutzungLesen((await holen(`${WFS()}?${q}`, 'application/gml+xml, text/xml')).toString('utf8'), e, n);
+}
+
+/** Grundstückskarte: die Werte zum Punkt – Kataster wie oben, dazu die tatsächliche Nutzung und die Bodenrichtwerte (BORIS-NRW, Sachabfrage am Punkt). */
 async function grundstueckWerte(db: Db, wer: Parameters<typeof alsBenutzer>[1], wo: Wo) {
   const k = await katasterFuer(db, wer, wo);
+  let nutzungen: string[] = [];
+  try { nutzungen = await nutzung(k.punkt.e, k.punkt.n); } catch (x) { k.hinweise.push(`Nutzung: ${(x as Error).message}`); }
   let richtwerte: Richtwert[] = [];
   try { richtwerte = richtwerteLesen((await holen(getFeatureInfo(WMS(), ebene('bodenrichtwert')!, k.punkt.e, k.punkt.n, 'application/geo+json'), 'application/geo+json, application/json')).toString('utf8')); }
   catch (x) { k.hinweise.push(`Bodenrichtwert: ${(x as Error).message}`); }
-  return { ...k, richtwerte };
+  return { ...k, nutzungen, richtwerte };
 }
 
 const basisVon = (eb: Ebene) => (eb.basis === 'bkg' ? BKG() : WMS());
@@ -281,6 +290,12 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
     return { e: Math.round(b.e * 100) / 100, n: Math.round(b.n * 100) / 100 };
   });
   app.post('/api/grundstueck/werte', { preHandler: e.nurAngemeldet }, async (req) => grundstueckWerte(e.db, req.benutzer!, wo(req)));
+  // Koordinate in der Karte (Wunsch 19.12.2026): nur die Geländehöhe am angeklickten Punkt – schneller als alle Werte
+  app.post('/api/grundstueck/hoehe', { preHandler: e.nurAngemeldet }, async (req) => {
+    const b = (req.body ?? {}) as { e?: unknown; n?: unknown }, x = Number(b.e), y = Number(b.n);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !inNrwUtm([x - 1, y - 1, x + 1, y + 1])) throw new Ablehnung('Der Punkt liegt nicht in NRW');
+    return { hoehe_nhn: await hoehe(x, y) };
+  });
   // Umgebung im 3D-Modell (Entscheidung 04.12.2026): die LoD2-Gebäude bis 80 m um die Baustelle als Dreiecke (kern/umgebung) – hinaus gehen
   // nur Koordinaten; gemerkt je Punkt, solange der Server läuft
   const umgebungen = new Map<string, Promise<{ teile: UmgebungsTeil[]; boden: number }>>();
