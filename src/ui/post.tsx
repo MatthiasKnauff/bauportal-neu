@@ -4,7 +4,6 @@ import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'sol
 import { vomServer } from './unterbau/vomserver';
 import type { OnlineEingang } from '../module/post/online';
 import { holen, merken } from './unterbau/speicher';
-import { Auswahlliste } from './baukasten/auswahlliste';
 import { neueTodoOeffnen, projektOptionen } from './neuetodo';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { neuerBericht } from '../module/bautagebuch/beipackzettel';
@@ -261,7 +260,7 @@ export function NeuWahl() {
   return (
     <Show when={neuWahlOffen() !== null}>
       <Dialog titel="Neu anlegen" onAbbrechen={() => setNeuWahlOffen(null)} knoepfe={<button type="button" class="knopf" onClick={() => setNeuWahlOffen(null)}>Abbrechen</button>}>
-        <div class="feld"><span class="feld-titel">Projekt</span><Auswahlliste titel="Projekt" platzhalter="Projekt wählen …" optionen={projektOptionen(false)} wert={wahl() || null} onWert={setWahl} /></div>
+        <FeldEingabe feld={{ name: 'projekt', titel: 'Projekt', art: 'auswahl', alsListe: true, optionen: projektOptionen(false) }} platzhalter="Projekt wählen …" wert={wahl() || null} onWert={(w) => setWahl(String(w))} />
         {/* dieselben Kacheln wie überall (Baustein Feld, Auswahl als Kacheln) – je Gruppe eine Auswahl */}
         <For each={NEU}>{(g) => <FeldEingabe feld={{ name: g.gruppe, titel: g.gruppe, art: 'auswahl', kacheln: true, optionen: g.wahl.map((x) => ({ wert: x.k, titel: x.titel, zeichen: x.zeichen, beschreibung: x.text })) }}
           wert={null} onWert={(w) => { if (w) neu(String(w)); }} />}</For>

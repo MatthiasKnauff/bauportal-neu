@@ -241,8 +241,7 @@ function NeueRolle(p: { onZu: () => void }) {
       <button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button>
       <button type="button" class="knopf haupt" disabled={!titel().trim() || doppelt()} onClick={anlegen}>Anlegen</button></>}>
       <FeldEingabe feld={{ name: 'titel', titel: 'Name der Rolle', art: 'text' }} wert={titel()} sofort onWert={(w) => setTitel(String(w ?? ''))} fehler={doppelt() ? 'Eine Rolle mit diesem Namen gibt es schon' : undefined} />
-      <label class="feld"><span>Rechte übernehmen von</span>
-        <Auswahlliste titel="Rechte übernehmen von" wert={von()} onWert={setVon} optionen={rollenListe().map((r) => ({ wert: r.id, titel: String(r.werte.titel) }))} /></label>
+      <FeldEingabe feld={{ name: 'von', titel: 'Rechte übernehmen von', art: 'auswahl', alsListe: true, optionen: rollenListe().map((r) => ({ wert: r.id, titel: String(r.werte.titel) })) }} wert={von()} onWert={(w) => setVon(String(w))} />
       <p class="still-text klein-text">Die neue Rolle startet mit allen Rechten dieser Rolle; danach in der Tabelle anpassen.</p>
     </Dialog>
   );

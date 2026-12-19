@@ -28,7 +28,6 @@ import { feldAendern } from './baukasten/detailkarte';
 import { FeldEingabe } from './baukasten/feld';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
-import { Auswahlliste } from './baukasten/auswahlliste';
 import { AppUmgebung } from './baukasten/rahmen';
 import { Seitenliste, type SeitenAbschnitt } from './baukasten/seitenliste';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
@@ -319,9 +318,7 @@ function Bauvorlagen(p: Mitte): JSX.Element {
                   onWert={(w) => setzen(b().schluessel, b().eintrag, { liefert: w }, `${b().titel}: liefert`)} />
                 <FeldEingabe feld={feld('bis')} wert={b().eintrag?.werte.bis ?? null} gesperrt={!schreiben() || !!b().eintrag?.werte.vorgang}
                   onWert={(w) => setzen(b().schluessel, b().eintrag, { bis: w }, `${b().titel}: bis`)} />
-                <div class="feld"><label>oder vor Beginn von (Bauzeitenplan)</label>
-                  <Auswahlliste titel="Leistung im Bauzeitenplan" platzhalter={vorgaenge().length ? 'Leistung wählen …' : 'kein Bauzeitenplan'} wert={(b().eintrag?.werte.vorgang as string | null) ?? null} gesperrt={!schreiben() || !vorgaenge().length}
-                    optionen={[{ wert: '', titel: '(festes Datum)' }, ...vorgaenge()]} onWert={(w) => setzen(b().schluessel, b().eintrag, { vorgang: w || null }, `${b().titel}: vor Beginn von`)} /></div>
+                <FeldEingabe feld={{ name: 'vorgang', titel: 'oder vor Beginn von (Bauzeitenplan)', art: 'auswahl', alsListe: true, optionen: [{ wert: '', titel: '(festes Datum)' }, ...vorgaenge()] }} platzhalter={vorgaenge().length ? 'Leistung wählen …' : 'kein Bauzeitenplan'} wert={(b().eintrag?.werte.vorgang as string | null) ?? null} gesperrt={!schreiben() || !vorgaenge().length} onWert={(w0) => { const w = String(w0); setzen(b().schluessel, b().eintrag, { vorgang: w || null }, `${b().titel}: vor Beginn von`); }} />
                 <Show when={b().eintrag?.werte.vorgang}>
                   <FeldEingabe feld={feld('vorlauf')} wert={b().eintrag?.werte.vorlauf ?? null} gesperrt={!schreiben()} onWert={(w) => setzen(b().schluessel, b().eintrag, { vorlauf: w }, `${b().titel}: Tage vorher`)} />
                 </Show>
@@ -404,12 +401,11 @@ function Platzieren(p: { vordruck: Zeile; onZu: () => void }): JSX.Element {
     <Dialog titel={`Platzieren – ${String(p.vordruck.werte.titel ?? '')}`} gross onAbbrechen={p.onZu} knoepfe={<button type="button" class="knopf haupt" onClick={p.onZu}>Fertig</button>}>
       <div class="ba-platz">
         <div class="ba-platz-wahl">
-          <div class="feld"><label>Was setzen?</label>
-            <Auswahlliste titel="Was setzen" wert={was()} optionen={[...PLATZ_FELDER, { wert: 'angabe', titel: 'Angabe (gilt im ganzen Projekt) …' }]} onWert={(w) => setWas(w || 'bh_name')} /></div>
+          <FeldEingabe feld={{ name: 'was', titel: 'Was setzen?', art: 'auswahl', alsListe: true, optionen: [...PLATZ_FELDER, { wert: 'angabe', titel: 'Angabe (gilt im ganzen Projekt) …' }] }} wert={was()} onWert={(w0) => { const w = String(w0); setWas(w || 'bh_name'); }} />
           <Show when={was() === 'frei' || was() === 'angabe'}>
-            <div class="feld"><label>{was() === 'frei' ? 'Text' : 'Bezeichnung der Angabe'}</label><input type="text" value={text()} onInput={(e) => setText(e.currentTarget.value)} /></div>
+            <FeldEingabe sofort feld={{ name: 'text', titel: was() === 'frei' ? 'Text' : 'Bezeichnung der Angabe', art: 'text' }} wert={text()} onWert={(w) => setText(String(w ?? ''))} />
           </Show>
-          <div class="feld"><label>Schriftgröße (pt)</label><input type="text" inputMode="decimal" value={String(groesse())} onChange={(e) => setGroesse(Math.min(30, Math.max(5, Number(e.currentTarget.value.replace(',', '.')) || 10)))} /></div>
+          <FeldEingabe feld={{ name: 'groesse', titel: 'Schriftgröße (pt)', art: 'zahl' }} wert={groesse()} onWert={(w) => setGroesse(Math.min(30, Math.max(5, Number(String(w ?? '').replace(',', '.')) || 10)))} />
           <p class="still-text klein-text">Dann auf die Stelle im Vordruck klicken (links unten am Text). {liste().length} platziert.</p>
         </div>
         <div class="ba-platz-pdf" onClick={setzen}>

@@ -11,6 +11,7 @@ import { lebende, sicht } from './unterbau/abgleich';
 import { ruf, holeDatei } from './unterbau/api';
 import { herunterladen } from './unterbau/herunterladen';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
+import { FeldEingabe } from './baukasten/feld';
 
 /** offen: leer = neuer Katalog, sonst der Katalog, der neu eingelesen wird */
 export const [einlesenOffen, setEinlesenOffen] = createSignal<{ katalog?: Zeile } | null>(null);
@@ -51,7 +52,7 @@ function Einlesen(p: { katalog?: Zeile }) {
           <label class="feld breit"><span>LV</span><Auswahlliste titel="LV" platzhalter="LV wählen …" optionen={lvs()} wert={lv()} onWert={setLv} /></label>
         </Show>
         <label class="feld breit"><span>Name des Katalogs</span><input type="text" value={name()} onInput={(e) => setName(e.currentTarget.value)} disabled={!!p.katalog} /></label>
-        <label class="feld"><span>Preisstand (JJJJ-MM, leer: aus der Datei)</span><input type="text" placeholder="z. B. 2019-07" value={stand()} onInput={(e) => setStand(e.currentTarget.value.trim())} /></label>
+        <FeldEingabe sofort feld={{ name: 'stand', titel: 'Preisstand (JJJJ-MM, leer: aus der Datei)', art: 'text' }} platzhalter="z. B. 2019-07" wert={stand()} onWert={(w) => setStand(String(w ?? '').trim())} />
         <label class="feld breit"><span>Lizenz / Nutzungsbedingungen</span><textarea rows={2} value={lizenz()} onInput={(e) => setLizenz(e.currentTarget.value)} /></label>
       </div>
       <p class="still-text">Lizenzierte Daten (z. B. sirAdos) bleiben im Büro: Sie liegen nur in der Datenbank dieses Bauportals. Ein Katalog mit demselben Namen wird ersetzt.</p>

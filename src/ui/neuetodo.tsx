@@ -2,10 +2,10 @@
 // und „Neu …“ → Aufgabe. Oben das Projekt (ab Werk das aktuelle, wählbar), darunter was zu tun ist; Abbrechen · OK.
 import { Show, createSignal, type JSX } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
-import { Auswahlliste } from './baukasten/auswahlliste';
 import { ausfuehren, lebende } from './unterbau/abgleich';
 import { ich, neueKennung } from './unterbau/api';
 import { springeZu } from './sprung';
+import { FeldEingabe } from './baukasten/feld';
 
 const [offen, setOffen] = createSignal<{ projekt: string | null } | null>(null);
 /** Das Fenster öffnen – projekt: vorgewählt (z. B. das aktuelle oder das des Kastens). */
@@ -31,7 +31,7 @@ function NeueTodo(p: { projekt: string | null; onZu: () => void }): JSX.Element 
     <Dialog titel="Neue To-do" breite={440} onAbbrechen={p.onZu} geaendert={() => !!titel().trim()}
       knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!titel().trim()} onClick={ok}>OK</button></>}>
       <div class="formular">
-        <div class="feld"><span class="feld-titel">Projekt</span><Auswahlliste titel="Projekt" optionen={projektOptionen(true)} wert={projekt()} onWert={setProjekt} /></div>
+        <FeldEingabe feld={{ name: 'projekt', titel: 'Projekt', art: 'auswahl', alsListe: true, optionen: projektOptionen(true) }} wert={projekt()} onWert={(w) => setProjekt(String(w))} />
         <div class="feld"><label for="neue-todo">Was ist zu tun?</label><input id="neue-todo" autofocus placeholder="z. B. „Statik nachfordern“" value={titel()} onInput={(e) => setTitel(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } }} /></div>
       </div>
     </Dialog>

@@ -16,6 +16,7 @@ import { setLvZeiger } from './lvbearbeiten';
 import { hinweis } from './unterbau/meldungen';
 import { heuteIso } from '../kern/datum';
 import { geld as eur } from '../kern/werttext';
+import { FeldEingabe } from './baukasten/feld';
 
 interface Posten { an: boolean; kurztext: string; langtext: string; menge: number | null; einheit: string; ep: number | null }
 const [offen, setOffen] = createSignal<{ lv: Zeile; datei: string; posten: Posten[] } | null>(null);
@@ -59,7 +60,7 @@ function Fenster(p: { lv: Zeile; datei: string; posten: Posten[]; onZu: () => vo
     <Dialog titel={`Nachtragsangebot – ${p.datei}`} onAbbrechen={p.onZu} geaendert={() => true}
       knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button>
         <button type="button" class="knopf haupt" disabled={!gewaehlt().length} onClick={uebernehmen}>Als Nachtrag übernehmen ({gewaehlt().length})</button></>}>
-      <label class="feld"><span>Bezeichnung des Nachtrags</span><input value={name()} onInput={(e) => setName(e.currentTarget.value)} /></label>
+      <FeldEingabe sofort feld={{ name: 'name', titel: 'Bezeichnung des Nachtrags', art: 'text' }} wert={name()} onWert={(w) => setName(String(w ?? ''))} />
       <ul class="nta-liste" role="list">
         <For each={liste()}>{(x, i) => <li classList={{ aus: !x.an }}><label><input type="checkbox" checked={x.an} onChange={() => umschalten(i())} /> {x.kurztext}</label>
           <span>{x.menge != null ? `${x.menge.toLocaleString('de-DE')} ${x.einheit}` : ''}{x.ep != null ? ` × ${eur(x.ep)} €` : ' · ohne Preis'}</span></li>}</For>

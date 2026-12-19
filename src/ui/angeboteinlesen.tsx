@@ -104,7 +104,7 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
               <Show when={v() && !('fehler' in v()!)}>{(() => { const y = v() as ReturnType<typeof vorschau>; return <>
                 <Schalter titel={`Fehlende Positionen übernehmen (${y.fehlen}${y.titelFehlen ? ` + ${y.titelFehlen} Titel` : ''})`} wert={mitPositionen()} onWert={setMitPositionen} gesperrt={!y.fehlen && !y.titelFehlen} />
                 <p class="still-text klein-text">{y.passend} Positionen passen über die OZ.{y.fehlendOz.length ? ` Nicht im LV: ${y.fehlendOz.slice(0, 12).join(', ')}${y.fehlendOz.length > 12 ? ' …' : ''}` : ''}</p></>; })()}</Show>}>
-              <label class="feld"><span>Bezeichnung</span><input value={name()} placeholder="z. B. Sanitär, WDVS" onInput={(e) => setName(e.currentTarget.value)} /></label>
+              <FeldEingabe sofort feld={{ name: 'name', titel: 'Bezeichnung', art: 'text' }} platzhalter="z. B. Sanitär, WDVS" wert={name()} onWert={(w) => setName(String(w ?? ''))} />
               <FeldEingabe feld={modell('lv').felder.find((f) => f.name === 'gewerk')!} wert={gewerk()} onWert={setGewerk} />
               <p class="still-text klein-text">Nr. {nr()} · Titel und Positionen aus dem Angebot</p>
             </Show>

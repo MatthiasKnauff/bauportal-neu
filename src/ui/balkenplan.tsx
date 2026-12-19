@@ -54,6 +54,7 @@ import { dateiWaehlen } from './baukasten/dateiwahl';
 import { heuteIso } from '../kern/datum';
 import { planGrundlage } from './plangrundlage';
 import { fokus } from './baukasten/fokus';
+import { FeldEingabe } from './baukasten/feld';
 
 // Zeilen- und Kopfhöhe wie in stil.css (.bzp-zeile, .bzp-kopf) – mit dem Maßstab der Oberfläche (Schriftgröße · Dichte)
 const H = () => masz(30), KOPF = () => masz(46);
@@ -1025,7 +1026,7 @@ function DarstellungFenster(p: { beschriftung: { l: string; m: string; r: string
   gruppenDauer: string; onGruppenDauer: (w: 'spanne' | 'summe' | 'beides') => void; zeilen: string; onZeilen: (w: '' | 'band' | 'linie') => void; loeschFragen: boolean; onLoeschFragen: (an: boolean) => void;
   onAlle: (auf: boolean) => void; onZu: () => void }) {
   const feld = (titel: string, wert: string, optionen: { wert: string; titel: string }[], setzen: (w: string) => void) => (
-    <div class="feld"><label>{titel}</label><Auswahlliste titel={titel} wert={wert} optionen={optionen} onWert={setzen} /></div>);
+    <FeldEingabe feld={{ name: 'titel', titel: titel, art: 'auswahl', alsListe: true, optionen: optionen }} wert={wert} onWert={(w) => setzen(String(w))} />);
   return (
     <Dialog titel="Darstellung" breite={620} onAbbrechen={p.onZu} knoepfe={<button class="knopf haupt" onClick={p.onZu}>Fertig</button>}>
       <h3>Beschriftung der Balken</h3>

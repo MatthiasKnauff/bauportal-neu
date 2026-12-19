@@ -5,7 +5,6 @@
 import { For, Show, createSignal } from 'solid-js';
 import { PAPIERKORB, aehnlicheOrdner, projektKuerzel } from '../kern/ablageordner';
 import { Dialog } from './baukasten/dialog';
-import { Auswahlliste } from './baukasten/auswahlliste';
 import type { Menuepunkt } from './baukasten/kontextmenue';
 import type { AuswahlBefehl } from './baukasten/auswahl';
 import { OrdnerBaum, ordnerInhalt } from './dateien';
@@ -15,6 +14,7 @@ import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektTitel } from '../kern/werttext';
 import { fokus } from './baukasten/fokus';
 import { vomServer } from './unterbau/vomserver';
+import { FeldEingabe } from './baukasten/feld';
 
 type Schritt = { art: string; projekt: string; pfade?: string[]; ziel?: string; zielProjekt?: string; name?: string };
 const [lage] = vomServer(() => true, () => ruf<{ nurLesen: boolean }>('/api/ablage/zustand'), { nurLesen: true });
@@ -168,7 +168,7 @@ export function DateiAktionenFenster() {
       const ok = () => { setNachFrage(null); void aktion({ art: f.art, projekt: f.projekt, pfade: f.pfade, ziel: zielOrdner(), zielProjekt: zielProjekt() }, `${titelVon(f.pfade)} ${f.art === 'kopieren' ? 'kopiert' : 'verschoben'}${zielProjekt() !== f.projekt ? (zielProjekt() === 'ich' ? ' (Mein Ordner)' : ' (anderes Projekt)') : ''}`, f.nachher); };
       return <Dialog titel={f.art === 'kopieren' ? 'Kopieren nach' : 'Verschieben nach'} unter={titelVon(f.pfade)} breite={520} onAbbrechen={() => setNachFrage(null)}
         knoepfe={<><button type="button" class="knopf" onClick={() => setNachFrage(null)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>{f.art === 'kopieren' ? 'Kopieren' : 'Verschieben'}</button></>}>
-        <label class="feld"><span>Projekt</span><Auswahlliste titel="Projekt" optionen={ziele()} wert={zielProjekt()} onWert={(w) => { setZielProjekt(w); setZielOrdner(''); }} /></label>
+        <FeldEingabe feld={{ name: 'projekt', titel: 'Projekt', art: 'auswahl', alsListe: true, optionen: ziele() }} wert={zielProjekt()} onWert={(w0) => { const w = String(w0); setZielProjekt(w); setZielOrdner(''); }} />
         <Show when={zielProjekt()} keyed>{(pr) => <OrdnerBaum projekt={pr} wurzel={wurzel()} gewaehlt={zielOrdner()} onWahl={setZielOrdner} onDoppelklick={(x) => { setZielOrdner(x); ok(); }} />}</Show>
         <p class="still-text klein-text">Ziel: {[wurzel(), zielOrdner()].filter(Boolean).join('/')} – gibt es den Namen dort schon, bekommt die Datei „(2)“ angehängt; überschrieben wird nie.</p>
       </Dialog>; }}</Show>

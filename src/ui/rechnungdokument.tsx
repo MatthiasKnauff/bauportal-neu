@@ -15,6 +15,7 @@ import { darf, neueKennung } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { ziehenAmFenster } from './unterbau/ziehen';
 import { zahlAufnehmen, zahlZiel } from './baukasten/zahlaufnehmen';
+import { FeldEingabe } from './baukasten/feld';
 
 /** Was die Sicht hat, als Abrechnung (dieselbe Rechnung wie im Ausdruck). */
 const hole = (o: string, f: string, w: string) => lebende(o).filter((k) => (f === 'id' ? k.id : String(k.werte[f] ?? '')) === w);
@@ -113,7 +114,7 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
           knoepfe={<><Show when={o().id}><button type="button" class="knopf gefahr" onClick={() => { ausfuehren({ objekt: 'rechnung_notiz', art: 'loeschen', objektId: o().id! }, 'Notiz gelöscht'); setOffen(null); }}>Löschen</button></Show>
             <button type="button" class="knopf" data-abbrechen onClick={() => setOffen(null)}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!o().text.trim()} onClick={speichern}>OK</button></>}>
           <div class="formular">
-            <label class="feld"><span>Notiz</span><textarea rows={4} value={o().text} placeholder="z. B. Länge vor Ort nachmessen – laut Plan 1,25 m" onInput={(e) => setOffen({ ...o(), text: e.currentTarget.value })} /></label>
+            <FeldEingabe sofort ohneKi feld={{ name: 'text', titel: 'Notiz', art: 'langtext', zeilen: 4 }} platzhalter="z. B. Länge vor Ort nachmessen – laut Plan 1,25 m" wert={o().text} onWert={(w) => setOffen({ ...o(), text: String(w ?? '') })} />
             <label class="druck-haken"><input type="checkbox" checked={o().intern} onChange={(e) => setOffen({ ...o(), intern: e.currentTarget.checked })} /> nur intern – nicht in der Prüf-PDF für die Firma</label>
           </div>
         </Dialog>)}</Show>

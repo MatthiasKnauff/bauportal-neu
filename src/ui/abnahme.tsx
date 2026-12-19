@@ -9,7 +9,6 @@ import { PARTEIEN, alleDa, fehltNoch, gewaehrleistung } from '../module/post/abn
 import { Schrittweise } from './baukasten/schrittweise';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Unterliste } from './baukasten/unterliste';
-import { Auswahlliste } from './baukasten/auswahlliste';
 import { UnterschriftFenster } from './baukasten/unterschrift';
 import { fotosHochladen } from './baukasten/bilder';
 import { dateiWaehlen } from './baukasten/dateiwahl';
@@ -19,6 +18,7 @@ import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { druckOeffnen } from './druck';
 import { bauherrVon } from './projekt';
 import { datumText as de, heuteIso as heute } from '../kern/datum';
+import { FeldEingabe } from './baukasten/feld';
 
 const [offen, setOffen] = createSignal<string | null>(null);   // die Abnahme, die gerade vor Ort bearbeitet wird
 
@@ -73,8 +73,7 @@ function Ablauf(p: { id: string }) {
     setzen({ firma: x.a.werte.bieter ?? null, lv: x.lv.id, arbeiten: x.lv.werte.name ?? null, auftrag_vom: x.lv.werte.zuschlag ?? null }, 'Auftrag übernehmen'); };
   const angaben = () => (<>
     <Show when={!zu() && auftraege().length}>
-      <div class="feld"><span>Auftrag aus der Ausschreibung</span>
-        <Auswahlliste titel="Auftrag wählen" platzhalter="– Auftrag wählen –" wert={auftraege().find((o) => o.lv.id === w().lv)?.wert ?? null} optionen={auftraege()} onWert={auftragWaehlen} /></div>
+      <FeldEingabe feld={{ name: 'auftrag', titel: 'Auftrag aus der Ausschreibung', art: 'auswahl', alsListe: true, optionen: auftraege() }} platzhalter="– Auftrag wählen –" wert={auftraege().find((o) => o.lv.id === w().lv)?.wert ?? null} onWert={(w) => auftragWaehlen(String(w))} />
     </Show>
     <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen nurGruppen={['Angaben', 'Teilnehmer:in']} verborgen={['projekt', 'lv']} />
   </>);

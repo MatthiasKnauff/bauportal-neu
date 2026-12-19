@@ -3,11 +3,11 @@
 // als wen man gerade sieht, mit „Beenden“.
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
-import { Auswahlliste } from './baukasten/auswahlliste';
 import { lebende } from './unterbau/abgleich';
 import { ich, ruf, zustand } from './unterbau/api';
 import { fehlerMelden } from './unterbau/meldungen';
 import { vomServer } from './unterbau/vomserver';
+import { FeldEingabe } from './baukasten/feld';
 
 const [offen, setOffen] = createSignal(false);
 export const ansichtAlsOeffnen = () => setOffen(true);
@@ -40,8 +40,7 @@ export function AnsichtAlsFenster(): JSX.Element {
           <button type="button" role="radio" aria-checked={art() === 'benutzer'} classList={{ aktiv: art() === 'benutzer' }} onClick={() => { setArt('benutzer'); setWahl(''); }}>Person</button>
           <button type="button" role="radio" aria-checked={art() === 'rolle'} classList={{ aktiv: art() === 'rolle' }} onClick={() => { setArt('rolle'); setWahl(''); }}>Rolle</button>
         </div>
-        <div class="feld"><label>{art() === 'benutzer' ? 'Person' : 'Rolle'}</label>
-          <Auswahlliste titel={art() === 'benutzer' ? 'Person' : 'Rolle'} wert={wahl() || null} optionen={art() === 'benutzer' ? personen() : rollen()} onWert={(w) => setWahl(w)} /></div>
+        <FeldEingabe feld={{ name: 'wahl', titel: art() === 'benutzer' ? 'Person' : 'Rolle', art: 'auswahl', alsListe: true, optionen: art() === 'benutzer' ? personen() : rollen() }} wert={wahl() || null} onWert={(w0) => { const w = String(w0); setWahl(w); }} />
         <Show when={protokoll()?.length}><h4>Protokoll</h4>
           <table class="kos-summen klein" aria-label="Protokoll Ansicht als"><tbody><For each={protokoll()!.slice(0, 20)}>{(z) =>
             <tr><td>{zeit(z.von)} – {zeit(z.bis)}</td><td>{z.wer} als {z.als}</td></tr>}</For></tbody></table></Show>

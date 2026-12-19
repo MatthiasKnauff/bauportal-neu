@@ -23,7 +23,6 @@ import { Tabelle } from './baukasten/tabelle';
 import { alsFensterOeffnen, loesche } from './baukasten/detailkarte';
 import { appOeffnen, springeZu } from './sprung';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
-import { Auswahlliste } from './baukasten/auswahlliste';
 import { FeldEingabe } from './baukasten/feld';
 import { Dialog } from './baukasten/dialog';
 import { FormularDialog } from './baukasten/formular';
@@ -539,9 +538,7 @@ function Ueberschlag(p: { z: Zeile }) {
           hinweis(`Akquise „${n}“ angelegt – der Überschlag hängt daran (App Akquise).`); }}>＋ Neue Akquise daraus</button></p>
       </Show>
       <Show when={darf('honorar_auftrag', 'schreiben') && projekte().length}>
-        <div class="feld"><label>In ein Projekt übernehmen</label>
-          <Auswahlliste titel="In ein Projekt übernehmen" platzhalter="Projekt wählen …" wert={null} onWert={(v) => { if (v) uebernehmen(v); }}
-            optionen={projekte().map((x) => ({ wert: x.id, titel: projektTitel(x.werte) }))} /></div>
+        <FeldEingabe feld={{ name: 'projekt', titel: 'In ein Projekt übernehmen', art: 'auswahl', alsListe: true, optionen: projekte().map((x) => ({ wert: x.id, titel: projektTitel(x.werte) })) }} platzhalter="Projekt wählen …" wert={null} onWert={(v0) => { const v = String(v0); if (v) uebernehmen(v); }} />
       </Show>
     </div>
   );

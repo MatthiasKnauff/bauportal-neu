@@ -9,13 +9,13 @@ import { NEUIGKEITEN } from '../kern/neuigkeiten';
 import { FARBE, mailHtml, meldungenLesen, type Meldung } from '../kern/rundmail';
 import { Rahmen } from './baukasten/rahmen';
 import { Dialog } from './baukasten/dialog';
-import { Auswahlliste } from './baukasten/auswahlliste';
 import { pngSenden } from './baukasten/unterschrift';
 import { verkleinern } from './buerodatei';
 import { ausfuehren, sicht } from './unterbau/abgleich';
 import { ich, neueKennung, ruf, zustand } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { datumText as datum } from '../kern/datum';
+import { FeldEingabe } from './baukasten/feld';
 
 const GROESSE = 400 * 1024;   // wie der Baustein Bild (server/bild.ts)
 
@@ -117,13 +117,9 @@ export function NeuigkeitenMail() {
               </Show></div></div>
           {feld(`nm-s-${x.k}`, 'Schritte (optional, je Zeile einer)', x.schritte.join('\n'), (v) => aendern(x.k, { schritte: v.split('\n').map((s) => s.trim()).filter(Boolean) }, 'Schritte ändern'), true)}
           <Show when={x.quelle === 'frei'} fallback={<p class="still-text klein-text">Der Knopf „Im Bauportal ansehen“ öffnet {appName(x.app)} und zeigt diese Neuigkeit an ihrer Stelle.</p>}>
-            <div class="feld"><label>Knopf „Im Bauportal ansehen“ öffnet</label>
-              <Auswahlliste titel="App" wert={x.app} optionen={[{ wert: '', titel: 'keinen Knopf' }, ...module().map((y) => ({ wert: y.id, titel: y.name }))]}
-                onWert={(w) => aendern(x.k, { app: w, ansicht: '' }, 'Ziel des Knopfs ändern')} /></div>
+            <FeldEingabe feld={{ name: 'app', titel: 'Knopf „Im Bauportal ansehen“ öffnet', art: 'auswahl', alsListe: true, optionen: [{ wert: '', titel: 'keinen Knopf' }, ...module().map((y) => ({ wert: y.id, titel: y.name }))] }} wert={x.app} onWert={(w0) => { const w = String(w0); aendern(x.k, { app: w, ansicht: '' }, 'Ziel des Knopfs ändern'); }} />
             <Show when={x.app}>
-              <div class="feld"><label>Ansicht</label>
-                <Auswahlliste titel="Ansicht" wert={x.ansicht} optionen={[{ wert: '', titel: 'erste Ansicht' }, ...(module().find((y) => y.id === x.app)?.ansichten ?? []).map((a) => ({ wert: a.id, titel: a.titel }))]}
-                  onWert={(w) => aendern(x.k, { ansicht: w }, 'Ziel des Knopfs ändern')} /></div>
+              <FeldEingabe feld={{ name: 'ansicht', titel: 'Ansicht', art: 'auswahl', alsListe: true, optionen: [{ wert: '', titel: 'erste Ansicht' }, ...(module().find((y) => y.id === x.app)?.ansichten ?? []).map((a) => ({ wert: a.id, titel: a.titel }))] }} wert={x.ansicht} onWert={(w0) => { const w = String(w0); aendern(x.k, { ansicht: w }, 'Ziel des Knopfs ändern'); }} />
             </Show>
           </Show>
         </div>)}</Show>

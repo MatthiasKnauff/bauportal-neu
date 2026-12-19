@@ -23,7 +23,6 @@ import type { ObjektModell } from '../kern/modell';
 import { darf, ruf } from './unterbau/api';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
-import { Auswahlliste } from './baukasten/auswahlliste';
 import { Baum, type Knoten } from './baukasten/baum';
 import { groesse, type Eintrag } from './ordnerfenster';
 import { Rahmen, type RahmenSteuer } from './baukasten/rahmen';
@@ -39,6 +38,7 @@ import { PAPIERKORB } from '../kern/ablageordner';
 import { MIT_VORSCHAU } from '../module/dateien/vorschauarten';
 import { Mittetext } from './baukasten/leereseite';
 import { vomServer } from './unterbau/vomserver';
+import { FeldEingabe } from './baukasten/feld';
 
 
 // Der Inhalt der Projektordner, einmal geholt für alle Stellen (Dateien-Ansicht, Ordner beim Ablegen): Projekt|Pfad -> Einträge
@@ -388,9 +388,7 @@ export function MeinOrdnerWahl() {
   return <Kartenrahmen label="Mein Ordner" titel="Mein Ordner">
     <p class="still-text klein-text">Dein Ordner auf dem Dateiserver – in „Pläne &amp; Dateien“ unter „Benutzerordner“, nur für dich sichtbar.{d()?.wurzel ? ` Gewählt wird ein Ordner in ${d()!.wurzel}.` : ''}</p>
     <Show when={!fehler() && !d()?.fehler} fallback={<p class={fehler() ? 'feld-fehler' : 'still-text'}>{fehler() || d()?.fehler}</p>}>
-      <div class="feld"><label>Ordner</label>
-        <Auswahlliste titel="Mein Ordner" platzhalter={d()?.vorschlag && !d()?.ordner ? `Vorschlag: ${d()!.vorschlag}` : 'Ordner wählen'} wert={d()?.ordner ?? ''}
-          optionen={[{ wert: '', titel: '– keiner –' }, ...(d()?.liste ?? []).map((x) => ({ wert: x, titel: x }))]} onWert={setzen} /></div>
+      <FeldEingabe feld={{ name: 'ordner', titel: 'Ordner', art: 'auswahl', alsListe: true, optionen: [{ wert: '', titel: '– keiner –' }, ...(d()?.liste ?? []).map((x) => ({ wert: x, titel: x }))] }} platzhalter={d()?.vorschlag && !d()?.ordner ? `Vorschlag: ${d()!.vorschlag}` : 'Ordner wählen'} wert={d()?.ordner ?? ''} onWert={(w) => setzen(String(w))} />
       <Show when={d()?.vorschlag && !d()?.ordner}><p><button type="button" class="knopf" onClick={() => setzen(d()!.vorschlag!)}>„{d()!.vorschlag}“ übernehmen</button></p></Show>
     </Show>
   </Kartenrahmen>;
