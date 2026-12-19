@@ -62,7 +62,8 @@ function datenAus(hole: Hole, e: Eintrag): Daten {
     bauteile: bt,
     schichten: (a) => hole('aufbau_schicht', 'aufbau', a).map((s) => s.werte),
     baustoff: (id) => (id ? hole('baustoff', 'id', String(id))[0]?.werte : undefined),
-    modellFlaeche: (a) => { const m = hole('bauteil', 'aufbau', a).filter((b) => String(b.werte.einheit ?? 'm2') === 'm2'); return m.length ? m.reduce((s, b) => s + (Number(b.werte.menge) || 0), 0) : null; },
+    // Arbeitsstand (Kopie im Wärmeschutz): die Fläche der Bauteile des Modell-Aufbaus, von dem kopiert wurde – wie in der Karte (19.12.2026, vorher „–“ im Ausdruck)
+    modellFlaeche: (a0) => { const a = String(hole('aufbau', 'id', a0)[0]?.werte.ursprung || a0); const m = hole('bauteil', 'aufbau', a).filter((b) => String(b.werte.einheit ?? 'm2') === 'm2'); return m.length ? m.reduce((s, b) => s + (Number(b.werte.menge) || 0), 0) : null; },
     aufbauName: (a) => String(hole('aufbau', 'id', a)[0]?.werte.name ?? ''),
   };
 }
@@ -72,6 +73,7 @@ const braucht: Druckquelle['braucht'] = [
   { objekt: 'aufbau', feld: 'id', aus: { objekt: 'ws_bauteil', feld: 'aufbau' } },
   { objekt: 'aufbau_schicht', feld: 'aufbau', aus: { objekt: 'ws_bauteil', feld: 'aufbau' } },
   { objekt: 'bauteil', feld: 'aufbau', aus: { objekt: 'ws_bauteil', feld: 'aufbau' } },
+  { objekt: 'bauteil', feld: 'aufbau', aus: { objekt: 'aufbau', feld: 'ursprung' } },
   { objekt: 'baustoff', feld: 'id', aus: { objekt: 'aufbau_schicht', feld: 'baustoff' } },
   { objekt: 'baustoff', feld: 'id', aus: { objekt: 'aufbau_schicht', feld: 'gefach_baustoff' } },
 ];
