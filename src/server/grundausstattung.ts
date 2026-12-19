@@ -8,6 +8,7 @@ import type { Modulregister } from '../kern/modul';
 import { ROLLEN, rolleId, rolleIn } from '../kern/rechte';
 import { SYSTEM, tabelle, type Db } from './db';
 import { befehlAusfuehren, vorgangAusfuehren } from './protokoll';
+import { einheitBauteil } from '../module/gebaeudemodell/baukasten';
 import { zutunDoppelteAufraeumen, zutunEigenWie } from './zutun';
 import type { Befehl } from '../kern/befehl';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
@@ -109,6 +110,10 @@ export async function grundausstattung(db: Db, register: Modulregister): Promise
   // „an“ wird „wie“ (05.12.2026): an → Meldung (wie bisher: die Windows-Meldung schaltet jede:r je Gerät ein), aus → aus – einmal
   for (const z of (await db.query("select id, an from o_zutun_regel where coalesce(wie, '') = '' and not geloescht")).rows)
     await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'zutun_regel', art: 'aendern', objektId: String(z.id), werte: { wie: z.an === true ? 'meldung' : 'aus' } });
+  // Einheit der Aufbauten (19.12.2026): seit v0.1.259 wurde sie wie eine Mengeneinheit gleichgesetzt (m2 → m²) – sie ist aber der Schlüssel
+  // der Bauteile (m2, m3, stk); einmal zurück, damit die Kosten am Aufbau wieder die Bauteile finden
+  for (const z of (await db.query("select id, einheit from o_aufbau where einheit in ('m²', 'm³', 'St') and not geloescht")).rows)
+    await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'aufbau', art: 'aendern', objektId: String(z.id), werte: { einheit: einheitBauteil(String(z.einheit)) } });
   // Vorinstallierte Designs (die Farbschemen des bisherigen Bauportals): je einmal; was das Büro gelöscht oder geändert hat, bleibt so
   for (const v of VORINSTALLIERT) {
     const id = festeKennung(`design:${v.schluessel}`);

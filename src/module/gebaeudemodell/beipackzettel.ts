@@ -1,7 +1,6 @@
 // Modul Gebäudemodell: Gebäude, Geschosse, Räume, Aufbauten mit Schichten und Bauteile (mit Kostengruppe nach DIN 276)
 // in Versionen – gespeist aus IFC oder vom Assistenten.
 import type { Beipackzettel } from '../../kern/modul';
-import { MENGENEINHEITEN } from '../../kern/einheiten';
 import type { Feld, ObjektModell } from '../../kern/modell';
 import { PROJEKTARBEIT } from '../../kern/rechte';
 
@@ -177,7 +176,7 @@ export const aufbau: ObjektModell = {
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Aufbau' },
     { name: 'art', titel: 'für Bauteilart', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Aufbau', optionen: [{ wert: '', titel: 'offen' }, ...BAUTEILARTEN] },
     { name: 'vorlage', titel: 'aus dem Baukasten (Nr. der Vorlage)', art: 'text', verborgen: true },
-    { name: 'einheit', titel: 'Einheit der Vorlage', art: 'text', gleichsetzen: MENGENEINHEITEN, verborgen: true },
+    { name: 'einheit', titel: 'Einheit der Vorlage', art: 'text', verborgen: true },   // Schlüssel wie beim Bauteil (m2, m, stk) – nicht gleichsetzen
     { name: 'teile', titel: 'immer enthaltene Positionen', art: 'text', verborgen: true },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
     { name: 'kennung', titel: 'Kennung (Plan oder Schätzung)', art: 'text', verborgen: true },
