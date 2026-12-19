@@ -24,6 +24,7 @@ import { aktuelleVersion, planDerVersion } from './plandaten';
 import { projektId } from './projekt';
 import { verzeichnisDrucken } from './druck';
 import { mailAnAlle } from './versand';
+import { FeldEingabe } from './baukasten/feld';
 
 /** Die Firma eines Gewerks im Projekt (Eintrag der Beteiligten mit Aufgabe = Gewerk) – auch für die Handyansicht des Plans. */
 export const firmaDesGewerks = (projekt: string, gewerk: string): Zeile | undefined => {
@@ -311,7 +312,7 @@ export function GewerkeFirmen(p: Mitte) {
           knoepfe={<><button class="knopf" data-abbrechen onClick={() => setNeuGewerk(null)}>Abbrechen</button><button class="knopf haupt" disabled={!n().gewerk.trim() || !n().firma} onClick={gewerkAnlegen}>OK</button></>}>
           <p class="still-text">Ein Gewerk ohne Leistung im Plan – z. B. Statiker:in, Vermessung.</p>
           <div class="formular">
-            <div class="feld"><label for="gf-neu-gewerk">Gewerk</label><input id="gf-neu-gewerk" value={n().gewerk} autocomplete="off" onInput={(e) => setNeuGewerk({ ...n(), gewerk: e.currentTarget.value })} /></div>
+            <FeldEingabe sofort feld={{ name: 'gewerk', titel: 'Gewerk', art: 'text' }} wert={n().gewerk} onWert={(w) => setNeuGewerk({ ...n(), gewerk: String(w ?? '') })} />
             <div class="feld"><label>Firma</label><Auswahlliste titel="Firma" platzhalter="Firma wählen …" wert={n().firma} optionen={firmenFuer(n().gewerk)} onWert={(w) => setNeuGewerk({ ...n(), firma: w })}
               neu={{ titel: 'als neue Firma anlegen', tun: (t) => { const id = neueKennung(); ausfuehren({ objekt: 'kontakt', art: 'anlegen', objektId: id, werte: { name: t, art: 'firma', gewerk: n().gewerk.trim() } }, `Firma „${t}“ anlegen`); setNeuGewerk({ ...n(), firma: id }); } }} /></div>
           </div>

@@ -152,7 +152,7 @@ export function ProjektinfoFenster(p: { onZu: () => void; onArbeitszeit: () => v
       <Show when={s.version()} fallback={<p class="still-text">Noch kein Bauzeitenplan in diesem Projekt.</p>}>
         <div class="formular az-info">
           <div class="feld"><label>Projekt</label><span>{String(sicht.projekt?.[s.projekt()]?.werte.name ?? '')}</span></div>
-          <div class="feld"><label for="pi-name">Name dieser Version</label><input id="pi-name" value={name()} autocomplete="off" disabled={!darf('version', 'schreiben')} onInput={(e) => setName(e.currentTarget.value)} /></div>
+          <FeldEingabe sofort feld={{ name: 'name', titel: 'Name dieser Version', art: 'text' }} wert={name()} gesperrt={!darf('version', 'schreiben')} onWert={(w) => setName(String(w ?? ''))} />
           <FeldEingabe feld={feld()} wert={anfang()} gesperrt={!darf('zeitplan', 'schreiben')} onWert={(w) => setAnfang((w as string) || null)} />
           <div class="feld"><label>Projektende</label><span>{ende() ? `${tagname(ende())} (berechnet)` : '–'}</span></div>
           <div class="feld"><label>Kalender</label>

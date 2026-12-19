@@ -10,6 +10,7 @@ import { Auswahlliste, type Option } from './auswahlliste';
 import { Dialog } from './dialog';
 import { zeigeMenue } from './kontextmenue';
 import { Verlauf } from './verlauf';
+import { FeldEingabe } from './feld';
 
 const WEGE: Record<Versionsweg, string> = { kopie: 'Aus der aktuellen Version', leer: 'Leer', projekt: 'Aus einem anderen Projekt' };
 
@@ -92,7 +93,7 @@ export function versionenBauen(p: VersionenEinstellung): { Wahl: () => JSX.Eleme
         <Dialog titel={`Neue Version – ${p.titel}`} onAbbrechen={() => setNeu(false)}
           knoepfe={<><button class="knopf" onClick={() => setNeu(false)}>Abbrechen</button><button class="knopf haupt" onClick={anlegen}>Anlegen</button></>}>
           <form class="formular" onSubmit={(e) => { e.preventDefault(); anlegen(); }}>
-            <div class="feld"><label for="v-name">Name der Version</label><input id="v-name" value={name()} onInput={(e) => setName(e.currentTarget.value)} autocomplete="off" /></div>
+            <FeldEingabe sofort feld={{ name: 'name', titel: 'Name der Version', art: 'text' }} wert={name()} onWert={(w) => setName(String(w ?? ''))} />
             <div class="feld">
               <label>Inhalt</label>
               <div class="auswahl senkrecht" role="radiogroup" aria-label="Inhalt der neuen Version">
@@ -114,7 +115,7 @@ export function versionenBauen(p: VersionenEinstellung): { Wahl: () => JSX.Eleme
           <Dialog titel="Version umbenennen" onAbbrechen={() => setUmbenennen(null)}
             knoepfe={<><button class="knopf" onClick={() => setUmbenennen(null)}>Abbrechen</button><button class="knopf haupt" onClick={ok}>OK</button></>}>
             <form class="formular" onSubmit={(e) => { e.preventDefault(); ok(); }}>
-              <div class="feld"><label for="v-um">Name der Version</label><input id="v-um" value={name()} onInput={(e) => setName(e.currentTarget.value)} autocomplete="off" /></div>
+              <FeldEingabe sofort feld={{ name: 'um', titel: 'Name der Version', art: 'text' }} wert={name()} onWert={(w) => setName(String(w ?? ''))} />
               <Show when={fehler()}><div class="feld-fehler" role="alert">{fehler()}</div></Show>
               <button type="submit" hidden />
             </form>

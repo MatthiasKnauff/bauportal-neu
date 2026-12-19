@@ -303,11 +303,11 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
           <Show when={offen() && eigene()[offen()!.id]}><p class="still-text klein-text">Diese Mail ist eigens geändert – Änderungen an der Vorlage gelten für sie nicht mehr.</p></Show>
         </Show>
         <Show when={offen()} fallback={<>
-          <div class="feld"><label for="mail-betreff">Betreff</label><input id="mail-betreff" value={betreff()} onInput={(e) => setBetreff(e.currentTarget.value)} /></div>
-          <div class="feld"><label for="mail-text">Text</label><textarea id="mail-text" rows={10} value={text()} onInput={(e) => setText(e.currentTarget.value)} /></div></>}>
+          <FeldEingabe sofort feld={{ name: 'betreff', titel: 'Betreff', art: 'text' }} wert={betreff()} onWert={(w) => setBetreff(String(w ?? ''))} />
+          <FeldEingabe sofort ohneKi feld={{ name: 'text', titel: 'Text', art: 'langtext', zeilen: 10 }} wert={text()} onWert={(w) => setText(String(w ?? ''))} /></>}>
           {(k) => <>
-            <div class="feld"><label for="mail-betreff">Betreff</label><input id="mail-betreff" value={mailVon(k()).betreff} onInput={(e) => eigenSetzen('betreff', e.currentTarget.value)} /></div>
-            <div class="feld"><label for="mail-text">Text</label><textarea id="mail-text" rows={10} value={mailVon(k()).text} onInput={(e) => eigenSetzen('text', e.currentTarget.value)} /></div>
+            <FeldEingabe sofort feld={{ name: 'betreff', titel: 'Betreff', art: 'text' }} wert={mailVon(k()).betreff} onWert={(w) => eigenSetzen('betreff', String(w ?? ''))} />
+            <FeldEingabe sofort ohneKi feld={{ name: 'text', titel: 'Text', art: 'langtext', zeilen: 10 }} wert={mailVon(k()).text} onWert={(w) => eigenSetzen('text', String(w ?? ''))} />
             <Show when={a.anhaengeJe ?? a.anhaenge}><p class="still-text klein-text">Anhänge: <b>{[...(a.anhaengeJe?.(k().id) ?? a.anhaenge ?? []), ...dateien()].map((x) => x.titel).join(' · ') || 'keine'}</b></p></Show></>}
         </Show>
         {/* Absender (28.11.2026): Projektmails ab Werk über das Büro; mit eigenem Postfach wählbar „von mir“ */}
