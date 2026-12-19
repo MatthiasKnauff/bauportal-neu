@@ -67,6 +67,8 @@ ok((await oz()).length === vorher.length, 'Rückgängig nimmt die Kopie zurück'
   await pos(i).click({ button: 'right' }); await a.locator('.kontextmenue').getByText('Eigenschaften …').click(); await a.waitForTimeout(500);
   const f = a.locator('.schwebefenster').last();
   ok(await f.locator('.oz-bloecke').count() === 1 && await f.getByLabel('Positionsnummer').count() === 1, 'Eigenschaften: Ordnungszahl in Blöcken');
+  // seit die Indexstelle immer da ist (19.12.2026): die erste Seite rollt trotzdem nicht – der Langtext gibt nach
+  { const r = await f.locator('.schwebefenster-inhalt').evaluate((e) => [e.scrollHeight, e.clientHeight]); ok(r[0] <= r[1] + 1, `Eigenschaften „Allgemein“ ohne Rollbalken (${r[0]} / ${r[1]})`); }
   // die Art im Fenster: aufklappende Liste (am Rechner kein Blatt), ohne „Titel“
   await f.getByRole('tab', { name: 'Weiteres' }).click(); await f.getByRole('button', { name: /^Art/ }).first().click(); await a.waitForTimeout(200);
   ok(await a.locator('.auswahlliste-fenster.blatt').count() === 0 && await a.getByRole('option', { name: 'Titel', exact: true }).count() === 0, 'Eigenschaften: Art als Liste, ohne „Titel“');
