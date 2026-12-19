@@ -9,6 +9,7 @@ import { ausfuehrenMehrere } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { Dialog } from './baukasten/dialog';
+import { FeldEingabe } from './baukasten/feld';
 
 const heute = () => new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
@@ -29,8 +30,8 @@ export function SollFesthalten(p: { bisher?: Zeile; zusammenhang: Record<string,
       knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" onClick={fest}>Festhalten</button></>}>
       <p class="still-text">{p.bisher ? `Der heutige Plan wird das neue Soll. Das bisherige („${String(p.bisher.werte.name ?? 'Soll')}“) bleibt im Verlauf, gilt aber nicht mehr.`
         : 'Der heutige Plan wird als Soll festgehalten und liegt ab jetzt blass unter dem laufenden Plan (Ist). Fortschritt und verschobene Termine trägst du im Ist ein.'}</p>
-      <label class="feld"><span>Name</span><input value={name()} onInput={(e) => setName(e.currentTarget.value)} placeholder="z. B. Nachtrag 2 – Bauzeitverlängerung" /></label>
-      <label class="feld"><span>Begründung{p.bisher ? ' (Pflicht)' : ''}</span><textarea rows={3} value={grund()} onInput={(e) => setGrund(e.currentTarget.value)} placeholder={p.bisher ? 'z. B. vereinbart mit der Bauherrschaft am …' : 'optional'} /></label>
+      <FeldEingabe sofort feld={{ name: 'name', titel: 'Name', art: 'text' }} platzhalter="z. B. Nachtrag 2 – Bauzeitverlängerung" wert={name()} onWert={(w) => setName(String(w ?? ''))} />
+      <FeldEingabe sofort ohneKi feld={{ name: 'grund', titel: `Begründung${p.bisher ? ' (Pflicht)' : ''}`, art: 'langtext', zeilen: 3 }} platzhalter={p.bisher ? 'z. B. vereinbart mit der Bauherrschaft am …' : 'optional'} wert={grund()} onWert={(w) => setGrund(String(w ?? ''))} />
     </Dialog>
   );
 }
@@ -47,7 +48,7 @@ export function SollZurueck(p: { soll: Zeile; onZu: () => void }) {
     <Dialog titel="Soll zurücknehmen" onAbbrechen={p.onZu} geaendert={() => !!grund().trim()}
       knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" onClick={weg}>Zurücknehmen</button></>}>
       <p class="still-text">Das Soll „{String(p.soll.werte.name ?? 'Soll')}“ wird zurückgenommen. Der Plan ist danach wieder ein Entwurf: ohne Soll-Balken, auch ein älteres Soll gilt nicht wieder.</p>
-      <label class="feld"><span>Begründung (Pflicht, steht im Verlauf)</span><textarea rows={3} value={grund()} onInput={(e) => setGrund(e.currentTarget.value)} placeholder="z. B. versehentlich vor Baubeginn festgehalten" /></label>
+      <FeldEingabe sofort ohneKi feld={{ name: 'grund', titel: 'Begründung (Pflicht, steht im Verlauf)', art: 'langtext', zeilen: 3 }} platzhalter="z. B. versehentlich vor Baubeginn festgehalten" wert={grund()} onWert={(w) => setGrund(String(w ?? ''))} />
     </Dialog>
   );
 }

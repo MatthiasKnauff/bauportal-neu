@@ -80,9 +80,9 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
       knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" onClick={ok}>{weg() === 'datei' ? 'Datei wählen …' : weg() === 'aufteilen' ? 'Aufteilen' : 'Anlegen'}</button></>}>
       <div class="formular">
         <Show when={weg() !== 'aufteilen'}><div class="reihe neues-lv-kopf">
-          <label class="feld"><span>Bezeichnung</span><input value={name()} placeholder="z. B. Rohbauarbeiten, Trockenbau, Fliesen" onInput={(e) => setName(e.currentTarget.value)} /></label>
+          <FeldEingabe sofort feld={{ name: 'name', titel: 'Bezeichnung', art: 'text' }} platzhalter="z. B. Rohbauarbeiten, Trockenbau, Fliesen" wert={name()} onWert={(w) => setName(String(w ?? ''))} />
           <FeldEingabe feld={feld('gewerk')} wert={gewerk()} onWert={setGewerk} />
-          <label class="feld neues-lv-nr"><span>Nr.</span><input value={nr()} onInput={(e) => setNr(e.currentTarget.value)} /></label>
+          <FeldEingabe sofort feld={{ name: 'nr', titel: 'Nr.', art: 'text' }} wert={nr()} onWert={(w) => setNr(String(w ?? ''))} />
         </div></Show>
         <div class="neues-lv-wege" role="radiogroup" aria-label="Womit anfangen?">
           <span class="still-text">Womit anfangen?</span>

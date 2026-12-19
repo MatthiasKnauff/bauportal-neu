@@ -283,7 +283,7 @@ export function FeldEingabe(p: {
           <input id={id} type="text" readOnly value={feldtext(p.feld, p.wert ?? null, () => '')} />
         </Match>
         <Match when={p.feld.art === 'langtext'}>
-          <textarea id={id} rows={p.feld.zeilen ?? 5} value={text()} readOnly={p.gesperrt} {...ereignis()} onContextMenu={p.kontext && !p.gesperrt ? (e) => p.kontext!(e, e.currentTarget) : undefined} />
+          <textarea id={id} rows={p.feld.zeilen ?? 5} placeholder={p.platzhalter} value={text()} readOnly={p.gesperrt} {...ereignis()} onContextMenu={p.kontext && !p.gesperrt ? (e) => p.kontext!(e, e.currentTarget) : undefined} />
         </Match>
         <Match when={p.feld.art === 'auswahl' && p.feld.kacheln}>
           <div class="auswahl-kacheln" role="radiogroup" id={id} aria-label={p.feld.titel}>

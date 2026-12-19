@@ -137,7 +137,7 @@ function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
               <Auswahlliste titel="Auftrag (LV)" wert={lv()} optionen={[{ wert: NEU, titel: 'Neues LV aus der Rechnung' }, ...lvs().map((l) => ({ wert: l.id, titel: lvName(l.id) }))]} onWert={(w) => { setLv(w ? String(w) : NEU); setAus(new Set<string>()); }} />
               <Show when={lvNeu()} fallback={<><Schalter titel={`Fehlende Positionen übernehmen (${fehlen()})`} wert={mitPositionen()} onWert={setMitPositionen} gesperrt={!fehlen()} />
                 <p class="still-text klein-text">{mengen().treffer.length} Positionen passen über die OZ.{mengen().fremd.length ? ` Nicht im LV: ${mengen().fremd.slice(0, 12).join(', ')}${mengen().fremd.length > 12 ? ' …' : ''}` : ''}</p></>}>
-                <label class="feld"><span>Bezeichnung</span><input value={name()} onInput={(e) => setName(e.currentTarget.value)} /></label>
+                <FeldEingabe sofort feld={{ name: 'name', titel: 'Bezeichnung', art: 'text' }} wert={name()} onWert={(w) => setName(String(w ?? ''))} />
                 <p class="still-text klein-text">Nr. {nr()} · Titel und Positionen aus der Rechnung</p>
               </Show>
             </section>

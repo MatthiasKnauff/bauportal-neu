@@ -7,6 +7,7 @@ import type { Zeile } from '../kern/befehl';
 import { ruf } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
+import { FeldEingabe } from './baukasten/feld';
 
 const wann = (iso: unknown) => { const d = new Date(String(iso ?? '')); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }); };
 const gilt = (iso: unknown) => !!iso && Date.parse(String(iso)) > Date.now();
@@ -56,7 +57,7 @@ export function PruefSchluessel(p: { zugang: Zeile }) {
           knoepfe={<><button class="knopf" onClick={() => setEinfuegen(false)}>Abbrechen</button><button class="knopf haupt" disabled={!text().trim()} onClick={() => void uebernehmen()}>Einfügen</button></>}>
           <div class="formular">
             <p class="still-text klein-text">Die Antwort der KI hineinkopieren – am besten mit der JSON-Liste am Ende. Ohne Liste wird jeder Absatz ein Ratschlag (erste Zeile Titel).</p>
-            <label class="feld"><span>Antwort der KI</span><textarea rows={12} value={text()} onInput={(e) => setText(e.currentTarget.value)} /></label>
+            <FeldEingabe sofort ohneKi feld={{ name: 'antwort', titel: 'Antwort der KI', art: 'langtext', zeilen: 12 }} wert={text()} onWert={(w) => setText(String(w ?? ''))} />
           </div>
         </Dialog>
       </Show>
