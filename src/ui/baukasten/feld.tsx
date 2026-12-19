@@ -213,6 +213,10 @@ export function FeldEingabe(p: {
   blase?: JSX.Element;
   /** Stellschraube passend (16.12.2026): Felder, deren Länge man kennt (Datum, Uhrzeit, Zahl, PLZ, Telefon …), nur so breit wie nötig – z. B. in Abfragen */
   passend?: boolean;
+  /** Stellschraube innen (19.12.2026): die Beschriftung klein oben im Feld statt darüber – sehr dichte Karten (z. B. Rücklauf je Bieter:in) */
+  innen?: boolean;
+  /** Stellschraube platzhalter: grauer Text im leeren Feld bzw. in der leeren Auswahl (z. B. was gilt, wenn nichts eingetragen ist) */
+  platzhalter?: string;
 }) {
   const id = createUniqueId();
   const eigen = () => p.wert !== null && p.wert !== undefined && p.wert !== '';
@@ -229,7 +233,7 @@ export function FeldEingabe(p: {
     if (w !== text()) p.onWert(w);
   };
   const ereignis = () => (p.sofort ? { onInput: melden } : { onChange: melden });
-  const eingabe = () => <input id={id} type={typ()} inputMode={p.feld.art === 'zahl' ? 'decimal' : undefined} value={text()} autocomplete="off" readOnly={p.gesperrt} maxLength={p.feld.art === 'text' && p.feld.grenze ? p.feld.grenze : undefined}
+  const eingabe = () => <input id={id} type={typ()} placeholder={p.platzhalter} inputMode={p.feld.art === 'zahl' ? 'decimal' : undefined} value={text()} autocomplete="off" readOnly={p.gesperrt} maxLength={p.feld.art === 'text' && p.feld.grenze ? p.feld.grenze : undefined}
     onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} {...ereignis()}
     onFocus={(e) => { if (p.feld.geld) { setImFeld(true); e.currentTarget.value = text(); e.currentTarget.select(); } }}   /* der neue Text ist markiert – Tippen ersetzt ihn (16.12.2026: vorher hing es sich an den alten an) */ onBlur={() => setImFeld(false)} />;
   // Stellschraube „ki“: die Felder, die als Grundlage mitgehen (z. B. Kurztext und Einheit), vor dem eigenen Text
@@ -239,7 +243,7 @@ export function FeldEingabe(p: {
   const knoepfe = () => p.feld.art === 'auswahl' && !p.feld.eigeneWerte && (p.feld.kartenBreite ?? 3) === 3 && (!!p.feld.alsKnoepfe || !(p.feld.alsListe || p.feld.optionen!.length > 4));
   const typ = () => (p.feld.art === 'email' ? 'email' : p.feld.art === 'telefon' ? 'tel' : 'text');
   return (
-    <div class="feld" data-art={p.feld.art} data-geerbt={geerbt() || undefined} style={{ ...(p.feld.kartenBreite ? { '--karten-breite': String(p.feld.kartenBreite) } : {}), ...(p.passend && passendeBreite(p.feld) ? { '--feld-max': passendeBreite(p.feld) } : {}) }} classList={{ 'mit-fehler': !!p.fehler, klein: !!p.klein, kompakt: !!p.kompakt, 'mit-haken': !!p.haken && p.feld.art === 'ja_nein', knoepfe: knoepfe(), quer: p.feld.art === 'ja_nein', 'ohne-beschriftung': !!p.ohneBeschriftung,
+    <div class="feld" data-art={p.feld.art} data-geerbt={geerbt() || undefined} style={{ ...(p.feld.kartenBreite ? { '--karten-breite': String(p.feld.kartenBreite) } : {}), ...(p.passend && passendeBreite(p.feld) ? { '--feld-max': passendeBreite(p.feld) } : {}) }} classList={{ innen: !!p.innen, 'mit-fehler': !!p.fehler, klein: !!p.klein, kompakt: !!p.kompakt, 'mit-haken': !!p.haken && p.feld.art === 'ja_nein', knoepfe: knoepfe(), quer: p.feld.art === 'ja_nein', 'ohne-beschriftung': !!p.ohneBeschriftung,
       breit: p.breit || istTextvorlage(p.feld) || (!p.feld.kartenBreite && ['langtext', 'mehrfach', 'schlagworte'].includes(p.feld.art)) || (!p.feld.kartenBreite && p.feld.art === 'auswahl' && p.feld.kacheln) || (!p.feld.kartenBreite && p.feld.art === 'auswahl' && !p.feld.eigeneWerte && !p.feld.alsListe && p.feld.optionen!.length <= 4 && p.feld.optionen!.length > 2) }}>
       <label for={id} title={p.kurz && p.feld.kurz ? p.feld.titel : undefined}>{p.kurz && p.feld.kurz ? p.feld.kurz : (p.feld.titelJe?.titel[String(p.zusammenhang?.[p.feld.titelJe.feld] ?? '')] ?? p.feld.titel)}{p.feld.pflicht ? ' *' : ''}<Show when={geerbt()}><span class="herkunft herkunft-geerbt" title="Leer – es gilt dieser Wert. Wer hier etwas einträgt, weicht davon ab.">{p.erbe!.von}</span></Show>
         <Show when={p.herkunft}><span class={`herkunft herkunft-${p.herkunft}`} title="Dieser Wert wurde nicht von Hand eingegeben. Sobald du ihn änderst, gilt er als eingegeben.">{HERKUNFT[p.herkunft!] ?? p.herkunft}</span></Show>
@@ -299,7 +303,7 @@ export function FeldEingabe(p: {
           <EigeneAuswahl id={id} feld={p.feld} wert={text()} blass={geerbt()} objekt={p.objekt} gesperrt={p.gesperrt} onWert={p.onWert} />
         </Match>
         <Match when={p.feld.art === 'auswahl' && !p.feld.alsKnoepfe && (p.feld.alsListe || p.feld.optionen!.length > 4 || (p.feld.kartenBreite ?? 3) < 3)}>
-          <Auswahlliste id={id} titel={p.feld.titel} optionen={optionenFuer(p.feld, p.zusammenhang)} wert={text()} blass={geerbt()} gesperrt={p.gesperrt} onWert={p.onWert} />
+          <Auswahlliste id={id} titel={p.feld.titel} platzhalter={p.platzhalter} optionen={optionenFuer(p.feld, p.zusammenhang)} wert={text()} blass={geerbt()} gesperrt={p.gesperrt} onWert={p.onWert} />
         </Match>
         <Match when={p.feld.art === 'auswahl'}>
           <div class="auswahl" classList={{ klein: !!p.knoepfeKlein }} role="radiogroup" id={id} aria-label={p.feld.titel}>

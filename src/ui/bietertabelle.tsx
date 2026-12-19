@@ -196,17 +196,19 @@ function BieterEinzelheiten(p: { a: Zeile; onEinzeln?: (a: Zeile) => void }): JS
     <div class="vr-einzel">
       <div class="vr-einzel-an">
         <Show when={mails().length} fallback={<span class="gefahr-text">keine E-Mail-Adresse in den Adressen</span>}>
-          <div class="feld"><label>Ansprechperson</label><Auswahlliste titel="Ansprechperson" gesperrt={!schreiben()} wert={String(a().werte.ansprechpartner ?? '')}
-            optionen={[{ wert: '', titel: 'Firma allgemein' }, ...personen().map((x) => ({ wert: x.name, titel: [x.name, x.funktion].filter(Boolean).join(' · ') }))]} onWert={person} /></div>
-          <div class="feld"><label>An</label><Auswahlliste titel="E-Mail an" gesperrt={!schreiben()} wert={adresseVon(a())} optionen={mails().map((m) => ({ wert: m, titel: m }))}
-            onWert={(w) => aendern(a(), { an_email: w === firmaMail() ? '' : w }, 'E-Mail-Adresse')} /></div>
+          {/* Felder über den Baustein FeldEingabe mit Stellschraube innen (19.12.2026, vorher eigenes Markup mit CSS von außen) */}
+          <FeldEingabe innen feld={{ name: 'ansprechpartner', titel: 'Ansprechperson', art: 'auswahl', alsListe: true,
+            optionen: [{ wert: '', titel: 'Firma allgemein' }, ...personen().map((x) => ({ wert: x.name, titel: [x.name, x.funktion].filter(Boolean).join(' · ') }))] }}
+            gesperrt={!schreiben()} wert={String(a().werte.ansprechpartner ?? '')} onWert={(w) => person(String(w ?? ''))} />
+          <FeldEingabe innen feld={{ name: 'an_email', titel: 'An', art: 'auswahl', alsListe: true, optionen: mails().map((m) => ({ wert: m, titel: m })) }}
+            gesperrt={!schreiben()} wert={adresseVon(a())} onWert={(w) => aendern(a(), { an_email: w === firmaMail() ? '' : String(w ?? '') }, 'E-Mail-Adresse')} />
         </Show>
-        <div class="feld"><label>Anrede</label><input value={String(a().werte.anrede ?? '')} placeholder={anredeVonAngebot({ ...a(), werte: { ...a().werte, anrede: '' } })} readOnly={!schreiben()} aria-label="Anrede"
-          title="Anrede in den Mails – leer: aus der Ansprechperson in den Adressen" onChange={(e) => aendern(a(), { anrede: e.currentTarget.value.trim() }, 'Anrede')} /></div>
+        <FeldEingabe innen feld={{ name: 'anrede', titel: 'Anrede', art: 'text' }} platzhalter={anredeVonAngebot({ ...a(), werte: { ...a().werte, anrede: '' } })}
+          gesperrt={!schreiben()} wert={String(a().werte.anrede ?? '')} onWert={(w) => aendern(a(), { anrede: String(w ?? '').trim() }, 'Anrede')} />
         <Show when={andereLvs().length && darf('angebot', 'schreiben')}>
-          <div class="feld"><label>Auch anfragen für</label><Auswahlliste titel="Auch anfragen für" platzhalter="weiteres LV wählen …" wert={null} optionen={andereLvs()}
-            onWert={(w) => { if (!w) return; ausfuehren({ objekt: 'angebot', art: 'anlegen', objektId: neueKennung(), werte: { projekt: a().werte.projekt ?? null, lv: w, bieter: kontakt() } }, `${name(kontakt())} auch für ein weiteres LV`);
-              hinweis(`${name(kontakt())} steht jetzt auch bei ${andereLvs().find((x) => x.wert === w)?.titel ?? 'dem LV'} – angeschrieben wird dort.`); }} /></div>
+          <FeldEingabe innen feld={{ name: 'auch_lv', titel: 'Auch anfragen für', art: 'auswahl', alsListe: true, optionen: andereLvs() }} platzhalter="weiteres LV wählen …" wert={null}
+            onWert={(w) => { if (!w) return; ausfuehren({ objekt: 'angebot', art: 'anlegen', objektId: neueKennung(), werte: { projekt: a().werte.projekt ?? null, lv: String(w), bieter: kontakt() } }, `${name(kontakt())} auch für ein weiteres LV`);
+              hinweis(`${name(kontakt())} steht jetzt auch bei ${andereLvs().find((x) => x.wert === w)?.titel ?? 'dem LV'} – angeschrieben wird dort.`); }} />
         </Show>
         <p class="still-text klein-text">{a().werte.angeschrieben ? `angeschrieben am ${datum(a().werte.angeschrieben)}` : 'noch nicht angeschrieben'}
           </p>

@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+    { id: 'stellschrauben-1912', zeit: '2026-12-19T18:30', stand: 'NEU', titel: 'Aufgeräumt: Suchfelder und Rücklauf je Bieter:in', text: 'Die Suchfelder und die Felder im aufgeklappten Rücklauf je Bieter:in (Ansprechperson, An, Anrede, Auch anfragen für) laufen jetzt über die vorgesehenen Stellschrauben ihrer Bausteine statt über eigene Anpassungen. Aussehen und Bedienung bleiben gleich.' },
     { id: 'ansichtswechsel-1912', zeit: '2026-12-19T17:30', stand: '152ba3f8', titel: 'Schnellerer Wechsel der Ansicht', text: 'Beim Wechsel zwischen Ansichten (z. B. in der Ausschreibung zu Angeboten, Aufträgen oder Rechnungen) steht die Liste jetzt schneller; die Details rechts folgen einen Augenblick später an ihrem schon freien Platz.' },
     { id: 'menueleiste-1912', zeit: '2026-12-19T14:10', stand: 'e0151d77', titel: 'Menüleiste immer gleich hoch', text: 'Auch wenn viele Knöpfe nur noch als Symbole passen, behält die Menüleiste ihre Höhe – beim Wechsel der Ansicht springt darunter nichts mehr.' },
     { id: 'kosten-freigeben-1912', zeit: '2026-12-19T14:20', stand: 'e0151d77', app: 'baukosten', titel: 'Kostenstand für die Bauherr:in', text: 'In den Baukosten gibt es oben „Freigeben“: ein persönlicher Link über das Partnerportal zeigt der Bauherr:in den Kostenstand von jetzt – Kostengruppen der 1. Ebene, Unvorhergesehenes, Baunebenkosten, Summen netto und brutto und die Genauigkeit. Ohne Anmeldung, mit Ablaufdatum, jederzeit zurückziehbar.' },

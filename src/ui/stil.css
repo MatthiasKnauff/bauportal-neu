@@ -3721,9 +3721,11 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .preisspiegel.versand tr.gewaehlt > td { background: var(--akzent-hell); }
 /* aufgeklappte Bieterzeile eng (12.12.2026): ohne Überschriften darüber, die Beschriftung klein im Feld */
 .vr-einzel { gap: calc(4 * var(--px)) calc(14 * var(--px)); }
-.vr-einzel .feld { position: relative; margin-bottom: calc(3 * var(--px)); }
-.vr-einzel .feld > label { position: absolute; left: calc(9 * var(--px)); top: calc(2 * var(--px)); z-index: 1; font-size: calc(9.5 * var(--px)); line-height: 1; color: var(--text-still); pointer-events: none; margin: 0; }
-.vr-einzel .feld > input, .vr-einzel .feld > .auswahlliste .auswahlliste-knopf { padding-top: calc(12 * var(--px)); padding-bottom: calc(2 * var(--px)); }
+/* Feld-Baustein, Stellschraube innen: Beschriftung klein oben im Feld (19.12.2026, vorher von außen für .vr-einzel) */
+.feld.innen { position: relative; }
+.feld.innen > label { position: absolute; left: calc(9 * var(--px)); top: calc(2 * var(--px)); z-index: 1; font-size: calc(9.5 * var(--px)); line-height: 1; color: var(--text-still); pointer-events: none; margin: 0; }
+.feld.innen > input, .feld.innen > .auswahlliste .auswahlliste-knopf { padding-top: calc(12 * var(--px)); padding-bottom: calc(2 * var(--px)); }
+.vr-einzel .feld { margin-bottom: calc(3 * var(--px)); }
 .vr-notiz-text.aenderbar { cursor: text; border-bottom: 1px dashed transparent; } .vr-notiz-text.aenderbar:hover { border-bottom-color: var(--rand-stark); }
 .vr-notiz-feld { font: inherit; width: 100%; padding: 1px calc(4 * var(--px)); border: 1px solid var(--rand); border-radius: calc(4 * var(--px)); }
 /* Eigenschaften (12.12.2026): „Loslösen“ gleich rechts neben ↑ ↓ – die Pfeile rücken dafür nach rechts zur Gruppe */
