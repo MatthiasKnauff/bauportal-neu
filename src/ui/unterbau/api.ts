@@ -28,6 +28,8 @@ export const darf = (objekt: string, art: Rechtart) => zustand()?.rechte?.[objek
 export const appErlaubt = (id: string) => id === 'verwaltung' || istAdmin() || darf(`app:${id}`, 'lesen');
 export const ausdrucke = (objekt: string) => zustand()!.module.flatMap((m) => m.ausdrucke ?? []).filter((a) => a.objekt === objekt);
 export const modell = (name: string) => zustand()!.module.flatMap((m) => m.objekte).find((m) => m.name === name)!;
+/** Ein Feld eines Objekts aus dem Beipackzettel. */
+export const feldVon = (objekt: string, name: string) => modell(objekt).felder.find((f) => f.name === name)!;
 export const MERKER = 'bp_zustand';
 export function merkeZustand(z: Zustand): void {
   setZustand(z);

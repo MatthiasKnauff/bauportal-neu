@@ -621,7 +621,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     knoepfe: (z) => (darf('rechnung', 'schreiben') ? [{ titel: 'Rechnung einlesen …', zeichen: 'datei_hoch', gruppe: 'Austausch', tun: () => rechnungEinlesen(String(z.projekt)) }] : []) },
   // Fotos wie im bisherigen Bauportal: Vorschaubilder nebeneinander, rechts das Foto groß (‹ 1 von n › blättert)
   foto: {
-    kachelnZuerst: true, kachelBreite: 150,
+    kachelnZuerst: true, kachelBreite: 150, kachelDicht: true,
     kachel: (z) => <figure class="foto-kachel"><img src={`/api/foto/vorschau/${z.id}`} alt={String(z.werte.beschriftung || z.werte.name)} loading="lazy" /><figcaption>{String(z.werte.beschriftung || '') || <span class="still-text">{String(sicht.tagesbericht?.[String(z.werte.bericht)]?.werte.nummer ? `Bericht ${String(sicht.tagesbericht[String(z.werte.bericht)]!.werte.nummer)}` : '')}</span>}</figcaption></figure>,
     kartenOben: (z) => <a class="foto-gross" href={`/api/foto/original/${z.id}`} title="Groß ansehen" onClick={(e) => { e.preventDefault(); ansehen([{ url: `/api/foto/original/${z.id}`, name: String(z.werte.beschriftung || z.werte.name), typ: 'bild' }]); }}><img src={`/api/foto/original/${z.id}`} alt={String(z.werte.beschriftung || z.werte.name)} /></a>,
   },

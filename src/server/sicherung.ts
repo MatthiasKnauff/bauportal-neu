@@ -66,10 +66,14 @@ export async function ordnerInDerAblage(db: Db): Promise<string | null> {
   return (w.ordner?.trim() || ZIELORDNER).replace(/\\/g, '/').split('/').filter(Boolean)[0] ?? null;
 }
 
-const lies = async (db: Db): Promise<{ name: string; zeit: string; fehler: string }> => {
-  const r = (await db.query("select wert from kern_meta where schluessel = 'sicherung.aussen'")).rows[0] as { wert: string } | undefined;
+/** Zuletzt hinausgegangen (außer Haus, OneDrive): Name, Zeit, Fehler – gemerkt unter kern_meta „sicherung.<ziel>“. */
+export const zuletztHinaus = async (db: Db, ziel: 'aussen' | 'onedrive'): Promise<{ name: string; zeit: string; fehler: string }> => {
+  const r = (await db.query('select wert from kern_meta where schluessel = $1', [`sicherung.${ziel}`])).rows[0] as { wert: string } | undefined;
   return { name: '', zeit: '', fehler: '', ...jsonAus<Record<string, string>>(r?.wert, {}) };
 };
+const lies = (db: Db) => zuletztHinaus(db, 'aussen');
+/** Zeitpunkt einer Sicherung aus ihrem Namen (NAME: Datum und Uhrzeit). */
+export const zeitAusName = (m: RegExpExecArray) => `${m[1]!.slice(0, 4)}-${m[1]!.slice(4, 6)}-${m[1]!.slice(6)}T${m[2]!.slice(0, 2)}:${m[2]!.slice(2, 4)}:${m[2]!.slice(4)}`;
 const merke = (db: Db, w: { name: string; zeit: string; fehler: string }) =>
   db.query("insert into kern_meta values ('sicherung.aussen', $1) on conflict (schluessel) do update set wert = excluded.wert", [JSON.stringify(w)]);
 
@@ -170,7 +174,7 @@ export async function aussenListe(db: Db): Promise<Sicherung[]> {
   if (!zl) throw new Ablehnung('Außer Haus ist aus');
   const r = (await (await dienst('/liste', { zugang: zl.z, pfad: zl.ordner })).json()) as { eintraege: { name: string; ordner: boolean; groesse: number; geaendert: string }[] };
   return r.eintraege.flatMap((x) => { const m = NAME.exec(x.name); return m && !x.ordner ? [{ name: x.name, art: m[3] as Sicherung['art'], groesse: x.groesse,
-    zeit: `${m[1]!.slice(0, 4)}-${m[1]!.slice(4, 6)}-${m[1]!.slice(6)}T${m[2]!.slice(0, 2)}:${m[2]!.slice(2, 4)}:${m[2]!.slice(4)}` }] : []; })
+    zeit: zeitAusName(m) }] : []; })
     .sort((a, b) => b.zeit.localeCompare(a.zeit));
 }
 /** Eine Sicherung von außer Haus in den Ordner der Datensicherung holen (als Strom; halbe Dateien bleiben nicht liegen). */

@@ -3,6 +3,7 @@
 // Ein Befehl im Bauportal wird daraus erst hier, beim Verarbeiten. So läuft dasselbe, ob das Partnerportal im Bauportal mitläuft
 // oder auf seinem eigenen Server: dort sammeln sich die Eingänge, und das Bauportal holt sie ab (server/partnerabgleich.ts) –
 // der Server des Partnerportals schreibt nie selbst ins Bauportal.
+import { bueroName } from './buerodatei';
 import { skizzeDatei } from '../module/projekte/freigabe';
 import { dateiZiel } from '../kern/skizze';
 import { randomUUID } from 'node:crypto';
@@ -12,7 +13,6 @@ import { datumPlus, datumText, heuteIso, tagBerlin, zeitBerlin } from '../kern/d
 import { angebotUebernehmen } from './partnerangebotbuero';
 import { angebotLage, quittungHtml } from './partnerangebot';
 import { pdfAus } from './druck';
-import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import type { Entwurf } from './partnerangebot';
 import type { Eingereicht, NachtragEingereicht } from './partnerauftrag';
 import type { FrageEingereicht } from './partnerfrage';
@@ -81,7 +81,7 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
   const angebotsPdfAblegen = async (ent: Entwurf, unterordner: string) => {
     const l = await angebotLage(db, register, { id: String(freigabe.id), f: { ziel: freigabe.ziel } });
     if (!l) return;
-    const buero = String((await db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? '');
+    const buero = await bueroName(db);
     const docs = (await db.query("select d.projekt, d.ort, d.pfad, d.name, p.nummer, p.ordner from o_dokument d join o_projekt p on p.id = d.projekt where d.bezug_objekt = 'freigabe' and d.bezug = $1 and not d.geloescht order by d.eingang, d.name",
       [String(freigabe.id)])).rows as { projekt: string; ort: string; pfad: string; name: string; ordner: string | null }[];
     const bilder: string[] = [], pdfs: Buffer[] = [];

@@ -9,8 +9,8 @@ import { besprechungsregelnAnmelden } from './baubesprechung';
 import { postfachRouten, postfachregelnAnmelden } from './postfach';
 import { nurAdmin, rollenregelnAnmelden } from './bereich';
 import { randomUUID } from 'node:crypto';
-import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
-import { buerodateiRouten } from './buerodatei';
+import { KONTO_FELDER } from '../module/verwaltung/beipackzettel';
+import { buerodateiRouten, bueroName } from './buerodatei';
 import { bildRouten } from './bild';
 import { meldungRouten, meldungsregelnAnmelden } from './meldung';
 import { liveRouten } from './live';
@@ -32,7 +32,7 @@ import type { ServerResponse } from 'node:http';
 import type { Modulregister } from '../kern/modul';
 import { Eingabefehler } from '../kern/modell';
 import type { Protokolliert } from '../kern/befehl';
-import { SYSTEM, alsBenutzer, kennung, tabelle, type Db } from './db';
+import { SYSTEM, alsBenutzer, kennung, type Db } from './db';
 import { Ablehnung, befehlAusfuehren, befehleSeit, schnappschuss, stand } from './protokoll';
 import * as anm from './anmeldung';
 import { versionKopieren, versionsregelnAnmelden } from './versionen';
@@ -464,7 +464,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   app.post('/api/vorfuehren', { preHandler: nurAngemeldet }, async (req) => {
     for (const [k, v] of vorfuehrer) if (v === req.benutzer!.id) vorfuehrer.delete(k);   // eine Vorführung je Person
     const schluessel = neuerSchluessel(); vorfuehrer.set(schluessel, req.benutzer!.id);
-    const titel = String((req.body as { titel?: string } | undefined)?.titel ?? '').trim().slice(0, 120) || `Vorführung ${String((await db.query(`select name from ${tabelle('buero')} where id = $1`, [BUERO_ID])).rows[0]?.name ?? '')}`.trim();
+    const titel = String((req.body as { titel?: string } | undefined)?.titel ?? '').trim().slice(0, 120) || `Vorführung ${await bueroName(db)}`.trim();
     const dort = await partnerStand();
     const r = dort ? await vorfuehrenMelden(dort, schluessel, { titel }) : taktSetzen(schluessel, { titel });
     return { schluessel, ...r };

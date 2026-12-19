@@ -394,7 +394,7 @@ export function ObjektAnsicht(p: {
               <Auswahlliste titel="Sortieren nach" breite={180} wert={sort().feld} optionen={m.felder.filter((f) => f.inListe && !f.verborgen).map((f) => ({ wert: f.name, titel: f.titel }))} onWert={(f) => setSort({ feld: f, ab: false })} />
               <button type="button" class="knopf klein still" aria-label={sort().ab ? 'absteigend – umkehren' : 'aufsteigend – umkehren'} title="Richtung umkehren" onClick={() => setSort({ ...sort(), ab: !sort().ab })}>{sort().ab ? '↓' : '↑'}</button>
             </div>
-            <Kacheln zeilen={kachelZeilen()} gewaehlt={gewaehlt()} leer={leer()} inhalt={kachelInhalt()!} breite={a.kachelBreite} onWahl={setGewaehlt} onOeffnen={() => rahmen.detailsZeigen()}
+            <Kacheln zeilen={kachelZeilen()} gewaehlt={gewaehlt()} leer={leer()} inhalt={kachelInhalt()!} breite={a.kachelBreite} dicht={a.kachelDicht} onWahl={setGewaehlt} onOeffnen={() => rahmen.detailsZeigen()}
               auswahl={auswahl} auswahlMenue={auswahl ? (e) => auswahlMenue(auswahl, auswahlBefehle(), e) : undefined} name={(z) => objektname(m, z.werte)} zeilenMenue={zeilenMenue} />
           </div> :
           <div class="tabelle-mit-reitern">

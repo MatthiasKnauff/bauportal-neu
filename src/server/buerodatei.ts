@@ -21,6 +21,10 @@ const ARTEN: Record<string, Art> = {
 const ABGELEITET: Record<string, string[]> = { briefbogen: ['briefbogen.docx', 'geschaeftsbrief.docx', 'briefbogen.png'] };
 
 /** Eine Bürodatei (logo, briefbogen, briefbogen.docx, briefbogen.png) – null, wenn keine da ist. */
+/** Der Name des Büros (für Kopfzeilen, Mails, Partnerseiten) – leer, wenn noch keiner eingetragen ist. */
+export async function bueroName(db: Pick<Db, 'query'>): Promise<string> {
+  return String((await db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? '');
+}
 export async function buerodatei(db: Db, name: string): Promise<Buffer | null> {
   const r = (await db.query('select inhalt from kern_buerodatei where name = $1', [name])).rows[0] as { inhalt: Buffer } | undefined;
   return r?.inhalt ?? null;

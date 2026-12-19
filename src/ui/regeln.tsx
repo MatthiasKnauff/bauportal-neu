@@ -17,7 +17,7 @@ import { Schrittweise } from './baukasten/schrittweise';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { FeldEingabe } from './baukasten/feld';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
-import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
+import { darf, feldVon, ich, neueKennung, ruf } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { datumText, heuteIso } from '../kern/datum';
 import { BenachrichtigungSchalter } from './benachrichtigung';
@@ -25,7 +25,7 @@ import { eigeneRegelSetzen, jeRegel, meineRegeln } from './allesoffen';
 
 import { assistent, eingerichtetAm, freigabe, regelAssistent, setAssistent, type Modus } from './regelnstand';
 export { eingerichtetAm, regelAssistent };
-const feld = (objekt: string, name: string) => modell(objekt).felder.find((f) => f.name === name)!;
+const feld = feldVon;
 /** wie gemeldet wird – in den Bausteinen ohne „aus“ (das ist der Schalter vorn) */
 const MELDEN = [{ wert: 'liste', titel: 'nur in „Alles offen“' }, { wert: 'meldung', titel: 'dazu Meldung (Handy, Windows)' }, { wert: 'mail', titel: 'dazu Mail' }];
 const PROJEKTE = [{ wert: 'meine', titel: 'meine Projekte' }, { wert: 'alle', titel: 'alle, die ich sehe' }];

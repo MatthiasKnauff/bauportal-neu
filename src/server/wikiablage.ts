@@ -1,11 +1,11 @@
 // Lesefassung des Wikis in der Ablage (wie bisher die tägliche Wiki-Sicherung): „Büro/Wiki/Wiki des Büros.html“ – neu abgelegt, sobald sich
 // etwas geändert hat (stündlich nachgesehen); die vorige Fassung wandert in „_Papierkorb“ daneben. Der Testserver legt nichts ab.
+import { bueroName } from './buerodatei';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { nurAdmin } from './bereich';
 import { Ablehnung } from './protokoll';
 import type { Modulregister } from '../kern/modul';
-import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { wikiLesefassung } from '../module/wiki/lesefassung';
 import type { Db } from './db';
 import { werteAus } from './druck';
@@ -21,7 +21,7 @@ export async function wikiAblegen(db: Db, register: Modulregister, immer = false
   const eintraege = await zeilen('wiki_eintrag');
   if (!eintraege.length) return false;
   const namen = new Map((await db.query('select id, name from o_benutzer')).rows.map((r) => [String(r.id), String(r.name ?? '')]));
-  const buero = String((await db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? '');
+  const buero = await bueroName(db);
   const inhalt = wikiLesefassung(eintraege, await zeilen('wiki_pruefung'), (b) => namen.get(b) ?? '', buero);
   const summe = createHash('sha256').update(inhalt).digest('hex');
   const alt = (await db.query("select wert from kern_meta where schluessel = 'wiki.lesefassung'")).rows[0]?.wert;

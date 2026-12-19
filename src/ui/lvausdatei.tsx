@@ -13,7 +13,7 @@ import { kiAnbindungen } from './baukasten/ki';
 import { dokumenteAblegen } from './dokumentablage';
 import { lvTabelleEinlesen } from './lvexcel';
 import { darf, ruf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, kiFehlerMelden } from './unterbau/meldungen';
 import { nummerUndName } from '../kern/werttext';
 
 const [offen, setOffen] = createSignal<{ lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean } | null>(null);
@@ -69,7 +69,7 @@ function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean; 
       if (!v.length) { hinweis('Die KI hat keine Positionen gefunden – Zeilen rechts anklicken übernimmt sie einzeln.', { art: 'fehler' }); return; }
       setListe(v); setMarkiert(null); setPreise(v.some((x) => x.ep !== null));
       hinweis(`Die KI hat ${v.filter((x) => x.art === 'normal').length} Positionen und ${v.filter((x) => x.art === 'titel').length} Titel erkannt – bitte prüfen.`);
-    } catch (e) { hinweis(e instanceof SyntaxError ? 'Die Antwort der KI ließ sich nicht lesen.' : (e as Error).message, { art: 'fehler' }); }
+    } catch (e) { kiFehlerMelden(e); }
     finally { setKi('bereit'); }
   };
   const weiter = () => {

@@ -17,3 +17,6 @@ export function hinweis(text: string, o: { art?: Hinweis['art']; aktion?: Hinwei
 /** Fehler als Meldung zeigen (die Meldung des Servers bzw. des Fehlers) – für jedes .catch und catch in der Oberfläche */
 export const fehlerMelden = (e: unknown): void => hinweis(e instanceof Error ? e.message : String(e), { art: 'fehler' });
 export function meldungSchliessen(nr: number): void { setListe((l) => l.filter((h) => h.nr !== nr)); }
+
+/** Fehler bei einem KI-Vorschlag: unlesbare Antwort (kein JSON) oder die Meldung des KI-Ausgangs. */
+export function kiFehlerMelden(e: unknown): void { hinweis(e instanceof SyntaxError ? 'Die Antwort der KI ließ sich nicht lesen.' : (e as Error).message, { art: 'fehler' }); }

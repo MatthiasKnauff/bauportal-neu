@@ -10,12 +10,12 @@ import { POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { FeldEingabe } from './baukasten/feld';
 import { Rahmen } from './baukasten/rahmen';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
-import { darf, ich, modell, ruf } from './unterbau/api';
+import { darf, feldVon, ich, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { heuteIso, datumText } from '../kern/datum';
 import { RegelnUebersicht, eingerichtetAm, regelAssistent } from './regeln';
 
-const feld = (objekt: string, name: string) => modell(objekt).felder.find((f) => f.name === name)!;
+const feld = feldVon;
 /** Eine Einstellung eines einzelnen Eintrags des Büros (Mailserver, Post & Vorgänge) – gespeichert als Befehl wie überall. */
 export function Einzeln(p: { objekt: string; id: string; felder: string[] }): JSX.Element {
   const z = () => sicht[p.objekt]?.[p.id];

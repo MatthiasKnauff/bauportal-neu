@@ -13,7 +13,6 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import QRCode from 'qrcode';
 import type { Modulregister } from '../kern/modul';
 import { istKennung, type Werte } from '../kern/modell';
-import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { STANDARD, planDruck, type Plandaten } from '../module/bauzeitenplan/druck';
 import { planAus } from '../module/bauzeitenplan/plan';
 import { planJetzt } from '../module/bauzeitenplan/jetzt';
@@ -23,7 +22,7 @@ import { tabelle, type Db, SYSTEM } from './db';
 import { pdfAus, werteAus } from './druck';
 import { originalGanz, type Projektdaten } from './ablage';
 import { formular } from '../kern/mehrteilig';
-import { logoDaten } from './buerodatei';
+import { logoDaten, bueroName } from './buerodatei';
 import { heuteGeschickt, type Eingangsstelle } from './partnereingang';
 import { siehtMit } from './mitsehen';
 import { GAEB_MENGE, auftragPreise, ausFormular, eingereicht, gaebAnlage, einreichenMerken, nachtraegeVon, nachtragAusFormular, nachtragHtml, rechnungHtml } from './partnerauftrag';
@@ -53,7 +52,7 @@ async function freigabeZu(db: Db, register: Modulregister, s: string): Promise<G
   if (f.zurueckgezogen === true || (!beauftragt && f.gueltig_bis && String(f.gueltig_bis).slice(0, 10) < heute)) return null;
   const p = (await db.query("select nummer, name, ordner from o_projekt where id = $1 and not geloescht and coalesce(status, '') <> 'archiviert'", [f.projekt])).rows[0];
   if (!p) return null;
-  const buero = String((await db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? '');
+  const buero = await bueroName(db);
   return { id: String(z.id), f, projektName: [p.nummer, p.name].filter(Boolean).join(' · '), buero, projektdaten: p };
 }
 
@@ -661,7 +660,7 @@ export function bieteransichtRoute(app: FastifyInstance, e: { db: Db; register: 
       lvs.push({ schluessel: '', lv: [z.nummer, z.name].filter(Boolean).join(' · '), abgabe: z.abgabe ? String(z.abgabe).slice(0, 10) : '', eingang: '', vorschau: `/api/bieteransicht/${encodeURIComponent(id)}?sammel=${ids.map(encodeURIComponent).join(',')}` });
     }
     if (!lvs.length) return antwort(reply, 404, UNGUELTIG);
-    const buero = String((await e.db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? ''), logo = await logoDaten(e.db);
+    const buero = await bueroName(e.db), logo = await logoDaten(e.db);
     const kopf = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(buero)}</b><small>${sicher(projekt)}</small></div></header>`;
     const hinweis = '<p class="fehler" style="margin:0 0 12px">Vorschau fürs Büro: So sieht eine Firma mit mehreren LVs ihren Link nach dem Anmelden.</p>';
     return antwort(reply, 200, seite(`Bieteransicht ${projekt}`, `${kopf}<main>${hinweis}${sammelHtml(lvs)}</main>`));
@@ -671,7 +670,7 @@ export function bieteransichtRoute(app: FastifyInstance, e: { db: Db; register: 
     if (!(await e.darfLesen(req, lv))) return antwort(reply, 404, UNGUELTIG);
     const l = await vorschauLage(e.db, e.register, lv);
     if (!l) return antwort(reply, 404, UNGUELTIG);
-    const buero = String((await e.db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? '');
+    const buero = await bueroName(e.db);
     const projekt = String((await e.db.query('select name from o_projekt where id::text = $1', [String(l.lv.projekt ?? '')])).rows[0]?.name ?? '');
     const logo = await logoDaten(e.db);
     const kopf = `<header>${logo ? `<img src="${sicher(logo)}" alt="">` : ''}<div><b>${sicher(buero)}</b><small>${sicher(projekt)}${l.lv.abgabe ? ` · gültig bis ${datum(String(l.lv.abgabe))}` : ''}</small></div></header>`;
@@ -690,7 +689,7 @@ export function bieteransichtRoute(app: FastifyInstance, e: { db: Db; register: 
   const projektVon = async (l: Lage) => String((await e.db.query('select name from o_projekt where id::text = $1', [String(l.lv.projekt ?? '')])).rows[0]?.name ?? '');
   app.get('/api/bieteransicht/:lv/x83', { preHandler: e.nurAngemeldet }, async (req, reply) => { const l = await lage(req); return l ? x83Senden(reply, l, await projektVon(l)) : antwort(reply, 404, UNGUELTIG); });
   app.get('/api/bieteransicht/:lv/quittung', { preHandler: e.nurAngemeldet }, async (req, reply) => { const l = await lage(req);
-    return l ? quittungSenden(reply, l, e.dateien, '(Bieter:in)', String((await e.db.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? '')) : antwort(reply, 404, UNGUELTIG); });
+    return l ? quittungSenden(reply, l, e.dateien, '(Bieter:in)', await bueroName(e.db)) : antwort(reply, 404, UNGUELTIG); });
   app.get('/api/bieteransicht/:lv/unterlagen/:k', { preHandler: e.nurAngemeldet }, async (req, reply) => { const l = await lage(req), k = (req.params as { k: string }).k, m = LV_UNTERLAGE_SCHLUESSEL.exec(k);
     const d = l && m && m[1] === l.lvId ? await e.dateien.lvUnterlage(l.lvId, k) : null; return d ? dateiSenden(reply, d.name, d.daten) : antwort(reply, 404, UNGUELTIG); });
   app.get('/api/bieteransicht/:lv/foto/:k', { preHandler: e.nurAngemeldet }, async (req, reply) => { const l = await lage(req), m = FOTO_SCHLUESSEL.exec((req.params as { k: string }).k);

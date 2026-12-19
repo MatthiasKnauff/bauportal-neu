@@ -21,7 +21,7 @@ import { base64 } from './baukasten/dateiwahl';
 import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
 import { rueckgaengig, ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
-import { hinweis, fehlerMelden } from './unterbau/meldungen';
+import { hinweis, fehlerMelden, kiFehlerMelden } from './unterbau/meldungen';
 import { projektId, mitProjektordner, OHNE_ORDNER } from './projekt';
 import { planDerVersion, planVersionen } from './plandaten';
 import { feldAendern } from './baukasten/detailkarte';
@@ -1049,7 +1049,7 @@ function Statistikbogen(p: Mitte): JSX.Element {
       const r = await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: anb.id, aufgabe: 'statistik', text: kiFrage(f, beschreibung()), projekt: projektId() || undefined });
       const j = JSON.parse(r.vorschlag.replace(/^```(json)?|```$/g, '')) as { wert?: unknown; begruendung?: unknown };
       setKi({ nr: f.nr, wert: String(j.wert ?? '').trim(), begruendung: String(j.begruendung ?? '').trim() });
-    } catch (e) { setKi(null); hinweis(e instanceof SyntaxError ? 'Die Antwort der KI ließ sich nicht lesen.' : (e as Error).message, { art: 'fehler' }); }
+    } catch (e) { setKi(null); kiFehlerMelden(e); }
   };
   const feldVon = (f: StatFrage): Feld => (f.art === 'wahl' ? { name: 'wert', titel: f.titel, art: 'auswahl', kacheln: true, optionen: f.optionen!.map(([k, t]) => ({ wert: k, titel: t, beschreibung: `Schlüssel ${k}` })) }
     : f.art === 'mehrfach' ? { name: 'wert', titel: f.titel, art: 'mehrfach', optionen: f.optionen!.map(([k, t]) => ({ wert: k, titel: t })) }

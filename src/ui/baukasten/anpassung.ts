@@ -44,7 +44,7 @@ export interface Anpassung {
   kartenOben?: (z: Zeile) => JSX.Element;
   kartenSeite?: (z: Zeile) => JSX.Element;   // Ergebnis neben den Angaben (z. B. Ansicht des Fensters), im breiten Fenster links und stehend
   /** Kacheln statt Tabelle als erste Form (z. B. Fotos als Vorschaubilder) und ihre Mindestbreite in px. */
-  kachelnZuerst?: boolean; kachelBreite?: number;
+  kachelnZuerst?: boolean; kachelBreite?: number; /** Kacheln mit wenig Innenabstand (Baustein Kacheln, Stellschraube dicht) */ kachelDicht?: boolean;
   kartenEinschub?: Record<string, (z: Zeile) => JSX.Element>;
   /** Karte nur ansehen für diesen Eintrag (Detailkarte gesperrtWenn) */
   kartenGesperrt?: (z: Zeile) => boolean;

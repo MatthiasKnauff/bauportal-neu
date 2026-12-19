@@ -13,10 +13,11 @@ export function Kacheln(p: { zeilen: Zeile[]; gewaehlt: string | null; leer: str
   ziehen?: (z: Zeile, e: DragEvent) => void;  // Stellschraube: Kachel lässt sich wegziehen (z. B. Dateien auf einen Ordner im Baum)
   onDoppelklick?: (z: Zeile) => void;         // Stellschraube: Doppelklick öffnet den Eintrag (wie in der Tabelle, z. B. Datei ansehen)
   alsZeilen?: boolean;                        // Stellschraube: eine Zeile je Eintrag, ohne Kartenrand (am Handy: Dateien, Pläne – 18.12.2026)
+  dicht?: boolean;                            // Stellschraube: wenig Innenabstand – das Bild füllt die Kachel (Fotos, Dateien; 19.12.2026 statt CSS von außen)
 }) {
   const reihe = () => p.zeilen.map((z) => z.id);
   return (
-    <div class="kachelliste" classList={{ 'als-zeilen': !!p.alsZeilen }} style={p.breite ? { '--kachel-breite': `calc(${p.breite} * var(--px))` } : undefined}>
+    <div class="kachelliste" classList={{ 'als-zeilen': !!p.alsZeilen, dicht: !!p.dicht }} style={p.breite ? { '--kachel-breite': `calc(${p.breite} * var(--px))` } : undefined}>
       <Show when={p.zeilen.length} fallback={<p class="leer">{p.leer}</p>}>
         <For each={p.zeilen}>{(z, i) => { const lang = langTippen(p.auswahl, z.id); const g = p.gruppe?.(z); return (<>
           <Show when={g && (i() === 0 || p.gruppe!(p.zeilen[i() - 1]!) !== g)}><div class="kachelliste-gruppe">{g}</div></Show>

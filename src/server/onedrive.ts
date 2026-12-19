@@ -18,8 +18,7 @@ import { nurAdmin, pruefeBereich } from './bereich';
 import { Ablehnung } from './protokoll';
 import { Eingabefehler } from '../kern/modell';
 import { graphToken } from './postfach';
-import { NAME, ORDNER, stand } from './sicherung';
-import { jsonAus } from '../kern/werttext';
+import { NAME, ORDNER, stand, zeitAusName, zuletztHinaus } from './sicherung';
 
 export const GEHEIMNIS = 'sicherung.onedrive.kennwort';
 const ITER = 600000, ENDUNG = '.enc', STUECK = 32 * 327680;   // Stücke von 10 MiB (Vielfaches von 320 KiB, wie Microsoft es verlangt)
@@ -140,7 +139,7 @@ export async function onedriveListe(db: Db, register: Modulregister, holen: type
   if (r.status === 404) return [];
   const alle = ((await r.json().catch(() => ({}))) as { value?: { name: string; size: number }[] }).value ?? [];
   return alle.flatMap((x) => { const m = NAME.exec(x.name.endsWith(ENDUNG) ? x.name.slice(0, -ENDUNG.length) : ''); return m ? [{ name: x.name.slice(0, -ENDUNG.length), art: m[3]!, groesse: x.size,
-    zeit: `${m[1]!.slice(0, 4)}-${m[1]!.slice(4, 6)}-${m[1]!.slice(6)}T${m[2]!.slice(0, 2)}:${m[2]!.slice(2, 4)}:${m[2]!.slice(4)}` }] : []; })
+    zeit: zeitAusName(m) }] : []; })
     .sort((a, b) => b.zeit.localeCompare(a.zeit));
 }
 /** Eine Sicherung von OneDrive holen und entschlüsselt in den Ordner der Datensicherung legen (halbe Dateien bleiben nicht liegen) */
@@ -172,10 +171,7 @@ Nach einem Ausfall des Servers:\r
 `;
 
 export interface Onedrive { an: boolean; name: string; zeit: string; fehler: string; ziel: string; kennwort: boolean; testserver: boolean }
-const lies = async (db: Db): Promise<{ name: string; zeit: string; fehler: string }> => {
-  const r = (await db.query("select wert from kern_meta where schluessel = 'sicherung.onedrive'")).rows[0] as { wert: string } | undefined;
-  return { name: '', zeit: '', fehler: '', ...jsonAus<Record<string, string>>(r?.wert, {}) };
-};
+const lies = (db: Db) => zuletztHinaus(db, 'onedrive');
 const merke = (db: Db, w: { name: string; zeit: string; fehler: string }) =>
   db.query("insert into kern_meta values ('sicherung.onedrive', $1) on conflict (schluessel) do update set wert = excluded.wert", [JSON.stringify(w)]);
 

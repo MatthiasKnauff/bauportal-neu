@@ -10,7 +10,7 @@ import { neuesBauteil } from '../module/waermeschutz/beipackzettel';
 import { bauantragEingereicht, de, grenzen, grundlagen, typTitel, zehnProzent, zeilen, type Daten, type Zeile as WsZeile } from '../module/waermeschutz/nachweis';
 import { AUFBAU_ART, fassung, ohneSchichten, sollVon, typVonArt } from '../module/waermeschutz/regeln';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
-import { darf, modell, neueKennung } from './unterbau/api';
+import { darf, modell, neueKennung, feldVon } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { MUSTER, aufbauSchichten, baustoffKennung, musterBaustoffe, type Muster } from '../module/waermeschutz/muster';
@@ -25,7 +25,7 @@ import { appOeffnen } from './sprung';
 import { modellBauteile, modellVersion } from './lvquelle';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 
-const feld = (objekt: string, name: string) => modell(objekt).felder.find((f) => f.name === name)!;
+const feld = feldVon;
 const KLASSE = ['gut', 'gut', 'warn', 'gefahr', 'gefahr'] as const;
 
 /** Alles, was die Ansichten eines Nachweises brauchen – je Projekt und Version. */

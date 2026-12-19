@@ -346,7 +346,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
                   <button type="button" class="link-knopf" title="Die Liste wird mit dem Abgleich regelmäßig eingelesen – hier jetzt neu lesen" onClick={() => void laden(true)}>Neu einlesen</button></span>
               </div>
               <Show when={form() === 'liste'} fallback={
-                <Kacheln alsZeilen={handy()} ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer="Keine Dateien zu diesen Filtern." gruppe={(z) => zeitGruppe(String(z.werte.geaendert))} onWahl={(id) => setGewaehlt(id)}
+                <Kacheln alsZeilen={handy()} dicht ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} zeilen={zeilen()} gewaehlt={gewaehlt()} breite={kachelBreite()} leer="Keine Dateien zu diesen Filtern." gruppe={(z) => zeitGruppe(String(z.werte.geaendert))} onWahl={(id) => setGewaehlt(id)}
                   auswahl={auswahl} auswahlMenue={(e) => zeigeMenue(e, dateiMenue(ort(), [...auswahl.ids()]))} name={(z) => String(z.werte.name)}
                   zeilenMenue={(z) => dateiMenue(ort(), [z.id], () => zeigen(z.id), () => { location.href = adresse(z.id, true); })} onOeffnen={() => rahmen.detailsZeigen()} onDoppelklick={(z) => zeigen(z.id)}
                   inhalt={(z) => <DateiKachel zeile={handy()} name={String(z.werte.name)} zeichen={ART_ZEICHEN[nachPfad().get(z.id)?.art ?? 'andere']}

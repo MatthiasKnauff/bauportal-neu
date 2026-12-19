@@ -2,6 +2,7 @@
 // (Scans mit Texterkennung, nichts wird dabei gespeichert) –, dann ablegen: das Original in den Projektordner
 // (ablage.ts: ablegen; der Testserver behält es im Speicher des Bauportals), das Vorschaubild in die Datenbank,
 // das Dokument als Objekt wie alle anderen (Löschen, Rückgängig). Was daraus wird (Rechnung, Angebot …), legt die Oberfläche an.
+import { bueroName } from './buerodatei';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { zahlenDerZeile } from '../module/ava/rechnungimport';
 import { randomUUID } from 'node:crypto';
@@ -15,7 +16,6 @@ import type { Benutzer } from './anmeldung';
 import { heuteIso } from '../kern/datum';
 import { dokumentErkennen } from '../kern/dokumenterkennung';
 import { ABLAGEROLLEN, } from '../module/dateien/beipackzettel';
-import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { ordnerZurRolle } from './ablage';
 import type { PoolClient } from 'pg';
 
@@ -25,7 +25,7 @@ export async function ordnerNachArt(c: PoolClient, register: Modulregister, proj
   const arten = register.module.flatMap((m) => m.dokumentarten ?? []);
   const p = (await c.query('select id, nummer, name, strasse from o_projekt where id = $1', [projekt])).rows[0] as { id: string; nummer: string | null; name: string | null; strasse: string | null } | undefined;
   const kontakte = (await c.query('select id, name, gewerk from o_kontakt where not geloescht')).rows as { id: string; name: string; gewerk: string | null }[];
-  const buero = String((await c.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name ?? '');
+  const buero = await bueroName(c);
   const e = text.trim() ? dokumentErkennen(text, { arten, projekte: p ? [p] : [], kontakte, ausser: buero ? [buero] : [] }) : null;
   const art = arten.find((a) => a.art === e?.art), firma = kontakte.find((k) => k.id === e?.firma);
   const rolle = ABLAGEROLLEN.find((r) => r.id === art?.rolle) ?? ABLAGEROLLEN.find((r) => r.id === 'eingang')!;

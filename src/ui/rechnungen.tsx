@@ -42,7 +42,7 @@ import { RechnungImDokument, dokumentDer } from './rechnungdokument';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { alsFensterOeffnen } from './baukasten/detailkarte';
-import { hinweis } from './unterbau/meldungen';
+import { hinweis, kiFehlerMelden } from './unterbau/meldungen';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { holen, merken } from './unterbau/speicher';
 import { Griff } from './baukasten/rahmen';
@@ -104,7 +104,7 @@ function OhneLvPosition(p: { r: Zeile }): JSX.Element {
       const r = await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: anb.id, aufgabe: 'zeilen_zuordnen', text: zuordnenFrage(x, positionen()), projekt: String(p.r.werte.projekt ?? '') || undefined });
       const v = zuordnenLesen(r.vorschlag, positionen()); setVorschlag(v);
       hinweis(v.size ? `Die KI schlägt für ${v.size} ${v.size === 1 ? 'Zeile' : 'Zeilen'} eine Position vor – je Zeile mit ✓ übernehmen.` : 'Die KI hat keine passende Position gefunden.');
-    } catch (e) { hinweis(e instanceof SyntaxError ? 'Die Antwort der KI ließ sich nicht lesen.' : (e as Error).message, { art: 'fehler' }); }
+    } catch (e) { kiFehlerMelden(e); }
     finally { setKiLaeuft(false); }
   };
   const verwerfen = (i: number) => { const m = new Map(vorschlag()); m.delete(i); setVorschlag(m); };

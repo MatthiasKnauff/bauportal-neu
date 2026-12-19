@@ -12,7 +12,7 @@ import { NeuFenster } from './baukasten/detailkarte';
 import type { Werte } from '../kern/modell';
 import { springeZu } from './sprung';
 import { modell, ruf } from './unterbau/api';
-import { hinweis, fehlerMelden } from './unterbau/meldungen';
+import { hinweis, fehlerMelden, kiFehlerMelden } from './unterbau/meldungen';
 import { bildschirmAufnehmen } from './unterbau/bildschirm';
 import { ziehenAmFenster } from './unterbau/ziehen';
 import { kiAnbindungen } from './baukasten/ki';
@@ -111,7 +111,7 @@ export function KontaktVomBildschirm(): JSX.Element {
       const v = Object.fromEntries(Object.keys(vorschlag()!).map((k) => [k, String(j[k as keyof KontaktVorschlag] ?? '').trim()])) as unknown as KontaktVorschlag;
       if (v.art !== 'firma' && v.art !== 'bauherr') v.art = 'firma';
       setVorschlag(v); hinweis('Die KI im Büro hat die Anschrift gelesen – bitte prüfen.');
-    } catch (e) { hinweis(e instanceof SyntaxError ? 'Die Antwort der KI ließ sich nicht lesen.' : (e as Error).message, { art: 'fehler' }); }
+    } catch (e) { kiFehlerMelden(e); }
     finally { setKiLaeuft(false); }
   };
   // Rahmen ziehen wie beim Bildschirmfoto – in Bildpunkten des aufgenommenen Bilds
