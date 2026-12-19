@@ -47,9 +47,10 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
   let fenster: HTMLDivElement | undefined;
   const [lage, setLage] = createSignal<{ links: number; breite: number; oben?: number; unten?: number; hoehe: number }>({ links: 0, breite: 0, hoehe: 300 });
   const messen = () => {
-    const r = wurzel.getBoundingClientRect(), hoch = (wurzel.ownerDocument.defaultView ?? window).innerHeight, unten = hoch - r.bottom - 8, oben = r.top - 8;
-    const nachOben = unten < 220 && oben > unten;
-    setLage({ links: r.left, breite: Math.max(r.width, 220), hoehe: Math.min(360, nachOben ? oben : unten), ...(nachOben ? { unten: hoch - r.top + 4 } : { oben: r.bottom + 4 }) });
+    const w = wurzel.ownerDocument.defaultView ?? window, r = wurzel.getBoundingClientRect(), hoch = w.innerHeight, unten = hoch - r.bottom - 8, oben = r.top - 8;
+    const nachOben = unten < 220 && oben > unten, breite = Math.max(r.width, 220);
+    // am rechten Rand nicht über den Bildschirm hinaus (19.12.2026: schmale Felder ganz rechts, z. B. Baustoff in der Karte) – dann bündig nach links
+    setLage({ links: Math.max(4, Math.min(r.left, w.innerWidth - breite - 8)), breite, hoehe: Math.min(360, nachOben ? oben : unten), ...(nachOben ? { unten: hoch - r.top + 4 } : { oben: r.bottom + 4 }) });
   };
   const passt = (o: Option) => o.titel.toLowerCase().includes(suche().toLowerCase());
   const nahe = createMemo(() => (suche() ? p.optionen.filter(passt) : p.optionen));
