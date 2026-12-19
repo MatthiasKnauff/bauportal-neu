@@ -179,6 +179,18 @@ async function vergabeAntwort(db: Db, freigabe: string): Promise<Vergabeantwort 
   return ((await db.query("select daten from kern_partner_eingang where freigabe = $1 and art = 'vergabe' order by zeit desc limit 1", [freigabe])).rows[0]?.daten as Vergabeantwort | undefined) ?? null;
 }
 /** Die Seite „Vergabevorschlag freigeben“: PDF ansehen, mit Namen freigeben oder eine Rückfrage stellen; danach steht dort, was gesagt wurde. */
+/** Kostenstand für die Bauherr:in (wie bisher „Teilen → Bauherr:in“): Titel, Hinweis zu Stufe und Genauigkeit, Kostengruppen der 1. Ebene
+ *  und Summen – ein fester Stand aus der Freigabe („stand“), ohne Anmeldung; Drucken über den Browser. */
+export function kostenHtml(f: Werte): string {
+  let k: { titel?: string; text?: string; zeilen?: [string, string][] } = {};
+  try { k = JSON.parse(String(f.stand ?? '{}')); } catch { k = {}; }
+  const z = (k.zeilen ?? []).map(([a, b]) => `<tr${/^Summe/.test(a) ? ' class="s"' : ''}><td>${sicher(a)}</td><td class="r">${sicher(b)}</td></tr>`).join('');
+  return `<section class="block"><h3>${sicher(k.titel ?? 'Kosten')}</h3>${k.text ? `<p>${sicher(k.text)}</p>` : ''}
+    <table class="kosten"><thead><tr><th>Kostengruppe</th><th class="r">Betrag</th></tr></thead><tbody>${z || '<tr><td colspan="2">Noch keine Kosten.</td></tr>'}</tbody></table>
+    <p class="h">Stand vom ${sicher(datum(String(f.erstellt ?? '').slice(0, 10)))}. Alle Beträge in Euro, gerundet.</p>
+    <button type="button" class="knopf" onclick="print()">Drucken</button></section>`;
+}
+
 function vergabeHtml(s: string, f: Werte, a: Vergabeantwort | null, m: string): string {
   const titel = sicher(String((jsonAus<{ titel?: string }>(f.stand, {})).titel ?? ''));
   const stand = a?.frei ? `<p class="hinweis"><b>Freigegeben am ${sicher(zeitBerlin(a.zeit, true))} durch ${sicher(a.name)}.</b> Vielen Dank – das Büro ist benachrichtigt.</p>`
@@ -586,6 +598,7 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
       const html = e.uiVerzeichnis ? path.join(e.uiVerzeichnis, 'partner.html') : '';
       return html && existsSync(html) && skizzeDatei(g.f) ? antwort(reply, 200, readFileSync(html, 'utf8')) : antwort(reply, 404, UNGUELTIG);
     }
+    if (g.f.inhalt === 'kosten') return antwort(reply, 200, seite(`Kosten ${g.projektName}`, `${kopf}<main>${kostenHtml(g.f)}</main>`));   // fester Kostenstand (19.12.2026)
     if (g.f.inhalt !== 'bauzeitenplan') return antwort(reply, 404, UNGUELTIG);   // sonst nur Terminplan (Neuanfang 06.12.2026)
     // am Handy wie im Bauportal „Jetzt“ (module/bauzeitenplan/jetzt.ts), am großen Bildschirm der Plan
     const d = await plandaten(db, register, g);

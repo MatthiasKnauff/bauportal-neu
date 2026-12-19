@@ -180,7 +180,9 @@ export const FREIGABE_INHALTE = [{ wert: 'bauzeitenplan', titel: 'Terminplan' },
   { wert: 'angebote', titel: 'Online-Angebot, mehrere LVs' },
   // 18.12.2026 (wieder, Neuanfang 06.12. hatte es gestrichen): ein Plan aus dem Projektordner zum Einzeichnen für Externe ohne Anmeldung
   // (ziel: {pfad, name}); Striche kommen als Eingänge, Plan und Striche gehen in den Spiegel
-  { wert: 'skizze', titel: 'Plan zum Einzeichnen' }];   // 08.12.2026: die Bauherr:in gibt die Vergabe online frei (ziel: das LV)
+  { wert: 'skizze', titel: 'Plan zum Einzeichnen' },
+  // 19.12.2026 (wieder, wie bisher „Teilen → Bauherr:in“ in den Kosten): fester Kostenstand – KG 1. Ebene und Summen stehen in „stand“
+  { wert: 'kosten', titel: 'Kostenstand' }];   // 08.12.2026: die Bauherr:in gibt die Vergabe online frei (ziel: das LV)
 export const freigabe: ObjektModell = {
   name: 'freigabe', titel: 'Freigabe', titelMehrzahl: 'Freigaben', anzeigeFeld: 'name', projektFeld: 'projekt', sortierFeld: 'erstellt',
   rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung', 'mitarbeiter'] },   // löschen wie die Projektarbeit (18.12.2026)

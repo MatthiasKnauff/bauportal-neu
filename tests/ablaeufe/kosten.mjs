@@ -37,6 +37,18 @@ await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); 
 { const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Excel', exact: true }).click()]);
   const { readFileSync } = await import('node:fs'); const roh = readFileSync(await dl.path());
   ok(roh.subarray(0, 2).toString() === 'PK' && roh.includes(Buffer.from('Summe brutto')), 'Excel: echte .xlsx mit „Summe brutto“'); }
+// Kostenstand für die Bauherr:in (wie bisher „Teilen → Bauherr:in“, 19.12.2026 wieder): persönlicher Link im Partnerportal, fester Stand
+{ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Freigeben', exact: true }).click();
+  const fd = a.locator('.freigeben'); await fd.waitFor();
+  ok(/Fester Stand: zeigt die Kosten von jetzt/.test(await fd.innerText()), 'Freigeben: Kostenstand als fester Stand');
+  await fd.getByLabel('oder Name').fill('Berta Bauherrin'); await a.getByRole('button', { name: 'Link anlegen' }).click(); await a.waitForTimeout(500);
+  const f = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.freigabe.find((x) => x.werte.inhalt === 'kosten' && x.werte.name === 'Berta Bauherrin');
+  ok(f && f.werte.art === 'fest' && /Summe brutto/.test(String(f.werte.stand)), 'Link angelegt: Kostenstand mit den Summen im festen Stand');
+  await a.getByRole('dialog').getByRole('button', { name: 'Schließen', exact: true }).last().click();
+  if (f) { const g = await (await a.context().browser().newContext()).newPage(); await g.goto(`http://localhost:8000/partner/${f.werte.schluessel}`);
+    const t = await g.locator('main').innerText();
+    ok(/300 Bauwerk – Baukonstruktionen/.test(t) && /Summe brutto/.test(t) && /Stand vom/.test(t) && /€/.test(t), 'Bauherr:in sieht den Kostenstand ohne Anmeldung');
+    await g.screenshot({ path: '/tmp/pruef/kosten-bauherr.png' }); await g.close(); } }
 // rechts wie bisher: Reiter „Bauteile“ (des Gebäudemodells) und „Planung“
 { const r = a.locator('.platz-rechts');
   ok(JSON.stringify(await r.getByRole('tab').allInnerTexts()) === JSON.stringify(['Bauteile', 'Planung']), 'Reiter rechts: ' + (await r.getByRole('tab').allInnerTexts()).join(' · '));

@@ -64,7 +64,7 @@ const sha = (x: string | Buffer) => createHash('sha256').update(x).digest('hex')
 /** Was der Spiegel bekommt: die Zeilen (nur, was die gültigen Freigaben brauchen) und die Bauzeitenpläne als PDF. */
 async function sammeln(db: Db, register: Modulregister): Promise<{ tabellen: Record<string, Record<string, unknown>[]>; dateien: Datei[] }> {
   const heute = heuteIso(), m = register.modell('freigabe')!;
-  const alle = (await db.query("select f.* from o_freigabe f join o_projekt p on p.id = f.projekt and not p.geloescht and coalesce(p.status, '') <> 'archiviert' where not f.geloescht and f.inhalt in ('bauzeitenplan', 'angebot', 'vergabe', 'skizze')")).rows;
+  const alle = (await db.query("select f.* from o_freigabe f join o_projekt p on p.id = f.projekt and not p.geloescht and coalesce(p.status, '') <> 'archiviert' where not f.geloescht and f.inhalt in ('bauzeitenplan', 'angebot', 'vergabe', 'skizze', 'kosten')")).rows;
   // wie freigabeZu: die Frist gilt nicht mehr, wenn das Angebot beauftragt ist
   const beauftragt = new Set((await db.query('select id::text as id from o_angebot where not geloescht and beauftragt')).rows.map((r) => String(r.id)));
   const gelten = alle.filter((z) => { const w = werteAus(m, z); return w.zurueckgezogen !== true && (beauftragt.has(String(w.ziel ?? '')) || !(w.gueltig_bis && String(w.gueltig_bis).slice(0, 10) < heute)); });

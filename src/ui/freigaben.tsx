@@ -14,7 +14,9 @@ import { BUERO_ID, PARTNERPORTAL_ID } from '../module/verwaltung/beipackzettel';
 import { datumText as datum, heuteIso } from '../kern/datum';
 import { vomServer } from './unterbau/vomserver';
 
-export type FreigebenAuftrag = { projekt: string; inhalt: 'vergabe'; titel: string; lv: string; lvTitel: string } | {   // Vergabevorschlag: die Bauherr:in gibt online frei (08.12.2026)
+export type FreigebenAuftrag = { projekt: string; inhalt: 'vergabe'; titel: string; lv: string; lvTitel: string }
+  | { projekt: string; inhalt: 'kosten'; titel: string; stand: () => { titel: string; text: string; zeilen: [string, string][] } }   // Kostenstand (19.12.2026): immer ein fester Stand
+  | {   // Vergabevorschlag: die Bauherr:in gibt online frei (08.12.2026)
   projekt: string; inhalt: 'bauzeitenplan'; titel: string;
   version: string;                 // die Version, aus der ein fester Stand kommt (mitlaufend zeigt immer die gültige)
   gewerke: string[];               // zur Wahl „nur diese Gewerke“
@@ -58,6 +60,9 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
     if (a.inhalt === 'vergabe') ausfuehren({ objekt: 'freigabe', art: 'anlegen', objektId: neueKennung(), werte: {
       projekt: a.projekt, name: wer, kontakt: kontakt(), inhalt: 'vergabe', art: 'mitlaufend', ziel: a.lv, stand: JSON.stringify({ titel: a.lvTitel }), optionen: null,
       gueltig_bis: bis() || null, zurueckgezogen: false, schluessel: neuerSchluessel(), erstellt: new Date().toISOString() } }, `Freigabe für ${wer}`);
+    else if (a.inhalt === 'kosten') ausfuehren({ objekt: 'freigabe', art: 'anlegen', objektId: neueKennung(), werte: {
+      projekt: a.projekt, name: wer, kontakt: kontakt(), inhalt: 'kosten', art: 'fest', ziel: null, stand: JSON.stringify(a.stand()), optionen: null,
+      gueltig_bis: bis() || null, zurueckgezogen: false, schluessel: neuerSchluessel(), erstellt: new Date().toISOString() } }, `Freigabe für ${wer}`);
     else { const fest = art() === 'fest';
     ausfuehren({ objekt: 'freigabe', art: 'anlegen', objektId: neueKennung(), werte: {
       projekt: a.projekt, name: wer, kontakt: kontakt(), inhalt: 'bauzeitenplan', art: art(), ziel: fest ? a.version : null,
@@ -90,7 +95,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
               </Show>
               </>}</Show>
             </div>
-            <p class="still-text klein-text">{a.inhalt === 'vergabe' ? 'Zeigt den Vergabevorschlag im aktuellen Stand.' : art() === 'fest' ? 'Fester Stand: zeigt genau den Plan von jetzt – spätere Änderungen sieht die Bauherr:in nicht.' : 'Mitlaufend: zeigt immer die gültige Version im aktuellen Stand.'}</p>
+            <p class="still-text klein-text">{a.inhalt === 'vergabe' ? 'Zeigt den Vergabevorschlag im aktuellen Stand.' : a.inhalt === 'kosten' ? 'Fester Stand: zeigt die Kosten von jetzt – für einen neueren Stand einen neuen Link anlegen.' : art() === 'fest' ? 'Fester Stand: zeigt genau den Plan von jetzt – spätere Änderungen sieht die Bauherr:in nicht.' : 'Mitlaufend: zeigt immer die gültige Version im aktuellen Stand.'}</p>
             <div class="knopf-reihe"><button type="button" class="knopf haupt" onClick={anlegen}>Link anlegen</button></div>
           </fieldset>
         </Show>

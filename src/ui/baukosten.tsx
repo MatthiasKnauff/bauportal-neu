@@ -21,7 +21,7 @@ import { positionenGeholt, positionenZu } from './positionen';
 import { faktorVon, katalogPreis } from './umrechnung';
 import { GLIEDERUNG_AB_WERK, MODELL, bauteileInsLv, gliederungLesen, gliederungText, modellCodes, type LvGliederung } from '../module/ava/modellplan';
 import { aktuelleVersion, planDerVersion } from './plandaten';
-import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
 import { feldAendern } from './baukasten/detailkarte';
@@ -29,6 +29,7 @@ import { spaltenZiehbar } from './baukasten/spalten';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { appOeffnen } from './sprung';
 import { druckOeffnen } from './druck';
+import { freigeben } from './freigaben';
 import { kostenTabelle } from '../module/baukosten/excel';
 import { xlsxSchreiben } from '../kern/xlsx';
 import { herunterladen } from './unterbau/herunterladen';
@@ -41,13 +42,25 @@ import { euro0, projektTitel } from '../kern/werttext';
 const pz = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
 const BAND = { gruen: ['im Ziel', 'gut'], gelb: ['am Rand des Ziels', 'warn'], rot: ['außerhalb des Ziels', 'gefahr'] } as const;
 
+/** Kostenstand für die Bauherr:in (Partnerportal): Kostengruppen 1. Ebene wie bisher, dazu Unvorhergesehenes, Baunebenkosten und die Summen. */
+function kostenFreigeben(d: ReturnType<typeof datenVon>) {
+  const c = d.ergebnis(), g = c.genau, stufe = STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? 'Kosten';
+  const zeilen: [string, string][] = [['300 Bauwerk – Baukonstruktionen', euro0(c.kg300)], ['400 Bauwerk – Technische Anlagen', euro0(c.kg400)],
+    ...(c.extra ? [['weitere Kostengruppen', euro0(c.extra)] as [string, string]] : []), ['Unvorhergesehenes', euro0(c.risiko)], ['700 Baunebenkosten', euro0(c.nk)],
+    ['Summe netto', euro0(c.total)], ['Umsatzsteuer', euro0(c.mwst)], ['Summe brutto', euro0(c.brutto)]];
+  const text = `${stufe}, Stand ${new Date().toLocaleDateString('de-DE')}.${g ? ` Genauigkeit etwa −${pz(g.minus)} / +${pz(g.plus)}.` : ''}`;
+  freigeben({ projekt: d.projekt(), inhalt: 'kosten', titel: `Kostenstand ${stufe}`, stand: () => ({ titel: `${stufe} – ${verweisname('projekt', d.projekt())}`, text, zeilen }) });
+}
+
 /** Alles, was die Ansichten einer Kostenermittlung brauchen – je Projekt und Version gerechnet (am Computer aus der Mitte, am Handy
  *  aus der gewählten, sonst gültigen Version). */
 function daten(p: Mitte) {
   const d = datenVon(() => String(p.fest().projekt ?? ''), () => String(p.fest().version ?? ''));
   // Menüleiste wie bisher: Ausgabe → Drucken (Bericht; die Kostenermittlung wird dafür angelegt, wenn es sie noch nicht gibt)
   p.setKnoepfe([{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: () => { if (!d.ke()) d.eintragen('stufe', d.e().stufe); const z = d.ke(); if (z) druckOeffnen('baukosten.bericht', z.id); } },
-    { titel: 'Excel', zeichen: 'export', gruppe: 'Ausgabe', rechts: true, tun: () => excelAusgeben(d) }]);
+    { titel: 'Excel', zeichen: 'export', gruppe: 'Ausgabe', rechts: true, tun: () => excelAusgeben(d) },
+    // wie bisher „Teilen → Bauherr:in“, hier wie im Bauzeitenplan „Freigeben“ (19.12.2026 wieder): ein fester Kostenstand (KG 1. Ebene und Summen) als persönlicher Link im Partnerportal
+    ...(darf('freigabe', 'lesen') ? [{ titel: 'Freigeben', zeichen: 'senden', gruppe: 'Ausgabe', rechts: true, tun: () => kostenFreigeben(d) }] : [])]);
   return d;
 }
 export function datenVon(projekt: () => string, version: () => string) {
