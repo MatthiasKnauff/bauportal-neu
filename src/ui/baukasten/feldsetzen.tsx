@@ -35,6 +35,8 @@ function Fenster(p: { objekt: string; ids: string[]; fest: string[]; wie?: strin
   const abschnitte: { titel: string; felder: typeof stand }[] = [];
   for (const s of stand) { const t = s.f.gruppe ?? ''; (abschnitte.find((a) => a.titel === t) ?? (abschnitte.push({ titel: t, felder: [] }), abschnitte[abschnitte.length - 1]!)).felder.push(s); }
 
+  // was alle gewählten gemeinsam haben (Projekt, Version …) – der Zusammenhang für Verweise: sonst böte z. B. „Aufbau“ die Aufbauten aller Versionen an (19.12.2026)
+  const zusammenhang: Werte = Object.fromEntries(Object.keys(eintraege[0]?.werte ?? {}).filter((k) => eintraege.every((z) => gleich(z.werte[k], eintraege[0]!.werte[k]))).map((k) => [k, eintraege[0]!.werte[k] ?? null]));
   const [neu, setNeu] = createStore<Werte>({});   // nur die geänderten Felder
   const geaendert = createMemo(() => Object.keys(neu));
   const setzen = (f: Feld, w: Wert) => setNeu(f.name, w);
@@ -75,7 +77,7 @@ function Fenster(p: { objekt: string; ids: string[]; fest: string[]; wie?: strin
               const wert = () => (da() ? neu[s.f.name] ?? null : s.werte.length === 1 ? s.werte[0]!.w ?? null : null);
               return (
                 <div class="sammel-feld" classList={{ geaendert: da(), verschieden: verschieden && !da(), breit: ['langtext', 'mehrfach', 'schlagworte'].includes(s.f.art) }}>
-                  <FeldEingabe feld={{ ...s.f, pflicht: false }} wert={wert()} objekt={p.objekt} sofort={!['auswahl', 'verweis', 'ja_nein', 'mehrfach'].includes(s.f.art)} onWert={(w) => setzen(s.f, w)} />
+                  <FeldEingabe feld={{ ...s.f, pflicht: false }} wert={wert()} objekt={p.objekt} zusammenhang={{ ...zusammenhang, ...neu }} sofort={!['auswahl', 'verweis', 'ja_nein', 'mehrfach'].includes(s.f.art)} onWert={(w) => setzen(s.f, w)} />
                   <div class="sammel-stand">
                     <Show when={da()} fallback={
                       <Show when={verschieden} fallback={<span>{(s.werte[0]?.w ?? '') === '' ? 'bei allen leer' : 'bei allen gleich'}</span>}>
