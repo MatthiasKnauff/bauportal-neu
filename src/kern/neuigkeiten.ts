@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+    { id: 'gemeinsam-ep-1912', zeit: '2026-12-19T23:20', stand: 'NEU', titel: 'Gemeinsam bearbeiten und Preis von Hand', text: 'Beim gemeinsamen Bearbeiten mehrerer Bauteile bietet „Aufbau“ nur noch die Aufbauten derselben Version an (vorher auch die anderer Versionen). In den Baukosten ist der Einheitspreis von Hand ein Geldfeld: Beim Hineinklicken ist der Wert markiert, Tippen ersetzt ihn.' },
     { id: 'waermeschutz-1912', zeit: '2026-12-19T23:00', stand: '30653544', app: 'waermeschutz', titel: 'Wärmeschutz: Flachdach, 3D und PDF', text: 'Ein Dach am Gebäude mit Flachdach kommt jetzt als Flachdach in den Nachweis (vorher Steildach). Im Reiter 3D ist „knapp drüber“ gelb wie in Karte und Prüfung. Im PDF steht die Fläche auch bei Bauteilen, deren Schichten du im Wärmeschutz änderst. Außerdem bleiben aufgeklappte Auswahllisten am rechten Bildschirmrand vollständig im Bild.' },
   { id: '2026-12-19-todoimport-allesoffen', zeit: '2026-12-19T20:15', stand: '', app: 'post', titel: 'To-dos importieren auch in „Alles offen“',
     text: 'In „Alles offen“ steht jetzt rechts neben „Excel“ der Knopf „Import To-dos …“ – derselbe Import wie im Verlauf (Word, Excel, Text), das gewählte Projekt ist vorgegeben.', ziel: '.menueleiste' },
