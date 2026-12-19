@@ -78,7 +78,7 @@ const anmelden = async (name) => { const { c, p } = await neu(); await p.goto(B)
 const { p: an } = await anmelden('anna');
 await modul(an, 'Adressen').click();
 await an.locator('tbody tr', { hasText: 'Muster Rohbau GmbH' }).waitFor();
-await an.locator('tbody tr', { hasText: 'Muster Rohbau GmbH' }).click();
+await an.locator('tbody tr', { hasText: 'Muster Rohbau GmbH' }).getByText('Muster Rohbau GmbH').click();
 ok(await an.locator('.karte').getByRole('button', { name: /^(Kontakt|Firma) löschen$/ }).count() === 0, 'Anna (Mitarbeiterin): kein Löschen-Knopf');
 await modul(an, 'Projekte').click();
 await an.getByText('Noch keine Projekte.').waitFor();
@@ -115,7 +115,7 @@ await a.screenshot({ path: '/tmp/pruef/f2-4-rechte.png' });
 await rt.locator('tr', { hasText: 'Adressen' }).first().getByRole('button', { name: '▸' }).click().catch(() => {});
 await rt.getByRole('checkbox', { name: 'Mitarbeiter:in: Kontakte löschen' }).click();
 await modul(an, 'Adressen').click();
-await an.locator('tbody tr', { hasText: 'Muster Rohbau GmbH' }).click();
+await an.locator('tbody tr', { hasText: 'Muster Rohbau GmbH' }).getByText('Muster Rohbau GmbH').click();
 await an.locator('.karte').getByRole('button', { name: /^(Kontakt|Firma) löschen$/ }).waitFor({ timeout: 12000 });
 ok(true, 'Recht geändert: Löschen-Knopf erscheint bei Anna ohne Neuladen');
 await rt.getByRole('radiogroup', { name: 'Mitarbeiter:in: Adressen' }).getByRole('radio', { name: 'aus' }).click();
