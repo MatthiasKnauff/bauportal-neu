@@ -1,7 +1,8 @@
 // Baustein „Verlauf“: wer hat wann was an einem Eintrag geändert – aus dem Befehlsprotokoll des Servers. Ein Knopf
 // „Verlauf (n)“, dahinter ein Fenster mit der Liste. Auf Wunsch mit den Einträgen, die an ihm hängen – und mit „Auf diesen Stand“:
 // alles (bis auf die Objektarten in „ohne“, z. B. Fotos) wird so, wie es nach dieser Änderung war; ein Rückgängig nimmt es zurück.
-import { For, Show, createResource, createSignal, type JSX } from 'solid-js';
+import { For, Show, createSignal, type JSX } from 'solid-js';
+import { vomServer } from '../unterbau/vomserver';
 import { HERKUNFT } from '../../kern/befehl';
 import { ausfuehren, ausfuehrenMehrere, geaendert, sicht, verweisname } from '../unterbau/abgleich';
 import { hinweis, fehlerMelden } from '../unterbau/meldungen';
@@ -21,8 +22,8 @@ export function Verlauf(p: { objekt: string; id: string; unter?: { objekt: strin
   const offen = () => (p.steuerung ? p.steuerung.offen() : eigenOffen());
   const setOffen = (w: boolean) => { if (p.steuerung) { if (!w) p.steuerung.zu(); } else setEigenOffen(w); };
   // neu laden, wenn sich an diesen Objektarten etwas ändert
-  const [liste] = createResource(() => ({ id: p.id, n: [p.objekt, ...(p.unter ?? []).map((u) => u.objekt)].map((o) => geaendert(o)).join() }),
-    ({ id }) => (p.alle ? ruf<Eintrag[]>('/api/verlauf/alle', { objekt: p.objekt }) : ruf<Eintrag[]>('/api/verlauf', { objekt: p.objekt, id, unter: p.unter ?? [] })));
+  const [liste] = vomServer(() => ({ id: p.id, n: [p.objekt, ...(p.unter ?? []).map((u) => u.objekt)].map((o) => geaendert(o)).join() }),
+    ({ id }) => (p.alle ? ruf<Eintrag[]>('/api/verlauf/alle', { objekt: p.objekt }) : ruf<Eintrag[]>('/api/verlauf', { objekt: p.objekt, id, unter: p.unter ?? [] })), undefined as Eintrag[] | undefined);
   const was = (e: Eintrag) => {
     const m = modell(e.objekt);
     const felder = Object.entries(e.werte ?? {}).map(([k, w]) => ({ f: m?.felder.find((f) => f.name === k), w })).filter((x) => x.f && !x.f.verborgen && x.f.art !== 'verweis');

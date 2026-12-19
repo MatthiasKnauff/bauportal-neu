@@ -2,7 +2,7 @@
 // einer Anbindung in der Verwaltung. Die KI schlägt nur vor – übernommen wird erst nach Bestätigung.
 import { merkmalSetzen } from '../../kern/modell';
 import { vomServer } from '../unterbau/vomserver';
-import { For, Show, createResource, createSignal } from 'solid-js';
+import { For, Show, createSignal } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
 import { ausfuehren, sicht } from '../unterbau/abgleich';
 import { ruf } from '../unterbau/api';
@@ -95,8 +95,8 @@ export function KiEinrichten(p: { anbindung: Zeile }) {
   const [modelle, setModelle] = createSignal<string[] | null>(null);
   // Verbrauch dieses Monats (nur Anbieter außerhalb): neu geholt, wenn sich Preise, Deckel oder Aufladung ändern
   type Verbrauch = { monat: { ein: number; aus: number; anfragen: number; euro: number; jeTag: number }; deckel: number | null; erreicht: boolean; guthaben: number | null };
-  const [verbrauch, { refetch: verbrauchNeu }] = createResource(() => (z().werte.art !== 'ollama' ? [z().id, z().werte.preis_ein, z().werte.preis_aus, z().werte.deckel, z().werte.aufgeladen, z().werte.aufgeladen_am].join('|') : false),
-    () => ruf<Verbrauch>('/api/ki/verbrauch', { anbindung: z().id }));
+  const [verbrauch, { refetch: verbrauchNeu }] = vomServer(() => (z().werte.art !== 'ollama' ? [z().id, z().werte.preis_ein, z().werte.preis_aus, z().werte.deckel, z().werte.aufgeladen, z().werte.aufgeladen_am].join('|') : false),
+    () => ruf<Verbrauch>('/api/ki/verbrauch', { anbindung: z().id }), undefined as Verbrauch | undefined);
   const pz = pruefzeile();
   const melde = (tun: () => Promise<string>) => pz.pruefen('Einen Moment …', tun);
   const abrufen = () => melde(async () => { const r = await ruf<{ modelle: string[] }>('/api/ki/modelle', { anbindung: z().id }); setModelle(r.modelle); return r.modelle.length ? `${r.modelle.length} Modelle gefunden – wähle eins aus.` : 'Der Anbieter hat keine Modelle gemeldet.'; });
