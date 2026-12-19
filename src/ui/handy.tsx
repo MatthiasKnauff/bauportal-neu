@@ -1,6 +1,7 @@
 // Handy-Anmeldung (server/handy.ts): am PC der QR-Code nach dem Kennwort bzw. zum Einrichten, am Handy die Seite, die der QR-Code
 // öffnet (Face ID oder Fingerabdruck), dazu die eigenen Geräte unter „Mein Konto“ und die Geräte einer Person in der Verwaltung.
 import { For, Show, createResource, createSignal, type JSX } from 'solid-js';
+import { vomServer } from './unterbau/vomserver';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { Dialog } from './baukasten/dialog';
 import { ruf, rufOhneUhr } from './unterbau/api';
@@ -77,10 +78,10 @@ const tag = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('de-
 
 /** Geräte einer Person – unter „Mein Konto“ (eigene, mit „Handy einrichten“) und an der Karte der Person in der Verwaltung. */
 export function HandyGeraete(p: { benutzer?: string; einrichten?: boolean }): JSX.Element {
-  const [liste, { refetch }] = createResource(() => p.benutzer ?? '', (b) => ruf<Geraet[]>(`/api/handy/geraete${b ? `?benutzer=${encodeURIComponent(b)}` : ''}`));
+  const [liste, { refetch }] = vomServer(() => p.benutzer ?? '', (b) => ruf<Geraet[]>(`/api/handy/geraete${b ? `?benutzer=${encodeURIComponent(b)}` : ''}`), [] as Geraet[]);
   const [qr, setQr] = createSignal<HandyVorgang | null>(null);
   // verbundene PDF-Editoren (server/pdfeditor.ts) – gleiche Liste, Trennen statt Sperren
-  const [editoren, { refetch: editorenNeu }] = createResource(() => p.benutzer ?? '', (b) => ruf<Geraet[]>(`/api/pdfeditor/geraete${b ? `?benutzer=${encodeURIComponent(b)}` : ''}`));
+  const [editoren, { refetch: editorenNeu }] = vomServer(() => p.benutzer ?? '', (b) => ruf<Geraet[]>(`/api/pdfeditor/geraete${b ? `?benutzer=${encodeURIComponent(b)}` : ''}`), [] as Geraet[]);
   const trennen = async (g: Geraet) => { await ruf('/api/pdfeditor/geraet/trennen', { id: g.id }).then(() => { hinweis('Bauportal PDF-Editor getrennt.'); void editorenNeu(); }, fehlerMelden); };
   const sperren = async (g: Geraet) => { await ruf('/api/handy/geraet/sperren', { id: g.id, gesperrt: !g.gesperrt }).then(() => { hinweis(g.gesperrt ? 'Gerät wieder freigegeben.' : 'Gerät gesperrt – gemerkte PCs fragen wieder nach dem Handy.'); void refetch(); }, fehlerMelden); };
   return (

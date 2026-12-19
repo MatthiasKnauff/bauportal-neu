@@ -2,7 +2,8 @@
 // (auch für „Fahrt beginnt“ bei CarPlay verbindet), Anleitung, Test mit diesem Gerät und die letzten Besuche.
 // Die Adresse trägt einen persönlichen Schlüssel – wer sie kennt, kann Besuche melden; „Neuer Schlüssel“ macht die alte ungültig.
 import { Kartenrahmen } from './baukasten/kartenrahmen';
-import { For, Show, createMemo, createResource } from 'solid-js';
+import { vomServer } from './unterbau/vomserver';
+import { For, Show, createMemo } from 'solid-js';
 import { VORORT_AB_WERK } from '../module/zeiten/beipackzettel';
 import { tagname } from '../module/bauzeitenplan/kalender';
 import { Detailkarte } from './baukasten/detailkarte';
@@ -13,7 +14,7 @@ import { projektName } from './projekt';
 
 
 export function VorOrtErkennen() {
-  const [ich_, { mutate }] = createResource(() => ruf<{ schluessel: string }>('/api/vorort/ich'));
+  const [ich_, { mutate }] = vomServer(() => true, () => ruf<{ schluessel: string }>('/api/vorort/ich'), undefined as { schluessel: string } | undefined);
   const adresse = (ein = false) => (ich_()?.schluessel ? `${location.origin}/api/vorort?k=${ich_()!.schluessel}${ein ? '&ereignis=ein' : ''}&lat=` : '');
   const einstellung = createMemo(() => lebende('vorort_einstellung').find((z) => z.werte.benutzer === ich().id));
   const besuche = createMemo(() => lebende('vorort_besuch').filter((z) => z.werte.benutzer === ich().id).sort((a, b) => String(b.werte.tag).localeCompare(String(a.werte.tag))).slice(0, 10));

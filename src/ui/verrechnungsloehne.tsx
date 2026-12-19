@@ -2,7 +2,8 @@
 // Positionsdatenbank der Lohn in €/h. Damit rechnet das Bauportal die Katalogpreise: Zeitansatz × Lohn des Büros + Stoff und Gerät
 // (über Index und Regionalfaktor) – in der Liste, an der Karte, im Korb, im LV und in den Kosten (src/ui/umrechnung.ts). Leer = der Lohn
 // des Katalogs. Gespeichert am Büro (Feld verrechnungsloehne), geändert mit einem Befehl.
-import { For, Show, createResource, createSignal } from 'solid-js';
+import { For, Show, createSignal } from 'solid-js';
+import { vomServer } from './unterbau/vomserver';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { Dialog } from './baukasten/dialog';
 import { ausfuehren } from './unterbau/abgleich';
@@ -21,7 +22,7 @@ export function VerrechnungsloehneKnopf() {
 }
 
 function Verrechnungsloehne(p: { onZu: () => void }) {
-  const [liste] = createResource(() => ruf<{ loehne: { gewerk: string; n: number; lohn: number }[] }>('/api/nachschlagen/katalogposition/loehne').then((r) => r.loehne));
+  const [liste] = vomServer(() => true, () => ruf<{ loehne: { gewerk: string; n: number; lohn: number }[] }>('/api/nachschlagen/katalogposition/loehne').then((r) => r.loehne), [] as { gewerk: string; n: number; lohn: number }[]);
   const [eingabe, setEingabe] = createSignal<Record<string, string>>(Object.fromEntries(Object.entries(loehne()).map(([k, v]) => [k, geld(v)])));
   const schreiben = () => darf('buero', 'schreiben');
   const geaendert = () => JSON.stringify(neu()) !== JSON.stringify(loehne());

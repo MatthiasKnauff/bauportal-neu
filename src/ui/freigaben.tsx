@@ -1,7 +1,7 @@
 // Partnerportal – Freigeben (Neuanfang 06.12.2026): der Terminplan für die Bauherr:in, je Person ein persönlicher Link mit Ablaufdatum
 // (ohne Anmeldung); die Liste der Links mit Kopieren, Senden, Öffnen, Zurückziehen und Löschen. Jede Änderung ist ein Befehl (Rückgängig).
 // Die Links der Bieter:innen (Online-Angebot) entstehen beim Versand des LV (ui/ava.tsx). Die Seite selbst liefert server/partner.ts.
-import { For, Show, createResource, createSignal, type JSX } from 'solid-js';
+import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Wert } from '../kern/modell';
 import { OPTIONEN_AB_WERK, neuerSchluessel, type Freigabeoptionen, type Planquelle } from '../module/projekte/freigabe';
 import { Dialog } from './baukasten/dialog';
@@ -40,6 +40,7 @@ export const freigabeSenden = (f: { werte: Record<string, Wert> }, titel: string
   : f.werte.inhalt === 'vergabe' ? `{anrede}\n\nüber diesen Link sehen Sie unseren Vergabevorschlag und können die Vergabe dort freigeben oder eine Rückfrage stellen. Beim ersten Aufruf legen Sie ein Passwort fest${f.werte.gueltig_bis ? `; der Link gilt bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n{signatur}`
   : `{anrede}\n\nüber diesen Link sehen Sie den ${titel} – ohne Anmeldung, ${f.werte.art === 'fest' ? 'im Stand vom ' + datum(f.werte.erstellt) : 'immer im aktuellen Stand'}${f.werte.gueltig_bis ? `, gültig bis ${datum(f.werte.gueltig_bis)}` : ''}:\n\n${partnerLink(String(f.werte.schluessel))}\n\nMit freundlichen Grüßen\n${String(sicht.buero?.[BUERO_ID]?.werte.name ?? '')}` });
 
+type AbgleichStand = { adresse: string | null; eingetragen: string; verbunden: boolean; letzter: { zeit: string; eingaenge?: number; dateien?: number; fehler: string | null } | null };
 export function FreigebenFenster() {
   return <Show when={auftrag()} keyed>{(a) => <Freigeben a={a} onZu={() => setAuftrag(null)} />}</Show>;
 }
@@ -124,7 +125,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
 
 /** Unter der Einstellung „Partnerportal“: Stand des Abgleichs mit dem eigenen Server und „Jetzt abgleichen“. */
 export function PartnerportalStand(): JSX.Element {
-  const [stand, { refetch }] = createResource(() => ruf<{ adresse: string | null; eingetragen: string; verbunden: boolean; letzter: { zeit: string; eingaenge?: number; dateien?: number; fehler: string | null } | null }>('/api/partner/abgleich'));
+  const [stand, { refetch }] = vomServer(() => true, () => ruf<AbgleichStand>('/api/partner/abgleich'), undefined as AbgleichStand | undefined);
   const [laeuft, setLaeuft] = createSignal(false);
   const tun = (pfad: string, danach?: string) => { setLaeuft(true); void ruf(pfad, {}).then(() => { refetch(); if (danach) hinweis(danach); }, fehlerMelden).finally(() => setLaeuft(false)); };
   const zeit = (iso: string) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'medium' });

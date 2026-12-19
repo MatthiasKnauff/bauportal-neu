@@ -2,12 +2,13 @@
 // mit Auswahl oben, Haken und „+ Neue Aufgabe“; die Startseite zeigt die nächsten Punkte daraus (startkacheln.tsx).
 // Gerechnet wird in module/post/offen.ts – hier nur, woher die Einträge kommen und wie sie aussehen.
 import { eingerichtetAm, freigabe, regelAssistent } from './regelnstand';
+import { vomServer } from './unterbau/vomserver';
 import { projektTitel } from '../kern/werttext';
 import { erledigen as todoErledigen, erledigte, herkunftLesen, teilen, uebernehmen as todoUebernehmen, zuruecklegen } from '../module/post/todo';
 import { HONORAR_EINSTELLUNG_ID } from '../module/honorar/beipackzettel';
 import type { Werte } from '../kern/modell';
 import type { Zeile } from '../kern/befehl';
-import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import type { OnlineEingang } from '../module/post/online';
 import { verzeichnisDrucken } from './druck';
 import { allesOffen, nachZeit, naechste, passtFilter, OFFEN_FILTER, OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
@@ -306,7 +307,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
   const [wichtigZuerst, setWichtigZuerst] = createSignal(holen('post.offen.wichtigzuerst', false));
   const zuerst = (L: OffenPunkt[]) => (wichtigZuerst() ? [...L].sort((a, b) => Number(!!b.wichtig) - Number(!!a.wichtig)) : L);
   const projekt = () => (nurProjekt() ? projektId() : null);
-  const [online, { refetch: onlineNeu }] = createResource(() => projekt() ?? '', (pr) => ruf<{ eingaenge: OnlineEingang[] }>(`/api/online/eingang${pr ? `?projekt=${encodeURIComponent(pr)}` : ''}`).then((r) => r.eingaenge, () => [] as OnlineEingang[]));
+  const [online, { refetch: onlineNeu }] = vomServer(() => projekt() ?? '', (pr) => ruf<{ eingaenge: OnlineEingang[] }>(`/api/online/eingang${pr ? `?projekt=${encodeURIComponent(pr)}` : ''}`).then((r) => r.eingaenge), [] as OnlineEingang[]);
   { const uhr = setInterval(() => { if (document.visibilityState === 'visible') void onlineNeu(); }, 60000); onCleanup(() => clearInterval(uhr)); }
   const alle = createMemo(() => [...(online() ?? []).filter((x) => !x.gesehen && !onlineGesehen().has(x.id)).map(onlinePunkt), ...offenePunkte(projekt())]);
   // was im gewählten Umfang zu sehen ist – die Zahlen an den Filtern zählen genau das (Fehler 15.12.2026: „Alle 5“ über einer Liste mit

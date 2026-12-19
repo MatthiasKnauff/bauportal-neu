@@ -2,7 +2,8 @@
 // (z. B. ein Bericht mit seinen Fotos). „Wiederherstellen“ holt den ganzen Schritt zurück (Befehle, Rückgängig wie überall).
 // Filter wie bisher: App, Person (Administration), Suche. Endgültig gelöscht wird nach der Frist im Büro (Vorgabe 30 Tage).
 import { Kartenrahmen } from './baukasten/kartenrahmen';
-import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
+import { vomServer } from './unterbau/vomserver';
+import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { PapierkorbSchritt } from '../kern/papierkorb';
 import { Rahmen } from './baukasten/rahmen';
 import { ausfuehrenMehrere, geaendert, sicht } from './unterbau/abgleich';
@@ -17,7 +18,7 @@ const tagGruppe = (t: string) => { const d = new Date(t), h = new Date(), tage =
 
 export function Papierkorb(): JSX.Element {
   // neu laden, wenn irgendwo gelöscht oder wiederhergestellt wurde
-  const [daten, { refetch }] = createResource(() => Object.keys(sicht).map((o) => geaendert(o)).join(), () => ruf<{ alle: boolean; tage: number; schritte: PapierkorbSchritt[] }>('/api/papierkorb'));
+  const [daten, { refetch }] = vomServer(() => Object.keys(sicht).map((o) => geaendert(o)).join(), () => ruf<{ alle: boolean; tage: number; schritte: PapierkorbSchritt[] }>('/api/papierkorb'), undefined as { alle: boolean; tage: number; schritte: PapierkorbSchritt[] } | undefined);
   const appVon = (objekt: string) => zustand()!.module.find((m) => m.objekte.some((o) => o.name === objekt));
   const [app, setApp] = createSignal(''), [person, setPerson] = createSignal(''), [suche, setSuche] = createSignal('');
   const schritte = createMemo(() => (daten()?.schritte ?? []).filter((s) => (!person() || s.wer === person()) && (!app() || appVon(s.eintraege[0]!.objekt)?.id === app())

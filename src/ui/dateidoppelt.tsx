@@ -3,7 +3,8 @@
 // löschen oder zusammenführen macht der Mensch. „Projektordner abgleichen“ liest den Ordner neu (am Server, nur lesend):
 // Größe und Änderung zuerst, gerechnet wird nur bei gleicher Größe; Umbenanntes erkennt der Abgleich am Inhalt.
 import { ProjektFehlt } from './projektwahl';
-import { For, Show, createResource, createSignal } from 'solid-js';
+import { vomServer } from './unterbau/vomserver';
+import { For, Show, createSignal } from 'solid-js';
 import { Rahmen } from './baukasten/rahmen';
 import { dateiZeigen } from './baukasten/ansehen';
 import { gewaehltesProjekt } from './projekt';
@@ -16,7 +17,7 @@ interface Abgleich { dateien: number; gerechnet: number; umbenannt: { von: strin
 
 export function DoppelteDateien() {
   const projekt = gewaehltesProjekt;
-  const [stand, { refetch }] = createResource(() => projekt()?.id, (id) => ruf<Uebersicht>(`/api/datei/uebersicht?projekt=${id}`));
+  const [stand, { refetch }] = vomServer(() => projekt()?.id, (id) => ruf<Uebersicht>(`/api/datei/uebersicht?projekt=${id}`), undefined as Uebersicht | undefined);
   const [laeuft, setLaeuft] = createSignal(false);
   const [letzter, setLetzter] = createSignal<Abgleich | null>(null);
   const abgleichen = async () => {

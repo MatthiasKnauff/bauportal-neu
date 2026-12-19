@@ -1,6 +1,7 @@
 // Post & Vorgänge in der Oberfläche: was ein Vorgang ab Werk mitbringt (Datum, wer, Satz der Art), der Satz im Schreiben an die Firma,
 // „Neu …“ wie bisher (Vorgang festhalten, Nachricht, Schreiben nach VOB/B) und die Mängel bzw. Ausfälle der Firma aus dem Bautagebuch.
-import { For, Show, createEffect, createMemo, createResource, createSignal, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
+import { vomServer } from './unterbau/vomserver';
 import type { OnlineEingang } from '../module/post/online';
 import { holen, merken } from './unterbau/speicher';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -392,7 +393,7 @@ export function PostVerlauf(p: Mitte & { festArt?: VerlaufArt; mailZeigen?: (z: 
   // ohne gewähltes Projekt (unter „Mails“ geht das): alle
   const im = (pr: unknown) => alleProjekte() || !projekt() || pr === projekt(), pn = (pr: unknown) => (alleProjekte() && pr ? verweisname('projekt', String(pr)) : '');
   // was online eingegangen ist (zentraler Eingang): Angebot, Rechnung, Nachtrag, Bieterfrage, Unterlagen …
-  const [online] = createResource(() => (alleProjekte() ? '' : projekt()), (pr) => ruf<{ eingaenge: OnlineEingang[] }>(`/api/online/eingang${pr ? `?projekt=${encodeURIComponent(pr)}` : ''}`).then((r) => r.eingaenge, () => [] as OnlineEingang[]));
+  const [online] = vomServer(() => (alleProjekte() ? '' : projekt()), (pr) => ruf<{ eingaenge: OnlineEingang[] }>(`/api/online/eingang${pr ? `?projekt=${encodeURIComponent(pr)}` : ''}`).then((r) => r.eingaenge), [] as OnlineEingang[]);
   createEffect(() => setOnlineImVerlauf(online() ?? []));
   const roh = createMemo(() => verlaufZeilen(im, online() ?? []));
   const zeilen = createMemo((): (Zeile & { projekt: unknown; quelle: 'postvorgang' | 'nachricht' | 'abnahme' | 'dokument' | 'online' | 'baubesprechung' | 'eingang'; ruege: boolean; meins: boolean })[] => roh().map((z) => ({ ...z, werte: { ...z.werte, projektname: pn(z.projekt) } })));

@@ -4,6 +4,7 @@
 // ist dabei: dieselben Striche, die Zeiger der anderen. Externe ohne Anmeldung (18.12.2026 wieder, über das Partnerportal): im selben
 // Fenster ein eigener, befristeter Link nur für diese Datei – sie skizzieren mit, laden den Plan herunter und löschen nur eigene Striche.
 import { rueckfrage } from './rueckfrage';
+import { vomServer } from './unterbau/vomserver';
 import { springeZu } from './sprung';
 import { For, Show, createMemo, createResource, createSignal } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
@@ -121,7 +122,7 @@ function Fenster(p: { e: Einladung; onZu: () => void }) {
   const [mail, setMail] = createSignal(false);
   const [da] = createResource(() => ruf<{ ids: string[] }>('/api/angemeldet').then((r) => new Set(r.ids), () => new Set<string>()));
   // offene eigene Einladungen auf dieses Blatt – zurückziehen mit ✕ (Wunsch 18.12.2026), der Hinweis verschwindet bei der Person sofort
-  const [offen, { refetch: offenNeu }] = createResource(() => ruf<{ einladungen: { id: string; an: string; name: string }[] }>(`/api/skizze/einladungen?ziel=${encodeURIComponent(p.e.ziel)}`).then((r) => r.einladungen, () => []));
+  const [offen, { refetch: offenNeu }] = vomServer(() => true, () => ruf<{ einladungen: { id: string; an: string; name: string }[] }>(`/api/skizze/einladungen?ziel=${encodeURIComponent(p.e.ziel)}`).then((r) => r.einladungen), [] as { id: string; an: string; name: string }[]);
   const zurueckziehen = async (id: string, wer: string) => { try { await ruf('/api/skizze/zurueckziehen', { id }); hinweis(`Einladung an ${wer} zurückgezogen.`); void offenNeu(); } catch (e) { fehlerMelden(e); } };
   const umschalten = (id: string) => { const s = new Set(wahl()); if (s.has(id)) s.delete(id); else s.add(id); setWahl(s); };
   const text = `Ich lade dich ein, mit mir gemeinsam zu skizzieren: „${p.e.name}“ im Bauportal.\n${link}\n\nWer den Link öffnet, sieht die Striche und Zeiger aller gleichzeitig.`;
