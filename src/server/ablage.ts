@@ -526,6 +526,8 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   app.get('/api/meinordner', { preHandler: e.nurAngemeldet }, async (req) => {
     const ordner = await meinOrdner(db, req.benutzer!);
     if (!(req.query as { liste?: string }).liste) return { ordner };
+    // ohne eingerichtete Ablage gibt es nichts zu wählen – ein Zustand, kein Fehler: die Karte sagt es (19.12.2026, vorher 409 mit roter Meldung)
+    if (!(await zugangWennDa(db))) return { ordner, fehler: 'Die Ablage ist noch nicht eingerichtet (Verwaltung → Ablage).' };
     const { w, liste } = await unterordnerDerWurzel(), name = String(req.benutzer!.name ?? '').toLowerCase();
     return { ordner, wurzel: w.text, liste, vorschlag: ordner || liste.find((x) => x.toLowerCase() === name) || liste.find((x) => name.split(/\s+/).some((t) => t.length > 2 && x.toLowerCase() === t)) || '' };
   });

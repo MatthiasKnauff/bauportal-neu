@@ -387,7 +387,7 @@ export function MeinOrdnerWahl() {
   const setzen = (o: string) => void ruf<{ ordner: string }>('/api/meinordner', { ordner: o }).then((r) => { mutate({ ...d()!, ordner: r.ordner }); hinweis(r.ordner ? `Mein Ordner: ${r.ordner}` : 'Kein eigener Ordner mehr gewählt.'); }, fehlerMelden);
   return <Kartenrahmen label="Mein Ordner" titel="Mein Ordner">
     <p class="still-text klein-text">Dein Ordner auf dem Dateiserver – in „Pläne &amp; Dateien“ unter „Benutzerordner“, nur für dich sichtbar.{d()?.wurzel ? ` Gewählt wird ein Ordner in ${d()!.wurzel}.` : ''}</p>
-    <Show when={!fehler()} fallback={<p class="feld-fehler">{fehler()}</p>}>
+    <Show when={!fehler() && !d()?.fehler} fallback={<p class={fehler() ? 'feld-fehler' : 'still-text'}>{fehler() || d()?.fehler}</p>}>
       <div class="feld"><label>Ordner</label>
         <Auswahlliste titel="Mein Ordner" platzhalter={d()?.vorschlag && !d()?.ordner ? `Vorschlag: ${d()!.vorschlag}` : 'Ordner wählen'} wert={d()?.ordner ?? ''}
           optionen={[{ wert: '', titel: '– keiner –' }, ...(d()?.liste ?? []).map((x) => ({ wert: x, titel: x }))]} onWert={setzen} /></div>

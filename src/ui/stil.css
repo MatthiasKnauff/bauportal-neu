@@ -3447,7 +3447,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .karte fieldset.beschriftung-links > .lv-bezug-marke { grid-column: 2; }
 /* Stellschraube „hoch“ der Reiter im Fenster: der Langtext nimmt die Höhe, die das Fenster hergibt – was darunter steht (Menge · Einheit · EP · Rechenweg), bleibt sichtbar */
 .schwebefenster-inhalt:has(fieldset.mit-hoch) { container-type: size; }
-.karte fieldset.mit-hoch > .feld[data-art="langtext"] textarea { height: max(calc(110 * var(--px)), calc(100cqh - 330 * var(--px))); resize: none; }
+.karte fieldset.mit-hoch > .feld[data-art="langtext"] textarea { height: max(calc(110 * var(--px)), calc(100cqh - 410 * var(--px))); resize: none; }   /* 19.12.2026: 410 statt 330 – seit die Indexstelle immer da ist, eine Feldzeile mehr; die erste Seite rollt nicht */
 /* Baustein Meldesymbol: kleines Warnsymbol mit Anzahl, der Text klappt beim Darüberfahren/Fokus über dem Inhalt aus – nichts springt */
 .meldesymbol { position: relative; display: inline-flex; margin-left: calc(8 * var(--px)); vertical-align: middle; }
 .meldesymbol-knopf { display: inline-flex; align-items: center; gap: calc(3 * var(--px)); height: calc(20 * var(--px)); padding: 0 calc(7 * var(--px)); border: 1px solid #e3c58d; border-radius: calc(999 * var(--px)); background: #fdf3e1; color: #8a5a12; font: inherit; font-size: calc(12 * var(--px)); line-height: 1; cursor: default; }
