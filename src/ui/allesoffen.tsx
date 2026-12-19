@@ -36,7 +36,7 @@ import { Kartenrahmen } from './baukasten/kartenrahmen';
 import type { Mitte } from './baukasten/anpassung';
 import { holen, merken } from './unterbau/speicher';
 import { postfachLesen, setNeuWahlOffen, todosEinlesen, vorgangAnlegen } from './post';
-import { datumKurz as kurz, heuteIso as heute, datumPlus, datumText } from '../kern/datum';
+import { datumKurz as kurz, heuteIso as heute, datumPlus, datumText, tagVonZeit } from '../kern/datum';
 import { POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { fensterNebenan } from './baukasten/kartenrahmen';
 
@@ -178,7 +178,7 @@ function mailAufgabe(x: OffenPunkt, v: { titel: string; faellig: string; notiz: 
 const onlineNach = new Map<string, OnlineEingang>();
 const [onlineGesehen, setOnlineGesehen] = createSignal<ReadonlySet<string>>(new Set());
 const onlinePunkt = (x: OnlineEingang): OffenPunkt => { onlineNach.set(x.id, x);
-  return { key: `online:${x.id}`, art: 'eingegangen', titel: `${x.titel} – ${x.von}`, text: x.text || 'online eingereicht', projekt: x.projekt, faellig: x.zeit.slice(0, 10), ziel: { objekt: 'online', id: x.id } }; };
+  return { key: `online:${x.id}`, art: 'eingegangen', titel: `${x.titel} – ${x.von}`, text: x.text || 'online eingereicht', projekt: x.projekt, faellig: tagVonZeit(x.zeit), ziel: { objekt: 'online', id: x.id } }; };
 /** Ein Punkt öffnen: dorthin, wo er herkommt. */
 export function punktOeffnen(x: OffenPunkt): void {
   const projekt = x.projekt || null;

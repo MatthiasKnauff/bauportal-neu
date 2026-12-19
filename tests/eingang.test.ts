@@ -77,6 +77,8 @@ test('Posteingang: Vorschlag wie bisher – antworten in zwei Tagen, Termin eine
   const m = (betreff: string, vorschau = '') => ({ betreff, vorschau, von: 'mueller@bau.de', vonName: 'Müller', zeit: '2026-11-30T09:12:00' });
   assert.deepEqual(vorschlag(m('Fensteranschluss', 'Könnten Sie uns bis Freitag die Details schicken?'), 'Nachricht')?.faellig, '2026-12-02');
   assert.equal(vorschlag(m('Fensteranschluss', 'Bitte um Rückmeldung'), 'Nachricht')?.titel, 'Müller antworten: Fensteranschluss');
+  // Eingang kurz nach Mitternacht in Berlin (in UTC noch der Vortag): die Frist zählt ab dem Berliner Tag (20.12.2026)
+  assert.equal(vorschlag({ ...m('Fallrohr', 'Können Sie uns sagen, wo es hinkommt?'), zeit: '2026-12-19T23:20:00.000Z' }, 'Nachricht')?.faellig, '2026-12-22');
   assert.equal(vorschlag(m('Lieferschein Beton', 'anbei der Lieferschein.'), 'Nachricht'), null, 'ohne Frage kein Vorschlag');
   assert.equal(vorschlag(m('Einladung Baubesprechung am 10.12.', ''), 'Termin')?.faellig, '2026-12-09');
   assert.equal(vorschlag(m('Termin 3.11.', ''), 'Termin'), null, 'vergangener Termin');

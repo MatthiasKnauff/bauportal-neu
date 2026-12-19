@@ -2,7 +2,7 @@
 // Projekte zuordnen (Projektnummer, Absender und Beteiligte als Firmen des Projekts, Stichworte, Firmennamen im Text, gelernte Absender),
 // eigene Kopien und reine CC-Mails ausblenden (außer man wird persönlich angesprochen), Prüfpflichten mit Frist als Aufgabe vorschlagen
 // und wann der nächste Abruf fällig ist. Gespeichert wird nur die Übersicht (Absender, Betreff, Zeit, kurze Vorschau, Anhangnamen).
-import { datumPlus, datumText as de, heuteIso, plusTage } from '../../kern/datum';
+import { datumPlus, datumText as de, heuteBerlin, plusTage, tagVonZeit } from '../../kern/datum';
 import { ohneUmlaute } from '../../kern/werttext';
 
 export interface RohMail {
@@ -177,8 +177,8 @@ const werktage = (iso: string, n: number) => { let d = iso; while (n > 0) { d = 
 
 /** Prüfpflicht (wie bisher): erkannte Rechnungen, Nachträge, Angebote und Pläne bekommen eine Frist ab Eingang – als Vorschlag unter
  *  „Alles offen“ (Wunsch 10.12.2026: nicht von selbst unter den eigenen To-dos; wer will, zieht ihn herüber). */
-export function pruefpflicht(m: Pick<RohMail, 'vonName' | 'von' | 'betreff' | 'link'>, art: string, eingang: string): { titel: string; faellig: string; notiz: string } | null {
-  const wer = m.vonName || m.von || 'Absender';
+export function pruefpflicht(m: Pick<RohMail, 'vonName' | 'von' | 'betreff' | 'link'>, art: string, zeit: string): { titel: string; faellig: string; notiz: string } | null {
+  const eingang = tagVonZeit(zeit), wer = m.vonName || m.von || 'Absender';
   const F: Record<string, [string, string, string]> = {
     Schlussrechnung: [plusTage(eingang, 30), `Schlussrechnung von ${wer} prüfen`, 'Prüfpflicht: Die Schlussrechnung ist binnen 30 Tagen nach Zugang zu prüfen und zu bezahlen; Einwände gegen die Prüfbarkeit nur bis dahin (§ 16 Abs. 3 Nr. 1 VOB/B, § 650g Abs. 4 BGB).'],
     Rechnung: [plusTage(eingang, 21), `Rechnung von ${wer} prüfen und freigeben`, 'Prüfpflicht: Abschlagszahlungen sind binnen 21 Tagen nach Zugang der Aufstellung fällig (§ 16 Abs. 1 Nr. 3 VOB/B).'],
@@ -195,7 +195,7 @@ export function pruefpflicht(m: Pick<RohMail, 'vonName' | 'von' | 'betreff' | 'l
 /** Erinnerung zu einer Mail vorschlagen (wie bisher, für Mails ohne Prüfpflicht): Fragen und Bitten um Rückmeldung → „antworten“ in
  *  zwei Tagen; Behinderung/Bedenken in 2, Mängelmeldung in 5 Tagen; Termin mit Datum im Betreff oder Text → einen Tag vorher. Sonst null. */
 export function vorschlag(m: { betreff: string; vorschau: string; von: string; vonName: string; zeit: string }, art: string): { titel: string; faellig: string; notiz: string } | null {
-  const t0 = /^\d{4}-\d{2}-\d{2}/.test(m.zeit) ? m.zeit.slice(0, 10) : heuteIso();
+  const t0 = /^\d{4}-\d{2}-\d{2}/.test(m.zeit) ? tagVonZeit(m.zeit) : heuteBerlin();
   const wer = m.vonName || m.von || 'Absender', notiz = [`Mail: ${m.betreff}`, `von ${wer} (${m.von}), eingegangen ${de(t0)}`].join('\n');
   const mit = (titel: string, faellig: string) => ({ titel: titel.slice(0, 200), faellig, notiz });
   if (art === 'Behinderung') return mit(`Behinderungsanzeige/Bedenken von ${wer} beantworten`, plusTage(t0, 2));
@@ -233,7 +233,7 @@ export function letzterTermin(rhythmus: string, uhrzeit: string, jetzt: string):
 
 /** Wie lange eine Mail in „Alles offen“ steht: so viele Tage ab Eingang, Samstag und Sonntag zählen nicht mit. */
 export function sichtbarBis(eingang: string, tage: number): string {
-  let d = eingang.slice(0, 10), n = Math.max(1, Math.min(14, tage || 1));
+  let d = tagVonZeit(eingang), n = Math.max(1, Math.min(14, tage || 1));
   while (n > 0) { d = plusTage(d, 1); const w = new Date(`${d}T12:00:00Z`).getUTCDay(); if (w !== 0 && w !== 6) n--; }
   return d;
 }
@@ -247,7 +247,7 @@ export interface VorgangFuerMail { id: string; projekt: string; betreff: string;
  *  ob der Vorgang noch offen ist. Ohne passenden Betreff nur, wenn die Firma genau einen offenen Vorgang hat. */
 export function vorgangVorschlag(m: { betreff: string; von: string; zeit: string; projekt: string | null }, V: VorgangFuerMail[]): { id: string; grund: string } | null {
   if (!m.projekt) return null;
-  const tag = m.zeit.slice(0, 10), ab = datumPlus(tag, { tage: -365 }), kern = betreffKern(m.betreff), von = m.von.toLowerCase();
+  const tag = tagVonZeit(m.zeit), ab = datumPlus(tag, { tage: -365 }), kern = betreffKern(m.betreff), von = m.von.toLowerCase();
   const L = V.filter((v) => v.projekt === m.projekt && v.datum.slice(0, 10) <= tag && v.datum.slice(0, 10) >= ab);
   const vonFirma = (v: VorgangFuerMail) => !!von && v.firmaMails.some((x) => x.toLowerCase() === von);
   let best: { v: VorgangFuerMail; punkte: number; grund: string } | null = null;

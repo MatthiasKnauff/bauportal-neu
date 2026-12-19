@@ -27,7 +27,7 @@ import { besprechungVorgabe } from './baubesprechung';
 import { bezugAuf, erkennen, mitBezug, ruegeText, ruegeVorschlaege } from '../module/post/ruegesuche';
 import type { Befehl } from './suche';
 import { projektId } from './projekt';
-import { heuteIso, datumText } from '../kern/datum';
+import { heuteIso, datumText, tagVonZeit } from '../kern/datum';
 import { tabelleEinlesen, zuordnungVorschlagen } from './baukasten/tabelleeinlesen';
 import { projektZuText, todoAusZeile, type ProjektKurz } from '../module/post/todoimport';
 import { nurZeichen } from '../kern/werttext';
@@ -344,7 +344,7 @@ const artTitel = (a: unknown) => VORGANGSARTEN.find((x) => x.wert === a)?.titel 
 export function verlaufZeilen(im: (pr: unknown) => boolean, online: OnlineEingang[]): VerlaufZeile[] {
   return [
     ...online.map((x) => ({ id: `online:${x.id}`, geloescht: false, projekt: x.projekt, quelle: 'online' as const, ruege: false, meins: false,
-      werte: { datum: x.zeit.slice(0, 10), art: `Eingegangen: ${x.wort}`, mit: x.von, betreff: [x.titel, x.text].filter(Boolean).join(' – '), von: '', stand: x.gesehen ? 'gesehen' : 'neu' } }) as never),
+      werte: { datum: tagVonZeit(x.zeit), art: `Eingegangen: ${x.wort}`, mit: x.von, betreff: [x.titel, x.text].filter(Boolean).join(' – '), von: '', stand: x.gesehen ? 'gesehen' : 'neu' } }) as never),
     ...lebende('baubesprechung').filter((b) => im(b.werte.projekt)).map((b) => ({ ...b, projekt: b.werte.projekt, quelle: 'baubesprechung' as const, ruege: false, meins: false,
       werte: { datum: (b.werte.datum as string | null) ?? null, art: 'Besprechung', mit: String(b.werte.ort ?? ''), betreff: [b.werte.nummer ? `Nr. ${String(b.werte.nummer)}` : '', String(b.werte.thema ?? '')].filter(Boolean).join(' · '), von: '', stand: '' } })),
     ...lebende('postvorgang').filter((v) => im(v.werte.projekt)).map((v) => ({ ...v, projekt: v.werte.projekt, quelle: 'postvorgang' as const, ruege: RUEGEN.includes(String(v.werte.art)), meins: v.werte.von === ich().id,

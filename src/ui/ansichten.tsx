@@ -141,7 +141,7 @@ import { RECHTE_KNOEPFE, Rechte } from './rechte';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import { leistungReiter } from './leistungsfenster';
 import { karteImFenster, setKarteImFenster } from './unterbau/kartendialog';
-import { heuteIso, datumText } from '../kern/datum';
+import { heuteIso, datumText, tagVonZeit } from '../kern/datum';
 import { holenText, merkenText } from './unterbau/speicher';
 import { langtextMenue } from './textergaenzung';
 import { AblageVerbindung, Angemeldet, AppBautagebuch, AppBauzeitenplan, Darstellung, KontoAnmeldung, MeinKonto, ProjektAktionen, ProjektOrdnerWahl, m365Holen } from './verwaltungsseiten';
@@ -463,7 +463,7 @@ function VerlaufKarte(p: { id: string; heftzwecke: () => JSX.Element; zu: () => 
   return <Show when={art()} keyed fallback={<Show when={online()} keyed>{(e) => (
     <Kartenrahmen label="Online eingegangen" titel={`Eingegangen: ${e.wort}`} heftzwecke={p.heftzwecke()} onZu={p.zu}>
       <p>{[e.titel, e.text].filter(Boolean).join(' – ')}</p>
-      <p class="still-text">von {e.von} · {datumText(e.zeit.slice(0, 10))}{e.projekt ? ` · ${verweisname('projekt', e.projekt)}` : ''}</p>
+      <p class="still-text">von {e.von} · {datumText(tagVonZeit(e.zeit))}{e.projekt ? ` · ${verweisname('projekt', e.projekt)}` : ''}</p>
       <div class="knopfreihe"><button type="button" class="knopf haupt" onClick={() => onlineOeffnen(e)}>In der AVA öffnen</button></div>
     </Kartenrahmen>)}</Show>}>
     {(o) => { const z = () => sicht[o]![p.id]!, a = ANPASSUNG[o] ?? {};

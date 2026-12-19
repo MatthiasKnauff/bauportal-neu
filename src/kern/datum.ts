@@ -10,6 +10,9 @@ export const heuteIso = (): string => isoVon(new Date());
 export const heuteBerlin = (): string => tagBerlin(new Date());
 /** Der Tag eines Zeitpunkts hier (JJJJ-MM-TT) – nicht der in UTC: kurz nach Mitternacht wäre das noch gestern. */
 export function tagBerlin(zeit: Date | string): string { return new Date(zeit).toLocaleDateString('sv', { timeZone: 'Europe/Berlin' }); }
+/** Kalendertag eines gespeicherten Zeitpunkts: mit Zonenangabe (…Z, +01:00) der Tag in Berlin – nach Mitternacht sonst der Vortag aus UTC;
+ *  ein reines Datum oder eine Ortszeit ohne Zone bleibt, wie es ist (20.12.2026). */
+export const tagVonZeit = (zeit: string): string => (/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(zeit) ? tagBerlin(zeit) : zeit.slice(0, 10));
 /** Ein Zeitpunkt zum Lesen in hiesiger Zeit: „08.12.26, 00:45“ – lang: „08.12.2026, 00:45“. */
 export function zeitBerlin(zeit: Date | string, lang = false): string { return new Date(zeit).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: lang ? 'medium' : 'short', timeStyle: 'short' }); }
 const gueltig = (j: number, m: number, t: number) => { const d = new Date(j, m - 1, t); return d.getFullYear() === j && d.getMonth() === m - 1 && d.getDate() === t ? isoVon(d) : null; };
