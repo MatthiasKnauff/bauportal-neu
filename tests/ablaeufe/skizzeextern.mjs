@@ -34,6 +34,8 @@ while (await a.locator('.fenster-hinter').count()) { await a.keyboard.press('Esc
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option').first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Pläne und Dateien$/ }) }).first().click(); await a.waitForTimeout(1000);
 await a.getByRole('treeitem', { name: /Pläne/ }).first().click().catch(async () => { await a.getByText('Pläne', { exact: true }).first().click(); }); await a.waitForTimeout(1000);
+{ const z = a.getByRole('row').filter({ hasText: 'Grundriss EG.pdf' }), b0 = await z.boundingBox(); await z.locator('td').nth(1).click(); await a.waitForTimeout(500); const b1 = await z.boundingBox();
+  ok(b0.width === b1.width && Math.abs(b0.y - b1.y) < 1, `ein Klick lässt die Liste stehen – rechts ist schon Platz (19.12.2026; ${b0.width}→${b1.width})`); }
 await a.getByRole('row').filter({ hasText: 'Grundriss EG.pdf' }).dblclick(); await a.waitForTimeout(1500);
 const v = a.getByRole('dialog', { name: /Ansehen: Grundriss EG\.pdf/ }); await v.waitFor({ timeout: 15000 });
 await v.getByRole('button', { name: /Skizzieren/ }).click(); await a.waitForTimeout(800);

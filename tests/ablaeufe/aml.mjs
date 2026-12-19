@@ -1,3 +1,4 @@
+// Aufmaßprüfung: Aufmaß der Firma einlesen (CSV, GAEB X31), → Menge der Firma mit Rückfrage, Anteil je Aufmaßzeile. Läuft nach ava.mjs und bsp.mjs
 import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + n + '$') }) }).click(); };
@@ -44,7 +45,10 @@ writeFileSync('/tmp/pruef/aufmass.x31', '<?xml version="1.0" encoding="UTF-8"?><
   await a.keyboard.press('Control+z'); await a.waitForTimeout(400); }
 // → Menge der Firma (Entscheidung 10.12.2026, 3A/3B): wo das Büro schon selbst aufgemessen hat, erst nach Rückfrage – „Nein“ vorgewählt
 { const zelle = (oz, sp) => a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: oz }).first().locator(`.lvt-zelle[data-spalte="${sp}"]`);
-  const stand = async () => (await zelle('01.0010', 'gepr').innerText().catch(() => '')).trim();
+  const stand = async () => (await zelle('01.0010', 'stand').innerText().catch(() => '')).trim();
+  // → gibt es nur, wo die Firma etwas anderes sagt als der geprüfte Stand (ab ava.mjs stimmen beide mit 210 überein): die Firma meldet 220,5
+  { const [fc2] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: 'Aufmaß einlesen' }).click()]); await fc2.setFiles('/tmp/pruef/aufmass.csv');
+    const d2 = a.locator('.fenster').filter({ hasText: 'Aufmaß einlesen' }); await d2.getByRole('button', { name: /Übernehmen/ }).click(); await a.waitForTimeout(400); }
   const knopf = zelle('01.0010', 'firma').locator('button');
   if (await knopf.count()) {
     const vorher = await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: '01.0010' }).first().innerText();
@@ -54,8 +58,8 @@ writeFileSync('/tmp/pruef/aufmass.x31', '<?xml version="1.0" encoding="UTF-8"?><
     ok(await f.count() === 0 && await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: '01.0010' }).first().innerText() === vorher, '„Nein“ ist vorgewählt: eigenes Aufmaß bleibt');
     await knopf.click(); await f.getByRole('button', { name: 'Ja, überschreiben' }).click(); await a.waitForTimeout(400);
     ok(await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: '01.0010' }).first().innerText() !== vorher, '„Ja“: Menge der Firma übernommen');
-    await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
-  } else ok(false, 'Knopf „→“ an 01.0010 fehlt'); }
+    await a.keyboard.press('Control+z'); await a.waitForTimeout(400); await a.keyboard.press('Control+z'); await a.waitForTimeout(400);   // Übernahme und Einlesen zurück
+  } else ok(false, `Knopf „→“ an 01.0010 fehlt (lt. Firma ${await firmaVon('01.0010')}, geprüft ${await stand()})`); }
 // anerkannter Anteil je Aufmaßzeile (09.12.2026): 100 m zu 70 % zählen als 70 – ein Rückgängig nimmt den Anteil zurück
 { await a.locator('.lvt-zeilen .lvt-zeile[data-id]', { hasText: '01.0010' }).first().dblclick(); await a.waitForTimeout(600);
   // Enter geht seit der neuen Aufmaßkarte zur nächsten Position – Umschalt+Enter bleibt bei dieser

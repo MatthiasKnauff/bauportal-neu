@@ -1,3 +1,4 @@
+// Bauzeitenplan: Spalten der Tabelle – läuft nach bzp.mjs
 import { chromium } from 'playwright';
 const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + (n === 'Projekte' ? 'Verwaltung' : n) + '$') }) }).click(); if (n === 'Projekte') await s.getByRole('tab', { name: 'Projekte', exact: true }).click(); };
 const br = await chromium.launch(); const fehler = [];

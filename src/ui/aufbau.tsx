@@ -157,7 +157,7 @@ export function AufbauAnsicht() {
   };
 
   return (
-    <Rahmen schluessel="verwaltung.aufbau" steuer={(x) => (rahmen = x)} detailsTitel="Baustein" details={details()}
+    <Rahmen schluessel="verwaltung.aufbau" steuer={(x) => (rahmen = x)} detailsTitel="Baustein" details={details()} detailsHinweis="Einen Baustein anklicken – hier stehen dann seine Angaben und Verknüpfungen."
       menueMitte={<>
         <Show when={wahl()}><button class="knopf still" onClick={() => setWahl('')}>‹ Übersicht</button></Show>
         <div class="auswahl aufbau-wahl" role="radiogroup" aria-label="Sicht">

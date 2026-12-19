@@ -321,6 +321,9 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
       ? <Mittetext text={mein.loading ? 'Wird gelesen …' : 'Noch kein eigener Ordner gewählt.'}><Show when={!mein.loading}><button type="button" class="knopf" onClick={() => appOeffnen('verwaltung', 'konto')}>In Mein Konto festlegen</button></Show></Mittetext>
       : <ProjektFehlt />} />}>
       <Rahmen schluessel={schluessel} steuer={(x) => (rahmen = x)}
+        // rechts bleibt immer da (Stellschraube detailsHinweis): ohne sie kam der Bereich erst mit dem ersten Klick – die Liste wurde schmaler
+        // und rutschte, der zweite Klick eines Doppelklicks traf eine andere Stelle (Fehler 19.12.2026)
+        detailsHinweis="Eine Datei anklicken – hier stehen dann Vorschau und Angaben. Doppelklick öffnet sie."
         // „Neu“ wie bisher unter „Ordner“ (Zusammenlegung 18.12.2026): Office-Datei bzw. Unterordner im links gewählten Ordner
         knoepfe={[...(!eigen && officeAn() && darf('dokument', 'schreiben') ? [{ titel: 'Datei', zeichen: 'neu', gruppe: 'Neu', haupt: true, tun: () => setNeu(true) } as Knopf] : []),
           { titel: 'Ordner', zeichen: 'gruppe_neu', gruppe: 'Neu', gesperrt: !!nurLesen(), tun: () => neuerOrdner(ort(), ordner(), (q) => setOrdner(q), (daten()?.ordner ?? []).filter((o) => o.startsWith(ordner() ? `${ordner()}/` : '') && !o.slice(ordner() ? ordner().length + 1 : 0).includes('/')).map((o) => o.split('/').pop()!)) } as Knopf,

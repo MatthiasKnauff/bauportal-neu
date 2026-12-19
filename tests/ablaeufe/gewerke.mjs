@@ -1,4 +1,4 @@
-// Bauzeitenplan → Gewerke & Firmen: je Gewerk aus dem Plan Firma, Vergabe, Einsatz; Firma wandert in die Leistungen
+// Bauzeitenplan → Gewerke & Firmen: je Gewerk aus dem Plan Firma, Vergabe, Einsatz; Firma wandert in die Leistungen – läuft nach bzp.mjs
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };

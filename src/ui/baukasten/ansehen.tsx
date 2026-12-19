@@ -41,10 +41,12 @@ export const ansehArt = (name: string): Ansehbar['typ'] | null => (/\.(jpe?g|png
 /** Eine Datei öffnen wie überall im Bauportal: Fotos und PDFs ansehen (mit den übrigen der Liste zum Blättern), alles andere herunterladen. */
 /** Gespeicherte Mails (.eml) aus dem Projektordner wie im Postfach ansehen (Wunsch 11.12.2026) – gelesen vom Server, nicht im Browser. */
 const MAIL_AUS = '/api/ablage/datei?';
+/** Namen können Pfade sein (Dateien mit Unterordnern, 18.12.2026) – gezeigt und heruntergeladen wird der Dateiname, der Pfad steht im Hinweis */
+const kurz = (n: string) => n.split('/').pop() || n;
 const artVon = (x: { name: string; url: string }): Ansehbar['typ'] | null => ansehArt(x.name) ?? (/\.eml$/i.test(x.name) && x.url.startsWith(MAIL_AUS) ? 'mail' : null);
 export function dateiZeigen(liste: { name: string; url: string; laden: string; skizze?: Ansehbar['skizze']; vorschau?: string }[], name: string): void {
   const d = liste.find((x) => x.name === name); if (!d) return;
-  if (!artVon(d)) { const a = document.createElement('a'); a.href = d.laden; a.download = name; a.click(); return; }
+  if (!artVon(d)) { const a = document.createElement('a'); a.href = d.laden; a.download = kurz(name); a.click(); return; }
   const l = liste.filter((x) => artVon(x));
   ansehen(l.map((x) => ({ url: x.url, name: x.name, typ: artVon(x)!, skizze: x.skizze, vorschau: x.vorschau })), l.indexOf(d));
 }
@@ -88,7 +90,7 @@ export function Ansehen() {
   let reiheEl: HTMLElement | undefined;
   createEffect(on(() => reihe()?.i, () => queueMicrotask(() => reiheEl?.querySelector('.aktiv')?.scrollIntoView({ block: 'nearest' }))));
   const [pdf] = createResource(() => (jetzt()?.typ === 'pdf' ? jetzt()!.url : false), async (url) => (await fetch(url)).blob());
-  const original = () => { const j = jetzt(); if (!j) return; const a = document.createElement('a'); a.href = j.url + (j.url.includes('?') ? '&' : '?') + 'laden=1'; a.download = j.name; a.click(); };
+  const original = () => { const j = jetzt(); if (!j) return; const a = document.createElement('a'); a.href = j.url + (j.url.includes('?') ? '&' : '?') + 'laden=1'; a.download = kurz(j.name); a.click(); };
   // „mit Skizze?“ (E4): nur, wenn auf dem PDF skizziert ist – dann entsteht das PDF mit den Strichen hier auf dem Gerät
   const laden = () => (aufDatei().length ? setFrage(true) : original());
   const mitSkizze = async () => {
@@ -97,7 +99,7 @@ export function Ansehen() {
     let neu: Uint8Array;
     try { neu = await pdfMitSkizze(new Uint8Array(await b.arrayBuffer()), aufDatei()); }
     catch (err) { hinweis(`Das PDF mit Skizze ließ sich nicht erzeugen: ${(err as Error).message}`, { art: 'fehler' }); return; }
-    herunterladen(new Blob([neu as BlobPart], { type: 'application/pdf' }), j.name.replace(/\.pdf$/i, ' (mit Skizze).pdf'));
+    herunterladen(new Blob([neu as BlobPart], { type: 'application/pdf' }), kurz(j.name).replace(/\.pdf$/i, ' (mit Skizze).pdf'));
   };
   // „In den Plan übernehmen“ (E3): das PDF mit den Kommentaren neben den Plan im Projektordner – nur für Dateien dort
   const planPfad = () => planPfadVon(skizze()?.ziel ?? '');
@@ -115,13 +117,13 @@ export function Ansehen() {
   };
   return (
     <Show when={reihe() && jetzt()}>{(_) => (
-      <div class="ansehen" role="dialog" aria-modal="true" aria-label={`Ansehen: ${jetzt()!.name}`}
+      <div class="ansehen" role="dialog" aria-modal="true" aria-label={`Ansehen: ${kurz(jetzt()!.name)}`}
         onPointerDown={(e) => { wischX = e.clientX; }} onPointerUp={(e) => { const d = e.clientX - wischX; if (!skizzieren() && e.pointerType !== 'mouse' && Math.abs(d) > 60) schritt(d < 0 ? 1 : -1); }}>
         <div class="ansehen-kopf">
           <button class="knopf still auf-dunkel ohne-rand" aria-label="Voriges" disabled={reihe()!.i <= 0} onClick={() => schritt(-1)}><Zeichen name="links" groesse={20} /></button>
           <span class="ansehen-zahl">{reihe()!.i + 1} von {reihe()!.l.length}</span>
           <button class="knopf still auf-dunkel ohne-rand" aria-label="Nächstes" disabled={reihe()!.i >= reihe()!.l.length - 1} onClick={() => schritt(1)}><Zeichen name="rechts" groesse={20} /></button>
-          <span class="ansehen-name">{jetzt()!.name}</span>
+          <span class="ansehen-name" title={jetzt()!.name}>{kurz(jetzt()!.name)}</span>
           <Show when={kannSkizzieren()}>
             <button class="knopf still auf-dunkel ohne-rand" aria-pressed={skizzieren()} title={skizzieren() ? 'Zurück zum Ansehen' : 'Auf dem PDF skizzieren'} onClick={() => setSkizzieren(!skizzieren())}>{skizzieren() ? 'Ansehen' : '✏️ Skizzieren'}</button>
           </Show>
@@ -141,12 +143,12 @@ export function Ansehen() {
           <nav class="ansehen-reihe" ref={reiheEl} aria-label="Dateien der Reihe"><For each={reihe()!.l}>{(x, k) =>
             <button type="button" classList={{ aktiv: k() === reihe()!.i }} title={x.name} onClick={() => { setSkizzieren(false); setReihe({ ...reihe()!, i: k() }); }}>
               <span class="ansehen-reihe-bild"><Show when={x.vorschau || x.typ === 'bild'} fallback={<b>{x.typ === 'mail' ? '✉' : 'PDF'}</b>}><img src={x.vorschau ?? x.url} alt="" loading="lazy" /></Show></span>
-              <small>{x.name.split("/").pop()}</small></button>}</For></nav>
+              <small>{kurz(x.name)}</small></button>}</For></nav>
         </Show>
         <div class="ansehen-inhalt" classList={{ gross: zoom() !== 1 }} onWheel={rad} onDblClick={() => { if (!skizzieren()) stufe(zoom() === 1 ? 1 : -1); }}>
           <Show when={jetzt()!.typ !== 'mail'} fallback={<MailAnsicht url={jetzt()!.url.replace(MAIL_AUS, '/api/ablage/mail?')} />}>
-          <Show when={jetzt()!.typ === 'bild'} fallback={<Show when={pdf()} fallback={<p class="still-text">PDF wird geladen …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={jetzt()!.name} zoom={zoom()} seitenleiste={breit() && !mitReihe()} darueber={skizze() ? zeichenebene() : undefined} />}</Show>}>
-            <img src={jetzt()!.url} alt={jetzt()!.name} style={zoom() !== 1 ? { width: `${zoom() * 100}%`, 'max-width': 'none', 'max-height': 'none' } : undefined} />
+          <Show when={jetzt()!.typ === 'bild'} fallback={<Show when={pdf()} fallback={<p class="still-text">PDF wird geladen …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={kurz(jetzt()!.name)} zoom={zoom()} seitenleiste={breit() && !mitReihe()} darueber={skizze() ? zeichenebene() : undefined} />}</Show>}>
+            <img src={jetzt()!.url} alt={kurz(jetzt()!.name)} style={zoom() !== 1 ? { width: `${zoom() * 100}%`, 'max-width': 'none', 'max-height': 'none' } : undefined} />
           </Show>
           </Show>
           <Show when={skizzieren() && skizze()}>{(s) => {
