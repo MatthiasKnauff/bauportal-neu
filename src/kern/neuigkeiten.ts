@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+    { id: 'waermeschutz-1912', zeit: '2026-12-19T23:00', stand: 'NEU', app: 'waermeschutz', titel: 'Wärmeschutz: Flachdach, 3D und PDF', text: 'Ein Dach am Gebäude mit Flachdach kommt jetzt als Flachdach in den Nachweis (vorher Steildach). Im Reiter 3D ist „knapp drüber“ gelb wie in Karte und Prüfung. Im PDF steht die Fläche auch bei Bauteilen, deren Schichten du im Wärmeschutz änderst. Außerdem bleiben aufgeklappte Auswahllisten am rechten Bildschirmrand vollständig im Bild.' },
   { id: '2026-12-19-todoimport-allesoffen', zeit: '2026-12-19T20:15', stand: '', app: 'post', titel: 'To-dos importieren auch in „Alles offen“',
     text: 'In „Alles offen“ steht jetzt rechts neben „Excel“ der Knopf „Import To-dos …“ – derselbe Import wie im Verlauf (Word, Excel, Text), das gewählte Projekt ist vorgegeben.', ziel: '.menueleiste' },
     { id: 'funktion-liste-1912', zeit: '2026-12-19T21:10', stand: '0052e76c', app: 'adressen', titel: 'Funktion als Liste', text: 'Die Funktion einer Ansprechperson (Geschäftsführung, Bauleitung, Projektleitung …) wählst du jetzt aus einer Liste. Eigene Funktionen kommen beim Eintragen dazu, mit × nimmst du einen Eintrag aus deiner Liste – auch die üblichen. Dazu: Das Fenster „Eigenschaften“ einer Position rollt auf der ersten Seite nicht mehr (der Langtext ist etwas kleiner), und „Mein Ordner“ zeigt ohne eingerichtete Ablage einen Hinweis statt einer roten Meldung.' },
