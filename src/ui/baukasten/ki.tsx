@@ -1,6 +1,7 @@
 // Baustein „KI“: ein Fenster für alle langen Textfelder (der Baustein „Feld“ ruft es auf) und die Einrichtung
 // einer Anbindung in der Verwaltung. Die KI schlägt nur vor – übernommen wird erst nach Bestätigung.
 import { merkmalSetzen } from '../../kern/modell';
+import { vomServer } from '../unterbau/vomserver';
 import { For, Show, createResource, createSignal } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
 import { ausfuehren, sicht } from '../unterbau/abgleich';
@@ -25,7 +26,7 @@ interface Auftrag { titel: string; text: string; projekt?: string /* Projekt des
 const [auftrag, setAuftrag] = createSignal<Auftrag | null>(null);
 export const kiOeffnen = (a: Auftrag) => setAuftrag(a);
 const MERKER = 'bp_ki';
-const [aufgaben] = createResource(() => (auftrag() ? true : undefined), () => ruf<{ wert: string; titel: string; eigen?: boolean }[]>('/api/ki/aufgaben'));
+const [aufgaben] = vomServer(() => (auftrag() ? true : undefined), () => ruf<{ wert: string; titel: string; eigen?: boolean }[]>('/api/ki/aufgaben'), [] as { wert: string; titel: string; eigen?: boolean }[]);
 
 function KiTextFenster(p: { auftrag: Auftrag }) {
   const zu = () => setAuftrag(null);
@@ -90,7 +91,7 @@ const zahl = (w: unknown) => Number(w) || 0;
 export function KiEinrichten(p: { anbindung: Zeile }) {
   const z = () => p.anbindung;
   const [schluessel, setSchluessel] = createSignal(false);
-  const [lage, { refetch }] = createResource(() => z().id, (anbindung) => ruf<{ schluesselGesetzt: boolean }>('/api/ki/zustand', { anbindung }));
+  const [lage, { refetch }] = vomServer(() => z().id, (anbindung) => ruf<{ schluesselGesetzt: boolean }>('/api/ki/zustand', { anbindung }), undefined as { schluesselGesetzt: boolean } | undefined);
   const [modelle, setModelle] = createSignal<string[] | null>(null);
   // Verbrauch dieses Monats (nur Anbieter außerhalb): neu geholt, wenn sich Preise, Deckel oder Aufladung ändern
   type Verbrauch = { monat: { ein: number; aus: number; anfragen: number; euro: number; jeTag: number }; deckel: number | null; erreicht: boolean; guthaben: number | null };

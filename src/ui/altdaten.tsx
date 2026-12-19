@@ -2,6 +2,7 @@
 // Bauportal selbst: Es meldet sich am alten Bautagebuch an, holt den Export (Vorschau wie bei jeder Übernahme) und danach
 // die Fotos. Ohne Verbindung geht es weiter mit dem Export als Datei und den Fotos als Dateien.
 import { Kartenrahmen } from './baukasten/kartenrahmen';
+import { vomServer } from './unterbau/vomserver';
 import { For, Show, createResource, createSignal, onCleanup } from 'solid-js';
 import { FormularDialog } from './baukasten/formular';
 import { ruf } from './unterbau/api';
@@ -14,7 +15,7 @@ import { vorschauZeigen, type Vorschau } from './uebernahme';
 export function Altdaten() {
   type Fotos = { offen: string[]; erledigt: number; laeuft: { n: number; von: number; fehler: string[]; fertig: boolean } | null };
   const [fotos, { refetch }] = createResource(() => ruf<Fotos>('/api/altdaten/fotos'));
-  const [quelle, quelleNeu] = createResource(() => ruf<{ adresse: string; name: string; kennwortGesetzt: boolean }>('/api/altdaten/quelle'));
+  const [quelle, quelleNeu] = vomServer(() => true, () => ruf<{ adresse: string; name: string; kennwortGesetzt: boolean }>('/api/altdaten/quelle'), undefined as { adresse: string; name: string; kennwortGesetzt: boolean } | undefined);
   const [verbindung, setVerbindung] = createSignal(false);
   const verbunden = () => !!(quelle()?.adresse && quelle()?.name && quelle()?.kennwortGesetzt);
   // solange Fotos geholt werden, alle zwei Sekunden nachsehen
@@ -48,7 +49,7 @@ export function Altdaten() {
   };
   // 5. Datenbank des alten Bauportals (07.12.2026): AVA, Pläne, To-dos … direkt aus der alten Datenbank, nur lesend
   type Zugang = { host: string; port: number; datenbank: string; benutzer: string; kennwortGesetzt: boolean; bereiche: { id: string; titel: string }[] };
-  const [zugang, zugangNeu] = createResource(() => ruf<Zugang>('/api/altdb/zugang'));
+  const [zugang, zugangNeu] = vomServer(() => true, () => ruf<Zugang>('/api/altdb/zugang'), undefined as Zugang | undefined);
   const [dbVerbindung, setDbVerbindung] = createSignal(false);
   const [zahlen, setZahlen] = createSignal<Record<string, number> | null>(null);
   const [dbLage, setDbLage] = createSignal('');
