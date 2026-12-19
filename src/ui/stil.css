@@ -322,7 +322,7 @@ main { flex: 1; min-height: 0; display: flex; }
   html:not(.eigenes-fenster) .nur-schmal { display: inline-block; } html:not(.eigenes-fenster) .nur-breit { display: none; }
   html:not(.eigenes-fenster) .zaehler { display: none; }
   .raster { grid-template-columns: 1fr; }
-  html:not(.eigenes-fenster) :is(.knopf, .feld input, .auswahl button:not(.auswahl-farbe)) { min-height: calc(44 * var(--px)); }
+  html:not(.eigenes-fenster) :is(.knopf:not(.dicht), .feld input, .auswahl button:not(.auswahl-farbe)) { min-height: calc(44 * var(--px)); }   /* Knopf-Stellschraube dicht: behält seine Größe (klein/mini) auch auf dem Handy, z. B. in kompakten Köpfen */
   html:not(.eigenes-fenster) .auswahl .auswahl-farbe { width: calc(32 * var(--px)); height: calc(32 * var(--px)); }   /* Farbfelder fest und quadratisch, auf dem Handy etwas größer zum Tippen */
 }
 
@@ -953,6 +953,7 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .spaltenliste li { display: flex; align-items: center; gap: calc(4 * var(--px)); padding: 2px calc(4 * var(--px)); border-radius: calc(calc(6 * var(--px)) * var(--rund)); }
 .spaltenliste li:hover { background: var(--still-hell); }
 .spaltenliste .griff { cursor: grab; color: var(--text-still); letter-spacing: -2px; font-size: calc(12 * var(--px)); }
+.spaltenliste.luftig label { min-height: calc(30 * var(--px)); }   /* Stellschraube luftig: höhere Zeilen, wenn die Liste für sich allein steht (Einstellungen eines Ausdrucks) */
 .spaltenliste label { display: flex; align-items: center; gap: calc(6 * var(--px)); flex: 1; cursor: pointer; }
 .spalte-pin { flex: none; border: 0; background: none; padding: 0 calc(4 * var(--px)); cursor: pointer; font-size: calc(12 * var(--px)); line-height: 1; opacity: .18; filter: grayscale(1); }
 .spaltenliste li:hover .spalte-pin { opacity: .5; } .spalte-pin.an, .spaltenliste li:hover .spalte-pin.an { opacity: 1; filter: none; }
@@ -1438,7 +1439,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .filter-dazu { padding: calc(8 * var(--px)) calc(8 * var(--px)) 0; }
 
 /* Druckvorschau: Spalten eines Verzeichnisses wählen */
-.spaltenwahl-druck { display: flex; flex-direction: column; gap: 2px; } .spaltenwahl-druck .spaltenliste label { min-height: calc(30 * var(--px)); }
+.spaltenwahl-druck { display: flex; flex-direction: column; gap: 2px; } 
 .layouteditor { display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
 .layouteditor .layout-neu { display: flex; gap: calc(6 * var(--px)); flex-wrap: wrap; }
 .layouteditor .layout-feld { display: flex; flex-direction: column; gap: calc(4 * var(--px)); padding: calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); }
@@ -3856,7 +3857,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .bt-kopf-kompakt .bt-wetter-inhalt .knopf.klein { min-height: calc(30 * var(--px)); padding-block: 0; }
 .bt-kopf-kompakt .bt-schalter button { padding: calc(2 * var(--px)) calc(8 * var(--px)); font-size: calc(12 * var(--px)); }
 .bt-seite:has(.bt-kopf-kompakt) .bt-stand { margin: calc(-4 * var(--px)) calc(4 * var(--px)) 0; font-size: calc(12 * var(--px)); }
-.bt-seite:has(.bt-kopf-kompakt) .bt-stand .verlauf-knopf { min-height: calc(28 * var(--px)); }
 .bt-seite:has(.bt-kopf-kompakt) .bt-schritt-handy { margin: 0; }
 .bt-seite:has(.bt-kopf-kompakt) .bt-schritt-handy .knopf { min-height: calc(40 * var(--px)); }
 .bt-seite:has(.bt-kopf-kompakt) .bt-kacheln { margin-top: 0; }

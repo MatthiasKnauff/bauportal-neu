@@ -475,7 +475,7 @@ function Kopf(p: { bericht: Zeile; werkzeuge: Werkzeuge; neu?: () => void; loesc
       <Show when={darf('bericht_eintrag', 'schreiben')}><span class="bt-werkzeuge"><Diktieren bericht={p.bericht} steuer={(f) => (p.werkzeuge.diktat = f)} /><Schritte bericht={p.bericht} steuer={(f, w) => { p.werkzeuge.schritte = f; p.werkzeuge.schritteWaehlen = w; }} /></span></Show>
     </section>
     <div class="bt-stand">
-      <Verlauf objekt="tagesbericht" id={p.bericht.id} unter={[{ objekt: 'bericht_eintrag', feld: 'bericht' }, { objekt: 'foto', feld: 'bericht' }]} zurueck={darf('tagesbericht', 'schreiben') ? { ohne: ['foto'], hinweis: 'Fotos bleiben' } : undefined}
+      <Verlauf objekt="tagesbericht" id={p.bericht.id} dicht={handy()} unter={[{ objekt: 'bericht_eintrag', feld: 'bericht' }, { objekt: 'foto', feld: 'bericht' }]} zurueck={darf('tagesbericht', 'schreiben') ? { ohne: ['foto'], hinweis: 'Fotos bleiben' } : undefined}
         vorne={(l) => {
           // Stand des PDF wie im bisherigen Bautagebuch: nie exportiert · exportiert · seit dem Export geändert (eine Änderung nach dem Eintrag des PDF)
           const i = l?.findIndex((e) => e.objekt === 'tagesbericht' && !!e.werte && 'pdf' in e.werte) ?? -1;

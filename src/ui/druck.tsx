@@ -570,7 +570,7 @@ function SpaltenWahl(p: { block: { id: string; spalten: string[]; waehlbar?: str
   return (
     <div class="spaltenwahl-druck">
       <h3>Spalten</h3>
-      <SpaltenListe spalten={wahl} />
+      <SpaltenListe spalten={wahl} luftig />
       <Show when={an().join(',') !== p.block.spalten.join(',')}><button class="knopf still" onClick={() => p.onSetzen('')}>Spalten wie ab Werk</button></Show>
     </div>
   );

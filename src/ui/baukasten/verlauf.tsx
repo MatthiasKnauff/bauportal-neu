@@ -15,6 +15,7 @@ const ART: Record<string, string> = { anlegen: 'angelegt', aendern: 'geändert',
 
 export function Verlauf(p: { objekt: string; id: string; unter?: { objekt: string; feld: string }[]; zurueck?: { ohne?: string[]; hinweis?: string };
   vorne?: (liste: Eintrag[] | undefined) => JSX.Element;   // vorne: steht vor dem Knopf und sieht die Liste (neueste zuerst), z. B. „Seit dem Export geändert“
+  dicht?: boolean;                                        // Stellschraube dicht: der Knopf bleibt auch auf dem Handy klein (kompakte Köpfe)
   titel?: string;                                          // Überschrift des Fensters (ab Werk „Verlauf“)
   alle?: boolean;                                          // alle Einträge der Art statt eines (Ältere Stände …): je Zeile der Name, Gelöschtes wiederherstellen
   steuerung?: { offen: () => boolean; zu: () => void } }) {   // ohne eigenen Knopf: geöffnet von außen (z. B. aus einem Menü)
@@ -45,7 +46,7 @@ export function Verlauf(p: { objekt: string; id: string; unter?: { objekt: strin
   return (
     <>
       {p.vorne?.(liste())}
-      <Show when={!p.steuerung}><button class="knopf still klein verlauf-knopf" onClick={() => setOffen(true)}>🕘 Verlauf{liste() ? ` (${liste()!.length})` : ''}</button></Show>
+      <Show when={!p.steuerung}><button class="knopf still klein verlauf-knopf" classList={{ dicht: !!p.dicht }} onClick={() => setOffen(true)}>🕘 Verlauf{liste() ? ` (${liste()!.length})` : ''}</button></Show>
       <Show when={offen()}>
         <Dialog titel={p.titel ?? 'Verlauf'} breit onAbbrechen={() => setOffen(false)} knoepfe={<button class="knopf haupt" onClick={() => setOffen(false)}>Schließen</button>}>
           <Show when={liste()?.length} fallback={<p class="still-text">{liste.loading ? 'Wird geladen …' : 'Noch nichts geändert.'}</p>}>

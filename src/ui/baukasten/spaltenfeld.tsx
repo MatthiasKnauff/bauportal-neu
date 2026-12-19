@@ -27,12 +27,12 @@ export function Spaltenfeld(p: { spalten: Spaltenwahl; ort: { x: number; y: numb
 }
 
 /** Die Liste darin: Häkchen zum Zeigen, ⋮⋮ ziehen ordnet (oder Alt+↑/↓). Auch für sich allein nutzbar, z. B. in den Einstellungen eines Ausdrucks. */
-export function SpaltenListe(p: { spalten: Spaltenwahl; stehend?: () => string[] }) {
+export function SpaltenListe(p: { spalten: Spaltenwahl; stehend?: () => string[]; luftig?: boolean }) {
   let gezogen = '';
   // Pin: bis zu dieser Spalte bleibt alles stehen; am Pin der letzten stehenden Spalte wieder eine weniger
   const pin = (n: string) => { const st = p.stehend!(); if (st[st.length - 1] === n) p.spalten.setzeStehtBis?.(st[st.length - 2] ?? null); else p.spalten.setzeStehtBis?.(n); };
   return (
-    <ul class="spaltenliste">
+    <ul class="spaltenliste" classList={{ luftig: !!p.luftig }}>
       <For each={p.spalten.alle()}>{(f) => (
         <li draggable={true} onDragStart={(e) => { gezogen = f.name; e.dataTransfer!.effectAllowed = 'move'; }} onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); if (gezogen) p.spalten.schieben(gezogen, f.name); gezogen = ''; }}>
