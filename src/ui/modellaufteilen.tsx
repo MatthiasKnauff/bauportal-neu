@@ -23,7 +23,8 @@ const flach = (s: string) => s.toLowerCase().replace(/^[\d\s.]+/, '').replace(/a
 function gewerkZu(bereich: string): string | null {
   const f = flach(bereich); if (f.length < 3) return null;
   const alle = lebende('gewerk').map((g) => ({ id: g.id, n: flach(String(g.werte.name ?? '')) })).filter((g) => g.n.length > 2);
-  return (alle.find((g) => g.n === f) ?? alle.find((g) => g.n.includes(f) || f.includes(g.n)))?.id ?? null;
+  // erst gleich, dann ein Gewerk, das den Bereich ganz enthält (Dachabdichtung → Dachdeckungs- und Dachabdichtungsarbeiten), dann das längste, das im Bereich steckt
+  return (alle.find((g) => g.n === f) ?? alle.find((g) => g.n.includes(f)) ?? alle.filter((g) => f.includes(g.n)).sort((x, y) => y.n.length - x.n.length)[0])?.id ?? null;
 }
 
 export interface Aufteilen { gruppen: () => { name: string; anzahl: number; schon: string[] }[]; ziel: (g: string) => string; setZiel: (g: string, z: string) => void; ausfuehren: () => string[] }
