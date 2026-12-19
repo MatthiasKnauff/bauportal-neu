@@ -34,6 +34,7 @@ import { karteImFenster, setKarteImFenster } from './unterbau/kartendialog';
 import { abgelaufen, geraetLeeren, lage, lebende, letzteSchritte, rueckgaengig, rueckgaengigBis, sicht, starte, verlauf, wartendAnzahl, wiederholen } from './unterbau/abgleich';
 import { MeldenFenster, meineFragen } from './melden';
 import { LiveHelfen, LiveTeilen, liveOffen, teiltGerade } from './live';
+import { VorfuehrenLeiste, VorfuehrenStarten, fuehrtGeradeVor } from './vorfuehren';
 import { AnmeldungAmHandy, HandyBestaetigen, HandyEinrichten, PdfEditorVerbinden } from './handy';
 import type { HandyVorgang } from './baukasten/qrwarten';
 import { HandyUnterschreiben } from './baukasten/unterschrift';
@@ -402,6 +403,7 @@ function Portal() {
   const [wasNeu, setWasNeu] = createSignal(false);
   // „?“ wie bisher als Menü: Hilfe zu dieser App · Was ist neu · Frage stellen · Erkenntnis fürs Wiki · Fehler melden
   const [melden, setMelden] = createSignal<'fehler' | 'frage' | 'live' | null>(null);
+  const [vorfuehren, setVorfuehren] = createSignal(false);
   // Live-Hilfe (wie bisher): Helfende (Bereich „System“) sehen am „?“, wer gerade wartet – nur für sie wird nachgesehen
   const [helfen, setHelfen] = createSignal(false);
   const [wartende, setWartende] = createSignal(0);
@@ -417,6 +419,8 @@ function Portal() {
     { zeichen: '💬', titel: 'Frage stellen', hinweis: antworten() ? `${antworten()} ${antworten() === 1 ? 'Antwort' : 'Antworten'}` : 'Nachricht mit Foto ans Büro', tun: () => setMelden('frage') },
     ...(darf('wiki_eintrag', 'schreiben') ? [{ zeichen: '💡', titel: 'Erkenntnis fürs Wiki', hinweis: 'kurz festhalten – kommt ins Wiki zum Prüfen', tun: () => erkenntnisFesthalten(modul()?.modul.name ?? 'Startseite', projektId() ?? null) }] : []),
     { zeichen: '🖥️', titel: 'Live-Hilfe', hinweis: teiltGerade() ? 'du teilst gerade' : 'Bildschirm teilen – das Büro schaut mit', gesperrt: teiltGerade(), tun: () => setMelden('live') },
+    // Vorführen (Entscheidung 08.12.2026): Link für bis zu 5 Zuschauer:innen mit Bild und Ton
+    { zeichen: '🎥', titel: 'Vorführen', hinweis: fuehrtGeradeVor() ? 'läuft gerade' : 'Link für bis zu 5 Zuschauer:innen, mit Ton', gesperrt: fuehrtGeradeVor(), tun: () => setVorfuehren(true) },
     { zeichen: '🐞', titel: 'Fehler melden', hinweis: 'kurz beschreiben, gern mit Bildschirmfoto', tun: () => setMelden('fehler') },
     ...(helfer() ? [{ zeichen: '🛟', titel: 'Live-Hilfe geben', hinweis: wartende() ? `${wartende()} ${wartende() === 1 ? 'wartet' : 'warten'}` : 'gerade wartet niemand', tun: () => setHelfen(true) }] : []),
   ];
@@ -591,6 +595,8 @@ function Portal() {
       </nav>
       <Show when={suche()}><Suche onTreffer={springe} onZu={() => setSuche(false)} seiten={seiten()} onSeite={zurSeite} erledigen={ruegeAusSuche} /></Show>
       <LiveTeilen />
+      <VorfuehrenLeiste />
+      <Show when={vorfuehren()}><VorfuehrenStarten onZu={() => setVorfuehren(false)} /></Show>
       <Show when={helfen()}><LiveHelfen onZu={() => { setHelfen(false); setWartende(0); }} /></Show>
       <Show when={melden()}>{(art) => <MeldenFenster art={art()} app={modul()?.modul.name ?? ''} version={z().version}
         projekt={projektId() && sicht.projekt?.[projektId()!] ? projektTitel(sicht.projekt[projektId()!]!.werte) : ''}

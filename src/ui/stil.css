@@ -2456,6 +2456,7 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 
 /* Live-Hilfe (ui/live.tsx): rote Leiste der Teilenden, roter Zeiger, kleiner Chat; beim Helfen das Bild mit Chat daneben */
 .live-leiste { position: fixed; top: calc(8 * var(--px)); left: 50%; transform: translateX(-50%); z-index: 3000; display: flex; align-items: center; gap: calc(10 * var(--px)); padding: calc(6 * var(--px)) calc(8 * var(--px)) calc(6 * var(--px)) calc(14 * var(--px));
+.vorfuehr-link { width: calc(260 * var(--px)); font-size: calc(12 * var(--px)); padding: calc(3 * var(--px)) calc(6 * var(--px)); border: 1px solid var(--rand); border-radius: calc(4 * var(--px)); }
   background: var(--flaeche); border: 2px solid var(--gefahr); border-radius: calc(calc(10 * var(--px)) * var(--rund)); box-shadow: var(--keine-deko, 0 calc(6 * var(--px)) calc(24 * var(--px)) rgba(0,0,0,.18)); font-size: calc(14 * var(--px)); }
 .live-zeiger { position: absolute; z-index: 3001; pointer-events: none; } .live-zeiger.fest { position: fixed; }
 .live-zeiger i { display: block; width: calc(22 * var(--px)); height: calc(22 * var(--px)); margin: calc(-11 * var(--px)) 0 0 calc(-11 * var(--px)); border-radius: 50%; border: calc(3 * var(--px)) solid var(--gefahr); background: color-mix(in srgb, var(--gefahr) 25%, transparent);

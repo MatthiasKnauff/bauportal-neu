@@ -9,11 +9,12 @@ import { besprechungsregelnAnmelden } from './baubesprechung';
 import { postfachRouten, postfachregelnAnmelden } from './postfach';
 import { nurAdmin, rollenregelnAnmelden } from './bereich';
 import { randomUUID } from 'node:crypto';
-import { KONTO_FELDER } from '../module/verwaltung/beipackzettel';
+import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
 import { buerodateiRouten } from './buerodatei';
 import { bildRouten } from './bild';
 import { meldungRouten, meldungsregelnAnmelden } from './meldung';
 import { liveRouten } from './live';
+import { neuerSchluessel, taktSetzen, vorfuehrenSeiten, type Takt } from './vorfuehren';
 import { skizzeRouten } from './skizze';
 import { honorarRouten } from './honorar';
 import { teamRegelAnmelden } from './teams';
@@ -31,7 +32,7 @@ import type { ServerResponse } from 'node:http';
 import type { Modulregister } from '../kern/modul';
 import { Eingabefehler } from '../kern/modell';
 import type { Protokolliert } from '../kern/befehl';
-import { SYSTEM, alsBenutzer, kennung, type Db } from './db';
+import { SYSTEM, alsBenutzer, kennung, tabelle, type Db } from './db';
 import { Ablehnung, befehlAusfuehren, befehleSeit, schnappschuss, stand } from './protokoll';
 import * as anm from './anmeldung';
 import { versionKopieren, versionsregelnAnmelden } from './versionen';
@@ -93,7 +94,7 @@ import { abmeldenRouten } from './abmelden';
 import { rundmailRouten } from './rundmail';
 import { planErinnerungRouten } from './planerinnerung';
 import { eingaengeVerarbeiten, eingangsstelle } from './partnereingang';
-import { eingaengeHolen, eingetrageneAdresse, mitsehenMelden, partnerAbgleichen, partnerTrennen, partnerVerbinden, partnerportalAdresse } from './partnerabgleich';
+import { eingaengeHolen, eingetrageneAdresse, mitsehenMelden, vorfuehrenMelden, partnerAbgleichen, partnerTrennen, partnerVerbinden, partnerportalAdresse } from './partnerabgleich';
 import { mitsehenFreigaben, mitsehenSetzen } from './mitsehen';
 import { bieteransichtRoute, dateienHier, partnerRouten } from './partner';
 import { pdfeditorRouten } from './pdfeditor';
@@ -457,6 +458,25 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   meldungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   handyRouten(app, { db, nurAngemeldet, sitzungSetzen: async (req, reply, id) => { setzeCookie(req, reply, await anm.sitzungAnlegen(db, id, wo(req))); } });
   liveRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  // Vorführen (Entscheidung 08.12.2026): Bild und Ton gehen dorthin, wo die Partnerseiten laufen – hier oder zum Partnerportal-Server
+  vorfuehrenSeiten(app);
+  const vorfuehrer = new Map<string, string>();   // Schlüssel → wer vorführt
+  app.post('/api/vorfuehren', { preHandler: nurAngemeldet }, async (req) => {
+    for (const [k, v] of vorfuehrer) if (v === req.benutzer!.id) vorfuehrer.delete(k);   // eine Vorführung je Person
+    const schluessel = neuerSchluessel(); vorfuehrer.set(schluessel, req.benutzer!.id);
+    const titel = String((req.body as { titel?: string } | undefined)?.titel ?? '').trim().slice(0, 120) || `Vorführung ${String((await db.query(`select name from ${tabelle('buero')} where id = $1`, [BUERO_ID])).rows[0]?.name ?? '')}`.trim();
+    const dort = await partnerStand();
+    const r = dort ? await vorfuehrenMelden(dort, schluessel, { titel }) : taktSetzen(schluessel, { titel });
+    return { schluessel, ...r };
+  });
+  app.post('/api/vorfuehren/:s/takt', { preHandler: nurAngemeldet, bodyLimit: 4 * 1024 * 1024 }, async (req) => {
+    const s = (req.params as { s: string }).s;
+    if (vorfuehrer.get(s) !== req.benutzer!.id) return { zuschauer: [], ende: true };
+    const t = (req.body ?? {}) as Takt, takt: Takt = { ...(t.bild ? { bild: String(t.bild) } : {}), ...(t.ton ? { ton: String(t.ton), tonTyp: String(t.tonTyp ?? '') } : {}), ...(t.ende ? { ende: true } : {}) };
+    if (t.ende) vorfuehrer.delete(s);
+    const dort = await partnerStand();
+    return dort ? await vorfuehrenMelden(dort, s, takt) : taktSetzen(s, takt);
+  });
   honorarRouten(app, { db, nurAngemeldet });
   personalRouten(app, { db, nurAngemeldet });
   skizzeRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });

@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { heuteIso } from '../kern/datum';
 import { PARTNERPORTAL_ID } from '../module/verwaltung/beipackzettel';
+import type { Takt } from './vorfuehren';
 import { type Db } from './db';
 import { werteAus } from './druck';
 import { pdfAus, pdfVon } from './druck';
@@ -154,6 +155,11 @@ export async function eingaengeHolen(db: Db, register: Modulregister, adresse: s
 /** Live-Mitsehen: dem Partnerportal sagen, welche Online-Angebote das Büro gerade ansieht (server/mitsehen.ts). */
 export async function mitsehenMelden(adresse: string, ids: string[]): Promise<void> {
   await anfrage(adresse, '/abgleich/mitsehen', { method: 'POST', body: JSON.stringify({ ids }) });
+}
+
+/** Vorführen (server/vorfuehren.ts): Bild und Ton an den Partnerportal-Server weiterreichen – er zeigt sie den Zuschauer:innen. */
+export async function vorfuehrenMelden(adresse: string, schluessel: string, takt: Takt): Promise<{ zuschauer: string[]; ende: boolean }> {
+  return (await (await anfrage(adresse, `/abgleich/vorfuehren/${encodeURIComponent(schluessel)}`, { method: 'POST', body: JSON.stringify(takt) })).json()) as { zuschauer: string[]; ende: boolean };
 }
 
 /** Einmal abgleichen: erst die Eingänge holen (und verarbeiten), dann den Stand schicken. Gibt zurück, was geschah. */

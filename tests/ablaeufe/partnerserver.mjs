@@ -100,6 +100,16 @@ ok((await g.request.get(`${P}/partner/${offen}`)).status() === 404, 'zurückgezo
 // Verwaltung zeigt den Stand
 await a.goto(B + '/?app=verwaltung&ansicht=partnerportal'); await a.waitForTimeout(1500);
 ok(/zuletzt abgeglichen/.test(await a.locator('.partner-stand').innerText()), 'Verwaltung → Partnerportal: Stand des Abgleichs');
+// Vorführen (19.12.2026): Bild und Ton gehen vom Bauportal an den Partnerportal-Server, die Zuschauerseite liegt dort
+{ const v = await (await a.request.post(B + '/api/vorfuehren', { data: { titel: 'Probe über den eigenen Server' } })).json();
+  const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64').toString('base64');
+  const t = await (await a.request.post(`${B}/api/vorfuehren/${v.schluessel}/takt`, { data: { bild: jpeg, ton: Buffer.from('ton').toString('base64'), tonTyp: 'audio/webm' } })).json();
+  const z = await (await br.newContext()).newPage(); await z.goto(`${P}/partner/vorfuehren/${v.schluessel}`);
+  ok(/Probe über den eigenen Server/.test(await z.locator('main').innerText()) && t.ende === false, 'Vorführen: Zuschauerseite auf dem Partnerportal-Server mit dem Titel');
+  ok(await z.evaluate((u) => fetch(u, { credentials: 'same-origin' }).then((r) => r.status), `/partner/vorfuehren/${v.schluessel}/bild?n=1`) === 200, 'Vorführen: das Bild liegt dort (für die Zuschauerin dieses Links)');
+  ok((await (await a.request.post(`${B}/api/vorfuehren/${v.schluessel}/takt`, { data: {} })).json()).zuschauer.length === 1, 'Vorführen: das Bauportal erfährt, wer dort zusieht');
+  await a.request.post(`${B}/api/vorfuehren/${v.schluessel}/takt`, { data: { ende: true } });
+  await z.reload(); ok(/läuft gerade nicht/.test(await z.locator('main').innerText()), 'Vorführen beendet: dort vorbei'); }
 // Trennen: Links laufen wieder im Bauportal, das Partnerportal ist frei für eine neue Verbindung
 ok((await a.request.post(B + '/api/partner/trennen', { data: {} })).ok() && (await a.request.get(`${B}/partner/${offen}`, { maxRedirects: 0 })).status() !== 307, 'Trennen: Links wieder im Bauportal');
 ok((await a.request.get(P + '/abgleich/stand')).status() === 503, 'Partnerportal nach dem Trennen: mit keinem Bauportal verbunden');

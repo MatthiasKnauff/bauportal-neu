@@ -10,6 +10,7 @@ import type { Db } from './db';
 import { partnerRouten } from './partner';
 import { eingangAblegen, type Eingangsstelle } from './partnereingang';
 import { dateienAusDemSpiegel, partnerspiegelRouten } from './partnerspiegel';
+import { vorfuehrenSeiten } from './vorfuehren';
 
 /** Eingänge bleiben liegen, bis das Bauportal sie abholt. */
 const eingangsstelleHier = (db: Db): Eingangsstelle => async (e, datei) => { await eingangAblegen(db, e, datei); return true; };
@@ -23,5 +24,6 @@ export async function bauePartnerportal(e: { db: Db; register: Modulregister; ve
   if (assets && existsSync(assets)) await app.register(statisch, { root: assets, prefix: '/assets/', setHeaders: (res) => res.header('Cache-Control', 'public, max-age=31536000, immutable') });
   partnerRouten(app, { db, register, eingang: eingangsstelleHier(db), dateien: dateienAusDemSpiegel(), uiVerzeichnis: e.uiVerzeichnis });
   partnerspiegelRouten(app, { db });
+  vorfuehrenSeiten(app);
   return app;
 }

@@ -11,6 +11,7 @@ import { MINDESTLAENGE, schluesselHier, schluesselSetzen } from './partnerschlue
 import { Dienstfehler } from './ablage';
 import { pdfAus } from './druck';
 import { mitsehenSetzen } from './mitsehen';
+import { taktSetzen, type Takt } from './vorfuehren';
 import { UNTERLAGEN, type LvUnterlage, type Partnerdateien, type Unterlage, FOTO_SCHLUESSEL, LV_UNTERLAGE_SCHLUESSEL, lvUnterlagenListe } from './partner';
 import { DATEI_HOECHSTENS } from './maildatei';   // die größte Datei, die als Link hierher kommt
 
@@ -120,6 +121,8 @@ export function partnerspiegelRouten(app: FastifyInstance, e: { db: Db }): void 
     });
     /** Nur diese Dateien bleiben – alle anderen (nicht mehr freigegeben) gehen. */
     // Live-Mitsehen: welche Online-Angebote das Büro gerade ansieht (server/mitsehen.ts)
+    // Vorführen (server/vorfuehren.ts): Bild und Ton vom Bauportal – die Zuschauerseite liegt hier
+    inner.post('/abgleich/vorfuehren/:s', { bodyLimit: 4 * 1024 * 1024 }, async (req) => taktSetzen((req.params as { s: string }).s, (req.body ?? {}) as Takt));
     inner.post('/abgleich/mitsehen', async (req) => { mitsehenSetzen(((req.body ?? {}) as { ids?: string[] }).ids?.map(String).slice(0, 200) ?? []); return { ok: true }; });
     inner.post('/abgleich/dateien', async (req) => {
       const behalten = new Set(((req.body ?? {}) as { behalten?: string[] }).behalten ?? []);

@@ -7,6 +7,7 @@ import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } f
 import { Dialog } from './baukasten/dialog';
 import { rufOhneUhr } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
+import { bildschirmBilder } from './unterbau/bildschirmbilder';
 
 interface Nachricht { n: number; helfer: boolean; name: string; text: string; zeit: string }
 interface Zeiger { x: number; y: number; text: string }
@@ -39,9 +40,8 @@ function Teilen(p: { id: string; strom: MediaStream }): JSX.Element {
   const [chat, setChat] = createSignal<Nachricht[]>([]);
   const [chatOffen, setChatOffen] = createSignal(true);
   const [eingabe, setEingabe] = createSignal('');
-  const video = document.createElement('video'), bild = document.createElement('canvas'), klein = document.createElement('canvas');
-  klein.width = 32; klein.height = 18;
-  let alt = '', zuletzt = 0, laeuft = false, aus = false;
+  const quelle = bildschirmBilder(p.strom), video = quelle.video;
+  let laeuft = false, aus = false;
   const ende = async (vomServer = false) => {
     if (aus) return; aus = true; clearInterval(uhr); p.strom.getTracks().forEach((t) => t.stop()); setTeilen(null);
     if (!vomServer) await rufOhneUhr(`/api/live/${p.id}/beenden`, {}).catch(() => undefined);
@@ -50,13 +50,7 @@ function Teilen(p: { id: string; strom: MediaStream }): JSX.Element {
   const takt = async () => {
     if (aus || laeuft || !video.videoWidth) return; laeuft = true;
     try {
-      klein.getContext('2d')!.drawImage(video, 0, 0, 32, 18);
-      const fp = klein.toDataURL('image/jpeg', 0.5);
-      let b = '';
-      if (fp !== alt || Date.now() - zuletzt > 5000) {   // nur wenn sich etwas geändert hat, spätestens alle 5 s
-        const f = Math.min(1, 1440 / video.videoWidth); bild.width = Math.round(video.videoWidth * f); bild.height = Math.round(video.videoHeight * f);
-        bild.getContext('2d')!.drawImage(video, 0, 0, bild.width, bild.height); b = bild.toDataURL('image/jpeg', 0.62); alt = fp; zuletzt = Date.now();
-      }
+      const b = quelle.bild();   // nur wenn sich etwas geändert hat, spätestens alle 5 s
       const r = await rufOhneUhr<{ ende: boolean; helfer?: string; zeiger?: Zeiger | null; zseq?: number; nachrichten?: Nachricht[] }>(`/api/live/${p.id}/takt`, { bild: b || undefined, seit: chat().at(-1)?.n ?? 0 });
       if (r.ende) { void ende(true); return; }
       setHelfer(r.helfer ?? '');
@@ -66,7 +60,7 @@ function Teilen(p: { id: string; strom: MediaStream }): JSX.Element {
     laeuft = false;
   };
   const uhr = setInterval(() => void takt(), 800);
-  onMount(() => { video.srcObject = p.strom; video.muted = true; void video.play().catch(() => undefined); p.strom.getVideoTracks()[0]?.addEventListener('ended', () => void ende()); });
+  onMount(() => { p.strom.getVideoTracks()[0]?.addEventListener('ended', () => void ende()); });
   onCleanup(() => { if (!aus) { aus = true; clearInterval(uhr); p.strom.getTracks().forEach((t) => t.stop()); } });
   const senden = async () => { const t = eingabe().trim(); if (!t) return; setEingabe(''); await rufOhneUhr(`/api/live/${p.id}/nachricht`, { text: t }).catch(fehlerMelden); };
   return (
