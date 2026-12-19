@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+    { id: 'verlauf-1912', zeit: '2026-12-19T11:45', stand: 'NEU', titel: 'Verlauf und KI-Verbrauch: Fehler sichtbar', text: 'Lässt sich der Verlauf „Wer hat was geändert“ oder der Verbrauch einer KI-Anbindung nicht laden, kommt jetzt die rote Meldung mit „Nochmal“ statt eines stillen Abbruchs.' },
     { id: 'ladefehler2-1912', zeit: '2026-12-19T11:10', stand: 'f791aa6a', titel: 'Feiertage nach Bundesland: Fehler sichtbar', text: 'Konnte das Bundesland eines Projekts für die Feiertage im Terminplan nicht ermittelt werden, galt bisher still „kein Bundesland“. Jetzt kommt dazu eine Meldung mit „Nochmal“ – ebenso bei KI-Aufgaben, Office-Platzhaltern, Online-Nachrichten im LV und dem Briefbogen.' },
     { id: 'ladefehler-1912', zeit: '2026-12-19T10:40', stand: 'e7e5d393', titel: 'Ladefehler werden gemeldet', text: 'Klappt das Laden einer Liste nicht (z. B. Papierkorb, Online-Eingänge, Datensicherung, Handys), kommt jetzt überall die rote Meldung mit „Nochmal“ – vorher blieb die Liste an einigen Stellen ohne Hinweis leer oder die Seite stockte.' },
     { id: 'dateien-doppelklick-1912', zeit: '2026-12-19T10:05', stand: 'd7ba4edb', titel: 'Dateien: Doppelklick öffnet zuverlässig', text: 'In „Pläne und Dateien“ steht rechts jetzt immer der Bereich für die Details – vorher kam er erst mit dem ersten Klick, die Liste wurde schmaler und ein Doppelklick traf daneben. Die Ansicht einer Datei zeigt oben den Dateinamen ohne Ordnerpfad; der Pfad steht im Hinweis darüber.' },

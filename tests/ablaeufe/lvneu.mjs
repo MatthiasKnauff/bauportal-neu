@@ -1,4 +1,4 @@
-// LV-Block 28.11.: Details Projekt/Gliederungspunkt, Kürzel, Drucken/Export, Aufträge (Vertrag, Nachtragsangebot, Prüfablauf), Aufmaß, Kostenkontrolle
+// LV-Block 28.11.: Details Projekt/Gliederungspunkt, Kürzel, Drucken/Export, Aufträge (Vertrag, Nachtragsangebot, Prüfablauf), Aufmaß, Kostenkontrolle Läuft nach ava.mjs.
 import { chromium } from 'playwright';
 const br = await chromium.launch();
 const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage();
