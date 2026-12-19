@@ -4,6 +4,7 @@
 // Kacheln da; das Gewählte steht in der Mitte, links seine Herkunft, rechts sein Ziel – eine oder zwei Stufen tief.
 // Rechts in der Karte steht, was der gewählte Baustein ist.
 import { Kartenrahmen } from './baukasten/kartenrahmen';
+import { vomServer } from './unterbau/vomserver';
 import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import type { ObjektModell } from '../kern/modell';
 import { REGELN, codeNetz, datenNetz, pruefen, umfeld, type Datei, type Netz, type Quelltext } from '../kern/aufbaunetz';
@@ -93,7 +94,7 @@ function Fokus(p: { netz: Netz; wahl: string; tiefe: 1 | 2; onWahl: (id: string)
 }
 
 export function AufbauAnsicht() {
-  const [a] = createResource(() => ruf<Aufbau>('/api/aufbau'));
+  const [a, { fehler: aFehler }] = vomServer(() => true, () => ruf<Aufbau>('/api/aufbau'), undefined as Aufbau | undefined);
   const [sicht, setSicht] = createSignal<'daten' | 'code' | 'betrieb'>('daten');
   const [wahl, setWahl] = createSignal('');
   const [tiefe, setTiefe] = createSignal<1 | 2>(1);
@@ -172,7 +173,7 @@ export function AufbauAnsicht() {
       </>}
       inhalt={<section class="blatt frei aufbau">
         <Show when={passendeSicht() !== 'betrieb'}><Kartenrahmen label="Aufbau" titel={passendeSicht() === 'daten' ? 'Daten – Module und Objekte' : 'Code – Bausteine'}>
-          <Show when={netz()} fallback={<p class="still-text">{a.loading ? 'Der Aufbau wird gelesen …' : a.error ? (a.error as Error).message : 'Der Quelltext-Aufbau liegt nur im gebauten Programm vor (npm run build).'}</p>}>{(n) => (
+          <Show when={netz()} fallback={<p class="still-text">{a.loading ? 'Der Aufbau wird gelesen …' : aFehler() ? aFehler() : 'Der Quelltext-Aufbau liegt nur im gebauten Programm vor (npm run build).'}</p>}>{(n) => (
             <Show when={wahl() && n().knoten.some((k) => k.id === wahl())} fallback={<>
               <p class="still-text">{passendeSicht() === 'daten'
                 ? `Was es im Bauportal gibt: ${module().length} Module mit ${objekte().size} Objekten. Jedes Objekt ist einmal beschrieben (Beipackzettel) – Tabelle, Prüfung, Masken, Rechte und Ausdrucke entstehen daraus. Ein Objekt anklicken: Es kommt in die Mitte, links steht, was darauf verweist, rechts, worauf es verweist.`
@@ -185,7 +186,7 @@ export function AufbauAnsicht() {
           )}</Show>
         </Kartenrahmen></Show>
         <Show when={passendeSicht() === 'betrieb'}>
-          <Show when={!a.error && a()} fallback={<p class="still-text">{a.error ? (a.error as Error).message : 'Wird abgefragt …'}</p>}>{(x) => (<>
+          <Show when={a()} fallback={<p class="still-text">{aFehler() ?? 'Wird abgefragt …'}</p>}>{(x) => (<>
             <Kartenrahmen label="Server" titel="Server">
             <p>Läuft seit {zeitpunkt(x().gestartet)} · Datenbank-Verbindungen: {x().db.offen} offen, {x().db.frei} frei{x().db.wartend ? `, ${x().db.wartend} wartend` : ''}</p>
             <h3>Langsame Anfragen (ab 1 s, seit dem Start)</h3>
