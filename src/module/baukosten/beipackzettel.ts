@@ -42,7 +42,7 @@ export const kostenansatz: ObjektModell = {
   felder: [
     ...basis,
     { name: 'schluessel', titel: 'Kostenzeile', art: 'text', pflicht: true },
-    { name: 'ep', titel: 'Einheitspreis von Hand in €', art: 'zahl' },
+    { name: 'ep', titel: 'Einheitspreis von Hand in €', art: 'zahl', geld: true },   // geld: beim Hineinklicken ist der Wert markiert – Tippen ersetzt ihn (19.12.2026, vorher wurde davor getippt)
     { name: 'menge', titel: 'Menge von Hand', art: 'zahl' },
     { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
