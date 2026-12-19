@@ -11,6 +11,7 @@ import { FormularDialog } from './baukasten/formular';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { ladeDatei, modell, ruf } from './unterbau/api';
 import { lebende, sicht } from './unterbau/abgleich';
+import { vomServer } from './unterbau/vomserver';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { SICHERUNGSZIEL_ID, SICHERUNG_ONEDRIVE_ID } from '../module/verwaltung/beipackzettel';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
@@ -29,14 +30,16 @@ interface Aussen { an: boolean; name: string; zeit: string; fehler: string; ziel
 const zeitText = (z: string) => new Date(z).toLocaleString('de', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 export function Datensicherung() {
-  const [s, { mutate, refetch }] = createResource(() => ruf<Stand>('/api/sicherung'));
+  // Baustein vomServer: ein Ladefehler (z. B. während der Server nach dem Zurückspielen neu startet) wird gemeldet statt als Fehler der Seite
+  // durchzuschlagen – vorher warf das Lesen von s() den Fehler „Keine Verbindung zum Server“ in die Seite (Fehler 19.12.2026)
+  const [s, { mutate, refetch, fehler }] = vomServer(() => true, () => ruf<Stand>('/api/sicherung'), undefined as Stand | undefined);
   // wartet eine Sicherung auf den Container der Datenbank, fragt die Seite nach, bis sie da ist (er sieht jede Minute nach)
-  const uhr = setInterval(() => { if (s()?.wartet || s()?.zurueck.wartet) void refetch(); }, 10000);
+  const uhr = setInterval(() => { if (s()?.wartet || s()?.zurueck.wartet) refetch(); }, 10000);
   onCleanup(() => clearInterval(uhr));
   const jetzt = async () => mutate(await ruf<Stand>('/api/sicherung/jetzt', {}));
   return (
     <Rahmen schluessel="verwaltung.sicherung" inhalt={<section class="blatt frei">
-      <Show when={s()} fallback={<p class="still-text">{s.error ? (s.error as Error).message : 'Sicherungen werden gelesen …'}</p>}>{(st) => (<>
+      <Show when={s()} fallback={<p class="still-text">{fehler() ?? 'Sicherungen werden gelesen …'}</p>}>{(st) => (<>
         <Kartenrahmen label="Datensicherung" titel="Datensicherung">
           <p class="still-text">Jede Nacht um 2:30 Uhr entsteht eine Momentaufnahme der Datenbank; je Art bleiben die letzten 30. Fotos, Pläne und Dokumente
             liegen auf dem Dateiserver und sind nicht Teil der Datenbank. Zum Aufheben außer Haus eine Sicherung herunterladen.</p>
@@ -79,7 +82,7 @@ export function Datensicherung() {
 function AusserHaus() {
   const z = () => sicht.sicherungsziel?.[SICHERUNGSZIEL_ID];
   // der Stand richtet sich nach der Einstellung: an/aus, Freigabe und Ordner – geändert, wird er neu gelesen
-  const [a, { mutate }] = createResource(() => ['an', 'freigabe', 'ordner'].map((f) => String(z()?.werte[f] ?? '')).join('|'), () => ruf<Aussen>('/api/sicherung/aussen'));
+  const [a, { mutate }] = vomServer(() => ['an', 'freigabe', 'ordner'].map((f) => String(z()?.werte[f] ?? '')).join('|'), () => ruf<Aussen>('/api/sicherung/aussen'), undefined as Aussen | undefined);
   const [kennwort, setKennwort] = createSignal(false), [laeuft, setLaeuft] = createSignal(false);
   const jetzt = async () => {
     setLaeuft(true);
@@ -116,7 +119,7 @@ interface Onedrive { an: boolean; name: string; zeit: string; fehler: string; zi
 /** Auf OneDrive (Entscheidung 06.12.2026): verschlüsselt in den OneDrive eines Kontos des Büros – Konto, Kennwort, Stand, von Hand hochladen. */
 function AufOnedrive() {
   const z = () => sicht.sicherung_onedrive?.[SICHERUNG_ONEDRIVE_ID];
-  const [o, { mutate }] = createResource(() => ['an', 'konto', 'ordner'].map((f) => String(z()?.werte[f] ?? '')).join('|'), () => ruf<Onedrive>('/api/sicherung/onedrive'));
+  const [o, { mutate }] = vomServer(() => ['an', 'konto', 'ordner'].map((f) => String(z()?.werte[f] ?? '')).join('|'), () => ruf<Onedrive>('/api/sicherung/onedrive'), undefined as Onedrive | undefined);
   const [kennwort, setKennwort] = createSignal(false), [laeuft, setLaeuft] = createSignal(false);
   const jetzt = async () => {
     setLaeuft(true);
@@ -154,11 +157,11 @@ function AufOnedrive() {
 /** Die Sicherungen außer Haus bzw. auf OneDrive – gelesen erst beim Aufklappen (der Dateiserver kann weit weg sein). */
 function Fernliste(p: { titel: string; pfad: string; von: Von }) {
   const [auf, setAuf] = createSignal(false);
-  const [l] = createResource(auf, () => ruf<{ liste: Sicherung[] }>(p.pfad));
+  const [l, { fehler: lFehler }] = vomServer(auf, () => ruf<{ liste: Sicherung[] }>(p.pfad), undefined as { liste: Sicherung[] } | undefined);
   return (
     <details class="sicherung-aussen" onToggle={(e) => setAuf(e.currentTarget.open)}>
       <summary>{p.titel}{l() ? ` (${l()!.liste.length})` : ''}</summary>
-      <Show when={l()} fallback={<p class="still-text">{l.error ? (l.error as Error).message : 'Wird gelesen …'}</p>}>{(x) => (
+      <Show when={l()} fallback={<p class="still-text">{lFehler() ?? 'Wird gelesen …'}</p>}>{(x) => (
         <ul class="sicherung-liste"><For each={x().liste}>{(y) => (
           <li><span>{zeitText(y.zeit)}</span><span class="still-text">{ART[y.art]}</span><span class="zahl">{groesse(y.groesse)}</span>
             <button type="button" class="knopf klein" onClick={() => setZurueckWahl({ x: y, von: p.von })}>Zurückspielen …</button></li>)}</For></ul>)}</Show>

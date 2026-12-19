@@ -408,7 +408,7 @@ function Portal() {
   const [helfen, setHelfen] = createSignal(false);
   const [wartende, setWartende] = createSignal(0);
   const helfer = () => darfBereich('system');
-  onMount(() => { const sehen = () => { if (helfer() && document.visibilityState === 'visible') void liveOffen().then((l) => setWartende(l.filter((x) => !x.helfer).length)); };
+  onMount(() => { const sehen = () => { if (helfer() && document.visibilityState === 'visible') void liveOffen().then((l) => setWartende(l.filter((x) => !x.helfer).length), (e) => { if (!(e instanceof Netzfehler)) throw e; }); };   // ohne Verbindung (z. B. Neustart) still – das zeigt der Punkt oben, wie beim Abgleich
     sehen(); const uhr = setInterval(sehen, 20_000); onCleanup(() => clearInterval(uhr)); });
   const [antworten, setAntworten] = createSignal(0);
   const antwortenZaehlen = () => { void meineFragen().then((l) => setAntworten(l.filter((f) => f.antwort && !f.gelesen).length)); };
