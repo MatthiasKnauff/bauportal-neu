@@ -25,8 +25,8 @@ export function OzBloecke(p: { pos: Zeile; gesperrt?: boolean }): JSX.Element {
     if (a.size) ausfuehrenMehrere([...a].map(([id, oz]) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: id, werte: { oz } })), 'OZ');
   };
   const taste = (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); uebernehmen(); } else if (e.key === 'Escape') { setEntwurf(null); setFehler(''); } };
-  const block = (wert: () => string, setze: (v: string) => void, stellen: number, label: string, cls = '') =>
-    <input class={`oz-block ${cls}`} style={{ width: `calc(${Math.max(stellen, 1) + 1.6}ch + 12px)` }} value={wert()} maxLength={stellen + 1} aria-label={label}
+  const block = (wert: () => string, setze: (v: string) => void, stellen: number, label: string, cls = '', platzhalter?: string) =>
+    <input class={`oz-block ${cls}`} placeholder={platzhalter} title={platzhalter ? label : undefined} style={{ width: `calc(${Math.max(stellen, 1) + 1.6}ch + 12px)` }} value={wert()} maxLength={stellen + 1} aria-label={label}
       readOnly={!schreiben()} onInput={(e) => setze(e.currentTarget.value)} onKeyDown={taste}
       // übernommen wird erst, wenn der Fokus die Blöcke verlässt – Nummer und Index zusammen sind eine Änderung (ein Rückgängig)
       onBlur={(e) => { const nach = e.relatedTarget as HTMLElement | null; if (!nach || nach.closest('.oz-bloecke') !== e.currentTarget.closest('.oz-bloecke')) uebernehmen(); }} />;
@@ -38,8 +38,8 @@ export function OzBloecke(p: { pos: Zeile; gesperrt?: boolean }): JSX.Element {
           {block(() => jetzt().gliederung[i()] ?? g, (v) => { const t = jetzt(); setzen({ ...t, gliederung: t.gliederung.map((x, k) => (k === i() ? v : x)) }); }, m().titel[i()] ?? 2, `Gliederung Ebene ${i() + 1}`)}
           <span class="oz-punkt">.</span></>}</For>
         {block(() => jetzt().nummer, (v) => setzen({ ...jetzt(), nummer: v }), m().position, 'Positionsnummer', 'nummer')}
-        {/* die Indexstelle nur, wo die Position eine hat (18.12.2026: leer stand sie als gestricheltes Feld ohne erkennbare Aufgabe da) */}
-        <Show when={teile().index}>{block(() => jetzt().index, (v) => setzen({ ...jetzt(), index: v }), 0, 'Indexstelle (ein Zeichen, leer: keine)', 'index')}</Show>
+        {/* die Indexstelle immer (Entscheidung 19.12.2026, vorher nur, wo eine war) – leer mit Platzhalter „a“, damit erkennbar ist, wofür sie da ist */}
+        {block(() => jetzt().index, (v) => setzen({ ...jetzt(), index: v }), 0, 'Indexstelle, z. B. „a“ für 0030a (leer: keine)', 'index', 'a')}
       </span>
       <Show when={fehler()}><span class="oz-fehler" role="alert">{fehler()}</span></Show>
     </div>
