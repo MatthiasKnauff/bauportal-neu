@@ -75,7 +75,7 @@ export function LvAngabenFenster(): JSX.Element {
       // Ausführung aus dem gültigen Bauzeitenplan (Entscheidung 16.12.2026: „laut Bauzeitenplan“, die Daten in Klammern)
       const plan = () => (x.feld === 'ausfuehrung_beginn' && !x.amProjekt ? imBlick().map((l) => ({ l, t: planTermine(projektId, { gewerk: String(wirksameWerte(modell('lv'), l.werte).gewerk ?? '') || undefined }) })).filter((y) => y.t) : []);
       return <div class="lva-reihe" classList={{ fehlt: fehlt(x) }} data-feld={x.feld}>
-        <FeldEingabe passend feld={feld} wert={gleich() ? werte()[0] ?? null : null} objekt={m.name} zusammenhang={ziele()[0]?.werte} erbe={erbe()} gesperrt={!darf(m.name, 'schreiben')} onWert={setzen} />
+        <FeldEingabe passend links={190} feld={feld} wert={gleich() ? werte()[0] ?? null : null} objekt={m.name} zusammenhang={ziele()[0]?.werte} erbe={erbe()} gesperrt={!darf(m.name, 'schreiben')} onWert={setzen} />
         <Show when={x.amProjekt}><span class="lva-marke projekt" title="Steht in den Projektdaten und gilt für alle LVs des Projekts">Projekt</span></Show>
         <Show when={!gleich()}><span class="lva-marke" title="Die LVs haben hier verschiedene Werte – ein Eintrag hier gilt für alle">unterschiedlich</span></Show>
         <Show when={plan().length}>{(_) => { const t = plan()[0]!.t!;

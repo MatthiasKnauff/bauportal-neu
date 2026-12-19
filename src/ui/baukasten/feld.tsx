@@ -215,6 +215,8 @@ export function FeldEingabe(p: {
   passend?: boolean;
   /** Stellschraube innen (19.12.2026): die Beschriftung klein oben im Feld statt darüber – sehr dichte Karten (z. B. Rücklauf je Bieter:in) */
   innen?: boolean;
+  /** Stellschraube links (19.12.2026): Beschriftung links neben der Eingabe, Spaltenbreite in px (z. B. Angaben zum LV) */
+  links?: number;
   /** Stellschraube platzhalter: grauer Text im leeren Feld bzw. in der leeren Auswahl (z. B. was gilt, wenn nichts eingetragen ist) */
   platzhalter?: string;
 }) {
@@ -243,7 +245,7 @@ export function FeldEingabe(p: {
   const knoepfe = () => p.feld.art === 'auswahl' && !p.feld.eigeneWerte && (p.feld.kartenBreite ?? 3) === 3 && (!!p.feld.alsKnoepfe || !(p.feld.alsListe || p.feld.optionen!.length > 4));
   const typ = () => (p.feld.art === 'email' ? 'email' : p.feld.art === 'telefon' ? 'tel' : 'text');
   return (
-    <div class="feld" data-art={p.feld.art} data-geerbt={geerbt() || undefined} style={{ ...(p.feld.kartenBreite ? { '--karten-breite': String(p.feld.kartenBreite) } : {}), ...(p.passend && passendeBreite(p.feld) ? { '--feld-max': passendeBreite(p.feld) } : {}) }} classList={{ innen: !!p.innen, 'mit-fehler': !!p.fehler, klein: !!p.klein, kompakt: !!p.kompakt, 'mit-haken': !!p.haken && p.feld.art === 'ja_nein', knoepfe: knoepfe(), quer: p.feld.art === 'ja_nein', 'ohne-beschriftung': !!p.ohneBeschriftung,
+    <div class="feld" data-art={p.feld.art} data-geerbt={geerbt() || undefined} style={{ ...(p.links ? { '--beschriftung-breite': `calc(${p.links} * var(--px))` } : {}), ...(p.feld.kartenBreite ? { '--karten-breite': String(p.feld.kartenBreite) } : {}), ...(p.passend && passendeBreite(p.feld) ? { '--feld-max': passendeBreite(p.feld) } : {}) }} classList={{ innen: !!p.innen, links: !!p.links, 'mit-fehler': !!p.fehler, klein: !!p.klein, kompakt: !!p.kompakt, 'mit-haken': !!p.haken && p.feld.art === 'ja_nein', knoepfe: knoepfe(), quer: p.feld.art === 'ja_nein', 'ohne-beschriftung': !!p.ohneBeschriftung,
       breit: p.breit || istTextvorlage(p.feld) || (!p.feld.kartenBreite && ['langtext', 'mehrfach', 'schlagworte'].includes(p.feld.art)) || (!p.feld.kartenBreite && p.feld.art === 'auswahl' && p.feld.kacheln) || (!p.feld.kartenBreite && p.feld.art === 'auswahl' && !p.feld.eigeneWerte && !p.feld.alsListe && p.feld.optionen!.length <= 4 && p.feld.optionen!.length > 2) }}>
       <label for={id} title={p.kurz && p.feld.kurz ? p.feld.titel : undefined}>{p.kurz && p.feld.kurz ? p.feld.kurz : (p.feld.titelJe?.titel[String(p.zusammenhang?.[p.feld.titelJe.feld] ?? '')] ?? p.feld.titel)}{p.feld.pflicht ? ' *' : ''}<Show when={geerbt()}><span class="herkunft herkunft-geerbt" title="Leer – es gilt dieser Wert. Wer hier etwas einträgt, weicht davon ab.">{p.erbe!.von}</span></Show>
         <Show when={p.herkunft}><span class={`herkunft herkunft-${p.herkunft}`} title="Dieser Wert wurde nicht von Hand eingegeben. Sobald du ihn änderst, gilt er als eingegeben.">{HERKUNFT[p.herkunft!] ?? p.herkunft}</span></Show>

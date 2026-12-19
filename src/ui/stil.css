@@ -3722,8 +3722,11 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .preisspiegel.versand tr.gewaehlt > td { background: var(--akzent-hell); }
 /* aufgeklappte Bieterzeile eng (12.12.2026): ohne Überschriften darüber, die Beschriftung klein im Feld */
 .vr-einzel { gap: calc(4 * var(--px)) calc(14 * var(--px)); }
+/* Feld-Baustein, Stellschraube links: Beschriftung in einer Spalte links, die Eingabe daneben (19.12.2026, vorher von außen für die Angaben zum LV) */
+.feld.links { display: grid; grid-template-columns: var(--beschriftung-breite) minmax(0, 1fr); column-gap: calc(10 * var(--px)); align-items: center; }
+.feld.links > label { grid-column: 1; margin: 0; }
+.feld.links > :not(label) { grid-column: 2; }
 /* Feld-Baustein, Stellschraube innen: Beschriftung klein oben im Feld (19.12.2026, vorher von außen für .vr-einzel) */
-.feld.innen { position: relative; }
 .feld.innen > label { position: absolute; left: calc(9 * var(--px)); top: calc(2 * var(--px)); z-index: 1; font-size: calc(9.5 * var(--px)); line-height: 1; color: var(--text-still); pointer-events: none; margin: 0; }
 .feld.innen > input, .feld.innen > .auswahlliste .auswahlliste-knopf { padding-top: calc(12 * var(--px)); padding-bottom: calc(2 * var(--px)); }
 .vr-einzel .feld { margin-bottom: calc(3 * var(--px)); }
@@ -3896,9 +3899,7 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .lva-block h3 { font-size: calc(12 * var(--px)); text-transform: uppercase; letter-spacing: .04em; color: var(--text-still); margin: calc(6 * var(--px)) 0; }
 .lva-reihe { display: flex; align-items: center; gap: calc(8 * var(--px)); padding: calc(3 * var(--px)) 0; min-height: calc(40 * var(--px)); }
 /* wie im Mock: Beschriftung links in einer Spalte, die Eingabe daneben – kompakt untereinander */
-.lva-reihe > .feld { flex: 1 1 auto; min-width: 0; margin: 0; display: grid; grid-template-columns: calc(190 * var(--px)) minmax(0, 1fr); column-gap: calc(10 * var(--px)); align-items: center; }
-.lva-reihe > .feld > label { grid-column: 1; margin: 0; }
-.lva-reihe > .feld > :not(label) { grid-column: 2; }
+.lva-reihe > .feld { flex: 1 1 auto; min-width: 0; margin: 0; }
 .lva-reihe > .lva-marke { margin-bottom: 0; }
 @media (max-width: 700px) { .lva-reihe { flex-wrap: wrap; } .lva-reihe > .feld { grid-template-columns: 1fr; } .lva-reihe > .feld > :not(label) { grid-column: 1; } }
 .lva-reihe.fehlt > .feld > label::after { content: " •"; color: var(--gefahr); font-weight: 700; }
