@@ -86,13 +86,14 @@ export function OrdnerBaum(p: { projekt: string; wurzel: string; gewaehlt: strin
  *  (Wunsch 15.12.2026: neben dem Ordnernamen); ähnliche Ordner dort fragt das Namensfenster vorher ab. */
 export function OrdnerFeld(p: { projekt: string; wurzel: string; wert: string; onWert: (pfad: string) => void; gesperrt?: boolean }): JSX.Element {
   const ziel = () => p.wert.trim().replace(/^\/+|\/+$/g, '');
-  const holen = (pfad: string) => ordnerHolen(p.projekt, pfad).catch(() => undefined);
+  // nach dem Anlegen den Ordner neu lesen (neu = true – sonst blieb der gemerkte Stand ohne den neuen Ordner stehen); ein Lesefehler wird gemeldet
+  const holen = (pfad: string) => ordnerHolen(p.projekt, pfad, true).catch(fehlerMelden);
   return (
     <div class="ordner-feld">
       <input value={p.wert} disabled={p.gesperrt} onInput={(e) => p.onWert(e.currentTarget.value)} aria-label="Ordner im Projektordner" />
       <Show when={!p.gesperrt && darf('dokument', 'schreiben')}>
         <button type="button" class="knopf klein" title={`Neuer Ordner in „${ziel().split('/').pop() || p.wurzel}“`}
-          onClick={() => neuerOrdner({ projekt: p.projekt, nachher: () => void holen(ziel()) }, ziel(), (pfad) => { void holen(ziel()).then(() => p.onWert(pfad)); },
+          onClick={() => neuerOrdner({ projekt: p.projekt, nachher: () => void holen(ziel()) }, ziel(), (pfad) => p.onWert(pfad),
             (ordnerInhalt(p.projekt, ziel()) ?? []).filter((e) => e.ordner).map((e) => e.name))}>＋ Neuer Ordner …</button>
       </Show>
     </div>

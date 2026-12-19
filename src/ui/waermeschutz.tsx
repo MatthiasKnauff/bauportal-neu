@@ -2,7 +2,7 @@
 // zeigen auf Aufbauten des Gebäudemodells – deren Schichten (Baustoff aus dem Katalog) stehen in der Karte des Bauteils, gerechnet wird
 // beim Tippen (module/waermeschutz: physik.ts, regeln.ts, nachweis.ts). Der Nachweis (Grundlagen) entsteht beim ersten Eintragen.
 import { projektTitel as projektTitelVon, jsonAus } from '../kern/werttext';
-import { For, Show, createMemo } from 'solid-js';
+import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Wert, Werte } from '../kern/modell';
 import { heuteIso } from '../kern/datum';
@@ -24,6 +24,7 @@ import { druckOeffnen } from './druck';
 import { appOeffnen } from './sprung';
 import { modellBauteile, modellVersion } from './lvquelle';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
+import { Waermeschutz3d } from './waermeschutz3d';
 
 const feld = feldVon;
 const KLASSE = ['gut', 'gut', 'warn', 'gefahr', 'gefahr'] as const;
@@ -304,12 +305,16 @@ const wsKnoepfe = () => [
   ...(darf('version', 'schreiben') ? [{ titel: 'Nachweis', zeichen: 'neu', gruppe: 'Neu', tun: () => neueVersionOeffnen() }] : []),
   { titel: 'Drucken', zeichen: 'drucken', gruppe: 'Ausgabe', rechts: true, tun: () => appOeffnen('waermeschutz', 'nachweis') },
 ];
+const [rechts3d, setRechts3d] = createSignal<string | null>(null);
 export const WAERMESCHUTZ_OBEN: Anpassung = { abfolge, linksTitel: 'Nachweis', knoepfe: wsKnoepfe };
 export const WAERMESCHUTZ_MITTE: Record<string, Anpassung> = {
   'waermeschutz.grundlagen': { mitte: (p) => <Grundlagen {...p} />, ohneNeu: true, menueMitte: () => <></> },
   'waermeschutz.pruefung': { mitte: (p) => <Pruefung {...p} />, ohneNeu: true, menueMitte: () => <></> },
   'waermeschutz.nachweis': { mitte: (p) => <Nachweis {...p} />, ohneNeu: true, menueMitte: () => <></> },
   'waermeschutz.bauteile': {
+    // rechts wie bisher der Reiter „3D“: das Gebäude nach dem Nachweis gefärbt, Klick wählt das Bauteil
+    detailsReiter: (m) => { const d = ausMitte(m);
+      return { reiter: [{ titel: '3D', inhalt: () => <Waermeschutz3d projekt={d.projekt()} zeilen={d.zeilen} gewaehlt={m.gewaehlt} onWahl={m.onWahl} /> }], wahl: rechts3d, onWahl: setRechts3d }; },
     knoepfe: (zus) => [...wsKnoepfe(), ...(darf('ws_bauteil', 'schreiben') ? [{ titel: 'Aus dem Gebäudemodell', zeichen: 'gebaeude', gruppe: 'Modell',
       tun: () => { const pr = String(zus.projekt ?? ''), v = String(zus.version ?? ''); ausDemModell(pr, v, lebendeMit('ws_bauteil', 'version', v),
         grundlagen(lebende('ws_nachweis').find((n) => n.werte.version === v)?.werte).vorhaben === 'neubau'); } }] : [])],

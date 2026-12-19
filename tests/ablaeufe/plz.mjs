@@ -1,6 +1,6 @@
 // PLZ ergänzen (Wunsch 07.12.2026: „bei Eindeutigkeit wird PLZ ergänzt“): nach Straße und Ort der Baustelle trägt das Bauportal die leere
 // PLZ ein, wenn alle Treffer des Kartendiensts dieselbe haben – sonst bleibt sie leer. Kartendienst = Attrappe auf 8096 (frisch.sh setzt
-// WETTER_GEO_URL); sie bekommt nur Straße und Ort. Läuft nach f2.mjs.
+// WETTER_GEO_URL); sie bekommt nur Straße und Ort. Läuft nach f2.mjs und ava.mjs (die Projektdaten öffnen sich aus der Projektzeile über einem LV).
 import { chromium } from 'playwright';
 import http from 'node:http';
 const gefragt = [];

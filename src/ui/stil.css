@@ -4021,3 +4021,4 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .gk-mess polyline, .gk-mess polygon { fill: color-mix(in srgb, var(--gefahr) 15%, transparent); stroke: var(--gefahr); stroke-width: 2.5; stroke-linejoin: round; }
 .gk-mess polyline { fill: none; }
 .gk-mess circle { fill: #fff; stroke: var(--gefahr); stroke-width: 2; }
+.ws-3d { display: flex; flex-direction: column; min-height: calc(420 * var(--px)); height: 100%; }   /* Wärmeschutz, Reiter „3D“ rechts */
