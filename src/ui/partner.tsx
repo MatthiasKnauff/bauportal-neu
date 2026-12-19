@@ -60,7 +60,7 @@ function Partnerplan() {
         </form>
       </Show>
       <div class="partner-flaeche">
-        <div class="partner-pdf"><Show when={pdf()} fallback={<p class="still-text">{pdf.error ? 'Dieser Link gilt nicht (mehr).' : 'Plan wird geladen …'}</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={stand()?.name} darueber={ebene()} />}</Show></div>
+        <div class="partner-pdf"><Show when={!pdf.error && pdf()} fallback={<p class="still-text">{pdf.error ? 'Dieser Link gilt nicht (mehr).' : 'Plan wird geladen …'}</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={stand()?.name} darueber={ebene()} />}</Show></div>
         <Show when={zeichnen() && name()}><aside class="partner-werkzeug"><Skizzenwerkzeug ziel={`partner:${s}`} wert={werkzeug()} onWert={setWerkzeug} ablage={ablage} /></aside></Show>
       </div>
     </div>

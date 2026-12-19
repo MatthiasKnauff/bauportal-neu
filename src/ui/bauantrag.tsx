@@ -413,7 +413,7 @@ function Platzieren(p: { vordruck: Zeile; onZu: () => void }): JSX.Element {
           <p class="still-text klein-text">Dann auf die Stelle im Vordruck klicken (links unten am Text). {liste().length} platziert.</p>
         </div>
         <div class="ba-platz-pdf" onClick={setzen}>
-          <Show when={pdf()} fallback={<p class="still-text">{pdf.error ? 'Der Vordruck lässt sich nicht laden.' : 'Vordruck wird geladen …'}</p>}>{(b) => (
+          <Show when={!pdf.error && pdf()} fallback={<p class="still-text">{pdf.error ? 'Der Vordruck lässt sich nicht laden.' : 'Vordruck wird geladen …'}</p>}>{(b) => (
             <PdfAnsicht inhalt={b()} titel="Vordruck" darueber={<div class="ba-platz-ebene" ref={beobachten}>
               <For each={liste()}>{(x) => <span class="ba-platz-marke" style={lage(x)} title={titelVon(x)} onClick={(e) => e.stopPropagation()}>{titelVon(x)}
                 <button type="button" aria-label={`${titelVon(x)} entfernen`} onClick={() => speichern(liste().filter((y) => y.id !== x.id), 'Platzierung entfernen')}>✕</button></span>}</For>

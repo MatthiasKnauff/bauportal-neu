@@ -103,7 +103,7 @@ export function Altdaten() {
       </div>
       <div class="update-kasten">
         <h3>2. Fotos</h3>
-        <Show when={fotos()} fallback={<p class="still-text">{fotos.error ? (fotos.error as Error).message : 'Wird abgefragt …'}</p>}>{(f) => (
+        <Show when={!fotos.error && fotos()} fallback={<p class="still-text">{fotos.error ? (fotos.error as Error).message : 'Wird abgefragt …'}</p>}>{(f) => (
           <Show when={f().offen.length + f().erledigt} fallback={<p class="still-text">Erst die Daten übernehmen – danach steht hier, welche Fotos fehlen.</p>}>
             <p class="still-text">{f().erledigt} Fotos sind übernommen, {f().offen.length} fehlen noch.</p>
             <Show when={f().laeuft}>{(l) => (

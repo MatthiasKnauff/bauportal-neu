@@ -185,7 +185,7 @@ export function AufbauAnsicht() {
           )}</Show>
         </Kartenrahmen></Show>
         <Show when={passendeSicht() === 'betrieb'}>
-          <Show when={a()} fallback={<p class="still-text">{a.error ? (a.error as Error).message : 'Wird abgefragt …'}</p>}>{(x) => (<>
+          <Show when={!a.error && a()} fallback={<p class="still-text">{a.error ? (a.error as Error).message : 'Wird abgefragt …'}</p>}>{(x) => (<>
             <Kartenrahmen label="Server" titel="Server">
             <p>Läuft seit {zeitpunkt(x().gestartet)} · Datenbank-Verbindungen: {x().db.offen} offen, {x().db.frei} frei{x().db.wartend ? `, ${x().db.wartend} wartend` : ''}</p>
             <h3>Langsame Anfragen (ab 1 s, seit dem Start)</h3>

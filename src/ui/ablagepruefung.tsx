@@ -118,7 +118,7 @@ export function AblageAufraeumen() {
 
   return (
     <Rahmen schluessel="verwaltung.ablagepruefung" inhalt={<section class="blatt frei ab-seite">
-      <Show when={d()} fallback={<p class="still-text">{d.error ? (d.error as Error).message : 'Wird gelesen …'}</p>}>{(a) => (<>
+      <Show when={!d.error && d()} fallback={<p class="still-text">{d.error ? (d.error as Error).message : 'Wird gelesen …'}</p>}>{(a) => (<>
         {/* zwei Spalten (08.12.2026): links Suche und geänderte Ordner, rechts die Funde des gewählten Ordners – jede rollt für sich */}
         <div class="ab-spalten"><div class="ab-links">
         <Kartenrahmen label="Ablage aufräumen" titel="Ablage aufräumen">

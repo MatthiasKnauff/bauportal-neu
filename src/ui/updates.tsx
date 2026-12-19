@@ -31,7 +31,7 @@ export function Updates() {
     async () => { const v = await ruf<Vorschau>('/api/updates/kataloge/vorschau', {}); void refetch(); return v; });
   return (
     <Rahmen schluessel="verwaltung.updates" inhalt={<section class="blatt frei">
-      <Show when={z()} fallback={<p class="still-text">{z.error ? (z.error as Error).message : 'Updates werden abgefragt …'}</p>}>{(s) => (<>
+      <Show when={!z.error && z()} fallback={<p class="still-text">{z.error ? (z.error as Error).message : 'Updates werden abgefragt …'}</p>}>{(s) => (<>
         <Kartenrahmen label="Programm" titel="Programm"><div class="update-kasten">
           {(() => { const p = s().programm; const n = p.neueste;
             const test = p.umgebung === 'test';
