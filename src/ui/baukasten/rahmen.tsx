@@ -3,7 +3,7 @@
 // Die App setzt fertige Bausteine auf die Plätze. Ein leerer Platz fehlt einfach; wer zugeklappt ist,
 // gibt seinen Platz an die Mitte ab. Am Handy stehen die Plätze nacheinander statt nebeneinander.
 import { Kartenrahmen } from './kartenrahmen';
-import { For, Show, createContext, createEffect, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
+import { For, Show, createContext, createEffect, createSignal, onCleanup, onMount, useContext, type JSX } from 'solid-js';
 import { Zeichen, istZeichen } from './zeichen';
 import { FARBEN } from './seitenliste';
 import { Schwebefenster } from './schwebefenster';
@@ -220,10 +220,14 @@ export function Rahmen(p: {
           return <button type="button" class="schiene-senk lasche" classList={{ an: (r().wahl() ?? null) === t }} title={`${t ?? 'Details'} einblenden`} onMouseEnter={zeigen} onClick={zeigen}><span>{t ?? 'Details'}</span></button>; }}</For>)}
       </Show>
     </nav>);
-  const rechtsInhalt = () => p.details ?? (
+  // Beim Öffnen einer Ansicht kommen die Details ein Bild später (Geschwindigkeit, 19.12.2026: der Wechsel der Ansicht soll in einem Bild
+  // stehen – die Detailkarte war bis zu einem Drittel davon); der Platz rechts steht sofort, es springt nichts. Spätere Wechsel der Auswahl sofort.
+  const [detailsDa, setDetailsDa] = createSignal(false);
+  onMount(() => { const r = requestAnimationFrame(() => setDetailsDa(true)); onCleanup(() => cancelAnimationFrame(r)); });
+  const rechtsInhalt = () => (!detailsDa() ? undefined : p.details ?? (
     <Kartenrahmen klasse="karte-hinweis" label="Details" titel="Details" heftzwecke={heftzweckeRechts()}>
       <p class="still-text">{p.detailsHinweis}</p>
-    </Kartenrahmen>);
+    </Kartenrahmen>));
   // Kopf und Menüband: Stufe je App (erster Teil des Schlüssels)
   const obenMerk = () => `bp.oben.${p.schluessel.split('.')[0]}`;
   const [oben, setOben] = createSignal(0);

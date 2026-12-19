@@ -58,11 +58,26 @@ for (const wort of ['dach bochum', 'elektro essen', 'maler', 'firma 00']) {
     return performance.now() - t0;
   }, wort));
 }
+// Wechsel der Ansicht (Ziel 19.12.2026): vom Klick links bis das neue Bild steht – Verwaltung: Projekte ⇄ Projektteams
+await seite.goto(`${BASIS}/?app=verwaltung&ansicht=projekte`); await seite.locator('.platz-links .ansichten-nav').first().waitFor(); await seite.waitForTimeout(800);
+const wechsel = [];
+for (let i = 0; i < 8; i++) {
+  wechsel.push(await seite.evaluate(async (ziel) => {
+    const el = [...document.querySelectorAll('.platz-links .ansichten-nav button')].find((x) => x.textContent.trim() === ziel);
+    if (!el) return 999;
+    const t0 = performance.now();
+    el.click();
+    await new Promise((r) => requestAnimationFrame(() => r()));
+    return performance.now() - t0;
+  }, i % 2 ? 'Projekte' : 'Projektteams'));
+  await seite.waitForTimeout(300);
+}
 await browser.close();
 
 const mitte = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
-const klick = mitte(klicks), suche = mitte(suchen);
+const klick = mitte(klicks), suche = mitte(suchen), ansicht = mitte(wechsel.slice(2));   // die ersten beiden wärmen auf
 console.log(`Klick auf eine Zeile (2000 Einträge): ${klick.toFixed(0)} ms im Mittel – Grenze ${GRENZE_KLICK} ms  [${klicks.map((k) => k.toFixed(0)).join(' ')}]`);
 console.log(`Suche tippen: ${suche.toFixed(0)} ms im Mittel – Grenze ${GRENZE_SUCHE} ms  [${suchen.map((k) => k.toFixed(0)).join(' ')}]`);
+console.log(`Wechsel der Ansicht: ${ansicht.toFixed(0)} ms im Mittel – Grenze ${GRENZE_KLICK} ms  [${wechsel.map((k) => k.toFixed(0)).join(' ')}]`);
 if (fehler.length) { console.error('JavaScript-Fehler:\n' + fehler.join('\n')); process.exit(1); }
-if (klick > GRENZE_KLICK || suche > GRENZE_SUCHE) { console.error('Zu langsam.'); process.exit(1); }
+if (klick > GRENZE_KLICK || suche > GRENZE_SUCHE || ansicht > GRENZE_KLICK) { console.error('Zu langsam.'); process.exit(1); }
