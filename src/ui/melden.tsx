@@ -17,7 +17,7 @@ if (typeof window !== 'undefined') {
 }
 
 import type { MeineFrage } from '../kern/antworten';
-import { fokus } from './baukasten/fokus';
+import { FeldEingabe } from './baukasten/feld';
 export type { MeineFrage };
 /** Ungelesene Antworten auf eigene Fragen (Zusatz am „?“-Menü). */
 export async function meineFragen(): Promise<MeineFrage[]> { return ruf<MeineFrage[]>('/api/meldung/meine'); }
@@ -75,9 +75,8 @@ export function MeldenFenster(p: { art: 'fehler' | 'frage' | 'live'; app: string
       knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" disabled={laeuft()} onClick={() => void senden()}>{laeuft() ? 'wird gesendet …' : p.art === 'frage' ? 'Frage senden' : p.art === 'live' ? 'Bildschirm teilen' : 'Melden'}</button></>}>
       <div class="melden" style={{ visibility: versteckt() ? 'hidden' : undefined }}
         onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); ausDatei(e.dataTransfer?.files[0]); }}>
-        <div class="feld"><label for="melden-text">{p.art === 'frage' ? 'Worum geht es? Die Helfer im Büro antworten hier und per Mail.' : p.art === 'live' ? 'Worum geht es? (kurz, gern leer lassen)' : 'Was ist passiert – und was hättest du erwartet?'}</label>
-          <textarea id="melden-text" rows={5} maxLength={8000} value={text()} onInput={(e) => setText(e.currentTarget.value)} ref={fokus}
-            placeholder={p.art === 'frage' ? 'z. B. Wie lege ich im LV eine Bedarfsposition an?' : 'z. B. Ich habe im LV auf „Speichern“ geklickt, dann war die Position weg.'} /></div>
+        <FeldEingabe sofort ohneKi fokus feld={{ name: 'text', titel: p.art === 'frage' ? 'Worum geht es? Die Helfer im Büro antworten hier und per Mail.' : p.art === 'live' ? 'Worum geht es? (kurz, gern leer lassen)' : 'Was ist passiert – und was hättest du erwartet?', art: 'langtext', zeilen: 5, grenze: 8000 }}
+          platzhalter={p.art === 'frage' ? 'z. B. Wie lege ich im LV eine Bedarfsposition an?' : 'z. B. Ich habe im LV auf „Speichern“ geklickt, dann war die Position weg.'} wert={text()} onWert={(w) => setText(String(w ?? ''))} />
         <Show when={p.art === 'live'}><p class="still-text">Nach „Bildschirm teilen“ fragt der Browser, was geteilt wird – am besten <b>diesen Tab</b>. Wer im Büro hilft, sieht deine Ansicht, zeigt mit einem roten Zeiger und schreibt dir. Beenden kannst du jederzeit oben in der roten Leiste.</p></Show>
         <Show when={p.art !== 'live'}>        <div class="melden-bild">
           <button class="knopf" onClick={async () => { setVersteckt(true); const b = await aufnehmen(); setVersteckt(false); if (b) setBild(b); }}>📷 Diese Ansicht aufnehmen</button>

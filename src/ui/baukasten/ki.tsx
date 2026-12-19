@@ -12,6 +12,7 @@ import { hinweis } from '../unterbau/meldungen';
 import { holen as aus, merken } from '../unterbau/speicher';
 import { geld as eur } from '../../kern/werttext';
 import { pruefzeile } from './pruefzeile';
+import { FeldEingabe } from './feld';
 
 /** Eingeschaltete Anbindungen, die der Benutzer sehen darf – die KI im Büro zuerst. Mit Projekt: ohne externe, wenn das Projekt sie
  *  ausschließt („Keine externe KI“, Vorgabe der Bauherrschaft – der KI-Ausgang lehnt sie dann ohnehin ab). */
@@ -68,9 +69,9 @@ function KiTextFenster(p: { auftrag: Auftrag }) {
           ? 'Diese KI läuft außerhalb des Büros. Namen, Anschriften, E-Mail-Adressen und Telefonnummern werden vor dem Senden durch Nummern ersetzt und in der Antwort wieder eingesetzt.'
           : 'Diese KI läuft im Büro. Der Text verlässt das Haus nicht.'}</p>
         <div class="ki-texte">
-          <div class="feld"><label>Dein Text</label><textarea rows={9} readOnly value={p.auftrag.text} /></div>
-          <div class="feld"><label for="ki-vorschlag">Vorschlag der KI{lage().art === 'vorschlag' ? ' – du kannst ihn noch ändern' : ''}</label>
-            <textarea id="ki-vorschlag" rows={9} value={vorschlag()} readOnly={lage().art !== 'vorschlag'} placeholder={lage().art === 'laeuft' ? 'Die KI schreibt …' : ''} onInput={(e) => setVorschlag(e.currentTarget.value)} /></div>
+          <FeldEingabe ohneKi gesperrt feld={{ name: 'text', titel: 'Dein Text', art: 'langtext', zeilen: 9 }} wert={p.auftrag.text} onWert={() => {}} />
+          <FeldEingabe sofort ohneKi feld={{ name: 'vorschlag', titel: `Vorschlag der KI${lage().art === 'vorschlag' ? ' – du kannst ihn noch ändern' : ''}`, art: 'langtext', zeilen: 9 }} gesperrt={lage().art !== 'vorschlag'}
+            platzhalter={lage().art === 'laeuft' ? 'Die KI schreibt …' : ''} wert={vorschlag()} onWert={(w) => setVorschlag(String(w ?? ''))} />
         </div>
         {(() => { const l = lage();
           if (l.art === 'fehler') return <p class="feld-fehler" role="alert">{l.text}</p>;

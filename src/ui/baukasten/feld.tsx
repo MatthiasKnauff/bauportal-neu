@@ -217,6 +217,10 @@ export function FeldEingabe(p: {
   links?: number;
   /** Stellschraube platzhalter: grauer Text im leeren Feld bzw. in der leeren Auswahl (z. B. was gilt, wenn nichts eingetragen ist) */
   platzhalter?: string;
+  /** Stellschraube fokus (20.12.2026): die Eingabe ist beim Öffnen gleich angewählt (Fenster mit einem Feld) – über den Baustein fokus */
+  fokus?: boolean | ((el: HTMLInputElement | HTMLTextAreaElement) => void);   // als Funktion: was danach geschieht (z. B. nur den Namen ohne Endung markieren)
+  /** Stellschraube beiEnter: Enter in einer einzeiligen Eingabe löst das aus (z. B. OK im Fenster) statt nur das Feld zu verlassen */
+  beiEnter?: () => void;
 }) {
   const id = createUniqueId();
   const eigen = () => p.wert !== null && p.wert !== undefined && p.wert !== '';
@@ -233,8 +237,8 @@ export function FeldEingabe(p: {
     if (w !== text()) p.onWert(w);
   };
   const ereignis = () => (p.sofort ? { onInput: melden } : { onChange: melden });
-  const eingabe = () => <input id={id} type={typ()} placeholder={p.platzhalter} inputMode={p.feld.art === 'zahl' ? 'decimal' : undefined} value={text()} autocomplete="off" readOnly={p.gesperrt} maxLength={p.feld.art === 'text' && p.feld.grenze ? p.feld.grenze : undefined}
-    onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} {...ereignis()}
+  const eingabe = () => <input id={id} type={typ()} placeholder={p.platzhalter} inputMode={p.feld.art === 'zahl' ? 'decimal' : undefined} value={text()} autocomplete="off" readOnly={p.gesperrt} maxLength={p.feld.art === 'text' && p.feld.grenze ? p.feld.grenze : undefined} ref={(el) => { const f = p.fokus; if (f) fokus(el, typeof f === 'function' ? () => f(el) : undefined); }}
+    onKeyDown={(e) => { if (e.key !== 'Enter') return; if (p.beiEnter) { e.preventDefault(); p.beiEnter(); } else e.currentTarget.blur(); }} {...ereignis()}
     onFocus={(e) => { if (p.feld.geld) { setImFeld(true); e.currentTarget.value = text(); e.currentTarget.select(); } }}   /* der neue Text ist markiert – Tippen ersetzt ihn (16.12.2026: vorher hing es sich an den alten an) */ onBlur={() => setImFeld(false)} />;
   // Stellschraube „ki“: die Felder, die als Grundlage mitgehen (z. B. Kurztext und Einheit), vor dem eigenen Text
   const projektDes = () => String(p.zusammenhang?.projekt ?? '') || undefined;   // Projekt des Eintrags (Keine externe KI)
@@ -283,7 +287,7 @@ export function FeldEingabe(p: {
           <input id={id} type="text" readOnly value={feldtext(p.feld, p.wert ?? null, () => '')} />
         </Match>
         <Match when={p.feld.art === 'langtext'}>
-          <textarea id={id} rows={p.feld.zeilen ?? 5} placeholder={p.platzhalter} value={text()} readOnly={p.gesperrt} {...ereignis()} onContextMenu={p.kontext && !p.gesperrt ? (e) => p.kontext!(e, e.currentTarget) : undefined} />
+          <textarea id={id} rows={p.feld.zeilen ?? 5} placeholder={p.platzhalter} maxLength={p.feld.grenze} value={text()} readOnly={p.gesperrt} ref={(el) => { const f = p.fokus; if (f) fokus(el, typeof f === 'function' ? () => f(el) : undefined); }} {...ereignis()} onContextMenu={p.kontext && !p.gesperrt ? (e) => p.kontext!(e, e.currentTarget) : undefined} />
         </Match>
         <Match when={p.feld.art === 'auswahl' && p.feld.kacheln}>
           <div class="auswahl-kacheln" role="radiogroup" id={id} aria-label={p.feld.titel}>

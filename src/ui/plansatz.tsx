@@ -9,7 +9,7 @@ import { satzVerstehen, type SatzV } from '../module/bauzeitenplan/saetze';
 import { isoAus, tagAus, kurz as datum } from '../module/bauzeitenplan/kalender';
 import { Dialog } from './baukasten/dialog';
 import { spaltenZiehbar } from './baukasten/spalten';
-import { fokus } from './baukasten/fokus';
+import { FeldEingabe } from './baukasten/feld';
 
 const BEISPIELE = ['Malerarbeiten 5 Tage länger', 'Estrich auf 8 AT', 'Fliesen 1 Woche später', 'Maler nach Fliesen', 'Estrich 50 % fertig'];
 
@@ -41,8 +41,7 @@ export function PlanSatz(p: { vorgaenge: Zeile[]; links: Zeile[]; plan: Plan; pr
   return (
     <Dialog titel="Plan in einem Satz ändern" breite={640} onAbbrechen={p.onZu} geaendert={() => !!text().trim()}
       knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" disabled={!erg() || 'fehler' in erg()!} onClick={los}>Ausführen</button></>}>
-      <div class="feld"><label for="plan-satz">Was soll sich ändern?</label>
-        <input id="plan-satz" value={text()} onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') los(); }} ref={fokus} placeholder="z. B. Fliesen 1 Woche später" /></div>
+      <FeldEingabe sofort fokus beiEnter={los} feld={{ name: 'satz', titel: 'Was soll sich ändern?', art: 'text' }} platzhalter="z. B. Fliesen 1 Woche später" wert={text()} onWert={(w) => setText(String(w ?? ''))} />
       <p class="still-text klein-text">Zum Beispiel: <For each={BEISPIELE}>{(b, i) => <>{i() ? ' · ' : ''}<button type="button" class="link-knopf" onClick={() => setText(b)}>{b}</button></>}</For></p>
       <Show when={text().trim() && !erg()}><p class="feld-fehler">Den Satz verstehe ich nicht – länger/kürzer, auf … AT, später/früher, … % fertig oder „A nach B“.</p></Show>
       <Show when={erg() && 'fehler' in erg()! ? (erg() as { fehler: string }) : null}>{(f) => <p class="feld-fehler">{f().fehler}</p>}</Show>

@@ -12,7 +12,6 @@ import { lebende, schrittExtern, sicht } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektTitel } from '../kern/werttext';
-import { fokus } from './baukasten/fokus';
 import { vomServer } from './unterbau/vomserver';
 import { FeldEingabe } from './baukasten/feld';
 
@@ -158,8 +157,8 @@ export function DateiAktionenFenster() {
         setNameFrage(null); f.ok(n); };
       return <Dialog titel={f.titel} onAbbrechen={() => setNameFrage(null)} knoepfe={<><button type="button" class="knopf" onClick={() => setNameFrage(null)}>Abbrechen</button>
         <button type="button" class="knopf haupt" onClick={() => ok(!!warnung() && warnung()!.name === text().trim())}>{warnung() && warnung()!.name === text().trim() ? 'Trotzdem anlegen' : 'OK'}</button></>}>
-        <label class="feld"><span>Name</span><input value={text()} aria-label="Name" onInput={(e) => { setText(e.currentTarget.value); setWarnung(null); }} onKeyDown={(e) => { if (e.key === 'Enter') ok(); }}
-          ref={(el) => fokus(el, () => { const i = el.value.lastIndexOf('.'); el.setSelectionRange(0, i > 0 ? i : el.value.length); })} /></label>
+        <FeldEingabe sofort beiEnter={ok} fokus={(el) => { const i = el.value.lastIndexOf('.'); el.setSelectionRange(0, i > 0 ? i : el.value.length); }}
+          feld={{ name: 'name', titel: 'Name', art: 'text' }} wert={text()} onWert={(w) => { setText(String(w ?? '')); setWarnung(null); }} />
         <Show when={warnung()}>{(w) => <div class="hinweis-kasten" role="alert"><span>Ähnlich gibt es hier schon:</span>
           <For each={w().aehnlich}>{(x) => <button type="button" class="knopf klein" onClick={() => { setNameFrage(null); f.nehmen?.(x); }}>„{x}“ nehmen</button>}</For></div>}</Show>
       </Dialog>; }}</Show>

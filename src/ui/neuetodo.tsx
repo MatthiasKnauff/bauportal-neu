@@ -32,7 +32,7 @@ function NeueTodo(p: { projekt: string | null; onZu: () => void }): JSX.Element 
       knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!titel().trim()} onClick={ok}>OK</button></>}>
       <div class="formular">
         <FeldEingabe feld={{ name: 'projekt', titel: 'Projekt', art: 'auswahl', alsListe: true, optionen: projektOptionen(true) }} wert={projekt()} onWert={(w) => setProjekt(String(w))} />
-        <div class="feld"><label for="neue-todo">Was ist zu tun?</label><input id="neue-todo" autofocus placeholder="z. B. „Statik nachfordern“" value={titel()} onInput={(e) => setTitel(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } }} /></div>
+        <FeldEingabe sofort fokus beiEnter={ok} feld={{ name: 'titel', titel: 'Was ist zu tun?', art: 'text' }} platzhalter="z. B. „Statik nachfordern“" wert={titel()} onWert={(w) => setTitel(String(w ?? ''))} />
       </div>
     </Dialog>
   );
