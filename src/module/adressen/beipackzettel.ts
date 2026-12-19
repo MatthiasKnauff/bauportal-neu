@@ -33,7 +33,9 @@ export const kontakt: ObjektModell = {
     { name: 'titel', titel: 'Titel', art: 'text', vorschlagen: true, kartenBreite: 1, gruppe: 'Ansprechpartner:in', wenn: { art: ['firma', 'bauherr', 'behoerde', 'plotdienst', 'eigen'] } },
     { name: 'ansprechpartner', spalte: true, titel: 'Vorname Name', art: 'text', kartenBreite: 3, gruppe: 'Ansprechpartner:in', wenn: { art: ['firma', 'bauherr', 'behoerde', 'plotdienst', 'eigen'] } },
     { name: 'zusatz', titel: 'Zusatz', art: 'text', vorschlagen: true, kartenBreite: 1, gruppe: 'Ansprechpartner:in', wenn: { art: ['firma', 'bauherr', 'behoerde', 'plotdienst', 'eigen'] } },
-    { name: 'funktion', spalte: true, titel: 'Funktion', art: 'text', vorschlagen: true, gruppe: 'Ansprechpartner:in', wenn: { art: ['firma', 'behoerde', 'plotdienst', 'eigen'] } },
+    { name: 'funktion', spalte: true, titel: 'Funktion', art: 'text', vorschlagen: true,
+      // übliche Funktionen als Liste (Wunsch 19.12.2026) – eigene kommen beim Eintragen dazu, × nimmt einen Eintrag aus der Liste
+      uebliche: ['Geschäftsführung', 'Inhaber:in', 'Projektleitung', 'Bauleitung', 'Oberbauleitung', 'Polier:in', 'Kalkulation', 'Einkauf', 'Vertrieb', 'Technik', 'Sachbearbeitung', 'Buchhaltung', 'Sekretariat', 'Kundendienst'], gruppe: 'Ansprechpartner:in', wenn: { art: ['firma', 'behoerde', 'plotdienst', 'eigen'] } },
     { name: 'telefon', titel: 'Telefon', art: 'telefon', inListe: true, breite: 160, gruppe: 'Erreichbarkeit' },
     { name: 'mobil', spalte: true, titel: 'Mobil', art: 'telefon', gruppe: 'Erreichbarkeit' },
     { name: 'email', titel: 'E-Mail', art: 'email', inListe: true, breite: 230, gruppe: 'Erreichbarkeit' },

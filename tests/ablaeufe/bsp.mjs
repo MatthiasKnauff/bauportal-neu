@@ -25,7 +25,7 @@ ok(/Kunz/.test(await k.getByLabel('Bieter:in / AN').inputValue()), 'Protokoll an
 ok(await k.getByLabel('Vertragsstrafe').inputValue() === 'keine', 'Vertragsgrundlagen ab Werk');
 { const su = await k.getByLabel('Angebotssumme nach Prüfung').inputValue(); ok(/^€ [\d.]+,\d\d netto zuzüglich MwSt\. \(brutto € [\d.]+,\d\d\)$/.test(su), 'Angebotssumme nach Prüfung wie bisher: ' + su); }
 ok(await k.locator('.herkunft-daten').count() >= 5, 'Felder tragen „aus den Daten“');
-// eigener Satz im Auswahlfeld (12.12.2026, überall): tippen → beim nächsten Mal in der Auswahl, mit × wieder weg; übliche Angaben ohne ×
+// eigener Satz im Auswahlfeld (12.12.2026, überall): tippen → beim nächsten Mal in der Auswahl, mit × wieder weg; seit 19.12.2026 auch die üblichen Angaben mit × (Liste erweiter- und löschbar)
 { const bz = k.getByLabel('Bauzeitenplan', { exact: true }), satz = 'liegt als Entwurf vor, endgültig zum Baubeginn';
   await bz.fill(satz); await bz.press('Tab'); await a.waitForTimeout(600);
   const S0 = await (await a.request.get(B + '/api/schnappschuss')).json();
@@ -33,7 +33,7 @@ ok(await k.locator('.herkunft-daten').count() >= 5, 'Felder tragen „aus den Da
   await bz.fill(''); await bz.press('Tab'); await a.waitForTimeout(400); await bz.focus(); await a.waitForTimeout(300);
   const liste = a.getByRole('listbox', { name: 'Vorschläge für Bauzeitenplan' });
   ok(await liste.getByText(satz).count() === 1 && await liste.getByText('liegt vor', { exact: true }).count() === 1, 'beim nächsten Mal: mein Satz neben den üblichen Angaben');
-  ok(await liste.getByRole('button', { name: `„${satz}“ nicht mehr vorschlagen` }).count() === 1 && await liste.getByRole('button', { name: '„liegt vor“ nicht mehr vorschlagen' }).count() === 0, '× nur am eigenen Satz');
+  ok(await liste.getByRole('button', { name: `„${satz}“ nicht mehr vorschlagen` }).count() === 1 && await liste.getByRole('button', { name: '„liegt vor“ nicht mehr vorschlagen' }).count() === 1, '× am eigenen Satz und an den üblichen Angaben');
   await liste.getByRole('button', { name: `„${satz}“ nicht mehr vorschlagen` }).click(); await a.waitForTimeout(400);
   ok(await a.getByRole('listbox', { name: 'Vorschläge für Bauzeitenplan' }).getByText(satz).count() === 0, '× : der Satz ist weg');
   await bz.press('Escape'); await bz.blur(); }

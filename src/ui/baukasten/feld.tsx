@@ -104,13 +104,12 @@ function TextVorschlag(p: { id: string; feld: Feld; wert: string; objekt: string
   // eigene Sätze und ausgeblendete Vorschläge – nur meine (Wunsch 12.12.2026, überall, wo ein Feld Vorschläge macht)
   const schluessel = `${p.objekt}.${p.feld.name}`, klein = (w: string) => w.trim().toLocaleLowerCase('de');
   const meine = createMemo(() => lebende('feld_eintrag').filter((x) => x.werte.feld === schluessel && x.werte.benutzer === ich().id));
-  const fest = () => new Set((p.feld.uebliche ?? []).map(klein));
   /** Liste aus den Daten (übliche Angaben, dann was schon eingetragen ist), dazu meine Sätze, ohne was ich ausgeblendet habe */
   const alle = () => { const m = meine(), aus = new Set(m.filter((x) => x.werte.aus === true).map((x) => klein(String(x.werte.text)))), da = new Set<string>();
     const liste = [...m.filter((x) => x.werte.aus !== true).map((x) => ({ wort: String(x.werte.text), anzahl: 0 })), ...ausDaten()]
-      .filter((x) => { const k = klein(x.wort); if (da.has(k) || (aus.has(k) && !fest().has(k))) return false; da.add(k); return true; });
+      .filter((x) => { const k = klein(x.wort); if (da.has(k) || aus.has(k)) return false; da.add(k); return true; });
     return liste; };
-  /** × an einem Vorschlag: mein Satz geht weg, ein Vorschlag aus den Daten wird für mich ausgeblendet – übliche Angaben bleiben fest */
+  /** × an einem Vorschlag: mein Satz geht weg, ein Vorschlag aus den Daten oder eine übliche Angabe wird für mich ausgeblendet (19.12.2026: auch die üblichen – die Liste ist erweiter- und löschbar) */
   const weg = (w: string) => {
     const k = klein(w), eigen = meine().filter((x) => klein(String(x.werte.text)) === k);
     ausfuehrenMehrere([...eigen.map((x) => ({ objekt: 'feld_eintrag', art: 'loeschen' as const, objektId: x.id })),
@@ -118,7 +117,7 @@ function TextVorschlag(p: { id: string; feld: Feld; wert: string; objekt: string
   };
   /** Getipptes merken: als mein Satz (bei Feldern mit üblichen Angaben der ganze Text, sonst je Teil), ein Ausblenden geht dabei weg */
   const merken = (wert: string) => {
-    const teile = (p.feld.uebliche ? [wert] : wert.split(TRENN)).map((x) => x.trim()).filter((x) => x && x.length <= 300 && !fest().has(klein(x)));
+    const teile = (p.feld.uebliche ? [wert] : wert.split(TRENN)).map((x) => x.trim()).filter((x) => x && x.length <= 300);
     const befehle = teile.flatMap((t) => { const m = meine().filter((x) => klein(String(x.werte.text)) === klein(t));
       if (m.some((x) => x.werte.aus !== true)) return [];
       return [...m.map((x) => ({ objekt: 'feld_eintrag', art: 'loeschen' as const, objektId: x.id })), { objekt: 'feld_eintrag', art: 'anlegen' as const, objektId: neueKennung(), werte: { benutzer: ich().id, feld: schluessel, text: t, aus: false } }]; });
@@ -148,7 +147,6 @@ function TextVorschlag(p: { id: string; feld: Feld; wert: string; objekt: string
     setText(neu); feld.value = neu;
     if (neu !== p.wert) p.onWert(neu);
   };
-  const istFest = (w: string) => fest().has(klein(w));
   return (
     <div class="filterfeld textvorschlag">
       <input ref={feld} id={p.id} type="text" value={p.wert} autocomplete="off" readOnly={p.gesperrt} role="combobox" aria-expanded={v.offen() && vorschlaege().length > 0}
@@ -163,7 +161,7 @@ function TextVorschlag(p: { id: string; feld: Feld; wert: string; objekt: string
           <For each={vorschlaege()}>{(x, i) => (
             <li {...v.eintrag(i())}>
               <span>{x.wort}</span><Show when={x.anzahl}><span class="anzahl">{x.anzahl}</span></Show>
-              <Show when={!istFest(x.wort) && darf('feld_eintrag', 'schreiben')}><button type="button" class="textvorschlag-weg" tabindex="-1" aria-label={`„${x.wort}“ nicht mehr vorschlagen`} title="Nicht mehr vorschlagen (nur für dich)"
+              <Show when={darf('feld_eintrag', 'schreiben')}><button type="button" class="textvorschlag-weg" tabindex="-1" aria-label={`„${x.wort}“ nicht mehr vorschlagen`} title="Nicht mehr vorschlagen (nur für dich)"
                 onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); weg(x.wort); }}>×</button></Show>
             </li>
           )}</For>
