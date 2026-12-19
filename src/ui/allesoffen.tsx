@@ -35,7 +35,7 @@ import { herunterladen } from './unterbau/herunterladen';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import type { Mitte } from './baukasten/anpassung';
 import { holen, merken } from './unterbau/speicher';
-import { postfachLesen, setNeuWahlOffen, vorgangAnlegen } from './post';
+import { postfachLesen, setNeuWahlOffen, todosEinlesen, vorgangAnlegen } from './post';
 import { datumKurz as kurz, heuteIso as heute, datumPlus, datumText } from '../kern/datum';
 import { POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { fensterNebenan } from './baukasten/kartenrahmen';
@@ -392,6 +392,8 @@ export function AllesOffen(p: Mitte): JSX.Element {
         ...(maengel().length ? [{ titel: `Mängelliste (${maengel().length})`, tun: () => verzeichnisDrucken('bautagebuch.maengelliste', [{ titel: 'Die offenen Mängel der Liste', ids: maengel(), filter: `offen · ${filterText()}` }]) }] : [])];
       if (punkte.length === 1) punkte[0]!.tun(); else zeigeMenueUnter(e.currentTarget as Element, punkte); } }] : []),
     { titel: 'Excel', zeichen: 'export', gruppe: 'Ausgabe', rechts: true, tun: excelAusgeben },
+    // Import neben Excel (Wunsch 19.12.2026): die To-dos stehen hier – derselbe Import wie im Verlauf, das gewählte Projekt als Vorgabe
+    ...(darf('aufgabe', 'schreiben') ? [{ titel: 'Import To-dos …', zeichen: 'import', gruppe: 'Ausgabe', rechts: true, tun: () => todosEinlesen(projekt() ?? null) }] : []),
     // Regeln (17.12.2026): der Assistent jederzeit neu aufrufbar
     { titel: 'Regeln …', zeichen: 'einstellungen', gruppe: 'Regeln', rechts: true, hilfe: 'Was „Alles offen“ zeigt und wie du davon erfährst – Schritt für Schritt', tun: () => regelAssistent('ich') },
   ]));

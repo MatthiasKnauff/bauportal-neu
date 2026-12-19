@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: '2026-12-19-todoimport-allesoffen', zeit: '2026-12-19T20:15', stand: '', app: 'post', titel: 'To-dos importieren auch in „Alles offen“',
+    text: 'In „Alles offen“ steht jetzt rechts neben „Excel“ der Knopf „Import To-dos …“ – derselbe Import wie im Verlauf (Word, Excel, Text), das gewählte Projekt ist vorgegeben.', ziel: '.menueleiste' },
     { id: 'ade-bauder-1912', zeit: '2026-12-19T19:55', stand: '8bb2a529', app: 'ava', titel: 'ausschreiben.de: alle Hersteller-Kataloge', text: 'Kataloge wie Bauder, die ihre Positionen anders kennzeichnen als z. B. Hilti, erscheinen jetzt vollständig im Katalogbaum, und ein gezogener Ordner kommt mit allen Positionen ins LV.' },
     { id: 'stellschrauben2-1912', zeit: '2026-12-19T19:10', stand: 'a6d73234', titel: 'Aufgeräumt: Angaben zum LV, Verlauf, Druck-Spalten', text: 'Die Angaben zum LV (Beschriftung links), der Verlauf-Knopf im Bautagebuch auf dem Handy und die Spaltenwahl beim Drucken nutzen jetzt Stellschrauben ihrer Bausteine statt eigener Anpassungen. Aussehen und Bedienung bleiben gleich.' },
     { id: 'stellschrauben-1912', zeit: '2026-12-19T18:30', stand: 'b6c6376d', titel: 'Aufgeräumt: Suchfelder und Rücklauf je Bieter:in', text: 'Die Suchfelder und die Felder im aufgeklappten Rücklauf je Bieter:in (Ansprechperson, An, Anrede, Auch anfragen für) laufen jetzt über die vorgesehenen Stellschrauben ihrer Bausteine statt über eigene Anpassungen. Aussehen und Bedienung bleiben gleich.' },

@@ -26,5 +26,8 @@ const neu = (await S()).aufgabe.filter((x) => ['Statik anfordern', 'Termin gemac
 const statik = neu.find((x) => x.werte.titel === 'Statik anfordern'), zaun = neu.find((x) => x.werte.titel === 'Zaun klären');
 ok(neu.length === 2 && statik?.werte.projekt === pr.id, 'To-do im Projekt aus der Überschrift');
 ok(/liegt beim Prüfer/.test(String(statik?.werte.notiz ?? '')) && zaun?.werte.projekt === pr.id, 'Absatz außerhalb der Aufzählung: Notiz der To-do davor');
+// derselbe Import auch in „Alles offen“, wo die To-dos stehen (Wunsch 19.12.2026)
+await a.locator('.platz-links').getByText('Alles offen', { exact: true }).click(); await a.waitForTimeout(800);
+ok(await leiste.getByRole('button', { name: /Import To-dos/ }).isVisible(), 'Import To-dos auch in „Alles offen“');
 ok(!fehler.length, 'keine Skriptfehler ' + fehler.join(' | '));
 await br.close();
