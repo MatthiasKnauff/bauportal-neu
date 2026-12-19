@@ -38,6 +38,8 @@ h1 { font-size: calc(24 * var(--px)); margin: 0; } h2 { font-size: calc(18 * var
 .knopf.gefahr { color: var(--gefahr); border-color: color-mix(in srgb, var(--gefahr) 30%, var(--flaeche)); }
 .knopf.klein { min-height: calc(28 * var(--px)); padding: 0 calc(10 * var(--px)); font-size: calc(13 * var(--px)); }
 .knopf.mini { min-height: calc(22 * var(--px)); padding: 0 calc(6 * var(--px)); font-size: calc(11.5 * var(--px)); }
+/* Stellschraube an: gewähltes Werkzeug (aria-pressed / offene Wahl) – auch beim Darüberfahren (20.12.2026, vorher je Leiste von außen) */
+.knopf.an, .knopf.an:hover:not(:disabled) { background: var(--wahl-aktiv-hg); border-color: var(--wahl-aktiv-rand); color: var(--wahl-aktiv-text); }
 /* Stellschrauben des Knopfs: auf dunklem Grund (Hinweise, Bildansicht), dort auch ohne Rand */
 .knopf.auf-dunkel { background: transparent; color: #f3f4f6; border-color: rgba(255,255,255,.4); } .knopf.auf-dunkel:hover:not(:disabled) { background: rgba(255,255,255,.12); } .knopf.auf-dunkel.ohne-rand { border-color: transparent; }
 :focus-visible { outline: 2px solid var(--akzent); outline-offset: 1px; }
@@ -2867,7 +2869,6 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
   padding: calc(8 * var(--px)) calc(10 * var(--px)) calc(calc(8 * var(--px)) + env(safe-area-inset-bottom)); }
 .skizze-leiste-knoepfe { display: flex; align-items: center; gap: calc(6 * var(--px)); }
 .skizze-leiste-knoepfe .knopf { min-height: calc(44 * var(--px)); min-width: calc(44 * var(--px)); justify-content: center; }
-.skizze-leiste-knoepfe .knopf.an { background: var(--wahl-aktiv-hg); border-color: var(--wahl-aktiv-rand); color: var(--wahl-aktiv-text); }
 .skizze-leiste .skizze-farbe { display: inline-block; width: calc(22 * var(--px)); height: calc(22 * var(--px)); border-radius: 5px; box-shadow: 0 0 0 1px var(--rand-stark); vertical-align: middle; }
 .skizze-wahl { position: absolute; left: calc(8 * var(--px)); right: calc(8 * var(--px)); bottom: calc(100% + calc(8 * var(--px))); background: var(--flaeche); border: 1px solid var(--rand);
   border-radius: calc(calc(12 * var(--px)) * var(--rund)); box-shadow: var(--keine-deko, 0 8px 28px rgba(0,0,0,.18)); padding: calc(8 * var(--px)); }
@@ -3971,7 +3972,6 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .sp-pos { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Werkzeuge der Karte (Wunsch 19.12.2026, wie in TIM-online): oben links Wählen · Strecke · Fläche · Koordinate · TIM-online, darunter der Messwert */
 .gk-werkzeuge { position: absolute; top: calc(8 * var(--px)); left: calc(8 * var(--px)); display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)); max-width: calc(100% - 60 * var(--px)); }
-.gk-werkzeuge .knopf.an { background: var(--akzent); color: #fff; border-color: var(--akzent); }
 .gk-werkzeuge a.knopf { text-decoration: none; }
 .gk-messwert { position: absolute; top: calc(44 * var(--px)); left: calc(8 * var(--px)); display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); max-width: calc(100% - 60 * var(--px)); padding: calc(4 * var(--px)) calc(8 * var(--px)); background: color-mix(in srgb, var(--flaeche) 92%, transparent); border: 1px solid var(--rand); border-radius: calc(calc(6 * var(--px)) * var(--rund)); font-size: .85em; font-variant-numeric: tabular-nums; }
 .gk-karte.messen { cursor: crosshair; }
