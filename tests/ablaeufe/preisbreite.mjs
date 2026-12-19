@@ -7,7 +7,7 @@ await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('m
 await a.locator('.st-raster').waitFor();
 async function pruefe(N) {
   await a.goto('http://localhost:8000'); await a.locator('.kopf .marke').waitFor();
-  const o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte, lv = o.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name));
+  const o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte, lv = o.lv.find((x) => !x.geloescht && /Maler/.test(x.werte.name) && o.angebot.some((g) => !g.geloescht && g.werte.lv === x.id));   // das LV mit Angeboten (ava.mjs legt mehrere Maler-LVs an)
   const pos = o.lv_position.filter((x) => !x.geloescht && x.werte.lv === lv.id && x.werte.art !== 'titel');
   const ang = o.angebot.filter((x) => !x.geloescht && x.werte.lv === lv.id);
   const neu = () => crypto.randomUUID(), bef = [];
