@@ -50,7 +50,7 @@ ok((await fenster.getByRole('tab').allInnerTexts()).join('|') === 'Allgemein|Wei
 await fenster.screenshot({ path: '/tmp/pruef/eig_allgemein.png' });
 await reiter('Allgemein');
 await feld('Rechenweg').locator('input').fill('2 × 12,40 × 2,75 – 3 × 1,01 × 2,13'); await feld('Rechenweg').locator('input').press('Enter'); await a.waitForTimeout(400);
-ok(/= 61,746 m2/.test(await karte.innerText()), 'Rechenweg: Ergebnis unter dem Feld');
+ok(/= 61,746 m(2|²)/.test(await karte.innerText()), 'Rechenweg: Ergebnis unter dem Feld');
 await karte.getByRole('button', { name: '= übernehmen' }).click(); await a.waitForTimeout(400);
 S = await snap();
 ok(p('Wand 24').werte.menge === 61.746, `= übernehmen: Menge ${p('Wand 24').werte.menge}`);

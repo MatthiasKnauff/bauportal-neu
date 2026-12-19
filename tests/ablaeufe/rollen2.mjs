@@ -1,3 +1,4 @@
+// Handy-Karten in den Adressen rollen bis ganz unten. Läuft nach rollen.mjs (60 Testfirmen)
 import { chromium } from 'playwright';
 const br = await chromium.launch(); const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };

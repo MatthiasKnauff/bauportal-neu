@@ -45,13 +45,13 @@ ok((await oz()).length === vorher.length, 'Rückgängig nimmt die Kopie zurück'
   else {
     const alt = liste[i], naechste = alt.replace(/\d{4}$/, (n) => String(Number(n) + 10).padStart(4, '0'));
     await pos(i).click(); await a.waitForTimeout(400);
-    const b = a.locator('.oz-bloecke'); ok(await b.count() === 1 && await b.locator('.oz-block').count() === alt.split('.').length + 1, `Detailkarte: OZ in ${alt.split('.').length + 1} Blöcken (${alt})`);
+    const b = a.locator('.oz-bloecke'); ok(await b.count() === 1 && await b.locator('.oz-block').count() === alt.split('.').length && await b.getByLabel(/Indexstelle/).count() === 0, `Detailkarte: OZ in ${alt.split('.').length} Blöcken (${alt}) – ohne Indexstelle, die Position hat keine (18.12.2026)`);
     await b.getByLabel('Positionsnummer').fill(naechste.split('.').pop()); await b.getByLabel('Positionsnummer').press('Enter'); await a.waitForTimeout(300);
     ok(/schon vergeben/.test(await b.innerText()) && (await oz()).includes(alt), `vergebene Nummer ${naechste} abgelehnt`);
     await b.getByLabel('Positionsnummer').press('Escape');
     const luecke = alt.replace(/\d{4}$/, (n) => String(Number(n) + 5).padStart(4, '0'));
-    await b.getByLabel('Positionsnummer').fill(luecke.split('.').pop()); await b.getByLabel(/Indexstelle/).fill('a'); await b.getByLabel(/Indexstelle/).press('Enter'); await a.waitForTimeout(500);
-    ok((await oz()).includes(luecke + 'a') && !(await oz()).includes(alt), `Lücke mit Indexstelle: ${alt} → ${luecke}a`);
+    await b.getByLabel('Positionsnummer').fill(luecke.split('.').pop()); await b.getByLabel('Positionsnummer').press('Enter'); await a.waitForTimeout(500);
+    ok((await oz()).includes(luecke) && !(await oz()).includes(alt), `Lücke: ${alt} → ${luecke}`);
     await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Zurück', exact: true }).click(); await a.waitForTimeout(500);
     ok((await oz()).includes(alt), 'Rückgängig: wieder ' + alt + ' – ' + (await oz()).join(' ')); }
 }

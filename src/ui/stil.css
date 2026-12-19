@@ -3051,7 +3051,8 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .zt-zelle[aria-selected=true] { outline: 2px solid var(--akzent); outline-offset: -2px; }
 .zt-neu td { background: var(--still-hell); }
 /* Mitarbeiter:innen – wer ist wann weg (eine Spalte je Tag, passt ohne waagerechten Rollbalken) */
-.zt-team { table-layout: fixed; width: 100%; min-width: calc((214 + 31 * 24) * var(--px)); border-collapse: collapse; font-size: .82em; }   /* je Tag mindestens 24 px – schmaler rollt es seitlich (Handy) */
+.zt-team { table-layout: fixed; width: 100%; border-collapse: collapse; font-size: .82em; }
+.zh-team .zt-team { min-width: calc((214 + 31 * 24) * var(--px)); }   /* am Handy je Tag mindestens 24 px – es rollt im Kasten seitlich; am PC passt der Monat in die Breite (19.12.2026: sonst rollte die Seite) */
 .zt-team th, .zt-team td { border: 1px solid var(--rand); padding: 2px 0; text-align: center; height: calc(26 * var(--px)); overflow: hidden; white-space: nowrap; }
 .zt-team th { font-weight: 500; color: var(--text-still); }
 .zt-team .zt-tn { width: calc(170 * var(--px)); text-align: left; padding: 0 calc(6 * var(--px)); text-overflow: ellipsis; font-size: 1.1em; color: var(--text); }

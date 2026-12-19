@@ -15,7 +15,7 @@ async function pruefe(N) {
     bef.push({ id: neu(), gesehen: 0, objekt: 'kontakt', art: 'anlegen', objektId: k, werte: { name: `Malerbetrieb Nummer ${i + 1} GmbH`, art: 'firma' } });
     bef.push({ id: neu(), gesehen: 0, objekt: 'angebot', art: 'anlegen', objektId: g, werte: { projekt: lv.werte.projekt, lv: lv.id, bieter: k, eingang: '2026-12-01' } });
     for (const p of pos) bef.push({ id: neu(), gesehen: 0, objekt: 'angebot_preis', art: 'anlegen', objektId: neu(), werte: { projekt: lv.werte.projekt, angebot: g, position: p.id, ep: 1234.5 + i } }); }
-  const r = await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: bef } }); if (!r.ok()) console.log(await r.text());
+  const r = await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: bef } }); { const j = await r.json().catch(() => null); const f = (j?.ergebnis ?? j ?? []).filter?.((x) => x.fehler) ?? []; ok(r.ok() && !f.length, `${N} Bieter:innen angelegt ${r.ok() ? JSON.stringify(f.slice(0, 2)) : await r.text()}`); }
   await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
   await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
   await a.getByRole('tab', { name: /^Angebote & Preisspiegel/ }).click(); await a.waitForTimeout(800);

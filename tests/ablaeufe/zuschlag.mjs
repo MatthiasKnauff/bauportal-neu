@@ -27,7 +27,7 @@ const k = a.locator('.platz-rechts .karte');
 await k.locator('.zuschlag-auf').waitFor();
 await k.locator('.zuschlag-auf label', { hasText: 'Wände streichen' }).locator('input').check();
 await k.locator('.zuschlag-auf label', { hasText: 'Decken streichen' }).locator('input').check(); await a.waitForTimeout(200);
-await k.getByLabel(/EP geschätzt/).fill('10'); await k.getByLabel(/EP geschätzt/).press('Tab'); await a.waitForTimeout(400);
+await k.getByLabel(/Zuschlag: Satz in %/).fill('10'); await k.getByLabel(/Zuschlag: Satz in %/).press('Tab'); await a.waitForTimeout(400);
 const gz = await gpVon('Zuschlag Baustelleneinrichtung');
 ok(Math.abs(gz - Math.round((g1 + g2) * 10) / 100) < 0.011 && gz > 0, `GP des Zuschlags: ${gz} = 10 % von ${g1} + ${g2}`);
 ok(/2 von \d+ Positionen/.test(await k.locator('.zuschlag-auf').innerText()), 'Karte: Zuschlag auf 2 Positionen');
