@@ -283,10 +283,11 @@ function BauteilBauphysik(p: { b: Zeile }) {
 export function ausDemModell(projekt: string, version: string, vorhanden: Zeile[], neubau: boolean) {
   const da = new Set(vorhanden.map((b) => String(b.werte.aufbau ?? '')));
   const huelle = modellBauteile(projekt).filter((b) => b.werte.aufbau && !['fenster', 'tuer'].includes(String(b.werte.art)) && (['aussenwand', 'dach', 'bodenplatte'].includes(String(b.werte.art)) || b.werte.lage === 'aussen'));
+  const dachform = lebende('gebaeude').find((g) => g.werte.projekt === projekt && g.werte.version === modellVersion(projekt)?.id)?.werte.dachform;
   const neu: Werte[] = [], liste = [...vorhanden] as { werte: Werte }[];
   for (const a of [...new Set(huelle.map((b) => String(b.werte.aufbau)))].filter((a) => !da.has(a))) {
     const auf = sicht.aufbau?.[a]; if (!auf || auf.geloescht) continue;
-    const art = huelle.find((b) => b.werte.aufbau === a)!.werte.art, w = { ...neuesBauteil(liste, typVonArt(auf.werte.art || art), neubau), name: String(auf.werte.name ?? ''), aufbau: a, projekt, version };
+    const art = huelle.find((b) => b.werte.aufbau === a)!.werte.art, w = { ...neuesBauteil(liste, typVonArt(auf.werte.art || art, dachform), neubau), name: String(auf.werte.name ?? ''), aufbau: a, projekt, version };
     neu.push(w); liste.push({ werte: w });
   }
   if (!neu.length) { hinweis(modellVersion(projekt) ? 'Alle Aufbauten der Hüllbauteile stehen schon im Nachweis.' : 'Für das Projekt gibt es noch kein Gebäudemodell.'); return; }

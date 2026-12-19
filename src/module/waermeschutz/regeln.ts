@@ -111,11 +111,12 @@ export function rechenmodell(typ: string, schichten: Werte[], baustoff: (id: unk
 }
 /** Was fehlt, damit gerechnet werden kann (jede Schicht braucht λ – außer Luftschichten). */
 export const fehlt = (b: Bauteil) => b.schichten.filter((s) => !s.stoff.luft && !(s.stoff.lambda && s.stoff.lambda > 0)).map((s) => s.stoff.name);
-/** Bauteilart des Gebäudemodells → Art im Wärmeschutz (Vorschlag; im Nachweis wählbar – z. B. Decke: oberste Geschossdecke oder Kellerdecke). */
-export function typVonArt(art: unknown): string {
+/** Bauteilart des Gebäudemodells → Art im Wärmeschutz (Vorschlag; im Nachweis wählbar – z. B. Decke: oberste Geschossdecke oder Kellerdecke).
+ *  dachform: die des Gebäudes – ein Dach am Gebäude mit Flachdach ist ein Flachdach (19.12.2026, vorher immer Steildach). */
+export function typVonArt(art: unknown, dachform?: unknown): string {
   switch (art) {
     case 'innenwand': return 'innenwand';
-    case 'dach': return 'steildach';
+    case 'dach': return dachform === 'flach' ? 'flachdach' : 'steildach';
     case 'decke': return 'ogd';
     case 'bodenplatte': case 'fundament': return 'bodenplatte';
     case 'fenster': return 'fenster';

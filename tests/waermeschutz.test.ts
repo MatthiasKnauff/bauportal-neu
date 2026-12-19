@@ -57,3 +57,9 @@ test('Wärmeschutz: „fehlt: x cm“ – die Dämmschicht (kleinstes λ) wird s
   assert.ok(u(0.06 + f.cm / 100) <= 0.24 && u(0.06 + (f.cm - 0.5) / 100) > 0.24, `${f.cm} cm reichen, 0,5 cm weniger nicht`);
   assert.equal(daemmungFehlt(b(0.16) as never, u(0.16), 0.24), null, 'Soll erreicht: nichts');
 });
+
+test('Wärmeschutz: Dach am Gebäude mit Flachdach wird ein Flachdach, sonst Steildach (19.12.2026)', () => {
+  assert.equal(typVonArt('dach', 'flach'), 'flachdach');
+  assert.equal(typVonArt('dach', 'sattel'), 'steildach');
+  assert.equal(typVonArt('dach'), 'steildach');
+});

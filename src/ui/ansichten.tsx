@@ -259,7 +259,7 @@ const EINHEIT_TEXT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk
 // Aufbau: seine Schichten von innen nach außen, dazu Gesamtdicke, überschlägiger U-Wert und wer ihn verwendet
 function AufbauSchichten(p: { aufbau: Zeile }) {
   // U-Wert wie im Wärmeschutz (DIN EN ISO 6946, mit Baustoff und Gefachen) – nur, wenn jede Schicht ein λ hat
-  const rechen = () => rechenmodell(typVonArt(p.aufbau.werte.art), alle().map((s) => s.werte), (id) => (id ? sicht.baustoff?.[String(id)]?.werte : undefined));
+  const rechen = () => rechenmodell(typVonArt(p.aufbau.werte.art, lebende('gebaeude').find((g) => g.werte.version === p.aufbau.werte.version)?.werte.dachform), alle().map((s) => s.werte), (id) => (id ? sicht.baustoff?.[String(id)]?.werte : undefined));
   const u = () => { const b = rechen(); return b.schichten.length && !fehlt(b).length ? physikU(b).u : null; };
   const dicke = () => alle().reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0);
   const nutzer = () => lebendeMit('bauteil', 'aufbau', p.aufbau.id);
