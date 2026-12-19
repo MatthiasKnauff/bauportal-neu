@@ -55,7 +55,7 @@ export function AusschreibenBaum(p: { auswahl: Auswahl; reihe: () => string[]; k
       <div class="kb-kopf">
         {p.vorn}
         {p.aktionen}
-        <Filtersuche text={eingabe()} onText={tippen} arten={[]} ids={() => []} onWeiter={() => void suchen(eingabe())} onNehmen={() => {}} platzhalter="ausschreiben.de durchsuchen – z. B. Innenputz Kalk" name="ausschreiben.de durchsuchen" flach />
+        <Filtersuche breit text={eingabe()} onText={tippen} arten={[]} ids={() => []} onWeiter={() => void suchen(eingabe())} onNehmen={() => {}} platzhalter="ausschreiben.de durchsuchen – z. B. Innenputz Kalk" name="ausschreiben.de durchsuchen" flach />
       </div>
       <div class="kb-liste" role="list" aria-label="ausschreiben.de">
         <Show when={treffer()} fallback={

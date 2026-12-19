@@ -91,6 +91,8 @@ export function Filtersuche(p: {
   onEnthaelt?: (art: string, text: string) => void;
   /** flach: niedriges Feld für schmale Köpfe (z. B. Kataloge neben dem LV) */
   flach?: boolean;
+  /** breit: nimmt die ganze Breite des Platzes (ohne Höchstbreite) – z. B. über einem Baum oder als Kopf einer Auswahl (Stellschraube statt CSS von außen, 19.12.2026) */
+  breit?: boolean;
 }) {
   const v = vorschlagsliste({ eintraege: () => flach(), nehmen: (x: Vorschlag) => nimm(x) });
   // Je Art einmal je Datenstand: welche Werte es gibt, wie oft, und ihr Titel klein geschrieben – beim Tippen wird nur noch darin
@@ -130,7 +132,7 @@ export function Filtersuche(p: {
     p.onNehmen(x.art.key, x.w, nicht()); p.onText('');
   };
   return (
-    <div class="filtersuche" classList={{ flach: !!p.flach }}>
+    <div class="filtersuche" classList={{ flach: !!p.flach, breit: !!p.breit }}>
       <input ref={p.ref} class="suche" type="search" placeholder={p.platzhalter} aria-label={p.name ?? 'Suchen und filtern'} value={p.text} autocomplete="off" role="combobox" aria-expanded={v.offen() && flach().length > 0}
         onInput={(e) => { p.onText(e.currentTarget.value); v.getippt(); }} onFocus={v.oeffnen} onBlur={v.schliessen}
         onKeyDown={(e) => {

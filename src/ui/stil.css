@@ -1324,6 +1324,7 @@ html[data-oben="2"][data-oben-zeigen] .abfolge { display: flex; position: fixed;
 .seitenliste-nach { padding: 0 calc(8 * var(--px)) calc(4 * var(--px)) calc(44 * var(--px)); font-size: calc(12 * var(--px)); color: var(--text-still); }
 .seitenliste-schalter { display: flex; gap: calc(6 * var(--px)); align-items: center; cursor: pointer; }
 .filtersuche { position: relative; flex: 1 1 calc(240 * var(--px)); min-width: calc(160 * var(--px)); max-width: calc(420 * var(--px)); display: flex; } .filtersuche .suche { flex: 1; width: 100%; }
+.filtersuche.breit { flex: 1 1 auto; max-width: none; }
 .filtersuche.flach .suche { min-height: calc(26 * var(--px)); padding: 0 calc(8 * var(--px)); font-size: calc(13 * var(--px)); }
 .filtersuche-liste { max-width: calc(380 * var(--px)); min-width: calc(260 * var(--px)); max-height: 60vh; }
 .filtersuche-liste h5 { margin: calc(6 * var(--px)) calc(8 * var(--px)) 2px; font-size: calc(10 * var(--px)); text-transform: uppercase; letter-spacing: .06em; color: var(--text-still); display: flex; align-items: center; gap: calc(6 * var(--px)); }
@@ -1434,7 +1435,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .seitenliste-chips .chip-kasten.aktiv { border-style: solid; border-color: var(--akzent); background: var(--akzent-hell); }
 .seitenliste-chips .chip-kasten > button { display: flex; justify-content: space-between; gap: calc(8 * var(--px)); border: 0; background: none; padding: 2px 0; font: inherit; text-align: left; cursor: pointer; }
 .seitenliste-chips .chip-kasten .seitenliste-schalter { font-size: calc(12 * var(--px)); color: var(--text-still); }
-.filter-dazu { padding: calc(8 * var(--px)) calc(8 * var(--px)) 0; } .filter-dazu .filtersuche { max-width: none; } .filter-dazu .suche { max-width: none; }
+.filter-dazu { padding: calc(8 * var(--px)) calc(8 * var(--px)) 0; }
 
 /* Druckvorschau: Spalten eines Verzeichnisses wählen */
 .spaltenwahl-druck { display: flex; flex-direction: column; gap: 2px; } .spaltenwahl-druck .spaltenliste label { min-height: calc(30 * var(--px)); }
@@ -2213,7 +2214,7 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .katalogbaum { display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-height: 0; flex: 1; }
 .kb-kopf { display: flex; gap: calc(6 * var(--px)); align-items: center; flex-wrap: wrap; } .kb-kopf > .kq-optionen { gap: calc(6 * var(--px)); flex: none; } .kb-kopf .kq-hinweis { flex: none; }
 /* der Katalogbaum rollt selbst (nur die Liste) – Kopf, Filter und Tabellenkopf bleiben stehen */
-.kq-liste.mit-baum { overflow: hidden; display: flex; flex-direction: column; padding: 0; } .kb-kopf .kq-suche, .kb-kopf .filtersuche { flex: 3 1 calc(150 * var(--px)); max-width: none; }
+.kq-liste.mit-baum { overflow: hidden; display: flex; flex-direction: column; padding: 0; } .kb-kopf .kq-suche { flex: 3 1 calc(150 * var(--px)); max-width: none; }
 /* die Filterkästen ohne eigenen Rand; „1“ klappt alle Gewerke zu */
 .katalogbaum > .filterkaesten { padding: 0; }
 .kb-kopftext { display: flex; align-items: center; gap: calc(6 * var(--px)); }
@@ -2253,7 +2254,7 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .wahltabelle { border: 1px solid var(--akzent); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--flaeche); margin: calc(8 * var(--px)) 0 calc(12 * var(--px)); display: flex; flex-direction: column; height: min(calc(560 * var(--px)), 70vh); }
 .wahltabelle.fuellen { flex: 1 1 0; height: auto; min-height: min(calc(360 * var(--px)), 60vh); }   /* füllt den Rest der Seite: ein Rollbalken (in der Tabelle) statt zwei */
 .wt-kopf { display: flex; align-items: center; gap: calc(12 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); border-bottom: 1px solid var(--rand); }
-.wt-kopf > .filterfeld, .wt-kopf > .filtersuche { flex: 1; }
+.wt-kopf > .filterfeld { flex: 1; }
 .wt-koerper { flex: 1; min-height: 0; display: flex; }
 .wt-links { width: calc(230 * var(--px)); flex: none; overflow: auto; border-right: 1px solid var(--rand); padding: calc(8 * var(--px)); display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
 .wt-mitte { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }

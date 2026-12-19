@@ -151,7 +151,7 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
         {p.vorn}
         {p.aktionen}
         {/* Suchen wie in jeder Liste (Baustein Filtersuche): sucht beim Tippen, Vorschläge sind die Gewerke, Enter hält das Getippte als Filter fest */}
-        <Filtersuche text={eingabe()} onText={tippen} arten={[gewerkArt()]} ids={() => gewerke().map((a) => schluessel(a.pfad))} onWeiter={festhalten}
+        <Filtersuche breit text={eingabe()} onText={tippen} arten={[gewerkArt()]} ids={() => gewerke().map((a) => schluessel(a.pfad))} onWeiter={festhalten}
           onNehmen={(_, k, nicht) => gewerkFilter(k, nicht)} platzhalter="Suchen und filtern – z. B. Kalksandstein 17,5" name={`${p.katalog} durchsuchen`} flach />
       </div>
       <Filterkaesten bedingung={bed()} arten={FILTERARTEN} onAendern={filtern} />

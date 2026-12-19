@@ -43,7 +43,7 @@ export function Wahltabelle(p: {
     <section class="wahltabelle" classList={{ fuellen: !!p.fuellen }} aria-label={p.titel}>
       <div class="wt-kopf">
         <strong>{p.titel}</strong>
-        <Filtersuche text={f.suche()} onText={f.setSuche} arten={f.arten()} ids={() => lebend().map((z) => z.id)} onNehmen={f.nimm} platzhalter={`${m.titelMehrzahl} durchsuchen und filtern`} onWeiter={() => undefined}
+        <Filtersuche breit text={f.suche()} onText={f.setSuche} arten={f.arten()} ids={() => lebend().map((z) => z.id)} onNehmen={f.nimm} platzhalter={`${m.titelMehrzahl} durchsuchen und filtern`} onWeiter={() => undefined}
           onEnthaelt={(art, t) => f.setBed(enthaeltDazu(f.bed(), art, t))} />
         <span class="zaehler">{zeilen().length === lebend().length ? `${lebend().length} ${m.titelMehrzahl}` : `${zeilen().length} von ${lebend().length}`}</span>
         {/* neben dem Suchfeld (16.12.2026: stand unten im Fuß, unter dem sichtbaren Bereich – „geht nicht“) */}
