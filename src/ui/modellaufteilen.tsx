@@ -18,6 +18,13 @@ import { nachNummer } from '../kern/werttext';
 const GLIEDERUNG = gliederungText({ bloecke: 'leistung', ebenen: 'gliederung', titel: 'kg' });
 const NEU = 'neu', NICHT = '';
 const flach = (s: string) => s.toLowerCase().replace(/^[\d\s.]+/, '').replace(/arbeiten$/, '').trim();
+/** Gewerk nach VOB/C zum Leistungsbereich (z. B. „012 Mauerarbeiten“ → Mauerarbeiten, DIN 18330) – gleicher Name zuerst, sonst der eine enthält den anderen.
+ *  Neue LVs bekommen es gleich (19.12.2026: vorher ohne Gewerk – „Firmen mit passendem Gewerk oben“ griff dann nicht). */
+function gewerkZu(bereich: string): string | null {
+  const f = flach(bereich); if (f.length < 3) return null;
+  const alle = lebende('gewerk').map((g) => ({ id: g.id, n: flach(String(g.werte.name ?? '')) })).filter((g) => g.n.length > 2);
+  return (alle.find((g) => g.n === f) ?? alle.find((g) => g.n.includes(f) || f.includes(g.n)))?.id ?? null;
+}
 
 export interface Aufteilen { gruppen: () => { name: string; anzahl: number; schon: string[] }[]; ziel: (g: string) => string; setZiel: (g: string, z: string) => void; ausfuehren: () => string[] }
 
@@ -56,7 +63,7 @@ export function aufteilenAnlegen(projekt: string): Aufteilen {
     for (const g of gruppen()) {
       const z = ziel(g.name); if (z === NICHT) continue;
       if (z === NEU) {
-        const id = neueKennung(), werte = { projekt, nummer: naechsteLaufnummer(nummern), name: g.name, status: 'bearbeitung', kosten_gliederung: GLIEDERUNG };
+        const id = neueKennung(), werte = { projekt, nummer: naechsteLaufnummer(nummern), name: g.name, gewerk: gewerkZu(g.name), status: 'bearbeitung', kosten_gliederung: GLIEDERUNG };
         nummern.push(werte.nummer);
         je.set(id, { lv: { id, werte } as unknown as Zeile, neu: true, gruppen: new Set([g.name]) });
       } else (je.get(z) ?? je.set(z, { lv: sicht.lv![z]!, neu: false, gruppen: new Set() }).get(z)!).gruppen.add(g.name);
