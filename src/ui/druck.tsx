@@ -2,11 +2,12 @@
 // Server zum PDF). Wer die Druckeinstellungen des Büros ändern darf, klickt in der Vorschau an, was er ändern will.
 // Die Vorschau entsteht auf dem Gerät aus den Daten, die schon da sind – sofort und auch ohne Netz.
 import { imPapierkorbAbgelegt } from '../kern/ablageordner';
+import { vomServer } from './unterbau/vomserver';
 import { ablegenFragen } from './ablagefrage';
 import { skizzeEinladen } from './skizzeeinladen';
 import { uebertragSetzen } from '../kern/uebertrag';
 import { seitenSetzen } from './seiten';
-import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { ANLAGEN, DRUCKQUELLEN } from '../module/druckquellen';
 import { ANLAGEN_HOECHSTENS, layoutFuer, LV_WAHL, teileVon, alsAnlage, anlageBezug, BRIEFBOGEN_WAHL, CSS, bloeckeUeber, FORMATE, briefbogenArt, briefbogenUnterlegt, LAYOUT, SCHRIFT, layoutAus, papier, uebertragMasse, papierNachInhalt, alleBloecke, dateiname, druckInhalt, ohneTeile, passt, vorlageVon, fusszeile, listenfolge, platzhalter, schriftgroesse, spaltenFeld, verweisSpalten, verzeichnisSpalten, type Ausdruck, type Druckdaten, type Einstellungen } from '../kern/druck';
 import { gilt, type Feld, type ObjektModell, type Wert } from '../kern/modell';
@@ -275,7 +276,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   onMount(() => { const b = new ResizeObserver(() => setBreite(blatt.parentElement!.clientWidth)); b.observe(blatt.parentElement!); onCleanup(() => b.disconnect()); });
   // Briefbogen wie im PDF (server/druck.ts): Ränder aus dem Briefbogen, sein Bild unter der ersten (oder jeder) Seite, ohne eigenen Briefkopf
   const bogenArt = () => (bueroDateiAdresse('briefbogen') ? briefbogenArt(a, mitTeilen()) : undefined);
-  const [bogenRaender] = createResource(() => (bogenArt() ? bueroDateiAdresse('briefbogen') : false), () => ruf<{ raender: { oben: number; unten: number } | null }>('/api/buero/briefbogen/raender').then((r) => r.raender));
+  const [bogenRaender] = vomServer(() => (bogenArt() ? bueroDateiAdresse('briefbogen') : false), () => ruf<{ raender: { oben: number; unten: number } | null }>('/api/buero/briefbogen/raender').then((r) => r.raender), null as { oben: number; unten: number } | null);
   const bogen = () => { const r = bogenArt() && bogenRaender(); return r ? { ...r, alle: bogenArt() === 'alle', bild: bueroDateiAdresse('briefbogen.png', 'briefbogen') } : null; };
   // „auf Briefpapier“ (16.12.2026): der Briefbogen wird nicht gedruckt – in der Vorschau nur ganz blass, schräg darüber der Hinweis,
   // Briefpapier einzulegen; „unterlegen“: so, wie er im PDF steht

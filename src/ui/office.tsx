@@ -8,7 +8,7 @@ import { Tabelle } from './baukasten/tabelle';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { Einzeln } from './meldungen';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
-import { For, Show, createResource, createSignal } from 'solid-js';
+import { For, Show, createSignal } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
 import { Rahmen } from './baukasten/rahmen';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -170,8 +170,9 @@ const PLATZHALTER: ObjektModell = { name: 'office_platzhalter', titel: 'Platzhal
   { name: 'name', titel: 'Platzhalter', art: 'text', inListe: true, breite: 260 }, { name: 'titel', titel: 'Bedeutung', art: 'text', inListe: true, breite: 420 },
   { name: 'gruppe', titel: 'Gruppe', art: 'text', inListe: true, breite: 200 }] };
 /** Platzhalter als durchsuchbare Tabelle – Klick kopiert (Verwaltung → Office und der Spickzettel im Neu-Dialog, 19.12.2026). */
+type PhListe = { allgemein: Ph[]; projekt: Ph[]; verweise: { titel: string; felder: Ph[] }[]; buero: Ph[]; eigen: Ph[] };
 export function PlatzhalterListe() {
-  const [ph] = createResource(() => ruf<{ allgemein: Ph[]; projekt: Ph[]; verweise: { titel: string; felder: Ph[] }[]; buero: Ph[]; eigen: Ph[] }>('/api/office/platzhalter'));
+  const [ph] = vomServer(() => true, () => ruf<PhListe>('/api/office/platzhalter'), undefined as PhListe | undefined);
   const kopieren = (n: string) => void navigator.clipboard?.writeText(`{${n}}`).then(() => hinweis(`{${n}} kopiert – in die Vorlage einfügen.`));
   const alle = () => { const p = ph(); return p ? [...p.allgemein.map((x) => ({ ...x, gruppe: 'Allgemein' })), ...p.projekt.map((x) => ({ ...x, gruppe: 'Projekt' })),
     ...p.verweise.flatMap((g) => g.felder.map((x) => ({ ...x, gruppe: `Projekt → ${g.titel}` }))), ...p.buero.map((x) => ({ ...x, gruppe: 'Büro' })), ...p.eigen.map((x) => ({ ...x, gruppe: 'Eigene Variablen' }))] : []; };

@@ -4,7 +4,8 @@
 // Ziehen: Block in der Mitte verschieben, an den Griffen der Ränder Beginn/Ende (liegen über der Kommen/Gehen-Linie) – rastet auf den Takt ein; einen Vorschlag nach oben ziehen = übernehmen;
 // Kommen/Gehen-Linie ziehen. In der Woche: einen Block auf die Bahn eines anderen Tages ziehen = dorthin verschieben. Klick in eine freie Stelle: Zeit eintragen, Pause hier, Kommen/Gehen. Entf oder ✕ löscht.
 // Kärtchen (Projekte, Büro, Pause) unter dem Strahl lassen sich hineinziehen. Gespeichert wird über die Aktionen von zeiten.tsx.
-import { For, Show, createResource, createSignal, onCleanup, type JSX } from 'solid-js';
+import { For, Show, createSignal, onCleanup, type JSX } from 'solid-js';
+import { vomServer } from './unterbau/vomserver';
 import { Dialog } from './baukasten/dialog';
 import { vorschlagsliste } from './baukasten/vorschlagsliste';
 import { ruf } from './unterbau/api';
@@ -286,7 +287,7 @@ export function Zeitstrahl(p: { d: StrahlTag; bereich: [number, number]; klein?:
 /** „Frei …“ als kleines Fenster (Wunsch 16.12.2026): Text tippen, darunter was im ganzen Büro schon frei eingetragen wurde (Baustein Vorschlagsliste) */
 function FreiFenster(p: { onText: (t: string) => void; onZu: () => void }): JSX.Element {
   const [text, setText] = createSignal('');
-  const [texte] = createResource(() => ruf<{ texte: { text: string; anzahl: number }[] }>('/api/zeiten/freitexte').then((r) => r.texte, () => []));
+  const [texte] = vomServer(() => true, () => ruf<{ texte: { text: string; anzahl: number }[] }>('/api/zeiten/freitexte').then((r) => r.texte), [] as { text: string; anzahl: number }[]);
   const treffer = () => { const q = text().trim().toLocaleLowerCase('de'); return (texte() ?? []).filter((x) => x.text.toLocaleLowerCase('de').includes(q) && x.text.toLocaleLowerCase('de') !== q).slice(0, 8); };
   const v = vorschlagsliste({ eintraege: treffer, nehmen: (x: { text: string }) => p.onText(x.text) });
   const ok = () => { const t = text().trim(); if (t) p.onText(t); };

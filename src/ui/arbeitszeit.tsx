@@ -1,7 +1,8 @@
 // Bauzeitenplan → „Arbeitszeit & Feiertage“ und „Projektinformationen“: zwei Fenster wie im bisherigen Bauportal (links unter
 // „Projekt“, öffnen sich über dem Plan). Geändert wird erst im Fenster; OK schreibt alles als einen Schritt (ein Rückgängig),
 // Abbrechen verwirft mit Rückfrage. Gibt es noch keinen Kalender für die Version, legt OK ihn an.
-import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
+import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
+import { vomServer } from './unterbau/vomserver';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Feld, Wert } from '../kern/modell';
 import { BUNDESLAENDER, Kalender, isoAus, tagAus, tagname } from '../module/bauzeitenplan/kalender';
@@ -25,7 +26,7 @@ function planStand() {
   const version = () => (projekt() ? aktuelleVersion(projekt()) : undefined);
   const zp = () => lebende('zeitplan').find((z) => z.werte.projekt === projekt() && z.werte.version === version()?.id);
   const freie = () => lebende('freier_tag').filter((z) => z.werte.projekt === projekt() && z.werte.version === version()?.id);
-  const [land] = createResource(projekt, (id) => (id ? ruf<{ land: string }>('/api/projekt/land', { projekt: id }).then((r) => r.land, () => '') : Promise.resolve('')));
+  const [land] = vomServer(projekt, (id) => (id ? ruf<{ land: string }>('/api/projekt/land', { projekt: id }).then((r) => r.land) : Promise.resolve('')), '');
   return { projekt, version, zp, freie, land };
 }
 /** Befehl für den Kalender: ändern, sonst anlegen (mit Projektanfang am nächsten Montag wie ab Werk). */
