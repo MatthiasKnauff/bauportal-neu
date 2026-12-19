@@ -12,12 +12,13 @@ export const guidMitStrichen = (h: string) => (/^[0-9a-f]{32}$/i.test(h) ? `${h.
 export const ausschreibenLink = (katalog: string, guid: string) => `https://ausschreiben.de/catalog/${encodeURIComponent(katalog)}/catalogItem/${guid}`;
 
 export type AdeKnoten = { id: string; titel: string; ordner: boolean; kinder?: AdeKnoten[] };
-/** Der Katalogbaum eines Herstellers (Datei tree_br.json): Knoten [id, GUID, Titel, Art, Kinder?] – Art 6 ist eine Position, sonst ein Ordner.
+/** Der Katalogbaum eines Herstellers (Datei tree_br.json): Knoten [id, GUID, Titel, Art, Kinder?] – Art 1 ist ein Ordner, sonst eine Position
+ *  (im echten Katalog Art 5; 19.12.2026 – vorher hieß es „Art 6 ist eine Position“, damit fielen alle Positionen als leere Ordner weg).
  *  Die Wurzel (der Katalog selbst) fällt weg; leere Ordner auch. */
 export function baumAusAusschreiben(roh: unknown): AdeKnoten[] {
   const knoten = (k: unknown): AdeKnoten | null => {
     if (!Array.isArray(k) || typeof k[2] !== 'string') return null;
-    const ordner = Number(k[3]) !== 6, kinder = ordner && Array.isArray(k[4]) ? (k[4] as unknown[]).map(knoten).filter((x): x is AdeKnoten => !!x) : undefined;
+    const ordner = Number(k[3]) === 1, kinder = ordner && Array.isArray(k[4]) ? (k[4] as unknown[]).map(knoten).filter((x): x is AdeKnoten => !!x) : undefined;
     if (ordner && !kinder?.length) return null;
     return { id: guidMitStrichen(String(k[1] ?? '')), titel: entitaeten(k[2]).replace(/\s+/g, ' ').trim(), ordner, ...(kinder ? { kinder } : {}) };
   };

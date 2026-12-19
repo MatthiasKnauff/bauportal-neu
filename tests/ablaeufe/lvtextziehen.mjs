@@ -26,7 +26,7 @@ ok((await S()).lv_position.some((x) => x.werte.kurztext === 'Untergrund Beton' &
 { const cors = { 'access-control-allow-origin': '*' }, h = (n) => `${'0'.repeat(31)}${n}`, gs = (n) => `00000000-0000-0000-0000-00000000000${n}`;
   await a.route('https://catalog.ausschreiben.de/api/v3/CatalogsAz/az', (r) => r.fulfill({ json: { M: [{ key: 'muster_dach', title: 'Muster Dach' }] }, headers: cors }));
   await a.route('https://adeprod0sa.blob.core.windows.net/live-catalog-public/catalog/muster_dach/cache/tree_br.json', (r) => r.fulfill({ json: [[1, h(1), 'Muster Dach', 1, [[2, h(2), 'Abdichtung', 1,
-    [[3, h(3), 'Bitumen', 1, [[4, h(4), 'Bahn einlagig', 6]]], [5, h(5), 'Voranstrich', 6]]]]]], headers: cors }));
+    [[3, h(3), 'Bitumen', 1, [[4, h(4), 'Bahn einlagig', 5]]], [5, h(5), 'Voranstrich', 5]]]]]], headers: cors }));
   await a.route('https://catalog.ausschreiben.de/api/v3/CatalogView/catalogItemGuid/*/details', (r) => { const g = r.request().url().split('/').at(-2);
     r.fulfill({ json: { viewGroups: [{ viewGroup: 100, viewGroupItems: [{ viewGroup: 100, title: g === gs(4) ? 'Bitumenbahn einlagig' : 'Voranstrich auftragen', text: '<p>Text aus dem Katalog.</p>', additionalInfos: [{ title: 'unit', text: 'm2' }] }] }] }, headers: cors }); });
   const u = `https://ausschreiben.de/catalog/muster_dach/catalogItem/${gs(2)}`;

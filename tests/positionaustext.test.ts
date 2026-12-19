@@ -53,7 +53,7 @@ test('Schätzpreis: ähnlichste Katalogposition mit gleicher Einheit, ab 60 % au
 test('ausschreiben.de: Katalogbaum, Suchtreffer und Kataloge A–Z lesen', async () => {
   const { baumAusAusschreiben, trefferAusSuche, katalogeAusAz } = await import('../src/module/ava/ausschreiben');
   const roh = [[1, '00000000000000000000000000000001', 'Muster GmbH – Putze', 1, [
-    [2, '0f0f0f0f12344abc8def0123456789ab', 'Innenputz', 1, [[3, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'Kalkputz &amp; Glätte', 6]]],
+    [2, '0f0f0f0f12344abc8def0123456789ab', 'Innenputz', 1, [[3, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'Kalkputz &amp; Glätte', 5]]],
     [4, 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'Leer', 1, []]]]];
   assert.deepEqual(baumAusAusschreiben(roh), [{ id: '0f0f0f0f-1234-4abc-8def-0123456789ab', titel: 'Innenputz', ordner: true,
     kinder: [{ id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', titel: 'Kalkputz & Glätte', ordner: false }] }]);
