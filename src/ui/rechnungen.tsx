@@ -459,12 +459,15 @@ function SchrittFenster(): JSX.Element {
             <Show when={nr() === 3}>
               <Show when={nachAufmass(z()) && lv()} fallback={<><h3>Leistung</h3><Leistung r={z()} /><FirmaImDokument r={z()} mitKnopf /></>}>
                 <div class="re-aufmass">
-                  <div class="re-aufmass-baum"><div class="re-aufmass-knoepfe"><For each={knoepfe()}>{(k) => <button type="button" class="knopf klein" disabled={k.gesperrt} onClick={(e) => k.tun(e)}>{k.titel}</button>}</For></div><Aufmasspruefung {...mitte()} /></div>
+                  <div class="re-aufmass-baum"><div class="re-aufmass-knoepfe"><For each={knoepfe()}>{(k) => <button type="button" class="knopf klein" disabled={k.gesperrt} onClick={(e) => k.tun(e)}>{k.titel}</button>}</For></div>
+                    {/* ohne PDF der Firma nur der Hinweis – über der Tabelle statt in einer eigenen Spalte, die der Tabelle den Platz nimmt (20.12.2026) */}
+                    <Show when={!dokumentDer(z()) && !(lvZeiger() && sicht.lv_position?.[lvZeiger()!])}><FirmaImDokument r={z()} mitKnopf /></Show>
+                    <Aufmasspruefung {...mitte()} /></div>
                   {/* Schieber zwischen Tabelle und Karte (Wunsch 09.12.2026) – gemerkt; ab Werk so breit, dass die Aufmaßzeilen ganz hineinpassen */}
                   <Show when={lvZeiger() && sicht.lv_position?.[lvZeiger()!]}><Griff titel="Breite der Aufmaßkarte" wert={kartenBreite()} min={300} max={900} werk={KARTE_AB_WERK} richtung={-1} dezent
                     onWert={setKartenBreite} onFertig={(w) => merken('re.aufmass.karte', w)} />
                   <div class="re-aufmass-karte" style={{ 'flex-basis': `${kartenBreite()}px` }}><AufmassKarte position={sicht.lv_position![lvZeiger()!]!} heftzwecke={<Kreuz titel="Schließen" onZu={() => setLvZeiger(null)} />} /></div></Show>
-                  <Show when={!(lvZeiger() && sicht.lv_position?.[lvZeiger()!])}><div class="re-aufmass-karte re-aufmass-dok" style={{ 'flex-basis': `${kartenBreite()}px` }}><FirmaImDokument r={z()} mitKnopf /></div></Show>
+                  <Show when={dokumentDer(z()) && !(lvZeiger() && sicht.lv_position?.[lvZeiger()!])}><div class="re-aufmass-karte re-aufmass-dok" style={{ 'flex-basis': `${kartenBreite()}px` }}><FirmaImDokument r={z()} mitKnopf /></div></Show>
                 </div>
               </Show>
             </Show>

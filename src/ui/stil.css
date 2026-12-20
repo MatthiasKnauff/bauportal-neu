@@ -2026,7 +2026,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .re-schritte button.ok { color: var(--gut); } .re-schritte button.hier { color: var(--akzent); border-bottom-color: var(--akzent); font-weight: 600; }
 .re-schritt { min-height: calc(320 * var(--px)); } .re-summe { flex: 1; text-align: center; font-size: calc(13 * var(--px)); color: var(--text-still); } .re-summe b { color: var(--text); }
 .re-aufmass { display: flex; gap: calc(4 * var(--px)); min-height: calc(420 * var(--px)); } .re-aufmass-baum { flex: 1; min-width: 0; display: flex; flex-direction: column; } .re-aufmass-karte { flex: 0 0 calc(340 * var(--px)); max-height: 60vh; overflow: auto; }
-.re-aufmass-knoepfe { display: flex; gap: calc(6 * var(--px)); margin: 0 0 calc(6 * var(--px)); }
+.re-aufmass-knoepfe { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin: 0 0 calc(6 * var(--px)); }
 @media (max-width: 760px) { .re-aufmass { flex-direction: column; } .re-aufmass-karte { flex-basis: auto; } }
 .re-fenster { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding-bottom: calc(12 * var(--px)); }
 .re-zwei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(calc(280 * var(--px)), calc(420 * var(--px))); gap: calc(18 * var(--px)); align-items: start; } .re-zwei .ava-leiter-titel:first-child { margin-top: 0; }
