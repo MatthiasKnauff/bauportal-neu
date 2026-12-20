@@ -16,6 +16,10 @@ const zusammenhang: Feld[] = [
 const basis = { projektFeld: 'projekt', versionsBereich: 'gebaeudemodell', rechte };
 
 const wahl = (...paare: [string, string][]) => [{ wert: '', titel: 'noch offen' }, ...paare.map(([wert, titel]) => ({ wert, titel }))];
+// Hierarchie der Fragen (Wunsch 20.12.2026): Was frühere Antworten ausschließen, erscheint gar nicht – Stellschraube „wenn“ am Feld
+// (die Frage fällt weg) und an der Option (nur diese Antwort fällt weg). Die Hausregeln rechnen für weggefallene Fragen mit ihrer Vorgabe.
+const nur = (o: { wert: string; titel: string }[], wenn: Record<string, string[]>, ...werte: string[]) => o.map((x) => (werte.includes(x.wert) ? { ...x, wenn } : x));
+const GENEIGT = ['', 'sattel', 'walm', 'pult'], MIT_DACH = ['', 'ausgebaut', 'kalt'], FLACH = ['', 'nichts', 'staffel'];
 // Maßnahmen, bei denen ein Bestand da ist – nur dann gelten die Fragen der Gruppe „Bestand“
 const IM_BESTAND = ['anbau', 'aufstockung', 'umbau', 'wohnungssanierung', 'kernsanierung', 'energetisch', 'instandsetzung', 'innenausbau', 'abbruch'];
 
@@ -60,26 +64,33 @@ export const gebaeude: ObjektModell = {
     { name: 'raumhoehe', titel: 'Raumhöhe in m', art: 'zahl', gruppe: 'Größe' },
     { name: 'dach_oben', titel: 'Über dem obersten Geschoss', art: 'auswahl', gruppe: 'Größe', optionen: wahl(['ausgebaut', 'ausgebautes Dach'], ['kalt', 'kaltes Dach'], ['nichts', 'nichts (Flachdach)'], ['staffel', 'Staffelgeschoss (zurückgesetzt, eigenes Flachdach)']) },
     { name: 'keller', titel: 'Keller / Gründung', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['ohne', 'kein Keller – Bodenplatte'], ['wu', 'Keller aus WU-Beton'], ['gemauert', 'Keller gemauert mit Abdichtung'], ['fertig', 'Fertigkeller']) },
+    { name: 'kellernutzung', titel: 'Kellernutzung', art: 'auswahl', gruppe: 'Bauweise', wenn: { keller: ['wu', 'gemauert', 'fertig'] }, optionen: wahl(['nutz', 'Nutzkeller (ungedämmt, Kellerfenster)'], ['wohn', 'Wohnkeller (gedämmt, Lichtschächte)']) },
     { name: 'tragwerk', titel: 'Tragwerk', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['massiv', 'Massivbau (Mauerwerk)'], ['stahlbeton', 'Stahlbeton'], ['holzrahmen', 'Holzrahmenbau'], ['brettsperrholz', 'Brettsperrholz'], ['gemischt', 'gemischt']) },
-    { name: 'dachform', titel: 'Dachform', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['sattel', 'Satteldach'], ['walm', 'Walmdach'], ['pult', 'Pultdach'], ['flach', 'Flachdach']) },
-    { name: 'dachdeckung', titel: 'Dachdeckung', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['ziegel', 'Dachziegel / Betondachstein'], ['schiefer', 'Schiefer'], ['bitumen', 'Bitumenbahnen'], ['kunststoff', 'Kunststoffbahnen'], ['gruen', 'Gründach'], ['metall', 'Metall (Stehfalz)']) },
-    { name: 'fassade', titel: 'Fassade', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['putz', 'Putzfassade'], ['wdvs', 'WDVS mit Putz'], ['klinker', 'Klinker'], ['vhf', 'vorgehängt hinterlüftet'], ['holz', 'Holzfassade'], ['keine', 'keine Arbeiten']) },
+    { name: 'dachform', titel: 'Dachform', art: 'auswahl', gruppe: 'Bauweise', optionen: nur(nur(wahl(['sattel', 'Satteldach'], ['walm', 'Walmdach'], ['pult', 'Pultdach'], ['flach', 'Flachdach']), { dach_oben: MIT_DACH }, 'sattel', 'walm', 'pult'), { dach_oben: FLACH }, 'flach') },
+    { name: 'dachdeckung', titel: 'Dachdeckung', art: 'auswahl', gruppe: 'Bauweise', optionen: nur(nur(wahl(['ziegel', 'Dachziegel / Betondachstein'], ['schiefer', 'Schiefer'], ['bitumen', 'Bitumenbahnen'], ['kunststoff', 'Kunststoffbahnen'], ['gruen', 'Gründach'], ['metall', 'Metall (Stehfalz)']), { dachform: GENEIGT }, 'ziegel', 'schiefer', 'metall'), { dachform: ['', 'flach'] }, 'bitumen', 'kunststoff', 'gruen') },
+    { name: 'fassade', titel: 'Fassade', art: 'auswahl', gruppe: 'Bauweise', optionen: nur(wahl(['putz', 'Putzfassade'], ['wdvs', 'WDVS mit Putz'], ['klinker', 'Klinker'], ['vhf', 'vorgehängt hinterlüftet'], ['holz', 'Holzfassade'], ['keine', 'keine Arbeiten']), { tragwerk: ['', 'massiv', 'stahlbeton', 'gemischt'] }, 'putz') },
     { name: 'fenster', titel: 'Fenster', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['kunststoff', 'Kunststoff'], ['holz', 'Holz'], ['holzalu', 'Holz-Alu'], ['alu', 'Aluminium']) },
-    { name: 'heizung', titel: 'Wärmeerzeuger', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['bleibt', 'unverändert'], ['wp_luft', 'Luft-Wasser-Wärmepumpe'], ['wp_sole', 'Sole-Wärmepumpe mit Erdsonden'], ['gas', 'Gas-Brennwert'], ['fernwaerme', 'Fernwärme'], ['pellet', 'Pelletkessel']) },
+    { name: 'fensteranteil', titel: 'Fensterflächen', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['normal', 'üblich'], ['gross', 'groß, bodentiefe Fenster']) },
+    { name: 'dachfenster', titel: 'Dachflächenfenster (Anzahl)', art: 'zahl', gruppe: 'Bauweise', wenn: { dach_oben: ['ausgebaut'] } },
+    { name: 'balkon', titel: 'Balkon / Terrasse', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['keine', 'keine'], ['terrasse', 'Terrasse am Haus'], ['balkon', 'Balkon je Wohnung'], ['beides', 'Terrasse und Balkone']) },
+    { name: 'garage', titel: 'Garage / Carport', art: 'auswahl', gruppe: 'Bauweise', wenn: { massnahme: ['neubau', 'anbau'] }, optionen: wahl(['keine', 'keine'], ['carport', 'Carport'], ['garage', 'Fertiggarage'], ['doppel', 'Doppelgarage']) },
+    { name: 'heizung', titel: 'Wärmeerzeuger', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: nur(wahl(['bleibt', 'unverändert'], ['wp_luft', 'Luft-Wasser-Wärmepumpe'], ['wp_sole', 'Sole-Wärmepumpe mit Erdsonden'], ['gas', 'Gas-Brennwert'], ['fernwaerme', 'Fernwärme'], ['pellet', 'Pelletkessel']), { massnahme: IM_BESTAND }, 'bleibt') },
+    { name: 'kamin', titel: 'Kaminofen mit Schornstein', art: 'auswahl', gruppe: 'Technik und Ausbau', wenn: { heizung: ['', 'wp_luft', 'wp_sole', 'fernwaerme', 'bleibt'] }, optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
     { name: 'lueftung', titel: 'Lüftung', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['fenster', 'Fensterlüftung'], ['dezentral', 'dezentrale Geräte'], ['zentral', 'zentral mit Wärmerückgewinnung']) },
-    { name: 'waermeverteilung', titel: 'Wärmeverteilung', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['fbh', 'Fußbodenheizung'], ['heizkoerper', 'Heizkörper']) },
+    { name: 'waermeverteilung', titel: 'Wärmeverteilung', art: 'auswahl', gruppe: 'Technik und Ausbau', wenn: { heizung: ['', 'wp_luft', 'wp_sole', 'gas', 'fernwaerme', 'pellet'] }, optionen: wahl(['fbh', 'Fußbodenheizung'], ['heizkoerper', 'Heizkörper']) },
     { name: 'pv', titel: 'Photovoltaik', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['keine', 'keine'], ['pv', 'PV-Anlage'], ['pv_speicher', 'PV mit Speicher']) },
     { name: 'estrich', titel: 'Estrich', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['zement', 'Zementestrich'], ['calciumsulfat', 'Calciumsulfat-Fließestrich'], ['trocken', 'Trockenestrich']) },
     { name: 'innenausbau', titel: 'Wände und Decken innen', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['putz', 'Innenputz'], ['trockenbau', 'Trockenbau'], ['beides', 'Putz und Trockenbau']) },
     { name: 'bodenbelag', titel: 'Bodenbelag', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['parkett', 'Parkett'], ['massivparkett', 'Massivparkett'], ['vinyl', 'Vinyl / Designbelag'], ['teppich', 'Teppich'], ['fliesen', 'Fliesen']) },
     // Neu 20.12.2026 (Konzept Kostenberechnung): was die Hausregeln für das ganze Haus brauchen – jede Frage hat eine Vorgabe
     { name: 'baeder', titel: 'Bäder', art: 'zahl', gruppe: 'Technik und Ausbau' },
+    { name: 'badausstattung', titel: 'Bäder: Ausstattung', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['standard', 'Standard'], ['barrierefrei', 'barrierefrei / gehoben']) },
     { name: 'wc', titel: 'Gäste-WC', art: 'zahl', gruppe: 'Technik und Ausbau' },
     { name: 'treppe', titel: 'Treppen', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['beton', 'Stahlbeton mit Belag'], ['holz', 'Holz'], ['stahl', 'Stahl']) },
     { name: 'sonnenschutz', titel: 'Sonnenschutz', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['keiner', 'keiner'], ['rollladen', 'Rollläden'], ['raffstore', 'Raffstores']) },
     { name: 'elektro', titel: 'Elektro-Ausstattung', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['einfach', 'einfach'], ['mittel', 'mittel'], ['gehoben', 'gehoben'], ['smarthome', 'Smart Home']) },
     { name: 'bodenklasse', titel: 'Baugrund', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['leicht', 'leicht lösbar'], ['mittel', 'mittelschwer lösbar'], ['schwer', 'schwer lösbar / Fels']) },
-    { name: 'grundwasser', titel: 'Grundwasser', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
+    { name: 'grundwasser', titel: 'Grundwasser im Bereich des Kellers', art: 'auswahl', gruppe: 'Baustelle', wenn: { keller: ['', 'wu', 'gemauert', 'fertig'] }, optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
     { name: 'entsorgung', titel: 'Boden entsorgen als', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['z0', 'Z0'], ['z11', 'Z1.1'], ['z12', 'Z1.2'], ['z2', 'Z2']) },
     { name: 'baustelle', titel: 'Lage der Baustelle', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['frei', 'frei'], ['luecke', 'Baulücke'], ['hang', 'Hang']) },
     { name: 'aussenanlagen', titel: 'Außenanlagen mitrechnen (KG 500)', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },

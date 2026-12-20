@@ -1,7 +1,7 @@
 // Baustein „Feld“: ein Eingabefeld, erzeugt aus der Feldbeschreibung im Datenmodell.
 import { Schlagworte, vorkommen } from './schlagworte';
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, createUniqueId, type JSX } from 'solid-js';
-import type { Feld, ObjektModell, Wert, Werte } from '../../kern/modell';
+import { gilt, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
 import { HERKUNFT, type Zeile } from '../../kern/befehl';
 import { ebenenFeld, geerbt } from '../../kern/erben';
 import { feldtext } from '../../kern/druck';
@@ -23,7 +23,7 @@ import { Knopfreihe } from './knopfreihe';
 const EIGEN = '\u0000eigen';
 /** Optionen einer Auswahl, die im Zusammenhang gelten (Stellschraube „wenn“ an der Option). */
 export const optionenFuer = (f: Feld, zusammenhang?: Werte) => [
-  ...f.optionen!.filter((o) => !o.wenn || Object.entries(o.wenn).every(([k, l]) => l.includes(String(zusammenhang?.[k] ?? '')))),
+  ...f.optionen!.filter((o) => !o.wenn || gilt({ ...f, wenn: o.wenn }, zusammenhang ?? {})),   // dieselbe Regel wie am Feld (auch Mehrfachfelder wie „Maßnahme“)
   ...weitereOptionen(f)];
 /** Stellschraube optionenAus: die Zeilen des Textfelds im einzelnen Eintrag (z. B. eigene Tätigkeiten) – ohne die, die es schon gibt */
 function weitereOptionen(f: Feld): NonNullable<Feld['optionen']> {

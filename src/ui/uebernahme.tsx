@@ -2,7 +2,7 @@
 // würde → Übernehmen. Nichts ändert sich ohne Bestätigung; die Übernahme ist ein Vorgang (alles oder nichts).
 import { For, Show, createSignal } from 'solid-js';
 import { createStore, unwrap } from 'solid-js/store';
-import { Eingabefehler, gilt, leerwert, pruefeWerte, type Werte } from '../kern/modell';
+import { Eingabefehler, gilt, leerwert, pruefeWerte, type Wert, type Werte } from '../kern/modell';
 import { sicht } from './unterbau/abgleich';
 import { modell, ruf } from './unterbau/api';
 import { gruppen } from './baukasten/detailkarte';
@@ -77,6 +77,17 @@ function AssistentFenster(p: { projekt: string; version: string }) {
       for (const f of m.felder) setFehler(f.name, e.felder[f.name]);
     }
   };
+  const antwort = (name: string, w: Wert) => {
+    setAntworten('werte', name, w);
+    const werte = { ...antworten.werte, [name]: w };
+    for (const f of m.felder) {
+      if (!(f.name in antworten.werte) || f.name === name) continue;
+      const alt = antworten.werte[f.name];
+      if (alt === '' || alt == null) continue;
+      if (!gilt(f, werte, m)) { setAntworten('werte', f.name, leerwert(f)); continue; }   // die Frage fällt weg
+      if (f.optionen && f.art !== 'mehrfach') { const o = f.optionen.find((x) => x.wert === String(alt)); if (o?.wenn && !gilt({ ...f, wenn: o.wenn }, werte, m)) setAntworten('werte', f.name, ''); }   // die Antwort fällt weg
+    }
+  };
   return (
     <Dialog titel="Assistent – Angaben zum Gebäude" breit onAbbrechen={() => setFragen(null)}
       knoepfe={<><button class="knopf" onClick={() => setFragen(null)}>Abbrechen</button><button class="knopf haupt" onClick={weiter}>Vorschau</button></>}>
@@ -90,11 +101,13 @@ function AssistentFenster(p: { projekt: string; version: string }) {
         <FeldEingabe feld={{ name: 'gebaeude', titel: 'Für welches Gebäude?', art: 'auswahl', alsListe: true, optionen: [...vorhandene(p.version).map((z) => ({ wert: z.id, titel: String(z.werte.name ?? '') })), { wert: NEU, titel: '+ neues Gebäude' }] }}
           wert={antworten.gebaeude} onWert={(w) => laden(String(w ?? NEU))} />
       </Show>
+      {/* Hierarchie (20.12.2026): Eine Antwort, die eine spätere Frage oder Antwort ausschließt, leert sie – so bleibt nichts Unsichtbares stehen,
+          und die Hausregeln rechnen dafür mit ihrer Vorgabe. Die Regeln stehen im Beipackzettel (Stellschraube „wenn“ an Feld und Option). */}
       <For each={gruppen(m, antworten.werte).filter((g) => FRAGEN.includes(g.titel))}>{(g) => (
         <fieldset class="fragen"><legend>{g.titel}</legend>
           <div class="raster">
             <For each={g.felder.filter((f) => f.name in antworten.werte)}>{(f) => (
-              <FeldEingabe feld={f.name === 'name' ? { ...f, pflicht: false } : f} wert={antworten.werte[f.name] ?? null} fehler={fehler[f.name]} sofort onWert={(w) => setAntworten('werte', f.name, w)} />
+              <FeldEingabe feld={f.name === 'name' ? { ...f, pflicht: false } : f} wert={antworten.werte[f.name] ?? null} fehler={fehler[f.name]} sofort zusammenhang={antworten.werte} onWert={(w) => antwort(f.name, w)} />
             )}</For>
           </div>
         </fieldset>

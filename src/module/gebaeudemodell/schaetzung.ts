@@ -78,8 +78,10 @@ export function schaetzen(a: Werte): Schaetzung | { fehlt: string } {
     if (g.ebene < 0) {
       dazu(g, 'aussenwand', 'Kellerwand', 'aussen', umfang * g.hoehe, 'm2', titel('keller', a.keller));
     } else {
-      dazu(g, 'aussenwand', 'Außenwand', 'aussen', fassade * (1 - k.fenster), 'm2', wand);
-      dazu(g, 'fenster', 'Fenster', 'aussen', fassade * k.fenster, 'm2', titel('fenster', a.fenster));
+      // Fensterflächen (Frage im Assistenten, 20.12.2026): „groß, bodentiefe Fenster“ = 1,4-facher üblicher Anteil
+      const fensterAnteil = k.fenster * (a.fensteranteil === 'gross' ? 1.4 : 1);
+      dazu(g, 'aussenwand', 'Außenwand', 'aussen', fassade * (1 - fensterAnteil), 'm2', wand);
+      dazu(g, 'fenster', 'Fenster', 'aussen', fassade * fensterAnteil, 'm2', titel('fenster', a.fenster));
     }
     dazu(g, 'innenwand', 'Innenwände', 'innen', g.flaeche * k.innenwand * (g.ebene < 0 ? 0.4 : 1), 'm2', titel('innenausbau', a.innenausbau));
     // Über dem obersten Geschoss liegt nur beim kalten Dach noch eine Decke – sonst ist das Dach der Abschluss

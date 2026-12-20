@@ -55,3 +55,31 @@ test('Leiste im Assistenten: wozu die Angaben reichen – ohne Größe alles rot
   assert.ok(r.find((x) => x.titel === 'Kostenberechnung')!.fehlt.includes('Bäder'));
   assert.equal(reichtFuer(efh).find((x) => x.titel === 'Kostenberechnung')!.stand, 'gruen');
 });
+
+import { gilt } from '../src/kern/modell';
+import { gebaeude } from '../src/module/gebaeudemodell/beipackzettel';
+// Hierarchie der Fragen (20.12.2026): was frühere Antworten ausschließen, erscheint nicht – Stellschraube „wenn“ an Feld und Option
+test('Assistent: Fragen und Antworten fallen weg, wenn frühere Antworten sie ausschließen', () => {
+  const f = (n: string) => gebaeude.felder.find((x) => x.name === n)!;
+  const optionen = (n: string, werte: Record<string, unknown>) => f(n).optionen!.filter((o) => !o.wenn || gilt({ ...f(n), wenn: o.wenn }, werte as never, gebaeude)).map((o) => o.wert).filter(Boolean);
+  assert.deepEqual(optionen('dachform', { dach_oben: 'nichts' }), ['flach'], 'nichts über dem obersten Geschoss: nur Flachdach');
+  assert.deepEqual(optionen('dachform', { dach_oben: 'ausgebaut' }), ['sattel', 'walm', 'pult'], 'ausgebautes Dach: kein Flachdach');
+  assert.deepEqual(optionen('dachdeckung', { dachform: 'flach' }), ['bitumen', 'kunststoff', 'gruen'], 'Flachdach: keine Ziegel');
+  assert.deepEqual(optionen('dachdeckung', { dachform: 'sattel' }), ['ziegel', 'schiefer', 'metall'], 'Satteldach: keine Bahnen');
+  assert.ok(!optionen('fassade', { tragwerk: 'holzrahmen' }).includes('putz') && optionen('fassade', { tragwerk: 'massiv' }).includes('putz'), 'Putz direkt nur auf Massivbau');
+  assert.ok(!optionen('heizung', { massnahme: 'neubau' }).includes('bleibt') && optionen('heizung', { massnahme: 'anbau,umbau' }).includes('bleibt'), '„unverändert“ nur im Bestand (auch bei mehreren Maßnahmen)');
+  assert.ok(!gilt(f('grundwasser'), { keller: 'ohne' }, gebaeude) && gilt(f('grundwasser'), { keller: 'wu' }, gebaeude), 'Grundwasser nur mit Keller');
+  assert.ok(!gilt(f('kellernutzung'), { keller: 'ohne' }, gebaeude) && gilt(f('kellernutzung'), { keller: 'gemauert' }, gebaeude), 'Kellernutzung nur mit Keller');
+  assert.ok(!gilt(f('dachfenster'), { dach_oben: 'kalt' }, gebaeude) && gilt(f('dachfenster'), { dach_oben: 'ausgebaut' }, gebaeude), 'Dachflächenfenster nur im ausgebauten Dach');
+  assert.ok(!gilt(f('kamin'), { heizung: 'gas' }, gebaeude) && gilt(f('kamin'), { heizung: 'wp_luft' }, gebaeude), 'Kaminofen nicht, wenn Gas schon einen Schornstein hat');
+  assert.ok(!gilt(f('waermeverteilung'), { heizung: 'bleibt' }, gebaeude), 'Wärmeerzeuger unverändert: keine Frage nach der Verteilung');
+  assert.ok(!gilt(f('garage'), { massnahme: 'umbau' }, gebaeude) && gilt(f('garage'), { massnahme: 'neubau' }, gebaeude), 'Garage nur bei Neubau/Anbau');
+});
+test('Hausregeln: neue Antworten wirken (Kellerfenster, Dachfenster, Balkon, Garage, Kamin, Bad)', () => {
+  const basis = { nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2, keller: 'gemauert', dach_oben: 'ausgebaut', dachform: 'sattel', heizung: 'wp_luft' };
+  const mit = (a: Record<string, unknown>) => hausregeln(schaetzen({ ...basis, ...a } as never) as Schaetzung, { ...basis, ...a } as never).teile.map((t) => t.schluessel);
+  const ohne = mit({}), voll = mit({ kellernutzung: 'wohn', dachfenster: 3, balkon: 'beides', garage: 'doppel', kamin: 'ja', badausstattung: 'barrierefrei' });
+  assert.ok(ohne.includes('haus:kellerfenster') && ohne.includes('haus:kellerdecke'), 'Nutzkeller: Kellerfenster und Kellerdeckendämmung');
+  assert.ok(!voll.includes('haus:kellerdecke'), 'Wohnkeller: keine Kellerdeckendämmung');
+  for (const k of ['dachfenster', 'terrassentuer', 'balkon', 'balkontuer', 'garage', 'schornstein']) assert.ok(voll.includes(`haus:${k}`) && !ohne.includes(`haus:${k}`), k);
+});

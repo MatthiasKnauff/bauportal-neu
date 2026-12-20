@@ -134,6 +134,14 @@ export function hausregeln(s: Schaetzung, a: Werte, plan?: PlanDeckt): Hausregel
   // ---------- Fassade, Öffnungen ----------
   if (!plan && fass === 'wdvs' && !['331.01', '331.04'].includes(wandVorlage)) dazu('wdvs', 'Wärmedämmverbundsystem', '335.01', wandOben, 'm2');
   if (!plan?.tueren) dazu('haustuer', 'Haustür', '334.10', einheiten > 2 ? 1 : einheiten, 'st');
+  // Weitere Fragen (20.12.2026) – jede nur, wenn sie nach den früheren Antworten noch gilt (Hierarchie im Beipackzettel)
+  if (keller) dazu('kellerfenster', a.kellernutzung === 'wohn' ? 'Kellerfenster mit Lichtschacht' : 'Kellerfenster', '334.14', Math.max(2, Math.round(gr / 25)), 'st');
+  if (keller && a.kellernutzung !== 'wohn') dazu('kellerdecke', 'Kellerdeckendämmung', '354.07', gr, 'm2');
+  if (a.dach_oben === 'ausgebaut' && Number(a.dachfenster) > 0) dazu('dachfenster', 'Dachflächenfenster', '362.01', Number(a.dachfenster), 'st');
+  if (a.balkon === 'terrasse' || a.balkon === 'beides') dazu('terrassentuer', 'Terrassentür', '334.08', 1, 'st');
+  if (a.balkon === 'balkon' || a.balkon === 'beides') { dazu('balkon', 'Balkone', tragwerk === 'holzrahmen' || tragwerk === 'brettsperrholz' ? '359.04' : '359.03', tragwerk === 'holzrahmen' || tragwerk === 'brettsperrholz' ? einheiten : einheiten * 6, tragwerk === 'holzrahmen' || tragwerk === 'brettsperrholz' ? 'st' : 'm2'); dazu('balkontuer', 'Balkontüren', '334.08', einheiten, 'st'); }
+  if (a.garage === 'carport') dazu('carport', 'Carport', '371.02', 1, 'st');
+  if (a.garage === 'garage' || a.garage === 'doppel') dazu('garage', a.garage === 'doppel' ? 'Doppelgarage (Fertiggarage)' : 'Fertiggarage', '371.01', a.garage === 'doppel' ? 2 : 1, 'st');
   angenommen('sonnenschutz', 'Sonnenschutz offen – gerechnet mit Rollläden');
   const sonne = v('sonnenschutz', 'rollladen');
   if (sonne !== 'keiner') dazu('sonnenschutz', sonne === 'raffstore' ? 'Raffstores' : 'Rollläden', '338.12', fenster, 'm2', { Sonnenschutz: sonne === 'raffstore' ? /raff/i : /rollladen/i });
@@ -181,14 +189,14 @@ export function hausregeln(s: Schaetzung, a: Werte, plan?: PlanDeckt): Hausregel
   dazu('grundleitung', 'Grundleitungen', '411.01', umfang * 0.6, 'm');
   dazu('fallleitung', 'Fall- und Sammelleitungen', '411.02', (baeder + wc + einheiten) * Math.max(3, traufe), 'm');
   dazu('wasseranschluss', 'Hauswasseranschluss', '412.02', 1, 'st');
-  dazu('bad', 'Bad (Sanitär komplett)', '412.15', baeder, 'st');
+  dazu('bad', a.badausstattung === 'barrierefrei' ? 'Bad barrierefrei / gehoben (Sanitär komplett)' : 'Bad (Sanitär komplett)', a.badausstattung === 'barrierefrei' ? '412.17' : '412.15', baeder, 'st');
   dazu('wc', 'Gäste-WC (Sanitär komplett)', '412.16', wc, 'st');
   dazu('kueche', 'Küchenanschluss', '412.13', einheiten, 'st');
   angenommen('heizung', 'Wärmeerzeuger offen – gerechnet mit Luft-Wasser-Wärmepumpe');
   const heizung = v('heizung', 'wp_luft');
   const erzeuger = ({ wp_luft: '421.01', wp_sole: '421.03', gas: '421.04', fernwaerme: '421.07', pellet: '421.06' } as Record<string, string>)[heizung];
   if (erzeuger) dazu('waermeerzeuger', 'Wärmeerzeuger', erzeuger, 1, 'st');
-  if (heizung === 'gas' || heizung === 'pellet') dazu('schornstein', 'Abgasanlage', '429.01', traufe + 2, 'm');
+  if (heizung === 'gas' || heizung === 'pellet' || a.kamin === 'ja') dazu('schornstein', a.kamin === 'ja' && heizung !== 'gas' && heizung !== 'pellet' ? 'Schornstein für den Kaminofen' : 'Abgasanlage', '429.01', traufe + 2, 'm');
   dazu('waermeverteilung', 'Wärmeverteilung', '422.03', nutz, 'm2');
   if (fbh) dazu('heizflaechen', 'Fußbodenheizung', '423.03', nutz, 'm2');
   else dazu('heizflaechen', 'Heizkörper', '423.01', raeume, 'st');
