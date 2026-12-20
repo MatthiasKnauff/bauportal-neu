@@ -11,6 +11,7 @@ import { ausfuehrenMehrere, lebende, objektname, rueckgaengig, sicht } from '../
 import { darf, zustand } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
 import { handy } from '../unterbau/geraet';
+import { Eintippen } from './eintippen';
 
 export interface KettenSchraube {
   /** Kinder, die sich nicht aus einem Verweis ergeben (z. B. Nachträge und Rechnungen des beauftragten Angebots) */
@@ -47,7 +48,7 @@ export function LoeschAssistentFenster(): JSX.Element {
 function Fenster(p: { start: Ref; onZu: () => void }) {
   const k = createMemo(() => kette(p.start));
   const [wahl, setWahl] = createSignal<Set<string>>(k()?.unter([p.start.id]) ?? new Set([p.start.id]));
-  const [getippt, setGetippt] = createSignal('');
+  const [passt, setPasst] = createSignal(false);
   const n = (x: Knoten) => x.ids.filter((id) => wahl().has(id)).length;
   const info = (x: Knoten) => (x.ids.length === 1 ? loeschKette[x.objekt]?.info?.(zeile(x.objekt, x.ids[0]!)!) ?? '' : '');
   // Geschwister (Stellschraube geschwister): ihre Ketten gehen zusätzlich mit, jede mit allem, was daran hängt
@@ -60,7 +61,7 @@ function Fenster(p: { start: Ref; onZu: () => void }) {
   // Bestätigung: was mitgeht und eingetippt werden muss (z. B. geprüfte Rechnung → Firmenname)
   const bestaetigen = createMemo(() => [...new Set([...wahl(), ...geschwIds()].flatMap((id) => { const o = objektVon(id), z = zeile(o, id); const t = z ? loeschKette[o]?.bestaetigen?.(z) : undefined; return t ? [t] : []; }))]);
   // einmal eintippen genügt (der erste Name) – bei mehreren Firmen steht der erste
-  const bestaetigt = () => !bestaetigen().length || getippt().trim().toLowerCase() === bestaetigen()[0]!.trim().toLowerCase();
+  const bestaetigt = () => !bestaetigen().length || passt();
   const darfAlle = () => [...wahl(), ...geschwIds()].every((id) => darf(objektVon(id), 'loeschen'));
   const schnell = (art: 'nur' | 'mit' | 'kette') => { const kk = k(); if (!kk) return;
     setWahl(art === 'nur' ? new Set([p.start.id]) : art === 'mit' ? kk.unter([p.start.id]) : kk.unter(kk.knoten[0]?.ids ?? [])); };
@@ -104,8 +105,7 @@ function Fenster(p: { start: Ref; onZu: () => void }) {
           <Show when={spalten().length === leer().tiefe && leer().titel.length}><span class="la-pfeil" aria-hidden="true">→</span><div class="la-spalte"><For each={leer().titel}>{leerKaestchen}</For></div></Show></div>
       </Show>
       <Show when={bestaetigen().length}>
-        <div class="feld"><label for="la-bestaetigen">Zur Bestätigung eintippen: „{bestaetigen()[0]}“ (geprüfte oder bezahlte Rechnung dabei)</label>
-          <input id="la-bestaetigen" value={getippt()} onInput={(e) => setGetippt(e.currentTarget.value)} /></div>
+        <Eintippen titel={`Zur Bestätigung eintippen: „${bestaetigen()[0]}“ (geprüfte oder bezahlte Rechnung dabei)`} soll={bestaetigen()[0]!} onPasst={setPasst} />
       </Show>
       <Show when={!darfAlle()}><p class="hinweis-kasten">Für einen Teil der Auswahl fehlt dir das Recht zum Löschen.</p></Show>
       <p class="still-text klein-text">Ein Schritt, ein Rückgängig – alles liegt danach im Papierkorb.</p>

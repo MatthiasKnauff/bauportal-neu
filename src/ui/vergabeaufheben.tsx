@@ -11,6 +11,7 @@ import { ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht } from './u
 import { darf } from './unterbau/api';
 import { jsonAus } from '../kern/werttext';
 import { hinweis } from './unterbau/meldungen';
+import { Eintippen } from './baukasten/eintippen';
 
 const name = (id: unknown) => String(sicht.kontakt?.[String(id ?? '')]?.werte.name ?? '') || 'die Firma';
 const beauftragt = (lv: string) => lebende('angebot').find((x) => x.werte.lv === lv && x.werte.beauftragt === true);
@@ -57,7 +58,7 @@ export function RuhtHinweis(p: { lv: Zeile | undefined }): JSX.Element {
 function Fenster(p: { lv: string }) {
   const lv = () => sicht.lv?.[p.lv], a = () => beauftragt(p.lv), h = () => haengtDaran(p.lv);
   const wer = () => name(a()?.werte.bieter), soll = () => wer().trim();
-  const [getippt, setGetippt] = createSignal('');
+  const [passt, setPasst] = createSignal(false);
   const zu = () => setOffen(null);
   const los = () => { const l = lv(), x = a(); zu(); if (!l || !x) return;
     ausfuehrenMehrere(befehle(l, x, true, h().leer), `Beauftragung von ${wer()} aufheben`);
@@ -66,7 +67,7 @@ function Fenster(p: { lv: string }) {
   return (
     <Dialog titel="Vergabe aufheben" breite={600} onAbbrechen={zu}
       knoepfe={<><button type="button" class="knopf" onClick={zu}>Abbrechen</button>
-        <button type="button" class="knopf gefahr" disabled={!!n() && getippt().trim().toLowerCase() !== soll().toLowerCase()} onClick={los}>Beauftragung aufheben</button></>}>
+        <button type="button" class="knopf gefahr" disabled={!!n() && !passt()} onClick={los}>Beauftragung aufheben</button></>}>
       <p>Beauftragung von <b>{wer()}</b> aufheben?</p>
       <div class="lv-kette-spalten">
         <div class="weg"><b>Wird aufgehoben</b><ul><li>die Beauftragung – das LV steht wieder in der Ausschreibung</li></ul></div>
@@ -75,8 +76,7 @@ function Fenster(p: { lv: string }) {
           <Show when={n()}><li>{n()} {n() === 1 ? 'Rechnung' : 'Rechnungen'} mit Aufmaß und Zahlungen</li></Show></ul></div>
       </div>
       <p class="still-text klein-text">Was ruht, zählt nicht mehr in Kostenkontrolle, Prognose und To-dos. „Wieder beauftragen“ (unter „Aufträge“) holt alles zurück. Ein schon unterschriebener Vertrag gilt rechtlich weiter – das Aufheben hier ersetzt keine Kündigung oder Aufhebungsvereinbarung.</p>
-      <Show when={n()}><label class="feld"><span>Es gibt schon {n()} {n() === 1 ? 'Rechnung' : 'Rechnungen'}. Zum Bestätigen „{soll()}“ eintippen</span>
-        <input value={getippt()} aria-label="Name der Firma zum Bestätigen" onInput={(e) => setGetippt(e.currentTarget.value)} /></label></Show>
+      <Show when={n()}><Eintippen titel={`Es gibt schon ${n()} ${n() === 1 ? 'Rechnung' : 'Rechnungen'}. Zum Bestätigen „${soll()}“ eintippen`} soll={soll()} onPasst={setPasst} /></Show>
     </Dialog>
   );
 }

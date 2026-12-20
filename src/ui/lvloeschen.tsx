@@ -12,6 +12,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, rueckgaengig, sicht } from './u
 import { ich, zustand } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { nummerUndName } from '../kern/werttext';
+import { Eintippen } from './baukasten/eintippen';
 
 const [mehrere, setMehrere] = createSignal<string[] | null>(null);
 /** Mehrere LVs auf einmal löschen (Wunsch 15.12.2026: mit Strg/Umschalt in der LV-Liste gewählt) */
@@ -49,7 +50,7 @@ function MehrereFenster(p: { ids: string[] }) {
     const mitKette = n('angebot') > 0 || n('rechnung') > 0 || lebende('angebot').some((a) => a.werte.lv === id && a.werte.beauftragt === true);
     return { id, name: nummerUndName(sicht.lv![id]!.werte) || 'LV', k, mitKette, pos: n('lv_position') };
   }));
-  const [getippt, setGetippt] = createSignal('');
+  const [passt, setPasst] = createSignal(false);
   const mitKette = () => je().filter((x) => x.mitKette).length;
   const zu = () => setMehrere(null);
   const loeschen = () => {
@@ -64,11 +65,11 @@ function MehrereFenster(p: { ids: string[] }) {
   return (
     <Dialog titel={`${je().length} Leistungsverzeichnisse löschen`} onAbbrechen={zu}
       knoepfe={<><button type="button" class="knopf" onClick={zu}>Abbrechen</button><button type="button" class="knopf" onClick={archivieren}>Archivieren statt löschen</button>
-        <button type="button" class="knopf gefahr" disabled={!!mitKette() && getippt().trim() !== String(je().length)} onClick={loeschen}>{je().length} LVs löschen</button></>}>
+        <button type="button" class="knopf gefahr" disabled={!!mitKette() && !passt()} onClick={loeschen}>{je().length} LVs löschen</button></>}>
       <ul class="lv-mehrere">
         <For each={je()}>{(x) => <li><b>{x.name}</b> <span class="still-text">{x.mitKette ? '– nur aus der Ausschreibung: Angebote, Auftrag und Rechnungen bleiben' : `– mit ${x.pos} ${x.pos === 1 ? 'Position' : 'Positionen'} in den Papierkorb`}</span></li>}</For>
       </ul>
-      <Show when={mitKette()}><label class="feld"><span>Zum Bestätigen die Zahl der LVs eintippen ({je().length})</span><input value={getippt()} inputmode="numeric" aria-label="Zahl der LVs zum Bestätigen" onInput={(e) => setGetippt(e.currentTarget.value)} /></label></Show>
+      <Show when={mitKette()}><Eintippen titel={`Zum Bestätigen die Zahl der LVs eintippen (${je().length})`} soll={String(je().length)} onPasst={setPasst} /></Show>
       <p class="still-text klein-text">„Rückgängig“ holt alle zurück – in einem Schritt.</p>
     </Dialog>
   );

@@ -46,7 +46,7 @@ const knopf = d.getByRole('button', { name: /in den Papierkorb/ });
 ok(/1 Eintrag/.test(await knopf.innerText()) || /Eintr/.test(await knopf.innerText()), 'nur die letzte Rechnung gewählt: ' + await knopf.innerText());
 if (await d.getByText('Zur Bestätigung eintippen').count()) { ok(await knopf.isDisabled(), 'geprüfte Rechnung: erst nach Eintippen'); }
 await d.getByRole('button', { name: 'mit allem, was daran hängt' }).click(); await a.waitForTimeout(200);
-const best = d.locator('#la-bestaetigen'); if (await best.count()) { const soll = /„([^“]+)“/.exec(await d.locator('label[for=la-bestaetigen]').innerText())?.[1] ?? ''; await best.fill(soll); }
+const best = d.getByLabel(/Zur Bestätigung eintippen/); if (await best.count()) { const soll = /„([^“]+)“/.exec(await d.getByText(/Zur Bestätigung eintippen/).innerText())?.[1] ?? ''; await best.fill(soll); }
 ok(!(await knopf.isDisabled()), 'bereit: ' + (await d.innerText()).replace(/\s+/g, ' ').slice(-300));
 await knopf.click(); await a.waitForTimeout(1500);
 let s1 = await z();

@@ -35,7 +35,7 @@ const d = a.getByRole('dialog', { name: 'Vergabe aufheben' }); await d.waitFor()
 const t = (await d.innerText()).replace(/\s+/g, ' ');
 ok(/Maler Ruht/.test(t) && /1 Nachtrag/.test(t) && /1 Rechnung/.test(t) && /Bleibt, ruht aber/.test(t), 'Fenster zeigt, was aufgehoben wird und was ruht: ' + t.slice(0, 200));
 ok(await d.getByRole('button', { name: 'Beauftragung aufheben' }).isDisabled(), 'mit Rechnung: erst nach Eintippen des Firmennamens');
-await d.getByLabel('Name der Firma zum Bestätigen').fill('maler ruht'); await d.getByRole('button', { name: 'Beauftragung aufheben' }).click(); await a.waitForTimeout(600);
+await d.getByLabel(/Zum Bestätigen „/).fill('maler ruht'); await d.getByRole('button', { name: 'Beauftragung aufheben' }).click(); await a.waitForTimeout(600);
 let s = await snap();
 ok(!s.beauftragt && s.ruht === ag && s.status === 'versendet' && s.re && s.nt && s.datum, 'nur die Beauftragung ist aufgehoben – Nachtrag, Rechnung und Auftragsdatum bleiben: ' + JSON.stringify(s));
 const hin = a.locator('.ruht-hinweis'); await hin.waitFor();
@@ -55,7 +55,7 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 // Löschassistent (17.12.2026): am beauftragten Angebot, Nachtrag und Rechnung hängen daran – vorgewählt mit allem; Rückgängig holt alles zurück
 { const dl = a.getByRole('dialog', { name: 'Löschen' }); await dl.waitFor(); const t2 = (await dl.innerText()).replace(/\s+/g, ' ');
   ok(/beauftragt/.test(t2) && /Nachtrag/.test(t2) && /Rechnung/.test(t2), 'Auftrag löschen: die Kette mit Nachtrag und Rechnung – ' + t2.slice(0, 200));
-  const best = dl.locator('#la-bestaetigen'); if (await best.count()) { const soll = /„([^“]+)“/.exec(await dl.locator('label[for=la-bestaetigen]').innerText())?.[1] ?? ''; await best.fill(soll); }
+  const best = dl.getByLabel(/Zur Bestätigung eintippen/); if (await best.count()) { const soll = /„([^“]+)“/.exec(await dl.getByText(/Zur Bestätigung eintippen/).innerText())?.[1] ?? ''; await best.fill(soll); }
   await dl.getByRole('button', { name: /in den Papierkorb/ }).click(); await a.waitForTimeout(600); }
 s = await snap();
 ok(!s.beauftragt && !s.nt && !s.re && s.status === 'versendet', 'gelöscht: Auftrag mit Nachtrag und Rechnung, das LV steht wieder in der Ausschreibung – ' + JSON.stringify(s));
