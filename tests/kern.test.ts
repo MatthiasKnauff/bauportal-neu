@@ -4852,3 +4852,15 @@ test('Anschreiben an Bieter:innen: Anrede aus der gewählten Ansprechperson (gep
   assert.equal(anredeFuer({ name: 'Ralf Meier', anrede: 'Herr', titel: 'Dr.', email: '', funktion: '' }), 'Sehr geehrter Herr Dr. Meier,');
   assert.equal(anredeFuer(undefined), 'Sehr geehrte Damen und Herren,', 'Firma allgemein');
 });
+
+test('Datum: Kalendertag eines Zeitpunkts in Berlin (nach Mitternacht nicht der UTC-Vortag), zeitBerlin ohne „Invalid Date“', async () => {
+  const { tagVonZeit, zeitBerlin } = await import('../src/kern/datum');
+  assert.equal(tagVonZeit('2026-12-19T23:20:00.000Z'), '2026-12-20', 'Winter: 0:20 Uhr in Berlin');
+  assert.equal(tagVonZeit('2026-06-30T22:30:00Z'), '2026-07-01', 'Sommer: 0:30 Uhr in Berlin');
+  assert.equal(tagVonZeit('2026-12-19T23:20:00+01:00'), '2026-12-19', 'mit Zonenangabe Berlin');
+  assert.equal(tagVonZeit('2026-12-19T23:20'), '2026-12-19', 'Ortszeit ohne Zone bleibt');
+  assert.equal(tagVonZeit('2026-12-19'), '2026-12-19', 'reines Datum bleibt');
+  assert.equal(zeitBerlin(''), '');
+  assert.equal(zeitBerlin('kein Datum'), '');
+  assert.match(zeitBerlin('2026-12-19T23:20:00Z'), /^20\.12\.26, 00:20$/);
+});
