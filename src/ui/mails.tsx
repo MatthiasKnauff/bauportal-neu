@@ -31,6 +31,7 @@ import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 import { PostVerlauf, VERLAUF_ARTEN, alleProjekte, verlaufPasst, verlaufZeilen, type VerlaufArt } from './post';
+import { xmlText } from '../kern/xml';
 
 type Postfach = { id: string; adresse: string; eigen: boolean; senden: boolean };
 type Inhalt = { text: string; anhaenge: { id: string; name: string; groesse: number }[]; an: string[]; cc: string[]; nurVorschau: boolean };
@@ -423,8 +424,7 @@ function DirektLesen(p: { d: Direkt; imFenster?: boolean }): JSX.Element {
 const FELDER: Feld[] = [{ name: 'an', titel: 'An', art: 'text' }, { name: 'cc', titel: 'Kopie', art: 'text' }, { name: 'betreff', titel: 'Betreff', art: 'text' }];
 /** Text der Mail formatiert schreiben (Wunsch 11.12.2026: HTML lesen und schreiben): fett, kursiv, unterstrichen, Listen, Link. Die Mail geht
  *  als HTML (entschärft, server/versand) und als reiner Text hinaus; die Signatur steht wie bisher im Text und wird beim Versand zur HTML-Signatur. */
-const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
-const alsHtml = (t: string) => t.replace(/[&<>"]/g, (c) => ESC[c]!).replace(/\n/g, '<br>');
+const alsHtml = (t: string) => xmlText(t).replace(/\n/g, '<br>');
 function MailEditor(p: { e: Entwurf; onWert: (text: string, html: string) => void }): JSX.Element {
   let feld!: HTMLDivElement;
   const melden = () => p.onWert(feld.innerText.replace(/\n{3,}/g, '\n\n'), feld.innerHTML);

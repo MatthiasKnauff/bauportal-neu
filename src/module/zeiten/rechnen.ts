@@ -23,6 +23,8 @@ export const ABW: [string, string][] = [['urlaub', 'Urlaub'], ['urlaub_halb', 'U
 export const WIRKUNG: Record<string, 'arbeitszeit' | 'urlaub' | 'ausgleich' | 'ohne_soll'> = { urlaub: 'urlaub', urlaub_halb: 'urlaub', krank: 'arbeitszeit', frei: 'ausgleich',
   schule: 'arbeitszeit', kind_krank: 'ohne_soll', sonderurlaub: 'arbeitszeit', elternzeit: 'ohne_soll', unbezahlt: 'ohne_soll', berufsschule: 'arbeitszeit' };
 export const TAKTE = [5, 10, 15, 30];
+/** Richtung einer Fahrt (Stoppuhr „Fahrt …“ in Zeiten und unterwegs auf der Baustelle) */
+export const RICHTUNG: Record<string, string> = { hin: 'zur Baustelle', zurueck: 'zurück ins Büro', andere: 'Fahrt' };
 export const PAUSE_LUECKE = 15;   // Minuten: so große Lücken zwischen den Zeiten zählen als Pause
 
 /** Arbeitszeit eines Wochentags: von, bis, Pause ab (pb) und Dauer (pd, Minuten). */

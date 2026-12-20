@@ -8,7 +8,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { hm, minuten, ordnen, type Eintrag } from '../module/zeiten/rechnen';
+import { RICHTUNG, hm, minuten, ordnen, type Eintrag } from '../module/zeiten/rechnen';
 import { VORORT_AB_WERK } from '../module/zeiten/beipackzettel';
 import { SYSTEM, type Db } from './db';
 import { Ablehnung, vorgangAusfuehren } from './protokoll';
@@ -17,7 +17,6 @@ import { minuteBerlin } from './zeiten';
 import { projektTitel } from '../kern/werttext';
 
 const TOLERANZ = 60;   // Minuten vor bzw. nach der Arbeitszeit zählen Fahrten noch mit
-const RICHTUNG: Record<string, string> = { hin: 'zur Baustelle', zurueck: 'zurück ins Büro', andere: 'Fahrt' };
 
 type Ort = { lat: number; lon: number };
 /** Lage einer Anschrift – einmal gesucht und gemerkt (kern_ort), damit nicht jede Meldung den Kartendienst fragt. */

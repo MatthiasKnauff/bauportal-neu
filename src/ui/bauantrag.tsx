@@ -20,7 +20,7 @@ import { mailSchreiben } from './versand';
 import { base64 } from './baukasten/dateiwahl';
 import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
 import { rueckgaengig, ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
-import { darf, ich, modell, neueKennung, ruf } from './unterbau/api';
+import { darf, ich, modell, neueKennung, ruf, kontoSetzen } from './unterbau/api';
 import { hinweis, fehlerMelden, kiFehlerMelden } from './unterbau/meldungen';
 import { projektId, mitProjektordner, OHNE_ORDNER } from './projekt';
 import { planDerVersion, planVersionen } from './plandaten';
@@ -103,7 +103,7 @@ function antragDaten(p: Mitte) {
     if (!z) return 'Dazu fehlt noch der Eintrag';
     // eigenes Konto: über „Mein Konto“ (Benutzer ändert sonst nur die Verwaltung)
     if (ziel === 'entwurf' && z.id === ich().id && !darf('benutzer', 'schreiben')) {
-      void ruf('/api/konto/einstellung', { feld: f.name, wert: w ?? '' }).catch(fehlerMelden);
+      void kontoSetzen(f.name, w).catch(fehlerMelden);
       return undefined;
     }
     return feldAendern(modell(ZIEL_OBJEKT[ziel]), z, f, w);

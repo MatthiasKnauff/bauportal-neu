@@ -13,7 +13,7 @@ import { ausfuehren, ausfuehrenMehrere, rueckgaengig, sicht, lebende, lebendeMit
 import { RUEGE_AB, erwartet, laufendAm, taetigkeitVorschlag, type Laufend } from '../module/bautagebuch/soll';
 import { MIT_ERLEDIGT, neuerBericht } from '../module/bautagebuch/beipackzettel';
 import { planDerVersion, planVersionen } from './plandaten';
-import { ausdrucke, darf, holeDatei, ich, modell, neueKennung, ruf } from './unterbau/api';
+import { ausdrucke, darf, holeDatei, ich, modell, neueKennung, ruf, kontoSetzen } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import type { Mitte } from './baukasten/anpassung';
 import { Bilder, FotoGross, fotoLage, fotosHochladen } from './baukasten/bilder';
@@ -412,7 +412,7 @@ function Schritte(p: { bericht: Zeile; steuer?: (oeffnen: () => void, waehlen: (
   ];
   // Schritte wählen (wie bisher je Benutzer:in, auf allen Geräten)
   const wahl = { aus: () => String(sicht.benutzer?.[ich().id]?.werte.schritte_aus ?? '').split(',').filter(Boolean),
-    setzen: (aus: string[]) => void ruf('/api/konto/einstellung', { feld: 'schritte_aus', wert: aus.join(',') }).catch(fehlerMelden) };
+    setzen: (aus: string[]) => void kontoSetzen('schritte_aus', aus.join(',')).catch(fehlerMelden) };
   return <Schrittweise knopf="Schritt für Schritt" titel="Tagesbericht" schritte={schritte} steuer={p.steuer} wahl={wahl} />;
 }
 

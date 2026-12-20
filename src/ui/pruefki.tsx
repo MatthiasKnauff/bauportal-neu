@@ -8,8 +8,9 @@ import { ruf } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { FeldEingabe } from './baukasten/feld';
+import { zeitBerlin } from '../kern/datum';
 
-const wann = (iso: unknown) => { const d = new Date(String(iso ?? '')); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }); };
+const wann = (iso: unknown) => zeitBerlin(String(iso ?? ''), true);
 const gilt = (iso: unknown) => !!iso && Date.parse(String(iso)) > Date.now();
 
 export function PruefSchluessel(p: { zugang: Zeile }) {

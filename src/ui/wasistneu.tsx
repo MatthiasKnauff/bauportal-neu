@@ -3,7 +3,7 @@
 import { For, Show, createMemo } from 'solid-js';
 import { NEUIGKEITEN, neuFuer, neuesteZeit, type Neuigkeit } from '../kern/neuigkeiten';
 import { sicht } from './unterbau/abgleich';
-import { ich, ruf, zustand } from './unterbau/api';
+import { ich, zustand, kontoSetzen } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { holenText, merkenText } from './unterbau/speicher';
 
@@ -13,7 +13,7 @@ export function gesehenSetzen(): void {
   const z = neuesteZeit(NEUIGKEITEN);
   if (!z || gesehen() >= z) return;
   merkenText('bp.neu.gesehen', z);
-  if (sicht.benutzer?.[ich().id]) void ruf('/api/konto/einstellung', { feld: 'neu_gesehen', wert: z }).catch(() => { /* beim nächsten Mal wieder */ });
+  if (sicht.benutzer?.[ich().id]) void kontoSetzen('neu_gesehen', z).catch(() => { /* beim nächsten Mal wieder */ });
 }
 /** Einträge, die diese Person sehen kann (Apps, die sie hat), neueste zuerst. */
 export const neuigkeiten = (apps: string[]) => NEUIGKEITEN.filter((n) => !n.app || apps.includes(n.app)).sort((a, b) => b.zeit.localeCompare(a.zeit));

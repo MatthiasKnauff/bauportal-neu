@@ -4,6 +4,7 @@
 // Läuft im Browser und in den Tests gleich. Fehlt etwas, das die XRechnung verlangt, sagt fehlt(), was – erzeugt wird dann nichts.
 import type { Stand } from './druck';
 import { abzugVon } from './rechnen';
+import { xmlText as esc } from '../../kern/xml';
 
 export interface ERechnungDaten {
   nr: string; datum: string; art: string;                         // art: abschlag | schluss
@@ -39,7 +40,6 @@ export function fehlt(d: Omit<ERechnungDaten, 'stand'> & { stand: Stand | null }
   return f;
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const betrag = (cent: number) => (cent / 100).toFixed(2);
 const tag = (iso: string) => iso.slice(0, 10).replace(/-/g, '');
 const plusTage = (iso: string, n: number) => { const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };

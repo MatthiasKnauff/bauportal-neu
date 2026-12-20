@@ -14,7 +14,8 @@ export function tagBerlin(zeit: Date | string): string { return new Date(zeit).t
  *  ein reines Datum oder eine Ortszeit ohne Zone bleibt, wie es ist (20.12.2026). */
 export const tagVonZeit = (zeit: string): string => (/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(zeit) ? tagBerlin(zeit) : zeit.slice(0, 10));
 /** Ein Zeitpunkt zum Lesen in hiesiger Zeit: „08.12.26, 00:45“ – lang: „08.12.2026, 00:45“. */
-export function zeitBerlin(zeit: Date | string, lang = false): string { return new Date(zeit).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: lang ? 'medium' : 'short', timeStyle: 'short' }); }
+/** Datum und Uhrzeit in Berlin (lang: „20.12.2026, 01:30“ mit ausgeschriebenem Monat); ohne gültige Zeit leer statt „Invalid Date“ */
+export function zeitBerlin(zeit: Date | string, lang = false): string { const d = new Date(zeit); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: lang ? 'medium' : 'short', timeStyle: 'short' }); }
 const gueltig = (j: number, m: number, t: number) => { const d = new Date(j, m - 1, t); return d.getFullYear() === j && d.getMonth() === m - 1 && d.getDate() === t ? isoVon(d) : null; };
 
 /** Abstand zu einem Datum (ISO) – Tage, Wochen, Monate (Monatsende bleibt im Monat: 31.01. + 1 Monat = 28./29.02.). */

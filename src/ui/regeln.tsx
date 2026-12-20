@@ -17,8 +17,8 @@ import { Schrittweise } from './baukasten/schrittweise';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { FeldEingabe } from './baukasten/feld';
 import { ausfuehren, ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
-import { darf, feldVon, ich, neueKennung, ruf } from './unterbau/api';
-import { fehlerMelden, hinweis } from './unterbau/meldungen';
+import { darf, feldVon, ich, neueKennung, kontoSetzen } from './unterbau/api';
+import { fehlerMelden, hinweis, kontoSpeichern } from './unterbau/meldungen';
 import { datumText, heuteIso } from '../kern/datum';
 import { BenachrichtigungSchalter } from './benachrichtigung';
 import { eigeneRegelSetzen, jeRegel, meineRegeln } from './allesoffen';
@@ -149,7 +149,7 @@ export function RegelBausteine(p: { m: Modus; bereich?: Bereich }): JSX.Element 
 /** Was für alle Regeln gilt: im Büro das Bündeln der Mails, für mich Mails an/aus und die Meldungen auf diesem Gerät */
 export function FuerAlle(p: { m: Modus }): JSX.Element {
   const meins = () => sicht.benutzer?.[ich().id]?.werte ?? {};
-  const konto = (n: string, w: Wert) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden);
+  const konto = kontoSpeichern;
   const mail = () => sicht.mailserver?.[MAILSERVER_ID];
   const mailSetzen = (n: string, w: Wert) => ausfuehren({ objekt: 'mailserver', art: 'aendern', objektId: MAILSERVER_ID, werte: { [n]: w } }, feld('mailserver', n).titel);
   return (
@@ -193,7 +193,7 @@ function Assistent(p: { m: Modus; onZu: () => void }): JSX.Element {
     if (p.m === 'buero') {
       ausfuehren({ objekt: 'post_einstellung', art: 'aendern', objektId: POST_EINSTELLUNG_ID, werte: { regeln_freigabe: heuteIso() } }, 'Bürovorlage freigegeben');
       hinweis('Bürovorlage freigegeben – jede Person richtet jetzt ihre Regeln ein (Hinweis in „Alles offen“).');
-    } else void ruf('/api/konto/einstellung', { feld: 'regeln_eingerichtet', wert: heuteIso() }).then(() => hinweis('Deine Regeln gelten – „Alles offen“ füllt sich.'), fehlerMelden);
+    } else void kontoSetzen('regeln_eingerichtet', heuteIso()).then(() => hinweis('Deine Regeln gelten – „Alles offen“ füllt sich.'), fehlerMelden);
   };
   const an = (b?: Bereich) => regelnSichtbar(p.m).filter((r) => (!b || r.bereich === b) && stand(p.m)[r.key]!.wie !== 'aus').length;
   const schritte = [

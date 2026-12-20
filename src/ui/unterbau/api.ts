@@ -56,6 +56,8 @@ export async function mitWarteHinweis<T>(tun: () => Promise<T>): Promise<T> {
 export const ruf = <T,>(pfad: string, body?: unknown): Promise<T> => mitWarteHinweis(() => rufOhneUhr<T>(pfad, body));
 
 /** Wie ruf, aber ohne Warte-Hinweis – für das regelmäßige Abfragen im Hintergrund (z. B. Live-Hilfe), das nie „wartet“. */
+/** Eine persönliche Einstellung im eigenen Konto speichern – die eine Stelle für /api/konto/einstellung (20.12.2026, vorher an neun Stellen einzeln) */
+export const kontoSetzen = (feld: string, wert: unknown): Promise<unknown> => ruf('/api/konto/einstellung', { feld, wert: wert ?? '' });
 export async function rufOhneUhr<T>(pfad: string, body?: unknown): Promise<T> {
   let r: Response;
   try {

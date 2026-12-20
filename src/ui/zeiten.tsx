@@ -8,9 +8,9 @@ import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { xlsxSchreiben } from '../kern/xlsx';
 import { herunterladen } from './unterbau/herunterladen';
 import { Tabelle, type TabellenSteuer } from './baukasten/tabelle';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, MONATE } from '../kern/datum';
 import { tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
-import { ABW, ARTEN, TEAM_ART, WIRKUNG, feiertag, pausenLesen, artFuerProjekt, arbeitszeitLesen, dauer, hm, kalenderVon, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
+import { ABW, ARTEN, RICHTUNG, TEAM_ART, WIRKUNG, feiertag, pausenLesen, artFuerProjekt, arbeitszeitLesen, dauer, hm, kalenderVon, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
 import { ANTRAG_ARTEN, ANTRAG_STATUS, ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
 import { Dialog } from './baukasten/dialog';
 import { vorOrt, vorschlaege, type Puls, type Vorschlag } from '../module/zeiten/vorschlag';
@@ -433,7 +433,6 @@ export function Antraege() {
   );
 }
 
-const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 /** Monat davor/danach – derselbe gewählte Tag wie in „Mein Tag“ (Monat & Urlaub, Mitarbeiter:innen). */
 function Monatsleiste(p: { nachher?: () => void }) {
   const monat = (n: number) => { const [j, m] = tag().slice(0, 7).split('-').map(Number) as [number, number]; const d = new Date(Date.UTC(j, m - 1 + n, 1)); setTag(d.toISOString().slice(0, 10)); p.nachher?.(); };
@@ -590,7 +589,6 @@ function Monat(p: Mitte) {
 }
 
 /** Stoppuhr und Fahrt (wie bisher immer in der Menüleiste): starten – anhalten trägt die Zeit ein (sie geht vor, was sie überdeckt). */
-const RICHTUNG: Record<string, string> = { hin: 'zur Baustelle', zurueck: 'zurück ins Büro', andere: 'Fahrt' };
 const lauf = () => lebende('zeit_lauf')[0];
 const jetztHm = () => { const n = new Date(); return { tag: heuteIso(), uhr: hm(n.getHours() * 60 + n.getMinutes()) }; };
 function laufStarten(fahrt?: string) {

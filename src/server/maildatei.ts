@@ -10,6 +10,7 @@ import type { Db } from './db';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Benutzer } from './anmeldung';
 import { Ablehnung } from './protokoll';
+import { xmlText as esc } from '../kern/xml';
 
 /** ab hier fragt der Mailclient, ob die Datei als Link geht – größere Anhänge nehmen viele Mailserver nicht an */
 export const ANHANG_GRENZE = 25 * 1024 * 1024;
@@ -56,8 +57,6 @@ export async function mailDateienFuerVersand(db: Db, wer: Benutzer, anhaenge: st
 }
 /** Adresse einer Datei im Partnerportal – der Name steht nur der Lesbarkeit wegen mit drin. */
 export const mailLinkPfad = (id: string, name: string) => `/partner/d/${id}/${encodeURIComponent(name)}`;
-const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ESC[c]!);
 /** Die Links unter der Mail, als Text und als HTML. */
 export function linkBlock(l: { id: string; name: string; groesse: number }[], basis: string, tage: number, heute = new Date()): { text: string; html: string } {
   const bis = new Date(heute.getTime() + tage * 86400000).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' });

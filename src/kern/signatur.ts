@@ -2,6 +2,7 @@
 // Signatur ab Werk – und wahlweise dieselbe als HTML, eingefügt aus Outlook oder Word (auf sichere Bestandteile bereinigt). Im Text einer Mail
 // steht dafür {signatur}; die HTML-Fassung setzt der Versand ein, wenn die Person eine hat (server/versand.ts).
 import type { Werte } from './modell';
+import { xmlText as esc } from './xml';
 
 export const SIGNATUR_STANDARD = '{name}\n{funktion}\n{buero}\n{buero_strasse}, {buero_ort}\nTel. {telefon} · {email}\n{buero_web}';
 export const SIGNATUR_PLATZHALTER: Record<string, string> = {
@@ -29,7 +30,6 @@ export function signaturText(b: Werte | undefined, buero: Werte | undefined): st
   }).filter((z): z is string => z !== null).join('\n').trim();
 }
 
-const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** Text als HTML (Zeilenumbrüche bleiben). */
 export const textZuHtml = (t: string) => esc(t).replace(/\n/g, '<br>');
 

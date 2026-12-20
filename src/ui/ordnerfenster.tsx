@@ -4,8 +4,9 @@
 import { For, Show, createEffect, createSignal } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
 import { ruf } from './unterbau/api';
+import type { AblageEintrag } from '../kern/ablageordner';
 
-export interface Eintrag { name: string; ordner: boolean; groesse: number; geaendert: string; kennung: string }
+export type Eintrag = AblageEintrag;
 export const groesse = (b: number) => (b >= 1048576 ? `${(b / 1048576).toLocaleString('de', { maximumFractionDigits: 1 })} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`);
 
 /** Fenster zum Zuordnen: einen Ordner der Freigabe wählen (für alle, die Projekte ändern dürfen). */

@@ -22,6 +22,7 @@ import { cidEinsetzen, mailHatFremdeBilder, mailHtmlSicher } from '../kern/mailh
 import { gleicherInhalt, summeEintragen, summeVon } from './dateisummen';
 import { mitProjektnummer, nummerUndName } from '../kern/werttext';
 import { AKQUISE_EINSTELLUNG_ID, akquiseOrdnerNamen } from '../module/akquise/beipackzettel';
+import type { AblageEintrag } from '../kern/ablageordner';
 
 // ---------- Geheimnisse: verschlüsselt in der Datenbank, der Schlüssel liegt im Daten-Volume ----------
 let schluessel: Buffer | undefined;
@@ -61,7 +62,7 @@ export async function geheimnisLesen(db: Db, name: string): Promise<string | nul
 /** Störung des Dateiservers oder der Ablage mit dem Status der Antwort (immer unter 500) – die zentrale Fehlerbehandlung (server.ts) meldet sie so. */
 class Dienstfehler extends Error { constructor(text: string, public status: number) { super(text); } }
 export interface Zugang { freigabe: string; benutzer: string; kennwort: string; domaene: string }
-export interface Eintrag { name: string; ordner: boolean; groesse: number; geaendert: string; kennung: string }
+export type Eintrag = AblageEintrag;
 
 export async function zugang(db: Db): Promise<Zugang> {
   const z = await zugangWennDa(db);

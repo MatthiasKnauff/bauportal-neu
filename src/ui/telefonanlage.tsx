@@ -5,8 +5,9 @@ import type { Zeile } from '../kern/befehl';
 import { ruf } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
+import { zeitBerlin } from '../kern/datum';
 
-const wann = (iso: unknown) => { const d = new Date(String(iso ?? '')); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }); };
+const wann = (iso: unknown) => zeitBerlin(String(iso ?? ''), true);
 
 export function TelefonSchluessel(p: { anlage: Zeile }) {
   const [frage, setFrage] = createSignal(false), [schluessel, setSchluessel] = createSignal('');

@@ -5,6 +5,7 @@
 // Nummer („0201 12345-27“) gilt mit ihrem Stamm („0201 12345“) für jede Durchwahl der Firma. Zahlendreher zählen bewusst nicht –
 // lieber kein Name als ein falscher.
 import { ziffern } from './aehnlich';
+import { xmlText as xml } from './xml';
 
 export interface KontaktZeile { id: string; name: string; ansprechpartner?: string | null; telefon?: string | null; mobil?: string | null }
 export interface WegZeile { kontakt: string; art: string; wert?: string | null; bezeichnung?: string | null; telefon?: string | null; mobil?: string | null }
@@ -60,7 +61,6 @@ export function nameZurNummer(buch: BuchEintrag[], nummer: unknown, vorwahl = ''
   return firma || stammFirma;
 }
 
-const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** Verzeichnis im Format der Yealink-Telefone (YealinkIPPhoneDirectory); mit Suchtext nur die passenden Einträge. */
 export function yealinkVerzeichnis(buch: BuchEintrag[], suche = ''): string {
   const s = suche.trim().toLowerCase(), sz = suche.replace(/\D/g, '');

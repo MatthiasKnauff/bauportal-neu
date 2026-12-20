@@ -1,13 +1,12 @@
 // Stundennachweis als PDF (Entscheidung 08.12.2026: Zeiten → Monat, für die eigene Person): je Tag des Monats Kommen, Gehen, Pause,
 // Arbeitszeit, Abwesenheit und ob bestätigt, darunter die Stunden je Projekt und Tätigkeit. Gedruckt wird ein Tag des Monats (zeit_tag) –
 // der Monat ist seiner; gelesen werden nur die eigenen Tage und Zeiten (eigenFeld), im Browser und auf dem Server gleich.
-import { datumText } from '../../kern/datum';
+import { datumText, MONATE } from '../../kern/datum';
 import type { DruckTabelle, Druckquelle } from '../../kern/druck';
 import { projektTitel } from '../../kern/werttext';
 import { ABW, ARTEN, dauer, minuten } from './rechnen';
 
 const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const ABW_NAME = new Map(ABW), ART_NAME = new Map(ARTEN);
 
 export const NACHWEIS_QUELLE: Druckquelle = {

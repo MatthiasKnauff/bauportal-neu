@@ -5,6 +5,9 @@
 
 import { mitProjektnummer } from './werttext';
 
+/** Ein Eintrag in einem Ordner der Ablage, wie der Server ihn an die Oberfläche gibt (vorher dort und hier je einmal beschrieben) */
+export interface AblageEintrag { name: string; ordner: boolean; groesse: number; geaendert: string; kennung: string }
+
 /** Eine Rolle im Projektordner – einmal beschrieben, von Dokumentarten und Ausdrucken genannt. */
 export interface Ablagerolle { id: string; titel: string; ordner: string }
 /** Was die Verwaltung zu einer Rolle eingestellt hat: eigener Ordner, auf Wunsch fest (dann wird nicht mehr gefragt). */

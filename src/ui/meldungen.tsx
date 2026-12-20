@@ -10,8 +10,8 @@ import { POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { FeldEingabe } from './baukasten/feld';
 import { Rahmen } from './baukasten/rahmen';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
-import { darf, feldVon, ich, ruf } from './unterbau/api';
-import { hinweis, fehlerMelden } from './unterbau/meldungen';
+import { darf, feldVon, ich } from './unterbau/api';
+import { kontoSpeichern } from './unterbau/meldungen';
 import { heuteIso, datumText } from '../kern/datum';
 import { RegelnUebersicht, eingerichtetAm, regelAssistent } from './regeln';
 
@@ -59,7 +59,7 @@ export function MeldungenBuero(): JSX.Element {
 /** Mein Konto → Meldungen: nur für mich. */
 export function MeineMeldungen(): JSX.Element {
   const meins = () => sicht.benutzer?.[ich().id]?.werte ?? {};
-  const konto = (n: string, w: Wert) => void ruf('/api/konto/einstellung', { feld: n, wert: w ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden);
+  const konto = kontoSpeichern;
   const zurueck = () => lebende('zutun_zustand').filter((x) => x.werte.benutzer === ich().id && (x.werte.aus === true || String(x.werte.bis ?? '') > heuteIso()));
   return (
     <>

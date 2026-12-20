@@ -7,7 +7,7 @@ import { Schalter } from './baukasten/feld';
 import { Dialog } from './baukasten/dialog';
 import { OrdnerBaum, OrdnerFeld } from './dateien';
 import { sicht } from './unterbau/abgleich';
-import { ich, ruf } from './unterbau/api';
+import { ich, kontoSetzen } from './unterbau/api';
 import { fehlerMelden } from './unterbau/meldungen';
 
 const werte = () => sicht.benutzer?.[ich().id]?.werte ?? {};
@@ -16,7 +16,7 @@ export const nichtFragenListe = () => String(werte().ablage_nicht_fragen ?? '').
   .map((x) => { const i = x.indexOf('='); return i < 0 ? { art: x, titel: x } : { art: x.slice(0, i), titel: x.slice(i + 1) }; });
 /** Ohne Rückfrage ablegen? Nur bei eindeutig zuzuordnenden Dateien – ganz abgeschaltet oder für diese Art. */
 export const ohneFrage = (art: string, eindeutig = true) => eindeutig && (werte().ablage_ohne_frage === true || nichtFragenListe().some((x) => x.art === art));
-const merken = (feld: string, wert: unknown) => ruf('/api/konto/einstellung', { feld, wert: wert ?? '' }).catch(fehlerMelden);
+const merken = (feld: string, wert: unknown) => kontoSetzen(feld, wert).catch(fehlerMelden);
 export const nichtMehrFragen = (art: string, an: boolean, titel = art) => {
   const l = nichtFragenListe().filter((x) => x.art !== art);
   return merken('ablage_nicht_fragen', [...l, ...(an ? [{ art, titel }] : [])].map((x) => `${x.art}=${x.titel}`).join('\n'));

@@ -12,10 +12,10 @@ import { For, Show, createEffect, createResource, createSignal } from 'solid-js'
 import { rolleId } from '../kern/rechte';
 import type { Zeile } from '../kern/befehl';
 import { ausfuehren, ausfuehrenMehrere, sicht, lebende } from './unterbau/abgleich';
-import { darf, ich, istAdmin, modell, neueKennung, ruf, zustand } from './unterbau/api';
+import { darf, ich, istAdmin, modell, neueKennung, ruf, zustand, kontoSetzen } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { FormularDialog } from './baukasten/formular';
-import { hinweis, fehlerMelden } from './unterbau/meldungen';
+import { hinweis, fehlerMelden, kontoSpeichern } from './unterbau/meldungen';
 import { Detailkarte } from './baukasten/detailkarte';
 import { VorOrtErkennen } from './vorort';
 import { Rahmen } from './baukasten/rahmen';
@@ -225,7 +225,7 @@ export function KontoAnmeldung(p: { benutzer: Zeile }) {
 
 
 /** Was jede:r am eigenen Konto selbst einstellt (KONTO_FELDER) – speichern und melden. */
-const kontoEinstellung = (feld: string, wert: unknown) => ruf('/api/konto/einstellung', { feld, wert: wert ?? '' }).then(() => hinweis('Gespeichert.'), fehlerMelden);
+const kontoEinstellung = kontoSpeichern;
 export function MeinKonto() {
   const rolle = () => String(sicht.rolle?.[ich().rolle]?.werte.titel ?? '');
   const [kennwort, setKennwort] = createSignal(false);   // Kennwort ändern erst über den Knopf (Wunsch 01.12.2026), nicht offen oben auf der Seite
@@ -292,7 +292,7 @@ function MeineSignatur() {
  *  (je Benutzer:in, auf allen Geräten; dieselbe Wahl wie im Assistenten selbst). Die Ordner für Berichte und Fotos stehen bei den Ablageregeln. */
 export function AppBautagebuch() {
   const aus = () => String(sicht.benutzer?.[ich().id]?.werte.schritte_aus ?? '').split(',').filter(Boolean);
-  const setzen = (t: string, an: boolean) => void ruf('/api/konto/einstellung', { feld: 'schritte_aus', wert: (an ? aus().filter((x) => x !== t) : [...aus(), t]).join(',') }).catch(fehlerMelden);
+  const setzen = (t: string, an: boolean) => void kontoSetzen('schritte_aus', (an ? aus().filter((x) => x !== t) : [...aus(), t]).join(',')).catch(fehlerMelden);
   return <Rahmen schluessel="verwaltung.app_bautagebuch" inhalt={<section class="blatt frei"><Kartenrahmen label="Bautagebuch" titel="Bautagebuch">
     <p><b>Bericht-Assistent</b> <span class="still-text">– „Schritt für Schritt“ auf Knopfdruck im Bericht. Diese Schritte zeigt er dir (gilt für dich, auf allen Geräten):</span></p>
     <For each={SCHRITT_TITEL}>{(t) => <label class="haken-zeile"><input type="checkbox" checked={!aus().includes(t)} onChange={(e) => setzen(t, e.currentTarget.checked)} /> {t}</label>}</For>
