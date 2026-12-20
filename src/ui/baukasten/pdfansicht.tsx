@@ -65,7 +65,8 @@ function PdfSeite(p: { dok: { getPage: (n: number) => Promise<import('pdfjs-dist
   onMount(() => { if (sichtbar()) return; const io = new IntersectionObserver((E) => { if (E.some((e) => e.isIntersecting)) { setSichtbar(true); io.disconnect(); } }); io.observe(leinwand); onCleanup(() => io.disconnect()); });
   const [_] = createResource(() => (sichtbar() ? [p.breite, p.nr] as const : false), () => zeichnen());
   return (
-    <div class="pdf-blatt" data-ziel={`seite:${p.nr}`}>
+    // Stellschraube --blatt: Breite der Seite – was über der Seite liegt (z. B. Korrekturen der Rechnungsprüfung), wächst damit mit
+    <div class="pdf-blatt" data-ziel={`seite:${p.nr}`} style={p.breite ? { '--blatt': `${p.breite - 16}px` } : undefined}>
       <canvas ref={leinwand} class="pdf-seite" aria-label={`Seite ${p.nr}`} />
       {p.auf}
     </div>

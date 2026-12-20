@@ -30,6 +30,7 @@ import { insLv, lvAusRechnung, offeneZeilen, ohneOzBefehle, zuordnenBefehle, zuo
 import { kiAnbindungen } from './baukasten/ki';
 import { ruf } from './unterbau/api';
 import { ausleseVon } from '../module/ava/belegpruefung';
+import { ozSchluessel } from '../module/ava/aufmasslesen';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { Unterliste } from './baukasten/unterliste';
 import { LvListe, type LvUnterzeile } from './lvliste';
@@ -362,14 +363,21 @@ function Abzuege(p: { r: Zeile }): JSX.Element {
   return (<div class="re-abzuege"><RechnungLeiter rechnung={p.r} /></div>);
 }
 
-/** Text für den Prüfvermerk aus den Abweichungen zur Firma: „Pos. 01.0010: 200 statt 210 m²“. */
+/** Text für den Prüfvermerk aus den Abweichungen zur Firma: „Pos. 01.0010: 200 statt 210 m²“, dazu Preise der Firma, die nicht die des
+ *  Auftrags sind (aus dem Einlesen): „Pos. 02.0010: EP 44,00 € laut Auftrag statt 46,00 €“ (20.12.2026 – vorher nur die Mengen). */
 function abweichungenText(r: Zeile): string {
   if (!nachAufmass(r)) return '';
   const lvId = String(r.werte.lv ?? ''), stand = standAus(zeilenBis(lebendeMit('aufmass', 'lv', lvId), rechnungenVon(lvId), r));
-  return lebendeMit('rechnungsmenge', 'rechnung', r.id).map((m) => {
+  const mengen = lebendeMit('rechnungsmenge', 'rechnung', r.id).map((m) => {
     const q = sicht.lv_position?.[String(m.werte.position)]; const s = stand.get(String(m.werte.position)) ?? 0, f = zahl(m.werte.menge);
     return q && !q.geloescht && Math.abs(s - f) > 0.0005 ? `Pos. ${String(q.werte.oz ?? '')}: ${s.toLocaleString('de-DE')} statt ${f.toLocaleString('de-DE')} ${String(q.werte.einheit ?? '')}`.trim() : '';
-  }).filter(Boolean).join('; ');
+  });
+  const ep = epVon(lvId), pos = new Map(lebendeMit('lv_position', 'lv', lvId).map((q) => [ozSchluessel(q.werte.oz), q]));
+  const preise = Object.entries(ausleseVon(r)?.stellen ?? {}).map(([oz, st]) => {
+    const q = pos.get(ozSchluessel(oz)), e = q ? ep(q) : null, f = st.werte.ep;
+    return q && e != null && f != null && Math.abs(e - f) >= 0.005 ? `Pos. ${String(q.werte.oz ?? '')}: EP ${eur(e)} € laut Auftrag statt ${eur(f)} €` : '';
+  });
+  return [...mengen, ...preise].filter(Boolean).join('; ');
 }
 
 /** 5 – Freigabe: frei festgesetzter Zahlbetrag (mit Pflichtgrund), Prüfvermerk, Abschließen, Freigabe-PDF. */
@@ -440,10 +448,11 @@ function SchrittFenster(): JSX.Element {
       const mit = (n: number) => !(n === 2 && EINZELN.has(String(z().werte.art)));
       const weiter = (d: 1 | -1) => { let n = nr() + d; while (n > 1 && n < 5 && !mit(n)) n += d; geh(n); };
       createEffect(() => { if (!mit(nr())) geh(nr() + 1); });
-      // ohne Aufmaß schmaler (Wunsch 15.12.2026 „Maske schmaler“) – mit Aufmaß stehen Tabelle und Karte nebeneinander
+      // ohne Aufmaß schmaler (Wunsch 15.12.2026 „Maske schmaler“) – mit Aufmaß stehen Tabelle und Karte (oder die Rechnung der Firma)
+      // nebeneinander: so breit, dass Rechenweg und GP geprüft neben dem Dokument stehen (20.12.2026; vorher 1180 – die Spalten fehlten)
       return (
         <Dialog titel={`Rechnung prüfen · ${name(z().werte.firma)} · ${rechnungTitel(z(), rechnungenVon(String(z().werte.lv ?? '')))}${z().werte.nummer ? ` Nr. ${String(z().werte.nummer)}` : ''}`}
-          gross breite={nachAufmass(z()) && lv() ? undefined : 940} onAbbrechen={unterbrechen}
+          gross breite={nachAufmass(z()) && lv() ? 1760 : 940} onAbbrechen={unterbrechen}
           knoepfe={<>
             <span class="re-fenster-links"><button type="button" class="knopf still" title="Fenster schließen – alles Eingetragene bleibt, beim nächsten „Schritt für Schritt“ geht es hier weiter" onClick={unterbrechen}>Unterbrechen</button>
               <Show when={nr() > 1}><button type="button" class="knopf" onClick={() => weiter(-1)}>← Zurück</button></Show></span>

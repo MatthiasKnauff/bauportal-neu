@@ -34,6 +34,7 @@ import { RaumWahl, raeumeVon, type Raum } from './raumwahl';
 import { DokumentListe, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { AbzugsEditor } from './abzuege';
 import { fokus } from './baukasten/fokus';
+import { RechnungImDokument, dokumentDer } from './rechnungdokument';
 
 const buero = () => sicht.buero?.[BUERO_ID]?.werte;
 
@@ -295,9 +296,16 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   };
   const [regelZu, setRegelZu] = createSignal(holenText('bp.aufmass.regelzu', '') === '1');
   const balken = (x: number) => (menge() > 0 ? Math.max(0, Math.min(100, x / menge() * 100)) : 0);
-  // wie bisher rechts zwei Reiter: Aufmaß und die Abzüge des Auftrags (dieselbe Vorgabe wie an der Rechnung)
+  // wie bisher rechts die Reiter Aufmaß, Dokument (die Rechnung der Firma – beim Aufmessen daneben prüfen und Zahlen in den Rechenweg
+  // übernehmen, 20.12.2026: vorher verschwand sie, sobald eine Position gewählt war) und die Abzüge des Auftrags (dieselbe Vorgabe wie an der Rechnung)
   const auftrag = () => { const l = sicht.lv?.[String(q().werte.lv)]; return l && !l.geloescht ? l : undefined; };
-  const [reiterWahl, setReiterWahl] = createSignal(0);
+  const dok = () => (a.r() && dokumentDer(a.r()!) ? a.r()! : null);
+  const reiterListe = createMemo(() => [{ titel: 'Aufmaß', inhalt: () => inhalt() }, ...(dok() ? [{ titel: 'Dokument', inhalt: () => <RechnungImDokument r={dok()!} /> }] : []),
+    ...(auftrag() ? [{ titel: 'Abzüge', inhalt: () => <AbzugsEditor lv={auftrag()!} /> }] : [])]);
+  // gemerkt, welcher Reiter gewählt ist – ab Werk das Dokument, wenn die Rechnung der Firma da ist
+  const [reiterName, setReiterName] = createSignal(holenText('bp.aufmass.reiter', ''));
+  const reiterWahl = () => { const L = reiterListe(), i = L.findIndex((x) => x.titel === (reiterName() || (dok() ? 'Dokument' : 'Aufmaß'))); return i < 0 ? 0 : i; };
+  const setReiterWahl = (i: number) => { const t = reiterListe()[i]?.titel ?? 'Aufmaß'; setReiterName(t); merkenText('bp.aufmass.reiter', t); };
   const inhalt = () => <>
       {/* welche Position: die Karte rechts hat mit Reitern keinen Kopf (12.12.2026) – OZ und Kurztext stehen deshalb hier oben */}
       <Show when={auftrag() && p.heftzwecke}><p class="am-position"><b>{String(q().werte.oz ?? '')}</b> {String(q().werte.kurztext ?? '')}</p></Show>
@@ -375,7 +383,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   </>;
   return (
     <Kartenrahmen klasse="am-karte" label="Aufmaß der Position" titel={<>{String(q().werte.oz ?? '')} {String(q().werte.kurztext ?? '')}</>} heftzwecke={p.heftzwecke}
-      reiter={auftrag() ? [{ titel: 'Aufmaß', inhalt: inhalt }, { titel: 'Abzüge', inhalt: () => <AbzugsEditor lv={auftrag()!} /> }] : undefined} reiterWahl={reiterWahl()} onReiterWahl={setReiterWahl}>
+      reiter={reiterListe().length > 1 ? reiterListe() : undefined} reiterWahl={reiterWahl()} onReiterWahl={setReiterWahl}>
       {inhalt()}
     </Kartenrahmen>
   );

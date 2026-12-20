@@ -67,7 +67,8 @@ await a.locator('.lv-liste-lv', { hasText: 'rechnung-pinsel' }).click(); await a
 const dok = a.locator('details.re-dok'); await dok.waitFor({ timeout: 15000 }); await dok.locator('canvas').first().waitFor({ timeout: 20000 }); await a.waitForTimeout(1500);
 const werte = await dok.locator('.re-dok-wert').allInnerTexts();
 ok(werte.includes('110,00') && werte.includes('1.375,00') && werte.includes('2.175,00') && werte.some((w) => /^Zahlbetrag lt\. Prüfung: [\d.]+,\d\d €$/.test(w)), 'im Dokument: geprüfte Menge, GP, Netto und Zahlbetrag rot: ' + werte.join(' | '));
-ok(await dok.locator('.re-dok-strich').count() === 3 && /3 Korrekturen/.test(await dok.locator('summary').innerText()), 'drei Zahlen der Firma durchgestrichen');
+// Umsatzsteuer und Endsumme der Firma (437,00 / 2.737,00) passen weder zur Leistung noch zur Rechenleiter – korrigiert auf die Werte der Rechenleiter (nach 5 % Einbehalt, wie bisher)
+ok(await dok.locator('.re-dok-strich').count() === 5 && /5 Korrekturen/.test(await dok.locator('summary').innerText()) && werte.includes('392,59') && werte.includes('2.458,84'), 'Menge, GP, Netto, Umsatzsteuer und Endsumme der Firma durchgestrichen');
 ok((await dok.locator('.re-dok-zeichen').allInnerTexts()).sort().join('') === '✔✘', 'Prüfzeichen: ✘ an der korrigierten, ✔ an der stimmenden Zeile');
 // Summen-Karte (wie bisher): Netto der Firma gegen die Prüfung, Klick zeigt die Zahl im Dokument
 { const t = dok.locator('table.re-summen'); const netto = t.locator('tr', { hasText: /^Netto/ }).first();

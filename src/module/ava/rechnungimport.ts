@@ -53,12 +53,12 @@ export function rechnungAusDatei(zeilen: LeseZeile[], vorschlag: Vorschlag[]): {
   const nr = vorn.map((z) => RX_NR.exec(z.text)).find(Boolean)?.[1] ?? '';
   const dz = vorn.find((z) => /rechnungsdatum|datum/i.test(z.text) && RX_DATUM.test(z.text)) ?? vorn.find((z) => RX_DATUM.test(z.text));
   const dm = dz ? RX_DATUM.exec(dz.text.slice(Math.max(0, dz.text.search(/datum/i)))) ?? RX_DATUM.exec(dz.text) : null;
-  // Summenzeilen: der letzte Betrag der Zeile (wie bisher: netto, Umsatzsteuer, Endsumme) mit seiner Stelle
+  // Summenzeilen: der letzte Betrag der Zeile (wie bisher: netto, Umsatzsteuer, Endsumme; „Summe“ ohne mehr gilt als netto) mit seiner Stelle
   const summen: Auslese['summen'] = {};
   for (const z of zeilen) {
     const t = z.text.toLowerCase(); if (t.length > 90) continue;
     const letzte = (z.zahlen ?? []).at(-1); if (!letzte || !/\d,\d{2}/.test(z.text)) continue;
-    const art = /mwst|mehrwertsteuer|umsatzsteuer|\bust\b/.test(t) ? 'ust' : /netto/.test(t) ? 'netto' : /endsumme|brutto|gesamtbetrag|zahlbetrag|rechnungsbetrag|zu zahlen/.test(t) ? 'brutto' : null;
+    const art = /mwst|mehrwertsteuer|umsatzsteuer|\bust\b/.test(t) ? 'ust' : /netto/.test(t) ? 'netto' : /endsumme|brutto|gesamtbetrag|zahlbetrag|rechnungsbetrag|zu zahlen|gesamtsumme/.test(t) ? 'brutto' : /\bsumme\b|zwischensumme/.test(t) && !/titel|übertrag|\blos\b/.test(t) ? 'netto' : null;
     if (art && !summen[art]) summen[art] = { seite: z.seite + 1, rahmen: [letzte[0], letzte[1], letzte[2], letzte[3]], wert: letzte[4] };
   }
   const pos = vorschlag.filter((v) => v.art !== 'titel' && v.oz);

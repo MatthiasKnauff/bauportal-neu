@@ -451,18 +451,18 @@ export const rechnung: ObjektModell = {
     { name: 'abzug', titel: 'Abzüge dieser Rechnung (an/aus, nur diese Rechnung)', art: 'text', verborgen: true, grenze: 20000 },
     { name: 'datum', titel: 'Rechnungsdatum', art: 'datum', inListe: true, breite: 110, gruppe: 'Rechnung' },
     { name: 'eingang', spalte: true, titel: 'Eingang', art: 'datum', gruppe: 'Rechnung' },
-    { name: 'betrag', titel: 'Leistungsstand netto, angefordert (kumuliert) in €', art: 'zahl', inListe: true, breite: 140, gruppe: 'Beträge' },
-    { name: 'geprueft', titel: 'Leistungsstand netto, geprüft (kumuliert) in €', art: 'zahl', inListe: true, breite: 140, gruppe: 'Beträge' },
+    { name: 'betrag', titel: 'Leistungsstand netto, angefordert (kumuliert) in €', art: 'zahl', geld: true, inListe: true, breite: 140, gruppe: 'Beträge' },
+    { name: 'geprueft', titel: 'Leistungsstand netto, geprüft (kumuliert) in €', art: 'zahl', geld: true, inListe: true, breite: 140, gruppe: 'Beträge' },
     { name: 'einbehalt', titel: 'Sicherheitseinbehalt in % (leer: wie im LV vereinbart)', art: 'zahl', gruppe: 'Beträge' },
     { name: 'abnahme', titel: 'Abnahme am', art: 'datum', gruppe: 'Beträge', wenn: { art: ['schluss'] } },
-    { name: 'strafe', titel: 'Vertragsstrafe in €', art: 'zahl', gruppe: 'Beträge', wenn: { art: ['schluss'] } },
+    { name: 'strafe', titel: 'Vertragsstrafe in €', art: 'zahl', geld: true, gruppe: 'Beträge', wenn: { art: ['schluss'] } },
     // wie geprüft wird (bisher „Wie prüfen?“): nach Aufmaß (Mengen je Position, kumuliert) oder ohne – dann zählt der geprüfte Betrag
     // bzw. die Zeilen von Hand („rechnungszeile“); Stundenlohnrechnungen immer mit Zeilen (Stundenzettel)
     { name: 'pruefweg', titel: 'Prüfen', art: 'auswahl', optionen: [{ wert: 'aufmass', titel: 'nach Aufmaß' }, { wert: 'rechenweg', titel: 'nach Aufmaß (früher „mit Rechenweg“)', wenn: { pruefweg: ['rechenweg'] } }, { wert: 'ohne', titel: 'ohne Aufmaß (Betrag oder Positionen von Hand)' }], spalte: true, breite: 130, gruppe: 'Prüfung', wenn: { art: ['abschlag', 'schluss', 'nachtrag'] } },
     { name: 'status', titel: 'Stand', art: 'auswahl', inListe: true, breite: 120, gruppe: 'Prüfung', optionen: [{ wert: 'offen', titel: 'offen' }, { wert: 'geprueft', titel: 'geprüft' }, { wert: 'bezahlt', titel: 'bezahlt' }] },
     { name: 'geprueft_am', spalte: true, titel: 'Geprüft am', art: 'datum', gruppe: 'Prüfung' },
     // frei festgesetzter Zahlbetrag (bisher „abweichender Zahlbetrag mit Begründung“): steht in der Rechenleiter, im Prüfblatt und in der Freigabe
-    { name: 'zahlbetrag_hand', spalte: true, titel: 'Zahlbetrag netto, frei festgesetzt in €', art: 'zahl', gruppe: 'Prüfung' },
+    { name: 'zahlbetrag_hand', spalte: true, titel: 'Zahlbetrag netto, frei festgesetzt in €', art: 'zahl', geld: true, gruppe: 'Prüfung' },
     { name: 'hand_grund', titel: 'Begründung des freien Zahlbetrags', art: 'text', gruppe: 'Prüfung' },
     // § 13b UStG (18.12.2026): Bauleistung an eine:n Bauleistende:n – die Umsatzsteuer schuldet der Auftraggeber, die Rechnung ist netto
     { name: 'ust_13b', spalte: true, titel: '§ 13b UStG – Steuerschuld beim Auftraggeber', art: 'ja_nein', gruppe: 'Prüfung' },
@@ -478,7 +478,7 @@ export const rechnung: ObjektModell = {
     { name: 'faellig', spalte: true, titel: 'Zahlung fällig am', art: 'datum', gruppe: 'Prüfung' },
     // tatsächlich gezahlt (wie im bisherigen Bauportal): weniger als freigegeben → die nächste Rechnung holt den Rest nach; Skonto gilt als bezahlt
     { name: 'bezahlt_am', spalte: true, titel: 'Bezahlt am', art: 'datum', kartenBreite: 3, gruppe: 'Zahlung' },
-    { name: 'gezahlt', spalte: true, titel: 'Gezahlt brutto in €', art: 'zahl', kartenBreite: 3, gruppe: 'Zahlung' },
+    { name: 'gezahlt', spalte: true, titel: 'Gezahlt brutto in €', art: 'zahl', geld: true, kartenBreite: 3, gruppe: 'Zahlung' },
     { name: 'notiz', titel: 'Prüfvermerk', art: 'langtext', gruppe: 'Prüfung' },
     { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],

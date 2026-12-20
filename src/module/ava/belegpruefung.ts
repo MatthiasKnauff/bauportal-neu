@@ -3,7 +3,7 @@
 // ✔/✘ je Zeile. Reine Rechnung aus der Abrechnung (freigabe.ts) und den Stellen vom Einlesen – Oberfläche und Prüf-PDF zeichnen dasselbe.
 import type { Anlagequelle, Marke } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
-import { geprueft, standAus, zeilenBis } from './aufmass';
+import { geprueft, nachAufmass, standAus, zeilenBis } from './aufmass';
 import { ozSchluessel } from './aufmasslesen';
 import { BRAUCHT, abrechnungAus, epAus, leistungAus, type Abrechnung } from './freigabe';
 import { UST, bedingungenAus, leiter } from './rechnung';
@@ -24,17 +24,39 @@ export function ausleseVon(r: E): Auslese | null {
 }
 
 /** Summen-Karte (wie bisher): Netto, Umsatzsteuer und Brutto laut Firma gegen die Prüfung – ✔ bis 1 € Abstand, ✘ darüber, ohne erkannte
- *  Summe nichts; dazu der Zahlbetrag netto laut Prüfung (Rechenleiter). Die Stelle führt im Dokument zur Zahl der Firma. */
-export interface Summenzeile { art: 'netto' | 'ust' | 'brutto'; titel: string; firma: number | null; geprueft: number; ok: boolean | null; stelle?: Zahlstelle }
-export function summenKarte(d: Abrechnung, r: E): { zeilen: Summenzeile[]; zahlbetragNetto: number | null } {
-  const A = ausleseVon(r), ep = epAus(d.angebote, d.preise), r2 = (x: number) => Math.round(x * 100) / 100;
-  const netto = r2(leistungAus(d, r, ep)), ust = r.werte.ust_13b === true ? 0 : r2(netto * UST);
-  const G = { netto, ust, brutto: r2(netto + ust) }, T = { netto: 'Netto', ust: r.werte.ust_13b === true ? 'Umsatzsteuer (§ 13b: keine)' : `Umsatzsteuer ${UST * 100} %`, brutto: 'Brutto / Endsumme' };
-  const zeilen = (['netto', 'ust', 'brutto'] as const).map((art): Summenzeile => { const st = A?.summen[art];
-    return { art, titel: T[art], firma: st?.wert ?? null, geprueft: G[art], ok: st ? Math.abs(st.wert - G[art]) <= 1 : null, ...(st ? { stelle: st } : {}) }; });
-  const L = leiter(d.rechnungen, r.id, bedingungenAus(d.lv?.werte, d.angebote.find((x) => x.werte.beauftragt === true)?.werte, (d.zahlungen ?? []).map((z) => z.werte)), (x) => leistungAus(d, x, ep));
-  return { zeilen, zahlbetragNetto: L.find((x) => x.titel === 'Zahlbetrag netto')?.betrag ?? null };
+ *  Summe nichts; Umsatzsteuer und Endsumme dürfen auch nach der Rechenleiter gerechnet sein (summenSoll); dazu der Zahlbetrag netto laut Prüfung. Die Stelle führt im Dokument zur Zahl der Firma. */
+export interface Summenzeile { art: 'netto' | 'ust' | 'brutto'; titel: string; firma: number | null; geprueft: number | null; ok: boolean | null; stelle?: Zahlstelle }
+export function summenKarte(d: Abrechnung, r: E): { zeilen: Summenzeile[]; zahlbetragNetto: number | null; begonnen: boolean } {
+  const A = ausleseVon(r), S = summenSoll(d, r), los = begonnen(d, r);
+  const T = { netto: 'Netto', ust: r.werte.ust_13b === true ? 'Umsatzsteuer (§ 13b: keine)' : `Umsatzsteuer ${UST * 100} %`, brutto: 'Brutto / Endsumme' };
+  const zeilen = (['netto', 'ust', 'brutto'] as const).map((art): Summenzeile => { const st = A?.summen[art], t = st ? treffer(S[art], st.wert) : null;
+    return { art, titel: T[art], firma: st?.wert ?? null, geprueft: los ? t ?? S[art][0]! : null, ok: st && los ? t != null : null, ...(st ? { stelle: st } : {}) }; });
+  return { zeilen, zahlbetragNetto: los ? S.zahlbetragNetto : null, begonnen: los };
 }
+
+/** Hat die Prüfung begonnen? Abgeschlossen, ohne Aufmaß geprüft oder mindestens eine Position aufgemessen – vorher bleiben die Summen
+ *  der Firma stehen, wie die Zahlen einer Position, die noch niemand angefasst hat (○). */
+function begonnen(d: Abrechnung, r: E): boolean {
+  if (geprueft(r) || !nachAufmass(r)) return true;
+  const stand = standAus(zeilenBis(d.aufmass, d.rechnungen, r));
+  return d.positionen.some((q) => stand.has(q.id));
+}
+
+/** Was die Summen der Firma sein dürfen (wie bisher): Netto = Leistungsstand; Umsatzsteuer und Endsumme entweder nach der Rechenleiter
+ *  (nach Einbehalt und bisherigen Zahlungen – so rechnen Abschlagsrechnungen) oder auf den ganzen Leistungsstand. Der erste Wert ist der
+ *  geprüfte, den die Korrektur zeigt. */
+function summenSoll(d: Abrechnung, r: E): Record<'netto' | 'ust' | 'brutto', number[]> & { zahlbetrag: number | null; zahlbetragNetto: number | null } {
+  const ep = epAus(d.angebote, d.preise), r2 = (x: number) => Math.round(x * 100) / 100;
+  const netto = r2(leistungAus(d, r, ep)), ust = r.werte.ust_13b === true ? 0 : r2(netto * UST);
+  const L = leiter(d.rechnungen, r.id, bedingungenAus(d.lv?.werte, d.angebote.find((x) => x.werte.beauftragt === true)?.werte, (d.zahlungen ?? []).map((z) => z.werte)), (x) => leistungAus(d, x, ep));
+  const wert = (t: (s: string) => boolean) => L.find((x) => t(x.titel))?.betrag ?? null;
+  const lUst = wert((t) => t.startsWith('+ Umsatzsteuer')), zahlbetrag = wert((t) => t === 'Zahlbetrag'), aus = wert((t) => t === 'Auszahlung an die Firma');
+  const je = (...w: (number | null)[]) => [...new Set(w.filter((x): x is number => x != null))];
+  return { netto: [netto], ust: je(lUst, ust), brutto: je(aus, zahlbetrag, r2(netto + ust)), zahlbetrag: zahlbetrag ?? L.filter((x) => x.summe).at(-1)?.betrag ?? null,
+    zahlbetragNetto: wert((t) => t === 'Zahlbetrag netto') };
+}
+/** Der Sollwert, zu dem die Zahl der Firma passt (bis 1 € Abstand) – null: keiner. */
+const treffer = (soll: number[], firma: number) => soll.find((x) => Math.abs(x - firma) <= 1) ?? null;
 
 /** Korrekturen und Prüfzeichen einer Rechnung im Dokument der Firma. */
 export function pruefMarken(d: Abrechnung, r: E): { korrekturen: Korrektur[]; zeichen: Zeichen[]; auto: Zeichen[] } {
@@ -60,15 +82,14 @@ export function pruefMarken(d: Abrechnung, r: E): { korrekturen: Korrektur[]; ze
     const zz = [s.menge, s.ep, s.gp].filter(Boolean) as Rahmen[], y = zz.length ? (zz[0]![1] + zz[0]![3]) / 2 : (s.zeile[1] + s.zeile[3]) / 2;
     zeichen.push({ seite: s.seite, x: Math.min(0.985, Math.max(s.zeile[2], ...zz.map((z) => z[2])) + 0.012), y, ok: !hier.length });
   }
-  const netto = Math.round(leistungAus(d, r, ep) * 100) / 100;
-  if (A.summen.netto && !gleich(A.summen.netto.wert, netto)) korrekturen.push({ seite: A.summen.netto.seite, rahmen: A.summen.netto.rahmen, text: geld(netto), summe: true });
+  // Summen der Firma, die zu keinem Sollwert passen: durchgestrichen, darüber der geprüfte Wert (wie bisher) – erst, wenn geprüft wird
+  if (!begonnen(d, r)) return { korrekturen, zeichen: zeichenMitHaken(zeichen, hakenVon(r), ohneAuto(r)), auto: zeichen };
+  const S = summenSoll(d, r);
+  for (const art of ['netto', 'ust', 'brutto'] as const) { const st = A.summen[art];
+    if (st && treffer(S[art], st.wert) == null) korrekturen.push({ seite: st.seite, rahmen: st.rahmen, text: geld(S[art][0]!), summe: true }); }
   // unten: Zahlbetrag lt. Prüfung (die Rechenleiter der Rechnung)
   const unten = A.summen.brutto ?? A.summen.ust ?? A.summen.netto;
-  if (unten) {
-    const L = leiter(d.rechnungen, r.id, bedingungenAus(d.lv?.werte, d.angebote.find((x) => x.werte.beauftragt === true)?.werte, (d.zahlungen ?? []).map((z) => z.werte)), (x) => leistungAus(d, x, ep));
-    const z = L.find((x) => x.titel === 'Zahlbetrag') ?? L.filter((x) => x.summe).at(-1);
-    if (z) korrekturen.push({ seite: unten.seite, rahmen: [Math.max(0, unten.rahmen[0] - 0.3), unten.rahmen[3] + 0.006, unten.rahmen[2], unten.rahmen[3] + 0.03], text: `Zahlbetrag lt. Prüfung: ${geld(z.betrag)} €`, summe: true, ohneStrich: true });
-  }
+  if (unten && S.zahlbetrag != null) korrekturen.push({ seite: unten.seite, rahmen: [Math.max(0, unten.rahmen[0] - 0.3), unten.rahmen[3] + 0.006, unten.rahmen[2], unten.rahmen[3] + 0.03], text: `Zahlbetrag lt. Prüfung: ${geld(S.zahlbetrag)} €`, summe: true, ohneStrich: true });
   return { korrekturen, zeichen: zeichenMitHaken(zeichen, hakenVon(r), ohneAuto(r)), auto: zeichen };
 }
 

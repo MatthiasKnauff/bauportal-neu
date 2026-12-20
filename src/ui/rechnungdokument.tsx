@@ -128,10 +128,10 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
             <Show when={ausleseVon(p.r)?.ocr}> Scan: ohne errechnete Zeichen – die Texterkennung ist dafür zu unsicher; von Hand abhaken geht.</Show></p>
         </Show>
         <Show when={ausleseVon(p.r)}>
-          <table class="karten-tabelle re-summen"><caption><b>Summen</b> <span class="still-text klein-text">laut Firma gegen die Prüfung{summen().zeilen.some((z) => z.stelle) ? '' : ' – im Dokument nicht erkannt'}</span></caption>
+          <table class="karten-tabelle re-summen"><caption><b>Summen</b> <span class="still-text klein-text">laut Firma gegen die Prüfung{summen().zeilen.some((z) => z.stelle) ? '' : ' – im Dokument nicht erkannt'}{summen().begonnen ? '' : ' – noch nichts aufgemessen'}</span></caption>
             <thead><tr><th /><th class="rechts">lt. Firma</th><th class="rechts">geprüft</th><th /></tr></thead>
             <tbody><For each={summen().zeilen}>{(z) => <tr classList={{ zeigbar: !!z.stelle }} title={z.stelle ? 'im Dokument zeigen' : undefined} onClick={() => z.stelle && setZeigen({ seite: z.stelle.seite, rahmen: z.stelle.rahmen })}>
-              <td>{z.titel}</td><td class="rechts">{z.firma == null ? '–' : geld(z.firma)}</td><td class="rechts">{geld(z.geprueft)}</td>
+              <td>{z.titel}</td><td class="rechts">{z.firma == null ? '–' : geld(z.firma)}</td><td class="rechts">{z.geprueft == null ? '–' : geld(z.geprueft)}</td>
               <td class="re-summen-ok" classList={{ gut: z.ok === true, schlecht: z.ok === false }}>{z.ok == null ? '' : z.ok ? '✔' : '✘'}</td></tr>}</For>
               <Show when={summen().zahlbetragNetto != null}><tr><td colspan="2" class="still-text">Zahlbetrag netto lt. Prüfung</td><td class="rechts"><b>{geld(summen().zahlbetragNetto!)}</b></td><td /></tr></Show></tbody></table>
         </Show>

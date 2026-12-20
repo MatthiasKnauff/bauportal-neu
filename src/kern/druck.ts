@@ -429,7 +429,7 @@ export function feldtext(f: Feld, w: Wert | undefined, verweis: (ziel: string, i
   if (f.art === 'datum') { const t = String(w); return t ? `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}` : ''; }
   if (f.art === 'zeitpunkt') { const d = new Date(String(w)); return String(w) && !Number.isNaN(d.getTime()) ? d.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ' ·') : ''; }
   if (f.art === 'verweis') return verweis(f.ziel!, String(w));
-  if (typeof w === 'number') return w.toLocaleString('de', { maximumFractionDigits: 3, useGrouping: f.name !== 'nummer' });
+  if (typeof w === 'number') return f.geld ? w.toLocaleString('de', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : w.toLocaleString('de', { maximumFractionDigits: 3, useGrouping: f.name !== 'nummer' });
   return String(w);
 }
 
