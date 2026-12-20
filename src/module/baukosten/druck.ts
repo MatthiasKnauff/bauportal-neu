@@ -5,9 +5,8 @@ import type { DruckTabelle, Druckquelle, Hole } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { STUFEN } from './beipackzettel';
 import { ZIEL_QUELLE, einstellungen, kostenzeilen, rechnen, standLesen, type Ansatz, type Ergebnis } from './rechnen';
-import { euro0 } from '../../kern/werttext';
+import { euro0, prozentText as pz } from '../../kern/werttext';
 
-const pz = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
 const zahl = (v: number, n = 2) => v.toLocaleString('de-DE', { maximumFractionDigits: n });
 
 /** Die Rechnung einer Kostenermittlung aus dem, was die Druckquelle geholt hat. */

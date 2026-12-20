@@ -37,11 +37,10 @@ import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { geltendeVersion, projektId } from './projekt';
 import { excelMetaLesen, type Befund } from '../module/baukosten/exceleinlesen';
 import { Befunde, excelEinlesen, kgName } from './kostenexcel';
-import { euro0, projektTitel } from '../kern/werttext';
+import { euro0, projektTitel, prozentText as pz } from '../kern/werttext';
 import { Knopfreihe } from './baukasten/knopfreihe';
 import { Haken } from './baukasten/haken';
 
-const pz = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
 const BAND = { gruen: ['im Ziel', 'gut'], gelb: ['am Rand des Ziels', 'warn'], rot: ['außerhalb des Ziels', 'gefahr'] } as const;
 
 /** Kostenstand für die Bauherr:in (Partnerportal): Kostengruppen 1. Ebene wie bisher, dazu Unvorhergesehenes, Baunebenkosten und die Summen. */

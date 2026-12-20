@@ -19,12 +19,13 @@ import { groesse } from './ordnerfenster';
 import { xlsxSchreiben } from '../kern/xlsx';
 import { projektTitel, nachNummer } from '../kern/werttext';
 import { FUND_ARTEN, type Ergebnis, type Fund, type FundArt, type Zeitraum } from '../module/dateien/ablagepruefung';
+import { zeitBerlin } from '../kern/datum';
 
 interface Antwort {
   stand: { laeuft: boolean; start: string; prozent: number; text: string; dateien: number; fehler: string; halt: boolean };
   ergebnis: Ergebnis | null; /** Stand der Vorabsuche ('' = keine) */ vorab: string; ok: string[]; /** Ordner, die bewusst kein Projekt sind */ keinProjekt?: string[]; erledigt: string[]; zurueck: number; ausfuehren: boolean;
 }
-const zeitText = (z: string) => (z ? new Date(z).toLocaleString('de', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+const zeitText = (z: string) => zeitBerlin(z, true);
 const tag = (z: string) => (z ? new Date(z).toLocaleDateString('de') : '');
 const explorer = (p: string) => p.replace(/\//g, '\\');
 const ARTEN = Object.keys(FUND_ARTEN) as FundArt[];

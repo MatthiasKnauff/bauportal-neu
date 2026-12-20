@@ -17,6 +17,7 @@ import { SICHERUNGSZIEL_ID, SICHERUNG_ONEDRIVE_ID } from '../module/verwaltung/b
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Rahmen } from './baukasten/rahmen';
 import { groesse } from './ordnerfenster';
+import { zeitBerlin } from '../kern/datum';
 
 interface Sicherung { name: string; zeit: string; art: 'auto' | 'manuell' | 'vor'; groesse: number }
 interface Stand { liste: Sicherung[]; wartet: boolean; fehler: string; ordner: boolean; zurueck: { wartet: string; fertig: string; fehler: string } }
@@ -27,7 +28,7 @@ const VON_TEXT: Record<Von, string> = { haus: '', aussen: ', von außer Haus', o
 const [zurueckWahl, setZurueckWahl] = createSignal<{ x: Sicherung; von: Von } | null>(null);
 const [loeschWahl, setLoeschWahl] = createSignal<Sicherung | null>(null);
 interface Aussen { an: boolean; name: string; zeit: string; fehler: string; ziel: string; testserver: boolean }
-const zeitText = (z: string) => new Date(z).toLocaleString('de', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const zeitText = (z: string) => zeitBerlin(z, true);
 
 export function Datensicherung() {
   // Baustein vomServer: ein Ladefehler (z. B. während der Server nach dem Zurückspielen neu startet) wird gemeldet statt als Fehler der Seite

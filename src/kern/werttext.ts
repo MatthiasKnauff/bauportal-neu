@@ -93,6 +93,8 @@ export const projektTitel = (w: { nummer?: unknown; name?: unknown } | null | un
 export const projektNummer = (w: { nummer?: unknown } | null | undefined): string => (mitNummer ? textVon(w?.nummer) : '');
 /** ganze Euro mit Tausenderpunkt: „12.500 €“ */
 export const euro0 = (n: number | null | undefined, leer = '–'): string => (n == null || !Number.isFinite(n) ? leer : `${Math.round(n).toLocaleString('de-DE')} €`);
+/** Prozent mit höchstens einer Nachkommastelle („12,5 %“) – Baukosten und Honorar */
+export const prozentText = (v: number): string => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
 /** Betrag mit Cent: „1.234,50“ – ohne Betrag „leer“ */
 export const geld = (n: number | null | undefined, leer = ''): string => (n == null || !Number.isFinite(n) ? leer : n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 /** Betrag mit Cent und €: „1.234,50 €“ – ohne Betrag „leer“ (ab Werk „–“). Einmal hier statt je Datei (Prüfung 07.12.2026). */
