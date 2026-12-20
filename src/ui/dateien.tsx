@@ -343,9 +343,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
                 <For each={[...ARTEN.map(([k, t]) => [k, t] as const), ['andere', 'Sonstige'] as const].filter(([k]) => artZahl()[k])}>{([k, t]) =>
                   <button type="button" class="chip" classList={{ aktiv: art() === k }} onClick={() => artWahl(k)}>{ART_ZEICHEN[k]} {t} <small>{artZahl()[k]}</small></button>}</For>
                 <Knopfreihe segment klein titel="Zeitraum" optionen={ZEITEN.map(([k, t]) => ({ wert: k, titel: t }))} wert={zeitraum()} onWert={zeitWahl} />
-<Show when={!handy()}>                <div class="auswahl segment klein al-gr" role="radiogroup" aria-label="Größe">
-                  <button type="button" role="radio" aria-checked={form() === 'liste'} classList={{ aktiv: form() === 'liste' }} onClick={() => setForm('liste')}>☰ Liste</button>
-                  <For each={GROESSEN}>{(g) => <button type="button" role="radio" aria-checked={form() === g.form} classList={{ aktiv: form() === g.form }} title={g.titel} onClick={() => setForm(g.form)}>{g.form.toUpperCase()}</button>}</For></div></Show>
+<Show when={!handy()}>                <Knopfreihe segment klein titel="Größe" optionen={[{ wert: 'liste', titel: '☰ Liste' }, ...GROESSEN.map((g) => ({ wert: g.form, titel: g.form.toUpperCase(), hinweis: g.titel }))]} wert={form()} onWert={(w) => setForm(w as Form)} /></Show>
                 <span class="al-stand"><span class="zaehler">{`${treffer().length === alle().length ? alle().length : `${treffer().length} von ${alle().length}`} Dateien${daten()!.abgeschnitten ? ' – sehr viele, nicht alle eingelesen' : ''}${standText()}`}</span>
                   <button type="button" class="link-knopf" title="Die Liste wird mit dem Abgleich regelmäßig eingelesen – hier jetzt neu lesen" onClick={() => void laden(true)}>Neu einlesen</button></span>
               </div>

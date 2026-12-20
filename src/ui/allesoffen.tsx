@@ -39,6 +39,7 @@ import { postfachLesen, setNeuWahlOffen, todosEinlesen, vorgangAnlegen } from '.
 import { datumKurz as kurz, heuteIso as heute, datumPlus, datumText, tagVonZeit } from '../kern/datum';
 import { POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { fensterNebenan } from './baukasten/kartenrahmen';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 
 /** Die Zu-tun-Regeln, wie sie für mich gelten (Büro, dann meine Abweichungen). */
@@ -401,13 +402,11 @@ export function AllesOffen(p: Mitte): JSX.Element {
     <div class="alles-offen">
       <div class="nv-kopf">
         {/* der Umschalter Projekt/Alle steht vorn: die Filter dahinter werden mit der Wahl mehr oder weniger – er springt so nicht weg (08.12.2026) */}
-        <div class="auswahl segment klein ao-umfang" role="radiogroup" aria-label="Welche Projekte">
-          <Show when={projektId()}><button type="button" role="radio" aria-checked={nurProjekt()} classList={{ aktiv: nurProjekt() }} onClick={() => umfangSetzen('projekt')}>{String(sicht.projekt?.[projektId()!]?.werte.nummer || verweisname('projekt', projektId()!))}</button></Show>
-          <button type="button" role="radio" aria-checked={wirksam() === 'meine'} classList={{ aktiv: wirksam() === 'meine' }} title="Vorschläge aus den Projekten, an denen du mitarbeitest – deine To-dos alle" onClick={() => umfangSetzen('meine')}>Meine Projekte</button>
-          <button type="button" role="radio" aria-checked={umfang() === 'alle'} classList={{ aktiv: umfang() === 'alle' }} onClick={() => umfangSetzen('alle')}>Alle Projekte</button></div>
-        <Show when={filterWahl().length > 1}><div class="auswahl klein" role="radiogroup" aria-label="Was zeigen">   {/* nur „Alle“ – nichts zu wählen */}
-          <For each={filterWahl()}>{(f) => <button type="button" role="radio" aria-checked={aktiv() === f.k} classList={{ aktiv: aktiv() === f.k }}
-            onClick={() => { setFilter(f.k); merken('post.offen.filter', f.k); }}>{f.titel} {imUmfang().filter((x) => passtFilter(x, f.k)).length}</button>}</For></div></Show>
+        <Knopfreihe segment klein titel="Welche Projekte" wert={wirksam()} onWert={(w) => umfangSetzen(w as Umfang)} optionen={[
+          ...(projektId() ? [{ wert: 'projekt', titel: String(sicht.projekt?.[projektId()!]?.werte.nummer || verweisname('projekt', projektId()!)) }] : []),
+          { wert: 'meine', titel: 'Meine Projekte', hinweis: 'Vorschläge aus den Projekten, an denen du mitarbeitest – deine To-dos alle' }, { wert: 'alle', titel: 'Alle Projekte' }]} />
+        <Show when={filterWahl().length > 1}><Knopfreihe klein titel="Was zeigen" optionen={filterWahl().map((f) => ({ wert: f.k, titel: `${f.titel} ${imUmfang().filter((x) => passtFilter(x, f.k)).length}` }))} wert={aktiv()}
+          onWert={(w) => { setFilter(w as Parameters<typeof setFilter>[0]); merken('post.offen.filter', w); }} /></Show>
       </div>
       <div class="ao-zwei" classList={{ 'ao-je-projekt': jeProjekt() }} style={{ '--vorschlag-b': `${vorschlagB()}px` }}>
         <section class="ao-spalte" classList={{ ziel: zielLinks() }} aria-label="Vorschläge"

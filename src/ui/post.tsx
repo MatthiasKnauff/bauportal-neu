@@ -417,9 +417,8 @@ export function PostVerlauf(p: Mitte & { festArt?: VerlaufArt; mailZeigen?: (z: 
   return (
     <div class="post-verlauf">
       <div class="nv-kopf">
-        <div class="auswahl segment klein ao-umfang" role="radiogroup" aria-label="Welche Projekte">
-          <button type="button" role="radio" aria-checked={!alleProjekte()} classList={{ aktiv: !alleProjekte() }} onClick={() => { setAlleProjekte(false); merken('post.verlauf.alle', false); }}>{String(sicht.projekt?.[projekt()]?.werte.nummer || verweisname('projekt', projekt()))}</button>
-          <button type="button" role="radio" aria-checked={alleProjekte()} classList={{ aktiv: alleProjekte() }} onClick={() => { setAlleProjekte(true); merken('post.verlauf.alle', true); }}>Alle Projekte</button></div>
+        <Knopfreihe segment klein titel="Welche Projekte" optionen={[{ wert: 'projekt', titel: String(sicht.projekt?.[projekt()]?.werte.nummer || verweisname('projekt', projekt())) }, { wert: 'alle', titel: 'Alle Projekte' }]}
+          wert={alleProjekte() ? 'alle' : 'projekt'} onWert={(w) => { setAlleProjekte(w === 'alle'); merken('post.verlauf.alle', w === 'alle'); }} />
         <Show when={!p.festArt}><Knopfreihe klein titel="Was zeigen" optionen={VERLAUF_ARTEN.map((a) => ({ wert: a.k, titel: `${a.titel} ${zeilen().filter((z) => passt(z, a.k)).length}` }))} wert={art()} onWert={(w) => setArt(w as typeof VERLAUF_ARTEN[number]['k'])} /></Show>
         <label class="vr-nur"><input type="checkbox" checked={nurMeine()} onChange={(e) => setNurMeine(e.currentTarget.checked)} /> nur meine</label>
         <input type="search" class="nv-such" placeholder="Firma, Betreff, Art …" aria-label="Im Verlauf suchen" value={such()} onInput={(e) => setSuch(e.currentTarget.value)} />

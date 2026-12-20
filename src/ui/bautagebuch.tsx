@@ -35,6 +35,7 @@ import { handy } from './unterbau/geraet';
 import { bauherrVon, projektId, setProjektId } from './projekt';
 import { heuteIso as heute } from '../kern/datum';
 import { merkenText as merke, holenText as hole } from './unterbau/speicher';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 /** Berichte nach Datum und Nummer – aufsteigend (Ausdruck mehrerer) oder neueste zuerst (Liste, Wahl, Aufschlagen). */
 const folge = (a: Zeile, b: Zeile) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')) || Number(a.werte.nummer ?? 0) - Number(b.werte.nummer ?? 0);
@@ -721,10 +722,7 @@ function MehrereDrucken(p: { bericht: Zeile; ausdruck: string; zu: () => void })
     <Dialog titel="Mehrere Berichte drucken" onAbbrechen={p.zu}
       knoepfe={<><button class="knopf" onClick={p.zu}>Abbrechen</button><button class="knopf haupt" disabled={!ids().length} onClick={weiter}>Weiter zur Vorschau</button></>}>
       <div class="formular">
-        <div class="auswahl segment" role="radiogroup" aria-label="Welche Berichte">
-          <For each={[['zeit', 'Zeitraum'], ['alle', 'Alle Berichte des Projekts']] as const}>{([k, t]) =>
-            <button type="button" role="radio" aria-checked={art() === k} classList={{ aktiv: art() === k }} onClick={() => setArt(k)}>{t}</button>}</For>
-        </div>
+        <Knopfreihe segment titel="Welche Berichte" optionen={[{ wert: 'zeit', titel: 'Zeitraum' }, { wert: 'alle', titel: 'Alle Berichte des Projekts' }]} wert={art()} onWert={(w) => setArt(w as 'zeit' | 'alle')} />
         <Show when={art() === 'zeit'}>
           <div class="reihe"><FeldEingabe feld={datumFeld('von', 'von')} wert={von()} onWert={setVon} /><FeldEingabe feld={datumFeld('bis', 'bis')} wert={bis()} onWert={setBis} /></div>
         </Show>

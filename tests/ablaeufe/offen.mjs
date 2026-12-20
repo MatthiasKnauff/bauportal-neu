@@ -26,10 +26,10 @@ const liste = a.locator('.alles-offen');
 await liste.waitFor();
 // Vorgabe für alle (Wunsch 10.12.2026): Nach Projekten (Vorschläge links, To-dos in Kästen je Projekt); seit 12.12.2026 „Meine Projekte“ – Vorschläge nur aus eigenen Projekten
 { const ml = a.getByRole('toolbar', { name: 'Menüleiste' });
-  ok(await ml.getByRole('button', { name: 'Nach Projekten' }).getAttribute('aria-pressed') === 'true' && await liste.locator('.ao-umfang').getByRole('radio', { name: 'Meine Projekte' }).getAttribute('aria-checked') === 'true'
+  ok(await ml.getByRole('button', { name: 'Nach Projekten' }).getAttribute('aria-pressed') === 'true' && await liste.getByRole('radiogroup', { name: 'Welche Projekte' }).getByRole('radio', { name: 'Meine Projekte' }).getAttribute('aria-checked') === 'true'
     && await liste.locator('.ao-zwei.ao-je-projekt').count() === 1, 'ab Werk: Meine Projekte, Nach Projekten');
   // die Prüfungen unten gehen von der Liste des gewählten Projekts ohne Kästen aus – wie eine Person, die das umgestellt hat
-  await ml.getByRole('button', { name: 'Nach Projekten' }).click(); await liste.locator('.ao-umfang [role="radio"]').first().click(); await a.waitForTimeout(400); }
+  await ml.getByRole('button', { name: 'Nach Projekten' }).click(); await liste.getByRole('radiogroup', { name: 'Welche Projekte' }).getByRole('radio').first().click(); await a.waitForTimeout(400); }
 const zeile = (t) => liste.locator('.ao-zeile').filter({ hasText: t });
 ok(await zeile('Riss in der Wand').count() === 1, 'Mangel aus dem Bautagebuch steht da');
 ok(/Musterprojekt/.test(await zeile('Riss in der Wand').locator('.ao-projekt-klein').innerText()), 'Projekt klein über Art und Titel – auch mit gewähltem Projekt (05.12.2026)');
@@ -117,7 +117,7 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
   await dt.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300); }
 { const [dl] = await Promise.all([a.waitForEvent('download'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Excel' }).click()]);
   ok(/^Alles offen .*\.xlsx$/.test(dl.suggestedFilename()), 'Excel: ' + dl.suggestedFilename()); }
-ok(await a.locator('.ao-umfang [role="radio"]').count() === 3, 'Umschalter „Projekt | Meine Projekte | Alle Projekte“ statt Haken');
+ok(await a.getByRole('radiogroup', { name: 'Welche Projekte' }).getByRole('radio').count() === 3, 'Umschalter „Projekt | Meine Projekte | Alle Projekte“ statt Haken');
 // Suchen in der Menüleiste
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByLabel('Suchen').fill('Riss'); await a.waitForTimeout(300);
 ok(await liste.locator('.ao-zeile').count() === 1, 'Suchen in der Menüleiste sucht in der Liste');
@@ -172,7 +172,7 @@ ok(await zeile('Riss in der Wand').count() === 0, 'erledigter Mangel ist weg');
   // Drag & Drop in einen anderen Projekt-Kasten ändert das Projekt der To-do (nur eigene, nicht aus einem Vorschlag)
   const zweite = crypto.randomUUID();   // eine To-do ohne Projekt – gibt den zweiten Kasten
   await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('aufgabe', 'anlegen', zweite, { titel: 'Ohne-Projekt-Aufgabe', personen: ich.id, von: ich.id })] } }); await a.waitForTimeout(800);
-  const alleProjekte = a.locator('.ao-umfang').getByRole('radio', { name: 'Alle Projekte' });
+  const alleProjekte = a.getByRole('radiogroup', { name: 'Welche Projekte' }).getByRole('radio', { name: 'Alle Projekte' });
   if (await alleProjekte.count()) { await alleProjekte.click(); await a.waitForTimeout(300); }
   if (await a.locator('.alles-offen .ao-kasten').count() >= 2) {
     const vorher = ((await S()).aufgabe ?? []).find((x) => x.werte.titel === 'Kasten-Aufgabe')?.werte.projekt;
@@ -185,7 +185,7 @@ ok(await zeile('Riss in der Wand').count() === 0, 'erledigter Mangel ist weg');
   await a.locator('.alles-offen .ao-zeile', { hasText: 'Kasten-Aufgabe' }).locator('.ao-inhalt').dblclick();
   { const d = a.getByRole('dialog').filter({ hasText: 'Kasten-Aufgabe' }); await d.getByRole('button', { name: 'Löschen' }).click(); await a.waitForTimeout(500); }
   ok(((await S()).aufgabe ?? []).find((x) => x.werte.titel === 'Kasten-Aufgabe')?.geloescht === true && await a.getByRole('dialog').count() === 0, 'To-do im Fenster gelöscht');
-  if (await alleProjekte.count()) { await a.locator('.ao-umfang').getByRole('radio').first().click(); await a.waitForTimeout(300); }
+  if (await alleProjekte.count()) { await a.getByRole('radiogroup', { name: 'Welche Projekte' }).getByRole('radio').first().click(); await a.waitForTimeout(300); }
   await leiste.getByRole('button', { name: 'Nach Projekten' }).click(); await leiste.getByRole('button', { name: 'Erledigte' }).click(); await a.waitForTimeout(300);
 }
 console.log(`     Haken: ${dauer} ms`);
