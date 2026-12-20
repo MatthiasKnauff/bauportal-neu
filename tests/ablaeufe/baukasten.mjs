@@ -108,7 +108,11 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
   const o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
   const neu = (o.lv ?? []).filter((x) => !x.geloescht).length - lvVor, pos = (o.lv_position ?? []).filter((x) => !x.geloescht && String(x.werte.quelle ?? '').startsWith('modell|') && x.werte.art === 'normal');
   ok(neu === n && pos.length >= n, `${neu} LVs angelegt, ${pos.length} Positionen aus dem Modell`);
-  ok(new Set(pos.map((x) => x.werte.lv)).size === n, 'jede Position in genau einem LV ihres Leistungsbereichs'); }
+  ok(new Set(pos.map((x) => x.werte.lv)).size === n, 'jede Position in genau einem LV ihres Leistungsbereichs');
+  // Schätzpreise gleich beim Aufteilen (Entscheidung 20.12.2026)
+  await a.waitForTimeout(2500);
+  const o2 = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte, mitEp = (o2.lv_position ?? []).filter((x) => !x.geloescht && pos.some((p) => p.id === x.id) && x.werte.ep != null && x.werte.ep !== '');
+  ok(mitEp.length > 0, `Schätzpreise gleich mit: ${mitEp.length} von ${pos.length} Positionen haben einen EP`); }
 // ↩ ins Gebäudemodell (Wunsch 05.12.2026): im LV eine andere Katalog-Position eingesetzt – der Pfeil gibt sie an die Schicht zurück
 { let o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
   const offen = await a.locator('.lvt-zeile[data-id]:not(.titel)').first().getAttribute('data-id');

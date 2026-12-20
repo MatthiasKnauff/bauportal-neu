@@ -13,6 +13,7 @@ import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abglei
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { nachNummer } from '../kern/werttext';
+import { ohnePreis, schaetzpreiseSuchen } from './schaetzpreis';
 
 /** Je LV aus dem Modell: Leistungen im Block, Titel nach Kostengruppe – ein LV je Leistungsbereich braucht keinen Titel je Bereich. */
 const GLIEDERUNG = gliederungText({ bloecke: 'leistung', ebenen: 'gliederung', titel: 'kg' });
@@ -84,7 +85,14 @@ export function aufteilenAnlegen(projekt: string): Aufteilen {
     }
     if (!befehle.length) { hinweis('Nichts Neues – alles Gewählte steht schon in den LVs.'); return []; }
     ausfuehrenMehrere(befehle, 'Gebäudemodell auf LVs aufteilen');
-    hinweis(`${pos} ${pos === 1 ? 'Position' : 'Positionen'} auf ${betroffen.length} ${betroffen.length === 1 ? 'LV' : 'LVs'} verteilt.`);
+    const verteilt = `${pos} ${pos === 1 ? 'Position' : 'Positionen'} auf ${betroffen.length} ${betroffen.length === 1 ? 'LV' : 'LVs'} verteilt`;
+    // Schätzpreise gleich mit (Entscheidung 20.12.2026) – eindeutige aus den Baudaten; wo mehrere passen, wählt man im LV über „Schätzpreise“
+    const ohne = betroffen.flatMap((l) => positionenVon(l)).filter(ohnePreis);
+    if (!ohne.length) { hinweis(`${verteilt}.`); return betroffen; }
+    void schaetzpreiseSuchen(ohne).then((r) => {
+      if (r.gesetzt.length) ausfuehrenMehrere(r.gesetzt.map((x) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: x.id, werte: x.werte })), 'Schätzpreise aus den Baudaten');
+      hinweis(`${verteilt} – ${r.gesetzt.length} von ${ohne.length} mit Schätzpreis${r.offen.length ? `, für ${r.offen.length} im LV unter „Schätzpreise“ wählen` : ''}.`);
+    }, (e: unknown) => hinweis(`${verteilt}. Schätzpreise: ${(e as Error).message}`, { art: 'fehler' }));
     return betroffen;
   };
   return { gruppen, ziel, setZiel: (g, z) => setWahl({ ...wahl(), [g]: z }), ausfuehren };

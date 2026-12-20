@@ -11,6 +11,8 @@ import { holen } from './unterbau/speicher';
 import { ruf } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
+import { istHinweis } from '../kern/lvarten';
+import { istZuschlag } from '../module/ava/rechnung';
 
 export const schaetzPreisart = (): Preisart => { const a = holen<{ preisart?: Preisart }>('bp.kopierquelle', {}).preisart; return a && a in PREISART && a !== 'aus' ? a : 'mittel'; };
 
@@ -23,6 +25,8 @@ export async function kandidatenSuchen(kurz: string, einheit: string): Promise<(
 }
 
 export type Gesetzt = { id: string; werte: Werte }[];
+/** Braucht diese Position einen Schätzpreis? Eine echte Position (kein Hinweis, kein Zuschlag) mit Kurztext und ohne EP – im LV und beim Aufteilen gleich. */
+export const ohnePreis = (q: { werte: Werte }): boolean => !istHinweis(q.werte.art) && !istZuschlag(q.werte.art) && (q.werte.ep == null || q.werte.ep === '') && !!String(q.werte.kurztext ?? '').trim();
 export type Offen = { id: string; oz: string; kurz: string; einheit: string; kandidaten: (Kandidat & { ep: number | null })[] };
 /** Schätzpreise für Positionen: automatisch, wo ein Treffer ab 60 % da ist (gesetzt), die übrigen mit Kandidaten zurück (zur Wahl). */
 export async function schaetzpreiseSuchen(pos: { id: string; werte: Werte }[]): Promise<{ gesetzt: Gesetzt; offen: Offen[] }> {

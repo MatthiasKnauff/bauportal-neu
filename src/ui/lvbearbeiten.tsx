@@ -61,7 +61,7 @@ import { ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { LvArchiv, LvMarkiertLeiste, lvMarkierung } from './lvliste';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { SchaetzpreisFenster, schaetzpreiseSuchen, type Gesetzt, type Offen } from './schaetzpreis';
+import { SchaetzpreisFenster, schaetzpreiseSuchen, type Gesetzt, type Offen, ohnePreis } from './schaetzpreis';
 import { schaetzHerkunft, schaetzText } from '../module/kataloge/schaetzpreis';
 import { bezugMoeglich, istHinweis, istText } from '../kern/lvarten';
 import { lvVergleich } from '../kern/oz';
@@ -603,8 +603,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     if (herkunftLesen(werte.herkunft)?.art !== 'netz') void schaetzenFuer(ids);   // markierter Text: ohne Herkunft, auch er bekommt einen Schätzpreis
   };
   const schaetzpreise = async () => {
-    const ohne = zeilen().filter((z) => !z.titel).map((z) => nachId(z.id)).filter((q): q is Zeile => !!q && !istHinweis(q.werte.art) && !istZuschlag(q.werte.art)
-      && (q.werte.ep == null || q.werte.ep === '') && !!String(q.werte.kurztext ?? '').trim());
+    const ohne = zeilen().filter((z) => !z.titel).map((z) => nachId(z.id)).filter((q): q is Zeile => !!q && ohnePreis(q));
     if (!ohne.length) { hinweis('Alle Positionen dieses LV haben schon einen Preis.'); return; }
     const r = await schaetzpreiseSuchen(ohne);
     if (r.gesetzt.length) schaetzSetzen(r.gesetzt);
