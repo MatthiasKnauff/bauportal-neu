@@ -56,6 +56,24 @@ export function ausVorlage(v: Werte, d: VorlageDaten, wahl: number[]): { aufbau:
   return { aufbau: { vorlage: String(v.code ?? ''), einheit: einheitBauteil(String(v.einheit ?? '')), teile: d.fest.length ? JSON.stringify(d.fest) : null }, schichten };
 }
 
+/** Was eine Schicht aus dem Wärmeschutz mitbringt (Baustoff, λ, Dicke, Gefach …) – bleibt beim Wechsel auf eine Vorlage erhalten (Entscheidung 20.12.2026). */
+export const WAERME_FELDER = ['dicke', 'lambda', 'baustoff', 'mu', 'sd', 'gefach_baustoff', 'gefach_breite', 'gefach_abstand', 'gefach_flucht'] as const;
+const worte = (t: unknown): string[] => String(t ?? '').toLowerCase().split(/[^a-zäöüß]+/).filter((w) => w.length >= 4 && w !== 'ohne' && w !== 'schicht');
+/** Neue Schichten aus der Vorlage mit den Angaben gleichartiger alter Schichten: gleich ist, was ein Schlüsselwort der Schichtart teilt
+ *  (Vorlage „Mauerwerk: Hlz 36,5“ ↔ Plan „Mauerwerk KS“); jede alte Schicht höchstens einmal, in der Reihenfolge der neuen. */
+export function waermeBehalten(neu: Werte[], alt: Werte[]): Werte[] {
+  const frei = alt.map((w) => ({ w, wo: worte(w.material) }));
+  return neu.map((n) => {
+    const art = worte(String(n.material ?? '').split(':')[0]);
+    const i = frei.findIndex((x) => x.wo.some((w) => art.includes(w)));
+    if (i < 0) return n;
+    const w = frei.splice(i, 1)[0]!.w;
+    const mit: Werte = { ...n };
+    for (const f of WAERME_FELDER) if (w[f] !== null && w[f] !== undefined && w[f] !== '') mit[f] = w[f]!;
+    return mit;
+  });
+}
+
 /** Preis eines Aufbaus je Einheit aus seinen Schichten und den immer enthaltenen Teilen – null, wenn keine Schicht Positionen hat. */
 export function aufbauPreis(aufbau: E, schichten: E[], positionen: Record<string, Werte | undefined>, umrechnen?: (w: Werte) => number): Preis | null {
   const teile = [...teileLesen(aufbau.werte.teile), ...schichten.filter((s) => s.werte.aufbau === aufbau.id).flatMap((s) => teileLesen(s.werte.teile))];

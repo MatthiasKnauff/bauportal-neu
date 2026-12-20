@@ -4864,3 +4864,14 @@ test('Datum: Kalendertag eines Zeitpunkts in Berlin (nach Mitternacht nicht der 
   assert.equal(zeitBerlin('kein Datum'), '');
   assert.match(zeitBerlin('2026-12-19T23:20:00Z'), /^20\.12\.26, 00:20$/);
 });
+
+test('Baukasten: gleichartige Schichten behalten Baustoff, λ und Dicke aus dem Wärmeschutz (20.12.2026)', async () => {
+  const { waermeBehalten } = await import('../src/module/gebaeudemodell/baukasten');
+  const neu = [{ material: 'Außenputz: Leichtputz 2 cm' }, { material: 'Mauerwerk: Hlz 36,5' }, { material: 'Innenputz: Gipsputz' }, { material: 'Anstrich: Silikat' }];
+  const alt: Record<string, string | number | null>[] = [{ material: 'Mauerwerk 36,5', dicke: 36.5, lambda: 0.08, baustoff: 'b1' }, { material: 'Innenputz 1,5', dicke: 1.5, baustoff: 'b2', lambda: null }, { material: 'Außenputz 2', dicke: 2, baustoff: 'b3' }];
+  const r = waermeBehalten(neu, alt);
+  assert.deepEqual(r.map((x) => x.baustoff ?? null), ['b3', 'b1', 'b2', null]);
+  assert.equal(r[1]!.lambda, 0.08); assert.equal(r[1]!.dicke, 36.5); assert.equal(r[1]!.material, 'Mauerwerk: Hlz 36,5', 'Material kommt aus der Vorlage');
+  assert.equal('lambda' in r[2]!, false, 'leere Angaben bleiben leer');
+  assert.deepEqual(waermeBehalten([{ material: 'Mauerwerk: A' }, { material: 'Mauerwerk: B' }], [{ material: 'Mauerwerk', baustoff: 'x' }]).map((x) => x.baustoff ?? null), ['x', null], 'jede alte Schicht nur einmal');
+});

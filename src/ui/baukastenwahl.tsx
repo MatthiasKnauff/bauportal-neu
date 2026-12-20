@@ -4,7 +4,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
-import { alleCodes, ausVorlage, optionText, preisVon, standardWahl, teileDerWahl, vorlageLesen, type Preis } from '../module/gebaeudemodell/baukasten';
+import { alleCodes, ausVorlage, waermeBehalten, optionText, preisVon, standardWahl, teileDerWahl, vorlageLesen, type Preis } from '../module/gebaeudemodell/baukasten';
 import { kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -48,10 +48,12 @@ export function BaukastenWahl(p: { aufbau: Zeile; onZu: () => void }) {
     if (!v || !d) return;
     const { aufbau, schichten } = ausVorlage(v, d, wahl());
     const a = p.aufbau, zus = { projekt: a.werte.projekt ?? null, version: a.werte.version ?? null, aufbau: a.id };
+    const alt = lebendeMit('aufbau_schicht', 'aufbau', a.id).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0));
     const befehle: Vorlage[] = [
       { objekt: 'aufbau', art: 'aendern', objektId: a.id, werte: { ...aufbau, ...(String(a.werte.name ?? '').trim() ? {} : { name: String(v.name ?? '') }) } },
-      ...lebendeMit('aufbau_schicht', 'aufbau', a.id).map((s) => ({ objekt: 'aufbau_schicht', art: 'loeschen' as const, objektId: s.id })),
-      ...schichten.map((w) => ({ objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...zus, ...w } })),
+      ...alt.map((s) => ({ objekt: 'aufbau_schicht', art: 'loeschen' as const, objektId: s.id })),
+      // gleichartige Schichten behalten Baustoff, λ und Dicke aus dem Wärmeschutz (Entscheidung 20.12.2026)
+      ...waermeBehalten(schichten, alt.map((s) => s.werte)).map((w) => ({ objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...zus, ...w } })),
     ];
     ausfuehrenMehrere(befehle, `Aufbau aus dem Baukasten (${String(v.code)})`);
     p.onZu();
