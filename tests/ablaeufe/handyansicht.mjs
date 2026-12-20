@@ -41,6 +41,9 @@ await start();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Ausschreibung & Abrechnung$/ }) }).click();
 if (await a.getByText('034 · Malerarbeiten').count()) {
   await a.getByText('034 · Malerarbeiten').first().click(); await a.waitForTimeout(1000);
+  // am Handy ist das LV schon offen – der Name oben öffnet die LV-Auswahl; dort dasselbe LV wählen (20.12.2026)
+  const fertig = a.getByRole('button', { name: 'Fertig', exact: true });
+  if (await fertig.count()) { await a.getByRole('dialog').getByText('034 · Malerarbeiten').first().click().catch(() => fertig.click()); await a.waitForTimeout(600); if (await fertig.count()) await fertig.click(); }
   const u = await breit(); ok(!u.length, 'Ausschreibung, LV geöffnet: nichts ragt seitlich heraus ' + u.join(', '));
   await a.screenshot({ path: '/tmp/pruef/handy-lv.png' });
 }
