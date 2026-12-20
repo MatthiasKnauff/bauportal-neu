@@ -326,9 +326,7 @@ function Abhaengigkeiten(p: { vorgang: Zeile }) {
     <fieldset class="bzp-abhaengig">
       <legend>Termin und Abhängigkeiten</legend>
       <Show when={zeile()}>{(z) => <p class="bzp-termin">Zeile <b>{z().nr}</b> · {z().termin.anfang === z().termin.ende && !z().dauer ? `Meilenstein am ${tag(z().termin.anfang)}` : `${tag(z().termin.anfang)} – ${tag(z().termin.ende)}`}{z().termin.kritisch ? ' · kritischer Weg' : ''}</p>}</Show>
-      <div class="feld"><label for={`vorg-${p.vorgang.id}`}>Vorgänger (Zeilen, z. B. 3; 5EA+2)</label>
-        <input id={`vorg-${p.vorgang.id}`} value={zeile()?.vorg ?? ''} readOnly={!darf('verknuepfung', 'schreiben')} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onChange={(e) => setzen(e.currentTarget.value)} />
-        <Show when={fehler()}><span class="feld-fehler">{fehler()}</span></Show></div>
+      <FeldEingabe feld={{ name: 'vorg', titel: 'Vorgänger (Zeilen, z. B. 3; 5EA+2)', art: 'text' }} wert={zeile()?.vorg ?? ''} gesperrt={!darf('verknuepfung', 'schreiben')} fehler={fehler() || undefined} onWert={(w) => setzen(String(w ?? ''))} />
       <p class="still-text klein-text">Nachfolger: {nach().join(', ') || 'keine'}</p>
     </fieldset>
   );

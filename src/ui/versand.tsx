@@ -282,7 +282,7 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
             <div class="mail-an-dazu">
               {/* Firma, Name oder E-Mail eintippen – gibt es sie nicht, „als Kontakt anlegen …“ (17.12.2026, wie in jedem Kontaktfeld) */}
               <Auswahlliste titel="Kontakt aus den Adressen" platzhalter="＋ Kontakt aus den Adressen …" optionen={waehlbar()} wert={null} onWert={kontaktDazu} neu={verweisNeu(KONTAKT_FELD, kontaktDazu)} />
-              <div class="feld"><input type="email" aria-label="Weitere Adresse" placeholder="Weitere Adresse, z. B. name@firma.de" value={neueAdresse()} onInput={(e) => setNeueAdresse(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); adresseDazu(); } }} /></div>
+              <FeldEingabe sofort ohneBeschriftung beiEnter={adresseDazu} feld={{ name: 'adresse', titel: 'Weitere Adresse', art: 'text' }} platzhalter="Weitere Adresse, z. B. name@firma.de" wert={neueAdresse()} onWert={(w) => setNeueAdresse(String(w ?? ''))} />
               <button type="button" class="knopf" disabled={!neueAdresse().trim()} onClick={adresseDazu}>Dazu</button>
             </div>
           </div>

@@ -101,8 +101,8 @@ export function versionenBauen(p: VersionenEinstellung): { Wahl: () => JSX.Eleme
               </div>
             </div>
             <Show when={weg() === 'projekt'}>
-              <div class="feld"><label>Vorlage</label><Auswahlliste titel="Vorlage" platzhalter="Projekt und Version wählen …" optionen={p.vorlagen()} wert={vorlage()} onWert={setVorlage} />
-                <div class="still-text klein-text">Die Inhalte kommen mit. Verknüpfungen zum Gebäudemodell des anderen Projekts kommen nicht mit.</div></div>
+              <FeldEingabe feld={{ name: 'vorlage', titel: 'Vorlage', art: 'auswahl', alsListe: true, optionen: p.vorlagen() }} platzhalter="Projekt und Version wählen …" wert={vorlage()} onWert={(w) => setVorlage(String(w))} />
+              <p class="still-text klein-text">Die Inhalte kommen mit. Verknüpfungen zum Gebäudemodell des anderen Projekts kommen nicht mit.</p>
             </Show>
             <Show when={fehler()}><div class="feld-fehler" role="alert">{fehler()}</div></Show>
             <button type="submit" hidden />

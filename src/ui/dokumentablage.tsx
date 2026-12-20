@@ -18,7 +18,6 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { base64 } from './baukasten/dateiwahl';
 import { reiterFuerAlle } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
-import { Auswahlliste } from './baukasten/auswahlliste';
 import { DateiKachel, OrdnerBaum, OrdnerFeld } from './dateien';
 import { nichtMehrFragen, ohneFrage } from './ablagefrage';
 import { FeldEingabe } from './baukasten/feld';
@@ -251,14 +250,14 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
               {blink('art', <FeldEingabe feld={{ name: 'art', titel: 'Art', art: 'auswahl', alsListe: true, optionen: p.arten.map((x) => ({ wert: x.art, titel: x.titel })) }} wert={art()} onWert={(w0) => { const w = String(w0); setArt(w); setRot(new Set([...rot()].filter((x) => x !== 'art'))); }} />)}
               {blink('projekt', <FeldEingabe feld={{ name: 'projekt', titel: 'Projekt', art: 'auswahl', alsListe: true, optionen: projekte().map((z) => ({ wert: z.id, titel: [z.werte.nummer, z.werte.name].filter(Boolean).join(' · ') })) }} wert={projekt()} onWert={(w0) => { const w = String(w0); setProjekt(w); setRot(new Set([...rot()].filter((x) => x !== 'projekt'))); setWerte({ ...werte(), lv: null }); }} />)}
               <Show when={a().felder?.firma || muster().includes('{firma}')}><FeldEingabe feld={{ name: 'firma', titel: feld('firma')?.titel ?? 'Firma', art: 'auswahl', alsListe: true, optionen: [{ wert: '', titel: '– keine –' }, ...kontakte().map((k) => ({ wert: k.id, titel: String(k.werte.name ?? '') }))] }} wert={(werte().firma as string) ?? ''} onWert={(w0) => { const w = String(w0); setze('firma', w || null); if (!werte().lv) setWerte({ ...werte(), lv: lvVorschlag(w || null) }); }} /></Show>
-              <Show when={a().felder?.lv || /\{(lv|gewerk)\}/.test(muster())}><div class="feld"><label>Leistungsverzeichnis</label><Auswahlliste titel="Leistungsverzeichnis" wert={(werte().lv as string) ?? ''} optionen={[{ wert: '', titel: '– keins –' }, ...lvs().map((l) => ({ wert: l.id, titel: lvName(l) })),
+              <Show when={a().felder?.lv || /\{(lv|gewerk)\}/.test(muster())}><FeldEingabe feld={{ name: 'lv', titel: 'Leistungsverzeichnis', art: 'auswahl', alsListe: true, optionen: [{ wert: '', titel: '– keins –' }, ...lvs().map((l) => ({ wert: l.id, titel: lvName(l) })),
                   // Angebot ohne passendes LV (Wunsch 07.12.2026): die Kette „Angebot einlesen“ legt LV und Angebot aus dieser Datei an, danach ist das LV hier gewählt
-                  ...(art() === 'angebot' && projekt() && darf('lv', 'schreiben') ? [{ wert: NEUES_LV, titel: '＋ Neues LV aus diesem Angebot' }] : [])]}
-                  onWert={(w) => { if (w === NEUES_LV) { angebotEinlesenOeffnen({ projekt: String(projekt()), lv: null, bieter: (werte().firma as string) || null, datei: p.o.datei, onFertig: (lv) => setze('lv', lv) }); return; } setze('lv', w || null); }} /></div></Show>
+                  ...(art() === 'angebot' && projekt() && darf('lv', 'schreiben') ? [{ wert: NEUES_LV, titel: '＋ Neues LV aus diesem Angebot' }] : [])] }} wert={(werte().lv as string) ?? ''}
+                  onWert={(w) => { if (w === NEUES_LV) { angebotEinlesenOeffnen({ projekt: String(projekt()), lv: null, bieter: (werte().firma as string) || null, datei: p.o.datei, onFertig: (lv) => setze('lv', lv) }); return; } setze('lv', w ? String(w) : null); }} /></Show>
               <For each={(['nummer', 'datum', 'betrag'] as const).filter((k) => feld(k))}>{(k) => (
                 <FeldEingabe feld={feld(k)!} wert={werte()[k] ?? null} onWert={(w) => setze(k, w)} herkunft={vonHand().has(k) || werte()[k] == null ? undefined : 'dokument'} zusammenhang={zusammenhang()} />
               )}</For>
-              <div class="feld"><label>Dateiname im Projektordner</label><input value={name() ?? vorschlagName()} onInput={(e) => setName(e.currentTarget.value)} aria-label="Dateiname im Projektordner" /></div>
+              <FeldEingabe sofort feld={{ name: 'dateiname', titel: 'Dateiname im Projektordner', art: 'text' }} wert={name() ?? vorschlagName()} onWert={(w) => setName(String(w ?? ''))} />
               <div class="feld"><label>Ordner im Projektordner</label>
                 <OrdnerFeld projekt={projekt()} wurzel={wurzelName()} wert={ordnerText()} gesperrt={vorschlag().herkunft === 'fest'} onWert={(x) => setEigenerOrdner(x)} />
                 <small class="still-text">{eigenerOrdner() != null && ordner() !== vorschlag().ordner ? 'eigene Wahl – das Projekt merkt sie sich' : HERKUNFT_TEXT[vorschlag().herkunft]}</small></div>

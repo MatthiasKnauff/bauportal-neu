@@ -55,15 +55,9 @@ function KiTextFenster(p: { auftrag: Auftrag }) {
         <Show when={lage().art === 'vorschlag'}><button class="knopf haupt" disabled={!vorschlag().trim()} onClick={() => { p.auftrag.onUebernehmen(vorschlag().trim()); zu(); }}>Übernehmen</button></Show>
       </>}>
       <Show when={p.auftrag.text.trim()} fallback={<p class="still-text">In diesem Feld steht noch nichts. Schreib ein paar Stichworte hinein – die KI macht daraus einen Text.</p>}>
-        <div class="feld"><label>Was soll die KI tun?</label>
-          <div class="auswahl" role="radiogroup" aria-label="Was soll die KI tun?">
-            <For each={wahl()}>{(a) => <button type="button" role="radio" aria-checked={aufgabe() === a.wert} classList={{ aktiv: aufgabe() === a.wert }} onClick={() => setAufgabe(a.wert)}>{a.titel}</button>}</For>
-          </div></div>
+        <FeldEingabe feld={{ name: 'aufgabe', titel: 'Was soll die KI tun?', art: 'auswahl', alsKnoepfe: true, optionen: wahl() }} wert={aufgabe()} onWert={(w) => setAufgabe(String(w))} />
         <Show when={kiAnbindungen(p.auftrag.projekt).length > 1}>
-          <div class="feld"><label>Welche KI?</label>
-            <div class="auswahl" role="radiogroup" aria-label="Welche KI?">
-              <For each={kiAnbindungen(p.auftrag.projekt)}>{(z) => <button type="button" role="radio" aria-checked={anbindung() === z.id} classList={{ aktiv: anbindung() === z.id }} onClick={() => setAnbindung(z.id)}>{String(z.werte.name)}</button>}</For>
-            </div></div>
+          <FeldEingabe feld={{ name: 'anbindung', titel: 'Welche KI?', art: 'auswahl', alsKnoepfe: true, optionen: kiAnbindungen(p.auftrag.projekt).map((z) => ({ wert: z.id, titel: String(z.werte.name) })) }} wert={anbindung()} onWert={(w) => setAnbindung(String(w))} />
         </Show>
         <p class="still-text klein-text">{extern()
           ? 'Diese KI läuft außerhalb des Büros. Namen, Anschriften, E-Mail-Adressen und Telefonnummern werden vor dem Senden durch Nummern ersetzt und in der Antwort wieder eingesetzt.'

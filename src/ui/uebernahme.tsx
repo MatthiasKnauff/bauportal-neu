@@ -5,7 +5,6 @@ import { createStore, unwrap } from 'solid-js/store';
 import { Eingabefehler, gilt, leerwert, pruefeWerte, type Werte } from '../kern/modell';
 import { sicht } from './unterbau/abgleich';
 import { modell, ruf } from './unterbau/api';
-import { Auswahlliste } from './baukasten/auswahlliste';
 import { gruppen } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
@@ -82,9 +81,8 @@ function AssistentFenster(p: { projekt: string; version: string }) {
       knoepfe={<><button class="knopf" onClick={() => setFragen(null)}>Abbrechen</button><button class="knopf haupt" onClick={weiter}>Vorschau</button></>}>
       <p class="still-text">Wenige Angaben genügen: Aus Art, Größe und Bauweise entsteht ein erstes, geschätztes Gebäudemodell. Alles lässt sich später ändern; ein eingelesener Plan ersetzt die Schätzung.</p>
       <Show when={vorhandene(p.version).length}>
-        <div class="feld"><label for="assistent-gebaeude">Für welches Gebäude?</label>
-          <Auswahlliste id="assistent-gebaeude" titel="Für welches Gebäude?" wert={antworten.gebaeude} onWert={(w) => laden(String(w ?? NEU))}
-            optionen={[...vorhandene(p.version).map((z) => ({ wert: z.id, titel: String(z.werte.name ?? '') })), { wert: NEU, titel: '+ neues Gebäude' }]} /></div>
+        <FeldEingabe feld={{ name: 'gebaeude', titel: 'Für welches Gebäude?', art: 'auswahl', alsListe: true, optionen: [...vorhandene(p.version).map((z) => ({ wert: z.id, titel: String(z.werte.name ?? '') })), { wert: NEU, titel: '+ neues Gebäude' }] }}
+          wert={antworten.gebaeude} onWert={(w) => laden(String(w ?? NEU))} />
       </Show>
       <For each={gruppen(m, antworten.werte).filter((g) => FRAGEN.includes(g.titel))}>{(g) => (
         <fieldset class="fragen"><legend>{g.titel}</legend>
