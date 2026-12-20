@@ -77,8 +77,8 @@ export function OrcaImportfenster() {
             <ul class="orca-wahl">
               <For each={gewerke()} fallback={<li class="still-text">In der Datei steht kein LV mit Positionen.</li>}>{(g) => (
                 <li>
-                  <label class="druck-haken"><input type="checkbox" checked={!!s().wahl[g.id]} onChange={(e) => setzen({ wahl: { ...s().wahl, [g.id]: e.currentTarget.checked } })} />
-                    <span><b>{[g.oz, g.name].filter(Boolean).join(' ')}</b> <small class="still-text">{g.zeilen.filter((z) => z.art !== 'titel' && z.art !== 'hinweis').length} Positionen</small></span></label>
+                  <Haken wert={!!s().wahl[g.id]} onWert={(an) => setzen({ wahl: { ...s().wahl, [g.id]: an } })}
+                    titel={<span><b>{[g.oz, g.name].filter(Boolean).join(' ')}</b> <small class="still-text">{g.zeilen.filter((z) => z.art !== 'titel' && z.art !== 'hinweis').length} Positionen</small></span>} />
                   <Show when={g.nachtraege?.length}><label class="druck-haken orca-nt"><input type="checkbox" disabled={!s().wahl[g.id]} checked={!s().ohneNt[g.id]} onChange={(e) => setzen({ ohneNt: { ...s().ohneNt, [g.id]: !e.currentTarget.checked } })} />
                     mit Nachträgen ({g.nachtraege!.length})</label></Show>
                   <Auswahlliste titel={`Preise für ${g.name}`} aussehen="kapsel" vorsatz="Preise:" gesperrt={!s().wahl[g.id]}

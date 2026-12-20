@@ -6,6 +6,7 @@ import { bieterFeld, ergaenzungBei, fragtNachProdukt, type Ergaenzung } from '..
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { zeigeMenue } from './baukasten/kontextmenue';
+import { Haken } from './baukasten/haken';
 
 const [offen, setOffen] = createSignal<{ text: string; anfang: number; ende: number; alt?: Ergaenzung; speichern: (t: string) => void } | null>(null);
 
@@ -39,8 +40,8 @@ export function ErgaenzungFenster() {
             <Show when={fragtNachProdukt(frage()) || vorschlag()}>
               <FeldEingabe feld={feld('vorschlag', 'Vorschlag des Büros (erscheint mit „oder gleichwertig“, leer = ohne)')} wert={vorschlag()} sofort onWert={(w) => setVorschlag(String(w ?? ''))} />
             </Show>
-            <label class="haken-zeile" title={vorschlag().trim() ? 'Mit Vorschlag gilt der Vorschlag als angeboten, wenn die Bieter:in nichts einträgt' : 'Fehlt die Angabe im Angebot, wird sie vor der Vergabe nachgefordert'}>
-              <input type="checkbox" checked={pflicht() && !vorschlag().trim()} disabled={!!vorschlag().trim()} onChange={(e) => setPflicht(e.currentTarget.checked)} /> Pflichtangabe</label>
+            <Haken zeile titel="Pflichtangabe" wert={pflicht() && !vorschlag().trim()} gesperrt={!!vorschlag().trim()} onWert={setPflicht}
+              hinweis={vorschlag().trim() ? 'Mit Vorschlag gilt der Vorschlag als angeboten, wenn die Bieter:in nichts einträgt' : 'Fehlt die Angabe im Angebot, wird sie vor der Vergabe nachgefordert'} />
             <p class="still-text klein-text">{vorschlag().trim() ? 'Die Bieter:in füllt das Feld im Angebot aus. Lässt sie es leer, gilt der Vorschlag als angeboten.'
               : pflicht() ? 'Die Bieter:in muss das Feld im Angebot ausfüllen – fehlt die Angabe, steht sie im Preisspiegel unter „nachfordern“.'
                 : 'Freiwillig: Die Bieter:in kann das Feld ausfüllen; fehlt die Angabe, wird nichts nachgefordert. Im LV steht „(freiwillig)“ dahinter.'}</p>

@@ -118,7 +118,7 @@ ok(fs.existsSync(`${SMB}/A780 Testprojekt/A780 1. Planung/A780 Adressdatei.xlsx`
   await a.getByRole('button', { name: /Projektdaten/ }).first().click(); const pd = a.getByRole('dialog', { name: 'Projektdaten' }); await pd.waitFor(); await a.screenshot({ path: '/tmp/pruef/pd.png' });
   const nf = pd.getByLabel(/^(Projektname|Name|Bezeichnung)/).first(); await nf.fill('Gerades Projekt'); await nf.blur(); await a.waitForTimeout(400);
   const dn = a.getByRole('dialog', { name: 'Ordnernamen angleichen' }); await dn.waitFor({ timeout: 8000 });
-  ok(/Stammordner: „A790 Schiefes Projekt“ → „A790 Gerades Projekt“/.test((await dn.innerText()).replace(/\s+/g, ' ')) && await dn.locator('.haken-zeile input').first().isChecked(), 'Projektname geändert: Frage nach dem Stammordner, angehakt – ' + (await dn.innerText()).replace(/\s+/g, ' ').slice(0, 200));
+  ok(/Stammordner: „A790 Schiefes Projekt“ → „A790 Gerades Projekt“/.test((await dn.innerText()).replace(/\s+/g, ' ')) && await dn.locator('.haken.zeile input').first().isChecked(), 'Projektname geändert: Frage nach dem Stammordner, angehakt – ' + (await dn.innerText()).replace(/\s+/g, ' ').slice(0, 200));
   await dn.getByRole('button', { name: '1 umbenennen' }).click(); await a.getByText(/Stammordner umbenannt/).waitFor();
   await pd.getByRole('button', { name: /^(OK|Schließen|Speichern)$/ }).last().click();
   const S4 = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;

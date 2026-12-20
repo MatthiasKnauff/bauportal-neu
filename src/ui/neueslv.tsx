@@ -99,8 +99,8 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
             <span class="neues-lv-rechts" />
             <Auswahlliste titel="LV" wert={quelle()} optionen={lvs().map((l) => ({ wert: l.id, titel: lvTitel(l) }))} onWert={setQuelle} />
             <Haken titel="Mengen übernehmen" wert={mengen()} onWert={(an) => setMengen(an)} />
-            <Show when={quelle() && nachtraegeDer(quelle())}>{(n) => <label class="druck-haken" title="Die Nachtragspositionen kommen als Ergänzung ins neue LV">
-              <input type="checkbox" checked={mitNachtraegen()} onChange={(e) => setMitNachtraegen(e.currentTarget.checked)} /> Nachträge mitnehmen ({n()} Zeile{n() === 1 ? '' : 'n'}, als Ergänzung)</label>}</Show>
+            <Show when={quelle() && nachtraegeDer(quelle())}>{(n) => <Haken hinweis="Die Nachtragspositionen kommen als Ergänzung ins neue LV" wert={mitNachtraegen()} onWert={setMitNachtraegen}
+              titel={<>Nachträge mitnehmen ({n()} Zeile{n() === 1 ? '' : 'n'}, als Ergänzung)</>} />}</Show>
           </div>
         </Show>
       </div>

@@ -38,7 +38,7 @@ export function ModellInsLv(p: { lv: Zeile }) {
           <p class="still-text">Anhaken, was in dieses LV gehört. Je Schicht eine Position, Menge = Summe der Bauteile mit diesem Aufbau; davor der Aufbau als Hinweistext. Schon übernommene Positionen sind grau – sie gleichen sich über die Leiste über dem LV an.</p>
           <For each={baum()}>{(t) => (
             <div class="modell-lv-kg">
-              <label class="druck-haken"><input type="checkbox" checked={alleAn(t.schluessel)} disabled={!unter(t.schluessel).length} onChange={(e) => setze(unter(t.schluessel), e.currentTarget.checked)} /> <b>{t.titel}</b></label>
+              <Haken titel={<b>{t.titel}</b>} wert={alleAn(t.schluessel)} gesperrt={!unter(t.schluessel).length} onWert={(an) => setze(unter(t.schluessel), an)} />
               <For each={t.aufbauten}>{(a) => (
                 <div class="modell-lv-aufbau">
                   <Haken titel={<>{a.titel}</>} wert={alleAn(a.schluessel)} gesperrt={!unter(a.schluessel).length} onWert={(an) => setze(unter(a.schluessel), an)} />

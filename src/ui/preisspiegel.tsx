@@ -288,9 +288,9 @@ function BieterDruckWahl(p: { art: 'preisspiegel' | 'angebot_lv'; lv: Zeile; ang
     <Dialog titel={p.art === 'preisspiegel' ? 'Preisspiegel drucken' : 'Angebots-LV drucken'} onAbbrechen={p.onZu}
       knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!gewaehlt().size} onClick={drucken}>Weiter zur Vorschau</button></>}>
       <p class="still-text">{p.art === 'preisspiegel' ? 'Diese Bieter:innen stehen im Preisspiegel nebeneinander:' : 'Für jede gewählte Bieter:in ihr LV mit den angebotenen Preisen – nacheinander in einem PDF:'}</p>
-      <label class="haken-zeile"><input type="checkbox" checked={gewaehlt().size === p.angebote.length} onChange={(e) => setGewaehlt(new Set(e.currentTarget.checked ? p.angebote.map((a) => a.id) : []))} /> alle</label>
-      <For each={p.angebote}>{(a) => <label class="haken-zeile"><input type="checkbox" checked={gewaehlt().has(a.id)} onChange={() => schalten(a.id)} /> {name(a.werte.bieter)}
-        <Show when={a.werte.ausgeschlossen === true}> <span class="still-text">(ausgeschlossen)</span></Show></label>}</For>
+      <Haken zeile titel="alle" wert={gewaehlt().size === p.angebote.length} onWert={(an) => setGewaehlt(new Set(an ? p.angebote.map((a) => a.id) : []))} />
+      <For each={p.angebote}>{(a) => <Haken zeile wert={gewaehlt().has(a.id)} onWert={() => schalten(a.id)}
+        titel={<>{name(a.werte.bieter)}<Show when={a.werte.ausgeschlossen === true}> <span class="still-text">(ausgeschlossen)</span></Show></>} />}</For>
     </Dialog>
   );
 }

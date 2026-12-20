@@ -11,6 +11,7 @@ import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { darf } from './unterbau/api';
 import type { Knopf } from './baukasten/menueleiste';
 import { OrdnerFenster } from './ordnerfenster';
+import { Haken } from './baukasten/haken';
 
 interface Stand { zustand: 'neu' | 'leer' | 'dateien' | 'fertig' | 'ohne_vorlage'; pfad: string; kuerzel: string; vorlage: string; ordner: string[]; dateien: { name: string; ziel: string }[]; testserver: boolean; zugeordnet: boolean }
 
@@ -101,11 +102,10 @@ function Namen(p: { projekt: string; stand: Namenstand; stammAn?: boolean }) {
       knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={() => setNamen(null)}>Abbrechen</button>
         <button type="button" class="knopf haupt" disabled={laeuft() || !zahl()} onClick={() => void los()}>{laeuft() ? 'benennt um …' : `${zahl()} umbenennen`}</button></>}>
       <p>Projektordner „{s().pfad}“ von „{name(id)}“: Diese Namen auf dem Dateiserver passen nicht zum Projekt. Nichts wird gelöscht oder verschoben – nur umbenannt; Dokumente des Projekts ziehen mit.</p>
-      <Show when={s().stamm}>{(x) => <label class="haken-zeile"><input type="checkbox" checked={stamm()} onChange={(e) => setStamm(e.currentTarget.checked)} />
-        <span><b>Stammordner:</b> „{x().alt}“ → „{x().neu}“</span></label>}</Show>
+      <Show when={s().stamm}>{(x) => <Haken zeile wert={stamm()} onWert={setStamm} titel={<span><b>Stammordner:</b> „{x().alt}“ → „{x().neu}“</span>} />}</Show>
       <Show when={s().vorlagenKuerzel}>
         <div class="po-ort">
-          <label class="haken-zeile"><input type="checkbox" checked={inhalt()} disabled={!s().umbenennen.length} onChange={(e) => setInhalt(e.currentTarget.checked)} /> <b>Ordner und Dateien darin:</b></label>
+          <Haken zeile titel={<b>Ordner und Dateien darin:</b>} wert={inhalt()} gesperrt={!s().umbenennen.length} onWert={setInhalt} />
           <span class="still-text">Kürzel „{s().vorlagenKuerzel}“ →</span>
           <input class="po-kuerzel" value={s().kuerzel} aria-label="Kürzel des Projekts" onChange={(e) => void neuLesen(e.currentTarget.value.trim())} />
           <span class="still-text">{s().kuerzel ? '' : '(ohne Kürzel)'} {s().umbenennen.length} {s().umbenennen.length === 1 ? 'Name' : 'Namen'}</span>
