@@ -221,6 +221,8 @@ export function FeldEingabe(p: {
   fokus?: boolean | ((el: HTMLInputElement | HTMLTextAreaElement) => void);   // als Funktion: was danach geschieht (z. B. nur den Namen ohne Endung markieren)
   /** Stellschraube beiEnter: Enter in einer einzeiligen Eingabe löst das aus (z. B. OK im Fenster) statt nur das Feld zu verlassen */
   beiEnter?: () => void;
+  /** Stellschraube neu (Auswahl als Liste): Getipptes, das es noch nicht gibt, als neuen Eintrag anlegen (z. B. „als neue Firma anlegen“) */
+  neu?: { titel: string; tun: (text: string) => void };
 }) {
   const id = createUniqueId();
   const eigen = () => p.wert !== null && p.wert !== undefined && p.wert !== '';
@@ -307,7 +309,7 @@ export function FeldEingabe(p: {
           <EigeneAuswahl id={id} feld={p.feld} wert={text()} blass={geerbt()} objekt={p.objekt} gesperrt={p.gesperrt} onWert={p.onWert} />
         </Match>
         <Match when={p.feld.art === 'auswahl' && !p.feld.alsKnoepfe && (p.feld.alsListe || p.feld.optionen!.length > 4 || (p.feld.kartenBreite ?? 3) < 3)}>
-          <Auswahlliste id={id} titel={p.feld.titel} platzhalter={p.platzhalter} optionen={optionenFuer(p.feld, p.zusammenhang)} wert={text()} blass={geerbt()} gesperrt={p.gesperrt} onWert={p.onWert} />
+          <Auswahlliste id={id} titel={p.feld.titel} platzhalter={p.platzhalter} optionen={optionenFuer(p.feld, p.zusammenhang)} wert={text()} blass={geerbt()} gesperrt={p.gesperrt} neu={p.neu} onWert={p.onWert} />
         </Match>
         <Match when={p.feld.art === 'auswahl'}>
           <div class="auswahl" classList={{ klein: !!p.knoepfeKlein }} role="radiogroup" id={id} aria-label={p.feld.titel}>
