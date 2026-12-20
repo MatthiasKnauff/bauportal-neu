@@ -24,6 +24,7 @@ import { ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht, verlauf, v
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
+import { Haken } from './baukasten/haken';
 
 const listenVon = (projekt: string) => [...lebendeMit('tuerliste', 'projekt', projekt)].sort((a, b) => String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
 /** Einträge einer Liste – mit Gattung nur die Fenster bzw. nur die Türen (Fensterliste und Türliste getrennt, Entscheidung 07.12.2026). */
@@ -83,9 +84,9 @@ function ModellVorschlag(p: { v: NonNullable<ReturnType<typeof vorschlag>>; zu: 
       knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.zu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!gewaehlt().size} onClick={uebernehmen}>{gewaehlt().size} übernehmen</button></>}>
       <p class="still-text">Vorschlag aus dem Gebäudemodell: {p.v.zeilen.length} {n.eintraege}, die noch nicht in der Liste stehen. Abwählen, was nicht übernommen werden soll – Art, Maße und Ausführung lassen sich danach in der Liste ändern.</p>
       <div class="tl-raeume" role="group" aria-label={`${n.eintraege} des Gebäudemodells`}>
-        <label class="haken-zeile"><input type="checkbox" checked={gewaehlt().size === p.v.zeilen.length} onChange={(e) => setGewaehlt(new Set(e.currentTarget.checked ? p.v.zeilen.map((z) => z.bauteil) : []))} /> <b>Alle</b></label>
-        <For each={p.v.zeilen}>{(z) => <label class="haken-zeile"><input type="checkbox" checked={gewaehlt().has(z.bauteil)} onChange={() => um(z.bauteil)} />
-          <span><b>{z.name || String(z.werte.art)}</b> <span class="still-text">{[z.werte.geschoss, z.werte.art, mass(z.werte), Number(z.werte.anzahl) > 1 ? `${String(z.werte.anzahl)} Stück` : '', z.hinweis].filter(Boolean).join(' · ')}</span></span></label>}</For>
+        <Haken zeile titel={<b>Alle</b>} wert={gewaehlt().size === p.v.zeilen.length} onWert={(an) => setGewaehlt(new Set(an ? p.v.zeilen.map((z) => z.bauteil) : []))} />
+        <For each={p.v.zeilen}>{(z) => <Haken zeile wert={gewaehlt().has(z.bauteil)} onWert={() => um(z.bauteil)}
+          titel={<span><b>{z.name || String(z.werte.art)}</b> <span class="still-text">{[z.werte.geschoss, z.werte.art, mass(z.werte), Number(z.werte.anzahl) > 1 ? `${String(z.werte.anzahl)} Stück` : '', z.hinweis].filter(Boolean).join(' · ')}</span></span>} />}</For>
       </div>
     </Dialog>
   );

@@ -53,6 +53,7 @@ const [modelle, setModelle] = createSignal<ObjektModell[]>([]);
 /** Stellschraube der Seite: wohin hineingezogene Dateien gehören (z. B. Unterlagen eines LV, Fotos des Tagesberichts) – sonst in die allgemeine Ablage. */
 /** wo: das Element, über dem losgelassen wurde (z. B. eine Zeile des LV – ein Bild auf einer Position kommt an die Position, 18.12.2026) */
 import { dateienVomRechner } from './baukasten/dateienziehen';
+import { Haken } from './baukasten/haken';
 export const [ablageZiel, setAblageZiel] = createSignal<{ titel: string; dateien: (f: File[], wo: Element | null) => void }>();
 
 export function dokumenteAblegen(dateien: File[], woher: Woher = {}): void {
@@ -244,7 +245,7 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
               <Show when={schon()?.pfad}>{(pf) => <div class="dok-schon" role="status">
                 <b>Diese Datei liegt schon im Projekt</b><span>{pf()}</span>
                 <span class="still-text klein-text">{zweiteKopie() ? 'Es wird eine zweite Kopie abgelegt.' : 'Abgelegt wird nur ein Verweis darauf – keine zweite Kopie.'}</span>
-                <label class="haken-zeile"><input type="checkbox" checked={zweiteKopie()} onChange={(e) => setZweiteKopie(e.currentTarget.checked)} /> trotzdem eine zweite Kopie ablegen</label>
+                <Haken zeile titel="trotzdem eine zweite Kopie ablegen" wert={zweiteKopie()} onWert={(an) => setZweiteKopie(an)} />
               </div>}</Show>
               <Show when={rot().size}><p class="dok-hinweis">Rot: Das Dokument sagt etwas anderes als die Seite, auf der du bist – bitte prüfen.</p></Show>
               {blink('art', <FeldEingabe feld={{ name: 'art', titel: 'Art', art: 'auswahl', alsListe: true, optionen: p.arten.map((x) => ({ wert: x.art, titel: x.titel })) }} wert={art()} onWert={(w0) => { const w = String(w0); setArt(w); setRot(new Set([...rot()].filter((x) => x !== 'art'))); }} />)}
@@ -261,7 +262,7 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
               <div class="feld"><label>Ordner im Projektordner</label>
                 <OrdnerFeld projekt={projekt()} wurzel={wurzelName()} wert={ordnerText()} gesperrt={vorschlag().herkunft === 'fest'} onWert={(x) => setEigenerOrdner(x)} />
                 <small class="still-text">{eigenerOrdner() != null && ordner() !== vorschlag().ordner ? 'eigene Wahl – das Projekt merkt sie sich' : HERKUNFT_TEXT[vorschlag().herkunft]}</small></div>
-              <Show when={p.o.woher.direkt}><label class="haken-zeile"><input type="checkbox" checked={nichtFragen()} onChange={(e) => setNichtFragen(e.currentTarget.checked)} /> für „{a().titel}“ nicht mehr fragen (Mein Konto → Ablage stellt es zurück)</label></Show>
+              <Show when={p.o.woher.direkt}><Haken zeile titel={<>für „{a().titel}“ nicht mehr fragen (Mein Konto → Ablage stellt es zurück)</>} wert={nichtFragen()} onWert={(an) => setNichtFragen(an)} /></Show>
               <p class="still-text klein-text">{g()!.ocr ? 'Text per Texterkennung gelesen · ' : ''}{zu ? `gehört zu: ${zu.titel}` : modell() ? `daraus wird: ${modell()!.titel}` : 'wird nur abgelegt'}</p>
             </div>
             {/* immer der Baum des Projektordners (wie in „Pläne und Dateien“), der Vorschlag vorausgewählt und aufgeklappt – breit genug rechts

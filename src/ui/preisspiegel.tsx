@@ -36,6 +36,7 @@ import { holenText, merkenText } from './unterbau/speicher';
 import { ruhenderAuftrag, vergabeAufheben } from './vergabeaufheben';
 import { freischaltText, onlineUngeprueft } from '../module/ava/onlineangebot';
 import { bemerkungen, hatBemerkung, hoch } from '../module/ava/bemerkung';
+import { Haken } from './baukasten/haken';
 
 /** Gewählte Bieter:in im Preisspiegel (Klick auf den Spaltenkopf, wie bisher) – rechts steht ihre Karte. */
 export const [psAngebot, setPsAngebot] = createSignal<string | null>(null);
@@ -207,7 +208,7 @@ export function PositionBemerkungen(p: { pos: Zeile }): JSX.Element {
             <Show when={angaben() && !String(x()?.bemerkung ?? '').trim() && !gesperrt()}>
               <p class="still-text klein-text">Bietertext: „{angaben()}“ <button type="button" class="knopf klein still" onClick={() => setzen(a, { bemerkung: angaben() }, 'Bemerkung')}>Als Bemerkung übernehmen</button></p></Show>
             <div class="reihe">
-              <label class="haken-zeile"><input type="checkbox" disabled={gesperrt()} checked={x()?.kritisch === true} onChange={(e) => setzen(a, { kritisch: e.currentTarget.checked }, 'Kritisch')} /> Kritisch</label>
+              <Haken zeile titel="Kritisch" wert={x()?.kritisch === true} gesperrt={gesperrt()} onWert={(an) => setzen(a, { kritisch: an }, 'Kritisch')} />
               <label class="haken-zeile ps-unbrauchbar"><input type="checkbox" disabled={gesperrt()} checked={x()?.unbrauchbar === true} onChange={(e) => setzen(a, { unbrauchbar: e.currentTarget.checked }, 'Unbrauchbar')} /> Macht Angebot unbrauchbar</label>
             </div>
           </div>; }}</For>

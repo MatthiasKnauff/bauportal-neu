@@ -3,6 +3,7 @@
 import { For, Show, type JSX } from 'solid-js';
 import { modellVersion } from './lvquelle';
 import { lebende, verweisname } from './unterbau/abgleich';
+import { Haken } from './baukasten/haken';
 
 export interface Raum { id: string; nr: string; name: string; geschoss: string; flaeche: number; hoehe: number }
 
@@ -21,8 +22,8 @@ export function RaumWahl(p: { raeume: Raum[]; gewaehlt: ReadonlySet<string>; onW
   const schalten = (id: string) => { const n = new Set(p.gewaehlt); if (n.has(id)) n.delete(id); else n.add(id); p.onWahl(n); };
   return (
     <Show when={p.raeume.length} fallback={<p class="still-text">Im Gebäudemodell stehen noch keine Räume (IFC einlesen oder Räume anlegen).</p>}>
-      <label class="haken-zeile"><input type="checkbox" checked={p.gewaehlt.size === p.raeume.length} onChange={(e) => p.onWahl(new Set(e.currentTarget.checked ? p.raeume.map((r) => r.id) : []))} /> alle</label>
-      <div class="tl-raeume"><For each={p.raeume}>{(r) => <label class="haken-zeile"><input type="checkbox" checked={p.gewaehlt.has(r.id)} onChange={() => schalten(r.id)} /> {r.nr} {r.name} <span class="still-text">{r.geschoss}</span>{p.zusatz?.(r)}</label>}</For></div>
+      <Haken zeile titel="alle" wert={p.gewaehlt.size === p.raeume.length} onWert={(an) => p.onWahl(new Set(an ? p.raeume.map((r) => r.id) : []))} />
+      <div class="tl-raeume"><For each={p.raeume}>{(r) => <Haken zeile wert={p.gewaehlt.has(r.id)} onWert={() => schalten(r.id)} titel={<>{r.nr} {r.name} <span class="still-text">{r.geschoss}</span>{p.zusatz?.(r)}</>} />}</For></div>
     </Show>
   );
 }

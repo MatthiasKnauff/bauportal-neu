@@ -29,6 +29,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { SCHRITT_TITEL } from './bautagebuch';
 import { holen, merken } from './unterbau/speicher';
 import { appOeffnen } from './sprung';
+import { Haken } from './baukasten/haken';
 
 
 // ---------- Projektkarte: Ordner auf dem Dateiserver (Entscheidung 15.12.2026: nur noch in der Karte, die Liste unter „Ablage & Server“ entfällt) ----------
@@ -295,7 +296,7 @@ export function AppBautagebuch() {
   const setzen = (t: string, an: boolean) => void kontoSetzen('schritte_aus', (an ? aus().filter((x) => x !== t) : [...aus(), t]).join(',')).catch(fehlerMelden);
   return <Rahmen schluessel="verwaltung.app_bautagebuch" inhalt={<section class="blatt frei"><Kartenrahmen label="Bautagebuch" titel="Bautagebuch">
     <p><b>Bericht-Assistent</b> <span class="still-text">– „Schritt für Schritt“ auf Knopfdruck im Bericht. Diese Schritte zeigt er dir (gilt für dich, auf allen Geräten):</span></p>
-    <For each={SCHRITT_TITEL}>{(t) => <label class="haken-zeile"><input type="checkbox" checked={!aus().includes(t)} onChange={(e) => setzen(t, e.currentTarget.checked)} /> {t}</label>}</For>
+    <For each={SCHRITT_TITEL}>{(t) => <Haken zeile titel={<>{t}</>} wert={!aus().includes(t)} onWert={(an) => setzen(t, an)} />}</For>
     <p class="still-text klein-text">Diktieren: das Diktat steht nach dem Sprechen zum Prüfen da – übernommen wird erst mit „Übernehmen“, am Handy oder später am Rechner.</p>
     <p class="still-text klein-text">Wohin Berichte und Fotos im Projektordner kommen, steht unter Ablage &amp; Server → Ablageregeln.
       <button type="button" class="knopf klein" onClick={() => appOeffnen('verwaltung', 'ablage')}>Ablage &amp; Server öffnen</button></p>
@@ -306,8 +307,8 @@ export function AppBauzeitenplan() {
   const [fragen, setFragen] = createSignal<boolean>(holen('bzp.loeschfragen', true)), [autom, setAutom] = createSignal<boolean>(holen('bzp.autom', true));
   return <Rahmen schluessel="verwaltung.app_bauzeitenplan" inhalt={<section class="blatt frei"><Kartenrahmen label="Bauzeitenplan" titel="Bauzeitenplan">
     <p><b>Bearbeiten</b></p>
-    <label class="haken-zeile"><input type="checkbox" checked={fragen()} onChange={(e) => { setFragen(e.currentTarget.checked); merken('bzp.loeschfragen', e.currentTarget.checked); }} /> Beim Löschen von Leistungen fragen</label>
-    <label class="haken-zeile"><input type="checkbox" checked={autom()} onChange={(e) => { setAutom(e.currentTarget.checked); merken('bzp.autom', e.currentTarget.checked); }} /> Neue Leistungen automatisch mit der vorherigen verknüpfen</label>
+    <Haken zeile titel="Beim Löschen von Leistungen fragen" wert={fragen()} onWert={(an) => { setFragen(an); merken('bzp.loeschfragen', an); }} />
+    <Haken zeile titel="Neue Leistungen automatisch mit der vorherigen verknüpfen" wert={autom()} onWert={(an) => { setAutom(an); merken('bzp.autom', an); }} />
     <p class="still-text klein-text">Gilt auf diesem Gerät. Beides lässt sich auch im Plan umschalten.</p>
     <p><b>Kataloge, Phasen, Firmen und Vorlagen</b></p>
     <p class="still-text klein-text">Leistungskatalog und Vorlagen pflegst du im Bauzeitenplan unter „Leistungskatalog“, die Angaben zum Gebäude im Reiter „Planung“.</p>

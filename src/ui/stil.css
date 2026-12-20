@@ -721,6 +721,9 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .druck-feld input, .druck-feld select { min-height: calc(28 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); padding: 0 calc(6 * var(--px)); max-width: calc(150 * var(--px)); background: var(--flaeche); }
 .druck-feld input[type=number] { width: calc(80 * var(--px)); }
 .druck-haken { display: flex; align-items: center; gap: calc(6 * var(--px)); font-size: calc(13 * var(--px)); }
+/* Baustein Haken: klein neben anderem wie bisher .druck-haken, Stellschraube zeile wie bisher .haken-zeile (20.12.2026) */
+.haken { display: flex; align-items: center; gap: calc(6 * var(--px)); font-size: calc(13 * var(--px)); }
+.haken.zeile { gap: calc(8 * var(--px)); padding: calc(3 * var(--px)) 2px; cursor: pointer; font-size: inherit; }
 .plandruck-vorschau { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
 .plandruck-vorschau iframe { flex: 1; min-height: calc(420 * var(--px)); width: 100%; border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--still); }
 @media (max-width: 760px) { .plandruck { flex-direction: column; } .plandruck-optionen { width: auto; } }

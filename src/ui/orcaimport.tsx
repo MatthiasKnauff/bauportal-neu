@@ -13,6 +13,7 @@ import { ausfuehrenMehrere, lebendeMit } from './unterbau/abgleich';
 import { neueKennung, ruf } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import type { Vorlage } from '../kern/befehl';
+import { Haken } from './baukasten/haken';
 
 type Stand = { projekt: string; datei: string; p?: OrcaProjekt; wahl: Record<string, boolean>; preise: Record<string, string>; ohneNt: Record<string, boolean> };
 const [stand, setStand] = createSignal<Stand | null>(null);
@@ -71,7 +72,7 @@ export function OrcaImportfenster() {
           <Show when={s().p} fallback={<p class="still-text">Die ORCA-Datei wird gelesen …</p>}>
             <p class="still-text">Welche LVs sollen angelegt werden? Je LV wählst du, welche Angebotspreise die Schätzpreise werden.</p>
             <div class="orca-wahl-kopf">
-              <label class="druck-haken"><input type="checkbox" checked={anzahl() === gewerke().length && anzahl() > 0} onChange={(e) => alle(e.currentTarget.checked)} /> alle</label>
+              <Haken titel="alle" wert={anzahl() === gewerke().length && anzahl() > 0} onWert={(an) => alle(an)} />
             </div>
             <ul class="orca-wahl">
               <For each={gewerke()} fallback={<li class="still-text">In der Datei steht kein LV mit Positionen.</li>}>{(g) => (

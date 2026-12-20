@@ -14,6 +14,7 @@ import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { heuteIso } from '../kern/datum';
 import { merken, holen } from './unterbau/speicher';
+import { Haken } from './baukasten/haken';
 
 const MERKER = 'bzp.druck';
 const gemerkt = (): Druckoptionen => ({ ...STANDARD, ...holen<Partial<Druckoptionen>>(MERKER, {}) });
@@ -47,7 +48,7 @@ export function PlanDrucken(p: { plan: Plan; projekt: string; version: string; o
   const senden = () => { const v = String(sicht.version?.[p.version]?.werte.name ?? '');
     mailSchreiben({ ids: [], projekt: p.projekt, titel: 'Bauzeitenplan senden', betreff: `Bauzeitenplan ${projektTitel(projekt(), ' · ')}`,
       anhaenge: [{ titel: `Bauzeitenplan „${v}“.pdf`, anhang: { art: 'bauzeitenplan', version: p.version, optionen: JSON.stringify(mit()) } }] }); p.onZu(); };
-  const haken = (k: keyof Druckoptionen, titel: string) => <label class="druck-haken"><input type="checkbox" checked={o()[k] as boolean} onChange={(e) => setze(k, e.currentTarget.checked as never)} /> {titel}</label>;
+  const haken = (k: keyof Druckoptionen, titel: string) => <Haken titel={<>{titel}</>} wert={o()[k] as boolean} onWert={(an) => setze(k, an as never)} />;
   const zahl = (k: keyof Druckoptionen, titel: string, min: number, max: number, schritt = 1) => (
     <label class="druck-feld">{titel} <input type="number" min={min} max={max} step={schritt} value={Number(o()[k] ?? 0)} onChange={(e) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n)) setze(k, Math.max(min, Math.min(max, n)) as never); }} /></label>
   );
@@ -96,7 +97,7 @@ export function PlanDrucken(p: { plan: Plan; projekt: string; version: string; o
             <p class="still-text klein-text">Leer: der ganze Plan.</p>
           </fieldset>
           <fieldset><legend>Spalten</legend>
-            <For each={DRUCKSPALTEN}>{(sp) => <label class="druck-haken"><input type="checkbox" checked={o().spalten.includes(sp.id)} onChange={(e) => setze('spalten', DRUCKSPALTEN.map((x) => x.id).filter((id) => (id === sp.id ? e.currentTarget.checked : o().spalten.includes(id))))} /> {sp.titel}</label>}</For>
+            <For each={DRUCKSPALTEN}>{(sp) => <Haken titel={<>{sp.titel}</>} wert={o().spalten.includes(sp.id)} onWert={(an) => setze('spalten', DRUCKSPALTEN.map((x) => x.id).filter((id) => (id === sp.id ? an : o().spalten.includes(id))))} />}</For>
             {haken('tabelleJedeSeite', 'Tabelle auf jeder Seite')}
           </fieldset>
           <fieldset><legend>Mitdrucken</legend>

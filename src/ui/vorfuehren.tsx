@@ -9,6 +9,7 @@ import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { bildschirmBilder } from './unterbau/bildschirmbilder';
 import { partnerLink } from './freigaben';
 import { FeldEingabe } from './baukasten/feld';
+import { Haken } from './baukasten/haken';
 
 const [lauf, setLauf] = createSignal<{ schluessel: string; titel: string; bild: MediaStream; ton: MediaStream | null } | null>(null);
 export const fuehrtGeradeVor = () => !!lauf();
@@ -42,7 +43,7 @@ export function VorfuehrenStarten(p: { onZu: () => void }): JSX.Element {
       <p class="still-text">Bis zu 5 Personen sehen über einen Link deinen Bildschirm und hören dich – ohne Anmeldung. Nach dem Start steht oben der Link zum Kopieren.</p>
       <div class="formular">
         <FeldEingabe sofort feld={{ name: 'titel', titel: 'Titel für die Zuschauer:innen (leer: „Vorführung“ und das Büro)', art: 'text' }} wert={titel()} onWert={(w) => setTitel(String(w ?? ''))} />
-        <label class="druck-haken"><input type="checkbox" checked={mitTon()} onChange={(e) => setMitTon(e.currentTarget.checked)} /> mit Ton (Mikrofon)</label>
+        <Haken titel="mit Ton (Mikrofon)" wert={mitTon()} onWert={(an) => setMitTon(an)} />
       </div>
     </Dialog>
   );

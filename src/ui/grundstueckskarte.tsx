@@ -17,6 +17,7 @@ import { holen, merken } from './unterbau/speicher';
 import { karteDrucken } from './druck';
 import { massstabAus } from '../kern/kartendruck';
 import { ziehenAmFenster } from './unterbau/ziehen';
+import { Haken } from './baukasten/haken';
 
 interface Werte { punkt: { e: number; n: number }; flurstuecke: Flurstueck[]; werte: Record<string, string | number>; richtwerte: Richtwert[]; hinweise: string[]; nutzungen?: string[] }
 const [offen, setOffen] = createSignal<{ projekt: string } | null>(null);
@@ -215,7 +216,7 @@ export function ebenenWahl(schluessel: string, vorgabe: string[]) {
     return <><Reihenliste ids={oben()} label="Ebenen (oben liegt oben)" klasse="gk-ebenen" zeilenKlassen={(id) => ({ an: an().has(id) })} onReihe={(o) => setReihe([...o].reverse())}
       zeile={(id) => { const e = ebene(id)!, nah = () => !sichtbar(e, q.mpp);
         return <>
-          <label class="druck-haken"><input type="checkbox" checked={an().has(id)} onChange={() => schalten(id)} /> {e.titel}</label>
+          <Haken titel={<>{e.titel}</>} wert={an().has(id)} onWert={() => schalten(id)} />
           <Show when={an().has(id) && nah()}><small class="still-text"> – erst näher</small></Show>
           <Show when={an().has(id)}><label class="gk-deck" title="Deckkraft – weniger lässt die Ebenen darunter durchscheinen">
             <input type="range" min="10" max="100" step="5" value={deckkraft(id)} aria-label={`Deckkraft ${e.titel}`} onInput={(ev) => deckSetzen(id, Number(ev.currentTarget.value))} />

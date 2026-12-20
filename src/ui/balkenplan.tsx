@@ -55,6 +55,7 @@ import { heuteIso } from '../kern/datum';
 import { planGrundlage } from './plangrundlage';
 import { fokus } from './baukasten/fokus';
 import { FeldEingabe } from './baukasten/feld';
+import { Haken } from './baukasten/haken';
 
 // Zeilen- und Kopfhöhe wie in stil.css (.bzp-zeile, .bzp-kopf) – mit dem Maßstab der Oberfläche (Schriftgröße · Dichte)
 const H = () => masz(30), KOPF = () => masz(46);
@@ -1014,7 +1015,7 @@ function UmlegenFenster(p: { posten: { id: string; dauer: number; ziel: string |
             <td><Auswahlliste titel={`${name(x.id)}: Dauer umlegen auf`} wert={ziele()[i()] ?? ''} optionen={optionen()} onWert={(w: string) => setZiele(ziele().map((z, k) => (k === i() ? w : z)))} /></td></tr>
         )}</For></tbody>
       </table>
-      <label class="haken-zeile"><input type="checkbox" checked={!p.fragen} onChange={(e) => p.onFragen(!e.currentTarget.checked)} /> nicht mehr fragen (immer verkürzen) – wieder einschalten unter „Darstellung“</label>
+      <Haken zeile titel="nicht mehr fragen (immer verkürzen) – wieder einschalten unter „Darstellung“" wert={!p.fragen} onWert={(an) => p.onFragen(!an)} />
     </Dialog>
   );
 }
@@ -1043,7 +1044,7 @@ function DarstellungFenster(p: { beschriftung: { l: string; m: string; r: string
       </div>
       <h3>Gruppen</h3>
       <p><button class="knopf" onClick={() => p.onAlle(true)}>alle aufklappen</button> <button class="knopf" onClick={() => p.onAlle(false)}>alle zuklappen</button></p>
-      <label class="haken-zeile"><input type="checkbox" checked={p.loeschFragen} onChange={(e) => p.onLoeschFragen(e.currentTarget.checked)} /> Beim Löschen fragen, ob die Dauer auf eine Hauptleistung umgelegt wird</label>
+      <Haken zeile titel="Beim Löschen fragen, ob die Dauer auf eine Hauptleistung umgelegt wird" wert={p.loeschFragen} onWert={(an) => p.onLoeschFragen(an)} />
     </Dialog>
   );
 }

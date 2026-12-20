@@ -9,6 +9,7 @@ import { OrdnerBaum, OrdnerFeld } from './dateien';
 import { sicht } from './unterbau/abgleich';
 import { ich, kontoSetzen } from './unterbau/api';
 import { fehlerMelden } from './unterbau/meldungen';
+import { Haken } from './baukasten/haken';
 
 const werte = () => sicht.benutzer?.[ich().id]?.werte ?? {};
 /** Arten, die ohne Rückfrage abgelegt werden (je Benutzer:in, auf allen Geräten) – je Zeile „Schlüssel=Titel“. */
@@ -45,7 +46,7 @@ export function AblagefrageFenster(): JSX.Element {
         <div class="formular ablagefrage"><div class="ablage-angaben">
           <p class="still-text">Wird abgelegt in <b>{wurzel()}{ordner() ? ` / ${ordner()}` : ''}</b>{f.name ? <> als <b>{f.name}</b></> : ''} – im Baum einen anderen Ordner wählen oder eintippen.</p>
           <div class="feld"><span>Ordner im Projektordner</span><OrdnerFeld projekt={f.projekt} wurzel={wurzel()} wert={ordner()} onWert={setOrdner} /></div>
-          <Show when={f.eindeutig ?? true}><label class="druck-haken"><input type="checkbox" checked={nicht()} onChange={(e) => setNicht(e.currentTarget.checked)} /> für „{f.titel}“ nicht mehr fragen (Mein Konto → Ablage stellt es zurück)</label></Show></div>
+          <Show when={f.eindeutig ?? true}><Haken titel={<>für „{f.titel}“ nicht mehr fragen (Mein Konto → Ablage stellt es zurück)</>} wert={nicht()} onWert={(an) => setNicht(an)} /></Show></div>
           <OrdnerBaum projekt={f.projekt} wurzel={wurzel()} gewaehlt={ordner()} onWahl={setOrdner} onDoppelklick={(x) => { setOrdner(x); void ok(); }} />
         </div>
       </Dialog>

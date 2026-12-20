@@ -15,6 +15,7 @@ import { neuesLvAusDatei } from './lvimport';
 import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { Haken } from './baukasten/haken';
 
 type Weg = 'leer' | 'datei' | 'kopie' | 'modell' | 'aufteilen' | 'kosten';
 const WEGE: { wert: Weg; titel: string; text: string }[] = [
@@ -97,7 +98,7 @@ export function NeuesLv(p: { projekt: string; onZu: () => void; onFertig: (lv: s
             <Auswahlliste titel="Projekt" suchen platzhalter="Projekt suchen …" wert={quellProjekt()} optionen={projekte().map((x) => ({ wert: x.id, titel: projektTitel(x.werte, ' · ') }))} onWert={(w) => { setQuellProjekt(w); setQuelle(lvs()[0]?.id ?? ''); }} />
             <span class="neues-lv-rechts" />
             <Auswahlliste titel="LV" wert={quelle()} optionen={lvs().map((l) => ({ wert: l.id, titel: lvTitel(l) }))} onWert={setQuelle} />
-            <label class="druck-haken"><input type="checkbox" checked={mengen()} onChange={(e) => setMengen(e.currentTarget.checked)} /> Mengen übernehmen</label>
+            <Haken titel="Mengen übernehmen" wert={mengen()} onWert={(an) => setMengen(an)} />
             <Show when={quelle() && nachtraegeDer(quelle())}>{(n) => <label class="druck-haken" title="Die Nachtragspositionen kommen als Ergänzung ins neue LV">
               <input type="checkbox" checked={mitNachtraegen()} onChange={(e) => setMitNachtraegen(e.currentTarget.checked)} /> Nachträge mitnehmen ({n()} Zeile{n() === 1 ? '' : 'n'}, als Ergänzung)</label>}</Show>
           </div>

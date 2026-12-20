@@ -6,6 +6,7 @@ import type { Zeile } from '../kern/befehl';
 import { quelleVon } from '../module/ava/lvplan';
 import { MODELL, ohneAufbau } from '../module/ava/modellplan';
 import { lvAbgleichen, modellBauteile, modellQuelle, positionenVon } from './lvquelle';
+import { Haken } from './baukasten/haken';
 
 export function ModellInsLv(p: { lv: Zeile }) {
   const projekt = String(p.lv.werte.projekt);
@@ -40,7 +41,7 @@ export function ModellInsLv(p: { lv: Zeile }) {
               <label class="druck-haken"><input type="checkbox" checked={alleAn(t.schluessel)} disabled={!unter(t.schluessel).length} onChange={(e) => setze(unter(t.schluessel), e.currentTarget.checked)} /> <b>{t.titel}</b></label>
               <For each={t.aufbauten}>{(a) => (
                 <div class="modell-lv-aufbau">
-                  <label class="druck-haken"><input type="checkbox" checked={alleAn(a.schluessel)} disabled={!unter(a.schluessel).length} onChange={(e) => setze(unter(a.schluessel), e.currentTarget.checked)} /> {a.titel}</label>
+                  <Haken titel={<>{a.titel}</>} wert={alleAn(a.schluessel)} gesperrt={!unter(a.schluessel).length} onWert={(an) => setze(unter(a.schluessel), an)} />
                   <For each={a.pos}>{(x) => (
                     <label class="druck-haken modell-lv-pos" classList={{ still: imLv().has(x.schluessel) }}>
                       <input type="checkbox" checked={imLv().has(x.schluessel) || wahl().has(x.schluessel)} disabled={imLv().has(x.schluessel)} onChange={(e) => setze([x.schluessel], e.currentTarget.checked)} />

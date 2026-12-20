@@ -10,10 +10,10 @@ await a.getByRole('tab', { name: 'Fensterliste', exact: true }).click(); await a
 await a.getByRole('button', { name: 'Aus dem Gebäudemodell' }).first().click();
 // Vorschlag zum Abhaken (Entscheidung 08.12.2026): erst „übernehmen“ legt an; eines abgewählt bleibt draußen
 const dv = a.getByRole('dialog', { name: 'Fenster aus dem Gebäudemodell' }); await dv.waitFor();
-const vor = await a.locator('.platz-mitte tbody tr').count(), angeboten = await dv.locator('.haken-zeile').count() - 1;
+const vor = await a.locator('.platz-mitte tbody tr').count(), angeboten = await dv.locator('.haken.zeile').count() - 1;
 ok(angeboten >= 1 && /Vorschlag aus dem Gebäudemodell/.test(await dv.innerText()), `Vorschlag: ${angeboten} Fenster zum Abhaken, noch nichts angelegt (${vor} Zeilen)`);
 // alles abgewählt: nichts zu übernehmen; dann wieder alle
-await dv.locator('.haken-zeile input').first().uncheck();
+await dv.locator('.haken.zeile input').first().uncheck();
 ok(await dv.getByRole('button', { name: '0 übernehmen' }).isDisabled(), 'nichts gewählt: Übernehmen gesperrt');
 await dv.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
 ok(await a.locator('.platz-mitte tbody tr').count() === vor, 'Abbrechen: nichts angelegt');

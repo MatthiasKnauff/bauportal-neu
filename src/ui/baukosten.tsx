@@ -39,6 +39,7 @@ import { excelMetaLesen, type Befund } from '../module/baukosten/exceleinlesen';
 import { Befunde, excelEinlesen, kgName } from './kostenexcel';
 import { euro0, projektTitel } from '../kern/werttext';
 import { Knopfreihe } from './baukasten/knopfreihe';
+import { Haken } from './baukasten/haken';
 
 const pz = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
 const BAND = { gruen: ['im Ziel', 'gut'], gelb: ['am Rand des Ziels', 'warn'], rot: ['außerhalb des Ziels', 'gefahr'] } as const;
@@ -431,7 +432,7 @@ export function kostenWahl(projekt: string, lv?: Zeile) {
     <div class="reihe"><Auswahlliste titel="Kostenermittlung" wert={kVersion()} optionen={versionen.map((v) => ({ wert: v.id, titel: `${String(v.werte.name ?? '')}${v.werte.gueltig ? ' ★' : ''}` }))} onWert={setKVersion} /></div>
     <div class="neues-lv-kgs" role="group" aria-label="Kostengruppen">
       <For each={liste()} fallback={<p class="still-text">In dieser Kostenermittlung hat noch kein Bauteil einen Preis.</p>}>{(k) =>
-        <label class="druck-haken"><input type="checkbox" checked={!aus().has(k)} onChange={(e) => { const s2 = new Set(aus()); if (e.currentTarget.checked) s2.delete(k); else s2.add(k); setAus(s2); }} /> {kgTitel(k)}</label>}</For>
+        <Haken titel={<>{kgTitel(k)}</>} wert={!aus().has(k)} onWert={(an) => { const s2 = new Set(aus()); if (an) s2.delete(k); else s2.add(k); setAus(s2); }} />}</For>
     </div>
     <div class="neues-lv-gliederung" role="group" aria-label="Gliederung des LV"><For each={GLIEDERUNG_FELDER}>{gFeld}</For></div>
     <Show when={fest()}><p class="still-text klein-text">Die Gliederung steht fest, solange Positionen aus den Bauteilen im LV stehen.</p></Show>
