@@ -405,6 +405,17 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
     await c.query(`update o_gebaeude set nutzung = '' where nutzung = 'wohnen';
       update o_gebaeude set massnahme = 'kernsanierung' where massnahme = 'sanierung';
       update o_gebaeude set massnahme = 'anbau' where massnahme = 'erweiterung'`);
+    // Umstellung 20.12.2026: „Erweiterung“ (las niemand mehr – Anbau und Aufstockung stehen in der Maßnahme) und „Neuer Keller am Anbau“
+    // (doppelt zum Keller des Gebäudeteils) entfallen; ein gewählter Anbau-Keller geht vorher an den Anbau-Gebäudeteil, wenn dort keiner steht
+    await c.query(`do $$ begin
+      if exists (select 1 from information_schema.columns where table_name = 'o_gebaeude' and column_name = 'anbaukeller')
+         and exists (select 1 from information_schema.tables where table_name = 'o_gebaeudeteil') then
+        update o_gebaeudeteil t set keller = g.anbaukeller from o_gebaeude g
+          where t.gebaeude = g.id and t.lage = 'anbau' and coalesce(t.keller, '') = '' and coalesce(g.anbaukeller, '') <> '';
+      end if; end $$;
+      alter table if exists o_gebaeude drop column if exists erweiterung, drop column if exists anbaukeller;
+      do $$ begin if exists (select 1 from information_schema.tables where table_name = 'o_gebaeude') then
+        update o_gebaeude set _stand = _stand - 'erweiterung' - 'anbaukeller' where _stand ?| array['erweiterung', 'anbaukeller']; end if; end $$`);
     // Rechte: Funktionen, Leseregeln und Prüfung je Tabelle
     await c.query(RECHTE_SQL);
     for (const m of register.alleModelle) {

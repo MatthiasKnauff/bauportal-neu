@@ -420,7 +420,7 @@ export function angabenAusGebaeude(g: Werte, bauteile: { werte: Werte }[], gesch
     dachform: ['dachform', {}], dachdeckung: ['dachdeckung', {}], fassade: ['fassade', {}], fenster: ['fenster', {}], pv: ['pv', { keine: 'none', pv: 'pv', pv_speicher: 'pvs' }],
     heizung: ['heizung', { bleibt: 'keep', fernwaerme: 'fern' }], lueftung: ['lueftung', { dezentral: 'dez', zentral: 'kwl' }], waermeverteilung: ['waermevert', { heizkoerper: 'hk' }],
     estrich: ['estrichart', { zement: 'ze', calciumsulfat: 'ca', trocken: 'te' }], innenausbau: ['innenwand', { trockenbau: 'tb', beides: 'both' }], bodenbelag: ['bodenbelag', { massivparkett: 'massiv' }],
-    bestandskeller: ['bestkeller', { bleibt: 'keiner' }], anbaukeller: ['anbaukeller', { ohne: 'none', gemauert: 'mw', fertig: 'ft' }],
+    bestandskeller: ['bestkeller', { bleibt: 'keiner' }],
   };
   const wahl: Record<string, string> = {};
   for (const [feld, [gk, m]] of Object.entries(W)) if (g[feld]) wahl[gk] = m[String(g[feld])] ?? String(g[feld]);

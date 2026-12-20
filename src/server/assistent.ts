@@ -26,12 +26,13 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
     const id = gebaeude ?? randomUUID();
     // Zahlen kommen aus der Datenbank als Text – für die Rechnung wieder Zahlen
     const bisher = Object.fromEntries(m.felder.map((f) => [f.name, f.art === 'zahl' && alt?.[f.name] != null ? Number(alt[f.name]) : (alt?.[f.name] ?? null)]));
-    const s = schaetzen({ ...bisher, ...werte });
-    if ('fehlt' in s) throw new Ablehnung(s.fehlt);
+    // Ohne Größe keine Schätzung: dann nur das Gebäude mit den Angaben (ersetzt seit 20.12.2026 „Von Hand anlegen“) – Geschosse, Räume, Bauteile trägt man selbst ein
+    const geschaetzt = schaetzen({ ...bisher, ...werte });
+    const s = 'fehlt' in geschaetzt ? null : geschaetzt;
 
     // Die Antworten selbst: von Hand gegeben, also ohne Marke. Nur die geschätzte Brutto-Grundfläche ist „geschätzt“.
     const vorweg: Befehl[] = [];
-    const bgfGeschaetzt = !(typeof werte.bgf === 'number' && werte.bgf > 0) && (!alt || alt.bgf === null || alt._stand?.bgf?.herkunft === 'geschaetzt');
+    const bgfGeschaetzt = !!s && !(typeof werte.bgf === 'number' && werte.bgf > 0) && (!alt || alt.bgf === null || alt._stand?.bgf?.herkunft === 'geschaetzt');
     const { bgf: _b, ...ohneBgf } = werte;
     const eigene = bgfGeschaetzt ? ohneBgf : werte;
     if (!alt) vorweg.push({ id: randomUUID(), objekt: 'gebaeude', art: 'anlegen', objektId: id, werte: { projekt, version, ...eigene, name: werte.name || 'Gebäude' } });
@@ -39,14 +40,26 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
       const neu = Object.fromEntries(Object.entries(eigene).filter(([k, w]) => (alt[k] ?? null) !== w && !(typeof w === 'number' && Number(alt[k]) === w)));
       if (Object.keys(neu).length) vorweg.push({ id: randomUUID(), objekt: 'gebaeude', art: 'aendern', objektId: id, werte: neu });
     }
-    if (bgfGeschaetzt && Number(alt?.bgf) !== s.bgf) vorweg.push({ id: randomUUID(), objekt: 'gebaeude', art: 'aendern', objektId: id, werte: { bgf: s.bgf }, herkunft: 'geschaetzt' });
+    if (s && bgfGeschaetzt && Number(alt?.bgf) !== s.bgf) vorweg.push({ id: randomUUID(), objekt: 'gebaeude', art: 'aendern', objektId: id, werte: { bgf: s.bgf }, herkunft: 'geschaetzt' });
+
+    // Anbau oder Aufstockung als Maßnahme: dafür gleich einen Gebäudeteil (20.12.2026, statt der früheren Frage „Erweiterung“) – nur wenn es ihn noch nicht gibt
+    const massnahmen = String({ ...bisher, ...werte }.massnahme ?? '').split(/[,\s]+/);
+    const teile = alt ? (await c.query('select lage, reihe from o_gebaeudeteil where gebaeude = $1 and not geloescht', [id])).rows as { lage: string; reihe: number | null }[] : [];
+    let reihe = Math.max(0, ...teile.map((t) => Number(t.reihe) || 0));
+    let teileNeu = 0;
+    for (const [lage, name] of [['anbau', 'Anbau'], ['aufstockung', 'Aufstockung']] as const) {
+      if (!massnahmen.includes(lage) || teile.some((t) => t.lage === lage)) continue;
+      vorweg.push({ id: randomUUID(), objekt: 'gebaeudeteil', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, gebaeude: id, name, lage, reihe: ++reihe } });
+      teileNeu++;
+    }
 
     const { liste, je, ort, abgleichen } = abgleicher(c, register, { projekt, version }, 'geschaetzt', ['geschaetzt']);
     const vor = `${ASSISTENT}${id}:`;
     const meins = (k: string) => k.startsWith(vor);
     const ausPlan = (await c.query(`select count(*)::int as n from o_bauteil where version = $1 and not geloescht and kennung <> '' and kennung not like $2`, [version, `${ASSISTENT}%`])).rows[0].n as number;
     const hinweise: string[] = [];
-    if (ausPlan) {
+    if (!s) hinweise.push(`${(geschaetzt as { fehlt: string }).fehlt} Ohne sie legt der Assistent nur das Gebäude mit deinen Angaben an – Geschosse, Räume und Bauteile trägst du selbst ein oder gibst die Größe später an.`);
+    else if (ausPlan) {
       // Was früher geschätzt wurde, hat der Plan schon ersetzt; hier bleibt nur aufzuräumen, falls etwas übrig ist.
       await abgleichen('bauteil', [], meins);
       await abgleichen('aufbau', [], meins);
@@ -69,6 +82,8 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
       hinweise.push(...s.annahmen.map((a) => `Annahme: ${a}.`));
       hinweise.push('Geschosse und Bauteile tragen die Marke „geschätzt“. Sobald ein Plan (IFC) eingelesen wird, ersetzt er sie.');
     }
+    if (teileNeu) hinweise.push(`Für ${teileNeu === 1 ? 'die Erweiterung ist ein Gebäudeteil' : 'Anbau und Aufstockung sind Gebäudeteile'} angelegt – Fläche, Geschosse und Keller trägst du dort ein (leer: wie das Hauptgebäude).`);
+    if (teileNeu) je.gebaeudeteil = { neu: teileNeu, geaendert: 0, entfernt: 0, unveraendert: teile.length, behalten: 0 };
     je.gebaeude = { neu: alt ? 0 : 1, geaendert: alt && vorweg.length ? 1 : 0, entfernt: 0, unveraendert: alt && !vorweg.length ? 1 : 0, behalten: 0 };
     const alle = [...vorweg, ...liste];
     if (!alle.length) hinweise.unshift('Das Gebäudemodell passt schon zu diesen Angaben – es gibt nichts zu übernehmen.');

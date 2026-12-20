@@ -33,7 +33,7 @@ export function teileAus(g: Werte, liste: { id: string; werte: Werte }[], bautei
     const eigen = Object.fromEntries(Object.entries(t.werte).filter(([k, w]) => !leer(w) && !['projekt', 'version', 'gebaeude', 'name', 'lage', 'reihe', 'kennung'].includes(k)));
     const w: Werte = { ...g, ...eigen };
     if (art === 'aufstock') { w.keller = 'ohne'; if (leer(t.werte.tragwerk)) w.tragwerk = 'holzrahmen'; }   // Aufstockung wie bisher ab Werk in Holz
-    else if (art === 'anbau' && leer(t.werte.keller)) w.keller = String(g.anbaukeller || 'ohne');
+    else if (art === 'anbau' && leer(t.werte.keller)) w.keller = 'ohne';   // der Keller des Anbaus steht am Gebäudeteil (seit 20.12.2026 keine eigene Frage am Gebäude mehr)
     if (leer(t.werte.dach_oben)) w.dach_oben = 'kalt';
     const a = angabenAusGebaeude(w, [], 0);
     const flaeche = !leer(t.werte.wohnflaeche) ? a.flaeche : art === 'anbau' ? Math.round(a0.flaeche * 0.3) : art === 'aufstock' ? Math.round(a0.flaeche / Math.max(1, a0.geschosse || 1)) : a0.flaeche;
