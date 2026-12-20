@@ -84,7 +84,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import './projektarchiv';   // Status „Archiviert“ verschiebt auch den Projektordner (14.12.2026)
 import { RueckfrageFenster } from './rueckfrage';
 import { AnsichtAlsBanner, AnsichtAlsFenster, ansichtAlsMoeglich, ansichtAlsOeffnen } from './ansichtals';
-import { Formular } from './baukasten/formular';
+import { Formular, FormularEingabe } from './baukasten/formular';
 import { Hinweise } from './baukasten/hinweise';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { BUNDESLAENDER } from '../module/verwaltung/beipackzettel';
@@ -199,11 +199,7 @@ function Einrichtung() {
     } finally { setLaeuft(false); }
   };
   const feld = (name: 'bueroname' | 'name' | 'anmeldename' | 'kennwort', titel: string, typ = 'text', auto = 'off') => (
-    <div class="feld" classList={{ 'mit-fehler': !!fehler.felder[name] }}>
-      <label for={'e-' + name}>{titel}</label>
-      <input id={'e-' + name} type={typ} autocomplete={auto} value={w[name]} onInput={(e) => setW(name, e.currentTarget.value)} />
-      <Show when={fehler.felder[name]}><div class="feld-fehler">{fehler.felder[name]}</div></Show>
-    </div>
+    <FormularEingabe id={'e-' + name} feld={{ name, titel, typ, auto }} wert={w[name]} fehler={fehler.felder[name]} onWert={(x) => setW(name, x)} />
   );
   return (
     <div class="mitte">

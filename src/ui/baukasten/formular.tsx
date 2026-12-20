@@ -6,6 +6,17 @@ import { Serverfehler, ruf } from '../unterbau/api';
 
 export interface Formularfeld { name: string; titel: string; typ?: string; auto?: string }
 
+/** Ein Feld des Formulars (auch für die Einrichtung): Beschriftung, Eingabe mit Typ und autocomplete (Passwortmanager), Fehler vom Server darunter */
+export function FormularEingabe(p: { id: string; feld: Formularfeld; wert: string; fehler?: string; onWert: (w: string) => void }) {
+  return (
+    <div class="feld" classList={{ 'mit-fehler': !!p.fehler }}>
+      <label for={p.id}>{p.feld.titel}</label>
+      <input id={p.id} type={p.feld.typ ?? 'text'} autocomplete={p.feld.auto ?? 'off'} value={p.wert} onInput={(e) => p.onWert(e.currentTarget.value)} />
+      <Show when={p.fehler}><div class="feld-fehler">{p.fehler}</div></Show>
+    </div>
+  );
+}
+
 type FormularWerte = { titel?: string; text?: string; felder: Formularfeld[]; knopf: string; pfad: string; fest?: Record<string, unknown>; vorgaben?: Record<string, string>; onFertig: (antwort: unknown) => void };
 
 export function Formular(p: { /** Stellschraube: der Knopf steht woanders (z. B. unten im Fenster, <button form=…>) – das Formular trägt dann diese Kennung */ formId?: string; titel?: string; text?: string; felder: Formularfeld[]; knopf: string; pfad: string; fest?: Record<string, unknown>; vorgaben?: Record<string, string>; onFertig: (antwort: unknown) => void }) {
@@ -25,13 +36,7 @@ export function Formular(p: { /** Stellschraube: der Knopf steht woanders (z. B.
     <form class="formular" id={p.formId} onSubmit={senden}>
       <Show when={p.titel}><h1>{p.titel}</h1></Show>
       <Show when={p.text}><p class="still-text">{p.text}</p></Show>
-      <For each={p.felder}>{(f) => (
-        <div class="feld" classList={{ 'mit-fehler': !!fehler.felder[f.name] }}>
-          <label for={'f-' + f.name}>{f.titel}</label>
-          <input id={'f-' + f.name} type={f.typ ?? 'text'} autocomplete={f.auto ?? 'off'} value={werte[f.name] ?? ''} onInput={(e) => setWerte(f.name, e.currentTarget.value)} />
-          <Show when={fehler.felder[f.name]}><div class="feld-fehler">{fehler.felder[f.name]}</div></Show>
-        </div>
-      )}</For>
+      <For each={p.felder}>{(f) => <FormularEingabe id={'f-' + f.name} feld={f} wert={werte[f.name] ?? ''} fehler={fehler.felder[f.name]} onWert={(w) => setWerte(f.name, w)} />}</For>
       <Show when={fehler.text}><div class="feld-fehler" role="alert">{fehler.text}</div></Show>
       <Show when={!p.formId}><button class="knopf haupt" type="submit" disabled={laeuft()}>{p.knopf}</button></Show>
     </form>
