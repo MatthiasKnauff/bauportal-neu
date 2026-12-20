@@ -109,3 +109,29 @@ export function Querschnitt(p: { z: WsZeile; schichten: Zeile[]; schreiben: bool
     </div>
   );
 }
+
+/** Draufsicht der Gefache (wie bisher neben dem Querschnitt): Sparren/Ständer im Achsmaß, ein zweites Gefach kreuzweise, dazu die Teilflächen
+ *  mit ihrem Anteil – daraus rechnet der U-Wert mit Gefachen (obere/untere Grenze). Ohne Gefach: nichts. */
+export function Gefachdraufsicht(p: { z: WsZeile; schichten: Zeile[] }) {
+  const P = 150, f = 1.4;
+  const gefache = () => innenZuerst(p.z.typ, p.schichten.filter((s) => cm(s) > 0)).filter((s) => Number(s.werte.gefach_abstand) > 0 && Number(s.werte.gefach_breite) > 0).slice(0, 2);
+  const teile = () => p.z.r?.u.teilflaechen ?? [];
+  const reihen = (abstand: number) => Array.from({ length: Math.ceil(P / (abstand * f)) }, (_, i) => i * abstand * f);
+  const name = (m: boolean[]) => m.map((h) => (h ? 'Holz' : 'Dämmung')).join(' / ');
+  return (
+    <Show when={p.z.r?.u.inhomogen && gefache().length}>
+      <div class="ws-drauf">
+        <b>Draufsicht der Gefache</b>
+        <svg viewBox={`0 0 ${P} ${P}`} role="img" aria-label="Draufsicht der Gefache">
+          <rect width={P} height={P} fill="var(--warn-hell)" />
+          <For each={reihen(Number(gefache()[0]!.werte.gefach_abstand))}>{(x) => <rect x={x + 8} y={0} width={Number(gefache()[0]!.werte.gefach_breite) * f} height={P} fill="#c8a165" />}</For>
+          <Show when={gefache()[1]}>{(g) => <For each={reihen(Number(g().werte.gefach_abstand))}>{(y) => <rect x={0} y={y + 5} width={P} height={Number(g().werte.gefach_breite) * f} fill="#a8834d" fill-opacity="0.85" />}</For>}</Show>
+        </svg>
+        <table class="ws-drauf-tabelle"><tbody>
+          <For each={teile()}>{(t) => <tr><td>{name(t.gefach)}</td><td class="zahl">{de(t.anteil * 100, 1)} %</td></tr>}</For>
+        </tbody></table>
+        <span class="still-text klein-text">{gefache().length > 1 ? 'innen → außen; Gefache kreuzweise' : 'ein Gefach'}</span>
+      </div>
+    </Show>
+  );
+}

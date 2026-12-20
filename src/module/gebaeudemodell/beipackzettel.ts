@@ -72,6 +72,18 @@ export const gebaeude: ObjektModell = {
     { name: 'estrich', titel: 'Estrich', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['zement', 'Zementestrich'], ['calciumsulfat', 'Calciumsulfat-Fließestrich'], ['trocken', 'Trockenestrich']) },
     { name: 'innenausbau', titel: 'Wände und Decken innen', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['putz', 'Innenputz'], ['trockenbau', 'Trockenbau'], ['beides', 'Putz und Trockenbau']) },
     { name: 'bodenbelag', titel: 'Bodenbelag', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['parkett', 'Parkett'], ['massivparkett', 'Massivparkett'], ['vinyl', 'Vinyl / Designbelag'], ['teppich', 'Teppich'], ['fliesen', 'Fliesen']) },
+    // Neu 20.12.2026 (Konzept Kostenberechnung): was die Hausregeln für das ganze Haus brauchen – jede Frage hat eine Vorgabe
+    { name: 'baeder', titel: 'Bäder', art: 'zahl', gruppe: 'Technik und Ausbau' },
+    { name: 'wc', titel: 'Gäste-WC', art: 'zahl', gruppe: 'Technik und Ausbau' },
+    { name: 'treppe', titel: 'Treppen', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['beton', 'Stahlbeton mit Belag'], ['holz', 'Holz'], ['stahl', 'Stahl']) },
+    { name: 'sonnenschutz', titel: 'Sonnenschutz', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['keiner', 'keiner'], ['rollladen', 'Rollläden'], ['raffstore', 'Raffstores']) },
+    { name: 'elektro', titel: 'Elektro-Ausstattung', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['einfach', 'einfach'], ['mittel', 'mittel'], ['gehoben', 'gehoben'], ['smarthome', 'Smart Home']) },
+    { name: 'bodenklasse', titel: 'Baugrund', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['leicht', 'leicht lösbar'], ['mittel', 'mittelschwer lösbar'], ['schwer', 'schwer lösbar / Fels']) },
+    { name: 'grundwasser', titel: 'Grundwasser', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
+    { name: 'entsorgung', titel: 'Boden entsorgen als', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['z0', 'Z0'], ['z11', 'Z1.1'], ['z12', 'Z1.2'], ['z2', 'Z2']) },
+    { name: 'baustelle', titel: 'Lage der Baustelle', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['frei', 'frei'], ['luecke', 'Baulücke'], ['hang', 'Hang']) },
+    { name: 'aussenanlagen', titel: 'Außenanlagen mitrechnen (KG 500)', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
+    { name: 'erschliessung', titel: 'Öffentliche Erschließung mitrechnen (KG 220)', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
     { name: 'bestandskeller', titel: 'Vorhandener Keller', art: 'auswahl', gruppe: 'Bestand', wenn: { massnahme: IM_BESTAND }, optionen: wahl(['bleibt', 'keiner / unverändert'], ['aussen', 'von außen abdichten'], ['innen', 'von innen abdichten'], ['beides', 'außen und innen'], ['ausbau', 'abdichten und ausbauen']) },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
@@ -175,7 +187,7 @@ export const aufbau: ObjektModell = {
     { name: 'art', titel: 'für Bauteilart', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Aufbau', optionen: [{ wert: '', titel: 'offen' }, ...BAUTEILARTEN] },
     { name: 'vorlage', titel: 'aus dem Baukasten (Nr. der Vorlage)', art: 'text', verborgen: true },
     { name: 'einheit', titel: 'Einheit der Vorlage', art: 'text', verborgen: true },   // Schlüssel wie beim Bauteil (m2, m, stk) – nicht gleichsetzen
-    { name: 'teile', titel: 'immer enthaltene Positionen', art: 'text', verborgen: true },
+    { name: 'teile', titel: 'immer enthaltene Positionen', art: 'text', verborgen: true, grenze: 4000 },   // vom Programm geführt (JSON aus dem Baukasten) – Vorlagen wie „Bad komplett“ brauchen bis ~500 Zeichen
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
     { name: 'kennung', titel: 'Kennung (Plan oder Schätzung)', art: 'text', verborgen: true },
     { name: 'ursprung', titel: 'Arbeitsstand im Wärmeschutz von', art: 'verweis', ziel: 'aufbau', verborgen: true },   // Kopie im Wärmeschutz (Version des Nachweises) – ↩ gibt sie ins Gebäudemodell zurück
@@ -199,7 +211,7 @@ export const aufbauSchicht: ObjektModell = {
     { name: 'gefach_breite', titel: 'Gefach: Breite in cm', art: 'zahl', kartenBreite: 2, gruppe: 'Gefach' },
     { name: 'gefach_abstand', titel: 'Gefach: Abstand (Achsmaß) in cm', art: 'zahl', kartenBreite: 2, gruppe: 'Gefach' },
     { name: 'gefach_flucht', titel: 'in Flucht mit dem Gefach davor (Holz über Holz)', art: 'ja_nein', gruppe: 'Gefach' },
-    { name: 'teile', titel: 'Positionen (Code und Faktor)', art: 'text', verborgen: true },
+    { name: 'teile', titel: 'Positionen (Code und Faktor)', art: 'text', verborgen: true, grenze: 4000 },   // vom Programm geführt (JSON aus dem Baukasten)
     { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung (Plan oder Schätzung)', art: 'text', verborgen: true },
   ],
@@ -218,7 +230,7 @@ export const bauteil: ObjektModell = {
     { name: 'kostengruppe', titel: 'Kostengruppe (DIN 276)', art: 'verweis', ziel: 'kostengruppe', inListe: true, breite: 230, gruppe: 'Bauteil' },
     { name: 'gewerk', spalte: true, titel: 'Gewerk', art: 'text', gruppe: 'Bauteil' },
     { name: 'menge', titel: 'Menge', art: 'zahl', inListe: true, breite: 100, gruppe: 'Menge', einheit: 'einheit' },
-    { name: 'einheit', titel: 'Einheit', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Menge', optionen: [{ wert: 'm2', titel: 'm²' }, { wert: 'm', titel: 'm' }, { wert: 'stk', titel: 'Stück' }, { wert: 'm3', titel: 'm³' }] },
+    { name: 'einheit', titel: 'Einheit', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Menge', optionen: [{ wert: 'm2', titel: 'm²' }, { wert: 'm', titel: 'm' }, { wert: 'stk', titel: 'Stück' }, { wert: 'm3', titel: 'm³' }, { wert: 'psch', titel: 'psch' }] },
     { name: 'abmessung', titel: 'Abmessung', art: 'text', inListe: true, breite: 140, gruppe: 'Menge' },
     // Fenster und Türen (wie bisher in der Fenster- & Türliste): Brüstung und der Raum davor bzw. dahinter – aus dem Plan
     { name: 'bruestung', titel: 'Brüstung in m', art: 'zahl', breite: 100, gruppe: 'Menge', spalte: true, wenn: { art: ['fenster'] } },

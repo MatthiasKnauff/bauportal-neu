@@ -45,8 +45,13 @@ test('Genauigkeit: Band um die Summe, Ampel nach dem Ziel der Stufe, Offenes in 
   assert.match(g.besser[0]!, /„Dach“: Preis eintragen/);
   assert.match(g.besser[1]!, /„Wand ohne Aufbau“: Aufbau wählen/);
   assert.deepEqual(g.ziel, [30, 40]);
-  assert.equal(g.ampel, g.plus <= 30 ? 'gruen' : g.plus <= 40 ? 'gelb' : 'rot');
+  assert.equal(g.ampel, g.plus <= 40 ? 'gelb' : 'rot', 'mit offenen Zeilen höchstens gelb (streng, 20.12.2026)');
   assert.equal(genau([], 'berechnung', 0), null);
+  // Fehlen Angaben zum Gebäude (Vorgabe im Assistenten), stehen sie vorn in „besser“ – und Grün gibt es nicht
+  const mit = genau(z.filter((x) => x.ep != null), 'rahmen', 12000, ['Bäder', 'Wärmeerzeuger'])!;
+  assert.match(mit.besser[0]!, /Angaben zum Gebäude ergänzen \(Assistent\): Bäder, Wärmeerzeuger/);
+  assert.notEqual(mit.ampel, 'gruen');
+  assert.equal(mit.fehlt, 2);
 });
 
 test('Mittelabfluss: Basis nach Tagen der Leistungen auf die Monate, mit Preissteigerung', () => {

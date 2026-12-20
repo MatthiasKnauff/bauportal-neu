@@ -3990,3 +3990,14 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .gk-mess polyline { fill: none; }
 .gk-mess circle { fill: #fff; stroke: var(--gefahr); stroke-width: 2; }
 .ws-3d { display: flex; flex-direction: column; min-height: calc(420 * var(--px)); height: 100%; }   /* Wärmeschutz, Reiter „3D“ rechts */
+/* Assistent im Gebäudemodell: stehende Leiste oben – wozu die Angaben schon reichen (Wunsch 20.12.2026), je Verwendung rot → gelb → grün */
+.reicht-leiste { position: sticky; top: calc(-14 * var(--px)); z-index: 1; display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin: calc(-14 * var(--px)) 0 calc(10 * var(--px)); padding: calc(12 * var(--px)) 0 calc(10 * var(--px)); background: var(--flaeche); border-bottom: 1px solid var(--rand); }
+.reicht { display: inline-flex; align-items: center; gap: calc(6 * var(--px)); padding: calc(3 * var(--px)) calc(10 * var(--px)); border-radius: calc(12 * var(--px)); font-size: calc(13 * var(--px)); cursor: default; }
+.reicht::before { content: ''; width: calc(9 * var(--px)); height: calc(9 * var(--px)); border-radius: 50%; background: currentColor; }
+.reicht.rot { color: var(--gefahr); background: var(--gefahr-hell); } .reicht.gelb { color: var(--warn); background: var(--warn-hell); } .reicht.gruen { color: var(--gut); background: var(--gut-hell); }
+/* Wärmeschutz: Draufsicht der Gefache neben dem Querschnitt (wie bisher) */
+.ws-drauf { display: grid; grid-template-columns: calc(150 * var(--px)) 1fr; gap: calc(6 * var(--px)) calc(14 * var(--px)); align-items: start; margin: calc(8 * var(--px)) 0; }
+.ws-drauf > b, .ws-drauf > .still-text { grid-column: 1 / -1; }
+.ws-drauf svg { width: calc(150 * var(--px)); height: calc(150 * var(--px)); border: 1px solid var(--rand); border-radius: calc(4 * var(--px)); }
+.ws-drauf-tabelle { border-collapse: collapse; font-size: calc(13 * var(--px)); } .ws-drauf-tabelle td { padding: calc(2 * var(--px)) calc(8 * var(--px)) calc(2 * var(--px)) 0; }
+.baustoff-verwendung ul { margin: 0; padding-left: calc(18 * var(--px)); }

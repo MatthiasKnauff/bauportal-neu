@@ -7,6 +7,8 @@ import type { Modulregister } from '../kern/modul';
 import type { Befehl } from '../kern/befehl';
 import { KENNUNG, pruefeWerte, type Werte } from '../kern/modell';
 import { schaetzen } from '../module/gebaeudemodell/schaetzung';
+import { hausregeln, type Hausteil } from '../module/gebaeudemodell/hausregeln';
+import { aufbauAusVorlage } from '../module/gebaeudemodell/baukasten';
 import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
 import type { Benutzer } from './anmeldung';
@@ -14,11 +16,17 @@ import { KEIN_KG_KATALOG, kostengruppen } from './gebaeudemodell';
 import { kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import { ASSISTENT, abgleicher, merken, versionPruefen, type Vorschau, type Zahl } from './uebernahme';
 
+/** Vorlagen des Bauteil-Baukastens (Katalog am Server für alle – gelesen mit der Verbindung des Servers, nicht als Benutzer:in). */
+export async function vorlagenLesen(db: Db): Promise<Map<string, Werte>> {
+  return new Map((await db.query("select werte from kern_nachschlag where name = 'bauteilvorlage'")).rows.map((r: { werte: Werte }) => [String(r.werte.code), r.werte]));
+}
+
 /** gebaeude = Kennung eines vorhandenen Gebäudes, sonst entsteht ein neues. */
 export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benutzer, projekt: string, version: string, gebaeude: string | null, antworten: Record<string, unknown>): Promise<{ je: Record<string, Zahl>; hinweise: string[]; liste: Befehl[]; gebaeude: string }> {
   const m = register.modell('gebaeude')!;
   const { projekt: _p, version: _v, kennung: _k, ...roh } = antworten;
   const werte = pruefeWerte(m, roh, false);
+  const katalog = await vorlagenLesen(db);
   return alsBenutzer(db, wer, async (c) => {
     await versionPruefen(c, projekt, version);
     const alt = gebaeude ? (await c.query('select * from o_gebaeude where id = $1 and version = $2 and not geloescht', [gebaeude, version])).rows[0] : undefined;
@@ -66,20 +74,45 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
       hinweise.push(`In dieser Version liegen schon ${ausPlan} Bauteile aus einem Plan. Der Assistent trägt deshalb nur die Angaben zum Gebäude ein und schätzt keine Bauteile dazu.`);
     } else {
       await abgleichen('geschoss', s.geschosse.map((g) => ({ kennung: vor + g.schluessel, werte: { name: g.name, ebene: g.ebene, hoehe: g.hoehe, flaeche: g.flaeche, gebaeude: id } })), meins);
-      // Ein geschätzter Aufbau je Art und Beschreibung – ohne Schichten, die kennt erst der Plan
-      const aufbauKennung = (b: { art: string; aufbau: string }) => `${vor}aufbau:${b.art}:${b.aufbau}`;
-      const aufbauten = new Map(s.bauteile.filter((b) => b.aufbau).map((b) => [aufbauKennung(b), { kennung: aufbauKennung(b), werte: { name: b.aufbau, art: b.art } }]));
-      await abgleichen('aufbau', [...aufbauten.values()], meins);
+      // Hausregeln (20.12.2026): jedes Bauteil bekommt seine Vorlage aus dem Baukasten (Schichten mit Positionen → Preis), dazu der Rest
+      // des Hauses (Baugrube, Ausbau, Treppen, Gerüst, Technik …). Ohne Baukasten im Katalog wie bisher: Aufbau nur mit Beschreibung.
+      const h = hausregeln(s, { ...bisher, ...werte });
+      const aufbauten = new Map<string, { kennung: string; werte: Werte; schichten: Werte[] }>();
+      const ausBaukasten = (code: string, art: string, regel?: Hausteil['wahl']) => {
+        const v = katalog.get(code);
+        if (!v) return null;
+        const a = aufbauAusVorlage(v, art, regel), kennung = `${vor}vorlage:${a.schluessel}`;
+        if (!aufbauten.has(kennung)) aufbauten.set(kennung, { kennung, werte: a.werte, schichten: a.schichten });
+        return kennung;
+      };
+      const beschreibung = (b: { art: string; aufbau: string }) => {
+        const kennung = `${vor}aufbau:${b.art}:${b.aufbau}`;
+        if (!aufbauten.has(kennung)) aufbauten.set(kennung, { kennung, werte: { name: b.aufbau, art: b.art }, schichten: [] });
+        return kennung;
+      };
+      const vonBauteil = new Map(s.bauteile.map((b) => [b.schluessel, (h.vorlagen[b.schluessel] && ausBaukasten(h.vorlagen[b.schluessel]!, b.art)) || (b.aufbau ? beschreibung(b) : null)]));
+      const vonTeil = new Map(h.teile.map((t) => [t.schluessel, t.vorlage ? ausBaukasten(t.vorlage, t.art, t.wahl) : null]));
+      const fehlen = [...new Set([...Object.values(h.vorlagen), ...h.teile.map((t) => t.vorlage)].filter((x) => x && !katalog.has(x)))];
+      await abgleichen('aufbau', [...aufbauten.values()].map((a) => ({ kennung: a.kennung, werte: a.werte })), meins);
+      await abgleichen('aufbau_schicht', [...aufbauten.values()].flatMap((a) => a.schichten.map((w, i) => ({ kennung: `${a.kennung}:${i + 1}`, werte: () => ({ ...w, aufbau: ort.aufbau!.get(a.kennung)! } as Werte) }))), meins);
       const kg = await kostengruppen(c);
-      await abgleichen('bauteil', s.bauteile.map((b) => ({ kennung: vor + b.schluessel, werte: () => ({
-        name: b.name, art: b.art, lage: b.lage, menge: b.menge, einheit: b.einheit,
-        aufbau: (b.aufbau && ort.aufbau!.get(aufbauKennung(b))) || null,
-        kostengruppe: kg.get(kostengruppeNummer(b.art, b.lage, '') ?? '') ?? null,
-        geschoss: (b.geschoss && ort.geschoss!.get(vor + b.geschoss)) || null }) })), meins);
+      const aufbauVon = (k: string | null | undefined) => (k && ort.aufbau!.get(k)) || null;
+      await abgleichen('bauteil', [
+        ...s.bauteile.map((b) => ({ kennung: vor + b.schluessel, werte: () => ({
+          name: b.name, art: b.art, lage: b.lage, menge: b.menge, einheit: b.einheit, aufbau: aufbauVon(vonBauteil.get(b.schluessel)),
+          kostengruppe: kg.get(h.vorlagen[b.schluessel]?.slice(0, 3) ?? kostengruppeNummer(b.art, b.lage, '') ?? '') ?? kg.get(kostengruppeNummer(b.art, b.lage, '') ?? '') ?? null,
+          geschoss: (b.geschoss && ort.geschoss!.get(vor + b.geschoss)) || null }) })),
+        ...h.teile.map((t) => ({ kennung: vor + t.schluessel, werte: () => ({
+          name: t.name, art: t.art, lage: t.lage, menge: t.menge, einheit: t.einheit, aufbau: aufbauVon(vonTeil.get(t.schluessel)),
+          kostengruppe: kg.get(t.kg) ?? null, geschoss: null }) })),
+      ], meins);
+      if (!katalog.size) hinweise.push('Im Katalog fehlt der Bauteil-Baukasten (Verwaltung → Updates) – die Bauteile haben deshalb noch keine Preise.');
+      else if (fehlen.length) hinweise.push(`Im Baukasten fehlen die Vorlagen ${fehlen.join(', ')} – diese Bauteile haben noch keinen Preis.`);
+      if (h.teile.length) hinweise.push(`Dazu ${h.teile.length} Bauteile für das ganze Haus (Baugrube, Ausbau, Treppen, Gerüst, Technik …) – Vorlage und Menge nach den Hausregeln.`);
       if (!kg.size) hinweise.push(KEIN_KG_KATALOG);
       const behalten = Object.values(je).reduce((n, z) => n + z.behalten, 0);
       if (behalten) hinweise.push(`${behalten} ${behalten === 1 ? 'Eintrag hat' : 'Einträge haben'} von Hand geänderte Werte. Sie bleiben, wie du sie eingetragen hast.`);
-      hinweise.push(...s.annahmen.map((a) => `Annahme: ${a}.`));
+      hinweise.push(...[...s.annahmen, ...h.annahmen].map((a) => `Annahme: ${a}.`));
       hinweise.push('Geschosse und Bauteile tragen die Marke „geschätzt“. Sobald ein Plan (IFC) eingelesen wird, ersetzt er sie.');
     }
     if (teileNeu) hinweise.push(`Für ${teileNeu === 1 ? 'die Erweiterung ist ein Gebäudeteil' : 'Anbau und Aufstockung sind Gebäudeteile'} angelegt – Fläche, Geschosse und Keller trägst du dort ein (leer: wie das Hauptgebäude).`);

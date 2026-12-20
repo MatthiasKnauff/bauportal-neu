@@ -79,3 +79,16 @@ export function aufbauPreis(aufbau: E, schichten: E[], positionen: Record<string
   const teile = [...teileLesen(aufbau.werte.teile), ...schichten.filter((s) => s.werte.aufbau === aufbau.id).flatMap((s) => teileLesen(s.werte.teile))];
   return teile.length ? preisVon(teile, positionen, umrechnen) : null;
 }
+
+/** Aufbau aus einer Vorlage: je Schicht die übliche Option, oder die, deren Text zur Regel passt (z. B. Rollladen statt Raffstore). */
+export function aufbauAusVorlage(v: Werte, art: string, regel?: Record<string, RegExp>) {
+  const d = vorlageLesen(v.aufbau), wahl = standardWahl(d);
+  d.schichten.forEach((sch, i) => {
+    const r = regel?.[sch.name];
+    const j = r ? sch.optionen.findIndex((o) => r.test(o.k) || r.test(o.t)) : -1;
+    if (j >= 0) wahl[i] = j;
+  });
+  const { aufbau, schichten } = ausVorlage(v, d, wahl);
+  const ks = d.schichten.map((sch, i) => sch.optionen[wahl[i]!]).filter((o) => o && o.teile.length).map((o) => optionText(o!));
+  return { schluessel: `${String(v.code)}:${wahl.join('.')}`, werte: { ...aufbau, art, name: [`${String(v.code)} ${String(v.name ?? '')}`, ...ks.slice(0, 2)].join(', ') }, schichten };
+}

@@ -19,7 +19,8 @@ await a.locator('.versionswahl .auswahlliste-knopf', { hasText: 'Vorentwurf' }).
 const einlesen = async (datei) => { const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await wahl.setFiles(`${I}/${datei}`); await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor(); };
 const zeile = async (n) => (await a.getByRole('dialog').locator('tbody tr', { hasText: n }).locator('td').allInnerTexts()).join(' ');
 await einlesen('haus.ifc');
-ok(await zeile('Bauteile') === '6 0 0 0' && await zeile('Geschosse') === '2 0 0 0' && await zeile('Räume') === '1 0 0 0', 'Vorschau: 6 Bauteile, 2 Geschosse, 1 Raum neu');
+// 6 Bauteile aus dem Plan + 26 nach den Hausregeln (20.12.2026: Baugrube, Baustelle, Gerüst, Technik, Böden … – was im Plan nicht steht)
+ok(await zeile('Bauteile') === '32 0 0 0' && await zeile('Geschosse') === '2 0 0 0' && await zeile('Räume') === '1 0 0 0', 'Vorschau: 6 + 26 Bauteile, 2 Geschosse, 1 Raum neu – ' + await zeile('Bauteile'));
 ok(await a.getByRole('dialog').getByText(/Nicht ins Modell übernommen: 1 × Furniture/).isVisible() && await a.getByRole('dialog').getByText(/Bei 2 Bauteilen oder Räumen stand keine Menge/).isVisible(), 'Vorschau nennt Ausgelassenes und gerechnete Flächen');
 await a.screenshot({ path: '/tmp/pruef/ifc-1.png' });
 ok(await a.locator(Z).count() === 0, 'vor der Bestätigung ist nichts im Modell');
@@ -27,7 +28,8 @@ await a.getByRole('dialog').getByRole('button', { name: 'Übernehmen' }).click()
 await a.getByText('„haus.ifc“ ist ins Gebäudemodell übernommen.').waitFor();
 await a.getByRole('tab', { name: 'Bauteile', exact: true }).click();
 await a.locator(Z, { hasText: 'Außenwand Nord' }).waitFor();
-ok(await a.locator(Z).count() === 6, '6 Bauteile im Modell');
+{ const o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte, b = (o.bauteil ?? []).filter((x) => !x.geloescht && x.werte.kennung);
+  ok(b.length === 32 && b.filter((x) => String(x.werte.kennung).startsWith('ifc-haus:')).length === 26, '6 + 26 Bauteile im Modell – ' + b.length); }   // die Tabelle zeichnet nur die sichtbaren Zeilen
 const nord = (await a.locator(Z, { hasText: 'Außenwand Nord' }).innerText()).replace(/\t/g, ' | ');
 ok(nord.includes('Außenwand') && nord.includes('EG') && nord.includes('außen') && nord.includes('22') && nord.includes('Mauerwerk 36,5'), 'Bauteil mit Art, Geschoss, Lage, Menge, Aufbau – ' + nord);
 await a.locator(Z, { hasText: 'Außenwand Nord' }).click();
@@ -37,10 +39,10 @@ await a.screenshot({ path: '/tmp/pruef/ifc-2.png' });
 await a.locator('.karte').getByLabel(/^Menge/).fill('23,5'); await a.locator('.karte').getByLabel(/^Menge/).press('Tab');
 await a.getByText('Alles gespeichert').waitFor();
 await einlesen('haus-neuer-stand.ifc');
-ok(await zeile('Bauteile') === '5 0 6 0', 'Neuer Planstand (neu erzeugte Datei, andere Kennungen): alles neu, alles Alte entfällt – ' + await zeile('Bauteile'));
+ok(await zeile('Bauteile') === '8 1 6 25', 'Neuer Planstand (neu erzeugte Datei, andere Kennungen): 5 aus dem Plan neu, die 6 alten entfallen; nach den Hausregeln 3 neu, 1 geänderte Menge – ' + await zeile('Bauteile'));
 await a.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click();
 await einlesen('haus.ifc');
-ok(await zeile('Bauteile') === '0 0 0 6' && await a.getByRole('dialog').getByText(/1 Eintrag hat von Hand geänderte Werte/).isVisible(), 'Derselbe Plan noch einmal: nichts zu tun, die Korrektur von Hand bleibt – ' + await zeile('Bauteile'));
+ok(await zeile('Bauteile') === '0 0 0 32' && await a.getByRole('dialog').getByText(/1 Eintrag hat von Hand geänderte Werte/).isVisible(), 'Derselbe Plan noch einmal: nichts zu tun, die Korrektur von Hand bleibt – ' + await zeile('Bauteile'));
 ok(await a.getByRole('dialog').getByRole('button', { name: 'Übernehmen' }).isDisabled(), 'Übernehmen ist dann gesperrt');
 await a.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click();
 await a.getByRole('tab', { name: 'Geschosse' }).click();

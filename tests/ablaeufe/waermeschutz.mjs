@@ -42,7 +42,7 @@ let R = await rechts();
 ok(/U = 0,202 W\/\(m²K\)/.test(R) && /Soll ≤ 0,24/.test(R), 'Karte: U-Wert 0,202 gegen 0,24');
 ok(/120,0 m² \(aus dem Gebäudemodell\)/.test(R), 'Fläche aus dem Gebäudemodell (80 + 40 m²)');
 ok(/kein Tauwasser/.test(R) && /fRsi 0,95/.test(R) && /Phasenverschiebung/.test(R), 'Tauwasser, fRsi und sommerlicher Wärmeschutz');
-ok(await a.locator('.platz-rechts .ws-grafik').count() === 2, 'Querschnitt mit Temperaturverlauf und Glaser-Diagramm');
+ok(await a.locator('.platz-rechts .ws-grafik').count() === 3, 'Querschnitt mit Temperaturverlauf, Glaser-Diagramm und Hitzeschutz (Temperaturwelle über zwei Tage)');
 ok(/Schichten \(wie im Plan/i.test(R) && await a.locator('.platz-rechts .unterliste > ul > li').count() === 3, `Schichten des Aufbaus in der Karte (${await a.locator('.platz-rechts .unterliste > ul > li').count()})`);
 // Maßnahme: nur die der Art stehen zur Wahl
 await a.locator('.platz-rechts').getByRole('button', { name: /Maßnahme/ }).first().click(); await a.waitForTimeout(300);
@@ -54,6 +54,10 @@ const s1 = S.aufbau_schicht.find((s) => s.werte.aufbau === auf && s.werte.reihe 
 await bef([{ objekt: 'aufbau_schicht', objektId: s1.id, werte: { dicke: 10 } }], 'aendern'); await a.waitForTimeout(1200);
 R = await rechts();
 ok(/U = 0,310/.test(R) && /nicht erfüllt/.test(R), `Schicht geändert: U 0,310 – nicht erfüllt (${R.match(/U = [^·]*/)?.[0]})`);
+// Gefach in der Dämmung (Ständer 6/62,5): Draufsicht der Gefache mit den Teilflächen (wie bisher neben dem Querschnitt), danach wieder ohne
+await bef([{ objekt: 'aufbau_schicht', objektId: s1.id, werte: { gefach_baustoff: ks, gefach_breite: 6, gefach_abstand: 62.5 } }], 'aendern'); await a.waitForTimeout(1200);
+ok(await a.locator('.platz-rechts .ws-drauf').isVisible() && /Dämmung\s*90,4 %/.test(await a.locator('.platz-rechts .ws-drauf').innerText()), 'Gefach: Draufsicht mit Teilflächen – ' + (await a.locator('.platz-rechts .ws-drauf').innerText().catch(() => '')).replace(/\s+/g, ' '));
+await bef([{ objekt: 'aufbau_schicht', objektId: s1.id, werte: { gefach_baustoff: null, gefach_breite: null, gefach_abstand: null } }], 'aendern'); await a.waitForTimeout(800);
 // Art wechseln: passende Maßnahme folgt (Server-Regel)
 await bef([{ objekt: 'ws_bauteil', objektId: wb[0].id, werte: { typ: 'steildach' } }], 'aendern'); await a.waitForTimeout(600);
 S = await snap();

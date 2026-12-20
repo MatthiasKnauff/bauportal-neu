@@ -38,7 +38,7 @@ await a.getByText('„haus.ifc“ ist ins Gebäudemodell übernommen.').waitFor(
 await a.getByRole('tab', { name: 'Aufbauten', exact: true }).click();
 const Z = '.platz-mitte tbody tr:not([aria-hidden])';
 await a.locator(Z).first().waitFor();
-const zeile = a.locator(Z).filter({ hasText: /wand/i }).first();
+const zeile = a.locator(Z).filter({ hasText: 'Mauerwerk 36,5' }).first();   // die Wand aus dem Plan (daneben stehen die Aufbauten der Hausregeln)
 await zeile.click();
 await a.getByRole('button', { name: 'Aus dem Baukasten …' }).click();
 const d = a.getByRole('dialog', { name: 'Aufbau aus dem Baukasten' });
@@ -104,14 +104,16 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
     ok(m.bg === 'rgba(0, 0, 0, 0)' && !m.roll, `Rahmen „${r || 'ab Werk'}“: keine innere Fläche, nichts rollt seitlich (${m.bg} ${m.roll})`); }
   await a.evaluate(() => document.documentElement.removeAttribute('data-rahmen'));
   const lvVor = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.lv?.filter((x) => !x.geloescht).length ?? 0;
-  await nd.getByRole('button', { name: 'Aufteilen' }).click(); await nd.waitFor({ state: 'detached' }); await a.waitForTimeout(600);
-  const o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
+  await nd.getByRole('button', { name: 'Aufteilen' }).click(); await nd.waitFor({ state: 'detached' });
+  // mit den Hausregeln sind es viele Leistungsbereiche – warten, bis alle LVs angelegt sind
+  let o; for (let i = 0; i < 40; i++) { o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte; if ((o.lv ?? []).filter((x) => !x.geloescht).length - lvVor >= n) break; await a.waitForTimeout(500); }
   const neu = (o.lv ?? []).filter((x) => !x.geloescht).length - lvVor, pos = (o.lv_position ?? []).filter((x) => !x.geloescht && String(x.werte.quelle ?? '').startsWith('modell|') && x.werte.art === 'normal');
   ok(neu === n && pos.length >= n, `${neu} LVs angelegt, ${pos.length} Positionen aus dem Modell`);
-  ok(new Set(pos.map((x) => x.werte.lv)).size === n, 'jede Position in genau einem LV ihres Leistungsbereichs');
+  { const mit = new Set(pos.map((x) => x.werte.lv)), ohne = (o.lv ?? []).filter((x) => !x.geloescht && !mit.has(x.id)).slice(-n).filter((x) => !mit.has(x.id)).map((x) => x.werte.name);
+  ok(mit.size === n, `jede Position in genau einem LV ihres Leistungsbereichs – ${mit.size} von ${n}${ohne.length ? `, ohne Position: ${ohne.join(', ')}` : ''}`); }
   // Schätzpreise gleich beim Aufteilen (Entscheidung 20.12.2026)
-  await a.waitForTimeout(2500);
-  const o2 = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte, mitEp = (o2.lv_position ?? []).filter((x) => !x.geloescht && pos.some((p) => p.id === x.id) && x.werte.ep != null && x.werte.ep !== '');
+  let o2; for (let i = 0; i < 40; i++) { o2 = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte; if ((o2.lv_position ?? []).some((x) => !x.geloescht && pos.some((p) => p.id === x.id) && x.werte.ep != null && x.werte.ep !== '')) break; await a.waitForTimeout(500); }
+  const mitEp = (o2.lv_position ?? []).filter((x) => !x.geloescht && pos.some((p) => p.id === x.id) && x.werte.ep != null && x.werte.ep !== '');
   ok(mitEp.length > 0, `Schätzpreise gleich mit: ${mitEp.length} von ${pos.length} Positionen haben einen EP`); }
 // ↩ ins Gebäudemodell (Wunsch 05.12.2026): im LV eine andere Katalog-Position eingesetzt – der Pfeil gibt sie an die Schicht zurück
 { let o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;

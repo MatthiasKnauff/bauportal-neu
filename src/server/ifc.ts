@@ -13,7 +13,10 @@ import type { Werte } from '../kern/modell';
 import { codeAusText, kombis } from '../module/kataloge/allplan';
 import { ohneRaumLesen } from '../module/gebaeudemodell/grundriss';
 import { RAUMBUCH } from '../module/gebaeudemodell/raumbuch';
-import { alleCodes, ausVorlage, optionText, vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { alleCodes, aufbauAusVorlage, ausVorlage, optionText, vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { hausregeln } from '../module/gebaeudemodell/hausregeln';
+import type { Schaetzung } from '../module/gebaeudemodell/schaetzung';
+import { vorlagenLesen } from './assistent';
 import { familieZu, optionFuer, schichtFamilien } from '../module/kataloge/schichten';
 import { createHash } from 'node:crypto';
 import { BAUTEILARTEN, kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
@@ -87,7 +90,7 @@ async function schichtenLeser(db: Db, bauteile: Gelesen['bauteile']): Promise<(s
 
 /** Vergleicht das Gelesene mit dem Modell einer Version und baut daraus die Befehle. */
 export async function planen(db: Db, register: Modulregister, wer: Benutzer, projekt: string, version: string, d: Gelesen): Promise<{ je: Record<string, Zahl>; hinweise: string[]; ohneGeschoss: number; befehle: number; liste: Befehl[] }> {
-  const baukasten = await baukastenLeser(db, d.bauteile), schichten = await schichtenLeser(db, d.bauteile);
+  const baukasten = await baukastenLeser(db, d.bauteile), schichten = await schichtenLeser(db, d.bauteile), katalog = await vorlagenLesen(db);
   return alsBenutzer(db, wer, async (c) => {
     await versionPruefen(c, projekt, version);
     // Der Plan ersetzt auch, was der Assistent geschätzt hat: Alles mit einer Kennung zählt zur Quelle „Plan“.
@@ -110,10 +113,33 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     // Aufbauten: gleiche Schichtfolge = ein Aufbau, den sich die Bauteile teilen
     const artTitel = (art: string) => BAUTEILARTEN.find((x) => x.wert === art)?.titel ?? art;
     const ab = aufbautenAusPlan(d.bauteile, artTitel, baukasten, schichten);
-    await abgleichen('aufbau', ab.eintraege, alles);
-    await abgleichen('aufbau_schicht', ab.schichten(() => ort.aufbau!), alles);
+    // Hausregeln (20.12.2026): was ein Haus braucht und im Plan nicht steht – Baugrube, Baustelle und Gerüst, Technik, Entwässerung; Böden,
+    // Putz, Türen und Treppen nur, wenn der Plan keine Räume, Türen oder Treppen hat. Die Angaben dazu stehen am Gebäude (Assistent).
+    const geb = (await c.query('select * from o_gebaeude where id = $1', [erstes])).rows[0] ?? {};
+    const gm = register.modell('gebaeude')!;
+    const antworten: Werte = Object.fromEntries(gm.felder.map((f) => [f.name, f.art === 'zahl' && geb[f.name] != null ? Number(geb[f.name]) : (geb[f.name] ?? null)]));
+    const ebene = new Map(d.geschosse.map((g) => [g.kennung, g.ebene]));
+    const raumFlaeche = (k: string) => mitGeschoss.filter((r) => r.geschoss === k).reduce((x, r) => x + (Number(r.flaeche) || 0), 0);
+    const ausDemPlan: Schaetzung = {
+      geschosse: d.geschosse.map((g) => ({ schluessel: g.kennung, name: g.name, ebene: g.ebene, hoehe: g.hoehe ?? 0, flaeche: Math.round(raumFlaeche(g.kennung) / 0.8) })),   // ohne Höhe im Plan zählt das Geschoss nicht zur Traufe
+      bauteile: d.bauteile.map((b) => { const unten = (ebene.get(b.geschoss ?? '') ?? 0) < 0; return {
+        schluessel: b.kennung, art: b.art, name: `${b.art === 'aussenwand' && unten ? 'Kellerwand ' : ''}${b.name}`, geschoss: unten ? 'plan:-1' : 'plan:0', lage: b.lage,
+        menge: (b.menge ?? 0) * (b.art === 'fenster' && b.einheit !== 'm2' ? 1.75 : 1), einheit: b.einheit, aufbau: '' }; }),   // Fenster als Stück: 1,75 m² je Fenster (wie die Vorlage „Fenster mittel“)
+      bgf: Number(geb.bgf) || Math.round(mitGeschoss.reduce((x, r) => x + (Number(r.flaeche) || 0), 0) / 0.8), annahmen: [],
+    };
+    const h = hausregeln(ausDemPlan, antworten, { raeume: mitGeschoss.length > 0, tueren: d.bauteile.some((b) => b.art === 'tuer'), treppen: d.bauteile.some((b) => b.art === 'treppe') });
+    const hausAufbau = new Map<string, { kennung: string; werte: Werte; schichten: Werte[] }>();
+    const hausVon = new Map(h.teile.map((t) => {
+      const v = t.vorlage ? katalog.get(t.vorlage) : undefined;
+      if (!v) return [t.schluessel, null] as const;
+      const a = aufbauAusVorlage(v, t.art, t.wahl), kennung = `ifc-haus:${a.schluessel}`;
+      if (!hausAufbau.has(kennung)) hausAufbau.set(kennung, { kennung, werte: a.werte, schichten: a.schichten });
+      return [t.schluessel, kennung] as const;
+    }));
+    await abgleichen('aufbau', [...ab.eintraege, ...[...hausAufbau.values()].map((a) => ({ kennung: a.kennung, werte: a.werte }))], alles);
+    await abgleichen('aufbau_schicht', [...ab.schichten(() => ort.aufbau!), ...[...hausAufbau.values()].flatMap((a) => a.schichten.map((w, i) => ({ kennung: `${a.kennung}:${i + 1}`, werte: () => ({ ...w, aufbau: ort.aufbau!.get(a.kennung)! } as Werte) })))], alles);
     const kg = await kostengruppen(c);
-    const vorher = await abgleichen('bauteil', d.bauteile.map((b) => {
+    const vorher = await abgleichen('bauteil', [...d.bauteile.map((b) => {
       const tragend = b.tragend === true ? 'ja' : b.tragend === false ? 'nein' : '';
       const ohneDicke = (b.schichten ?? []).every((s) => !s.dicke);   // nur ein Material, keine Schichten
       return { kennung: b.kennung, werte: () => ({
@@ -125,7 +151,10 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
         ...(b.art === 'fenster' || b.art === 'tuer' ? { bruestung: b.bruestung ?? null, raum: (b.raum && ort.raum!.get(b.raum)) || null } : {}),
         kostengruppe: kg.get(kostengruppeNummer(b.art, b.lage, tragend) ?? '') ?? null,
       }) };
-    }), (k) => !k.startsWith(RAUMBUCH));   // die Bauteile aus dem Raumbuch führt der Server selbst (gebaeudemodell.ts)
+    }), ...h.teile.map((t) => ({ kennung: `ifc-${t.schluessel}`, werte: () => ({
+      name: t.name, art: t.art, lage: t.lage, menge: t.menge, einheit: t.einheit, geschoss: null, kostengruppe: kg.get(t.kg) ?? null,
+      aufbau: (hausVon.get(t.schluessel) && ort.aufbau!.get(hausVon.get(t.schluessel)!)) || null,
+    }) }))], (k) => !k.startsWith(RAUMBUCH));   // die Bauteile aus dem Raumbuch führt der Server selbst (gebaeudemodell.ts)
 
     const ohneGeschoss = d.raeume.length - mitGeschoss.length;
     const behalten = Object.values(je).reduce((s, z) => s + z.behalten, 0);
@@ -134,6 +163,8 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       !liste.length && 'Der Plan stimmt mit dem Gebäudemodell überein – es gibt nichts zu übernehmen.',
       ersetzt && `${ersetzt} geschätzte Bauteile aus dem Assistenten werden durch die Bauteile aus dem Plan ersetzt.`,
       ab.eintraege.length && `${ab.von.size} Bauteile teilen sich ${ab.eintraege.length} Aufbauten (gleiche Schichtfolge = ein Aufbau). Die Wärmeleitfähigkeit λ der Schichten steht nicht im Plan – sie lässt sich unter Aufbauten eintragen.`,
+      h.teile.length && `${h.teile.length} Bauteile, die nicht im Plan stehen (Baugrube, Baustelle und Gerüst, Technik …), kommen nach den Hausregeln dazu – mit Vorlage aus dem Baukasten und Menge.`,
+      ...h.annahmen.map((x) => `Annahme: ${x}.`),
       d.bauteile.some((b) => b.wand) && `${d.bauteile.filter((b) => b.wand).length} Fenster und Türen kennen ihre Wand. Wandflächen sind ohne Öffnungen gerechnet.`,
       !kg.size && KEIN_KG_KATALOG,
       behalten && `${behalten} ${behalten === 1 ? 'Eintrag hat' : 'Einträge haben'} von Hand geänderte Werte, die vom Plan abweichen. Sie bleiben, wie du sie eingetragen hast.`,

@@ -16,7 +16,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { MUSTER, aufbauSchichten, baustoffKennung, musterBaustoffe, type Muster } from '../module/waermeschutz/muster';
 import { feldAendern } from './baukasten/detailkarte';
 import { Unterliste } from './baukasten/unterliste';
-import { Ergebnisleiste, Querschnitt } from './schichtaufbau';
+import { Ergebnisleiste, Gefachdraufsicht, Querschnitt } from './schichtaufbau';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { hinweis } from './unterbau/meldungen';
 import { karteOeffnen } from './unterbau/kartendialog';
@@ -148,6 +148,25 @@ function Glaser(p: { z: WsZeile }) {
   );
 }
 
+/** Hitzeschutz (wie bisher, DIN EN ISO 13786): die Temperaturwelle außen (±10 K, Höchstwert 15 Uhr) und innen über zwei Tage – gedämpft um das
+ *  Dekrement, verschoben um die Phasenverschiebung. */
+function Hitze(p: { z: WsZeile }) {
+  const B = 420, H = 170, L = 30, R = 10, ym = 78, A = 52;
+  const s = () => p.z.r!.sommer, x = (h: number) => L + (h / 48) * (B - L - R);
+  const welle = (amp: number, vers: number) => Array.from({ length: 193 }, (_, i) => i / 4).map((h) => `${x(h).toFixed(1)},${(ym - amp * Math.cos(((h - 15 - vers) / 24) * 2 * Math.PI)).toFixed(1)}`).join(' ');
+  return (
+    <svg class="ws-grafik" viewBox={`0 0 ${B} ${H}`} role="img" aria-label="Temperaturwelle außen und innen über zwei Tage">
+      <For each={[0, 6, 12, 18, 24, 30, 36, 42, 48]}>{(h) => <><line x1={x(h)} x2={x(h)} y1={16} y2={H - 34} stroke="var(--rand)" /><text x={x(h)} y={H - 22} text-anchor="middle" class="ws-klein">{h} h</text></>}</For>
+      <line x1={L} x2={B - R} y1={ym} y2={ym} stroke="var(--rand-stark)" />
+      <polyline fill="none" stroke="var(--gefahr)" stroke-width="2" points={welle(A, 0)} />
+      <polyline fill="none" stroke="var(--akzent)" stroke-width="2" points={welle(A * Math.min(1, s().dekrement), s().phasenverschiebung)} />
+      <text x={(x(15) + x(15 + s().phasenverschiebung)) / 2} y={ym - A - 6} text-anchor="middle" class="ws-klein">um {de(s().phasenverschiebung, 1)} h verschoben</text>
+      <text x={L} y={H - 6} class="ws-klein" fill="var(--gefahr)">außen ±10 K</text>
+      <text x={L + 110} y={H - 6} class="ws-klein" fill="var(--akzent)">innen ±{de(10 * Math.min(1, s().dekrement), 1)} K</text>
+    </svg>
+  );
+}
+
 /** Was zu einem neuen Aufbau gehört: Name und Schichten (Werte einer aufbau_schicht, ohne Zusammenhang) – aus einem Muster oder dem Bauteilkatalog. */
 interface Vorlage { name: string; schichten: Werte[]; titel: string }
 const ZUSAMMENHANG = ['projekt', 'version', 'aufbau', 'reihe', 'kennung', 'teile'];
@@ -271,7 +290,7 @@ function BauteilBauphysik(p: { b: Zeile }) {
             : <span class="kos-ampel gut">kein Tauwasser</span>}</p>
           <For each={r().glaser.holz}>{(h) => <p class={`kos-ampel ${h.zunahme <= h.grenze ? 'gut' : 'gefahr'}`}>Holzfeuchte {h.name}: +{de(h.zunahme * 100, 1)} % (zulässig {de(h.grenze * 100, 0)} %)</p>}</For>
           <p class="still-text">Sommer: Phasenverschiebung {de(r().sommer.phasenverschiebung, 1)} h · Dekrement {de(r().sommer.dekrement)} · Dicke {de(r().dicke * 100, 1)} cm · {de(r().masse, 0)} kg/m²</p>
-          <Querschnitt z={x()} schichten={schichten()} schreiben={bearbeitbar()} fest={fest()} /><Glaser z={x()} />
+          <Querschnitt z={x()} schichten={schichten()} schreiben={bearbeitbar()} fest={fest()} /><Gefachdraufsicht z={x()} schichten={schichten()} /><Glaser z={x()} /><Hitze z={x()} />
         </>}</Show>
       </section>
     </>}</Show>

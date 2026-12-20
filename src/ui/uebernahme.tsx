@@ -13,6 +13,7 @@ import { dateiWaehlen } from './baukasten/dateiwahl';
 import { spaltenZiehbar } from './baukasten/spalten';
 
 import type { Vorschau } from '../kern/antworten';
+import { reichtFuer } from '../module/gebaeudemodell/hausregeln';
 export type { Vorschau };
 
 interface Quelle { titel: string; wartetext: string; fertig: string; zurueck?: () => void; danach?: () => void }
@@ -43,7 +44,7 @@ export function gaebDatei(projekt: string, lv: string | undefined, datei: File):
 }
 
 // ---------- Assistent: Fragen zum Gebäude, daraus ein erstes geschätztes Modell ----------
-const FRAGEN = ['Gebäude', 'Größe', 'Bauweise', 'Technik und Ausbau', 'Bestand'];
+const FRAGEN = ['Gebäude', 'Größe', 'Bauweise', 'Technik und Ausbau', 'Baustelle', 'Bestand'];
 const NEU = '';
 const [fragen, setFragen] = createSignal<{ projekt: string; version: string } | null>(null);
 const [antworten, setAntworten] = createStore<{ gebaeude: string; werte: Werte }>({ gebaeude: NEU, werte: {} });
@@ -65,8 +66,8 @@ function AssistentFenster(p: { projekt: string; version: string }) {
   const [fehler, setFehler] = createStore<Record<string, string | undefined>>({});
   const weiter = () => {
     try {
-      // Nur was gerade gilt, geht mit (Fragen zum Bestand nicht beim reinen Neubau)
-      const werte = pruefeWerte(m, Object.fromEntries(Object.entries(antworten.werte).filter(([k]) => gilt(m.felder.find((f) => f.name === k)!, antworten.werte, m))), false);
+      // Nur was gerade gilt, geht mit (Fragen zum Bestand nicht beim reinen Neubau); die Bezeichnung ist im Assistenten freiwillig – leer heißt das Gebäude „Gebäude“
+      const werte = pruefeWerte(m, Object.fromEntries(Object.entries(antworten.werte).filter(([k, w]) => gilt(m.felder.find((f) => f.name === k)!, antworten.werte, m) && !(k === 'name' && !w))), false);
       const zu = fragen()!;   // vor dem Schließen merken: danach gibt es dieses Fenster nicht mehr
       setFragen(null);
       void vorschauZeigen({ titel: 'Assistent – Vorschau', wartetext: 'Das Gebäudemodell wird aus den Angaben geschätzt …', fertig: 'Die Angaben sind ins Gebäudemodell übernommen.', zurueck: () => setFragen(zu) },
@@ -79,7 +80,12 @@ function AssistentFenster(p: { projekt: string; version: string }) {
   return (
     <Dialog titel="Assistent – Angaben zum Gebäude" breit onAbbrechen={() => setFragen(null)}
       knoepfe={<><button class="knopf" onClick={() => setFragen(null)}>Abbrechen</button><button class="knopf haupt" onClick={weiter}>Vorschau</button></>}>
-      <p class="still-text">Wenige Angaben genügen: Aus Art, Größe und Bauweise entsteht ein erstes, geschätztes Gebäudemodell. Alles lässt sich später ändern; ein eingelesener Plan ersetzt die Schätzung.</p>
+      <div class="reicht-leiste" role="status" aria-label="Wozu die Angaben reichen">
+        <For each={reichtFuer(antworten.werte)}>{(r) => (
+          <span class={`reicht ${r.stand}`} title={r.fehlt.length ? `${r.stand === 'rot' ? 'Es fehlt' : 'Genauer mit'}: ${r.fehlt.join(', ')}` : 'Die Angaben reichen'}>{r.titel}</span>
+        )}</For>
+      </div>
+      <p class="still-text">Wenige Angaben genügen: Aus Art, Größe und Bauweise entsteht ein erstes, geschätztes Gebäudemodell. Jede Frage lässt sich überspringen – dann gilt eine Vorgabe. Alles lässt sich später ändern; ein eingelesener Plan ersetzt die Schätzung.</p>
       <Show when={vorhandene(p.version).length}>
         <FeldEingabe feld={{ name: 'gebaeude', titel: 'Für welches Gebäude?', art: 'auswahl', alsListe: true, optionen: [...vorhandene(p.version).map((z) => ({ wert: z.id, titel: String(z.werte.name ?? '') })), { wert: NEU, titel: '+ neues Gebäude' }] }}
           wert={antworten.gebaeude} onWert={(w) => laden(String(w ?? NEU))} />

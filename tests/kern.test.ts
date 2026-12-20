@@ -41,6 +41,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { anonymisieren, klartext } from '../src/kern/anonym';
 import { createServer } from 'node:http';
+import { hausregeln } from '../src/module/gebaeudemodell/hausregeln';
 import { schaetzen } from '../src/module/gebaeudemodell/schaetzung';
 import { gebaeude as gebaeudeModell } from '../src/module/gebaeudemodell/beipackzettel';
 import { vorgangAusfuehren } from '../src/server/protokoll';
@@ -422,7 +423,10 @@ test('IFC: erster Plan legt an, neuer Planstand ändert nur, was nicht von Hand 
       raeume: [{ kennung: 'r1', nummer: '0.01', name: 'Wohnen', nutzung: '', flaeche: 28.4, hoehe: null, geschoss: 'eg' }, { kennung: 'r2', nummer: 'x', name: 'ohne Geschoss', nutzung: '', flaeche: 1, hoehe: null, geschoss: null }],
       bauteile: [wand('w1', 'Außenwand Nord', 22), wand('w2', 'Außenwand Süd', 22), wand('w3', 'Außenwand OG', 16.5, 'og'), fenster] };
     const a = await planen(db, register, wer, p, v, plan1);
-    assert.deepEqual([a.je.gebaeude!.neu, a.je.geschoss!.neu, a.je.raum!.neu, a.je.bauteil!.neu, a.ohneGeschoss], [1, 2, 1, 4, 1]);
+    // Was nicht im Plan steht (Technik, Baustelle …), legen die Hausregeln dazu (Kennung ifc-haus:…) – hier zählen die Bauteile aus dem Plan
+    const hausNeu = (l: typeof a.liste) => l.filter((x) => x.objekt === 'bauteil' && x.art === 'anlegen' && String(x.werte?.kennung ?? '').startsWith('ifc-haus:')).length;
+    assert.ok(hausNeu(a.liste) > 10, 'Hausregeln beim Plan');
+    assert.deepEqual([a.je.gebaeude!.neu, a.je.geschoss!.neu, a.je.raum!.neu, a.je.bauteil!.neu - hausNeu(a.liste), a.ohneGeschoss], [1, 2, 1, 4, 1]);
     assert.deepEqual([a.je.aufbau!.neu, a.je.aufbau_schicht!.neu], [1, 2], 'gleiche Schichtfolge: ein Aufbau für alle drei Wände');
     await vorgangAusfuehren(db, register, wer, a.liste);
     const lies = async () => (await schnappschuss(db, register, leitung)).objekte;
@@ -445,7 +449,7 @@ test('IFC: erster Plan legt an, neuer Planstand ändert nur, was nicht von Hand 
     // Neuer Planstand: w1 und w2 mit anderer Menge, w3 entfällt, w4 neu
     const plan2 = { ...plan1, bauteile: [wand('w1', 'Außenwand Nord', 25), wand('w2', 'Außenwand Süd', 24), wand('w4', 'Außenwand West', 30), fenster] };
     const b = await planen(db, register, wer, p, v, plan2);
-    assert.deepEqual(b.je.bauteil, { neu: 1, geaendert: 1, entfernt: 1, unveraendert: 2, behalten: 1 });
+    assert.deepEqual([b.je.bauteil!.neu, b.je.bauteil!.entfernt, b.je.bauteil!.behalten], [1, 1, 1], 'w4 neu, w3 entfällt, w1 von Hand bleibt');
     assert.equal(b.je.geschoss!.unveraendert, 2);
     await vorgangAusfuehren(db, register, wer, b.liste);
     o = await lies();
@@ -459,7 +463,7 @@ test('IFC: erster Plan legt an, neuer Planstand ändert nur, was nicht von Hand 
     await vorgangAusfuehren(db, register, wer, cplan.liste);
     o = await lies();
     assert.equal(o.bauteil!.find((x) => x.werte.kennung === 'w3')!.geloescht, false);
-    assert.equal(o.bauteil!.filter((x) => !x.geloescht).length, 5);
+    assert.equal(o.bauteil!.filter((x) => !x.geloescht && !String(x.werte.kennung).startsWith('ifc-haus:')).length, 5);
 
     // Kostengruppe folgt Art, Lage, Tragfähigkeit – bis jemand sie von Hand setzt
     const kgVon = async (id: string) => (await lies()).bauteil!.find((x) => x.id === id)!.werte.kostengruppe;
@@ -509,7 +513,7 @@ test('Assistent: Schätzung aus den Angaben, Antworten am Gebäude, ein Plan ers
     await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Erste Idee' } });
     const lies = async () => (await schnappschuss(db, register, leitung)).objekte;
     const a = await planeSchaetzung(db, register, wer, p, v, null, { name: 'Wohnhaus', ...efh });
-    assert.deepEqual([a.je.gebaeude!.neu, a.je.geschoss!.neu, a.je.bauteil!.neu], [1, 4, s.bauteile.length]);
+    assert.deepEqual([a.je.gebaeude!.neu, a.je.geschoss!.neu, a.je.bauteil!.neu], [1, 4, s.bauteile.length + hausregeln(s, efh).teile.length], 'dazu das ganze Haus nach den Hausregeln');
     await vorgangAusfuehren(db, register, wer, a.liste);
     let o = await lies();
     const haus = o.gebaeude![0]!;
@@ -543,7 +547,9 @@ test('Assistent: Schätzung aus den Angaben, Antworten am Gebäude, ein Plan ers
     assert.equal(o.gebaeude!.filter((x) => !x.geloescht).length, 1);
     assert.deepEqual([o.gebaeude![0]!.id, o.gebaeude![0]!.werte.name, o.gebaeude![0]!.werte.kennung, o.gebaeude![0]!.werte.fassade], [haus.id, 'Wohnhaus', 'haus', 'wdvs'], 'der von Hand vergebene Name bleibt');
     assert.deepEqual([o.geschoss!.find((x) => x.id === eg.id)!.werte.kennung, o.geschoss!.find((x) => x.id === eg.id)!.werte.name], ['eg', 'EG']);
-    assert.deepEqual(o.bauteil!.filter((x) => !x.geloescht).map((x) => x.werte.kennung), ['w1']);
+    assert.deepEqual(o.bauteil!.filter((x) => !x.geloescht && !String(x.werte.kennung).startsWith('ifc-haus:')).map((x) => x.werte.kennung), ['w1']);
+    assert.ok(o.bauteil!.some((x) => !x.geloescht && x.werte.kennung === 'ifc-haus:waermeerzeuger'), 'was nicht im Plan steht (Technik, Baustelle …), kommt nach den Hausregeln dazu');
+    assert.ok(c.hinweise.some((h) => h.includes('nach den Hausregeln')));
     // Danach schätzt der Assistent nichts mehr dazu – er trägt nur noch Angaben ein
     const d = await planeSchaetzung(db, register, wer, p, v, haus.id, { heizung: 'wp_luft' });
     assert.deepEqual(d.liste.map((x) => [x.objekt, x.art]), [['gebaeude', 'aendern']]);

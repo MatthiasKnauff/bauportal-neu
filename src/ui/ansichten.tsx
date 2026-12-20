@@ -1,5 +1,6 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
+import { BaustoffVerwendung } from './baustoffverwendung';
 import { personenVon } from '../kern/personen';
 import { dateiZeigen } from './baukasten/ansehen';
 import { AntwortAn, setVrGewaehlt, vrGewaehlt } from './bietertabelle';
@@ -494,6 +495,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
   zeit_person: { kartenZusatz: (z) => <ArbeitszeitTabelle zeile={z} objekt="zeit_person" /> },
   // Kataloge: eigene Preise unter jeder Position (Positionsdatenbank und eigene)
   position: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
+  baustoff: { kartenZusatz: (z) => <BaustoffVerwendung baustoff={z} /> },   // wo der Baustoff steckt (wie bisher in der Baustoff-Datenbank)
   eigene_position: { kartenZusatz: (z) => <EigenePreise zeile={z} /> },
   importposition: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog /> },
   katalogposition: { kartenZusatz: (z) => <EigenePreise zeile={z} katalog={!String(z.id).startsWith('eigene_position:')} /> },
