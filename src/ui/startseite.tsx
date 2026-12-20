@@ -29,6 +29,12 @@ interface Stueck { id: string; titel: string; projekt?: string; zeichen?: string
 
 const ZEILE = 64, LUECKE = 10, LANG = 450;   // wie bisher: Zeile 64 px, Abstand 10 px, lange drücken 450 ms
 
+/** Eine App als Kachel: Symbol, Name und kurze Beschreibung (auf der Fläche und im Ordner gleich) */
+function AppKachel(p: { s: Stueck; onClick: () => void }) {
+  return <button type="button" class="kachel app-kachel" onClick={() => p.onClick()}><AppSymbol id={p.s.app} zeichen={p.s.zeichen} />
+    <span class="app-kachel-text"><strong>{p.s.titel}</strong><span title={p.s.text}>{p.s.text}</span></span></button>;
+}
+
 export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string; onApp: (modul: string, ansicht?: string) => void; onSuche: () => void }) {
   const geraet = (): Geraet => (handy() ? 'handy' : 'pc');
   const feld = () => (geraet() === 'handy' ? 'start_handy' : 'start_pc');
@@ -234,8 +240,7 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
       </Show>
       <div class="st-ordner-inhalt" role="list" aria-label={`Ordner ${q.o.titel}`}>
         <For each={q.o.apps.filter((a) => stueck(a))}>{(a) => <div class="st-ordner-app" classList={{ 'st-symbol': geraet() === 'handy' }} role="listitem">
-          <button type="button" class="kachel app-kachel" onClick={() => { if (!einrichten()) { zu(); oeffnen(stueck(a)!); } }}><AppSymbol id={stueck(a)!.app} zeichen={stueck(a)!.zeichen} />
-            <span class="app-kachel-text"><strong>{stueck(a)!.titel}</strong><span title={stueck(a)!.text}>{stueck(a)!.text}</span></span></button>
+          <AppKachel s={stueck(a)!} onClick={() => { if (!einrichten()) { zu(); oeffnen(stueck(a)!); } }} />
           <Show when={einrichten()}><button type="button" class="st-mini" title="Aus dem Ordner" aria-label={`${stueck(a)!.titel} aus dem Ordner`} onClick={() => raus(a)}>✕</button></Show>
         </div>}</For>
       </div>
@@ -276,8 +281,7 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
                       <Show when={s().projekt}><span class="sw-projekt" onPointerDown={(e) => e.stopPropagation()}><ProjektDesWidgets id={t.i} titel={s().titel} /></span></Show></span></Show>
                     <div class="sw-rumpf">{s().widget!({ onApp: (m, a) => { if (!einrichten()) p.onApp(m, a); } })}</div>
                   </section>}>
-                  <button type="button" class="kachel app-kachel" onClick={() => oeffnen(s())}><AppSymbol id={s().app} zeichen={s().zeichen} />
-                    <span class="app-kachel-text"><strong>{s().titel}</strong><span title={s().text}>{s().text}</span></span></button>
+                  <AppKachel s={s()} onClick={() => oeffnen(s())} />
                 </Show>
                 <Show when={einrichten()}>
                   <span class="st-werkzeug">
