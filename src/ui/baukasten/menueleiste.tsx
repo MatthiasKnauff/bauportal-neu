@@ -135,7 +135,11 @@ function Band(p: MenueleisteP) {
   // andere Knöpfe (z. B. eine andere Arbeitsweise mit wenigen Knöpfen): der gemerkte Bedarf gilt nicht mehr – neu messen, von der vollen Form aus
   createEffect(on(() => (p.knoepfe ?? []).map((k) => `${k.gruppe ?? ''}:${k.titel}`).join('|'), () => { bedarf.length = 0; setStufe(0); queueMicrotask(pruefen); }, { defer: true }));
   const sichtbar = () => linkeGruppen().slice(0, linkeGruppen().length - weg()), imMehr = () => linkeGruppen().slice(linkeGruppen().length - weg());
-  onMount(() => { const ro = new ResizeObserver(pruefen); ro.observe(leiste); const mo = new MutationObserver(() => requestAnimationFrame(pruefen)); mo.observe(leiste, { childList: true, subtree: true }); onCleanup(() => { ro.disconnect(); mo.disconnect(); }); });
+  // Neu messen, wenn die Leiste oder eine ihrer Gruppen die Größe ändert (20.12.2026): der ResizeObserver meldet nach der ohnehin fälligen
+  // Layout-Berechnung des Browsers – vorher maß ein MutationObserver nach jeder Änderung in der Leiste (jeder Klick, der einen Knopf sperrt)
+  // und erzwang damit eine zusätzliche Layout-Berechnung der ganzen Seite (bei 2000 Zeilen ~9 ms je Klick). Neue Gruppen werden mit beobachtet.
+  onMount(() => { const ro = new ResizeObserver(pruefen); ro.observe(leiste); const beobachten = () => { for (const c of leiste.children) ro.observe(c); };
+    beobachten(); const mo = new MutationObserver(beobachten); mo.observe(leiste, { childList: true }); onCleanup(() => { ro.disconnect(); mo.disconnect(); }); });
   return (
     <div class="menueleiste" ref={leiste} classList={{ 'band-klein': stufe() === 1, 'band-kompakt': stufe() >= 2 }} role="toolbar" aria-label="Menüleiste">
       <Show when={p.rueckgaengig}>{(r) => (
