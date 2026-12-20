@@ -34,6 +34,7 @@ import { euro0, euro, projektTitel, nachNummer } from '../kern/werttext';
 import { Zeichen } from './baukasten/zeichen';
 import { projektdatenOeffnen } from './avakopf';
 import { vomServer } from './unterbau/vomserver';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 export const h = (min: number) => (min ? `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h` : '–');
 const STUFEN = STATUS.filter(([k]) => k !== 'abgelehnt');
@@ -701,10 +702,8 @@ export function HonorarUebersicht(m: Mitte): JSX.Element {
   const oeffnen = (z: Zeile) => { const w = sicht.honorar_auftrag?.[z.id]?.werte; if (w?.projekt) springeZu('honorar_auftrag', z.id, { projekt: String(w.projekt), modul: 'honorar', ansicht: 'auftraege' }); else alsFensterOeffnen(modell('honorar_auftrag'), z.id); };
   return (
     <div class="ho-uebersicht">
-      <div class="auswahl klein" role="radiogroup" aria-label="Stufe">
-        <For each={wahl.filter(([k]) => k === 'offen' || k === 'alle' || zeilen().some((z) => passt(z, k)))}>{([k, t]) => (
-          <button type="button" role="radio" aria-checked={stufe() === k} classList={{ aktiv: stufe() === k }} onClick={() => setStufe(k)}>{t} {zeilen().filter((z) => passt(z, k)).length}</button>)}</For>
-      </div>
+      <Knopfreihe klein titel="Stufe" optionen={wahl.filter(([k]) => k === 'offen' || k === 'alle' || zeilen().some((z) => passt(z, k))).map(([k, t]) => ({ wert: k, titel: `${t} ${zeilen().filter((z) => passt(z, k)).length}` }))}
+        wert={stufe()} onWert={setStufe} />
       <Tabelle modell={UEBERSICHT} zeilen={zeilen().filter((z) => passt(z, stufe()))} gewaehlt={m.gewaehlt()} onWahl={(id) => { m.onWahl(id); const z = id ? sicht.honorar_auftrag?.[id] : undefined; if (z) oeffnen(z); }} onDoppelklick={oeffnen}
         leer={zeilen().length ? 'Nichts in dieser Stufe.' : 'Noch keine Honoraraufträge – „Neu“ legt eine Anfrage an, auch ohne Projekt.'} />
     </div>

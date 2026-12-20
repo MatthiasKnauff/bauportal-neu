@@ -46,6 +46,7 @@ import { spaltenZiehbar } from './baukasten/spalten';
 import { Unterschreiben, alsAnfrage, type Signatur } from './baukasten/signieren';
 import { signMeAn } from './druck';
 import { antwortPruefen } from './unterbau/api';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 /** Der Eintrag dieses Antrags (je Version einer – angelegt, sobald etwas eingetragen wird). */
 const antragVon = (p: Mitte): Zeile | undefined => p.alle()[0];
@@ -289,10 +290,8 @@ function Bauvorlagen(p: Mitte): JSX.Element {
             onDrop={(e) => { const f = [...(e.dataTransfer?.files ?? [])]; if (!f.length || !schreiben() || b().schluessel === 'antrag') return; e.preventDefault(); e.stopPropagation(); vomRechner(b(), f); }}>
             <div class="ba-vorlage-kopf">
               <b>{b().titel}{b().pflicht ? ' *' : ''}</b>
-              <div class="auswahl klein" role="radiogroup" aria-label={`Stand ${b().titel}`}>
-                <For each={BV_STAENDE}>{(s) => <button type="button" role="radio" aria-checked={b().stand === s.wert} classList={{ aktiv: b().stand === s.wert }} disabled={!schreiben() || b().schluessel === 'antrag'}
-                  onClick={() => setzen(b().schluessel, b().eintrag, { stand: s.wert }, `${b().titel}: ${s.titel}`)}>{s.titel}</button>}</For>
-              </div>
+              <Knopfreihe klein titel={`Stand ${b().titel}`} optionen={BV_STAENDE} wert={b().stand} gesperrt={!schreiben() || b().schluessel === 'antrag'}
+                onWert={(w) => setzen(b().schluessel, b().eintrag, { stand: w }, `${b().titel}: ${BV_STAENDE.find((s) => s.wert === w)?.titel ?? w}`)} />
             </div>
             <Show when={b().schluessel === 'antrag'}><small class="still-text">kommt aus „Vordrucke“ (amtlicher Vordruck, aus dem Antrag ausgefüllt)</small></Show>
             <Show when={b().schluessel !== 'antrag' && schreiben() && darf('dokument', 'schreiben')}>{(_) => { let wahl!: HTMLInputElement; return (
@@ -779,8 +778,7 @@ function ImPdf(p: Mitte): JSX.Element {
     <div class="ba-vorschau ba-impdf">
       <Show when={gew().length} fallback={<p class="still-text">Noch kein Vordruck gewählt – in Schritt 1 anhaken.</p>}>
         <div class="ba-impdf-kopf">
-          <div class="auswahl klein" role="radiogroup" aria-label="Vordruck"><For each={gew()}>{(x) =>
-            <button type="button" role="radio" aria-checked={x.id === akt()?.id} classList={{ aktiv: x.id === akt()?.id }} title={vordruckTitel(x)} onClick={() => setWahl(x.id)}>{x.werte.nr ? `Anl. ${txt(x.werte.nr)}` : txt(x.werte.titel).slice(0, 22)}</button>}</For></div>
+          <Knopfreihe klein titel="Vordruck" optionen={gew().map((x) => ({ wert: x.id, titel: x.werte.nr ? `Anl. ${txt(x.werte.nr)}` : txt(x.werte.titel).slice(0, 22), hinweis: vordruckTitel(x) }))} wert={akt()?.id} onWert={setWahl} />
           <span class="ba-impdf-legende"><span><i class="l-antrag" />gehört zum Antrag – ändert Maske und alle Vordrucke</span><span><i class="l-angabe" />nur in den Vordrucken</span><span><i class="l-leer" />noch leer</span></span>
         </div>
         <Show when={(lagen() ?? []).length || lagen.loading} fallback={<p class="still-text klein-text">Dieser Vordruck hat keine Formularfelder – Werte mit „Platzieren …“ in Schritt 1 setzen.</p>}>
@@ -857,9 +855,7 @@ function Paket(p: Mitte): JSX.Element {
       <Show when={d.a()} fallback={<p class="still-text">Erst Angaben eintragen – dann entsteht der Antrag.</p>}>
         <div class="ba-ausf">
           <span>Ausfertigungen insgesamt</span>
-          <div class="auswahl" role="radiogroup" aria-label="Ausfertigungen insgesamt">
-            <For each={[1, 2, 3, 4, 5]}>{(n) => <button type="button" role="radio" aria-checked={A().insgesamt === n} classList={{ aktiv: A().insgesamt === n }} disabled={fest()} onClick={() => zahl(n)}>{n}</button>}</For>
-          </div>
+          <Knopfreihe titel="Ausfertigungen insgesamt" optionen={['1', '2', '3', '4', '5'].map((n) => ({ wert: n, titel: n }))} wert={String(A().insgesamt)} gesperrt={fest()} onWert={(w) => zahl(Number(w))} />
           <label class="ba-ausf-frei">oder <input type="number" min="1" max="20" aria-label="Ausfertigungen, freie Zahl" placeholder="…" value={A().insgesamt > 5 ? A().insgesamt : ''} disabled={fest()}
             onChange={(e) => { if (e.currentTarget.value !== '') zahl(Number(e.currentTarget.value) || 1); }} /> (bis 20)</label>
           <small class="still-text">{A().bauherrschaft ? (A().insgesamt > 1 ? `davon ${A().behoerde} für die Bauaufsicht und 1 für die Bauherrschaft` : 'die eine Ausfertigung geht an die Bauaufsicht') : 'alle für die Bauaufsicht'}</small>

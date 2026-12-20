@@ -26,6 +26,7 @@ import { datumPlus, datumText, heuteIso } from '../kern/datum';
 import { pruefzeile } from './baukasten/pruefzeile';
 import { nummerUndName } from '../kern/werttext';
 import { signaturText } from '../kern/signatur';
+import { Knopfreihe } from './baukasten/knopfreihe';
 /** Meine Signatur (Mein Konto → E-Mail-Signatur) – für {signatur} in jedem Mail-Fenster */
 export const meineSignatur = () => signaturText(sicht.benutzer?.[ich().id]?.werte, sicht.buero?.[BUERO_ID]?.werte);
 
@@ -312,10 +313,8 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
         </Show>
         {/* Absender (28.11.2026): Projektmails ab Werk über das Büro; mit eigenem Postfach wählbar „von mir“ */}
         <Show when={meinPostfach()}>
-          <div class="auswahl segment" role="radiogroup" aria-label="Absender">
-            <button type="button" role="radio" aria-checked={!vonMir()} classList={{ aktiv: !vonMir() }} onClick={() => setVonMir(false)}>über das Büro{bueroAdresse() ? ` (${bueroAdresse()})` : ''}</button>
-            <button type="button" role="radio" aria-checked={vonMir()} classList={{ aktiv: vonMir() }} onClick={() => setVonMir(true)}>von mir ({String(meinPostfach()!.werte.absender ?? '')})</button>
-          </div>
+          <Knopfreihe segment titel="Absender" optionen={[{ wert: 'buero', titel: `über das Büro${bueroAdresse() ? ` (${bueroAdresse()})` : ''}` }, { wert: 'ich', titel: `von mir (${String(meinPostfach()!.werte.absender ?? '')})` }]}
+            wert={vonMir() ? 'ich' : 'buero'} onWert={(w) => setVonMir(w === 'ich')} />
         </Show>
         <div class="reihe mail-optionen">
           <Show when={a.merken}><label><input type="checkbox" checked={merk()} onChange={(e) => setMerk(e.currentTarget.checked)} /> {a.merken!.titel}</label></Show>

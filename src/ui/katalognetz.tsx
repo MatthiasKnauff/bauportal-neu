@@ -13,6 +13,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { ausfuehren, lebende } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 type Art = 'ea' | 'aa';
 interface Bezug { id: string; art: Art; abstand: number }
@@ -145,19 +146,13 @@ export function KatalogNetz(p: Mitte) {
               <p class="still-text klein-text">{[m().werte.abschnitt, m().werte.gewerk].filter(Boolean).join(' · ')}</p>
               <label class="kn-feld">Richtdauer <input type="number" min="0" value={Number(m().werte.dauer ?? 0)} disabled={!schreibenDarf()} aria-label="Richtdauer in Arbeitstagen"
                 onChange={(e) => ausfuehren({ objekt: 'leistungsvorlage', art: 'aendern', objektId: m().id, werte: { dauer: Number(e.currentTarget.value) || 0 } }, `Richtdauer von „${name(m())}“`)} /> AT</label>
-              <div class="auswahl" role="radiogroup" aria-label="Art der Dauer">
-                <For each={[{ w: false, t: 'wächst mit der Fläche' }, { w: true, t: 'feste Dauer' }]}>{(o) => (
-                  <button type="button" role="radio" aria-checked={(m().werte.fest === true) === o.w} classList={{ aktiv: (m().werte.fest === true) === o.w }} disabled={!schreibenDarf()}
-                    onClick={() => ausfuehren({ objekt: 'leistungsvorlage', art: 'aendern', objektId: m().id, werte: { fest: o.w } }, `Art der Dauer von „${name(m())}“`)}>{o.t}</button>
-                )}</For>
-              </div>
+              <Knopfreihe titel="Art der Dauer" optionen={[{ wert: 'flaeche', titel: 'wächst mit der Fläche' }, { wert: 'fest', titel: 'feste Dauer' }]} wert={m().werte.fest === true ? 'fest' : 'flaeche'} gesperrt={!schreibenDarf()}
+                  onWert={(w) => ausfuehren({ objekt: 'leistungsvorlage', art: 'aendern', objektId: m().id, werte: { fest: w === 'fest' } }, `Art der Dauer von „${name(m())}“`)} />
               <p class="still-text klein-text">Die Richtdauer gilt für ein Einfamilienhaus mit {katalog().ref.bau} m²; mit „wächst mit der Fläche“ passt das Programm sie der Größe an.</p>
             </section>
             <div class="kn-probe">
               <b>Probe</b>
-              <div class="auswahl" role="radiogroup" aria-label="Beispielgebäude">
-                <For each={PROBEN}>{(x) => <button type="button" role="radio" aria-checked={probe().k === x.k} classList={{ aktiv: probe().k === x.k }} onClick={() => setProbe(x)}>{x.titel}</button>}</For>
-              </div>
+              <Knopfreihe titel="Beispielgebäude" optionen={PROBEN.map((x) => ({ wert: x.k, titel: x.titel }))} wert={probe().k} onWert={(w) => setProbe(PROBEN.find((x) => x.k === w)!)} />
               <span>{jetzt() === null ? 'für diese Gebäudeart fehlen Regeln' : <>Gesamtbauzeit <b>{jetzt()} AT</b><Show when={vorher() !== null && vorher() !== jetzt()}> (vorher {vorher()} AT)</Show></>}</span>
             </div>
           </div>

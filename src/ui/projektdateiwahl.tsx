@@ -8,6 +8,7 @@ import { projektPlaene } from './planliste';
 import { groesse } from './ordnerfenster';
 import { holen, merken } from './unterbau/speicher';
 import type { Datei } from '../module/dateien/planname';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 export interface Gewaehlt { pfad: string; groesse: number }
 type Eintrag = Gewaehlt & { titel: string; unter: string; suche: string };
@@ -44,9 +45,7 @@ export function ProjektDateiWahl(p: { projekt: string; titel?: string; mehrere?:
       knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button>
         <button type="button" class="knopf haupt" disabled={!n()} onClick={() => p.onWahl([...wahl().values()])}>{n() > 1 ? `${n()} Dateien nehmen` : 'Nehmen'}</button></>}>
       <div class="dw-kopf">
-        <div class="auswahl segment klein" role="radiogroup" aria-label="Was wählen">
-          <button type="button" role="radio" aria-checked={art() === 'plaene'} classList={{ aktiv: art() === 'plaene' }} onClick={() => artSetzen('plaene')}>Pläne</button>
-          <button type="button" role="radio" aria-checked={art() === 'alle'} classList={{ aktiv: art() === 'alle' }} onClick={() => artSetzen('alle')}>Alle Dateien</button></div>
+        <Knopfreihe segment klein titel="Was wählen" optionen={[{ wert: 'plaene', titel: 'Pläne' }, { wert: 'alle', titel: 'Alle Dateien' }]} wert={art()} onWert={(w) => artSetzen(w as 'plaene' | 'alle')} />
         <input type="search" class="dw-suche" placeholder={art() === 'plaene' ? 'Pläne durchsuchen (Nummer, Titel, Gewerk, Index)' : 'Dateien durchsuchen (Name, Ordner)'} aria-label="Suchen"
           value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} autofocus />
       </div>

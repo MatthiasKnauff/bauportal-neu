@@ -65,6 +65,7 @@ import { gewaehltesProjekt, mitProjektordner, OHNE_ORDNER, projektId } from './p
 import { spaltenZiehbar } from './baukasten/spalten';
 import { LvFehlt } from './lvbearbeiten';
 import { OzBloecke } from './ozbloecke';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 /** Karte eines LV: die Summen – geschätzt, Angebote (günstigstes), Auftrag, abgerechnet. */
 
@@ -1008,9 +1009,8 @@ export function Nachverfolgen(p: Mitte): JSX.Element {
               .map(([wert, titel]) => ({ wert, titel: `${titel} · ${lvs().filter((x) => x.l.werte.projekt === wert).length} LV${wert === gewaehltesProjekt()?.id ? ' · aktuelles' : ''}` }))]}
           haken={{ titel: 'dazunehmen', an: (w) => (w === '' ? !nvProj().length : nvProj().includes(w)), onHaken: (w, an) => projekteSetzen(w === '' ? [] : an ? [...nvProj(), w] : nvProj().filter((x) => x !== w)) }}
           onWert={(w) => { if (w !== '*') projekteSetzen(w ? [w] : []); }} />
-        <div class="auswahl klein" role="radiogroup" aria-label="Stand">
-          <For each={Object.keys(NV_STAND) as NvStand[]}>{(s) => <button type="button" role="radio" aria-checked={nvStand() === s} classList={{ aktiv: nvStand() === s }} onClick={() => { setNvStand(s); merken('nv:stand', s); }}>
-            {NV_STAND[s]} {lvs().filter((x) => s === 'alle' || x.stand === s).length}</button>}</For></div>
+        <Knopfreihe klein titel="Stand" optionen={(Object.keys(NV_STAND) as NvStand[]).map((s) => ({ wert: s, titel: `${NV_STAND[s]} ${lvs().filter((x) => s === 'alle' || x.stand === s).length}` }))} wert={nvStand()}
+          onWert={(w) => { setNvStand(w as NvStand); merken('nv:stand', w); }} />
         <label class="vr-nur"><input type="checkbox" checked={nurFaellig()} onChange={(e) => setNurFaellig(e.currentTarget.checked)} /> nur fällige Anrufe</label>
         <label class="vr-nur"><input type="checkbox" checked={nvOhneAbsage()} onChange={(e) => { setNvOhneAbsage(e.currentTarget.checked); merken('nv:ohneabsage', e.currentTarget.checked); }} /> ohne Absagen</label>
         <input type="search" class="nv-such" placeholder="Firma, LV, Gewerk …" aria-label="Suchen" value={such()} onInput={(e) => setSuch(e.currentTarget.value)} />

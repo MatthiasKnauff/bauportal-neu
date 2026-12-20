@@ -39,6 +39,7 @@ import { MIT_VORSCHAU } from '../module/dateien/vorschauarten';
 import { Mittetext } from './baukasten/leereseite';
 import { vomServer } from './unterbau/vomserver';
 import { FeldEingabe } from './baukasten/feld';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 
 // Der Inhalt der Projektordner, einmal geholt für alle Stellen (Dateien-Ansicht, Ordner beim Ablegen): Projekt|Pfad -> Einträge
@@ -341,8 +342,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
                 <button type="button" class="chip" classList={{ aktiv: !art() }} onClick={() => artWahl('')}>Alle <small>{ohneArt().length}</small></button>
                 <For each={[...ARTEN.map(([k, t]) => [k, t] as const), ['andere', 'Sonstige'] as const].filter(([k]) => artZahl()[k])}>{([k, t]) =>
                   <button type="button" class="chip" classList={{ aktiv: art() === k }} onClick={() => artWahl(k)}>{ART_ZEICHEN[k]} {t} <small>{artZahl()[k]}</small></button>}</For>
-                <div class="auswahl segment klein" role="radiogroup" aria-label="Zeitraum"><For each={ZEITEN}>{([k, t]) =>
-                  <button type="button" role="radio" aria-checked={zeitraum() === k} classList={{ aktiv: zeitraum() === k }} onClick={() => zeitWahl(k)}>{t}</button>}</For></div>
+                <Knopfreihe segment klein titel="Zeitraum" optionen={ZEITEN.map(([k, t]) => ({ wert: k, titel: t }))} wert={zeitraum()} onWert={zeitWahl} />
 <Show when={!handy()}>                <div class="auswahl segment klein al-gr" role="radiogroup" aria-label="Größe">
                   <button type="button" role="radio" aria-checked={form() === 'liste'} classList={{ aktiv: form() === 'liste' }} onClick={() => setForm('liste')}>☰ Liste</button>
                   <For each={GROESSEN}>{(g) => <button type="button" role="radio" aria-checked={form() === g.form} classList={{ aktiv: form() === g.form }} title={g.titel} onClick={() => setForm(g.form)}>{g.form.toUpperCase()}</button>}</For></div></Show>

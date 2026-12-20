@@ -4,6 +4,7 @@ import { For, createMemo, createSignal } from 'solid-js';
 import type { Wert } from '../kern/modell';
 import { gruppieren, istGliederung, type GV, type Gruppenebene, type L, type Vorlage } from '../module/bauzeitenplan/bearbeiten';
 import { Dialog } from './baukasten/dialog';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 const STUFEN = ['Gebäudeteil', '+ Bauphase', '+ Gewerk', '+ Firma'];
 
@@ -46,10 +47,7 @@ export function GruppierenFenster(p: { v: GV[]; l: L[]; zu: Record<string, Wert>
         <div class="grp-stufen"><For each={STUFEN}>{(t, i) => <span classList={{ an: i() + 1 === stufe() }}>{t}</span>}</For></div>
         <div class="grp-aussen">
           <span>Außen:</span>
-          <div class="auswahl" role="radiogroup" aria-label="Außen">
-            <button type="button" role="radio" aria-checked={!phaseAussen()} classList={{ aktiv: !phaseAussen() }} onClick={() => setPhaseAussen(false)}>Gebäudeteil › Bauphase</button>
-            <button type="button" role="radio" aria-checked={phaseAussen()} classList={{ aktiv: phaseAussen() }} disabled={stufe() < 2} onClick={() => setPhaseAussen(true)}>Bauphase › Gebäudeteil</button>
-          </div>
+          <Knopfreihe titel="Außen" optionen={[{ wert: 'teil', titel: 'Gebäudeteil › Bauphase' }, { wert: 'phase', titel: 'Bauphase › Gebäudeteil', aus: stufe() < 2 }]} wert={phaseAussen() ? 'phase' : 'teil'} onWert={(w) => setPhaseAussen(w === 'phase')} />
         </div>
         <p class="still-text klein-text">Gewerk- und Firmenzeilen nur, wo sie mindestens zwei Leistungen zusammenfassen; ein Gebäudeteil allein bekommt keine Zeile. Dauer, Vorgänger und Firmen bleiben; eigene Gruppen bleiben mit allem darunter zusammen. Rückgängig oben links.</p>
       </div>

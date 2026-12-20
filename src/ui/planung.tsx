@@ -19,6 +19,7 @@ import { GebaeudeTeile } from './gebaeudeschritte';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
 import { appOeffnen } from './sprung';
 import { jsonAus } from '../kern/werttext';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 /** Welcher Reiter rechts im Balkenplan gilt (null: Details, sonst sein Titel) – „Assistent“ in der Menüleiste springt auf „Planung“. */
 export const [planungsReiter, setPlanungsReiter] = createSignal<string | null>(null);
@@ -223,10 +224,7 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
         <FeldEingabe feld={{ name: 'geschossweise', titel: 'Rohbau und Treppen geschossweise aufteilen (Wände → Decke je Geschoss, Treppe je Geschossübergang)', art: 'ja_nein' }}
           wert={plan().geschossweise === true} gesperrt={!zp() || !darf('zeitplan', 'schreiben')} onWert={(w) => planSetzen({ geschossweise: w ? true : undefined }, 'Rohbau geschossweise ändern')} />
         <Show when={(as()?.einheiten ?? 1) > 1}>
-          <div class="auswahl" role="radiogroup" aria-label="Ablauf der Einheiten">
-            <button type="button" role="radio" aria-checked={plan().takt === 'versetzt'} classList={{ aktiv: plan().takt === 'versetzt' }} onClick={() => planSetzen({ takt: 'versetzt' }, 'Ablauf ändern')}>im Takt (jedes Gewerk zieht von Einheit zu Einheit)</button>
-            <button type="button" role="radio" aria-checked={plan().takt === 'parallel'} classList={{ aktiv: plan().takt === 'parallel' }} onClick={() => planSetzen({ takt: 'parallel' }, 'Ablauf ändern')}>alle Einheiten parallel</button>
-          </div>
+          <Knopfreihe titel="Ablauf der Einheiten" optionen={[{ wert: 'versetzt', titel: 'im Takt (jedes Gewerk zieht von Einheit zu Einheit)' }, { wert: 'parallel', titel: 'alle Einheiten parallel' }]} wert={plan().takt} onWert={(w) => planSetzen({ takt: w as 'versetzt' | 'parallel' }, 'Ablauf ändern')} />
         </Show>
         </section>
         <section class="pa-sec" data-pa-sec="lst">

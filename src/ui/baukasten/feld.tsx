@@ -16,6 +16,7 @@ import { vorschlagsliste } from './vorschlagsliste';
 import { kiAnbindungen, kiOeffnen } from './ki';
 import { setNeuAuftrag } from './neuimfenster';
 import { fokus } from './fokus';
+import { Knopfreihe } from './knopfreihe';
 
 // Auswahl mit eigenen Werten (wie die Kontaktart im bisherigen Bauportal): die festen Optionen, dann die eigenen, die es
 // schon gibt, zuletzt „eigene … “ – das öffnet an derselben Stelle ein Eingabefeld (kein Systemdialog).
@@ -312,13 +313,7 @@ export function FeldEingabe(p: {
           <Auswahlliste id={id} titel={p.feld.titel} platzhalter={p.platzhalter} optionen={optionenFuer(p.feld, p.zusammenhang)} wert={text()} blass={geerbt()} gesperrt={p.gesperrt} neu={p.neu} onWert={p.onWert} />
         </Match>
         <Match when={p.feld.art === 'auswahl'}>
-          <div class="auswahl" classList={{ klein: !!p.knoepfeKlein }} role="radiogroup" id={id} aria-label={p.feld.titel}>
-            <For each={optionenFuer(p.feld, p.zusammenhang)}>{(o) => (
-              <button type="button" role="radio" aria-checked={wert() === o.wert} disabled={p.gesperrt && wert() !== o.wert}
-                title={p.feld.alsFarben ? o.titel : undefined} classList={{ aktiv: wert() === o.wert, 'auswahl-farbe': !!p.feld.alsFarben }} style={p.feld.alsFarben ? { '--farbe': o.wert } : undefined}
-                onClick={() => { if (wert() !== o.wert && !p.gesperrt) p.onWert(o.wert); }}><Show when={o.zeichen}><span class="auswahl-zeichen" aria-hidden="true">{o.zeichen}</span></Show><Show when={p.feld.alsFarben} fallback={o.titel}><span class="nur-vorlesen">{o.titel}</span></Show></button>
-            )}</For>
-          </div>
+          <Knopfreihe id={id} titel={p.feld.titel} optionen={optionenFuer(p.feld, p.zusammenhang)} wert={wert() as string | null} klein={p.knoepfeKlein} gesperrt={p.gesperrt} farben={p.feld.alsFarben} onWert={(w) => p.onWert(w)} />
         </Match>
         <Match when={p.feld.art === 'mehrfach' && p.feld.ziel === 'benutzer'}>
           <PersonenWahl id={id} titel={p.feld.titel} wert={text()} gesperrt={p.gesperrt} klein={!!p.knoepfeKlein} teams={!!p.feld.teams} zustaendig={!!p.feld.zustaendig} zusammenhang={p.zusammenhang} onWert={(w) => p.onWert(w)} />

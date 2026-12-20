@@ -11,6 +11,7 @@ import { projektId, setProjektId } from './projekt';
 import { appOeffnen, springeZu } from './sprung';
 import { holen, merken } from './unterbau/speicher';
 import { datumText } from '../kern/datum';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 const [frage, setFrage] = createSignal('');
 
@@ -32,10 +33,8 @@ export function BautagebuchSuche(): JSX.Element {
   return <Rahmen schluessel="bautagebuch.suche"
     menueMitte={<>
       <input class="suche" type="search" autofocus placeholder="Bautagebuch durchsuchen – z. B. „Riss Treppenhaus“" aria-label="Bautagebuch durchsuchen" value={frage()} onInput={(e) => setFrage(e.currentTarget.value)} />
-      <div class="auswahl klein" role="radiogroup" aria-label="Wo suchen">
-        <button type="button" role="radio" aria-checked={!nurProjekt()} classList={{ aktiv: !nurProjekt() }} onClick={() => { setNurProjekt(false); merken('bautagebuch.suche.projekt', false); }}>Alle Projekte</button>
-        <Show when={projektId()}><button type="button" role="radio" aria-checked={nurProjekt()} classList={{ aktiv: nurProjekt() }} onClick={() => { setNurProjekt(true); merken('bautagebuch.suche.projekt', true); }}>Nur {pname()}</button></Show>
-      </div>
+      <Knopfreihe klein titel="Wo suchen" optionen={[{ wert: 'alle', titel: 'Alle Projekte' }, ...(projektId() ? [{ wert: 'projekt', titel: `Nur ${pname()}` }] : [])]} wert={nurProjekt() ? 'projekt' : 'alle'}
+        onWert={(w) => { setNurProjekt(w === 'projekt'); merken('bautagebuch.suche.projekt', w === 'projekt'); }} />
       <span class="zaehler">{frage().trim() ? `${ergebnis().funde.length}${ergebnis().abgeschnitten ? '+' : ''} Funde` : ''}</span>
     </>}
     inhalt={<div class="bt-suche">

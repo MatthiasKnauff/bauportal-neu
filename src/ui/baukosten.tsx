@@ -38,6 +38,7 @@ import { geltendeVersion, projektId } from './projekt';
 import { excelMetaLesen, type Befund } from '../module/baukosten/exceleinlesen';
 import { Befunde, excelEinlesen, kgName } from './kostenexcel';
 import { euro0, projektTitel } from '../kern/werttext';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 const pz = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
 const BAND = { gruen: ['im Ziel', 'gut'], gelb: ['am Rand des Ziels', 'warn'], rot: ['außerhalb des Ziels', 'gefahr'] } as const;
@@ -209,10 +210,7 @@ function Uebersicht(p: Mitte) {
   return (
     <div class="kos-seite">
       <OhneBauteile d={d} />
-      <div class="auswahl" role="radiogroup" aria-label="Stufe">
-        <For each={STUFEN}>{(s) => <button type="button" role="radio" aria-checked={d.e().stufe === s.wert} classList={{ aktiv: d.e().stufe === s.wert }} disabled={!d.schreiben()}
-          onClick={() => d.e().stufe !== s.wert && d.eintragen('stufe', s.wert)}>{s.titel}</button>}</For>
-      </div>
+      <Knopfreihe titel="Stufe" optionen={STUFEN} wert={String(d.e().stufe ?? '')} gesperrt={!d.schreiben()} onWert={(w) => d.eintragen('stufe', w)} />
       <div class="kos-zwei">
         <section class="kos-karte"><h3>Kosten</h3><Kosten d={d} />
           <p class="still-text klein-text">{d.excel() ? `${d.ergebnis().zeilen.length} Beträge aus „${d.excel()!.datei}“` : `${d.ergebnis().zeilen.length} Bauteile aus dem Gebäudemodell`}{flaeche() ? ` · ${flaeche().toLocaleString('de-DE', { maximumFractionDigits: 2 })} m² Räume · ${Math.round(d.ergebnis().bauwerk / flaeche()).toLocaleString('de-DE')} €/m² Bauwerk` : ''}</p></section>
@@ -250,9 +248,7 @@ function Bauteile(p: Mitte) {
     <div class="kos-seite">
       <OhneBauteile d={d} />
       <Show when={d.ergebnis().zeilen.length}>
-        <div class="auswahl klein" role="radiogroup" aria-label="Gruppieren nach">
-          <For each={[['kg', 'nach Kostengruppe'], ['bereich', 'nach Bereich']] as const}>{([w, t]) => <button type="button" role="radio" aria-checked={nach() === w} classList={{ aktiv: nach() === w }} onClick={() => umschalten(w)}>{t}</button>}</For>
-        </div>
+        <Knopfreihe klein titel="Gruppieren nach" optionen={[{ wert: 'kg', titel: 'nach Kostengruppe' }, { wert: 'bereich', titel: 'nach Bereich' }]} wert={nach()} onWert={(w) => umschalten(w as 'kg' | 'bereich')} />
         <table class="kos-zeilen" ref={spaltenZiehbar('baukosten.bauteile')}>
           <thead><tr><th data-spalte="name">Bauteil</th><th data-spalte="kg">KG</th><th data-spalte="element">Element</th><th data-spalte="menge" class="z">Menge</th><th data-spalte="einheit">Einheit</th>
             <th data-spalte="ep" class="z">EP</th><th data-spalte="spanne" class="z">Spanne</th><th data-spalte="betrag" class="z">Betrag</th></tr></thead>

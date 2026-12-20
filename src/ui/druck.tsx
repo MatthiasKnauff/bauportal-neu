@@ -36,6 +36,7 @@ import { Zeichen } from './baukasten/zeichen';
 import { kartenBedienung, kartenImBrowser, kartenQuellen, massstabSchritt } from './kartendruck';
 import type { KartenAuftrag } from '../kern/kartendruck';
 import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, Skizzenebene, strichSpeichern, stricheAendern, striche, zeigerAlsStriche, type Dabei, type Zeiger } from './baukasten/skizze';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 /** Was ein Verzeichnis drucken kann: z. B. die Auswahl, die gefilterte Liste, alle – je mit Einträgen in ihrer Reihenfolge. */
 /** Das Büro-Logo in der Vorschau – die Adresse ändert sich mit seinem Stand (dann lädt der Browser es neu). */
@@ -486,16 +487,12 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
               <Show when={waehlbar}>{(wb) => { const k = (id: string) => `${wb().objekt}:${id}`;
                 return <HakenListe titel={wb().titel} einheit="" eintraege={waehlbare().map((x) => ({ wert: x.id, titel: wb().name(x.werte, (o, id) => sicht[o]?.[id]?.werte) }))}
                   an={(w) => !ohne().includes(k(w))} setzen={(w, an) => { if (an === ohne().includes(k(w))) umschalten(k(w)); }} />; }}</Show>
-              <Show when={p.auswahl?.length}><div class="auswahl klein" role="radiogroup" aria-label="Umfang">
-                <button type="button" role="radio" aria-checked={!nurAuswahl()} classList={{ aktiv: !nurAuswahl() }} onClick={() => setNurAuswahl(false)}>Alles drucken</button>
-                <button type="button" role="radio" aria-checked={nurAuswahl()} classList={{ aktiv: nurAuswahl() }} onClick={() => setNurAuswahl(true)}>Nur Auswahl drucken</button></div></Show>
+              <Show when={p.auswahl?.length}><Knopfreihe klein titel="Umfang" optionen={[{ wert: 'alles', titel: 'Alles drucken' }, { wert: 'auswahl', titel: 'Nur Auswahl drucken' }]} wert={nurAuswahl() ? 'auswahl' : 'alles'} onWert={(w) => setNurAuswahl(w === 'auswahl')} /></Show>
               </div>
             </Show>
             <Show when={(p.umfaenge?.length ?? 0) > 1}>
               <h3>Was drucken?</h3>
-              <div class="auswahl senkrecht" role="radiogroup" aria-label="Was drucken">
-                <For each={p.umfaenge}>{(u, i) => <button type="button" role="radio" aria-checked={umfangNr() === i()} classList={{ aktiv: umfangNr() === i() }} onClick={() => setUmfangNr(i())}>{u.titel} <span class="still-text">({u.ids.length})</span></button>}</For>
-              </div>
+              <Knopfreihe senkrecht titel="Was drucken" optionen={(p.umfaenge ?? []).map((u, i) => ({ wert: String(i), titel: u.titel, inhalt: <>{u.titel} <span class="still-text">({u.ids.length})</span></> }))} wert={String(umfangNr())} onWert={(w) => setUmfangNr(Number(w))} />
             </Show>
             <Show when={modus() === 'ansehen' && einstellen() && !wertWahl()}>
             <h3>{schrauben().titel} <span class="still-text" title={`Die Einstellungen gelten für alle ${a.titel === m.titel ? m.titelMehrzahl : `Ausdrucke „${a.titel}“`} des Büros; Rückgängig wie überall.`}><Zeichen name="info" groesse={13} /></span></h3>

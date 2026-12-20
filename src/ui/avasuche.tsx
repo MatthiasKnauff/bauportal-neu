@@ -11,6 +11,7 @@ import { positionZeigen } from './lvzeigen';
 import { lebende, sicht } from './unterbau/abgleich';
 import { nummerUndName } from '../kern/werttext';
 import { Fundstellen } from './baukasten/fundstellen';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 const [suchtext, setSuchtext] = createSignal('');
 const [bereich, setBereich] = createSignal<SuchBereich>('lv');
@@ -49,8 +50,7 @@ export function AvaSuche() {
         {/* alle Fundstellen im Inhalt hervorgehoben, ▲▼ springt (Wunsch 09.12.2026) */}
         <Fundstellen worte={worte} springen={(w) => { springe = w; }} />
       </div>
-      <div class="auswahl klein" role="radiogroup" aria-label="Suchen in"><For each={SUCHBEREICHE}>{(b) =>
-        <button type="button" role="radio" aria-checked={bereich() === b.wert} classList={{ aktiv: bereich() === b.wert }} title={b.hilfe} onClick={() => setBereich(b.wert)}>{b.titel}</button>}</For></div>
+      <Knopfreihe klein titel="Suchen in" optionen={SUCHBEREICHE.map((b) => ({ wert: b.wert, titel: b.titel, hinweis: b.hilfe }))} wert={bereich()} onWert={(w) => setBereich(w as SuchBereich)} />
       <Show when={worte().length}>
         <div class="ava-treffer" role="list" aria-label="Treffer">
           <For each={positionen()}>{(t) => <button type="button" role="listitem" onClick={() => oeffne(t.lv)}>

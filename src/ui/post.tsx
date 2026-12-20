@@ -32,6 +32,7 @@ import { tabelleEinlesen, zuordnungVorschlagen } from './baukasten/tabelleeinles
 import { projektZuText, todoAusZeile, type ProjektKurz } from '../module/post/todoimport';
 import { nurZeichen } from '../kern/werttext';
 import type { Feld } from '../kern/modell';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 const datumDe = (iso: unknown) => { const t = String(iso ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}` : '[Datum]'; };
 
@@ -419,9 +420,7 @@ export function PostVerlauf(p: Mitte & { festArt?: VerlaufArt; mailZeigen?: (z: 
         <div class="auswahl segment klein ao-umfang" role="radiogroup" aria-label="Welche Projekte">
           <button type="button" role="radio" aria-checked={!alleProjekte()} classList={{ aktiv: !alleProjekte() }} onClick={() => { setAlleProjekte(false); merken('post.verlauf.alle', false); }}>{String(sicht.projekt?.[projekt()]?.werte.nummer || verweisname('projekt', projekt()))}</button>
           <button type="button" role="radio" aria-checked={alleProjekte()} classList={{ aktiv: alleProjekte() }} onClick={() => { setAlleProjekte(true); merken('post.verlauf.alle', true); }}>Alle Projekte</button></div>
-        <Show when={!p.festArt}><div class="auswahl klein" role="radiogroup" aria-label="Was zeigen">
-          <For each={VERLAUF_ARTEN}>{(a) => <button type="button" role="radio" aria-checked={art() === a.k} classList={{ aktiv: art() === a.k }} onClick={() => setArt(a.k)}>
-            {a.titel} {zeilen().filter((z) => passt(z, a.k)).length}</button>}</For></div></Show>
+        <Show when={!p.festArt}><Knopfreihe klein titel="Was zeigen" optionen={VERLAUF_ARTEN.map((a) => ({ wert: a.k, titel: `${a.titel} ${zeilen().filter((z) => passt(z, a.k)).length}` }))} wert={art()} onWert={(w) => setArt(w as typeof VERLAUF_ARTEN[number]['k'])} /></Show>
         <label class="vr-nur"><input type="checkbox" checked={nurMeine()} onChange={(e) => setNurMeine(e.currentTarget.checked)} /> nur meine</label>
         <input type="search" class="nv-such" placeholder="Firma, Betreff, Art …" aria-label="Im Verlauf suchen" value={such()} onInput={(e) => setSuch(e.currentTarget.value)} />
       </div>

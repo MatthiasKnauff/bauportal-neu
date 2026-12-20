@@ -14,6 +14,7 @@ import type { AuswahlBefehl } from './baukasten/auswahl';
 import type { AuswahlHilfen } from './baukasten/anpassung';
 import { aufraeumenOeffnen } from './aufraeumen';
 import { mailAnAlle } from './versand';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 type Art = 'art' | 'gewerk' | 'stichworte' | 'tags' | 'projekt' | 'projekt_weg';
 const [offen, setOffen] = createSignal<{ art: Art; ids: string[] } | null>(null);
@@ -112,10 +113,7 @@ function Aendern(p: { art: Art; ids: string[] }) {
         <FeldEingabe feld={{ ...modell('kontakt').felder.find((f) => f.name === 'art')!, pflicht: false }} wert={art()} objekt="kontakt" sofort onWert={setArt} />
       </Show>
       <Show when={listenFeld}>{(f) => (<>
-        <div class="auswahl" role="radiogroup" aria-label="dazu oder entfernen">
-          <button type="button" role="radio" aria-checked={!weg()} classList={{ aktiv: !weg() }} onClick={() => { setWeg(false); setWort(''); }}>dazu</button>
-          <button type="button" role="radio" aria-checked={weg()} classList={{ aktiv: weg() }} disabled={!vorhanden().length} onClick={() => { setWeg(true); setWort(''); }}>entfernen</button>
-        </div>
+        <Knopfreihe titel="dazu oder entfernen" optionen={[{ wert: 'dazu', titel: 'dazu' }, { wert: 'weg', titel: 'entfernen', aus: !vorhanden().length }]} wert={weg() ? 'weg' : 'dazu'} onWert={(w) => { setWeg(w === 'weg'); setWort(''); }} />
         <Show when={!weg()} fallback={
           <div class="wahl-chips" role="radiogroup" aria-label={`${FELD[f()]} entfernen`}>
             <For each={vorhanden()}>{([w, k]) => <button type="button" role="radio" aria-checked={wort() === w} classList={{ aktiv: wort() === w }} onClick={() => setWort(w)}>{w} <span class="still-text">{k}</span></button>}</For>

@@ -19,6 +19,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { karteOeffnen } from './unterbau/kartendialog';
 import { FeldEingabe } from './baukasten/feld';
 import { spaltenZiehbar } from './baukasten/spalten';
+import { Knopfreihe } from './baukasten/knopfreihe';
 
 const ARTEN: { art: Rechtart; titel: string }[] = [{ art: 'lesen', titel: 'Sehen' }, { art: 'schreiben', titel: 'Ändern' }, { art: 'loeschen', titel: 'Löschen' }];
 type Stand = { lesen: boolean; schreiben: boolean; loeschen: boolean };
@@ -95,10 +96,8 @@ const tun = (v: Vorlage[], titel: string) => { if (v.length) ausfuehrenMehrere(v
 /** Knöpfe „– · sehen · ändern“ für eine Rolle und einen Bereich – in der Tabelle und in „Wer darf hier hinein?“. */
 export function BereichKnoepfe(p: { rolle: string; bereich: Bereich }) {
   return (
-    <div class="auswahl segment klein" role="radiogroup" aria-label={`${rolleName(p.rolle)}: ${p.bereich.titel}`}>
-      <For each={bereichStufen(p.bereich)}>{(s) => <button type="button" role="radio" aria-checked={bereichStufe({ rolle: p.rolle }, p.bereich) === s.wert} classList={{ aktiv: bereichStufe({ rolle: p.rolle }, p.bereich) === s.wert }}
-        onClick={() => tun(bereichSetzen({ rolle: p.rolle }, p.bereich, s.wert), `${rolleName(p.rolle)}: ${p.bereich.titel} → ${s.titel}`)}>{s.titel}</button>}</For>
-    </div>
+    <Knopfreihe segment klein titel={`${rolleName(p.rolle)}: ${p.bereich.titel}`} optionen={bereichStufen(p.bereich)} wert={bereichStufe({ rolle: p.rolle }, p.bereich)}
+      onWert={(w) => tun(bereichSetzen({ rolle: p.rolle }, p.bereich, w as Parameters<typeof bereichSetzen>[2]), `${rolleName(p.rolle)}: ${p.bereich.titel} → ${bereichStufen(p.bereich).find((s) => s.wert === w)?.titel ?? w}`)} />
   );
 }
 
@@ -150,10 +149,7 @@ export function Rechte() {
   return (
     <section class="blatt">
       <div class="rechte-kopf">
-        <div class="auswahl segment" role="radiogroup" aria-label="Ansicht">
-          <For each={[['rollen', 'Rollen × Rechte'], ['verwaltung', 'Verwaltung']] as const}>{([k, t]) =>
-            <button type="button" role="radio" aria-checked={sichtArt() === k} classList={{ aktiv: sichtArt() === k }} onClick={() => { setSicht(k); setPerson(null); }}>{t}</button>}</For>
-        </div>
+        <Knopfreihe segment titel="Ansicht" optionen={[{ wert: 'rollen', titel: 'Rollen × Rechte' }, { wert: 'verwaltung', titel: 'Verwaltung' }]} wert={sichtArt()} onWert={(w) => { setSicht(w as Sicht); setPerson(null); }} />
         <Show when={sichtArt() === 'rollen'}><span class="rechte-ausnahme still-text klein-text">Ausnahme für eine Person (selten nötig):
           <Auswahlliste titel="Ausnahme für" aussehen="chip" platzhalter={person() ? personName(person()!) : 'Person …'} wert={person()} aktiv={!!person()}
             optionen={[...(person() ? [{ wert: '', titel: '– zurück zu den Rollen' }] : []), ...personen().map((b) => ({ wert: b.id, titel: `${String(b.werte.name)}${mitAusnahme().has(b.id) ? ' (hat Ausnahmen)' : ''}` }))]}
@@ -186,10 +182,8 @@ export function Rechte() {
                 <tr>
                   <th scope="row"><button type="button" class="klapp" aria-expanded={auf().has(m.id)} onClick={() => umschalten(m.id)}>{auf().has(m.id) ? '▾' : '▸'}</button> {m.name}</th>
                   <For each={spalten()}>{(s) => (
-                    <td><div class="auswahl segment klein" role="radiogroup" aria-label={`${s.titel}: ${m.name}`}>
-                      <For each={STUFEN}>{(x) => <button type="button" role="radio" aria-checked={appStufe(s.wer, m) === x.wert} classList={{ aktiv: appStufe(s.wer, m) === x.wert }} disabled={!istAdmin()}
-                        onClick={() => tun(appSetzen(s.wer, m, x.wert), `${wer(s.wer)}: ${m.name} ${x.titel}`)}>{x.titel}</button>}</For>
-                    </div><Show when={appStufe(s.wer, m) === 'angepasst'}><small class="still-text">angepasst</small></Show>
+                    <td><Knopfreihe segment klein titel={`${s.titel}: ${m.name}`} optionen={STUFEN} wert={appStufe(s.wer, m)} gesperrt={!istAdmin()}
+                        onWert={(w) => tun(appSetzen(s.wer, m, w as Parameters<typeof appSetzen>[2]), `${wer(s.wer)}: ${m.name} ${STUFEN.find((x) => x.wert === w)?.titel ?? w}`)} /><Show when={appStufe(s.wer, m) === 'angepasst'}><small class="still-text">angepasst</small></Show>
                     <Show when={ausnahmeZeichen(s.wer, [`app:${m.id}`, ...objekteDer(m).map((o) => o.name)])}>{(z) => <i class="ausnahme" title="Ausnahme für diese Person">{z()}</i>}</Show></td>)}</For>
                 </tr>
                 <Show when={auf().has(m.id)}>
