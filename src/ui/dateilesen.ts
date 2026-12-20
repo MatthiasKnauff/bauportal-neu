@@ -8,7 +8,16 @@ import { fehlerMelden } from './unterbau/meldungen';
 /** Was „LV aus einer Datei“ annimmt (GAEB und Excel haben ihr eigenes Einlesen). */
 export const DOKUMENTE = '.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff,.docx,.txt';
 export interface DateiZeile { seite: number; x0: number; y0: number; x1: number; y1: number; text: string }
-export interface Gelesen { seiten: { bild: string | null }[]; ocr: boolean; zeilen: DateiZeile[]; vorschlag: Vorschlag[] }
+export interface Gelesen { seiten: { bild: string | null }[]; ocr: boolean; ocrGuete?: number; zeilen: DateiZeile[]; vorschlag: Vorschlag[] }
+/** Ab hier lohnt sich das Weiterrechnen mit den Zahlen der Texterkennung nicht mehr (Wunsch 20.12.2026). */
+export const OCR_ZU_UNSICHER = 60;
+/** Satz zur Güte der Texterkennung – leer ohne Texterkennung. */
+export function ocrText(g: { ocr: boolean; ocrGuete?: number }): string {
+  if (!g.ocr) return '';
+  if (g.ocrGuete == null) return 'Texterkennung';
+  return g.ocrGuete < OCR_ZU_UNSICHER ? `Texterkennung ${g.ocrGuete} % – zu unsicher: Zahlen bitte von Hand prüfen, nicht damit weiterrechnen` : `Texterkennung ${g.ocrGuete} %`;
+}
+export const ocrZuUnsicher = (g: { ocr: boolean; ocrGuete?: number } | null | undefined) => !!g?.ocr && g.ocrGuete != null && g.ocrGuete < OCR_ZU_UNSICHER;
 
 /** Datei lesen lassen (Seitenbilder, Zeilen, Vorschlag) – null, wenn es nicht ging (der Hinweis steht dann schon da). */
 export async function vorschlagAus(f: File): Promise<Gelesen | null> {

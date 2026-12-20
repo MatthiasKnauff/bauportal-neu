@@ -437,7 +437,7 @@ export const druckvariable: ObjektModell = {
 // Protokoll), sondern verschlüsselt in der Datenbank. Einrichten dürfen nur Administrator:innen; Gäste nutzen keine KI.
 export const KI_ARTEN = [
   { wert: 'ollama', titel: 'KI im Büro (Ollama)' }, { wert: 'claude', titel: 'Claude (Anthropic)' },
-  { wert: 'openai', titel: 'ChatGPT (OpenAI)' }, { wert: 'gemini', titel: 'Gemini (Google)' },
+  { wert: 'openai', titel: 'ChatGPT (OpenAI)' }, { wert: 'gemini', titel: 'Gemini (Google)' }, { wert: 'mistral', titel: 'Mistral (EU)' },
 ];
 const EXTERN = KI_ARTEN.map((a) => a.wert).filter((w) => w !== 'ollama');
 export const ki_anbindung: ObjektModell = {

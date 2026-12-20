@@ -9,7 +9,7 @@ import { ruf } from '../unterbau/api';
 import { Dialog } from './dialog';
 import { FormularDialog } from './formular';
 import { hinweis } from '../unterbau/meldungen';
-import { holen as aus, merken } from '../unterbau/speicher';
+import { holen, holen as aus, merken } from '../unterbau/speicher';
 import { geld as eur } from '../../kern/werttext';
 import { pruefzeile } from './pruefzeile';
 import { FeldEingabe } from './feld';
@@ -22,6 +22,31 @@ export const kiAnbindungen = (projekt?: string): Zeile[] => Object.values(sicht.
   .sort((a, b) => Number(b.werte.art === 'ollama') - Number(a.werte.art === 'ollama') || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
 // Felder mit nurMit „ki_extern“ (z. B. „Keine externe KI“ am Projekt) gibt es erst, wenn eine externe KI eingerichtet ist
 merkmalSetzen('ki_extern', () => kiAnbindungen().some((z) => z.werte.art !== 'ollama'));
+
+// ---------- KI-Modus (Wunsch 20.12.2026): jede Person schaltet die KI in der Kopfleiste an oder aus – gemerkt je Gerät. Hat die
+// Verwaltung alle Anbindungen ausgeschaltet, ist der Schalter weg und nichts fragt die KI. Alle Stellen gehen über kiAn()/kiFragen().
+const MODUS = 'bp_ki_modus';
+const [modus, setModus] = createSignal(holen<boolean>(MODUS, true));
+/** Ist die KI für diese Person da? Eingeschaltet in der Verwaltung UND im eigenen Schalter (mit Projekt: unter dessen Vorgabe). */
+export const kiDa = (projekt?: string) => kiAnbindungen(projekt).length > 0;
+export const kiAn = (projekt?: string) => modus() && kiDa(projekt);
+export const kiModus = modus;
+export const kiModusSetzen = (an: boolean) => { setModus(an); merken(MODUS, an); };
+/** Die KI, die diese Person gewählt hat (im KI-Fenster gemerkt) – sonst die erste (die im Büro zuerst). */
+export const kiGewaehlt = (projekt?: string): Zeile | undefined => { const L = kiAnbindungen(projekt), g = holen<{ anbindung?: string }>(MERKER, {}).anbindung; return L.find((z) => z.id === g) ?? L[0]; };
+/** Die eine Stelle, an der die Oberfläche die KI fragt: Aufgabe und Text zum KI-Ausgang, Antwort als Vorschlag. Mit json: geparst.
+ *  Ist die KI aus, kommt null – die Stelle macht dann ohne KI weiter. Fehler stehen als Hinweis, nie als Absturz. */
+export async function kiFragen(aufgabe: string, text: string, o: { projekt?: string; anbindung?: string; still?: boolean } = {}): Promise<string | null> {
+  if (!kiAn(o.projekt)) return null;
+  const a = o.anbindung ? sicht.ki_anbindung?.[o.anbindung] : kiGewaehlt(o.projekt); if (!a) return null;
+  try { return (await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: a.id, aufgabe, text, projekt: o.projekt })).vorschlag; }
+  catch (e) { if (!o.still) hinweis((e as Error).message, { art: 'fehler' }); return null; }
+}
+export async function kiFragenJson<T>(aufgabe: string, text: string, o: { projekt?: string; anbindung?: string; still?: boolean } = {}): Promise<T | null> {
+  const t = await kiFragen(aufgabe, text, o); if (t == null) return null;
+  try { return JSON.parse(t.replace(/^```(?:json)?\s*|```\s*$/g, '').trim()) as T; }
+  catch { if (!o.still) hinweis('Die Antwort der KI war nicht lesbar – bitte noch einmal versuchen.', { art: 'fehler' }); return null; }
+}
 
 interface Auftrag { titel: string; text: string; projekt?: string /* Projekt des Eintrags (Keine externe KI) */; aufgaben?: string[] /* Stellschraube „ki“ des Felds: nur diese Aufgaben */; onUebernehmen: (text: string) => void }
 const [auftrag, setAuftrag] = createSignal<Auftrag | null>(null);

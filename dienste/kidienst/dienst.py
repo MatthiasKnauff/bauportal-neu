@@ -13,13 +13,14 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 SCHLUESSEL = os.environ.get("DIENST_SCHLUESSEL", "")
-ADRESSEN = {"claude": "https://api.anthropic.com", "openai": "https://api.openai.com", "gemini": "https://generativelanguage.googleapis.com"}
+ADRESSEN = {"claude": "https://api.anthropic.com", "openai": "https://api.openai.com", "gemini": "https://generativelanguage.googleapis.com",
+            "mistral": "https://api.mistral.ai"}   # Mistral (EU, 20.12.2026): dieselbe Schnittstelle wie OpenAI
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 transport: httpx.AsyncBaseTransport | None = None   # in den Tests ein nachgestellter Anbieter
 
 
 class Anbindung(BaseModel):
-    art: str                 # ollama | claude | openai | gemini
+    art: str                 # ollama | claude | openai | gemini | mistral
     adresse: str = ""        # nur Ollama: wo es im Büro läuft, z. B. http://192.168.1.20:11434
     schluessel: str = ""     # Zugangsschlüssel des Anbieters (nicht bei Ollama)
     modell: str = ""
@@ -50,7 +51,7 @@ def basis(a: Anbindung) -> str:
 def kopf(a: Anbindung) -> dict:
     if a.art == "claude":
         return {"x-api-key": a.schluessel, "anthropic-version": "2023-06-01"}
-    if a.art == "openai":
+    if a.art in ("openai", "mistral"):
         return {"authorization": f"Bearer {a.schluessel}"}
     if a.art == "gemini":
         return {"x-goog-api-key": a.schluessel}
@@ -93,7 +94,7 @@ async def fragen(f: Frage) -> dict:
         d = await ruf(f, "POST", "/v1/messages", {"model": f.modell, "max_tokens": f.hoechstens, "system": f.anweisung, "messages": [{"role": "user", "content": f.text}]})
         return {"text": "".join(t.get("text", "") for t in d.get("content", []) if t.get("type") == "text"),
                 "ein": d.get("usage", {}).get("input_tokens", 0), "aus": d.get("usage", {}).get("output_tokens", 0)}
-    if f.art == "openai":
+    if f.art in ("openai", "mistral"):
         d = await ruf(f, "POST", "/v1/chat/completions", {"model": f.modell, "messages": [{"role": "system", "content": f.anweisung}, {"role": "user", "content": f.text}]})
         return {"text": (d.get("choices") or [{}])[0].get("message", {}).get("content") or "",
                 "ein": d.get("usage", {}).get("prompt_tokens", 0), "aus": d.get("usage", {}).get("completion_tokens", 0)}

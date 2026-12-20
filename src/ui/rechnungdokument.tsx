@@ -10,6 +10,7 @@ import type { Rahmen } from '../module/ava/rechnungimport';
 import { geld } from '../kern/werttext';
 import { abrechnungAus } from '../module/ava/freigabe';
 import { PdfAnsicht } from './baukasten/pdfansicht';
+import { ocrZuUnsicher } from './dateilesen';
 import { ausfuehren, lebende, lebendeMit } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
@@ -125,7 +126,7 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
         <Show when={ausleseVon(p.r)} fallback={<p class="still-text klein-text">Zu diesem Dokument sind keine Stellen gelesen – die Korrekturen erscheinen, wenn die Rechnung mit „Rechnung einlesen …“ kommt.</p>}>
           <p class="still-text klein-text">Rot über der Zahl der Firma: was die Prüfung ergibt (Aufmaß, Auftragspreise). ✔ stimmt · ✘ weicht ab · ○ noch nicht geprüft. Antippen: blauer Haken, noch mal rotes Kreuz, noch mal weg. Mit der Maus einen Rahmen ziehen: Notiz dazu.
             <Show when={!ausleseVon(p.r)?.ocr && darf('rechnung', 'schreiben') && !gesperrt()}> <button type="button" class="knopf klein still" onClick={() => ausfuehren({ objekt: 'rechnung', art: 'aendern', objektId: p.r.id, werte: { ohne_auto: !ohneAuto(p.r) } }, ohneAuto(p.r) ? 'Errechnete Zeichen wiederhergestellt' : 'Errechnete Zeichen gelöscht')}>{ohneAuto(p.r) ? 'Errechnete Zeichen wieder zeigen' : 'Errechnete Zeichen löschen'}</button></Show>
-            <Show when={ausleseVon(p.r)?.ocr}> Scan: ohne errechnete Zeichen – die Texterkennung ist dafür zu unsicher; von Hand abhaken geht.</Show></p>
+            <Show when={ausleseVon(p.r)?.ocr}> Scan{ausleseVon(p.r)?.ocrGuete != null ? ` (Texterkennung ${ausleseVon(p.r)!.ocrGuete} %)` : ''}: ohne errechnete Zeichen – die Texterkennung ist dafür zu unsicher; von Hand abhaken geht.{ocrZuUnsicher({ ocr: true, ocrGuete: ausleseVon(p.r)?.ocrGuete }) ? ' Die gelesenen Zahlen sind zu unsicher zum Weiterrechnen – bitte von Hand prüfen.' : ''}</Show></p>
         </Show>
         <Show when={ausleseVon(p.r)}>
           <table class="karten-tabelle re-summen"><caption><b>Summen</b> <span class="still-text klein-text">laut Firma gegen die Prüfung{summen().zeilen.some((z) => z.stelle) ? '' : ' – im Dokument nicht erkannt'}{summen().begonnen ? '' : ' – noch nichts aufgemessen'}</span></caption>

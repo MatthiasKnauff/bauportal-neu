@@ -27,8 +27,7 @@ import { DruckBlatt, druckOeffnen } from './druck';
 import { lvZeiger, setLvZeiger } from './lvbearbeiten';
 import { geld as eur, mengeText, nummerUndName } from '../kern/werttext';
 import { insLv, lvAusRechnung, offeneZeilen, ohneOzBefehle, zuordnenBefehle, zuordnenFrage, zuordnenLesen, type OhneOzWeg } from '../module/ava/rechnungimport';
-import { kiAnbindungen } from './baukasten/ki';
-import { ruf } from './unterbau/api';
+import { kiAn, kiFragen } from './baukasten/ki';
 import { ausleseVon } from '../module/ava/belegpruefung';
 import { ozSchluessel } from '../module/ava/aufmasslesen';
 import { spaltenZiehbar } from './baukasten/spalten';
@@ -97,13 +96,13 @@ function OhneLvPosition(p: { r: Zeile }): JSX.Element {
   const positionen = () => lebendeMit('lv_position', 'lv', p.r.werte.lv);
   const [vorschlag, setVorschlag] = createSignal(new Map<number, { position: string; p: number; grund: string }>());
   const [kiLaeuft, setKiLaeuft] = createSignal(false);
-  const anbindung = () => kiAnbindungen(String(p.r.werte.projekt ?? '') || undefined)[0];
+  const anbindung = () => kiAn(String(p.r.werte.projekt ?? '') || undefined);
   const mitKi = async () => {
-    const anb = anbindung(), x = a(); if (!anb || !x) return;
+    const x = a(); if (!anbindung() || !x) return;
     setKiLaeuft(true);
     try {
-      const r = await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: anb.id, aufgabe: 'zeilen_zuordnen', text: zuordnenFrage(x, positionen()), projekt: String(p.r.werte.projekt ?? '') || undefined });
-      const v = zuordnenLesen(r.vorschlag, positionen()); setVorschlag(v);
+      const t = await kiFragen('zeilen_zuordnen', zuordnenFrage(x, positionen()), { projekt: String(p.r.werte.projekt ?? '') || undefined }); if (t == null) return;
+      const v = zuordnenLesen(t, positionen()); setVorschlag(v);
       hinweis(v.size ? `Die KI schlägt für ${v.size} ${v.size === 1 ? 'Zeile' : 'Zeilen'} eine Position vor – je Zeile mit ✓ übernehmen.` : 'Die KI hat keine passende Position gefunden.');
     } catch (e) { kiFehlerMelden(e); }
     finally { setKiLaeuft(false); }

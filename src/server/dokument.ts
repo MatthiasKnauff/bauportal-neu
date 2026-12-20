@@ -91,7 +91,8 @@ export function dokumentRouten(app: FastifyInstance, e: { db: Db; register: Modu
     dateiGroessePruefen(daten);
     const w = await woerterLesen(name, daten), zeilen = zeilenAus(w.seiten);
     // je Zeile die Zahlen mit ihrer Stelle (Rechnung prüfen im Dokument: geprüfte Werte über den Zahlen der Firma)
-    return { seiten: w.seiten.map((s) => ({ bild: s.bild })), ocr: w.ocr, zeilen: zeilen.map(({ woerter, ...z }) => ({ ...z, zahlen: zahlenDerZeile(woerter) })), vorschlag: lvAusZeilen(zeilen, w.seiten.length) };
+    // ocrGuete (20.12.2026): wie gut die Texterkennung war (0–100) – die Oberfläche warnt darunter 60
+    return { seiten: w.seiten.map((s) => ({ bild: s.bild })), ocr: w.ocr, ...(w.ocr_guete != null ? { ocrGuete: w.ocr_guete } : {}), zeilen: zeilen.map(({ woerter, ...z }) => ({ ...z, zahlen: zahlenDerZeile(woerter) })), vorschlag: lvAusZeilen(zeilen, w.seiten.length) };
   });
 
   /** Eine Datei aus dem Projektordner als Dokument dazunehmen (z. B. Unterlage für die Bieter:innen) – sie bleibt, wo sie ist:

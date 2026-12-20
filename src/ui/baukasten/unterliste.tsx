@@ -12,7 +12,7 @@ import { darf, modell, neueKennung } from '../unterbau/api';
 import { Auswahlliste } from './auswahlliste';
 import { feldAendern } from './detailkarte';
 import { FeldEingabe } from './feld';
-import { kiAnbindungen, kiOeffnen } from './ki';
+import { kiAn, kiOeffnen } from './ki';
 import { Zeichen } from './zeichen';
 import { hinweis } from '../unterbau/meldungen';
 
@@ -122,7 +122,7 @@ export function Unterliste(p: {
                   ref={(el) => queueMicrotask(() => wachse(el))} onInput={(e) => wachse(e.currentTarget)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.blur(); }} onChange={(e) => feldAendern(m(), z, feld(p.haupt), e.currentTarget.value)} />
               </Show>
-              <Show when={schreiben() && feld(p.haupt).art === 'langtext' && kiAnbindungen(String(z.werte.projekt ?? '') || undefined).length && String(z.werte[p.haupt] ?? '').trim()}>
+              <Show when={schreiben() && feld(p.haupt).art === 'langtext' && kiAn(String(z.werte.projekt ?? '') || undefined) && String(z.werte[p.haupt] ?? '').trim()}>
                 <button type="button" class="ki-knopf" title="Die KI macht einen Vorschlag – übernommen wird erst nach deiner Bestätigung" onClick={() => kiOeffnen({ titel: p.titel, text: String(z.werte[p.haupt] ?? ''), projekt: String(z.werte.projekt ?? '') || undefined, onUebernehmen: (t) => feldAendern(m(), z, feld(p.haupt), t, 'ki') })}>✦ KI</button>
               </Show>
               {p.zusatz?.(z)}

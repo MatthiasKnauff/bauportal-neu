@@ -21,7 +21,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { base64, dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe, Schalter } from './baukasten/feld';
-import { DOKUMENTE, type Gelesen } from './dateilesen';
+import { DOKUMENTE, ocrText, ocrZuUnsicher, type Gelesen } from './dateilesen';
 import { dokumenteAblegen } from './dokumentablage';
 import { ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { modell, neueKennung, ruf } from './unterbau/api';
@@ -34,7 +34,7 @@ const [offen, setOffen] = createSignal<{ projekt: string; lv: string | null } | 
 /** Öffnet das Einlesen – lv: der gewählte Auftrag (sonst wird er nach der Firma vorgeschlagen). */
 export function rechnungEinlesen(projekt: string, lv: string | null = null): void { setOffen({ projekt, lv }); }
 
-export interface Quelle { name: string; r: ERechnung; titel: Vorschlag[]; auslese?: Auslese; datei?: File; text: string; erechnung: boolean }
+export interface Quelle { name: string; r: ERechnung; titel: Vorschlag[]; auslese?: Auslese; datei?: File; text: string; erechnung: boolean; ocr?: { ocr: boolean; ocrGuete?: number } }
 const NEU = 'neu';
 const auftragVon = (lv: string) => lebende('angebot').find((a) => a.werte.lv === lv && a.werte.beauftragt === true);
 
@@ -53,9 +53,9 @@ export async function lesen(f: File): Promise<Quelle | null> {
   try { g = await ruf<Gelesen & { zeilen: LeseZeile[] }>('/api/datei/lv', { name: f.name, inhalt: await base64(f) }); }
   catch (err) { if (!e) { fehlerMelden(err); return null; } }
   const d = g ? rechnungAusDatei(g.zeilen, g.vorschlag) : null;
-  if (d && g?.ocr) d.auslese.ocr = true;   // Scan: Stellen aus der Texterkennung – ohne errechnete Zeichen (wie bisher)
+  if (d && g?.ocr) { d.auslese.ocr = true; if (g.ocrGuete != null) d.auslese.ocrGuete = g.ocrGuete; }   // Scan: Stellen aus der Texterkennung – ohne errechnete Zeichen (wie bisher); Güte für den Hinweis
   // E-Rechnung: Zahlen aus den Daten der Firma, die Stellen aus dem Text daneben
-  return { name: f.name, r: e ?? d!.r, titel: d?.titel ?? [], auslese: d?.auslese, datei: f, text: (g?.zeilen ?? []).filter((z) => z.seite <= 1).map((z) => z.text).join('\n'), erechnung: !!e };
+  return { name: f.name, r: e ?? d!.r, titel: d?.titel ?? [], auslese: d?.auslese, datei: f, text: (g?.zeilen ?? []).filter((z) => z.seite <= 1).map((z) => z.text).join('\n'), erechnung: !!e, ...(g?.ocr ? { ocr: { ocr: true, ocrGuete: g.ocrGuete } } : {}) };
 }
 
 function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
@@ -128,7 +128,7 @@ function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
         <div class="reihe">
           <button type="button" class="knopf" onClick={datei} disabled={liest()}>{liest() ? 'Wird gelesen …' : 'E-Rechnung, PDF, Scan, Foto oder Word …'}</button>
           <button type="button" class="knopf" onClick={excel}>Excel oder CSV …</button>
-          <Show when={q()}><span class="still-text klein-text">{q()!.name}{q()!.erechnung ? ' · E-Rechnung' : ''} · {q()!.r.zeilen.length} Positionen</span></Show>
+          <Show when={q()}><span class="still-text klein-text" classList={{ 'feld-fehler': ocrZuUnsicher(q()!.ocr) }}>{q()!.name}{q()!.erechnung ? ' · E-Rechnung' : ''} · {q()!.r.zeilen.length} Positionen{q()!.ocr ? ` · ${ocrText(q()!.ocr!)}` : ''}</span></Show>
         </div>
         <Show when={q()}>
           <div class="kette" role="group" aria-label="Was angelegt wird">

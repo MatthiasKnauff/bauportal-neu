@@ -759,7 +759,7 @@ def _tsv(text: str, b: int, h: int, zeilen: bool = True) -> list[list]:
         tx = t[11].strip().strip("‚‘’'`\"„“|")
         if conf < 15 or not tx or (len(tx) <= 1 and not tx.isalnum()) or (conf < 45 and not re.search(r"[A-Za-zÄÖÜäöü0-9]{2}", tx)):
             continue
-        aus.append([round(x / b, 4), round(y / h, 4), round((x + w) / b, 4), round((y + hh) / h, 4), _ocr_text(tx), (int(t[2]), int(t[3]), int(t[4])) if zeilen else None])
+        aus.append([round(x / b, 4), round(y / h, 4), round((x + w) / b, 4), round((y + hh) / h, 4), _ocr_text(tx), (int(t[2]), int(t[3]), int(t[4])) if zeilen else None, conf])
     return aus
 
 
@@ -800,9 +800,24 @@ def _ocr_woerter(bild) -> list[list]:
     def frei(w):
         cx, cy = (w[0] + w[2]) / 2, (w[1] + w[3]) / 2
         return not any(v[0] - 0.002 <= cx <= v[2] + 0.002 and v[1] - 0.002 <= cy <= v[3] + 0.002 for v in ws)
-    aus = [w[:5] for w in ws] + [w[:5] for w in dazu if frei(w)]
-    aus.sort(key=lambda w: (round((w[1] + w[3]) / 2 * 150), w[0]))
+    alle = [w for w in ws] + [w for w in dazu if frei(w)]
+    alle.sort(key=lambda w: (round((w[1] + w[3]) / 2 * 150), w[0]))
+    _GUETE.append(_guete(alle))
+    aus = [w[:5] for w in alle]
     return [_gedreht(w, grad) for w in aus] if grad else aus
+
+
+_GUETE: list[int] = []   # Güte je gelesener OCR-Seite im laufenden Aufruf (woerter_lesen leert sie vorher)
+
+
+def _guete(ws: list[list]) -> int:
+    """Wie gut die Texterkennung einer Seite war, 0–100 (Wunsch 20.12.2026): halb der Anteil lesbarer Wörter, halb die mittlere
+    Sicherheit von Tesseract. Darunter 60 lohnt sich das Weiterrechnen mit den Zahlen nicht – das Bauportal sagt es dann."""
+    if not ws:
+        return 0
+    lesbar = sum(1 for w in ws if _LESBAR.fullmatch(w[4])) / len(ws)
+    conf = sum(w[6] for w in ws) / len(ws) / 100
+    return max(0, min(100, round((lesbar * 0.5 + conf * 0.5) * 100)))
 
 
 _LESBAR = re.compile(r"[A-Za-zÄÖÜäöüß][a-zäöüß\-]{2,}[.,:;]?|\d[\d.,]*\d")
@@ -869,6 +884,7 @@ def woerter_lesen(daten: bytes, endung: str) -> tuple[list[dict], bool]:
             pdf = pdfium.PdfDocument(daten)
             anzahl = min(len(pdf), SEITEN_GRENZE)
         seiten, ocr = [], False
+        _GUETE.clear()
         try:
             for i in range(anzahl):
                 with _PDFIUM:
@@ -884,6 +900,7 @@ def woerter_lesen(daten: bytes, endung: str) -> tuple[list[dict], bool]:
                 pdf.close()
         return seiten, ocr
     if endung in _BILDER:
+        _GUETE.clear()
         bild = ImageOps.exif_transpose(Image.open(io.BytesIO(daten)))
         return [{"bild": _bild_b64(bild), "woerter": _ocr_woerter(bild)}], True
     if endung == "docx":
@@ -920,7 +937,8 @@ def woerter(a: Lesen, x_schluessel: str | None = Header(default=None)):
         raise
     except Exception as e:  # noqa: BLE001 – kaputte oder verschlüsselte Datei
         raise Fehler(f"Die Datei lässt sich nicht lesen ({type(e).__name__})", 422) from e
-    return {"seiten": seiten, "ocr": ocr}
+    # Güte der Texterkennung (0–100) über die gelesenen Seiten – ohne Texterkennung keine
+    return {"seiten": seiten, "ocr": ocr, **({"ocr_guete": round(sum(_GUETE) / len(_GUETE))} if ocr and _GUETE else {})}
 
 
 class Verschieben(Anfrage):

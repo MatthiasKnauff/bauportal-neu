@@ -13,6 +13,7 @@ Diese Datei gilt für jede Sitzung und jedes Werkzeug, das an diesem Code arbeit
 - **Nie zu viele Meldungen:** Erinnerungen und Systemmails laufen über die eine zentrale Stelle, gebündelt und zurückhaltend voreingestellt.
 - **Keine Mail ohne Blick aus dem Büro** (06.12.2026): Das Bauportal verschickt nie selbst eine Mail, die nicht vorher eine Büromitarbeiter:in gesehen hat. Gilt für alles.
 - **Datenschutz zuerst:** Alles, was an eine KI geht, läuft über den KI-Ausgang (Anonymisierung, Protokoll, Kostendeckel). KI schlägt vor, der Mensch bestätigt.
+- **KI als eigene Schicht** (20.12.2026): Die KI sitzt als separate Schicht auf der Bauportal-App – das Bauportal rechnet, speichert und läuft vollständig ohne KI; kein Fachwert und kein Ablauf hängt davon ab, dass eine KI da ist. Die Schicht liest und schlägt vor (Baustein `ui/baukasten/ki.tsx`: `kiAn`, `kiFragen`), alles über den einen KI-Ausgang; jede Person schaltet sie in der Kopfleiste an/aus, die Verwaltung kann sie ganz abschalten. KI-Aufrufe nie in Fachmodule (`src/module/*`) oder in den Rechenweg einbauen.
 - **Dateiablage:** Originale bleiben im Dateisystem, in der Datenbank höchstens Vorschaubilder. Der Testserver darf die Ablage nur lesen.
 - **Mocks/Entwürfe hell**; offene Entscheidungen rot, entschiedene grün.
 

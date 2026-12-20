@@ -259,6 +259,14 @@ def main() -> None:
         assert 0 < w[0][0] < w[1][0] < 1 and 0 < w[0][1] < w[-1][1] < 1 and j["seiten"][0]["bild"], "Rahmen in Anteilen, oben zuerst"
         r = c.post("/woerter", json={"name": "scan.pdf", "inhalt": base64.b64encode(roh.getvalue()).decode()}, headers=k)
         assert r.status_code == 200 and r.json()["ocr"] and any("4711" in x[4] for x in r.json()["seiten"][0]["woerter"]), r.text
+        # Güte der Texterkennung (20.12.2026): sauberer Druck hoch, Rauschen niedrig – darunter 60 warnt das Bauportal
+        assert r.json()["ocr_guete"] >= 60, r.json()["ocr_guete"]
+        rausch = Image.effect_noise((1700, 600), 80).convert("RGB")
+        ImageDraw.Draw(rausch).text((80, 120), "Ab5chl4gsr3chnung", fill="black", font=schrift)
+        rn = io.BytesIO(); rausch.save(rn, "PDF", resolution=150)
+        rr = c.post("/woerter", json={"name": "rausch.pdf", "inhalt": base64.b64encode(rn.getvalue()).decode()}, headers=k).json()
+        assert rr["ocr"] and rr.get("ocr_guete", 0) < 60, rr.get("ocr_guete")
+        assert "ocr_guete" not in j, "ohne Texterkennung keine Güte"
         # Kopierer (wie bisher): Textebene nur Salat → selbst lesen; Blatt quer eingelegt → gedreht lesen, Rahmen in der Lage der Seite
         assert dienst._salat(["Ww;", "ii|l", "~r", "a8&"] * 10) and not dienst._salat(["Malerbetrieb", "Kunz", "120,00", "Wand"] * 10)
         assert [dienst._ocr_text(t) for t in ["m?", "rn²", "m3", "9m?", "195.", "m2"]] == ["m2", "m2", "m3", "9m2", "195", "m2"]

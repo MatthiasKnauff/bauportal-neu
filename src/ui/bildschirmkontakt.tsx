@@ -15,7 +15,7 @@ import { modell, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden, kiFehlerMelden } from './unterbau/meldungen';
 import { bildschirmAufnehmen } from './unterbau/bildschirm';
 import { ziehenAmFenster } from './unterbau/ziehen';
-import { kiAnbindungen } from './baukasten/ki';
+import { kiAn, kiAnbindungen, kiFragenJson } from './baukasten/ki';
 import { offenerEintrag } from './adresse';
 import { kontaktErgaenzen } from './kontaktergaenzen';
 
@@ -100,14 +100,13 @@ export function KontaktVomBildschirm(): JSX.Element {
   const [rahmen, setRahmen] = createSignal<Rahmen | null>(null);
   const zu = () => { setBild(null); setRahmen(null); setVorschlag(null); setRoh(''); };
   // KI im Büro (Ollama): liest den Text noch einmal – nur als Vorschlag, die Vorschau baut sich damit neu auf
-  const buero = () => kiAnbindungen().find((z) => z.werte.art === 'ollama');
+  const buero = () => (kiAn() ? kiAnbindungen().find((z) => z.werte.art === 'ollama') : undefined);
   const [kiLaeuft, setKiLaeuft] = createSignal(false);
   const mitKi = async () => {
     const a = buero(); if (!a || !roh().trim()) return;
     setKiLaeuft(true);
     try {
-      const r = await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: a.id, aufgabe: 'kontakt_lesen', text: roh().slice(0, 4000) });
-      const j = JSON.parse(r.vorschlag.replace(/^```(json)?|```$/g, '')) as Partial<Record<keyof KontaktVorschlag, unknown>>;
+      const j = await kiFragenJson<Partial<Record<keyof KontaktVorschlag, unknown>>>('kontakt_lesen', roh().slice(0, 4000), { anbindung: a.id }); if (!j) return;
       const v = Object.fromEntries(Object.keys(vorschlag()!).map((k) => [k, String(j[k as keyof KontaktVorschlag] ?? '').trim()])) as unknown as KontaktVorschlag;
       if (v.art !== 'firma' && v.art !== 'bauherr') v.art = 'firma';
       setVorschlag(v); hinweis('Die KI im Büro hat die Anschrift gelesen – bitte prüfen.');

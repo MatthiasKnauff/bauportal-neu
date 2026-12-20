@@ -77,7 +77,7 @@ import { LvLoeschen } from './lvloeschen';
 import { VergabeAufheben } from './vergabeaufheben';
 import { KorbNachUebernehmen } from './kopierquelle';
 import { Druck } from './druck';
-import { KiFenster } from './baukasten/ki';
+import { KiFenster, kiDa, kiModus, kiModusSetzen } from './baukasten/ki';
 import { ExcelVorschau } from './kostenexcel';
 import { Grundstueckskarte } from './grundstueckskarte';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -548,7 +548,7 @@ function Portal() {
   return (
     <div class="portal">
       <DokumentAblage module={z().module} modul={modul()?.modul} ansicht={ansicht()} />
-      <Kopfleiste marke="Bauportal" logo={<KopfLogo />} aktuell={modul()?.modul.name} aktuellId={modul()?.modul.id} aktuellZeichen={modul()?.modul.zeichen} rueckgaengig={rg} onEinstellungen={einstellungenOeffnen} onStart={() => { setModulId(''); setAnsichtId(''); }}
+      <Kopfleiste marke="Bauportal" logo={<KopfLogo />} aktuell={modul()?.modul.name} aktuellId={modul()?.modul.id} aktuellZeichen={modul()?.modul.zeichen} rueckgaengig={rg} ki={{ an: kiModus(), da: kiDa(), onWechsel: kiModusSetzen }} onEinstellungen={einstellungenOeffnen} onStart={() => { setModulId(''); setAnsichtId(''); }}
         status={{ text: speicherStand(), art: lage() === 'getrennt' ? 'getrennt' : wartendAnzahl() > 0 ? 'wartet' : 'gut' }}
         projekt={<Show when={projekte().length || darf('projekt', 'schreiben')}><Projektwahl /></Show>}
         onSuche={() => setSuche(true)} hilfe={hilfeMenue} hilfeNeu={neuAnzahl() + antworten() + wartende()}

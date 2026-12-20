@@ -28,6 +28,8 @@ export function Kopfleiste(p: {
   hilfe?: () => Menuepunkt[];                             // „?“ wie bisher als Menü: Hilfe, Was ist neu, Frage stellen, Fehler melden …
   hilfeNeu?: number;                                      // so viele Neuigkeiten sind noch ungesehen – Punkt am „?“ (wie bisher „neu für dich“)
   onEinstellungen?: () => void;                           // ⚙ Einstellungen (wie bisher, neben dem Konto)
+  /** Stellschraube KI-Modus (20.12.2026): Schalter ✨ – an/aus je Person; fehlt, wenn die Verwaltung keine KI eingeschaltet hat */
+  ki?: { an: boolean; da: boolean; onWechsel: (an: boolean) => void };
 }) {
   const [apps, setApps] = createSignal(false);
   const [menue, setMenue] = createSignal(false);
@@ -60,6 +62,7 @@ export function Kopfleiste(p: {
           <p class="still-text klein-text">Tippen auf einen Schritt: bis dahin zurück</p>
           <Show when={r().aeltere}>{(a) => <button type="button" class="knopf klein still" onClick={() => { setSchritte(false); a()(); }}>🕘 Ältere Stände …</button>}</Show>
         </Dialog>)}</Show>
+      <Show when={p.ki?.da}><button class="kopf-rund kopf-ki" classList={{ aus: !p.ki!.an }} role="switch" aria-checked={p.ki!.an} aria-label="KI-Modus" title={p.ki!.an ? 'KI-Modus an – Vorschläge der KI überall, wo ✨ steht. Klick schaltet aus.' : 'KI-Modus aus – Klick schaltet die Vorschläge der KI wieder ein.'} onClick={() => p.ki!.onWechsel(!p.ki!.an)}>✨</button></Show>
       <Show when={p.hilfe}><button class="kopf-rund kopf-hilfe" aria-label="Hilfe und Änderungen" aria-haspopup="menu" title={p.hilfeNeu ? `Hilfe und Änderungen – ${p.hilfeNeu} neu für dich` : 'Hilfe und Änderungen'} onClick={(e) => zeigeMenueUnter(e.currentTarget, p.hilfe!())}>?<Show when={p.hilfeNeu}><i class="kopf-neu" aria-label={`${p.hilfeNeu} neu`} /></Show></button></Show>
       <Show when={p.apps?.length}>
         <div class="menue">

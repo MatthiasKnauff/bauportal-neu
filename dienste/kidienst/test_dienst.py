@@ -29,6 +29,10 @@ def anbieter(req: httpx.Request) -> httpx.Response:
         if body["model"] == "gibt-es-nicht":
             return httpx.Response(404, json={"error": {"message": "model not found"}})
         return httpx.Response(200, json={"choices": [{"message": {"content": "OpenAI: " + body["messages"][1]["content"]}}], "usage": {"prompt_tokens": 9, "completion_tokens": 3}})
+    if u.host == "api.mistral.ai" and u.path == "/v1/chat/completions":
+        return httpx.Response(200, json={"choices": [{"message": {"content": "Mistral: " + body["messages"][1]["content"]}}], "usage": {"prompt_tokens": 7, "completion_tokens": 2}})
+    if u.host == "api.mistral.ai" and u.path == "/v1/models":
+        return httpx.Response(200, json={"data": [{"id": "mistral-large-latest"}]})
     if u.host == "generativelanguage.googleapis.com" and u.path.endswith(":generateContent"):
         return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "nachgedacht", "thought": True}, {"text": "Gemini: " + body["contents"][0]["parts"][0]["text"]}]}}],
                                          "usageMetadata": {"promptTokenCount": 8, "candidatesTokenCount": 4}})
@@ -66,4 +70,8 @@ assert r.json() == {"text": "Gemini: Bodenplatte betoniert", "ein": 8, "aus": 4}
 assert gesehen[-1][1].endswith("/v1beta/models/gemini-flash:generateContent") and gesehen[-1][2]["x-goog-api-key"] == "g-key"
 assert c.post("/modelle", json={"art": "gemini", "schluessel": "g-key"}, headers=K).json() == {"modelle": ["gemini-flash"]}
 assert "noch kein Modell" in c.post("/frage", json={"art": "gemini", "schluessel": "g", **frage}, headers=K).json()["fehler"]
+# Mistral (EU, 20.12.2026): wie OpenAI, eigene Adresse
+r = c.post("/frage", json={"art": "mistral", "schluessel": "m-key", "modell": "mistral-large-latest", **frage}, headers=K)
+assert r.json() == {"text": "Mistral: Bodenplatte betoniert", "ein": 7, "aus": 2} and gesehen[-1][2]["authorization"] == "Bearer m-key", r.text
+assert c.post("/modelle", json={"art": "mistral", "schluessel": "m-key"}, headers=K).json() == {"modelle": ["mistral-large-latest"]}
 print("KI-Ausgang: alle Prüfungen bestanden")

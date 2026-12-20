@@ -6,13 +6,13 @@
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { alsTabelle, type Vorschlag } from '../module/ava/lvlesen';
-import { DOKUMENTE, vorschlagAus, type DateiZeile, type Gelesen } from './dateilesen';
+import { DOKUMENTE, ocrText, vorschlagAus, type DateiZeile, type Gelesen } from './dateilesen';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { Dialog } from './baukasten/dialog';
-import { kiAnbindungen } from './baukasten/ki';
+import { kiAn, kiFragenJson } from './baukasten/ki';
 import { dokumenteAblegen } from './dokumentablage';
 import { lvTabelleEinlesen } from './lvexcel';
-import { darf, ruf } from './unterbau/api';
+import { darf } from './unterbau/api';
 import { hinweis, kiFehlerMelden } from './unterbau/meldungen';
 import { nummerUndName } from '../kern/werttext';
 
@@ -58,12 +58,11 @@ function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean; 
   const genommen = () => new Set(gewaehlt().flatMap((x) => x.zeilen));
   // KI: der Text des Dokuments geht über den KI-Ausgang (anonymisiert); der Vorschlag ersetzt die Liste – übernommen wird erst unten
   const mitKi = async () => {
-    const anb = kiAnbindungen(String(p.lv.werte.projekt ?? '') || undefined)[0]; if (!anb) return;
+    const projekt = String(p.lv.werte.projekt ?? '') || undefined; if (!kiAn(projekt)) return;
     setKi('laeuft');
     try {
       const text = p.g.zeilen.map((z) => z.text).join('\n').slice(0, 20000);
-      const r = await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: anb.id, aufgabe: 'lv_lesen', text, projekt: String(p.lv.werte.projekt ?? '') || undefined });
-      const j = JSON.parse(r.vorschlag.replace(/^```(json)?|```$/g, '')) as { items?: { typ?: string; oz?: string; kurz?: string; lang?: string; menge?: number | null; einheit?: string; ep?: number | null }[] };
+      const j = await kiFragenJson<{ items?: { typ?: string; oz?: string; kurz?: string; lang?: string; menge?: number | null; einheit?: string; ep?: number | null }[] }>('lv_lesen', text, { projekt }); if (!j) return;
       const v = (j.items ?? []).filter((x) => String(x.kurz ?? '').trim()).map((x): Eintrag => ({ art: x.typ === 'titel' ? 'titel' : 'normal', oz: String(x.oz ?? '').replace(/\.$/, ''), kurztext: String(x.kurz).trim().slice(0, 250),
         langtext: String(x.lang ?? ''), menge: typeof x.menge === 'number' ? x.menge : null, einheit: String(x.einheit ?? ''), ep: typeof x.ep === 'number' ? x.ep : null, gp: null, zeilen: [], an: true }));
       if (!v.length) { hinweis('Die KI hat keine Positionen gefunden – Zeilen rechts anklicken übernimmt sie einzeln.', { art: 'fehler' }); return; }
@@ -86,11 +85,11 @@ function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean; 
         {/* statt des eigenen Knopfs „Dokument ablegen“ (Wunsch 09.12.2026): die Datei nur beim LV ablegen, ohne etwas zu übernehmen */}
         <Show when={!p.liegtSchon && darf('dokument', 'schreiben')}><button type="button" class="knopf" title="Die Datei beim LV ablegen (Reiter „Dokument“), ohne Positionen zu übernehmen"
           onClick={() => { dokumenteAblegen([p.datei], { zu: { objekt: 'lv', id: p.lv.id, titel: `LV ${nummerUndName(p.lv.werte)}`, art: 'lv' } }); p.onZu(); }}>Nur ablegen</button></Show>
-        <Show when={kiAnbindungen(String(p.lv.werte.projekt ?? '') || undefined).length}><button type="button" class="knopf" disabled={ki() === 'laeuft'} title="Die KI liest das Dokument und schlägt Titel und Positionen vor – auch bei Angeboten, Listen oder Fotos ohne festes LV-Schema" onClick={() => void mitKi()}>{ki() === 'laeuft' ? 'Die KI liest …' : 'Mit KI lesen …'}</button></Show>
+        <Show when={kiAn(String(p.lv.werte.projekt ?? '') || undefined)}><button type="button" class="knopf" disabled={ki() === 'laeuft'} title="Die KI liest das Dokument und schlägt Titel und Positionen vor – auch bei Angeboten, Listen oder Fotos ohne festes LV-Schema" onClick={() => void mitKi()}>{ki() === 'laeuft' ? 'Die KI liest …' : 'Mit KI lesen …'}</button></Show>
         <button type="button" class="knopf haupt" disabled={!gewaehlt().length} onClick={weiter}>Weiter ({positionen()} Positionen)</button></>}>
       <div class="lvd">
         <div class="lvd-liste">
-          <p class="still-text klein-text">{p.g.vorschlag.length ? `Erkannt: ${p.g.vorschlag.filter((x) => x.art === 'normal').length} Positionen, ${p.g.vorschlag.filter((x) => x.art === 'titel').length} Titel${p.g.ocr ? ' (Texterkennung)' : ''}.` : 'Ohne KI wurden keine Positionen sicher erkannt.'}
+          <p class="still-text klein-text">{p.g.vorschlag.length ? `Erkannt: ${p.g.vorschlag.filter((x) => x.art === 'normal').length} Positionen, ${p.g.vorschlag.filter((x) => x.art === 'titel').length} Titel${p.g.ocr ? ` (${ocrText(p.g)})` : ''}.` : 'Ohne KI wurden keine Positionen sicher erkannt.'}
             {' '}Rechts eine Zeile anklicken übernimmt sie als Position unter der markierten, mit Umschalt an deren Langtext.</p>
           <div class="reihe lvd-optionen">
             <label><input type="checkbox" checked={mengen()} onChange={(e) => setMengen(e.currentTarget.checked)} /> Mengen übernehmen</label>

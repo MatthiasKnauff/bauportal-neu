@@ -25,7 +25,7 @@ export interface Stelle { seite: number; zeile: Rahmen; menge?: Rahmen; ep?: Rah
 export interface OhneOz { text: string; menge: number; einheit: string; ep: number; gp: number; seite: number; zeile: Rahmen; pos?: string /* einer LV-Position zugeordnet (Menge laut Firma) */ }
 /** Wie die Zeilen ohne Ordnungszahl übernommen sind (ein Weg je Rechnung, wie bisher). */
 export type OhneOzWeg = 'positionen' | 'nachtrag' | 'stundenlohn' | 'frei' | 'lv';
-export interface Auslese { stellen: Record<string, Stelle>; summen: Partial<Record<'netto' | 'ust' | 'brutto', Zahlstelle>>; ocr?: boolean; zeilen?: OhneOz[]; uebernommen?: OhneOzWeg;
+export interface Auslese { stellen: Record<string, Stelle>; summen: Partial<Record<'netto' | 'ust' | 'brutto', Zahlstelle>>; ocr?: boolean; ocrGuete?: number /* 0–100, Texterkennung */; zeilen?: OhneOz[]; uebernommen?: OhneOzWeg;
   /** alle Zahlen je Seite (ab 1) mit Stelle – Antippen übernimmt sie in den Rechenweg (wie bisher, 18.12.2026) */
   zahlen?: Record<string, [number, number, number, number, number][]> }
 

@@ -187,8 +187,8 @@ export async function dateiLesen(name: string, daten: Buffer): Promise<{ seiten:
 }
 
 /** Wörter mit Stelle je Seite und das Seitenbild (LV oder Angebot aus einer Datei) – der Dateidienst speichert dabei nichts. */
-export async function woerterLesen(name: string, daten: Buffer): Promise<{ seiten: { bild: string | null; woerter: [number, number, number, number, string][] }[]; ocr: boolean }> {
-  return (await (await dienst('/woerter', { name, inhalt: daten.toString('base64') }, 600000)).json()) as { seiten: { bild: string | null; woerter: [number, number, number, number, string][] }[]; ocr: boolean };
+export async function woerterLesen(name: string, daten: Buffer): Promise<{ seiten: { bild: string | null; woerter: [number, number, number, number, string][] }[]; ocr: boolean; ocr_guete?: number }> {
+  return (await (await dienst('/woerter', { name, inhalt: daten.toString('base64') }, 600000)).json()) as { seiten: { bild: string | null; woerter: [number, number, number, number, string][] }[]; ocr: boolean; ocr_guete?: number };
 }
 
 /** Warum im Projektordner gerade nichts abgelegt werden kann – oder null, wenn es geht. */

@@ -13,7 +13,7 @@ import { Datumsfeld } from './datum';
 import { geltendeVersion } from '../unterbau/versionswahl';
 import { hinweis } from '../unterbau/meldungen';
 import { vorschlagsliste } from './vorschlagsliste';
-import { kiAnbindungen, kiOeffnen } from './ki';
+import { kiAn, kiOeffnen } from './ki';
 import { setNeuAuftrag } from './neuimfenster';
 import { fokus } from './fokus';
 import { Knopfreihe } from './knopfreihe';
@@ -255,7 +255,7 @@ export function FeldEingabe(p: {
       <label for={id} title={p.kurz && p.feld.kurz ? p.feld.titel : undefined}>{p.kurz && p.feld.kurz ? p.feld.kurz : (p.feld.titelJe?.titel[String(p.zusammenhang?.[p.feld.titelJe.feld] ?? '')] ?? p.feld.titel)}{p.feld.pflicht ? ' *' : ''}<Show when={geerbt()}><span class="herkunft herkunft-geerbt" title="Leer – es gilt dieser Wert. Wer hier etwas einträgt, weicht davon ab.">{p.erbe!.von}</span></Show>
         <Show when={p.herkunft}><span class={`herkunft herkunft-${p.herkunft}`} title="Dieser Wert wurde nicht von Hand eingegeben. Sobald du ihn änderst, gilt er als eingegeben.">{HERKUNFT[p.herkunft!] ?? p.herkunft}</span></Show>
         {/* Lange Texte: Wenn das Büro eine KI eingeschaltet hat, kann sie hier einen Vorschlag machen */}
-        <Show when={p.feld.art === 'langtext' && !p.gesperrt && !p.ohneKi && kiAnbindungen(projektDes()).length}><button type="button" class="ki-knopf" title="Die KI macht einen Vorschlag – übernommen wird erst nach deiner Bestätigung" onClick={() => kiOeffnen({ titel: p.feld.titel, text: kiText(), projekt: projektDes(), aufgaben: p.feld.ki?.aufgaben, onUebernehmen: (t) => p.onWert(t, 'ki') })}>✦ KI</button></Show>
+        <Show when={p.feld.art === 'langtext' && !p.gesperrt && !p.ohneKi && kiAn(projektDes())}><button type="button" class="ki-knopf" title="Die KI macht einen Vorschlag – übernommen wird erst nach deiner Bestätigung" onClick={() => kiOeffnen({ titel: p.feld.titel, text: kiText(), projekt: projektDes(), aufgaben: p.feld.ki?.aufgaben, onUebernehmen: (t) => p.onWert(t, 'ki') })}>✦ KI</button></Show>
       </label>
       {/* neben der Beschriftung, rechtsbündig (Raster in stil.css) – nicht darübergelegt und nicht in <label> (sonst öffnete ein Klick auch die Auswahl), 15.12.2026 */}
         <Show when={p.erbe && eigen() && !p.gesperrt}>
