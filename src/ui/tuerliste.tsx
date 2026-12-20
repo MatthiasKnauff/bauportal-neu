@@ -20,7 +20,7 @@ import { xlsxSchreiben } from '../kern/xlsx';
 import type { Feld } from '../kern/modell';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { ZubehoerDialog } from './fensterzubehoer';
-import { ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht, verlauf } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht, verlauf, verweisname } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
@@ -48,7 +48,7 @@ export function ausDemModell(projekt: string, listeGewaehlt: string | undefined,
   if (!bauteile.length) { hinweis(`Im Gebäudemodell gibt es keine ${NAME[g].eintraege} (IFC einlesen oder Bauteile anlegen).`, { art: 'fehler' }); return; }
   const liste = listeGewaehlt ?? listenVon(projekt)[0]?.id;
   const schon = new Set(liste ? lebendeMit('tuer', 'liste', liste).map((t) => t.werte.bauteil) : []);
-  const geschoss = (id: unknown) => String(sicht.geschoss?.[String(id ?? '')]?.werte.name ?? '');
+  const geschoss = (id: unknown) => verweisname('geschoss', String(id ?? ''));
   const neu = bauteile.filter((b) => !schon.has(b.id)).sort((a, b) => geschoss(a.werte.geschoss).localeCompare(geschoss(b.werte.geschoss), 'de', { numeric: true }) || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
   if (!neu.length) { hinweis(`Alle ${NAME[g].eintraege} des Gebäudemodells stehen schon in der Liste.`); return; }
   setVorschlag({ projekt, liste, g, zeilen: neu.map((b) => {

@@ -2,14 +2,14 @@
 // für „Aus dem Raumbuch“ in der Türliste und im Aufmaß (wie bisher). Gewählt wird von außen (gewaehlt/onWahl), der Baustein zeichnet nur.
 import { For, Show, type JSX } from 'solid-js';
 import { modellVersion } from './lvquelle';
-import { lebende, sicht } from './unterbau/abgleich';
+import { lebende, verweisname } from './unterbau/abgleich';
 
 export interface Raum { id: string; nr: string; name: string; geschoss: string; flaeche: number; hoehe: number }
 
 /** Die Räume des Projekts in der Version des Gebäudemodells, nach Geschoss und Nummer. */
 export function raeumeVon(projekt: string): Raum[] {
   const v = modellVersion(projekt);
-  const geschoss = (id: unknown) => String(sicht.geschoss?.[String(id ?? '')]?.werte.name ?? '');
+  const geschoss = (id: unknown) => verweisname('geschoss', String(id ?? ''));
   return lebende('raum').filter((r) => r.werte.projekt === projekt && (!v || r.werte.version === v.id))
     .map((r) => ({ id: r.id, nr: String(r.werte.nummer ?? ''), name: String(r.werte.name ?? ''), geschoss: geschoss(r.werte.geschoss),
       flaeche: Number(r.werte.flaeche) || 0, hoehe: Number(r.werte.hoehe) || 0 }))

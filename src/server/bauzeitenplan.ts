@@ -122,7 +122,7 @@ export function planEinlesenRouten(app: FastifyInstance, e: { db: Db; register: 
  * Planungsassistent: die Angaben (aus dem Gebäudemodell, im Dialog ergänzt) → Leistungen, Dauern, Abfolge → Übernahme
  * in die Version. Wiederholbar: Was der Assistent angelegt hat, passt sich an; was von Hand geändert wurde, bleibt.
  */
-export function assistentRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+export function planAssistentRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   app.post('/api/bauzeitenplan/assistent', { preHandler: e.nurAngemeldet }, async (req): Promise<Vorschau> => {
     const b = (req.body ?? {}) as { version?: string; angaben?: Angaben };
     if (!KENNUNG.test(b.version ?? '') || !b.angaben || typeof b.angaben !== 'object') throw new Ablehnung('Version und Angaben fehlen');

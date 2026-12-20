@@ -5,7 +5,7 @@ import type { Zeile } from '../kern/befehl';
 import { BAUTEILARTEN } from '../module/gebaeudemodell/beipackzettel';
 import type { Mitte } from './baukasten/anpassung';
 import { Ansicht3d, type Faerbung, type Netz } from './baukasten/ansicht3d';
-import { lebende, sicht } from './unterbau/abgleich';
+import { lebende, sicht, verweisname } from './unterbau/abgleich';
 import { massenmodell } from '../kern/massenmodell';
 import { ruf } from './unterbau/api';
 import { LeereSeite } from './baukasten/leereseite';
@@ -76,7 +76,7 @@ export function Gebaeude3d(p: Mitte) {
     { key: 'aufbau', titel: 'Aufbau', farbe: (k) => { const z = bt(k); return !z ? null : z.werte.aufbau ? '#4caf7a' : '#d9645b'; },
       legende: [['#4caf7a', 'Aufbau zugeordnet'], ['#d9645b', 'ohne Aufbau'], ['#e4e2dc', 'nicht im Modell']] },
   ];
-  const info = (k: string) => { const z = bt(k); if (!z) return 'nicht im Modell (z. B. Einzelteil eines Fensters)'; const g = z.werte.geschoss ? String(sicht.geschoss?.[String(z.werte.geschoss)]?.werte.name ?? '') : ''; return [String(z.werte.name ?? ''), artTitel(z.werte.art), g].filter(Boolean).join(' · '); };
+  const info = (k: string) => { const z = bt(k); if (!z) return 'nicht im Modell (z. B. Einzelteil eines Fensters)'; const g = z.werte.geschoss ? verweisname('geschoss', String(z.werte.geschoss)) : ''; return [String(z.werte.name ?? ''), artTitel(z.werte.art), g].filter(Boolean).join(' · '); };
   return (
     <div class="mitte-3d">
       <Show when={netz.state !== 'errored'} fallback={<p class="still-text">{String((netz.error as Error)?.message ?? 'Die 3D-Ansicht lässt sich nicht laden.')}</p>}>

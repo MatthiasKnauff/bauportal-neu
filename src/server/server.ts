@@ -50,7 +50,7 @@ import { onlineEingangRouten } from './onlineeingang';
 import { assistentRouten } from './assistent';
 import { uebernahmeRouten } from './uebernahme';
 import { druckRouten } from './druck';
-import { assistentRouten as planAssistentRouten, bauzeitenplanRouten, planEinlesenRouten } from './bauzeitenplan';
+import { planAssistentRouten, bauzeitenplanRouten, planEinlesenRouten } from './bauzeitenplan';
 import { kiRouten } from './ki';
 import { updateRouten } from './updates';
 import { sicherungRouten } from './sicherung';
