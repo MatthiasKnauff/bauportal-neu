@@ -61,6 +61,14 @@ punkte: jede einzelne Forderung oder Auflage als eigener Punkt, kurz und sachlic
 Zu welchem Gewerk gehört das Leistungsverzeichnis? Antworte nur mit JSON in genau dieser Form: {"gewerk": "012", "p": 0.9}
 gewerk: die Nummer aus der Liste, "" wenn kein Gewerk eindeutig passt (gemischte Leistungen). p: wie sicher (0 bis 1).` },
   // Nachtrag prüfen (20.12.2026): Positionen des Nachtrags gegen den Auftrag – nur Hinweise, entschieden wird im Büro
+  // Kostenprüfung (21.12.2026, KI-Schicht): die Kostenberechnung aus dem Gebäudemodell auf Lücken und Ausreißer prüfen – nur Hinweise
+  kosten_pruefen: { titel: 'Kostenberechnung prüfen', json: true, eigen: true, anweisung: `Der Text beschreibt ein Bauvorhaben in Deutschland (Gebäudeart, Maßnahme, Flächen, Standard), die Kostenberechnung nach DIN 276 aus dem Gebäudemodell (je Bauteil: Schlüssel, Kostengruppe, Bezeichnung, Menge, Einheit, Einheitspreis netto, Betrag), die Summen je Kostengruppe und Vergleichswerte (NHK 2010 auf heute, eigene abgerechnete Projekte je m² BGF).
+Prüfe die Kostenberechnung wie eine erfahrene Kostenplaner:in und antworte nur mit JSON in genau dieser Form:
+{"befunde": [{"schluessel": "", "art": "fehlt", "text": "", "p": 0.8, "ep": null, "menge": null}], "gesamt": ""}
+art: "fehlt" (ein Bauteil oder eine Kostengruppe, die bei diesem Vorhaben üblich ist, kommt nicht vor – nenne sie), "menge" (die Menge passt nicht zu den Flächen des Gebäudes; nenne, womit du vergleichst), "preis" (der Einheitspreis liegt deutlich unter oder über dem Üblichen für diese Leistung in Deutschland; nenne die übliche Spanne), "summe" (eine Kostengruppe oder die Gesamtsumme je m² BGF weicht deutlich von den Vergleichswerten ab), "angabe" (eine Angabe zum Gebäude fehlt oder widerspricht sich), "ok" (nichts auffällig – dann genau ein Befund).
+schluessel: der Schlüssel des betroffenen Bauteils aus dem Text, sonst leer. text: ein kurzer, sachlicher Satz (höchstens 220 Zeichen). p: wie sicher (0 bis 1).
+ep und menge: nur bei "preis" bzw. "menge" ein Vorschlag als Zahl für dieses Bauteil (Einheitspreis netto in Euro bzw. Menge in der Einheit des Bauteils), sonst null.
+gesamt: zwei bis drei sachliche Sätze zur Gesamteinschätzung (liegt die Berechnung im üblichen Rahmen, was sollte das Büro zuerst ansehen). Höchstens 12 Befunde, die wichtigsten zuerst. Erfinde keine Bauteile, die der Text nicht nennt – ein fehlendes Bauteil ist ein Befund "fehlt".` },
   nachtrag_pruefen: { titel: 'Nachtrag prüfen', json: true, eigen: true, anweisung: `Der Text nennt einen Nachtrag einer Baufirma (Grund, Positionen mit Menge, Einheit und Einheitspreis) und die Positionen des bestehenden Auftrags mit ihren Einheitspreisen (VOB/B, Deutschland).
 Prüfe den Nachtrag und antworte nur mit JSON in genau dieser Form:
 {"befunde": [{"oz": "N1.0010", "art": "enthalten", "text": "", "p": 0.8}], "vermerk": ""}

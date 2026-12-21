@@ -9,7 +9,7 @@ import { mitPruefablauf, strittigerAbschlag } from '../module/ava/nachtragsablau
 import { nachtragNetto, zahl } from '../module/ava/rechnung';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { allePositionenVon, epVon, lvZahlen } from './avadaten';
-import { kiAn, kiFragenJson } from './baukasten/ki';
+import { KiBefunde, kiAn, kiFragenJson } from './baukasten/ki';
 import { ausfuehren } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { NACHTRAGSGRUENDE } from '../module/ava/beipackzettel';
@@ -68,10 +68,8 @@ export function NachtragOben(p: { nachtrag: Zeile }): JSX.Element {
       <Show when={mit()}><div class="reihe"><button type="button" class="knopf klein" onClick={() => druckOeffnen('ava.nachtragsempfehlung', p.nachtrag.id)}>Nachtragsempfehlung drucken</button>
         <Show when={kiAn(projekt()) && darf('nachtrag', 'schreiben')}><button type="button" class="knopf klein" disabled={ki() === 'laeuft'} title="Die KI prüft die Nachtragspositionen gegen den Auftrag: schon enthalten, Preis, Menge, Begründung – nur Hinweise" onClick={() => void pruefen()}>{ki() === 'laeuft' ? 'Die KI prüft …' : '✨ Nachtrag prüfen'}</button></Show></div></Show>
       <Show when={(() => { const k = ki(); return k && k !== 'laeuft' ? k : null; })()}>{(k) => { const x = k(); return (
-        <div class="kos-hinweis" role="note"><b>Prüfung der KI</b> <span class="still-text">– nur Hinweise, entschieden wird im Büro</span>
-          <div class="kos-befunde-rahmen"><ul class="kos-befunde"><For each={x.befunde}>{(b) => <li>{b.oz ? <b>Pos. {b.oz}: </b> : null}<i>{ART[b.art] ?? b.art}</i> – {b.text} <span class="still-text">({Math.round(b.p * 100)} %)</span></li>}</For></ul></div>
-          <Show when={x.vermerk}><p class="still-text klein-text">Vorschlag Prüfvermerk: {x.vermerk} <button type="button" class="knopf klein still" onClick={() => { ausfuehren({ objekt: 'nachtrag', art: 'aendern', objektId: p.nachtrag.id, werte: { pruefvermerk: [String(p.nachtrag.werte.pruefvermerk ?? '').trim(), x.vermerk].filter(Boolean).join('\n') } }, 'Prüfvermerk (Vorschlag der KI)'); setKi(null); }}>übernehmen</button></p></Show>
-        </div>); }}</Show>
+        <KiBefunde arten={ART} befunde={x.befunde.map((b) => ({ ...(b.oz ? { kopf: `Pos. ${b.oz}` } : {}), art: b.art, text: b.text, p: b.p }))}
+          nachsatz={x.vermerk ? <p class="still-text klein-text">Vorschlag Prüfvermerk: {x.vermerk} <button type="button" class="knopf klein still" onClick={() => { ausfuehren({ objekt: 'nachtrag', art: 'aendern', objektId: p.nachtrag.id, werte: { pruefvermerk: [String(p.nachtrag.werte.pruefvermerk ?? '').trim(), x.vermerk].filter(Boolean).join('\n') } }, 'Prüfvermerk (Vorschlag der KI)'); setKi(null); }}>übernehmen</button></p> : undefined} />); }}</Show>
     </div>
   );
 }

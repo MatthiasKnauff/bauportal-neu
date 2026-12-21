@@ -31,6 +31,7 @@ import { spaltenZiehbar } from './baukasten/spalten';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { appOeffnen } from './sprung';
 import { druckOeffnen } from './druck';
+import { KostenPruefung } from './kostenpruefung';
 import { freigeben } from './freigaben';
 import { kostenTabelle } from '../module/baukosten/excel';
 import { xlsxSchreiben } from '../kern/xlsx';
@@ -223,6 +224,7 @@ function Uebersicht(p: Mitte) {
           <p class="still-text klein-text">{d.excel() ? `${d.ergebnis().zeilen.length} Beträge aus „${d.excel()!.datei}“` : `${d.ergebnis().zeilen.length} Bauteile aus dem Gebäudemodell`}{flaeche() ? ` · ${flaeche().toLocaleString('de-DE', { maximumFractionDigits: 2 })} m² Räume · ${Math.round(d.ergebnis().bauwerk / flaeche()).toLocaleString('de-DE')} €/m² Bauwerk` : ''}</p></section>
         <section class="kos-karte"><h3>Genauigkeit</h3><Genauigkeit d={d} /></section>
       </div>
+      <Show when={!d.excel()}><KostenPruefung projekt={d.projekt()} ergebnis={d.ergebnis()} stufe={STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? ''} schreiben={d.schreiben()} ansatz={d.ansatz} /></Show>
     </div>
   );
 }
@@ -290,9 +292,9 @@ function Bauteile(p: Mitte) {
 }
 
 /** Kennwerte (Entscheidung 02.12.2026): Gegenprobe über NHK 2010 je Gebäude und über eigene Projekte des Büros als Vergleichswerte. */
-function Kennwerte(p: Mitte) {
-  const d = daten(p);
-  const version = () => modellVersion(d.projekt());
+/** Kennwerte des Projekts – NHK 2010 je Gebäude und eigene Projekte als Vergleich; für die Ansicht Kennwerte und die Kostenprüfung der KI. */
+export function kennwerteVon(projekt: () => string) {
+  const version = () => modellVersion(projekt());
   const gebaeude = () => lebendeMit('gebaeude', 'version', version()?.id);
   const bgf = () => gebaeude().reduce((x, g) => x + bgfVon(g), 0);
   const art = () => String(gebaeude()[0]?.werte.nutzung ?? '');
@@ -300,7 +302,7 @@ function Kennwerte(p: Mitte) {
   const nhk = createMemo(() => gebaeude().map((g) => ({ g, r: rahmenVon(g) })));
   const nhkSumme = () => { const ok = nhk().map((x) => x.r).filter((r): r is Exclude<typeof r, { fehlt: string }> => 'von' in r); return ok.length ? { von: ok.reduce((a, r) => a + r.summeVon, 0), bis: ok.reduce((a, r) => a + r.summeBis, 0) } : null; };
   // eigene Projekte: gültige Kostenermittlung (festgehaltener Stand) und BGF der gültigen Version des Gebäudemodells
-  const eigene = createMemo(() => vergleichswerte(lebende('projekt').filter((pr) => pr.id !== d.projekt()).flatMap((pr) => {
+  const eigene = createMemo(() => vergleichswerte(lebende('projekt').filter((pr) => pr.id !== projekt()).flatMap((pr) => {
     const k = festerStand(pr.id);
     const gv = lebende('version').filter((v) => v.werte.projekt === pr.id && v.werte.bereich === 'gebaeudemodell'), g = gv.find((v) => v.werte.gueltig) ?? gv[0];
     if (!k || !g) return [];
@@ -311,6 +313,11 @@ function Kennwerte(p: Mitte) {
     // Vergleichsprojekte aus Kostenlisten (Kataloge → Eigene Projekte): netto, vom Jahr auf heute indexiert
     lebende('vergleichsprojekt').map((v) => { const r = reihe(), h = indexHeute(r), b = v.werte.jahr ? indexZu(r, String(v.werte.jahr)) : null;
       return ausKostenliste({ id: v.id, ...v.werte } as never, h && b && b.wohn > 0 ? h.wohn / b.wohn : 1); }).filter((x): x is NonNullable<typeof x> => !!x)), art()));
+  return { version, gebaeude, bgf, art, artName, nhk, nhkSumme, eigene };
+}
+function Kennwerte(p: Mitte) {
+  const d = daten(p);
+  const { version, bgf, art, artName, nhk, nhkSumme, eigene } = kennwerteVon(d.projekt);
   const m2 = (v: number) => `${Math.round(v).toLocaleString('de-DE')} €/m²`;
   const z = () => d.e();
   return (

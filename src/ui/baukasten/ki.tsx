@@ -2,7 +2,7 @@
 // einer Anbindung in der Verwaltung. Die KI schlägt nur vor – übernommen wird erst nach Bestätigung.
 import { merkmalSetzen } from '../../kern/modell';
 import { vomServer } from '../unterbau/vomserver';
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
 import { ausfuehren, sicht } from '../unterbau/abgleich';
 import { ruf } from '../unterbau/api';
@@ -165,5 +165,18 @@ export function KiEinrichten(p: { anbindung: Zeile }) {
             onFertig={() => { setSchluessel(false); hinweis('Zugangsschlüssel gespeichert.'); void refetch(); }} />
       </Show>
     </fieldset>
+  );
+}
+
+// ---------- Befunde einer KI-Prüfung (Nachtrag prüfen, Kostenberechnung prüfen, …): eine Liste, gleiche Darstellung überall ----------
+export interface KiBefund { kopf?: string; art: string; text: string; p: number; tun?: { titel: string; tun: () => void } }
+/** Befunde als Hinweiskasten: Art, Text, Sicherheit; dazu je Befund ein Knopf zum Übernehmen, wenn es etwas zu übernehmen gibt. */
+export function KiBefunde(p: { titel?: string; arten: Record<string, string>; befunde: KiBefund[]; nachsatz?: JSX.Element }): JSX.Element {
+  return (
+    <div class="kos-hinweis" role="note"><b>{p.titel ?? 'Prüfung der KI'}</b> <span class="still-text">– nur Hinweise, entschieden wird im Büro</span>
+      <div class="kos-befunde-rahmen"><ul class="kos-befunde"><For each={p.befunde}>{(b) => <li>{b.kopf ? <b>{b.kopf}: </b> : null}<i>{p.arten[b.art] ?? b.art}</i> – {b.text} <span class="still-text">({Math.round(b.p * 100)} %)</span>
+        <Show when={b.tun}>{(t) => <> <button type="button" class="knopf klein still" onClick={() => t().tun()}>{t().titel}</button></>}</Show></li>}</For></ul></div>
+      {p.nachsatz}
+    </div>
   );
 }
