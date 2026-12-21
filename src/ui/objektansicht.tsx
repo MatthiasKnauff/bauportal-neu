@@ -123,7 +123,14 @@ export function ObjektAnsicht(p: {
     setGewaehlt(id); rahmen.detailsZeigen(); a.nachNeu?.(id);
   };
   const pfad = (z: Zeile, tiefe: number) => baumFelder.slice(0, tiefe).map((f) => anzeige(f, roh(z).werte[f.name])).join(TRENNER);
-  // Baum: Gliederung nach den Feldern, die der Beipackzettel nennt – mit Anzahl je Knoten.
+  // ---------- Filter (Baustein Objektfilter): Abschnitte links, Suchfeld, Spaltenköpfe ----------
+  // die Kennungen der lebenden Einträge – ein Wert je Datenstand (die Vorschläge der Suche zählen nur neu, wenn er sich ändert)
+  const lebendIds = createMemo(() => lebend().map((z) => z.id));
+  const filter = objektFilter({ schluessel: p.schluessel, modell: m, lfs, suchArten: p.suchArten, lebend, projektId });
+  const { suche, setSuche, bed, setBed, arten, nimm, entwurf, setEntwurf, wirksam, spalteFest, linksAbschnitte, linksAn, linksNicht, linksWahl } = filter;
+  const gefiltert = createMemo(() => filter.filtern(lebend()));
+  // Baum: Gliederung nach den Feldern, die der Beipackzettel nennt – mit Anzahl je Knoten. Aus den gefilterten Einträgen (Wunsch 21.12.2026):
+  // mit Filter fallen Äste ohne Treffer weg – „außen“ zeigt keine Innenwände und unter „Decke“ nur Geschosse mit Außendecke.
   const knoten = createMemo((): Knoten[] => {
     const ebene = (zeilen: Zeile[], tiefe: number, vor: string): Knoten[] => {
       if (tiefe >= baumFelder.length) return [];
@@ -135,15 +142,10 @@ export function ObjektAnsicht(p: {
         return { id: 'k' + TRENNER + id, titel: w || `ohne ${f.titel}`, anzahl: l.length, kinder: ebene(l, tiefe + 1, id + TRENNER) };
       });
     };
-    return [{ id: '', titel: `Alle ${m.titelMehrzahl}`, anzahl: lebend().length, kinder: ebene(lebend(), 0, '') }];
+    return [{ id: '', titel: `Alle ${m.titelMehrzahl}`, anzahl: gefiltert().length, kinder: ebene(gefiltert(), 0, '') }];
   });
-  // ---------- Filter (Baustein Objektfilter): Abschnitte links, Suchfeld, Spaltenköpfe ----------
-  // die Kennungen der lebenden Einträge – ein Wert je Datenstand (die Vorschläge der Suche zählen nur neu, wenn er sich ändert)
-  const lebendIds = createMemo(() => lebend().map((z) => z.id));
-  const filter = objektFilter({ schluessel: p.schluessel, modell: m, lfs, suchArten: p.suchArten, lebend, projektId });
-  const { suche, setSuche, bed, setBed, arten, nimm, entwurf, setEntwurf, wirksam, spalteFest, linksAbschnitte, linksAn, linksNicht, linksWahl } = filter;
   const zeilen = createMemo(() => {
-    let l = filter.filtern(lebend());
+    let l = gefiltert();
     if (ast()) { const soll = ast().slice(2); const tiefe = soll.split(TRENNER).length; l = l.filter((z) => pfad(z, tiefe) === soll); }
     return l;
   });

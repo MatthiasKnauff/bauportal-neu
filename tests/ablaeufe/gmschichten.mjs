@@ -38,5 +38,16 @@ const geb = (await S()).gebaeude.find((g) => g.werte.version === vid && !g.geloe
 await lauf({ nutzung: 'mfh', wohnflaeche: 800, geschosszahl: 2, keller: 'wu' }, geb);
 p = await platte();
 ok(p.s.length === 3 && p.s.every((x) => !/5 cm|30 cm/.test(x.werte.material)), `zweiter Durchlauf: weiter 3 Schichten, die geänderten (${p.s.map((x) => x.werte.material.slice(0, 30)).join(' · ')})`);
+
+// Baum mit Filter (Wunsch 21.12.2026): leere Äste fallen weg – „außen“ ohne Innenwände, unter „Decke“ nichts
+await zu('Gebäudemodell'); if (await a.getByRole('button', { name: 'Projekt wählen …' }).count()) { await a.locator('.projektwahl-knopf').click(); await a.getByRole('option').first().click(); await a.waitForTimeout(800); }
+await a.locator('.platz-links .ansichten-nav').getByRole('tab', { name: /^Bauteile/ }).click(); await a.waitForTimeout(1000);
+const baum = a.locator('.platz-links .baum').first(), links = a.locator('.platz-links');
+ok(/Innenw/.test(await baum.innerText()), 'ohne Filter: Innenwände im Baum');
+await links.getByLabel('Filter hinzufügen').click(); await a.keyboard.type('außen'); await a.waitForTimeout(400);
+await links.getByLabel('Filter hinzufügen').press('ArrowDown'); await links.getByLabel('Filter hinzufügen').press('Enter'); await a.waitForTimeout(600);
+const t = await baum.innerText();
+ok(!/Innenw/.test(t) && /Außenwand/.test(t), 'Filter „außen“: keine Innenwände im Baum, Außenwände bleiben – ' + t.replace(/\s+/g, ' ').slice(0, 160));
+ok(!/\bDecke\b/.test(t.replace(/Decke[n]? über.*$/gm, '')), 'Filter „außen“: kein leerer Ast „Decke“');
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();
