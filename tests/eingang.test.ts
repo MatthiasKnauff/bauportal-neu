@@ -1,7 +1,7 @@
 // Posteingang: Art, Zuordnung zu den eigenen Projekten, persönlich angesprochen, nur CC, Prüfpflicht, Abrufzeiten.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { angesprochen, artVon, betreffKern, letzterTermin, merkmale, namenVon, nurKenntnis, pruefpflicht, sichtbarBis, vorgangVorschlag, zuordnen, type RohMail } from '../src/module/post/eingang';
+import { angesprochen, artVon, betreffKern, letzterTermin, merkmale, namenVon, nurKenntnis, pruefpflicht, sichtbarBis, vorgangVorschlag, zuordnen, automatisch, starkerGrund, type RohMail } from '../src/module/post/eingang';
 
 const mail = (x: Partial<RohMail>): RohMail => ({ id: 'm1', postfach: 'ich@buero.de', von: '', vonName: '', an: ['ich@buero.de'], cc: [], betreff: '', zeit: '2026-11-30T08:00:00Z', vorschau: '', suchtext: '', anhaenge: [], link: '', ...x });
 const P = [merkmale({ id: 'p1', name: 'Erweiterung Tierheim Grillostraße', nummer: 'A481', strasse: 'Grillostraße 24', ort: 'Essen' }, [{ name: 'Dachbau Krüger GmbH', email: 'info@dachbau-krueger.de' }, { name: 'Max Privat', email: 'max@gmail.com' }]),
@@ -118,4 +118,23 @@ test('Zuordnung: eigene Adressen des Büros gehören zu keinem Projekt (16.12.20
   assert.notEqual(zuordnen(mail({ von: 'kollegin@buero.de', betreff: 'Nachricht von unbekannt', vorschau: 'Viele Grüße GK3 Büro GmbH' }), [holte, amts], ['matthias'])?.projekt, 'p1');
   // die Straße im Betreff gewinnt
   assert.equal(zuordnen(mail({ von: 'p.dunker@rohbau.de', betreff: 'Schlussrechnung Amtsgerichtsstraße', vorschau: 'anbei die Schlussrechnung', cc: ['kollegin@buero.de'] }), [holte, amts], ['matthias'])?.projekt, 'p2');
+});
+
+test('Zuordnung: Abwesenheitsnotizen und Unzustellbar nur nach dem, was die Mail selbst sagt; Verlauf nur aus eindeutigen Gründen; Fugen-s (21.12.2026)', () => {
+  const T = [merkmale({ id: 't1', name: 'Amtsgerichtsstraße', nummer: 'A484', strasse: 'Amtsgerichtsstr. 9', ort: 'Duisburg' }, [{ name: 'Brandwerk', email: 'info@brandwerk.example' }]),
+    merkmale({ id: 't2', name: 'Maybachstraße', nummer: 'A497', strasse: 'Maybachstraße 15a', ort: 'Essen' }, [{ name: 'Hausverwaltung Schmidt', email: 'info@hv-schmidt.example' }])];
+  // Abwesenheitsnotiz auf eine Rundmail: der Absender gehört zu einem Projekt – das sagt nichts
+  for (const betreff of ['Automatische Antwort: Weihnachtsgrüße von GK3', 'Automatic reply: Weihnachtsgrüße', 'Undeliverable: Weihnachtsgrüße von GK3', 'Unzustellbar: Weihnachtsgrüße'])
+    assert.equal(zuordnen(mail({ betreff, von: 'info@brandwerk.example' }), T, []), null, betreff);
+  assert.equal(zuordnen(mail({ betreff: 'Eingangsbestätigung', von: 'info@hv-schmidt.example', vorschau: 'Dies ist eine automatische Antwort der Hausverwaltung' }), T, []), null);
+  // … wohl aber Projektnummer, Baustelle oder der Verlauf einer Mail zum Projekt
+  assert.equal(zuordnen(mail({ betreff: 'Automatische Antwort: A497 Maybachstraße 15a', von: 'x@y.de' }), T, [])?.projekt, 't2');
+  assert.equal(zuordnen(mail({ betreff: 'Automatische Antwort: Termin', von: 'info@hv-schmidt.example', verlauf: 'v9' }), T, [], {}, { v9: 't2' })?.grund, 'Antwort im selben Mailverlauf');
+  // eindeutig ist nur, was die Mail selbst sagt oder eine Person gesetzt hat
+  assert.ok(starkerGrund('Projektnummer A484') && starkerGrund('Baustelle: Amtsgerichtsstr. 9') && starkerGrund('von Hand'));
+  assert.ok(!starkerGrund('Absender: Brandwerk') && !starkerGrund('Firma: Brandwerk') && !starkerGrund('Antwort im selben Mailverlauf'));
+  assert.ok(automatisch({ betreff: 'Abwesenheitsnotiz', vorschau: '' }) && !automatisch({ betreff: 'AW: Weihnachtsgrüße von GK3', vorschau: 'Danke, Ihnen auch!' }));
+  // das Fugen-s fehlt oft: „Amtsgerichtstr. 9“
+  for (const text of ['BV: Amtsgerichtstr. 9, 47119 Duisburg', 'Amtsgerichtsstraße 9', 'Amtsgerichts-Str. 9']) assert.equal(zuordnen(mail({ betreff: `Angebote ${text}`, von: 'a@b.example' }), T, [])?.projekt, 't1', text);
+  assert.equal(zuordnen(mail({ betreff: 'Amtsgericht 9 Termin', von: 'a@b.example' }), T, [])?.grund?.startsWith('Baustelle'), undefined);
 });

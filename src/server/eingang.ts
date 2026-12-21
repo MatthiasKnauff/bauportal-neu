@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
-import { eigeneAdressen, letzterTermin, merkmale, strassenKern, namenVon, nurKenntnis, zuordnen, angesprochen, type RohMail } from '../module/post/eingang';
+import { eigeneAdressen, letzterTermin, merkmale, strassenKern, namenVon, nurKenntnis, zuordnen, angesprochen, STARK, starkerGrund, type RohMail } from '../module/post/eingang';
 import { SYSTEM, type Db } from './db';
 import type { Benutzer } from './anmeldung';
 import { BUERO, mailAbo, mailsLesen, perApp } from './postfach';
@@ -71,11 +71,13 @@ async function zuordnungsWissen(db: Db, uid: string, name: string) {
   // Projekten, lernt sie nichts.
   const gel = new Map<string, Set<string>>();
   for (const r of (await db.query(`select von, projekt from o_eingang where benutzer = $1 and projekt is not null and not geloescht and coalesce(von, '') <> ''
-      and (coalesce(_stand->'projekt'->>'herkunft', '') <> 'posteingang' or grund ~ '^(Projektnummer|Projekt im|Baustelle|von Hand)')`, [uid])).rows) {
+      and (coalesce(_stand->'projekt'->>'herkunft', '') <> 'posteingang' or grund ~ $2)`, [uid, STARK])).rows) {
     const v = String(r.von); (gel.get(v) ?? gel.set(v, new Set()).get(v)!).add(String(r.projekt));
   }
   const gelernt = Object.fromEntries([...gel].filter(([, s]) => s.size === 1).map(([v, s]) => [v, [...s][0]!]));
-  const verlaeufe: Record<string, string> = Object.fromEntries((await db.query("select verlauf, projekt from o_eingang where benutzer = $1 and projekt is not null and coalesce(verlauf, '') <> '' and not geloescht order by zeit", [uid])).rows.map((r) => [String(r.verlauf), String(r.projekt)]));
+  // Mailverläufe ebenso nur aus eindeutigen oder von Hand gesetzten Zuordnungen (siehe STARK)
+  const verlaeufe: Record<string, string> = Object.fromEntries((await db.query(`select verlauf, projekt from o_eingang where benutzer = $1 and projekt is not null and coalesce(verlauf, '') <> '' and not geloescht
+      and (coalesce(_stand->'projekt'->>'herkunft', '') <> 'posteingang' or grund ~ $2) order by zeit`, [uid, STARK])).rows.map((r) => [String(r.verlauf), String(r.projekt)]));
   return { gelernt, verlaeufe, P: await meineProjekte(db, uid), namen: namenVon(name) };
 }
 /** Für die Mailliste (11.12.2026: Mails ohne Eintrag standen alle unter „ohne Projekt“, auch wenn Nummer oder Name des Projekts im Betreff
@@ -86,7 +88,7 @@ export async function projekteZuMails(db: Db, wer: Pick<Benutzer, 'id'>, mails: 
   const aus = new Map<string, { projekt: string; grund: string }>();
   for (const m of [...mails].sort((a, b) => a.zeit.localeCompare(b.zeit))) {
     const z = zuordnen(m, P, namen, gelernt, verlaeufe);
-    if (z?.projekt) { aus.set(m.id, { projekt: z.projekt, grund: z.grund }); if (m.verlauf) verlaeufe[m.verlauf] = z.projekt; }
+    if (z?.projekt) { aus.set(m.id, { projekt: z.projekt, grund: z.grund }); if (m.verlauf && starkerGrund(z.grund)) verlaeufe[m.verlauf] = z.projekt; }
   }
   return aus;
 }
@@ -119,7 +121,7 @@ export async function abrufen(db: Db, register: Modulregister, wer: Pick<Benutze
     if (m.vomBauportal || ich.has(m.von) || m.von === m.postfach) { merke(m, 'selbst'); continue; }   // auch, was das Bauportal selbst verschickt hat   // selbst geschickt (auch die Kopie im Büro-Postfach)
     if (nurKenntnis(m, new Set([...ich, m.postfach])) && !angesprochen(m.suchtext || m.vorschau, namen)) { merke(m, 'kopie'); continue; }   // nur in CC
     const z = zuordnen(m, P, namen, gelernt, verlaeufe); if (!z) { merke(m, 'ohne_projekt'); continue; }
-    if (m.verlauf && z.projekt) verlaeufe[m.verlauf] = z.projekt;
+    if (m.verlauf && z.projekt && starkerGrund(z.grund)) verlaeufe[m.verlauf] = z.projekt;
     if (weise.nurSehen) { merke(m, 'neu', z.projekt); continue; }
     const id = randomUUID();
     befehle.push({ id: randomUUID(), herkunft: 'posteingang', objekt: 'eingang', art: 'anlegen', objektId: id, werte: {

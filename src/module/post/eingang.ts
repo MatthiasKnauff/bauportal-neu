@@ -80,7 +80,9 @@ export function merkmale(p: { id: string; name: string; nummer: string; strasse:
   // „Grillostraße 24“ steht im Text auch als „Grillostr. 24“ oder „Grillo-Straße 24“
   const sn = /^(.*?[a-z])[\s.-]*(\d+)\s*([a-z])?\b/.exec(falt(p.strasse).trim());
   const stamm = sn ? sn[1]!.replace(/[\s-]*(strasse|str\.?)$/, '') : '';
-  const anschrift = sn && stamm.length >= 3 ? { rx: `(?<![a-z])${stamm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[\s-]+/g, '[\\s-]*')}[\\s-]*(?:strasse|str\\.?)?\\s*${sn[2]}${sn[3] ? `\\s*${sn[3]}` : ''}(?![0-9])`, text: p.strasse.trim() } : undefined;
+  // das Fugen-s fehlt oft („Amtsgerichtstr. 9“ für „Amtsgerichtsstraße 9“)
+  const fuge = /[a-z]s$/.test(stamm), str = '[\\s-]*(?:strasse|str\\.?)';
+  const anschrift = sn && stamm.length >= 3 ? { rx: `(?<![a-z])${(fuge ? stamm.slice(0, -1) : stamm).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[\s-]+/g, '[\\s-]*')}${fuge ? `(?:s(?:${str})?|${str})` : `(?:${str})?`}\\s*${sn[2]}${sn[3] ? `\\s*${sn[3]}` : ''}(?![0-9])`, text: p.strasse.trim() } : undefined;
   const kennworte = [...new Set(falt(p.name).match(/[a-z0-9]+/g) ?? [])].filter((w) => (w.length >= 3 || /\d/.test(w)) && !STOPP.has(w) && !KLEINWORT.has(w) && w !== falt(p.ort) && w !== falt(p.nummer));
   return { id: p.id, name: p.name, nummer: falt(p.nummer).replace(/\s+/g, ''), worte: [...worte], kennworte, mails, domains, firmen: namen, ...(anschrift ? { anschrift } : {}), ...(p.ruht ? { ruht: true } : {}) };
 }
@@ -126,7 +128,21 @@ const hat = (W: Set<string>, t: string, w: string) => W.has(w) || new RegExp(`(?
  *  zählen anteilig. Gelesen werden Betreff, Anhangnamen und nur der eigene Text der Mail, nicht der zitierte Verlauf.
  *  Ohne Projekt bleibt eine Mail nur, wenn sie einen persönlich anspricht; sonst null (gehört nicht in die Übersicht).
  *  gelernt: Absender → Projekt aus Zuordnungen, die eine Person getroffen oder bestätigt hat. */
+/** Gründe, die eine Mail selbst eindeutig macht (oder eine Person von Hand gesetzt hat). Nur daraus lernt die Zuordnung Absender und
+ *  Mailverläufe – vorher lernte sie den Verlauf aus jedem Treffer: Die erste Abwesenheitsnotiz auf eine Rundmail kam von einer Firma aus
+ *  einem Projekt, und jede weitere Antwort auf die Rundmail landete als „Antwort im selben Mailverlauf“ dort (21.12.2026). */
+export const STARK = '^(Projektnummer|Projekt im|Baustelle|von Hand)';
+export const starkerGrund = (grund: string) => new RegExp(STARK).test(grund);
+
+/** Abwesenheitsnotiz, Eingangsbestätigung oder Unzustellbar-Meldung: Wer sie schickt, sagt nichts über das Projekt – sie antwortet
+ *  automatisch auf alles, auch auf Rundmails. */
+export function automatisch(m: Pick<RohMail, 'betreff' | 'vorschau'>): boolean {
+  return /^\s*(automatische antwort|automatic reply|auto(matische)?[- ]?reply|abwesenheit|out of office|undeliverable|unzustellbar|nicht zustellbar|delivery status notification|mail delivery (failed|subsystem))/i.test(m.betreff)
+    || /^\s*(dies ist eine automatische (antwort|nachricht)|this is an automatic(ally generated)? (reply|message))/i.test(m.vorschau);
+}
+
 export function zuordnen(m: RohMail, P: Projektmerkmale[], namen: string[], gelernt: Record<string, string> = {}, verlaeufe: Record<string, string> = {}): Zugeordnet | null {
+  const auto = automatisch(m);
   const b = falt([m.betreff, m.anhaenge.join(' ')].join(' ')), x = falt(eigenerText(m.suchtext || m.vorschau)), t = `${b} ${x}`;
   const Wb = woerter(b), Wx = woerter(x);
   const beteiligt = [...m.an, ...m.cc].map((a) => a.toLowerCase()).filter(Boolean), von = m.von.toLowerCase(), domain = von.split('@')[1] ?? '';
@@ -149,13 +165,14 @@ export function zuordnen(m: RohMail, P: Projektmerkmale[], namen: string[], gele
     const kw = p.kennworte ?? [];
     if (kw.length >= 2 && kw.every((w) => Wb.has(w))) G.push([4.5, `Projekt im Betreff: ${p.name}`]);
     else if (kw.length >= 2 && kw.every((w) => Wb.has(w) || Wx.has(w))) G.push([3.5, `Projekt im Text: ${p.name}`]);
-    else {
+    else if (!auto) {
       const imB = p.worte.filter((w) => hat(Wb, b, w)), imX = p.worte.filter((w) => !imB.includes(w) && hat(Wx, x, w));
       const pt = Math.min(3, imB.reduce((s, w) => s + 1.2 * anteil(`w:${w}`), 0) + imX.reduce((s, w) => s + 1 * anteil(`w:${w}`), 0));
       if (pt >= 0.8) G.push([pt, `Stichwort${imB.length + imX.length > 1 ? 'e' : ''}: ${[...imB, ...imX].sort().slice(0, 3).join(', ')}`]);
     }
     if (p.anschrift && new RegExp(p.anschrift.rx).test(t)) G.push([3.3, `Baustelle: ${p.anschrift.text}`]);
     if (m.verlauf && verlaeufe[m.verlauf] === p.id) G.push([3, 'Antwort im selben Mailverlauf']);
+    if (auto) { if (G.length) { const punkte = G.reduce((s, [n]) => s + n, 0); if (!best || punkte > best.punkte) best = { punkte, p, grund: G.sort((a, c) => c[0] - a[0]).slice(0, 2).map(([, g]) => g).join(' · ') }; } continue; }
     if (p.mails[von]) G.push([3 * anteil(`m:${von}`), `Absender: ${p.mails[von]}`]);
     else if (p.domains[domain]) G.push([2.5 * anteil(`d:${domain}`), `Firma: ${p.domains[domain]}`]);
     if (gelernt[von] === p.id) G.push([2, 'Absender schrieb schon zu diesem Projekt']);
