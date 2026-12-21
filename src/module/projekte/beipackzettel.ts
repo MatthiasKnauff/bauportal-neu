@@ -30,9 +30,9 @@ export const projekt: ObjektModell = {
     { name: 'massnahme', spalte: true, titel: 'Art der Maßnahme', art: 'auswahl', optionen: MASSNAHMEN, kartenBreite: 3, gruppe: 'Projekt' },
     { name: 'nutzung', spalte: true, titel: 'Nutzung', art: 'auswahl', optionen: NUTZUNGEN, eigeneWerte: true, kartenBreite: 3, gruppe: 'Projekt' },
     { name: 'kostenrahmen', titel: 'Kostenrahmen brutto in €', art: 'zahl', kartenBreite: 3, gruppe: 'Projekt' },
-    { name: 'ki_extern_aus', titel: 'Keine externe KI (Vorgabe der Bauherrschaft)', art: 'ja_nein', kartenBreite: 3, gruppe: 'Projekt', nurMit: 'ki_extern' },
+    { name: 'ki_extern_aus', titel: 'Keine externe KI (Vorgabe der Bauherrschaft)', art: 'ja_nein', kartenBreite: 3, gruppe: 'Projekt', nurMit: 'ki_extern' },   // erst, wenn eine externe KI eingerichtet ist
     // Regionalfaktor je Projekt (20.12.2026): überschreibt den des Büros (Verwaltung → Kataloge) für Katalogpreise und Kennwerte – z. B. ein Projekt außerhalb der Region
-    { name: 'regionalfaktor', titel: 'Regionalfaktor für Katalogpreise (leer: der des Büros)', art: 'zahl', kartenBreite: 3, gruppe: 'Projekt' },   // erst, wenn eine externe KI eingerichtet ist
+    { name: 'regionalfaktor', titel: 'Regionalfaktor für Katalogpreise (leer: der des Büros)', art: 'zahl', kartenBreite: 3, gruppe: 'Projekt' },
     // Bauherr:in und Beteiligte (wie bisher): Kontakte aus den Adressen – keine Rollen an der Beteiligtenliste
     // nicht gefunden → „＋ … als Kontakt anlegen …“ (Fenster mit Prüfung auf Vorhandenes, 07.12.2026)
     { name: 'bauherrschaft', titel: 'Bauherr:in', art: 'verweis', ziel: 'kontakt', neuAnlegen: {}, inListe: true, breite: 200, gruppe: 'Bauherr:in' },
