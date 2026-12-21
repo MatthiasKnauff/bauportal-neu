@@ -378,7 +378,16 @@ export function schrittExtern(titel: string, extern: NonNullable<Schritt['extern
   vor.length = 0;
   setVerlauf({ zurueck: zurueck.length, vor: 0 });
 }
-const zuruecknehmen = (s: Schritt) => { if (s.extern) void s.extern.zurueck().catch(fehlerMelden); else { const neu: Befehl[] = []; block(() => { for (const g of s.gegen) eigenAnwenden(g, neu); }); merkeWartend(neu); } };
+// Wiederholen hebt das Rückgängig wieder auf – es schickt nicht den ursprünglichen Befehl noch einmal: Ein angelegtes Objekt liegt nach dem
+// Rückgängig gelöscht vor, ein zweites „anlegen“ derselben Kennung lehnt der Server ab („Version gibt es schon“, Fehler 21.12.2026 im
+// Bauzeitenplan) – richtig ist „wiederherstellen“. Deshalb entsteht der Befehl fürs Wiederholen beim Zurücknehmen aus dem Stand davor.
+const zuruecknehmen = (s: Schritt) => {
+  if (s.extern) { void s.extern.zurueck().catch(fehlerMelden); return; }
+  const neu: Befehl[] = [], wieder: Vorlage[] = [];
+  block(() => { for (const g of s.gegen) { wieder.push(gegenbefehl(sicht[g.objekt]?.[g.objektId], g)); eigenAnwenden(g, neu); } });
+  s.wieder = wieder.reverse();
+  merkeWartend(neu);
+};
 export function rueckgaengig(): void {
   const s = zurueck.pop();
   if (!s) return;

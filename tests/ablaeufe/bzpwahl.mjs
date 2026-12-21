@@ -34,6 +34,16 @@ ok((await namen()).slice(-3).join('|') === vorher.slice(3, 6).join('|'), 'eingef
 ok(await a.locator('.bzp-zeilen .bzp-zeile[aria-selected=true]').count() === 3, 'die eingefügten sind gewählt');
 await a.keyboard.press('Control+z'); await a.waitForTimeout(400);
 ok(await zeilen.count() === n0, 'Strg+Z: ein Schritt für alle drei');
+// Strg+Y nach Strg+Z: die angelegten Zeilen kommen wieder – der Server nimmt es an, nach dem Neuladen sind sie da (Fehler 21.12.2026:
+// Wiederholen schickte „anlegen“ noch einmal, abgelehnt mit „… gibt es schon“; nach dem Neuladen war alles weg)
+await a.keyboard.press('Control+y'); await a.waitForTimeout(400);
+ok(await zeilen.count() === n0 + 3, 'Strg+Y: die drei sind wieder da');
+await a.waitForTimeout(1200); await a.reload(); await a.locator('.bzp-zeilen .bzp-zeile').first().waitFor();
+ok(await zeilen.count() === n0 + 3, `Strg+Y: nach dem Neuladen noch da (${await zeilen.count()})`);
+await zeilen.nth(n0).locator('.bzp-zelle').nth(1).click();
+await zeilen.nth(n0 + 2).locator('.bzp-zelle').nth(1).click({ modifiers: ['Shift'] });
+await a.keyboard.press('Delete'); await a.waitForTimeout(400);
+ok(await zeilen.count() === n0, 'die drei wieder entfernt');
 // Ziehen: Zeilen 4–6 vor Zeile 2
 await zeilen.nth(3).locator('.bzp-zelle').nth(1).click();
 await zeilen.nth(5).locator('.bzp-zelle').nth(1).click({ modifiers: ['Shift'] });
