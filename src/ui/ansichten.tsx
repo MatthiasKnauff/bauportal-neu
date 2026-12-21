@@ -571,17 +571,19 @@ const ANPASSUNG: Record<string, Anpassung> = {
     // Fenster „Eigenschaften“ wie bisher (ava-bearbeiten.js eigDialog): 760 × 640, Reiter Allgemein · Weiteres (Kostengruppen als Tabelle) · Menge · Foto (Drag & Drop ins Fenster); Felder wie in jeder Karte
     fensterGroesse: { breite: 760, hoehe: 640 },
     fensterReiter: (z) => (z.werte.art === 'titel' ? [{ titel: 'Gliederungspunkt', felder: ['kurztext'], links: true, dazu: (q) => <GliederungNachtrag titel={q} /> }] : [
-      // Menge, Einheit, EP und Rechenweg als ein Block unter dem Langtext (Wunsch 09.12.2026) – der Langtext nimmt die freie Höhe
+      // Menge, Einheit, EP und Rechenweg als ein Block unter dem Langtext (Wunsch 09.12.2026); der Langtext hat eine feste Höhe und lässt sich
+      // von Hand ziehen – dann rollt das Fenster (Wunsch 21.12.2026, statt „nimmt die freie Höhe“)
       // die Ordnungszahl in Blöcken wie in den Details rechts (Hinweistexte haben keine eigene) – 17.12.2026
-      { titel: 'Allgemein', felder: ['oz', 'kurztext', 'langtext'], block: ['menge', 'einheit', 'ep', 'mengen_rechenweg'], hoch: 'langtext', links: true,
+      { titel: 'Allgemein', felder: ['oz', 'kurztext', 'langtext'], block: ['menge', 'einheit', 'ep', 'mengen_rechenweg'], links: true,
         statt: { oz: (q) => (istHinweis(q.werte.art) ? undefined : <OzBloecke pos={q} gesperrt={lvBefehle()?.sperre() === 'gesperrt'} />) }, dazu: (q) => <><PositionSumme pos={q} nur="geschaetzt" /><PositionSumme pos={q} nur="auftrag" /><PositionSumme pos={q} nur="aufmass" /></> },
-      { titel: 'Weiteres', felder: ['art', 'bezug'], links: true,
+      // die Bietertextergänzung steht unter „Weiteres“ (21.12.2026) – unter dem Langtext nahm sie Platz weg
+      { titel: 'Weiteres', felder: ['art', 'bezug'], links: true, dazu: (q) => <BieterKnopf pos={q} />,
         tabelle: { titel: 'Kostengruppen', kopf: ['Kostenberechnung', 'Kostengruppe'], zeilen: [{ text: 'DIN 276 (2018-12)', feld: 'kostengruppe' }, { text: 'DIN 276-1 (2008-12) für die HOAI', feld: 'kg_2008' },
           // die Fassung von 1981 ist längst ersetzt – sie steht nur noch, wo sie aus alten Katalogen schon gesetzt ist
           ...(z.werte.kg_1981 ? [{ text: 'DIN 276 (1981)', feld: 'kg_1981' }] : []), { text: 'Leistungsbereiche', feld: 'leistungsbereich' }] } },
       { titel: 'Fenster & Türen', felder: [], dazu: (q) => <PositionElement pos={q} schalter /> },   // an der Stelle des Reiters „Menge“ (09.12.2026)
       { titel: 'Fotos & Dokumente', felder: [], dazu: (q) => <PositionBilder pos={q} offen ohneElement /> }]),   // ein Register für alles an der Position (Wunsch 07.12.2026)
-    fensterEinschub: { kurztext: (z) => <BezugMarke pos={z} />, langtext: (z) => <BieterKnopf pos={z} />, art: (z) => <><ZuschlagAuf pos={z} /><PositionSchalter pos={z} /></>, bezug: (z) => <><BezugHinweis pos={z} /><Quellverweis pos={z} /></>, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, ep: (z) => <PreisImNetz pos={z} /> },
+    fensterEinschub: { kurztext: (z) => <BezugMarke pos={z} />, art: (z) => <><ZuschlagAuf pos={z} /><PositionSchalter pos={z} /></>, bezug: (z) => <><BezugHinweis pos={z} /><Quellverweis pos={z} /></>, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, ep: (z) => <PreisImNetz pos={z} /> },
     fensterDateien: (z) => { const t = `Position ${String(z.werte.oz ?? '')} ${String(z.werte.kurztext ?? '')}`.trim();
       return { titel: `Fotos und Skizzen zu ${t}`, dateien: (f) => dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: z.id, titel: t, art: 'lvbild' }, direkt: true }) }; },
     kartenOben: (z) => <GliederungUeberblick titel={z} />, kartenZusatz: (z) => PositionSumme({ pos: z }), kartenEinschub: { kurztext: (z) => <BezugMarke pos={z} />, bezug: (z) => <BezugHinweis pos={z} />, ep: (z) => <ZuschlagAuf pos={z} />, mengen_rechenweg: (z) => <MengeAusRechenweg pos={z} />, langtext: (z) => <PositionBilder pos={z} /> }, neuVorgabe: (vorh, schon) => {

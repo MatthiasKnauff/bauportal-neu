@@ -88,8 +88,6 @@ export interface AngabenReiter { titel: string; felder: string[]; dazu?: (z: Zei
   links?: boolean;   // Beschriftung links neben dem Feld (wie bisher im Fenster „Eigenschaften“ einer Position)
   /** Felder nebeneinander in einer Reihe unter den übrigen, Beschriftung darüber – Breiten im Verhältnis ihrer kartenBreite (z. B. Menge · Einheit · EP · Rechenweg) */
   block?: string[];
-  /** dieses Feld (ein Langtext) nimmt die freie Höhe des Fensters – was darunter steht, bleibt sichtbar */
-  hoch?: string;
   /** Stellschraube (17.12.2026): ein Feld durch eine eigene Eingabe ersetzen, die Beschriftung bleibt (z. B. die Ordnungszahl in Blöcken);
    *  liefert sie nichts (undefined), steht das Feld wie sonst da */
   statt?: Record<string, (z: Zeile) => JSX.Element | undefined>;
@@ -158,12 +156,12 @@ export function Detailkarte(p: {
     queueMicrotask(() => { const f = [...karte.querySelectorAll<HTMLElement>('[data-gruppe]')].find((x) => x.dataset.gruppe === g); if (!f) return; f.scrollIntoView({ block: 'start' }); f.querySelector<HTMLElement>('input, select, textarea, button')?.focus(); });
   });
   // ein Feld der Karte – in den Gruppen wie in den Reitern gleich
-  const feldZeile = (f: Feld, ohneBeschriftung?: boolean) => <><FeldEingabe feld={f} ohneBeschriftung={ohneBeschriftung} ohneKi={p.ohneKi} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben() || !!f.nurLesen || fest(p.modell.name, p.zeile.werte, f.name)} herkunft={p.zeile.herkunft?.[f.name]} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)}  kontext={p.feldKontext?.[f.name] ? (e, el) => p.feldKontext![f.name]!(p.zeile, e, el) : undefined} />{p.einschub?.[f.name]?.(p.zeile)}</>;
+  const feldZeile = (f: Feld, ohneBeschriftung?: boolean, ohneEinschub?: boolean) => <><FeldEingabe feld={f} ohneBeschriftung={ohneBeschriftung} ohneKi={p.ohneKi} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben() || !!f.nurLesen || fest(p.modell.name, p.zeile.werte, f.name)} herkunft={p.zeile.herkunft?.[f.name]} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)}  kontext={p.feldKontext?.[f.name] ? (e, el) => p.feldKontext![f.name]!(p.zeile, e, el) : undefined} />{ohneEinschub ? null : p.einschub?.[f.name]?.(p.zeile)}</>;
   // Reiter statt Gruppen: die Felder, die gerade gelten (wenn, verborgen), in der Reihenfolge des Reiters
   const geltende = createMemo(() => new Map(gruppenListe().flatMap((g) => g.felder).map((f) => [f.name, f])));
   const tabs = () => p.angabenReiter?.(p.zeile);
   const tabInhalt = (t: AngabenReiter) => () => <>
-    <fieldset data-gruppe={t.titel} classList={{ 'beschriftung-links': !!t.links, 'mit-hoch': !!t.hoch && geltende().has(t.hoch) }} data-hoch={t.hoch}>
+    <fieldset data-gruppe={t.titel} classList={{ 'beschriftung-links': !!t.links }}>
       <Show when={t.tabelle}>{(tb) => <div class="feld breit karten-tabelle-feld"><label>{tb().titel ?? ''}</label><table ref={spaltenZiehbar(`karte.${p.modell.name}.${t.titel}`)} class="karten-tabelle"><thead><tr><th>{tb().kopf[0]}</th><th>{tb().kopf[1]}</th></tr></thead>
         <tbody><For each={tb().zeilen.filter((x) => geltende().has(x.feld))}>{(x) => <tr><td>{x.text}</td><td>{feldZeile(geltende().get(x.feld)!, true)}</td></tr>}</For></tbody></table></div>}</Show>
       {/* statt: auch für ein Feld „nur lesen“ (z. B. die OZ) – die eigene Eingabe prüft selbst, was geht */}
@@ -171,7 +169,9 @@ export function Detailkarte(p: {
         return s ? <div class="feld"><label>{f.titel}</label>{s}</div> : geltende().has(n) ? feldZeile(f) : null; }}</For>
       <Show when={t.block?.some((n) => geltende().has(n))}><div class="feld-block" style={{ 'grid-template-columns': t.block!.filter((n) => geltende().has(n)).map((n) => `minmax(0, ${Math.max(geltende().get(n)!.kartenBreite ?? 3, 2)}fr)`).join(' ') }}>
         {/* im Block die kurze Beschriftung des Felds (wie im Tabellenkopf), damit sie in die schmale Spalte passt */}
-        <For each={t.block!.filter((n) => geltende().has(n))}>{(n) => { const f = geltende().get(n)!; return feldZeile(f.kurz ? { ...f, titel: f.kurz } : f); }}</For></div></Show>
+        <For each={t.block!.filter((n) => geltende().has(n))}>{(n) => { const f = geltende().get(n)!; return feldZeile(f.kurz ? { ...f, titel: f.kurz } : f, false, true); }}</For></div>
+        {/* was sonst unter einem Feld steht (Einschub, z. B. Materialpreis im Netz), kommt unter den ganzen Block – sonst bräche es die Reihe (21.12.2026) */}
+        <For each={t.block!.filter((n) => geltende().has(n))}>{(n) => p.einschub?.[n]?.(p.zeile)}</For></Show>
       {t.dazu?.(p.zeile)}</fieldset>
     <Show when={!darf(p.modell.name, 'schreiben')}><p class="still-text klein-text">Du kannst diese Angaben ansehen, aber nicht ändern.</p></Show>
   </>;

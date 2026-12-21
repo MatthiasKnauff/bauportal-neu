@@ -162,7 +162,7 @@ export const lvPosition: ObjektModell = {
     { name: 'oz', titel: 'OZ', art: 'text', inListe: true, breite: 100, kartenBreite: 2, gruppe: 'Position', nurLesen: true },   // geändert wird sie im LV (Prüfung auf gleiche OZ), nicht in der Karte
     { name: 'art', titel: 'Art', art: 'auswahl', optionen: POSITIONSARTEN, inListe: true, breite: 120, kartenBreite: 4, gruppe: 'Position' },
     { name: 'kurztext', titel: 'Kurztext', art: 'text', pflicht: true, inListe: true, breite: 360, kartenBreite: 6, gruppe: 'Position' },
-    { name: 'langtext', titel: 'Langtext', art: 'langtext', gruppe: 'Position', ki: { aufgaben: ['langtext_mittel', 'langtext_kurz', 'langtext_lang'], aus: ['kurztext', 'einheit'] } },
+    { name: 'langtext', titel: 'Langtext', art: 'langtext', zeilen: 12, gruppe: 'Position', ki: { aufgaben: ['langtext_mittel', 'langtext_kurz', 'langtext_lang'], aus: ['kurztext', 'einheit'] } },
     { name: 'kostengruppe', titel: 'Kostengruppe (DIN 276, leer: wie das LV)', art: 'verweis', ziel: 'kostengruppe', spalte: true, breite: 200, kartenBreite: 6, gruppe: 'Position' },
     { name: 'menge', titel: 'Menge', art: 'zahl', einheit: 'einheit', inListe: true, breite: 90, kartenBreite: 2, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'einheit', titel: 'Einheit', art: 'text', gleichsetzen: MENGENEINHEITEN, vorschlagen: true, inListe: true, breite: 70, kartenBreite: 1, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },

@@ -3410,16 +3410,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .karte .lv-bezug-marke { grid-column: 1 / -1; justify-self: start; padding: calc(3 * var(--px)) calc(9 * var(--px)); background: var(--still-hell); color: var(--text-still); font-size: calc(13 * var(--px)); border-left: calc(3 * var(--px)) solid var(--rand-stark); }
 .karte fieldset.beschriftung-links > .lv-bezug-marke { grid-column: 2; }
 /* Stellschraube „hoch“ der Reiter im Fenster: der Langtext nimmt die Höhe, die das Fenster hergibt – was darunter steht (Menge · Einheit · EP · Rechenweg), bleibt sichtbar */
-.karte-inhalt:has(> fieldset.mit-hoch) { display: flex; flex-direction: column; }
-.karte fieldset.mit-hoch { flex: 1 1 auto; }
-/* 20.12.2026: statt fester Annahme (Fensterhöhe − 410 px, rollte je nach Feldern darunter) nimmt der Langtext genau den Rest – bis hinunter auf zwei Zeilen;
-   dafür ist jede Feldzeile ein eigenes Raster mit denselben Spalten wie „beschriftung-links“ */
-.karte fieldset.beschriftung-links.mit-hoch { display: flex; gap: calc(8 * var(--px)); align-items: stretch; }
-.karte fieldset.beschriftung-links.mit-hoch > .feld { display: grid; grid-template-columns: calc(150 * var(--px)) minmax(0, 1fr); column-gap: calc(12 * var(--px)); align-items: center; }
-.karte fieldset.beschriftung-links.mit-hoch > :not(.feld) { margin-left: calc(162 * var(--px)); }
-.karte fieldset.mit-hoch > .feld[data-art="langtext"] { flex: 1 1 0; min-height: calc(48 * var(--px)); align-items: stretch; }
-.karte fieldset.mit-hoch > .feld[data-art="langtext"] > label:first-child { align-self: center; }
-.karte fieldset.mit-hoch > .feld[data-art="langtext"] textarea { height: 100%; min-height: calc(48 * var(--px)); resize: none; }
 /* Baustein Meldesymbol: kleines Warnsymbol mit Anzahl, der Text klappt beim Darüberfahren/Fokus über dem Inhalt aus – nichts springt */
 .meldesymbol { position: relative; display: inline-flex; margin-left: calc(8 * var(--px)); vertical-align: middle; }
 .meldesymbol-knopf { display: inline-flex; align-items: center; gap: calc(3 * var(--px)); height: calc(20 * var(--px)); padding: 0 calc(7 * var(--px)); border: 1px solid #e3c58d; border-radius: calc(999 * var(--px)); background: #fdf3e1; color: #8a5a12; font: inherit; font-size: calc(12 * var(--px)); line-height: 1; cursor: default; }
