@@ -126,7 +126,7 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
       const aufbauVon = (k: string | null | undefined) => (k && ort.aufbau!.get(k)) || null;
       await abgleichen('bauteil', [
         ...sg.bauteile.map((b) => ({ kennung: vor + b.schluessel, werte: () => ({
-          name: bestand.has(b.schluessel) ? `${b.name} (Bestand)` : b.name, art: b.art, lage: b.lage, menge: b.menge, einheit: b.einheit, aufbau: aufbauVon(vonBauteil.get(b.schluessel)),
+          name: b.name, zustand: bestand.has(b.schluessel) ? 'bestand' : '', art: b.art, lage: b.lage, menge: b.menge, einheit: b.einheit, aufbau: aufbauVon(vonBauteil.get(b.schluessel)),
           kostengruppe: kg.get(h.vorlagen[b.schluessel]?.slice(0, 3) ?? kostengruppeNummer(b.art, b.lage, '') ?? '') ?? kg.get(kostengruppeNummer(b.art, b.lage, '') ?? '') ?? null,
           geschoss: (b.geschoss && ort.geschoss!.get(vor + b.geschoss)) || null }) })),
         ...h.teile.map((t) => ({ kennung: vor + t.schluessel, werte: () => ({

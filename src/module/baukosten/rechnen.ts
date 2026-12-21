@@ -34,11 +34,11 @@ type E = { id: string; werte: Werte };
 const EINHEIT: Record<string, string> = { m2: 'm²', m: 'm', stk: 'St', m3: 'm³' };
 
 /** Zeilen aus dem Gebäudemodell wie bisher: je Bauteil eine – Menge, Preis seines Aufbaus je Einheit (Σ Faktor × Preis der Positionen
- *  der Schichten und der immer enthaltenen, auf heute umgerechnet; Spanne von–bis). Ohne Aufbau oder ohne Positionen: ohne Preis. */
+ *  der Schichten und der immer enthaltenen, auf heute umgerechnet; Spanne von–bis). Ohne Aufbau oder ohne Positionen: ohne Preis. Bauteile im Bestand: keine Zeile. */
 export function modellZeilen(bauteile: E[], aufbauten: Record<string, E | undefined>, schichten: E[], kgs: Record<string, E | undefined>,
   positionen: Record<string, Werte | undefined>, faktor: (w: Werte) => number): Basiszeile[] {
   const t = (w: Werte | undefined, k: string) => String(w?.[k] ?? '').trim();
-  return bauteile.map((b) => {
+  return bauteile.filter((b) => b.werte.zustand !== 'bestand').map((b) => {   // Bestand kostet nichts (Zustand am Bauteil)
     const a = aufbauten[String(b.werte.aufbau ?? '')], pr = a ? aufbauPreis(a, schichten, positionen, faktor) : null;
     return { schluessel: b.id, art: t(b.werte, 'art'), kg: t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer'), aufbau: t(a?.werte, 'name'), element: t(a?.werte, 'vorlage'),
       name: t(b.werte, 'name'), einheit: EINHEIT[t(b.werte, 'einheit') || 'm2'] ?? t(b.werte, 'einheit'), menge: zahlOderNull(b.werte.menge) ?? 0,

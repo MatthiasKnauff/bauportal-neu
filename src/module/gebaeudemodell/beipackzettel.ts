@@ -249,6 +249,8 @@ export const bauteil: ObjektModell = {
     { name: 'art', titel: 'Bauteilart', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Bauteil', optionen: BAUTEILARTEN },
     { name: 'geschoss', titel: 'Geschoss', art: 'verweis', ziel: 'geschoss', inListe: true, breite: 130, gruppe: 'Bauteil' },
     { name: 'lage', titel: 'Lage', art: 'auswahl', inListe: true, breite: 100, gruppe: 'Bauteil', optionen: [{ wert: '', titel: 'offen' }, { wert: 'aussen', titel: 'außen' }, { wert: 'innen', titel: 'innen' }] },
+    // Zustand (21.12.2026, wie IFC „Status“ und die Planungsprogramme): Bestand steht im Modell (Flächen, Wärmeschutz), kostet aber nichts und kommt nicht ins LV
+    { name: 'zustand', titel: 'Zustand', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Bauteil', optionen: [{ wert: '', titel: 'neu' }, { wert: 'bestand', titel: 'Bestand' }, { wert: 'abbruch', titel: 'Abbruch' }] },
     { name: 'tragend', titel: 'Tragend', art: 'auswahl', gruppe: 'Bauteil', wenn: { art: WAENDE }, optionen: [{ wert: '', titel: 'offen' }, { wert: 'ja', titel: 'tragend' }, { wert: 'nein', titel: 'nicht tragend' }] },
     { name: 'wand', titel: 'sitzt in Wand', art: 'verweis', ziel: 'bauteil', gruppe: 'Bauteil', wenn: { art: ['fenster', 'tuer'] } },
     { name: 'kostengruppe', titel: 'Kostengruppe (DIN 276)', art: 'verweis', ziel: 'kostengruppe', inListe: true, breite: 230, gruppe: 'Bauteil' },

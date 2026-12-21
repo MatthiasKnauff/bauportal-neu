@@ -62,3 +62,15 @@ test('Bestand: Kellerfrage nur mit „Keller“ unter „Was wird erneuert?“',
   assert.ok(!lauf(a).h.teile.some((t) => /keller/.test(t.schluessel)), 'ohne „Keller“ keine Kellerposten');
   assert.ok(zeile(lauf({ ...a, bereiche: 'boeden,keller' }).h, 'kellerabdichtung'), 'mit „Keller“ die Abdichtung');
 });
+
+// Zustand am Bauteil (21.12.2026): Bestand steht im Modell, kostet aber nichts und kommt nicht ins LV (vorher nur „(Bestand)“ im Namen –
+// die Kostenberechnung zählte die Wand als Bauteil ohne Preis und schlug „Preis eintragen“ vor)
+import { modellZeilen } from '../src/module/baukosten/rechnen';
+import { bauteileInsLv } from '../src/module/ava/modellplan';
+test('Bauteil im Bestand: keine Kostenzeile, keine LV-Position', () => {
+  const B = [{ id: 'b1', werte: { name: 'Außenwand', art: 'aussenwand', menge: 50, einheit: 'm2', aufbau: 'a1', zustand: 'bestand' } },
+    { id: 'b2', werte: { name: 'Innenwand neu', art: 'innenwand', menge: 20, einheit: 'm2', aufbau: 'a1' } }];
+  const A = { a1: { id: 'a1', werte: { name: 'Mauerwerk' } } };
+  assert.deepEqual(modellZeilen(B as never, A as never, [], {}, {}, () => 1).map((z) => z.schluessel), ['b2']);
+  assert.ok(!bauteileInsLv(B as never, A as never, [], {}).some((z) => z.herkunft.includes('b1')), 'Bestand nicht im LV');
+});

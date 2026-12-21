@@ -14,7 +14,7 @@ export const MODELL = 'modell';
 const EINHEIT: Record<string, string> = { m2: 'm²', m: 'm', stk: 'St', m3: 'm³' };
 const t = (w: Werte | undefined, k: string) => String(w?.[k] ?? '').trim();
 const zahl = (n: number, s = 2) => n.toLocaleString('de-DE', { maximumFractionDigits: s });
-const nimmt = (b: E) => !!b.werte.aufbau && b.werte.art !== 'fenster' && b.werte.art !== 'tuer';
+const nimmt = (b: E) => !!b.werte.aufbau && b.werte.art !== 'fenster' && b.werte.art !== 'tuer' && b.werte.zustand !== 'bestand';   // Bestand kommt nicht ins LV
 
 /** Bauteile, die nicht ins LV gehen, weil ihnen der Aufbau fehlt (ohne Fenster und Türen). */
 export const ohneAufbau = (bauteile: E[]) => bauteile.filter((b) => !b.werte.aufbau && b.werte.art !== 'fenster' && b.werte.art !== 'tuer');

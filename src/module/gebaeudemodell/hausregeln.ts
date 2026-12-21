@@ -139,7 +139,7 @@ export function hausregeln(s: Schaetzung, a: Werte, plan?: PlanDeckt, anbau?: bo
     }
     if (neu.has('waende')) {
       dazu(innen2 === 'trockenbau' ? 'wandanstrich' : 'wandputz', innen2 === 'trockenbau' ? 'Innenwände: Spachtel und Anstrich' : 'Innenwände: Putz und Anstrich', innen2 === 'trockenbau' ? '345.03' : '345.01', summe('innenwand', true) * 2 * anteil - (neu.has('baeder') ? baederB * 20 : 0), 'm2');
-      dazu('aussenwandinnen', 'Außenwände innen', innen2 === 'trockenbau' ? '336.02' : '336.01', wandOben * 0.9 * anteil, 'm2');
+      dazu('aussenwandinnen', 'Außenwände: Putz und Anstrich innen', innen2 === 'trockenbau' ? '336.02' : '336.01', wandOben * 0.9 * anteil, 'm2');
       dazu('deckenputz', 'Decken: Putz und Anstrich', innen2 === 'trockenbau' ? '354.02' : '354.01', F, 'm2');
     }
     if (neu.has('baeder')) {
@@ -244,7 +244,7 @@ export function hausregeln(s: Schaetzung, a: Werte, plan?: PlanDeckt, anbau?: bo
   const innenwand = summe('innenwand', true);
   if (!plan?.raeume && putz) dazu('wandputz', 'Innenwände: Putz und Anstrich', putz, innenwand * 2 - baeder * 20, 'm2');
   else if (!plan?.raeume) dazu('wandanstrich', 'Innenwände: Spachtel und Anstrich', '345.03', innenwand * 2 - baeder * 20, 'm2');
-  if (!plan?.raeume) dazu('aussenwandinnen', 'Außenwände innen', innen === 'trockenbau' ? '336.02' : '336.01', wandOben * 0.9, 'm2');
+  if (!plan?.raeume) dazu('aussenwandinnen', 'Außenwände: Putz und Anstrich innen', innen === 'trockenbau' ? '336.02' : '336.01', wandOben * 0.9, 'm2');
   if (!plan?.raeume) dazu('fliesen', 'Wandfliesen Bad und WC', '345.02', baeder * 20 + wc * 6, 'm2');
   if (!plan?.raeume) dazu('deckenputz', 'Decken: Putz und Anstrich', innen === 'trockenbau' ? '354.02' : '354.01', nutz, 'm2');
   if (!plan?.tueren) dazu('innentueren', 'Innentüren', '344.01', raeume - baeder - wc, 'st');
