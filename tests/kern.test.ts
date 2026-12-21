@@ -2465,7 +2465,7 @@ test('Bauteil-Baukasten: Vorlage → Aufbau, Preis aus den Positionen, LV-Positi
   assert.deepEqual([p.von, p.mittel, p.bis, p.fehlt], [10 * 0.36 + 50 + 15, 20 * 0.36 + 60 + 20, 30 * 0.36 + 80 + 25, ['034.02']], 'Σ Faktor × EP, fehlende Position gemeldet');
   const { aufbau, schichten } = k.ausVorlage({ code: '331.01', einheit: 'm²' }, d, [1, 0]);
   assert.deepEqual(aufbau, { vorlage: '331.01', einheit: 'm2', teile: '[["012.01",0.36]]' });
-  assert.deepEqual(schichten, [{ material: 'Tragschicht: Kalksandstein 24 cm', teile: '[["012.03",1]]', reihe: 1 }], '„ohne“ wird keine Schicht');
+  assert.deepEqual(schichten, [{ material: 'Tragschicht: Kalksandstein 24 cm', teile: '[["012.03",1]]', dicke: 24, reihe: 1 }], '„ohne“ wird keine Schicht; die Dicke aus dem Text (21.12.2026), ohne Baustoff-Katalog kein Baustoff');
   // LV: je Position eine Zeile, Menge = Bauteilmenge × Faktor; die immer enthaltenen dahinter
   const A = { aw: z('aw', { name: 'AW 01', ...k.ausVorlage({ code: '331.01', einheit: 'm²' }, d, [0, 1]).aufbau }) };
   const S = k.ausVorlage({ code: '331.01', einheit: 'm²' }, d, [0, 1]).schichten.map((w, i) => z(`s${i}`, { ...w, aufbau: 'aw' }));
