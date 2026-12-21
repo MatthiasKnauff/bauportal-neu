@@ -22,8 +22,20 @@ await a.keyboard.press('Control+a'); await a.keyboard.type('Wand streichen'); aw
 
 const t = (await zeilen.allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
 ok(t.some((x) => /Wand streichen.*42,5/.test(x)), 'neue Position mit Kurztext und Menge: ' + t.find((x) => /Wand/.test(x)));
-// Langtext
+// Art und Einheit über eine kleine Auswahl in der Zelle (Wunsch 21.12.2026): ▾ in der angeklickten Zelle, Einheit auch frei
 const w = zeilen.filter({ hasText: 'Wand streichen' });
+await w.locator('[data-spalte="einheit"]').click(); await w.getByRole('button', { name: 'EH wählen' }).click();
+await a.getByRole('option', { name: 'm²', exact: true }).click(); await a.waitForTimeout(300);
+ok((await w.locator('[data-spalte="einheit"]').innerText()).trim().startsWith('m²'), 'Einheit aus der Auswahl: m²');
+await w.locator('[data-spalte="einheit"]').click(); await a.keyboard.press('F2');
+await a.getByRole('option', { name: /andere Einheit/ }).click(); await a.getByLabel('Eigene Einheit').fill('Wo'); await a.keyboard.press('Enter'); await a.waitForTimeout(300);
+ok((await w.locator('[data-spalte="einheit"]').innerText()).trim().startsWith('Wo'), 'Einheit frei eingetragen: Wo');
+await w.locator('[data-spalte="art"]').click(); await w.getByRole('button', { name: 'Art wählen' }).click();
+await a.getByRole('option', { name: 'Pauschal', exact: true }).click(); await a.waitForTimeout(300);
+ok((await w.locator('[data-spalte="art"]').innerText()).trim().startsWith('P'), 'Art aus der Auswahl: Pauschal (P)');
+await w.locator('[data-spalte="art"]').click(); await a.keyboard.press('n'); await a.keyboard.press('Enter'); await a.waitForTimeout(300);
+ok((await w.locator('[data-spalte="art"]').innerText()).trim().startsWith('N'), 'Art weiter per Buchstabe tippbar (N)');
+// Langtext
 await w.locator('.lvt-lang-knopf').click(); await a.locator('.lvt-lang textarea').first().fill('Zweimal deckend'); await a.locator('.lvt-lang textarea').first().blur(); await a.waitForTimeout(200);
 ok(await w.locator('.lvt-lang-knopf.an').count() === 1, 'Langtext aufgeklappt und eingetragen');
 // Nummerieren und Löschen

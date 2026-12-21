@@ -2,7 +2,7 @@
 // (Preisspiegel, Vergabe), Rechnungen je Auftrag. Fachlich wie im bisherigen Bauportal: ein LV ist eine Vergabeeinheit
 // (Gewerk), die Positionen sind nach Ordnungszahl (OZ) gegliedert – Titel enthalten Positionen.
 import { AUSSTATTUNG, FENSTER_ARTEN, NUR_FENSTER, NUR_TUER, TUER_WERTE } from './tueren';
-import { MENGENEINHEITEN } from '../../kern/einheiten';
+import { EINHEITEN_AUSWAHL, MENGENEINHEITEN } from '../../kern/einheiten';
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
 import { PROJEKTARBEIT } from '../../kern/rechte';
@@ -165,7 +165,8 @@ export const lvPosition: ObjektModell = {
     { name: 'langtext', titel: 'Langtext', art: 'langtext', zeilen: 12, gruppe: 'Position', ki: { aufgaben: ['langtext_mittel', 'langtext_kurz', 'langtext_lang'], aus: ['kurztext', 'einheit'] } },
     { name: 'kostengruppe', titel: 'Kostengruppe (DIN 276, leer: wie das LV)', art: 'verweis', ziel: 'kostengruppe', spalte: true, breite: 200, kartenBreite: 6, gruppe: 'Position' },
     { name: 'menge', titel: 'Menge', art: 'zahl', einheit: 'einheit', inListe: true, breite: 90, kartenBreite: 2, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
-    { name: 'einheit', titel: 'Einheit', art: 'text', gleichsetzen: MENGENEINHEITEN, vorschlagen: true, inListe: true, breite: 70, kartenBreite: 1, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
+    // Einheit (Wunsch 21.12.2026): kleine Auswahl der üblichen Mengeneinheiten, dazu frei eintragbar (GAEB kennt keine feste Liste)
+    { name: 'einheit', titel: 'Einheit', art: 'auswahl', optionen: EINHEITEN_AUSWAHL, eigeneWerte: true, eigenerWert: { titel: 'andere Einheit …', beispiel: 'z. B. Wo, Satz, Mon' }, gleichsetzen: MENGENEINHEITEN, inListe: true, breite: 70, kartenBreite: 1, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'ep', titel: 'EP geschätzt in €', titelJe: { feld: 'art', titel: { zuschlag: 'Zuschlag: Satz in %' } }, kurz: 'EP geschätzt (€)', art: 'zahl', inListe: true, breite: 110, kartenBreite: 3, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn', 'zuschlag'] } },
     { name: 'mengen_rechenweg', titel: 'Rechenweg der Menge (z. B. 2 × 12,40 × 2,75 – 3 × 1,01 × 2,13)', kurz: 'Rechenweg Menge, z. B. 2 × 12,40 × 2,75', art: 'text', kartenBreite: 6, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'mit_gp', titel: 'Mit Gesamtpreis (zählt in die Summe)', art: 'ja_nein', spalte: true, kartenBreite: 6, gruppe: 'Menge und Preis', wenn: { art: ['bedarf'] } },

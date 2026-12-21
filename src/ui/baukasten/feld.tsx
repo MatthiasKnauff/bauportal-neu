@@ -41,9 +41,9 @@ function mehrfachOptionen(f: Feld, wert: string): { wert: string; titel: string 
   return Object.values(sicht[f.ziel] ?? {}).filter((z) => (!z.geloescht && z.werte.gesperrt !== true) || da.has(z.id)).map((z) => ({ wert: z.id, titel: verweisname(f.ziel!, z.id) }))
     .sort((a, b) => a.titel.localeCompare(b.titel, 'de'));
 }
-function EigeneAuswahl(p: { id: string; feld: Feld; wert: string; objekt?: string; gesperrt?: boolean; blass?: boolean; onWert: (w: Wert) => void }) {
+function EigeneAuswahl(p: { id: string; feld: Feld; wert: string; objekt?: string; gesperrt?: boolean; blass?: boolean; gleichAuf?: () => void; onWert: (w: Wert) => void }) {
   const [eingabe, setEingabe] = createSignal(false);
-  const [angefasst, setAngefasst] = createSignal(false);   // die eigenen Werte aller Einträge erst sammeln, wenn jemand die Auswahl öffnet
+  const [angefasst, setAngefasst] = createSignal(!!p.gleichAuf);   // die eigenen Werte aller Einträge erst sammeln, wenn jemand die Auswahl öffnet
   const fest = () => p.feld.optionen!.filter((o) => o.wert !== '');
   const eigene = () => {
     const da = new Set(fest().map((o) => o.wert));
@@ -52,10 +52,11 @@ function EigeneAuswahl(p: { id: string; feld: Feld; wert: string; objekt?: strin
     return [...alle].filter((w) => w && !da.has(w)).sort((a, b) => a.localeCompare(b, 'de'));
   };
   const optionen = () => [...fest(), ...eigene().map((w) => ({ wert: w, titel: w })), ...(p.gesperrt ? [] : [{ wert: EIGEN, titel: p.feld.eigenerWert?.titel ?? `eigene ${p.feld.titel} …` }])];
-  const uebernehmen = (t: string) => { setEingabe(false); const w = t.replace(/\s+/g, ' ').trim(); if (w && w !== p.wert) p.onWert(w); };
+  const uebernehmen = (t: string) => { setEingabe(false); const w = t.replace(/\s+/g, ' ').trim(); if (w && w !== p.wert) p.onWert(w); p.gleichAuf?.(); };
   return (
     <Show when={eingabe()} fallback={<div class="eigene-auswahl" onPointerDown={() => setAngefasst(true)} onFocusIn={() => setAngefasst(true)} onKeyDown={() => setAngefasst(true)}>
-      <Auswahlliste id={p.id} titel={p.feld.titel} optionen={optionen()} wert={p.wert} blass={p.blass} gesperrt={p.gesperrt} onWert={(w) => (w === EIGEN ? setEingabe(true) : p.onWert(w))} /></div>}>
+      <Auswahlliste id={p.id} titel={p.feld.titel} optionen={optionen()} wert={p.wert} blass={p.blass} gesperrt={p.gesperrt} voll={!!p.gleichAuf} gleichAuf={!!p.gleichAuf}
+        onZu={p.gleichAuf ? () => queueMicrotask(() => { if (!eingabe()) p.gleichAuf!(); }) : undefined} onWert={(w) => (w === EIGEN ? setEingabe(true) : p.onWert(w))} /></div>}>
       <input id={p.id} type="text" maxLength={60} autocomplete="off" placeholder={`${p.feld.eigenerWert?.beispiel ?? `Eigene ${p.feld.titel}, z. B. Planer:in, Versorger`} – Enter übernimmt`} aria-label={`Eigene ${p.feld.titel}`}
         ref={fokus}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); uebernehmen(e.currentTarget.value); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEingabe(false); } }}
@@ -224,6 +225,8 @@ export function FeldEingabe(p: {
   beiEnter?: () => void;
   /** Stellschraube neu (Auswahl als Liste): Getipptes, das es noch nicht gibt, als neuen Eintrag anlegen (z. B. „als neue Firma anlegen“) */
   neu?: { titel: string; tun: (text: string) => void };
+  /** Stellschraube gleichAuf (21.12.2026, Auswahl in der Tabellenzelle): die Auswahl ist beim Erscheinen offen, immer als Liste; aufgerufen, wenn sie zugeht */
+  gleichAuf?: () => void;
 }) {
   const id = createUniqueId();
   const eigen = () => p.wert !== null && p.wert !== undefined && p.wert !== '';
@@ -307,10 +310,10 @@ export function FeldEingabe(p: {
           <TextKarten id={id} feld={p.feld} wert={eigen() ? String(p.wert) : ''} erbe={p.erbe} gesperrt={p.gesperrt} onWert={p.onWert} />
         </Match>
         <Match when={p.feld.art === 'auswahl' && p.feld.eigeneWerte}>
-          <EigeneAuswahl id={id} feld={p.feld} wert={text()} blass={geerbt()} objekt={p.objekt} gesperrt={p.gesperrt} onWert={p.onWert} />
+          <EigeneAuswahl id={id} feld={p.feld} wert={text()} blass={geerbt()} objekt={p.objekt} gesperrt={p.gesperrt} gleichAuf={p.gleichAuf} onWert={p.onWert} />
         </Match>
-        <Match when={p.feld.art === 'auswahl' && !p.feld.alsKnoepfe && (p.feld.alsListe || p.feld.optionen!.length > 4 || (p.feld.kartenBreite ?? 3) < 3)}>
-          <Auswahlliste id={id} titel={p.feld.titel} platzhalter={p.platzhalter} optionen={optionenFuer(p.feld, p.zusammenhang)} wert={text()} blass={geerbt()} gesperrt={p.gesperrt} neu={p.neu} onWert={p.onWert} />
+        <Match when={p.feld.art === 'auswahl' && (p.gleichAuf || (!p.feld.alsKnoepfe && (p.feld.alsListe || p.feld.optionen!.length > 4 || (p.feld.kartenBreite ?? 3) < 3)))}>
+          <Auswahlliste id={id} titel={p.feld.titel} platzhalter={p.platzhalter} optionen={optionenFuer(p.feld, p.zusammenhang)} wert={text()} blass={geerbt()} gesperrt={p.gesperrt} neu={p.neu} onWert={p.onWert} voll={!!p.gleichAuf} gleichAuf={!!p.gleichAuf} onZu={p.gleichAuf} />
         </Match>
         <Match when={p.feld.art === 'auswahl'}>
           <Knopfreihe id={id} titel={p.feld.titel} optionen={optionenFuer(p.feld, p.zusammenhang)} wert={wert() as string | null} klein={p.knoepfeKlein} gesperrt={p.gesperrt} farben={p.feld.alsFarben} onWert={(w) => p.onWert(w)} />

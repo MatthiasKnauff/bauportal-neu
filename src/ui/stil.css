@@ -4029,3 +4029,6 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 /* Assistent: Schnellwahl und Bauteiltabelle (21.12.2026) */
 .as-schnell { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); align-items: center; margin-bottom: calc(10 * var(--px)); }
 .as-tabelle { width: 100%; } .as-tabelle th[scope="row"], .as-tabelle thead th:first-child { text-align: left; font-weight: 500; }
+/* Auswahl in der Tabellenzelle (21.12.2026): kleiner Knopf ▾ in der angeklickten Zelle, die Liste öffnet in der Zelle */
+.zelle-wahl { float: right; border: 0; background: transparent; color: var(--text-still); padding: 0 calc(2 * var(--px)); min-height: 0; line-height: 1; cursor: pointer; }
+.zelle-wahl:hover { color: var(--text); }

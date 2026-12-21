@@ -16,3 +16,6 @@ export const MENGENEINHEITEN: Record<string, string> = {
 
 /** Die gleichgesetzte Schreibweise einer Mengeneinheit (z. B. für den GAEB-Export alter Werte). */
 export const einheitGleich = (e: string) => gleichgesetzt(e.replace(/\s+/g, ' ').trim(), MENGENEINHEITEN);
+
+/** Die üblichen Mengeneinheiten zur Auswahl (LV-Position, 21.12.2026) – leer zuerst; alles andere frei eintragbar. */
+export const EINHEITEN_AUSWAHL = [{ wert: '', titel: '–' }, ...['St', 'm', 'm²', 'm³', 'kg', 't', 'l', 'h', 'Tag', 'psch'].map((e) => ({ wert: e, titel: e }))];

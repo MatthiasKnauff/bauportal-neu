@@ -267,7 +267,7 @@ export function pruefeFeld(f: Feld, roh: unknown): Wert {
       const s = aus.join(', '); if (s.length > 2000) throw new Error('Höchstens 2000 Zeichen'); return s;
     }
     case 'auswahl': {
-      const w = String(roh ?? '').replace(/\s+/g, ' ').trim();
+      const w0 = String(roh ?? '').replace(/\s+/g, ' ').trim(), w = f.gleichsetzen ? gleichgesetzt(w0, f.gleichsetzen) : w0;
       if (f.optionen!.some((o) => o.wert === w)) return w;
       if ((f.eigeneWerte || f.optionenAus) && w && w.length <= 60) return w;
       throw new Error('Bitte einen Eintrag aus der Liste wählen');

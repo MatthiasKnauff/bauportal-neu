@@ -12,6 +12,7 @@ import { tasteAusFenster } from './baukasten/tasten';
 import { dateiFrage, dateienAn, imVerzeichnisLoeschen } from './dateifrage';
 import { ausschreibungsdatenOeffnen } from './avakopf';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
+import { FeldEingabe } from './baukasten/feld';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { passt, suchworte } from '../module/ava/suche';
 import { avaSuchtext } from './avasuche';
@@ -84,6 +85,9 @@ export interface BaumSpalte {
   roh?: (pos: Zeile) => string;
   /** Tab springt über diese Spalte (selten gebraucht, z. B. Bezug) – Klick, F2 und Tippen in der Zelle gehen weiter */
   ohneTab?: boolean;
+  /** Stellschraube auswahl (Wunsch 21.12.2026): Feld der Position mit Auswahl (Art, Einheit) – F2, Enter oder ▾ in der Zelle öffnen eine kleine
+   *  Liste (Baustein FeldEingabe mit gleichAuf); Tippen schreibt wie bisher (Art: N, E, A …; Einheit frei) */
+  auswahl?: string;
   /** das Feld nimmt angetippte Zahlen auf (Baustein Zahl aufnehmen, z. B. aus der Rechnung im Dokument) */
   rechenweg?: boolean;
   klasse?: (pos: Zeile) => string | undefined;
@@ -213,8 +217,8 @@ export const LV_SPALTEN: BaumSpalte[] = [
       if (typeof n !== 'string') { aendern(q.id, { menge: n, ...(q.werte.mengen_rechenweg ? { mengen_rechenweg: null } : {}) }, 'Menge'); return; }
       const r = rechenweg(t); if (r.summe == null) return 'Bitte eine Zahl oder einen Rechenweg eintragen, z. B. 12,5 oder 4,5*5 + 2*16,25';
       aendern(q.id, { menge: Math.round(r.summe * 1000) / 1000, mengen_rechenweg: t.trim() }, 'Menge aus Rechenweg'); } },
-  { id: 'einheit', titel: 'EH', breite: 46, wert: (q) => (istZuschlag(q.werte.art) ? '%' : String(q.werte.einheit ?? '')), setzen: (q, t) => aendern(q.id, { einheit: t }, 'Einheit') },
-  { id: 'art', titel: 'Art', breite: 38, hilfe: 'N Normal · E Bedarf · A Wahl · P Pauschal · S Stundenlohn · H Hinweistext', wert: (q) => ART_KURZ[String(q.werte.art ?? 'normal')] ?? '',
+  { id: 'einheit', titel: 'EH', breite: 46, auswahl: 'einheit', wert: (q) => (istZuschlag(q.werte.art) ? '%' : String(q.werte.einheit ?? '')), setzen: (q, t) => aendern(q.id, { einheit: t }, 'Einheit') },
+  { id: 'art', titel: 'Art', breite: 38, auswahl: 'art', hilfe: 'N Normal · E Bedarf · A Wahl · P Pauschal · S Stundenlohn · H Hinweistext', wert: (q) => ART_KURZ[String(q.werte.art ?? 'normal')] ?? '',
     setzen: (q, t) => { const w = ART_AUS[t.toUpperCase()]; if (!w) return 'Art: N Normal · E Bedarf · A Wahl · P Pauschal · S Stundenlohn · H Hinweistext'; aendern(q.id, { art: w }, 'Art'); } },
   { id: 'kg', titel: 'KG', breite: 48, hilfe: 'Kostengruppe nach DIN 276 – leer: wie das LV', wert: (q) => kgNummer(q.werte.kostengruppe) || kgNummer(sicht.lv?.[String(q.werte.lv)]?.werte.kostengruppe),
     klasse: (q) => (q.werte.kostengruppe ? undefined : 'geerbt'), roh: (q) => kgNummer(q.werte.kostengruppe),
@@ -394,7 +398,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   // das LV gilt als gewählt (wie bisher): rechts steht seine Karte, solange keine Zeile markiert ist
   createEffect(() => { const l = lv(); if (l && p.m.gewaehlt() !== l.id && p.m.alle().some((x) => x.id === l.id)) p.m.onWahl(l.id); });
   // ---------- Zellen bearbeiten ----------
-  type Ed = { id: string; spalte: string; text: string; alles?: boolean };   // alles: Text markiert (neue Zeile – Tippen ersetzt den Vorschlag)
+  type Ed = { id: string; spalte: string; text: string; alles?: boolean; liste?: boolean };   // alles: Text markiert (neue Zeile – Tippen ersetzt den Vorschlag) · liste: die kleine Auswahl (Spalte mit „auswahl“)
   const [edit, setEdit] = createSignal<Ed | null>(null);
   const [spalte, setSpalte] = createSignal('kurztext');
   const bearbeitbar = (z: LvZeile, s: string) => (s === 'oz' ? !!p.struktur && !z.text : s === 'kurztext' ? !!p.struktur || (!!nachId(z.id) && !!p.bezeichnung?.darf(nachId(z.id)!)) : !z.titel && !!spalteVon(s)?.setzen);
@@ -427,7 +431,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const bearbeiten = (id: string, s: string, text?: string, alles = false) => {
     const z = nachZeile().get(id), q = nachId(id); if (!z || !q || !bearbeitbar(z, s) || (p.struktur ? !schreiben() : false)) return;
     const sp = spalteVon(s);
-    setSpalte(s); wahl.setMarkiert(id); setEdit({ id, spalte: s, text: text ?? (s === 'oz' ? z.oz : sp ? (sp.roh ?? sp.wert)(q) : ''), alles });
+    setSpalte(s); wahl.setMarkiert(id); setEdit({ id, spalte: s, text: text ?? (s === 'oz' ? z.oz : sp ? (sp.roh ?? sp.wert)(q) : ''), alles, liste: !!sp?.auswahl && text === undefined });
   };
   // ---------- neue Zeilen, Gliederung, löschen, nummerieren (nur LV bearbeiten) ----------
   // die Gliederungsebene, in der zuletzt gearbeitet wurde: Titel der zuletzt markierten Zeile (bzw. der Titel selbst)
@@ -973,8 +977,11 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
                         <Show when={edit()?.id === z().id && edit()?.spalte === 'oz'} fallback={<span class="lvt-oz" title={p.struktur ? 'Zum Verschieben die Zeile greifen und ziehen (Strg: kopieren)' : undefined}>{z().text ? '' : z().oz}</span>}>{eingabeFeld('OZ', id)}</Show>
                         <Show when={edit()?.id === z().id && edit()?.spalte === 'kurztext'} fallback={<span class="lvt-text">{wert(z(), s)}</span>}>{eingabeFeld(s.titel, id)}</Show><Show when={!z().titel && (mitAnhang().has(id) || !!nachId(id)?.werte.skizze)}><span class="lvt-anhang" title="Fotos oder Dokumente an dieser Position"><Zeichen name="foto" groesse={17} /></span></Show><Show when={!z().titel && !istText(nachId(id)?.werte.art) && elementArt(nachId(id))}>{(g) => <button type="button" class="lvt-marke element" aria-label={g() === 'fenster' ? 'Fenster bearbeiten' : 'Tür bearbeiten'} title={g() === 'fenster' ? 'Fenster aus der Fensterliste – Klick öffnet es im Fensterbau' : 'Tür aus der Türliste – Klick öffnet sie im Türbauer'}
                           onClick={(e) => { e.stopPropagation(); const x = elementeVon(nachId(id)!); if (x?.ids.length) elementOeffnen(x.ids[0]!, x.g, x.ids); else hinweis('Das Element steht nicht mehr in der Liste.'); }} onDblClick={(e) => e.stopPropagation()}>{g() === 'fenster' ? 'F' : 'T'}</button>}</Show><Show when={!z().titel && nachId(id)?.werte.schwerpunkt === true}><span class="lvt-marke" title="Schwerpunktposition">S</span></Show></span> : <>{(() => { const q = !z().titel ? nachId(id) : undefined, k = q && s.knopf?.(q); return k ? <button type="button" class="lvt-zellknopf" title={k.titel} aria-label={k.titel}
-                        onClick={(e) => { e.stopPropagation(); k.tun(); }} onDblClick={(e) => e.stopPropagation()}>{k.text}</button> : null; })()}{abweichungVon(z(), s)}{wert(z(), s)}</>}>
-                      {eingabeFeld(s.titel, id, s.rechenweg)}
+                        onClick={(e) => { e.stopPropagation(); k.tun(); }} onDblClick={(e) => e.stopPropagation()}>{k.text}</button> : null; })()}{abweichungVon(z(), s)}{wert(z(), s)}<Show when={s.auswahl && wahl.markiert() === z().id && spalte() === s.id && bearbeitbar(z(), s.id) && (!p.struktur || schreiben())}>
+                        <button type="button" class="zelle-wahl" aria-label={`${s.titel} wählen`} title={`${s.titel} wählen (auch F2 oder Enter)`} onClick={(e) => { e.stopPropagation(); bearbeiten(id, s.id); }} onDblClick={(e) => e.stopPropagation()}>▾</button></Show></>}>
+                      <Show when={edit()?.liste && s.auswahl} fallback={eingabeFeld(s.titel, id, s.rechenweg)}>{(feld) => { const f = modell('lv_position').felder.find((x) => x.name === feld())!; return (
+                        <FeldEingabe feld={f} wert={nachId(id)?.werte[f.name] ?? null} ohneBeschriftung objekt="lv_position" zusammenhang={nachId(id)?.werte} gleichAuf={() => { setEdit(null); flaeche.focus(); }}
+                          onWert={(w) => { aendern(id, { [f.name]: w }, f.titel); setEdit(null); }} />); }}</Show>
                     </Show>
                   </div>)}</For>
                 <Show when={p.struktur}><div class="lvt-zelle lvt-aktionen" role="gridcell" style={{ width: `${aktBreite()}px` }} onClick={(e) => e.stopPropagation()}>{Aktionen(z())}</div></Show>
