@@ -22,7 +22,7 @@ export const DIALOG: Frage[] = [
     spalten: [{ titel: 'bleibt' }, { titel: 'erneuern', feld: 'bereiche' }, { titel: 'neu', feld: 'bereiche_neu' }, { titel: 'Rückbau', feld: 'bereiche_rueckbau' }] } },
   { id: 'anbau', teil: 'anbau', frage: () => 'Der Anbau – wie groß, mit Keller, welches Dach?', felder: ['anbau_flaeche', 'anbau_geschosse', 'anbau_keller', 'anbau_dachform'] },
   { id: 'aufstockung', teil: 'aufstockung', frage: () => 'Die Aufstockung – wie groß, wie gebaut, welches Dach?', felder: ['aufstockung_flaeche', 'aufstockung_geschosse', 'aufstockung_bauweise', 'aufstockung_dachform'] },
-  { id: 'dach', frage: (w) => (neu(w) ? 'Dach und Keller' : 'Dach und Keller des Gebäudes (Bestand)'), felder: ['dach_oben', 'keller', 'kellernutzung', 'bestandskeller'] },
+  { id: 'dach', frage: (w) => (neu(w) ? 'Dach und Keller' : 'Dach und Keller des Gebäudes (Bestand)'), felder: ['dach_oben', 'keller', 'kellernutzung', 'bestandskeller', 'tg_stellplaetze'] },
   { id: 'bauweise', frage: (w) => (neu(w) ? 'Wie wird gebaut?' : 'Wie ist das Gebäude gebaut?'), felder: ['tragwerk', 'fassade', 'dachform', 'dachdeckung'] },
   { id: 'aussen', frage: () => 'Fenster und außen', felder: ['fenster', 'fensteranteil', 'dachfenster', 'balkon', 'garage', 'sonnenschutz'] },
   { id: 'technik', frage: () => 'Technik', felder: ['heizung', 'waermeverteilung', 'kamin', 'lueftung', 'pv', 'elektro'] },

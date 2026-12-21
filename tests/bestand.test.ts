@@ -144,3 +144,19 @@ test('Mehrfamilienhaus-Neubau: Wohnungseingangstüren, Unterverteilung je Wohnun
   assert.equal(zeile(h, 'wohnungstuer')!.menge, 8); assert.equal(zeile(h, 'unterverteilung')!.menge, 8);
   assert.ok(!hat(h, 'aufzug') && hat(lauf({ ...a, aufzug: true }).h, 'aufzug'));
 });
+
+test('Nutzungsänderung Büro → Wohnen: ab Werk Innenausbau, Sanitär, Elektro, Heizung, Brandschutz und Küchen (vorher kam nichts heraus)', () => {
+  const { h } = lauf({ nutzung: 'mfh', nutzung_vorher: 'buero', massnahme: 'umbau', wohnflaeche: 300, einheiten: 4, geschosszahl: 3 });
+  for (const k of ['boeden', 'elektro', 'bad']) assert.ok(zeile(h, k), k);
+  assert.ok(h.teile.some((t) => /küche/i.test(t.name)), 'Küchen');
+  // gleiche Gebäudeart vorher: kein Ab-Werk-Umbau – dann sagt die Tabelle, was passiert
+  const { h: h2 } = lauf({ nutzung: 'mfh', nutzung_vorher: 'mfh', massnahme: 'umbau', wohnflaeche: 300, einheiten: 4, geschosszahl: 3 });
+  assert.equal(zeile(h2, 'boeden'), undefined);
+});
+
+test('Tiefgarage erneuern: Bodenbeschichtung je Stellplatz 25 m²', () => {
+  const { h } = lauf({ nutzung: 'mfh', massnahme: 'instandsetzung', bereiche: 'tiefgarage', tg_stellplaetze: 20, wohnflaeche: 900, einheiten: 12, geschosszahl: 4 });
+  assert.equal(zeile(h, 'tg_beschichtung')?.menge, 500);
+  assert.ok(gilt(gebaeude.felder.find((f) => f.name === 'tg_stellplaetze')!, { massnahme: 'instandsetzung', bereiche: 'tiefgarage' }, gebaeude), 'Frage nur mit Tiefgarage');
+  assert.ok(!gilt(gebaeude.felder.find((f) => f.name === 'tg_stellplaetze')!, { massnahme: 'instandsetzung', bereiche: 'dach' }, gebaeude));
+});

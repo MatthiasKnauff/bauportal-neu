@@ -39,11 +39,17 @@ export const ERNEUERT_AB_WERK: Record<string, string[]> = {
   kernsanierung: KERN_AB_WERK, wohnungssanierung: KERN_AB_WERK, innenausbau: KERN_AB_WERK,
   energetisch: ['fassade', 'fenster', 'dach'], dachausbau: ['boeden', 'waende', 'baeder', 'elektro', 'heizung', 'tueren'],
 };
+/** Nutzungsänderung (Umbau mit anderer Gebäudeart vorher, 21.12.2026): ab Werk der Innenausbau neu – Trennwände und Oberflächen, Böden, Türen,
+ *  Sanitär, Elektro, Heizung und Brandschutz; wird es Wohnen, dazu Küchen. Vorher kam beim Umbau ohne Wahl gar nichts heraus. */
+export const NUTZUNGSAENDERUNG_AB_WERK = ['waende', 'boeden', 'tueren', 'baeder', 'elektro', 'heizung', 'brandschutz'];
+export const nutzungGeaendert = (a: Werte) => massnahmenVon(a).includes('umbau') && !!a.nutzung_vorher && a.nutzung_vorher !== (a.nutzung || 'efh');
 export const mengeVon = (w: unknown): Set<string> => new Set(String(w ?? '').split(',').filter(Boolean));
 export function erneuertVon(a: Werte): Set<string> {
   const b = String(a.bereiche ?? '').split(',').filter(Boolean);
   if (b.length || String(a.bereiche_neu ?? '') || String(a.bereiche_rueckbau ?? '')) return new Set(b);
-  return new Set(massnahmenVon(a).flatMap((m) => ERNEUERT_AB_WERK[m] ?? []));
+  const ab = massnahmenVon(a).flatMap((m) => ERNEUERT_AB_WERK[m] ?? []);
+  if (nutzungGeaendert(a)) ab.push(...NUTZUNGSAENDERUNG_AB_WERK, ...(gattungVon(a.nutzung || 'efh') === 'wohnen' ? ['kuechen'] : []));
+  return new Set(ab);
 }
 /** Flächen der sanierten Wohnungen („72, 68“) – leer: die ganze Wohn-/Nutzfläche */
 export const sanierteFlaechen = (a: Werte): number[] => String(a.saniert_flaechen ?? '').split(/[;,\s]+/).map((x) => Number(x.replace(',', '.'))).filter((x) => x > 0);
@@ -249,6 +255,8 @@ export function hausregeln(s: Schaetzung, a: Werte, plan?: PlanDeckt, anbau?: bo
     }
     if (neu.has('barrierefrei') && a.aufzug === true) dazu('aufzug', 'Personenaufzug', ersetzt.has('barrierefrei') ? '461.03' : '461.01', 1, 'st');
     if (neu.has('brandschutz')) { dazu('brandschutztueren', 'Feuer- und Rauchschutztüren', '344.06', gOben, 'st'); dazu('sicherheitsleuchten', 'Sicherheitsleuchten', '445.05', gOben * 2, 'st'); }
+    // Tiefgarage (21.12.2026): erneuern = Boden neu beschichten, je Stellplatz rund 25 m² mit Fahrgasse (ohne Stellplätze keine Menge)
+    if (ersetzt.has('tiefgarage')) dazu('tg_beschichtung', 'Tiefgarage: Bodenbeschichtung (Nutzestrich/Beschichtung)', '353.06', Math.max(0, Number(a.tg_stellplaetze) || 0) * 25, 'm2');
     if (neu.has('aussenanlagen')) teile.push({ schluessel: 'haus:aussenanlagen', art: 'sonstiges', lage: 'aussen', name: 'Außenanlagen (Betrag von Hand)', menge: 1, einheit: 'psch', vorlage: '', kg: '500' });
     // Baustelle: Reinigung für die sanierte Fläche (Einrichtung als Zuschlag in der Kostenberechnung); Gerüst für Fassade und Dach immer,
     // für Fenster erst ab dem 1. OG – bei einzelnen Wohnungen nur ihr Anteil (Entscheidung 21.12.2026)

@@ -130,6 +130,7 @@ export const gebaeude: ObjektModell = {
     { name: 'aussenanlagen', titel: 'Außenanlagen mitrechnen (KG 500)', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
     { name: 'erschliessung', titel: 'Öffentliche Erschließung mitrechnen (KG 220)', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
     // nur wenn im Bestand der Keller erneuert wird (Wunsch 21.12.2026: sonst stört die Frage) – steht im Schritt „Dach und Keller“
+    { name: 'tg_stellplaetze', titel: 'Tiefgarage: Stellplätze', art: 'zahl', gruppe: 'Bestand', wenn: { massnahme: IM_BESTAND, bereiche: ['tiefgarage'] } },
     { name: 'bestandskeller', titel: 'Was passiert mit dem Keller?', art: 'auswahl', gruppe: 'Bestand', wenn: { massnahme: IM_BESTAND, bereiche: ['keller'] }, optionen: wahl(['bleibt', 'keiner / unverändert'], ['aussen', 'von außen abdichten'], ['innen', 'von innen abdichten'], ['beides', 'außen und innen'], ['ausbau', 'abdichten und ausbauen']) },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
