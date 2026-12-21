@@ -71,7 +71,7 @@ const AKTIONEN: Aktion[] = [
     } },
   // neue Version (Gebäudemodell, Bauzeitenplan, Baukosten): die Seite öffnen und dort „Neue Version …“ – wie immer mit leer / aus der aktuellen / aus einem anderen Projekt
   { id: 'version', was: 'eine neue Version anlegen (Gebäudemodell, Bauzeitenplan, Baukosten) – öffnet die Seite und das Fenster „Neue Version“', angaben: 'seite: Kennung einer Seite der App aus der Liste der Seiten',
-    tun: (a, s) => { const x = s.seiten.find((y) => kennungSeite(y) === text(a.seite)); if (!x) throw new Error('Diese Seite gibt es nicht.'); s.onSeite(x); setTimeout(() => neueVersionOeffnen(), 400); return `${x.titel}: neue Version …`; } },
+    tun: (a, s) => { const x = s.seiten.find((y) => kennungSeite(y) === text(a.seite)); if (!x) throw new Error('Diese Seite gibt es nicht.'); neueVersionOeffnen(x.modul); s.onSeite(x); return `${x.titel}: neue Version …`; } },
   { id: 'ki', was: 'den KI-Modus für mich aus- oder einschalten', angaben: 'an: true oder false',
     tun: (a) => { const an = a.an !== false && a.an !== 'false'; kiModusSetzen(an); return `KI-Modus ${an ? 'an' : 'aus'}.`; } },
 ];

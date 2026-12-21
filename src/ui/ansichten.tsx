@@ -894,7 +894,7 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   const appOben = LINKS_OBEN[p.modul.id];
   const linksOben = () => <>{appOben?.()}{versionen_?.Wahl()}{aktiv() && UNTER_VERSION[p.modul.id]?.(projekt()!.id, aktiv()!.id)}</>;
   const versionen_ = bereich ? versionenBauen({
-    get titel() { return bereich!.titel; }, get versionen() { return versionen(); }, get aktiv() { return aktiv()?.id ?? null; },
+    get titel() { return bereich!.titel; }, kennung: p.modul.id, get versionen() { return versionen(); }, get aktiv() { return aktiv()?.id ?? null; },
     wege: bereich.wege, get darfAendern() { return darf('version', 'schreiben'); }, vorlagen,
     onWahl: (id) => waehleVersion(projekt()!.id, bereich!.bereich, id), onNeu: neu,
     onGueltig: (id) => ausfuehren({ objekt: 'version', art: 'aendern', objektId: id, werte: { gueltig: true } }, 'Version gültig machen'),

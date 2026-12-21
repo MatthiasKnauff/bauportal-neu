@@ -16,6 +16,7 @@ const WEGE: Record<Versionsweg, string> = { kopie: 'Aus der aktuellen Version', 
 
 export interface VersionenEinstellung {
   titel: string;
+  kennung?: string;                                            // wem die Versionen gehören (App) – für „Neue Version“ von außen
   versionen: Zeile[]; aktiv: string | null; onWahl: (id: string) => void;
   wege: Versionsweg[]; darfAendern: boolean;
   vorlagen: () => Option[];                                    // Versionen anderer Projekte
@@ -25,8 +26,13 @@ export interface VersionenEinstellung {
 }
 
 /** „Neu“ in der Menüleiste (z. B. Bauantrag: Neu → Antrag, wie bisher): öffnet „Neue Version“ der offenen Ansicht. */
-let neuDerAnsicht: (() => void) | undefined;
-export const neueVersionOeffnen = () => neuDerAnsicht?.();
+// Mit Kennung (Steuern per Satz: erst die Seite öffnen, dann „Neue Version“): ist die App noch nicht offen, merkt sich der Baustein den
+// Wunsch und öffnet das Fenster, sobald ihre Versionen stehen (21.12.2026 – statt einer festen Wartezeit von außen)
+let neuDerAnsicht: { kennung?: string; oeffnen: () => void } | undefined;
+let gewuenscht: string | undefined;
+export const neueVersionOeffnen = (kennung?: string) => {
+  if (neuDerAnsicht && (!kennung || neuDerAnsicht.kennung === kennung)) { gewuenscht = undefined; neuDerAnsicht.oeffnen(); } else gewuenscht = kennung;
+};
 
 /** Liefert die Auswahl (für links oben) und die Dialoge (einmal einhängen) – beide teilen denselben Zustand. */
 export function versionenBauen(p: VersionenEinstellung): { Wahl: () => JSX.Element; Dialoge: () => JSX.Element; oeffneNeu: () => void } {
@@ -43,8 +49,10 @@ export function versionenBauen(p: VersionenEinstellung): { Wahl: () => JSX.Eleme
   // „Aus der aktuellen“ geht nur, wenn es eine gibt; „aus anderem Projekt“ nur, wenn es Vorlagen gibt.
   const moeglich = () => p.wege.filter((w) => (w === 'kopie' ? !!p.aktiv : w === 'projekt' ? p.vorlagen().length > 0 : true));
   const oeffneNeu = () => { setName(''); setFehler(''); setVorlage(null); setWeg(moeglich()[0] ?? 'leer'); setNeu(true); };
-  neuDerAnsicht = oeffneNeu;
-  onCleanup(() => { if (neuDerAnsicht === oeffneNeu) neuDerAnsicht = undefined; });
+  const eintrag = { kennung: p.kennung, oeffnen: oeffneNeu };
+  neuDerAnsicht = eintrag;
+  if (gewuenscht && gewuenscht === p.kennung) { gewuenscht = undefined; oeffneNeu(); }
+  onCleanup(() => { if (neuDerAnsicht === eintrag) neuDerAnsicht = undefined; });
   const anlegen = () => {
     if (!name().trim()) { setFehler('Bitte einen Namen eintragen, z. B. „Startversion“ oder „nach Bauherrengespräch“'); return; }
     if (weg() === 'projekt' && !vorlage()) { setFehler('Bitte die Vorlage wählen'); return; }

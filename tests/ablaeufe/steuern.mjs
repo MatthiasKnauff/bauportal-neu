@@ -18,6 +18,7 @@ const ollama = createServer((req, res) => { let roh = ''; req.on('data', (t) => 
   if (/Benachrichtigungen/.test(anweisung)) antwort = { aktion: 'meldungen', angaben: { an: false }, erklaerung: 'Alle Benachrichtigungen für dich aus.', p: 0.9 };
   else if (/erinnere/.test(anweisung)) antwort = { aktion: 'erinnern', angaben: { titel: 'Statik nachfragen', faellig: heute, projekt }, erklaerung: 'To-do „Statik nachfragen“ für heute im Musterprojekt.', p: 0.9 };
   else if (/Mail/.test(anweisung)) antwort = { aktion: 'mail', angaben: { an: 'Muster, Niemand Unbekannt', betreff: 'Termin Baustelle', text: 'Guten Tag, wir schlagen Donnerstag vor.' }, erklaerung: 'Mail an Muster entwerfen.', p: 0.9 };
+  else if (/Version/.test(anweisung)) antwort = { aktion: 'version', angaben: { seite: /^(bauzeitenplan\.\S+): /m.exec(gefragt)?.[1] ?? '' }, erklaerung: 'Neue Version im Bauzeitenplan.', p: 0.9 };
   else if (/Meldungen/.test(anweisung)) antwort = { aktion: 'seite', angaben: { seite }, erklaerung: 'Verwaltung → Meldungen öffnen.', p: 0.9 };
   else antwort = { aktion: '', angaben: {}, erklaerung: 'Dafür gibt es keine Aktion.', p: 0 };
   res.end(JSON.stringify({ message: { content: JSON.stringify(antwort) } }));
@@ -75,6 +76,14 @@ ok(await mw.count() === 1, 'Mail-Fenster offen');
 ok(/Termin Baustelle/.test(await mw.locator('input, textarea').evaluateAll((l) => l.map((e) => e.value).join(' '))), 'Betreff und Text aus dem Vorschlag');
 ok(/Empfänger/.test(await a.locator('.hinweise').innerText()), 'Hinweis: nicht gefundene Empfänger:innen im Fenster wählen');
 await mw.getByRole('button', { name: /Abbrechen|Schließen/ }).first().click(); await a.waitForTimeout(300);
+if (await a.getByRole('dialog').count()) { const j = a.getByRole('dialog').getByRole('button', { name: /Verwerfen|Ja/ }); if (await j.count()) await j.first().click(); }
+
+// 3c) neue Version (21.12.2026): erst die Seite, dann „Neue Version“ – ohne feste Wartezeit (der Baustein merkt sich den Wunsch)
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option').first().click(); await a.waitForTimeout(300);
+d = await sagen('lege eine neue Version im Bauzeitenplan an');
+await d.getByRole('button', { name: 'Ausführen' }).click();
+ok(await a.getByRole('dialog', { name: /Neue Version/ }).waitFor({ timeout: 3000 }).then(() => true, () => false), 'Bauzeitenplan offen, Fenster „Neue Version“ da');
+await a.getByRole('dialog', { name: /Neue Version/ }).getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300);
 if (await a.getByRole('dialog').count()) { const j = a.getByRole('dialog').getByRole('button', { name: /Verwerfen|Ja/ }); if (await j.count()) await j.first().click(); }
 
 // 4) Verwerfen tut nichts
