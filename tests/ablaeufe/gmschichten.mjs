@@ -39,6 +39,22 @@ await lauf({ nutzung: 'mfh', wohnflaeche: 800, geschosszahl: 2, keller: 'wu' }, 
 p = await platte();
 ok(p.s.length === 3 && p.s.every((x) => !/5 cm|30 cm/.test(x.werte.material)), `zweiter Durchlauf: weiter 3 Schichten, die geänderten (${p.s.map((x) => x.werte.material.slice(0, 30)).join(' · ')})`);
 
+// Dach als ein Aufbau (21.12.2026): Flachdach = Stahlbetondecke + Dampfsperre + Dämmung …; Steildach = Sparren mit Zwischensparrendämmung (Gefach) + Deckung
+const dachVon = async () => { const o = await S(); const d = o.bauteil.find((x) => !x.geloescht && x.werte.version === vid && x.werte.art === 'dach' && x.werte.kennung?.startsWith('assistent:'));
+  const A = o.aufbau.find((x) => x.id === d?.werte.aufbau); return { d, A, s: o.aufbau_schicht.filter((y) => !y.geloescht && y.werte.aufbau === A?.id).sort((p, q) => p.werte.reihe - q.werte.reihe), o }; };
+await lauf({ nutzung: 'mfh', wohnflaeche: 800, geschosszahl: 2, keller: 'wu', dachform: 'flach' }, geb);
+let dd = await dachVon();
+ok(/Stahlbeton/.test(dd.s[0]?.werte.material ?? '') && dd.s.some((x) => /Dämmung|EPS/.test(x.werte.material)) && dd.s.some((x) => /Dampfsperre/.test(x.werte.material)), 'Flachdach: ein Aufbau aus Stahlbetondecke, Dampfsperre und Dämmung – ' + dd.s.map((x) => x.werte.material.split(':')[0]).join(' · '));
+ok(!dd.s.some((x) => /Entwässerung/.test(x.werte.material)), 'Flachdach: Entwässerung bleibt beim eigenen Bauteil');
+ok(dd.s.filter((x) => x.werte.teile).length === 1 && !!dd.s[0].werte.teile, 'Flachdach: nur das Tragwerk trägt Positionen (Kosten der Dämmung bleiben bei KG 363)');
+ok(dd.o.bauteil.some((x) => !x.geloescht && x.werte.version === vid && /Dämmung und Abdichtung/.test(x.werte.name)), 'Bauteil „Flachdach: Dämmung und Abdichtung“ bleibt für die Kosten');
+await lauf({ nutzung: 'mfh', wohnflaeche: 800, geschosszahl: 2, keller: 'wu', dachform: 'sattel', dach_oben: 'ausgebaut' }, geb);
+dd = await dachVon();
+const sp = dd.s.find((x) => /Sparren/.test(x.werte.material));
+ok(!!sp && !!sp.werte.gefach_baustoff && sp.werte.gefach_breite === 8 && sp.werte.gefach_abstand === 75 && /Mineralwolle/.test(dd.o.baustoff.find((b) => b.id === sp.werte.baustoff)?.werte.name ?? ''),
+  'Steildach: Sparren mit Zwischensparrendämmung als Gefach (MW, Holz 8 cm, e = 75 cm)');
+ok(dd.s.some((x) => /Deckung|Ziegel/.test(x.werte.material)) && dd.s.findIndex((x) => /Bekleidung/.test(x.werte.material)) === 0, 'Steildach: Bekleidung innen zuerst, Deckung außen – ' + dd.s.map((x) => x.werte.material.split(':')[0]).join(' · '));
+
 // Baum mit Filter (Wunsch 21.12.2026): leere Äste fallen weg – „außen“ ohne Innenwände, unter „Decke“ nichts
 await zu('Gebäudemodell'); if (await a.getByRole('button', { name: 'Projekt wählen …' }).count()) { await a.locator('.projektwahl-knopf').click(); await a.getByRole('option').first().click(); await a.waitForTimeout(800); }
 await a.locator('.platz-links .ansichten-nav').getByRole('tab', { name: /^Bauteile/ }).click(); await a.waitForTimeout(1000);

@@ -3,7 +3,7 @@
 // Option; daraus werden die Schichten des Aufbaus. Preis eines Aufbaus = Σ Faktor × Einheitspreis der Positionen (von, Mittel, bis).
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
-import { schichtAngaben } from './schichtangaben';
+import { schichtAngaben, zeichenSchicht } from './schichtangaben';
 
 export type Teil = [string, number];
 export interface Option { k: string; t: string; teile: Teil[]; std?: boolean }
@@ -96,4 +96,29 @@ export function aufbauAusVorlage(v: Werte, art: string, regel?: Record<string, R
   const { aufbau, schichten } = ausVorlage(v, d, wahl, baustoffId);
   const ks = d.schichten.map((sch, i) => sch.optionen[wahl[i]!]).filter((o) => o && o.teile.length).map((o) => optionText(o!));
   return { schluessel: `${String(v.code)}:${wahl.join('.')}`, werte: { ...aufbau, art, name: [`${String(v.code)} ${String(v.name ?? '')}`, ...ks.slice(0, 2)].join(', ') }, schichten };
+}
+
+/** Dach als ein Aufbau (Entscheidung 21.12.2026): das Tragwerk (KG 361) mit Bekleidung innen (364), Dämmung und Abdichtung bzw. Deckung (363)
+ *  in einem Aufbau – der Wärmeschutz rechnet den U-Wert mit der Dämmung. Die Kosten bleiben, wo sie sind: die dazugekommenen Schichten tragen
+ *  keine Positionen (die hängen an ihren eigenen Bauteilen), nur das Tragwerk. Dämmung zwischen Sparren oder Balken wird eine Schicht mit
+ *  Gefach (Holz, Breite und Achsmaß aus „KVH 80 × 200 mm, e ≈ 75 cm“) an der Stelle der Sparren. Reihenfolge innen → außen. */
+export interface DachTeil { lage: 'innen' | 'aussen'; titel: string; schichten: Werte[] }
+const ZWISCHEN = /zwischen/i;
+export function dachVereinen(trag: { werte: Werte; schichten: Werte[] }, teile: DachTeil[], holz: string | null): { werte: Werte; schichten: Werte[] } {
+  const ohneKosten = (s: Werte): Werte => { const { teile: _t, ...rest } = s; return rest; };
+  // nur Schichten, die man zeichnet – Entwässerung, Anschlüsse u. ä. bleiben beim eigenen Bauteil
+  const zeichnet = (s: Werte) => zeichenSchicht(String(s.material ?? '').split(':')[0]!.trim());
+  const innen = teile.filter((t) => t.lage === 'innen').flatMap((t) => t.schichten.filter(zeichnet).map(ohneKosten));
+  const aussen: Werte[] = [], gefach: Werte[] = [];
+  for (const t of teile.filter((x) => x.lage === 'aussen')) for (const s of t.schichten.filter(zeichnet)) (ZWISCHEN.test(String(s.material ?? '')) ? gefach : aussen).push(ohneKosten(s));
+  const mitte = trag.schichten.map((s) => {
+    const m = String(s.material ?? ''), q = /(\d+)\s*×\s*(\d+)\s*mm/.exec(m), e = /e\s*≈?\s*(\d+(?:,\d+)?)\s*cm/.exec(m);
+    const d = gefach.shift();
+    if (!d || !holz || !q || !/sparren|balken|kvh/i.test(m)) { if (d) gefach.unshift(d); return s; }
+    return <Werte>{ ...d, material: `${m.split(':')[0]}: ${m.split(':').slice(1).join(':').trim()} mit ${String(d.material ?? '').split(':').slice(1).join(':').trim()}`, teile: s.teile ?? null,
+      dicke: Number(d.dicke) || Number(q[2]) / 10, gefach_baustoff: holz, gefach_breite: Number(q[1]) / 10, ...(e ? { gefach_abstand: Number(e[1]!.replace(',', '.')) } : {}) };
+  });
+  const schichten = [...innen, ...mitte, ...gefach, ...aussen].map((s, i) => ({ ...s, reihe: i + 1 }));
+  const name = [String(trag.werte.name ?? '').split(',')[0], ...teile.map((t) => t.titel)].join(' + ');
+  return { werte: { ...trag.werte, name }, schichten };
 }

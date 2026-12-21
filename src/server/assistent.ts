@@ -9,7 +9,7 @@ import type { Befehl } from '../kern/befehl';
 import { KENNUNG, pruefeWerte, type Werte } from '../kern/modell';
 import { schaetzen } from '../module/gebaeudemodell/schaetzung';
 import { hausregeln, type Hausteil } from '../module/gebaeudemodell/hausregeln';
-import { aufbauAusVorlage } from '../module/gebaeudemodell/baukasten';
+import { aufbauAusVorlage, dachVereinen, type DachTeil } from '../module/gebaeudemodell/baukasten';
 import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
 import type { Benutzer } from './anmeldung';
@@ -94,6 +94,18 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
       };
       const vonBauteil = new Map(s.bauteile.map((b) => [b.schluessel, (h.vorlagen[b.schluessel] && ausBaukasten(h.vorlagen[b.schluessel]!, b.art)) || (b.aufbau ? beschreibung(b) : null)]));
       const vonTeil = new Map(h.teile.map((t) => [t.schluessel, t.vorlage ? ausBaukasten(t.vorlage, t.art, t.wahl) : null]));
+      // Dach als ein Aufbau (21.12.2026): Tragwerk mit Bekleidung innen, Dämmung, Abdichtung bzw. Deckung – Kosten bleiben an ihren Bauteilen
+      const DACH: Record<string, DachTeil['lage']> = { 'haus:dachschraege': 'innen', 'haus:dachdaemmung': 'aussen', 'haus:dachabdichtung': 'aussen', 'haus:dachdeckung': 'aussen' };
+      for (const b of s.bauteile.filter((x) => x.art === 'dach')) {
+        const k = vonBauteil.get(b.schluessel), trag = k ? aufbauten.get(k) : undefined;
+        if (!k || !trag || !trag.schichten.length) continue;
+        const dazu = h.teile.filter((t) => DACH[t.schluessel]).flatMap((t) => { const a = aufbauten.get(vonTeil.get(t.schluessel) ?? ''); return a ? [{ lage: DACH[t.schluessel]!, titel: t.name, schichten: a.schichten }] : []; });
+        if (!dazu.length) continue;
+        const v = dachVereinen(trag, dazu, bsId('bs-holz_nadel')), kennung = `${k}+dach`;
+        aufbauten.set(kennung, { kennung, werte: v.werte, schichten: v.schichten });
+        vonBauteil.set(b.schluessel, kennung);
+        if (![...vonBauteil.values(), ...vonTeil.values()].includes(k)) aufbauten.delete(k);
+      }
       const fehlen = [...new Set([...Object.values(h.vorlagen), ...h.teile.map((t) => t.vorlage)].filter((x) => x && !katalog.has(x)))];
       await abgleichen('aufbau', [...aufbauten.values()].map((a) => ({ kennung: a.kennung, werte: a.werte })), meins);
       // Schichten, die jemand am Aufbau geändert hat (Aus dem Baukasten …, KI: Vorlagen zuordnen, von Hand), bleiben, wie sie sind:

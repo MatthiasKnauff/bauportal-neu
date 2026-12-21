@@ -98,10 +98,12 @@ function baustoffIn(t: string): string | null | undefined {
 }
 
 const UNTERLAGE = rx('unterlage|sauberkeit', 'i');
+/** Eine Schicht, die man zeichnet (Beton, Dämmung, Putz …) – nicht Fugen, Anschlüsse, Entwässerung, Prüfungen. „Unterlage“ (Sauberkeitsschicht)
+ *  zählt hier mit – für die Schichtmaterialien des Katalogs (SCH_PHYS) bleibt sie außen vor. */
+export const zeichenSchicht = (schicht: string) => !SCH_NICHT.test(schicht) && (SCH_PHYS.test(schicht) || UNTERLAGE.test(schicht));
 /** Dicke (cm) und Baustoff (Kennung) einer Schicht aus Schichtname und Optionstext – null, wo nichts sicher passt. */
 export function schichtAngaben(schicht: string, text: string): { dicke: number | null; baustoff: string | null } {
-  // „Unterlage“ (Sauberkeitsschicht) zählt hier mit – für die Schichtmaterialien des Katalogs (SCH_PHYS) bleibt sie außen vor
-  if (SCH_NICHT.test(schicht) || !(SCH_PHYS.test(schicht) || UNTERLAGE.test(schicht))) return { dicke: null, baustoff: null };
+  if (!zeichenSchicht(schicht)) return { dicke: null, baustoff: null };
   const ganz = `${schicht} ${text}`;
   const r = baustoffIn(text);
   return { dicke: dickeAus(text), baustoff: r === undefined ? baustoffIn(ganz) ?? null : r };
