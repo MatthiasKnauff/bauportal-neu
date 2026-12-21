@@ -8,6 +8,8 @@ import { heuteIso } from '../kern/datum';
 import { ZUTUN_REGELN } from '../module/post/zutun';
 import { eigeneRegelSetzen } from './allesoffen';
 import { kiAn, kiFragenJson, kiModusSetzen } from './baukasten/ki';
+import { neueVersionOeffnen } from './baukasten/versionen';
+import { mailSchreiben } from './versand';
 import { regelnSichtbar } from './regeln';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { darf, ich, kontoSetzen, neueKennung } from './unterbau/api';
@@ -57,6 +59,19 @@ const AKTIONEN: Aktion[] = [
         personen: ich().id, von: ich().id } }, 'To-do');
       return `To-do „${titel}“ angelegt${text(a.faellig) ? `, fällig ${text(a.faellig)}` : ''}.`;
     } },
+  // Mail-Entwurf (21.12.2026): öffnet das Mail-Fenster mit Empfänger:innen, Betreff und Text – verschickt wird dort, nach dem Blick aus dem Büro
+  { id: 'mail', was: 'eine Mail an Kontakte entwerfen (das Mail-Fenster öffnet sich, verschickt wird dort von Hand)', angaben: 'an: Namen der Empfänger:innen, mit Komma; betreff: kurz; text: die Mail in ganzen Sätzen, freundlich und sachlich, ohne Grußformel mit Namen; projekt: Kennung aus der Liste der Projekte (leer: ohne Projekt)',
+    tun: (a) => {
+      const namen = text(a.an).split(/\s*[,;]\s*/).filter(Boolean), kontakte = lebende('kontakt');
+      const ids = namen.flatMap((n) => { const l = n.toLowerCase(), t = kontakte.filter((k) => String(k.werte.name ?? '').toLowerCase().includes(l)); return t.length === 1 ? [t[0]!.id] : []; });
+      const projekt = text(a.projekt);
+      mailSchreiben({ titel: 'Mail aus dem Satz', projekt: projekt && sicht.projekt?.[projekt] ? projekt : undefined, ids, betreff: text(a.betreff), text: text(a.text) });
+      const offen = namen.length - ids.length;
+      return `Mail-Entwurf offen${offen ? ` – ${offen} ${offen === 1 ? 'Empfänger:in' : 'Empfänger:innen'} bitte im Fenster wählen` : ''}.`;
+    } },
+  // neue Version (Gebäudemodell, Bauzeitenplan, Baukosten): die Seite öffnen und dort „Neue Version …“ – wie immer mit leer / aus der aktuellen / aus einem anderen Projekt
+  { id: 'version', was: 'eine neue Version anlegen (Gebäudemodell, Bauzeitenplan, Baukosten) – öffnet die Seite und das Fenster „Neue Version“', angaben: 'seite: Kennung einer Seite der App aus der Liste der Seiten',
+    tun: (a, s) => { const x = s.seiten.find((y) => kennungSeite(y) === text(a.seite)); if (!x) throw new Error('Diese Seite gibt es nicht.'); s.onSeite(x); setTimeout(() => neueVersionOeffnen(), 400); return `${x.titel}: neue Version …`; } },
   { id: 'ki', was: 'den KI-Modus für mich aus- oder einschalten', angaben: 'an: true oder false',
     tun: (a) => { const an = a.an !== false && a.an !== 'false'; kiModusSetzen(an); return `KI-Modus ${an ? 'an' : 'aus'}.`; } },
 ];
@@ -92,7 +107,7 @@ export function Steuern(p: { satz: string; s: Steuerung; onZu: () => void; gewae
     <Show when={kiAn()}>
       <li role="option" aria-selected={p.gewaehlt} classList={{ an: p.gewaehlt, befehl: true }} onMouseEnter={p.onWaehlen} onClick={() => { if (lage() === 'bereit') void fragen(); }}>
         <strong><span class="suche-erledigen">KI</span>{lage() === 'laeuft' ? 'Die KI überlegt …' : `Die KI fragen: „${p.satz}“`}</strong>
-        <Show when={lage() === 'bereit'}><span class="still-text klein-text">Benachrichtigungen schalten, erinnern, Seite oder Projekt öffnen – ausgeführt wird erst nach deinem Ja.</span></Show>
+        <Show when={lage() === 'bereit'}><span class="still-text klein-text">Benachrichtigungen schalten, erinnern, Mail entwerfen, neue Version, Seite oder Projekt öffnen – ausgeführt wird erst nach deinem Ja.</span></Show>
         <Show when={lage() === 'vorschlag' && v()}>{(x) => (
           <div class="steuern-vorschlag" onClick={(e) => e.stopPropagation()}>
             <span>{x().erklaerung || 'Kein Vorschlag.'}</span>

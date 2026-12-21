@@ -17,6 +17,7 @@ const ollama = createServer((req, res) => { let roh = ''; req.on('data', (t) => 
   let antwort;
   if (/Benachrichtigungen/.test(anweisung)) antwort = { aktion: 'meldungen', angaben: { an: false }, erklaerung: 'Alle Benachrichtigungen für dich aus.', p: 0.9 };
   else if (/erinnere/.test(anweisung)) antwort = { aktion: 'erinnern', angaben: { titel: 'Statik nachfragen', faellig: heute, projekt }, erklaerung: 'To-do „Statik nachfragen“ für heute im Musterprojekt.', p: 0.9 };
+  else if (/Mail/.test(anweisung)) antwort = { aktion: 'mail', angaben: { an: 'Muster, Niemand Unbekannt', betreff: 'Termin Baustelle', text: 'Guten Tag, wir schlagen Donnerstag vor.' }, erklaerung: 'Mail an Muster entwerfen.', p: 0.9 };
   else if (/Meldungen/.test(anweisung)) antwort = { aktion: 'seite', angaben: { seite }, erklaerung: 'Verwaltung → Meldungen öffnen.', p: 0.9 };
   else antwort = { aktion: '', angaben: {}, erklaerung: 'Dafür gibt es keine Aktion.', p: 0 };
   res.end(JSON.stringify({ message: { content: JSON.stringify(antwort) } }));
@@ -64,6 +65,17 @@ ok(!!todo && !!todo.werte.projekt && !!todo.werte.faellig, 'To-do mit Projekt un
 d = await sagen('zeig mir die Meldungen der Verwaltung');
 await d.getByRole('button', { name: 'Ausführen' }).click(); await a.waitForTimeout(1000);
 ok(await a.getByRole('heading', { name: 'Meldungen' }).count() >= 1, 'Verwaltung → Meldungen offen');
+
+// 3b) Mail-Entwurf: das Mail-Fenster mit Betreff und Text, verschickt wird dort
+const kontaktName = (await S()).kontakt.find((k) => !k.geloescht && k.werte.name)?.werte.name ?? 'Muster';
+d = await sagen(`schreib eine Mail an ${kontaktName} wegen Termin`);
+await d.getByRole('button', { name: 'Ausführen' }).click(); await a.waitForTimeout(800);
+const mw = a.getByRole('dialog', { name: /Mail aus dem Satz/ });
+ok(await mw.count() === 1, 'Mail-Fenster offen');
+ok(/Termin Baustelle/.test(await mw.locator('input, textarea').evaluateAll((l) => l.map((e) => e.value).join(' '))), 'Betreff und Text aus dem Vorschlag');
+ok(/Empfänger/.test(await a.locator('.hinweise').innerText()), 'Hinweis: nicht gefundene Empfänger:innen im Fenster wählen');
+await mw.getByRole('button', { name: /Abbrechen|Schließen/ }).first().click(); await a.waitForTimeout(300);
+if (await a.getByRole('dialog').count()) { const j = a.getByRole('dialog').getByRole('button', { name: /Verwerfen|Ja/ }); if (await j.count()) await j.first().click(); }
 
 // 4) Verwerfen tut nichts
 d = await sagen('schalte alle meine Benachrichtigungen ab');
