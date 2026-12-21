@@ -436,7 +436,7 @@ button.haken.an { background: var(--akzent); border-color: var(--akzent); }
 .reiter { flex: none; width: calc(34 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(12 * var(--px)) * var(--rund)); background: var(--flaeche); cursor: pointer; padding: calc(12 * var(--px)) 0; display: flex; justify-content: center; }
 .reiter span { writing-mode: vertical-rl; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 100%; }
 .reiter:hover { background: var(--still-hell); }
-.kontextmenue { position: fixed; z-index: 90; min-width: calc(220 * var(--px)); max-width: calc(100vw - calc(16 * var(--px))); background: var(--flaeche); border: 1px solid var(--rand); border-radius: var(--pop-rund); box-shadow: var(--pop-schatten); padding: calc(6 * var(--px)); display: flex; flex-direction: column; }
+.kontextmenue { position: fixed; z-index: 220; min-width: calc(220 * var(--px)); max-width: calc(100vw - calc(16 * var(--px))); background: var(--flaeche); border: 1px solid var(--rand); border-radius: var(--pop-rund); box-shadow: var(--pop-schatten); padding: calc(6 * var(--px)); display: flex; flex-direction: column; }   /* über allem, was man bedient: auch über dem Ansehen (200) und Fenstern darüber (210) – bei 90 ging das ⋯-Menü beim Skizzieren dahinter auf (21.12.2026) */
 .kontextmenue button { text-align: left; min-height: calc(34 * var(--px)); padding: calc(6 * var(--px)) calc(10 * var(--px)); line-height: 1.3; border: 0; background: transparent; border-radius: calc(calc(6 * var(--px)) * var(--rund-bedien)); cursor: pointer; }
 .kontextmenue .km-zeichen { display: inline-block; width: calc(24 * var(--px)); } .kontextmenue .km-hinweis { color: var(--text-still); font-size: calc(12 * var(--px)); margin-left: calc(4 * var(--px)); }
 .kontextmenue .km-kuerzel { float: right; color: var(--text-still); font-size: calc(12 * var(--px)); margin-left: calc(24 * var(--px)); line-height: calc(34 * var(--px)); }
@@ -4019,3 +4019,10 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 /* Gebäudemodell: Assistent und Plan auch links unter der Version und in der Gebäudekarte (21.12.2026) */
 .modell-wege { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin: calc(6 * var(--px)) 0; }
 .as-mails { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(6 * var(--px)); }
+/* Assistent als Dialog (21.12.2026): beantwortete Fragen als Verlauf – Frage links, Antwort rechts; Klick springt zurück */
+.as-verlauf { display: flex; flex-direction: column; gap: calc(6 * var(--px)); margin: calc(8 * var(--px)) 0; }
+.as-zurueck { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: calc(4 * var(--px)) calc(16 * var(--px)); width: 100%; text-align: left; font: inherit; padding: calc(8 * var(--px)) calc(12 * var(--px)); border: 1px solid var(--rand); border-radius: calc(8 * var(--px)); background: var(--flaeche); color: inherit; cursor: pointer; }
+.as-zurueck:hover { border-color: var(--akzent); }
+.as-frage { font-weight: 600; }
+.as-antwort { padding: calc(2 * var(--px)) calc(10 * var(--px)); border-radius: calc(12 * var(--px)); background: var(--akzent); color: #fff; font-size: .92em; }
+.as-jetzt { border: 2px solid var(--akzent); border-radius: calc(10 * var(--px)); padding: calc(12 * var(--px)) calc(14 * var(--px)); }

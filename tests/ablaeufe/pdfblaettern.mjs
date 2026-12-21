@@ -52,6 +52,15 @@ await a.keyboard.press('ArrowLeft'); h = await warten('dunkel'); ok(h >= 0 && h 
 await a.keyboard.press('ArrowRight'); await a.keyboard.press('ArrowRight'); await a.keyboard.press('ArrowLeft'); h = await warten('hell'); ok(h > 200, `schnell geblättert, Ende bei „B hell“ (${Math.round(h)})`);
 await a.keyboard.press('Escape'); await a.waitForTimeout(300);
 await dbl('A dunkel.pdf'); await a.locator('.ansehen').waitFor(); h = await warten('dunkel'); ok(h >= 0 && h < 60 && /A dunkel/.test(await a.locator('.ansehen').getAttribute('aria-label')), `Doppelklick „A dunkel“ direkt (${Math.round(h)})`);
-await a.keyboard.press('Escape');
+await a.keyboard.press('Escape'); await a.waitForTimeout(300);
+// Am Handy (Fehler 21.12.2026): beim Skizzieren im Ansehen tat „⋯“ nichts – das Menü ging hinter dem Ansehen auf
+await dbl('B hell.pdf'); await a.locator('.ansehen').waitFor(); await warten('hell');
+await a.setViewportSize({ width: 390, height: 800 }); await a.waitForTimeout(500);
+await a.locator('.ansehen').getByRole('button', { name: /Skizzieren/ }).click(); await a.waitForTimeout(300);
+await a.locator('.ansehen').getByRole('button', { name: 'Weitere Befehle' }).click(); await a.waitForTimeout(200);
+const oben = await a.evaluate(() => { const m = document.querySelector('.kontextmenue button'); if (!m) return false; const r = m.getBoundingClientRect();
+  return m.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); });
+ok(oben, '⋯ beim Skizzieren am Handy: Menü liegt über dem Ansehen');
+await a.keyboard.press('Escape'); await a.keyboard.press('Escape');
 ok(!fehler.length, `keine Fehler in der Seite${fehler.length ? ': ' + fehler[0] : ''}`);
 await br.close();
