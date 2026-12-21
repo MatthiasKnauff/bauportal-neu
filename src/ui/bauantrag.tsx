@@ -1153,6 +1153,7 @@ function Statistikbogen(p: Mitte): JSX.Element {
 /** Berechnungen zum Antrag (21.12.2026): BRI, Wohnflächen nach WoFlV, GRZ/GFZ mit Vollgeschossen, Stellplätze, Regenrückhaltung – aus dem
  *  Gebäudemodell (gültige Version) und den Projektdaten, auf dem Bildschirm wie im Ausdruck (Druckquelle „bauantrag.<id>“). */
 function Berechnungen(p: Mitte): JSX.Element {
+  const d = antragDaten(p);
   const daten = createMemo(() => modelldaten(holeAlle, projektId() || ''));
   const ergebnisse = createMemo(() => BERECHNUNGEN.map((b) => ({ ...b, e: b.rechnen(daten()) })));
   const [wahl, setWahl] = createSignal<string>(BERECHNUNGEN[0].id);
@@ -1168,7 +1169,11 @@ function Berechnungen(p: Mitte): JSX.Element {
           <span class="luecke" />
           <button type="button" class="knopf klein still" onClick={() => appOeffnen('gebaeudemodell', 'geschosse')}>Gebäudemodell …</button>
           <button type="button" class="knopf klein still" onClick={() => appOeffnen('projekte', 'projekte')}>Projektdaten …</button>
-          <Show when={antragVon(p)}>{(a) => <button type="button" class="knopf klein" onClick={() => druckOeffnen('bauantrag.berechnungen', a().id)}>Drucken …</button>}</Show>
+          <Show when={darf('bauantrag', 'schreiben') || antragVon(p)}><button type="button" class="knopf klein" disabled={!gm()} onClick={() => {
+            // ohne Eintrag des Antrags: anlegen wie bei der ersten Angabe (ein Schritt), dann drucken
+            let id = antragVon(p)?.id;
+            if (!id) { const fest = p.fest(); id = neueKennung(); ausfuehren({ objekt: 'bauantrag', art: 'anlegen', objektId: id, werte: { projekt: fest.projekt ?? null, version: fest.version ?? null, ev_wahl: d.vs()['antrag.ev_wahl']?.wert ?? null } }, 'Antrag anlegen'); }
+            druckOeffnen('bauantrag.berechnungen', id); }}>Drucken …</button></Show>
         </div>
         <Show when={!gm()}><p class="still-text">Kein Gebäudemodell im Projekt – die Berechnungen brauchen Geschosse (BGF, Höhe) und Räume (Fläche). Im Gebäudemodell anlegen oder den Grundriss einlesen.</p></Show>
         <div class="stb-raster">
