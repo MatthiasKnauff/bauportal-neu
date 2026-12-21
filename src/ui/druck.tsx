@@ -33,6 +33,10 @@ import { mailSchreiben } from './versand';
 import { angeheftet, druckZiel } from '../kern/skizze';
 import { LAYOUT_CSS, Layouteditor, layoutWahl } from './layouteditor';
 import { Zeichen } from './baukasten/zeichen';
+import { zahlAus } from '../module/ava/lvlesen';
+import { Portal } from 'solid-js/web';
+import { portalZiel } from './unterbau/ausserhalb';
+import { fokus } from './baukasten/fokus';
 import { kartenBedienung, kartenImBrowser, kartenQuellen, massstabSchritt } from './kartendruck';
 import type { KartenAuftrag } from '../kern/kartendruck';
 import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, Skizzenebene, strichSpeichern, stricheAendern, striche, zeigerAlsStriche, type Dabei, type Zeiger } from './baukasten/skizze';
@@ -349,13 +353,59 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
     karteOeffnen({ objekt, id, titel: `Eigenschaften · ${mm.titel} ${verweisname(objekt, id)}`.trim(),
       verborgen: mm.felder.filter((f) => f.art === 'verweis' && (f.ziel === a.objekt || f.ziel === 'projekt')).map((f) => f.name) });
   };
+  // An Ort und Stelle bearbeiten (Wunsch 21.12.2026): Kurztext, Langtext, Menge und Einheit einer Position (data-feld im Ausdruck) direkt im
+  // Blatt – das Eingabefeld liegt genau über dem Text, mit dem Wert aus den Daten (nicht dem gedruckten Text); nur der Doppelklick öffnet das
+  // Positionsfenster. Der Klick wartet deshalb kurz, ob ein Doppelklick folgt.
+  type Inline = { objekt: string; id: string; feld: Feld; text: string; links: number; oben: number; breite: number; hoehe: number; schrift: string; familie: string };
+  const [inline, setInline] = createSignal<Inline | null>(null);
+  let klickWarten: ReturnType<typeof setTimeout> | undefined;
+  const inlineOeffnen = (el: Element, objekt: string, id: string, name: string): boolean => {
+    const f = modell(objekt)?.felder.find((x) => x.name === name), z = sicht[objekt]?.[id];
+    if (!f || !z || z.geloescht || f.nurLesen || !darf(objekt, 'schreiben')) return false;
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el), w = (el as HTMLElement).offsetWidth, mass = w ? r.width / w : 1, v = z.werte[name];
+    setInline({ objekt, id, feld: f, text: v === null || v === undefined ? '' : f.art === 'zahl' ? String(v).replace('.', ',') : String(v),
+      links: r.left, oben: r.top, breite: Math.max(r.width, f.art === 'langtext' ? 240 : 60), hoehe: r.height, schrift: `${parseFloat(cs.fontSize) * mass}px`, familie: cs.fontFamily });
+    return true;
+  };
+  const inlineFertig = (text: string | null) => {
+    const x = inline(); setInline(null); if (!x || text === null) return;
+    let w: Wert = x.feld.art === 'langtext' ? text.replace(/\s+$/, '') : text.trim();
+    if (x.feld.art === 'zahl') { const n = String(w) ? zahlAus(String(w)) : null; if (String(w) && n === null) { hinweis('Bitte eine Zahl eintragen, z. B. 12,5', { art: 'fehler' }); return; } w = n; }
+    const alt = sicht[x.objekt]?.[x.id]?.werte[x.feld.name];
+    if (String(w ?? '') === String(alt ?? '')) return;
+    ausfuehren({ objekt: x.objekt, art: 'aendern', objektId: x.id, werte: { [x.feld.name]: w } }, x.feld.titel);
+  };
+  let inlineEl: HTMLInputElement | HTMLTextAreaElement | undefined;
+  // Esc verwirft nur die Eingabe – vor dem Fenster drumherum (das hört schon am window, wie beim gewählten Wert oben)
+  createEffect(() => { if (!inline()) return; const esc = (ev: KeyboardEvent) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); inlineFertig(null); } };
+    addEventListener('keydown', esc, true); onCleanup(() => removeEventListener('keydown', esc, true)); });
+  // das Eingabefeld über dem Text: Enter übernimmt (im Langtext Strg+Enter), Esc verwirft, Verlassen übernimmt
+  const inlineEingabe = () => <Show when={inline()} keyed>{(x) => {
+    const stil = { position: 'fixed', left: `${x.links}px`, top: `${x.oben}px`, width: `${x.breite}px`, 'min-height': `${x.hoehe}px`, 'font-size': x.schrift, 'font-family': x.familie } as JSX.CSSProperties;
+    const taste = (e: KeyboardEvent) => { if (e.key === 'Enter' && (x.feld.art !== 'langtext' || e.ctrlKey || e.metaKey)) { e.preventDefault(); inlineFertig((e.currentTarget as HTMLInputElement).value); } };
+    return <Portal mount={portalZiel()}>{x.feld.art === 'langtext'
+      ? <textarea ref={(el) => { inlineEl = el; fokus(el); }} class="druck-inline" style={{ ...stil, height: `${Math.max(x.hoehe, 60)}px` }} aria-label={x.feld.titel} value={x.text} onKeyDown={taste} onBlur={(e) => inlineFertig(e.currentTarget.value)} />
+      : <input ref={(el) => { inlineEl = el; fokus(el, () => el.select()); }} class="druck-inline" style={stil} aria-label={x.feld.titel} value={x.text} onKeyDown={taste} onBlur={(e) => inlineFertig(e.currentTarget.value)} />}</Portal>;
+  }}</Show>;
+  const doppelt = (ev: MouseEvent) => {
+    if (modus() !== 'ansehen' || !einzeln) return;
+    clearTimeout(klickWarten); setInline(null);
+    const eintrag = (ev.composedPath()[0] as Element | undefined)?.closest?.('[data-ziel]:not([data-ziel="blatt"])');
+    if (eintrag) { const [objekt, id] = eintrag.getAttribute('data-ziel')!.split(':') as [string, string]; if (sicht[objekt]?.[id]) eintragOeffnen(objekt, id); }
+  };
   const klick = (ev: MouseEvent) => {
     if (modus() !== 'ansehen') return;
     const start = ev.composedPath()[0] as Element | undefined;
     const wert = einzeln ? start?.closest?.('[data-wert]') : null;
     if (wert) { wertOeffnen(wert.getAttribute('data-wert')!); return; }
     const eintrag = einzeln ? start?.closest?.('[data-ziel]:not([data-ziel="blatt"])') : null;
-    if (eintrag) { const [objekt, id] = eintrag.getAttribute('data-ziel')!.split(':') as [string, string]; if (sicht[objekt]?.[id]) { eintragOeffnen(objekt, id); return; } }
+    if (eintrag) {
+      const [objekt, id] = eintrag.getAttribute('data-ziel')!.split(':') as [string, string];
+      const feld = start?.closest?.('[data-feld]');
+      clearTimeout(klickWarten);
+      if (feld && ev.detail < 2 && eintrag.contains(feld)) klickWarten = setTimeout(() => inlineOeffnen(feld, objekt, id, feld.getAttribute('data-feld')!), 250);
+      if (sicht[objekt]?.[id]) return;
+    }
     if (!einstellen()) return;
     const st = start?.closest?.('[data-stelle]');
     if (st) setStelle(st.getAttribute('data-stelle') ?? 'seite');
@@ -420,7 +470,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
     einladen={() => skizzeEinladen({ ziel, projekt: projektId(), name: `${a.titel}${objektname(m, sicht[a.objekt]?.[p.objekt]?.werte ?? {}) ? ` ${objektname(m, sicht[a.objekt]?.[p.objekt]?.werte ?? {})}` : ''}` })}
     mehr={() => arten().filter((x) => x.wert !== 'skizzieren').map((x) => ({ titel: x.titel, tun: () => setModus(x.wert as 'ansehen') }))} imFluss={handySkizze()} />;
   if (p.eingebettet) return (
-    <div class="druck druck-eingebettet"><div class="druck-blatt" onClick={klick}><div class="druck-blatt-kasten"><div ref={blatt} class="druck-blatt-wurzel" /></div></div></div>
+    <div class="druck druck-eingebettet"><div class="druck-blatt" onClick={klick} onDblClick={doppelt} onScroll={() => { if (inline()) inlineFertig(inlineEl?.value ?? null); }}><div class="druck-blatt-kasten"><div ref={blatt} class="druck-blatt-wurzel" /></div></div>{inlineEingabe()}</div>
   );
   return (
     <Dialog titel={`${a.titel}${p.mehrere ? ` – ${p.mehrere.length} in einem PDF, Vorschau des ersten` : handySkizze() ? ' – Skizzieren' : ' – Druckvorschau'}`} gross onAbbrechen={schliessen}
@@ -430,12 +480,13 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
         <Show when={p.unterschreiben?.length && modus() === 'ansehen' && skizzierbar && darf('skizzenstrich', 'schreiben')}><button class="knopf" onClick={() => setModus('skizzieren')}>Unterschreiben</button></Show>
         <Show when={a.rolle && !p.mehrere}><button class="knopf" disabled={laeuft() || !daten() || test()} title={test() ? 'Der Testserver darf den Dateiserver nur lesen – ablegen geht auf dem Produktivserver' : ''} onClick={ablegen}>Im Projektordner ablegen</button></Show><Show when={a.signieren && einzeln && projektId() && signMeAn()}><button class="knopf" disabled={laeuft() || !daten()} title="Qualifiziert unterschreiben bei sign-me – danach per Mail senden" onClick={() => setSignieren(true)}>✍ Unterschreiben …</button></Show><Show when={projektId() && !p.mehrere && !a.verzeichnis}><button class="knopf" disabled={laeuft() || !daten()} onClick={perMail}>Per Mail senden …</button></Show><button class="knopf" disabled={laeuft() || !daten()} onClick={pdf}>PDF herunterladen</button><button class="knopf haupt" disabled={laeuft() || !daten()} onClick={drucken}>{laeuft() ? 'PDF wird erzeugt …' : 'Drucken'}</button></>}>
       <div class="druck" classList={{ 'skizze-vollbild': handySkizze() }}>
-        <div class="druck-blatt" onClick={klick}><div class="druck-blatt-kasten"><div ref={blatt} class="druck-blatt-wurzel" />
+        <div class="druck-blatt" onClick={klick} onDblClick={doppelt} onScroll={() => { if (inline()) inlineFertig(inlineEl?.value ?? null); }}><div class="druck-blatt-kasten"><div ref={blatt} class="druck-blatt-wurzel" />
           {/* Skizzieren: eine eigene Ebene über dem Blatt – das Blatt wird beim Zeichnen nie neu aufgebaut; Maße in mm des Blatts */}
           <Show when={einzeln && skizzierbar}><Skizzenebene an={() => modus() === 'skizzieren'} werkzeug={werkzeug} striche={() => skizze().map((x) => ({ ...x, gewaehlt: !!x.id && auswahl().has(x.id) }))}
             zeiger={() => zeigerAlsStriche(mit()?.zeiger() ?? [], 1.4)} stand={gezeichnet} jePx={jePx} dicke={0.6}
             onStrich={(anker, s) => { strichSpeichern(projektId(), ziel, anker, s); setWerkzeug(nachStrich(werkzeug())); }} onAendern={stricheAendern} onZeigen={(anker, x, y, entwurf) => mit()?.zeigen(anker, x, y, entwurf)} /></Show>
         </div></div>
+        {inlineEingabe()}
         <Show when={handySkizze()}>{werkzeugleiste()}</Show>
         <Show when={!handySkizze() && (einzeln || einstellen() || (p.umfaenge?.length ?? 0) > 1 || teile.length)}>
           {/* am Handy (schmal) zugeklappt: unten nur die Leiste Ansehen · Skizzieren · Layout (beim Skizzieren dazu die Werkzeuge) – das Blatt bleibt frei */}

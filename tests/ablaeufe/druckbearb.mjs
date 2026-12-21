@@ -40,8 +40,23 @@ ok(/gilt für das Projekt/.test(await r0.innerText()), 'Projektwert: Feld des Pr
 // Esc: zurück zu den Einstellungen, die Druckvorschau bleibt
 await r0.locator('.karte input').first().focus(); await a.keyboard.press('Escape'); await a.waitForTimeout(300);
 ok(await d.locator('.druck-wert').count() === 0 && await d.isVisible(), 'Esc: zurück, die Druckvorschau bleibt');
-// Position: ihre Eigenschaften
-await d.locator(`[data-ziel="lv_position:${pos}"]`).first().click();
+// An Ort und Stelle bearbeiten (Wunsch 21.12.2026): Klick auf Kurztext, Menge, Einheit, Langtext → Eingabe genau darüber, Enter übernimmt
+const zeile = d.locator(`[data-ziel="lv_position:${pos}"]`).first();
+await zeile.locator('[data-feld="kurztext"]').click(); await a.waitForTimeout(450);
+const ein = a.locator('.druck-inline');
+ok(await ein.count() === 1 && await ein.inputValue() === 'Probeposition', 'Klick auf den Kurztext: Eingabe an Ort und Stelle mit dem Wert');
+{ const r1 = await zeile.locator('[data-feld="kurztext"]').boundingBox(), r2 = await ein.boundingBox(); ok(Math.abs(r1.x - r2.x) < 4 && Math.abs(r1.y - r2.y) < 4, 'die Eingabe liegt genau über dem Text'); }
+await ein.fill('Probeposition geändert'); await ein.press('Enter'); await a.waitForTimeout(900);
+ok(await ein.count() === 0 && /Probeposition geändert/.test(await zeile.innerText()), 'Enter übernimmt – die Vorschau zeigt den neuen Kurztext');
+await zeile.locator('[data-feld="menge"]').click(); await a.waitForTimeout(450);
+await ein.fill('3,5'); await ein.press('Enter'); await a.waitForTimeout(900);
+ok(/3,5/.test(await zeile.locator('[data-feld="menge"]').innerText()), 'Menge an Ort und Stelle: 3,5');
+await zeile.locator('[data-feld="einheit"]').click(); await a.waitForTimeout(450);
+await ein.fill('m²'); await ein.press('Escape'); await a.waitForTimeout(500);
+ok(/St/.test(await zeile.locator('[data-feld="einheit"]').innerText()), 'Esc verwirft');
+ok(await a.getByRole('dialog', { name: /Eigenschaften/ }).count() === 0, 'ein Klick öffnet kein Positionsfenster');
+// Position: ihre Eigenschaften – nur mit Doppelklick
+await zeile.locator('.oz').dblclick();
 const f = a.getByRole('dialog', { name: /Eigenschaften/ }); await f.waitFor();
 ok(await f.isVisible() && await f.locator('.blaetter-pfeil').count() === 2, 'Position öffnet dasselbe Fenster wie aus der Tabelle (schwebend, mit ↑ ↓)');
 ok(await f.evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + 20)?.closest('.schwebefenster') === el; }), '… und liegt über der Druckvorschau');

@@ -4032,3 +4032,5 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 /* Auswahl in der Tabellenzelle (21.12.2026): kleiner Knopf ▾ in der angeklickten Zelle, die Liste öffnet in der Zelle */
 .zelle-wahl { float: right; border: 0; background: transparent; color: var(--text-still); padding: 0 calc(2 * var(--px)); min-height: 0; line-height: 1; cursor: pointer; }
 .zelle-wahl:hover { color: var(--text); }
+/* Druckvorschau: an Ort und Stelle bearbeiten (21.12.2026) – das Feld liegt genau über dem Text im Blatt */
+.druck-inline { z-index: 240; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid var(--akzent); border-radius: 2px; background: #fff; color: #000; line-height: 1.3; resize: vertical; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }

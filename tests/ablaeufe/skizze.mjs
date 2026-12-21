@@ -79,7 +79,7 @@ await a.waitForTimeout(1000);
 
 // in „Ansehen“: im Ausdruck selbst wird nichts bearbeitet – ein Eintrag öffnet seine Eigenschaften als Fenster (wie bisher, druckbearb.mjs), eine Überschrift die Druckeinstellungen
 await d.getByRole('radio', { name: 'Ansehen' }).click(); await a.waitForTimeout(300);
-await a.evaluate(() => { const w = document.querySelector('.druck-blatt-wurzel').shadowRoot; (w.querySelector('[data-ziel]:not([data-ziel="blatt"])') ?? w.querySelector('.seite')).dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); });
+await a.evaluate(() => { const w = document.querySelector('.druck-blatt-wurzel').shadowRoot; (w.querySelector('[data-ziel]:not([data-ziel="blatt"])') ?? w.querySelector('.seite')).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true })); });   // nur der Doppelklick öffnet (21.12.2026)
 await a.waitForTimeout(400);
 ok(await d.locator('.detailkarte, [contenteditable]').count() === 0 && await a.evaluate(() => !document.querySelector('.druck-blatt-wurzel').shadowRoot.querySelector('[data-feld], [contenteditable]')), 'nichts zum Bearbeiten im Ausdruck');
 { const f = a.locator('.fenster', { hasText: /^Eigenschaften · Eintrag/ }); ok(await f.count() === 1, 'ein Eintrag öffnet seine Eigenschaften'); await f.getByRole('button', { name: 'Abbrechen' }).click(); await a.waitForTimeout(300); }
