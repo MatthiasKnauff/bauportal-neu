@@ -1137,8 +1137,8 @@ function Statistikbogen(p: Mitte): JSX.Element {
               <Show when={!eigen()[f.nr] && vor()[f.nr]}>{(v) => <p class="still-text klein-text">Grau: Vorschlag aus {v().herkunft} – gilt, bis du etwas anderes wählst.</p>}</Show>
               <Show when={kiAn(projektId() || undefined) && !gesperrt()}>
                 <div class="stb-ki">
-                  <Show when={ki()} fallback={<button type="button" class="knopf klein" onClick={() => void kiFragen(f)}>✨ KI fragen</button>}>{(k) => {
-                    const x = k(); if (x === 'laeuft') return <span class="still-text">Die KI überlegt …</span>;
+                  <Show when={ki()} keyed fallback={<button type="button" class="knopf klein" onClick={() => void kiFragen(f)}>✨ KI fragen</button>}>{(x) => {
+                    if (x === 'laeuft') return <span class="still-text">Die KI überlegt …</span>;
                     if (x.nr !== f.nr) return <button type="button" class="knopf klein" onClick={() => void kiFragen(f)}>✨ KI fragen</button>;
                     return <div class="stb-ki-antwort"><b>Vorschlag der KI: {x.wert ? antwortText(f, x.wert) : 'keine sichere Antwort'}</b><span>{x.begruendung}</span>
                       <div class="stb-knoepfe"><button type="button" class="knopf klein still" onClick={() => setKi(null)}>Verwerfen</button>
