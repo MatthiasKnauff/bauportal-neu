@@ -133,7 +133,7 @@ const feld = (name: string) => modell('kostenermittlung').felder.find((f) => f.n
 const EXCEL_NAME: Feld = { name: 'name', titel: 'Bezeichnung', art: 'text' }, EXCEL_KG: Feld = { name: 'kg', titel: 'Kostengruppe', art: 'text' };
 
 /** Zahl der Kostenermittlung als Eingabe (Baustein Feld), grau die Vorgabe. */
-function Zahl(p: { d: Daten; name: 'risiko' | 'nk' | 'nk_fest' | 'mwst' | 'rate'; titel: string }) {
+function Zahl(p: { d: Daten; name: 'risiko' | 'nk' | 'nk_fest' | 'mwst' | 'rate' | 'be' | 'be_min'; titel: string }) {
   return <span class="kos-zahl"><FeldEingabe feld={feld(p.name)} ohneBeschriftung gesperrt={!p.d.schreiben()} wert={(p.d.ke()?.werte[p.name] ?? null) as Wert}
     erbe={p.name === 'nk_fest' ? undefined : { wert: p.d.e()[p.name], von: 'Vorgabe' }} onWert={(w) => p.d.eintragen(p.name, w)} /></span>;
 }
@@ -145,6 +145,7 @@ function Kosten(p: { d: Daten }) {
       <tbody>
         <tr><td>Bauteile KG 300</td><td /><td class="z">{euro0(c().kg300)}</td></tr>
         <tr><td>Bauteile KG 400</td><td /><td class="z">{euro0(c().kg400)}</td></tr>
+        <Show when={c().be}><tr><td>darin Baustelleneinrichtung</td><td><Zahl d={p.d} name="be" titel="Baustelleneinrichtung" /> %, mindestens <Zahl d={p.d} name="be_min" titel="Baustelleneinrichtung mindestens" /> €</td><td class="z">{euro0(c().be)}</td></tr></Show>
         <Show when={c().extra}><tr><td>weitere Kostengruppen</td><td /><td class="z">{euro0(c().extra)}</td></tr></Show>
         <tr><td>Unvorhergesehenes</td><td><Zahl d={p.d} name="risiko" titel="Unvorhergesehenes" /> %</td><td class="z">{euro0(c().risiko)}</td></tr>
         <tr><td>Baunebenkosten KG 700</td><td><Show when={p.d.e().nk_fest == null && !p.d.ergebnis().zeilen.some((z) => z.kg[0] === '7')}><Zahl d={p.d} name="nk" titel="Baunebenkosten" /> % oder </Show><Zahl d={p.d} name="nk_fest" titel="Baunebenkosten fest" /> €</td><td class="z">{euro0(c().nk)}</td></tr>

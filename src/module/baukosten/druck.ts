@@ -25,7 +25,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
       const c = ergebnis(hole, e), s = einstellungen(e.werte), st = STUFEN.find((x) => x.wert === s.stufe)?.titel ?? '';
       const z = (t: string, v: number) => ({ zellen: [t, euro0(v)] });
       return [{ titel: st, spalten: [{ titel: 'Kostengruppe' }, { titel: 'Betrag', rechts: true }], zeilen: [
-        z('300 Bauwerk – Baukonstruktionen', c.kg300), z('400 Bauwerk – Technische Anlagen', c.kg400), ...(c.extra ? [z('weitere Kostengruppen', c.extra)] : []),
+        z('300 Bauwerk – Baukonstruktionen', c.kg300), ...(c.be ? [z(`darin Baustelleneinrichtung (${zahl(s.be)} %)`, c.be)] : []), z('400 Bauwerk – Technische Anlagen', c.kg400), ...(c.extra ? [z('weitere Kostengruppen', c.extra)] : []),
         z(`Unvorhergesehenes (${zahl(s.risiko)} %)`, c.risiko), z(s.nk_fest != null ? '700 Baunebenkosten (fest)' : `700 Baunebenkosten (${zahl(s.nk)} %)`, c.nk),
         z('Summe netto', c.total), z(`Umsatzsteuer (${zahl(s.mwst)} %)`, c.mwst), z('Summe brutto', c.brutto)] }];
     },

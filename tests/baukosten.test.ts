@@ -27,14 +27,26 @@ test('Kostenzeilen wie bisher: je Bauteil Menge × Preis des Aufbaus (× Faktor)
 
 test('Summen: Unvorhergesehenes, Baunebenkosten in % oder fest, Umsatzsteuer, DIN 276', () => {
   const z = kostenzeilen(modellZeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1), { b2: { ep: 50 } });
-  const e = einstellungen({});
+  const e = einstellungen({ be: 0, be_min: 0 });   // Baustelleneinrichtung als Zuschlag: eigener Test unten
   assert.deepEqual([e.stufe, e.risiko, e.nk, e.mwst], ['berechnung', 10, 20, 19]);
   const r = rechnen(z, e);
   assert.deepEqual([r.kg300, r.extra, r.risiko, r.nk, r.total], [12000, 500, 1250, 2750, 16500]);
   assert.equal(r.brutto, 19635);
   assert.deepEqual(r.kg2, { 330: 12000 });
   assert.deepEqual(r.kg1, { 300: 12000 });
-  assert.equal(rechnen(z, einstellungen({ nk_fest: 1000, risiko: 0 })).total, 13500);
+  assert.equal(rechnen(z, einstellungen({ nk_fest: 1000, risiko: 0, be: 0, be_min: 0 })).total, 13500);
+});
+
+// Baustelleneinrichtung als Zuschlag (21.12.2026): 4 % von KG 300 + 400, mindestens 1.000 € – nur ohne Bauteil der KG 391 und nicht bei Excel-Listen
+test('Baustelleneinrichtung: Zuschlag in % mit Mindestbetrag, nur ohne eigenes Bauteil', () => {
+  const zeile = (kg: string, betrag: number, art = 'wand') => ({ schluessel: kg + betrag, art, kg, aufbau: '', element: '', name: '', einheit: 'psch', menge: 1, ep: betrag, epVon: null, epBis: null, quelle: 'hand' as const, mengeModell: 1, handMenge: false, epModell: betrag, handEp: false, betrag });
+  const e = einstellungen({});
+  assert.deepEqual([e.be, e.be_min], [4, 1000]);
+  const r = rechnen([zeile('353', 60000), zeile('444', 40000)], e);
+  assert.deepEqual([r.be, r.kg300, r.kg2['390'], r.bauwerk], [4000, 64000, 4000, 104000]);
+  assert.equal(rechnen([zeile('353', 10000)], e).be, 1000, 'Mindestbetrag');
+  assert.equal(rechnen([zeile('353', 60000), zeile('391', 2000)], e).be, 0, 'mit Bauteil der KG 391 kein Zuschlag');
+  assert.equal(rechnen([zeile('353', 60000, 'excel')], e).be, 0, 'Excel-Kostenliste ohne Zuschlag');
 });
 
 test('Genauigkeit: Band um die Summe, Ampel nach dem Ziel der Stufe, Offenes in „besser“', () => {
@@ -75,8 +87,8 @@ test('Stand festhalten (wie bisher): lesen, Änderung im Modell erkennen; Bereic
 });
 
 test('Excel wie bisher: Kostengruppen 1./2./3. Ebene mit Summen, darunter die Bauteile, am Ende Zuschläge und Summen', () => {
-  const c = rechnen(kostenzeilen(modellZeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1), { b2: { ep: 50 } }), einstellungen({}));
-  const t = kostenTabelle(c, einstellungen({}), (k) => ({ '300': 'Bauwerk', '330': 'Außenwände', '331': 'Tragende Außenwände' }[k] ?? ''), { projekt: 'M-1 Haus', stufe: 'Kostenberechnung', stand: '02.12.2026' });
+  const c = rechnen(kostenzeilen(modellZeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1), { b2: { ep: 50 } }), einstellungen({ be: 0, be_min: 0 }));
+  const t = kostenTabelle(c, einstellungen({ be: 0, be_min: 0 }), (k) => ({ '300': 'Bauwerk', '330': 'Außenwände', '331': 'Tragende Außenwände' }[k] ?? ''), { projekt: 'M-1 Haus', stufe: 'Kostenberechnung', stand: '02.12.2026' });
   assert.deepEqual(t[0], ['KG', 'Bezeichnung', 'Menge', 'Einheit', 'EP in €', 'Betrag in €']);
   assert.deepEqual(t.slice(1, 5).map((z) => [z[0], z[1], z[5]]), [['300', 'Bauwerk', 12000], ['330', 'Außenwände', 12000], ['331', 'Tragende Außenwände', 12000], [null, 'Außenwand EG – AW Mauerwerk', 12000]]);
   assert.ok(t.some((z) => z[1] === 'Summe brutto' && z[5] === 19635));

@@ -13,7 +13,7 @@ export function kostenTabelle(c: Ergebnis, e: Einstellungen, kgName: (nr: string
   const mitKg = c.zeilen.filter((z) => /^\d{3}/.test(z.kg)), ohne = c.zeilen.filter((z) => !/^\d{3}/.test(z.kg));
   const sortiert = <T extends string>(m: Map<T, Kostenzeile[]>) => [...m].sort((a, b) => a[0].localeCompare(b[0]));
   for (const [k1, z1] of sortiert(gruppe(mitKg, (x) => `${x.kg[0]}00`))) {
-    aus.push([k1, kgName(k1), null, null, null, summe(z1)]);
+    aus.push([k1, kgName(k1), null, null, null, rund2(summe(z1) + (k1 === '300' ? c.be : 0))]);
     for (const [k2, z2] of sortiert(gruppe(z1, (x) => `${x.kg.slice(0, 2)}0`))) {
       if (k2 !== k1) aus.push([k2, kgName(k2), null, null, null, summe(z2)]);
       for (const [k3, z3] of sortiert(gruppe(z2, (x) => x.kg.slice(0, 3)))) {
@@ -21,6 +21,7 @@ export function kostenTabelle(c: Ergebnis, e: Einstellungen, kgName: (nr: string
         for (const z of z3) aus.push([null, [z.name, z.aufbau].filter(Boolean).join(' – '), rund2(z.menge), z.einheit, z.ep, z.ep == null ? null : z.betrag]);
       }
     }
+    if (k1 === '300' && c.be) aus.push(['391', `Baustelleneinrichtung (Zuschlag ${e.be} %, mindestens ${e.be_min} €)`, null, null, null, c.be]);
   }
   if (ohne.length) { aus.push([null, 'ohne Kostengruppe', null, null, null, summe(ohne)]); for (const z of ohne) aus.push([null, [z.name, z.aufbau].filter(Boolean).join(' – '), rund2(z.menge), z.einheit, z.ep, z.ep == null ? null : z.betrag]); }
   aus.push([], [null, `Unvorhergesehenes (${e.risiko} %)`, null, null, null, c.risiko], ['700', e.nk_fest != null ? 'Baunebenkosten (fest)' : `Baunebenkosten (${e.nk} %)`, null, null, null, c.nk],

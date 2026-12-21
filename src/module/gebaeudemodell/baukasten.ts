@@ -86,8 +86,11 @@ export function aufbauPreis(aufbau: E, schichten: E[], positionen: Record<string
 }
 
 /** Aufbau aus einer Vorlage: je Schicht die übliche Option, oder die, deren Text zur Regel passt (z. B. Rollladen statt Raffstore). */
-export function aufbauAusVorlage(v: Werte, art: string, regel?: Record<string, RegExp>, baustoffId?: (kennung: string) => string | null) {
-  const d = vorlageLesen(v.aufbau), wahl = standardWahl(d);
+/** Schicht, die eine Regel vor die Schichten der Vorlage setzt (z. B. Höhenausgleich im Bestand unter dem neuen Estrich, 21.12.2026). */
+export interface Zusatzschicht { name: string; text: string; teile: Teil[] }
+export function aufbauAusVorlage(v: Werte, art: string, regel?: Record<string, RegExp>, baustoffId?: (kennung: string) => string | null, davor: Zusatzschicht[] = []) {
+  const d0 = vorlageLesen(v.aufbau), d: VorlageDaten = { ...d0, schichten: [...davor.map((z) => ({ name: z.name, optionen: [{ k: '', t: z.text, teile: z.teile, std: true }] })), ...d0.schichten] };
+  const wahl = standardWahl(d);
   d.schichten.forEach((sch, i) => {
     const r = regel?.[sch.name];
     const j = r ? sch.optionen.findIndex((o) => r.test(o.k) || r.test(o.t)) : -1;
@@ -95,7 +98,7 @@ export function aufbauAusVorlage(v: Werte, art: string, regel?: Record<string, R
   });
   const { aufbau, schichten } = ausVorlage(v, d, wahl, baustoffId);
   const ks = d.schichten.map((sch, i) => sch.optionen[wahl[i]!]).filter((o) => o && o.teile.length).map((o) => optionText(o!));
-  return { schluessel: `${String(v.code)}:${wahl.join('.')}`, werte: { ...aufbau, art, name: [`${String(v.code)} ${String(v.name ?? '')}`, ...ks.slice(0, 2)].join(', ') }, schichten };
+  return { schluessel: `${String(v.code)}:${davor.map((z) => z.teile.map((t) => t[0]).join('+')).join('|')}${davor.length ? ':' : ''}${wahl.join('.')}`, werte: { ...aufbau, art, name: [`${String(v.code)} ${String(v.name ?? '')}`, ...ks.slice(0, 2)].join(', ') }, schichten };
 }
 
 /** Dach als ein Aufbau (Entscheidung 21.12.2026): das Tragwerk (KG 361) mit Bekleidung innen (364), Dämmung und Abdichtung bzw. Deckung (363)

@@ -23,6 +23,8 @@ export const kostenermittlung: ObjektModell = {
     ...basis,
     { name: 'stufe', titel: 'Stufe', art: 'auswahl', optionen: STUFEN, gruppe: 'Kostenermittlung' },
     { name: 'risiko', titel: 'Unvorhergesehenes in %', art: 'zahl', kartenBreite: 2, gruppe: 'Zuschläge' },
+    { name: 'be', titel: 'Baustelleneinrichtung in % (ohne eigenes Bauteil)', art: 'zahl', kartenBreite: 2, gruppe: 'Zuschläge' },
+    { name: 'be_min', titel: 'Baustelleneinrichtung mindestens in €', art: 'zahl', kartenBreite: 2, gruppe: 'Zuschläge' },
     { name: 'nk', titel: 'Baunebenkosten KG 700 in %', art: 'zahl', kartenBreite: 2, gruppe: 'Zuschläge' },
     { name: 'nk_fest', titel: 'Baunebenkosten fest in €', art: 'zahl', kartenBreite: 2, gruppe: 'Zuschläge' },
     { name: 'mwst', titel: 'Umsatzsteuer in %', art: 'zahl', kartenBreite: 2, gruppe: 'Zuschläge' },

@@ -58,10 +58,12 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
     let teileNeu = 0;
     // der Anbau trägt seine eigenen Angaben (21.12.2026) – leer heißt am Gebäudeteil „wie das Hauptgebäude“
     const aw = { ...bisher, ...werte } as Werte;
-    const anbauWerte = Object.fromEntries(([['wohnflaeche', aw.anbau_flaeche], ['geschosszahl', aw.anbau_geschosse], ['keller', aw.anbau_keller], ['dachform', aw.anbau_dachform]] as [string, unknown][]).filter(([, w]) => w != null && w !== ''));
+    const nurDa = (l: [string, unknown][]) => Object.fromEntries(l.filter(([, w]) => w != null && w !== ''));
+    const anbauWerte = nurDa([['wohnflaeche', aw.anbau_flaeche], ['geschosszahl', aw.anbau_geschosse], ['keller', aw.anbau_keller], ['dachform', aw.anbau_dachform]]);
+    const aufstockungWerte = nurDa([['wohnflaeche', aw.aufstockung_flaeche], ['geschosszahl', aw.aufstockung_geschosse], ['tragwerk', aw.aufstockung_bauweise], ['dachform', aw.aufstockung_dachform], ['keller', 'ohne']]);
     for (const [lage, name] of [['anbau', 'Anbau'], ['aufstockung', 'Aufstockung']] as const) {
       if (!massnahmen.includes(lage) || teile.some((t) => t.lage === lage)) continue;
-      vorweg.push({ id: randomUUID(), objekt: 'gebaeudeteil', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, gebaeude: id, name, lage, reihe: ++reihe, ...(lage === 'anbau' ? anbauWerte : {}) } });
+      vorweg.push({ id: randomUUID(), objekt: 'gebaeudeteil', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, gebaeude: id, name, lage, reihe: ++reihe, ...(lage === 'anbau' ? anbauWerte : aufstockungWerte) } });
       teileNeu++;
     }
 
@@ -85,10 +87,10 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
       // des Hauses (Baugrube, Ausbau, Treppen, Gerüst, Technik …). Ohne Baukasten im Katalog wie bisher: Aufbau nur mit Beschreibung.
       const aufbauten = new Map<string, { kennung: string; werte: Werte; schichten: Werte[] }>();
       const bsId = await baustoffNachKennung(c);
-      const ausBaukasten = (code: string, art: string, regel?: Hausteil['wahl']) => {
+      const ausBaukasten = (code: string, art: string, regel?: Hausteil['wahl'], davor?: Hausteil['davor']) => {
         const v = katalog.get(code);
         if (!v) return null;
-        const a = aufbauAusVorlage(v, art, regel, bsId), kennung = `${vor}vorlage:${a.schluessel}`;
+        const a = aufbauAusVorlage(v, art, regel, bsId, davor), kennung = `${vor}vorlage:${a.schluessel}`;
         if (!aufbauten.has(kennung)) aufbauten.set(kennung, { kennung, werte: a.werte, schichten: a.schichten });
         return kennung;
       };
@@ -98,7 +100,7 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
         return kennung;
       };
       const vonBauteil = new Map(sg.bauteile.map((b) => [b.schluessel, (h.vorlagen[b.schluessel] && ausBaukasten(h.vorlagen[b.schluessel]!, b.art)) || (b.aufbau ? beschreibung(b) : null)]));
-      const vonTeil = new Map(h.teile.map((t) => [t.schluessel, t.vorlage ? ausBaukasten(t.vorlage, t.art, t.wahl) : null]));
+      const vonTeil = new Map(h.teile.map((t) => [t.schluessel, t.vorlage ? ausBaukasten(t.vorlage, t.art, t.wahl, t.davor) : null]));
       // Dach als ein Aufbau (21.12.2026): Tragwerk mit Bekleidung innen, Dämmung, Abdichtung bzw. Deckung – Kosten bleiben an ihren Bauteilen
       const DACH: Record<string, DachTeil['lage']> = { 'haus:dachschraege': 'innen', 'haus:dachdaemmung': 'aussen', 'haus:dachabdichtung': 'aussen', 'haus:dachdeckung': 'aussen' };
       for (const b of sg.bauteile.filter((x) => x.art === 'dach' && !bestand.has(x.schluessel))) {
@@ -126,11 +128,11 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
       const aufbauVon = (k: string | null | undefined) => (k && ort.aufbau!.get(k)) || null;
       await abgleichen('bauteil', [
         ...sg.bauteile.map((b) => ({ kennung: vor + b.schluessel, werte: () => ({
-          name: b.name, zustand: bestand.has(b.schluessel) ? 'bestand' : '', art: b.art, lage: b.lage, menge: b.menge, einheit: b.einheit, aufbau: aufbauVon(vonBauteil.get(b.schluessel)),
+          name: b.name, zustand: bestand.has(b.schluessel) ? 'bestand' : '', zuschlag: h.zuschlag[b.schluessel] ?? null, art: b.art, lage: b.lage, menge: b.menge, einheit: b.einheit, aufbau: aufbauVon(vonBauteil.get(b.schluessel)),
           kostengruppe: kg.get(h.vorlagen[b.schluessel]?.slice(0, 3) ?? kostengruppeNummer(b.art, b.lage, '') ?? '') ?? kg.get(kostengruppeNummer(b.art, b.lage, '') ?? '') ?? null,
           geschoss: (b.geschoss && ort.geschoss!.get(vor + b.geschoss)) || null }) })),
         ...h.teile.map((t) => ({ kennung: vor + t.schluessel, werte: () => ({
-          name: t.name, art: t.art, lage: t.lage, menge: t.menge, einheit: t.einheit, aufbau: aufbauVon(vonTeil.get(t.schluessel)),
+          name: t.name, zuschlag: h.zuschlag[t.schluessel] ?? null, art: t.art, lage: t.lage, menge: t.menge, einheit: t.einheit, aufbau: aufbauVon(vonTeil.get(t.schluessel)),
           kostengruppe: kg.get(t.kg) ?? null, geschoss: null }) })),
       ], meins);
       if (!katalog.size) hinweise.push('Im Katalog fehlt der Bauteil-Baukasten (Verwaltung → Updates) – die Bauteile haben deshalb noch keine Preise.');

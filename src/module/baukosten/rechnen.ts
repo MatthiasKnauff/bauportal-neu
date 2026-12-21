@@ -15,12 +15,14 @@ const MARKT = 0.05;                                                  // gemeinsa
 const MENGE: Record<string, number> = { ifc: 0.05, hand: 0.10 };      // Spielraum der Menge je Herkunft (relativ)
 
 /** Vorgaben einer Kostenermittlung, solange nichts eingetragen ist (wie bisher). */
-export const VORGABE = { stufe: 'berechnung', risiko: 10, nk: 20, nk_fest: null as number | null, mwst: 19, rate: 3 };
+// be (21.12.2026): Baustelleneinrichtung in % von KG 300 + 400 mit Mindestbetrag – nur solange kein Bauteil der KG 391 da ist (Sanierungen;
+// beim Neubau legt der Assistent die Baustelleneinrichtung als Bauteil an)
+export const VORGABE = { stufe: 'berechnung', risiko: 10, nk: 20, nk_fest: null as number | null, mwst: 19, rate: 3, be: 4, be_min: 1000 };
 export type Einstellungen = typeof VORGABE;
 export const einstellungen = (w: Werte | undefined): Einstellungen => {
   const z = (k: keyof Einstellungen) => (w?.[k] == null || w[k] === '' ? VORGABE[k] : Number(w[k]));
   return { stufe: String(w?.stufe || VORGABE.stufe), risiko: z('risiko') as number, nk: z('nk') as number, nk_fest: w?.nk_fest == null || w.nk_fest === '' ? null : Number(w.nk_fest),
-    mwst: z('mwst') as number, rate: z('rate') as number };
+    mwst: z('mwst') as number, rate: z('rate') as number, be: z('be') as number, be_min: z('be_min') as number };
 };
 
 /** Eine Zeile, wie sie aus dem Gebäudemodell kommt – so hält die Kostenermittlung ihren Stand fest (wie bisher „Bauteile übernehmen“). */
@@ -39,7 +41,8 @@ export function modellZeilen(bauteile: E[], aufbauten: Record<string, E | undefi
   positionen: Record<string, Werte | undefined>, faktor: (w: Werte) => number): Basiszeile[] {
   const t = (w: Werte | undefined, k: string) => String(w?.[k] ?? '').trim();
   return bauteile.filter((b) => b.werte.zustand !== 'bestand').map((b) => {   // Bestand kostet nichts (Zustand am Bauteil)
-    const a = aufbauten[String(b.werte.aufbau ?? '')], pr = a ? aufbauPreis(a, schichten, positionen, faktor) : null;
+    const a = aufbauten[String(b.werte.aufbau ?? '')], pr0 = a ? aufbauPreis(a, schichten, positionen, faktor) : null;
+    const zu = 1 + (Number(b.werte.zuschlag) || 0) / 100, pr = pr0 && { ...pr0, von: pr0.von * zu, mittel: pr0.mittel * zu, bis: pr0.bis * zu };   // Preiszuschlag am Bauteil (z. B. Denkmal)
     return { schluessel: b.id, art: t(b.werte, 'art'), kg: t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer'), aufbau: t(a?.werte, 'name'), element: t(a?.werte, 'vorlage'),
       name: t(b.werte, 'name'), einheit: EINHEIT[t(b.werte, 'einheit') || 'm2'] ?? t(b.werte, 'einheit'), menge: zahlOderNull(b.werte.menge) ?? 0,
       ep: pr && pr.mittel > 0 ? rund2(pr.mittel) : null, epVon: pr && pr.von > 0 ? rund2(pr.von) : null, epBis: pr && pr.bis > 0 ? rund2(pr.bis) : null,
@@ -75,6 +78,7 @@ export interface Genauigkeit {
 }
 export interface Ergebnis {
   zeilen: Kostenzeile[]; kg300: number; kg400: number; extra: number; bauwerk: number; risiko: number; nk: number; total: number; mwst: number; brutto: number;
+  be: number;   // Baustelleneinrichtung als Zuschlag (in kg300 enthalten) – 0, wenn das Modell sie als Bauteil hat
   kg2: Record<string, number>; kg1: Record<string, number>; genau: Genauigkeit | null;
 }
 
@@ -92,11 +96,14 @@ export function rechnen(zeilen: Kostenzeile[], e: Einstellungen, fehlt: string[]
     const h = /^\d/.test(k) ? `${k[0]}00` : '';
     if (h) kg1[h] = rund2((kg1[h] ?? 0) + z.betrag);
   }
+  // Baustelleneinrichtung als Zuschlag, solange keine Zeile der KG 391 da ist – gehört zur KG 390 (DIN 276); nicht bei einer Excel-Kostenliste (die hat ihre eigenen Beträge)
+  const be = k3 + k4 > 0 && !zeilen.some((z) => z.kg.startsWith('391') || z.art === 'excel') ? Math.max(e.be_min, (k3 + k4) * e.be / 100) : 0;
+  if (be) { k3 += be; kg2['390'] = rund2((kg2['390'] ?? 0) + be); kg1['300'] = rund2((kg1['300'] ?? 0) + be); }
   const bau = k3 + k4, risiko = (bau + extra) * e.risiko / 100;
   const nk = e.nk_fest != null ? e.nk_fest : zeilen.some((z) => z.kg[0] === '7') ? k7 : (bau + extra + risiko) * e.nk / 100;
   const total = bau + extra + risiko + nk;
   return { zeilen, kg300: rund2(k3), kg400: rund2(k4), extra: rund2(extra), bauwerk: rund2(bau), risiko: rund2(risiko), nk: rund2(nk), total: rund2(total),
-    mwst: rund2(total * e.mwst / 100), brutto: rund2(total * (1 + e.mwst / 100)), kg2, kg1, genau: genau(zeilen, e.stufe, bau + extra, fehlt) };
+    mwst: rund2(total * e.mwst / 100), brutto: rund2(total * (1 + e.mwst / 100)), kg2, kg1, genau: genau(zeilen, e.stufe, bau + extra, fehlt), be: rund2(be) };
 }
 
 /** Band um die Summe der Bauteile (90 %): Preise je Zeile unabhängig (Spanne von–bis ≈ 90 %-Band, von Hand 5 %, ohne Spanne 15 %), dazu der

@@ -134,7 +134,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     const hausVon = new Map(h.teile.map((t) => {
       const v = t.vorlage ? katalog.get(t.vorlage) : undefined;
       if (!v) return [t.schluessel, null] as const;
-      const a = aufbauAusVorlage(v, t.art, t.wahl, bsId), kennung = `ifc-haus:${a.schluessel}`;
+      const a = aufbauAusVorlage(v, t.art, t.wahl, bsId, t.davor), kennung = `ifc-haus:${a.schluessel}`;
       if (!hausAufbau.has(kennung)) hausAufbau.set(kennung, { kennung, werte: a.werte, schichten: a.schichten });
       return [t.schluessel, kennung] as const;
     }));

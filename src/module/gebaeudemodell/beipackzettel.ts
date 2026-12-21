@@ -22,7 +22,37 @@ const nur = (o: { wert: string; titel: string }[], wenn: Record<string, string[]
 const GENEIGT = ['', 'sattel', 'walm', 'pult'], MIT_DACH = ['', 'ausgebaut', 'kalt'], FLACH = ['', 'nichts', 'staffel'];
 // Maßnahmen, bei denen ein Bestand da ist – nur dann gelten die Fragen der Gruppe „Bestand“
 const NEU = ['', 'neubau', 'anbau', 'aufstockung'];
-const IM_BESTAND = ['anbau', 'aufstockung', 'umbau', 'wohnungssanierung', 'kernsanierung', 'energetisch', 'instandsetzung', 'innenausbau', 'abbruch'];
+const IM_BESTAND = ['anbau', 'aufstockung', 'umbau', 'wohnungssanierung', 'kernsanierung', 'energetisch', 'instandsetzung', 'innenausbau', 'abbruch', 'dachausbau'];
+/** Gebäudearten mit mehreren Geschossen und Treppenhaus – dort kann ein Aufzug nötig sein (Frage, keine Vorgabe: Entscheidung 21.12.2026) */
+const MIT_AUFZUG = ['mfh', 'wohn_geschaeft', 'buero', 'bildung', 'gesundheit', 'handel', 'sonder'];
+
+
+/** Gebäudearten – wie bisher im Assistenten als Kacheln (grafische Gebäudeauswahl): Zeichen, Name und wofür sie steht */
+const NUTZUNGEN = [
+  { wert: '', titel: 'noch offen' },
+  { wert: 'efh', titel: 'Ein-/Zweifamilienhaus', zeichen: '🏠', beschreibung: 'auch Doppel-, Reihenhaus' },
+  { wert: 'mfh', titel: 'Mehrfamilienhaus', zeichen: '🏢', beschreibung: 'Wohnungen, Wohnanlage' },
+  { wert: 'wohnung', titel: 'Wohnung', zeichen: '🚪', beschreibung: 'einzelne Wohnung, Etage im Mehrfamilienhaus' },
+  { wert: 'wohn_geschaeft', titel: 'Wohn- und Geschäftshaus', zeichen: '🏬', beschreibung: 'Laden/Praxis unten, Wohnen oben' },
+  { wert: 'buero', titel: 'Büro / Verwaltung', zeichen: '🏛️', beschreibung: 'Büro, Rathaus, Praxis' },
+  { wert: 'bildung', titel: 'Schule / Kita', zeichen: '🏫', beschreibung: 'Bildung, Betreuung' },
+  { wert: 'gesundheit', titel: 'Pflege / Gesundheit', zeichen: '🏥', beschreibung: 'Heim, Klinik, betreutes Wohnen' },
+  { wert: 'gewerbe', titel: 'Halle / Gewerbe', zeichen: '🏭', beschreibung: 'Werkstatt, Lager, Produktion' },
+  { wert: 'handel', titel: 'Handel / Gastro / Hotel', zeichen: '🛒', beschreibung: 'Markt, Restaurant, Beherbergung' },
+  { wert: 'tier', titel: 'Tierheim / Tierhaltung', zeichen: '🐾', beschreibung: 'Tierheim, Hundepension, Tierarztpraxis' },
+  { wert: 'sonder', titel: 'Sonderbau / Sonstiges', zeichen: '🏟️', beschreibung: 'Feuerwehr, Sport, Kirche' },
+  { wert: 'garage', titel: 'Garage / Tiefgarage', zeichen: '🚗', beschreibung: 'auch Carport, Parkhaus' },
+  { wert: 'landwirtschaft', titel: 'Landwirtschaft', zeichen: '🌾', beschreibung: 'Stall, Scheune, Maschinenhalle' }];
+/** Bauteilgruppen der Tabelle im Assistenten (Entscheidung 21.12.2026) – Reihenfolge wie in der Tabelle; „haustechnik“ nur noch für alte Antworten */
+export const BEREICHE = [
+  { wert: 'rohbau', titel: 'Tragwerk, Wände, Decken (Rohbau)' }, { wert: 'dach', titel: 'Dach' }, { wert: 'fassade', titel: 'Fassade, Dämmung' },
+  { wert: 'fenster', titel: 'Fenster, Außentüren' }, { wert: 'tueren', titel: 'Innentüren' }, { wert: 'boeden', titel: 'Böden (Estrich, Belag)' },
+  { wert: 'waende', titel: 'Oberflächen Wände, Decken' }, { wert: 'baeder', titel: 'Bäder, Sanitär' }, { wert: 'kuechen', titel: 'Küchen' },
+  { wert: 'heizung', titel: 'Heizung' }, { wert: 'elektro', titel: 'Elektro, Daten, Rauchmelder' }, { wert: 'lueftung', titel: 'Lüftung' },
+  { wert: 'keller', titel: 'Keller' }, { wert: 'barrierefrei', titel: 'Treppenhaus, Aufzug' }, { wert: 'brandschutz', titel: 'Brandschutz' },
+  { wert: 'schadstoffe', titel: 'Schadstoffe' }, { wert: 'aussenanlagen', titel: 'Außenanlagen' }, { wert: 'tiefgarage', titel: 'Tiefgarage' },
+  { wert: 'haustechnik', titel: 'Haustechnik (alt)' },
+];
 
 // Das Gebäude trägt auch die Antworten des Assistenten (Gruppen Größe bis Bestand). Sie lassen sich jederzeit
 // in der Karte ändern; der Assistent schätzt daraus Geschosse und Bauteile (schaetzung.ts).
@@ -31,42 +61,34 @@ export const gebaeude: ObjektModell = {
   felder: [
     ...zusammenhang,
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 240, gruppe: 'Gebäude' },
-    { name: 'nutzung', titel: 'Gebäudeart', art: 'auswahl', kacheln: true, inListe: true, breite: 190, gruppe: 'Gebäude', optionen: [
-      // wie bisher im Assistenten als Kacheln (grafische Gebäudeauswahl): Zeichen, Name und wofür sie steht
-      { wert: '', titel: 'noch offen' },
-      { wert: 'efh', titel: 'Ein-/Zweifamilienhaus', zeichen: '🏠', beschreibung: 'auch Doppel-, Reihenhaus' },
-      { wert: 'mfh', titel: 'Mehrfamilienhaus', zeichen: '🏢', beschreibung: 'Wohnungen, Wohnanlage' },
-      { wert: 'wohnung', titel: 'Wohnung', zeichen: '🚪', beschreibung: 'einzelne Wohnung, Etage im Mehrfamilienhaus' },
-      { wert: 'wohn_geschaeft', titel: 'Wohn- und Geschäftshaus', zeichen: '🏬', beschreibung: 'Laden/Praxis unten, Wohnen oben' },
-      { wert: 'buero', titel: 'Büro / Verwaltung', zeichen: '🏛️', beschreibung: 'Büro, Rathaus, Praxis' },
-      { wert: 'bildung', titel: 'Schule / Kita', zeichen: '🏫', beschreibung: 'Bildung, Betreuung' },
-      { wert: 'gesundheit', titel: 'Pflege / Gesundheit', zeichen: '🏥', beschreibung: 'Heim, Klinik, betreutes Wohnen' },
-      { wert: 'gewerbe', titel: 'Halle / Gewerbe', zeichen: '🏭', beschreibung: 'Werkstatt, Lager, Produktion' },
-      { wert: 'handel', titel: 'Handel / Gastro / Hotel', zeichen: '🛒', beschreibung: 'Markt, Restaurant, Beherbergung' },
-      { wert: 'sonder', titel: 'Sonderbau / Sonstiges', zeichen: '🐾', beschreibung: 'Tierheim, Feuerwehr, Sport, Kirche' },
-      { wert: 'garage', titel: 'Garage / Tiefgarage', zeichen: '🚗', beschreibung: 'auch Carport, Parkhaus' },
-      { wert: 'landwirtschaft', titel: 'Landwirtschaft', zeichen: '🌾', beschreibung: 'Stall, Scheune, Maschinenhalle' }] },
+    { name: 'nutzung', titel: 'Gebäudeart', art: 'auswahl', kacheln: true, inListe: true, breite: 190, gruppe: 'Gebäude', optionen: NUTZUNGEN },
     { name: 'massnahme', titel: 'Maßnahme (mehrere möglich)', art: 'mehrfach', inListe: true, breite: 190, gruppe: 'Gebäude', optionen: [
       { wert: 'neubau', titel: 'Neubau' }, { wert: 'anbau', titel: 'Anbau' }, { wert: 'aufstockung', titel: 'Aufstockung' }, { wert: 'umbau', titel: 'Umbau / Umnutzung' },
       { wert: 'wohnungssanierung', titel: 'Wohnungssanierung' }, { wert: 'kernsanierung', titel: 'Kernsanierung' }, { wert: 'energetisch', titel: 'Energetische Sanierung' },
       { wert: 'instandsetzung', titel: 'Instandsetzung' }, { wert: 'innenausbau', titel: 'Innenausbau' }, { wert: 'abbruch', titel: 'Abbruch / Rückbau' },
+      { wert: 'dachausbau', titel: 'Dachgeschossausbau' }, { wert: 'aussenanlagen', titel: 'Außenanlagen' },
     ] },
     // Was im Bestand erneuert wird (21.12.2026, vorher „Betroffene Bereiche“): leer bei Kern-/Wohnungssanierung = Bäder, Elektro, Böden, Wände/Decken
-    { name: 'bereiche', titel: 'Was wird im Bestand erneuert?', art: 'mehrfach', gruppe: 'Gebäude', wenn: { massnahme: IM_BESTAND }, optionen: [
-      { wert: 'baeder', titel: 'Bäder und Sanitär' }, { wert: 'elektro', titel: 'Elektro' }, { wert: 'boeden', titel: 'Böden (Estrich, Belag)' }, { wert: 'waende', titel: 'Wände, Decken' },
-      { wert: 'heizung', titel: 'Heizung' }, { wert: 'tueren', titel: 'Innentüren' }, { wert: 'kuechen', titel: 'Küchen' },
-      { wert: 'dach', titel: 'Dach' }, { wert: 'fassade', titel: 'Fassade / Dämmung' }, { wert: 'fenster', titel: 'Fenster' }, { wert: 'keller', titel: 'Keller' },
-      { wert: 'haustechnik', titel: 'Haustechnik' }, { wert: 'brandschutz', titel: 'Brandschutz' }, { wert: 'barrierefrei', titel: 'Barrierefrei / Aufzug' },
-      { wert: 'schadstoffe', titel: 'Schadstoffe' }, { wert: 'aussenanlagen', titel: 'Außenanlagen' }, { wert: 'tiefgarage', titel: 'Tiefgarage' },
-    ] },
+    // Bauteiltabelle (Entscheidung 21.12.2026): je Bauteilgruppe bleibt · erneuern · neu · Rückbau – „erneuern“ (mit Rückbau des Alten) steht hier,
+    // „neu“ (ohne Rückbau, kommt dazu) und „Rückbau“ (fällt ersatzlos weg) in den beiden Feldern danach; was in keinem steht, bleibt
+    { name: 'bereiche', titel: 'Was wird im Bestand erneuert?', art: 'mehrfach', gruppe: 'Gebäude', wenn: { massnahme: IM_BESTAND }, optionen: BEREICHE },
+    { name: 'bereiche_neu', titel: 'Was kommt im Bestand neu dazu?', art: 'mehrfach', gruppe: 'Gebäude', wenn: { massnahme: IM_BESTAND }, optionen: BEREICHE },
+    { name: 'bereiche_rueckbau', titel: 'Was fällt ersatzlos weg (Rückbau)?', art: 'mehrfach', gruppe: 'Gebäude', wenn: { massnahme: IM_BESTAND }, optionen: BEREICHE },
+    { name: 'nutzung_vorher', titel: 'Gebäudeart bisher (Nutzungsänderung)', art: 'auswahl', gruppe: 'Gebäude', wenn: { massnahme: ['umbau'] }, optionen: NUTZUNGEN },
+    { name: 'aufzug', titel: 'Aufzug', art: 'ja_nein', gruppe: 'Technik und Ausbau', wenn: { nutzung: MIT_AUFZUG } },
     // sanierte Wohnungen (21.12.2026): Fläche je Wohnung, Kosten wahlweise je Wohnung getrennt
-    { name: 'saniert_flaechen', titel: 'Flächen der sanierten Wohnungen in m² (je Wohnung, mit Komma – leer: das ganze Gebäude)', art: 'text', gruppe: 'Bestand', wenn: { massnahme: ['wohnungssanierung', 'kernsanierung', 'innenausbau', 'instandsetzung', 'umbau'] } },
+    { name: 'saniert_flaechen', titel: 'Flächen der sanierten Wohnungen bzw. des Ausbaus in m² (je Wohnung, mit Komma – leer: das ganze Gebäude)', art: 'text', gruppe: 'Bestand', wenn: { massnahme: ['wohnungssanierung', 'kernsanierung', 'innenausbau', 'instandsetzung', 'umbau', 'dachausbau'] } },
     { name: 'je_wohnung', titel: 'Kosten je Wohnung getrennt ausweisen', art: 'ja_nein', gruppe: 'Bestand', wenn: { massnahme: ['wohnungssanierung', 'kernsanierung', 'innenausbau', 'instandsetzung', 'umbau'] } },
     // der Anbau als eigener kleiner Neubau (21.12.2026): eigene Fläche, Geschosse, Keller, Dach – Bauweise wie das Gebäude
     { name: 'anbau_flaeche', titel: 'Anbau: Wohn-/Nutzfläche in m²', art: 'zahl', gruppe: 'Anbau', wenn: { massnahme: ['anbau'] } },
     { name: 'anbau_geschosse', titel: 'Anbau: Geschosse', art: 'zahl', gruppe: 'Anbau', wenn: { massnahme: ['anbau'] } },
     { name: 'anbau_keller', titel: 'Anbau: Keller / Gründung', art: 'auswahl', gruppe: 'Anbau', wenn: { massnahme: ['anbau'] }, optionen: wahl(['ohne', 'kein Keller – Bodenplatte'], ['wu', 'Keller aus WU-Beton'], ['gemauert', 'Keller gemauert']) },
     { name: 'anbau_dachform', titel: 'Anbau: Dach', art: 'auswahl', gruppe: 'Anbau', wenn: { massnahme: ['anbau'] }, optionen: wahl(['flach', 'Flachdach'], ['pult', 'Pultdach'], ['sattel', 'Satteldach']) },
+    // die Aufstockung wie der Anbau als eigener Teil (Entscheidung 21.12.2026), Holz- oder Massivbau – das alte Dach wird abgebrochen
+    { name: 'aufstockung_flaeche', titel: 'Aufstockung: Wohn-/Nutzfläche in m²', art: 'zahl', gruppe: 'Aufstockung', wenn: { massnahme: ['aufstockung'] } },
+    { name: 'aufstockung_geschosse', titel: 'Aufstockung: Geschosse', art: 'zahl', gruppe: 'Aufstockung', wenn: { massnahme: ['aufstockung'] } },
+    { name: 'aufstockung_bauweise', titel: 'Aufstockung: Bauweise', art: 'auswahl', gruppe: 'Aufstockung', wenn: { massnahme: ['aufstockung'] }, optionen: wahl(['holzrahmen', 'Holzrahmenbau'], ['brettsperrholz', 'Brettsperrholz'], ['massiv', 'Massivbau']) },
+    { name: 'aufstockung_dachform', titel: 'Aufstockung: Dach', art: 'auswahl', gruppe: 'Aufstockung', wenn: { massnahme: ['aufstockung'] }, optionen: wahl(['flach', 'Flachdach'], ['pult', 'Pultdach'], ['sattel', 'Satteldach']) },
     { name: 'denkmal', titel: 'Denkmal', art: 'ja_nein', gruppe: 'Gebäude' },
     { name: 'wohnflaeche', titel: 'Wohn-/Nutzfläche in m²', art: 'zahl', gruppe: 'Größe' },
     { name: 'einheiten', titel: 'Einheiten (Wohnungen, Mieteinheiten)', art: 'zahl', gruppe: 'Größe' },
@@ -262,6 +284,8 @@ export const bauteil: ObjektModell = {
     { name: 'bruestung', titel: 'Brüstung in m', art: 'zahl', breite: 100, gruppe: 'Menge', spalte: true, wenn: { art: ['fenster'] } },
     { name: 'raum', titel: 'Raum', art: 'verweis', ziel: 'raum', breite: 160, gruppe: 'Bauteil', spalte: true, wenn: { art: ['fenster', 'tuer'] } },
     { name: 'aufbau', titel: 'Aufbau', art: 'verweis', ziel: 'aufbau', nurWo: { ursprung: null }, inListe: true, breite: 240, gruppe: 'Aufbau' },
+    // Preiszuschlag (21.12.2026, z. B. Denkmal +20 % auf Hülle und Fenster): die Kostenberechnung rechnet den Preis des Aufbaus × (1 + Zuschlag)
+    { name: 'zuschlag', titel: 'Preiszuschlag in %', art: 'zahl', breite: 90, gruppe: 'Aufbau' },
     { name: 'material', spalte: true, titel: 'Material laut Plan', art: 'text', gruppe: 'Aufbau' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Aufbau' },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },

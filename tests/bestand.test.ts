@@ -74,3 +74,73 @@ test('Bauteil im Bestand: keine Kostenzeile, keine LV-Position', () => {
   assert.deepEqual(modellZeilen(B as never, A as never, [], {}, {}, () => 1).map((z) => z.schluessel), ['b2']);
   assert.ok(!bauteileInsLv(B as never, A as never, [], {}).some((z) => z.herkunft.includes('b1')), 'Bestand nicht im LV');
 });
+
+// Böden im Bestand (Entscheidung 21.12.2026): Parkett verklebt, darunter Höhenausgleich – die Ausgleichsschicht steht vor denen der Vorlage
+import { aufbauAusVorlage } from '../src/module/gebaeudemodell/baukasten';
+import { AUSGLEICH_BESTAND } from '../src/module/gebaeudemodell/hausregeln';
+test('Böden im Bestand: Parkett verklebt und Höhenausgleich', () => {
+  const b = zeile(lauf({ nutzung: 'efh', wohnflaeche: 120, massnahme: 'kernsanierung', bodenbelag: 'parkett' }).h, 'boeden')!;
+  assert.equal(b.vorlage, '353.02');
+  assert.ok(b.wahl?.Parkett?.test('Fertigparkett, Nutzschicht 3,5 mm, verklebt, Material ≤ 45 €'), 'Parkett verklebt');
+  assert.deepEqual(b.davor, [AUSGLEICH_BESTAND]);
+  const v = { code: '353.02', name: 'Estrich + Parkett', einheit: 'm²', aufbau: JSON.stringify({ fest: [], schichten: [
+    { name: 'Estrich', optionen: [{ t: 'Zementestrich 50 mm', teile: [['e', 1]], std: true }] },
+    { name: 'Parkett', optionen: [{ t: 'Fertigparkett, schwimmend, Material ≤ 35 €', teile: [['p1', 1]], std: true }, { t: 'Fertigparkett, Nutzschicht 3,5 mm, verklebt, Material ≤ 45 €', teile: [['p2', 1]], std: true }] }] }) };
+  const a = aufbauAusVorlage(v, 'bodenbelag', b.wahl, undefined, b.davor);
+  assert.deepEqual(a.schichten.map((x) => String(x.material)), ['Ausgleich: Höhenausgleich der Rohdecke, Trockenschüttung bis 60 mm', 'Estrich: Zementestrich 50 mm', 'Parkett: Fertigparkett, Nutzschicht 3,5 mm, verklebt, Material ≤ 45 €']);
+  assert.notEqual(a.schluessel, aufbauAusVorlage(v, 'bodenbelag', b.wahl).schluessel, 'eigener Aufbau mit Ausgleich');
+});
+
+// ---------- Assistent für alle Bauprojekte (Entscheidungen 21.12.2026) ----------
+const hat = (h: ReturnType<typeof lauf>['h'], k: string) => !!zeile(h, k);
+test('Badsanierung: Rückbau im Bad, Nassraumboden, keine Baustelleneinrichtung als Bauteil, kein Gerüst', () => {
+  const { h } = lauf({ nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2, massnahme: 'umbau', bereiche: 'baeder' });
+  assert.ok(hat(h, 'nassboden') && hat(h, 'bad') && hat(h, 'fliesen'));
+  assert.equal(zeile(h, 'rueckbau_boden')!.name, 'Rückbau Bodenaufbau Bad und WC');
+  assert.equal(zeile(h, 'rueckbau_tga')!.name, 'Rückbau Sanitär Bad und WC');
+  assert.ok(zeile(h, 'rueckbau_tga')!.menge < 15, 'Rückbau nur fürs Bad, nicht für die ganze Fläche');
+  assert.ok(!hat(h, 'be') && !hat(h, 'geruest'), 'Baustelleneinrichtung als Zuschlag in der Kostenberechnung, kein Gerüst');
+});
+test('Gerüst: Fassade/Dach immer, Fenster erst ab 1. OG und nur der Anteil der Wohnungen', () => {
+  const a = { nutzung: 'mfh', wohnflaeche: 450, einheiten: 6, geschosszahl: 3, massnahme: 'wohnungssanierung', saniert_flaechen: '75, 75' };
+  const f = zeile(lauf({ ...a, bereiche: 'fenster' }).h, 'geruest')!, d = zeile(lauf({ ...a, bereiche: 'dach' }).h, 'geruest')!;
+  assert.ok(f.menge < d.menge / 3, `Fenster ${f.menge} m² gegenüber Dach ${d.menge} m²`);
+  assert.ok(!hat(lauf({ nutzung: 'efh', wohnflaeche: 100, geschosszahl: 1, massnahme: 'umbau', bereiche: 'fenster' }).h, 'geruest'), 'eingeschossig: Fenster ohne Gerüst');
+});
+test('Energetische Sanierung ohne Häkchen: Fassade, Fenster, Dach ab Werk', () => {
+  const { h } = lauf({ nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2, massnahme: 'energetisch' });
+  assert.ok(hat(h, 'wdvs') && hat(h, 'geruest') && (hat(h, 'dachdeckung') || hat(h, 'dachabdichtung')));
+});
+test('Tabelle: „neu“ ohne Rückbau, „Rückbau“ ohne Ersatz', () => {
+  const b = { nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2, massnahme: 'umbau' };
+  const neu = lauf({ ...b, bereiche_neu: 'lueftung,rohbau' }).h;
+  assert.ok(hat(neu, 'lueftung') && hat(neu, 'montagewand') && !hat(neu, 'rueckbau_tga') && !hat(neu, 'abbruch_waende'));
+  const weg = lauf({ ...b, bereiche_rueckbau: 'rohbau' }).h;
+  assert.ok(hat(weg, 'abbruch_waende') && !hat(weg, 'montagewand'));
+});
+test('Dachgeschossausbau: Dämmung, Schrägen, Dachfenster, Trockenbau, Trockenestrich', () => {
+  const { h } = lauf({ nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2, dach_oben: 'kalt', massnahme: 'dachausbau', saniert_flaechen: '60' });
+  for (const k of ['dachdaemmung', 'dachschraege', 'dachfenster', 'dg_waende', 'elektro', 'bad']) assert.ok(hat(h, k), k);
+  assert.equal(zeile(h, 'boeden')!.vorlage, '353.07');
+});
+test('Denkmal: Holzfenster ab Werk und 20 % Zuschlag auf Hülle und Fenster', () => {
+  const { s, h } = lauf({ nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2, massnahme: 'energetisch', denkmal: true });
+  const fenster = s.bauteile.filter((b) => b.art === 'fenster');
+  assert.ok(fenster.every((b) => h.vorlagen[b.schluessel] === '334.02' && h.zuschlag[b.schluessel] === 20));
+  assert.equal(h.zuschlag['haus:wdvs'], 20);
+});
+test('Aufstockung: eigener Teil ohne Gründung, mit Abbruch des alten Dachs', () => {
+  const { s, h } = lauf({ nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2, massnahme: 'aufstockung', aufstockung_flaeche: 70, aufstockung_bauweise: 'holzrahmen' });
+  assert.ok(s.bauteile.some((b) => b.schluessel.startsWith('aufstockung:') && b.art === 'aussenwand'));
+  assert.ok(hat(h, 'aufstockung:abbruch_dach') && hat(h, 'aufstockung:deckenoeffnung'));
+  assert.ok(!h.teile.some((t) => /aufstockung:(baugrube|oberboden|grundleitung)/.test(t.schluessel)), 'keine Baugrube');
+  const bp = s.bauteile.find((b) => b.schluessel.startsWith('aufstockung:') && b.art === 'bodenplatte');
+  assert.ok(!bp || h.bestand.includes(bp.schluessel), 'Bodenplatte der Aufstockung ist die Decke des Bestands');
+  assert.ok(s.bauteile.filter((b) => b.schluessel.startsWith('aufstockung:') && b.art === 'aussenwand').every((b) => h.vorlagen[b.schluessel] === '331.07'), 'Holzrahmenbau');
+});
+test('Mehrfamilienhaus-Neubau: Wohnungseingangstüren, Unterverteilung je Wohnung, Aufzug nur auf Nachfrage', () => {
+  const a = { nutzung: 'mfh', wohnflaeche: 600, einheiten: 8, geschosszahl: 4, massnahme: 'neubau' };
+  const h = lauf(a).h;
+  assert.equal(zeile(h, 'wohnungstuer')!.menge, 8); assert.equal(zeile(h, 'unterverteilung')!.menge, 8);
+  assert.ok(!hat(h, 'aufzug') && hat(lauf({ ...a, aufzug: true }).h, 'aufzug'));
+});
