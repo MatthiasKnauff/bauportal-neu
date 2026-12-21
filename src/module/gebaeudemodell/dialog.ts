@@ -8,7 +8,8 @@ import { BEREICHE } from './beipackzettel';
 
 /** Eine Frage des Dialogs. tabelle: die Felder als Bauteiltabelle (Zeile je Bauteilgruppe, je Zeile genau eine Spalte); eine Spalte ohne
  *  Feld ist „bleibt“ – was in keinem der Felder steht. */
-export interface Frage { id: string; frage: (w: Werte) => string; felder: string[]; /** Reiter je Gebäudeteil (Entscheidung 21.12.2026): ohne = das Gebäude selbst */ teil?: 'anbau' | 'aufstockung'; tabelle?: { zeilen: { wert: string; titel: string }[]; spalten: { titel: string; feld?: string }[] } }
+export interface Frage { id: string; frage: (w: Werte) => string; felder: string[]; /** Reiter je Gebäudeteil (Entscheidung 21.12.2026): ohne = das Gebäude selbst */ teil?: 'anbau' | 'aufstockung';
+  /** eine Frage ohne Felder des Gebäudes, die die Oberfläche selbst stellt (Räume: Liste, Wohnflächenberechnung, Grundriss) */ sonder?: 'raeume'; tabelle?: { zeilen: { wert: string; titel: string }[]; spalten: { titel: string; feld?: string }[] } }
 const neu = (w: Werte) => neubauVon(w);
 export const DIALOG: Frage[] = [
   { id: 'was', frage: () => 'Was wird gemacht?', felder: ['massnahme'] },
@@ -26,6 +27,8 @@ export const DIALOG: Frage[] = [
   { id: 'aussen', frage: () => 'Fenster und außen', felder: ['fenster', 'fensteranteil', 'dachfenster', 'balkon', 'garage', 'sonnenschutz'] },
   { id: 'technik', frage: () => 'Technik', felder: ['heizung', 'waermeverteilung', 'kamin', 'lueftung', 'pv', 'elektro'] },
   { id: 'ausbau', frage: () => 'Ausbau', felder: ['estrich', 'innenausbau', 'bodenbelag', 'baeder', 'badausstattung', 'wc', 'treppe'] },
+  // Räume (Entscheidung 21.12.2026, freiwillig): eintippen, Wohnflächenberechnung einlesen, Grundriss über die KI-Schicht – fürs Raumbuch
+  { id: 'raeume', sonder: 'raeume', frage: () => 'Welche Räume gibt es? (freiwillig – fürs Raumbuch)', felder: [] },
   { id: 'baustelle', frage: () => 'Die Baustelle', felder: ['bodenklasse', 'grundwasser', 'entsorgung', 'baustelle', 'aussenanlagen', 'erschliessung'] },
 ];
 

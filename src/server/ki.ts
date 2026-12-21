@@ -93,6 +93,12 @@ Beantworte aus den Unterlagen so viele Fragen wie möglich und antworte nur mit 
 {"antworten": [{"feld": "nutzung", "wert": "efh", "p": 0.9, "fundstelle": "Baubeschreibung S. 2: Einfamilienhaus"}]}
 feld: die Kennung der Frage. wert: bei Auswahl genau eine Kennung aus den möglichen Antworten (bei Mehrfachauswahl mehrere mit Komma), bei Zahlen nur die Zahl in der genannten Einheit, bei Ja/Nein true oder false, sonst ein kurzer Text. p: wie sicher (0 bis 1).
 fundstelle: woher der Wert stammt – Unterlage und Stelle in höchstens 80 Zeichen. Nimm nur, was in den Unterlagen steht oder sich sicher daraus ergibt (z. B. Keller aus „Kellergeschoss“) – erfinde nichts, rate keine Zahlen; was fehlt, lässt du weg.` },
+  // Räume aus einem Grundriss (Assistent, Schritt „Räume“, 21.12.2026): nur über die KI-Schicht, nur Vorschläge – der Mensch prüft die Liste
+  raeume_lesen: { titel: 'Räume aus einem Grundriss lesen', json: true, eigen: true, anweisung: `Der Text stammt aus einem Grundriss oder einer Flächenaufstellung eines Gebäudes (Texterkennung möglich: Raumstempel mit Name, Nummer und Fläche in m², Geschossbezeichnungen).
+Lies alle Räume heraus und antworte nur mit JSON in genau dieser Form:
+{"raeume": [{"geschoss": "EG", "name": "Wohnen", "flaeche": 24.5}]}
+geschoss: die Bezeichnung des Geschosses, wie sie im Text steht (z. B. KG, EG, 1. OG, DG) – fehlt sie, "EG". name: die Raumbezeichnung. flaeche: die Fläche in m² als Zahl (Komma als Punkt).
+Nimm nur Räume, deren Fläche im Text steht – erfinde nichts, rechne keine Flächen aus Maßen nach.` },
   // Rechnungsprüfung (wie bisher „Mit KI zuordnen“): Zeilen der Firmenrechnung ohne Ordnungszahl den Positionen des LV zuordnen – nur Vorschläge
   zeilen_zuordnen: { titel: 'Rechnungszeilen zuordnen', json: true, eigen: true, anweisung: `Der Text nennt Zeilen einer Bauleistungs-Rechnung ohne Ordnungszahl (Nummer: Text | Menge Einheit) und die Positionen des Leistungsverzeichnisses (OZ: Kurztext (Einheit)).
 Ordne jede Zeile der Position zu, deren Leistung sie abrechnet. Antworte nur mit JSON in genau dieser Form: {"zuordnung": [{"zeile": 1, "oz": "01.0010", "p": 0.9, "grund": "gleiche Leistung, gleiche Einheit"}]}

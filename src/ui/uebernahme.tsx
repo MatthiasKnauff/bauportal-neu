@@ -4,7 +4,7 @@ import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { createStore, unwrap } from 'solid-js/store';
 import { Eingabefehler, gilt, leerwert, pruefeWerte, type Wert, type Werte } from '../kern/modell';
-import { lebende, sicht } from './unterbau/abgleich';
+import { lebende, sicht, verweisname } from './unterbau/abgleich';
 import { modell, ruf } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
@@ -22,6 +22,8 @@ import { Knopfreihe } from './baukasten/knopfreihe';
 import { anzeige } from './baukasten/feld';
 import { kiAn, kiFragenJson } from './baukasten/ki';
 import { DOKUMENTE, ocrText, vorschlagAus } from './dateilesen';
+import { wohnflaechenLesen, type RaumAngabe } from '../module/gebaeudemodell/wohnflaeche';
+import { tabelleLesen } from '../kern/tabellendatei';
 import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
 import { mitProjektordner } from './projekt';
 import { zeitBerlin } from '../kern/datum';
@@ -58,7 +60,7 @@ export function gaebDatei(projekt: string, lv: string | undefined, datei: File):
 const FRAGEN = ['Gebäude', 'Größe', 'Bauweise', 'Technik und Ausbau', 'Baustelle', 'Bestand', 'Anbau', 'Aufstockung'];
 const NEU = '';
 const [fragen, setFragen] = createSignal<{ projekt: string; version: string } | null>(null);
-const [antworten, setAntworten] = createStore<{ gebaeude: string; werte: Werte; ki: Record<string, string> }>({ gebaeude: NEU, werte: {}, ki: {} });
+const [antworten, setAntworten] = createStore<{ gebaeude: string; werte: Werte; ki: Record<string, string>; raeume: RaumAngabe[] }>({ gebaeude: NEU, werte: {}, ki: {}, raeume: [] });
 
 const vorhandene = (version: string) => Object.values(sicht.gebaeude ?? {}).filter((z) => !z.geloescht && z.werte.version === version);
 function laden(gebaeude: string): void {
@@ -68,7 +70,11 @@ function laden(gebaeude: string): void {
   // nächste Durchlauf mit der alten BGF statt mit der Wohnfläche (Fehler 21.12.2026: Bodenplatte 740 m² statt 556 m²)
   const r = z ? unwrap(z) : undefined;
   const eingegeben = (name: string) => r && r.herkunft?.[name] !== 'geschaetzt';
-  setAntworten({ gebaeude, werte: Object.fromEntries(m.felder.filter((f) => FRAGEN.includes(f.gruppe ?? '')).map((f) => [f.name, r && eingegeben(f.name) ? (r.werte[f.name] ?? leerwert(f)) : leerwert(f)])), ki: {} });
+  // Räume: die, die der Assistent selbst angelegt hat (Kennung „assistent:“) – Räume aus einem Plan oder von Hand bleiben außen vor
+  const raeume = Object.values(sicht.raum ?? {}).filter((x) => !x.geloescht && String(x.werte.kennung ?? '').startsWith(`assistent:${gebaeude}:`))
+    .sort((a, b) => String(a.werte.kennung).localeCompare(String(b.werte.kennung), 'de', { numeric: true }))
+    .map((x) => ({ geschoss: verweisname('geschoss', String(x.werte.geschoss ?? '')), name: String(x.werte.name ?? ''), flaeche: Number(x.werte.flaeche ?? 0), art: 'wohn' as const }));
+  setAntworten({ gebaeude, werte: Object.fromEntries(m.felder.filter((f) => FRAGEN.includes(f.gruppe ?? '')).map((f) => [f.name, r && eingegeben(f.name) ? (r.werte[f.name] ?? leerwert(f)) : leerwert(f)])), ki: {}, raeume });
 }
 
 export function assistentStarten(projekt: string, version: string): void {
@@ -86,7 +92,7 @@ function AssistentFenster(p: { projekt: string; version: string }) {
       const zu = fragen()!;   // vor dem Schließen merken: danach gibt es dieses Fenster nicht mehr
       setFragen(null);
       void vorschauZeigen({ titel: 'Assistent – Vorschau', wartetext: 'Das Gebäudemodell wird aus den Angaben geschätzt …', fertig: 'Die Angaben sind ins Gebäudemodell übernommen.', zurueck: () => setFragen(zu) },
-        () => ruf<Vorschau>('/api/gebaeudemodell/assistent/vorschau', { ...zu, gebaeude: antworten.gebaeude || null, antworten: werte }));
+        () => ruf<Vorschau>('/api/gebaeudemodell/assistent/vorschau', { ...zu, gebaeude: antworten.gebaeude || null, antworten: werte, raeume: unwrap(antworten.raeume).filter((r) => r.name.trim() && r.flaeche > 0) }));
     } catch (e) {
       if (!(e instanceof Eingabefehler)) throw e;
       for (const f of m.felder) setFehler(f.name, e.felder[f.name]);
@@ -175,6 +181,52 @@ function AssistentFenster(p: { projekt: string; version: string }) {
     const st = tabellenStand(t), ziel = t.spalten.find((sp) => sp.titel === titel)?.feld;
     for (const [f, m] of Object.entries(st)) { m.delete(zeile); if (f === ziel) m.add(zeile); antwort(f, t.zeilen.map((z) => z.wert).filter((w) => m.has(w)).join(',')); }
   };
+  // Räume (freiwillig, fürs Raumbuch): eintippen, Wohnflächenberechnung einlesen (ohne KI), Grundriss nur über die KI-Schicht
+  // einzeln je Wert setzen – derselbe Eintrag bleibt (sonst baute die Liste die Zeile neu, und das Feld verlöre beim Tippen den Fokus)
+  const raumSetzen = (i: number, w: Partial<RaumAngabe>) => { for (const [k, v] of Object.entries(w)) setAntworten('raeume', i, k as keyof RaumAngabe, v as never); };
+  const raeumeDazu = (l: RaumAngabe[], woher: string) => {
+    if (!l.length) { hinweis(`${woher}: keine Räume mit Fläche gefunden.`); return; }
+    setAntworten('raeume', (alt) => [...alt.filter((r) => r.name.trim()), ...l]);
+    hinweis(`${l.length} ${l.length === 1 ? 'Raum' : 'Räume'} aus ${woher} – bitte prüfen.`);
+  };
+  const wflLesen = () => dateiWaehlen('.xlsx,.xls,.xlsm,.csv', async (f) => {
+    try { const t = await tabelleLesen(f.name, new Uint8Array(await f.arrayBuffer())); raeumeDazu(wohnflaechenLesen([t.kopf, ...t.zeilen]), `„${f.name}“`); } catch (e) { fehlerMelden(e); }
+  });
+  const [grundrissLiest, setGrundrissLiest] = createSignal(false);
+  const grundrissLesen = () => dateiWaehlen(DOKUMENTE, async (f) => {
+    setGrundrissLiest(true);
+    try {
+      const g = await vorschlagAus(f); if (!g) return;
+      const j = await kiFragenJson<{ raeume?: { geschoss?: unknown; name?: unknown; flaeche?: unknown }[] }>('raeume_lesen', g.zeilen.map((z) => z.text).join('\n').slice(0, 20000), { projekt: p.projekt });
+      if (j) raeumeDazu((j.raeume ?? []).map((r) => ({ geschoss: String(r.geschoss ?? 'EG').slice(0, 60), name: String(r.name ?? '').trim(), flaeche: Number(String(r.flaeche ?? '').replace(',', '.')), art: 'wohn' as const }))
+        .filter((r) => r.name && r.flaeche > 0), `„${f.name}“ (KI)`);
+    } finally { setGrundrissLiest(false); }
+  });
+  const wohnSumme = () => Math.round(antworten.raeume.filter((r) => r.art === 'wohn').reduce((s, r) => s + (r.flaeche > 0 ? r.flaeche : 0), 0) * 100) / 100;
+  const RaeumeListe = () => (
+    <div class="as-raeume">
+      <div class="reihe">
+        <button type="button" class="knopf" onClick={wflLesen}>Wohnflächenberechnung einlesen …</button>
+        <Show when={kiAn(p.projekt)}><button type="button" class="knopf" disabled={grundrissLiest()} title="PDF oder Bild eines Grundrisses – die KI liest die Raumstempel, du prüfst die Liste" onClick={grundrissLesen}>{grundrissLiest() ? 'Die KI liest …' : 'Grundriss auswerten …'}</button></Show>
+        <button type="button" class="knopf" onClick={() => setAntworten('raeume', (l) => [...l, { geschoss: l.at(-1)?.geschoss ?? 'EG', name: '', flaeche: 0, art: 'wohn' }])}>＋ Raum</button>
+      </div>
+      <Show when={antworten.raeume.length} fallback={<p class="still-text klein-text">Noch keine Räume – überspringen geht auch: Böden und Wände schätzen die Hausregeln aus der Fläche.</p>}>
+        <table class="matrix as-raumtabelle" aria-label="Räume">
+          <thead><tr><th>Geschoss</th><th>Raum</th><th>Fläche in m²</th><th aria-label="Entfernen" /></tr></thead>
+          <tbody><For each={antworten.raeume}>{(r, i) => (
+            <tr>
+              <td><FeldEingabe ohneBeschriftung sofort feld={{ name: 'geschoss', titel: `Geschoss Raum ${i() + 1}`, art: 'text' }} wert={r.geschoss} onWert={(w) => raumSetzen(i(), { geschoss: String(w ?? '') })} /></td>
+              <td><FeldEingabe ohneBeschriftung sofort feld={{ name: 'name', titel: `Raum ${i() + 1}`, art: 'text' }} wert={r.name} onWert={(w) => raumSetzen(i(), { name: String(w ?? '') })} /></td>
+              <td><FeldEingabe ohneBeschriftung sofort passend feld={{ name: 'flaeche', titel: `Fläche Raum ${i() + 1}`, art: 'zahl' }} wert={r.flaeche || null} onWert={(w) => raumSetzen(i(), { flaeche: Number(String(w ?? '').replace(',', '.')) || 0 })} /></td>
+              <td><button type="button" class="verweis-knopf" aria-label={`Raum ${i() + 1} entfernen`} onClick={() => setAntworten('raeume', (l) => l.filter((_, k) => k !== i()))}>×</button></td>
+            </tr>
+          )}</For></tbody>
+        </table>
+        <p class="still-text klein-text">{antworten.raeume.length} Räume · Wohnfläche {wohnSumme().toLocaleString('de-DE')} m²
+          <Show when={wohnSumme() > 0 && Number(antworten.werte.wohnflaeche ?? 0) !== wohnSumme()}> · <button type="button" class="verweis-knopf" onClick={() => antwort('wohnflaeche', wohnSumme())}>als Wohn-/Nutzfläche übernehmen</button></Show></p>
+      </Show>
+    </div>
+  );
   // Dialog (Entscheidung 21.12.2026): eine Frage nach der anderen, die beantworteten als Verlauf darüber – zurückspringen per Klick
   const feldVonName = (n: string) => m.felder.find((f) => f.name === n);
   const felderDer = (q: (typeof DIALOG)[number]) => q.felder.map(feldVonName).filter((f): f is NonNullable<typeof f> => !!f && f.name in antworten.werte && gilt(f, antworten.werte, m));
@@ -184,14 +236,14 @@ function AssistentFenster(p: { projekt: string; version: string }) {
   const teile = () => TEILE.filter((t) => !t.massnahme || mengeVon(antworten.werte.massnahme).has(t.massnahme));
   const teilDazu = (id: string) => { const t = TEILE.find((x) => x.id === id); if (!t?.massnahme) return;
     antwort('massnahme', [...new Set([...mengeVon(antworten.werte.massnahme)].filter((m) => m !== 'neubau').concat(t.massnahme))].join(',')); setReiter(t.id); setSchritt(0); };
-  const fragenJetzt = () => DIALOG.filter((q) => (q.teil ?? '') === (teile().some((t) => t.id === reiter()) ? reiter() : '') && felderDer(q).length);
+  const fragenJetzt = () => DIALOG.filter((q) => (q.teil ?? '') === (teile().some((t) => t.id === reiter()) ? reiter() : '') && (q.sonder || felderDer(q).length));
   const [schritt, setSchritt] = createSignal(0);
   // am Ende eines Reiters geht „Weiter →“ zum nächsten Gebäudeteil
   const naechsterTeil = () => { const l = teile(), i = l.findIndex((t) => t.id === reiter()); return l[i + 1]; };
   const reiterWahl = (id: string) => { setReiter(id as '' | 'anbau' | 'aufstockung'); setSchritt(0); };
   const hier = () => fragenJetzt()[Math.min(schritt(), fragenJetzt().length - 1)]!;
   const letzte = () => schritt() >= fragenJetzt().length - 1;
-  const antwortText = (q: (typeof DIALOG)[number]) => q.tabelle
+  const antwortText = (q: (typeof DIALOG)[number]) => q.sonder === 'raeume' ? (antworten.raeume.length ? `${antworten.raeume.length} Räume, ${wohnSumme().toLocaleString('de-DE')} m² Wohnfläche` : 'keine – die Hausregeln schätzen') : q.tabelle
     ? q.tabelle.spalten.filter((sp) => sp.feld).map((sp) => { const m = tabellenStand(q.tabelle!)[sp.feld!]!; return m.size ? `${sp.titel}: ${q.tabelle!.zeilen.filter((z) => m.has(z.wert)).map((z) => z.titel).join(', ')}` : ''; }).filter(Boolean).join(' · ') || 'alles bleibt'
     : felderDer(q).map((f) => { const w = antworten.werte[f.name]; return w === '' || w == null || w === false ? '' : f.art === 'ja_nein' ? f.titel : anzeige(f, w); }).filter(Boolean).join(' · ') || 'übersprungen – es gilt die Vorgabe';
   return (
@@ -255,6 +307,7 @@ function AssistentFenster(p: { projekt: string; version: string }) {
               <For each={SCHNELLWAHL}>{(x) => <button type="button" class="knopf klein" onClick={() => schnell(x)}>{x.titel}</button>}</For>
             </div>
           </Show>
+          <Show when={q.sonder === 'raeume'}><RaeumeListe /></Show>
           <Show when={q.tabelle} fallback={<div class="raster">
             <For each={felderDer(q)}>{(f) => (<>
               <FeldEingabe feld={f.name === 'name' ? { ...f, pflicht: false } : f} wert={antworten.werte[f.name] ?? null} fehler={fehler[f.name]} sofort zusammenhang={antworten.werte} herkunft={antworten.ki[f.name] ? 'ki' : undefined} onWert={(w) => antwort(f.name, w)} />

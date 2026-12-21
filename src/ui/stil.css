@@ -4038,3 +4038,6 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .karte-3d { position: relative; flex: 1; min-height: calc(420 * var(--px)); display: flex; flex-direction: column; }
 /* Assistent: Reiter je Gebäudeteil (21.12.2026) */
 .as-teile { display: flex; align-items: center; gap: calc(8 * var(--px)); margin: calc(6 * var(--px)) 0; }
+/* Assistent: Räume (21.12.2026) */
+.as-raeume { display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
+.as-raumtabelle { width: 100%; } .as-raumtabelle td { padding: calc(2 * var(--px)) calc(4 * var(--px)); }

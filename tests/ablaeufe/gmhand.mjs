@@ -73,5 +73,22 @@ ok(await as4.getByRole('tab', { name: 'Aufstockung' }).getAttribute('aria-select
 await as4.getByRole('tab', { name: 'Bestand' }).click(); await a.waitForTimeout(150);
 ok(await as4.getByText('Aufstockung: Bauweise').count() === 0, 'zurück im Reiter „Bestand“');
 await as4.getByRole('button', { name: 'Abbrechen' }).first().click();
+// Räume (21.12.2026, freiwillig): Wohnflächenberechnung einlesen (erfundene Liste) → Räume im Modell, Wohnfläche als Summe
+await a.locator('.modell-wege').first().getByRole('button', { name: 'Assistent …' }).click();
+const as5 = a.getByRole('dialog', { name: /Assistent/ }); await as5.waitFor();
+for (let i = 0; i < 15 && !(await as5.getByRole('button', { name: 'Wohnflächenberechnung einlesen …' }).count()); i++) { await as5.getByRole('button', { name: 'Weiter →' }).click(); await a.waitForTimeout(150); }
+ok(/Welche Räume gibt es\?/.test(await as5.innerText()), 'Schritt „Räume“ (freiwillig)');
+{ const [w] = await Promise.all([a.waitForEvent('filechooser'), as5.getByRole('button', { name: 'Wohnflächenberechnung einlesen …' }).click()]); await w.setFiles('/tmp/pruef/wohnflaeche-beispiel.csv'); }
+await as5.getByRole('table', { name: 'Räume' }).waitFor({ timeout: 5000 });
+ok(await as5.getByRole('table', { name: 'Räume' }).locator('tbody tr').count() === 3 && /Wohnfläche 43,15 m²/.test(await as5.innerText()), 'drei Räume aus der Wohnflächenberechnung, Wohnfläche 43,15 m²');
+await as5.getByLabel('Raum 2', { exact: true }).fill('Küche EG'); await a.waitForTimeout(100);
+ok(await as5.getByLabel('Raum 2', { exact: true }).inputValue() === 'Küche EG', 'Raum umbenannt – das Feld behält beim Tippen den Fokus');
+await as5.getByRole('button', { name: 'Vorschau' }).click();
+const vs5 = a.getByRole('dialog', { name: /Vorschau/ }); await vs5.getByRole('button', { name: 'Übernehmen' }).waitFor({ timeout: 8000 });
+ok(/3 Räume mit Fläche/.test(await vs5.innerText()), 'Vorschau: 3 Räume');
+await vs5.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(1500);
+{ const S = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
+  const r = (S.raum ?? []).filter((x) => !x.geloescht && String(x.werte.kennung ?? '').startsWith('assistent:'));
+  ok(r.length === 3 && r.some((x) => x.werte.name === 'Küche EG' && Number(x.werte.flaeche) === 11.25 && x.werte.geschoss) && r.some((x) => x.werte.name === 'Bad' && x.werte.nutzung === 'Bad/WC'), 'Räume im Gebäudemodell, mit Geschoss und Raumart'); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

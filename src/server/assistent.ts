@@ -15,6 +15,8 @@ import { Ablehnung } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { KEIN_KG_KATALOG, kostengruppen } from './gebaeudemodell';
 import { kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
+import { ebeneVon, type RaumAngabe } from '../module/gebaeudemodell/wohnflaeche';
+import { raumart } from '../module/gebaeudemodell/raumbuch';
 import { ASSISTENT, abgleicher, merken, versionPruefen, type Vorschau, type Zahl } from './uebernahme';
 
 /** Vorlagen des Bauteil-Baukastens (Katalog am Server für alle – gelesen mit der Verbindung des Servers, nicht als Benutzer:in). */
@@ -23,7 +25,7 @@ export async function vorlagenLesen(db: Db): Promise<Map<string, Werte>> {
 }
 
 /** gebaeude = Kennung eines vorhandenen Gebäudes, sonst entsteht ein neues. */
-export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benutzer, projekt: string, version: string, gebaeude: string | null, antworten: Record<string, unknown>): Promise<{ je: Record<string, Zahl>; hinweise: string[]; liste: Befehl[]; gebaeude: string }> {
+export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benutzer, projekt: string, version: string, gebaeude: string | null, antworten: Record<string, unknown>, raeume: RaumAngabe[] = []): Promise<{ je: Record<string, Zahl>; hinweise: string[]; liste: Befehl[]; gebaeude: string }> {
   const m = register.modell('gebaeude')!;
   const { projekt: _p, version: _v, kennung: _k, ...roh } = antworten;
   const werte = pruefeWerte(m, roh, false);
@@ -83,6 +85,15 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
       const gesamt = hausGesamt(s, { ...bisher, ...werte }), h = gesamt.h, sg = gesamt.s;
       const bestand = new Set(h.bestand);
       await abgleichen('geschoss', sg.geschosse.map((g) => ({ kennung: vor + g.schluessel, werte: { name: g.name, ebene: g.ebene, hoehe: g.hoehe, flaeche: g.flaeche, gebaeude: id } })), meins);
+      // Räume (Schritt „Räume“, 21.12.2026: eingetippt oder aus der Wohnflächenberechnung) – im Geschoss gleicher Ebene, sonst im nächstgelegenen;
+      // nur wenn welche angegeben sind (sonst bleiben die Räume, wie sie sind). Ohne Raumbuch-Aufbauten: Böden und Wände rechnen die Hausregeln.
+      if (raeume.length && sg.geschosse.length) {
+        const oben = Math.max(...sg.geschosse.map((g) => g.ebene));
+        const geschossFuer = (name: string) => { const e = ebeneVon(name, oben) ?? 0; return [...sg.geschosse].sort((a, b) => Math.abs(a.ebene - e) - Math.abs(b.ebene - e))[0]!; };
+        await abgleichen('raum', raeume.map((r, i) => ({ kennung: `${vor}raum:${i + 1}`, werte: () => ({ name: r.name, nutzung: raumart(r.name), flaeche: r.flaeche,
+          geschoss: ort.geschoss!.get(vor + geschossFuer(r.geschoss).schluessel)! } as Werte) })), meins);
+        hinweise.push(`${raeume.length} ${raeume.length === 1 ? 'Raum' : 'Räume'} mit Fläche – das Raumbuch (Boden, Wand, Decke je Raum) lässt sich danach in den Räumen füllen.`);
+      }
       // Hausregeln (20.12.2026): jedes Bauteil bekommt seine Vorlage aus dem Baukasten (Schichten mit Positionen → Preis), dazu der Rest
       // des Hauses (Baugrube, Ausbau, Treppen, Gerüst, Technik …). Ohne Baukasten im Katalog wie bisher: Aufbau nur mit Beschreibung.
       const aufbauten = new Map<string, { kennung: string; werte: Werte; schichten: Werte[] }>();
@@ -155,8 +166,11 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
 
 export function assistentRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   app.post('/api/gebaeudemodell/assistent/vorschau', { preHandler: e.nurAngemeldet }, async (req): Promise<Vorschau> => {
-    const b = (req.body ?? {}) as { projekt?: string; version?: string; gebaeude?: string | null; antworten?: Werte };
+    const b = (req.body ?? {}) as { projekt?: string; version?: string; gebaeude?: string | null; antworten?: Werte; raeume?: unknown };
+    // Räume: nur Name, Geschoss und Fläche (höchstens 500) – alles andere fällt weg
+    const raeume = (Array.isArray(b.raeume) ? b.raeume : []).slice(0, 500).map((r) => r as Record<string, unknown>).map((r) => ({ geschoss: String(r.geschoss ?? '').slice(0, 60), name: String(r.name ?? '').trim().slice(0, 120),
+      flaeche: Number(r.flaeche), art: r.art === 'zubehoer' ? 'zubehoer' as const : 'wohn' as const })).filter((r) => r.name && r.flaeche > 0 && r.flaeche < 100000);
     if (!KENNUNG.test(b.projekt ?? '') || !KENNUNG.test(b.version ?? '') || (b.gebaeude && !KENNUNG.test(b.gebaeude))) throw new Ablehnung('Projekt und Version fehlen');
-    return merken(req.benutzer!.id, await planeSchaetzung(e.db, e.register, req.benutzer!, b.projekt!, b.version!, b.gebaeude || null, b.antworten ?? {}));
+    return merken(req.benutzer!.id, await planeSchaetzung(e.db, e.register, req.benutzer!, b.projekt!, b.version!, b.gebaeude || null, b.antworten ?? {}, raeume));
   });
 }
