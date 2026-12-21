@@ -41,6 +41,10 @@ const FS = `precision mediump float; varying vec4 v_farbe; varying vec3 v_norm; 
 void main() { if (v_farbe.a < 0.01) discard; if (u_pick) { gl_FragColor = vec4(v_id, 1.0); return; }
   float l = 0.5 + 0.5 * abs(dot(normalize(v_norm), u_licht)); gl_FragColor = vec4(v_farbe.rgb * l, v_farbe.a); }`;
 
+// Boden (Karte als Fläche darunter): ein Rechteck mit Bild, ohne Licht
+const VS_BODEN = `attribute vec3 a_pos; attribute vec2 a_uv; uniform mat4 u_mvp; varying vec2 v_uv; void main() { gl_Position = u_mvp * vec4(a_pos, 1.0); v_uv = a_uv; }`;
+const FS_BODEN = `precision mediump float; varying vec2 v_uv; uniform sampler2D u_bild; void main() { gl_FragColor = texture2D(u_bild, v_uv); }`;
+
 /** Ein Teil des Netzes in eigenen Puffern: undurchsichtig oder Glas (Fenster). */
 interface Teil { n: number; pos: WebGLBuffer; norm: WebGLBuffer; farbe: WebGLBuffer; id: WebGLBuffer; stock: WebGLBuffer; weg: WebGLBuffer; farben: Float32Array; bereiche: { e: number; von: number; bis: number }[] }
 
@@ -54,6 +58,11 @@ export function Ansicht3d(p: {
   /** Stellschraube: Umgebung (z. B. Nachbarhäuser aus LoD2) – Knopf „Umgebung“, geladen beim ersten Einschalten; Punkte in cm in den Achsen
    *  des Netzes (wie die Bauteile), grau, nicht wählbar */
   umgebung?: { laden: () => Promise<Netz['elemente']>; quelle: string };
+  /** Stellschraube (21.12.2026, App „Karte“ in 3D): die Umgebung gleich beim Öffnen an */
+  umgebungAn?: boolean;
+  /** Stellschraube boden (21.12.2026): ein Bild als Fläche unter dem Modell (z. B. die Karte) – ecken: SW, SO, NO, NW in cm in den Achsen des
+   *  Netzes; Knopf „Karte“ schaltet sie aus und an. Ohne eigenes Netz zeigt die Ansicht nur Umgebung und Boden. */
+  boden?: { laden: () => Promise<{ bild: TexImageSource; ecken: number[] }>; titel: string };
 }) {
   let feld!: HTMLDivElement, leinwand!: HTMLCanvasElement;
   const [faerbung, setFaerbung] = createSignal(p.faerbungen[0]?.key ?? '');
@@ -74,6 +83,9 @@ export function Ansicht3d(p: {
     try { setUmgebungTeile(await p.umgebung.laden()); } catch (e) { setUmgebungAn(false); setFehler((e as Error).message); } finally { setUmgebungLaedt(false); }
   };
   const stockNr = new Map(p.netz.geschosse.map((g, i) => [g.k, i]));
+  const [bodenAn, setBodenAn] = createSignal(true);
+  const [bodenDa, setBodenDa] = createSignal<{ bild: TexImageSource; ecken: number[] } | null>(null);
+  onMount(() => { if (p.umgebungAn && p.umgebung) void umgebungSchalten(); if (p.boden) p.boden.laden().then(setBodenDa, (e: Error) => setFehler(e.message)); });
 
   onMount(() => {
     const gl = leinwand.getContext('webgl', { antialias: true, preserveDrawingBuffer: false });
@@ -88,7 +100,8 @@ export function Ansicht3d(p: {
       const q = [e.v[j]! / 100, e.v[j + 2]! / 100, -e.v[j + 1]! / 100];
       lo = lo.map((x, k) => Math.min(x, q[k]!)); hi = hi.map((x, k) => Math.max(x, q[k]!));
     }
-    if (!isFinite(lo[0]!)) { setFehler('Im Plan ist keine Geometrie.'); return; }
+    // ohne eigenes Netz (App „Karte“ ohne Gebäudemodell): nur Umgebung und Boden rund um den Punkt (0, 0)
+    if (!isFinite(lo[0]!)) { if (!p.umgebung && !p.boden) { setFehler('Im Plan ist keine Geometrie.'); return; } lo = [-20, 0, -20]; hi = [20, 10, 20]; }
     const mitte = lo.map((x, k) => (x + hi[k]!) / 2), groesse = Math.max(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!, 1);
 
     const teil = (glas: boolean): Teil => teilAus(p.netz.elemente.map((e, n) => ({ e, n })).filter(({ e }) => (e.t === 'f') === glas), (v) => v, true);
@@ -120,6 +133,21 @@ export function Ansicht3d(p: {
       return { n: w, pos: puffer(pos), norm: puffer(norm), farbe: f, id: puffer(id), stock: puffer(stock), weg: puffer(weg), farben, bereiche };
     };
     const teile = [teil(false), teil(true)];
+    // Boden: eigenes kleines Programm, das Bild als Textur – erst wenn es geladen ist
+    const progBoden = gl.createProgram()!; gl.attachShader(progBoden, shader(gl.VERTEX_SHADER, VS_BODEN)); gl.attachShader(progBoden, shader(gl.FRAGMENT_SHADER, FS_BODEN)); gl.linkProgram(progBoden);
+    let boden: { pos: WebGLBuffer; uv: WebGLBuffer; tex: WebGLTexture } | null = null;
+    createEffect(() => {
+      const b = bodenDa(); if (!b || boden) return;
+      const q = (i: number) => [b.ecken[i * 3]! / 100 - mitte[0]!, b.ecken[i * 3 + 2]! / 100 - mitte[1]! - 0.03, -b.ecken[i * 3 + 1]! / 100 - mitte[2]!];   // knapp unter dem Gelände
+      const pos = new Float32Array([...q(0), ...q(1), ...q(2), ...q(0), ...q(2), ...q(3)]), uv = new Float32Array([0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0]);
+      const puffer = (d: Float32Array) => { const x = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, x); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); return x; };
+      const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b.bild);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      boden = { pos: puffer(pos), uv: puffer(uv), tex: t }; zeichnen();
+    });
+    createEffect(() => { bodenAn(); zeichnen(); });
     // Umgebung: in den Achsen des Netzes, ohne Nummer (nicht wählbar)
     let umgebungTeil: Teil | null = null;
     createEffect(() => {
@@ -166,6 +194,17 @@ export function Ansicht3d(p: {
       gl.viewport(0, 0, leinwand.width, leinwand.height);
       gl.clearColor(pick ? 0 : 0.96, pick ? 0 : 0.965, pick ? 0 : 0.97, pick ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
+      if (boden && !pick && bodenAn()) {
+        for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
+        gl.useProgram(progBoden); gl.disable(gl.BLEND); gl.depthMask(true);
+        const attr = (name: string, b: WebGLBuffer, n: number) => { const l = gl.getAttribLocation(progBoden, name); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0); };
+        attr('a_pos', boden.pos, 3); attr('a_uv', boden.uv, 2);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, boden.tex); gl.uniform1i(gl.getUniformLocation(progBoden, 'u_bild'), 0);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progBoden, 'u_mvp'), false, mvp());
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+        for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
+        gl.useProgram(prog);
+      }
       gl.uniformMatrix4fv(u('u_mvp'), false, mvp()); gl.uniform1f(u('u_spreizen'), spreizen()); gl.uniform1f(u('u_breit'), breit()); gl.uniform1i(u('u_pick'), pick ? 1 : 0);
       const l = [0.35, 0.8, 0.5], ll = Math.hypot(...l); gl.uniform3f(u('u_licht'), l[0]! / ll, l[1]! / ll, l[2]! / ll);
       gl.disable(gl.BLEND); gl.depthMask(true);
@@ -260,6 +299,8 @@ export function Ansicht3d(p: {
         </Show>
         <Show when={p.umgebung}><button type="button" class="chip" aria-pressed={umgebungAn()} classList={{ aktiv: umgebungAn() }} disabled={umgebungLaedt()}
           title={`Nachbarhäuser grau dazu – ${p.umgebung!.quelle}`} onClick={() => void umgebungSchalten()}>{umgebungLaedt() ? 'Umgebung wird geladen …' : 'Umgebung'}</button></Show>
+        <Show when={p.boden}><button type="button" class="chip" aria-pressed={bodenAn()} classList={{ aktiv: bodenAn() }} disabled={!bodenDa()} title={p.boden!.titel}
+          onClick={() => setBodenAn(!bodenAn())}>{bodenDa() ? 'Karte' : 'Karte wird geladen …'}</button></Show>
         <button type="button" class="chip" title="Blick wie beim Öffnen" onClick={() => zuruecksetzen()}>⟲ Ansicht</button>
       </div>
       <Show when={p.faerbungen.length}>

@@ -17,6 +17,8 @@ import { projektId } from './projekt';
 import { handy } from './unterbau/geraet';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { textVon as t } from '../kern/werttext';
+import { Knopfreihe } from './baukasten/knopfreihe';
+import { Karte3d } from './karte3d';
 
 type Wo = { projekt?: string; anschrift?: string; punkt?: { e: number; n: number } };
 type Punkt = { e: number; n: number };
@@ -48,6 +50,8 @@ const [ziel, setZiel] = createSignal<Punkt | null>(null);
 const [fehler, setFehler] = createSignal('');
 const [stufe, setStufe] = createSignal(holen<number>('karte.stufe', 3));
 const [ansicht, setAnsicht] = createSignal<Ansicht | null>(null);
+// 2D oder 3D (Wunsch 21.12.2026): in 3D das Gebäude und die Nachbarbebauung wie im Gebäudemodell, die Karte als Fläche darunter – gemerkt
+const [raum, setRaum] = createSignal<'2d' | '3d'>(holen<'2d' | '3d'>('karte.raum', '2d'));
 const mpp = () => ansicht()?.mpp ?? STUFEN[Math.min(stufe(), STUFEN.length - 1)]!;
 // Gebäudehöhen: früher ein eigener Schalter über der Liste, seit 09.12.2026 eine Ebene wie die anderen – wer sie an hatte, behält sie an
 if (holen<boolean>('karte.hoehen', false)) { eb.schalten('hoehen', true); merken('karte.hoehen', false); }
@@ -127,12 +131,19 @@ function KartenApp(p: Mitte) {
           neu={{ titel: 'auf der Karte suchen', tun: frei }} />
         <Show when={wahl() && !wahl()!.wert}><span class="still-text">{wahl()!.titel}</span></Show>
         <span class="luecke" />
+        <Knopfreihe segment klein titel="Darstellung" optionen={[{ wert: '2d', titel: '2D' }, { wert: '3d', titel: '3D', hinweis: 'Gebäude und Nachbarbebauung in 3D, die Karte darunter – ziehen dreht, Rad zoomt, rechte Taste verschiebt' }]}
+          wert={raum()} onWert={(w) => { setRaum(w as '2d' | '3d'); merken('karte.raum', w); }} />
         <span class="still-text klein-text">{marken().filter((m) => m.id).length} von {projekte().length} Baustellen auf der Karte</span>
       </div>
       <Show when={fehler()}><p class="feld-fehler">{fehler()}</p></Show>
       <div class="gk" classList={{ 'ohne-rechts': !handy(), 'am-handy': handy() }}>
         <div class="gk-links">
-          <Show when={mitte()} fallback={<div class="gk-karte gk-leer"><p class="still-text">{wahl() ? 'Der Ort wird gesucht …' : 'Oben eine Anschrift eingeben oder ein Projekt bzw. eine Adresse wählen.'}</p></div>}>
+          <Show when={raum() === '3d'}>
+            <Show when={wahl() && ziel() ? `${JSON.stringify(wahl()!.wo)}|${eb.reihe().filter((x) => eb.an().has(x)).join(',')}` : ''} keyed fallback={<div class="gk-karte gk-leer"><p class="still-text">{wahl() ? 'Der Ort wird gesucht …' : 'Oben eine Anschrift eingeben oder ein Projekt bzw. eine Adresse wählen.'}</p></div>}>
+              {(_k) => <Karte3d wo={wahl()!.wo} reihe={eb.reihe()} an={eb.an()} deckkraft={eb.deckkraft} />}
+            </Show>
+          </Show>
+          <Show when={raum() === '2d' && mitte()} fallback={raum() === '3d' ? undefined :<div class="gk-karte gk-leer"><p class="still-text">{wahl() ? 'Der Ort wird gesucht …' : 'Oben eine Anschrift eingeben oder ein Projekt bzw. eine Adresse wählen.'}</p></div>}>
             <Karte mitte={mitte()!} marken={marken()} ziel={ziel() ?? undefined} stufe={Math.min(stufe(), STUFEN.length - 1)} an={eb.an()} reihe={eb.reihe()} deckkraft={eb.deckkraft} onMitte={setMitte} onStufe={stufeSetzen}
               onMarke={(id) => { if (id) projektWaehlen(id); }} onPunkt={stelle} onAnsicht={setAnsicht} />
           </Show>

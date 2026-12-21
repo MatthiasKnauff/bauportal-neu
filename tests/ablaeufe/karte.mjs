@@ -122,6 +122,22 @@ ok(gefragt.some((x) => /GetCapabilities/i.test(x)) || await a.locator('.platz-re
 { const h = a.getByRole('checkbox', { name: /Denkmäler/ }).first(); await h.check(); await a.waitForTimeout(400);
   ok(/Denkmäler \(Dienste der Städte\): noch kein Kartendienst/.test(await a.locator('body').innerText()), 'Denkmäler: ohne Dienst der Hinweis auf die Kartendienste im Büro');
   await h.uncheck(); await a.waitForTimeout(300); }
+// 3D (Wunsch 21.12.2026): Gebäude und Nachbarbebauung wie im Gebäudemodell, die Karte als Fläche darunter, mit der Maus drehen
+{ await a.getByRole('radiogroup', { name: 'Darstellung' }).getByRole('radio', { name: '3D' }).click();
+  const k3 = a.locator('.karte-3d .ansicht3d canvas'); await k3.waitFor({ timeout: 10000 });
+  await a.locator('.karte-3d .ansicht3d-oben button', { hasText: /^Karte$/ }).waitFor({ timeout: 15000 });
+  ok(await a.locator('.karte-3d .ansicht3d-oben button[aria-pressed="true"]', { hasText: 'Umgebung' }).count() === 1, '3D: Umgebung (Nachbarbebauung) gleich an');
+  ok(gefragt.some((x) => x.startsWith('/3dg/')) && gefragt.some((x) => /REQUEST=GetMap/.test(x)), '3D: Nachbarhäuser aus LoD2 und die Ebenen der Karte als Bild geholt');
+  await a.waitForTimeout(600); await a.locator('.karte-3d').screenshot({ path: '/tmp/pruef/karte-3d-start.png' });
+  const r3 = await k3.boundingBox();
+  await a.mouse.move(r3.x + r3.width / 2, r3.y + r3.height / 2); await a.mouse.down(); await a.mouse.move(r3.x + r3.width / 2 + 120, r3.y + r3.height / 2 + 40, { steps: 6 }); await a.mouse.up();
+  await a.mouse.wheel(0, -300); await a.waitForTimeout(400);
+  await a.locator('.karte-3d').screenshot({ path: '/tmp/pruef/karte-3d.png' });
+  ok(!(await a.locator('.karte-3d .ansicht3d-fehler').count()), '3D: ohne Fehlermeldung, Ziehen dreht, Rad zoomt');
+  await a.locator('.karte-3d .ansicht3d-oben button', { hasText: /^Karte$/ }).click(); await a.waitForTimeout(200);
+  ok(await a.locator('.karte-3d .ansicht3d-oben button[aria-pressed="false"]', { hasText: /^Karte$/ }).count() === 1, '3D: „Karte“ schaltet die Fläche aus');
+  await a.getByRole('radiogroup', { name: 'Darstellung' }).getByRole('radio', { name: '2D' }).click(); await a.waitForTimeout(300);
+  ok(await a.locator('.gk-karte').count() >= 1, 'zurück in 2D'); }
 await a.screenshot({ path: '/tmp/pruef/karte.png' });
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close(); srv.close();

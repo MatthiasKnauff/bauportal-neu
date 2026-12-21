@@ -27,15 +27,18 @@ export async function netzLaden(version: string): Promise<Netz | null> {
 export const netzDerVersion = (version: () => string) =>
   createResource(() => `${version()}|${String(sicht.version?.[version()]?.werte.netz ?? '')}`, (s) => netzLaden(s.split('|')[0]!));
 
+/** Ohne Plan (Assistent, Baukasten): das Massenmodell aus Geschossen und Bauteilen der Version (kern/massenmodell) – auch für die Karte in 3D. */
+export function massenDerVersion(version: string, bauteile: Zeile[]) {
+  const gs = lebende('geschoss').filter((g) => g.werte.version === version);
+  return massenmodell(gs.map((g) => ({ kennung: g.id, name: String(g.werte.name ?? ''), ebene: Number(g.werte.ebene ?? 0), hoehe: Number(g.werte.hoehe ?? 0), flaeche: Number(g.werte.flaeche ?? 0) })),
+    bauteile.map((z) => ({ kennung: String(z.werte.kennung || z.id), art: String(z.werte.art ?? ''), geschoss: z.werte.geschoss ? String(z.werte.geschoss) : null, menge: Number(z.werte.menge ?? 0) })));
+}
+
 export function Gebaeude3d(p: Mitte) {
   const version = () => String(p.fest().version ?? '');
   const [netz] = netzDerVersion(version);
-  // ohne Plan (Assistent, Baukasten): das Massenmodell aus Geschossen und Bauteilen der Version (kern/massenmodell) – anklickbar wie das aus dem IFC
-  const masse = createMemo(() => {
-    const gs = lebende('geschoss').filter((g) => g.werte.version === version());
-    return massenmodell(gs.map((g) => ({ kennung: g.id, name: String(g.werte.name ?? ''), ebene: Number(g.werte.ebene ?? 0), hoehe: Number(g.werte.hoehe ?? 0), flaeche: Number(g.werte.flaeche ?? 0) })),
-      p.alle().map((z) => ({ kennung: String(z.werte.kennung || z.id), art: String(z.werte.art ?? ''), geschoss: z.werte.geschoss ? String(z.werte.geschoss) : null, menge: Number(z.werte.menge ?? 0) })));
-  });
+  // ohne Plan: das Massenmodell – anklickbar wie das aus dem IFC
+  const masse = createMemo(() => massenDerVersion(version(), p.alle()));
   const nachKennung = createMemo(() => new Map(p.alle().filter((z) => z.werte.kennung).map((z) => [String(z.werte.kennung), z])));
   const bt = (k: string): Zeile | undefined => nachKennung().get(k) ?? (k ? p.alle().find((z) => z.id === k) : undefined);
   // Strg-Klick wählt dazu – in die Auswahl der Ansicht (wie Strg in der Tabelle): unten die Leiste mit „Gemeinsam bearbeiten …“

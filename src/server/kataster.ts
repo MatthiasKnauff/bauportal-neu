@@ -317,7 +317,12 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
     // in die Achsen des Modells der Version (Nordrichtung, Kartenumrechnung aus dem Plan) – ohne Netz bezogen auf den Punkt der Baustelle
     const m = await netzLage(e.db, req.benutzer!, String((req.body as { version?: unknown } | undefined)?.version ?? ''));
     const { teile, boden } = await umgebungen.get(k)!;
-    return { teile: m ? inModell(teile, p, boden, m.lage, m.umriss) : teile, quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2 – Datenlizenz Deutschland Zero 2.0' };
+    // die Karte als Fläche darunter (Wunsch 21.12.2026, App „Karte“ in 3D): Ausschnitt in UTM und seine Ecken (SW, SO, NO, NW) in denselben Achsen
+    // wie die Häuser – umgerechnet wie sie, damit die Karte unter dem gedrehten Modell richtig liegt
+    const r = 80, ecken: UmgebungsTeil = { k: 'boden', t: 'u', g: '', v: [-r, -r, r, -r, r, r, -r, r].flatMap((x, i) => (i % 2 ? [x * 100, 0] : [x * 100])), i: [] };
+    const bodenEcken = (m ? inModell([ecken], p, boden, m.lage, m.umriss)[0]! : ecken).v;
+    return { teile: m ? inModell(teile, p, boden, m.lage, m.umriss) : teile, boden: { bbox: [p.e - r, p.n - r, p.e + r, p.n + r], ecken: bodenEcken },
+      quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2 – Datenlizenz Deutschland Zero 2.0' };
   });
   // Gebäudehöhen für die App „Karte“ (Wunsch 05.12.2026): die Gebäude aus LoD2 bis 250 m um die Mitte der Karte (auf 100 m gerundet,
   // gemerkt, solange der Server läuft) – hinaus gehen nur Koordinaten
