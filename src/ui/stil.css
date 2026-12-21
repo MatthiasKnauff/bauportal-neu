@@ -4003,3 +4003,9 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .ws-drauf svg { width: calc(150 * var(--px)); height: calc(150 * var(--px)); border: 1px solid var(--rand); border-radius: calc(4 * var(--px)); }
 .ws-drauf-tabelle { border-collapse: collapse; font-size: calc(13 * var(--px)); } .ws-drauf-tabelle td { padding: calc(2 * var(--px)) calc(8 * var(--px)) calc(2 * var(--px)) 0; }
 .baustoff-verwendung ul { margin: 0; padding-left: calc(18 * var(--px)); }
+/* Bauantrag → Berechnungen (21.12.2026): Rechentabellen wie im Ausdruck */
+.ba-rechnung th.rechts, .ba-rechnung td.rechts { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ba-rechnung tr.ba-summe td { font-weight: 600; border-top: 1px solid var(--text-still); }
+.ba-rechnung tr.ba-titel td { font-weight: 600; padding-top: calc(10 * var(--px)); color: var(--text-still); }
+.ba-rechnung tr.ba-hinweis td { color: var(--text-still); font-size: calc(12 * var(--px)); border-bottom: none; padding-top: 0; }
+.ba-hinweise { margin: calc(10 * var(--px)) 0 0; padding-left: calc(18 * var(--px)); color: #b7791f; font-size: calc(13 * var(--px)); } .ba-hinweise li { margin: calc(2 * var(--px)) 0; }

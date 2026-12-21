@@ -6,6 +6,7 @@ import { nachreichenAus } from '../module/post/quellen';
 import { For, Index, Show, createEffect, createMemo, createResource, createRoot, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
+import { BERECHNUNGEN, modelldaten } from '../module/bauantrag/berechnungen';
 import { ANTRAG_FELDER, BAUVORLAGEN, HAUPTSCHRITTE, SCHRITTE, hauptschrittVon, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
 import { BAUANTRAG_EINSTELLUNG_ID, BV_STAENDE, PUNKT_ARTEN, WEGE } from '../module/bauantrag/beipackzettel';
 import { karteOeffnen } from './unterbau/kartendialog';
@@ -45,7 +46,7 @@ import { appOeffnen } from './sprung';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { Unterschreiben, alsAnfrage, type Signatur } from './baukasten/signieren';
-import { signMeAn } from './druck';
+import { druckOeffnen, signMeAn } from './druck';
 import { antwortPruefen } from './unterbau/api';
 import { Knopfreihe } from './baukasten/knopfreihe';
 
@@ -1145,6 +1146,43 @@ function Statistikbogen(p: Mitte): JSX.Element {
   );
 }
 
+/** Berechnungen zum Antrag (21.12.2026): BRI, Wohnflächen nach WoFlV, GRZ/GFZ mit Vollgeschossen, Stellplätze, Regenrückhaltung – aus dem
+ *  Gebäudemodell (gültige Version) und den Projektdaten, auf dem Bildschirm wie im Ausdruck (Druckquelle „bauantrag.<id>“). */
+function Berechnungen(p: Mitte): JSX.Element {
+  const hole = (objekt: string, feld: string, wert: string) => (feld === 'id' ? lebende(objekt).filter((x) => x.id === wert) : lebendeMit(objekt, feld, wert));
+  const daten = createMemo(() => modelldaten(hole, projektId() || ''));
+  const ergebnisse = createMemo(() => BERECHNUNGEN.map((b) => ({ ...b, e: b.rechnen(daten()) })));
+  const [wahl, setWahl] = createSignal<string>(BERECHNUNGEN[0].id);
+  const aktiv = () => ergebnisse().find((b) => b.id === wahl()) ?? ergebnisse()[0]!;
+  const abschnitte = (): SeitenAbschnitt[] => [{ titel: 'Berechnungen', eintraege: ergebnisse().map((b) => ({ id: b.id, titel: b.titel, marke: b.e.hinweise.length ? { text: `${b.e.hinweise.length}`, offen: true } : { text: '✓' } })) }];
+  const gm = () => daten().gebaeude.length;
+  return (
+    <div class="blatt frei ba-schritt">
+      <TeileLeiste {...p} schritt="berechnungen" />
+      <Kartenrahmen maxBreite={1000} untereinander label="Berechnungen" titel="Berechnungen zum Bauantrag" klasse="ba-ang stb-bogen" unterKopf={<p class="karte-untertitel still-text klein-text">Aus dem Gebäudemodell (Geschosse, Räume) und den Projektdaten (Grundstück) – gedruckt sind sie die Bauvorlage „Berechnungen“.</p>}>
+        <div class="ang-kopf">
+          <span class="ba-chip">{gm()} {gm() === 1 ? 'Gebäude' : 'Gebäude'} · {daten().geschosse.length} Geschosse · {daten().raeume.length} Räume</span>
+          <span class="luecke" />
+          <button type="button" class="knopf klein still" onClick={() => appOeffnen('gebaeudemodell', 'geschosse')}>Gebäudemodell …</button>
+          <button type="button" class="knopf klein still" onClick={() => appOeffnen('projekte', 'projekte')}>Projektdaten …</button>
+          <Show when={antragVon(p)}>{(a) => <button type="button" class="knopf klein" onClick={() => druckOeffnen('bauantrag.berechnungen', a().id)}>Drucken …</button>}</Show>
+        </div>
+        <Show when={!gm()}><p class="still-text">Kein Gebäudemodell im Projekt – die Berechnungen brauchen Geschosse (BGF, Höhe) und Räume (Fläche). Im Gebäudemodell anlegen oder den Grundriss einlesen.</p></Show>
+        <div class="stb-raster">
+          <Seitenliste name="Berechnungen" abschnitte={abschnitte()} aktiv={aktiv().id} onWahl={setWahl} />
+          <div class="stb-frage">
+            <h4>{aktiv().e.titel}</h4>
+            <table class="ang-tabelle ba-rechnung"><thead><tr><For each={aktiv().e.spalten}>{(sp) => <th classList={{ rechts: !!sp.rechts }}>{sp.titel}</th>}</For></tr></thead>
+              <tbody><For each={aktiv().e.zeilen}>{(z) => <tr classList={{ 'ba-summe': z.art === 'summe', 'ba-titel': z.art === 'titel', 'ba-hinweis': z.art === 'hinweis' }}>
+                <For each={z.zellen}>{(t, i) => <td classList={{ rechts: !!aktiv().e.spalten[i()]?.rechts }} colSpan={z.art === 'hinweis' && i() === 0 ? z.zellen.length : undefined}>{z.art === 'hinweis' && i() > 0 ? '' : t}</td>}</For></tr>}</For></tbody></table>
+            <Show when={aktiv().e.hinweise.length}><ul class="ba-hinweise"><For each={aktiv().e.hinweise}>{(h) => <li>{h}</li>}</For></ul></Show>
+          </div>
+        </div>
+      </Kartenrahmen>
+    </div>
+  );
+}
+
 function TeileLeiste(p: Mitte & { schritt: SchrittId }): JSX.Element {
   const app = useContext(AppUmgebung), h = hauptschrittVon(p.schritt);
   const offen = offenVon(p);
@@ -1170,6 +1208,7 @@ export const BAUANTRAG_MITTE: Record<string, Anpassung> = {
   'bauantrag.beteiligte': { mitte: (p) => <Angaben {...p} schritt="beteiligte" /> },
   'bauantrag.grundstueck': { mitte: (p) => <Angaben {...p} schritt="grundstueck" /> },
   'bauantrag.vorhaben': { mitte: (p) => <Angaben {...p} schritt="vorhaben" /> },
+  'bauantrag.berechnungen': { mitte: (p) => <Berechnungen {...p} /> },
   'bauantrag.vordrucke': { mitte: (p) => <VordruckAngaben {...p} /> },
   'bauantrag.statistik': { mitte: (p) => <Statistikbogen {...p} /> },
   'bauantrag.bauvorlagen': { mitte: (p) => <Bauvorlagen {...p} /> },

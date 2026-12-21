@@ -7,6 +7,7 @@ import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
 import { OHNE_GAST, PROJEKTARBEIT_BUERO } from '../../kern/rechte';
 import { BUNDESLAENDER } from '../verwaltung/beipackzettel';
+import { ANRECHNUNG } from './berechnungen';
 import { BAUVORLAGEN } from './antrag';
 
 const rechte = PROJEKTARBEIT_BUERO;
@@ -173,7 +174,20 @@ export const bauantragModul: Beipackzettel = {
       { name: 'kammer', titel: 'Kammer', art: 'text', gruppe: 'Bauvorlage', verborgen: true },
       { name: 'kammernr', titel: 'Mitgliedsnummer', art: 'text', gruppe: 'Bauvorlage', verborgen: true }] },
     { objekt: 'buero', felder: [{ name: 'bauvorlage_von', titel: 'Bauvorlageberechtigte:r des Büros', art: 'verweis', ziel: 'benutzer', gruppe: 'Bauantrag' }] },
-    { objekt: 'projekt', felder: [{ name: 'nrf', titel: 'Netto-Raumfläche NRF in m²', art: 'zahl', kartenBreite: 2, gruppe: 'Bauantrag' }] },
+    { objekt: 'projekt', felder: [{ name: 'nrf', titel: 'Netto-Raumfläche NRF in m²', art: 'zahl', kartenBreite: 2, gruppe: 'Bauantrag' },
+      // Berechnungen zum Antrag (21.12.2026): Stellplätze und Regenrückhaltung am Grundstück
+      { name: 'versiegelt', titel: 'Zufahrten, Stellplätze, Wege in m² (versiegelt, ohne Gebäude)', art: 'zahl', kartenBreite: 3, gruppe: 'Grundstück' },
+      { name: 'stellplatz_je_we', titel: 'Stellplätze je Wohnung (örtliche Satzung; leer: 1)', art: 'zahl', kartenBreite: 3, gruppe: 'Grundstück' },
+      { name: 'stellplaetze', titel: 'Nachgewiesene Stellplätze', art: 'zahl', kartenBreite: 3, gruppe: 'Grundstück' },
+      { name: 'regen_volumen', titel: 'Regenrückhaltung der Anlage in l', art: 'zahl', kartenBreite: 3, gruppe: 'Grundstück' },
+      { name: 'regen_abfluss', titel: 'Gedrosselter Abfluss in l/s', art: 'zahl', kartenBreite: 3, gruppe: 'Grundstück' }] },
+    // Gebäudemodell: was die Berechnungen zum Antrag zusätzlich brauchen (Vollgeschoss nach § 2 Abs. 6 BauO NRW, Anrechnung nach WoFlV)
+    { objekt: 'gebaeude', felder: [{ name: 'grundflaeche', titel: 'Überbaute Grundfläche in m² (leer: größtes oberirdisches Geschoss)', art: 'zahl', gruppe: 'Größe' }] },
+    { objekt: 'geschoss', felder: [{ name: 'flaeche_230', titel: 'Fläche mit lichter Höhe ≥ 2,30 m in m² (leer: ganze Fläche)', art: 'zahl', gruppe: 'Geschoss' }] },
+    { objekt: 'raum', felder: [
+      { name: 'woflv', titel: 'Anrechnung nach WoFlV', art: 'auswahl', gruppe: 'Maße', spalte: true, breite: 150, optionen: ANRECHNUNG.map((a) => ({ wert: a.wert, titel: a.titel })) },
+      { name: 'flaeche_schraege', titel: 'davon unter Dachschräge 1–2 m (zur Hälfte) in m²', art: 'zahl', gruppe: 'Maße' },
+      { name: 'flaeche_niedrig', titel: 'davon unter 1 m lichter Höhe (zählt nicht) in m²', art: 'zahl', gruppe: 'Maße' }] },
   ],
   ausdrucke: [{
     // Anschreiben mit Anlagenliste – erste Seiten des Antragspakets (Stufe 3)
@@ -202,6 +216,22 @@ export const bauantragModul: Beipackzettel = {
       { id: 'ab', art: 'absatz', text: '\n\n{buero}' },
       { id: 'anlage', art: 'absatz', text: 'Anlage\nAntragsunterlagen in einer Ausfertigung' },   // wie bisher
     ],
+  }, {
+    // Berechnungen zum Antrag (21.12.2026): BRI, Wohnflächen, GRZ/GFZ/Vollgeschosse, Stellplätze, Regenrückhaltung – jede lässt sich weglassen
+    id: 'bauantrag.berechnungen', titel: 'Berechnungen zum Bauantrag', objekt: 'bauantrag', rolle: 'baugenehmigung',
+    dateiname: 'Berechnungen {projekt} {heute}', fuss: '{buero} · {projekt} · Berechnungen zum Bauantrag',
+    teile: [{ titel: 'Brutto-Rauminhalt', bloecke: ['bri'] }, { titel: 'Wohn- und Zubehörflächen', bloecke: ['wohnflaeche'] }, { titel: 'GRZ, GFZ, Vollgeschosse', bloecke: ['nutzung'] },
+      { titel: 'Stellplatznachweis', bloecke: ['stellplaetze'] }, { titel: 'Regenrückhaltung', bloecke: ['regen'] }],
+    bloecke: [
+      { id: 'kopf', art: 'briefkopf' },
+      { id: 'titel', art: 'absatz', text: 'Berechnungen zum Bauantrag\n{projekt}' },
+      { id: 'bri', art: 'berechnet', quelle: 'bauantrag.bri', titel: '' },
+      { id: 'wohnflaeche', art: 'berechnet', quelle: 'bauantrag.wohnflaeche', titel: '' },
+      { id: 'nutzung', art: 'berechnet', quelle: 'bauantrag.nutzung', titel: '' },
+      { id: 'stellplaetze', art: 'berechnet', quelle: 'bauantrag.stellplaetze', titel: '' },
+      { id: 'regen', art: 'berechnet', quelle: 'bauantrag.regen', titel: '' },
+      { id: 'unterschrift', art: 'absatz', text: '\n\nAufgestellt: {heute}\n\n\n{buero}' },
+    ],
   }],
   ansichten: [
     { id: 'verfahren', titel: 'Verfahren & Formulare', abschnitt: '1 · Formulare wählen', zeichen: 'bauantrag', objekt: 'bauantrag', brauchtProjekt: true,
@@ -212,6 +242,8 @@ export const bauantragModul: Beipackzettel = {
       hilfe: 'Lage und Planungsrecht – aus den Projektdaten (Grundstück auch „Aus dem Kataster holen“ in den Projektdaten).' },
     { id: 'vorhaben', titel: 'Vorhaben & Kenndaten', abschnitt: '2 · Ausfüllen', zeichen: 'gebaeude', objekt: 'bauantrag', brauchtProjekt: true,
       hilfe: 'Bezeichnung, Art und Kennzahlen des Vorhabens. Leere Felder zeigen, was das Gebäudemodell oder die Projektdaten dazu wissen – das gilt, bis du etwas Eigenes einträgst.' },
+    { id: 'berechnungen', titel: 'Berechnungen', abschnitt: '2 · Ausfüllen', zeichen: 'kosten', objekt: 'bauantrag', brauchtProjekt: true,
+      hilfe: 'Brutto-Rauminhalt, Wohn- und Zubehörflächen, GRZ/GFZ mit Vollgeschossen, Stellplätze und Regenrückhaltung – gerechnet aus Gebäudemodell und Projektdaten, zum Drucken als Bauvorlage. Was fehlt, steht als Hinweis dabei.' },
     { id: 'vordrucke', titel: 'Angaben der Vordrucke', abschnitt: '2 · Ausfüllen', zeichen: 'pdf', objekt: 'bauantrag', brauchtProjekt: true,
       hilfe: 'Die amtlichen Vordrucke des Landes, ausgefüllt aus dem Antrag. Vorgeschlagen ist, was zum Verfahren passt (NRW: Anlage I/1, I/2 oder I/3). Was kein Antragsfeld ist, steht darunter als „Angabe“ – einmal eingetragen, gilt sie in jedem Vordruck mit derselben Beschriftung, auch im nächsten Antrag. Neue Vordrucke lädt das Büro hier hoch.' },
     { id: 'statistik', titel: 'Statistikbogen', abschnitt: '2 · Ausfüllen', zeichen: 'tabelle', objekt: 'bauantrag', brauchtProjekt: true,

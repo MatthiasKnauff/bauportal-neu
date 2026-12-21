@@ -84,7 +84,7 @@ export const gebaeude: ObjektModell = {
     { name: 'bodenbelag', titel: 'Bodenbelag', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['parkett', 'Parkett'], ['massivparkett', 'Massivparkett'], ['vinyl', 'Vinyl / Designbelag'], ['teppich', 'Teppich'], ['fliesen', 'Fliesen']) },
     // Neu 20.12.2026 (Konzept Kostenberechnung): was die Hausregeln für das ganze Haus brauchen – jede Frage hat eine Vorgabe
     { name: 'baeder', titel: 'Bäder', art: 'zahl', gruppe: 'Technik und Ausbau' },
-    { name: 'badausstattung', titel: 'Bäder: Ausstattung', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['standard', 'Standard'], ['barrierefrei', 'barrierefrei / gehoben']) },
+    { name: 'badausstattung', titel: 'Ausstattung der Bäder', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['standard', 'Standard'], ['barrierefrei', 'barrierefrei / gehoben']) },
     { name: 'wc', titel: 'Gäste-WC', art: 'zahl', gruppe: 'Technik und Ausbau' },
     { name: 'treppe', titel: 'Treppen', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['beton', 'Stahlbeton mit Belag'], ['holz', 'Holz'], ['stahl', 'Stahl']) },
     { name: 'sonnenschutz', titel: 'Sonnenschutz', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['keiner', 'keiner'], ['rollladen', 'Rollläden'], ['raffstore', 'Raffstores']) },

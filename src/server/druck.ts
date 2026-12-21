@@ -126,7 +126,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
     for (const x of braucht) {
       if (!x.aus) continue;
       const ziel = register.modell(x.objekt); if (!ziel) continue;
-      const werteAusGeholt = [...new Set([...geholt].filter(([k]) => k.startsWith(`${x.aus.objekt}|`)).flatMap(([, z]) => z.map((y) => String(y.werte[x.aus!.feld] ?? ''))).filter(Boolean))];
+      const werteAusGeholt = [...new Set([...geholt].filter(([k]) => k.startsWith(`${x.aus.objekt}|`)).flatMap(([, z]) => z.map((y) => String(x.aus!.feld === 'id' ? y.id : y.werte[x.aus!.feld] ?? ''))).filter(Boolean))];
       const neu = werteAusGeholt.filter((w) => !geholt.has(`${x.objekt}|${x.feld}|${w}`)); if (!neu.length) continue;
       const zeilen = (await c.query(`select * from ${tabelle(ziel.name)} where ${x.feld === 'id' ? 'id' : spalte(x.feld)} = any($1) and not geloescht`, [neu])).rows.map((z) => ({ id: z.id as string, werte: werteAus(ziel, z) }));
       for (const w of neu) geholt.set(`${x.objekt}|${x.feld}|${w}`, zeilen.filter((z) => (x.feld === 'id' ? z.id : String(z.werte[x.feld] ?? '')) === w));
