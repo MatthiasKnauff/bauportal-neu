@@ -4,7 +4,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
-import { alleCodes, ausVorlage, waermeBehalten, optionText, preisVon, standardWahl, teileDerWahl, vorlageLesen, type Preis } from '../module/gebaeudemodell/baukasten';
+import { alleCodes, ausVorlage, waermeBehalten, optionText, preisVon, standardWahl, teileDerWahl, vorlageLesen, type Preis, type VorlageDaten } from '../module/gebaeudemodell/baukasten';
 import { kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -14,6 +14,21 @@ import { ausfuehrenMehrere, lebendeMit } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { geld } from '../kern/werttext';
+
+/** Die Befehle, die eine Vorlage des Baukastens auf einen Aufbau anwenden: Aufbau ändern, alte Schichten weg, neue aus der Wahl –
+ *  gleichartige Schichten behalten Baustoff, λ und Dicke aus dem Wärmeschutz (Entscheidung 20.12.2026). */
+export function vorlageBefehle(a: Zeile, v: Werte, d: VorlageDaten, wahl: number[]): Vorlage[] {
+  const { aufbau, schichten } = ausVorlage(v, d, wahl);
+  const zus = { projekt: a.werte.projekt ?? null, version: a.werte.version ?? null, aufbau: a.id };
+  const alt = lebendeMit('aufbau_schicht', 'aufbau', a.id).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0));
+  return [
+    { objekt: 'aufbau', art: 'aendern', objektId: a.id, werte: { ...aufbau, ...(String(a.werte.name ?? '').trim() ? {} : { name: String(v.name ?? '') }) } },
+    ...alt.map((s) => ({ objekt: 'aufbau_schicht', art: 'loeschen' as const, objektId: s.id })),
+    ...waermeBehalten(schichten, alt.map((s) => s.werte)).map((w) => ({ objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...zus, ...w } })),
+  ];
+}
+/** Vorlage auf einen Aufbau anwenden – ein Schritt im Protokoll. */
+export const vorlageUebernehmen = (a: Zeile, v: Werte, d: VorlageDaten, wahl: number[]) => ausfuehrenMehrere(vorlageBefehle(a, v, d, wahl), `Aufbau aus dem Baukasten (${String(v.code)})`);
 
 /** „123,45 € (98,00 – 150,10)“ je Einheit */
 export const preisText = (p: Preis, einheit: string) => `${geld(p.mittel)} €/${einheit} (${geld(p.von)} – ${geld(p.bis)})${p.fehlt.length ? ` · ${p.fehlt.length} ${p.fehlt.length === 1 ? 'Position fehlt' : 'Positionen fehlen'} in der Positionsdatenbank` : ''}`;
@@ -46,16 +61,7 @@ export function BaukastenWahl(p: { aufbau: Zeile; onZu: () => void }) {
   const uebernehmen = () => {
     const v = vorlage(), d = daten();
     if (!v || !d) return;
-    const { aufbau, schichten } = ausVorlage(v, d, wahl());
-    const a = p.aufbau, zus = { projekt: a.werte.projekt ?? null, version: a.werte.version ?? null, aufbau: a.id };
-    const alt = lebendeMit('aufbau_schicht', 'aufbau', a.id).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0));
-    const befehle: Vorlage[] = [
-      { objekt: 'aufbau', art: 'aendern', objektId: a.id, werte: { ...aufbau, ...(String(a.werte.name ?? '').trim() ? {} : { name: String(v.name ?? '') }) } },
-      ...alt.map((s) => ({ objekt: 'aufbau_schicht', art: 'loeschen' as const, objektId: s.id })),
-      // gleichartige Schichten behalten Baustoff, λ und Dicke aus dem Wärmeschutz (Entscheidung 20.12.2026)
-      ...waermeBehalten(schichten, alt.map((s) => s.werte)).map((w) => ({ objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...zus, ...w } })),
-    ];
-    ausfuehrenMehrere(befehle, `Aufbau aus dem Baukasten (${String(v.code)})`);
+    vorlageUebernehmen(p.aufbau, v, d, wahl());
     p.onZu();
   };
 

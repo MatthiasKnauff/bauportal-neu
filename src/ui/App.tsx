@@ -78,6 +78,7 @@ import { VergabeAufheben } from './vergabeaufheben';
 import { KorbNachUebernehmen } from './kopierquelle';
 import { Druck } from './druck';
 import { KostenlisteFenster } from './vergleichsprojekt';
+import { AufbauVorschlaegeFenster } from './aufbauvorschlaege';
 import { KiFenster, kiDa, kiModus, kiModusSetzen } from './baukasten/ki';
 import { ExcelVorschau } from './kostenexcel';
 import { Grundstueckskarte } from './grundstueckskarte';
@@ -169,7 +170,7 @@ export function App() {
       <NeuWahl /><NeueTodoFenster /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><AblagefrageFenster /><FotoAbgleichFenster /><M365Fenster /><ErkenntnisFenster /><WikiWarnung />
       <AbnahmeVorOrt />
       <KiFenster />
-      <KostenlisteFenster />
+      <KostenlisteFenster /><AufbauVorschlaegeFenster />
       <DateiFrageFenster />
       <Show when={fotoLage() || wartetLange() > 0}><div class="warte" role="status">{fotoLage() || 'Einen Moment …'}</div></Show>
     </>

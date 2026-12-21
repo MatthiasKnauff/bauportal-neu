@@ -80,6 +80,7 @@ import { PositionBemerkungen, Preisspiegel, bemerkungenAnzahl, psAngebot, setPsA
 import { BesprechungVergabe } from './besprechungvergabe';
 import { Auftraege } from './auftraege';
 import { kostenlisteEinlesen } from './vergleichsprojekt';
+import { aufbauVorschlaege } from './aufbauvorschlaege';
 import { AufmassKarte, Aufmasspruefung } from './aufmasspruefung';
 import { NUR_PRUEFABLAUF, NachtragOben, pruefablaufFuer } from './nachtragsakte';
 import { LvBearbeiten, lvBlaettern, lvZeiger, projektKarte, setLvZeiger } from './lvbearbeiten';
@@ -88,7 +89,7 @@ import { Datensicherung } from './sicherung';
 import { AblageAufraeumen } from './ablagepruefung';
 import { AufbauAnsicht } from './aufbau';
 import { Altdaten } from './altdaten';
-import { KiEinrichten } from './baukasten/ki';
+import { KiEinrichten, kiAn } from './baukasten/ki';
 import { uWert as physikU } from '../module/waermeschutz/physik';
 import { fehlt, rechenmodell, typVonArt } from '../module/waermeschutz/regeln';
 import { Unterliste } from './baukasten/unterliste';
@@ -548,7 +549,9 @@ const ANPASSUNG: Record<string, Anpassung> = {
     linksZuerst: true,
     details: (z, heftzwecke) => (berichtDetailsDa() || !handy() ? BerichtDetails(z, heftzwecke) : undefined),
   },
-  aufbau: { kartenZusatz: (z) => <AufbauSchichten aufbau={z} /> },
+  aufbau: { kartenZusatz: (z) => <AufbauSchichten aufbau={z} />,
+    // KI-Schicht (21.12.2026): Aufbauten ohne Vorlage dem Baukasten zuordnen – nur mit KI-Modus, sonst „Aus dem Baukasten …“ an der Karte
+    knoepfe: (z) => (darf('aufbau', 'schreiben') && kiAn(String(z.projekt)) ? [{ titel: 'KI: Vorlagen zuordnen', zeichen: 'assistent', gruppe: 'Planen', tun: () => void aufbauVorschlaege(String(z.projekt), String(z.version)) }] : []) },
   ws_bauteil: WS_BAUTEIL,
   ws_katalog: WS_KATALOG,
   nachricht: { kartenZusatz: (z) => <NachrichtAnhaenge nachricht={z} /> },

@@ -61,6 +61,12 @@ punkte: jede einzelne Forderung oder Auflage als eigener Punkt, kurz und sachlic
 Zu welchem Gewerk gehört das Leistungsverzeichnis? Antworte nur mit JSON in genau dieser Form: {"gewerk": "012", "p": 0.9}
 gewerk: die Nummer aus der Liste, "" wenn kein Gewerk eindeutig passt (gemischte Leistungen). p: wie sicher (0 bis 1).` },
   // Nachtrag prüfen (20.12.2026): Positionen des Nachtrags gegen den Auftrag – nur Hinweise, entschieden wird im Büro
+  // Aufbauten zuordnen (21.12.2026, KI-Schicht): je Aufbau ohne Vorlage die passende Vorlage des Bauteil-Baukastens – nur Vorschläge
+  vorlagen_zuordnen: { titel: 'Aufbauten dem Baukasten zuordnen', json: true, eigen: true, anweisung: `Der Text nennt Aufbauten eines Gebäudemodells (Nr., Bezeichnung, Bauteilart, Schichten mit Material und Dicke – meist aus einem Plan) und danach die Vorlagen eines Bauteil-Baukastens (Code | Bezeichnung | Einheit; der Code beginnt mit der Kostengruppe nach DIN 276, z. B. 331 Tragende Außenwände, 334 Außenwandöffnungen, 351 Deckenkonstruktionen, 363 Dachbeläge).
+Ordne jedem Aufbau die Vorlage zu, die seinem Aufbau nach Bauteilart, Konstruktion und Schichten am nächsten kommt, und antworte nur mit JSON in genau dieser Form:
+{"zuordnungen": [{"nr": 1, "code": "331.02", "p": 0.8, "grund": ""}]}
+nr: die Nummer des Aufbaus aus dem Text. code: der Code der Vorlage aus der Liste – nur Codes, die im Text stehen. p: wie sicher (0 bis 1). grund: ein kurzer Satz, woran du die Zuordnung festmachst (höchstens 120 Zeichen).
+Passt keine Vorlage einigermaßen, lass den Aufbau weg. Erfinde keine Codes.` },
   // Kostenprüfung (21.12.2026, KI-Schicht): die Kostenberechnung aus dem Gebäudemodell auf Lücken und Ausreißer prüfen – nur Hinweise
   kosten_pruefen: { titel: 'Kostenberechnung prüfen', json: true, eigen: true, anweisung: `Der Text beschreibt ein Bauvorhaben in Deutschland (Gebäudeart, Maßnahme, Flächen, Standard), die Kostenberechnung nach DIN 276 aus dem Gebäudemodell (je Bauteil: Schlüssel, Kostengruppe, Bezeichnung, Menge, Einheit, Einheitspreis netto, Betrag), die Summen je Kostengruppe und Vergleichswerte (NHK 2010 auf heute, eigene abgerechnete Projekte je m² BGF).
 Prüfe die Kostenberechnung wie eine erfahrene Kostenplaner:in und antworte nur mit JSON in genau dieser Form:

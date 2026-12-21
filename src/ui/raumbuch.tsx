@@ -11,7 +11,8 @@ import { hinweis } from './unterbau/meldungen';
 
 const FLIESEN_VORLAGEN = ['345.02', '345.10'];
 
-async function vorlageHolen(code: string): Promise<Werte | null> {
+/** Eine Vorlage des Baukastens nach ihrem Code – null, wenn das Büro sie nicht hat. */
+export async function vorlageHolen(code: string): Promise<Werte | null> {
   const r = await fetch(`/api/nachschlagen/bauteilvorlage?${new URLSearchParams({ suche: code, anzahl: '20' })}`, { credentials: 'same-origin' });
   if (!r.ok) throw new Error(String(r.status));
   return ((await r.json()) as { zeilen: { werte: Werte }[] }).zeilen.map((z) => z.werte).find((w) => w.code === code) ?? null;
