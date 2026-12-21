@@ -81,7 +81,7 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
     <Portal mount={ziel}>
       <div class="fenster-hinter" classList={{ 'ueber-ansehen': ueberAnsehen, vollbild: p.vollbild, unten: p.vonUnten, draussen: draussen() }}>
         <div class="fenster" classList={{ breit: p.breit, gross: p.gross, vollbild: p.vollbild, unten: p.vonUnten }} role="dialog" aria-modal="true" aria-label={p.titel} tabindex="-1" ref={kasten}
-          style={{ ...(p.vollbild || p.vonUnten || draussen() ? {} : { translate: `${versatz().x}px ${versatz().y}px` }), ...(p.breite ? { width: `min(calc(${p.breite} * var(--px)), 100%)`, 'max-width': `min(calc(${p.breite} * var(--px)), 100%)` } : {}) }}>
+          style={{ ...(p.vollbild || p.vonUnten || draussen() ? {} : { translate: `${versatz().x}px ${versatz().y}px` }), ...(p.breite ? { width: `min(calc(${p.breite} * var(--px)), 100%)`, 'max-width': p.gross ? '100%' : `min(calc(${p.breite} * var(--px)), 100%)` } : {}) }}>
           <h2 class="fenster-titel" onPointerDown={ziehen} title={draussen() ? 'Freies Fenster außerhalb des Browsers – Schließen holt es zurück' : 'Zum Verschieben ziehen'}>{p.titel}<Show when={p.unter}><span class="fenster-unter">{p.unter}</span></Show>
             <Show when={!draussen() && !handy() && !p.vollbild && !p.vonUnten}><HinausKnopf hinaus={hinaus} /></Show>
             <Show when={p.vonUnten && p.onAbbrechen}><button type="button" class="fenster-zu" aria-label="Schließen" onClick={() => abbrechen(p.onAbbrechen!)}>✕</button></Show>
