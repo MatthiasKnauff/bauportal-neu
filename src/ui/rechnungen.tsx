@@ -462,7 +462,7 @@ function SchrittFenster(): JSX.Element {
           <div class="re-fenster"><nav class="re-schritte" aria-label="Schritte">
             <For each={SCHRITTE}>{(t, i) => <Show when={mit(i() + 1)}><button type="button" classList={{ hier: nr() === i() + 1, ok: nr() > i() + 1 }} aria-current={nr() === i() + 1 ? 'step' : undefined} onClick={() => geh(i() + 1)}>{SCHRITTE.slice(0, i() + 1).filter((_, k) => mit(k + 1)).length} {t}</button></Show>}</For>
           </nav>
-          <div class="re-schritt">
+          <div class="re-schritt" classList={{ voll: nr() === 3 && !!nachAufmass(z()) && !!lv() }}>
             <Show when={nr() === 1}><h3>Rechnung</h3><Kopf r={z()} /></Show>
             <Show when={nr() === 2}><h3>Wie wird geprüft?</h3><Pruefweg r={z()} /><p class="still-text klein-text">Vorgeschlagen ist der Weg der letzten Rechnung dieser Art. Wechseln geht auch später – Aufmaß und Zeilen bleiben erhalten.</p></Show>
             <Show when={nr() === 3}>
@@ -476,7 +476,10 @@ function SchrittFenster(): JSX.Element {
                   <Show when={lvZeiger() && sicht.lv_position?.[lvZeiger()!]}><Griff titel="Breite der Aufmaßkarte" wert={kartenBreite()} min={300} max={900} werk={KARTE_AB_WERK} richtung={-1} dezent
                     onWert={setKartenBreite} onFertig={(w) => merken('re.aufmass.karte', w)} />
                   <div class="re-aufmass-karte" style={{ 'flex-basis': `${kartenBreite()}px` }}><AufmassKarte position={sicht.lv_position![lvZeiger()!]!} heftzwecke={<Kreuz titel="Schließen" onZu={() => setLvZeiger(null)} />} /></div></Show>
-                  <Show when={dokumentDer(z()) && !(lvZeiger() && sicht.lv_position?.[lvZeiger()!])}><div class="re-aufmass-karte re-aufmass-dok" style={{ 'flex-basis': `${kartenBreite()}px` }}><FirmaImDokument r={z()} mitKnopf /></div></Show>
+                  {/* auch vor dem Dokument der Schieber (Wunsch 21.12.2026) – dieselbe gemerkte Breite wie die Karte */}
+                  <Show when={dokumentDer(z()) && !(lvZeiger() && sicht.lv_position?.[lvZeiger()!])}><Griff titel="Breite des Dokuments" wert={kartenBreite()} min={300} max={1100} werk={KARTE_AB_WERK} richtung={-1} dezent
+                    onWert={setKartenBreite} onFertig={(w) => merken('re.aufmass.karte', w)} />
+                  <div class="re-aufmass-karte re-aufmass-dok" style={{ 'flex-basis': `${kartenBreite()}px` }}><FirmaImDokument r={z()} mitKnopf /></div></Show>
                 </div>
               </Show>
             </Show>

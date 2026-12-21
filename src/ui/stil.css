@@ -2024,14 +2024,19 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .re-hand { padding: calc(8 * var(--px)) calc(10 * var(--px)); border-left: calc(3 * var(--px)) solid var(--warn); background: var(--warn-hell); border-radius: calc(calc(6 * var(--px)) * var(--rund)); }
 .re-knoepfe { display: flex; flex-wrap: wrap; gap: calc(8 * var(--px)); align-items: center; } .fehler-text { color: var(--gefahr); font-size: calc(12.5 * var(--px)); }
 .re-abgelegt { margin: calc(12 * var(--px)) 0 0; font-size: calc(13 * var(--px)); } .re-abgelegt code { font-family: var(--schrift-mono); font-size: calc(12 * var(--px)); }
-.re-schritte { display: flex; gap: 0; margin: 0 0 calc(12 * var(--px)); border-bottom: 1px solid var(--rand); overflow-x: auto; }
+.re-schritte { display: flex; flex-wrap: wrap; gap: 0; margin: 0 0 calc(12 * var(--px)); border-bottom: 1px solid var(--rand); }   /* kein overflow: es schnitt die Unterlängen und den blauen Strich der Schritte ab (21.12.2026) */
 .re-schritte button { flex: 1 0 auto; padding: calc(8 * var(--px)) calc(12 * var(--px)); border: 0; border-bottom: calc(3 * var(--px)) solid transparent; background: none; font: inherit; font-size: calc(13.5 * var(--px)); color: var(--text-still); cursor: pointer; white-space: nowrap; }
 .re-schritte button.ok { color: var(--gut); } .re-schritte button.hier { color: var(--akzent); border-bottom-color: var(--akzent); font-weight: 600; }
 .re-schritt { min-height: calc(320 * var(--px)); } .re-summe { flex: 1; text-align: center; font-size: calc(13 * var(--px)); color: var(--text-still); } .re-summe b { color: var(--text); }
 .re-aufmass { display: flex; gap: calc(4 * var(--px)); min-height: calc(420 * var(--px)); } .re-aufmass-baum { flex: 1; min-width: 0; display: flex; flex-direction: column; } .re-aufmass-karte { flex: 0 0 calc(340 * var(--px)); max-height: 60vh; overflow: auto; }
+/* Schritt 3 mit Aufmaß füllt das Fenster: ein Rollbalken je Seite – links die Tabelle, rechts das Dokument (21.12.2026: vorher rollten Fenster, Karte und Seiten übereinander) */
+.re-schritt.voll { flex: 1; min-height: 0; display: flex; flex-direction: column; } .re-schritt.voll .re-aufmass { flex: 1; min-height: 0; }
+.re-schritt.voll .re-aufmass-karte { max-height: none; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.re-schritt.voll .re-aufmass-dok .re-dok-seiten { max-height: none; flex: 1; min-height: 0; }
+.re-schritt.voll .re-aufmass-dok .re-dok { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; }
 .re-aufmass-knoepfe { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin: 0 0 calc(6 * var(--px)); }
 @media (max-width: 760px) { .re-aufmass { flex-direction: column; } .re-aufmass-karte { flex-basis: auto; } }
-.re-fenster { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding-bottom: calc(12 * var(--px)); }
+.re-fenster { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding-bottom: calc(12 * var(--px)); } .re-fenster:has(.re-schritt.voll) { overflow: hidden; }
 .re-zwei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(calc(280 * var(--px)), calc(420 * var(--px))); gap: calc(18 * var(--px)); align-items: start; } .re-zwei .ava-leiter-titel:first-child { margin-top: 0; }
 @media (max-width: 900px) { .re-zwei { grid-template-columns: 1fr; } }
 .ava-leiter tr.re-kuerzung td { color: var(--gefahr); }
