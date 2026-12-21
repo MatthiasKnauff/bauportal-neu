@@ -22,7 +22,10 @@ export function PdfAnsicht(p: { inhalt: Blob; titel?: string; darueber?: JSX.Ele
     return t.promise;
   });
   onCleanup(() => void laden?.destroy());
-  const seiten = () => Array.from({ length: dok.error ? 0 : dok()?.numPages ?? 0 }, (_, i) => i + 1);   // ein unlesbares PDF hat keine Seiten
+  // nur das fertig geladene Dokument (21.12.2026): beim Wechsel des PDFs lieferte dok() noch das alte, schon weggeräumte – die Seiten
+  // zeigten die vorige Datei oder blieben schwarz
+  const fertig = () => (dok.state === 'ready' ? dok() : undefined);
+  const seiten = () => Array.from({ length: dok.error ? 0 : fertig()?.numPages ?? 0 }, (_, i) => i + 1);   // ein unlesbares PDF hat keine Seiten
   // die Seite oben im Kasten – in der Seitenleiste hervorgehoben
   const [oben, setOben] = createSignal(1);
   const rollen = () => { if (!p.seitenleiste) return; const t = kasten.getBoundingClientRect().top + 40;
@@ -31,7 +34,7 @@ export function PdfAnsicht(p: { inhalt: Blob; titel?: string; darueber?: JSX.Ele
   const ansicht = (
     <div class="pdf-ansicht" ref={kasten} role="document" aria-label={p.titel ?? 'PDF'} onScroll={rollen}>
       <Show when={!dok.error} fallback={<p class="fehler-text">Das PDF lässt sich nicht anzeigen.</p>}>
-        <div class="pdf-seiten"><For each={seiten()}>{(n) => <PdfSeite dok={dok()!} nr={n} breite={breite() * (p.zoom ?? 1)} auf={p.aufSeite?.(n)} />}</For>{p.darueber}</div>
+        <div class="pdf-seiten"><For each={seiten()}>{(n) => <PdfSeite dok={fertig()!} nr={n} breite={breite() * (p.zoom ?? 1)} auf={p.aufSeite?.(n)} />}</For>{p.darueber}</div>
       </Show>
     </div>
   );
@@ -40,7 +43,7 @@ export function PdfAnsicht(p: { inhalt: Blob; titel?: string; darueber?: JSX.Ele
       <div class="pdf-mit-leiste">
         <nav class="pdf-leiste" aria-label="Seiten"><For each={seiten()}>{(n) =>
           <button type="button" classList={{ aktiv: oben() === n }} aria-label={`Seite ${n}`} onClick={() => springen(n)}>
-            <PdfSeite dok={dok()!} nr={n} breite={136} erstSichtbar /><small>Seite {n}</small></button>}</For></nav>
+            <PdfSeite dok={fertig()!} nr={n} breite={136} erstSichtbar /><small>Seite {n}</small></button>}</For></nav>
         {ansicht}
       </div>
     </Show>
@@ -50,20 +53,23 @@ export function PdfAnsicht(p: { inhalt: Blob; titel?: string; darueber?: JSX.Ele
 /** erstSichtbar: erst zeichnen, wenn die Seite zu sehen ist (kleine Bilder der Seitenleiste) */
 function PdfSeite(p: { dok: { getPage: (n: number) => Promise<import('pdfjs-dist').PDFPageProxy> }; nr: number; breite: number; auf?: JSX.Element; erstSichtbar?: boolean }) {
   let leinwand!: HTMLCanvasElement;
-  let lauf: { cancel: () => void } | null = null;
+  let lauf: { cancel: () => void } | null = null, folge = 0;
   const zeichnen = async () => {
     if (!p.breite) return;
-    const seite = await p.dok.getPage(p.nr), b0 = seite.getViewport({ scale: 1 }), dpr = window.devicePixelRatio || 1;
+    // ein neuer Lauf bricht den vorigen ab – auch den, der noch auf die Seite wartet (sonst malte er später ins Blatt des neuen PDFs)
+    lauf?.cancel(); const mein = ++folge;
+    const seite = await p.dok.getPage(p.nr).catch(() => null); if (!seite || mein !== folge) return;
+    const b0 = seite.getViewport({ scale: 1 }), dpr = window.devicePixelRatio || 1;
     const massstab = (p.breite - 16) / b0.width, vp = seite.getViewport({ scale: massstab * dpr });
     leinwand.width = Math.floor(vp.width); leinwand.height = Math.floor(vp.height);
     leinwand.style.width = `${Math.floor(vp.width / dpr)}px`; leinwand.style.height = `${Math.floor(vp.height / dpr)}px`;
-    lauf?.cancel();
     const r = seite.render({ canvas: leinwand, canvasContext: leinwand.getContext('2d')!, viewport: vp });
     lauf = r; await r.promise.catch(() => { /* abgebrochen: neu gezeichnet */ });
   };
   const [sichtbar, setSichtbar] = createSignal(!p.erstSichtbar);
   onMount(() => { if (sichtbar()) return; const io = new IntersectionObserver((E) => { if (E.some((e) => e.isIntersecting)) { setSichtbar(true); io.disconnect(); } }); io.observe(leinwand); onCleanup(() => io.disconnect()); });
-  const [_] = createResource(() => (sichtbar() ? [p.breite, p.nr] as const : false), () => zeichnen());
+  // neu zeichnen auch bei neuem Dokument (gleiche Seitenzahl: die Seite bleibt stehen und bekam sonst nie das neue PDF)
+  const [_] = createResource(() => (sichtbar() ? [p.dok, p.breite, p.nr] as const : false), () => zeichnen());
   return (
     // Stellschraube --blatt: Breite der Seite – was über der Seite liegt (z. B. Korrekturen der Rechnungsprüfung), wächst damit mit
     <div class="pdf-blatt" data-ziel={`seite:${p.nr}`} style={p.breite ? { '--blatt': `${p.breite - 16}px` } : undefined}>

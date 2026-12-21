@@ -147,7 +147,7 @@ export function Ansehen() {
         </Show>
         <div class="ansehen-inhalt" classList={{ gross: zoom() !== 1 }} onWheel={rad} onDblClick={() => { if (!skizzieren()) stufe(zoom() === 1 ? 1 : -1); }}>
           <Show when={jetzt()!.typ !== 'mail'} fallback={<MailAnsicht url={jetzt()!.url.replace(MAIL_AUS, '/api/ablage/mail?')} />}>
-          <Show when={jetzt()!.typ === 'bild'} fallback={<Show when={pdf()} fallback={<p class="still-text">PDF wird geladen …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={kurz(jetzt()!.name)} zoom={zoom()} seitenleiste={breit() && !mitReihe()} darueber={skizze() ? zeichenebene() : undefined} />}</Show>}>
+          <Show when={jetzt()!.typ === 'bild'} fallback={<Show when={pdf.state === 'ready' && pdf()} fallback={<p class="still-text">PDF wird geladen …</p>}>{(b) => <PdfAnsicht inhalt={b()} titel={kurz(jetzt()!.name)} zoom={zoom()} seitenleiste={breit() && !mitReihe()} darueber={skizze() ? zeichenebene() : undefined} />}</Show>}>
             <img src={jetzt()!.url} alt={kurz(jetzt()!.name)} style={zoom() !== 1 ? { width: `${zoom() * 100}%`, 'max-width': 'none', 'max-height': 'none' } : undefined} />
           </Show>
           </Show>
