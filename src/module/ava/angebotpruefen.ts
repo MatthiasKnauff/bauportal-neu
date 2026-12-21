@@ -3,7 +3,7 @@
 // Bedingungen stehen im Text (nach Aufwand, Vorauszahlung, eigene AGB …). Nur Hinweise – entschieden wird im Büro.
 import { zahlAus, type Vorschlag } from './lvlesen';
 
-export interface Befund { art: 'rechnung' | 'preis' | 'summe' | 'doppelt' | 'bedingung'; oz: string | null; text: string }
+export interface Befund { art: 'rechnung' | 'preis' | 'summe' | 'doppelt' | 'bedingung' | 'ocr'; oz: string | null; text: string }
 
 const eur = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 const rund = (n: number) => Math.round(n * 100) / 100;
@@ -32,8 +32,10 @@ function summeDerFirma(texte: string[]): number | null {
   return null;
 }
 
-export function angebotPruefen(v: Vorschlag[], texte: string[]): Befund[] {
+export function angebotPruefen(v: Vorschlag[], texte: string[], ocr?: { ocr: boolean; ocrGuete?: number }): Befund[] {
   const b: Befund[] = [], pos = v.filter((x) => x.art === 'normal');
+  // Güte der Texterkennung (20.12.2026): unter 60 lohnt sich das Weiterrechnen mit den Zahlen nicht
+  if (ocr?.ocr && ocr.ocrGuete != null && ocr.ocrGuete < 60) b.push({ art: 'ocr', oz: null, text: `Texterkennung nur ${ocr.ocrGuete} % – die Zahlen sind zu unsicher zum Weiterrechnen, bitte von Hand prüfen` });
   for (const x of v) {
     if (x.art === 'titel' || x.art === 'hinweis') continue;
     if (x.gp !== null && x.ep !== null && x.menge !== null && Math.abs(rund(x.ep * x.menge) - x.gp) > 0.01)

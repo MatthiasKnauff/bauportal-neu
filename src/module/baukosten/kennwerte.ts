@@ -4,6 +4,15 @@
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 
 export interface Vergleichsprojekt { projekt: string; name: string; art: string; bgf: number; bauwerk: number; stufe: string }
+
+/** Ein Vergleichsprojekt aus der Kostenliste (Kataloge → Eigene Projekte, 20.12.2026): Baukosten brutto ohne Nebenkosten, netto über die
+ *  Umsatzsteuer, indexiert vom Jahr der Fertigstellung auf heute (faktor = Index heute ÷ Index im Jahr; 1 ohne Index). */
+export function ausKostenliste(w: { id: string; name: unknown; art: unknown; bgf: unknown; brutto: unknown; nebenkosten: unknown; ust: unknown; jahr: unknown; massnahme?: unknown }, faktor: number): Vergleichsprojekt | null {
+  const bgf = Number(w.bgf) || 0, brutto = Number(w.brutto) || 0, ust = w.ust == null || w.ust === '' ? 19 : Number(w.ust) || 0;
+  if (!(bgf > 0) || !(brutto > 0)) return null;
+  const netto = (brutto - (Number(w.nebenkosten) || 0)) / (1 + ust / 100) * (faktor > 0 ? faktor : 1);
+  return { projekt: w.id, name: String(w.name ?? ''), art: String(w.art ?? ''), bgf, bauwerk: Math.round(netto), stufe: `Kostenliste${w.jahr ? ` ${String(w.jahr)}` : ''}${faktor > 0 && Math.abs(faktor - 1) > 0.005 ? ` · Index ×${faktor.toLocaleString('de-DE', { maximumFractionDigits: 2 })}` : ''}` };
+}
 export interface Vergleichswerte {
   werte: (Vergleichsprojekt & { jeM2: number })[];
   n: number; mittel: number; s: number | null;     // €/m² BGF (Bauwerk netto), Standardabweichung (ab 2 Projekten)

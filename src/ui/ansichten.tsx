@@ -79,6 +79,7 @@ import { ansehen } from './baukasten/ansehen';
 import { PositionBemerkungen, Preisspiegel, bemerkungenAnzahl, psAngebot, setPsAngebot } from './preisspiegel';
 import { BesprechungVergabe } from './besprechungvergabe';
 import { Auftraege } from './auftraege';
+import { kostenlisteEinlesen } from './vergleichsprojekt';
 import { AufmassKarte, Aufmasspruefung } from './aufmasspruefung';
 import { NUR_PRUEFABLAUF, NachtragOben, pruefablaufFuer } from './nachtragsakte';
 import { LvBearbeiten, lvBlaettern, lvZeiger, projektKarte, setLvZeiger } from './lvbearbeiten';
@@ -729,6 +730,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'dateien.planversand': { anzahlLinks: true },
   // Allplan-Kundenkataloge aus dem Baukasten (wie bisher „Allplan-Katalog“) – Ordner kukat1–5 für den Bürostandard
   'kataloge.bauteile': { knoepfe: () => [{ titel: 'Allplan-Katalog', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => void allplanKatalog() }] },
+  'kataloge.vergleichsprojekte': { knoepfe: () => (darf('vergleichsprojekt', 'schreiben') ? [{ titel: 'Kostenliste einlesen …', zeichen: 'datei_hoch', gruppe: 'Datei', hilfe: 'Die Excel-Kostenliste eines abgerechneten Projekts (Summen je Firma/Gewerk brutto) als Vergleichsprojekt übernehmen', tun: kostenlisteEinlesen }] : []) },
   'kataloge.importe': { ohneNeu: true, knoepfe: () => (darf('importkatalog', 'schreiben') ? [{ titel: 'Katalog einlesen …', zeichen: 'datei_hoch', gruppe: 'Neu', haupt: true, tun: () => setEinlesenOffen({}) }] : []) },
   ...BAUANTRAG_MITTE,
   ...BAUKOSTEN_MITTE,

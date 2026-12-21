@@ -68,6 +68,31 @@ export const gebaeudekennwert: ObjektModell = {
   ],
 };
 
+// Vergleichsprojekte (20.12.2026): abgerechnete Projekte des Büros als Kennwerte – aus der Kostenliste (Excel: Summen je Firma/Gewerk
+// brutto) und den Flächen aus dem Bauantrag (BGF, BRI, Wohnfläche). Daraus €/m² BGF, indexiert vom Jahr der Fertigstellung auf heute,
+// und die Verteilung je Gewerk als Gegenprobe. Projekte im Bauportal zählen von selbst über ihre gültige Kostenermittlung.
+export const vergleichsprojekt: ObjektModell = {
+  name: 'vergleichsprojekt', titel: 'Vergleichsprojekt', titelMehrzahl: 'Vergleichsprojekte', anzeigeFeld: 'name',
+  rechte: { lesen: ALLE, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung'] },
+  felder: [
+    { name: 'nummer', titel: 'Projekt-Nr.', art: 'text', inListe: true, breite: 90, gruppe: 'Projekt' },
+    { name: 'name', titel: 'Projekt', art: 'text', pflicht: true, inListe: true, breite: 260, gruppe: 'Projekt' },
+    { name: 'art', titel: 'Gebäudeart', art: 'auswahl', inListe: true, breite: 190, gruppe: 'Projekt', optionen: [{ wert: '', titel: 'noch offen' }, { wert: 'efh', titel: 'Ein-/Zweifamilienhaus' }, { wert: 'mfh', titel: 'Mehrfamilienhaus' }, { wert: 'wohnung', titel: 'Wohnung' },
+      { wert: 'wohn_geschaeft', titel: 'Wohn- und Geschäftshaus' }, { wert: 'buero', titel: 'Büro / Verwaltung' }, { wert: 'bildung', titel: 'Schule / Kita' }, { wert: 'gesundheit', titel: 'Pflege / Gesundheit' }, { wert: 'gewerbe', titel: 'Halle / Gewerbe' }, { wert: 'handel', titel: 'Handel / Gastro / Hotel' }, { wert: 'sonder', titel: 'Sonderbau / Sonstiges' }, { wert: 'garage', titel: 'Garage / Tiefgarage' }] },
+    { name: 'massnahme', titel: 'Maßnahme', art: 'auswahl', inListe: true, breite: 140, gruppe: 'Projekt', optionen: [{ wert: 'neubau', titel: 'Neubau' }, { wert: 'umbau', titel: 'Umbau / Sanierung' }, { wert: 'anbau', titel: 'Anbau / Aufstockung' }] },
+    { name: 'jahr', titel: 'Fertigstellung (Jahr)', art: 'zahl', inListe: true, breite: 90, gruppe: 'Projekt' },
+    { name: 'bgf', titel: 'Brutto-Grundfläche in m²', art: 'zahl', inListe: true, breite: 110, gruppe: 'Flächen' },
+    { name: 'bri', titel: 'Brutto-Rauminhalt in m³', art: 'zahl', inListe: true, breite: 110, gruppe: 'Flächen' },
+    { name: 'wohnflaeche', titel: 'Wohn-/Nutzfläche in m²', art: 'zahl', inListe: true, breite: 110, gruppe: 'Flächen' },
+    { name: 'brutto', titel: 'Baukosten brutto in € (KG 300 + 400)', art: 'zahl', geld: true, inListe: true, breite: 140, gruppe: 'Kosten' },
+    { name: 'nebenkosten', titel: 'davon Nebenkosten brutto in € (bleiben außen vor)', art: 'zahl', geld: true, gruppe: 'Kosten' },
+    { name: 'ust', titel: 'Umsatzsteuer in % (zum Herausrechnen)', art: 'zahl', gruppe: 'Kosten' },
+    { name: 'gewerke', titel: 'Summen je Gewerk (aus der Kostenliste)', art: 'langtext', gruppe: 'Kosten' },   // „Gewerk: Betrag brutto“ je Zeile
+    { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
+    { name: 'quelle', titel: 'Quelle (Datei)', art: 'text', gruppe: 'Herkunft' },
+  ],
+};
+
 // Baustoffe für den Wärmeschutz (wie bisher die Baustoff-Datenbank der App Wärmeschutz): Bemessungswerte nach DIN 4108-4 und
 // DIN EN ISO 10456 bzw. Herstellerangaben – λ, Rohdichte, μ, Wärmekapazität; Luftschichten nach DIN EN ISO 6946. Schichten der Aufbauten
 // zeigen auf einen Baustoff, gerechnet wird in module/waermeschutz/physik.ts. Das Büro ergänzt eigene Baustoffe.
@@ -332,7 +357,7 @@ export const kataloge: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Gewerke nach VOB/C, Kostengruppen nach DIN 276, Gebäudekennwerte mit Baupreisindex und später die Positionsdatenbank – Nachschlagelisten für alle Apps, auf Knopfdruck aktualisierbar.',
   braucht: [],
-  objekte: [gewerk, kostengruppe, gebaeudekennwert, baupreisindex, baustoff, vorbemerkung, eigenePosition, erfahrungspreis, importkatalog, korbPosition, baudatenFavorit],
+  objekte: [gewerk, kostengruppe, gebaeudekennwert, vergleichsprojekt, baupreisindex, baustoff, vorbemerkung, eigenePosition, erfahrungspreis, importkatalog, korbPosition, baudatenFavorit],
   nachschlagen: [position, bauteilvorlage, importposition, katalogposition],
   ansichten: [
     { id: 'positionen', titel: 'Positionen', abschnitt: 'Kataloge', zeichen: 'liste', nachschlag: 'katalogposition', hilfe: 'Alle Kataloge in einer Liste wie bisher: die Positionsdatenbank des Bauportals, eingelesene Kataloge (GAEB, sirAdos, LV) und die eigenen Positionen des Büros – mit Kurz- und Langtext, Einheit, Kostengruppe und Preisspanne (netto, auf heute umgerechnet). Links nach Katalog, Leistungsbereich und Gruppe; oben suchen, in der Filterzeile der Tabelle filtern (Enter macht den Filter fest, links lässt er sich mit UND, ODER, NICHT verknüpfen). Mit „＋ In den Korb“ gesammelt, steht eine Position in der Ausschreibung unter Kopierquelle „Katalog-Korb“.' },
@@ -347,6 +372,8 @@ export const kataloge: Beipackzettel = {
     { id: 'baustoffe', titel: 'Baustoffe', abschnitt: 'Kataloge', zeichen: 'kataloge', objekt: 'baustoff', baum: ['kategorie'],
       hilfe: 'Baustoffe für den Wärmeschutz (wie bisher): λ, Rohdichte, μ und Wärmekapazität nach DIN 4108-4, DIN EN ISO 10456 oder Herstellerangabe, Luftschichten nach DIN EN ISO 6946. Die Schichten der Aufbauten (Gebäudemodell) zeigen auf einen Baustoff; λ oder μ von Hand an der Schicht gehen vor. Eigene Baustoffe mit ＋ anlegen.' },
     { id: 'kennwerte', titel: 'Gebäudekennwerte', abschnitt: 'Kataloge', zeichen: 'baudaten', objekt: 'gebaeudekennwert', baum: ['hauptgruppe'], hilfe: KENNWERT_HILFE },
+    { id: 'vergleichsprojekte', titel: 'Eigene Projekte', abschnitt: 'Kataloge', zeichen: 'baudaten', objekt: 'vergleichsprojekt', baum: ['art'],
+      hilfe: 'Abgerechnete Projekte des Büros als Kennwerte: Baukosten brutto, Flächen und Jahr – daraus €/m² BGF, auf heute indexiert, als Gegenprobe in den Baukosten (Kennwerte → Eigene Projekte). „Kostenliste einlesen …“ liest die Summen je Firma/Gewerk aus der Excel-Kostenliste; Flächen und Jahr trägst du dazu ein. Projekte im Bauportal zählen von selbst über ihre gültige Kostenermittlung.' },
     { id: 'bauteile', titel: 'Bauteil-Baukasten', abschnitt: 'Kataloge', zeichen: 'bausteine', nachschlag: 'bauteilvorlage', hilfe: 'Bauteilvorlagen nach DIN 276 wie im bisherigen Bauportal: je Vorlage Schichten mit Optionen, jede Option mit Mengenfaktor an Positionen der Positionsdatenbank. Im Gebäudemodell wird daraus mit „Aus dem Baukasten …“ ein Aufbau – Preis, Kosten und LV-Positionen rechnen sich dann aus den Positionen. Die Vorlagen kommen über den Katalog-Kanal (Verwaltung → Updates).' }],
   kataloge: [{ id: 'gewerke', titel: 'Gewerke nach VOB/C', objekt: 'gewerk' }, { id: 'kostengruppen', titel: 'Kostengruppen nach DIN 276', objekt: 'kostengruppe' }, { id: 'gebaeudekennwerte', titel: 'Gebäudekennwerte (NHK 2010)', objekt: 'gebaeudekennwert' }, { id: 'baustoffe', titel: 'Baustoffe (Wärmeschutz)', objekt: 'baustoff' }, { id: 'baupreisindex', titel: 'Baupreisindex', objekt: 'baupreisindex' }, { id: 'vorbemerkungen', titel: 'Vorbemerkungen (Muster)', objekt: 'vorbemerkung' }, { id: 'positionen', titel: 'Positionsdatenbank', nachschlag: 'position' }, { id: 'bauteilvorlagen', titel: 'Bauteil-Baukasten', nachschlag: 'bauteilvorlage' }],
 };

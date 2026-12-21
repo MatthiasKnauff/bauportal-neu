@@ -37,6 +37,7 @@ import { TRENNBLAETTER, istTrenner, paketFolge, paketReihe, schluesselListe, tre
 import { Reihenliste } from './baukasten/reihenliste';
 import { FRAGEN, RAUMZAHLEN, SCHLUESSEL as ST_SCHLUESSEL, altNeuLesen, antwortText, geltende, kiFrage, raeumeLesen, raeumeText, vorschlaege as statVorschlaege, type Antworten, type StatFrage } from '../module/bauantrag/statistik';
 import { kiAn, kiFragenJson } from './baukasten/ki';
+import { DOKUMENTE, ocrText, vorschlagAus } from './dateilesen';
 import { dokumenteAblegen } from './dokumentablage';
 
 import { dateiZeigen } from './baukasten/ansehen';
@@ -903,9 +904,45 @@ function VonDerBehoerde(p: Mitte): JSX.Element {
   const dazu = () => { if (!txt(w().text).trim()) { hinweis('Bitte eintragen, was die Behörde verlangt.', { art: 'fehler' }); return; }
     ausfuehren({ objekt: 'antragspunkt', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.fest().projekt ?? null, version: p.fest().version ?? null, ...w(), erledigt: false } }, `${PUNKT_ARTEN.find((a) => a.wert === w().art)?.titel ?? 'Punkt'} festhalten`);
     setW({ ...leer(), art: w().art ?? 'nachforderung' }); };
+  // KI-Schicht (20.12.2026): ein Schreiben der Behörde (PDF, Scan) lesen – die Punkte stehen als Vorschlag mit Haken, Festhalten legt die gewählten an und legt das Schreiben ab
+  type Punkt = { art: string; text: string; frist: string; an: boolean };
+  const [brief, setBrief] = createSignal<{ datei: File; art: string; datum: string; aktenzeichen: string; punkte: Punkt[]; ocr?: string } | null>(null), [liest, setLiest] = createSignal(false);
+  const ARTEN: Record<string, string> = { nachforderung: 'Nachforderung', genehmigung: 'Baugenehmigung', vorbescheid: 'Vorbescheid', ablehnung: 'Ablehnung', sonstiges: 'Schreiben' };
+  const schreibenLesen = () => dateiWaehlen(DOKUMENTE, async (f: File) => {
+    setLiest(true);
+    try {
+      const g = await vorschlagAus(f); if (!g) return;
+      const text = g.zeilen.map((z) => z.text).join('\n').slice(0, 20000);
+      const j = await kiFragenJson<{ art?: string; datum?: string; aktenzeichen?: string; frist?: string; punkte?: { art?: string; text?: string; frist?: string }[] }>('bescheid_lesen', text, { projekt: p.fest().projekt ? String(p.fest().projekt) : undefined });
+      if (!j) return;
+      const iso = (d: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d ?? '')) ? String(d) : '');
+      setBrief({ datei: f, art: ARTEN[String(j.art ?? '')] ? String(j.art) : 'sonstiges', datum: iso(j.datum) || heuteIso(), aktenzeichen: String(j.aktenzeichen ?? '').trim(),
+        punkte: (j.punkte ?? []).filter((x) => String(x.text ?? '').trim()).map((x) => ({ art: x.art === 'auflage' ? 'auflage' : 'nachforderung', text: String(x.text).trim().slice(0, 200), frist: iso(x.frist) || iso(j.frist), an: true })),
+        ...(g.ocr ? { ocr: ocrText(g) } : {}) });
+    } finally { setLiest(false); }
+  });
+  const briefFesthalten = () => {
+    const b = brief()!; const P = b.punkte.filter((x) => x.an);
+    ausfuehrenMehrere(P.map((x) => ({ objekt: 'antragspunkt', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: p.fest().projekt ?? null, version: p.fest().version ?? null, art: x.art, text: x.text, datum: b.datum, frist: x.frist || null, erledigt: false, notiz: b.aktenzeichen ? `Az. ${b.aktenzeichen}` : '' } })),
+      `${P.length} ${P.length === 1 ? 'Punkt' : 'Punkte'} aus dem Schreiben der Behörde (von der KI gelesen)`);
+    const an = antragVon(p); if (an) dokumenteAblegen([b.datei], { zu: { objekt: 'bauantrag', id: an.id, titel: `${ARTEN[b.art]} vom ${kurz(b.datum)}`, art: 'bauantrag_unterlage' } });
+    setBrief(null);
+  };
   return (
     <Kartenrahmen maxBreite={900} untereinander label="Von der Behörde" titel="Nachforderungen & Auflagen" klasse="ba-behoerde">
       <p class="still-text klein-text">Was die Behörde nach der Einreichung verlangt (Nachforderung) oder mit der Genehmigung auferlegt (Auflage). Offene Punkte stehen mit ihrer Frist in „Alles offen“.</p>
+      <Show when={darf('antragspunkt', 'schreiben') && kiAn(p.fest().projekt ? String(p.fest().projekt) : undefined)}>
+        <div><button type="button" class="knopf klein" disabled={liest()} title="Nachforderung, Genehmigung mit Auflagen oder Bescheid als PDF oder Scan – die KI liest die Punkte mit Fristen heraus, du wählst, was festgehalten wird" onClick={schreibenLesen}>{liest() ? 'Die KI liest …' : '✨ Schreiben der Behörde lesen …'}</button></div>
+      </Show>
+      <Show when={brief()}>{(b) => (
+        <Dialog titel={`${ARTEN[b().art]} vom ${kurz(b().datum)}${b().aktenzeichen ? ` · Az. ${b().aktenzeichen}` : ''}`} breit onAbbrechen={() => setBrief(null)}
+          knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={() => setBrief(null)}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!b().punkte.some((x) => x.an)} onClick={briefFesthalten}>{b().punkte.filter((x) => x.an).length} Punkte festhalten</button></>}>
+          <p class="still-text klein-text">Vorschlag der KI aus „{b().datei.name}“{b().ocr ? ` · ${b().ocr}` : ''} – bitte prüfen; angehakte Punkte werden festgehalten, das Schreiben kommt zum Bauantrag.</p>
+          <Show when={!b().punkte.length}><p class="still-text">Die KI hat keine Forderungen oder Auflagen gefunden.</p></Show>
+          <ul class="ba-verlauf"><For each={b().punkte}>{(x, i) => <li>
+            <label><input type="checkbox" checked={x.an} onChange={(e) => setBrief({ ...b(), punkte: b().punkte.map((y, k) => (k === i() ? { ...y, an: e.currentTarget.checked } : y)) })} />{' '}
+              <b>{PUNKT_ARTEN.find((a) => a.wert === x.art)?.titel}</b> {x.text}{x.frist ? ` · Frist ${kurz(x.frist)}` : ''}</label></li>}</For></ul>
+        </Dialog>)}</Show>
       <Show when={darf('antragspunkt', 'schreiben')}>
         <div class="ba-nach">
           <For each={['art', 'text', 'datum', 'frist']}>{(n) => <FeldEingabe feld={{ ...f(n), kartenBreite: undefined }} wert={w()[n] ?? null} sofort onWert={(x) => setW({ ...w(), [n]: x })} />}</For>

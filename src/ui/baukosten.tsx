@@ -10,7 +10,8 @@ import { STUFEN } from '../module/baukosten/beipackzettel';
 import { ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, rechnen, standGeaendert, standLesen, type Ansatz, type Basiszeile, type Einstellungen, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
 import { teileLesen } from '../module/gebaeudemodell/baukasten';
 import { reichtFuer } from '../module/gebaeudemodell/hausregeln';
-import { mitZuschlaegen, vergleichswerte } from '../module/baukosten/kennwerte';
+import { ausKostenliste, mitZuschlaegen, vergleichswerte } from '../module/baukosten/kennwerte';
+import { indexHeute, indexZu } from '../module/kataloge/umrechnung';
 import { bgfVon, rahmenVon } from './kostenrahmen';
 import { lvAbgleichen, modellBauteile, modellVersion, type LvQuelle } from './lvquelle';
 import { Unterliste } from './baukasten/unterliste';
@@ -19,7 +20,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { hinweis } from './unterbau/meldungen';
 import { positionenGeholt, positionenZu } from './positionen';
-import { faktorVon, katalogPreis } from './umrechnung';
+import { faktorVon, katalogPreis, reihe } from './umrechnung';
 import { GLIEDERUNG_AB_WERK, MODELL, bauteileInsLv, gliederungLesen, gliederungText, modellCodes, type LvGliederung } from '../module/ava/modellplan';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
@@ -74,7 +75,7 @@ export function datenVon(projekt: () => string, version: () => string) {
     const b = modellBauteile(projekt()), a = sicht.aufbau ?? {}, s = lebende('aufbau_schicht');
     const ids = new Set(b.map((x) => String(x.werte.aufbau ?? '')));
     const codes = [...Object.values(a).filter((x) => x && ids.has(x.id)).flatMap((x) => teileLesen(x!.werte.teile)), ...s.filter((x) => ids.has(String(x.werte.aufbau))).flatMap((x) => teileLesen(x.werte.teile))].map((t) => t[0]);
-    return { zeilen: modellZeilen(b, a, s, sicht.kostengruppe ?? {}, positionenZu(codes), faktorVon), fertig: positionenGeholt(codes) };
+    return { zeilen: modellZeilen(b, a, s, sicht.kostengruppe ?? {}, positionenZu(codes), (w) => faktorVon(w, projekt())), fertig: positionenGeholt(codes) };
   });
   const modellJetzt = () => modellJetzt_().zeilen;
   const stand = createMemo(() => standLesen(ke()?.werte.stand));
@@ -306,7 +307,10 @@ function Kennwerte(p: Mitte) {
     const geb = lebendeMit('gebaeude', 'version', g.id);
     return [{ projekt: pr.id, name: projektTitel(pr.werte), art: String(geb[0]?.werte.nutzung ?? ''), bgf: geb.reduce((x, y) => x + bgfVon(y), 0),
       bauwerk: k.ergebnis.bauwerk, stufe: STUFEN.find((t) => t.wert === k.e.stufe)?.titel ?? '' }];
-  }), art()));
+  }).concat(
+    // Vergleichsprojekte aus Kostenlisten (Kataloge → Eigene Projekte): netto, vom Jahr auf heute indexiert
+    lebende('vergleichsprojekt').map((v) => { const r = reihe(), h = indexHeute(r), b = v.werte.jahr ? indexZu(r, String(v.werte.jahr)) : null;
+      return ausKostenliste({ id: v.id, ...v.werte } as never, h && b && b.wohn > 0 ? h.wohn / b.wohn : 1); }).filter((x): x is NonNullable<typeof x> => !!x)), art()));
   const m2 = (v: number) => `${Math.round(v).toLocaleString('de-DE')} €/m²`;
   const z = () => d.e();
   return (
@@ -327,7 +331,7 @@ function Kennwerte(p: Mitte) {
             <p class="still-text klein-text">Normalherstellungskosten der ImmoWertV, Anlage 4 – mit dem Baupreisindex auf heute. Neubau; für Umbau und Sanierung gibt es keinen Kennwert.</p>
           </section>
           <section class="kos-karte"><h3>Eigene Projekte</h3>
-            <Show when={eigene()} fallback={<p class="still-text">Noch keine Vergleichsprojekte – sie entstehen aus den gültigen Kostenermittlungen anderer Projekte mit Brutto-Grundfläche im Gebäudemodell.</p>}>{(v) => <>
+            <Show when={eigene()} fallback={<p class="still-text">Noch keine Vergleichsprojekte – sie entstehen aus den gültigen Kostenermittlungen anderer Projekte mit Brutto-Grundfläche im Gebäudemodell, oder aus alten Kostenlisten: Kataloge → Eigene Projekte → „Kostenliste einlesen …“.</p>}>{(v) => <>
               <p><b>{m2(v().mittel)}</b> Bauwerk netto im Mittel{v().s != null ? ` · Streuung ±${m2(v().s!)} · 90 % zwischen ${m2(v().von!)} und ${m2(v().bis!)}` : ''}</p>
               <p class="still-text klein-text">{v().n} {v().n === 1 ? 'Projekt' : 'Projekte'}{v().gleicheArt ? ` derselben Gebäudeart (${artName(art())})` : ' aller Gebäudearten (von derselben gibt es noch zu wenige)'}{v().n < 3 ? ' – noch wenig belastbar' : ''}.</p>
               <table class="kos-summen klein"><tbody><For each={v().werte}>{(x) => <tr><td>{x.name}<div class="still-text klein-text">{artName(x.art)} · {x.bgf.toLocaleString('de-DE')} m² · {x.stufe}</div></td><td class="z">{m2(x.jeM2)}</td></tr>}</For></tbody></table>
@@ -409,7 +413,7 @@ export function kostenQuelle(d: ReturnType<typeof datenVon>, kgs: () => Set<stri
     return lebende('bauteil').filter((b) => zeilen.has(b.id)).map((b) => ({ ...b, werte: { ...b.werte, menge: zeilen.get(b.id)!.menge } }));
   };
   const codes = () => modellCodes(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'));
-  const plan = () => bauteileInsLv(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'), sicht.kostengruppe ?? {}, positionenZu(codes()), (w) => katalogPreis(w), gliederung());
+  const plan = () => bauteileInsLv(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'), sicht.kostengruppe ?? {}, positionenZu(codes()), (w) => katalogPreis(w, 'ep_mittel', projektId() || undefined), gliederung());
   return { id: MODELL, titel: 'der Kostenermittlung', teil: true, plan, bereit: () => positionenGeholt(codes()),
     alle: () => new Set(plan().filter((z) => z.art === 'normal').map((z) => z.schluessel)) };
 }

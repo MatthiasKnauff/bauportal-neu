@@ -42,6 +42,15 @@ export async function kiFragen(aufgabe: string, text: string, o: { projekt?: str
   try { return (await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: a.id, aufgabe, text, projekt: o.projekt })).vorschlag; }
   catch (e) { if (!o.still) hinweis((e as Error).message, { art: 'fehler' }); return null; }
 }
+/** Gewerk (VOB/C) zu Positionstexten – Vorbelegung für LVs und Angebote aus einer Datei; null ohne KI oder ohne sicheren Treffer (20.12.2026). */
+export async function kiGewerk(kurztexte: string[], projekt?: string): Promise<string | null> {
+  const G = Object.values(sicht.gewerk ?? {}).filter((g) => !g.geloescht && g.werte.norm);
+  if (!G.length || !kurztexte.length || !kiAn(projekt)) return null;
+  const text = [...G.map((g) => `${String(g.werte.norm).replace(/^ATV DIN 18/, '')}: ${String(g.werte.name)}`), '', 'Positionen:', ...kurztexte.slice(0, 40)].join('\n');
+  const j = await kiFragenJson<{ gewerk?: string; p?: number }>('gewerk_raten', text, { projekt, still: true });
+  if (!j?.gewerk || Number(j.p) < 0.6) return null;
+  return G.find((g) => String(g.werte.norm).replace(/^ATV DIN 18/, '') === String(j.gewerk))?.id ?? null;
+}
 export async function kiFragenJson<T>(aufgabe: string, text: string, o: { projekt?: string; anbindung?: string; still?: boolean } = {}): Promise<T | null> {
   const t = await kiFragen(aufgabe, text, o); if (t == null) return null;
   try { return JSON.parse(t.replace(/^```(?:json)?\s*|```\s*$/g, '').trim()) as T; }

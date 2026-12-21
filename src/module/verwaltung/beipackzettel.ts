@@ -290,7 +290,7 @@ export const nachricht: ObjektModell = {
     { name: 'cc', titel: 'Kopie an (E-Mail, mit Komma getrennt)', art: 'text', spalte: true, breite: 220, gruppe: 'Nachricht' },   // Mailclient: „Allen antworten“
     { name: 'kontakt', titel: 'Kontakt', art: 'verweis', ziel: 'kontakt', spalte: true, breite: 200, gruppe: 'Nachricht' },
     { name: 'betreff', titel: 'Betreff', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Nachricht' },
-    { name: 'text', titel: 'Text', art: 'langtext', gruppe: 'Nachricht' },
+    { name: 'text', titel: 'Text', art: 'langtext', ki: { aufgaben: ['mail_formulieren', 'mail_antwort', 'glaetten', 'kuerzen', 'rechtschreibung'], aus: ['betreff'] }, gruppe: 'Nachricht' },
     // im Mailclient formatiert geschrieben (11.12.2026): dieselbe Mail als HTML – geht mit hinaus, entschärft (kern/mailhtml); der Text bleibt die Fassung ohne Format
     { name: 'html', titel: 'Text formatiert (HTML)', art: 'langtext', verborgen: true },
     { name: 'anhaenge', titel: 'Anhänge (entstehen beim Versand)', art: 'langtext', verborgen: true },   // je Zeile „druck|Ausdruck|Kennung“ oder „x83|LV“ (versand.ts)

@@ -7,13 +7,14 @@ import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import { heuteIso } from '../kern/datum';
 import { naechsteLaufnummer, pruefeFeld, type Feld, type Wert } from '../kern/modell';
 import { angebotEinlesen as kette, preisZeilen, vorschau } from '../module/ava/angebotimport';
-import { alsTabelle } from '../module/ava/lvlesen';
+import { alsTabelle, type Vorschlag } from '../module/ava/lvlesen';
 import { angebotPruefen, type Befund } from '../module/ava/angebotpruefen';
 import { dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
+import { kiAn, kiFragenJson, kiGewerk } from './baukasten/ki';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe, Schalter } from './baukasten/feld';
-import { DOKUMENTE, vorschlagAus } from './dateilesen';
+import { DOKUMENTE, ocrText, vorschlagAus, type Gelesen } from './dateilesen';
 import { ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -41,6 +42,21 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
   const [name, setName] = createSignal(''), [gewerk, setGewerk] = createSignal<Wert>(null);
   const [tabelle, setTabelle] = createSignal<string[][] | null>(null), [datei, setDatei] = createSignal(''), [liest, setLiest] = createSignal(false);
   const [befunde, setBefunde] = createSignal<Befund[]>([]);   // was beim Lesen einer Datei auffällt (Rechenfehler, Summe, Bedingungen)
+  // KI-Schicht (20.12.2026, wie beim LV aus einer Datei): der Text des Dokuments geht über den KI-Ausgang, der Vorschlag ersetzt die Tabelle – übernommen wird erst mit „Einlesen“
+  const [gelesen, setGelesen] = createSignal<Gelesen | null>(null), [ki, setKi] = createSignal(false);
+  const mitKi = async () => {
+    const g = gelesen(); if (!g || !kiAn(p.a.projekt)) return;
+    setKi(true);
+    try {
+      const j = await kiFragenJson<{ items?: { typ?: string; oz?: string; kurz?: string; lang?: string; menge?: number | null; einheit?: string; ep?: number | null }[] }>('lv_lesen', g.zeilen.map((z) => z.text).join('\n').slice(0, 20000), { projekt: p.a.projekt });
+      if (!j) return;
+      const v: Vorschlag[] = (j.items ?? []).filter((x) => String(x.kurz ?? '').trim()).map((x) => ({ art: x.typ === 'titel' ? 'titel' : 'normal', oz: String(x.oz ?? '').replace(/\.$/, ''), kurztext: String(x.kurz).trim().slice(0, 250),
+        langtext: String(x.lang ?? ''), menge: typeof x.menge === 'number' ? x.menge : null, einheit: String(x.einheit ?? ''), ep: typeof x.ep === 'number' ? x.ep : null, gp: null, zeilen: [] }));
+      if (!v.length) { hinweis('Die KI hat keine Positionen gefunden.', { art: 'fehler' }); return; }
+      setBefunde(angebotPruefen(v, g.zeilen.map((z) => z.text), g)); lesen(alsTabelle(v, { mengen: true, preise: true }), datei());
+      hinweis(`Die KI hat ${v.filter((x) => x.art === 'normal').length} Positionen erkannt – bitte prüfen.`);
+    } finally { setKi(false); }
+  };
   const positionen = () => (lv() === NEU ? [] : lebende('lv_position').filter((q) => q.werte.lv === lv() && !q.werte.nachtrag));
   const v = createMemo(() => { const t = tabelle(); if (!t) return null; try { return vorschau(t, positionen()); } catch (e) { return { fehler: (e as Error).message }; } });
   const firmen = () => lebende('kontakt').filter((k) => k.werte.art !== 'person').map((k) => ({ wert: k.id, titel: [k.werte.name, k.werte.gewerk].filter(Boolean).join(' – ') })).sort((a, b) => a.titel.localeCompare(b.titel, 'de'));
@@ -53,7 +69,9 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
 
   const lesen = (t: string[][], d: string) => { setTabelle(t); setDatei(d); if (!name()) setName(d.replace(/\.[^.]+$/, '')); };
   const excel = () => tabelleWaehlen((d, z) => { setBefunde([]); lesen(z, d); });
-  const ausDokument = async (f: File) => { setLiest(true); try { const g = await vorschlagAus(f); if (g) { setBefunde(angebotPruefen(g.vorschlag, g.zeilen.map((z) => z.text))); lesen(alsTabelle(g.vorschlag, { mengen: true, preise: true }), f.name); } } finally { setLiest(false); } };
+  const ausDokument = async (f: File) => { setLiest(true); try { const g = await vorschlagAus(f); if (g) { setGelesen(g); setBefunde(angebotPruefen(g.vorschlag, g.zeilen.map((z) => z.text), g)); lesen(alsTabelle(g.vorschlag, { mengen: true, preise: true }), f.name);
+    // KI-Schicht: das Gewerk aus den Positionstexten vorbelegen (nur, wenn noch keins gewählt ist – der Mensch sieht und ändert es im Feld)
+    if (!gewerk()) { const gw = await kiGewerk(g.vorschlag.filter((x) => x.art === 'normal').map((x) => x.kurztext), p.a.projekt); if (gw && !gewerk()) { setGewerk(gw); hinweis('Gewerk von der KI vorbelegt – bitte prüfen.'); } } } } finally { setLiest(false); } };
   const dokument = () => dateiWaehlen(DOKUMENTE, ausDokument);
   if (p.a.datei) void ausDokument(p.a.datei);
 
@@ -87,7 +105,8 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
         <div class="reihe">
           <button type="button" class="knopf" onClick={dokument} disabled={liest()}>{liest() ? 'Wird gelesen …' : 'PDF, Scan, Foto oder Word …'}</button>
           <button type="button" class="knopf" onClick={excel}>Excel oder CSV …</button>
-          <Show when={datei()}><span class="still-text klein-text">{datei()}</span></Show>
+          <Show when={datei()}><span class="still-text klein-text">{datei()}{gelesen()?.ocr ? ` · ${ocrText(gelesen()!)}` : ''}</span></Show>
+          <Show when={gelesen() && kiAn(p.a.projekt)}><button type="button" class="knopf klein" disabled={ki()} title="Die KI liest das Dokument noch einmal und schlägt Positionen mit Mengen und Preisen vor – übernommen wird erst mit „Einlesen“" onClick={() => void mitKi()}>{ki() ? 'Die KI liest …' : '✨ KI liest das Dokument'}</button></Show>
         </div>
         <Show when={v()}>{(x) => <Show when={!('fehler' in x())} fallback={<p class="fehler">{(x() as { fehler: string }).fehler}</p>}>
           {(() => { const y = x() as ReturnType<typeof vorschau>; return <p class="still-text">Erkannt: {lebendeZahl(y)}{y.summe ? ` · Summe ${eur(y.summe)} netto` : ''}</p>; })()}
