@@ -155,16 +155,24 @@ export function zuordnen(m: RohMail, P: Projektmerkmale[], namen: string[], gele
     for (const f of Object.keys(p.firmen)) zaehle(`f:${f}`);
   }
   const anteil = (k: string) => 1 / (zahl.get(k) ?? 1);
-  let best: { punkte: number; p: Projektmerkmale; grund: string } | null = null;
+  // Lieber keine Zuordnung als eine falsche (Matthias, 21.12.2026): ein Projekt braucht mindestens 3 Punkte – also einen tragenden Grund
+  // (Projektnummer, Bezeichnung, Baustelle, Verlauf, Absender nur dieses Projekts) oder mehrere zusammen; liegt ein zweites Projekt
+  // weniger als 1,5 Punkte dahinter, bleibt die Mail ohne Projekt.
+  const MINDESTENS = 3, ABSTAND = 1.5;
+  let best = null as { punkte: number; p: Projektmerkmale; grund: string } | null, zweit = 0;
+  const merke = (punkte: number, p: Projektmerkmale, grund: string) => {
+    if (!best || punkte > best.punkte) { zweit = Math.max(zweit, best?.punkte ?? 0); best = { punkte, p, grund }; } else zweit = Math.max(zweit, punkte);
+  };
   for (const p of P) {
     const G: [number, string][] = [];
     const nr = nummerRx(p.nummer);
     if (nr?.test(b)) G.push([5, `Projektnummer ${p.nummer.toUpperCase()}`]);
     else if (nr?.test(x)) G.push([4, `Projektnummer ${p.nummer.toUpperCase()}`]);
     // die Bezeichnung des Projekts (z. B. „GLS D43“): alle markanten Teile stehen im Betreff oder im Text
-    const kw = p.kennworte ?? [];
-    if (kw.length >= 2 && kw.every((w) => Wb.has(w))) G.push([4.5, `Projekt im Betreff: ${p.name}`]);
-    else if (kw.length >= 2 && kw.every((w) => Wb.has(w) || Wx.has(w))) G.push([3.5, `Projekt im Text: ${p.name}`]);
+    // (ein einzelnes Wort zählt als Bezeichnung, wenn es lang und markant ist – „Amtsgerichtsstraße“, nicht „Kita“)
+    const kw = p.kennworte ?? [], bez = kw.length >= 2 || (kw.length === 1 && kw[0]!.length >= 8 && anteil(`w:${kw[0]}`) === 1);
+    if (bez && kw.every((w) => Wb.has(w))) G.push([4.5, `Projekt im Betreff: ${p.name}`]);
+    else if (bez && kw.every((w) => Wb.has(w) || Wx.has(w))) G.push([3.5, `Projekt im Text: ${p.name}`]);
     else if (!auto) {
       const imB = p.worte.filter((w) => hat(Wb, b, w)), imX = p.worte.filter((w) => !imB.includes(w) && hat(Wx, x, w));
       const pt = Math.min(3, imB.reduce((s, w) => s + 1.2 * anteil(`w:${w}`), 0) + imX.reduce((s, w) => s + 1 * anteil(`w:${w}`), 0));
@@ -172,7 +180,7 @@ export function zuordnen(m: RohMail, P: Projektmerkmale[], namen: string[], gele
     }
     if (p.anschrift && new RegExp(p.anschrift.rx).test(t)) G.push([3.3, `Baustelle: ${p.anschrift.text}`]);
     if (m.verlauf && verlaeufe[m.verlauf] === p.id) G.push([3, 'Antwort im selben Mailverlauf']);
-    if (auto) { if (G.length) { const punkte = G.reduce((s, [n]) => s + n, 0); if (!best || punkte > best.punkte) best = { punkte, p, grund: G.sort((a, c) => c[0] - a[0]).slice(0, 2).map(([, g]) => g).join(' · ') }; } continue; }
+    if (auto) { if (G.length) merke(G.reduce((s, [n]) => s + n, 0), p, G.sort((a, c) => c[0] - a[0]).slice(0, 2).map(([, g]) => g).join(' · ')); continue; }
     if (p.mails[von]) G.push([3 * anteil(`m:${von}`), `Absender: ${p.mails[von]}`]);
     else if (p.domains[domain]) G.push([2.5 * anteil(`d:${domain}`), `Firma: ${p.domains[domain]}`]);
     if (gelernt[von] === p.id) G.push([2, 'Absender schrieb schon zu diesem Projekt']);
@@ -183,9 +191,9 @@ export function zuordnen(m: RohMail, P: Projektmerkmale[], namen: string[], gele
     if (!G.length) continue;
     G.sort((a, c) => c[0] - a[0]);
     const punkte = G.reduce((s, [n]) => s + n, 0) - (p.ruht ? 0.3 : 0);   // aktive Projekte gehen vor
-    if (punkte >= 1 && (!best || punkte > best.punkte)) best = { punkte, p, grund: G.slice(0, 2).map(([, g]) => g).join(' · ') };
+    merke(punkte, p, G.slice(0, 2).map(([, g]) => g).join(' · '));
   }
-  if (best) return { projekt: best.p.id, grund: best.grund, art: artVon(m), persoenlich: false };
+  if (best && best.punkte >= MINDESTENS && best.punkte - zweit >= ABSTAND) return { projekt: best.p.id, grund: best.grund, art: artVon(m), persoenlich: false };
   if (angesprochen(m.suchtext || m.vorschau, namen)) return { projekt: null, grund: 'persönlich angesprochen', art: artVon(m), persoenlich: true };
   return null;
 }

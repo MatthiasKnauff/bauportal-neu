@@ -16,13 +16,17 @@ test('Posteingang: Art der Mail', () => {
 test('Posteingang: Zuordnung zu den eigenen Projekten', () => {
   assert.deepEqual(zuordnen(mail({ betreff: 'A481 Baubesprechung', von: 'x@y.de' }), P, [])?.projekt, 'p1');
   assert.equal(zuordnen(mail({ betreff: 'Angebot', von: 'info@dachbau-krueger.de' }), P, [])?.grund, 'Absender: Dachbau Krüger GmbH');
-  assert.equal(zuordnen(mail({ betreff: 'Angebot', von: 'chef@dachbau-krueger.de' }), P, [])?.grund, 'Firma: Dachbau Krüger GmbH');
+  // lieber keine Zuordnung als eine falsche (21.12.2026): die Firma allein (andere Adresse derselben Domain) reicht nicht, mit dem gelernten Absender schon
+  assert.equal(zuordnen(mail({ betreff: 'Angebot', von: 'chef@dachbau-krueger.de' }), P, []), null);
+  assert.equal(zuordnen(mail({ betreff: 'Angebot', von: 'chef@dachbau-krueger.de' }), P, [], { 'chef@dachbau-krueger.de': 'p1' })?.grund, 'Firma: Dachbau Krüger GmbH · Absender schrieb schon zu diesem Projekt');
   assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'peter@gmail.com' }), P, []), null);   // Freemail-Domain zählt nicht als Firma
-  assert.equal(zuordnen(mail({ betreff: 'Tierheim Grillo Stand', von: 'a@b.de' }), P, [])?.grund, 'Stichworte: grillo, tierheim');
-  assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'a@b.de' }), P, [], { 'a@b.de': 'p2' })?.projekt, 'p2');
+  // Stichworte allein oder nur der gelernte Absender reichen nicht (21.12.2026), zusammen schon
+  assert.equal(zuordnen(mail({ betreff: 'Tierheim Grillo Stand', von: 'a@b.de' }), P, []), null);
+  assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'a@b.de' }), P, [], { 'a@b.de': 'p2' }), null);
+  assert.equal(zuordnen(mail({ betreff: 'Tierheim Grillo Stand', von: 'a@b.de' }), P, [], { 'a@b.de': 'p1' })?.grund, 'Stichworte: grillo, tierheim · Absender schrieb schon zu diesem Projekt');
   // Projektnummer und Teile des Namens, egal ob im Betreff oder im Text und wie geschrieben (Wunsch 11.12.2026)
   for (const text of ['zum BV A 481 anbei', 'Projekt A-481: Termin', 'a.481 Nachtrag']) assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'x@y.de', suchtext: text }), P, [])?.projekt, 'p1', text);
-  assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'x@y.de', suchtext: 'Wie besprochen zum Tierheim die Unterlagen' }), P, [])?.grund, 'Stichwort: tierheim');
+  assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'x@y.de', suchtext: 'Wie besprochen zum Tierheim die Unterlagen' }), P, []), null);
   const Q = [merkmale({ id: 'q1', name: 'Kita Sonnenschein', nummer: '2026-014', strasse: 'Am Hang 3', ort: 'Essen' }, []), merkmale({ id: 'q2', name: 'Kita Regenbogen', nummer: '2026-015', strasse: 'Zeche 9', ort: 'Essen' }, [])];
   assert.equal(zuordnen(mail({ betreff: 'Rückfrage 2026/014', von: 'x@y.de' }), Q, [])?.projekt, 'q1');
   assert.equal(zuordnen(mail({ betreff: 'Kita Regenbogen Elektro', von: 'x@y.de' }), Q, [])?.projekt, 'q2');
@@ -33,7 +37,8 @@ test('Posteingang: Zuordnung zu den eigenen Projekten', () => {
   for (const text of ['Baustelle Grillostr. 24', 'Anlieferung Grillo-Straße 24 morgen', 'grillostrasse24']) assert.match(zuordnen(mail({ betreff: 'Lieferung', von: 'x@y.de', suchtext: text }), Q.concat(P), [])?.grund ?? '', /^Baustelle: Grillostraße 24/, text);
   assert.equal(zuordnen(mail({ betreff: 'Lieferung', von: 'x@y.de', suchtext: 'Grillostraße 245' }), Q, []), null);
   const R = [merkmale({ id: 'r1', name: 'Praxis Altbau', nummer: 'C10', strasse: '', ort: '', ruht: true }, [{ name: 'Maler Blau', email: 'info@maler-blau.de' }]), merkmale({ id: 'r2', name: 'Praxis Neubau', nummer: 'C20', strasse: '', ort: '' }, [{ name: 'Maler Blau', email: 'info@maler-blau.de' }])];
-  assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'info@maler-blau.de' }), R, [])?.projekt, 'r2');
+  // ein Absender in zwei Projekten entscheidet nicht – auch nicht „aktiv vor ruhend“ (21.12.2026: lieber keine Zuordnung als eine falsche)
+  assert.equal(zuordnen(mail({ betreff: 'Frage', von: 'info@maler-blau.de' }), R, []), null);
   assert.equal(zuordnen(mail({ betreff: 'Gewährleistung C10', von: 'info@maler-blau.de' }), R, [])?.projekt, 'r1');
   const pers = zuordnen(mail({ betreff: 'Frage', von: 'a@b.de', suchtext: 'Hallo Matthias, kannst du …' }), P, namenVon('Matthias Knauff'));
   assert.deepEqual([pers?.projekt, pers?.persoenlich], [null, true]);
