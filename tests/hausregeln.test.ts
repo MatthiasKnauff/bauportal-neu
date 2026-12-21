@@ -41,10 +41,15 @@ test('Hausregeln: fehlende Antworten nehmen die Vorgabe und stehen als Annahme d
   assert.deepEqual(mit.teile.filter((t) => !t.vorlage).map((t) => t.kg).sort(), ['220', '500']);
 });
 
-test('Hausregeln im Bestand: nur was die Fragen zum Keller sagen, kein ganzes Haus', () => {
+// 21.12.2026: im Bestand nicht mehr „nur Keller“ – Rückbau und Ausbau nach „Was wird erneuert?“; die Hülle steht als Bestand ohne Kosten im Modell
+test('Hausregeln im Bestand: Keller nach den Fragen, Rückbau und Ausbau, Hülle nur als Bestand – kein neues Haus', () => {
   const a = { massnahme: 'kernsanierung', nutzung: 'efh', wohnflaeche: 120, keller: 'gemauert', bestandskeller: 'beides' };
   const h = hausregeln(schaetzen(a) as Schaetzung, a);
-  assert.deepEqual(h.teile.map((t) => t.vorlage).sort(), ['331.18', '336.06']);
+  const v = h.teile.map((t) => t.vorlage);
+  assert.ok(v.includes('331.18') && v.includes('336.06'), 'Kellerabdichtung und Sanierputz');
+  assert.ok(v.includes('394.04') && v.includes('396.02'), 'Entkernung und Entsorgung');
+  assert.ok(!h.teile.some((t) => /^haus:(aussenwand|dach|bodenplatte|gruendung|fenster)$/.test(t.schluessel)), 'keine neue Hülle mit Kosten');
+  assert.ok(h.bestand.includes('aussenwand:0') && h.bestand.includes('dach:x'), 'Hülle als Bestand im Modell');
 });
 
 test('Leiste im Assistenten: wozu die Angaben reichen – ohne Größe alles rot, mit allem grün', () => {

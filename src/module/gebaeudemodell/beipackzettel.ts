@@ -21,6 +21,7 @@ const wahl = (...paare: [string, string][]) => [{ wert: '', titel: 'noch offen' 
 const nur = (o: { wert: string; titel: string }[], wenn: Record<string, string[]>, ...werte: string[]) => o.map((x) => (werte.includes(x.wert) ? { ...x, wenn } : x));
 const GENEIGT = ['', 'sattel', 'walm', 'pult'], MIT_DACH = ['', 'ausgebaut', 'kalt'], FLACH = ['', 'nichts', 'staffel'];
 // Maßnahmen, bei denen ein Bestand da ist – nur dann gelten die Fragen der Gruppe „Bestand“
+const NEU = ['', 'neubau', 'anbau', 'aufstockung'];
 const IM_BESTAND = ['anbau', 'aufstockung', 'umbau', 'wohnungssanierung', 'kernsanierung', 'energetisch', 'instandsetzung', 'innenausbau', 'abbruch'];
 
 // Das Gebäude trägt auch die Antworten des Assistenten (Gruppen Größe bis Bestand). Sie lassen sich jederzeit
@@ -50,11 +51,22 @@ export const gebaeude: ObjektModell = {
       { wert: 'wohnungssanierung', titel: 'Wohnungssanierung' }, { wert: 'kernsanierung', titel: 'Kernsanierung' }, { wert: 'energetisch', titel: 'Energetische Sanierung' },
       { wert: 'instandsetzung', titel: 'Instandsetzung' }, { wert: 'innenausbau', titel: 'Innenausbau' }, { wert: 'abbruch', titel: 'Abbruch / Rückbau' },
     ] },
-    { name: 'bereiche', titel: 'Betroffene Bereiche (wenn nicht alles)', art: 'mehrfach', gruppe: 'Gebäude', optionen: [
-      { wert: 'keller', titel: 'Keller' }, { wert: 'dach', titel: 'Dach' }, { wert: 'fassade', titel: 'Fassade' }, { wert: 'fenster', titel: 'Fenster' }, { wert: 'baeder', titel: 'Bäder' },
-      { wert: 'kuechen', titel: 'Küchen' }, { wert: 'haustechnik', titel: 'Haustechnik' }, { wert: 'brandschutz', titel: 'Brandschutz' }, { wert: 'barrierefrei', titel: 'Barrierefrei / Aufzug' },
+    // Was im Bestand erneuert wird (21.12.2026, vorher „Betroffene Bereiche“): leer bei Kern-/Wohnungssanierung = Bäder, Elektro, Böden, Wände/Decken
+    { name: 'bereiche', titel: 'Was wird im Bestand erneuert?', art: 'mehrfach', gruppe: 'Gebäude', wenn: { massnahme: IM_BESTAND }, optionen: [
+      { wert: 'baeder', titel: 'Bäder und Sanitär' }, { wert: 'elektro', titel: 'Elektro' }, { wert: 'boeden', titel: 'Böden (Estrich, Belag)' }, { wert: 'waende', titel: 'Wände, Decken' },
+      { wert: 'heizung', titel: 'Heizung' }, { wert: 'tueren', titel: 'Innentüren' }, { wert: 'kuechen', titel: 'Küchen' },
+      { wert: 'dach', titel: 'Dach' }, { wert: 'fassade', titel: 'Fassade / Dämmung' }, { wert: 'fenster', titel: 'Fenster' }, { wert: 'keller', titel: 'Keller' },
+      { wert: 'haustechnik', titel: 'Haustechnik' }, { wert: 'brandschutz', titel: 'Brandschutz' }, { wert: 'barrierefrei', titel: 'Barrierefrei / Aufzug' },
       { wert: 'schadstoffe', titel: 'Schadstoffe' }, { wert: 'aussenanlagen', titel: 'Außenanlagen' }, { wert: 'tiefgarage', titel: 'Tiefgarage' },
     ] },
+    // sanierte Wohnungen (21.12.2026): Fläche je Wohnung, Kosten wahlweise je Wohnung getrennt
+    { name: 'saniert_flaechen', titel: 'Flächen der sanierten Wohnungen in m² (je Wohnung, mit Komma – leer: das ganze Gebäude)', art: 'text', gruppe: 'Bestand', wenn: { massnahme: ['wohnungssanierung', 'kernsanierung', 'innenausbau', 'instandsetzung', 'umbau'] } },
+    { name: 'je_wohnung', titel: 'Kosten je Wohnung getrennt ausweisen', art: 'ja_nein', gruppe: 'Bestand', wenn: { massnahme: ['wohnungssanierung', 'kernsanierung', 'innenausbau', 'instandsetzung', 'umbau'] } },
+    // der Anbau als eigener kleiner Neubau (21.12.2026): eigene Fläche, Geschosse, Keller, Dach – Bauweise wie das Gebäude
+    { name: 'anbau_flaeche', titel: 'Anbau: Wohn-/Nutzfläche in m²', art: 'zahl', gruppe: 'Anbau', wenn: { massnahme: ['anbau'] } },
+    { name: 'anbau_geschosse', titel: 'Anbau: Geschosse', art: 'zahl', gruppe: 'Anbau', wenn: { massnahme: ['anbau'] } },
+    { name: 'anbau_keller', titel: 'Anbau: Keller / Gründung', art: 'auswahl', gruppe: 'Anbau', wenn: { massnahme: ['anbau'] }, optionen: wahl(['ohne', 'kein Keller – Bodenplatte'], ['wu', 'Keller aus WU-Beton'], ['gemauert', 'Keller gemauert']) },
+    { name: 'anbau_dachform', titel: 'Anbau: Dach', art: 'auswahl', gruppe: 'Anbau', wenn: { massnahme: ['anbau'] }, optionen: wahl(['flach', 'Flachdach'], ['pult', 'Pultdach'], ['sattel', 'Satteldach']) },
     { name: 'denkmal', titel: 'Denkmal', art: 'ja_nein', gruppe: 'Gebäude' },
     { name: 'wohnflaeche', titel: 'Wohn-/Nutzfläche in m²', art: 'zahl', gruppe: 'Größe' },
     { name: 'einheiten', titel: 'Einheiten (Wohnungen, Mieteinheiten)', art: 'zahl', gruppe: 'Größe' },
@@ -89,10 +101,10 @@ export const gebaeude: ObjektModell = {
     { name: 'treppe', titel: 'Treppen', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['beton', 'Stahlbeton mit Belag'], ['holz', 'Holz'], ['stahl', 'Stahl']) },
     { name: 'sonnenschutz', titel: 'Sonnenschutz', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['keiner', 'keiner'], ['rollladen', 'Rollläden'], ['raffstore', 'Raffstores']) },
     { name: 'elektro', titel: 'Elektro-Ausstattung', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['einfach', 'einfach'], ['mittel', 'mittel'], ['gehoben', 'gehoben'], ['smarthome', 'Smart Home']) },
-    { name: 'bodenklasse', titel: 'Baugrund', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['leicht', 'leicht lösbar'], ['mittel', 'mittelschwer lösbar'], ['schwer', 'schwer lösbar / Fels']) },
+    { name: 'bodenklasse', wenn: { massnahme: NEU }, titel: 'Baugrund', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['leicht', 'leicht lösbar'], ['mittel', 'mittelschwer lösbar'], ['schwer', 'schwer lösbar / Fels']) },
     { name: 'grundwasser', titel: 'Grundwasser im Bereich des Kellers', art: 'auswahl', gruppe: 'Baustelle', wenn: { keller: ['', 'wu', 'gemauert', 'fertig'] }, optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
-    { name: 'entsorgung', titel: 'Boden entsorgen als', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['z0', 'Z0'], ['z11', 'Z1.1'], ['z12', 'Z1.2'], ['z2', 'Z2']) },
-    { name: 'baustelle', titel: 'Lage der Baustelle', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['frei', 'frei'], ['luecke', 'Baulücke'], ['hang', 'Hang']) },
+    { name: 'entsorgung', wenn: { massnahme: NEU }, titel: 'Boden entsorgen als', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['z0', 'Z0'], ['z11', 'Z1.1'], ['z12', 'Z1.2'], ['z2', 'Z2']) },
+    { name: 'baustelle', wenn: { massnahme: NEU }, titel: 'Lage der Baustelle', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['frei', 'frei'], ['luecke', 'Baulücke'], ['hang', 'Hang']) },
     { name: 'aussenanlagen', titel: 'Außenanlagen mitrechnen (KG 500)', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
     { name: 'erschliessung', titel: 'Öffentliche Erschließung mitrechnen (KG 220)', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
     { name: 'bestandskeller', titel: 'Vorhandener Keller', art: 'auswahl', gruppe: 'Bestand', wenn: { massnahme: IM_BESTAND }, optionen: wahl(['bleibt', 'keiner / unverändert'], ['aussen', 'von außen abdichten'], ['innen', 'von innen abdichten'], ['beides', 'außen und innen'], ['ausbau', 'abdichten und ausbauen']) },

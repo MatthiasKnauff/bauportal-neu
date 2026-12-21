@@ -15,10 +15,13 @@ if (await a.getByRole('button', { name: /anlegen …$/ }).count() && !(await a.g
   await a.getByRole('button', { name: /anlegen …$/ }).first().click(); const dv = a.getByRole('dialog'); await dv.getByLabel('Name der Version').fill('Start'); await dv.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(1000); }
 ok(!(await a.getByRole('button', { name: 'Von Hand anlegen' }).count()), 'kein „Von Hand anlegen“ mehr');
 ok(!(await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Neu', exact: true }).count()), 'kein „Neu“ in der Menüleiste');
+// Assistent als Dialog (21.12.2026): eine Frage nach der anderen – „Weiter →“, bis das Feld da ist
+const bis = async (d, label) => { for (let i = 0; i < 15 && !(await d.getByLabel(label).count()); i++) { await d.getByRole('button', { name: 'Weiter →' }).click(); await a.waitForTimeout(150); } return d.getByLabel(label); };
 await a.getByRole('button', { name: 'Mit dem Assistenten …' }).click();
 const as = a.getByRole('dialog', { name: /Assistent/ }); await as.waitFor();
-ok(await as.locator('.feld > label').count() > 4 && /Vorschau/.test(await as.innerText()), 'Assistent: die Fragen zur Schätzung, mit Vorschau');
-await as.getByLabel('Bezeichnung').fill('Haus selbst');
+ok(/Was wird gemacht\?/.test(await as.innerText()) && /Vorschau/.test(await as.innerText()), 'Assistent als Dialog: erste Frage „Was wird gemacht?“, mit Vorschau');
+await (await bis(as, 'Bezeichnung')).fill('Haus selbst');
+ok(/Was wird gemacht\?/.test(await as.locator('.as-verlauf').innerText()), 'beantwortete Frage steht im Verlauf');
 await as.getByRole('button', { name: 'Vorschau' }).click();
 const vs = a.getByRole('dialog', { name: /Vorschau/ }); await vs.getByText(/nur das Gebäude/).waitFor({ timeout: 8000 });
 ok(true, 'ohne Größe: Hinweis „nur das Gebäude“');
@@ -29,7 +32,7 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
 const as2 = a.getByRole('dialog', { name: /Assistent/ }); await as2.waitFor();
 ok(!(await as2.getByText('Erweiterung', { exact: true }).count()) && !(await as2.getByText('Neuer Keller am Anbau').count()), 'keine Fragen „Erweiterung“ und „Neuer Keller am Anbau“ mehr');
 await as2.getByText('Anbau', { exact: true }).first().click();
-await as2.getByLabel(/Wohn-\/Nutzfläche/).fill('120');
+await (await bis(as2, /Wohn-\/Nutzfläche/)).fill('120');
 await as2.getByRole('button', { name: 'Vorschau' }).click();
 const vs2 = a.getByRole('dialog', { name: /Vorschau/ });
 ok(await vs2.getByText(/Gebäudeteil angelegt/).waitFor({ timeout: 8000 }).then(() => true, () => false), 'Anbau: Gebäudeteil wird angelegt');
@@ -40,7 +43,7 @@ await vs2.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForT
 ok(await a.locator('.modell-wege').first().getByRole('button', { name: 'Assistent …' }).count() === 1, 'Assistent-Knopf links unter der Version');
 await a.locator('.modell-wege').first().getByRole('button', { name: 'Assistent …' }).click();
 const as3 = a.getByRole('dialog', { name: /Assistent/ }); await as3.waitFor();
-ok(await as3.getByLabel(/Brutto-Grundfläche/).inputValue() === '', 'geschätzte BGF kommt nicht als Antwort zurück');
+ok(await (await bis(as3, /Brutto-Grundfläche/)).inputValue() === '', 'geschätzte BGF kommt nicht als Antwort zurück');
 ok(await as3.getByLabel(/Wohn-\/Nutzfläche/).inputValue() === '120', 'eingegebene Wohnfläche bleibt');
 await as3.getByLabel(/Wohn-\/Nutzfläche/).fill('800'); await as3.getByLabel(/Geschosse/).fill('2');
 await as3.getByRole('button', { name: 'Vorschau' }).click(); const vs3 = a.getByRole('dialog', { name: /Vorschau/ }); await vs3.getByRole('button', { name: 'Übernehmen' }).waitFor({ timeout: 8000 });

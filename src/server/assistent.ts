@@ -8,7 +8,7 @@ import type { Modulregister } from '../kern/modul';
 import type { Befehl } from '../kern/befehl';
 import { KENNUNG, pruefeWerte, type Werte } from '../kern/modell';
 import { schaetzen } from '../module/gebaeudemodell/schaetzung';
-import { hausregeln, type Hausteil } from '../module/gebaeudemodell/hausregeln';
+import { hausGesamt, type Hausteil } from '../module/gebaeudemodell/hausregeln';
 import { aufbauAusVorlage, dachVereinen, type DachTeil } from '../module/gebaeudemodell/baukasten';
 import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
@@ -56,9 +56,12 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
     const teile = alt ? (await c.query('select lage, reihe from o_gebaeudeteil where gebaeude = $1 and not geloescht', [id])).rows as { lage: string; reihe: number | null }[] : [];
     let reihe = Math.max(0, ...teile.map((t) => Number(t.reihe) || 0));
     let teileNeu = 0;
+    // der Anbau trägt seine eigenen Angaben (21.12.2026) – leer heißt am Gebäudeteil „wie das Hauptgebäude“
+    const aw = { ...bisher, ...werte } as Werte;
+    const anbauWerte = Object.fromEntries(([['wohnflaeche', aw.anbau_flaeche], ['geschosszahl', aw.anbau_geschosse], ['keller', aw.anbau_keller], ['dachform', aw.anbau_dachform]] as [string, unknown][]).filter(([, w]) => w != null && w !== ''));
     for (const [lage, name] of [['anbau', 'Anbau'], ['aufstockung', 'Aufstockung']] as const) {
       if (!massnahmen.includes(lage) || teile.some((t) => t.lage === lage)) continue;
-      vorweg.push({ id: randomUUID(), objekt: 'gebaeudeteil', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, gebaeude: id, name, lage, reihe: ++reihe } });
+      vorweg.push({ id: randomUUID(), objekt: 'gebaeudeteil', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, gebaeude: id, name, lage, reihe: ++reihe, ...(lage === 'anbau' ? anbauWerte : {}) } });
       teileNeu++;
     }
 
@@ -74,10 +77,12 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
       await abgleichen('aufbau', [], meins);
       hinweise.push(`In dieser Version liegen schon ${ausPlan} Bauteile aus einem Plan. Der Assistent trägt deshalb nur die Angaben zum Gebäude ein und schätzt keine Bauteile dazu.`);
     } else {
-      await abgleichen('geschoss', s.geschosse.map((g) => ({ kennung: vor + g.schluessel, werte: { name: g.name, ebene: g.ebene, hoehe: g.hoehe, flaeche: g.flaeche, gebaeude: id } })), meins);
+      // Vorhaben gesamt (21.12.2026): Bestand ohne Kosten, Anbau als eigener Teil, Kosten je Wohnung
+      const gesamt = hausGesamt(s, { ...bisher, ...werte }), h = gesamt.h, sg = gesamt.s;
+      const bestand = new Set(h.bestand);
+      await abgleichen('geschoss', sg.geschosse.map((g) => ({ kennung: vor + g.schluessel, werte: { name: g.name, ebene: g.ebene, hoehe: g.hoehe, flaeche: g.flaeche, gebaeude: id } })), meins);
       // Hausregeln (20.12.2026): jedes Bauteil bekommt seine Vorlage aus dem Baukasten (Schichten mit Positionen → Preis), dazu der Rest
       // des Hauses (Baugrube, Ausbau, Treppen, Gerüst, Technik …). Ohne Baukasten im Katalog wie bisher: Aufbau nur mit Beschreibung.
-      const h = hausregeln(s, { ...bisher, ...werte });
       const aufbauten = new Map<string, { kennung: string; werte: Werte; schichten: Werte[] }>();
       const bsId = await baustoffNachKennung(c);
       const ausBaukasten = (code: string, art: string, regel?: Hausteil['wahl']) => {
@@ -92,11 +97,11 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
         if (!aufbauten.has(kennung)) aufbauten.set(kennung, { kennung, werte: { name: b.aufbau, art: b.art }, schichten: [] });
         return kennung;
       };
-      const vonBauteil = new Map(s.bauteile.map((b) => [b.schluessel, (h.vorlagen[b.schluessel] && ausBaukasten(h.vorlagen[b.schluessel]!, b.art)) || (b.aufbau ? beschreibung(b) : null)]));
+      const vonBauteil = new Map(sg.bauteile.map((b) => [b.schluessel, (h.vorlagen[b.schluessel] && ausBaukasten(h.vorlagen[b.schluessel]!, b.art)) || (b.aufbau ? beschreibung(b) : null)]));
       const vonTeil = new Map(h.teile.map((t) => [t.schluessel, t.vorlage ? ausBaukasten(t.vorlage, t.art, t.wahl) : null]));
       // Dach als ein Aufbau (21.12.2026): Tragwerk mit Bekleidung innen, Dämmung, Abdichtung bzw. Deckung – Kosten bleiben an ihren Bauteilen
       const DACH: Record<string, DachTeil['lage']> = { 'haus:dachschraege': 'innen', 'haus:dachdaemmung': 'aussen', 'haus:dachabdichtung': 'aussen', 'haus:dachdeckung': 'aussen' };
-      for (const b of s.bauteile.filter((x) => x.art === 'dach')) {
+      for (const b of sg.bauteile.filter((x) => x.art === 'dach' && !bestand.has(x.schluessel))) {
         const k = vonBauteil.get(b.schluessel), trag = k ? aufbauten.get(k) : undefined;
         if (!k || !trag || !trag.schichten.length) continue;
         const dazu = h.teile.filter((t) => DACH[t.schluessel]).flatMap((t) => { const a = aufbauten.get(vonTeil.get(t.schluessel) ?? ''); return a ? [{ lage: DACH[t.schluessel]!, titel: t.name, schichten: a.schichten }] : []; });
@@ -120,8 +125,8 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
       const kg = await kostengruppen(c);
       const aufbauVon = (k: string | null | undefined) => (k && ort.aufbau!.get(k)) || null;
       await abgleichen('bauteil', [
-        ...s.bauteile.map((b) => ({ kennung: vor + b.schluessel, werte: () => ({
-          name: b.name, art: b.art, lage: b.lage, menge: b.menge, einheit: b.einheit, aufbau: aufbauVon(vonBauteil.get(b.schluessel)),
+        ...sg.bauteile.map((b) => ({ kennung: vor + b.schluessel, werte: () => ({
+          name: bestand.has(b.schluessel) ? `${b.name} (Bestand)` : b.name, art: b.art, lage: b.lage, menge: b.menge, einheit: b.einheit, aufbau: aufbauVon(vonBauteil.get(b.schluessel)),
           kostengruppe: kg.get(h.vorlagen[b.schluessel]?.slice(0, 3) ?? kostengruppeNummer(b.art, b.lage, '') ?? '') ?? kg.get(kostengruppeNummer(b.art, b.lage, '') ?? '') ?? null,
           geschoss: (b.geschoss && ort.geschoss!.get(vor + b.geschoss)) || null }) })),
         ...h.teile.map((t) => ({ kennung: vor + t.schluessel, werte: () => ({

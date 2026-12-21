@@ -6,7 +6,6 @@ import { createStore, unwrap } from 'solid-js/store';
 import { Eingabefehler, gilt, leerwert, pruefeWerte, type Wert, type Werte } from '../kern/modell';
 import { lebende, sicht } from './unterbau/abgleich';
 import { modell, ruf } from './unterbau/api';
-import { gruppen } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
@@ -14,7 +13,9 @@ import { dateiWaehlen } from './baukasten/dateiwahl';
 import { spaltenZiehbar } from './baukasten/spalten';
 
 import type { Vorschau } from '../kern/antworten';
-import { reichtFuer } from '../module/gebaeudemodell/hausregeln';
+import { KERN_AB_WERK, reichtFuer } from '../module/gebaeudemodell/hausregeln';
+import { DIALOG } from '../module/gebaeudemodell/dialog';
+import { anzeige } from './baukasten/feld';
 import { kiAn, kiFragenJson } from './baukasten/ki';
 import { DOKUMENTE, ocrText, vorschlagAus } from './dateilesen';
 import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
@@ -50,7 +51,7 @@ export function gaebDatei(projekt: string, lv: string | undefined, datei: File):
 }
 
 // ---------- Assistent: Fragen zum Gebäude, daraus ein erstes geschätztes Modell ----------
-const FRAGEN = ['Gebäude', 'Größe', 'Bauweise', 'Technik und Ausbau', 'Baustelle', 'Bestand'];
+const FRAGEN = ['Gebäude', 'Größe', 'Bauweise', 'Technik und Ausbau', 'Baustelle', 'Bestand', 'Anbau'];
 const NEU = '';
 const [fragen, setFragen] = createSignal<{ projekt: string; version: string } | null>(null);
 const [antworten, setAntworten] = createStore<{ gebaeude: string; werte: Werte; ki: Record<string, string> }>({ gebaeude: NEU, werte: {}, ki: {} });
@@ -89,6 +90,8 @@ function AssistentFenster(p: { projekt: string; version: string }) {
   };
   const antwort = (name: string, w: Wert, vonKi?: string) => {
     setAntworten('werte', name, w); setAntworten('ki', name, vonKi ?? '');
+    // Kern-/Wohnungssanierung: „Was wird erneuert?“ vorbelegt mit Bäder, Elektro, Böden, Wände/Decken (Entscheidung 21.12.2026) – abwählbar
+    if (name === 'massnahme' && /kernsanierung|wohnungssanierung|innenausbau/.test(String(w ?? '')) && !antworten.werte.bereiche) setAntworten('werte', 'bereiche', KERN_AB_WERK.join(','));
     const werte = { ...antworten.werte, [name]: w };
     for (const f of m.felder) {
       if (!(f.name in antworten.werte) || f.name === name) continue;
@@ -147,9 +150,22 @@ function AssistentFenster(p: { projekt: string; version: string }) {
       setGelesen(n ? `${n} ${n === 1 ? 'Antwort' : 'Antworten'} aus ${teile.length} ${teile.length === 1 ? 'Unterlage' : 'Unterlagen'} vorausgefüllt – bitte prüfen.` : 'Die KI hat in den Unterlagen nichts zu den Fragen gefunden.');
     } finally { setLiest(''); }
   };
+  // Dialog (Entscheidung 21.12.2026): eine Frage nach der anderen, die beantworteten als Verlauf darüber – zurückspringen per Klick
+  const feldVonName = (n: string) => m.felder.find((f) => f.name === n);
+  const felderDer = (q: (typeof DIALOG)[number]) => q.felder.map(feldVonName).filter((f): f is NonNullable<typeof f> => !!f && f.name in antworten.werte && gilt(f, antworten.werte, m));
+  const fragenJetzt = () => DIALOG.filter((q) => felderDer(q).length);
+  const [schritt, setSchritt] = createSignal(0);
+  const hier = () => fragenJetzt()[Math.min(schritt(), fragenJetzt().length - 1)]!;
+  const letzte = () => schritt() >= fragenJetzt().length - 1;
+  const antwortText = (q: (typeof DIALOG)[number]) => felderDer(q).map((f) => { const w = antworten.werte[f.name]; return w === '' || w == null || w === false ? '' : f.art === 'ja_nein' ? f.titel : anzeige(f, w); }).filter(Boolean).join(' · ') || 'übersprungen – es gilt die Vorgabe';
   return (
     <Dialog titel="Assistent – Angaben zum Gebäude" breit onAbbrechen={() => setFragen(null)}
-      knoepfe={<><button class="knopf" onClick={() => setFragen(null)}>Abbrechen</button><button class="knopf haupt" onClick={weiter}>Vorschau</button></>}>
+      knoepfe={<><button class="knopf" onClick={() => setFragen(null)}>Abbrechen</button>
+        <span class="knopf-paar">
+          <button class="knopf" disabled={schritt() === 0} onClick={() => setSchritt(schritt() - 1)}>← Zurück</button>
+          <button class="knopf" classList={{ haupt: letzte() }} onClick={weiter}>Vorschau</button>
+          <Show when={!letzte()}><button class="knopf haupt" onClick={() => setSchritt(schritt() + 1)}>Weiter →</button></Show>
+        </span></>}>
       <div class="reicht-leiste" role="status" aria-label="Wozu die Angaben reichen">
         <For each={reichtFuer(antworten.werte)}>{(r) => (
           <span class={`reicht ${r.stand}`} title={r.fehlt.length ? `${r.stand === 'rot' ? 'Es fehlt' : 'Genauer mit'}: ${r.fehlt.join(', ')}` : 'Die Angaben reichen'}>{r.titel}</span>
@@ -180,16 +196,23 @@ function AssistentFenster(p: { projekt: string; version: string }) {
       </Show>
       {/* Hierarchie (20.12.2026): Eine Antwort, die eine spätere Frage oder Antwort ausschließt, leert sie – so bleibt nichts Unsichtbares stehen,
           und die Hausregeln rechnen dafür mit ihrer Vorgabe. Die Regeln stehen im Beipackzettel (Stellschraube „wenn“ an Feld und Option). */}
-      <For each={gruppen(m, antworten.werte).filter((g) => FRAGEN.includes(g.titel))}>{(g) => (
-        <fieldset class="fragen"><legend>{g.titel}</legend>
+      <div class="as-verlauf" role="log" aria-label="Bisherige Antworten">
+        <For each={fragenJetzt().slice(0, Math.min(schritt(), fragenJetzt().length - 1))}>{(q, i) => (
+          <button type="button" class="as-zurueck" title="Zu dieser Frage zurück" onClick={() => setSchritt(i())}>
+            <span class="as-frage">{q.frage(antworten.werte)}</span><span class="as-antwort">{antwortText(q)}</span>
+          </button>
+        )}</For>
+      </div>
+      <Show when={hier()} keyed>{(q) => (
+        <fieldset class="fragen as-jetzt"><legend>{q.frage(antworten.werte)} <span class="still-text klein-text">Frage {Math.min(schritt(), fragenJetzt().length - 1) + 1} von {fragenJetzt().length}</span></legend>
           <div class="raster">
-            <For each={g.felder.filter((f) => f.name in antworten.werte)}>{(f) => (<>
+            <For each={felderDer(q)}>{(f) => (<>
               <FeldEingabe feld={f.name === 'name' ? { ...f, pflicht: false } : f} wert={antworten.werte[f.name] ?? null} fehler={fehler[f.name]} sofort zusammenhang={antworten.werte} herkunft={antworten.ki[f.name] ? 'ki' : undefined} onWert={(w) => antwort(f.name, w)} />
               <Show when={antworten.ki[f.name]}><span class="as-fundstelle still-text klein-text">{antworten.ki[f.name]}</span></Show>
             </>)}</For>
           </div>
         </fieldset>
-      )}</For>
+      )}</Show>
     </Dialog>
   );
 }

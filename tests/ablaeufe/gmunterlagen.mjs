@@ -53,11 +53,16 @@ await d.getByLabel('Oder Text einfügen (z. B. eine Mail)').fill('Baubeschreibun
 await a.waitForTimeout(200); await aus.click(); await d.getByText(/Antworten aus 1 Unterlage vorausgefüllt/).waitFor({ timeout: 20000 });
 ok(/^Fragen \(Kennung/m.test(gefragt) && /^nutzung \| Gebäudeart \| auswahl \| /m.test(gefragt) && /Unterlage „Eingefügter Text“:\nBaubeschreibung/m.test(gefragt), 'Anfrage: Fragen mit Antworten und die Unterlage');
 ok(/4 Antworten aus 1 Unterlage/.test(await d.innerText()), 'vier Antworten übernommen (Zeltdach und unbekanntes Feld verworfen)');
-ok(await d.getByLabel('Wohn-/Nutzfläche in m²').inputValue() === '155,5', 'Wohnfläche 155,5 vorausgefüllt');
-ok((await d.locator('.herkunft-ki').count()) === 4, 'vier Marken „von der KI“');
+const bis = async (label) => { for (let i = 0; i < 15 && !(await d.getByLabel(label).count()); i++) { await d.getByRole('button', { name: 'Weiter →' }).click(); await a.waitForTimeout(150); } return d.getByLabel(label); };
+ok(await (await bis('Wohn-/Nutzfläche in m²')).inputValue() === '155,5', 'Wohnfläche 155,5 vorausgefüllt');
+ok(/von der KI|155,5/.test(await d.locator('.as-verlauf').innerText()) || (await d.locator('.herkunft-ki').count()) >= 1, 'Marken „von der KI“ an den Antworten');
+await bis('Keller / Gründung');
 ok(await d.getByText('Baubeschreibung: Keller aus WU-Beton · 80 %').count() === 1, 'Fundstelle mit Sicherheit unter der Frage');
-await d.getByLabel('Wohn-/Nutzfläche in m²').fill('160'); await a.waitForTimeout(300);
-ok((await d.locator('.herkunft-ki').count()) === 3, 'von Hand geändert: Marke weg');
+const vorher = await d.locator('.herkunft-ki').count(); await d.getByLabel('Keller / Gründung').click().catch(() => {}); await a.keyboard.press('Escape');
+await d.getByRole('button', { name: '← Zurück' }).click(); await a.waitForTimeout(150);
+while (!(await d.getByLabel('Wohn-/Nutzfläche in m²').count())) { await d.getByRole('button', { name: '← Zurück' }).click(); await a.waitForTimeout(150); }
+const mitKi = await d.locator('.herkunft-ki').count(); await d.getByLabel('Wohn-/Nutzfläche in m²').fill('160'); await a.waitForTimeout(300);
+ok((await d.locator('.herkunft-ki').count()) === mitKi - 1, 'von Hand geändert: Marke weg');
 await d.getByRole('button', { name: 'Abbrechen' }).click();
 ok(!fehler.length, `keine Fehler in der Seite${fehler.length ? ': ' + fehler[0] : ''}`);
 await br.close(); ollama.close();

@@ -4,17 +4,31 @@
 // sonst noch braucht: Baugrube, Putz, Estrich und Böden, Türen, Treppen, Gerüst, Sanitär, Heizung, Lüftung, Elektro.
 // Wo eine Antwort fehlt, gilt die Vorgabe – das steht als Annahme in der Vorschau. Reine Rechnung: Server und Tests.
 import type { Werte } from '../../kern/modell';
-import { traufhoehe, type Schaetzung } from './schaetzung';
+import { schaetzen, traufhoehe, type Schaetzung } from './schaetzung';
 
 /** Ein Bauteil aus den Hausregeln: Vorlage (Code im Baukasten), Menge in deren Einheit; wahl: je Schicht der Vorlage die Option, deren Text passt. */
 export interface Hausteil {
   schluessel: string; art: string; name: string; lage: string; menge: number; einheit: string; vorlage: string; kg: string;
   wahl?: Record<string, RegExp>;
 }
-export interface Hausregeln { vorlagen: Record<string, string>; teile: Hausteil[]; annahmen: string[] }
+/** bestand: Bauteile der Schätzung, die bleiben, wie sie sind (Marke „Bestand“, ohne Vorlage, also ohne Kosten – Entscheidung 21.12.2026) */
+export interface Hausregeln { vorlagen: Record<string, string>; teile: Hausteil[]; annahmen: string[]; bestand: string[] }
 
 const rund = (x: number) => Math.round(x * 100) / 100;
-const neubauVon = (a: Werte) => { const m = String(a.massnahme ?? '').split(/[,\s]+/).filter(Boolean); return !m.length || m.includes('neubau'); };
+/** Was ein Anbau vom Haus mitnutzt – dafür keine eigenen Zeilen */
+const NICHT_IM_ANBAU = ['wasseranschluss', 'zaehler', 'waermeerzeuger', 'schornstein', 'haustuer', 'kueche', 'pv', 'speicher', 'klingel', 'ueberspannung', 'grundleitung'];
+const massnahmenVon = (a: Werte) => String(a.massnahme ?? '').split(/[,\s]+/).filter(Boolean);
+export const neubauVon = (a: Werte) => { const m = massnahmenVon(a); return !m.length || m.includes('neubau'); };
+/** Was im Bestand erneuert wird (Frage „Was wird erneuert?“) – leer bei Kern- oder Wohnungssanierung und Innenausbau: Bäder, Elektro, Böden,
+ *  Wände/Decken (Entscheidung 21.12.2026). */
+export const KERN_AB_WERK = ['baeder', 'elektro', 'boeden', 'waende'];
+export function erneuertVon(a: Werte): Set<string> {
+  const b = String(a.bereiche ?? '').split(',').filter(Boolean);
+  if (b.length) return new Set(b);
+  return new Set(massnahmenVon(a).some((m) => ['kernsanierung', 'wohnungssanierung', 'innenausbau'].includes(m)) ? KERN_AB_WERK : []);
+}
+/** Flächen der sanierten Wohnungen („72, 68“) – leer: die ganze Wohn-/Nutzfläche */
+export const sanierteFlaechen = (a: Werte): number[] => String(a.saniert_flaechen ?? '').split(/[;,\s]+/).map((x) => Number(x.replace(',', '.'))).filter((x) => x > 0);
 
 /** Einheit der Bauteile (wie die Vorlagen sie führen): m², m³, St, psch → m2, m3, stk, psch */
 const E: Record<string, string> = { m2: 'm2', m3: 'm3', m: 'm', st: 'stk', psch: 'psch' };
@@ -37,15 +51,19 @@ function artVon(kg: string): { art: string; lage: string } {
  *  (Schichten aus dem CAD), also auch keine zusätzliche Deckung, Dämmung oder WDVS. */
 export interface PlanDeckt { raeume: boolean; tueren: boolean; treppen: boolean }
 
-export function hausregeln(s: Schaetzung, a: Werte, plan?: PlanDeckt): Hausregeln {
+/** anbau: die Hausregeln für einen Anbau – ein kleiner Neubau, aber ohne das, was das Haus schon hat (Hausanschlüsse, Wärmeerzeuger, Zähler,
+ *  Haustür, Küche, PV); dazu der Anschluss an den Bestand (Durchbruch, Abbruch Außenwand anteilig, Entscheidung 21.12.2026). */
+export function hausregeln(s: Schaetzung, a: Werte, plan?: PlanDeckt, anbau?: boolean): Hausregeln {
   const annahmen: string[] = [];
   const vorlagen: Record<string, string> = {};
   const teile: Hausteil[] = [];
+  const bestand: string[] = [];
   const angenommen = (feld: string, text: string) => { if (a[feld] == null || a[feld] === '') annahmen.push(text); };
   const v = (feld: string, vorgabe: string): string => (a[feld] == null || a[feld] === '' ? vorgabe : String(a[feld]));
   const dazu = (schluessel: string, name: string, vorlage: string, menge: number, einheit: string, wahl?: Record<string, RegExp>) => {
     if (!(menge > 0)) return;
     const kg = vorlage.slice(0, 3);
+    if (anbau && NICHT_IM_ANBAU.includes(schluessel)) return;
     teile.push({ schluessel: `haus:${schluessel}`, ...artVon(kg), name, menge: rund(menge), einheit: E[einheit] ?? einheit, vorlage, kg, ...(wahl ? { wahl } : {}) });
   };
 
@@ -82,14 +100,76 @@ export function hausregeln(s: Schaetzung, a: Werte, plan?: PlanDeckt): Hausregel
     if (c) vorlagen[b.schluessel] = c;
   }
 
-  // ---------- Bestand: nur die Kellerfragen ----------
-  if (!neubauVon(a)) {
+  // ---------- Bestand (Entscheidung 21.12.2026): die Hülle bleibt (ohne Kosten), erneuert wird, was angehakt ist – auf der sanierten Fläche ----------
+  if (!neubauVon(a) && !anbau) {
+    const neu = erneuertVon(a), kern = massnahmenVon(a).includes('kernsanierung');
+    const fl = sanierteFlaechen(a), F = fl.length ? fl.reduce((x, y) => x + y, 0) : nutz, anteil = Math.min(1, F / Math.max(1, nutz)), Fbgf = F / 0.8;
+    const we = fl.length || einheiten;
+    // Hülle: nur Fenster bekommen ihre Vorlage, wenn sie erneuert werden; alles andere ist Bestand
+    for (const b of s.bauteile) if (!(b.art === 'fenster' && neu.has('fenster'))) { delete vorlagen[b.schluessel]; bestand.push(b.schluessel); }
     const bk = String(a.bestandskeller ?? '');
     const kw = kellerwand || (keller ? umfang * 2.5 : 0);
     if (['aussen', 'beides', 'ausbau'].includes(bk)) dazu('kellerabdichtung', 'Kellerwand nachträglich abdichten', '331.18', kw, 'm2');
     if (['innen', 'beides', 'ausbau'].includes(bk)) dazu('kellersanierputz', 'Kellerwand innen Sanierputz', '336.06', kw, 'm2');
     if (bk === 'ausbau') dazu('kellerboden', 'Kellerboden nachträglich abdichten', '325.06', gr, 'm2');
-    return { vorlagen, teile, annahmen };
+    // Rückbau aus dem, was erneuert wird (automatisch, abwählbar in der Zusammenfassung)
+    let schutt = 0;
+    if (kern) { dazu('entkernung', 'Entkernung', '394.04', Fbgf, 'm2'); schutt += Fbgf * 0.25; }
+    else {
+      if (neu.has('boeden')) { dazu('rueckbau_boden', 'Rückbau Bodenaufbau', '394.03', F, 'm2'); schutt += F * 0.08; }
+      if (neu.has('baeder') || neu.has('elektro') || neu.has('heizung')) { dazu('rueckbau_tga', 'Rückbau Haustechnik', '394.08', Fbgf, 'm2'); schutt += Fbgf * 0.02; }
+    }
+    const dach = summe('dach');
+    if (neu.has('dach') && dach) {
+      dazu('rueckbau_dach', 'Rückbau Dachaufbau', '394.06', dach, 'm2'); schutt += dach * 0.15;
+      if (dachform === 'flach') dazu('dachabdichtung', 'Flachdach: Dämmung und Abdichtung', deckung === 'gruen' ? '363.13' : deckung === 'kunststoff' ? '363.10' : '363.09', dach, 'm2');
+      else { dazu('dachdeckung', 'Dachdeckung', deckung === 'schiefer' ? '363.02' : deckung === 'metall' ? '363.03' : '363.01', dach, 'm2'); dazu('dachdaemmung', 'Dachdämmung zwischen den Sparren', '363.04', dach, 'm2'); }
+    }
+    if (neu.has('fassade')) dazu('wdvs', 'Wärmedämmverbundsystem', '335.01', wandOben, 'm2');
+    if (neu.has('fenster')) schutt += fenster * 0.05;
+    if (schutt) dazu('entsorgung', 'Abbruchabfälle entsorgen', '396.02', schutt, 'm3');
+    // Ausbau auf der sanierten Fläche
+    const baederB = Number(a.baeder) > 0 ? Number(a.baeder) : we;
+    const wcB = a.wc != null && a.wc !== '' ? Number(a.wc) || 0 : 0;
+    const nassB = baederB * 7 + wcB * 2.5, raeumeB = Math.max(3 * we, Math.round(F / 16));
+    const belag = v('bodenbelag', 'parkett'), innen2 = v('innenausbau', 'putz');
+    if (neu.has('boeden')) {
+      dazu('boeden', 'Böden: Estrich und Belag', belag === 'fliesen' ? '353.01' : belag === 'vinyl' ? '353.03' : belag === 'teppich' ? '353.04' : '353.02', F - (neu.has('baeder') ? nassB : 0), 'm2');
+      if (neu.has('baeder')) dazu('nassboden', 'Böden in Bad und WC', '353.09', nassB, 'm2');
+    }
+    if (neu.has('waende')) {
+      dazu(innen2 === 'trockenbau' ? 'wandanstrich' : 'wandputz', innen2 === 'trockenbau' ? 'Innenwände: Spachtel und Anstrich' : 'Innenwände: Putz und Anstrich', innen2 === 'trockenbau' ? '345.03' : '345.01', summe('innenwand', true) * 2 * anteil - (neu.has('baeder') ? baederB * 20 : 0), 'm2');
+      dazu('aussenwandinnen', 'Außenwände innen', innen2 === 'trockenbau' ? '336.02' : '336.01', wandOben * 0.9 * anteil, 'm2');
+      dazu('deckenputz', 'Decken: Putz und Anstrich', innen2 === 'trockenbau' ? '354.02' : '354.01', F, 'm2');
+    }
+    if (neu.has('baeder')) {
+      dazu('fliesen', 'Wandfliesen Bad und WC', '345.02', baederB * 20 + wcB * 6, 'm2');
+      dazu('bad', a.badausstattung === 'barrierefrei' ? 'Bad barrierefrei / gehoben (Sanitär komplett)' : 'Bad (Sanitär komplett)', a.badausstattung === 'barrierefrei' ? '412.17' : '412.15', baederB, 'st');
+      dazu('wc', 'Gäste-WC (Sanitär komplett)', '412.16', wcB, 'st');
+      dazu('badheizkoerper', 'Badheizkörper', '423.02', baederB, 'st');
+      dazu('lueftung', 'Abluft Bad und WC', '431.03', baederB + wcB, 'st');
+    }
+    if (neu.has('kuechen')) dazu('kueche', 'Küchenanschluss', '412.13', we, 'st');
+    if (neu.has('tueren')) { dazu('innentueren', 'Innentüren', '344.01', raeumeB - baederB - wcB, 'st'); dazu('badtueren', 'Türen Bad und WC', '344.02', baederB + wcB, 'st'); }
+    if (neu.has('heizung')) {
+      const heizung = v('heizung', 'bleibt');
+      const erzeuger = ({ wp_luft: '421.01', wp_sole: '421.03', gas: '421.04', fernwaerme: '421.07', pellet: '421.06' } as Record<string, string>)[heizung];
+      if (erzeuger) dazu('waermeerzeuger', 'Wärmeerzeuger', erzeuger, 1, 'st');
+      dazu('waermeverteilung', 'Wärmeverteilung', '422.03', F, 'm2');
+      if (v('waermeverteilung', 'heizkoerper') === 'fbh') dazu('heizflaechen', 'Fußbodenheizung', '423.03', F, 'm2'); else dazu('heizflaechen', 'Heizkörper', '423.01', raeumeB, 'st');
+    }
+    if (neu.has('elektro')) {
+      const elektro = v('elektro', 'mittel');
+      dazu('elektro', 'Elektroinstallation', '444.01', F, 'm2', { Ausstattung: elektro === 'einfach' ? /Stufe 1/ : elektro === 'mittel' ? /Stufe 2 rw/ : /Stufe 3 rw/ });
+      if (elektro !== 'einfach') dazu('beleuchtung', 'Beleuchtung', '445.07', F, 'm2', { Leuchten: elektro === 'mittel' ? /Standard/ : /Komfort/ });
+      dazu('rauchmelder', 'Rauchwarnmelder', '456.01', raeumeB, 'st');
+      if (elektro !== 'einfach') dazu('netzwerk', 'Datendosen', '457.01', raeumeB, 'st');
+    }
+    // Baustelle: Einrichtung und Reinigung für die sanierte Fläche, Gerüst nur für Fassade, Dach oder Fenster
+    dazu('be', 'Baustelleneinrichtung', '391.07', Fbgf, 'm2');
+    if (neu.has('fassade') || neu.has('dach') || neu.has('fenster')) dazu('geruest', 'Fassadengerüst', traufe > 8 ? '392.01' : '392.02', fassade * 1.15, 'm2');
+    dazu('reinigung', 'Baureinigung', '397.03', Fbgf, 'm2');
+    return { vorlagen, teile, annahmen, bestand };
   }
 
   // ---------- Dach: Deckung und Dämmung zur Konstruktion, Entwässerung, Bekleidung im ausgebauten Dach ----------
@@ -222,7 +302,12 @@ export function hausregeln(s: Schaetzung, a: Werte, plan?: PlanDeckt): Hausregel
   // Vorlagen, die Zeile steht ohne Preis da und bekommt ihren Betrag von Hand
   if (a.aussenanlagen === 'ja') teile.push({ schluessel: 'haus:aussenanlagen', art: 'sonstiges', lage: 'aussen', name: 'Außenanlagen (Betrag von Hand)', menge: 1, einheit: 'psch', vorlage: '', kg: '500' });
   if (a.erschliessung === 'ja') teile.push({ schluessel: 'haus:erschliessung', art: 'sonstiges', lage: 'aussen', name: 'Öffentliche Erschließung (Betrag von Hand)', menge: 1, einheit: 'psch', vorlage: '', kg: '220' });
-  return { vorlagen, teile, annahmen };
+  if (anbau) {
+    const g = Math.max(1, s.geschosse.filter((x) => x.ebene >= 0).length);
+    dazu('durchbruch', 'Anschluss an den Bestand: Durchbruch', '394.09', g, 'st');
+    dazu('abbruch_anschluss', 'Anschluss an den Bestand: Außenwand anteilig abbrechen', '394.01', Math.sqrt(gr / 1.5) * 2.75 * g * 0.3, 'm2');
+  }
+  return { vorlagen, teile, annahmen, bestand };
 }
 
 /** Wozu die Angaben im Assistenten schon reichen (Wunsch 20.12.2026: Leiste oben im Assistenten, je Verwendung rot → grün). */
@@ -246,4 +331,41 @@ export function reichtFuer(a: Werte): Reicht[] {
     pruefen('Terminplanung', ['groesse'], ['massnahme', 'geschosszahl', 'keller', 'tragwerk', 'dachform', 'heizung']),
     pruefen('Bauantrag', ['groesse', 'nutzung'], ['geschosszahl', 'bri', 'raumhoehe']),
   ];
+}
+
+/** Das ganze Vorhaben (21.12.2026): Haus oder Bestand mit den Hausregeln, dazu ein Anbau als eigener kleiner Neubau und – wenn so gewählt –
+ *  die Kosten je sanierter Wohnung getrennt (je Wohnung eigene Zeilen „Wohnung 2 (68 m²): …“; was das ganze Haus betrifft, einmal).
+ *  Die Bauteile der Hülle des Bestands bleiben ohne Kosten (h.bestand). */
+const FUERS_HAUS = ['kellerabdichtung', 'kellersanierputz', 'kellerboden', 'rueckbau_dach', 'dachabdichtung', 'dachdeckung', 'dachdaemmung', 'wdvs', 'geruest', 'waermeerzeuger'];
+const AUSSEN = ['dach', 'fassade', 'fenster', 'keller'];
+export function hausGesamt(s: Schaetzung, a: Werte, plan?: PlanDeckt): { s: Schaetzung; h: Hausregeln } {
+  const fl = sanierteFlaechen(a);
+  let h: Hausregeln;
+  if (!neubauVon(a) && a.je_wohnung === true && fl.length > 1) {
+    const neu = [...erneuertVon(a)], innen = neu.filter((x) => !AUSSEN.includes(x)), aussen = neu.filter((x) => AUSSEN.includes(x));
+    const haus = hausregeln(s, { ...a, bereiche: aussen.join(',') || 'nichts' }, plan);
+    const je = fl.flatMap((f, i) => hausregeln(s, { ...a, bereiche: innen.join(',') || 'nichts', bestandskeller: '', saniert_flaechen: String(f), einheiten: 1,
+      baeder: Number(a.baeder) > 0 ? Math.max(1, Math.round(Number(a.baeder) / fl.length)) : '', wc: Number(a.wc) > 0 ? Math.round(Number(a.wc) / fl.length) : a.wc ?? '' }, plan).teile
+      .filter((t) => !FUERS_HAUS.includes(t.schluessel.slice(5)))
+      .map((t) => ({ ...t, schluessel: `haus:w${i + 1}:${t.schluessel.slice(5)}`, name: `Wohnung ${i + 1} (${String(f).replace('.', ',')} m²): ${t.name}` })));
+    h = { ...haus, teile: [...haus.teile.filter((t) => FUERS_HAUS.includes(t.schluessel.slice(5)) || t.schluessel === 'haus:entsorgung'), ...je] };
+  } else h = hausregeln(s, a, plan);
+  // Anbau: eigener kleiner Neubau mit eigener Fläche, Geschossen, Keller und Dach – Bauweise wie das Gebäude
+  const fa = Number(a.anbau_flaeche);
+  if (String(a.massnahme ?? '').split(',').includes('anbau') && fa > 0) {
+    const flach = (a.anbau_dachform || 'flach') === 'flach';
+    const wa: Werte = { ...a, massnahme: 'neubau', wohnflaeche: fa, geschosszahl: Number(a.anbau_geschosse) || 1, keller: a.anbau_keller || 'ohne', kellernutzung: '',
+      dachform: a.anbau_dachform || 'flach', dach_oben: flach ? 'nichts' : 'kalt', bgf: null, bri: null, einheiten: 1, baeder: 0, wc: 0, balkon: 'keine', garage: 'keine', dachfenster: null };
+    const sa = schaetzen(wa);
+    if (!('fehlt' in sa)) {
+      const ha = hausregeln(sa, wa, plan, true), p = (k: string) => `anbau:${k}`;
+      s = { ...s, bgf: s.bgf + sa.bgf, annahmen: s.annahmen,
+        geschosse: [...s.geschosse, ...sa.geschosse.map((g) => ({ ...g, schluessel: p(g.schluessel), name: `Anbau – ${g.name}` }))],
+        bauteile: [...s.bauteile, ...sa.bauteile.map((b) => ({ ...b, schluessel: p(b.schluessel), name: `Anbau: ${b.name}`, geschoss: b.geschoss ? p(b.geschoss) : null }))] };
+      h = { ...h, vorlagen: { ...h.vorlagen, ...Object.fromEntries(Object.entries(ha.vorlagen).map(([k, v]) => [p(k), v])) },
+        teile: [...h.teile, ...ha.teile.map((t) => ({ ...t, schluessel: `haus:anbau:${t.schluessel.slice(5)}`, name: `Anbau: ${t.name}` }))],
+        annahmen: [...h.annahmen, ...ha.annahmen.map((x) => `Anbau: ${x}`)] };
+    }
+  }
+  return { s, h };
 }
