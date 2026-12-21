@@ -2,6 +2,8 @@
 // Kosten je Wohnung wählbar, Anbau als eigener kleiner Neubau mit Anschluss an den Bestand
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { gilt } from '../src/kern/modell';
+import { gebaeude } from '../src/module/gebaeudemodell/beipackzettel';
 import { schaetzen, type Schaetzung } from '../src/module/gebaeudemodell/schaetzung';
 import { hausGesamt } from '../src/module/gebaeudemodell/hausregeln';
 
@@ -49,4 +51,14 @@ test('Umbau mit Anbau: Anbau als eigener Neubau-Teil (Geschoss, Bodenplatte, Dac
 test('Neubau bleibt, wie er war', () => {
   const { h } = lauf({ nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2 });
   assert.equal(h.bestand.length, 0); assert.ok(zeile(h, 'baugrube') && zeile(h, 'geruest') && zeile(h, 'waermeerzeuger'));
+});
+
+// Kellerfrage (Wunsch 21.12.2026): nur wenn der Keller erneuert wird – im Schritt „Dach und Keller“; ohne „Keller“ zählt eine frühere Antwort nicht
+test('Bestand: Kellerfrage nur mit „Keller“ unter „Was wird erneuert?“', () => {
+  const f = gebaeude.felder.find((x) => x.name === 'bestandskeller')!;
+  assert.equal(gilt(f, { massnahme: 'kernsanierung', bereiche: 'baeder,elektro' }, gebaeude), false);
+  assert.equal(gilt(f, { massnahme: 'kernsanierung', bereiche: 'baeder,keller' }, gebaeude), true);
+  const a = { nutzung: 'efh', wohnflaeche: 140, massnahme: 'umbau', bereiche: 'boeden', keller: 'gemauert', bestandskeller: 'beides' };
+  assert.ok(!lauf(a).h.teile.some((t) => /keller/.test(t.schluessel)), 'ohne „Keller“ keine Kellerposten');
+  assert.ok(zeile(lauf({ ...a, bereiche: 'boeden,keller' }).h, 'kellerabdichtung'), 'mit „Keller“ die Abdichtung');
 });

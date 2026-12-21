@@ -14,6 +14,8 @@ import { PositionKarte } from './positionkarte';
 import { herkunftLesen } from '../module/ava/kopierquelle';
 import { quelleVon } from '../module/ava/lvplan';
 import { quelleLesen } from '../module/ava/tueren';
+import { MODELL, herkunftImModell } from '../module/ava/modellplan';
+import { modellQuelle } from './lvquelle';
 import { listeWaehlen } from './tuerliste';
 import { Tabelle } from './baukasten/tabelle';
 import { auswahlAnlegen } from './baukasten/auswahl';
@@ -349,7 +351,11 @@ export function PreisImNetz(p: { pos: Zeile }): JSX.Element {
  *  die nie gespeichert wird), steht der Name von damals da. Positionen aus der Fenster- & Türliste nennen die Liste und springen hin. */
 export function Quellverweis(p: { pos: Zeile }): JSX.Element {
   const h = () => herkunftLesen(p.pos.werte.herkunft);
-  const liste = () => { const q = quelleVon(p.pos); if (!q) return null; const { liste: id, gattung } = quelleLesen(q); const l = sicht.tuerliste?.[id];
+  // aus dem Gebäudemodell (21.12.2026 – vorher als Türliste „nicht mehr vorhanden“ gezeigt): die Aufbauten mit ihren Mengen, live aus dem Plan
+  const modell = createMemo(() => { if (quelleVon(p.pos) !== MODELL) return null; const lv = sicht.lv?.[String(p.pos.werte.lv ?? '')]; if (!lv) return [];
+    const z = modellQuelle(String(p.pos.werte.projekt ?? '')).plan(lv).find((x) => x.schluessel === p.pos.werte.quelle);
+    return z ? herkunftImModell(z.herkunft, sicht.bauteil ?? {}, sicht.aufbau ?? {}) : []; });
+  const liste = () => { const q = quelleVon(p.pos); if (!q || q === MODELL) return null; const { liste: id, gattung } = quelleLesen(q); const l = sicht.tuerliste?.[id];
     return { id, gattung, name: l && !l.geloescht ? `${gattung === 'fenster' ? 'Fensterliste' : 'Türliste'} ${String(l.werte.name ?? '')}` : 'Fenster- & Türliste (nicht mehr vorhanden)', da: !!l && !l.geloescht }; };
   const [offen, setOffen] = createSignal<{ titel: string; zeile: Zeile | null; quelle: string; zusatz?: string } | null>(null);
   const zeigen = async () => {
@@ -362,7 +368,9 @@ export function Quellverweis(p: { pos: Zeile }): JSX.Element {
     setOffen({ titel: x.name, quelle: '', zeile: null });
   };
   return <div class="feld quellverweis"><label>Quellverweis</label>
-    <Show when={h() || liste()} fallback={<span class="still-text">eingegeben (ohne Quelle)</span>}>
+    <Show when={modell()}>{(m) => <span class="quell-modell">Gebäudemodell{m().length ? ':' : ' – nicht mehr im Modell'} <For each={m()}>{(x, i) => <>{i() ? ' · ' : ''}<button type="button" class="verweis" title="Den Aufbau im Gebäudemodell öffnen"
+      onClick={() => springeZu('aufbau', x.aufbau, { modul: 'gebaeudemodell', ansicht: 'aufbauten' })}>{x.name}</button> ({zahlText(x.menge)} {x.einheit})</>}</For></span>}</Show>
+    <Show when={!modell() && (h() || liste())} fallback={<Show when={!modell()}><span class="still-text">eingegeben (ohne Quelle)</span></Show>}>
       <Show when={h()} fallback={<Show when={liste()}>{(l) => <button type="button" class="verweis" disabled={!l().da} title="Zur Liste springen"
         onClick={() => { listeWaehlen(String(p.pos.werte.projekt ?? ''), l().id); springeZu('tuerliste', l().id, { modul: 'ava', ansicht: l().gattung === 'fenster' ? 'fenster' : 'tueren' }); }}>{l().name}</button>}</Show>}>
         {(x) => x().art === 'netz' && x().url ? <a class="verweis" href={x().url} target="_blank" rel="noopener noreferrer" title="Die Seite, aus der die Zeile gezogen wurde, in einem neuen Tab öffnen">Quelle ↗ {x().name}</a>

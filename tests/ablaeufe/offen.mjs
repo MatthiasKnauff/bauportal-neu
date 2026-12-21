@@ -39,10 +39,11 @@ ok(await zeile('Honorar-Überschlag zuordnen: EFH Am Hang').count() === 1, 'Hono
 await a.request.post(B + '/api/befehle', { data: { befehle: [befehl('honorar_ueberschlag', 'loeschen', ue, {})] } }); await a.waitForTimeout(800);
 ok(await zeile('Honorar-Überschlag zuordnen').count() === 0, 'Überschlag gelöscht: der Punkt ist weg');
 // + Neue Aufgabe
-// ＋ neben „Meine To-dos“ (05.12.2026): kleines Fenster mit Projektwahl, ab Werk das aktuelle Projekt
+// ＋ neben „Meine To-dos“ (05.12.2026): kleines Fenster mit Projektwahl – ab Werk ohne Projekt (21.12.2026, vorher das aktuelle)
 await liste.getByRole('button', { name: 'Neue To-do', exact: true }).click();
 { const d = a.getByRole('dialog', { name: 'Neue To-do' }); await d.waitFor();
-  ok(/Musterprojekt/.test(await d.locator('.auswahlliste-knopf').innerText()) && (await d.locator('.fenster-knoepfe button').allInnerTexts()).join('|') === 'Abbrechen|OK', 'Neue Aufgabe: oben das Projekt (ab Werk das aktuelle), Abbrechen · OK');
+  ok(!/Musterprojekt/.test(await d.locator('.auswahlliste-knopf').first().innerText()) && (await d.locator('.fenster-knoepfe button').allInnerTexts()).join('|') === 'Abbrechen|OK', 'Neue Aufgabe: oben das Projekt (ab Werk ohne), Abbrechen · OK');
+  await d.locator('.auswahlliste-knopf').first().click(); await a.getByRole('option', { name: /Musterprojekt/ }).first().click();   // hier ins Projekt (die Prüfungen danach rechnen damit)
   await d.getByLabel('Was ist zu tun?').fill('Statik nachfordern'); await d.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(700); }
 const auf = ((await S()).aufgabe ?? []).filter((x) => !x.geloescht);
 ok(auf.length === 1 && auf[0].werte.titel === 'Statik nachfordern' && auf[0].werte.von === ich.id && auf[0].werte.personen === ich.id && auf[0].werte.projekt === pr.id, 'Aufgabe für mich im Projekt angelegt');

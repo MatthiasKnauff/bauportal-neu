@@ -183,6 +183,7 @@ services:
   # und dann stündlich alle Images ohne Container – ältere Versionen liegen in der Registry (ghcr.io) und lassen sich jederzeit holen.
   aufraeumen:
     image: docker:27-cli
+    container_name: ${INSTANZ:-__NAME__}-aufraeumen
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

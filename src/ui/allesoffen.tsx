@@ -425,7 +425,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
         <Show when={jeProjekt()}><Griff titel="Breite der Vorschläge" dezent wert={vorschlagB()} min={220} max={900} werk={360} richtung={1} onWert={setVorschlagB} onFertig={(w) => merken('post.offen.vorschlagbreite', w)} /></Show>
         <section class="ao-spalte ao-todos" classList={{ ziel: ziel(), 'mit-anderen': andere().length > 0 }} style={{ '--ao-meine-h': `${meineH()}px` }} aria-label="Meine To-dos"
           onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-offen')) { e.preventDefault(); setZiel(true); } }} onDragLeave={() => setZiel(false)} onDrop={fallen}>
-          <h2 class="ao-spalte-kopf">Meine To-dos <Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title="Neue To-do" aria-label="Neue To-do" onClick={() => neueTodoOeffnen(projektId() ?? null)}><Zeichen name="neu" /></button></Show> <small class="still-text">{geteilt().todos.filter((x) => x.art !== 'warte').length} · nur was du anlegst oder herüberziehst</small></h2>
+          <h2 class="ao-spalte-kopf">Meine To-dos <Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title="Neue To-do" aria-label="Neue To-do" onClick={() => neueTodoOeffnen(null)}><Zeichen name="neu" /></button></Show> <small class="still-text">{geteilt().todos.filter((x) => x.art !== 'warte').length} · nur was du anlegst oder herüberziehst</small></h2>
           <Show when={jeProjekt()} fallback={<div class="ao-liste ao-meine" role="list">
             <For each={todoGruppen()} fallback={<p class="still-text">{aktiv() === 'warte' ? 'Du wartest auf nichts.' : 'Noch keine To-dos – einen Vorschlag von links herüberziehen oder oben anlegen.'}</p>}>{(g) => <>
               <h3 class="ao-gruppe" classList={{ rot: g.rot }}>{g.titel} · {g.punkte.length}</h3>
@@ -550,9 +550,9 @@ export function ZuTun(p: { onAlle: () => void; oben?: JSX.Element; nurTodos?: bo
         {p.oben}
         <div class="ao-liste zutun-todos" classList={{ ziel: ziel() }} role="list" aria-label="Meine To-dos"
           onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-offen')) { e.preventDefault(); setZiel(true); } }} onDragLeave={() => setZiel(false)} onDrop={fallen}>
-          {/* ＋ wie in „Alles offen“ (05.12.2026): kleines Fenster mit Projektwahl, das aktuelle vorgewählt */}
+          {/* ＋ wie in „Alles offen“ (05.12.2026): kleines Fenster mit Projektwahl – vorgewählt „ohne Projekt“ (Wunsch 21.12.2026: die eigenen To-dos sind meist keinem Projekt zugeordnet) */}
           <h3 class="ao-gruppe"><Show when={!p.nurTodos}>Meine To-dos · {geteilt().todos.length} </Show><Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title="Neue To-do" aria-label="Neue To-do"
-            onPointerDown={(e) => e.stopPropagation()} onClick={() => neueTodoOeffnen(projektId() ?? null)}><Zeichen name="neu" /></button></Show></h3>
+            onPointerDown={(e) => e.stopPropagation()} onClick={() => neueTodoOeffnen(null)}><Zeichen name="neu" /></button></Show></h3>
           <For each={naechste(geteilt().todos, heute(), n())} fallback={<p class="still-text">Keine – einen Vorschlag mit → oder per Drag & Drop hierher holen.</p>}>{(x) => <OffenZeile x={x} mitProjekt onKlick={() => auf(x)}
             onZurueck={darf('aufgabe', 'schreiben') && ausVorschlag(x) ? () => zuDenVorschlaegen(x.ziel.id) : undefined} />}</For>   {/* − wie in „Alles offen“ (Wunsch 07.12.2026) */}
         </div>

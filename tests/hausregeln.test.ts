@@ -43,7 +43,7 @@ test('Hausregeln: fehlende Antworten nehmen die Vorgabe und stehen als Annahme d
 
 // 21.12.2026: im Bestand nicht mehr „nur Keller“ – Rückbau und Ausbau nach „Was wird erneuert?“; die Hülle steht als Bestand ohne Kosten im Modell
 test('Hausregeln im Bestand: Keller nach den Fragen, Rückbau und Ausbau, Hülle nur als Bestand – kein neues Haus', () => {
-  const a = { massnahme: 'kernsanierung', nutzung: 'efh', wohnflaeche: 120, keller: 'gemauert', bestandskeller: 'beides' };
+  const a = { massnahme: 'kernsanierung', nutzung: 'efh', wohnflaeche: 120, keller: 'gemauert', bereiche: 'baeder,elektro,boeden,waende,keller', bestandskeller: 'beides' };
   const h = hausregeln(schaetzen(a) as Schaetzung, a);
   const v = h.teile.map((t) => t.vorlage);
   assert.ok(v.includes('331.18') && v.includes('336.06'), 'Kellerabdichtung und Sanierputz');

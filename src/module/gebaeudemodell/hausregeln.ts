@@ -107,7 +107,7 @@ export function hausregeln(s: Schaetzung, a: Werte, plan?: PlanDeckt, anbau?: bo
     const we = fl.length || einheiten;
     // Hülle: nur Fenster bekommen ihre Vorlage, wenn sie erneuert werden; alles andere ist Bestand
     for (const b of s.bauteile) if (!(b.art === 'fenster' && neu.has('fenster'))) { delete vorlagen[b.schluessel]; bestand.push(b.schluessel); }
-    const bk = String(a.bestandskeller ?? '');
+    const bk = neu.has('keller') ? String(a.bestandskeller ?? '') : '';   // die Frage gibt es nur, wenn der Keller erneuert wird
     const kw = kellerwand || (keller ? umfang * 2.5 : 0);
     if (['aussen', 'beides', 'ausbau'].includes(bk)) dazu('kellerabdichtung', 'Kellerwand nachträglich abdichten', '331.18', kw, 'm2');
     if (['innen', 'beides', 'ausbau'].includes(bk)) dazu('kellersanierputz', 'Kellerwand innen Sanierputz', '336.06', kw, 'm2');

@@ -2405,7 +2405,8 @@ test('Gebäudemodell → LV: Titel je KG, Aufbau als Hinweis, je Schicht eine Po
     ['normal', 'Kalksandstein, d = 17,5 cm', 78.5, 'm²'], ['normal', 'WDVS Mineralwolle, d = 16 cm', 78.5, 'm²'],
     ['titel', '350 Decken', null, ''], ['hinweis', 'Aufbau Decke Stahlbeton', null, ''], ['normal', 'Stahlbeton C25/30, d = 20 cm', 120, 'm²']]);
   assert.match(plan[1]!.langtext, /1\. Kalksandstein, d = 17,5 cm\n2\. WDVS Mineralwolle, d = 16 cm\nGesamtdicke 33,5 cm/);
-  assert.match(plan[2]!.langtext, /Schicht 1 von 2\.\nBauteile: Wand Nord, Wand Süd/);
+  // die Herkunft (Bauteile) steht nicht im Langtext – den lesen die Bieter:innen als Leistung; der Quellverweis zeigt sie (21.12.2026)
+  assert.match(plan[2]!.langtext, /Schicht 1 von 2\.$/);
   assert.deepEqual(m.ohneAufbau(B).map((b) => b.id), ['b4'], 'ohne Aufbau, Fenster gehen über die Türliste');
   // Rohbau-LV übernimmt nur das Mauerwerk: Titel und Hinweis kommen mit, Dämmung und Decke nicht
   const mw = plan.find((x) => x.kurztext.startsWith('Kalksandstein'))!.schluessel;
@@ -2440,8 +2441,10 @@ test('LV aus der Kostenermittlung: Gliederung je Leistung oder je Aufbau, eine E
   assert.deepEqual(lb.map((x) => [x.art, x.kurztext, x.menge]), [
     ['titel', '013 Betonarbeiten', null], ['titel', 'Beton', null], ['normal', 'Beton C25/30', 30], ['titel', 'Schalung', null], ['normal', 'Schalung', 200],
     ['titel', '039 Trockenbau', null], ['titel', 'Dämmung', null], ['normal', 'Dämmung', 100]]);
-  assert.match(lb[2]!.langtext, /aus: AW Beton \(20 m3\) · Decke Beton \(10 m3\)/);
+  assert.doesNotMatch(lb[2]!.langtext, /aus:|Bauteile:/, 'keine Herkunft im Langtext');
   assert.deepEqual(lb[2]!.herkunft, ['b1', 'b2']);
+  // Quellverweis: je Aufbau Name und Bauteilmenge (die Fläche, aus der die Position ihre Menge rechnet)
+  assert.deepEqual(m.herkunftImModell(lb[2]!.herkunft, Object.fromEntries(B.map((b) => [b.id, b])), aufbauten).map((x) => `${x.name} (${x.menge} ${x.einheit})`), ['AW Beton (100 m²)', 'Decke Beton (50 m²)']);
   assert.ok(lb[1]!.schluessel.startsWith(`${lb[0]!.schluessel}|`), 'Untertitel unter dem Titel (Schlüssel)');
   // eine Ebene: keine Titel, je Block ein Hinweis als Überschrift (bei mehreren Titeln mit dem Titel davor)
   const eine = m.bauteileInsLv(B, aufbauten, S, kgs, pos, undefined, { bloecke: 'leistung', ebenen: 'eine', titel: 'lb' });

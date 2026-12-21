@@ -147,7 +147,13 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
   const pos2 = S2.lv_position.filter((x) => x.werte.lv === lv2?.id && !x.geloescht);
   ok(lv2?.werte.kosten_gliederung === 'leistung/gliederung/lb' && pos2.some((x) => x.werte.art === 'titel') && pos2.every((x) => String(x.werte.quelle).startsWith('modell|L|')),
     `Neues LV je Leistung, Titel nach Leistungsbereich (${lv2?.werte.kosten_gliederung}, ${pos2.length} Zeilen)`);
-  ok(pos2.filter((x) => x.werte.art === 'normal').every((x) => /aus: /.test(String(x.werte.langtext ?? ''))), 'je Leistung: Herkunft im Langtext („aus: …“)'); }
+  // Herkunft nicht im Langtext (21.12.2026 – die Bieter:innen lasen „aus: AW Mauerwerk …“ als Leistung), sondern im Quellverweis
+  ok(pos2.filter((x) => x.werte.art === 'normal').every((x) => !/aus: |Bauteile: /.test(String(x.werte.langtext ?? ''))), 'je Leistung: keine Herkunft im Langtext');
+  await a.locator('.lvt-zeile[data-id]').filter({ hasNot: a.locator('.lvt-titel') }).last().locator('.lvt-text').first().dblclick(); await a.waitForTimeout(500);
+  const e = a.getByRole('dialog').last(); await e.getByRole('tab', { name: 'Weiteres' }).click(); await a.waitForTimeout(200);
+  const qv = (await e.locator('.quellverweis').innerText()).trim();
+  ok(/Gebäudemodell: .+\(\d/.test(qv) && !/Türliste/.test(qv), 'Quellverweis: Gebäudemodell mit Aufbau und Menge – ' + qv.replace(/\s+/g, ' ').slice(0, 90));
+  await e.getByRole('button', { name: 'Schließen' }).click(); await a.waitForTimeout(300); }
 // Handy: sehr knapp, nur ansehen (gemeinsamer Handy-Baustein)
 { const h = await (await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
   h.on('pageerror', (e) => fehler.push('Handy JS: ' + e.message));
