@@ -17,8 +17,10 @@ import { geld } from '../kern/werttext';
 
 /** Die Befehle, die eine Vorlage des Baukastens auf einen Aufbau anwenden: Aufbau ändern, alte Schichten weg, neue aus der Wahl –
  *  gleichartige Schichten behalten Baustoff, λ und Dicke aus dem Wärmeschutz (Entscheidung 20.12.2026). */
+/** Baustoff des Katalogs nach seiner Kennung (21.12.2026: Schichten aus dem Baukasten bekommen ihn gleich). */
+export const baustoffNachKennung = (k: string): string | null => lebendeMit('baustoff', 'kennung', k)[0]?.id ?? null;
 export function vorlageBefehle(a: Zeile, v: Werte, d: VorlageDaten, wahl: number[]): Vorlage[] {
-  const { aufbau, schichten } = ausVorlage(v, d, wahl);
+  const { aufbau, schichten } = ausVorlage(v, d, wahl, baustoffNachKennung);
   const zus = { projekt: a.werte.projekt ?? null, version: a.werte.version ?? null, aufbau: a.id };
   const alt = lebendeMit('aufbau_schicht', 'aufbau', a.id).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0));
   return [

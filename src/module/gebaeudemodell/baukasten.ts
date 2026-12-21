@@ -3,6 +3,7 @@
 // Option; daraus werden die Schichten des Aufbaus. Preis eines Aufbaus = Σ Faktor × Einheitspreis der Positionen (von, Mittel, bis).
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
+import { schichtAngaben } from './schichtangaben';
 
 export type Teil = [string, number];
 export interface Option { k: string; t: string; teile: Teil[]; std?: boolean }
@@ -48,10 +49,14 @@ const EINHEIT: Record<string, string> = { 'm²': 'm2', 'm³': 'm3', m: 'm', St: 
 export const einheitBauteil = (e: string) => EINHEIT[e] ?? e;
 
 /** Werte des Aufbaus und seiner Schichten aus einer Vorlage – Schichten ohne Positionen („ohne …“) fallen weg. */
-export function ausVorlage(v: Werte, d: VorlageDaten, wahl: number[]): { aufbau: Werte; schichten: Werte[] } {
+/** baustoffId: Kennung im Katalog „Baustoffe“ → Eintrag (ohne: keine Baustoffe, z. B. ohne eingespielten Katalog). */
+export function ausVorlage(v: Werte, d: VorlageDaten, wahl: number[], baustoffId: (kennung: string) => string | null = () => null): { aufbau: Werte; schichten: Werte[] } {
   const schichten = d.schichten.flatMap((s, i) => {
     const o = s.optionen[wahl[i] ?? 0];
-    return o && o.teile.length ? [{ material: `${s.name}: ${optionText(o)}`, teile: JSON.stringify(o.teile) }] : [];
+    if (!o || !o.teile.length) return [];
+    // Dicke und Baustoff aus dem Optionstext (21.12.2026) – λ, ρ, μ kommen dann vom Baustoff
+    const a = schichtAngaben(s.name, optionText(o)), bs = a.baustoff ? baustoffId(a.baustoff) : null;
+    return [{ material: `${s.name}: ${optionText(o)}`, teile: JSON.stringify(o.teile), ...(a.dicke != null ? { dicke: a.dicke } : {}), ...(bs ? { baustoff: bs } : {}) }];
   }).map((w, i) => ({ ...w, reihe: i + 1 }));
   return { aufbau: { vorlage: String(v.code ?? ''), einheit: einheitBauteil(String(v.einheit ?? '')), teile: d.fest.length ? JSON.stringify(d.fest) : null }, schichten };
 }
@@ -81,14 +86,14 @@ export function aufbauPreis(aufbau: E, schichten: E[], positionen: Record<string
 }
 
 /** Aufbau aus einer Vorlage: je Schicht die übliche Option, oder die, deren Text zur Regel passt (z. B. Rollladen statt Raffstore). */
-export function aufbauAusVorlage(v: Werte, art: string, regel?: Record<string, RegExp>) {
+export function aufbauAusVorlage(v: Werte, art: string, regel?: Record<string, RegExp>, baustoffId?: (kennung: string) => string | null) {
   const d = vorlageLesen(v.aufbau), wahl = standardWahl(d);
   d.schichten.forEach((sch, i) => {
     const r = regel?.[sch.name];
     const j = r ? sch.optionen.findIndex((o) => r.test(o.k) || r.test(o.t)) : -1;
     if (j >= 0) wahl[i] = j;
   });
-  const { aufbau, schichten } = ausVorlage(v, d, wahl);
+  const { aufbau, schichten } = ausVorlage(v, d, wahl, baustoffId);
   const ks = d.schichten.map((sch, i) => sch.optionen[wahl[i]!]).filter((o) => o && o.teile.length).map((o) => optionText(o!));
   return { schluessel: `${String(v.code)}:${wahl.join('.')}`, werte: { ...aufbau, art, name: [`${String(v.code)} ${String(v.name ?? '')}`, ...ks.slice(0, 2)].join(', ') }, schichten };
 }

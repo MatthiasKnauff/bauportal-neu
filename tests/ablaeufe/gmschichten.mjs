@@ -1,0 +1,42 @@
+// Gebäudemodell-Assistent und Schichten (Fehler 21.12.2026): (1) Schichten aus dem Baukasten bekommen Dicke und Baustoff aus dem
+// Optionstext („Sauberkeitsschicht C12/15, 5 cm“ → 5 cm, Beton unbewehrt); (2) wurde ein Aufbau geändert (Aus dem Baukasten …, KI),
+// legt der nächste Durchlauf des Assistenten keine geschätzten Schichten dazu – vorher wurden aus 3 Schichten 6 oder 7. Läuft nach f2.mjs.
+import { chromium } from 'playwright';
+import { randomUUID } from 'node:crypto';
+const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
+const B = 'http://localhost:8000'; const br = await chromium.launch(); const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+const zu = async (n) => { await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: new RegExp('^' + n + '$') }) }).first().click(); await a.waitForTimeout(800); };
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click(); await a.locator('.st-raster').waitFor();
+await zu('Verwaltung'); await a.getByRole('tab', { name: 'Updates', exact: true }).click(); await a.waitForTimeout(1000);
+for (const titel of ['Positionsdatenbank', 'Bauteil-Baukasten', 'Baustoffe (Wärmeschutz)']) {
+  const kasten = a.locator('.update-kasten').filter({ has: a.getByRole('heading', { name: titel, exact: true }) });
+  await kasten.getByRole('button', { name: /Einspielen/ }).click();
+  const d = a.getByRole('dialog'); await d.getByRole('button', { name: 'Übernehmen' }).and(a.locator(':not([disabled])')).waitFor({ timeout: 120000 }); await d.getByRole('button', { name: 'Übernehmen' }).click(); await d.waitFor({ state: 'detached', timeout: 120000 });
+}
+const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const bef = async (b) => (await (await a.request.post(B + '/api/befehle', { data: { befehle: (Array.isArray(b) ? b : [b]).map((x) => ({ id: randomUUID(), gesehen: 0, ...x })) } })).json());
+const pid = (await S()).projekt[0].id, vid = randomUUID();
+await bef({ objekt: 'version', art: 'anlegen', objektId: vid, werte: { projekt: pid, bereich: 'gebaeudemodell', name: 'Start', gueltig: true } });
+const lauf = async (antworten, gebaeude) => {
+  const v = await (await a.request.post(B + '/api/gebaeudemodell/assistent/vorschau', { data: { projekt: pid, version: vid, gebaeude, antworten } })).json();
+  await a.request.post(B + '/api/uebernehmen', { data: { token: v.token } });
+};
+const platte = async () => { const o = await S(); const A = o.aufbau.find((x) => !x.geloescht && x.werte.version === vid && /^322\.05/.test(x.werte.name));
+  return { a: A, s: o.aufbau_schicht.filter((y) => !y.geloescht && y.werte.aufbau === A?.id).sort((p, q) => p.werte.reihe - q.werte.reihe), bs: Object.fromEntries(o.baustoff.map((b) => [b.id, b.werte.name])) }; };
+await lauf({ nutzung: 'mfh', wohnflaeche: 800, geschosszahl: 2, keller: 'wu' }, null);
+let p = await platte();
+ok(!!p.a && p.s.length === 3, `Bodenplatte WU mit 3 Schichten (${p.s.length})`);
+const sks = p.s.find((x) => /Sauberkeitsschicht/.test(x.werte.material)), wu = p.s.find((x) => /WU-Bodenplatte/.test(x.werte.material)), fuge = p.s.find((x) => /Fugen/.test(x.werte.material));
+ok(sks?.werte.dicke === 5 && /Beton unbewehrt/.test(p.bs[sks?.werte.baustoff] ?? ''), `Sauberkeitsschicht: 5 cm, ${p.bs[sks?.werte.baustoff] ?? 'kein Baustoff'}`);
+ok(wu?.werte.dicke === 30 && /Stahlbeton/.test(p.bs[wu?.werte.baustoff] ?? ''), `WU-Platte: 30 cm, ${p.bs[wu?.werte.baustoff] ?? 'kein Baustoff'}`);
+ok(fuge && fuge.werte.dicke == null && !fuge.werte.baustoff, 'Fugen: keine Dicke, kein Baustoff');
+// wie „Aus dem Baukasten …“: die Schichten werden ersetzt (neue ohne Kennung des Assistenten)
+await bef([...p.s.map((x) => ({ objekt: 'aufbau_schicht', art: 'loeschen', objektId: x.id })),
+  ...['Unterlage: Sauberkeitsschicht C12/15, 8 cm', 'WU-Platte: WU-Bodenplatte C30/37, d = 40 cm, komplett', 'Fugen: Fugenblech'].map((m, i) => ({ objekt: 'aufbau_schicht', art: 'anlegen', objektId: randomUUID(), werte: { projekt: pid, version: vid, aufbau: p.a.id, material: m, reihe: i + 1 } }))]);
+const geb = (await S()).gebaeude.find((g) => g.werte.version === vid && !g.geloescht).id;
+await lauf({ nutzung: 'mfh', wohnflaeche: 800, geschosszahl: 2, keller: 'wu' }, geb);
+p = await platte();
+ok(p.s.length === 3 && p.s.every((x) => !/5 cm|30 cm/.test(x.werte.material)), `zweiter Durchlauf: weiter 3 Schichten, die geänderten (${p.s.map((x) => x.werte.material.slice(0, 30)).join(' · ')})`);
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close();

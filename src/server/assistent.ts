@@ -1,6 +1,7 @@
 // Assistent fürs Gebäudemodell: Die Antworten stehen am Gebäude (von Hand eingetragen, jederzeit änderbar);
 // daraus werden Geschosse und Bauteile geschätzt (schaetzung.ts) und über dieselbe Vorschau übernommen wie ein Plan.
 // Liegt schon ein Plan (IFC) in der Version, schätzt der Assistent nichts dazu – er trägt nur die Antworten ein.
+import { baustoffNachKennung } from './baustoffkennung';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
@@ -78,10 +79,11 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
       // des Hauses (Baugrube, Ausbau, Treppen, Gerüst, Technik …). Ohne Baukasten im Katalog wie bisher: Aufbau nur mit Beschreibung.
       const h = hausregeln(s, { ...bisher, ...werte });
       const aufbauten = new Map<string, { kennung: string; werte: Werte; schichten: Werte[] }>();
+      const bsId = await baustoffNachKennung(c);
       const ausBaukasten = (code: string, art: string, regel?: Hausteil['wahl']) => {
         const v = katalog.get(code);
         if (!v) return null;
-        const a = aufbauAusVorlage(v, art, regel), kennung = `${vor}vorlage:${a.schluessel}`;
+        const a = aufbauAusVorlage(v, art, regel, bsId), kennung = `${vor}vorlage:${a.schluessel}`;
         if (!aufbauten.has(kennung)) aufbauten.set(kennung, { kennung, werte: a.werte, schichten: a.schichten });
         return kennung;
       };
@@ -94,7 +96,15 @@ export async function planeSchaetzung(db: Db, register: Modulregister, wer: Benu
       const vonTeil = new Map(h.teile.map((t) => [t.schluessel, t.vorlage ? ausBaukasten(t.vorlage, t.art, t.wahl) : null]));
       const fehlen = [...new Set([...Object.values(h.vorlagen), ...h.teile.map((t) => t.vorlage)].filter((x) => x && !katalog.has(x)))];
       await abgleichen('aufbau', [...aufbauten.values()].map((a) => ({ kennung: a.kennung, werte: a.werte })), meins);
-      await abgleichen('aufbau_schicht', [...aufbauten.values()].flatMap((a) => a.schichten.map((w, i) => ({ kennung: `${a.kennung}:${i + 1}`, werte: () => ({ ...w, aufbau: ort.aufbau!.get(a.kennung)! } as Werte) }))), meins);
+      // Schichten, die jemand am Aufbau geändert hat (Aus dem Baukasten …, KI: Vorlagen zuordnen, von Hand), bleiben, wie sie sind:
+      // ein Aufbau mit fremden Schichten bekommt keine geschätzten dazu (Fehler 21.12.2026 – aus 3 Schichten wurden beim nächsten
+      // Durchlauf 6 oder 7: die Vorlage hatte die geschätzten ersetzt, der Assistent legte sie wieder an)
+      const geaendert = new Set((await c.query(`select distinct aufbau from o_aufbau_schicht where version = $1 and not geloescht and coalesce(kennung, '') not like $2`,
+        [version, `${vor}%`])).rows.map((r: { aufbau: string }) => String(r.aufbau)));
+      const eigen = [...aufbauten.values()].filter((a) => !geaendert.has(ort.aufbau!.get(a.kennung)!));
+      const fremd = [...aufbauten.values()].filter((a) => geaendert.has(ort.aufbau!.get(a.kennung)!)).map((a) => `${a.kennung}:`);
+      await abgleichen('aufbau_schicht', eigen.flatMap((a) => a.schichten.map((w, i) => ({ kennung: `${a.kennung}:${i + 1}`, werte: () => ({ ...w, aufbau: ort.aufbau!.get(a.kennung)! } as Werte) }))),
+        (k) => meins(k) && !fremd.some((f) => k.startsWith(f)));
       const kg = await kostengruppen(c);
       const aufbauVon = (k: string | null | undefined) => (k && ort.aufbau!.get(k)) || null;
       await abgleichen('bauteil', [

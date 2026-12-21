@@ -4,6 +4,7 @@
 import type { Vorlage } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { ausVorlage, standardWahl, vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { baustoffNachKennung } from './baukastenwahl';
 import { RAUMTEILE, vorschlag } from '../module/gebaeudemodell/raumbuch';
 import { ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
@@ -33,7 +34,7 @@ export async function raumbuchVorschlaege(projekt: string, version: string): Pro
         if (!aufbauVon.has(code)) {
           const vl = await vorlageHolen(code);
           if (!vl) continue;   // die Vorlage gibt es im Baukasten des Büros nicht
-          const d = vorlageLesen(vl.aufbau), { aufbau, schichten } = ausVorlage(vl, d, standardWahl(d)), id = neueKennung();
+          const d = vorlageLesen(vl.aufbau), { aufbau, schichten } = ausVorlage(vl, d, standardWahl(d), baustoffNachKennung), id = neueKennung();
           befehle.push({ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { ...zus, ...aufbau, name: String(vl.name ?? code), art: t.art } },
             ...schichten.map((s): Vorlage => ({ objekt: 'aufbau_schicht', art: 'anlegen', objektId: neueKennung(), werte: { ...zus, aufbau: id, ...s } })));
           aufbauVon.set(code, id);

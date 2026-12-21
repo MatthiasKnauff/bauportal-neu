@@ -1,6 +1,7 @@
 // IFC einlesen: Der IFC-Dienst (Hilfscontainer, Python) liest die Datei, hier wird sie mit dem vorhandenen
 // Gebäudemodell verglichen. Erst die Vorschau („was würde sich ändern“), dann – nach Bestätigung – die Übernahme
 // als ein Vorgang: alles oder nichts. Was von Hand eingetragen wurde, überschreibt ein neuer Planstand nicht.
+import { baustoffNachKennung } from './baustoffkennung';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
 import type { Befehl } from '../kern/befehl';
@@ -52,12 +53,13 @@ async function baukastenLeser(db: Db, bauteile: Gelesen['bauteile']): Promise<(t
   const codes = [...new Set(bauteile.flatMap((b) => (b.schichten ?? []).map((s) => codeAusText(s.material)?.vorlage).filter((x): x is string => !!x)))];
   if (!codes.length) return () => null;
   const V = new Map((await db.query("select werte from kern_nachschlag where name = 'bauteilvorlage' and werte->>'code' = any($1::text[])", [codes])).rows.map((r: { werte: Werte }) => [String(r.werte.code), r.werte]));
+  const bsId = await baustoffNachKennung(db);
   return (text) => {
     const k = codeAusText(text), v = k && V.get(k.vorlage);
     if (!k || !v) return null;
     const d = vorlageLesen(v.aufbau), wahl = kombis(d)[k.nr - 1];
     if (!wahl) return null;
-    const { aufbau, schichten } = ausVorlage(v, d, wahl);
+    const { aufbau, schichten } = ausVorlage(v, d, wahl, bsId);
     const ks = d.schichten.map((s, i) => s.optionen[wahl[i]!]?.k).filter(Boolean);
     return { code: `${k.vorlage}.${String(k.nr).padStart(3, '0')}`, aufbau: { ...aufbau, name: [`${k.vorlage}.${String(k.nr).padStart(3, '0')} ${String(v.name ?? '')}`, ...ks].join(', ') }, schichten };
   };
@@ -90,7 +92,7 @@ async function schichtenLeser(db: Db, bauteile: Gelesen['bauteile']): Promise<(s
 
 /** Vergleicht das Gelesene mit dem Modell einer Version und baut daraus die Befehle. */
 export async function planen(db: Db, register: Modulregister, wer: Benutzer, projekt: string, version: string, d: Gelesen): Promise<{ je: Record<string, Zahl>; hinweise: string[]; ohneGeschoss: number; befehle: number; liste: Befehl[] }> {
-  const baukasten = await baukastenLeser(db, d.bauteile), schichten = await schichtenLeser(db, d.bauteile), katalog = await vorlagenLesen(db);
+  const baukasten = await baukastenLeser(db, d.bauteile), schichten = await schichtenLeser(db, d.bauteile), katalog = await vorlagenLesen(db), bsId = await baustoffNachKennung(db);
   return alsBenutzer(db, wer, async (c) => {
     await versionPruefen(c, projekt, version);
     // Der Plan ersetzt auch, was der Assistent geschätzt hat: Alles mit einer Kennung zählt zur Quelle „Plan“.
@@ -132,7 +134,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     const hausVon = new Map(h.teile.map((t) => {
       const v = t.vorlage ? katalog.get(t.vorlage) : undefined;
       if (!v) return [t.schluessel, null] as const;
-      const a = aufbauAusVorlage(v, t.art, t.wahl), kennung = `ifc-haus:${a.schluessel}`;
+      const a = aufbauAusVorlage(v, t.art, t.wahl, bsId), kennung = `ifc-haus:${a.schluessel}`;
       if (!hausAufbau.has(kennung)) hausAufbau.set(kennung, { kennung, werte: a.werte, schichten: a.schichten });
       return [t.schluessel, kennung] as const;
     }));

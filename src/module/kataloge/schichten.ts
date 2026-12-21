@@ -5,27 +5,8 @@
 import type { Werte } from '../../kern/modell';
 import { vorlageLesen, type Teil } from '../gebaeudemodell/baukasten';
 
-// Python-Regeln mit Unicode-\b und \w: in JavaScript nachgebildet (sonst zählen ä, ö, ü, ß nicht als Buchstaben)
-const W = '[\\p{L}\\p{N}_]';
-const rx = (s: string, f = '') => {
-  let aus = '', inKlasse = false;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i]!;
-    if (c === '\\') {
-      const n = s[i + 1]!; i++;
-      aus += n === 'w' ? (inKlasse ? '\\p{L}\\p{N}_' : W) : n === 'b' && !inKlasse ? `(?:(?<=${W})(?!${W})|(?<!${W})(?=${W}))` : `\\${n}`;
-      continue;
-    }
-    if (c === '[') inKlasse = true; else if (c === ']') inKlasse = false;
-    aus += c;
-  }
-  return new RegExp(aus, `${f}u`);
-};
+import { SCH_NICHT, SCH_PHYS, rx } from '../gebaeudemodell/schichtangaben';
 
-const SCH_PHYS = rx('tragschicht|^wand$|innenschale|vormauer|schale$|dämm|putz|bekleidung|beplankung|belag|estrich|abdichtung|^beton|platte$|deckung|'
-  + 'dampfsperre|trennlage|fliesen|parkett|anstrich|oberfläche|untergrund|innenseite|außenseite|fassade|klinker|riemchen|lattung|^kies|'
-  + 'begrünung|ständerwerk|unterkonstruktion|wandbaustoff|tapete|dielen|aufbeton|luftdicht|installationsebene|sparren|balkenlage', 'i');
-const SCH_NICHT = rx('fuge|sockel|kopf|rand|leibung|anschluss|durch|zulage|einbau|schalung|bewehrung', 'i');
 const SCH_ZAHL = () => rx('(?<![\\w,])(\\d+(?:,\\d+)?)(?![\\w,])', 'g');
 export const SCHICHT_GRUPPEN: [string, RegExp][] = ([['Tragschicht', 'trag|wand|schale|beton|platte|ständer|holz|sparren|balken'], ['Dämmung', 'dämm'], ['Putz', 'putz'],
   ['Bekleidung, Fassade', 'bekleid|fassade|vormauer|klinker|riemchen|beplank|außen|unterkonstr|lattung'], ['Abdichtung, Folien', 'abdicht|dampf|trenn|luftdicht'],
