@@ -21,6 +21,9 @@ const geschosseVon = (d: Modelldaten, g: Werte, id: string) =>
 const oberirdisch = (g: Werte) => (n(g.ebene) ?? 0) >= 0;
 const gebaeudeName = (g: Werte, mehrere: boolean) => (mehrere ? s(g.name) : '');
 
+/** BRI eines Geschosses: BGF × Höhe – null, wenn eins fehlt. */
+const geschossBri = (x: Werte): number | null => { const f = n(x.flaeche), h = n(x.hoehe); return f == null || h == null ? null : f * h; };
+
 /** Brutto-Rauminhalt nach DIN 277: je Geschoss BGF × Geschosshöhe (OKFF bis OKFF, oberstes Geschoss bis Oberkante Dachhaut). */
 export function bri(d: Modelldaten): Berechnung {
   const mehrere = d.gebaeude.length > 1, zeilen: Zeile[] = [], hinweise: string[] = []; let gesamt = 0;
@@ -29,9 +32,9 @@ export function bri(d: Modelldaten): Berechnung {
     if (mehrere) zeilen.push({ zellen: [s(g.name), '', '', ''], art: 'titel' });
     let teil = 0;
     for (const x of ge) {
-      const f = n(x.flaeche), h = n(x.hoehe);
-      if (f == null || h == null) { hinweise.push(`${s(x.name)}${gebaeudeName(g, mehrere) ? ` (${s(g.name)})` : ''}: ${f == null ? 'Brutto-Grundfläche' : 'Geschosshöhe'} fehlt – zählt nicht mit.`); zeilen.push({ zellen: [s(x.name), f == null ? '–' : z2(f), h == null ? '–' : z2(h), '–'] }); continue; }
-      teil += f * h; zeilen.push({ zellen: [s(x.name), z2(f), z2(h), z2(f * h)] });
+      const f = n(x.flaeche), h = n(x.hoehe), v = geschossBri(x);
+      if (v == null) { hinweise.push(`${s(x.name)}${gebaeudeName(g, mehrere) ? ` (${s(g.name)})` : ''}: ${f == null ? 'Brutto-Grundfläche' : 'Geschosshöhe'} fehlt – zählt nicht mit.`); zeilen.push({ zellen: [s(x.name), f == null ? '–' : z2(f), h == null ? '–' : z2(h!), '–'] }); continue; }
+      teil += v; zeilen.push({ zellen: [s(x.name), z2(f!), z2(h!), z2(v)] });
     }
     gesamt += teil; if (mehrere) zeilen.push({ zellen: [`Summe ${s(g.name)}`, '', '', z2(teil)], art: 'summe' });
     const angabe = n(g.bri); if (angabe != null && Math.abs(angabe - teil) > Math.max(1, teil * 0.02)) hinweise.push(`${s(g.name)}: am Gebäude steht ein BRI von ${z2(angabe)} m³, die Geschosse ergeben ${z2(teil)} m³.`);
@@ -59,6 +62,14 @@ export function anrechnung(r: Werte, geschoss: Werte | undefined): { faktor: num
   return { faktor: 1, grund: 'Wohnfläche' };
 }
 
+/** Wohnfläche eines Raums: Grundfläche, davon unter Dachschräge 1–2 m (halb) und unter 1 m (nicht), Faktor → angerechnete Fläche. */
+export function raumflaeche(r: Werte, geschoss: Werte | undefined): { f: number; faktor: number; grund: string; halb: number; niedrig: number; angerechnet: number } | null {
+  const f = n(r.flaeche); if (f == null) return null;
+  const { faktor, grund } = anrechnung(r, geschoss);
+  const halb = Math.min(n(r.flaeche_schraege) ?? 0, f), niedrig = Math.min(n(r.flaeche_niedrig) ?? 0, f - halb);
+  return { f, faktor, grund, halb, niedrig, angerechnet: faktor === 0 ? 0 : faktor < 1 ? f * faktor : f - halb - niedrig + halb * 0.5 };
+}
+
 /** Wohn- und Zubehörflächen nach WoFlV, je Geschoss: Grundfläche, davon unter Dachschräge 1–2 m (halb) und unter 1 m (nicht), Anrechnung. */
 export function wohnflaeche(d: Modelldaten): Berechnung {
   const mehrere = d.gebaeude.length > 1, zeilen: Zeile[] = [], hinweise: string[] = []; let wohn = 0, zubehoer = 0;
@@ -69,10 +80,8 @@ export function wohnflaeche(d: Modelldaten): Berechnung {
       if (!rs.length) continue;
       zeilen.push({ zellen: [s(x.name), '', '', '', ''], art: 'titel' }); let gw = 0, gz = 0;
       for (const r of rs) {
-        const f = n(r.flaeche); if (f == null) { hinweise.push(`${s(r.name)} (${s(x.name)}): Fläche fehlt.`); continue; }
-        const { faktor, grund } = anrechnung(r, x);
-        const halb = Math.min(n(r.flaeche_schraege) ?? 0, f), niedrig = Math.min(n(r.flaeche_niedrig) ?? 0, f - halb);
-        const voll = f - halb - niedrig, angerechnet = faktor === 0 ? 0 : faktor < 1 ? f * faktor : voll + halb * 0.5;
+        const rf = raumflaeche(r, x); if (!rf) { hinweise.push(`${s(r.name)} (${s(x.name)}): Fläche fehlt.`); continue; }
+        const { f, faktor, grund, halb, niedrig, angerechnet } = rf;
         const abzug = faktor === 1 && (halb || niedrig) ? ` (davon ${halb ? `${z2(halb)} m² zur Hälfte` : ''}${halb && niedrig ? ', ' : ''}${niedrig ? `${z2(niedrig)} m² nicht` : ''})` : '';
         zeilen.push({ zellen: [s(r.name), s(r.nutzung), z2(f), faktor === 0 ? 'Zubehör' : faktor < 1 ? `× ${faktor.toLocaleString('de-DE')}` : abzug ? 'Schräge' : 'voll', z2(angerechnet)] });
         if (abzug) zeilen.push({ zellen: [grund + abzug, '', '', '', ''], art: 'hinweis' });
@@ -161,11 +170,9 @@ export function kennzahlen(d: Modelldaten): { bri: number | null; wohnflaeche: n
   if (!d.gebaeude.length) return { bri: null, wohnflaeche: null, bgf: null, vollgeschosse: null };
   const r1 = (v: number) => Math.round(v * 10) / 10;
   let briS = 0, bgfS = 0, voll = 0;
-  for (const g of d.gebaeude) { const ge = geschosseVon(d, g, s(g.id)); ge.forEach((x, i) => { const f = n(x.flaeche), h = n(x.hoehe); bgfS += f ?? 0; if (f != null && h != null) briS += f * h; if (vollgeschoss(x, ge[i - 1]).ist) voll++; }); }
+  for (const g of d.gebaeude) { const ge = geschosseVon(d, g, s(g.id)); ge.forEach((x, i) => { bgfS += n(x.flaeche) ?? 0; briS += geschossBri(x) ?? 0; if (vollgeschoss(x, ge[i - 1]).ist) voll++; }); }
   let wohn = 0, hat = false;
-  for (const r of d.raeume) { const f = n(r.flaeche); if (f == null) continue; hat = true; const { faktor } = anrechnung(r, d.geschosse.find((x) => s(x.id) === s(r.geschoss)));
-    const halb = Math.min(n(r.flaeche_schraege) ?? 0, f), niedrig = Math.min(n(r.flaeche_niedrig) ?? 0, f - halb);
-    wohn += faktor === 0 ? 0 : faktor < 1 ? f * faktor : f - halb - niedrig + halb * 0.5; }
+  for (const r of d.raeume) { const rf = raumflaeche(r, d.geschosse.find((x) => s(x.id) === s(r.geschoss))); if (!rf) continue; hat = true; wohn += rf.angerechnet; }
   return { bri: briS ? r1(briS) : null, bgf: bgfS ? r1(bgfS) : null, wohnflaeche: hat && wohn ? r1(wohn) : null, vollgeschosse: voll || null };
 }
 
