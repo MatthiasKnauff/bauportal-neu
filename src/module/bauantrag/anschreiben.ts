@@ -5,8 +5,8 @@ import type { Druckquelle, DruckTabelle } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { BAUVORLAGEN } from './antrag';
 import { datumText as de } from '../../kern/datum';
+import { textVon as s } from '../../kern/werttext';
 
-const s = (v: unknown) => String(v ?? '').trim();
 const VERFAHREN: Record<string, string> = { baugenehmigung: 'Antrag auf Baugenehmigung', vorbescheid: 'Antrag auf Vorbescheid', freistellung: 'Genehmigungsfreistellung – Bauvorlagen' };
 
 export interface Briefdaten { antrag: Werte; projekt: Werte; behoerde?: Werte; bauherr?: Werte; ursprung?: Werte; bauvorlagen: Werte[] }

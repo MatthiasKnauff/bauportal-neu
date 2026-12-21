@@ -16,10 +16,10 @@ import { holen, merken } from './unterbau/speicher';
 import { projektId } from './projekt';
 import { handy } from './unterbau/geraet';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
+import { textVon as t } from '../kern/werttext';
 
 type Wo = { projekt?: string; anschrift?: string; punkt?: { e: number; n: number } };
 type Punkt = { e: number; n: number };
-const t = (v: unknown) => String(v ?? '').trim();
 const anschrift = (w: Record<string, unknown>) => [t(w.strasse), [t(w.plz), t(w.ort)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 
 // Lage der Baustellen: einmal je Sitzung erfragt (der Server fragt den Ortsdienst und merkt sich die Antwort)

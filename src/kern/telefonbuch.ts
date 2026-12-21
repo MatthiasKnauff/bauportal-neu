@@ -6,13 +6,13 @@
 // lieber kein Name als ein falscher.
 import { ziffern } from './aehnlich';
 import { xmlText as xml } from './xml';
+import { textVon as t } from './werttext';
 
 export interface KontaktZeile { id: string; name: string; ansprechpartner?: string | null; telefon?: string | null; mobil?: string | null }
 export interface WegZeile { kontakt: string; art: string; wert?: string | null; bezeichnung?: string | null; telefon?: string | null; mobil?: string | null }
 /** Eine Person oder Firma mit ihren Nummern – so steht sie im Verzeichnis des Telefons. `stamm`: Nummer ohne Durchwahl. */
 export interface BuchEintrag { name: string; firma: string; person: boolean; nummern: { nummer: string; art: string; ziffern: string; stamm: string }[] }
 
-const t = (x: unknown) => String(x ?? '').trim();
 const mitFirma = (person: string, firma: string) => (person && person !== firma ? `${person} (${firma})` : firma);
 
 /** Ortsvorwahl aus einer Nummer wie „0201 777861“ oder „0201/777861“ (der Teil vor dem ersten Trenner); leer, wenn keiner da ist. */

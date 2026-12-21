@@ -3,6 +3,7 @@
 // steht dafür {signatur}; die HTML-Fassung setzt der Versand ein, wenn die Person eine hat (server/versand.ts).
 import type { Werte } from './modell';
 import { xmlText as esc } from './xml';
+import { textVon as s } from './werttext';
 
 export const SIGNATUR_STANDARD = '{name}\n{funktion}\n{buero}\n{buero_strasse}, {buero_ort}\nTel. {telefon} · {email}\n{buero_web}';
 export const SIGNATUR_PLATZHALTER: Record<string, string> = {
@@ -11,7 +12,6 @@ export const SIGNATUR_PLATZHALTER: Record<string, string> = {
   buero_email: 'E-Mail des Büros', buero_web: 'Internetseite des Büros',
 };
 
-const s = (v: unknown) => String(v ?? '').trim();
 /** Die Werte der Platzhalter für eine Benutzer:in. */
 export function signaturWerte(b: Werte | undefined, buero: Werte | undefined): Record<string, string> {
   const name = s(b?.name), teile = name.split(/\s+/);

@@ -1,3 +1,4 @@
+import { textVon as t } from '../../kern/werttext';
 // Zentraler Eingang (Entwurf „Post & Vorgänge neu“, entschieden 11.12.2026): alles, was Bieter:innen, Firmen und Bauherr:innen online
 // einreichen – Angebot, Rechnung, Nachtrag, Bieterfrage, Bitte um Fristverlängerung, Unterlagen, Antwort zum Vergabevorschlag. Es liegt
 // ohnehin als Eingang vor (kern_partner_eingang, server/partnereingang.ts); hier wird daraus die eine Zeile, die das Büro liest – für den
@@ -9,7 +10,6 @@ export interface OnlineEingang { id: string; zeit: string; art: string; wort: st
 
 /** Arten, die das Büro lesen will – „geöffnet“ und „Passwort vergessen“ sind keine Nachrichten. */
 export const ONLINE_ARTEN = ['angebot', 'rechnung', 'nachtrag', 'frage', 'verlaengerung', 'datei', 'vergabe'];
-const t = (x: unknown) => String(x ?? '').trim();
 const geld = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? `${x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : '');
 const kurz = (s: string, n = 140) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 

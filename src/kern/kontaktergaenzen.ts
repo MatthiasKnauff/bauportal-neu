@@ -7,6 +7,7 @@
 // Reine Rechnung: läuft im Browser und in Tests gleich.
 import type { KontaktVorschlag } from './kontaktlesen';
 import type { Werte } from './modell';
+import { textVon as s } from './werttext';
 
 export const ERGAENZ_FELDER = ['ansprechpartner', 'funktion', 'strasse', 'plz', 'ort', 'telefon', 'mobil', 'email', 'web', 'notiz'] as const;
 export type ErgaenzFeld = typeof ERGAENZ_FELDER[number];
@@ -23,7 +24,6 @@ export interface Ergaenzung {
   rest: string[];                                          // nicht zugeordnet
 }
 
-const s = (x: unknown) => String(x ?? '').trim();
 const gleich = (a: string, b: string, feld: string) => (feld === 'telefon' || feld === 'mobil' ? a.replace(/\D/g, '') === b.replace(/\D/g, '') : a.toLowerCase() === b.toLowerCase());
 
 /** Was der Text am Kontakt ändert. vorhandeneWege: schon eingetragene weitere Nummern und E-Mails (damit nichts doppelt kommt). */

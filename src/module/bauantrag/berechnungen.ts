@@ -5,9 +5,9 @@
 // und das Grundstück des Projekts. Was fehlt, steht als Hinweis dabei – nichts wird geschätzt.
 import type { Druckquelle, DruckTabelle } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
+import { textVon as s } from '../../kern/werttext';
 
 const n = (v: unknown): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
-const s = (v: unknown) => String(v ?? '').trim();
 const z2 = (v: number) => v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const z3 = (v: number) => v.toLocaleString('de-DE', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const summe = (a: number[]) => a.reduce((x, y) => x + y, 0);
