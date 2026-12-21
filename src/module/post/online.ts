@@ -1,8 +1,8 @@
-import { textVon as t } from '../../kern/werttext';
 // Zentraler Eingang (Entwurf „Post & Vorgänge neu“, entschieden 11.12.2026): alles, was Bieter:innen, Firmen und Bauherr:innen online
 // einreichen – Angebot, Rechnung, Nachtrag, Bieterfrage, Bitte um Fristverlängerung, Unterlagen, Antwort zum Vergabevorschlag. Es liegt
 // ohnehin als Eingang vor (kern_partner_eingang, server/partnereingang.ts); hier wird daraus die eine Zeile, die das Büro liest – für den
 // Reiter „Nachrichten“ am LV und die Chronik. Reine Rechnung, im Server und in den Tests gleich.
+import { textVon as t } from '../../kern/werttext';
 
 export interface OnlineRoh { id: string; zeit: string; art: string; daten: Record<string, unknown>; projekt: string; lv: string | null; von: string; kontakt: string | null; gesehen: boolean }
 export interface OnlineEingang { id: string; zeit: string; art: string; wort: string; titel: string; text: string; projekt: string; lv: string | null; von: string; kontakt: string | null; gesehen: boolean;
