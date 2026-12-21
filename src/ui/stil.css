@@ -2577,6 +2577,9 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .zutun-kopf { display: flex; align-items: baseline; gap: calc(12 * var(--px)); width: 100%; background: none; border: 0; padding: 0 0 calc(4 * var(--px)); cursor: pointer; color: inherit; font: inherit; text-align: left; }
 .zutun-kopf h2 { margin: 0; font-size: calc(17 * var(--px)); }
 .suche-erledigen { display: inline-block; margin-right: calc(6 * var(--px)); padding: 0 calc(5 * var(--px)); border-radius: calc(4 * var(--px)); font-size: .78em; font-weight: 600; background: var(--akzent-hell); color: var(--akzent); }
+/* Bauportal per Text steuern (KI-Zeile in der Suche): Vorschlag mit Erklärung und Ausführen/Verwerfen */
+.steuern-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--px)); margin-top: calc(4 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(6 * var(--px)); background: var(--flaeche); cursor: default; }
+.steuern-vorschlag > span { flex: 1 1 200px; }
 /* Wiki: Stand der Prüfung */
 .wiki-pruefung { display: flex; flex-wrap: wrap; align-items: center; gap: calc(10 * var(--px)); }
 .wiki-stand { font-weight: 600; } .wiki-stand.offen { color: #8a5300; } .wiki-stand.gut { color: var(--gut); }
@@ -4002,3 +4005,8 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .ba-rechnung tr.ba-titel td { font-weight: 600; padding-top: calc(10 * var(--px)); color: var(--text-still); }
 .ba-rechnung tr.ba-hinweis td { color: var(--text-still); font-size: calc(12 * var(--px)); border-bottom: none; padding-top: 0; }
 .ba-hinweise { margin: calc(10 * var(--px)) 0 0; padding-left: calc(18 * var(--px)); color: #b7791f; font-size: calc(13 * var(--px)); } .ba-hinweise li { margin: calc(2 * var(--px)) 0; }
+
+/* Gebäudemodell-Assistent: Unterlagen auswerten (KI-Schicht, 21.12.2026) */
+.as-unterlagen .reihe { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--px)); margin: calc(6 * var(--px)) 0; }
+.as-unterlage { padding: calc(2 * var(--px)) calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(12 * var(--px)); font-size: .9em; }
+.as-fundstelle { grid-column: 1 / -1; margin-top: calc(-6 * var(--px)); }

@@ -8,6 +8,8 @@ import { objektname, sicht } from './unterbau/abgleich';
 import { darf, darfBereich, zustand } from './unterbau/api';
 import { anzeige } from './baukasten/feld';
 import { Dialog } from './baukasten/dialog';
+import { Steuern, type Steuerung } from './steuern';
+import { kiAn } from './baukasten/ki';
 
 /** Seite einer App (auch Einstellungen): aus dem Beipackzettel – Titel, Abschnitt, Hilfe; bei Einstellungsobjekten die Felder. */
 export interface Seite { modul: string; ansicht: string; titel: string; unter: string; worte: string; stelle?: string }
@@ -18,6 +20,7 @@ export interface Treffer { modul: Beipackzettel; ansicht: string; m: ObjektModel
 export interface Befehl { titel: string; unter: string; tun: () => void }
 
 export function Suche(p: { onTreffer: (t: Treffer) => void; onZu: () => void; seiten: Seite[]; onSeite: (s: Seite) => void; erledigen?: (text: string) => Befehl[] }) {
+  let kiEnter: () => void = () => {};
   const [text, setText] = createSignal('');
   const [zeiger, setZeiger] = createSignal(0);
   let feld!: HTMLInputElement;
@@ -57,9 +60,13 @@ export function Suche(p: { onTreffer: (t: Treffer) => void; onZu: () => void; se
     return p.seiten.filter((x) => worte.every((w) => x.worte.includes(w))).slice(0, 8);
   });
   const befehle = createMemo(() => (text().trim().length >= 2 ? p.erledigen?.(text()) ?? [] : []));
-  type Zeile = { befehl?: Befehl; seite?: Seite; t?: Treffer };
-  const alle = createMemo((): Zeile[] => [...befehle().map((b) => ({ befehl: b })), ...seiten().map((x) => ({ seite: x })), ...treffer().map((t) => ({ t }))]);
-  const waehlen = (x?: Zeile) => { if (x?.befehl) { p.onZu(); x.befehl.tun(); } else if (x?.seite) { p.onSeite(x.seite); p.onZu(); } else if (x?.t) { p.onTreffer(x.t); p.onZu(); } };
+  type Zeile = { befehl?: Befehl; seite?: Seite; t?: Treffer; ki?: true };
+  // KI-Zeile (Bauportal per Text steuern) am Ende – nur mit KI-Modus und wenn es nach einem Satz aussieht (mindestens zwei Wörter)
+  const kiZeile = () => kiAn() && text().trim().split(/\s+/).length >= 2;
+  const alle = createMemo((): Zeile[] => [...befehle().map((b) => ({ befehl: b })), ...seiten().map((x) => ({ seite: x })), ...treffer().map((t) => ({ t })), ...(kiZeile() ? [{ ki: true as const }] : [])]);
+  const steuerung: Steuerung = { seiten: p.seiten, onSeite: (s) => { p.onSeite(s); p.onZu(); },
+    oeffneProjekt: (id) => { const o = orte().get('projekt'); if (o) { p.onTreffer({ ...o, id, titel: '', unter: '', projekt: id, version: null }); p.onZu(); } } };
+  const waehlen = (x?: Zeile) => { if (x?.ki) kiEnter(); else if (x?.befehl) { p.onZu(); x.befehl.tun(); } else if (x?.seite) { p.onSeite(x.seite); p.onZu(); } else if (x?.t) { p.onTreffer(x.t); p.onZu(); } };
   return (
     <Dialog titel="Suche über alles" onAbbrechen={p.onZu} knoepfe={<button class="knopf" onClick={p.onZu}>Schließen</button>}>
       <input ref={feld} class="suche suche-alles" type="search" placeholder="Projekt, Firma, Bericht, Leistung, Einstellung …" value={text()} aria-label="Suchen in allen Apps"
@@ -71,7 +78,7 @@ export function Suche(p: { onTreffer: (t: Treffer) => void; onZu: () => void; se
         }} />
       <Show when={text().trim().length >= 2} fallback={<p class="still-text klein-text">Gesucht wird in allem, was du sehen darfst – auch ohne Verbindung. Pfeiltasten und Enter öffnen den Treffer.</p>}>
         <ul class="suche-treffer" role="listbox">
-          <For each={alle()} fallback={<li class="still-text">Nichts gefunden.</li>}>{(x, i) => (
+          <For each={alle()} fallback={<li class="still-text">Nichts gefunden.</li>}>{(x, i) => x.ki ? <Steuern satz={text().trim()} s={steuerung} onZu={p.onZu} gewaehlt={i() === zeiger()} onWaehlen={() => setZeiger(i())} onEnter={(f) => { kiEnter = f; }} /> : (
             <li role="option" aria-selected={i() === zeiger()} classList={{ an: i() === zeiger(), seite: !!x.seite, befehl: !!x.befehl }} onMouseEnter={() => setZeiger(i())} onClick={() => waehlen(x)}>
               <strong>{x.befehl ? <><span class="suche-erledigen">Erledigen</span>{x.befehl.titel}</> : x.seite?.titel ?? x.t!.titel}</strong><span class="still-text klein-text">{x.befehl?.unter ?? (x.seite ? x.seite.unter : x.t!.unter)}</span>
             </li>

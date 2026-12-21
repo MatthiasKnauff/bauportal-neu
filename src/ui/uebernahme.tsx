@@ -14,6 +14,8 @@ import { spaltenZiehbar } from './baukasten/spalten';
 
 import type { Vorschau } from '../kern/antworten';
 import { reichtFuer } from '../module/gebaeudemodell/hausregeln';
+import { kiAn, kiFragenJson } from './baukasten/ki';
+import { DOKUMENTE, ocrText, vorschlagAus } from './dateilesen';
 export type { Vorschau };
 
 interface Quelle { titel: string; wartetext: string; fertig: string; zurueck?: () => void; danach?: () => void }
@@ -47,13 +49,13 @@ export function gaebDatei(projekt: string, lv: string | undefined, datei: File):
 const FRAGEN = ['Gebäude', 'Größe', 'Bauweise', 'Technik und Ausbau', 'Baustelle', 'Bestand'];
 const NEU = '';
 const [fragen, setFragen] = createSignal<{ projekt: string; version: string } | null>(null);
-const [antworten, setAntworten] = createStore<{ gebaeude: string; werte: Werte }>({ gebaeude: NEU, werte: {} });
+const [antworten, setAntworten] = createStore<{ gebaeude: string; werte: Werte; ki: Record<string, string> }>({ gebaeude: NEU, werte: {}, ki: {} });
 
 const vorhandene = (version: string) => Object.values(sicht.gebaeude ?? {}).filter((z) => !z.geloescht && z.werte.version === version);
 function laden(gebaeude: string): void {
   const m = modell('gebaeude');
   const z = gebaeude ? sicht.gebaeude?.[gebaeude] : undefined;
-  setAntworten({ gebaeude, werte: Object.fromEntries(m.felder.filter((f) => FRAGEN.includes(f.gruppe ?? '')).map((f) => [f.name, z ? (unwrap(z).werte[f.name] ?? leerwert(f)) : leerwert(f)])) });
+  setAntworten({ gebaeude, werte: Object.fromEntries(m.felder.filter((f) => FRAGEN.includes(f.gruppe ?? '')).map((f) => [f.name, z ? (unwrap(z).werte[f.name] ?? leerwert(f)) : leerwert(f)])), ki: {} });
 }
 
 export function assistentStarten(projekt: string, version: string): void {
@@ -77,8 +79,8 @@ function AssistentFenster(p: { projekt: string; version: string }) {
       for (const f of m.felder) setFehler(f.name, e.felder[f.name]);
     }
   };
-  const antwort = (name: string, w: Wert) => {
-    setAntworten('werte', name, w);
+  const antwort = (name: string, w: Wert, vonKi?: string) => {
+    setAntworten('werte', name, w); setAntworten('ki', name, vonKi ?? '');
     const werte = { ...antworten.werte, [name]: w };
     for (const f of m.felder) {
       if (!(f.name in antworten.werte) || f.name === name) continue;
@@ -87,6 +89,39 @@ function AssistentFenster(p: { projekt: string; version: string }) {
       if (!gilt(f, werte, m)) { setAntworten('werte', f.name, leerwert(f)); continue; }   // die Frage fällt weg
       if (f.optionen && f.art !== 'mehrfach') { const o = f.optionen.find((x) => x.wert === String(alt)); if (o?.wenn && !gilt({ ...f, wenn: o.wenn }, werte, m)) setAntworten('werte', f.name, ''); }   // die Antwort fällt weg
     }
+  };
+  // KI-Schicht (21.12.2026): Unterlagen auswerten – Bauakte, Baubeschreibung, Schriftverkehr, Mails (Dateien oder eingefügter Text) → die KI
+  // beantwortet die Fragen des Assistenten daraus, jede Antwort trägt die Marke „von der KI“ mit Fundstelle; geändert gilt sie als eingegeben.
+  const [unterlagen, setUnterlagen] = createSignal<{ name: string; text: string }[]>([]), [eingefuegt, setEingefuegt] = createSignal(''), [liest, setLiest] = createSignal<'' | 'datei' | 'ki'>('');
+  const [gelesen, setGelesen] = createSignal('');
+  const dateienLesen = () => dateiWaehlen(DOKUMENTE, async (f: File) => {
+    setLiest('datei');
+    try { const g = await vorschlagAus(f); if (g) setUnterlagen((u) => [...u, { name: `${f.name}${g.ocr ? ` (${ocrText(g)})` : ''}`, text: g.zeilen.map((z) => z.text).join('\n') }]); }
+    finally { setLiest(''); }
+  }, { mehrere: true });
+  const fragenText = () => m.felder.filter((f) => f.name in antworten.werte && f.name !== 'name' && gilt(f, antworten.werte, m)).map((f) =>
+    `${f.name} | ${f.titel} | ${f.art}${f.optionen ? ' | ' + f.optionen.map((o) => `${o.wert}: ${o.titel}`).join(', ') : f.einheit ? ` | ${f.einheit}` : ''}`).join('\n');
+  const auswerten = async () => {
+    const teile = [...unterlagen(), ...(eingefuegt().trim() ? [{ name: 'Eingefügter Text', text: eingefuegt().trim() }] : [])];
+    if (!teile.length) return;
+    setLiest('ki');
+    try {
+      const text = [`Fragen (Kennung | Frage | Art | Antworten oder Einheit):`, fragenText(), '', ...teile.map((t) => `Unterlage „${t.name}“:\n${t.text}`)].join('\n').slice(0, 20000);
+      const j = await kiFragenJson<{ antworten?: { feld?: string; wert?: unknown; p?: number; fundstelle?: string }[] }>('gebaeude_lesen', text, { projekt: p.projekt });
+      if (!j) return;
+      let n = 0;
+      for (const a of j.antworten ?? []) {
+        const f = m.felder.find((x) => x.name === a.feld && x.name in antworten.werte); if (!f || a.wert == null || a.wert === '') continue;
+        let w: Wert;
+        if (f.art === 'mehrfach') { const k = String(a.wert).split(',').map((x) => x.trim()).filter((x) => f.optionen?.some((o) => o.wert === x)); if (!k.length) continue; w = k.join(','); }
+        else if (f.optionen) { const o = f.optionen.find((o) => o.wert === String(a.wert).trim() || o.titel.toLowerCase() === String(a.wert).trim().toLowerCase()); if (!o) continue; w = o.wert; }
+        else if (f.art === 'zahl') { const z = Number(String(a.wert).replace(',', '.')); if (!Number.isFinite(z)) continue; w = z; }
+        else if (f.art === 'ja_nein') w = a.wert === true || a.wert === 'true' || a.wert === 'ja';
+        else w = String(a.wert).trim();
+        antwort(f.name, w, `${String(a.fundstelle ?? '').trim() || 'aus den Unterlagen'}${a.p != null ? ` · ${Math.round(Number(a.p) * 100)} %` : ''}`); n++;
+      }
+      setGelesen(n ? `${n} ${n === 1 ? 'Antwort' : 'Antworten'} aus ${teile.length} ${teile.length === 1 ? 'Unterlage' : 'Unterlagen'} vorausgefüllt – bitte prüfen.` : 'Die KI hat in den Unterlagen nichts zu den Fragen gefunden.');
+    } finally { setLiest(''); }
   };
   return (
     <Dialog titel="Assistent – Angaben zum Gebäude" breit onAbbrechen={() => setFragen(null)}
@@ -101,14 +136,29 @@ function AssistentFenster(p: { projekt: string; version: string }) {
         <FeldEingabe feld={{ name: 'gebaeude', titel: 'Für welches Gebäude?', art: 'auswahl', alsListe: true, optionen: [...vorhandene(p.version).map((z) => ({ wert: z.id, titel: String(z.werte.name ?? '') })), { wert: NEU, titel: '+ neues Gebäude' }] }}
           wert={antworten.gebaeude} onWert={(w) => laden(String(w ?? NEU))} />
       </Show>
+      <Show when={kiAn(p.projekt)}>
+        <fieldset class="fragen as-unterlagen"><legend>Unterlagen auswerten</legend>
+          <p class="still-text klein-text">Alte Bauakte, Baubeschreibung, Schriftverkehr oder Mails – die KI liest sie und füllt die Fragen unten vor, mit Fundstelle. Jede Antwort bleibt ein Vorschlag, bis du sie prüfst.</p>
+          <div class="reihe">
+            <button type="button" class="knopf" disabled={!!liest()} onClick={dateienLesen}>Dateien wählen …</button>
+            <For each={unterlagen()}>{(u, i) => <span class="as-unterlage">{u.name} <button type="button" class="verweis-knopf" aria-label={`${u.name} entfernen`} onClick={() => setUnterlagen((x) => x.filter((_, k) => k !== i()))}>×</button></span>}</For>
+          </div>
+          <FeldEingabe sofort ohneKi feld={{ name: 'eingefuegt', titel: 'Oder Text einfügen (z. B. eine Mail)', art: 'langtext', zeilen: 3 }} wert={eingefuegt()} onWert={(w) => setEingefuegt(String(w ?? ''))} />
+          <div class="reihe">
+            <button type="button" class="knopf haupt" disabled={!!liest() || (!unterlagen().length && !eingefuegt().trim())} onClick={() => void auswerten()}>{liest() === 'ki' ? 'Die KI liest …' : liest() === 'datei' ? 'Datei wird gelesen …' : 'Auswerten'}</button>
+            <Show when={gelesen()}><span class="still-text klein-text">{gelesen()}</span></Show>
+          </div>
+        </fieldset>
+      </Show>
       {/* Hierarchie (20.12.2026): Eine Antwort, die eine spätere Frage oder Antwort ausschließt, leert sie – so bleibt nichts Unsichtbares stehen,
           und die Hausregeln rechnen dafür mit ihrer Vorgabe. Die Regeln stehen im Beipackzettel (Stellschraube „wenn“ an Feld und Option). */}
       <For each={gruppen(m, antworten.werte).filter((g) => FRAGEN.includes(g.titel))}>{(g) => (
         <fieldset class="fragen"><legend>{g.titel}</legend>
           <div class="raster">
-            <For each={g.felder.filter((f) => f.name in antworten.werte)}>{(f) => (
-              <FeldEingabe feld={f.name === 'name' ? { ...f, pflicht: false } : f} wert={antworten.werte[f.name] ?? null} fehler={fehler[f.name]} sofort zusammenhang={antworten.werte} onWert={(w) => antwort(f.name, w)} />
-            )}</For>
+            <For each={g.felder.filter((f) => f.name in antworten.werte)}>{(f) => (<>
+              <FeldEingabe feld={f.name === 'name' ? { ...f, pflicht: false } : f} wert={antworten.werte[f.name] ?? null} fehler={fehler[f.name]} sofort zusammenhang={antworten.werte} herkunft={antworten.ki[f.name] ? 'ki' : undefined} onWert={(w) => antwort(f.name, w)} />
+              <Show when={antworten.ki[f.name]}><span class="as-fundstelle still-text klein-text">{antworten.ki[f.name]}</span></Show>
+            </>)}</For>
           </div>
         </fieldset>
       )}</For>
