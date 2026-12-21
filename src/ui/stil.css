@@ -4010,3 +4010,6 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .as-unterlagen .reihe { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--px)); margin: calc(6 * var(--px)) 0; }
 .as-unterlage { padding: calc(2 * var(--px)) calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(12 * var(--px)); font-size: .9em; }
 .as-fundstelle { grid-column: 1 / -1; margin-top: calc(-6 * var(--px)); }
+
+/* Gebäudemodell: Assistent und Plan auch links unter der Version und in der Gebäudekarte (21.12.2026) */
+.modell-wege { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin: calc(6 * var(--px)) 0; }

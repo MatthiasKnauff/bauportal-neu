@@ -55,7 +55,11 @@ const vorhandene = (version: string) => Object.values(sicht.gebaeude ?? {}).filt
 function laden(gebaeude: string): void {
   const m = modell('gebaeude');
   const z = gebaeude ? sicht.gebaeude?.[gebaeude] : undefined;
-  setAntworten({ gebaeude, werte: Object.fromEntries(m.felder.filter((f) => FRAGEN.includes(f.gruppe ?? '')).map((f) => [f.name, z ? (unwrap(z).werte[f.name] ?? leerwert(f)) : leerwert(f)])), ki: {} });
+  // Was die Schätzung selbst ans Gebäude geschrieben hat (BGF, Herkunft „geschätzt“), kommt nicht als Antwort zurück – sonst rechnete der
+  // nächste Durchlauf mit der alten BGF statt mit der Wohnfläche (Fehler 21.12.2026: Bodenplatte 740 m² statt 556 m²)
+  const r = z ? unwrap(z) : undefined;
+  const eingegeben = (name: string) => r && r.herkunft?.[name] !== 'geschaetzt';
+  setAntworten({ gebaeude, werte: Object.fromEntries(m.felder.filter((f) => FRAGEN.includes(f.gruppe ?? '')).map((f) => [f.name, r && eingegeben(f.name) ? (r.werte[f.name] ?? leerwert(f)) : leerwert(f)])), ki: {} });
 }
 
 export function assistentStarten(projekt: string, version: string): void {

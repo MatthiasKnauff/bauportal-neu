@@ -526,7 +526,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     ...(o === 'gebaeude' ? {
       // nur zwei Wege (20.12.2026): Plan einlesen oder Assistent – kein „Neu“/„Von Hand anlegen“; ohne Größe legt der Assistent nur das Gebäude an
       ohneNeu: true,
-      kartenZusatz: (z: Zeile) => <><Kostenrahmen gebaeude={z} /><GebaeudeTeile gebaeude={z} /></>,
+      kartenZusatz: (z: Zeile) => <><ModellWege projekt={String(z.werte.projekt)} version={String(z.werte.version)} /><Kostenrahmen gebaeude={z} /><GebaeudeTeile gebaeude={z} /></>,
       // ohne Gebäude: wie im bisherigen Bauportal fragen, wie man beginnen will
       leer: (z: Record<string, string | number | boolean | null>) => (
         <LeereSeite mitte titel="Noch kein Gebäude in diesem Projekt">
@@ -861,6 +861,14 @@ export function sichtbar(a: Ansicht): boolean {
 // Ansicht, die zum oben gewählten Projekt gehört – bei Modulen mit Versionen zusätzlich zur gewählten Version.
 /** Links oben über den Ansichten einer App, in allen ihren Ansichten gleich (Ausschreibung: die Suche wie bisher). */
 const LINKS_OBEN: Record<string, () => JSX.Element> = { ava: AvaSuche };
+/** Gebäudemodell (Wunsch 21.12.2026): die beiden Wege zum Modell – Assistent und Plan – auch links unter der Version und in der Gebäudekarte, nicht nur in der Menüleiste. */
+function ModellWege(p: { projekt: string; version: string; klein?: boolean }): JSX.Element {
+  return <Show when={darf('bauteil', 'schreiben')}><div class="reihe modell-wege">
+    <button type="button" class="knopf" classList={{ klein: p.klein }} onClick={() => assistentStarten(p.projekt, p.version)}>Assistent …</button>
+    <button type="button" class="knopf" classList={{ klein: p.klein }} onClick={() => ifcEinlesen(p.projekt, p.version)}>Plan einlesen (IFC) …</button>
+  </div></Show>;
+}
+const UNTER_VERSION: Record<string, (projekt: string, version: string) => JSX.Element> = { gebaeudemodell: (projekt, version) => <ModellWege klein projekt={projekt} version={version} /> };
 
 function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   const m = modell(p.ansicht.objekt!);
@@ -884,7 +892,7 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   };
   // Versionen links oben in der Gliederung (wie im bisherigen Bauportal); die Dialoge hängen einmal an der Seite
   const appOben = LINKS_OBEN[p.modul.id];
-  const linksOben = () => <>{appOben?.()}{versionen_?.Wahl()}</>;
+  const linksOben = () => <>{appOben?.()}{versionen_?.Wahl()}{aktiv() && UNTER_VERSION[p.modul.id]?.(projekt()!.id, aktiv()!.id)}</>;
   const versionen_ = bereich ? versionenBauen({
     get titel() { return bereich!.titel; }, get versionen() { return versionen(); }, get aktiv() { return aktiv()?.id ?? null; },
     wege: bereich.wege, get darfAendern() { return darf('version', 'schreiben'); }, vorlagen,

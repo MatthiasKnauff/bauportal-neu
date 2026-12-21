@@ -34,5 +34,19 @@ await as2.getByRole('button', { name: 'Vorschau' }).click();
 const vs2 = a.getByRole('dialog', { name: /Vorschau/ });
 ok(await vs2.getByText(/Gebäudeteil angelegt/).waitFor({ timeout: 8000 }).then(() => true, () => false), 'Anbau: Gebäudeteil wird angelegt');
 await vs2.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(1500);
+
+// Zweiter Durchlauf (Fehler 21.12.2026): die vom ersten Durchlauf geschätzte BGF darf nicht als Antwort zurückkommen – sonst rechnet er
+// mit der alten BGF statt mit der Wohnfläche (Bodenplatte 740 statt 556 m²). Dazu: Assistent und Plan auch links unter der Version und in der Gebäudekarte.
+ok(await a.locator('.modell-wege').first().getByRole('button', { name: 'Assistent …' }).count() === 1, 'Assistent-Knopf links unter der Version');
+await a.locator('.modell-wege').first().getByRole('button', { name: 'Assistent …' }).click();
+const as3 = a.getByRole('dialog', { name: /Assistent/ }); await as3.waitFor();
+ok(await as3.getByLabel(/Brutto-Grundfläche/).inputValue() === '', 'geschätzte BGF kommt nicht als Antwort zurück');
+ok(await as3.getByLabel(/Wohn-\/Nutzfläche/).inputValue() === '120', 'eingegebene Wohnfläche bleibt');
+await as3.getByLabel(/Wohn-\/Nutzfläche/).fill('800'); await as3.getByLabel(/Geschosse/).fill('2');
+await as3.getByRole('button', { name: 'Vorschau' }).click(); const vs3 = a.getByRole('dialog', { name: /Vorschau/ }); await vs3.getByRole('button', { name: 'Übernehmen' }).waitFor({ timeout: 8000 });
+const t3 = await vs3.innerText();
+ok(/Rechteck 29,3 × 19,5 m/.test(t3), 'Grundfläche aus Wohnfläche und zwei Geschossen (800 / 0,7 / 2 = 571,4 m² = 29,3 × 19,5)');
+ok(!/Geschosszahl offen/.test(t3), 'keine Annahme „Geschosszahl offen“');
+await vs3.getByRole('button', { name: 'Abbrechen' }).click();
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();
