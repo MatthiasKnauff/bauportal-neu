@@ -1,14 +1,15 @@
 // Übernahme – ein Fenster für alle Quellen: IFC-Datei, Assistent oder Katalog → Vorschau, was sich ändern
 // würde → Übernehmen. Nichts ändert sich ohne Bestätigung; die Übernahme ist ein Vorgang (alles oder nichts).
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createSignal, type JSX } from 'solid-js';
+import type { Zeile } from '../kern/befehl';
 import { createStore, unwrap } from 'solid-js/store';
 import { Eingabefehler, gilt, leerwert, pruefeWerte, type Wert, type Werte } from '../kern/modell';
-import { sicht } from './unterbau/abgleich';
+import { lebende, sicht } from './unterbau/abgleich';
 import { modell, ruf } from './unterbau/api';
 import { gruppen } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
-import { hinweis } from './unterbau/meldungen';
+import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { spaltenZiehbar } from './baukasten/spalten';
 
@@ -16,6 +17,9 @@ import type { Vorschau } from '../kern/antworten';
 import { reichtFuer } from '../module/gebaeudemodell/hausregeln';
 import { kiAn, kiFragenJson } from './baukasten/ki';
 import { DOKUMENTE, ocrText, vorschlagAus } from './dateilesen';
+import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
+import { mitProjektordner } from './projekt';
+import { zeitBerlin } from '../kern/datum';
 export type { Vorschau };
 
 interface Quelle { titel: string; wartetext: string; fertig: string; zurueck?: () => void; danach?: () => void }
@@ -98,11 +102,27 @@ function AssistentFenster(p: { projekt: string; version: string }) {
   // beantwortet die Fragen des Assistenten daraus, jede Antwort trägt die Marke „von der KI“ mit Fundstelle; geändert gilt sie als eingegeben.
   const [unterlagen, setUnterlagen] = createSignal<{ name: string; text: string }[]>([]), [eingefuegt, setEingefuegt] = createSignal(''), [liest, setLiest] = createSignal<'' | 'datei' | 'ki'>('');
   const [gelesen, setGelesen] = createSignal('');
-  const dateienLesen = () => dateiWaehlen(DOKUMENTE, async (f: File) => {
+  const dateiLesen = async (f: File) => {
     setLiest('datei');
     try { const g = await vorschlagAus(f); if (g) setUnterlagen((u) => [...u, { name: `${f.name}${g.ocr ? ` (${ocrText(g)})` : ''}`, text: g.zeilen.map((z) => z.text).join('\n') }]); }
     finally { setLiest(''); }
-  }, { mehrere: true });
+  };
+  const dateienLesen = () => dateiWaehlen(DOKUMENTE, dateiLesen, { mehrere: true });
+  // aus dem Projektordner (Baustein ProjektDateiWahl): die Datei bleibt, wo sie ist – gelesen wird eine Kopie
+  const [ausOrdner, setAusOrdner] = createSignal(false);
+  const ordnerGewaehlt = async (l: Gewaehlt[]) => {
+    setAusOrdner(false);
+    for (const { pfad } of l) {
+      try { const r = await fetch(`/api/ablage/datei?projekt=${p.projekt}&pfad=${encodeURIComponent(pfad)}`); if (!r.ok) throw new Error(`„${pfad}“ ließ sich nicht laden.`);
+        await dateiLesen(new File([await r.blob()], pfad.split('/').pop() ?? pfad)); }
+      catch (e) { fehlerMelden(e); }
+    }
+  };
+  // Mails des Projekts aus dem Posteingang: anhaken, der Text (Betreff, Absender, Vorschau) geht als Unterlage mit
+  const [ausMails, setAusMails] = createSignal(false);
+  const mails = () => lebende('eingang').filter((z) => z.werte.projekt === p.projekt).sort((a, b) => String(b.werte.zeit ?? '').localeCompare(String(a.werte.zeit ?? '')));
+  const mailDazu = (z: Zeile) => setUnterlagen((u) => [...u, { name: `Mail „${String(z.werte.betreff ?? '')}“ (${String(z.werte.von_name ?? z.werte.von ?? '')}, ${zeitBerlin(String(z.werte.zeit ?? ''))})`,
+    text: `Betreff: ${String(z.werte.betreff ?? '')}\nVon: ${String(z.werte.von_name ?? '')} ${String(z.werte.von ?? '')}\nEingang: ${zeitBerlin(String(z.werte.zeit ?? ''))}\n\n${String(z.werte.vorschau ?? '')}` }]);
   const fragenText = () => m.felder.filter((f) => f.name in antworten.werte && f.name !== 'name' && gilt(f, antworten.werte, m)).map((f) =>
     `${f.name} | ${f.titel} | ${f.art}${f.optionen ? ' | ' + f.optionen.map((o) => `${o.wert}: ${o.titel}`).join(', ') : f.einheit ? ` | ${f.einheit}` : ''}`).join('\n');
   const auswerten = async () => {
@@ -144,7 +164,9 @@ function AssistentFenster(p: { projekt: string; version: string }) {
         <fieldset class="fragen as-unterlagen"><legend>Unterlagen auswerten</legend>
           <p class="still-text klein-text">Alte Bauakte, Baubeschreibung, Schriftverkehr oder Mails – die KI liest sie und füllt die Fragen unten vor, mit Fundstelle. Jede Antwort bleibt ein Vorschlag, bis du sie prüfst.</p>
           <div class="reihe">
-            <button type="button" class="knopf" disabled={!!liest()} onClick={dateienLesen}>Dateien wählen …</button>
+            <button type="button" class="knopf" disabled={!!liest()} onClick={dateienLesen}>Vom Rechner …</button>
+            <button type="button" class="knopf" disabled={!!liest() || !mitProjektordner(p.projekt)} title={mitProjektordner(p.projekt) ? 'Dateien aus dem Projektordner – sie bleiben, wo sie sind' : 'Dieses Projekt hat noch keinen Projektordner'} onClick={() => setAusOrdner(true)}>Aus dem Projektordner …</button>
+            <button type="button" class="knopf" disabled={!!liest() || !mails().length} title={mails().length ? 'Mails dieses Projekts aus dem Posteingang' : 'Im Posteingang ist diesem Projekt noch keine Mail zugeordnet'} onClick={() => setAusMails(true)}>Aus dem Posteingang …</button>
             <For each={unterlagen()}>{(u, i) => <span class="as-unterlage">{u.name} <button type="button" class="verweis-knopf" aria-label={`${u.name} entfernen`} onClick={() => setUnterlagen((x) => x.filter((_, k) => k !== i()))}>×</button></span>}</For>
           </div>
           <FeldEingabe sofort ohneKi feld={{ name: 'eingefuegt', titel: 'Oder Text einfügen (z. B. eine Mail)', art: 'langtext', zeilen: 3 }} wert={eingefuegt()} onWert={(w) => setEingefuegt(String(w ?? ''))} />
@@ -153,6 +175,8 @@ function AssistentFenster(p: { projekt: string; version: string }) {
             <Show when={gelesen()}><span class="still-text klein-text">{gelesen()}</span></Show>
           </div>
         </fieldset>
+        <Show when={ausOrdner()}><ProjektDateiWahl projekt={p.projekt} titel="Unterlagen aus dem Projektordner" mehrere onWahl={(l) => void ordnerGewaehlt(l)} onZu={() => setAusOrdner(false)} /></Show>
+        <Show when={ausMails()}><MailWahl mails={mails()} onWahl={(l) => { setAusMails(false); l.forEach(mailDazu); }} onZu={() => setAusMails(false)} /></Show>
       </Show>
       {/* Hierarchie (20.12.2026): Eine Antwort, die eine spätere Frage oder Antwort ausschließt, leert sie – so bleibt nichts Unsichtbares stehen,
           und die Hausregeln rechnen dafür mit ihrer Vorgabe. Die Regeln stehen im Beipackzettel (Stellschraube „wenn“ an Feld und Option). */}
@@ -168,6 +192,17 @@ function AssistentFenster(p: { projekt: string; version: string }) {
       )}</For>
     </Dialog>
   );
+}
+
+/** Mails des Projekts anhaken (Posteingang) – neueste zuerst. */
+function MailWahl(p: { mails: Zeile[]; onWahl: (l: Zeile[]) => void; onZu: () => void }): JSX.Element {
+  const [an, setAn] = createSignal<Set<string>>(new Set());
+  const um = (id: string) => setAn((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  return <Dialog titel="Unterlagen aus dem Posteingang" onAbbrechen={p.onZu}
+    knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!an().size} onClick={() => p.onWahl(p.mails.filter((m) => an().has(m.id)))}>{an().size ? `${an().size} ${an().size === 1 ? 'Mail' : 'Mails'} dazu` : 'Dazu'}</button></>}>
+    <ul class="as-mails"><For each={p.mails}>{(m) => <li><label><input type="checkbox" checked={an().has(m.id)} onChange={() => um(m.id)} />{' '}
+      <b>{String(m.werte.betreff ?? '')}</b> <span class="still-text klein-text">{String(m.werte.von_name ?? m.werte.von ?? '')} · {zeitBerlin(String(m.werte.zeit ?? ''))}</span></label></li>}</For></ul>
+  </Dialog>;
 }
 
 export function Uebernahmefenster() {

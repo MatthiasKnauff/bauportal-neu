@@ -265,7 +265,8 @@ export function PositionSumme(p: { pos: Zeile; nur?: 'geschaetzt' | 'auftrag' | 
     <Show when={!p.nur || p.nur === 'geschaetzt'}><p class="ava-gp">Gesamtpreis geschätzt: <b>{eur(gpMit(p.pos))} €</b>{!zaehlt(p.pos) ? ' – zählt nicht zur Summe des LV' : anteil() != null ? ` · ${prozent(anteil()!)} des LV` : ''}</p></Show>
     <Show when={(!p.nur || p.nur === 'auftrag') && epAuftrag() != null}><p class="ava-gp">EP Auftrag: <b>{eur(epAuftrag()!)} €</b> · GP Auftrag: <b>{eur(gpAuftrag())} €</b>
       <Show when={gpMit(p.pos)}>{' '}({abweichung()})</Show></p></Show>
-    <Show when={(!p.nur || p.nur === 'aufmass') && (aufmass() || p.nur)}><p class="ava-gp">{aufmass() ? <>Aufmaß bisher: <b>{zahlText(aufmass())} {einheit()}</b>{zahl(p.pos.werte.menge) ? ` · ${Math.round(aufmass() / zahl(p.pos.werte.menge) * 100)} % der LV-Menge` : ''}</> : <span class="still-text">Aufmaß: noch keines</span>}</p></Show>
+    {/* Aufmaß nur, wenn es eins gibt (21.12.2026: „Aufmaß: noch keins“ im LV war eine Zeile ohne Aussage, die das Fenster zum Rollen brachte) */}
+    <Show when={(!p.nur || p.nur === 'aufmass') && aufmass()}><p class="ava-gp">Aufmaß bisher: <b>{zahlText(aufmass())} {einheit()}</b>{zahl(p.pos.werte.menge) ? ` · ${Math.round(aufmass() / zahl(p.pos.werte.menge) * 100)} % der LV-Menge` : ''}</p></Show>
   </Show>;
 }
 

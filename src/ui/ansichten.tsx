@@ -575,7 +575,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
       // von Hand ziehen – dann rollt das Fenster (Wunsch 21.12.2026, statt „nimmt die freie Höhe“)
       // die Ordnungszahl in Blöcken wie in den Details rechts (Hinweistexte haben keine eigene) – 17.12.2026
       { titel: 'Allgemein', felder: ['oz', 'kurztext', 'langtext'], block: ['menge', 'einheit', 'ep', 'mengen_rechenweg'], links: true,
-        statt: { oz: (q) => (istHinweis(q.werte.art) ? undefined : <OzBloecke pos={q} gesperrt={lvBefehle()?.sperre() === 'gesperrt'} />) }, dazu: (q) => <><PositionSumme pos={q} nur="geschaetzt" /><PositionSumme pos={q} nur="auftrag" /><PositionSumme pos={q} nur="aufmass" /></> },
+        statt: { oz: (q) => (istHinweis(q.werte.art) ? undefined : <OzBloecke pos={q} gesperrt={lvBefehle()?.sperre() === 'gesperrt'} />) }, dazu: (q) => <PositionSumme pos={q} /> },
       // die Bietertextergänzung steht unter „Weiteres“ (21.12.2026) – unter dem Langtext nahm sie Platz weg
       { titel: 'Weiteres', felder: ['art', 'bezug'], links: true, dazu: (q) => <BieterKnopf pos={q} />,
         tabelle: { titel: 'Kostengruppen', kopf: ['Kostenberechnung', 'Kostengruppe'], zeilen: [{ text: 'DIN 276 (2018-12)', feld: 'kostengruppe' }, { text: 'DIN 276-1 (2008-12) für die HOAI', feld: 'kg_2008' },

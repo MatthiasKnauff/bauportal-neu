@@ -4013,3 +4013,4 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 
 /* Gebäudemodell: Assistent und Plan auch links unter der Version und in der Gebäudekarte (21.12.2026) */
 .modell-wege { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin: calc(6 * var(--px)) 0; }
+.as-mails { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(6 * var(--px)); }

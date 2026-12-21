@@ -26,6 +26,9 @@ await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabe
 await a.locator('.st-raster').waitFor(); await a.waitForTimeout(500);
 const bef = async (b) => { const r = await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: randomUUID(), gesehen: 0, ...b }] } }); return (await r.json()).ergebnis?.[0]; };
 await bef({ objekt: 'ki_anbindung', art: 'anlegen', objektId: randomUUID(), werte: { name: 'Büro-KI', art: 'ollama', adresse: 'http://127.0.0.1:11499', modell: 'test', aktiv: true } });
+const pid = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.projekt[0].id;
+const mk = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.benutzer.find((b) => b.werte.anmeldename === 'mk').id;
+void (await bef({ objekt: 'eingang', art: 'anlegen', objektId: randomUUID(), werte: { benutzer: mk, betreff: 'Baubeschreibung Musterweg', von_name: 'Bauherr Muster', von: 'muster@example.org', zeit: '2026-12-20T09:00:00Z', projekt: pid, vorschau: 'Guten Tag, anbei die Baubeschreibung: Einfamilienhaus, Keller aus WU-Beton.' } }));
 await a.reload(); await a.locator('.st-raster').waitFor(); await a.waitForTimeout(800);
 if (await a.locator('.fenster').count()) { await a.keyboard.press('Escape'); await a.waitForTimeout(300); }
 if (await a.locator('.st-ordner', { hasText: 'Projekt' }).count()) { await a.locator('.st-ordner', { hasText: 'Projekt' }).first().click(); await a.waitForTimeout(400); }
@@ -41,6 +44,11 @@ await knopf.first().click(); const d = a.getByRole('dialog', { name: 'Assistent 
 ok(await d.getByText('Unterlagen auswerten').count() === 1, 'Abschnitt „Unterlagen auswerten“ mit KI-Modus');
 const aus = d.getByRole('button', { name: 'Auswerten' });
 ok(await aus.isDisabled(), 'Auswerten ohne Unterlagen gesperrt');
+ok(await d.getByRole('button', { name: 'Aus dem Projektordner …' }).isDisabled(), 'ohne Projektordner: Knopf gesperrt');
+await d.getByRole('button', { name: 'Aus dem Posteingang …' }).click(); const mw = a.getByRole('dialog', { name: 'Unterlagen aus dem Posteingang' }); await mw.waitFor();
+await mw.getByRole('checkbox').first().check(); await mw.getByRole('button', { name: '1 Mail dazu' }).click(); await a.waitForTimeout(200);
+ok(await d.locator('.as-unterlage', { hasText: 'Mail „Baubeschreibung Musterweg“' }).count() === 1, 'Mail aus dem Posteingang als Unterlage');
+await d.locator('.as-unterlage button').click(); await a.waitForTimeout(100); ok(await d.locator('.as-unterlage').count() === 0, 'Unterlage wieder entfernt');
 await d.getByLabel('Oder Text einfügen (z. B. eine Mail)').fill('Baubeschreibung: Einfamilienhaus, Wohnfläche 155,5 m², Keller aus WU-Beton.');
 await a.waitForTimeout(200); await aus.click(); await d.getByText(/Antworten aus 1 Unterlage vorausgefüllt/).waitFor({ timeout: 20000 });
 ok(/^Fragen \(Kennung/m.test(gefragt) && /^nutzung \| Gebäudeart \| auswahl \| /m.test(gefragt) && /Unterlage „Eingefügter Text“:\nBaubeschreibung/m.test(gefragt), 'Anfrage: Fragen mit Antworten und die Unterlage');
