@@ -22,6 +22,7 @@ import { heuteIso } from '../kern/datum';
 import { PDFDocument } from 'pdf-lib';
 import { htmlText } from '../kern/xml';
 import { ausfertigungen } from '../module/bauantrag/anschreiben';
+import { AUSDRUCK_VORLAGEN } from '../module/bauantrag/antrag';
 
 import { BAUANTRAG_EINSTELLUNG_ID } from '../module/bauantrag/beipackzettel';
 import { dateiGroessePruefen } from './dokument';
@@ -108,6 +109,8 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
       if (x.art === 'trenner') { stuecke.push({ titel, pdf: null, nr: Number(x.nr) || 0 }); continue; }
       try {
         if (x.art === 'vordruck' && x.id) stuecke.push({ titel, pdf: await ausgefuellt(req, x.id, x) });
+        else if (x.art === 'ausdruck' && Object.values(AUSDRUCK_VORLAGEN).some((v) => v.ausdruck === x.id))   // vom Bauportal gerechnet (Berechnungen) – wie das Anschreiben gedruckt
+          stuecke.push({ titel, pdf: await pdfAus((await seiteBauen(e.db, e.register, req.benutzer!, String(x.id), b.antrag)).html) });
         else if (x.art === 'datei' && x.pfad && !gelesen.has(x.pfad)) {
           gelesen.add(x.pfad);
           if (!/\.pdf$/i.test(x.pfad)) { fehlen.push(x.pfad); continue; }
@@ -182,7 +185,7 @@ export function bauantragRouten(app: FastifyInstance, e: { db: Db; register: Mod
 
 
 /** Ein Stück des Pakets, wie es die Seite schickt (in der Reihenfolge des Pakets). */
-interface PaketStueck { art: 'trenner' | 'vordruck' | 'datei' | 'dokument'; titel?: string; nr?: number; id?: string; pfad?: string; werte?: Record<string, unknown>; stempel?: unknown[] }
+interface PaketStueck { art: 'trenner' | 'vordruck' | 'datei' | 'dokument' | 'ausdruck'; titel?: string; nr?: number; id?: string; pfad?: string; werte?: Record<string, unknown>; stempel?: unknown[] }
 
 /** Deckblatt und Trennblätter in einem Druck – jedes Blatt beginnt auf einer neuen Seite. */
 const sammelHtml = (deckblatt: string, blaetter: string[]) => `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:25mm 25mm 20mm 25mm}

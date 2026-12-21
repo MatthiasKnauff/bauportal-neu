@@ -89,10 +89,12 @@ export function nachFrist(w: Werte, beginn: (vorgang: string) => string | undefi
 
 /** Stand einer Bauvorlage: von Hand gesetzt, sonst „liegt vor“, wenn eine Datei passt (oder von Hand zugeordnet ist), sonst „fehlt“.
  *  Das Antragsformular kommt aus dem Bauportal selbst (Stufe 2) – es zählt nie als fehlend. */
-export function bvStand(schluessel: string, eintrag: Werte | undefined, dateien: number): string {
+/** Bauvorlagen, die das Bauportal selbst erzeugt (21.12.2026): die Berechnungen aus Gebäudemodell und Projektdaten – als Ausdruck ins Paket. */
+export const AUSDRUCK_VORLAGEN: Record<string, { ausdruck: string; titel: string }> = { berechnungen: { ausdruck: 'bauantrag.berechnungen', titel: 'Berechnungen (aus dem Bauportal)' } };
+export function bvStand(schluessel: string, eintrag: Werte | undefined, dateien: number, ausBauportal = false): string {
   if (eintrag?.stand) return String(eintrag.stand);
   if (schluessel === 'antrag') return 'da';
-  return dateien > 0 ? 'da' : 'offen';
+  return dateien > 0 || ausBauportal ? 'da' : 'offen';
 }
 
 // ---------- Vorschläge: was gilt, solange ein Feld leer ist (Herkunft wie bisher je Wert) ----------

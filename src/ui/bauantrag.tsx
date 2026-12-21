@@ -7,7 +7,7 @@ import { For, Index, Show, createEffect, createMemo, createResource, createRoot,
 import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
 import { BERECHNUNGEN, kennzahlen, modelldaten } from '../module/bauantrag/berechnungen';
-import { ANTRAG_FELDER, BAUVORLAGEN, HAUPTSCHRITTE, SCHRITTE, hauptschrittVon, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
+import { ANTRAG_FELDER, AUSDRUCK_VORLAGEN, BAUVORLAGEN, HAUPTSCHRITTE, SCHRITTE, hauptschrittVon, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
 import { BAUANTRAG_EINSTELLUNG_ID, BV_STAENDE, PUNKT_ARTEN, WEGE } from '../module/bauantrag/beipackzettel';
 import { karteOeffnen } from './unterbau/kartendialog';
 import { PLATZ_FELDER, vordruckQuellen, anlageFuer, ausfuellen, falt, kreuze, platzText, schluessel, texte, zuordnung, type Antragswerte, type Formularfeld, type Platzierung } from '../module/bauantrag/formular';
@@ -157,7 +157,9 @@ function bauvorlagenStand(p: Mitte) {
     // was im Projektordner am Namen erkannt wird – außer dem, was jemand hier herausgenommen hat (ohne)
     const ohne = new Set(String(e?.werte.ohne ?? '').split('\n').filter(Boolean));
     const funde = [...erkennen(b.schluessel, dateien() ?? []).filter((x) => !ohne.has(x.pfad)), ...handDateien(e)];
-    return { ...b, eintrag: e, dateien: funde, stand: bvStand(b.schluessel, e?.werte, funde.length) };
+    // die Berechnungen rechnet das Bauportal selbst, sobald es ein Gebäudemodell gibt (ohne Datei: als Ausdruck ins Paket)
+    const ausPortal = b.schluessel in AUSDRUCK_VORLAGEN && gebaeude().length > 0;
+    return { ...b, eintrag: e, dateien: funde, stand: bvStand(b.schluessel, e?.werte, funde.length, ausPortal), ausPortal };
   });
 }
 
@@ -300,6 +302,7 @@ function Bauvorlagen(p: Mitte): JSX.Element {
                 onWert={(w) => setzen(b().schluessel, b().eintrag, { stand: w }, `${b().titel}: ${BV_STAENDE.find((s) => s.wert === w)?.titel ?? w}`)} />
             </div>
             <Show when={b().schluessel === 'antrag'}><small class="still-text">kommt aus „Vordrucke“ (amtlicher Vordruck, aus dem Antrag ausgefüllt)</small></Show>
+            <Show when={b().ausPortal && !b().dateien.length}><small class="still-text">rechnet das Bauportal unter „Berechnungen“ aus Gebäudemodell und Projektdaten – kommt als Ausdruck ins Paket; eine eigene Datei hier ersetzt ihn</small></Show>
             <Show when={b().schluessel !== 'antrag' && schreiben() && darf('dokument', 'schreiben')}>{(_) => { let wahl!: HTMLInputElement; return (
               <div class="ba-dazu">
                 <button type="button" class="knopf klein still" title="Dateien vom Rechner (oder auf die Zeile ziehen) – sie werden im Projektordner abgelegt" onClick={() => wahl.click()}>📎 Vom Rechner …</button>
@@ -661,6 +664,8 @@ function paketTeile(v: ReturnType<typeof vordruckWahl>, antrag: () => Zeile | un
       anfrage: () => ({ art: 'vordruck', id: x.id, werte: v.werteVon(x).werte, stempel: v.stempelVon(x) }) })),
     ...eigene().map((x) => ({ key: `e:${x.dok}`, art: 'eigene' as const, titel: x.name || x.pfad.split('/').pop()!, unter: 'Eigene Unterlage', anfrage: () => ({ art: 'dokument', id: x.dok }) })),
     ...dateien().map((x) => ({ key: `d:${x.pfad}`, art: 'datei' as const, titel: x.pfad.split('/').pop()!, gruppe: x.b.titel, unter: x.b.titel, anfrage: () => ({ art: 'datei', pfad: x.pfad }) })),
+    // vom Bauportal gerechnete Bauvorlagen (Berechnungen) – nur, wenn keine eigene Datei dafür vorliegt
+    ...v.bv().filter((b) => b.ausPortal && !b.dateien.length && b.stand === 'da').map((b) => { const x = AUSDRUCK_VORLAGEN[b.schluessel]!; return { key: `a:${b.schluessel}`, art: 'ausdruck' as const, titel: x.titel, gruppe: b.titel, unter: 'aus dem Bauportal', anfrage: () => ({ art: 'ausdruck', id: x.ausdruck }) }; }),
   ]);
   const trenn = () => trennListe(antrag()?.werte.trennblaetter);
   const reihe = createMemo(() => paketReihe(stuecke(), schluesselListe(antrag()?.werte.paket_reihe)));

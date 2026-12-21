@@ -9,7 +9,7 @@ export const trennKey = (nr: number) => `t${nr}`;
 export const istTrenner = (k: string) => /^t[1-5]$/.test(k);
 
 /** Ein Stück des Pakets: Schlüssel (v:… Vordruck, e:… eigene Unterlage, d:… Datei einer Bauvorlage), Art und Titel. */
-export interface Stueck { key: string; art: 'vordruck' | 'eigene' | 'datei'; titel: string; gruppe?: string }
+export interface Stueck { key: string; art: 'vordruck' | 'eigene' | 'datei' | 'ausdruck'; titel: string; gruppe?: string }
 
 /** In welchen Abschnitt ein Stück ohne gespeicherte Lage gehört. */
 export function abschnittVon(s: Stueck): number {
