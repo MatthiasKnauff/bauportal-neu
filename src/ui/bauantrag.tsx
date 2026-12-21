@@ -6,7 +6,7 @@ import { nachreichenAus } from '../module/post/quellen';
 import { For, Index, Show, createEffect, createMemo, createResource, createRoot, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
-import { BERECHNUNGEN, modelldaten } from '../module/bauantrag/berechnungen';
+import { BERECHNUNGEN, kennzahlen, modelldaten } from '../module/bauantrag/berechnungen';
 import { ANTRAG_FELDER, BAUVORLAGEN, HAUPTSCHRITTE, SCHRITTE, hauptschrittVon, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
 import { BAUANTRAG_EINSTELLUNG_ID, BV_STAENDE, PUNKT_ARTEN, WEGE } from '../module/bauantrag/beipackzettel';
 import { karteOeffnen } from './unterbau/kartendialog';
@@ -60,6 +60,10 @@ const gebaeude = () => {
   return g ? lebendeMit('gebaeude', 'version', g.id).map((x) => x.werte) : [];
 };
 
+/** Kennzahlen aus den Berechnungen zum Antrag (gültige Gebäudemodell-Version) – Vorschläge, wenn am Gebäude nichts steht. */
+const holeAlle = (objekt: string, feld: string, wert: string) => (feld === 'id' ? lebende(objekt).filter((x) => x.id === wert) : lebendeMit(objekt, feld, wert));
+const berechnet = () => kennzahlen(modelldaten(holeAlle, projektId() || ''));
+
 /** Was beim Einreichen festgehalten wird: die wirksamen Angaben je „ziel.feld“ und die Werte für die Vordrucke. */
 interface Festgehalten { felder: Record<string, Wert>; werte: Antragswerte }
 
@@ -70,7 +74,7 @@ function antragDaten(p: Mitte) {
   const kd = datenVon(() => projektId() ?? '', () => kostenVersionen(projektId() ?? '')[0]?.id ?? '');
   const kosten = () => { const v = kostenVersionen(projektId() ?? '')[0]; return v ? { name: String(v.werte.name ?? ''), kg300: kd.ergebnis().kg300, kg400: kd.ergebnis().kg400 } : undefined; };
   const vs = () => vorschlaege({ projekt: projekt()?.werte ?? {}, antrag: a()?.werte ?? {}, buero: sicht.buero?.[BUERO_ID]?.werte ?? {},
-    ich: { id: ich().id, werte: sicht.benutzer?.[ich().id]?.werte ?? {} }, gebaeude: gebaeude(), kosten: kosten() });
+    ich: { id: ich().id, werte: sicht.benutzer?.[ich().id]?.werte ?? {} }, gebaeude: gebaeude(), kosten: kosten(), berechnet: berechnet() });
   const eigen = (ziel: Ziel, feld: string): Wert | undefined => zeile(ziel)?.werte[feld];
   const lebend = (ziel: Ziel, feld: string): Wert | undefined => { const w = eigen(ziel, feld); return w === null || w === undefined || w === '' ? vs()[`${ziel}.${feld}`]?.wert : w; };
   /** Stand beim Einreichen (GO 30.11.2026): solange der Antrag nicht Entwurf ist, gelten die Werte der letzten Einreichung – spätere
@@ -1044,7 +1048,7 @@ function Statistikbogen(p: Mitte): JSX.Element {
   const eigen = createMemo(() => { const r: Antworten = {}; for (const x of lebende('vordruck_angabe')) {
     const m = /^statistik:(\d+)$/.exec(txt(x.werte.schluessel)); if (m && x.werte.projekt === projektId()) r[Number(m[1])] = txt(x.werte.wert); } return r; });
   // erst die eigenen Antworten, dann mit den Vorschlägen (Vorschläge hängen an Antworten wie „Neubau“ – zweimal gerechnet genügt)
-  const vor = createMemo(() => { const q = { gebaeude: gebaeude(), kosten: d.kosten(), herstellung: typeof d.wirksam('antrag', 'herstellung') === 'number' ? d.wirksam('antrag', 'herstellung') as number : null };
+  const vor = createMemo(() => { const q = { gebaeude: gebaeude(), kosten: d.kosten(), vollgeschosse: berechnet().vollgeschosse, herstellung: typeof d.wirksam('antrag', 'herstellung') === 'number' ? d.wirksam('antrag', 'herstellung') as number : null };
     const v1 = statVorschlaege(q, eigen()); const a1 = { ...Object.fromEntries(Object.entries(v1).map(([k, x]) => [k, x.wert])), ...eigen() };
     return statVorschlaege(q, a1); });
   const wirksam = createMemo((): Antworten => ({ ...Object.fromEntries(Object.entries(vor()).map(([k, x]) => [k, x.wert])), ...Object.fromEntries(Object.entries(eigen()).filter(([, w]) => w !== '')) }));
@@ -1149,8 +1153,7 @@ function Statistikbogen(p: Mitte): JSX.Element {
 /** Berechnungen zum Antrag (21.12.2026): BRI, Wohnflächen nach WoFlV, GRZ/GFZ mit Vollgeschossen, Stellplätze, Regenrückhaltung – aus dem
  *  Gebäudemodell (gültige Version) und den Projektdaten, auf dem Bildschirm wie im Ausdruck (Druckquelle „bauantrag.<id>“). */
 function Berechnungen(p: Mitte): JSX.Element {
-  const hole = (objekt: string, feld: string, wert: string) => (feld === 'id' ? lebende(objekt).filter((x) => x.id === wert) : lebendeMit(objekt, feld, wert));
-  const daten = createMemo(() => modelldaten(hole, projektId() || ''));
+  const daten = createMemo(() => modelldaten(holeAlle, projektId() || ''));
   const ergebnisse = createMemo(() => BERECHNUNGEN.map((b) => ({ ...b, e: b.rechnen(daten()) })));
   const [wahl, setWahl] = createSignal<string>(BERECHNUNGEN[0].id);
   const aktiv = () => ergebnisse().find((b) => b.id === wahl()) ?? ergebnisse()[0]!;

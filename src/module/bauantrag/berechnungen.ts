@@ -156,6 +156,19 @@ export function regen(d: Modelldaten): Berechnung {
   return { titel: 'Regenrückhaltung und Abflussmenge', spalten: [{ titel: '' }, { titel: 'Wert', rechts: true, breite: 22 }, { titel: '', breite: 10 }], zeilen, hinweise };
 }
 
+/** Die Kennzahlen für den Antrag in einem Griff (Vorschläge für Vorhaben & Kenndaten). */
+export function kennzahlen(d: Modelldaten): { bri: number | null; wohnflaeche: number | null; bgf: number | null; vollgeschosse: number | null } {
+  if (!d.gebaeude.length) return { bri: null, wohnflaeche: null, bgf: null, vollgeschosse: null };
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  let briS = 0, bgfS = 0, voll = 0;
+  for (const g of d.gebaeude) { const ge = geschosseVon(d, g, s(g.id)); ge.forEach((x, i) => { const f = n(x.flaeche), h = n(x.hoehe); bgfS += f ?? 0; if (f != null && h != null) briS += f * h; if (vollgeschoss(x, ge[i - 1]).ist) voll++; }); }
+  let wohn = 0, hat = false;
+  for (const r of d.raeume) { const f = n(r.flaeche); if (f == null) continue; hat = true; const { faktor } = anrechnung(r, d.geschosse.find((x) => s(x.id) === s(r.geschoss)));
+    const halb = Math.min(n(r.flaeche_schraege) ?? 0, f), niedrig = Math.min(n(r.flaeche_niedrig) ?? 0, f - halb);
+    wohn += faktor === 0 ? 0 : faktor < 1 ? f * faktor : f - halb - niedrig + halb * 0.5; }
+  return { bri: briS ? r1(briS) : null, bgf: bgfS ? r1(bgfS) : null, wohnflaeche: hat && wohn ? r1(wohn) : null, vollgeschosse: voll || null };
+}
+
 export const BERECHNUNGEN = [{ id: 'bri', titel: 'Brutto-Rauminhalt', rechnen: bri }, { id: 'wohnflaeche', titel: 'Wohn- und Zubehörflächen', rechnen: wohnflaeche },
   { id: 'nutzung', titel: 'GRZ, GFZ, Vollgeschosse', rechnen: nutzung }, { id: 'stellplaetze', titel: 'Stellplatznachweis', rechnen: stellplaetze }, { id: 'regen', titel: 'Regenrückhaltung', rechnen: regen }] as const;
 export type BerechnungId = (typeof BERECHNUNGEN)[number]['id'];

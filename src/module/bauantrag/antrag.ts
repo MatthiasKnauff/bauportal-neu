@@ -100,6 +100,8 @@ export interface Quellen {
   projekt: Werte; antrag: Werte; buero: Werte; ich: { id: string; werte: Werte };
   gebaeude: Werte[];          // Gebäude der gültigen Version des Gebäudemodells
   kosten?: { name: string; kg300: number; kg400: number };   // gültige Kostenermittlung (App Baukosten), netto
+  /** aus den Berechnungen zum Antrag (21.12.2026): BRI aus den Geschossen, Wohnfläche aus den Räumen, Zahl der Vollgeschosse – gilt, wenn am Gebäude nichts steht */
+  berechnet?: { bri: number | null; wohnflaeche: number | null; bgf: number | null; vollgeschosse: number | null };
 }
 const MASSNAHME_ART: Record<string, string> = { Neubau: 'Errichtung', Umbau: 'Änderung', Erweiterung: 'Erweiterung', 'Sanierung / Modernisierung': 'Änderung', Instandsetzung: 'Änderung', Abbruch: 'Abbruch' };
 const summe = (g: Werte[], n: string): number | null => { const z = g.map((x) => Number(x[n])).filter((x) => Number.isFinite(x) && x > 0); return z.length ? Math.round(z.reduce((a, b) => a + b, 0) * 10) / 10 : null; };
@@ -124,11 +126,15 @@ export function vorschlaege(q: Quellen): Record<string, { wert: Wert; von: strin
   setze('antrag.herstellung', q.projekt.kostenrahmen, 'Kostenrahmen der Projektdaten');
   // Gebäudemodell (gültige Version): Summen über die Gebäude
   setze('projekt.bgf', summe(q.gebaeude, 'bgf'), 'Gebäudemodell');
+  setze('projekt.bgf', q.berechnet?.bgf, 'Berechnungen (Geschosse)');
   setze('projekt.bri', summe(q.gebaeude, 'bri'), 'Gebäudemodell');
+  setze('projekt.bri', q.berechnet?.bri, 'Berechnungen (Geschosse)');
   setze('projekt.we', summe(q.gebaeude, 'einheiten'), 'Gebäudemodell');
   setze('projekt.nrf', summe(q.gebaeude, 'wohnflaeche'), 'Gebäudemodell');
+  setze('projekt.nrf', q.berechnet?.wohnflaeche, 'Berechnungen (Räume)');
   const gz = q.gebaeude.map((g) => Number(g.geschosszahl)).filter((x) => x > 0);
   setze('projekt.geschosse', gz.length ? Math.max(...gz) : null, 'Gebäudemodell');
+  setze('projekt.geschosse', q.berechnet?.vollgeschosse, 'Berechnungen (Vollgeschosse)');
   return aus;
 }
 

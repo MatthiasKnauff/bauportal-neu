@@ -116,7 +116,7 @@ export function antwortText(f: StatFrage, wert: string | undefined): string {
 
 // ---------- Vorschläge aus dem Bauportal ----------
 type W = Record<string, unknown>;
-export interface StatQuellen { gebaeude: W[]; kosten?: { name: string; kg300: number; kg400: number }; herstellung?: number | null }
+export interface StatQuellen { gebaeude: W[]; kosten?: { name: string; kg300: number; kg400: number }; herstellung?: number | null; /** Vollgeschosse aus den Berechnungen zum Antrag (21.12.2026) */ vollgeschosse?: number | null }
 export interface Vorschlag { wert: string; herkunft: string }
 
 const IM_BESTAND = ['anbau', 'aufstockung', 'umbau', 'wohnungssanierung', 'kernsanierung', 'energetisch', 'instandsetzung', 'innenausbau'];
@@ -144,7 +144,8 @@ export function vorschlaege(q: StatQuellen, a: Antworten): Record<number, Vorsch
   const lu = ({ zentral: '1', fenster: '3' } as Record<string, string>)[String(g.lueftung ?? '')]; setz(24, lu, GM);
   const geg = [heiz[hz]?.[2], g.lueftung === 'zentral' ? '05' : ''].filter(Boolean).join(','); setz(26, geg, GM);
   setz(27, zahl(g.bri) != null ? Math.round(zahl(g.bri)!) : null, GM);
-  setz(28, zahl(g.geschosszahl), `${GM} (Geschosse – ob Vollgeschosse, prüfen)`);
+  if (q.vollgeschosse) setz(28, String(q.vollgeschosse), 'Berechnungen zum Antrag (§ 2 Abs. 6 BauO NRW)');
+  else setz(28, zahl(g.geschosszahl), `${GM} (Geschosse – ob Vollgeschosse, prüfen)`);
   const wf = zahl(g.wohnflaeche);
   if (wf != null) { const wohnbau = wohnen(a[14] ?? art); setz(wohnbau ? 30 : 29, Math.round(wf), GM); if (wohnbau) setz(29, 0, GM); }
   return v;
