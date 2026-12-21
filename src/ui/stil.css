@@ -4026,3 +4026,6 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .as-frage { font-weight: 600; }
 .as-antwort { padding: calc(2 * var(--px)) calc(10 * var(--px)); border-radius: calc(12 * var(--px)); background: var(--akzent); color: #fff; font-size: .92em; }
 .as-jetzt { border: 2px solid var(--akzent); border-radius: calc(10 * var(--px)); padding: calc(12 * var(--px)) calc(14 * var(--px)); }
+/* Assistent: Schnellwahl und Bauteiltabelle (21.12.2026) */
+.as-schnell { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); align-items: center; margin-bottom: calc(10 * var(--px)); }
+.as-tabelle { width: 100%; } .as-tabelle th[scope="row"], .as-tabelle thead th:first-child { text-align: left; font-weight: 500; }

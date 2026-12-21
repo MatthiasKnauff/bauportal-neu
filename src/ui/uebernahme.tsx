@@ -13,8 +13,9 @@ import { dateiWaehlen } from './baukasten/dateiwahl';
 import { spaltenZiehbar } from './baukasten/spalten';
 
 import type { Vorschau } from '../kern/antworten';
-import { KERN_AB_WERK, reichtFuer } from '../module/gebaeudemodell/hausregeln';
-import { DIALOG } from '../module/gebaeudemodell/dialog';
+import { KERN_AB_WERK, erneuertVon, mengeVon, reichtFuer } from '../module/gebaeudemodell/hausregeln';
+import { DIALOG, SCHNELLWAHL, type Frage, type Schnellwahl } from '../module/gebaeudemodell/dialog';
+import { Knopfreihe } from './baukasten/knopfreihe';
 import { anzeige } from './baukasten/feld';
 import { kiAn, kiFragenJson } from './baukasten/ki';
 import { DOKUMENTE, ocrText, vorschlagAus } from './dateilesen';
@@ -150,6 +151,27 @@ function AssistentFenster(p: { projekt: string; version: string }) {
       setGelesen(n ? `${n} ${n === 1 ? 'Antwort' : 'Antworten'} aus ${teile.length} ${teile.length === 1 ? 'Unterlage' : 'Unterlagen'} vorausgefüllt – bitte prüfen.` : 'Die KI hat in den Unterlagen nichts zu den Fragen gefunden.');
     } finally { setLiest(''); }
   };
+  // Schnellwahl (Entscheidung 21.12.2026): häufige Vorhaben füllen Maßnahme und Bauteiltabelle vor; „＋ Anbau“/„＋ Aufstockung“ ergänzen
+  const schnell = (x: Schnellwahl) => {
+    const alt = mengeVon(antworten.werte.massnahme);
+    if (!x.dazu) for (const n of ['bereiche', 'bereiche_neu', 'bereiche_rueckbau']) setAntworten('werte', n, '');
+    antwort('massnahme', (x.dazu ? [...new Set([...alt].filter((m) => m !== 'neubau').concat(x.massnahme))] : x.massnahme).join(','));
+    if (x.bereiche) antwort('bereiche', x.bereiche.join(','));
+    if (x.neu) antwort('bereiche_neu', x.neu.join(','));
+    if (x.rueckbau) antwort('bereiche_rueckbau', x.rueckbau.join(','));
+  };
+  // Bauteiltabelle: je Zeile genau eine Spalte. Solange nichts gewählt ist, zeigt sie, womit die Hausregeln rechnen (ab Werk je Maßnahme);
+  // die erste Änderung schreibt alle drei Felder ausdrücklich.
+  const tabellenStand = (t: NonNullable<Frage['tabelle']>) => {
+    const felder = t.spalten.flatMap((sp) => (sp.feld ? [sp.feld] : []));
+    const leer = felder.every((f) => !String(antworten.werte[f] ?? ''));
+    return Object.fromEntries(felder.map((f) => [f, leer ? (f === 'bereiche' ? erneuertVon(antworten.werte) : new Set<string>()) : mengeVon(antworten.werte[f])])) as Record<string, Set<string>>;
+  };
+  const spalteVon = (t: NonNullable<Frage['tabelle']>, zeile: string) => { const st = tabellenStand(t); return t.spalten.find((sp) => sp.feld && st[sp.feld]!.has(zeile))?.titel ?? t.spalten.find((sp) => !sp.feld)!.titel; };
+  const tabelleSetzen = (t: NonNullable<Frage['tabelle']>, zeile: string, titel: string) => {
+    const st = tabellenStand(t), ziel = t.spalten.find((sp) => sp.titel === titel)?.feld;
+    for (const [f, m] of Object.entries(st)) { m.delete(zeile); if (f === ziel) m.add(zeile); antwort(f, t.zeilen.map((z) => z.wert).filter((w) => m.has(w)).join(',')); }
+  };
   // Dialog (Entscheidung 21.12.2026): eine Frage nach der anderen, die beantworteten als Verlauf darüber – zurückspringen per Klick
   const feldVonName = (n: string) => m.felder.find((f) => f.name === n);
   const felderDer = (q: (typeof DIALOG)[number]) => q.felder.map(feldVonName).filter((f): f is NonNullable<typeof f> => !!f && f.name in antworten.werte && gilt(f, antworten.werte, m));
@@ -157,7 +179,9 @@ function AssistentFenster(p: { projekt: string; version: string }) {
   const [schritt, setSchritt] = createSignal(0);
   const hier = () => fragenJetzt()[Math.min(schritt(), fragenJetzt().length - 1)]!;
   const letzte = () => schritt() >= fragenJetzt().length - 1;
-  const antwortText = (q: (typeof DIALOG)[number]) => felderDer(q).map((f) => { const w = antworten.werte[f.name]; return w === '' || w == null || w === false ? '' : f.art === 'ja_nein' ? f.titel : anzeige(f, w); }).filter(Boolean).join(' · ') || 'übersprungen – es gilt die Vorgabe';
+  const antwortText = (q: (typeof DIALOG)[number]) => q.tabelle
+    ? q.tabelle.spalten.filter((sp) => sp.feld).map((sp) => { const m = tabellenStand(q.tabelle!)[sp.feld!]!; return m.size ? `${sp.titel}: ${q.tabelle!.zeilen.filter((z) => m.has(z.wert)).map((z) => z.titel).join(', ')}` : ''; }).filter(Boolean).join(' · ') || 'alles bleibt'
+    : felderDer(q).map((f) => { const w = antworten.werte[f.name]; return w === '' || w == null || w === false ? '' : f.art === 'ja_nein' ? f.titel : anzeige(f, w); }).filter(Boolean).join(' · ') || 'übersprungen – es gilt die Vorgabe';
   return (
     <Dialog titel="Assistent – Angaben zum Gebäude" breit onAbbrechen={() => setFragen(null)}
       knoepfe={<><button class="knopf" onClick={() => setFragen(null)}>Abbrechen</button>
@@ -205,12 +229,26 @@ function AssistentFenster(p: { projekt: string; version: string }) {
       </div>
       <Show when={hier()} keyed>{(q) => (
         <fieldset class="fragen as-jetzt"><legend>{q.frage(antworten.werte)} <span class="still-text klein-text">Frage {Math.min(schritt(), fragenJetzt().length - 1) + 1} von {fragenJetzt().length}</span></legend>
-          <div class="raster">
+          <Show when={q.id === 'was'}>
+            <div class="as-schnell" role="group" aria-label="Schnellwahl">
+              <span class="still-text klein-text">Schnellwahl:</span>
+              <For each={SCHNELLWAHL}>{(x) => <button type="button" class="knopf klein" onClick={() => schnell(x)}>{x.titel}</button>}</For>
+            </div>
+          </Show>
+          <Show when={q.tabelle} fallback={<div class="raster">
             <For each={felderDer(q)}>{(f) => (<>
               <FeldEingabe feld={f.name === 'name' ? { ...f, pflicht: false } : f} wert={antworten.werte[f.name] ?? null} fehler={fehler[f.name]} sofort zusammenhang={antworten.werte} herkunft={antworten.ki[f.name] ? 'ki' : undefined} onWert={(w) => antwort(f.name, w)} />
               <Show when={antworten.ki[f.name]}><span class="as-fundstelle still-text klein-text">{antworten.ki[f.name]}</span></Show>
             </>)}</For>
-          </div>
+          </div>}>{(t) => (
+            <table class="matrix as-tabelle" aria-label="Bauteiltabelle">
+              <thead><tr><th scope="col">Bauteilgruppe</th><th scope="col">{t().spalten.map((sp) => sp.titel).join(' · ')}</th></tr></thead>
+              <tbody><For each={t().zeilen}>{(z) => (
+                <tr><th scope="row">{z.titel}</th>
+                  <td><Knopfreihe segment klein titel={z.titel} optionen={t().spalten.map((sp) => ({ wert: sp.titel, titel: sp.titel }))} wert={spalteVon(t(), z.wert)} onWert={(w) => tabelleSetzen(t(), z.wert, w)} /></td></tr>
+              )}</For></tbody>
+            </table>
+          )}</Show>
         </fieldset>
       )}</Show>
     </Dialog>
