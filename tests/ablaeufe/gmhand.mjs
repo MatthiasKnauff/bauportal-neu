@@ -66,6 +66,12 @@ ok(await tab.getByRole('radiogroup', { name: 'Küchen' }).getByRole('radio', { n
 await as4.getByRole('button', { name: 'Weiter →' }).click(); await a.waitForTimeout(150);
 const verlauf = await as4.locator('.as-verlauf').innerText();
 ok(/erneuern: Bäder, Sanitär/.test(verlauf) && /neu: Küchen/.test(verlauf) && /Rückbau: Innentüren/.test(verlauf), 'Verlauf fasst die Tabelle zusammen: ' + verlauf.replace(/\s+/g, ' ').slice(0, 200));
+// Reiter je Gebäudeteil (21.12.2026): „＋ Teil“ nimmt eine Aufstockung dazu – eigener Reiter mit ihren Fragen
+ok(await as4.getByRole('tablist', { name: 'Gebäudeteile' }).getByRole('tab', { name: 'Bestand' }).count() === 1, 'Reiter „Bestand“');
+await as4.locator('.as-teile .auswahlliste-knopf').click(); await a.getByRole('option', { name: 'Aufstockung', exact: true }).click(); await a.waitForTimeout(200);
+ok(await as4.getByRole('tab', { name: 'Aufstockung' }).getAttribute('aria-selected') === 'true' && await as4.getByText('Aufstockung: Bauweise').count() === 1, '＋ Teil → Reiter „Aufstockung“ mit ihren Fragen');
+await as4.getByRole('tab', { name: 'Bestand' }).click(); await a.waitForTimeout(150);
+ok(await as4.getByText('Aufstockung: Bauweise').count() === 0, 'zurück im Reiter „Bestand“');
 await as4.getByRole('button', { name: 'Abbrechen' }).first().click();
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

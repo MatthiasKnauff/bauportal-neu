@@ -4036,3 +4036,5 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .druck-inline { z-index: 240; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid var(--akzent); border-radius: 2px; background: #fff; color: #000; line-height: 1.3; resize: vertical; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
 /* App „Karte“ in 3D (21.12.2026): so groß wie die Karte in 2D */
 .karte-3d { position: relative; flex: 1; min-height: calc(420 * var(--px)); display: flex; flex-direction: column; }
+/* Assistent: Reiter je Gebäudeteil (21.12.2026) */
+.as-teile { display: flex; align-items: center; gap: calc(8 * var(--px)); margin: calc(6 * var(--px)) 0; }

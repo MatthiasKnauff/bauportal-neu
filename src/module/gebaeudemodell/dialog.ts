@@ -8,7 +8,7 @@ import { BEREICHE } from './beipackzettel';
 
 /** Eine Frage des Dialogs. tabelle: die Felder als Bauteiltabelle (Zeile je Bauteilgruppe, je Zeile genau eine Spalte); eine Spalte ohne
  *  Feld ist „bleibt“ – was in keinem der Felder steht. */
-export interface Frage { id: string; frage: (w: Werte) => string; felder: string[]; tabelle?: { zeilen: { wert: string; titel: string }[]; spalten: { titel: string; feld?: string }[] } }
+export interface Frage { id: string; frage: (w: Werte) => string; felder: string[]; /** Reiter je Gebäudeteil (Entscheidung 21.12.2026): ohne = das Gebäude selbst */ teil?: 'anbau' | 'aufstockung'; tabelle?: { zeilen: { wert: string; titel: string }[]; spalten: { titel: string; feld?: string }[] } }
 const neu = (w: Werte) => neubauVon(w);
 export const DIALOG: Frage[] = [
   { id: 'was', frage: () => 'Was wird gemacht?', felder: ['massnahme'] },
@@ -19,7 +19,8 @@ export const DIALOG: Frage[] = [
   { id: 'erneuert', frage: () => 'Was passiert im Bestand?', felder: ['bereiche', 'bereiche_neu', 'bereiche_rueckbau'], tabelle: {
     zeilen: BEREICHE.filter((b) => b.wert !== 'haustechnik'),
     spalten: [{ titel: 'bleibt' }, { titel: 'erneuern', feld: 'bereiche' }, { titel: 'neu', feld: 'bereiche_neu' }, { titel: 'Rückbau', feld: 'bereiche_rueckbau' }] } },
-  { id: 'anbau', frage: () => 'Der Anbau – wie groß, mit Keller, welches Dach?', felder: ['anbau_flaeche', 'anbau_geschosse', 'anbau_keller', 'anbau_dachform'] },
+  { id: 'anbau', teil: 'anbau', frage: () => 'Der Anbau – wie groß, mit Keller, welches Dach?', felder: ['anbau_flaeche', 'anbau_geschosse', 'anbau_keller', 'anbau_dachform'] },
+  { id: 'aufstockung', teil: 'aufstockung', frage: () => 'Die Aufstockung – wie groß, wie gebaut, welches Dach?', felder: ['aufstockung_flaeche', 'aufstockung_geschosse', 'aufstockung_bauweise', 'aufstockung_dachform'] },
   { id: 'dach', frage: (w) => (neu(w) ? 'Dach und Keller' : 'Dach und Keller des Gebäudes (Bestand)'), felder: ['dach_oben', 'keller', 'kellernutzung', 'bestandskeller'] },
   { id: 'bauweise', frage: (w) => (neu(w) ? 'Wie wird gebaut?' : 'Wie ist das Gebäude gebaut?'), felder: ['tragwerk', 'fassade', 'dachform', 'dachdeckung'] },
   { id: 'aussen', frage: () => 'Fenster und außen', felder: ['fenster', 'fensteranteil', 'dachfenster', 'balkon', 'garage', 'sonnenschutz'] },
@@ -44,4 +45,11 @@ export const SCHNELLWAHL: Schnellwahl[] = [
   { titel: 'Außenanlagen', massnahme: ['aussenanlagen'] },
   { titel: '＋ Anbau', massnahme: ['anbau'], dazu: true },
   { titel: '＋ Aufstockung', massnahme: ['aufstockung'], dazu: true },
+];
+
+/** Die Reiter des Dialogs (Entscheidung 21.12.2026: je Gebäudeteil ein Reiter): das Gebäude selbst, dazu Anbau und Aufstockung, wenn gewählt. */
+export const TEILE: { id: '' | 'anbau' | 'aufstockung'; titel: (neu: boolean) => string; massnahme?: string }[] = [
+  { id: '', titel: (neu) => (neu ? 'Neubau' : 'Bestand') },
+  { id: 'anbau', titel: () => 'Anbau', massnahme: 'anbau' },
+  { id: 'aufstockung', titel: () => 'Aufstockung', massnahme: 'aufstockung' },
 ];

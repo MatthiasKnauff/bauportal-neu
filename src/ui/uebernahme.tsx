@@ -14,7 +14,10 @@ import { spaltenZiehbar } from './baukasten/spalten';
 
 import type { Vorschau } from '../kern/antworten';
 import { KERN_AB_WERK, erneuertVon, mengeVon, reichtFuer } from '../module/gebaeudemodell/hausregeln';
-import { DIALOG, SCHNELLWAHL, type Frage, type Schnellwahl } from '../module/gebaeudemodell/dialog';
+import { DIALOG, SCHNELLWAHL, TEILE, type Frage, type Schnellwahl } from '../module/gebaeudemodell/dialog';
+import { Registerleiste } from './baukasten/registerleiste';
+import { Auswahlliste } from './baukasten/auswahlliste';
+import { neubauVon } from '../module/gebaeudemodell/hausregeln';
 import { Knopfreihe } from './baukasten/knopfreihe';
 import { anzeige } from './baukasten/feld';
 import { kiAn, kiFragenJson } from './baukasten/ki';
@@ -52,7 +55,7 @@ export function gaebDatei(projekt: string, lv: string | undefined, datei: File):
 }
 
 // ---------- Assistent: Fragen zum Gebäude, daraus ein erstes geschätztes Modell ----------
-const FRAGEN = ['Gebäude', 'Größe', 'Bauweise', 'Technik und Ausbau', 'Baustelle', 'Bestand', 'Anbau'];
+const FRAGEN = ['Gebäude', 'Größe', 'Bauweise', 'Technik und Ausbau', 'Baustelle', 'Bestand', 'Anbau', 'Aufstockung'];
 const NEU = '';
 const [fragen, setFragen] = createSignal<{ projekt: string; version: string } | null>(null);
 const [antworten, setAntworten] = createStore<{ gebaeude: string; werte: Werte; ki: Record<string, string> }>({ gebaeude: NEU, werte: {}, ki: {} });
@@ -175,8 +178,17 @@ function AssistentFenster(p: { projekt: string; version: string }) {
   // Dialog (Entscheidung 21.12.2026): eine Frage nach der anderen, die beantworteten als Verlauf darüber – zurückspringen per Klick
   const feldVonName = (n: string) => m.felder.find((f) => f.name === n);
   const felderDer = (q: (typeof DIALOG)[number]) => q.felder.map(feldVonName).filter((f): f is NonNullable<typeof f> => !!f && f.name in antworten.werte && gilt(f, antworten.werte, m));
-  const fragenJetzt = () => DIALOG.filter((q) => felderDer(q).length);
+  // Reiter je Gebäudeteil (Entscheidung 21.12.2026): Bestand bzw. Neubau, Anbau, Aufstockung – je Reiter seine Fragen und sein eigener Schritt;
+  // „＋ Teil“ nimmt einen Anbau oder eine Aufstockung zur Maßnahme dazu
+  const [reiter, setReiter] = createSignal<'' | 'anbau' | 'aufstockung'>('');
+  const teile = () => TEILE.filter((t) => !t.massnahme || mengeVon(antworten.werte.massnahme).has(t.massnahme));
+  const teilDazu = (id: string) => { const t = TEILE.find((x) => x.id === id); if (!t?.massnahme) return;
+    antwort('massnahme', [...new Set([...mengeVon(antworten.werte.massnahme)].filter((m) => m !== 'neubau').concat(t.massnahme))].join(',')); setReiter(t.id); setSchritt(0); };
+  const fragenJetzt = () => DIALOG.filter((q) => (q.teil ?? '') === (teile().some((t) => t.id === reiter()) ? reiter() : '') && felderDer(q).length);
   const [schritt, setSchritt] = createSignal(0);
+  // am Ende eines Reiters geht „Weiter →“ zum nächsten Gebäudeteil
+  const naechsterTeil = () => { const l = teile(), i = l.findIndex((t) => t.id === reiter()); return l[i + 1]; };
+  const reiterWahl = (id: string) => { setReiter(id as '' | 'anbau' | 'aufstockung'); setSchritt(0); };
   const hier = () => fragenJetzt()[Math.min(schritt(), fragenJetzt().length - 1)]!;
   const letzte = () => schritt() >= fragenJetzt().length - 1;
   const antwortText = (q: (typeof DIALOG)[number]) => q.tabelle
@@ -187,8 +199,8 @@ function AssistentFenster(p: { projekt: string; version: string }) {
       knoepfe={<><button class="knopf" onClick={() => setFragen(null)}>Abbrechen</button>
         <span class="knopf-paar">
           <button class="knopf" disabled={schritt() === 0} onClick={() => setSchritt(schritt() - 1)}>← Zurück</button>
-          <button class="knopf" classList={{ haupt: letzte() }} onClick={weiter}>Vorschau</button>
-          <Show when={!letzte()}><button class="knopf haupt" onClick={() => setSchritt(schritt() + 1)}>Weiter →</button></Show>
+          <button class="knopf" classList={{ haupt: letzte() && !naechsterTeil() }} onClick={weiter}>Vorschau</button>
+          <Show when={!letzte() || naechsterTeil()}><button class="knopf haupt" onClick={() => (letzte() ? reiterWahl(naechsterTeil()!.id) : setSchritt(schritt() + 1))}>Weiter →</button></Show>
         </span></>}>
       <div class="reicht-leiste" role="status" aria-label="Wozu die Angaben reichen">
         <For each={reichtFuer(antworten.werte)}>{(r) => (
@@ -217,6 +229,14 @@ function AssistentFenster(p: { projekt: string; version: string }) {
         </fieldset>
         <Show when={ausOrdner()}><ProjektDateiWahl projekt={p.projekt} titel="Unterlagen aus dem Projektordner" mehrere onWahl={(l) => void ordnerGewaehlt(l)} onZu={() => setAusOrdner(false)} /></Show>
         <Show when={ausMails()}><MailWahl mails={mails()} onWahl={(l) => { setAusMails(false); l.forEach(mailDazu); }} onZu={() => setAusMails(false)} /></Show>
+      </Show>
+      <Show when={teile().length > 1 || mengeVon(antworten.werte.massnahme).size}>
+        <div class="as-teile">
+          <Registerleiste label="Gebäudeteile" register={teile().map((t) => ({ id: t.id || 'haupt', titel: t.titel(neubauVon(antworten.werte)) }))} wahl={reiter() || 'haupt'} onWahl={(id) => reiterWahl(id === 'haupt' ? '' : id)} />
+          <Show when={!neubauVon(antworten.werte) || teile().length > 1}>
+            <Auswahlliste titel="Gebäudeteil dazu" aussehen="chip" platzhalter="＋ Teil" wert={null} optionen={TEILE.filter((t) => t.massnahme && !teile().includes(t)).map((t) => ({ wert: t.id, titel: t.titel(false) }))} onWert={teilDazu} />
+          </Show>
+        </div>
       </Show>
       {/* Hierarchie (20.12.2026): Eine Antwort, die eine spätere Frage oder Antwort ausschließt, leert sie – so bleibt nichts Unsichtbares stehen,
           und die Hausregeln rechnen dafür mit ihrer Vorgabe. Die Regeln stehen im Beipackzettel (Stellschraube „wenn“ an Feld und Option). */}
