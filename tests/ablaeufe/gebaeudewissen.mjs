@@ -66,20 +66,22 @@ await wahl('Wandbaustoff', 'Kalksand-Lochstein'); await wahl('Dicke des Mauerwer
 ok(Number((t.match(/(\d+) plausible/) ?? [])[1]) === 1 && /bleibt Mauerwerk Kalksand-Lochstein 24 cm/.test(t), 'Stein und Dicke festgestellt: ein Gebäude');
 ok(/U-Wert heute [\d,]+ W/.test(t), 'U-Wert heute jetzt ein Wert');
 await a.screenshot({ path: '/tmp/pruef/gebaeudewissen.png', fullPage: false });
-// gespeichert: als Aussagen an der Hülle – nach dem Neuladen steht alles wieder da; Rückgängig nimmt die letzte Antwort zurück
+// gespeichert: als Angaben mit Beleg am Gebäude – nach dem Neuladen steht alles wieder da; Rückgängig nimmt die letzte Antwort zurück
 await a.waitForTimeout(1500);
 const o = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
-const meine = (o.wissen_aussage ?? []).filter((x) => !x.geloescht && x.werte.version === v.id);
-ok((o.wissen_element ?? []).filter((x) => x.werte.art === 'huelle' && x.werte.version === v.id).length === 1 && meine.length === 8, `eine Hülle, acht Aussagen gespeichert (${meine.length})`);
-ok(meine.some((x) => x.werte.eigenschaft === 'bauart' && x.werte.wort === 'einschalig' && x.werte.stufe === 'A') && meine.some((x) => x.werte.eigenschaft === 'daemmung_cm' && Number(x.werte.zahl) === 16 && x.werte.zustand === 'ziel'), 'Bauart (A) und Ziel-Dämmung stehen als Aussagen da');
-ok(meine.some((x) => x.werte.eigenschaft === 'wandbaustoff' && x.werte.wort === 'Kalksand-Lochstein' && x.werte.stufe === 'A') && meine.some((x) => x.werte.eigenschaft === 'dicke_cm' && Number(x.werte.zahl) === 24), 'Stein und Dicke stehen als Aussagen da');
+const hausId = (o.gebaeude ?? []).find((x) => x.werte.version === v.id && !x.geloescht)?.id;
+const meine = (o.angabe ?? []).filter((x) => !x.geloescht && x.werte.version === v.id), belege = (o.beleg ?? []).filter((x) => !x.geloescht && x.werte.projekt === p.id);
+const stufe = (x) => belege.find((b) => b.id === x.werte.beleg)?.werte.stufe;
+ok(meine.length === 8 && meine.every((x) => x.werte.gebaeude === hausId && stufe(x)), `acht Angaben am Gebäude gespeichert, jede mit ihrem Beleg (${meine.length})`);
+ok(belege.length < meine.length && new Set(belege.map((b) => [b.werte.quelle, b.werte.methode, b.werte.stufe].join('|'))).size === belege.length, `ein Beleg je Quelle – mehrere Angaben zeigen auf denselben (${belege.length} Belege)`);
+ok(meine.some((x) => x.werte.eigenschaft === 'bauart' && x.werte.wort === 'einschalig' && stufe(x) === 'A') && meine.some((x) => x.werte.eigenschaft === 'daemmung_cm' && Number(x.werte.zahl) === 16 && x.werte.zustand === 'ziel'), 'Bauart (A) und Ziel-Dämmung stehen als Angaben da');
+ok(meine.some((x) => x.werte.eigenschaft === 'wandbaustoff' && x.werte.wort === 'Kalksand-Lochstein' && stufe(x) === 'A') && meine.some((x) => x.werte.eigenschaft === 'dicke_cm' && Number(x.werte.zahl) === 24), 'Stein und Dicke stehen als Angaben da');
 // der Server hat das Gebäudemodell nachgeführt: je Wand der Bestand und die Dämmung, dazu Gerüst und Fensterbänke, das Dach im Bestand
 const gw = (o.bauteil ?? []).filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')), mit = (rx) => gw.filter((x) => rx.test(x.werte.kennung));
-const huelleId = (o.wissen_element ?? []).find((x) => x.werte.art === 'huelle' && x.werte.version === v.id)?.id;
 ok(mit(/^gw:wand\..+:bestand$/).length === 3 && mit(/^gw:wand\..+:bestand$/).every((x) => x.werte.zustand === 'bestand') && mit(/^gw:wand\..+:ziel$/).length === 3 && mit(/^gw:wand\..+:ziel$/).every((x) => !x.werte.zustand && Number(x.werte.menge) > 0),
   'im Gebäudemodell: je Wand eine Zeile im Bestand und eine für die Dämmung');
 ok(mit(/^gw:geruest$/).length === 1 && mit(/^gw:fensterbank$/).length === 1 && mit(/^gw:dach:bestand$/).length === 1 && gw.length === 9, `dazu Gerüst, Fensterbänke und das Dach im Bestand – neun Zeilen (${gw.length})`);
-ok(gw.every((x) => x.herkunft?.menge === 'gebaeudewissen' && x.werte.element === huelleId), 'Woher: aus dem Gebäudewissen, jede Zeile zeigt auf die Hülle');
+ok(gw.every((x) => x.herkunft?.menge === 'gebaeudewissen' && x.werte.gebaeude === hausId), 'Woher: aus dem Gebäudewissen, jede Zeile zeigt auf ihr Gebäude');
 const aufbau = (kennung) => (o.aufbau ?? []).find((x) => !x.geloescht && x.werte.version === v.id && x.werte.kennung === kennung), schichtenVon = (id) => (o.aufbau_schicht ?? []).filter((x) => !x.geloescht && x.werte.aufbau === id).sort((x, y) => x.werte.reihe - y.werte.reihe);
 const bestandWand = schichtenVon(aufbau('gw:wand:bestand')?.id).map((x) => x.werte.material), zielWand = schichtenVon(aufbau('gw:wand:ziel')?.id);
 ok(bestandWand.length === 3 && /Kalksand-Lochstein 24 cm/.test(bestandWand[1]) && /Kalksand-Lochstein 24 cm/.test(aufbau('gw:wand:bestand')?.werte.name ?? ''), `Aufbau im Bestand: drei Schichten, das Mauerwerk wie festgestellt (${bestandWand.join(' | ')})`);

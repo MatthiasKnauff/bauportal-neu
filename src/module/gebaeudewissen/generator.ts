@@ -11,12 +11,12 @@
 //   · Gerüst (KG 392) und Fensterbänke (KG 334) als eigene Zeilen.
 // Was zu tun ist, ergibt sich aus dem Vergleich von Bestand und Ziel im Rechenkern – hier wird nichts entschieden, nur abgebildet.
 // Reine Rechnung ohne Datenbank: Den Abgleich mit dem, was schon im Gebäudemodell steht (kern/abgleich.ts), macht der Server
-// (server/gebaeudewissen.ts). Wiedergefunden wird eine Zeile an ihrem Element (der Hülle) und ihrer Kennung.
+// (server/gebaeudewissen.ts). Wiedergefunden wird eine Zeile an ihrem Gebäude und ihrer Kennung.
 import type { Werte } from '../../kern/modell';
 import type { Teil as Position } from '../gebaeudemodell/baukasten';
 import type { Bauteilbild, Teilelement, Wandlage } from './wand';
 
-/** Kennung der Zeilen, die aus dem Gebäudewissen geführt werden – daran (und am Element) erkennt der Abgleich seine Zeilen wieder. */
+/** Kennung der Zeilen, die aus den Angaben zum Gebäude geführt werden – daran (und am Gebäude) erkennt der Abgleich seine Zeilen wieder. */
 export const GW = 'gw:';
 export interface SollSchicht { kennung: string; werte: Werte }
 export interface SollAufbau { kennung: string; werte: Werte; schichten: SollSchicht[] }
@@ -46,13 +46,13 @@ function positionsZeilen(teile: Teilelement[], menge: number): SollSchicht[] {
 }
 const tragende = (lagen: Wandlage[]) => lagen.find((l) => l.id === 'trag') ?? lagen.find((l) => l.schicht && l.stoff) ?? lagen[0];
 
-/** Die Zeilen des Gebäudemodells für die Hülle: aus den Bauteilbildern des wahrscheinlichsten Gebäudes. `huelle`: Kennung des Elements. */
-export function sollAus(huelle: string, bilder: Bauteilbild[], q: Stoffquelle): Soll {
+/** Die Zeilen des Gebäudemodells für die Hülle: aus den Bauteilbildern des wahrscheinlichsten Gebäudes. `gebaeude`: Kennung des Gebäudes. */
+export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle): Soll {
   const aufbauten: SollAufbau[] = [], bauteile: SollBauteil[] = [];
-  // die Kennung gilt innerhalb der Hülle: „dach“ oder „wand.eg“ gibt es je Gebäude einmal – zu welcher Hülle die Zeile gehört, sagt ihr Feld „element“
+  // die Kennung gilt innerhalb des Gebäudes: „dach“ oder „wand.eg“ gibt es je Gebäude einmal – zu welchem die Zeile gehört, sagt ihr Feld „gebaeude“
   const k = (...teile: string[]) => `${GW}${teile.join(':')}`;
-  const bauteil = (kennung: string, aufbau: string | null, kg: string | null, werte: Werte) => bauteile.push({ kennung, aufbau, kg, werte: { ...werte, element: huelle } });
-  const aufbau = (kennung: string, werte: Werte, schichten: SollSchicht[]) => aufbauten.push({ kennung, werte: { ...werte, element: huelle }, schichten });
+  const bauteil = (kennung: string, aufbau: string | null, kg: string | null, werte: Werte) => bauteile.push({ kennung, aufbau, kg, werte: { ...werte, gebaeude } });
+  const aufbau = (kennung: string, werte: Werte, schichten: SollSchicht[]) => aufbauten.push({ kennung, werte: { ...werte, gebaeude }, schichten });
 
   // ---------- Außenwände: die Schichten gelten für die ganze Hülle – ein Aufbau heute, einer danach, einer für den Rückbau ----------
   const waende = bilder.filter((b) => b.art === 'aussenwand' || b.art === 'dachwand'), erste = waende.find((b) => b.bestand);

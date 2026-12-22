@@ -1,11 +1,12 @@
 // Gebäudewissen (Versuch, 22.12.2026): der Durchstich des neuen Gebäudemodells zum Ansehen – die Außenwände eines Gebäudes als
 // Aussagen mit Beleg, mehrere plausible Gebäude zugleich, Bandbreiten für U-Wert, Kosten und Dauer, Rückfragen nach Wirkung und
 // der LV-Entwurf mit Schranke. Rechnung: module/gebaeudewissen (ohne KI). Größe aus der Schätzung des Assistenten, Preise und Zeitansätze aus den
-// Baudaten (Positionsdatenbank, nach Nummer), der Bestand der Außenwand aus dem Katalog „Bestandsaufbauten nach Baualter“. Was hier gewählt wird, steht als Aussage an der Hülle des Gebäudes (Objekte wissen_element, wissen_aussage) – mit Rückgängig.
+// Baudaten (Positionsdatenbank, nach Nummer), der Bestand der Außenwand aus dem Katalog „Bestandsaufbauten nach Baualter“. Was hier gewählt wird, steht als Angabe mit Beleg am Gebäude (Objekte angabe, beleg) – mit Rückgängig.
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Werte } from '../kern/modell';
 import { euro0 } from '../kern/werttext';
-import { STUFE, type Stufe } from '../module/gebaeudewissen/aussagen';
+import { TRAEGER } from '../module/gebaeudemodell/wissenmodell';
+import { STUFE, belegeAusZeilen, type Stufe } from '../module/gebaeudewissen/aussagen';
 import type { Bestandsbauart } from '../module/gebaeudewissen/bestand';
 import { BAUALTER, bauzeit, type Region } from '../module/gebaeudewissen/haeufigkeiten';
 import { BANK_SCHMAL, GERUEST, KOLONNE, VARIANTEN, VORLAGE_RUECKBAU, VORLAGE_WDVS, bestandFuer, bestandsaufbautenAus, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Haus } from '../module/gebaeudewissen/haus';
@@ -36,11 +37,12 @@ const GENAU: Record<string, string> = { A: 'Standard', B: 'üblich', C: 'stark a
 export function Gebaeudewissen(p: Mitte) {
   const gebaeude = () => lebendeMit('gebaeude', 'version', String(p.fest().version ?? ''))[0];
   const [zweck, setZweck] = createSignal<'kosten' | 'u'>('kosten');
-  // Was bekannt und entschieden ist, steht als Aussage an der Hülle – die Ansicht liest es von dort und schreibt es dorthin
+  // Was bekannt und entschieden ist, steht als Angabe am Gebäude (ohne Träger: gilt für das ganze Haus) – die Ansicht liest es von dort und schreibt es dorthin
   const version = () => String(p.fest().version ?? '');
-  const huelle = () => { const g = gebaeude(); return g ? lebendeMit('wissen_element', 'version', version()).find((e) => e.werte.art === 'huelle' && e.werte.gebaeude === g.id) : undefined; };
-  const hid = () => huelle()?.id ?? 'huelle';
-  const gespeichert = createMemo(() => { const h = huelle(); return h ? lebendeMit('wissen_aussage', 'element', h.id) : []; });
+  const hid = () => gebaeude()?.id ?? 'gebaeude';
+  const gespeichert = createMemo(() => { const g = gebaeude(); return g ? lebendeMit('angabe', 'gebaeude', g.id).filter((z) => !TRAEGER.some((t) => z.werte[t])) : []; });
+  const belegZeilen = createMemo(() => { const g = gebaeude(); return g ? lebendeMit('beleg', 'projekt', String(g.werte.projekt ?? '')) : []; });
+  const belege = createMemo(() => belegeAusZeilen(belegZeilen()));
   const eigene = (eig: string, zustand = 'bestand') => gespeichert().find((z) => z.werte.eigenschaft === eig && z.werte.zustand === zustand);
   const wort = (eig: string) => String(eigene(eig)?.werte.wort ?? '');
   const baujahr = () => wort('baujahr'), region = () => (wort('landesteil') || 'nord') as Region, bauart = () => wort('bauart'), gedaemmt = () => wort('gedaemmt');
@@ -51,14 +53,16 @@ export function Gebaeudewissen(p: Mitte) {
    *  Am Server ist das ein Befehl – die Bauteile im Gebäudemodell folgen dem Stand danach, einen Zwischenstand „unbekannt“ gibt es nicht. */
   function setze(eig: string, wert: string | number, o: { zustand?: 'ziel'; stufe: Stufe; methode: string; quelle: string; titel: string; einheit?: string }): void {
     const g = gebaeude(); if (!g) return;
-    const h = huelle(), hId = h?.id ?? crypto.randomUUID(), z = { projekt: g.werte.projekt ?? null, version: version() }, alt = eigene(eig, o.zustand ?? 'bestand');
-    const inhalt = { ...(typeof wert === 'number' ? { zahl: wert, wort: '', einheit: o.einheit ?? 'cm' } : { wort: wert, zahl: null, einheit: '' }), stufe: o.stufe, methode: o.methode, quelle: o.quelle,
-      seit: null, gewicht: null, von_ki: false, bestaetigt: false };   // eine neue Antwort ist eine neue Aussage: nichts von der alten bleibt daran hängen
+    const z = { projekt: g.werte.projekt ?? null, version: version() }, alt = eigene(eig, o.zustand ?? 'bestand');
+    // der Beleg der Antwort: ein Beleg je Quelle im Projekt – gibt es ihn schon, zeigt die Angabe auf ihn, sonst entsteht er im selben Schritt
+    const da = belegZeilen().find((b) => b.werte.quelle === o.quelle && b.werte.methode === o.methode && b.werte.stufe === o.stufe), belegId = da?.id ?? crypto.randomUUID();
+    const inhalt = { ...(typeof wert === 'number' ? { zahl: wert, wort: '', einheit: o.einheit ?? 'cm' } : { wort: wert, zahl: null, einheit: '' }), beleg: belegId,
+      seit: null, gewicht: null, bestaetigt: false };   // eine neue Antwort ist eine neue Angabe: nichts von der alten bleibt daran hängen
     ausfuehrenMehrere([
-      ...(h ? [] : [{ objekt: 'wissen_element', art: 'anlegen' as const, objektId: hId, werte: { ...z, gebaeude: g.id, art: 'huelle', name: 'Hülle' } }]),
-      ...(wert === '' ? (alt ? [{ objekt: 'wissen_aussage', art: 'loeschen' as const, objektId: alt.id }] : [])
-        : alt ? [{ objekt: 'wissen_aussage', art: 'aendern' as const, objektId: alt.id, werte: inhalt }]
-          : [{ objekt: 'wissen_aussage', art: 'anlegen' as const, objektId: crypto.randomUUID(), werte: { ...z, element: hId, eigenschaft: eig, zustand: o.zustand ?? 'bestand', ...inhalt } }]),
+      ...(da || wert === '' ? [] : [{ objekt: 'beleg', art: 'anlegen' as const, objektId: belegId, werte: { projekt: g.werte.projekt ?? null, quelle: o.quelle, methode: o.methode, stufe: o.stufe } }]),
+      ...(wert === '' ? (alt ? [{ objekt: 'angabe', art: 'loeschen' as const, objektId: alt.id }] : [])
+        : alt ? [{ objekt: 'angabe', art: 'aendern' as const, objektId: alt.id, werte: inhalt }]
+          : [{ objekt: 'angabe', art: 'anlegen' as const, objektId: crypto.randomUUID(), werte: { ...z, gebaeude: g.id, eigenschaft: eig, zustand: o.zustand ?? 'bestand', ...inhalt } }]),
     ], o.titel);
   }
   const vorOrt = (eig: string, titel: string) => (w: string) => setze(eig, w, { stufe: 'A', methode: 'gemessen', quelle: 'vor Ort festgestellt', titel });
@@ -91,7 +95,7 @@ export function Gebaeudewissen(p: Mitte) {
   const bestand = createMemo((): Record<string, Bestandsbauart> | null => bestandFuer(preise()?.bestand ?? {}, zeit() ?? null));
   // der Katalog des Rechenkerns und das Haus (Elemente und Aussagen) – dieselben Funktionen nutzt der Server, wenn er die Bauteile nachführt
   const katalog = createMemo((): Katalog | null => { const x = preise(); return x && !x.veraltet ? katalogAus({ positionen: x.je, vorlagen: x.vorlagen, bestand: x.bestand, baustoffe: baustoffe() }, zeit() ?? null) : null; });
-  const aussagen = createMemo((): Haus | null => { const g = gebaeude(); return g ? hausAus(g.werte, hid(), gespeichert()) : null; });
+  const aussagen = createMemo((): Haus | null => { const g = gebaeude(); return g ? hausAus(g.werte, hid(), gespeichert(), belege()) : null; });
   // Was zwischen zwei Klicks gleich bleibt, wird nicht neu gerechnet: Eine Antwort zum Dach lässt Wände und Decke stehen (Grenze: 50 ms je Klick)
   const merk = merker();
   const d = createMemo(() => { const x = aussagen(), k = katalog(); return x && k ? durchstich(x.elemente, x.aussagen, k, {}, zweck(), VARIANTEN, merk) : null; });

@@ -8,7 +8,7 @@ import { SEITEN } from '../../kern/massenmodell';
 import { alleCodes, vorlageLesen, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { schaetzen } from '../gebaeudemodell/schaetzung';
 import type { Stoff } from '../waermeschutz/physik';
-import { aussagenAusZeilen, type Aussage, type Stufe } from './aussagen';
+import { aussagenAusZeilen, type Aussage, type BelegDaten, type Stufe } from './aussagen';
 import { bestandLesen, type Bestandsbauart } from './bestand';
 import { bauzeit, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenObersteDecke, type Bauzeit, type Region } from './haeufigkeiten';
 import { STOFFE } from './stoffe';
@@ -104,9 +104,10 @@ export function gespeichertes(zeilen: { id: string; werte: Werte }[]) {
 
 export interface Haus { elemente: Element[]; aussagen: Aussage[] }
 /** Das Haus für die Rechnung: je oberirdischem Geschoss eine Außenwand, dazu – je nach Dach – die oberste Geschossdecke oder das ausgebaute
- *  Dach. Die Größe aus der Schätzung des Assistenten (Stufe C), Bauart und Dämmung aus den Häufigkeiten der Bauzeit, dazu alles, was an der
- *  Hülle gespeichert ist (`zeilen`). null: Die Angaben zum Gebäude reichen für eine Schätzung nicht. */
-export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: Werte }[]): Haus | null {
+ *  Dach. Die Größe aus der Schätzung des Assistenten (Stufe C), Bauart und Dämmung aus den Häufigkeiten der Bauzeit, dazu alles, was als
+ *  Angabe am Gebäude gespeichert ist (`zeilen`, mit ihren Belegen). `huelle`: woran die Angaben zur Hülle hängen – die Kennung des Gebäudes.
+ *  null: Die Angaben zum Gebäude reichen für eine Schätzung nicht. */
+export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>): Haus | null {
   const s = schaetzen(g);
   if ('fehlt' in s) return null;
   const { eigene, zeit, region } = gespeichertes(zeilen), jahr = zeit?.jahr;
@@ -141,7 +142,7 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
         ...(eigene('dachneigung') ? [] : [a(huelle, 'dachneigung', NEIGUNG[form]!, 'D', 'übliche Neigung dieser Dachform')]),
         ...(eigene('drempel_m') || !jahr ? [] : vorwissenDrempel(huelle, jahr))] : []),
       ...(jahr ? vorwissenAussenwand(huelle, jahr, region) : []),
-      ...aussagenAusZeilen(zeilen),
+      ...aussagenAusZeilen(zeilen, belege),
       ...(eigene('daemmung_cm', 'ziel') ? [] : [a(huelle, 'daemmung_cm', 0, 'D', 'noch keine Maßnahme gewählt', 'ziel')]),
       ...(geneigt ? [a('dach', 'haus_laenge', runde(hausLaenge), 'C', rechteck), a('dach', 'haus_breite', runde(hausBreite), 'C', rechteck),
         ...(jahr ? vorwissenDach(huelle, jahr) : []),

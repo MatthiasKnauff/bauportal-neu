@@ -34,6 +34,10 @@ export async function warteAufDb(db: Db, versuche = 60): Promise<void> {
 }
 
 export const tabelle = (objekt: string) => `"o_${objekt}"`;
+/** Objekte, die es nicht mehr gibt: Ihre Tabellen gehen bei der Umstellung der Datenbank, und ein Projektpaket von früher wird ohne sie
+ *  eingespielt. Umstellung 22.12.2026 (Gebäudemodell nach dem Konzept): Die eigenen Wissens-Elemente sind in den Bausteinen des
+ *  Gebäudemodells aufgegangen – Angaben mit Beleg hängen jetzt an Gebäude, Geschoss, Wohnung, Raum, Bauteil, Aufbau und Schicht. */
+export const ENTFALLENE_OBJEKTE = ['wissen_element', 'wissen_beziehung', 'wissen_aussage', 'wissen_massnahme'];
 export const spalte = (feld: string) => `"${feld}"`;
 
 function spaltentyp(f: Feld): string {
@@ -420,6 +424,9 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       alter table if exists o_gebaeude drop column if exists erweiterung, drop column if exists anbaukeller;
       do $$ begin if exists (select 1 from information_schema.tables where table_name = 'o_gebaeude') then
         update o_gebaeude set _stand = _stand - 'erweiterung' - 'anbaukeller' where _stand ?| array['erweiterung', 'anbaukeller']; end if; end $$`);
+    // Objekte, die es nicht mehr gibt (ENTFALLENE_OBJEKTE): Ihre Tabellen gehen und mit ihnen ihre Einträge im Protokoll – niemand könnte sie mehr lesen
+    await c.query(`drop table if exists ${ENTFALLENE_OBJEKTE.map(tabelle).join(', ')}`);
+    await c.query('delete from kern_befehl where objekt = any($1)', [ENTFALLENE_OBJEKTE]);
     // Rechte: Funktionen, Leseregeln und Prüfung je Tabelle
     await c.query(RECHTE_SQL);
     for (const m of register.alleModelle) {

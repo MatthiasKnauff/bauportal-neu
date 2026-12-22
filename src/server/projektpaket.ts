@@ -8,7 +8,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
 import { istKennung } from '../kern/modell';
-import { tabelle, type Db } from './db';
+import { ENTFALLENE_OBJEKTE, tabelle, type Db } from './db';
 import { nurAdmin } from './bereich';
 import { Ablehnung } from './protokoll';
 
@@ -40,7 +40,7 @@ export function projektpaketRouten(app: FastifyInstance, e: { db: Db; register: 
       const zeilen = (await db.query(`select * from ${tabelle(m.name)} where ${wo(m)} = $1`, [id])).rows as Record<string, unknown>[];
       if (zeilen.length) objekte[m.name] = zeilen;
     }
-    const befehle = (await db.query('select id, zeit, benutzer_id, benutzer_name, objekt, art, objekt_id, werte, ueberschrieben, projekt_id, herkunft, herkunft_felder, fuer_id from kern_befehl where projekt_id = $1 or objekt_id = $1 order by seq', [id])).rows;
+    const befehle = (await db.query('select id, zeit, benutzer_id, benutzer_name, objekt, art, objekt_id, werte, ueberschrieben, projekt_id, herkunft, herkunft_felder, fuer_id, beleg from kern_befehl where projekt_id = $1 or objekt_id = $1 order by seq', [id])).rows;
     const paket: Paket = { format: FORMAT, version: 1, erstellt: new Date().toISOString(), projekt: { id, nummer: String(p.nummer ?? ''), name: String(p.name ?? '') }, objekte, befehle };
     await db.query('insert into kern_meta values ($1, $2) on conflict (schluessel) do update set wert = excluded.wert', [merker(id), JSON.stringify({ seq, zeit: paket.erstellt, von: req.benutzer!.name })]);
     const name = `Projekt ${projektTitel(paket.projekt)} ${paket.erstellt.slice(0, 10)}.bauportal`.replace(/[\\/:*?"<>|]+/g, '-');
@@ -88,6 +88,7 @@ export function projektpaketRouten(app: FastifyInstance, e: { db: Db; register: 
         await c.query('begin');
         await c.query("select set_config('bp.system', 'an', true)");   // Wiederherstellen durch Admin: die Zeilen kommen, wie sie waren (Rechte- und Sperrprüfung aus)
         for (const [name, zeilen] of Object.entries(p.objekte ?? {})) {
+          if (ENTFALLENE_OBJEKTE.includes(name)) continue;   // wie bei der Umstellung der Datenbank: Was es nicht mehr gibt, kommt nicht wieder
           const m = register.modell(name);
           if (!m?.projektFeld) throw new Ablehnung(`Im Paket steht etwas, das es hier nicht gibt: ${name}`);
           // nur Spalten, die es (noch) gibt – neue bleiben leer bzw. auf ihrer Vorgabe
@@ -100,9 +101,9 @@ export function projektpaketRouten(app: FastifyInstance, e: { db: Db; register: 
           }
         }
         // das Protokoll des Projekts – mit neuen Laufnummern, damit die Geräte es als neu bekommen
-        for (const b of p.befehle ?? []) await c.query(`insert into kern_befehl (id, zeit, benutzer_id, benutzer_name, objekt, art, objekt_id, werte, ueberschrieben, projekt_id, herkunft, herkunft_felder, fuer_id)
-          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`, [b.id, b.zeit, b.benutzer_id, b.benutzer_name, b.objekt, b.art, b.objekt_id, b.werte == null ? null : JSON.stringify(b.werte),
-          b.ueberschrieben == null ? null : JSON.stringify(b.ueberschrieben), b.projekt_id, b.herkunft, b.herkunft_felder, b.fuer_id]);
+        for (const b of (p.befehle ?? []).filter((x) => !ENTFALLENE_OBJEKTE.includes(String(x.objekt)))) await c.query(`insert into kern_befehl (id, zeit, benutzer_id, benutzer_name, objekt, art, objekt_id, werte, ueberschrieben, projekt_id, herkunft, herkunft_felder, fuer_id, beleg)
+          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`, [b.id, b.zeit, b.benutzer_id, b.benutzer_name, b.objekt, b.art, b.objekt_id, b.werte == null ? null : JSON.stringify(b.werte),
+          b.ueberschrieben == null ? null : JSON.stringify(b.ueberschrieben), b.projekt_id, b.herkunft, b.herkunft_felder, b.fuer_id, b.beleg ?? null]);
         await c.query('commit');
       } catch (err) { await c.query('rollback'); throw err; } finally { c.release(); }
       console.log(`Projektpaket: ${req.benutzer!.name} hat das Projekt ${p.projekt.id} eingespielt (${n} Einträge)`);

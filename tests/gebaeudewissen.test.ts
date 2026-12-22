@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aussagenAusZeilen, ERBT_VON, geltung, offene, prueffaelle, ZUSTAENDE, type Aussage, type Zustand } from '../src/module/gebaeudewissen/aussagen';
+import { aussagenAusZeilen, belegeAusZeilen, ERBT_VON, geltung, offene, prueffaelle, traegerVon, ZUSTAENDE, type Aussage, type Zustand } from '../src/module/gebaeudewissen/aussagen';
 import { ZUSTANDSWAHL } from '../src/module/gebaeudemodell/wissenmodell';
 import { BAUALTER, bauzeit, regionAus, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { Netz } from '../src/module/gebaeudewissen/netz';
@@ -50,8 +50,38 @@ test('Zustände: fünf, wie im Konzept – jeder erbt vom vorhergehenden, solang
   assert.equal(ERBT_VON.ursprung, null);
   for (const z of Object.keys(ZUSTAENDE) as Zustand[]) { let n = 0; for (let x: Zustand | null = z; x; x = ERBT_VON[x]) n++; assert.ok(n <= 4, z); }
   // aus gespeicherten Zeilen: alle fünf Schlüssel kommen an, Unbekanntes gilt als Bestand
-  const zeilen = [['ursprung', 1936], ['fertig', 2027], ['quatsch', null]].map(([zustand, seit], i) => ({ id: `z${i}`, werte: { element: 'w', eigenschaft: 'x', zahl: i, stufe: 'B', zustand, seit } }));
-  assert.deepEqual(aussagenAusZeilen(zeilen).map((x) => [x.zustand, x.seit]), [['ursprung', 1936], ['fertig', 2027], ['bestand', undefined]]);
+  const zeilen = [['ursprung', 1936], ['fertig', 2027], ['quatsch', null]].map(([zustand, seit], i) => ({ id: `z${i}`, werte: { gebaeude: 'w', eigenschaft: 'x', zahl: i, beleg: 'plan', zustand, seit } }));
+  const plan = belegeAusZeilen([{ id: 'plan', werte: { stufe: 'B', quelle: 'Bauakte', methode: 'plan' } }]);
+  assert.deepEqual(aussagenAusZeilen(zeilen, plan).map((x) => [x.zustand, x.seit]), [['ursprung', 1936], ['fertig', 2027], ['bestand', undefined]]);
+});
+
+test('Angaben aus den gespeicherten Zeilen: Stufe und Quelle kommen aus dem Beleg, die Angabe hängt an ihrem Träger – sonst am Gebäude; ein Vorschlag der KI gilt erst nach Bestätigung', () => {
+  const belege = belegeAusZeilen([{ id: 'iwu', werte: { stufe: 'C', quelle: 'IWU 2016', methode: 'statistik' } }, { id: 'ort', werte: { stufe: 'A', quelle: 'Ortstermin 14.12.', methode: 'gemessen' } },
+    { id: 'ki', werte: { stufe: 'B', quelle: 'Grundriss EG, von der KI gelesen', methode: 'plan', von_ki: true } }, { id: 'kaputt', werte: { stufe: '', quelle: 'ohne Stufe' } }]);
+  assert.deepEqual([...belege.keys()], ['iwu', 'ort', 'ki'], 'ein Beleg ohne Stufe zählt nicht');
+  const z = (id: string, werte: Record<string, unknown>) => ({ id, werte: { gebaeude: 'G', zustand: 'bestand', ...werte } });
+  const zeilen = [z('1', { eigenschaft: 'bauart', wort: 'zweischalig', beleg: 'iwu', gewicht: 0.56 }), z('2', { eigenschaft: 'bauart', wort: 'einschalig', beleg: 'ort' }),
+    z('3', { eigenschaft: 'dicke', zahl: 36.5, beleg: 'ort', bauteil: 'W1' }), z('4', { eigenschaft: 'dicke', zahl: 24, beleg: 'ort', bauteil: 'W1', schicht: 'S1' }),
+    z('5', { eigenschaft: 'stein', wort: 'hohlblock', beleg: 'ki' }), z('6', { eigenschaft: 'stein', wort: 'vollziegel', beleg: 'weg' }), z('7', { eigenschaft: 'leer', beleg: 'ort' })];
+  const aussagen = aussagenAusZeilen(zeilen, belege);
+  // ohne Beleg (es gibt ihn nicht mehr) und ohne Wert: keine Aussage
+  assert.deepEqual(aussagen.map((x) => x.id), ['1', '2', '3', '4', '5']);
+  // Träger: das Besondere vor dem Allgemeinen – die Schicht vor dem Bauteil, ohne Träger das Gebäude
+  assert.deepEqual(aussagen.map((x) => x.element), ['G', 'G', 'W1', 'S1', 'G']);
+  assert.equal(traegerVon({ gebaeude: 'G', geschoss: 'EG', raum: 'R1' }), 'R1');
+  // Stufe und Quelle aus dem Beleg: gemessen (A) gilt vor der Häufigkeit (C), die als Prüffall stehen bleibt
+  const bauart = geltung(aussagen, 'G', 'bauart', 'bestand');
+  assert.deepEqual([bauart.gilt?.wert, bauart.gilt?.stufe, bauart.gilt?.quelle, bauart.ueberholt.map((x) => x.wert)], ['einschalig', 'A', 'Ortstermin 14.12.', ['zweischalig']]);
+  // Vorschlag der KI: steht zur Bestätigung da und gilt nicht – auch nicht, wenn es sonst nichts gibt
+  const stein = geltung(aussagen, 'G', 'stein', 'bestand');
+  assert.deepEqual([stein.gilt, stein.offen, stein.vorschlag.map((x) => x.wert)], [null, null, ['hohlblock']]);
+  // bestätigt: Er gilt mit der Stufe seiner Quelle
+  const bestaetigt = aussagenAusZeilen([z('5', { eigenschaft: 'stein', wort: 'hohlblock', beleg: 'ki', bestaetigt: true })], belege);
+  assert.deepEqual([geltung(bestaetigt, 'G', 'stein', 'bestand').gilt?.wert, geltung(bestaetigt, 'G', 'stein', 'bestand').gilt?.stufe, geltung(bestaetigt, 'G', 'stein', 'bestand').vorschlag.length], ['hohlblock', 'B', 0]);
+  // ein unbestätigter Vorschlag verdrängt nichts: Die Annahme daneben bleibt offen wie zuvor
+  const daneben = [...aussagen, { id: 'v1', element: 'G', eigenschaft: 'stein', wert: 'bims', stufe: 'C' as const, quelle: 'Katalog', zustand: 'bestand' as const, gewicht: 0.5 },
+    { id: 'v2', element: 'G', eigenschaft: 'stein', wert: 'vollziegel', stufe: 'C' as const, quelle: 'Katalog', zustand: 'bestand' as const, gewicht: 0.5 }];
+  assert.deepEqual([geltung(daneben, 'G', 'stein', 'bestand').offen, geltung(daneben, 'G', 'stein', 'bestand').moeglich.length], ['unbekannt', 2]);
 });
 
 test('Aussagen: unbekannt (Bestand, mit Häufigkeit) ist etwas anderes als unentschieden (Ziel, ohne)', () => {
@@ -657,7 +687,7 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
     ['gw:w0:bestand', 'bestand', null, 'gw:wand:bestand'], ['gw:w0:ziel', '', '335', 'gw:wand:ziel'], ['gw:w1:bestand', 'bestand', null, 'gw:wand:bestand'], ['gw:w1:ziel', '', '335', 'gw:wand:ziel'],
     ['gw:dw:bestand', 'bestand', null, 'gw:wand:bestand'], ['gw:dw:ziel', '', '335', 'gw:wand:ziel'], ['gw:geruest', '', '392', 'gw:geruest'], ['gw:fensterbank', '', '334', 'gw:fensterbank'],
     ['gw:o:bestand', 'bestand', null, null], ['gw:o:ziel', '', '353', 'gw:o:ziel'], ['gw:d:bestand', 'bestand', null, null], ['gw:d:ziel', '', '363', 'gw:d:ziel'], ['gw:d:fang', '', '392', 'gw:d:fang']]);
-  assert.ok(soll.bauteile.every((b) => b.werte.element === 'h') && soll.aufbauten.every((a) => a.werte.element === 'h'));   // zu welcher Hülle die Zeilen gehören
+  assert.ok(soll.bauteile.every((b) => b.werte.gebaeude === 'h') && soll.aufbauten.every((a) => a.werte.gebaeude === 'h'));   // zu welchem Gebäude die Zeilen gehören
   // an Element und Kennung wird jede Zeile wiedergefunden: Die Kennung gibt es je Hülle einmal, die einer Schicht je Aufbau einmal
   const einmal = (k: string[]) => new Set(k).size === k.length;
   assert.ok(einmal(soll.bauteile.map((b) => b.kennung)) && einmal(soll.aufbauten.map((a) => a.kennung)) && soll.aufbauten.every((a) => einmal(a.schichten.map((x) => x.kennung))));
@@ -684,14 +714,15 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
 
 test('Haus für die Rechnung: Elemente und Aussagen aus dem Gebäude, Katalog aus den Katalogdaten – dieselben Funktionen für Ansicht und Server', () => {
   const g = { wohnflaeche: 180, geschosszahl: 2, dach_oben: 'ausgebaut', dachform: 'sattel', keller: 'gemauert', nutzung: 'efh' };
-  const zeilen: { id: string; werte: Record<string, string | number> }[] = [{ id: 'a1', werte: { element: 'H', eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', stufe: 'B', quelle: 'Angabe' } },
-    { id: 'a2', werte: { element: 'H', eigenschaft: 'daemmung_cm', zahl: 16, zustand: 'ziel', stufe: 'B', quelle: 'Entscheidung' } }];
-  const haus = hausAus(g, 'H', zeilen)!;
+  const zeilen: { id: string; werte: Record<string, string | number> }[] = [{ id: 'a1', werte: { gebaeude: 'H', eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', beleg: 'angabe' } },
+    { id: 'a2', werte: { gebaeude: 'H', eigenschaft: 'daemmung_cm', zahl: 16, zustand: 'ziel', beleg: 'entscheidung' } }];
+  const belege = belegeAusZeilen([{ id: 'angabe', werte: { stufe: 'B', quelle: 'Auskunft der Bauherrin', methode: 'angabe' } }, { id: 'entscheidung', werte: { stufe: 'B', quelle: 'Entscheidung', methode: 'entscheidung' } }]);
+  const haus = hausAus(g, 'H', zeilen, belege)!;
   assert.deepEqual(haus.elemente.map((e) => e.art), ['huelle', 'aussenwand', 'aussenwand', 'dachwand', 'dach']);
   assert.ok(haus.aussagen.some((x) => x.element === 'H' && x.eigenschaft === 'bauart' && x.gewicht != null));           // Vorwissen der Bauzeit
   assert.ok(haus.aussagen.some((x) => x.element === 'H' && x.eigenschaft === 'daemmung_cm' && x.zustand === 'ziel' && x.wert === 16));
   assert.ok(!haus.aussagen.some((x) => x.eigenschaft === 'daemmung_cm' && x.zustand === 'ziel' && x.wert === 0));      // die gespeicherte Entscheidung ersetzt die Vorgabe
-  assert.equal(hausAus({ nutzung: 'efh' }, 'H', []), null);                                                                // ohne Größe keine Schätzung
+  assert.equal(hausAus({ nutzung: 'efh' }, 'H', [], belege), null);                                                                // ohne Größe keine Schätzung
   // der Katalog: ohne Gerüst-Position nichts; mit allem, was die Außenwand braucht, rechnet er – das Dach nur, wenn seine Positionen da sind
   const pos = (code: string): KatPos => ({ code, kurz: code, einheit: 'm2', von: 8, mittel: 10, bis: 12, stunden: 0.2, genauigkeit: 'A' });
   const vorlagen = { wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau }, zeit = bauzeit('1958–1968');

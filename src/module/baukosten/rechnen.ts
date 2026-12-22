@@ -3,6 +3,7 @@
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { aufbauPreis } from '../gebaeudemodell/baukasten';
+import { GW } from '../gebaeudewissen/generator';
 import { rund2, jsonAus, zahlOderNull } from '../../kern/werttext';
 
 /** Ziel-Band je Stufe (± %, von – bis): OLG Hamm, Beschluss vom 17.09.2020 – 17 U 75/19 (Kostenschätzung 30–40 %, Kostenberechnung 20–25 %,
@@ -48,7 +49,7 @@ export function modellZeilen(bauteile: E[], aufbauten: Record<string, E | undefi
     return { schluessel: b.id, art: t(b.werte, 'art'), kg: t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer'), aufbau: t(a?.werte, 'name'), element: t(a?.werte, 'vorlage'),
       name: t(b.werte, 'name'), einheit: EINHEIT[t(b.werte, 'einheit') || 'm2'] ?? t(b.werte, 'einheit'), menge: zahlOderNull(b.werte.menge) ?? 0,
       ep: pr && pr.mittel > 0 ? rund2(pr.mittel) : null, epVon: pr && pr.von > 0 ? rund2(pr.von) : null, epBis: pr && pr.bis > 0 ? rund2(pr.bis) : null,
-      quelle: b.werte.element ? 'wissen' : t(b.werte, 'kennung') ? 'ifc' : 'hand' };
+      quelle: t(b.werte, 'kennung').startsWith(GW) ? 'wissen' : t(b.werte, 'kennung') ? 'ifc' : 'hand' };
   });
 }
 

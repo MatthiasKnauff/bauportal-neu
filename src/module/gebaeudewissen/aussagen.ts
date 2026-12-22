@@ -1,7 +1,9 @@
-// Gebäudewissen, Ebene 2 – Aussagen mit Beleg (Neuaufbau des Gebäudemodells, GO 22.12.2026). Ein Gebäude ist zuerst eine Sammlung
-// von Aussagen: „Außenwand, Dicke, 30 cm, aus der Baualtersklasse angenommen“. Mehrere Aussagen zur selben Eigenschaft stehen
+// Gebäudewissen, Ebene 2 – Angaben mit Beleg (Neuaufbau des Gebäudemodells, GO 22.12.2026). Ein Gebäude ist zuerst eine Sammlung
+// von Angaben: „Außenwand, Dicke, 30 cm, aus der Baualtersklasse angenommen“. Mehrere Angaben zur selben Eigenschaft stehen
 // nebeneinander; eine gilt. Nichts wird gelöscht – eine überholte Annahme bleibt als Prüffall stehen (lag der spätere Messwert
 // in der angenommenen Spanne?). Reine Rechnung ohne Datenbank und ohne KI: läuft im Browser, auf dem Server und in den Tests.
+// (Im Programm heißt die Angabe für die Rechnung „Aussage“; gespeichert wird sie als Objekt „angabe“ mit ihrem Beleg.)
+import { TRAEGER } from '../gebaeudemodell/wissenmodell';
 
 /** Die vier Informationsklassen im Wortlaut des Konzepts: A gemessen oder dokumentiert · B aus Plänen oder Unterlagen übernommen ·
  *  C aus Regeln und Typologien abgeleitet · D geschätzt oder unbekannt. */
@@ -40,7 +42,7 @@ export interface Aussage {
    *  Stein je nach Bauart): Annahmen, die sich gegenseitig beeinflussen. Die Gewichte summieren dann je Bedingung auf 1. */
   wenn?: { eigenschaft: string; wert: Wert }[];
   sonst?: Wert;               // der Wert der Eigenschaft, wenn keine der Bedingungen zutrifft (0 cm Dämmung bei ungedämmter Wand)
-  vonKi?: boolean;            // aus der KI-Schicht: gilt als ungeprüft, bis ein Mensch bestätigt
+  vonKi?: boolean;            // aus der KI-Schicht: ein Vorschlag – gilt erst, wenn ein Mensch ihn bestätigt hat
   bestaetigt?: boolean;
 }
 
@@ -56,25 +58,29 @@ export interface Geltung {
   moeglich: Aussage[];        // die offenen Möglichkeiten (mit Gewicht bei „unbekannt“)
   widerspruch: Aussage[];     // gleichrangige belegte Aussagen mit verschiedenen Werten – wird angezeigt, nicht still aufgelöst
   ueberholt: Aussage[];       // was durch Besseres abgelöst ist (bleibt als Prüffall)
+  vorschlag: Aussage[];       // unbestätigte Vorschläge der KI: stehen zur Bestätigung da und gelten nicht
 }
 
 const schluessel = (element: string, eigenschaft: string, zustand: Zustand) => `${element}|${eigenschaft}|${zustand}`;
 
-/** Welche Aussage gilt: A vor B vor C vor D; eine unbestätigte KI-Aussage zählt eine Stufe schwächer als ihre Quelle.
+/** Welche Aussage gilt: A vor B vor C vor D. Ein Vorschlag der KI gilt nie, solange ihn kein Mensch bestätigt hat (Entscheidung 27 vom
+ *  22.12.2026; vorher zählte er eine Stufe schwächer und konnte damit von selbst gelten) – er steht unter `vorschlag` zur Bestätigung da.
  *  Auf Stufe C/D dürfen mehrere Möglichkeiten nebeneinander stehen – dann gilt keine, die Eigenschaft ist offen.
  *  Ein Zustand erbt vom vorhergehenden, solange für ihn nichts gesagt ist (ERBT_VON): Eine Wand, die nicht angefasst wird, bleibt. */
 export function geltung(alle: Aussage[], element: string, eigenschaft: string, zustand: Zustand): Geltung {
+  const hier = alle.filter((a) => a.element === element && a.eigenschaft === eigenschaft);
+  const vorschlag = hier.filter((a) => a.vonKi && !a.bestaetigt && a.zustand === zustand), gueltig = hier.filter((a) => !(a.vonKi && !a.bestaetigt));
   let da: Aussage[] = [];
-  for (let z: Zustand | null = zustand; z && !da.length; z = ERBT_VON[z]) { const von = z; da = alle.filter((a) => a.element === element && a.eigenschaft === eigenschaft && a.zustand === von); }
-  if (!da.length) return { gilt: null, offen: null, moeglich: [], widerspruch: [], ueberholt: [] };
-  const rang = (a: Aussage) => Math.min(3, RANG[a.stufe] + (a.vonKi && !a.bestaetigt ? 1 : 0));
+  for (let z: Zustand | null = zustand; z && !da.length; z = ERBT_VON[z]) { const von = z; da = gueltig.filter((a) => a.zustand === von); }
+  if (!da.length) return { gilt: null, offen: null, moeglich: [], widerspruch: [], ueberholt: [], vorschlag };
+  const rang = (a: Aussage) => RANG[a.stufe];
   const best = Math.min(...da.map(rang)), oben = da.filter((a) => rang(a) === best), ueberholt = da.filter((a) => rang(a) !== best);
   const werte = [...new Set(oben.map((a) => String(a.wert)))];
   // eine Möglichkeit, die nur unter einer Bedingung gilt, gilt nie von selbst – auch wenn sie die einzige ist
-  if (werte.length === 1 && !oben.some((a) => a.wenn?.length)) return { gilt: oben.at(-1)!, offen: null, moeglich: [], widerspruch: [], ueberholt };
-  if (best <= 1) return { gilt: oben.at(-1)!, offen: null, moeglich: [], widerspruch: oben, ueberholt };   // belegte Quellen widersprechen sich: die jüngste gilt, der Widerspruch steht da
+  if (werte.length === 1 && !oben.some((a) => a.wenn?.length)) return { gilt: oben.at(-1)!, offen: null, moeglich: [], widerspruch: [], ueberholt, vorschlag };
+  if (best <= 1) return { gilt: oben.at(-1)!, offen: null, moeglich: [], widerspruch: oben, ueberholt, vorschlag };   // belegte Quellen widersprechen sich: die jüngste gilt, der Widerspruch steht da
   const mitGewicht = oben.some((a) => a.gewicht != null);
-  return { gilt: null, offen: mitGewicht ? 'unbekannt' : 'unentschieden', moeglich: oben, widerspruch: [], ueberholt };
+  return { gilt: null, offen: mitGewicht ? 'unbekannt' : 'unentschieden', moeglich: oben, widerspruch: [], ueberholt, vorschlag };
 }
 
 /** Alle offenen Eigenschaften eines Zustands – die Kandidaten für Rückfragen. */
@@ -106,12 +112,25 @@ export function prueffaelle(alle: Aussage[], zustand: Zustand = 'bestand'): { el
   return aus;
 }
 
-/** Aus den gespeicherten Zeilen (Objekt „wissen_aussage“) die Aussagen für die Rechnung: eine Zahl oder ein Wort je Zeile. */
-export function aussagenAusZeilen(zeilen: { id: string; werte: Record<string, unknown> }[]): Aussage[] {
+/** Was die Rechnung von einem Beleg braucht (Objekt „beleg“). */
+export interface BelegDaten { stufe: Stufe; quelle: string; vonKi?: boolean }
+/** Die Belege eines Projekts für die Rechnung, aus ihren gespeicherten Zeilen – nach Kennung. */
+export function belegeAusZeilen(zeilen: Iterable<{ id: string; werte: Record<string, unknown> }>): Map<string, BelegDaten> {
+  const je = new Map<string, BelegDaten>();
+  for (const { id, werte: w } of zeilen) if (['A', 'B', 'C', 'D'].includes(String(w.stufe))) je.set(id, { stufe: w.stufe as Stufe, quelle: String(w.quelle ?? ''), ...(w.von_ki === true ? { vonKi: true } : {}) });
+  return je;
+}
+/** Woran eine gespeicherte Angabe hängt: an ihrem Träger (Schicht, Aufbau, Bauteil, Raum, Wohnung, Geschoss, Gebäudeteil) – sonst am Gebäude. */
+export const traegerVon = (w: Record<string, unknown>): string => String(TRAEGER.map((t) => w[t]).find((x) => typeof x === 'string' && x !== '') ?? w.gebaeude ?? '');
+
+/** Aus den gespeicherten Zeilen (Objekt „angabe“) die Aussagen für die Rechnung: eine Zahl oder ein Wort je Zeile, Stufe und Quelle aus
+ *  ihrem Beleg. Eine Angabe, deren Beleg es nicht (mehr) gibt, zählt nicht – ohne Beleg hat sie keine Stufe. */
+export function aussagenAusZeilen(zeilen: { id: string; werte: Record<string, unknown> }[], belege: Map<string, BelegDaten>): Aussage[] {
   return zeilen.flatMap(({ id, werte: w }): Aussage[] => {
     const wert = typeof w.zahl === 'number' ? w.zahl : typeof w.wort === 'string' && w.wort !== '' ? w.wort : null;
-    if (wert == null || !w.element || !w.eigenschaft || !['A', 'B', 'C', 'D'].includes(String(w.stufe))) return [];
-    return [{ id, element: String(w.element), eigenschaft: String(w.eigenschaft), wert, stufe: w.stufe as Stufe, quelle: String(w.quelle ?? ''), zustand: String(w.zustand) in ZUSTAENDE ? (w.zustand as Zustand) : 'bestand',
-      ...(typeof w.seit === 'number' ? { seit: w.seit } : {}), ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(w.von_ki === true ? { vonKi: true } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
+    const beleg = belege.get(String(w.beleg ?? '')), element = traegerVon(w);
+    if (wert == null || !element || !w.eigenschaft || !beleg) return [];
+    return [{ id, element, eigenschaft: String(w.eigenschaft), wert, stufe: beleg.stufe, quelle: beleg.quelle, zustand: String(w.zustand) in ZUSTAENDE ? (w.zustand as Zustand) : 'bestand',
+      ...(typeof w.seit === 'number' ? { seit: w.seit } : {}), ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(beleg.vonKi ? { vonKi: true } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
   });
 }

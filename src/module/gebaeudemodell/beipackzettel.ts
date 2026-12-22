@@ -164,6 +164,10 @@ export const geschoss: ObjektModell = {
     { name: 'ebene', titel: 'Ebene (0 = Erdgeschoss, -1 = Keller)', art: 'zahl', inListe: true, breite: 90, gruppe: 'Geschoss' },
     { name: 'hoehe', titel: 'Geschosshöhe in m', art: 'zahl', inListe: true, breite: 130, gruppe: 'Geschoss' },
     { name: 'flaeche', titel: 'Brutto-Grundfläche in m²', art: 'zahl', inListe: true, breite: 150, gruppe: 'Geschoss' },
+    // Umriss (Grundfläche in Metern, als WKT) und Höhenlage, soweit bekannt (22.12.2026) – aus Geodaten, Plan oder Aufmaß
+    { name: 'umriss', titel: 'Umriss (Grundfläche in Metern)', art: 'langtext', gruppe: 'Lage', zeilen: 2 },
+    { name: 'unten', titel: 'Unterkante in m', art: 'zahl', gruppe: 'Lage', spalte: true, breite: 110 },
+    { name: 'oben', titel: 'Oberkante in m', art: 'zahl', gruppe: 'Lage', spalte: true, breite: 110 },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
     // Flächen zwischen den Wänden, die kein Raum sind (im Grundriss Entf: „Kein Raum“ oder „Schacht“) – bleiben auch beim nächsten Einlesen
     // weg. JSON: [{ k: Kennung der Fläche, p: [x, y] in m, art: 'kein' | 'schacht' }]
@@ -179,6 +183,8 @@ export const raum: ObjektModell = {
     { name: 'nummer', titel: 'Raumnummer', art: 'text', inListe: true, breite: 110, gruppe: 'Raum' },
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 220, gruppe: 'Raum' },
     { name: 'nutzung', titel: 'Nutzung', art: 'text', inListe: true, breite: 160, gruppe: 'Raum' },
+    // die Wohnung oder Nutzungseinheit, zu der der Raum gehört (22.12.2026, wie IFC: eine Zone fasst Räume zusammen, ohne neue Ebene der Hierarchie)
+    { name: 'zone', titel: 'Wohnung / Nutzungseinheit', art: 'verweis', ziel: 'zone', gruppe: 'Raum', spalte: true, breite: 190 },
     { name: 'flaeche', titel: 'Fläche in m²', art: 'zahl', inListe: true, breite: 110, gruppe: 'Maße' },
     { name: 'hoehe', titel: 'Lichte Höhe in m', art: 'zahl', inListe: true, breite: 120, gruppe: 'Maße' },
     { name: 'umfang', titel: 'Umfang in m', art: 'zahl', breite: 100, gruppe: 'Maße', spalte: true },
@@ -239,8 +245,8 @@ export const aufbau: ObjektModell = {
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
     { name: 'kennung', titel: 'Kennung (Plan oder Schätzung)', art: 'text', verborgen: true },
     { name: 'ursprung', titel: 'Arbeitsstand im Wärmeschutz von', art: 'verweis', ziel: 'aufbau', verborgen: true },   // Kopie im Wärmeschutz (Version des Nachweises) – ↩ gibt sie ins Gebäudemodell zurück
-    // aus dem Gebäudewissen geführte Aufbauten (22.12.2026): das Element, zu dem der Aufbau gehört – daran und an der Kennung findet das Programm ihn wieder
-    { name: 'element', titel: 'Element im Gebäudewissen', art: 'verweis', ziel: 'wissen_element', verborgen: true },
+    // aus den Angaben zum Gebäude geführte Aufbauten (22.12.2026): das Gebäude, zu dem der Aufbau gehört – daran und an der Kennung findet das Programm ihn wieder
+    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', verborgen: true },
   ],
 };
 
@@ -293,9 +299,9 @@ export const bauteil: ObjektModell = {
     { name: 'material', spalte: true, titel: 'Material laut Plan', art: 'text', gruppe: 'Aufbau' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Aufbau' },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
-    // aus dem Gebäudewissen geführte Bauteile (22.12.2026): das Element, zu dem die Zeile gehört – Bestand, Geplantes und Rückbau desselben Elements finden so
-    // zusammen, und an Element und Kennung findet das Programm die Zeile wieder (auch in der Kopie einer Version: der Verweis zeigt dort auf die Kopie)
-    { name: 'element', titel: 'Element im Gebäudewissen', art: 'verweis', ziel: 'wissen_element', verborgen: true },
+    // zu welchem Gebäude das Bauteil gehört, wenn kein Geschoss es sagt (22.12.2026): An Gebäude und Kennung findet das Programm die Zeilen wieder, die
+    // es aus den Angaben zum Gebäude führt (auch in der Kopie einer Version: der Verweis zeigt dort auf die Kopie)
+    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', verborgen: true },
   ],
 };
 
@@ -315,7 +321,7 @@ export const gebaeudemodell: Beipackzettel = {
     { id: 'geschosse', titel: 'Geschosse', abschnitt: 'Gebäude', zeichen: 'liste', objekt: 'geschoss', baum: ['gebaeude'], brauchtProjekt: true },
     { id: 'raeume', titel: 'Räume', abschnitt: 'Gebäude', zeichen: 'kacheln', objekt: 'raum', baum: ['geschoss'], brauchtProjekt: true },
     { id: 'wissen', titel: 'Wissen (Versuch)', abschnitt: 'Modell', zeichen: 'grundriss', objekt: 'gebaeude', brauchtProjekt: true,
-      hilfe: 'Versuch zum neuen Gebäudemodell: Außenwände dämmen – Aussagen mit Beleg, Bandbreiten für U-Wert, Kosten und Dauer, Rückfragen nach Wirkung und ein LV-Entwurf. Es wird nichts gespeichert.' },
+      hilfe: 'Versuch zum neuen Gebäudemodell: Außenwände, Dach und oberste Decke dämmen – Angaben mit Beleg, Bandbreiten für U-Wert, Kosten und Dauer, Rückfragen nach Wirkung und ein LV-Entwurf.\n\nWas hier gewählt wird, steht als Angabe mit ihrem Beleg am Gebäude; Rückgängig nimmt die letzte Antwort zurück.' },
     { id: 'modell3d', titel: '3D', abschnitt: 'Modell', zeichen: 'modell3d', objekt: 'bauteil', brauchtProjekt: true,
       hilfe: 'Das Gebäude aus dem eingelesenen Plan (IFC) in 3D.\n\nZiehen dreht, das Mausrad zoomt, mit der rechten Taste (oder Umschalt) verschieben. Ein Klick auf ein Bauteil zeigt rechts seine Karte, Strg + Klick wählt dazu. Oben Geschosse und Dach ein- und ausblenden und die Geschosse auseinanderziehen; unten färben nach Bauteilart, Lage oder Aufbau.\n\nLinks filtern (z. B. Fenster ODER Türen, NICHT Innenwände): das Modell zeigt nur, was der Filter durchlässt. „Gemeinsam bearbeiten“ ändert alle gefilterten Bauteile in einer Maske.' },
     { id: 'grundriss', titel: 'Grundriss', abschnitt: 'Modell', zeichen: 'grundriss', objekt: 'raum', brauchtProjekt: true,
