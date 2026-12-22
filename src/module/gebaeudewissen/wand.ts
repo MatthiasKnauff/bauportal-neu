@@ -41,7 +41,7 @@ export interface Katalog {
   leistungen: { geruestAuf: Leistung; rueckbau: Leistung; wdvs: Leistung; fensterbank: Leistung; geruestAb: Leistung; deckendaemmung?: Leistung };
   bedingungen: string[];                               // was an keinem Bauteil hängt (allgemeine und gewerkspezifische Bedingungen, Arbeiten nach Aufwand)
 }
-export interface Teilelement { element: string; art: 'rueckbau' | 'daemmung' | 'geruest' | 'fensterbank' | 'decke' | 'dach'; menge: number; einheit: string; preis: Preis; leit?: boolean /* ihre Menge ist die Menge des Arbeitsschritts */ }
+export interface Teilelement { element: string; art: 'rueckbau' | 'daemmung' | 'geruest' | 'fensterbank' | 'decke' | 'dach' | 'fang' /* Dachfanggerüst: Gerüst, keine Schicht des Dachs */; menge: number; einheit: string; preis: Preis; leit?: boolean /* ihre Menge ist die Menge des Arbeitsschritts */ }
 export interface Schritt { name: string; menge: number; tage: number }
 /** Eine Leistung je m² Wand: Position mit Preis und Menge je m² (Faktor der Vorlage). */
 interface JeM2 { art: 'daemmung' | 'rueckbau'; faktor: number; preis: Preis; leit?: boolean }
@@ -121,13 +121,16 @@ function physik(k: Katalog, lagen: Wandlage[]): Schicht[] | null {
 /** Rückbau der Schichten, die gehen: jede über ihre Schichtart mit der Variante der Rückbau-Vorlage (Abbruch, Entsorgung, Analytik wie
  *  im Katalog üblich). Was der Abbruch einer Schicht mit abdeckt – ein WDVS seinen Putz –, zählt nicht noch einmal. Schichten, für die
  *  die Vorlage nicht zuständig ist, bleiben ohne Rückbau. null: zuständig, aber keine Variante fasst Material oder Dicke. */
-function rueckbauDerLagen(k: Katalog, weg: Wandlage[]): Position[] | null {
+function rueckbauJeLage(k: Katalog, weg: Wandlage[]): { lage: Wandlage; variante: string; teile: Position[] }[] | null {
   const funde = weg.filter((l) => l.art && !l.hohl).map((l) => ({ l, r: rueckbauAus(k.vorlagen.rueckbauFassade, { art: l.art!, ...(l.material ? { material: l.material } : {}), ...(l.d != null ? { mass: Math.round(l.d * 1000) / 10 } : {}) }) }));
   for (const f of funde) if (f.r === null) k.luecke?.(`Rückbau „${f.l.text}“: Der Katalog hat dafür keine Variante`);
   if (funde.some((f) => f.r === null)) return null;
   const mit = new Set(funde.flatMap((f) => f.r?.deckt.slice(1) ?? []));
-  return funde.filter((f) => f.r && !mit.has(f.l.art!)).flatMap((f) => f.r!.teile);
+  return funde.filter((f) => f.r && !mit.has(f.l.art!)).map((f) => ({ lage: f.l, variante: f.r!.variante, teile: f.r!.teile }));
 }
+const rueckbauDerLagen = (k: Katalog, weg: Wandlage[]): Position[] | null => rueckbauJeLage(k, weg)?.flatMap((x) => x.teile) ?? null;
+/** Die Schichten des Bestands, die nach dem Vergleich nicht bleiben: Sie werden zurückgebaut. */
+const lagenDieGehen = (vgl: Bauteilvergleich, bestand: Wandlage[]): Wandlage[] => vgl.schichten.filter((x) => x.aenderung === 'entfaellt' || x.aenderung === 'ersetzt' || x.aenderung === 'erneuert').flatMap((x) => bestand.filter((l) => l.id === x.id));
 
 /** Teilelemente einer Wandfläche: was je m² zu leisten ist (Rückbau und neue Schichten, an der Hülle bestimmt) mal Nettofläche, Gerüst auf
  *  der Bruttofläche, Fensterbänke nach Länge. Ein Rechenweg – für die einzelne Wand und für alle Wände der Hülle zusammen. */
@@ -179,7 +182,7 @@ export function huelleRegeln(h: string, k: Katalog, waende: string[] = [], dachw
         return [{ art, faktor, preis: p, ...(leit && i === 0 ? { leit: true } : {}) }];
       });
       // Rückbau: jede Schicht des Bestands, die nicht bleibt, über ihre Schichtart mit der Rückbau-Vorlage
-      const ab = rueckbauDerLagen(k, vgl.schichten.filter((x) => x.aenderung === 'entfaellt' || x.aenderung === 'ersetzt' || x.aenderung === 'erneuert').flatMap((x) => bestand.filter((l) => l.id === x.id)));
+      const ab = rueckbauDerLagen(k, lagenDieGehen(vgl, bestand));
       if (!ab) return null;
       const neu = vgl.schichten.flatMap((x) => aus(x.leisten, 'daemmung', x.id.startsWith('wdvs:') && /dämm/i.test(x.schicht)));
       const alle = [...aus(ab, 'rueckbau', true), ...neu];
@@ -240,9 +243,9 @@ export function dachRegeln(d: string, h: string, k: Katalog): Regel<unknown>[] {
     { ziel: n('teile'), aus: [n('flaeche'), n('traufe'), hn('ziel_dach_verfahren')], rechne: (v): Teilelement[] => {
       const wie = v[hn('ziel_dach_verfahren')], kat = k.dach, f = z(v[n('flaeche')]);
       if (!kat || (wie !== 'innen' && wie !== 'aussen')) return [];
-      const teil = (preis: Preis, menge = f): Teilelement => ({ element: d, art: 'dach', menge, einheit: preis.einheit, preis });
+      const teil = (preis: Preis, menge = f, art: Teilelement['art'] = 'dach'): Teilelement => ({ element: d, art, menge, einheit: preis.einheit, preis });
       return wie === 'innen' ? [teil(kat.innen.rueckbau), teil(kat.innen.bekleidung), teil(kat.innen.dampfbremse)]
-        : [teil(kat.aussen.fang, z(v[n('traufe')])), teil(kat.aussen.rueckbau), teil(kat.aussen.daemmung), teil(kat.aussen.konterlattung), teil(kat.aussen.lattung), teil(kat.aussen.eindeckung)];
+        : [teil(kat.aussen.fang, z(v[n('traufe')]), 'fang'), teil(kat.aussen.rueckbau), teil(kat.aussen.daemmung), teil(kat.aussen.konterlattung), teil(kat.aussen.lattung), teil(kat.aussen.eindeckung)];
     }, text: 'Positionen des gewählten Verfahrens auf der ganzen Dachfläche; der Dachfang nach Trauflänge' },
   ];
 }
@@ -279,7 +282,7 @@ function massnahme(teile: Teilelement[], k: Katalog): Schritt[] {
     ...(d > 0 ? [schritt(l.geruestAuf, g), ...(r > 0 ? [ausPositionen(l.rueckbau, 'rueckbau')] : []), ausPositionen(l.wdvs, 'daemmung'), ...(f > 0 ? [schritt(l.fensterbank, f)] : []), schritt(l.geruestAb, g)] : []),
     ...(dk > 0 && l.deckendaemmung ? [schritt(l.deckendaemmung, dk)] : []),
     // am Dach ist jede Position ihr eigener Schritt, in der Reihenfolge des Verfahrens
-    ...teile.filter((t) => t.art === 'dach' && t.preis.jeTag).map((t): Schritt => ({ name: t.preis.kurz, menge: t.menge, tage: t.menge / t.preis.jeTag! })),
+    ...teile.filter((t) => (t.art === 'dach' || t.art === 'fang') && t.preis.jeTag).map((t): Schritt => ({ name: t.preis.kurz, menge: t.menge, tage: t.menge / t.preis.jeTag! })),
   ];
 }
 
@@ -303,6 +306,8 @@ export interface Durchstich {
   uAmtlich: number | null;
   /** Die Wege einer Entscheidung (Ziel-Wert) nebeneinander: je Möglichkeit Kosten, Dauer und U-Werte danach – gerechnet wird nur der Bereich, an dem sie hängt. */
   wege: (name: string, werte: Wert[]) => Weg[];
+  /** Das wahrscheinlichste Gebäude als Bauteile – die Vorlage für das, was im Gebäudemodell steht (module/gebaeudewissen/generator.ts). */
+  bauteile: Bauteilbild[];
   herkunft: (ziel: string) => { aussagen: string[]; weg: { ziel: string; text: string; aus: string[] }[] };
   folgen: (aussage: string) => string[];
 }
@@ -310,7 +315,17 @@ export interface Durchstich {
 type Bereichsart = 'wand' | 'decke' | 'dach';
 /** Ein plausibler Zustand eines Bereichs, durchgerechnet. Die Teilelemente und der Schichtvergleich stehen nur am gewichtigsten Zustand –
  *  nur er wird als Gebäude gezeigt; für die Spannen zählen Kosten, Dauer, Fläche und U-Werte. */
-type Teil = { teile: Teilelement[]; kosten: { von: number; mittel: number; bis: number }; tage: number; flaeche: number; uBestand: number | null; uZiel: number | null; vergleich?: Bauteilvergleich; uAmtlich?: number };
+type Teil = { teile: Teilelement[]; kosten: { von: number; mittel: number; bis: number }; tage: number; flaeche: number; uBestand: number | null; uZiel: number | null; vergleich?: Bauteilvergleich; uAmtlich?: number;
+  /** nur am gewichtigsten Zustand der Wände: die Schichten heute und danach, was davon zurückgebaut wird, und die Flächen je Wand */
+  bild?: { lagen: Wandlage[]; ziel: Wandlage[]; rueckbau: Rueckbauschicht[]; waende: { element: string; flaeche: number; brutto: number }[] } };
+/** Rückbau einer Schicht des Bestands: welche Schicht, mit welcher Variante der Rückbau-Vorlage, und die Positionen je m² Bauteil. */
+export interface Rueckbauschicht { lage: string; text: string; variante: string; teile: Position[] }
+/** Ein Bauteil des wahrscheinlichsten Gebäudes, wie es ins Gebäudemodell geschrieben wird: Fläche, die Schichten heute und danach (soweit die
+ *  Rechnung den Aufbau Schicht für Schicht führt – bisher bei den Außenwänden), der Rückbau und alles, was an ihm zu leisten ist. */
+export interface Bauteilbild { element: string; art: Element['art']; name: string; flaeche: number; brutto?: number; uBestand: number | null; uZiel: number | null;
+  /** beim Dach: der gewählte Weg (von innen, von außen, keine) */
+  verfahren?: Wert;
+  bestand?: Wandlage[]; ziel?: Wandlage[]; rueckbau?: Rueckbauschicht[]; teile: Teilelement[] }
 interface Gerechnet { zustaende: { v: Variante; t: Teil }[]; abgedeckt: number; ohne: number; ohnePreis: string[]; luecken: string[] }
 /** Merkt sich zwischen zwei Aufrufen des Durchstichs, was je Bereich (Außenwände, oberste Decke, Dach) gerechnet wurde. Ein Bereich wird nur
  *  neu gerechnet, wenn sich etwas geändert hat, woran er hängt: seine Elemente, die festen Werte und Entscheidungen, seine offenen
@@ -415,6 +430,10 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     const vergleich = netz.lies(`${huelle.id}.vergleich`) as Bauteilvergleich | undefined, amtlich = netz.lies(`${huelle.id}.u_amtlich`);
     if (vergleich) t.vergleich = vergleich;
     if (typeof amtlich === 'number') t.uAmtlich = amtlich;
+    const lagen = netz.lies(`${huelle.id}.lagen`) as Wandlage[] | undefined, ziel = netz.lies(`${huelle.id}.lagen_ziel`) as Wandlage[] | undefined;
+    if (!lagen || !ziel || !vergleich) return;
+    t.bild = { lagen, ziel, rueckbau: (vergleich.bauteil === 'bleibt' ? [] : rueckbauJeLage(k, lagenDieGehen(vergleich, lagen)) ?? []).map((x) => ({ lage: x.lage.id, text: x.lage.text, variante: x.variante, teile: x.teile })),
+      waende: bereich.elemente.map((e) => ({ element: e.id, flaeche: Number(netz.lies(`${e.id}.flaeche`)), brutto: Number(netz.lies(`${e.id}.brutto`)) })) };
   };
   // was im Netz feststeht: die festgestellten Werte und – bis gewählt ist – die erste Möglichkeit jeder offenen Entscheidung
   const gesetzt = new Map<string, Wert>(Object.entries(fest));
@@ -545,6 +564,15 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     return fragen;
   };
   let fragen: Durchstich['rueckfragen'] | undefined;
+  // das wahrscheinlichste Gebäude als Bauteile: je Wand eine Zeile mit den gemeinsamen Schichten der Hülle, dazu Decke und Dach
+  const bauteilbilder = (): Bauteilbild[] => (!rechenbar ? [] : gruppen.flatMap((g): Bauteilbild[] => {
+    const t = g.zustaende[0]!.t;
+    const verfahren = g.bereich.art === 'dach' ? gesetzt.get(`${huelle.id}.ziel_dach_verfahren`) : undefined;
+    if (g.bereich.art !== 'wand') return g.bereich.elemente.map((e) => ({ element: e.id, art: e.art, name: e.name, flaeche: t.flaeche, uBestand: t.uBestand, uZiel: t.uZiel, ...(verfahren !== undefined ? { verfahren } : {}), teile: t.teile.filter((x) => x.element === e.id) }));
+    return g.bereich.elemente.map((e) => { const w = t.bild?.waende.find((x) => x.element === e.id); return { element: e.id, art: e.art, name: e.name, flaeche: w?.flaeche ?? 0, ...(w ? { brutto: w.brutto } : {}), uBestand: t.uBestand, uZiel: t.uZiel,
+      ...(t.bild ? { bestand: t.bild.lagen, ziel: t.bild.ziel, rueckbau: t.bild.rueckbau } : {}), teile: t.teile.filter((x) => x.element === e.id) }; });
+  }));
+  let bilder: Bauteilbild[] | undefined;
 
   const positionen = new Map<string, { code: string; kurz: string; einheit: string; menge: number }>();
   for (const t of beste?.teile ?? []) { const p = positionen.get(t.preis.code) ?? { code: t.preis.code, kurz: t.preis.kurz, einheit: t.einheit, menge: 0 }; p.menge += t.menge; positionen.set(t.preis.code, p); }
@@ -563,6 +591,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     ohnePreis: [...new Set([...allgemein.ohnePreis, ...gruppen.flatMap((g) => g.ohnePreis)])], luecken: [...new Set([...allgemein.luecken, ...gruppen.flatMap((g) => g.luecken)])], nichtRechenbar: gruppen.reduce((s, g) => s + Math.max(0, g.ohne), 0),
     lv: { amBauteil: [...positionen.values()], ohneBauteil: k.bedingungen, verbindlich: !schranke.length, schranke },
     get rueckfragen() { return (fragen ??= fragenRechnen()); }, uAmtlich: (rechenbar ? gruppen.find((g) => g.bereich.art === 'wand')?.zustaende[0]?.t.uAmtlich : undefined) ?? null,
+    get bauteile() { return (bilder ??= bauteilbilder()); },
     wege, herkunft: (ziel) => netz.herkunft(ziel), folgen: (a) => netz.folgen(a),
   };
 }

@@ -12,7 +12,9 @@ import { rund2, jsonAus, zahlOderNull } from '../../kern/werttext';
 export const ZIEL: Record<string, [number, number]> = { rahmen: [30, 40], schaetzung: [30, 40], berechnung: [20, 25], voranschlag: [15, 20], anschlag: [10, 15], feststellung: [0, 0] };
 export const ZIEL_QUELLE = 'OLG Hamm, Beschluss vom 17.09.2020 – 17 U 75/19; keine starren Grenzen, bei vereinbarter Kostenobergrenze keine Toleranz';
 const MARKT = 0.05;                                                  // gemeinsamer Anteil (Markt, Index, Region), trifft alle Zeilen gleich
-const MENGE: Record<string, number> = { ifc: 0.05, hand: 0.10 };      // Spielraum der Menge je Herkunft (relativ)
+// Spielraum der Menge je Herkunft (relativ). „wissen“: Bauteile, die aus dem Gebäudewissen geführt werden – ihre Größe ist dort vorerst eine
+// Schätzung, kein Aufmaß aus dem Plan; angesetzt wie von Hand, bis das Gebäudewissen den Spielraum der Maße selbst führt.
+const MENGE: Record<string, number> = { ifc: 0.05, hand: 0.10, wissen: 0.10 };
 
 /** Vorgaben einer Kostenermittlung, solange nichts eingetragen ist (wie bisher). */
 // be (21.12.2026): Baustelleneinrichtung in % von KG 300 + 400 mit Mindestbetrag – nur solange kein Bauteil der KG 391 da ist (Sanierungen;
@@ -28,7 +30,7 @@ export const einstellungen = (w: Werte | undefined): Einstellungen => {
 /** Eine Zeile, wie sie aus dem Gebäudemodell kommt – so hält die Kostenermittlung ihren Stand fest (wie bisher „Bauteile übernehmen“). */
 export interface Basiszeile {
   schluessel: string; art: string; kg: string; aufbau: string; element: string; name: string; einheit: string; menge: number;
-  ep: number | null; epVon: number | null; epBis: number | null; quelle: 'ifc' | 'hand';
+  ep: number | null; epVon: number | null; epBis: number | null; quelle: 'ifc' | 'hand' | 'wissen';
 }
 export interface Kostenzeile extends Basiszeile { mengeModell: number; handMenge: boolean; epModell: number | null; handEp: boolean; betrag: number }
 export interface Ansatz { ep?: number | null; menge?: number | null }
@@ -46,7 +48,7 @@ export function modellZeilen(bauteile: E[], aufbauten: Record<string, E | undefi
     return { schluessel: b.id, art: t(b.werte, 'art'), kg: t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer'), aufbau: t(a?.werte, 'name'), element: t(a?.werte, 'vorlage'),
       name: t(b.werte, 'name'), einheit: EINHEIT[t(b.werte, 'einheit') || 'm2'] ?? t(b.werte, 'einheit'), menge: zahlOderNull(b.werte.menge) ?? 0,
       ep: pr && pr.mittel > 0 ? rund2(pr.mittel) : null, epVon: pr && pr.von > 0 ? rund2(pr.von) : null, epBis: pr && pr.bis > 0 ? rund2(pr.bis) : null,
-      quelle: t(b.werte, 'kennung') ? 'ifc' : 'hand' };
+      quelle: b.werte.element ? 'wissen' : t(b.werte, 'kennung') ? 'ifc' : 'hand' };
   });
 }
 

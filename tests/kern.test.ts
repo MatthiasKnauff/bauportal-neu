@@ -22,6 +22,11 @@ import { gebaeudemodellRegelnAnmelden } from '../src/server/gebaeudemodell';
 import { gebaeudewissenRegelnAnmelden, postgisDa } from '../src/server/gebaeudewissen';
 import { rechteck } from '../src/module/gebaeudewissen/geometrie';
 import { aussagenAusZeilen, geltung } from '../src/module/gebaeudewissen/aussagen';
+import { bauzeit } from '../src/module/gebaeudewissen/haeufigkeiten';
+import { VARIANTEN, VORLAGE_RUECKBAU, VORLAGE_WDVS, hausAus, katalogAus, positionenAus, positionsnummern } from '../src/module/gebaeudewissen/haus';
+import { durchstich } from '../src/module/gebaeudewissen/wand';
+import { modellZeilen } from '../src/module/baukosten/rechnen';
+import { reich, stoff, vorlageRueckbau, vorlageWdvs } from './wissendaten';
 import { erinnerungsregelnAnmelden } from '../src/server/erinnerung';
 import { postfachregelnAnmelden } from '../src/server/postfach';
 import { kostengruppeNummer } from '../src/module/gebaeudemodell/beipackzettel';
@@ -4949,5 +4954,130 @@ test('Gebäudewissen: aus den Umrissen leitet die Datenbank ab, was aneinander g
     await tun(db, leitung, { objekt: 'wissen_element', art: 'loeschen', objektId: b });
     assert.deepEqual((await lies()).map((r) => [r.lage, r.mass]), [['darueber', 48]]);
     assert.equal((await db.query("select count(*)::int n from o_wissen_beziehung where version = $1 and not geloescht and art = 'traegt'", [v])).rows[0].n, 1);
+  } finally { await weg(); }
+});
+
+test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Gebäudemodells nach – einmal je Vorgang, mit dem fertigen Stand; von Hand Geändertes bleibt; die Kopie einer Version nimmt alles mit', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db);
+    // Kataloge in der Art der echten (wie die Updates sie einspielen), mit erfundenen Preisen
+    const vorlagen = { wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau };
+    const katalog = async (name: string, eintraege: Werte[]) => { for (const [i, w] of eintraege.entries()) await db.query("insert into kern_nachschlag (name, schluessel, reihe, pfad, werte, such) values ($1, $2, $3, '{}', $4, to_tsvector(''))", [name, String(w.code), i, JSON.stringify(w)]); };
+    const positionen = positionsnummern(vorlagen).map((code, i): Werte => ({ code, kurz: `Position ${code}`, einheit: 'm2', ep_von: 8 + i, ep_mittel: 10 + i, ep_bis: 13 + i, stunden: 0.2, genauigkeit: 'A' }));
+    await katalog('bauteilvorlage', [{ code: VORLAGE_WDVS, aufbau: JSON.stringify(vorlageWdvs) }, { code: VORLAGE_RUECKBAU, aufbau: JSON.stringify(vorlageRueckbau) }]);
+    await katalog('bestandsaufbau', Object.entries(reich).map(([bauart, v], i) => ({ code: `B${i}`, bauteil: 'Außenwand', bauart, aufbau: JSON.stringify(v) })));
+    await katalog('position', positionen);
+    const stoffe: Record<string, Werte> = { vz: stoff('Vollziegel', 0.81), hb: stoff('Hohlblock', 0.5), ks: stoff('Kalksand-Lochstein', 0.56), verblender: stoff('Verblender', 0.96) }, stoffId: Record<string, string> = {};
+    for (const [kennung, w] of Object.entries(stoffe)) { stoffId[kennung] = randomUUID(); await tun(db, leitung, { objekt: 'baustoff', art: 'anlegen', objektId: stoffId[kennung], werte: { ...w, kennung } }); }
+    const kg: Record<string, string> = {};
+    for (const n of ['330', '334', '335', '353', '361', '363', '392', '394']) { kg[n] = randomUUID(); await tun(db, leitung, { objekt: 'kostengruppe', art: 'anlegen', objektId: kg[n], werte: { nummer: n, name: 'KG ' + n } }); }
+
+    const [p, v, g, h] = Array.from({ length: 4 }, () => randomUUID()) as [string, string, string, string];
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus G' } });
+    await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Bestand' } });
+    const z = { projekt: p, version: v };
+    await tun(db, leitung, { objekt: 'gebaeude', art: 'anlegen', objektId: g, werte: { ...z, name: 'Wohnhaus', nutzung: 'efh', wohnflaeche: 180, geschosszahl: 2, dach_oben: 'ausgebaut', dachform: 'sattel', keller: 'gemauert' } });
+    type Z = Record<string, unknown> & { id: string; kennung: string };
+    const gefuehrt = async (ver = v) => {
+      const lies = async (t: string, wo: string) => (await db.query(`select * from ${t} where version = $1 and not geloescht and ${wo} order by kennung, id`, [ver])).rows as Z[];
+      const aufbauten = await lies('o_aufbau', "kennung like 'gw:%'");
+      return { bauteile: await lies('o_bauteil', "kennung like 'gw:%'"), aufbauten, schichten: (await db.query('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht order by aufbau, reihe', [aufbauten.map((x) => x.id)])).rows as Z[] };
+    };
+    const woher = (zeile: Z, feld: string) => (zeile._stand as Record<string, { herkunft?: string }>)[feld]?.herkunft;
+    const aussage = (eigenschaft: string, wert: string | number, zustand = 'bestand', mehr: Werte = {}): Partial<Befehl> => ({ objekt: 'wissen_aussage', art: 'anlegen', objektId: randomUUID(),
+      werte: { ...z, element: h, eigenschaft, ...(typeof wert === 'number' ? { zahl: wert } : { wort: wert }), zustand, stufe: 'B', quelle: 'Test', ...mehr } });
+    assert.deepEqual((await gefuehrt()).bauteile, []);   // ohne Hülle wird nichts geführt
+
+    // 1) ein Vorgang mit neun Befehlen: Hülle, Baujahr und was am Bestand feststeht – die Bauteile entstehen einmal, am Ende, aus dem fertigen Stand
+    await vorgangAusfuehren(db, register, leitung, [{ objekt: 'wissen_element', art: 'anlegen' as const, objektId: h, werte: { ...z, gebaeude: g, art: 'huelle', name: 'Hülle' } }, aussage('baujahr', '1958–1968'),
+      aussage('bauart', 'einschalig'), aussage('wandbaustoff', 'Hohlblock'), aussage('dicke_cm', 30), aussage('gedaemmt', 'nein'), aussage('drempel_m', 1), aussage('dach_gedaemmt', 'nein'), aussage('dachneigung', 35)].map(bef));
+    let m = await gefuehrt();
+    const waende = m.bauteile.filter((b) => /^gw:wand\..+:bestand$/.test(b.kennung));
+    assert.equal(waende.length, 3);                                                    // zwei Geschosse und das Dachgeschoss
+    assert.deepEqual(m.bauteile.map((b) => b.kennung).filter((k) => !waende.some((w) => w.kennung === k)), ['gw:dach:bestand']);
+    assert.ok(m.bauteile.every((b) => b.zustand === 'bestand' && b.element === h && Number(b.menge) > 0));
+    assert.deepEqual(m.aufbauten.map((a) => [a.kennung, a.name, a.element]), [['gw:wand:bestand', 'Außenwand im Bestand: Hohlblock 30 cm', h]]);
+    assert.ok(waende.every((b) => b.aufbau === m.aufbauten[0]!.id && b.kostengruppe === kg['330']));   // die Kostengruppe im Bestand folgt Art und Lage (Regel des Gebäudemodells)
+    assert.deepEqual(m.schichten.map((x) => [x.kennung, Number(x.dicke), x.baustoff, x.teile || null]), [['aussenputz', 2, null, null], ['trag', 30, stoffId.hb, null], ['innenputz', 1.5, null, null]]);
+    // im Protokoll: jede Zeile einmal angelegt, nichts geändert, nichts gelöscht – die Regel schlug neunmal an und lief einmal
+    const befehle = async (objekt: string, ver = v) => Object.fromEntries((await db.query(`select b.art, count(*)::int n from kern_befehl b join o_${objekt} o on o.id = b.objekt_id where b.objekt = $1 and b.herkunft = 'gebaeudewissen' and o.version = $2 group by b.art`, [objekt, ver])).rows.map((r) => [r.art, r.n]));
+    assert.deepEqual([await befehle('bauteil'), await befehle('aufbau'), await befehle('aufbau_schicht')], [{ anlegen: 4 }, { anlegen: 1 }, { anlegen: 3 }]);
+    // geführt ist jedes Feld, das der Generator geschrieben hat – auch ein leeres (das Dach hat im Bestand noch keinen Aufbau); die Kostengruppe im Bestand führt er nicht
+    const dach = m.bauteile.find((b) => b.kennung === 'gw:dach:bestand')!;
+    assert.deepEqual([dach.aufbau, woher(dach, 'aufbau'), woher(dach, 'menge'), woher(dach, 'kennung'), woher(dach, 'kostengruppe')], [null, 'gebaeudewissen', 'gebaeudewissen', 'gebaeudewissen', undefined]);
+
+    // 2) das Ziel: 16 cm auf die Wand, das Dach von außen – je Wand eine Zeile für das Neue (KG 335), Gerüst, Fensterbänke, Dach mit Fang
+    const zielWand = aussage('daemmung_cm', 16, 'ziel'), zielDach = aussage('dach_verfahren', 'aussen', 'ziel');
+    await tun(db, leitung, zielWand); await tun(db, leitung, zielDach);
+    m = await gefuehrt();
+    const nach = (rx: RegExp) => m.bauteile.filter((b) => rx.test(b.kennung));
+    assert.deepEqual(nach(/^gw:wand\..+:ziel$/).map((b) => [b.zustand ?? '', b.kostengruppe]), [['', kg['335']], ['', kg['335']], ['', kg['335']]]);
+    assert.deepEqual(['gw:geruest', 'gw:fensterbank', 'gw:dach:ziel', 'gw:dach:fang'].map((k) => m.bauteile.find((b) => b.kennung === k)?.kostengruppe), [kg['392'], kg['334'], kg['363'], kg['392']]);
+    assert.deepEqual(m.aufbauten.map((a) => a.kennung), ['gw:dach:fang', 'gw:dach:ziel', 'gw:fensterbank', 'gw:geruest', 'gw:wand:bestand', 'gw:wand:ziel']);
+    const zielAufbau = () => m.aufbauten.find((a) => a.kennung === 'gw:wand:ziel')!, daemmung = () => m.schichten.find((x) => x.aufbau === zielAufbau().id && x.kennung === 'wdvs:Dämmung')!;
+    assert.deepEqual([Number(daemmung().dicke), daemmung().teile], [16, '[["WDVS16",1]]']);
+    // die Kostenberechnung rechnet auf diesen Bauteilen dasselbe wie das Gebäudewissen (Menge × Preis des Aufbaus aus der Positionsdatenbank)
+    const E = (zeilen: Z[]) => zeilen.map((x) => ({ id: x.id, werte: x as Werte }));
+    // … mit derselben Umrechnung der Katalogpreise auf heute und die Region (hier: 25 % über dem Katalog)
+    const heute = () => 1.25;
+    const kostenImModell = () => modellZeilen(E(m.bauteile), Object.fromEntries(E(m.aufbauten).map((a) => [a.id, a])), E(m.schichten), Object.fromEntries(Object.entries(kg).map(([nummer, id]) => [id, { id, werte: { nummer } }])),
+      Object.fromEntries(positionen.map((w) => [String(w.code), w])), heute).reduce((summe, x) => summe + x.menge * (x.ep ?? 0), 0);
+    const gerechnet = async (ver = v, huelle = h) => {
+      const zeilen = (await db.query('select * from o_wissen_aussage where version = $1 and not geloescht', [ver])).rows.map((r) => ({ id: r.id as string, werte: r as Werte }));
+      const gw = (await db.query('select * from o_gebaeude where version = $1', [ver])).rows[0] as Werte;
+      const haus = hausAus(gw, huelle, zeilen)!, k = katalogAus({ positionen: positionenAus(positionen, heute), vorlagen, bestand: reich, baustoffe: stoffe as never }, bauzeit('1958–1968'))!;
+      return durchstich(haus.elemente, haus.aussagen, k, {}, 'kosten', VARIANTEN).wahrscheinlichste!.kosten.mittel;
+    };
+    const soll = await gerechnet();
+    assert.ok(soll > 10000 && Math.abs(kostenImModell() - soll) < soll * 2e-3, `${kostenImModell()} im Modell, ${soll} gerechnet`);
+
+    // 3) jemand ändert an einer geführten Zeile die Menge von Hand; danach wird es 18 statt 16 cm: Die Schicht folgt, die Menge von Hand bleibt, keine Zeile entsteht neu
+    const vonHand = nach(/^gw:wand\..+:ziel$/)[0]!, idsVorher = m.bauteile.map((b) => b.id).sort();
+    await tun(db, leitung, { objekt: 'bauteil', art: 'aendern', objektId: vonHand.id, werte: { menge: 77 } });
+    await tun(db, leitung, { objekt: 'wissen_aussage', art: 'aendern', objektId: zielWand.objektId!, werte: { zahl: 18 } });
+    m = await gefuehrt();
+    assert.deepEqual([Number(daemmung().dicke), daemmung().teile], [18, '[["WDVS18",1]]']);
+    assert.deepEqual(m.bauteile.map((b) => b.id).sort(), idsVorher);
+    const hand = () => m.bauteile.find((b) => b.kennung === vonHand.kennung)!;
+    assert.deepEqual([Number(hand().menge), woher(hand(), 'menge'), woher(hand(), 'name')], [77, undefined, 'gebaeudewissen']);
+
+    // 4) Kopie der Version: Alles Geführte wandert mit (auch die Menge von Hand), zeigt auf die Hülle der Kopie und wird dort nicht noch einmal angelegt
+    const v2 = randomUUID();
+    await versionKopieren(db, register, leitung, { vorgang: randomUUID(), quelle: v, projekt: p, name: 'Variante', versionId: v2 });
+    const h2 = (await db.query("select id from o_wissen_element where version = $1 and art = 'huelle'", [v2])).rows[0].id as string;
+    const kopie = await gefuehrt(v2);
+    assert.deepEqual([kopie.bauteile.map((b) => b.kennung), kopie.aufbauten.map((a) => a.kennung), kopie.schichten.length], [m.bauteile.map((b) => b.kennung), m.aufbauten.map((a) => a.kennung), m.schichten.length]);
+    assert.ok(h2 !== h && kopie.bauteile.every((b) => b.element === h2) && kopie.aufbauten.every((a) => a.element === h2));
+    const hand2 = kopie.bauteile.find((b) => b.kennung === vonHand.kennung)!;
+    assert.deepEqual([Number(hand2.menge), woher(hand2, 'menge'), woher(hand2, 'name')], [77, undefined, 'gebaeudewissen']);
+    // die Kopie legt die Zeilen an (ohne Herkunft) und setzt ihre Herkunft je Zeile mit einer Änderung – der Generator selbst hatte danach nichts zu tun
+    assert.deepEqual([await befehle('bauteil', v2), await befehle('aufbau', v2), await befehle('aufbau_schicht', v2)], [{ aendern: kopie.bauteile.length }, { aendern: kopie.aufbauten.length }, { aendern: kopie.schichten.length }]);
+    // in der Kopie weiterplanen: 20 cm dort, 18 cm bleiben im Original
+    const zielWand2 = (await db.query("select id from o_wissen_aussage where version = $1 and eigenschaft = 'daemmung_cm' and zustand = 'ziel'", [v2])).rows[0].id as string;
+    await tun(db, leitung, { objekt: 'wissen_aussage', art: 'aendern', objektId: zielWand2, werte: { zahl: 20 } });
+    const dicke = async (ver: string) => { const x = await gefuehrt(ver), a = x.aufbauten.find((y) => y.kennung === 'gw:wand:ziel')!; return Number(x.schichten.find((y) => y.aufbau === a.id && y.kennung === 'wdvs:Dämmung')!.dicke); };
+    assert.deepEqual([await dicke(v), await dicke(v2)], [18, 20]);
+
+    // 5) lässt sich das Gebäude gerade nicht rechnen (die Größe fehlt), bleibt stehen, was da ist – bis es wieder geht
+    await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { wohnflaeche: null } });
+    assert.deepEqual((await gefuehrt()).bauteile.map((b) => b.id).sort(), idsVorher);
+    await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { wohnflaeche: 240 } });
+    m = await gefuehrt();
+    assert.ok(Number(m.bauteile.find((b) => b.kennung === 'gw:dach:bestand')!.menge) > Number(dach.menge));   // größeres Haus, größeres Dach
+    assert.equal(Number(hand().menge), 77);
+
+    // 6) die Dämmung der Wand wird zurückgenommen: Was dafür im Modell stand, geht – Bestand und Dach bleiben
+    await tun(db, leitung, { objekt: 'wissen_aussage', art: 'loeschen', objektId: zielWand.objektId! });
+    m = await gefuehrt();
+    assert.deepEqual([nach(/:ziel$/).map((b) => b.kennung), nach(/^gw:(geruest|fensterbank)$/).length, nach(/:bestand$/).length], [['gw:dach:ziel'], 0, 4]);
+    assert.deepEqual(m.aufbauten.map((a) => a.kennung), ['gw:dach:fang', 'gw:dach:ziel', 'gw:wand:bestand']);
+    assert.equal((await db.query("select count(*)::int n from o_aufbau_schicht s join o_aufbau a on a.id = s.aufbau where a.version = $1 and a.kennung = 'gw:wand:ziel' and not s.geloescht", [v])).rows[0].n, 0);
+
+    // 7) gibt es die Hülle nicht mehr, geht alles, was aus ihr geführt wurde – die Kopie der Version bleibt, wie sie ist
+    await tun(db, leitung, { objekt: 'wissen_element', art: 'loeschen', objektId: h });
+    m = await gefuehrt();
+    assert.deepEqual([m.bauteile.length, m.aufbauten.length, m.schichten.length], [0, 0, 0]);
+    assert.equal((await gefuehrt(v2)).bauteile.length, kopie.bauteile.length);
   } finally { await weg(); }
 });

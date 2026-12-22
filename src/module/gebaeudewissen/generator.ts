@@ -1,0 +1,100 @@
+// Gebäudewissen → Gebäudemodell (der Generator). Aus dem wahrscheinlichsten Gebäude, wie der Rechenkern es als Bauteile herausgibt
+// (Bauteilbild: Fläche, Schichten heute und danach, Rückbau, Leistungen), entstehen die Zeilen, die im Gebäudemodell stehen sollen:
+// Bauteile mit ihren Aufbauten und Schichten. Kosten, Wärmeschutz und Ausschreibung rechnen weiter auf diesen Bauteilen – es gibt
+// kein zweites Bauteilmodell; das Gebäudewissen ist die Quelle, die Bauteile sind daraus geführt (Herkunft „gebaeudewissen“).
+//
+// Die Zeilen folgen der Gliederung, die das Gebäudemodell und die DIN 276 schon haben – eine Zeile je Kostengruppe:
+//   · das Bauteil im Bestand (kostet nichts), mit dem Aufbau, wie er heute ist;
+//   · was neu dazukommt (z. B. das WDVS, KG 335), mit dem Aufbau danach: Er trägt alle Schichten – für den U-Wert –, Positionen aber
+//     nur an den neuen (wie beim Dach „ein Aufbau“: die Kosten bleiben, wo sie hingehören);
+//   · was zurückgebaut wird (KG 394), je Schicht, die geht, mit ihren Rückbau-Positionen;
+//   · Gerüst (KG 392) und Fensterbänke (KG 334) als eigene Zeilen.
+// Was zu tun ist, ergibt sich aus dem Vergleich von Bestand und Ziel im Rechenkern – hier wird nichts entschieden, nur abgebildet.
+// Reine Rechnung ohne Datenbank: Den Abgleich mit dem, was schon im Gebäudemodell steht (kern/abgleich.ts), macht der Server
+// (server/gebaeudewissen.ts). Wiedergefunden wird eine Zeile an ihrem Element (der Hülle) und ihrer Kennung.
+import type { Werte } from '../../kern/modell';
+import type { Teil as Position } from '../gebaeudemodell/baukasten';
+import type { Bauteilbild, Teilelement, Wandlage } from './wand';
+
+/** Kennung der Zeilen, die aus dem Gebäudewissen geführt werden – daran (und am Element) erkennt der Abgleich seine Zeilen wieder. */
+export const GW = 'gw:';
+export interface SollSchicht { kennung: string; werte: Werte }
+export interface SollAufbau { kennung: string; werte: Werte; schichten: SollSchicht[] }
+/** `aufbau`: Kennung des Aufbaus (ohne: Bauteil ohne Aufbau); `kg`: Nummer der Kostengruppe, wenn sie nicht aus Art und Lage folgt. */
+export interface SollBauteil { kennung: string; aufbau: string | null; kg: string | null; werte: Werte }
+export interface Soll { aufbauten: SollAufbau[]; bauteile: SollBauteil[] }
+/** Was der Generator aus den Katalogen braucht: den Baustoff zu einer Kennung und den Rechenwert λ eines Stoffs, den die Rechnung selbst vergibt. */
+export interface Stoffquelle { baustoffId: (kennung: string) => string | null; lambda: (stoff: string) => number | null }
+
+const rund = (x: number, stellen = 2) => { const f = 10 ** stellen; return Math.round(x * f) / f; };
+const json = (teile: Position[]) => JSON.stringify(teile);
+
+/** Eine Zeile „Schicht“ – immer mit allen Feldern, die der Generator führt: Was nicht (mehr) gilt, steht ausdrücklich leer da. */
+const schicht = (kennung: string, material: string, reihe: number, mehr: Werte = {}): SollSchicht => ({ kennung, werte: { material, reihe, dicke: null, baustoff: null, lambda: null, teile: null, ...mehr } });
+/** Eine Schicht des Querschnitts als Zeile: Material, Dicke in cm, Baustoff aus dem Katalog – oder λ, wenn die Rechnung den Stoff selbst
+ *  vergibt (alte Dämmung) oder der Katalog die Schicht nur mit ihrem Wärmedurchlasswiderstand führt (Fachwerk, Fertigteil). */
+function schichtZeile(l: Wandlage, reihe: number, q: Stoffquelle, mitPositionen: boolean): SollSchicht {
+  const bs = l.stoff ? q.baustoffId(l.stoff) : null, lambda = bs ? null : l.stoff ? q.lambda(l.stoff) : l.r && l.d ? l.d / l.r : null;
+  return schicht(l.id, `${l.name}: ${l.text}`, reihe, { dicke: l.d != null ? rund(l.d * 100, 1) : null, baustoff: bs, lambda: lambda != null ? rund(lambda, 3) : null, teile: mitPositionen && l.teile.length ? json(l.teile) : null });
+}
+/** Positionen eines Bauteils (Dach, Decke) als Schichten eines Aufbaus: je Position eine Zeile, die Menge je Einheit des Bauteils. Dieselbe
+ *  Position zweimal zählt zusammen – die Kennung der Zeile ist die Nummer der Position, und die gibt es je Aufbau einmal. */
+function positionsZeilen(teile: Teilelement[], menge: number): SollSchicht[] {
+  const je = new Map<string, { kurz: string; menge: number }>();
+  for (const t of teile) je.set(t.preis.code, { kurz: t.preis.kurz, menge: (je.get(t.preis.code)?.menge ?? 0) + t.menge });
+  return [...je].map(([code, x], i) => schicht(code, x.kurz, i + 1, { teile: json([[code, menge > 0 ? rund(x.menge / menge, 4) : 1]]) }));
+}
+const tragende = (lagen: Wandlage[]) => lagen.find((l) => l.id === 'trag') ?? lagen.find((l) => l.schicht && l.stoff) ?? lagen[0];
+
+/** Die Zeilen des Gebäudemodells für die Hülle: aus den Bauteilbildern des wahrscheinlichsten Gebäudes. `huelle`: Kennung des Elements. */
+export function sollAus(huelle: string, bilder: Bauteilbild[], q: Stoffquelle): Soll {
+  const aufbauten: SollAufbau[] = [], bauteile: SollBauteil[] = [];
+  // die Kennung gilt innerhalb der Hülle: „dach“ oder „wand.eg“ gibt es je Gebäude einmal – zu welcher Hülle die Zeile gehört, sagt ihr Feld „element“
+  const k = (...teile: string[]) => `${GW}${teile.join(':')}`;
+  const bauteil = (kennung: string, aufbau: string | null, kg: string | null, werte: Werte) => bauteile.push({ kennung, aufbau, kg, werte: { ...werte, element: huelle } });
+  const aufbau = (kennung: string, werte: Werte, schichten: SollSchicht[]) => aufbauten.push({ kennung, werte: { ...werte, element: huelle }, schichten });
+
+  // ---------- Außenwände: die Schichten gelten für die ganze Hülle – ein Aufbau heute, einer danach, einer für den Rückbau ----------
+  const waende = bilder.filter((b) => b.art === 'aussenwand' || b.art === 'dachwand'), erste = waende.find((b) => b.bestand);
+  if (erste?.bestand) {
+    const heute = erste.bestand, danach = erste.ziel ?? heute, ab = erste.rueckbau ?? [];
+    const neu = danach.filter((l) => l.teile.length > 0), geaendert = neu.length > 0 || ab.length > 0 || danach.length !== heute.length;
+    const kBestand = k('wand', 'bestand'), kZiel = k('wand', 'ziel'), kRueckbau = k('wand', 'rueckbau');
+    aufbau(kBestand, { name: `Außenwand im Bestand: ${tragende(heute)?.text ?? ''}`.trim(), art: 'aussenwand', einheit: 'm2' }, heute.map((l, i) => schichtZeile(l, i + 1, q, false)));
+    if (geaendert) aufbau(kZiel, { name: `Außenwand geplant: ${(neu.find((l) => l.stoff) ?? neu[0] ?? tragende(danach))?.text ?? ''}`.trim(), art: 'aussenwand', einheit: 'm2' }, danach.map((l, i) => schichtZeile(l, i + 1, q, true)));
+    if (ab.length) aufbau(kRueckbau, { name: 'Rückbau an der Außenwand', art: 'aussenwand', einheit: 'm2' },
+      ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text}${x.variante ? ` (${x.variante})` : ''}`, i + 1, { teile: json(x.teile) })));
+    for (const w of waende) {
+      const kopf = { art: 'aussenwand', lage: 'aussen', menge: rund(w.flaeche), einheit: 'm2' };
+      bauteil(k(w.element, 'bestand'), kBestand, null, { ...kopf, name: w.name, zustand: 'bestand' });
+      if (geaendert) bauteil(k(w.element, 'ziel'), kZiel, '335', { ...kopf, name: `${w.name}: ${(neu.find((l) => l.stoff) ?? neu[0])?.name ?? 'geplant'}`, zustand: '' });
+      if (ab.length) bauteil(k(w.element, 'rueckbau'), kRueckbau, '394', { ...kopf, name: `${w.name}: Rückbau`, zustand: 'abbruch' });
+    }
+    // Gerüst und Fensterbänke: über alle Wände zusammen, mit ihrer Position
+    for (const [art, name, kg, einheit] of [['geruest', 'Fassadengerüst', '392', 'm2'], ['fensterbank', 'Fensterbänke außen', '334', 'm']] as const) {
+      const teile = waende.flatMap((w) => w.teile.filter((t) => t.art === art)), menge = teile.reduce((s, t) => s + t.menge, 0), erstes = teile[0];
+      if (!erstes || !(menge > 0)) continue;
+      aufbau(k(art), { name: erstes.preis.kurz, art: 'sonstiges', einheit }, [schicht(erstes.preis.code, erstes.preis.kurz, 1, { teile: json([[erstes.preis.code, 1]]) })]);
+      bauteil(k(art), k(art), kg, { name, art: 'sonstiges', lage: 'aussen', zustand: '', menge: rund(menge), einheit });
+    }
+  }
+
+  // ---------- Dach und oberste Geschossdecke: das Bauteil im Bestand, und was an ihm geleistet wird mit seinen Positionen ----------
+  for (const b of bilder.filter((x) => x.art === 'dach' || x.art === 'decke_oben')) {
+    const dach = b.art === 'dach', art = dach ? 'dach' : 'decke', kopf = { art, lage: dach ? 'aussen' : '', menge: rund(b.flaeche), einheit: 'm2' };
+    bauteil(k(b.element, 'bestand'), null, null, { ...kopf, name: b.name, zustand: 'bestand' });
+    // der Dachfang ist Gerüst (KG 392), keine Schicht des Dachs
+    const fang = b.teile.filter((t) => t.art === 'fang'), teile = b.teile.filter((t) => t.art !== 'fang');
+    if (teile.length) {
+      const name = dach ? `Dach dämmen: ${b.verfahren === 'innen' ? 'von innen, zwischen den Sparren' : 'von außen, auf den Sparren'}` : `Oberste Geschossdecke dämmen: ${teile[0]!.preis.kurz}`;
+      aufbau(k(b.element, 'ziel'), { name, art, einheit: 'm2' }, positionsZeilen(teile, b.flaeche));
+      bauteil(k(b.element, 'ziel'), k(b.element, 'ziel'), dach ? '363' : '353', { ...kopf, name, zustand: '' });
+    }
+    if (fang.length) {
+      const menge = fang.reduce((s, t) => s + t.menge, 0);
+      aufbau(k(b.element, 'fang'), { name: fang[0]!.preis.kurz, art: 'sonstiges', einheit: 'm' }, [schicht(fang[0]!.preis.code, fang[0]!.preis.kurz, 1, { teile: json([[fang[0]!.preis.code, 1]]) })]);
+      bauteil(k(b.element, 'fang'), k(b.element, 'fang'), '392', { name: 'Dachfanggerüst', art: 'sonstiges', lage: 'aussen', zustand: '', menge: rund(menge), einheit: 'm' });
+    }
+  }
+  return { aufbauten, bauteile };
+}

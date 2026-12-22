@@ -7,7 +7,8 @@ import type { Werte } from '../kern/modell';
 import { randomUUID } from 'node:crypto';
 import { regelAnmelden } from './protokoll';
 import type { Befehl } from '../kern/befehl';
-import { RAUMBUCH, raumbuchAbgleich, raumbuchBauteile } from '../module/gebaeudemodell/raumbuch';
+import { RAUMBUCH, raumbuchBauteile } from '../module/gebaeudemodell/raumbuch';
+import { abgleich } from '../kern/abgleich';
 import type { Eintrag } from './uebernahme';
 
 /** Kostengruppen aus dem Katalog: Nummer -> Kennung. Leer, solange der Katalog nicht eingespielt ist. */
@@ -28,7 +29,7 @@ export async function raumbuchNachfuehren(c: Pick<PoolClient, 'query'>, version:
   const namen = new Map<string, string>(ids.length ? (await c.query('select id, name from o_aufbau where id = any($1)', [ids])).rows.map((z: Werte) => [String(z.id), String(z.name ?? '')]) : []);
   const vorhanden = (await c.query("select * from o_bauteil where version = $1 and not geloescht and kennung like $2", [version, RAUMBUCH + '%'])).rows.map((z: Werte) => ({ id: String(z.id), werte: z }));
   const kopf = { objekt: 'bauteil', herkunft: 'raumbuch' };
-  const { anlegen, aendern, loeschen } = raumbuchAbgleich(raumbuchBauteile(raeume, (id) => namen.get(id) || 'ohne Namen'), vorhanden);
+  const { anlegen, aendern, loeschen } = abgleich(raumbuchBauteile(raeume, (id) => namen.get(id) || 'ohne Namen'), vorhanden);
   const projekt = raeume[0]?.werte.projekt ?? vorhanden[0]?.werte.projekt ?? (await c.query('select projekt from o_version where id = $1', [version])).rows[0]?.projekt ?? null;
   return [
     ...anlegen.map((x): Befehl => ({ ...kopf, id: randomUUID(), art: 'anlegen', objektId: randomUUID(), werte: { projekt, version: version as string, kennung: x.kennung, ...x.werte } })),

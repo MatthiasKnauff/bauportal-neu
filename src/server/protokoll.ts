@@ -38,7 +38,8 @@ export function pruefeBefehl(roh: unknown): Befehl & { gesehen: number } {
   // das Gerät schickte sie sonst endlos neu (Fehler 15.12.2026, Zeichensalat aus einem ORCA-Langtext)
   if (b.werte !== undefined && JSON.stringify(b.werte).includes('\\u0000')) throw new Ablehnung('Ein Text enthält ungültige Zeichen (Nullzeichen) – bitte neu einlesen');
   if (b.herkunft !== undefined && (typeof b.herkunft !== 'string' || !/^[a-z_]{1,20}$/.test(b.herkunft))) throw new Ablehnung('Ungültige Herkunft');
-  return { id: b.id, objekt: b.objekt, art: b.art!, objektId: b.objektId, werte: b.werte, gesehen, ...(b.herkunft ? { herkunft: b.herkunft } : {}) };
+  if (b.herkunftFelder !== undefined && !(Array.isArray(b.herkunftFelder) && b.herkunftFelder.every((k) => typeof k === 'string'))) throw new Ablehnung('Ungültige Felder zur Herkunft');
+  return { id: b.id, objekt: b.objekt, art: b.art!, objektId: b.objektId, werte: b.werte, gesehen, ...(b.herkunft ? { herkunft: b.herkunft, ...(b.herkunftFelder ? { herkunftFelder: b.herkunftFelder } : {}) } : {}) };
 }
 
 
@@ -63,7 +64,14 @@ interface Stand { seq: number; von: string; name: string; herkunft?: string }
 export interface Regel {
   vor?: (c: Verbindung, b: Befehl, vorher: Record<string, unknown> | undefined, werte: Werte | undefined) => Promise<void>;
   nach?: (c: Verbindung, b: Befehl, vorher: Record<string, unknown> | undefined, werte: Werte | undefined) => Promise<Befehl[]>;
+  /** Arbeit, die erst am fertigen Stand Sinn hat (z. B. die Bauteile aus dem Gebäudewissen): Sie läuft nicht je Befehl, sondern einmal am Ende
+   *  des Vorgangs, in derselben Transaktion – wie oft die Regel in dem Vorgang auch anschlägt (eine Kopie der Version legt hunderte Zeilen an).
+   *  Gleicher Schlüssel = dieselbe Arbeit. */
+  amEnde?: (b: Befehl, vorher: Record<string, unknown> | undefined, werte: Werte | undefined) => Nacharbeit | null;
 }
+export interface Nacharbeit { schluessel: string; tun: (c: Verbindung) => Promise<Befehl[]> }
+/** Was im laufenden Vorgang ans Ende gestellt ist. */
+type Offen = Map<string, Nacharbeit['tun']>;
 // je Objekt mehrere Regeln, jede unter ihrem Namen – erneutes Anmelden ersetzt sie (z. B. Versionen, Kostengruppen)
 const regeln = new Map<string, Map<string, Regel>>();
 export function regelAnmelden(objekt: string, name: string, r: Regel): void {
@@ -76,7 +84,7 @@ export function regelAnmelden(objekt: string, name: string, r: Regel): void {
  * Läuft auf einer Verbindung, die schon im Namen des Benutzers arbeitet (alsBenutzer) – so lassen sich
  * mehrere Befehle zu einem Vorgang zusammenfassen, der ganz oder gar nicht wirkt.
  */
-export async function fuehreAus(c: Verbindung, register: Modulregister, wer: Absender, roh: unknown): Promise<Protokolliert> {
+async function fuehreAus(c: Verbindung, register: Modulregister, wer: Absender, roh: unknown, offen: Offen): Promise<Protokolliert> {
   const b = pruefeBefehl(roh);
   const m: ObjektModell | undefined = register.modell(b.objekt);
   if (!m) throw new Ablehnung(`Unbekannte Objektart „${b.objekt}“`);
@@ -109,7 +117,7 @@ export async function fuehreAus(c: Verbindung, register: Modulregister, wer: Abs
     for (const r of alle) await r.vor?.(c, b, vorher, werte);
     // Herkunft gilt für das, was der Absender geliefert hat (und was nicht leer ist) – nicht für ergänzte Vorgaben
     const geliefert = new Set(Object.keys((b.werte ?? {}) as object));
-    const herkunftFelder = b.herkunft && werte ? herkunftsfelder({ art: b.art, werte }).filter((k) => geliefert.has(k)) : undefined;
+    const herkunftFelder = b.herkunft && werte ? herkunftsfelder({ art: b.art, werte, herkunftFelder: b.herkunftFelder }).filter((k) => geliefert.has(k)) : undefined;
     // nur für eine Person (eigenFeld): sie bekommt den Befehl auch, wenn das Programm für sie schreibt (z. B. genehmigter Urlaub)
     const fuerId = m.eigenFeld ? (werte?.[m.eigenFeld] ?? vorher?.[m.eigenFeld] ?? null) : null;
     const projektId = !m.projektFeld ? null : m.projektFeld === 'id' ? b.objektId : (werte?.[m.projektFeld] ?? vorher?.[m.projektFeld] ?? null);
@@ -138,7 +146,8 @@ export async function fuehreAus(c: Verbindung, register: Modulregister, wer: Abs
       } else {
         await c.query(`update ${t} set geloescht = $2 where id = $1`, [b.objektId, b.art === 'loeschen']);
       }
-      for (const r of alle) for (const folge of (await r.nach?.(c, b, vorher, werte)) ?? []) await fuehreAus(c, register, wer, folge);
+      for (const r of alle) for (const folge of (await r.nach?.(c, b, vorher, werte)) ?? []) await fuehreAus(c, register, wer, folge, offen);
+      for (const r of alle) { const n = r.amEnde?.(b, vorher, werte); if (n) offen.set(n.schluessel, n.tun); }
       return eintrag;
     } catch (e) {
       deute(e, m);
@@ -171,15 +180,23 @@ const bekannt = (id: string) => async (c: Verbindung) => {
  * Führt einen Befehl aus – in einer Transaktion. Ein schon bekannter Befehl (gleiche Kennung) wird nicht noch einmal ausgeführt.
  */
 export async function befehlAusfuehren(db: Db, register: Modulregister, wer: Absender, roh: unknown): Promise<Protokolliert> {
-  const b = pruefeBefehl(roh);
-  return alsBenutzer(db, wer, (c) => fuehreAus(c, register, wer, b), bekannt(b.id));
+  return vorgangAusfuehren(db, register, wer, [pruefeBefehl(roh)]);
 }
 
-/** Mehrere Befehle als ein Vorgang: alle oder keiner. Der erste Befehl trägt die Kennung des Vorgangs. */
+/** Mehrere Befehle als ein Vorgang: alle oder keiner. Der erste Befehl trägt die Kennung des Vorgangs. Am Ende läuft, was Regeln dorthin
+ *  gestellt haben (amEnde) – jede Arbeit einmal; ihre Folgebefehle können selbst wieder Arbeit ans Ende stellen. */
 export async function vorgangAusfuehren(db: Db, register: Modulregister, wer: Absender, befehle: Befehl[]): Promise<Protokolliert> {
   return alsBenutzer(db, wer, async (c) => {
+    const offen: Offen = new Map();
     let erster!: Protokolliert;
-    for (const [i, b] of befehle.entries()) { const p = await fuehreAus(c, register, wer, b); if (i === 0) erster = p; }
+    for (const [i, b] of befehle.entries()) { const p = await fuehreAus(c, register, wer, b, offen); if (i === 0) erster = p; }
+    for (let runde = 0; offen.size; runde++) {
+      // Regeln, die sich gegenseitig immer wieder anstoßen, sind ein Fehler im Programm – der Vorgang wird dann ganz abgelehnt
+      if (runde === 10) throw new Error(`Die Regeln am Ende des Vorgangs kommen nicht zur Ruhe: ${[...offen.keys()].join(', ')}`);
+      const jetzt = [...offen.values()];
+      offen.clear();
+      for (const tun of jetzt) for (const folge of await tun(c)) await fuehreAus(c, register, wer, folge, offen);
+    }
     return erster;
   }, bekannt(befehle[0]!.id));
 }

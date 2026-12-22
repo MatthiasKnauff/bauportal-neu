@@ -1,7 +1,8 @@
 // Raumbuch (Boden, Wand, Decke je Raum → Bauteile) und Grundriss (Flächen ohne Raum, Punkt im Vieleck): die reinen Rechnungen.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { raumart, raumbuchAbgleich, raumbuchBauteile, raumFlaeche, vorschlag } from '../src/module/gebaeudemodell/raumbuch';
+import { RAUMBUCH, raumart, raumbuchBauteile, raumFlaeche, vorschlag } from '../src/module/gebaeudemodell/raumbuch';
+import { abgleich } from '../src/kern/abgleich';
 import type { Werte } from '../src/kern/modell';
 import { imVieleck, ohneRaumLesen, punktLesen } from '../src/module/gebaeudemodell/grundriss';
 
@@ -32,9 +33,10 @@ test('Bauteile aus dem Raumbuch: je Teil und Aufbau eine Zeile, Abgleich nur mit
     ['raumbuch:wand:w1', 'Wände: Fliesen', 0, 'EG.01 (1 ohne Umfang)'],
   ]);
   const vorhanden = [{ id: 'x', werte: { kennung: 'raumbuch:boden:a1', ...soll[0]!.werte, menge: 9 } }, { id: 'y', werte: { kennung: 'raumbuch:boden:alt' } }, { id: 'z', werte: { kennung: 'ifc-wand' } }];
-  const d = raumbuchAbgleich(soll, vorhanden);
+  // abgeglichen wird mit den Zeilen aus dem Raumbuch (so liest sie der Server) – was nicht von dort stammt, bleibt
+  const d = abgleich(soll, vorhanden.filter((z) => z.werte.kennung.startsWith(RAUMBUCH)));
   assert.deepEqual(d.aendern, [{ id: 'x', werte: { menge: 15.5 } }]);
-  assert.deepEqual(d.loeschen, ['y']);   // was nicht aus dem Raumbuch stammt, bleibt
+  assert.deepEqual(d.loeschen, ['y']);
   assert.equal(d.anlegen.length, 2);
 });
 

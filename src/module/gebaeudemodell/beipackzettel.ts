@@ -239,6 +239,8 @@ export const aufbau: ObjektModell = {
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
     { name: 'kennung', titel: 'Kennung (Plan oder Schätzung)', art: 'text', verborgen: true },
     { name: 'ursprung', titel: 'Arbeitsstand im Wärmeschutz von', art: 'verweis', ziel: 'aufbau', verborgen: true },   // Kopie im Wärmeschutz (Version des Nachweises) – ↩ gibt sie ins Gebäudemodell zurück
+    // aus dem Gebäudewissen geführte Aufbauten (22.12.2026): das Element, zu dem der Aufbau gehört – daran und an der Kennung findet das Programm ihn wieder
+    { name: 'element', titel: 'Element im Gebäudewissen', art: 'verweis', ziel: 'wissen_element', verborgen: true },
   ],
 };
 
@@ -291,6 +293,9 @@ export const bauteil: ObjektModell = {
     { name: 'material', spalte: true, titel: 'Material laut Plan', art: 'text', gruppe: 'Aufbau' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Aufbau' },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
+    // aus dem Gebäudewissen geführte Bauteile (22.12.2026): das Element, zu dem die Zeile gehört – Bestand, Geplantes und Rückbau desselben Elements finden so
+    // zusammen, und an Element und Kennung findet das Programm die Zeile wieder (auch in der Kopie einer Version: der Verweis zeigt dort auf die Kopie)
+    { name: 'element', titel: 'Element im Gebäudewissen', art: 'verweis', ziel: 'wissen_element', verborgen: true },
   ],
 };
 

@@ -15,17 +15,22 @@ export interface Befehl {
   werte?: Werte;     // bei anlegen: alle Felder, bei aendern: nur die geänderten
   gesehen?: number;  // Protokollstand, den der Absender kannte – daran erkennt der Server gleichzeitige Änderungen (ohne: der jetzige Stand, für Befehle des Servers)
   herkunft?: string; // woher die Werte stammen, wenn nicht von Hand eingegeben: z. B. „ifc“, „geschaetzt“, „assistent“
+  /** Für welche Felder die Herkunft gilt, wenn der Absender sie ausdrücklich nennt. Ohne: beim Anlegen nur die nicht-leeren (ein Formular liefert
+   *  alle Felder). Wer auch die leeren führt – der Server bei Zeilen, die er aus anderen ableitet –, nennt sie hier: „steht ausdrücklich leer da“. */
+  herkunftFelder?: string[];
 }
 
 /** Herkunft der Werte, die nicht von Hand eingegeben wurden. Von Hand = keine Angabe. */
-export const HERKUNFT: Record<string, string> = { geometrie: 'aus den Umrissen', daten: 'aus den Daten', ifc: 'aus IFC', geschaetzt: 'geschätzt', ki: 'von der KI', katalog: 'aus dem Katalog', wetterdienst: 'vom Wetterdienst', kataster: 'aus dem Kataster', assistent: 'vom Assistenten', plan: 'aus dem Plan', uebernahme: 'übernommen', aufraeumen: 'beim Aufräumen', pruef_ki: 'von der Prüf-KI', gaeb: 'aus GAEB', dokument: 'aus dem Dokument', netz: 'aus dem Netz (OpenStreetMap)', raumbuch: 'aus dem Raumbuch', kosten: 'aus der Kostenermittlung', unbrauchbar: 'wegen einer unbrauchbaren Position (Preisspiegel)' };
-/** Herkunft von Zeilen, die der Server selbst aus anderen führt (z. B. Bauteile aus dem Raumbuch): eine Kopie der Version kopiert sie nicht – sie entstehen dort neu. */
+export const HERKUNFT: Record<string, string> = { geometrie: 'aus den Umrissen', gebaeudewissen: 'aus dem Gebäudewissen', daten: 'aus den Daten', ifc: 'aus IFC', geschaetzt: 'geschätzt', ki: 'von der KI', katalog: 'aus dem Katalog', wetterdienst: 'vom Wetterdienst', kataster: 'aus dem Kataster', assistent: 'vom Assistenten', plan: 'aus dem Plan', uebernahme: 'übernommen', aufraeumen: 'beim Aufräumen', pruef_ki: 'von der Prüf-KI', gaeb: 'aus GAEB', dokument: 'aus dem Dokument', netz: 'aus dem Netz (OpenStreetMap)', raumbuch: 'aus dem Raumbuch', kosten: 'aus der Kostenermittlung', unbrauchbar: 'wegen einer unbrauchbaren Position (Preisspiegel)' };
+/** Herkunft von Zeilen, die der Server selbst aus anderen führt (z. B. Bauteile aus dem Raumbuch): eine Kopie der Version kopiert sie nicht – sie entstehen dort neu.
+ *  Nicht dabei: was aus dem Gebäudewissen geführt wird – dort bleibt von Hand Geändertes stehen, die Zeilen wandern deshalb mit in die Kopie
+ *  (wiedergefunden über ihr Element und ihre Kennung) und werden dort nur nachgeführt. */
 export const ABGELEITET = new Set(['raumbuch', 'geometrie']);
 /**
  * Für welche Felder eines Befehls die Herkunft gilt: für die Felder, die der Absender wirklich geliefert hat –
  * nicht für Vorgaben, die das Modell beim Anlegen ergänzt. Im Protokoll stehen sie ausdrücklich (herkunftFelder).
  */
-export const herkunftsfelder = (b: Pick<Befehl, 'art' | 'werte'> & { herkunftFelder?: string[] }): string[] =>
+export const herkunftsfelder = (b: Pick<Befehl, 'art' | 'werte' | 'herkunftFelder'>): string[] =>
   b.herkunftFelder ?? Object.entries(b.werte ?? {}).filter(([, w]) => b.art !== 'anlegen' || (w !== '' && w !== null && w !== false)).map(([k]) => k);
 
 export interface Ueberschrieben { wert: Werte[string]; von: string; vonId: string }

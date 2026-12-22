@@ -1,7 +1,8 @@
 // Gebäudewissen (Versuch, 22.12.2026): die Ansicht „Wissen (Versuch)“ im Gebäudemodell rechnet für ein Gebäude die Außenwand-Dämmung
 // mit Bandbreiten, Rückfragen und LV-Entwurf; eine Antwort („weiß ich“) macht die Spanne enger. Die Außenwand rechnet über den
 // Zustandsvergleich aus den Bauteilvorlagen des Katalogs (WDVS EPS, Rückbau WDVS/Fassade); der Bestand der Wand kommt aus dem Katalog
-// „Bestandsaufbauten nach Baualter“ – Stein und Dicke sind offen, bis jemand nachgesehen hat. Läuft nach f2.mjs und positionen.mjs
+// „Bestandsaufbauten nach Baualter“ – Stein und Dicke sind offen, bis jemand nachgesehen hat. Was gewählt ist, führt der Server als
+// Bauteile, Aufbauten und Schichten ins Gebäudemodell nach (Woher: aus dem Gebäudewissen). Läuft nach f2.mjs und positionen.mjs
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
@@ -72,11 +73,38 @@ const meine = (o.wissen_aussage ?? []).filter((x) => !x.geloescht && x.werte.ver
 ok((o.wissen_element ?? []).filter((x) => x.werte.art === 'huelle' && x.werte.version === v.id).length === 1 && meine.length === 8, `eine Hülle, acht Aussagen gespeichert (${meine.length})`);
 ok(meine.some((x) => x.werte.eigenschaft === 'bauart' && x.werte.wort === 'einschalig' && x.werte.stufe === 'A') && meine.some((x) => x.werte.eigenschaft === 'daemmung_cm' && Number(x.werte.zahl) === 16 && x.werte.zustand === 'ziel'), 'Bauart (A) und Ziel-Dämmung stehen als Aussagen da');
 ok(meine.some((x) => x.werte.eigenschaft === 'wandbaustoff' && x.werte.wort === 'Kalksand-Lochstein' && x.werte.stufe === 'A') && meine.some((x) => x.werte.eigenschaft === 'dicke_cm' && Number(x.werte.zahl) === 24), 'Stein und Dicke stehen als Aussagen da');
+// der Server hat das Gebäudemodell nachgeführt: je Wand der Bestand und die Dämmung, dazu Gerüst und Fensterbänke, das Dach im Bestand
+const gw = (o.bauteil ?? []).filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')), mit = (rx) => gw.filter((x) => rx.test(x.werte.kennung));
+const huelleId = (o.wissen_element ?? []).find((x) => x.werte.art === 'huelle' && x.werte.version === v.id)?.id;
+ok(mit(/^gw:wand\..+:bestand$/).length === 3 && mit(/^gw:wand\..+:bestand$/).every((x) => x.werte.zustand === 'bestand') && mit(/^gw:wand\..+:ziel$/).length === 3 && mit(/^gw:wand\..+:ziel$/).every((x) => !x.werte.zustand && Number(x.werte.menge) > 0),
+  'im Gebäudemodell: je Wand eine Zeile im Bestand und eine für die Dämmung');
+ok(mit(/^gw:geruest$/).length === 1 && mit(/^gw:fensterbank$/).length === 1 && mit(/^gw:dach:bestand$/).length === 1 && gw.length === 9, `dazu Gerüst, Fensterbänke und das Dach im Bestand – neun Zeilen (${gw.length})`);
+ok(gw.every((x) => x.herkunft?.menge === 'gebaeudewissen' && x.werte.element === huelleId), 'Woher: aus dem Gebäudewissen, jede Zeile zeigt auf die Hülle');
+const aufbau = (kennung) => (o.aufbau ?? []).find((x) => !x.geloescht && x.werte.version === v.id && x.werte.kennung === kennung), schichtenVon = (id) => (o.aufbau_schicht ?? []).filter((x) => !x.geloescht && x.werte.aufbau === id).sort((x, y) => x.werte.reihe - y.werte.reihe);
+const bestandWand = schichtenVon(aufbau('gw:wand:bestand')?.id).map((x) => x.werte.material), zielWand = schichtenVon(aufbau('gw:wand:ziel')?.id);
+ok(bestandWand.length === 3 && /Kalksand-Lochstein 24 cm/.test(bestandWand[1]) && /Kalksand-Lochstein 24 cm/.test(aufbau('gw:wand:bestand')?.werte.name ?? ''), `Aufbau im Bestand: drei Schichten, das Mauerwerk wie festgestellt (${bestandWand.join(' | ')})`);
+const neu = zielWand.filter((x) => String(x.werte.kennung).startsWith('wdvs:')), alt = zielWand.filter((x) => ['aussenputz', 'trag', 'innenputz'].includes(x.werte.kennung));
+ok(neu.some((x) => x.werte.kennung === 'wdvs:Dämmung' && Number(x.werte.dicke) === 16 && /^\[\["/.test(x.werte.teile ?? '')) && neu.some((x) => /Altputz prüfen/.test(x.werte.material) && x.werte.teile),
+  `Aufbau geplant: die neuen Schichten mit ihren Positionen (${neu.map((x) => x.werte.material).join(' | ')})`);
+ok(alt.length === 3 && alt.every((x) => !x.werte.teile && Number(x.werte.dicke) > 0) && zielWand.length === neu.length + 3 && zielWand.indexOf(alt[0]) > zielWand.indexOf(neu[neu.length - 1]),
+  'Aufbau geplant: dahinter die drei Schichten des Bestands, ohne Positionen (für den U-Wert) – von außen nach innen');
+ok(mit(/^gw:wand\..+:ziel$/).every((x) => x.werte.aufbau === aufbau('gw:wand:ziel')?.id), 'die Zeilen der Dämmung tragen den geplanten Aufbau');
+// die Preise sind auf heute und die Region umgerechnet wie in den Baukosten: Mit dem Regionalfaktor des Projekts folgen die Kosten
+const ohneFaktor = kosten(await text());
+await bef('projekt', 'aendern', p.id, { regionalfaktor: 1.2 }); await a.waitForTimeout(2000);
+const mitFaktor = kosten(await text());
+ok(Math.abs(mitFaktor / ohneFaktor - 1.2) < 0.01, `Regionalfaktor des Projekts 1,2: die Kosten folgen (${ohneFaktor} → ${mitFaktor} €)`);
+await bef('projekt', 'aendern', p.id, { regionalfaktor: null }); await a.waitForTimeout(1500);
 await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {});
 ok(await a.locator('.gw .fb-zeile').filter({ hasText: 'Bauart der Außenwand' }).getByRole('radio', { name: 'einschalig', exact: true }).getAttribute('aria-checked') === 'true', 'nach dem Neuladen: Bauart steht noch da');
 await wahl('Dach dämmen', 'von außen, auf den Sparren (14 cm), neue Deckung'); t = await text();
 ok(/Eindeckung Tonziegel/.test(t) && /Aufsparrendämmung PIR/.test(t) && /Dach danach 0,1\d/.test(t), 'Dach von außen: Deckung und Aufsparrendämmung im LV-Entwurf, U-Wert danach unter 0,2');
-await wahl('Dach dämmen', 'nein');
+// auch im Gebäudemodell: das Dach als geplante Zeile mit seinen Positionen, der Dachfang als Gerüst – und nach „nein“ wieder weg
+await a.waitForTimeout(1500);
+const gefuehrt = async () => (await S()).bauteil.filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')).map((x) => x.werte.kennung);
+ok(['gw:dach:ziel', 'gw:dach:fang'].every((k) => gw.every((x) => x.werte.kennung !== k)) && (await gefuehrt()).filter((k) => /^gw:dach:(ziel|fang)$/.test(k)).length === 2, 'Dach von außen: zwei Zeilen mehr im Gebäudemodell (Dach, Dachfanggerüst)');
+await wahl('Dach dämmen', 'nein'); await a.waitForTimeout(1500);
+ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|fang)$/.test(k)).length === 0 && (await gefuehrt()).length === 9, 'zurückgenommen: die Zeilen des Dachs gehen, alles andere bleibt');
 // kaltes Dach: die oberste Geschossdecke wird zum Bauteil – eigene U-Werte, eigene Rückfrage, eigene Position ohne Gerüst
 const haus = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.gebaeude.find((x) => x.werte.version === v.id && !x.geloescht);
 await bef('gebaeude', 'aendern', haus.id, { dach_oben: 'kalt' }); await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {});

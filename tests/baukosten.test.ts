@@ -23,6 +23,8 @@ test('Kostenzeilen wie bisher: je Bauteil Menge × Preis des Aufbaus (× Faktor)
     ['331', 'AW Mauerwerk', '331.02', 132, 99, 176, 120, 100, 15840, 'ifc', 'm²']);
   assert.deepEqual([z[1]!.ep, z[1]!.handEp, z[1]!.betrag, z[1]!.quelle, z[1]!.kg], [50, true, 500, 'hand', '']);
   assert.deepEqual([z[2]!.ep, z[2]!.betrag, z[2]!.aufbau], [null, 0, '']);
+  // ein Bauteil, das aus dem Gebäudewissen geführt wird (es zeigt auf sein Element): Seine Größe ist dort geschätzt – es zählt nicht als Aufmaß aus dem Plan
+  assert.equal(modellZeilen([{ id: 'b4', werte: { name: 'Außenwand EG: Dämmung', menge: 80, einheit: 'm2', aufbau: 'a1', kennung: 'gw:wand.eg:ziel', element: 'h1' } }], aufbauten, schichten, kgs, pos, () => 1)[0]!.quelle, 'wissen');
 });
 
 test('Summen: Unvorhergesehenes, Baunebenkosten in % oder fest, Umsatzsteuer, DIN 276', () => {

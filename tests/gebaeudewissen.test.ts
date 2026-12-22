@@ -12,6 +12,9 @@ import { bestandLesen, vorwissenBestand, wandUrsprung } from '../src/module/geba
 import { STOFFE } from '../src/module/gebaeudewissen/stoffe';
 import { ausVorlage, vorlageLesen, type VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
 import { rueckbauAus } from '../src/module/gebaeudewissen/vergleich';
+import { sollAus, type Soll } from '../src/module/gebaeudewissen/generator';
+import { BANK_SCHMAL, GERUEST, VORLAGE_WDVS, hausAus, katalogAus, positionsnummern, type KatPos } from '../src/module/gebaeudewissen/haus';
+import { reich, stoff, vorlageRueckbau, vorlageWdvs } from './wissendaten';
 
 const a = (id: string, element: string, eigenschaft: string, wert: string | number, stufe: 'A' | 'B' | 'C' | 'D', mehr: Partial<Aussage> = {}): Aussage =>
   ({ id, element, eigenschaft, wert, stufe, quelle: 'Test', zustand: 'bestand', ...mehr });
@@ -121,7 +124,6 @@ test('Rückfragen: mehr zu wissen macht die Streuung nie größer – auch wenn 
 });
 
 // Erfundene Katalogwerte für den Test (Stoffe mit üblichen Rechenwerten, Preise in der Art der Positionsdatenbank)
-const stoff = (name: string, lambda: number | null, mehr = {}) => ({ name, lambda, rho: 1000, mu: 5, c: 1000, ...mehr });
 // Positionen nach Nummer: WDVS je Stärke, die Vorbereitung des Altputzes (nur im Mittel teurer – so bleiben die Summen wie vor dem
 // Umbau auf die Vorlagen), der Rückbau eines alten WDVS
 const position = (code: string): Preis | null => {
@@ -129,17 +131,6 @@ const position = (code: string): Preis | null => {
   if (m) return { code, kurz: `WDVS EPS 032, ${cm} cm`, einheit: 'm2', von: 80 + cm, mittel: 100 + 1.5 * cm, bis: 130 + 2 * cm };
   return ({ ALT: { code: 'ALT', kurz: 'Altputz prüfen, ausbessern, grundieren', einheit: 'm2', von: 0, mittel: 14, bis: 0 }, RB: { code: 'RB', kurz: 'Rückbau WDVS', einheit: 'm2', von: 23, mittel: 30, bis: 40 } } as Record<string, Preis>)[code] ?? null;
 };
-// Bauteilvorlagen in der Art des Katalogs: WDVS (Untergrund nach dem Bestand, Dämmung je Stärke, Oberfläche im System) und Rückbau WDVS/Fassade
-const vorlageWdvs: VorlageDaten = { fest: [], schichten: [
-  { name: 'Untergrund', optionen: [{ k: '', t: 'Neubau-Mauerwerk, keine Vorbereitung', teile: [], std: true }, { k: 'Altputz', t: 'Bestand: Altputz prüfen, ausbessern, grundieren', teile: [['ALT', 1]] }] },
-  { name: 'Dämmung', optionen: [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30].map((cm) => ({ k: `EPS ${cm}`, t: `EPS 032, ${cm} cm`, teile: [[`WDVS${cm}`, 1] as [string, number]] })) },
-  { name: 'Oberfläche', optionen: [{ k: '', t: 'Silikonharzputz hell (im System)', teile: [], std: true }] },
-] };
-const vorlageRueckbau: VorlageDaten = { fest: [], schichten: [
-  { name: 'Fassade', optionen: [{ k: '', t: 'WDVS EPS bis 10 cm', teile: [['RB', 1]], deckt: ['wdvs_daemmung', 'wdvs_putz'], material: 'eps', bis: 10 }, { k: '', t: 'WDVS EPS bis 20 cm', teile: [['RB', 1]], deckt: ['wdvs_daemmung', 'wdvs_putz'], material: 'eps', bis: 20 },
-    { k: '', t: 'WDVS EPS bis 30 cm', teile: [['RB', 1]], deckt: ['wdvs_daemmung', 'wdvs_putz'], material: 'eps', bis: 30 }] },
-  { name: 'Entsorgung', optionen: [{ k: '', t: 'im Abbruch enthalten', teile: [], std: true }] },
-] };
 // Bestandsaufbauten in der Art des Katalogs, hier ohne Varianten: je Bauart ein Mauerwerk in einer Dicke – so bleibt offen, was vorher offen war
 const schicht = (id: string, name: string, w: string, art: string, stoff: string, d: number, mehr: Partial<VorlageDaten['schichten'][number]> = {}): VorlageDaten['schichten'][number] =>
   ({ id, name, ...mehr, optionen: [{ k: w, t: `${w} ${String(d).replace('.', ',')} cm`, teile: [], w, art, stoff, d }] });
@@ -400,21 +391,6 @@ test('Durchstich: Fasst keine Rückbau-Variante das alte WDVS, fehlt dieser Fall
 });
 
 // ---- Bestandsaufbauten nach Baualter (Katalog) ----------------------------------------------------------------------------------
-// Erfundene Einträge in der Art des Katalogs: Steine und Dicken je Bauzeit, amtliche Pauschalwerte als Paare „ab Baujahr, Wert“
-const opt = (w: string, art: string, stoff: string | null, d: number, jahre?: [number, number], u?: [number, number][]) =>
-  ({ k: `${w} ${d}`, t: stoff ? `${w} ${String(d).replace('.', ',')} cm` : w, teile: [], w, art, ...(stoff ? { stoff } : {}), d, ...(jahre ? { jahre } : {}), ...(u ? { u } : {}), quelle: 'Test' });
-const putzAussen = { id: 'aussenputz', name: 'Außenputz', optionen: [opt('Außenputz', 'aussenputz', 'aussenputz', 2)] }, putzInnen = { id: 'innenputz', name: 'Innenputz', optionen: [opt('Innenputz', 'innenputz', 'innenputz', 1.5)] };
-const reich: Record<string, VorlageDaten> = {
-  einschalig: { fest: [], schichten: [putzAussen, { id: 'trag', name: 'Mauerwerk', eig: 'wandbaustoff', eigDicke: 'dicke_cm', optionen: [
-    opt('Vollziegel', 'mauerwerk', 'vz', 24, [0, 1957], [[0, 1.8]]), opt('Vollziegel', 'mauerwerk', 'vz', 36.5, [0, 1948], [[0, 1.5]]),
-    opt('Hohlblock', 'mauerwerk', 'hb', 24, [1949, 1968], [[0, 1.4]]), opt('Hohlblock', 'mauerwerk', 'hb', 30, [1949, 1978], [[0, 1.4], [1969, 1.0]]),
-    opt('Kalksand-Lochstein', 'mauerwerk', 'ks', 24, [1958, 1978], [[0, 1.4], [1969, 1.0]])] }, putzInnen] },
-  zweischalig: { fest: [], schichten: [{ id: 'verblender', name: 'Vormauerschale', optionen: [opt('Verblendmauerwerk', 'verblender', 'verblender', 11.5)] },
-    { id: 'kern', name: 'Schalenzwischenraum', eig: 'zwischenraum', optionen: [opt('Luftschicht', 'luftschicht', 'luft', 6, [0, 1978], [[0, 1.3], [1958, 1.4], [1969, 1.0]]), opt('Kerndämmung 3 cm', 'kerndaemmung', 'daemmung_alt', 3, [1969, 1978], [[0, 0.9]])] },
-    { id: 'trag', name: 'Hintermauerwerk', eig: 'wandbaustoff', optionen: [opt('Vollziegel', 'mauerwerk', 'vz', 24, [0, 1957]), opt('Hohlblock', 'mauerwerk', 'hb', 24, [1949, 1978]), opt('Kalksand-Lochstein', 'mauerwerk', 'ks', 24, [1958, 1994])] }, putzInnen] },
-  fachwerk: { fest: [], schichten: [{ id: 'trag', name: 'Fachwerkwand', eig: 'wandbaustoff', optionen: [opt('Fachwerk mit Lehmausfachung', 'fachwerk', null, 16, [0, 1957], [[0, 1.5]]),
-    opt('Fachwerk mit Ziegelausfachung', 'fachwerk', null, 16, [0, 1957], [[0, 2.0]]), opt('Fachwerk ab 1958', 'fachwerk', null, 16, [1958, 9999], [[0, 1.4], [1969, 0.6]])] }] },
-};
 const katalogFuer = (klasse: string): Katalog => ({ ...katalog, stoffe: { ...katalog.stoffe, vz: stoff('Vollziegel', 0.81), hb: stoff('Hohlblock', 0.5), ks: stoff('Kalksand-Lochstein', 0.56) },
   bestand: { wand: Object.fromEntries(Object.entries(reich).map(([art, v]) => [art, bestandLesen(v, bauzeit(klasse))])) } });
 const haus = [{ id: 'h', art: 'huelle' as const, name: 'Hülle' }, { id: 'w', art: 'aussenwand' as const, teilVon: 'h', name: 'Wand' }];
@@ -645,5 +621,85 @@ test('Tempo, ganzes Haus wie in der Ansicht: 16 Wände, Dachgeschoss, Dach und D
   const dachZeit = Math.min(...[4, 8, 12].map((cm) => zeit(() => klick([ziel(14), belegt('dg', 'h', 'dach_gedaemmt', 'ja'), belegt('dd', 'h', 'dach_daemmung_cm', cm)]))));
   assert.equal(m.gerechnet.wand, 4); assert.ok(m.gerechnet.dach >= 9, String(m.gerechnet.dach));
   assert.ok(wand < 50 && dachZeit < 50, `Wand ${wand.toFixed(1)} ms, Dach ${dachZeit.toFixed(1)} ms`);
+});
+
+// ---------- Generator: aus dem wahrscheinlichsten Gebäude die Zeilen des Gebäudemodells ----------
+const stoffquelle = (k: Katalog) => ({ baustoffId: (kennung: string) => (['vz', 'hb', 'ks'].includes(kennung) ? `id-${kennung}` : null), lambda: (stoff: string) => k.stoffe[stoff]?.lambda ?? null });
+/** Was die Zeilen kosten: je Bauteil (ohne Bestand) Menge × Σ Faktor × Preis der Positionen seines Aufbaus – so rechnet die Kostenberechnung. */
+const kostenDerZeilen = (soll: Soll, k: Katalog, d: Durchstich) => soll.bauteile.filter((b) => b.werte.zustand !== 'bestand').reduce((summe, b) => {
+  const a = soll.aufbauten.find((x) => x.kennung === b.aufbau);
+  // der Preis einer Position: aus den Baudaten – Gerüst, Fensterbank, Dach und Decke bringt der Testkatalog als fertige Positionen mit
+  const preis = (code: string) => (d.wahrscheinlichste!.teile.find((t) => t.preis.code === code)?.preis ?? k.preis(code)!).mittel;
+  const ep = (a?.schichten ?? []).flatMap((x) => (x.werte.teile ? (JSON.parse(String(x.werte.teile)) as [string, number][]) : [])).reduce((e, [code, faktor]) => e + faktor * preis(code), 0);
+  return summe + Number(b.werte.menge) * ep;
+}, 0);
+
+test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbauten – je Kostengruppe eine Zeile, und sie kosten dasselbe wie die Rechnung', () => {
+  const k = katalogGanz('1958–1968'), { el, grund } = ganzesHaus(2, 1963);
+  const fest = [belegt('ba', 'h', 'bauart', 'einschalig'), belegt('ws', 'h', 'wandbaustoff', 'Hohlblock'), belegt('di', 'h', 'dicke_cm', 30), belegt('ge', 'h', 'gedaemmt', 'nein'), belegt('dr', 'h', 'drempel_m', 1),
+    belegt('dg', 'h', 'dach_gedaemmt', 'nein'), belegt('og', 'h', 'ogd_gedaemmt', 'nein')];
+  const d = durchstich(el, [...grund, ...fest, belegt('z', 'h', 'daemmung_cm', 16, 'ziel'), belegt('v2', 'h', 'dach_verfahren', 'aussen', 'ziel')], k, {}, 'kosten', 256);
+  assert.equal(d.varianten, 1);
+  const soll = sollAus('h', d.bauteile, stoffquelle(k));
+  assert.deepEqual(soll.aufbauten.map((a) => a.kennung), ['gw:wand:bestand', 'gw:wand:ziel', 'gw:geruest', 'gw:fensterbank', 'gw:o:ziel', 'gw:d:ziel', 'gw:d:fang']);
+  // heute: die drei Schichten aus dem Katalog der Bestandsaufbauten, mit Dicke und Baustoff, ohne Positionen
+  const heute = soll.aufbauten[0]!;
+  assert.equal(heute.werte.name, 'Außenwand im Bestand: Hohlblock 30 cm');
+  assert.deepEqual(heute.schichten.map((x) => [x.kennung, x.werte.material, x.werte.dicke, x.werte.baustoff, x.werte.teile]),
+    [['aussenputz', 'Außenputz: Außenputz 2 cm', 2, null, null], ['trag', 'Mauerwerk: Hohlblock 30 cm', 30, 'id-hb', null], ['innenputz', 'Innenputz: Innenputz 1,5 cm', 1.5, null, null]]);
+  assert.equal(heute.schichten[0]!.werte.lambda, k.stoffe.aussenputz!.lambda);   // der Putz ist ein Rechenwert des Programms, kein Baustoff aus dem Katalog
+  // danach: alle Schichten für den U-Wert – Positionen nur an den neuen
+  const danach = soll.aufbauten[1]!;
+  assert.deepEqual(danach.schichten.slice(-3).map((x) => [x.kennung, x.werte.teile]), [['aussenputz', null], ['trag', null], ['innenputz', null]]);
+  assert.ok(danach.schichten.slice(0, -3).length >= 2 && danach.schichten.slice(0, -3).some((x) => /WDVS16/.test(String(x.werte.teile)) && x.werte.dicke === 16));
+  // je Wand eine Zeile im Bestand (kostet nichts) und eine für das Neue (KG 335); Gerüst 392, Fensterbänke 334, Dach 363 mit Fang 392, Decke 353
+  assert.deepEqual(soll.bauteile.map((b) => [b.kennung, b.werte.zustand, b.kg, b.aufbau]), [
+    ['gw:w0:bestand', 'bestand', null, 'gw:wand:bestand'], ['gw:w0:ziel', '', '335', 'gw:wand:ziel'], ['gw:w1:bestand', 'bestand', null, 'gw:wand:bestand'], ['gw:w1:ziel', '', '335', 'gw:wand:ziel'],
+    ['gw:dw:bestand', 'bestand', null, 'gw:wand:bestand'], ['gw:dw:ziel', '', '335', 'gw:wand:ziel'], ['gw:geruest', '', '392', 'gw:geruest'], ['gw:fensterbank', '', '334', 'gw:fensterbank'],
+    ['gw:o:bestand', 'bestand', null, null], ['gw:o:ziel', '', '353', 'gw:o:ziel'], ['gw:d:bestand', 'bestand', null, null], ['gw:d:ziel', '', '363', 'gw:d:ziel'], ['gw:d:fang', '', '392', 'gw:d:fang']]);
+  assert.ok(soll.bauteile.every((b) => b.werte.element === 'h') && soll.aufbauten.every((a) => a.werte.element === 'h'));   // zu welcher Hülle die Zeilen gehören
+  // an Element und Kennung wird jede Zeile wiedergefunden: Die Kennung gibt es je Hülle einmal, die einer Schicht je Aufbau einmal
+  const einmal = (k: string[]) => new Set(k).size === k.length;
+  assert.ok(einmal(soll.bauteile.map((b) => b.kennung)) && einmal(soll.aufbauten.map((a) => a.kennung)) && soll.aufbauten.every((a) => einmal(a.schichten.map((x) => x.kennung))));
+  assert.equal(soll.bauteile[0]!.werte.menge, 10 * 2.9 - 6); assert.equal(soll.bauteile.find((b) => b.kennung === 'gw:fensterbank')!.werte.einheit, 'm');
+  // die Zeilen kosten, was die Rechnung sagt (Mengen auf Cent gerundet)
+  const rechnung = d.wahrscheinlichste!.kosten.mittel;
+  assert.ok(Math.abs(kostenDerZeilen(soll, k, d) - rechnung) < rechnung * 1e-4, `${kostenDerZeilen(soll, k, d)} statt ${rechnung}`);
+
+  // ein altes WDVS geht vor dem neuen: eigener Aufbau „Rückbau“, je Wand eine Zeile im Zustand Abbruch (KG 394) – und wieder dieselbe Summe
+  const alt = durchstich(el, [...grund, ...fest.filter((x) => x.id !== 'ge'), belegt('ge', 'h', 'gedaemmt', 'ja'), belegt('gd', 'h', 'daemmung_cm', 6), belegt('z', 'h', 'daemmung_cm', 16, 'ziel')], k, {}, 'kosten', 256);
+  const mitRueckbau = sollAus('h', alt.bauteile, stoffquelle(k));
+  const rb = mitRueckbau.aufbauten.find((a) => a.kennung === 'gw:wand:rueckbau')!;
+  assert.ok(rb.schichten.length >= 1 && rb.schichten.every((x) => /^Rückbau: /.test(String(x.werte.material)) && x.werte.teile));
+  assert.deepEqual(mitRueckbau.bauteile.filter((b) => b.werte.zustand === 'abbruch').map((b) => [b.kennung, b.kg]), [['gw:w0:rueckbau', '394'], ['gw:w1:rueckbau', '394'], ['gw:dw:rueckbau', '394']]);
+  assert.ok(Math.abs(kostenDerZeilen(mitRueckbau, k, alt) - alt.wahrscheinlichste!.kosten.mittel) < alt.wahrscheinlichste!.kosten.mittel * 1e-4, `${kostenDerZeilen(mitRueckbau, k, alt)} statt ${alt.wahrscheinlichste!.kosten.mittel}`);
+  // die alte Dämmung steht im Bestand als Schicht mit ihrem Rechenwert, im Ziel nicht mehr
+  assert.ok(mitRueckbau.aufbauten[0]!.schichten.some((x) => x.kennung === 'daemmung' && x.werte.dicke === 6 && x.werte.lambda === k.stoffe.daemmung_alt!.lambda));
+  assert.ok(!mitRueckbau.aufbauten[1]!.schichten.some((x) => x.kennung === 'daemmung'));
+
+  // nichts vor: nur der Bestand – keine Zeile, die etwas kostet
+  const bleibt = sollAus('h', durchstich(el, [...grund, ...fest, belegt('z', 'h', 'daemmung_cm', 0, 'ziel'), belegt('zo2', 'h', 'ogd_daemmung_cm', 0, 'ziel')].filter((x) => x.id !== 'zo'), k, {}, 'kosten', 256).bauteile, stoffquelle(k));
+  assert.deepEqual(bleibt.aufbauten.map((a) => a.kennung), ['gw:wand:bestand']); assert.ok(bleibt.bauteile.every((b) => b.werte.zustand === 'bestand'));
+});
+
+test('Haus für die Rechnung: Elemente und Aussagen aus dem Gebäude, Katalog aus den Katalogdaten – dieselben Funktionen für Ansicht und Server', () => {
+  const g = { wohnflaeche: 180, geschosszahl: 2, dach_oben: 'ausgebaut', dachform: 'sattel', keller: 'gemauert', nutzung: 'efh' };
+  const zeilen: { id: string; werte: Record<string, string | number> }[] = [{ id: 'a1', werte: { element: 'H', eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', stufe: 'B', quelle: 'Angabe' } },
+    { id: 'a2', werte: { element: 'H', eigenschaft: 'daemmung_cm', zahl: 16, zustand: 'ziel', stufe: 'B', quelle: 'Entscheidung' } }];
+  const haus = hausAus(g, 'H', zeilen)!;
+  assert.deepEqual(haus.elemente.map((e) => e.art), ['huelle', 'aussenwand', 'aussenwand', 'dachwand', 'dach']);
+  assert.ok(haus.aussagen.some((x) => x.element === 'H' && x.eigenschaft === 'bauart' && x.gewicht != null));           // Vorwissen der Bauzeit
+  assert.ok(haus.aussagen.some((x) => x.element === 'H' && x.eigenschaft === 'daemmung_cm' && x.zustand === 'ziel' && x.wert === 16));
+  assert.ok(!haus.aussagen.some((x) => x.eigenschaft === 'daemmung_cm' && x.zustand === 'ziel' && x.wert === 0));      // die gespeicherte Entscheidung ersetzt die Vorgabe
+  assert.equal(hausAus({ nutzung: 'efh' }, 'H', []), null);                                                                // ohne Größe keine Schätzung
+  // der Katalog: ohne Gerüst-Position nichts; mit allem, was die Außenwand braucht, rechnet er – das Dach nur, wenn seine Positionen da sind
+  const pos = (code: string): KatPos => ({ code, kurz: code, einheit: 'm2', von: 8, mittel: 10, bis: 12, stunden: 0.2, genauigkeit: 'A' });
+  const vorlagen = { wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau }, zeit = bauzeit('1958–1968');
+  const daten = (codes: string[]) => ({ positionen: new Map(codes.map((c) => [c, pos(c)])), vorlagen, bestand: reich, baustoffe: { vz: stoff('Vollziegel', 0.81) } });
+  assert.equal(katalogAus(daten([BANK_SCHMAL]), zeit), null);
+  const kat = katalogAus(daten([GERUEST, BANK_SCHMAL]), zeit)!;
+  assert.ok(kat.bestand.wand.einschalig && !kat.dach && kat.preis(GERUEST)!.jeTag === 24 / 0.2);
+  assert.ok(katalogAus(daten(positionsnummern(vorlagen)), zeit)!.dach); assert.equal(VORLAGE_WDVS, '335.01');
+  assert.equal(katalogAus({ ...daten([GERUEST, BANK_SCHMAL]), baustoffe: {} }, zeit), null);
 });
 

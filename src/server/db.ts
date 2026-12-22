@@ -451,6 +451,9 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       create policy anlegen on kern_befehl for insert with check (true);
       grant select, insert on kern_befehl to bp_nutzer;
       grant usage on sequence kern_befehl_seq_seq to bp_nutzer;
+      -- Die Kataloge zum Nachschlagen darf jede angemeldete Person lesen (so geben die Nachschlage-Adressen sie auch heraus). Regeln, die im
+      -- Namen der Person laufen, rechnen damit – z. B. führt der Server die Bauteile aus dem Gebäudewissen mit Vorlagen und Positionen nach.
+      grant select on kern_nachschlag to bp_nutzer;
     `);
     await c.query('commit');
   } catch (e) {
