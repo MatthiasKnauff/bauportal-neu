@@ -11,7 +11,7 @@ import { sammelfilter } from '../src/kern/modul';
 import { rolleId } from '../src/kern/rechte';
 import { rollenregelnAnmelden } from '../src/server/bereich';
 import { bauteil } from '../src/module/gebaeudemodell/beipackzettel';
-import { anwenden, gegenbefehl, type Befehl, type Zeile } from '../src/kern/befehl';
+import { anwenden, gegenbefehle, type Befehl, type Zeile } from '../src/kern/befehl';
 import { SYSTEM, alsBenutzer, schemaAnlegen, verbinden, type Absender, type Db } from '../src/server/db';
 import { Ablehnung, befehlAusfuehren, befehleSeit, schnappschuss } from '../src/server/protokoll';
 import { festeKennung, grundausstattung } from '../src/server/grundausstattung';
@@ -133,13 +133,39 @@ test('Befehle: anwenden und Gegenbefehl heben sich auf', () => {
   const id = randomUUID();
   let z: Zeile | undefined = anwenden(undefined, { art: 'anlegen', objektId: id, werte: { name: 'A', ort: 'Essen' } });
   const aend = { objekt: 'kontakt', art: 'aendern' as const, objektId: id, werte: { ort: 'Bochum' } };
-  const gegen = gegenbefehl(z, aend);
+  const gegen = gegenbefehle(z, aend);
   z = anwenden(z, aend);
   assert.equal(z!.werte.ort, 'Bochum');
-  z = anwenden(z, gegen);
+  for (const g of gegen) z = anwenden(z, g);
   assert.equal(z!.werte.ort, 'Essen');
   z = anwenden(z, { art: 'loeschen', objektId: id });
   assert.equal(z!.geloescht, true);
+});
+
+test('Beleg je Wert: ein Befehl kennzeichnet seine Felder, eine Eingabe ohne Beleg nimmt ihn weg, Rückgängig bringt Herkunft und Beleg zurück', () => {
+  const id = randomUUID(), plan = randomUUID(), ortstermin = randomUUID();
+  // angelegt aus dem Plan: Der Beleg gilt für die gelieferten, nicht leeren Felder
+  let z: Zeile | undefined = anwenden(undefined, { art: 'anlegen', objektId: id, werte: { name: 'Außenwand Nord', menge: 23.5, material: '' }, beleg: plan });
+  assert.deepEqual(z!.beleg, { name: plan, menge: plan });
+  // vor Ort nachgemessen: nur die Menge bekommt den neuen Beleg
+  z = anwenden(z, { art: 'aendern', objektId: id, werte: { menge: 24.1 }, beleg: ortstermin });
+  assert.deepEqual(z!.beleg, { name: plan, menge: ortstermin });
+  // geschätzt (Herkunft, kein Beleg): der Beleg der Menge ist weg, die Herkunft steht da
+  const geschaetzt = { objekt: 'bauteil', art: 'aendern' as const, objektId: id, werte: { menge: 25, name: 'Außenwand N' }, herkunft: 'geschaetzt' };
+  const zurueck = gegenbefehle(z, geschaetzt);
+  assert.equal(zurueck.length, 2, 'je Beleg des alten Werts ein Befehl');
+  z = anwenden(z, geschaetzt);
+  assert.equal(z!.beleg, undefined);
+  assert.deepEqual(z!.herkunft, { menge: 'geschaetzt', name: 'geschaetzt' });
+  // Rückgängig: Werte, Belege und (keine) Herkunft wie vorher; Wiederholen: wieder geschätzt
+  const wieder = zurueck.flatMap((g) => gegenbefehle(z, g));
+  for (const g of zurueck) z = anwenden(z, g);
+  assert.deepEqual([z!.werte.menge, z!.werte.name, z!.beleg, z!.herkunft], [24.1, 'Außenwand Nord', { name: plan, menge: ortstermin }, undefined]);
+  for (const g of wieder) z = anwenden(z, g);
+  assert.deepEqual([z!.werte.menge, z!.beleg, z!.herkunft], [25, undefined, { menge: 'geschaetzt', name: 'geschaetzt' }]);
+  // von Hand ohne Beleg: nimmt die Kennzeichnung des Felds
+  z = anwenden(z, { art: 'aendern', objektId: id, werte: { menge: 26 } });
+  assert.deepEqual(z!.herkunft, { name: 'geschaetzt' });
 });
 
 test('Protokoll: anlegen, ändern, löschen, doppelte Befehle, Ablehnung', async () => {
@@ -409,6 +435,40 @@ test('Gebäudemodell: Herkunft je Wert, Verweise wandern beim Kopieren einer Ver
     o = await lies();
     assert.deepEqual(o.bauteil!.find((x) => x.werte.version === v3)!.herkunft, { material: 'geschaetzt' }, 'die Herkunft wandert in die Kopie mit');
     assert.deepEqual(o.gebaeude!.find((x) => x.werte.version === v3)!.herkunft, { name: 'ifc', bgf: 'ifc' });
+  } finally { await weg(); }
+});
+
+test('Beleg je Wert im Protokoll: gespeichert je Feld, im Schnappschuss und beim Nachspielen gleich, wandert in die Kopie einer Version', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db);
+    const [p, v, w, plan, ortstermin] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus B' } });
+    await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Bestand' } });
+    // aus dem Plan angelegt: Der Beleg steht an den gelieferten Feldern, nicht an den Vorgaben des Modells
+    await tun(db, leitung, { objekt: 'bauteil', art: 'anlegen', objektId: w, beleg: plan, werte: { projekt: p, version: v, name: 'Außenwand Nord', art: 'aussenwand', menge: 38.5 } });
+    // vor Ort gemessen (anderer Beleg), dazu ein aus IFC gelesener Baustoff: Herkunft und Beleg stehen nebeneinander
+    await tun(db, leitung, { objekt: 'bauteil', objektId: w, beleg: ortstermin, werte: { menge: 39.2 } });
+    await tun(db, leitung, { objekt: 'bauteil', objektId: w, herkunft: 'ifc', beleg: plan, werte: { material: 'Mauerwerk 36,5' } });
+    await assert.rejects(tun(db, leitung, { objekt: 'bauteil', objektId: w, beleg: 'kein-beleg', werte: { menge: 1 } }), Ablehnung);
+    const lies = async () => (await schnappschuss(db, register, leitung)).objekte;
+    let o = await lies();
+    assert.deepEqual(o.bauteil![0]!.beleg, { projekt: plan, version: plan, name: plan, art: plan, menge: ortstermin, material: plan });
+    assert.deepEqual(o.bauteil![0]!.herkunft, { material: 'ifc' });
+    // Das Protokoll von vorn abgespielt ergibt denselben Stand – samt Beleg
+    const zeilen = new Map<string, Zeile>();
+    for (const b of await befehleSeit(db, leitung, 0)) { const x = anwenden(zeilen.get(b.objektId), b); if (x) zeilen.set(x.id, x); }
+    assert.deepEqual(zeilen.get(w), o.bauteil![0]);
+    // Kopie der Version: Die Belege wandern mit (ein Beleg gehört zum Projekt, nicht zur Version)
+    const v2 = randomUUID();
+    await versionKopieren(db, register, leitung, { vorgang: randomUUID(), quelle: v, projekt: p, name: 'Planung', versionId: v2 });
+    o = await lies();
+    const kopie = o.bauteil!.find((x) => x.werte.version === v2)!;
+    assert.deepEqual([kopie.beleg, kopie.herkunft], [{ name: plan, art: plan, menge: ortstermin, material: plan }, { material: 'ifc' }]);
+    // eine Eingabe ohne Beleg nimmt ihn dem Feld wieder
+    await tun(db, leitung, { objekt: 'bauteil', objektId: w, werte: { menge: 40 } });
+    o = await lies();
+    assert.equal(o.bauteil!.find((x) => x.id === w)!.beleg!.menge, undefined);
   } finally { await weg(); }
 });
 

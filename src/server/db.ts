@@ -341,6 +341,7 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       alter table kern_befehl add column if not exists herkunft text;
       alter table kern_befehl add column if not exists herkunft_felder text[];
       alter table kern_befehl add column if not exists fuer_id uuid;   -- bei Objekten nur für eine Person (eigenFeld): für wen – auch wenn das Programm für sie schreibt
+      alter table kern_befehl add column if not exists beleg uuid;     -- Beleg der Werte (Gebäudemodell): gilt für dieselben Felder wie die Herkunft (herkunft_felder)
       create index if not exists kern_befehl_objekt on kern_befehl (objekt, objekt_id);
       create index if not exists kern_befehl_projekt on kern_befehl (projekt_id, seq);   -- Abgleich je Projekt
     `);

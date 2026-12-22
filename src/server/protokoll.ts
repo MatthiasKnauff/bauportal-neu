@@ -39,7 +39,9 @@ export function pruefeBefehl(roh: unknown): Befehl & { gesehen: number } {
   if (b.werte !== undefined && JSON.stringify(b.werte).includes('\\u0000')) throw new Ablehnung('Ein Text enthält ungültige Zeichen (Nullzeichen) – bitte neu einlesen');
   if (b.herkunft !== undefined && (typeof b.herkunft !== 'string' || !/^[a-z_]{1,20}$/.test(b.herkunft))) throw new Ablehnung('Ungültige Herkunft');
   if (b.herkunftFelder !== undefined && !(Array.isArray(b.herkunftFelder) && b.herkunftFelder.every((k) => typeof k === 'string'))) throw new Ablehnung('Ungültige Felder zur Herkunft');
-  return { id: b.id, objekt: b.objekt, art: b.art!, objektId: b.objektId, werte: b.werte, gesehen, ...(b.herkunft ? { herkunft: b.herkunft, ...(b.herkunftFelder ? { herkunftFelder: b.herkunftFelder } : {}) } : {}) };
+  if (b.beleg !== undefined && (typeof b.beleg !== 'string' || !UUID.test(b.beleg))) throw new Ablehnung('Ungültiger Beleg');
+  return { id: b.id, objekt: b.objekt, art: b.art!, objektId: b.objektId, werte: b.werte, gesehen, ...(b.herkunft ? { herkunft: b.herkunft } : {}), ...(b.beleg ? { beleg: b.beleg } : {}),
+    ...((b.herkunft || b.beleg) && b.herkunftFelder ? { herkunftFelder: b.herkunftFelder } : {}) };
 }
 
 
@@ -51,11 +53,12 @@ function ausZeile(r: Record<string, unknown>): Protokolliert {
     werte: (r.werte as Werte | null) ?? undefined,
     ueberschrieben: (r.ueberschrieben as Record<string, Ueberschrieben> | null) ?? undefined,
     gesehen: 0,
-    ...(r.herkunft ? { herkunft: r.herkunft as string, herkunftFelder: (r.herkunft_felder as string[] | null) ?? [] } : {}),
+    ...(r.herkunft ? { herkunft: r.herkunft as string } : {}), ...(r.beleg ? { beleg: r.beleg as string } : {}),
+    ...(r.herkunft || r.beleg ? { herkunftFelder: (r.herkunft_felder as string[] | null) ?? [] } : {}),
   };
 }
 
-interface Stand { seq: number; von: string; name: string; herkunft?: string }
+interface Stand { seq: number; von: string; name: string; herkunft?: string; beleg?: string }
 
 /**
  * Fachregeln zu einem Objekt, die über die Feldprüfung hinausgehen. Sie laufen in derselben Transaktion wie der Befehl.
@@ -115,26 +118,27 @@ async function fuehreAus(c: Verbindung, register: Modulregister, wer: Absender, 
     }
     if (werte) await eindeutigJe(c, m, b.objektId, b.art === 'anlegen', werte, vorher);
     for (const r of alle) await r.vor?.(c, b, vorher, werte);
-    // Herkunft gilt für das, was der Absender geliefert hat (und was nicht leer ist) – nicht für ergänzte Vorgaben
+    // Herkunft und Beleg gelten für das, was der Absender geliefert hat (und was nicht leer ist) – nicht für ergänzte Vorgaben
     const geliefert = new Set(Object.keys((b.werte ?? {}) as object));
-    const herkunftFelder = b.herkunft && werte ? herkunftsfelder({ art: b.art, werte, herkunftFelder: b.herkunftFelder }).filter((k) => geliefert.has(k)) : undefined;
+    const herkunftFelder = (b.herkunft || b.beleg) && werte ? herkunftsfelder({ art: b.art, werte, herkunftFelder: b.herkunftFelder }).filter((k) => geliefert.has(k)) : undefined;
     // nur für eine Person (eigenFeld): sie bekommt den Befehl auch, wenn das Programm für sie schreibt (z. B. genehmigter Urlaub)
     const fuerId = m.eigenFeld ? (werte?.[m.eigenFeld] ?? vorher?.[m.eigenFeld] ?? null) : null;
     const projektId = !m.projektFeld ? null : m.projektFeld === 'id' ? b.objektId : (werte?.[m.projektFeld] ?? vorher?.[m.projektFeld] ?? null);
 
     try {
       const p = await c.query(
-        `insert into kern_befehl (id, benutzer_id, benutzer_name, objekt, art, objekt_id, werte, ueberschrieben, projekt_id, herkunft, herkunft_felder, fuer_id)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning seq, zeit`,
-        [b.id, wer.id, wer.name, m.name, b.art, b.objektId, werte ? JSON.stringify(werte) : null, ueberschrieben ? JSON.stringify(ueberschrieben) : null, projektId, b.herkunft ?? null, herkunftFelder ?? null, fuerId],
+        `insert into kern_befehl (id, benutzer_id, benutzer_name, objekt, art, objekt_id, werte, ueberschrieben, projekt_id, herkunft, herkunft_felder, fuer_id, beleg)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning seq, zeit`,
+        [b.id, wer.id, wer.name, m.name, b.art, b.objektId, werte ? JSON.stringify(werte) : null, ueberschrieben ? JSON.stringify(ueberschrieben) : null, projektId, b.herkunft ?? null, herkunftFelder ?? null, fuerId, b.beleg ?? null],
       );
       const eintrag: Protokolliert = { ...b, werte, ueberschrieben, seq: p.rows[0].seq, zeit: (p.rows[0].zeit as Date).toISOString(), benutzerId: wer.id, benutzerName: wer.name, gesehen: 0, ...(herkunftFelder ? { herkunftFelder } : {}) };
 
       if (b.art === 'anlegen' || b.art === 'aendern') {
         const namen = Object.keys(werte!);
         const marke: Record<string, Stand> = {};
-        const mitHerkunft = herkunftFelder ? new Set(herkunftFelder) : null;
-        for (const k of namen) marke[k] = { seq: eintrag.seq, von: wer.id, name: wer.name, ...(mitHerkunft?.has(k) ? { herkunft: b.herkunft } : {}) };
+        const gekennzeichnet = herkunftFelder ? new Set(herkunftFelder) : null;
+        for (const k of namen) marke[k] = { seq: eintrag.seq, von: wer.id, name: wer.name,
+          ...(gekennzeichnet?.has(k) && b.herkunft ? { herkunft: b.herkunft } : {}), ...(gekennzeichnet?.has(k) && b.beleg ? { beleg: b.beleg } : {}) };
         if (b.art === 'anlegen') {
           const sp = ['id', '_stand', ...namen.map(spalte)];
           const pl = sp.map((_, i) => `$${i + 1}`);
@@ -220,9 +224,9 @@ export async function schnappschuss(db: Db, register: Modulregister, wer: Absend
       objekte[m.name] = r.rows.map((z: Record<string, unknown>) => {
         const werte: Werte = {};
         for (const f of m.felder) werte[f.name] = z[f.name] as Werte[string];
-        const herkunft: Record<string, string> = {};
-        for (const [k, st] of Object.entries(z._stand as Record<string, Stand>)) if (st.herkunft) herkunft[k] = st.herkunft;
-        return { id: z.id as string, geloescht: z.geloescht as boolean, werte, ...(Object.keys(herkunft).length ? { herkunft } : {}) };
+        const herkunft: Record<string, string> = {}, beleg: Record<string, string> = {};
+        for (const [k, st] of Object.entries(z._stand as Record<string, Stand>)) { if (st.herkunft) herkunft[k] = st.herkunft; if (st.beleg) beleg[k] = st.beleg; }
+        return { id: z.id as string, geloescht: z.geloescht as boolean, werte, ...(Object.keys(herkunft).length ? { herkunft } : {}), ...(Object.keys(beleg).length ? { beleg } : {}) };
       });
     }
     return { stand: s, objekte };

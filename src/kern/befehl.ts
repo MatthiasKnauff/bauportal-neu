@@ -18,6 +18,9 @@ export interface Befehl {
   /** Für welche Felder die Herkunft gilt, wenn der Absender sie ausdrücklich nennt. Ohne: beim Anlegen nur die nicht-leeren (ein Formular liefert
    *  alle Felder). Wer auch die leeren führt – der Server bei Zeilen, die er aus anderen ableitet –, nennt sie hier: „steht ausdrücklich leer da“. */
   herkunftFelder?: string[];
+  /** Beleg der Werte (Kennung eines Belegs – Stufe, Methode, Quelle; Gebäudemodell, 22.12.2026): Er gilt für dieselben Felder wie die Herkunft.
+   *  Der Kern trägt nur die Kennung je Feld mit; was ein Beleg bedeutet, sagt das Modul. Ein Befehl ohne Beleg nimmt ihn seinen Feldern wieder. */
+  beleg?: string;
 }
 
 /** Herkunft der Werte, die nicht von Hand eingegeben wurden. Von Hand = keine Angabe. */
@@ -45,25 +48,26 @@ export interface Protokolliert extends Befehl {
   herkunftFelder?: string[];                         // Felder, für die „herkunft“ gilt
 }
 
-export interface Zeile { id: string; geloescht: boolean; werte: Werte; herkunft?: Record<string, string> /* je Feld, nur wenn nicht von Hand */ }
+export interface Zeile { id: string; geloescht: boolean; werte: Werte; herkunft?: Record<string, string> /* je Feld, nur wenn nicht von Hand */; beleg?: Record<string, string> /* je Feld: Kennung des Belegs */ }
 
-export type Vorlage = Pick<Befehl, 'objekt' | 'art' | 'objektId' | 'werte' | 'herkunft'>;
+export type Vorlage = Pick<Befehl, 'objekt' | 'art' | 'objektId' | 'werte' | 'herkunft' | 'herkunftFelder' | 'beleg'>;
 
 /** Wendet einen Befehl auf eine Zeile an (ohne Prüfung – geprüft wird auf dem Server). */
-export function anwenden(z: Zeile | undefined, b: Pick<Befehl, 'art' | 'objektId' | 'werte' | 'herkunft'> & { herkunftFelder?: string[] }): Zeile | undefined {
-  // Herkunft: ein Befehl mit Herkunft kennzeichnet seine Felder, eine Eingabe von Hand nimmt die Kennzeichnung wieder weg.
-  const herkunft = (alt?: Record<string, string>) => {
-    const h = { ...(alt ?? {}) };
-    for (const k of b.art === 'anlegen' || b.herkunft ? herkunftsfelder(b) : Object.keys(b.werte ?? {})) { if (b.herkunft) h[k] = b.herkunft; else delete h[k]; }
-    return Object.keys(h).length ? { herkunft: h } : {};
+export function anwenden(z: Zeile | undefined, b: Pick<Befehl, 'art' | 'objektId' | 'werte' | 'herkunft' | 'beleg'> & { herkunftFelder?: string[] }): Zeile | undefined {
+  // Herkunft und Beleg: Ein Befehl kennzeichnet seine Felder mit dem, was er mitbringt – eine Eingabe von Hand ohne Beleg nimmt beides wieder weg.
+  const felder = () => (b.art === 'anlegen' || b.herkunft || b.beleg ? herkunftsfelder(b) : Object.keys(b.werte ?? {}));
+  const marken = (name: 'herkunft' | 'beleg', alt?: Record<string, string>) => {
+    const h = { ...(alt ?? {}) }, wert = b[name];
+    for (const k of felder()) { if (wert) h[k] = wert; else delete h[k]; }
+    return Object.keys(h).length ? { [name]: h } : {};
   };
   switch (b.art) {
     case 'anlegen':
-      return { id: b.objektId, geloescht: false, werte: { ...(b.werte ?? {}) }, ...herkunft() };
+      return { id: b.objektId, geloescht: false, werte: { ...(b.werte ?? {}) }, ...marken('herkunft'), ...marken('beleg') };
     case 'aendern': {
       if (!z) return z;
-      const { herkunft: alt, ...rest } = z;
-      return { ...rest, werte: { ...z.werte, ...(b.werte ?? {}) }, ...herkunft(alt) };
+      const { herkunft: altHerkunft, beleg: altBeleg, ...rest } = z;
+      return { ...rest, werte: { ...z.werte, ...(b.werte ?? {}) }, ...marken('herkunft', altHerkunft), ...marken('beleg', altBeleg) };
     }
     case 'loeschen':
       return z && { ...z, geloescht: true };
@@ -72,20 +76,27 @@ export function anwenden(z: Zeile | undefined, b: Pick<Befehl, 'art' | 'objektId
   }
 }
 
-/** Der Befehl, der einen anderen wieder aufhebt. vorher = Zeile vor dem Befehl. */
-export function gegenbefehl(vorher: Zeile | undefined, b: Vorlage): Vorlage {
+/** Die Befehle, die einen anderen wieder aufheben. vorher = Zeile vor dem Befehl. Ein geänderter Wert kommt mit dem zurück, was vorher an ihm
+ *  stand: seiner Herkunft und seinem Beleg – je Gruppe gleicher Kennzeichnung ein Befehl (vorher kam er als „von Hand“ zurück: Was geschätzt
+ *  oder belegt war, galt nach dem Rückgängig als eingegeben). */
+export function gegenbefehle(vorher: Zeile | undefined, b: Vorlage): Vorlage[] {
   const kopf = { objekt: b.objekt, objektId: b.objektId };
   switch (b.art) {
     case 'anlegen':
-      return { ...kopf, art: 'loeschen' };
+      return [{ ...kopf, art: 'loeschen' }];
     case 'loeschen':
-      return { ...kopf, art: 'wiederherstellen' };
+      return [{ ...kopf, art: 'wiederherstellen' }];
     case 'wiederherstellen':
-      return { ...kopf, art: 'loeschen' };
+      return [{ ...kopf, art: 'loeschen' }];
     case 'aendern': {
-      const alt: Werte = {};
-      for (const k of Object.keys(b.werte ?? {})) alt[k] = vorher?.werte[k] ?? null;
-      return { ...kopf, art: 'aendern', werte: alt };
+      const gruppen = new Map<string, Vorlage>();
+      for (const k of Object.keys(b.werte ?? {})) {
+        const herkunft = vorher?.herkunft?.[k], beleg = vorher?.beleg?.[k], schluessel = `${herkunft ?? ''}|${beleg ?? ''}`;
+        const g = gruppen.get(schluessel) ?? { ...kopf, art: 'aendern' as const, werte: {}, ...(herkunft ? { herkunft } : {}), ...(beleg ? { beleg } : {}) };
+        g.werte![k] = vorher?.werte[k] ?? null;
+        gruppen.set(schluessel, g);
+      }
+      return gruppen.size ? [...gruppen.values()] : [{ ...kopf, art: 'aendern', werte: {} }];
     }
   }
 }

@@ -86,12 +86,14 @@ export async function versionKopieren(db: Db, register: Modulregister, wer: Abse
       }
       const ziel = kopien.get(z.id as string)!;
       liste.push({ id: randomUUID(), objekt: m.name, art: 'anlegen', objektId: ziel, werte });
-      // Die Herkunft der Werte wandert mit: was in der Vorlage geschätzt war, ist es auch in der Kopie.
-      const gruppen = new Map<string, Werte>();
-      for (const [k, st] of Object.entries(z._stand as Record<string, { herkunft?: string }>)) {
-        if (st.herkunft && k in werte && k !== 'version' && k !== m.projektFeld) gruppen.set(st.herkunft, { ...(gruppen.get(st.herkunft) ?? {}), [k]: werte[k]! });
+      // Herkunft und Beleg der Werte wandern mit: Was in der Vorlage geschätzt oder belegt war, ist es auch in der Kopie.
+      const gruppen = new Map<string, { herkunft?: string; beleg?: string; felder: Werte }>();
+      for (const [k, st] of Object.entries(z._stand as Record<string, { herkunft?: string; beleg?: string }>)) {
+        if (!(st.herkunft || st.beleg) || !(k in werte) || k === 'version' || k === m.projektFeld) continue;
+        const schluessel = `${st.herkunft ?? ''}|${st.beleg ?? ''}`, g = gruppen.get(schluessel) ?? { ...(st.herkunft ? { herkunft: st.herkunft } : {}), ...(st.beleg ? { beleg: st.beleg } : {}), felder: {} };
+        g.felder[k] = werte[k]!; gruppen.set(schluessel, g);
       }
-      for (const [herkunft, felder] of gruppen) liste.push({ id: randomUUID(), objekt: m.name, art: 'aendern', objektId: ziel, werte: felder, herkunft });
+      for (const { felder, ...kennzeichnung } of gruppen.values()) liste.push({ id: randomUUID(), objekt: m.name, art: 'aendern', objektId: ziel, werte: felder, ...kennzeichnung });
     }
     return liste;
   });
