@@ -72,3 +72,15 @@ export function vorwissenDach(element: string, baujahr: number): Aussage[] {
   const k = KLASSEN.find((x) => baujahr <= x.bis)!;
   return [...verteilt(element, 'dach_gedaemmt', [['ja', k.dach], ['nein', 100 - k.dach]]), ...verteilt(element, 'dach_daemmung_cm', dickeDach(baujahr))];
 }
+
+/** Drempelhöhe (Rohbau, in m) nach Bauepoche – Spannen aus der Übersicht, die Matthias am 22.12.2026 beigesteuert hat. Eine Statistik
+ *  ist das nicht: innerhalb der Spanne gelten unteres Ende, Mitte und oberes Ende als gleich wahrscheinlich. Im fertigen Zustand
+ *  gehen durch den Fußbodenaufbau noch etwa 15 bis 20 cm ab; für die Wandfläche zählt das Rohbaumaß. */
+export const QUELLE_DREMPEL = 'Übliche Drempelhöhe nach Bauepoche (Übersicht von Matthias, 22.12.2026) – keine Statistik, in der Spanne gleich wahrscheinlich';
+const DREMPEL: { bis: number; von: number; bisM: number }[] = [
+  { bis: 1900, von: 0, bisM: 0.5 }, { bis: 1945, von: 0.3, bisM: 0.8 }, { bis: 1969, von: 0.5, bisM: 0.8 }, { bis: 1989, von: 0.8, bisM: 1.0 }, { bis: 2009, von: 1.0, bisM: 1.25 }, { bis: 9999, von: 1.25, bisM: 2.0 },
+];
+export function vorwissenDrempel(element: string, baujahr: number): Aussage[] {
+  const d = DREMPEL.find((x) => baujahr <= x.bis)!, mitte = Math.round(((d.von + d.bisM) / 2) * 100) / 100;
+  return [...new Set([d.von, mitte, d.bisM])].map((m, _, alle) => ({ id: `${element}.drempel_m=${m}`, element, eigenschaft: 'drempel_m', wert: m, stufe: 'D' as const, quelle: QUELLE_DREMPEL, zustand: 'bestand' as const, gewicht: 1 / alle.length }));
+}

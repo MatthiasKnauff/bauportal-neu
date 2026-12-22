@@ -8,7 +8,7 @@ import { euro0 } from '../kern/werttext';
 import { SEITEN } from '../kern/massenmodell';
 import { schaetzen } from '../module/gebaeudemodell/schaetzung';
 import { STUFE, aussagenAusZeilen, type Aussage, type Stufe } from '../module/gebaeudewissen/aussagen';
-import { QUELLE, vorwissenAussenwand, vorwissenDach, vorwissenObersteDecke, type Region } from '../module/gebaeudewissen/haeufigkeiten';
+import { QUELLE, QUELLE_DREMPEL, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenObersteDecke, type Region } from '../module/gebaeudewissen/haeufigkeiten';
 import { GUENSTIGSTES, PREIS_QUELLE } from '../module/gebaeudewissen/preisstreuung';
 import { STOFFE } from '../module/gebaeudewissen/stoffe';
 import { OGD_STAERKEN, durchstich, type Element, type Katalog, type Preis } from '../module/gebaeudewissen/wand';
@@ -34,8 +34,7 @@ const GERUEST = '001.01.001.02001', BANK_SCHMAL = '022.03.001.01001', BANK_BREIT
 const WDVS: Record<number, string> = { 12: '023.04.001.01001', 14: '023.04.001.02001', 16: '023.04.001.03001', 18: '023.04.001.04001', 20: '023.04.001.05001', 24: '023.04.001.06001' };
 const altputz = (code: string) => code.replace(/001$/, '021');   // dieselbe Position auf Altputz
 const RUECKBAU_10 = '394.07.001', RUECKBAU_20 = '394.07.005';   // Rückbau WDVS EPS bis 10 cm bzw. bis 20 cm (dickere rechnen mit der zweiten)
-const NEIGUNG: Record<string, number> = { sattel: 35, walm: 30, pult: 12 }, DREMPEL = [0, 0.5, 1, 1.5];
-const OHNE_STATISTIK = 'ohne Statistik: gleich wahrscheinlich angenommen';
+const NEIGUNG: Record<string, number> = { sattel: 35, walm: 30, pult: 12 }, DREMPEL = [0, 0.3, 0.5, 0.8, 1, 1.25, 1.5, 1.8];
 const KOLONNE = 3, STUNDEN_JE_TAG = 8;   // Annahme für die Dauer: drei Leute, acht Stunden – der Zeitansatz (h je Einheit) kommt aus der Position
 type KatPos = Preis & { stunden: number; genauigkeit: string };
 const GENAU: Record<string, string> = { A: 'Standard', B: 'üblich', C: 'stark abhängig' };
@@ -130,7 +129,7 @@ export function Gebaeudewissen(p: Mitte) {
         // für die Drempelhöhe gibt es keine Statistik, die vier Höhen gelten deshalb als gleich wahrscheinlich
         ...(geneigt ? [a(hid(), 'dachform', form, 'B', 'Angabe am Gebäude'),
           ...(eigene('dachneigung') ? [] : [a(hid(), 'dachneigung', NEIGUNG[form]!, 'D', 'übliche Neigung dieser Dachform')]),
-          ...(eigene('drempel_m') ? [] : DREMPEL.map((m): Aussage => ({ ...a(hid(), 'drempel_m', m, 'D', OHNE_STATISTIK), id: `${hid()}.drempel_m.${m}`, gewicht: 1 / DREMPEL.length })))] : []),
+          ...(eigene('drempel_m') || !baujahr() ? [] : vorwissenDrempel(hid(), JAHR[baujahr()]!))] : []),
         a(hid(), 'dicke_cm', 30, 'D', 'übliche Dicke, nicht geprüft'),
         ...(baujahr() ? vorwissenAussenwand(hid(), JAHR[baujahr()]!, region()) : []),
         ...aussagenAusZeilen(gespeichert()),
@@ -172,7 +171,7 @@ export function Gebaeudewissen(p: Mitte) {
             <Wahl titel="Dach schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={wort('dach_gedaemmt')} onWert={vorOrt('dach_gedaemmt', 'Dämmung des Dachs setzen')} />
           </Show>
           <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'dachwand')}>
-            <Wahl titel="Drempelhöhe (Wand unter der Dachschräge)" werte={[['', 'unbekannt'], ...DREMPEL.map((m): [string, string] => [String(m), m ? `${zahl(m, 1)} m` : 'kein Drempel'])]} wert={eigene('drempel_m') ? String(Number(eigene('drempel_m')!.werte.zahl)) : ''}
+            <Wahl titel="Drempelhöhe (Wand unter der Dachschräge)" werte={[['', 'unbekannt'], ...DREMPEL.map((m): [string, string] => [String(m), m ? `${zahl(m, 2)} m` : 'kein Drempel'])]} wert={eigene('drempel_m') ? String(Number(eigene('drempel_m')!.werte.zahl)) : ''}
               onWert={(w) => setze('drempel_m', w === '' ? '' : Number(w), { stufe: 'A', methode: 'gemessen', quelle: 'vor Ort festgestellt', titel: 'Drempelhöhe setzen', einheit: 'm' })} />
             <Wahl titel="Dachneigung" werte={[['', 'unbekannt'], ...[25, 30, 35, 40, 45, 50].map((n): [string, string] => [String(n), `${n}°`])]} wert={eigene('dachneigung') ? String(Number(eigene('dachneigung')!.werte.zahl)) : ''}
               onWert={(w) => setze('dachneigung', w === '' ? '' : Number(w), { stufe: 'A', methode: 'gemessen', quelle: 'vor Ort festgestellt', titel: 'Dachneigung setzen', einheit: '°' })} />
@@ -225,7 +224,7 @@ export function Gebaeudewissen(p: Mitte) {
                 <button type="button" role="radio" aria-checked={zweck() === 'u'} classList={{ aktiv: zweck() === 'u' }} onClick={() => setZweck('u')}>Wärmeschutz</button></span></h4>
               <For each={e().rueckfragen}>{(r) => { const o = e().offen.find((x) => x.name === r.name)!, eig = r.name.split('.').at(-1)!; return (
                 <p class="gw-zeile"><b>{NAME[eig] ?? eig}</b> <span class="klein-text">{r.gewinn > 1e-9 ? `macht die Spanne um ${zweck() === 'kosten' ? euro0(r.gewinn) : `${zahl(r.gewinn, 2)} W/m²K`} enger` : 'ändert an diesem Ergebnis nichts'}</span><br />
-                  <span class="still-text klein-text">{[...o.moeglich].sort((a, b) => b.gewicht - a.gewicht).slice(0, 4).map((m) => `${WERT[String(m.wert)] ?? `${zahl(Number(m.wert), eig === 'drempel_m' || !Number.isInteger(Number(m.wert)) ? 1 : 0)} ${EINHEIT[eig] ?? ''}`} ${zahl(m.gewicht * 100)} %`).join(' · ')} – {eig === 'drempel_m' ? OHNE_STATISTIK : QUELLE}</span></p>); }}</For>
+                  <span class="still-text klein-text">{[...o.moeglich].sort((a, b) => b.gewicht - a.gewicht).slice(0, 4).map((m) => `${WERT[String(m.wert)] ?? `${zahl(Number(m.wert), eig === 'drempel_m' ? 2 : !Number.isInteger(Number(m.wert)) ? 1 : 0)} ${EINHEIT[eig] ?? ''}`} ${zahl(m.gewicht * 100)} %`).join(' · ')} – {eig === 'drempel_m' ? QUELLE_DREMPEL : QUELLE}</span></p>); }}</For>
             </section>
           </Show>
           <section class="gw-kasten"><h4>Aussagen mit Beleg</h4>

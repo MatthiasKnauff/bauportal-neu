@@ -30,7 +30,7 @@ ok(/nur Entwurf – noch nicht ausschreibungsreif/.test(t) && /WDVS EPS 032, 16 
 ok(/Drempelhöhe macht die Spanne um [\d.]+ € enger/.test(t), 'Drempelhöhe offen: als Rückfrage mit Wirkung');
 const vorher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
 ok(/Dach dämmen – die beiden Wege im Vergleich/.test(t) && /von innen, zwischen den Sparren: rund [\d.]+ €/.test(t) && /von außen, auf den Sparren: rund [\d.]+ €/.test(t), 'Dach: beide Wege nebeneinander, bevor entschieden ist');
-await wahl('Außenwand schon gedämmt?', 'nein'); await wahl('Bauart der Außenwand', 'einschalig'); await wahl('Drempelhöhe', '1,0 m'); await wahl('Dach schon gedämmt?', 'nein');
+await wahl('Außenwand schon gedämmt?', 'nein'); await wahl('Bauart der Außenwand', 'einschalig'); await wahl('Drempelhöhe', '1,00 m'); await wahl('Dach schon gedämmt?', 'nein');
 t = await text(); const nachher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
 ok(/WDVS EPS 032, 16 cm, Altputz/.test(t), 'einschalig und ungedämmt: Position auf Altputz');
 ok(nachher < vorher && nachher === 1, `nach zwei Antworten bleibt ein Gebäude (${vorher} → ${nachher})`);

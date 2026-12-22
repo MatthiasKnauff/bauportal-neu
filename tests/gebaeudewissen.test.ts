@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { geltung, offene, prueffaelle, type Aussage } from '../src/module/gebaeudewissen/aussagen';
-import { regionAus, vorwissenAussenwand, vorwissenDach, vorwissenFenster, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
+import { regionAus, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { Netz } from '../src/module/gebaeudewissen/netz';
 import { band, rueckfragen, varianten } from '../src/module/gebaeudewissen/varianten';
 import { GEWERK, streuungPosition } from '../src/module/gebaeudewissen/preisstreuung';
@@ -261,4 +261,11 @@ test('Ausgebautes Steildach: zwei Verfahren mit eigenen Positionen, Schritten un
   const offen = [...grund.filter((x) => x.id !== 'g'), ...vorwissenDach('h', 1975)];
   const a = durchstich(el, offen, kat, { 'h.ziel_dach_verfahren': 'innen' }), b = durchstich(el, offen, kat, { 'h.ziel_dach_verfahren': 'aussen' });
   assert.equal(a.varianten, 8); assert.ok(b.kosten!.mitte > a.kosten!.mitte); assert.ok(a.uDachBestand!.bis > a.uDachBestand!.von);
+});
+
+test('Drempelhöhe nach Bauepoche: drei Höhen aus der Spanne, als Annahme ausgewiesen', () => {
+  const werte = (jahr: number) => vorwissenDrempel('h', jahr).map((x) => x.wert);
+  assert.deepEqual(werte(1890), [0, 0.25, 0.5]); assert.deepEqual(werte(1975), [0.8, 0.9, 1]); assert.deepEqual(werte(2000), [1, 1.13, 1.25]); assert.deepEqual(werte(2020), [1.25, 1.63, 2]);
+  const v = vorwissenDrempel('h', 1955);
+  assert.ok(v.every((x) => x.stufe === 'D' && Math.abs(x.gewicht! - 1 / 3) < 1e-9)); assert.deepEqual(v.map((x) => x.wert), [0.5, 0.65, 0.8]);
 });
