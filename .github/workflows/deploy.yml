@@ -22,9 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        # vorübergehend (16.12.2026, Docker Hub 429 für GitHub-Runner): dasselbe offizielle Image aus Amazons Spiegel –
-        # auf Zuruf von Matthias zurück auf postgres:18-alpine
-        image: public.ecr.aws/docker/library/postgres:18-alpine
+        # PostgreSQL 18 mit PostGIS wie auf dem Testserver (22.12.2026) – damit die Pipeline auch prüft, was die Datenbank aus den
+        # Umrissen ableitet (tests/kern.test.ts „Gebäudewissen … PostGIS“). Vorher: postgres:18-alpine aus Amazons Spiegel.
+        image: postgis/postgis:18-3.6-alpine
         env:
           POSTGRES_PASSWORD: test
         ports:

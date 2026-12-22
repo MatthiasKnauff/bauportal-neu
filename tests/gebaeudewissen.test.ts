@@ -5,6 +5,7 @@ import { regionAus, vorwissenAussenwand, vorwissenFenster } from '../src/module/
 import { Netz } from '../src/module/gebaeudewissen/netz';
 import { band, rueckfragen, varianten } from '../src/module/gebaeudewissen/varianten';
 import { GEWERK, streuungPosition } from '../src/module/gebaeudewissen/preisstreuung';
+import { dach } from '../src/module/gebaeudewissen/dach';
 import { durchstich, type Element, type Katalog } from '../src/module/gebaeudewissen/wand';
 
 const a = (id: string, element: string, eigenschaft: string, wert: string | number, stufe: 'A' | 'B' | 'C' | 'D', mehr: Partial<Aussage> = {}): Aussage =>
@@ -187,4 +188,32 @@ test('Durchstich: die Maßnahme hängt am Bestand – Altputz-Position, Rückbau
   assert.ok(!zwei.lv.amBauteil.some((p) => p.code === 'RB') && zwei.lv.amBauteil.some((p) => p.code === 'WDVS16'));
   const offen = durchstich(el, [...grund, ...vorwissenAussenwand('h', 1975, 'nord')], katalog);
   assert.ok(offen.kosten!.bis > offen.kosten!.von); assert.ok(offen.rueckfragen.some((r) => r.gewinn > 0));
+});
+
+test('Dach, Stufe 1: Giebel, Drempel, Dachfläche und Volumen nach Formel – Sattel, Walm, Pult, flach', () => {
+  const nah = (x: number, y: number) => assert.ok(Math.abs(x - y) < 0.01, `${x} statt ${y}`);
+  const s = dach('sattel', 10, 8, 45, 1);   // 45°: Firsthöhe = halbe Breite
+  nah(s.firsthoehe, 4); nah(s.giebel, 32); nah(s.drempel, 36); nah(s.dachflaeche, 80 * Math.SQRT2); nah(s.first, 10); nah(s.volumen, 160); nah(s.ortgang, 16 * Math.SQRT2);
+  const w = dach('walm', 10, 8, 45);
+  nah(w.giebel, 0); nah(w.first, 2); nah(w.dachflaeche, 80 * Math.SQRT2); nah(w.volumen, (8 * 4 * 22) / 6); nah(w.grat, 4 * Math.sqrt(48));
+  const p = dach('pult', 10, 8, 45);
+  nah(p.firsthoehe, 8); nah(p.giebel, 64 + 80); nah(p.volumen, 320);
+  const f = dach('flach', 10, 8, 0, 0.5);
+  nah(f.giebel, 0); nah(f.drempel, 18); nah(f.dachflaeche, 80);
+  nah(dach('sattel', 10, 8, 45, 0, 0.5).dachflaeche, 11 * 9 * Math.SQRT2);   // mit Überstand
+});
+
+test('Durchstich mit Dachwand: die Drempelhöhe ist offen, verändert die Wandfläche und erscheint als Rückfrage', () => {
+  const el: Element[] = [{ id: 'h', art: 'huelle', name: 'Hülle' }, { id: 'w', art: 'aussenwand', teilVon: 'h', name: 'EG' }, { id: 'dg', art: 'dachwand', teilVon: 'h', name: 'DG' }];
+  const fest = (id: string, e: string, eig: string, wert: string | number, zustand: 'bestand' | 'ziel' = 'bestand') => ({ id, element: e, eigenschaft: eig, wert, stufe: 'A' as const, quelle: 'Test', zustand });
+  const grund = [fest('l', 'w', 'laenge', 36), fest('ho', 'w', 'hoehe', 3), fest('o', 'w', 'oeffnungen_m2', 20), fest('f', 'w', 'fensterbank_m', 15), fest('d', 'h', 'dicke_cm', 30), fest('z', 'h', 'daemmung_cm', 16, 'ziel'),
+    fest('b', 'h', 'bauart', 'einschalig'), fest('g', 'h', 'gedaemmt', 'nein'), fest('hl', 'dg', 'haus_laenge', 10), fest('hb', 'dg', 'haus_breite', 8), fest('do', 'dg', 'oeffnungen_m2', 4), fest('df', 'dg', 'fensterbank_m', 3),
+    fest('df2', 'h', 'dachform', 'sattel'), fest('dn', 'h', 'dachneigung', 45)];
+  const drempel = [0, 0.5, 1, 1.5].map((m, i) => ({ id: `k${i}`, element: 'h', eigenschaft: 'drempel_m', wert: m, stufe: 'D' as const, quelle: 'ohne Statistik: gleich wahrscheinlich angenommen', zustand: 'bestand' as const, gewicht: 0.25 }));
+  const offen = durchstich(el, [...grund, ...drempel], katalog);
+  assert.deepEqual(offen.offen.map((o) => o.name), ['h.drempel_m']); assert.equal(offen.varianten, 4);
+  assert.ok(offen.kosten!.bis > offen.kosten!.von); assert.ok(offen.rueckfragen[0]!.name === 'h.drempel_m' && offen.rueckfragen[0]!.gewinn > 0);
+  // belegt: 1 m Drempel → EG 36 × 3 − 20 = 88 m², DG Giebel 32 + Drempel 36 − 4 = 64 m²
+  const belegt = durchstich(el, [...grund, fest('k', 'h', 'drempel_m', 1)], katalog);
+  assert.equal(belegt.wahrscheinlichste!.flaeche, 152); assert.equal(belegt.varianten, 1);
 });

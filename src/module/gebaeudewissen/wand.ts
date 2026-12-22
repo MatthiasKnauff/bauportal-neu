@@ -7,9 +7,10 @@ import { uWert, type Schicht, type Stoff } from '../waermeschutz/physik';
 import { geltung, type Aussage, type Stufe, type Wert } from './aussagen';
 import { Netz, type Regel } from './netz';
 import { GEWERK } from './preisstreuung';
+import { dach, type Dachform } from './dach';
 import { alsOffen, band, rueckfragen, varianten, type Band, type OffeneEigenschaft, type Variante } from './varianten';
 
-export interface Element { id: string; art: 'huelle' | 'aussenwand'; teilVon?: string; name: string }
+export interface Element { id: string; art: 'huelle' | 'aussenwand' | 'dachwand'; teilVon?: string; name: string }   // dachwand: die Wand des Dachgeschosses – Giebel und Drempel aus der Dachgeometrie
 export interface Preis { code: string; kurz: string; einheit: string; von: number; mittel: number; bis: number }
 export interface Leistung { schluessel: string; name: string; leistungswert: number /* Menge je Arbeitstag */ }
 export interface Katalog {
@@ -27,9 +28,11 @@ export interface WandErgebnis { flaeche: number; uBestand: number; uZiel: number
 /** Eigenschaften, die es nur unter einer Bedingung gibt: Name → hängt an (Eigenschaft, Wert), sonst gilt … */
 const BEDINGT: Record<string, { von: string; wert: Wert; sonst: Wert }> = { daemmung_cm: { von: 'gedaemmt', wert: 'ja', sonst: 0 } };
 const EIGEN_WAND = ['laenge', 'hoehe', 'oeffnungen_m2', 'fensterbank_m'];
+const EIGEN_DACHWAND = ['haus_laenge', 'haus_breite', 'oeffnungen_m2', 'fensterbank_m'];
+const EIGEN_DACH = ['dachform', 'dachneigung', 'drempel_m'];   // an der Hülle – nur gefragt, wenn es eine Dachwand gibt
 const EIGEN_BAU = ['bauart', 'dicke_cm', 'gedaemmt', 'daemmung_cm'];
 /** Was fürs verbindliche LV belegt sein muss (Stufe A oder B) – sonst bleibt es ein Entwurf (Schranke). */
-const MASSGEBLICH = [...EIGEN_WAND, 'bauart', 'gedaemmt'];
+const MASSGEBLICH = [...EIGEN_WAND, ...EIGEN_DACHWAND, ...EIGEN_DACH, 'bauart', 'gedaemmt'];
 
 /** Aufbau der Bestandswand von innen nach außen aus Bauart, Dicke und vorhandener Dämmung. */
 function schichtenBestand(k: Katalog, bauart: Wert, dickeCm: number, gedaemmt: Wert, daemmCm: number): Schicht[] {
@@ -62,11 +65,16 @@ export function huelleRegeln(h: string, k: Katalog): Regel<unknown>[] {
   ];
 }
 
-export function wandRegeln(w: string, h: string, k: Katalog): Regel<unknown>[] {
+export function wandRegeln(w: string, h: string, k: Katalog, dachwand = false): Regel<unknown>[] {
   const n = (e: string) => `${w}.${e}`, hn = (e: string) => `${h}.${e}`, z = (x: unknown) => Number(x);
   const bau = [hn('bauart'), hn('dicke_cm'), hn('gedaemmt'), hn('daemmung_cm')];
   return [
-    { ziel: n('brutto'), aus: [n('laenge'), n('hoehe')], rechne: (v) => z(v[n('laenge')]) * z(v[n('hoehe')]), text: 'Länge × Höhe' },
+    dachwand
+      ? { ziel: n('brutto'), aus: [n('haus_laenge'), n('haus_breite'), hn('dachform'), hn('dachneigung'), hn('drempel_m')], rechne: (v) => {
+          const d = dach(String(v[hn('dachform')]) as Dachform, z(v[n('haus_laenge')]), z(v[n('haus_breite')]), z(v[hn('dachneigung')]), z(v[hn('drempel_m')]));
+          return d.giebel + d.drempel;
+        }, text: 'Giebel über dem Drempel + Drempel ringsum, aus Dachform, Neigung und Drempelhöhe' }
+      : { ziel: n('brutto'), aus: [n('laenge'), n('hoehe')], rechne: (v) => z(v[n('laenge')]) * z(v[n('hoehe')]), text: 'Länge × Höhe' },
     { ziel: n('flaeche'), aus: [n('brutto'), n('oeffnungen_m2')], rechne: (v) => Math.max(0, z(v[n('brutto')]) - z(v[n('oeffnungen_m2')])), text: 'Bruttofläche − Öffnungen' },
     { ziel: n('teile'), aus: [n('flaeche'), n('brutto'), n('fensterbank_m'), hn('ziel_daemmung_cm'), bau[0]!, bau[2]!, bau[3]!], rechne: (v): Teilelement[] => {
       const cm = z(v[hn('ziel_daemmung_cm')]), bauart = v[bau[0]!] as Wert, alt = wdvsDa(bauart, v[bau[2]!] as Wert);
@@ -108,7 +116,7 @@ export interface Durchstich {
 
 /** Alles zusammen: Geltung je Eigenschaft bestimmen, offene Eigenschaften sammeln, die plausiblen Gebäude durchrechnen. */
 export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog, wahl: Record<string, Wert> = {}, zweck: 'kosten' | 'u' = 'kosten', grenze = 64): Durchstich {
-  const huelle = elemente.find((e) => e.art === 'huelle')!, waende = elemente.filter((e) => e.art === 'aussenwand');
+  const huelle = elemente.find((e) => e.art === 'huelle')!, waende = elemente.filter((e) => e.art === 'aussenwand' || e.art === 'dachwand');
   const fest: Record<string, Wert> = {}, offen: OffeneEigenschaft[] = [], entscheidungen: OffeneEigenschaft[] = [], fehlt: string[] = [], stufen: Record<string, Stufe> = {};
   const nimm = (el: string, eig: string, zustand: 'bestand' | 'ziel', name: string) => {
     if (name in wahl) { fest[name] = wahl[name]!; return; }
@@ -125,9 +133,10 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     else nimm(huelle.id, e, 'bestand', name);
   }
   nimm(huelle.id, 'daemmung_cm', 'ziel', `${huelle.id}.ziel_daemmung_cm`);
-  for (const w of waende) for (const e of EIGEN_WAND) nimm(w.id, e, 'bestand', `${w.id}.${e}`);
+  if (waende.some((w) => w.art === 'dachwand')) for (const e of EIGEN_DACH) nimm(huelle.id, e, 'bestand', `${huelle.id}.${e}`);
+  for (const w of waende) for (const e of w.art === 'dachwand' ? EIGEN_DACHWAND : EIGEN_WAND) nimm(w.id, e, 'bestand', `${w.id}.${e}`);
 
-  const netz = new Netz<unknown>([...huelleRegeln(huelle.id, k), ...waende.flatMap((w) => wandRegeln(w.id, huelle.id, k))]);
+  const netz = new Netz<unknown>([...huelleRegeln(huelle.id, k), ...waende.flatMap((w) => wandRegeln(w.id, huelle.id, k, w.art === 'dachwand'))]);
   for (const [n, w] of Object.entries(fest)) netz.setze(n, w);
   // Offene Entscheidungen streuen nicht: gerechnet wird mit der ersten Möglichkeit, bis gewählt ist (die Wahl kommt über `wahl`)
   for (const e of entscheidungen) netz.setze(e.name, e.moeglich[0]!.wert);
