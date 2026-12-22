@@ -1,0 +1,81 @@
+// Gebäudewissen, Ebene 3 – Bestandsaufbauten nach Baualter. Wie ein Bauteil gebaut wurde, steht nicht im Programm, sondern im Katalog
+// „Bestandsaufbauten nach Baualter“ (Format wie der Bauteil-Baukasten: je Bauart Schichten, je Schicht Optionen mit Baustoff, Dicke,
+// Bauzeit und amtlichem Pauschalwert). Hier wird er für ein Haus gelesen: Was in seiner Bauzeit üblich war, steht als Möglichkeit da –
+// alle gleich wahrscheinlich, bis jemand nachgesehen hat (Entscheidung 22.12.2026). Das Baujahr macht eine Bauweise wahrscheinlich,
+// es beweist sie nicht. Reine Rechnung ohne Datenbank und ohne KI.
+import { optionText, type VorlageDaten } from '../gebaeudemodell/baukasten';
+import { UEBERGANG } from '../waermeschutz/physik';
+import type { Aussage, Wert } from './aussagen';
+import type { Bauzeit } from './haeufigkeiten';
+import { SCHICHTARTEN, type Schichtart } from './schichtarten';
+import type { Lage } from './vergleich';
+
+export const QUELLE_BESTAND = 'Katalog „Bestandsaufbauten nach Baualter“ – was in der Bauzeit üblich war, gleich wahrscheinlich (keine Statistik)';
+export const komma = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
+
+/** Eine Schicht der Außenwand: Lage für den Zustandsvergleich, dazu für den U-Wert entweder Stoff und Dicke oder – wo der Katalog die
+ *  Schichten nicht einzeln führt (Fachwerk, Holzbau, Fertigteil) – der Wärmedurchlasswiderstand `r` aus dem amtlichen Pauschalwert.
+ *  `uAmtlich`: der amtliche Pauschalwert der ganzen Wand, zum Vergleich mit dem gerechneten U-Wert. */
+export interface Wandlage extends Lage { stoff?: string; d?: number; r?: number; uAmtlich?: number }
+
+/** Eine Option einer Schicht, für die Bauzeit des Hauses gelesen. */
+export interface Bestandsoption { w: string; text: string; art: Schichtart; stoff?: string; d: number /* cm */; r?: number; ueblich: boolean; uAmtlich?: number; quelle: string }
+export interface Bestandsschicht { id: string; name: string; eig?: string; eigDicke?: string; optionen: Bestandsoption[] }
+/** Eine Bauart: ihre Schichten von außen nach innen. */
+export type Bestandsbauart = Bestandsschicht[];
+
+/** Eine Bauart aus dem Katalog für die Bauzeit eines Hauses: welche Optionen damals üblich waren, und der amtliche Pauschalwert dieser Zeit.
+ *  Ohne Bauzeit gilt alles als üblich. Optionen ohne bekannte Schichtart oder ohne Baustoff und Pauschalwert lassen sich nicht rechnen und fehlen. */
+export function bestandLesen(v: VorlageDaten, z?: Bauzeit | null): Bestandsbauart {
+  const ue = UEBERGANG.wand!;
+  return v.schichten.map((s, i) => ({ id: s.id ?? `s${i}`, name: s.name, ...(s.eig ? { eig: s.eig } : {}), ...(s.eigDicke ? { eigDicke: s.eigDicke } : {}),
+    optionen: s.optionen.flatMap((o): Bestandsoption[] => {
+      if (!o.art || !(o.art in SCHICHTARTEN) || (!o.stoff && !o.u?.length)) return [];
+      const amtlich = o.u?.length ? (z ? o.u.filter(([ab]) => ab <= z.jahr).at(-1) : undefined)?.[1] ?? o.u[0]![1] : undefined;
+      return [{ w: o.w ?? o.k, text: optionText(o), art: o.art as Schichtart, ...(o.stoff ? { stoff: o.stoff } : {}), d: o.d ?? 0,
+        ...(!o.stoff && amtlich ? { r: Math.max(0, 1 / amtlich - ue.rsi - ue.rse) } : {}), ueblich: !z || !o.jahre || (o.jahre[0] <= z.bis && z.von <= o.jahre[1]),
+        ...(amtlich != null ? { uAmtlich: amtlich } : {}), quelle: o.quelle ?? '' }];
+    }) }));
+}
+
+/** Was in der Bauzeit üblich war – gibt es dort nichts, dann alles, was der Katalog für die Schicht kennt. */
+const ueblich = (s: Bestandsschicht) => { const u = s.optionen.filter((o) => o.ueblich); return u.length ? u : s.optionen; };
+
+/** Vorwissen aus dem Katalog, als Aussagen „wie gebaut“: je Bauart die Möglichkeiten jeder Schicht, die Varianten hat – gleich wahrscheinlich
+ *  (Stufe D: geschätzt, keine Statistik). Die Möglichkeiten hängen an der Bauart, die Dicke zusätzlich am Baustoff. */
+export function vorwissenBestand(element: string, bauarten: Record<string, Bestandsbauart>): Aussage[] {
+  const aus: Aussage[] = [];
+  const a = (eigenschaft: string, wert: Wert, gewicht: number, wenn: { eigenschaft: string; wert: Wert }[], sonst: Wert) =>
+    aus.push({ id: `${element}.${eigenschaft}=${wert}@${wenn.map((b) => b.wert).join('/')}`, element, eigenschaft, wert, stufe: 'D', quelle: QUELLE_BESTAND, zustand: 'ursprung', gewicht, wenn, sonst });
+  for (const [bauart, schichten] of Object.entries(bauarten)) for (const s of schichten) {
+    if (!s.eig) continue;
+    const da = ueblich(s), werte = [...new Set(da.map((o) => o.w))];
+    for (const w of werte) {
+      a(s.eig, w, 1 / werte.length, [{ eigenschaft: 'bauart', wert: bauart }], '');
+      if (!s.eigDicke) continue;
+      const dicken = [...new Set(da.filter((o) => o.w === w).map((o) => o.d))];
+      for (const d of dicken) a(s.eigDicke, d, 1 / dicken.length, [{ eigenschaft: 'bauart', wert: bauart }, { eigenschaft: s.eig, wert: w }], 0);
+    }
+  }
+  return aus;
+}
+
+/** Die Eigenschaften, an denen die Schichten des Bestands hängen (Baustoff, Dicke, Zwischenraum …) – so, wie der Katalog sie nennt. */
+export const bestandEigenschaften = (bauarten: Record<string, Bestandsbauart>): string[] =>
+  [...new Set(Object.values(bauarten).flatMap((b) => b.flatMap((s) => [s.eig, s.eigDicke])).filter((e): e is string => !!e))];
+
+/** Die Wand, wie sie gebaut wurde: je Schicht die Option, die zum Wert ihrer Eigenschaft passt – unter den in der Bauzeit üblichen, sonst
+ *  unter allen. Eine festgestellte Dicke geht der üblichen vor. Als Text: was sich mit dem Katalog nicht bilden lässt. */
+export function wandUrsprung(b: Bestandsbauart | undefined, wert: (eigenschaft: string) => Wert | undefined): Wandlage[] | string {
+  if (!b) return 'Für diese Bauart kennt der Katalog der Bestandsaufbauten keinen Aufbau';
+  const lagen: Wandlage[] = [];
+  for (const s of b) {
+    const w = s.eig ? wert(s.eig) : undefined, passend = s.eig ? s.optionen.filter((o) => o.w === w) : s.optionen;
+    if (!passend.length) return `${s.name}: „${String(w ?? '')}“ gibt es bei dieser Bauart im Katalog der Bestandsaufbauten nicht`;
+    const da = passend.some((o) => o.ueblich) ? passend.filter((o) => o.ueblich) : passend;
+    const dick = s.eigDicke ? Number(wert(s.eigDicke)) || 0 : 0, o = (dick > 0 ? da.find((x) => x.d === dick) : undefined) ?? da[0]!, cm = dick > 0 ? dick : o.d;
+    lagen.push({ id: s.id, name: s.optionen.some((x) => x.art !== o.art) ? SCHICHTARTEN[o.art] : s.name, text: cm !== o.d ? `${o.w} ${komma(cm)} cm` : o.text, teile: [], schicht: true, art: o.art,
+      ...(o.art === 'luftschicht' ? { hohl: true } : {}), ...(o.stoff ? { stoff: o.stoff, d: cm / 100 } : o.r != null ? { r: o.r, d: cm / 100 } : {}), ...(o.uAmtlich != null ? { uAmtlich: o.uAmtlich } : {}) });
+  }
+  return lagen;
+}

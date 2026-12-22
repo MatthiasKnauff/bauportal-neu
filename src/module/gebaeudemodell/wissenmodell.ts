@@ -47,6 +47,8 @@ export const wissenBeziehung: ObjektModell = {
   ],
 };
 
+export const ZUSTANDSWAHL = wahl(['ursprung', 'Wie gebaut (vor jeder Maßnahme)'], ['bestand', 'Bestand heute (nach früheren Modernisierungen)'], ['ziel', 'Geplanter Zustand'],
+  ['ausfuehrung', 'Während der Ausführung'], ['fertig', 'Fertiggestellt']);
 export const STUFEN = wahl(['A', 'A – belegt (gemessen, Plan, Dokument)'], ['B', 'B – verlässliche Angabe oder Entscheidung'], ['C', 'C – abgeleitet oder aus Häufigkeiten'], ['D', 'D – Annahme']);
 export const METHODEN = wahl(['gemessen', 'gemessen / vor Ort gesehen'], ['plan', 'aus Plan oder Dokument'], ['angabe', 'Angabe von Beteiligten'], ['berechnet', 'berechnet'], ['statistik', 'Häufigkeit im Bestand'], ['annahme', 'Annahme'], ['entscheidung', 'Entscheidung']);
 export const wissenAussage: ObjektModell = {
@@ -59,7 +61,9 @@ export const wissenAussage: ObjektModell = {
     { name: 'zahl', titel: 'Wert (Zahl)', art: 'zahl', inListe: true, breite: 110, gruppe: 'Aussage' },
     { name: 'wort', titel: 'Wert (Wort)', art: 'text', inListe: true, breite: 150, gruppe: 'Aussage' },
     { name: 'einheit', titel: 'Einheit', art: 'text', breite: 80, gruppe: 'Aussage', spalte: true },
-    { name: 'zustand', titel: 'Zustand', art: 'auswahl', pflicht: true, inListe: true, breite: 110, gruppe: 'Aussage', optionen: wahl(['bestand', 'Bestand'], ['ziel', 'Ziel']) },
+    // die fünf Zustände (22.12.2026); die Schlüssel „bestand“ und „ziel“ sind die bisherigen – Titel wie ZUSTAENDE in gebaeudewissen/aussagen.ts
+    { name: 'zustand', titel: 'Zustand', art: 'auswahl', pflicht: true, inListe: true, breite: 150, gruppe: 'Aussage', optionen: ZUSTANDSWAHL },
+    { name: 'seit', titel: 'Gilt seit (Jahr)', art: 'zahl', gruppe: 'Aussage', spalte: true, breite: 100 },
     { name: 'stufe', titel: 'Belegstufe', art: 'auswahl', pflicht: true, inListe: true, breite: 90, gruppe: 'Beleg', optionen: STUFEN },
     { name: 'methode', titel: 'Wie ermittelt', art: 'auswahl', gruppe: 'Beleg', spalte: true, breite: 170, optionen: METHODEN },
     { name: 'quelle', titel: 'Quelle', art: 'text', inListe: true, breite: 260, gruppe: 'Beleg' },

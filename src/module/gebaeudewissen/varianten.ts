@@ -4,16 +4,62 @@
 // Offene Entscheidungen (unentschieden) haben kein Gewicht: sie erscheinen als getrennte Wahlmöglichkeiten, nicht als Streuung.
 import type { Aussage, Wert } from './aussagen';
 
-export interface OffeneEigenschaft { name: string; moeglich: { wert: Wert; gewicht: number }[] }
+export interface Moeglich { wert: Wert; gewicht: number }
+/** Eine offene Eigenschaft mit ihren Möglichkeiten. Hängen die Möglichkeiten an anderen Eigenschaften (`nach` – die Dämmstärke daran, ob
+ *  gedämmt ist; der Stein an der Bauart; die Dicke an Bauart und Stein), stehen sie je Wertekombination der anderen in `je` (Werte in der
+ *  Reihenfolge von `von`, mit „|“ verbunden); für jede andere Kombination gilt `moeglich`. */
+export interface OffeneEigenschaft { name: string; moeglich: Moeglich[]; nach?: { von: string[]; je: Record<string, Moeglich[]> } }
 export interface Variante { werte: Record<string, Wert>; gewicht: number }
 export interface Band { von: number; mitte: number; bis: number; varianten: number; abgedeckt: number /* Anteil des Gewichts in den gerechneten Varianten */ }
 
-export const alsOffen = (name: string, moeglich: Aussage[]): OffeneEigenschaft => ({ name, moeglich: moeglich.map((m) => ({ wert: m.wert, gewicht: m.gewicht ?? 1 / moeglich.length })) });
+/** Aus den offenen Aussagen zu einer Eigenschaft ihre Möglichkeiten. Aussagen mit Bedingung (`wenn`) werden nach den Werten ihrer
+ *  Bedingungen geordnet; `name(e)` gibt den Namen einer anderen Eigenschaft desselben Elements. */
+export function alsOffen(name: string, moeglich: Aussage[], nameVon: (eigenschaft: string) => string = (e) => e): OffeneEigenschaft {
+  const frei = moeglich.filter((m) => !m.wenn?.length), bedingt = moeglich.filter((m) => m.wenn?.length);
+  const liste = (ms: Aussage[]): Moeglich[] => ms.map((m) => ({ wert: m.wert, gewicht: m.gewicht ?? 1 / ms.length }));
+  if (!bedingt.length) return { name, moeglich: liste(frei) };
+  const von = bedingt[0]!.wenn!.map((b) => b.eigenschaft), je: Record<string, Aussage[]> = {};
+  for (const m of bedingt) (je[von.map((e) => String(m.wenn!.find((b) => b.eigenschaft === e)?.wert ?? '')).join('|')] ??= []).push(m);
+  const sonst = bedingt.find((m) => m.sonst !== undefined)?.sonst;
+  return { name, moeglich: frei.length ? liste(frei) : sonst !== undefined ? [{ wert: sonst, gewicht: 1 }] : [], nach: { von: von.map(nameVon), je: Object.fromEntries(Object.entries(je).map(([k, ms]) => [k, liste(ms)])) } };
+}
+
+/** Abhängige Eigenschaften auflösen, soweit ihre Bezüge feststehen – als feste Aussage (`fest`) oder weil dem Bezug nur ein Wert bleibt.
+ *  Stehen die Bezüge nur zum Teil fest, bleibt von `je`, was dazu noch passt; passt nichts mehr, gilt `moeglich`. Was danach noch `nach`
+ *  trägt, hängt an einer Eigenschaft, die selbst offen ist. */
+export function loese(offen: OffeneEigenschaft[], fest: Record<string, Wert> = {}): OffeneEigenschaft[] {
+  let liste = offen;
+  for (;;) {
+    let geaendert = false;
+    const stand = liste;
+    /** Welche Werte eine Eigenschaft noch haben kann – steht sie fest (oder fehlt jede Aussage), der eine. */
+    const kann = (n: string): Set<string> => { const p = stand.find((o) => o.name === n); return new Set(p ? [...p.moeglich, ...Object.values(p.nach?.je ?? {}).flat()].map((m) => String(m.wert)) : [String(fest[n] ?? '')]); };
+    liste = stand.map((o) => {
+      if (!o.nach) return o;
+      const mengen = o.nach.von.map(kann);
+      if (mengen.every((m) => m.size === 1)) { geaendert = true; return { name: o.name, moeglich: o.nach.je[mengen.map((m) => [...m][0]).join('|')] ?? o.moeglich }; }
+      const passt = Object.entries(o.nach.je).filter(([lage]) => { const teile = lage.split('|'); return mengen.every((m, i) => m.has(teile[i] ?? '')); });
+      if (!passt.length) { geaendert = true; return { name: o.name, moeglich: o.moeglich }; }
+      if (passt.length < Object.keys(o.nach.je).length) { geaendert = true; return { ...o, nach: { von: o.nach.von, je: Object.fromEntries(passt) } }; }
+      return o;
+    });
+    if (!geaendert) return liste;
+  }
+}
 
 /** Die gewichtigsten Kombinationen, höchstens `grenze` Stück. Beste-zuerst-Suche: bei vielen offenen Eigenschaften wird nicht
- *  alles aufgezählt, sondern nur das Wahrscheinlichste – der Rest steht als „nicht abgedeckt“ im Band. */
-export function varianten(offen: OffeneEigenschaft[], grenze = 64): Variante[] {
-  const sortiert = offen.map((o) => ({ name: o.name, m: [...o.moeglich].sort((a, b) => b.gewicht - a.gewicht) }));
+ *  alles aufgezählt, sondern nur das Wahrscheinlichste – der Rest steht als „nicht abgedeckt“ im Band. Abhängige Eigenschaften werden
+ *  nach den Werten ihres Bezugs aufgeteilt: je Wert ein eigener Fall, in dem die abhängige eine gewöhnliche Eigenschaft ist. */
+export function varianten(offen: OffeneEigenschaft[], grenze = 64, fest: Record<string, Wert> = {}): Variante[] {
+  const klar = loese(offen, fest);
+  for (const abh of klar.filter((o) => o.nach)) {
+    const bezug = klar.find((p) => abh.nach!.von.includes(p.name) && !p.nach && p.moeglich.length > 1);
+    if (!bezug) continue;   // hängt an einer Eigenschaft, die selbst erst aufgeteilt werden muss
+    return bezug.moeglich.flatMap((m) => varianten(klar.map((o) => (o === bezug ? { name: o.name, moeglich: [{ wert: m.wert, gewicht: 1 }] } : o)), grenze, fest).map((v) => ({ werte: v.werte, gewicht: v.gewicht * m.gewicht })))
+      .sort((a, b) => b.gewicht - a.gewicht).slice(0, grenze);
+  }
+  // eine Eigenschaft ohne Möglichkeit gibt es in diesem Fall nicht – sie fehlt dann in den Werten
+  const sortiert = klar.filter((o) => o.moeglich.length).map((o) => ({ name: o.name, m: [...o.moeglich].sort((a, b) => b.gewicht - a.gewicht) }));
   if (!sortiert.length) return [{ werte: {}, gewicht: 1 }];
   const gew = (ix: number[]) => ix.reduce((g, i, k) => g * sortiert[k]!.m[i]!.gewicht, 1);
   const start = sortiert.map(() => 0), rand: number[][] = [start], gesehen = new Set([start.join(',')]), aus: Variante[] = [];
@@ -43,7 +89,14 @@ export function band(vs: Variante[], ergebnis: (v: Variante) => number | undefin
 export type Verteilung = { x: number; g: number }[];
 /** Mittelwert und Varianz einer Verteilung (die Gewichte müssen nicht auf 1 summieren). */
 export function mittelwert(v: Verteilung): number { const g = v.reduce((s, p) => s + p.g, 0); return g > 0 ? v.reduce((s, p) => s + p.g * p.x, 0) / g : 0; }
-export function varianz(v: Verteilung): number { const g = v.reduce((s, p) => s + p.g, 0), m = mittelwert(v); return g > 0 ? v.reduce((s, p) => s + p.g * (p.x - m) ** 2, 0) / g : 0; }
+/** Um den ersten Wert verschoben gerechnet: Sind alle Werte gleich, ist die Varianz dann genau 0 – und nicht ein Rest der Rundung, der bei
+ *  den Rückfragen als „klärt 100 %“ erschiene. */
+export function varianz(v: Verteilung): number {
+  const g = v.reduce((s, p) => s + p.g, 0), x0 = v[0]?.x ?? 0;
+  if (!(g > 0)) return 0;
+  const m = v.reduce((s, p) => s + p.g * (p.x - x0), 0) / g;
+  return v.reduce((s, p) => s + p.g * (p.x - x0 - m) ** 2, 0) / g;
+}
 /** Varianz im Mittel, wenn bekannt wäre, in welchem Teil einer Aufteilung der Zustand liegt: Σ Anteil × Varianz im Teil.
  *  Sie ist nie größer als die Varianz des Ganzen – mehr zu wissen macht die Streuung im Mittel nicht größer. */
 export function varianzNach(teile: Verteilung[]): number {
@@ -63,7 +116,7 @@ export function rueckfragen(offen: OffeneEigenschaft[], ergebnis: (v: Variante) 
   const punkte = (vs: Variante[]): Verteilung => vs.flatMap((v) => { const x = ergebnis(v); return typeof x === 'number' && Number.isFinite(x) ? [{ x, g: v.gewicht }] : []; });
   const vs = varianten(offen, grenze), jetzt = varianz(punkte(vs));
   return offen.map((o) => {
-    const danach = varianzNach(o.moeglich.map((m) => punkte(vs.filter((v) => v.werte[o.name] === m.wert))));
+    const danach = varianzNach([...new Set(vs.map((v) => v.werte[o.name]))].map((w) => punkte(vs.filter((v) => v.werte[o.name] === w))));
     return { name: o.name, streuungJetzt: Math.sqrt(jetzt), streuungDanach: Math.sqrt(danach), gewinn: Math.sqrt(jetzt) - Math.sqrt(danach), anteil: jetzt > 0 ? Math.max(0, jetzt - danach) / jetzt : 0 };
   }).sort((x, y) => y.anteil - x.anteil);
 }

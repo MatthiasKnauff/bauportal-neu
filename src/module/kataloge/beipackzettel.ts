@@ -309,6 +309,28 @@ export const bauteilvorlage: Nachschlag = {
   ],
 };
 
+// Bestandsaufbauten nach Baualter: je Bauart eines Bauteils die Schichten, wie sie in den Baualtersklassen üblich waren – Baustoff, Dicke,
+// Bauzeit und der amtliche Pauschalwert zum Vergleich. Daraus nimmt das Gebäudewissen den Bestand eines Hauses, solange niemand nachgesehen
+// hat: als Varianten, nicht als eine Annahme. Gleiches Format wie der Bauteil-Baukasten („aufbau“ hält Schichten und Optionen maschinenlesbar).
+export const bestandsaufbau: Nachschlag = {
+  name: 'bestandsaufbau',
+  titel: 'Bestandsaufbau',
+  titelMehrzahl: 'Bestandsaufbauten',
+  anzeigeFeld: 'name',
+  gliederung: ['bauteil'],
+  suche: ['code', 'name', 'lang', 'optionen'],
+  felder: [
+    { name: 'bauteil', titel: 'Bauteil', art: 'text', gruppe: 'Gliederung' },
+    { name: 'code', titel: 'Nr.', art: 'text', inListe: true, breite: 70, gruppe: 'Bestandsaufbau' },
+    { name: 'name', titel: 'Bauart', art: 'text', inListe: true, breite: 420, gruppe: 'Bestandsaufbau' },
+    { name: 'bauart', titel: 'Bauart (Schlüssel)', art: 'text', gruppe: 'Bestandsaufbau' },
+    { name: 'lang', titel: 'Beschreibung', art: 'langtext', gruppe: 'Bestandsaufbau' },
+    { name: 'optionen', titel: 'Schichten von außen nach innen (• immer, ◦ je nach Bauzeit)', art: 'langtext', gruppe: 'Aufbau' },
+    { name: 'quelle', titel: 'Quelle', art: 'langtext', inListe: true, breite: 380, gruppe: 'Herkunft' },
+    { name: 'aufbau', titel: 'Aufbau (Daten)', art: 'langtext', verborgen: true },
+  ],
+};
+
 const KENNWERT_HILFE = `Gebäudekennwerte sind Kosten je m² Brutto-Grundfläche (BGF) für eine Gebäudeart. Sie sind die Grundlage der Kostenschätzung in frühen Leistungsphasen: BGF × Kennwert ergibt die Kosten der Kostengruppen 300 und 400 (Bauwerk), hier einschließlich Baunebenkosten und Umsatzsteuer.
 
 Der erste Stand sind die Normalherstellungskosten 2010 (NHK 2010) aus der Wertermittlung (ImmoWertV, Anlage 4). Sie sind öffentlich, decken fast alle Gebäudearten ab und unterscheiden fünf Standardstufen: Stufe 1 und 2 einfach (Ein- und Zweifamilienhäuser, älterer Standard), Stufe 3 mittel (heutiger Normalfall), Stufe 4 gehoben, Stufe 5 stark gehoben. Für andere Gebäudearten als Ein- und Zweifamilienhäuser gibt es nur die Stufen 3 bis 5.
@@ -358,7 +380,7 @@ export const kataloge: Beipackzettel = {
   beschreibung: 'Gewerke nach VOB/C, Kostengruppen nach DIN 276, Gebäudekennwerte mit Baupreisindex und später die Positionsdatenbank – Nachschlagelisten für alle Apps, auf Knopfdruck aktualisierbar.',
   braucht: [],
   objekte: [gewerk, kostengruppe, gebaeudekennwert, vergleichsprojekt, baupreisindex, baustoff, vorbemerkung, eigenePosition, erfahrungspreis, importkatalog, korbPosition, baudatenFavorit],
-  nachschlagen: [position, bauteilvorlage, importposition, katalogposition],
+  nachschlagen: [position, bauteilvorlage, importposition, katalogposition, bestandsaufbau],
   ansichten: [
     { id: 'positionen', titel: 'Positionen', abschnitt: 'Kataloge', zeichen: 'liste', nachschlag: 'katalogposition', hilfe: 'Alle Kataloge in einer Liste wie bisher: die Positionsdatenbank des Bauportals, eingelesene Kataloge (GAEB, sirAdos, LV) und die eigenen Positionen des Büros – mit Kurz- und Langtext, Einheit, Kostengruppe und Preisspanne (netto, auf heute umgerechnet). Links nach Katalog, Leistungsbereich und Gruppe; oben suchen, in der Filterzeile der Tabelle filtern (Enter macht den Filter fest, links lässt er sich mit UND, ODER, NICHT verknüpfen). Mit „＋ In den Korb“ gesammelt, steht eine Position in der Ausschreibung unter Kopierquelle „Katalog-Korb“.' },
     { id: 'eigene', titel: 'Eigene Positionen', abschnitt: 'Kataloge', zeichen: 'liste', objekt: 'eigene_position', baum: ['bereich'], hilfe: 'Positionen des Büros: aus der Positionsdatenbank übernommen („In eigene Positionen übernehmen“ in der Karte einer Position) und angepasst, von Hand angelegt oder aus GAEB-Dateien und LVs eingelesen. Im LV über die Kopierquelle „Eigene Positionen“. Rechts in der Karte die eigenen Preise: Aufträge und der Median der Angebote aus den Vergaben (letzte 5 Jahre) und von Hand notierte.' },
@@ -374,6 +396,8 @@ export const kataloge: Beipackzettel = {
     { id: 'kennwerte', titel: 'Gebäudekennwerte', abschnitt: 'Kataloge', zeichen: 'baudaten', objekt: 'gebaeudekennwert', baum: ['hauptgruppe'], hilfe: KENNWERT_HILFE },
     { id: 'vergleichsprojekte', titel: 'Eigene Projekte', abschnitt: 'Kataloge', zeichen: 'baudaten', objekt: 'vergleichsprojekt', baum: ['art'],
       hilfe: 'Abgerechnete Projekte des Büros als Kennwerte: Baukosten brutto, Flächen und Jahr – daraus €/m² BGF, auf heute indexiert, als Gegenprobe in den Baukosten (Kennwerte → Eigene Projekte). „Kostenliste einlesen …“ liest die Summen je Firma/Gewerk aus der Excel-Kostenliste; Flächen und Jahr trägst du dazu ein. Projekte im Bauportal zählen von selbst über ihre gültige Kostenermittlung.' },
-    { id: 'bauteile', titel: 'Bauteil-Baukasten', abschnitt: 'Kataloge', zeichen: 'bausteine', nachschlag: 'bauteilvorlage', hilfe: 'Bauteilvorlagen nach DIN 276 wie im bisherigen Bauportal: je Vorlage Schichten mit Optionen, jede Option mit Mengenfaktor an Positionen der Positionsdatenbank. Im Gebäudemodell wird daraus mit „Aus dem Baukasten …“ ein Aufbau – Preis, Kosten und LV-Positionen rechnen sich dann aus den Positionen. Die Vorlagen kommen über den Katalog-Kanal (Verwaltung → Updates).' }],
-  kataloge: [{ id: 'gewerke', titel: 'Gewerke nach VOB/C', objekt: 'gewerk' }, { id: 'kostengruppen', titel: 'Kostengruppen nach DIN 276', objekt: 'kostengruppe' }, { id: 'gebaeudekennwerte', titel: 'Gebäudekennwerte (NHK 2010)', objekt: 'gebaeudekennwert' }, { id: 'baustoffe', titel: 'Baustoffe (Wärmeschutz)', objekt: 'baustoff' }, { id: 'baupreisindex', titel: 'Baupreisindex', objekt: 'baupreisindex' }, { id: 'vorbemerkungen', titel: 'Vorbemerkungen (Muster)', objekt: 'vorbemerkung' }, { id: 'positionen', titel: 'Positionsdatenbank', nachschlag: 'position' }, { id: 'bauteilvorlagen', titel: 'Bauteil-Baukasten', nachschlag: 'bauteilvorlage' }],
+    { id: 'bauteile', titel: 'Bauteil-Baukasten', abschnitt: 'Kataloge', zeichen: 'bausteine', nachschlag: 'bauteilvorlage', hilfe: 'Bauteilvorlagen nach DIN 276 wie im bisherigen Bauportal: je Vorlage Schichten mit Optionen, jede Option mit Mengenfaktor an Positionen der Positionsdatenbank. Im Gebäudemodell wird daraus mit „Aus dem Baukasten …“ ein Aufbau – Preis, Kosten und LV-Positionen rechnen sich dann aus den Positionen. Die Vorlagen kommen über den Katalog-Kanal (Verwaltung → Updates).' },
+    { id: 'bestand', titel: 'Bestandsaufbauten', abschnitt: 'Kataloge', zeichen: 'bausteine', nachschlag: 'bestandsaufbau', hilfe: 'Wie Bauteile in den Baualtersklassen üblicherweise gebaut wurden: je Bauart die Schichten von außen nach innen mit Baustoff, Dicke und der Bauzeit, in der sie üblich waren – dazu der amtliche Pauschalwert des U-Werts zum Vergleich (Bekanntmachung zur Datenaufnahme im Wohngebäudebestand). Das Gebäudewissen nimmt daraus den Bestand eines Hauses, solange niemand nachgesehen hat: alle Varianten der Bauzeit nebeneinander, gleich wahrscheinlich – das Baujahr macht eine Bauweise wahrscheinlich, es beweist sie nicht. Der Katalog kommt über den Katalog-Kanal (Verwaltung → Updates).' }],
+  kataloge: [{ id: 'gewerke', titel: 'Gewerke nach VOB/C', objekt: 'gewerk' }, { id: 'kostengruppen', titel: 'Kostengruppen nach DIN 276', objekt: 'kostengruppe' }, { id: 'gebaeudekennwerte', titel: 'Gebäudekennwerte (NHK 2010)', objekt: 'gebaeudekennwert' }, { id: 'baustoffe', titel: 'Baustoffe (Wärmeschutz)', objekt: 'baustoff' }, { id: 'baupreisindex', titel: 'Baupreisindex', objekt: 'baupreisindex' }, { id: 'vorbemerkungen', titel: 'Vorbemerkungen (Muster)', objekt: 'vorbemerkung' }, { id: 'positionen', titel: 'Positionsdatenbank', nachschlag: 'position' }, { id: 'bauteilvorlagen', titel: 'Bauteil-Baukasten', nachschlag: 'bauteilvorlage' },
+    { id: 'bestandsaufbauten', titel: 'Bestandsaufbauten nach Baualter', nachschlag: 'bestandsaufbau' }],
 };

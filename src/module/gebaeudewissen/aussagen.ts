@@ -8,8 +8,18 @@ export type Stufe = 'A' | 'B' | 'C' | 'D';
 export const STUFE: Record<Stufe, string> = { A: 'gemessen oder dokumentiert', B: 'aus Plänen oder Unterlagen', C: 'aus Regeln abgeleitet', D: 'geschätzt' };
 const RANG: Record<Stufe, number> = { A: 0, B: 1, C: 2, D: 3 };
 
-/** Zustand des Gebäudes, für den eine Aussage gilt. Die Maßnahme ist der Unterschied zwischen Bestand und Ziel. */
-export type Zustand = 'bestand' | 'ziel';
+/** Zustand des Gebäudes, für den eine Aussage gilt – die fünf Zustände aus dem Konzept (Entscheidung 22.12.2026: alle eigens gespeichert):
+ *  wie gebaut · Bestand heute (nach früheren Modernisierungen) · geplant · während der Ausführung · fertiggestellt.
+ *  Die Maßnahme ist der Unterschied zwischen Bestand und Ziel. Die Schlüssel „bestand“ und „ziel“ sind die bisherigen. */
+export type Zustand = 'ursprung' | 'bestand' | 'ziel' | 'ausfuehrung' | 'fertig';
+export const ZUSTAENDE: Record<Zustand, string> = {
+  ursprung: 'Wie gebaut (vor jeder Maßnahme)', bestand: 'Bestand heute (nach früheren Modernisierungen)', ziel: 'Geplanter Zustand',
+  ausfuehrung: 'Während der Ausführung', fertig: 'Fertiggestellt',
+};
+/** Wovon ein Zustand erbt, solange für ihn nichts anderes gesagt ist: Was nicht modernisiert wurde, ist wie gebaut; was die Planung nicht
+ *  anfasst, bleibt Bestand; auf der Baustelle gilt der Bestand, bis etwas ausgeführt ist; fertiggestellt ist wie geplant, bis eine
+ *  Abweichung festgehalten wird. */
+export const ERBT_VON: Record<Zustand, Zustand | null> = { ursprung: null, bestand: 'ursprung', ziel: 'bestand', ausfuehrung: 'bestand', fertig: 'ziel' };
 /** Warum ein Wert offen ist: im Bestand eine unbekannte Tatsache (man kann nachmessen, es gibt Häufigkeiten),
  *  im Neubau und beim Ziel eine noch nicht getroffene Entscheidung (man muss entscheiden, es gibt keine Wahrscheinlichkeit). */
 export type Offen = 'unbekannt' | 'unentschieden';
@@ -23,10 +33,21 @@ export interface Aussage {
   stufe: Stufe;
   quelle: string;             // woher: „Aufmaß 12.11.“, „IWU 2018, Tabelle 23“, „Baubeschreibung S. 2“
   zustand: Zustand;
+  seit?: number;              // Jahr, seit dem der Wert gilt (Baujahr, Jahr der Modernisierung, Fertigstellung) – die zeitliche Gültigkeit
   gewicht?: number;           // Häufigkeit dieser Möglichkeit (nur bei „unbekannt“, Stufen C und D); Summe je Eigenschaft = 1
+  /** Die Möglichkeit gilt nur, wenn andere Eigenschaften desselben Elements bestimmte Werte haben (die Dämmstärke nur bei gedämmter Wand, der
+   *  Stein je nach Bauart): Annahmen, die sich gegenseitig beeinflussen. Die Gewichte summieren dann je Bedingung auf 1. */
+  wenn?: { eigenschaft: string; wert: Wert }[];
+  sonst?: Wert;               // der Wert der Eigenschaft, wenn keine der Bedingungen zutrifft (0 cm Dämmung bei ungedämmter Wand)
   vonKi?: boolean;            // aus der KI-Schicht: gilt als ungeprüft, bis ein Mensch bestätigt
   bestaetigt?: boolean;
 }
+
+/** Was es im Bestand nur unter einer Bedingung gibt: Die Dämmstärke gibt es nur bei gedämmtem Bauteil – sonst ist sie 0. Daran hängen die
+ *  Häufigkeiten (sie gelten unter der Bedingung) und die Rechnung (steht fest, dass nicht gedämmt ist, braucht die Dämmstärke keine Aussage). */
+export const NUR_WENN: Record<string, { eigenschaft: string; wert: Wert; sonst: Wert }> = {
+  daemmung_cm: { eigenschaft: 'gedaemmt', wert: 'ja', sonst: 0 }, ogd_daemmung_cm: { eigenschaft: 'ogd_gedaemmt', wert: 'ja', sonst: 0 }, dach_daemmung_cm: { eigenschaft: 'dach_gedaemmt', wert: 'ja', sonst: 0 },
+};
 
 export interface Geltung {
   gilt: Aussage | null;       // die eine geltende Aussage – null, solange mehrere Möglichkeiten offen sind
@@ -40,15 +61,16 @@ const schluessel = (element: string, eigenschaft: string, zustand: Zustand) => `
 
 /** Welche Aussage gilt: A vor B vor C vor D; eine unbestätigte KI-Aussage zählt eine Stufe schwächer als ihre Quelle.
  *  Auf Stufe C/D dürfen mehrere Möglichkeiten nebeneinander stehen – dann gilt keine, die Eigenschaft ist offen.
- *  Fürs Ziel wird der Bestand geerbt, solange nichts anderes gesagt ist (eine Wand, die nicht angefasst wird, bleibt). */
+ *  Ein Zustand erbt vom vorhergehenden, solange für ihn nichts gesagt ist (ERBT_VON): Eine Wand, die nicht angefasst wird, bleibt. */
 export function geltung(alle: Aussage[], element: string, eigenschaft: string, zustand: Zustand): Geltung {
-  let da = alle.filter((a) => a.element === element && a.eigenschaft === eigenschaft && a.zustand === zustand);
-  if (!da.length && zustand === 'ziel') da = alle.filter((a) => a.element === element && a.eigenschaft === eigenschaft && a.zustand === 'bestand');
+  let da: Aussage[] = [];
+  for (let z: Zustand | null = zustand; z && !da.length; z = ERBT_VON[z]) { const von = z; da = alle.filter((a) => a.element === element && a.eigenschaft === eigenschaft && a.zustand === von); }
   if (!da.length) return { gilt: null, offen: null, moeglich: [], widerspruch: [], ueberholt: [] };
   const rang = (a: Aussage) => Math.min(3, RANG[a.stufe] + (a.vonKi && !a.bestaetigt ? 1 : 0));
   const best = Math.min(...da.map(rang)), oben = da.filter((a) => rang(a) === best), ueberholt = da.filter((a) => rang(a) !== best);
   const werte = [...new Set(oben.map((a) => String(a.wert)))];
-  if (werte.length === 1) return { gilt: oben.at(-1)!, offen: null, moeglich: [], widerspruch: [], ueberholt };
+  // eine Möglichkeit, die nur unter einer Bedingung gilt, gilt nie von selbst – auch wenn sie die einzige ist
+  if (werte.length === 1 && !oben.some((a) => a.wenn?.length)) return { gilt: oben.at(-1)!, offen: null, moeglich: [], widerspruch: [], ueberholt };
   if (best <= 1) return { gilt: oben.at(-1)!, offen: null, moeglich: [], widerspruch: oben, ueberholt };   // belegte Quellen widersprechen sich: die jüngste gilt, der Widerspruch steht da
   const mitGewicht = oben.some((a) => a.gewicht != null);
   return { gilt: null, offen: mitGewicht ? 'unbekannt' : 'unentschieden', moeglich: oben, widerspruch: [], ueberholt };
@@ -88,7 +110,7 @@ export function aussagenAusZeilen(zeilen: { id: string; werte: Record<string, un
   return zeilen.flatMap(({ id, werte: w }): Aussage[] => {
     const wert = typeof w.zahl === 'number' ? w.zahl : typeof w.wort === 'string' && w.wort !== '' ? w.wort : null;
     if (wert == null || !w.element || !w.eigenschaft || !['A', 'B', 'C', 'D'].includes(String(w.stufe))) return [];
-    return [{ id, element: String(w.element), eigenschaft: String(w.eigenschaft), wert, stufe: w.stufe as Stufe, quelle: String(w.quelle ?? ''), zustand: w.zustand === 'ziel' ? 'ziel' : 'bestand',
-      ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(w.von_ki === true ? { vonKi: true } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
+    return [{ id, element: String(w.element), eigenschaft: String(w.eigenschaft), wert, stufe: w.stufe as Stufe, quelle: String(w.quelle ?? ''), zustand: String(w.zustand) in ZUSTAENDE ? (w.zustand as Zustand) : 'bestand',
+      ...(typeof w.seit === 'number' ? { seit: w.seit } : {}), ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(w.von_ki === true ? { vonKi: true } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
   });
 }

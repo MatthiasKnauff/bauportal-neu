@@ -15,6 +15,8 @@ export const SCHICHTARTEN = {
   schornstein: 'Schornstein',
   // ab Fassung 3 des Bauteil-Baukastens
   sockelleiste: 'Sockelleiste', dachflaechenfenster: 'Dachflächenfenster', sonnenschutz: 'Sonnenschutz (Raffstore, Markise)', gelaender: 'Geländer', handlauf: 'Handlauf',
+  // Wände, deren Schichten der Katalog der Bestandsaufbauten nicht einzeln führt (gerechnet wird mit dem amtlichen Pauschalwert)
+  fachwerk: 'Fachwerkwand', holzwand: 'Holzständer- oder Holztafelwand', betonfertigteil: 'Beton-Fertigteilwand', massivwand: 'Massive Wand (sonstige Bauart)',
 } as const;
 export type Schichtart = keyof typeof SCHICHTARTEN;
 /** Schadstoffe, zu denen der Katalog eigene Entsorgungs- und Analysevarianten führt. */

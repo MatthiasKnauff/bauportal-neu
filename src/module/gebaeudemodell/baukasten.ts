@@ -9,16 +9,26 @@ export type Teil = [string, number];
 /** Eine Option einer Schicht. Nur im Rückbau (Bauteil-Baukasten ab Fassung 2): `deckt` – Schichtarten, die der Abbruch mit abdeckt, die
  *  Hauptschicht zuerst; `material` – wofür die Variante gilt (Abbruch: Material der Schicht, Entsorgung: der Abfall); `bis` – größte Dicke
  *  in cm, bei `mass` „m2“ größte Fläche in m²; `schadstoff` – nur bei diesem Verdacht (Schlüssel wie gebaeudewissen/schichtarten.ts). */
-export interface Option { k: string; t: string; teile: Teil[]; std?: boolean; deckt?: string[]; material?: string; bis?: number; mass?: string; schadstoff?: string }
-export interface VorlageDaten { fest: Teil[]; schichten: { name: string; optionen: Option[] }[] }
+export interface Option { k: string; t: string; teile: Teil[]; std?: boolean; deckt?: string[]; material?: string; bis?: number; mass?: string; schadstoff?: string;
+  /** Nur im Bestand (Katalog „Bestandsaufbauten nach Baualter“): `w` – Wert der Eigenschaft, die zwischen den Optionen der Schicht unterscheidet
+   *  („Vollziegel“); `art` – Schichtart; `stoff` – Kennung im Katalog „Baustoffe“; `d` – Dicke in cm; `jahre` – Bauzeit, in der die Option üblich
+   *  ist (von, bis); `u` – amtlicher Pauschalwert der ganzen Wand als Paare [ab Baujahr, W/(m²K)]; `quelle`, `hinweis`. */
+  w?: string; art?: string; stoff?: string; d?: number; jahre?: [number, number]; u?: [number, number][]; quelle?: string; hinweis?: string }
+/** Eine Schicht mit ihren Optionen. Nur im Bestand: `id` – Stelle im Bauteil; `eig` – Eigenschaft im Gebäudewissen, die zwischen den Optionen
+ *  unterscheidet; `eigDicke` – Eigenschaft für die Dicke, wenn derselbe Baustoff in mehreren Dicken vorkommt. */
+export interface VorlageSchicht { name: string; optionen: Option[]; id?: string; eig?: string; eigDicke?: string }
+export interface VorlageDaten { fest: Teil[]; schichten: VorlageSchicht[] }
 export interface Preis { von: number; mittel: number; bis: number; fehlt: string[] }
 type E = { id: string; werte: Werte };
 
 /** Schichten und Optionen einer Vorlage aus ihrem Feld „aufbau“. */
 export function vorlageLesen(json: unknown): VorlageDaten {
   const d = JSON.parse(String(json ?? '{}')) as Partial<VorlageDaten>;
-  return { fest: d.fest ?? [], schichten: (d.schichten ?? []).map((s) => ({ name: s.name, optionen: s.optionen.map((o) => ({ k: o.k ?? '', t: o.t ?? '', teile: o.teile ?? [], std: o.std,
-    ...(o.deckt ? { deckt: o.deckt } : {}), ...(o.material ? { material: o.material } : {}), ...(o.bis != null ? { bis: o.bis } : {}), ...(o.mass ? { mass: o.mass } : {}), ...(o.schadstoff ? { schadstoff: o.schadstoff } : {}) })) })) };
+  return { fest: d.fest ?? [], schichten: (d.schichten ?? []).map((s) => ({ name: s.name, ...(s.id ? { id: s.id } : {}), ...(s.eig ? { eig: s.eig } : {}), ...(s.eigDicke ? { eigDicke: s.eigDicke } : {}),
+    optionen: s.optionen.map((o) => ({ k: o.k ?? '', t: o.t ?? '', teile: o.teile ?? [], std: o.std,
+      ...(o.deckt ? { deckt: o.deckt } : {}), ...(o.material ? { material: o.material } : {}), ...(o.bis != null ? { bis: o.bis } : {}), ...(o.mass ? { mass: o.mass } : {}), ...(o.schadstoff ? { schadstoff: o.schadstoff } : {}),
+      ...(o.w ? { w: o.w } : {}), ...(o.art ? { art: o.art } : {}), ...(o.stoff ? { stoff: o.stoff } : {}), ...(o.d != null ? { d: o.d } : {}), ...(o.jahre ? { jahre: o.jahre } : {}), ...(o.u ? { u: o.u } : {}),
+      ...(o.quelle ? { quelle: o.quelle } : {}), ...(o.hinweis ? { hinweis: o.hinweis } : {}) })) })) };
 }
 
 /** Positionen eines Aufbaus oder einer Schicht aus dem Feld „teile“ (JSON [[Code, Faktor] …]). */
@@ -52,15 +62,16 @@ const EINHEIT: Record<string, string> = { 'm²': 'm2', 'm³': 'm3', m: 'm', St: 
 /** Einheit der Vorlage in der Schreibweise der Bauteile (m² → m2 …). */
 export const einheitBauteil = (e: string) => EINHEIT[e] ?? e;
 
-/** Werte des Aufbaus und seiner Schichten aus einer Vorlage – Schichten ohne Positionen („ohne …“) fallen weg. */
-/** baustoffId: Kennung im Katalog „Baustoffe“ → Eintrag (ohne: keine Baustoffe, z. B. ohne eingespielten Katalog). */
+/** Werte des Aufbaus und seiner Schichten aus einer Vorlage – Schichten ohne Positionen („ohne …“) fallen weg. Schichten des Bestands
+ *  (Katalog „Bestandsaufbauten“) haben keine Positionen, nennen aber Dicke und Baustoff selbst: Sie bleiben, mit genau diesen Angaben.
+ *  baustoffId: Kennung im Katalog „Baustoffe“ → Eintrag (ohne: keine Baustoffe, z. B. ohne eingespielten Katalog). */
 export function ausVorlage(v: Werte, d: VorlageDaten, wahl: number[], baustoffId: (kennung: string) => string | null = () => null): { aufbau: Werte; schichten: Werte[] } {
   const schichten = d.schichten.flatMap((s, i) => {
     const o = s.optionen[wahl[i] ?? 0];
-    if (!o || !o.teile.length) return [];
-    // Dicke und Baustoff aus dem Optionstext (21.12.2026) – λ, ρ, μ kommen dann vom Baustoff
-    const a = schichtAngaben(s.name, optionText(o)), bs = a.baustoff ? baustoffId(a.baustoff) : null;
-    return [{ material: `${s.name}: ${optionText(o)}`, teile: JSON.stringify(o.teile), ...(a.dicke != null ? { dicke: a.dicke } : {}), ...(bs ? { baustoff: bs } : {}) }];
+    if (!o || (!o.teile.length && o.d == null)) return [];
+    // Dicke und Baustoff: was die Option selbst nennt (Bestand), sonst aus dem Optionstext (21.12.2026) – λ, ρ, μ kommen dann vom Baustoff
+    const a = o.d != null ? { dicke: o.d, baustoff: o.stoff } : schichtAngaben(s.name, optionText(o)), bs = a.baustoff ? baustoffId(a.baustoff) : null;
+    return [{ material: `${s.name}: ${optionText(o)}`, ...(o.teile.length ? { teile: JSON.stringify(o.teile) } : {}), ...(a.dicke != null ? { dicke: a.dicke } : {}), ...(bs ? { baustoff: bs } : {}) }];
   }).map((w, i) => ({ ...w, reihe: i + 1 }));
   return { aufbau: { vorlage: String(v.code ?? ''), einheit: einheitBauteil(String(v.einheit ?? '')), teile: d.fest.length ? JSON.stringify(d.fest) : null }, schichten };
 }

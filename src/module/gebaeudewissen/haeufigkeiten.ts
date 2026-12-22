@@ -2,7 +2,7 @@
 // Verteilung: „ein Haus von 1975 im Norden ist eher zweischalig, mit rund 27 % schon einmal gedämmt“. Das Baujahr beeinflusst die
 // Wahrscheinlichkeit, es ist kein Beweis. Quelle aller Zahlen: Cischinsky/Diefenbach, Datenerhebung Wohngebäudebestand 2016
 // (IWU 2018; 16.982 Gebäude, Selbstauskunft der Eigentümer, Stand 2016) – nur Wohngebäude. Für anderes gibt es keine solche Quelle.
-import type { Aussage } from './aussagen';
+import { NUR_WENN, type Aussage } from './aussagen';
 
 export const QUELLE = 'IWU, Datenerhebung Wohngebäudebestand 2016';
 /** Landesteile der Erhebung: Nord = SH, NI, HB, HH, NW · Süd = BW, BY, HE, SL, RP · Ost = neue Länder mit Berlin. */
@@ -33,9 +33,28 @@ const DICKE_WAND: { bis: number; anteile: [number, number][] }[] = [
  *  49,7 + 6,1), ältere Mehrscheibenverglasung (37,6 + 0,9), Einscheibenverglasung (4,2 + 1,4). */
 const FENSTER: Record<string, number> = { waermeschutz: 55.8, mehrscheiben_alt: 38.5, einscheiben: 5.6 };
 
+/** Baualtersklassen der amtlichen Datenaufnahme im Wohngebäudebestand (Bekanntmachung vom 8.10.2020). Sie sind feiner als die der Erhebung
+ *  (unten `KLASSEN`); jede liegt ganz in einer von dort. */
+export const BAUALTER: { name: string; von: number; bis: number }[] = [
+  { name: 'bis 1918', von: 0, bis: 1918 }, { name: '1919–1948', von: 1919, bis: 1948 }, { name: '1949–1957', von: 1949, bis: 1957 }, { name: '1958–1968', von: 1958, bis: 1968 },
+  { name: '1969–1978', von: 1969, bis: 1978 }, { name: '1979–1983', von: 1979, bis: 1983 }, { name: '1984–1994', von: 1984, bis: 1994 }, { name: '1995–2001', von: 1995, bis: 2001 }, { name: 'ab 2002', von: 2002, bis: 9999 },
+];
+/** Die gröberen Klassen, die die Ansicht bis zum 22.12.2026 anbot – damit gespeicherte Angaben werden weiter gelesen. */
+const BAUALTER_GROB = [{ name: 'bis 1948', von: 0, bis: 1948 }, { name: '1979–1994', von: 1979, bis: 1994 }, { name: 'ab 1995', von: 1995, bis: 9999 }];
+/** Wann gebaut wurde: die Spanne, und ein Jahr mitten darin für alles, was an einem Jahr hängt (Häufigkeiten, Pauschalwerte). */
+export interface Bauzeit { von: number; bis: number; jahr: number }
+/** Bauzeit aus einem Baujahr (Zahl) oder dem Namen einer Baualtersklasse – null, wenn die Angabe nichts davon ist. */
+export function bauzeit(wert: unknown): Bauzeit | null {
+  if (typeof wert === 'number') return wert > 0 ? { von: wert, bis: wert, jahr: wert } : null;
+  const k = [...BAUALTER, ...BAUALTER_GROB].find((x) => x.name === wert);
+  return k ? { von: k.von, bis: k.bis, jahr: k.von === 0 ? k.bis - 8 : k.bis === 9999 ? k.von + 5 : Math.round((k.von + k.bis) / 2) } : null;
+}
+
+/** Gibt es die Eigenschaft nur unter einer Bedingung (NUR_WENN: die Dämmstärke nur bei gedämmtem Bauteil), gilt die Verteilung unter ihr. */
 const verteilt = (element: string, eigenschaft: string, anteile: [string | number, number][]): Aussage[] => {
-  const summe = anteile.reduce((s, [, p]) => s + p, 0);
-  return anteile.filter(([, p]) => p > 0).map(([wert, p]) => ({ id: `${element}.${eigenschaft}=${wert}`, element, eigenschaft, wert, stufe: 'C' as const, quelle: QUELLE, zustand: 'bestand' as const, gewicht: p / summe }));
+  const summe = anteile.reduce((s, [, p]) => s + p, 0), nur = NUR_WENN[eigenschaft];
+  return anteile.filter(([, p]) => p > 0).map(([wert, p]) => ({ id: `${element}.${eigenschaft}=${wert}`, element, eigenschaft, wert, stufe: 'C' as const, quelle: QUELLE, zustand: 'bestand' as const, gewicht: p / summe,
+    ...(nur ? { wenn: [{ eigenschaft: nur.eigenschaft, wert: nur.wert }], sonst: nur.sonst } : {}) }));
 };
 
 /** Vorwissen zur Außenwand eines Wohngebäudes im Bestand: Bauart, ob schon gedämmt, und wenn ja wie dick. */

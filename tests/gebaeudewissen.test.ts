@@ -1,13 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { geltung, offene, prueffaelle, type Aussage } from '../src/module/gebaeudewissen/aussagen';
-import { regionAus, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
+import { aussagenAusZeilen, ERBT_VON, geltung, offene, prueffaelle, ZUSTAENDE, type Aussage, type Zustand } from '../src/module/gebaeudewissen/aussagen';
+import { ZUSTANDSWAHL } from '../src/module/gebaeudemodell/wissenmodell';
+import { BAUALTER, bauzeit, regionAus, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { Netz } from '../src/module/gebaeudewissen/netz';
-import { band, rueckfragen, varianten } from '../src/module/gebaeudewissen/varianten';
+import { alsOffen, band, loese, rueckfragen, varianten, varianz, type OffeneEigenschaft } from '../src/module/gebaeudewissen/varianten';
 import { GEWERK, streuungPosition } from '../src/module/gebaeudewissen/preisstreuung';
 import { dach } from '../src/module/gebaeudewissen/dach';
 import { durchstich, type Element, type Katalog, type Preis } from '../src/module/gebaeudewissen/wand';
-import type { VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
+import { bestandLesen, vorwissenBestand, wandUrsprung } from '../src/module/gebaeudewissen/bestand';
+import { ausVorlage, vorlageLesen, type VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
 import { rueckbauAus } from '../src/module/gebaeudewissen/vergleich';
 
 const a = (id: string, element: string, eigenschaft: string, wert: string | number, stufe: 'A' | 'B' | 'C' | 'D', mehr: Partial<Aussage> = {}): Aussage =>
@@ -25,6 +27,27 @@ test('Aussagen: A vor B vor C vor D; die überholte Annahme bleibt stehen; KI z�
   assert.equal(w.gilt!.wert, 36.5); assert.equal(w.widerspruch.length, 2);
   // Das Ziel erbt den Bestand, solange nichts anderes gesagt ist
   assert.equal(geltung(alle, 'w', 'dicke_cm', 'ziel').gilt!.wert, 36.5);
+});
+
+test('Zustände: fünf, wie im Konzept – jeder erbt vom vorhergehenden, solange für ihn nichts gesagt ist', () => {
+  assert.deepEqual(Object.keys(ZUSTAENDE), ['ursprung', 'bestand', 'ziel', 'ausfuehrung', 'fertig']);
+  // das Datenmodell bietet genau diese fünf an, mit denselben Titeln
+  assert.deepEqual(ZUSTANDSWAHL.map((o) => [o.wert, o.titel]), Object.entries(ZUSTAENDE));
+  // wie gebaut: 24 cm Vollziegel, ungedämmt; 1988 kam ein WDVS dazu (Bestand heute); geplant sind 16 cm; gebaut wurden 14
+  const alle = [a('u1', 'w', 'stein', 'vollziegel', 'C', { zustand: 'ursprung', seit: 1936 }), a('u2', 'w', 'daemmung_cm', 0, 'C', { zustand: 'ursprung', seit: 1936 }),
+    a('b', 'w', 'daemmung_cm', 6, 'B', { seit: 1988 }), a('z', 'w', 'daemmung_cm', 16, 'B', { zustand: 'ziel' }), a('f', 'w', 'daemmung_cm', 14, 'A', { zustand: 'fertig', seit: 2027 })];
+  const wert = (eig: string, z: Zustand) => geltung(alle, 'w', eig, z).gilt?.wert;
+  assert.deepEqual((['ursprung', 'bestand', 'ziel', 'ausfuehrung', 'fertig'] as Zustand[]).map((z) => wert('daemmung_cm', z)), [0, 6, 16, 6, 14]);
+  // der Stein wurde nie angefasst: Er gilt in allen fünf Zuständen wie gebaut
+  for (const z of Object.keys(ZUSTAENDE) as Zustand[]) assert.equal(wert('stein', z), 'vollziegel', z);
+  // seit wann etwas gilt, bleibt an der Aussage – das Einbaujahr der Dämmung ist nicht das Baujahr
+  assert.equal(geltung(alle, 'w', 'daemmung_cm', 'bestand').gilt!.seit, 1988);
+  // nichts erbt im Kreis, und wie gebaut erbt von nichts
+  assert.equal(ERBT_VON.ursprung, null);
+  for (const z of Object.keys(ZUSTAENDE) as Zustand[]) { let n = 0; for (let x: Zustand | null = z; x; x = ERBT_VON[x]) n++; assert.ok(n <= 4, z); }
+  // aus gespeicherten Zeilen: alle fünf Schlüssel kommen an, Unbekanntes gilt als Bestand
+  const zeilen = [['ursprung', 1936], ['fertig', 2027], ['quatsch', null]].map(([zustand, seit], i) => ({ id: `z${i}`, werte: { element: 'w', eigenschaft: 'x', zahl: i, stufe: 'B', zustand, seit } }));
+  assert.deepEqual(aussagenAusZeilen(zeilen).map((x) => [x.zustand, x.seit]), [['ursprung', 1936], ['fertig', 2027], ['bestand', undefined]]);
 });
 
 test('Aussagen: unbekannt (Bestand, mit Häufigkeit) ist etwas anderes als unentschieden (Ziel, ohne)', () => {
@@ -116,7 +139,16 @@ const vorlageRueckbau: VorlageDaten = { fest: [], schichten: [
     { k: '', t: 'WDVS EPS bis 30 cm', teile: [['RB', 1]], deckt: ['wdvs_daemmung', 'wdvs_putz'], material: 'eps', bis: 30 }] },
   { name: 'Entsorgung', optionen: [{ k: '', t: 'im Abbruch enthalten', teile: [], std: true }] },
 ] };
+// Bestandsaufbauten in der Art des Katalogs, hier ohne Varianten: je Bauart ein Mauerwerk in einer Dicke – so bleibt offen, was vorher offen war
+const schicht = (id: string, name: string, w: string, art: string, stoff: string, d: number, mehr: Partial<VorlageDaten['schichten'][number]> = {}): VorlageDaten['schichten'][number] =>
+  ({ id, name, ...mehr, optionen: [{ k: w, t: `${w} ${String(d).replace('.', ',')} cm`, teile: [], w, art, stoff, d }] });
+const massiv: VorlageDaten = { fest: [], schichten: [schicht('aussenputz', 'Außenputz', 'Außenputz', 'aussenputz', 'aussenputz', 2), schicht('trag', 'Mauerwerk', 'Mauerwerk', 'mauerwerk', 'mauerwerk', 30, { eig: 'wandbaustoff', eigDicke: 'dicke_cm' }),
+  schicht('innenputz', 'Innenputz', 'Innenputz', 'innenputz', 'innenputz', 1.5)] };
+const zweischalig: VorlageDaten = { fest: [], schichten: [schicht('verblender', 'Vormauerschale', 'Verblendmauerwerk', 'verblender', 'verblender', 11.5), schicht('kern', 'Schalenzwischenraum', 'Luftschicht', 'luftschicht', 'luft', 6, { eig: 'zwischenraum' }),
+  schicht('trag', 'Hintermauerwerk', 'Mauerwerk', 'mauerwerk', 'mauerwerk', 24, { eig: 'wandbaustoff' }), schicht('innenputz', 'Innenputz', 'Innenputz', 'innenputz', 'innenputz', 1.5)] };
+const bestandEinfach = Object.fromEntries(Object.entries({ einschalig: massiv, zweischalig, fachwerk: massiv, holz: massiv, platte: massiv, sonst: massiv }).map(([art, v]) => [art, bestandLesen(v)]));
 const katalog: Katalog = {
+  bestand: { wand: bestandEinfach },
   stoffe: { innenputz: stoff('Innenputz', 0.7), mauerwerk: stoff('Mauerwerk', 0.68), luft: stoff('Luftschicht', null, { luft: true }), verblender: stoff('Verblender', 0.96),
     daemmung_alt: stoff('Dämmung alt', 0.04), daemmung_neu: stoff('EPS 032', 0.032), aussenputz: stoff('Außenputz', 0.87) },
   preis: position, vorlagen: { wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau },
@@ -214,11 +246,11 @@ test('Durchstich: was sich an der Wand ändert, ist der Unterschied zwischen Bes
   const zeilen = (d: ReturnType<typeof durchstich>) => d.aenderungen[0]!.vergleich.schichten.map((x) => `${x.schicht}: ${x.aenderung}`);
   // verputzter Altbau: außen kommt das WDVS dazu, der Altputz bleibt und wird vorbereitet, nichts muss weg
   const roh = lauf('nein', 16);
-  assert.deepEqual(zeilen(roh), ['Oberfläche: neu', 'Dämmung: neu', 'Untergrund: neu', 'Außenputz: bleibt', 'Tragschicht: bleibt', 'Innenputz: bleibt']);
+  assert.deepEqual(zeilen(roh), ['Oberfläche: neu', 'Dämmung: neu', 'Untergrund: neu', 'Außenputz: bleibt', 'Mauerwerk: bleibt', 'Innenputz: bleibt']);
   assert.deepEqual(roh.lv.amBauteil.map((p) => [p.code, p.menge]), [['WDVS16', 210], ['ALT', 210], ['GER', 240], ['FB300', 20]]);
   // schon gedämmt: das alte WDVS und sein Putz entfallen, zurückgebaut wird mit der Rückbau-Vorlage – der Abbruch schließt den Putz ein
   const alt = lauf('ja', 16), v = alt.aenderungen[0]!.vergleich;
-  assert.deepEqual(zeilen(alt), ['Oberfläche: neu', 'Dämmung: neu', 'Untergrund: neu', 'Oberfläche: entfaellt', 'Wärmedämmung außen: entfaellt', 'Außenputz: bleibt', 'Tragschicht: bleibt', 'Innenputz: bleibt']);
+  assert.deepEqual(zeilen(alt), ['Oberfläche: neu', 'Dämmung: neu', 'Untergrund: neu', 'Oberfläche: entfaellt', 'Wärmedämmung außen: entfaellt', 'Außenputz: bleibt', 'Mauerwerk: bleibt', 'Innenputz: bleibt']);
   assert.equal(v.schichten.find((x) => x.aenderung === 'entfaellt' && x.schicht === 'Wärmedämmung außen')!.bestand, 'WDVS, Dämmung 8 cm');
   assert.deepEqual(alt.lv.amBauteil.map((p) => p.code), ['RB', 'WDVS16', 'ALT', 'GER', 'FB300']);
   assert.deepEqual(alt.wahrscheinlichste!.schritte.map((x) => [x.name, x.menge]), [['Gerüst stellen', 240], ['Altes WDVS zurückbauen', 210], ['Dämmung ansetzen und putzen', 210], ['Fensterbänke setzen', 20], ['Gerüst abbauen', 240]]);
@@ -364,4 +396,150 @@ test('Durchstich: Fasst keine Rückbau-Variante das alte WDVS, fehlt dieser Fall
   assert.equal(voll.varianten, 48); assert.deepEqual(voll.luecken, []); assert.equal(voll.nichtRechenbar, 0);
   assert.equal(luecke.varianten, 47); assert.equal(luecke.luecken.length, 1); assert.match(luecke.luecken[0]!, /Rückbau „WDVS, Dämmung 24 cm“/);
   assert.ok(luecke.nichtRechenbar > 0 && luecke.nichtRechenbar < 0.01); assert.ok(Math.abs(luecke.abgedeckt + luecke.nichtRechenbar - voll.abgedeckt) < 1e-9);
+});
+
+// ---- Bestandsaufbauten nach Baualter (Katalog) ----------------------------------------------------------------------------------
+// Erfundene Einträge in der Art des Katalogs: Steine und Dicken je Bauzeit, amtliche Pauschalwerte als Paare „ab Baujahr, Wert“
+const opt = (w: string, art: string, stoff: string | null, d: number, jahre?: [number, number], u?: [number, number][]) =>
+  ({ k: `${w} ${d}`, t: stoff ? `${w} ${String(d).replace('.', ',')} cm` : w, teile: [], w, art, ...(stoff ? { stoff } : {}), d, ...(jahre ? { jahre } : {}), ...(u ? { u } : {}), quelle: 'Test' });
+const putzAussen = { id: 'aussenputz', name: 'Außenputz', optionen: [opt('Außenputz', 'aussenputz', 'aussenputz', 2)] }, putzInnen = { id: 'innenputz', name: 'Innenputz', optionen: [opt('Innenputz', 'innenputz', 'innenputz', 1.5)] };
+const reich: Record<string, VorlageDaten> = {
+  einschalig: { fest: [], schichten: [putzAussen, { id: 'trag', name: 'Mauerwerk', eig: 'wandbaustoff', eigDicke: 'dicke_cm', optionen: [
+    opt('Vollziegel', 'mauerwerk', 'vz', 24, [0, 1957], [[0, 1.8]]), opt('Vollziegel', 'mauerwerk', 'vz', 36.5, [0, 1948], [[0, 1.5]]),
+    opt('Hohlblock', 'mauerwerk', 'hb', 24, [1949, 1968], [[0, 1.4]]), opt('Hohlblock', 'mauerwerk', 'hb', 30, [1949, 1978], [[0, 1.4], [1969, 1.0]]),
+    opt('Kalksand-Lochstein', 'mauerwerk', 'ks', 24, [1958, 1978], [[0, 1.4], [1969, 1.0]])] }, putzInnen] },
+  zweischalig: { fest: [], schichten: [{ id: 'verblender', name: 'Vormauerschale', optionen: [opt('Verblendmauerwerk', 'verblender', 'verblender', 11.5)] },
+    { id: 'kern', name: 'Schalenzwischenraum', eig: 'zwischenraum', optionen: [opt('Luftschicht', 'luftschicht', 'luft', 6, [0, 1978], [[0, 1.3], [1958, 1.4], [1969, 1.0]]), opt('Kerndämmung 3 cm', 'kerndaemmung', 'daemmung_alt', 3, [1969, 1978], [[0, 0.9]])] },
+    { id: 'trag', name: 'Hintermauerwerk', eig: 'wandbaustoff', optionen: [opt('Vollziegel', 'mauerwerk', 'vz', 24, [0, 1957]), opt('Hohlblock', 'mauerwerk', 'hb', 24, [1949, 1978]), opt('Kalksand-Lochstein', 'mauerwerk', 'ks', 24, [1958, 1994])] }, putzInnen] },
+  fachwerk: { fest: [], schichten: [{ id: 'trag', name: 'Fachwerkwand', eig: 'wandbaustoff', optionen: [opt('Fachwerk mit Lehmausfachung', 'fachwerk', null, 16, [0, 1957], [[0, 1.5]]),
+    opt('Fachwerk mit Ziegelausfachung', 'fachwerk', null, 16, [0, 1957], [[0, 2.0]]), opt('Fachwerk ab 1958', 'fachwerk', null, 16, [1958, 9999], [[0, 1.4], [1969, 0.6]])] }] },
+};
+const katalogFuer = (klasse: string): Katalog => ({ ...katalog, stoffe: { ...katalog.stoffe, vz: stoff('Vollziegel', 0.81), hb: stoff('Hohlblock', 0.5), ks: stoff('Kalksand-Lochstein', 0.56) },
+  bestand: { wand: Object.fromEntries(Object.entries(reich).map(([art, v]) => [art, bestandLesen(v, bauzeit(klasse))])) } });
+const haus = [{ id: 'h', art: 'huelle' as const, name: 'Hülle' }, { id: 'w', art: 'aussenwand' as const, teilVon: 'h', name: 'Wand' }];
+const belegt = (id: string, e: string, eig: string, wert: string | number, zustand: 'bestand' | 'ziel' = 'bestand') => ({ id, element: e, eigenschaft: eig, wert, stufe: 'A' as const, quelle: 'Test', zustand });
+const wandmasse = [belegt('l', 'w', 'laenge', 40), belegt('ho', 'w', 'hoehe', 6), belegt('o', 'w', 'oeffnungen_m2', 30), belegt('f', 'w', 'fensterbank_m', 20)];
+const uVon = (lambda: number, cm: number) => 1 / (0.13 + 0.04 + 0.02 / 0.87 + cm / 100 / lambda + 0.015 / 0.7);
+
+test('Baualter: die neun Klassen der amtlichen Datenaufnahme; eine Klasse ist eine Spanne mit einem Jahr mitten darin; frühere gröbere Angaben werden weiter gelesen', () => {
+  assert.equal(BAUALTER.length, 9);
+  for (let i = 1; i < BAUALTER.length; i++) assert.equal(BAUALTER[i]!.von, BAUALTER[i - 1]!.bis + 1);
+  assert.deepEqual(bauzeit('1958–1968'), { von: 1958, bis: 1968, jahr: 1963 });
+  assert.deepEqual(bauzeit('bis 1918'), { von: 0, bis: 1918, jahr: 1910 }); assert.deepEqual(bauzeit('ab 2002'), { von: 2002, bis: 9999, jahr: 2007 });
+  assert.deepEqual(bauzeit(1975), { von: 1975, bis: 1975, jahr: 1975 });
+  assert.deepEqual(bauzeit('1979–1994'), { von: 1979, bis: 1994, jahr: 1987 }); assert.equal(bauzeit('irgendwann'), null); assert.equal(bauzeit(''), null);
+});
+
+test('Abhängige Möglichkeiten: der Stein hängt an der Bauart, die Dicke an Bauart und Stein – die Gewichte ergeben zusammen 1, und nichts wird doppelt gezählt', () => {
+  const m = (wert: string | number, gewicht: number) => ({ wert, gewicht });
+  const offen: OffeneEigenschaft[] = [{ name: 'bauart', moeglich: [m('einschalig', 0.4), m('fachwerk', 0.6)] },
+    { name: 'stein', moeglich: [m('', 1)], nach: { von: ['bauart'], je: { einschalig: [m('Vollziegel', 0.5), m('Hohlblock', 0.5)], fachwerk: [m('Lehm', 1)] } } },
+    { name: 'dicke', moeglich: [m(0, 1)], nach: { von: ['bauart', 'stein'], je: { 'einschalig|Vollziegel': [m(24, 0.5), m(36.5, 0.5)], 'einschalig|Hohlblock': [m(30, 1)] } } }];
+  const vs = varianten(offen);
+  assert.deepEqual(vs.map((v) => [v.werte.bauart, v.werte.stein, v.werte.dicke, Math.round(v.gewicht * 100)]),
+    [['fachwerk', 'Lehm', 0, 60], ['einschalig', 'Hohlblock', 30, 20], ['einschalig', 'Vollziegel', 24, 10], ['einschalig', 'Vollziegel', 36.5, 10]]);
+  assert.ok(Math.abs(vs.reduce((s, v) => s + v.gewicht, 0) - 1) < 1e-12);
+  assert.equal(varianz([{ x: 37651.93, g: 0.25 }, { x: 37651.93, g: 0.25 }, { x: 37651.93, g: 0.5 }]), 0);
+  // steht die Bauart fest, sind Stein und Dicke gewöhnliche Eigenschaften – oder stehen selbst fest
+  assert.deepEqual(loese(offen.slice(1), { bauart: 'fachwerk' }).map((o) => [o.name, o.moeglich.map((x) => x.wert), !!o.nach]), [['stein', ['Lehm'], false], ['dicke', [0], false]]);
+  assert.deepEqual(loese(offen.slice(1), { bauart: 'einschalig' }).map((o) => [o.name, o.moeglich.length, !!o.nach]), [['stein', 2, false], ['dicke', 1, true]]);
+  assert.equal(varianten(offen.slice(1), 64, { bauart: 'einschalig' }).length, 3);
+  // aus Aussagen mit Bedingung: nach den Werten der Bedingung geordnet, mit dem Wert für „sonst“
+  const aus = alsOffen('h.daemmung_cm', vorwissenAussenwand('h', 1975, 'nord').filter((x) => x.eigenschaft === 'daemmung_cm'), (e) => `h.${e}`);
+  assert.deepEqual(aus.nach!.von, ['h.gedaemmt']); assert.deepEqual(aus.moeglich, [{ wert: 0, gewicht: 1 }]); assert.equal(aus.nach!.je.ja!.length, 7);
+  // eine Möglichkeit, die nur unter einer Bedingung gilt, gilt nie von selbst – auch als einzige nicht
+  const eine = [{ id: 'x', element: 'h', eigenschaft: 'zwischenraum', wert: 'Luftschicht', stufe: 'D' as const, quelle: 'Test', zustand: 'ursprung' as const, gewicht: 1, wenn: [{ eigenschaft: 'bauart', wert: 'zweischalig' }], sonst: '' }];
+  assert.equal(geltung(eine, 'h', 'zwischenraum', 'bestand').gilt, null); assert.equal(geltung(eine, 'h', 'zwischenraum', 'bestand').offen, 'unbekannt');
+});
+
+test('Bestandsaufbauten: der Katalog wird für die Bauzeit gelesen – üblich ist, was sich mit ihr überschneidet; der Pauschalwert ist der der Zeit', () => {
+  const b = bestandLesen(reich.einschalig!, bauzeit('1958–1968')), trag = b.find((s) => s.id === 'trag')!;
+  assert.deepEqual(trag.optionen.filter((o) => o.ueblich).map((o) => o.text), ['Hohlblock 24 cm', 'Hohlblock 30 cm', 'Kalksand-Lochstein 24 cm']);
+  assert.equal(trag.optionen.find((o) => o.text === 'Hohlblock 30 cm')!.uAmtlich, 1.4);
+  assert.equal(bestandLesen(reich.einschalig!, bauzeit('1969–1978')).find((s) => s.id === 'trag')!.optionen.find((o) => o.text === 'Hohlblock 30 cm')!.uAmtlich, 1.0);
+  // eine gröbere Angabe („bis 1948“) nimmt alles, was in die Spanne fällt
+  assert.equal(bestandLesen(reich.einschalig!, bauzeit('bis 1948')).find((s) => s.id === 'trag')!.optionen.filter((o) => o.ueblich).length, 2);
+  // ohne Baustoff rechnet die Schicht mit dem Pauschalwert: R = 1/U − Rsi − Rse
+  const lehm = bestandLesen(reich.fachwerk!, bauzeit('bis 1918'))[0]!.optionen[0]!;
+  assert.ok(Math.abs(lehm.r! - (1 / 1.5 - 0.17)) < 1e-12); assert.equal(lehm.stoff, undefined);
+  // Vorwissen: je Bauart die Steine gleich wahrscheinlich, je Stein die Dicken – als Annahme (Stufe D), „wie gebaut“
+  const lib = katalogFuer('1958–1968').bestand.wand, v = vorwissenBestand('h', lib);
+  const gew = (eig: string, wert: string | number, bauart: string) => v.find((x) => x.eigenschaft === eig && x.wert === wert && x.wenn![0]!.wert === bauart)?.gewicht;
+  assert.equal(gew('wandbaustoff', 'Hohlblock', 'einschalig'), 0.5); assert.equal(gew('wandbaustoff', 'Kalksand-Lochstein', 'einschalig'), 0.5); assert.equal(gew('wandbaustoff', 'Vollziegel', 'einschalig'), undefined);
+  assert.equal(gew('dicke_cm', 24, 'einschalig'), 0.5); assert.equal(gew('wandbaustoff', 'Fachwerk ab 1958', 'fachwerk'), 1); assert.equal(gew('zwischenraum', 'Luftschicht', 'zweischalig'), 1);
+  assert.ok(v.every((x) => x.stufe === 'D' && x.zustand === 'ursprung' && x.wenn!.length >= 1));
+  // die Wand wie gebaut: der Stein nach seinem Wert, die übliche Dicke – oder die festgestellte
+  const wie = (werte: Record<string, string | number>) => wandUrsprung(lib.einschalig, (e) => werte[e]);
+  assert.deepEqual((wie({ wandbaustoff: 'Hohlblock', dicke_cm: 30 }) as { id: string; text: string }[]).map((l) => `${l.id}: ${l.text}`), ['aussenputz: Außenputz 2 cm', 'trag: Hohlblock 30 cm', 'innenputz: Innenputz 1,5 cm']);
+  assert.equal((wie({ wandbaustoff: 'Hohlblock', dicke_cm: 42 }) as { text: string; d?: number }[])[1]!.text, 'Hohlblock 42 cm');
+  // ein Stein außerhalb der Bauzeit lässt sich feststellen – er kommt dann aus dem ganzen Katalog
+  assert.equal((wie({ wandbaustoff: 'Vollziegel', dicke_cm: 0 }) as { text: string }[])[1]!.text, 'Vollziegel 24 cm');
+  assert.match(String(wie({ wandbaustoff: 'Lehm', dicke_cm: 0 })), /gibt es bei dieser Bauart/);
+  // die zweischalige Wand: die Schicht zwischen den Schalen heißt nach dem, was sie ist
+  assert.deepEqual((wandUrsprung(lib.zweischalig, (e) => ({ zwischenraum: 'Luftschicht', wandbaustoff: 'Hohlblock' } as Record<string, string>)[e]) as { name: string }[]).map((l) => l.name), ['Vormauerschale', 'Luftschicht', 'Hintermauerwerk', 'Innenputz']);
+});
+
+test('Durchstich mit Katalog: ein einschaliges Haus von 1958 bis 1968 – Stein und Dicke sind offen, der U-Wert ist eine Spanne, die Rückfrage „Welcher Stein?“ zeigt die Wirkung', () => {
+  const k = katalogFuer('1958–1968');
+  const grund = [...wandmasse, belegt('b', 'h', 'bauart', 'einschalig'), belegt('g', 'h', 'gedaemmt', 'nein'), belegt('z', 'h', 'daemmung_cm', 16, 'ziel')];
+  const d = durchstich(haus, grund, k, {}, 'u');
+  assert.deepEqual(d.offen.map((o) => o.name).sort(), ['h.dicke_cm', 'h.wandbaustoff']); assert.equal(d.varianten, 3); assert.ok(Math.abs(d.abgedeckt - 1) < 1e-9);
+  // Hohlblock 24 und 30 cm je ein Viertel, Kalksand-Lochstein 24 cm die Hälfte
+  const hb24 = uVon(0.5, 24), hb30 = uVon(0.5, 30), ks24 = uVon(0.56, 24);
+  assert.ok(Math.abs(d.uBestand!.von - hb30) < 1e-9 && Math.abs(d.uBestand!.mitte - hb24) < 1e-9 && Math.abs(d.uBestand!.bis - ks24) < 1e-9, JSON.stringify(d.uBestand));
+  assert.equal(d.uAmtlich, 1.4);   // der amtliche Pauschalwert der wahrscheinlichsten Wand, zum Vergleich
+  // Rückfragen: erst der Stein, dann die Dicke; hinter jeder Antwort der mittlere U-Wert
+  assert.deepEqual(d.rueckfragen.map((r) => r.name), ['h.wandbaustoff', 'h.dicke_cm']);
+  const stein = d.rueckfragen[0]!;
+  assert.deepEqual(stein.moeglich.map((m) => [m.wert, m.gewicht]).sort(), [['Hohlblock', 0.5], ['Kalksand-Lochstein', 0.5]]);
+  assert.ok(Math.abs(stein.folgen.find((f) => f.wert === 'Hohlblock')!.mittel - (hb24 + hb30) / 2) < 1e-9 && Math.abs(stein.folgen.find((f) => f.wert === 'Kalksand-Lochstein')!.mittel - ks24) < 1e-9);
+  assert.ok(stein.anteil > 0.3 && d.rueckfragen[1]!.anteil > 0.3 && Math.abs(stein.anteil + d.rueckfragen[1]!.anteil - 1) < 1e-9, 'Stein und Dicke erklären zusammen die ganze Streuung');
+  assert.match(stein.quelle, /Bestandsaufbauten/);
+  assert.deepEqual(d.rueckfragen[1]!.moeglich.map((m) => m.wert), [24, 30]);   // 24 cm in drei Vierteln der Fälle, 30 cm in einem
+  // nachgesehen: Kalksand-Lochstein – eine Wand, ein U-Wert
+  const ks = durchstich(haus, [...grund, belegt('s', 'h', 'wandbaustoff', 'Kalksand-Lochstein')], k);
+  assert.equal(ks.varianten, 1); assert.equal(ks.offen.length, 0); assert.ok(Math.abs(ks.uBestand!.mitte - ks24) < 1e-9);
+  assert.deepEqual(ks.aenderungen[0]!.vergleich.schichten.filter((x) => x.aenderung === 'bleibt').map((x) => `${x.schicht}: ${x.bestand}`), ['Außenputz: Außenputz 2 cm', 'Mauerwerk: Kalksand-Lochstein 24 cm', 'Innenputz: Innenputz 1,5 cm']);
+  // gemessen: 36,5 cm – die Dicke steht fest, der Stein bleibt offen; ein Maß sagt nichts über den Stein
+  const dick = durchstich(haus, [...grund, belegt('m', 'h', 'dicke_cm', 36.5)], k);
+  assert.deepEqual(dick.offen.map((o) => o.name), ['h.wandbaustoff']); assert.equal(dick.varianten, 2);
+  assert.ok(Math.abs(dick.uBestand!.von - uVon(0.5, 36.5)) < 1e-9 && Math.abs(dick.uBestand!.bis - uVon(0.56, 36.5)) < 1e-9);
+  // die Kosten der Dämmung hängen nicht am Stein – die Rückfrage sagt das, auch bei krummen Mengen (gleiche Werte haben die Varianz 0, nicht einen Rundungsrest)
+  assert.ok(durchstich(haus, grund, k, {}, 'kosten').rueckfragen.every((r) => r.anteil === 0));
+  const krumm = durchstich(haus, [...grund.filter((x) => x.eigenschaft !== 'laenge'), belegt('l', 'w', 'laenge', 39.37)], k, {}, 'kosten');
+  assert.ok(krumm.kosten!.mitte > 0 && krumm.rueckfragen.length === 2 && krumm.rueckfragen.every((r) => r.anteil === 0), JSON.stringify(krumm.rueckfragen.map((r) => r.anteil)));
+});
+
+test('Durchstich mit Katalog: Fachwerk rechnet mit dem amtlichen Pauschalwert; was der Katalog für eine Bauart nicht kennt, wird als Lücke gemeldet', () => {
+  const k = katalogFuer('bis 1918');
+  const grund = [...wandmasse, belegt('g', 'h', 'gedaemmt', 'nein'), belegt('z', 'h', 'daemmung_cm', 16, 'ziel')];
+  const f = durchstich(haus, [...grund, belegt('b', 'h', 'bauart', 'fachwerk')], k, {}, 'u');
+  assert.deepEqual(f.offen.map((o) => o.name), ['h.wandbaustoff']); assert.equal(f.varianten, 2);
+  assert.ok(Math.abs(f.uBestand!.von - 1.5) < 1e-9 && Math.abs(f.uBestand!.bis - 2.0) < 1e-9, JSON.stringify(f.uBestand));
+  const lehm = durchstich(haus, [...grund, belegt('b', 'h', 'bauart', 'fachwerk'), belegt('s', 'h', 'wandbaustoff', 'Fachwerk mit Lehmausfachung')], k);
+  assert.ok(Math.abs(lehm.uZiel!.mitte - 1 / (1 / 1.5 + 0.16 / 0.032 + 0.01 / 0.87)) < 1e-9); assert.equal(lehm.uAmtlich, 1.5);
+  // Bauart offen (Häufigkeiten der Erhebung): Holzbau, Platte und Sonstiges kennt dieser Katalog nicht – das fehlt sichtbar in der Spanne
+  const offen = durchstich(haus, [...grund, ...vorwissenAussenwand('h', 1910, 'nord').filter((x) => x.eigenschaft === 'bauart')], k);
+  assert.ok(Math.abs(offen.nichtRechenbar - (3.2 + 1.2 + 0.3) / 99.9) < 1e-9, String(offen.nichtRechenbar));   // die Anteile der Erhebung ergeben zusammen 99,9 % assert.ok(offen.luecken.some((l) => /holz/.test(l) && /Bestandsaufbauten/.test(l)));
+  assert.deepEqual(offen.rueckfragen.map((r) => r.name).slice(0, 2).sort(), ['h.bauart', 'h.wandbaustoff']); assert.ok(offen.rueckfragen.findIndex((r) => r.name === 'h.bauart') < offen.rueckfragen.findIndex((r) => r.name === 'h.wandbaustoff'));
+  // Rückschluss: Steht der Stein fest, bleiben die Bauarten, bei denen es ihn gibt – Vollziegel heißt: gemauert, ein- oder zweischalig
+  const vz = durchstich(haus, [...grund, ...vorwissenAussenwand('h', 1910, 'nord').filter((x) => x.eigenschaft === 'bauart'), belegt('s', 'h', 'wandbaustoff', 'Vollziegel')], k);
+  const bauart = vz.rueckfragen.find((r) => r.name === 'h.bauart')!;
+  assert.deepEqual(bauart.moeglich.map((m) => m.wert), ['zweischalig', 'einschalig']); assert.equal(vz.nichtRechenbar, 0); assert.deepEqual(vz.luecken, []);
+  // zweischalig gibt es Vollziegel sicher (1 von 1), einschalig auch (1 von 1): es bleibt beim Verhältnis der Erhebung, 55,8 : 37,4
+  assert.ok(Math.abs(bauart.moeglich[0]!.gewicht - 55.8 / (55.8 + 37.4)) < 1e-9);
+  // fehlt ein Baustoff im Katalog der Baustoffe, steht das da – gerechnet wird nicht still mit einem anderen
+  const ohne = durchstich(haus, [...grund, belegt('b', 'h', 'bauart', 'einschalig')], { ...k, stoffe: { ...k.stoffe, vz: undefined as never } });
+  assert.equal(ohne.uBestand, null); assert.ok(ohne.luecken.some((l) => /Baustoff „vz“/.test(l)));
+});
+
+test('Baukasten: Schichten des Bestands haben keine Positionen, nennen aber Dicke und Baustoff selbst – sie werden Schichten des Aufbaus', () => {
+  const d = vorlageLesen(JSON.stringify(reich.einschalig));
+  assert.equal(d.schichten[1]!.eig, 'wandbaustoff'); assert.equal(d.schichten[1]!.eigDicke, 'dicke_cm'); assert.equal(d.schichten[1]!.id, 'trag');
+  assert.deepEqual(d.schichten[1]!.optionen[3], { k: 'Hohlblock 30', t: 'Hohlblock 30 cm', teile: [], std: undefined, w: 'Hohlblock', art: 'mauerwerk', stoff: 'hb', d: 30, jahre: [1949, 1978], u: [[0, 1.4], [1969, 1.0]], quelle: 'Test' });
+  const { aufbau, schichten } = ausVorlage({ code: 'AW.1', einheit: 'm²' }, d, [0, 3, 0], (kennung) => `id-${kennung}`);
+  assert.deepEqual(aufbau, { vorlage: 'AW.1', einheit: 'm2', teile: null });
+  assert.deepEqual(schichten, [{ material: 'Außenputz: Außenputz 2 cm', dicke: 2, baustoff: 'id-aussenputz', reihe: 1 }, { material: 'Mauerwerk: Hohlblock 30 cm', dicke: 30, baustoff: 'id-hb', reihe: 2 }, { material: 'Innenputz: Innenputz 1,5 cm', dicke: 1.5, baustoff: 'id-innenputz', reihe: 3 }]);
+  // wie bisher: eine Option ohne Positionen und ohne eigene Angaben („ohne …“) fällt weg
+  assert.equal(ausVorlage({ code: 'X', einheit: 'm²' }, vorlageWdvs, [0, 0, 0]).schichten.length, 1);
 });
