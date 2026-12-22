@@ -4,6 +4,7 @@ import { geltung, offene, prueffaelle, type Aussage } from '../src/module/gebaeu
 import { regionAus, vorwissenAussenwand, vorwissenFenster } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { Netz } from '../src/module/gebaeudewissen/netz';
 import { band, rueckfragen, varianten } from '../src/module/gebaeudewissen/varianten';
+import { GEWERK, streuungPosition } from '../src/module/gebaeudewissen/preisstreuung';
 import { durchstich, type Element, type Katalog } from '../src/module/gebaeudewissen/wand';
 
 const a = (id: string, element: string, eigenschaft: string, wert: string | number, stufe: 'A' | 'B' | 'C' | 'D', mehr: Partial<Aussage> = {}): Aussage =>
@@ -156,4 +157,16 @@ test('Durchstich: die Dämmstärke im Bestand ist nur offen, wenn die Wand gedä
   assert.equal(offenAlle.varianten, 48);
   const ohne = durchstich(el, [...grund, fest('g', 'h', 'gedaemmt', 'nein'), fest('b', 'h', 'bauart', 'einschalig')], katalog);
   assert.equal(ohne.varianten, 1); assert.equal(ohne.offen.length, 0); assert.equal(ohne.uBestand!.von, ohne.uBestand!.bis);
+});
+
+test('Preisstreuung: die gemessene Verteilung ist vollständig, und mit ihr wird das Kostenband breiter als allein durch den offenen Bestand', () => {
+  assert.ok(Math.abs(GEWERK.reduce((s, [, a]) => s + a, 0) - 1) < 1e-9);
+  assert.deepEqual(streuungPosition(300), { von: 0.61, bis: 1.59 }); assert.deepEqual(streuungPosition(50000), { von: 0.8, bis: 1.19 });
+  const el = [{ id: 'h', art: 'huelle' as const, name: 'Hülle' }, { id: 'w', art: 'aussenwand' as const, teilVon: 'h', name: 'Wand' }];
+  const fest = (id: string, e: string, eig: string, wert: string | number, zustand: 'bestand' | 'ziel' = 'bestand') => ({ id, element: e, eigenschaft: eig, wert, stufe: 'A' as const, quelle: 'Test', zustand });
+  const d = durchstich(el, [fest('l', 'w', 'laenge', 40), fest('ho', 'w', 'hoehe', 6), fest('o', 'w', 'oeffnungen_m2', 30), fest('f', 'w', 'fensterbank_m', 20), fest('d', 'h', 'dicke_cm', 30),
+    fest('z', 'h', 'daemmung_cm', 16, 'ziel'), fest('g', 'h', 'gedaemmt', 'nein'), fest('b', 'h', 'bauart', 'einschalig')], katalog);
+  // Bestand belegt: ein Gebäude, ein Kostenwert – die Spanne kommt allein vom Markt (10 % bis 90 %: −15 % bis +20 %)
+  assert.equal(d.kosten!.von, d.kosten!.bis);
+  assert.ok(Math.abs(d.kostenMarkt!.von / d.kosten!.mitte - 0.85) < 1e-9 && Math.abs(d.kostenMarkt!.bis / d.kosten!.mitte - 1.2) < 1e-9);
 });

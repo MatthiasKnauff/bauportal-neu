@@ -6,6 +6,7 @@
 import { uWert, type Schicht, type Stoff } from '../waermeschutz/physik';
 import { geltung, type Aussage, type Stufe, type Wert } from './aussagen';
 import { Netz, type Regel } from './netz';
+import { GEWERK } from './preisstreuung';
 import { alsOffen, band, rueckfragen, varianten, type Band, type OffeneEigenschaft, type Variante } from './varianten';
 
 export interface Element { id: string; art: 'huelle' | 'aussenwand'; teilVon?: string; name: string }
@@ -80,7 +81,7 @@ export interface Durchstich {
   entscheidungen: OffeneEigenschaft[];       // unentschiedene Werte des Ziels – keine Streuung, sondern Wahl
   fehlt: string[];                           // Eingänge ohne jede Aussage
   varianten: number; abgedeckt: number;
-  uBestand: Band | null; uZiel: Band | null; kosten: Band | null; kostenVon: Band | null; kostenBis: Band | null; tage: Band | null;
+  uBestand: Band | null; uZiel: Band | null; kosten: Band | null; kostenMarkt: Band | null; kostenVon: Band | null; kostenBis: Band | null; tage: Band | null;
   wahrscheinlichste: WandErgebnis | null;    // das gewichtigste Gebäude, ganz durchgerechnet
   lv: { amBauteil: { code: string; kurz: string; einheit: string; menge: number }[]; ohneBauteil: string[]; verbindlich: boolean; schranke: string[] };
   rueckfragen: { name: string; gewinn: number; breiteJetzt: number; breiteDanach: number }[];
@@ -144,6 +145,9 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   const vs = [...gleich.values()].sort((a, b) => b.gewicht - a.gewicht).slice(0, grenze);
   const b = (f: (e: WandErgebnis) => number) => band(vs, (v) => { const e = rechne(v); return e ? f(e) : undefined; });
   const beste = vs.length ? rechne(vs[0]!) : null;
+  // Kosten mit der gemessenen Streuung der Angebote: jedes plausible Gebäude mal jede Stützstelle der Preisverteilung
+  const kostenMarkt = band(vs.flatMap((v) => GEWERK.map(([faktor, anteil]) => ({ werte: { ...v.werte, preisfaktor: faktor }, gewicht: v.gewicht * anteil }))),
+    (v) => { const e = rechne(v); return e ? e.kosten.mittel * Number(v.werte.preisfaktor) : undefined; });
 
   const positionen = new Map<string, { code: string; kurz: string; einheit: string; menge: number }>();
   for (const t of beste?.teile ?? []) { const p = positionen.get(t.preis.code) ?? { code: t.preis.code, kurz: t.preis.kurz, einheit: t.einheit, menge: 0 }; p.menge += t.menge; positionen.set(t.preis.code, p); }
@@ -155,7 +159,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   const mass = (v: Variante) => { const e = rechne(v); return e ? (zweck === 'kosten' ? e.kosten.mittel : e.uBestand) : undefined; };
   return {
     offen, entscheidungen, fehlt, varianten: vs.length, abgedeckt: Math.min(1, vs.reduce((s, v) => s + v.gewicht, 0)),
-    uBestand: b((e) => e.uBestand), uZiel: b((e) => e.uZiel), kosten: b((e) => e.kosten.mittel), kostenVon: b((e) => e.kosten.von), kostenBis: b((e) => e.kosten.bis), tage: b((e) => e.tage),
+    uBestand: b((e) => e.uBestand), uZiel: b((e) => e.uZiel), kosten: b((e) => e.kosten.mittel), kostenMarkt, kostenVon: b((e) => e.kosten.von), kostenBis: b((e) => e.kosten.bis), tage: b((e) => e.tage),
     wahrscheinlichste: beste,
     lv: { amBauteil: [...positionen.values()], ohneBauteil: k.bedingungen, verbindlich: !schranke.length, schranke },
     rueckfragen: rueckfragen(offen, mass, grenze),

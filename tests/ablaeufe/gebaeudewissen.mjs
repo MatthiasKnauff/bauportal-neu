@@ -20,6 +20,7 @@ await a.getByText('Wissen (Versuch)').click(); await a.locator('.gw-zahlen').wai
 const text = async () => (await a.locator('.gw').innerText()).replace(/\s+/g, ' ');
 let t = await text();
 ok(/U-Wert heute [\d,]+ bis [\d,]+/.test(t), 'U-Wert heute als Spanne'); ok(/Kosten netto [\d.]+ € bis [\d.]+ €/.test(t), 'Kosten als Spanne');
+ok(/Preis am Markt: [\d.]+ € bis [\d.]+ €/.test(t), 'Spanne aus gemessenen Angeboten');
 ok(/plausible Gebäude durchgerechnet/.test(t) && /Bauart der Außenwand .*enger|Schon gedämmt\? .*enger/.test(t), 'Rückfragen nach Wirkung');
 ok(/nur Entwurf – noch nicht ausschreibungsreif/.test(t) && /WDVS EPS 032, 16 cm/.test(t) && /Genauigkeit B/.test(t), 'LV-Entwurf mit Schranke');
 const vorher = Number((t.match(/(\d+) plausible/) ?? [])[1]);

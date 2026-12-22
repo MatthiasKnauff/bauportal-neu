@@ -9,6 +9,7 @@ import { SEITEN } from '../kern/massenmodell';
 import { schaetzen } from '../module/gebaeudemodell/schaetzung';
 import { STUFE, type Aussage, type Stufe } from '../module/gebaeudewissen/aussagen';
 import { QUELLE, vorwissenAussenwand, type Region } from '../module/gebaeudewissen/haeufigkeiten';
+import { GUENSTIGSTES, PREIS_QUELLE } from '../module/gebaeudewissen/preisstreuung';
 import { STOFFE } from '../module/gebaeudewissen/stoffe';
 import { durchstich, type Element, type Katalog, type Preis } from '../module/gebaeudewissen/wand';
 import type { Mitte } from './baukasten/anpassung';
@@ -100,13 +101,16 @@ export function Gebaeudewissen(p: Mitte) {
             <div class="gw-zahlen">
               <div><span class="still-text klein-text">U-Wert heute</span><b>{spanne(e().uBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
               <div><span class="still-text klein-text">U-Wert danach</span><b>{spanne(e().uZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
-              <div><span class="still-text klein-text">Kosten netto</span><b>{e().kostenVon && e().kostenBis ? `${euro0(e().kostenVon!.von)} bis ${euro0(e().kostenBis!.bis)}` : '–'}</b><span class="klein-text">mittel {euro0(e().kosten?.mitte)}</span></div>
+              <div><span class="still-text klein-text">Kosten netto</span><b>{e().kostenMarkt ? `${euro0(e().kostenMarkt!.von)} bis ${euro0(e().kostenMarkt!.bis)}` : '–'}</b><span class="klein-text">mittel {euro0(e().kosten?.mitte)}</span></div>
               <div><span class="still-text klein-text">Dauer ({KOLONNE} Leute)</span><b>{spanne(e().tage, (n) => zahl(Math.ceil(n)))}</b><span class="klein-text">Arbeitstage</span></div>
             </div>
-            <Show when={e().kosten && e().kostenVon && e().kostenBis && e().kosten!.mitte > 0}>
-              <p class="klein-text gw-zeile"><b>Woher die Spanne kommt</b> (um den mittleren Wert {euro0(e().kosten!.mitte)}):<br />
-                Bestand offen: {euro0(e().kosten!.von)} bis {euro0(e().kosten!.bis)} · Katalogpreis tief bis hoch: {euro0(e().kostenVon!.mitte)} bis {euro0(e().kostenBis!.mitte)} · Menge: je 10 % Wandfläche rund {euro0(e().kosten!.mitte * 0.1)}</p>
-              <p class="still-text klein-text">Die Preisspanne der Baudaten ist eine Spanne je Genauigkeitsklasse (A, B, C), keine gemessene Wahrscheinlichkeit. Die Wandfläche ist geschätzt (Stufe C); wie weit sie streut, ist noch nicht bestimmt.</p>
+            <Show when={e().kosten && e().kostenMarkt && e().kosten!.mitte > 0}>
+              <p class="klein-text gw-zeile"><b>Woher die Spanne kommt</b> (um den mittleren Wert {euro0(e().kosten!.mitte)}):</p>
+              <p class="klein-text gw-zeile">Bestand offen: {e().kosten!.von === e().kosten!.bis ? 'nichts mehr' : `${euro0(e().kosten!.von)} bis ${euro0(e().kosten!.bis)}`}<br />
+                Preis am Markt: {euro0(e().kosten!.mitte * 0.85)} bis {euro0(e().kosten!.mitte * 1.2)} <span class="still-text">– so weit streuen die Summen eines Gewerks um das mittlere Angebot ({PREIS_QUELLE})</span><br />
+                Menge: je 10 % Wandfläche rund {euro0(e().kosten!.mitte * 0.1)} <span class="still-text">– die Wandfläche ist geschätzt (Stufe C); wie weit sie streut, ist noch nicht bestimmt</span></p>
+              <p class="still-text klein-text">Die Spanne tief/hoch der Baudaten ist je Genauigkeitsklasse vergeben, keine gemessene Wahrscheinlichkeit – deshalb rechnet die Spanne oben mit den gemessenen Angeboten.
+                Ob der Katalogpreis selbst in der Mitte der Angebote liegt, ist noch nicht geprüft. Das günstigste Angebot lag im Mittel {zahl((1 - GUENSTIGSTES) * 100)} % unter dem mittleren.</p>
             </Show>
           </section>
           <Show when={e().offen.length}>
