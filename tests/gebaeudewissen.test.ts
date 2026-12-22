@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aussagenAusZeilen, belegeAusZeilen, ERBT_VON, geltung, offene, prueffaelle, traegerVon, ZUSTAENDE, type Aussage, type Zustand } from '../src/module/gebaeudewissen/aussagen';
+import { aussagenAusZeilen, belegeAusZeilen, ERBT_VON, geltung, offene, prueffaelle, traegerVon, wennText, ZUSTAENDE, type Aussage, type Zustand } from '../src/module/gebaeudewissen/aussagen';
 import { ZUSTANDSWAHL } from '../src/module/gebaeudemodell/wissenmodell';
 import { BAUALTER, bauzeit, regionAus, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { Netz } from '../src/module/gebaeudewissen/netz';
@@ -55,20 +55,25 @@ test('Zustände: fünf, wie im Konzept – jeder erbt vom vorhergehenden, solang
   assert.deepEqual(aussagenAusZeilen(zeilen, plan).map((x) => [x.zustand, x.seit]), [['ursprung', 1936], ['fertig', 2027], ['bestand', undefined]]);
 });
 
-test('Angaben aus den gespeicherten Zeilen: Stufe und Quelle kommen aus dem Beleg, die Angabe hängt an ihrem Träger – sonst am Gebäude; ein Vorschlag der KI gilt erst nach Bestätigung', () => {
+test('Aussagen aus den gespeicherten Zeilen: Stufe und Quelle kommen aus dem Beleg, die Aussage hängt an ihrem Träger – sonst am Gebäude; ein Vorschlag der KI gilt erst nach Bestätigung; eine Annahme bringt ihre Bedingung mit', () => {
   const belege = belegeAusZeilen([{ id: 'iwu', werte: { stufe: 'C', quelle: 'IWU 2016', methode: 'statistik' } }, { id: 'ort', werte: { stufe: 'A', quelle: 'Ortstermin 14.12.', methode: 'gemessen' } },
     { id: 'ki', werte: { stufe: 'B', quelle: 'Grundriss EG, von der KI gelesen', methode: 'plan', von_ki: true } }, { id: 'kaputt', werte: { stufe: '', quelle: 'ohne Stufe' } }]);
   assert.deepEqual([...belege.keys()], ['iwu', 'ort', 'ki'], 'ein Beleg ohne Stufe zählt nicht');
   const z = (id: string, werte: Record<string, unknown>) => ({ id, werte: { gebaeude: 'G', zustand: 'bestand', ...werte } });
   const zeilen = [z('1', { eigenschaft: 'bauart', wort: 'zweischalig', beleg: 'iwu', gewicht: 0.56 }), z('2', { eigenschaft: 'bauart', wort: 'einschalig', beleg: 'ort' }),
-    z('3', { eigenschaft: 'dicke', zahl: 36.5, beleg: 'ort', bauteil: 'W1' }), z('4', { eigenschaft: 'dicke', zahl: 24, beleg: 'ort', bauteil: 'W1', schicht: 'S1' }),
+    z('3', { eigenschaft: 'dicke', zahl: 36.5, beleg: 'ort', traeger: 'W1', traeger_art: 'bauteil' }), z('4', { eigenschaft: 'dicke', zahl: 24, beleg: 'ort', traeger: 'S1', traeger_art: 'aufbau_schicht' }),
     z('5', { eigenschaft: 'stein', wort: 'hohlblock', beleg: 'ki' }), z('6', { eigenschaft: 'stein', wort: 'vollziegel', beleg: 'weg' }), z('7', { eigenschaft: 'leer', beleg: 'ort' })];
   const aussagen = aussagenAusZeilen(zeilen, belege);
   // ohne Beleg (es gibt ihn nicht mehr) und ohne Wert: keine Aussage
   assert.deepEqual(aussagen.map((x) => x.id), ['1', '2', '3', '4', '5']);
-  // Träger: das Besondere vor dem Allgemeinen – die Schicht vor dem Bauteil, ohne Träger das Gebäude
+  // Träger: der Baustein, an dem die Aussage hängt – ohne Träger das Gebäude
   assert.deepEqual(aussagen.map((x) => x.element), ['G', 'G', 'W1', 'S1', 'G']);
-  assert.equal(traegerVon({ gebaeude: 'G', geschoss: 'EG', raum: 'R1' }), 'R1');
+  assert.deepEqual([traegerVon({ gebaeude: 'G', traeger: 'R1', traeger_art: 'raum' }), traegerVon({ gebaeude: 'G', traeger: null })], ['R1', 'G']);
+  // eine Annahme aus der Bibliothek mit Bedingung: gespeichert als Text, gelesen wie gerechnet
+  const bedingt = aussagenAusZeilen([z('9', { eigenschaft: 'daemmung_cm', zahl: 8, beleg: 'iwu', gewicht: 0.4, wenn: wennText([{ eigenschaft: 'gedaemmt', wert: 'ja' }]), sonst: '0' }),
+    z('10', { eigenschaft: 'stein', wort: 'bims', beleg: 'iwu', gewicht: 1, wenn: 'kein JSON' })], belege);
+  assert.deepEqual([bedingt[0]!.wenn, bedingt[0]!.sonst, bedingt[1]!.wenn, bedingt[1]!.sonst], [[{ eigenschaft: 'gedaemmt', wert: 'ja' }], 0, undefined, undefined]);
+  assert.equal(wennText(undefined), '');
   // Stufe und Quelle aus dem Beleg: gemessen (A) gilt vor der Häufigkeit (C), die als Prüffall stehen bleibt
   const bauart = geltung(aussagen, 'G', 'bauart', 'bestand');
   assert.deepEqual([bauart.gilt?.wert, bauart.gilt?.stufe, bauart.gilt?.quelle, bauart.ueberholt.map((x) => x.wert)], ['einschalig', 'A', 'Ortstermin 14.12.', ['zweischalig']]);

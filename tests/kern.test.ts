@@ -6,10 +6,12 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { register } from '../src/module';
 import { kontakt } from '../src/module/adressen/beipackzettel';
-import { Eingabefehler, kartenFolge, mengenSumme, pruefeWerte, type Werte } from '../src/kern/modell';
+import { Eingabefehler, kartenFolge, leerwert, mengenSumme, pruefeFeld, pruefeModell, pruefeWerte, type Werte } from '../src/kern/modell';
+import { angabe as angabeModell } from '../src/module/gebaeudemodell/wissenmodell';
 import { sammelfilter } from '../src/kern/modul';
 import { rolleId } from '../src/kern/rechte';
 import { rollenregelnAnmelden } from '../src/server/bereich';
+import { ketteVon } from '../src/kern/loeschkette';
 import { bauteil } from '../src/module/gebaeudemodell/beipackzettel';
 import { anwenden, gegenbefehle, type Befehl, type Zeile } from '../src/kern/befehl';
 import { SYSTEM, alsBenutzer, schemaAnlegen, verbinden, type Absender, type Db } from '../src/server/db';
@@ -119,6 +121,18 @@ test('Modell: Prüfung der Eingaben', () => {
   assert.deepEqual(pruefeWerte(kontakt, { art: '  Planer:in ' }, false), { art: 'Planer:in' }, 'eigene Kontaktart');
   assert.throws(() => pruefeWerte(kontakt, { unbekannt: 'x' }, false), Eingabefehler);
   assert.deepEqual(pruefeWerte(kontakt, { ort: 'Essen' }, false), { ort: 'Essen' });
+});
+
+test('Feldart „baustein“: die Kennung eines Eintrags, dessen Objekt ein Nachbarfeld nennt', () => {
+  const traeger = angabeModell.felder.find((f) => f.name === 'traeger')!;
+  assert.deepEqual([traeger.art, traeger.artFeld, leerwert(traeger)], ['baustein', 'traeger_art', null]);
+  const id = 'A3B1C2D4-0000-4000-8000-00000000ABCD';
+  assert.equal(pruefeFeld(traeger, id), id.toLowerCase());
+  assert.equal(pruefeFeld(traeger, ''), null);
+  assert.throws(() => pruefeFeld(traeger, 'wand-nord'), /Ungültiger Verweis/);
+  // ohne das Nachbarfeld mit der Art ist das Modell falsch beschrieben
+  pruefeModell(angabeModell);
+  assert.throws(() => pruefeModell({ ...angabeModell, felder: angabeModell.felder.map((f) => (f.name === 'traeger' ? { ...f, artFeld: 'gibt_es_nicht' } : f)) }), /Baustein ohne Feld für seine Art/);
 });
 
 test('Summe der Menge je Einheit, Sammelfilter aus dem Modell', () => {
@@ -4982,9 +4996,16 @@ test('Gebäudewissen: Angaben mit Beleg an Gebäude und Bauteil, Wohnungen als Z
     await angabe({ eigenschaft: 'bauart', wort: 'zweischalig', beleg: iwu, gewicht: 0.56 });
     await angabe({ eigenschaft: 'bauart', wort: 'einschalig', beleg: ort });
     await angabe({ eigenschaft: 'dicke_cm', zahl: 36.5, einheit: 'cm', beleg: akte });
-    // an einem Bauteil: Die Nordwand ist anders als das Haus – die Angabe hängt an ihr
-    await angabe({ eigenschaft: 'dicke_cm', zahl: 30, einheit: 'cm', beleg: ort, bauteil: wand });
-    await assert.rejects(angabe({ eigenschaft: 'stein', wort: 'Hohlblock' }), Eingabefehler, 'keine Angabe ohne Beleg');
+    // an einem Bauteil: Die Nordwand ist anders als das Haus – die Aussage hängt an ihr
+    await angabe({ eigenschaft: 'dicke_cm', zahl: 30, einheit: 'cm', beleg: ort, traeger: wand, traeger_art: 'bauteil' });
+    await assert.rejects(angabe({ eigenschaft: 'stein', wort: 'Hohlblock' }), Eingabefehler, 'keine Aussage ohne Beleg');
+    // der Speicher prüft: genau ein Wert; der Beleg ist einer dieses Projekts; den Träger gibt es, er ist, was er sein soll, und lebt in dieser Version
+    await assert.rejects(angabe({ eigenschaft: 'stein', beleg: ort }), /genau einen Wert/);
+    await assert.rejects(angabe({ eigenschaft: 'stein', wort: 'Hohlblock', zahl: 3, beleg: ort }), /genau einen Wert/);
+    await assert.rejects(angabe({ eigenschaft: 'stein', wort: 'Hohlblock', beleg: randomUUID() }), /Den Beleg gibt es nicht/);
+    await assert.rejects(angabe({ eigenschaft: 'stein', wort: 'Hohlblock', beleg: ort, traeger: randomUUID(), traeger_art: 'bauteil' }), /Den Baustein gibt es nicht/);
+    await assert.rejects(angabe({ eigenschaft: 'stein', wort: 'Hohlblock', beleg: ort, traeger: wand, traeger_art: 'raum' }), /Den Baustein gibt es nicht/);
+    await assert.rejects(angabe({ eigenschaft: 'stein', wort: 'Hohlblock', beleg: ort, traeger: wand }), /gehören zusammen/);
     const zeilen = (await db.query('select * from o_angabe where version = $1 and not geloescht', [v])).rows.map((r) => ({ id: r.id as string, werte: { ...r, zahl: r.zahl == null ? null : Number(r.zahl), gewicht: r.gewicht == null ? null : Number(r.gewicht) } }));
     const belege = belegeAusZeilen((await db.query('select * from o_beleg where projekt = $1 and not geloescht', [p])).rows.map((r) => ({ id: r.id as string, werte: r as Werte })));
     const aussagen = aussagenAusZeilen(zeilen, belege);
@@ -5029,7 +5050,18 @@ test('Gebäudewissen: aus den Umrissen rechnet die Datenbank, welche Wohnungen a
     await tun(db, leitung, { objekt: 'massnahme', art: 'anlegen', objektId: mm, werte: { ...z, gebaeude: g, name: 'Zwei Wohnungen', zonen: `${a},${c}` } });
     await tun(db, leitung, { objekt: 'bauteil', art: 'anlegen', objektId: x, werte: { ...z, name: 'Wand Achse B', art: 'innenwand' } });
     await tun(db, leitung, { objekt: 'bauteil', art: 'anlegen', objektId: y, werte: { ...z, name: 'Decke über EG', art: 'decke' } });
-    await tun(db, leitung, { objekt: 'bauteil_beziehung', art: 'anlegen', werte: { ...z, von: x, art: 'traegt', nach: y } });
+    // Beziehungen sind eigene Zeilen mit Beleg und Zustand: die Wand trägt die Decke (laut Statik), die Wand grenzt an die Außenluft, die Wand gehört zur Wohnung
+    const statik = randomUUID();
+    await tun(db, leitung, { objekt: 'beleg', art: 'anlegen', objektId: statik, werte: { projekt: p, quelle: 'Statik, Positionsplan EG', methode: 'plan', stufe: 'B' } });
+    const beziehung = (werte: Werte) => tun(db, leitung, { objekt: 'beziehung', art: 'anlegen', werte: { ...z, zustand: 'bestand', beleg: statik, ...werte } });
+    await beziehung({ von: x, von_art: 'bauteil', art: 'traegt', nach: y, nach_art: 'bauteil' });
+    await beziehung({ von: x, von_art: 'bauteil', art: 'grenzt_an', gegen: 'aussenluft' });
+    await beziehung({ von: x, von_art: 'bauteil', art: 'gehoert_zu', nach: a, nach_art: 'zone' });
+    await assert.rejects(beziehung({ von: x, von_art: 'bauteil', art: 'traegt' }), /braucht ihr anderes Ende/);
+    await assert.rejects(beziehung({ von: x, von_art: 'bauteil', art: 'traegt', nach: y, nach_art: 'bauteil', gegen: 'erdreich' }), /nur bei „grenzt an“/);
+    await assert.rejects(beziehung({ von: x, von_art: 'bauteil', art: 'traegt', nach: x, nach_art: 'bauteil' }), /nicht in Beziehung zu sich selbst/);
+    await assert.rejects(beziehung({ von: x, von_art: 'bauteil', art: 'traegt', nach: y, nach_art: 'bauteil', beleg: null }), Eingabefehler, 'keine Beziehung ohne Beleg');
+    await assert.rejects(beziehung({ von: randomUUID(), von_art: 'bauteil', art: 'traegt', nach: y, nach_art: 'bauteil' }), /Von: Den Baustein gibt es nicht/);
     // Kopie der Version: Die Nachbarschaft rechnet sich dort aus den kopierten Umrissen; Bereich und Beziehung zeigen auf die Kopien
     await versionKopieren(db, register, leitung, { vorgang: randomUUID(), quelle: v, projekt: p, name: 'Planung', versionId: v2 });
     assert.deepEqual((await lies(v2)).map((r) => [r.lage, r.mass]), [['darueber', 48], ['seitlich', 4], ['seitlich', 5]]);
@@ -5037,8 +5069,20 @@ test('Gebäudewissen: aus den Umrissen rechnet die Datenbank, welche Wohnungen a
     const zonen2 = await ids('o_zone'), bauteile2 = await ids('o_bauteil');
     const bereich2 = String((await db.query('select zonen from o_massnahme where version = $1', [v2])).rows[0].zonen).split(',');
     assert.ok(bereich2.length === 2 && bereich2.every((id) => zonen2.has(id)));
-    const traegt2 = (await db.query('select von, nach from o_bauteil_beziehung where version = $1', [v2])).rows[0] as { von: string; nach: string };
-    assert.ok(bauteile2.has(traegt2.von) && bauteile2.has(traegt2.nach) && traegt2.von !== x);
+    const bez2 = (await db.query('select von, nach, art, gegen, beleg from o_beziehung where version = $1 order by art', [v2])).rows as { von: string; nach: string | null; art: string; gegen: string; beleg: string }[];
+    assert.deepEqual(bez2.map((r) => [r.art, r.gegen, r.beleg === statik]), [['gehoert_zu', '', true], ['grenzt_an', 'aussenluft', true], ['traegt', '', true]]);   // der Beleg bleibt der des Projekts
+    const [zuWohnung, , traegt2] = bez2 as [typeof bez2[0], typeof bez2[0], typeof bez2[0]];
+    assert.ok(bauteile2.has(traegt2.von) && bauteile2.has(traegt2.nach!) && traegt2.von !== x, 'beide Enden zeigen auf die Kopien der Bauteile');
+    assert.ok(bauteile2.has(zuWohnung.von) && zonen2.has(zuWohnung.nach!), 'auch über Bausteine verschiedener Art hinweg');
+    // ein Baustein geht: Die Löschkette kennt, was an ihm hängt – Aussagen und Beziehungen an beiden Enden
+    const an = randomUUID();
+    await tun(db, leitung, { objekt: 'angabe', art: 'anlegen', objektId: an, werte: { ...z, gebaeude: g, traeger: y, traeger_art: 'bauteil', eigenschaft: 'dicke_cm', zahl: 18, zustand: 'bestand', beleg: statik } });
+    const zeilenVon = async (objekt: string) => (await db.query(`select * from o_${objekt} where version = $1 and not geloescht`, [v])).rows.map((r) => ({ id: r.id as string, werte: r as Werte }));
+    const quelle = { modelle: register.alleModelle.filter((m) => ['bauteil', 'angabe', 'beziehung'].includes(m.name)), zeilen: () => [] as { id: string; werte: Werte }[], name: () => '' };
+    const tabellen = Object.fromEntries(await Promise.all(quelle.modelle.map(async (m) => [m.name, await zeilenVon(m.name)] as const)));
+    const kette = ketteVon({ ...quelle, zeilen: (o) => tabellen[o] ?? [] }, { objekt: 'bauteil', id: y });
+    const haengtAnDecke = kette.unter([y]);
+    assert.ok(haengtAnDecke.has(an) && [...haengtAnDecke].filter((id) => kette.objektVon(id) === 'beziehung').length === 1, 'an der Decke hängen ihre Aussage und die Beziehung „trägt“');
     // eine Wohnung entfällt: Ihre Nachbarschaften gibt es nicht mehr
     await tun(db, leitung, { objekt: 'zone', art: 'loeschen', objektId: b });
     assert.deepEqual((await lies()).map((r) => [r.lage, r.mass]), [['darueber', 48]]);

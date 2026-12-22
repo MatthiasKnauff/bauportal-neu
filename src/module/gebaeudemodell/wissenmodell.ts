@@ -30,19 +30,6 @@ export const zone: ObjektModell = {
   ],
 };
 
-/** Beziehungen zwischen Bauteilen, die kein Feld schon ausdrückt (eine Öffnung sitzt in ihrer Wand: Feld „wand“ am Bauteil):
- *  trägt – Reihenfolge im Terminplan, Abfangungen beim Abbruch; wird ersetzt durch – der Umfang einer Sanierung. */
-export const BEZIEHUNGSARTEN = wahl(['traegt', 'trägt'], ['ersetzt', 'wird ersetzt durch']);
-export const bauteilBeziehung: ObjektModell = {
-  ...basis, name: 'bauteil_beziehung', titel: 'Beziehung', titelMehrzahl: 'Beziehungen', anzeigeFeld: 'art',
-  felder: [
-    ...zusammenhang,
-    { name: 'von', titel: 'Bauteil', art: 'verweis', ziel: 'bauteil', pflicht: true, inListe: true, breite: 240, gruppe: 'Beziehung' },
-    { name: 'art', titel: 'Art', art: 'auswahl', pflicht: true, inListe: true, breite: 170, gruppe: 'Beziehung', optionen: BEZIEHUNGSARTEN },
-    { name: 'nach', titel: 'Bauteil', art: 'verweis', ziel: 'bauteil', pflicht: true, inListe: true, breite: 240, gruppe: 'Beziehung' },
-  ],
-};
-
 export const ZUSTANDSWAHL = wahl(['ursprung', 'Wie gebaut (vor jeder Maßnahme)'], ['bestand', 'Bestand heute (nach früheren Modernisierungen)'], ['ziel', 'Geplanter Zustand'],
   ['ausfuehrung', 'Während der Ausführung'], ['fertig', 'Fertiggestellt']);
 // Die vier Informationsklassen im Wortlaut des Konzepts (Ebene 2, Informations- und Evidenzmodell; Entscheidung 20 vom 22.12.2026)
@@ -70,29 +57,64 @@ export const beleg: ObjektModell = {
     { name: 'kennung', titel: 'Kennung', art: 'text', verborgen: true },
   ],
 };
-/** Woran eine Angabe hängen kann – vom Besonderen zum Allgemeinen. Höchstens ein Träger je Angabe; ohne Träger gilt sie für das ganze Gebäude
- *  (und damit für alle Bauteile, an denen nichts anderes steht). Je Träger ein eigenes Verweisfeld: So zeigt die Angabe in der Kopie einer
- *  Version auf die Kopie ihres Bausteins. */
-export const TRAEGER = ['schicht', 'aufbau', 'bauteil', 'raum', 'zone', 'geschoss', 'gebaeudeteil'] as const;
-const TRAEGER_ZIEL: Record<(typeof TRAEGER)[number], [objekt: string, titel: string]> = { schicht: ['aufbau_schicht', 'Schicht'], aufbau: ['aufbau', 'Aufbau'], bauteil: ['bauteil', 'Bauteil'],
-  raum: ['raum', 'Raum'], zone: ['zone', 'Wohnung / Nutzungseinheit'], geschoss: ['geschoss', 'Geschoss'], gebaeudeteil: ['gebaeudeteil', 'Gebäudeteil'] };
+/** Die Bausteine des Gebäudemodells, an denen eine Aussage hängen und die eine Beziehung verbinden kann (Werte = Namen der Objekte). */
+export const BAUSTEINE = wahl(['gebaeudeteil', 'Gebäudeteil'], ['geschoss', 'Geschoss'], ['zone', 'Wohnung / Nutzungseinheit'], ['raum', 'Raum'], ['bauteil', 'Bauteil'], ['aufbau', 'Aufbau'], ['aufbau_schicht', 'Schicht']);
+const OHNE = { wert: '', titel: 'ganzes Gebäude' };
+
+/** Aussage: eine Zeile je Aussage über das Gebäude – woran sie hängt (Träger), Eigenschaft, Wert, Zustand, Beleg. Auch Annahmen aus den
+ *  Bibliotheken stehen hier (Stufe C, mit dem Stand der Bibliothek als Beleg; Entscheidung 38 vom 23.12.2026). Höchstens ein Träger; ohne
+ *  Träger gilt die Aussage für das ganze Gebäude – und damit für alle Bauteile, an denen nichts anderes steht. */
 export const angabe: ObjektModell = {
-  ...basis, name: 'angabe', titel: 'Angabe', titelMehrzahl: 'Angaben', anzeigeFeld: 'eigenschaft',
+  ...basis, name: 'angabe', titel: 'Aussage', titelMehrzahl: 'Aussagen', anzeigeFeld: 'eigenschaft',
   felder: [
     ...zusammenhang,
-    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', pflicht: true, inListe: true, breite: 180, gruppe: 'Angabe' },
-    ...TRAEGER.map((t): Feld => ({ name: t, titel: TRAEGER_ZIEL[t][1], art: 'verweis', ziel: TRAEGER_ZIEL[t][0], gruppe: 'Gilt für', spalte: true, breite: 180 })),
-    { name: 'eigenschaft', titel: 'Eigenschaft', art: 'text', pflicht: true, inListe: true, breite: 170, gruppe: 'Angabe' },
+    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', pflicht: true, inListe: true, breite: 180, gruppe: 'Aussage' },
+    // woran die Aussage hängt: Kennung des Bausteins und was er ist – geht der Baustein, geht die Aussage mit
+    { name: 'traeger', titel: 'Gilt für', art: 'baustein', artFeld: 'traeger_art', eltern: true, verborgen: true },
+    { name: 'traeger_art', titel: 'Gilt für', art: 'auswahl', inListe: true, breite: 170, gruppe: 'Aussage', optionen: [OHNE, ...BAUSTEINE] },
+    { name: 'eigenschaft', titel: 'Eigenschaft', art: 'text', pflicht: true, inListe: true, breite: 170, gruppe: 'Aussage' },
     // genau eines von beiden: eine Zahl (mit Einheit) oder ein Wort
-    { name: 'zahl', titel: 'Wert (Zahl)', art: 'zahl', inListe: true, breite: 110, gruppe: 'Angabe' },
-    { name: 'wort', titel: 'Wert (Wort)', art: 'text', inListe: true, breite: 150, gruppe: 'Angabe' },
-    { name: 'einheit', titel: 'Einheit', art: 'text', breite: 80, gruppe: 'Angabe', spalte: true },
+    { name: 'zahl', titel: 'Wert (Zahl)', art: 'zahl', inListe: true, breite: 110, gruppe: 'Aussage' },
+    { name: 'wort', titel: 'Wert (Wort)', art: 'text', inListe: true, breite: 150, gruppe: 'Aussage' },
+    { name: 'einheit', titel: 'Einheit', art: 'text', breite: 80, gruppe: 'Aussage', spalte: true },
     // die fünf Zustände des Konzepts; die Schlüssel „bestand“ und „ziel“ sind die bisherigen – Titel wie ZUSTAENDE in gebaeudewissen/aussagen.ts
-    { name: 'zustand', titel: 'Zustand', art: 'auswahl', pflicht: true, inListe: true, breite: 150, gruppe: 'Angabe', optionen: ZUSTANDSWAHL },
-    { name: 'seit', titel: 'Gilt seit (Jahr)', art: 'zahl', gruppe: 'Angabe', spalte: true, breite: 100 },
+    { name: 'zustand', titel: 'Zustand', art: 'auswahl', pflicht: true, inListe: true, breite: 150, gruppe: 'Aussage', optionen: ZUSTANDSWAHL },
+    { name: 'seit', titel: 'Gilt seit (Jahr)', art: 'zahl', gruppe: 'Aussage', spalte: true, breite: 100 },
     { name: 'gewicht', titel: 'Wahrscheinlichkeit (0 bis 1)', art: 'zahl', gruppe: 'Beleg', spalte: true, breite: 110 },
+    // Annahmen, die nur unter einer Bedingung gelten (die Dämmstärke nur bei gedämmter Wand, der Stein je nach Bauart) – vom Programm geführt:
+    // „wenn“ als Liste [[Eigenschaft, Wert] …], „sonst“ der Wert, wenn die Bedingung nicht zutrifft
+    { name: 'wenn', titel: 'Gilt nur, wenn', art: 'text', verborgen: true, grenze: 1000 },
+    { name: 'sonst', titel: 'Sonst', art: 'text', verborgen: true },
     { name: 'beleg', titel: 'Beleg', art: 'verweis', ziel: 'beleg', pflicht: true, inListe: true, breite: 260, gruppe: 'Beleg' },
     // nur für Vorschläge der KI (Beleg „von der KI gelesen“): Sie gelten erst, wenn ein Mensch sie bestätigt hat (Entscheidung 27 vom 22.12.2026)
+    { name: 'bestaetigt', titel: 'Bestätigt', art: 'ja_nein', gruppe: 'Beleg', spalte: true, breite: 90 },
+  ],
+};
+
+/** Beziehung: eine Zeile je Verbindung zwischen zwei Bausteinen – mit Beleg und Zustand wie eine Aussage (Entscheidung 39 vom 23.12.2026;
+ *  Konzept: „Grenzt an · trägt · gehört zu · wird ausgeführt durch · wird ersetzt durch“, dazu „Ein Bauteil besitzt eine Konstruktion“).
+ *  gehört zu – Bauteil, Raum, Wohnung im Geschoss, Raum in der Wohnung · sitzt in – Öffnung in ihrer Wand · hat den Aufbau – Bauteil oder Raum
+ *  (Rolle: Boden, Wand, Decke) · besteht aus – Schicht und Baustoff · trägt – Reihenfolge im Terminplan, Abfangungen beim Abbruch ·
+ *  wird ersetzt durch – der Umfang einer Sanierung · grenzt an – einen Raum oder (ohne Baustein) Außenluft, Erdreich, Unbeheiztes, den Nachbarn.
+ *  „Wird ausgeführt durch“ (Leistung) und „versorgt“ (Anlage) kommen mit diesen Bausteinen. */
+export const BEZIEHUNGSARTEN = wahl(['gehoert_zu', 'gehört zu'], ['sitzt_in', 'sitzt in'], ['hat_aufbau', 'hat den Aufbau'], ['besteht_aus', 'besteht aus'], ['traegt', 'trägt'],
+  ['ersetzt', 'wird ersetzt durch'], ['grenzt_an', 'grenzt an']);
+export const GEGEN = wahl(['', '–'], ['aussenluft', 'Außenluft'], ['erdreich', 'Erdreich'], ['unbeheizt', 'unbeheizter Bereich'], ['nachbar', 'Nachbargebäude']);
+export const beziehung: ObjektModell = {
+  ...basis, name: 'beziehung', titel: 'Beziehung', titelMehrzahl: 'Beziehungen', anzeigeFeld: 'art',
+  felder: [
+    ...zusammenhang,
+    { name: 'von', titel: 'Von', art: 'baustein', artFeld: 'von_art', pflicht: true, eltern: true, verborgen: true },
+    { name: 'von_art', titel: 'Von', art: 'auswahl', pflicht: true, inListe: true, breite: 150, gruppe: 'Beziehung', optionen: BAUSTEINE },
+    { name: 'art', titel: 'Art', art: 'auswahl', pflicht: true, inListe: true, breite: 170, gruppe: 'Beziehung', optionen: BEZIEHUNGSARTEN },
+    { name: 'rolle', titel: 'Als', art: 'auswahl', gruppe: 'Beziehung', spalte: true, breite: 100, optionen: wahl(['', '–'], ['boden', 'Boden'], ['wand', 'Wand'], ['decke', 'Decke']) },
+    // das andere Ende: ein Baustein (auch das Gebäude oder ein Baustoff) – oder, bei „grenzt an“, was außerhalb des Modells liegt
+    { name: 'nach', titel: 'Nach', art: 'baustein', artFeld: 'nach_art', eltern: true, verborgen: true },
+    { name: 'nach_art', titel: 'Nach', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Beziehung', optionen: [{ wert: '', titel: '–' }, { wert: 'gebaeude', titel: 'Gebäude' }, ...BAUSTEINE, { wert: 'baustoff', titel: 'Baustoff' }] },
+    { name: 'gegen', titel: 'Grenzt an', art: 'auswahl', gruppe: 'Beziehung', spalte: true, breite: 150, optionen: GEGEN },
+    { name: 'zustand', titel: 'Zustand', art: 'auswahl', pflicht: true, inListe: true, breite: 150, gruppe: 'Beziehung', optionen: ZUSTANDSWAHL },
+    { name: 'gewicht', titel: 'Wahrscheinlichkeit (0 bis 1)', art: 'zahl', gruppe: 'Beleg', spalte: true, breite: 110 },
+    { name: 'beleg', titel: 'Beleg', art: 'verweis', ziel: 'beleg', pflicht: true, inListe: true, breite: 260, gruppe: 'Beleg' },
     { name: 'bestaetigt', titel: 'Bestätigt', art: 'ja_nein', gruppe: 'Beleg', spalte: true, breite: 90 },
   ],
 };
@@ -111,4 +133,4 @@ export const massnahme: ObjektModell = {
   ],
 };
 
-export const WISSEN_OBJEKTE = [beleg, zone, angabe, bauteilBeziehung, massnahme];
+export const WISSEN_OBJEKTE = [beleg, zone, angabe, beziehung, massnahme];

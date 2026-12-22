@@ -81,7 +81,7 @@ export async function versionKopieren(db: Db, register: Modulregister, wer: Abse
       for (const f of m.felder) {
         if (f.nichtKopieren) continue;   // für die Kopie gilt die Vorgabe für Neues (z. B. der Stand „eingereicht“ eines Bauantrags – die Kopie ist wieder Entwurf)
         const w = z[f.name] as Werte[string];
-        werte[f.name] = f.name === 'version' ? neu : f.name === m.projektFeld ? (e.projekt as string) : f.art === 'verweis' && typeof w === 'string' ? (kopien.get(w) ?? w)
+        werte[f.name] = f.name === 'version' ? neu : f.name === m.projektFeld ? (e.projekt as string) : (f.art === 'verweis' || f.art === 'baustein') && typeof w === 'string' ? (kopien.get(w) ?? w)
           : f.art === 'mehrfach' && f.ziel && typeof w === 'string' ? w.split(',').map((id) => kopien.get(id) ?? id).join(',') : w;   // mehrere Verweise („a,b“) wandern ebenso mit
       }
       const ziel = kopien.get(z.id as string)!;

@@ -2,7 +2,11 @@
 // Daraus entstehen die Tabelle in der Datenbank, die Prüfung der Eingaben,
 // die Befehle und die Masken und Tabellen der Oberfläche.
 
-export type FeldArt = 'text' | 'langtext' | 'auswahl' | 'email' | 'telefon' | 'zahl' | 'ja_nein' | 'verweis' | 'datum' | 'zeitpunkt' | 'mehrfach' | 'schlagworte';   // zeitpunkt: ISO mit Uhrzeit (z. B. Eingang einer Mail), gesetzt vom Programm
+// zeitpunkt: ISO mit Uhrzeit (z. B. Eingang einer Mail), gesetzt vom Programm
+// baustein (23.12.2026): Kennung eines Eintrags, dessen Objekt nicht feststeht – ein Nachbarfeld (artFeld) sagt, was es ist. Für Aussagen und
+// Beziehungen des Gebäudemodells, die an Gebäude, Geschoss, Raum, Bauteil, Aufbau oder Schicht hängen können. Wie ein Verweis wandert die
+// Kennung in die Kopie einer Version mit (sie zeigt dort auf die Kopie) und zählt mit „eltern“ für die Löschkette.
+export type FeldArt = 'text' | 'langtext' | 'auswahl' | 'email' | 'telefon' | 'zahl' | 'ja_nein' | 'verweis' | 'baustein' | 'datum' | 'zeitpunkt' | 'mehrfach' | 'schlagworte';
 export type Wert = string | number | boolean | null;
 export type Werte = Record<string, Wert>;
 /** Vorschlag zum Antippen im Kalender eines Datumsfelds (kern/datum.ts). */
@@ -38,6 +42,8 @@ export interface Feld {
   zeilen?: number;         // bei langtext: so viele Zeilen hoch (ab Werk 5) – z. B. Anschriften 3
   kartenBreite?: number;   // Breite in der Karte in Sechsteln (ab Werk 3 = halbe Breite; 6 = ganze), z. B. Anrede 1, Name 3
   ziel?: string;           // bei art = verweis: Name des Objekts, auf das verwiesen wird; bei art = mehrfach: mehrere Verweise darauf („a,b“)
+  /** bei art = baustein: Name des Auswahlfelds daneben, das sagt, was für ein Objekt gemeint ist (seine Werte sind Objektnamen). */
+  artFeld?: string;
   /** bei art = mehrfach, ziel = benutzer: auch Teams wählbar („t:<Team>“, wer später dazukommt, ist dabei) und Ausnahmen („-<Person>“) – gelesen über kern/personen.ts */
   teams?: boolean;
   /** bei art = mehrfach auf Benutzer (To-dos, 18.12.2026): Knöpfe „sieht es“ und – noch ein Klick – rot „zuständig“; gespeichert „s:<Person>“ bzw. die Person.
@@ -180,6 +186,7 @@ export function pruefeModell(m: ObjektModell): void {
     gesehen.add(f.name);
     if ((f.art === 'auswahl' || (f.art === 'mehrfach' && !f.ziel)) && !f.optionen?.length) throw new Error(`Auswahl ohne Optionen: ${m.name}.${f.name}`);
     if (f.art === 'verweis' && !f.ziel) throw new Error(`Verweis ohne Ziel: ${m.name}.${f.name}`);
+    if (f.art === 'baustein' && m.felder.find((x) => x.name === f.artFeld)?.art !== 'auswahl') throw new Error(`Baustein ohne Feld für seine Art: ${m.name}.${f.name}`);
   }
   for (const f of m.felder) for (const k of [...(f.gleich ?? []), ...(f.ki?.aus ?? [])]) if (!gesehen.has(k)) throw new Error(`Feld fehlt: ${m.name}.${f.name} → ${k}`);
   for (const f of m.felder) for (const k of Object.keys(f.wenn ?? {})) if (!gesehen.has(k)) throw new Error(`Bedingung auf unbekanntes Feld: ${m.name}.${f.name} → ${k}`);
@@ -208,7 +215,7 @@ export function gilt(f: Feld, werte: Werte, m?: ObjektModell): boolean {
 
 export function leerwert(f: Feld): Wert {
   if (f.erbt) return null;   // leer = geerbt (kern/erben.ts)
-  if (f.art === 'zahl' || f.art === 'verweis') return null;
+  if (f.art === 'zahl' || f.art === 'verweis' || f.art === 'baustein') return null;
   if (f.art === 'ja_nein') return false;
   if (f.art === 'auswahl') return f.optionen![0]!.wert;
   return '';
@@ -243,7 +250,7 @@ export function pruefeFeld(f: Feld, roh: unknown): Wert {
       if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(t) || Number.isNaN(Date.parse(t))) throw new Error('Zeitpunkt erwartet (JJJJ-MM-TTThh:mm)');
       return t;
     }
-    case 'verweis': {
+    case 'verweis': case 'baustein': {
       if (roh === null || roh === '' || roh === undefined) return null;
       if (typeof roh !== 'string' || !KENNUNG.test(roh)) throw new Error('Ungültiger Verweis');
       return roh.toLowerCase();

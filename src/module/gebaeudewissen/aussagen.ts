@@ -3,7 +3,6 @@
 // nebeneinander; eine gilt. Nichts wird gelöscht – eine überholte Annahme bleibt als Prüffall stehen (lag der spätere Messwert
 // in der angenommenen Spanne?). Reine Rechnung ohne Datenbank und ohne KI: läuft im Browser, auf dem Server und in den Tests.
 // (Im Programm heißt die Angabe für die Rechnung „Aussage“; gespeichert wird sie als Objekt „angabe“ mit ihrem Beleg.)
-import { TRAEGER } from '../gebaeudemodell/wissenmodell';
 
 /** Die vier Informationsklassen im Wortlaut des Konzepts: A gemessen oder dokumentiert · B aus Plänen oder Unterlagen übernommen ·
  *  C aus Regeln und Typologien abgeleitet · D geschätzt oder unbekannt. */
@@ -120,17 +119,26 @@ export function belegeAusZeilen(zeilen: Iterable<{ id: string; werte: Record<str
   for (const { id, werte: w } of zeilen) if (['A', 'B', 'C', 'D'].includes(String(w.stufe))) je.set(id, { stufe: w.stufe as Stufe, quelle: String(w.quelle ?? ''), ...(w.von_ki === true ? { vonKi: true } : {}) });
   return je;
 }
-/** Woran eine gespeicherte Angabe hängt: an ihrem Träger (Schicht, Aufbau, Bauteil, Raum, Wohnung, Geschoss, Gebäudeteil) – sonst am Gebäude. */
-export const traegerVon = (w: Record<string, unknown>): string => String(TRAEGER.map((t) => w[t]).find((x) => typeof x === 'string' && x !== '') ?? w.gebaeude ?? '');
+/** Woran eine gespeicherte Aussage hängt: an ihrem Träger (Schicht, Aufbau, Bauteil, Raum, Wohnung, Geschoss, Gebäudeteil) – sonst am Gebäude. */
+export const traegerVon = (w: Record<string, unknown>): string => String((typeof w.traeger === 'string' && w.traeger) || w.gebaeude || '');
+/** Die Bedingung einer Annahme, wie sie gespeichert ist: „wenn“ als Liste [[Eigenschaft, Wert] …] – und zurück. Unlesbares ist keine Bedingung. */
+export const wennText = (wenn: { eigenschaft: string; wert: Wert }[] | undefined): string => (wenn?.length ? JSON.stringify(wenn.map((b) => [b.eigenschaft, b.wert])) : '');
+function wennAus(text: unknown): { eigenschaft: string; wert: Wert }[] {
+  if (typeof text !== 'string' || !text) return [];
+  try { const l = JSON.parse(text) as unknown; return Array.isArray(l) ? l.flatMap((b) => (Array.isArray(b) && typeof b[0] === 'string' && ['string', 'number', 'boolean'].includes(typeof b[1]) ? [{ eigenschaft: b[0], wert: b[1] as Wert }] : [])) : []; }
+  catch { return []; }
+}
 
 /** Aus den gespeicherten Zeilen (Objekt „angabe“) die Aussagen für die Rechnung: eine Zahl oder ein Wort je Zeile, Stufe und Quelle aus
- *  ihrem Beleg. Eine Angabe, deren Beleg es nicht (mehr) gibt, zählt nicht – ohne Beleg hat sie keine Stufe. */
+ *  ihrem Beleg. Eine Aussage, deren Beleg es nicht (mehr) gibt, zählt nicht – ohne Beleg hat sie keine Stufe. */
 export function aussagenAusZeilen(zeilen: { id: string; werte: Record<string, unknown> }[], belege: Map<string, BelegDaten>): Aussage[] {
   return zeilen.flatMap(({ id, werte: w }): Aussage[] => {
     const wert = typeof w.zahl === 'number' ? w.zahl : typeof w.wort === 'string' && w.wort !== '' ? w.wort : null;
     const beleg = belege.get(String(w.beleg ?? '')), element = traegerVon(w);
     if (wert == null || !element || !w.eigenschaft || !beleg) return [];
+    const wenn = wennAus(w.wenn), sonst = typeof w.sonst === 'string' && w.sonst !== '' ? (typeof wert === 'number' ? Number(w.sonst) : w.sonst) : undefined;
     return [{ id, element, eigenschaft: String(w.eigenschaft), wert, stufe: beleg.stufe, quelle: beleg.quelle, zustand: String(w.zustand) in ZUSTAENDE ? (w.zustand as Zustand) : 'bestand',
-      ...(typeof w.seit === 'number' ? { seit: w.seit } : {}), ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(beleg.vonKi ? { vonKi: true } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
+      ...(typeof w.seit === 'number' ? { seit: w.seit } : {}), ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(wenn.length ? { wenn } : {}), ...(sonst !== undefined ? { sonst } : {}),
+      ...(beleg.vonKi ? { vonKi: true } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
   });
 }

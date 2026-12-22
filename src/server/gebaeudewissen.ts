@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto';
 import { abgleich, type Vorhanden } from '../kern/abgleich';
 import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
-import { TRAEGER } from '../module/gebaeudemodell/wissenmodell';
 import { belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
 import { GW, sollAus } from '../module/gebaeudewissen/generator';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
@@ -67,8 +66,8 @@ export async function katalogdatenLesen(c: Pick<Verbindung, 'query'>): Promise<{
  */
 export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version: string): Promise<Befehl[]> {
   const lies = async (sql: string, werte: unknown[]) => (await c.query(sql, werte)).rows as Zeile[];
-  // Angaben, die für das ganze Gebäude gelten (ohne Träger) – die an einem einzelnen Bauteil oder Raum führt der Generator noch nicht
-  const aussagen = await lies(`select * from o_angabe where version = $1 and not geloescht and ${TRAEGER.map((t) => `${t} is null`).join(' and ')}`, [version]);
+  // Aussagen, die für das ganze Gebäude gelten (ohne Träger) – die an einem einzelnen Bauteil oder Raum führt der Generator noch nicht
+  const aussagen = await lies('select * from o_angabe where version = $1 and not geloescht and traeger is null', [version]);
   const mitAngaben = [...new Set(aussagen.map((z) => String(z.gebaeude)))];
   const huellen = mitAngaben.length ? await lies('select id, projekt, to_jsonb(g) as gebaeude from o_gebaeude g where id = any($1) and version = $2 and not geloescht order by id', [mitAngaben, version]) : [];
   const istBauteile = await lies('select * from o_bauteil where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);

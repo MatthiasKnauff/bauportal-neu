@@ -5,7 +5,6 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Werte } from '../kern/modell';
 import { euro0 } from '../kern/werttext';
-import { TRAEGER } from '../module/gebaeudemodell/wissenmodell';
 import { STUFE, belegeAusZeilen, type Stufe } from '../module/gebaeudewissen/aussagen';
 import type { Bestandsbauart } from '../module/gebaeudewissen/bestand';
 import { BAUALTER, bauzeit, type Region } from '../module/gebaeudewissen/haeufigkeiten';
@@ -40,7 +39,7 @@ export function Gebaeudewissen(p: Mitte) {
   // Was bekannt und entschieden ist, steht als Angabe am Gebäude (ohne Träger: gilt für das ganze Haus) – die Ansicht liest es von dort und schreibt es dorthin
   const version = () => String(p.fest().version ?? '');
   const hid = () => gebaeude()?.id ?? 'gebaeude';
-  const gespeichert = createMemo(() => { const g = gebaeude(); return g ? lebendeMit('angabe', 'gebaeude', g.id).filter((z) => !TRAEGER.some((t) => z.werte[t])) : []; });
+  const gespeichert = createMemo(() => { const g = gebaeude(); return g ? lebendeMit('angabe', 'gebaeude', g.id).filter((z) => !z.werte.traeger) : []; });
   const belegZeilen = createMemo(() => { const g = gebaeude(); return g ? lebendeMit('beleg', 'projekt', String(g.werte.projekt ?? '')) : []; });
   const belege = createMemo(() => belegeAusZeilen(belegZeilen()));
   const eigene = (eig: string, zustand = 'bestand') => gespeichert().find((z) => z.werte.eigenschaft === eig && z.werte.zustand === zustand);

@@ -3,7 +3,9 @@
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { gebaeudemodell, kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
-import type { Werte } from '../kern/modell';
+import { Eingabefehler, type Werte } from '../kern/modell';
+import { BAUSTEINE } from '../module/gebaeudemodell/wissenmodell';
+import { tabelle } from './db';
 import { randomUUID } from 'node:crypto';
 import { Ablehnung, regelAnmelden } from './protokoll';
 import type { Befehl } from '../kern/befehl';
@@ -42,13 +44,42 @@ const RAUMBUCH_FELDER = ['boden', 'wand', 'decke', 'fliesen', 'flaeche', 'hoehe'
 export function gebaeudemodellRegelnAnmelden(): void {
   // Beleg je Wert: Der Kern trägt nur die Kennung – hier steht, was sie bedeutet. Ein Beleg an einem Wert des Gebäudemodells muss ein Beleg
   // desselben Projekts sein (sonst zeigte ein Wert auf nichts oder auf die Unterlagen eines anderen Bauherrn).
+  const belegPruefen = async (c: Pick<PoolClient, 'query'>, beleg: unknown, projekt: unknown) => {
+    const da = (await c.query('select projekt from o_beleg where id = $1 and not geloescht', [beleg])).rows[0] as { projekt: string } | undefined;
+    if (!da) throw new Ablehnung('Den Beleg gibt es nicht (mehr)');
+    if (projekt && da.projekt !== projekt) throw new Ablehnung('Der Beleg gehört zu einem anderen Projekt');
+  };
   for (const m of gebaeudemodell.objekte) regelAnmelden(m.name, 'beleg', {
+    async vor(c, b, vorher, werte) { if (b.beleg) await belegPruefen(c, b.beleg, werte?.projekt ?? vorher?.projekt); },
+  });
+  // Aussagen und Beziehungen (der Speicher, aus dem das Gebäude errechnet wird): Ihr Beleg ist ein Beleg desselben Projekts, und woran sie
+  // hängen, gibt es in derselben Version. Eine Aussage sagt genau einen Wert: eine Zahl oder ein Wort.
+  const BAUSTEIN_NAMEN = new Set([...BAUSTEINE.map((o) => o.wert), 'gebaeude', 'baustoff']);
+  const bausteinPruefen = async (c: Pick<PoolClient, 'query'>, art: unknown, id: unknown, version: unknown, was: string) => {
+    if (!id && !art) return false;
+    if (!id || typeof art !== 'string' || !BAUSTEIN_NAMEN.has(art)) throw new Ablehnung(`${was}: Baustein und seine Art gehören zusammen`);
+    const da = (await c.query(`select ${art === 'baustoff' ? 'null' : 'version'} as version from ${tabelle(art)} where id = $1 and not geloescht`, [id])).rows[0] as { version: string | null } | undefined;
+    if (!da) throw new Ablehnung(`${was}: Den Baustein gibt es nicht (mehr)`);
+    if (da.version && da.version !== version) throw new Ablehnung(`${was}: Der Baustein gehört zu einer anderen Version`);
+    return true;
+  };
+  for (const objekt of ['angabe', 'beziehung']) regelAnmelden(objekt, 'speicher', {
     async vor(c, b, vorher, werte) {
-      if (!b.beleg) return;
-      const da = (await c.query('select projekt from o_beleg where id = $1 and not geloescht', [b.beleg])).rows[0] as { projekt: string } | undefined;
-      if (!da) throw new Ablehnung('Den Beleg gibt es nicht (mehr)');
-      const projekt = werte?.projekt ?? vorher?.projekt;
-      if (projekt && da.projekt !== projekt) throw new Ablehnung('Der Beleg gehört zu einem anderen Projekt');
+      if (b.art !== 'anlegen' && b.art !== 'aendern') return;
+      const w = { ...vorher, ...werte }, neu = (...felder: string[]) => b.art === 'anlegen' || felder.some((k) => k in (werte ?? {}));
+      if (neu('beleg')) await belegPruefen(c, w.beleg, w.projekt);
+      if (objekt === 'angabe') {
+        if (neu('zahl', 'wort') && (w.zahl == null) === (w.wort == null || w.wort === '')) throw new Eingabefehler({ wort: 'Eine Aussage sagt genau einen Wert: eine Zahl oder ein Wort' });
+        if (neu('traeger', 'traeger_art')) await bausteinPruefen(c, w.traeger_art, w.traeger, w.version, 'Gilt für');
+        return;
+      }
+      if (neu('von', 'von_art')) await bausteinPruefen(c, w.von_art, w.von, w.version, 'Von');
+      if (neu('nach', 'nach_art', 'gegen', 'art')) {
+        const nach = await bausteinPruefen(c, w.nach_art, w.nach, w.version, 'Nach');
+        if (w.gegen && w.art !== 'grenzt_an') throw new Eingabefehler({ gegen: 'Außenluft, Erdreich und Nachbar gibt es nur bei „grenzt an“' });
+        if (nach === !!w.gegen) throw new Eingabefehler({ nach_art: 'Eine Beziehung braucht ihr anderes Ende: einen Baustein – oder bei „grenzt an“, woran außerhalb des Modells' });
+        if (nach && w.nach === w.von) throw new Eingabefehler({ nach_art: 'Ein Baustein steht nicht in Beziehung zu sich selbst' });
+      }
     },
   });
   // Raumbuch: ändert sich an einem Raum, was die Bauteile aus dem Raumbuch bestimmt (oder der Name eines Aufbaus), werden sie nachgeführt

@@ -22,7 +22,7 @@ const GRUPPE_AB = 4;
 export function ketteVon(q: KettenQuelle, start: Ref): { knoten: Knoten[]; unter: (ids: string[]) => Set<string>; objektVon: (id: string) => string; startKey: string; ordnen: (ids: Set<string>) => string[] } {
   const byId = new Map<string, { objekt: string; z: Eintrag }>();
   for (const m of q.modelle) for (const z of q.zeilen(m.name)) byId.set(z.id, { objekt: m.name, z });
-  const elternFelder = (objekt: string) => q.modelle.find((m) => m.name === objekt)?.felder.filter((f) => f.art === 'verweis' && f.eltern).map((f) => f.name) ?? [];
+  const elternFelder = (objekt: string) => q.modelle.find((m) => m.name === objekt)?.felder.filter((f) => (f.art === 'verweis' || f.art === 'baustein') && f.eltern).map((f) => f.name) ?? [];
   // Kinder je Eintrag: aus den Verweisen mit „eltern“ und der Stellschraube
   const kinder = new Map<string, Ref[]>();
   const dazu = (oben: string, r: Ref) => { const l = kinder.get(oben) ?? kinder.set(oben, []).get(oben)!; if (!l.some((x) => x.id === r.id)) l.push(r); };
