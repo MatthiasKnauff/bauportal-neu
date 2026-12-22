@@ -3,6 +3,7 @@
 import type { Beipackzettel } from '../../kern/modul';
 import type { Feld, ObjektModell } from '../../kern/modell';
 import { PROJEKTARBEIT } from '../../kern/rechte';
+import { WISSEN_OBJEKTE } from './wissenmodell';
 
 // Das Gebäudemodell: Gebäude → Geschosse → Räume und Bauteile.
 // Es darf ungenau beginnen oder leer bleiben. Jeder Wert trägt seine Herkunft (von Hand, aus IFC, geschätzt …) –
@@ -303,7 +304,7 @@ export const gebaeudemodell: Beipackzettel = {
   version: '0.1.0',
   beschreibung: 'Der Kern: Gebäude, Geschosse, Räume und Bauteile eines Projekts – mit Herkunft je Wert, in Versionen.',
   braucht: ['projekte', 'kataloge'],
-  objekte: [gebaeude, gebaeudeteil, geschoss, raum, aufbau, aufbauSchicht, bauteil],
+  objekte: [gebaeude, gebaeudeteil, geschoss, raum, aufbau, aufbauSchicht, bauteil, ...WISSEN_OBJEKTE],
   ansichten: [
     { id: 'gebaeude', titel: 'Gebäude', abschnitt: 'Gebäude', zeichen: 'gebaeude', objekt: 'gebaeude', brauchtProjekt: true },
     { id: 'geschosse', titel: 'Geschosse', abschnitt: 'Gebäude', zeichen: 'liste', objekt: 'geschoss', baum: ['gebaeude'], brauchtProjekt: true },

@@ -223,6 +223,9 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
     await c.query('begin');
     await c.query('select pg_advisory_xact_lock($1)', [SPERRE_SCHEMA]);
     await c.query(`do $$ begin create role bp_nutzer nologin; exception when duplicate_object then null; end $$`);
+    // PostGIS für das Gebäudewissen (22.12.2026): einschalten, wo das Abbild der Datenbank es mitbringt (Testserver; Produktion nach Freigabe) –
+    // wo nicht, bleiben die Umrisse gespeichert und es wird nichts daraus abgeleitet (server/gebaeudewissen.ts)
+    if ((await c.query("select 1 from pg_available_extensions where name = 'postgis'")).rows.length) await c.query('create extension if not exists postgis');
     await c.query(`
       create table if not exists kern_meta (schluessel text primary key, wert text not null);
       -- Zeiten (wie bisher „Puls“): je Person und Minute, woran sie in der Plattform gearbeitet hat – nur für die eigenen Vorschläge, nach 60 Tagen weg

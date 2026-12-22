@@ -1,27 +1,27 @@
 // Gebäudewissen (Versuch, 22.12.2026): der Durchstich des neuen Gebäudemodells zum Ansehen – die Außenwände eines Gebäudes als
 // Aussagen mit Beleg, mehrere plausible Gebäude zugleich, Bandbreiten für U-Wert, Kosten und Dauer, Rückfragen nach Wirkung und
 // der LV-Entwurf mit Schranke. Rechnung: module/gebaeudewissen (ohne KI). Größe aus der Schätzung des Assistenten, Preise und Zeitansätze aus den
-// Baudaten (Positionsdatenbank, nach Nummer). Noch ohne Speichern: was hier gewählt wird, gilt nur, solange die Ansicht offen ist.
+// Baudaten (Positionsdatenbank, nach Nummer). Was hier gewählt wird, steht als Aussage an der Hülle des Gebäudes (Objekte wissen_element, wissen_aussage) – mit Rückgängig.
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Werte } from '../kern/modell';
 import { euro0 } from '../kern/werttext';
 import { schaetzen } from '../module/gebaeudemodell/schaetzung';
-import { STUFE, type Aussage, type Stufe } from '../module/gebaeudewissen/aussagen';
+import { STUFE, aussagenAusZeilen, type Aussage, type Stufe } from '../module/gebaeudewissen/aussagen';
 import { QUELLE, vorwissenAussenwand, type Region } from '../module/gebaeudewissen/haeufigkeiten';
 import { GUENSTIGSTES, PREIS_QUELLE } from '../module/gebaeudewissen/preisstreuung';
 import { STOFFE } from '../module/gebaeudewissen/stoffe';
 import { durchstich, type Element, type Katalog, type Preis } from '../module/gebaeudewissen/wand';
 import type { Mitte } from './baukasten/anpassung';
 import { Wahl } from './fensterbau';
-import { lebendeMit } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebendeMit } from './unterbau/abgleich';
 import { rufOhneUhr } from './unterbau/api';
 import { vomServer } from './unterbau/vomserver';
 
 const STAERKEN = [0, 12, 14, 16, 18, 20, 24];
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
-const NAME: Record<string, string> = { bauart: 'Bauart der Außenwand', gedaemmt: 'Schon gedämmt?', daemmung_cm: 'Dämmstärke im Bestand', dicke_cm: 'Wanddicke', laenge: 'Länge (abgewickelt)', hoehe: 'Höhe', oeffnungen_m2: 'Öffnungen', fensterbank_m: 'Fensterbänke' };
+const NAME: Record<string, string> = { baujahr: 'Baujahr', landesteil: 'Landesteil', bauart: 'Bauart der Außenwand', gedaemmt: 'Schon gedämmt?', daemmung_cm: 'Dämmstärke im Bestand', dicke_cm: 'Wanddicke', laenge: 'Länge (abgewickelt)', hoehe: 'Höhe', oeffnungen_m2: 'Öffnungen', fensterbank_m: 'Fensterbänke' };
 const EINHEIT: Record<string, string> = { laenge: 'm', hoehe: 'm', oeffnungen_m2: 'm²', fensterbank_m: 'm', dicke_cm: 'cm', daemmung_cm: 'cm' };
-const WERT: Record<string, string> = { einschalig: 'einschalig', zweischalig: 'zweischalig', fachwerk: 'Fachwerk', holz: 'Holzbau', platte: 'Platte / Betonfertigteile', sonst: 'Sonstiges', ja: 'ja', nein: 'nein' };
+const WERT: Record<string, string> = { nord: 'Nord (auch NRW)', sued: 'Süd', ost: 'Ost', einschalig: 'einschalig', zweischalig: 'zweischalig', fachwerk: 'Fachwerk', holz: 'Holzbau', platte: 'Platte / Betonfertigteile', sonst: 'Sonstiges', ja: 'ja', nein: 'nein' };
 
 // Die Positionen der Baudaten, mit denen der Versuch rechnet (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit, WDVS je Stärke
 const GERUEST = '001.01.001.02001', BANK_SCHMAL = '022.03.001.01001', BANK_BREIT = '022.03.001.02001';
@@ -34,8 +34,28 @@ const GENAU: Record<string, string> = { A: 'Standard', B: 'üblich', C: 'stark a
 
 export function Gebaeudewissen(p: Mitte) {
   const gebaeude = () => lebendeMit('gebaeude', 'version', String(p.fest().version ?? ''))[0];
-  const [baujahr, setBaujahr] = createSignal('1969–1978'), [region, setRegion] = createSignal<Region>('nord');
-  const [bauart, setBauart] = createSignal(''), [gedaemmt, setGedaemmt] = createSignal(''), [ziel, setZiel] = createSignal('16'), [zweck, setZweck] = createSignal<'kosten' | 'u'>('kosten');
+  const [zweck, setZweck] = createSignal<'kosten' | 'u'>('kosten');
+  // Was bekannt und entschieden ist, steht als Aussage an der Hülle – die Ansicht liest es von dort und schreibt es dorthin
+  const version = () => String(p.fest().version ?? '');
+  const huelle = () => { const g = gebaeude(); return g ? lebendeMit('wissen_element', 'version', version()).find((e) => e.werte.art === 'huelle' && e.werte.gebaeude === g.id) : undefined; };
+  const hid = () => huelle()?.id ?? 'huelle';
+  const gespeichert = createMemo(() => { const h = huelle(); return h ? lebendeMit('wissen_aussage', 'element', h.id) : []; });
+  const eigene = (eig: string, zustand = 'bestand') => gespeichert().find((z) => z.werte.eigenschaft === eig && z.werte.zustand === zustand);
+  const wort = (eig: string) => String(eigene(eig)?.werte.wort ?? '');
+  const baujahr = () => wort('baujahr'), region = () => (wort('landesteil') || 'nord') as Region, bauart = () => wort('bauart'), gedaemmt = () => wort('gedaemmt');
+  const ziel = () => String(Number(eigene('daemmung_cm', 'ziel')?.werte.zahl ?? 0));
+  /** Eine Antwort setzen (leer: zurück auf „unbekannt“) – die bisherige Aussage dazu geht, die neue kommt, als ein Schritt. */
+  function setze(eig: string, wert: string | number, o: { zustand?: 'ziel'; stufe: Stufe; methode: string; quelle: string; titel: string }): void {
+    const g = gebaeude(); if (!g) return;
+    const h = huelle(), hId = h?.id ?? crypto.randomUUID(), z = { projekt: g.werte.projekt ?? null, version: version() }, alt = eigene(eig, o.zustand ?? 'bestand');
+    ausfuehrenMehrere([
+      ...(h ? [] : [{ objekt: 'wissen_element', art: 'anlegen' as const, objektId: hId, werte: { ...z, gebaeude: g.id, art: 'huelle', name: 'Hülle' } }]),
+      ...(alt ? [{ objekt: 'wissen_aussage', art: 'loeschen' as const, objektId: alt.id }] : []),
+      ...(wert === '' ? [] : [{ objekt: 'wissen_aussage', art: 'anlegen' as const, objektId: crypto.randomUUID(), werte: { ...z, element: hId, eigenschaft: eig,
+        ...(typeof wert === 'number' ? { zahl: wert, einheit: 'cm' } : { wort: wert }), zustand: o.zustand ?? 'bestand', stufe: o.stufe, methode: o.methode, quelle: o.quelle } }]),
+    ], o.titel);
+  }
+  const vorOrt = (eig: string, titel: string) => (w: string) => setze(eig, w, { stufe: 'A', methode: 'gemessen', quelle: 'vor Ort festgestellt', titel });
   const JAHR: Record<string, number> = { 'bis 1948': 1940, '1949–1957': 1955, '1958–1968': 1965, '1969–1978': 1975, '1979–1994': 1990, 'ab 1995': 2000 };
 
   // Preise und Zeitansätze aus den Baudaten – eine Abfrage nach Nummern
@@ -76,15 +96,14 @@ export function Gebaeudewissen(p: Mitte) {
     });
     if (!waende.length) return null;
     return {
-      elemente: [{ id: 'huelle', art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: 'aussenwand', teilVon: 'huelle', name: `Außenwand ${w.name}` }))],
+      elemente: [{ id: hid(), art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: 'aussenwand', teilVon: hid(), name: `Außenwand ${w.name}` }))],
       aussagen: [
         ...waende.flatMap((w) => [a(w.id, 'laenge', runde(w.brutto / w.hoehe), 'C', schaetz), a(w.id, 'hoehe', w.hoehe, 'C', schaetz),
           a(w.id, 'oeffnungen_m2', runde(w.fenster), 'C', schaetz), a(w.id, 'fensterbank_m', runde(w.fenster / 1.3), 'C', 'Fensterfläche ÷ 1,30 m Höhe')]),
-        a('huelle', 'dicke_cm', 30, 'D', 'übliche Dicke, nicht geprüft'),
-        ...vorwissenAussenwand('huelle', JAHR[baujahr()]!, region()),
-        ...(bauart() ? [a('huelle', 'bauart', bauart(), 'A', 'vor Ort festgestellt')] : []),
-        ...(gedaemmt() ? [a('huelle', 'gedaemmt', gedaemmt(), 'A', 'vor Ort festgestellt')] : []),
-        a('huelle', 'daemmung_cm', Number(ziel()), 'B', 'Entscheidung', 'ziel'),
+        a(hid(), 'dicke_cm', 30, 'D', 'übliche Dicke, nicht geprüft'),
+        ...(baujahr() ? vorwissenAussenwand(hid(), JAHR[baujahr()]!, region()) : []),
+        ...aussagenAusZeilen(gespeichert()),
+        ...(eigene('daemmung_cm', 'ziel') ? [] : [a(hid(), 'daemmung_cm', 0, 'D', 'noch keine Maßnahme gewählt', 'ziel')]),
       ],
     };
   });
@@ -95,17 +114,17 @@ export function Gebaeudewissen(p: Mitte) {
   return (
     <div class="gw">
       <Show when={gebaeude()} fallback={<p class="still-text">Noch kein Gebäude in dieser Version – erst unter „Gebäude“ eines anlegen.</p>}>
-        <p class="still-text klein-text">Versuch zum neuen Gebäudemodell: Außenwände dämmen, einmal durch alle Ebenen. Nichts hiervon wird gespeichert.</p>
+        <p class="still-text klein-text">Versuch zum neuen Gebäudemodell: Außenwände dämmen, einmal durch alle Ebenen. Was du anklickst, wird als Aussage am Gebäude gespeichert (Rückgängig wie überall).</p>
         <section class="gw-kasten"><h4>Was über das Haus bekannt ist</h4>
-          <Wahl titel="Baujahr" werte={Object.keys(JAHR).map((j): [string, string] => [j, j])} wert={baujahr()} onWert={setBaujahr} />
-          <Wahl titel="Landesteil" werte={[['nord', 'Nord (auch NRW)'], ['sued', 'Süd'], ['ost', 'Ost']]} wert={region()} onWert={setRegion} />
-          <Wahl titel="Bauart der Außenwand" werte={[['', 'unbekannt'], ['einschalig', 'einschalig'], ['zweischalig', 'zweischalig']]} wert={bauart()} onWert={setBauart} />
-          <Wahl titel="Schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={gedaemmt()} onWert={setGedaemmt} />
+          <Wahl titel="Baujahr" werte={Object.keys(JAHR).map((j): [string, string] => [j, j])} wert={baujahr()} onWert={(w) => setze('baujahr', w, { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal', titel: 'Baujahr setzen' })} />
+          <Wahl titel="Landesteil" werte={[['nord', 'Nord (auch NRW)'], ['sued', 'Süd'], ['ost', 'Ost']]} wert={region()} onWert={(w) => setze('landesteil', w, { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal', titel: 'Landesteil setzen' })} />
+          <Wahl titel="Bauart der Außenwand" werte={[['', 'unbekannt'], ['einschalig', 'einschalig'], ['zweischalig', 'zweischalig']]} wert={bauart()} onWert={vorOrt('bauart', 'Bauart der Außenwand setzen')} />
+          <Wahl titel="Schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={gedaemmt()} onWert={vorOrt('gedaemmt', 'Dämmung im Bestand setzen')} />
         </section>
         <section class="gw-kasten"><h4>Maßnahme</h4>
-          <Wahl titel="Neue Dämmung (EPS 032)" werte={STAERKEN.map((cm): [string, string] => [String(cm), cm ? `${cm} cm` : 'keine'])} wert={ziel()} onWert={setZiel} />
+          <Wahl titel="Neue Dämmung (EPS 032)" werte={STAERKEN.map((cm): [string, string] => [String(cm), cm ? `${cm} cm` : 'keine'])} wert={ziel()} onWert={(w) => setze('daemmung_cm', Number(w) > 0 ? Number(w) : '', { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Neue Dämmung wählen' })} />
         </section>
-        <Show when={d()} fallback={<p class="still-text">{aussagen() ? (preise.loading ? 'Preise aus den Baudaten werden geholt …' : !preise()?.vorhanden ? 'Auf diesem Server ist die Positionsdatenbank nicht eingespielt (Verwaltung → Updates → Positionsdatenbank → Einspielen) – ohne sie rechnet der Versuch nicht.' : `In der Positionsdatenbank fehlen die Nummern ${preise()!.fehlen.join(', ')} – ohne Gerüst, Fensterbank und Rückbau rechnet der Versuch nicht.`) : 'Dem Gebäude fehlen Angaben zur Größe (Wohnfläche und Geschosse).'}</p>}>{(e) => (<>
+        <Show when={d()} fallback={<p class="still-text">{!baujahr() ? 'Bitte zuerst das Baujahr wählen – daraus kommen die Häufigkeiten für Bauart und Dämmung.' : aussagen() ? (preise.loading ? 'Preise aus den Baudaten werden geholt …' : !preise()?.vorhanden ? 'Auf diesem Server ist die Positionsdatenbank nicht eingespielt (Verwaltung → Updates → Positionsdatenbank → Einspielen) – ohne sie rechnet der Versuch nicht.' : `In der Positionsdatenbank fehlen die Nummern ${preise()!.fehlen.join(', ')} – ohne Gerüst, Fensterbank und Rückbau rechnet der Versuch nicht.`) : 'Dem Gebäude fehlen Angaben zur Größe (Wohnfläche und Geschosse).'}</p>}>{(e) => (<>
           <section class="gw-kasten"><h4>Ergebnis <span class="still-text klein-text">{e().varianten} plausible Gebäude durchgerechnet · Spanne = 10 bis 90 %</span></h4>
             <div class="gw-zahlen">
               <div><span class="still-text klein-text">U-Wert heute</span><b>{spanne(e().uBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>

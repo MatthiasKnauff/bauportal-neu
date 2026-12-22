@@ -16,7 +16,11 @@ if (!(s.gebaeude ?? []).some((x) => x.werte.version === v.id && !x.geloescht))
 await a.reload(); await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click(); await a.waitForTimeout(1200);
-await a.getByText('Wissen (Versuch)').click(); await a.locator('.gw-zahlen').waitFor({ timeout: 15000 }).catch(() => {});
+await a.getByText('Wissen (Versuch)').click(); await a.locator('.gw').waitFor({ timeout: 15000 });
+const wahl = async (zeile, name) => { await a.locator('.gw .fb-zeile').filter({ hasText: zeile }).getByRole('radio', { name, exact: true }).click(); await a.waitForTimeout(400); };
+ok(/Bitte zuerst das Baujahr wählen/.test(await a.locator('.gw').innerText()), 'ohne Baujahr keine Rechnung');
+await wahl('Baujahr', '1969–1978'); await wahl('Neue Dämmung', '16 cm');
+await a.locator('.gw-zahlen').waitFor({ timeout: 15000 }).catch(() => {});
 const text = async () => (await a.locator('.gw').innerText()).replace(/\s+/g, ' ');
 let t = await text();
 ok(/U-Wert heute [\d,]+ bis [\d,]+/.test(t), 'U-Wert heute als Spanne'); ok(/Kosten netto [\d.]+ € bis [\d.]+ €/.test(t), 'Kosten als Spanne');
@@ -24,11 +28,18 @@ ok(/Preis am Markt: [\d.]+ € bis [\d.]+ €/.test(t), 'Spanne aus gemessenen A
 ok(/plausible Gebäude durchgerechnet/.test(t) && /Bauart der Außenwand macht die Spanne um [\d.]+ € enger/.test(t), 'Rückfragen nach Wirkung');
 ok(/nur Entwurf – noch nicht ausschreibungsreif/.test(t) && /WDVS EPS 032, 16 cm/.test(t) && /Genauigkeit B/.test(t), 'LV-Entwurf mit Schranke');
 const vorher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
-await a.locator('.gw .fb-zeile').filter({ hasText: 'Schon gedämmt?' }).getByRole('radio', { name: 'nein' }).click(); await a.waitForTimeout(300);
-await a.locator('.gw .fb-zeile').filter({ hasText: 'Bauart der Außenwand' }).getByRole('radio', { name: 'einschalig' }).click(); await a.waitForTimeout(300);
+await wahl('Schon gedämmt?', 'nein'); await wahl('Bauart der Außenwand', 'einschalig');
 t = await text(); const nachher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
 ok(/WDVS EPS 032, 16 cm, Altputz/.test(t), 'einschalig und ungedämmt: Position auf Altputz');
 ok(nachher < vorher && nachher === 1, `nach zwei Antworten bleibt ein Gebäude (${vorher} → ${nachher})`);
 ok(/U-Wert heute [\d,]+ W/.test(t), 'U-Wert heute jetzt ein Wert');
 await a.screenshot({ path: '/tmp/pruef/gebaeudewissen.png', fullPage: false });
+// gespeichert: als Aussagen an der Hülle – nach dem Neuladen steht alles wieder da; Rückgängig nimmt die letzte Antwort zurück
+await a.waitForTimeout(1500);
+const o = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const meine = (o.wissen_aussage ?? []).filter((x) => !x.geloescht && x.werte.version === v.id);
+ok((o.wissen_element ?? []).filter((x) => x.werte.art === 'huelle' && x.werte.version === v.id).length === 1 && meine.length === 4, `eine Hülle, vier Aussagen gespeichert (${meine.length})`);
+ok(meine.some((x) => x.werte.eigenschaft === 'bauart' && x.werte.wort === 'einschalig' && x.werte.stufe === 'A') && meine.some((x) => x.werte.eigenschaft === 'daemmung_cm' && Number(x.werte.zahl) === 16 && x.werte.zustand === 'ziel'), 'Bauart (A) und Ziel-Dämmung stehen als Aussagen da');
+await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {});
+ok(await a.locator('.gw .fb-zeile').filter({ hasText: 'Bauart der Außenwand' }).getByRole('radio', { name: 'einschalig', exact: true }).getAttribute('aria-checked') === 'true', 'nach dem Neuladen: Bauart steht noch da');
 ok(fehler.length === 0, 'keine Fehler in der Seite ' + fehler.join(' | ')); await br.close();

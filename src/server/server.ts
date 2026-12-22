@@ -37,6 +37,7 @@ import { Ablehnung, befehlAusfuehren, befehleSeit, schnappschuss, stand } from '
 import * as anm from './anmeldung';
 import { versionKopieren, versionsregelnAnmelden } from './versionen';
 import { gebaeudemodellRegelnAnmelden } from './gebaeudemodell';
+import { gebaeudewissenRegelnAnmelden } from './gebaeudewissen';
 import { waermeschutzRegelnAnmelden } from './waermeschutz';
 import { Dienstfehler, ablageRouten } from './ablage';
 import { ifcRouten } from './ifc';
@@ -142,6 +143,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   regelAnmelden('buero', 'projektnummer', { nach: async (_c, b) => { const w = (b as { werte?: Record<string, unknown> }).werte; if (w && 'projektnummer' in w) projektnummerVerwenden(w.projektnummer === true); return []; } });
   versionsregelnAnmelden(register);
   gebaeudemodellRegelnAnmelden();
+  gebaeudewissenRegelnAnmelden();
   waermeschutzRegelnAnmelden();
   erinnerungsregelnAnmelden();
   besprechungsregelnAnmelden();

@@ -82,3 +82,13 @@ export function prueffaelle(alle: Aussage[], zustand: Zustand = 'bestand'): { el
   }
   return aus;
 }
+
+/** Aus den gespeicherten Zeilen (Objekt „wissen_aussage“) die Aussagen für die Rechnung: eine Zahl oder ein Wort je Zeile. */
+export function aussagenAusZeilen(zeilen: { id: string; werte: Record<string, unknown> }[]): Aussage[] {
+  return zeilen.flatMap(({ id, werte: w }): Aussage[] => {
+    const wert = typeof w.zahl === 'number' ? w.zahl : typeof w.wort === 'string' && w.wort !== '' ? w.wort : null;
+    if (wert == null || !w.element || !w.eigenschaft || !['A', 'B', 'C', 'D'].includes(String(w.stufe))) return [];
+    return [{ id, element: String(w.element), eigenschaft: String(w.eigenschaft), wert, stufe: w.stufe as Stufe, quelle: String(w.quelle ?? ''), zustand: w.zustand === 'ziel' ? 'ziel' : 'bestand',
+      ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(w.von_ki === true ? { vonKi: true } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
+  });
+}
