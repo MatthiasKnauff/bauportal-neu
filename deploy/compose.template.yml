@@ -90,7 +90,10 @@ services:
       TZ: Europe/Berlin
 
   db:
-    image: postgres:18-alpine
+    # Testserver: PostgreSQL 18 mit PostGIS (Entscheidung 22.12.2026, für das Gebäudewissen) – gleiche Hauptversion und gleiche Basis (Alpine) wie
+    # das bisherige Image, der Datenbestand passt unverändert. Produktion bleibt beim bisherigen Image, bis Matthias sie freigibt
+    # (.github/scripts/deploy-branch.sh setzt das Image je Server).
+    image: __DB_IMAGE__
     container_name: ${INSTANZ:-__NAME__}-db
     restart: unless-stopped
     # Umzug der Volumes (Wunsch 05.12.2026: alles heißt bauportal bzw. bauportal-test): beim ersten Start mit den neuen Volumes holt
