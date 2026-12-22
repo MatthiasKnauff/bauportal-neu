@@ -212,6 +212,16 @@
       "quelle": "Baustoff-Datenbank des bisherigen Bauportals (App Wärmeschutz, Stand 2026-11-12): DIN 4108-4:2020-11, DIN EN ISO 10456, DIN EN ISO 6946 und Herstellerangaben",
       "datei": "baustoffe/baustoffe-1.json",
       "sha256": "052a8e3b26198e6b1da39c251d9e2219201e7d520dce789d16897e75aae9a46a"
+    },
+    {
+      "id": "bestandsaufbauten",
+      "titel": "Bestandsaufbauten nach Baualter",
+      "beschreibung": "6 Bauarten der Außenwand mit ihren Schichten und Varianten je Bauzeit (Baustoff, Dicke, amtlicher Pauschalwert) – daraus rechnet das Gebäudewissen den Bestand. Dach, Decken und Fenster folgen.",
+      "version": 1,
+      "stand": "2026-12",
+      "quelle": "Bekanntmachung Datenaufnahme Wohngebäudebestand 8.10.2020, Tabelle 2 (amtliche Pauschalwerte); IWU, Deutsche Wohngebäudetypologie 2015 (Beispielgebäude, Bauweisen je Baualtersklasse); Baustoffwerte aus dem Katalog „Baustoffe (Wärmeschutz)“. Zusammenstellung GK3, 22.12.2026 – die Varianten einer Bauzeit ohne Häufigkeit, die Dicken als übliche Maße.",
+      "datei": "bestandsaufbauten/bestandsaufbauten-1.json",
+      "sha256": "2165c52705dc11b2b894f732df6d16ea93c355dedacbccbee810f140056420c2"
     }
   ]
 }
