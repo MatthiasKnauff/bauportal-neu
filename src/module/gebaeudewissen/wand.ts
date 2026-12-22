@@ -43,6 +43,8 @@ export interface Katalog {
 }
 export interface Teilelement { element: string; art: 'rueckbau' | 'daemmung' | 'geruest' | 'fensterbank' | 'decke' | 'dach'; menge: number; einheit: string; preis: Preis; leit?: boolean /* ihre Menge ist die Menge des Arbeitsschritts */ }
 export interface Schritt { name: string; menge: number; tage: number }
+/** Eine Leistung je m² Wand: Position mit Preis und Menge je m² (Faktor der Vorlage). */
+interface JeM2 { art: 'daemmung' | 'rueckbau'; faktor: number; preis: Preis; leit?: boolean }
 export interface WandErgebnis { flaeche: number; uBestand: number; uZiel: number; flaecheDecke: number; uDeckeBestand: number | null; uDeckeZiel: number | null; flaecheDach: number; uDachBestand: number | null; uDachZiel: number | null; teile: Teilelement[]; kosten: { von: number; mittel: number; bis: number }; schritte: Schritt[]; tage: number }
 
 const EIGEN_WAND = ['laenge', 'hoehe', 'oeffnungen_m2', 'fensterbank_m'];
@@ -148,6 +150,24 @@ export function huelleRegeln(h: string, k: Katalog): Regel<unknown>[] {
       text: 'Ziel: der Bestand ohne ein altes WDVS, dazu die Schichten der WDVS-Vorlage aus dem Katalog in der gewählten Stärke' },
     { ziel: hn('u_ziel'), aus: [hn('lagen_ziel')], rechne: (v) => u(v[hn('lagen_ziel')] as Wandlage[]), text: 'U-Wert des Ziel-Aufbaus nach DIN EN ISO 6946' },
     { ziel: hn('vergleich'), aus: [hn('lagen'), hn('lagen_ziel')], rechne: (v) => vergleicheLagen(lagen(v), v[hn('lagen_ziel')] as Wandlage[]), text: 'Unterschied zwischen Bestand und Ziel, Schicht für Schicht: bleibt, neu, ersetzt, entfällt' },
+    // Was je m² Wand zu leisten ist, ist für alle Wände der Hülle gleich – es wird einmal bestimmt, die Wände nehmen es mit ihrer Fläche mal.
+    // null: nicht rechenbar (eine Position fehlt in den Baudaten, oder keine Rückbau-Variante fasst eine Schicht, die geht)
+    { ziel: hn('je_m2'), aus: [hn('lagen'), hn('vergleich')], rechne: (v): JeM2[] | null => {
+      const vgl = v[hn('vergleich')] as Bauteilvergleich, bestand = lagen(v);
+      if (vgl.bauteil === 'bleibt') return [];
+      let fehlt = false;
+      const aus = (teile: Position[], art: 'daemmung' | 'rueckbau', leit: boolean): JeM2[] => teile.flatMap(([code, faktor], i) => {
+        const p = k.preis(code);
+        if (!p) { fehlt = true; return []; }
+        return [{ art, faktor, preis: p, ...(leit && i === 0 ? { leit: true } : {}) }];
+      });
+      // Rückbau: jede Schicht des Bestands, die nicht bleibt, über ihre Schichtart mit der Rückbau-Vorlage
+      const ab = rueckbauDerLagen(k, vgl.schichten.filter((x) => x.aenderung === 'entfaellt' || x.aenderung === 'ersetzt' || x.aenderung === 'erneuert').flatMap((x) => bestand.filter((l) => l.id === x.id)));
+      if (!ab) return null;
+      const neu = vgl.schichten.flatMap((x) => aus(x.leisten, 'daemmung', x.id.startsWith('wdvs:') && /dämm/i.test(x.schicht)));
+      const alle = [...aus(ab, 'rueckbau', true), ...neu];
+      return fehlt ? null : alle;
+    }, text: 'je m² Wand: Rückbau der Schichten, die gehen (Rückbau-Vorlage), und die Positionen der neuen Schichten (WDVS-Vorlage), mit ihren Preisen aus den Baudaten' },
   ];
 }
 
@@ -212,26 +232,14 @@ export function wandRegeln(w: string, h: string, k: Katalog, dachwand = false): 
         }, text: 'Giebel über dem Drempel + Drempel ringsum, aus Dachform, Neigung und Drempelhöhe' }
       : { ziel: n('brutto'), aus: [n('laenge'), n('hoehe')], rechne: (v) => z(v[n('laenge')]) * z(v[n('hoehe')]), text: 'Länge × Höhe' },
     { ziel: n('flaeche'), aus: [n('brutto'), n('oeffnungen_m2')], rechne: (v) => Math.max(0, z(v[n('brutto')]) - z(v[n('oeffnungen_m2')])), text: 'Bruttofläche − Öffnungen' },
-    { ziel: n('teile'), aus: [n('flaeche'), n('brutto'), n('fensterbank_m'), hn('ziel_daemmung_cm'), hn('lagen'), hn('vergleich')], rechne: (v): Teilelement[] | null => {
+    { ziel: n('teile'), aus: [n('flaeche'), n('brutto'), n('fensterbank_m'), hn('ziel_daemmung_cm'), hn('vergleich'), hn('je_m2')], rechne: (v): Teilelement[] => {
       const vgl = v[hn('vergleich')] as Bauteilvergleich, cm = z(v[hn('ziel_daemmung_cm')]), flaeche = z(v[n('flaeche')]), fb = z(v[n('fensterbank_m')]);
       if (vgl.bauteil === 'bleibt') return [];
-      // Positionen je m² Wand: die Menge ist Fläche × Faktor der Vorlage; fehlt eine Position in den Baudaten, ist die Wand nicht rechenbar
-      let fehlt = false;
-      const aus = (teile: Position[], art: 'daemmung' | 'rueckbau', leit: boolean): Teilelement[] => teile.flatMap(([code, faktor], i) => {
-        const p = k.preis(code);
-        if (!p) { fehlt = true; return []; }
-        return [{ element: w, art, menge: flaeche * faktor, einheit: p.einheit, preis: p, ...(leit && i === 0 ? { leit: true } : {}) }];
-      });
-      // Rückbau: jede Schicht des Bestands, die nicht bleibt, über ihre Schichtart mit der Rückbau-Vorlage
-      const bestand = v[hn('lagen')] as Wandlage[];
-      const ab = rueckbauDerLagen(k, vgl.schichten.filter((x) => x.aenderung === 'entfaellt' || x.aenderung === 'ersetzt' || x.aenderung === 'erneuert').flatMap((x) => bestand.filter((l) => l.id === x.id)));
-      if (!ab) return null;
-      const neu = vgl.schichten.flatMap((x) => aus(x.leisten, 'daemmung', x.id.startsWith('wdvs:') && /dämm/i.test(x.schicht)));
-      const teile = [...aus(ab, 'rueckbau', true), ...neu,
+      // Positionen je m² Wand (an der Hülle bestimmt): die Menge ist Nettofläche × Faktor der Vorlage
+      return [...(v[hn('je_m2')] as JeM2[]).map((x): Teilelement => ({ element: w, art: x.art, menge: flaeche * x.faktor, einheit: x.preis.einheit, preis: x.preis, ...(x.leit ? { leit: true } : {}) })),
         { element: w, art: 'geruest' as const, menge: z(v[n('brutto')]), einheit: 'm2', preis: k.geruest },
         ...(fb > 0 ? [{ element: w, art: 'fensterbank' as const, menge: fb, einheit: 'm', preis: k.fensterbank(cm) }] : [])];
-      return fehlt ? null : teile;
-    }, text: 'Teilelemente aus dem Vergleich: Rückbau eines alten WDVS (Rückbau-Vorlage), die neuen Schichten mit ihren Positionen je m² Nettofläche (WDVS-Vorlage), Gerüst auf der Bruttofläche, Fensterbänke nach Länge' },
+    }, text: 'Teilelemente der Wand: was je m² zu leisten ist (Rückbau und neue Schichten, an der Hülle bestimmt) mal Nettofläche, Gerüst auf der Bruttofläche, Fensterbänke nach Länge' },
   ];
 }
 
@@ -370,8 +378,13 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     // woran die Möglichkeiten einer Eigenschaft hängen, gehört dazu – auch wenn das Ergebnis nicht unmittelbar daran hängt
     for (let i = 0; i < eigen.length; i++) for (const n of eigen[i]!.nach?.von ?? []) { const p = offen.find((o) => o.name === n); if (p && !eigen.includes(p)) eigen.push(p); }
     const vs = varianten(eigen, grenze, fest);
-    // eine Eigenschaft, die es in einem Zustand nicht gibt, wird dort ausdrücklich leer – sonst bliebe der Wert des vorigen Zustands stehen
-    const zustaende = vs.flatMap((v) => { for (const o of eigen) netz.setze(o.name, v.werte[o.name]); const t = rechneBereich(bereich); return t ? [{ v, t }] : []; });
+    // Gerechnet wird in einer Reihenfolge, in der sich von Zustand zu Zustand möglichst wenig ändert (nach den Werten geordnet, die erste
+    // Eigenschaft zuletzt) – das Netz rechnet dann nur neu, was an der Änderung hängt. Eine Eigenschaft, die es in einem Zustand nicht gibt,
+    // wird dort ausdrücklich leer – sonst bliebe der Wert des vorigen Zustands stehen.
+    const lage = vs.map((v, i) => ({ i, schluessel: eigen.map((o) => String(v.werte[o.name])).join('\u0000') })).sort((x, y) => (x.schluessel < y.schluessel ? -1 : x.schluessel > y.schluessel ? 1 : 0));
+    const ergebnis: (Teil | null)[] = [];
+    for (const { i } of lage) { for (const o of eigen) netz.setze(o.name, vs[i]!.werte[o.name]); ergebnis[i] = rechneBereich(bereich); }
+    const zustaende = vs.flatMap((v, i) => (ergebnis[i] ? [{ v, t: ergebnis[i]! }] : []));
     // abgedeckt ist nur, was sich rechnen ließ – ein Zustand ohne Ergebnis fehlt in der Spanne und wird als Lücke gemeldet
     return { bereich, eigen, zustaende, abgedeckt: Math.min(1, zustaende.reduce((s, z) => s + z.v.gewicht, 0)), ohne: vs.reduce((s, v) => s + v.gewicht, 0) - zustaende.reduce((s, z) => s + z.v.gewicht, 0) };
   });

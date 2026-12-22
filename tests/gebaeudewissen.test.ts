@@ -9,6 +9,7 @@ import { GEWERK, streuungPosition } from '../src/module/gebaeudewissen/preisstre
 import { dach } from '../src/module/gebaeudewissen/dach';
 import { durchstich, type Element, type Katalog, type Preis } from '../src/module/gebaeudewissen/wand';
 import { bestandLesen, vorwissenBestand, wandUrsprung } from '../src/module/gebaeudewissen/bestand';
+import { STOFFE } from '../src/module/gebaeudewissen/stoffe';
 import { ausVorlage, vorlageLesen, type VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
 import { rueckbauAus } from '../src/module/gebaeudewissen/vergleich';
 
@@ -186,7 +187,7 @@ test('Durchstich: ein Haus von 1975 in NRW – aus wenigen Aussagen entstehen U-
   assert.equal(durchstich(elemente, aussagen, katalog, {}, 'u').rueckfragen[0]!.name, 'h.gedaemmt');
   // Herkunft und Folgen: der U-Wert beruht auf Bauart und Dämmung; die Dämmstärke wirkt auf U-Wert und Teilelemente
   assert.ok(d.herkunft('h.u_ziel').aussagen.includes('h.bauart'));
-  assert.deepEqual(d.folgen('h.ziel_daemmung_cm').sort(), ['h.lagen_ziel', 'h.u_ziel', 'h.vergleich', 'w1.teile', 'w2.teile']);
+  assert.deepEqual(d.folgen('h.ziel_daemmung_cm').sort(), ['h.je_m2', 'h.lagen_ziel', 'h.u_ziel', 'h.vergleich', 'w1.teile', 'w2.teile']);
 });
 
 test('Durchstich: 18 statt 16 cm – Dämmposition und Fensterbank wechseln; mit Belegen fällt die Schranke; ohne Entscheidung bleibt sie', () => {
@@ -542,4 +543,28 @@ test('Baukasten: Schichten des Bestands haben keine Positionen, nennen aber Dick
   assert.deepEqual(schichten, [{ material: 'Außenputz: Außenputz 2 cm', dicke: 2, baustoff: 'id-aussenputz', reihe: 1 }, { material: 'Mauerwerk: Hohlblock 30 cm', dicke: 30, baustoff: 'id-hb', reihe: 2 }, { material: 'Innenputz: Innenputz 1,5 cm', dicke: 1.5, baustoff: 'id-innenputz', reihe: 3 }]);
   // wie bisher: eine Option ohne Positionen und ohne eigene Angaben („ohne …“) fällt weg
   assert.equal(ausVorlage({ code: 'X', einheit: 'm²' }, vorlageWdvs, [0, 0, 0]).schichten.length, 1);
+});
+
+test('Rechenwerte des Programms: Wand, Dach und oberste Decke finden jeden Stoff, den ihre Regeln selbst vergeben – gedämmt wie ungedämmt, für jedes Verfahren', () => {
+  // wie in der Ansicht: die festen Rechenwerte (STOFFE), dazu die Baustoffe, die die Bestandsaufbauten nennen. Ein Zugriff auf einen
+  // Stoff, den es nicht gibt, bricht hier ab – auch wenn sein Ergebnis gerade nicht gebraucht würde (am 22.12.2026 fehlte die Luftschicht
+  // des ungedämmten Dachs, nachdem die Wand sie nicht mehr brauchte)
+  const stoffe: Record<string, ReturnType<typeof stoff>> = { vz: stoff('Vollziegel', 0.81), hb: stoff('Hohlblock', 0.5), ks: stoff('Kalksand-Lochstein', 0.56), verblender: stoff('Verblender', 0.96), ...STOFFE };
+  const streng = new Proxy(stoffe, { get: (ziel, name) => { if (typeof name === 'string' && !(name in ziel)) throw new Error(`Rechenwert „${name}“ fehlt`); return ziel[name as string]; } });
+  const P = (code: string, mittel: number) => ({ code, kurz: code, einheit: 'm2', von: mittel * 0.8, mittel, bis: mittel * 1.3, jeTag: 40 });
+  const k: Katalog = { ...katalogFuer('1958–1968'), stoffe: streng, deckendaemmung: (cm) => P(`OGD${cm}`, 40),
+    dach: { innen: { cm: 16, rueckbau: P('RBI', 20), bekleidung: P('BEK', 104), dampfbremse: P('DB', 18) }, aussen: { cm: 14, fang: P('FANG', 32), rueckbau: P('RBA', 36), daemmung: P('PIR', 88), konterlattung: P('KL', 7), lattung: P('DL', 12.5), eindeckung: P('ZIEGEL', 57) } },
+    leistungen: { ...katalog.leistungen, deckendaemmung: { schluessel: 'd', name: 'Oberste Geschossdecke dämmen', leistungswert: 80 } } };
+  const el: Element[] = [{ id: 'h', art: 'huelle', name: 'Hülle' }, { id: 'w', art: 'aussenwand', teilVon: 'h', name: 'Wand' }, { id: 'dw', art: 'dachwand', teilVon: 'h', name: 'Dachgeschoss' },
+    { id: 'd', art: 'dach', teilVon: 'h', name: 'Dach' }, { id: 'o', art: 'decke_oben', teilVon: 'h', name: 'Oberste Decke' }];
+  const grund = [...wandmasse, ...['dw', 'd', 'o'].flatMap((e) => [belegt(`${e}l`, e, 'haus_laenge', 10), belegt(`${e}b`, e, 'haus_breite', 8)]), belegt('dwo', 'dw', 'oeffnungen_m2', 4), belegt('dwf', 'dw', 'fensterbank_m', 3),
+    belegt('f', 'h', 'dachform', 'sattel'), belegt('n', 'h', 'dachneigung', 40), ...vorwissenDrempel('h', 1963), ...vorwissenAussenwand('h', 1963, 'nord'), ...vorwissenDach('h', 1963), ...vorwissenObersteDecke('h', 1963),
+    belegt('z', 'h', 'daemmung_cm', 16, 'ziel'), belegt('zo', 'h', 'ogd_daemmung_cm', 24, 'ziel')];
+  for (const wie of ['keine', 'innen', 'aussen']) {
+    const d = durchstich(el, [...grund, belegt('v', 'h', 'dach_verfahren', wie, 'ziel')], k, {}, 'kosten', 256);
+    assert.ok(d.kosten && d.kosten.mitte > 0 && d.varianten > 100, `${wie}: ${JSON.stringify(d.kosten)} ${d.luecken.join('; ')}`);
+    for (const u of [d.uBestand, d.uZiel, d.uDachBestand, d.uDachZiel, d.uDeckeBestand, d.uDeckeZiel]) assert.ok(u && u.von > 0 && Number.isFinite(u.bis), wie);
+    // Holzbau, Platte und Sonstiges kennt dieser Testkatalog nicht – nur das fehlt in der Spanne
+    assert.ok(d.luecken.every((l) => /Bestandsaufbauten/.test(l)), d.luecken.join('; '));
+  }
 });
