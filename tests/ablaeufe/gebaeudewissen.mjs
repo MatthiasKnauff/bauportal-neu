@@ -21,12 +21,13 @@ const text = async () => (await a.locator('.gw').innerText()).replace(/\s+/g, ' 
 let t = await text();
 ok(/U-Wert heute [\d,]+ bis [\d,]+/.test(t), 'U-Wert heute als Spanne'); ok(/Kosten netto [\d.]+ € bis [\d.]+ €/.test(t), 'Kosten als Spanne');
 ok(/Preis am Markt: [\d.]+ € bis [\d.]+ €/.test(t), 'Spanne aus gemessenen Angeboten');
-ok(/plausible Gebäude durchgerechnet/.test(t) && /Bauart der Außenwand .*enger|Schon gedämmt\? .*enger/.test(t), 'Rückfragen nach Wirkung');
+ok(/plausible Gebäude durchgerechnet/.test(t) && /Bauart der Außenwand macht die Spanne um [\d.]+ € enger/.test(t), 'Rückfragen nach Wirkung');
 ok(/nur Entwurf – noch nicht ausschreibungsreif/.test(t) && /WDVS EPS 032, 16 cm/.test(t) && /Genauigkeit B/.test(t), 'LV-Entwurf mit Schranke');
 const vorher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
 await a.locator('.gw .fb-zeile').filter({ hasText: 'Schon gedämmt?' }).getByRole('radio', { name: 'nein' }).click(); await a.waitForTimeout(300);
 await a.locator('.gw .fb-zeile').filter({ hasText: 'Bauart der Außenwand' }).getByRole('radio', { name: 'einschalig' }).click(); await a.waitForTimeout(300);
 t = await text(); const nachher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
+ok(/WDVS EPS 032, 16 cm, Altputz/.test(t), 'einschalig und ungedämmt: Position auf Altputz');
 ok(nachher < vorher && nachher === 1, `nach zwei Antworten bleibt ein Gebäude (${vorher} → ${nachher})`);
 ok(/U-Wert heute [\d,]+ W/.test(t), 'U-Wert heute jetzt ein Wert');
 await a.screenshot({ path: '/tmp/pruef/gebaeudewissen.png', fullPage: false });

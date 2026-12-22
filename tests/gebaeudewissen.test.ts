@@ -85,10 +85,11 @@ const stoff = (name: string, lambda: number | null, mehr = {}) => ({ name, lambd
 const katalog: Katalog = {
   stoffe: { innenputz: stoff('Innenputz', 0.7), mauerwerk: stoff('Mauerwerk', 0.68), luft: stoff('Luftschicht', null, { luft: true }), verblender: stoff('Verblender', 0.96),
     daemmung_alt: stoff('Dämmung alt', 0.04), daemmung_neu: stoff('EPS 032', 0.032), aussenputz: stoff('Außenputz', 0.87) },
-  wdvs: (cm) => (cm > 0 ? { code: `WDVS${cm}`, kurz: `WDVS EPS 032, ${cm} cm`, einheit: 'm2', von: 80 + cm, mittel: 100 + 1.5 * cm, bis: 130 + 2 * cm } : null),
+  wdvs: (cm, altputz) => (cm > 0 ? { code: `WDVS${cm}${altputz ? 'A' : ''}`, kurz: `WDVS EPS 032, ${cm} cm${altputz ? ', Altputz' : ''}`, einheit: 'm2', von: 80 + cm, mittel: 100 + 1.5 * cm + (altputz ? 14 : 0), bis: 130 + 2 * cm } : null),
+  rueckbau: (cm) => (cm > 0 ? { code: 'RB', kurz: 'Rückbau WDVS', einheit: 'm2', von: 23, mittel: 30, bis: 40 } : null),
   geruest: { code: 'GER', kurz: 'Fassadengerüst', einheit: 'm2', von: 10, mittel: 12, bis: 14 },
   fensterbank: (cm) => (cm >= 18 ? { code: 'FB400', kurz: 'Fensterbank bis 400 mm', einheit: 'm', von: 100, mittel: 118, bis: 141 } : { code: 'FB300', kurz: 'Fensterbank bis 300 mm', einheit: 'm', von: 74, mittel: 87, bis: 104 }),
-  leistungen: { geruestAuf: { schluessel: 'ga', name: 'Gerüst stellen', leistungswert: 200 }, wdvs: { schluessel: 'w', name: 'Dämmung ansetzen und putzen', leistungswert: 20 },
+  leistungen: { geruestAuf: { schluessel: 'ga', name: 'Gerüst stellen', leistungswert: 200 }, rueckbau: { schluessel: 'r', name: 'Altes WDVS zurückbauen', leistungswert: 60 }, wdvs: { schluessel: 'w', name: 'Dämmung ansetzen und putzen', leistungswert: 20 },
     fensterbank: { schluessel: 'f', name: 'Fensterbänke setzen', leistungswert: 30 }, geruestAb: { schluessel: 'gb', name: 'Gerüst abbauen', leistungswert: 300 } },
   bedingungen: ['Baustelleneinrichtung', 'Anschlüsse an Bestand nach Aufwand'],
 };
@@ -104,11 +105,12 @@ test('Durchstich: ein Haus von 1975 in NRW – aus wenigen Aussagen entstehen U-
   // Bestand: gedämmt oder nicht macht einen großen Unterschied im U-Wert – das Band ist breit; nach der Maßnahme ist es eng
   assert.ok(d.uBestand!.bis > 1.0 && d.uBestand!.von < 0.6, JSON.stringify(d.uBestand));
   assert.ok(d.uZiel!.bis < 0.2 && d.uZiel!.bis - d.uZiel!.von < 0.06, JSON.stringify(d.uZiel));
-  // Mengen: 2 Wände à 12 × 5,5 − 8 = 116 m² Dämmung, 132 m² Gerüst, 12 m Fensterbank – die Kosten hängen nicht an der Bauart
+  // Mengen: 2 Wände à 12 × 5,5 − 8 = 116 m² Dämmung, 132 m² Gerüst, 12 m Fensterbank; das wahrscheinlichste Gebäude ist zweischalig und ungedämmt
   const e = d.wahrscheinlichste!;
   assert.equal(e.flaeche, 116);
   assert.deepEqual(d.lv.amBauteil.map((p) => [p.code, p.menge]), [['WDVS16', 116], ['GER', 132], ['FB300', 12]]);
-  assert.equal(e.kosten.mittel, 116 * 124 + 132 * 12 + 12 * 87); assert.equal(d.kosten!.von, d.kosten!.bis);
+  assert.equal(e.kosten.mittel, 116 * 124 + 132 * 12 + 12 * 87); // die Kosten hängen am Bestand (Altputz-Position bei einschaligem Mauerwerk, Rückbau eines vorhandenen WDVS)
+  assert.ok(d.kosten!.bis > d.kosten!.von);
   assert.ok(d.kostenVon!.mitte < d.kosten!.mitte && d.kosten!.mitte < d.kostenBis!.mitte);
   assert.deepEqual(e.schritte.map((s) => s.name), ['Gerüst stellen', 'Dämmung ansetzen und putzen', 'Fensterbänke setzen', 'Gerüst abbauen']);
   assert.ok(Math.abs(e.tage - (132 / 200 + 116 / 20 + 12 / 30 + 132 / 300)) < 1e-9);
@@ -118,8 +120,8 @@ test('Durchstich: ein Haus von 1975 in NRW – aus wenigen Aussagen entstehen U-
   // Rückfrage für den Wärmeschutz: „schon gedämmt?“ bringt am meisten
   assert.equal(durchstich(elemente, aussagen, katalog, {}, 'u').rueckfragen[0]!.name, 'h.gedaemmt');
   // Herkunft und Folgen: der U-Wert beruht auf Bauart und Dämmung; die Dämmstärke wirkt auf U-Wert und Teilelemente
-  assert.ok(d.herkunft('w1.u_ziel').aussagen.includes('h.bauart'));
-  assert.deepEqual(d.folgen('h.ziel_daemmung_cm').sort(), ['w1.teile', 'w1.u_ziel', 'w2.teile', 'w2.u_ziel']);
+  assert.ok(d.herkunft('h.u_ziel').aussagen.includes('h.bauart'));
+  assert.deepEqual(d.folgen('h.ziel_daemmung_cm').sort(), ['h.u_ziel', 'w1.teile', 'w2.teile']);
 });
 
 test('Durchstich: 18 statt 16 cm – Dämmposition und Fensterbank wechseln; mit Belegen fällt die Schranke; ohne Entscheidung bleibt sie', () => {
@@ -169,4 +171,20 @@ test('Preisstreuung: die gemessene Verteilung ist vollständig, und mit ihr wird
   // Bestand belegt: ein Gebäude, ein Kostenwert – die Spanne kommt allein vom Markt (10 % bis 90 %: −15 % bis +20 %)
   assert.equal(d.kosten!.von, d.kosten!.bis);
   assert.ok(Math.abs(d.kostenMarkt!.von / d.kosten!.mitte - 0.85) < 1e-9 && Math.abs(d.kostenMarkt!.bis / d.kosten!.mitte - 1.2) < 1e-9);
+});
+
+test('Durchstich: die Maßnahme hängt am Bestand – Altputz-Position, Rückbau eines vorhandenen WDVS, und die Rückfragen bewegen die Kosten', () => {
+  const el = [{ id: 'h', art: 'huelle' as const, name: 'Hülle' }, { id: 'w', art: 'aussenwand' as const, teilVon: 'h', name: 'Wand' }];
+  const fest = (id: string, e: string, eig: string, wert: string | number, zustand: 'bestand' | 'ziel' = 'bestand') => ({ id, element: e, eigenschaft: eig, wert, stufe: 'A' as const, quelle: 'Test', zustand });
+  const grund = [fest('l', 'w', 'laenge', 40), fest('ho', 'w', 'hoehe', 6), fest('o', 'w', 'oeffnungen_m2', 30), fest('f', 'w', 'fensterbank_m', 20), fest('d', 'h', 'dicke_cm', 30), fest('z', 'h', 'daemmung_cm', 16, 'ziel')];
+  const lauf = (bauart: string, gedaemmt: string, cm = 8) => durchstich(el, [...grund, fest('b', 'h', 'bauart', bauart), fest('g', 'h', 'gedaemmt', gedaemmt), ...(gedaemmt === 'ja' ? [fest('dc', 'h', 'daemmung_cm', cm)] : [])], katalog);
+  const roh = lauf('einschalig', 'nein'), alt = lauf('einschalig', 'ja'), zwei = lauf('zweischalig', 'ja');
+  assert.ok(roh.lv.amBauteil.some((p) => p.code === 'WDVS16A') && !roh.lv.amBauteil.some((p) => p.code === 'RB'));
+  assert.ok(alt.lv.amBauteil.some((p) => p.code === 'RB')); assert.ok(alt.kosten!.mitte > roh.kosten!.mitte); assert.ok(alt.tage!.mitte > roh.tage!.mitte);
+  // nach dem Rückbau zählt die alte Dämmung nicht mehr: gleicher U-Wert danach wie bei der ungedämmten Wand
+  assert.ok(Math.abs(alt.uZiel!.mitte - roh.uZiel!.mitte) < 1e-9); assert.ok(alt.uBestand!.mitte < roh.uBestand!.mitte);
+  // zweischalig: die Kerndämmung bleibt, kein Rückbau, die Position ohne Altputz
+  assert.ok(!zwei.lv.amBauteil.some((p) => p.code === 'RB') && zwei.lv.amBauteil.some((p) => p.code === 'WDVS16'));
+  const offen = durchstich(el, [...grund, ...vorwissenAussenwand('h', 1975, 'nord')], katalog);
+  assert.ok(offen.kosten!.bis > offen.kosten!.von); assert.ok(offen.rueckfragen.some((r) => r.gewinn > 0));
 });
