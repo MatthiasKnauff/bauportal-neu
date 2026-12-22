@@ -13,6 +13,8 @@ export const SCHICHTARTEN = {
   zwischensparrendaemmung: 'Dämmung zwischen den Sparren', daemmung: 'Dämmung', dachstuhl: 'Dachstuhl', sparren: 'Sparren',
   fenster: 'Fenster', blendrahmen: 'Blendrahmen', fensterbank_innen: 'Fensterbank innen', fensterbank_aussen: 'Fensterbank außen', rollladen: 'Rollladen', tuer: 'Tür', zarge: 'Zarge',
   schornstein: 'Schornstein',
+  // ab Fassung 3 des Bauteil-Baukastens
+  sockelleiste: 'Sockelleiste', dachflaechenfenster: 'Dachflächenfenster', sonnenschutz: 'Sonnenschutz (Raffstore, Markise)', gelaender: 'Geländer', handlauf: 'Handlauf',
 } as const;
 export type Schichtart = keyof typeof SCHICHTARTEN;
 /** Schadstoffe, zu denen der Katalog eigene Entsorgungs- und Analysevarianten führt. */
