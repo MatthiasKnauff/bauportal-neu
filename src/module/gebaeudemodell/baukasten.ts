@@ -6,7 +6,10 @@ import type { Werte } from '../../kern/modell';
 import { schichtAngaben, zeichenSchicht } from './schichtangaben';
 
 export type Teil = [string, number];
-export interface Option { k: string; t: string; teile: Teil[]; std?: boolean }
+/** Eine Option einer Schicht. Nur im Rückbau (Bauteil-Baukasten ab Fassung 2): `deckt` – Schichtarten, die der Abbruch mit abdeckt, die
+ *  Hauptschicht zuerst; `material` – wofür die Variante gilt (Abbruch: Material der Schicht, Entsorgung: der Abfall); `bis` – größte Dicke
+ *  in cm, bei `mass` „m2“ größte Fläche in m²; `schadstoff` – nur bei diesem Verdacht (Schlüssel wie gebaeudewissen/schichtarten.ts). */
+export interface Option { k: string; t: string; teile: Teil[]; std?: boolean; deckt?: string[]; material?: string; bis?: number; mass?: string; schadstoff?: string }
 export interface VorlageDaten { fest: Teil[]; schichten: { name: string; optionen: Option[] }[] }
 export interface Preis { von: number; mittel: number; bis: number; fehlt: string[] }
 type E = { id: string; werte: Werte };
@@ -14,7 +17,8 @@ type E = { id: string; werte: Werte };
 /** Schichten und Optionen einer Vorlage aus ihrem Feld „aufbau“. */
 export function vorlageLesen(json: unknown): VorlageDaten {
   const d = JSON.parse(String(json ?? '{}')) as Partial<VorlageDaten>;
-  return { fest: d.fest ?? [], schichten: (d.schichten ?? []).map((s) => ({ name: s.name, optionen: s.optionen.map((o) => ({ k: o.k ?? '', t: o.t ?? '', teile: o.teile ?? [], std: o.std })) })) };
+  return { fest: d.fest ?? [], schichten: (d.schichten ?? []).map((s) => ({ name: s.name, optionen: s.optionen.map((o) => ({ k: o.k ?? '', t: o.t ?? '', teile: o.teile ?? [], std: o.std,
+    ...(o.deckt ? { deckt: o.deckt } : {}), ...(o.material ? { material: o.material } : {}), ...(o.bis != null ? { bis: o.bis } : {}), ...(o.mass ? { mass: o.mass } : {}), ...(o.schadstoff ? { schadstoff: o.schadstoff } : {}) })) })) };
 }
 
 /** Positionen eines Aufbaus oder einer Schicht aus dem Feld „teile“ (JSON [[Code, Faktor] …]). */

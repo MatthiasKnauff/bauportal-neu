@@ -73,6 +73,8 @@ export function Gebaeudewissen(p: Mitte) {
     const vz = (await nach('bauteilvorlage', [VORLAGE_WDVS, VORLAGE_RUECKBAU])).zeilen;
     const lies = (code: string): VorlageDaten | null => { const w = vz.find((x) => x.werte.code === code)?.werte; return w ? vorlageLesen(w.aufbau) : null; };
     const wdvs = lies(VORLAGE_WDVS), rueckbauFassade = lies(VORLAGE_RUECKBAU), vorlagen = wdvs && rueckbauFassade ? { wdvs, rueckbauFassade } : null;
+    // ab Fassung 2 des Bauteil-Baukastens sagt jede Rückbau-Variante, welche Schichten sie abdeckt – ohne das findet der Rückbau seine Variante nicht
+    const veraltet = !!rueckbauFassade && !rueckbauFassade.schichten.some((s) => s.optionen.some((o) => o.deckt));
     const codes = [...new Set([GERUEST, BANK_SCHMAL, BANK_BREIT, ...(vorlagen ? [...alleCodes(vorlagen.wdvs), ...alleCodes(vorlagen.rueckbauFassade)] : []), ...Object.values(OGD), ...Object.values(DACH_INNEN), ...Object.values(DACH_AUSSEN)])];
     const { zeilen, gesamt } = await nach('katalogposition', codes);
     // nichts gefunden: fehlt die Positionsdatenbank ganz, oder fehlen nur diese Nummern?
@@ -80,7 +82,7 @@ export function Gebaeudewissen(p: Mitte) {
     const je = new Map<string, KatPos>();
     for (const { werte: w } of zeilen) { const mittel = Number(w.ep_mittel); if (mittel > 0) je.set(String(w.code), { code: String(w.code), kurz: String(w.kurz ?? ''), einheit: String(w.einheit ?? ''),
       von: Number(w.ep_von) || mittel, mittel, bis: Number(w.ep_bis) || mittel, stunden: Number(w.stunden) || 0, genauigkeit: String(w.genauigkeit ?? '') }); }
-    return { je, vorhanden, vorlagen, fehlen: [GERUEST, BANK_SCHMAL].filter((c) => !je.has(c)) };
+    return { je, vorhanden, vorlagen, veraltet, fehlen: [GERUEST, BANK_SCHMAL].filter((c) => !je.has(c)) };
   }, null);
   // die Dämmstärken, die die WDVS-Vorlage anbietet
   const staerken = createMemo(() => {
@@ -90,7 +92,7 @@ export function Gebaeudewissen(p: Mitte) {
 
   const katalog = createMemo((): Katalog | null => {
     const q = preise()?.je, vorlagen = preise()?.vorlagen, geruest = q?.get(GERUEST), schmal = q?.get(BANK_SCHMAL), breit = q?.get(BANK_BREIT);
-    if (!q || !vorlagen || !geruest || !schmal) return null;
+    if (!q || !vorlagen || preise()?.veraltet || !geruest || !schmal) return null;
     const jeTag = (stunden: number, anteil = 1) => (stunden > 0 ? (KOLONNE * STUNDEN_JE_TAG) / (stunden * anteil) : 0);
     const preis = (code: string): Preis | null => { const x = q.get(code); return x ? { ...x, jeTag: jeTag(x.stunden) || undefined } : null; };
     const mitTag = <T extends Record<string, string>>(codes: T): { [K in keyof T]: Preis } | null => {
@@ -201,7 +203,7 @@ export function Gebaeudewissen(p: Mitte) {
               onWert={(w) => setze('ogd_daemmung_cm', Number(w) > 0 ? Number(w) : '', { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Dämmung der obersten Decke wählen' })} />
           </Show>
         </section>
-        <Show when={d()} fallback={<p class="still-text">{!baujahr() ? 'Bitte zuerst das Baujahr wählen – daraus kommen die Häufigkeiten für Bauart und Dämmung.' : aussagen() ? (preise.loading ? 'Preise aus den Baudaten werden geholt …' : !preise()?.vorhanden ? 'Auf diesem Server ist die Positionsdatenbank nicht eingespielt (Verwaltung → Updates → Positionsdatenbank → Einspielen) – ohne sie rechnet der Versuch nicht.' : !preise()?.vorlagen ? `Auf diesem Server fehlen die Bauteilvorlagen ${VORLAGE_WDVS} (WDVS EPS) und ${VORLAGE_RUECKBAU} (Rückbau WDVS/Fassade) – ohne sie rechnet der Versuch die Außenwand nicht (Verwaltung → Updates).` : `In der Positionsdatenbank fehlen die Nummern ${preise()!.fehlen.join(', ')} – ohne Gerüst und Fensterbank rechnet der Versuch nicht.`) : 'Dem Gebäude fehlen Angaben zur Größe (Wohnfläche und Geschosse).'}</p>}>{(e) => (<>
+        <Show when={d()} fallback={<p class="still-text">{!baujahr() ? 'Bitte zuerst das Baujahr wählen – daraus kommen die Häufigkeiten für Bauart und Dämmung.' : aussagen() ? (preise.loading ? 'Preise aus den Baudaten werden geholt …' : !preise()?.vorhanden ? 'Auf diesem Server ist die Positionsdatenbank nicht eingespielt (Verwaltung → Updates → Positionsdatenbank → Einspielen) – ohne sie rechnet der Versuch nicht.' : preise()?.veraltet ? 'Der Bauteil-Baukasten auf diesem Server ist älter als Fassung 2 – bitte neu einspielen (Verwaltung → Updates → Bauteil-Baukasten → Einspielen). Erst ab Fassung 2 sagt jede Rückbau-Variante, welche Schichten sie abdeckt.' : !preise()?.vorlagen ? `Auf diesem Server fehlen die Bauteilvorlagen ${VORLAGE_WDVS} (WDVS EPS) und ${VORLAGE_RUECKBAU} (Rückbau WDVS/Fassade) – ohne sie rechnet der Versuch die Außenwand nicht (Verwaltung → Updates).` : `In der Positionsdatenbank fehlen die Nummern ${preise()!.fehlen.join(', ')} – ohne Gerüst und Fensterbank rechnet der Versuch nicht.`) : 'Dem Gebäude fehlen Angaben zur Größe (Wohnfläche und Geschosse).'}</p>}>{(e) => (<>
           <section class="gw-kasten"><h4>Ergebnis <span class="still-text klein-text">{e().varianten} plausible Gebäude durchgerechnet{e().abgedeckt < 0.995 ? ` (decken ${zahl(e().abgedeckt * 100)} % ab)` : ''} · Spanne = 10 bis 90 %</span></h4>
             <div class="gw-zahlen">
               <div><span class="still-text klein-text">U-Wert heute</span><b>{spanne(e().uBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
@@ -226,6 +228,7 @@ export function Gebaeudewissen(p: Mitte) {
                 Ob der Katalogpreis selbst in der Mitte der Angebote liegt, ist noch nicht geprüft. Das günstigste Angebot lag im Mittel {zahl((1 - GUENSTIGSTES) * 100)} % unter dem mittleren.</p>
             </Show>
           </section>
+          <Show when={e().luecken.length}><p class="gw-warn klein-text">Nicht alle möglichen Gebäude ließen sich rechnen ({zahl(e().nichtRechenbar * 100, 1)} % fehlen in der Spanne): {e().luecken.join('; ')}.</p></Show>
           <Show when={e().ohnePreis.length}><p class="gw-warn klein-text">In der Positionsdatenbank fehlen Nummern, die diese Rechnung braucht: {e().ohnePreis.join(', ')} – die Außenwand ist damit nicht rechenbar.</p></Show>
           <For each={e().aenderungen}>{(x) => (
             <section class="gw-kasten"><h4>Was sich ändert – {x.bauteil} <span class="still-text klein-text">von außen nach innen · wahrscheinlichstes Gebäude</span></h4>

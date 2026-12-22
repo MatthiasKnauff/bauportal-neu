@@ -7,6 +7,7 @@
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import { optionText, type Option, type Teil, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { zeichenSchicht } from '../gebaeudemodell/schichtangaben';
+import type { Schichtart } from './schichtarten';
 
 /** Eine Schicht eines Bauteils in einem Zustand. */
 export interface Lage {
@@ -23,6 +24,45 @@ export interface Lage {
   hohl?: boolean;
   /** Lässt sich einbringen, ohne die Schichten davor zu öffnen (Einblasen, Injektion) – löst kein Freilegen aus. */
   frei?: boolean;
+  /** Was für eine Schicht das ist (Schlüssel aus schichtarten.ts) – daran findet der Rückbau seine Variante im Katalog. */
+  art?: Schichtart;
+  /** Material in der Schreibweise der Rückbau-Vorlagen (eps, mineralwolle, holz …), soweit bekannt. */
+  material?: string;
+}
+
+/** Was der Rückbau von einer Lage wissen muss: Art, Material und ihr Maß (Dicke in cm, bei Fenstern die Fläche in m²). */
+export interface Rueckbaulage { art: Schichtart; material?: string; mass?: number }
+export interface Rueckbau {
+  /** Abbruch, Entsorgung und Analyse – Positionen mit Menge je Einheit des Bauteils. */
+  teile: Teil[];
+  /** Schichtarten, die der Abbruch abdeckt – die Lage selbst zuerst; die übrigen brauchen keinen eigenen Rückbau. */
+  deckt: string[];
+  variante: string;
+}
+
+/** Rückbau einer Lage aus einer Rückbau-Vorlage (Bauteil-Baukasten ab Fassung 2). Abbruch: die Variante, deren Hauptschicht (erste in
+ *  „deckt“) die Art der Lage ist, deren Material passt und die das Maß fasst – die kleinste, die reicht. Die übrigen Schichten der Vorlage
+ *  (Entsorgung, Analytik, Schutz): die Variante für das Material, sonst die im Katalog übliche. Varianten für einen Schadstoff zählen
+ *  nur bei diesem Verdacht. undefined: Die Vorlage ist für diese Schichtart nicht zuständig. null: zuständig, aber keine Variante passt. */
+export function rueckbauAus(v: VorlageDaten, lage: Rueckbaulage, verdacht: string[] = []): Rueckbau | null | undefined {
+  const erlaubt = (o: Option) => !o.schadstoff || verdacht.includes(o.schadstoff);
+  const fasst = (o: Option) => o.bis == null || lage.mass == null || lage.mass <= o.bis;
+  const kleinste = (a: Option, b: Option) => (a.bis ?? Infinity) - (b.bis ?? Infinity) || Number(!!b.schadstoff) - Number(!!a.schadstoff) || Number(!a.std) - Number(!b.std);
+  const abbruch = v.schichten.flatMap((s) => s.optionen.filter((o) => o.deckt?.[0] === lage.art));
+  if (!abbruch.length) return undefined;
+  const kennt = abbruch.some((o) => o.material === lage.material);
+  const ab = abbruch.filter((o) => erlaubt(o) && fasst(o) && (!lage.material || !kennt || o.material === lage.material)).sort(kleinste)[0];
+  if (!ab) return null;
+  const teile: Teil[] = [...v.fest, ...ab.teile];
+  for (const s of v.schichten) {
+    if (s.optionen.some((o) => o.deckt)) continue;   // Abbruch-Schichten: Es zählt nur die gewählte Variante
+    const frei = s.optionen.filter((o) => erlaubt(o) && fasst(o));
+    const wahl = frei.filter((o) => o.material && o.material === lage.material).sort(kleinste)[0] ?? frei.filter((o) => o.material && o.material === ab.material).sort(kleinste)[0]
+      ?? frei.find((o) => !o.material && o.schadstoff) ?? frei.find((o) => !o.material && o.std) ?? frei.find((o) => !o.material);
+    if (!wahl) return null;   // die Vorlage hat für dieses Material keine Entsorgung
+    teile.push(...wahl.teile);
+  }
+  return { teile, deckt: ab.deckt!, variante: optionText(ab) };
 }
 
 export type Aenderung = 'bleibt' | 'neu' | 'ersetzt' | 'entfaellt' | 'erneuert';

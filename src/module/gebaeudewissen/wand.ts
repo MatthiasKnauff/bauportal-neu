@@ -6,8 +6,8 @@
 // der WDVS-Vorlage des Katalogs, der Rückbau eines alten WDVS aus der Rückbau-Vorlage – was zu leisten ist, ist der Unterschied.
 // Reine Rechnung ohne Datenbank und ohne KI.
 import { uWert, type Schicht, type Stoff } from '../waermeschutz/physik';
-import { optionText, standardWahl, teileDerWahl, type Teil as Position, type VorlageDaten } from '../gebaeudemodell/baukasten';
-import { vergleicheLagen, type Bauteilvergleich, type Lage } from './vergleich';
+import { optionText, standardWahl, type Teil as Position, type VorlageDaten } from '../gebaeudemodell/baukasten';
+import { rueckbauAus, vergleicheLagen, type Bauteilvergleich, type Lage } from './vergleich';
 import { geltung, type Aussage, type Stufe, type Wert } from './aussagen';
 import { Netz, type Regel } from './netz';
 import { GEWERK } from './preisstreuung';
@@ -27,6 +27,8 @@ export interface Katalog {
   preis: (code: string) => Preis | null;               // Position der Baudaten nach ihrer Nummer – null, wenn es sie dort nicht gibt
   /** Bauteilvorlagen des Katalogs: WDVS (Schichten Untergrund, Dämmung, Oberfläche, Brandschutz) und Rückbau WDVS/Fassade (Fassade, Entsorgung, Analytik) */
   vorlagen: { wdvs: VorlageDaten; rueckbauFassade: VorlageDaten };
+  /** Meldet, was sich mit dem Katalog nicht rechnen lässt (eine Schicht ohne passende Rückbau-Variante) – der Durchstich sammelt es. */
+  luecke?: (text: string) => void;
   geruest: Preis; fensterbank: (cm: number) => Preis;  // die Fensterbank hängt an der Dämmstärke (Ausladung)
   dach?: DachKatalog;
   deckendaemmung?: (cm: number) => Preis | null;       // Dämmung der obersten Geschossdecke in dieser Stärke (Stoffe dazu: beton, daemmung_decke)
@@ -63,19 +65,20 @@ const komma = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
 export function wandBestand(bauart: Wert, dickeCm: number, gedaemmt: Wert, daemmCm: number): Wandlage[] {
   const m = dickeCm / 100, cm = gedaemmt === 'ja' ? daemmCm : 0;
   const lage = (id: string, name: string, text: string, stoff?: string, d?: number, mehr: Partial<Lage> = {}): Wandlage => ({ id, name, text, teile: [], schicht: true, ...(stoff ? { stoff, d } : {}), ...mehr });
-  const innen = lage('innenputz', 'Innenputz', 'Innenputz 1,5 cm', 'innenputz', 0.015);
+  const innen = lage('innenputz', 'Innenputz', 'Innenputz 1,5 cm', 'innenputz', 0.015, { art: 'innenputz' });
   if (bauart === 'zweischalig') {
     const schale = Math.max(0.115, m - 0.115 - 0.06);
-    return [lage('verblender', 'Vormauerschale', 'Verblendmauerwerk 11,5 cm', 'verblender', 0.115),
-      cm > 0 ? lage('kern', 'Kerndämmung', `Kerndämmung ${komma(cm)} cm`, 'daemmung_alt', cm / 100) : lage('kern', 'Luftschicht', 'Luftschicht 6 cm', 'luft', 0.06, { hohl: true }),
-      lage('trag', 'Innenschale', `Mauerwerk ${komma(schale * 100)} cm`, 'mauerwerk', schale), innen];
+    return [lage('verblender', 'Vormauerschale', 'Verblendmauerwerk 11,5 cm', 'verblender', 0.115, { art: 'verblender' }),
+      cm > 0 ? lage('kern', 'Kerndämmung', `Kerndämmung ${komma(cm)} cm`, 'daemmung_alt', cm / 100, { art: 'kerndaemmung' }) : lage('kern', 'Luftschicht', 'Luftschicht 6 cm', 'luft', 0.06, { hohl: true, art: 'luftschicht' }),
+      lage('trag', 'Innenschale', `Mauerwerk ${komma(schale * 100)} cm`, 'mauerwerk', schale, { art: 'mauerwerk' }), innen];
   }
   // nur bei einschaligem Mauerwerk ist eine vorhandene Dämmung ein WDVS, das vor dem neuen geht – sonst liegt sie in der Konstruktion und bleibt
   const wdvs = bauart === 'einschalig' && cm > 0;
-  return [...(wdvs ? [lage('wdvsputz', 'Oberfläche', 'Putz des vorhandenen WDVS'), lage('daemmung', 'Wärmedämmung außen', `WDVS, Dämmung ${komma(cm)} cm`, 'daemmung_alt', cm / 100)] : []),
-    lage('aussenputz', 'Außenputz', 'Außenputz 2 cm', 'aussenputz', 0.02),
-    ...(cm > 0 && !wdvs ? [lage('daemmung_vorh', 'Dämmung', `vorhandene Dämmung ${komma(cm)} cm`, 'daemmung_alt', cm / 100)] : []),
-    lage('trag', 'Tragschicht', `Mauerwerk ${komma(dickeCm)} cm`, 'mauerwerk', m), innen];
+  // das Material eines vorhandenen WDVS ist nicht erhoben – angesetzt ist EPS, der im Bestand weitaus häufigste Dämmstoff
+  return [...(wdvs ? [lage('wdvsputz', 'Oberfläche', 'Putz des vorhandenen WDVS', undefined, undefined, { art: 'wdvs_putz' }), lage('daemmung', 'Wärmedämmung außen', `WDVS, Dämmung ${komma(cm)} cm`, 'daemmung_alt', cm / 100, { art: 'wdvs_daemmung', material: 'eps' })] : []),
+    lage('aussenputz', 'Außenputz', 'Außenputz 2 cm', 'aussenputz', 0.02, { art: 'aussenputz' }),
+    ...(cm > 0 && !wdvs ? [lage('daemmung_vorh', 'Dämmung', `vorhandene Dämmung ${komma(cm)} cm`, 'daemmung_alt', cm / 100, { art: 'daemmung' })] : []),
+    lage('trag', 'Tragschicht', `Mauerwerk ${komma(dickeCm)} cm`, 'mauerwerk', m, { art: 'mauerwerk' }), innen];
 }
 
 /** Das Ziel der Wand: Bei Dämmstärke 0 bleibt sie, wie sie ist. Sonst geht ein vorhandenes WDVS, und es kommen die Schichten der
@@ -103,14 +106,15 @@ export function wandZiel(k: Katalog, bestand: Wandlage[], bauart: Wert, cm: numb
 /** Die Schichten für den U-Wert: von innen nach außen, nur was einen Stoff hat. */
 const physik = (k: Katalog, lagen: Wandlage[]): Schicht[] => lagen.filter((l) => l.stoff).reverse().map((l) => ({ stoff: k.stoffe[l.stoff!]!, d: l.d! }));
 
-/** Rückbau eines vorhandenen WDVS aus der Rückbau-Vorlage: die Variante nach der Stärke (bis 10 cm, sonst bis 20 cm), Entsorgung und
- *  Analytik wie im Katalog üblich. Der Abbruch schließt den Putz des WDVS ein. null: Die Vorlage kennt die Variante nicht. */
-function rueckbauWdvs(k: Katalog, cm: number): Position[] | null {
-  const v = k.vorlagen.rueckbauFassade, wahl = standardWahl(v), i = v.schichten.findIndex((s) => /fassade/i.test(s.name));
-  const j = i < 0 ? -1 : v.schichten[i]!.optionen.findIndex((o) => new RegExp(`WDVS EPS bis ${cm > 10 ? 20 : 10} cm`, 'i').test(optionText(o)));
-  if (j < 0) return null;
-  wahl[i] = j;
-  return teileDerWahl(v, wahl);
+/** Rückbau der Schichten, die gehen: jede über ihre Schichtart mit der Variante der Rückbau-Vorlage (Abbruch, Entsorgung, Analytik wie
+ *  im Katalog üblich). Was der Abbruch einer Schicht mit abdeckt – ein WDVS seinen Putz –, zählt nicht noch einmal. Schichten, für die
+ *  die Vorlage nicht zuständig ist, bleiben ohne Rückbau. null: zuständig, aber keine Variante fasst Material oder Dicke. */
+function rueckbauDerLagen(k: Katalog, weg: Wandlage[]): Position[] | null {
+  const funde = weg.filter((l) => l.art && !l.hohl).map((l) => ({ l, r: rueckbauAus(k.vorlagen.rueckbauFassade, { art: l.art!, ...(l.material ? { material: l.material } : {}), ...(l.d != null ? { mass: Math.round(l.d * 1000) / 10 } : {}) }) }));
+  for (const f of funde) if (f.r === null) k.luecke?.(`Rückbau „${f.l.text}“: Der Katalog hat dafür keine Variante`);
+  if (funde.some((f) => f.r === null)) return null;
+  const mit = new Set(funde.flatMap((f) => f.r?.deckt.slice(1) ?? []));
+  return funde.filter((f) => f.r && !mit.has(f.l.art!)).flatMap((f) => f.r!.teile);
 }
 
 /** Die Regeln für eine Wand. Eingänge heißen „<wand>.<eigenschaft>“; Bauart und Dämmung des Bestands stehen an der Hülle
@@ -202,9 +206,9 @@ export function wandRegeln(w: string, h: string, k: Katalog, dachwand = false): 
         if (!p) { fehlt = true; return []; }
         return [{ element: w, art, menge: flaeche * faktor, einheit: p.einheit, preis: p, ...(leit && i === 0 ? { leit: true } : {}) }];
       });
-      // Rückbau: Ein altes WDVS geht mit der Rückbau-Vorlage – ihr Abbruch schließt den Putz des WDVS ein
-      const altesWdvs = vgl.schichten.some((x) => x.id === 'daemmung' && x.aenderung === 'entfaellt') ? (v[hn('lagen')] as Wandlage[]).find((l) => l.id === 'daemmung') : undefined;
-      const ab = altesWdvs ? rueckbauWdvs(k, Math.round((altesWdvs.d ?? 0) * 1000) / 10) : [];
+      // Rückbau: jede Schicht des Bestands, die nicht bleibt, über ihre Schichtart mit der Rückbau-Vorlage
+      const bestand = v[hn('lagen')] as Wandlage[];
+      const ab = rueckbauDerLagen(k, vgl.schichten.filter((x) => x.aenderung === 'entfaellt' || x.aenderung === 'ersetzt' || x.aenderung === 'erneuert').flatMap((x) => bestand.filter((l) => l.id === x.id)));
       if (!ab) return null;
       const neu = vgl.schichten.flatMap((x) => aus(x.leisten, 'daemmung', x.id.startsWith('wdvs:') && /dämm/i.test(x.schicht)));
       const teile = [...aus(ab, 'rueckbau', true), ...neu,
@@ -244,6 +248,8 @@ export interface Durchstich {
   wahrscheinlichste: WandErgebnis | null;    // das gewichtigste Gebäude, ganz durchgerechnet
   aenderungen: { bauteil: string; vergleich: Bauteilvergleich }[];   // was sich am gewichtigsten Gebäude je Bauteil ändert, Schicht für Schicht
   ohnePreis: string[];                       // Positionen, die die Rechnung braucht, die es in den Baudaten aber nicht gibt
+  /** Was sich mit dem Katalog nicht rechnen lässt; `anteil`: Gewicht der möglichen Gebäude, die deshalb in der Spanne fehlen */
+  luecken: string[]; nichtRechenbar: number;
   lv: { amBauteil: { code: string; kurz: string; einheit: string; menge: number }[]; ohneBauteil: string[]; verbindlich: boolean; schranke: string[] };
   /** Offene Eigenschaften nach Wirkung: `anteil` der Varianz des Ergebnisses, der im Mittel wegfällt, wenn die Eigenschaft bekannt wäre; `folgen`: das mittlere Ergebnis je Antwort */
   rueckfragen: (Rueckfrage & { folgen: { wert: Wert; mittel: number }[] })[];
@@ -254,8 +260,8 @@ export interface Durchstich {
 /** Alles zusammen: Geltung je Eigenschaft bestimmen, offene Eigenschaften sammeln, die plausiblen Gebäude durchrechnen. */
 export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog, wahl: Record<string, Wert> = {}, zweck: 'kosten' | 'u' = 'kosten', grenze = 64): Durchstich {
   // was an Positionen gebraucht wird und in den Baudaten fehlt, wird mitgeschrieben – dann lässt sich sagen, woran die Rechnung hängt
-  const ohnePreis = new Set<string>(), nachNummer = k.preis;
-  k = { ...k, preis: (code) => { const p = nachNummer(code); if (!p) ohnePreis.add(code); return p; } };
+  const ohnePreis = new Set<string>(), luecken = new Set<string>(), nachNummer = k.preis;
+  k = { ...k, preis: (code) => { const p = nachNummer(code); if (!p) ohnePreis.add(code); return p; }, luecke: (text) => { luecken.add(text); } };
   const huelle = elemente.find((e) => e.art === 'huelle')!, waende = elemente.filter((e) => e.art === 'aussenwand' || e.art === 'dachwand'), decken = elemente.filter((e) => e.art === 'decke_oben'), daecher = elemente.filter((e) => e.art === 'dach');
   const fest: Record<string, Wert> = {}, offen: OffeneEigenschaft[] = [], entscheidungen: OffeneEigenschaft[] = [], fehlt: string[] = [], stufen: Record<string, Stufe> = {};
   const nimm = (el: string, eig: string, zustand: 'bestand' | 'ziel', name: string) => {
@@ -325,7 +331,8 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     }
     const vs = [...gleich.values()].sort((a, b) => b.gewicht - a.gewicht).slice(0, grenze);
     const zustaende = vs.flatMap((v) => { for (const [n, w] of Object.entries(v.werte)) netz.setze(n, w); const t = rechneBereich(bereich); return t ? [{ v, t }] : []; });
-    return { bereich, eigen, zustaende, abgedeckt: Math.min(1, vs.reduce((s, v) => s + v.gewicht, 0)) };
+    // abgedeckt ist nur, was sich rechnen ließ – ein Zustand ohne Ergebnis fehlt in der Spanne und wird als Lücke gemeldet
+    return { bereich, eigen, zustaende, abgedeckt: Math.min(1, zustaende.reduce((s, z) => s + z.v.gewicht, 0)), ohne: vs.reduce((s, v) => s + v.gewicht, 0) - zustaende.reduce((s, z) => s + z.v.gewicht, 0) };
   });
   const rechenbar = gruppen.length > 0 && gruppen.every((g) => g.zustaende.length > 0);
   const anzahl = rechenbar ? gruppen.reduce((n, g) => n * g.zustaende.length, 1) : 0, abgedeckt = rechenbar ? gruppen.reduce((a, g) => a * g.abgedeckt, 1) : 0;
@@ -387,7 +394,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     kosten: b((t) => t.kosten.mittel), kostenMarkt, kostenVon: b((t) => t.kosten.von), kostenBis: b((t) => t.kosten.bis), tage: b((t) => t.tage),
     wahrscheinlichste: beste,
     aenderungen: gruppen.flatMap((g) => { const v = g.zustaende[0]?.t.vergleich; return rechenbar && v ? [{ bauteil: 'Außenwand', vergleich: v }] : []; }),
-    ohnePreis: [...ohnePreis],
+    ohnePreis: [...ohnePreis], luecken: [...luecken], nichtRechenbar: gruppen.reduce((s, g) => s + Math.max(0, g.ohne), 0),
     lv: { amBauteil: [...positionen.values()], ohneBauteil: k.bedingungen, verbindlich: !schranke.length, schranke },
     rueckfragen: fragen,
     herkunft: (ziel) => netz.herkunft(ziel), folgen: (a) => netz.folgen(a),

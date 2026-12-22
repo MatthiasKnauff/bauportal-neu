@@ -8,6 +8,7 @@ import { GEWERK, streuungPosition } from '../src/module/gebaeudewissen/preisstre
 import { dach } from '../src/module/gebaeudewissen/dach';
 import { durchstich, type Element, type Katalog, type Preis } from '../src/module/gebaeudewissen/wand';
 import type { VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
+import { rueckbauAus } from '../src/module/gebaeudewissen/vergleich';
 
 const a = (id: string, element: string, eigenschaft: string, wert: string | number, stufe: 'A' | 'B' | 'C' | 'D', mehr: Partial<Aussage> = {}): Aussage =>
   ({ id, element, eigenschaft, wert, stufe, quelle: 'Test', zustand: 'bestand', ...mehr });
@@ -111,7 +112,8 @@ const vorlageWdvs: VorlageDaten = { fest: [], schichten: [
   { name: 'Oberfläche', optionen: [{ k: '', t: 'Silikonharzputz hell (im System)', teile: [], std: true }] },
 ] };
 const vorlageRueckbau: VorlageDaten = { fest: [], schichten: [
-  { name: 'Fassade', optionen: [{ k: '', t: 'WDVS EPS bis 10 cm', teile: [['RB', 1]] }, { k: '', t: 'WDVS EPS bis 20 cm', teile: [['RB', 1]] }] },
+  { name: 'Fassade', optionen: [{ k: '', t: 'WDVS EPS bis 10 cm', teile: [['RB', 1]], deckt: ['wdvs_daemmung', 'wdvs_putz'], material: 'eps', bis: 10 }, { k: '', t: 'WDVS EPS bis 20 cm', teile: [['RB', 1]], deckt: ['wdvs_daemmung', 'wdvs_putz'], material: 'eps', bis: 20 },
+    { k: '', t: 'WDVS EPS bis 30 cm', teile: [['RB', 1]], deckt: ['wdvs_daemmung', 'wdvs_putz'], material: 'eps', bis: 30 }] },
   { name: 'Entsorgung', optionen: [{ k: '', t: 'im Abbruch enthalten', teile: [], std: true }] },
 ] };
 const katalog: Katalog = {
@@ -326,4 +328,40 @@ test('Drempelhöhe nach Bauepoche: drei Höhen aus der Spanne, als Annahme ausge
   assert.deepEqual(werte(1890), [0, 0.25, 0.5]); assert.deepEqual(werte(1975), [0.8, 0.9, 1]); assert.deepEqual(werte(2000), [1, 1.13, 1.25]); assert.deepEqual(werte(2020), [1.25, 1.63, 2]);
   const v = vorwissenDrempel('h', 1955);
   assert.ok(v.every((x) => x.stufe === 'D' && Math.abs(x.gewicht! - 1 / 3) < 1e-9)); assert.deepEqual(v.map((x) => x.wert), [0.5, 0.65, 0.8]);
+});
+
+test('Rückbau aus dem Katalog: Die Variante findet sich über die Schichtart; was der Abbruch mit abdeckt, zählt nicht noch einmal', () => {
+  // in der Art der Rückbau-Vorlagen ab Fassung 2: Bodenaufbau mit Belag und Estrich, Entsorgung nach Material, Analyse nur bei Verdacht
+  const boden: VorlageDaten = { fest: [], schichten: [
+    { name: 'Belag', optionen: [{ k: '', t: 'Fliesenbelag', teile: [['FL', 1]], std: true, deckt: ['bodenbelag'], material: 'fliesen' }, { k: '', t: 'Parkett', teile: [['PA', 1]], deckt: ['bodenbelag'], material: 'parkett_dielen' }] },
+    { name: 'Estrich', optionen: [{ k: '', t: 'Estrich verbleibt', teile: [], std: true }, { k: '', t: 'Estrich bis 6 cm mit Dämmschicht', teile: [['E6', 1]], deckt: ['estrich', 'trennlage', 'trittschalldaemmung'], bis: 6 },
+      { k: '', t: 'Estrich bis 10 cm mit Dämmschicht', teile: [['E10', 1]], deckt: ['estrich', 'trennlage', 'trittschalldaemmung'], bis: 10 }] },
+    { name: 'Entsorgung', optionen: [{ k: '', t: 'Bauschutt', teile: [['SCHUTT', 0.12]], std: true }, { k: '', t: 'Holz', teile: [['HOLZ', 0.02]], material: 'parkett_dielen' }, { k: '', t: 'asbesthaltiger Kleber', teile: [['ASB', 0.01]], schadstoff: 'asbest' }] },
+    { name: 'Analytik', optionen: [{ k: '', t: '', teile: [], std: true }, { k: '', t: 'Asbest-Analyse', teile: [['PROBE', 0.02]], schadstoff: 'asbest' }] },
+  ] };
+  // Estrich 5 cm: die kleinste Variante, die reicht – sie deckt Trennlage und Dämmschicht mit ab; der Belag wird nicht mitgenommen
+  const e5 = rueckbauAus(boden, { art: 'estrich', mass: 5 })!;
+  assert.deepEqual(e5.teile, [['E6', 1], ['SCHUTT', 0.12]]); assert.deepEqual(e5.deckt, ['estrich', 'trennlage', 'trittschalldaemmung']);
+  assert.deepEqual(rueckbauAus(boden, { art: 'estrich', mass: 8 })!.teile, [['E10', 1], ['SCHUTT', 0.12]]);
+  // 12 cm fasst keine Variante: zuständig, aber nicht rechenbar – keine stille Näherung
+  assert.equal(rueckbauAus(boden, { art: 'estrich', mass: 12 }), null);
+  // das Material wählt Abbruch und Entsorgung
+  assert.deepEqual(rueckbauAus(boden, { art: 'bodenbelag', material: 'parkett_dielen' })!.teile, [['PA', 1], ['HOLZ', 0.02]]);
+  assert.deepEqual(rueckbauAus(boden, { art: 'bodenbelag', material: 'fliesen' })!.teile, [['FL', 1], ['SCHUTT', 0.12]]);
+  // Varianten für einen Schadstoff zählen nur bei diesem Verdacht – dann mit Entsorgung und Analyse
+  assert.deepEqual(rueckbauAus(boden, { art: 'bodenbelag', material: 'fliesen' }, ['asbest'])!.teile, [['FL', 1], ['ASB', 0.01], ['PROBE', 0.02]]);
+  // für eine Schichtart, die die Vorlage nicht kennt, ist sie nicht zuständig
+  assert.equal(rueckbauAus(boden, { art: 'deckung' }), undefined);
+});
+
+test('Durchstich: Fasst keine Rückbau-Variante das alte WDVS, fehlt dieser Fall in der Spanne und wird als Lücke gemeldet', () => {
+  const el = [{ id: 'h', art: 'huelle' as const, name: 'Hülle' }, { id: 'w', art: 'aussenwand' as const, teilVon: 'h', name: 'Wand' }];
+  const fest = (id: string, e: string, eig: string, wert: string | number, zustand: 'bestand' | 'ziel' = 'bestand') => ({ id, element: e, eigenschaft: eig, wert, stufe: 'A' as const, quelle: 'Test', zustand });
+  const grund = [fest('l', 'w', 'laenge', 40), fest('ho', 'w', 'hoehe', 6), fest('o', 'w', 'oeffnungen_m2', 30), fest('f', 'w', 'fensterbank_m', 20), fest('d', 'h', 'dicke_cm', 30), fest('z', 'h', 'daemmung_cm', 16, 'ziel'), ...vorwissenAussenwand('h', 1975, 'nord')];
+  // Katalog wie in Fassung 2 ohne „bis 30 cm“: Die Klasse „ab 22 cm“ (angesetzt mit 24 cm) lässt sich bei einschaligem Mauerwerk nicht zurückbauen
+  const ohne30: Katalog = { ...katalog, vorlagen: { ...katalog.vorlagen, rueckbauFassade: { ...vorlageRueckbau, schichten: vorlageRueckbau.schichten.map((s) => ({ ...s, optionen: s.optionen.filter((o) => o.bis !== 30) })) } } };
+  const voll = durchstich(el, grund, katalog), luecke = durchstich(el, grund, ohne30);
+  assert.equal(voll.varianten, 48); assert.deepEqual(voll.luecken, []); assert.equal(voll.nichtRechenbar, 0);
+  assert.equal(luecke.varianten, 47); assert.equal(luecke.luecken.length, 1); assert.match(luecke.luecken[0]!, /Rückbau „WDVS, Dämmung 24 cm“/);
+  assert.ok(luecke.nichtRechenbar > 0 && luecke.nichtRechenbar < 0.01); assert.ok(Math.abs(luecke.abgedeckt + luecke.nichtRechenbar - voll.abgedeckt) < 1e-9);
 });
