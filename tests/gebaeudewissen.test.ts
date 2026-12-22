@@ -1,0 +1,148 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { geltung, offene, prueffaelle, type Aussage } from '../src/module/gebaeudewissen/aussagen';
+import { regionAus, vorwissenAussenwand, vorwissenFenster } from '../src/module/gebaeudewissen/haeufigkeiten';
+import { Netz } from '../src/module/gebaeudewissen/netz';
+import { band, rueckfragen, varianten } from '../src/module/gebaeudewissen/varianten';
+import { durchstich, type Element, type Katalog } from '../src/module/gebaeudewissen/wand';
+
+const a = (id: string, element: string, eigenschaft: string, wert: string | number, stufe: 'A' | 'B' | 'C' | 'D', mehr: Partial<Aussage> = {}): Aussage =>
+  ({ id, element, eigenschaft, wert, stufe, quelle: 'Test', zustand: 'bestand', ...mehr });
+
+test('Aussagen: A vor B vor C vor D; die überholte Annahme bleibt stehen; KI zählt ungeprüft eine Stufe schwächer', () => {
+  const alle = [a('1', 'w', 'dicke_cm', 30, 'C'), a('2', 'w', 'dicke_cm', 36.5, 'A', { quelle: 'Aufmaß' })];
+  const g = geltung(alle, 'w', 'dicke_cm', 'bestand');
+  assert.equal(g.gilt!.wert, 36.5); assert.equal(g.ueberholt.length, 1); assert.equal(g.offen, null);
+  // Plan sagt 30, KI liest aus der Baubeschreibung 36,5 (Stufe B, ungeprüft → wie C): der Plan gilt; bestätigt gilt die jüngere, mit Widerspruch
+  const ki = [a('1', 'w', 'dicke_cm', 30, 'B'), a('2', 'w', 'dicke_cm', 36.5, 'B', { vonKi: true })];
+  assert.equal(geltung(ki, 'w', 'dicke_cm', 'bestand').gilt!.wert, 30);
+  ki[1]!.bestaetigt = true;
+  const w = geltung(ki, 'w', 'dicke_cm', 'bestand');
+  assert.equal(w.gilt!.wert, 36.5); assert.equal(w.widerspruch.length, 2);
+  // Das Ziel erbt den Bestand, solange nichts anderes gesagt ist
+  assert.equal(geltung(alle, 'w', 'dicke_cm', 'ziel').gilt!.wert, 36.5);
+});
+
+test('Aussagen: unbekannt (Bestand, mit Häufigkeit) ist etwas anderes als unentschieden (Ziel, ohne)', () => {
+  const alle = [...vorwissenAussenwand('h', 1975, 'nord'), a('z1', 'h', 'daemmung_cm', 16, 'D', { zustand: 'ziel' }), a('z2', 'h', 'daemmung_cm', 18, 'D', { zustand: 'ziel' })];
+  assert.equal(geltung(alle, 'h', 'bauart', 'bestand').offen, 'unbekannt');
+  assert.equal(geltung(alle, 'h', 'daemmung_cm', 'ziel').offen, 'unentschieden');
+  assert.deepEqual(offene(alle, 'bestand').map((o) => o.eigenschaft).sort(), ['bauart', 'daemmung_cm', 'gedaemmt']);
+});
+
+test('Häufigkeiten: 1975 in NRW eher zweischalig, mit rund 27 % schon gedämmt; im Süden einschalig (IWU 2018)', () => {
+  assert.equal(regionAus('NW'), 'nord'); assert.equal(regionAus('BY'), 'sued'); assert.equal(regionAus('SN'), 'ost');
+  const gew = (r: 'nord' | 'sued', eig: string, wert: string) => vorwissenAussenwand('h', 1975, r).find((x) => x.eigenschaft === eig && x.wert === wert)!.gewicht!;
+  assert.ok(gew('nord', 'bauart', 'zweischalig') > gew('nord', 'bauart', 'einschalig'));
+  assert.ok(gew('sued', 'bauart', 'einschalig') > 0.8);
+  assert.ok(Math.abs(gew('nord', 'gedaemmt', 'ja') - 0.267) < 0.001);
+  assert.ok(Math.abs(vorwissenAussenwand('h', 1930, 'nord').find((x) => x.eigenschaft === 'gedaemmt' && x.wert === 'ja')!.gewicht! - 0.407) < 0.001);
+  for (const eig of ['bauart', 'gedaemmt', 'daemmung_cm']) assert.ok(Math.abs(vorwissenAussenwand('h', 1975, 'ost').filter((x) => x.eigenschaft === eig).reduce((s, x) => s + x.gewicht!, 0) - 1) < 1e-9);
+  assert.ok(Math.abs(vorwissenFenster('f').reduce((s, x) => s + x.gewicht!, 0) - 1) < 1e-9);
+});
+
+test('Prüffall: wird eine Annahme durch einen Beleg abgelöst, steht fest, welches Gewicht der wahre Wert hatte', () => {
+  const alle = [...vorwissenAussenwand('h', 1975, 'nord'), a('m', 'h', 'bauart', 'einschalig', 'A', { quelle: 'Bauteilöffnung' })];
+  const p = prueffaelle(alle);
+  assert.equal(p.length, 1); assert.equal(p[0]!.wahr, 'einschalig'); assert.ok(Math.abs(p[0]!.gewicht - 0.374 / 0.999) < 0.001);
+});
+
+test('Netz: nur was an der geänderten Aussage hängt, rechnet neu; jede Zahl kennt ihre Herkunft', () => {
+  const n = new Netz<number>([
+    { ziel: 'flaeche', aus: ['l', 'h'], rechne: (v) => v.l! * v.h!, text: 'Länge × Höhe' },
+    { ziel: 'kosten', aus: ['flaeche', 'ep'], rechne: (v) => v.flaeche! * v.ep! },
+    { ziel: 'dach', aus: ['d'], rechne: (v) => v.d! * 2 },
+  ]);
+  n.setze('l', 10); n.setze('h', 3); n.setze('ep', 100); n.setze('d', 5);
+  assert.equal(n.lies('kosten'), 3000); assert.equal(n.lies('dach'), 10);
+  const vorher = n.gerechnet;
+  n.setze('ep', 120);
+  assert.equal(n.lies('kosten'), 3600); assert.equal(n.lies('dach'), 10);
+  assert.equal(n.gerechnet - vorher, 1);   // die Fläche und das Dach rechnen nicht noch einmal
+  assert.deepEqual(n.herkunft('kosten').aussagen.sort(), ['ep', 'h', 'l']);
+  assert.deepEqual(n.folgen('l').sort(), ['flaeche', 'kosten']);
+  assert.equal(new Netz<number>([{ ziel: 'x', aus: ['fehlt'], rechne: () => 1 }]).lies('x'), undefined);
+});
+
+test('Varianten: die gewichtigsten zuerst; eine gemeinsame Annahme zählt einmal und macht die Bandbreite ehrlich', () => {
+  const offen = [{ name: 'bauart', moeglich: [{ wert: 'a', gewicht: 0.6 }, { wert: 'b', gewicht: 0.4 }] }, { name: 'ged', moeglich: [{ wert: 'ja', gewicht: 0.25 }, { wert: 'nein', gewicht: 0.75 }] }];
+  const vs = varianten(offen);
+  assert.equal(vs.length, 4); assert.ok(Math.abs(vs.reduce((s, v) => s + v.gewicht, 0) - 1) < 1e-9);
+  assert.deepEqual(vs[0]!.werte, { bauart: 'a', ged: 'nein' });
+  assert.equal(varianten(offen, 2).length, 2);
+  // Zehn Wände, alle mit derselben unbekannten Bauart: gemeinsam gerechnet reicht das Band von 10 bis 20 –
+  // einzeln gestreut läge fast alles um 14 und die Enden kämen praktisch nie vor
+  const u = (v: { werte: Record<string, unknown> }) => 10 * (v.werte.bauart === 'a' ? 1 : 2);
+  const b = band(varianten([offen[0]!]), u)!;
+  assert.equal(b.von, 10); assert.equal(b.bis, 20);
+  const r = rueckfragen(offen, (v) => (v.werte.bauart === 'a' ? 100 : 300) + (v.werte.ged === 'ja' ? 0 : 10));
+  assert.equal(r[0]!.name, 'bauart'); assert.ok(r[0]!.gewinn > r[1]!.gewinn);
+});
+
+// Erfundene Katalogwerte für den Test (Stoffe mit üblichen Rechenwerten, Preise in der Art der Positionsdatenbank)
+const stoff = (name: string, lambda: number | null, mehr = {}) => ({ name, lambda, rho: 1000, mu: 5, c: 1000, ...mehr });
+const katalog: Katalog = {
+  stoffe: { innenputz: stoff('Innenputz', 0.7), mauerwerk: stoff('Mauerwerk', 0.68), luft: stoff('Luftschicht', null, { luft: true }), verblender: stoff('Verblender', 0.96),
+    daemmung_alt: stoff('Dämmung alt', 0.04), daemmung_neu: stoff('EPS 032', 0.032), aussenputz: stoff('Außenputz', 0.87) },
+  wdvs: (cm) => (cm > 0 ? { code: `WDVS${cm}`, kurz: `WDVS EPS 032, ${cm} cm`, einheit: 'm2', von: 80 + cm, mittel: 100 + 1.5 * cm, bis: 130 + 2 * cm } : null),
+  geruest: { code: 'GER', kurz: 'Fassadengerüst', einheit: 'm2', von: 10, mittel: 12, bis: 14 },
+  fensterbank: (cm) => (cm >= 18 ? { code: 'FB400', kurz: 'Fensterbank bis 400 mm', einheit: 'm', von: 100, mittel: 118, bis: 141 } : { code: 'FB300', kurz: 'Fensterbank bis 300 mm', einheit: 'm', von: 74, mittel: 87, bis: 104 }),
+  leistungen: { geruestAuf: { schluessel: 'ga', name: 'Gerüst stellen', leistungswert: 200 }, wdvs: { schluessel: 'w', name: 'Dämmung ansetzen und putzen', leistungswert: 20 },
+    fensterbank: { schluessel: 'f', name: 'Fensterbänke setzen', leistungswert: 30 }, geruestAb: { schluessel: 'gb', name: 'Gerüst abbauen', leistungswert: 300 } },
+  bedingungen: ['Baustelleneinrichtung', 'Anschlüsse an Bestand nach Aufwand'],
+};
+const elemente: Element[] = [{ id: 'h', art: 'huelle', name: 'Hülle' }, { id: 'w1', art: 'aussenwand', teilVon: 'h', name: 'Nord' }, { id: 'w2', art: 'aussenwand', teilVon: 'h', name: 'Süd' }];
+const mass = (w: string, l: number, stufe: 'A' | 'B' | 'C' = 'B') => [a(`${w}l`, w, 'laenge', l, stufe), a(`${w}h`, w, 'hoehe', 5.5, stufe), a(`${w}o`, w, 'oeffnungen_m2', 8, stufe), a(`${w}f`, w, 'fensterbank_m', 6, stufe)];
+
+test('Durchstich: ein Haus von 1975 in NRW – aus wenigen Aussagen entstehen U-Wert, Kosten, Dauer und LV-Entwurf als Bandbreite', () => {
+  const aussagen = [...vorwissenAussenwand('h', 1975, 'nord'), a('d', 'h', 'dicke_cm', 30, 'C'), ...mass('w1', 12), ...mass('w2', 12),
+    a('z', 'h', 'daemmung_cm', 16, 'B', { zustand: 'ziel', quelle: 'Entscheidung Bauherr' })];
+  const d = durchstich(elemente, aussagen, katalog);
+  assert.deepEqual(d.offen.map((o) => o.name).sort(), ['h.bauart', 'h.daemmung_cm', 'h.gedaemmt']);
+  assert.ok(d.varianten > 10 && d.abgedeckt > 0.95);
+  // Bestand: gedämmt oder nicht macht einen großen Unterschied im U-Wert – das Band ist breit; nach der Maßnahme ist es eng
+  assert.ok(d.uBestand!.bis > 1.0 && d.uBestand!.von < 0.6, JSON.stringify(d.uBestand));
+  assert.ok(d.uZiel!.bis < 0.2 && d.uZiel!.bis - d.uZiel!.von < 0.06, JSON.stringify(d.uZiel));
+  // Mengen: 2 Wände à 12 × 5,5 − 8 = 116 m² Dämmung, 132 m² Gerüst, 12 m Fensterbank – die Kosten hängen nicht an der Bauart
+  const e = d.wahrscheinlichste!;
+  assert.equal(e.flaeche, 116);
+  assert.deepEqual(d.lv.amBauteil.map((p) => [p.code, p.menge]), [['WDVS16', 116], ['GER', 132], ['FB300', 12]]);
+  assert.equal(e.kosten.mittel, 116 * 124 + 132 * 12 + 12 * 87); assert.equal(d.kosten!.von, d.kosten!.bis);
+  assert.ok(d.kostenVon!.mitte < d.kosten!.mitte && d.kosten!.mitte < d.kostenBis!.mitte);
+  assert.deepEqual(e.schritte.map((s) => s.name), ['Gerüst stellen', 'Dämmung ansetzen und putzen', 'Fensterbänke setzen', 'Gerüst abbauen']);
+  assert.ok(Math.abs(e.tage - (132 / 200 + 116 / 20 + 12 / 30 + 132 / 300)) < 1e-9);
+  // Schranke: solange Bauart und Dämmung nur angenommen sind, bleibt das LV ein Entwurf; was an keinem Bauteil hängt, steht getrennt
+  assert.equal(d.lv.verbindlich, false); assert.ok(d.lv.schranke.some((s) => s.startsWith('h.bauart')));
+  assert.deepEqual(d.lv.ohneBauteil, katalog.bedingungen);
+  // Rückfrage für den Wärmeschutz: „schon gedämmt?“ bringt am meisten
+  assert.equal(durchstich(elemente, aussagen, katalog, {}, 'u').rueckfragen[0]!.name, 'h.gedaemmt');
+  // Herkunft und Folgen: der U-Wert beruht auf Bauart und Dämmung; die Dämmstärke wirkt auf U-Wert und Teilelemente
+  assert.ok(d.herkunft('w1.u_ziel').aussagen.includes('h.bauart'));
+  assert.deepEqual(d.folgen('h.ziel_daemmung_cm').sort(), ['w1.teile', 'w1.u_ziel', 'w2.teile', 'w2.u_ziel']);
+});
+
+test('Durchstich: 18 statt 16 cm – Dämmposition und Fensterbank wechseln; mit Belegen fällt die Schranke; ohne Entscheidung bleibt sie', () => {
+  const beleg = [a('b', 'h', 'bauart', 'zweischalig', 'A'), a('d', 'h', 'dicke_cm', 36.5, 'A'), a('g', 'h', 'gedaemmt', 'nein', 'A'), a('dc', 'h', 'daemmung_cm', 0, 'A'), ...mass('w1', 12, 'A'), ...mass('w2', 12, 'A')];
+  const offen = [...beleg, a('z1', 'h', 'daemmung_cm', 16, 'D', { zustand: 'ziel' }), a('z2', 'h', 'daemmung_cm', 18, 'D', { zustand: 'ziel' })];
+  const d16 = durchstich(elemente, offen, katalog);
+  assert.equal(d16.entscheidungen.length, 1); assert.equal(d16.varianten, 1); assert.equal(d16.lv.verbindlich, false);
+  assert.ok(d16.lv.schranke.includes('h.ziel_daemmung_cm ist nicht entschieden'));
+  const d18 = durchstich(elemente, [...beleg, a('z', 'h', 'daemmung_cm', 18, 'B', { zustand: 'ziel' })], katalog);
+  assert.deepEqual(d18.lv.amBauteil.map((p) => p.code), ['WDVS18', 'GER', 'FB400']);
+  assert.equal(d18.lv.verbindlich, true); assert.equal(d18.uBestand!.von, d18.uBestand!.bis);
+  assert.ok(d18.uZiel!.mitte < d16.uZiel!.mitte);
+  // Ohne Maßnahme: kein Teilelement, keine Kosten, U-Wert bleibt
+  const ohne = durchstich(elemente, [...beleg, a('z', 'h', 'daemmung_cm', 0, 'B', { zustand: 'ziel' })], katalog);
+  assert.equal(ohne.lv.amBauteil.length, 0); assert.equal(ohne.uZiel!.mitte, ohne.uBestand!.mitte); assert.equal(ohne.tage!.mitte, 0);
+});
+
+test('Tempo: 40 Wände und drei offene Eigenschaften rechnen in deutlich unter 50 ms neu, wenn sich die Dämmstärke ändert', () => {
+  const viele: Element[] = [{ id: 'h', art: 'huelle', name: 'Hülle' }, ...Array.from({ length: 40 }, (_, i): Element => ({ id: `w${i}`, art: 'aussenwand', teilVon: 'h', name: `Wand ${i}` }))];
+  const aussagen = [...vorwissenAussenwand('h', 1975, 'nord'), a('d', 'h', 'dicke_cm', 30, 'C'), ...viele.slice(1).flatMap((w) => mass(w.id, 8)), a('z', 'h', 'daemmung_cm', 16, 'B', { zustand: 'ziel' })];
+  durchstich(viele, aussagen, katalog);
+  const t = performance.now();
+  const d = durchstich(viele, aussagen, katalog, { 'h.ziel_daemmung_cm': 18 });
+  const ms = performance.now() - t;
+  assert.equal(d.lv.amBauteil[0]!.code, 'WDVS18');
+  assert.ok(ms < 50, `${ms.toFixed(1)} ms`);
+});
