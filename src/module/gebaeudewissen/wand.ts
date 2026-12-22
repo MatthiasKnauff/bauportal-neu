@@ -22,6 +22,8 @@ export interface Teilelement { element: string; art: 'daemmung' | 'geruest' | 'f
 export interface Schritt { name: string; menge: number; tage: number }
 export interface WandErgebnis { flaeche: number; uBestand: number; uZiel: number; teile: Teilelement[]; kosten: { von: number; mittel: number; bis: number }; schritte: Schritt[]; tage: number }
 
+/** Eigenschaften, die es nur unter einer Bedingung gibt: Name → hängt an (Eigenschaft, Wert), sonst gilt … */
+const BEDINGT: Record<string, { von: string; wert: Wert; sonst: Wert }> = { daemmung_cm: { von: 'gedaemmt', wert: 'ja', sonst: 0 } };
 const EIGEN_WAND = ['laenge', 'hoehe', 'oeffnungen_m2', 'fensterbank_m'];
 const EIGEN_BAU = ['bauart', 'dicke_cm', 'gedaemmt', 'daemmung_cm'];
 /** Was fürs verbindliche LV belegt sein muss (Stufe A oder B) – sonst bleibt es ein Entwurf (Schranke). */
@@ -98,7 +100,12 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     else if (g.offen === 'unentschieden') entscheidungen.push(alsOffen(name, g.moeglich));
     else fehlt.push(name);
   };
-  for (const e of EIGEN_BAU) nimm(huelle.id, e, 'bestand', `${huelle.id}.${e}`);
+  for (const e of EIGEN_BAU) {
+    const name = `${huelle.id}.${e}`, b = BEDINGT[e];
+    // eine Eigenschaft, die es nur unter einer Bedingung gibt (Dämmstärke nur bei gedämmter Wand), ist sonst nicht offen
+    if (b && `${huelle.id}.${b.von}` in fest && fest[`${huelle.id}.${b.von}`] !== b.wert && !(name in wahl)) fest[name] = b.sonst;
+    else nimm(huelle.id, e, 'bestand', name);
+  }
   nimm(huelle.id, 'daemmung_cm', 'ziel', `${huelle.id}.ziel_daemmung_cm`);
   for (const w of waende) for (const e of EIGEN_WAND) nimm(w.id, e, 'bestand', `${w.id}.${e}`);
 
@@ -126,7 +133,15 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     const schritte = massnahme(teile, k), summe = (was: 'von' | 'mittel' | 'bis') => teile.reduce((s, t) => s + t.menge * t.preis[was], 0);
     return { flaeche, uBestand: ub / flaeche, uZiel: uz / flaeche, teile, kosten: { von: summe('von'), mittel: summe('mittel'), bis: summe('bis') }, schritte, tage: schritte.reduce((s, x) => s + x.tage, 0) };
   };
-  const vs = varianten(offen, grenze);
+  // Gebäude, die sich nur in einer Eigenschaft unterscheiden, die es bei ihnen gar nicht gibt, sind dasselbe Gebäude
+  const gleich = new Map<string, Variante>();
+  for (const v of varianten(offen, grenze * 4)) {   // erst zusammenlegen, dann begrenzen
+    const werte = { ...v.werte };
+    for (const [e, b] of Object.entries(BEDINGT)) { const n = `${huelle.id}.${e}`, von = `${huelle.id}.${b.von}`; if (n in werte && (von in werte ? werte[von] : fest[von]) !== b.wert) werte[n] = b.sonst; }
+    const key = namen.map((n) => String(werte[n])).join('|'), da = gleich.get(key);
+    if (da) da.gewicht += v.gewicht; else gleich.set(key, { werte, gewicht: v.gewicht });
+  }
+  const vs = [...gleich.values()].sort((a, b) => b.gewicht - a.gewicht).slice(0, grenze);
   const b = (f: (e: WandErgebnis) => number) => band(vs, (v) => { const e = rechne(v); return e ? f(e) : undefined; });
   const beste = vs.length ? rechne(vs[0]!) : null;
 

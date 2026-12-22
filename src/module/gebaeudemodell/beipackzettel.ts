@@ -308,6 +308,8 @@ export const gebaeudemodell: Beipackzettel = {
     { id: 'gebaeude', titel: 'Gebäude', abschnitt: 'Gebäude', zeichen: 'gebaeude', objekt: 'gebaeude', brauchtProjekt: true },
     { id: 'geschosse', titel: 'Geschosse', abschnitt: 'Gebäude', zeichen: 'liste', objekt: 'geschoss', baum: ['gebaeude'], brauchtProjekt: true },
     { id: 'raeume', titel: 'Räume', abschnitt: 'Gebäude', zeichen: 'kacheln', objekt: 'raum', baum: ['geschoss'], brauchtProjekt: true },
+    { id: 'wissen', titel: 'Wissen (Versuch)', abschnitt: 'Modell', zeichen: 'grundriss', objekt: 'gebaeude', brauchtProjekt: true,
+      hilfe: 'Versuch zum neuen Gebäudemodell: Außenwände dämmen – Aussagen mit Beleg, Bandbreiten für U-Wert, Kosten und Dauer, Rückfragen nach Wirkung und ein LV-Entwurf. Es wird nichts gespeichert.' },
     { id: 'modell3d', titel: '3D', abschnitt: 'Modell', zeichen: 'modell3d', objekt: 'bauteil', brauchtProjekt: true,
       hilfe: 'Das Gebäude aus dem eingelesenen Plan (IFC) in 3D.\n\nZiehen dreht, das Mausrad zoomt, mit der rechten Taste (oder Umschalt) verschieben. Ein Klick auf ein Bauteil zeigt rechts seine Karte, Strg + Klick wählt dazu. Oben Geschosse und Dach ein- und ausblenden und die Geschosse auseinanderziehen; unten färben nach Bauteilart, Lage oder Aufbau.\n\nLinks filtern (z. B. Fenster ODER Türen, NICHT Innenwände): das Modell zeigt nur, was der Filter durchlässt. „Gemeinsam bearbeiten“ ändert alle gefilterten Bauteile in einer Maske.' },
     { id: 'grundriss', titel: 'Grundriss', abschnitt: 'Modell', zeichen: 'grundriss', objekt: 'raum', brauchtProjekt: true,

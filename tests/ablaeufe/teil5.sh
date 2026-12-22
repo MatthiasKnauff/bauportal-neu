@@ -47,3 +47,4 @@ lauf; echo "kontext: $(timeout 300 node kontext.mjs 2>&1 | grep -cE "^FEHLT|Erro
 lauf; echo "dubletten: $(timeout 300 node "$(cat /tmp/pruef/bp_repo.txt)/tests/ablaeufe/dubletten.mjs" 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; timeout 400 node positionen.mjs >/dev/null 2>&1; echo "baudatenfav: $(timeout 300 node baudatenfav.mjs 2>&1 | grep -cE "^FEHLT|Error")"
 lauf; timeout 300 node ava.mjs >/dev/null 2>&1; timeout 400 node positionen.mjs >/dev/null 2>&1; echo "schaetzpreis: $(timeout 300 node schaetzpreis.mjs 2>&1 | grep -cE "^FEHLT|Error")"
+lauf; timeout 400 node positionen.mjs >/dev/null 2>&1; echo "gebaeudewissen: $(timeout 300 node gebaeudewissen.mjs 2>&1 | grep -cE "^FEHLT|Error")"

@@ -146,3 +146,14 @@ test('Tempo: 40 Wände und drei offene Eigenschaften rechnen in deutlich unter 5
   assert.equal(d.lv.amBauteil[0]!.code, 'WDVS18');
   assert.ok(ms < 50, `${ms.toFixed(1)} ms`);
 });
+
+test('Durchstich: die Dämmstärke im Bestand ist nur offen, wenn die Wand gedämmt sein kann', () => {
+  const el = [{ id: 'h', art: 'huelle' as const, name: 'Hülle' }, { id: 'w', art: 'aussenwand' as const, teilVon: 'h', name: 'Wand' }];
+  const fest = (id: string, e: string, eig: string, wert: string | number, zustand: 'bestand' | 'ziel' = 'bestand') => ({ id, element: e, eigenschaft: eig, wert, stufe: 'A' as const, quelle: 'Test', zustand });
+  const grund = [fest('l', 'w', 'laenge', 40), fest('ho', 'w', 'hoehe', 6), fest('o', 'w', 'oeffnungen_m2', 30), fest('f', 'w', 'fensterbank_m', 20), fest('d', 'h', 'dicke_cm', 30), fest('z', 'h', 'daemmung_cm', 16, 'ziel'), ...vorwissenAussenwand('h', 1975, 'nord')];
+  const offenAlle = durchstich(el, grund, katalog);
+  // 6 Bauarten × (ungedämmt + 7 Dämmstärken) – nicht 6 × 2 × 7
+  assert.equal(offenAlle.varianten, 48);
+  const ohne = durchstich(el, [...grund, fest('g', 'h', 'gedaemmt', 'nein'), fest('b', 'h', 'bauart', 'einschalig')], katalog);
+  assert.equal(ohne.varianten, 1); assert.equal(ohne.offen.length, 0); assert.equal(ohne.uBestand!.von, ohne.uBestand!.bis);
+});

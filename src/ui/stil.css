@@ -4041,3 +4041,14 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 /* Assistent: Räume (21.12.2026) */
 .as-raeume { display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
 .as-raumtabelle { width: 100%; } .as-raumtabelle td { padding: calc(2 * var(--px)) calc(4 * var(--px)); }
+
+/* Gebäudewissen (Versuch): Kästen mit Aussagen, Bandbreiten und LV-Entwurf */
+.gw { padding: calc(12 * var(--px)); overflow: auto; height: 100%; max-width: calc(900 * var(--px)); }
+.gw-kasten { margin: calc(10 * var(--px)) 0; padding: calc(10 * var(--px)) calc(12 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--flaeche); }
+.gw-kasten h4 { margin: 0 0 calc(6 * var(--px)); font-size: calc(14 * var(--px)); display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); align-items: center; }
+.gw-zahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(170 * var(--px)), 1fr)); gap: calc(10 * var(--px)); }
+.gw-zahlen div { display: flex; flex-direction: column; } .gw-zahlen b { font-size: calc(17 * var(--px)); }
+.gw-zeile { margin: calc(4 * var(--px)) 0; }
+.gw-stufe { display: inline-block; min-width: calc(18 * var(--px)); text-align: center; border-radius: calc(4 * var(--px)); font-size: calc(12 * var(--px)); font-weight: 600; color: #fff; }
+.gw-A { background: #2b8a3e; } .gw-B { background: #1971c2; } .gw-C { background: #e67700; } .gw-D { background: #868e96; }
+.gw-warn { color: #c92a2a; } .gw-gut { color: #2b8a3e; }
