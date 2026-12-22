@@ -8,7 +8,7 @@ import { euro0 } from '../kern/werttext';
 import { SEITEN } from '../kern/massenmodell';
 import { schaetzen } from '../module/gebaeudemodell/schaetzung';
 import { STUFE, aussagenAusZeilen, type Aussage, type Stufe } from '../module/gebaeudewissen/aussagen';
-import { QUELLE, vorwissenAussenwand, vorwissenObersteDecke, type Region } from '../module/gebaeudewissen/haeufigkeiten';
+import { QUELLE, vorwissenAussenwand, vorwissenDach, vorwissenObersteDecke, type Region } from '../module/gebaeudewissen/haeufigkeiten';
 import { GUENSTIGSTES, PREIS_QUELLE } from '../module/gebaeudewissen/preisstreuung';
 import { STOFFE } from '../module/gebaeudewissen/stoffe';
 import { OGD_STAERKEN, durchstich, type Element, type Katalog, type Preis } from '../module/gebaeudewissen/wand';
@@ -19,11 +19,15 @@ import { rufOhneUhr } from './unterbau/api';
 import { vomServer } from './unterbau/vomserver';
 
 const STAERKEN = [0, 12, 14, 16, 18, 20, 24];
+// Ausgebautes Dach: von innen (Rückbau Bekleidung, Bekleidung mit Zwischensparrendämmung 160 mm, Dampfbremse) und von außen (Dachfang, Rückbau
+// Deckung, Aufsparrendämmung PIR 140 mm, Konterlattung, Lattung, Tonziegel) – jeweils die Positionen „Bestand“ für mittlere Neigung
+const DACH_INNEN = { rueckbau: '039.06.004.01003', bekleidung: '039.05.001.01002', dampfbremse: '016.03.005.01004' };
+const DACH_AUSSEN = { fang: '001.01.007.01001', rueckbau: '394.06.001', daemmung: '016.03.004.01003', konterlattung: '016.02.003.01003', lattung: '020.01.003.01002', eindeckung: '020.02.001.01020' };
 const OGD: Record<number, string> = { 16: '016.03.006.01001', 24: '016.03.006.02001' };   // Dämmung oberste Geschossdecke begehbar, 160 / 240 mm
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
-const NAME: Record<string, string> = { ogd_gedaemmt: 'Oberste Decke schon gedämmt?', ogd_daemmung_cm: 'Dämmstärke der obersten Decke im Bestand', baujahr: 'Baujahr', landesteil: 'Landesteil', bauart: 'Bauart der Außenwand', gedaemmt: 'Schon gedämmt?', daemmung_cm: 'Dämmstärke im Bestand', dicke_cm: 'Wanddicke', dachform: 'Dachform', dachneigung: 'Dachneigung', drempel_m: 'Drempelhöhe', haus_laenge: 'Hauslänge (Traufseite)', haus_breite: 'Hausbreite (Giebelseite)', laenge: 'Länge (abgewickelt)', hoehe: 'Höhe', oeffnungen_m2: 'Öffnungen', fensterbank_m: 'Fensterbänke' };
-const EINHEIT: Record<string, string> = { ogd_daemmung_cm: 'cm', dachneigung: '°', drempel_m: 'm', haus_laenge: 'm', haus_breite: 'm', laenge: 'm', hoehe: 'm', oeffnungen_m2: 'm²', fensterbank_m: 'm', dicke_cm: 'cm', daemmung_cm: 'cm' };
-const WERT: Record<string, string> = { sattel: 'Satteldach', walm: 'Walmdach', pult: 'Pultdach', nord: 'Nord (auch NRW)', sued: 'Süd', ost: 'Ost', einschalig: 'einschalig', zweischalig: 'zweischalig', fachwerk: 'Fachwerk', holz: 'Holzbau', platte: 'Platte / Betonfertigteile', sonst: 'Sonstiges', ja: 'ja', nein: 'nein' };
+const NAME: Record<string, string> = { dach_gedaemmt: 'Dach schon gedämmt?', dach_daemmung_cm: 'Dämmstärke im Dach (Bestand)', dach_verfahren: 'Dach dämmen', ogd_gedaemmt: 'Oberste Decke schon gedämmt?', ogd_daemmung_cm: 'Dämmstärke der obersten Decke im Bestand', baujahr: 'Baujahr', landesteil: 'Landesteil', bauart: 'Bauart der Außenwand', gedaemmt: 'Außenwand schon gedämmt?', daemmung_cm: 'Dämmstärke im Bestand', dicke_cm: 'Wanddicke', dachform: 'Dachform', dachneigung: 'Dachneigung', drempel_m: 'Drempelhöhe', haus_laenge: 'Hauslänge (Traufseite)', haus_breite: 'Hausbreite (Giebelseite)', laenge: 'Länge (abgewickelt)', hoehe: 'Höhe', oeffnungen_m2: 'Öffnungen', fensterbank_m: 'Fensterbänke' };
+const EINHEIT: Record<string, string> = { dach_daemmung_cm: 'cm', ogd_daemmung_cm: 'cm', dachneigung: '°', drempel_m: 'm', haus_laenge: 'm', haus_breite: 'm', laenge: 'm', hoehe: 'm', oeffnungen_m2: 'm²', fensterbank_m: 'm', dicke_cm: 'cm', daemmung_cm: 'cm' };
+const WERT: Record<string, string> = { keine: 'nein', innen: 'von innen, zwischen den Sparren', aussen: 'von außen, auf den Sparren', sattel: 'Satteldach', walm: 'Walmdach', pult: 'Pultdach', nord: 'Nord (auch NRW)', sued: 'Süd', ost: 'Ost', einschalig: 'einschalig', zweischalig: 'zweischalig', fachwerk: 'Fachwerk', holz: 'Holzbau', platte: 'Platte / Betonfertigteile', sonst: 'Sonstiges', ja: 'ja', nein: 'nein' };
 
 // Die Positionen der Baudaten, mit denen der Versuch rechnet (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit, WDVS je Stärke
 const GERUEST = '001.01.001.02001', BANK_SCHMAL = '022.03.001.01001', BANK_BREIT = '022.03.001.02001';
@@ -64,7 +68,7 @@ export function Gebaeudewissen(p: Mitte) {
 
   // Preise und Zeitansätze aus den Baudaten – eine Abfrage nach Nummern
   const [preise] = vomServer(() => true, async () => {
-    const codes = [GERUEST, BANK_SCHMAL, BANK_BREIT, RUECKBAU_10, RUECKBAU_20, ...Object.values(WDVS), ...Object.values(WDVS).map(altputz), ...Object.values(OGD)];
+    const codes = [GERUEST, BANK_SCHMAL, BANK_BREIT, RUECKBAU_10, RUECKBAU_20, ...Object.values(WDVS), ...Object.values(WDVS).map(altputz), ...Object.values(OGD), ...Object.values(DACH_INNEN), ...Object.values(DACH_AUSSEN)];
     const { zeilen, gesamt } = await rufOhneUhr<{ gesamt: number; zeilen: { id: string; werte: Werte }[] }>(`/api/nachschlagen/katalogposition?anzahl=${codes.length}&codes=${encodeURIComponent(JSON.stringify(codes))}`);
     // nichts gefunden: fehlt die Positionsdatenbank ganz, oder fehlen nur diese Nummern?
     const vorhanden = gesamt > 0 ? gesamt : (await rufOhneUhr<{ gesamt: number }>('/api/nachschlagen/katalogposition?anzahl=1')).gesamt;
@@ -79,7 +83,13 @@ export function Gebaeudewissen(p: Mitte) {
     const ab = q?.get(RUECKBAU_10);
     if (!q || !geruest || !schmal || !ab) return null;
     const jeTag = (stunden: number, anteil = 1) => (stunden > 0 ? (KOLONNE * STUNDEN_JE_TAG) / (stunden * anteil) : 0);
-    return { stoffe: STOFFE, deckendaemmung: (cm) => q.get(OGD[cm] ?? '') ?? null, wdvs: (cm, alt) => q.get(alt ? altputz(WDVS[cm] ?? '') : WDVS[cm] ?? '') ?? null, rueckbau: (cm) => (cm > 0 ? (cm > 10 ? q.get(RUECKBAU_20) ?? ab : ab) : null), geruest, fensterbank: (cm) => (cm > 14 && breit ? breit : schmal),
+    const mitTag = <T extends Record<string, string>>(codes: T): { [K in keyof T]: Preis } | null => {
+      const aus: Record<string, Preis> = {};
+      for (const [name, code] of Object.entries(codes)) { const x = q.get(code); if (!x) return null; aus[name] = { ...x, jeTag: jeTag(x.stunden) || undefined }; }
+      return aus as { [K in keyof T]: Preis };
+    };
+    const innen = mitTag(DACH_INNEN), aussen = mitTag(DACH_AUSSEN);
+    return { stoffe: STOFFE, ...(innen && aussen ? { dach: { innen: { cm: 16, ...innen }, aussen: { cm: 14, ...aussen } } } : {}), deckendaemmung: (cm) => q.get(OGD[cm] ?? '') ?? null, wdvs: (cm, alt) => q.get(alt ? altputz(WDVS[cm] ?? '') : WDVS[cm] ?? '') ?? null, rueckbau: (cm) => (cm > 0 ? (cm > 10 ? q.get(RUECKBAU_20) ?? ab : ab) : null), geruest, fensterbank: (cm) => (cm > 14 && breit ? breit : schmal),
       // Gerüst: zwei Drittel des Zeitansatzes für den Aufbau, ein Drittel für den Abbau (Annahme)
       leistungen: { geruestAuf: { schluessel: 'ga', name: 'Gerüst stellen', leistungswert: jeTag(geruest.stunden, 2 / 3) }, rueckbau: { schluessel: 'r', name: 'Altes WDVS zurückbauen', leistungswert: jeTag(ab.stunden) }, wdvs: { schluessel: 'w', name: 'Dämmung ansetzen, armieren, putzen', leistungswert: jeTag(q.get(WDVS[16]!)?.stunden ?? 0.88) },
         fensterbank: { schluessel: 'f', name: 'Fensterbänke setzen', leistungswert: jeTag(schmal.stunden) }, geruestAb: { schluessel: 'gb', name: 'Gerüst abbauen', leistungswert: jeTag(geruest.stunden, 1 / 3) },
@@ -106,9 +116,11 @@ export function Gebaeudewissen(p: Mitte) {
     if (!waende.length) return null;
     // kaltes Dach: die oberste Geschossdecke ist die Grenze nach oben
     const kalt = g.werte.dach_oben === 'kalt';
+    const rechteck = 'Grundriss als Rechteck 1,5 : 1 angenommen';
     return {
       elemente: [{ id: hid(), art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: w.dach ? 'dachwand' : 'aussenwand', teilVon: hid(), name: `Außenwand ${w.name}` })),
-        ...(kalt ? [{ id: 'decke_oben', art: 'decke_oben' as const, teilVon: hid(), name: 'Oberste Geschossdecke' }] : [])],
+        ...(kalt ? [{ id: 'decke_oben', art: 'decke_oben' as const, teilVon: hid(), name: 'Oberste Geschossdecke' }] : []),
+        ...(geneigt ? [{ id: 'dach', art: 'dach' as const, teilVon: hid(), name: 'Dach' }] : [])],
       aussagen: [
         ...waende.flatMap((w) => [
           ...(w.dach ? [a(w.id, 'haus_laenge', runde(hausLaenge), 'C', 'Grundriss als Rechteck 1,5 : 1 angenommen'), a(w.id, 'haus_breite', runde(hausBreite), 'C', 'Grundriss als Rechteck 1,5 : 1 angenommen')]
@@ -123,6 +135,9 @@ export function Gebaeudewissen(p: Mitte) {
         ...(baujahr() ? vorwissenAussenwand(hid(), JAHR[baujahr()]!, region()) : []),
         ...aussagenAusZeilen(gespeichert()),
         ...(eigene('daemmung_cm', 'ziel') ? [] : [a(hid(), 'daemmung_cm', 0, 'D', 'noch keine Maßnahme gewählt', 'ziel')]),
+        ...(geneigt ? [a('dach', 'haus_laenge', runde(hausLaenge), 'C', rechteck), a('dach', 'haus_breite', runde(hausBreite), 'C', rechteck),
+          ...(baujahr() ? vorwissenDach(hid(), JAHR[baujahr()]!) : []),
+          ...(eigene('dach_verfahren', 'ziel') ? [] : [a(hid(), 'dach_verfahren', 'keine', 'D', 'noch keine Maßnahme gewählt', 'ziel')])] : []),
         ...(kalt ? [a('decke_oben', 'haus_laenge', runde(hausLaenge), 'C', 'Grundriss als Rechteck 1,5 : 1 angenommen'), a('decke_oben', 'haus_breite', runde(hausBreite), 'C', 'Grundriss als Rechteck 1,5 : 1 angenommen'),
           ...(baujahr() ? vorwissenObersteDecke(hid(), JAHR[baujahr()]!) : []),
           ...(eigene('ogd_daemmung_cm', 'ziel') ? [] : [a(hid(), 'ogd_daemmung_cm', 0, 'D', 'noch keine Maßnahme gewählt', 'ziel')])] : []),
@@ -130,6 +145,14 @@ export function Gebaeudewissen(p: Mitte) {
     };
   });
   const d = createMemo(() => { const x = aussagen(), k = katalog(); return x && k ? durchstich(x.elemente, x.aussagen, k, {}, zweck(), 256) : null; });
+  // Entscheidung mit Alternativen: die beiden Wege fürs Dach nebeneinander – alles andere bleibt, wie es gerade gewählt ist
+  const dachwege = createMemo(() => {
+    const x = aussagen(), k = katalog();
+    if (!x || !k?.dach || !x.elemente.some((e) => e.art === 'dach')) return null;
+    const mit = (wie: string) => durchstich(x.elemente, x.aussagen, k, { [`${hid()}.ziel_dach_verfahren`]: wie }, 'kosten', 64);   // für den Vergleich reichen die gewichtigsten Gebäude
+    const ohne = mit('keine'), weg = (wie: string, titel: string) => { const r = mit(wie); return { wie, titel, mehr: (r.kosten?.mitte ?? 0) - (ohne.kosten?.mitte ?? 0), von: (r.kostenMarkt?.von ?? 0) - (ohne.kostenMarkt?.von ?? 0), bis: (r.kostenMarkt?.bis ?? 0) - (ohne.kostenMarkt?.bis ?? 0), u: r.uDachZiel, tage: (r.tage?.mitte ?? 0) - (ohne.tage?.mitte ?? 0) }; };
+    return [weg('innen', 'von innen, zwischen den Sparren'), weg('aussen', 'von außen, auf den Sparren')];
+  });
   const spanne = (b: { von: number; mitte: number; bis: number } | null, f: (n: number) => string) => (!b ? '–' : b.von === b.bis ? f(b.mitte) : `${f(b.von)} bis ${f(b.bis)}`);
   const feste = createMemo(() => (aussagen()?.aussagen ?? []).filter((x) => x.gewicht == null));
 
@@ -141,9 +164,12 @@ export function Gebaeudewissen(p: Mitte) {
           <Wahl titel="Baujahr" werte={Object.keys(JAHR).map((j): [string, string] => [j, j])} wert={baujahr()} onWert={(w) => setze('baujahr', w, { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal', titel: 'Baujahr setzen' })} />
           <Wahl titel="Landesteil" werte={[['nord', 'Nord (auch NRW)'], ['sued', 'Süd'], ['ost', 'Ost']]} wert={region()} onWert={(w) => setze('landesteil', w, { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal', titel: 'Landesteil setzen' })} />
           <Wahl titel="Bauart der Außenwand" werte={[['', 'unbekannt'], ['einschalig', 'einschalig'], ['zweischalig', 'zweischalig']]} wert={bauart()} onWert={vorOrt('bauart', 'Bauart der Außenwand setzen')} />
-          <Wahl titel="Schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={gedaemmt()} onWert={vorOrt('gedaemmt', 'Dämmung im Bestand setzen')} />
+          <Wahl titel="Außenwand schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={gedaemmt()} onWert={vorOrt('gedaemmt', 'Dämmung im Bestand setzen')} />
           <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'decke_oben')}>
             <Wahl titel="Oberste Geschossdecke schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={wort('ogd_gedaemmt')} onWert={vorOrt('ogd_gedaemmt', 'Dämmung der obersten Decke setzen')} />
+          </Show>
+          <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'dach')}>
+            <Wahl titel="Dach schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={wort('dach_gedaemmt')} onWert={vorOrt('dach_gedaemmt', 'Dämmung des Dachs setzen')} />
           </Show>
           <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'dachwand')}>
             <Wahl titel="Drempelhöhe (Wand unter der Dachschräge)" werte={[['', 'unbekannt'], ...DREMPEL.map((m): [string, string] => [String(m), m ? `${zahl(m, 1)} m` : 'kein Drempel'])]} wert={eigene('drempel_m') ? String(Number(eigene('drempel_m')!.werte.zahl)) : ''}
@@ -154,6 +180,10 @@ export function Gebaeudewissen(p: Mitte) {
         </section>
         <section class="gw-kasten"><h4>Maßnahme</h4>
           <Wahl titel="Neue Dämmung (EPS 032)" werte={STAERKEN.map((cm): [string, string] => [String(cm), cm ? `${cm} cm` : 'keine'])} wert={ziel()} onWert={(w) => setze('daemmung_cm', Number(w) > 0 ? Number(w) : '', { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Neue Dämmung wählen' })} />
+          <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'dach') && katalog()?.dach}>
+            <Wahl titel="Dach dämmen" werte={[['', 'nein'], ['innen', 'von innen, zwischen den Sparren (16 cm)'], ['aussen', 'von außen, auf den Sparren (14 cm), neue Deckung']]} wert={String(eigene('dach_verfahren', 'ziel')?.werte.wort ?? '')}
+              onWert={(w) => setze('dach_verfahren', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Verfahren für das Dach wählen' })} />
+          </Show>
           <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'decke_oben')}>
             <Wahl titel="Oberste Geschossdecke dämmen (Dämmstärke insgesamt)" werte={[['0', 'keine'], ...OGD_STAERKEN.map((cm): [string, string] => [String(cm), `${cm} cm`])]} wert={String(Number(eigene('ogd_daemmung_cm', 'ziel')?.werte.zahl ?? 0))}
               onWert={(w) => setze('ogd_daemmung_cm', Number(w) > 0 ? Number(w) : '', { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Dämmung der obersten Decke wählen' })} />
@@ -164,6 +194,10 @@ export function Gebaeudewissen(p: Mitte) {
             <div class="gw-zahlen">
               <div><span class="still-text klein-text">U-Wert heute</span><b>{spanne(e().uBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
               <div><span class="still-text klein-text">U-Wert danach</span><b>{spanne(e().uZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
+              <Show when={e().uDachBestand}>
+                <div><span class="still-text klein-text">Dach heute</span><b>{spanne(e().uDachBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
+                <div><span class="still-text klein-text">Dach danach</span><b>{spanne(e().uDachZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
+              </Show>
               <Show when={e().uDeckeBestand}>
                 <div><span class="still-text klein-text">Oberste Decke heute</span><b>{spanne(e().uDeckeBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
                 <div><span class="still-text klein-text">Oberste Decke danach</span><b>{spanne(e().uDeckeZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
@@ -180,13 +214,18 @@ export function Gebaeudewissen(p: Mitte) {
                 Ob der Katalogpreis selbst in der Mitte der Angebote liegt, ist noch nicht geprüft. Das günstigste Angebot lag im Mittel {zahl((1 - GUENSTIGSTES) * 100)} % unter dem mittleren.</p>
             </Show>
           </section>
+          <Show when={dachwege()}>{(wege) => (
+            <section class="gw-kasten"><h4>Dach dämmen – die beiden Wege im Vergleich <span class="still-text klein-text">Mehrkosten gegenüber „Dach bleibt"</span></h4>
+              <For each={wege()}>{(w) => <p class="gw-zeile"><b>{w.titel}</b>: rund {euro0(w.mehr)} <span class="klein-text">({euro0(w.von)} bis {euro0(w.bis)}) · U-Wert danach {spanne(w.u, (n) => zahl(n, 2))} W/m²K · {zahl(Math.ceil(w.tage))} Arbeitstage</span></p>}</For>
+              <p class="still-text klein-text">Gerechnet auf der ganzen Dachfläche. Von innen bleibt der Sparren als Wärmebrücke und die Räume sind während der Arbeit nicht nutzbar; von außen kommt eine neue Deckung dazu. Anschlüsse, Gauben, Dachfenster und Dachrinnen sind nicht enthalten.</p>
+            </section>)}</Show>
           <Show when={e().offen.length}>
             <section class="gw-kasten"><h4>Offen – was am meisten bringt <span class="still-text klein-text">für</span>
               <span class="wahl-chips" role="radiogroup" aria-label="Rückfragen für"><button type="button" role="radio" aria-checked={zweck() === 'kosten'} classList={{ aktiv: zweck() === 'kosten' }} onClick={() => setZweck('kosten')}>Kosten</button>
                 <button type="button" role="radio" aria-checked={zweck() === 'u'} classList={{ aktiv: zweck() === 'u' }} onClick={() => setZweck('u')}>Wärmeschutz</button></span></h4>
               <For each={e().rueckfragen}>{(r) => { const o = e().offen.find((x) => x.name === r.name)!, eig = r.name.split('.').at(-1)!; return (
                 <p class="gw-zeile"><b>{NAME[eig] ?? eig}</b> <span class="klein-text">{r.gewinn > 1e-9 ? `macht die Spanne um ${zweck() === 'kosten' ? euro0(r.gewinn) : `${zahl(r.gewinn, 2)} W/m²K`} enger` : 'ändert an diesem Ergebnis nichts'}</span><br />
-                  <span class="still-text klein-text">{[...o.moeglich].sort((a, b) => b.gewicht - a.gewicht).slice(0, 4).map((m) => `${WERT[String(m.wert)] ?? `${zahl(Number(m.wert), eig === 'drempel_m' ? 1 : 0)} ${EINHEIT[eig] ?? ''}`} ${zahl(m.gewicht * 100)} %`).join(' · ')} – {eig === 'drempel_m' ? OHNE_STATISTIK : QUELLE}</span></p>); }}</For>
+                  <span class="still-text klein-text">{[...o.moeglich].sort((a, b) => b.gewicht - a.gewicht).slice(0, 4).map((m) => `${WERT[String(m.wert)] ?? `${zahl(Number(m.wert), eig === 'drempel_m' || !Number.isInteger(Number(m.wert)) ? 1 : 0)} ${EINHEIT[eig] ?? ''}`} ${zahl(m.gewicht * 100)} %`).join(' · ')} – {eig === 'drempel_m' ? OHNE_STATISTIK : QUELLE}</span></p>); }}</For>
             </section>
           </Show>
           <section class="gw-kasten"><h4>Aussagen mit Beleg</h4>

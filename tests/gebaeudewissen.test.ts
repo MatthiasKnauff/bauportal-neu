@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { geltung, offene, prueffaelle, type Aussage } from '../src/module/gebaeudewissen/aussagen';
-import { regionAus, vorwissenAussenwand, vorwissenFenster, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
+import { regionAus, vorwissenAussenwand, vorwissenDach, vorwissenFenster, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { Netz } from '../src/module/gebaeudewissen/netz';
 import { band, rueckfragen, varianten } from '../src/module/gebaeudewissen/varianten';
 import { GEWERK, streuungPosition } from '../src/module/gebaeudewissen/preisstreuung';
@@ -234,7 +234,31 @@ test('Oberste Geschossdecke: was schon liegt, zählt mit – gedämmt oder nicht
   assert.deepEqual(halb.lv.amBauteil.map((p) => p.code), ['OGD16']);
   const voll = durchstich(el, [...grund, fest('g', 'h', 'ogd_gedaemmt', 'ja'), fest('c', 'h', 'ogd_daemmung_cm', 24)], kat);
   assert.deepEqual(voll.lv.amBauteil, []); assert.equal(voll.kosten!.mitte, 0);
-  // unbekannt: Haus von 1975 – 44 % schon gedämmt (im Mittel 12 cm), 56 % nicht: zwei plausible Gebäude, die Frage lohnt sich
-  const offen = durchstich(el, [...grund, ...vorwissenObersteDecke('h', 1975)], kat);
-  assert.equal(offen.varianten, 2); assert.ok(offen.kosten!.bis > offen.kosten!.von); assert.equal(offen.rueckfragen[0]!.name, 'h.ogd_gedaemmt');
+  // unbekannt: Haus von 1975 – 44 % schon gedämmt (sieben Dämmstärken, im Mittel 12,9 cm), 56 % nicht: acht plausible Gebäude, die Frage lohnt sich
+  const vor = vorwissenObersteDecke('h', 1975), dicke = vor.filter((x) => x.eigenschaft === 'ogd_daemmung_cm');
+  assert.ok(Math.abs(dicke.reduce((m, x) => m + Number(x.wert) * x.gewicht!, 0) - 12.9) < 0.1);
+  const offen = durchstich(el, [...grund, ...vor], kat);
+  assert.equal(offen.varianten, 8); assert.ok(offen.kosten!.bis > offen.kosten!.von); assert.equal(offen.rueckfragen[0]!.name, 'h.ogd_gedaemmt');
+});
+
+test('Ausgebautes Steildach: zwei Verfahren mit eigenen Positionen, Schritten und U-Werten – als Entscheidung zu vergleichen', () => {
+  const P = (code: string, mittel: number, jeTag: number, einheit = 'm2') => ({ code, kurz: code, einheit, von: mittel * 0.8, mittel, bis: mittel * 1.3, jeTag });
+  const kat: Katalog = { ...katalog, stoffe: { ...katalog.stoffe, gipskarton: stoff('Gipskarton', 0.25), holz: stoff('Holz', 0.13), daemmung_zwischen: stoff('MW 035', 0.035), daemmung_auf: stoff('PIR 023', 0.023) },
+    dach: { innen: { cm: 16, rueckbau: P('RBI', 20, 70), bekleidung: P('BEK', 104, 20), dampfbremse: P('DB', 18, 120) },
+      aussen: { cm: 14, fang: P('FANG', 32, 50, 'm'), rueckbau: P('RBA', 36, 68), daemmung: P('PIR', 88, 46), konterlattung: P('KL', 7, 300), lattung: P('DL', 12.5, 170), eindeckung: P('ZIEGEL', 57, 47) } } };
+  const el: Element[] = [{ id: 'h', art: 'huelle', name: 'Hülle' }, { id: 'd', art: 'dach', teilVon: 'h', name: 'Dach' }];
+  const fest = (id: string, e: string, eig: string, wert: string | number, zustand: 'bestand' | 'ziel' = 'bestand') => ({ id, element: e, eigenschaft: eig, wert, stufe: 'A' as const, quelle: 'Test', zustand });
+  const grund = [fest('l', 'd', 'haus_laenge', 10), fest('b', 'd', 'haus_breite', 8), fest('f', 'h', 'dachform', 'sattel'), fest('n', 'h', 'dachneigung', 45), fest('g', 'h', 'dach_gedaemmt', 'nein')];
+  const flaeche = 80 * Math.SQRT2, lauf = (wie: string) => durchstich(el, [...grund, fest('v', 'h', 'dach_verfahren', wie, 'ziel')], kat);
+  const ohne = lauf('keine'), innen = lauf('innen'), aussen = lauf('aussen');
+  assert.equal(ohne.kosten!.mitte, 0); assert.ok(ohne.uDachBestand!.mitte > 2);
+  assert.deepEqual(innen.lv.amBauteil.map((p) => p.code), ['RBI', 'BEK', 'DB']); assert.ok(Math.abs(innen.kosten!.mitte - flaeche * 142) < 0.01);
+  assert.deepEqual(aussen.lv.amBauteil.map((p) => p.code), ['FANG', 'RBA', 'PIR', 'KL', 'DL', 'ZIEGEL']); assert.ok(Math.abs(aussen.kosten!.mitte - (20 * 32 + flaeche * 200.5)) < 0.01);
+  assert.equal(aussen.wahrscheinlichste!.schritte.length, 6); assert.ok(aussen.tage!.mitte > innen.tage!.mitte / 2);
+  // von außen dämmt besser (PIR durchgehend über den Sparren), von innen bleibt der Sparren als Wärmebrücke
+  assert.ok(aussen.uDachZiel!.mitte < innen.uDachZiel!.mitte && innen.uDachZiel!.mitte < 0.35 && aussen.uDachZiel!.mitte < 0.2);
+  // derselbe Vergleich ohne gespeicherte Entscheidung: über „wahl“ – so stellt die Ansicht die Alternativen nebeneinander
+  const offen = [...grund.filter((x) => x.id !== 'g'), ...vorwissenDach('h', 1975)];
+  const a = durchstich(el, offen, kat, { 'h.ziel_dach_verfahren': 'innen' }), b = durchstich(el, offen, kat, { 'h.ziel_dach_verfahren': 'aussen' });
+  assert.equal(a.varianten, 8); assert.ok(b.kosten!.mitte > a.kosten!.mitte); assert.ok(a.uDachBestand!.bis > a.uDachBestand!.von);
 });

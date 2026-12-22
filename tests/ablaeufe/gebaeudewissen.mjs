@@ -29,7 +29,8 @@ ok(/plausible Gebäude durchgerechnet/.test(t) && /Bauart der Außenwand macht d
 ok(/nur Entwurf – noch nicht ausschreibungsreif/.test(t) && /WDVS EPS 032, 16 cm/.test(t) && /Genauigkeit B/.test(t), 'LV-Entwurf mit Schranke');
 ok(/Drempelhöhe macht die Spanne um [\d.]+ € enger/.test(t), 'Drempelhöhe offen: als Rückfrage mit Wirkung');
 const vorher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
-await wahl('Schon gedämmt?', 'nein'); await wahl('Bauart der Außenwand', 'einschalig'); await wahl('Drempelhöhe', '1,0 m');
+ok(/Dach dämmen – die beiden Wege im Vergleich/.test(t) && /von innen, zwischen den Sparren: rund [\d.]+ €/.test(t) && /von außen, auf den Sparren: rund [\d.]+ €/.test(t), 'Dach: beide Wege nebeneinander, bevor entschieden ist');
+await wahl('Außenwand schon gedämmt?', 'nein'); await wahl('Bauart der Außenwand', 'einschalig'); await wahl('Drempelhöhe', '1,0 m'); await wahl('Dach schon gedämmt?', 'nein');
 t = await text(); const nachher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
 ok(/WDVS EPS 032, 16 cm, Altputz/.test(t), 'einschalig und ungedämmt: Position auf Altputz');
 ok(nachher < vorher && nachher === 1, `nach zwei Antworten bleibt ein Gebäude (${vorher} → ${nachher})`);
@@ -39,10 +40,13 @@ await a.screenshot({ path: '/tmp/pruef/gebaeudewissen.png', fullPage: false });
 await a.waitForTimeout(1500);
 const o = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const meine = (o.wissen_aussage ?? []).filter((x) => !x.geloescht && x.werte.version === v.id);
-ok((o.wissen_element ?? []).filter((x) => x.werte.art === 'huelle' && x.werte.version === v.id).length === 1 && meine.length === 5, `eine Hülle, fünf Aussagen gespeichert (${meine.length})`);
+ok((o.wissen_element ?? []).filter((x) => x.werte.art === 'huelle' && x.werte.version === v.id).length === 1 && meine.length === 6, `eine Hülle, sechs Aussagen gespeichert (${meine.length})`);
 ok(meine.some((x) => x.werte.eigenschaft === 'bauart' && x.werte.wort === 'einschalig' && x.werte.stufe === 'A') && meine.some((x) => x.werte.eigenschaft === 'daemmung_cm' && Number(x.werte.zahl) === 16 && x.werte.zustand === 'ziel'), 'Bauart (A) und Ziel-Dämmung stehen als Aussagen da');
 await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {});
 ok(await a.locator('.gw .fb-zeile').filter({ hasText: 'Bauart der Außenwand' }).getByRole('radio', { name: 'einschalig', exact: true }).getAttribute('aria-checked') === 'true', 'nach dem Neuladen: Bauart steht noch da');
+await wahl('Dach dämmen', 'von außen, auf den Sparren (14 cm), neue Deckung'); t = await text();
+ok(/Eindeckung Tonziegel/.test(t) && /Aufsparrendämmung PIR/.test(t) && /Dach danach 0,1\d/.test(t), 'Dach von außen: Deckung und Aufsparrendämmung im LV-Entwurf, U-Wert danach unter 0,2');
+await wahl('Dach dämmen', 'nein');
 // kaltes Dach: die oberste Geschossdecke wird zum Bauteil – eigene U-Werte, eigene Rückfrage, eigene Position ohne Gerüst
 const haus = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.gebaeude.find((x) => x.werte.version === v.id && !x.geloescht);
 await bef('gebaeude', 'aendern', haus.id, { dach_oben: 'kalt' }); await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {});

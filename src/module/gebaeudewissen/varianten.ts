@@ -54,3 +54,30 @@ export function rueckfragen(offen: OffeneEigenschaft[], ergebnis: (v: Variante) 
     return { name: o.name, breiteJetzt: jetzt, breiteDanach: danach, gewinn: jetzt - danach };
   }).sort((a, b) => b.gewinn - a.gewinn);
 }
+
+/** Eine Verteilung als Stützstellen (Wert, Gewicht). */
+export type Verteilung = { x: number; g: number }[];
+/** Auf höchstens `max` Stützstellen verdichten: Nachbarn zusammenlegen (gewichtetes Mittel) – die Quantile bleiben erhalten. */
+export function verdichte(v: Verteilung, max = 256): Verteilung {
+  const p = [...v].sort((a, b) => a.x - b.x);
+  if (p.length <= max) return p;
+  const summe = p.reduce((s, q) => s + q.g, 0), je = summe / max, aus: Verteilung = [];
+  let g = 0, xg = 0;
+  for (const q of p) { g += q.g; xg += q.x * q.g; if (g >= je - 1e-15) { aus.push({ x: xg / g, g }); g = 0; xg = 0; } }
+  if (g > 0) aus.push({ x: xg / g, g });
+  return aus;
+}
+/** Summe zweier unabhängiger Größen: jede Stützstelle mit jeder (Faltung), danach verdichtet. */
+export function falte(a: Verteilung, b: Verteilung, max = 256): Verteilung {
+  const aus: Verteilung = [];
+  for (const p of a) for (const q of b) aus.push({ x: p.x + q.x, g: p.g * q.g });
+  return verdichte(aus, max);
+}
+/** Band (10 % · 50 % · 90 %) einer Verteilung. */
+export function bandAus(v: Verteilung, varianten: number, abgedeckt: number): Band | null {
+  const p = [...v].sort((a, b) => a.x - b.x);
+  if (!p.length) return null;
+  const summe = p.reduce((s, q) => s + q.g, 0);
+  const quantil = (anteil: number) => { let s = 0; for (const q of p) { s += q.g; if (s >= anteil * summe - 1e-12) return q.x; } return p.at(-1)!.x; };
+  return { von: quantil(0.1), mitte: quantil(0.5), bis: quantil(0.9), varianten, abgedeckt };
+}
