@@ -192,12 +192,12 @@
     {
       "id": "bauteilvorlagen",
       "titel": "Bauteil-Baukasten",
-      "beschreibung": "489 Bauteilvorlagen nach DIN 276 (3. Ebene) mit Schichten zur Auswahl – jede Option hängt mit Mengenfaktor an Positionen der Positionsdatenbank; Preis = Σ Faktor × Einheitspreis.",
-      "version": 1,
-      "stand": "2026-11",
+      "beschreibung": "499 Bauteilvorlagen nach DIN 276 (3. Ebene) mit Schichten zur Auswahl – jede Option hängt mit Mengenfaktor an Positionen der Positionsdatenbank; Preis = Σ Faktor × Einheitspreis. Fassung 2: Rückbau je Schicht – jede Rückbau-Variante sagt, welche Schichten sie mit abdeckt.",
+      "version": 2,
+      "stand": "2026-12",
       "quelle": "Bauteil-Baukasten des bisherigen Bauportals (eigene Aufbauten aus der Positionsdatenbank, GK3)",
-      "datei": "bauteilvorlagen/bauteilvorlagen-1.json",
-      "sha256": "2183911fff003118fa5be64bba791846c79cf3c7487c57e59dba19ced1b9268e"
+      "datei": "bauteilvorlagen/bauteilvorlagen-2.json",
+      "sha256": "fdeee9cebf4d33b26c0cf5bb8cceb4a02d1c05000272f66a9ba44a63bfaf81e3"
     },
     {
       "id": "baustoffe",
