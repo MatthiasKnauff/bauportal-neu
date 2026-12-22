@@ -4,11 +4,16 @@
 // ein Bauteil ohne Bestand ist neu (Neubau, Ausbau), eines ohne Ziel entfällt (Abbruch).
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import { optionText, type Option, type Teil, type VorlageDaten } from '../gebaeudemodell/baukasten';
+import { zeichenSchicht } from '../gebaeudemodell/schichtangaben';
 
 /** Ein Aufbau in einem Zustand: Vorlage aus dem Katalog und je Schicht die gewählte Variante. */
 export interface Aufbauzustand { vorlage: string; daten: VorlageDaten; wahl: number[] }
 
-export type Aenderung = 'bleibt' | 'neu' | 'ersetzt' | 'entfaellt';
+// „erneuert“: Die Schicht selbst ändert sich nicht, liegt aber vor einer geänderten und muss deshalb weg und wieder neu (Freilegen).
+export type Aenderung = 'bleibt' | 'neu' | 'ersetzt' | 'entfaellt' | 'erneuert';
+
+/** Von welcher Seite gearbeitet wird; ohne Angabe je geänderter Schicht die Seite mit weniger Schichten davor. */
+export interface Freilegen { seite?: 'aussen' | 'innen'; ohne?: string[] }
 
 export interface Schichtvergleich {
   schicht: string;
@@ -20,6 +25,8 @@ export interface Schichtvergleich {
   leisten: Teil[];
   /** Was zurückzubauen ist: Schicht und Variante des Bestands. Die Positionen dazu kommen aus der Rückbau-Zuordnung. */
   rueckbau: { schicht: string; variante: string } | null;
+  /** Bei „erneuert“: die geänderte Schicht, deretwegen diese mit erneuert wird. */
+  wegen?: string;
 }
 
 export interface Bauteilvergleich {
@@ -45,7 +52,7 @@ const nurZiel = (z: Aufbauzustand): Schichtvergleich[] => z.daten.schichten.flat
 });
 
 /** Unterschied zwischen Bestand und Ziel eines Bauteils. `null` heißt: In diesem Zustand gibt es das Bauteil nicht. */
-export function vergleiche(bestand: Aufbauzustand | null, ziel: Aufbauzustand | null): Bauteilvergleich {
+export function vergleiche(bestand: Aufbauzustand | null, ziel: Aufbauzustand | null, freilegen: Freilegen = {}): Bauteilvergleich {
   if (!bestand && !ziel) return { bauteil: 'bleibt', schichten: [], fest: [] };
   if (!bestand) return { bauteil: 'neu', schichten: nurZiel(ziel!), fest: ziel!.daten.fest };
   if (!ziel) return { bauteil: 'entfaellt', schichten: nurBestand(bestand), fest: [] };
@@ -60,6 +67,19 @@ export function vergleiche(bestand: Aufbauzustand | null, ziel: Aufbauzustand | 
     if (n) return { schicht: s.name, aenderung: 'neu', bestand: '', ziel: optionText(neu), leisten: neu.teile, rueckbau: null };
     if (a) return { schicht: s.name, aenderung: 'entfaellt', bestand: optionText(alt), ziel: '', leisten: [], rueckbau: weg };
     return { schicht: s.name, aenderung: 'bleibt', bestand: '', ziel: '', leisten: [], rueckbau: null };
+  });
+  // Freilegen: Schichten der Vorlage stehen von außen nach innen (Decken und Dächer von oben nach unten). Was vor einer geänderten
+  // Schicht liegt und bleiben sollte, muss weg und wieder neu – außer der Bearbeiter nimmt es heraus (`ohne`).
+  const da = (i: number) => zeichenSchicht(schichten[i].schicht) && schichten[i].aenderung === 'bleibt' && schichten[i].bestand !== '';
+  const davor = (i: number, seite: 'aussen' | 'innen') => schichten.map((_, j) => j).filter((j) => (seite === 'aussen' ? j < i : j > i) && da(j));
+  schichten.forEach((s, i) => {
+    if (s.aenderung === 'bleibt' || s.aenderung === 'erneuert' || !zeichenSchicht(s.schicht)) return;
+    const seite = freilegen.seite ?? (davor(i, 'aussen').length <= davor(i, 'innen').length ? 'aussen' : 'innen');
+    for (const j of davor(i, seite)) {
+      if (freilegen.ohne?.includes(schichten[j].schicht)) continue;
+      const o = gewaehlt(ziel, j)!;
+      schichten[j] = { ...schichten[j], aenderung: 'erneuert', leisten: o.teile, rueckbau: { schicht: schichten[j].schicht, variante: optionText(o) }, wegen: s.schicht };
+    }
   });
   const geaendert = schichten.some((s) => s.aenderung !== 'bleibt');
   return { bauteil: geaendert ? 'geaendert' : 'bleibt', schichten, fest: [] };

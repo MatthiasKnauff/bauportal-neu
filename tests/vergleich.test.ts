@@ -34,12 +34,19 @@ test('Vergleich: Dämmung kommt dazu, Putz wird ersetzt – Mauerwerk und Innenp
 
 test('Vergleich: Vorhandene Dämmung wird durch dickere ersetzt – die alte muss weg', () => {
   const v = vergleiche(z('W', wand, [1, 1, 0, 0]), z('W', wand, [1, 2, 0, 0]));
-  assert.deepEqual(v.schichten.map((s) => s.aenderung), ['bleibt', 'ersetzt', 'bleibt', 'bleibt']);
-  assert.deepEqual(rueckbauten(v), [{ schicht: 'Dämmung', variante: 'EPS 14 cm' }]);
+  assert.deepEqual(v.schichten.map((s) => s.aenderung), ['erneuert', 'ersetzt', 'bleibt', 'bleibt'], 'der Putz davor muss mit weg und wieder neu');
+  assert.equal(v.schichten[0].wegen, 'Dämmung');
+  assert.deepEqual(rueckbauten(v), [{ schicht: 'Außenputz', variante: 'Silikonharzputz' }, { schicht: 'Dämmung', variante: 'EPS 14 cm' }]);
+  assert.deepEqual(leistungen(v), [['P.2', 1], ['D.20', 1], ['D.Z', 0.1]]);
+  const ohne = vergleiche(z('W', wand, [1, 1, 0, 0]), z('W', wand, [1, 2, 0, 0]), { ohne: ['Außenputz'] });
+  assert.deepEqual(ohne.schichten.map((s) => s.aenderung), ['bleibt', 'ersetzt', 'bleibt', 'bleibt'], 'der Bearbeiter kann die Schicht herausnehmen');
+  const innen = vergleiche(z('W', wand, [1, 1, 0, 0]), z('W', wand, [1, 2, 0, 0]), { seite: 'innen' });
+  assert.deepEqual(innen.schichten.map((s) => s.aenderung), ['bleibt', 'ersetzt', 'erneuert', 'erneuert'], 'von innen gearbeitet: alles davor');
 });
 
 test('Vergleich: Dämmung entfällt ersatzlos', () => {
   const v = vergleiche(z('W', wand, [0, 1, 0, 0]), z('W', wand, [0, 0, 0, 0]));
+  assert.equal(v.schichten[0].aenderung, 'erneuert');
   assert.deepEqual(v.schichten[1], { schicht: 'Dämmung', aenderung: 'entfaellt', bestand: 'EPS 14 cm', ziel: '', leisten: [], rueckbau: { schicht: 'Dämmung', variante: 'EPS 14 cm' } });
 });
 
