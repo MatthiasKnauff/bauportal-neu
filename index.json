@@ -74,130 +74,134 @@
     {
       "id": "positionen",
       "titel": "Positionsdatenbank",
-      "beschreibung": "70902 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne – für Kostenschätzung und Ausschreibung. Liegt nur am Server und wird seitenweise gesucht.",
-      "version": 8,
+      "beschreibung": "70928 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne – für Kostenschätzung und Ausschreibung. Liegt nur am Server und wird seitenweise gesucht.",
+      "version": 9,
       "stand": "2026-11",
       "quelle": "Positionsdatenbank des bisherigen Bauportals (eigene Texte und Kalkulation, Preisstand 2026-11, Baupreisindex 141,7)",
       "teile": [
         {
           "datei": "positionen/positionen-1-01.json",
-          "sha256": "af3aa814422b66353795cf900e35b4db9a3b9b01ab7bf9a26e96baaf477d3829"
+          "sha256": "9ba50475dc0135633c0930057de055d26316818385c3d682e4daabbfef2f6d01"
         },
         {
           "datei": "positionen/positionen-1-02.json",
-          "sha256": "82125737fada793581354c72f46f954da8ff87fede2ac1c9a09beadf4f80765c"
+          "sha256": "1feda1757c9246f1ac49c4f85f3affd5b5da3a1864d11c0ea7a88679da7c5f01"
         },
         {
           "datei": "positionen/positionen-1-03.json",
-          "sha256": "5063ae6052e4e879958c84cb52fe1cbd9592d5482cf10d56065576e549ea97a3"
+          "sha256": "19ad48b1890b8a89080a1a53464a37d376b2cfc9ce14f68195a35446584f2b81"
         },
         {
           "datei": "positionen/positionen-1-04.json",
-          "sha256": "ac0a5b34872c68742a3c3d4fff56a9160239ce35ee2ffea989da3c23de9613df"
+          "sha256": "d24c7d5b3362899f88700b76d2974648f373ddf1ef39346e693144fb56edb61b"
         },
         {
           "datei": "positionen/positionen-1-05.json",
-          "sha256": "13186218333912e7aebb5bda76dc09887edf6639677a872f8fb949d814b3abca"
+          "sha256": "f56db3df7f1084945d78a2a25dfba467459c66082ba0fb07bdb71c1023496738"
         },
         {
           "datei": "positionen/positionen-1-06.json",
-          "sha256": "2963e12d01e41814ee3116855a9da6ea6e2ec42b935a2a92426168118ad4d333"
+          "sha256": "ca89338d07b4a388469213af0d542e598433166823828ef58d081e85a93d8b60"
         },
         {
           "datei": "positionen/positionen-1-07.json",
-          "sha256": "05aba2fc6be2c3c4f4af75fb9d41a42001e6315c2fcf535f12be951acb811cb2"
+          "sha256": "4adbcda5d829dba260a41ab36f12bcc8d7c1383c664f2f1a90454eccde93b8bb"
         },
         {
           "datei": "positionen/positionen-1-08.json",
-          "sha256": "b3eef2f93403471df0bcae84f035ec08d5c2bbabd02bed223fc4d0cdc661e599"
+          "sha256": "b24260f34f95e751ce1fe45cca9a7cd29cfa296e5318183f9fdc7d551ac74d83"
         },
         {
           "datei": "positionen/positionen-1-09.json",
-          "sha256": "a810dd825610b6956530d3dd1fee0c54fca41f878c8f3337db8b933db46bde78"
+          "sha256": "ceba1e94ee73f65809c10fedf37ff61f1426045dbab8242e4256bf2762118abe"
         },
         {
           "datei": "positionen/positionen-1-10.json",
-          "sha256": "a3eab1cc6af2140c922f7dc3cd310cef8f09d6f8c1fdfb11c82e3eb56b246403"
+          "sha256": "d621ddda5d6a98f7964612d5526510457cc492c38a0c649090969f9ac52932ff"
         },
         {
           "datei": "positionen/positionen-1-11.json",
-          "sha256": "e064e28927d5361cf21b84fcc75e20bd6bd551e5096ea191b322bc9889bedcf1"
+          "sha256": "a64ec5e8e53beaaff60b47835e0be65675876de4c55dcc5954e24e4eb11033a0"
         },
         {
           "datei": "positionen/positionen-1-12.json",
-          "sha256": "0b32dc3ae42f84b8ef45390aae723e898d7c77b55ad66bb508f9328a3ce68b2d"
+          "sha256": "212336451cdbbcc370f64d12671f0ff93ea815a046611fec1bbf60d4ffd3c0f7"
         },
         {
           "datei": "positionen/positionen-1-13.json",
-          "sha256": "f6c82c13f612e0bae7e8d2b676367f38558550bd8069cb539e56e2d5466d4015"
+          "sha256": "9da26c909679d619e3f65bb79ea3487f8fb28462fbe20279d5368b6c6c2a008a"
         },
         {
           "datei": "positionen/positionen-1-14.json",
-          "sha256": "bb7092666ac9ce0f46bf29e4b5e487a5e310adf725e8aec262c5d00def25a9d8"
+          "sha256": "17022f9dc2341e6d0c41aa377e8c5c5fd1afd0158bb3620b053bcfc4b2430a99"
         },
         {
           "datei": "positionen/positionen-1-15.json",
-          "sha256": "ac2c3929b1fe12638aa77eba4a19458686f2aed043daeb033db5feb1e5ee2dc9"
+          "sha256": "95820b48b8f25bcabe3562866fe02542613db4e07ccd7a3e08d3a15a6e53490a"
         },
         {
           "datei": "positionen/positionen-1-16.json",
-          "sha256": "d2d99642f92e283513f746061504924796cee550c225be5d6c36d93c05e48fce"
+          "sha256": "008c9e566377eac5dc9000d58aaee269ca3d7761b2ba08371fcebfa2249f43f1"
         },
         {
           "datei": "positionen/positionen-1-17.json",
-          "sha256": "213c120ea11745ad51523d98960d9ce8ba860436ef879d6d5dba01bfaf292587"
+          "sha256": "942fc193b83643b134504c4e53f4b70143ff2bf4b6aaa04c111cfcfe88d1742a"
         },
         {
           "datei": "positionen/positionen-1-18.json",
-          "sha256": "5879ee584f898cdf6f4cd0af541da9744690279800600f780354328a0fe2d1f3"
+          "sha256": "20232d732ad7f44c99a75a80e3e3a2d0e904aa9b5cfcabffb269e722a2a901b3"
         },
         {
           "datei": "positionen/positionen-1-19.json",
-          "sha256": "5cb7a19c1ad80e09b8cb227ab8028b37e9b4258b672c7872f93515700adbf690"
+          "sha256": "d78a453ab63b4d7956527f0f94f628bc66a4c53e1adfb64f295101d5989437d0"
         },
         {
           "datei": "positionen/positionen-1-20.json",
-          "sha256": "b7a7d56e26ca59c5b47401ed1f9d900fa96ca79926914753946196a6e324a393"
+          "sha256": "018b585d5e015fecb7063d455f52c5b1d11836796f057a701ee3d17651684523"
         },
         {
           "datei": "positionen/positionen-1-21.json",
-          "sha256": "ad088d95d2cb9ed9e162fe253e4b7c7095faeffede6d15749cd852e0693aec03"
+          "sha256": "d275ec1b963abe5acdbceab6f97fd281f8551713f3a6ae7e31b4ef9fa3fdeb7a"
         },
         {
           "datei": "positionen/positionen-1-22.json",
-          "sha256": "6c736e391f23fde71db2c2ff842ee749393ad4a155918edaed6f49f90399a6c8"
+          "sha256": "ad85afa16f77e05d8a80ca3ce2feb6c459b8a734fedfdb5384b6ec2dd43f34e1"
         },
         {
           "datei": "positionen/positionen-1-23.json",
-          "sha256": "078bbf104e8be8c1546a7324522ee817fe0554e7cbdbb63a20f8156a30054f7f"
+          "sha256": "e69f10aa41e18fdf1923ce4206ca06521b1acad93b1f4e3b6899bc9ad2baf451"
         },
         {
           "datei": "positionen/positionen-1-24.json",
-          "sha256": "73e16a91ce0b93b7816967644fe6141ad532cbf7be284ee1e8301a00095db930"
+          "sha256": "684de9ec6efc1027fd061390822719d54494bb89300647eb0a6fc75753e3728a"
         },
         {
           "datei": "positionen/positionen-1-25.json",
-          "sha256": "399b0db81c57f09c7c0a275099aa8e9fc738d15d22d5b0bdc8cd65cb3c59b9c5"
+          "sha256": "9da49f42a43bdc1ff271c7fccaae1b7b3d28373a8f4644c7857791487833f7ee"
         },
         {
           "datei": "positionen/positionen-1-26.json",
-          "sha256": "41c1b5ca6b1b4d11781bc75f49eaa83e3282f39149b23864f220f2014392a91a"
+          "sha256": "2bd06763319f4f00bf928525aa99a0db18950ed8b33a884a91b4828504fd784b"
         },
         {
           "datei": "positionen/positionen-1-27.json",
-          "sha256": "6bcea18b0e0d4262f09852318d4da31020e7c8f9e3cdc5f22437bb1ffb2118a5"
+          "sha256": "929eb026d21ab64cdf02e75f4f73038dee8df9a4b5785379a490f4d786f0d86b"
+        },
+        {
+          "datei": "positionen/positionen-1-28.json",
+          "sha256": "4921766f451ac412f4f6e413661e6e2a414bc0f034155d1848a2bedcd83ce531"
         }
       ]
     },
     {
       "id": "bauteilvorlagen",
       "titel": "Bauteil-Baukasten",
-      "beschreibung": "499 Bauteilvorlagen nach DIN 276 (3. Ebene) mit Schichten zur Auswahl – jede Option hängt mit Mengenfaktor an Positionen der Positionsdatenbank; Preis = Σ Faktor × Einheitspreis. Fassung 2: Rückbau je Schicht – jede Rückbau-Variante sagt, welche Schichten sie mit abdeckt.",
-      "version": 2,
+      "beschreibung": "501 Bauteilvorlagen nach DIN 276 (3. Ebene) mit Schichten zur Auswahl – jede Option hängt mit Mengenfaktor an Positionen der Positionsdatenbank; Preis = Σ Faktor × Einheitspreis. Rückbau je Schicht: Jede Rückbau-Variante sagt, welche Schichten sie mit abdeckt. Fassung 3 braucht die Positionsdatenbank ab Fassung 9.",
+      "version": 3,
       "stand": "2026-12",
       "quelle": "Bauteil-Baukasten des bisherigen Bauportals (eigene Aufbauten aus der Positionsdatenbank, GK3)",
-      "datei": "bauteilvorlagen/bauteilvorlagen-2.json",
-      "sha256": "fdeee9cebf4d33b26c0cf5bb8cceb4a02d1c05000272f66a9ba44a63bfaf81e3"
+      "datei": "bauteilvorlagen/bauteilvorlagen-3.json",
+      "sha256": "c79916deade7bb49f84314312baa750490fdab5b0ca8fd7232c8efd3243a940a"
     },
     {
       "id": "baustoffe",

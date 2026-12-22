@@ -1,6 +1,6 @@
 {
  "id": "positionen",
- "version": 8,
+ "version": 9,
  "stand": "2026-11",
  "eintraege": [
   {
@@ -440,17 +440,17 @@
     "kg": "394",
     "grundtext": "Fallrohr demontieren und entsorgen. Ausführung nach Leistungsbeschreibung und den Regeln der Technik.",
     "langtext": "",
-    "genauigkeit": "A",
+    "genauigkeit": "B",
     "preisstand": "2026-11",
     "stunden": 0.12,
     "stoff": 0,
-    "geraet": 0,
+    "geraet": 0.67,
     "gewerk": "Klempner",
     "stichworte": "",
-    "hinweis": "Neue Position – Preis offen",
-    "ep_von": null,
-    "ep_mittel": null,
-    "ep_bis": null
+    "hinweis": "Preis aus dem Nachbarn 022.04.001 (Dachrinne und Fallrohr) im Verhältnis der Zeitansätze 0,12 : 0,18 h abgeleitet",
+    "ep_von": 6.76,
+    "ep_mittel": 8.67,
+    "ep_bis": 11.3
    }
   },
   {
