@@ -6,6 +6,8 @@ import { gebaeudemodell, kostengruppeNummer } from '../module/gebaeudemodell/bei
 import { Eingabefehler, type Werte } from '../kern/modell';
 import { BAUSTEINE } from '../module/gebaeudemodell/wissenmodell';
 import { tabelle } from './db';
+import { ERRECHNETE } from './darstellung';
+import { feldwert } from '../module/gebaeudewissen/darstellung';
 import { randomUUID } from 'node:crypto';
 import { Ablehnung, regelAnmelden } from './protokoll';
 import type { Befehl } from '../kern/befehl';
@@ -71,6 +73,10 @@ export function gebaeudemodellRegelnAnmelden(): void {
       if (objekt === 'angabe') {
         if (neu('zahl', 'wort') && (w.zahl == null) === (w.wort == null || w.wort === '')) throw new Eingabefehler({ wort: 'Eine Aussage sagt genau einen Wert: eine Zahl oder ein Wort' });
         if (neu('traeger', 'traeger_art')) await bausteinPruefen(c, w.traeger_art, w.traeger, w.version, 'Gilt für');
+        // sagt die Aussage etwas zu einem Feld ihres Bausteins, muss der Wert dort hineinpassen (eine Zahl für die Menge, ein Eintrag der Auswahl für die Art)
+        const f = ERRECHNETE.get(String(w.traeger_art ?? ''))?.felder.find((x) => x.name === w.eigenschaft && x.errechnet === true);
+        if (f && neu('zahl', 'wort', 'eigenschaft', 'traeger_art') && feldwert(f, (w.zahl ?? w.wort) as string | number) === undefined)
+          throw new Eingabefehler({ [f.art === 'zahl' ? 'zahl' : 'wort']: f.art === 'zahl' ? `„${f.titel}“ ist eine Zahl` : f.art === 'auswahl' ? `„${f.titel}“: Diesen Eintrag gibt es in der Auswahl nicht` : f.art === 'ja_nein' ? `„${f.titel}“: ja oder nein` : `„${f.titel}“ ist ein Text` });
         return;
       }
       if (neu('von', 'von_art')) await bausteinPruefen(c, w.von_art, w.von, w.version, 'Von');

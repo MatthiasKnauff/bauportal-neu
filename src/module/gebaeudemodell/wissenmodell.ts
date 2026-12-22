@@ -22,10 +22,10 @@ export const zone: ObjektModell = {
     ...zusammenhang,
     { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', pflicht: true, verborgen: true },
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 240, gruppe: 'Wohnung' },
-    { name: 'geschoss', titel: 'Geschoss', art: 'verweis', ziel: 'geschoss', inListe: true, breite: 150, gruppe: 'Wohnung' },
-    { name: 'umriss', titel: 'Umriss (Grundfläche in Metern)', art: 'langtext', gruppe: 'Lage', zeilen: 2 },
-    { name: 'unten', titel: 'Unterkante in m', art: 'zahl', gruppe: 'Lage', spalte: true, breite: 110 },
-    { name: 'oben', titel: 'Oberkante in m', art: 'zahl', gruppe: 'Lage', spalte: true, breite: 110 },
+    { name: 'geschoss', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Geschoss', art: 'verweis', ziel: 'geschoss', inListe: true, breite: 150, gruppe: 'Wohnung' },
+    { name: 'umriss', errechnet: true, titel: 'Umriss (Grundfläche in Metern)', art: 'langtext', gruppe: 'Lage', zeilen: 2 },
+    { name: 'unten', errechnet: true, titel: 'Unterkante in m', art: 'zahl', gruppe: 'Lage', spalte: true, breite: 110 },
+    { name: 'oben', errechnet: true, titel: 'Oberkante in m', art: 'zahl', gruppe: 'Lage', spalte: true, breite: 110 },
     { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
   ],
 };
@@ -75,7 +75,7 @@ export const angabe: ObjektModell = {
     { name: 'eigenschaft', titel: 'Eigenschaft', art: 'text', pflicht: true, inListe: true, breite: 170, gruppe: 'Aussage' },
     // genau eines von beiden: eine Zahl (mit Einheit) oder ein Wort
     { name: 'zahl', titel: 'Wert (Zahl)', art: 'zahl', inListe: true, breite: 110, gruppe: 'Aussage' },
-    { name: 'wort', titel: 'Wert (Wort)', art: 'text', inListe: true, breite: 150, gruppe: 'Aussage' },
+    { name: 'wort', titel: 'Wert (Wort)', art: 'text', inListe: true, breite: 150, gruppe: 'Aussage', grenze: 20000 },   // auch lange Werte (ein Umriss)
     { name: 'einheit', titel: 'Einheit', art: 'text', breite: 80, gruppe: 'Aussage', spalte: true },
     // die fünf Zustände des Konzepts; die Schlüssel „bestand“ und „ziel“ sind die bisherigen – Titel wie ZUSTAENDE in gebaeudewissen/aussagen.ts
     { name: 'zustand', titel: 'Zustand', art: 'auswahl', pflicht: true, inListe: true, breite: 150, gruppe: 'Aussage', optionen: ZUSTANDSWAHL },
@@ -107,7 +107,7 @@ export const beziehung: ObjektModell = {
     { name: 'von', titel: 'Von', art: 'baustein', artFeld: 'von_art', pflicht: true, eltern: true, verborgen: true },
     { name: 'von_art', titel: 'Von', art: 'auswahl', pflicht: true, inListe: true, breite: 150, gruppe: 'Beziehung', optionen: BAUSTEINE },
     { name: 'art', titel: 'Art', art: 'auswahl', pflicht: true, inListe: true, breite: 170, gruppe: 'Beziehung', optionen: BEZIEHUNGSARTEN },
-    { name: 'rolle', titel: 'Als', art: 'auswahl', gruppe: 'Beziehung', spalte: true, breite: 100, optionen: wahl(['', '–'], ['boden', 'Boden'], ['wand', 'Wand'], ['decke', 'Decke']) },
+    { name: 'rolle', titel: 'Als', art: 'auswahl', gruppe: 'Beziehung', spalte: true, breite: 100, optionen: wahl(['', '–'], ['boden', 'Boden'], ['wand', 'Wand'], ['decke', 'Decke'], ['gefach', 'Gefach']) },
     // das andere Ende: ein Baustein (auch das Gebäude oder ein Baustoff) – oder, bei „grenzt an“, was außerhalb des Modells liegt
     { name: 'nach', titel: 'Nach', art: 'baustein', artFeld: 'nach_art', eltern: true, verborgen: true },
     { name: 'nach_art', titel: 'Nach', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Beziehung', optionen: [{ wert: '', titel: '–' }, { wert: 'gebaeude', titel: 'Gebäude' }, ...BAUSTEINE, { wert: 'baustoff', titel: 'Baustoff' }] },

@@ -161,13 +161,13 @@ export const geschoss: ObjektModell = {
     ...zusammenhang,
     { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', pflicht: true, inListe: true, breite: 200, gruppe: 'Geschoss' },
     { name: 'name', titel: 'Bezeichnung, z. B. EG', art: 'text', pflicht: true, inListe: true, breite: 180, gruppe: 'Geschoss' },
-    { name: 'ebene', titel: 'Ebene (0 = Erdgeschoss, -1 = Keller)', art: 'zahl', inListe: true, breite: 90, gruppe: 'Geschoss' },
-    { name: 'hoehe', titel: 'Geschosshöhe in m', art: 'zahl', inListe: true, breite: 130, gruppe: 'Geschoss' },
-    { name: 'flaeche', titel: 'Brutto-Grundfläche in m²', art: 'zahl', inListe: true, breite: 150, gruppe: 'Geschoss' },
+    { name: 'ebene', errechnet: true, titel: 'Ebene (0 = Erdgeschoss, -1 = Keller)', art: 'zahl', inListe: true, breite: 90, gruppe: 'Geschoss' },
+    { name: 'hoehe', errechnet: true, titel: 'Geschosshöhe in m', art: 'zahl', inListe: true, breite: 130, gruppe: 'Geschoss' },
+    { name: 'flaeche', errechnet: true, titel: 'Brutto-Grundfläche in m²', art: 'zahl', inListe: true, breite: 150, gruppe: 'Geschoss' },
     // Umriss (Grundfläche in Metern, als WKT) und Höhenlage, soweit bekannt (22.12.2026) – aus Geodaten, Plan oder Aufmaß
-    { name: 'umriss', titel: 'Umriss (Grundfläche in Metern)', art: 'langtext', gruppe: 'Lage', zeilen: 2 },
-    { name: 'unten', titel: 'Unterkante in m', art: 'zahl', gruppe: 'Lage', spalte: true, breite: 110 },
-    { name: 'oben', titel: 'Oberkante in m', art: 'zahl', gruppe: 'Lage', spalte: true, breite: 110 },
+    { name: 'umriss', errechnet: true, titel: 'Umriss (Grundfläche in Metern)', art: 'langtext', gruppe: 'Lage', zeilen: 2 },
+    { name: 'unten', errechnet: true, titel: 'Unterkante in m', art: 'zahl', gruppe: 'Lage', spalte: true, breite: 110 },
+    { name: 'oben', errechnet: true, titel: 'Oberkante in m', art: 'zahl', gruppe: 'Lage', spalte: true, breite: 110 },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
     // Flächen zwischen den Wänden, die kein Raum sind (im Grundriss Entf: „Kein Raum“ oder „Schacht“) – bleiben auch beim nächsten Einlesen
     // weg. JSON: [{ k: Kennung der Fläche, p: [x, y] in m, art: 'kein' | 'schacht' }]
@@ -182,18 +182,18 @@ export const raum: ObjektModell = {
     { name: 'geschoss', titel: 'Geschoss', art: 'verweis', ziel: 'geschoss', pflicht: true, inListe: true, breite: 150, gruppe: 'Raum' },
     { name: 'nummer', titel: 'Raumnummer', art: 'text', inListe: true, breite: 110, gruppe: 'Raum' },
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 220, gruppe: 'Raum' },
-    { name: 'nutzung', titel: 'Nutzung', art: 'text', inListe: true, breite: 160, gruppe: 'Raum' },
+    { name: 'nutzung', errechnet: true, titel: 'Nutzung', art: 'text', inListe: true, breite: 160, gruppe: 'Raum' },
     // die Wohnung oder Nutzungseinheit, zu der der Raum gehört (22.12.2026, wie IFC: eine Zone fasst Räume zusammen, ohne neue Ebene der Hierarchie)
-    { name: 'zone', titel: 'Wohnung / Nutzungseinheit', art: 'verweis', ziel: 'zone', gruppe: 'Raum', spalte: true, breite: 190 },
-    { name: 'flaeche', titel: 'Fläche in m²', art: 'zahl', inListe: true, breite: 110, gruppe: 'Maße' },
-    { name: 'hoehe', titel: 'Lichte Höhe in m', art: 'zahl', inListe: true, breite: 120, gruppe: 'Maße' },
-    { name: 'umfang', titel: 'Umfang in m', art: 'zahl', breite: 100, gruppe: 'Maße', spalte: true },
+    { name: 'zone', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Wohnung / Nutzungseinheit', art: 'verweis', ziel: 'zone', gruppe: 'Raum', spalte: true, breite: 190 },
+    { name: 'flaeche', errechnet: true, titel: 'Fläche in m²', art: 'zahl', inListe: true, breite: 110, gruppe: 'Maße' },
+    { name: 'hoehe', errechnet: true, titel: 'Lichte Höhe in m', art: 'zahl', inListe: true, breite: 120, gruppe: 'Maße' },
+    { name: 'umfang', errechnet: true, titel: 'Umfang in m', art: 'zahl', breite: 100, gruppe: 'Maße', spalte: true },
     // Raumbuch (wie bisher): Boden, Wand und Decke je Raum – gleiche Aufbauten werden je eine Zeile der Bauteile (module/gebaeudemodell/raumbuch.ts)
-    { name: 'boden', titel: 'Boden', art: 'verweis', ziel: 'aufbau', nurWo: { art: 'bodenbelag' }, neuAnlegen: { art: 'bodenbelag', einheit: 'm2' }, gruppe: 'Raumbuch', breite: 200, spalte: true },
-    { name: 'wand', titel: 'Wand', art: 'verweis', ziel: 'aufbau', nurWo: { art: 'wandbekleidung' }, neuAnlegen: { art: 'wandbekleidung', einheit: 'm2' }, gruppe: 'Raumbuch', breite: 200, spalte: true },
-    { name: 'fliesen', titel: 'Wand: Fliesen', art: 'auswahl', gruppe: 'Raumbuch', breite: 130, spalte: true,
+    { name: 'boden', errechnet: { beziehung: 'hat_aufbau', rolle: 'boden' }, titel: 'Boden', art: 'verweis', ziel: 'aufbau', nurWo: { art: 'bodenbelag' }, neuAnlegen: { art: 'bodenbelag', einheit: 'm2' }, gruppe: 'Raumbuch', breite: 200, spalte: true },
+    { name: 'wand', errechnet: { beziehung: 'hat_aufbau', rolle: 'wand' }, titel: 'Wand', art: 'verweis', ziel: 'aufbau', nurWo: { art: 'wandbekleidung' }, neuAnlegen: { art: 'wandbekleidung', einheit: 'm2' }, gruppe: 'Raumbuch', breite: 200, spalte: true },
+    { name: 'fliesen', errechnet: true, titel: 'Wand: Fliesen', art: 'auswahl', gruppe: 'Raumbuch', breite: 130, spalte: true,
       optionen: [{ wert: '', titel: 'ganze Wand' }, { wert: 'raumhoch', titel: 'raumhoch' }, { wert: '120', titel: 'bis 1,20 m' }, { wert: 'spritz', titel: 'Spritzbereich (4 m²)' }] },
-    { name: 'decke', titel: 'Decke', art: 'verweis', ziel: 'aufbau', nurWo: { art: 'deckenbekleidung' }, neuAnlegen: { art: 'deckenbekleidung', einheit: 'm2' }, gruppe: 'Raumbuch', breite: 200, spalte: true },
+    { name: 'decke', errechnet: { beziehung: 'hat_aufbau', rolle: 'decke' }, titel: 'Decke', art: 'verweis', ziel: 'aufbau', nurWo: { art: 'deckenbekleidung' }, neuAnlegen: { art: 'deckenbekleidung', einheit: 'm2' }, gruppe: 'Raumbuch', breite: 200, spalte: true },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
     // Raum aus einer Fläche zwischen den Wänden (aus den Wänden ermittelt oder im Grundriss mit „＋ Raum“ angenommen): ein Punkt darin, „x,y“ in m
     { name: 'punkt', titel: 'Lage im Grundriss', art: 'text', verborgen: true },
@@ -231,6 +231,8 @@ export function kostengruppeNummer(art: unknown, lage: unknown, tragend: unknown
   }
 }
 
+// „errechnet“ an einem Feld (23.12.2026): Sein Wert kommt aus den Aussagen und Beziehungen, die am Baustein hängen (module/gebaeudewissen/
+// darstellung.ts) – der Baustein selbst ist nur der Gegenstand der Aussagen: dass es ihn gibt, mit Bezeichnung und Kennung.
 // Ein Aufbau: Schichten von außen nach innen (bei Decken und Dächern von oben nach unten). Viele Bauteile teilen
 // sich einen Aufbau – daraus werden U-Wert, Kosten und Ausschreibung gerechnet. Gehört wie die Bauteile zur Version.
 export const aufbau: ObjektModell = {
@@ -238,7 +240,7 @@ export const aufbau: ObjektModell = {
   felder: [
     ...zusammenhang,
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Aufbau' },
-    { name: 'art', titel: 'für Bauteilart', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Aufbau', optionen: [{ wert: '', titel: 'offen' }, ...BAUTEILARTEN] },
+    { name: 'art', errechnet: true, titel: 'für Bauteilart', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Aufbau', optionen: [{ wert: '', titel: 'offen' }, ...BAUTEILARTEN] },
     { name: 'vorlage', titel: 'aus dem Baukasten (Nr. der Vorlage)', art: 'text', verborgen: true },
     { name: 'einheit', titel: 'Einheit der Vorlage', art: 'text', verborgen: true },   // Schlüssel wie beim Bauteil (m2, m, stk) – nicht gleichsetzen
     { name: 'teile', titel: 'immer enthaltene Positionen', art: 'text', verborgen: true, grenze: 4000 },   // vom Programm geführt (JSON aus dem Baukasten) – Vorlagen wie „Bad komplett“ brauchen bis ~500 Zeichen
@@ -255,18 +257,18 @@ export const aufbauSchicht: ObjektModell = {
   felder: [
     ...zusammenhang,
     { name: 'aufbau', titel: 'Aufbau', art: 'verweis', ziel: 'aufbau', pflicht: true, inListe: true, breite: 260, gruppe: 'Schicht' },
-    { name: 'material', titel: 'Material', art: 'text', inListe: true, breite: 260, gruppe: 'Schicht' },
-    { name: 'dicke', titel: 'Dicke in cm', art: 'zahl', inListe: true, breite: 110, gruppe: 'Schicht' },
-    { name: 'lambda', titel: 'λ in W/(m·K)', art: 'zahl', inListe: true, breite: 110, gruppe: 'Schicht' },
+    { name: 'material', errechnet: true, titel: 'Material', art: 'text', inListe: true, breite: 260, gruppe: 'Schicht' },
+    { name: 'dicke', errechnet: true, titel: 'Dicke in cm', art: 'zahl', inListe: true, breite: 110, gruppe: 'Schicht' },
+    { name: 'lambda', errechnet: true, titel: 'λ in W/(m·K)', art: 'zahl', inListe: true, breite: 110, gruppe: 'Schicht' },
     // Wärmeschutz (03.12.2026, wie bisher im Bauteilnachweis): Baustoff aus dem Katalog (λ, ρ, μ, c) – λ oben und μ/sd von Hand gehen vor;
     // Gefach (Sparren, Ständer, Balken): zweiter Baustoff mit Breite und Abstand, „in Flucht“ = Holz über Holz mit dem Gefach davor
-    { name: 'baustoff', titel: 'Baustoff (Wärmeschutz)', art: 'verweis', ziel: 'baustoff', spalte: true, breite: 220, gruppe: 'Bauphysik' },
-    { name: 'mu', titel: 'μ von Hand', art: 'zahl', spalte: true, breite: 80, kartenBreite: 2, gruppe: 'Bauphysik' },
-    { name: 'sd', titel: 'sd-Wert von Hand in m', art: 'zahl', kartenBreite: 2, gruppe: 'Bauphysik' },
-    { name: 'gefach_baustoff', titel: 'Gefach: Baustoff (z. B. Sparren)', art: 'verweis', ziel: 'baustoff', gruppe: 'Gefach' },
-    { name: 'gefach_breite', titel: 'Gefach: Breite in cm', art: 'zahl', kartenBreite: 2, gruppe: 'Gefach' },
-    { name: 'gefach_abstand', titel: 'Gefach: Abstand (Achsmaß) in cm', art: 'zahl', kartenBreite: 2, gruppe: 'Gefach' },
-    { name: 'gefach_flucht', titel: 'in Flucht mit dem Gefach davor (Holz über Holz)', art: 'ja_nein', gruppe: 'Gefach' },
+    { name: 'baustoff', errechnet: { beziehung: 'besteht_aus' }, titel: 'Baustoff (Wärmeschutz)', art: 'verweis', ziel: 'baustoff', spalte: true, breite: 220, gruppe: 'Bauphysik' },
+    { name: 'mu', errechnet: true, titel: 'μ von Hand', art: 'zahl', spalte: true, breite: 80, kartenBreite: 2, gruppe: 'Bauphysik' },
+    { name: 'sd', errechnet: true, titel: 'sd-Wert von Hand in m', art: 'zahl', kartenBreite: 2, gruppe: 'Bauphysik' },
+    { name: 'gefach_baustoff', errechnet: { beziehung: 'besteht_aus', rolle: 'gefach' }, titel: 'Gefach: Baustoff (z. B. Sparren)', art: 'verweis', ziel: 'baustoff', gruppe: 'Gefach' },
+    { name: 'gefach_breite', errechnet: true, titel: 'Gefach: Breite in cm', art: 'zahl', kartenBreite: 2, gruppe: 'Gefach' },
+    { name: 'gefach_abstand', errechnet: true, titel: 'Gefach: Abstand (Achsmaß) in cm', art: 'zahl', kartenBreite: 2, gruppe: 'Gefach' },
+    { name: 'gefach_flucht', errechnet: true, titel: 'in Flucht mit dem Gefach davor (Holz über Holz)', art: 'ja_nein', gruppe: 'Gefach' },
     { name: 'teile', titel: 'Positionen (Code und Faktor)', art: 'text', verborgen: true, grenze: 4000 },   // vom Programm geführt (JSON aus dem Baukasten)
     { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung (Plan oder Schätzung)', art: 'text', verborgen: true },
@@ -278,25 +280,25 @@ export const bauteil: ObjektModell = {
   felder: [
     ...zusammenhang,
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 240, gruppe: 'Bauteil' },
-    { name: 'art', titel: 'Bauteilart', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Bauteil', optionen: BAUTEILARTEN },
-    { name: 'geschoss', titel: 'Geschoss', art: 'verweis', ziel: 'geschoss', inListe: true, breite: 130, gruppe: 'Bauteil' },
-    { name: 'lage', titel: 'Lage', art: 'auswahl', inListe: true, breite: 100, gruppe: 'Bauteil', optionen: [{ wert: '', titel: 'offen' }, { wert: 'aussen', titel: 'außen' }, { wert: 'innen', titel: 'innen' }] },
+    { name: 'art', errechnet: true, titel: 'Bauteilart', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Bauteil', optionen: BAUTEILARTEN },
+    { name: 'geschoss', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Geschoss', art: 'verweis', ziel: 'geschoss', inListe: true, breite: 130, gruppe: 'Bauteil' },
+    { name: 'lage', errechnet: true, titel: 'Lage', art: 'auswahl', inListe: true, breite: 100, gruppe: 'Bauteil', optionen: [{ wert: '', titel: 'offen' }, { wert: 'aussen', titel: 'außen' }, { wert: 'innen', titel: 'innen' }] },
     // Zustand (21.12.2026, wie IFC „Status“ und die Planungsprogramme): Bestand steht im Modell (Flächen, Wärmeschutz), kostet aber nichts und kommt nicht ins LV
-    { name: 'zustand', titel: 'Zustand', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Bauteil', optionen: [{ wert: '', titel: 'neu' }, { wert: 'bestand', titel: 'Bestand' }, { wert: 'abbruch', titel: 'Abbruch' }] },
-    { name: 'tragend', titel: 'Tragend', art: 'auswahl', gruppe: 'Bauteil', wenn: { art: WAENDE }, optionen: [{ wert: '', titel: 'offen' }, { wert: 'ja', titel: 'tragend' }, { wert: 'nein', titel: 'nicht tragend' }] },
-    { name: 'wand', titel: 'sitzt in Wand', art: 'verweis', ziel: 'bauteil', gruppe: 'Bauteil', wenn: { art: ['fenster', 'tuer'] } },
+    { name: 'zustand', errechnet: true, titel: 'Zustand', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Bauteil', optionen: [{ wert: '', titel: 'neu' }, { wert: 'bestand', titel: 'Bestand' }, { wert: 'abbruch', titel: 'Abbruch' }] },
+    { name: 'tragend', errechnet: true, titel: 'Tragend', art: 'auswahl', gruppe: 'Bauteil', wenn: { art: WAENDE }, optionen: [{ wert: '', titel: 'offen' }, { wert: 'ja', titel: 'tragend' }, { wert: 'nein', titel: 'nicht tragend' }] },
+    { name: 'wand', errechnet: { beziehung: 'sitzt_in' }, titel: 'sitzt in Wand', art: 'verweis', ziel: 'bauteil', gruppe: 'Bauteil', wenn: { art: ['fenster', 'tuer'] } },
     { name: 'kostengruppe', titel: 'Kostengruppe (DIN 276)', art: 'verweis', ziel: 'kostengruppe', inListe: true, breite: 230, gruppe: 'Bauteil' },
-    { name: 'gewerk', spalte: true, titel: 'Gewerk', art: 'text', gruppe: 'Bauteil' },
-    { name: 'menge', titel: 'Menge', art: 'zahl', inListe: true, breite: 100, gruppe: 'Menge', einheit: 'einheit' },
-    { name: 'einheit', titel: 'Einheit', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Menge', optionen: [{ wert: 'm2', titel: 'm²' }, { wert: 'm', titel: 'm' }, { wert: 'stk', titel: 'Stück' }, { wert: 'm3', titel: 'm³' }, { wert: 'psch', titel: 'psch' }] },
-    { name: 'abmessung', titel: 'Abmessung', art: 'text', inListe: true, breite: 140, gruppe: 'Menge' },
+    { name: 'gewerk', errechnet: true, spalte: true, titel: 'Gewerk', art: 'text', gruppe: 'Bauteil' },
+    { name: 'menge', errechnet: true, titel: 'Menge', art: 'zahl', inListe: true, breite: 100, gruppe: 'Menge', einheit: 'einheit' },
+    { name: 'einheit', errechnet: true, titel: 'Einheit', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Menge', optionen: [{ wert: 'm2', titel: 'm²' }, { wert: 'm', titel: 'm' }, { wert: 'stk', titel: 'Stück' }, { wert: 'm3', titel: 'm³' }, { wert: 'psch', titel: 'psch' }] },
+    { name: 'abmessung', errechnet: true, titel: 'Abmessung', art: 'text', inListe: true, breite: 140, gruppe: 'Menge' },
     // Fenster und Türen (wie bisher in der Fenster- & Türliste): Brüstung und der Raum davor bzw. dahinter – aus dem Plan
-    { name: 'bruestung', titel: 'Brüstung in m', art: 'zahl', breite: 100, gruppe: 'Menge', spalte: true, wenn: { art: ['fenster'] } },
+    { name: 'bruestung', errechnet: true, titel: 'Brüstung in m', art: 'zahl', breite: 100, gruppe: 'Menge', spalte: true, wenn: { art: ['fenster'] } },
     { name: 'raum', titel: 'Raum', art: 'verweis', ziel: 'raum', breite: 160, gruppe: 'Bauteil', spalte: true, wenn: { art: ['fenster', 'tuer'] } },
-    { name: 'aufbau', titel: 'Aufbau', art: 'verweis', ziel: 'aufbau', nurWo: { ursprung: null }, inListe: true, breite: 240, gruppe: 'Aufbau' },
+    { name: 'aufbau', errechnet: { beziehung: 'hat_aufbau' }, titel: 'Aufbau', art: 'verweis', ziel: 'aufbau', nurWo: { ursprung: null }, inListe: true, breite: 240, gruppe: 'Aufbau' },
     // Preiszuschlag (21.12.2026, z. B. Denkmal +20 % auf Hülle und Fenster): die Kostenberechnung rechnet den Preis des Aufbaus × (1 + Zuschlag)
-    { name: 'zuschlag', titel: 'Preiszuschlag in %', art: 'zahl', breite: 90, gruppe: 'Aufbau' },
-    { name: 'material', spalte: true, titel: 'Material laut Plan', art: 'text', gruppe: 'Aufbau' },
+    { name: 'zuschlag', errechnet: true, titel: 'Preiszuschlag in %', art: 'zahl', breite: 90, gruppe: 'Aufbau' },
+    { name: 'material', errechnet: true, spalte: true, titel: 'Material laut Plan', art: 'text', gruppe: 'Aufbau' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Aufbau' },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
     // zu welchem Gebäude das Bauteil gehört, wenn kein Geschoss es sagt (22.12.2026): An Gebäude und Kennung findet das Programm die Zeilen wieder, die

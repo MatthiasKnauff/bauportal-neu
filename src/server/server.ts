@@ -38,6 +38,7 @@ import * as anm from './anmeldung';
 import { versionKopieren, versionsregelnAnmelden } from './versionen';
 import { gebaeudemodellRegelnAnmelden } from './gebaeudemodell';
 import { gebaeudewissenRegelnAnmelden } from './gebaeudewissen';
+import { darstellungRegelnAnmelden } from './darstellung';
 import { waermeschutzRegelnAnmelden } from './waermeschutz';
 import { Dienstfehler, ablageRouten } from './ablage';
 import { ifcRouten } from './ifc';
@@ -144,6 +145,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   versionsregelnAnmelden(register);
   gebaeudemodellRegelnAnmelden();
   gebaeudewissenRegelnAnmelden();
+  darstellungRegelnAnmelden();
   waermeschutzRegelnAnmelden();
   erinnerungsregelnAnmelden();
   besprechungsregelnAnmelden();

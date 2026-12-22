@@ -34,6 +34,7 @@ export interface Aussage {
   wert: Wert;
   stufe: Stufe;
   quelle: string;             // woher: „Aufmaß 12.11.“, „IWU 2018, Tabelle 23“, „Baubeschreibung S. 2“
+  beleg?: string;             // Kennung des Belegs, bei gespeicherten Aussagen
   zustand: Zustand;
   seit?: number;              // Jahr, seit dem der Wert gilt (Baujahr, Jahr der Modernisierung, Fertigstellung) – die zeitliche Gültigkeit
   gewicht?: number;           // Häufigkeit dieser Möglichkeit (nur bei „unbekannt“, Stufen C und D); Summe je Eigenschaft = 1
@@ -137,7 +138,7 @@ export function aussagenAusZeilen(zeilen: { id: string; werte: Record<string, un
     const beleg = belege.get(String(w.beleg ?? '')), element = traegerVon(w);
     if (wert == null || !element || !w.eigenschaft || !beleg) return [];
     const wenn = wennAus(w.wenn), sonst = typeof w.sonst === 'string' && w.sonst !== '' ? (typeof wert === 'number' ? Number(w.sonst) : w.sonst) : undefined;
-    return [{ id, element, eigenschaft: String(w.eigenschaft), wert, stufe: beleg.stufe, quelle: beleg.quelle, zustand: String(w.zustand) in ZUSTAENDE ? (w.zustand as Zustand) : 'bestand',
+    return [{ id, element, eigenschaft: String(w.eigenschaft), wert, stufe: beleg.stufe, quelle: beleg.quelle, beleg: String(w.beleg), zustand: String(w.zustand) in ZUSTAENDE ? (w.zustand as Zustand) : 'bestand',
       ...(typeof w.seit === 'number' ? { seit: w.seit } : {}), ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(wenn.length ? { wenn } : {}), ...(sonst !== undefined ? { sonst } : {}),
       ...(beleg.vonKi ? { vonKi: true } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
   });

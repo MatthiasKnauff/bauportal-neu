@@ -65,16 +65,18 @@ interface Stand { seq: number; von: string; name: string; herkunft?: string; bel
  * vor: darf Werte ergänzen oder den Befehl ablehnen. nach: liefert Folgebefehle (z. B. „die anderen Versionen sind nicht mehr gültig“).
  */
 export interface Regel {
-  vor?: (c: Verbindung, b: Befehl, vorher: Record<string, unknown> | undefined, werte: Werte | undefined) => Promise<void>;
+  /** folge: Der Befehl kommt vom Programm selbst (Folgebefehl einer Regel) – nicht von einem Gerät oder Eingang. */
+  vor?: (c: Verbindung, b: Befehl, vorher: Record<string, unknown> | undefined, werte: Werte | undefined, folge: boolean) => Promise<void>;
   nach?: (c: Verbindung, b: Befehl, vorher: Record<string, unknown> | undefined, werte: Werte | undefined) => Promise<Befehl[]>;
   /** Arbeit, die erst am fertigen Stand Sinn hat (z. B. die Bauteile aus dem Gebäudewissen): Sie läuft nicht je Befehl, sondern einmal am Ende
    *  des Vorgangs, in derselben Transaktion – wie oft die Regel in dem Vorgang auch anschlägt (eine Kopie der Version legt hunderte Zeilen an).
-   *  Gleicher Schlüssel = dieselbe Arbeit. */
+   *  Gleicher Schlüssel = dieselbe Arbeit. Mit `gegenstand` sagt ein Anstoß, worum es geht (z. B. welcher Baustein berührt ist): Die Arbeit
+   *  bekommt am Ende alle Gegenstände des Vorgangs auf einmal und rechnet nur für sie. */
   amEnde?: (b: Befehl, vorher: Record<string, unknown> | undefined, werte: Werte | undefined) => Nacharbeit | null;
 }
-export interface Nacharbeit { schluessel: string; tun: (c: Verbindung) => Promise<Befehl[]> }
-/** Was im laufenden Vorgang ans Ende gestellt ist. */
-type Offen = Map<string, Nacharbeit['tun']>;
+export interface Nacharbeit { schluessel: string; gegenstand?: string | string[]; tun: (c: Verbindung, gegenstaende: string[]) => Promise<Befehl[]> }
+/** Was im laufenden Vorgang ans Ende gestellt ist – je Arbeit mit den Gegenständen, die sie angestoßen haben. */
+type Offen = Map<string, { tun: Nacharbeit['tun']; gegenstaende: Set<string> }>;
 // je Objekt mehrere Regeln, jede unter ihrem Namen – erneutes Anmelden ersetzt sie (z. B. Versionen, Kostengruppen)
 const regeln = new Map<string, Map<string, Regel>>();
 export function regelAnmelden(objekt: string, name: string, r: Regel): void {
@@ -87,7 +89,7 @@ export function regelAnmelden(objekt: string, name: string, r: Regel): void {
  * Läuft auf einer Verbindung, die schon im Namen des Benutzers arbeitet (alsBenutzer) – so lassen sich
  * mehrere Befehle zu einem Vorgang zusammenfassen, der ganz oder gar nicht wirkt.
  */
-async function fuehreAus(c: Verbindung, register: Modulregister, wer: Absender, roh: unknown, offen: Offen): Promise<Protokolliert> {
+async function fuehreAus(c: Verbindung, register: Modulregister, wer: Absender, roh: unknown, offen: Offen, folge = false): Promise<Protokolliert> {
   const b = pruefeBefehl(roh);
   const m: ObjektModell | undefined = register.modell(b.objekt);
   if (!m) throw new Ablehnung(`Unbekannte Objektart „${b.objekt}“`);
@@ -117,7 +119,7 @@ async function fuehreAus(c: Verbindung, register: Modulregister, wer: Absender, 
       }
     }
     if (werte) await eindeutigJe(c, m, b.objektId, b.art === 'anlegen', werte, vorher);
-    for (const r of alle) await r.vor?.(c, b, vorher, werte);
+    for (const r of alle) await r.vor?.(c, b, vorher, werte, folge);
     // Herkunft und Beleg gelten für das, was der Absender geliefert hat (und was nicht leer ist) – nicht für ergänzte Vorgaben
     const geliefert = new Set(Object.keys((b.werte ?? {}) as object));
     const herkunftFelder = (b.herkunft || b.beleg) && werte ? herkunftsfelder({ art: b.art, werte, herkunftFelder: b.herkunftFelder }).filter((k) => geliefert.has(k)) : undefined;
@@ -150,8 +152,13 @@ async function fuehreAus(c: Verbindung, register: Modulregister, wer: Absender, 
       } else {
         await c.query(`update ${t} set geloescht = $2 where id = $1`, [b.objektId, b.art === 'loeschen']);
       }
-      for (const r of alle) for (const folge of (await r.nach?.(c, b, vorher, werte)) ?? []) await fuehreAus(c, register, wer, folge, offen);
-      for (const r of alle) { const n = r.amEnde?.(b, vorher, werte); if (n) offen.set(n.schluessel, n.tun); }
+      for (const r of alle) for (const f of (await r.nach?.(c, b, vorher, werte)) ?? []) await fuehreAus(c, register, wer, f, offen, true);
+      for (const r of alle) {
+        const n = r.amEnde?.(b, vorher, werte); if (!n) continue;
+        const o = offen.get(n.schluessel) ?? { tun: n.tun, gegenstaende: new Set<string>() };
+        for (const g of [n.gegenstand ?? []].flat()) o.gegenstaende.add(g);
+        offen.set(n.schluessel, o);
+      }
       return eintrag;
     } catch (e) {
       deute(e, m);
@@ -199,7 +206,7 @@ export async function vorgangAusfuehren(db: Db, register: Modulregister, wer: Ab
       if (runde === 10) throw new Error(`Die Regeln am Ende des Vorgangs kommen nicht zur Ruhe: ${[...offen.keys()].join(', ')}`);
       const jetzt = [...offen.values()];
       offen.clear();
-      for (const tun of jetzt) for (const folge of await tun(c)) await fuehreAus(c, register, wer, folge, offen);
+      for (const { tun, gegenstaende } of jetzt) for (const folge of await tun(c, [...gegenstaende])) await fuehreAus(c, register, wer, folge, offen, true);
     }
     return erster;
   }, bekannt(befehle[0]!.id));

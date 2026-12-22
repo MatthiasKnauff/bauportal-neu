@@ -22,6 +22,7 @@ import { baueServer as baueServerEcht } from '../src/server/server';
 import { versionKopieren, versionsregelnAnmelden } from '../src/server/versionen';
 import { gebaeudemodellRegelnAnmelden } from '../src/server/gebaeudemodell';
 import { gebaeudewissenRegelnAnmelden, nachbarn, postgisDa } from '../src/server/gebaeudewissen';
+import { darstellungRegelnAnmelden } from '../src/server/darstellung';
 import { rechteck } from '../src/module/gebaeudewissen/geometrie';
 import { aussagenAusZeilen, belegeAusZeilen, geltung } from '../src/module/gebaeudewissen/aussagen';
 import { bauzeit } from '../src/module/gebaeudewissen/haeufigkeiten';
@@ -71,6 +72,7 @@ after(() => rmSync(DATEN, { recursive: true, force: true }));
 versionsregelnAnmelden(register);
 gebaeudemodellRegelnAnmelden();
 gebaeudewissenRegelnAnmelden();
+darstellungRegelnAnmelden();
 erinnerungsregelnAnmelden();
 rollenregelnAnmelden();
 postfachregelnAnmelden();
@@ -5086,6 +5088,110 @@ test('Gebäudewissen: aus den Umrissen rechnet die Datenbank, welche Wohnungen a
     // eine Wohnung entfällt: Ihre Nachbarschaften gibt es nicht mehr
     await tun(db, leitung, { objekt: 'zone', art: 'loeschen', objektId: b });
     assert.deepEqual((await lies()).map((r) => [r.lage, r.mass]), [['darueber', 48]]);
+  } finally { await weg(); }
+});
+
+test('Gebäudewissen: die Felder eines Bausteins werden aus den Aussagen und Beziehungen errechnet, die an ihm hängen – mit dem Beleg der geltenden Aussage am Feld', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db);
+    const [p, v, g, eg, wand, fenster, aufbauA, plan, ort, ki, iwu] = Array.from({ length: 11 }, () => randomUUID()) as [string, string, string, string, string, string, string, string, string, string, string];
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus D' } });
+    await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Bestand' } });
+    const z = { projekt: p, version: v };
+    const kg: Record<string, string> = {};
+    for (const n of ['330', '331', '334']) { kg[n] = randomUUID(); await tun(db, leitung, { objekt: 'kostengruppe', art: 'anlegen', objektId: kg[n], werte: { nummer: n, name: 'KG ' + n } }); }
+    await tun(db, leitung, { objekt: 'gebaeude', art: 'anlegen', objektId: g, werte: { ...z, name: 'Wohnhaus' } });
+    await tun(db, leitung, { objekt: 'geschoss', art: 'anlegen', objektId: eg, werte: { ...z, gebaeude: g, name: 'EG', ebene: 0 } });
+    await tun(db, leitung, { objekt: 'aufbau', art: 'anlegen', objektId: aufbauA, werte: { ...z, name: 'Hochlochziegel 36,5 cm, verputzt' } });
+    for (const [id, quelle, methode, stufe, mehr] of [[plan, 'Grundriss EG, Index C', 'plan', 'B', {}], [ort, 'Aufmaß 14.12.', 'gemessen', 'A', {}], [ki, 'Baubeschreibung, von der KI gelesen', 'plan', 'B', { von_ki: true }],
+      [iwu, 'Bibliothek Baualtersklassen, Stand 12/2026', 'statistik', 'C', {}]] as const) await tun(db, leitung, { objekt: 'beleg', art: 'anlegen', objektId: id, werte: { projekt: p, quelle, methode, stufe, ...mehr } });
+    // die Bausteine sind nur der Gegenstand: dass es sie gibt, mit Bezeichnung und Kennung
+    await tun(db, leitung, { objekt: 'bauteil', art: 'anlegen', objektId: wand, werte: { ...z, name: 'Außenwand Nord', kennung: 'plan:w1' } });
+    await tun(db, leitung, { objekt: 'bauteil', art: 'anlegen', objektId: fenster, werte: { ...z, name: 'Fenster F1', kennung: 'plan:f1' } });
+    type Z = Record<string, unknown> & { _stand: Record<string, { herkunft?: string; beleg?: string }> };
+    const lies = async (id = wand) => (await db.query('select * from o_bauteil where id = $1', [id])).rows[0] as Z;
+    const marke = (zeile: Z, feld: string) => [zeile._stand[feld]?.herkunft ?? null, zeile._stand[feld]?.beleg ?? null];
+    const aussage = (eigenschaft: string, wert: string | number, beleg: string, mehr: Werte = {}): Partial<Befehl> => ({ objekt: 'angabe', art: 'anlegen', objektId: randomUUID(),
+      werte: { ...z, gebaeude: g, traeger: wand, traeger_art: 'bauteil', eigenschaft, ...(typeof wert === 'number' ? { zahl: wert } : { wort: wert }), zustand: 'bestand', beleg, ...mehr } });
+    const beziehung = (werte: Werte): Partial<Befehl> => ({ objekt: 'beziehung', art: 'anlegen', objektId: randomUUID(), werte: { ...z, von: wand, von_art: 'bauteil', zustand: 'bestand', beleg: plan, ...werte } });
+
+    // 1) der Plan sagt in einem Vorgang, was die Wand ist: Die Felder entstehen einmal, am Ende, mit dem Beleg des Plans
+    const mengePlan = aussage('menge', 42.5, plan);
+    await vorgangAusfuehren(db, register, leitung, [aussage('art', 'aussenwand', plan), aussage('lage', 'aussen', plan), mengePlan, aussage('einheit', 'm2', plan), beziehung({ art: 'gehoert_zu', nach: eg, nach_art: 'geschoss' })].map(bef));
+    let w = await lies();
+    assert.deepEqual([w.art, w.lage, w.menge, w.einheit, w.geschoss], ['aussenwand', 'aussen', 42.5, 'm2', eg]);
+    for (const feld of ['art', 'lage', 'menge', 'einheit', 'geschoss']) assert.deepEqual(marke(w, feld), ['aussage', plan], feld);
+    assert.equal(w.kostengruppe, kg['330'], 'die Kostengruppe folgt den errechneten Werten (Regel des Gebäudemodells)');
+    const folge = async () => (await db.query("select count(*)::int n from kern_befehl where objekt = 'bauteil' and objekt_id = $1 and herkunft = 'aussage'", [wand])).rows[0].n as number;
+    assert.equal(await folge(), 1, 'ein Folgebefehl für alle Felder dieses Belegs');
+
+    // 2) das Aufmaß (A) sagt etwas anderes als der Plan (B): Es gilt, mit seinem Beleg – die Aussage des Plans bleibt stehen
+    const mengeOrt = aussage('menge', 44.1, ort);
+    await tun(db, leitung, mengeOrt);
+    w = await lies();
+    assert.deepEqual([w.menge, marke(w, 'menge'), marke(w, 'art')], [44.1, ['aussage', ort], ['aussage', plan]]);
+    assert.equal((await db.query("select count(*)::int n from o_angabe where traeger = $1 and eigenschaft = 'menge' and not geloescht", [wand])).rows[0].n, 2);
+
+    // 3) ein Vorschlag der KI gilt nicht, bis ein Mensch ihn bestätigt – das Feld bleibt leer und zeigt auf nichts
+    const tragend = aussage('tragend', 'ja', ki);
+    await tun(db, leitung, tragend);
+    w = await lies();
+    assert.deepEqual([w.tragend, marke(w, 'tragend')], ['', ['aussage', null]]);
+    await tun(db, leitung, { objekt: 'angabe', art: 'aendern', objektId: tragend.objektId!, werte: { bestaetigt: true } });
+    w = await lies();
+    assert.deepEqual([w.tragend, marke(w, 'tragend'), w.kostengruppe], ['ja', ['aussage', ki], kg['331']]);
+
+    // 4) Annahmen aus der Bibliothek: zwei Möglichkeiten mit Häufigkeit – offen, das Feld bleibt leer; der Plan entscheidet
+    await vorgangAusfuehren(db, register, leitung, [aussage('material', 'Hohlblock', iwu, { gewicht: 0.6 }), aussage('material', 'Vollziegel', iwu, { gewicht: 0.4 })].map(bef));
+    assert.deepEqual([(await lies()).material, marke(await lies(), 'material')], ['', ['aussage', null]]);
+    await tun(db, leitung, aussage('material', 'Hochlochziegel', plan));
+    assert.deepEqual([(await lies()).material, marke(await lies(), 'material')], ['Hochlochziegel', ['aussage', plan]]);
+    // dasselbe für eine Beziehung: Welchen Aufbau die Wand hat, sagt der Plan
+    await tun(db, leitung, beziehung({ art: 'hat_aufbau', nach: aufbauA, nach_art: 'aufbau' }));
+    assert.deepEqual([(await lies()).aufbau, marke(await lies(), 'aufbau')], [aufbauA, ['aussage', plan]]);
+
+    // 5) das Fenster sitzt in der Wand: eine Beziehung, kein Feld von Hand
+    await tun(db, leitung, beziehung({ von: fenster, art: 'sitzt_in', nach: wand, nach_art: 'bauteil' }));
+    assert.deepEqual([(await lies(fenster)).wand, marke(await lies(fenster), 'wand')], [wand, ['aussage', plan]]);
+
+    // 6) der Beleg des Aufmaßes wird herabgestuft (es war nur geschätzt): Es gilt wieder der Plan
+    await tun(db, leitung, { objekt: 'beleg', art: 'aendern', objektId: ort, werte: { stufe: 'D', methode: 'annahme' } });
+    w = await lies();
+    assert.deepEqual([w.menge, marke(w, 'menge')], [42.5, ['aussage', plan]]);
+    await tun(db, leitung, { objekt: 'beleg', art: 'aendern', objektId: ort, werte: { stufe: 'A', methode: 'gemessen' } });
+    assert.equal((await lies()).menge, 44.1);
+
+    // 7) eine Aussage geht: Es gilt, was noch dasteht; geht die letzte, ist das Feld leer
+    await tun(db, leitung, { objekt: 'angabe', art: 'loeschen', objektId: mengeOrt.objektId! });
+    assert.deepEqual([(await lies()).menge, marke(await lies(), 'menge')], [42.5, ['aussage', plan]]);
+    await tun(db, leitung, { objekt: 'angabe', art: 'loeschen', objektId: mengePlan.objektId! });
+    assert.deepEqual([(await lies()).menge, marke(await lies(), 'menge')], [null, ['aussage', null]]);
+    await tun(db, leitung, { objekt: 'angabe', art: 'wiederherstellen', objektId: mengePlan.objektId! });
+    assert.equal((await lies()).menge, 42.5);
+
+    // 8) was nicht ins Feld passt, wird schon als Aussage abgelehnt
+    await assert.rejects(tun(db, leitung, aussage('menge', 'viel', plan)), /„Menge“ ist eine Zahl/);
+    await assert.rejects(tun(db, leitung, aussage('art', 'burgmauer', plan)), /Diesen Eintrag gibt es in der Auswahl nicht/);
+    // … eine Eigenschaft, die kein Feld ist, bleibt eine Aussage (z. B. die Bauart)
+    await tun(db, leitung, aussage('bauart', 'einschalig', ort));
+
+    // 9) ein Baustein, über den nichts gesagt ist, bleibt, wie er ist (Eingänge, die noch direkt schreiben)
+    const frei = randomUUID();
+    await tun(db, leitung, { objekt: 'bauteil', art: 'anlegen', objektId: frei, werte: { ...z, name: 'Innenwand', art: 'innenwand', menge: 9 } });
+    await tun(db, leitung, { objekt: 'beziehung', art: 'anlegen', werte: { ...z, von: frei, von_art: 'bauteil', art: 'grenzt_an', gegen: 'unbeheizt', zustand: 'bestand', beleg: plan } });
+    assert.deepEqual([(await lies(frei)).art, (await lies(frei)).menge, marke(await lies(frei), 'menge')], ['innenwand', 9, [null, null]]);
+
+    // 10) Kopie der Version: Felder, Belege an den Feldern, Aussagen und Beziehungen wandern mit; die Beziehungen zeigen auf die Kopien
+    const v2 = randomUUID();
+    await versionKopieren(db, register, leitung, { vorgang: randomUUID(), quelle: v, projekt: p, name: 'Planung', versionId: v2 });
+    const w2 = (await db.query("select * from o_bauteil where version = $1 and kennung = 'plan:w1'", [v2])).rows[0] as Z, f2 = (await db.query("select * from o_bauteil where version = $1 and kennung = 'plan:f1'", [v2])).rows[0] as Z;
+    const eg2 = (await db.query('select id from o_geschoss where version = $1', [v2])).rows[0].id as string, a2 = (await db.query('select id from o_aufbau where version = $1', [v2])).rows[0].id as string;
+    assert.deepEqual([w2.art, w2.menge, w2.material, w2.tragend, w2.geschoss, w2.aufbau, f2.wand], ['aussenwand', 42.5, 'Hochlochziegel', 'ja', eg2, a2, w2.id]);
+    assert.deepEqual([marke(w2, 'menge'), marke(w2, 'tragend'), marke(w2, 'aufbau')], [['aussage', plan], ['aussage', ki], ['aussage', plan]]);
+    // in der Kopie weiter: eine neue Aussage dort ändert nur dort
+    await tun(db, leitung, { ...aussage('menge', 50, ort), werte: { ...aussage('menge', 50, ort).werte, version: v2, gebaeude: (await db.query('select id from o_gebaeude where version = $1', [v2])).rows[0].id, traeger: w2.id as string } });
+    assert.deepEqual([(await db.query('select menge from o_bauteil where id = $1', [w2.id])).rows[0].menge, (await lies()).menge], [50, 42.5]);
   } finally { await weg(); }
 });
 
