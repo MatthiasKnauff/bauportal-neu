@@ -6,7 +6,8 @@ import { Netz } from '../src/module/gebaeudewissen/netz';
 import { band, rueckfragen, varianten } from '../src/module/gebaeudewissen/varianten';
 import { GEWERK, streuungPosition } from '../src/module/gebaeudewissen/preisstreuung';
 import { dach } from '../src/module/gebaeudewissen/dach';
-import { durchstich, type Element, type Katalog } from '../src/module/gebaeudewissen/wand';
+import { durchstich, type Element, type Katalog, type Preis } from '../src/module/gebaeudewissen/wand';
+import type { VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
 
 const a = (id: string, element: string, eigenschaft: string, wert: string | number, stufe: 'A' | 'B' | 'C' | 'D', mehr: Partial<Aussage> = {}): Aussage =>
   ({ id, element, eigenschaft, wert, stufe, quelle: 'Test', zustand: 'bestand', ...mehr });
@@ -79,15 +80,44 @@ test('Varianten: die gewichtigsten zuerst; eine gemeinsame Annahme zählt einmal
   assert.equal(b.von, 10); assert.equal(b.bis, 20);
   const r = rueckfragen(offen, (v) => (v.werte.bauart === 'a' ? 100 : 300) + (v.werte.ged === 'ja' ? 0 : 10));
   assert.equal(r[0]!.name, 'bauart'); assert.ok(r[0]!.gewinn > r[1]!.gewinn);
+  // zwei unabhängige Eigenschaften, die sich addieren: Ihre Anteile an der Varianz ergeben zusammen das Ganze
+  assert.ok(Math.abs(r[0]!.anteil + r[1]!.anteil - 1) < 1e-9);
+});
+
+test('Rückfragen: mehr zu wissen macht die Streuung nie größer – auch wenn der teure Fall selten ist und zwei Eigenschaften zusammenkommen müssen', () => {
+  // der Rückbau (6.000) fällt nur an, wenn die Wand einschalig UND schon gedämmt ist – rund ein Zehntel der Fälle. Die Breite der Spanne
+  // (10 bis 90 %) würde hier im Mittel wachsen, wenn man eine der beiden Eigenschaften kennt; die Varianz nicht.
+  const offen = [{ name: 'bauart', moeglich: [{ wert: 'einschalig', gewicht: 0.37 }, { wert: 'zweischalig', gewicht: 0.63 }] }, { name: 'gedaemmt', moeglich: [{ wert: 'ja', gewicht: 0.27 }, { wert: 'nein', gewicht: 0.73 }] }];
+  const kosten = (v: { werte: Record<string, unknown> }) => 32000 + (v.werte.bauart === 'einschalig' ? 1800 : 0) + (v.werte.bauart === 'einschalig' && v.werte.gedaemmt === 'ja' ? 6000 : 0);
+  const r = rueckfragen(offen, kosten);
+  assert.ok(r.every((x) => x.gewinn > 0 && x.anteil > 0 && x.anteil <= 1 && x.streuungDanach < x.streuungJetzt));
+  assert.equal(r[0]!.name, 'bauart');   // ohne einschalig kein Rückbau: die Bauart erklärt am meisten
+  assert.ok(r[0]!.anteil + r[1]!.anteil < 1, 'der Rest gehört dem Zusammenspiel der beiden');
 });
 
 // Erfundene Katalogwerte für den Test (Stoffe mit üblichen Rechenwerten, Preise in der Art der Positionsdatenbank)
 const stoff = (name: string, lambda: number | null, mehr = {}) => ({ name, lambda, rho: 1000, mu: 5, c: 1000, ...mehr });
+// Positionen nach Nummer: WDVS je Stärke, die Vorbereitung des Altputzes (nur im Mittel teurer – so bleiben die Summen wie vor dem
+// Umbau auf die Vorlagen), der Rückbau eines alten WDVS
+const position = (code: string): Preis | null => {
+  const m = /^WDVS(\d+)$/.exec(code), cm = Number(m?.[1]);
+  if (m) return { code, kurz: `WDVS EPS 032, ${cm} cm`, einheit: 'm2', von: 80 + cm, mittel: 100 + 1.5 * cm, bis: 130 + 2 * cm };
+  return ({ ALT: { code: 'ALT', kurz: 'Altputz prüfen, ausbessern, grundieren', einheit: 'm2', von: 0, mittel: 14, bis: 0 }, RB: { code: 'RB', kurz: 'Rückbau WDVS', einheit: 'm2', von: 23, mittel: 30, bis: 40 } } as Record<string, Preis>)[code] ?? null;
+};
+// Bauteilvorlagen in der Art des Katalogs: WDVS (Untergrund nach dem Bestand, Dämmung je Stärke, Oberfläche im System) und Rückbau WDVS/Fassade
+const vorlageWdvs: VorlageDaten = { fest: [], schichten: [
+  { name: 'Untergrund', optionen: [{ k: '', t: 'Neubau-Mauerwerk, keine Vorbereitung', teile: [], std: true }, { k: 'Altputz', t: 'Bestand: Altputz prüfen, ausbessern, grundieren', teile: [['ALT', 1]] }] },
+  { name: 'Dämmung', optionen: [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30].map((cm) => ({ k: `EPS ${cm}`, t: `EPS 032, ${cm} cm`, teile: [[`WDVS${cm}`, 1] as [string, number]] })) },
+  { name: 'Oberfläche', optionen: [{ k: '', t: 'Silikonharzputz hell (im System)', teile: [], std: true }] },
+] };
+const vorlageRueckbau: VorlageDaten = { fest: [], schichten: [
+  { name: 'Fassade', optionen: [{ k: '', t: 'WDVS EPS bis 10 cm', teile: [['RB', 1]] }, { k: '', t: 'WDVS EPS bis 20 cm', teile: [['RB', 1]] }] },
+  { name: 'Entsorgung', optionen: [{ k: '', t: 'im Abbruch enthalten', teile: [], std: true }] },
+] };
 const katalog: Katalog = {
   stoffe: { innenputz: stoff('Innenputz', 0.7), mauerwerk: stoff('Mauerwerk', 0.68), luft: stoff('Luftschicht', null, { luft: true }), verblender: stoff('Verblender', 0.96),
     daemmung_alt: stoff('Dämmung alt', 0.04), daemmung_neu: stoff('EPS 032', 0.032), aussenputz: stoff('Außenputz', 0.87) },
-  wdvs: (cm, altputz) => (cm > 0 ? { code: `WDVS${cm}${altputz ? 'A' : ''}`, kurz: `WDVS EPS 032, ${cm} cm${altputz ? ', Altputz' : ''}`, einheit: 'm2', von: 80 + cm, mittel: 100 + 1.5 * cm + (altputz ? 14 : 0), bis: 130 + 2 * cm } : null),
-  rueckbau: (cm) => (cm > 0 ? { code: 'RB', kurz: 'Rückbau WDVS', einheit: 'm2', von: 23, mittel: 30, bis: 40 } : null),
+  preis: position, vorlagen: { wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau },
   geruest: { code: 'GER', kurz: 'Fassadengerüst', einheit: 'm2', von: 10, mittel: 12, bis: 14 },
   fensterbank: (cm) => (cm >= 18 ? { code: 'FB400', kurz: 'Fensterbank bis 400 mm', einheit: 'm', von: 100, mittel: 118, bis: 141 } : { code: 'FB300', kurz: 'Fensterbank bis 300 mm', einheit: 'm', von: 74, mittel: 87, bis: 104 }),
   leistungen: { geruestAuf: { schluessel: 'ga', name: 'Gerüst stellen', leistungswert: 200 }, rueckbau: { schluessel: 'r', name: 'Altes WDVS zurückbauen', leistungswert: 60 }, wdvs: { schluessel: 'w', name: 'Dämmung ansetzen und putzen', leistungswert: 20 },
@@ -122,7 +152,7 @@ test('Durchstich: ein Haus von 1975 in NRW – aus wenigen Aussagen entstehen U-
   assert.equal(durchstich(elemente, aussagen, katalog, {}, 'u').rueckfragen[0]!.name, 'h.gedaemmt');
   // Herkunft und Folgen: der U-Wert beruht auf Bauart und Dämmung; die Dämmstärke wirkt auf U-Wert und Teilelemente
   assert.ok(d.herkunft('h.u_ziel').aussagen.includes('h.bauart'));
-  assert.deepEqual(d.folgen('h.ziel_daemmung_cm').sort(), ['h.u_ziel', 'w1.teile', 'w2.teile']);
+  assert.deepEqual(d.folgen('h.ziel_daemmung_cm').sort(), ['h.lagen_ziel', 'h.u_ziel', 'h.vergleich', 'w1.teile', 'w2.teile']);
 });
 
 test('Durchstich: 18 statt 16 cm – Dämmposition und Fensterbank wechseln; mit Belegen fällt die Schranke; ohne Entscheidung bleibt sie', () => {
@@ -174,18 +204,46 @@ test('Preisstreuung: die gemessene Verteilung ist vollständig, und mit ihr wird
   assert.ok(Math.abs(d.kostenMarkt!.von / d.kosten!.mitte - 0.85) < 1e-9 && Math.abs(d.kostenMarkt!.bis / d.kosten!.mitte - 1.2) < 1e-9);
 });
 
+test('Durchstich: was sich an der Wand ändert, ist der Unterschied zwischen Bestand und Ziel – die Positionen kommen aus den Vorlagen', () => {
+  const el = [{ id: 'h', art: 'huelle' as const, name: 'Hülle' }, { id: 'w', art: 'aussenwand' as const, teilVon: 'h', name: 'Wand' }];
+  const fest = (id: string, e: string, eig: string, wert: string | number, zustand: 'bestand' | 'ziel' = 'bestand') => ({ id, element: e, eigenschaft: eig, wert, stufe: 'A' as const, quelle: 'Test', zustand });
+  const grund = [fest('l', 'w', 'laenge', 40), fest('ho', 'w', 'hoehe', 6), fest('o', 'w', 'oeffnungen_m2', 30), fest('f', 'w', 'fensterbank_m', 20), fest('d', 'h', 'dicke_cm', 30), fest('b', 'h', 'bauart', 'einschalig')];
+  const lauf = (gedaemmt: string, ziel: number, k = katalog) => durchstich(el, [...grund, fest('z', 'h', 'daemmung_cm', ziel, 'ziel'), fest('g', 'h', 'gedaemmt', gedaemmt), ...(gedaemmt === 'ja' ? [fest('dc', 'h', 'daemmung_cm', 8)] : [])], k);
+  const zeilen = (d: ReturnType<typeof durchstich>) => d.aenderungen[0]!.vergleich.schichten.map((x) => `${x.schicht}: ${x.aenderung}`);
+  // verputzter Altbau: außen kommt das WDVS dazu, der Altputz bleibt und wird vorbereitet, nichts muss weg
+  const roh = lauf('nein', 16);
+  assert.deepEqual(zeilen(roh), ['Oberfläche: neu', 'Dämmung: neu', 'Untergrund: neu', 'Außenputz: bleibt', 'Tragschicht: bleibt', 'Innenputz: bleibt']);
+  assert.deepEqual(roh.lv.amBauteil.map((p) => [p.code, p.menge]), [['WDVS16', 210], ['ALT', 210], ['GER', 240], ['FB300', 20]]);
+  // schon gedämmt: das alte WDVS und sein Putz entfallen, zurückgebaut wird mit der Rückbau-Vorlage – der Abbruch schließt den Putz ein
+  const alt = lauf('ja', 16), v = alt.aenderungen[0]!.vergleich;
+  assert.deepEqual(zeilen(alt), ['Oberfläche: neu', 'Dämmung: neu', 'Untergrund: neu', 'Oberfläche: entfaellt', 'Wärmedämmung außen: entfaellt', 'Außenputz: bleibt', 'Tragschicht: bleibt', 'Innenputz: bleibt']);
+  assert.equal(v.schichten.find((x) => x.aenderung === 'entfaellt' && x.schicht === 'Wärmedämmung außen')!.bestand, 'WDVS, Dämmung 8 cm');
+  assert.deepEqual(alt.lv.amBauteil.map((p) => p.code), ['RB', 'WDVS16', 'ALT', 'GER', 'FB300']);
+  assert.deepEqual(alt.wahrscheinlichste!.schritte.map((x) => [x.name, x.menge]), [['Gerüst stellen', 240], ['Altes WDVS zurückbauen', 210], ['Dämmung ansetzen und putzen', 210], ['Fensterbänke setzen', 20], ['Gerüst abbauen', 240]]);
+  // ohne Ziel ändert sich nichts
+  assert.deepEqual(lauf('nein', 0).aenderungen[0]!.vergleich.bauteil, 'bleibt');
+  // fehlt eine Position in den Baudaten, sagt die Rechnung welche – sie rechnet nicht still mit null weiter
+  const luecke = lauf('nein', 16, { ...katalog, preis: (code) => (code === 'ALT' ? null : position(code)) });
+  assert.equal(luecke.kosten, null); assert.deepEqual(luecke.ohnePreis, ['ALT']); assert.deepEqual(roh.ohnePreis, []);
+  // eine Stärke, die die Vorlage nicht kennt, ist nicht rechenbar
+  assert.equal(lauf('nein', 15).kosten, null);
+  // Zeitansätze der Positionen gehen vor dem Leistungswert des Schritts: 210 m² bei 30 m² je Tag und 210 m² bei 105 m² je Tag
+  const mitZeit = lauf('nein', 16, { ...katalog, preis: (code) => { const p = position(code); return p ? { ...p, jeTag: code === 'ALT' ? 105 : 30 } : null; } });
+  assert.equal(mitZeit.wahrscheinlichste!.schritte.find((x) => x.name === 'Dämmung ansetzen und putzen')!.tage, 210 / 30 + 210 / 105);
+});
+
 test('Durchstich: die Maßnahme hängt am Bestand – Altputz-Position, Rückbau eines vorhandenen WDVS, und die Rückfragen bewegen die Kosten', () => {
   const el = [{ id: 'h', art: 'huelle' as const, name: 'Hülle' }, { id: 'w', art: 'aussenwand' as const, teilVon: 'h', name: 'Wand' }];
   const fest = (id: string, e: string, eig: string, wert: string | number, zustand: 'bestand' | 'ziel' = 'bestand') => ({ id, element: e, eigenschaft: eig, wert, stufe: 'A' as const, quelle: 'Test', zustand });
   const grund = [fest('l', 'w', 'laenge', 40), fest('ho', 'w', 'hoehe', 6), fest('o', 'w', 'oeffnungen_m2', 30), fest('f', 'w', 'fensterbank_m', 20), fest('d', 'h', 'dicke_cm', 30), fest('z', 'h', 'daemmung_cm', 16, 'ziel')];
   const lauf = (bauart: string, gedaemmt: string, cm = 8) => durchstich(el, [...grund, fest('b', 'h', 'bauart', bauart), fest('g', 'h', 'gedaemmt', gedaemmt), ...(gedaemmt === 'ja' ? [fest('dc', 'h', 'daemmung_cm', cm)] : [])], katalog);
   const roh = lauf('einschalig', 'nein'), alt = lauf('einschalig', 'ja'), zwei = lauf('zweischalig', 'ja');
-  assert.ok(roh.lv.amBauteil.some((p) => p.code === 'WDVS16A') && !roh.lv.amBauteil.some((p) => p.code === 'RB'));
+  assert.ok(roh.lv.amBauteil.some((p) => p.code === 'WDVS16') && roh.lv.amBauteil.some((p) => p.code === 'ALT') && !roh.lv.amBauteil.some((p) => p.code === 'RB'));
   assert.ok(alt.lv.amBauteil.some((p) => p.code === 'RB')); assert.ok(alt.kosten!.mitte > roh.kosten!.mitte); assert.ok(alt.tage!.mitte > roh.tage!.mitte);
   // nach dem Rückbau zählt die alte Dämmung nicht mehr: gleicher U-Wert danach wie bei der ungedämmten Wand
   assert.ok(Math.abs(alt.uZiel!.mitte - roh.uZiel!.mitte) < 1e-9); assert.ok(alt.uBestand!.mitte < roh.uBestand!.mitte);
   // zweischalig: die Kerndämmung bleibt, kein Rückbau, die Position ohne Altputz
-  assert.ok(!zwei.lv.amBauteil.some((p) => p.code === 'RB') && zwei.lv.amBauteil.some((p) => p.code === 'WDVS16'));
+  assert.ok(!zwei.lv.amBauteil.some((p) => p.code === 'RB') && !zwei.lv.amBauteil.some((p) => p.code === 'ALT') && zwei.lv.amBauteil.some((p) => p.code === 'WDVS16'));
   const offen = durchstich(el, [...grund, ...vorwissenAussenwand('h', 1975, 'nord')], katalog);
   assert.ok(offen.kosten!.bis > offen.kosten!.von); assert.ok(offen.rueckfragen.some((r) => r.gewinn > 0));
 });

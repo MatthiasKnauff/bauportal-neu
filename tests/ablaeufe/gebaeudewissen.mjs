@@ -1,11 +1,19 @@
 // Gebäudewissen (Versuch, 22.12.2026): die Ansicht „Wissen (Versuch)“ im Gebäudemodell rechnet für ein Gebäude die Außenwand-Dämmung
-// mit Bandbreiten, Rückfragen und LV-Entwurf; eine Antwort („weiß ich“) macht die Spanne enger. Läuft nach f2.mjs
+// mit Bandbreiten, Rückfragen und LV-Entwurf; eine Antwort („weiß ich“) macht die Spanne enger. Die Außenwand rechnet über den
+// Zustandsvergleich aus den Bauteilvorlagen des Katalogs (WDVS EPS, Rückbau WDVS/Fassade). Läuft nach f2.mjs und positionen.mjs
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 1400 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
+// der Bauteil-Baukasten kommt wie die Positionsdatenbank über Verwaltung → Updates
+await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Verwaltung$/ }) }).click(); await a.getByRole('tab', { name: 'Updates', exact: true }).click();
+{ const kasten = a.locator('.update-kasten').filter({ has: a.getByRole('heading', { name: 'Bauteil-Baukasten', exact: true }) });
+  await kasten.getByRole('button', { name: 'Einspielen' }).click();
+  const dlg = a.getByRole('dialog'); await dlg.getByRole('button', { name: 'Übernehmen' }).and(a.locator(':not([disabled])')).waitFor({ timeout: 120000 });
+  await dlg.getByRole('button', { name: 'Übernehmen' }).click(); await dlg.waitFor({ state: 'detached', timeout: 120000 }); }
+await a.locator('.kopf .marke').click(); await a.locator('.st-raster').waitFor();
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const bef = (objekt, art, objektId, werte) => a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt, art, objektId, werte }] } });
 const p = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name));
@@ -25,14 +33,25 @@ const text = async () => (await a.locator('.gw').innerText()).replace(/\s+/g, ' 
 let t = await text();
 ok(/U-Wert heute [\d,]+ bis [\d,]+/.test(t), 'U-Wert heute als Spanne'); ok(/Kosten netto [\d.]+ € bis [\d.]+ €/.test(t), 'Kosten als Spanne');
 ok(/Preis am Markt: [\d.]+ € bis [\d.]+ €/.test(t), 'Spanne aus gemessenen Angeboten');
-ok(/plausible Gebäude durchgerechnet/.test(t) && /Bauart der Außenwand macht die Spanne um [\d.]+ € enger/.test(t), 'Rückfragen nach Wirkung');
+ok(/plausible Gebäude durchgerechnet/.test(t) && /Bauart der Außenwand klärt \d+ % der Unsicherheit bei den Kosten/.test(t) && /einschalig \d+ % → rund [\d.]+ €/.test(t), 'Rückfragen nach Wirkung: Anteil an der Unsicherheit und was jede Antwort bedeutet');
+ok(!/Außenwand schon gedämmt\? ändert an diesem Ergebnis nichts/.test(t), '„schon gedämmt?“ zählt – der Rückbau hängt daran');
+ok(/Der Anteil sagt, wie viel der Streuung des Ergebnisses im Mittel wegfällt/.test(t) && /Preisstreuung am Markt bleibt bis zur Vergabe/.test(t), 'Rückfragen: das Maß ist erklärt');
 ok(/nur Entwurf – noch nicht ausschreibungsreif/.test(t) && /WDVS EPS 032, 16 cm/.test(t) && /Genauigkeit B/.test(t), 'LV-Entwurf mit Schranke');
-ok(/Drempelhöhe macht die Spanne um [\d.]+ € enger/.test(t), 'Drempelhöhe offen: als Rückfrage mit Wirkung');
+ok(/Drempelhöhe klärt \d+ % der Unsicherheit/.test(t), 'Drempelhöhe offen: als Rückfrage mit Wirkung');
 const vorher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
 ok(/Dach dämmen – die beiden Wege im Vergleich/.test(t) && /von innen, zwischen den Sparren: rund [\d.]+ €/.test(t) && /von außen, auf den Sparren: rund [\d.]+ €/.test(t), 'Dach: beide Wege nebeneinander, bevor entschieden ist');
 await wahl('Außenwand schon gedämmt?', 'nein'); await wahl('Bauart der Außenwand', 'einschalig'); await wahl('Drempelhöhe', '1,00 m'); await wahl('Dach schon gedämmt?', 'nein');
 t = await text(); const nachher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
-ok(/WDVS EPS 032, 16 cm, Altputz/.test(t), 'einschalig und ungedämmt: Position auf Altputz');
+ok(/Was sich ändert – Außenwand/.test(t) && /neu Dämmung EPS 032, 16 cm/.test(t) && /bleibt Außenputz Außenputz 2 cm/.test(t) && /bleibt Tragschicht Mauerwerk/.test(t), 'Was sich ändert: die Dämmung ist neu, Außenputz und Mauerwerk bleiben');
+ok(/neu Untergrund [^·]*Altputz prüfen/.test(t) && /Grundierung/.test(t), 'einschalig und ungedämmt: der Altputz wird geprüft und grundiert (Untergrund aus der Vorlage)');
+ok(!/wird zurückgebaut/.test(t), 'ohne altes WDVS nichts zurückzubauen');
+// schon gedämmt: das alte WDVS entfällt, der Rückbau kommt aus der Rückbau-Vorlage – und die Kosten steigen
+const kosten = (x) => Number((x.match(/mittel ([\d.]+) €/) ?? [])[1]?.replace(/\./g, ''));
+const ohneRueckbau = kosten(t);
+await wahl('Außenwand schon gedämmt?', 'ja'); t = await text();
+ok(/entfällt Wärmedämmung außen WDVS, Dämmung [\d,]+ cm wird zurückgebaut/.test(t) && /Rückbau nach der Vorlage „Rückbau WDVS\/Fassade“: WDVS abbrechen/.test(t), 'schon gedämmt: altes WDVS entfällt, Rückbau aus der Vorlage');
+ok(kosten(t) > ohneRueckbau, `mit Rückbau teurer (${ohneRueckbau} → ${kosten(t)})`);
+await wahl('Außenwand schon gedämmt?', 'nein'); t = await text();
 ok(nachher < vorher && nachher === 1, `nach zwei Antworten bleibt ein Gebäude (${vorher} → ${nachher})`);
 ok(/U-Wert heute [\d,]+ W/.test(t), 'U-Wert heute jetzt ein Wert');
 await a.screenshot({ path: '/tmp/pruef/gebaeudewissen.png', fullPage: false });
@@ -51,9 +70,9 @@ await wahl('Dach dämmen', 'nein');
 const haus = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.gebaeude.find((x) => x.werte.version === v.id && !x.geloescht);
 await bef('gebaeude', 'aendern', haus.id, { dach_oben: 'kalt' }); await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {});
 t = await text();
-ok(/Oberste Decke heute [\d,]+ bis [\d,]+/.test(t) && /Oberste Decke schon gedämmt\? macht/.test(t) === false, 'kaltes Dach: U-Wert der obersten Decke als Spanne, ohne Maßnahme keine Kostenwirkung');
+ok(/Oberste Decke heute [\d,]+ bis [\d,]+/.test(t) && /Oberste Decke schon gedämmt\? klärt/.test(t) === false, 'kaltes Dach: U-Wert der obersten Decke als Spanne, ohne Maßnahme keine Kostenwirkung');
 await wahl('Oberste Geschossdecke dämmen', '24 cm'); t = await text();
-ok(/Dämmung oberste Geschossdecke begehbar, 240 mm/.test(t) && /Oberste Decke schon gedämmt\? macht die Spanne um [\d.]+ € enger/.test(t), 'Ziel 24 cm: Position der Decke im LV-Entwurf, die Rückfrage bewegt jetzt die Kosten');
+ok(/Dämmung oberste Geschossdecke begehbar, 240 mm/.test(t) && /Oberste Decke schon gedämmt\? klärt \d+ % der Unsicherheit/.test(t), 'Ziel 24 cm: Position der Decke im LV-Entwurf, die Rückfrage bewegt jetzt die Kosten');
 await wahl('Oberste Geschossdecke schon gedämmt?', 'ja'); t = await text();
 ok(/Dämmung oberste Geschossdecke begehbar, 160 mm/.test(t), 'schon gedämmt (im Mittel 12 cm): es fehlen 12 cm – die 16-cm-Position');
 ok(fehler.length === 0, 'keine Fehler in der Seite ' + fehler.join(' | ')); await br.close();

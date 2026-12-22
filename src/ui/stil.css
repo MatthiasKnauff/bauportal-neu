@@ -4052,3 +4052,5 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .gw-stufe { display: inline-block; min-width: calc(18 * var(--px)); text-align: center; border-radius: calc(4 * var(--px)); font-size: calc(12 * var(--px)); font-weight: 600; color: #fff; }
 .gw-A { background: #2b8a3e; } .gw-B { background: #1971c2; } .gw-C { background: #e67700; } .gw-D { background: #868e96; }
 .gw-warn { color: #c92a2a; } .gw-gut { color: #2b8a3e; }
+.gw-aend { display: inline-block; min-width: calc(62 * var(--px)); text-align: center; border: 1px solid var(--rand); border-radius: calc(4 * var(--px)); padding: 0 calc(4 * var(--px)); font-size: calc(12 * var(--px)); font-weight: 600; }
+.gw-neu { background: #2b8a3e; border-color: #2b8a3e; color: #fff; } .gw-entfaellt { background: #c92a2a; border-color: #c92a2a; color: #fff; } .gw-ersetzt, .gw-erneuert { background: #e67700; border-color: #e67700; color: #fff; }

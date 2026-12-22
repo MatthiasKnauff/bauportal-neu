@@ -1,7 +1,7 @@
 // Zustandsvergleich auf Bauteilvorlagen – mit erfundenen Vorlagen (keine Katalog- oder Kundendaten).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { leistungen, rueckbauten, vergleiche, type Aufbauzustand } from '../src/module/gebaeudewissen/vergleich';
+import { leistungen, rueckbauten, vergleiche, vergleicheLagen, type Aufbauzustand, type Lage } from '../src/module/gebaeudewissen/vergleich';
 import type { VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
 
 const wand: VorlageDaten = {
@@ -35,7 +35,7 @@ test('Vergleich: Dämmung kommt dazu, Putz wird ersetzt – Mauerwerk und Innenp
 test('Vergleich: Vorhandene Dämmung wird durch dickere ersetzt – die alte muss weg', () => {
   const v = vergleiche(z('W', wand, [1, 1, 0, 0]), z('W', wand, [1, 2, 0, 0]));
   assert.deepEqual(v.schichten.map((s) => s.aenderung), ['erneuert', 'ersetzt', 'bleibt', 'bleibt'], 'der Putz davor muss mit weg und wieder neu');
-  assert.equal(v.schichten[0].wegen, 'Dämmung');
+  assert.equal(v.schichten[0]!.wegen, 'Dämmung');
   assert.deepEqual(rueckbauten(v), [{ schicht: 'Außenputz', variante: 'Silikonharzputz' }, { schicht: 'Dämmung', variante: 'EPS 14 cm' }]);
   assert.deepEqual(leistungen(v), [['P.2', 1], ['D.20', 1], ['D.Z', 0.1]]);
   const ohne = vergleiche(z('W', wand, [1, 1, 0, 0]), z('W', wand, [1, 2, 0, 0]), { ohne: ['Außenputz'] });
@@ -46,8 +46,8 @@ test('Vergleich: Vorhandene Dämmung wird durch dickere ersetzt – die alte mus
 
 test('Vergleich: Dämmung entfällt ersatzlos', () => {
   const v = vergleiche(z('W', wand, [0, 1, 0, 0]), z('W', wand, [0, 0, 0, 0]));
-  assert.equal(v.schichten[0].aenderung, 'erneuert');
-  assert.deepEqual(v.schichten[1], { schicht: 'Dämmung', aenderung: 'entfaellt', bestand: 'EPS 14 cm', ziel: '', leisten: [], rueckbau: { schicht: 'Dämmung', variante: 'EPS 14 cm' } });
+  assert.equal(v.schichten[0]!.aenderung, 'erneuert');
+  assert.deepEqual(v.schichten[1], { id: 'W:1', schicht: 'Dämmung', aenderung: 'entfaellt', bestand: 'EPS 14 cm', ziel: '', leisten: [], rueckbau: { schicht: 'Dämmung', variante: 'EPS 14 cm' } });
 });
 
 test('Vergleich: Andere Vorlage – das Bauteil wird ganz ersetzt', () => {
@@ -74,4 +74,36 @@ test('Vergleich: Stimmigkeit – mehr Unterschied führt nie zu weniger Leistung
   const wenig = leistungen(vergleiche(b, z('W', wand, [0, 1, 0, 0]))).length;
   const mehr = leistungen(vergleiche(b, z('W', wand, [1, 1, 0, 0]))).length;
   assert.ok(mehr >= wenig);
+});
+
+// Der Bestand steht nicht im Katalog: Schichten aus dem, was über das Haus bekannt ist; das Ziel behält sie und nimmt Neues aus einer Vorlage.
+const alt = (id: string, name: string, text: string, mehr: Partial<Lage> = {}): Lage => ({ id, name, text, teile: [], ...mehr });
+const putz = alt('aussenputz', 'Außenputz', 'Kalkzementputz, alt'), mauer = alt('trag', 'Tragschicht', 'Vollziegel 30 cm'), innen = alt('innenputz', 'Innenputz', 'Kalkputz, alt');
+
+test('Vergleich: WDVS auf verputztem Altbau – der Bestand bleibt, das Neue kommt aus der Vorlage', () => {
+  const neu: Lage[] = [{ id: 'wdvs:Oberfläche', name: 'Oberfläche', text: 'Silikonharzputz', teile: [], schicht: true }, { id: 'wdvs:Dämmung', name: 'Dämmung', text: 'EPS 16 cm', teile: [['D.16', 1]] },
+    { id: 'wdvs:Untergrund', name: 'Untergrund', text: 'Altputz prüfen und grundieren', teile: [['U.1', 1]] }];
+  const v = vergleicheLagen([putz, mauer, innen], [...neu, putz, mauer, innen]);
+  assert.equal(v.bauteil, 'geaendert');
+  assert.deepEqual(v.schichten.map((s) => [s.schicht, s.aenderung]), [['Oberfläche', 'neu'], ['Dämmung', 'neu'], ['Untergrund', 'neu'], ['Außenputz', 'bleibt'], ['Tragschicht', 'bleibt'], ['Innenputz', 'bleibt']]);
+  assert.deepEqual(leistungen(v), [['D.16', 1], ['U.1', 1]]);
+  assert.deepEqual(rueckbauten(v), [], 'außen aufgesetzt – nichts muss weg');
+});
+
+test('Vergleich: Altes WDVS geht, neues kommt – zurückzubauen sind Dämmung und ihr Putz, das Mauerwerk bleibt', () => {
+  const wdvsAlt = alt('daemmung', 'Wärmedämmung außen', 'WDVS, 6 cm'), wdvsPutz = alt('wdvsputz', 'Außenputz', 'Putz des WDVS');
+  const v = vergleicheLagen([wdvsPutz, wdvsAlt, putz, mauer, innen], [{ id: 'wdvs:Dämmung', name: 'Dämmung', text: 'EPS 16 cm', teile: [['D.16', 1]] }, putz, mauer, innen]);
+  assert.deepEqual(v.schichten.map((s) => s.aenderung), ['neu', 'entfaellt', 'entfaellt', 'bleibt', 'bleibt', 'bleibt']);
+  assert.deepEqual(rueckbauten(v).map((r) => r.variante), ['Putz des WDVS', 'WDVS, 6 cm']);
+});
+
+test('Vergleich: Kerndämmung einblasen – der Verblender bleibt zu, die Luftschicht braucht keinen Rückbau', () => {
+  const verblender = alt('verblender', 'Vormauerschale', 'Verblender 11,5 cm'), luft = alt('kern', 'Luftschicht', 'Luftschicht 6 cm', { hohl: true, schicht: true });
+  const kern: Lage = { id: 'kern', name: 'Kerndämmung', text: 'Einblasdämmung 6 cm', teile: [['K.6', 1]], frei: true };
+  const v = vergleicheLagen([verblender, luft, mauer, innen], [verblender, kern, mauer, innen]);
+  assert.deepEqual(v.schichten.map((s) => s.aenderung), ['bleibt', 'ersetzt', 'bleibt', 'bleibt']);
+  assert.deepEqual(rueckbauten(v), []);
+  // ohne „frei“ (Dämmplatten statt Einblasen) müsste der Verblender weg und wieder her
+  const platten = vergleicheLagen([verblender, luft, mauer, innen], [verblender, { ...kern, frei: false }, mauer, innen]);
+  assert.equal(platten.schichten[0]!.aenderung, 'erneuert');
 });

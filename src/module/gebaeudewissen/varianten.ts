@@ -39,24 +39,35 @@ export function band(vs: Variante[], ergebnis: (v: Variante) => number | undefin
   return { von: quantil(0.1), mitte: quantil(0.5), bis: quantil(0.9), varianten: p.length, abgedeckt: Math.min(1, vs.reduce((s, v) => s + v.gewicht, 0)) };
 }
 
-/** Rückfragen nach Wirkung: Um wie viel schrumpft die Bandbreite im Mittel, wenn diese eine Eigenschaft bekannt wäre?
- *  Das ist Empfindlichkeit, kein Informationswert im strengen Sinn – der bräuchte eine Entscheidung mit Alternativen. */
-export function rueckfragen(offen: OffeneEigenschaft[], ergebnis: (v: Variante) => number | undefined, grenze = 64): { name: string; breiteJetzt: number; breiteDanach: number; gewinn: number }[] {
-  const alle = band(varianten(offen, grenze), ergebnis);
-  if (!alle) return [];
-  const jetzt = alle.bis - alle.von;
-  return offen.map((o) => {
-    const rest = offen.filter((x) => x !== o);
-    const danach = o.moeglich.reduce((s, m) => {
-      const b = band(varianten(rest, grenze).map((v) => ({ werte: { ...v.werte, [o.name]: m.wert }, gewicht: v.gewicht })), ergebnis);
-      return s + m.gewicht * (b ? b.bis - b.von : 0);
-    }, 0);
-    return { name: o.name, breiteJetzt: jetzt, breiteDanach: danach, gewinn: jetzt - danach };
-  }).sort((a, b) => b.gewinn - a.gewinn);
-}
-
 /** Eine Verteilung als Stützstellen (Wert, Gewicht). */
 export type Verteilung = { x: number; g: number }[];
+/** Mittelwert und Varianz einer Verteilung (die Gewichte müssen nicht auf 1 summieren). */
+export function mittelwert(v: Verteilung): number { const g = v.reduce((s, p) => s + p.g, 0); return g > 0 ? v.reduce((s, p) => s + p.g * p.x, 0) / g : 0; }
+export function varianz(v: Verteilung): number { const g = v.reduce((s, p) => s + p.g, 0), m = mittelwert(v); return g > 0 ? v.reduce((s, p) => s + p.g * (p.x - m) ** 2, 0) / g : 0; }
+/** Varianz im Mittel, wenn bekannt wäre, in welchem Teil einer Aufteilung der Zustand liegt: Σ Anteil × Varianz im Teil.
+ *  Sie ist nie größer als die Varianz des Ganzen – mehr zu wissen macht die Streuung im Mittel nicht größer. */
+export function varianzNach(teile: Verteilung[]): number {
+  const g = teile.map((t) => t.reduce((s, p) => s + p.g, 0)), summe = g.reduce((s, x) => s + x, 0);
+  return summe > 0 ? teile.reduce((s, t, i) => s + g[i]! * varianz(t), 0) / summe : 0;
+}
+
+/** Eine Rückfrage mit ihrer Wirkung: `anteil` ist der Teil der Varianz des Ergebnisses, der im Mittel wegfällt, wenn die Eigenschaft bekannt
+ *  wäre; `gewinn` dasselbe als Rückgang der Standardabweichung in der Einheit des Ergebnisses. */
+export interface Rueckfrage { name: string; streuungJetzt: number; streuungDanach: number; gewinn: number; anteil: number }
+
+/** Rückfragen nach Wirkung: Welchen Anteil der Streuung erklärt eine Eigenschaft? Gemessen an der Varianz (erwartete Varianzminderung – der
+ *  Empfindlichkeitsindex erster Ordnung der varianzbasierten Sensitivitätsanalyse). Die Breite der Spanne taugt dafür nicht: Bei schiefen
+ *  Verteilungen kann sie im Mittel wachsen, wenn man mehr weiß. Es bleibt Empfindlichkeit, kein Informationswert im strengen Sinn – der
+ *  bräuchte eine Entscheidung mit Alternativen. */
+export function rueckfragen(offen: OffeneEigenschaft[], ergebnis: (v: Variante) => number | undefined, grenze = 64): Rueckfrage[] {
+  const punkte = (vs: Variante[]): Verteilung => vs.flatMap((v) => { const x = ergebnis(v); return typeof x === 'number' && Number.isFinite(x) ? [{ x, g: v.gewicht }] : []; });
+  const vs = varianten(offen, grenze), jetzt = varianz(punkte(vs));
+  return offen.map((o) => {
+    const danach = varianzNach(o.moeglich.map((m) => punkte(vs.filter((v) => v.werte[o.name] === m.wert))));
+    return { name: o.name, streuungJetzt: Math.sqrt(jetzt), streuungDanach: Math.sqrt(danach), gewinn: Math.sqrt(jetzt) - Math.sqrt(danach), anteil: jetzt > 0 ? Math.max(0, jetzt - danach) / jetzt : 0 };
+  }).sort((x, y) => y.anteil - x.anteil);
+}
+
 /** Auf höchstens `max` Stützstellen verdichten: Nachbarn zusammenlegen (gewichtetes Mittel) – die Quantile bleiben erhalten. */
 export function verdichte(v: Verteilung, max = 256): Verteilung {
   const p = [...v].sort((a, b) => a.x - b.x);
