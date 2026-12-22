@@ -44,3 +44,13 @@ export function vorwissenAussenwand(element: string, baujahr: number, region: Re
 export function vorwissenFenster(element: string): Aussage[] { return verteilt(element, 'verglasung', Object.entries(FENSTER)); }
 /** Anteil nachträglich gedämmter Dächer bzw. Kellerdecken nach Baujahr, für die Regeln der übrigen Hülle. */
 export const gedaemmtAnteil = (baujahr: number) => { const k = KLASSEN.find((x) => baujahr <= x.bis)!; return { wand: k.wand / 100, dach: k.dach / 100, boden: k.boden / 100 }; };
+
+/** Mittlere Dämmstoffdicke der Obergeschossdecke bei nachträglich gedämmten Altbauten bis 1978: 12,5 cm (Tabelle 35) – die Verteilung
+ *  zeigt der Bericht nur als Bild (Abbildung 11), deshalb hier ein Wert statt einer Verteilung. */
+const OGD_DICKE = 12;
+/** Vorwissen zur obersten Geschossdecke unter kaltem Dach: ob gedämmt (Anteil nachträglich gedämmter Dächer bzw. Obergeschossdecken
+ *  nach Baualter, Tabelle 18) und wenn ja wie dick. */
+export function vorwissenObersteDecke(element: string, baujahr: number): Aussage[] {
+  const k = KLASSEN.find((x) => baujahr <= x.bis)!;
+  return [...verteilt(element, 'ogd_gedaemmt', [['ja', k.dach], ['nein', 100 - k.dach]]), ...verteilt(element, 'ogd_daemmung_cm', [[OGD_DICKE, 100]])];
+}

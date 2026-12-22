@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { geltung, offene, prueffaelle, type Aussage } from '../src/module/gebaeudewissen/aussagen';
-import { regionAus, vorwissenAussenwand, vorwissenFenster } from '../src/module/gebaeudewissen/haeufigkeiten';
+import { regionAus, vorwissenAussenwand, vorwissenFenster, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { Netz } from '../src/module/gebaeudewissen/netz';
 import { band, rueckfragen, varianten } from '../src/module/gebaeudewissen/varianten';
 import { GEWERK, streuungPosition } from '../src/module/gebaeudewissen/preisstreuung';
@@ -216,4 +216,25 @@ test('Durchstich mit Dachwand: die Drempelhöhe ist offen, verändert die Wandfl
   // belegt: 1 m Drempel → EG 36 × 3 − 20 = 88 m², DG Giebel 32 + Drempel 36 − 4 = 64 m²
   const belegt = durchstich(el, [...grund, fest('k', 'h', 'drempel_m', 1)], katalog);
   assert.equal(belegt.wahrscheinlichste!.flaeche, 152); assert.equal(belegt.varianten, 1);
+});
+
+test('Oberste Geschossdecke: was schon liegt, zählt mit – gedämmt oder nicht bewegt Kosten und U-Wert; ohne Wand kein Gerüst', () => {
+  const kat: Katalog = { ...katalog, stoffe: { ...katalog.stoffe, beton: stoff('Stahlbeton', 2.3), daemmung_decke: stoff('MW 035', 0.035) },
+    deckendaemmung: (cm) => ({ code: `OGD${cm}`, kurz: `Dämmung oberste Geschossdecke, ${cm} cm`, einheit: 'm2', von: 40 + cm, mittel: 50 + cm, bis: 70 + cm }),
+    leistungen: { ...katalog.leistungen, deckendaemmung: { schluessel: 'd', name: 'Decke dämmen', leistungswert: 50 } } };
+  const el: Element[] = [{ id: 'h', art: 'huelle', name: 'Hülle' }, { id: 'd', art: 'decke_oben', teilVon: 'h', name: 'Oberste Decke' }];
+  const fest = (id: string, e: string, eig: string, wert: string | number, zustand: 'bestand' | 'ziel' = 'bestand') => ({ id, element: e, eigenschaft: eig, wert, stufe: 'A' as const, quelle: 'Test', zustand });
+  const grund = [fest('l', 'd', 'haus_laenge', 10), fest('b', 'd', 'haus_breite', 8), fest('z', 'h', 'ogd_daemmung_cm', 24, 'ziel')];
+  // ungedämmt: 24 cm auf 80 m²; mit 12 cm im Bestand fehlen 12 → die 16-cm-Position; mit 24 cm im Bestand nichts
+  const roh = durchstich(el, [...grund, fest('g', 'h', 'ogd_gedaemmt', 'nein')], kat);
+  assert.deepEqual(roh.lv.amBauteil.map((p) => [p.code, p.menge]), [['OGD24', 80]]); assert.equal(roh.kosten!.mitte, 80 * 74);
+  assert.ok(roh.uDeckeBestand!.mitte > 2 && roh.uDeckeZiel!.mitte < 0.15); assert.equal(roh.uBestand, null);
+  assert.deepEqual(roh.wahrscheinlichste!.schritte.map((x) => x.name), ['Decke dämmen']);
+  const halb = durchstich(el, [...grund, fest('g', 'h', 'ogd_gedaemmt', 'ja'), fest('c', 'h', 'ogd_daemmung_cm', 12)], kat);
+  assert.deepEqual(halb.lv.amBauteil.map((p) => p.code), ['OGD16']);
+  const voll = durchstich(el, [...grund, fest('g', 'h', 'ogd_gedaemmt', 'ja'), fest('c', 'h', 'ogd_daemmung_cm', 24)], kat);
+  assert.deepEqual(voll.lv.amBauteil, []); assert.equal(voll.kosten!.mitte, 0);
+  // unbekannt: Haus von 1975 – 44 % schon gedämmt (im Mittel 12 cm), 56 % nicht: zwei plausible Gebäude, die Frage lohnt sich
+  const offen = durchstich(el, [...grund, ...vorwissenObersteDecke('h', 1975)], kat);
+  assert.equal(offen.varianten, 2); assert.ok(offen.kosten!.bis > offen.kosten!.von); assert.equal(offen.rueckfragen[0]!.name, 'h.ogd_gedaemmt');
 });
