@@ -12,7 +12,7 @@ import { bestandLesen, type Bestandsbauart } from '../module/gebaeudewissen/best
 import { BAUALTER, bauzeit, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenObersteDecke, type Region } from '../module/gebaeudewissen/haeufigkeiten';
 import { GUENSTIGSTES, PREIS_QUELLE } from '../module/gebaeudewissen/preisstreuung';
 import { STOFFE } from '../module/gebaeudewissen/stoffe';
-import { OGD_STAERKEN, durchstich, type Element, type Katalog, type Preis } from '../module/gebaeudewissen/wand';
+import { OGD_STAERKEN, durchstich, merker, type Element, type Katalog, type Preis } from '../module/gebaeudewissen/wand';
 import { alleCodes, vorlageLesen, type VorlageDaten } from '../module/gebaeudemodell/baukasten';
 import { stoffAus } from '../module/waermeschutz/regeln';
 import type { Mitte } from './baukasten/anpassung';
@@ -174,14 +174,18 @@ export function Gebaeudewissen(p: Mitte) {
       ],
     };
   });
-  const d = createMemo(() => { const x = aussagen(), k = katalog(); return x && k ? durchstich(x.elemente, x.aussagen, k, {}, zweck(), 256) : null; });
-  // Entscheidung mit Alternativen: die beiden Wege fürs Dach nebeneinander – alles andere bleibt, wie es gerade gewählt ist
+  // Was zwischen zwei Klicks gleich bleibt, wird nicht neu gerechnet: Eine Antwort zum Dach lässt Wände und Decke stehen (Grenze: 50 ms je Klick)
+  const merk = merker();
+  const d = createMemo(() => { const x = aussagen(), k = katalog(); return x && k ? durchstich(x.elemente, x.aussagen, k, {}, zweck(), 256, merk) : null; });
+  // Entscheidung mit Alternativen: die beiden Wege fürs Dach nebeneinander – alles andere bleibt, wie es gerade gewählt ist.
+  // Der Rechenkern stellt die Wege selbst nebeneinander und rechnet dafür nur das Dach.
   const dachwege = createMemo(() => {
-    const x = aussagen(), k = katalog();
-    if (!x || !k?.dach || !x.elemente.some((e) => e.art === 'dach')) return null;
-    const mit = (wie: string) => durchstich(x.elemente, x.aussagen, k, { [`${hid()}.ziel_dach_verfahren`]: wie }, 'kosten', 64);   // für den Vergleich reichen die gewichtigsten Gebäude
-    const ohne = mit('keine'), weg = (wie: string, titel: string) => { const r = mit(wie); return { wie, titel, mehr: (r.kosten?.mitte ?? 0) - (ohne.kosten?.mitte ?? 0), von: (r.kostenMarkt?.von ?? 0) - (ohne.kostenMarkt?.von ?? 0), bis: (r.kostenMarkt?.bis ?? 0) - (ohne.kostenMarkt?.bis ?? 0), u: r.uDachZiel, tage: (r.tage?.mitte ?? 0) - (ohne.tage?.mitte ?? 0) }; };
-    return [weg('innen', 'von innen, zwischen den Sparren'), weg('aussen', 'von außen, auf den Sparren')];
+    const x = aussagen(), r = d();
+    if (!x || !r || !katalog()?.dach || !x.elemente.some((e) => e.art === 'dach')) return null;
+    const [ohne, innen, aussen] = r.wege(`${hid()}.ziel_dach_verfahren`, ['keine', 'innen', 'aussen']);
+    if (!ohne || !innen || !aussen) return null;
+    const weg = (w: typeof ohne, titel: string) => ({ wie: String(w.wert), titel, mehr: (w.kosten?.mitte ?? 0) - (ohne.kosten?.mitte ?? 0), von: (w.kostenMarkt?.von ?? 0) - (ohne.kostenMarkt?.von ?? 0), bis: (w.kostenMarkt?.bis ?? 0) - (ohne.kostenMarkt?.bis ?? 0), u: w.uDachZiel, tage: (w.tage?.mitte ?? 0) - (ohne.tage?.mitte ?? 0) });
+    return [weg(innen, 'von innen, zwischen den Sparren'), weg(aussen, 'von außen, auf den Sparren')];
   });
   const spanne = (b: { von: number; mitte: number; bis: number } | null, f: (n: number) => string) => (!b ? '–' : b.von === b.bis ? f(b.mitte) : `${f(b.von)} bis ${f(b.bis)}`);
   const feste = createMemo(() => (aussagen()?.aussagen ?? []).filter((x) => x.gewicht == null));

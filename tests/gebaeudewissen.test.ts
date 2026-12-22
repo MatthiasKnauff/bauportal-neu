@@ -7,7 +7,7 @@ import { Netz } from '../src/module/gebaeudewissen/netz';
 import { alsOffen, band, loese, rueckfragen, varianten, varianz, type OffeneEigenschaft } from '../src/module/gebaeudewissen/varianten';
 import { GEWERK, streuungPosition } from '../src/module/gebaeudewissen/preisstreuung';
 import { dach } from '../src/module/gebaeudewissen/dach';
-import { durchstich, type Element, type Katalog, type Preis } from '../src/module/gebaeudewissen/wand';
+import { durchstich, merker, type Durchstich, type Element, type Katalog, type Preis } from '../src/module/gebaeudewissen/wand';
 import { bestandLesen, vorwissenBestand, wandUrsprung } from '../src/module/gebaeudewissen/bestand';
 import { STOFFE } from '../src/module/gebaeudewissen/stoffe';
 import { ausVorlage, vorlageLesen, type VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
@@ -187,7 +187,7 @@ test('Durchstich: ein Haus von 1975 in NRW – aus wenigen Aussagen entstehen U-
   assert.equal(durchstich(elemente, aussagen, katalog, {}, 'u').rueckfragen[0]!.name, 'h.gedaemmt');
   // Herkunft und Folgen: der U-Wert beruht auf Bauart und Dämmung; die Dämmstärke wirkt auf U-Wert und Teilelemente
   assert.ok(d.herkunft('h.u_ziel').aussagen.includes('h.bauart'));
-  assert.deepEqual(d.folgen('h.ziel_daemmung_cm').sort(), ['h.je_m2', 'h.lagen_ziel', 'h.u_ziel', 'h.vergleich', 'w1.teile', 'w2.teile']);
+  assert.deepEqual(d.folgen('h.ziel_daemmung_cm').sort(), ['h.je_m2', 'h.lagen_ziel', 'h.u_ziel', 'h.vergleich', 'h.wand_teile', 'w1.teile', 'w2.teile']);
 });
 
 test('Durchstich: 18 statt 16 cm – Dämmposition und Fensterbank wechseln; mit Belegen fällt die Schranke; ohne Entscheidung bleibt sie', () => {
@@ -568,3 +568,82 @@ test('Rechenwerte des Programms: Wand, Dach und oberste Decke finden jeden Stoff
     assert.ok(d.luecken.every((l) => /Bestandsaufbauten/.test(l)), d.luecken.join('; '));
   }
 });
+
+// Ein ganzes Haus wie in der Ansicht: Geschosswände, Dachgeschoss, ausgebautes Dach, oberste Decke – alles am Bestand offen
+const PD = (code: string, mittel: number) => ({ code, kurz: code, einheit: 'm2', von: mittel * 0.8, mittel, bis: mittel * 1.3, jeTag: 40 });
+const katalogGanz = (klasse: string): Katalog => ({ ...katalogFuer(klasse), stoffe: { ...katalogFuer(klasse).stoffe, verblender: stoff('Verblender', 0.96), ...STOFFE }, deckendaemmung: (cm) => PD(`OGD${cm}`, 40),
+  dach: { innen: { cm: 16, rueckbau: PD('RBI', 20), bekleidung: PD('BEK', 104), dampfbremse: PD('DB', 18) }, aussen: { cm: 14, fang: PD('FANG', 32), rueckbau: PD('RBA', 36), daemmung: PD('PIR', 88), konterlattung: PD('KL', 7), lattung: PD('DL', 12.5), eindeckung: PD('ZIEGEL', 57) } },
+  leistungen: { ...katalog.leistungen, deckendaemmung: { schluessel: 'd', name: 'Oberste Geschossdecke dämmen', leistungswert: 80 } } });
+const ganzesHaus = (waende: number, jahr: number): { el: Element[]; grund: Aussage[] } => {
+  const w = Array.from({ length: waende }, (_, i) => `w${i}`);
+  return {
+    el: [{ id: 'h', art: 'huelle', name: 'Hülle' }, ...w.map((id): Element => ({ id, art: 'aussenwand', teilVon: 'h', name: id })), { id: 'dw', art: 'dachwand', teilVon: 'h', name: 'Dachgeschoss' },
+      { id: 'd', art: 'dach', teilVon: 'h', name: 'Dach' }, { id: 'o', art: 'decke_oben', teilVon: 'h', name: 'Oberste Decke' }],
+    grund: [...w.flatMap((id) => [belegt(`${id}l`, id, 'laenge', 10), belegt(`${id}h`, id, 'hoehe', 2.9), belegt(`${id}o`, id, 'oeffnungen_m2', 6), belegt(`${id}f`, id, 'fensterbank_m', 5)]),
+      ...['dw', 'd', 'o'].flatMap((e) => [belegt(`${e}l`, e, 'haus_laenge', 10), belegt(`${e}b`, e, 'haus_breite', 8)]), belegt('dwo', 'dw', 'oeffnungen_m2', 4), belegt('dwf', 'dw', 'fensterbank_m', 3),
+      belegt('f', 'h', 'dachform', 'sattel'), belegt('n', 'h', 'dachneigung', 40), ...vorwissenDrempel('h', jahr), ...vorwissenAussenwand('h', jahr, 'nord'), ...vorwissenDach('h', jahr), ...vorwissenObersteDecke('h', jahr),
+      belegt('zo', 'h', 'ogd_daemmung_cm', 24, 'ziel'), { ...belegt('v', 'h', 'dach_verfahren', 'keine', 'ziel'), stufe: 'D' as const }],
+  };
+};
+/** Alles, was ein Durchstich liefert – zum Vergleichen zweier Läufe. */
+const alles = (d: Durchstich) => JSON.stringify([d.kosten, d.kostenMarkt, d.kostenVon, d.kostenBis, d.tage, d.uBestand, d.uZiel, d.uDachBestand, d.uDachZiel, d.uDeckeBestand, d.uDeckeZiel, d.varianten, d.abgedeckt,
+  d.luecken, d.ohnePreis, d.nichtRechenbar, d.lv, d.rueckfragen, d.wahrscheinlichste, d.aenderungen, d.uAmtlich, d.offen, d.entscheidungen, d.fehlt]);
+
+test('Merker: Was sich nicht geändert hat, wird nicht neu gerechnet – eine Antwort zum Dach rechnet nur das Dach, und das Ergebnis ist dasselbe wie ohne Merker', () => {
+  const k = katalogGanz('1958–1968'), { el, grund } = ganzesHaus(2, 1963), m = merker(), ziel = belegt('z', 'h', 'daemmung_cm', 16, 'ziel');
+  const lauf = (mehr: Aussage[], wahl: Record<string, string> = {}, mit = true) => durchstich(el, [...grund, ...mehr], k, wahl, 'kosten', 256, mit ? m : undefined);
+  const gleich = (mehr: Aussage[], wahl: Record<string, string> = {}) => assert.equal(alles(lauf(mehr, wahl)), alles(lauf(mehr, wahl, false)));
+  gleich([ziel]); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 1 });
+  // derselbe Stand noch einmal: nichts wird gerechnet – auch die Lücken des Katalogs (Holzbau, Platte, Sonstiges fehlen hier) stehen wieder da
+  const wieder = lauf([ziel]); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 1 }); assert.ok(wieder.luecken.length > 0 && wieder.luecken.every((l) => /Bestandsaufbauten/.test(l)));
+  // eine Antwort zum Dach: Wände und Decke bleiben stehen
+  const dachAntwort = [ziel, belegt('dg', 'h', 'dach_gedaemmt', 'ja'), belegt('dd', 'h', 'dach_daemmung_cm', 10)];
+  gleich(dachAntwort); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 2 });
+  // die Wege fürs Dach nebeneinander (über „wahl“): Jeder rechnet nur das Dach
+  for (const wie of ['innen', 'aussen']) gleich(dachAntwort, { 'h.ziel_dach_verfahren': wie });
+  assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 4 });
+  // dieselben Wege in einem Aufruf: Der Rechenkern stellt sie selbst nebeneinander – hier kommt alles aus dem Merker
+  const wege = lauf(dachAntwort).wege('h.ziel_dach_verfahren', ['keine', 'innen', 'aussen']);
+  assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 4 });
+  for (const w of wege) { const voll = lauf(dachAntwort, { 'h.ziel_dach_verfahren': String(w.wert) }, false); assert.deepEqual([w.kosten, w.kostenMarkt, w.tage, w.uDachZiel, w.uZiel, w.uDeckeZiel], [voll.kosten, voll.kostenMarkt, voll.tage, voll.uDachZiel, voll.uZiel, voll.uDeckeZiel]); }
+  assert.ok(wege[2]!.kosten!.mitte > wege[1]!.kosten!.mitte && wege[1]!.kosten!.mitte > wege[0]!.kosten!.mitte);
+  // ohne Merker rechnet derselbe Aufruf die Wege selbst – mit demselben Ergebnis
+  assert.deepEqual(lauf(dachAntwort, {}, false).wege('h.ziel_dach_verfahren', ['innen']).map((w) => w.kosten), [wege[1]!.kosten]);
+  // für eine unbekannte Tatsache des Bestands gibt es keine Wege – dafür stehen die Rückfragen mit dem, was jede Antwort bedeutet
+  assert.deepEqual(lauf(dachAntwort).wege('h.bauart', ['einschalig']), []);
+  // eine Antwort zur Wand: nur die Wände
+  gleich([...dachAntwort, belegt('ba', 'h', 'bauart', 'einschalig')]); assert.deepEqual(m.gerechnet, { wand: 2, decke: 1, dach: 4 });
+  // zurück auf den Stand davor: Der ist noch gemerkt
+  gleich(dachAntwort); assert.deepEqual(m.gerechnet, { wand: 2, decke: 1, dach: 4 });
+  // eine Antwort zur Decke: nur die Decke
+  gleich([...dachAntwort, belegt('og', 'h', 'ogd_gedaemmt', 'nein')]); assert.deepEqual(m.gerechnet, { wand: 2, decke: 2, dach: 4 });
+  // ein anderer Katalog: alles neu – und was dort fehlt (die Position für den Altputz), wird auch aus dem Merker heraus wieder gemeldet
+  const ohneAlt: Katalog = { ...k, preis: (code) => (code === 'ALT' ? null : k.preis(code)) };
+  const erster = durchstich(el, [...grund, ziel], ohneAlt, {}, 'kosten', 256, m), zweiter = durchstich(el, [...grund, ziel], ohneAlt, {}, 'kosten', 256, m);
+  assert.deepEqual(m.gerechnet, { wand: 3, decke: 3, dach: 5 }); assert.deepEqual(erster.ohnePreis, ['ALT']); assert.equal(alles(zweiter), alles(erster));
+});
+
+test('Tempo, ganzes Haus wie in der Ansicht: 16 Wände, Dachgeschoss, Dach und Decke, alles offen – ein Klick mit den drei Wegen fürs Dach bleibt deutlich unter 50 ms', () => {
+  const k = katalogGanz('1958–1968'), { el, grund } = ganzesHaus(16, 1963), m = merker();
+  // wie die Ansicht: ein Lauf mit allen Spannen und Rückfragen, dazu die drei Wege fürs Dach nebeneinander
+  const klick = (mehr: Aussage[]) => {
+    const d = durchstich(el, [...grund, ...mehr], k, {}, 'kosten', 256, m);
+    for (const w of d.wege('h.ziel_dach_verfahren', ['keine', 'innen', 'aussen'])) void [w.kosten?.mitte, w.kostenMarkt?.von, w.kostenMarkt?.bis, w.uDachZiel, w.tage?.mitte];
+    void [d.kosten, d.kostenMarkt, d.kostenVon, d.kostenBis, d.tage, d.uBestand, d.uZiel, d.uDachBestand, d.uDachZiel, d.uDeckeBestand, d.uDeckeZiel, d.rueckfragen.length, d.lv, d.wahrscheinlichste];
+    return d;
+  };
+  const ziel = (cm: number) => belegt('z', 'h', 'daemmung_cm', cm, 'ziel');
+  const erster = klick([ziel(16)]);
+  assert.ok(erster.varianten > 1000, String(erster.varianten));   // die Wände schöpfen ihre Grenze aus
+  // Gemessen wird jeweils der schnellste von drei gleichartigen Klicks, keiner davon aus dem Merker – eine Pause des Rechners (Aufräumen
+  // des Speichers, Nachbarlast auf dem Build-Rechner) soll die Prüfung nicht kippen, eine langsamere Rechnung schon.
+  const zeit = (f: () => void) => { const t = performance.now(); f(); return performance.now() - t; };
+  // der schwerste Klick: die Dämmstärke des Ziels ändert sich – alle Zustände der Wände rechnen neu
+  const wand = Math.min(...[18, 20, 14].map((cm) => zeit(() => klick([ziel(cm)]))));
+  assert.equal(m.gerechnet.wand, 4);
+  // eine Antwort zum Dach: Die Wände bleiben stehen
+  const dachZeit = Math.min(...[4, 8, 12].map((cm) => zeit(() => klick([ziel(14), belegt('dg', 'h', 'dach_gedaemmt', 'ja'), belegt('dd', 'h', 'dach_daemmung_cm', cm)]))));
+  assert.equal(m.gerechnet.wand, 4); assert.ok(m.gerechnet.dach >= 9, String(m.gerechnet.dach));
+  assert.ok(wand < 50 && dachZeit < 50, `Wand ${wand.toFixed(1)} ms, Dach ${dachZeit.toFixed(1)} ms`);
+});
+

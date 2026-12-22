@@ -27,8 +27,10 @@ export class Netz<W = unknown> {
   setze(name: string, w: W): void {
     if (this.wert.get(name) === w && this.gueltig.has(name)) return;
     this.wert.set(name, w); this.gueltig.add(name);
-    const offen = [...(this.nutzer.get(name) ?? [])];
-    while (offen.length) { const z = offen.pop()!; if (!this.gueltig.delete(z)) continue; offen.push(...(this.nutzer.get(z) ?? [])); }
+    const erste = this.nutzer.get(name);
+    if (!erste) return;
+    const offen = [...erste];
+    while (offen.length) { const z = offen.pop()!; if (!this.gueltig.delete(z)) continue; const weiter = this.nutzer.get(z); if (weiter) for (const n of weiter) offen.push(n); }
   }
 
   lies(name: string): W | undefined {

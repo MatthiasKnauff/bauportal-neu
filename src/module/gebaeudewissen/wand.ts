@@ -129,11 +129,28 @@ function rueckbauDerLagen(k: Katalog, weg: Wandlage[]): Position[] | null {
   return funde.filter((f) => f.r && !mit.has(f.l.art!)).flatMap((f) => f.r!.teile);
 }
 
-/** Die Regeln für eine Wand. Eingänge heißen „<wand>.<eigenschaft>“; Bauart und Dämmung des Bestands stehen an der Hülle
- *  („<huelle>.<eigenschaft>“) und gelten für alle ihre Wände gemeinsam. */
-/** Was für alle Wände einer Hülle gleich ist, wird einmal an der Hülle gerechnet: Aufbau und U-Werte. */
-export function huelleRegeln(h: string, k: Katalog): Regel<unknown>[] {
+/** Teilelemente einer Wandfläche: was je m² zu leisten ist (Rückbau und neue Schichten, an der Hülle bestimmt) mal Nettofläche, Gerüst auf
+ *  der Bruttofläche, Fensterbänke nach Länge. Ein Rechenweg – für die einzelne Wand und für alle Wände der Hülle zusammen. */
+function wandTeile(k: Katalog, element: string, flaeche: number, brutto: number, fb: number, cm: number, vgl: Bauteilvergleich, je: JeM2[]): Teilelement[] {
+  if (vgl.bauteil === 'bleibt') return [];
+  return [...je.map((x): Teilelement => ({ element, art: x.art, menge: flaeche * x.faktor, einheit: x.preis.einheit, preis: x.preis, ...(x.leit ? { leit: true } : {}) })),
+    { element, art: 'geruest' as const, menge: brutto, einheit: 'm2', preis: k.geruest },
+    ...(fb > 0 ? [{ element, art: 'fensterbank' as const, menge: fb, einheit: 'm', preis: k.fensterbank(cm) }] : [])];
+}
+
+/** Was für alle Wände einer Hülle gleich ist, wird einmal an der Hülle gerechnet: Aufbau und U-Werte, was je m² zu leisten ist – und die
+ *  Summe über alle Wände (`waende`: die der Geschosse, `dachwaende`: Giebel und Drempel). Bauart und Dämmung des Bestands stehen an der
+ *  Hülle („<huelle>.<eigenschaft>“) und gelten für alle ihre Wände gemeinsam. */
+export function huelleRegeln(h: string, k: Katalog, waende: string[] = [], dachwaende: string[] = []): Regel<unknown>[] {
   const hn = (e: string) => `${h}.${e}`, z = (x: unknown) => Number(x);
+  const summe = (ziel: string, aus: string[], text: string): Regel<unknown> => ({ ziel, aus, rechne: (v) => { let s = 0; for (const n of aus) s += z(v[n]); return s; }, text });
+  // Die Wände der Geschosse und die des Dachgeschosses werden getrennt summiert: Giebel und Drempel hängen an der Dachgeometrie – ist
+  // die offen, rechnet je Möglichkeit nur ihre Summe neu, nicht die über alle Wände.
+  const summen = (ziel: string, eig: string, text: string): Regel<unknown>[] => {
+    const von = (ws: string[]) => ws.map((w) => `${w}.${eig}`);
+    if (!waende.length || !dachwaende.length) return [summe(hn(ziel), von([...waende, ...dachwaende]), text)];
+    return [summe(hn(`${ziel}_geschosse`), von(waende), `${text} – Geschosse`), summe(hn(`${ziel}_dach`), von(dachwaende), `${text} – Dachgeschoss`), summe(hn(ziel), [hn(`${ziel}_geschosse`), hn(`${ziel}_dach`)], text)];
+  };
   const eigen = bestandEigenschaften(k.bestand.wand).map(hn), bau = [hn('bauart'), hn('gedaemmt'), hn('daemmung_cm')];
   const u = (lagen: Wandlage[]) => { const s = physik(k, lagen); return s ? uWert({ typ: 'wand', schichten: s }).u : null; };
   const lagen = (v: Record<string, unknown>) => v[hn('lagen')] as Wandlage[];
@@ -168,6 +185,14 @@ export function huelleRegeln(h: string, k: Katalog): Regel<unknown>[] {
       const alle = [...aus(ab, 'rueckbau', true), ...neu];
       return fehlt ? null : alle;
     }, text: 'je m² Wand: Rückbau der Schichten, die gehen (Rückbau-Vorlage), und die Positionen der neuen Schichten (WDVS-Vorlage), mit ihren Preisen aus den Baudaten' },
+    // Alle Wände zusammen: Die Mengen werden einmal summiert, die Positionen je m² einmal angesetzt – so hängt die Rechnung eines Zustands
+    // nicht an der Zahl der Wände. Je Wand aufgeteilt (wandRegeln) wird nur, was gezeigt wird: das wahrscheinlichste Gebäude.
+    ...(waende.length || dachwaende.length ? [
+      ...summen('wand_netto', 'flaeche', 'Nettofläche aller Außenwände'), ...summen('wand_brutto', 'brutto', 'Bruttofläche aller Außenwände'), ...summen('wand_fensterbank_m', 'fensterbank_m', 'Fensterbänke aller Außenwände'),
+      { ziel: hn('wand_teile'), aus: [hn('wand_netto'), hn('wand_brutto'), hn('wand_fensterbank_m'), hn('ziel_daemmung_cm'), hn('vergleich'), hn('je_m2')],
+        rechne: (v): Teilelement[] => wandTeile(k, h, z(v[hn('wand_netto')]), z(v[hn('wand_brutto')]), z(v[hn('wand_fensterbank_m')]), z(v[hn('ziel_daemmung_cm')]), v[hn('vergleich')] as Bauteilvergleich, v[hn('je_m2')] as JeM2[]),
+        text: 'Teilelemente aller Außenwände zusammen: was je m² zu leisten ist mal Nettofläche, Gerüst auf der Bruttofläche, Fensterbänke nach Länge' } as Regel<unknown>,
+    ] : []),
   ];
 }
 
@@ -232,14 +257,9 @@ export function wandRegeln(w: string, h: string, k: Katalog, dachwand = false): 
         }, text: 'Giebel über dem Drempel + Drempel ringsum, aus Dachform, Neigung und Drempelhöhe' }
       : { ziel: n('brutto'), aus: [n('laenge'), n('hoehe')], rechne: (v) => z(v[n('laenge')]) * z(v[n('hoehe')]), text: 'Länge × Höhe' },
     { ziel: n('flaeche'), aus: [n('brutto'), n('oeffnungen_m2')], rechne: (v) => Math.max(0, z(v[n('brutto')]) - z(v[n('oeffnungen_m2')])), text: 'Bruttofläche − Öffnungen' },
-    { ziel: n('teile'), aus: [n('flaeche'), n('brutto'), n('fensterbank_m'), hn('ziel_daemmung_cm'), hn('vergleich'), hn('je_m2')], rechne: (v): Teilelement[] => {
-      const vgl = v[hn('vergleich')] as Bauteilvergleich, cm = z(v[hn('ziel_daemmung_cm')]), flaeche = z(v[n('flaeche')]), fb = z(v[n('fensterbank_m')]);
-      if (vgl.bauteil === 'bleibt') return [];
-      // Positionen je m² Wand (an der Hülle bestimmt): die Menge ist Nettofläche × Faktor der Vorlage
-      return [...(v[hn('je_m2')] as JeM2[]).map((x): Teilelement => ({ element: w, art: x.art, menge: flaeche * x.faktor, einheit: x.preis.einheit, preis: x.preis, ...(x.leit ? { leit: true } : {}) })),
-        { element: w, art: 'geruest' as const, menge: z(v[n('brutto')]), einheit: 'm2', preis: k.geruest },
-        ...(fb > 0 ? [{ element: w, art: 'fensterbank' as const, menge: fb, einheit: 'm', preis: k.fensterbank(cm) }] : [])];
-    }, text: 'Teilelemente der Wand: was je m² zu leisten ist (Rückbau und neue Schichten, an der Hülle bestimmt) mal Nettofläche, Gerüst auf der Bruttofläche, Fensterbänke nach Länge' },
+    { ziel: n('teile'), aus: [n('flaeche'), n('brutto'), n('fensterbank_m'), hn('ziel_daemmung_cm'), hn('vergleich'), hn('je_m2')],
+      rechne: (v): Teilelement[] => wandTeile(k, w, z(v[n('flaeche')]), z(v[n('brutto')]), z(v[n('fensterbank_m')]), z(v[hn('ziel_daemmung_cm')]), v[hn('vergleich')] as Bauteilvergleich, v[hn('je_m2')] as JeM2[]),
+      text: 'Teilelemente der Wand: was je m² zu leisten ist (Rückbau und neue Schichten, an der Hülle bestimmt) mal Nettofläche, Gerüst auf der Bruttofläche, Fensterbänke nach Länge' },
   ];
 }
 
@@ -263,6 +283,8 @@ function massnahme(teile: Teilelement[], k: Katalog): Schritt[] {
   ];
 }
 
+/** Ein Weg einer Entscheidung: das ganze Haus mit dieser Möglichkeit. `luecken`/`ohnePreis`: was sich auf diesem Weg nicht rechnen ließ. */
+export interface Weg { wert: Wert; kosten: Band | null; kostenMarkt: Band | null; tage: Band | null; uZiel: Band | null; uDeckeZiel: Band | null; uDachZiel: Band | null; luecken: string[]; ohnePreis: string[] }
 export interface Durchstich {
   offen: OffeneEigenschaft[];                // unbekannte Tatsachen des Bestands (mit Häufigkeiten)
   entscheidungen: OffeneEigenschaft[];       // unentschiedene Werte des Ziels – keine Streuung, sondern Wahl
@@ -279,15 +301,34 @@ export interface Durchstich {
   rueckfragen: (Rueckfrage & { folgen: { wert: Wert; mittel: number }[]; moeglich: Moeglich[]; quelle: string })[];   // `moeglich`: die Antworten mit ihrer Häufigkeit über alle plausiblen Gebäude
   /** Amtlicher Pauschalwert der Außenwand des wahrscheinlichsten Gebäudes in seiner Bauzeit – zum Vergleich mit dem gerechneten U-Wert. */
   uAmtlich: number | null;
+  /** Die Wege einer Entscheidung (Ziel-Wert) nebeneinander: je Möglichkeit Kosten, Dauer und U-Werte danach – gerechnet wird nur der Bereich, an dem sie hängt. */
+  wege: (name: string, werte: Wert[]) => Weg[];
   herkunft: (ziel: string) => { aussagen: string[]; weg: { ziel: string; text: string; aus: string[] }[] };
   folgen: (aussage: string) => string[];
 }
 
+type Bereichsart = 'wand' | 'decke' | 'dach';
+/** Ein plausibler Zustand eines Bereichs, durchgerechnet. Die Teilelemente und der Schichtvergleich stehen nur am gewichtigsten Zustand –
+ *  nur er wird als Gebäude gezeigt; für die Spannen zählen Kosten, Dauer, Fläche und U-Werte. */
+type Teil = { teile: Teilelement[]; kosten: { von: number; mittel: number; bis: number }; tage: number; flaeche: number; uBestand: number | null; uZiel: number | null; vergleich?: Bauteilvergleich; uAmtlich?: number };
+interface Gerechnet { zustaende: { v: Variante; t: Teil }[]; abgedeckt: number; ohne: number; ohnePreis: string[]; luecken: string[] }
+/** Merkt sich zwischen zwei Aufrufen des Durchstichs, was je Bereich (Außenwände, oberste Decke, Dach) gerechnet wurde. Ein Bereich wird nur
+ *  neu gerechnet, wenn sich etwas geändert hat, woran er hängt: seine Elemente, die festen Werte und Entscheidungen, seine offenen
+ *  Eigenschaften mit ihren Möglichkeiten – oder der Katalog. Eine Antwort zum Dach rechnet so nur das Dach neu (Grenze: 50 ms je Klick). */
+export interface Merker { katalog?: Katalog; bereiche: Map<string, { art: Bereichsart; r: Gerechnet }>; gerechnet: Record<Bereichsart, number> /* wie oft ein Bereich wirklich durchgerechnet wurde */ }
+export const merker = (): Merker => ({ bereiche: new Map(), gerechnet: { wand: 0, decke: 0, dach: 0 } });
+/** Wie viele Stände je Bereich gemerkt bleiben: der jetzige und ein paar davor (Rückgängig, Hin und Her zwischen zwei Antworten); beim Dach
+ *  dazu die Wege, die nebeneinander verglichen werden. */
+const GEMERKT: Record<Bereichsart, number> = { wand: 4, decke: 4, dach: 9 };
+
 /** Alles zusammen: Geltung je Eigenschaft bestimmen, offene Eigenschaften sammeln, die plausiblen Gebäude durchrechnen. */
-export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog, wahl: Record<string, Wert> = {}, zweck: 'kosten' | 'u' = 'kosten', grenze = 64): Durchstich {
-  // was an Positionen gebraucht wird und in den Baudaten fehlt, wird mitgeschrieben – dann lässt sich sagen, woran die Rechnung hängt
-  const ohnePreis = new Set<string>(), luecken = new Set<string>(), nachNummer = k.preis;
-  k = { ...k, preis: (code) => { const p = nachNummer(code); if (!p) ohnePreis.add(code); return p; }, luecke: (text) => { luecken.add(text); } };
+export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog, wahl: Record<string, Wert> = {}, zweck: 'kosten' | 'u' = 'kosten', grenze = 64, merk?: Merker): Durchstich {
+  if (merk && merk.katalog !== k) { merk.katalog = k; merk.bereiche.clear(); }
+  // was an Positionen gebraucht wird und in den Baudaten fehlt, wird mitgeschrieben – dann lässt sich sagen, woran die Rechnung hängt.
+  // Gesammelt wird je Bereich: Was ein gemerkter Bereich gemeldet hat, gehört auch dann zum Ergebnis, wenn er nicht neu gerechnet wird.
+  const allgemein = { ohnePreis: new Set<string>(), luecken: new Set<string>() }, nachNummer = k.preis;
+  let sammler = allgemein;
+  k = { ...k, preis: (code) => { const p = nachNummer(code); if (!p) sammler.ohnePreis.add(code); return p; }, luecke: (text) => { sammler.luecken.add(text); } };
   const huelle = elemente.find((e) => e.art === 'huelle')!, waende = elemente.filter((e) => e.art === 'aussenwand' || e.art === 'dachwand'), decken = elemente.filter((e) => e.art === 'decke_oben'), daecher = elemente.filter((e) => e.art === 'dach');
   let offen: OffeneEigenschaft[] = [];
   const fest: Record<string, Wert> = {}, entscheidungen: OffeneEigenschaft[] = [], fehlt: string[] = [], stufen: Record<string, Stufe> = {}, quellen: Record<string, string> = {};
@@ -295,13 +336,16 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   const alle = waende.length ? [...aussagen, ...vorwissenBestand(huelle.id, k.bestand.wand)] : aussagen;
   /** Eine festgestellte Eigenschaft sagt etwas über die, an der ihre Möglichkeiten hängen: Bezug → Wert des Bezugs → Wahrscheinlichkeit des Festgestellten. */
   const rueckschluss: { bezug: string; je: Record<string, number> }[] = [];
+  // die Aussagen einmal nach Element und Eigenschaft geordnet – jede Eigenschaft sieht dann nur ihre eigenen durch
+  const jeEigenschaft = new Map<string, Aussage[]>();
+  for (const x of alle) { const s = `${x.element}\u0000${x.eigenschaft}`, liste = jeEigenschaft.get(s); if (liste) liste.push(x); else jeEigenschaft.set(s, [x]); }
   const nimm = (el: string, eig: string, zustand: 'bestand' | 'ziel', name: string) => {
     if (name in wahl) { fest[name] = wahl[name]!; return; }
-    const g = geltung(alle, el, eig, zustand);
+    const dazu = jeEigenschaft.get(`${el}\u0000${eig}`) ?? [], g = geltung(dazu, el, eig, zustand);
     if (g.gilt) {
       fest[name] = g.gilt.wert; stufen[name] = g.gilt.stufe;
       // nur bei benannten Dingen (Stein, Bauweise), nicht bei Maßen: Die Dicken des Katalogs sind übliche Maße, keine vollständige Liste
-      const bedingt = typeof g.gilt.wert === 'string' ? alle.filter((a) => a.element === el && a.eigenschaft === eig && a.wenn?.length === 1 && a.gewicht != null) : [];
+      const bedingt = typeof g.gilt.wert === 'string' ? dazu.filter((a) => a.wenn?.length === 1 && a.gewicht != null) : [];
       if (bedingt.some((a) => a.wert === g.gilt!.wert)) rueckschluss.push({ bezug: `${el}.${bedingt[0]!.wenn![0]!.eigenschaft}`,
         je: Object.fromEntries(bedingt.filter((a) => a.wert === g.gilt!.wert).map((a) => [String(a.wenn![0]!.wert), a.gewicht!])) });
     } else if (g.offen === 'unbekannt') { offen.push(alsOffen(name, g.moeglich, (e) => `${el}.${e}`)); quellen[name] = g.moeglich[0]?.quelle ?? ''; }
@@ -340,7 +384,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   const bestimmt = (o: OffeneEigenschaft) => !!o.nach && o.moeglich.length <= 1 && Object.values(o.nach.je).every((m) => m.length <= 1);
   const gefragt = offen.filter((o) => !bestimmt(o));
 
-  const netz = new Netz<unknown>([...(waende.length ? huelleRegeln(huelle.id, k) : []), ...waende.flatMap((w) => wandRegeln(w.id, huelle.id, k, w.art === 'dachwand')),
+  const netz = new Netz<unknown>([...(waende.length ? huelleRegeln(huelle.id, k, waende.filter((w) => w.art !== 'dachwand').map((w) => w.id), waende.filter((w) => w.art === 'dachwand').map((w) => w.id)) : []), ...waende.flatMap((w) => wandRegeln(w.id, huelle.id, k, w.art === 'dachwand')),
     ...decken.slice(0, 1).flatMap((d) => deckeRegeln(d.id, huelle.id, k)), ...daecher.slice(0, 1).flatMap((d) => dachRegeln(d.id, huelle.id, k))]);
   for (const [n, w] of Object.entries(fest)) netz.setze(n, w);
   // Offene Entscheidungen streuen nicht: gerechnet wird mit der ersten Möglichkeit, bis gewählt ist (die Wahl kommt über `wahl`)
@@ -349,34 +393,48 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   // Was nichts miteinander zu tun hat, wird getrennt gerechnet: Außenwände, oberste Decke und Dach hängen an verschiedenen offenen
   // Eigenschaften. Je Gruppe werden ihre plausiblen Zustände einzeln durchgerechnet; die Summen (Kosten, Dauer) entstehen danach als
   // Summe unabhängiger Größen (Faltung) – so wächst die Rechnung mit der Summe, nicht mit dem Produkt der Möglichkeiten.
-  type Teil = { teile: Teilelement[]; kosten: { von: number; mittel: number; bis: number }; tage: number; flaeche: number; uBestand: number | null; uZiel: number | null; vergleich?: Bauteilvergleich; uAmtlich?: number };
   const kostenVon = (teile: Teilelement[]) => { const summe = (was: 'von' | 'mittel' | 'bis') => teile.reduce((s, t) => s + t.menge * t.preis[was], 0); return { von: summe('von'), mittel: summe('mittel'), bis: summe('bis') }; };
-  const bereiche: { art: 'wand' | 'decke' | 'dach'; elemente: Element[]; u: [string, string] }[] = [
-    ...(waende.length ? [{ art: 'wand' as const, elemente: waende, u: [`${huelle.id}.u_bestand`, `${huelle.id}.u_ziel`] as [string, string] }] : []),
-    ...decken.slice(0, 1).map((d) => ({ art: 'decke' as const, elemente: [d], u: [`${huelle.id}.ogd_u_bestand`, `${huelle.id}.ogd_u_ziel`] as [string, string] })),
-    ...daecher.slice(0, 1).map((d) => ({ art: 'dach' as const, elemente: [d], u: [`${huelle.id}.dach_u_bestand`, `${huelle.id}.dach_u_ziel`] as [string, string] })),
+  // je Bereich: seine U-Werte, seine Fläche und seine Teilelemente – bei den Wänden die Summen an der Hülle
+  const bereiche: { art: Bereichsart; elemente: Element[]; u: [string, string]; flaeche: string; teile: string }[] = [
+    ...(waende.length ? [{ art: 'wand' as const, elemente: waende, u: [`${huelle.id}.u_bestand`, `${huelle.id}.u_ziel`] as [string, string], flaeche: `${huelle.id}.wand_netto`, teile: `${huelle.id}.wand_teile` }] : []),
+    ...decken.slice(0, 1).map((d) => ({ art: 'decke' as const, elemente: [d], u: [`${huelle.id}.ogd_u_bestand`, `${huelle.id}.ogd_u_ziel`] as [string, string], flaeche: `${d.id}.flaeche`, teile: `${d.id}.teile` })),
+    ...daecher.slice(0, 1).map((d) => ({ art: 'dach' as const, elemente: [d], u: [`${huelle.id}.dach_u_bestand`, `${huelle.id}.dach_u_ziel`] as [string, string], flaeche: `${d.id}.flaeche`, teile: `${d.id}.teile` })),
   ];
   const offenNamen = new Set(offen.map((o) => o.name));
   const rechneBereich = (bereich: (typeof bereiche)[number]): Teil | null => {
-    const ub = netz.lies(bereich.u[0]), uz = netz.lies(bereich.u[1]);
-    if (typeof ub !== 'number' || typeof uz !== 'number') return null;
-    let flaeche = 0; const teile: Teilelement[] = [];
-    for (const e of bereich.elemente) {
-      const f = netz.lies(`${e.id}.flaeche`), t = netz.lies(`${e.id}.teile`);
-      if (typeof f !== 'number' || !Array.isArray(t)) return null;
-      flaeche += f; teile.push(...(t as Teilelement[]));
-    }
-    const vergleich = bereich.art === 'wand' ? netz.lies(`${huelle.id}.vergleich`) as Bauteilvergleich | undefined : undefined;
-    const amtlich = bereich.art === 'wand' ? netz.lies(`${huelle.id}.u_amtlich`) : undefined;
-    return { teile, kosten: kostenVon(teile), tage: massnahme(teile, k).reduce((s, x) => s + x.tage, 0), flaeche, uBestand: ub, uZiel: uz, ...(vergleich ? { vergleich } : {}), ...(typeof amtlich === 'number' ? { uAmtlich: amtlich } : {}) };
+    const ub = netz.lies(bereich.u[0]), uz = netz.lies(bereich.u[1]), flaeche = netz.lies(bereich.flaeche), t = netz.lies(bereich.teile);
+    if (typeof ub !== 'number' || typeof uz !== 'number' || typeof flaeche !== 'number' || !Array.isArray(t)) return null;
+    const teile = t as Teilelement[];
+    return { teile, kosten: kostenVon(teile), tage: massnahme(teile, k).reduce((s, x) => s + x.tage, 0), flaeche, uBestand: ub, uZiel: uz };
   };
+  /** Was nur am gewichtigsten Zustand gezeigt wird: bei den Wänden die Teilelemente je Wand, der Schichtvergleich und der amtliche Pauschalwert. */
+  const einzeln = (bereich: (typeof bereiche)[number], v: Variante, eigen: OffeneEigenschaft[], t: Teil): void => {
+    if (bereich.art !== 'wand') return;
+    for (const o of eigen) netz.setze(o.name, v.werte[o.name]);
+    t.teile = bereich.elemente.flatMap((e) => (netz.lies(`${e.id}.teile`) as Teilelement[] | undefined) ?? []);
+    const vergleich = netz.lies(`${huelle.id}.vergleich`) as Bauteilvergleich | undefined, amtlich = netz.lies(`${huelle.id}.u_amtlich`);
+    if (vergleich) t.vergleich = vergleich;
+    if (typeof amtlich === 'number') t.uAmtlich = amtlich;
+  };
+  // was im Netz feststeht: die festgestellten Werte und – bis gewählt ist – die erste Möglichkeit jeder offenen Entscheidung
+  const gesetzt = new Map<string, Wert>(Object.entries(fest));
+  for (const e of entscheidungen) gesetzt.set(e.name, e.moeglich[0]!.wert);
+  type Gruppe = { bereich: (typeof bereiche)[number]; eigen: OffeneEigenschaft[]; blaetter: Set<string> } & Gerechnet;
   // die offenen Eigenschaften je Bereich: alles, woran seine Ausgaben hängen
-  const gruppen = bereiche.map((bereich) => {
-    const haengtAn = new Set<string>();
-    for (const ziel of [...bereich.u, ...bereich.elemente.flatMap((e) => [`${e.id}.flaeche`, `${e.id}.teile`])]) for (const n of netz.herkunft(ziel).aussagen) if (offenNamen.has(n)) haengtAn.add(n);
-    const eigen = offen.filter((o) => haengtAn.has(o.name));
+  const rechneGruppe = (bereich: (typeof bereiche)[number]): Gruppe => {
+    const blaetter = new Set<string>();
+    for (const ziel of [...bereich.u, bereich.flaeche, bereich.teile]) for (const n of netz.herkunft(ziel).aussagen) blaetter.add(n);
+    const eigen = offen.filter((o) => blaetter.has(o.name));
     // woran die Möglichkeiten einer Eigenschaft hängen, gehört dazu – auch wenn das Ergebnis nicht unmittelbar daran hängt
     for (let i = 0; i < eigen.length; i++) for (const n of eigen[i]!.nach?.von ?? []) { const p = offen.find((o) => o.name === n); if (p && !eigen.includes(p)) eigen.push(p); }
+    // Gemerkt? Der Schlüssel nennt alles, woran das Ergebnis des Bereichs hängt: seine Elemente, jeden festen Wert, auf den seine Ausgaben
+    // zurückgehen, seine offenen Eigenschaften mit ihren Möglichkeiten (und die festen Bezüge, an denen diese hängen) und die Grenze.
+    const schluessel = merk ? JSON.stringify([bereich.art, grenze, huelle.id, bereich.elemente.map((e) => [e.id, e.art]),
+      [...blaetter].filter((n) => !offenNamen.has(n)).sort().map((n) => [n, gesetzt.get(n) ?? null]),
+      eigen.map((o) => [o.name, o.moeglich, o.nach ?? null]), [...new Set(eigen.flatMap((o) => o.nach?.von ?? []))].map((n) => [n, fest[n] ?? null])]) : '';
+    const gemerkt = merk?.bereiche.get(schluessel);
+    if (merk && gemerkt) { merk.bereiche.delete(schluessel); merk.bereiche.set(schluessel, gemerkt); return { bereich, eigen, blaetter, ...gemerkt.r }; }   // zuletzt gebraucht steht hinten
+    sammler = { ohnePreis: new Set<string>(), luecken: new Set<string>() };
     const vs = varianten(eigen, grenze, fest);
     // Gerechnet wird in einer Reihenfolge, in der sich von Zustand zu Zustand möglichst wenig ändert (nach den Werten geordnet, die erste
     // Eigenschaft zuletzt) – das Netz rechnet dann nur neu, was an der Änderung hängt. Eine Eigenschaft, die es in einem Zustand nicht gibt,
@@ -385,21 +443,56 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     const ergebnis: (Teil | null)[] = [];
     for (const { i } of lage) { for (const o of eigen) netz.setze(o.name, vs[i]!.werte[o.name]); ergebnis[i] = rechneBereich(bereich); }
     const zustaende = vs.flatMap((v, i) => (ergebnis[i] ? [{ v, t: ergebnis[i]! }] : []));
+    // Teilelemente bleiben nur am gewichtigsten Zustand stehen – dort je Wand aufgeteilt; die übrigen zählen mit ihren Summen
+    for (const zu of zustaende.slice(1)) zu.t.teile = [];
+    if (zustaende[0]) einzeln(bereich, zustaende[0].v, eigen, zustaende[0].t);
     // abgedeckt ist nur, was sich rechnen ließ – ein Zustand ohne Ergebnis fehlt in der Spanne und wird als Lücke gemeldet
-    return { bereich, eigen, zustaende, abgedeckt: Math.min(1, zustaende.reduce((s, z) => s + z.v.gewicht, 0)), ohne: vs.reduce((s, v) => s + v.gewicht, 0) - zustaende.reduce((s, z) => s + z.v.gewicht, 0) };
-  });
-  const rechenbar = gruppen.length > 0 && gruppen.every((g) => g.zustaende.length > 0);
-  const anzahl = rechenbar ? gruppen.reduce((n, g) => n * g.zustaende.length, 1) : 0, abgedeckt = rechenbar ? gruppen.reduce((a, g) => a * g.abgedeckt, 1) : 0;
-  type Gruppe = (typeof gruppen)[number];
+    const r: Gerechnet = { zustaende, abgedeckt: Math.min(1, zustaende.reduce((s, z) => s + z.v.gewicht, 0)), ohne: vs.reduce((s, v) => s + v.gewicht, 0) - zustaende.reduce((s, z) => s + z.v.gewicht, 0),
+      ohnePreis: [...sammler.ohnePreis], luecken: [...sammler.luecken] };
+    sammler = allgemein;
+    if (merk) {
+      merk.gerechnet[bereich.art]++; merk.bereiche.set(schluessel, { art: bereich.art, r });
+      // ältere Stände dieses Bereichs gehen, wenn es zu viele werden (der älteste steht vorn)
+      const gleiche = [...merk.bereiche].filter(([, x]) => x.art === bereich.art);
+      for (const [alt] of gleiche.slice(0, Math.max(0, gleiche.length - GEMERKT[bereich.art]))) merk.bereiche.delete(alt);
+    }
+    return { bereich, eigen, blaetter, ...r };
+  };
+  const gruppen = bereiche.map(rechneGruppe);
   const verteilung = (g: Gruppe, f: (t: Teil) => number, nur?: (v: Variante) => boolean): Verteilung => g.zustaende.filter((z) => !nur || nur(z.v)).map((z) => ({ x: f(z.t), g: z.v.gewicht }));
-  /** Summe über alle Bereiche; `statt` ersetzt die Verteilung eines Bereichs (für die Rückfragen: „wenn diese Eigenschaft bekannt wäre“). */
-  const summe = (f: (t: Teil) => number, statt?: { g: Gruppe; v: Verteilung }): Verteilung =>
-    gruppen.reduce<Verteilung>((s, g) => falte(s, statt?.g === g ? statt.v : verdichte(verteilung(g, f), 64)), [{ x: 0, g: 1 }]);
-  const b = (f: (t: Teil) => number) => (rechenbar ? bandAus(summe(f), anzahl, abgedeckt) : null);
-  const uBand = (art: 'wand' | 'decke' | 'dach', f: (t: Teil) => number | null) => { const g = gruppen.find((x) => x.bereich.art === art); return g?.zustaende.length ? bandAus(verteilung(g, (t) => f(t) ?? NaN).filter((p) => Number.isFinite(p.x)), g.zustaende.length, g.abgedeckt) : null; };
-  // Kosten mit der gemessenen Streuung der Angebote: die Summe mal jede Stützstelle der Preisverteilung
-  const kostenMittel = rechenbar ? summe((t) => t.kosten.mittel) : [];
-  const kostenMarkt = rechenbar ? bandAus(kostenMittel.flatMap((p) => GEWERK.map(([faktor, anteil]) => ({ x: p.x * faktor, g: p.g * anteil }))), anzahl, abgedeckt) : null;
+  /** Erst rechnen, wenn es jemand liest – und dann nur einmal: Wer zwei Wege vergleicht, braucht nicht jede Spanne. */
+  const spaet = <T>(f: () => T): (() => T) => { let da = false, w: T | undefined; return () => { if (!da) { w = f(); da = true; } return w as T; }; };
+  /** Die Spannen über eine Zusammenstellung der Bereiche: Summen (Kosten, Dauer) als Faltung unabhängiger Größen, U-Werte je Bereich. */
+  const spannenVon = (gs: Gruppe[]) => {
+    const rechenbar = gs.length > 0 && gs.every((g) => g.zustaende.length > 0);
+    const anzahl = rechenbar ? gs.reduce((n, g) => n * g.zustaende.length, 1) : 0, abgedeckt = rechenbar ? gs.reduce((a, g) => a * g.abgedeckt, 1) : 0;
+    const summe = (f: (t: Teil) => number): Verteilung => gs.reduce<Verteilung>((s, g) => falte(s, verdichte(verteilung(g, f), 64)), [{ x: 0, g: 1 }]);
+    const b = (f: (t: Teil) => number) => (rechenbar ? bandAus(summe(f), anzahl, abgedeckt) : null);
+    const uBand = (art: Bereichsart, f: (t: Teil) => number | null) => { const g = gs.find((x) => x.bereich.art === art); return g?.zustaende.length ? bandAus(verteilung(g, (t) => f(t) ?? NaN).filter((p) => Number.isFinite(p.x)), g.zustaende.length, g.abgedeckt) : null; };
+    // Kosten mit der gemessenen Streuung der Angebote: die Summe mal jede Stützstelle der Preisverteilung
+    const kostenMittel = spaet(() => (rechenbar ? summe((t) => t.kosten.mittel) : []));
+    return { rechenbar, anzahl, abgedeckt,
+      uBestand: spaet(() => uBand('wand', (t) => t.uBestand)), uZiel: spaet(() => uBand('wand', (t) => t.uZiel)), uDeckeBestand: spaet(() => uBand('decke', (t) => t.uBestand)), uDeckeZiel: spaet(() => uBand('decke', (t) => t.uZiel)),
+      uDachBestand: spaet(() => uBand('dach', (t) => t.uBestand)), uDachZiel: spaet(() => uBand('dach', (t) => t.uZiel)),
+      kosten: spaet(() => (rechenbar ? bandAus(kostenMittel(), anzahl, abgedeckt) : null)),
+      kostenMarkt: spaet(() => (rechenbar ? bandAus(kostenMittel().flatMap((p) => GEWERK.map(([faktor, anteil]) => ({ x: p.x * faktor, g: p.g * anteil }))), anzahl, abgedeckt) : null)),
+      kostenVon: spaet(() => b((t) => t.kosten.von)), kostenBis: spaet(() => b((t) => t.kosten.bis)), tage: spaet(() => b((t) => t.tage)) };
+  };
+  const spannen = spannenVon(gruppen), { rechenbar, anzahl, abgedeckt } = spannen;
+  /** Die Wege einer Entscheidung nebeneinander: dasselbe Haus, je Möglichkeit einmal – neu gerechnet (oder aus dem Merker geholt) wird nur
+   *  der Bereich, an dem die Entscheidung hängt; alles Übrige steht schon da. Nur für Entscheidungen: was gewählt ist oder noch zu wählen. */
+  const wege = (name: string, werte: Wert[]): Weg[] => {
+    const vorher = gesetzt.get(name);
+    if (vorher === undefined || offenNamen.has(name) || offen.some((o) => o.nach?.von.includes(name))) return [];
+    const aus = werte.map((wert): Weg => {
+      gesetzt.set(name, wert); netz.setze(name, wert);
+      const gs = gruppen.map((g) => (g.blaetter.has(name) ? rechneGruppe(g.bereich) : g)), s = spannenVon(gs), eigene = gs.filter((g, i) => g !== gruppen[i]);
+      return { wert, get kosten() { return s.kosten(); }, get kostenMarkt() { return s.kostenMarkt(); }, get tage() { return s.tage(); }, get uZiel() { return s.uZiel(); }, get uDeckeZiel() { return s.uDeckeZiel(); }, get uDachZiel() { return s.uDachZiel(); },
+        luecken: [...new Set(eigene.flatMap((g) => g.luecken))], ohnePreis: [...new Set(eigene.flatMap((g) => g.ohnePreis))] };
+    });
+    gesetzt.set(name, vorher); netz.setze(name, vorher);
+    return aus;
+  };
   // das gewichtigste Gebäude: je Bereich der gewichtigste Zustand, zusammen durchgerechnet
   const beste: WandErgebnis | null = rechenbar ? (() => {
     const je = (art: string) => gruppen.find((g) => g.bereich.art === art)?.zustaende[0]?.t ?? null;
@@ -409,42 +502,49 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   })() : null;
   // Rückfragen nach Wirkung: Welchen Anteil der Streuung erklärt eine Eigenschaft? Gemessen an der Varianz – sie sinkt im Mittel nie, wenn
   // man mehr weiß (anders als die Breite der Spanne), und die Varianzen unabhängiger Bereiche addieren sich einfach.
-  const mass = (t: Teil) => (zweck === 'kosten' ? t.kosten.mittel : t.uBestand ?? 0);
-  const zaehlt = (g: Gruppe) => zweck === 'kosten' || g.bereich.art === 'wand';   // der U-Wert, nach dem gefragt wird, ist der der Wand
-  const mitGewicht = gruppen.filter(zaehlt), varG = (g: Gruppe) => varianz(verteilung(g, mass));
-  const jetztVar = rechenbar ? mitGewicht.reduce((s, g) => s + varG(g), 0) : 0, mitte = rechenbar ? mitGewicht.reduce((s, g) => s + mittelwert(verteilung(g, mass)), 0) : 0;
-  /** Varianz des Ganzen im Mittel, wenn bekannt wäre, welchen Wert diese Eigenschaft ihrer Gruppe hat. */
-  const varNach = (g: Gruppe, namen: string[]) => {
-    const lage = (v: Variante) => namen.map((n) => String(v.werte[n])).join('|');
-    return jetztVar - varG(g) + varianzNach([...new Set(g.zustaende.map((z) => lage(z.v)))].map((w) => verteilung(g, mass, (x) => lage(x) === w)));
-  };
-  const wurzel = (x: number) => Math.sqrt(Math.max(0, x));
-  const fragen = !rechenbar ? [] : gefragt.map((o) => {
-    const g = gruppen.find((x) => x.eigen.includes(o));
-    // die Antworten mit ihrer Häufigkeit über alle plausiblen Gebäude – ohne den Wert, der nur „gibt es hier nicht“ heißt
-    const echt = (w: Wert) => !o.nach || !o.moeglich.some((m) => m.wert === w) || Object.values(o.nach.je).some((ms) => ms.some((m) => m.wert === w));
-    const haeufig = new Map<Wert, number>();
-    for (const z of g?.zustaende ?? []) { const w = z.v.werte[o.name]; if (w !== undefined && echt(w)) haeufig.set(w, (haeufig.get(w) ?? 0) + z.v.gewicht); }
-    const gesamt = [...haeufig.values()].reduce((s, x) => s + x, 0), moeglich = [...haeufig].map(([wert, gewicht]) => ({ wert, gewicht: gewicht / (gesamt || 1) })).sort((a, b) => b.gewicht - a.gewicht);
-    const kopf = { name: o.name, moeglich, quelle: quellen[o.name] ?? '' };
-    if (!g || !zaehlt(g)) return { ...kopf, streuungJetzt: wurzel(jetztVar), streuungDanach: wurzel(jetztVar), gewinn: 0, anteil: 0, folgen: [] };
-    // hängen ihre Möglichkeiten an anderen offenen Eigenschaften (Dämmstärke nur, wenn gedämmt; der Stein je nach Bauart), verrät ihr Wert
-    // diese zum Teil mit – gezählt wird nur, was sie darüber hinaus bringt
-    const bezuege = (o.nach?.von ?? []).filter((n) => g.eigen.some((x) => x.name === n));
-    const vorher = bezuege.length ? varNach(g, bezuege) : jetztVar, danach = varNach(g, [...bezuege, o.name]);
-    // was jede Antwort bedeuten würde: das Mittel des Ergebnisses unter dieser Antwort
-    const rest = mitte - mittelwert(verteilung(g, mass));
-    const folgen = moeglich.flatMap((m) => { const v = verteilung(g, mass, (x) => x.werte[o.name] === m.wert); return v.length ? [{ wert: m.wert, mittel: rest + mittelwert(v) }] : []; });
-    return { ...kopf, streuungJetzt: wurzel(vorher), streuungDanach: wurzel(danach), gewinn: wurzel(vorher) - wurzel(danach), anteil: jetztVar > 0 ? Math.max(0, vorher - danach) / jetztVar : 0, folgen };
-  }).sort((x, y) => y.anteil - x.anteil);
-  // eine Eigenschaft steht nie vor der, an der ihre Möglichkeiten hängen: erst „schon gedämmt?“, dann die Dämmstärke; erst die Bauart, dann der Stein
-  for (let lauf = 0, bewegt = true; bewegt && lauf < gefragt.length; lauf++) {
-    bewegt = false;
-    for (const o of gefragt) for (const n of o.nach?.von ?? []) {
-      const i = fragen.findIndex((f) => f.name === o.name), j = fragen.findIndex((f) => f.name === n);
-      if (i >= 0 && j > i) { fragen.splice(j, 0, ...fragen.splice(i, 1)); bewegt = true; }
+  // Gerechnet wird erst, wenn jemand die Rückfragen liest – ein Aufruf, der nur Kosten und U-Werte vergleicht, braucht sie nicht.
+  const fragenRechnen = (): Durchstich['rueckfragen'] => {
+    if (!rechenbar) return [];
+    const mass = (t: Teil) => (zweck === 'kosten' ? t.kosten.mittel : t.uBestand ?? 0);
+    const zaehlt = (g: Gruppe) => zweck === 'kosten' || g.bereich.art === 'wand';   // der U-Wert, nach dem gefragt wird, ist der der Wand
+    const mitGewicht = gruppen.filter(zaehlt), varG = (g: Gruppe) => varianz(verteilung(g, mass));
+    const jetztVar = mitGewicht.reduce((s, g) => s + varG(g), 0), mitte = mitGewicht.reduce((s, g) => s + mittelwert(verteilung(g, mass)), 0);
+    /** Varianz des Ganzen im Mittel, wenn bekannt wäre, welchen Wert diese Eigenschaften ihrer Gruppe haben: die Zustände nach diesen Werten aufgeteilt. */
+    const varNach = (g: Gruppe, namen: string[]) => {
+      const teile = new Map<string, Verteilung>();
+      for (const zu of g.zustaende) { const lage = namen.map((n) => String(zu.v.werte[n])).join('|'); let t = teile.get(lage); if (!t) teile.set(lage, t = []); t.push({ x: mass(zu.t), g: zu.v.gewicht }); }
+      return jetztVar - varG(g) + varianzNach([...teile.values()]);
+    };
+    const wurzel = (x: number) => Math.sqrt(Math.max(0, x));
+    const fragen = gefragt.map((o) => {
+      const g = gruppen.find((x) => x.eigen.includes(o));
+      // die Antworten mit ihrer Häufigkeit über alle plausiblen Gebäude – ohne den Wert, der nur „gibt es hier nicht“ heißt
+      const echt = (w: Wert) => !o.nach || !o.moeglich.some((m) => m.wert === w) || Object.values(o.nach.je).some((ms) => ms.some((m) => m.wert === w));
+      const haeufig = new Map<Wert, number>();
+      for (const zu of g?.zustaende ?? []) { const w = zu.v.werte[o.name]; if (w !== undefined && echt(w)) haeufig.set(w, (haeufig.get(w) ?? 0) + zu.v.gewicht); }
+      const gesamt = [...haeufig.values()].reduce((s, x) => s + x, 0), moeglich = [...haeufig].map(([wert, gewicht]) => ({ wert, gewicht: gewicht / (gesamt || 1) })).sort((x, y) => y.gewicht - x.gewicht);
+      const kopf = { name: o.name, moeglich, quelle: quellen[o.name] ?? '' };
+      if (!g || !zaehlt(g)) return { ...kopf, streuungJetzt: wurzel(jetztVar), streuungDanach: wurzel(jetztVar), gewinn: 0, anteil: 0, folgen: [] };
+      // hängen ihre Möglichkeiten an anderen offenen Eigenschaften (Dämmstärke nur, wenn gedämmt; der Stein je nach Bauart), verrät ihr Wert
+      // diese zum Teil mit – gezählt wird nur, was sie darüber hinaus bringt
+      const bezuege = (o.nach?.von ?? []).filter((n) => g.eigen.some((x) => x.name === n));
+      const vorher = bezuege.length ? varNach(g, bezuege) : jetztVar, danach = varNach(g, [...bezuege, o.name]);
+      // was jede Antwort bedeuten würde: das Mittel des Ergebnisses unter dieser Antwort
+      const rest = mitte - mittelwert(verteilung(g, mass));
+      const folgen = moeglich.flatMap((m) => { const v = verteilung(g, mass, (x) => x.werte[o.name] === m.wert); return v.length ? [{ wert: m.wert, mittel: rest + mittelwert(v) }] : []; });
+      return { ...kopf, streuungJetzt: wurzel(vorher), streuungDanach: wurzel(danach), gewinn: wurzel(vorher) - wurzel(danach), anteil: jetztVar > 0 ? Math.max(0, vorher - danach) / jetztVar : 0, folgen };
+    }).sort((x, y) => y.anteil - x.anteil);
+    // eine Eigenschaft steht nie vor der, an der ihre Möglichkeiten hängen: erst „schon gedämmt?“, dann die Dämmstärke; erst die Bauart, dann der Stein
+    for (let lauf = 0, bewegt = true; bewegt && lauf < gefragt.length; lauf++) {
+      bewegt = false;
+      for (const o of gefragt) for (const n of o.nach?.von ?? []) {
+        const i = fragen.findIndex((f) => f.name === o.name), j = fragen.findIndex((f) => f.name === n);
+        if (i >= 0 && j > i) { fragen.splice(j, 0, ...fragen.splice(i, 1)); bewegt = true; }
+      }
     }
-  }
+    return fragen;
+  };
+  let fragen: Durchstich['rueckfragen'] | undefined;
 
   const positionen = new Map<string, { code: string; kurz: string; einheit: string; menge: number }>();
   for (const t of beste?.teile ?? []) { const p = positionen.get(t.preis.code) ?? { code: t.preis.code, kurz: t.preis.kurz, einheit: t.einheit, menge: 0 }; p.menge += t.menge; positionen.set(t.preis.code, p); }
@@ -455,14 +555,14 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   ];
   return {
     offen: gefragt, entscheidungen, fehlt, varianten: anzahl, abgedeckt,
-    uBestand: uBand('wand', (t) => t.uBestand), uZiel: uBand('wand', (t) => t.uZiel), uDeckeBestand: uBand('decke', (t) => t.uBestand), uDeckeZiel: uBand('decke', (t) => t.uZiel),
-    uDachBestand: uBand('dach', (t) => t.uBestand), uDachZiel: uBand('dach', (t) => t.uZiel),
-    kosten: b((t) => t.kosten.mittel), kostenMarkt, kostenVon: b((t) => t.kosten.von), kostenBis: b((t) => t.kosten.bis), tage: b((t) => t.tage),
+    get uBestand() { return spannen.uBestand(); }, get uZiel() { return spannen.uZiel(); }, get uDeckeBestand() { return spannen.uDeckeBestand(); }, get uDeckeZiel() { return spannen.uDeckeZiel(); },
+    get uDachBestand() { return spannen.uDachBestand(); }, get uDachZiel() { return spannen.uDachZiel(); },
+    get kosten() { return spannen.kosten(); }, get kostenMarkt() { return spannen.kostenMarkt(); }, get kostenVon() { return spannen.kostenVon(); }, get kostenBis() { return spannen.kostenBis(); }, get tage() { return spannen.tage(); },
     wahrscheinlichste: beste,
     aenderungen: gruppen.flatMap((g) => { const v = g.zustaende[0]?.t.vergleich; return rechenbar && v ? [{ bauteil: 'Außenwand', vergleich: v }] : []; }),
-    ohnePreis: [...ohnePreis], luecken: [...luecken], nichtRechenbar: gruppen.reduce((s, g) => s + Math.max(0, g.ohne), 0),
+    ohnePreis: [...new Set([...allgemein.ohnePreis, ...gruppen.flatMap((g) => g.ohnePreis)])], luecken: [...new Set([...allgemein.luecken, ...gruppen.flatMap((g) => g.luecken)])], nichtRechenbar: gruppen.reduce((s, g) => s + Math.max(0, g.ohne), 0),
     lv: { amBauteil: [...positionen.values()], ohneBauteil: k.bedingungen, verbindlich: !schranke.length, schranke },
-    rueckfragen: fragen, uAmtlich: (rechenbar ? gruppen.find((g) => g.bereich.art === 'wand')?.zustaende[0]?.t.uAmtlich : undefined) ?? null,
-    herkunft: (ziel) => netz.herkunft(ziel), folgen: (a) => netz.folgen(a),
+    get rueckfragen() { return (fragen ??= fragenRechnen()); }, uAmtlich: (rechenbar ? gruppen.find((g) => g.bereich.art === 'wand')?.zustaende[0]?.t.uAmtlich : undefined) ?? null,
+    wege, herkunft: (ziel) => netz.herkunft(ziel), folgen: (a) => netz.folgen(a),
   };
 }

@@ -62,15 +62,16 @@ export function varianten(offen: OffeneEigenschaft[], grenze = 64, fest: Record<
   const sortiert = klar.filter((o) => o.moeglich.length).map((o) => ({ name: o.name, m: [...o.moeglich].sort((a, b) => b.gewicht - a.gewicht) }));
   if (!sortiert.length) return [{ werte: {}, gewicht: 1 }];
   const gew = (ix: number[]) => ix.reduce((g, i, k) => g * sortiert[k]!.m[i]!.gewicht, 1);
-  const start = sortiert.map(() => 0), rand: number[][] = [start], gesehen = new Set([start.join(',')]), aus: Variante[] = [];
+  // am Rand steht jede Kombination mit ihrem Gewicht – es wird einmal gerechnet, nicht bei jedem Vergleich
+  const start = sortiert.map(() => 0), rand: { ix: number[]; g: number }[] = [{ ix: start, g: gew(start) }], gesehen = new Set([start.join(',')]), aus: Variante[] = [];
   while (rand.length && aus.length < grenze) {
-    let b = 0; for (let i = 1; i < rand.length; i++) if (gew(rand[i]!) > gew(rand[b]!)) b = i;
-    const ix = rand.splice(b, 1)[0]!;
-    aus.push({ werte: Object.fromEntries(sortiert.map((s, k) => [s.name, s.m[ix[k]!]!.wert])), gewicht: gew(ix) });
+    let b = 0; for (let i = 1; i < rand.length; i++) if (rand[i]!.g > rand[b]!.g) b = i;
+    const { ix, g } = rand.splice(b, 1)[0]!;
+    aus.push({ werte: Object.fromEntries(sortiert.map((s, k) => [s.name, s.m[ix[k]!]!.wert])), gewicht: g });
     for (let k = 0; k < ix.length; k++) {
       if (ix[k]! + 1 >= sortiert[k]!.m.length) continue;
       const n = [...ix]; n[k]!++; const key = n.join(',');
-      if (!gesehen.has(key)) { gesehen.add(key); rand.push(n); }
+      if (!gesehen.has(key)) { gesehen.add(key); rand.push({ ix: n, g: gew(n) }); }
     }
   }
   return aus;
