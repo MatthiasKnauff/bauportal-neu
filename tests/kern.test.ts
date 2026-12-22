@@ -445,12 +445,20 @@ test('Beleg je Wert im Protokoll: gespeichert je Feld, im Schnappschuss und beim
     const [p, v, w, plan, ortstermin] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus B' } });
     await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Bestand' } });
+    await tun(db, leitung, { objekt: 'beleg', art: 'anlegen', objektId: plan, werte: { projekt: p, quelle: 'Grundriss EG, Index C', methode: 'plan', stufe: 'B' } });
+    await tun(db, leitung, { objekt: 'beleg', art: 'anlegen', objektId: ortstermin, werte: { projekt: p, quelle: 'Ortstermin 14.12.', methode: 'gemessen', stufe: 'A' } });
     // aus dem Plan angelegt: Der Beleg steht an den gelieferten Feldern, nicht an den Vorgaben des Modells
     await tun(db, leitung, { objekt: 'bauteil', art: 'anlegen', objektId: w, beleg: plan, werte: { projekt: p, version: v, name: 'Außenwand Nord', art: 'aussenwand', menge: 38.5 } });
     // vor Ort gemessen (anderer Beleg), dazu ein aus IFC gelesener Baustoff: Herkunft und Beleg stehen nebeneinander
     await tun(db, leitung, { objekt: 'bauteil', objektId: w, beleg: ortstermin, werte: { menge: 39.2 } });
     await tun(db, leitung, { objekt: 'bauteil', objektId: w, herkunft: 'ifc', beleg: plan, werte: { material: 'Mauerwerk 36,5' } });
     await assert.rejects(tun(db, leitung, { objekt: 'bauteil', objektId: w, beleg: 'kein-beleg', werte: { menge: 1 } }), Ablehnung);
+    // ein Beleg muss ein Beleg dieses Projekts sein
+    await assert.rejects(tun(db, leitung, { objekt: 'bauteil', objektId: w, beleg: randomUUID(), werte: { menge: 1 } }), /Den Beleg gibt es nicht/);
+    const [fremd, fremderBeleg] = [randomUUID(), randomUUID()];
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: fremd, werte: { name: 'Haus C' } });
+    await tun(db, leitung, { objekt: 'beleg', art: 'anlegen', objektId: fremderBeleg, werte: { projekt: fremd, quelle: 'Bauakte Haus C', methode: 'plan', stufe: 'B' } });
+    await assert.rejects(tun(db, leitung, { objekt: 'bauteil', objektId: w, beleg: fremderBeleg, werte: { menge: 1 } }), /anderen Projekt/);
     const lies = async () => (await schnappschuss(db, register, leitung)).objekte;
     let o = await lies();
     assert.deepEqual(o.bauteil![0]!.beleg, { projekt: plan, version: plan, name: plan, art: plan, menge: ortstermin, material: plan });

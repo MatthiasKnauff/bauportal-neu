@@ -2,10 +2,10 @@
 // Aufbauten aus den Schichten eines Plans – gleiche Schichtfolge = ein gemeinsamer Aufbau.
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
+import { gebaeudemodell, kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import type { Werte } from '../kern/modell';
 import { randomUUID } from 'node:crypto';
-import { regelAnmelden } from './protokoll';
+import { Ablehnung, regelAnmelden } from './protokoll';
 import type { Befehl } from '../kern/befehl';
 import { RAUMBUCH, raumbuchBauteile } from '../module/gebaeudemodell/raumbuch';
 import { abgleich } from '../kern/abgleich';
@@ -40,6 +40,17 @@ export async function raumbuchNachfuehren(c: Pick<PoolClient, 'query'>, version:
 const RAUMBUCH_FELDER = ['boden', 'wand', 'decke', 'fliesen', 'flaeche', 'hoehe', 'umfang', 'nummer', 'name'];
 
 export function gebaeudemodellRegelnAnmelden(): void {
+  // Beleg je Wert: Der Kern trägt nur die Kennung – hier steht, was sie bedeutet. Ein Beleg an einem Wert des Gebäudemodells muss ein Beleg
+  // desselben Projekts sein (sonst zeigte ein Wert auf nichts oder auf die Unterlagen eines anderen Bauherrn).
+  for (const m of gebaeudemodell.objekte) regelAnmelden(m.name, 'beleg', {
+    async vor(c, b, vorher, werte) {
+      if (!b.beleg) return;
+      const da = (await c.query('select projekt from o_beleg where id = $1 and not geloescht', [b.beleg])).rows[0] as { projekt: string } | undefined;
+      if (!da) throw new Ablehnung('Den Beleg gibt es nicht (mehr)');
+      const projekt = werte?.projekt ?? vorher?.projekt;
+      if (projekt && da.projekt !== projekt) throw new Ablehnung('Der Beleg gehört zu einem anderen Projekt');
+    },
+  });
   // Raumbuch: ändert sich an einem Raum, was die Bauteile aus dem Raumbuch bestimmt (oder der Name eines Aufbaus), werden sie nachgeführt
   regelAnmelden('raum', 'raumbuch', {
     async nach(c, b, vorher, werte) {

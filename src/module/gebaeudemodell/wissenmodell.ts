@@ -49,8 +49,30 @@ export const wissenBeziehung: ObjektModell = {
 
 export const ZUSTANDSWAHL = wahl(['ursprung', 'Wie gebaut (vor jeder Maßnahme)'], ['bestand', 'Bestand heute (nach früheren Modernisierungen)'], ['ziel', 'Geplanter Zustand'],
   ['ausfuehrung', 'Während der Ausführung'], ['fertig', 'Fertiggestellt']);
-export const STUFEN = wahl(['A', 'A – belegt (gemessen, Plan, Dokument)'], ['B', 'B – verlässliche Angabe oder Entscheidung'], ['C', 'C – abgeleitet oder aus Häufigkeiten'], ['D', 'D – Annahme']);
-export const METHODEN = wahl(['gemessen', 'gemessen / vor Ort gesehen'], ['plan', 'aus Plan oder Dokument'], ['angabe', 'Angabe von Beteiligten'], ['berechnet', 'berechnet'], ['statistik', 'Häufigkeit im Bestand'], ['annahme', 'Annahme'], ['entscheidung', 'Entscheidung']);
+// Die vier Informationsklassen im Wortlaut des Konzepts (Ebene 2, Informations- und Evidenzmodell; Entscheidung 20 vom 22.12.2026)
+export const STUFEN = wahl(['A', 'A – gemessen oder dokumentiert'], ['B', 'B – aus Plänen oder Unterlagen übernommen'], ['C', 'C – aus Regeln und Typologien abgeleitet'], ['D', 'D – geschätzt oder unbekannt']);
+export const METHODEN = wahl(['gemessen', 'gemessen / vor Ort gesehen'], ['plan', 'aus Plan oder Dokument'], ['angabe', 'Auskunft von Beteiligten'], ['entscheidung', 'Entscheidung der Planung'], ['berechnet', 'berechnet'], ['statistik', 'Häufigkeit im Bestand'], ['annahme', 'Annahme']);
+/** Welche Stufe eine Methode von sich aus hat (Vorgabe beim Anlegen eines Belegs): Auskunft und Entscheidung sind an ihre Quelle gebunden wie ein
+ *  Plan (Entscheidung 26 vom 22.12.2026). Berechnetes hat die schwächste Stufe dessen, worauf es sich stützt – das weiß nur, wer rechnet. */
+export const STUFE_DER_METHODE: Record<string, 'A' | 'B' | 'C' | 'D'> = { gemessen: 'A', plan: 'B', angabe: 'B', entscheidung: 'B', statistik: 'C', annahme: 'D' };
+
+/** Beleg: woher ein Wert kommt – Stufe, Methode, Quelle. Ein Beleg je Eingang (eine IFC-Datei, ein Ortstermin, ein Plan, eine Auskunft, eine
+ *  Entscheidung); viele Werte zeigen auf denselben. Der geltende Wert steht mit der Kennung seines Belegs am Baustein selbst (Kern: Beleg je
+ *  Wert, kern/befehl.ts). Ein Beleg gehört zum Projekt, nicht zu einer Version: Seine Kennung bleibt gleich, wenn eine Version kopiert wird. */
+export const beleg: ObjektModell = {
+  name: 'beleg', titel: 'Beleg', titelMehrzahl: 'Belege', anzeigeFeld: 'quelle', projektFeld: 'projekt', rechte: PROJEKTARBEIT,
+  felder: [
+    { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
+    { name: 'quelle', titel: 'Quelle', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Beleg' },   // „Aufmaß 12.11.“, „Grundriss EG, Index C“, „Frau Becker am Telefon“
+    { name: 'methode', titel: 'Wie ermittelt', art: 'auswahl', pflicht: true, inListe: true, breite: 190, gruppe: 'Beleg', optionen: METHODEN },
+    { name: 'stufe', titel: 'Belegstufe', art: 'auswahl', pflicht: true, inListe: true, breite: 250, gruppe: 'Beleg', optionen: STUFEN },
+    { name: 'datum', titel: 'Stand der Quelle', art: 'datum', inListe: true, breite: 120, gruppe: 'Beleg' },
+    { name: 'von_ki', titel: 'von der KI gelesen', art: 'ja_nein', gruppe: 'Beleg', spalte: true, breite: 110 },
+    { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Beleg' },
+    // Belege, die das Programm selbst führt (ein Eingang, „berechnet“ je Stufe), findet es an ihrer Kennung wieder
+    { name: 'kennung', titel: 'Kennung', art: 'text', verborgen: true },
+  ],
+};
 export const wissenAussage: ObjektModell = {
   ...basis, name: 'wissen_aussage', titel: 'Aussage', titelMehrzahl: 'Aussagen', anzeigeFeld: 'eigenschaft',
   felder: [
@@ -85,4 +107,4 @@ export const wissenMassnahme: ObjektModell = {
   ],
 };
 
-export const WISSEN_OBJEKTE = [wissenElement, wissenBeziehung, wissenAussage, wissenMassnahme];
+export const WISSEN_OBJEKTE = [beleg, wissenElement, wissenBeziehung, wissenAussage, wissenMassnahme];

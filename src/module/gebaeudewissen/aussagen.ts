@@ -3,9 +3,10 @@
 // nebeneinander; eine gilt. Nichts wird gelöscht – eine überholte Annahme bleibt als Prüffall stehen (lag der spätere Messwert
 // in der angenommenen Spanne?). Reine Rechnung ohne Datenbank und ohne KI: läuft im Browser, auf dem Server und in den Tests.
 
-/** Art der Quelle: A gemessen oder dokumentiert · B aus Plänen oder Unterlagen · C aus Regeln und Häufigkeiten abgeleitet · D geschätzt. */
+/** Die vier Informationsklassen im Wortlaut des Konzepts: A gemessen oder dokumentiert · B aus Plänen oder Unterlagen übernommen ·
+ *  C aus Regeln und Typologien abgeleitet · D geschätzt oder unbekannt. */
 export type Stufe = 'A' | 'B' | 'C' | 'D';
-export const STUFE: Record<Stufe, string> = { A: 'gemessen oder dokumentiert', B: 'aus Plänen oder Unterlagen', C: 'aus Regeln abgeleitet', D: 'geschätzt' };
+export const STUFE: Record<Stufe, string> = { A: 'gemessen oder dokumentiert', B: 'aus Plänen oder Unterlagen übernommen', C: 'aus Regeln und Typologien abgeleitet', D: 'geschätzt oder unbekannt' };
 const RANG: Record<Stufe, number> = { A: 0, B: 1, C: 2, D: 3 };
 
 /** Zustand des Gebäudes, für den eine Aussage gilt – die fünf Zustände aus dem Konzept (Entscheidung 22.12.2026: alle eigens gespeichert):
