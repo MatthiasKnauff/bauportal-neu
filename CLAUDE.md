@@ -31,6 +31,7 @@ TypeScript (Server und Oberfläche, SolidJS), PostgreSQL; Python nur für Hilfsd
 - **Zwischenstände etwa halbstündlich** auf den Testserver pushen (wenn grün).
 - **App fertig melden** (27.11.2026): Wenn eine App aus Sicht von Claude durch ist, ausdrücklich melden („App X durch – bitte ansehen“) mit kurzer Liste: was da ist, was bewusst anders/weggelassen ist, wo Matthias draufschauen soll.
 - **Alle Apps nachbauen** (26.11.2026): Alle Apps des alten Bauportals dürfen nachgebaut werden, außer es widerspricht diesen Regeln oder dem neuen Konzept (dann als Frage sammeln).
+- **Gebäudemodell: erst in ChatGPTs Text sehen** (22.12.2026): Bevor am neuen Gebäudemodell (Gebäudewissen, Assistent) etwas entworfen oder gebaut wird, den kompletten Konzepttext von ChatGPT wieder lesen (Projekt „Bauportal“, Dokumente `claude/chatgpt-gebaeude-wissenssystem-teil1…4.txt`) und das Vorhaben daran prüfen. Abweichungen davon nicht still einbauen, sondern als Frage sammeln.
 - Zeitangaben nicht in Entwickler-Tagen/Wochen.
 - Handbuch und Dokumentation nicht nach jedem Build neu erstellen – nur auf Zuruf.
 - Umstieg Modul für Modul: das alte Bauportal läuft weiter, bis das jeweilige Modul hier fertig ist.
