@@ -5,7 +5,6 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Werte } from '../kern/modell';
 import { euro0 } from '../kern/werttext';
-import { SEITEN } from '../kern/massenmodell';
 import { schaetzen } from '../module/gebaeudemodell/schaetzung';
 import { STUFE, type Aussage, type Stufe } from '../module/gebaeudewissen/aussagen';
 import { QUELLE, vorwissenAussenwand, type Region } from '../module/gebaeudewissen/haeufigkeiten';
@@ -20,7 +19,8 @@ import { vomServer } from './unterbau/vomserver';
 
 const STAERKEN = [0, 12, 14, 16, 18, 20, 24];
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
-const NAME: Record<string, string> = { bauart: 'Bauart der Außenwand', gedaemmt: 'Schon gedämmt?', daemmung_cm: 'Dämmstärke im Bestand', dicke_cm: 'Wanddicke', laenge: 'Länge', hoehe: 'Höhe', oeffnungen_m2: 'Öffnungen', fensterbank_m: 'Fensterbänke' };
+const NAME: Record<string, string> = { bauart: 'Bauart der Außenwand', gedaemmt: 'Schon gedämmt?', daemmung_cm: 'Dämmstärke im Bestand', dicke_cm: 'Wanddicke', laenge: 'Länge (abgewickelt)', hoehe: 'Höhe', oeffnungen_m2: 'Öffnungen', fensterbank_m: 'Fensterbänke' };
+const EINHEIT: Record<string, string> = { laenge: 'm', hoehe: 'm', oeffnungen_m2: 'm²', fensterbank_m: 'm', dicke_cm: 'cm', daemmung_cm: 'cm' };
 const WERT: Record<string, string> = { einschalig: 'einschalig', zweischalig: 'zweischalig', fachwerk: 'Fachwerk', holz: 'Holzbau', platte: 'Platte / Betonfertigteile', sonst: 'Sonstiges', ja: 'ja', nein: 'nein' };
 
 // Die Positionen der Baudaten, mit denen der Versuch rechnet (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit, WDVS je Stärke
@@ -39,15 +39,17 @@ export function Gebaeudewissen(p: Mitte) {
   // Preise und Zeitansätze aus den Baudaten – eine Abfrage nach Nummern
   const [preise] = vomServer(() => true, async () => {
     const codes = [GERUEST, BANK_SCHMAL, BANK_BREIT, ...Object.values(WDVS)];
-    const { zeilen } = await rufOhneUhr<{ zeilen: { id: string; werte: Werte }[] }>(`/api/nachschlagen/katalogposition?anzahl=${codes.length}&codes=${encodeURIComponent(JSON.stringify(codes))}`);
+    const { zeilen, gesamt } = await rufOhneUhr<{ gesamt: number; zeilen: { id: string; werte: Werte }[] }>(`/api/nachschlagen/katalogposition?anzahl=${codes.length}&codes=${encodeURIComponent(JSON.stringify(codes))}`);
+    // nichts gefunden: fehlt die Positionsdatenbank ganz, oder fehlen nur diese Nummern?
+    const vorhanden = gesamt > 0 ? gesamt : (await rufOhneUhr<{ gesamt: number }>('/api/nachschlagen/katalogposition?anzahl=1')).gesamt;
     const je = new Map<string, KatPos>();
     for (const { werte: w } of zeilen) { const mittel = Number(w.ep_mittel); if (mittel > 0) je.set(String(w.code), { code: String(w.code), kurz: String(w.kurz ?? ''), einheit: String(w.einheit ?? ''),
       von: Number(w.ep_von) || mittel, mittel, bis: Number(w.ep_bis) || mittel, stunden: Number(w.stunden) || 0, genauigkeit: String(w.genauigkeit ?? '') }); }
-    return je;
+    return { je, vorhanden, fehlen: codes.filter((c) => !je.has(c)) };
   }, null);
 
   const katalog = createMemo((): Katalog | null => {
-    const q = preise(), geruest = q?.get(GERUEST), schmal = q?.get(BANK_SCHMAL), breit = q?.get(BANK_BREIT);
+    const q = preise()?.je, geruest = q?.get(GERUEST), schmal = q?.get(BANK_SCHMAL), breit = q?.get(BANK_BREIT);
     if (!q || !geruest || !schmal) return null;
     const jeTag = (stunden: number, anteil = 1) => (stunden > 0 ? (KOLONNE * STUNDEN_JE_TAG) / (stunden * anteil) : 0);
     return { stoffe: STOFFE, wdvs: (cm) => q.get(WDVS[cm] ?? '') ?? null, geruest, fensterbank: (cm) => (cm > 14 && breit ? breit : schmal),
@@ -61,16 +63,20 @@ export function Gebaeudewissen(p: Mitte) {
   const aussagen = createMemo((): { elemente: Element[]; aussagen: Aussage[] } | null => {
     const g = gebaeude(), s = g ? schaetzen(g.werte) : null;
     if (!g || !s || 'fehlt' in s) return null;
-    const oben = s.geschosse.filter((x) => x.ebene >= 0), flaeche = Math.max(...oben.map((x) => x.flaeche), 0), hoehe = oben.reduce((h, x) => h + x.hoehe, 0);
-    if (!(flaeche > 0 && hoehe > 0)) return null;
-    const breite = Math.sqrt(flaeche / SEITEN), fenster = s.bauteile.filter((b) => b.art === 'fenster').reduce((m, b) => m + b.menge, 0);
+    // je oberirdischem Geschoss eine Wand – Flächen aus der Schätzung des Assistenten (das Dachgeschoss zählt dort nur mit Giebel und Drempel)
     const a = (el: string, eig: string, wert: string | number, stufe: Stufe, quelle: string, zustand: 'bestand' | 'ziel' = 'bestand'): Aussage => ({ id: `${el}.${eig}.${quelle}`, element: el, eigenschaft: eig, wert, stufe, quelle, zustand });
-    const schaetz = 'Schätzung aus den Angaben zum Gebäude';
+    const schaetz = 'Schätzung aus den Angaben zum Gebäude', runde = (n: number) => Math.round(n * 10) / 10;
+    const waende = s.geschosse.filter((g) => g.ebene >= 0 && g.hoehe > 0).flatMap((g) => {
+      const von = (art: string) => s.bauteile.filter((t) => t.art === art && t.geschoss === g.schluessel).reduce((m, t) => m + t.menge, 0);
+      const netto = von('aussenwand'), fenster = von('fenster');
+      return netto > 0 ? [{ id: `wand.${g.schluessel}`, name: g.name, hoehe: g.hoehe, brutto: netto + fenster, fenster }] : [];
+    });
+    if (!waende.length) return null;
     return {
-      elemente: [{ id: 'huelle', art: 'huelle', name: 'Hülle' }, { id: 'waende', art: 'aussenwand', teilVon: 'huelle', name: 'Außenwände' }],
+      elemente: [{ id: 'huelle', art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: 'aussenwand', teilVon: 'huelle', name: `Außenwand ${w.name}` }))],
       aussagen: [
-        a('waende', 'laenge', Math.round(2 * (breite + breite * SEITEN) * 10) / 10, 'C', schaetz), a('waende', 'hoehe', Math.round(hoehe * 100) / 100, 'C', schaetz),
-        a('waende', 'oeffnungen_m2', Math.round(fenster * 10) / 10, 'C', schaetz), a('waende', 'fensterbank_m', Math.round((fenster / 1.3) * 10) / 10, 'C', 'Fensterfläche ÷ 1,30 m Höhe'),
+        ...waende.flatMap((w) => [a(w.id, 'laenge', runde(w.brutto / w.hoehe), 'C', schaetz), a(w.id, 'hoehe', w.hoehe, 'C', schaetz),
+          a(w.id, 'oeffnungen_m2', runde(w.fenster), 'C', schaetz), a(w.id, 'fensterbank_m', runde(w.fenster / 1.3), 'C', 'Fensterfläche ÷ 1,30 m Höhe')]),
         a('huelle', 'dicke_cm', 30, 'D', 'übliche Dicke, nicht geprüft'),
         ...vorwissenAussenwand('huelle', JAHR[baujahr()]!, region()),
         ...(bauart() ? [a('huelle', 'bauart', bauart(), 'A', 'vor Ort festgestellt')] : []),
@@ -96,7 +102,7 @@ export function Gebaeudewissen(p: Mitte) {
         <section class="gw-kasten"><h4>Maßnahme</h4>
           <Wahl titel="Neue Dämmung (EPS 032)" werte={STAERKEN.map((cm): [string, string] => [String(cm), cm ? `${cm} cm` : 'keine'])} wert={ziel()} onWert={setZiel} />
         </section>
-        <Show when={d()} fallback={<p class="still-text">{aussagen() ? (preise.loading ? 'Preise aus den Baudaten werden geholt …' : 'In den Baudaten fehlen die Positionen für Gerüst und Fensterbank – ohne die Positionsdatenbank rechnet der Versuch nicht.') : 'Dem Gebäude fehlen Angaben zur Größe (Wohnfläche und Geschosse).'}</p>}>{(e) => (<>
+        <Show when={d()} fallback={<p class="still-text">{aussagen() ? (preise.loading ? 'Preise aus den Baudaten werden geholt …' : !preise()?.vorhanden ? 'Auf diesem Server ist die Positionsdatenbank nicht eingespielt (Verwaltung → Updates → Positionsdatenbank → Einspielen) – ohne sie rechnet der Versuch nicht.' : `In der Positionsdatenbank fehlen die Nummern ${preise()!.fehlen.join(', ')} – ohne Gerüst und Fensterbank rechnet der Versuch nicht.`) : 'Dem Gebäude fehlen Angaben zur Größe (Wohnfläche und Geschosse).'}</p>}>{(e) => (<>
           <section class="gw-kasten"><h4>Ergebnis <span class="still-text klein-text">{e().varianten} plausible Gebäude durchgerechnet · Spanne = 10 bis 90 %</span></h4>
             <div class="gw-zahlen">
               <div><span class="still-text klein-text">U-Wert heute</span><b>{spanne(e().uBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
@@ -117,21 +123,24 @@ export function Gebaeudewissen(p: Mitte) {
             <section class="gw-kasten"><h4>Offen – was am meisten bringt <span class="still-text klein-text">für</span>
               <span class="wahl-chips" role="radiogroup" aria-label="Rückfragen für"><button type="button" role="radio" aria-checked={zweck() === 'kosten'} classList={{ aktiv: zweck() === 'kosten' }} onClick={() => setZweck('kosten')}>Kosten</button>
                 <button type="button" role="radio" aria-checked={zweck() === 'u'} classList={{ aktiv: zweck() === 'u' }} onClick={() => setZweck('u')}>Wärmeschutz</button></span></h4>
-              <For each={e().rueckfragen}>{(r) => { const o = e().offen.find((x) => x.name === r.name)!, eig = r.name.split('.')[1]!; return (
+              <For each={e().rueckfragen}>{(r) => { const o = e().offen.find((x) => x.name === r.name)!, eig = r.name.split('.').at(-1)!; return (
                 <p class="gw-zeile"><b>{NAME[eig] ?? eig}</b> <span class="klein-text">{r.gewinn > 1e-9 ? `macht die Spanne um ${zweck() === 'kosten' ? euro0(r.gewinn) : `${zahl(r.gewinn, 2)} W/m²K`} enger` : 'ändert an diesem Ergebnis nichts'}</span><br />
                   <span class="still-text klein-text">{[...o.moeglich].sort((a, b) => b.gewicht - a.gewicht).slice(0, 4).map((m) => `${WERT[String(m.wert)] ?? `${m.wert} cm`} ${zahl(m.gewicht * 100)} %`).join(' · ')} – {QUELLE}</span></p>); }}</For>
             </section>
           </Show>
           <section class="gw-kasten"><h4>Aussagen mit Beleg</h4>
-            <For each={feste()}>{(x) => <p class="gw-zeile"><span class={`gw-stufe gw-${x.stufe}`} title={STUFE[x.stufe]}>{x.stufe}</span> <b>{NAME[x.eigenschaft] ?? x.eigenschaft}{x.zustand === 'ziel' ? ' (Ziel)' : ''}</b> {typeof x.wert === 'number' ? zahl(x.wert, 1) : WERT[String(x.wert)] ?? String(x.wert)} <span class="still-text klein-text">{x.quelle}</span></p>}</For>
+            <For each={aussagen()?.elemente ?? []}>{(el) => (<Show when={feste().some((x) => x.element === el.id)}>
+              <p class="gw-zeile klein-text"><b>{el.name}</b></p>
+              <For each={feste().filter((x) => x.element === el.id)}>{(x) => <p class="gw-zeile"><span class={`gw-stufe gw-${x.stufe}`} title={STUFE[x.stufe]}>{x.stufe}</span> {x.zustand === 'ziel' && x.eigenschaft === 'daemmung_cm' ? 'Neue Dämmung (Ziel)' : NAME[x.eigenschaft] ?? x.eigenschaft}: <b>{typeof x.wert === 'number' ? `${zahl(x.wert, 1)} ${EINHEIT[x.eigenschaft] ?? ''}` : WERT[String(x.wert)] ?? String(x.wert)}</b> <span class="still-text klein-text">{x.quelle}</span></p>}</For>
+            </Show>)}</For>
           </section>
           <section class="gw-kasten"><h4>LV-Entwurf <span class={e().lv.verbindlich ? 'gw-gut klein-text' : 'gw-warn klein-text'}>{e().lv.verbindlich ? 'Grundlagen belegt' : 'nur Entwurf – noch nicht ausschreibungsreif'}</span></h4>
             <Show when={e().lv.amBauteil.length} fallback={<p class="still-text klein-text">Ohne Maßnahme keine Positionen.</p>}>
-              <For each={e().lv.amBauteil}>{(q) => <p class="gw-zeile">{zahl(q.menge, 1)} {q.einheit === 'm2' ? 'm²' : q.einheit} · {q.kurz} <span class="still-text klein-text">{q.code}{(() => { const k = preise()?.get(q.code); return k ? ` · ${zahl(k.von, 2)} / ${zahl(k.mittel, 2)} / ${zahl(k.bis, 2)} € · Genauigkeit ${k.genauigkeit}${GENAU[k.genauigkeit] ? ` (${GENAU[k.genauigkeit]})` : ''}` : ''; })()}</span></p>}</For>
+              <For each={e().lv.amBauteil}>{(q) => <p class="gw-zeile">{zahl(q.menge, 1)} {q.einheit === 'm2' ? 'm²' : q.einheit} · {q.kurz} <span class="still-text klein-text">{q.code}{(() => { const k = preise()?.je.get(q.code); return k ? ` · ${zahl(k.von, 2)} / ${zahl(k.mittel, 2)} / ${zahl(k.bis, 2)} € · Genauigkeit ${k.genauigkeit}${GENAU[k.genauigkeit] ? ` (${GENAU[k.genauigkeit]})` : ''}` : ''; })()}</span></p>}</For>
               <p class="still-text klein-text">Arbeitsschritte: {e().wahrscheinlichste?.schritte.map((s) => `${s.name} (${zahl(s.tage, 1)} Tage)`).join(' → ')}</p>
               <p class="still-text klein-text">Hängt an keinem Bauteil und kommt von Hand dazu: {e().lv.ohneBauteil.join(', ')}.</p>
             </Show>
-            <Show when={!e().lv.verbindlich}><p class="klein-text">Noch zu belegen: {e().lv.schranke.map((s) => { const [n, ...rest] = s.split(' '); return `${NAME[n!.split('.')[1]!] ?? n} ${rest.join(' ')}`; }).join('; ')}.</p></Show>
+            <Show when={!e().lv.verbindlich}><p class="klein-text">Noch zu belegen: {[...new Set(e().lv.schranke.map((s) => { const [n, ...rest] = s.split(' '); const teile = n!.split('.'), eig = teile.at(-1)!; return `${NAME[eig] ?? eig} ${rest.join(' ')}`; }))].join('; ')}.</p></Show>
           </section>
         </>)}</Show>
       </Show>
