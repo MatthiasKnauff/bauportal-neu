@@ -74,14 +74,14 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle)
       const kopf = { art: 'aussenwand', lage: 'aussen', menge: rund(w.flaeche), einheit: 'm2' };
       bauteil(k(w.element, 'bestand'), kBestand, null, { ...kopf, name: w.name, zustand: 'bestand' });
       if (geaendert) bauteil(k(w.element, 'ziel'), kZiel, '335', { ...kopf, name: `${w.name}: ${(neu.find((l) => l.stoff) ?? neu[0])?.name ?? 'geplant'}`, zustand: '' });
-      if (ab.length) leistung(k(w.element, 'rueckbau'), kRueckbau, '394', k(w.element, 'bestand'), { name: `${w.name}: Rückbau`, art: 'rueckbau', menge: rund(w.flaeche), einheit: 'm2', rechenweg: `Fläche von „${w.name}“: ${de(w.flaeche)} m²` });
+      if (ab.length) leistung(k(w.element, 'rueckbau'), kRueckbau, '394', k(w.element, 'bestand'), { name: `${w.name}: Rückbau`, art: 'rueckbau', teil: 'aussenwand', menge: rund(w.flaeche), einheit: 'm2', rechenweg: `Fläche von „${w.name}“: ${de(w.flaeche)} m²` });
     }
     // Gerüst und Fensterbänke: über alle Wände zusammen, mit ihrer Position
     for (const [art, name, kg, einheit] of [['geruest', 'Fassadengerüst', '392', 'm2'], ['fensterbank', 'Fensterbänke außen', '334', 'm']] as const) {
       const teile = waende.flatMap((w) => w.teile.filter((t) => t.art === art)), menge = teile.reduce((s, t) => s + t.menge, 0), erstes = teile[0];
       if (!erstes || !(menge > 0)) continue;
       aufbau(k(art), { name: erstes.preis.kurz, art: 'sonstiges', einheit }, [schicht(erstes.preis.code, erstes.preis.kurz, 1, { teile: json([[erstes.preis.code, 1]]) })]);
-      leistung(k(art), k(art), kg, null, { name, art: art === 'geruest' ? 'geruest' : 'anschluss', menge: rund(menge), einheit,
+      leistung(k(art), k(art), kg, null, { name, art: art === 'geruest' ? 'geruest' : 'anschluss', teil: 'aussenwand', menge: rund(menge), einheit,
         rechenweg: `Summe über ${waende.length === 1 ? 'die Außenwand' : `${waende.length} Außenwände`}: ${teile.map((t) => de(t.menge)).join(' + ')} ${einheit === 'm2' ? 'm²' : einheit}` });
     }
   }
@@ -100,7 +100,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle)
     if (fang.length) {
       const menge = fang.reduce((s, t) => s + t.menge, 0);
       aufbau(k(b.element, 'fang'), { name: fang[0]!.preis.kurz, art: 'sonstiges', einheit: 'm' }, [schicht(fang[0]!.preis.code, fang[0]!.preis.kurz, 1, { teile: json([[fang[0]!.preis.code, 1]]) })]);
-      leistung(k(b.element, 'fang'), k(b.element, 'fang'), '392', k(b.element, 'bestand'), { name: 'Dachfanggerüst', art: 'geruest', menge: rund(menge), einheit: 'm', rechenweg: `an „${b.name}“: ${fang.map((t) => de(t.menge)).join(' + ')} m` });
+      leistung(k(b.element, 'fang'), k(b.element, 'fang'), '392', k(b.element, 'bestand'), { name: 'Dachfanggerüst', art: 'geruest', teil: 'dach', menge: rund(menge), einheit: 'm', rechenweg: `an „${b.name}“: ${fang.map((t) => de(t.menge)).join(' + ')} m` });
     }
   }
   return { aufbauten, bauteile, leistungen };

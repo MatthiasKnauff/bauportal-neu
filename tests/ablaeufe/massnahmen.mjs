@@ -55,5 +55,14 @@ await a.locator('.menueleiste').getByRole('button', { name: 'Leistung', exact: t
 // 3) den Flur in den Bereich nehmen: seine Änderungen wandern zur Maßnahme
 r = await bef([{ objekt: 'massnahme', art: 'aendern', objektId: mass, werte: { raeume: bad + ',' + flur } }]); await a.waitForTimeout(900);
 { const t = await text(m); ok(!r[0].fehler && t.filter((x) => /Flur/.test(x)).length === 2 && await a.getByRole('region', { name: 'Noch keiner Maßnahme zugeordnet' }).count() === 0, 'Flur im Bereich: 4 Änderungen bei der Maßnahme, nichts mehr unzugeordnet'); }
+// 4) der Bereich kennt auch die Hülle (Entscheidung 23.12.2026): Eine Leistung des Generators (Gerüst, an den Außenwänden) steht erst unter
+//    „Noch keiner Maßnahme zugeordnet“ – und gehört von selbst zur Maßnahme, sobald deren Bereich „Außenwände“ nennt
+r = await bef([{ objekt: 'leistung', art: 'anlegen', objektId: crypto.randomUUID(), herkunft: 'gebaeudewissen', werte: { ...z, kennung: 'gw:geruest', name: 'Fassadengerüst', art: 'geruest', teil: 'aussenwand', menge: 180, einheit: 'm2', rechenweg: 'Summe über 2 Außenwände: 90 + 90 m²' } }]); await a.waitForTimeout(900);
+{ const frei = await text(a.getByRole('region', { name: 'Noch keiner Maßnahme zugeordnet' }));
+  ok(!r[0].fehler && frei.some((x) => /^Fassadengerüst .*180 m²/.test(x)), 'Gerüst des Generators: steht unter „Noch keiner Maßnahme zugeordnet“ · ' + (r[0].fehler ?? frei.join(' | '))); }
+r = await bef([{ objekt: 'massnahme', art: 'aendern', objektId: mass, werte: { huelle: 'aussenwand' } }]); await a.waitForTimeout(900);
+{ const t = await text(m);
+  ok(!r[0].fehler && t.some((x) => /^Fassadengerüst .*180 m²/.test(x)) && /Bereich: Außenwände, Bad, Flur/.test((await m.locator('.nr-kopf').innerText()).replace(/\s+/g, ' ')) && await a.getByRole('region', { name: 'Noch keiner Maßnahme zugeordnet' }).count() === 0,
+    'Bereich „Außenwände“: das Gerüst gehört von selbst zur Maßnahme · ' + (await m.locator('.nr-kopf').innerText()).replace(/\s+/g, ' ')); }
 ok(!fehler.length, 'keine Fehler auf der Seite ' + fehler.join(' | '));
 await br.close();

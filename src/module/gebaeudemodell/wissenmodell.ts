@@ -130,6 +130,8 @@ export const beziehung: ObjektModell = {
 
 /** Maßnahme: der Unterschied zweier Zustände – mit ihrem Bereich (Entscheidungen von Matthias, 23.12.2026: von Hand angelegt, mehrere je Version;
  *  was sich in ihren Räumen, Wohnungen und Geschossen zwischen den Zuständen ändert, gehört von selbst zu ihr). Ohne Bereich: nichts. */
+/** Teile des Gebäudes, die in keinem Raum liegen – im Bereich einer Maßnahme wählbar (Entscheidung von Matthias, 23.12.2026). */
+export const HUELLE_TEILE = wahl(['aussenwand', 'Außenwände'], ['dach', 'Dach und oberste Geschossdecke'], ['gebaeude', 'Ganzes Gebäude']);
 const MASSNAHME_ZUSTAND = wahl(['bestand', 'Bestand heute'], ['ziel', 'Geplanter Zustand'], ['ausfuehrung', 'Ausführung'], ['fertig', 'Fertiggestellt']);
 export const massnahme: ObjektModell = {
   ...basis, name: 'massnahme', titel: 'Maßnahme', titelMehrzahl: 'Maßnahmen', anzeigeFeld: 'name',
@@ -139,6 +141,7 @@ export const massnahme: ObjektModell = {
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 260, gruppe: 'Maßnahme' },
     { name: 'von', titel: 'Führt von', art: 'auswahl', optionen: MASSNAHME_ZUSTAND, gruppe: 'Maßnahme', breite: 150 },
     { name: 'nach', titel: 'Führt zu', art: 'auswahl', optionen: MASSNAHME_ZUSTAND, gruppe: 'Maßnahme', breite: 150 },
+    { name: 'huelle', titel: 'Bereich: Hülle und Gebäude', art: 'mehrfach', optionen: HUELLE_TEILE, gruppe: 'Maßnahme', inListe: true, breite: 220 },
     { name: 'raeume', titel: 'Bereich: Räume', art: 'mehrfach', ziel: 'raum', gruppe: 'Maßnahme', inListe: true, breite: 260 },
     { name: 'zonen', titel: 'Bereich: Wohnungen / Nutzungseinheiten', art: 'mehrfach', ziel: 'zone', gruppe: 'Maßnahme', inListe: true, breite: 260 },
     { name: 'geschosse', titel: 'Bereich: Geschosse', art: 'mehrfach', ziel: 'geschoss', gruppe: 'Maßnahme', inListe: true, breite: 200 },
@@ -170,6 +173,8 @@ export const leistung: ObjektModell = {
     // woher die Menge kommt (Plan-Dokument: „Menge mit Quelle und Rechenweg“)
     { name: 'bauteil', titel: 'Menge aus Bauteil', art: 'verweis', ziel: 'bauteil', gruppe: 'Herkunft der Menge' },
     { name: 'rechenweg', titel: 'Rechenweg', art: 'text', gruppe: 'Herkunft der Menge' },
+    // an welchem Teil der Hülle die Leistung anfällt (Gerüst und Fensterbänke: Außenwände) – danach findet sie den Bereich einer Maßnahme
+    { name: 'teil', titel: 'Teil der Hülle', art: 'auswahl', optionen: [{ wert: '', titel: '–' }, ...HUELLE_TEILE.filter((o) => o.wert !== 'gebaeude')], verborgen: true },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Leistung' },
   ],
 };

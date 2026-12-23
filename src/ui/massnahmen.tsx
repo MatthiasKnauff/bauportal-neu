@@ -6,6 +6,7 @@ import { For, Show, createEffect, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
 import { ZUSTAENDE, type Zustand } from '../module/gebaeudewissen/aussagen';
+import { HUELLE_TEILE } from '../module/gebaeudemodell/wissenmodell';
 import type { Mitte } from './baukasten/anpassung';
 import { Belegstufe } from './baukasten/belegstufe';
 import { setNeuAuftrag } from './baukasten/neuimfenster';
@@ -15,9 +16,11 @@ import { aenderungen, type Posten } from './vergleich';
 const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch', h: 'h' };
 const liste = (w: unknown): string[] => (Array.isArray(w) ? w.map(String) : typeof w === 'string' && w ? w.split(',') : []);
 /** Gehört ein Posten zum Bereich der Maßnahme? Über seinen Raum, dessen Wohnung oder sein Geschoss. */
-export function imBereich(m: Zeile, x: { raumId: string; geschossId: string }): boolean {
-  const raum = x.raumId ? sicht.raum?.[x.raumId] : undefined;
-  return (!!x.raumId && liste(m.werte.raeume).includes(x.raumId)) || (!!raum?.werte.zone && liste(m.werte.zonen).includes(String(raum.werte.zone)))
+/** In welchem Teil der Hülle ein Bauteil liegt: Außenwände – oder Dach und oberste Geschossdecke. */
+const teilVon = (art: string, lage: unknown): string => (art === 'aussenwand' ? 'aussenwand' : art === 'dach' || (art === 'decke' && lage !== 'innen') ? 'dach' : '');
+export function imBereich(m: Zeile, x: { raumId: string; geschossId: string; teil?: string }): boolean {
+  const raum = x.raumId ? sicht.raum?.[x.raumId] : undefined, huelle = liste(m.werte.huelle);
+  return huelle.includes('gebaeude') || (!!x.teil && huelle.includes(x.teil)) || (!!x.raumId && liste(m.werte.raeume).includes(x.raumId)) || (!!raum?.werte.zone && liste(m.werte.zonen).includes(String(raum.werte.zone)))
     || (!!x.geschossId && liste(m.werte.geschosse).includes(x.geschossId));
 }
 
@@ -29,7 +32,7 @@ export function Massnahmen(p: Mitte) {
     const je = new Map<string, Posten[]>(), frei: Posten[] = [], bauteile = lebendeMit('bauteil', 'version', p.fest().version);
     const zustaende = new Set<Zustand>(massnahmen().map(nach)); if (!zustaende.size) zustaende.add('ziel');
     for (const z of zustaende) for (const x of aenderungen(bauteile, p.fest().version, z)) {
-      const m = massnahmen().find((k) => nach(k) === z && imBereich(k, x));
+      const m = massnahmen().find((k) => nach(k) === z && imBereich(k, { ...x, teil: x.raum ? '' : teilVon(x.art, x.zeile.werte.lage) }));
       if (m) (je.get(m.id) ?? je.set(m.id, []).get(m.id)!).push(x); else frei.push(x);
     }
     return { je, frei };
@@ -51,22 +54,30 @@ export function Massnahmen(p: Mitte) {
       <td class="zahl">{l.werte.menge != null && l.werte.menge !== '' ? `${mengeText(l.werte.menge)} ${EINHEIT[String(l.werte.einheit ?? '')] ?? ''}` : ''}<Belegstufe zeile={l} feld="menge" /></td>
       <td>{a && !a.geloescht ? String(a.werte.name ?? '') : ''}<Belegstufe zeile={l} feld="aufbau" /></td></tr>; };
   // Leistungen ohne Maßnahme: was der Generator aus dem Vergleich der Zustände führt (Rückbau, Gerüst, Anschlüsse) – oder was von Hand noch keine hat
-  const freieLeistungen = createMemo(() => lebendeMit('leistung', 'version', p.fest().version).filter((l) => !l.werte.massnahme).sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de', { numeric: true })));
+  // … die des Generators gehören über den Bereich von selbst zu einer Maßnahme (Entscheidung von Matthias, 23.12.2026): nach ihrem Teil der
+  // Hülle, ihrem Raum oder dem Bauteil, aus dem ihre Menge kommt
+  const ohneMassnahme = createMemo(() => { const je = new Map<string, Zeile[]>(), frei: Zeile[] = [];
+    for (const l of lebendeMit('leistung', 'version', p.fest().version).filter((x) => !x.werte.massnahme)) { const b = sicht.bauteil?.[String(l.werte.bauteil ?? '')];
+      const ort = { raumId: String(l.werte.raum ?? b?.werte.raum ?? ''), geschossId: String(b?.werte.geschoss ?? ''), teil: String(l.werte.teil ?? '') || (b ? teilVon(String(b.werte.art ?? ''), b.werte.lage) : '') };
+      const m = massnahmen().find((k) => imBereich(k, ort));
+      if (m) (je.get(m.id) ?? je.set(m.id, []).get(m.id)!).push(l); else frei.push(l); }
+    return { je, frei }; });
+  const freieLeistungen = createMemo(() => [...ohneMassnahme().frei].sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de', { numeric: true })));
   const kopf = <thead><tr><th scope="col"><span>Was</span></th><th scope="col"><span>Wo</span></th><th scope="col"><span>Änderung</span></th><th scope="col" class="zahl"><span>Menge</span></th><th scope="col"><span>Aufbau / Position</span></th></tr></thead>;
   const spalten = <colgroup><col /><col style={{ width: '18%' }} /><col style={{ width: '110px' }} /><col style={{ width: '140px' }} /><col style={{ width: '30%' }} /></colgroup>;
 
   return <div class="nachraum">
     <Show when={massnahmen().length} fallback={<p class="still-text nr-leer">Noch keine Maßnahme – über „Maßnahme“ anlegen: Bezeichnung und Bereich (Räume, Wohnungen oder Geschosse). Was sich dort zwischen „Bestand heute“ und „Geplant“ ändert, gehört dann von selbst dazu.</p>}>
       <For each={massnahmen()}>{(m) => {
-        const posten = () => teilung().je.get(m.id) ?? [], leistungen = createMemo(() => lebendeMit('leistung', 'massnahme', m.id).sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de', { numeric: true })));
-        const bereich = () => [...liste(m.werte.raeume).map((id) => sicht.raum?.[id]), ...liste(m.werte.zonen).map((id) => sicht.zone?.[id]), ...liste(m.werte.geschosse).map((id) => sicht.geschoss?.[id])]
-          .filter((z) => z && !z.geloescht).map((z) => [z!.werte.nummer, z!.werte.name].filter(Boolean).join(' ')).join(', ');
+        const posten = () => teilung().je.get(m.id) ?? [], leistungen = createMemo(() => [...lebendeMit('leistung', 'massnahme', m.id), ...(ohneMassnahme().je.get(m.id) ?? [])].sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de', { numeric: true })));
+        const bereich = () => [...liste(m.werte.huelle).map((w) => HUELLE_TEILE.find((o) => o.wert === w)?.titel ?? ''), ...[...liste(m.werte.raeume).map((id) => sicht.raum?.[id]), ...liste(m.werte.zonen).map((id) => sicht.zone?.[id]), ...liste(m.werte.geschosse).map((id) => sicht.geschoss?.[id])]
+          .filter((z) => z && !z.geloescht).map((z) => [z!.werte.nummer, z!.werte.name].filter(Boolean).join(' '))].filter(Boolean).join(', ');
         return <section class="nr-raum" classList={{ gewaehlt: p.gewaehlt() === m.id }} aria-label={`Maßnahme ${String(m.werte.name ?? '')}`}>
           <header class="nr-kopf" onClick={() => wahl(m.id)}>
             <button type="button" class="nr-raumname" aria-pressed={p.gewaehlt() === m.id} onClick={(e) => { e.stopPropagation(); wahl(m.id); }}>{String(m.werte.name ?? '')}</button>
             <span class="still-text">{ZUSTAENDE[(String(m.werte.von ?? '') || 'bestand') as Zustand].split(' (')[0]} → {ZUSTAENDE[nach(m)].split(' (')[0]} · Bereich: {bereich() || 'noch keiner'}</span>
           </header>
-          <Show when={posten().length || leistungen().length} fallback={<p class="still-text nr-nichts">{bereich() ? 'In diesem Bereich ändert sich zwischen den beiden Zuständen nichts, und es ist keine Leistung eingetragen.' : 'Noch kein Bereich gewählt – rechts in der Karte Räume, Wohnungen oder Geschosse wählen.'}</p>}>
+          <Show when={posten().length || leistungen().length} fallback={<p class="still-text nr-nichts">{bereich() ? 'In diesem Bereich ändert sich zwischen den beiden Zuständen nichts, und es ist keine Leistung eingetragen.' : 'Noch kein Bereich gewählt – rechts in der Karte Räume, Wohnungen, Geschosse oder Teile der Hülle wählen.'}</p>}>
             <table class="tabelle nr-tabelle">{spalten}{kopf}
               <Show when={posten().length}><tbody>
                 <tr class="nr-gruppe"><th colspan="5" scope="rowgroup">Folgt aus dem Vergleich der Zustände <span class="still-text">· wird nicht eingegeben</span></th></tr>

@@ -80,6 +80,8 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const huellen = mitAngaben.length ? await lies('select id, projekt, to_jsonb(g) as gebaeude from o_gebaeude g where id = any($1) and version = $2 and not geloescht order by id', [mitAngaben, version]) : [];
   const istBauteile = await lies('select * from o_bauteil where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
   const istAufbauten = await lies('select * from o_aufbau where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
+  // „wird ersetzt durch“ zwischen den geführten Bauteilen (Bestand → geplant)
+  const istErsetzt = istBauteile.length ? await lies("select * from o_beziehung where version = $1 and not geloescht and art = 'ersetzt' and von = any($2)", [version, istBauteile.map((x) => x.id)]) : [];
   const istLeistungen = await lies('select * from o_leistung where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
   if (!huellen.length && !istBauteile.length && !istAufbauten.length && !istLeistungen.length) return [];
   const istSchichten = istAufbauten.length ? await lies('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht', [istAufbauten.map((a) => a.id)]) : [];
@@ -142,6 +144,20 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     for (const x of l.anlegen) befehle.push(anlegen('leistung', randomUUID(), h.projekt, { kennung: x.kennung, ...x.werte }));
     for (const x of l.aendern) befehle.push(aendern('leistung', x.id, x.werte));
     for (const x of l.loeschen) befehle.push(loeschen('leistung', x));
+    // „wird ersetzt durch“ (Plan-Dokument, Zustände: „Ändert es sich, steht das geplante neben dem Bestand und ist mit ihm über ‚wird ersetzt durch‘
+    // verbunden“): je Bauteil, das im Bestand und geplant dasteht, eine Beziehung für den geplanten Zustand – mit dem Beleg der Aussage, aus
+    // der die Änderung folgt (Entscheidung von Matthias, 23.12.2026): die jüngste Aussage zum geplanten Zustand, die diesen Teil betrifft
+    const teilVon = (eigenschaft: string) => (eigenschaft.startsWith('dach') ? 'dach' : eigenschaft.startsWith('ogd') ? 'decke' : 'aussenwand');
+    const ausloeser = (art: string) => eigen.filter((z) => z.werte.zustand === 'ziel' && teilVon(String(z.werte.eigenschaft)) === art).at(-1)?.werte.beleg as string | undefined;
+    const sollErsetzt = soll.bauteile.filter((x) => x.kennung.endsWith(':ziel') && bauteilId.has(x.kennung.replace(/:ziel$/, ':bestand')) && ausloeser(String(x.werte.art)))
+      .map((x) => ({ von: bauteilId.get(x.kennung.replace(/:ziel$/, ':bestand'))!, nach: bauteilId.get(x.kennung)!, beleg: ausloeser(String(x.werte.art))! }));
+    const meine = new Set([...bauteilId.values()]), daErsetzt = istErsetzt.filter((z) => meine.has(String(z.von)));
+    for (const e of sollErsetzt) {
+      const da = daErsetzt.find((z) => z.von === e.von);
+      if (!da) befehle.push(anlegen('beziehung', randomUUID(), h.projekt, { von: e.von, von_art: 'bauteil', art: 'ersetzt', nach: e.nach, nach_art: 'bauteil', zustand: 'ziel', beleg: e.beleg }));
+      else if (da.nach !== e.nach || da.beleg !== e.beleg) befehle.push(aendern('beziehung', String(da.id), { nach: e.nach, beleg: e.beleg }));
+    }
+    for (const z of daErsetzt) if (!sollErsetzt.some((e) => e.von === z.von)) befehle.push(loeschen('beziehung', String(z.id)));
     for (const x of b.loeschen) befehle.push(loeschen('bauteil', x));
     for (const x of a.loeschen) zuletzt.push(...schichtenWeg(x), loeschen('aufbau', x));
   }
