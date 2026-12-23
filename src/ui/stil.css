@@ -4098,3 +4098,19 @@ button.belegstufe:hover { filter: brightness(1.15); }
 .im-zustand.weg { background: #fdf0c2; color: #6b4e00; }
 
 .ifc-karte small { margin-left: 0; white-space: normal; }
+
+/* Gebäudemodell, Ansicht „Nach Raum“: je Raum ein Abschnitt mit Kopf (klappbar) und den Zeilen, die zu ihm gehören */
+.nachraum { padding: calc(8 * var(--px)); display: flex; flex-direction: column; gap: calc(10 * var(--px)); overflow: auto; height: 100%; }
+.nr-raum { border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--flaeche); overflow: hidden; }
+.nr-raum.gewaehlt { border-color: var(--akzent); box-shadow: 0 0 0 1px var(--akzent); }
+.nr-kopf { display: flex; align-items: center; gap: calc(8 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); cursor: pointer; background: var(--still-hell); }
+.nr-raumname { border: 0; background: transparent; font: inherit; font-weight: 700; font-size: calc(15 * var(--px)); cursor: pointer; padding: 0; color: inherit; }
+.nr-tabelle th span { display: block; padding: calc(6 * var(--px)) calc(10 * var(--px)); }
+.nr-tabelle th.zahl span { text-align: right; }
+.nr-gruppe th { background: var(--flaeche); font-size: calc(11.5 * var(--px)); letter-spacing: .04em; text-transform: uppercase; padding: calc(8 * var(--px)) calc(10 * var(--px)) calc(4 * var(--px)); }
+.nr-gruppe th .still-text { display: inline; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.nr-zeile { cursor: pointer; }
+.nr-zeile:hover td { background: var(--still-hell); }
+.nr-zeile.gewaehlt td { background: color-mix(in srgb, var(--akzent) 12%, var(--flaeche)); }
+.nr-name { border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; padding: 0; text-align: left; }
+.nr-nichts, .nr-leer { margin: 0; padding: calc(10 * var(--px)) calc(12 * var(--px)); }

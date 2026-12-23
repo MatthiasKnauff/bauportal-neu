@@ -1,0 +1,69 @@
+// Gebäudemodell, Ansicht „Nach Raum“ (Entwurf „Bad“, 23.12.2026): Ein Raum zeigt Boden, Wand, Decke mit Aufbau und was zu ihm gehört.
+// Im Bestand liegt ein alter Boden, geplant ist ein neuer: „neu“ und „bisher – entfällt“; ein Stückteil von Hand gehört als Beziehung zum Raum.
+// Läuft nach f2.mjs.
+import { chromium } from 'playwright';
+import { belegVorgeben } from './_beleg.mjs';
+const B = 'http://localhost:8000';
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor();
+const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const bef = async (befehle, vorgang) => (await (await a.request.post(B + '/api/befehle', { data: { befehle: befehle.map((b) => ({ id: crypto.randomUUID(), gesehen: 0, ...(vorgang ? { vorgang } : {}), ...b })) } })).json()).ergebnis;
+await belegVorgeben(a, B);
+let S = await snap();
+const p = S.projekt.find((x) => /Musterprojekt/.test(x.werte.name));
+const beleg = S.beleg.find((x) => !x.geloescht && x.werte.projekt === p.id && x.werte.quelle === 'Prüfablauf').id;
+const v = crypto.randomUUID(), z = { projekt: p.id, version: v };
+const haus = crypto.randomUUID(), og = crypto.randomUUID(), bad = crypto.randomUUID(), alt = crypto.randomUUID(), neu = crypto.randomUUID(), putz = crypto.randomUUID();
+const bez = (von, von_art, art, nach, nach_art, zustand, rolle) => ({ objekt: 'beziehung', art: 'anlegen', objektId: crypto.randomUUID(), werte: { ...z, von, von_art, art, nach, nach_art, zustand, beleg, ...(rolle ? { rolle } : {}) } });
+const sag = (traeger, eigenschaft, zahl) => ({ objekt: 'angabe', art: 'anlegen', objektId: crypto.randomUUID(), werte: { ...z, traeger, traeger_art: 'raum', eigenschaft, zahl, zustand: 'bestand', beleg } });
+let r = await bef([{ objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p.id, bereich: 'gebaeudemodell', name: 'Nach Raum', gueltig: false } }]);
+r = r.concat(await bef([{ objekt: 'gebaeude', art: 'anlegen', objektId: haus, werte: { ...z, name: 'Prüfhaus' } }]));
+r = r.concat(await bef([{ objekt: 'geschoss', art: 'anlegen', objektId: og, werte: { ...z, name: '2. OG', ebene: 2 } }, bez(og, 'geschoss', 'gehoert_zu', haus, 'gebaeude', 'bestand')], crypto.randomUUID()));
+r = r.concat(await bef([
+  { objekt: 'aufbau', art: 'anlegen', objektId: alt, werte: { ...z, name: 'Fliese im Mörtelbett', art: 'bodenbelag', einheit: 'm2' } },
+  { objekt: 'aufbau', art: 'anlegen', objektId: neu, werte: { ...z, name: 'Fliese auf Abdichtung, Zementestrich', art: 'bodenbelag', einheit: 'm2' } },
+  { objekt: 'aufbau', art: 'anlegen', objektId: putz, werte: { ...z, name: 'Putz, Anstrich', art: 'deckenbekleidung', einheit: 'm2' } }]));
+r = r.concat(await bef([{ objekt: 'raum', art: 'anlegen', objektId: bad, werte: { ...z, name: 'Bad' } }, bez(bad, 'raum', 'gehoert_zu', og, 'geschoss', 'bestand'),
+  sag(bad, 'flaeche', 4.8), sag(bad, 'hoehe', 2.6),
+  bez(bad, 'raum', 'hat_aufbau', alt, 'aufbau', 'bestand', 'boden'), bez(bad, 'raum', 'hat_aufbau', neu, 'aufbau', 'ziel', 'boden'), bez(bad, 'raum', 'hat_aufbau', putz, 'aufbau', 'bestand', 'decke')], crypto.randomUUID()));
+ok(r.every((e) => !e.fehler), 'Prüfhaus mit Bad angelegt: Boden im Bestand und geplant, Decke im Bestand' + (r.find((e) => e.fehler)?.fehler ?? ''));
+
+await a.reload(); await a.locator('.st-raster').waitFor();
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click();
+await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Nach Raum/ }).click();
+await a.getByRole('tab', { name: 'Nach Raum', exact: true }).click();
+const raum = a.getByRole('region', { name: 'Raum Bad' });
+await raum.waitFor();
+const zeilen = async () => (await raum.locator('tr.nr-zeile').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+// 1) geplant: neuer Boden, der bisherige entfällt, die Decke bleibt
+await a.getByRole('radio', { name: 'Geplant' }).click(); await a.waitForTimeout(300);
+{ const t = await zeilen();
+  ok(/2\. OG · 4,8 m² · Höhe 2,6 m/.test(await raum.locator('.nr-kopf').innerText()), 'Kopf des Raums: Geschoss, Fläche, Höhe – ' + (await raum.locator('.nr-kopf').innerText()).replace(/\s+/g, ' '));
+  ok(t.length === 3 && /^Boden neu 4,8 m² ?A Fliese auf Abdichtung, Zementestrich ?A$/.test(t[0]) && /^Boden, bisher entfällt 4,8 m² ?A Fliese im Mörtelbett ?A$/.test(t[1]) && /^Decke bleibt 4,8 m² ?A Putz, Anstrich ?A$/.test(t[2]), 'Geplant: Boden neu, Boden bisher entfällt, Decke bleibt – mit Menge und Belegstufe · ' + t.join(' | ')); }
+// 2) Bestand heute: nur was da ist
+await a.getByRole('radio', { name: 'Bestand heute' }).click(); await a.waitForTimeout(300);
+{ const t = await zeilen(); ok(t.length === 2 && /^Boden .*Fliese im Mörtelbett/.test(t[0]) && !/neu|entfällt/.test(t.join(' ')), 'Bestand heute: der alte Boden und die Decke · ' + t.join(' | ')); }
+await a.getByRole('radio', { name: 'Geplant' }).click(); await a.waitForTimeout(300);
+// 3) Klick auf eine Flächenzeile: rechts die Karte des Raums mit der Eigenschaftskarte des Bodens
+await raum.getByRole('button', { name: 'Boden', exact: true }).click(); await a.waitForTimeout(400);
+{ const ek = a.locator('.platz-rechts .eigenschaftskarte'); ok(await ek.count() === 1 && /Boden/.test(await ek.textContent()) && /Prüfablauf/.test(await ek.textContent()), 'Klick auf „Boden“: Eigenschaftskarte mit Quelle rechts'); }
+// 4) „Im Raum hinzufügen“: ein Stückteil – gehört als Beziehung mit Beleg zum Raum und steht unter „Stückteile“
+await a.locator('.menueleiste').getByRole('button', { name: 'Im Raum hinzufügen' }).click();
+{ const f = a.getByRole('dialog', { name: 'Bauteil anlegen' });
+  await f.getByLabel(/^Bezeichnung/).fill('Waschtisch 60 cm');
+  await f.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(1200);
+  const o = await snap(), b = o.bauteil.find((x) => x.werte.name === 'Waschtisch 60 cm'), bz = o.beziehung.filter((x) => !x.geloescht && x.werte.von === b?.id && x.werte.nach === bad);
+  ok(b && b.werte.raum === bad && b.herkunft?.raum === 'aussage' && bz.length === 1 && bz[0].werte.art === 'gehoert_zu', 'Waschtisch angelegt: „gehört zum Raum“ steht als Beziehung mit Beleg, das Feld ist daraus errechnet');
+  const t = await zeilen();
+  ok(t.some((x) => /^Waschtisch 60 cm neu 1 St ?A/.test(x)) && /Stückteile/i.test(await raum.innerText()), 'der Waschtisch steht im Raum unter „Stückteile“: neu, 1 St, Belegstufe · ' + t.join(' | '));
+  ok(/Waschtisch 60 cm/.test(await a.locator('.platz-rechts').innerText()), 'rechts steht die Karte des Bauteils'); }
+// 5) im Bestand gibt es den neuen Waschtisch nicht
+await a.getByRole('radio', { name: 'Bestand heute' }).click(); await a.waitForTimeout(300);
+ok(!(await zeilen()).some((x) => /Waschtisch/.test(x)), 'Bestand heute: ohne den neuen Waschtisch');
+await a.getByRole('radio', { name: 'Geplant' }).click();
+ok(!(await a.getByText(/Nicht gespeichert/).count()) && fehler.length === 0, 'nichts abgelehnt, keine Fehler in der Seite' + (fehler.length ? ': ' + fehler[0] : ''));
+await a.screenshot({ path: 'nachraum.png' });
+await br.close();

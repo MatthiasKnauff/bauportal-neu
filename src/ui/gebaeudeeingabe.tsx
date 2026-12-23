@@ -9,7 +9,7 @@ import { ZUSTAENDE, aussagenAusZeilen, belegeAusZeilen, geltung, type Aussage, t
 import { beziehungenAlsAussagen, darstellung } from '../module/gebaeudewissen/darstellung';
 import { alsAussagen, istEingabe } from '../module/gebaeudewissen/eingabe';
 import { METHODEN, STUFEN } from '../module/gebaeudemodell/wissenmodell';
-import { ableitenMit, ausfuehren, ausfuehrenMehrere, eingabeUebersetzen, lebende, sicht } from './unterbau/abgleich';
+import { ableitenMit, ausfuehren, ausfuehrenMehrere, eingabeUebersetzen, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { neueKennung, zustand } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
@@ -19,8 +19,8 @@ import { beiBelegstufe } from './baukasten/belegstufe';
 
 const modellVon = (name: string) => zustand()?.module.flatMap((m) => m.objekte).find((m) => m.name === name);
 
-const aussagenAn = (traeger: string) => lebende('angabe').filter((z) => z.werte.traeger === traeger);
-const beziehungenVon = (von: string) => lebende('beziehung').filter((z) => z.werte.von === von);
+const aussagenAn = (traeger: string) => lebendeMit('angabe', 'traeger', traeger);
+const beziehungenVon = (von: string) => lebendeMit('beziehung', 'von', von);
 
 // ---------- der gewählte Beleg je Projekt und der gewählte Zustand ----------
 const [vorgaben, setVorgaben] = createSignal<Record<string, string>>(holen('bp_gm_beleg', {}));
@@ -122,7 +122,8 @@ export const eigenschaftZeigen = (id: string, feld: string) => setGewaehlt({ id,
 const VERTRAUEN: Record<string, string> = { A: 'hohe Verlässlichkeit', B: 'quellengebunden', C: 'plausible Annahme', D: 'Prüfbedarf' };
 const [aendern, setAendern] = createSignal<{ objekt: string; id: string; feld: string } | null>(null);
 
-function alleAussagen(objekt: string, id: string): Aussage[] {
+/** Alles, was an einem Baustein gesagt ist: seine Aussagen und seine Beziehungen als Aussagen über die Verweisfelder. */
+export function alleAussagen(objekt: string, id: string): Aussage[] {
   const m = modellVon(objekt); if (!m) return [];
   const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte })), belege = belegeAusZeilen(paare(lebende('beleg')));
   return [...aussagenAusZeilen(paare(aussagenAn(id)), belege), ...beziehungenAlsAussagen(m, paare(beziehungenVon(id)), belege)];

@@ -308,7 +308,9 @@ export const bauteil: ObjektModell = {
     { name: 'volumen', errechnet: true, titel: 'Volumen in m³', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 110 },
     // Fenster und Türen (wie bisher in der Fenster- & Türliste): Brüstung und der Raum davor bzw. dahinter – aus dem Plan
     { name: 'bruestung', errechnet: true, titel: 'Brüstung in m', art: 'zahl', breite: 100, gruppe: 'Menge', spalte: true, wenn: { art: ['fenster'] } },
-    { name: 'raum', titel: 'Raum', art: 'verweis', ziel: 'raum', breite: 160, gruppe: 'Bauteil', spalte: true, wenn: { art: ['fenster', 'tuer'] } },
+    // Entscheidung von Matthias zum Entwurf „Bad“, 23.12.2026 (C): Was im Raum steht oder hängt (Tür, Sanitärgegenstand, Steckdose, Heizkörper),
+    // gehört zu seinem Raum – als Beziehung mit Beleg. Wände, Decken und Dach gehören zu keinem einzelnen Raum.
+    { name: 'raum', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Raum', art: 'verweis', ziel: 'raum', breite: 160, gruppe: 'Bauteil', spalte: true, wenn: { art: ['fenster', 'tuer', 'treppe', 'stuetze', 'sonstiges'] } },
     { name: 'aufbau', errechnet: { beziehung: 'hat_aufbau' }, titel: 'Aufbau', art: 'verweis', ziel: 'aufbau', nurWo: { ursprung: null }, inListe: true, breite: 240, gruppe: 'Aufbau' },
     // Preiszuschlag (21.12.2026, z. B. Denkmal +20 % auf Hülle und Fenster): die Kostenberechnung rechnet den Preis des Aufbaus × (1 + Zuschlag)
     { name: 'zuschlag', errechnet: true, titel: 'Preiszuschlag in %', art: 'zahl', breite: 90, gruppe: 'Aufbau' },
@@ -343,6 +345,8 @@ export const gebaeudemodell: Beipackzettel = {
     { id: 'grundriss', titel: 'Grundriss', abschnitt: 'Modell', zeichen: 'grundriss', objekt: 'raum', brauchtProjekt: true,
       hilfe: 'Je Geschoss die Wände, Fenster und Türen aus dem eingelesenen Plan (IFC) von oben, Norden oben, dazu die Räume: blau, wenn der Raum im Raumbuch steht – ein Klick zeigt rechts seine Karte; grau, wenn nicht. Oben das Geschoss wählen.\n\nBringt der Plan keine Räume mit, werden sie beim Einlesen aus den Wänden ermittelt (EG.01, EG.02 …). Eine Fläche zwischen den Wänden ohne Raum steht gelb gestrichelt da: Klick auf „＋ Raum“ nimmt sie als Raum an. Entf an einem ermittelten Raum: „Kein Raum“ oder „Schacht“ – die Fläche bleibt dann auch beim nächsten Einlesen weg; „Doch ein Raum“ im Kontextmenü holt sie zurück.' },
     { id: 'bauteile', titel: 'Bauteile', abschnitt: 'Modell', zeichen: 'bausteine', objekt: 'bauteil', baum: ['art', 'geschoss'], brauchtProjekt: true },
+    { id: 'nachraum', titel: 'Nach Raum', abschnitt: 'Modell', zeichen: 'kacheln', objekt: 'raum', baum: ['geschoss', 'zone'], brauchtProjekt: true,
+      hilfe: 'Ein Raum mit allem, was zu ihm gehört: Boden, Wand und Decke mit ihrem Aufbau (raumseitige Schichten), dazu, was im Raum steht oder hängt – Türen, Fenster, Sanitärgegenstände, Steckdosen, Heizkörper.\n\nÜber der Liste den Zustand wählen; „Im Zustand“ sagt, was bleibt, neu ist oder entfällt. Der Buchstabe A–D neben einem Wert ist seine Belegstufe – ein Klick zeigt rechts, was dazu gesagt ist.' },
     { id: 'fenster', titel: 'Fensterliste', abschnitt: 'Listen', zeichen: 'fensterliste', objekt: 'bauteil', filter: { art: 'fenster' }, baum: ['geschoss'], brauchtProjekt: true,
       hilfe: 'Alle Fenster des Modells nach Geschoss (wie die Fenster- & Türliste im bisherigen Bauportal) – mit Abmessung, Lage und Wand. Spalten über „Spalten“ wählen; „Excel“ gibt die Liste aus.' },
     { id: 'tueren', titel: 'Türliste', abschnitt: 'Listen', zeichen: 'tuer', objekt: 'bauteil', filter: { art: 'tuer' }, baum: ['geschoss'], brauchtProjekt: true,

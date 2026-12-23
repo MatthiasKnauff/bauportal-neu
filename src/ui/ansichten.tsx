@@ -37,6 +37,7 @@ import { KatalogNetz } from './katalognetz';
 import { GebaeudeTeile } from './gebaeudeschritte';
 import { Kostenrahmen } from './kostenrahmen';
 import { Gebaeudewissen } from './gebaeudewissen';
+import { NachRaum, raumBauteil, setRaumBauteil } from './nachraum';
 import { KontaktOben, Kontaktwege, anschriftVon, mitAnsprechpartner, routeUrl } from './kontaktwege';
 import { Nachschlagen } from './baukasten/nachschlagen';
 import { LvDokument, lvDokumente } from './lvdokument';
@@ -838,6 +839,11 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'ava.fenster': tuerAnsicht('fenster'),
   'gebaeudemodell.grundriss': { mitte: (m) => <Grundriss {...m} />, ohneNeu: true, detailsHinweis: 'Einen Raum im Grundriss anklicken – hier steht dann seine Karte, direkt änderbar.' },
   'gebaeudemodell.wissen': { mitte: (m) => <Gebaeudewissen {...m} />, ohneNeu: true, ohneDetails: true },
+  // Nach Raum (Entwurf „Bad“, 23.12.2026): ein Raum mit allem, was zu ihm gehört; rechts die Karte des Raums – oder des angeklickten Bauteils
+  'gebaeudemodell.nachraum': { mitte: (m) => <NachRaum {...m} />, oben: () => <Zustandswahl />, ohneDrucken: true,
+    detailsHinweis: 'Einen Raum oder eine Zeile anklicken – hier steht dann die Karte, direkt änderbar.',
+    details: (_z, heftzwecke, standard) => { const b = raumBauteil() ? sicht.bauteil?.[raumBauteil()!] : undefined;
+      return b && !b.geloescht ? <Detailkarte modell={modell('bauteil')} {...karteVon('bauteil')} zeile={b} heftzwecke={heftzwecke()} onZu={() => setRaumBauteil(null)} /> : standard(); } },
   'gebaeudemodell.modell3d': { mitte: (m) => <Gebaeude3d {...m} />, detailsHinweis: 'Ein Bauteil in der 3D-Ansicht anklicken – hier steht dann seine Karte, direkt änderbar.' },
 };
 /** Versand & Rücklauf, Nachverfolgen (12.12.2026): angeklickte Bieter:in → rechts ihre Adresskarte wie bei den Adressen (unten der Verlauf). */
