@@ -848,3 +848,17 @@ test('Eingabe von Hand wird Aussage: neu, Korrektur mit demselben Beleg ändert 
   assert.deepEqual([istEingabe(m, { objekt: 'bauteil', art: 'aendern', objektId: 'g1', werte: { menge: 1 } }, zeilen.get('g1') as never), istEingabe(m, { objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { menge: 1 }, herkunft: 'geometrie' }, zeilen.get('w1') as never),
     istEingabe(m, { objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { name: 'x' } }, zeilen.get('w1') as never)], [false, false, false]);
 });
+
+test('Nach Raum: Flächen im Vergleich der Zustände (neu, bleibt, bisher – entfällt) und die Gruppe eines Treffers beim Hinzufügen', async () => {
+  const { flaechenVon, gruppeVon } = await import('../src/module/gebaeudewissen/raumansicht');
+  const a = (eigenschaft: string, wert: string, zustand: 'bestand' | 'ziel') => ({ id: eigenschaft + zustand, element: 'bad', eigenschaft, wert, stufe: 'A' as const, quelle: 'Ortstermin', beleg: 'b1', zustand });
+  const alle = [a('boden', 'alt', 'bestand'), a('boden', 'neu', 'ziel'), a('decke', 'putz', 'bestand'), a('wand', 'fliese', 'ziel')];
+  assert.deepEqual(flaechenVon(alle, 'bad', 'ziel').map((f) => [f.titel, f.im, f.aufbau]),
+    [['Boden', 'neu', 'neu'], ['Boden, bisher', 'entfällt', 'alt'], ['Wände', 'neu', 'fliese'], ['Decke', 'bleibt', 'putz']]);
+  // im Bestand ist da, was da ist – nichts ist „neu“, nur weil zum Zustand davor nichts gesagt ist
+  assert.deepEqual(flaechenVon(alle, 'bad', 'bestand').map((f) => [f.titel, f.im, f.aufbau]), [['Boden', 'bleibt', 'alt'], ['Decke', 'bleibt', 'putz']]);
+  // fertiggestellt erbt vom geplanten Zustand: alles bleibt
+  assert.deepEqual(flaechenVon(alle, 'bad', 'fertig').map((f) => f.im), ['bleibt', 'bleibt', 'bleibt']);
+  assert.deepEqual([gruppeVon('vorlage', '353.09'), gruppeVon('vorlage', '345'), gruppeVon('vorlage', '354.01'), gruppeVon('vorlage', '344.02'), gruppeVon('vorlage', '412'), gruppeVon('position', '353'), gruppeVon('position', '444'), gruppeVon('position', '')],
+    ['boden', 'wand', 'decke', 'stueck', 'technik', 'stueck', 'technik', 'stueck']);
+});

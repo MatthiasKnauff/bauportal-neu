@@ -1,6 +1,6 @@
 // Gebäudemodell, Ansicht „Nach Raum“ (Entwurf „Bad“, 23.12.2026): Ein Raum zeigt Boden, Wand, Decke mit Aufbau und was zu ihm gehört.
 // Im Bestand liegt ein alter Boden, geplant ist ein neuer: „neu“ und „bisher – entfällt“; ein Stückteil von Hand gehört als Beziehung zum Raum.
-// Läuft nach f2.mjs.
+// Läuft nach f2.mjs und positionen.mjs (Positionsdatenbank).
 import { chromium } from 'playwright';
 import { belegVorgeben } from './_beleg.mjs';
 const B = 'http://localhost:8000';
@@ -50,16 +50,36 @@ await a.getByRole('radio', { name: 'Geplant' }).click(); await a.waitForTimeout(
 // 3) Klick auf eine Flächenzeile: rechts die Karte des Raums mit der Eigenschaftskarte des Bodens
 await raum.getByRole('button', { name: 'Boden', exact: true }).click(); await a.waitForTimeout(400);
 { const ek = a.locator('.platz-rechts .eigenschaftskarte'); ok(await ek.count() === 1 && /Boden/.test(await ek.textContent()) && /Prüfablauf/.test(await ek.textContent()), 'Klick auf „Boden“: Eigenschaftskarte mit Quelle rechts'); }
-// 4) „Im Raum hinzufügen“: ein Stückteil – gehört als Beziehung mit Beleg zum Raum und steht unter „Stückteile“
-await a.locator('.menueleiste').getByRole('button', { name: 'Im Raum hinzufügen' }).click();
-{ const f = a.getByRole('dialog', { name: 'Bauteil anlegen' });
-  await f.getByLabel(/^Bezeichnung/).fill('Waschtisch 60 cm');
-  await f.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(1200);
-  const o = await snap(), b = o.bauteil.find((x) => x.werte.name === 'Waschtisch 60 cm'), bz = o.beziehung.filter((x) => !x.geloescht && x.werte.von === b?.id && x.werte.nach === bad);
+// 4) „Hinzufügen“: ein Suchfeld für alles – ein Waschtisch aus den Positionen ist Technik am Raum (Kostengruppe 412), gehört als Beziehung
+//    mit Beleg zum Raum und bringt seine Position als Aufbau mit
+await a.locator('.menueleiste').getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+{ const f = a.getByRole('dialog', { name: 'Hinzufügen · Bad' });
+  await f.getByLabel('Was kommt dazu?').fill('Waschtisch');
+  await f.getByRole('button', { name: /Waschtisch komplett, Vorwand, WT 60, Spiegel 60/ }).first().click();
+  ok(/Technik am Raum/.test(await f.innerText()) && await f.getByRole('radio', { name: 'Geplant · neu' }).getAttribute('aria-checked') === 'true', 'Treffer aus den Positionen: Gruppe „Technik am Raum“, Zustand „Geplant · neu“');
+  await f.getByLabel('Menge').fill('1');
+  await f.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(1500);
+  const o = await snap(), b = o.bauteil.find((x) => /^Waschtisch komplett/.test(x.werte.name)), bz = o.beziehung.filter((x) => !x.geloescht && x.werte.von === b?.id && x.werte.nach === bad);
+  const auf = o.aufbau.find((x) => x.id === b?.werte.aufbau);
   ok(b && b.werte.raum === bad && b.herkunft?.raum === 'aussage' && bz.length === 1 && bz[0].werte.art === 'gehoert_zu', 'Waschtisch angelegt: „gehört zum Raum“ steht als Beziehung mit Beleg, das Feld ist daraus errechnet');
+  ok(auf && /412\.07\.001/.test(String(auf.werte.teile)) && b.werte.menge === 1 && b.werte.einheit === 'stk', 'sein Aufbau trägt die Position aus der Positionsdatenbank; Menge 1 Stück');
   const t = await zeilen();
-  ok(t.some((x) => /^Waschtisch 60 cm neu 1 St ?A/.test(x)) && /Stückteile/i.test(await raum.innerText()), 'der Waschtisch steht im Raum unter „Stückteile“: neu, 1 St, Belegstufe · ' + t.join(' | '));
-  ok(/Waschtisch 60 cm/.test(await a.locator('.platz-rechts').innerText()), 'rechts steht die Karte des Bauteils'); }
+  ok(t.some((x) => /^Waschtisch komplett.* neu 1 St ?A/.test(x)) && (o.kostengruppe?.length ? /Technik am Raum/i : /Stückteile/i).test(await raum.innerText()), 'der Waschtisch steht im Raum (mit dem Katalog der Kostengruppen unter „Technik am Raum“, ohne ihn unter „Stückteile“): neu, 1 St, Belegstufe · ' + t.join(' | '));
+  ok(/Waschtisch komplett/.test(await a.locator('.platz-rechts').innerText()), 'rechts steht die Karte des Bauteils'); }
+// 4b) „Wie ein anderer Raum …“: ein zweites Bad bekommt Boden, Decke und den Waschtisch des ersten – als eigene Aussagen
+{ const bad2 = crypto.randomUUID();
+  const r2 = await bef([{ objekt: 'raum', art: 'anlegen', objektId: bad2, werte: { ...z, name: 'Bad 2' } }, bez(bad2, 'raum', 'gehoert_zu', og, 'geschoss', 'bestand'), sag(bad2, 'flaeche', 3.9)], crypto.randomUUID());
+  ok(r2.every((e) => !e.fehler), 'zweites Bad angelegt');
+  const zwei = a.getByRole('region', { name: 'Raum Bad 2' }); await zwei.waitFor();
+  await zwei.getByRole('button', { name: 'Bad 2', exact: true }).click();
+  await a.locator('.menueleiste').getByRole('button', { name: 'Wie ein anderer Raum …' }).click();
+  const f = a.getByRole('dialog', { name: /wie ein anderer Raum/ });
+  await f.locator('button', { hasText: 'Raum wählen …' }).click(); await a.getByRole('option', { name: /^Bad – / }).click();
+  ok(/Böden, Decken, 1 Stückteil/.test(await f.innerText()), 'Vorschau: Böden, Decken, 1 Stückteil – ' + (await f.innerText()).replace(/\s+/g, ' ').slice(0, 200));
+  await f.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(1500);
+  const t = (await zwei.locator('tr.nr-zeile').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
+  ok(t.length === 3 && /^Boden neu 3,9 m² ?A Fliese auf Abdichtung, Zementestrich ?A$/.test(t[0]) && /^Decke /.test(t[1]) && /^Waschtisch komplett.* neu 1 St/.test(t[2]), 'Bad 2 wie Bad: neuer Boden, Decke, Waschtisch · ' + t.join(' | '));
+  const o = await snap(); ok(o.bauteil.filter((x) => !x.geloescht && /^Waschtisch komplett/.test(x.werte.name)).length === 2, 'der Waschtisch ist ein eigenes Bauteil im zweiten Bad'); }
 // 5) im Bestand gibt es den neuen Waschtisch nicht
 await a.getByRole('radio', { name: 'Bestand heute' }).click(); await a.waitForTimeout(300);
 ok(!(await zeilen()).some((x) => /Waschtisch/.test(x)), 'Bestand heute: ohne den neuen Waschtisch');

@@ -7,37 +7,21 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
-import { ERBT_VON, geltung, type Aussage, type Zustand } from '../module/gebaeudewissen/aussagen';
-import { RAUMTEILE, raumFlaeche } from '../module/gebaeudemodell/raumbuch';
+import { flaechenVon, type Im } from '../module/gebaeudewissen/raumansicht';
+import { raumFlaeche } from '../module/gebaeudemodell/raumbuch';
 import type { Mitte } from './baukasten/anpassung';
 import { Klappe } from './baukasten/baum';
 import { Belegstufe, belegVon } from './baukasten/belegstufe';
-import { setNeuAuftrag } from './baukasten/neuimfenster';
 import { alleAussagen, eigenschaftZeigen, gewaehlterZustand, imZustand } from './gebaeudeeingabe';
+import { RaumHinzu, WieAndererRaum } from './raumhinzu';
 import { lebendeMit, sicht } from './unterbau/abgleich';
 
 /** Das Bauteil, dessen Karte rechts steht (statt der Karte des Raums) – gewählt in der Ansicht „Nach Raum“. */
 export const [raumBauteil, setRaumBauteil] = createSignal<string | null>(null);
 
-const TEIL_TITEL: Record<string, string> = { boden: 'Boden', wand: 'Wände', decke: 'Decke' };
 /** woraus die Fläche eines Teils gerechnet ist (module/gebaeudemodell/raumbuch.ts: Wand = Umfang × lichte Höhe) */
 const EINGAENGE: Record<string, string[]> = { boden: ['flaeche'], wand: ['umfang', 'hoehe'], decke: ['flaeche'] };
 const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch' };
-type Im = 'bleibt' | 'neu' | 'entfällt';
-interface Flaeche { teil: string; titel: string; im: Im; aufbau: string; beleg: string | undefined }
-
-/** Boden, Wand, Decke eines Raums im Zustand z gegenüber dem Zustand davor: bleibt, neu – und der bisherige Aufbau, der dafür entfällt. */
-export function flaechenVon(aussagen: Aussage[], raum: string, z: Zustand): Flaeche[] {
-  const vor = ERBT_VON[z], aus: Flaeche[] = [];
-  for (const t of RAUMTEILE) {
-    const jetzt = geltung(aussagen, raum, t.teil, z).gilt, davor = vor ? geltung(aussagen, raum, t.teil, vor).gilt : null, titel = TEIL_TITEL[t.teil]!;
-    // wie bei den Bauteilen (imZustand): Im Bestand ist da, was da ist – ohne Aussage zum Zustand davor ist nichts „neu“
-    const bestand = z === 'ursprung' || z === 'bestand';
-    if (jetzt) aus.push({ teil: t.teil, titel, im: davor ? (davor.wert === jetzt.wert ? 'bleibt' : 'neu') : bestand ? 'bleibt' : 'neu', aufbau: String(jetzt.wert), beleg: jetzt.beleg });
-    if (davor && jetzt && davor.wert !== jetzt.wert) aus.push({ teil: t.teil, titel: `${titel}, bisher`, im: 'entfällt', aufbau: String(davor.wert), beleg: davor.beleg });
-  }
-  return aus;
-}
 /** Technik (Kostengruppe 400 nach DIN 276) steht für sich, alles andere unter den Stückteilen. */
 const istTechnik = (b: Zeile) => String(sicht.kostengruppe?.[String(b.werte.kostengruppe ?? '')]?.werte.nummer ?? '').startsWith('4');
 /** Der schwächste Beleg der Eingänge eines gerechneten Werts (Entscheidung zum Entwurf, 23.12.2026) – fehlt einem Eingang der Beleg: keiner. */
@@ -55,14 +39,16 @@ export function NachRaum(p: Mitte) {
   const raeume = createMemo(() => [...p.zeilen()].sort((a, b) => ebene(a) - ebene(b) || ortName(a).localeCompare(ortName(b), 'de', { numeric: true })
     || String(a.werte.nummer || a.werte.name).localeCompare(String(b.werte.nummer || b.werte.name), 'de', { numeric: true })));
   createEffect(() => p.setReihe(raeume().map((r) => r.id)));
-  // „Im Raum hinzufügen“: das Fenster „Bauteil anlegen“ mit Raum und Geschoss vorbelegt – was dort eingetragen wird, ist eine Aussage mit Beleg
-  const hinzu = (r: Zeile) => setNeuAuftrag({ objekt: 'bauteil', start: { projekt: r.werte.projekt ?? null, version: r.werte.version ?? null, art: 'sonstiges', raum: r.id, geschoss: r.werte.geschoss ?? null, einheit: 'stk', menge: 1 },
-    onId: (id) => { p.onWahl(r.id); setRaumBauteil(id); } });
-  createEffect(() => { const r = raeume().find((x) => x.id === p.gewaehlt());
-    p.setKnoepfe([{ titel: 'Im Raum hinzufügen', zeichen: 'neu', gruppe: 'Neu', gesperrt: !r, hilfe: r ? `Ein Bauteil in „${String(r.werte.name ?? '')}“ anlegen` : 'Erst einen Raum anklicken', tun: () => r && hinzu(r) }]); });
+  // „Hinzufügen“ (ein Suchfeld für alles) und „Wie ein anderer Raum …“ – für den gewählten Raum
+  const [fenster, setFenster] = createSignal<{ art: 'hinzu' | 'wie'; raum: string } | null>(null);
+  createEffect(() => { const r = raeume().find((x) => x.id === p.gewaehlt()), hilfe = r ? undefined : 'Erst einen Raum anklicken';
+    p.setKnoepfe([{ titel: 'Hinzufügen', zeichen: 'neu', gruppe: 'Neu', gesperrt: !r, hilfe: hilfe ?? `Boden, Wand, Decke, Stückteil oder Technik in „${String(r!.werte.name ?? '')}“`, tun: () => r && setFenster({ art: 'hinzu', raum: r.id }) },
+      { titel: 'Wie ein anderer Raum …', zeichen: 'kopieren', gruppe: 'Neu', gesperrt: !r, hilfe: hilfe ?? 'Die Ausstattung eines schon erfassten Raums übernehmen', tun: () => r && setFenster({ art: 'wie', raum: r.id }) }]); });
   const waehlen = (r: Zeile, bauteil: string | null, feld?: string) => { setRaumBauteil(bauteil); p.onWahl(r.id); if (feld) eigenschaftZeigen(r.id, feld); p.detailsZeigen?.(); };
 
   return <div class="nachraum">
+    <Show when={fenster()} keyed>{(f) => { const r = sicht.raum?.[f.raum]; return !r ? undefined : f.art === 'hinzu'
+      ? <RaumHinzu raum={r} onZu={() => setFenster(null)} onBauteil={(id) => { setRaumBauteil(id); p.onWahl(r.id); }} /> : <WieAndererRaum raum={r} onZu={() => setFenster(null)} />; }}</Show>
     <Show when={raeume().length} fallback={<p class="still-text nr-leer">Noch keine Räume – über „Raum“ anlegen, aus einem Plan einlesen (IFC) oder im Assistenten eintragen.</p>}>
       <For each={raeume()}>{(r) => {
         const flaechen = createMemo(() => flaechenVon(alleAussagen('raum', r.id), r.id, gewaehlterZustand()));

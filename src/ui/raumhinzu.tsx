@@ -1,0 +1,170 @@
+// Gebäudemodell, Ansicht „Nach Raum“: „Hinzufügen“ – eine Eingabe für alles (Entscheidung von Matthias zum Entwurf „Bad“, 23.12.2026, E).
+// Gesucht wird im Baukasten und in der Positionsdatenbank; die Gruppe ergibt sich aus dem Treffer: eine Vorlage der Kostengruppen 353, 345,
+// 354 ist Boden, Wand oder Decke des Raums („hat den Aufbau“ mit Rolle), alles andere ein Stückteil, das zum Raum gehört (Kostengruppe 400:
+// Technik). Dazu Menge, Zustand und der Beleg („Woher weißt du das?“). Und „Wie ein anderer Raum …“: die Ausstattung eines schon erfassten
+// Raums übernehmen. Was hier entsteht, sind Aussagen und Beziehungen mit Beleg; die Felder errechnet das Programm.
+import { For, Show, createMemo, createSignal } from 'solid-js';
+import type { Vorlage, Zeile } from '../kern/befehl';
+import type { Werte } from '../kern/modell';
+import { mengeText } from '../kern/werttext';
+import { geltung, type Zustand } from '../module/gebaeudewissen/aussagen';
+import { GRUPPE, gruppeVon, type Gruppe, type Treffer } from '../module/gebaeudewissen/raumansicht';
+import { ausVorlage, einheitBauteil, standardWahl, vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { RAUMTEILE } from '../module/gebaeudemodell/raumbuch';
+import { Auswahlliste } from './baukasten/auswahlliste';
+import { Dialog } from './baukasten/dialog';
+import { baustoffNachKennung } from './baukastenwahl';
+import { alleAussagen, belegWahl, gewaehlterZustand, imZustand, setBelegVorgabe } from './gebaeudeeingabe';
+import { ausfuehrenMehrere, lebendeMit } from './unterbau/abgleich';
+import { neueKennung } from './unterbau/api';
+import { hinweis } from './unterbau/meldungen';
+
+const istFlaeche = (g: Gruppe): g is 'boden' | 'wand' | 'decke' => g === 'boden' || g === 'wand' || g === 'decke';
+/** Der Zustand, für den neu Eingetragenes gilt: geplant, solange nicht der Bestand gewählt ist. */
+const zustandNeu = (): Zustand => (gewaehlterZustand() === 'ursprung' || gewaehlterZustand() === 'bestand' ? 'bestand' : 'ziel');
+const kostengruppe = (nummer: string): string | null => (nummer ? lebendeMit('kostengruppe', 'nummer', nummer)[0]?.id ?? null : null);
+
+/** Im Katalog suchen: zuerst nach den ganzen Wörtern, das Passendste zuerst (wie „ähnliche Positionen“); findet das nichts (halb getipptes
+ *  Wort, Nummer), nach dem Text, wie er dasteht. */
+async function suchen(name: 'bauteilvorlage' | 'position', text: string): Promise<{ werte: Werte }[]> {
+  const holen = async (q: Record<string, string>) => {
+    const r = await fetch(`/api/nachschlagen/${name}?${new URLSearchParams({ ...q, anzahl: '40' })}`, { credentials: 'same-origin' });
+    if (!r.ok) throw new Error(String(r.status));
+    return ((await r.json()) as { zeilen: { werte: Werte }[] }).zeilen;
+  };
+  const nachWort = await holen({ aehnlich: text });
+  return nachWort.length ? nachWort : holen({ suche: text });
+}
+
+/** Die Beziehung „Raum hat den Aufbau“ für eine Rolle und einen Zustand – mit demselben Beleg dieselbe Zeile (Entscheidung 23.12.2026). */
+function flaecheSagen(raum: Zeile, teil: string, aufbau: string, zustand: Zustand, beleg: string): Vorlage {
+  const da = lebendeMit('beziehung', 'von', raum.id).find((z) => z.werte.art === 'hat_aufbau' && z.werte.rolle === teil && z.werte.zustand === zustand && z.werte.beleg === beleg);
+  return da ? { objekt: 'beziehung', art: 'aendern', objektId: da.id, werte: { nach: aufbau } }
+    : { objekt: 'beziehung', art: 'anlegen', objektId: neueKennung(), werte: { projekt: raum.werte.projekt ?? null, version: raum.werte.version ?? null, von: raum.id, von_art: 'raum', art: 'hat_aufbau', rolle: teil, nach: aufbau, nach_art: 'aufbau', zustand, beleg } };
+}
+/** Ein Stückteil im Raum: das Bauteil mit Menge, Zustand und Aufbau – die Übersetzung der Eingabe macht daraus Aussagen und Beziehungen. */
+const stueckBefehl = (raum: Zeile, w: Werte): Vorlage => ({ objekt: 'bauteil', art: 'anlegen', objektId: neueKennung(),
+  werte: { projekt: raum.werte.projekt ?? null, version: raum.werte.version ?? null, art: 'sonstiges', raum: raum.id, geschoss: raum.werte.geschoss ?? null, ...w } });
+
+export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: string) => void }) {
+  const projekt = String(p.raum.werte.projekt ?? ''), zus = { projekt: p.raum.werte.projekt ?? null, version: p.raum.werte.version ?? null };
+  const [suche, setSuche] = createSignal(''), [treffer, setTreffer] = createSignal<Treffer[] | null>(null), [wahl, setWahl] = createSignal<Treffer | null>(null);
+  const [menge, setMenge] = createSignal('1'), [zustand, setZustand] = createSignal<Zustand>(zustandNeu());
+  const beleg = belegWahl(projekt);
+  let nr = 0, warte: ReturnType<typeof setTimeout> | undefined;
+  const holen = async (text: string) => {
+    const n = ++nr;
+    if (text.trim().length < 2) { setTreffer(null); return; }
+    try {
+      const [v, pos] = await Promise.all([suchen('bauteilvorlage', text), suchen('position', text)]);
+      if (n !== nr) return;
+      setTreffer([
+        ...v.map(({ werte: w }): Treffer => ({ quelle: 'vorlage', werte: w, gruppe: gruppeVon('vorlage', String(w.kg ?? w.code ?? '')), code: String(w.code ?? ''), name: String(w.name ?? ''), einheit: String(w.einheit ?? '') })),
+        ...pos.map(({ werte: w }): Treffer => ({ quelle: 'position', werte: w, gruppe: gruppeVon('position', String(w.kg ?? '')), code: String(w.code ?? ''), name: String(w.kurz ?? ''), einheit: String(w.einheit ?? '') })),
+      ]);
+    } catch { hinweis('Baukasten und Positionen ließen sich nicht durchsuchen – keine Verbindung zum Server?', { art: 'fehler' }); }
+  };
+  const tippen = (t: string) => { setSuche(t); clearTimeout(warte); warte = setTimeout(() => void holen(t), 200); };
+  const gruppen = createMemo(() => (Object.keys(GRUPPE) as Gruppe[]).map((g) => ({ g, liste: (treffer() ?? []).filter((t) => t.gruppe === g) })).filter((x) => x.liste.length));
+
+  const ok = () => {
+    const t = wahl(); if (!t) return;
+    const stueck = !istFlaeche(t.gruppe), zahl = Number(menge().replace(',', '.'));
+    if (stueck && !(zahl > 0)) { hinweis('Bitte die Menge nennen.', { art: 'fehler' }); return; }
+    const b = beleg.fertig(); if (!b) return;
+    setBelegVorgabe(projekt, b);
+    const befehle: Vorlage[] = [];
+    // der Aufbau: einer je Vorlage und Version, den sich die Räume teilen (wie im Raumbuch) – bei einer Position ein Aufbau mit genau dieser Position
+    let aufbau = t.quelle === 'vorlage' ? lebendeMit('aufbau', 'vorlage', t.code).find((a) => a.werte.version === p.raum.werte.version && !a.werte.ursprung)?.id : undefined;
+    if (!aufbau) {
+      aufbau = neueKennung();
+      const art = istFlaeche(t.gruppe) ? RAUMTEILE.find((x) => x.teil === t.gruppe)!.art : 'sonstiges';
+      if (t.quelle === 'vorlage') { const d = vorlageLesen(t.werte.aufbau), a = ausVorlage(t.werte, d, standardWahl(d), baustoffNachKennung);
+        befehle.push({ objekt: 'aufbau', art: 'anlegen', objektId: aufbau, werte: { ...zus, ...a.aufbau, name: t.name || t.code, art } },
+          ...a.schichten.map((s): Vorlage => ({ objekt: 'aufbau_schicht', art: 'anlegen', objektId: neueKennung(), werte: { ...zus, aufbau: aufbau!, ...s } })));
+      } else befehle.push({ objekt: 'aufbau', art: 'anlegen', objektId: aufbau, werte: { ...zus, name: t.name || t.code, art, einheit: einheitBauteil(t.einheit), teile: JSON.stringify([[t.code, 1]]) } });
+    }
+    let neu: string | undefined;
+    if (istFlaeche(t.gruppe)) befehle.push(flaecheSagen(p.raum, t.gruppe, aufbau, zustand(), b));
+    else { const s = stueckBefehl(p.raum, { name: t.name || t.code, menge: zahl, einheit: einheitBauteil(t.einheit), zustand: zustand() === 'bestand' ? 'bestand' : '', aufbau, kostengruppe: kostengruppe(String(t.werte.kg ?? '')) }); neu = s.objektId; befehle.push(s); }
+    ausfuehrenMehrere(befehle, `${GRUPPE[t.gruppe]} in „${String(p.raum.werte.name ?? '')}“: ${t.name || t.code}`);
+    p.onZu();
+    if (neu) p.onBauteil?.(neu);
+  };
+
+  return (
+    <Dialog titel={`Hinzufügen · ${String(p.raum.werte.name ?? '')}`} breit onAbbrechen={p.onZu} geaendert={() => !!wahl()}
+      knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!wahl()} onClick={ok}>OK</button></>}>
+      <Show when={wahl()} fallback={<>
+        <input class="bk-suche" type="search" placeholder="Was kommt dazu? (z. B. Steckdose, Bodenfliese, Waschtisch)" aria-label="Was kommt dazu?" value={suche()} onInput={(e) => tippen(e.currentTarget.value)} />
+        <p class="still-text">{treffer() === null ? 'Gesucht wird im Baukasten und in den Positionen; die Gruppe ergibt sich aus dem Treffer.' : treffer()!.length ? '' : 'Nichts gefunden.'}</p>
+        <For each={gruppen()}>{(x) => <>
+          <h4 class="rh-gruppe">{GRUPPE[x.g]}</h4>
+          <ul class="bk-liste rh-liste">
+            <For each={x.liste}>{(t) => <li><button type="button" class="bk-vorlage" onClick={() => { setWahl(t); setZustand(zustandNeu()); }}>
+              <span class="bk-nr">{t.code}</span><span>{t.name}</span><span class="still-text">{t.einheit}{t.quelle === 'vorlage' ? ' · Baukasten' : ''}</span></button></li>}</For>
+          </ul></>}</For>
+      </>}>{(t) => <>
+        <p><b>{t().code} {t().name}</b> <span class="marke-klein">{GRUPPE[t().gruppe]}</span> <button type="button" class="knopf klein" onClick={() => setWahl(null)}>etwas anderes …</button></p>
+        <div class="rh-felder">
+          <Show when={!istFlaeche(t().gruppe)} fallback={<p class="still-text">Die Menge folgt aus dem Raum ({t().gruppe === 'wand' ? 'Umfang × lichte Höhe' : 'Fläche'}).</p>}>
+            <label class="rh-feld"><span>Menge in {t().einheit || 'Stück'}</span><input type="text" inputmode="decimal" aria-label="Menge" value={menge()} onInput={(e) => setMenge(e.currentTarget.value)} /></label>
+          </Show>
+          <div class="rh-feld" role="radiogroup" aria-label="Im Zustand"><span>Im Zustand</span>
+            <span><For each={[['ziel', 'Geplant · neu'], ['bestand', 'Bestand heute']] as [Zustand, string][]}>{([z, titel]) =>
+              <button type="button" role="radio" class="chip" aria-checked={zustand() === z} classList={{ aktiv: zustand() === z }} onClick={() => setZustand(z)}>{titel}</button>}</For></span></div>
+        </div>
+        <h4 class="rh-gruppe">Woher weißt du das?</h4>
+        <beleg.Ansicht />
+      </>}</Show>
+    </Dialog>
+  );
+}
+
+/** Was ein Raum im Zustand z hat: Boden, Wand, Decke (geltend) und die Bauteile, die zu ihm gehören. */
+function ausstattung(raum: Zeile, z: Zustand): { flaechen: { teil: string; aufbau: string }[]; teile: Zeile[] } {
+  const aus = alleAussagen('raum', raum.id);
+  return { flaechen: RAUMTEILE.flatMap((t) => { const g = geltung(aus, raum.id, t.teil, z).gilt; return g ? [{ teil: t.teil, aufbau: String(g.wert) }] : []; }),
+    teile: lebendeMit('bauteil', 'raum', raum.id).filter((b) => imZustand(b.werte.zustand, z) !== null && imZustand(b.werte.zustand, z) !== 'entfällt') };
+}
+
+/** „Wie ein anderer Raum …“: Boden, Wand, Decke und die Stückteile eines schon erfassten Raums für diesen Raum übernehmen – als Aussagen
+ *  mit dem hier gewählten Beleg, für den gewählten Zustand. Was der Raum dort schon hat, bleibt (kein zweiter Boden). */
+export function WieAndererRaum(p: { raum: Zeile; onZu: () => void }) {
+  const projekt = String(p.raum.werte.projekt ?? ''), z = zustandNeu();
+  const quellen = createMemo(() => lebendeMit('raum', 'version', p.raum.werte.version).filter((r) => r.id !== p.raum.id)
+    .map((r) => ({ r, a: ausstattung(r, z) })).filter((x) => x.a.flaechen.length || x.a.teile.length)
+    .sort((a, b) => String(a.r.werte.name ?? '').localeCompare(String(b.r.werte.name ?? ''), 'de', { numeric: true })));
+  const [von, setVon] = createSignal<string | null>(null);
+  const beleg = belegWahl(projekt);
+  const gewaehlt = () => quellen().find((x) => x.r.id === von());
+  const ok = () => {
+    const q = gewaehlt(); if (!q) return;
+    const b = beleg.fertig(); if (!b) return;
+    setBelegVorgabe(projekt, b);
+    const hier = ausstattung(p.raum, z), schon = new Set(hier.flaechen.map((f) => f.teil));
+    const befehle: Vorlage[] = [
+      ...q.a.flaechen.filter((f) => !schon.has(f.teil)).map((f) => flaecheSagen(p.raum, f.teil, f.aufbau, z, b)),
+      ...q.a.teile.map((t) => stueckBefehl(p.raum, { name: t.werte.name ?? '', art: t.werte.art ?? 'sonstiges', menge: t.werte.menge ?? null, einheit: t.werte.einheit ?? '', zustand: z === 'bestand' ? 'bestand' : '',
+        aufbau: t.werte.aufbau ?? null, kostengruppe: t.werte.kostengruppe ?? null, abmessung: t.werte.abmessung ?? '' })),
+    ];
+    if (!befehle.length) { hinweis('Dieser Raum hat schon alles, was der andere hat.'); p.onZu(); return; }
+    ausfuehrenMehrere(befehle, `„${String(p.raum.werte.name ?? '')}“ wie „${String(q.r.werte.name ?? '')}“`);
+    p.onZu();
+  };
+  const ort = (r: Zeile) => [lebendeMit('geschoss', 'version', r.werte.version).find((g) => g.id === r.werte.geschoss)?.werte.name, r.werte.flaeche != null && r.werte.flaeche !== '' ? `${mengeText(r.werte.flaeche)} m²` : ''].filter(Boolean).join(' · ');
+  return (
+    <Dialog titel={`„${String(p.raum.werte.name ?? '')}“ wie ein anderer Raum`} onAbbrechen={p.onZu} geaendert={() => !!von()}
+      knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!gewaehlt()} onClick={ok}>OK</button></>}>
+      <Show when={quellen().length} fallback={<p class="still-text">Noch kein anderer Raum dieser Version hat Boden, Wand, Decke oder Stückteile.</p>}>
+        <label class="rh-feld"><span>Ausstattung übernehmen von</span>
+          <Auswahlliste titel="Ausstattung übernehmen von" wert={von()} platzhalter="Raum wählen …" onWert={setVon}
+            optionen={quellen().map((x) => ({ wert: x.r.id, titel: `${[x.r.werte.nummer, x.r.werte.name].filter(Boolean).join(' ')} – ${ort(x.r)}` }))} /></label>
+        <Show when={gewaehlt()} keyed>{(q) => <p class="still-text">Übernommen wird: {[...q.a.flaechen.map((f) => RAUMTEILE.find((t) => t.teil === f.teil)!.titel), q.a.teile.length ? `${q.a.teile.length} ${q.a.teile.length === 1 ? 'Stückteil' : 'Stückteile'}` : ''].filter(Boolean).join(', ')}
+          – als Aussage für „{z === 'bestand' ? 'Bestand heute' : 'Geplant'}“. Was dieser Raum schon hat, bleibt.</p>}</Show>
+        <h4 class="rh-gruppe">Woher weißt du das?</h4>
+        <beleg.Ansicht />
+      </Show>
+    </Dialog>
+  );
+}

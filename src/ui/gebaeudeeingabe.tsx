@@ -64,7 +64,7 @@ export const belegWaehlen = (projekt: string, danach?: () => void) => setFrage({
 
 /** Die Wahl des Belegs: die Belege des Projekts als Karten, dazu „Neuer Beleg“ mit Quelle, Art der Ermittlung und Stufe. `fertig()` gibt
  *  die Kennung des gewählten Belegs (legt einen neuen an) – oder null mit Hinweis, wenn die Quelle fehlt. */
-function belegWahl(projekt: string) {
+export function belegWahl(projekt: string) {
   const belege = () => waehlbareBelege(projekt);
   const [wahl, setWahl] = createSignal<string>(belegVorgabe(projekt) ?? (belege().length ? belege()[0]!.id : 'neu'));
   const [quelle, setQuelle] = createSignal(''), [methode, setMethode] = createSignal('gemessen'), [stufe, setStufe] = createSignal('A');

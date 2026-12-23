@@ -4114,3 +4114,10 @@ button.belegstufe:hover { filter: brightness(1.15); }
 .nr-zeile.gewaehlt td { background: color-mix(in srgb, var(--akzent) 12%, var(--flaeche)); }
 .nr-name { border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; padding: 0; text-align: left; }
 .nr-nichts, .nr-leer { margin: 0; padding: calc(10 * var(--px)) calc(12 * var(--px)); }
+/* „Hinzufügen“ im Raum: Treffer nach Gruppe, darunter Menge, Zustand und Beleg */
+.rh-gruppe { margin: calc(12 * var(--px)) 0 calc(4 * var(--px)); font-size: calc(12 * var(--px)); letter-spacing: .04em; text-transform: uppercase; }
+.rh-liste { max-height: calc(170 * var(--px)); }
+.rh-felder { display: flex; flex-wrap: wrap; gap: calc(16 * var(--px)); align-items: flex-end; }
+.rh-feld { display: grid; gap: calc(4 * var(--px)); }
+.rh-feld > span:first-child { font-size: calc(12.5 * var(--px)); color: var(--text-still); }
+.rh-feld .chip + .chip { margin-left: calc(6 * var(--px)); }
