@@ -4056,3 +4056,10 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .gw-warn { color: #c92a2a; } .gw-gut { color: #2b8a3e; }
 .gw-aend { display: inline-block; min-width: calc(62 * var(--px)); text-align: center; border: 1px solid var(--rand); border-radius: calc(4 * var(--px)); padding: 0 calc(4 * var(--px)); font-size: calc(12 * var(--px)); font-weight: 600; }
 .gw-neu { background: #2b8a3e; border-color: #2b8a3e; color: #fff; } .gw-entfaellt { background: #c92a2a; border-color: #c92a2a; color: #fff; } .gw-ersetzt, .gw-erneuert { background: #e67700; border-color: #e67700; color: #fff; }
+
+/* Belegstufe A–D neben einem Wert (Gebäudemodell): Buchstabe mit Farbe und Helligkeit je Stufe */
+.belegstufe { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 11px; font-weight: 700; line-height: 16px; color: #fff; vertical-align: 1px; font-style: normal; }
+.belegstufe.stufe-a { background: #2e7d32; }
+.belegstufe.stufe-b { background: #1d4ed8; }
+.belegstufe.stufe-c { background: #8a6d00; }
+.belegstufe.stufe-d { background: #6a6a66; }

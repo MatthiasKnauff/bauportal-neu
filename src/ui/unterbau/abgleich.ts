@@ -161,7 +161,7 @@ const karte = (objekt: string) => {
 
 // ---------- Sicht = Stand des Servers + eigene wartende Befehle ----------
 // Die Sicht bekommt eigene Kopien: Was die Oberfläche vorläufig zeigt, darf den bestätigten Stand nie verändern.
-const kopie = (z: Zeile): Zeile => ({ id: z.id, geloescht: z.geloescht, werte: { ...z.werte }, ...(z.herkunft ? { herkunft: { ...z.herkunft } } : {}) });
+const kopie = (z: Zeile): Zeile => ({ id: z.id, geloescht: z.geloescht, werte: { ...z.werte }, ...(z.herkunft ? { herkunft: { ...z.herkunft } } : {}), ...(z.beleg ? { beleg: { ...z.beleg } } : {}) });
 function neuRechnen(objekt: string, id: string): void {
   let z = karte(objekt).get(id);
   for (const w of wartendJe.get(schl(objekt, id)) ?? []) z = anwenden(z, w);
@@ -197,7 +197,7 @@ export async function starte(z: Zustand): Promise<void> {
       // Sieht der Benutzer inzwischen anderes (Rolle, Rechte, Projekte), wird der Bestand neu geholt.
       stand = sk === z.sichtKennung ? (st ?? 0) : 0;
       if (stand) for (const [p, s] of Object.entries((pj ?? {}) as Record<string, number>)) geoeffnet.set(p, s);
-      if (stand) for (const e of zeilen as (Zeile & { objekt: string })[]) karte(e.objekt).set(e.id, { id: e.id, geloescht: e.geloescht, werte: e.werte, ...(e.herkunft ? { herkunft: e.herkunft } : {}) });
+      if (stand) for (const e of zeilen as (Zeile & { objekt: string })[]) karte(e.objekt).set(e.id, { id: e.id, geloescht: e.geloescht, werte: e.werte, ...(e.herkunft ? { herkunft: e.herkunft } : {}), ...(e.beleg ? { beleg: e.beleg } : {}) });
       for (const e of schlange as { nr: number; befehl: Befehl }[]) { wartendDazu(e.befehl); nrVon.set(e.befehl.id, e.nr); }
     } else {
       // anderes Bauportal oder anderer Benutzer: nichts Altes zeigen

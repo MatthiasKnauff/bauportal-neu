@@ -23,6 +23,7 @@ import { handy } from '../unterbau/geraet';
 import { masz } from '../unterbau/design';
 import { holen, merken } from '../unterbau/speicher';
 import { fokus } from './fokus';
+import { Belegstufe } from './belegstufe';
 
 /** Zeilenhöhe wie in stil.css (.tabelle td) – mit dem Maßstab der Oberfläche */
 const ZEILE_AB_WERK = 37;
@@ -471,7 +472,7 @@ export function Tabelle(p: {
                       <i class="fuellgriff" title="Ziehen: nach unten ausfüllen (Zahlen und Nummern zählen hoch) · Doppelklick: bis zur letzten Zeile" onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); ziehen = 'fuellen'; }}
                         onDblClick={(e) => { e.stopPropagation(); ziehen = null; setFuellZiel(null); const bis = sortiert().length - 1; if (bis > bereich()!.r2) ausfuellen('unten', true, bis); }} />
                     </Show>
-                    <Show when={inArbeit()?.id === z.id && inArbeit()?.feld === f.name} fallback={p.zelle?.(f, z) ?? (f.art === 'schlagworte' ? <span class="marken"><For each={woerter(String(z.werte[f.name] ?? ''))}>{(w) => <span class="marke-klein">{w}</span>}</For></span> : <><Verbinden f={f} w={z.werte[f.name]} />{anzeige(f, z.werte[f.name])}</>)}>
+                    <Show when={inArbeit()?.id === z.id && inArbeit()?.feld === f.name} fallback={p.zelle?.(f, z) ?? (f.art === 'schlagworte' ? <span class="marken"><For each={woerter(String(z.werte[f.name] ?? ''))}>{(w) => <span class="marke-klein">{w}</span>}</For></span> : <><Verbinden f={f} w={z.werte[f.name]} />{anzeige(f, z.werte[f.name])}<Show when={z.beleg?.[f.name]}><Belegstufe zeile={z} feld={f.name} /></Show></>)}>
                       <input ref={(el) => fokus(el, () => { if (inArbeit()?.start === undefined) el.select?.(); })} type="text" placeholder={f.art === 'datum' ? 'TT.MM.JJJJ' : undefined} inputMode={f.art === 'zahl' ? 'decimal' : undefined} value={inArbeit()?.start ?? zeigen(f, z.werte[f.name])}
                         aria-label={f.titel} aria-invalid={!!inArbeit()?.fehler} title={inArbeit()?.fehler} classList={{ falsch: !!inArbeit()?.fehler }}
                         onKeyDown={(e) => eingabeTaste(e, z, f)} onBlur={(e) => fertig(z, f, e.currentTarget)} onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} />
