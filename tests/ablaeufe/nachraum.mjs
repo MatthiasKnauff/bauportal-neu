@@ -17,6 +17,7 @@ const beleg = S.beleg.find((x) => !x.geloescht && x.werte.projekt === p.id && x.
 const v = crypto.randomUUID(), z = { projekt: p.id, version: v };
 const haus = crypto.randomUUID(), og = crypto.randomUUID(), bad = crypto.randomUUID(), alt = crypto.randomUUID(), neu = crypto.randomUUID(), putz = crypto.randomUUID();
 const bez = (von, von_art, art, nach, nach_art, zustand, rolle) => ({ objekt: 'beziehung', art: 'anlegen', objektId: crypto.randomUUID(), werte: { ...z, von, von_art, art, nach, nach_art, zustand, beleg, ...(rolle ? { rolle } : {}) } });
+const gibt = (traeger) => ({ objekt: 'angabe', art: 'anlegen', objektId: crypto.randomUUID(), werte: { ...z, traeger, traeger_art: 'raum', eigenschaft: 'gibt_es', wort: 'ja', zustand: 'bestand', beleg } });   // den Raum gibt es im Bestand heute
 const sag = (traeger, eigenschaft, zahl) => ({ objekt: 'angabe', art: 'anlegen', objektId: crypto.randomUUID(), werte: { ...z, traeger, traeger_art: 'raum', eigenschaft, zahl, zustand: 'bestand', beleg } });
 let r = await bef([{ objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p.id, bereich: 'gebaeudemodell', name: 'Nach Raum', gueltig: false } }]);
 r = r.concat(await bef([{ objekt: 'gebaeude', art: 'anlegen', objektId: haus, werte: { ...z, name: 'Prüfhaus' } }]));
@@ -25,7 +26,7 @@ r = r.concat(await bef([
   { objekt: 'aufbau', art: 'anlegen', objektId: alt, werte: { ...z, name: 'Fliese im Mörtelbett', art: 'bodenbelag', einheit: 'm2' } },
   { objekt: 'aufbau', art: 'anlegen', objektId: neu, werte: { ...z, name: 'Fliese auf Abdichtung, Zementestrich', art: 'bodenbelag', einheit: 'm2' } },
   { objekt: 'aufbau', art: 'anlegen', objektId: putz, werte: { ...z, name: 'Putz, Anstrich', art: 'deckenbekleidung', einheit: 'm2' } }]));
-r = r.concat(await bef([{ objekt: 'raum', art: 'anlegen', objektId: bad, werte: { ...z, name: 'Bad' } }, bez(bad, 'raum', 'gehoert_zu', og, 'geschoss', 'bestand'),
+r = r.concat(await bef([{ objekt: 'raum', art: 'anlegen', objektId: bad, werte: { ...z, name: 'Bad' } }, bez(bad, 'raum', 'gehoert_zu', og, 'geschoss', 'bestand'), gibt(bad),
   sag(bad, 'flaeche', 4.8), sag(bad, 'hoehe', 2.6),
   bez(bad, 'raum', 'hat_aufbau', alt, 'aufbau', 'bestand', 'boden'), bez(bad, 'raum', 'hat_aufbau', neu, 'aufbau', 'ziel', 'boden'), bez(bad, 'raum', 'hat_aufbau', putz, 'aufbau', 'bestand', 'decke')], crypto.randomUUID()));
 ok(r.every((e) => !e.fehler), 'Prüfhaus mit Bad angelegt: Boden im Bestand und geplant, Decke im Bestand' + (r.find((e) => e.fehler)?.fehler ?? ''));

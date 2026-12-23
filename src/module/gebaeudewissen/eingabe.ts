@@ -46,6 +46,9 @@ export function werteVonFrueher(m: ObjektModell, z: Zeile): Werte | null {
   if (z.geloescht || kennung.startsWith(GW) || kennung.startsWith(RAUMBUCH) || z.werte.ursprung) return null;
   const aus: Werte = {};
   for (const f of m.felder) { const w = z.werte[f.name];
+    // „gibt es“ ist zu einem Baustein von früher noch nicht gesagt: Das Feld „Zustand“ geht mit, auch leer (zählt als neu) – so wird es für den
+    // je Projekt gewählten Zustand gesagt (Entscheidung von Matthias, 23.12.2026)
+    if (f.errechnet === 'gibt_es') { if (!z.herkunft?.[f.name]) aus[f.name] = (w ?? '') as Wert; continue; }
     if (f.errechnet && !leer(w) && !(f.art === 'ja_nein' && w === false) && !z.herkunft?.[f.name]) aus[f.name] = w!; }
   return Object.keys(aus).length ? aus : null;
 }
@@ -73,7 +76,8 @@ export function alsAussagen(m: ObjektModell, v: Vorlage, b: Bestand, wahl: Wahl)
   // für Bestand heute und geplant
   if (v.art === 'anlegen' && MIT_GIBT_ES.has(m.name) && !sollFeld) sagAnlegen(GIBT_ES, 'ja', zustand);
   else if (feldGibt) {
-    const soll = gibtEsFuer(sollFeld);
+    // „neu“ in einer Eingabe, die ausdrücklich für einen Zustand gilt (Werte von früher, Hinzufügen im Raum): Es gibt ihn in diesem Zustand
+    const soll = !sollFeld && wahl.fest && wahl.zustand !== 'ziel' ? { bestand: wahl.zustand === 'bestand' || wahl.zustand === 'ursprung' ? 'ja' as const : null, ziel: wahl.zustand === 'bestand' || wahl.zustand === 'ursprung' ? null : 'ja' as const } : gibtEsFuer(sollFeld);
     for (const z of ['bestand', 'ziel'] as const) {
       const eigene = gibt.find((a) => a.werte.beleg === wahl.beleg && a.werte.zustand === z), will = soll[z];
       if (will === null) { if (eigene) befehle.push({ objekt: 'angabe', art: 'loeschen', objektId: eigene.id }); }

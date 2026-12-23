@@ -158,6 +158,11 @@ export const gebaeudeteil: ObjektModell = {
   ],
 };
 
+/** Das Feld „Zustand“ (neu · Bestand · Abbruch) an Geschoss, Raum, Aufbau und Bauteil – errechnet aus den Aussagen „gibt es“ je Zustand
+ *  (Entscheidungen von Matthias, 23.12.2026: Entscheidung 7 und „wie beim Bauteil“). Ohne Aussage zählt ein Baustein als neu. */
+const zustandFeld = (gruppe: string): Feld => ({ name: 'zustand', errechnet: 'gibt_es', titel: 'Zustand', art: 'auswahl', inListe: true, breite: 90, gruppe,
+  optionen: [{ wert: '', titel: 'neu' }, { wert: 'bestand', titel: 'Bestand' }, { wert: 'abbruch', titel: 'Abbruch' }] });
+
 export const geschoss: ObjektModell = {
   ...basis, name: 'geschoss', titel: 'Geschoss', titelMehrzahl: 'Geschosse', anzeigeFeld: 'name',
   felder: [
@@ -167,6 +172,7 @@ export const geschoss: ObjektModell = {
     { name: 'ebene', errechnet: true, titel: 'Ebene (0 = Erdgeschoss, -1 = Keller)', art: 'zahl', inListe: true, breite: 90, gruppe: 'Geschoss' },
     { name: 'hoehe', errechnet: true, titel: 'Geschosshöhe in m', art: 'zahl', inListe: true, breite: 130, gruppe: 'Geschoss' },
     { name: 'flaeche', errechnet: true, titel: 'Brutto-Grundfläche in m²', art: 'zahl', inListe: true, breite: 150, gruppe: 'Geschoss' },
+    zustandFeld('Geschoss'),
     // Umriss (Grundfläche in Metern, als WKT) und Höhenlage, soweit bekannt (22.12.2026) – aus Geodaten, Plan oder Aufmaß
     { name: 'umriss', errechnet: true, titel: 'Umriss (Grundfläche in Metern)', art: 'langtext', gruppe: 'Lage', zeilen: 2 },
     { name: 'unten', errechnet: true, titel: 'Unterkante in m', art: 'zahl', gruppe: 'Lage', spalte: true, breite: 110 },
@@ -186,6 +192,7 @@ export const raum: ObjektModell = {
     { name: 'nummer', titel: 'Raumnummer', art: 'text', inListe: true, breite: 110, gruppe: 'Raum' },
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 220, gruppe: 'Raum' },
     { name: 'nutzung', errechnet: true, titel: 'Nutzung', art: 'text', inListe: true, breite: 160, gruppe: 'Raum' },
+    zustandFeld('Raum'),
     // die Wohnung oder Nutzungseinheit, zu der der Raum gehört (22.12.2026, wie IFC: eine Zone fasst Räume zusammen, ohne neue Ebene der Hierarchie)
     { name: 'zone', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Wohnung / Nutzungseinheit', art: 'verweis', ziel: 'zone', gruppe: 'Raum', spalte: true, breite: 190 },
     { name: 'flaeche', errechnet: true, titel: 'Fläche in m²', art: 'zahl', inListe: true, breite: 110, gruppe: 'Maße' },
@@ -260,6 +267,7 @@ export const aufbau: ObjektModell = {
     ...zusammenhang,
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Aufbau' },
     { name: 'art', errechnet: true, titel: 'für Bauteilart', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Aufbau', optionen: [{ wert: '', titel: 'offen' }, ...BAUTEILARTEN] },
+    zustandFeld('Aufbau'),
     { name: 'vorlage', titel: 'aus dem Baukasten (Nr. der Vorlage)', art: 'text', verborgen: true },
     { name: 'einheit', titel: 'Einheit der Vorlage', art: 'text', verborgen: true },   // Schlüssel wie beim Bauteil (m2, m, stk) – nicht gleichsetzen
     { name: 'teile', titel: 'immer enthaltene Positionen', art: 'text', verborgen: true, grenze: 4000 },   // vom Programm geführt (JSON aus dem Baukasten) – Vorlagen wie „Bad komplett“ brauchen bis ~500 Zeichen
@@ -303,7 +311,7 @@ export const bauteil: ObjektModell = {
     { name: 'geschoss', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Geschoss', art: 'verweis', ziel: 'geschoss', inListe: true, breite: 130, gruppe: 'Bauteil' },
     { name: 'lage', errechnet: true, titel: 'Lage', art: 'auswahl', inListe: true, breite: 100, gruppe: 'Bauteil', optionen: [{ wert: '', titel: 'offen' }, { wert: 'aussen', titel: 'außen' }, { wert: 'innen', titel: 'innen' }] },
     // Zustand (21.12.2026, wie IFC „Status“ und die Planungsprogramme): Bestand steht im Modell (Flächen, Wärmeschutz), kostet aber nichts und kommt nicht ins LV
-    { name: 'zustand', errechnet: 'gibt_es', titel: 'Zustand', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Bauteil', optionen: [{ wert: '', titel: 'neu' }, { wert: 'bestand', titel: 'Bestand' }, { wert: 'abbruch', titel: 'Abbruch' }] },
+    zustandFeld('Bauteil'),
     { name: 'tragend', errechnet: true, titel: 'Tragend', art: 'auswahl', gruppe: 'Bauteil', wenn: { art: WAENDE }, optionen: [{ wert: '', titel: 'offen' }, { wert: 'ja', titel: 'tragend' }, { wert: 'nein', titel: 'nicht tragend' }] },
     { name: 'wand', errechnet: { beziehung: 'sitzt_in' }, titel: 'sitzt in Wand', art: 'verweis', ziel: 'bauteil', gruppe: 'Bauteil', wenn: { art: ['fenster', 'tuer'] } },
     { name: 'kostengruppe', titel: 'Kostengruppe (DIN 276)', art: 'verweis', ziel: 'kostengruppe', inListe: true, breite: 230, gruppe: 'Bauteil' },

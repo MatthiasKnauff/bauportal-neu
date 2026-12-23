@@ -17,6 +17,7 @@ const beleg = S.beleg.find((x) => !x.geloescht && x.werte.projekt === p.id && x.
 const v = crypto.randomUUID(), z = { projekt: p.id, version: v };
 const haus = crypto.randomUUID(), og = crypto.randomUUID(), bad = crypto.randomUUID(), flur = crypto.randomUUID(), alt = crypto.randomUUID(), neu = crypto.randomUUID(), mass = crypto.randomUUID();
 const bez = (von, von_art, art, nach, nach_art, zustand, rolle) => ({ objekt: 'beziehung', art: 'anlegen', objektId: crypto.randomUUID(), werte: { ...z, von, von_art, art, nach, nach_art, zustand, beleg, ...(rolle ? { rolle } : {}) } });
+const gibt = (traeger) => ({ objekt: 'angabe', art: 'anlegen', objektId: crypto.randomUUID(), werte: { ...z, traeger, traeger_art: 'raum', eigenschaft: 'gibt_es', wort: 'ja', zustand: 'bestand', beleg } });   // den Raum gibt es im Bestand heute
 const sag = (traeger, eigenschaft, zahl) => ({ objekt: 'angabe', art: 'anlegen', objektId: crypto.randomUUID(), werte: { ...z, traeger, traeger_art: 'raum', eigenschaft, zahl, zustand: 'bestand', beleg } });
 let r = await bef([{ objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p.id, bereich: 'gebaeudemodell', name: 'Maßnahmen', gueltig: false } }]);
 r = r.concat(await bef([{ objekt: 'gebaeude', art: 'anlegen', objektId: haus, werte: { ...z, name: 'Prüfhaus' } }]));
@@ -24,7 +25,7 @@ r = r.concat(await bef([{ objekt: 'geschoss', art: 'anlegen', objektId: og, wert
 r = r.concat(await bef([
   { objekt: 'aufbau', art: 'anlegen', objektId: alt, werte: { ...z, name: 'Fliese im Mörtelbett', art: 'bodenbelag', einheit: 'm2' } },
   { objekt: 'aufbau', art: 'anlegen', objektId: neu, werte: { ...z, name: 'Fliese auf Abdichtung', art: 'bodenbelag', einheit: 'm2' } }]));
-for (const [id, name, fl] of [[bad, 'Bad', 4.8], [flur, 'Flur', 6]]) r = r.concat(await bef([{ objekt: 'raum', art: 'anlegen', objektId: id, werte: { ...z, name } }, bez(id, 'raum', 'gehoert_zu', og, 'geschoss', 'bestand'),
+for (const [id, name, fl] of [[bad, 'Bad', 4.8], [flur, 'Flur', 6]]) r = r.concat(await bef([{ objekt: 'raum', art: 'anlegen', objektId: id, werte: { ...z, name } }, bez(id, 'raum', 'gehoert_zu', og, 'geschoss', 'bestand'), gibt(id),
   sag(id, 'flaeche', fl), sag(id, 'hoehe', 2.6), bez(id, 'raum', 'hat_aufbau', alt, 'aufbau', 'bestand', 'boden'), bez(id, 'raum', 'hat_aufbau', neu, 'aufbau', 'ziel', 'boden')], crypto.randomUUID()));
 r = r.concat(await bef([{ objekt: 'massnahme', art: 'anlegen', objektId: mass, werte: { ...z, name: 'Badsanierung', von: 'bestand', nach: 'ziel', raeume: bad } }]));
 ok(r.every((e) => !e.fehler), 'Prüfhaus mit Bad und Flur (beide: neuer Boden geplant) und Maßnahme „Badsanierung“ mit Bereich Bad angelegt ' + (r.find((e) => e.fehler)?.fehler ?? ''));

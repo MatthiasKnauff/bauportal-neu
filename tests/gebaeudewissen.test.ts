@@ -901,8 +901,12 @@ test('Werte von früher (Altbestand): nur Werte von Hand ohne Aussage; mit feste
   const m = gebaeudemodell.objekte.find((o) => o.name === 'bauteil')!;
   const z = (werte: Record<string, unknown>, herkunft?: Record<string, string>) => ({ id: 'w1', geloescht: false, werte, ...(herkunft ? { herkunft } : {}) }) as never;
   // Menge von Hand, Lage aus dem Plan, Abmessung schon aus einer Aussage, Name ist kein errechnetes Feld
-  assert.deepEqual(werteVonFrueher(m, z({ name: 'Wand', menge: 12.5, lage: 'aussen', abmessung: '3 × 4', einheit: '' }, { lage: 'ifc', abmessung: 'aussage' })), { menge: 12.5 });
-  assert.equal(werteVonFrueher(m, z({ name: 'Wand', menge: 12.5 }, { menge: 'aussage' })), null);
+  assert.deepEqual(werteVonFrueher(m, z({ name: 'Wand', menge: 12.5, lage: 'aussen', abmessung: '3 × 4', einheit: '' }, { lage: 'ifc', abmessung: 'aussage' })), { menge: 12.5, zustand: '' });   // „gibt es“ ist noch nicht gesagt: Das Feld „Zustand“ geht mit, auch leer
+  assert.equal(werteVonFrueher(m, z({ name: 'Wand', menge: 12.5 }, { menge: 'aussage', zustand: 'aussage' })), null);
+  // … und wird für den je Projekt gewählten Zustand gesagt: „neu“ von früher, gewählt „Bestand heute“ = es gibt ihn im Bestand
+  { const b = { zeile: () => z({ projekt: 'p', version: 'v' }), aussagen: () => [], beziehungen: () => [], quelle: () => '', neueKennung: () => 'n' };
+    const sag = (zustand: 'bestand' | 'ziel', feld: string) => alsAussagen(m, { objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { zustand: feld } }, b, { beleg: 'alt', zustand, fest: true }).befehle.map((x) => `${x.werte!.zustand}:${x.werte!.wort}`).join(' ');
+    assert.deepEqual([sag('bestand', ''), sag('ziel', ''), sag('ziel', 'bestand'), sag('bestand', 'abbruch')], ['bestand:ja', 'ziel:ja', 'bestand:ja', 'bestand:ja ziel:nein']); }
   assert.equal(werteVonFrueher(m, z({ kennung: 'gw:wand:bestand', menge: 5 })), null);
   assert.equal(werteVonFrueher(m, z({ kennung: 'raumbuch:boden:a1', menge: 5 })), null);
   // fester Zustand: Am Baustein ist schon etwas für den Bestand gesagt – die Eingabe gilt trotzdem für „geplant“

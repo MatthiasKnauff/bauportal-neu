@@ -664,10 +664,10 @@ const ANPASSUNG: Record<string, Anpassung> = {
     zelle: (f, z) => (f.name === 'gesperrt' && z.werte.gesperrt ? <span class="marke-gesperrt">gesperrt</span> : undefined),
   },
 };
-// Gebäudemodell, Bauteile: der Zustand des Gebäudes über der Liste – sie zeigt, was es in diesem Zustand gibt, und in der Spalte „Im Zustand“,
+// Gebäudemodell, Bauteile, Geschosse, Räume, Aufbauten: der Zustand des Gebäudes über der Liste – sie zeigt, was es in diesem Zustand gibt, und in der Spalte „Im Zustand“,
 // was sich gegenüber dem Zustand davor ändert (Entscheidungen zum Entwurf, 23.12.2026)
-{ const vor = ANPASSUNG.bauteil ?? {};
-  ANPASSUNG.bauteil = { ...vor, oben: (zus) => <>{vor.oben?.(zus)}<Zustandswahl /></>, nurFolgt: () => (vor.nurFolgt?.(), gewaehlterZustand()),
+for (const o of ['bauteil', 'geschoss', 'raum', 'aufbau']) { const vor = ANPASSUNG[o] ?? {};   // überall derselbe Baustein (Entscheidung 23.12.2026: Feld „Zustand“ wie beim Bauteil)
+  ANPASSUNG[o] = { ...vor, oben: (zus) => <>{vor.oben?.(zus)}<Zustandswahl /></>, nurFolgt: () => (vor.nurFolgt?.(), gewaehlterZustand()),
     nur: (w) => (vor.nur?.(w) ?? true) && imZustand(w.zustand) !== null,
     rechenSpalten: [...(vor.rechenSpalten ?? []), { feld: { name: 'im_zustand', titel: 'Im Zustand', art: 'text', inListe: true, breite: 120 }, wert: (z) => imZustand(z.werte.zustand) ?? '' }],
     zelle: (f, z) => (f.name === 'im_zustand' ? <span class={`im-zustand ${imZustand(z.werte.zustand) === 'neu' ? 'neu' : imZustand(z.werte.zustand) === 'entfällt' ? 'weg' : ''}`}>{imZustand(z.werte.zustand)}</span> : vor.zelle?.(f, z)) }; }
