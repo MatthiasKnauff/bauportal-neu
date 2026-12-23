@@ -14,6 +14,7 @@ import { neueKennung, zustand } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 import { Dialog } from './baukasten/dialog';
+import { Verlauf } from './baukasten/verlauf';
 import { FeldEingabe, anzeige } from './baukasten/feld';
 import { beiBelegstufe } from './baukasten/belegstufe';
 
@@ -132,7 +133,8 @@ export function alleAussagen(objekt: string, id: string): Aussage[] {
 export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
   const feld = () => { const g = gewaehlt(); return g && g.id === p.zeile.id ? modellVon(p.objekt)?.felder.find((f) => f.name === g.feld) : undefined; };
   return <Show when={feld()} keyed>{(f) => {
-    const g = () => geltung(alleAussagen(p.objekt, p.zeile.id), p.zeile.id, f.name, 'fertig');
+    // was im gewählten Zustand gilt (über der Liste gewählt) – „Gilt für“ nennt den Zustand, für den es gesagt ist
+    const g = () => geltung(alleAussagen(p.objekt, p.zeile.id), p.zeile.id, f.name, gewaehlterZustand());
     const beleg = (a: Aussage) => (a.beleg ? sicht.beleg?.[a.beleg] : undefined);
     const einheit = () => (f.art === 'zahl' && f.einheit ? String(p.zeile.werte[f.einheit] ?? '').replace(/^m2$/, 'm²').replace(/^m3$/, 'm³') : '');
     const text = (a: Aussage) => { const w = f.art === 'ja_nein' ? a.wert === 'ja' : a.wert; return `${anzeige(f, w as never)}${einheit() ? ' ' + einheit() : ''}`; };
@@ -151,6 +153,9 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
         <dt>Quelle</dt><dd>{a.quelle}</dd>
         <dt>Methode</dt><dd>{METHODEN.find((m) => m.wert === beleg(a)?.werte.methode)?.titel ?? '–'}</dd>
         <dt>Gilt für</dt><dd>{ZUSTAENDE[a.zustand]}{a.seit ? `, seit ${a.seit}` : ''}</dd>
+        {/* Konzept, Ebene 2: „Letzte Änderung“ – wer die Aussage zuletzt geändert hat und wann, dahinter ihr ganzer Verlauf */}
+        <dt>Geändert</dt><dd class="ek-geaendert"><Verlauf objekt={sicht.beziehung?.[a.id] ? 'beziehung' : 'angabe'} id={a.id} dicht titel={`Verlauf – ${f.titel}`}
+          vorne={(liste) => <span>{liste?.[0] ? `${liste[0].wer}, ${new Date(liste[0].zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : ''}</span>} /></dd>
       </dl>}</Show>
       <Show when={sonst().length}><div class="ek-sonst"><b>Was sonst gesagt ist</b>
         <For each={sonst()}>{(x) => <div class="ek-zeile"><span class={`belegstufe stufe-${x.a.stufe.toLowerCase()}`}>{x.a.stufe}</span><span>{text(x.a)} · {x.a.quelle}</span><small>{x.s}</small></div>}</For></div></Show>

@@ -4122,3 +4122,4 @@ button.belegstufe:hover { filter: brightness(1.15); }
 .rh-feld > span:first-child { font-size: calc(12.5 * var(--px)); color: var(--text-still); }
 .rh-feld .chip + .chip { margin-left: calc(6 * var(--px)); }
 .vg-kopf { margin: 0; padding: 0 calc(4 * var(--px)); }
+.ek-geaendert { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--px)); }

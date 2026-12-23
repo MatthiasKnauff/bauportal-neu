@@ -61,6 +61,8 @@ ok(/A\s*Ortstermin 14\.12\./.test(await a.locator('.beleg-vorgabe').textContent(
   await ek.waitFor();
   const t = await ek.textContent();
   ok(/Menge/.test(t) && /13/.test(t) && /bestätigt/.test(t) && /Ortstermin 14\.12\./.test(t) && /hohe Verlässlichkeit/.test(t), 'Eigenschaftskarte: Wert, Status, Belegstufe, Vertrauen, Quelle');
+  await a.waitForTimeout(600);
+  ok(/Geändert\s*\S+.*\d{2}\.\d{2}\.\d{2}, \d{2}:\d{2}/.test((await ek.textContent()).replace(/\s+/g, ' ')), 'Eigenschaftskarte: „Geändert“ nennt wer und wann – ' + ((await ek.locator('.ek-geaendert').textContent()) ?? '').replace(/\s+/g, ' '));
   await ek.getByRole('button', { name: 'Ändern …' }).click();
   const f = a.getByRole('dialog', { name: 'Menge ändern' });
   await f.getByLabel(/^Menge/).fill('14');
