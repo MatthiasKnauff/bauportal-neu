@@ -11,6 +11,11 @@ export const RAUMTEILE = [
   { teil: 'wand', titel: 'Wände', art: 'wandbekleidung', kg: '345' },
   { teil: 'decke', titel: 'Decken', art: 'deckenbekleidung', kg: '354' },
 ] as const;
+/** Wand, übrige (Entscheidung von Matthias, 23.12.2026): Ist eine Wand nur zum Teil gefliest (bis 1,20 m, Spritzbereich), ist der Rest eine zweite
+ *  Fläche am Raum mit eigenem Aufbau, eigener Menge und eigenem Beleg („hat den Aufbau“ mit Rolle wand_rest). */
+export const WAND_REST = { teil: 'wand_rest', titel: 'Wände, übrige', art: 'wandbekleidung', kg: '345' } as const;
+/** Alle Flächen eines Raums mit Aufbau: Boden, Wand, übrige Wand, Decke. */
+export const RAUMFLAECHEN = [RAUMTEILE[0], RAUMTEILE[1], WAND_REST, RAUMTEILE[2]] as const;
 export const RAUMBUCH = 'raumbuch:';   // Kennung der Bauteile aus dem Raumbuch: raumbuch:<teil>:<Aufbau>
 const SPRITZ_M2 = 4;
 
@@ -32,13 +37,13 @@ export function vorschlag(name: unknown): { boden: string; wand: string; decke: 
 /** Fläche, die ein Raum für einen Teil beisteuert (m²) – null, wenn Angaben fehlen. */
 export function raumFlaeche(r: Werte, teil: string): number | null {
   const fl = Number(r.flaeche) || 0;
-  if (teil !== 'wand') return fl || null;
+  if (teil !== 'wand' && teil !== 'wand_rest') return fl || null;
   const h = Number(r.hoehe) || 2.5, u = Number(r.umfang) || 0;
   if (!u) return null;
   const wand = u * h, f = String(r.fliesen ?? '');
-  if (f === '120') return wand * Math.min(1, 1.2 / h);
-  if (f === 'spritz') return Math.min(wand, SPRITZ_M2);
-  return wand;
+  const gefliest = f === '120' ? wand * Math.min(1, 1.2 / h) : f === 'spritz' ? Math.min(wand, SPRITZ_M2) : wand;
+  // die übrige Wand: was über den Fliesen bleibt – 0, wenn die ganze Wand einen Aufbau hat
+  return teil === 'wand' ? gefliest : wand - gefliest;
 }
 
 /** Was für Boden, Wand oder Decke eines Raums im Bestand heute und im geplanten Zustand gilt (Kennung des Aufbaus) – aus den Beziehungen
@@ -49,8 +54,8 @@ const ZUSTAND_KENNUNG: Record<string, string> = { '': '', bestand: ':bestand', a
 /** Die Bauteile aus dem Raumbuch einer Version: je Teil, Aufbau und Zustand eine Zeile (Entscheidung von Matthias, 23.12.2026) – was bleibt,
  *  ist Bestand (kostet nichts); was geplant anders ist als im Bestand, ist neu, und der bisherige Aufbau ist Abbruch. aufbauName: Name des Aufbaus. */
 export function raumbuchBauteile(raeume: { werte: Werte; teile?: RaumTeile }[], aufbauName: (id: string) => string): SollZeile[] {
-  const je = new Map<string, { teil: (typeof RAUMTEILE)[number]; aufbau: string; zustand: string; menge: number; nummern: string[]; fehlt: number }>();
-  for (const r of raeume) for (const t of RAUMTEILE) {
+  const je = new Map<string, { teil: (typeof RAUMFLAECHEN)[number]; aufbau: string; zustand: string; menge: number; nummern: string[]; fehlt: number }>();
+  for (const r of raeume) for (const t of RAUMFLAECHEN) {
     const g = r.teile?.[t.teil];
     const posten: [string, string][] = !g ? (r.werte[t.teil] ? [[String(r.werte[t.teil]), '']] : [])
       : !g.ziel ? [] : !g.bestand ? [[g.ziel, '']] : g.bestand === g.ziel ? [[g.bestand, 'bestand']] : [[g.ziel, ''], [g.bestand, 'abbruch']];
@@ -58,6 +63,7 @@ export function raumbuchBauteile(raeume: { werte: Werte; teile?: RaumTeile }[], 
       const k = `${RAUMBUCH}${t.teil}:${a}${ZUSTAND_KENNUNG[zustand]}`;
       const e = je.get(k) ?? { teil: t, aufbau: a, zustand, menge: 0, nummern: [], fehlt: 0 };
       const f = raumFlaeche(r.werte, t.teil);
+      if (f === 0) continue;   // keine übrige Wand: die ganze Wand hat den einen Aufbau
       if (f == null) e.fehlt++; else e.menge += f;
       e.nummern.push(String(r.werte.nummer || r.werte.name || 'Raum'));
       je.set(k, e);
@@ -66,6 +72,6 @@ export function raumbuchBauteile(raeume: { werte: Werte; teile?: RaumTeile }[], 
   return [...je.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([kennung, e]) => ({
     kennung,
     werte: { name: `${e.teil.titel}: ${aufbauName(e.aufbau)}`, art: e.teil.art, lage: 'innen', zustand: e.zustand, menge: Math.round(e.menge * 100) / 100, einheit: 'm2', aufbau: e.aufbau,
-      abmessung: e.nummern.sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).join(', ') + (e.fehlt ? ` (${e.fehlt} ohne ${e.teil.teil === 'wand' ? 'Umfang' : 'Fläche'})` : '') },
+      abmessung: e.nummern.sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).join(', ') + (e.fehlt ? ` (${e.fehlt} ohne ${e.teil.teil === 'wand' || e.teil.teil === 'wand_rest' ? 'Umfang' : 'Fläche'})` : '') },
   }));
 }

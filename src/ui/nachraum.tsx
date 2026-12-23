@@ -21,7 +21,7 @@ import { lebendeMit, sicht } from './unterbau/abgleich';
 export const [raumBauteil, setRaumBauteil] = createSignal<string | null>(null);
 
 /** woraus die Fläche eines Teils gerechnet ist (module/gebaeudemodell/raumbuch.ts: Wand = Umfang × lichte Höhe) */
-const EINGAENGE: Record<string, string[]> = { boden: ['flaeche'], wand: ['umfang', 'hoehe'], decke: ['flaeche'] };
+const EINGAENGE: Record<string, string[]> = { boden: ['flaeche'], wand: ['umfang', 'hoehe'], wand_rest: ['umfang', 'hoehe'], decke: ['flaeche'] };
 const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch' };
 /** Technik – Elektro, Sanitär, Heizung, Lüftung (Bauteilart) – steht für sich, alles andere unter den Stückteilen. */
 const istTechnik = (b: Zeile) => TECHNIK_ARTEN.includes(String(b.werte.art ?? ''));

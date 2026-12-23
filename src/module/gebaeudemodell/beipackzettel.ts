@@ -199,6 +199,8 @@ export const raum: ObjektModell = {
     { name: 'wand', errechnet: { beziehung: 'hat_aufbau', rolle: 'wand' }, titel: 'Wand', art: 'verweis', ziel: 'aufbau', nurWo: { art: 'wandbekleidung' }, neuAnlegen: { art: 'wandbekleidung', einheit: 'm2' }, gruppe: 'Raumbuch', breite: 200, spalte: true },
     { name: 'fliesen', errechnet: true, titel: 'Wand: Fliesen', art: 'auswahl', gruppe: 'Raumbuch', breite: 130, spalte: true,
       optionen: [{ wert: '', titel: 'ganze Wand' }, { wert: 'raumhoch', titel: 'raumhoch' }, { wert: '120', titel: 'bis 1,20 m' }, { wert: 'spritz', titel: 'Spritzbereich (4 m²)' }] },
+    // die übrige Wand über den Fliesen (Entscheidung 23.12.2026: zwei Flächen am Raum) – nur, wenn die Wand nicht ganz gefliest ist
+    { name: 'wand_rest', errechnet: { beziehung: 'hat_aufbau', rolle: 'wand_rest' }, titel: 'Wand, übrige (über den Fliesen)', art: 'verweis', ziel: 'aufbau', nurWo: { art: 'wandbekleidung' }, neuAnlegen: { art: 'wandbekleidung', einheit: 'm2' }, gruppe: 'Raumbuch', breite: 200, spalte: true, wenn: { fliesen: ['120', 'spritz'] } },
     { name: 'decke', errechnet: { beziehung: 'hat_aufbau', rolle: 'decke' }, titel: 'Decke', art: 'verweis', ziel: 'aufbau', nurWo: { art: 'deckenbekleidung' }, neuAnlegen: { art: 'deckenbekleidung', einheit: 'm2' }, gruppe: 'Raumbuch', breite: 200, spalte: true },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
     // Raum aus einer Fläche zwischen den Wänden (aus den Wänden ermittelt oder im Grundriss mit „＋ Raum“ angenommen): ein Punkt darin, „x,y“ in m

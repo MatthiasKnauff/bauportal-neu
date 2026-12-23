@@ -63,3 +63,14 @@ test('Raumbuch je Zustand (Entscheidung 23.12.2026): was bleibt, ist Bestand; ge
     [`${RAUMBUCH}decke:putz:bestand`, 'bestand', 4.8, '1.01'],
   ]);
 });
+
+test('Wand gefliest und übrige Wand sind zwei Flächen (Entscheidung 23.12.2026): Fliesen bis 1,20 m – der Rest hat seinen eigenen Aufbau', () => {
+  const bad = { nummer: '1.01', flaeche: 4.8, hoehe: 2.5, umfang: 10, fliesen: '120' };
+  assert.deepEqual([raumFlaeche(bad, 'wand'), raumFlaeche(bad, 'wand_rest'), raumFlaeche({ ...bad, fliesen: '' }, 'wand_rest'), raumFlaeche({ ...bad, fliesen: 'spritz' }, 'wand_rest'), raumFlaeche({ ...bad, umfang: null }, 'wand_rest')], [12, 13, 0, 21, null]);
+  const soll = raumbuchBauteile([{ werte: bad, teile: { wand: { bestand: null, ziel: 'fliese' }, wand_rest: { bestand: 'putz', ziel: 'putz' } } },
+    { werte: { ...bad, nummer: '1.02', fliesen: '' }, teile: { wand: { bestand: null, ziel: 'fliese' }, wand_rest: { bestand: null, ziel: 'putz' } } }], (id) => id);
+  assert.deepEqual(soll.map((z) => [z.kennung, z.werte.name, z.werte.zustand, z.werte.menge, z.werte.abmessung]), [
+    [`${RAUMBUCH}wand_rest:putz:bestand`, 'Wände, übrige: putz', 'bestand', 13, '1.01'],   // im ganz gefliesten Raum 1.02 gibt es keine übrige Wand
+    [`${RAUMBUCH}wand:fliese`, 'Wände: fliese', '', 37, '1.01, 1.02'],
+  ]);
+});

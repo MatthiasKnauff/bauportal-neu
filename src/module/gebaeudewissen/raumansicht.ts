@@ -2,17 +2,17 @@
 // Zustand gegenüber dem Zustand davor sind, und in welche Gruppe ein Treffer aus Baukasten oder Positionen gehört. Oberfläche und Tests.
 import type { Werte } from '../../kern/modell';
 import { technikArt } from '../gebaeudemodell/beipackzettel';
-import { RAUMTEILE } from '../gebaeudemodell/raumbuch';
+import { RAUMFLAECHEN, RAUMTEILE } from '../gebaeudemodell/raumbuch';
 import { ERBT_VON, geltung, type Aussage, type Zustand } from './aussagen';
 
-const TEIL_TITEL: Record<string, string> = { boden: 'Boden', wand: 'Wände', decke: 'Decke' };
+const TEIL_TITEL: Record<string, string> = { boden: 'Boden', wand: 'Wände', wand_rest: 'Wände, übrige', decke: 'Decke' };
 export type Im = 'bleibt' | 'neu' | 'entfällt';
 export interface Flaeche { teil: string; titel: string; im: Im; aufbau: string; beleg: string | undefined }
 
 /** Boden, Wand, Decke eines Raums im Zustand z gegenüber dem Zustand davor: bleibt, neu – und der bisherige Aufbau, der dafür entfällt. */
 export function flaechenVon(aussagen: Aussage[], raum: string, z: Zustand): Flaeche[] {
   const vor = ERBT_VON[z], aus: Flaeche[] = [];
-  for (const t of RAUMTEILE) {
+  for (const t of RAUMFLAECHEN) {
     const jetzt = geltung(aussagen, raum, t.teil, z).gilt, davor = vor ? geltung(aussagen, raum, t.teil, vor).gilt : null, titel = TEIL_TITEL[t.teil]!;
     // wie bei den Bauteilen (imZustand): Im Bestand ist da, was da ist – ohne Aussage zum Zustand davor ist nichts „neu“
     const bestand = z === 'ursprung' || z === 'bestand';

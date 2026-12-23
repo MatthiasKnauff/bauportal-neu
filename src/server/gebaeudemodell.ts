@@ -11,7 +11,7 @@ import { feldwert } from '../module/gebaeudewissen/darstellung';
 import { randomUUID } from 'node:crypto';
 import { Ablehnung, einmal, regelAnmelden } from './protokoll';
 import type { Befehl } from '../kern/befehl';
-import { RAUMBUCH, RAUMTEILE, raumbuchBauteile, type RaumTeile } from '../module/gebaeudemodell/raumbuch';
+import { RAUMBUCH, RAUMFLAECHEN, raumbuchBauteile, type RaumTeile } from '../module/gebaeudemodell/raumbuch';
 import { belegeAusZeilen, geltung } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen } from '../module/gebaeudewissen/darstellung';
 import { abgleich } from '../kern/abgleich';
@@ -37,11 +37,11 @@ export async function raumbuchNachfuehren(c: Pick<PoolClient, 'query'>, version:
   const belege = belegeAusZeilen(belegIds.length ? ((await c.query('with recursive k as (select * from o_beleg where id = any($1) and not geloescht union select b.* from o_beleg b join k on b.id = k.loest_ab where not b.geloescht) select * from k', [belegIds])).rows as (Werte & { id: string })[]).map((z) => ({ id: z.id, werte: z })) : []);
   const gesagt = beziehungenAlsAussagen(RAUM, beziehungen.map((z) => ({ id: z.id, werte: z })), belege);
   const raeume = zeilen.map((z) => { const teile: RaumTeile = {};
-    for (const t of RAUMTEILE) if (gesagt.some((a) => a.element === z.id && a.eigenschaft === t.teil)) {
+    for (const t of RAUMFLAECHEN) if (gesagt.some((a) => a.element === z.id && a.eigenschaft === t.teil)) {
       const gilt = (zustand: 'bestand' | 'ziel') => { const g = geltung(gesagt, z.id, t.teil, zustand).gilt; return g ? String(g.wert) : null; };
       teile[t.teil] = { bestand: gilt('bestand'), ziel: gilt('ziel') }; }
     return { werte: z as Werte, teile }; });
-  const ids = [...new Set(raeume.flatMap((r) => RAUMTEILE.flatMap((t) => [r.werte[t.teil], r.teile[t.teil]?.bestand, r.teile[t.teil]?.ziel]).filter(Boolean) as string[]))];
+  const ids = [...new Set(raeume.flatMap((r) => RAUMFLAECHEN.flatMap((t) => [r.werte[t.teil], r.teile[t.teil]?.bestand, r.teile[t.teil]?.ziel]).filter(Boolean) as string[]))];
   const namen = new Map<string, string>(ids.length ? (await c.query('select id, name from o_aufbau where id = any($1)', [ids])).rows.map((z: Werte) => [String(z.id), String(z.name ?? '')]) : []);
   const vorhanden = (await c.query("select * from o_bauteil where version = $1 and not geloescht and kennung like $2", [version, RAUMBUCH + '%'])).rows.map((z: Werte) => ({ id: String(z.id), werte: z }));
   const kopf = { objekt: 'bauteil', herkunft: 'raumbuch' };
@@ -54,7 +54,7 @@ export async function raumbuchNachfuehren(c: Pick<PoolClient, 'query'>, version:
   ];
 }
 const RAUM = gebaeudemodell.objekte.find((m) => m.name === 'raum')!;
-const RAUMBUCH_FELDER = ['boden', 'wand', 'decke', 'fliesen', 'flaeche', 'hoehe', 'umfang', 'nummer', 'name'];
+const RAUMBUCH_FELDER = ['boden', 'wand', 'wand_rest', 'decke', 'fliesen', 'flaeche', 'hoehe', 'umfang', 'nummer', 'name'];
 
 export function gebaeudemodellRegelnAnmelden(): void {
   // Beleg je Wert: Der Kern trägt nur die Kennung – hier steht, was sie bedeutet. Ein Beleg an einem Wert des Gebäudemodells muss ein Beleg

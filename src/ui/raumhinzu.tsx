@@ -11,7 +11,7 @@ import { geltung, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { GRUPPE, gruppeVon, type Gruppe, type Treffer } from '../module/gebaeudewissen/raumansicht';
 import { ausVorlage, einheitBauteil, standardWahl, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { technikArt } from '../module/gebaeudemodell/beipackzettel';
-import { RAUMTEILE } from '../module/gebaeudemodell/raumbuch';
+import { RAUMFLAECHEN, RAUMTEILE } from '../module/gebaeudemodell/raumbuch';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { baustoffNachKennung } from './baukastenwahl';
@@ -51,6 +51,7 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
   const projekt = String(p.raum.werte.projekt ?? ''), zus = { projekt: p.raum.werte.projekt ?? null, version: p.raum.werte.version ?? null };
   const [suche, setSuche] = createSignal(''), [treffer, setTreffer] = createSignal<Treffer[] | null>(null), [wahl, setWahl] = createSignal<Treffer | null>(null);
   const [menge, setMenge] = createSignal('1'), [zustand, setZustand] = createSignal<Zustand>(zustandNeu());
+  const [wandTeil, setWandTeil] = createSignal<'wand' | 'wand_rest'>('wand');   // eine Wandvorlage: die (geflieste) Wand oder die übrige Wand darüber
   const beleg = belegWahl(projekt);
   let nr = 0, warte: ReturnType<typeof setTimeout> | undefined;
   const holen = async (text: string) => {
@@ -86,7 +87,7 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
       } else befehle.push({ objekt: 'aufbau', art: 'anlegen', objektId: aufbau, werte: { ...zus, name: t.name || t.code, art, einheit: einheitBauteil(t.einheit), teile: JSON.stringify([[t.code, 1]]) } });
     }
     let neu: string | undefined;
-    if (istFlaeche(t.gruppe)) befehle.push(flaecheSagen(p.raum, t.gruppe, aufbau, zustand(), b));
+    if (istFlaeche(t.gruppe)) befehle.push(flaecheSagen(p.raum, t.gruppe === 'wand' ? wandTeil() : t.gruppe, aufbau, zustand(), b));
     else { const s = stueckBefehl(p.raum, { art: technikArt(String(t.werte.kg ?? '')) ?? 'sonstiges', name: t.name || t.code, menge: zahl, einheit: einheitBauteil(t.einheit), zustand: zustand() === 'bestand' ? 'bestand' : '', aufbau, kostengruppe: kostengruppe(String(t.werte.kg ?? '')) }); neu = s.objektId; befehle.push(s); }
     ausfuehrenMehrere(befehle, `${GRUPPE[t.gruppe]} in „${String(p.raum.werte.name ?? '')}“: ${t.name || t.code}`);
     p.onZu();
@@ -111,6 +112,9 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
           <Show when={!istFlaeche(t().gruppe)} fallback={<p class="still-text">Die Menge folgt aus dem Raum ({t().gruppe === 'wand' ? 'Umfang × lichte Höhe' : 'Fläche'}).</p>}>
             <label class="rh-feld"><span>Menge in {t().einheit || 'Stück'}</span><input type="text" inputmode="decimal" aria-label="Menge" value={menge()} onInput={(e) => setMenge(e.currentTarget.value)} /></label>
           </Show>
+          <Show when={t().gruppe === 'wand'}><div class="rh-feld" role="radiogroup" aria-label="Welche Wandfläche"><span>Welche Wandfläche</span>
+            <span><For each={[['wand', 'Wand (gefliest oder ganz)'], ['wand_rest', 'Wand, übrige (über den Fliesen)']] as ['wand' | 'wand_rest', string][]}>{([w, titel]) =>
+              <button type="button" role="radio" class="chip" aria-checked={wandTeil() === w} classList={{ aktiv: wandTeil() === w }} onClick={() => setWandTeil(w)}>{titel}</button>}</For></span></div></Show>
           <div class="rh-feld" role="radiogroup" aria-label="Im Zustand"><span>Im Zustand</span>
             <span><For each={[['ziel', 'Geplant · neu'], ['bestand', 'Bestand heute']] as [Zustand, string][]}>{([z, titel]) =>
               <button type="button" role="radio" class="chip" aria-checked={zustand() === z} classList={{ aktiv: zustand() === z }} onClick={() => setZustand(z)}>{titel}</button>}</For></span></div>
@@ -125,7 +129,7 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
 /** Was ein Raum im Zustand z hat: Boden, Wand, Decke (geltend) und die Bauteile, die zu ihm gehören. */
 function ausstattung(raum: Zeile, z: Zustand): { flaechen: { teil: string; aufbau: string }[]; teile: Zeile[] } {
   const aus = alleAussagen('raum', raum.id);
-  return { flaechen: RAUMTEILE.flatMap((t) => { const g = geltung(aus, raum.id, t.teil, z).gilt; return g ? [{ teil: t.teil, aufbau: String(g.wert) }] : []; }),
+  return { flaechen: RAUMFLAECHEN.flatMap((t) => { const g = geltung(aus, raum.id, t.teil, z).gilt; return g ? [{ teil: t.teil, aufbau: String(g.wert) }] : []; }),
     teile: lebendeMit('bauteil', 'raum', raum.id).filter((b) => imZustand(b.werte.zustand, z) !== null && imZustand(b.werte.zustand, z) !== 'entfällt') };
 }
 
@@ -161,7 +165,7 @@ export function WieAndererRaum(p: { raum: Zeile; onZu: () => void }) {
         <label class="rh-feld"><span>Ausstattung übernehmen von</span>
           <Auswahlliste titel="Ausstattung übernehmen von" wert={von()} platzhalter="Raum wählen …" onWert={setVon}
             optionen={quellen().map((x) => ({ wert: x.r.id, titel: `${[x.r.werte.nummer, x.r.werte.name].filter(Boolean).join(' ')} – ${ort(x.r)}` }))} /></label>
-        <Show when={gewaehlt()} keyed>{(q) => <p class="still-text">Übernommen wird: {[...q.a.flaechen.map((f) => RAUMTEILE.find((t) => t.teil === f.teil)!.titel), q.a.teile.length ? `${q.a.teile.length} ${q.a.teile.length === 1 ? 'Stückteil' : 'Stückteile'}` : ''].filter(Boolean).join(', ')}
+        <Show when={gewaehlt()} keyed>{(q) => <p class="still-text">Übernommen wird: {[...q.a.flaechen.map((f) => RAUMFLAECHEN.find((t) => t.teil === f.teil)!.titel), q.a.teile.length ? `${q.a.teile.length} ${q.a.teile.length === 1 ? 'Stückteil' : 'Stückteile'}` : ''].filter(Boolean).join(', ')}
           – als Aussage für „{z === 'bestand' ? 'Bestand heute' : 'Geplant'}“. Was dieser Raum schon hat, bleibt.</p>}</Show>
         <h4 class="rh-gruppe">Woher weißt du das?</h4>
         <beleg.Ansicht />
