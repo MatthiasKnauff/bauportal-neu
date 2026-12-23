@@ -54,7 +54,7 @@ export async function raumbuchNachfuehren(c: Pick<PoolClient, 'query'>, version:
   ];
 }
 const RAUM = gebaeudemodell.objekte.find((m) => m.name === 'raum')!;
-const RAUMBUCH_FELDER = ['boden', 'wand', 'wand_rest', 'decke', 'fliesen', 'flaeche', 'hoehe', 'umfang', 'nummer', 'name'];
+const RAUMBUCH_FELDER = ['boden', 'wand', 'wand_rest', 'decke', 'fliesen', 'flaeche', 'hoehe', 'umfang', 'nummer', 'name', 'zustand'];
 
 export function gebaeudemodellRegelnAnmelden(): void {
   // Beleg je Wert: Der Kern trägt nur die Kennung – hier steht, was sie bedeutet. Ein Beleg an einem Wert des Gebäudemodells muss ein Beleg

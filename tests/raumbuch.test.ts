@@ -52,14 +52,19 @@ test('Grundriss: Flächen ohne Raum, Punkt, Punkt im Vieleck', () => {
 test('Raumbuch je Zustand (Entscheidung 23.12.2026): was bleibt, ist Bestand; geplant anders als im Bestand ist neu, der bisherige Aufbau Abbruch', () => {
   const raum = (nummer: string, flaeche: number, teile?: Record<string, { bestand: string | null; ziel: string | null }>, feld: Record<string, string> = {}) => ({ werte: { nummer, flaeche, hoehe: 2.5, umfang: 10, ...feld }, ...(teile ? { teile } : {}) });
   const soll = raumbuchBauteile([
-    raum('1.01', 4.8, { boden: { bestand: 'alt', ziel: 'neu' }, decke: { bestand: 'putz', ziel: 'putz' } }),   // Bad: neuer Boden, Decke bleibt
+    raum('1.01', 4.8, { boden: { bestand: 'alt', ziel: 'neu' }, decke: { bestand: 'putz', ziel: 'putz' } }, { zustand: 'bestand' }),   // Bad (gibt es im Bestand): neuer Boden, Decke bleibt
     raum('1.02', 3.9, { boden: { bestand: null, ziel: 'neu' }, decke: { bestand: null, ziel: 'putz' } }),      // Bad 2: nur geplant
     raum('1.03', 12, undefined, { boden: 'neu' }),                                                              // von früher: nur das Feld – zählt als neu
+    // der Zustand des Raums selbst (aus „gibt es“, 23.12.2026): Ein Raum, den es geplant nicht mehr gibt, verliert seinen Bestand;
+    // ein Raum, zu dem „gibt es“ nicht gesagt ist, zählt als neu – dort entfällt nichts
+    raum('1.04', 5, { boden: { bestand: 'alt', ziel: 'alt' }, decke: { bestand: 'putz', ziel: 'putz' } }, { zustand: 'abbruch' }),
+    raum('1.05', 2, { boden: { bestand: 'alt', ziel: 'neu' } }),
   ], (id) => ({ alt: 'Fliese im Mörtelbett', neu: 'Fliese auf Abdichtung', putz: 'Putz, Anstrich' })[id] ?? '');
   assert.deepEqual(soll.map((z) => [z.kennung, z.werte.zustand, z.werte.menge, z.werte.abmessung]), [
-    [`${RAUMBUCH}boden:alt:abbruch`, 'abbruch', 4.8, '1.01'],
-    [`${RAUMBUCH}boden:neu`, '', 20.7, '1.01, 1.02, 1.03'],
+    [`${RAUMBUCH}boden:alt:abbruch`, 'abbruch', 9.8, '1.01, 1.04'],
+    [`${RAUMBUCH}boden:neu`, '', 22.7, '1.01, 1.02, 1.03, 1.05'],
     [`${RAUMBUCH}decke:putz`, '', 3.9, '1.02'],
+    [`${RAUMBUCH}decke:putz:abbruch`, 'abbruch', 5, '1.04'],
     [`${RAUMBUCH}decke:putz:bestand`, 'bestand', 4.8, '1.01'],
   ]);
 });
@@ -67,7 +72,7 @@ test('Raumbuch je Zustand (Entscheidung 23.12.2026): was bleibt, ist Bestand; ge
 test('Wand gefliest und übrige Wand sind zwei Flächen (Entscheidung 23.12.2026): Fliesen bis 1,20 m – der Rest hat seinen eigenen Aufbau', () => {
   const bad = { nummer: '1.01', flaeche: 4.8, hoehe: 2.5, umfang: 10, fliesen: '120' };
   assert.deepEqual([raumFlaeche(bad, 'wand'), raumFlaeche(bad, 'wand_rest'), raumFlaeche({ ...bad, fliesen: '' }, 'wand_rest'), raumFlaeche({ ...bad, fliesen: 'spritz' }, 'wand_rest'), raumFlaeche({ ...bad, umfang: null }, 'wand_rest')], [12, 13, 0, 21, null]);
-  const soll = raumbuchBauteile([{ werte: bad, teile: { wand: { bestand: null, ziel: 'fliese' }, wand_rest: { bestand: 'putz', ziel: 'putz' } } },
+  const soll = raumbuchBauteile([{ werte: { ...bad, zustand: 'bestand' }, teile: { wand: { bestand: null, ziel: 'fliese' }, wand_rest: { bestand: 'putz', ziel: 'putz' } } },
     { werte: { ...bad, nummer: '1.02', fliesen: '' }, teile: { wand: { bestand: null, ziel: 'fliese' }, wand_rest: { bestand: null, ziel: 'putz' } } }], (id) => id);
   assert.deepEqual(soll.map((z) => [z.kennung, z.werte.name, z.werte.zustand, z.werte.menge, z.werte.abmessung]), [
     [`${RAUMBUCH}wand_rest:putz:bestand`, 'Wände, übrige: putz', 'bestand', 13, '1.01'],   // im ganz gefliesten Raum 1.02 gibt es keine übrige Wand

@@ -56,9 +56,12 @@ const ZUSTAND_KENNUNG: Record<string, string> = { '': '', bestand: ':bestand', a
 export function raumbuchBauteile(raeume: { werte: Werte; teile?: RaumTeile }[], aufbauName: (id: string) => string): SollZeile[] {
   const je = new Map<string, { teil: (typeof RAUMFLAECHEN)[number]; aufbau: string; zustand: string; menge: number; nummern: string[]; fehlt: number }>();
   for (const r of raeume) for (const t of RAUMFLAECHEN) {
-    const g = r.teile?.[t.teil];
-    const posten: [string, string][] = !g ? (r.werte[t.teil] ? [[String(r.werte[t.teil]), '']] : [])
-      : !g.ziel ? [] : !g.bestand ? [[g.ziel, '']] : g.bestand === g.ziel ? [[g.bestand, 'bestand']] : [[g.ziel, ''], [g.bestand, 'abbruch']];
+    // der Raum selbst (Feld „Zustand“, errechnet aus „gibt es“): Einen Raum, den es geplant nicht mehr gibt, verliert alles, was er im Bestand
+    // hat; ein neuer Raum (auch: einer, zu dem „gibt es“ nicht gesagt ist) hat keinen Bestand, der entfallen könnte
+    const g = r.teile?.[t.teil], raum = String(r.werte.zustand ?? '');
+    const posten: [string, string][] = !g ? (raum !== 'abbruch' && r.werte[t.teil] ? [[String(r.werte[t.teil]), '']] : [])
+      : raum === 'abbruch' ? (g.bestand ? [[g.bestand, 'abbruch']] : [])
+      : !g.ziel ? [] : !g.bestand || raum === '' ? [[g.ziel, '']] : g.bestand === g.ziel ? [[g.bestand, 'bestand']] : [[g.ziel, ''], [g.bestand, 'abbruch']];
     for (const [a, zustand] of posten) {
       const k = `${RAUMBUCH}${t.teil}:${a}${ZUSTAND_KENNUNG[zustand]}`;
       const e = je.get(k) ?? { teil: t, aufbau: a, zustand, menge: 0, nummern: [], fehlt: 0 };
