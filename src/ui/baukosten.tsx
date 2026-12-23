@@ -7,13 +7,13 @@ import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Feld, Wert } from '../kern/modell';
 import { heuteIso, datumText } from '../kern/datum';
 import { STUFEN } from '../module/baukosten/beipackzettel';
-import { ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, rechnen, standGeaendert, standLesen, type Ansatz, type Basiszeile, type Einstellungen, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
+import { ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, postenAus, rechnen, standGeaendert, standLesen, type Ansatz, type Basiszeile, type Einstellungen, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
 import { teileLesen } from '../module/gebaeudemodell/baukasten';
 import { reichtFuer } from '../module/gebaeudemodell/hausregeln';
 import { ausKostenliste, mitZuschlaegen, vergleichswerte } from '../module/baukosten/kennwerte';
 import { indexHeute, indexZu } from '../module/kataloge/umrechnung';
 import { bgfVon, rahmenVon } from './kostenrahmen';
-import { leistungAlsPosten, lvAbgleichen, modellBauteile, modellPosten, modellVersion, type LvQuelle } from './lvquelle';
+import { lvAbgleichen, modellBauteile, modellPosten, modellVersion, type LvQuelle } from './lvquelle';
 import { Unterliste } from './baukasten/unterliste';
 import { Planung } from './planung';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -418,7 +418,7 @@ export const kostenVersionen = (projekt: string) => lebende('version').filter((v
 export function kostenQuelle(d: ReturnType<typeof datenVon>, kgs: () => Set<string>, gliederung: () => LvGliederung = () => GLIEDERUNG_AB_WERK): LvQuelle & { alle: () => Set<string> } {
   const bauteile = () => {
     const zeilen = new Map(d.ergebnis().zeilen.filter((z) => kgs().has(kg2(z.kg))).map((z) => [z.schluessel, z]));
-    return [...lebende('bauteil'), ...lebende('leistung').map(leistungAlsPosten)].filter((b) => zeilen.has(b.id)).map((b) => ({ ...b, werte: { ...b.werte, menge: zeilen.get(b.id)!.menge } }));
+    return postenAus(lebende('bauteil'), lebende('leistung')).filter((b) => zeilen.has(b.id)).map((b) => ({ ...b, werte: { ...b.werte, menge: zeilen.get(b.id)!.menge } }));
   };
   const codes = () => modellCodes(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'));
   const plan = () => bauteileInsLv(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'), sicht.kostengruppe ?? {}, positionenZu(codes()), (w) => katalogPreis(w, 'ep_mittel', projektId() || undefined), gliederung());

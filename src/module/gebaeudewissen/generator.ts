@@ -5,8 +5,9 @@
 //
 // Die Zeilen folgen der Gliederung, die das Gebäudemodell und die DIN 276 schon haben – eine Zeile je Kostengruppe:
 //   · das Bauteil im Bestand (kostet nichts), mit dem Aufbau, wie er heute ist;
-//   · was neu dazukommt (z. B. das WDVS, KG 335), mit dem Aufbau danach: Er trägt alle Schichten – für den U-Wert –, Positionen aber
-//     nur an den neuen (wie beim Dach „ein Aufbau“: die Kosten bleiben, wo sie hingehören);
+//   · das Bauteil, wie es geplant ist, mit dem Aufbau danach: Er trägt alle Schichten – für den U-Wert –, Positionen aber nur an den neuen.
+//     Was dafür zu tun ist, steht als Leistung „herstellen“ an diesem Bauteil (z. B. das WDVS, KG 335): Die Kostengruppe gehört zur
+//     Leistung, nicht zum Bauteil (Plan-Dokument, Punkt 21) – eine Wand reicht über mehrere Kostengruppen;
 // Was kein körperlicher Teil des Hauses ist, steht als Leistung (Plan-Dokument, Punkte 9, 21, 29 – gebaut 23.12.2026), mit dem Bauteil,
 // aus dem die Menge kommt, dem Rechenweg und ihrer Kostengruppe:
 //   · was zurückgebaut wird (KG 394), je Wand, mit den Rückbau-Positionen der Schichten, die gehen;
@@ -59,6 +60,9 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   const aufbauten: SollAufbau[] = [], bauteile: SollBauteil[] = [], leistungen: SollLeistung[] = [];
   const de = (x: number) => rund(x).toLocaleString('de-DE');
   const leistung = (kennung: string, aufbau: string | null, kg: string | null, bauteil: string | null, werte: Werte) => leistungen.push({ kennung, aufbau, kg, bauteil, werte: { ...werte, gebaeude } });
+  /** Was an einem geplanten Bauteil herzustellen ist: die Positionen seines Aufbaus (sie stehen nur an den neuen Schichten), über seine Fläche. */
+  const herstellen = (kennung: string, aufbau: string, kg: string, bauteil: string, name: string, teil: string, flaeche: number, woher: string) =>
+    leistung(kennung, aufbau, kg, bauteil, { name: `${name} – herstellen`, art: 'herstellen', teil, menge: rund(flaeche), einheit: 'm2', rechenweg: `Fläche von „${woher}“: ${de(flaeche)} m²` });
   // die Kennung gilt innerhalb des Gebäudes: „dach“ oder „wand.eg“ gibt es je Gebäude einmal – zu welchem die Zeile gehört, sagt ihr Feld „gebaeude“
   const k = (...teile: string[]) => `${GW}${teile.join(':')}`;
   const bauteil = (kennung: string, aufbau: string | null, kg: string | null, werte: Werte) => bauteile.push({ kennung, aufbau, kg, werte: { ...werte, gebaeude } });
@@ -79,14 +83,15 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
       const neuName = (neu.find((l) => l.stoff) ?? neu[0])?.name ?? 'geplant', plan = planWaende.get(w.element);
       if (plan?.length) {   // die Wände stehen schon da: das Geplante und der Rückbau je Wand aus dem Plan, mit ihrer Fläche
         for (const pw of plan) {
-          if (geaendert) bauteile.push({ kennung: k(w.element, 'ziel', pw.id), aufbau: kZiel, kg: '335', ersetzt: pw.id, werte: { ...kopf, menge: rund(pw.flaeche), name: `${pw.name || w.name}: ${neuName}`, zustand: '', gebaeude } });
+          if (geaendert) { bauteile.push({ kennung: k(w.element, 'ziel', pw.id), aufbau: kZiel, kg: null, ersetzt: pw.id, werte: { ...kopf, menge: rund(pw.flaeche), name: `${pw.name || w.name}: ${neuName}`, zustand: '', gebaeude } });
+            herstellen(k(w.element, 'herstellen', pw.id), kZiel, '335', k(w.element, 'ziel', pw.id), `${pw.name || w.name}: ${neuName}`, 'aussenwand', pw.flaeche, pw.name || w.name); }
           if (ab.length) leistungen.push({ kennung: k(w.element, 'rueckbau', pw.id), aufbau: kRueckbau, kg: '394', bauteil: null, bauteilId: pw.id,
             werte: { name: `${pw.name || w.name}: Rückbau`, art: 'rueckbau', teil: 'aussenwand', menge: rund(pw.flaeche), einheit: 'm2', rechenweg: `Fläche von „${pw.name || w.name}“ aus dem Plan: ${de(pw.flaeche)} m²`, gebaeude } });
         }
         continue;
       }
       bauteil(k(w.element, 'bestand'), kBestand, null, { ...kopf, name: w.name, zustand: 'bestand' });
-      if (geaendert) bauteil(k(w.element, 'ziel'), kZiel, '335', { ...kopf, name: `${w.name}: ${neuName}`, zustand: '' });
+      if (geaendert) { bauteil(k(w.element, 'ziel'), kZiel, null, { ...kopf, name: `${w.name}: ${neuName}`, zustand: '' }); herstellen(k(w.element, 'herstellen'), kZiel, '335', k(w.element, 'ziel'), `${w.name}: ${neuName}`, 'aussenwand', w.flaeche, w.name); }
       if (ab.length) leistung(k(w.element, 'rueckbau'), kRueckbau, '394', k(w.element, 'bestand'), { name: `${w.name}: Rückbau`, art: 'rueckbau', teil: 'aussenwand', menge: rund(w.flaeche), einheit: 'm2', rechenweg: `Fläche von „${w.name}“: ${de(w.flaeche)} m²` });
     }
     // Gerüst und Fensterbänke: über alle Wände zusammen, mit ihrer Position
@@ -108,7 +113,8 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     if (teile.length) {
       const name = dach ? `Dach dämmen: ${b.verfahren === 'innen' ? 'von innen, zwischen den Sparren' : 'von außen, auf den Sparren'}` : `Oberste Geschossdecke dämmen: ${teile[0]!.preis.kurz}`;
       aufbau(k(b.element, 'ziel'), { name, art, einheit: 'm2' }, positionsZeilen(teile, b.flaeche));
-      bauteil(k(b.element, 'ziel'), k(b.element, 'ziel'), dach ? '363' : '353', { ...kopf, name, zustand: '' });
+      bauteil(k(b.element, 'ziel'), k(b.element, 'ziel'), null, { ...kopf, name, zustand: '' });
+      herstellen(k(b.element, 'herstellen'), k(b.element, 'ziel'), dach ? '363' : '353', k(b.element, 'ziel'), name, 'dach', b.flaeche, b.name);
     }
     if (fang.length) {
       const menge = fang.reduce((s, t) => s + t.menge, 0);

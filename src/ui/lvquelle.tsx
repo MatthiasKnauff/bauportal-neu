@@ -8,6 +8,7 @@ import { lvZeilen, maskeLesen, nummerieren, type LvZeile } from '../module/ava/l
 import { istHinweis } from '../kern/lvarten';
 import { abgleichen, quelleVon, skizzeFuer, skizzeWerte, standVon, teilplan, type Abgleich, type LvZeilePlan } from '../module/ava/lvplan';
 import { MODELL, bauteileInsLv, modellCodes, gliederungLesen } from '../module/ava/modellplan';
+import { postenAus } from '../module/baukosten/rechnen';
 import { positionenGeholt, positionenZu } from './positionen';
 import { gattungVon, insLvArt, quellenId, tuerenInsLv, type Gattung } from '../module/ava/tueren';
 import type { Gebaeudedaten } from '../module/ava/fensterzubehoer';
@@ -38,13 +39,11 @@ export function modellBauteile(projekt: string): Zeile[] {
   const version = modellVersion(projekt);
   return lebende('bauteil').filter((b) => b.werte.projekt === projekt && (!version || b.werte.version === version.id));
 }
-/** Eine Leistung (Rückbau, Gerüst, Arbeit ohne Bauteil) in der Gestalt, in der Kosten und Ausschreibung rechnen: Menge, Einheit, Aufbau mit
- *  seinen Positionen, Kostengruppe – wie ein Bauteil (Plan-Dokument: „Kosten, Ausschreibung und Termine lesen die Leistungen“). */
-export const leistungAlsPosten = (l: Zeile): Zeile => ({ ...l, werte: { ...l.werte, art: 'sonstiges', zustand: l.werte.art === 'rueckbau' ? 'abbruch' : '' } });
 /** Bauteile und Leistungen der gewählten (sonst gültigen) Version – was Kosten und Ausschreibung aus dem Gebäudemodell lesen. */
 export function modellPosten(projekt: string): Zeile[] {
   const version = modellVersion(projekt);
-  return [...modellBauteile(projekt), ...lebende('leistung').filter((l) => l.werte.projekt === projekt && (!version || l.werte.version === version.id)).map(leistungAlsPosten)];
+  const leistungen = lebende('leistung').filter((l) => l.werte.projekt === projekt && (!version || l.werte.version === version.id));
+  return postenAus(modellBauteile(projekt), leistungen);
 }
 export const modellQuelle = (projekt: string): LvQuelle => ({
   id: MODELL, titel: 'dem Gebäudemodell', teil: true,
