@@ -895,7 +895,7 @@ export function Balkenplan(p: Mitte) {
               );
             }}</For>
             <For each={pfeilListe()}>{(a) => <g class="bzp-pfeil" data-id={a.id} classList={{ kritisch: kritisch() && a.kritisch, vor: a.zuMarkiert === 'vor', nach: a.zuMarkiert === 'nach' }} onContextMenu={(e) => linkMenue(e, a.id)}>
-              <path d={a.d} /><path d={a.links ? `M${a.x2},${a.yb} l-7,-4.5 v9 z` : `M${a.x2},${a.yb} l7,-4.5 v9 z`} class="bzp-spitze" />
+              <path d={a.d} /><path d={a.spitze} class="bzp-spitze" />
             </g>}</For>
             {/* Vorschau beim Aufziehen: folgt der Maus (bei jeder Bewegung neu gerechnet, nicht nur beim ersten Schritt) */}
             <Show when={ziehen()?.art === 'neu' && Math.abs(ziehen()!.dx) >= px()}>{(_) => { const f = () => { const g = ziehen(); return g ? aufgezogen(g) : { t0: achse().t0, t1: achse().t0 }; }; return <rect x={(f().t0 - achse().t0) * px()} y={(ziehen()?.y ?? 0) + 5} width={(f().t1 - f().t0 + 1) * px()} height={H() - 10} rx={3} class="bzp-aufziehen" />; }}</Show>

@@ -3115,7 +3115,20 @@ test('Bauzeitenplan: Änderung am Master in die Kopien (nur wo die Kopie noch wi
   const { pfeilWege } = await import('../src/module/bauzeitenplan/pfeile');
   const t = new Map([['a', { s: 0, f: 2, kritisch: true, abschnitte: [] }], ['b', { s: 2, f: 4, kritisch: true, abschnitte: [] }]]) as never;
   const p = pfeilWege([{ id: 'l', von: 'a', nach: 'b', art: 'ea', abstand: 0 }], t, new Map([['a', 0], ['b', 1]]), 'kritisch', null, { x: (w) => w * 10, xEnde: (_s, f) => f * 10, h: 30 });
-  assert.deepEqual(p, [{ id: 'l', d: 'M20,15 H26 V45 H14 L20,45', kritisch: true, x2: 20, yb: 45, links: true, zuMarkiert: '' }]);
+  // direkter Anschluss (der Nachfolger beginnt, wo der Vorgänger endet): Der Pfeil läuft auf der Zeilengrenze um den Balken herum und kommt
+  // von links an – nie durch den Balken des Nachfolgers (Meldung 22.12.2026; vorher lief er senkrecht durch den Balken und wieder zurück)
+  assert.deepEqual(p, [{ id: 'l', d: 'M20,15 H27 V30 H8.8 V45 H20', spitze: 'M20,45 l-7,-4.5 v9 z', kritisch: true, zuMarkiert: '' }]);
+  const weg = (art: string, ta: [number, number], tb: [number, number], za = 0, zb = 1) => { const x = pfeilWege([{ id: 'l', von: 'a', nach: 'b', art, abstand: 0 } as never],
+    new Map([['a', { s: ta[0], f: ta[1], kritisch: false, abschnitte: [] }], ['b', { s: tb[0], f: tb[1], kritisch: false, abschnitte: [] }]]) as never, new Map([['a', za], ['b', zb]]), 'alle', null, { x: (w) => w * 10, xEnde: (_s, f) => f * 10, h: 30 })[0]!; return [x.d, x.spitze]; };
+  // Ende–Anfang mit Luft: waagerecht hinüber und von oben in den Anfang des Balkens (bei einem Nachfolger darüber: von unten)
+  assert.deepEqual(weg('ea', [0, 2], [4, 8]), ['M20,15 H46 V35', 'M46,35 l-4.5,-7 h9 z']);
+  assert.deepEqual(weg('ea', [0, 2], [4, 8], 1, 0), ['M20,45 H46 V25', 'M46,25 l-4.5,7 h9 z']);
+  // der Nachfolger liegt davor (negativer Abstand): außen herum über die Zeilengrenze
+  assert.deepEqual(weg('ea', [3, 6], [1, 4]), ['M60,15 H67 V30 H-1.2 V45 H10', 'M10,45 l-7,-4.5 v9 z']);
+  // Anfang–Anfang links herum, Ende–Ende rechts herum, Anfang–Ende über die Zeilengrenze – die Spitze zeigt in den Balken
+  assert.deepEqual(weg('aa', [2, 5], [3, 6]), ['M20,15 H8.8 V45 H30', 'M30,45 l-7,-4.5 v9 z']);
+  assert.deepEqual(weg('ee', [2, 5], [3, 7]), ['M50,15 H81.2 V45 H70', 'M70,45 l7,-4.5 v9 z']);
+  assert.deepEqual(weg('ae', [5, 8], [1, 3]), ['M50,15 H43 V30 H41.2 V45 H30', 'M30,45 l7,-4.5 v9 z']);
   // zur gewählten Leistung: die Verknüpfung zu ihrem Vorgänger bzw. Nachfolger (wie bisher blau bzw. orange)
   const m = (id: string) => pfeilWege([{ id: 'l', von: 'a', nach: 'b', art: 'ea', abstand: 0 }], t, new Map([['a', 0], ['b', 1]]), 'alle', id, { x: (w) => w * 10, xEnde: (_s, f) => f * 10, h: 30 })[0]!.zuMarkiert;
   assert.equal(m('b'), 'vor'); assert.equal(m('a'), 'nach');

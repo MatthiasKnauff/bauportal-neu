@@ -466,7 +466,9 @@ button.haken.an { background: var(--akzent); border-color: var(--akzent); }
 .band-knopf .band-zeichen-text { font-size: calc(15 * var(--px)); line-height: calc(20 * var(--px)); color: var(--akzent); font-weight: 600; } .band-knopf .band-zeichen-text:not(:empty) { min-width: calc(20 * var(--px)); text-align: center; }
 .band-knopf:hover:not(:disabled) { background: var(--still); }
 .band-knopf:disabled { opacity: .35; cursor: default; }
-.band-knopf.an { background: var(--akzent-hell); } .band-knopf.an .zeichen { color: var(--akzent); }
+/* eingeschaltet: kräftiger Grund mit Rand (Werte wie im bisherigen Bauportal) – bleibt auch beim Darüberfahren stehen. Vorher: sehr heller
+   Grund, den das Darüberfahren ganz wegnahm (Meldung 22.12.2026: eingeschaltete Symbole im Terminplan schlecht zu erkennen). */
+.band-knopf.an, .band-knopf.an:hover:not(:disabled) { background: color-mix(in srgb, var(--akzent) 24%, var(--flaeche)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--akzent) 55%, var(--flaeche)); }
 .band-knopf.haupt .zeichen { color: var(--akzent); }
 .band-knopf.haupt .band-text { color: var(--akzent); font-weight: 600; }
 .band-mitte { flex: 1; min-width: calc(160 * var(--px)); overflow-x: clip; overflow-y: visible; } .band-mitte .menue-mitte { width: 100%; min-width: 0; }   /* gibt als Erstes Platz ab, schneidet seitlich ab statt zu überlappen (wie bisher) – nach unten bleibt frei: die Vorschläge der Suche klappen darunter auf */
