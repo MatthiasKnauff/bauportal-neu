@@ -25,12 +25,13 @@ export interface Bestandsschicht { id: string; name: string; eig?: string; eigDi
 export type Bestandsbauart = Bestandsschicht[];
 
 /** Eine Bauart aus dem Katalog für die Bauzeit eines Hauses: welche Optionen damals üblich waren, und der amtliche Pauschalwert dieser Zeit.
- *  Ohne Bauzeit gilt alles als üblich. Optionen ohne bekannte Schichtart oder ohne Baustoff und Pauschalwert lassen sich nicht rechnen und fehlen. */
+ *  Ohne Bauzeit gilt alles als üblich. Optionen ohne bekannte Schichtart, ohne Baustoff und Pauschalwert oder ohne Wert lassen sich nicht rechnen und fehlen
+ *  (ohne Wert lässt sich auch nichts über das Gebäude sagen: Die Möglichkeiten stehen als Annahmen am Gebäude). */
 export function bestandLesen(v: VorlageDaten, z?: Bauzeit | null): Bestandsbauart {
   const ue = UEBERGANG.wand!;
   return v.schichten.map((s, i) => ({ id: s.id ?? `s${i}`, name: s.name, ...(s.eig ? { eig: s.eig } : {}), ...(s.eigDicke ? { eigDicke: s.eigDicke } : {}),
     optionen: s.optionen.flatMap((o): Bestandsoption[] => {
-      if (!o.art || !(o.art in SCHICHTARTEN) || (!o.stoff && !o.u?.length)) return [];
+      if (!o.art || !(o.art in SCHICHTARTEN) || (!o.stoff && !o.u?.length) || !(o.w ?? o.k)) return [];
       const amtlich = o.u?.length ? (z ? o.u.filter(([ab]) => ab <= z.jahr).at(-1) : undefined)?.[1] ?? o.u[0]![1] : undefined;
       return [{ w: o.w ?? o.k, text: optionText(o), art: o.art as Schichtart, ...(o.stoff ? { stoff: o.stoff } : {}), d: o.d ?? 0,
         ...(!o.stoff && amtlich ? { r: Math.max(0, 1 / amtlich - ue.rsi - ue.rse) } : {}), ueblich: !z || !o.jahre || (o.jahre[0] <= z.bis && z.von <= o.jahre[1]),

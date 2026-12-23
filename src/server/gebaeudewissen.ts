@@ -6,10 +6,10 @@ import { randomUUID } from 'node:crypto';
 import { abgleich, type Vorhanden } from '../kern/abgleich';
 import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
-import { belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
+import { BIBLIOTHEK, aussagenAusZeilen, belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
 import { GW, sollAus } from '../module/gebaeudewissen/generator';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
-import { VARIANTEN, VORLAGE_RUECKBAU, VORLAGE_WDVS, bestandsaufbautenAus, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Katalogdaten } from '../module/gebaeudewissen/haus';
+import { VARIANTEN, VORLAGE_RUECKBAU, VORLAGE_WDVS, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Katalogdaten } from '../module/gebaeudewissen/haus';
 import { durchstich } from '../module/gebaeudewissen/wand';
 import { stoffAus } from '../module/waermeschutz/regeln';
 import type { Verbindung } from './db';
@@ -68,13 +68,20 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const lies = async (sql: string, werte: unknown[]) => (await c.query(sql, werte)).rows as Zeile[];
   // Aussagen, die für das ganze Gebäude gelten (ohne Träger) – die an einem einzelnen Bauteil oder Raum führt der Generator noch nicht
   const aussagen = await lies('select * from o_angabe where version = $1 and not geloescht and traeger is null', [version]);
-  const mitAngaben = [...new Set(aussagen.map((z) => String(z.gebaeude)))];
+  // ihre Belege – und die Belege, die das Programm im Projekt für die Bibliotheken führt (Annahmen, die es schon einmal geschrieben hat)
+  const belegZeilen = aussagen.length ? await lies('select * from o_beleg where not geloescht and (id = any($1) or (projekt = any($2) and kennung like $3))',
+    [[...new Set(aussagen.map((z) => z.beleg))], [...new Set(aussagen.map((z) => z.projekt))], BIBLIOTHEK + '%']) : [];
+  const belege = belegeAusZeilen(belegZeilen.map((z) => ({ id: String(z.id), werte: z as Werte })));
+  const bibliothek = new Map(belegZeilen.filter((z) => String(z.kennung ?? '').startsWith(BIBLIOTHEK)).map((z) => [`${String(z.projekt)}|${String(z.kennung)}`, String(z.id)]));
+  const jeGebaeude = new Map<string, { id: string; werte: Werte }[]>();
+  for (const z of aussagen) { const g = String(z.gebaeude), l = jeGebaeude.get(g); if (l) l.push({ id: String(z.id), werte: z as Werte }); else jeGebaeude.set(g, [{ id: String(z.id), werte: z as Werte }]); }
+  // „mit Angaben“: Jemand hat etwas zum Gebäude gesagt – die Annahmen, die das Programm selbst führt, zählen dafür nicht
+  const mitAngaben = [...jeGebaeude].filter(([, zeilen]) => eigeneZeilen(zeilen, belege).length).map(([g]) => g);
   const huellen = mitAngaben.length ? await lies('select id, projekt, to_jsonb(g) as gebaeude from o_gebaeude g where id = any($1) and version = $2 and not geloescht order by id', [mitAngaben, version]) : [];
   const istBauteile = await lies('select * from o_bauteil where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
   const istAufbauten = await lies('select * from o_aufbau where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
   if (!huellen.length && !istBauteile.length && !istAufbauten.length) return [];
   const istSchichten = istAufbauten.length ? await lies('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht', [istAufbauten.map((a) => a.id)]) : [];
-  const belege = belegeAusZeilen(huellen.length ? (await lies('select * from o_beleg where id = any($1) and not geloescht', [[...new Set(aussagen.map((z) => z.beleg))]])).map((z) => ({ id: String(z.id), werte: z as Werte })) : []);
   const kataloge = huellen.length ? await katalogdatenLesen(c) : null, kg = huellen.length ? await kostengruppen(c) : new Map<string, string>();
 
   const befehle: Befehl[] = [], zuletzt: Befehl[] = [];   // zuletzt: Aufbauten gehen erst, wenn kein Bauteil mehr auf sie zeigt
@@ -87,8 +94,27 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
 
   const leben = new Set(huellen.map((h) => String(h.id)));
   for (const h of huellen) {
-    const id = String(h.id), zeilen = aussagen.filter((z) => z.gebaeude === id).map((z) => ({ id: String(z.id), werte: z as Werte }));
-    const haus = hausAus(h.gebaeude as Werte, id, zeilen, belege), katalog = katalogAus(kataloge!.daten, gespeichertes(zeilen).zeit ?? null);
+    const id = String(h.id), zeilen = [...jeGebaeude.get(id)!], eigen = eigeneZeilen(zeilen, belege);
+    const katalog = katalogAus(kataloge!.daten, gespeichertes(eigen).zeit ?? null), bestandWand = katalog?.bestand.wand ?? null;
+    // Die Annahmen aus den Bibliotheken stehen als Aussagen am Gebäude (Entscheidung 38): Was für das Gebäude gerade folgt und noch nicht
+    // dasteht, kommt dazu – mit dem Beleg der Bibliothek. Nichts davon geht: Was nicht mehr folgt, bleibt daneben stehen und zählt nicht.
+    for (const gr of annahmenAus(h.gebaeude as Werte, id, eigen, bestandWand)) {
+      const schluessel = `${String(h.projekt)}|${gr.kennung}`;
+      let beleg = bibliothek.get(schluessel);
+      if (!beleg) {
+        beleg = randomUUID(); bibliothek.set(schluessel, beleg); belege.set(beleg, { stufe: gr.stufe, quelle: gr.quelle, kennung: gr.kennung });
+        const werte: Werte = { projekt: h.projekt as string, quelle: gr.quelle, methode: gr.methode, stufe: gr.stufe, kennung: gr.kennung };
+        befehle.push({ ...kopf, id: randomUUID(), objekt: 'beleg', art: 'anlegen', objektId: beleg, herkunftFelder: Object.keys(werte), werte });
+      }
+      const da = new Set(aussagenAusZeilen(zeilen.filter((z) => z.werte.beleg === beleg), belege).map(annahmeSchluessel));
+      for (const x of gr.aussagen) {
+        if (da.has(annahmeSchluessel(x))) continue;
+        const werte = annahmeWerte(id, x, beleg), neu = randomUUID();
+        befehle.push(anlegen('angabe', neu, h.projekt, werte));
+        zeilen.push({ id: neu, werte });
+      }
+    }
+    const haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bestandWand);
     const d = haus && katalog ? durchstich(haus.elemente, haus.aussagen, katalog, {}, 'kosten', VARIANTEN) : null;
     if (!d?.wahrscheinlichste || !katalog) continue;   // lässt sich gerade nicht rechnen: Was da ist, bleibt stehen
     const soll = sollAus(id, d.bauteile, { baustoffId: (kennung) => kataloge!.baustoffId.get(kennung) ?? null, lambda: (stoff) => katalog.stoffe[stoff]?.lambda ?? null });

@@ -113,17 +113,26 @@ export function prueffaelle(alle: Aussage[], zustand: Zustand = 'bestand'): { el
 }
 
 /** Was die Rechnung von einem Beleg braucht (Objekt „beleg“). */
-export interface BelegDaten { stufe: Stufe; quelle: string; vonKi?: boolean }
+export interface BelegDaten { stufe: Stufe; quelle: string; vonKi?: boolean; kennung?: string }
+/** So beginnt die Kennung eines Belegs, den das Programm für eine Bibliothek führt (Häufigkeiten, Katalog, Regel) – dahinter die Prüfsumme
+ *  ihres Inhalts. Ändert sich die Bibliothek, entsteht ein neuer Beleg; die Annahmen des alten bleiben daneben stehen (Entscheidung 38). */
+export const BIBLIOTHEK = 'bibliothek:';
 /** Die Belege eines Projekts für die Rechnung, aus ihren gespeicherten Zeilen – nach Kennung. */
 export function belegeAusZeilen(zeilen: Iterable<{ id: string; werte: Record<string, unknown> }>): Map<string, BelegDaten> {
   const je = new Map<string, BelegDaten>();
-  for (const { id, werte: w } of zeilen) if (['A', 'B', 'C', 'D'].includes(String(w.stufe))) je.set(id, { stufe: w.stufe as Stufe, quelle: String(w.quelle ?? ''), ...(w.von_ki === true ? { vonKi: true } : {}) });
+  for (const { id, werte: w } of zeilen) if (['A', 'B', 'C', 'D'].includes(String(w.stufe))) je.set(id, { stufe: w.stufe as Stufe, quelle: String(w.quelle ?? ''), ...(w.von_ki === true ? { vonKi: true } : {}), ...(typeof w.kennung === 'string' && w.kennung ? { kennung: w.kennung } : {}) });
   return je;
 }
 /** Woran eine gespeicherte Aussage hängt: an ihrem Träger (Schicht, Aufbau, Bauteil, Raum, Wohnung, Geschoss, Gebäudeteil) – sonst am Gebäude. */
 export const traegerVon = (w: Record<string, unknown>): string => String((typeof w.traeger === 'string' && w.traeger) || w.gebaeude || '');
 /** Die Bedingung einer Annahme, wie sie gespeichert ist: „wenn“ als Liste [[Eigenschaft, Wert] …] – und zurück. Unlesbares ist keine Bedingung. */
 export const wennText = (wenn: { eigenschaft: string; wert: Wert }[] | undefined): string => (wenn?.length ? JSON.stringify(wenn.map((b) => [b.eigenschaft, b.wert])) : '');
+/** Der Ersatzwert einer bedingten Annahme, wie er gespeichert ist: als JSON – so bleibt auch „leer“ ('') ein Wert, und kein Ersatzwert ist das leere Feld. */
+export const sonstText = (sonst: Wert | undefined): string => (sonst === undefined ? '' : JSON.stringify(sonst));
+function sonstAus(text: unknown): Wert | undefined {
+  if (typeof text !== 'string' || !text) return undefined;
+  try { const x = JSON.parse(text) as unknown; return typeof x === 'string' || typeof x === 'number' ? x : undefined; } catch { return undefined; }
+}
 function wennAus(text: unknown): { eigenschaft: string; wert: Wert }[] {
   if (typeof text !== 'string' || !text) return [];
   try { const l = JSON.parse(text) as unknown; return Array.isArray(l) ? l.flatMap((b) => (Array.isArray(b) && typeof b[0] === 'string' && ['string', 'number', 'boolean'].includes(typeof b[1]) ? [{ eigenschaft: b[0], wert: b[1] as Wert }] : [])) : []; }
@@ -137,7 +146,7 @@ export function aussagenAusZeilen(zeilen: { id: string; werte: Record<string, un
     const wert = typeof w.zahl === 'number' ? w.zahl : typeof w.wort === 'string' && w.wort !== '' ? w.wort : null;
     const beleg = belege.get(String(w.beleg ?? '')), element = traegerVon(w);
     if (wert == null || !element || !w.eigenschaft || !beleg) return [];
-    const wenn = wennAus(w.wenn), sonst = typeof w.sonst === 'string' && w.sonst !== '' ? (typeof wert === 'number' ? Number(w.sonst) : w.sonst) : undefined;
+    const wenn = wennAus(w.wenn), sonst = sonstAus(w.sonst);
     return [{ id, element, eigenschaft: String(w.eigenschaft), wert, stufe: beleg.stufe, quelle: beleg.quelle, beleg: String(w.beleg), zustand: String(w.zustand) in ZUSTAENDE ? (w.zustand as Zustand) : 'bestand',
       ...(typeof w.seit === 'number' ? { seit: w.seit } : {}), ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(wenn.length ? { wenn } : {}), ...(sonst !== undefined ? { sonst } : {}),
       ...(beleg.vonKi ? { vonKi: true } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];

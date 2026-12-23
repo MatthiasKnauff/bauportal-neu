@@ -9,7 +9,7 @@ import { uWert, type Schicht, type Stoff } from '../waermeschutz/physik';
 import { optionText, standardWahl, type Teil as Position, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { rueckbauAus, vergleicheLagen, type Bauteilvergleich } from './vergleich';
 import { geltung, NUR_WENN, type Aussage, type Stufe, type Wert } from './aussagen';
-import { bestandEigenschaften, komma, vorwissenBestand, wandUrsprung, type Bestandsbauart, type Wandlage } from './bestand';
+import { bestandEigenschaften, komma, wandUrsprung, type Bestandsbauart, type Wandlage } from './bestand';
 import { Netz, type Regel } from './netz';
 import { GEWERK } from './preisstreuung';
 import { dach, type Dachform } from './dach';
@@ -347,13 +347,11 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   const huelle = elemente.find((e) => e.art === 'huelle')!, waende = elemente.filter((e) => e.art === 'aussenwand' || e.art === 'dachwand'), decken = elemente.filter((e) => e.art === 'decke_oben'), daecher = elemente.filter((e) => e.art === 'dach');
   let offen: OffeneEigenschaft[] = [];
   const fest: Record<string, Wert> = {}, entscheidungen: OffeneEigenschaft[] = [], fehlt: string[] = [], stufen: Record<string, Stufe> = {}, quellen: Record<string, string> = {};
-  // der Kern liest den Bestand aus dem Katalog: Was in der Bauzeit üblich war, steht als Vorwissen neben den Aussagen zum Haus
-  const alle = waende.length ? [...aussagen, ...vorwissenBestand(huelle.id, k.bestand.wand)] : aussagen;
   /** Eine festgestellte Eigenschaft sagt etwas über die, an der ihre Möglichkeiten hängen: Bezug → Wert des Bezugs → Wahrscheinlichkeit des Festgestellten. */
   const rueckschluss: { bezug: string; je: Record<string, number> }[] = [];
   // die Aussagen einmal nach Element und Eigenschaft geordnet – jede Eigenschaft sieht dann nur ihre eigenen durch
   const jeEigenschaft = new Map<string, Aussage[]>();
-  for (const x of alle) { const s = `${x.element}\u0000${x.eigenschaft}`, liste = jeEigenschaft.get(s); if (liste) liste.push(x); else jeEigenschaft.set(s, [x]); }
+  for (const x of aussagen) { const s = `${x.element}\u0000${x.eigenschaft}`, liste = jeEigenschaft.get(s); if (liste) liste.push(x); else jeEigenschaft.set(s, [x]); }
   const nimm = (el: string, eig: string, zustand: 'bestand' | 'ziel', name: string) => {
     if (name in wahl) { fest[name] = wahl[name]!; return; }
     const dazu = jeEigenschaft.get(`${el}\u0000${eig}`) ?? [], g = geltung(dazu, el, eig, zustand);

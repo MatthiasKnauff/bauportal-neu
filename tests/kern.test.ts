@@ -5251,6 +5251,17 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     const dach = m.bauteile.find((b) => b.kennung === 'gw:dach:bestand')!;
     assert.deepEqual([dach.aufbau, woher(dach, 'aufbau'), woher(dach, 'menge'), woher(dach, 'kennung'), woher(dach, 'kostengruppe')], [null, 'gebaeudewissen', 'gebaeudewissen', 'gebaeudewissen', undefined]);
 
+    // die Annahmen aus den Bibliotheken stehen als Aussagen am Gebäude, jede Gruppe mit dem Beleg ihrer Bibliothek (Entscheidung 38): die Häufigkeiten
+    // der Bauzeit (Außenwand, Dach) und was der Katalog für die Bauzeit kennt. Drempelhöhe und Neigung hat jemand gesagt – dazu folgt keine Annahme.
+    const annahmen = async (ver = v) => (await db.query(`select a.id, a.eigenschaft, a.gewicht, a.traeger, a.beleg, b.kennung, b.stufe, b.methode, b.quelle from o_angabe a join o_beleg b on b.id = a.beleg
+      where a.version = $1 and not a.geloescht and b.kennung like 'bibliothek:%' order by a.id`, [ver])).rows as { id: string; eigenschaft: string; gewicht: number | null; traeger: string | null; beleg: string; kennung: string; stufe: string; methode: string; quelle: string }[];
+    const an1 = await annahmen();
+    assert.deepEqual([...new Set(an1.map((x) => `${x.stufe} ${x.methode}`))].sort(), ['C statistik', 'D annahme']);
+    assert.ok(an1.length > 10 && an1.every((x) => x.traeger === null) && !an1.some((x) => x.eigenschaft === 'drempel_m' || x.eigenschaft === 'dachneigung'));
+    assert.ok(Math.abs(an1.filter((x) => x.eigenschaft === 'bauart').reduce((summe, x) => summe + Number(x.gewicht), 0) - 1) < 1e-9);
+    assert.ok(an1.some((x) => x.eigenschaft === 'dach_gedaemmt') && an1.some((x) => x.stufe === 'D' && /Bestandsaufbauten/.test(x.quelle)));
+    assert.equal(new Set(an1.map((x) => x.beleg)).size, new Set(an1.map((x) => x.kennung)).size);   // je Bibliothek und Inhalt ein Beleg
+
     // 2) das Ziel: 16 cm auf die Wand, das Dach von außen – je Wand eine Zeile für das Neue (KG 335), Gerüst, Fensterbänke, Dach mit Fang
     const zielWand = aussage('daemmung_cm', 16, 'ziel'), zielDach = aussage('dach_verfahren', 'aussen', 'ziel');
     await tun(db, leitung, zielWand); await tun(db, leitung, zielDach);
@@ -5271,7 +5282,10 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
       const zeilen = (await db.query('select * from o_angabe where version = $1 and not geloescht', [ver])).rows.map((r) => ({ id: r.id as string, werte: r as Werte }));
       const belege = belegeAusZeilen((await db.query('select * from o_beleg where projekt = $1 and not geloescht', [p])).rows.map((r) => ({ id: r.id as string, werte: r as Werte })));
       const gw = (await db.query('select * from o_gebaeude where version = $1', [ver])).rows[0] as Werte;
-      const haus = hausAus(gw, String(gw.id), zeilen, belege)!, k = katalogAus({ positionen: positionenAus(positionen, heute), vorlagen, bestand: reich, baustoffe: stoffe as never }, bauzeit('1958–1968'))!;
+      const k = katalogAus({ positionen: positionenAus(positionen, heute), vorlagen, bestand: reich, baustoffe: stoffe as never }, bauzeit('1958–1968'))!;
+      // gerechnet wird mit dem, was gespeichert ist – auch die Annahmen aus den Bibliotheken stehen als Aussagen am Gebäude (der Server hat sie nachgeführt)
+      const haus = hausAus(gw, String(gw.id), zeilen.filter((z) => z.werte.gebaeude === gw.id && !z.werte.traeger), belege, k.bestand.wand)!;
+      assert.deepEqual(haus.fehlend, []);
       return durchstich(haus.elemente, haus.aussagen, k, {}, 'kosten', VARIANTEN).wahrscheinlichste!.kosten.mittel;
     };
     const soll = await gerechnet();
@@ -5287,6 +5301,21 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     const hand = () => m.bauteile.find((b) => b.kennung === vonHand.kennung)!;
     assert.deepEqual([Number(hand().menge), woher(hand(), 'menge'), woher(hand(), 'name')], [77, undefined, 'gebaeudewissen']);
 
+    // andere Bauzeit: Ihre Annahmen kommen daneben, die bisherigen bleiben stehen und zählen nicht mehr – nichts wird gelöscht.
+    // Zurück zur ersten Bauzeit gelten die alten wieder, und nichts entsteht neu; das Modell steht wie vorher.
+    assert.equal((await annahmen()).length, an1.length);                                // das Ziel und die Hand-Änderung haben an den Annahmen nichts geändert
+    const baujahrId = (await db.query("select id from o_angabe where version = $1 and eigenschaft = 'baujahr' and not geloescht", [v])).rows[0].id as string;
+    const stand = async () => JSON.stringify([(await gefuehrt()).bauteile.map((b) => [b.kennung, Number(b.menge), b.aufbau]), (await gefuehrt()).schichten.map((x) => [x.kennung, Number(x.dicke)])]);
+    const vorDemWechsel = await stand();
+    await tun(db, leitung, { objekt: 'angabe', art: 'aendern', objektId: baujahrId, werte: { wort: '1979–1983' } });
+    const an2 = await annahmen();
+    assert.ok(an2.length > an1.length && an1.every((x) => an2.some((y) => y.id === x.id)));
+    assert.ok(new Set(an2.map((x) => x.kennung)).size > new Set(an1.map((x) => x.kennung)).size);
+    await tun(db, leitung, { objekt: 'angabe', art: 'aendern', objektId: baujahrId, werte: { wort: '1958–1968' } });
+    assert.deepEqual((await annahmen()).map((x) => x.id), an2.map((x) => x.id));
+    assert.equal(await stand(), vorDemWechsel);
+    m = await gefuehrt();
+
     // 4) Kopie der Version: Alles Geführte wandert mit (auch die Menge von Hand), zeigt auf das Gebäude der Kopie und wird dort nicht noch einmal angelegt
     const v2 = randomUUID();
     await versionKopieren(db, register, leitung, { vorgang: randomUUID(), quelle: v, projekt: p, name: 'Variante', versionId: v2 });
@@ -5298,11 +5327,15 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     assert.deepEqual([Number(hand2.menge), woher(hand2, 'menge'), woher(hand2, 'name')], [77, undefined, 'gebaeudewissen']);
     // die Kopie legt die Zeilen an (ohne Herkunft) und setzt ihre Herkunft je Zeile mit einer Änderung – der Generator selbst hatte danach nichts zu tun
     assert.deepEqual([await befehle('bauteil', v2), await befehle('aufbau', v2), await befehle('aufbau_schicht', v2)], [{ aendern: kopie.bauteile.length }, { aendern: kopie.aufbauten.length }, { aendern: kopie.schichten.length }]);
+    // auch die Annahmen sind mitgewandert – mit denselben Belegen (die gehören zum Projekt, nicht zur Version); in der Kopie entsteht keine neu
+    const kopiert = await annahmen(v2);
+    assert.deepEqual([kopiert.length, [...new Set(kopiert.map((x) => x.beleg))].sort()], [an2.length, [...new Set(an2.map((x) => x.beleg))].sort()]);
     // in der Kopie weiterplanen: 20 cm dort, 18 cm bleiben im Original
     const zielWand2 = (await db.query("select id from o_angabe where version = $1 and eigenschaft = 'daemmung_cm' and zustand = 'ziel'", [v2])).rows[0].id as string;
     await tun(db, leitung, { objekt: 'angabe', art: 'aendern', objektId: zielWand2, werte: { zahl: 20 } });
     const dicke = async (ver: string) => { const x = await gefuehrt(ver), a = x.aufbauten.find((y) => y.kennung === 'gw:wand:ziel')!; return Number(x.schichten.find((y) => y.aufbau === a.id && y.kennung === 'wdvs:Dämmung')!.dicke); };
     assert.deepEqual([await dicke(v), await dicke(v2)], [18, 20]);
+    assert.equal((await annahmen(v2)).length, an2.length);
 
     // 5) lässt sich das Gebäude gerade nicht rechnen (die Größe fehlt), bleibt stehen, was da ist – bis es wieder geht
     await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { wohnflaeche: null } });

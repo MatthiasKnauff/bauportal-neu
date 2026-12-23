@@ -8,9 +8,9 @@ import { SEITEN } from '../../kern/massenmodell';
 import { alleCodes, vorlageLesen, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { schaetzen } from '../gebaeudemodell/schaetzung';
 import type { Stoff } from '../waermeschutz/physik';
-import { aussagenAusZeilen, type Aussage, type BelegDaten, type Stufe } from './aussagen';
-import { bestandLesen, type Bestandsbauart } from './bestand';
-import { bauzeit, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenObersteDecke, type Bauzeit, type Region } from './haeufigkeiten';
+import { BIBLIOTHEK, aussagenAusZeilen, sonstText, wennText, type Aussage, type BelegDaten, type Stufe } from './aussagen';
+import { bestandLesen, vorwissenBestand, type Bestandsbauart } from './bestand';
+import { QUELLE, bauzeit, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenObersteDecke, type Bauzeit, type Region } from './haeufigkeiten';
 import { STOFFE } from './stoffe';
 import type { Element, Katalog, Preis } from './wand';
 
@@ -102,20 +102,19 @@ export function gespeichertes(zeilen: { id: string; werte: Werte }[]) {
   return { eigene, wort, zeit: bauzeit(wort('baujahr')), region: (wort('landesteil') || 'nord') as Region };
 }
 
-export interface Haus { elemente: Element[]; aussagen: Aussage[] }
-/** Das Haus für die Rechnung: je oberirdischem Geschoss eine Außenwand, dazu – je nach Dach – die oberste Geschossdecke oder das ausgebaute
- *  Dach. Die Größe aus der Schätzung des Assistenten (Stufe C), Bauart und Dämmung aus den Häufigkeiten der Bauzeit, dazu alles, was als
- *  Angabe am Gebäude gespeichert ist (`zeilen`, mit ihren Belegen). `huelle`: woran die Angaben zur Hülle hängen – die Kennung des Gebäudes.
- *  null: Die Angaben zum Gebäude reichen für eine Schätzung nicht. */
-export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>): Haus | null {
+/** Die Aussagen, die jemand zum Gebäude gesagt hat – ohne die Annahmen, die das Programm aus den Bibliotheken führt. */
+export const eigeneZeilen = <Z extends { werte: Werte }>(zeilen: Z[], belege: Map<string, BelegDaten>): Z[] =>
+  zeilen.filter((z) => !belege.get(String(z.werte.beleg ?? ''))?.kennung?.startsWith(BIBLIOTHEK));
+
+/** Was die Rechnung vom Gebäude vorab braucht: die Schätzung der Größe, je oberirdischem Geschoss eine Wand, das Dach, Bauzeit und Landesteil.
+ *  `eigen`: die Aussagen, die jemand gesagt hat (ohne Annahmen). null: Die Angaben zum Gebäude reichen für eine Schätzung nicht. */
+function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[]) {
   const s = schaetzen(g);
   if ('fehlt' in s) return null;
-  const { eigene, zeit, region } = gespeichertes(zeilen), jahr = zeit?.jahr;
-  // je oberirdischem Geschoss eine Wand – Flächen aus der Schätzung des Assistenten (das Dachgeschoss zählt dort nur mit Giebel und Drempel)
-  const a = (el: string, eig: string, wert: string | number, stufe: Stufe, quelle: string, zustand: 'bestand' | 'ziel' = 'bestand'): Aussage => ({ id: `${el}.${eig}.${quelle}`, element: el, eigenschaft: eig, wert, stufe, quelle, zustand });
-  const schaetz = 'Schätzung aus den Angaben zum Gebäude', runde = (n: number) => Math.round(n * 10) / 10;
+  const { eigene, zeit, region } = gespeichertes(eigen);
   const form = String(g.dachform ?? ''), geneigt = g.dach_oben === 'ausgebaut' && ['sattel', 'walm', 'pult'].includes(form);
   const oberstes = Math.max(...s.geschosse.map((x) => x.ebene));
+  // je oberirdischem Geschoss eine Wand – Flächen aus der Schätzung des Assistenten (das Dachgeschoss zählt dort nur mit Giebel und Drempel)
   const waende = s.geschosse.filter((x) => x.ebene >= 0 && x.hoehe > 0).flatMap((x) => {
     const von = (art: string) => s.bauteile.filter((t) => t.art === art && t.geschoss === x.schluessel).reduce((m, t) => m + t.menge, 0);
     const netto = von('aussenwand'), fenster = von('fenster');
@@ -125,31 +124,102 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   // Hausmaße für das Dach: das Rechteck der Schätzung (Länge : Breite = 1,5 : 1) über dem größten Geschoss – der Giebel steht an der kurzen Seite
   const grund = Math.max(...s.geschosse.filter((x) => x.ebene >= 0).map((x) => x.flaeche)), hausBreite = Math.sqrt(grund / SEITEN), hausLaenge = hausBreite * SEITEN;
   // kaltes Dach: die oberste Geschossdecke ist die Grenze nach oben
-  const kalt = g.dach_oben === 'kalt';
+  return { eigene, jahr: zeit?.jahr, region, form, geneigt, kalt: g.dach_oben === 'kalt', waende, hausBreite, hausLaenge };
+}
+type Grundlagen = NonNullable<ReturnType<typeof grundlagen>>;
+
+/** Eine Gruppe von Annahmen aus einer Bibliothek (Häufigkeiten je Bauzeit, Übersicht, Regel, Katalog): ein Beleg und seine Aussagen. Die
+ *  Kennung des Belegs trägt die Prüfsumme des Inhalts – dieselbe Bibliothek mit demselben Inhalt ist derselbe Beleg, ein anderer Inhalt
+ *  (neuer Stand der Bibliothek, andere Baualtersklasse) ein neuer. */
+export interface Annahmen { kennung: string; quelle: string; methode: 'statistik' | 'annahme'; stufe: Stufe; aussagen: Aussage[] }
+/** Woran eine Annahme in ihrer Gruppe wiedererkannt wird: Eigenschaft, Wert, Zustand, Gewicht, Bedingung und Ersatzwert. */
+export const annahmeSchluessel = (x: Pick<Aussage, 'eigenschaft' | 'wert' | 'zustand' | 'gewicht' | 'wenn' | 'sonst'>): string =>
+  [x.eigenschaft, typeof x.wert, String(x.wert), x.zustand, x.gewicht == null ? '' : x.gewicht.toFixed(9), wennText(x.wenn), sonstText(x.sonst)].join('\u0001');
+/** Eine Annahme als gespeicherte Zeile (Objekt „angabe“): am Gebäude, ohne Träger, mit dem Beleg ihrer Bibliothek. */
+export const annahmeWerte = (gebaeude: string, x: Aussage, beleg: string): Werte => ({ gebaeude, eigenschaft: x.eigenschaft, ...(typeof x.wert === 'number' ? { zahl: x.wert } : { wort: String(x.wert) }),
+  zustand: x.zustand, ...(x.gewicht != null ? { gewicht: x.gewicht } : {}), wenn: wennText(x.wenn), sonst: sonstText(x.sonst), beleg });
+/** Prüfsumme eines Textes (zweimal FNV-1a mit verschiedenem Anfang, 64 Bit als 16 Zeichen) – dieselbe auf dem Gerät und am Server. */
+function pruefsumme(text: string): string {
+  let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+  for (let i = 0; i < text.length; i++) { const z = text.charCodeAt(i); a = Math.imul(a ^ z, 0x01000193); b = Math.imul(b ^ z, 0x85ebca6b); }
+  return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
+}
+const gruppe = (x: Pick<Aussage, 'stufe' | 'quelle'>) => `${x.stufe}\u0000${x.quelle}`;
+function gruppiert(annahmen: Aussage[]): Annahmen[] {
+  const je = new Map<string, Aussage[]>();
+  for (const x of annahmen) { const l = je.get(gruppe(x)); if (l) l.push(x); else je.set(gruppe(x), [x]); }
+  return [...je.values()].map((aussagen) => {
+    const { stufe, quelle } = aussagen[0]!;
+    return { kennung: BIBLIOTHEK + pruefsumme([stufe, quelle, ...aussagen.map(annahmeSchluessel).sort()].join('\u0002')), quelle, methode: quelle === QUELLE ? 'statistik' as const : 'annahme' as const, stufe, aussagen };
+  });
+}
+/** Die Annahmen aus den Bibliotheken, an ihrer Stelle in der Rechnung: zum Dach, zur Außenwand, zur obersten Geschossdecke, zum Bestand. */
+function annahmenJeTeil(l: Grundlagen, huelle: string, bestandWand: Record<string, Bestandsbauart> | null) {
+  const { eigene, jahr } = l;
+  return {
+    // Neigung und Drempelhöhe, solange niemand sie festgestellt hat – für die Drempelhöhe gibt es keine Statistik
+    dachform: l.geneigt ? [
+      ...(eigene('dachneigung') ? [] : [{ id: `${huelle}.dachneigung`, element: huelle, eigenschaft: 'dachneigung', wert: NEIGUNG[l.form]!, stufe: 'D' as const, quelle: 'übliche Neigung dieser Dachform', zustand: 'bestand' as const }]),
+      ...(eigene('drempel_m') || !jahr ? [] : vorwissenDrempel(huelle, jahr))] : [],
+    wand: jahr ? vorwissenAussenwand(huelle, jahr, l.region) : [],
+    dach: l.geneigt && jahr ? vorwissenDach(huelle, jahr) : [],
+    decke: l.kalt && jahr ? vorwissenObersteDecke(huelle, jahr) : [],
+    // was in der Bauzeit üblich war, aus dem Katalog „Bestandsaufbauten nach Baualter“
+    bestand: bestandWand ? vorwissenBestand(huelle, bestandWand) : [],
+  };
+}
+/** Die Annahmen, die aus den Bibliotheken für dieses Gebäude gerade folgen – je Bibliothek und Inhalt eine Gruppe mit ihrem Beleg. Der Server
+ *  führt sie als gespeicherte Aussagen am Gebäude nach (Entscheidung 38); gerechnet wird nur mit dem, was gespeichert ist.
+ *  `eigen`: die Aussagen, die jemand gesagt hat (eigeneZeilen); `bestandWand`: die Bestandsaufbauten der Bauzeit aus dem Katalog. */
+export function annahmenAus(g: Werte, huelle: string, eigen: { id: string; werte: Werte }[], bestandWand: Record<string, Bestandsbauart> | null): Annahmen[] {
+  const l = grundlagen(g, eigen);
+  return l ? gruppiert(Object.values(annahmenJeTeil(l, huelle, bestandWand)).flat()) : [];
+}
+
+export interface Haus { elemente: Element[]; aussagen: Aussage[]; /** Belege von Annahmen, die für dieses Gebäude gelten und noch nicht gespeichert sind (Kennungen) – der Server führt sie nach */ fehlend: string[] }
+/** Das Haus für die Rechnung: je oberirdischem Geschoss eine Außenwand, dazu – je nach Dach – die oberste Geschossdecke oder das ausgebaute
+ *  Dach. Die Größe aus der Schätzung des Assistenten (Stufe C), dazu alles, was als Aussage am Gebäude gespeichert ist (`zeilen`, mit ihren
+ *  Belegen): was jemand gesagt hat, und die Annahmen aus den Bibliotheken – von diesen nur die, die für das Gebäude gerade gelten
+ *  (annahmenAus); Annahmen einer anderen Bauzeit oder eines älteren Stands der Bibliothek stehen daneben und zählen nicht.
+ *  `huelle`: woran die Aussagen zur Hülle hängen – die Kennung des Gebäudes. null: Die Angaben zum Gebäude reichen für eine Schätzung nicht. */
+export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>, bestandWand: Record<string, Bestandsbauart> | null): Haus | null {
+  const eigen = eigeneZeilen(zeilen, belege), l = grundlagen(g, eigen);
+  if (!l) return null;
+  const { eigene, waende, geneigt, kalt, form, hausLaenge, hausBreite } = l;
+  const a = (el: string, eig: string, wert: string | number, stufe: Stufe, quelle: string, zustand: 'bestand' | 'ziel' = 'bestand'): Aussage => ({ id: `${el}.${eig}.${quelle}`, element: el, eigenschaft: eig, wert, stufe, quelle, zustand });
+  const schaetz = 'Schätzung aus den Angaben zum Gebäude', runde = (n: number) => Math.round(n * 10) / 10;
   const rechteck = 'Grundriss als Rechteck 1,5 : 1 angenommen';
+  // die Annahmen: in der Reihenfolge der Bibliothek, mit der gespeicherten Zeile und ihrem Beleg – was noch nicht gespeichert ist, fehlt
+  const teil = annahmenJeTeil(l, huelle, bestandWand), kennung = new Map(gruppiert(Object.values(teil).flat()).map((x) => [gruppe(x), x.kennung]));
+  const da = new Map<string, Aussage>(), fehlend = new Set<string>();
+  for (const x of aussagenAusZeilen(zeilen.filter((z) => !eigen.includes(z)), belege)) da.set(`${belege.get(x.beleg!)!.kennung}\u0002${annahmeSchluessel(x)}`, x);
+  const gespeichert = (annahmen: Aussage[]): Aussage[] => annahmen.flatMap((x) => {
+    const k = kennung.get(gruppe(x))!, zeile = da.get(`${k}\u0002${annahmeSchluessel(x)}`);
+    if (!zeile) fehlend.add(k);
+    return zeile ? [zeile] : [];
+  });
+  const aussagen: Aussage[] = [
+    ...waende.flatMap((w) => [
+      ...(w.dach ? [a(w.id, 'haus_laenge', runde(hausLaenge), 'C', rechteck), a(w.id, 'haus_breite', runde(hausBreite), 'C', rechteck)]
+        : [a(w.id, 'laenge', runde(w.brutto / w.hoehe), 'C', schaetz), a(w.id, 'hoehe', w.hoehe, 'C', schaetz)]),
+      a(w.id, 'oeffnungen_m2', runde(w.fenster), 'C', schaetz), a(w.id, 'fensterbank_m', runde(w.fenster / 1.3), 'C', 'Fensterfläche ÷ 1,30 m Höhe')]),
+    // Dach: Form aus den Angaben zum Gebäude
+    ...(geneigt ? [a(huelle, 'dachform', form, 'B', 'Angabe am Gebäude'), ...gespeichert(teil.dachform)] : []),
+    ...gespeichert(teil.wand),
+    ...aussagenAusZeilen(eigen, belege),
+    ...(eigene('daemmung_cm', 'ziel') ? [] : [a(huelle, 'daemmung_cm', 0, 'D', 'noch keine Maßnahme gewählt', 'ziel')]),
+    ...(geneigt ? [a('dach', 'haus_laenge', runde(hausLaenge), 'C', rechteck), a('dach', 'haus_breite', runde(hausBreite), 'C', rechteck),
+      ...gespeichert(teil.dach),
+      ...(eigene('dach_verfahren', 'ziel') ? [] : [a(huelle, 'dach_verfahren', 'keine', 'D', 'noch keine Maßnahme gewählt', 'ziel')])] : []),
+    ...(kalt ? [a('decke_oben', 'haus_laenge', runde(hausLaenge), 'C', rechteck), a('decke_oben', 'haus_breite', runde(hausBreite), 'C', rechteck),
+      ...gespeichert(teil.decke),
+      ...(eigene('ogd_daemmung_cm', 'ziel') ? [] : [a(huelle, 'ogd_daemmung_cm', 0, 'D', 'noch keine Maßnahme gewählt', 'ziel')])] : []),
+    ...gespeichert(teil.bestand),
+  ];
   return {
     elemente: [{ id: huelle, art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: w.dach ? 'dachwand' : 'aussenwand', teilVon: huelle, name: `Außenwand ${w.name}` })),
       ...(kalt ? [{ id: 'decke_oben', art: 'decke_oben' as const, teilVon: huelle, name: 'Oberste Geschossdecke' }] : []),
       ...(geneigt ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: 'Dach' }] : [])],
-    aussagen: [
-      ...waende.flatMap((w) => [
-        ...(w.dach ? [a(w.id, 'haus_laenge', runde(hausLaenge), 'C', rechteck), a(w.id, 'haus_breite', runde(hausBreite), 'C', rechteck)]
-          : [a(w.id, 'laenge', runde(w.brutto / w.hoehe), 'C', schaetz), a(w.id, 'hoehe', w.hoehe, 'C', schaetz)]),
-        a(w.id, 'oeffnungen_m2', runde(w.fenster), 'C', schaetz), a(w.id, 'fensterbank_m', runde(w.fenster / 1.3), 'C', 'Fensterfläche ÷ 1,30 m Höhe')]),
-      // Dach: Form aus den Angaben zum Gebäude; Neigung und Drempelhöhe, solange niemand sie festgestellt hat, als Annahme –
-      // für die Drempelhöhe gibt es keine Statistik, die vier Höhen gelten deshalb als gleich wahrscheinlich
-      ...(geneigt ? [a(huelle, 'dachform', form, 'B', 'Angabe am Gebäude'),
-        ...(eigene('dachneigung') ? [] : [a(huelle, 'dachneigung', NEIGUNG[form]!, 'D', 'übliche Neigung dieser Dachform')]),
-        ...(eigene('drempel_m') || !jahr ? [] : vorwissenDrempel(huelle, jahr))] : []),
-      ...(jahr ? vorwissenAussenwand(huelle, jahr, region) : []),
-      ...aussagenAusZeilen(zeilen, belege),
-      ...(eigene('daemmung_cm', 'ziel') ? [] : [a(huelle, 'daemmung_cm', 0, 'D', 'noch keine Maßnahme gewählt', 'ziel')]),
-      ...(geneigt ? [a('dach', 'haus_laenge', runde(hausLaenge), 'C', rechteck), a('dach', 'haus_breite', runde(hausBreite), 'C', rechteck),
-        ...(jahr ? vorwissenDach(huelle, jahr) : []),
-        ...(eigene('dach_verfahren', 'ziel') ? [] : [a(huelle, 'dach_verfahren', 'keine', 'D', 'noch keine Maßnahme gewählt', 'ziel')])] : []),
-      ...(kalt ? [a('decke_oben', 'haus_laenge', runde(hausLaenge), 'C', rechteck), a('decke_oben', 'haus_breite', runde(hausBreite), 'C', rechteck),
-        ...(jahr ? vorwissenObersteDecke(huelle, jahr) : []),
-        ...(eigene('ogd_daemmung_cm', 'ziel') ? [] : [a(huelle, 'ogd_daemmung_cm', 0, 'D', 'noch keine Maßnahme gewählt', 'ziel')])] : []),
-    ],
+    aussagen, fehlend: [...fehlend],
   };
 }

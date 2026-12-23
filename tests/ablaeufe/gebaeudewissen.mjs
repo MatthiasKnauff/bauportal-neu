@@ -70,8 +70,13 @@ await a.screenshot({ path: '/tmp/pruef/gebaeudewissen.png', fullPage: false });
 await a.waitForTimeout(1500);
 const o = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const hausId = (o.gebaeude ?? []).find((x) => x.werte.version === v.id && !x.geloescht)?.id;
-const meine = (o.angabe ?? []).filter((x) => !x.geloescht && x.werte.version === v.id), belege = (o.beleg ?? []).filter((x) => !x.geloescht && x.werte.projekt === p.id);
-const stufe = (x) => belege.find((b) => b.id === x.werte.beleg)?.werte.stufe;
+// die Belege, die das Programm für die Bibliotheken führt (Häufigkeiten der Bauzeit, Katalog), tragen eine Kennung „bibliothek:…“ – ihre Annahmen stehen als Aussagen daneben
+const alleBelege = (o.beleg ?? []).filter((x) => !x.geloescht && x.werte.projekt === p.id), bibliothek = new Set(alleBelege.filter((b) => String(b.werte.kennung ?? '').startsWith('bibliothek:')).map((b) => b.id));
+const amHaus = (o.angabe ?? []).filter((x) => !x.geloescht && x.werte.version === v.id), annahmen = amHaus.filter((x) => bibliothek.has(x.werte.beleg));
+const meine = amHaus.filter((x) => !bibliothek.has(x.werte.beleg)), belege = alleBelege.filter((b) => !bibliothek.has(b.id));
+const stufe = (x) => alleBelege.find((b) => b.id === x.werte.beleg)?.werte.stufe;
+ok(annahmen.length > 20 && annahmen.every((x) => x.werte.gebaeude === hausId && !x.werte.traeger && ['C', 'D'].includes(stufe(x))) && annahmen.some((x) => x.werte.eigenschaft === 'bauart' && Number(x.werte.gewicht) > 0),
+  `die Annahmen aus den Bibliotheken stehen als Aussagen am Gebäude, jede mit dem Beleg ihrer Bibliothek (${annahmen.length} Annahmen, ${bibliothek.size} Belege)`);
 ok(meine.length === 8 && meine.every((x) => x.werte.gebaeude === hausId && stufe(x)), `acht Angaben am Gebäude gespeichert, jede mit ihrem Beleg (${meine.length})`);
 ok(belege.length < meine.length && new Set(belege.map((b) => [b.werte.quelle, b.werte.methode, b.werte.stufe].join('|'))).size === belege.length, `ein Beleg je Quelle – mehrere Angaben zeigen auf denselben (${belege.length} Belege)`);
 ok(meine.some((x) => x.werte.eigenschaft === 'bauart' && x.werte.wort === 'einschalig' && stufe(x) === 'A') && meine.some((x) => x.werte.eigenschaft === 'daemmung_cm' && Number(x.werte.zahl) === 16 && x.werte.zustand === 'ziel'), 'Bauart (A) und Ziel-Dämmung stehen als Angaben da');
