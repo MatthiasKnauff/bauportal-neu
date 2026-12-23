@@ -6,6 +6,7 @@ import type { Werte } from '../kern/modell';
 import { ausVorlage, standardWahl, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { baustoffNachKennung } from './baukastenwahl';
 import { RAUMTEILE, vorschlag } from '../module/gebaeudemodell/raumbuch';
+import { belegVorgabe, belegWaehlen, eingabeFuerZustand } from './gebaeudeeingabe';
 import { ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -20,6 +21,8 @@ export async function vorlageHolen(code: string): Promise<Werte | null> {
 }
 
 export async function raumbuchVorschlaege(projekt: string, version: string): Promise<void> {
+  // Vorschläge sind Planung (Entscheidung von Matthias, 23.12.2026): Sie gelten für den geplanten Zustand – dafür muss der Beleg vorher gewählt sein
+  if (!belegVorgabe(projekt)) { belegWaehlen(projekt, () => void raumbuchVorschlaege(projekt, version)); return; }
   const raeume = lebende('raum').filter((z) => z.werte.version === version && RAUMTEILE.some((t) => !z.werte[t.teil]));
   if (!raeume.length) { hinweis('Alle Räume haben im Raumbuch schon Boden, Wand und Decke.'); return; }
   const befehle: Vorlage[] = [], aufbauVon = new Map<string, string>();
@@ -47,6 +50,6 @@ export async function raumbuchVorschlaege(projekt: string, version: string): Pro
   } catch { hinweis('Der Baukasten ließ sich nicht lesen – keine Verbindung zum Server?', { art: 'fehler' }); return; }
   const n = befehle.filter((b) => b.objekt === 'raum').length;
   if (!n) { hinweis('Im Baukasten des Büros fehlen die Vorlagen für die Vorschläge (Kostengruppen 345, 353, 354).'); return; }
-  ausfuehrenMehrere(befehle, 'Raumbuch: Vorschläge übernehmen');
-  hinweis(`Raumbuch: Vorschläge für ${n} ${n === 1 ? 'Raum' : 'Räume'} übernommen – die Bauteile (Böden, Wände, Decken) sind nachgeführt.`);
+  eingabeFuerZustand('ziel', () => ausfuehrenMehrere(befehle, 'Raumbuch: Vorschläge übernehmen'));
+  hinweis(`Raumbuch: Vorschläge für ${n} ${n === 1 ? 'Raum' : 'Räume'} übernommen (für den geplanten Zustand) – die Bauteile (Böden, Wände, Decken) sind nachgeführt.`);
 }

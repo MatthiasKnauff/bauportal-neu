@@ -859,6 +859,25 @@ test('Nach Raum: Flächen im Vergleich der Zustände (neu, bleibt, bisher – en
   assert.deepEqual(flaechenVon(alle, 'bad', 'bestand').map((f) => [f.titel, f.im, f.aufbau]), [['Boden', 'bleibt', 'alt'], ['Decke', 'bleibt', 'putz']]);
   // fertiggestellt erbt vom geplanten Zustand: alles bleibt
   assert.deepEqual(flaechenVon(alle, 'bad', 'fertig').map((f) => f.im), ['bleibt', 'bleibt', 'bleibt']);
-  assert.deepEqual([gruppeVon('vorlage', '353.09'), gruppeVon('vorlage', '345'), gruppeVon('vorlage', '354.01'), gruppeVon('vorlage', '344.02'), gruppeVon('vorlage', '412'), gruppeVon('position', '353'), gruppeVon('position', '444'), gruppeVon('position', '')],
-    ['boden', 'wand', 'decke', 'stueck', 'technik', 'stueck', 'technik', 'stueck']);
+  assert.deepEqual([gruppeVon('vorlage', '353.09'), gruppeVon('vorlage', '345'), gruppeVon('vorlage', '354.01'), gruppeVon('vorlage', '344.02'), gruppeVon('vorlage', '412'), gruppeVon('position', '353'), gruppeVon('position', '444'), gruppeVon('position', ''), gruppeVon('position', '461')],
+    ['boden', 'wand', 'decke', 'stueck', 'technik', 'stueck', 'technik', 'stueck', 'stueck']);
+  const { technikArt, kostengruppeNummer } = await import('../src/module/gebaeudemodell/beipackzettel');
+  assert.deepEqual([technikArt('412'), technikArt('421.01'), technikArt('431'), technikArt('444'), technikArt('451'), technikArt('353'), kostengruppeNummer('sanitaer', '', ''), kostengruppeNummer('elektro', '', '')], ['sanitaer', 'heizung', 'lueftung', 'elektro', 'elektro', null, '410', '440']);
+});
+
+test('Werte von früher (Altbestand): nur Werte von Hand ohne Aussage; mit festem Zustand gilt die Eingabe für diesen, nicht für den des Bausteins', async () => {
+  const { alsAussagen, werteVonFrueher } = await import('../src/module/gebaeudewissen/eingabe');
+  const { gebaeudemodell } = await import('../src/module/gebaeudemodell/beipackzettel');
+  const m = gebaeudemodell.objekte.find((o) => o.name === 'bauteil')!;
+  const z = (werte: Record<string, unknown>, herkunft?: Record<string, string>) => ({ id: 'w1', geloescht: false, werte, ...(herkunft ? { herkunft } : {}) }) as never;
+  // Menge von Hand, Lage aus dem Plan, Abmessung schon aus einer Aussage, Name ist kein errechnetes Feld
+  assert.deepEqual(werteVonFrueher(m, z({ name: 'Wand', menge: 12.5, lage: 'aussen', abmessung: '3 × 4', einheit: '' }, { lage: 'ifc', abmessung: 'aussage' })), { menge: 12.5 });
+  assert.equal(werteVonFrueher(m, z({ name: 'Wand', menge: 12.5 }, { menge: 'aussage' })), null);
+  assert.equal(werteVonFrueher(m, z({ kennung: 'gw:wand:bestand', menge: 5 })), null);
+  assert.equal(werteVonFrueher(m, z({ kennung: 'raumbuch:boden:a1', menge: 5 })), null);
+  // fester Zustand: Am Baustein ist schon etwas für den Bestand gesagt – die Eingabe gilt trotzdem für „geplant“
+  const bestand = { zeile: () => z({ projekt: 'p', version: 'v', name: 'Wand' }), aussagen: () => [{ id: 'a1', geloescht: false, werte: { traeger: 'w1', eigenschaft: 'lage', wort: 'aussen', zustand: 'bestand', beleg: 'ort' } }] as never[], beziehungen: () => [], quelle: () => '', neueKennung: () => 'neu1' };
+  const v = { objekt: 'bauteil', art: 'aendern' as const, objektId: 'w1', werte: { menge: 12.5 } };
+  assert.equal(alsAussagen(m, v, bestand, { beleg: 'alt', zustand: 'ziel' }).befehle[0]!.werte!.zustand, 'bestand');
+  assert.equal(alsAussagen(m, v, bestand, { beleg: 'alt', zustand: 'ziel', fest: true }).befehle[0]!.werte!.zustand, 'ziel');
 });

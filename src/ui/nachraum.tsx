@@ -8,6 +8,7 @@ import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
 import { flaechenVon, type Im } from '../module/gebaeudewissen/raumansicht';
+import { TECHNIK_ARTEN } from '../module/gebaeudemodell/beipackzettel';
 import { raumFlaeche } from '../module/gebaeudemodell/raumbuch';
 import type { Mitte } from './baukasten/anpassung';
 import { Klappe } from './baukasten/baum';
@@ -22,8 +23,8 @@ export const [raumBauteil, setRaumBauteil] = createSignal<string | null>(null);
 /** woraus die Fläche eines Teils gerechnet ist (module/gebaeudemodell/raumbuch.ts: Wand = Umfang × lichte Höhe) */
 const EINGAENGE: Record<string, string[]> = { boden: ['flaeche'], wand: ['umfang', 'hoehe'], decke: ['flaeche'] };
 const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch' };
-/** Technik (Kostengruppe 400 nach DIN 276) steht für sich, alles andere unter den Stückteilen. */
-const istTechnik = (b: Zeile) => String(sicht.kostengruppe?.[String(b.werte.kostengruppe ?? '')]?.werte.nummer ?? '').startsWith('4');
+/** Technik – Elektro, Sanitär, Heizung, Lüftung (Bauteilart) – steht für sich, alles andere unter den Stückteilen. */
+const istTechnik = (b: Zeile) => TECHNIK_ARTEN.includes(String(b.werte.art ?? ''));
 /** Der schwächste Beleg der Eingänge eines gerechneten Werts (Entscheidung zum Entwurf, 23.12.2026) – fehlt einem Eingang der Beleg: keiner. */
 function schwaechster(raum: Zeile, felder: string[]): { feld: string; beleg: string } | null {
   let aus: { feld: string; beleg: string; stufe: string } | null = null;
@@ -90,7 +91,7 @@ export function NachRaum(p: Mitte) {
                   <For each={stueck()}>{bauteilZeile}</For>
                 </tbody></Show>
                 <Show when={technik().length}><tbody>
-                  <tr class="nr-gruppe"><th colspan="4" scope="rowgroup">Technik am Raum <span class="still-text">· Kostengruppe 400</span></th></tr>
+                  <tr class="nr-gruppe"><th colspan="4" scope="rowgroup">Technik am Raum <span class="still-text">· Elektro, Sanitär, Heizung, Lüftung</span></th></tr>
                   <For each={technik()}>{bauteilZeile}</For>
                 </tbody></Show>
               </table>

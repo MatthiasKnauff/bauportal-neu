@@ -212,8 +212,15 @@ export const BAUTEILARTEN = [
   { wert: 'treppe', titel: 'Treppe' },
   // aus dem Raumbuch (je Raum Boden, Wand, Decke)
   { wert: 'bodenbelag', titel: 'Bodenbelag' }, { wert: 'wandbekleidung', titel: 'Wandbekleidung' }, { wert: 'deckenbekleidung', titel: 'Deckenbekleidung' },
+  // Technik (Entscheidung von Matthias, 23.12.2026; Konzept, technischer Generator: „Heizung, Lüftung, Warmwasser, Elektro, Sanitär“) – Stückteile,
+  // die zu einem Raum gehören (Steckdose, Waschtisch, Heizkörper, Lüfter)
+  { wert: 'elektro', titel: 'Elektro' }, { wert: 'sanitaer', titel: 'Sanitär' }, { wert: 'heizung', titel: 'Heizung' }, { wert: 'lueftung', titel: 'Lüftung' },
   { wert: 'sonstiges', titel: 'Sonstiges' },
 ];
+export const TECHNIK_ARTEN = ['elektro', 'sanitaer', 'heizung', 'lueftung'];
+/** Die Bauteilart der Technik, die zu einer Kostengruppe nach DIN 276 gehört (410 Abwasser, Wasser, Gas · 420 Wärme · 430 Raumluft · 440 Strom ·
+ *  450 Kommunikation) – null für alles andere. */
+export const technikArt = (kg: unknown): string | null => ({ 41: 'sanitaer', 42: 'heizung', 43: 'lueftung', 44: 'elektro', 45: 'elektro' } as Record<string, string>)[String(kg ?? '').slice(0, 2)] ?? null;
 const WAENDE = ['aussenwand', 'innenwand'];
 
 /**
@@ -233,6 +240,10 @@ export function kostengruppeNummer(art: unknown, lage: unknown, tragend: unknown
     case 'bodenbelag': return '353';
     case 'wandbekleidung': return '345';
     case 'deckenbekleidung': return '354';
+    case 'sanitaer': return '410';
+    case 'heizung': return '420';
+    case 'lueftung': return '430';
+    case 'elektro': return '440';
     default: return null;
   }
 }
@@ -310,7 +321,7 @@ export const bauteil: ObjektModell = {
     { name: 'bruestung', errechnet: true, titel: 'Brüstung in m', art: 'zahl', breite: 100, gruppe: 'Menge', spalte: true, wenn: { art: ['fenster'] } },
     // Entscheidung von Matthias zum Entwurf „Bad“, 23.12.2026 (C): Was im Raum steht oder hängt (Tür, Sanitärgegenstand, Steckdose, Heizkörper),
     // gehört zu seinem Raum – als Beziehung mit Beleg. Wände, Decken und Dach gehören zu keinem einzelnen Raum.
-    { name: 'raum', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Raum', art: 'verweis', ziel: 'raum', breite: 160, gruppe: 'Bauteil', spalte: true, wenn: { art: ['fenster', 'tuer', 'treppe', 'stuetze', 'sonstiges'] } },
+    { name: 'raum', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Raum', art: 'verweis', ziel: 'raum', breite: 160, gruppe: 'Bauteil', spalte: true, wenn: { art: ['fenster', 'tuer', 'treppe', 'stuetze', ...TECHNIK_ARTEN, 'sonstiges'] } },
     { name: 'aufbau', errechnet: { beziehung: 'hat_aufbau' }, titel: 'Aufbau', art: 'verweis', ziel: 'aufbau', nurWo: { ursprung: null }, inListe: true, breite: 240, gruppe: 'Aufbau' },
     // Preiszuschlag (21.12.2026, z. B. Denkmal +20 % auf Hülle und Fenster): die Kostenberechnung rechnet den Preis des Aufbaus × (1 + Zuschlag)
     { name: 'zuschlag', errechnet: true, titel: 'Preiszuschlag in %', art: 'zahl', breite: 90, gruppe: 'Aufbau' },

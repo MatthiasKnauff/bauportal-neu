@@ -1,6 +1,6 @@
 // Raumbuch (wie im bisherigen Bauportal): je Raum Boden, Wand und Decke – ein Aufbau des Gebäudemodells (Art Bodenbelag, Wandbekleidung,
-// Deckenbekleidung). Gleiche Aufbauten werden je eine Zeile der Bauteile („Böden: Estrich + Parkett“, Menge = Summe der Räume, die Räume in
-// der Abmessung); der Server führt diese Zeilen bei jeder Änderung eines Raums oder Aufbaus nach (Herkunft „raumbuch“).
+// Deckenbekleidung). Gleiche Aufbauten werden je Zustand eine Zeile der Bauteile („Böden: Estrich + Parkett“, Menge = Summe der Räume, die Räume in
+// der Abmessung; neu, Bestand, Abbruch getrennt); der Server führt diese Zeilen bei jeder Änderung eines Raums oder Aufbaus nach (Herkunft „raumbuch“).
 // Wand = Umfang × lichte Höhe; Fliesen nur bis 1,20 m oder im Spritzbereich (4 m²) nehmen davon den Anteil. Vorschlag nach Raumart (Name).
 // Reine Rechnung: Server, Oberfläche und Tests.
 import type { SollZeile } from '../../kern/abgleich';
@@ -41,22 +41,31 @@ export function raumFlaeche(r: Werte, teil: string): number | null {
   return wand;
 }
 
-/** Die Bauteile aus dem Raumbuch einer Version: je Teil und Aufbau eine Zeile. aufbauName: Name des Aufbaus. */
-export function raumbuchBauteile(raeume: { werte: Werte }[], aufbauName: (id: string) => string): SollZeile[] {
-  const je = new Map<string, { teil: (typeof RAUMTEILE)[number]; aufbau: string; menge: number; nummern: string[]; fehlt: number }>();
+/** Was für Boden, Wand oder Decke eines Raums im Bestand heute und im geplanten Zustand gilt (Kennung des Aufbaus) – aus den Beziehungen
+ *  „hat den Aufbau“ des Raums. Fehlt der Eintrag für einen Teil, ist dazu keine Beziehung gesagt: Dann zählt das Feld des Raums, als neu. */
+export type RaumTeile = Partial<Record<string, { bestand: string | null; ziel: string | null }>>;
+const ZUSTAND_KENNUNG: Record<string, string> = { '': '', bestand: ':bestand', abbruch: ':abbruch' };
+
+/** Die Bauteile aus dem Raumbuch einer Version: je Teil, Aufbau und Zustand eine Zeile (Entscheidung von Matthias, 23.12.2026) – was bleibt,
+ *  ist Bestand (kostet nichts); was geplant anders ist als im Bestand, ist neu, und der bisherige Aufbau ist Abbruch. aufbauName: Name des Aufbaus. */
+export function raumbuchBauteile(raeume: { werte: Werte; teile?: RaumTeile }[], aufbauName: (id: string) => string): SollZeile[] {
+  const je = new Map<string, { teil: (typeof RAUMTEILE)[number]; aufbau: string; zustand: string; menge: number; nummern: string[]; fehlt: number }>();
   for (const r of raeume) for (const t of RAUMTEILE) {
-    const a = r.werte[t.teil];
-    if (!a) continue;
-    const k = `${RAUMBUCH}${t.teil}:${String(a)}`;
-    const e = je.get(k) ?? { teil: t, aufbau: String(a), menge: 0, nummern: [], fehlt: 0 };
-    const f = raumFlaeche(r.werte, t.teil);
-    if (f == null) e.fehlt++; else e.menge += f;
-    e.nummern.push(String(r.werte.nummer || r.werte.name || 'Raum'));
-    je.set(k, e);
+    const g = r.teile?.[t.teil];
+    const posten: [string, string][] = !g ? (r.werte[t.teil] ? [[String(r.werte[t.teil]), '']] : [])
+      : !g.ziel ? [] : !g.bestand ? [[g.ziel, '']] : g.bestand === g.ziel ? [[g.bestand, 'bestand']] : [[g.ziel, ''], [g.bestand, 'abbruch']];
+    for (const [a, zustand] of posten) {
+      const k = `${RAUMBUCH}${t.teil}:${a}${ZUSTAND_KENNUNG[zustand]}`;
+      const e = je.get(k) ?? { teil: t, aufbau: a, zustand, menge: 0, nummern: [], fehlt: 0 };
+      const f = raumFlaeche(r.werte, t.teil);
+      if (f == null) e.fehlt++; else e.menge += f;
+      e.nummern.push(String(r.werte.nummer || r.werte.name || 'Raum'));
+      je.set(k, e);
+    }
   }
   return [...je.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([kennung, e]) => ({
     kennung,
-    werte: { name: `${e.teil.titel}: ${aufbauName(e.aufbau)}`, art: e.teil.art, lage: 'innen', menge: Math.round(e.menge * 100) / 100, einheit: 'm2', aufbau: e.aufbau,
+    werte: { name: `${e.teil.titel}: ${aufbauName(e.aufbau)}`, art: e.teil.art, lage: 'innen', zustand: e.zustand, menge: Math.round(e.menge * 100) / 100, einheit: 'm2', aufbau: e.aufbau,
       abmessung: e.nummern.sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).join(', ') + (e.fehlt ? ` (${e.fehlt} ohne ${e.teil.teil === 'wand' ? 'Umfang' : 'Fläche'})` : '') },
   }));
 }

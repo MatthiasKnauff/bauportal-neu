@@ -1,6 +1,7 @@
 // Ansicht „Nach Raum“ (Entscheidungen zum Entwurf „Bad“, 23.12.2026) – die reine Rechnung: was Boden, Wand und Decke eines Raums in einem
 // Zustand gegenüber dem Zustand davor sind, und in welche Gruppe ein Treffer aus Baukasten oder Positionen gehört. Oberfläche und Tests.
 import type { Werte } from '../../kern/modell';
+import { technikArt } from '../gebaeudemodell/beipackzettel';
 import { RAUMTEILE } from '../gebaeudemodell/raumbuch';
 import { ERBT_VON, geltung, type Aussage, type Zustand } from './aussagen';
 
@@ -23,8 +24,9 @@ export function flaechenVon(aussagen: Aussage[], raum: string, z: Zustand): Flae
 export type Gruppe = 'boden' | 'wand' | 'decke' | 'stueck' | 'technik';
 export const GRUPPE: Record<Gruppe, string> = { boden: 'Fläche mit Aufbau · Boden', wand: 'Fläche mit Aufbau · Wand', decke: 'Fläche mit Aufbau · Decke', stueck: 'Stückteil', technik: 'Technik am Raum' };
 export interface Treffer { quelle: 'vorlage' | 'position'; werte: Werte; gruppe: Gruppe; code: string; name: string; einheit: string }
-/** Die Gruppe eines Treffers aus seiner Kostengruppe (DIN 276) – bei Vorlagen 353 Boden, 345 Wand, 354 Decke; 400 Technik; sonst Stückteil. */
+/** Die Gruppe eines Treffers aus seiner Kostengruppe (DIN 276) – bei Vorlagen 353 Boden, 345 Wand, 354 Decke; Technik, wo es dafür eine
+ *  Bauteilart gibt (410–450); sonst Stückteil. */
 export function gruppeVon(quelle: 'vorlage' | 'position', kg: string): Gruppe {
   if (quelle === 'vorlage') { const t = RAUMTEILE.find((x) => kg.startsWith(x.kg)); if (t) return t.teil; }
-  return kg.startsWith('4') ? 'technik' : 'stueck';
+  return technikArt(kg) ? 'technik' : 'stueck';
 }

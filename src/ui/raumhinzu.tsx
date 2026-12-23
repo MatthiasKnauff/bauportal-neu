@@ -1,7 +1,7 @@
 // Gebäudemodell, Ansicht „Nach Raum“: „Hinzufügen“ – eine Eingabe für alles (Entscheidung von Matthias zum Entwurf „Bad“, 23.12.2026, E).
 // Gesucht wird im Baukasten und in der Positionsdatenbank; die Gruppe ergibt sich aus dem Treffer: eine Vorlage der Kostengruppen 353, 345,
-// 354 ist Boden, Wand oder Decke des Raums („hat den Aufbau“ mit Rolle), alles andere ein Stückteil, das zum Raum gehört (Kostengruppe 400:
-// Technik). Dazu Menge, Zustand und der Beleg („Woher weißt du das?“). Und „Wie ein anderer Raum …“: die Ausstattung eines schon erfassten
+// 354 ist Boden, Wand oder Decke des Raums („hat den Aufbau“ mit Rolle), alles andere ein Stückteil, das zum Raum gehört (Kostengruppe 410–450:
+// Technik mit ihrer Bauteilart Sanitär, Heizung, Lüftung, Elektro). Dazu Menge, Zustand und der Beleg („Woher weißt du das?“). Und „Wie ein anderer Raum …“: die Ausstattung eines schon erfassten
 // Raums übernehmen. Was hier entsteht, sind Aussagen und Beziehungen mit Beleg; die Felder errechnet das Programm.
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
@@ -10,6 +10,7 @@ import { mengeText } from '../kern/werttext';
 import { geltung, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { GRUPPE, gruppeVon, type Gruppe, type Treffer } from '../module/gebaeudewissen/raumansicht';
 import { ausVorlage, einheitBauteil, standardWahl, vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { technikArt } from '../module/gebaeudemodell/beipackzettel';
 import { RAUMTEILE } from '../module/gebaeudemodell/raumbuch';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
@@ -44,7 +45,7 @@ function flaecheSagen(raum: Zeile, teil: string, aufbau: string, zustand: Zustan
 }
 /** Ein Stückteil im Raum: das Bauteil mit Menge, Zustand und Aufbau – die Übersetzung der Eingabe macht daraus Aussagen und Beziehungen. */
 const stueckBefehl = (raum: Zeile, w: Werte): Vorlage => ({ objekt: 'bauteil', art: 'anlegen', objektId: neueKennung(),
-  werte: { projekt: raum.werte.projekt ?? null, version: raum.werte.version ?? null, art: 'sonstiges', raum: raum.id, geschoss: raum.werte.geschoss ?? null, ...w } });
+  werte: { projekt: raum.werte.projekt ?? null, version: raum.werte.version ?? null, raum: raum.id, geschoss: raum.werte.geschoss ?? null, ...w } });
 
 export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: string) => void }) {
   const projekt = String(p.raum.werte.projekt ?? ''), zus = { projekt: p.raum.werte.projekt ?? null, version: p.raum.werte.version ?? null };
@@ -86,7 +87,7 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
     }
     let neu: string | undefined;
     if (istFlaeche(t.gruppe)) befehle.push(flaecheSagen(p.raum, t.gruppe, aufbau, zustand(), b));
-    else { const s = stueckBefehl(p.raum, { name: t.name || t.code, menge: zahl, einheit: einheitBauteil(t.einheit), zustand: zustand() === 'bestand' ? 'bestand' : '', aufbau, kostengruppe: kostengruppe(String(t.werte.kg ?? '')) }); neu = s.objektId; befehle.push(s); }
+    else { const s = stueckBefehl(p.raum, { art: technikArt(String(t.werte.kg ?? '')) ?? 'sonstiges', name: t.name || t.code, menge: zahl, einheit: einheitBauteil(t.einheit), zustand: zustand() === 'bestand' ? 'bestand' : '', aufbau, kostengruppe: kostengruppe(String(t.werte.kg ?? '')) }); neu = s.objektId; befehle.push(s); }
     ausfuehrenMehrere(befehle, `${GRUPPE[t.gruppe]} in „${String(p.raum.werte.name ?? '')}“: ${t.name || t.code}`);
     p.onZu();
     if (neu) p.onBauteil?.(neu);

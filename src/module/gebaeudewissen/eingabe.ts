@@ -20,7 +20,9 @@ export interface Bestand {
   quelle(beleg: string): string;
   neueKennung(): string;
 }
-export interface Wahl { beleg: string; zustand: Zustand }
+/** `fest`: Der Zustand gilt ausdrücklich für diese Eingabe (z. B. Vorschläge des Raumbuchs: geplant; Werte von früher: je Projekt gewählt) –
+ *  sonst steht der Baustein in dem Zustand, in dem an ihm schon etwas gesagt ist. */
+export interface Wahl { beleg: string; zustand: Zustand; fest?: boolean }
 
 /** Die Felder eines Befehls, die eine Aussage oder Beziehung werden: alle errechneten – auch die Pflicht-Verbindungen (Raum im Geschoss,
  *  Schicht im Aufbau …, Punkt 42): Baustein und Beziehung gehen als ein Vorgang, geprüft wird an dessen Ende. */
@@ -32,6 +34,17 @@ export function istEingabe(m: ObjektModell | undefined, v: Vorlage, da: Zeile | 
   return !kennung.startsWith(GW) && !kennung.startsWith(RAUMBUCH);
 }
 const leer = (w: Wert | undefined) => w === null || w === undefined || w === '';
+/** Werte von früher (Altbestand, Entscheidung 43): die errechneten Felder eines Bausteins, in denen ein Wert von Hand steht, zu dem es noch
+ *  keine Aussage gibt (ohne Herkunft: nicht aus Plan, Schätzung, Katalog, und nicht schon aus einer Aussage) – null, wenn es keine gibt.
+ *  Zeilen, die das Programm führt, und Arbeitsstände im Wärmeschutz zählen nicht. */
+export function werteVonFrueher(m: ObjektModell, z: Zeile): Werte | null {
+  const kennung = String(z.werte.kennung ?? '');
+  if (z.geloescht || kennung.startsWith(GW) || kennung.startsWith(RAUMBUCH) || z.werte.ursprung) return null;
+  const aus: Werte = {};
+  for (const f of m.felder) { const w = z.werte[f.name];
+    if (f.errechnet && !leer(w) && !(f.art === 'ja_nein' && w === false) && !z.herkunft?.[f.name]) aus[f.name] = w!; }
+  return Object.keys(aus).length ? aus : null;
+}
 /** Der Wert eines Felds als Wert einer Aussage: eine Zahl – oder ein Wort (ja/nein, der Eintrag einer Auswahl, Text). */
 export const alsWert = (f: Feld, w: Wert): { zahl: number } | { wort: string } => (f.art === 'zahl' ? { zahl: Number(w) } : { wort: f.art === 'ja_nein' ? (w === true ? 'ja' : 'nein') : String(w) });
 
@@ -46,7 +59,7 @@ export function alsAussagen(m: ObjektModell, v: Vorlage, b: Bestand, wahl: Wahl)
   const zusammenhang: Werte = { projekt: (v.werte?.projekt ?? da?.werte.projekt ?? null) as Wert, version: (v.werte?.version ?? da?.werte.version ?? null) as Wert };
   const aussagen = v.art === 'aendern' ? b.aussagen(v.objektId) : [], beziehungen = v.art === 'aendern' ? b.beziehungen(v.objektId) : [];
   // der Zustand eines Bausteins ist sein eigener: Was an ihm schon gesagt ist, sagt, in welchem er steht – sonst der gewählte
-  const zustand = String(aussagen[0]?.werte.zustand ?? beziehungen[0]?.werte.zustand ?? wahl.zustand);
+  const zustand = wahl.fest ? wahl.zustand : String(aussagen[0]?.werte.zustand ?? beziehungen[0]?.werte.zustand ?? wahl.zustand);
   for (const f of felder) {
     const w = v.werte![f.name]!, alsBeziehung = typeof f.errechnet === 'object' ? f.errechnet : null;
     const alle = alsBeziehung

@@ -1,6 +1,6 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
-import { BelegVorgabe, Eigenschaftskarte, Zustandswahl, gewaehlterZustand, imZustand } from './gebaeudeeingabe';
+import { BelegVorgabe, Eigenschaftskarte, WerteVonFrueher, Zustandswahl, gewaehlterZustand, imZustand } from './gebaeudeeingabe';
 import { BaustoffVerwendung } from './baustoffverwendung';
 import { personenVon } from '../kern/personen';
 import { dateiZeigen } from './baukasten/ansehen';
@@ -890,7 +890,7 @@ function ModellWege(p: { projekt: string; version: string; klein?: boolean }): J
     <button type="button" class="knopf" classList={{ klein: p.klein }} onClick={() => ifcEinlesen(p.projekt, p.version)}>Plan einlesen (IFC) …</button>
   </div></Show>;
 }
-const UNTER_VERSION: Record<string, (projekt: string, version: string) => JSX.Element> = { gebaeudemodell: (projekt, version) => <><ModellWege klein projekt={projekt} version={version} /><Show when={darf('bauteil', 'schreiben')}><BelegVorgabe projekt={projekt} /></Show></> };
+const UNTER_VERSION: Record<string, (projekt: string, version: string) => JSX.Element> = { gebaeudemodell: (projekt, version) => <><ModellWege klein projekt={projekt} version={version} /><Show when={darf('bauteil', 'schreiben')}><BelegVorgabe projekt={projekt} /><WerteVonFrueher projekt={projekt} /></Show></> };
 
 function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   const m = modell(p.ansicht.objekt!);

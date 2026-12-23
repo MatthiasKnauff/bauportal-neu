@@ -107,5 +107,21 @@ ok(/A\s*Ortstermin 14\.12\./.test(await a.locator('.beleg-vorgabe').textContent(
   await a.getByRole('button', { name: 'Wieder', exact: true }).click(); await a.waitForTimeout(1200);
   l = await lage();
   ok(!l.r.geloescht && l.g?.werte.name === 'Keller' && l.r.werte.flaeche === 7.5 && !(await a.getByText(/Nicht gespeichert/).count()), 'Wieder: Raum mit Geschoss und Fläche ist zurück'); }
+// 8) Werte von früher (Altbestand): Die Bauteilart der Prüfwand steht noch ohne Beleg im Feld – der Hinweis links nennt es; im Fenster
+//    werden Beleg und Zustand gewählt, danach ist sie eine Aussage
+{ const knopf = a.locator('.alt-hinweis'); await knopf.waitFor();
+  ok(/\d+ Werte? von früher ohne Beleg/.test(await knopf.innerText()) && !(await teil()).herkunft?.art, 'Hinweis „Werte von früher ohne Beleg“; die Bauteilart der Prüfwand hat noch keinen Beleg – ' + await knopf.innerText());
+  await knopf.click();
+  const f = a.getByRole('dialog', { name: 'Werte von früher' });
+  await f.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(300);
+  ok(await f.isVisible() && !(await teil()).herkunft?.art, 'ohne gewählten Zustand wird nichts vergeben');
+  await f.getByRole('radio', { name: 'Bestand heute' }).click();
+  await f.getByRole('radio', { name: 'Neuer Beleg' }).click(); await f.getByLabel('Quelle').fill('Bestandsaufnahme 2025');
+  await f.getByRole('radio', { name: /^C –/ }).click();
+  await f.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(2500);
+  const o = await snap(), t = o.bauteil.find((x) => x.id === wand), b = o.beleg.find((x) => x.werte.quelle === 'Bestandsaufnahme 2025'), an = o.angabe.find((x) => !x.geloescht && x.werte.traeger === wand && x.werte.eigenschaft === 'art');
+  ok(b?.werte.stufe === 'C' && an?.werte.beleg === b.id && an.werte.zustand === 'bestand' && an.werte.wort === 'innenwand' && t.herkunft?.art === 'aussage' && t.beleg?.art === b.id && t.werte.art === 'innenwand', 'die Bauteilart steht als Aussage (C, Bestand heute) – das Feld ist daraus errechnet');
+  ok(await a.locator('.alt-hinweis').count() === 0 && !(await a.getByText(/Nicht gespeichert/).count()), 'der Hinweis ist weg, nichts wurde abgelehnt');
+  ok(/C\s*Grundriss EG, Index C|Grundriss EG, Index C/.test(await a.locator('.beleg-vorgabe').textContent()), '„Eingaben gelten als“ bleibt, wie es war'); }
 ok(fehler.length === 0, 'keine Fehler in der Seite' + (fehler.length ? ': ' + fehler[0] : ''));
 await br.close();

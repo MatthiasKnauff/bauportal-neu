@@ -43,6 +43,10 @@ await a.getByRole('radio', { name: 'Geplant' }).click(); await a.waitForTimeout(
 { const t = await zeilen();
   ok(/2\. OG · 4,8 m² · Höhe 2,6 m/.test(await raum.locator('.nr-kopf').innerText()), 'Kopf des Raums: Geschoss, Fläche, Höhe – ' + (await raum.locator('.nr-kopf').innerText()).replace(/\s+/g, ' '));
   ok(t.length === 3 && /^Boden neu 4,8 m² ?A Fliese auf Abdichtung, Zementestrich ?A$/.test(t[0]) && /^Boden, bisher entfällt 4,8 m² ?A Fliese im Mörtelbett ?A$/.test(t[1]) && /^Decke bleibt 4,8 m² ?A Putz, Anstrich ?A$/.test(t[2]), 'Geplant: Boden neu, Boden bisher entfällt, Decke bleibt – mit Menge und Belegstufe · ' + t.join(' | ')); }
+// 1b) die Sammelzeilen des Raumbuchs kennen den Zustand (Entscheidung 23.12.2026): alter Boden = Abbruch, neuer Boden = neu, Decke = Bestand
+{ const rb = (await snap()).bauteil.filter((x) => !x.geloescht && x.werte.version === v && String(x.werte.kennung ?? '').startsWith('raumbuch:')).map((x) => [x.werte.kennung, x.werte.zustand, x.werte.menge]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  ok(JSON.stringify(rb) === JSON.stringify([[`raumbuch:boden:${alt}:abbruch`, 'abbruch', 4.8], [`raumbuch:boden:${neu}`, '', 4.8], [`raumbuch:decke:${putz}:bestand`, 'bestand', 4.8]].sort((a, b) => String(a[0]).localeCompare(String(b[0])))),
+    'Raumbuch je Zustand: Boden alt = Abbruch, Boden neu = neu, Decke = Bestand – ' + JSON.stringify(rb.map((x) => [String(x[0]).split(':').filter((y) => y.length < 12).join(':'), x[1], x[2]]))); }
 // 2) Bestand heute: nur was da ist
 await a.getByRole('radio', { name: 'Bestand heute' }).click(); await a.waitForTimeout(300);
 { const t = await zeilen(); ok(t.length === 2 && /^Boden .*Fliese im Mörtelbett/.test(t[0]) && !/neu|entfällt/.test(t.join(' ')), 'Bestand heute: der alte Boden und die Decke · ' + t.join(' | ')); }
@@ -64,7 +68,7 @@ await a.locator('.menueleiste').getByRole('button', { name: 'Hinzufügen', exact
   ok(b && b.werte.raum === bad && b.herkunft?.raum === 'aussage' && bz.length === 1 && bz[0].werte.art === 'gehoert_zu', 'Waschtisch angelegt: „gehört zum Raum“ steht als Beziehung mit Beleg, das Feld ist daraus errechnet');
   ok(auf && /412\.07\.001/.test(String(auf.werte.teile)) && b.werte.menge === 1 && b.werte.einheit === 'stk', 'sein Aufbau trägt die Position aus der Positionsdatenbank; Menge 1 Stück');
   const t = await zeilen();
-  ok(t.some((x) => /^Waschtisch komplett.* neu 1 St ?A/.test(x)) && (o.kostengruppe?.length ? /Technik am Raum/i : /Stückteile/i).test(await raum.innerText()), 'der Waschtisch steht im Raum (mit dem Katalog der Kostengruppen unter „Technik am Raum“, ohne ihn unter „Stückteile“): neu, 1 St, Belegstufe · ' + t.join(' | '));
+  ok(t.some((x) => /^Waschtisch komplett.* neu 1 St ?A/.test(x)) && /Technik am Raum/i.test(await raum.innerText()) && b.werte.art === 'sanitaer', 'der Waschtisch steht im Raum unter „Technik am Raum“ (Bauteilart Sanitär): neu, 1 St, Belegstufe · ' + t.join(' | '));
   ok(/Waschtisch komplett/.test(await a.locator('.platz-rechts').innerText()), 'rechts steht die Karte des Bauteils'); }
 // 4b) „Wie ein anderer Raum …“: ein zweites Bad bekommt Boden, Decke und den Waschtisch des ersten – als eigene Aussagen
 { const bad2 = crypto.randomUUID();

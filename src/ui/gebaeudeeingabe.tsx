@@ -2,14 +2,14 @@
 // einem Baustein eingetragen wird, geht als Aussage mit Beleg an den Server – das Feld errechnet danach das Programm. Welcher Beleg gilt, ist
 // je Projekt gewählt („Eingaben gelten als …“); ist keiner gewählt, geht bei der ersten Eingabe die Karte „Woher weißt du das?“ auf.
 // Die Übersetzung selbst ist reine Rechnung (module/gebaeudewissen/eingabe.ts); hier hängt sie an den Stellschrauben des Abgleichs.
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { Eingabefehler, pruefeWerte, type Wert, type Werte } from '../kern/modell';
 import { ZUSTAENDE, aussagenAusZeilen, belegeAusZeilen, geltung, type Aussage, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen, darstellung } from '../module/gebaeudewissen/darstellung';
-import { alsAussagen, istEingabe } from '../module/gebaeudewissen/eingabe';
+import { alsAussagen, istEingabe, werteVonFrueher } from '../module/gebaeudewissen/eingabe';
 import { METHODEN, STUFEN } from '../module/gebaeudemodell/wissenmodell';
-import { ableitenMit, ausfuehren, ausfuehrenMehrere, eingabeUebersetzen, lebende, lebendeMit, sicht } from './unterbau/abgleich';
+import { ableitenMit, ausfuehren, ausfuehrenMehrere, eingabeUebersetzen, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { neueKennung, zustand } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
@@ -198,11 +198,64 @@ export function BelegVorgabe(p: { projekt: string }) {
   </div>;
 }
 export function BelegFrageFenster() { return <><Show when={frage()} keyed>{(f) => <Fenster projekt={f.projekt} danach={f.danach} />}</Show>
+  <Show when={altOffen()} keyed>{(projekt) => <AltFenster projekt={projekt} />}</Show>
   <Show when={aendern()} keyed>{(x) => <AendernFenster objekt={x.objekt} id={x.id} feld={x.feld} />}</Show></>; }
 
 // ---------- die Stellschrauben des Abgleichs ----------
 
 /** Einmal beim Start: Eingaben am Gebäudemodell werden Aussagen; die Anzeige folgt sofort. */
+// Eingaben, die ausdrücklich für einen Zustand gelten (Entscheidungen von Matthias, 23.12.2026: Vorschläge des Raumbuchs sind geplant; Werte
+// von früher gelten für den Zustand, der je Projekt gewählt wird) – nicht für den, in dem der Baustein schon steht
+let festerZustand: Zustand | null = null, festerBeleg: string | null = null;
+/** `tun` trägt ein (ausfuehren, ausfuehrenMehrere): Was dabei an Bausteinen gesagt wird, gilt für den Zustand z. Der Beleg muss gewählt sein. */
+export function eingabeFuerZustand(z: Zustand, tun: () => void, beleg: string | null = null): void {
+  const vor = [festerZustand, festerBeleg] as const; festerZustand = z; festerBeleg = beleg;
+  try { tun(); } finally { [festerZustand, festerBeleg] = vor; }
+}
+
+// ---------- Werte von früher (Altbestand, Entscheidungen 43 und 23.12.2026): je Projekt Belegstufe und Zustand wählen ----------
+const BAUSTEINE_MIT_WERTEN = ['gebaeudeteil', 'geschoss', 'zone', 'raum', 'bauteil', 'aufbau', 'aufbau_schicht'];
+/** Die Bausteine eines Projekts mit Werten von Hand, zu denen es noch keine Aussage gibt – als Befehle, die sie neu sagen. */
+function vonFrueher(projekt: string): { befehle: Vorlage[]; werte: number } {
+  const befehle: Vorlage[] = []; let werte = 0;
+  const arbeitsstand = new Set(lebendeMit('aufbau', 'projekt', projekt).filter((a) => a.werte.ursprung).map((a) => a.id));
+  for (const o of BAUSTEINE_MIT_WERTEN) { const m = modellVon(o); if (!m) continue;
+    for (const z of lebendeMit(o, 'projekt', projekt)) {
+      if (o === 'aufbau_schicht' && arbeitsstand.has(String(z.werte.aufbau ?? ''))) continue;
+      const w = werteVonFrueher(m, z); if (!w) continue;
+      befehle.push({ objekt: o, art: 'aendern', objektId: z.id, werte: w }); werte += Object.keys(w).length; } }
+  return { befehle, werte };
+}
+const [altOffen, setAltOffen] = createSignal<string | null>(null);
+/** Links unter der Version: der Hinweis auf Werte von früher – ein Klick öffnet die Wahl von Beleg und Zustand. */
+export function WerteVonFrueher(p: { projekt: string }) {
+  const n = createMemo(() => vonFrueher(p.projekt).werte);
+  return <Show when={n()}><button type="button" class="knopf klein alt-hinweis" title="Werte, die vor der Umstellung von Hand eingetragen wurden, haben noch keinen Beleg. Du wählst, als was sie gelten."
+    onClick={() => setAltOffen(p.projekt)}>{n().toLocaleString('de-DE')} {n() === 1 ? 'Wert' : 'Werte'} von früher ohne Beleg …</button></Show>;
+}
+function AltFenster(p: { projekt: string }) {
+  const w = belegWahl(p.projekt), zu = () => setAltOffen(null);
+  const [z, setZ] = createSignal<Zustand | null>(null);
+  const stand = vonFrueher(p.projekt);
+  const ok = () => {
+    const zustand = z(); if (!zustand) { hinweis('Bitte wählen, für welchen Zustand die Werte gelten.', { art: 'fehler' }); return; }
+    const beleg = w.fertig(); if (!beleg) return;
+    eingabeFuerZustand(zustand, () => ausfuehrenMehrere(stand.befehle, `Werte von früher: ${stand.werte} als Aussagen mit Beleg`), beleg);
+    zu(); hinweis(`${stand.werte.toLocaleString('de-DE')} Werte von früher stehen jetzt als Aussagen mit ihrem Beleg im Gebäudemodell.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+  };
+  return (
+    <Dialog titel="Werte von früher" onAbbrechen={zu} geaendert={() => !!z() || w.geaendert()}
+      knoepfe={<><button class="knopf" data-abbrechen onClick={zu}>Abbrechen</button><button class="knopf haupt" onClick={ok}>OK</button></>}>
+      <p class="still-text">In diesem Projekt stehen {stand.werte.toLocaleString('de-DE')} Werte an {stand.befehle.length.toLocaleString('de-DE')} Bausteinen, die vor der Umstellung von Hand eingetragen wurden – noch ohne Beleg. Sie werden zu Aussagen. Als was sie gelten, wählst du hier; nichts wird still vergeben. Werte aus einem Plan oder einer Schätzung bleiben, wie sie sind.</p>
+      <div class="rh-feld" role="radiogroup" aria-label="Gilt für den Zustand"><span>Gilt für den Zustand</span>
+        <span><For each={['bestand', 'ziel'] as Zustand[]}>{(x) =>
+          <button type="button" role="radio" class="chip" aria-checked={z() === x} classList={{ aktiv: z() === x }} onClick={() => setZ(x)}>{KURZ[x]}</button>}</For></span></div>
+      <h4 class="rh-gruppe">Woher stammen die Werte?</h4>
+      <w.Ansicht />
+    </Dialog>
+  );
+}
+
 export function gebaeudeeingabeStarten(): void {
   beiBelegstufe((z, feld) => eigenschaftZeigen(z.id, feld));
   eingabeUebersetzen((vs: Vorlage[], titel: string) => {
@@ -210,13 +263,13 @@ export function gebaeudeeingabeStarten(): void {
     const treffer = vs.filter((v) => istEingabe(modellVon(v.objekt), v, zeile(v)));
     if (!treffer.length) return vs;
     const projekt = String(treffer[0]!.werte?.projekt ?? zeile(treffer[0]!)?.werte.projekt ?? '');
-    const beleg = belegVorgabe(projekt);
+    const beleg = festerBeleg ?? belegVorgabe(projekt);
     if (!beleg) { belegWaehlen(projekt, () => ausfuehrenMehrere(vs, titel)); return null; }
     const hinweise: string[] = [];
     const aus = vs.flatMap((v) => {
       const m = modellVon(v.objekt);
       if (!istEingabe(m, v, zeile(v))) return [v];
-      const r = alsAussagen(m, v, { zeile: (o, id) => sicht[o]?.[id], aussagen: aussagenAn, beziehungen: beziehungenVon, quelle: (id) => String(sicht.beleg?.[id]?.werte.quelle ?? ''), neueKennung }, { beleg, zustand: gewaehlterZustand() });
+      const r = alsAussagen(m, v, { zeile: (o, id) => sicht[o]?.[id], aussagen: aussagenAn, beziehungen: beziehungenVon, quelle: (id) => String(sicht.beleg?.[id]?.werte.quelle ?? ''), neueKennung }, { beleg, zustand: festerZustand ?? gewaehlterZustand(), fest: !!festerZustand });
       hinweise.push(...r.hinweise);
       return r.befehle;
     });
