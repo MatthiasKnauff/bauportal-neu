@@ -233,7 +233,7 @@ function arbeitsstand(b: Zeile, a: Zeile) {
   const id = neueKennung();   // in der Version des Modells (Versionen gehören zu ihrem Bereich) – Liste und Auswahl im Modell zeigen sie nicht (ursprung)
   ausfuehrenMehrere([{ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { ...a.werte, ursprung: a.id } },
     ...schichtenVon(a.id).map((s) => ({ objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...s.werte, aufbau: id } })),
-    { objekt: 'ws_bauteil', art: 'aendern', objektId: b.id, werte: { aufbau: id } }], `Schichten von „${String(a.werte.name ?? '')}“ im Wärmeschutz ändern`);
+    { objekt: 'ws_bauteil', art: 'aendern', objektId: b.id, werte: { aufbau: id } }], `Schichten von „${String(a.werte.name ?? '')}“ im Wärmeschutz ändern`, true);   // Kopie mit ihren Werten – der Arbeitsstand ist noch nicht auf Aussagen umgestellt
 }
 /** ↩ (zurueck) bzw. verwerfen: das Bauteil zeigt wieder auf den Aufbau des Modells, die Kopie geht weg. */
 function arbeitsstandEnde(b: Zeile, k: Zeile, zurueck: boolean) {
@@ -247,7 +247,7 @@ function arbeitsstandEnde(b: Zeile, k: Zeile, zurueck: boolean) {
     alt.slice(neu.length).forEach((s) => befehle.push({ objekt: 'aufbau_schicht', art: 'loeschen', objektId: s.id }));
   }
   befehle.push({ objekt: 'ws_bauteil', art: 'aendern', objektId: b.id, werte: { aufbau: ur } }, ...neu.map((s) => ({ objekt: 'aufbau_schicht', art: 'loeschen' as const, objektId: s.id })), { objekt: 'aufbau', art: 'loeschen', objektId: k.id });
-  ausfuehrenMehrere(befehle, zurueck ? `Schichten von „${String(k.werte.name ?? '')}“ ins Gebäudemodell` : 'Arbeitsstand im Wärmeschutz verworfen');
+  ausfuehrenMehrere(befehle, zurueck ? `Schichten von „${String(k.werte.name ?? '')}“ ins Gebäudemodell` : 'Arbeitsstand im Wärmeschutz verworfen', true);
   if (zurueck) hinweis('Ins Gebäudemodell übernommen – Kosten und Ausschreibung rechnen jetzt damit.');
 }
 

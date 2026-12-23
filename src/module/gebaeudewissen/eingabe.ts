@@ -1,0 +1,74 @@
+// Eingabe von Hand ins Gebäudemodell (Entscheidung 37: „Jede Aussage über das Gebäude ist eine eigene Zeile – auch Werte von Hand“): Wer in
+// einer Liste oder Karte einen Wert eines Bausteins einträgt, sagt etwas über das Gebäude – mit dem Beleg, den er dafür gewählt hat. Aus dem
+// Befehl „Feld ändern“ werden hier die Aussagen und Beziehungen; das Feld selbst errechnet danach das Programm (darstellung.ts).
+// Entscheidungen von Matthias, 23.12.2026: Wer mit demselben Beleg korrigiert, ändert dieselbe Aussage. Wer einen Wert leert, entfernt nur
+// die Aussage des gewählten Belegs – sagt ein anderer Beleg noch etwas, gilt wieder der.
+// Reine Rechnung: läuft im Gerät (vor dem Senden) und in den Tests.
+import type { Vorlage, Zeile } from '../../kern/befehl';
+import type { Feld, ObjektModell, Wert, Werte } from '../../kern/modell';
+import type { Zustand } from './aussagen';
+import { GW } from './generator';
+import { RAUMBUCH } from '../gebaeudemodell/raumbuch';
+
+/** Was die Übersetzung vom Bestand wissen muss. */
+export interface Bestand {
+  zeile(objekt: string, id: string): Zeile | undefined;
+  /** die Aussagen, die an diesem Baustein hängen (nicht gelöscht) */
+  aussagen(traeger: string): Zeile[];
+  /** die Beziehungen, die von diesem Baustein ausgehen (nicht gelöscht) */
+  beziehungen(von: string): Zeile[];
+  quelle(beleg: string): string;
+  neueKennung(): string;
+}
+export interface Wahl { beleg: string; zustand: Zustand }
+
+/** Die Felder eines Befehls, die eine Aussage oder Beziehung werden: errechnete Felder – außer den Pflicht-Verbindungen (Raum im Geschoss …):
+ *  Die entstehen mit dem Baustein zusammen in einem Vorgang, das kann das Gerät noch nicht senden. */
+export const aussageFelder = (m: ObjektModell, werte: Werte | undefined): Feld[] => m.felder.filter((f) => f.errechnet && !f.pflicht && werte && f.name in werte);
+/** Betrifft der Befehl Felder, die als Aussage gesagt werden? Nur Eingaben von Hand (ohne Herkunft) an Bausteinen, die nicht das Programm führt. */
+export function istEingabe(m: ObjektModell | undefined, v: Vorlage, da: Zeile | undefined): m is ObjektModell {
+  if (!m || v.herkunft || v.beleg || (v.art !== 'anlegen' && v.art !== 'aendern') || !aussageFelder(m, v.werte).length) return false;
+  const kennung = String((v.art === 'anlegen' ? v.werte?.kennung : da?.werte.kennung) ?? '');
+  return !kennung.startsWith(GW) && !kennung.startsWith(RAUMBUCH);
+}
+const leer = (w: Wert | undefined) => w === null || w === undefined || w === '';
+/** Der Wert eines Felds als Wert einer Aussage: eine Zahl – oder ein Wort (ja/nein, der Eintrag einer Auswahl, Text). */
+const alsWert = (f: Feld, w: Wert): { zahl: number } | { wort: string } => (f.art === 'zahl' ? { zahl: Number(w) } : { wort: f.art === 'ja_nein' ? (w === true ? 'ja' : 'nein') : String(w) });
+
+/** Aus einer Eingabe die Befehle, die wirklich gesendet werden: der Baustein ohne die gesagten Felder, dazu je Feld eine Aussage oder Beziehung
+ *  (neu, geändert oder entfernt). `hinweise`: was der Mensch wissen muss (ein geleerter Wert gilt weiter aus einem anderen Beleg). */
+export function alsAussagen(m: ObjektModell, v: Vorlage, b: Bestand, wahl: Wahl): { befehle: Vorlage[]; hinweise: string[] } {
+  const felder = aussageFelder(m, v.werte), namen = new Set(felder.map((f) => f.name));
+  const rest: Werte = Object.fromEntries(Object.entries(v.werte ?? {}).filter(([k]) => !namen.has(k)));
+  const befehle: Vorlage[] = [], hinweise: string[] = [];
+  if (v.art === 'anlegen' || Object.keys(rest).length) befehle.push({ ...v, werte: rest });
+  const da = v.art === 'aendern' ? b.zeile(m.name, v.objektId) : undefined;
+  const zusammenhang: Werte = { projekt: (v.werte?.projekt ?? da?.werte.projekt ?? null) as Wert, version: (v.werte?.version ?? da?.werte.version ?? null) as Wert };
+  const aussagen = v.art === 'aendern' ? b.aussagen(v.objektId) : [], beziehungen = v.art === 'aendern' ? b.beziehungen(v.objektId) : [];
+  // der Zustand eines Bausteins ist sein eigener: Was an ihm schon gesagt ist, sagt, in welchem er steht – sonst der gewählte
+  const zustand = String(aussagen[0]?.werte.zustand ?? beziehungen[0]?.werte.zustand ?? wahl.zustand);
+  for (const f of felder) {
+    const w = v.werte![f.name]!, alsBeziehung = typeof f.errechnet === 'object' ? f.errechnet : null;
+    const alle = alsBeziehung
+      ? beziehungen.filter((z) => z.werte.art === alsBeziehung.beziehung && String(z.werte.rolle ?? '') === (alsBeziehung.rolle ?? '') && z.werte.nach_art === f.ziel)
+      : aussagen.filter((z) => z.werte.eigenschaft === f.name);
+    const eigene = alle.find((z) => z.werte.beleg === wahl.beleg && z.werte.zustand === zustand), objekt = alsBeziehung ? 'beziehung' : 'angabe';
+    if (leer(w) || (f.art === 'ja_nein' && w === false && !eigene && !alle.length)) {
+      if (leer(w) && !alle.length && da && !leer(da.werte[f.name])) { befehle.push({ objekt: m.name, art: 'aendern', objektId: v.objektId, werte: { [f.name]: w } }); continue; }   // ein Wert von früher, zu dem es noch keine Aussage gibt
+      if (eigene) befehle.push({ objekt, art: 'loeschen', objektId: eigene.id });
+      const bleibt = alle.filter((z) => z !== eigene);
+      if (leer(w) && bleibt.length) hinweise.push(eigene ? `„${f.titel}“: Deine Aussage ist entfernt – es gilt wieder, was „${b.quelle(String(bleibt.at(-1)!.werte.beleg))}“ sagt.`
+        : `„${f.titel}“ kommt aus „${b.quelle(String(bleibt.at(-1)!.werte.beleg))}“ – mit dem gewählten Beleg ist dazu nichts gesagt, also bleibt der Wert.`);
+      continue;
+    }
+    if (alsBeziehung) {
+      if (eigene) { if (eigene.werte.nach !== w) befehle.push({ objekt, art: 'aendern', objektId: eigene.id, werte: { nach: w } }); }
+      else befehle.push({ objekt, art: 'anlegen', objektId: b.neueKennung(), werte: { ...zusammenhang, von: v.objektId, von_art: m.name, art: alsBeziehung.beziehung, ...(alsBeziehung.rolle ? { rolle: alsBeziehung.rolle } : {}), nach: w, nach_art: f.ziel!, zustand, beleg: wahl.beleg } });
+      continue;
+    }
+    const wert = alsWert(f, w);
+    if (eigene) { if (eigene.werte.zahl !== ('zahl' in wert ? wert.zahl : null) || (eigene.werte.wort ?? '') !== ('wort' in wert ? wert.wort : '')) befehle.push({ objekt, art: 'aendern', objektId: eigene.id, werte: 'zahl' in wert ? { zahl: wert.zahl, wort: '' } : { wort: wert.wort, zahl: null } }); }
+    else befehle.push({ objekt, art: 'anlegen', objektId: b.neueKennung(), werte: { ...zusammenhang, traeger: v.objektId, traeger_art: m.name, eigenschaft: f.name, ...wert, zustand, beleg: wahl.beleg } });
+  }
+  return { befehle, hinweise };
+}

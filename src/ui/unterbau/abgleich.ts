@@ -110,7 +110,29 @@ let wartend: Befehl[] = [];                                  // eigene Befehle, 
 const wartendJe = new Map<string, Befehl[]>();
 const nrVon = new Map<string, number>(), wegNachAdd = new Set<string>();
 const schl = (objekt: string, id: string) => `${objekt}\u0000${id}`;
-function wartendDazu(b: Befehl): void { wartend.push(b); const k = schl(b.objekt, b.objektId), l = wartendJe.get(k); if (l) l.push(b); else wartendJe.set(k, [b]); }
+/** Stellschraube „Eingabe“ (Gebäudemodell, Entscheidung 37): Was von Hand eingegeben wird, kann ein Modul vor dem Senden übersetzen – aus „Feld
+ *  ändern“ werden Aussagen mit Beleg. `null`: Die Eingabe wartet (z. B. bis ein Beleg gewählt ist) – das Modul führt sie dann selbst aus. */
+let uebersetzer: ((vs: Vorlage[], titel: string) => Vorlage[] | null) | null = null;
+export const eingabeUebersetzen = (f: typeof uebersetzer): void => { uebersetzer = f; };
+/** Stellschraube „Ableiten“: Einträge, deren Anzeige aus anderen folgt (die Felder eines Bausteins aus seinen Aussagen). Solange eigene
+ *  Änderungen an den Quellen unterwegs sind, rechnet das Gerät die Anzeige selbst – danach gilt, was der Server errechnet hat.
+ *  ziel: welcher Eintrag aus dieser Quelle folgt · rechnen: der Eintrag, wie er mit dem jetzigen Stand der Quellen aussieht. */
+export interface Ableiter { ziel: (objekt: string, werte: Werte) => [string, string] | null; rechnen: (objekt: string, z: Zeile) => Zeile }
+let ableiter: Ableiter | null = null;
+export const ableitenMit = (a: Ableiter): void => { ableiter = a; };
+const zielVon = new Map<string, string>(), offenJe = new Map<string, Set<string>>();   // Befehl → Ziel („objekt\0id“) · Ziel → wartende Befehle an seinen Quellen
+function zielMerken(b: Befehl): void {
+  if (!ableiter) return;
+  const z = ableiter.ziel(b.objekt, { ...(sicht[b.objekt]?.[b.objektId]?.werte ?? bestaetigt.get(b.objekt)?.get(b.objektId)?.werte ?? {}), ...(b.werte ?? {}) });
+  if (!z) return;
+  const k = schl(z[0], z[1]); zielVon.set(b.id, k); (offenJe.get(k) ?? offenJe.set(k, new Set()).get(k)!).add(b.id);
+}
+function zielFertig(id: string): [string, string] | null {
+  const k = zielVon.get(id); if (!k) return null;
+  zielVon.delete(id); const s = offenJe.get(k)!; s.delete(id); if (!s.size) offenJe.delete(k);
+  return k.split('\u0000') as [string, string];
+}
+function wartendDazu(b: Befehl): void { wartend.push(b); zielMerken(b); const k = schl(b.objekt, b.objektId), l = wartendJe.get(k); if (l) l.push(b); else wartendJe.set(k, [b]); }
 function wartendWeg(id: string): Befehl | undefined {
   const i = wartend.findIndex((w) => w.id === id); if (i < 0) return undefined;
   const [b] = wartend.splice(i, 1), k = schl(b!.objekt, b!.objektId), l = wartendJe.get(k)!.filter((w) => w.id !== id);
@@ -164,7 +186,12 @@ const karte = (objekt: string) => {
 const kopie = (z: Zeile): Zeile => ({ id: z.id, geloescht: z.geloescht, werte: { ...z.werte }, ...(z.herkunft ? { herkunft: { ...z.herkunft } } : {}), ...(z.beleg ? { beleg: { ...z.beleg } } : {}) });
 function neuRechnen(objekt: string, id: string): void {
   let z = karte(objekt).get(id);
-  for (const w of wartendJe.get(schl(objekt, id)) ?? []) z = anwenden(z, w);
+  const eigene = wartendJe.get(schl(objekt, id));
+  for (const w of eigene ?? []) z = anwenden(z, w);
+  if (z && ableiter && offenJe.has(schl(objekt, id))) z = ableiter.rechnen(objekt, z);
+  // eine Quelle mit eigenen wartenden Änderungen: danach folgt ihr Ziel neu (unten, wenn sie selbst in der Sicht steht)
+  const ziel = ableiter && eigene?.length ? zielVon.get(eigene[eigene.length - 1]!.id) : undefined;
+  if (ziel) queueMicrotask(() => { const [o, i] = ziel.split('\u0000') as [string, string]; neuRechnen(o, i); });
   if (z && sicht[objekt]?.[id]) setSicht(objekt, id, reconcile(z));
   else if (z && sicht[objekt]) setSicht(objekt, id, kopie(z));   // neu: nur diese eine Zeile setzen (produce lief über das ganze Objekt – bei tausenden neuen Zeilen spürbar)
   else setSicht(objekt, produce((o) => { if (z) o[id] = kopie(z); else delete o[id]; }));
@@ -333,6 +360,7 @@ function vomServer(b: Protokolliert, schreiben?: ((t: IDBTransaction) => void)[]
   stand = b.seq;
   const eigen = wartendWeg(b.id);
   if (eigen) { gesendet.delete(b.id); setWartendAnzahl(wartend.length); }
+  const abgeleitet = eigen ? zielFertig(b.id) : null;
   const sq = stand;
   const f = (t: IDBTransaction) => {
     if (z) t.objectStore('zeilen').put({ objekt: b.objekt, ...z });
@@ -341,6 +369,7 @@ function vomServer(b: Protokolliert, schreiben?: ((t: IDBTransaction) => void)[]
   };
   if (schreiben) schreiben.push(f); else schreibe(f);
   neuRechnen(b.objekt, b.objektId);
+  if (abgeleitet) neuRechnen(abgeleitet[0], abgeleitet[1]);
   if (b.ueberschrieben) meldeGleichzeitig(b);
 }
 
@@ -379,7 +408,7 @@ function nurAnsehen(): boolean {
   return true;
 }
 export function ausfuehren(v: Vorlage, titel: string, ohneVerlauf = false): void {
-  if (ohneVerlauf) { if (!nurAnsehen() && !modellFehlt([v])) eigenAnwenden(v); return; }
+  if (ohneVerlauf) { if (nurAnsehen() || modellFehlt([v])) return; const vs = uebersetzer ? uebersetzer([v], titel) : [v]; for (const x of vs ?? []) eigenAnwenden(x); return; }
   ausfuehrenMehrere([v], titel);
 }
 /** Wer auf eigene Schritte reagieren will (z. B. der Bauzeitenplan: „Änderung am Master in die Kopien übernehmen?“) – nicht bei Rückgängig/Wiederholen. */
@@ -393,8 +422,11 @@ function modellFehlt(vs: Vorlage[]): boolean {
   hinweis(unterwegs.has(p) ? 'Das Gebäudemodell dieses Projekts wird gerade geladen – bitte gleich noch einmal.' : 'Ohne Verbindung: Das Gebäudemodell dieses Projekts war auf diesem Gerät noch nicht geöffnet.', { art: 'fehler' });
   return true;
 }
-export function ausfuehrenMehrere(vs: Vorlage[], titel: string): void {
+/** wieEingetragen: die Befehle gehen, wie sie sind (kein Übersetzen der Eingabe) – für Abläufe des Programms, die Einträge mit ihren Werten
+ *  kopieren oder zurückschreiben und noch nicht auf Aussagen umgestellt sind. */
+export function ausfuehrenMehrere(vs: Vorlage[], titel: string, wieEingetragen = false): void {
   if (!vs.length || nurAnsehen() || modellFehlt(vs)) return;
+  if (uebersetzer && !wieEingetragen) { const u = uebersetzer(vs, titel); if (!u?.length) return; vs = u; }
   const gegen: Vorlage[] = [];
   // als ein Block: wer zusieht (z. B. der Balkenplan), sieht erst den fertigen Stand, keine halben Zwischenstände
   const neu: Befehl[] = [];
@@ -480,8 +512,10 @@ export function beimServer(objektId: string): Promise<void> {
 function abgelehnt(id: string): void {
   const w = wartendWeg(id);
   if (!w) return;
+  const abgeleitet = zielFertig(id);
   schreibe((t) => loescheWartend(t, id));
   neuRechnen(w.objekt, w.objektId);
+  if (abgeleitet) neuRechnen(abgeleitet[0], abgeleitet[1]);
 }
 async function senden(): Promise<void> {
   if (sendet) return;

@@ -1,12 +1,14 @@
 // Wärmeschutz (03.12.2026, wie bisher der Bauteilnachweis): Abfolge Grundlagen → Bauteile → Prüfung → Nachweis, Bauteile auf den
 // Aufbauten des Gebäudemodells, Schichten mit Baustoff, U-Wert, Tauwasser, fRsi, Maßnahme nach Anlage 7, PDF. Läuft nach f2.mjs
 import { chromium } from 'playwright';
+import { belegVorgeben } from './_beleg.mjs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
+await belegVorgeben(a, B); await a.locator('.st-raster').waitFor();
 const bef = async (b, art = 'anlegen') => { const r = await a.request.post(B + '/api/befehle', { data: { befehle: b.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, art, objektId: crypto.randomUUID(), ...x })) } }); if (!r.ok()) console.log(await r.text()); };
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const pr = (await snap()).projekt.find((p) => /Musterprojekt/.test(p.werte.name));

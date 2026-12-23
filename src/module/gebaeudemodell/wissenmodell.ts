@@ -76,7 +76,8 @@ export const angabe: ObjektModell = {
   ...basis, name: 'angabe', titel: 'Aussage', titelMehrzahl: 'Aussagen', anzeigeFeld: 'eigenschaft',
   felder: [
     ...zusammenhang,
-    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', pflicht: true, inListe: true, breite: 180, gruppe: 'Aussage' },
+    // das Gebäude, für das die Aussage als Ganzes gilt – oder (unten) der Baustein, an dem sie hängt: eines von beiden muss da sein
+    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', inListe: true, breite: 180, gruppe: 'Aussage' },
     // woran die Aussage hängt: Kennung des Bausteins und was er ist – geht der Baustein, geht die Aussage mit
     { name: 'traeger', titel: 'Gilt für', art: 'baustein', artFeld: 'traeger_art', eltern: true, verborgen: true },
     { name: 'traeger_art', titel: 'Gilt für', art: 'auswahl', inListe: true, breite: 170, gruppe: 'Aussage', optionen: [OHNE, ...BAUSTEINE] },

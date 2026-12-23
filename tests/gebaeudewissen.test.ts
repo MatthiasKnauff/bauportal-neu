@@ -805,3 +805,39 @@ test('Aussagen: ein neuerer Stand derselben Quelle überholt den älteren – ke
   assert.deepEqual([geltung(a, 'w', 'dicke', 'bestand').gilt?.wert, geltung(a, 'w', 'dicke', 'bestand').gilt?.beleg], [24, 'c']);   // unverändert: bleibt am alten Beleg
   assert.equal(geltung(a, 'w', 'hoehe', 'bestand').widerspruch.length, 2);   // eine andere Quelle ist kein neuerer Stand: Der Widerspruch steht da
 });
+
+test('Eingabe von Hand wird Aussage: neu, Korrektur mit demselben Beleg ändert dieselbe Aussage, Leeren entfernt nur die eigene (Entscheidungen 23.12.2026)', async () => {
+  const { alsAussagen, istEingabe } = await import('../src/module/gebaeudewissen/eingabe');
+  const { gebaeudemodell } = await import('../src/module/gebaeudemodell/beipackzettel');
+  const m = gebaeudemodell.objekte.find((o) => o.name === 'bauteil')!;
+  const zeilen = new Map<string, { id: string; geloescht: boolean; werte: Record<string, unknown> }>(), angaben: typeof zeilen = new Map(), beziehungen: typeof zeilen = new Map();
+  let n = 0;
+  const bestand = { zeile: (_o: string, id: string) => zeilen.get(id) as never, aussagen: (t: string) => [...angaben.values()].filter((z) => z.werte.traeger === t) as never[], beziehungen: (v: string) => [...beziehungen.values()].filter((z) => z.werte.von === v) as never[],
+    quelle: (id: string) => (id === 'plan' ? 'Grundriss EG' : 'Ortstermin'), neueKennung: () => `neu${++n}` };
+  const tun = (v: Parameters<typeof alsAussagen>[1], beleg = 'ort') => {
+    const r = alsAussagen(m, v, bestand, { beleg, zustand: 'bestand' });
+    for (const b of r.befehle) { const ziel = b.objekt === 'angabe' ? angaben : b.objekt === 'beziehung' ? beziehungen : zeilen;
+      if (b.art === 'loeschen') ziel.delete(b.objektId); else ziel.set(b.objektId, { id: b.objektId, geloescht: false, werte: { ...(ziel.get(b.objektId)?.werte ?? {}), ...b.werte } }); }
+    return r;
+  };
+  // anlegen: der Baustein ist nur der Gegenstand; was über ihn gesagt wird, steht als Aussage mit dem gewählten Beleg und Zustand
+  const neu = tun({ objekt: 'bauteil', art: 'anlegen', objektId: 'w1', werte: { projekt: 'p', version: 'v', name: 'Wand Nord', menge: 12.5, lage: 'aussen', abmessung: '' } });
+  assert.deepEqual(neu.befehle[0], { objekt: 'bauteil', art: 'anlegen', objektId: 'w1', werte: { projekt: 'p', version: 'v', name: 'Wand Nord' } });
+  assert.deepEqual([...angaben.values()].map((z) => [z.werte.eigenschaft, z.werte.zahl ?? z.werte.wort, z.werte.beleg, z.werte.zustand, z.werte.traeger_art]), [['lage', 'aussen', 'ort', 'bestand', 'bauteil'], ['menge', 12.5, 'ort', 'bestand', 'bauteil']]);   // in der Reihenfolge der Felder des Bausteins
+  // Korrektur mit demselben Beleg: dieselbe Aussage; mit einem anderen Beleg: eine zweite daneben
+  assert.deepEqual(tun({ objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { menge: 13 } }).befehle.map((b) => [b.objekt, b.art, b.werte?.zahl]), [['angabe', 'aendern', 13]]);
+  assert.deepEqual(tun({ objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { menge: 14, name: 'Wand N' } }, 'plan').befehle.map((b) => [b.objekt, b.art]), [['bauteil', 'aendern'], ['angabe', 'anlegen']]);
+  assert.equal(angaben.size, 3);
+  assert.deepEqual(tun({ objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { menge: 13 } }).befehle, []);   // nichts Neues gesagt
+  // Leeren: nur die eigene Aussage geht – es gilt wieder der andere Beleg, mit Hinweis; wozu der gewählte nichts gesagt hat, das bleibt
+  const leer = tun({ objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { menge: null } });
+  assert.deepEqual([leer.befehle.map((b) => [b.objekt, b.art]), /Grundriss EG/.test(leer.hinweise[0]!), angaben.size], [[['angabe', 'loeschen']], true, 2]);
+  const fremd = tun({ objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { menge: null } });
+  assert.deepEqual([fremd.befehle, /bleibt der Wert/.test(fremd.hinweise[0]!)], [[], true]);
+  // eine Verbindung ist eine Beziehung: „hat den Aufbau“
+  assert.deepEqual(tun({ objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { aufbau: 'a1' } }).befehle.map((b) => [b.objekt, b.werte?.art, b.werte?.nach, b.werte?.nach_art, b.werte?.von_art]), [['beziehung', 'hat_aufbau', 'a1', 'aufbau', 'bauteil']]);
+  // was das Programm führt oder mit Herkunft schreibt, ist keine Eingabe von Hand
+  zeilen.set('g1', { id: 'g1', geloescht: false, werte: { kennung: 'gw:wand:bestand' } });
+  assert.deepEqual([istEingabe(m, { objekt: 'bauteil', art: 'aendern', objektId: 'g1', werte: { menge: 1 } }, zeilen.get('g1') as never), istEingabe(m, { objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { menge: 1 }, herkunft: 'geometrie' }, zeilen.get('w1') as never),
+    istEingabe(m, { objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { name: 'x' } }, zeilen.get('w1') as never)], [false, false, false]);
+});

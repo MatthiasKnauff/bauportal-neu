@@ -192,6 +192,8 @@ const passendeBreite = (f: Feld): string | undefined => (f.name === 'plz' ? '7em
 export function FeldEingabe(p: {
   feld: Feld; wert: Wert; fehler?: string; onWert: (w: Wert, herkunft?: string) => void; sofort?: boolean; gesperrt?: boolean;
   herkunft?: string;     // woher der Wert stammt, wenn nicht von Hand
+  /** Stellschraube: ein Zeichen neben der Beschriftung (z. B. die Belegstufe eines Werts im Gebäudemodell) */
+  marke?: JSX.Element;
   zusammenhang?: Werte;  // Projekt und Version des Eintrags: Verweise bieten nur an, was dazugehört
   ohneKi?: boolean;             // ohne Knopf „KI-Vorschlag“ an langen Texten
   ohneBeschriftung?: boolean;   // die Beschriftung steht schon daneben (z. B. in einer Tabelle) – für Vorleser bleibt sie da
@@ -256,7 +258,9 @@ export function FeldEingabe(p: {
     <div class="feld" data-art={p.feld.art} data-geerbt={geerbt() || undefined} style={{ ...(p.links ? { '--beschriftung-breite': `calc(${p.links} * var(--px))` } : {}), ...(p.feld.kartenBreite ? { '--karten-breite': String(p.feld.kartenBreite) } : {}), ...(p.passend && passendeBreite(p.feld) ? { '--feld-max': passendeBreite(p.feld) } : {}) }} classList={{ innen: !!p.innen, links: !!p.links, 'mit-fehler': !!p.fehler, klein: !!p.klein, kompakt: !!p.kompakt, 'mit-haken': !!p.haken && p.feld.art === 'ja_nein', knoepfe: knoepfe(), quer: p.feld.art === 'ja_nein', 'ohne-beschriftung': !!p.ohneBeschriftung,
       breit: p.breit || istTextvorlage(p.feld) || (!p.feld.kartenBreite && ['langtext', 'mehrfach', 'schlagworte'].includes(p.feld.art)) || (!p.feld.kartenBreite && p.feld.art === 'auswahl' && p.feld.kacheln) || (!p.feld.kartenBreite && p.feld.art === 'auswahl' && !p.feld.eigeneWerte && !p.feld.alsListe && p.feld.optionen!.length <= 4 && p.feld.optionen!.length > 2) }}>
       <label for={id} title={p.kurz && p.feld.kurz ? p.feld.titel : undefined}>{p.kurz && p.feld.kurz ? p.feld.kurz : (p.feld.titelJe?.titel[String(p.zusammenhang?.[p.feld.titelJe.feld] ?? '')] ?? p.feld.titel)}{p.feld.pflicht ? ' *' : ''}<Show when={geerbt()}><span class="herkunft herkunft-geerbt" title="Leer – es gilt dieser Wert. Wer hier etwas einträgt, weicht davon ab.">{p.erbe!.von}</span></Show>
-        <Show when={p.herkunft}><span class={`herkunft herkunft-${p.herkunft}`} title="Dieser Wert wurde nicht von Hand eingegeben. Sobald du ihn änderst, gilt er als eingegeben.">{HERKUNFT[p.herkunft!] ?? p.herkunft}</span></Show>
+        {/* aus einer Aussage errechnet (Gebäudemodell): statt der Marke steht die Belegstufe – Stellschraube „marke“ */}
+        {p.marke}
+        <Show when={p.herkunft && p.herkunft !== 'aussage'}><span class={`herkunft herkunft-${p.herkunft}`} title="Dieser Wert wurde nicht von Hand eingegeben. Sobald du ihn änderst, gilt er als eingegeben.">{HERKUNFT[p.herkunft!] ?? p.herkunft}</span></Show>
         {/* Lange Texte: Wenn das Büro eine KI eingeschaltet hat, kann sie hier einen Vorschlag machen */}
         <Show when={p.feld.art === 'langtext' && !p.gesperrt && !p.ohneKi && kiAn(projektDes())}><button type="button" class="ki-knopf" title="Die KI macht einen Vorschlag – übernommen wird erst nach deiner Bestätigung" onClick={() => kiOeffnen({ titel: p.feld.titel, text: kiText(), projekt: projektDes(), aufgaben: p.feld.ki?.aufgaben, onUebernehmen: (t) => p.onWert(t, 'ki') })}>✦ KI</button></Show>
       </label>

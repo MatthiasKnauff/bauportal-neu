@@ -1,5 +1,6 @@
 // Baustein „Detailkarte“ (Platz rechts): alle Felder eines Objekts, erzeugt aus dem Datenmodell.
 // Jede Änderung eines Feldes ist ein Befehl – sofort wirksam, mit Rückgängig.
+import { Belegstufe } from './belegstufe';
 import { hatKette, loeschAssistent } from './loeschassistent';
 import { Kartenrahmen } from './kartenrahmen';
 import { neuAuftrag, setNeuAuftrag } from './neuimfenster';
@@ -156,7 +157,7 @@ export function Detailkarte(p: {
     queueMicrotask(() => { const f = [...karte.querySelectorAll<HTMLElement>('[data-gruppe]')].find((x) => x.dataset.gruppe === g); if (!f) return; f.scrollIntoView({ block: 'start' }); f.querySelector<HTMLElement>('input, select, textarea, button')?.focus(); });
   });
   // ein Feld der Karte – in den Gruppen wie in den Reitern gleich
-  const feldZeile = (f: Feld, ohneBeschriftung?: boolean, ohneEinschub?: boolean) => <><FeldEingabe feld={f} ohneBeschriftung={ohneBeschriftung} ohneKi={p.ohneKi} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben() || !!f.nurLesen || fest(p.modell.name, p.zeile.werte, f.name)} herkunft={p.zeile.herkunft?.[f.name]} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)}  kontext={p.feldKontext?.[f.name] ? (e, el) => p.feldKontext![f.name]!(p.zeile, e, el) : undefined} />{ohneEinschub ? null : p.einschub?.[f.name]?.(p.zeile)}</>;
+  const feldZeile = (f: Feld, ohneBeschriftung?: boolean, ohneEinschub?: boolean) => <><FeldEingabe feld={f} ohneBeschriftung={ohneBeschriftung} ohneKi={p.ohneKi} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben() || !!f.nurLesen || fest(p.modell.name, p.zeile.werte, f.name)} herkunft={p.zeile.herkunft?.[f.name]} marke={p.zeile.beleg?.[f.name] ? <Belegstufe zeile={p.zeile} feld={f.name} /> : undefined} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)}  kontext={p.feldKontext?.[f.name] ? (e, el) => p.feldKontext![f.name]!(p.zeile, e, el) : undefined} />{ohneEinschub ? null : p.einschub?.[f.name]?.(p.zeile)}</>;
   // Reiter statt Gruppen: die Felder, die gerade gelten (wenn, verborgen), in der Reihenfolge des Reiters
   const geltende = createMemo(() => new Map(gruppenListe().flatMap((g) => g.felder).map((f) => [f.name, f])));
   const tabs = () => p.angabenReiter?.(p.zeile);

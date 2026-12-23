@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { belegBeantworten } from './_beleg.mjs';
 import { readFileSync } from 'node:fs';
 const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + (n === 'Projekte' ? 'Verwaltung' : n) + '$') }) }).click(); if (n === 'Projekte') await s.getByRole('tab', { name: 'Projekte', exact: true }).click(); };
 const B = 'http://localhost:8000', I = readFileSync('/tmp/pruef/ifc.txt', 'utf8').trim();
@@ -6,6 +7,7 @@ const br = await chromium.launch(); const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const c = await br.newContext({ viewport: { width: 1400, height: 880 } }); const a = await c.newPage();
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
+await belegBeantworten(a);
 a.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_|EventSource/.test(m.text())) fehler.push('Konsole: ' + m.text()); });
 const Z = '.platz-mitte tbody tr:not([aria-hidden])';
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();

@@ -60,6 +60,7 @@ import { ruegeAusSuche } from './post';
 import { setSprung, springeZu, sprung } from './sprung';
 import { AppUmgebung } from './baukasten/rahmen';
 import { projektId, setProjektId } from './projekt';
+import { BelegFrageFenster, gebaeudeeingabeStarten } from './gebaeudeeingabe';
 import { Uebernahmefenster } from './uebernahme';
 import { OrcaImportfenster } from './orcaimport';
 import { Aufraeumen } from './aufraeumen';
@@ -122,6 +123,7 @@ export function App() {
     }
     setZustand(z);
     if (z.benutzer && !z.benutzer.vorlaeufig) {
+      gebaeudeeingabeStarten();
       await starte(z);
       // das Gebäudemodell kommt mit dem geöffneten Projekt aufs Gerät (Entscheidung 41)
       createRoot(() => createEffect(() => { const p = projektId(); if (p) void projektOeffnen(p).catch(fehlerMelden); }));
@@ -180,7 +182,7 @@ export function App() {
       <NeuWahl /><NeueTodoFenster /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><AblagefrageFenster /><FotoAbgleichFenster /><M365Fenster /><ErkenntnisFenster /><WikiWarnung />
       <AbnahmeVorOrt />
       <KiFenster />
-      <KostenlisteFenster /><AufbauVorschlaegeFenster />
+      <KostenlisteFenster /><AufbauVorschlaegeFenster /><BelegFrageFenster />
       <DateiFrageFenster />
       <Show when={fotoLage() || wartetLange() > 0}><div class="warte" role="status">{fotoLage() || 'Einen Moment …'}</div></Show>
     </>

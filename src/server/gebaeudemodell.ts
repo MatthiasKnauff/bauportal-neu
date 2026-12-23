@@ -72,7 +72,8 @@ export function gebaeudemodellRegelnAnmelden(): void {
       if (neu('beleg')) await belegPruefen(c, w.beleg, w.projekt);
       if (objekt === 'angabe') {
         if (neu('zahl', 'wort') && (w.zahl == null) === (w.wort == null || w.wort === '')) throw new Eingabefehler({ wort: 'Eine Aussage sagt genau einen Wert: eine Zahl oder ein Wort' });
-        if (neu('traeger', 'traeger_art')) await bausteinPruefen(c, w.traeger_art, w.traeger, w.version, 'Gilt für');
+        const haengt = neu('traeger', 'traeger_art') ? await bausteinPruefen(c, w.traeger_art, w.traeger, w.version, 'Gilt für') : !!w.traeger;
+        if (!haengt && !w.gebaeude) throw new Eingabefehler({ gebaeude: 'Eine Aussage gilt für ein Gebäude – oder hängt an einem Baustein' });
         // sagt die Aussage etwas zu einem Feld ihres Bausteins, muss der Wert dort hineinpassen (eine Zahl für die Menge, ein Eintrag der Auswahl für die Art)
         const f = ERRECHNETE.get(String(w.traeger_art ?? ''))?.felder.find((x) => x.name === w.eigenschaft && x.errechnet === true);
         if (f && neu('zahl', 'wort', 'eigenschaft', 'traeger_art') && feldwert(f, (w.zahl ?? w.wort) as string | number) === undefined)
