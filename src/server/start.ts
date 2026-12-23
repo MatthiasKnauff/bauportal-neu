@@ -26,6 +26,7 @@ const app = partnerportal ? await bauePartnerportal({ db, register, version: pro
   db,
   register,
   version: process.env.APP_VERSION ?? 'dev',
+  stand: process.env.APP_STAND ?? '',
   umgebung: process.env.APP_ENV ?? 'dev',
   uiVerzeichnis,
 });

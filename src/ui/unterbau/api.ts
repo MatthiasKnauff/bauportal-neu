@@ -10,7 +10,7 @@ import { herunterladen } from './herunterladen';
 
 export interface Benutzer { id: string; name: string; anmeldename: string; rolle: string; admin: boolean; vorlaeufig?: boolean; /** Ansicht als … (nur ansehen) */ als?: { echt: string; echtName: string; titel: string } }   // rolle: Kennung des Objekts „rolle“
 export interface Zustand {
-  version: string; umgebung: string; kennung: string; eingerichtet: boolean;
+  version: string; stand?: string; umgebung: string; kennung: string; eingerichtet: boolean;
   benutzer: Benutzer | null; module: Beipackzettel[];
   rechte?: Rechte; projekte?: string[]; sichtKennung?: string;
 }

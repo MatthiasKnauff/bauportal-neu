@@ -23,7 +23,11 @@ else
   KANAL=test
 fi
 
+# wann dieser Build entstanden ist – der Testserver zeigt es neben „wird v…“ (dieselbe Nummer tragen alle Test-Builds bis zur nächsten Freigabe)
+STAND=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
 {
+  echo "stand=$STAND"
   echo "ziel=$ZIEL"
   echo "tag=$TAG"
   echo "version=$VERSION"

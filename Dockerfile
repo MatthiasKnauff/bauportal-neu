@@ -13,7 +13,8 @@ FROM node:22-slim
 WORKDIR /app
 COPY --from=bau /app/dist ./dist
 ARG APP_VERSION=dev
-ENV APP_VERSION=$APP_VERSION NODE_ENV=production PORT=8000
+ARG APP_STAND=
+ENV APP_VERSION=$APP_VERSION APP_STAND=$APP_STAND NODE_ENV=production PORT=8000
 EXPOSE 8000
 # Start als root nur, um das Daten-Volume dem Benutzer „node“ zu geben (dort liegt der Schlüssel für gespeicherte Kennwörter);
 # das Programm selbst läuft danach ohne root-Rechte.

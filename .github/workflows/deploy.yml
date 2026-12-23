@@ -113,6 +113,7 @@ jobs:
             ${{ env.IMAGE }}:${{ steps.meta.outputs.kanal }}
           build-args: |
             APP_VERSION=${{ steps.meta.outputs.version }}
+            APP_STAND=${{ steps.meta.outputs.stand }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -126,6 +127,7 @@ jobs:
             docker buildx build --push \
               -t "${ZIEL}:${{ steps.meta.outputs.tag }}" -t "${ZIEL}:${{ steps.meta.outputs.kanal }}" \
               --build-arg APP_VERSION=${{ steps.meta.outputs.version }} \
+              --build-arg APP_STAND=${{ steps.meta.outputs.stand }} \
               --cache-from "type=registry,ref=${ZIEL}:buildcache" \
               --cache-to "type=registry,ref=${ZIEL}:buildcache,mode=max" \
               "${ORDNER:-$NAME}"

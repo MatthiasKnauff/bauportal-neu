@@ -107,6 +107,8 @@ export interface Einstellungen {
   db: Db;
   register: Modulregister;
   version: string;
+  /** wann dieser Build entstanden ist (ISO) – auf dem Testserver steht es im Banner */
+  stand?: string;
   umgebung: string;
   uiVerzeichnis?: string;
 }
@@ -226,6 +228,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
 
   app.get('/api/zustand', async (req) => ({
     version: e.version,
+    stand: e.stand ?? '',
     umgebung: e.umgebung,
     kennung: dbKennung,
     eingerichtet: await anm.eingerichtet(db),

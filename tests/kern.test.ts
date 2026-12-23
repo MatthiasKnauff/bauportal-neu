@@ -1070,8 +1070,11 @@ test('Übernahme: Benutzer aus dem ersten Stand werden zu Objekten und können s
     await d.query('drop table kern_kennwort');
     await d.query('insert into kern_benutzer (id, name, anmeldename, kennwort, rolle) values ($1,$2,$3,$4,$5)', [id, 'Matthias', 'mk', h, 'admin']);
   });
-  const app = await baueServer({ db, register, version: 'v-test', umgebung: 'test' });
+  const app = await baueServer({ db, register, version: 'v-test', stand: '2026-12-23T03:29:00Z', umgebung: 'test' });
   try {
+    // der Zustand nennt Version und Zeitpunkt des Builds – der Testserver zeigt beides im Banner
+    const z = (await app.inject({ method: 'GET', url: '/api/zustand' })).json();
+    assert.deepEqual([z.version, z.stand, z.umgebung], ['v-test', '2026-12-23T03:29:00Z', 'test']);
     const r = await app.inject({ method: 'POST', url: '/api/anmelden', payload: { anmeldename: 'mk', kennwort: 'ein-langes-kennwort' } });
     assert.equal(r.statusCode, 200);
     assert.equal(r.json().benutzer.admin, true);

@@ -4,6 +4,7 @@ import { LoeschAssistentFenster } from './baukasten/loeschassistent';
 import './avaloeschen';
 import { Zeichen, type Zeichenname } from './baukasten/zeichen';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
+import { zeitBerlin } from '../kern/datum';
 import { projektnummerVerwenden } from '../kern/werttext';
 import { KopfLogo } from './kopflogo';
 import { DateiFrageFenster } from './dateifrage';
@@ -99,6 +100,10 @@ import { projektTitel } from '../kern/werttext';
 /** Reihenfolge im Apps-Menü wie im bisherigen Bauportal (nach der Startseite) */
 const APPS_REIHE = ['bautagebuch', 'bauzeitenplan', 'adressen', 'baukosten', 'post', 'dateien', 'ava', 'kataloge', 'zeiten', 'bauantrag', 'waermeschutz', 'wiki', 'akquise', 'personal', 'gebaeudemodell', 'honorar', 'verwaltung'];
 
+/** Der Testserver sagt, was er wird und von wann sein Build ist: Alle Test-Builds bis zur nächsten Freigabe tragen dieselbe Nummer –
+ *  am Zeitpunkt ist zu sehen, ob der neue Stand schon läuft („wird v0.1.282 · Stand 23.12.26, 04:29“). */
+const testStand = () => { const z = zustand()!, wann = z.stand ? zeitBerlin(z.stand) : ''; return `wird ${z.version}${wann ? ` · Stand ${wann}` : ''}`; };
+
 export function App() {
   const [bereit, setBereit] = createSignal(false);
   const [stoerung, setStoerung] = createSignal('');
@@ -124,7 +129,7 @@ export function App() {
 
   return (
     <>
-      <Show when={zustand()?.umgebung === 'test'}><div class="banner">Testserver – wird {zustand()!.version}</div></Show>
+      <Show when={zustand()?.umgebung === 'test'}><div class="banner">Testserver – {testStand()}</div></Show>
       <AnsichtAlsBanner /><AnsichtAlsFenster /><RueckfrageFenster />
       <Switch fallback={<Mittetext text={stoerung() || 'Bauportal wird geladen …'}><Show when={stoerung()}><button class="knopf" onClick={laden}>Erneut versuchen</button></Show></Mittetext>}>
         {/* Handy: Seiten hinter den QR-Codes der Handy-Anmeldung – auch ohne Anmeldung am Handy */}
@@ -572,7 +577,7 @@ function Portal() {
                   projekt={projektId() && sicht.projekt?.[projektId()!] && !sicht.projekt[projektId()!]!.geloescht ? projektId()! : undefined} />
               </Show>
             </div>
-            <p class="start-version still-text klein-text">{zustand()!.umgebung === 'test' ? `Testserver · wird ${zustand()!.version}` : `Version ${zustand()!.version}`}</p>
+            <p class="start-version still-text klein-text">{zustand()!.umgebung === 'test' ? `Testserver · ${testStand()}` : `Version ${zustand()!.version}`}</p>
             {/* nur Testserver, nur Administrator:innen (Wunsch 11.12.2026): ein satt gefülltes Projekt A777 mit erfundenen Daten zum Ausprobieren */}
             <Show when={zustand()!.umgebung === 'test' && istAdmin() && !handy() && !lebende('projekt').some((x) => String(x.werte.nummer ?? '') === 'A777')}>
               <p class="klein-text"><button type="button" class="knopf klein" title="Legt das Projekt „A777 Bauprojekt Bauportal Test“ mit erfundenen Daten an: sechs LVs, bis zu 16 Bieter:innen je LV aus euren Adressen, Preisspiegel, Rechnungen, Bautagebuch, Terminplan. Es geht keine Mail hinaus."
