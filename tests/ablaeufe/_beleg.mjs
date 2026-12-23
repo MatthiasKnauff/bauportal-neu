@@ -26,7 +26,7 @@ export async function belegVorgeben(seite, B) {
 
 /** IFC einlesen: das Fenster „Plan einlesen“ beantworten (Entscheidungen 23.12.2026) – geplanter Zustand, das ganze Gebäude; gibt es schon
  *  eine eingelesene Datei, als ihr neuer Stand (wie bisher: Der neue Plan ersetzt den alten), sonst als weitere Datei. */
-export async function planFragen(seite, { zustand = /Geplanter Zustand/, umfang = /Das ganze Gebäude/, neuerStand = true } = {}) {
+export async function planFragen(seite, { zustand = /^Geplanter Zustand/, umfang = /Das ganze Gebäude/, neuerStand = true } = {}) {
   const f = seite.getByRole('dialog', { name: 'Plan einlesen' }); await f.waitFor();
   await f.getByRole('radio', { name: zustand }).click(); await f.getByRole('radio', { name: umfang }).click();
   const stand = f.getByRole('radio', { name: /Neuer Stand von/ });

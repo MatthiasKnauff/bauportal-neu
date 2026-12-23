@@ -21,7 +21,7 @@ await a.locator('.versionswahl .auswahlliste-knopf', { hasText: 'Vorentwurf' }).
 const einlesen = async (datei, stand) => { const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await wahl.setFiles(`${I}/${datei}`);
   // Entscheidungen 23.12.2026: erst die Fragen zur Datei – Zustand, Umfang, neuer Stand von …
   const f = a.getByRole('dialog', { name: 'Plan einlesen' }); await f.waitFor();
-  await f.getByRole('radio', { name: /Geplanter Zustand/ }).click(); await f.getByRole('radio', { name: /Das ganze Gebäude/ }).click();
+  await f.getByRole('radio', { name: /^Geplanter Zustand/ }).click(); await f.getByRole('radio', { name: /Das ganze Gebäude/ }).click();
   if (stand) await f.getByRole('radio', { name: stand }).click();
   await f.getByRole('button', { name: 'Weiter zur Vorschau' }).click();
   await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor(); };

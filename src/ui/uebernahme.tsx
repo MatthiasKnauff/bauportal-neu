@@ -42,15 +42,18 @@ export async function vorschauZeigen(q: Quelle, holen: () => Promise<Vorschau>):
 
 // IFC einlesen (Entscheidungen von Matthias, 23.12.2026): erst die Datei lesen, dann fragen – für welchen Zustand gilt sie, zeigt sie das
 // ganze Gebäude, ist sie der neue Stand einer schon eingelesenen (mit Vorschlag nach den Kennungen in der Datei) –, dann die Vorschau.
-interface IfcGelesen { projekt: string; version: string; name: string; token: string; bekannt: boolean; staende: { beleg: string; quelle: string; datum: string; anteil: number }[] }
+interface IfcGelesen { projekt: string; version: string; name: string; token: string; bekannt: boolean; staende: { beleg: string; quelle: string; datum: string; anteil: number; zustand: string }[] }
 const [ifcWahl, setIfcWahl] = createSignal<IfcGelesen | null>(null);
 export function ifcEinlesen(projekt: string, version: string): void {
   dateiWaehlen('.ifc', (datei) => void ruf<Omit<IfcGelesen, 'projekt' | 'version' | 'name'>>(`/api/gebaeudemodell/ifc/lesen?projekt=${projekt}&version=${version}&name=${encodeURIComponent(datei.name)}`, datei)
     .then((r) => setIfcWahl({ projekt, version, name: datei.name, ...r }), fehlerMelden));
 }
 function IfcWahlFenster(p: { g: IfcGelesen }) {
-  const vorschlag = p.g.staende[0] && p.g.staende[0].anteil >= 0.5 ? p.g.staende[0].beleg : '';
-  const [zustand, setZustand] = createSignal<'' | 'bestand' | 'ziel'>(''), [umfang, setUmfang] = createSignal<'' | 'ganz' | 'teil'>(''), [stand, setStand2] = createSignal(vorschlag);
+  const [zustand, setZustand] = createSignal<'' | 'bestand' | 'ziel'>(''), [umfang, setUmfang] = createSignal<'' | 'ganz' | 'teil'>('');
+  // Vorschlag: die Datei, aus der das meiste schon stammt – aber nur, wenn sie für denselben Zustand eingelesen wurde (die Planung ist nicht
+  // der neue Stand des Bestandsplans, auch bei gleichen Kennungen)
+  const vorschlag = () => p.g.staende.find((s) => s.anteil >= 0.5 && s.zustand === zustand())?.beleg ?? '';
+  const [gewaehlt, setStand2] = createSignal<string | null>(null), stand = () => gewaehlt() ?? vorschlag();
   const zu = () => setIfcWahl(null);
   const weiter = () => {
     if (!zustand() || !umfang()) { hinweis('Bitte wählen, für welchen Zustand die Datei gilt und ob sie das ganze Gebäude zeigt.', { art: 'fehler' }); return; }
@@ -78,7 +81,7 @@ function IfcWahlFenster(p: { g: IfcGelesen }) {
         <p class="feld-titel">Ist das ein neuer Stand einer schon eingelesenen Datei?</p>
         <div class="beleg-wahl" role="radiogroup" aria-label="Stand">
           <For each={p.g.staende}>{(s) => karte(stand() === s.beleg, `Neuer Stand von „${s.quelle}“`,
-            `${s.datum ? `eingelesen am ${s.datum.split('-').reverse().join('.')} · ` : ''}${Math.round(s.anteil * 100)} % von dem, was diese Datei zeigt, stammt schon daraus${s.beleg === vorschlag ? ' – Vorschlag' : ''}. Was sich geändert hat, steht danach neu daneben; was fehlt, wird entfernt (zurückholbar).`, () => setStand2(s.beleg))}</For>
+            `${s.datum ? `eingelesen am ${s.datum.split('-').reverse().join('.')} · ` : ''}${Math.round(s.anteil * 100)} % von dem, was diese Datei zeigt, stammt schon daraus${s.beleg === vorschlag() ? ' – Vorschlag' : ''}${s.zustand ? ` · eingelesen für „${s.zustand === 'bestand' ? 'Bestand heute' : 'Geplanter Zustand'}“` : ''}. Was sich geändert hat, steht danach neu daneben; was fehlt, wird entfernt (zurückholbar).`, () => setStand2(s.beleg))}</For>
           {karte(stand() === '', 'Eine weitere Datei', 'Kein neuer Stand: Die Datei kommt dazu, nichts wird entfernt.', () => setStand2(''))}
         </div>
       </Show>
