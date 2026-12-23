@@ -257,18 +257,27 @@ export async function stand(db: Db): Promise<number> {
 }
 
 /** Alle Befehle nach einem Protokollstand, in Reihenfolge – nur die, die der Benutzer sehen darf. */
-export async function befehleSeit(db: Db, wer: Absender, seit: number, grenze = 5000): Promise<Protokolliert[]> {
-  return alsBenutzer(db, wer, async (c) =>
-    (await c.query('select * from kern_befehl where seq > $1 order by seq limit $2', [seit, grenze])).rows.map(ausZeile));
+export async function befehleSeit(db: Db, wer: Absender, seit: number, grenze = 5000, geraet?: Geraetebestand): Promise<Protokolliert[]> {
+  return alsBenutzer(db, wer, async (c) => (geraet
+    // ein Gerät: Was erst mit dem Projekt aufs Gerät kommt, nur für die dort geöffneten Projekte – und erst ab dem Stand, mit dem sie geladen wurden
+    ? await c.query(`select * from kern_befehl b where seq > $1 and (not (objekt = any($3)) or exists (select 1 from unnest($4::uuid[], $5::bigint[]) as t(p, s) where t.p = b.projekt_id and b.seq > t.s))
+        order by seq limit $2`, [seit, grenze, geraet.objekte, Object.keys(geraet.projekte), Object.values(geraet.projekte)])
+    : await c.query('select * from kern_befehl where seq > $1 order by seq limit $2', [seit, grenze])).rows.map(ausZeile));
 }
+/** Was ein Gerät von den Objekten hat, die erst mit ihrem Projekt kommen (`jeProjekt`): die dort geöffneten Projekte, je mit dem Stand des
+ *  Protokolls, mit dem sie geladen wurden. */
+export interface Geraetebestand { objekte: string[]; projekte: Record<string, number> }
+export const jeProjektObjekte = (register: Modulregister): string[] => register.alleModelle.filter((m) => m.jeProjekt).map((m) => m.name);
 
-/** Der ganze Datenbestand auf einmal, soweit der Benutzer ihn sehen darf – für ein Gerät, das noch nichts hat. */
-export async function schnappschuss(db: Db, register: Modulregister, wer: Absender): Promise<{ stand: number; objekte: Record<string, Zeile[]> }> {
+/** Der ganze Datenbestand auf einmal, soweit der Benutzer ihn sehen darf – für ein Gerät, das noch nichts hat.
+ *  teil 'grund': ohne das, was erst mit dem Projekt aufs Gerät kommt (`jeProjekt`) · teil { projekt }: nur das, für dieses eine Projekt. */
+export async function schnappschuss(db: Db, register: Modulregister, wer: Absender, teil?: 'grund' | { projekt: string }): Promise<{ stand: number; objekte: Record<string, Zeile[]> }> {
   let s = 0;
   return alsBenutzer(db, wer, async (c) => {
     const objekte: Record<string, Zeile[]> = {};
     for (const m of register.alleModelle) {
-      const r = await c.query(`select * from ${tabelle(m.name)}`);
+      if (teil && (teil === 'grund') === !!m.jeProjekt) continue;
+      const r = typeof teil === 'object' ? await c.query(`select * from ${tabelle(m.name)} where ${spalte(m.projektFeld!)} = $1`, [teil.projekt]) : await c.query(`select * from ${tabelle(m.name)}`);
       objekte[m.name] = r.rows.map((z: Record<string, unknown>) => {
         const werte: Werte = {};
         for (const f of m.felder) werte[f.name] = z[f.name] as Werte[string];

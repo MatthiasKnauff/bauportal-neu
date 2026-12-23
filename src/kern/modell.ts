@@ -136,6 +136,9 @@ export interface ObjektModell {
   rechte: Record<Rechtart, string[]>;
   /** Gehört das Objekt zu einem Projekt? Dann: Name des Feldes mit dem Projekt ("id" beim Projekt selbst). Sichtbar nur für Projektmitglieder. */
   projektFeld?: string;
+  /** Die Einträge kommen erst aufs Gerät, wenn ihr Projekt dort geöffnet wird (das Gebäudemodell: Bausteine, Aussagen, Beziehungen, Belege –
+   *  Entscheidung 41 vom 23.12.2026) – nicht mit dem Bestand für alle Projekte. Braucht „projektFeld“. */
+  jeProjekt?: boolean;
   /** Gehört das Objekt zu einer Version (z. B. Vorgänge eines Bauzeitenplans)? Dann: Name des Versionsbereichs. Das Objekt braucht ein Feld „version“. */
   versionsBereich?: string;
   /** Einträge wandern nicht mit in die Kopie einer Version – sie gehören zum Verlauf der alten (z. B. die Einreichungen eines Bauantrags) */

@@ -119,6 +119,15 @@ function wartendWeg(id: string): Befehl | undefined {
 }
 const gesendet = new Set<string>();
 let stand = 0;
+// Was erst mit seinem Projekt aufs Gerät kommt (das Gebäudemodell, Entscheidung 41 vom 23.12.2026): die hier geöffneten Projekte, je mit dem
+// Stand des Protokolls, mit dem sie geladen wurden – der Server schickt dafür nur, was danach kam.
+const geoeffnet = new Map<string, number>();
+const [geladenZaehler, setGeladenZaehler] = createSignal(0);
+let gewuenscht = '';
+const unterwegs = new Map<string, Promise<void>>();
+/** Ist das Gebäudemodell dieses Projekts auf dem Gerät? */
+export const projektGeladen = (projekt: string | null | undefined): boolean => { geladenZaehler(); return !!projekt && geoeffnet.has(projekt); };
+const merkeGeoeffnet = (t: IDBTransaction) => t.objectStore('meta').put(Object.fromEntries(geoeffnet), 'projekte');
 let strom: EventSource | null = null;
 let sendet = false;
 const zurueck: Schritt[] = [];
@@ -180,13 +189,14 @@ export async function starte(z: Zustand): Promise<void> {
   idb = await oeffneIdb();
   if (idb) {
     const t = idb.transaction(['zeilen', 'meta', 'wartend'], 'readonly');
-    const [kennung, benutzer, st, sk, zeilen, schlange] = await Promise.all([
-      wart(t.objectStore('meta').get('kennung')), wart(t.objectStore('meta').get('benutzer')), wart(t.objectStore('meta').get('stand')), wart(t.objectStore('meta').get('sicht')),
+    const [kennung, benutzer, st, sk, pj, zeilen, schlange] = await Promise.all([
+      wart(t.objectStore('meta').get('kennung')), wart(t.objectStore('meta').get('benutzer')), wart(t.objectStore('meta').get('stand')), wart(t.objectStore('meta').get('sicht')), wart(t.objectStore('meta').get('projekte')),
       wart(t.objectStore('zeilen').getAll()), wart(t.objectStore('wartend').getAll()),
     ]);
     if (kennung === z.kennung && benutzer === ich.id) {
       // Sieht der Benutzer inzwischen anderes (Rolle, Rechte, Projekte), wird der Bestand neu geholt.
       stand = sk === z.sichtKennung ? (st ?? 0) : 0;
+      if (stand) for (const [p, s] of Object.entries((pj ?? {}) as Record<string, number>)) geoeffnet.set(p, s);
       if (stand) for (const e of zeilen as (Zeile & { objekt: string })[]) karte(e.objekt).set(e.id, { id: e.id, geloescht: e.geloescht, werte: e.werte, ...(e.herkunft ? { herkunft: e.herkunft } : {}) });
       for (const e of schlange as { nr: number; befehl: Befehl }[]) { wartendDazu(e.befehl); nrVon.set(e.befehl.id, e.nr); }
     } else {
@@ -218,11 +228,44 @@ async function sichtPruefen(): Promise<void> {
   } catch (e) { if (!(e instanceof Netzfehler)) console.error(e); }
 }
 
+/** Das Gebäudemodell eines Projekts aufs Gerät holen – beim Öffnen des Projekts. Einmal geholt, bleibt es (auch ohne Netz) und folgt dem
+ *  Live-Strom. Ohne Verbindung und noch nie geöffnet: Es ist nicht da; sobald die Verbindung steht, wird es geholt. */
+export function projektOeffnen(projekt: string): Promise<void> {
+  gewuenscht = projekt;
+  if (geoeffnet.has(projekt)) return Promise.resolve();
+  let p = unterwegs.get(projekt);
+  if (!p) { p = holeProjekt(projekt).finally(() => unterwegs.delete(projekt)); unterwegs.set(projekt, p); }
+  return p;
+}
+async function holeProjekt(projekt: string): Promise<void> {
+  // Der Strom ruht, solange geholt wird: So liegt der Stand des Geholten nie hinter dem, was das Gerät schon gesehen hat – nichts geht verloren,
+  // und was der Strom danach noch einmal brächte, lässt der Server über den Stand des Projekts weg.
+  strom?.close(); strom = null;
+  try {
+    const s = await rufOhneUhr<{ stand: number; objekte: Record<string, Zeile[]> }>(`/api/schnappschuss?projekt=${projekt}`);
+    for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) karte(objekt).set(z.id, z);
+    geoeffnet.set(projekt, s.stand);
+    schreibe((t) => { for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) t.objectStore('zeilen').put({ objekt, ...z }); merkeGeoeffnet(t); });
+    block(() => { for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) neuRechnen(objekt, z.id); });
+    setGeladenZaehler((n) => n + 1);
+  } catch (e) {
+    if (e instanceof Serverfehler && e.status === 401) setAbgelaufen(true);
+    else if (!(e instanceof Netzfehler)) throw e;
+  } finally { verbinde(); }
+}
+
 async function ladeSchnappschuss(): Promise<void> {
   try {
-    const s = await rufOhneUhr<{ stand: number; objekte: Record<string, Zeile[]> }>('/api/schnappschuss');
+    const s = await rufOhneUhr<{ stand: number; objekte: Record<string, Zeile[]> }>('/api/schnappschuss?teil=grund');
+    // die geöffneten Projekte dazu – mit demselben Weg wie beim Öffnen; was sich nicht holen lässt, gilt als nicht mehr geöffnet
+    const offen = [...geoeffnet.keys()], dazu: { projekt: string; s: { stand: number; objekte: Record<string, Zeile[]> } }[] = [];
+    for (const projekt of offen) { try { dazu.push({ projekt, s: await rufOhneUhr(`/api/schnappschuss?projekt=${projekt}`) }); } catch (e) { if (e instanceof Netzfehler) throw e; } }
+    geoeffnet.clear();
+    for (const d of dazu) { geoeffnet.set(d.projekt, d.s.stand); for (const [objekt, zeilen] of Object.entries(d.s.objekte)) (s.objekte[objekt] ??= []).push(...zeilen); }
+    setGeladenZaehler((n) => n + 1);
     bestaetigt.clear();
     schreibe((t) => {
+      merkeGeoeffnet(t);
       t.objectStore('zeilen').clear();
       for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) {
         karte(objekt).set(z.id, z);
@@ -246,13 +289,14 @@ let kennungJetzt = '';
 function verbinde(): void {
   if (strom && strom.readyState !== EventSource.CLOSED) return;
   strom?.close();
-  const s = (strom = new EventSource(`/api/strom?seit=${stand}`));
+  const s = (strom = new EventSource(`/api/strom?seit=${stand}&projekte=${[...geoeffnet].map(([p, st]) => `${p}:${st}`).join(',')}`));
   s.onmessage = (e) => vomServerSammeln(JSON.parse(e.data) as Protokolliert);
   s.addEventListener('aktuell', (e) => {
     // eine andere Datenbank (z. B. eine Sicherung zurückgespielt): nichts Altes zeigen und nichts Wartendes senden – neu starten
     const k = (JSON.parse((e as MessageEvent<string>).data || '{}') as { kennung?: string }).kennung;
     if (k && k !== kennungJetzt) { s.close(); location.reload(); return; }
     setLage('verbunden'); void senden();
+    if (gewuenscht && !geoeffnet.has(gewuenscht)) void projektOeffnen(gewuenscht);   // ohne Netz geöffnet: jetzt holen
   });
   s.addEventListener('rechte', () => void sichtPruefen());
   s.onerror = () => {
@@ -335,14 +379,22 @@ function nurAnsehen(): boolean {
   return true;
 }
 export function ausfuehren(v: Vorlage, titel: string, ohneVerlauf = false): void {
-  if (ohneVerlauf) { if (!nurAnsehen()) eigenAnwenden(v); return; }
+  if (ohneVerlauf) { if (!nurAnsehen() && !modellFehlt([v])) eigenAnwenden(v); return; }
   ausfuehrenMehrere([v], titel);
 }
 /** Wer auf eigene Schritte reagieren will (z. B. der Bauzeitenplan: „Änderung am Master in die Kopien übernehmen?“) – nicht bei Rückgängig/Wiederholen. */
 export const nachEigenemSchritt = new Set<(schritt: { wieder: Vorlage[]; gegen: Vorlage[] }) => void>();
 /** Mehrere Befehle als ein Schritt: Rückgängig nimmt sie zusammen zurück (z. B. Vorgang löschen und die Kette überbrücken). */
+/** Am Gebäudemodell eines Projekts, das (noch) nicht auf dem Gerät ist, wird nichts angelegt: Das Gerät kennt nicht, was es dort schon gibt
+ *  – es entstünde doppelt (ein zweites Gebäude neben dem vorhandenen). */
+function modellFehlt(vs: Vorlage[]): boolean {
+  const p = vs.map((v) => (v.art === 'anlegen' && modelle.get(v.objekt)?.jeProjekt ? String(v.werte?.projekt ?? '') : '')).find((x) => x && !geoeffnet.has(x));
+  if (!p) return false;
+  hinweis(unterwegs.has(p) ? 'Das Gebäudemodell dieses Projekts wird gerade geladen – bitte gleich noch einmal.' : 'Ohne Verbindung: Das Gebäudemodell dieses Projekts war auf diesem Gerät noch nicht geöffnet.', { art: 'fehler' });
+  return true;
+}
 export function ausfuehrenMehrere(vs: Vorlage[], titel: string): void {
-  if (!vs.length || nurAnsehen()) return;
+  if (!vs.length || nurAnsehen() || modellFehlt(vs)) return;
   const gegen: Vorlage[] = [];
   // als ein Block: wer zusieht (z. B. der Balkenplan), sieht erst den fertigen Stand, keine halben Zwischenstände
   const neu: Befehl[] = [];

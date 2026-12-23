@@ -14,7 +14,7 @@ const zusammenhang: Feld[] = [
   { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
   { name: 'version', titel: 'Version', art: 'verweis', ziel: 'version', pflicht: true },
 ];
-const basis = { projektFeld: 'projekt', versionsBereich: 'gebaeudemodell', rechte };
+const basis = { projektFeld: 'projekt', jeProjekt: true, versionsBereich: 'gebaeudemodell', rechte };
 
 const wahl = (...paare: [string, string][]) => [{ wert: '', titel: 'noch offen' }, ...paare.map(([wert, titel]) => ({ wert, titel }))];
 // Hierarchie der Fragen (Wunsch 20.12.2026): Was frühere Antworten ausschließen, erscheint gar nicht – Stellschraube „wenn“ am Feld

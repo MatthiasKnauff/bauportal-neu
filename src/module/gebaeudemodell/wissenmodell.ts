@@ -15,7 +15,7 @@ const zusammenhang: Feld[] = [
   { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
   { name: 'version', titel: 'Version', art: 'verweis', ziel: 'version', pflicht: true },
 ];
-const basis = { projektFeld: 'projekt', versionsBereich: 'gebaeudemodell', rechte: PROJEKTARBEIT };
+const basis = { projektFeld: 'projekt', jeProjekt: true, versionsBereich: 'gebaeudemodell', rechte: PROJEKTARBEIT };
 const wahl = (...paare: [string, string][]) => paare.map(([wert, titel]) => ({ wert, titel }));
 
 /** Wohnung oder Nutzungseinheit (Entscheidung 23 vom 22.12.2026): eine Zone wie in IFC – Räume „gehören zu“ ihr, ohne neue Ebene der Hierarchie.
@@ -49,7 +49,7 @@ export const STUFE_DER_METHODE: Record<string, 'A' | 'B' | 'C' | 'D'> = { gemess
  *  wenn eine Version kopiert wird. (Der Kern kann die Kennung eines Belegs auch je Feld führen, kern/befehl.ts – damit zeigt ein errechnetes
  *  Feld auf den Beleg der Aussage, aus der es kommt.) */
 export const beleg: ObjektModell = {
-  name: 'beleg', titel: 'Beleg', titelMehrzahl: 'Belege', anzeigeFeld: 'quelle', projektFeld: 'projekt', rechte: PROJEKTARBEIT,
+  name: 'beleg', titel: 'Beleg', titelMehrzahl: 'Belege', anzeigeFeld: 'quelle', projektFeld: 'projekt', jeProjekt: true, rechte: PROJEKTARBEIT,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'quelle', titel: 'Quelle', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Beleg' },   // „Aufmaß 12.11.“, „Grundriss EG, Index C“, „Frau Becker am Telefon“

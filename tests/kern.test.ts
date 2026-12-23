@@ -5286,6 +5286,21 @@ test('Gebäudewissen: die Felder eines Bausteins werden aus den Aussagen und Bez
     await tun(db, leitung, an('abmessung', '17,5 cm', planE));
     assert.deepEqual([(await lies(cWand)).abmessung, marke(await lies(cWand), 'abmessung'), (await lies(cWand)).menge], ['17,5 cm', ['aussage', planE], 14]);
 
+    // 9d) Geräte laden das Gebäudemodell je Projekt (Entscheidung 41): Der Grundbestand kommt ohne Bausteine, Aussagen, Beziehungen und Belege;
+    // der Bestand eines Projekts bringt genau sie – und der Strom nur, was für die geöffneten Projekte nach ihrem Stand kam.
+    const grund = await schnappschuss(db, register, leitung, 'grund'), eins = await schnappschuss(db, register, leitung, { projekt: p });
+    assert.deepEqual([grund.objekte.bauteil, grund.objekte.angabe, grund.objekte.beleg, !!grund.objekte.projekt?.length], [undefined, undefined, undefined, true]);
+    assert.deepEqual([eins.objekte.projekt, eins.objekte.bauteil!.some((x) => x.id === wand), eins.objekte.beleg!.some((x) => x.id === plan), eins.objekte.angabe!.length > 0, eins.objekte.beziehung!.length > 0],
+      [undefined, true, true, true, true]);
+    assert.deepEqual((await schnappschuss(db, register, leitung, { projekt: randomUUID() })).objekte.bauteil, []);
+    const bestand = (projekte: Record<string, number>) => ({ objekte: register.alleModelle.filter((m) => m.jeProjekt).map((m) => m.name), projekte });
+    const zu = await befehleSeit(db, leitung, 0, 100000, bestand({}));
+    assert.ok(zu.length > 0 && !zu.some((b) => ['bauteil', 'angabe', 'beziehung', 'beleg', 'raum', 'geschoss', 'gebaeude'].includes(b.objekt)), 'ohne geöffnetes Projekt kommt vom Gebäudemodell nichts');
+    await tun(db, leitung, { objekt: 'bauteil', art: 'aendern', objektId: frei, werte: { name: 'Innenwand Küche' } });
+    const nach = await befehleSeit(db, leitung, 0, 100000, bestand({ [p]: eins.stand }));
+    assert.deepEqual(nach.filter((b) => b.objekt === 'bauteil').map((b) => [b.objektId, b.werte?.name]), [[frei, 'Innenwand Küche']]);   // nur, was nach dem Laden kam
+    assert.ok(nach.length >= zu.length + 1);
+
     // 10) Kopie der Version: Felder, Belege an den Feldern, Aussagen und Beziehungen wandern mit; die Beziehungen zeigen auf die Kopien
     const v2 = randomUUID();
     await versionKopieren(db, register, leitung, { vorgang: randomUUID(), quelle: v, projekt: p, name: 'Planung', versionId: v2 });

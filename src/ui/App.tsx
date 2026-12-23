@@ -27,12 +27,12 @@ import { Ansehen } from './baukasten/ansehen';
 import { designBeobachten, meineWahl } from './unterbau/design';
 import { ERSATZ, desktopGewaehlt, desktopWaehlen, handy, handyPlus, handyleistePlaetze, setHandystufe } from './unterbau/geraet';
 import { Projektwahl } from './projektwahl';
-import { For, Match, Show, Switch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js';
+import { For, Match, Show, Switch, createEffect, createMemo, createRoot, createSignal, on, onCleanup, onMount, untrack } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { MERKER, Netzfehler, Serverfehler, appErlaubt, istAdmin, darf, darfBereich, ich, merkeZustand, modell, ruf, setZustand, wartetLange, zustand, type Zustand } from './unterbau/api';
 import { fotoLage } from './baukasten/bilder';
 import { karteImFenster, setKarteImFenster } from './unterbau/kartendialog';
-import { abgelaufen, geraetLeeren, lage, lebende, letzteSchritte, rueckgaengig, rueckgaengigBis, sicht, starte, verlauf, wartendAnzahl, wiederholen } from './unterbau/abgleich';
+import { abgelaufen, geraetLeeren, lage, lebende, letzteSchritte, projektOeffnen, rueckgaengig, rueckgaengigBis, sicht, starte, verlauf, wartendAnzahl, wiederholen } from './unterbau/abgleich';
 import { MeldenFenster, meineFragen } from './melden';
 import { LiveHelfen, LiveTeilen, liveOffen, teiltGerade } from './live';
 import { VorfuehrenLeiste, VorfuehrenStarten, fuehrtGeradeVor } from './vorfuehren';
@@ -121,7 +121,12 @@ export function App() {
       z = alt;
     }
     setZustand(z);
-    if (z.benutzer && !z.benutzer.vorlaeufig) { await starte(z); setBereit(true); }
+    if (z.benutzer && !z.benutzer.vorlaeufig) {
+      await starte(z);
+      // das Gebäudemodell kommt mit dem geöffneten Projekt aufs Gerät (Entscheidung 41)
+      createRoot(() => createEffect(() => { const p = projektId(); if (p) void projektOeffnen(p).catch(fehlerMelden); }));
+      setBereit(true);
+    }
   };
   onMount(laden);
   // Design der Person in jedem Fenster des Bauportals (wie bisher): Portal und die kleinen Fenster („Zu tun“ und die Karten daraus)

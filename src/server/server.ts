@@ -30,10 +30,10 @@ import statisch from '@fastify/static';
 import { existsSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import type { Modulregister } from '../kern/modul';
-import { Eingabefehler } from '../kern/modell';
+import { Eingabefehler, KENNUNG } from '../kern/modell';
 import type { Protokolliert } from '../kern/befehl';
 import { SYSTEM, alsBenutzer, kennung, type Db } from './db';
-import { Ablehnung, befehlAusfuehren, befehleSeit, schnappschuss, stand } from './protokoll';
+import { Ablehnung, befehlAusfuehren, befehleSeit, jeProjektObjekte, schnappschuss, stand, type Geraetebestand } from './protokoll';
 import * as anm from './anmeldung';
 import { versionKopieren, versionsregelnAnmelden } from './versionen';
 import { gebaeudemodellRegelnAnmelden } from './gebaeudemodell';
@@ -160,7 +160,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   kostensatzAnmelden();
 
   // ---------- Live-Strom: neue Befehle gehen an alle verbundenen Geräte ----------
-  interface Geraet { r: ServerResponse; wer: anm.Benutzer; pos: number }
+  interface Geraet { r: ServerResponse; wer: anm.Benutzer; pos: number; bestand: Geraetebestand }
   const geraete = new Set<Geraet>();
   let kette: Promise<unknown> = Promise.resolve();
   const nacheinander = <T>(f: () => Promise<T>): Promise<T> => {
@@ -175,7 +175,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     for (const g of [...geraete]) {
       if (rechteGeaendert && !(await anm.istAktiv(db, g.wer.id))) { g.r.end(); geraete.delete(g); continue; }
       if (g.pos < ziel) {
-        for (const b of await befehleSeit(db, g.wer, g.pos)) schreibe(g.r, b);
+        for (const b of await befehleSeit(db, g.wer, g.pos, 5000, g.bestand)) schreibe(g.r, b);
         g.pos = ziel;
       }
       if (rechteGeaendert) g.r.write('event: rechte\ndata: {}\n\n');
@@ -366,7 +366,13 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   });
 
   // ---------- Abgleich ----------
-  app.get('/api/schnappschuss', { preHandler: nurAngemeldet }, async (req) => ({ kennung: dbKennung, ...(await schnappschuss(db, register, req.benutzer!)) }));
+  // Der Bestand: ?teil=grund – fürs Gerät, alles außer dem, was erst mit dem Projekt kommt (Gebäudemodell) · ?projekt=… – genau das, für dieses
+  // Projekt · ohne beides der ganze Bestand (Prüfabläufe, Auswertungen)
+  app.get('/api/schnappschuss', { preHandler: nurAngemeldet }, async (req) => {
+    const q = req.query as { projekt?: string; teil?: string };
+    if (q.projekt !== undefined && !KENNUNG.test(q.projekt)) throw new Ablehnung('Das Projekt fehlt');
+    return { kennung: dbKennung, ...(await schnappschuss(db, register, req.benutzer!, q.projekt ? { projekt: q.projekt } : q.teil === 'grund' ? 'grund' : undefined)) };
+  });
 
   app.post('/api/befehle', { preHandler: nurAngemeldet }, async (req) => {
     const liste = ((req.body ?? {}) as { befehle?: unknown[] }).befehle;
@@ -533,6 +539,9 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
 
   app.get('/api/strom', { preHandler: nurAngemeldet }, async (req, reply) => {
     const q = Number((req.query as { seit?: string }).seit ?? 0);
+    // die auf dem Gerät geöffneten Projekte mit ihrem Stand: „<Kennung>:<Stand>,…“
+    const bestand: Geraetebestand = { objekte: jeProjektObjekte(register), projekte: {} };
+    for (const teil of String((req.query as { projekte?: string }).projekte ?? '').split(',')) { const [p, s] = teil.split(':'); if (p && KENNUNG.test(p) && Number.isFinite(Number(s))) bestand.projekte[p] = Number(s); }
     const letzte = Number(req.headers['last-event-id'] ?? 0);
     const seit = Math.max(Number.isFinite(q) ? q : 0, Number.isFinite(letzte) ? letzte : 0);
     reply.hijack();
@@ -545,13 +554,13 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     });
     r.write('retry: 2000\n\n');
     const wer = req.benutzer!;
-    const g: Geraet = { r, wer, pos: 0 };
+    const g: Geraet = { r, wer, pos: 0, bestand };
     await nacheinander(async () => {
       // Erst alles nachliefern, was dem Gerät fehlt, dann hängt es am Live-Strom.
       g.pos = await stand(db);
       let ab = seit;
       for (;;) {
-        const teil = await befehleSeit(db, wer, ab, 2000);
+        const teil = await befehleSeit(db, wer, ab, 2000, bestand);
         for (const b of teil) schreibe(r, b);
         if (teil.length < 2000) break;
         ab = teil[teil.length - 1]!.seq;
