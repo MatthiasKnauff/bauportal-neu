@@ -44,6 +44,14 @@ export function Massnahmen(p: Mitte) {
     <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); wahl(x.id); }}>{x.was}</button></td><td>{x.wo}</td><td>{im(x)}</td>
     <td class="zahl">{x.menge}<Show when={!x.raum}><Belegstufe zeile={x.zeile} feld="menge" /></Show></td>
     <td>{x.aufbau}<Show when={x.raum} fallback={<Belegstufe zeile={x.zeile} feld="aufbau" />}><Belegstufe zeile={x.zeile} feld={x.feld} beleg={x.beleg} /></Show></td></tr>;
+  const leistungZeile = (l: Zeile) => { const a = sicht.aufbau?.[String(l.werte.aufbau ?? '')], r = sicht.raum?.[String(l.werte.raum ?? '')], b = sicht.bauteil?.[String(l.werte.bauteil ?? '')];
+    return <tr class="nr-zeile" classList={{ gewaehlt: p.gewaehlt() === l.id }} onClick={() => wahl(l.id)} title={String(l.werte.rechenweg ?? '')}>
+      <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); wahl(l.id); }}>{String(l.werte.name ?? '')}</button></td>
+      <td>{r && !r.geloescht ? [r.werte.nummer, r.werte.name].filter(Boolean).join(' ') : b && !b.geloescht ? String(b.werte.name ?? '') : '–'}<Belegstufe zeile={l} feld="raum" /></td><td></td>
+      <td class="zahl">{l.werte.menge != null && l.werte.menge !== '' ? `${mengeText(l.werte.menge)} ${EINHEIT[String(l.werte.einheit ?? '')] ?? ''}` : ''}<Belegstufe zeile={l} feld="menge" /></td>
+      <td>{a && !a.geloescht ? String(a.werte.name ?? '') : ''}<Belegstufe zeile={l} feld="aufbau" /></td></tr>; };
+  // Leistungen ohne Maßnahme: was der Generator aus dem Vergleich der Zustände führt (Rückbau, Gerüst, Anschlüsse) – oder was von Hand noch keine hat
+  const freieLeistungen = createMemo(() => lebendeMit('leistung', 'version', p.fest().version).filter((l) => !l.werte.massnahme).sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de', { numeric: true })));
   const kopf = <thead><tr><th scope="col"><span>Was</span></th><th scope="col"><span>Wo</span></th><th scope="col"><span>Änderung</span></th><th scope="col" class="zahl"><span>Menge</span></th><th scope="col"><span>Aufbau / Position</span></th></tr></thead>;
   const spalten = <colgroup><col /><col style={{ width: '18%' }} /><col style={{ width: '110px' }} /><col style={{ width: '140px' }} /><col style={{ width: '30%' }} /></colgroup>;
 
@@ -65,20 +73,20 @@ export function Massnahmen(p: Mitte) {
                 <For each={posten()}>{aenderung}</For></tbody></Show>
               <Show when={leistungen().length}><tbody>
                 <tr class="nr-gruppe"><th colspan="5" scope="rowgroup">Leistungen <span class="still-text">· ohne Bauteil, von Hand</span></th></tr>
-                <For each={leistungen()}>{(l) => { const a = sicht.aufbau?.[String(l.werte.aufbau ?? '')], r = sicht.raum?.[String(l.werte.raum ?? '')];
-                  return <tr class="nr-zeile" classList={{ gewaehlt: p.gewaehlt() === l.id }} onClick={() => wahl(l.id)}>
-                    <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); wahl(l.id); }}>{String(l.werte.name ?? '')}</button></td>
-                    <td>{r && !r.geloescht ? [r.werte.nummer, r.werte.name].filter(Boolean).join(' ') : '–'}<Belegstufe zeile={l} feld="raum" /></td><td></td>
-                    <td class="zahl">{l.werte.menge != null && l.werte.menge !== '' ? `${mengeText(l.werte.menge)} ${EINHEIT[String(l.werte.einheit ?? '')] ?? ''}` : ''}<Belegstufe zeile={l} feld="menge" /></td>
-                    <td>{a && !a.geloescht ? String(a.werte.name ?? '') : ''}<Belegstufe zeile={l} feld="aufbau" /></td></tr>; }}</For></tbody></Show>
+                <For each={leistungen()}>{leistungZeile}</For></tbody></Show>
             </table>
           </Show>
         </section>; }}</For>
     </Show>
-    <Show when={teilung().frei.length}>
+    <Show when={teilung().frei.length || freieLeistungen().length}>
       <section class="nr-raum mn-frei" aria-label="Noch keiner Maßnahme zugeordnet">
-        <header class="nr-kopf"><b>Noch keiner Maßnahme zugeordnet</b><span class="still-text">{teilung().frei.length} {teilung().frei.length === 1 ? 'Änderung' : 'Änderungen'} – sie liegen in keinem Bereich einer Maßnahme</span></header>
-        <table class="tabelle nr-tabelle">{spalten}{kopf}<tbody><For each={teilung().frei}>{aenderung}</For></tbody></table>
+        <header class="nr-kopf"><b>Noch keiner Maßnahme zugeordnet</b><span class="still-text">{[teilung().frei.length ? `${teilung().frei.length} ${teilung().frei.length === 1 ? 'Änderung' : 'Änderungen'} in keinem Bereich einer Maßnahme` : '', freieLeistungen().length ? `${freieLeistungen().length} ${freieLeistungen().length === 1 ? 'Leistung' : 'Leistungen'}` : ''].filter(Boolean).join(' · ')}</span></header>
+        <table class="tabelle nr-tabelle">{spalten}{kopf}
+          <Show when={teilung().frei.length}><tbody><For each={teilung().frei}>{aenderung}</For></tbody></Show>
+          <Show when={freieLeistungen().length}><tbody>
+            <tr class="nr-gruppe"><th colspan="5" scope="rowgroup">Leistungen <span class="still-text">· aus dem Vergleich der Zustände (Rückbau, Gerüst, Anschlüsse) oder von Hand</span></th></tr>
+            <For each={freieLeistungen()}>{leistungZeile}</For></tbody></Show>
+        </table>
       </section>
     </Show>
   </div>;

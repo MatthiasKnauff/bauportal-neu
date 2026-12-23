@@ -5370,7 +5370,7 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     const gefuehrt = async (ver = v) => {
       const lies = async (t: string, wo: string) => (await db.query(`select * from ${t} where version = $1 and not geloescht and ${wo} order by kennung, id`, [ver])).rows as Z[];
       const aufbauten = await lies('o_aufbau', "kennung like 'gw:%'");
-      return { bauteile: await lies('o_bauteil', "kennung like 'gw:%'"), aufbauten, schichten: (await db.query('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht order by aufbau, reihe', [aufbauten.map((x) => x.id)])).rows as Z[] };
+      return { bauteile: await lies('o_bauteil', "kennung like 'gw:%'"), leistungen: await lies('o_leistung', "kennung like 'gw:%'"), aufbauten, schichten: (await db.query('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht order by aufbau, reihe', [aufbauten.map((x) => x.id)])).rows as Z[] };
     };
     const woher = (zeile: Z, feld: string) => (zeile._stand as Record<string, { herkunft?: string }>)[feld]?.herkunft;
     await tun(db, leitung, { objekt: 'beleg', art: 'anlegen', objektId: beleg, werte: { projekt: p, quelle: 'Test', methode: 'plan', stufe: 'B' } });
@@ -5413,7 +5413,13 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     m = await gefuehrt();
     const nach = (rx: RegExp) => m.bauteile.filter((b) => rx.test(b.kennung));
     assert.deepEqual(nach(/^gw:wand\..+:ziel$/).map((b) => [b.zustand ?? '', b.kostengruppe]), [['', kg['335']], ['', kg['335']], ['', kg['335']]]);
-    assert.deepEqual(['gw:geruest', 'gw:fensterbank', 'gw:dach:ziel', 'gw:dach:fang'].map((k) => m.bauteile.find((b) => b.kennung === k)?.kostengruppe), [kg['392'], kg['334'], kg['363'], kg['392']]);
+    assert.equal(m.bauteile.find((b) => b.kennung === 'gw:dach:ziel')?.kostengruppe, kg['363']);
+    // Gerüst, Fensterbänke und Dachfang stehen als Leistungen (Plan-Dokument, Punkt 9): Kostengruppe an der Leistung, ihre Position als Aufbau,
+    // der Dachfang mit dem Dach als Bauteil, aus dem seine Menge kommt – keine Bauteile mehr
+    assert.deepEqual(['gw:geruest', 'gw:fensterbank', 'gw:dach:fang'].map((k) => m.leistungen.find((l) => l.kennung === k)?.kostengruppe), [kg['392'], kg['334'], kg['392']]);
+    assert.deepEqual(m.leistungen.map((l) => [l.kennung, l.art, m.aufbauten.find((a) => a.id === l.aufbau)?.kennung, m.bauteile.find((b) => b.id === l.bauteil)?.kennung ?? null, woher(l, 'menge')]),
+      [['gw:dach:fang', 'geruest', 'gw:dach:fang', 'gw:dach:bestand', 'gebaeudewissen'], ['gw:fensterbank', 'anschluss', 'gw:fensterbank', null, 'gebaeudewissen'], ['gw:geruest', 'geruest', 'gw:geruest', null, 'gebaeudewissen']]);
+    assert.ok(!m.bauteile.some((b) => /^gw:(geruest|fensterbank|dach:fang)$/.test(String(b.kennung))));
     assert.deepEqual(m.aufbauten.map((a) => a.kennung), ['gw:dach:fang', 'gw:dach:ziel', 'gw:fensterbank', 'gw:geruest', 'gw:wand:bestand', 'gw:wand:ziel']);
     const zielAufbau = () => m.aufbauten.find((a) => a.kennung === 'gw:wand:ziel')!, daemmung = () => m.schichten.find((x) => x.aufbau === zielAufbau().id && x.kennung === 'wdvs:Dämmung')!;
     assert.deepEqual([Number(daemmung().dicke), daemmung().teile], [16, '[["WDVS16",1]]']);
@@ -5421,7 +5427,8 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     const E = (zeilen: Z[]) => zeilen.map((x) => ({ id: x.id, werte: x as Werte }));
     // … mit derselben Umrechnung der Katalogpreise auf heute und die Region (hier: 25 % über dem Katalog)
     const heute = () => 1.25;
-    const kostenImModell = () => modellZeilen(E(m.bauteile), Object.fromEntries(E(m.aufbauten).map((a) => [a.id, a])), E(m.schichten), Object.fromEntries(Object.entries(kg).map(([nummer, id]) => [id, { id, werte: { nummer } }])),
+    // Bauteile und Leistungen: Beide tragen Menge und Aufbau mit Positionen (Leistungen in der Gestalt eines Bauteils, wie Kosten und Ausschreibung sie lesen)
+    const kostenImModell = () => modellZeilen([...E(m.bauteile), ...E(m.leistungen).map((l) => ({ ...l, werte: { ...l.werte, art: 'sonstiges', zustand: '' } }))], Object.fromEntries(E(m.aufbauten).map((a) => [a.id, a])), E(m.schichten), Object.fromEntries(Object.entries(kg).map(([nummer, id]) => [id, { id, werte: { nummer } }])),
       Object.fromEntries(positionen.map((w) => [String(w.code), w])), heute).reduce((summe, x) => summe + x.menge * (x.ep ?? 0), 0);
     const gerechnet = async (ver = v) => {
       const zeilen = (await db.query('select * from o_angabe where version = $1 and not geloescht', [ver])).rows.map((r) => ({ id: r.id as string, werte: r as Werte }));
@@ -5493,14 +5500,14 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     // 6) die Dämmung der Wand wird zurückgenommen: Was dafür im Modell stand, geht – Bestand und Dach bleiben
     await tun(db, leitung, { objekt: 'angabe', art: 'loeschen', objektId: zielWand.objektId! });
     m = await gefuehrt();
-    assert.deepEqual([nach(/:ziel$/).map((b) => b.kennung), nach(/^gw:(geruest|fensterbank)$/).length, nach(/:bestand$/).length], [['gw:dach:ziel'], 0, 4]);
+    assert.deepEqual([nach(/:ziel$/).map((b) => b.kennung), m.leistungen.map((l) => l.kennung), nach(/:bestand$/).length], [['gw:dach:ziel'], ['gw:dach:fang'], 4]);
     assert.deepEqual(m.aufbauten.map((a) => a.kennung), ['gw:dach:fang', 'gw:dach:ziel', 'gw:wand:bestand']);
     assert.equal((await db.query("select count(*)::int n from o_aufbau_schicht s join o_aufbau a on a.id = s.aufbau where a.version = $1 and a.kennung = 'gw:wand:ziel' and not s.geloescht", [v])).rows[0].n, 0);
 
     // 7) gibt es das Gebäude nicht mehr, geht alles, was aus seinen Angaben geführt wurde – die Kopie der Version bleibt, wie sie ist
     await tun(db, leitung, { objekt: 'gebaeude', art: 'loeschen', objektId: g });
     m = await gefuehrt();
-    assert.deepEqual([m.bauteile.length, m.aufbauten.length, m.schichten.length], [0, 0, 0]);
+    assert.deepEqual([m.bauteile.length, m.leistungen.length, m.aufbauten.length, m.schichten.length], [0, 0, 0, 0]);
     assert.equal((await gefuehrt(v2)).bauteile.length, kopie.bauteile.length);
   } finally { await weg(); }
 });

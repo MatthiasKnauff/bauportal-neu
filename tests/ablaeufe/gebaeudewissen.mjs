@@ -85,7 +85,11 @@ ok(meine.some((x) => x.werte.eigenschaft === 'wandbaustoff' && x.werte.wort === 
 const gw = (o.bauteil ?? []).filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')), mit = (rx) => gw.filter((x) => rx.test(x.werte.kennung));
 ok(mit(/^gw:wand\..+:bestand$/).length === 3 && mit(/^gw:wand\..+:bestand$/).every((x) => x.werte.zustand === 'bestand') && mit(/^gw:wand\..+:ziel$/).length === 3 && mit(/^gw:wand\..+:ziel$/).every((x) => !x.werte.zustand && Number(x.werte.menge) > 0),
   'im Gebäudemodell: je Wand eine Zeile im Bestand und eine für die Dämmung');
-ok(mit(/^gw:geruest$/).length === 1 && mit(/^gw:fensterbank$/).length === 1 && mit(/^gw:dach:bestand$/).length === 1 && gw.length === 9, `dazu Gerüst, Fensterbänke und das Dach im Bestand – neun Zeilen (${gw.length})`);
+ok(mit(/^gw:dach:bestand$/).length === 1 && gw.length === 7, `dazu das Dach im Bestand – sieben Bauteile (${gw.length})`);
+// Gerüst und Fensterbänke sind Leistungen, keine Bauteile (Plan-Dokument, Punkt 9): mit Kostengruppe-Feld, Rechenweg und ihrer Position als Aufbau
+{ const gl = (o.leistung ?? []).filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:'));
+  ok(gl.length === 2 && gl.some((x) => x.werte.kennung === 'gw:geruest' && x.werte.art === 'geruest') && gl.some((x) => x.werte.kennung === 'gw:fensterbank' && x.werte.art === 'anschluss')
+    && gl.every((x) => Number(x.werte.menge) > 0 && x.werte.aufbau && String(x.werte.rechenweg ?? '').length > 5), `Gerüst und Fensterbänke stehen als Leistungen da (${gl.map((x) => x.werte.kennung).join(', ')})`); }
 ok(gw.every((x) => x.herkunft?.menge === 'gebaeudewissen' && x.werte.gebaeude === hausId), 'Woher: aus dem Gebäudewissen, jede Zeile zeigt auf ihr Gebäude');
 const aufbau = (kennung) => (o.aufbau ?? []).find((x) => !x.geloescht && x.werte.version === v.id && x.werte.kennung === kennung), schichtenVon = (id) => (o.aufbau_schicht ?? []).filter((x) => !x.geloescht && x.werte.aufbau === id).sort((x, y) => x.werte.reihe - y.werte.reihe);
 const bestandWand = schichtenVon(aufbau('gw:wand:bestand')?.id).map((x) => x.werte.material), zielWand = schichtenVon(aufbau('gw:wand:ziel')?.id);
@@ -108,8 +112,8 @@ await wahl('Dach dämmen', 'von außen, auf den Sparren (14 cm), neue Deckung');
 ok(/Eindeckung Tonziegel/.test(t) && /Aufsparrendämmung PIR/.test(t) && /Dach danach 0,1\d/.test(t), 'Dach von außen: Deckung und Aufsparrendämmung im LV-Entwurf, U-Wert danach unter 0,2');
 // auch im Gebäudemodell: das Dach als geplante Zeile mit seinen Positionen, der Dachfang als Gerüst – und nach „nein“ wieder weg
 await a.waitForTimeout(1500);
-const gefuehrt = async () => (await S()).bauteil.filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')).map((x) => x.werte.kennung);
-ok(['gw:dach:ziel', 'gw:dach:fang'].every((k) => gw.every((x) => x.werte.kennung !== k)) && (await gefuehrt()).filter((k) => /^gw:dach:(ziel|fang)$/.test(k)).length === 2, 'Dach von außen: zwei Zeilen mehr im Gebäudemodell (Dach, Dachfanggerüst)');
+const gefuehrt = async () => { const s = await S(); return [...s.bauteil, ...(s.leistung ?? [])].filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')).map((x) => x.werte.kennung); };   // Bauteile und Leistungen
+ok(['gw:dach:ziel', 'gw:dach:fang'].every((k) => gw.every((x) => x.werte.kennung !== k)) && (await gefuehrt()).filter((k) => /^gw:dach:(ziel|fang)$/.test(k)).length === 2, 'Dach von außen: zwei Zeilen mehr im Gebäudemodell (Dach als Bauteil, Dachfanggerüst als Leistung)');
 await wahl('Dach dämmen', 'nein'); await a.waitForTimeout(1500);
 ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|fang)$/.test(k)).length === 0 && (await gefuehrt()).length === 9, 'zurückgenommen: die Zeilen des Dachs gehen, alles andere bleibt');
 // kaltes Dach: die oberste Geschossdecke wird zum Bauteil – eigene U-Werte, eigene Rückfrage, eigene Position ohne Gerüst

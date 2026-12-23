@@ -46,7 +46,7 @@ const text = async (l) => (await l.locator('tr.nr-zeile').allInnerTexts()).map((
 await m.getByRole('button', { name: 'Badsanierung', exact: true }).click();
 await a.locator('.menueleiste').getByRole('button', { name: 'Leistung', exact: true }).click();
 { const f = a.getByRole('dialog').last(); await f.waitFor();
-  await f.getByLabel('Bezeichnung').fill('Schlitze stemmen'); await f.getByLabel('Menge').fill('12');
+  await f.getByLabel('Bezeichnung').fill('Schlitze stemmen'); await f.getByLabel('Menge', { exact: true }).fill('12');
   await f.getByRole('button', { name: 'Anlegen', exact: true }).click(); await a.waitForTimeout(900);
   const t = await text(m); ok(t.some((x) => /^Schlitze stemmen – ?A? 12 /.test(x)), 'Leistung „Schlitze stemmen“ steht unter der Maßnahme, Menge 12 mit Belegstufe · ' + t.join(' | '));
   S = await snap(); const l = S.leistung?.find((x) => !x.geloescht && x.werte.name === 'Schlitze stemmen');

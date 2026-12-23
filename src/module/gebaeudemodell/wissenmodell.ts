@@ -146,20 +146,30 @@ export const massnahme: ObjektModell = {
   ],
 };
 
-/** Leistung (Entscheidungen von Matthias, 23.12.2026; Konzept: „eigenes Leistungsmodell“): Arbeit ohne Bauteil – Schlitze stemmen, Stundenlohn,
- *  Schutzmaßnahmen. Sie hängt an ihrer Maßnahme, ein Raum ist wählbar. Menge, Einheit und ihre Position (als Aufbau mit genau dieser Position)
- *  sind Aussagen und Beziehungen mit Beleg wie bei jedem Baustein; die Felder errechnet das Programm. */
+/** Leistung (Plan-Dokument, Punkte 9, 21 und 29; Entscheidungen von Matthias, 23.12.2026; Konzept: „eigenes Leistungsmodell“): was ein Bauteil
+ *  von einem Zustand in den nächsten bringt – zurückbauen, Gerüst stellen, Anschlüsse – oder Arbeit ohne Bauteil (Schlitze stemmen, Stundenlohn,
+ *  Schutz). Von Hand hängt sie an ihrer Maßnahme, ein Raum ist wählbar; Menge, Einheit und ihre Position (als Aufbau mit genau dieser Position)
+ *  sind dann Aussagen und Beziehungen mit Beleg wie bei jedem Baustein. Was aus dem Vergleich der Zustände folgt, führt der Generator
+ *  (Kennung `gw:…`): mit dem Bauteil, aus dem die Menge kommt, dem Rechenweg und der Kostengruppe – die gehört zur Leistung, nicht zum Bauteil. */
+export const LEISTUNGSARTEN = wahl(['', 'ohne Angabe'], ['herstellen', 'Herstellen'], ['rueckbau', 'Zurückbauen'], ['vorbereiten', 'Untergrund vorbereiten'], ['geruest', 'Gerüst'], ['anschluss', 'Anschluss']);
 export const leistung: ObjektModell = {
   ...basis, name: 'leistung', titel: 'Leistung', titelMehrzahl: 'Leistungen', anzeigeFeld: 'name',
   felder: [
     ...zusammenhang,
+    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', verborgen: true },
+    { name: 'kennung', titel: 'Kennung', art: 'text', verborgen: true },
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 280, gruppe: 'Leistung' },
+    { name: 'art', titel: 'Art der Leistung', art: 'auswahl', optionen: LEISTUNGSARTEN, inListe: true, breite: 150, gruppe: 'Leistung' },
     { name: 'massnahme', errechnet: GEHOERT_ZU, titel: 'Maßnahme', art: 'verweis', ziel: 'massnahme', pflicht: true, inListe: true, breite: 220, gruppe: 'Leistung' },
     { name: 'raum', errechnet: GEHOERT_ZU, titel: 'Raum', art: 'verweis', ziel: 'raum', inListe: true, breite: 160, gruppe: 'Leistung' },
     { name: 'menge', errechnet: true, titel: 'Menge', art: 'zahl', inListe: true, breite: 100, gruppe: 'Leistung' },
     { name: 'einheit', errechnet: true, titel: 'Einheit', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Leistung',
       optionen: wahl(['m', 'm'], ['m2', 'm²'], ['m3', 'm³'], ['stk', 'Stück'], ['h', 'Stunden'], ['psch', 'pauschal']) },
     { name: 'aufbau', errechnet: { beziehung: 'hat_aufbau' }, titel: 'Position (als Aufbau)', art: 'verweis', ziel: 'aufbau', inListe: true, breite: 240, gruppe: 'Leistung' },
+    { name: 'kostengruppe', titel: 'Kostengruppe', art: 'verweis', ziel: 'kostengruppe', inListe: true, breite: 180, gruppe: 'Leistung' },
+    // woher die Menge kommt (Plan-Dokument: „Menge mit Quelle und Rechenweg“)
+    { name: 'bauteil', titel: 'Menge aus Bauteil', art: 'verweis', ziel: 'bauteil', gruppe: 'Herkunft der Menge' },
+    { name: 'rechenweg', titel: 'Rechenweg', art: 'text', gruppe: 'Herkunft der Menge' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Leistung' },
   ],
 };

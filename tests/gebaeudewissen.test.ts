@@ -681,7 +681,8 @@ test('Tempo, ganzes Haus wie in der Ansicht: 16 Wände, Dachgeschoss, Dach und D
 // ---------- Generator: aus dem wahrscheinlichsten Gebäude die Zeilen des Gebäudemodells ----------
 const stoffquelle = (k: Katalog) => ({ baustoffId: (kennung: string) => (['vz', 'hb', 'ks'].includes(kennung) ? `id-${kennung}` : null), lambda: (stoff: string) => k.stoffe[stoff]?.lambda ?? null });
 /** Was die Zeilen kosten: je Bauteil (ohne Bestand) Menge × Σ Faktor × Preis der Positionen seines Aufbaus – so rechnet die Kostenberechnung. */
-const kostenDerZeilen = (soll: Soll, k: Katalog, d: Durchstich) => soll.bauteile.filter((b) => b.werte.zustand !== 'bestand').reduce((summe, b) => {
+// Bauteile (ohne Bestand) und Leistungen: Beide tragen Menge und Aufbau mit Positionen – so rechnen Kosten und Ausschreibung
+const kostenDerZeilen = (soll: Soll, k: Katalog, d: Durchstich) => [...soll.bauteile.filter((b) => b.werte.zustand !== 'bestand'), ...soll.leistungen].reduce((summe, b) => {
   const a = soll.aufbauten.find((x) => x.kennung === b.aufbau);
   // der Preis einer Position: aus den Baudaten – Gerüst, Fensterbank, Dach und Decke bringt der Testkatalog als fertige Positionen mit
   const preis = (code: string) => (d.wahrscheinlichste!.teile.find((t) => t.preis.code === code)?.preis ?? k.preis(code)!).mittel;
@@ -710,13 +711,18 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
   // je Wand eine Zeile im Bestand (kostet nichts) und eine für das Neue (KG 335); Gerüst 392, Fensterbänke 334, Dach 363 mit Fang 392, Decke 353
   assert.deepEqual(soll.bauteile.map((b) => [b.kennung, b.werte.zustand, b.kg, b.aufbau]), [
     ['gw:w0:bestand', 'bestand', null, 'gw:wand:bestand'], ['gw:w0:ziel', '', '335', 'gw:wand:ziel'], ['gw:w1:bestand', 'bestand', null, 'gw:wand:bestand'], ['gw:w1:ziel', '', '335', 'gw:wand:ziel'],
-    ['gw:dw:bestand', 'bestand', null, 'gw:wand:bestand'], ['gw:dw:ziel', '', '335', 'gw:wand:ziel'], ['gw:geruest', '', '392', 'gw:geruest'], ['gw:fensterbank', '', '334', 'gw:fensterbank'],
-    ['gw:o:bestand', 'bestand', null, null], ['gw:o:ziel', '', '353', 'gw:o:ziel'], ['gw:d:bestand', 'bestand', null, null], ['gw:d:ziel', '', '363', 'gw:d:ziel'], ['gw:d:fang', '', '392', 'gw:d:fang']]);
+    ['gw:dw:bestand', 'bestand', null, 'gw:wand:bestand'], ['gw:dw:ziel', '', '335', 'gw:wand:ziel'],
+    ['gw:o:bestand', 'bestand', null, null], ['gw:o:ziel', '', '353', 'gw:o:ziel'], ['gw:d:bestand', 'bestand', null, null], ['gw:d:ziel', '', '363', 'gw:d:ziel']]);
+  // Gerüst, Fensterbänke und Dachfang sind keine Bauteile, sondern Leistungen (Plan-Dokument, Punkt 9) – mit Kostengruppe, Rechenweg und,
+  // wo die Menge aus einem Bauteil kommt, diesem Bauteil
+  assert.deepEqual(soll.leistungen.map((l) => [l.kennung, l.werte.art, l.kg, l.aufbau, l.bauteil, l.werte.einheit]), [
+    ['gw:geruest', 'geruest', '392', 'gw:geruest', null, 'm2'], ['gw:fensterbank', 'anschluss', '334', 'gw:fensterbank', null, 'm'], ['gw:d:fang', 'geruest', '392', 'gw:d:fang', 'gw:d:bestand', 'm']]);
+  assert.ok(soll.leistungen.every((l) => l.werte.gebaeude === 'h' && String(l.werte.rechenweg).length > 5 && Number(l.werte.menge) > 0));
   assert.ok(soll.bauteile.every((b) => b.werte.gebaeude === 'h') && soll.aufbauten.every((a) => a.werte.gebaeude === 'h'));   // zu welchem Gebäude die Zeilen gehören
   // an Element und Kennung wird jede Zeile wiedergefunden: Die Kennung gibt es je Hülle einmal, die einer Schicht je Aufbau einmal
   const einmal = (k: string[]) => new Set(k).size === k.length;
   assert.ok(einmal(soll.bauteile.map((b) => b.kennung)) && einmal(soll.aufbauten.map((a) => a.kennung)) && soll.aufbauten.every((a) => einmal(a.schichten.map((x) => x.kennung))));
-  assert.equal(soll.bauteile[0]!.werte.menge, 10 * 2.9 - 6); assert.equal(soll.bauteile.find((b) => b.kennung === 'gw:fensterbank')!.werte.einheit, 'm');
+  assert.equal(soll.bauteile[0]!.werte.menge, 10 * 2.9 - 6); assert.ok(!soll.bauteile.some((b) => b.kennung === 'gw:fensterbank'));
   // die Zeilen kosten, was die Rechnung sagt (Mengen auf Cent gerundet)
   const rechnung = d.wahrscheinlichste!.kosten.mittel;
   assert.ok(Math.abs(kostenDerZeilen(soll, k, d) - rechnung) < rechnung * 1e-4, `${kostenDerZeilen(soll, k, d)} statt ${rechnung}`);
@@ -726,7 +732,8 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
   const mitRueckbau = sollAus('h', alt.bauteile, stoffquelle(k));
   const rb = mitRueckbau.aufbauten.find((a) => a.kennung === 'gw:wand:rueckbau')!;
   assert.ok(rb.schichten.length >= 1 && rb.schichten.every((x) => /^Rückbau: /.test(String(x.werte.material)) && x.werte.teile));
-  assert.deepEqual(mitRueckbau.bauteile.filter((b) => b.werte.zustand === 'abbruch').map((b) => [b.kennung, b.kg]), [['gw:w0:rueckbau', '394'], ['gw:w1:rueckbau', '394'], ['gw:dw:rueckbau', '394']]);
+  assert.deepEqual(mitRueckbau.leistungen.filter((l) => l.werte.art === 'rueckbau').map((l) => [l.kennung, l.kg, l.bauteil]), [['gw:w0:rueckbau', '394', 'gw:w0:bestand'], ['gw:w1:rueckbau', '394', 'gw:w1:bestand'], ['gw:dw:rueckbau', '394', 'gw:dw:bestand']]);
+  assert.ok(!mitRueckbau.bauteile.some((b) => b.werte.zustand === 'abbruch'));
   assert.ok(Math.abs(kostenDerZeilen(mitRueckbau, k, alt) - alt.wahrscheinlichste!.kosten.mittel) < alt.wahrscheinlichste!.kosten.mittel * 1e-4, `${kostenDerZeilen(mitRueckbau, k, alt)} statt ${alt.wahrscheinlichste!.kosten.mittel}`);
   // die alte Dämmung steht im Bestand als Schicht mit ihrem Rechenwert, im Ziel nicht mehr
   assert.ok(mitRueckbau.aufbauten[0]!.schichten.some((x) => x.kennung === 'daemmung' && x.werte.dicke === 6 && x.werte.lambda === k.stoffe.daemmung_alt!.lambda));

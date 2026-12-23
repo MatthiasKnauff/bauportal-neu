@@ -13,7 +13,7 @@ import { reichtFuer } from '../module/gebaeudemodell/hausregeln';
 import { ausKostenliste, mitZuschlaegen, vergleichswerte } from '../module/baukosten/kennwerte';
 import { indexHeute, indexZu } from '../module/kataloge/umrechnung';
 import { bgfVon, rahmenVon } from './kostenrahmen';
-import { lvAbgleichen, modellBauteile, modellVersion, type LvQuelle } from './lvquelle';
+import { leistungAlsPosten, lvAbgleichen, modellBauteile, modellPosten, modellVersion, type LvQuelle } from './lvquelle';
 import { Unterliste } from './baukasten/unterliste';
 import { Planung } from './planung';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -73,7 +73,7 @@ export function datenVon(projekt: () => string, version: () => string) {
   const ansaetze = createMemo(() => lebende('kostenansatz').filter((a) => a.werte.version === version()));
   // die Zeilen, wie das Gebäudemodell sie jetzt hat – und der festgehaltene Stand (wie bisher; ohne Stand gilt das Modell)
   const modellJetzt_ = createMemo((): { zeilen: Basiszeile[]; fertig: boolean } => {
-    const b = modellBauteile(projekt()), a = sicht.aufbau ?? {}, s = lebende('aufbau_schicht');
+    const b = modellPosten(projekt()), a = sicht.aufbau ?? {}, s = lebende('aufbau_schicht');
     const ids = new Set(b.map((x) => String(x.werte.aufbau ?? '')));
     const codes = [...Object.values(a).filter((x) => x && ids.has(x.id)).flatMap((x) => teileLesen(x!.werte.teile)), ...s.filter((x) => ids.has(String(x.werte.aufbau))).flatMap((x) => teileLesen(x.werte.teile))].map((t) => t[0]);
     return { zeilen: modellZeilen(b, a, s, sicht.kostengruppe ?? {}, positionenZu(codes), (w) => faktorVon(w, projekt())), fertig: positionenGeholt(codes) };
@@ -418,7 +418,7 @@ export const kostenVersionen = (projekt: string) => lebende('version').filter((v
 export function kostenQuelle(d: ReturnType<typeof datenVon>, kgs: () => Set<string>, gliederung: () => LvGliederung = () => GLIEDERUNG_AB_WERK): LvQuelle & { alle: () => Set<string> } {
   const bauteile = () => {
     const zeilen = new Map(d.ergebnis().zeilen.filter((z) => kgs().has(kg2(z.kg))).map((z) => [z.schluessel, z]));
-    return lebende('bauteil').filter((b) => zeilen.has(b.id)).map((b) => ({ ...b, werte: { ...b.werte, menge: zeilen.get(b.id)!.menge } }));
+    return [...lebende('bauteil'), ...lebende('leistung').map(leistungAlsPosten)].filter((b) => zeilen.has(b.id)).map((b) => ({ ...b, werte: { ...b.werte, menge: zeilen.get(b.id)!.menge } }));
   };
   const codes = () => modellCodes(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'));
   const plan = () => bauteileInsLv(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'), sicht.kostengruppe ?? {}, positionenZu(codes()), (w) => katalogPreis(w, 'ep_mittel', projektId() || undefined), gliederung());

@@ -80,7 +80,8 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const huellen = mitAngaben.length ? await lies('select id, projekt, to_jsonb(g) as gebaeude from o_gebaeude g where id = any($1) and version = $2 and not geloescht order by id', [mitAngaben, version]) : [];
   const istBauteile = await lies('select * from o_bauteil where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
   const istAufbauten = await lies('select * from o_aufbau where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
-  if (!huellen.length && !istBauteile.length && !istAufbauten.length) return [];
+  const istLeistungen = await lies('select * from o_leistung where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
+  if (!huellen.length && !istBauteile.length && !istAufbauten.length && !istLeistungen.length) return [];
   const istSchichten = istAufbauten.length ? await lies('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht', [istAufbauten.map((a) => a.id)]) : [];
   const kataloge = huellen.length ? await katalogdatenLesen(c) : null, kg = huellen.length ? await kostengruppen(c) : new Map<string, string>();
 
@@ -132,12 +133,20 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     // Bauteile: Aufbau und Kostengruppe als Verweise. Ohne Kostengruppe im Soll (oder im Katalog) entscheidet die Regel aus Art und Lage.
     const b = abgleich(soll.bauteile.map((x) => ({ kennung: x.kennung, werte: { ...x.werte, aufbau: x.aufbau ? aufbauId.get(x.aufbau)! : null, ...(x.kg && kg.get(x.kg) ? { kostengruppe: kg.get(x.kg)! } : {}) } })),
       istBauteile.filter((x) => x.gebaeude === id).map(vorhanden));
-    for (const x of b.anlegen) befehle.push(anlegen('bauteil', randomUUID(), h.projekt, { kennung: x.kennung, ...x.werte }));
+    const bauteilId = new Map(b.ids);
+    for (const x of b.anlegen) { const neu = randomUUID(); bauteilId.set(x.kennung, neu); befehle.push(anlegen('bauteil', neu, h.projekt, { kennung: x.kennung, ...x.werte })); }
     for (const x of b.aendern) befehle.push(aendern('bauteil', x.id, x.werte));
+    // Leistungen (Rückbau, Gerüst, Anschlüsse): Aufbau, Kostengruppe und das Bauteil, aus dem die Menge kommt, als Verweise
+    const l = abgleich(soll.leistungen.map((x) => ({ kennung: x.kennung, werte: { ...x.werte, aufbau: x.aufbau ? aufbauId.get(x.aufbau)! : null, bauteil: (x.bauteil && bauteilId.get(x.bauteil)) || null, kostengruppe: (x.kg && kg.get(x.kg)) || null } })),
+      istLeistungen.filter((x) => x.gebaeude === id).map(vorhanden));
+    for (const x of l.anlegen) befehle.push(anlegen('leistung', randomUUID(), h.projekt, { kennung: x.kennung, ...x.werte }));
+    for (const x of l.aendern) befehle.push(aendern('leistung', x.id, x.werte));
+    for (const x of l.loeschen) befehle.push(loeschen('leistung', x));
     for (const x of b.loeschen) befehle.push(loeschen('bauteil', x));
     for (const x of a.loeschen) zuletzt.push(...schichtenWeg(x), loeschen('aufbau', x));
   }
   // was zu keinem Gebäude mit Angaben (mehr) gehört
+  for (const x of istLeistungen.filter((z) => !leben.has(String(z.gebaeude)))) befehle.push(loeschen('leistung', String(x.id)));
   for (const x of istBauteile.filter((z) => !leben.has(String(z.gebaeude)))) befehle.push(loeschen('bauteil', String(x.id)));
   for (const x of istAufbauten.filter((z) => !leben.has(String(z.gebaeude)))) zuletzt.push(...schichtenWeg(String(x.id)), loeschen('aufbau', String(x.id)));
   return [...befehle, ...zuletzt];

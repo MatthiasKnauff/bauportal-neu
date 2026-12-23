@@ -38,13 +38,21 @@ export function modellBauteile(projekt: string): Zeile[] {
   const version = modellVersion(projekt);
   return lebende('bauteil').filter((b) => b.werte.projekt === projekt && (!version || b.werte.version === version.id));
 }
+/** Eine Leistung (Rückbau, Gerüst, Arbeit ohne Bauteil) in der Gestalt, in der Kosten und Ausschreibung rechnen: Menge, Einheit, Aufbau mit
+ *  seinen Positionen, Kostengruppe – wie ein Bauteil (Plan-Dokument: „Kosten, Ausschreibung und Termine lesen die Leistungen“). */
+export const leistungAlsPosten = (l: Zeile): Zeile => ({ ...l, werte: { ...l.werte, art: 'sonstiges', zustand: l.werte.art === 'rueckbau' ? 'abbruch' : '' } });
+/** Bauteile und Leistungen der gewählten (sonst gültigen) Version – was Kosten und Ausschreibung aus dem Gebäudemodell lesen. */
+export function modellPosten(projekt: string): Zeile[] {
+  const version = modellVersion(projekt);
+  return [...modellBauteile(projekt), ...lebende('leistung').filter((l) => l.werte.projekt === projekt && (!version || l.werte.version === version.id)).map(leistungAlsPosten)];
+}
 export const modellQuelle = (projekt: string): LvQuelle => ({
   id: MODELL, titel: 'dem Gebäudemodell', teil: true,
   plan: (lv) => {
-    const b = modellBauteile(projekt), a = sicht.aufbau ?? {}, s = lebende('aufbau_schicht');
+    const b = modellPosten(projekt), a = sicht.aufbau ?? {}, s = lebende('aufbau_schicht');
     return bauteileInsLv(b, a, s, sicht.kostengruppe ?? {}, positionenZu(modellCodes(b, a, s)), undefined, gliederungLesen(lv?.werte.kosten_gliederung));
   },
-  bereit: () => positionenGeholt(modellCodes(modellBauteile(projekt), sicht.aufbau ?? {}, lebende('aufbau_schicht'))),
+  bereit: () => positionenGeholt(modellCodes(modellPosten(projekt), sicht.aufbau ?? {}, lebende('aufbau_schicht'))),
 });
 /** Was die Fensterliste vom Gebäude braucht: die Traufhöhe aus der Version des Gebäudemodells (höchstes Gebäude). */
 export function gebaeudedaten(projekt: string): Gebaeudedaten {

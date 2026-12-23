@@ -7,8 +7,10 @@
 //   · das Bauteil im Bestand (kostet nichts), mit dem Aufbau, wie er heute ist;
 //   · was neu dazukommt (z. B. das WDVS, KG 335), mit dem Aufbau danach: Er trägt alle Schichten – für den U-Wert –, Positionen aber
 //     nur an den neuen (wie beim Dach „ein Aufbau“: die Kosten bleiben, wo sie hingehören);
-//   · was zurückgebaut wird (KG 394), je Schicht, die geht, mit ihren Rückbau-Positionen;
-//   · Gerüst (KG 392) und Fensterbänke (KG 334) als eigene Zeilen.
+// Was kein körperlicher Teil des Hauses ist, steht als Leistung (Plan-Dokument, Punkte 9, 21, 29 – gebaut 23.12.2026), mit dem Bauteil,
+// aus dem die Menge kommt, dem Rechenweg und ihrer Kostengruppe:
+//   · was zurückgebaut wird (KG 394), je Wand, mit den Rückbau-Positionen der Schichten, die gehen;
+//   · Gerüst (KG 392), Dachfanggerüst und Fensterbänke (KG 334).
 // Was zu tun ist, ergibt sich aus dem Vergleich von Bestand und Ziel im Rechenkern – hier wird nichts entschieden, nur abgebildet.
 // Reine Rechnung ohne Datenbank: Den Abgleich mit dem, was schon im Gebäudemodell steht (kern/abgleich.ts), macht der Server
 // (server/gebaeudewissen.ts). Wiedergefunden wird eine Zeile an ihrem Gebäude und ihrer Kennung.
@@ -22,7 +24,9 @@ export interface SollSchicht { kennung: string; werte: Werte }
 export interface SollAufbau { kennung: string; werte: Werte; schichten: SollSchicht[] }
 /** `aufbau`: Kennung des Aufbaus (ohne: Bauteil ohne Aufbau); `kg`: Nummer der Kostengruppe, wenn sie nicht aus Art und Lage folgt. */
 export interface SollBauteil { kennung: string; aufbau: string | null; kg: string | null; werte: Werte }
-export interface Soll { aufbauten: SollAufbau[]; bauteile: SollBauteil[] }
+/** Eine Leistung aus dem Vergleich der Zustände: `aufbau` trägt ihre Positionen, `bauteil` ist die Kennung des Bauteils, aus dem die Menge kommt. */
+export interface SollLeistung { kennung: string; aufbau: string | null; kg: string | null; bauteil: string | null; werte: Werte }
+export interface Soll { aufbauten: SollAufbau[]; bauteile: SollBauteil[]; leistungen: SollLeistung[] }
 /** Was der Generator aus den Katalogen braucht: den Baustoff zu einer Kennung und den Rechenwert λ eines Stoffs, den die Rechnung selbst vergibt. */
 export interface Stoffquelle { baustoffId: (kennung: string) => string | null; lambda: (stoff: string) => number | null }
 
@@ -48,7 +52,9 @@ const tragende = (lagen: Wandlage[]) => lagen.find((l) => l.id === 'trag') ?? la
 
 /** Die Zeilen des Gebäudemodells für die Hülle: aus den Bauteilbildern des wahrscheinlichsten Gebäudes. `gebaeude`: Kennung des Gebäudes. */
 export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle): Soll {
-  const aufbauten: SollAufbau[] = [], bauteile: SollBauteil[] = [];
+  const aufbauten: SollAufbau[] = [], bauteile: SollBauteil[] = [], leistungen: SollLeistung[] = [];
+  const de = (x: number) => rund(x).toLocaleString('de-DE');
+  const leistung = (kennung: string, aufbau: string | null, kg: string | null, bauteil: string | null, werte: Werte) => leistungen.push({ kennung, aufbau, kg, bauteil, werte: { ...werte, gebaeude } });
   // die Kennung gilt innerhalb des Gebäudes: „dach“ oder „wand.eg“ gibt es je Gebäude einmal – zu welchem die Zeile gehört, sagt ihr Feld „gebaeude“
   const k = (...teile: string[]) => `${GW}${teile.join(':')}`;
   const bauteil = (kennung: string, aufbau: string | null, kg: string | null, werte: Werte) => bauteile.push({ kennung, aufbau, kg, werte: { ...werte, gebaeude } });
@@ -68,14 +74,15 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle)
       const kopf = { art: 'aussenwand', lage: 'aussen', menge: rund(w.flaeche), einheit: 'm2' };
       bauteil(k(w.element, 'bestand'), kBestand, null, { ...kopf, name: w.name, zustand: 'bestand' });
       if (geaendert) bauteil(k(w.element, 'ziel'), kZiel, '335', { ...kopf, name: `${w.name}: ${(neu.find((l) => l.stoff) ?? neu[0])?.name ?? 'geplant'}`, zustand: '' });
-      if (ab.length) bauteil(k(w.element, 'rueckbau'), kRueckbau, '394', { ...kopf, name: `${w.name}: Rückbau`, zustand: 'abbruch' });
+      if (ab.length) leistung(k(w.element, 'rueckbau'), kRueckbau, '394', k(w.element, 'bestand'), { name: `${w.name}: Rückbau`, art: 'rueckbau', menge: rund(w.flaeche), einheit: 'm2', rechenweg: `Fläche von „${w.name}“: ${de(w.flaeche)} m²` });
     }
     // Gerüst und Fensterbänke: über alle Wände zusammen, mit ihrer Position
     for (const [art, name, kg, einheit] of [['geruest', 'Fassadengerüst', '392', 'm2'], ['fensterbank', 'Fensterbänke außen', '334', 'm']] as const) {
       const teile = waende.flatMap((w) => w.teile.filter((t) => t.art === art)), menge = teile.reduce((s, t) => s + t.menge, 0), erstes = teile[0];
       if (!erstes || !(menge > 0)) continue;
       aufbau(k(art), { name: erstes.preis.kurz, art: 'sonstiges', einheit }, [schicht(erstes.preis.code, erstes.preis.kurz, 1, { teile: json([[erstes.preis.code, 1]]) })]);
-      bauteil(k(art), k(art), kg, { name, art: 'sonstiges', lage: 'aussen', zustand: '', menge: rund(menge), einheit });
+      leistung(k(art), k(art), kg, null, { name, art: art === 'geruest' ? 'geruest' : 'anschluss', menge: rund(menge), einheit,
+        rechenweg: `Summe über ${waende.length === 1 ? 'die Außenwand' : `${waende.length} Außenwände`}: ${teile.map((t) => de(t.menge)).join(' + ')} ${einheit === 'm2' ? 'm²' : einheit}` });
     }
   }
 
@@ -93,8 +100,8 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle)
     if (fang.length) {
       const menge = fang.reduce((s, t) => s + t.menge, 0);
       aufbau(k(b.element, 'fang'), { name: fang[0]!.preis.kurz, art: 'sonstiges', einheit: 'm' }, [schicht(fang[0]!.preis.code, fang[0]!.preis.kurz, 1, { teile: json([[fang[0]!.preis.code, 1]]) })]);
-      bauteil(k(b.element, 'fang'), k(b.element, 'fang'), '392', { name: 'Dachfanggerüst', art: 'sonstiges', lage: 'aussen', zustand: '', menge: rund(menge), einheit: 'm' });
+      leistung(k(b.element, 'fang'), k(b.element, 'fang'), '392', k(b.element, 'bestand'), { name: 'Dachfanggerüst', art: 'geruest', menge: rund(menge), einheit: 'm', rechenweg: `an „${b.name}“: ${fang.map((t) => de(t.menge)).join(' + ')} m` });
     }
   }
-  return { aufbauten, bauteile };
+  return { aufbauten, bauteile, leistungen };
 }
