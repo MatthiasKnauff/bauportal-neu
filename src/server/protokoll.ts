@@ -1,7 +1,8 @@
 // Befehlsprotokoll: der einzige Weg, auf dem sich Daten ändern.
+import { createHash } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import { BEFEHL_ARTEN, herkunftsfelder, type Befehl, type Protokolliert, type Ueberschrieben, type Zeile } from '../kern/befehl';
-import { Eingabefehler, KENNUNG as UUID, naechsteLaufnummer, ohneNullen, pruefeWerte, type ObjektModell, type Werte } from '../kern/modell';
+import { Eingabefehler, KENNUNG as UUID, istKennung, naechsteLaufnummer, ohneNullen, pruefeWerte, type ObjektModell, type Werte } from '../kern/modell';
 import { SPERRE_PROTOKOLL, alsBenutzer, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 
 export class Ablehnung extends Error {}
@@ -77,6 +78,34 @@ export interface Regel {
 export interface Nacharbeit { schluessel: string; gegenstand?: string | string[]; tun: (c: Verbindung, gegenstaende: string[]) => Promise<Befehl[]> }
 /** Was im laufenden Vorgang ans Ende gestellt ist – je Arbeit mit den Gegenständen, die sie angestoßen haben. */
 type Offen = Map<string, { tun: Nacharbeit['tun']; gegenstaende: Set<string> }>;
+
+// Viele Befehle in einem Vorgang (ein eingelesener Plan, die Kopie einer Version): Was je Befehl gleich bleibt, wird einmal gefragt.
+/** Was eine Regel über eine Zeile nachgesehen hat (gibt es den Beleg, in welcher Version lebt der Baustein), gilt in diesem Vorgang bis zum
+ *  nächsten Befehl an dieser Zeile – tausend Aussagen mit demselben Beleg fragen ihn einmal. Außerhalb eines Vorgangs wird immer gefragt. */
+const gemerkt = new WeakMap<object, Map<string, Promise<unknown>>>();
+export function einmal<T>(c: object, objekt: string, id: string, hole: () => Promise<T>): Promise<T> {
+  const m = gemerkt.get(c);
+  if (!m) return hole();
+  const k = `${objekt}:${id}`;
+  let p = m.get(k) as Promise<T> | undefined;
+  if (!p) { p = hole(); m.set(k, p); p.catch(() => m.delete(k)); }
+  return p;
+}
+/** Die Zeilen, an die die Befehle eines Vorgangs gehen, vorab gelesen: je Objekt eine Abfrage statt einer je Befehl. null: Die Zeile gibt es
+ *  (für diese Person) nicht. Ein Eintrag gilt für den nächsten Befehl an dieser Zeile – danach wird wieder gefragt. */
+type Vorab = Map<string, Record<string, unknown> | null>;
+async function liesVorab(c: Verbindung, register: Modulregister, befehle: unknown[], vorab: Vorab): Promise<void> {
+  const je = new Map<string, Set<string>>();
+  for (const b of befehle as Partial<Befehl>[]) {
+    if (!b || !istKennung(b.objektId) || typeof b.objekt !== 'string' || !register.modell(b.objekt)) continue;
+    const l = je.get(b.objekt); if (l) l.add(b.objektId); else je.set(b.objekt, new Set([b.objektId]));
+  }
+  for (const [objekt, ids] of je) {
+    if (ids.size < 2) continue;   // ein einzelner Befehl fragt wie bisher selbst
+    const da = new Map((await c.query(`select * from ${tabelle(objekt)} where id = any($1)`, [[...ids]])).rows.map((r: Record<string, unknown>) => [r.id as string, r]));
+    for (const id of ids) vorab.set(`${objekt}:${id}`, da.get(id) ?? null);
+  }
+}
 // je Objekt mehrere Regeln, jede unter ihrem Namen – erneutes Anmelden ersetzt sie (z. B. Versionen, Kostengruppen)
 const regeln = new Map<string, Map<string, Regel>>();
 export function regelAnmelden(objekt: string, name: string, r: Regel): void {
@@ -89,7 +118,7 @@ export function regelAnmelden(objekt: string, name: string, r: Regel): void {
  * Läuft auf einer Verbindung, die schon im Namen des Benutzers arbeitet (alsBenutzer) – so lassen sich
  * mehrere Befehle zu einem Vorgang zusammenfassen, der ganz oder gar nicht wirkt.
  */
-async function fuehreAus(c: Verbindung, register: Modulregister, wer: Absender, roh: unknown, offen: Offen, folge = false): Promise<Protokolliert> {
+async function fuehreAus(c: Verbindung, register: Modulregister, wer: Absender, roh: unknown, offen: Offen, vorab: Vorab, folge = false): Promise<Protokolliert> {
   const b = pruefeBefehl(roh);
   const m: ObjektModell | undefined = register.modell(b.objekt);
   if (!m) throw new Ablehnung(`Unbekannte Objektart „${b.objekt}“`);
@@ -97,7 +126,10 @@ async function fuehreAus(c: Verbindung, register: Modulregister, wer: Absender, 
   const alle = [...(regeln.get(m.name)?.values() ?? [])];
   if (m.einzeln && b.objektId !== m.einzeln) throw new Ablehnung(`${m.titel} gibt es nur einmal`);
   if (m.einzeln && b.art === 'loeschen') throw new Ablehnung(`${m.titel} lässt sich nicht löschen`);
-    const vorher = (await c.query(`select * from ${t} where id = $1`, [b.objektId])).rows[0] as Record<string, unknown> | undefined;
+    // vorab gelesen (liesVorab)? Dann gilt das für diesen einen Befehl – er ändert die Zeile, der nächste fragt wieder
+    const schluessel = `${m.name}:${b.objektId}`, gelesen = vorab.get(schluessel);
+    vorab.delete(schluessel);
+    const vorher = gelesen !== undefined ? gelesen ?? undefined : (await c.query(`select * from ${t} where id = $1`, [b.objektId])).rows[0] as Record<string, unknown> | undefined;
     let werte: Werte | undefined;
     let ueberschrieben: Record<string, Ueberschrieben> | undefined;
 
@@ -128,31 +160,32 @@ async function fuehreAus(c: Verbindung, register: Modulregister, wer: Absender, 
     const projektId = !m.projektFeld ? null : m.projektFeld === 'id' ? b.objektId : (werte?.[m.projektFeld] ?? vorher?.[m.projektFeld] ?? null);
 
     try {
-      const p = await c.query(
-        `insert into kern_befehl (id, benutzer_id, benutzer_name, objekt, art, objekt_id, werte, ueberschrieben, projekt_id, herkunft, herkunft_felder, fuer_id, beleg)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning seq, zeit`,
-        [b.id, wer.id, wer.name, m.name, b.art, b.objektId, werte ? JSON.stringify(werte) : null, ueberschrieben ? JSON.stringify(ueberschrieben) : null, projektId, b.herkunft ?? null, herkunftFelder ?? null, fuerId, b.beleg ?? null],
-      );
+      // Protokoll und Zeile in einer Anweisung: Der Eintrag im Protokoll bekommt die laufende Nummer, die Zeile trägt sie in ihrem Stand je Feld.
+      const namen = b.art === 'anlegen' || b.art === 'aendern' ? Object.keys(werte!) : [];
+      const gekennzeichnet = herkunftFelder ? new Set(herkunftFelder) : null;
+      const marke: Record<string, Omit<Stand, 'seq'>> = {};
+      for (const k of namen) marke[k] = { von: wer.id, name: wer.name,
+        ...(gekennzeichnet?.has(k) && b.herkunft ? { herkunft: b.herkunft } : {}), ...(gekennzeichnet?.has(k) && b.beleg ? { beleg: b.beleg } : {}) };
+      // Nummer und Zeit vorab (wie die Vorgaben der Tabelle: nächste Nummer, Beginn der Transaktion) – so muss der Eintrag nicht zurückgelesen werden
+      const eintragen = `insert into kern_befehl (seq, zeit, id, benutzer_id, benutzer_name, objekt, art, objekt_id, werte, ueberschrieben, projekt_id, herkunft, herkunft_felder, fuer_id, beleg)
+         values ((select seq from p), (select zeit from p), $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`;
+      const kopf = [b.id, wer.id, wer.name, m.name, b.art, b.objektId, werte ? JSON.stringify(werte) : null, ueberschrieben ? JSON.stringify(ueberschrieben) : null, projektId, b.herkunft ?? null, herkunftFelder ?? null, fuerId, b.beleg ?? null];
+      const standJeFeld = "(select coalesce(jsonb_object_agg(e.key, e.value || jsonb_build_object('seq', p.seq)), '{}'::jsonb) from p, jsonb_each($14::jsonb) e)";
+      const zeile = b.art === 'anlegen' ? `insert into ${t} (${['id', '_stand', ...namen.map(spalte)].join(',')}) values ($15, ${standJeFeld}${namen.map((_, i) => `, $${i + 16}`).join('')})`
+        : b.art === 'aendern' ? (namen.length ? `update ${t} set _stand = _stand || ${standJeFeld}, ${namen.map((k, i) => `${spalte(k)} = $${i + 16}`).join(',')} where id = $15` : null)
+          : `update ${t} set geloescht = $14 where id = $15`;
+      const text = `with p as (select nextval(pg_get_serial_sequence('kern_befehl', 'seq')) as seq, now() as zeit), e as (${eintragen})${zeile ? `, z as (${zeile})` : ''} select seq, zeit from p`;
+      const values = zeile ? [...kopf, b.art === 'anlegen' || b.art === 'aendern' ? JSON.stringify(marke) : b.art === 'loeschen', b.objektId, ...namen.map((k) => werte![k])] : kopf;
+      // Anlegen, Löschen, Zurückholen als vorbereitete Anweisung: je Objekt immer derselbe Text – die Datenbank plant ihn einmal je Verbindung.
+      // Ändern nicht: Jede Auswahl von Feldern wäre eine eigene Anweisung, und vorbereitete bleiben an der Verbindung hängen.
+      const p = await c.query(b.art === 'aendern' ? { text, values } : { name: `b${createHash('sha1').update(text).digest('hex').slice(0, 24)}`, text, values });
+      gemerkt.get(c)?.delete(`${m.name}:${b.objektId}`);   // was Regeln über diese Zeile nachgesehen haben, gilt nicht mehr
       const eintrag: Protokolliert = { ...b, werte, ueberschrieben, seq: p.rows[0].seq, zeit: (p.rows[0].zeit as Date).toISOString(), benutzerId: wer.id, benutzerName: wer.name, gesehen: 0, ...(herkunftFelder ? { herkunftFelder } : {}) };
-
-      if (b.art === 'anlegen' || b.art === 'aendern') {
-        const namen = Object.keys(werte!);
-        const marke: Record<string, Stand> = {};
-        const gekennzeichnet = herkunftFelder ? new Set(herkunftFelder) : null;
-        for (const k of namen) marke[k] = { seq: eintrag.seq, von: wer.id, name: wer.name,
-          ...(gekennzeichnet?.has(k) && b.herkunft ? { herkunft: b.herkunft } : {}), ...(gekennzeichnet?.has(k) && b.beleg ? { beleg: b.beleg } : {}) };
-        if (b.art === 'anlegen') {
-          const sp = ['id', '_stand', ...namen.map(spalte)];
-          const pl = sp.map((_, i) => `$${i + 1}`);
-          await c.query(`insert into ${t} (${sp.join(',')}) values (${pl.join(',')})`, [b.objektId, JSON.stringify(marke), ...namen.map((k) => werte![k])]);
-        } else if (namen.length) {
-          const set = namen.map((k, i) => `${spalte(k)} = $${i + 3}`);
-          await c.query(`update ${t} set _stand = _stand || $2::jsonb, ${set.join(',')} where id = $1`, [b.objektId, JSON.stringify(marke), ...namen.map((k) => werte![k])]);
-        }
-      } else {
-        await c.query(`update ${t} set geloescht = $2 where id = $1`, [b.objektId, b.art === 'loeschen']);
+      for (const r of alle) {
+        const folgen = (await r.nach?.(c, b, vorher, werte)) ?? [];
+        if (folgen.length > 1) await liesVorab(c, register, folgen, vorab);
+        for (const f of folgen) await fuehreAus(c, register, wer, f, offen, vorab, true);
       }
-      for (const r of alle) for (const f of (await r.nach?.(c, b, vorher, werte)) ?? []) await fuehreAus(c, register, wer, f, offen, true);
       for (const r of alle) {
         const n = r.amEnde?.(b, vorher, werte); if (!n) continue;
         const o = offen.get(n.schluessel) ?? { tun: n.tun, gegenstaende: new Set<string>() };
@@ -198,17 +231,25 @@ export async function befehlAusfuehren(db: Db, register: Modulregister, wer: Abs
  *  gestellt haben (amEnde) – jede Arbeit einmal; ihre Folgebefehle können selbst wieder Arbeit ans Ende stellen. */
 export async function vorgangAusfuehren(db: Db, register: Modulregister, wer: Absender, befehle: Befehl[]): Promise<Protokolliert> {
   return alsBenutzer(db, wer, async (c) => {
-    const offen: Offen = new Map();
-    let erster!: Protokolliert;
-    for (const [i, b] of befehle.entries()) { const p = await fuehreAus(c, register, wer, b, offen); if (i === 0) erster = p; }
-    for (let runde = 0; offen.size; runde++) {
-      // Regeln, die sich gegenseitig immer wieder anstoßen, sind ein Fehler im Programm – der Vorgang wird dann ganz abgelehnt
-      if (runde === 10) throw new Error(`Die Regeln am Ende des Vorgangs kommen nicht zur Ruhe: ${[...offen.keys()].join(', ')}`);
-      const jetzt = [...offen.values()];
-      offen.clear();
-      for (const { tun, gegenstaende } of jetzt) for (const folge of await tun(c, [...gegenstaende])) await fuehreAus(c, register, wer, folge, offen, true);
-    }
-    return erster;
+    const offen: Offen = new Map(), vorab: Vorab = new Map();
+    gemerkt.set(c, new Map());
+    try {
+      let erster!: Protokolliert;
+      await liesVorab(c, register, befehle, vorab);
+      for (const [i, b] of befehle.entries()) { const p = await fuehreAus(c, register, wer, b, offen, vorab); if (i === 0) erster = p; }
+      for (let runde = 0; offen.size; runde++) {
+        // Regeln, die sich gegenseitig immer wieder anstoßen, sind ein Fehler im Programm – der Vorgang wird dann ganz abgelehnt
+        if (runde === 10) throw new Error(`Die Regeln am Ende des Vorgangs kommen nicht zur Ruhe: ${[...offen.keys()].join(', ')}`);
+        const jetzt = [...offen.values()];
+        offen.clear();
+        for (const { tun, gegenstaende } of jetzt) {
+          const folgen = await tun(c, [...gegenstaende]);
+          await liesVorab(c, register, folgen, vorab);
+          for (const folge of folgen) await fuehreAus(c, register, wer, folge, offen, vorab, true);
+        }
+      }
+      return erster;
+    } finally { gemerkt.delete(c); }
   }, bekannt(befehle[0]!.id));
 }
 export async function stand(db: Db): Promise<number> {

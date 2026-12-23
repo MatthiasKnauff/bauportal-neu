@@ -131,6 +131,20 @@ create or replace function bp_darf(obj text, art text, p uuid) returns boolean l
            or exists (select 1 from o_projekt_mitglied m where m.projekt = p and m.benutzer = bp_ich() and not m.geloescht))
   end $f$;
 
+-- Dieselbe Entscheidung, in einer Transaktion nur einmal gerechnet: Ein Vorgang mit vielen Zeilen (ein eingelesener Plan, die Kopie einer
+-- Version) fragt für jede Zeile dasselbe. Gemerkt wird nur ein Ja, je Objekt, Art, Projekt und handelnder Person, bis zum Ende der
+-- Transaktion – und nur, bis sich an Benutzern, Rollen, Rechten oder Projektmitgliedern etwas ändert (bp_pruefe leert den Merker dann).
+create or replace function bp_darf_gemerkt(obj text, art text, p uuid) returns boolean language plpgsql as $f$
+declare
+  k text := obj || '|' || art || '|' || coalesce(p::text, '') || '|' || coalesce(current_setting('bp.benutzer', true), '') || '|' || coalesce(current_setting('bp.rolle_als', true), '');
+  m text := coalesce(current_setting('bp.darf', true), '');
+begin
+  if position(chr(10) || k || chr(10) in m) > 0 then return true; end if;
+  if not bp_darf(obj, art, p) then return false; end if;
+  perform set_config('bp.darf', case when m = '' then chr(10) else m end || k || chr(10), true);
+  return true;
+end $f$;
+
 -- Projekte, in denen der Benutzer Mitglied ist – für die Leseregeln (einmal je Abfrage, nicht je Zeile)
 create or replace function bp_meine_projekte() returns setof uuid language sql stable security definer set search_path = public as $f$
   select projekt from o_projekt_mitglied where benutzer = bp_ich() and not geloescht $f$;
@@ -153,6 +167,8 @@ declare
   zu boolean;
   neu jsonb := to_jsonb(new);
 begin
+  -- ändert sich, woran die Rechte hängen, gilt nichts Gemerktes mehr (auch wenn das Programm selbst schreibt)
+  if obj in ('benutzer', 'rolle', 'recht', 'projekt_mitglied') then perform set_config('bp.darf', '', true); end if;
   if current_setting('bp.system', true) = 'an' then return new; end if;
   -- Sperre (z. B. unterschriebene Abnahme): nichts mehr ändern außer den freien Feldern, nicht löschen
   if sf <> '' and tg_op = 'UPDATE' and (to_jsonb(old)->>sf)::boolean is true
@@ -188,12 +204,13 @@ begin
       if not bp_alle_projekte() then raise exception 'kein Recht' using errcode = 'BP001'; end if;
       p := null;
     end if;
-    if not bp_darf(obj, 'schreiben', p) then raise exception 'kein Recht' using errcode = 'BP001'; end if;
+    -- anlegen darf, wer das Objekt schreiben und lesen darf (was man nicht sehen darf, gibt es für einen nicht – auch nicht zum Anlegen)
+    if not (bp_darf_gemerkt(obj, 'schreiben', p) and bp_darf_gemerkt(obj, 'lesen', p)) then raise exception 'kein Recht' using errcode = 'BP001'; end if;
   else
-    if new.geloescht is distinct from old.geloescht and not bp_darf(obj, 'loeschen', p) then
+    if new.geloescht is distinct from old.geloescht and not bp_darf_gemerkt(obj, 'loeschen', p) then
       raise exception 'kein Recht' using errcode = 'BP001';
     end if;
-    if (neu - 'geloescht' - '_stand') is distinct from (to_jsonb(old) - 'geloescht' - '_stand') and not bp_darf(obj, 'schreiben', p) then
+    if (neu - 'geloescht' - '_stand') is distinct from (to_jsonb(old) - 'geloescht' - '_stand') and not bp_darf_gemerkt(obj, 'schreiben', p) then
       raise exception 'kein Recht' using errcode = 'BP001';
     end if;
   end if;

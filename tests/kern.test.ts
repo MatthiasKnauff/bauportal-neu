@@ -287,6 +287,47 @@ test('Rollen selbst anlegen, Ausnahme je Person, Bereiche der Verwaltung, alle P
   } finally { await weg(); }
 });
 
+test('Viele Befehle in einem Vorgang: Rechte und Zeilen werden je Vorgang einmal nachgesehen – und gelten nicht weiter, sobald sich daran etwas ändert', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin, leitung, mit } = await leute(db);
+    const bef = (teil: Partial<Befehl>): Befehl => ({ id: randomUUID(), objekt: 'kontakt', art: 'anlegen', objektId: randomUUID(), gesehen: 0, ...teil });
+    const kontakte = async () => (await db.query('select name, ort, geloescht from o_kontakt order by name')).rows as { name: string; ort: string; geloescht: boolean }[];
+    // 1) ein Vorgang: anlegen, dieselbe Zeile ändern, noch einmal anlegen wollen – jeder Befehl sieht, was der vorige getan hat
+    const a = randomUUID(), b = randomUUID();
+    await vorgangAusfuehren(db, register, mit, [bef({ objektId: a, werte: { name: 'Anton' } }), bef({ objektId: b, werte: { name: 'Berta' } }), bef({ art: 'aendern', objektId: a, werte: { ort: 'Essen' } }), bef({ art: 'aendern', objektId: a, werte: { ort: 'Bochum' } })]);
+    assert.deepEqual(await kontakte(), [{ name: 'Anton', ort: 'Bochum', geloescht: false }, { name: 'Berta', ort: '', geloescht: false }]);
+    await assert.rejects(vorgangAusfuehren(db, register, mit, [bef({ werte: { name: 'Cäsar' } }), bef({ objektId: a, werte: { name: 'Anton zum zweiten' } })]), /gibt es schon/);
+    const doppelt = randomUUID();
+    await assert.rejects(vorgangAusfuehren(db, register, mit, [bef({ objektId: doppelt, werte: { name: 'Dora' } }), bef({ objektId: doppelt, werte: { name: 'Dora noch einmal' } })]), /gibt es schon/);
+    assert.equal((await kontakte()).length, 2);                                        // alle oder keiner
+    // der Stand je Feld trägt die laufende Nummer des Befehls, der es zuletzt geschrieben hat
+    const stand = (await db.query('select _stand from o_kontakt where id = $1', [a])).rows[0]._stand as Record<string, { seq: number; von: string }>;
+    const seqs = (await db.query("select seq, werte from kern_befehl where objekt_id = $1 order by seq", [a])).rows as { seq: number; werte: Werte }[];
+    assert.deepEqual([Number(stand.name!.seq), Number(stand.ort!.seq), stand.ort!.von], [Number(seqs[0]!.seq), Number(seqs[2]!.seq), mit.id]);
+    assert.deepEqual(seqs.map((x) => x.werte.ort), ['', 'Essen', 'Bochum']);
+    // 2) Rechte: Was in einem Vorgang einmal erlaubt war, gilt nicht weiter, wenn derselbe Vorgang die Rechte ändert.
+    // Die Administratorin nimmt sich selbst die Rolle (eine zweite Administratorin bleibt) – der nächste Befehl im Vorgang ist schon nicht mehr erlaubt.
+    const zweite = randomUUID();
+    await tun(db, admin, { objekt: 'benutzer', art: 'anlegen', objektId: zweite, werte: { name: 'Zweite', anmeldename: 'zweite', rolle: rolleId('admin') } });
+    await assert.rejects(vorgangAusfuehren(db, register, admin, [bef({ werte: { name: 'Emil' } }), bef({ objekt: 'benutzer', art: 'aendern', objektId: admin.id, werte: { rolle: rolleId('gast') } }), bef({ werte: { name: 'Friedrich' } })]), /Recht/);
+    assert.equal((await kontakte()).length, 2);
+    // ebenso über eine Ausnahme für eine Person: erst darf sie, dann (im selben Vorgang der Administratorin) nicht mehr – ihr nächster Vorgang wird abgelehnt
+    await tun(db, admin, { objekt: 'recht', art: 'anlegen', werte: { benutzer: mit.id, objekt: 'kontakt', lesen: true, schreiben: false, loeschen: false } });
+    await assert.rejects(vorgangAusfuehren(db, register, mit, [bef({ werte: { name: 'Gustav' } }), bef({ werte: { name: 'Heinrich' } })]), /Recht/);
+    // 3) anlegen darf nur, wer das Objekt auch lesen darf – wie bisher
+    const nurSchreiben = (await db.query("select id from o_recht where benutzer = $1 and objekt = 'kontakt'", [mit.id])).rows[0].id as string;
+    await tun(db, admin, { objekt: 'recht', art: 'aendern', objektId: nurSchreiben, werte: { lesen: false, schreiben: true } });
+    await assert.rejects(vorgangAusfuehren(db, register, mit, [bef({ werte: { name: 'Ida' } }), bef({ werte: { name: 'Julius' } })]), /Recht/);
+    await tun(db, admin, { objekt: 'recht', art: 'aendern', objektId: nurSchreiben, werte: { lesen: true, schreiben: true } });
+    await vorgangAusfuehren(db, register, mit, [bef({ werte: { name: 'Ida' } }), bef({ werte: { name: 'Julius' } })]);
+    assert.deepEqual((await kontakte()).map((x) => x.name), ['Anton', 'Berta', 'Ida', 'Julius']);
+    // die Büroleitung löscht zwei in einem Vorgang und holt einen zurück
+    await vorgangAusfuehren(db, register, leitung, [bef({ art: 'loeschen', objektId: a }), bef({ art: 'loeschen', objektId: b }), bef({ art: 'wiederherstellen', objektId: b })]);
+    assert.deepEqual((await kontakte()).filter((x) => x.geloescht).map((x) => x.name), ['Anton']);
+  } finally { await weg(); }
+});
+
 test('Rechte sitzen in der Datenbank: Rollen, Löschen, Benutzer und Rechte nur für Admins', async () => {
   const { db, weg } = await frischeDb();
   try {

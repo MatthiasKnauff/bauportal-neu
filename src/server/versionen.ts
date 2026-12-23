@@ -5,7 +5,7 @@ import type { Modulregister } from '../kern/modul';
 import { ABGELEITET, type Befehl, type Protokolliert } from '../kern/befehl';
 import { Eingabefehler, KENNUNG, type Werte } from '../kern/modell';
 import { tabelle, type Absender, type Db } from './db';
-import { Ablehnung, regelAnmelden, vorgangAusfuehren } from './protokoll';
+import { Ablehnung, einmal, regelAnmelden, vorgangAusfuehren } from './protokoll';
 import { alsBenutzer } from './db';
 
 // Folgebefehle des Kerns („die anderen sind nicht mehr gültig“) dürfen, was ein Benutzer direkt nicht darf.
@@ -48,7 +48,7 @@ export function versionsregelnAnmelden(register: Modulregister): void {
     regelAnmelden(m.name, 'version', {
       async vor(c, b, _vorher, werte) {
         if (b.art !== 'anlegen' && !(werte && 'version' in werte)) return;
-        const v = (await c.query('select projekt, bereich from o_version where id = $1 and not geloescht', [werte!.version])).rows[0];
+        const v = await einmal(c, 'version', String(werte!.version), async () => (await c.query('select projekt, bereich from o_version where id = $1 and not geloescht', [werte!.version])).rows[0] as { projekt: string; bereich: string } | undefined);
         if (!v || v.bereich !== m.versionsBereich) throw new Ablehnung('Die Version gibt es nicht (mehr)');
         if (m.projektFeld && b.art === 'anlegen' && werte![m.projektFeld] !== v.projekt) throw new Ablehnung('Version und Projekt passen nicht zusammen');
       },

@@ -9,7 +9,7 @@ import { tabelle } from './db';
 import { ERRECHNETE } from './darstellung';
 import { feldwert } from '../module/gebaeudewissen/darstellung';
 import { randomUUID } from 'node:crypto';
-import { Ablehnung, regelAnmelden } from './protokoll';
+import { Ablehnung, einmal, regelAnmelden } from './protokoll';
 import type { Befehl } from '../kern/befehl';
 import { RAUMBUCH, raumbuchBauteile } from '../module/gebaeudemodell/raumbuch';
 import { abgleich } from '../kern/abgleich';
@@ -47,7 +47,7 @@ export function gebaeudemodellRegelnAnmelden(): void {
   // Beleg je Wert: Der Kern trägt nur die Kennung – hier steht, was sie bedeutet. Ein Beleg an einem Wert des Gebäudemodells muss ein Beleg
   // desselben Projekts sein (sonst zeigte ein Wert auf nichts oder auf die Unterlagen eines anderen Bauherrn).
   const belegPruefen = async (c: Pick<PoolClient, 'query'>, beleg: unknown, projekt: unknown) => {
-    const da = (await c.query('select projekt from o_beleg where id = $1 and not geloescht', [beleg])).rows[0] as { projekt: string } | undefined;
+    const da = await einmal(c, 'beleg', String(beleg), async () => (await c.query('select projekt from o_beleg where id = $1 and not geloescht', [beleg])).rows[0] as { projekt: string } | undefined);
     if (!da) throw new Ablehnung('Den Beleg gibt es nicht (mehr)');
     if (projekt && da.projekt !== projekt) throw new Ablehnung('Der Beleg gehört zu einem anderen Projekt');
   };
@@ -60,7 +60,7 @@ export function gebaeudemodellRegelnAnmelden(): void {
   const bausteinPruefen = async (c: Pick<PoolClient, 'query'>, art: unknown, id: unknown, version: unknown, was: string) => {
     if (!id && !art) return false;
     if (!id || typeof art !== 'string' || !BAUSTEIN_NAMEN.has(art)) throw new Ablehnung(`${was}: Baustein und seine Art gehören zusammen`);
-    const da = (await c.query(`select ${art === 'baustoff' ? 'null' : 'version'} as version from ${tabelle(art)} where id = $1 and not geloescht`, [id])).rows[0] as { version: string | null } | undefined;
+    const da = await einmal(c, art, String(id), async () => (await c.query(`select ${art === 'baustoff' ? 'null' : 'version'} as version from ${tabelle(art)} where id = $1 and not geloescht`, [id])).rows[0] as { version: string | null } | undefined);
     if (!da) throw new Ablehnung(`${was}: Den Baustein gibt es nicht (mehr)`);
     if (da.version && da.version !== version) throw new Ablehnung(`${was}: Der Baustein gehört zu einer anderen Version`);
     return true;
