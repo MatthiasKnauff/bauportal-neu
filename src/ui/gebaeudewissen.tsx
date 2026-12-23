@@ -17,6 +17,7 @@ import { Wahl } from './fensterbau';
 import { positionenGeholt, positionenZu } from './positionen';
 import { faktorVon } from './umrechnung';
 import { ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
+import { planmasse } from '../module/gebaeudewissen/plan';
 import { rufOhneUhr } from './unterbau/api';
 import { vomServer } from './unterbau/vomserver';
 
@@ -96,7 +97,13 @@ export function Gebaeudewissen(p: Mitte) {
   const bestand = createMemo((): Record<string, Bestandsbauart> | null => bestandFuer(preise()?.bestand ?? {}, zeit() ?? null));
   // der Katalog des Rechenkerns und das Haus (Elemente und Aussagen) – dieselben Funktionen nutzt der Server, wenn er die Bauteile nachführt
   const katalog = createMemo((): Katalog | null => { const x = preise(); return x && !x.veraltet ? katalogAus({ positionen: x.je, vorlagen: x.vorlagen, bestand: x.bestand, baustoffe: baustoffe() }, zeit() ?? null) : null; });
-  const aussagen = createMemo((): Haus | null => { const g = gebaeude(); return g ? hausAus(g.werte, hid(), amGebaeude(), belege(), bestand()) : null; });
+  // Außenwände und Fenster, die als Bauteile dastehen (aus einem Plan): Mit ihren Maßen wird gerechnet – wie auf dem Server (bei genau einem Gebäude)
+  const plan = createMemo(() => { const v = String(p.fest().version ?? '');
+    if (!v || lebendeMit('gebaeude', 'version', v).length !== 1) return undefined;
+    const teile = lebendeMit('bauteil', 'version', v).filter((b) => b.werte.art === 'aussenwand' || b.werte.art === 'fenster');
+    return teile.length ? planmasse(teile.map((b) => ({ id: b.id, werte: b.werte, beleg: b.beleg })), lebendeMit('geschoss', 'version', v)) : undefined; });
+  const aussagen = createMemo((): Haus | null => { const g = gebaeude(); return g ? hausAus(g.werte, hid(), amGebaeude(), belege(), bestand(), plan()) : null; });
+  const ausPlan = createMemo(() => [...(aussagen()?.planWaende.values() ?? [])].reduce((n, w) => n + w.length, 0));
   // Was zwischen zwei Klicks gleich bleibt, wird nicht neu gerechnet: Eine Antwort zum Dach lässt Wände und Decke stehen (Grenze: 50 ms je Klick)
   const merk = merker();
   const d = createMemo(() => { const x = aussagen(), k = katalog(); return x && k && !x.fehlend.length ? durchstich(x.elemente, x.aussagen, k, {}, zweck(), VARIANTEN, merk) : null; });
@@ -165,7 +172,8 @@ export function Gebaeudewissen(p: Mitte) {
         <Show when={d()} fallback={<p class="still-text">{!baujahr() ? 'Bitte zuerst das Baujahr wählen – daraus kommen die Häufigkeiten für Bauart und Dämmung.' : aussagen()?.fehlend.length && katalog() ? 'Die Annahmen aus den Bibliotheken (Häufigkeiten der Bauzeit, Bestandsaufbauten) werden am Gebäude nachgeführt …' : aussagen() ? (preiseKommen() || datenbankGefragt.loading ? 'Preise aus den Baudaten werden geholt …' : datenbankFehlt() ? 'Auf diesem Server ist die Positionsdatenbank nicht eingespielt (Verwaltung → Updates → Positionsdatenbank → Einspielen) – ohne sie rechnet der Versuch nicht.' : preise()?.veraltet ? 'Der Bauteil-Baukasten auf diesem Server ist älter als Fassung 2 – bitte neu einspielen (Verwaltung → Updates → Bauteil-Baukasten → Einspielen). Erst ab Fassung 2 sagt jede Rückbau-Variante, welche Schichten sie abdeckt.' : !preise()?.vorlagen ? `Auf diesem Server fehlen die Bauteilvorlagen ${VORLAGE_WDVS} (WDVS EPS) und ${VORLAGE_RUECKBAU} (Rückbau WDVS/Fassade) – ohne sie rechnet der Versuch die Außenwand nicht (Verwaltung → Updates).` : !Object.keys(preise()?.bestand ?? {}).length ? 'Auf diesem Server ist der Katalog „Bestandsaufbauten nach Baualter“ nicht eingespielt (Verwaltung → Updates → Bestandsaufbauten nach Baualter → Einspielen) – aus ihm kommt, wie die Außenwand gebaut ist.' : !zeit() ? 'Das gespeicherte Baujahr ist keine Baualtersklasse – bitte oben eine wählen.' : !Object.keys(baustoffe()).length ? 'Auf diesem Server ist der Katalog „Baustoffe (Wärmeschutz)“ nicht eingespielt (Verwaltung → Updates → Baustoffe (Wärmeschutz) → Einspielen) – aus ihm kommen die Rechenwerte der Schichten des Bestands.' : `In der Positionsdatenbank fehlen die Nummern ${preise()!.fehlen.join(', ')} – ohne Gerüst und Fensterbank rechnet der Versuch nicht.`) : 'Dem Gebäude fehlen Angaben zur Größe (Wohnfläche und Geschosse).'}</p>}>{(e) => (<>
           <section class="gw-kasten"><h4>Ergebnis <span class="still-text klein-text">{e().varianten} plausible Gebäude durchgerechnet{e().abgedeckt < 0.995 ? ` (decken ${zahl(e().abgedeckt * 100)} % ab)` : ''} · Spanne = 10 bis 90 %</span></h4>
             {/* Entscheidung von Matthias, 23.12.2026: Für geschätzte Maße gibt es noch keine belegte Zahl – das steht am Ergebnis, sonst wirkte die Spanne genauer, als sie ist */}
-            <p class="still-text klein-text gw-masshinweis">Die Flächen von Wand und Dach sind aus Wohnfläche und Geschossen geschätzt. Ihr Spielraum ist in den Spannen noch nicht enthalten – die wahre Spanne ist weiter.</p>
+            <p class="still-text klein-text gw-masshinweis"><Show when={ausPlan()} fallback="Die Flächen von Wand und Dach sind aus Wohnfläche und Geschossen geschätzt. Ihr Spielraum ist in den Spannen noch nicht enthalten – die wahre Spanne ist weiter.">
+              Gerechnet wird mit {ausPlan()} {ausPlan() === 1 ? 'Außenwand' : 'Außenwänden'} aus dem Gebäudemodell (Plan) – ihre Flächen lösen die Schätzung ab. Geschosse ohne Wände im Plan und das Dach bleiben geschätzt; deren Spielraum ist in den Spannen noch nicht enthalten.</Show></p>
             <div class="gw-zahlen">
               <div><span class="still-text klein-text">U-Wert heute</span><b>{spanne(e().uBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K{e().uAmtlich != null ? ` · amtlich pauschal ${zahl(e().uAmtlich!, 2)}` : ''}</span></div>
               <div><span class="still-text klein-text">U-Wert danach</span><b>{spanne(e().uZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>

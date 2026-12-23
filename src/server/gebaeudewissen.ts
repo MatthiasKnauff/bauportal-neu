@@ -10,6 +10,7 @@ import { BIBLIOTHEK, aussagenAusZeilen, belegeAusZeilen } from '../module/gebaeu
 import { GW, sollAus } from '../module/gebaeudewissen/generator';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
 import { VARIANTEN, VORLAGE_RUECKBAU, VORLAGE_WDVS, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Katalogdaten } from '../module/gebaeudewissen/haus';
+import { planmasse } from '../module/gebaeudewissen/plan';
 import { durchstich } from '../module/gebaeudewissen/wand';
 import { stoffAus } from '../module/waermeschutz/regeln';
 import type { Verbindung } from './db';
@@ -69,8 +70,9 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   // Aussagen, die für das ganze Gebäude gelten (ohne Träger) – die an einem einzelnen Bauteil oder Raum führt der Generator noch nicht
   const aussagen = await lies('select * from o_angabe where version = $1 and not geloescht and traeger is null', [version]);
   // ihre Belege – und die Belege, die das Programm im Projekt für die Bibliotheken führt (Annahmen, die es schon einmal geschrieben hat)
-  const belegZeilen = aussagen.length ? await lies('select * from o_beleg where not geloescht and (id = any($1) or (projekt = any($2) and kennung like $3))',
-    [[...new Set(aussagen.map((z) => z.beleg))], [...new Set(aussagen.map((z) => z.projekt))], BIBLIOTHEK + '%']) : [];
+  // … und die der Bauteile aus dem Plan, mit deren Maßen gerechnet wird: alle Belege der Projekte (ein Beleg je Eingang – es sind wenige)
+  const belegZeilen = aussagen.length ? await lies('select * from o_beleg where not geloescht and (id = any($1) or projekt = any($2))',
+    [[...new Set(aussagen.map((z) => z.beleg))], [...new Set(aussagen.map((z) => z.projekt))]]) : [];
   const belege = belegeAusZeilen(belegZeilen.map((z) => ({ id: String(z.id), werte: z as Werte })));
   const bibliothek = new Map(belegZeilen.filter((z) => String(z.kennung ?? '').startsWith(BIBLIOTHEK)).map((z) => [`${String(z.projekt)}|${String(z.kennung)}`, String(z.id)]));
   const jeGebaeude = new Map<string, { id: string; werte: Werte }[]>();
@@ -81,10 +83,14 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const istBauteile = await lies('select * from o_bauteil where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
   const istAufbauten = await lies('select * from o_aufbau where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
   // „wird ersetzt durch“ zwischen den geführten Bauteilen (Bestand → geplant)
-  const istErsetzt = istBauteile.length ? await lies("select * from o_beziehung where version = $1 and not geloescht and art = 'ersetzt' and von = any($2)", [version, istBauteile.map((x) => x.id)]) : [];
+  const istErsetzt = istBauteile.length ? await lies("select * from o_beziehung where version = $1 and not geloescht and art = 'ersetzt' and nach = any($2)", [version, istBauteile.map((x) => x.id)]) : [];
   const istLeistungen = await lies('select * from o_leistung where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
   if (!huellen.length && !istBauteile.length && !istAufbauten.length && !istLeistungen.length) return [];
   const istSchichten = istAufbauten.length ? await lies('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht', [istAufbauten.map((a) => a.id)]) : [];
+  // Außenwände und Fenster, die als Bauteile dastehen (Plan, Aufmaß, Hand): Mit ihren Maßen wird gerechnet, an sie hängt der Generator das Geplante
+  const planZeilen = huellen.length ? await lies("select * from o_bauteil where version = $1 and not geloescht and art in ('aussenwand', 'fenster') and coalesce(kennung, '') not like $2", [version, GW + '%']) : [];
+  const plan = planZeilen.length ? planmasse(planZeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: Object.fromEntries(Object.entries((z._stand ?? {}) as Record<string, { beleg?: string }>).flatMap(([feld, x]) => (x.beleg ? [[feld, x.beleg]] : []))) })),
+    (await lies('select id, ebene from o_geschoss where version = $1 and not geloescht', [version])).map((z) => ({ id: String(z.id), werte: z as Werte }))) : undefined;
   const kataloge = huellen.length ? await katalogdatenLesen(c) : null, kg = huellen.length ? await kostengruppen(c) : new Map<string, string>();
 
   const befehle: Befehl[] = [], zuletzt: Befehl[] = [];   // zuletzt: Aufbauten gehen erst, wenn kein Bauteil mehr auf sie zeigt
@@ -117,10 +123,10 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
         zeilen.push({ id: neu, werte });
       }
     }
-    const haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bestandWand);
+    const haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bestandWand, huellen.length === 1 ? plan : undefined);   // bei mehreren Gebäuden in einer Version ist offen, zu welchem eine Wand gehört
     const d = haus && katalog ? durchstich(haus.elemente, haus.aussagen, katalog, {}, 'kosten', VARIANTEN) : null;
     if (!d?.wahrscheinlichste || !katalog) continue;   // lässt sich gerade nicht rechnen: Was da ist, bleibt stehen
-    const soll = sollAus(id, d.bauteile, { baustoffId: (kennung) => kataloge!.baustoffId.get(kennung) ?? null, lambda: (stoff) => katalog.stoffe[stoff]?.lambda ?? null });
+    const soll = sollAus(id, d.bauteile, { baustoffId: (kennung) => kataloge!.baustoffId.get(kennung) ?? null, lambda: (stoff) => katalog.stoffe[stoff]?.lambda ?? null }, haus!.planWaende);
 
     // Aufbauten mit ihren Schichten
     const a = abgleich(soll.aufbauten, istAufbauten.filter((x) => x.gebaeude === id).map(vorhanden)), aufbauId = new Map(a.ids);
@@ -139,7 +145,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     for (const x of b.anlegen) { const neu = randomUUID(); bauteilId.set(x.kennung, neu); befehle.push(anlegen('bauteil', neu, h.projekt, { kennung: x.kennung, ...x.werte })); }
     for (const x of b.aendern) befehle.push(aendern('bauteil', x.id, x.werte));
     // Leistungen (Rückbau, Gerüst, Anschlüsse): Aufbau, Kostengruppe und das Bauteil, aus dem die Menge kommt, als Verweise
-    const l = abgleich(soll.leistungen.map((x) => ({ kennung: x.kennung, werte: { ...x.werte, aufbau: x.aufbau ? aufbauId.get(x.aufbau)! : null, bauteil: (x.bauteil && bauteilId.get(x.bauteil)) || null, kostengruppe: (x.kg && kg.get(x.kg)) || null } })),
+    const l = abgleich(soll.leistungen.map((x) => ({ kennung: x.kennung, werte: { ...x.werte, aufbau: x.aufbau ? aufbauId.get(x.aufbau)! : null, bauteil: x.bauteilId ?? ((x.bauteil && bauteilId.get(x.bauteil)) || null), kostengruppe: (x.kg && kg.get(x.kg)) || null } })),
       istLeistungen.filter((x) => x.gebaeude === id).map(vorhanden));
     for (const x of l.anlegen) befehle.push(anlegen('leistung', randomUUID(), h.projekt, { kennung: x.kennung, ...x.werte }));
     for (const x of l.aendern) befehle.push(aendern('leistung', x.id, x.werte));
@@ -149,19 +155,22 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     // der die Änderung folgt (Entscheidung von Matthias, 23.12.2026): die jüngste Aussage zum geplanten Zustand, die diesen Teil betrifft
     const teilVon = (eigenschaft: string) => (eigenschaft.startsWith('dach') ? 'dach' : eigenschaft.startsWith('ogd') ? 'decke' : 'aussenwand');
     const ausloeser = (art: string) => eigen.filter((z) => z.werte.zustand === 'ziel' && teilVon(String(z.werte.eigenschaft)) === art).at(-1)?.werte.beleg as string | undefined;
-    const sollErsetzt = soll.bauteile.filter((x) => x.kennung.endsWith(':ziel') && bauteilId.has(x.kennung.replace(/:ziel$/, ':bestand')) && ausloeser(String(x.werte.art)))
-      .map((x) => ({ von: bauteilId.get(x.kennung.replace(/:ziel$/, ':bestand'))!, nach: bauteilId.get(x.kennung)!, beleg: ausloeser(String(x.werte.art))! }));
-    const meine = new Set([...bauteilId.values()]), daErsetzt = istErsetzt.filter((z) => meine.has(String(z.von)));
+    // … von einem geführten Bauteil im Bestand (`…:bestand`) – oder von der Wand aus dem Plan, an die das Geplante tritt
+    const vonId = (x: (typeof soll.bauteile)[number]) => x.ersetzt ?? (x.kennung.endsWith(':ziel') ? bauteilId.get(x.kennung.replace(/:ziel$/, ':bestand')) : undefined);
+    const sollErsetzt = soll.bauteile.flatMap((x) => { const von = vonId(x), beleg = ausloeser(String(x.werte.art)); return von && beleg ? [{ von, nach: bauteilId.get(x.kennung)!, beleg }] : []; });
+    // alle Verbindungen zu geführten Bauteilen dieses Gebäudes – auch zu denen, die gleich gehen (ihre Verbindung geht mit)
+    const meine = new Set([...bauteilId.values(), ...istBauteile.filter((x) => x.gebaeude === id).map((x) => String(x.id))]), daErsetzt = istErsetzt.filter((z) => meine.has(String(z.nach)));
     for (const e of sollErsetzt) {
-      const da = daErsetzt.find((z) => z.von === e.von);
+      const da = daErsetzt.find((z) => z.nach === e.nach);
       if (!da) befehle.push(anlegen('beziehung', randomUUID(), h.projekt, { von: e.von, von_art: 'bauteil', art: 'ersetzt', nach: e.nach, nach_art: 'bauteil', zustand: 'ziel', beleg: e.beleg }));
-      else if (da.nach !== e.nach || da.beleg !== e.beleg) befehle.push(aendern('beziehung', String(da.id), { nach: e.nach, beleg: e.beleg }));
+      else if (da.von !== e.von || da.beleg !== e.beleg) befehle.push(aendern('beziehung', String(da.id), { von: e.von, beleg: e.beleg }));
     }
-    for (const z of daErsetzt) if (!sollErsetzt.some((e) => e.von === z.von)) befehle.push(loeschen('beziehung', String(z.id)));
+    for (const z of daErsetzt) if (!sollErsetzt.some((e) => e.nach === z.nach)) befehle.push(loeschen('beziehung', String(z.id)));
     for (const x of b.loeschen) befehle.push(loeschen('bauteil', x));
     for (const x of a.loeschen) zuletzt.push(...schichtenWeg(x), loeschen('aufbau', x));
   }
   // was zu keinem Gebäude mit Angaben (mehr) gehört
+  { const tot = new Set(istBauteile.filter((z) => !leben.has(String(z.gebaeude))).map((z) => String(z.id))); for (const z of istErsetzt) if (tot.has(String(z.nach))) befehle.push(loeschen('beziehung', String(z.id))); }
   for (const x of istLeistungen.filter((z) => !leben.has(String(z.gebaeude)))) befehle.push(loeschen('leistung', String(x.id)));
   for (const x of istBauteile.filter((z) => !leben.has(String(z.gebaeude)))) befehle.push(loeschen('bauteil', String(x.id)));
   for (const x of istAufbauten.filter((z) => !leben.has(String(z.gebaeude)))) zuletzt.push(...schichtenWeg(String(x.id)), loeschen('aufbau', String(x.id)));
@@ -174,6 +183,10 @@ export function gebaeudewissenRegelnAnmelden(): void {
   // die Bauteile folgen den Angaben (auch: gibt es noch welche?) und dem Gebäude (aus seinen Feldern kommt vorerst die Größe)
   regelAnmelden('angabe', 'bauteile', { amEnde: (_b, vorher, werte) => nachfuehren(werte?.version ?? vorher?.version) });
   regelAnmelden('gebaeude', 'bauteile', { amEnde: (_b, vorher, werte) => nachfuehren(werte?.version ?? vorher?.version) });
+  // … und den Außenwänden und Fenstern, die als Bauteile dastehen (aus einem Plan): Mit ihren Maßen wird gerechnet. Was das Programm selbst
+  // führt, stößt nichts an.
+  regelAnmelden('bauteil', 'wissen', { amEnde: (_b, vorher, werte) => { const w = { ...vorher, ...werte };
+    return ['aussenwand', 'fenster'].includes(String(w.art ?? '')) && !String(w.kennung ?? '').startsWith(GW) ? nachfuehren(w.version) : null; } });
   // ein Umriss muss ein geschlossenes Vieleck sein – an der Wohnung wie am Geschoss
   for (const objekt of ['zone', 'geschoss']) regelAnmelden(objekt, 'umriss', {
     async vor(_c, b, _vorher, werte) {

@@ -23,9 +23,11 @@ export const GW = 'gw:';
 export interface SollSchicht { kennung: string; werte: Werte }
 export interface SollAufbau { kennung: string; werte: Werte; schichten: SollSchicht[] }
 /** `aufbau`: Kennung des Aufbaus (ohne: Bauteil ohne Aufbau); `kg`: Nummer der Kostengruppe, wenn sie nicht aus Art und Lage folgt. */
-export interface SollBauteil { kennung: string; aufbau: string | null; kg: string | null; werte: Werte }
+/** `ersetzt`: das Bauteil (seine Kennung in der Datenbank, nicht die des Generators), neben das dieses geplante tritt – eine Wand aus dem Plan. */
+export interface SollBauteil { kennung: string; aufbau: string | null; kg: string | null; werte: Werte; ersetzt?: string }
 /** Eine Leistung aus dem Vergleich der Zustände: `aufbau` trägt ihre Positionen, `bauteil` ist die Kennung des Bauteils, aus dem die Menge kommt. */
-export interface SollLeistung { kennung: string; aufbau: string | null; kg: string | null; bauteil: string | null; werte: Werte }
+/** … `bauteilId`: dasselbe für ein Bauteil, das nicht der Generator führt (eine Wand aus dem Plan). */
+export interface SollLeistung { kennung: string; aufbau: string | null; kg: string | null; bauteil: string | null; bauteilId?: string; werte: Werte }
 export interface Soll { aufbauten: SollAufbau[]; bauteile: SollBauteil[]; leistungen: SollLeistung[] }
 /** Was der Generator aus den Katalogen braucht: den Baustoff zu einer Kennung und den Rechenwert λ eines Stoffs, den die Rechnung selbst vergibt. */
 export interface Stoffquelle { baustoffId: (kennung: string) => string | null; lambda: (stoff: string) => number | null }
@@ -50,8 +52,10 @@ function positionsZeilen(teile: Teilelement[], menge: number): SollSchicht[] {
 }
 const tragende = (lagen: Wandlage[]) => lagen.find((l) => l.id === 'trag') ?? lagen.find((l) => l.schicht && l.stoff) ?? lagen[0];
 
-/** Die Zeilen des Gebäudemodells für die Hülle: aus den Bauteilbildern des wahrscheinlichsten Gebäudes. `gebaeude`: Kennung des Gebäudes. */
-export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle): Soll {
+/** Die Zeilen des Gebäudemodells für die Hülle: aus den Bauteilbildern des wahrscheinlichsten Gebäudes. `gebaeude`: Kennung des Gebäudes.
+ *  `planWaende`: je Wand des Rechenmodells die Außenwände, die schon als Bauteile im Gebäudemodell stehen (aus einem Plan) – ein Bauteil gibt
+ *  es einmal: Für sie führt der Generator kein Bauteil im Bestand; das Geplante und der Rückbau hängen an ihnen. */
+export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle, planWaende: Map<string, { id: string; name: string; flaeche: number }[]> = new Map()): Soll {
   const aufbauten: SollAufbau[] = [], bauteile: SollBauteil[] = [], leistungen: SollLeistung[] = [];
   const de = (x: number) => rund(x).toLocaleString('de-DE');
   const leistung = (kennung: string, aufbau: string | null, kg: string | null, bauteil: string | null, werte: Werte) => leistungen.push({ kennung, aufbau, kg, bauteil, werte: { ...werte, gebaeude } });
@@ -72,8 +76,17 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle)
       ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text}${x.variante ? ` (${x.variante})` : ''}`, i + 1, { teile: json(x.teile) })));
     for (const w of waende) {
       const kopf = { art: 'aussenwand', lage: 'aussen', menge: rund(w.flaeche), einheit: 'm2' };
+      const neuName = (neu.find((l) => l.stoff) ?? neu[0])?.name ?? 'geplant', plan = planWaende.get(w.element);
+      if (plan?.length) {   // die Wände stehen schon da: das Geplante und der Rückbau je Wand aus dem Plan, mit ihrer Fläche
+        for (const pw of plan) {
+          if (geaendert) bauteile.push({ kennung: k(w.element, 'ziel', pw.id), aufbau: kZiel, kg: '335', ersetzt: pw.id, werte: { ...kopf, menge: rund(pw.flaeche), name: `${pw.name || w.name}: ${neuName}`, zustand: '', gebaeude } });
+          if (ab.length) leistungen.push({ kennung: k(w.element, 'rueckbau', pw.id), aufbau: kRueckbau, kg: '394', bauteil: null, bauteilId: pw.id,
+            werte: { name: `${pw.name || w.name}: Rückbau`, art: 'rueckbau', teil: 'aussenwand', menge: rund(pw.flaeche), einheit: 'm2', rechenweg: `Fläche von „${pw.name || w.name}“ aus dem Plan: ${de(pw.flaeche)} m²`, gebaeude } });
+        }
+        continue;
+      }
       bauteil(k(w.element, 'bestand'), kBestand, null, { ...kopf, name: w.name, zustand: 'bestand' });
-      if (geaendert) bauteil(k(w.element, 'ziel'), kZiel, '335', { ...kopf, name: `${w.name}: ${(neu.find((l) => l.stoff) ?? neu[0])?.name ?? 'geplant'}`, zustand: '' });
+      if (geaendert) bauteil(k(w.element, 'ziel'), kZiel, '335', { ...kopf, name: `${w.name}: ${neuName}`, zustand: '' });
       if (ab.length) leistung(k(w.element, 'rueckbau'), kRueckbau, '394', k(w.element, 'bestand'), { name: `${w.name}: Rückbau`, art: 'rueckbau', teil: 'aussenwand', menge: rund(w.flaeche), einheit: 'm2', rechenweg: `Fläche von „${w.name}“: ${de(w.flaeche)} m²` });
     }
     // Gerüst und Fensterbänke: über alle Wände zusammen, mit ihrer Position

@@ -744,6 +744,53 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
   assert.deepEqual(bleibt.aufbauten.map((a) => a.kennung), ['gw:wand:bestand']); assert.ok(bleibt.bauteile.every((b) => b.werte.zustand === 'bestand'));
 });
 
+test('Plan wirkt im Gebäudewissen (Konzept, Ebene 1; 24.12.2026): Maße der Außenwände aus dem Plan lösen die Schätzung ab, die Schätzung bleibt als überholt; das Geplante hängt an der Wand aus dem Plan', async () => {
+  const { planmasse, wandBeleg } = await import('../src/module/gebaeudewissen/plan');
+  const { geltung } = await import('../src/module/gebaeudewissen/aussagen');
+  const b = (id: string, werte: Werte, beleg: Record<string, string> = { flaeche: 'ifc', menge: 'ifc', laenge: 'ifc' }) => ({ id, werte, beleg });
+  const geschosse = [{ id: 'eg', werte: { ebene: 0 } }, { id: 'og', werte: { ebene: 1 } }, { id: 'kg', werte: { ebene: -1 } }];
+  const teile = [
+    b('w1', { art: 'aussenwand', geschoss: 'eg', name: 'Außenwand Süd', flaeche: 26, zustand: 'bestand', kennung: 'ifc-1' }), b('w2', { art: 'aussenwand', geschoss: 'eg', name: 'Außenwand Nord', menge: 30, einheit: 'm2', zustand: 'bestand' }),
+    b('f1', { art: 'fenster', geschoss: 'eg', laenge: 1.2, hoehe: 1.4, menge: 3, einheit: 'stk', zustand: 'bestand' }),
+    b('w3', { art: 'aussenwand', geschoss: 'og', name: 'Außenwand OG', flaeche: 20, zustand: 'bestand' }), b('w4', { art: 'aussenwand', geschoss: 'og', name: 'ohne Fläche', zustand: 'bestand' }),   // eine Wand ohne Fläche: Die Ebene zählt nicht
+    b('g1', { art: 'aussenwand', geschoss: 'eg', flaeche: 99, zustand: 'bestand', kennung: 'gw:wand.eg:bestand' }), b('s1', { art: 'aussenwand', geschoss: 'eg', flaeche: 99, zustand: 'bestand', kennung: 'assistent:aw' }),   // geführt, geschätzt: kein Plan
+    b('n1', { art: 'aussenwand', geschoss: 'eg', flaeche: 99, zustand: '' }), b('k1', { art: 'aussenwand', geschoss: 'kg', flaeche: 40, zustand: 'bestand' }),   // nur geplant; Keller
+  ];
+  const plan = planmasse(teile, geschosse);
+  assert.deepEqual([...plan.keys()], [0]);
+  const eg = plan.get(0)!;
+  assert.deepEqual([eg.waende.map((w) => [w.id, w.flaeche, w.beleg]), eg.aussenwand, Math.round(eg.fenster! * 100) / 100, eg.fensterBeleg], [[['w1', 26, 'ifc'], ['w2', 30, 'ifc']], 56, 5.04, 'ifc']);
+  assert.equal(wandBeleg(eg, () => 'B'), 'ifc'); assert.equal(wandBeleg({ ...eg, waende: [...eg.waende, { id: 'x', name: '', flaeche: 1, beleg: null }] }, () => 'B'), null);
+
+  // im Haus für die Rechnung: Länge und Öffnungen des Erdgeschosses aus dem Plan (Stufe B) gelten; die Schätzung (C) steht als überholt daneben
+  const g = { wohnflaeche: 180, geschosszahl: 2, dach_oben: 'kalt', dachform: 'sattel', nutzung: 'efh' };
+  const zeilen: { id: string; werte: Werte }[] = [{ id: 'a1', werte: { gebaeude: 'H', eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', beleg: 'angabe' } }];
+  const belege = belegeAusZeilen([{ id: 'angabe', werte: { stufe: 'B', quelle: 'Auskunft', methode: 'angabe' } }, { id: 'ifc', werte: { stufe: 'B', quelle: 'Bestand.ifc', methode: 'plan' } }]);
+  const wand = katalogFuer('1958–1968').bestand.wand;
+  const ohne = hausAus(g, 'H', zeilen, belege, wand)!, mit = hausAus(g, 'H', zeilen, belege, wand, plan)!;
+  const eid = mit.elemente.find((e) => e.art === 'aussenwand')!.id, hoehe = Number(geltung(mit.aussagen, eid, 'hoehe', 'bestand').gilt!.wert);
+  const gl = geltung(mit.aussagen, eid, 'laenge', 'bestand'), go = geltung(mit.aussagen, eid, 'oeffnungen_m2', 'bestand');
+  assert.deepEqual([gl.gilt!.stufe, gl.gilt!.quelle, gl.gilt!.beleg, gl.ueberholt.map((x) => x.stufe), go.gilt!.wert, go.gilt!.stufe], ['B', 'Bestand.ifc', 'ifc', ['C'], 5.04, 'B']);
+  assert.ok(Math.abs(Number(gl.gilt!.wert) * hoehe - 5.04 - 56) < 0.01, 'Länge × Höhe − Öffnungen = die Wandfläche aus dem Plan');
+  assert.deepEqual([[...ohne.planWaende.keys()], [...mit.planWaende.keys()], mit.planWaende.get(eid)!.map((w) => w.id)], [[], [eid], ['w1', 'w2']]);
+  assert.equal(geltung(mit.aussagen, mit.elemente.filter((e) => e.art === 'aussenwand')[1]!.id, 'laenge', 'bestand').gilt!.stufe, 'C');   // das Obergeschoss bleibt geschätzt
+});
+
+test('Generator mit Wänden aus dem Plan: kein eigenes Bestands-Bauteil – das geplante Bauteil und der Rückbau je Wand aus dem Plan, mit ihrer Fläche', () => {
+  const k = katalogGanz('1958–1968'), { el, grund } = ganzesHaus(2, 1963);
+  const fest = [belegt('ba', 'h', 'bauart', 'einschalig'), belegt('ws', 'h', 'wandbaustoff', 'Hohlblock'), belegt('di', 'h', 'dicke_cm', 30), belegt('ge', 'h', 'gedaemmt', 'ja'), belegt('gd', 'h', 'daemmung_cm', 6), belegt('dr', 'h', 'drempel_m', 1),
+    belegt('dg', 'h', 'dach_gedaemmt', 'nein'), belegt('og', 'h', 'ogd_gedaemmt', 'nein')];
+  const d = rechne(el, [...grund, ...fest, belegt('z', 'h', 'daemmung_cm', 16, 'ziel')], k, {}, 'kosten', 256);
+  const ohne = sollAus('h', d.bauteile, stoffquelle(k));
+  const soll = sollAus('h', d.bauteile, stoffquelle(k), new Map([['w0', [{ id: 'p1', name: 'Außenwand Süd', flaeche: 14 }, { id: 'p2', name: 'Außenwand Nord', flaeche: 9 }]]]));
+  const von = (rx: RegExp, s = soll) => s.bauteile.filter((b) => rx.test(b.kennung));
+  assert.deepEqual(von(/^gw:w0:/).map((b) => [b.kennung, b.werte.menge, b.ersetzt, b.kg, b.aufbau, b.werte.name]),
+    [['gw:w0:ziel:p1', 14, 'p1', '335', 'gw:wand:ziel', von(/^gw:w0:ziel:p1/)[0]!.werte.name], ['gw:w0:ziel:p2', 9, 'p2', '335', 'gw:wand:ziel', von(/^gw:w0:ziel:p2/)[0]!.werte.name]]);
+  assert.ok(/^Außenwand Süd: /.test(String(von(/p1$/)[0]!.werte.name)) && !von(/^gw:w0:bestand$/).length && von(/^gw:w1:bestand$/).length === 1);   // die anderen Wände wie bisher
+  assert.deepEqual(soll.leistungen.filter((l) => /^gw:w0:rueckbau/.test(l.kennung)).map((l) => [l.kennung, l.bauteilId, l.bauteil, l.werte.menge, l.kg]), [['gw:w0:rueckbau:p1', 'p1', null, 14, '394'], ['gw:w0:rueckbau:p2', 'p2', null, 9, '394']]);
+  assert.equal(soll.bauteile.length, ohne.bauteile.length);   // statt Bestand + geplant: zweimal geplant
+});
+
 test('Haus für die Rechnung: Elemente und Aussagen aus dem Gebäude, Katalog aus den Katalogdaten – dieselben Funktionen für Ansicht und Server', () => {
   const g = { wohnflaeche: 180, geschosszahl: 2, dach_oben: 'ausgebaut', dachform: 'sattel', keller: 'gemauert', nutzung: 'efh' };
   const zeilen: { id: string; werte: Werte }[] = [{ id: 'a1', werte: { gebaeude: 'H', eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', beleg: 'angabe' } },

@@ -5503,6 +5503,22 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     assert.ok(Number(m.bauteile.find((b) => b.kennung === 'gw:dach:bestand')!.menge) > Number(dach.menge));   // größeres Haus, größeres Dach
     assert.equal(Number(hand().menge), 77);
 
+    // 5b) ein Plan bringt die Außenwand des Erdgeschosses (24.12.2026; Konzept: der Grundriss ersetzt die geschätzte Geometrie – ein Bauteil gibt es
+    //     einmal): Der Generator führt dort keine eigene Wand mehr; das Geplante tritt neben die Wand aus dem Plan, mit ihrer Fläche, verbunden
+    //     über „wird ersetzt durch“. Geht die Wand aus dem Plan wieder, steht die geschätzte wieder da.
+    { const eg = randomUUID(), pw = randomUUID(), bestandVorher = nach(/^gw:wand\..+:bestand$/).map((b) => b.kennung);
+      await tun(db, leitung, { objekt: 'geschoss', art: 'anlegen', objektId: eg, herkunft: 'ifc', beleg, werte: { projekt: p, version: v, name: 'EG', ebene: 0, gebaeude: g } });
+      await tun(db, leitung, { objekt: 'bauteil', art: 'anlegen', objektId: pw, herkunft: 'ifc', beleg, werte: { projekt: p, version: v, kennung: 'ifc-wand-1', name: 'Außenwand Süd (Plan)', art: 'aussenwand', lage: 'aussen', geschoss: eg, flaeche: 50, menge: 50, einheit: 'm2', zustand: 'bestand' } });
+      m = await gefuehrt();
+      const geplant = m.bauteile.filter((b) => String(b.kennung).endsWith(':ziel:' + pw));
+      assert.deepEqual([geplant.length, Number(geplant[0]?.menge), geplant[0]?.kostengruppe, nach(/^gw:wand\..+:bestand$/).length], [1, 50, kg['335'], bestandVorher.length - 1], 'das Geplante hängt an der Wand aus dem Plan; ihre geschätzte Schwester gibt es nicht mehr');
+      assert.ok(/^Außenwand Süd \(Plan\): /.test(String(geplant[0]!.name)));
+      assert.deepEqual((await ersetzt()).filter((e) => e.nach === geplant[0]!.id).map((e) => [e.von, e.zustand, e.beleg]), [[pw, 'ziel', beleg]]);
+      await tun(db, leitung, { objekt: 'bauteil', art: 'loeschen', objektId: pw });
+      m = await gefuehrt();
+      assert.deepEqual([m.bauteile.filter((b) => String(b.kennung).includes(':ziel:')).length, nach(/^gw:wand\..+:bestand$/).map((b) => b.kennung)], [0, bestandVorher]);
+      assert.equal((await ersetzt()).filter((e) => e.von === pw).length, 0); }
+
     // 6) die Dämmung der Wand wird zurückgenommen: Was dafür im Modell stand, geht – Bestand und Dach bleiben
     await tun(db, leitung, { objekt: 'angabe', art: 'loeschen', objektId: zielWand.objektId! });
     m = await gefuehrt();

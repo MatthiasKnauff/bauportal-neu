@@ -13,6 +13,7 @@ import { bestandLesen, vorwissenBestand, type Bestandsbauart } from './bestand';
 import { QUELLE, bauzeit, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenObersteDecke, type Bauzeit, type Region } from './haeufigkeiten';
 import { STOFFE } from './stoffe';
 import type { Element, Katalog, Preis } from './wand';
+import { wandBeleg, type PlanWand, type Planmasse } from './plan';
 
 // Die Positionen der Baudaten, mit denen gerechnet wird (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit.
 export const GERUEST = '001.01.001.02001', BANK_SCHMAL = '022.03.001.01001', BANK_BREIT = '022.03.001.02001';
@@ -108,7 +109,7 @@ export const eigeneZeilen = <Z extends { werte: Werte }>(zeilen: Z[], belege: Ma
 
 /** Was die Rechnung vom Gebäude vorab braucht: die Schätzung der Größe, je oberirdischem Geschoss eine Wand, das Dach, Bauzeit und Landesteil.
  *  `eigen`: die Aussagen, die jemand gesagt hat (ohne Annahmen). null: Die Angaben zum Gebäude reichen für eine Schätzung nicht. */
-function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[]) {
+function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], plan?: Planmasse) {
   const s = schaetzen(g);
   if ('fehlt' in s) return null;
   const { eigene, zeit, region } = gespeichertes(eigen);
@@ -118,7 +119,9 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[]) {
   const waende = s.geschosse.filter((x) => x.ebene >= 0 && x.hoehe > 0).flatMap((x) => {
     const von = (art: string) => s.bauteile.filter((t) => t.art === art && t.geschoss === x.schluessel).reduce((m, t) => m + t.menge, 0);
     const netto = von('aussenwand'), fenster = von('fenster');
-    return netto > 0 ? [{ id: `wand.${x.schluessel}`, name: x.name, hoehe: x.hoehe, brutto: netto + fenster, fenster, dach: geneigt && x.ebene === oberstes }] : [];
+    const dach = geneigt && x.ebene === oberstes;
+    // was der Plan zu dieser Ebene sagt (nicht für das Dachgeschoss: Giebel und Drempel rechnet das Dach)
+    return netto > 0 ? [{ id: `wand.${x.schluessel}`, name: x.name, hoehe: x.hoehe, brutto: netto + fenster, fenster, dach, plan: dach ? undefined : plan?.get(x.ebene) }] : [];
   });
   if (!waende.length) return null;
   // Hausmaße für das Dach: das Rechteck der Schätzung (Länge : Breite = 1,5 : 1) über dem größten Geschoss – der Giebel steht an der kurzen Seite
@@ -176,14 +179,16 @@ export function annahmenAus(g: Werte, huelle: string, eigen: { id: string; werte
   return l ? gruppiert(Object.values(annahmenJeTeil(l, huelle, bestandWand)).flat()) : [];
 }
 
-export interface Haus { elemente: Element[]; aussagen: Aussage[]; /** Belege von Annahmen, die für dieses Gebäude gelten und noch nicht gespeichert sind (Kennungen) – der Server führt sie nach */ fehlend: string[] }
+export interface Haus { elemente: Element[]; aussagen: Aussage[]; /** je Wand des Rechenmodells die Außenwände aus dem Plan, mit denen gerechnet wird – der Generator hängt das Geplante an sie */ planWaende: Map<string, PlanWand[]>; /** Belege von Annahmen, die für dieses Gebäude gelten und noch nicht gespeichert sind (Kennungen) – der Server führt sie nach */ fehlend: string[] }
 /** Das Haus für die Rechnung: je oberirdischem Geschoss eine Außenwand, dazu – je nach Dach – die oberste Geschossdecke oder das ausgebaute
  *  Dach. Die Größe aus der Schätzung des Assistenten (Stufe C), dazu alles, was als Aussage am Gebäude gespeichert ist (`zeilen`, mit ihren
  *  Belegen): was jemand gesagt hat, und die Annahmen aus den Bibliotheken – von diesen nur die, die für das Gebäude gerade gelten
  *  (annahmenAus); Annahmen einer anderen Bauzeit oder eines älteren Stands der Bibliothek stehen daneben und zählen nicht.
- *  `huelle`: woran die Aussagen zur Hülle hängen – die Kennung des Gebäudes. null: Die Angaben zum Gebäude reichen für eine Schätzung nicht. */
-export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>, bestandWand: Record<string, Bestandsbauart> | null): Haus | null {
-  const eigen = eigeneZeilen(zeilen, belege), l = grundlagen(g, eigen);
+ *  `huelle`: woran die Aussagen zur Hülle hängen – die Kennung des Gebäudes. null: Die Angaben zum Gebäude reichen für eine Schätzung nicht.
+ *  `plan`: die Außenwände und Fenster, die als Bauteile im Gebäudemodell stehen (plan.ts) – ihre Maße lösen die Schätzung ab; die Schätzung
+ *  bleibt daneben stehen (überholt), damit sich später zeigt, wie gut sie war. */
+export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>, bestandWand: Record<string, Bestandsbauart> | null, plan?: Planmasse): Haus | null {
+  const eigen = eigeneZeilen(zeilen, belege), l = grundlagen(g, eigen, plan);
   if (!l) return null;
   const { eigene, waende, geneigt, kalt, form, hausLaenge, hausBreite } = l;
   const a = (el: string, eig: string, wert: string | number, stufe: Stufe, quelle: string, zustand: 'bestand' | 'ziel' = 'bestand'): Aussage => ({ id: `${el}.${eig}.${quelle}`, element: el, eigenschaft: eig, wert, stufe, quelle, zustand });
@@ -198,7 +203,19 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
     if (!zeile) fehlend.add(k);
     return zeile ? [zeile] : [];
   });
+  // Maße aus dem Plan: die Summe der Außenwände einer Ebene als Länge bei der geschätzten Geschosshöhe (die Fläche stimmt), die Fenster als
+  // Öffnungen – mit dem Beleg der Bauteile, aus denen sie kommen (bei mehreren Wänden der schwächste)
+  const planWaende = new Map<string, PlanWand[]>(), ausPlan: Aussage[] = [];
+  for (const w of waende) { const p = w.plan; if (!p) continue;
+    const beleg = wandBeleg(p, (id) => belege.get(id)?.stufe), b = beleg ? belege.get(beleg) : undefined; if (!beleg || !b) continue;
+    const fb = p.fenster != null && p.fensterBeleg ? belege.get(p.fensterBeleg) : undefined, fenster = fb ? p.fenster! : w.fenster;
+    planWaende.set(w.id, p.waende);
+    ausPlan.push({ id: `${w.id}.laenge.plan`, element: w.id, eigenschaft: 'laenge', wert: Math.round((p.aussenwand + fenster) / w.hoehe * 1000) / 1000, stufe: b.stufe, quelle: b.quelle, zustand: 'bestand', beleg });
+    if (fb) ausPlan.push({ id: `${w.id}.oeffnungen_m2.plan`, element: w.id, eigenschaft: 'oeffnungen_m2', wert: Math.round(fenster * 100) / 100, stufe: fb.stufe, quelle: fb.quelle, zustand: 'bestand', beleg: p.fensterBeleg! },
+      { id: `${w.id}.fensterbank_m.plan`, element: w.id, eigenschaft: 'fensterbank_m', wert: runde(fenster / 1.3), stufe: fb.stufe, quelle: `${fb.quelle}: Fensterfläche ÷ 1,30 m Höhe`, zustand: 'bestand', beleg: p.fensterBeleg! });
+  }
   const aussagen: Aussage[] = [
+    ...ausPlan,
     ...waende.flatMap((w) => [
       ...(w.dach ? [a(w.id, 'haus_laenge', runde(hausLaenge), 'C', rechteck), a(w.id, 'haus_breite', runde(hausBreite), 'C', rechteck)]
         : [a(w.id, 'laenge', runde(w.brutto / w.hoehe), 'C', schaetz), a(w.id, 'hoehe', w.hoehe, 'C', schaetz)]),
@@ -220,6 +237,6 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
     elemente: [{ id: huelle, art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: w.dach ? 'dachwand' : 'aussenwand', teilVon: huelle, name: `Außenwand ${w.name}` })),
       ...(kalt ? [{ id: 'decke_oben', art: 'decke_oben' as const, teilVon: huelle, name: 'Oberste Geschossdecke' }] : []),
       ...(geneigt ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: 'Dach' }] : [])],
-    aussagen, fehlend: [...fehlend],
+    aussagen, planWaende, fehlend: [...fehlend],
   };
 }

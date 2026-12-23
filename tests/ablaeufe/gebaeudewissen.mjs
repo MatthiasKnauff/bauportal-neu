@@ -125,4 +125,17 @@ await wahl('Oberste Geschossdecke dämmen', '24 cm'); t = await text();
 ok(/Dämmung oberste Geschossdecke begehbar, 240 mm/.test(t) && /Oberste Decke schon gedämmt\? klärt \d+ % der Unsicherheit/.test(t), 'Ziel 24 cm: Position der Decke im LV-Entwurf, die Rückfrage bewegt jetzt die Kosten');
 await wahl('Oberste Geschossdecke schon gedämmt?', 'ja'); t = await text();
 ok(/Dämmung oberste Geschossdecke begehbar, 160 mm/.test(t), 'schon gedämmt (im Mittel 12 cm): es fehlen 12 cm – die 16-cm-Position');
+// ein Plan bringt die Außenwand des Erdgeschosses (24.12.2026): „Wissen“ rechnet mit ihrer Fläche statt der Schätzung und sagt das am Ergebnis;
+// im Gebäudemodell tritt das Geplante neben die Wand aus dem Plan – die geschätzte Wand des Erdgeschosses gibt es nicht mehr
+{
+  const o1 = await S(), beleg = o1.beleg.find((x) => !x.geloescht && x.werte.projekt === p.id && !String(x.werte.kennung ?? '').startsWith('bibliothek:')).id;
+  const eg = crypto.randomUUID(), pw = crypto.randomUUID(), sende = (b) => a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, herkunft: 'ifc', beleg, ...b }] } });
+  const vorher = o1.bauteil.filter((x) => !x.geloescht && x.werte.version === v.id && /^gw:wand\..+:bestand$/.test(String(x.werte.kennung))).length;
+  await sende({ objekt: 'geschoss', art: 'anlegen', objektId: eg, werte: { projekt: p.id, version: v.id, name: 'EG (Plan)', ebene: 0, gebaeude: haus.id } });
+  const r = await (await sende({ objekt: 'bauteil', art: 'anlegen', objektId: pw, werte: { projekt: p.id, version: v.id, kennung: 'ifc-wand-1', name: 'Außenwand Süd (Plan)', art: 'aussenwand', lage: 'aussen', geschoss: eg, flaeche: 50, menge: 50, einheit: 'm2', zustand: 'bestand' } })).json();
+  await a.waitForTimeout(1500); await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {});
+  const o2 = await S(), meine = o2.bauteil.filter((x) => !x.geloescht && x.werte.version === v.id);
+  const hinweis = (await a.locator('.gw-masshinweis').innerText()).replace(/\s+/g, ' ');
+  ok(!r.ergebnis?.[0]?.fehler && /Gerechnet wird mit 1 Außenwand aus dem Gebäudemodell \(Plan\)/.test(hinweis), 'Wand aus dem Plan: „Wissen“ rechnet mit ihr und sagt es am Ergebnis · ' + (r.ergebnis?.[0]?.fehler ?? hinweis.slice(0, 90)));
+  ok(meine.filter((x) => /^gw:wand\..+:bestand$/.test(String(x.werte.kennung))).length === vorher - 1, 'im Gebäudemodell: die geschätzte Wand des Erdgeschosses gibt es nicht mehr'); }
 ok(fehler.length === 0, 'keine Fehler in der Seite ' + fehler.join(' | ')); await br.close();
