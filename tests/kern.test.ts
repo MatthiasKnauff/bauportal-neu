@@ -5126,6 +5126,11 @@ test('Gebäudewissen: die Felder eines Bausteins werden aus den Aussagen und Bez
     const folge = async () => (await db.query("select count(*)::int n from kern_befehl where objekt = 'bauteil' and objekt_id = $1 and herkunft = 'aussage'", [wand])).rows[0].n as number;
     assert.equal(await folge(), 1, 'ein Folgebefehl für alle Felder dieses Belegs');
 
+    // die Maße stehen einzeln da, jedes aus seiner Aussage
+    await vorgangAusfuehren(db, register, leitung, [aussage('laenge', 17, plan), aussage('hoehe', 2.75, plan), aussage('dicke', 36.5, ort), aussage('flaeche_brutto', 46.75, plan)].map(bef));
+    w = await lies();
+    assert.deepEqual([w.laenge, w.hoehe, w.dicke, w.flaeche_brutto, w.flaeche, marke(w, 'dicke')], [17, 2.75, 36.5, 46.75, null, ['aussage', ort]]);
+
     // 2) das Aufmaß (A) sagt etwas anderes als der Plan (B): Es gilt, mit seinem Beleg – die Aussage des Plans bleibt stehen
     const mengeOrt = aussage('menge', 44.1, ort);
     await tun(db, leitung, mengeOrt);

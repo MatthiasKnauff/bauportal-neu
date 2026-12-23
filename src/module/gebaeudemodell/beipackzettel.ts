@@ -141,6 +141,9 @@ export const gebaeude: ObjektModell = {
 // Gebäudeteile (Bestand und Anbau, Aufstockung …): Das Gebäude ist der erste Teil. Ein weiterer Teil nennt nur, was bei
 // ihm anders ist – leer heißt „wie das Hauptgebäude“ (Entscheidung 25.11.2026: eigene Einträge, erben vom ersten Teil).
 const JE_TEIL = ['geschosszahl', 'wohnflaeche', 'dach_oben', 'keller', 'tragwerk', 'dachform', 'dachdeckung', 'fassade', 'fenster', 'lueftung', 'waermeverteilung', 'estrich', 'innenausbau', 'bodenbelag'];
+/** Temperaturzonen eines Raums. Die Schlüssel „19“ und „12“ sind die der Innentemperatur im Wärmeschutz-Nachweis (GEG: ≥ 19 °C, 12 bis < 19 °C). */
+export const TEMPERATURZONEN = [{ wert: '', titel: 'noch offen' }, { wert: '19', titel: 'beheizt, ≥ 19 °C' }, { wert: '12', titel: 'niedrig beheizt, 12 bis < 19 °C' }, { wert: 'unbeheizt', titel: 'unbeheizt' }];
+
 export const gebaeudeteil: ObjektModell = {
   ...basis, name: 'gebaeudeteil', titel: 'Gebäudeteil', titelMehrzahl: 'Gebäudeteile', anzeigeFeld: 'name',
   felder: [
@@ -188,6 +191,9 @@ export const raum: ObjektModell = {
     { name: 'flaeche', errechnet: true, titel: 'Fläche in m²', art: 'zahl', inListe: true, breite: 110, gruppe: 'Maße' },
     { name: 'hoehe', errechnet: true, titel: 'Lichte Höhe in m', art: 'zahl', inListe: true, breite: 120, gruppe: 'Maße' },
     { name: 'umfang', errechnet: true, titel: 'Umfang in m', art: 'zahl', breite: 100, gruppe: 'Maße', spalte: true },
+    // Konzept: „Ein Raum besitzt Raumeigenschaften wie Nutzung, Fläche, Volumen und Temperaturzone“ – daran hängt, was zur thermischen Hülle gehört
+    { name: 'volumen', errechnet: true, titel: 'Volumen in m³', art: 'zahl', breite: 110, gruppe: 'Maße', spalte: true },
+    { name: 'temperaturzone', errechnet: true, titel: 'Temperaturzone', art: 'auswahl', breite: 150, gruppe: 'Raum', spalte: true, optionen: TEMPERATURZONEN },
     // Raumbuch (wie bisher): Boden, Wand und Decke je Raum – gleiche Aufbauten werden je eine Zeile der Bauteile (module/gebaeudemodell/raumbuch.ts)
     { name: 'boden', errechnet: { beziehung: 'hat_aufbau', rolle: 'boden' }, titel: 'Boden', art: 'verweis', ziel: 'aufbau', nurWo: { art: 'bodenbelag' }, neuAnlegen: { art: 'bodenbelag', einheit: 'm2' }, gruppe: 'Raumbuch', breite: 200, spalte: true },
     { name: 'wand', errechnet: { beziehung: 'hat_aufbau', rolle: 'wand' }, titel: 'Wand', art: 'verweis', ziel: 'aufbau', nurWo: { art: 'wandbekleidung' }, neuAnlegen: { art: 'wandbekleidung', einheit: 'm2' }, gruppe: 'Raumbuch', breite: 200, spalte: true },
@@ -292,6 +298,14 @@ export const bauteil: ObjektModell = {
     { name: 'menge', errechnet: true, titel: 'Menge', art: 'zahl', inListe: true, breite: 100, gruppe: 'Menge', einheit: 'einheit' },
     { name: 'einheit', errechnet: true, titel: 'Einheit', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Menge', optionen: [{ wert: 'm2', titel: 'm²' }, { wert: 'm', titel: 'm' }, { wert: 'stk', titel: 'Stück' }, { wert: 'm3', titel: 'm³' }, { wert: 'psch', titel: 'psch' }] },
     { name: 'abmessung', errechnet: true, titel: 'Abmessung', art: 'text', inListe: true, breite: 140, gruppe: 'Menge' },
+    // Maße einzeln (Plan, Zielbild; BBSR 2023: Mengen je Leistung brauchen die Maße des Bauteils, nicht nur eine Menge): Länge (bei Fenstern und
+    // Türen die Breite), Höhe, Dicke, Fläche mit und ohne Öffnungen, Volumen – jedes aus seiner Aussage
+    { name: 'laenge', errechnet: true, titel: 'Länge / Breite in m', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 110 },
+    { name: 'hoehe', errechnet: true, titel: 'Höhe in m', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 100 },
+    { name: 'dicke', errechnet: true, titel: 'Dicke in cm', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 100 },
+    { name: 'flaeche_brutto', errechnet: true, titel: 'Fläche brutto in m² (mit Öffnungen)', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 120 },
+    { name: 'flaeche', errechnet: true, titel: 'Fläche netto in m²', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 120 },
+    { name: 'volumen', errechnet: true, titel: 'Volumen in m³', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 110 },
     // Fenster und Türen (wie bisher in der Fenster- & Türliste): Brüstung und der Raum davor bzw. dahinter – aus dem Plan
     { name: 'bruestung', errechnet: true, titel: 'Brüstung in m', art: 'zahl', breite: 100, gruppe: 'Menge', spalte: true, wenn: { art: ['fenster'] } },
     { name: 'raum', titel: 'Raum', art: 'verweis', ziel: 'raum', breite: 160, gruppe: 'Bauteil', spalte: true, wenn: { art: ['fenster', 'tuer'] } },
