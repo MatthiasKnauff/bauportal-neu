@@ -60,6 +60,9 @@ export const beleg: ObjektModell = {
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Beleg' },
     // Belege, die das Programm selbst führt (ein Eingang, „berechnet“ je Stufe), findet es an ihrer Kennung wieder
     { name: 'kennung', titel: 'Kennung', art: 'text', verborgen: true },
+    // der ältere Stand derselben Quelle (eine Datei, erneut eingelesen): Was er zur selben Eigenschaft gesagt hat, gilt als überholt – nicht als
+    // Widerspruch (Entscheidung 48 vom 23.12.2026). Setzt der Eingang, der den neuen Stand einliest.
+    { name: 'loest_ab', titel: 'Löst ab', art: 'verweis', ziel: 'beleg', verborgen: true },
   ],
 };
 /** Die Bausteine des Gebäudemodells, an denen eine Aussage hängen und die eine Beziehung verbinden kann (Werte = Namen der Objekte). */

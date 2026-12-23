@@ -5272,6 +5272,20 @@ test('Gebäudewissen: die Felder eines Bausteins werden aus den Aussagen und Bez
     await tun(db, leitung, { objekt: 'raum', art: 'anlegen', objektId: direkt, werte: { ...z, name: 'Küche', geschoss: eg } });
     assert.deepEqual([(await zeile('raum', direkt)).geschoss, marke(await zeile('raum', direkt), 'geschoss')], [eg, [null, null]]);
 
+    // 9c) ein neuerer Stand derselben Quelle (Entscheidung 48): Index D löst Index C ab. Was D anders sagt, gilt – ohne Widerspruch; wozu D
+    // nichts Neues sagt, das gilt weiter am Beleg von C. Ein dritter Stand E löst D ab: die Kette reicht bis C, auch wenn D hier nichts sagt.
+    const cWand = randomUUID(), planC = randomUUID(), planD = randomUUID(), planE = randomUUID();
+    await tun(db, leitung, { objekt: 'beleg', art: 'anlegen', objektId: planC, werte: { projekt: p, quelle: 'Haus.ifc, Stand 1', methode: 'plan', stufe: 'B' } });
+    await tun(db, leitung, { objekt: 'beleg', art: 'anlegen', objektId: planD, werte: { projekt: p, quelle: 'Haus.ifc, Stand 2', methode: 'plan', stufe: 'B', loest_ab: planC } });
+    await tun(db, leitung, { objekt: 'beleg', art: 'anlegen', objektId: planE, werte: { projekt: p, quelle: 'Haus.ifc, Stand 3', methode: 'plan', stufe: 'B', loest_ab: planD } });
+    await tun(db, leitung, { objekt: 'bauteil', art: 'anlegen', objektId: cWand, werte: { ...z, name: 'Innenwand Flur', kennung: 'plan:w9' } });
+    const an = (eigenschaft: string, wert: string | number, beleg: string) => ({ ...aussage(eigenschaft, wert, beleg), werte: { ...aussage(eigenschaft, wert, beleg).werte, traeger: cWand } });
+    await vorgangAusfuehren(db, register, leitung, ([an('menge', 12, planC), an('art', 'innenwand', planC), an('abmessung', '11,5 cm', planC)] as Partial<Befehl>[]).map(bef));
+    await vorgangAusfuehren(db, register, leitung, ([an('menge', 14, planD)] as Partial<Befehl>[]).map(bef));
+    assert.deepEqual([(await lies(cWand)).menge, marke(await lies(cWand), 'menge'), (await lies(cWand)).art, marke(await lies(cWand), 'art')], [14, ['aussage', planD], 'innenwand', ['aussage', planC]]);
+    await tun(db, leitung, an('abmessung', '17,5 cm', planE));
+    assert.deepEqual([(await lies(cWand)).abmessung, marke(await lies(cWand), 'abmessung'), (await lies(cWand)).menge], ['17,5 cm', ['aussage', planE], 14]);
+
     // 10) Kopie der Version: Felder, Belege an den Feldern, Aussagen und Beziehungen wandern mit; die Beziehungen zeigen auf die Kopien
     const v2 = randomUUID();
     await versionKopieren(db, register, leitung, { vorgang: randomUUID(), quelle: v, projekt: p, name: 'Planung', versionId: v2 });

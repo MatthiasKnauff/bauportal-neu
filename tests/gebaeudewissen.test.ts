@@ -793,3 +793,15 @@ test('Haus für die Rechnung: Elemente und Aussagen aus dem Gebäude, Katalog au
   assert.equal(katalogAus({ ...daten([GERUEST, BANK_SCHMAL]), baustoffe: {} }, zeit), null);
 });
 
+
+test('Aussagen: ein neuerer Stand derselben Quelle überholt den älteren – kein Widerspruch; wozu er nichts sagt, gilt der ältere weiter (Entscheidung 48)', () => {
+  const belege = belegeAusZeilen([{ id: 'c', werte: { stufe: 'B', quelle: 'Haus.ifc, Stand 1' } }, { id: 'd', werte: { stufe: 'B', quelle: 'Haus.ifc, Stand 2', loest_ab: 'c' } },
+    { id: 'e', werte: { stufe: 'B', quelle: 'Haus.ifc, Stand 3', loest_ab: 'd' } }, { id: 'x', werte: { stufe: 'B', quelle: 'Baubeschreibung' } }]);
+  assert.deepEqual([belege.get('c')!.loestAb, belege.get('d')!.loestAb, belege.get('e')!.loestAb], [undefined, ['c'], ['d', 'c']]);
+  const zeile = (id: string, eigenschaft: string, zahl: number, beleg: string) => ({ id, werte: { traeger: 'w', eigenschaft, zahl, zustand: 'bestand', beleg } });
+  const a = aussagenAusZeilen([zeile('1', 'menge', 12, 'c'), zeile('2', 'dicke', 24, 'c'), zeile('3', 'menge', 14, 'e'), zeile('4', 'hoehe', 2.5, 'c'), zeile('5', 'hoehe', 2.6, 'x')], belege);
+  const m = geltung(a, 'w', 'menge', 'bestand');
+  assert.deepEqual([m.gilt?.wert, m.widerspruch.length, m.ueberholt.map((u) => u.id)], [14, 0, ['1']]);   // Stand 3 gilt, Stand 1 ist überholt – über Stand 2 hinweg
+  assert.deepEqual([geltung(a, 'w', 'dicke', 'bestand').gilt?.wert, geltung(a, 'w', 'dicke', 'bestand').gilt?.beleg], [24, 'c']);   // unverändert: bleibt am alten Beleg
+  assert.equal(geltung(a, 'w', 'hoehe', 'bestand').widerspruch.length, 2);   // eine andere Quelle ist kein neuerer Stand: Der Widerspruch steht da
+});

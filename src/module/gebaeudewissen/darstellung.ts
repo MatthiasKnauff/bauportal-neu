@@ -35,7 +35,7 @@ export function beziehungenAlsAussagen(m: ObjektModell, zeilen: { id: string; we
     const f = felder.find((x) => x.errechnet.beziehung === w.art && (x.errechnet.rolle ?? '') === String(w.rolle ?? '') && x.ziel === w.nach_art);
     if (!beleg || !f || typeof w.von !== 'string' || typeof w.nach !== 'string') return [];
     return [{ id, element: w.von, eigenschaft: f.name, wert: w.nach, stufe: beleg.stufe, quelle: beleg.quelle, beleg: String(w.beleg), zustand: String(w.zustand) in ZUSTAENDE ? (w.zustand as Zustand) : 'bestand',
-      ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(beleg.vonKi ? { vonKi: true } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
+      ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(beleg.vonKi ? { vonKi: true } : {}), ...(beleg.loestAb ? { loestAb: beleg.loestAb } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
   });
 }
 

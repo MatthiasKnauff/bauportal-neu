@@ -40,7 +40,7 @@ export async function darstellungNachfuehren(c: Pick<Verbindung, 'query'>, gegen
     const angaben = await lies('select * from o_angabe where traeger = any($1) and not geloescht', [ids]);
     const beziehungen = await lies('select * from o_beziehung where von = any($1) and not geloescht', [ids]);
     const brauchtBeleg = [...new Set([...angaben, ...beziehungen].map((z) => z.beleg as string))];
-    const belege = belegeAusZeilen(brauchtBeleg.length ? (await lies('select * from o_beleg where id = any($1) and not geloescht', [brauchtBeleg])).map((z) => ({ id: z.id, werte: z as Werte })) : []);
+    const belege = belegeAusZeilen(brauchtBeleg.length ? (await lies('with recursive k as (select * from o_beleg where id = any($1) and not geloescht union select b.* from o_beleg b join k on b.id = k.loest_ab where not b.geloescht) select * from k', [brauchtBeleg])).map((z) => ({ id: z.id, werte: z as Werte })) : []);
     const alle = [...aussagenAusZeilen(angaben.map((z) => ({ id: z.id, werte: z as Werte })), belege), ...beziehungenAlsAussagen(m, beziehungen.map((z) => ({ id: z.id, werte: z as Werte })), belege)];
     for (const z of zeilen) {
       // Zeilen, die das Programm aus anderem führt (aus den Aussagen zum Gebäude, aus dem Raumbuch), rechnen ihre Regeln – nicht diese

@@ -35,6 +35,8 @@ export interface Aussage {
   stufe: Stufe;
   quelle: string;             // woher: „Aufmaß 12.11.“, „IWU 2018, Tabelle 23“, „Baubeschreibung S. 2“
   beleg?: string;             // Kennung des Belegs, bei gespeicherten Aussagen
+  /** Die älteren Stände derselben Quelle (Kennungen ihrer Belege): Was sie zur selben Eigenschaft gesagt haben, ist durch diese Aussage überholt. */
+  loestAb?: string[];
   zustand: Zustand;
   seit?: number;              // Jahr, seit dem der Wert gilt (Baujahr, Jahr der Modernisierung, Fertigstellung) – die zeitliche Gültigkeit
   gewicht?: number;           // Häufigkeit dieser Möglichkeit (nur bei „unbekannt“, Stufen C und D); Summe je Eigenschaft = 1
@@ -73,8 +75,12 @@ export function geltung(alle: Aussage[], element: string, eigenschaft: string, z
   let da: Aussage[] = [];
   for (let z: Zustand | null = zustand; z && !da.length; z = ERBT_VON[z]) { const von = z; da = gueltig.filter((a) => a.zustand === von); }
   if (!da.length) return { gilt: null, offen: null, moeglich: [], widerspruch: [], ueberholt: [], vorschlag };
+  // ein neuerer Stand derselben Quelle (eine Datei, erneut eingelesen) überholt, was der ältere zur selben Eigenschaft gesagt hat – das ist kein
+  // Widerspruch; wozu der neuere nichts Neues sagt, das gilt weiter am älteren Beleg (Entscheidung 48 vom 23.12.2026)
+  const alt = new Set(da.flatMap((a) => a.loestAb ?? [])), abgeloest = da.filter((a) => a.beleg && alt.has(a.beleg));
+  if (abgeloest.length) da = da.filter((a) => !abgeloest.includes(a));
   const rang = (a: Aussage) => RANG[a.stufe];
-  const best = Math.min(...da.map(rang)), oben = da.filter((a) => rang(a) === best), ueberholt = da.filter((a) => rang(a) !== best);
+  const best = Math.min(...da.map(rang)), oben = da.filter((a) => rang(a) === best), ueberholt = [...abgeloest, ...da.filter((a) => rang(a) !== best)];
   const werte = [...new Set(oben.map((a) => String(a.wert)))];
   // eine Möglichkeit, die nur unter einer Bedingung gilt, gilt nie von selbst – auch wenn sie die einzige ist
   if (werte.length === 1 && !oben.some((a) => a.wenn?.length)) return { gilt: oben.at(-1)!, offen: null, moeglich: [], widerspruch: [], ueberholt, vorschlag };
@@ -113,14 +119,25 @@ export function prueffaelle(alle: Aussage[], zustand: Zustand = 'bestand'): { el
 }
 
 /** Was die Rechnung von einem Beleg braucht (Objekt „beleg“). */
-export interface BelegDaten { stufe: Stufe; quelle: string; vonKi?: boolean; kennung?: string }
+export interface BelegDaten { stufe: Stufe; quelle: string; vonKi?: boolean; kennung?: string; loestAb?: string[] }
 /** So beginnt die Kennung eines Belegs, den das Programm für eine Bibliothek führt (Häufigkeiten, Katalog, Regel) – dahinter die Prüfsumme
  *  ihres Inhalts. Ändert sich die Bibliothek, entsteht ein neuer Beleg; die Annahmen des alten bleiben daneben stehen (Entscheidung 38). */
 export const BIBLIOTHEK = 'bibliothek:';
 /** Die Belege eines Projekts für die Rechnung, aus ihren gespeicherten Zeilen – nach Kennung. */
 export function belegeAusZeilen(zeilen: Iterable<{ id: string; werte: Record<string, unknown> }>): Map<string, BelegDaten> {
   const je = new Map<string, BelegDaten>();
-  for (const { id, werte: w } of zeilen) if (['A', 'B', 'C', 'D'].includes(String(w.stufe))) je.set(id, { stufe: w.stufe as Stufe, quelle: String(w.quelle ?? ''), ...(w.von_ki === true ? { vonKi: true } : {}), ...(typeof w.kennung === 'string' && w.kennung ? { kennung: w.kennung } : {}) });
+  const vor = new Map<string, string>();
+  for (const { id, werte: w } of zeilen) {
+    if (!['A', 'B', 'C', 'D'].includes(String(w.stufe))) continue;
+    je.set(id, { stufe: w.stufe as Stufe, quelle: String(w.quelle ?? ''), ...(w.von_ki === true ? { vonKi: true } : {}), ...(typeof w.kennung === 'string' && w.kennung ? { kennung: w.kennung } : {}) });
+    if (typeof w.loest_ab === 'string' && w.loest_ab) vor.set(id, w.loest_ab);
+  }
+  // die Kette der älteren Stände je Beleg (Index D löst C ab, C löst B ab …)
+  for (const [id, b] of je) {
+    const kette: string[] = [];
+    for (let v = vor.get(id); v && v !== id && !kette.includes(v); v = vor.get(v)) kette.push(v);
+    if (kette.length) b.loestAb = kette;
+  }
   return je;
 }
 /** Woran eine gespeicherte Aussage hängt: an ihrem Träger (Schicht, Aufbau, Bauteil, Raum, Wohnung, Geschoss, Gebäudeteil) – sonst am Gebäude. */
@@ -149,6 +166,6 @@ export function aussagenAusZeilen(zeilen: { id: string; werte: Record<string, un
     const wenn = wennAus(w.wenn), sonst = sonstAus(w.sonst);
     return [{ id, element, eigenschaft: String(w.eigenschaft), wert, stufe: beleg.stufe, quelle: beleg.quelle, beleg: String(w.beleg), zustand: String(w.zustand) in ZUSTAENDE ? (w.zustand as Zustand) : 'bestand',
       ...(typeof w.seit === 'number' ? { seit: w.seit } : {}), ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(wenn.length ? { wenn } : {}), ...(sonst !== undefined ? { sonst } : {}),
-      ...(beleg.vonKi ? { vonKi: true } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
+      ...(beleg.vonKi ? { vonKi: true } : {}), ...(beleg.loestAb ? { loestAb: beleg.loestAb } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
   });
 }
