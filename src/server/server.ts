@@ -33,7 +33,7 @@ import type { Modulregister } from '../kern/modul';
 import { Eingabefehler, KENNUNG } from '../kern/modell';
 import type { Protokolliert } from '../kern/befehl';
 import { SYSTEM, alsBenutzer, kennung, type Db } from './db';
-import { Ablehnung, befehlAusfuehren, befehleSeit, jeProjektObjekte, schnappschuss, stand, type Geraetebestand } from './protokoll';
+import { Ablehnung, befehlAusfuehren, befehleSeit, befehleAnnehmen, jeProjektObjekte, schnappschuss, stand, type Geraetebestand } from './protokoll';
 import * as anm from './anmeldung';
 import { versionKopieren, versionsregelnAnmelden } from './versionen';
 import { gebaeudemodellRegelnAnmelden } from './gebaeudemodell';
@@ -377,20 +377,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   app.post('/api/befehle', { preHandler: nurAngemeldet }, async (req) => {
     const liste = ((req.body ?? {}) as { befehle?: unknown[] }).befehle;
     if (!Array.isArray(liste) || liste.length > 500) throw new Ablehnung('Befehle fehlen');
-    const ergebnis: { id: string; seq?: number; fehler?: string; felder?: Record<string, string> }[] = [];
-    let rechteGeaendert = false;
-    for (const roh of liste) {
-      const id = String((roh as { id?: unknown })?.id ?? '');
-      try {
-        const p = await befehlAusfuehren(db, register, req.benutzer!, roh);
-        ergebnis.push({ id, seq: p.seq });
-        if (p.objekt === 'benutzer' || p.objekt === 'recht' || p.objekt === 'rolle' || p.objekt === 'projekt_mitglied') rechteGeaendert = true;
-      } catch (err) {
-        if (err instanceof Eingabefehler) ergebnis.push({ id, fehler: err.message, felder: err.felder });
-        else if (err instanceof Ablehnung) ergebnis.push({ id, fehler: err.message });
-        else throw err;
-      }
-    }
+    const { ergebnis, rechteGeaendert } = await befehleAnnehmen(db, register, req.benutzer!, liste);
     void verteilen(rechteGeaendert);
     return { ergebnis };
   });

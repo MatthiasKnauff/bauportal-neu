@@ -41,7 +41,8 @@ export function pruefeBefehl(roh: unknown): Befehl & { gesehen: number } {
   if (b.herkunft !== undefined && (typeof b.herkunft !== 'string' || !/^[a-z_]{1,20}$/.test(b.herkunft))) throw new Ablehnung('Ungültige Herkunft');
   if (b.herkunftFelder !== undefined && !(Array.isArray(b.herkunftFelder) && b.herkunftFelder.every((k) => typeof k === 'string'))) throw new Ablehnung('Ungültige Felder zur Herkunft');
   if (b.beleg !== undefined && (typeof b.beleg !== 'string' || !UUID.test(b.beleg))) throw new Ablehnung('Ungültiger Beleg');
-  return { id: b.id, objekt: b.objekt, art: b.art!, objektId: b.objektId, werte: b.werte, gesehen, ...(b.herkunft ? { herkunft: b.herkunft } : {}), ...(b.beleg ? { beleg: b.beleg } : {}),
+  if (b.vorgang !== undefined && (typeof b.vorgang !== 'string' || !/^(r:)?[0-9a-f-]{36}$/i.test(b.vorgang))) throw new Ablehnung('Ungültiger Vorgang');
+  return { id: b.id, objekt: b.objekt, art: b.art!, objektId: b.objektId, werte: b.werte, gesehen, ...(b.herkunft ? { herkunft: b.herkunft } : {}), ...(b.beleg ? { beleg: b.beleg } : {}), ...(b.vorgang ? { vorgang: b.vorgang } : {}),
     ...((b.herkunft || b.beleg) && b.herkunftFelder ? { herkunftFelder: b.herkunftFelder } : {}) };
 }
 
@@ -225,6 +226,32 @@ const bekannt = (id: string) => async (c: Verbindung) => {
  */
 export async function befehlAusfuehren(db: Db, register: Modulregister, wer: Absender, roh: unknown): Promise<Protokolliert> {
   return vorgangAusfuehren(db, register, wer, [pruefeBefehl(roh)]);
+}
+
+/** Was ein Gerät sendet: Befehle mit derselben Vorgangs-Kennung hintereinander sind ein Vorgang – alle oder keiner, geprüft am Ende
+ *  (23.12.2026: ein Raum und seine Verbindung zum Geschoss); jeder andere Befehl ist sein eigener. Die Antwort nennt je Befehl Stand oder Fehler. */
+export async function befehleAnnehmen(db: Db, register: Modulregister, wer: Absender, liste: unknown[]): Promise<{ ergebnis: { id: string; seq?: number; fehler?: string; felder?: Record<string, string> }[]; rechteGeaendert: boolean }> {
+  const ergebnis: { id: string; seq?: number; fehler?: string; felder?: Record<string, string> }[] = [];
+  let rechteGeaendert = false;
+  const vorgangVon = (roh: unknown) => { const v = (roh as { vorgang?: unknown } | null)?.vorgang; return typeof v === 'string' ? v : ''; };
+  for (let i = 0; i < liste.length;) {
+    let ende = i + 1;
+    const v = vorgangVon(liste[i]);
+    if (v) while (ende < liste.length && vorgangVon(liste[ende]) === v) ende++;
+    const teil = liste.slice(i, ende), ids = teil.map((roh) => String((roh as { id?: unknown })?.id ?? ''));
+    i = ende;
+    try {
+      const befehle = teil.map(pruefeBefehl);
+      const p = await vorgangAusfuehren(db, register, wer, befehle);
+      for (const id of ids) ergebnis.push({ id, seq: p.seq });
+      if (befehle.some((b) => b.objekt === 'benutzer' || b.objekt === 'recht' || b.objekt === 'rolle' || b.objekt === 'projekt_mitglied')) rechteGeaendert = true;
+    } catch (err) {
+      if (err instanceof Eingabefehler) for (const id of ids) ergebnis.push({ id, fehler: err.message, felder: err.felder });
+      else if (err instanceof Ablehnung) for (const id of ids) ergebnis.push({ id, fehler: err.message });
+      else throw err;
+    }
+  }
+  return { ergebnis, rechteGeaendert };
 }
 
 /** Mehrere Befehle als ein Vorgang: alle oder keiner. Der erste Befehl trägt die Kennung des Vorgangs. Am Ende läuft, was Regeln dorthin

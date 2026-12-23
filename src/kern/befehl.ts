@@ -21,6 +21,9 @@ export interface Befehl {
   /** Beleg der Werte (Kennung eines Belegs – Stufe, Methode, Quelle; Gebäudemodell, 22.12.2026): Er gilt für dieselben Felder wie die Herkunft.
    *  Der Kern trägt nur die Kennung je Feld mit; was ein Beleg bedeutet, sagt das Modul. Ein Befehl ohne Beleg nimmt ihn seinen Feldern wieder. */
   beleg?: string;
+  /** Gehört zu einem Vorgang (23.12.2026): Befehle mit derselben Kennung, die das Gerät hintereinander sendet, gelten zusammen – alle oder keiner,
+   *  geprüft wird am Ende (z. B. ein Raum und seine Verbindung zum Geschoss). Ohne: der Befehl ist sein eigener Vorgang. */
+  vorgang?: string;
 }
 
 /** Herkunft der Werte, die nicht von Hand eingegeben wurden. Von Hand = keine Angabe. */
@@ -50,7 +53,7 @@ export interface Protokolliert extends Befehl {
 
 export interface Zeile { id: string; geloescht: boolean; werte: Werte; herkunft?: Record<string, string> /* je Feld, nur wenn nicht von Hand */; beleg?: Record<string, string> /* je Feld: Kennung des Belegs */ }
 
-export type Vorlage = Pick<Befehl, 'objekt' | 'art' | 'objektId' | 'werte' | 'herkunft' | 'herkunftFelder' | 'beleg'>;
+export type Vorlage = Pick<Befehl, 'objekt' | 'art' | 'objektId' | 'werte' | 'herkunft' | 'herkunftFelder' | 'beleg' | 'vorgang'>;
 
 /** Wendet einen Befehl auf eine Zeile an (ohne Prüfung – geprüft wird auf dem Server). */
 export function anwenden(z: Zeile | undefined, b: Pick<Befehl, 'art' | 'objektId' | 'werte' | 'herkunft' | 'beleg'> & { herkunftFelder?: string[] }): Zeile | undefined {
@@ -79,8 +82,10 @@ export function anwenden(z: Zeile | undefined, b: Pick<Befehl, 'art' | 'objektId
 /** Die Befehle, die einen anderen wieder aufheben. vorher = Zeile vor dem Befehl. Ein geänderter Wert kommt mit dem zurück, was vorher an ihm
  *  stand: seiner Herkunft und seinem Beleg – je Gruppe gleicher Kennzeichnung ein Befehl (vorher kam er als „von Hand“ zurück: Was geschätzt
  *  oder belegt war, galt nach dem Rückgängig als eingegeben). */
+export const gegenVorgang = (v: string): string => (v.startsWith('r:') ? v.slice(2) : 'r:' + v);
 export function gegenbefehle(vorher: Zeile | undefined, b: Vorlage): Vorlage[] {
-  const kopf = { objekt: b.objekt, objektId: b.objektId };
+  // Was zusammen galt, wird auch zusammen zurückgenommen – als eigener Vorgang, nicht als der des Schritts selbst
+  const kopf = { objekt: b.objekt, objektId: b.objektId, ...(b.vorgang ? { vorgang: gegenVorgang(b.vorgang) } : {}) };
   switch (b.art) {
     case 'anlegen':
       return [{ ...kopf, art: 'loeschen' }];

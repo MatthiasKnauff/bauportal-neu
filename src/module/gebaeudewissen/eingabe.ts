@@ -22,9 +22,9 @@ export interface Bestand {
 }
 export interface Wahl { beleg: string; zustand: Zustand }
 
-/** Die Felder eines Befehls, die eine Aussage oder Beziehung werden: errechnete Felder – außer den Pflicht-Verbindungen (Raum im Geschoss …):
- *  Die entstehen mit dem Baustein zusammen in einem Vorgang, das kann das Gerät noch nicht senden. */
-export const aussageFelder = (m: ObjektModell, werte: Werte | undefined): Feld[] => m.felder.filter((f) => f.errechnet && !f.pflicht && werte && f.name in werte);
+/** Die Felder eines Befehls, die eine Aussage oder Beziehung werden: alle errechneten – auch die Pflicht-Verbindungen (Raum im Geschoss,
+ *  Schicht im Aufbau …, Punkt 42): Baustein und Beziehung gehen als ein Vorgang, geprüft wird an dessen Ende. */
+export const aussageFelder = (m: ObjektModell, werte: Werte | undefined): Feld[] => m.felder.filter((f) => f.errechnet && werte && f.name in werte);
 /** Betrifft der Befehl Felder, die als Aussage gesagt werden? Nur Eingaben von Hand (ohne Herkunft) an Bausteinen, die nicht das Programm führt. */
 export function istEingabe(m: ObjektModell | undefined, v: Vorlage, da: Zeile | undefined): m is ObjektModell {
   if (!m || v.herkunft || v.beleg || (v.art !== 'anlegen' && v.art !== 'aendern') || !aussageFelder(m, v.werte).length) return false;
@@ -70,5 +70,7 @@ export function alsAussagen(m: ObjektModell, v: Vorlage, b: Bestand, wahl: Wahl)
     if (eigene) { if (eigene.werte.zahl !== ('zahl' in wert ? wert.zahl : null) || (eigene.werte.wort ?? '') !== ('wort' in wert ? wert.wort : '')) befehle.push({ objekt, art: 'aendern', objektId: eigene.id, werte: 'zahl' in wert ? { zahl: wert.zahl, wort: '' } : { wort: wert.wort, zahl: null } }); }
     else befehle.push({ objekt, art: 'anlegen', objektId: b.neueKennung(), werte: { ...zusammenhang, traeger: v.objektId, traeger_art: m.name, eigenschaft: f.name, ...wert, zustand, beleg: wahl.beleg } });
   }
+  // was aus einer Eingabe wird, gilt zusammen: ein Vorgang (alle oder keiner)
+  if (befehle.length > 1) { const vorgang = v.vorgang ?? b.neueKennung(); for (const x of befehle) x.vorgang = vorgang; }
   return { befehle, hinweise };
 }

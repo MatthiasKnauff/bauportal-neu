@@ -822,7 +822,9 @@ test('Eingabe von Hand wird Aussage: neu, Korrektur mit demselben Beleg ändert 
   };
   // anlegen: der Baustein ist nur der Gegenstand; was über ihn gesagt wird, steht als Aussage mit dem gewählten Beleg und Zustand
   const neu = tun({ objekt: 'bauteil', art: 'anlegen', objektId: 'w1', werte: { projekt: 'p', version: 'v', name: 'Wand Nord', menge: 12.5, lage: 'aussen', abmessung: '' } });
-  assert.deepEqual(neu.befehle[0], { objekt: 'bauteil', art: 'anlegen', objektId: 'w1', werte: { projekt: 'p', version: 'v', name: 'Wand Nord' } });
+  { const { vorgang, ...ohne } = neu.befehle[0]!;
+    assert.deepEqual(ohne, { objekt: 'bauteil', art: 'anlegen', objektId: 'w1', werte: { projekt: 'p', version: 'v', name: 'Wand Nord' } });
+    assert.ok(vorgang && neu.befehle.length === 3 && neu.befehle.every((b) => b.vorgang === vorgang), 'was aus einer Eingabe wird, ist ein Vorgang'); }
   assert.deepEqual([...angaben.values()].map((z) => [z.werte.eigenschaft, z.werte.zahl ?? z.werte.wort, z.werte.beleg, z.werte.zustand, z.werte.traeger_art]), [['lage', 'aussen', 'ort', 'bestand', 'bauteil'], ['menge', 12.5, 'ort', 'bestand', 'bauteil']]);   // in der Reihenfolge der Felder des Bausteins
   // Korrektur mit demselben Beleg: dieselbe Aussage; mit einem anderen Beleg: eine zweite daneben
   assert.deepEqual(tun({ objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { menge: 13 } }).befehle.map((b) => [b.objekt, b.art, b.werte?.zahl]), [['angabe', 'aendern', 13]]);
@@ -836,6 +838,11 @@ test('Eingabe von Hand wird Aussage: neu, Korrektur mit demselben Beleg ändert 
   assert.deepEqual([fremd.befehle, /bleibt der Wert/.test(fremd.hinweise[0]!)], [[], true]);
   // eine Verbindung ist eine Beziehung: „hat den Aufbau“
   assert.deepEqual(tun({ objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { aufbau: 'a1' } }).befehle.map((b) => [b.objekt, b.werte?.art, b.werte?.nach, b.werte?.nach_art, b.werte?.von_art]), [['beziehung', 'hat_aufbau', 'a1', 'aufbau', 'bauteil']]);
+  // auch die Pflicht-Verbindung ist eine Beziehung (Punkt 42): Der Raum entsteht ohne sein Geschoss im Feld, die Beziehung im selben Vorgang
+  { const raum = gebaeudemodell.objekte.find((o) => o.name === 'raum')!;
+    const r = alsAussagen(raum, { objekt: 'raum', art: 'anlegen', objektId: 'r1', werte: { projekt: 'p', version: 'v', name: 'Bad', geschoss: 'eg' } }, bestand, { beleg: 'ort', zustand: 'bestand' });
+    assert.deepEqual(r.befehle.map((b) => [b.objekt, b.art, 'geschoss' in (b.werte ?? {}), b.werte?.art ?? '', b.werte?.nach ?? '']), [['raum', 'anlegen', false, '', ''], ['beziehung', 'anlegen', false, 'gehoert_zu', 'eg']]);
+    assert.ok(r.befehle[0]!.vorgang && r.befehle[0]!.vorgang === r.befehle[1]!.vorgang); }
   // was das Programm führt oder mit Herkunft schreibt, ist keine Eingabe von Hand
   zeilen.set('g1', { id: 'g1', geloescht: false, werte: { kennung: 'gw:wand:bestand' } });
   assert.deepEqual([istEingabe(m, { objekt: 'bauteil', art: 'aendern', objektId: 'g1', werte: { menge: 1 } }, zeilen.get('g1') as never), istEingabe(m, { objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { menge: 1 }, herkunft: 'geometrie' }, zeilen.get('w1') as never),

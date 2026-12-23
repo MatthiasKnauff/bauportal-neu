@@ -408,7 +408,7 @@ function nurAnsehen(): boolean {
   return true;
 }
 export function ausfuehren(v: Vorlage, titel: string, ohneVerlauf = false): void {
-  if (ohneVerlauf) { if (nurAnsehen() || modellFehlt([v])) return; const vs = uebersetzer ? uebersetzer([v], titel) : [v]; for (const x of vs ?? []) eigenAnwenden(x); return; }
+  if (ohneVerlauf) { if (nurAnsehen() || modellFehlt([v])) return; const vs = uebersetzer ? uebersetzer([v], titel) : [v], neu: Befehl[] = []; block(() => { for (const x of vs ?? []) eigenAnwenden(x, neu); }); schrittFertig(neu); return; }
   ausfuehrenMehrere([v], titel);
 }
 /** Wer auf eigene Schritte reagieren will (z. B. der Bauzeitenplan: „Änderung am Master in die Kopien übernehmen?“) – nicht bei Rückgängig/Wiederholen. */
@@ -432,7 +432,7 @@ export function ausfuehrenMehrere(vs: Vorlage[], titel: string, wieEingetragen =
   const neu: Befehl[] = [];
   block(() => { for (const v of vs) { gegen.push(...gegenbefehle(sicht[v.objekt]?.[v.objektId], v)); eigenAnwenden(v, neu); } });
   gegen.reverse();   // zurück in umgekehrter Folge (vorher unshift je Befehl – bei tausenden Befehlen ebenfalls quadratisch)
-  merkeWartend(neu);
+  schrittFertig(neu);
   zurueck.push({ gegen, wieder: vs, titel });
   if (zurueck.length > 200) zurueck.shift();
   vor.length = 0;
@@ -446,8 +446,11 @@ function eigenAnwenden(v: Vorlage, sammeln?: Befehl[]): void {
   setWartendAnzahl(wartend.length);
   if (sammeln) sammeln.push(b); else merkeWartend([b]);
   neuRechnen(b.objekt, b.objektId);
-  void senden();
+  // wer sammelt, sendet am Ende des Schritts selbst (`schrittFertig`): Sonst ginge der erste Befehl eines Vorgangs allein auf den Weg
+  if (!sammeln) void senden();
 }
+/** Ein Schritt aus mehreren Befehlen ist vollständig vermerkt: merken und senden. */
+function schrittFertig(neu: Befehl[]): void { merkeWartend(neu); void senden(); }
 function merkeWartend(bs: Befehl[]): void {
   if (!bs.length) return;
   schreibe((t) => { const st = t.objectStore('wartend');
@@ -470,7 +473,7 @@ const zuruecknehmen = (s: Schritt) => {
   const neu: Befehl[] = [], wieder: Vorlage[] = [];
   block(() => { for (const g of s.gegen) { wieder.push(...gegenbefehle(sicht[g.objekt]?.[g.objektId], g)); eigenAnwenden(g, neu); } });
   s.wieder = wieder.reverse();
-  merkeWartend(neu);
+  schrittFertig(neu);
 };
 export function rueckgaengig(): void {
   const s = zurueck.pop();
@@ -495,7 +498,7 @@ export function wiederholen(): void {
   zurueck.push(s);
   setVerlauf({ zurueck: zurueck.length, vor: vor.length });
   if (s.extern) void s.extern.wieder().catch(fehlerMelden);
-  else { const neu: Befehl[] = []; block(() => { for (const w of s.wieder) eigenAnwenden(w, neu); }); merkeWartend(neu); }
+  else { const neu: Befehl[] = []; block(() => { for (const w of s.wieder) eigenAnwenden(w, neu); }); schrittFertig(neu); }
   hinweis(`Wiederholt: ${s.titel}`);
 }
 
@@ -522,13 +525,20 @@ async function senden(): Promise<void> {
   sendet = true;
   try {
     for (;;) {
-      const paket = wartend.filter((w) => !gesendet.has(w.id)).slice(0, 200);
+      const offen = wartend.filter((w) => !gesendet.has(w.id));
+      // ein Vorgang (Befehle mit derselben Kennung hintereinander) geht ganz in eine Sendung
+      let n = Math.min(200, offen.length);
+      while (n < offen.length && n < 500 && offen[n]!.vorgang && offen[n]!.vorgang === offen[n - 1]!.vorgang) n++;
+      const paket = offen.slice(0, n);
       if (!paket.length) break;
       const r = await rufOhneUhr<{ ergebnis: { id: string; seq?: number; fehler?: string }[] }>('/api/befehle', { befehle: paket });
       if (strom?.readyState === EventSource.OPEN) setLage('verbunden');
+      const gemeldet = new Set<string>();
       for (const e of r.ergebnis) {
         if (!e.fehler) { gesendet.add(e.id); continue; }
-        abgelehnt(e.id); hinweis(`Nicht gespeichert: ${e.fehler}`, { art: 'fehler' });
+        const v = paket.find((w) => w.id === e.id)?.vorgang ?? e.id;
+        abgelehnt(e.id);
+        if (!gemeldet.has(v)) { gemeldet.add(v); hinweis(`Nicht gespeichert: ${e.fehler}`, { art: 'fehler' }); }
       }
       setWartendAnzahl(wartend.length);
     }

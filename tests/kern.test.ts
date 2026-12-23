@@ -5276,6 +5276,25 @@ test('Gebäudewissen: die Felder eines Bausteins werden aus den Aussagen und Bez
       { ...beziehung({ von: flur, von_art: 'raum', art: 'gehoert_zu', nach: eg, nach_art: 'geschoss' }), objektId: flurGehoert }] as Partial<Befehl>[]).map(bef));
     await assert.rejects(tun(db, leitung, { objekt: 'beziehung', art: 'loeschen', objektId: flurGehoert }), /Geschoss.*nicht leer/);
     assert.equal((await zeile('raum', flur)).geschoss, eg);
+    // vom Gerät: Befehle mit derselben Vorgangs-Kennung gelten zusammen (23.12.2026) – Raum und Verbindung kommen an; ohne die Kennung
+    // wäre der Raum allein ein Vorgang und würde abgelehnt. Scheitert einer, gilt keiner; Rückgängig nimmt beide zusammen zurück.
+    { const { befehleAnnehmen } = await import('../src/server/protokoll');
+      const kueche = randomUUID(), kGehoert = randomUUID(), vorgang = randomUUID();
+      const paar = (v?: string) => ([{ objekt: 'raum', art: 'anlegen', objektId: kueche, werte: { ...z, name: 'Küche' } },
+        { ...beziehung({ von: kueche, von_art: 'raum', art: 'gehoert_zu', nach: eg, nach_art: 'geschoss' }), objektId: kGehoert }] as Partial<Befehl>[]).map((b) => ({ ...bef(b), ...(v ? { vorgang: v } : {}) }));
+      const einzeln = await befehleAnnehmen(db, register, leitung, paar());
+      assert.match(einzeln.ergebnis[0]!.fehler ?? '', /Geschoss.*nicht leer/);
+      const kaputt = paar(vorgang); (kaputt[1]!.werte as Record<string, unknown>).nach = randomUUID();   // ein Geschoss, das es nicht gibt
+      const k = await befehleAnnehmen(db, register, leitung, kaputt);
+      assert.ok(k.ergebnis.length === 2 && k.ergebnis.every((e) => e.fehler) && !(await zeile('raum', kueche)), 'scheitert einer, gilt keiner');
+      const gut = await befehleAnnehmen(db, register, leitung, paar(vorgang));
+      assert.deepEqual([gut.ergebnis.map((e) => e.fehler), (await zeile('raum', kueche)).geschoss], [[undefined, undefined], eg]);
+      const zurueck = ([{ objekt: 'beziehung', art: 'loeschen', objektId: kGehoert }, { objekt: 'raum', art: 'loeschen', objektId: kueche }] as Partial<Befehl>[]).map((b) => ({ ...bef(b), vorgang: 'r:' + vorgang }));
+      assert.deepEqual((await befehleAnnehmen(db, register, leitung, zurueck)).ergebnis.map((e) => e.fehler), [undefined, undefined]);
+      assert.equal((await zeile('raum', kueche)).geloescht, true);
+      const wieder = ([{ objekt: 'raum', art: 'wiederherstellen', objektId: kueche }, { objekt: 'beziehung', art: 'wiederherstellen', objektId: kGehoert }] as Partial<Befehl>[]).map((b) => ({ ...bef(b), vorgang }));
+      assert.deepEqual((await befehleAnnehmen(db, register, leitung, wieder)).ergebnis.map((e) => e.fehler), [undefined, undefined]);
+      assert.deepEqual([(await zeile('raum', kueche)).geloescht, (await zeile('raum', kueche)).geschoss], [false, eg]); }
     // die Schicht gehört zu ihrem Aufbau – und wer noch direkt schreibt (Feld beim Anlegen), wird wie bisher angenommen
     const schicht = randomUUID(), direkt = randomUUID();
     await vorgangAusfuehren(db, register, leitung, ([{ objekt: 'aufbau_schicht', art: 'anlegen', objektId: schicht, werte: { ...z, material: 'Kalkgipsputz', dicke: 1.5 } },

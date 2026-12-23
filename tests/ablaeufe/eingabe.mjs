@@ -82,5 +82,28 @@ ok(/A\s*Ortstermin 14\.12\./.test(await a.locator('.beleg-vorgabe').textContent(
   ok(await a.getByRole('radio', { name: 'Bestand heute' }).getAttribute('aria-checked') === 'true' && await reihe().count() === 0, 'nach dem Neuladen: der zuletzt gewählte Zustand');
   await a.getByRole('radio', { name: 'Geplant' }).click(); await a.waitForTimeout(500);
   ok(await reihe().count() >= 1, 'Geplant: wieder da'); }
+// 7) ein Raum von Hand: Auch „liegt im Geschoss“ ist eine Beziehung mit Beleg (Punkt 42) – Raum und Beziehung gehen als ein Vorgang;
+//    Rückgängig nimmt beide zusammen zurück, Wieder holt beide zurück
+{ const haus = crypto.randomUUID(), keller = crypto.randomUUID();
+  const r0 = await (await bef([{ objekt: 'gebaeude', art: 'anlegen', objektId: haus, werte: { projekt: p.id, version: v.id, name: 'Prüfhaus' } },
+    { objekt: 'geschoss', art: 'anlegen', objektId: keller, werte: { projekt: p.id, version: v.id, name: 'Keller', ebene: -1, gebaeude: haus } }])).json();
+  ok(r0.ergebnis.every((e) => !e.fehler), 'Gebäude und Geschoss für den Prüfraum angelegt' + (r0.ergebnis.find((e) => e.fehler)?.fehler ?? ''));
+  await a.getByRole('tab', { name: 'Räume', exact: true }).click(); await a.waitForTimeout(900);
+  await a.locator('.menueleiste').getByRole('button', { name: 'Raum', exact: true }).click();
+  const f = a.getByRole('dialog', { name: 'Raum anlegen' });
+  await f.locator('button', { hasText: 'wählen …' }).first().click(); await a.getByRole('option', { name: /Keller/ }).first().click();
+  await f.getByLabel(/^Bezeichnung/).fill('Prüfraum Vorgang'); await f.getByLabel(/^Fläche in m²/).fill('7,5');
+  await f.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(1200);
+  const lage = async () => { const o = await snap(), r = o.raum.find((x) => x.werte.name === 'Prüfraum Vorgang'), b = o.beziehung.filter((x) => x.werte.von === r?.id && x.werte.art === 'gehoert_zu'); return { r, b, g: o.geschoss.find((x) => x.id === r?.werte.geschoss) }; };
+  let l = await lage();
+  ok(l.r && !l.r.geloescht && l.g?.werte.name === 'Keller' && l.r.herkunft?.geschoss === 'aussage' && l.b.length === 1 && l.b[0].werte.beleg === l.r.beleg?.geschoss, 'Raum angelegt: „gehört zum Geschoss“ steht als Beziehung mit dem gewählten Beleg, das Feld ist daraus errechnet');
+  ok(l.r.werte.flaeche === 7.5 && l.r.herkunft?.flaeche === 'aussage', 'die Fläche steht als Aussage');
+  ok(await a.getByRole('row').filter({ hasText: 'Prüfraum Vorgang' }).count() >= 1 && !(await a.getByText(/Nicht gespeichert/).count()), 'der Raum steht in der Liste, nichts wurde abgelehnt');
+  await a.getByRole('button', { name: 'Zurück', exact: true }).click(); await a.waitForTimeout(1200);
+  l = await lage();
+  ok(l.r.geloescht && l.b.every((x) => x.geloescht) && !(await a.getByText(/Nicht gespeichert/).count()), 'Rückgängig: Raum und Beziehung zusammen zurückgenommen');
+  await a.getByRole('button', { name: 'Wieder', exact: true }).click(); await a.waitForTimeout(1200);
+  l = await lage();
+  ok(!l.r.geloescht && l.g?.werte.name === 'Keller' && l.r.werte.flaeche === 7.5 && !(await a.getByText(/Nicht gespeichert/).count()), 'Wieder: Raum mit Geschoss und Fläche ist zurück'); }
 ok(fehler.length === 0, 'keine Fehler in der Seite' + (fehler.length ? ': ' + fehler[0] : ''));
 await br.close();
