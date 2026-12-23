@@ -38,6 +38,7 @@ import { GebaeudeTeile } from './gebaeudeschritte';
 import { Kostenrahmen } from './kostenrahmen';
 import { Gebaeudewissen } from './gebaeudewissen';
 import { NachRaum, raumBauteil, setRaumBauteil } from './nachraum';
+import { Vergleich } from './vergleich';
 import { KontaktOben, Kontaktwege, anschriftVon, mitAnsprechpartner, routeUrl } from './kontaktwege';
 import { Nachschlagen } from './baukasten/nachschlagen';
 import { LvDokument, lvDokumente } from './lvdokument';
@@ -839,6 +840,9 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'ava.fenster': tuerAnsicht('fenster'),
   'gebaeudemodell.grundriss': { mitte: (m) => <Grundriss {...m} />, ohneNeu: true, detailsHinweis: 'Einen Raum im Grundriss anklicken – hier steht dann seine Karte, direkt änderbar.' },
   'gebaeudemodell.wissen': { mitte: (m) => <Gebaeudewissen {...m} />, ohneNeu: true, ohneDetails: true },
+  // Vergleich zweier Zustände (Entscheidung zum Entwurf, 23.12.2026): rechts die Karte des Bauteils – oder des Raums, dessen Boden, Wand oder Decke sich ändert
+  'gebaeudemodell.vergleich': { mitte: (m) => <Vergleich {...m} />, ohneNeu: true, ohneDrucken: true, detailsHinweis: 'Eine Zeile anklicken – hier steht dann die Karte des Bauteils oder des Raums.',
+    detailsFremd: (id, heftzwecke, zu) => { const r = sicht.raum?.[id]; return r && !r.geloescht ? <Detailkarte modell={modell('raum')} {...karteVon('raum')} zeile={r} heftzwecke={heftzwecke()} onZu={zu} /> : undefined; } },
   // Nach Raum (Entwurf „Bad“, 23.12.2026): ein Raum mit allem, was zu ihm gehört; rechts die Karte des Raums – oder des angeklickten Bauteils
   'gebaeudemodell.nachraum': { mitte: (m) => <NachRaum {...m} />, oben: () => <Zustandswahl />, ohneDrucken: true,
     detailsHinweis: 'Einen Raum oder eine Zeile anklicken – hier steht dann die Karte, direkt änderbar.',

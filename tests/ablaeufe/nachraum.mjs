@@ -84,6 +84,20 @@ await a.locator('.menueleiste').getByRole('button', { name: 'Hinzufügen', exact
 await a.getByRole('radio', { name: 'Bestand heute' }).click(); await a.waitForTimeout(300);
 ok(!(await zeilen()).some((x) => /Waschtisch/.test(x)), 'Bestand heute: ohne den neuen Waschtisch');
 await a.getByRole('radio', { name: 'Geplant' }).click();
-ok(!(await a.getByText(/Nicht gespeichert/).count()) && fehler.length === 0, 'nichts abgelehnt, keine Fehler in der Seite' + (fehler.length ? ': ' + fehler[0] : ''));
 await a.screenshot({ path: 'nachraum.png' });
+// 6) Ansicht „Vergleich“: was sich von „Bestand heute“ zu „Geplant“ ändert – der alte Boden entfällt; neu sind Böden, Decke und die Waschtische
+await a.getByRole('tab', { name: 'Vergleich', exact: true }).click(); await a.waitForTimeout(600);
+{ const t = (await a.locator('.nachraum tr.nr-zeile').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()), kopf = await a.locator('.vg-kopf').innerText();
+  ok(/Bestand heute/.test(kopf) && /Geplanter Zustand/.test(kopf) && await a.getByRole('radio', { name: 'Geplant' }).getAttribute('aria-checked') === 'true', 'Vergleich: von „Bestand heute“ zu „Geplant“, die Zustandswahl steht darüber');
+  ok(t.length === 6 && /^Boden 2\. OG · Bad 4,8 m² Fliese im Mörtelbett ?A$/.test(t[0]) && t.filter((x) => /^Waschtisch komplett/.test(x)).length === 2 && t.filter((x) => /^Boden .*Fliese auf Abdichtung/.test(x)).length === 2 && t.some((x) => /^Decke 2\. OG · Bad 2 3,9 m²/.test(x)),
+    'entfällt: der alte Boden im Bad; neu: zwei Böden, die Decke im Bad 2, zwei Waschtische · ' + t.join(' | '));
+  await a.locator('.nachraum').getByRole('button', { name: 'Boden', exact: true }).first().click(); await a.waitForTimeout(400);
+  ok(/Bad/.test(await a.locator('.platz-rechts .karte-kopf, .platz-rechts h2, .platz-rechts h3').first().innerText()), 'Klick auf den Boden: rechts die Karte des Raums');
+  await a.locator('.nachraum').getByRole('button', { name: /^Waschtisch komplett/ }).first().click(); await a.waitForTimeout(400);
+  ok(/Waschtisch komplett/.test(await a.locator('.platz-rechts').innerText()), 'Klick auf den Waschtisch: rechts die Karte des Bauteils');
+  await a.getByRole('radio', { name: 'Wie gebaut' }).click(); await a.waitForTimeout(300);
+  ok(/davor gibt es nichts zu vergleichen/.test(await a.locator('.nachraum').innerText()), '„Wie gebaut“: nichts zu vergleichen');
+  await a.getByRole('radio', { name: 'Geplant' }).click();
+  await a.screenshot({ path: 'vergleich.png' }); }
+ok(!(await a.getByText(/Nicht gespeichert/).count()) && fehler.length === 0, 'nichts abgelehnt, keine Fehler in der Seite' + (fehler.length ? ': ' + fehler[0] : ''));
 await br.close();

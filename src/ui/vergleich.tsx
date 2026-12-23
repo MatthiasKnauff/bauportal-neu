@@ -1,0 +1,65 @@
+// Gebäudemodell, Ansicht „Vergleich“ (Entscheidung von Matthias zum Entwurf, 23.12.2026; Konzept: „die automatische Ermittlung des Umfangs
+// einer Sanierungsmaßnahme durch den Vergleich zweier Gebäudezustände“): was sich vom Zustand davor zum gewählten Zustand ändert – was
+// entfällt und was neu ist. Bauteile nach ihrem Feld „Zustand“ (wie in der Spalte „Im Zustand“), Boden, Wand und Decke der Räume aus dem
+// Vergleich der Aussagen beider Zustände (module/gebaeudewissen/raumansicht.ts). Nichts hiervon wird eingegeben.
+import { For, Show, createEffect, createMemo } from 'solid-js';
+import type { Zeile } from '../kern/befehl';
+import { mengeText } from '../kern/werttext';
+import { ERBT_VON, ZUSTAENDE } from '../module/gebaeudewissen/aussagen';
+import { flaechenVon } from '../module/gebaeudewissen/raumansicht';
+import { RAUMBUCH, raumFlaeche } from '../module/gebaeudemodell/raumbuch';
+import type { Mitte } from './baukasten/anpassung';
+import { Belegstufe } from './baukasten/belegstufe';
+import { alleAussagen, gewaehlterZustand, imZustand } from './gebaeudeeingabe';
+import { lebendeMit, sicht } from './unterbau/abgleich';
+
+const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch' };
+interface Posten { id: string; was: string; wo: string; menge: string; aufbau: string; zeile: Zeile; feld: string; beleg?: string; raum?: boolean }
+
+export function Vergleich(p: Mitte) {
+  const z = gewaehlterZustand, vor = () => ERBT_VON[z()];
+  const geschoss = (id: unknown) => String(sicht.geschoss?.[String(id ?? '')]?.werte.name ?? '');
+  const raumName = (id: unknown) => { const r = sicht.raum?.[String(id ?? '')]; return r && !r.geloescht ? [r.werte.nummer, r.werte.name].filter(Boolean).join(' ') : ''; };
+  const posten = createMemo(() => {
+    const neu: Posten[] = [], weg: Posten[] = [];
+    for (const b of p.zeilen()) {
+      const im = imZustand(b.werte.zustand, z());
+      // die Sammelzeilen aus dem Raumbuch (je Aufbau eine, über alle Räume) stehen hier je Raum – sonst zählte dieselbe Fläche doppelt
+      if ((im !== 'neu' && im !== 'entfällt') || String(b.werte.kennung ?? '').startsWith(RAUMBUCH)) continue;
+      const a = sicht.aufbau?.[String(b.werte.aufbau ?? '')];
+      (im === 'neu' ? neu : weg).push({ id: b.id, was: String(b.werte.name ?? ''), wo: [geschoss(b.werte.geschoss), raumName(b.werte.raum)].filter(Boolean).join(' · '),
+        menge: b.werte.menge != null && b.werte.menge !== '' ? `${mengeText(b.werte.menge)} ${EINHEIT[String(b.werte.einheit ?? '')] ?? ''}` : '', aufbau: String((a && !a.geloescht ? a.werte.name : b.werte.abmessung) ?? ''), zeile: b, feld: 'menge' });
+    }
+    for (const r of lebendeMit('raum', 'version', p.fest().version)) for (const f of flaechenVon(alleAussagen('raum', r.id), r.id, z())) {
+      if (f.im === 'bleibt') continue;
+      const m = raumFlaeche(r.werte, f.teil);
+      (f.im === 'neu' ? neu : weg).push({ id: r.id, was: f.titel.replace(', bisher', ''), wo: [geschoss(r.werte.geschoss), raumName(r.id)].filter(Boolean).join(' · '),
+        menge: m == null ? '' : `${mengeText(Math.round(m * 100) / 100)} m²`, aufbau: String(sicht.aufbau?.[f.aufbau]?.werte.name ?? ''), zeile: r, feld: f.teil, beleg: f.beleg ?? '', raum: true });
+    }
+    const ordnen = (l: Posten[]) => l.sort((a, b) => a.wo.localeCompare(b.wo, 'de', { numeric: true }) || a.was.localeCompare(b.was, 'de', { numeric: true }));
+    return { neu: ordnen(neu), weg: ordnen(weg) };
+  });
+  createEffect(() => p.setReihe([...posten().weg, ...posten().neu].filter((x) => !x.raum).map((x) => x.id)));
+  const gruppe = (titel: string, klasse: string, liste: () => Posten[]) => <Show when={liste().length}><tbody>
+    <tr class="nr-gruppe"><th colspan="4" scope="rowgroup"><span class={`im-zustand ${klasse}`}>{titel}</span> <span class="still-text">· {liste().length}</span></th></tr>
+    <For each={liste()}>{(x) => <tr class="nr-zeile" classList={{ gewaehlt: p.gewaehlt() === x.id }} onClick={() => { p.onWahl(x.id); p.detailsZeigen?.(); }}>
+      <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); p.onWahl(x.id); p.detailsZeigen?.(); }}>{x.was}</button></td>
+      <td>{x.wo}</td>
+      <td class="zahl">{x.menge}<Show when={!x.raum}><Belegstufe zeile={x.zeile} feld="menge" /></Show></td>
+      <td>{x.aufbau}<Show when={x.raum} fallback={<Belegstufe zeile={x.zeile} feld="aufbau" />}><Belegstufe zeile={x.zeile} feld={x.feld} beleg={x.beleg} /></Show></td>
+    </tr>}</For>
+  </tbody></Show>;
+
+  return <div class="nachraum">
+    <Show when={vor()} keyed fallback={<p class="still-text nr-leer">„Wie gebaut“ ist der erste Zustand – davor gibt es nichts zu vergleichen. Oben einen späteren Zustand wählen.</p>}>{(v) => <>
+      <p class="still-text vg-kopf">Was sich ändert von „{ZUSTAENDE[v]}“ zu „{ZUSTAENDE[z()]}“ – nichts hiervon wird eingegeben, es folgt aus dem Gebäudemodell.</p>
+      <Show when={posten().neu.length || posten().weg.length} fallback={<p class="still-text nr-leer">Zwischen diesen beiden Zuständen ändert sich nichts.</p>}>
+        <section class="nr-raum"><table class="tabelle nr-tabelle">
+          <colgroup><col /><col style={{ width: '24%' }} /><col style={{ width: '150px' }} /><col style={{ width: '34%' }} /></colgroup>
+          <thead><tr><th scope="col"><span>Was</span></th><th scope="col"><span>Wo</span></th><th scope="col" class="zahl"><span>Menge</span></th><th scope="col"><span>Aufbau / Ausführung</span></th></tr></thead>
+          {gruppe('entfällt', 'weg', () => posten().weg)}
+          {gruppe('neu', 'neu', () => posten().neu)}
+        </table></section>
+      </Show></>}</Show>
+  </div>;
+}
