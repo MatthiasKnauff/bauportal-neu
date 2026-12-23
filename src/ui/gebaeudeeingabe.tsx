@@ -5,7 +5,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { Eingabefehler, pruefeWerte, type Wert, type Werte } from '../kern/modell';
-import { ZUSTAENDE, aussagenAusZeilen, belegeAusZeilen, geltung, type Aussage, type Zustand } from '../module/gebaeudewissen/aussagen';
+import { GIBT_ES, ZUSTAENDE, aussagenAusZeilen, belegeAusZeilen, geltung, type Aussage, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen, darstellung } from '../module/gebaeudewissen/darstellung';
 import { alsAussagen, istEingabe, werteVonFrueher } from '../module/gebaeudewissen/eingabe';
 import { METHODEN, STUFEN } from '../module/gebaeudemodell/wissenmodell';
@@ -134,10 +134,12 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
   const feld = () => { const g = gewaehlt(); return g && g.id === p.zeile.id ? modellVon(p.objekt)?.felder.find((f) => f.name === g.feld) : undefined; };
   return <Show when={feld()} keyed>{(f) => {
     // was im gewählten Zustand gilt (über der Liste gewählt) – „Gilt für“ nennt den Zustand, für den es gesagt ist
-    const g = () => geltung(alleAussagen(p.objekt, p.zeile.id), p.zeile.id, f.name, gewaehlterZustand());
+    // das Feld „Zustand“ des Bauteils kommt aus „gibt es“ (Entscheidung 7): Die Karte zeigt, was dazu im gewählten Zustand gesagt ist
+    const gibt = f.errechnet === 'gibt_es';
+    const g = () => geltung(alleAussagen(p.objekt, p.zeile.id), p.zeile.id, gibt ? GIBT_ES : f.name, gewaehlterZustand());
     const beleg = (a: Aussage) => (a.beleg ? sicht.beleg?.[a.beleg] : undefined);
     const einheit = () => (f.art === 'zahl' && f.einheit ? String(p.zeile.werte[f.einheit] ?? '').replace(/^m2$/, 'm²').replace(/^m3$/, 'm³') : '');
-    const text = (a: Aussage) => { const w = f.art === 'ja_nein' ? a.wert === 'ja' : a.wert; return `${anzeige(f, w as never)}${einheit() ? ' ' + einheit() : ''}`; };
+    const text = (a: Aussage) => { if (gibt) return a.wert === 'ja' ? 'gibt es' : 'gibt es nicht'; const w = f.art === 'ja_nein' ? a.wert === 'ja' : a.wert; return `${anzeige(f, w as never)}${einheit() ? ' ' + einheit() : ''}`; };
     const status = () => { const a = g().gilt; if (!a) return g().moeglich.length ? 'offen' : '–';
       return beleg(a)?.werte.methode === 'entscheidung' ? 'festgelegt' : a.stufe === 'A' || a.stufe === 'B' ? 'bestätigt' : 'angenommen'; };
     const sonst = () => { const a = g().gilt; return [...g().widerspruch.filter((x) => x !== a).map((x) => ({ a: x, s: 'Widerspruch' })),

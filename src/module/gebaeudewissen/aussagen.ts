@@ -89,6 +89,27 @@ export function geltung(alle: Aussage[], element: string, eigenschaft: string, z
   return { gilt: null, offen: mitGewicht ? 'unbekannt' : 'unentschieden', moeglich: oben, widerspruch: [], ueberholt, vorschlag };
 }
 
+/** „gibt es“ (Entscheidung 7 von Matthias, 23.12.2026; Konzept: „jedes Bauteil mit einer zeitlichen und sachlichen Gültigkeit versehen“): Ob es
+ *  einen Baustein – Raum, Geschoss, Aufbau, Bauteil – in einem Zustand gibt, sagt eine eigene Aussage je Zustand mit Beleg (ja/nein). Wie
+ *  jede Aussage erbt sie vom Zustand davor: Was es im Bestand gibt, gibt es geplant weiter – bis für geplant „nein“ gesagt ist (Abbruch). */
+export const GIBT_ES = 'gibt_es';
+/** Gibt es den Baustein im Zustand? null: Dazu ist nichts gesagt (oder es ist offen). */
+export function gibtEs(alle: Aussage[], element: string, zustand: Zustand): { ja: boolean; aussage: Aussage } | null {
+  const g = geltung(alle, element, GIBT_ES, zustand).gilt;
+  return g ? { ja: g.wert === 'ja', aussage: g } : null;
+}
+/** Das Feld „Zustand“ eines Bauteils aus „gibt es“ im Bestand heute und geplant: Bestand (bleibt), Abbruch (entfällt), '' (neu) –
+ *  undefined, wenn zu keinem der beiden etwas gesagt ist. */
+export function zustandAusGibtEs(alle: Aussage[], element: string): { wert: '' | 'bestand' | 'abbruch'; aussage: Aussage } | undefined {
+  const b = gibtEs(alle, element, 'bestand'), z = gibtEs(alle, element, 'ziel');
+  if (!b && !z) return undefined;
+  if (b?.ja) return z && !z.ja ? { wert: 'abbruch', aussage: z.aussage } : { wert: 'bestand', aussage: b.aussage };
+  return { wert: '', aussage: (z ?? b)!.aussage };
+}
+/** Was über „gibt es“ zu sagen ist, damit das Feld „Zustand“ den Wert bekommt: je Zustand ja, nein – oder null (dazu nichts sagen). */
+export const gibtEsFuer = (feldwert: string): { bestand: 'ja' | null; ziel: 'ja' | 'nein' | null } =>
+  (feldwert === 'bestand' ? { bestand: 'ja', ziel: null } : feldwert === 'abbruch' ? { bestand: 'ja', ziel: 'nein' } : { bestand: null, ziel: 'ja' });
+
 /** Alle offenen Eigenschaften eines Zustands – die Kandidaten für Rückfragen. */
 export function offene(alle: Aussage[], zustand: Zustand): { element: string; eigenschaft: string; offen: Offen; moeglich: Aussage[] }[] {
   const gesehen = new Set<string>(), aus: { element: string; eigenschaft: string; offen: Offen; moeglich: Aussage[] }[] = [];

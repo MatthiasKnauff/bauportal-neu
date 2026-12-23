@@ -45,8 +45,9 @@ export interface Feld {
   /** bei art = baustein: Name des Auswahlfelds daneben, das sagt, was für ein Objekt gemeint ist (seine Werte sind Objektnamen). */
   artFeld?: string;
   /** Gebäudemodell (23.12.2026, „Aussagen sind die Quelle“): Der Wert dieses Felds wird aus den Aussagen zum Baustein errechnet (Eigenschaft =
-   *  Feldname) – bei einem Verweis aus den Beziehungen dieser Art (rolle: z. B. Boden, Wand, Decke am Raum). Nur das Programm schreibt ihn. */
-  errechnet?: true | { beziehung: string; rolle?: string };
+   *  Feldname) – bei einem Verweis aus den Beziehungen dieser Art (rolle: z. B. Boden, Wand, Decke am Raum). Nur das Programm schreibt ihn.
+   *  'gibt_es' (Entscheidung 7 vom 23.12.2026): das Feld „Zustand“ eines Bauteils – errechnet aus den Aussagen „gibt es“ je Zustand. */
+  errechnet?: true | 'gibt_es' | { beziehung: string; rolle?: string };
   /** bei art = mehrfach, ziel = benutzer: auch Teams wählbar („t:<Team>“, wer später dazukommt, ist dabei) und Ausnahmen („-<Person>“) – gelesen über kern/personen.ts */
   teams?: boolean;
   /** bei art = mehrfach auf Benutzer (To-dos, 18.12.2026): Knöpfe „sieht es“ und – noch ein Klick – rot „zuständig“; gespeichert „s:<Person>“ bzw. die Person.

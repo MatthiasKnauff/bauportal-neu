@@ -15,7 +15,8 @@ import { codeAusText, kombis } from '../module/kataloge/allplan';
 import { ohneRaumLesen } from '../module/gebaeudemodell/grundriss';
 import { RAUMBUCH } from '../module/gebaeudemodell/raumbuch';
 import { GW } from '../module/gebaeudewissen/generator';
-import { alsWert } from '../module/gebaeudewissen/eingabe';
+import { MIT_GIBT_ES, alsWert } from '../module/gebaeudewissen/eingabe';
+import { GIBT_ES } from '../module/gebaeudewissen/aussagen';
 import { alleCodes, ausVorlage, optionText, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { familieZu, optionFuer, schichtFamilien } from '../module/kataloge/schichten';
 import { createHash, randomUUID } from 'node:crypto';
@@ -154,7 +155,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       const m = register.modell(objekt)!;
       for (const f of m.felder) {
         const w = werte[f.name];
-        if (!f.errechnet || w === undefined || w === null || w === '') continue;
+        if (!f.errechnet || f.errechnet === 'gibt_es' || w === undefined || w === null || w === '') continue;
         if (typeof f.errechnet === 'object') {
           const e = f.errechnet, alt = neuester(gesagtB.filter((z) => z.von === id && z.art === e.beziehung && String(z.rolle ?? '') === (e.rolle ?? '') && z.nach_art === f.ziel && z.zustand === wie.zustand));
           if (alt?.nach === w) continue;
@@ -167,6 +168,13 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
         merke(objekt, id);
       }
     };
+    /** „gibt es“ (Entscheidung 7): Was die Datei zeigt, gibt es in ihrem Zustand; was sie als ganzes Gebäude nicht mehr zeigt, geplant nicht. */
+    const sagGibtEs = (objekt: string, id: string, wort: 'ja' | 'nein') => {
+      const alt = neuester(gesagtA.filter((z) => z.traeger === id && z.eigenschaft === GIBT_ES && z.zustand === wie.zustand));
+      if ((alt?.wort ?? '') === wort) return;
+      liste.push({ ...kopf(), objekt: 'angabe', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, traeger: id, traeger_art: objekt, eigenschaft: GIBT_ES, wort, zustand: wie.zustand, beleg } } as Befehl);
+      merke(objekt, id);
+    };
     /** Abgleich der Bausteine einer Art: der Gegenstand über den gemeinsamen Abgleich, das Gesagte als Aussagen. Was im neuen Stand derselben
      *  Datei fehlt, wird entfernt (zurückholbar); was aus einer anderen Datei oder von Hand stammt, bleibt. */
     const bausteine = async (objekt: string, eintraege: { kennung: string; werte: Werte | (() => Werte) }[], ersatz?: Parameters<typeof abgleichen>[3]) => {
@@ -175,7 +183,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       const vorher = (await c.query(`select id, kennung from ${tabelle(objekt)} where version = $1 and not geloescht and kennung <> ''`, [version])).rows as Zeile[];
       const dieser = new Set(vorher.filter((z) => vomStand.has(z.id)).map((z) => String(z.kennung)));
       const alle = await abgleichen(objekt, eintraege.map((e) => ({ kennung: e.kennung, werte: () => Object.fromEntries(Object.entries(voll.get(e.kennung)!()).filter(([k]) => !errechnet.has(k))) })), (k) => dieser.has(k) || k.startsWith(ASSISTENT), ersatz);   // was der bisherige Assistent geschätzt hat, ersetzt der Plan wie bisher
-      for (const e of eintraege) sagen(objekt, ort[objekt]!.get(e.kennung)!, voll.get(e.kennung)!());
+      for (const e of eintraege) { const id = ort[objekt]!.get(e.kennung)!; sagen(objekt, id, voll.get(e.kennung)!()); if (MIT_GIBT_ES.has(objekt)) sagGibtEs(objekt, id, 'ja'); }
       // ein Baustein, den es schon gab und über den nur Neues gesagt wird, zählt als geändert
       const geaendert = new Set(liste.filter((b) => b.objekt === objekt && b.art !== 'loeschen').map((b) => b.objektId));
       for (const id of neuGesagt.get(objekt) ?? []) if (!geaendert.has(id) && alle.some((x) => x.id === id && !x.geloescht)) { je[objekt]!.unveraendert--; je[objekt]!.geaendert++; }
@@ -205,7 +213,6 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       const ohneDicke = (b.schichten ?? []).every((s) => !s.dicke);   // nur ein Material, keine Schichten
       return { kennung: b.kennung, werte: () => ({
         name: b.name, art: b.art, lage: b.lage, tragend, menge: b.menge, einheit: b.einheit, abmessung: b.abmessung, gewerk: b.gewerk ?? '',
-        ...(wie.zustand === 'bestand' ? { zustand: 'bestand' } : {}),
         geschoss: (b.geschoss && ort.geschoss!.get(b.geschoss)) || null,
         aufbau: (ab.von.has(b.kennung) && ort.aufbau!.get(ab.von.get(b.kennung)!)) || null,
         material: ohneDicke ? (b.schichten ?? []).map((s) => s.material).filter(Boolean).join(', ') : '',
@@ -221,7 +228,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       for (const x of vorher) {
         const k = String(x.kennung ?? '');
         if (x.geloescht || x.zustand !== 'bestand' || imPlan.has(k) || weg.has(String(x.id)) || k.startsWith(GW) || k.startsWith(RAUMBUCH)) continue;
-        sagen('bauteil', String(x.id), { zustand: 'abbruch' }); abbruch++;
+        sagGibtEs('bauteil', String(x.id), 'nein'); abbruch++;
       }
     }
 

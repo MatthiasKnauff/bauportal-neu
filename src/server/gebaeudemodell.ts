@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { Ablehnung, einmal, regelAnmelden } from './protokoll';
 import type { Befehl } from '../kern/befehl';
 import { RAUMBUCH, RAUMFLAECHEN, raumbuchBauteile, type RaumTeile } from '../module/gebaeudemodell/raumbuch';
-import { belegeAusZeilen, geltung } from '../module/gebaeudewissen/aussagen';
+import { GIBT_ES, belegeAusZeilen, geltung } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen } from '../module/gebaeudewissen/darstellung';
 import { abgleich } from '../kern/abgleich';
 import type { Eintrag } from './uebernahme';
@@ -91,6 +91,7 @@ export function gebaeudemodellRegelnAnmelden(): void {
         const f = ERRECHNETE.get(String(w.traeger_art ?? ''))?.felder.find((x) => x.name === w.eigenschaft && x.errechnet === true);
         if (f && neu('zahl', 'wort', 'eigenschaft', 'traeger_art') && feldwert(f, (w.zahl ?? w.wort) as string | number) === undefined)
           throw new Eingabefehler({ [f.art === 'zahl' ? 'zahl' : 'wort']: f.art === 'zahl' ? `„${f.titel}“ ist eine Zahl` : f.art === 'auswahl' ? `„${f.titel}“: Diesen Eintrag gibt es in der Auswahl nicht` : f.art === 'ja_nein' ? `„${f.titel}“: ja oder nein` : `„${f.titel}“ ist ein Text` });
+        if (w.eigenschaft === GIBT_ES && (w.wort !== 'ja' && w.wort !== 'nein')) throw new Eingabefehler({ wort: '„gibt es“: ja oder nein' });
         return;
       }
       if (neu('von', 'von_art')) await bausteinPruefen(c, w.von_art, w.von, w.version, 'Von');

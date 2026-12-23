@@ -4,7 +4,7 @@
 // „errechnet“). Welche Aussage gilt, entscheidet dieselbe Regel wie überall (aussagen.ts: A vor B vor C vor D, ein Vorschlag der KI erst nach
 // Bestätigung). Reine Rechnung: auf dem Server und im Gerät gleich.
 import { leerwert, type Feld, type ObjektModell, type Wert as Feldwert } from '../../kern/modell';
-import { ZUSTAENDE, geltung, type Aussage, type BelegDaten, type Wert, type Zustand } from './aussagen';
+import { GIBT_ES, ZUSTAENDE, geltung, zustandAusGibtEs, type Aussage, type BelegDaten, type Wert, type Zustand } from './aussagen';
 
 /** Ein errechneter Feldwert und der Beleg der Aussage, aus der er kommt. Ohne Beleg: Es ist etwas gesagt, aber nichts gilt (mehrere
  *  Möglichkeiten sind offen) – das Feld ist leer. */
@@ -44,6 +44,11 @@ export function beziehungenAlsAussagen(m: ObjektModell, zeilen: { id: string; we
 export function darstellung(m: ObjektModell, id: string, aussagen: Aussage[]): Map<string, Errechnet> {
   const hier = aussagen.filter((a) => a.element === id), aus = new Map<string, Errechnet>();
   for (const f of m.felder) {
+    if (f.errechnet === 'gibt_es') {   // das Feld „Zustand“: aus „gibt es“ im Bestand heute und geplant
+      const z = hier.some((a) => a.eigenschaft === GIBT_ES) ? zustandAusGibtEs(hier, id) : undefined;
+      if (z) aus.set(f.name, { wert: z.wert, ...(z.aussage.beleg ? { beleg: z.aussage.beleg } : {}) });
+      continue;
+    }
     if (!f.errechnet || !hier.some((a) => a.eigenschaft === f.name)) continue;
     const g = geltung(hier, id, f.name, DARGESTELLT), w = g.gilt ? feldwert(f, g.gilt.wert) : undefined;
     aus.set(f.name, w === undefined ? { wert: leerwert(f) } : { wert: w, ...(g.gilt!.beleg ? { beleg: g.gilt!.beleg } : {}) });
