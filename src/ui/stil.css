@@ -4058,7 +4058,7 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .gw-neu { background: #2b8a3e; border-color: #2b8a3e; color: #fff; } .gw-entfaellt { background: #c92a2a; border-color: #c92a2a; color: #fff; } .gw-ersetzt, .gw-erneuert { background: #e67700; border-color: #e67700; color: #fff; }
 
 /* Belegstufe A–D neben einem Wert (Gebäudemodell): Buchstabe mit Farbe und Helligkeit je Stufe */
-.belegstufe { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 11px; font-weight: 700; line-height: 16px; color: #fff; vertical-align: 1px; font-style: normal; }
+.belegstufe { border: 0; cursor: default; font-family: inherit; display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 11px; font-weight: 700; line-height: 16px; color: #fff; vertical-align: 1px; font-style: normal; }
 .belegstufe.stufe-a { background: #2e7d32; }
 .belegstufe.stufe-b { background: #1d4ed8; }
 .belegstufe.stufe-c { background: #8a6d00; }
@@ -4078,3 +4078,21 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .beleg-vorgabe { display: flex; flex-direction: column; gap: calc(3 * var(--px)); margin: calc(6 * var(--px)) 0; }
 .beleg-vorgabe .knopf { text-align: left; white-space: normal; }
 .beleg-vorgabe .belegstufe { margin-left: 0; }
+
+button.belegstufe { cursor: pointer; }
+button.belegstufe:hover { filter: brightness(1.15); }
+/* Eigenschaftskarte: was zu einem Wert gesagt ist */
+.eigenschaftskarte { border: 1px solid var(--rand); border-radius: 10px; padding: calc(12 * var(--px)); margin-bottom: calc(10 * var(--px)); background: color-mix(in srgb, var(--akzent) 4%, var(--flaeche)); display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
+.ek-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ek-wert { font-size: 1.35em; font-weight: 700; }
+.ek-liste { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+.ek-liste dt { color: var(--text-still); } .ek-liste dd { margin: 0; }
+.ek-liste .belegstufe, .ek-zeile .belegstufe { margin-left: 0; }
+.ek-sonst { display: flex; flex-direction: column; gap: 4px; }
+.ek-zeile { display: flex; align-items: center; gap: 8px; } .ek-zeile small { margin-left: auto; color: var(--text-still); white-space: nowrap; }
+
+/* Zustandswahl über den Listen des Gebäudemodells und die Spalte „Im Zustand“ */
+.zustandswahl { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); padding: calc(6 * var(--px)) calc(8 * var(--px)); }
+.im-zustand { display: inline-block; padding: 0 8px; border-radius: 999px; background: var(--still); font-size: .9em; }
+.im-zustand.neu { background: #fde4e1; color: #8f1c13; }
+.im-zustand.weg { background: #fdf0c2; color: #6b4e00; }

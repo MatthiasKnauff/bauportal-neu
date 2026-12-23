@@ -54,5 +54,33 @@ await a.reload();   // die Seite öffnet wieder im Gebäudemodell
 await a.getByRole('tab', { name: 'Bauteile', exact: true }).click();
 ok(await a.getByRole('row').filter({ hasText: 'Prüfwand Flur' }).last().locator('.belegstufe').first().textContent() === 'A', 'nach dem Neuladen: Wert mit Belegstufe');
 ok(/A\s*Ortstermin 14\.12\./.test(await a.locator('.beleg-vorgabe').textContent()), '„Eingaben gelten als“ zeigt den gewählten Beleg');
+// 5) Eigenschaftskarte: Klick auf die Belegstufe zeigt, was zu dem Wert gesagt ist; „Ändern …“ fragt Wert und Beleg in einem Fenster
+{ const z2 = a.getByRole('row').filter({ hasText: 'Prüfwand Flur' }).last();
+  await z2.locator('.belegstufe').first().click();
+  const ek = a.locator('.platz-rechts .eigenschaftskarte');
+  await ek.waitFor();
+  const t = await ek.textContent();
+  ok(/Menge/.test(t) && /13/.test(t) && /bestätigt/.test(t) && /Ortstermin 14\.12\./.test(t) && /hohe Verlässlichkeit/.test(t), 'Eigenschaftskarte: Wert, Status, Belegstufe, Vertrauen, Quelle');
+  await ek.getByRole('button', { name: 'Ändern …' }).click();
+  const f = a.getByRole('dialog', { name: 'Menge ändern' });
+  await f.getByLabel(/^Menge/).fill('14');
+  await f.getByRole('radio', { name: 'Neuer Beleg' }).click();
+  await f.getByLabel('Quelle').fill('Grundriss EG, Index C');
+  await f.getByRole('radio', { name: /aus Plan oder Dokument/ }).click();
+  await f.getByRole('radio', { name: /^B –/ }).click();
+  await f.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(900);
+  const an = await angaben();
+  ok(an.length === 2 && (await teil()).werte.menge === 13, 'der Plan (B) sagt 14, gemessen (A) bleibt 13: zwei Aussagen, es gilt die bessere');
+  ok(/14.*Grundriss EG, Index C/.test(await ek.textContent()) && /widerlegt/.test(await ek.textContent()), '„Was sonst gesagt ist“: der Plan steht als widerlegt daneben');
+  ok(/B\s*Grundriss EG, Index C/.test(await a.locator('.beleg-vorgabe').textContent()), 'der im Fenster gewählte Beleg gilt für die nächsten Eingaben'); }
+// 6) Zustandswahl über der Liste: Die Prüfwand ist neu – im Bestand gibt es sie nicht, geplant steht sie als „neu“; die Wahl bleibt beim Neuladen
+{ const reihe = () => a.getByRole('row').filter({ hasText: 'Prüfwand Flur' });
+  ok(await reihe().last().locator('.im-zustand').textContent() === 'neu', 'Geplant: Spalte „Im Zustand“ sagt „neu“');
+  await a.getByRole('radio', { name: 'Bestand heute' }).click(); await a.waitForTimeout(500);
+  ok(await reihe().count() === 0, 'Bestand heute: Das neue Bauteil gibt es dort nicht');
+  await a.reload(); await a.getByRole('tab', { name: 'Bauteile', exact: true }).click(); await a.waitForTimeout(800);
+  ok(await a.getByRole('radio', { name: 'Bestand heute' }).getAttribute('aria-checked') === 'true' && await reihe().count() === 0, 'nach dem Neuladen: der zuletzt gewählte Zustand');
+  await a.getByRole('radio', { name: 'Geplant' }).click(); await a.waitForTimeout(500);
+  ok(await reihe().count() >= 1, 'Geplant: wieder da'); }
 ok(fehler.length === 0, 'keine Fehler in der Seite' + (fehler.length ? ': ' + fehler[0] : ''));
 await br.close();

@@ -1,6 +1,6 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
-import { BelegVorgabe } from './gebaeudeeingabe';
+import { BelegVorgabe, Eigenschaftskarte, Zustandswahl, gewaehlterZustand, imZustand } from './gebaeudeeingabe';
 import { BaustoffVerwendung } from './baustoffverwendung';
 import { personenVon } from '../kern/personen';
 import { dateiZeigen } from './baukasten/ansehen';
@@ -661,6 +661,15 @@ const ANPASSUNG: Record<string, Anpassung> = {
     zelle: (f, z) => (f.name === 'gesperrt' && z.werte.gesperrt ? <span class="marke-gesperrt">gesperrt</span> : undefined),
   },
 };
+// Gebäudemodell, Bauteile: der Zustand des Gebäudes über der Liste – sie zeigt, was es in diesem Zustand gibt, und in der Spalte „Im Zustand“,
+// was sich gegenüber dem Zustand davor ändert (Entscheidungen zum Entwurf, 23.12.2026)
+{ const vor = ANPASSUNG.bauteil ?? {};
+  ANPASSUNG.bauteil = { ...vor, oben: (zus) => <>{vor.oben?.(zus)}<Zustandswahl /></>, nurFolgt: () => (vor.nurFolgt?.(), gewaehlterZustand()),
+    nur: (w) => (vor.nur?.(w) ?? true) && imZustand(w.zustand) !== null,
+    rechenSpalten: [...(vor.rechenSpalten ?? []), { feld: { name: 'im_zustand', titel: 'Im Zustand', art: 'text', inListe: true, breite: 120 }, wert: (z) => imZustand(z.werte.zustand) ?? '' }],
+    zelle: (f, z) => (f.name === 'im_zustand' ? <span class={`im-zustand ${imZustand(z.werte.zustand) === 'neu' ? 'neu' : imZustand(z.werte.zustand) === 'entfällt' ? 'weg' : ''}`}>{imZustand(z.werte.zustand)}</span> : vor.zelle?.(f, z)) }; }
+// Gebäudemodell: oben in der Karte eines Bausteins die Eigenschaftskarte des gewählten Werts (Klick auf die Belegstufe)
+for (const o of ['gebaeudeteil', 'geschoss', 'zone', 'raum', 'bauteil', 'aufbau', 'aufbau_schicht']) { const vor = ANPASSUNG[o]?.kartenOben; ANPASSUNG[o] = { ...ANPASSUNG[o], kartenOben: (z) => <><Eigenschaftskarte objekt={o} zeile={z} />{vor?.(z)}</> }; }
 
 // Anpassung je Objekt; eine einzelne Ansicht kann darüber eigene Stellschrauben haben (Schlüssel „modul.ansicht“, z. B. die 3D-Ansicht der Bauteile)
 // und eine ganze App eigene für alle ihre Ansichten (Schlüssel „modul“, z. B. AVA: Kopf des LV und Ablauf)

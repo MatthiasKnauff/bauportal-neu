@@ -4,8 +4,8 @@
 // Die Übersetzung selbst ist reine Rechnung (module/gebaeudewissen/eingabe.ts); hier hängt sie an den Stellschrauben des Abgleichs.
 import { For, Show, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import type { Werte } from '../kern/modell';
-import { aussagenAusZeilen, belegeAusZeilen, type Zustand } from '../module/gebaeudewissen/aussagen';
+import { Eingabefehler, pruefeWerte, type Wert, type Werte } from '../kern/modell';
+import { ZUSTAENDE, aussagenAusZeilen, belegeAusZeilen, geltung, type Aussage, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen, darstellung } from '../module/gebaeudewissen/darstellung';
 import { alsAussagen, istEingabe } from '../module/gebaeudewissen/eingabe';
 import { METHODEN, STUFEN } from '../module/gebaeudemodell/wissenmodell';
@@ -14,8 +14,13 @@ import { neueKennung, zustand } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 import { Dialog } from './baukasten/dialog';
+import { FeldEingabe, anzeige } from './baukasten/feld';
+import { beiBelegstufe } from './baukasten/belegstufe';
 
 const modellVon = (name: string) => zustand()?.module.flatMap((m) => m.objekte).find((m) => m.name === name);
+
+const aussagenAn = (traeger: string) => lebende('angabe').filter((z) => z.werte.traeger === traeger);
+const beziehungenVon = (von: string) => lebende('beziehung').filter((z) => z.werte.von === von);
 
 // ---------- der gewählte Beleg je Projekt und der gewählte Zustand ----------
 const [vorgaben, setVorgaben] = createSignal<Record<string, string>>(holen('bp_gm_beleg', {}));
@@ -32,55 +37,150 @@ const [zustandRoh, setZustandRoh] = createSignal<Zustand>(holen('bp_gm_zustand',
 export const gewaehlterZustand = zustandRoh;
 export function setGewaehlterZustand(z: Zustand): void { setZustandRoh(z); merken('bp_gm_zustand', z); }
 
+// ---------- Zustandswahl über den Listen (Entwurf, Frage 2 und 3: fünf Knöpfe je App; Spalte „Im Zustand“) ----------
+const KURZ: Record<Zustand, string> = { ursprung: 'Wie gebaut', bestand: 'Bestand heute', ziel: 'Geplant', ausfuehrung: 'Ausführung', fertig: 'Fertiggestellt' };
+/** Die fünf Zustände des Gebäudes zum Umschalten – kurze Namen, der volle beim Darüberfahren. */
+export function Zustandswahl() {
+  return <div class="zustandswahl" role="radiogroup" aria-label="Zustand des Gebäudes">
+    <span class="still-text klein-text">Zustand</span>
+    <For each={Object.keys(KURZ) as Zustand[]}>{(z) =>
+      <button type="button" role="radio" class="chip" title={ZUSTAENDE[z]} aria-checked={gewaehlterZustand() === z} classList={{ aktiv: gewaehlterZustand() === z }} onClick={() => setGewaehlterZustand(z)}>{KURZ[z]}</button>}</For>
+  </div>;
+}
+/** Was ein Bauteil im gewählten Zustand ist – gegenüber dem Zustand davor: bleibt, neu, entfällt; null: Es gibt es dort (noch oder schon)
+ *  nicht. Abgelesen am Feld „Zustand“ des Bauteils (neu · Bestand · Abbruch). Frühere Modernisierungen (wie gebaut → Bestand heute) und
+ *  Abweichungen der Ausführung kennt das Modell noch nicht: Dort bleibt alles. */
+export function imZustand(bauteilZustand: unknown, z: Zustand = gewaehlterZustand()): 'bleibt' | 'neu' | 'entfällt' | null {
+  const b = String(bauteilZustand ?? '');   // '' = neu
+  if (z === 'ursprung' || z === 'bestand') return b === '' ? null : 'bleibt';
+  if (z === 'fertig') return b === 'abbruch' ? null : 'bleibt';
+  return b === '' ? 'neu' : b === 'abbruch' ? 'entfällt' : 'bleibt';
+}
+
 // ---------- „Woher weißt du das?“ ----------
 const [frage, setFrage] = createSignal<{ projekt: string; danach?: () => void } | null>(null);
 /** Die Karte zum Wählen oder Anlegen des Belegs – `danach` läuft mit dem gewählten Beleg (die Eingabe, die darauf gewartet hat). */
 export const belegWaehlen = (projekt: string, danach?: () => void) => setFrage({ projekt, danach });
 
-function Fenster(p: { projekt: string; danach?: () => void }) {
-  const belege = () => waehlbareBelege(p.projekt);
-  const [wahl, setWahl] = createSignal<string>(belegVorgabe(p.projekt) ?? (belege().length ? belege()[0]!.id : 'neu'));
+/** Die Wahl des Belegs: die Belege des Projekts als Karten, dazu „Neuer Beleg“ mit Quelle, Art der Ermittlung und Stufe. `fertig()` gibt
+ *  die Kennung des gewählten Belegs (legt einen neuen an) – oder null mit Hinweis, wenn die Quelle fehlt. */
+function belegWahl(projekt: string) {
+  const belege = () => waehlbareBelege(projekt);
+  const [wahl, setWahl] = createSignal<string>(belegVorgabe(projekt) ?? (belege().length ? belege()[0]!.id : 'neu'));
   const [quelle, setQuelle] = createSignal(''), [methode, setMethode] = createSignal('gemessen'), [stufe, setStufe] = createSignal('A');
-  const zu = () => setFrage(null);
-  const ok = () => {
-    let id = wahl();
-    if (id === 'neu') {
-      if (!quelle().trim()) { hinweis('Bitte die Quelle nennen – z. B. „Ortstermin 14.12.“ oder „Grundriss EG, Index C“.', { art: 'fehler' }); return; }
-      id = neueKennung();
-      ausfuehren({ objekt: 'beleg', art: 'anlegen', objektId: id, werte: { projekt: p.projekt, quelle: quelle().trim(), methode: methode(), stufe: stufe() } }, `Beleg „${quelle().trim()}“ angelegt`);
-    }
-    setBelegVorgabe(p.projekt, id); zu(); p.danach?.();
-  };
   const stufeVon = (b: Zeile) => String(b.werte.stufe ?? '');
+  const fertig = (): string | null => {
+    if (wahl() !== 'neu') return wahl();
+    if (!quelle().trim()) { hinweis('Bitte die Quelle nennen – z. B. „Ortstermin 14.12.“ oder „Grundriss EG, Index C“.', { art: 'fehler' }); return null; }
+    const id = neueKennung();
+    ausfuehren({ objekt: 'beleg', art: 'anlegen', objektId: id, werte: { projekt, quelle: quelle().trim(), methode: methode(), stufe: stufe() } }, `Beleg „${quelle().trim()}“ angelegt`);
+    return id;
+  };
+  const Ansicht = () => <>
+    <div class="beleg-wahl" role="radiogroup" aria-label="Beleg">
+      <For each={belege()}>{(b) => (
+        <button type="button" role="radio" class="beleg-karte" aria-checked={wahl() === b.id} classList={{ aktiv: wahl() === b.id }} onClick={() => setWahl(b.id)}>
+          <span class={`belegstufe stufe-${stufeVon(b).toLowerCase()}`}>{stufeVon(b)}</span><span>{String(b.werte.quelle ?? '')}</span>
+          <small>{METHODEN.find((m) => m.wert === b.werte.methode)?.titel ?? ''}</small>
+        </button>
+      )}</For>
+      <button type="button" role="radio" class="beleg-karte" aria-checked={wahl() === 'neu'} classList={{ aktiv: wahl() === 'neu' }} onClick={() => setWahl('neu')}>
+        <span class="beleg-plus">＋</span><span>Neuer Beleg</span>
+      </button>
+    </div>
+    <Show when={wahl() === 'neu'}>
+      <div class="beleg-neu">
+        <label>Quelle<input type="text" value={quelle()} placeholder="z. B. Ortstermin 14.12." onInput={(e) => setQuelle(e.currentTarget.value)} /></label>
+        <div><span class="feld-titel">Wie ermittelt</span>
+          <div class="chips" role="radiogroup" aria-label="Wie ermittelt"><For each={METHODEN.filter((m) => !['berechnet', 'statistik', 'annahme'].includes(m.wert))}>{(m) =>
+            <button type="button" role="radio" class="chip" aria-checked={methode() === m.wert} classList={{ aktiv: methode() === m.wert }} onClick={() => setMethode(m.wert)}>{m.titel}</button>}</For></div></div>
+        <div><span class="feld-titel">Belegstufe</span>
+          <div class="chips" role="radiogroup" aria-label="Belegstufe"><For each={STUFEN}>{(s) =>
+            <button type="button" role="radio" class="chip" aria-checked={stufe() === s.wert} classList={{ aktiv: stufe() === s.wert }} onClick={() => setStufe(s.wert)}>{s.titel}</button>}</For></div></div>
+      </div>
+    </Show>
+  </>;
+  return { Ansicht, fertig, geaendert: () => wahl() === 'neu' && !!quelle().trim() };
+}
+
+function Fenster(p: { projekt: string; danach?: () => void }) {
+  const w = belegWahl(p.projekt), zu = () => setFrage(null);
+  const ok = () => { const id = w.fertig(); if (!id) return; setBelegVorgabe(p.projekt, id); zu(); p.danach?.(); };
   return (
-    <Dialog titel="Woher weißt du das?" onAbbrechen={zu} geaendert={() => wahl() === 'neu' && !!quelle().trim()}
+    <Dialog titel="Woher weißt du das?" onAbbrechen={zu} geaendert={w.geaendert}
       knoepfe={<><button class="knopf" data-abbrechen onClick={zu}>Abbrechen</button><button class="knopf haupt" onClick={ok}>OK</button></>}>
       <p class="still-text">Jeder Wert im Gebäudemodell trägt seinen Beleg. Was du einträgst, gilt als gesagt von der Quelle, die du hier wählst – bis du eine andere wählst.</p>
-      <div class="beleg-wahl" role="radiogroup" aria-label="Beleg">
-        <For each={belege()}>{(b) => (
-          <button type="button" role="radio" class="beleg-karte" aria-checked={wahl() === b.id} classList={{ aktiv: wahl() === b.id }} onClick={() => setWahl(b.id)}>
-            <span class={`belegstufe stufe-${stufeVon(b).toLowerCase()}`}>{stufeVon(b)}</span><span>{String(b.werte.quelle ?? '')}</span>
-            <small>{METHODEN.find((m) => m.wert === b.werte.methode)?.titel ?? ''}</small>
-          </button>
-        )}</For>
-        <button type="button" role="radio" class="beleg-karte" aria-checked={wahl() === 'neu'} classList={{ aktiv: wahl() === 'neu' }} onClick={() => setWahl('neu')}>
-          <span class="beleg-plus">＋</span><span>Neuer Beleg</span>
-        </button>
-      </div>
-      <Show when={wahl() === 'neu'}>
-        <div class="beleg-neu">
-          <label>Quelle<input type="text" value={quelle()} placeholder="z. B. Ortstermin 14.12." onInput={(e) => setQuelle(e.currentTarget.value)} /></label>
-          <div><span class="feld-titel">Wie ermittelt</span>
-            <div class="chips" role="radiogroup" aria-label="Wie ermittelt"><For each={METHODEN.filter((m) => !['berechnet', 'statistik', 'annahme'].includes(m.wert))}>{(m) =>
-              <button type="button" role="radio" class="chip" aria-checked={methode() === m.wert} classList={{ aktiv: methode() === m.wert }} onClick={() => setMethode(m.wert)}>{m.titel}</button>}</For></div></div>
-          <div><span class="feld-titel">Belegstufe</span>
-            <div class="chips" role="radiogroup" aria-label="Belegstufe"><For each={STUFEN}>{(s) =>
-              <button type="button" role="radio" class="chip" aria-checked={stufe() === s.wert} classList={{ aktiv: stufe() === s.wert }} onClick={() => setStufe(s.wert)}>{s.titel}</button>}</For></div></div>
-        </div>
-      </Show>
+      <w.Ansicht />
     </Dialog>
   );
 }
+
+// ---------- Eigenschaftskarte: was zu einem Wert gesagt ist (Konzept, Ebene 2: Wert, Quelle, Methode, Vertrauensniveau, Status, Gültigkeit, Alternative) ----------
+const [gewaehlt, setGewaehlt] = createSignal<{ id: string; feld: string } | null>(null);
+/** Die Eigenschaftskarte zu einem Wert öffnen – rechts im Detailbereich, über der Karte des Bausteins. */
+export const eigenschaftZeigen = (id: string, feld: string) => setGewaehlt({ id, feld });
+const VERTRAUEN: Record<string, string> = { A: 'hohe Verlässlichkeit', B: 'quellengebunden', C: 'plausible Annahme', D: 'Prüfbedarf' };
+const [aendern, setAendern] = createSignal<{ objekt: string; id: string; feld: string } | null>(null);
+
+function alleAussagen(objekt: string, id: string): Aussage[] {
+  const m = modellVon(objekt); if (!m) return [];
+  const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte })), belege = belegeAusZeilen(paare(lebende('beleg')));
+  return [...aussagenAusZeilen(paare(aussagenAn(id)), belege), ...beziehungenAlsAussagen(m, paare(beziehungenVon(id)), belege)];
+}
+/** Oben in der Karte eines Bausteins: die Eigenschaftskarte des Werts, der gerade gewählt ist. */
+export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
+  const feld = () => { const g = gewaehlt(); return g && g.id === p.zeile.id ? modellVon(p.objekt)?.felder.find((f) => f.name === g.feld) : undefined; };
+  return <Show when={feld()} keyed>{(f) => {
+    const g = () => geltung(alleAussagen(p.objekt, p.zeile.id), p.zeile.id, f.name, 'fertig');
+    const beleg = (a: Aussage) => (a.beleg ? sicht.beleg?.[a.beleg] : undefined);
+    const einheit = () => (f.art === 'zahl' && f.einheit ? String(p.zeile.werte[f.einheit] ?? '').replace(/^m2$/, 'm²').replace(/^m3$/, 'm³') : '');
+    const text = (a: Aussage) => { const w = f.art === 'ja_nein' ? a.wert === 'ja' : a.wert; return `${anzeige(f, w as never)}${einheit() ? ' ' + einheit() : ''}`; };
+    const status = () => { const a = g().gilt; if (!a) return g().moeglich.length ? 'offen' : '–';
+      return beleg(a)?.werte.methode === 'entscheidung' ? 'festgelegt' : a.stufe === 'A' || a.stufe === 'B' ? 'bestätigt' : 'angenommen'; };
+    const sonst = () => { const a = g().gilt; return [...g().widerspruch.filter((x) => x !== a).map((x) => ({ a: x, s: 'Widerspruch' })),
+      ...g().ueberholt.map((x) => ({ a: x, s: a && String(x.wert) === String(a.wert) ? 'traf zu' : x.loestAb || x.stufe === 'C' || x.stufe === 'D' || (a?.loestAb ?? []).includes(x.beleg ?? '') ? 'überholt' : 'widerlegt' })),
+      ...g().moeglich.map((x) => ({ a: x, s: x.gewicht != null ? `${Math.round(x.gewicht * 100)} %` : 'möglich' })), ...g().vorschlag.map((x) => ({ a: x, s: 'Vorschlag der KI' }))]; };
+    return <section class="eigenschaftskarte" aria-label={`Eigenschaft ${f.titel}`}>
+      <div class="ek-kopf"><span class="still-text klein-text">{String(p.zeile.werte.name ?? '')} · {f.titel}</span>
+        <button type="button" class="knopf klein" onClick={() => setGewaehlt(null)}>Schließen</button></div>
+      <div class="ek-wert">{g().gilt ? text(g().gilt!) : 'offen'} <span class="marke-klein">{status()}</span></div>
+      <Show when={g().gilt} keyed>{(a) => <dl class="ek-liste">
+        <dt>Belegstufe</dt><dd><span class={`belegstufe stufe-${a.stufe.toLowerCase()}`}>{a.stufe}</span> {STUFEN.find((s) => s.wert === a.stufe)?.titel.replace(/^. – /, '')}</dd>
+        <dt>Vertrauen</dt><dd>{VERTRAUEN[a.stufe]}</dd>
+        <dt>Quelle</dt><dd>{a.quelle}</dd>
+        <dt>Methode</dt><dd>{METHODEN.find((m) => m.wert === beleg(a)?.werte.methode)?.titel ?? '–'}</dd>
+        <dt>Gilt für</dt><dd>{ZUSTAENDE[a.zustand]}{a.seit ? `, seit ${a.seit}` : ''}</dd>
+      </dl>}</Show>
+      <Show when={sonst().length}><div class="ek-sonst"><b>Was sonst gesagt ist</b>
+        <For each={sonst()}>{(x) => <div class="ek-zeile"><span class={`belegstufe stufe-${x.a.stufe.toLowerCase()}`}>{x.a.stufe}</span><span>{text(x.a)} · {x.a.quelle}</span><small>{x.s}</small></div>}</For></div></Show>
+      <div class="reihe"><button type="button" class="knopf haupt" onClick={() => setAendern({ objekt: p.objekt, id: p.zeile.id, feld: f.name })}>Ändern …</button></div>
+    </section>;
+  }}</Show>;
+}
+
+/** „Ändern …“: der neue Wert – immer mit Beleg. OK speichert und schließt, Abbrechen verwirft. */
+function AendernFenster(p: { objekt: string; id: string; feld: string }) {
+  const m = modellVon(p.objekt)!, f = m.felder.find((x) => x.name === p.feld)!, z = () => sicht[p.objekt]?.[p.id];
+  const projekt = String(z()?.werte.projekt ?? ''), w = belegWahl(projekt);
+  const [wert, setWert] = createSignal<Wert>(z()?.werte[p.feld] ?? null), [fehler, setFehler] = createSignal<string>();
+  const zu = () => setAendern(null);
+  const ok = () => {
+    let sauber: Werte;
+    try { sauber = pruefeWerte(m, { [f.name]: wert() }, false); } catch (e) { if (e instanceof Eingabefehler) { setFehler(e.felder[f.name]); return; } throw e; }
+    const id = w.fertig(); if (!id) return;
+    setBelegVorgabe(projekt, id); zu();
+    ausfuehren({ objekt: p.objekt, art: 'aendern', objektId: p.id, werte: sauber }, `${f.titel} von „${String(z()?.werte.name ?? m.titel)}“ ändern`);
+  };
+  return (
+    <Dialog titel={`${f.titel} ändern`} unter={String(z()?.werte.name ?? '')} onAbbrechen={zu} geaendert={() => wert() !== (z()?.werte[p.feld] ?? null) || w.geaendert()}
+      knoepfe={<><button class="knopf" data-abbrechen onClick={zu}>Abbrechen</button><button class="knopf haupt" onClick={ok}>OK</button></>}>
+      <FeldEingabe feld={f} wert={wert()} fehler={fehler()} objekt={p.objekt} zusammenhang={z()?.werte ?? {}} sofort onWert={(x) => { setWert(x); setFehler(undefined); }} />
+      <p class="feld-titel">Woher weißt du das?</p>
+      <w.Ansicht />
+    </Dialog>
+  );
+}
+
 /** „Eingaben gelten als …“: zeigt den gewählten Beleg des Projekts und öffnet die Wahl. */
 export function BelegVorgabe(p: { projekt: string }) {
   const b = () => { const id = belegVorgabe(p.projekt); return id ? sicht.beleg?.[id] : undefined; };
@@ -91,14 +191,14 @@ export function BelegVorgabe(p: { projekt: string }) {
     </button>
   </div>;
 }
-export function BelegFrageFenster() { return <Show when={frage()} keyed>{(f) => <Fenster projekt={f.projekt} danach={f.danach} />}</Show>; }
+export function BelegFrageFenster() { return <><Show when={frage()} keyed>{(f) => <Fenster projekt={f.projekt} danach={f.danach} />}</Show>
+  <Show when={aendern()} keyed>{(x) => <AendernFenster objekt={x.objekt} id={x.id} feld={x.feld} />}</Show></>; }
 
 // ---------- die Stellschrauben des Abgleichs ----------
-const aussagenAn = (traeger: string) => lebende('angabe').filter((z) => z.werte.traeger === traeger);
-const beziehungenVon = (von: string) => lebende('beziehung').filter((z) => z.werte.von === von);
 
 /** Einmal beim Start: Eingaben am Gebäudemodell werden Aussagen; die Anzeige folgt sofort. */
 export function gebaeudeeingabeStarten(): void {
+  beiBelegstufe((z, feld) => eigenschaftZeigen(z.id, feld));
   eingabeUebersetzen((vs: Vorlage[], titel: string) => {
     const zeile = (v: Vorlage) => sicht[v.objekt]?.[v.objektId];
     const treffer = vs.filter((v) => istEingabe(modellVon(v.objekt), v, zeile(v)));

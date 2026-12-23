@@ -78,6 +78,8 @@ export interface Anpassung {
   fest?: () => Record<string, string>;
   /** Nur Einträge, auf die das zutrifft – für eine Unterscheidung, die kein einzelner Wert ist (z. B. Fensterliste: alle Fensterarten). */
   nur?: (w: Werte) => boolean;
+  /** Worauf `nur` außer den Einträgen selbst hört (z. B. der über der Liste gewählte Zustand des Gebäudes) – gelesen, damit die Liste folgt. */
+  nurFolgt?: () => unknown;
   // --- Oben (unter der Menüleiste) ---
   /** Einstellungen, die für alle Einträge der Ansicht gelten (z. B. Arbeitszeit des Plans). Bekommt den Zusammenhang (Projekt, Version). */
   oben?: (zusammenhang: Record<string, string | number | boolean | null>) => JSX.Element;

@@ -89,7 +89,7 @@ export function ObjektAnsicht(p: {
   // Listen hängen am Zähler der Objektart, nicht an jedem Feld jeder Zeile (siehe abgleich.ts) – gelesen wird ohne Abhören.
   const roh = (z: Zeile) => unwrap(z);
   const lebend = createMemo(() => {
-    geaendert(m.name);
+    geaendert(m.name); a.nurFolgt?.();
     const f = Object.entries(fest());
     return untrack(() => Object.values(sicht[m.name] ?? {}).filter((z) => { const r = roh(z); return !r.geloescht && f.every(([k, w]) => (r.werte[k] ?? null) === w) && (!a.nur || a.nur(r.werte)); }));   // null = leer (auch, wenn das Feld fehlt)
   });

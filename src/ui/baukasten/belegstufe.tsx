@@ -10,9 +10,14 @@ export const STUFE_TEXT: Record<string, string> = { A: 'gemessen oder dokumentie
 /** Der Beleg, auf den ein Feld eines Eintrags zeigt – wenn es ihn (noch) gibt. */
 export const belegVon = (z: Zeile, feld: string): Zeile | undefined => { const id = z.beleg?.[feld], b = id ? sicht.beleg?.[id] : undefined; return b && !b.geloescht ? b : undefined; };
 
+/** Stellschraube: was ein Klick auf den Buchstaben öffnet (Gebäudemodell: die Eigenschaftskarte des Werts). */
+let klick: ((z: Zeile, feld: string) => void) | null = null;
+export const beiBelegstufe = (f: typeof klick): void => { klick = f; };
+
 export function Belegstufe(p: { zeile: Zeile; feld: string }) {
   const stufe = () => String(belegVon(p.zeile, p.feld)?.werte.stufe ?? '');
   return <Show when={STUFE_TEXT[stufe()]}>
-    <span class={`belegstufe stufe-${stufe().toLowerCase()}`} title={`${stufe()} – ${STUFE_TEXT[stufe()]} · ${String(belegVon(p.zeile, p.feld)?.werte.quelle ?? '')}`}>{stufe()}</span>
+    <button type="button" class={`belegstufe stufe-${stufe().toLowerCase()}`} aria-label={`Belegstufe ${stufe()} – was dazu gesagt ist`}
+      title={`${stufe()} – ${STUFE_TEXT[stufe()]} · ${String(belegVon(p.zeile, p.feld)?.werte.quelle ?? '')}`} onClick={() => klick?.(p.zeile, p.feld)}>{stufe()}</button>
   </Show>;
 }
