@@ -4096,3 +4096,5 @@ button.belegstufe:hover { filter: brightness(1.15); }
 .im-zustand { display: inline-block; padding: 0 8px; border-radius: 999px; background: var(--still); font-size: .9em; }
 .im-zustand.neu { background: #fde4e1; color: #8f1c13; }
 .im-zustand.weg { background: #fdf0c2; color: #6b4e00; }
+
+.ifc-karte small { margin-left: 0; white-space: normal; }

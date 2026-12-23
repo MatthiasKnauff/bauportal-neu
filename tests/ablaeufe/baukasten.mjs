@@ -1,5 +1,6 @@
 // Kataloge: Bauteil-Baukasten über den Katalog-Kanal, im Gebäudemodell ein Aufbau aus einer Vorlage mit Preis aus den Positionen
 import { chromium } from 'playwright';
+import { belegBeantworten, planFragen } from './_beleg.mjs';
 import { readFileSync } from 'node:fs';
 const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + n + '$') }) }).click(); };
 const I = readFileSync('/tmp/pruef/ifc.txt', 'utf8').trim();
@@ -7,6 +8,7 @@ const br = await chromium.launch(); const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const c = await br.newContext({ viewport: { width: 1500, height: 950 } }); const a = await c.newPage();
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
+await belegBeantworten(a);
 a.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_|EventSource/.test(m.text())) fehler.push('Konsole: ' + m.text()); });
 await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
@@ -32,7 +34,7 @@ await a.getByRole('dialog').getByLabel('Name der Version').fill('Vorentwurf');
 await a.getByRole('dialog').getByRole('button', { name: 'Anlegen' }).click();
 await a.locator('.versionswahl .auswahlliste-knopf', { hasText: 'Vorentwurf' }).waitFor();
 const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await wahl.setFiles(`${I}/haus.ifc`);
-await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor();
+await planFragen(a); await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor();
 await a.getByRole('dialog').getByRole('button', { name: 'Übernehmen' }).click();
 await a.getByText('„haus.ifc“ ist ins Gebäudemodell übernommen.').waitFor();
 await a.getByRole('tab', { name: 'Aufbauten', exact: true }).click();
@@ -69,7 +71,7 @@ await zu(a, 'Kataloge'); await a.getByRole('tab', { name: 'Bauteil-Baukasten', e
   ok(/^331\.02\.\d{3}\s+331\.02\.\d{3} /.test(liste[1]), 'Eintrag beginnt mit dem Code: ' + liste[1]); }
 await zu(a, 'Gebäudemodell');
 { const [w] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await w.setFiles(`${I}/haus-allplan.ifc`); }
-await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor();
+await planFragen(a); await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor();
 await a.getByRole('dialog').getByRole('button', { name: 'Übernehmen' }).click();
 await a.getByText('„haus-allplan.ifc“ ist ins Gebäudemodell übernommen.').waitFor();
 await a.getByRole('tab', { name: 'Aufbauten', exact: true }).click();
@@ -79,7 +81,7 @@ ok(/Vorlage 331\.02/.test(await a.locator('.bk-preis').innerText()), 'IFC mit Co
 // Schichtmaterial aus dem Allplan-Katalog (Ebene k000) an einer Schicht: Option des Baukastens mit der nächsten Dicke, mit Preis
 await zu(a, 'Gebäudemodell');
 { const [w] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await w.setFiles(`${I}/haus-schichten.ifc`); }
-await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor();
+await planFragen(a); await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor();
 await a.getByRole('dialog').getByRole('button', { name: 'Übernehmen' }).click();
 await a.getByText('„haus-schichten.ifc“ ist ins Gebäudemodell übernommen.').waitFor();
 await a.getByRole('tab', { name: 'Aufbauten', exact: true }).click();
@@ -138,7 +140,7 @@ await a.getByRole('dialog').getByLabel('Name der Version').fill('Raumbuch'); awa
 await a.locator('.versionswahl .auswahlliste-knopf', { hasText: 'Raumbuch' }).waitFor();
 await a.getByRole('tab', { name: 'Räume', exact: true }).click();
 { const [w] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await w.setFiles(`${I}/raeume.ifc`); }
-await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor();
+await planFragen(a); await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor();
 await a.getByRole('dialog').getByRole('button', { name: 'Übernehmen' }).click();
 await a.getByText('„raeume.ifc“ ist ins Gebäudemodell übernommen.').waitFor();
 await a.getByRole('tab', { name: 'Räume', exact: true }).click();

@@ -40,9 +40,50 @@ export async function vorschauZeigen(q: Quelle, holen: () => Promise<Vorschau>):
   catch (e) { setStand({ ...q, lage: { art: 'fehler', text: (e as Error).message } }); }
 }
 
+// IFC einlesen (Entscheidungen von Matthias, 23.12.2026): erst die Datei lesen, dann fragen – für welchen Zustand gilt sie, zeigt sie das
+// ganze Gebäude, ist sie der neue Stand einer schon eingelesenen (mit Vorschlag nach den Kennungen in der Datei) –, dann die Vorschau.
+interface IfcGelesen { projekt: string; version: string; name: string; token: string; bekannt: boolean; staende: { beleg: string; quelle: string; datum: string; anteil: number }[] }
+const [ifcWahl, setIfcWahl] = createSignal<IfcGelesen | null>(null);
 export function ifcEinlesen(projekt: string, version: string): void {
-  dateiWaehlen('.ifc', (datei) => void vorschauZeigen({ titel: `IFC einlesen – ${datei.name}`, wartetext: 'Die Datei wird gelesen und mit dem Gebäudemodell verglichen. Bei großen Dateien dauert das einen Moment …', fertig: `„${datei.name}“ ist ins Gebäudemodell übernommen.` },
-      () => ruf<Vorschau>(`/api/gebaeudemodell/ifc/vorschau?projekt=${projekt}&version=${version}`, datei)));
+  dateiWaehlen('.ifc', (datei) => void ruf<Omit<IfcGelesen, 'projekt' | 'version' | 'name'>>(`/api/gebaeudemodell/ifc/lesen?projekt=${projekt}&version=${version}&name=${encodeURIComponent(datei.name)}`, datei)
+    .then((r) => setIfcWahl({ projekt, version, name: datei.name, ...r }), fehlerMelden));
+}
+function IfcWahlFenster(p: { g: IfcGelesen }) {
+  const vorschlag = p.g.staende[0] && p.g.staende[0].anteil >= 0.5 ? p.g.staende[0].beleg : '';
+  const [zustand, setZustand] = createSignal<'' | 'bestand' | 'ziel'>(''), [umfang, setUmfang] = createSignal<'' | 'ganz' | 'teil'>(''), [stand, setStand2] = createSignal(vorschlag);
+  const zu = () => setIfcWahl(null);
+  const weiter = () => {
+    if (!zustand() || !umfang()) { hinweis('Bitte wählen, für welchen Zustand die Datei gilt und ob sie das ganze Gebäude zeigt.', { art: 'fehler' }); return; }
+    const g = p.g, wahl = { projekt: g.projekt, version: g.version, token: g.token, zustand: zustand(), umfang: umfang(), loestAb: g.bekannt ? null : stand() || null };
+    zu();
+    void vorschauZeigen({ titel: `IFC einlesen – ${g.name}`, wartetext: 'Die Datei wird mit dem Gebäudemodell verglichen. Bei großen Dateien dauert das einen Moment …', fertig: `„${g.name}“ ist ins Gebäudemodell übernommen.` },
+      () => ruf<Vorschau>('/api/gebaeudemodell/ifc/vorschau', wahl));
+  };
+  const karte = (an: boolean, titel: string, text: string, tun: () => void) => (
+    <button type="button" role="radio" class="beleg-karte ifc-karte" aria-checked={an} classList={{ aktiv: an }} onClick={tun}><span><b>{titel}</b><br /><small>{text}</small></span></button>);
+  return (
+    <Dialog titel="Plan einlesen" unter={p.g.name} onAbbrechen={zu} geaendert={() => !!zustand() || !!umfang()}
+      knoepfe={<><button class="knopf" data-abbrechen onClick={zu}>Abbrechen</button><button class="knopf haupt" onClick={weiter}>Weiter zur Vorschau</button></>}>
+      <p class="feld-titel">Für welchen Zustand gilt die Datei?</p>
+      <div class="beleg-wahl" role="radiogroup" aria-label="Zustand">
+        {karte(zustand() === 'bestand', 'Bestand heute', 'So steht das Gebäude jetzt da.', () => setZustand('bestand'))}
+        {karte(zustand() === 'ziel', 'Geplanter Zustand', 'So soll das Gebäude werden.', () => setZustand('ziel'))}
+      </div>
+      <p class="feld-titel">Was zeigt die Datei?</p>
+      <div class="beleg-wahl" role="radiogroup" aria-label="Umfang">
+        {karte(umfang() === 'ganz', 'Das ganze Gebäude', 'Im geplanten Zustand gilt: Was im Bestand steht und hier fehlt, wird abgebrochen.', () => setUmfang('ganz'))}
+        {karte(umfang() === 'teil', 'Nur einen Teil', 'Zum Beispiel einen Anbau oder ein Geschoss. Was hier fehlt, bleibt.', () => setUmfang('teil'))}
+      </div>
+      <Show when={!p.g.bekannt} fallback={<p class="still-text">Genau diese Datei wurde schon eingelesen – es wird nur übernommen, was noch fehlt.</p>}>
+        <p class="feld-titel">Ist das ein neuer Stand einer schon eingelesenen Datei?</p>
+        <div class="beleg-wahl" role="radiogroup" aria-label="Stand">
+          <For each={p.g.staende}>{(s) => karte(stand() === s.beleg, `Neuer Stand von „${s.quelle}“`,
+            `${s.datum ? `eingelesen am ${s.datum.split('-').reverse().join('.')} · ` : ''}${Math.round(s.anteil * 100)} % von dem, was diese Datei zeigt, stammt schon daraus${s.beleg === vorschlag ? ' – Vorschlag' : ''}. Was sich geändert hat, steht danach neu daneben; was fehlt, wird entfernt (zurückholbar).`, () => setStand2(s.beleg))}</For>
+          {karte(stand() === '', 'Eine weitere Datei', 'Kein neuer Stand: Die Datei kommt dazu, nichts wird entfernt.', () => setStand2(''))}
+        </div>
+      </Show>
+    </Dialog>
+  );
 }
 
 /** GAEB einlesen: ohne LV ein neues LV (X81–X83/X86), mit LV der Abgleich – oder ein Angebot (X84) bzw. Nebenangebot (X85) zu diesem LV. */
@@ -348,6 +389,7 @@ export function Uebernahmefenster() {
   };
   return (<>
     <Show when={fragen()}>{(f) => <AssistentFenster projekt={f().projekt} version={f().version} />}</Show>
+    <Show when={ifcWahl()} keyed>{(g) => <IfcWahlFenster g={g} />}</Show>
     <Show when={stand()}>{(s) => (
       <Dialog titel={s().titel} breit onAbbrechen={s().lage.art === 'liest' || s().lage.art === 'uebernimmt' ? undefined : zu}
         knoepfe={(() => { const x = s(); const l = x.lage; return l.art === 'vorschau'

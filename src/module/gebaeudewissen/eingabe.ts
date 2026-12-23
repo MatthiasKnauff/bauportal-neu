@@ -33,7 +33,7 @@ export function istEingabe(m: ObjektModell | undefined, v: Vorlage, da: Zeile | 
 }
 const leer = (w: Wert | undefined) => w === null || w === undefined || w === '';
 /** Der Wert eines Felds als Wert einer Aussage: eine Zahl – oder ein Wort (ja/nein, der Eintrag einer Auswahl, Text). */
-const alsWert = (f: Feld, w: Wert): { zahl: number } | { wort: string } => (f.art === 'zahl' ? { zahl: Number(w) } : { wort: f.art === 'ja_nein' ? (w === true ? 'ja' : 'nein') : String(w) });
+export const alsWert = (f: Feld, w: Wert): { zahl: number } | { wort: string } => (f.art === 'zahl' ? { zahl: Number(w) } : { wort: f.art === 'ja_nein' ? (w === true ? 'ja' : 'nein') : String(w) });
 
 /** Aus einer Eingabe die Befehle, die wirklich gesendet werden: der Baustein ohne die gesagten Felder, dazu je Feld eine Aussage oder Beziehung
  *  (neu, geändert oder entfernt). `hinweise`: was der Mensch wissen muss (ein geleerter Wert gilt weiter aus einem anderen Beleg). */

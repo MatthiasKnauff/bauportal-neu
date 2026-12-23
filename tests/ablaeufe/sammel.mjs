@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { belegBeantworten, belegJetzt, planFragen } from './_beleg.mjs';
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
 // Attrappe für Ortssuche und LoD2 (Umgebung im 3D): ein Nachbarhaus 10 × 10 m, rund 25 m östlich der Baustelle – läuft nur für diese
@@ -20,6 +21,7 @@ const br = await chromium.launch(); const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const c = await br.newContext({ viewport: { width: 1400, height: 880 } }); const a = await c.newPage();
 a.on('pageerror', (e) => fehler.push('JS: ' + e.message));
+await belegBeantworten(a);
 a.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_|EventSource/.test(m.text())) fehler.push('Konsole: ' + m.text()); });
 const Z = '.platz-mitte tbody tr:not([aria-hidden])';
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
@@ -30,7 +32,7 @@ await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await
 await a.getByRole('dialog').getByLabel('Name der Version').fill('Vorentwurf');
 await a.getByRole('dialog').getByRole('button', { name: 'Anlegen' }).click();
 await a.locator('.versionswahl .auswahlliste-knopf', { hasText: 'Vorentwurf' }).waitFor();
-const einlesen = async (datei) => { const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await wahl.setFiles(`${I}/${datei}`); await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor(); };
+const einlesen = async (datei) => { const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await wahl.setFiles(`${I}/${datei}`); await planFragen(a); await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor(); };
 await einlesen('haus.ifc');
 await a.getByRole('dialog').getByRole('button', { name: 'Übernehmen' }).click();
 await a.getByText('„haus.ifc“ ist ins Gebäudemodell übernommen.').waitFor();
@@ -62,7 +64,7 @@ await a.waitForTimeout(800);
   await leiste.getByRole('button', { name: 'Gemeinsam bearbeiten …' }).click();
   const d = a.getByRole('dialog');
   ok(new RegExp(`${n} Bauteile \\(gewählt\\)`).test(await d.innerText()), `Gemeinsam bearbeiten: ${n} Bauteile`);
-  await d.getByLabel('Gewerk', { exact: true }).fill('Test3D'); await d.getByRole('button', { name: `Bei allen ${n} übernehmen` }).click(); await a.waitForTimeout(400);
+  await d.getByLabel('Gewerk', { exact: true }).fill('Test3D'); await d.getByRole('button', { name: `Bei allen ${n} übernehmen` }).click(); await belegJetzt(a); await a.waitForTimeout(600);
   const snap = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
   const bt = Object.values(snap.bauteil ?? {}).filter((x) => (x.werte ?? x).gewerk === 'Test3D').length;
   ok(bt === n, `Gewerk bei allen ${n} gewählten Bauteilen gesetzt (${bt})`);

@@ -556,18 +556,22 @@ test('IFC: erster Plan legt an, neuer Planstand ändert nur, was nicht von Hand 
       geschosse: [{ kennung: 'eg', name: 'EG', ebene: 0, hoehe: 2.85, gebaeude: 'haus' }, { kennung: 'og', name: 'OG', ebene: 1, hoehe: null, gebaeude: 'haus' }],
       raeume: [{ kennung: 'r1', nummer: '0.01', name: 'Wohnen', nutzung: '', flaeche: 28.4, hoehe: null, geschoss: 'eg' }, { kennung: 'r2', nummer: 'x', name: 'ohne Geschoss', nutzung: '', flaeche: 1, hoehe: null, geschoss: null }],
       bauteile: [wand('w1', 'Außenwand Nord', 22), wand('w2', 'Außenwand Süd', 22), wand('w3', 'Außenwand OG', 16.5, 'og'), fenster] };
-    const a = await planen(db, register, wer, p, v, plan1);
-    // Was nicht im Plan steht (Technik, Baustelle …), legen die Hausregeln dazu (Kennung ifc-haus:…) – hier zählen die Bauteile aus dem Plan
-    const hausNeu = (l: typeof a.liste) => l.filter((x) => x.objekt === 'bauteil' && x.art === 'anlegen' && String(x.werte?.kennung ?? '').startsWith('ifc-haus:')).length;
-    assert.ok(hausNeu(a.liste) > 10, 'Hausregeln beim Plan');
-    assert.deepEqual([a.je.gebaeude!.neu, a.je.geschoss!.neu, a.je.raum!.neu, a.je.bauteil!.neu - hausNeu(a.liste), a.ohneGeschoss], [1, 2, 1, 4, 1]);
+    const wie = (pruefsumme: string, mehr: Partial<Parameters<typeof planen>[6]> = {}) => ({ zustand: 'bestand' as const, umfang: 'ganz' as const, loestAb: null, name: 'Haus.ifc', pruefsumme, ...mehr });
+    const a = await planen(db, register, wer, p, v, plan1, wie('stand1'));
+    // Übernommen wird nur, was im Plan steht (Entscheidung 4) – Baugrube, Gerüst, Technik ergänzt nicht mehr das Einlesen
+    assert.equal(a.liste.filter((x) => x.objekt === 'bauteil' && x.art === 'anlegen').length, 4);
+    assert.deepEqual([a.je.gebaeude!.neu, a.je.geschoss!.neu, a.je.raum!.neu, a.je.bauteil!.neu, a.ohneGeschoss], [1, 2, 1, 4, 1]);
     assert.deepEqual([a.je.aufbau!.neu, a.je.aufbau_schicht!.neu], [1, 2], 'gleiche Schichtfolge: ein Aufbau für alle drei Wände');
     await vorgangAusfuehren(db, register, wer, a.liste);
     const lies = async () => (await schnappschuss(db, register, leitung)).objekte;
     let o = await lies();
-    const w1 = o.bauteil!.find((x) => x.werte.kennung === 'w1')!;
-    assert.equal(w1.werte.geschoss, o.geschoss!.find((x) => x.werte.kennung === 'eg')!.id);
-    assert.equal(w1.herkunft!.menge, 'ifc');
+    // die Datei ist ein Beleg (Stufe B, aus Plänen); was sie sagt, steht als Aussagen und Beziehungen für ihren Zustand – die Felder sind daraus errechnet
+    const stand1 = o.beleg!.find((x) => x.werte.kennung === 'ifc:stand1')!;
+    assert.deepEqual([stand1.werte.quelle, stand1.werte.methode, stand1.werte.stufe], ['Haus.ifc', 'plan', 'B']);
+    const w1 = o.bauteil!.find((x) => x.werte.kennung === 'w1')!, eg = o.geschoss!.find((x) => x.werte.kennung === 'eg')!;
+    assert.deepEqual([w1.werte.geschoss, w1.werte.menge, w1.werte.zustand, w1.herkunft!.menge, w1.beleg!.menge, w1.beleg!.geschoss], [eg.id, 22, 'bestand', 'aussage', stand1.id, stand1.id]);
+    assert.deepEqual(o.angabe!.filter((x) => x.werte.traeger === w1.id && x.werte.eigenschaft === 'menge').map((x) => [x.werte.zahl, x.werte.zustand, x.werte.beleg]), [[22, 'bestand', stand1.id]]);
+    assert.deepEqual([eg.werte.gebaeude, eg.herkunft!.gebaeude, eg.werte.hoehe], [o.gebaeude![0]!.id, 'aussage', 2.85], 'auch „Geschoss gehört zum Gebäude“ ist eine Beziehung mit dem Beleg der Datei');
     const auf = o.aufbau!.find((x) => !x.geloescht)!;
     assert.equal(auf.werte.name, 'Putz 1,5 · Mauerwerk 36,5 (38 cm)');
     assert.ok(o.bauteil!.filter((x) => x.werte.art === 'aussenwand').every((x) => x.werte.aufbau === auf.id));
@@ -575,29 +579,39 @@ test('IFC: erster Plan legt an, neuer Planstand ändert nur, was nicht von Hand 
     const f1 = o.bauteil!.find((x) => x.werte.kennung === 'f1')!;
     assert.equal(f1.werte.wand, w1.id, 'das Fenster kennt seine Wand');
     assert.deepEqual([w1.werte.tragend, w1.werte.kostengruppe, f1.werte.kostengruppe, o.bauteil!.find((x) => x.werte.kennung === 'w2')!.werte.kostengruppe], ['ja', kg['331'], kg['334'], kg['330']]);
-    assert.equal((await planen(db, register, wer, p, v, plan1)).befehle, 0, 'derselbe Plan noch einmal: nichts zu tun');
+    assert.equal((await planen(db, register, wer, p, v, plan1, wie('stand1'))).befehle, 0, 'dieselbe Datei noch einmal: nichts zu tun');
 
-    // Von Hand: Menge von w1 korrigiert, eigenes Bauteil ohne Plan angelegt
-    await tun(db, leitung, { objekt: 'bauteil', objektId: w1.id, werte: { menge: 23.5 } });
+    // Von Hand: Menge von w1 gemessen (Aussage, Stufe A), eigenes Bauteil ohne Plan angelegt
+    const ort = randomUUID();
+    await tun(db, leitung, { objekt: 'beleg', art: 'anlegen', objektId: ort, werte: { projekt: p, quelle: 'Aufmaß', methode: 'gemessen', stufe: 'A' } });
+    await tun(db, leitung, { objekt: 'angabe', art: 'anlegen', werte: { projekt: p, version: v, traeger: w1.id, traeger_art: 'bauteil', eigenschaft: 'menge', zahl: 23.5, zustand: 'bestand', beleg: ort } });
     await tun(db, leitung, { objekt: 'bauteil', art: 'anlegen', werte: { projekt: p, version: v, name: 'Vordach (von Hand)', art: 'sonstiges' } });
-    // Neuer Planstand: w1 und w2 mit anderer Menge, w3 entfällt, w4 neu
+    // Neuer Stand derselben Datei: w1 und w2 mit anderer Menge, w3 entfällt, w4 neu (Entscheidungen 2 und 48)
     const plan2 = { ...plan1, bauteile: [wand('w1', 'Außenwand Nord', 25), wand('w2', 'Außenwand Süd', 24), wand('w4', 'Außenwand West', 30), fenster] };
-    const b = await planen(db, register, wer, p, v, plan2);
-    assert.deepEqual([b.je.bauteil!.neu, b.je.bauteil!.entfernt, b.je.bauteil!.behalten], [1, 1, 1], 'w4 neu, w3 entfällt, w1 von Hand bleibt');
+    const b = await planen(db, register, wer, p, v, plan2, wie('stand2', { loestAb: stand1.id }));
+    assert.deepEqual([b.je.bauteil!.neu, b.je.bauteil!.entfernt, b.je.bauteil!.geaendert, b.je.bauteil!.unveraendert], [1, 1, 2, 1], 'w4 neu, w3 entfällt, über w1 und w2 wird Neues gesagt, das Fenster bleibt');
     assert.equal(b.je.geschoss!.unveraendert, 2);
+    assert.equal(b.liste.filter((x) => x.objekt === 'angabe' || x.objekt === 'beziehung').filter((x) => [w1.id, f1.id].includes(String(x.werte?.traeger ?? x.werte?.von))).length, 1, 'gesagt wird nur, was sich geändert hat: die Menge von w1');
     await vorgangAusfuehren(db, register, wer, b.liste);
     o = await lies();
-    const menge = (k: string) => o.bauteil!.find((x) => x.werte.kennung === k)!;
-    assert.equal(menge('w1').werte.menge, 23.5, 'von Hand korrigiert: bleibt');
-    assert.equal(menge('w2').werte.menge, 24);
-    assert.equal(menge('w3').geloescht, true);
-    assert.equal(o.bauteil!.find((x) => x.werte.name === 'Vordach (von Hand)')!.geloescht, false, 'was nicht aus dem Plan stammt, bleibt unberührt');
-    // Der alte Planstand noch einmal: w3 kommt zurück, w4 entfällt
-    const cplan = await planen(db, register, wer, p, v, plan1);
+    const stand2 = o.beleg!.find((x) => x.werte.kennung === 'ifc:stand2')!, teil = (k: string) => o.bauteil!.find((x) => x.werte.kennung === k)!;
+    assert.equal(stand2.werte.loest_ab, stand1.id);
+    assert.deepEqual([teil('w1').werte.menge, teil('w1').beleg!.menge], [23.5, ort], 'gemessen (A) gilt vor dem Plan (B) – auch vor dem neuen Stand');
+    assert.deepEqual([teil('w2').werte.menge, teil('w2').beleg!.menge, teil('w2').beleg!.art], [24, stand2.id, stand1.id], 'geändert: am neuen Beleg, der alte Stand ist überholt; unverändert: bleibt am alten Beleg');
+    assert.equal(o.angabe!.filter((x) => !x.geloescht && x.werte.traeger === teil('w2').id && x.werte.eigenschaft === 'menge').length, 2, 'die Aussage des alten Stands bleibt stehen');
+    assert.equal(teil('w3').geloescht, true);
+    assert.equal(o.bauteil!.find((x) => x.werte.name === 'Vordach (von Hand)')!.geloescht, false, 'was nicht aus dieser Datei stammt, bleibt unberührt');
+    // Eine weitere Datei für den geplanten Zustand, die das ganze Gebäude zeigt: Was es im Bestand gibt und dort fehlt, ist Abbruch (Entscheidung 3)
+    const plan3 = { ...plan1, raeume: [], bauteile: [wand('w1', 'Außenwand Nord', 25), wand('w9', 'Außenwand Anbau', 12)] };
+    const cplan = await planen(db, register, wer, p, v, plan3, wie('planung', { zustand: 'ziel', name: 'Planung.ifc' }));
+    assert.equal(cplan.je.bauteil!.entfernt, 0, 'eine andere Datei entfernt nichts');
+    assert.ok(cplan.hinweise.some((h) => /3 Bauteile des Bestands .* Abbruch/.test(h)));
     await vorgangAusfuehren(db, register, wer, cplan.liste);
     o = await lies();
-    assert.equal(o.bauteil!.find((x) => x.werte.kennung === 'w3')!.geloescht, false);
-    assert.equal(o.bauteil!.filter((x) => !x.geloescht && !String(x.werte.kennung).startsWith('ifc-haus:')).length, 5);
+    assert.deepEqual(['w1', 'w2', 'w4', 'f1', 'w9'].map((k) => o.bauteil!.find((x) => x.werte.kennung === k)!.werte.zustand), ['bestand', 'abbruch', 'abbruch', 'abbruch', ''], 'bleibt · Abbruch · neu');
+    assert.equal(o.bauteil!.find((x) => x.werte.name === 'Vordach (von Hand)')!.werte.zustand, '');
+    // nur ein Teil des Gebäudes: Dann bleibt, was fehlt
+    assert.ok(!(await planen(db, register, wer, p, v, { ...plan3, bauteile: [wand('w9', 'Außenwand Anbau', 12)] }, wie('teil', { zustand: 'ziel', umfang: 'teil' }))).liste.some((x) => x.objekt === 'angabe' && x.werte?.eigenschaft === 'zustand'));
 
     // Kostengruppe folgt Art, Lage, Tragfähigkeit – bis jemand sie von Hand setzt
     const kgVon = async (id: string) => (await lies()).bauteil!.find((x) => x.id === id)!.werte.kostengruppe;
@@ -673,7 +687,7 @@ test('Assistent: Schätzung aus den Angaben, Antworten am Gebäude, ein Plan ers
     const plan = { schema: 'IFC4', uebersprungen: {}, flaechen_aus_geometrie: 0, gebaeude: [{ kennung: 'haus', name: 'Haus aus dem Plan' }],
       geschosse: [{ kennung: 'eg', name: 'EG', ebene: 0, hoehe: 2.9, gebaeude: 'haus' }, { kennung: 'og', name: 'OG', ebene: 1, hoehe: 2.9, gebaeude: 'haus' }], raeume: [],
       bauteile: [{ kennung: 'w1', art: 'aussenwand', name: 'Außenwand Nord', geschoss: 'eg', lage: 'aussen', menge: 22, einheit: 'm2', abmessung: '', schichten: [] }] };
-    const c = await planen(db, register, wer, p, v, plan);
+    const c = await planen(db, register, wer, p, v, plan, { zustand: 'ziel', umfang: 'ganz', loestAb: null, name: 'Plan.ifc', pruefsumme: 'p1' });
     assert.deepEqual([c.je.gebaeude!.neu, c.je.gebaeude!.geaendert, c.je.geschoss!.neu, c.je.geschoss!.geaendert, c.je.geschoss!.entfernt], [0, 1, 0, 2, 1], 'EG und das geschätzte Dachgeschoss (Ebene 1) werden die Geschosse aus dem Plan, der Keller entfällt');
     assert.ok(c.hinweise.some((h) => h.includes('geschätzte Bauteile')));
     await vorgangAusfuehren(db, register, wer, c.liste);
@@ -681,9 +695,7 @@ test('Assistent: Schätzung aus den Angaben, Antworten am Gebäude, ein Plan ers
     assert.equal(o.gebaeude!.filter((x) => !x.geloescht).length, 1);
     assert.deepEqual([o.gebaeude![0]!.id, o.gebaeude![0]!.werte.name, o.gebaeude![0]!.werte.kennung, o.gebaeude![0]!.werte.fassade], [haus.id, 'Wohnhaus', 'haus', 'wdvs'], 'der von Hand vergebene Name bleibt');
     assert.deepEqual([o.geschoss!.find((x) => x.id === eg.id)!.werte.kennung, o.geschoss!.find((x) => x.id === eg.id)!.werte.name], ['eg', 'EG']);
-    assert.deepEqual(o.bauteil!.filter((x) => !x.geloescht && !String(x.werte.kennung).startsWith('ifc-haus:')).map((x) => x.werte.kennung), ['w1']);
-    assert.ok(o.bauteil!.some((x) => !x.geloescht && x.werte.kennung === 'ifc-haus:waermeerzeuger'), 'was nicht im Plan steht (Technik, Baustelle …), kommt nach den Hausregeln dazu');
-    assert.ok(c.hinweise.some((h) => h.includes('nach den Hausregeln')));
+    assert.deepEqual(o.bauteil!.filter((x) => !x.geloescht).map((x) => x.werte.kennung), ['w1'], 'nur, was im Plan steht – Technik und Baustelle ergänzt das Einlesen nicht mehr');
     // Danach schätzt der Assistent nichts mehr dazu – er trägt nur noch Angaben ein
     const d = await planeSchaetzung(db, register, wer, p, v, haus.id, { heizung: 'wp_luft' });
     assert.deepEqual(d.liste.map((x) => [x.objekt, x.art]), [['gebaeude', 'aendern']]);

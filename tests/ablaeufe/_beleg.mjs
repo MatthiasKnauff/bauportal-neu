@@ -23,3 +23,25 @@ export async function belegVorgeben(seite, B) {
   await seite.evaluate((w) => localStorage.setItem('bp_gm_beleg', JSON.stringify(w)), wahl);
   await seite.reload();
 }
+
+/** IFC einlesen: das Fenster „Plan einlesen“ beantworten (Entscheidungen 23.12.2026) – geplanter Zustand, das ganze Gebäude; gibt es schon
+ *  eine eingelesene Datei, als ihr neuer Stand (wie bisher: Der neue Plan ersetzt den alten), sonst als weitere Datei. */
+export async function planFragen(seite, { zustand = /Geplanter Zustand/, umfang = /Das ganze Gebäude/, neuerStand = true } = {}) {
+  const f = seite.getByRole('dialog', { name: 'Plan einlesen' }); await f.waitFor();
+  await f.getByRole('radio', { name: zustand }).click(); await f.getByRole('radio', { name: umfang }).click();
+  const stand = f.getByRole('radio', { name: /Neuer Stand von/ });
+  if (neuerStand && await stand.count()) await stand.first().click();
+  await f.getByRole('button', { name: 'Weiter zur Vorschau' }).click();
+}
+
+/** Die Frage „Woher weißt du das?“ sofort beantworten, wenn sie gerade aufgeht – für Stellen, an denen danach kein Klick folgt
+ *  (der Helfer `belegBeantworten` greift erst beim nächsten Klick). */
+export async function belegJetzt(seite, quelle = 'Prüfablauf') {
+  const d = seite.getByRole('dialog', { name: 'Woher weißt du das?' });
+  try { await d.waitFor({ timeout: 1500 }); } catch { return; }
+  const neu = d.getByRole('radio', { name: 'Neuer Beleg' });
+  if (await neu.getAttribute('aria-checked') !== 'true') await neu.click();
+  await d.getByLabel('Quelle').fill(quelle);
+  await d.getByRole('button', { name: 'OK' }).click();
+  await d.waitFor({ state: 'hidden' });
+}
