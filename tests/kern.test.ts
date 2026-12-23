@@ -5244,6 +5244,34 @@ test('Gebäudewissen: die Felder eines Bausteins werden aus den Aussagen und Bez
     await tun(db, leitung, { objekt: 'beziehung', art: 'anlegen', werte: { ...z, von: frei, von_art: 'bauteil', art: 'grenzt_an', gegen: 'unbeheizt', zustand: 'bestand', beleg: plan } });
     assert.deepEqual([(await lies(frei)).art, (await lies(frei)).menge, marke(await lies(frei), 'menge')], ['innenwand', 9, [null, null]]);
 
+    // 9b) auch die Verbindungen, ohne die es einen Baustein nicht gibt, sind Beziehungen mit Beleg (Entscheidung 42): „Raum gehört zum Geschoss“.
+    // Raum und Beziehung entstehen in einem Vorgang; das Pflichtfeld wird am Ende daraus errechnet und zeigt auf den Beleg des Plans.
+    const og = randomUUID(), bad = randomUUID(), gehoert = randomUUID();
+    await vorgangAusfuehren(db, register, leitung, ([{ objekt: 'geschoss', art: 'anlegen', objektId: og, werte: { ...z, name: 'OG', ebene: 1 } },
+      beziehung({ von: og, von_art: 'geschoss', art: 'gehoert_zu', nach: g, nach_art: 'gebaeude' }),
+      { objekt: 'raum', art: 'anlegen', objektId: bad, werte: { ...z, name: 'Bad' } },
+      { ...beziehung({ von: bad, von_art: 'raum', art: 'gehoert_zu', nach: eg, nach_art: 'geschoss' }), objektId: gehoert }] as Partial<Befehl>[]).map(bef));
+    const zeile = async (objekt: string, id: string) => (await db.query(`select * from o_${objekt} where id = $1`, [id])).rows[0] as Z;
+    assert.deepEqual([(await zeile('geschoss', og)).gebaeude, marke(await zeile('geschoss', og), 'gebaeude')], [g, ['aussage', plan]]);
+    assert.deepEqual([(await zeile('raum', bad)).geschoss, marke(await zeile('raum', bad), 'geschoss')], [eg, ['aussage', plan]]);
+    // das Aufmaß (A) stellt fest: Das Bad liegt im Obergeschoss – es gilt, die Aussage des Plans bleibt stehen
+    await tun(db, leitung, beziehung({ von: bad, von_art: 'raum', art: 'gehoert_zu', nach: og, nach_art: 'geschoss', beleg: ort }));
+    assert.deepEqual([(await zeile('raum', bad)).geschoss, marke(await zeile('raum', bad), 'geschoss')], [og, ['aussage', ort]]);
+    // ohne Verbindung gibt es den Baustein nicht: ein Raum ohne Geschoss wird abgelehnt – ebenso, wenn die letzte Verbindung ginge
+    await assert.rejects(tun(db, leitung, { objekt: 'raum', art: 'anlegen', werte: { ...z, name: 'Flur ohne Geschoss' } }), /Geschoss.*nicht leer/);
+    const flur = randomUUID(), flurGehoert = randomUUID();
+    await vorgangAusfuehren(db, register, leitung, ([{ objekt: 'raum', art: 'anlegen', objektId: flur, werte: { ...z, name: 'Flur' } },
+      { ...beziehung({ von: flur, von_art: 'raum', art: 'gehoert_zu', nach: eg, nach_art: 'geschoss' }), objektId: flurGehoert }] as Partial<Befehl>[]).map(bef));
+    await assert.rejects(tun(db, leitung, { objekt: 'beziehung', art: 'loeschen', objektId: flurGehoert }), /Geschoss.*nicht leer/);
+    assert.equal((await zeile('raum', flur)).geschoss, eg);
+    // die Schicht gehört zu ihrem Aufbau – und wer noch direkt schreibt (Feld beim Anlegen), wird wie bisher angenommen
+    const schicht = randomUUID(), direkt = randomUUID();
+    await vorgangAusfuehren(db, register, leitung, ([{ objekt: 'aufbau_schicht', art: 'anlegen', objektId: schicht, werte: { ...z, material: 'Kalkgipsputz', dicke: 1.5 } },
+      beziehung({ von: schicht, von_art: 'aufbau_schicht', art: 'gehoert_zu', nach: aufbauA, nach_art: 'aufbau' })] as Partial<Befehl>[]).map(bef));
+    assert.deepEqual([(await zeile('aufbau_schicht', schicht)).aufbau, marke(await zeile('aufbau_schicht', schicht), 'aufbau')], [aufbauA, ['aussage', plan]]);
+    await tun(db, leitung, { objekt: 'raum', art: 'anlegen', objektId: direkt, werte: { ...z, name: 'Küche', geschoss: eg } });
+    assert.deepEqual([(await zeile('raum', direkt)).geschoss, marke(await zeile('raum', direkt), 'geschoss')], [eg, [null, null]]);
+
     // 10) Kopie der Version: Felder, Belege an den Feldern, Aussagen und Beziehungen wandern mit; die Beziehungen zeigen auf die Kopien
     const v2 = randomUUID();
     await versionKopieren(db, register, leitung, { vorgang: randomUUID(), quelle: v, projekt: p, name: 'Planung', versionId: v2 });

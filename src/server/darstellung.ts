@@ -5,7 +5,7 @@
 // Ein Feld, zu dem nichts gesagt ist, bleibt, wie es ist: Bausteine ohne Aussagen (Eingänge, die noch nicht umgestellt sind) werden nicht berührt.
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
-import { leerwert, type ObjektModell, type Werte } from '../kern/modell';
+import { Eingabefehler, leerwert, type ObjektModell, type Werte } from '../kern/modell';
 import { gebaeudemodell } from '../module/gebaeudemodell/beipackzettel';
 import { aussagenAusZeilen, belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen, darstellung } from '../module/gebaeudewissen/darstellung';
@@ -56,6 +56,10 @@ export async function darstellungNachfuehren(c: Pick<Verbindung, 'query'>, gegen
         const b = ziel.beleg ?? ''; (jeBeleg.get(b) ?? jeBeleg.set(b, {}).get(b)!)[f.name] = ziel.wert;
       }
       for (const [beleg, werte] of jeBeleg) befehle.push({ id: randomUUID(), objekt: art, art: 'aendern', objektId: z.id, werte, herkunft: AUSSAGE, ...(beleg ? { beleg } : {}) } as Befehl);
+      // Pflicht-Verbindungen (Raum im Geschoss, Schicht im Aufbau …): Am Ende des Vorgangs muss eine gelten – aus einer Beziehung oder im Feld
+      const dann = Object.assign({}, ...jeBeleg.values()) as Werte;
+      for (const f of m.felder) if (f.errechnet && f.pflicht && ((f.name in dann ? dann[f.name] : z[f.name]) ?? '') === '')
+        throw new Eingabefehler({ [f.name]: `„${f.titel}“ darf nicht leer sein` });
     }
   }
   return befehle;
@@ -72,6 +76,11 @@ export function darstellungRegelnAnmelden(): void {
   regelAnmelden('angabe', 'darstellung', { amEnde: (_b, vorher, werte) => arbeit(baustein(werte?.traeger_art ?? vorher?.traeger_art, werte?.traeger ?? vorher?.traeger), baustein(vorher?.traeger_art, vorher?.traeger)) });
   // eine Beziehung: der Baustein, von dem sie ausgeht
   regelAnmelden('beziehung', 'darstellung', { amEnde: (_b, vorher, werte) => arbeit(baustein(werte?.von_art ?? vorher?.von_art, werte?.von ?? vorher?.von), baustein(vorher?.von_art, vorher?.von)) });
+  // ein Baustein mit einer Pflicht-Verbindung entsteht (oder sie wird geändert): Am Ende des Vorgangs wird sie errechnet und geprüft
+  for (const m of ERRECHNETE.values()) {
+    const pflicht = m.felder.filter((f) => f.errechnet && f.pflicht).map((f) => f.name);
+    if (pflicht.length) regelAnmelden(m.name, 'darstellung', { amEnde: (b, _vorher, werte) => (b.art === 'anlegen' || b.art === 'wiederherstellen' || (b.art === 'aendern' && pflicht.some((k) => k in (werte ?? {}))) ? arbeit(`${m.name}:${b.objektId}`) : null) });
+  }
   // ein Beleg ändert seine Stufe oder geht: Alles, was an ihm hängt, kann anders gelten
   regelAnmelden('beleg', 'darstellung', { amEnde: (b) => (b.art === 'anlegen' ? null : arbeit(`beleg:${b.objektId}`)) });
 }

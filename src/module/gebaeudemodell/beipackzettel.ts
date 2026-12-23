@@ -3,7 +3,7 @@
 import type { Beipackzettel } from '../../kern/modul';
 import type { Feld, ObjektModell } from '../../kern/modell';
 import { PROJEKTARBEIT } from '../../kern/rechte';
-import { WISSEN_OBJEKTE } from './wissenmodell';
+import { GEHOERT_ZU, WISSEN_OBJEKTE } from './wissenmodell';
 
 // Das Gebäudemodell: Gebäude → Geschosse → Räume und Bauteile.
 // Es darf ungenau beginnen oder leer bleiben. Jeder Wert trägt seine Herkunft (von Hand, aus IFC, geschätzt …) –
@@ -148,7 +148,7 @@ export const gebaeudeteil: ObjektModell = {
   ...basis, name: 'gebaeudeteil', titel: 'Gebäudeteil', titelMehrzahl: 'Gebäudeteile', anzeigeFeld: 'name',
   felder: [
     ...zusammenhang,
-    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', pflicht: true, verborgen: true },
+    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', pflicht: true, verborgen: true, errechnet: GEHOERT_ZU },
     { name: 'name', titel: 'Bezeichnung, z. B. Anbau', art: 'text', pflicht: true, gruppe: 'Gebäudeteil' },
     { name: 'lage', titel: 'Art', art: 'auswahl', gruppe: 'Gebäudeteil', optionen: wahl(['anbau', 'Anbau (neu)'], ['aufstockung', 'Aufstockung (neu, auf dem Bestand)'], ['neu', 'eigenes neues Gebäude'], ['bestand', 'Bestand']) },
     ...gebaeude.felder.filter((f) => JE_TEIL.includes(f.name)).map((f): Feld => ({ ...f, inListe: false, wenn: undefined,
@@ -162,7 +162,7 @@ export const geschoss: ObjektModell = {
   ...basis, name: 'geschoss', titel: 'Geschoss', titelMehrzahl: 'Geschosse', anzeigeFeld: 'name',
   felder: [
     ...zusammenhang,
-    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', pflicht: true, inListe: true, breite: 200, gruppe: 'Geschoss' },
+    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', pflicht: true, inListe: true, breite: 200, gruppe: 'Geschoss', errechnet: GEHOERT_ZU },
     { name: 'name', titel: 'Bezeichnung, z. B. EG', art: 'text', pflicht: true, inListe: true, breite: 180, gruppe: 'Geschoss' },
     { name: 'ebene', errechnet: true, titel: 'Ebene (0 = Erdgeschoss, -1 = Keller)', art: 'zahl', inListe: true, breite: 90, gruppe: 'Geschoss' },
     { name: 'hoehe', errechnet: true, titel: 'Geschosshöhe in m', art: 'zahl', inListe: true, breite: 130, gruppe: 'Geschoss' },
@@ -182,7 +182,7 @@ export const raum: ObjektModell = {
   ...basis, name: 'raum', titel: 'Raum', titelMehrzahl: 'Räume', anzeigeFeld: 'name',
   felder: [
     ...zusammenhang,
-    { name: 'geschoss', titel: 'Geschoss', art: 'verweis', ziel: 'geschoss', pflicht: true, inListe: true, breite: 150, gruppe: 'Raum' },
+    { name: 'geschoss', titel: 'Geschoss', art: 'verweis', ziel: 'geschoss', pflicht: true, inListe: true, breite: 150, gruppe: 'Raum', errechnet: GEHOERT_ZU },
     { name: 'nummer', titel: 'Raumnummer', art: 'text', inListe: true, breite: 110, gruppe: 'Raum' },
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 220, gruppe: 'Raum' },
     { name: 'nutzung', errechnet: true, titel: 'Nutzung', art: 'text', inListe: true, breite: 160, gruppe: 'Raum' },
@@ -262,7 +262,7 @@ export const aufbauSchicht: ObjektModell = {
   ...basis, name: 'aufbau_schicht', titel: 'Schicht', titelMehrzahl: 'Schichten', anzeigeFeld: 'material',
   felder: [
     ...zusammenhang,
-    { name: 'aufbau', titel: 'Aufbau', art: 'verweis', ziel: 'aufbau', pflicht: true, inListe: true, breite: 260, gruppe: 'Schicht' },
+    { name: 'aufbau', titel: 'Aufbau', art: 'verweis', ziel: 'aufbau', pflicht: true, inListe: true, breite: 260, gruppe: 'Schicht', errechnet: GEHOERT_ZU },
     { name: 'material', errechnet: true, titel: 'Material', art: 'text', inListe: true, breite: 260, gruppe: 'Schicht' },
     { name: 'dicke', errechnet: true, titel: 'Dicke in cm', art: 'zahl', inListe: true, breite: 110, gruppe: 'Schicht' },
     { name: 'lambda', errechnet: true, titel: 'λ in W/(m·K)', art: 'zahl', inListe: true, breite: 110, gruppe: 'Schicht' },

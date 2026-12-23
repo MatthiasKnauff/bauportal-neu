@@ -312,7 +312,9 @@ export function pruefeWerte(m: ObjektModell, roh: Record<string, unknown> | unde
     if (!da && !vollstaendig) continue;
     try {
       const w = da ? pruefeFeld(f, ein[f.name]) : leerwert(f);
-      if (f.pflicht && (w === '' || w === null)) throw new Error(`„${f.titel}“ darf nicht leer sein`);
+      // ein errechnetes Pflichtfeld (Gebäudemodell: „Raum gehört zum Geschoss“ steht als Beziehung mit Beleg) darf leer ankommen – sein Wert
+      // folgt am Ende des Vorgangs aus der Beziehung; dass er dann da ist, prüft die Regel, die ihn errechnet
+      if (f.pflicht && !f.errechnet && (w === '' || w === null)) throw new Error(`„${f.titel}“ darf nicht leer sein`);
       aus[f.name] = w;
     } catch (e) {
       fehler[f.name] = (e as Error).message;

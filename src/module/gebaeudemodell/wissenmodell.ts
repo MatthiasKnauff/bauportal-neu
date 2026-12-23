@@ -6,6 +6,11 @@
 import type { Feld, ObjektModell } from '../../kern/modell';
 import { PROJEKTARBEIT } from '../../kern/rechte';
 
+/** Auch die Verbindungen, ohne die es einen Baustein nicht gibt, sind Beziehungen mit Beleg und Zustand (Entscheidung 42 vom 23.12.2026, die
+ *  strengere Lesart von „Jede Beziehung ist eine eigene Zeile“): Raum gehört zum Geschoss, Geschoss und Gebäudeteil zum Gebäude, die Wohnung
+ *  zum Gebäude, die Schicht zu ihrem Aufbau. Das Pflichtfeld am Baustein wird daraus errechnet. */
+export const GEHOERT_ZU = { beziehung: 'gehoert_zu' } as const;
+
 const zusammenhang: Feld[] = [
   { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
   { name: 'version', titel: 'Version', art: 'verweis', ziel: 'version', pflicht: true },
@@ -20,7 +25,7 @@ export const zone: ObjektModell = {
   ...basis, name: 'zone', titel: 'Wohnung / Nutzungseinheit', titelMehrzahl: 'Wohnungen und Nutzungseinheiten', anzeigeFeld: 'name',
   felder: [
     ...zusammenhang,
-    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', pflicht: true, verborgen: true },
+    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', pflicht: true, verborgen: true, errechnet: GEHOERT_ZU },
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 240, gruppe: 'Wohnung' },
     { name: 'geschoss', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Geschoss', art: 'verweis', ziel: 'geschoss', inListe: true, breite: 150, gruppe: 'Wohnung' },
     { name: 'umriss', errechnet: true, titel: 'Umriss (Grundfläche in Metern)', art: 'langtext', gruppe: 'Lage', zeilen: 2 },
