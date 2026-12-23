@@ -70,6 +70,20 @@ await a.locator('.menueleiste').getByRole('button', { name: 'Hinzufügen', exact
   const t = await zeilen();
   ok(t.some((x) => /^Waschtisch komplett.* neu 1 St ?A/.test(x)) && /Technik am Raum/i.test(await raum.innerText()) && b.werte.art === 'sanitaer', 'der Waschtisch steht im Raum unter „Technik am Raum“ (Bauteilart Sanitär): neu, 1 St, Belegstufe · ' + t.join(' | '));
   ok(/Waschtisch komplett/.test(await a.locator('.platz-rechts').innerText()), 'rechts steht die Karte des Bauteils'); }
+// 4a) dieselbe Position als Leistung ohne Bauteil (Entscheidung 23.12.2026): hängt an einer Maßnahme, der Raum ist dabei
+{ const mass = crypto.randomUUID(); const rm = await bef([{ objekt: 'massnahme', art: 'anlegen', objektId: mass, werte: { ...z, name: 'Badsanierung', raeume: bad } }]); await a.waitForTimeout(600);
+  await a.locator('.menueleiste').getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+  const f = a.getByRole('dialog', { name: 'Hinzufügen · Bad' });
+  await f.getByLabel('Was kommt dazu?').fill('Waschtisch');
+  await f.getByRole('button', { name: /Waschtisch komplett, Vorwand, WT 60, Spiegel 60/ }).first().click();
+  await f.getByRole('radio', { name: 'Leistung (ohne Bauteil)' }).click();
+  await f.getByRole('button', { name: /^Maßnahme: / }).click(); await a.getByRole('option', { name: 'Badsanierung' }).click();
+  await f.getByLabel('Menge').fill('2');
+  await f.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(1500);
+  const o = await snap(), l = o.leistung?.find((x) => !x.geloescht && x.werte.massnahme === mass), auf = o.aufbau.find((x) => x.id === l?.werte.aufbau);
+  ok(!rm[0].fehler && l && l.werte.raum === bad && l.werte.menge === 2 && l.herkunft?.massnahme === 'aussage' && auf && /412\.07\.001/.test(String(auf.werte.teile)),
+    '„Hinzufügen“ als Leistung: hängt an der Maßnahme, kennt den Raum, Menge 2, ihre Position als Aufbau – alles aus Aussagen errechnet');
+  ok(!o.bauteil.some((x) => !x.geloescht && x.werte.aufbau === auf?.id), 'dabei entsteht kein Bauteil'); }
 // 4b) „Wie ein anderer Raum …“: ein zweites Bad bekommt Boden, Decke und den Waschtisch des ersten – als eigene Aussagen
 { const bad2 = crypto.randomUUID();
   const r2 = await bef([{ objekt: 'raum', art: 'anlegen', objektId: bad2, werte: { ...z, name: 'Bad 2' } }, bez(bad2, 'raum', 'gehoert_zu', og, 'geschoss', 'bestand'), sag(bad2, 'flaeche', 3.9)], crypto.randomUUID());

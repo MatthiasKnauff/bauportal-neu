@@ -51,6 +51,9 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
   const projekt = String(p.raum.werte.projekt ?? ''), zus = { projekt: p.raum.werte.projekt ?? null, version: p.raum.werte.version ?? null };
   const [suche, setSuche] = createSignal(''), [treffer, setTreffer] = createSignal<Treffer[] | null>(null), [wahl, setWahl] = createSignal<Treffer | null>(null);
   const [menge, setMenge] = createSignal('1'), [zustand, setZustand] = createSignal<Zustand>(zustandNeu());
+  // eine Position kann auch eine Leistung ohne Bauteil sein (Schlitze, Stundenlohn, Schutz) – sie hängt dann an einer Maßnahme (Entscheidung 23.12.2026)
+  const [alsLeistung, setAlsLeistung] = createSignal(false), [massnahme, setMassnahme] = createSignal<string | null>(null);
+  const massnahmen = createMemo(() => lebendeMit('massnahme', 'version', p.raum.werte.version).sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de')));
   const [wandTeil, setWandTeil] = createSignal<'wand' | 'wand_rest'>('wand');   // eine Wandvorlage: die (geflieste) Wand oder die übrige Wand darüber
   const beleg = belegWahl(projekt);
   let nr = 0, warte: ReturnType<typeof setTimeout> | undefined;
@@ -71,7 +74,8 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
 
   const ok = () => {
     const t = wahl(); if (!t) return;
-    const stueck = !istFlaeche(t.gruppe), zahl = Number(menge().replace(',', '.'));
+    const stueck = !istFlaeche(t.gruppe), zahl = Number(menge().replace(',', '.')), leistung = stueck && alsLeistung();
+    if (leistung && !massnahme()) { hinweis('Bitte die Maßnahme wählen, zu der die Leistung gehört.', { art: 'fehler' }); return; }
     if (stueck && !(zahl > 0)) { hinweis('Bitte die Menge nennen.', { art: 'fehler' }); return; }
     const b = beleg.fertig(); if (!b) return;
     setBelegVorgabe(projekt, b);
@@ -88,8 +92,9 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
     }
     let neu: string | undefined;
     if (istFlaeche(t.gruppe)) befehle.push(flaecheSagen(p.raum, t.gruppe === 'wand' ? wandTeil() : t.gruppe, aufbau, zustand(), b));
+    else if (leistung) befehle.push({ objekt: 'leistung', art: 'anlegen', objektId: neueKennung(), werte: { ...zus, name: t.name || t.code, massnahme: massnahme(), raum: p.raum.id, menge: zahl, einheit: einheitBauteil(t.einheit), aufbau } });
     else { const s = stueckBefehl(p.raum, { art: technikArt(String(t.werte.kg ?? '')) ?? 'sonstiges', name: t.name || t.code, menge: zahl, einheit: einheitBauteil(t.einheit), zustand: zustand() === 'bestand' ? 'bestand' : '', aufbau, kostengruppe: kostengruppe(String(t.werte.kg ?? '')) }); neu = s.objektId; befehle.push(s); }
-    ausfuehrenMehrere(befehle, `${GRUPPE[t.gruppe]} in „${String(p.raum.werte.name ?? '')}“: ${t.name || t.code}`);
+    ausfuehrenMehrere(befehle, `${leistung ? 'Leistung' : GRUPPE[t.gruppe]} in „${String(p.raum.werte.name ?? '')}“: ${t.name || t.code}`);
     p.onZu();
     if (neu) p.onBauteil?.(neu);
   };
@@ -115,9 +120,15 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
           <Show when={t().gruppe === 'wand'}><div class="rh-feld" role="radiogroup" aria-label="Welche Wandfläche"><span>Welche Wandfläche</span>
             <span><For each={[['wand', 'Wand (gefliest oder ganz)'], ['wand_rest', 'Wand, übrige (über den Fliesen)']] as ['wand' | 'wand_rest', string][]}>{([w, titel]) =>
               <button type="button" role="radio" class="chip" aria-checked={wandTeil() === w} classList={{ aktiv: wandTeil() === w }} onClick={() => setWandTeil(w)}>{titel}</button>}</For></span></div></Show>
-          <div class="rh-feld" role="radiogroup" aria-label="Im Zustand"><span>Im Zustand</span>
+          <Show when={!istFlaeche(t().gruppe)}><div class="rh-feld" role="radiogroup" aria-label="Eintragen als"><span>Eintragen als</span>
+            <span><For each={[[false, GRUPPE[t().gruppe]], [true, 'Leistung (ohne Bauteil)']] as [boolean, string][]}>{([l, titel]) =>
+              <button type="button" role="radio" class="chip" aria-checked={alsLeistung() === l} classList={{ aktiv: alsLeistung() === l }} onClick={() => setAlsLeistung(l)}>{titel}</button>}</For></span></div></Show>
+          <Show when={!istFlaeche(t().gruppe) && alsLeistung()}><label class="rh-feld"><span>Maßnahme</span>
+            <Show when={massnahmen().length} fallback={<span class="still-text">Noch keine Maßnahme – erst in der Ansicht „Maßnahmen“ eine anlegen.</span>}>
+              <Auswahlliste titel="Maßnahme" wert={massnahme()} platzhalter="Maßnahme wählen …" onWert={setMassnahme} optionen={massnahmen().map((m) => ({ wert: m.id, titel: String(m.werte.name ?? '') }))} /></Show></label></Show>
+          <Show when={!alsLeistung() || istFlaeche(t().gruppe)}><div class="rh-feld" role="radiogroup" aria-label="Im Zustand"><span>Im Zustand</span>
             <span><For each={[['ziel', 'Geplant · neu'], ['bestand', 'Bestand heute']] as [Zustand, string][]}>{([z, titel]) =>
-              <button type="button" role="radio" class="chip" aria-checked={zustand() === z} classList={{ aktiv: zustand() === z }} onClick={() => setZustand(z)}>{titel}</button>}</For></span></div>
+              <button type="button" role="radio" class="chip" aria-checked={zustand() === z} classList={{ aktiv: zustand() === z }} onClick={() => setZustand(z)}>{titel}</button>}</For></span></div></Show>
         </div>
         <h4 class="rh-gruppe">Woher weißt du das?</h4>
         <beleg.Ansicht />

@@ -4124,3 +4124,5 @@ button.belegstufe:hover { filter: brightness(1.15); }
 .vg-kopf { margin: 0; padding: 0 calc(4 * var(--px)); }
 .ek-geaendert { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--px)); }
 .alt-hinweis { margin-top: calc(6 * var(--px)); width: 100%; text-align: left; white-space: normal; border-color: #b7791f; color: #6b4e00; background: #fdf6e3; }
+.mn-frei { border-style: dashed; }
+.mn-frei .nr-kopf { cursor: default; }

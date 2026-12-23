@@ -69,7 +69,7 @@ export function gebaeudemodellRegelnAnmelden(): void {
   });
   // Aussagen und Beziehungen (der Speicher, aus dem das Gebäude errechnet wird): Ihr Beleg ist ein Beleg desselben Projekts, und woran sie
   // hängen, gibt es in derselben Version. Eine Aussage sagt genau einen Wert: eine Zahl oder ein Wort.
-  const BAUSTEIN_NAMEN = new Set([...BAUSTEINE.map((o) => o.wert), 'gebaeude', 'baustoff']);
+  const BAUSTEIN_NAMEN = new Set([...BAUSTEINE.map((o) => o.wert), 'gebaeude', 'massnahme', 'baustoff']);
   const bausteinPruefen = async (c: Pick<PoolClient, 'query'>, art: unknown, id: unknown, version: unknown, was: string) => {
     if (!id && !art) return false;
     if (!id || typeof art !== 'string' || !BAUSTEIN_NAMEN.has(art)) throw new Ablehnung(`${was}: Baustein und seine Art gehören zusammen`);

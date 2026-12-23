@@ -39,6 +39,7 @@ import { Kostenrahmen } from './kostenrahmen';
 import { Gebaeudewissen } from './gebaeudewissen';
 import { NachRaum, raumBauteil, setRaumBauteil } from './nachraum';
 import { Vergleich } from './vergleich';
+import { Massnahmen } from './massnahmen';
 import { KontaktOben, Kontaktwege, anschriftVon, mitAnsprechpartner, routeUrl } from './kontaktwege';
 import { Nachschlagen } from './baukasten/nachschlagen';
 import { LvDokument, lvDokumente } from './lvdokument';
@@ -671,7 +672,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     rechenSpalten: [...(vor.rechenSpalten ?? []), { feld: { name: 'im_zustand', titel: 'Im Zustand', art: 'text', inListe: true, breite: 120 }, wert: (z) => imZustand(z.werte.zustand) ?? '' }],
     zelle: (f, z) => (f.name === 'im_zustand' ? <span class={`im-zustand ${imZustand(z.werte.zustand) === 'neu' ? 'neu' : imZustand(z.werte.zustand) === 'entfällt' ? 'weg' : ''}`}>{imZustand(z.werte.zustand)}</span> : vor.zelle?.(f, z)) }; }
 // Gebäudemodell: oben in der Karte eines Bausteins die Eigenschaftskarte des gewählten Werts (Klick auf die Belegstufe)
-for (const o of ['gebaeudeteil', 'geschoss', 'zone', 'raum', 'bauteil', 'aufbau', 'aufbau_schicht']) { const vor = ANPASSUNG[o]?.kartenOben; ANPASSUNG[o] = { ...ANPASSUNG[o], kartenOben: (z) => <><Eigenschaftskarte objekt={o} zeile={z} />{vor?.(z)}</> }; }
+for (const o of ['gebaeudeteil', 'geschoss', 'zone', 'raum', 'bauteil', 'aufbau', 'aufbau_schicht', 'leistung']) { const vor = ANPASSUNG[o]?.kartenOben; ANPASSUNG[o] = { ...ANPASSUNG[o], kartenOben: (z) => <><Eigenschaftskarte objekt={o} zeile={z} />{vor?.(z)}</> }; }
 
 // Anpassung je Objekt; eine einzelne Ansicht kann darüber eigene Stellschrauben haben (Schlüssel „modul.ansicht“, z. B. die 3D-Ansicht der Bauteile)
 // und eine ganze App eigene für alle ihre Ansichten (Schlüssel „modul“, z. B. AVA: Kopf des LV und Ablauf)
@@ -840,6 +841,9 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'ava.fenster': tuerAnsicht('fenster'),
   'gebaeudemodell.grundriss': { mitte: (m) => <Grundriss {...m} />, ohneNeu: true, detailsHinweis: 'Einen Raum im Grundriss anklicken – hier steht dann seine Karte, direkt änderbar.' },
   'gebaeudemodell.wissen': { mitte: (m) => <Gebaeudewissen {...m} />, ohneNeu: true, ohneDetails: true },
+  // Maßnahmen (Entwurf „Maßnahme und Leistung“, 23.12.2026): rechts die Karte der Maßnahme – oder der angeklickten Leistung, des Bauteils, des Raums
+  'gebaeudemodell.massnahmen': { mitte: (m) => <Massnahmen {...m} />, ohneDrucken: true, detailsHinweis: 'Eine Maßnahme oder eine Zeile anklicken – hier steht dann die Karte, direkt änderbar.',
+    detailsFremd: (id, heftzwecke, zu) => { for (const o of ['leistung', 'bauteil', 'raum']) { const z = sicht[o]?.[id]; if (z && !z.geloescht) return <Detailkarte modell={modell(o)} {...karteVon(o)} zeile={z} heftzwecke={heftzwecke()} onZu={zu} />; } return undefined; } },
   // Vergleich zweier Zustände (Entscheidung zum Entwurf, 23.12.2026): rechts die Karte des Bauteils – oder des Raums, dessen Boden, Wand oder Decke sich ändert
   'gebaeudemodell.vergleich': { mitte: (m) => <Vergleich {...m} />, ohneNeu: true, ohneDrucken: true, detailsHinweis: 'Eine Zeile anklicken – hier steht dann die Karte des Bauteils oder des Raums.',
     detailsFremd: (id, heftzwecke, zu) => { const r = sicht.raum?.[id]; return r && !r.geloescht ? <Detailkarte modell={modell('raum')} {...karteVon('raum')} zeile={r} heftzwecke={heftzwecke()} onZu={zu} /> : undefined; } },

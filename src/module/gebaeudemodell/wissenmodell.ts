@@ -66,7 +66,7 @@ export const beleg: ObjektModell = {
   ],
 };
 /** Die Bausteine des Gebäudemodells, an denen eine Aussage hängen und die eine Beziehung verbinden kann (Werte = Namen der Objekte). */
-export const BAUSTEINE = wahl(['gebaeudeteil', 'Gebäudeteil'], ['geschoss', 'Geschoss'], ['zone', 'Wohnung / Nutzungseinheit'], ['raum', 'Raum'], ['bauteil', 'Bauteil'], ['aufbau', 'Aufbau'], ['aufbau_schicht', 'Schicht']);
+export const BAUSTEINE = wahl(['gebaeudeteil', 'Gebäudeteil'], ['geschoss', 'Geschoss'], ['zone', 'Wohnung / Nutzungseinheit'], ['raum', 'Raum'], ['bauteil', 'Bauteil'], ['aufbau', 'Aufbau'], ['aufbau_schicht', 'Schicht'], ['leistung', 'Leistung']);
 const OHNE = { wert: '', titel: 'ganzes Gebäude' };
 
 /** Aussage: eine Zeile je Aussage über das Gebäude – woran sie hängt (Träger), Eigenschaft, Wert, Zustand, Beleg. Auch Annahmen aus den
@@ -119,7 +119,7 @@ export const beziehung: ObjektModell = {
     { name: 'rolle', titel: 'Als', art: 'auswahl', gruppe: 'Beziehung', spalte: true, breite: 100, optionen: wahl(['', '–'], ['boden', 'Boden'], ['wand', 'Wand'], ['decke', 'Decke'], ['gefach', 'Gefach']) },
     // das andere Ende: ein Baustein (auch das Gebäude oder ein Baustoff) – oder, bei „grenzt an“, was außerhalb des Modells liegt
     { name: 'nach', titel: 'Nach', art: 'baustein', artFeld: 'nach_art', eltern: true, verborgen: true },
-    { name: 'nach_art', titel: 'Nach', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Beziehung', optionen: [{ wert: '', titel: '–' }, { wert: 'gebaeude', titel: 'Gebäude' }, ...BAUSTEINE, { wert: 'baustoff', titel: 'Baustoff' }] },
+    { name: 'nach_art', titel: 'Nach', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Beziehung', optionen: [{ wert: '', titel: '–' }, { wert: 'gebaeude', titel: 'Gebäude' }, { wert: 'massnahme', titel: 'Maßnahme' }, ...BAUSTEINE, { wert: 'baustoff', titel: 'Baustoff' }] },
     { name: 'gegen', titel: 'Grenzt an', art: 'auswahl', gruppe: 'Beziehung', spalte: true, breite: 150, optionen: GEGEN },
     { name: 'zustand', titel: 'Zustand', art: 'auswahl', pflicht: true, inListe: true, breite: 150, gruppe: 'Beziehung', optionen: ZUSTANDSWAHL },
     { name: 'gewicht', titel: 'Wahrscheinlichkeit (0 bis 1)', art: 'zahl', gruppe: 'Beleg', spalte: true, breite: 110 },
@@ -128,18 +128,40 @@ export const beziehung: ObjektModell = {
   ],
 };
 
-/** Maßnahme: der Unterschied zweier Zustände – mit ihrem Bereich. Nur diese Wohnungen und Geschosse fasst sie an, der Rest des Hauses bleibt
- *  Bestand (zwei Wohnungen, nur das Dachgeschoss …). Ohne Bereich: das ganze Gebäude. */
+/** Maßnahme: der Unterschied zweier Zustände – mit ihrem Bereich (Entscheidungen von Matthias, 23.12.2026: von Hand angelegt, mehrere je Version;
+ *  was sich in ihren Räumen, Wohnungen und Geschossen zwischen den Zuständen ändert, gehört von selbst zu ihr). Ohne Bereich: nichts. */
+const MASSNAHME_ZUSTAND = wahl(['bestand', 'Bestand heute'], ['ziel', 'Geplanter Zustand'], ['ausfuehrung', 'Ausführung'], ['fertig', 'Fertiggestellt']);
 export const massnahme: ObjektModell = {
   ...basis, name: 'massnahme', titel: 'Maßnahme', titelMehrzahl: 'Maßnahmen', anzeigeFeld: 'name',
   felder: [
     ...zusammenhang,
-    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', pflicht: true, verborgen: true },
+    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', gruppe: 'Maßnahme' },
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 260, gruppe: 'Maßnahme' },
+    { name: 'von', titel: 'Führt von', art: 'auswahl', optionen: MASSNAHME_ZUSTAND, gruppe: 'Maßnahme', breite: 150 },
+    { name: 'nach', titel: 'Führt zu', art: 'auswahl', optionen: MASSNAHME_ZUSTAND, gruppe: 'Maßnahme', breite: 150 },
+    { name: 'raeume', titel: 'Bereich: Räume', art: 'mehrfach', ziel: 'raum', gruppe: 'Maßnahme', inListe: true, breite: 260 },
     { name: 'zonen', titel: 'Bereich: Wohnungen / Nutzungseinheiten', art: 'mehrfach', ziel: 'zone', gruppe: 'Maßnahme', inListe: true, breite: 260 },
     { name: 'geschosse', titel: 'Bereich: Geschosse', art: 'mehrfach', ziel: 'geschoss', gruppe: 'Maßnahme', inListe: true, breite: 200 },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Maßnahme' },
   ],
 };
 
-export const WISSEN_OBJEKTE = [beleg, zone, angabe, beziehung, massnahme];
+/** Leistung (Entscheidungen von Matthias, 23.12.2026; Konzept: „eigenes Leistungsmodell“): Arbeit ohne Bauteil – Schlitze stemmen, Stundenlohn,
+ *  Schutzmaßnahmen. Sie hängt an ihrer Maßnahme, ein Raum ist wählbar. Menge, Einheit und ihre Position (als Aufbau mit genau dieser Position)
+ *  sind Aussagen und Beziehungen mit Beleg wie bei jedem Baustein; die Felder errechnet das Programm. */
+export const leistung: ObjektModell = {
+  ...basis, name: 'leistung', titel: 'Leistung', titelMehrzahl: 'Leistungen', anzeigeFeld: 'name',
+  felder: [
+    ...zusammenhang,
+    { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 280, gruppe: 'Leistung' },
+    { name: 'massnahme', errechnet: GEHOERT_ZU, titel: 'Maßnahme', art: 'verweis', ziel: 'massnahme', pflicht: true, inListe: true, breite: 220, gruppe: 'Leistung' },
+    { name: 'raum', errechnet: GEHOERT_ZU, titel: 'Raum', art: 'verweis', ziel: 'raum', inListe: true, breite: 160, gruppe: 'Leistung' },
+    { name: 'menge', errechnet: true, titel: 'Menge', art: 'zahl', inListe: true, breite: 100, gruppe: 'Leistung' },
+    { name: 'einheit', errechnet: true, titel: 'Einheit', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Leistung',
+      optionen: wahl(['m', 'm'], ['m2', 'm²'], ['m3', 'm³'], ['stk', 'Stück'], ['h', 'Stunden'], ['psch', 'pauschal']) },
+    { name: 'aufbau', errechnet: { beziehung: 'hat_aufbau' }, titel: 'Position (als Aufbau)', art: 'verweis', ziel: 'aufbau', inListe: true, breite: 240, gruppe: 'Leistung' },
+    { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Leistung' },
+  ],
+};
+
+export const WISSEN_OBJEKTE = [beleg, zone, angabe, beziehung, massnahme, leistung];
