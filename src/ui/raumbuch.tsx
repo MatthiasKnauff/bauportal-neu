@@ -3,8 +3,8 @@
 // teilen; fehlt er, entsteht er mit den Standardoptionen der Vorlage. Ein Schritt, rückgängig zu machen. Die Bauteile führt der Server nach.
 import type { Vorlage } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
-import { ausVorlage, standardWahl, vorlageLesen } from '../module/gebaeudemodell/baukasten';
-import { baustoffNachKennung } from './baukastenwahl';
+import { standardWahl, vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { aufbauAusVorlage } from './baukastenwahl';
 import { RAUMTEILE, vorschlag } from '../module/gebaeudemodell/raumbuch';
 import { eingabeFuerZustand } from './gebaeudeeingabe';
 import { ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
@@ -25,7 +25,7 @@ export async function raumbuchVorschlaege(projekt: string, version: string): Pro
   const raeume = lebende('raum').filter((z) => z.werte.version === version && RAUMTEILE.some((t) => !z.werte[t.teil]));
   if (!raeume.length) { hinweis('Alle Räume haben im Raumbuch schon Boden, Wand und Decke.'); return; }
   const befehle: Vorlage[] = [], aufbauVon = new Map<string, string>();
-  for (const a of lebende('aufbau')) if (a.werte.version === version && a.werte.vorlage) aufbauVon.set(String(a.werte.vorlage), a.id);
+  const vorhanden = (code: string) => lebendeMit('aufbau', 'vorlage', code).filter((a) => a.werte.version === version && !a.werte.ursprung);
   const zus = { projekt, version };
   try {
     for (const r of raeume) {
@@ -34,12 +34,15 @@ export async function raumbuchVorschlaege(projekt: string, version: string): Pro
         if (r.werte[t.teil]) continue;
         const code = v[t.teil];
         if (!aufbauVon.has(code)) {
-          const vl = await vorlageHolen(code);
-          if (!vl) continue;   // die Vorlage gibt es im Baukasten des Büros nicht
-          const d = vorlageLesen(vl.aufbau), { aufbau, schichten } = ausVorlage(vl, d, standardWahl(d), baustoffNachKennung), id = neueKennung();
-          befehle.push({ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { ...zus, ...aufbau, name: String(vl.name ?? code), art: t.art } },
-            ...schichten.map((s): Vorlage => ({ objekt: 'aufbau_schicht', art: 'anlegen', objektId: neueKennung(), werte: { ...zus, aufbau: id, ...s } })));
-          aufbauVon.set(code, id);
+          // gibt es genau einen Aufbau dieser Vorlage, gilt er, auch wenn ihn jemand angepasst hat; bei mehreren (andere Optionen gewählt) der mit den üblichen
+          const da = vorhanden(code);
+          if (da.length === 1) aufbauVon.set(code, da[0]!.id);
+          else {
+            const vl = await vorlageHolen(code);
+            if (!vl) continue;   // die Vorlage gibt es im Baukasten des Büros nicht
+            const d = vorlageLesen(vl.aufbau), a = aufbauAusVorlage(zus, vl, d, standardWahl(d), t.art);
+            befehle.push(...a.befehle); aufbauVon.set(code, a.id);
+          }
         }
         w[t.teil] = aufbauVon.get(code)!;
         if (t.teil === 'wand' && FLIESEN_VORLAGEN.includes(code) && !r.werte.fliesen) w.fliesen = v.fliesen;

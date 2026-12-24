@@ -32,8 +32,39 @@ export function vorlageBefehle(a: Zeile, v: Werte, d: VorlageDaten, wahl: number
 /** Vorlage auf einen Aufbau anwenden – ein Schritt im Protokoll. */
 export const vorlageUebernehmen = (a: Zeile, v: Werte, d: VorlageDaten, wahl: number[]) => ausfuehrenMehrere(vorlageBefehle(a, v, d, wahl), `Aufbau aus dem Baukasten (${String(v.code)})`);
 
+/** Der Aufbau einer Version für eine Vorlage mit dieser Wahl ihrer Optionen: der vorhandene mit denselben Schichten (die Räume teilen sich ihn) –
+ *  sonst die Befehle, die ihn anlegen. Was von der üblichen Wahl abweicht, steht im Namen: Sonst hießen zwei verschiedene Böden gleich. */
+export function aufbauAusVorlage(zus: { projekt: Werte[string]; version: Werte[string] }, v: Werte, d: VorlageDaten, wahl: number[], art: string): { id: string; befehle: Vorlage[] } {
+  const { aufbau, schichten } = ausVorlage(v, d, wahl, baustoffNachKennung), material = schichten.map((s) => String(s.material)).join('\u0000');
+  const da = lebendeMit('aufbau', 'vorlage', String(v.code ?? '')).find((a) => a.werte.version === zus.version && !a.werte.ursprung
+    && lebendeMit('aufbau_schicht', 'aufbau', a.id).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0)).map((s) => String(s.werte.material ?? '')).join('\u0000') === material);
+  if (da) return { id: da.id, befehle: [] };
+  const id = neueKennung(), ueblich = standardWahl(d), anders = d.schichten.flatMap((s, i) => (wahl[i] !== ueblich[i] && s.optionen[wahl[i]!] ? [optionText(s.optionen[wahl[i]!]!)] : []));
+  return { id, befehle: [{ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { ...zus, ...aufbau, name: [String(v.name ?? v.code ?? ''), ...anders].join(' · '), art } },
+    ...schichten.map((s): Vorlage => ({ objekt: 'aufbau_schicht', art: 'anlegen', objektId: neueKennung(), werte: { ...zus, aufbau: id, ...s } }))] };
+}
+
 /** „123,45 € (98,00 – 150,10)“ je Einheit */
 export const preisText = (p: Preis, einheit: string) => `${geld(p.mittel)} €/${einheit} (${geld(p.von)} – ${geld(p.bis)})${p.fehlt.length ? ` · ${p.fehlt.length} ${p.fehlt.length === 1 ? 'Position fehlt' : 'Positionen fehlen'} in der Positionsdatenbank` : ''}`;
+
+/** Je Schicht einer Vorlage eine Option wählen, mit ihrem Preis und dem Preis des Ganzen je Einheit. */
+export function SchichtWahl(p: { daten: VorlageDaten; wahl: number[]; einheit: string; onWahl: (wahl: number[]) => void }) {
+  const positionen = createMemo(() => positionenZu(alleCodes(p.daten))), preis = () => preisVon(teileDerWahl(p.daten, p.wahl), positionen(), faktorVon);
+  return <>
+    <div class="bk-schichten">
+      <For each={p.daten.schichten}>{(s, i) => (
+        <label class="bk-schicht"><span>{s.name}</span>
+          <Auswahlliste titel={s.name} wert={String(p.wahl[i()] ?? 0)}
+            optionen={s.optionen.map((o, j) => {
+              const pr = o.teile.length ? preisVon(o.teile, positionen(), faktorVon) : null;
+              return { wert: String(j), titel: `${optionText(o)}${pr ? ` · ${geld(pr.mittel)} €` : ''}` };
+            })}
+            onWert={(w) => p.onWahl(p.wahl.map((x, k) => (k === i() ? Number(w) : x)))} />
+        </label>)}</For>
+    </div>
+    <Show when={preis()}>{(pr) => <p class="bk-preis">Preis je {p.einheit}: {preisText(pr(), p.einheit)}</p>}</Show>
+  </>;
+}
 
 export function BaukastenWahl(p: { aufbau: Zeile; onZu: () => void }) {
   const kg = kostengruppeNummer(p.aufbau.werte.art, '', '');
@@ -56,9 +87,6 @@ export function BaukastenWahl(p: { aufbau: Zeile; onZu: () => void }) {
   const tippen = (t: string) => { setSuche(t); clearTimeout(warte); warte = setTimeout(() => void suchen(t), 200); };
   const daten = createMemo(() => (vorlage() ? vorlageLesen(vorlage()!.aufbau) : null));
   const waehlen = (w: Werte) => { setVorlage(w); setWahl(standardWahl(vorlageLesen(w.aufbau))); };
-  const positionen = createMemo(() => (daten() ? positionenZu(alleCodes(daten()!)) : {}));
-  const einheit = () => String(vorlage()?.einheit ?? '');
-  const preis = () => (daten() ? preisVon(teileDerWahl(daten()!, wahl()), positionen(), faktorVon) : null);
 
   const uebernehmen = () => {
     const v = vorlage(), d = daten();
@@ -85,18 +113,7 @@ export function BaukastenWahl(p: { aufbau: Zeile; onZu: () => void }) {
       </>}>{(v) => <>
         <p><b>{String(v().code)} {String(v().name)}</b> <button type="button" class="knopf klein" onClick={() => setVorlage(null)}>andere Vorlage …</button></p>
         <p class="still-text">{String(v().lang ?? '')}</p>
-        <div class="bk-schichten">
-          <For each={daten()!.schichten}>{(s, i) => (
-            <label class="bk-schicht"><span>{s.name}</span>
-              <Auswahlliste titel={s.name} wert={String(wahl()[i()] ?? 0)}
-                optionen={s.optionen.map((o, j) => {
-                  const pr = o.teile.length ? preisVon(o.teile, positionen(), faktorVon) : null;
-                  return { wert: String(j), titel: `${optionText(o)}${pr ? ` · ${geld(pr.mittel)} €` : ''}` };
-                })}
-                onWert={(w) => setWahl(wahl().map((x, k) => (k === i() ? Number(w) : x)))} />
-            </label>)}</For>
-        </div>
-        <Show when={preis()}>{(pr) => <p class="bk-preis">Preis je {einheit()}: {preisText(pr(), einheit())}</p>}</Show>
+        <SchichtWahl daten={daten()!} wahl={wahl()} einheit={String(v().einheit ?? '')} onWahl={setWahl} />
         <p class="still-text">Menge: {String(v().bezug ?? '')}. OK ersetzt die Schichten dieses Aufbaus durch die gewählten; Dicke und λ für den U-Wert lassen sich danach je Schicht eintragen.</p>
       </>}</Show>
     </Dialog>

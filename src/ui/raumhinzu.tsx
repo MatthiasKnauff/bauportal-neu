@@ -9,12 +9,12 @@ import type { Werte } from '../kern/modell';
 import { mengeText } from '../kern/werttext';
 import { geltung, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { GRUPPE, gruppeVon, type Gruppe, type Treffer } from '../module/gebaeudewissen/raumansicht';
-import { ausVorlage, einheitBauteil, standardWahl, vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { einheitBauteil, standardWahl, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { technikArt } from '../module/gebaeudemodell/beipackzettel';
 import { RAUMFLAECHEN, RAUMTEILE } from '../module/gebaeudemodell/raumbuch';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
-import { baustoffNachKennung } from './baukastenwahl';
+import { SchichtWahl, aufbauAusVorlage } from './baukastenwahl';
 import { alleAussagen, belegWahl, gewaehlterZustand, imZustand, setBelegVorgabe } from './gebaeudeeingabe';
 import { ausfuehrenMehrere, lebendeMit } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
@@ -55,6 +55,10 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
   const [alsLeistung, setAlsLeistung] = createSignal(false), [massnahme, setMassnahme] = createSignal<string | null>(null);
   const massnahmen = createMemo(() => lebendeMit('massnahme', 'version', p.raum.werte.version).sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de')));
   const [wandTeil, setWandTeil] = createSignal<'wand' | 'wand_rest'>('wand');   // eine Wandvorlage: die (geflieste) Wand oder die übrige Wand darüber
+  // eine Vorlage hat je Schicht Optionen (Belag, Dämmung, Abdichtung …): vorgewählt ist die übliche
+  const vorlage = createMemo(() => { const t = wahl(); return t?.quelle === 'vorlage' ? vorlageLesen(t.werte.aufbau) : null; });
+  const [optionen, setOptionen] = createSignal<number[]>([]);
+  const waehlen = (t: Treffer) => { setWahl(t); setZustand(zustandNeu()); setOptionen(t.quelle === 'vorlage' ? standardWahl(vorlageLesen(t.werte.aufbau)) : []); };
   const beleg = belegWahl(projekt);
   let nr = 0, warte: ReturnType<typeof setTimeout> | undefined;
   const holen = async (text: string) => {
@@ -80,16 +84,11 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
     const b = beleg.fertig(); if (!b) return;
     setBelegVorgabe(projekt, b);
     const befehle: Vorlage[] = [];
-    // der Aufbau: einer je Vorlage und Version, den sich die Räume teilen (wie im Raumbuch) – bei einer Position ein Aufbau mit genau dieser Position
-    let aufbau = t.quelle === 'vorlage' ? lebendeMit('aufbau', 'vorlage', t.code).find((a) => a.werte.version === p.raum.werte.version && !a.werte.ursprung)?.id : undefined;
-    if (!aufbau) {
-      aufbau = neueKennung();
-      const art = istFlaeche(t.gruppe) ? RAUMTEILE.find((x) => x.teil === t.gruppe)!.art : 'sonstiges';
-      if (t.quelle === 'vorlage') { const d = vorlageLesen(t.werte.aufbau), a = ausVorlage(t.werte, d, standardWahl(d), baustoffNachKennung);
-        befehle.push({ objekt: 'aufbau', art: 'anlegen', objektId: aufbau, werte: { ...zus, ...a.aufbau, name: t.name || t.code, art } },
-          ...a.schichten.map((s): Vorlage => ({ objekt: 'aufbau_schicht', art: 'anlegen', objektId: neueKennung(), werte: { ...zus, aufbau: aufbau!, ...s } })));
-      } else befehle.push({ objekt: 'aufbau', art: 'anlegen', objektId: aufbau, werte: { ...zus, name: t.name || t.code, art, einheit: einheitBauteil(t.einheit), teile: JSON.stringify([[t.code, 1]]) } });
-    }
+    // der Aufbau: einer je Vorlage und Wahl ihrer Optionen, den sich die Räume teilen (wie im Raumbuch) – bei einer Position ein Aufbau mit genau dieser Position
+    const art = istFlaeche(t.gruppe) ? RAUMTEILE.find((x) => x.teil === t.gruppe)!.art : 'sonstiges';
+    let aufbau: string;
+    if (t.quelle === 'vorlage') { const a = aufbauAusVorlage(zus, t.werte, vorlage()!, optionen(), art); aufbau = a.id; befehle.push(...a.befehle); }
+    else { aufbau = neueKennung(); befehle.push({ objekt: 'aufbau', art: 'anlegen', objektId: aufbau, werte: { ...zus, name: t.name || t.code, art, einheit: einheitBauteil(t.einheit), teile: JSON.stringify([[t.code, 1]]) } }); }
     let neu: string | undefined;
     if (istFlaeche(t.gruppe)) befehle.push(flaecheSagen(p.raum, t.gruppe === 'wand' ? wandTeil() : t.gruppe, aufbau, zustand(), b));
     else if (leistung) befehle.push({ objekt: 'leistung', art: 'anlegen', objektId: neueKennung(), werte: { ...zus, name: t.name || t.code, massnahme: massnahme(), raum: p.raum.id, menge: zahl, einheit: einheitBauteil(t.einheit), aufbau } });
@@ -108,7 +107,7 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
         <For each={gruppen()}>{(x) => <>
           <h4 class="rh-gruppe">{GRUPPE[x.g]}</h4>
           <ul class="bk-liste rh-liste">
-            <For each={x.liste}>{(t) => <li><button type="button" class="bk-vorlage" onClick={() => { setWahl(t); setZustand(zustandNeu()); }}>
+            <For each={x.liste}>{(t) => <li><button type="button" class="bk-vorlage" onClick={() => waehlen(t)}>
               <span class="bk-nr">{t.code}</span><span>{t.name}</span><span class="still-text">{t.einheit}{t.quelle === 'vorlage' ? ' · Baukasten' : ''}</span></button></li>}</For>
           </ul></>}</For>
       </>}>{(t) => <>
@@ -130,6 +129,7 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
             <span><For each={[['ziel', 'Geplant · neu'], ['bestand', 'Bestand heute']] as [Zustand, string][]}>{([z, titel]) =>
               <button type="button" role="radio" class="chip" aria-checked={zustand() === z} classList={{ aktiv: zustand() === z }} onClick={() => setZustand(z)}>{titel}</button>}</For></span></div></Show>
         </div>
+        <Show when={vorlage()?.schichten.length ? vorlage() : null}>{(d) => <><h4 class="rh-gruppe">Aufbau</h4><SchichtWahl daten={d()} wahl={optionen()} einheit={t().einheit} onWahl={setOptionen} /></>}</Show>
         <h4 class="rh-gruppe">Woher weißt du das?</h4>
         <beleg.Ansicht />
       </>}</Show>
