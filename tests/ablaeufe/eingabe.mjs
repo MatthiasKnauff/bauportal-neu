@@ -42,6 +42,14 @@ ok(await zeile.locator('.belegstufe').first().textContent() === 'A', 'in der Lis
 await menge.fill('13'); await menge.press('Tab'); await a.waitForTimeout(900);
 { const an = await angaben(); ok(an.length === 1 && an[0].werte.zahl === 13 && (await teil()).werte.menge === 13 && !(await d.isVisible()), 'Korrektur: dieselbe Aussage geändert, keine zweite, keine Frage'); }
 
+// 2a) „Grenzt an“ (24.12.2026): eine Beziehung mit demselben Beleg; die Auswahl nennt nur, was bei dieser Bauteilart geht
+{ await a.locator('.platz-rechts').getByLabel('Grenzt an', { exact: true }).click();
+  const wahl = await a.getByRole('option').allTextContents(); await a.getByRole('option', { name: 'unbeheizter Keller', exact: true }).click(); await a.waitForTimeout(900);
+  const bz = (await snap()).beziehung.filter((x) => !x.geloescht && x.werte.von === wand && x.werte.art === 'grenzt_an'), t = await teil();
+  ok(!wahl.some((w) => /Außenluft|Erdreich/.test(w)) && wahl.some((w) => /Nachbargebäude/.test(w)), `„Grenzt an“ an einer Innenwand: ${wahl.join(' · ')}`);
+  ok(bz.length === 1 && bz[0].werte.gegen === 'keller' && !bz[0].werte.nach && t.werte.grenzt_an === 'keller' && t.beleg?.grenzt_an === bz[0].werte.beleg && t.beleg.grenzt_an === t.beleg.menge, '„Grenzt an“ steht als Beziehung mit dem gewählten Beleg, das Feld ist daraus errechnet');
+  await a.screenshot({ path: '/tmp/pruef/grenzt.png' }); }
+
 // 3) Leeren entfernt die eigene Aussage; Rückgängig holt sie zurück
 await menge.fill(''); await menge.press('Tab'); await a.waitForTimeout(900);
 ok((await angaben()).length === 0 && (await teil()).werte.menge == null, 'geleert: die Aussage ist weg, das Feld leer');

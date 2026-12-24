@@ -7,6 +7,7 @@
 import type { Vorlage, Zeile } from '../../kern/befehl';
 import type { Feld, ObjektModell, Wert, Werte } from '../../kern/modell';
 import { GIBT_ES, gibtEsFuer, type Zustand } from './aussagen';
+import { endeVon, gehoertZumFeld, istBeziehungsfeld } from './darstellung';
 import { istGefuehrt } from './gefuehrt';
 
 /** Was die Übersetzung vom Bestand wissen muss. */
@@ -88,9 +89,9 @@ export function alsAussagen(m: ObjektModell, v: Vorlage, b: Bestand, wahl: Wahl)
   }
   for (const f of felder) {
     if (f.errechnet === 'gibt_es') continue;
-    const w = v.werte![f.name]!, alsBeziehung = typeof f.errechnet === 'object' ? f.errechnet : null;
+    const w = v.werte![f.name]!, alsBeziehung = istBeziehungsfeld(f) ? f : null, ende = endeVon(f);
     const alle = alsBeziehung
-      ? beziehungen.filter((z) => z.werte.art === alsBeziehung.beziehung && String(z.werte.rolle ?? '') === (alsBeziehung.rolle ?? '') && z.werte.nach_art === f.ziel)
+      ? beziehungen.filter((z) => gehoertZumFeld(alsBeziehung, z.werte))
       : sonst.filter((z) => z.werte.eigenschaft === f.name);
     const eigene = alle.find((z) => z.werte.beleg === wahl.beleg && z.werte.zustand === zustand), objekt = alsBeziehung ? 'beziehung' : 'angabe';
     if (leer(w) || (f.art === 'ja_nein' && w === false && !eigene && !alle.length)) {
@@ -102,8 +103,8 @@ export function alsAussagen(m: ObjektModell, v: Vorlage, b: Bestand, wahl: Wahl)
       continue;
     }
     if (alsBeziehung) {
-      if (eigene) { if (eigene.werte.nach !== w) befehle.push({ objekt, art: 'aendern', objektId: eigene.id, werte: { nach: w } }); }
-      else befehle.push({ objekt, art: 'anlegen', objektId: b.neueKennung(), werte: { ...zusammenhang, von: v.objektId, von_art: m.name, art: alsBeziehung.beziehung, ...(alsBeziehung.rolle ? { rolle: alsBeziehung.rolle } : {}), nach: w, nach_art: f.ziel!, zustand, beleg: wahl.beleg } });
+      if (eigene) { if (eigene.werte[ende.spalte] !== w) befehle.push({ objekt, art: 'aendern', objektId: eigene.id, werte: { [ende.spalte]: w } }); }
+      else befehle.push({ objekt, art: 'anlegen', objektId: b.neueKennung(), werte: { ...zusammenhang, von: v.objektId, von_art: m.name, art: alsBeziehung.errechnet.beziehung, ...(alsBeziehung.errechnet.rolle ? { rolle: alsBeziehung.errechnet.rolle } : {}), [ende.spalte]: w, ...ende.mehr, zustand, beleg: wahl.beleg } });
       continue;
     }
     const wert = alsWert(f, w);

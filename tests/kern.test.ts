@@ -5224,6 +5224,8 @@ test('Gebäudewissen: aus den Umrissen rechnet die Datenbank, welche Wohnungen a
     const beziehung = (werte: Werte) => tun(db, leitung, { objekt: 'beziehung', art: 'anlegen', werte: { ...z, zustand: 'bestand', beleg: statik, ...werte } });
     await beziehung({ von: x, von_art: 'bauteil', art: 'traegt', nach: y, nach_art: 'bauteil' });
     await beziehung({ von: x, von_art: 'bauteil', art: 'grenzt_an', gegen: 'aussenluft' });
+    // das Feld „Grenzt an“ am Bauteil ist daraus errechnet, mit dem Beleg der Beziehung
+    assert.deepEqual((await db.query("select grenzt_an, _stand->'grenzt_an'->>'beleg' as beleg from o_bauteil where id = $1", [x])).rows, [{ grenzt_an: 'aussenluft', beleg: statik }]);
     await beziehung({ von: x, von_art: 'bauteil', art: 'gehoert_zu', nach: a, nach_art: 'zone' });
     await assert.rejects(beziehung({ von: x, von_art: 'bauteil', art: 'traegt' }), /braucht ihr anderes Ende/);
     await assert.rejects(beziehung({ von: x, von_art: 'bauteil', art: 'traegt', nach: y, nach_art: 'bauteil', gegen: 'erdreich' }), /nur bei „grenzt an“/);

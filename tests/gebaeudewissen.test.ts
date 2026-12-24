@@ -931,6 +931,7 @@ test('Dachausbau (24.12.2026): Heute ist das Dach kalt, geplant ist das Dachgesc
   // im Gebäudemodell: das Dach heute, das geplante mit seinen Schichten (Sparren als Gefach), Herstellen in KG 364 – kein Rückbau, kein Gerüst
   const q = { ...stoffquelle(k), baustoffId: (x: string) => (x === 'bs-holz_nadel' ? 'id-holz' : stoffquelle(k).baustoffId(x)) }, soll = sollAus('H', aus.d.bauteile, q, new Map(), aus.d.bestand);
   assert.deepEqual(soll.bauteile.filter((x) => /dach|decke/.test(x.kennung)).map((x) => [x.kennung, x.werte.zustand]), [['gw:decke_oben:bestand', 'bestand'], ['gw:dach:bestand', 'bestand'], ['gw:dach:ziel', '']]);
+  assert.deepEqual(soll.bauteile.filter((x) => /dach|decke|wand/.test(x.kennung)).map((x) => `${String(x.werte.art)} – ${String(x.werte.grenzt_an)}`).filter((x, n, l) => l.indexOf(x) === n).sort(), ['aussenwand – aussenluft', 'dach – aussenluft', 'decke – dachraum']);   // „grenzt an“ (24.12.2026)
   assert.deepEqual(soll.leistungen.filter((l) => l.werte.teil === 'dach').map((l) => [l.kennung, l.kg, l.werte.menge === Math.round(dach.flaeche * 100) / 100]), [['gw:dach:herstellen', '364', true]]);
   const ziel = soll.aufbauten.find((x) => x.kennung === 'gw:dach:ziel')!, zw = ziel.schichten.find((x) => x.kennung === 'zwischen')!.werte;
   assert.deepEqual([zw.dicke, zw.gefach_baustoff, zw.gefach_breite, zw.gefach_abstand, zw.gefach_flucht, zw.teile, ziel.werte.name], [16, 'id-holz', 8, 66.7, true, '[["S160",1]]', 'Dachgeschoss ausbauen: Dachschräge dämmen und bekleiden, 16 cm zwischen den Sparren']);
@@ -960,6 +961,7 @@ test('Untere Grenze der Hülle (24.12.2026): über dem unbeheizten Keller seine 
   // im Gebäudemodell: die Decke im Bestand und geplant, der Aufbau trägt den U-Wert; Dämmen ist KG 354, der Ausbau Rückbau
   const soll = sollAus('H', alt.bauteile, stoffquelle(k), new Map(), alt.bestand);
   assert.deepEqual(soll.bauteile.filter((x) => /kellerdecke/.test(x.kennung)).map((x) => [x.kennung, x.werte.art, x.werte.lage, x.aufbau]), [['gw:kellerdecke:bestand', 'decke', 'innen', 'gw:kellerdecke:bestand'], ['gw:kellerdecke:ziel', 'decke', 'innen', 'gw:kellerdecke:ziel']]);
+  assert.deepEqual([...new Set(soll.bauteile.filter((x) => /kellerdecke/.test(x.kennung)).map((x) => x.werte.grenzt_an))], ['keller']);
   assert.deepEqual(soll.leistungen.filter((x) => /kellerdecke/.test(x.kennung)).map((x) => [x.kennung, x.kg]), [['gw:kellerdecke:herstellen', '354'], ['gw:kellerdecke:rueckbau', '394']]);
   assert.deepEqual(soll.aufbauten.filter((x) => /kellerdecke/.test(x.kennung)).map((x) => [x.werte.name, x.werte.u_wert ?? null]), [['Kellerdecke im Bestand: Kappendecke · vorhandene Dämmung 4 cm', 0.55], ['Kellerdecke geplant: EPS WLS 035, 100 mm', 0.27], ['Kellerdecke: Dämmung ausbauen', null]]);
   // Schadstoff: Aus der Bauzeit folgt nur der Verdacht (die Kosten bleiben) – ein Befund ändert den Rückbau, ein ausgeräumter nicht
@@ -1177,6 +1179,14 @@ test('Eingabe von Hand wird Aussage: neu, Korrektur mit demselben Beleg ändert 
   assert.deepEqual([fremd.befehle, /bleibt der Wert/.test(fremd.hinweise[0]!)], [[], true]);
   // eine Verbindung ist eine Beziehung: „hat den Aufbau“
   assert.deepEqual(tun({ objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { aufbau: 'a1' } }).befehle.map((b) => [b.objekt, b.werte?.art, b.werte?.nach, b.werte?.nach_art, b.werte?.von_art]), [['beziehung', 'hat_aufbau', 'a1', 'aufbau', 'bauteil']]);
+  // „grenzt an“ ist eine Beziehung, deren anderes Ende außerhalb des Modells liegt (Konzept: „Diese Außenwand grenzt an die Außenluft“): neu, geändert, gelesen, entfernt
+  { const { beziehungenAlsAussagen, darstellung } = await import('../src/module/gebaeudewissen/darstellung');
+    const grenzt = (w: string) => tun({ objekt: 'bauteil', art: 'aendern', objektId: 'w1', werte: { grenzt_an: w } }).befehle.map((b) => [b.objekt, b.art, b.werte?.art, b.werte?.gegen, 'nach' in (b.werte ?? {})]);
+    assert.deepEqual(grenzt('aussenluft'), [['beziehung', 'anlegen', 'grenzt_an', 'aussenluft', false]]);
+    assert.deepEqual(grenzt('erdreich'), [['beziehung', 'aendern', undefined, 'erdreich', false]]);
+    const soll = darstellung(m, 'w1', beziehungenAlsAussagen(m, [...beziehungen.values()] as never[], new Map([['ort', { stufe: 'A', quelle: 'Ortstermin' } as never]])));
+    assert.deepEqual([soll.get('grenzt_an'), soll.get('aufbau')], [{ wert: 'erdreich', beleg: 'ort' }, { wert: 'a1', beleg: 'ort' }]);
+    assert.deepEqual(grenzt(''), [['beziehung', 'loeschen', undefined, undefined, false]]); }
   // auch die Pflicht-Verbindung ist eine Beziehung (Punkt 42): Der Raum entsteht ohne sein Geschoss im Feld, die Beziehung im selben Vorgang
   { const raum = gebaeudemodell.objekte.find((o) => o.name === 'raum')!;
     const r = alsAussagen(raum, { objekt: 'raum', art: 'anlegen', objektId: 'r1', werte: { projekt: 'p', version: 'v', name: 'Bad', geschoss: 'eg' } }, bestand, { beleg: 'ort', zustand: 'bestand' });

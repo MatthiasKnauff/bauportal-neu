@@ -14,6 +14,7 @@ import type { Werte } from '../kern/modell';
 import { codeAusText, kombis } from '../module/kataloge/allplan';
 import { ohneRaumLesen } from '../module/gebaeudemodell/grundriss';
 import { GENERATOR, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
+import { endeVon, gehoertZumFeld, istBeziehungsfeld } from '../module/gebaeudewissen/darstellung';
 import { MIT_GIBT_ES, alsWert } from '../module/gebaeudewissen/eingabe';
 import { GIBT_ES } from '../module/gebaeudewissen/aussagen';
 import { alleCodes, ausVorlage, optionText, vorlageLesen } from '../module/gebaeudemodell/baukasten';
@@ -164,11 +165,11 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       for (const f of m.felder) {
         const w = werte[f.name];
         if (!f.errechnet || f.errechnet === 'gibt_es' || w === undefined || w === null || w === '') continue;
-        if (typeof f.errechnet === 'object') {
-          const e = f.errechnet, alt = neuester(gesagtB.filter((z) => z.von === id && z.art === e.beziehung && String(z.rolle ?? '') === (e.rolle ?? '') && z.nach_art === f.ziel && z.zustand === wie.zustand));
-          if (alt?.nach === w) continue;
-          if (alt?.beleg === beleg) liste.push({ ...kopf(), objekt: 'beziehung', art: 'aendern', objektId: alt.id, werte: { nach: w } } as Befehl);
-          else liste.push({ ...kopf(), objekt: 'beziehung', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, von: id, von_art: objekt, art: e.beziehung, ...(e.rolle ? { rolle: e.rolle } : {}), nach: w, nach_art: f.ziel!, zustand: wie.zustand, beleg } } as Befehl);
+        if (istBeziehungsfeld(f)) {
+          const e = f.errechnet, ende = endeVon(f), alt = neuester(gesagtB.filter((z) => z.von === id && gehoertZumFeld(f, z) && z.zustand === wie.zustand));
+          if (alt?.[ende.spalte] === w) continue;
+          if (alt?.beleg === beleg) liste.push({ ...kopf(), objekt: 'beziehung', art: 'aendern', objektId: alt.id, werte: { [ende.spalte]: w } } as Befehl);
+          else liste.push({ ...kopf(), objekt: 'beziehung', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, von: id, von_art: objekt, art: e.beziehung, ...(e.rolle ? { rolle: e.rolle } : {}), [ende.spalte]: w, ...ende.mehr, zustand: wie.zustand, beleg } } as Befehl);
         } else {
           const wert = alsWert(f, w), alt = neuester(gesagtA.filter((z) => z.traeger === id && z.eigenschaft === f.name && z.zustand === wie.zustand));
           if (alt && ('zahl' in wert ? alt.zahl != null && Number(alt.zahl) === wert.zahl : (alt.wort ?? '') === wert.wort)) continue;

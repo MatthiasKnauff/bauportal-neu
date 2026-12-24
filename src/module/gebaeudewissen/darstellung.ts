@@ -26,15 +26,24 @@ export function feldwert(f: Feld, w: Wert): Feldwert | undefined {
   }
 }
 
+export type Beziehungsfeld = Feld & { errechnet: { beziehung: string; rolle?: string } };
+/** Ein Feld, dessen Wert eine Beziehung ist („gehört zu“, „hat den Aufbau“, „grenzt an“ …). */
+export const istBeziehungsfeld = (f: Feld): f is Beziehungsfeld => typeof f.errechnet === 'object';
+/** Das andere Ende der Beziehung, wie das Feld es zeigt: ein Baustein (Verweis: `nach`) – oder, bei „grenzt an“, was außerhalb des Modells
+ *  liegt (Auswahl: `gegen`, z. B. Außenluft). Die eine Stelle fürs Lesen und Schreiben. */
+export const endeVon = (f: Feld): { spalte: 'nach' | 'gegen'; mehr: Record<string, string> } => (f.art === 'verweis' ? { spalte: 'nach', mehr: { nach_art: f.ziel! } } : { spalte: 'gegen', mehr: {} });
+/** Meint diese Beziehung das Feld? (Art, Rolle und die Art ihres anderen Endes) */
+export const gehoertZumFeld = (f: Beziehungsfeld, w: Record<string, unknown>): boolean =>
+  f.errechnet.beziehung === w.art && (f.errechnet.rolle ?? '') === String(w.rolle ?? '') && String(w.nach_art ?? '') === (endeVon(f).mehr.nach_art ?? '');
 /** Beziehungen eines Bausteins als Aussagen über seine Verweisfelder: „Fenster sitzt in Wand W2“ ist die Aussage „wand = W2“ am Fenster. So
  *  gilt für Beziehungen dieselbe Regel wie für Werte (welche gilt, was offen ist, was die KI nur vorschlägt). */
 export function beziehungenAlsAussagen(m: ObjektModell, zeilen: { id: string; werte: Record<string, unknown> }[], belege: Map<string, BelegDaten>): Aussage[] {
-  const felder = m.felder.filter((f): f is Feld & { errechnet: { beziehung: string; rolle?: string } } => f.art === 'verweis' && typeof f.errechnet === 'object');
+  const felder = m.felder.filter(istBeziehungsfeld);
   return zeilen.flatMap(({ id, werte: w }): Aussage[] => {
     const beleg = belege.get(String(w.beleg ?? ''));
-    const f = felder.find((x) => x.errechnet.beziehung === w.art && (x.errechnet.rolle ?? '') === String(w.rolle ?? '') && x.ziel === w.nach_art);
-    if (!beleg || !f || typeof w.von !== 'string' || typeof w.nach !== 'string') return [];
-    return [{ id, element: w.von, eigenschaft: f.name, wert: w.nach, stufe: beleg.stufe, quelle: beleg.quelle, beleg: String(w.beleg), zustand: String(w.zustand) in ZUSTAENDE ? (w.zustand as Zustand) : 'bestand',
+    const f = felder.find((x) => gehoertZumFeld(x, w)), wert = f && w[endeVon(f).spalte];
+    if (!beleg || !f || typeof w.von !== 'string' || typeof wert !== 'string' || !wert) return [];
+    return [{ id, element: w.von, eigenschaft: f.name, wert, stufe: beleg.stufe, quelle: beleg.quelle, beleg: String(w.beleg), zustand: String(w.zustand) in ZUSTAENDE ? (w.zustand as Zustand) : 'bestand',
       ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(beleg.vonKi ? { vonKi: true } : {}), ...(beleg.loestAb ? { loestAb: beleg.loestAb } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
   });
 }

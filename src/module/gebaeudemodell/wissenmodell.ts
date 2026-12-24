@@ -111,7 +111,12 @@ export const angabe: ObjektModell = {
  *  „Wird ausgeführt durch“ (Leistung) und „versorgt“ (Anlage) kommen mit diesen Bausteinen. */
 export const BEZIEHUNGSARTEN = wahl(['gehoert_zu', 'gehört zu'], ['sitzt_in', 'sitzt in'], ['hat_aufbau', 'hat den Aufbau'], ['besteht_aus', 'besteht aus'], ['traegt', 'trägt'],
   ['ersetzt', 'wird ersetzt durch'], ['grenzt_an', 'grenzt an']);
-export const GEGEN = wahl(['', '–'], ['aussenluft', 'Außenluft'], ['erdreich', 'Erdreich'], ['unbeheizt', 'unbeheizter Bereich'], ['nachbar', 'Nachbargebäude']);
+export const GEGEN = wahl(['', '–'], ['aussenluft', 'Außenluft'], ['erdreich', 'Erdreich'], ['keller', 'unbeheizter Keller'], ['dachraum', 'unbeheizter Dachraum'], ['unbeheizt', 'anderer unbeheizter Bereich'], ['nachbar', 'Nachbargebäude']);
+/** Woran ein Bauteil je Bauteilart grenzen kann – die Auswahl im Feld „Grenzt an“ des Bauteils (Konzept: „Diese Außenwand grenzt an die Außenluft“). */
+const GRENZT_BEI: Record<string, string[]> = { aussenluft: ['aussenwand', 'decke', 'dach', 'fenster', 'tuer'], erdreich: ['aussenwand', 'bodenplatte'], keller: ['decke', 'innenwand', 'tuer'], dachraum: ['decke', 'innenwand', 'tuer'],
+  unbeheizt: ['aussenwand', 'innenwand', 'decke', 'bodenplatte', 'fenster', 'tuer'], nachbar: ['aussenwand', 'innenwand'] };
+export const GRENZT_AN: Feld = { name: 'grenzt_an', errechnet: { beziehung: 'grenzt_an' }, titel: 'Grenzt an', art: 'auswahl', gruppe: 'Bauteil', spalte: true, breite: 170, wenn: { art: [...new Set(Object.values(GRENZT_BEI).flat())] },
+  optionen: GEGEN.map((o) => (o.wert ? { ...o, wenn: { art: GRENZT_BEI[o.wert]! } } : { wert: '', titel: 'offen' })) };
 export const beziehung: ObjektModell = {
   ...basis, name: 'beziehung', titel: 'Beziehung', titelMehrzahl: 'Beziehungen', anzeigeFeld: 'art',
   felder: [
