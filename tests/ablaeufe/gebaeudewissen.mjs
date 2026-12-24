@@ -40,10 +40,10 @@ ok(/plausible Gebäude durchgerechnet/.test(t) && /Bauart der Außenwand klärt 
 ok(!/Außenwand schon gedämmt\? ändert an diesem Ergebnis nichts/.test(t), '„schon gedämmt?“ zählt – der Rückbau hängt daran');
 ok(/Der Anteil sagt, wie viel der Streuung des Ergebnisses im Mittel wegfällt/.test(t) && /Preisstreuung am Markt bleibt bis zur Vergabe/.test(t), 'Rückfragen: das Maß ist erklärt');
 ok(/nur Entwurf – noch nicht ausschreibungsreif/.test(t) && /WDVS EPS 032, 16 cm/.test(t) && /Genauigkeit B/.test(t), 'LV-Entwurf mit Schranke');
-ok(/Drempelhöhe klärt \d+ % der Unsicherheit/.test(t), 'Drempelhöhe offen: als Rückfrage mit Wirkung');
+ok(/Nachbarhäuser direkt angebaut klärt \d+ % der Unsicherheit/.test(t), 'Nachbarhäuser offen: als Rückfrage mit Wirkung (danach richtet sich die Außenwand)');
 const vorher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
 ok(/Dach dämmen – die beiden Wege im Vergleich/.test(t) && /von innen, zwischen den Sparren: rund [\d.]+ €/.test(t) && /von außen, auf den Sparren: rund [\d.]+ €/.test(t), 'Dach: beide Wege nebeneinander, bevor entschieden ist');
-await wahl('Außenwand schon gedämmt?', 'nein'); await wahl('Bauart der Außenwand', 'einschalig'); await wahl('Drempelhöhe', '1,00 m'); await wahl('Dach schon gedämmt?', 'nein');
+await wahl('Außenwand schon gedämmt?', 'nein'); await wahl('Bauart der Außenwand', 'einschalig'); await wahl('Drempelhöhe', '1,00 m'); await wahl('Nachbarhäuser direkt angebaut', 'keins – freistehend'); await wahl('Dach schon gedämmt?', 'nein');
 t = await text(); const nachher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
 ok(/Was sich ändert – Außenwand/.test(t) && /neu Dämmung EPS 032, 16 cm/.test(t) && /bleibt Außenputz Kalkzementputz 2 cm/.test(t) && /bleibt Mauerwerk [A-ZÄÖÜ][^·]* \d+(,\d)? cm/.test(t), 'Was sich ändert: die Dämmung ist neu, Außenputz und Mauerwerk (aus dem Katalog der Bestandsaufbauten) bleiben');
 // Stein und Dicke sind offen: für den Wärmeschutz die Rückfrage mit dem U-Wert je Antwort; für die Kosten der Dämmung zählt der Stein nicht
@@ -81,7 +81,7 @@ const meine = amHaus.filter((x) => !bibliothek.has(x.werte.beleg)), belege = all
 const stufe = (x) => alleBelege.find((b) => b.id === x.werte.beleg)?.werte.stufe;
 ok(annahmen.length > 20 && annahmen.every((x) => x.werte.gebaeude === hausId && !x.werte.traeger && ['C', 'D'].includes(stufe(x))) && annahmen.some((x) => x.werte.eigenschaft === 'bauart' && Number(x.werte.gewicht) > 0),
   `die Annahmen aus den Bibliotheken stehen als Aussagen am Gebäude, jede mit dem Beleg ihrer Bibliothek (${annahmen.length} Annahmen, ${bibliothek.size} Belege)`);
-ok(meine.length === 10 && meine.every((x) => x.werte.gebaeude === hausId && stufe(x)), `zehn Angaben am Gebäude gespeichert, jede mit ihrem Beleg (${meine.length})`);
+ok(meine.length === 11 && meine.every((x) => x.werte.gebaeude === hausId && stufe(x)), `elf Angaben am Gebäude gespeichert, jede mit ihrem Beleg (${meine.length})`);
 ok(belege.length < meine.length && new Set(belege.map((b) => [b.werte.quelle, b.werte.methode, b.werte.stufe].join('|'))).size === belege.length, `ein Beleg je Quelle – mehrere Angaben zeigen auf denselben (${belege.length} Belege)`);
 ok(meine.some((x) => x.werte.eigenschaft === 'bauart' && x.werte.wort === 'einschalig' && stufe(x) === 'A') && meine.some((x) => x.werte.eigenschaft === 'daemmung_cm' && Number(x.werte.zahl) === 16 && x.werte.zustand === 'ziel'), 'Bauart (A) und Ziel-Dämmung stehen als Angaben da');
 ok(meine.some((x) => x.werte.eigenschaft === 'wandbaustoff' && x.werte.wort === 'Kalksand-Lochstein' && stufe(x) === 'A') && meine.some((x) => x.werte.eigenschaft === 'dicke_cm' && Number(x.werte.zahl) === 24), 'Stein und Dicke stehen als Angaben da');

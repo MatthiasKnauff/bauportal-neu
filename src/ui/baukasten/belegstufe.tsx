@@ -17,6 +17,8 @@ export const beiBelegstufe = (f: typeof klick): void => { klick = f; };
 /** Stellschraube: ein Wert ohne Beleg, der trotzdem eine Stufe hat (Gebäudemodell: vom Programm nach eigenen Richtwerten geschätzt – D). */
 let ohne: ((z: Zeile, feld: string) => string | null) | null = null;
 export const beiOhneBeleg = (f: typeof ohne): void => { ohne = f; };
+/** Hat der Wert eine Stufe – aus einem Beleg oder ohne? */
+export const hatStufe = (z: Zeile, feld: string): boolean => !!z.beleg?.[feld] || !!ohne?.(z, feld);
 
 /** `beleg` (Stellschraube): die Kennung des Belegs, wenn der gezeigte Wert nicht der des Felds ist (z. B. der Wert eines anderen Zustands). */
 export function Belegstufe(p: { zeile: Zeile; feld: string; beleg?: string }) {

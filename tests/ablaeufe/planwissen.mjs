@@ -25,12 +25,12 @@ await wissen(); await wahl('Baujahr', '1969–1978'); await wahl('Neue Dämmung'
 const hinweis = async () => (await a.locator('.gw-masshinweis').innerText()).replace(/\s+/g, ' ');
 const teile = async () => { const o = await S(); return { b: o.bauteil.filter((x) => !x.geloescht && x.werte.version === v), z: o.beziehung.filter((x) => !x.geloescht && x.werte.version === v && x.werte.art === 'ersetzt'), g: o.geschoss.filter((x) => !x.geloescht && x.werte.version === v) }; };
 const bestand = (t) => t.b.filter((x) => /^gw:wand\..+:bestand$/.test(String(x.werte.kennung))).map((x) => x.werte.name).sort();
-ok(/sind aus Wohnfläche und Geschossen geschätzt/.test(await hinweis()) && bestand(await teile()).length === 3, 'ohne Plan: drei geschätzte Außenwände');
+ok(/folgen aus Wohnfläche, Geschossen und Nachbarhäusern – nach IWU/.test(await hinweis()) && bestand(await teile()).length === 3, 'ohne Plan: drei geschätzte Außenwände');
 // die Geschosse (24.12.2026): aus den Angaben geführt – in der Liste, im 3D, und jedes geführte Bauteil in seinem Geschoss
 const geschosse = async () => (await S()).geschoss.filter((x) => !x.geloescht && x.werte.version === v).sort((x, y) => x.werte.ebene - y.werte.ebene), geschaetzteGeschosse = await geschosse();
 ok(geschaetzteGeschosse.map((x) => `${x.werte.ebene} ${x.werte.name}`).join() === '-1 Keller,0 Erdgeschoss,1 1. Obergeschoss,2 2. Obergeschoss' && geschaetzteGeschosse.every((x) => String(x.werte.kennung).startsWith('gw:geschoss:')), 'ohne Plan: vier Geschosse aus den Angaben · ' + geschaetzteGeschosse.map((x) => x.werte.name).join());
 { await a.getByRole('tab', { name: 'Geschosse', exact: true }).click(); await a.waitForTimeout(600); const t = (await a.locator('.platz-mitte tbody').first().innerText()).replace(/\s+/g, ' ');
-  ok(/Keller/.test(t) && /Erdgeschoss/.test(t) && /2\. Obergeschoss/.test(t), 'die Liste „Geschosse“ zeigt sie · ' + t.slice(0, 200)); await a.screenshot({ path: '/tmp/pruef/wissen-geschosse.png' });
+  ok(/2,9 ?D 106,4 ?C/.test(t) && /Keller/.test(t) && /Erdgeschoss/.test(t) && /2\. Obergeschoss/.test(t), 'die Liste „Geschosse“ zeigt sie, die Fläche mit der Stufe des Verfahrens, die Höhe als eigener Richtwert · ' + t.slice(0, 200)); await a.screenshot({ path: '/tmp/pruef/wissen-geschosse.png' });
   await a.getByRole('tab', { name: /^3D/ }).first().click(); await a.waitForTimeout(1500); await a.screenshot({ path: '/tmp/pruef/wissen-3d.png' });
   ok(await a.locator('.platz-mitte canvas').count() > 0 && !/noch kein|Kein Plan/i.test(await a.locator('.platz-mitte').innerText()), '3D zeigt das Haus aus den Angaben'); }
 // offene Werte (Entscheidung 23.12.2026): Solange Bauart und Stein offen sind, steht am Bauteil der wahrscheinlichste Aufbau grau, mit Trefferchance;
