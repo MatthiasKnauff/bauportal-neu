@@ -4119,6 +4119,8 @@ button.belegstufe:hover { filter: brightness(1.15); }
 /* „Hinzufügen“ im Raum: Treffer nach Gruppe, darunter Menge, Zustand und Beleg */
 .rh-gruppe { margin: calc(12 * var(--px)) 0 calc(4 * var(--px)); font-size: calc(12 * var(--px)); letter-spacing: .04em; text-transform: uppercase; }
 .rh-liste { max-height: calc(170 * var(--px)); }
+.rh-liste .bk-vorlage { grid-template-columns: calc(150 * var(--px)) 1fr auto; }   /* hier stehen auch Positionen – ihre Nummern sind länger als die der Vorlagen */
+.rh-hinweis { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--px)); margin: calc(8 * var(--px)) 0; }
 .rh-felder { display: flex; flex-wrap: wrap; gap: calc(16 * var(--px)); align-items: flex-end; }
 .rh-feld { display: grid; gap: calc(4 * var(--px)); }
 .rh-feld > span:first-child { font-size: calc(12.5 * var(--px)); color: var(--text-still); }

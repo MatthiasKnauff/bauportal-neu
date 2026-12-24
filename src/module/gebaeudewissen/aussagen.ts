@@ -53,6 +53,7 @@ export interface Aussage {
  *  Häufigkeiten (sie gelten unter der Bedingung) und die Rechnung (steht fest, dass nicht gedämmt ist, braucht die Dämmstärke keine Aussage). */
 export const NUR_WENN: Record<string, { eigenschaft: string; wert: Wert; sonst: Wert }> = {
   daemmung_cm: { eigenschaft: 'gedaemmt', wert: 'ja', sonst: 0 }, ogd_daemmung_cm: { eigenschaft: 'ogd_gedaemmt', wert: 'ja', sonst: 0 }, dach_daemmung_cm: { eigenschaft: 'dach_gedaemmt', wert: 'ja', sonst: 0 },
+  kd_daemmung_cm: { eigenschaft: 'kd_gedaemmt', wert: 'ja', sonst: 0 },
 };
 
 export interface Geltung {
@@ -119,23 +120,6 @@ export function offene(alle: Aussage[], zustand: Zustand): { element: string; ei
     if (gesehen.has(k)) continue; gesehen.add(k);
     const g = geltung(alle, a.element, a.eigenschaft, zustand);
     if (g.offen) aus.push({ element: a.element, eigenschaft: a.eigenschaft, offen: g.offen, moeglich: g.moeglich });
-  }
-  return aus;
-}
-
-/** Prüffall: Eine Annahme mit Häufigkeiten wurde durch einen Beleg (A oder B) abgelöst – welches Gewicht hatte der wahre Wert?
- *  Über viele Fälle zeigt sich, ob die Häufigkeiten stimmen (wer oft „10 %“ sagt und in der Hälfte der Fälle trifft, liegt falsch). */
-export function prueffaelle(alle: Aussage[], zustand: Zustand = 'bestand'): { element: string; eigenschaft: string; wahr: Wert; gewicht: number; quelle: string }[] {
-  const aus: { element: string; eigenschaft: string; wahr: Wert; gewicht: number; quelle: string }[] = [], gesehen = new Set<string>();
-  for (const a of alle) {
-    const k = schluessel(a.element, a.eigenschaft, zustand);
-    if (gesehen.has(k) || a.zustand !== zustand) continue; gesehen.add(k);
-    const g = geltung(alle, a.element, a.eigenschaft, zustand);
-    if (!g.gilt || RANG[g.gilt.stufe] > 1) continue;
-    const annahmen = g.ueberholt.filter((u) => u.gewicht != null);
-    if (!annahmen.length) continue;
-    const treffer = annahmen.find((u) => String(u.wert) === String(g.gilt!.wert));
-    aus.push({ element: a.element, eigenschaft: a.eigenschaft, wahr: g.gilt.wert, gewicht: treffer?.gewicht ?? 0, quelle: annahmen[0]!.quelle });
   }
   return aus;
 }

@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Werte } from '../src/kern/modell';
-import { aussagenAusZeilen, belegeAusZeilen, BIBLIOTHEK, ERBT_VON, geltung, offene, prueffaelle, sonstText, traegerVon, wennText, ZUSTAENDE, type Aussage, type BelegDaten, type Zustand } from '../src/module/gebaeudewissen/aussagen';
+import { aussagenAusZeilen, belegeAusZeilen, BIBLIOTHEK, ERBT_VON, geltung, offene, sonstText, traegerVon, wennText, ZUSTAENDE, type Aussage, type BelegDaten, type Zustand } from '../src/module/gebaeudewissen/aussagen';
 import { ZUSTANDSWAHL } from '../src/module/gebaeudemodell/wissenmodell';
 import { BAUALTER, bauzeit, regionAus, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { Netz } from '../src/module/gebaeudewissen/netz';
+import { getroffen, prueffaelle } from '../src/module/gebaeudewissen/pruefung';
 import { alsOffen, band, loese, rueckfragen, varianten, varianz, type OffeneEigenschaft } from '../src/module/gebaeudewissen/varianten';
 import { GEWERK, streuungPosition } from '../src/module/gebaeudewissen/preisstreuung';
 import { dach } from '../src/module/gebaeudewissen/dach';
@@ -15,7 +16,7 @@ import { ausVorlage, vorlageLesen, type VorlageDaten } from '../src/module/gebae
 import { rueckbauAus } from '../src/module/gebaeudewissen/vergleich';
 import { sollAus, type Soll } from '../src/module/gebaeudewissen/generator';
 import { BANK_SCHMAL, GERUEST, VORLAGE_WDVS, annahmeWerte, annahmenAus, eigeneZeilen, hausAus, katalogAus, positionsnummern, type Haus, type KatPos } from '../src/module/gebaeudewissen/haus';
-import { fensterReich, reich, stoff, vorlageFenster, vorlageFensterausbau, vorlageRueckbau, vorlageSchraege, vorlageWdvs } from './wissendaten';
+import { fensterReich, reich, stoff, untenReich, vorlageDaemmungAb, vorlageFenster, vorlageFensterausbau, vorlageKeller, vorlageRueckbau, vorlageSchraege, vorlageWdvs } from './wissendaten';
 
 /** Der Rechenkern rechnet nur mit den Aussagen, die er bekommt. Was in der Bauzeit üblich war (Katalog „Bestandsaufbauten“), steht im
  *  Programm als gespeicherte Annahme am Gebäude; in diesen Tests des Rechenkerns kommt es als Aussage an der Hülle dazu. */
@@ -131,10 +132,17 @@ test('Häufigkeiten: 1975 in NRW eher zweischalig, mit rund 27 % schon gedämmt;
   assert.match(vorwissenFenster('f', 1985)[0]!.quelle, /eigene Rechnung/);
 });
 
-test('Prüffall: wird eine Annahme durch einen Beleg abgelöst, steht fest, welches Gewicht der wahre Wert hatte', () => {
-  const alle = [...vorwissenAussenwand('h', 1975, 'nord'), a('m', 'h', 'bauart', 'einschalig', 'A', { quelle: 'Bauteilöffnung' })];
-  const p = prueffaelle(alle);
-  assert.equal(p.length, 1); assert.equal(p[0]!.wahr, 'einschalig'); assert.ok(Math.abs(p[0]!.gewicht - 0.374 / 0.999) < 0.001);
+test('Prüffälle: Was festgestellt ist, steht neben dem, was angenommen war – wie wahrscheinlich es schien, ob eine Zahl in der Spanne lag, um wie viel eine Schätzung danebenlag', () => {
+  const annahmen = [...vorwissenAussenwand('h', 1975, 'nord'), a('n0', 'h', 'dachneigung', 35, 'D'), a('f0', 'w', 'flaeche_m2', 81, 'C')];
+  const p = prueffaelle([a('m', 'h', 'bauart', 'einschalig', 'A'), a('g', 'h', 'gedaemmt', 'ja', 'A'), a('d', 'h', 'daemmung_cm', 8, 'A'), a('n', 'h', 'dachneigung', 45, 'A'), a('f', 'w', 'flaeche_m2', 90, 'B'), a('z', 'h', 'daemmung_cm', 20, 'A', { zustand: 'ziel' })], annahmen);
+  const von = (e: string) => p.find((x) => x.eigenschaft === e)!;
+  assert.equal(p.length, 5, 'je belegter Eigenschaft ein Fall – was geplant ist, ist keiner');
+  assert.ok(Math.abs(von('bauart').wort!.chance - 0.374 / 0.999) < 0.001 && von('bauart').wort!.erwartet === 'zweischalig' && getroffen(von('bauart')) === false);
+  assert.ok(von('gedaemmt').wort!.erwartet === 'nein' && von('daemmung_cm').zahl!.drin && getroffen(von('daemmung_cm')) === true);
+  assert.deepEqual([von('dachneigung').schaetzung!.wert, Math.round(von('dachneigung').schaetzung!.abweichung * 100), Math.round(von('flaeche_m2').schaetzung!.abweichung * 100), getroffen(von('flaeche_m2'))], [35, -22, -10, null]);
+  // die Dämmstärke gibt es nur bei gedämmter Wand: Ist dazu nichts belegt, lässt sich nicht sagen, wie wahrscheinlich sie war
+  assert.deepEqual(prueffaelle([a('d', 'h', 'daemmung_cm', 8, 'A')], annahmen), []);
+  assert.deepEqual(prueffaelle([a('m', 'h', 'bauart', 'einschalig', 'C')], annahmen), [], 'eine Annahme belegt keine andere');
 });
 
 test('Netz: nur was an der geänderten Aussage hängt, rechnet neu; jede Zahl kennt ihre Herkunft', () => {
@@ -637,18 +645,18 @@ test('Merker: Was sich nicht geändert hat, wird nicht neu gerechnet – eine An
   const k = katalogGanz('1958–1968'), { el, grund } = ganzesHaus(2, 1963), m = merker(), ziel = belegt('z', 'h', 'daemmung_cm', 16, 'ziel');
   const lauf = (mehr: Aussage[], wahl: Record<string, string> = {}, mit = true) => rechne(el, [...grund, ...mehr], k, wahl, 'kosten', 256, mit ? m : undefined);
   const gleich = (mehr: Aussage[], wahl: Record<string, string> = {}) => assert.equal(alles(lauf(mehr, wahl)), alles(lauf(mehr, wahl, false)));
-  gleich([ziel]); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 1, fenster: 0 });
+  gleich([ziel]); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 1, fenster: 0, unten: 0 });
   // derselbe Stand noch einmal: nichts wird gerechnet – auch die Lücken des Katalogs (Holzbau, Platte, Sonstiges fehlen hier) stehen wieder da
-  const wieder = lauf([ziel]); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 1, fenster: 0 }); assert.ok(wieder.luecken.length > 0 && wieder.luecken.every((l) => /Bestandsaufbauten/.test(l)));
+  const wieder = lauf([ziel]); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 1, fenster: 0, unten: 0 }); assert.ok(wieder.luecken.length > 0 && wieder.luecken.every((l) => /Bestandsaufbauten/.test(l)));
   // eine Antwort zum Dach: Wände und Decke bleiben stehen
   const dachAntwort = [ziel, belegt('dg', 'h', 'dach_gedaemmt', 'ja'), belegt('dd', 'h', 'dach_daemmung_cm', 10)];
-  gleich(dachAntwort); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 2, fenster: 0 });
+  gleich(dachAntwort); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 2, fenster: 0, unten: 0 });
   // die Wege fürs Dach nebeneinander (über „wahl“): Jeder rechnet nur das Dach
   for (const wie of ['innen', 'aussen']) gleich(dachAntwort, { 'h.ziel_dach_verfahren': wie });
-  assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 4, fenster: 0 });
+  assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 4, fenster: 0, unten: 0 });
   // dieselben Wege in einem Aufruf: Der Rechenkern stellt sie selbst nebeneinander – hier kommt alles aus dem Merker
   const wege = lauf(dachAntwort).wege('h.ziel_dach_verfahren', ['keine', 'innen', 'aussen']);
-  assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 4, fenster: 0 });
+  assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 4, fenster: 0, unten: 0 });
   for (const w of wege) { const voll = lauf(dachAntwort, { 'h.ziel_dach_verfahren': String(w.wert) }, false); assert.deepEqual([w.kosten, w.kostenMarkt, w.tage, w.uDachZiel, w.uZiel, w.uDeckeZiel], [voll.kosten, voll.kostenMarkt, voll.tage, voll.uDachZiel, voll.uZiel, voll.uDeckeZiel]); }
   assert.ok(wege[2]!.kosten!.mitte > wege[1]!.kosten!.mitte && wege[1]!.kosten!.mitte > wege[0]!.kosten!.mitte);
   // ohne Merker rechnet derselbe Aufruf die Wege selbst – mit demselben Ergebnis
@@ -656,15 +664,15 @@ test('Merker: Was sich nicht geändert hat, wird nicht neu gerechnet – eine An
   // für eine unbekannte Tatsache des Bestands gibt es keine Wege – dafür stehen die Rückfragen mit dem, was jede Antwort bedeutet
   assert.deepEqual(lauf(dachAntwort).wege('h.bauart', ['einschalig']), []);
   // eine Antwort zur Wand: nur die Wände
-  gleich([...dachAntwort, belegt('ba', 'h', 'bauart', 'einschalig')]); assert.deepEqual(m.gerechnet, { wand: 2, decke: 1, dach: 4, fenster: 0 });
+  gleich([...dachAntwort, belegt('ba', 'h', 'bauart', 'einschalig')]); assert.deepEqual(m.gerechnet, { wand: 2, decke: 1, dach: 4, fenster: 0, unten: 0 });
   // zurück auf den Stand davor: Der ist noch gemerkt
-  gleich(dachAntwort); assert.deepEqual(m.gerechnet, { wand: 2, decke: 1, dach: 4, fenster: 0 });
+  gleich(dachAntwort); assert.deepEqual(m.gerechnet, { wand: 2, decke: 1, dach: 4, fenster: 0, unten: 0 });
   // eine Antwort zur Decke: nur die Decke
-  gleich([...dachAntwort, belegt('og', 'h', 'ogd_gedaemmt', 'nein')]); assert.deepEqual(m.gerechnet, { wand: 2, decke: 2, dach: 4, fenster: 0 });
+  gleich([...dachAntwort, belegt('og', 'h', 'ogd_gedaemmt', 'nein')]); assert.deepEqual(m.gerechnet, { wand: 2, decke: 2, dach: 4, fenster: 0, unten: 0 });
   // ein anderer Katalog: alles neu – und was dort fehlt (die Position für den Altputz), wird auch aus dem Merker heraus wieder gemeldet
   const ohneAlt: Katalog = { ...k, preis: (code) => (code === 'ALT' ? null : k.preis(code)) };
   const erster = rechne(el, [...grund, ziel], ohneAlt, {}, 'kosten', 256, m), zweiter = rechne(el, [...grund, ziel], ohneAlt, {}, 'kosten', 256, m);
-  assert.deepEqual(m.gerechnet, { wand: 3, decke: 3, dach: 5, fenster: 0 }); assert.deepEqual(erster.ohnePreis, ['ALT']); assert.equal(alles(zweiter), alles(erster));
+  assert.deepEqual(m.gerechnet, { wand: 3, decke: 3, dach: 5, fenster: 0, unten: 0 }); assert.deepEqual(erster.ohnePreis, ['ALT']); assert.equal(alles(zweiter), alles(erster));
 });
 
 test('Tempo, ganzes Haus wie in der Ansicht: 16 Wände, Dachgeschoss, Dach und Decke, alles offen – ein Klick mit den drei Wegen fürs Dach bleibt deutlich unter 50 ms', () => {
@@ -872,6 +880,32 @@ test('Dachausbau (24.12.2026): Heute ist das Dach kalt, geplant ist das Dachgesc
   assert.ok(Math.abs(kostenDerZeilen(soll, k, aus.d) - aus.d.wahrscheinlichste!.kosten.mittel) < 1);
   // unter einem Flachdach gibt es nichts auszubauen
   assert.equal(arten(rech(g, a('o', 'dach_oben', 'kalt'), a('f', 'dachform', 'flach'), a('z', 'dach_oben', 'ausgebaut', 'ziel')).h), 'decke_oben');
+});
+
+test('Untere Grenze der Hülle (24.12.2026): über dem unbeheizten Keller seine Decke, ohne Keller der Boden – mit amtlichem Pauschalwert; gedämmt wird von unten, eine alte Dämmung geht vorher', () => {
+  const zeit = bauzeit('1949–1957')!, k0 = katalogGanz('1949–1957'), k: Katalog = { ...k0, bestand: { ...k0.bestand, unten: { kellerdecke: bestandLesen(untenReich.kellerdecke, zeit), boden: bestandLesen(untenReich.boden, zeit) } },
+    vorlagen: { ...k0.vorlagen, kellerdecke: vorlageKeller, daemmungRueckbau: vorlageDaemmungAb }, preis: (code) => (/^(KD|ADAE)/.test(code) ? PD(code, code === 'ADAE' ? 8 : 34) : k0.preis(code)) };
+  const g: Werte = { wohnflaeche: 180, geschosszahl: 2, keller: 'gemauert', nutzung: 'efh' }, a = (eigenschaft: string, w: string | number, zustand = 'bestand') => ({ id: `${eigenschaft}${zustand}`, werte: { gebaeude: 'H', eigenschaft, ...(typeof w === 'number' ? { zahl: w } : { wort: w }), zustand, beleg: 'b' } as Werte });
+  const rech = (geb: Werte, ...mehr: { id: string; werte: Werte }[]) => { const belege = belegeAusZeilen([{ id: 'b', werte: { stufe: 'A', quelle: 'Ortstermin', methode: 'gemessen' } }]), zeilen = [a('baujahr', '1949–1957'), ...mehr]; annahmenSpeichern(geb, 'H', zeilen, belege, k.bestand);
+    const h = hausAus(geb, 'H', zeilen, belege, k.bestand)!; assert.deepEqual(h.fehlend, []); return { h, d: durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256) }; };
+  const unten = (h: Haus) => h.elemente.filter((e) => e.art === 'kellerdecke' || e.art === 'boden').map((e) => e.art).join();
+  // ob der Keller beheizt ist, steht nicht da: keine Grenze nach unten – gesagt werden kann es hier oder am Gebäude (Kellernutzung)
+  assert.deepEqual([unten(rech(g).h), unten(rech({ ...g, kellernutzung: 'nutz' }).h), unten(rech({ ...g, kellernutzung: 'wohn' }).h), unten(rech({ ...g, keller: 'ohne' }).h), unten(rech(g, a('unter_eg', 'keller_kalt')).h)], ['', 'kellerdecke', '', 'boden', 'kellerdecke']);
+  const boden = rech({ ...g, keller: 'ohne' }).d; assert.deepEqual([boden.uUntenBestand!.von, boden.uUntenBestand!.bis, boden.uUntenZiel!.mitte], [1.6, 1.6, 1.6]);
+  // alles offen: zwei übliche Decken, zu 18,6 % schon gedämmt – die Spanne reicht über beide
+  const kalt = a('unter_eg', 'keller_kalt'), offen = rech(g, kalt).d;
+  assert.ok(offen.uUntenBestand!.von < 1.2 && offen.uUntenBestand!.bis === 1.6 && ['kellerdecke', 'kd_gedaemmt'].every((e) => offen.offen.some((o) => o.name === `H.${e}`)) && offen.bestand.unten!.moeglich.length > 2);
+  // festgestellt und gedämmt: U aus dem Pauschalwert mit der neuen Dämmung, eine Position je m² Decke, kein Rückbau
+  const neu = [kalt, a('kellerdecke', 'Ziegel'), a('kellerdecke_daemmung', 'EPS 100', 'ziel')], fest = rech(g, ...neu, a('kd_gedaemmt', 'nein')).d, codes = (d: Durchstich) => d.wahrscheinlichste!.teile.filter((t) => t.art === 'keller').map((t) => t.preis.code);
+  assert.ok(Math.abs(fest.uUntenZiel!.mitte - 1 / (1 / 1.2 + 0.1 / 0.035)) < 1e-9); assert.deepEqual(codes(fest), ['KD100']);
+  const alt = rech(g, ...neu, a('kd_gedaemmt', 'ja'), a('kd_daemmung_cm', 4)).d;
+  assert.deepEqual([codes(alt), alt.uUntenZiel!.mitte === fest.uUntenZiel!.mitte, Math.round(alt.uUntenBestand!.mitte * 1000)], [['ADAE', 'KD100'], true, Math.round(1000 / (1 / 1.2 + 1))]);
+  // im Gebäudemodell: die Decke im Bestand und geplant, der Aufbau trägt den U-Wert; Dämmen ist KG 354, der Ausbau Rückbau
+  const soll = sollAus('H', alt.bauteile, stoffquelle(k), new Map(), alt.bestand);
+  assert.deepEqual(soll.bauteile.filter((x) => /kellerdecke/.test(x.kennung)).map((x) => [x.kennung, x.werte.art, x.werte.lage, x.aufbau]), [['gw:kellerdecke:bestand', 'decke', 'innen', 'gw:kellerdecke:bestand'], ['gw:kellerdecke:ziel', 'decke', 'innen', 'gw:kellerdecke:ziel']]);
+  assert.deepEqual(soll.leistungen.filter((x) => /kellerdecke/.test(x.kennung)).map((x) => [x.kennung, x.kg]), [['gw:kellerdecke:herstellen', '354'], ['gw:kellerdecke:rueckbau', '394']]);
+  assert.deepEqual(soll.aufbauten.filter((x) => /kellerdecke/.test(x.kennung)).map((x) => [x.werte.name, x.werte.u_wert ?? null]), [['Kellerdecke im Bestand: Kappendecke · vorhandene Dämmung 4 cm', 0.55], ['Kellerdecke geplant: EPS WLS 035, 100 mm', 0.27], ['Kellerdecke: Dämmung ausbauen', null]]);
+  assert.ok(Math.abs(kostenDerZeilen(soll, k, alt) - alt.wahrscheinlichste!.kosten.mittel) < 1);
 });
 
 test('Offene Werte (Entscheidung 23.12.2026): Der Aufbau der Wand im Bestand trägt seine Möglichkeiten mit Trefferchance, die Spanne der Wandstärke und den schwächsten Beleg; steht alles fest, ist nichts offen', async () => {

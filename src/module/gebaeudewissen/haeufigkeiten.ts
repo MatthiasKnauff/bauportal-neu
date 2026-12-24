@@ -101,6 +101,21 @@ export function vorwissenDach(element: string, baujahr: number): Aussage[] {
   return [...verteilt(element, 'dach_gedaemmt', [['ja', k.dach], ['nein', 100 - k.dach]]), ...verteilt(element, 'dach_daemmung_cm', dickeDach(baujahr))];
 }
 
+/** Dämmstoffdicke bei Fußboden und Kellerdecke, wenn gedämmt: Klassenmitte in cm → % je Baualter (Abbildung 14, S. 68; die Balken im PDF ausgemessen –
+ *  die Mittelwerte daraus treffen Tabelle 38: 7,1 · 8,7 · 13,3 cm; für die letzte Klasse „ab 18 cm“ sind 22 cm angesetzt). */
+const DICKE_UNTEN: { bis: number; anteile: [number, number][] }[] = [
+  { bis: 1978, anteile: [[1.5, 8.1], [4, 38.0], [7.5, 29.6], [11.5, 17.3], [15.5, 4.1], [22, 2.8]] },
+  { bis: 2009, anteile: [[1.5, 4.2], [4, 25.9], [7.5, 30.8], [11.5, 26.3], [15.5, 7.6], [22, 5.0]] },
+  { bis: 9999, anteile: [[1.5, 0.4], [4, 4.1], [7.5, 14.8], [11.5, 42.4], [15.5, 19.5], [22, 18.6]] },
+];
+/** Vorwissen zur Decke über dem unbeheizten Keller: ob nachträglich gedämmt (Tabelle 18) und wenn ja wie dick. */
+export function vorwissenKellerdecke(element: string, baujahr: number): Aussage[] {
+  const k = KLASSEN.find((x) => baujahr <= x.bis)!;
+  return [...verteilt(element, 'kd_gedaemmt', [['ja', k.boden], ['nein', 100 - k.boden]]), ...verteilt(element, 'kd_daemmung_cm', DICKE_UNTEN.find((x) => baujahr <= x.bis)!.anteile)];
+}
+/** Wie oft es einen Keller gibt und wie er beheizt ist (Tabelle 30, S. 58; Anteile der Wohngebäude in %) – wie beim Dachgeschoss nur als Auskunft neben der Frage. */
+export const KELLER = { altbau: { ohne: 11.4, unbeheizt: 52.1, teilbeheizt: 30.4, vollbeheizt: 6.1 }, alle: { ohne: 18.6, unbeheizt: 38.9, teilbeheizt: 33.3, vollbeheizt: 9.3 } } as const;
+
 /** Drempelhöhe (Rohbau, in m) nach Bauepoche – Spannen aus der Übersicht, die Matthias am 22.12.2026 beigesteuert hat. Eine Statistik
  *  ist das nicht: innerhalb der Spanne gelten unteres Ende, Mitte und oberes Ende als gleich wahrscheinlich. Im fertigen Zustand
  *  gehen durch den Fußbodenaufbau noch etwa 15 bis 20 cm ab; für die Wandfläche zählt das Rohbaumaß. */

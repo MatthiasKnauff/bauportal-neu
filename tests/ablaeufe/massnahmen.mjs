@@ -47,7 +47,8 @@ const text = async (l) => (await l.locator('tr.nr-zeile').allInnerTexts()).map((
 // 2) „Leistung“: Arbeit ohne Bauteil an der Maßnahme – entsteht mit Beziehung und Aussage
 await m.getByRole('button', { name: 'Badsanierung', exact: true }).click();
 await a.locator('.menueleiste').getByRole('button', { name: 'Leistung', exact: true }).click();
-{ const f = a.getByRole('dialog').last(); await f.waitFor();
+{ await a.getByRole('dialog', { name: 'Leistung · Badsanierung' }).getByRole('button', { name: 'ohne Position eintragen …' }).click();   // gesucht wird im Baukasten und in den Positionen – hier von Hand
+  const f = a.getByRole('dialog').last(); await f.waitFor();
   await f.getByLabel('Bezeichnung').fill('Schlitze stemmen'); await f.getByLabel('Menge', { exact: true }).fill('12');
   await f.getByRole('button', { name: 'Anlegen', exact: true }).click(); await a.waitForTimeout(900);
   const t = await text(m); ok(t.some((x) => /^Schlitze stemmen – ?A? 12 /.test(x)), 'Leistung „Schlitze stemmen“ steht unter der Maßnahme, Menge 12 mit Belegstufe · ' + t.join(' | '));

@@ -16,7 +16,7 @@ export interface Daten {
   baustoff: (id: unknown) => Werte | undefined;
   modellFlaeche: (aufbau: string) => number | null; // Summe der Bauteile des Modells mit diesem Aufbau (m²)
   aufbauName: (aufbau: string) => string;
-  aufbauU: (aufbau: string) => number | null;       // Fenster, Tür: der U-Wert, den der Aufbau im Modell trägt
+  aufbauU: (aufbau: string) => number | null;       // der U-Wert, den der Aufbau im Modell trägt: Fenster, Tür – und wo die Schichten nicht alle bekannt sind (Kellerdecke, Boden im Bestand)
 }
 export interface Zeile {
   id: string; kurz: string; name: string; typ: string; typTitel: string; massnahme?: Massnahme; flaeche: number | null; flaecheAusModell: boolean;
@@ -36,7 +36,7 @@ export function zeilen(n: Werte | undefined, d: Daten): Zeile[] {
     const modell = !ohne && aufbau ? rechenmodell(typ, d.schichten(aufbau), d.baustoff) : null;
     const offen = modell ? fehlt(modell) : [], rechnet = !!modell && modell.schichten.length > 0 && !offen.length;
     const r = rechnet ? berechne(modell!) : null;
-    const u = ohne ? zahlOderNull(w.uw) ?? (aufbau ? d.aufbauU(aufbau) : null) : r ? r.u.u : null;
+    const u = (ohne ? zahlOderNull(w.uw) : null) ?? (aufbau ? d.aufbauU(aufbau) : null) ?? (r ? r.u.u : null);
     const umax = hoechstwert({ typ, massnahme: String(w.massnahme ?? ''), zone: String(w.zone ?? '') }, g.soll, g.zone);
     const eigen = zahlOderNull(w.flaeche), ausModell = eigen == null && !!aufbau ? d.modellFlaeche(aufbau) : null;
     return { id: b.id, kurz: String(w.kurz ?? ''), name: String(w.name || typTitel(typ)), typ, typTitel: typTitel(typ), massnahme: massnahmen(typ).find((m) => m.nr === w.massnahme),

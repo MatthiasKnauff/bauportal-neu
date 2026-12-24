@@ -9,8 +9,8 @@ import { alleCodes, vorlageLesen, type VorlageDaten } from '../gebaeudemodell/ba
 import { schaetzen } from '../gebaeudemodell/schaetzung';
 import type { Stoff } from '../waermeschutz/physik';
 import { BIBLIOTHEK, aussagenAusZeilen, schwaechster, sonstText, wennText, type Aussage, type BelegDaten, type Stufe } from './aussagen';
-import { bestandLesen, vorwissenBestand, type Bestandsbauart, type Bestandsbibliothek } from './bestand';
-import { QUELLE, QUELLE_FENSTER_1979, bauzeit, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenObersteDecke, type Bauzeit, type Region } from './haeufigkeiten';
+import { bestandLesen, vorwissenBauteil, vorwissenBestand, type Bestandsbauart, type Bestandsbibliothek } from './bestand';
+import { QUELLE, QUELLE_FENSTER_1979, bauzeit, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenKellerdecke, vorwissenObersteDecke, type Bauzeit, type Region } from './haeufigkeiten';
 import { dach, type Dachform } from './dach';
 import { STOFFE } from './stoffe';
 import { FLAECHE, type Element, type Katalog, type Preis } from './wand';
@@ -24,8 +24,10 @@ export const VORLAGE_WDVS = '335.01', VORLAGE_RUECKBAU = '394.07';   // „WDVS 
 export const VORLAGE_FENSTER = '334.15', VORLAGE_FENSTERAUSBAU = '394.14';
 // … das Dach von innen aus „Dachausbau Schräge kompakt“: Dämmung zwischen den Sparren, Dampfbremse, Unterkonstruktion und Bekleidung in einer Position
 export const VORLAGE_DACHSCHRAEGE = '364.03';
+// … die Kellerdecke von unten aus „Kellerdeckendämmung“, eine vorhandene Dämmung geht nach „Dämmung ausbauen“
+export const VORLAGE_KELLERDECKE = '354.07', VORLAGE_DAEMMUNG_AB = '394.16';
 /** Alle Vorlagen, mit denen gerechnet wird – Ansicht und Server lesen genau diese. */
-export const VORLAGEN = [VORLAGE_WDVS, VORLAGE_RUECKBAU, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_DACHSCHRAEGE];
+export const VORLAGEN = [VORLAGE_WDVS, VORLAGE_RUECKBAU, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_DACHSCHRAEGE, VORLAGE_KELLERDECKE, VORLAGE_DAEMMUNG_AB];
 // Dach, was nicht aus der Vorlage kommt: von innen der Rückbau der alten Bekleidung mit Dämmung; von außen Dachfang, Rückbau Deckung,
 // Aufsparrendämmung PIR 140 mm, Konterlattung, Lattung, Tonziegel – jeweils die Positionen „Bestand“ für mittlere Neigung
 export const DACH_INNEN = { rueckbau: '039.06.004.01003' };
@@ -41,8 +43,8 @@ export const VARIANTEN = 256;
 /** Eine Position der Baudaten mit ihrem Zeitansatz. */
 export type KatPos = Preis & { stunden: number; genauigkeit: string };
 export type Vorlagen = Katalog['vorlagen'];
-/** Die Bestandsaufbauten des Katalogs, wie sie dort stehen: Außenwände je Bauart, Fenster je Verglasung. */
-export interface Bestandsvorlagen { wand: Record<string, VorlageDaten>; fenster?: Record<string, VorlageDaten> }
+/** Die Bestandsaufbauten des Katalogs, wie sie dort stehen: Außenwände je Bauart, Fenster je Verglasung, Kellerdecke und Boden. */
+export interface Bestandsvorlagen { wand: Record<string, VorlageDaten>; fenster?: Record<string, VorlageDaten>; unten?: Record<string, VorlageDaten> }
 /** Was aus den Katalogen gebraucht wird: Positionen nach Nummer, die Vorlagen des Baukastens, die Bestandsaufbauten, die Baustoffe nach Kennung. */
 export interface Katalogdaten { positionen: Map<string, KatPos>; vorlagen: Vorlagen | null; bestand: Bestandsvorlagen; baustoffe: Record<string, Stoff> }
 
@@ -55,7 +57,8 @@ export const baukastenVeraltet = (vorlagen: Vorlagen | null): boolean => !!vorla
 export const bestandFuer = (roh: Bestandsvorlagen | undefined, zeit: Bauzeit | null): Bestandsbibliothek | null => {
   if (!zeit || !Object.keys(roh?.wand ?? {}).length) return null;
   const lies = (je: Record<string, VorlageDaten>): Record<string, Bestandsbauart> => Object.fromEntries(Object.entries(je).map(([art, v]) => [art, bestandLesen(v, zeit)]));
-  return { wand: lies(roh!.wand), ...(Object.keys(roh!.fenster ?? {}).length ? { fenster: lies(roh!.fenster!) } : {}) };
+  return { wand: lies(roh!.wand), ...(Object.keys(roh!.fenster ?? {}).length ? { fenster: lies(roh!.fenster!) } : {}),
+    ...(roh!.unten?.kellerdecke && roh!.unten.boden ? { unten: lies(roh!.unten) as NonNullable<Bestandsbibliothek['unten']> } : {}) };
 };
 
 // ---------- Lesen aus den Katalogen: dieselben Funktionen in der Ansicht (Einträge über die Nachschlage-Adressen) und am Server (aus der Datenbank) ----------
@@ -78,13 +81,13 @@ export function positionenAus(eintraege: Iterable<Werte | undefined>, faktor: (w
 /** Die Vorlagen aus Einträgen des Katalogs „Bauteilvorlagen“ – die der Außenwand müssen da sein, ohne die der Fenster gibt es keine Fensterrechnung. `veraltet`: der Baukasten ist älter als Fassung 2. */
 export function vorlagenAus(eintraege: Werte[]): { vorlagen: Vorlagen | null; veraltet: boolean } {
   const lies = (code: string): VorlageDaten | null => { const w = eintraege.find((x) => x.code === code); return w ? vorlageLesen(w.aufbau) : null; };
-  const wdvs = lies(VORLAGE_WDVS), rueckbauFassade = lies(VORLAGE_RUECKBAU), fenstertausch = lies(VORLAGE_FENSTER), fensterausbau = lies(VORLAGE_FENSTERAUSBAU), dachschraege = lies(VORLAGE_DACHSCHRAEGE);
-  return { vorlagen: wdvs && rueckbauFassade ? { wdvs, rueckbauFassade, ...(fenstertausch && fensterausbau ? { fenstertausch, fensterausbau } : {}), ...(dachschraege ? { dachschraege } : {}) } : null, veraltet: baukastenVeraltet(rueckbauFassade ? { wdvs: wdvs ?? rueckbauFassade, rueckbauFassade } : null) };
+  const wdvs = lies(VORLAGE_WDVS), rueckbauFassade = lies(VORLAGE_RUECKBAU), fenstertausch = lies(VORLAGE_FENSTER), fensterausbau = lies(VORLAGE_FENSTERAUSBAU), dachschraege = lies(VORLAGE_DACHSCHRAEGE), kellerdecke = lies(VORLAGE_KELLERDECKE), daemmungRueckbau = lies(VORLAGE_DAEMMUNG_AB);
+  return { vorlagen: wdvs && rueckbauFassade ? { wdvs, rueckbauFassade, ...(fenstertausch && fensterausbau ? { fenstertausch, fensterausbau } : {}), ...(dachschraege ? { dachschraege } : {}), ...(kellerdecke && daemmungRueckbau ? { kellerdecke, daemmungRueckbau } : {}) } : null, veraltet: baukastenVeraltet(rueckbauFassade ? { wdvs: wdvs ?? rueckbauFassade, rueckbauFassade } : null) };
 }
 /** Die Bestandsaufbauten aus Einträgen des Katalogs „Bestandsaufbauten nach Baualter“ – das Feld „Bauart“ nennt bei der Außenwand die Bauart, beim Fenster die Verglasung. */
 export function bestandsaufbautenAus(eintraege: Werte[]): Bestandsvorlagen {
   const je = (bauteil: string): Record<string, VorlageDaten> => Object.fromEntries(eintraege.filter((w) => w.bauteil === bauteil && w.bauart).map((w) => [String(w.bauart), vorlageLesen(w.aufbau)]));
-  return { wand: je('Außenwand'), fenster: je('Fenster') };
+  return { wand: je('Außenwand'), fenster: je('Fenster'), unten: { ...je('Kellerdecke'), ...je('Boden') } };
 }
 
 /** Der Katalog des Rechenkerns aus den Daten der Kataloge. null: Es fehlt etwas, ohne das sich nicht rechnen lässt (Vorlagen, Gerüst,
@@ -129,6 +132,8 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], plan?: Plan
   const dachOben = wort('dach_oben') || String(g.dach_oben ?? ''), form = wort('dachform') || String(g.dachform ?? ''), steildach = ['sattel', 'walm', 'pult'].includes(form);
   const s = schaetzen({ ...g, dach_oben: dachOben, dachform: form });
   if ('fehlt' in s) return null;
+  // was unter dem Erdgeschoss liegt: hier gesagt – sonst aus den Angaben zum Keller am Gebäude (ob er beheizt ist, sagt dort die Kellernutzung)
+  const unten = g.nutzung === 'wohnung' ? '' : wort('unter_eg') || (g.keller === 'ohne' ? 'kein_keller' : ['wu', 'gemauert', 'fertig'].includes(String(g.keller)) ? ({ nutz: 'keller_kalt', wohn: 'keller_warm' }[String(g.kellernutzung)] ?? '') : '');
   // Dachausbau: Heute ist das Dach kalt, geplant ist das Dachgeschoss ausgebaut – dann kommt die Hülle des Dachgeschosses neu dazu
   const kalt = dachOben === 'kalt', geneigt = dachOben === 'ausgebaut' && steildach, ausbau = kalt && steildach && eigene('dach_oben', 'ziel')?.werte.wort === 'ausgebaut';
   const oberstes = Math.max(...s.geschosse.map((x) => x.ebene));
@@ -145,7 +150,7 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], plan?: Plan
   // die Wand des neuen Dachgeschosses: Giebel und Drempel – Fenster darin sind nicht bekannt
   if (ausbau) waende.push({ id: `wand.geschoss:${oberstes + 1}`, name: 'Dachgeschoss', hoehe: 0, netto: dach(form as Dachform, hausLaenge, hausBreite, NEIGUNG[form]!).giebel, fenster: 0, dach: true, plan: plan?.ebenen.get(oberstes + 1) });
   // kaltes Dach: die oberste Geschossdecke ist die Grenze nach oben
-  return { eigene, dachflaeche: s.bauteile.filter((t) => t.art === 'dach').reduce((m, t) => m + t.menge, 0), jahr: zeit?.jahr, region, form, geneigt, kalt, ausbau, waende, hausBreite, hausLaenge };
+  return { eigene, dachflaeche: s.bauteile.filter((t) => t.art === 'dach').reduce((m, t) => m + t.menge, 0), jahr: zeit?.jahr, region, form, geneigt, kalt, ausbau, unten, waende, hausBreite, hausLaenge };
 }
 type Grundlagen = NonNullable<ReturnType<typeof grundlagen>>;
 
@@ -187,6 +192,8 @@ function annahmenJeTeil(l: Grundlagen, huelle: string, bibliothek: Bestandsbibli
     decke: l.kalt && jahr ? vorwissenObersteDecke(huelle, jahr) : [],
     // was in der Bauzeit üblich war, aus dem Katalog „Bestandsaufbauten nach Baualter“
     bestand: bibliothek ? vorwissenBestand(huelle, bibliothek.wand) : [],
+    // die Decke über dem unbeheizten Keller: welche es ist, der Katalog; ob sie gedämmt ist, die Erhebung
+    unten: bibliothek?.unten && l.unten === 'keller_kalt' && jahr ? [...vorwissenBauteil(huelle, bibliothek.unten.kellerdecke), ...vorwissenKellerdecke(huelle, jahr)] : [],
     // die Fenster: wie alt die Verglasung ist, sagt die Erhebung; welche Rahmen es dazu gibt, der Katalog
     fenster: bibliothek?.fenster && jahr ? [...vorwissenFenster(huelle, jahr), ...vorwissenBestand(huelle, bibliothek.fenster, 'verglasung', 'bestand')] : [],
   };
@@ -198,6 +205,12 @@ export function annahmenAus(g: Werte, huelle: string, eigen: { id: string; werte
   const l = grundlagen(g, eigen);
   return l ? gruppiert(Object.values(annahmenJeTeil(l, huelle, bibliothek)).flat()) : [];
 }
+
+/** Was die Bibliotheken für dieses Haus sagen würden, wäre nur bekannt, wann, wo und wie es grob gebaut ist – auch zu dem, was inzwischen
+ *  festgestellt ist (Neigung, Drempel): das Angenommene der Prüffälle (pruefung.ts). */
+const RAHMEN = ['baujahr', 'landesteil', 'dach_oben', 'dachform', 'unter_eg'];
+export const angenommenFuer = (g: Werte, huelle: string, eigen: { id: string; werte: Werte }[], bibliothek: Bestandsbibliothek | null): Aussage[] =>
+  annahmenAus(g, huelle, eigen.filter((z) => RAHMEN.includes(String(z.werte.eigenschaft))), bibliothek).flatMap((x) => x.aussagen);
 
 export interface Haus { elemente: Element[]; aussagen: Aussage[]; /** je Wand (und fürs Dach) des Rechenmodells die Bauteile aus dem Plan, mit denen gerechnet wird – der Generator hängt das Geplante an sie */ planTeile: Map<string, PlanTeil[]>; /** Belege von Annahmen, die für dieses Gebäude gelten und noch nicht gespeichert sind (Kennungen) – der Server führt sie nach */ fehlend: string[] }
 /** Das Haus für die Rechnung: je oberirdischem Geschoss eine Außenwand, dazu – je nach Dach – die oberste Geschossdecke oder das ausgebaute
@@ -241,6 +254,8 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   // die Fenster je Wand, in der sie sitzen – ihre Fläche ist die der Öffnungen; aus dem Plan steht jedes für sich da
   const fenster = bibliothek?.fenster ? waende.filter((w) => w.fenster > 0 || planTeile.has(w.id)).map((w) => ({ w, id: w.id.replace(/^wand/, 'fenster') })) : [];
   for (const f of fenster) if (planTeile.has(f.w.id) && f.w.plan?.fenster != null && f.w.plan.fensterTeile.length) planTeile.set(f.id, f.w.plan.fensterTeile);
+  // die untere Grenze: über einem unbeheizten Keller seine Decke, ohne Keller der Boden – ein beheizter Keller hat seine eigene Hülle (noch nicht gerechnet)
+  const untenEl = !bibliothek?.unten ? null : l.unten === 'keller_kalt' ? { id: 'kellerdecke', art: 'kellerdecke' as const, teilVon: huelle, name: 'Kellerdecke' } : l.unten === 'kein_keller' ? { id: 'boden', art: 'boden' as const, teilVon: huelle, name: 'Bodenplatte' } : null;
   const aussagen: Aussage[] = [
     ...ausPlan,
     ...waende.flatMap((w) => [
@@ -259,13 +274,15 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
       ...gespeichert(teil.decke),
       ...(eigene('ogd_daemmung_cm', 'ziel') ? [] : [a(huelle, 'ogd_daemmung_cm', 0, 'D', 'noch keine Maßnahme gewählt', 'ziel')])] : []),
     ...gespeichert(teil.bestand),
+    ...(untenEl ? [a(untenEl.id, 'haus_laenge', runde(hausLaenge), 'C', rechteck), a(untenEl.id, 'haus_breite', runde(hausBreite), 'C', rechteck), ...gespeichert(teil.unten),
+      ...(untenEl.art === 'boden' || eigene('kellerdecke_daemmung', 'ziel') ? [] : [a(huelle, 'kellerdecke_daemmung', 'keine', 'D', 'noch keine Maßnahme gewählt', 'ziel')])] : []),
     ...(fenster.length ? [...gespeichert(teil.fenster), ...(eigene('fenster', 'ziel') ? [] : [a(huelle, 'fenster', 'keine', 'D', 'noch keine Maßnahme gewählt', 'ziel')])] : []),
   ];
   return {
     elemente: [{ id: huelle, art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: w.dach ? 'dachwand' : 'aussenwand', teilVon: huelle, name: `Außenwand ${w.name}` })),
       ...fenster.map(({ w, id }): Element => ({ id, art: 'fenster', teilVon: huelle, an: w.id, name: `Fenster ${w.name}` })),
       ...(kalt ? [{ id: 'decke_oben', art: 'decke_oben' as const, teilVon: huelle, name: 'Oberste Geschossdecke' }] : []),
-      ...(geneigt || ausbau ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: 'Dach', ...(ausbau ? { kalt: true } : {}) }] : [])],
+      ...(geneigt || ausbau ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: 'Dach', ...(ausbau ? { kalt: true } : {}) }] : []), ...(untenEl ? [untenEl] : [])],
     aussagen, planTeile, fehlend: [...fehlend],
   };
 }

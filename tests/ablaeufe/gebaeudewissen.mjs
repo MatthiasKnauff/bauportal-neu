@@ -85,6 +85,8 @@ ok(meine.length === 10 && meine.every((x) => x.werte.gebaeude === hausId && stuf
 ok(belege.length < meine.length && new Set(belege.map((b) => [b.werte.quelle, b.werte.methode, b.werte.stufe].join('|'))).size === belege.length, `ein Beleg je Quelle – mehrere Angaben zeigen auf denselben (${belege.length} Belege)`);
 ok(meine.some((x) => x.werte.eigenschaft === 'bauart' && x.werte.wort === 'einschalig' && stufe(x) === 'A') && meine.some((x) => x.werte.eigenschaft === 'daemmung_cm' && Number(x.werte.zahl) === 16 && x.werte.zustand === 'ziel'), 'Bauart (A) und Ziel-Dämmung stehen als Angaben da');
 ok(meine.some((x) => x.werte.eigenschaft === 'wandbaustoff' && x.werte.wort === 'Kalksand-Lochstein' && stufe(x) === 'A') && meine.some((x) => x.werte.eigenschaft === 'dicke_cm' && Number(x.werte.zahl) === 24), 'Stein und Dicke stehen als Angaben da');
+// Prüffälle (24.12.2026): Was festgestellt ist, steht neben dem, was angenommen war
+{ const tp = await text(); ok(/Angenommen und festgestellt \d+ von \d+ Annahmen trafen zu/.test(tp) && /Bauart der Außenwand: einschalig angenommen mit 37 %, wahrscheinlicher schien: zweischalig \(56 %\)/.test(tp), 'Prüffälle: festgestellt gegen angenommen · ' + (/Angenommen und festgestellt.{0,260}/.exec(tp)?.[0] ?? 'fehlt')); }
 // der Server hat das Gebäudemodell nachgeführt: je Wand der Bestand und die Dämmung, dazu Gerüst und Fensterbänke, das Dach im Bestand
 const gw = (o.bauteil ?? []).filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')), mit = (rx) => gw.filter((x) => rx.test(x.werte.kennung));
 ok(mit(/^gw:wand\..+:bestand$/).length === 3 && mit(/^gw:wand\..+:bestand$/).every((x) => x.werte.zustand === 'bestand') && mit(/^gw:wand\..+:ziel$/).length === 3 && mit(/^gw:wand\..+:ziel$/).every((x) => !x.werte.zustand && Number(x.werte.menge) > 0),
@@ -158,6 +160,16 @@ await bef('gebaeude', 'aendern', haus.id, { dach_oben: '' }); await a.reload(); 
 ok(/Solange das offen ist, fehlen Dach und oberste Geschossdecke im Ergebnis/.test(t) && /zu 42 % unbeheizt, zu 20 % teilweise und zu 38 % ganz beheizt/.test(t) && !/Oberste Decke heute|Dach heute/.test(t), 'nicht gesagt, was oben liegt: „Wissen“ fragt danach und nennt die Häufigkeit');
 await wahl('Über dem obersten Geschoss', 'kaltes Dach (unbeheizt)'); ok(/Oberste Decke heute/.test(await text()), 'beantwortet: Die oberste Geschossdecke rechnet mit');
 await wahl('Über dem obersten Geschoss', 'unbekannt'); await bef('gebaeude', 'aendern', haus.id, { dach_oben: 'kalt' }); await a.waitForTimeout(1000);
+// die untere Grenze der Hülle (24.12.2026): Am Gebäude steht ein Keller, aber nicht, ob er beheizt ist – „Wissen“ fragt danach; über dem unbeheizten Keller zählt seine Decke
+t = await text(); ok(/Solange das offen ist, fehlt die untere Grenze der Hülle im Ergebnis/.test(t) && /zu 52 % einen unbeheizten/.test(t) && !/Kellerdecke heute/.test(t), 'nicht gesagt, ob der Keller beheizt ist: „Wissen“ fragt danach');
+await wahl('Unter dem Erdgeschoss', 'unbeheizter Keller'); t = await text();
+ok(/Kellerdecke heute [\d,]+ bis [\d,]+ W/.test(t), 'unbeheizter Keller: U-Wert der Kellerdecke als Spanne (Bauart und Dämmung offen)');
+{ const vorher = kosten(t); await wahl('Kellerdecke schon gedämmt?', 'nein'); await a.locator('.gw .fb-zeile').filter({ hasText: 'Kellerdecke dämmen' }).getByRole('radio', { name: /100 mm/ }).first().click(); await a.waitForTimeout(900); t = await text();
+  ok(/Kellerdecke danach 0,2\d W/.test(t) && kosten(t) > vorher && /Was sich ändert – Kellerdecke/.test(t) && /neu Dämmung unter der Decke/.test(t), `Kellerdecke von unten dämmen: U-Wert danach, die Kosten steigen (${vorher} → ${kosten(t)} €)`);
+  await a.locator('.gw-kasten').filter({ hasText: 'Was sich ändert – Kellerdecke' }).scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/wissen-kellerdecke.png' });
+  await a.waitForTimeout(1500); const s1 = await S(), da = (l) => l.filter((x) => !x.geloescht && x.werte.version === v.id && /^gw:kellerdecke/.test(String(x.werte.kennung))), auf = da(s1.aufbau).find((x) => x.werte.kennung === 'gw:kellerdecke:ziel');
+  ok(da(s1.bauteil).length === 2 && da(s1.leistung).map((x) => x.werte.kennung).join() === 'gw:kellerdecke:herstellen' && auf?.werte.u_wert > 0.2 && auf.werte.u_wert < 0.3, `im Gebäudemodell: die Decke im Bestand und geplant, der Aufbau trägt den U-Wert (${auf?.werte.u_wert}), Dämmen als Leistung`); }
+await a.locator('.gw .fb-zeile').filter({ hasText: 'Kellerdecke dämmen' }).getByRole('radio', { name: 'nein', exact: true }).click(); await wahl('Unter dem Erdgeschoss', 'unbekannt'); await a.waitForTimeout(1200);
 // ein Plan bringt die Außenwand des Erdgeschosses (24.12.2026): „Wissen“ rechnet mit ihrer Fläche statt der Schätzung und sagt das am Ergebnis;
 // im Gebäudemodell tritt das Geplante neben die Wand aus dem Plan – die geschätzte Wand des Erdgeschosses gibt es nicht mehr
 {

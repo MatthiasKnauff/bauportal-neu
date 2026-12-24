@@ -79,3 +79,14 @@ export const vorlageSchraege: VorlageDaten = { fest: [['SDICHT', 0.5]], schichte
   { name: 'Untersparrendämmung', optionen: [{ k: '', t: 'ohne Untersparrendämmung', teile: [], std: true }, { k: 'USD 40', t: 'Untersparrendämmung 40 mm', teile: [['SU40', 1]], std: true }] },
   { name: 'Oberfläche', optionen: [{ k: 'Q2', t: 'Verspachtelung Q2, Anstrich', teile: [['SANSTRICH', 1]], std: true }] },
 ] };
+// Kellerdecke und Boden: nur mit Pauschalwert, ohne Schichten · Dämmung von unten · Ausbau einer vorhandenen Dämmung
+export const untenReich: Record<'kellerdecke' | 'boden', VorlageDaten> = {
+  kellerdecke: { fest: [], schichten: [{ id: 'decke', name: 'Kellerdecke', eig: 'kellerdecke', optionen: [
+    { k: 'SB', t: 'Stahlbetondecke', teile: [], w: 'Stahlbeton', art: 'stahlbeton', u: [[0, 1.6], [1958, 1.0]], jahre: [1919, 9999], quelle: 'Test' },
+    { k: 'ZI', t: 'Kappendecke', teile: [], w: 'Ziegel', art: 'massivdecke', u: [[0, 1.2]], jahre: [0, 1957], quelle: 'Test' }] }] },
+  boden: { fest: [], schichten: [{ id: 'boden', name: 'Bodenplatte', optionen: [{ k: 'SB', t: 'Stahlbetonboden', teile: [], w: 'Stahlbeton', art: 'stahlbeton', u: [[0, 1.6], [1958, 1.2]], quelle: 'Test' }] }] },
+};
+export const vorlageKeller: VorlageDaten = { fest: [], schichten: [
+  { name: 'Dämmung', optionen: [{ k: 'EPS 100', t: 'EPS WLS 035, 100 mm', teile: [['KD100', 1]], std: true }, { k: 'HWL', t: 'Holzwolle-Mehrschichtplatte', teile: [['KDHWL', 1]], std: true }] },
+  { name: 'Untergrund', optionen: [{ k: '', t: '', teile: [], std: true }] }] };
+export const vorlageDaemmungAb: VorlageDaten = { fest: [], schichten: [{ name: 'Dämmung', optionen: [weg('EPS bis 16 cm', 'ADAE', ['daemmung'], 'eps', { bis: 16, std: true }), weg('alte Mineralwolle', 'AKMF', ['daemmung'], 'kmf_alt', { std: true })] }] };

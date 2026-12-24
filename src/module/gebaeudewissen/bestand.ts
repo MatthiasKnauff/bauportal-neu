@@ -42,8 +42,8 @@ export function bestandLesen(v: VorlageDaten, z?: Bauzeit | null): Bestandsbauar
 /** Was in der Bauzeit üblich war – gibt es dort nichts, dann alles, was der Katalog für die Schicht kennt. */
 const ueblich = (s: Bestandsschicht) => { const u = s.optionen.filter((o) => o.ueblich); return u.length ? u : s.optionen; };
 
-/** Die Bestandsaufbauten, für die Bauzeit eines Hauses gelesen: die Außenwand je Bauart, die Fenster je Verglasung (fehlen, solange der Katalog sie nicht führt). */
-export interface Bestandsbibliothek { wand: Record<string, Bestandsbauart>; fenster?: Record<string, Bestandsbauart> }
+/** Die Bestandsaufbauten, für die Bauzeit eines Hauses gelesen: die Außenwand je Bauart, die Fenster je Verglasung, die Decke über dem Keller und der Boden (fehlen, solange der Katalog sie nicht führt). */
+export interface Bestandsbibliothek { wand: Record<string, Bestandsbauart>; fenster?: Record<string, Bestandsbauart>; unten?: { kellerdecke: Bestandsbauart; boden: Bestandsbauart } }
 /** Vorwissen aus dem Katalog: je Bauart die Möglichkeiten jeder Schicht, die Varianten hat – gleich wahrscheinlich (Stufe D: geschätzt, keine
  *  Statistik). Die Möglichkeiten hängen an der Bauart (`nach`: beim Fenster an der Verglasung), die Dicke zusätzlich am Baustoff. Was zur Wand gesagt
  *  ist, gilt „wie gebaut“; ein Fenster ist oft schon getauscht – es gilt für den Bestand heute. */
@@ -63,6 +63,11 @@ export function vorwissenBestand(element: string, bauarten: Record<string, Besta
   }
   return aus;
 }
+
+/** Vorwissen aus dem Katalog zu einem Bauteil, das es nur in einer Bauart gibt (die Decke über dem Keller): was in der Bauzeit üblich war, gleich wahrscheinlich. */
+export const vorwissenBauteil = (element: string, schichten: Bestandsbauart, zustand: Zustand = 'ursprung'): Aussage[] => schichten.flatMap((s) => { if (!s.eig) return [];
+  const werte = [...new Set(ueblich(s).map((o) => o.w))];
+  return werte.map((w): Aussage => ({ id: `${element}.${s.eig}=${w}`, element, eigenschaft: s.eig!, wert: w, stufe: 'D', quelle: QUELLE_BESTAND, zustand, gewicht: 1 / werte.length })); });
 
 /** Die Eigenschaften, an denen die Schichten des Bestands hängen (Baustoff, Dicke, Zwischenraum …) – so, wie der Katalog sie nennt. */
 export const bestandEigenschaften = (bauarten: Record<string, Bestandsbauart>): string[] =>

@@ -94,7 +94,19 @@ await a.locator('.menueleiste').getByRole('button', { name: 'Hinzufügen', exact
   const o = await snap(), l = o.leistung?.find((x) => !x.geloescht && x.werte.massnahme === mass), auf = o.aufbau.find((x) => x.id === l?.werte.aufbau);
   ok(!rm[0].fehler && l && l.werte.raum === bad && l.werte.menge === 2 && l.herkunft?.massnahme === 'aussage' && auf && /412\.07\.001/.test(String(auf.werte.teile)),
     '„Hinzufügen“ als Leistung: hängt an der Maßnahme, kennt den Raum, Menge 2, ihre Position als Aufbau – alles aus Aussagen errechnet');
-  ok(!o.bauteil.some((x) => !x.geloescht && x.werte.aufbau === auf?.id), 'dabei entsteht kein Bauteil'); }
+  ok(!o.bauteil.some((x) => !x.geloescht && x.werte.aufbau === auf?.id), 'dabei entsteht kein Bauteil');
+  // … und aus „Maßnahmen“ (24.12.2026): dasselbe Suchfenster, die Maßnahme steht fest, der Raum ist wählbar
+  await a.getByRole('tab', { name: 'Maßnahmen', exact: true }).click(); const bereich = a.getByRole('region', { name: /Badsanierung/ }); await bereich.waitFor();
+  await bereich.getByRole('button', { name: 'Badsanierung', exact: true }).click(); await a.locator('.menueleiste').getByRole('button', { name: 'Leistung', exact: true }).click();
+  const f2 = a.getByRole('dialog', { name: 'Leistung · Badsanierung' }); await f2.waitFor();
+  await f2.getByLabel('Was ist zu tun?').fill('Schlitz'); const erste = f2.locator('.bk-vorlage').filter({ hasText: '349.02.001' }).first(); await erste.waitFor(); const was = (await erste.innerText()).replace(/\s+/g, ' ');
+  await a.screenshot({ path: '/tmp/pruef/leistung-suche.png' });
+  await erste.click(); await f2.getByLabel(/^Menge/).fill('5'); await f2.getByRole('button', { name: /^Raum: / }).click(); await a.getByRole('option', { name: 'Bad', exact: true }).click();
+  ok(await f2.getByText('Eintragen als').count() === 0, 'aus der Maßnahme: keine Frage, ob es eine Leistung ist');
+  await f2.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(1500);
+  const o2 = await snap(), l2 = o2.leistung?.filter((x) => !x.geloescht && x.werte.massnahme === mass && x.id !== l?.id) ?? [], auf2 = o2.aufbau.find((x) => x.id === l2[0]?.werte.aufbau);
+  ok(l2.length === 1 && l2[0].werte.menge === 5 && l2[0].werte.raum === bad && /\[\["\d/.test(String(auf2?.werte.teile)) && /Schlitz/i.test(await bereich.innerText()), 'Leistung aus der Suche: mit Position, Menge 5 und Raum an der Maßnahme · ' + was);
+  await a.getByRole('tab', { name: 'Nach Raum', exact: true }).click(); await raum.waitFor(); }
 // 4b) „Wie ein anderer Raum …“: ein zweites Bad bekommt Boden, Decke und den Waschtisch des ersten – als eigene Aussagen
 { const bad2 = crypto.randomUUID();
   const r2 = await bef([{ objekt: 'raum', art: 'anlegen', objektId: bad2, werte: { ...z, name: 'Bad 2' } }, bez(bad2, 'raum', 'gehoert_zu', og, 'geschoss', 'bestand'), sag(bad2, 'flaeche', 3.9)], crypto.randomUUID());

@@ -2,7 +2,7 @@
 // Hand angelegt – Bezeichnung, von/zu Zustand, Bereich aus Räumen (auch Wohnungen und Geschossen). Was sich in ihrem Bereich zwischen den
 // Zuständen ändert, gehört von selbst zu ihr (dieselbe Rechnung wie die Ansicht „Vergleich“); der Rest steht unter „Noch keiner Maßnahme
 // zugeordnet“. Dazu ihre Leistungen: Arbeit ohne Bauteil, von Hand, mit Menge und Beleg.
-import { For, Show, createEffect, createMemo } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
 import { ZUSTAENDE, type Zustand } from '../module/gebaeudewissen/aussagen';
@@ -11,6 +11,7 @@ import { inFolge, raumImBereich } from '../module/gebaeudewissen/raumvergleich';
 import type { Mitte } from './baukasten/anpassung';
 import { Belegstufe } from './baukasten/belegstufe';
 import { setNeuAuftrag } from './baukasten/neuimfenster';
+import { RaumHinzu } from './raumhinzu';
 import { leistungsRaeume } from './nachraum';
 import { lebendeMit, sicht } from './unterbau/abgleich';
 import { aenderungen, type Posten } from './vergleich';
@@ -38,10 +39,12 @@ export function Massnahmen(p: Mitte) {
     }
     return { je, frei };
   });
+  // „Leistung“: dasselbe Suchfenster wie „Hinzufügen“ in „Nach Raum“ – oder ohne Position, von Hand
+  const [neueLeistung, setNeueLeistung] = createSignal<Zeile | null>(null);
   createEffect(() => p.setReihe(massnahmen().map((m) => m.id)));
   createEffect(() => { const l = sicht.leistung?.[p.gewaehlt() ?? ''], m = massnahmen().find((x) => x.id === p.gewaehlt() || (l && !l.geloescht && x.id === l.werte.massnahme));   // auch von einer ihrer Leistungen aus
     p.setKnoepfe([{ titel: 'Leistung', zeichen: 'neu', gruppe: 'Neu', gesperrt: !m, hilfe: m ? `Arbeit ohne Bauteil in „${String(m.werte.name ?? '')}“: Schlitze, Stundenlohn, Schutz …` : 'Erst eine Maßnahme anklicken',
-      tun: () => m && setNeuAuftrag({ objekt: 'leistung', start: { projekt: m.werte.projekt ?? null, version: m.werte.version ?? null, massnahme: m.id, menge: 1, einheit: 'psch' }, onId: (id) => p.onWahl(id) }) }]); });
+      tun: () => m && setNeueLeistung(m) }]); });
   const wahl = (id: string) => { p.onWahl(id); p.detailsZeigen?.(); };
   const im = (x: Posten) => <span class={`im-zustand ${x.im === 'neu' ? 'neu' : 'weg'}`}>{x.im}</span>;
   const aenderung = (x: Posten) => <tr class="nr-zeile" classList={{ gewaehlt: p.gewaehlt() === x.id }} onClick={() => wahl(x.id)}>
@@ -69,6 +72,8 @@ export function Massnahmen(p: Mitte) {
   const spalten = <colgroup><col /><col style={{ width: '18%' }} /><col style={{ width: '110px' }} /><col style={{ width: '140px' }} /><col style={{ width: '30%' }} /></colgroup>;
 
   return <div class="nachraum">
+    <Show when={neueLeistung()} keyed>{(m) => <RaumHinzu massnahme={m} onZu={() => setNeueLeistung(null)} onBauteil={(id) => p.onWahl(id)}
+      ohnePosition={() => setNeuAuftrag({ objekt: 'leistung', start: { projekt: m.werte.projekt ?? null, version: m.werte.version ?? null, massnahme: m.id, menge: 1, einheit: 'psch' }, onId: (id) => p.onWahl(id) })} />}</Show>
     <Show when={massnahmen().length} fallback={<p class="still-text nr-leer">Noch keine Maßnahme – über „Maßnahme“ anlegen: Bezeichnung und Bereich (Räume, Wohnungen oder Geschosse). Was sich dort zwischen „Bestand heute“ und „Geplant“ ändert, gehört dann von selbst dazu.</p>}>
       <For each={massnahmen()}>{(m) => {
         const posten = () => teilung().je.get(m.id) ?? [], leistungen = createMemo(() => [...lebendeMit('leistung', 'massnahme', m.id), ...(ohneMassnahme().je.get(m.id) ?? [])].sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de', { numeric: true })));

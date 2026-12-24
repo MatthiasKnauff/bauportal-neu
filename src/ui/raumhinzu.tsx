@@ -47,13 +47,18 @@ function flaecheSagen(raum: Zeile, teil: string, aufbau: string, zustand: Zustan
 const stueckBefehl = (raum: Zeile, w: Werte): Vorlage => ({ objekt: 'bauteil', art: 'anlegen', objektId: neueKennung(),
   werte: { projekt: raum.werte.projekt ?? null, version: raum.werte.version ?? null, raum: raum.id, geschoss: raum.werte.geschoss ?? null, ...w } });
 
-export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: string) => void }) {
-  const projekt = String(p.raum.werte.projekt ?? ''), zus = { projekt: p.raum.werte.projekt ?? null, version: p.raum.werte.version ?? null };
+/** „Hinzufügen“ zu einem Raum – oder zu einer Maßnahme (24.12.2026): Dann ist, was gewählt wird, eine Leistung (Arbeit ohne Bauteil), ein Raum ist wählbar.
+ *  `ohnePosition`: der Weg für eine Leistung, zu der es keine Position gibt. */
+export function RaumHinzu(p: ({ raum: Zeile } | { massnahme: Zeile; ohnePosition: () => void }) & { onZu: () => void; onBauteil?: (id: string) => void }) {
+  const fuer = 'massnahme' in p ? p.massnahme : null, ort = 'raum' in p ? p.raum : p.massnahme, projekt = String(ort.werte.projekt ?? ''), zus = { projekt: ort.werte.projekt ?? null, version: ort.werte.version ?? null };
   const [suche, setSuche] = createSignal(''), [treffer, setTreffer] = createSignal<Treffer[] | null>(null), [wahl, setWahl] = createSignal<Treffer | null>(null);
   const [menge, setMenge] = createSignal('1'), [zustand, setZustand] = createSignal<Zustand>(zustandNeu());
   // eine Position kann auch eine Leistung ohne Bauteil sein (Schlitze, Stundenlohn, Schutz) – sie hängt dann an einer Maßnahme (Entscheidung 23.12.2026)
-  const [alsLeistung, setAlsLeistung] = createSignal(false), [massnahme, setMassnahme] = createSignal<string | null>(null);
-  const massnahmen = createMemo(() => lebendeMit('massnahme', 'version', p.raum.werte.version).sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de')));
+  const [alsLeistung, setAlsLeistung] = createSignal(!!fuer), [massnahme, setMassnahme] = createSignal<string | null>(fuer?.id ?? null), [raum, setRaum] = createSignal<string | null>(fuer ? null : ort.id);
+  const raeume = createMemo(() => (fuer ? lebendeMit('raum', 'version', zus.version).map((r) => ({ wert: r.id, titel: [r.werte.nummer, r.werte.name].filter(Boolean).join(' ') })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true })) : []));
+  /** Boden, Wand oder Decke des Raums – bei einer Maßnahme gibt es das nicht: Dort ist alles Leistung. */
+  const flaeche = (g: Gruppe): g is 'boden' | 'wand' | 'decke' => !fuer && istFlaeche(g);
+  const massnahmen = createMemo(() => lebendeMit('massnahme', 'version', zus.version).sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de')));
   const [wandTeil, setWandTeil] = createSignal<'wand' | 'wand_rest'>('wand');   // eine Wandvorlage: die (geflieste) Wand oder die übrige Wand darüber
   // eine Vorlage hat je Schicht Optionen (Belag, Dämmung, Abdichtung …): vorgewählt ist die übliche
   const vorlage = createMemo(() => { const t = wahl(); return t?.quelle === 'vorlage' ? vorlageLesen(t.werte.aufbau) : null; });
@@ -78,32 +83,33 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
 
   const ok = () => {
     const t = wahl(); if (!t) return;
-    const stueck = !istFlaeche(t.gruppe), zahl = Number(menge().replace(',', '.')), leistung = stueck && alsLeistung();
+    const stueck = !flaeche(t.gruppe), zahl = Number(menge().replace(',', '.')), leistung = stueck && alsLeistung();
     if (leistung && !massnahme()) { hinweis('Bitte die Maßnahme wählen, zu der die Leistung gehört.', { art: 'fehler' }); return; }
     if (stueck && !(zahl > 0)) { hinweis('Bitte die Menge nennen.', { art: 'fehler' }); return; }
     const b = beleg.fertig(); if (!b) return;
     setBelegVorgabe(projekt, b);
     const befehle: Vorlage[] = [];
     // der Aufbau: einer je Vorlage und Wahl ihrer Optionen, den sich die Räume teilen (wie im Raumbuch) – bei einer Position ein Aufbau mit genau dieser Position
-    const art = istFlaeche(t.gruppe) ? RAUMTEILE.find((x) => x.teil === t.gruppe)!.art : 'sonstiges';
+    const art = flaeche(t.gruppe) ? RAUMTEILE.find((x) => x.teil === t.gruppe)!.art : 'sonstiges';
     let aufbau: string;
     if (t.quelle === 'vorlage') { const a = aufbauAusVorlage(zus, t.werte, vorlage()!, optionen(), art); aufbau = a.id; befehle.push(...a.befehle); }
     else { aufbau = neueKennung(); befehle.push({ objekt: 'aufbau', art: 'anlegen', objektId: aufbau, werte: { ...zus, name: t.name || t.code, art, einheit: einheitBauteil(t.einheit), teile: JSON.stringify([[t.code, 1]]) } }); }
     let neu: string | undefined;
-    if (istFlaeche(t.gruppe)) befehle.push(flaecheSagen(p.raum, t.gruppe === 'wand' ? wandTeil() : t.gruppe, aufbau, zustand(), b));
-    else if (leistung) befehle.push({ objekt: 'leistung', art: 'anlegen', objektId: neueKennung(), werte: { ...zus, name: t.name || t.code, massnahme: massnahme(), raum: p.raum.id, menge: zahl, einheit: einheitBauteil(t.einheit), aufbau } });
-    else { const s = stueckBefehl(p.raum, { art: technikArt(String(t.werte.kg ?? '')) ?? 'sonstiges', name: t.name || t.code, menge: zahl, einheit: einheitBauteil(t.einheit), zustand: zustand() === 'bestand' ? 'bestand' : '', aufbau, kostengruppe: kostengruppe(String(t.werte.kg ?? '')) }); neu = s.objektId; befehle.push(s); }
-    ausfuehrenMehrere(befehle, `${leistung ? 'Leistung' : GRUPPE[t.gruppe]} in „${String(p.raum.werte.name ?? '')}“: ${t.name || t.code}`);
+    if (flaeche(t.gruppe)) befehle.push(flaecheSagen(ort, t.gruppe === 'wand' ? wandTeil() : t.gruppe, aufbau, zustand(), b));
+    else if (leistung) { const id = neueKennung(); befehle.push({ objekt: 'leistung', art: 'anlegen', objektId: id, werte: { ...zus, name: t.name || t.code, massnahme: massnahme(), ...(raum() ? { raum: raum() } : {}), menge: zahl, einheit: einheitBauteil(t.einheit), aufbau } }); if (fuer) neu = id; }
+    else { const s = stueckBefehl(ort, { art: technikArt(String(t.werte.kg ?? '')) ?? 'sonstiges', name: t.name || t.code, menge: zahl, einheit: einheitBauteil(t.einheit), zustand: zustand() === 'bestand' ? 'bestand' : '', aufbau, kostengruppe: kostengruppe(String(t.werte.kg ?? '')) }); neu = s.objektId; befehle.push(s); }
+    ausfuehrenMehrere(befehle, `${leistung ? 'Leistung' : GRUPPE[t.gruppe]} in „${String(ort.werte.name ?? '')}“: ${t.name || t.code}`);
     p.onZu();
     if (neu) p.onBauteil?.(neu);
   };
 
   return (
-    <Dialog titel={`Hinzufügen · ${String(p.raum.werte.name ?? '')}`} breit onAbbrechen={p.onZu} geaendert={() => !!wahl()}
+    <Dialog titel={`${fuer ? 'Leistung' : 'Hinzufügen'} · ${String(ort.werte.name ?? '')}`} breit onAbbrechen={p.onZu} geaendert={() => !!wahl()}
       knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!wahl()} onClick={ok}>OK</button></>}>
       <Show when={wahl()} fallback={<>
-        <input class="bk-suche" type="search" placeholder="Was kommt dazu? (z. B. Steckdose, Bodenfliese, Waschtisch)" aria-label="Was kommt dazu?" value={suche()} onInput={(e) => tippen(e.currentTarget.value)} />
-        <p class="still-text">{treffer() === null ? 'Gesucht wird im Baukasten und in den Positionen; die Gruppe ergibt sich aus dem Treffer.' : treffer()!.length ? '' : 'Nichts gefunden.'}</p>
+        <input class="bk-suche" type="search" placeholder={fuer ? 'Was ist zu tun? (z. B. Schlitze, Stundenlohn, Schutz)' : 'Was kommt dazu? (z. B. Steckdose, Bodenfliese, Waschtisch)'} aria-label={fuer ? 'Was ist zu tun?' : 'Was kommt dazu?'} value={suche()} onInput={(e) => tippen(e.currentTarget.value)} />
+        <p class="still-text rh-hinweis">{treffer() === null ? `Gesucht wird im Baukasten und in den Positionen${fuer ? '.' : '; die Gruppe ergibt sich aus dem Treffer.'}` : treffer()!.length ? '' : 'Nichts gefunden.'}
+          <Show when={'ohnePosition' in p ? p.ohnePosition : null}>{(tun) => <><button type="button" class="knopf klein" onClick={() => { p.onZu(); tun()(); }}>ohne Position eintragen …</button></>}</Show></p>
         <For each={gruppen()}>{(x) => <>
           <h4 class="rh-gruppe">{GRUPPE[x.g]}</h4>
           <ul class="bk-liste rh-liste">
@@ -111,21 +117,22 @@ export function RaumHinzu(p: { raum: Zeile; onZu: () => void; onBauteil?: (id: s
               <span class="bk-nr">{t.code}</span><span>{t.name}</span><span class="still-text">{t.einheit}{t.quelle === 'vorlage' ? ' · Baukasten' : ''}</span></button></li>}</For>
           </ul></>}</For>
       </>}>{(t) => <>
-        <p><b>{t().code} {t().name}</b> <span class="marke-klein">{GRUPPE[t().gruppe]}</span> <button type="button" class="knopf klein" onClick={() => setWahl(null)}>etwas anderes …</button></p>
+        <p><b>{t().code} {t().name}</b> <span class="marke-klein">{fuer ? 'Leistung' : GRUPPE[t().gruppe]}</span> <button type="button" class="knopf klein" onClick={() => setWahl(null)}>etwas anderes …</button></p>
         <div class="rh-felder">
-          <Show when={!istFlaeche(t().gruppe)} fallback={<p class="still-text">Die Menge folgt aus dem Raum ({t().gruppe === 'wand' ? 'Umfang × lichte Höhe' : 'Fläche'}).</p>}>
+          <Show when={!flaeche(t().gruppe)} fallback={<p class="still-text">Die Menge folgt aus dem Raum ({t().gruppe === 'wand' ? 'Umfang × lichte Höhe' : 'Fläche'}).</p>}>
             <label class="rh-feld"><span>Menge in {t().einheit || 'Stück'}</span><input type="text" inputmode="decimal" aria-label="Menge" value={menge()} onInput={(e) => setMenge(e.currentTarget.value)} /></label>
           </Show>
-          <Show when={t().gruppe === 'wand'}><div class="rh-feld" role="radiogroup" aria-label="Welche Wandfläche"><span>Welche Wandfläche</span>
+          <Show when={!fuer && t().gruppe === 'wand'}><div class="rh-feld" role="radiogroup" aria-label="Welche Wandfläche"><span>Welche Wandfläche</span>
             <span><For each={[['wand', 'Wand (gefliest oder ganz)'], ['wand_rest', 'Wand, übrige (über den Fliesen)']] as ['wand' | 'wand_rest', string][]}>{([w, titel]) =>
               <button type="button" role="radio" class="chip" aria-checked={wandTeil() === w} classList={{ aktiv: wandTeil() === w }} onClick={() => setWandTeil(w)}>{titel}</button>}</For></span></div></Show>
-          <Show when={!istFlaeche(t().gruppe)}><div class="rh-feld" role="radiogroup" aria-label="Eintragen als"><span>Eintragen als</span>
+          <Show when={fuer && raeume().length}><label class="rh-feld"><span>Raum (wenn es einer ist)</span><Auswahlliste titel="Raum" wert={raum() ?? ''} onWert={(w) => setRaum(w || null)} optionen={[{ wert: '', titel: 'keiner – ganze Maßnahme' }, ...raeume()]} /></label></Show>
+          <Show when={!fuer && !flaeche(t().gruppe)}><div class="rh-feld" role="radiogroup" aria-label="Eintragen als"><span>Eintragen als</span>
             <span><For each={[[false, GRUPPE[t().gruppe]], [true, 'Leistung (ohne Bauteil)']] as [boolean, string][]}>{([l, titel]) =>
               <button type="button" role="radio" class="chip" aria-checked={alsLeistung() === l} classList={{ aktiv: alsLeistung() === l }} onClick={() => setAlsLeistung(l)}>{titel}</button>}</For></span></div></Show>
-          <Show when={!istFlaeche(t().gruppe) && alsLeistung()}><label class="rh-feld"><span>Maßnahme</span>
+          <Show when={!fuer && !flaeche(t().gruppe) && alsLeistung()}><label class="rh-feld"><span>Maßnahme</span>
             <Show when={massnahmen().length} fallback={<span class="still-text">Noch keine Maßnahme – erst in der Ansicht „Maßnahmen“ eine anlegen.</span>}>
               <Auswahlliste titel="Maßnahme" wert={massnahme()} platzhalter="Maßnahme wählen …" onWert={setMassnahme} optionen={massnahmen().map((m) => ({ wert: m.id, titel: String(m.werte.name ?? '') }))} /></Show></label></Show>
-          <Show when={!alsLeistung() || istFlaeche(t().gruppe)}><div class="rh-feld" role="radiogroup" aria-label="Im Zustand"><span>Im Zustand</span>
+          <Show when={!alsLeistung() || flaeche(t().gruppe)}><div class="rh-feld" role="radiogroup" aria-label="Im Zustand"><span>Im Zustand</span>
             <span><For each={[['ziel', 'Geplant · neu'], ['bestand', 'Bestand heute']] as [Zustand, string][]}>{([z, titel]) =>
               <button type="button" role="radio" class="chip" aria-checked={zustand() === z} classList={{ aktiv: zustand() === z }} onClick={() => setZustand(z)}>{titel}</button>}</For></span></div></Show>
         </div>
