@@ -854,6 +854,31 @@ test('Offene Werte (Entscheidung 23.12.2026): Der Aufbau der Wand im Bestand tr�
   assert.equal(sollFest.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!.werte.moeglich, '');
 });
 
+test('Folgt aus und wirkt auf (Konzept, Ebene 5): abgelesen an den Zeilen, die dastehen – Raum und Sammelzeile, Wand aus dem Plan und Geplantes, Aufbau und seine Aussagen, Leistung, Wärmeschutz', async () => {
+  const { folgtAus, wirktAuf } = await import('../src/module/gebaeudewissen/abhaengig');
+  const { folgtText } = await import('../src/module/gebaeudewissen/generator');
+  const z = (id: string, werte: Werte, beleg?: Record<string, string>) => ({ id, werte, ...(beleg ? { beleg } : {}) });
+  const bad = z('bad', { nummer: '1.02', name: 'Bad', flaeche: 6.2, umfang: 10, hoehe: 2.5, fliesen: '', zustand: 'bestand' }, { flaeche: 'ort', umfang: 'plan' }), flur = z('flur', { name: 'Flur', flaeche: 4, zustand: 'bestand' }, { flaeche: 'plan' });
+  const daten: Record<string, ReturnType<typeof z>[]> = {
+    raum: [bad, flur],
+    aufbau: [z('fl', { name: 'Fliesen' }), z('alt', { name: 'Linoleum' }), z('aw', { name: 'Außenwand im Bestand: Hohlblock 30 cm', folgt: folgtText([{ eigenschaft: 'bauart', wert: 'einschalig', beleg: 'iwu' }, { eigenschaft: 'dicke_cm', wert: 30, beleg: 'kat' }]) })],
+    bauteil: [z('rb', { name: 'Böden: Fliesen', kennung: 'raumbuch:boden:fl', menge: 10.2, aufbau: 'fl' }), z('rba', { name: 'Böden: Linoleum', kennung: 'raumbuch:boden:alt:abbruch', menge: 6.2, aufbau: 'alt' }),
+      z('pw', { name: 'Wand Süd', flaeche: 26 }, { flaeche: 'plan' }), z('gz', { name: 'Wand Süd: WDVS', kennung: 'gw:wand.eg:ziel:pw', menge: 26, aufbau: 'aw' }), z('gb', { name: 'Wand OG', kennung: 'gw:wand.og:bestand', menge: 40, aufbau: 'aw' })],
+    leistung: [z('l1', { name: 'Wand Süd: Rückbau', bauteil: 'pw' })], beziehung: [z('b1', { art: 'ersetzt', von: 'pw', nach: 'gz' })], ws_bauteil: [z('w1', { kurz: 'AW 1', name: 'Außenwand', aufbau: 'aw' })] };
+  const m = { alle: (o: string) => daten[o] ?? [], raumTeile: (r: string) => ({ boden: r === 'bad' ? { bestand: 'alt', ziel: 'fl', belege: { bestand: 'plan', ziel: 'wahl' } } : { bestand: null, ziel: 'fl', belege: { bestand: null, ziel: 'wahl' } } }) };
+  const teil = (id: string) => daten.bauteil!.find((x) => x.id === id)!;
+  assert.deepEqual(folgtAus('bauteil', teil('rb'), 'menge', m).map((x) => [x.text, x.belege, x.ziel?.id, x.ziel?.feld]), [['1.02 Bad · 6,2 m²', ['ort'], 'bad', 'flaeche'], ['Flur · 4 m²', ['plan'], 'flur', 'flaeche']]);
+  assert.deepEqual(folgtAus('bauteil', teil('rba'), 'aufbau', m).map((x) => [x.text, x.belege]), [['1.02 Bad', ['plan']]]);   // was abgebrochen wird, sagt die Aussage zum Bestand
+  assert.deepEqual(folgtAus('bauteil', teil('gz'), 'menge', m).map((x) => [x.text, x.belege, x.ziel]), [['Wand Süd · 26 m²', ['plan'], { objekt: 'bauteil', id: 'pw', feld: 'flaeche' }]]);
+  assert.deepEqual(folgtAus('bauteil', teil('gb'), 'aufbau', m).map((x) => [x.text, x.belege]), [['Bauart der Außenwand: einschalig', ['iwu']], ['Dicke des Mauerwerks: 30 cm', ['kat']]]);
+  assert.deepEqual([folgtAus('bauteil', teil('gb'), 'menge', m), folgtAus('bauteil', teil('pw'), 'flaeche', m)], [[], []]);   // geschätzt bzw. gesagt: Da folgt nichts aus anderen Zeilen
+  assert.deepEqual(wirktAuf('raum', bad, 'flaeche', m).map((x) => x.text).sort(), ['Raumbuch: Böden: Fliesen', 'Raumbuch: Böden: Linoleum']);
+  assert.deepEqual(wirktAuf('raum', flur, 'boden', m).map((x) => [x.text, x.ziel?.feld]), [['Raumbuch: Böden: Fliesen', 'aufbau']]);
+  assert.deepEqual(wirktAuf('raum', bad, 'hoehe', m), []);   // ohne Aufbau an der Wand hängt an der Höhe nichts
+  assert.deepEqual(wirktAuf('bauteil', teil('pw'), 'flaeche', m).map((x) => x.text), ['Geplant: Wand Süd: WDVS', 'Leistung: Wand Süd: Rückbau']);
+  assert.deepEqual(wirktAuf('aufbau', daten.aufbau![2]!, 'name', m).map((x) => x.text), ['Wand Süd: WDVS', 'Wand OG', 'Wärmeschutz: AW 1 Außenwand']);
+});
+
 test('Haus für die Rechnung: Elemente und Aussagen aus dem Gebäude, Katalog aus den Katalogdaten – dieselben Funktionen für Ansicht und Server', () => {
   const g = { wohnflaeche: 180, geschosszahl: 2, dach_oben: 'ausgebaut', dachform: 'sattel', keller: 'gemauert', nutzung: 'efh' };
   const zeilen: { id: string; werte: Werte }[] = [{ id: 'a1', werte: { gebaeude: 'H', eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', beleg: 'angabe' } },

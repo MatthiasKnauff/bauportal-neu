@@ -334,7 +334,8 @@ export interface Rueckbauschicht { lage: string; text: string; variante: string;
 /** Was die Wand heute sein kann, solange Angaben offen sind: die möglichen Aufbauten mit ihrer Wahrscheinlichkeit – der gezeigte (aus dem
  *  gewichtigsten Gebäude) zuerst –, die Spanne der Wandstärke in cm und der schwächste Beleg der Aussagen, aus denen der gezeigte folgt
  *  (`belegZiel`: dazu die Entscheidung über das Ziel – für den geplanten Aufbau, der den Bestand mit enthält). */
-export interface Bestandswissen { moeglich: { text: string; gewicht: number }[]; dicke: Band | null; beleg: string | null; belegZiel: string | null }
+export interface Bestandswissen { moeglich: { text: string; gewicht: number }[]; dicke: Band | null; beleg: string | null; belegZiel: string | null; /** woraus der gezeigte folgt; „ziel_daemmung_cm“ nur für den geplanten */ aus: Eingang[] }
+export interface Eingang { eigenschaft: string; wert: Wert; beleg: string | null }
 export interface Bauteilbild { element: string; art: Element['art']; name: string; flaeche: number; brutto?: number; uBestand: number | null; uZiel: number | null;
   /** beim Dach: der gewählte Weg (von innen, von außen, keine) */
   verfahren?: Wert;
@@ -602,10 +603,11 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     }
     const gezeigt = wandText(z0.t.lagen), rest = [...je].filter(([text]) => text !== gezeigt).sort((x, y) => y[1] - x[1]);
     // die Aussagen, aus denen der gezeigte Aufbau folgt: festgestellte und angenommene – was es bei dieser Bauart nicht gibt, zählt nicht
-    const eingaenge = wandBestandEig.flatMap((e) => { const n = `${huelle.id}.${e}`, w = z0.v.werte[n] ?? fest[n]; return w === undefined || w === '' || w === 0 || !woraus.has(n) ? [] : [woraus.get(n)!(w)]; });
-    const ziel = `${huelle.id}.ziel_daemmung_cm`, mitZiel = [...eingaenge, woraus.get(ziel)?.(fest[ziel]!)];
-    const stufe = new Map(mitZiel.flatMap((a) => (a?.beleg ? [[a.beleg, a.stufe] as const] : []))), beleg = (von: (Aussage | undefined)[]) => schwaechster(von.map((a) => a?.beleg), (id) => stufe.get(id));
-    return { moeglich: [[gezeigt, je.get(gezeigt)!] as const, ...rest].map(([text, gewicht]) => ({ text, gewicht })), dicke: bandAus(dicken, g.zustaende.length, g.abgedeckt), beleg: beleg(eingaenge), belegZiel: beleg(mitZiel) };
+    const eingaenge = wandBestandEig.flatMap((e) => { const n = `${huelle.id}.${e}`, w = z0.v.werte[n] ?? fest[n]; return w === undefined || w === '' || w === 0 || !woraus.has(n) ? [] : [{ e, w, a: woraus.get(n)!(w) }]; });
+    const ziel = `${huelle.id}.ziel_daemmung_cm`, mitZiel = [...eingaenge, ...(fest[ziel] !== undefined && fest[ziel] !== 0 ? [{ e: 'ziel_daemmung_cm', w: fest[ziel]!, a: woraus.get(ziel)?.(fest[ziel]!) }] : [])];
+    const stufe = new Map(mitZiel.flatMap(({ a }) => (a?.beleg ? [[a.beleg, a.stufe] as const] : []))), beleg = (von: typeof mitZiel) => schwaechster(von.map(({ a }) => a?.beleg), (id) => stufe.get(id));
+    return { moeglich: [[gezeigt, je.get(gezeigt)!] as const, ...rest].map(([text, gewicht]) => ({ text, gewicht })), dicke: bandAus(dicken, g.zustaende.length, g.abgedeckt), beleg: beleg(eingaenge), belegZiel: beleg(mitZiel),
+      aus: mitZiel.map(({ e, w, a }) => ({ eigenschaft: e, wert: w, beleg: a?.beleg ?? null })) };
   };
 
   const positionen = new Map<string, { code: string; kurz: string; einheit: string; menge: number }>();

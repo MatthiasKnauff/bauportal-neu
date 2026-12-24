@@ -17,15 +17,13 @@ import { Wahl } from './fensterbau';
 import { positionenGeholt, positionenZu } from './positionen';
 import { faktorVon } from './umrechnung';
 import { ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
+import { EINHEIT, NAME, WERT } from '../module/gebaeudewissen/namen';
 import { PLANARTEN, istPlanteil, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { rufOhneUhr } from './unterbau/api';
 import { vomServer } from './unterbau/vomserver';
 
 const STAERKEN = [0, 12, 14, 16, 18, 20, 24];
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
-const NAME: Record<string, string> = { dach_gedaemmt: 'Dach schon gedämmt?', dach_daemmung_cm: 'Dämmstärke im Dach (Bestand)', dach_verfahren: 'Dach dämmen', ogd_gedaemmt: 'Oberste Decke schon gedämmt?', ogd_daemmung_cm: 'Dämmstärke der obersten Decke im Bestand', baujahr: 'Baujahr', landesteil: 'Landesteil', bauart: 'Bauart der Außenwand', gedaemmt: 'Außenwand schon gedämmt?', daemmung_cm: 'Dämmstärke im Bestand', dicke_cm: 'Dicke des Mauerwerks', wandbaustoff: 'Wandbaustoff', zwischenraum: 'Zwischen den Schalen', dachform: 'Dachform', dachneigung: 'Dachneigung', drempel_m: 'Drempelhöhe', haus_laenge: 'Hauslänge (Traufseite)', haus_breite: 'Hausbreite (Giebelseite)', flaeche_m2: 'Fläche (ohne Öffnungen)', laenge: 'Länge (abgewickelt)', hoehe: 'Höhe', oeffnungen_m2: 'Öffnungen', fensterbank_m: 'Fensterbänke' };
-const EINHEIT: Record<string, string> = { dach_daemmung_cm: 'cm', ogd_daemmung_cm: 'cm', dachneigung: '°', drempel_m: 'm', haus_laenge: 'm', haus_breite: 'm', laenge: 'm', hoehe: 'm', flaeche_m2: 'm²', oeffnungen_m2: 'm²', fensterbank_m: 'm', dicke_cm: 'cm', daemmung_cm: 'cm' };
-const WERT: Record<string, string> = { keine: 'nein', innen: 'von innen, zwischen den Sparren', aussen: 'von außen, auf den Sparren', sattel: 'Satteldach', walm: 'Walmdach', pult: 'Pultdach', nord: 'Nord (auch NRW)', sued: 'Süd', ost: 'Ost', einschalig: 'einschalig', zweischalig: 'zweischalig', fachwerk: 'Fachwerk', holz: 'Holzbau', platte: 'Platte / Betonfertigteile', sonst: 'Sonstiges', ja: 'ja', nein: 'nein' };
 
 // Der Bestand der Außenwand kommt aus dem Katalog „Bestandsaufbauten nach Baualter“ (je Bauart ein Eintrag), die Rechenwerte der
 // Baustoffe aus dem Katalog „Baustoffe (Wärmeschutz)“.

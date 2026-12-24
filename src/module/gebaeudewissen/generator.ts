@@ -17,7 +17,7 @@
 // (server/gebaeudewissen.ts). Wiedergefunden wird eine Zeile an ihrem Gebäude und ihrer Kennung.
 import type { Werte } from '../../kern/modell';
 import type { Teil as Position } from '../gebaeudemodell/baukasten';
-import type { Bauteilbild, Bestandswissen, Teilelement, Wandlage } from './wand';
+import type { Bauteilbild, Bestandswissen, Eingang, Teilelement, Wandlage } from './wand';
 
 /** Kennung der Zeilen, die aus den Angaben zum Gebäude geführt werden – daran (und am Gebäude) erkennt der Abgleich seine Zeilen wieder. */
 export const GW = 'gw:';
@@ -66,6 +66,10 @@ export const moeglichText = (w: Bestandswissen | null): string => (!w || w.moegl
   : JSON.stringify({ wahl: w.moeglich.slice(0, 12).map((m) => [m.text, rund(m.gewicht, 3)]), ...(w.dicke ? { dicke: [rund(w.dicke.von, 1), rund(w.dicke.bis, 1)] } : {}) } satisfies Moeglichkeiten));
 export const moeglichLesen = (text: unknown): Moeglichkeiten | null => { if (typeof text !== 'string' || !text) return null; try { const m = JSON.parse(text) as Moeglichkeiten; return Array.isArray(m.wahl) && m.wahl.length > 1 ? m : null; } catch { return null; } };
 
+/** Woraus ein Aufbau folgt: die Aussagen zum Gebäude mit ihrem Beleg – für „Folgt aus“ in der Eigenschaftskarte. */
+export const folgtText = (aus: Eingang[] | undefined): string => (aus?.length ? JSON.stringify(aus.map((x) => [x.eigenschaft, x.wert, x.beleg])) : '');
+export const folgtLesen = (text: unknown): Eingang[] => { if (typeof text !== 'string' || !text) return []; try { return (JSON.parse(text) as [string, string | number, string | null][]).map(([eigenschaft, wert, beleg]) => ({ eigenschaft, wert, beleg })); } catch { return []; } };
+
 /** Die Zeilen des Gebäudemodells für die Hülle: aus den Bauteilbildern des wahrscheinlichsten Gebäudes. `gebaeude`: Kennung des Gebäudes.
  *  `planTeile`: je Wand und fürs Dach des Rechenmodells die Bauteile, die schon im Gebäudemodell stehen (aus einem Plan) – ein Bauteil gibt
  *  es einmal: Für sie führt der Generator kein Bauteil im Bestand; das Geplante und der Rückbau hängen an ihnen.
@@ -92,7 +96,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     bauteile.push({ kennung: k(b.element, 'ziel', ...t.nr), aufbau, kg: null, ...(t.id ? { ersetzt: t.id } : {}), belege: { ...t.mehr.belege, ...belege }, werte: { ...werte, menge: rund(t.flaeche), name, zustand: '', gebaeude } });
     leistung(k(b.element, 'herstellen', ...t.nr), aufbau, kg, k(b.element, 'ziel', ...t.nr), { name: `${name} – herstellen`, art: 'herstellen', teil, menge: rund(t.flaeche), einheit: 'm2', rechenweg: flaecheVon(t) }, t.mehr);
   };
-  const aufbau = (kennung: string, werte: Werte, schichten: SollSchicht[], belege: Belege = {}) => aufbauten.push({ kennung, werte: { moeglich: '', ...werte, gebaeude }, belege, schichten });
+  const aufbau = (kennung: string, werte: Werte, schichten: SollSchicht[], belege: Belege = {}) => aufbauten.push({ kennung, werte: { moeglich: '', folgt: '', ...werte, gebaeude }, belege, schichten });
 
   // ---------- Außenwände: die Schichten gelten für die ganze Hülle – ein Aufbau heute, einer danach, einer für den Rückbau ----------
   const waende = bilder.filter((b) => b.art === 'aussenwand' || b.art === 'dachwand'), erste = waende.find((b) => b.bestand);
@@ -100,8 +104,8 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     const heute = erste.bestand, danach = erste.ziel ?? heute, ab = erste.rueckbau ?? [];
     const neu = danach.filter((l) => l.teile.length > 0), geaendert = neu.length > 0 || ab.length > 0 || danach.length !== heute.length;
     const kBestand = k('wand', 'bestand'), kZiel = k('wand', 'ziel'), kRueckbau = k('wand', 'rueckbau');
-    aufbau(kBestand, { name: `Außenwand im Bestand: ${wandText(heute)}`.trim(), art: 'aussenwand', einheit: 'm2', moeglich: moeglichText(wissen) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false)), { name: wissen?.beleg ?? null });
-    if (geaendert) aufbau(kZiel, { name: `Außenwand geplant: ${(neu.find((l) => l.stoff) ?? neu[0])?.text ?? wandText(danach)}`.trim(), art: 'aussenwand', einheit: 'm2' }, danach.map((l, i) => schichtZeile(l, i + 1, q, true)), { name: wissen?.belegZiel ?? null });
+    aufbau(kBestand, { name: `Außenwand im Bestand: ${wandText(heute)}`.trim(), art: 'aussenwand', einheit: 'm2', moeglich: moeglichText(wissen), folgt: folgtText(wissen?.aus.filter((x) => x.eigenschaft !== 'ziel_daemmung_cm')) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false)), { name: wissen?.beleg ?? null });
+    if (geaendert) aufbau(kZiel, { name: `Außenwand geplant: ${(neu.find((l) => l.stoff) ?? neu[0])?.text ?? wandText(danach)}`.trim(), art: 'aussenwand', einheit: 'm2', folgt: folgtText(wissen?.aus) }, danach.map((l, i) => schichtZeile(l, i + 1, q, true)), { name: wissen?.belegZiel ?? null });
     if (ab.length) aufbau(kRueckbau, { name: 'Rückbau an der Außenwand', art: 'aussenwand', einheit: 'm2' },
       ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text}${x.variante ? ` (${x.variante})` : ''}`, i + 1, { teile: json(x.teile) })));
     const neuName = (neu.find((l) => l.stoff) ?? neu[0])?.name ?? 'geplant', kopf = { art: 'aussenwand', lage: 'aussen', einheit: 'm2' };

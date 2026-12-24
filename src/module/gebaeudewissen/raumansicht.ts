@@ -2,7 +2,7 @@
 // Zustand gegenüber dem Zustand davor sind, und in welche Gruppe ein Treffer aus Baukasten oder Positionen gehört. Oberfläche und Tests.
 import type { Werte } from '../../kern/modell';
 import { technikArt } from '../gebaeudemodell/beipackzettel';
-import { RAUMFLAECHEN, RAUMTEILE } from '../gebaeudemodell/raumbuch';
+import { RAUMFLAECHEN, RAUMTEILE, type RaumTeile } from '../gebaeudemodell/raumbuch';
 import { ERBT_VON, geltung, type Aussage, type Zustand } from './aussagen';
 
 const TEIL_TITEL: Record<string, string> = { boden: 'Boden', wand: 'Wände', wand_rest: 'Wände, übrige', decke: 'Decke' };
@@ -20,6 +20,16 @@ export function flaechenVon(aussagen: Aussage[], raum: string, z: Zustand): Flae
     if (davor && jetzt && davor.wert !== jetzt.wert) aus.push({ teil: t.teil, titel: `${titel}, bisher`, im: 'entfällt', aufbau: String(davor.wert), beleg: davor.beleg });
   }
   return aus;
+}
+/** Was für die Flächen eines Raums im Bestand heute und geplant gilt – der Eingang des Raumbuchs (raumbuchBauteile). `gesagt`: die Beziehungen
+ *  „hat den Aufbau“ als Aussagen. Ein Teil, zu dem nichts gesagt ist, fehlt. */
+export function raumTeile(gesagt: Aussage[], raum: string): RaumTeile {
+  const teile: RaumTeile = {};
+  for (const t of RAUMFLAECHEN) if (gesagt.some((a) => a.element === raum && a.eigenschaft === t.teil)) {
+    const b = geltung(gesagt, raum, t.teil, 'bestand').gilt, n = geltung(gesagt, raum, t.teil, 'ziel').gilt;
+    teile[t.teil] = { bestand: b ? String(b.wert) : null, ziel: n ? String(n.wert) : null, belege: { bestand: b?.beleg ?? null, ziel: n?.beleg ?? null } };
+  }
+  return teile;
 }
 export type Gruppe = 'boden' | 'wand' | 'decke' | 'stueck' | 'technik';
 export const GRUPPE: Record<Gruppe, string> = { boden: 'Fläche mit Aufbau · Boden', wand: 'Fläche mit Aufbau · Wand', decke: 'Fläche mit Aufbau · Decke', stueck: 'Stückteil', technik: 'Technik am Raum' };

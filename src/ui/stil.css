@@ -4123,6 +4123,7 @@ button.belegstufe:hover { filter: brightness(1.15); }
 .rh-feld > span:first-child { font-size: calc(12.5 * var(--px)); color: var(--text-still); }
 .rh-feld .chip + .chip { margin-left: calc(6 * var(--px)); }
 .vg-kopf { margin: 0; padding: 0 calc(4 * var(--px)); }
+.ek-hin { border: 0; padding: 2px 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; } .ek-hin:hover span:last-of-type { text-decoration: underline; }
 .ek-geaendert { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--px)); }
 .alt-hinweis { margin-top: calc(6 * var(--px)); width: 100%; text-align: left; white-space: normal; border-color: #b7791f; color: #6b4e00; background: #fdf6e3; }
 .mn-frei { border-style: dashed; }

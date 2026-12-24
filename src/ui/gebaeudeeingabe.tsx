@@ -5,14 +5,17 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { Eingabefehler, pruefeWerte, type Wert, type Werte } from '../kern/modell';
-import { GIBT_ES, ZUSTAENDE, aussagenAusZeilen, belegeAusZeilen, geltung, type Aussage, type Stufe, type Zustand } from '../module/gebaeudewissen/aussagen';
+import { GIBT_ES, ZUSTAENDE, aussagenAusZeilen, belegeAusZeilen, geltung, schwaechster, type Aussage, type Stufe, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { GW, moeglichLesen } from '../module/gebaeudewissen/generator';
-import { RAUMBUCH } from '../module/gebaeudemodell/raumbuch';
+import { folgtAus, wirktAuf, type Bezug, type Modellsicht } from '../module/gebaeudewissen/abhaengig';
+import { raumTeile } from '../module/gebaeudewissen/raumansicht';
+import { RAUMBUCH, type RaumTeile } from '../module/gebaeudemodell/raumbuch';
 import { beziehungenAlsAussagen, darstellung } from '../module/gebaeudewissen/darstellung';
 import { alsAussagen, istEingabe, werteVonFrueher } from '../module/gebaeudewissen/eingabe';
 import { METHODEN, STUFEN } from '../module/gebaeudemodell/wissenmodell';
 import { ableitenMit, ausfuehren, ausfuehrenMehrere, eingabeUebersetzen, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { neueKennung, zustand } from './unterbau/api';
+import { springeZu } from './sprung';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 import { Dialog } from './baukasten/dialog';
@@ -131,6 +134,17 @@ export function alleAussagen(objekt: string, id: string): Aussage[] {
   const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte })), belege = belegeAusZeilen(paare(lebende('beleg')));
   return [...aussagenAusZeilen(paare(aussagenAn(id)), belege), ...beziehungenAlsAussagen(m, paare(beziehungenVon(id)), belege)];
 }
+/** Was „Folgt aus“ und „Wirkt auf“ vom Modell einer Version brauchen (abhaengig.ts) – die Aufbauten der Räume einmal für alle gelesen. */
+function modellsicht(version: string): Modellsicht {
+  const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte })), teile = new Map<string, RaumTeile>();
+  let gesagt: Aussage[] | undefined;
+  return {
+    // der Nachweis hat seine eigene Version und rechnet mitunter mit einer Kopie des Aufbaus – gemeint ist der im Modell
+    alle: (objekt) => (objekt === 'ws_bauteil' ? lebende(objekt).map((w) => ({ id: w.id, werte: { ...w.werte, aufbau: sicht.aufbau?.[String(w.werte.aufbau ?? '')]?.werte.ursprung || w.werte.aufbau || null } })) : lebendeMit(objekt, 'version', version)),
+    raumTeile: (raum) => { gesagt ??= beziehungenAlsAussagen(modellVon('raum')!, paare(lebendeMit('beziehung', 'version', version).filter((z) => z.werte.art === 'hat_aufbau' && z.werte.von_art === 'raum')), belegeAusZeilen(paare(lebende('beleg'))));
+      let t = teile.get(raum); if (!t) teile.set(raum, t = raumTeile(gesagt, raum)); return t; },
+  };
+}
 /** Ist der Wert noch offen, weil Angaben zum Gebäude fehlen? Der angenommene Aufbau der Wand – an ihm selbst und am Bauteil, das ihn hat. */
 const offenAn = (z: Zeile, feld: string) => moeglichLesen(feld === 'aufbau' ? sicht.aufbau?.[String(z.werte.aufbau ?? '')]?.werte.moeglich : feld === 'name' ? z.werte.moeglich : null);
 const prozent = (x: number) => `${Math.round(x * 100)} %`;
@@ -154,6 +168,11 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
     // schwächste seiner Eingänge; geändert wird er dort, wo er herkommt
     const kennung = String(p.zeile.werte.kennung ?? ''), woher = kennung.startsWith(RAUMBUCH) ? 'den Räumen (Raumbuch)' : kennung.startsWith(GW) ? 'den Angaben zum Gebäude' : '';
     const schwach = () => { const id = woher ? p.zeile.beleg?.[f.name] : undefined, b = id ? sicht.beleg?.[id] : undefined; return b && !b.geloescht ? b : undefined; };
+    // Abhängigkeiten (Konzept, Ebene 5; Entwurf vom 23.12.2026): woraus ein errechneter Wert folgt, und worauf ein Wert wirkt
+    const bezuege = createMemo(() => { const m = modellsicht(String(p.zeile.werte.version ?? ''));
+      return [{ titel: 'Folgt aus', liste: folgtAus(p.objekt, p.zeile, f.name, m) }, { titel: 'Wirkt auf', liste: wirktAuf(p.objekt, p.zeile, f.name, m) }].filter((x) => x.liste.length); });
+    const hin = (z: NonNullable<Bezug['ziel']>) => { setGewaehlt(z.feld ? { id: z.id, feld: z.feld } : null); springeZu(z.objekt, z.id, { projekt: String(p.zeile.werte.projekt ?? ''), version: String(p.zeile.werte.version ?? '') }); };
+    const stufeAus = (belege: Bezug['belege']) => { const id = schwaechster(belege ?? [], (b) => sicht.beleg?.[b]?.werte.stufe as Stufe | undefined); return id ? String(sicht.beleg?.[id]?.werte.stufe) : ''; };
     return <section class="eigenschaftskarte" aria-label={`Eigenschaft ${f.titel}`}>
       <div class="ek-kopf"><span class="still-text klein-text">{String(p.zeile.werte.name ?? '')} · {f.titel}</span>
         <button type="button" class="knopf klein" onClick={() => setGewaehlt(null)}>Schließen</button></div>
@@ -181,6 +200,8 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
       </dl>}</Show>
       <Show when={sonst().length}><div class="ek-sonst"><b>Was sonst gesagt ist</b>
         <For each={sonst()}>{(x) => <div class="ek-zeile"><span class={`belegstufe stufe-${x.a.stufe.toLowerCase()}`}>{x.a.stufe}</span><span>{text(x.a)} · {x.a.quelle}</span><small>{x.s}</small></div>}</For></div></Show>
+      <For each={bezuege()}>{(b) => <div class="ek-sonst"><b>{b.titel}</b><For each={b.liste}>{(x) => { const st = stufeAus(x.belege), zeile = <><Show when={st}><span class={`belegstufe stufe-${st.toLowerCase()}`}>{st}</span></Show><span>{x.text}</span></>;
+        return <Show when={x.ziel} fallback={<div class="ek-zeile">{zeile}</div>}>{(z) => <button type="button" class="ek-zeile ek-hin" onClick={() => hin(z())}>{zeile}<small>›</small></button>}</Show>; }}</For></div>}</For>
       <Show when={!woher}><div class="reihe"><button type="button" class="knopf haupt" onClick={() => setAendern({ objekt: p.objekt, id: p.zeile.id, feld: f.name })}>Ändern …</button></div></Show>
     </section>;
   }}</Show>;

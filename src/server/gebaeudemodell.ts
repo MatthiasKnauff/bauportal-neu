@@ -11,10 +11,11 @@ import { feldwert } from '../module/gebaeudewissen/darstellung';
 import { randomUUID } from 'node:crypto';
 import { Ablehnung, einmal, regelAnmelden } from './protokoll';
 import type { Befehl } from '../kern/befehl';
-import { RAUMBUCH, RAUMFLAECHEN, raumbuchBauteile, type RaumTeile } from '../module/gebaeudemodell/raumbuch';
-import { GIBT_ES, belegeAusZeilen, geltung, schwaechster, type Stufe } from '../module/gebaeudewissen/aussagen';
+import { RAUMBUCH, RAUMFLAECHEN, raumbuchBauteile } from '../module/gebaeudemodell/raumbuch';
+import { GIBT_ES, belegeAusZeilen, schwaechster, type Stufe } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen } from '../module/gebaeudewissen/darstellung';
 import { abgleich } from '../kern/abgleich';
+import { raumTeile } from '../module/gebaeudewissen/raumansicht';
 import type { Eintrag } from './uebernahme';
 
 /** Kostengruppen aus dem Katalog: Nummer -> Kennung. Leer, solange der Katalog nicht eingespielt ist. */
@@ -36,11 +37,7 @@ export async function raumbuchNachfuehren(c: Pick<PoolClient, 'query'>, version:
   const belegIds = [...new Set(beziehungen.map((z) => z.beleg as string))];
   const belege = belegeAusZeilen(belegIds.length ? ((await c.query('with recursive k as (select * from o_beleg where id = any($1) and not geloescht union select b.* from o_beleg b join k on b.id = k.loest_ab where not b.geloescht) select * from k', [belegIds])).rows as (Werte & { id: string })[]).map((z) => ({ id: z.id, werte: z })) : []);
   const gesagt = beziehungenAlsAussagen(RAUM, beziehungen.map((z) => ({ id: z.id, werte: z })), belege);
-  const raeume = zeilen.map((z) => { const teile: RaumTeile = {};
-    for (const t of RAUMFLAECHEN) if (gesagt.some((a) => a.element === z.id && a.eigenschaft === t.teil)) {
-      const b = geltung(gesagt, z.id, t.teil, 'bestand').gilt, n = geltung(gesagt, z.id, t.teil, 'ziel').gilt;
-      teile[t.teil] = { bestand: b ? String(b.wert) : null, ziel: n ? String(n.wert) : null, belege: { bestand: b?.beleg ?? null, ziel: n?.beleg ?? null } }; }
-    return { werte: z as Werte, teile, beleg: belegeJeFeld(z) }; });
+  const raeume = zeilen.map((z) => ({ id: z.id, werte: z as Werte, teile: raumTeile(gesagt, z.id), beleg: belegeJeFeld(z) }));
   const ids = [...new Set(raeume.flatMap((r) => RAUMFLAECHEN.flatMap((t) => [r.werte[t.teil], r.teile[t.teil]?.bestand, r.teile[t.teil]?.ziel]).filter(Boolean) as string[]))];
   const namen = new Map<string, string>(ids.length ? (await c.query('select id, name from o_aufbau where id = any($1)', [ids])).rows.map((z: Werte) => [String(z.id), String(z.name ?? '')]) : []);
   const vorhanden = (await c.query("select * from o_bauteil where version = $1 and not geloescht and kennung like $2", [version, RAUMBUCH + '%'])).rows.map((z: Werte) => ({ id: String(z.id), werte: z }));

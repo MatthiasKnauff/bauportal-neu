@@ -33,7 +33,7 @@ ok(/sind aus Wohnfläche und Geschossen geschätzt/.test(await hinweis()) && bes
   const t = await offen.first().innerText().catch(() => '');
   ok(/^Außenwand im Bestand: .+ · \d+ %$/.test(t), 'offener Aufbau grau mit Trefferchance · ' + t);
   await z.locator('.belegstufe').last().click(); const k = (await a.locator('.eigenschaftskarte').innerText()).replace(/\s+/g, ' ');
-  ok(/offen/.test(k) && /Trefferchance \d+ %/.test(k) && /Spanne Wandstärke [\d,]+ bis [\d,]+ cm/.test(k) && /Möglichkeiten .+ \d+ % .+ \d+ %/.test(k) && /Belegstufe D/.test(k), 'die Karte: Trefferchance, Spanne, Möglichkeiten, schwächste Stufe D · ' + k.slice(0, 260));
+  ok(/offen/.test(k) && /Trefferchance \d+ %/.test(k) && /Spanne Wandstärke [\d,]+ bis [\d,]+ cm/.test(k) && /Möglichkeiten .+ \d+ % .+ \d+ %/.test(k) && /Belegstufe D/.test(k) && /Folgt aus .*C ?Bauart der Außenwand: /.test(k), 'die Karte: Trefferchance, Spanne, Möglichkeiten, schwächste Stufe D, und woraus er folgt · ' + k.slice(0, 260));
   await a.screenshot({ path: '/tmp/pruef/offen.png' }); }
 const lies = async (umfang, datei = 'haus.ifc') => {
   await a.getByRole('tab', { name: 'Bauteile', exact: true }).click(); await a.waitForTimeout(500);
@@ -50,6 +50,13 @@ const vorschau = await lies(/Das ganze Gebäude/);
   ok(/neu ist nur die Angabe, was sie zeigt/.test(vorschau), 'dieselbe Datei als ganzes Gebäude: Die Vorschau sagt, dass nur diese Angabe neu ist');
   ok(/Gerechnet wird mit 2 Außenwänden aus dem Gebäudemodell \(Plan\)/.test(await hinweis()) && bestand(t).join() === 'Außenwand 2. Obergeschoss', 'jetzt rechnet „Wissen“ mit den zwei Wänden aus dem Plan; geschätzt bleibt nur das 2. Obergeschoss · ' + bestand(t).join());
   ok(plan.length === 2 && neu.length === 2 && neu.every((n) => t.z.some((z) => z.werte.nach === n.id && plan.some((w) => w.id === z.werte.von && w.werte.menge === n.werte.menge))), 'das Geplante hängt an den Wänden aus dem Plan, mit ihrer Fläche und „wird ersetzt durch“'); }
+// Folgt aus / wirkt auf: vom geplanten Bauteil zur Wand aus dem Plan und zurück
+{ await a.getByRole('tab', { name: 'Bauteile', exact: true }).click(); await a.waitForTimeout(600);
+  const z = a.locator('.platz-mitte tbody tr').filter({ hasText: /Außenwand Nord: / }).first(); await z.locator('.belegstufe.stufe-b').first().click();
+  const karte = a.locator('.eigenschaftskarte'), text = async () => (await karte.innerText()).replace(/\s+/g, ' ');
+  const k1 = await text(); await karte.locator('.ek-hin').first().click(); await a.waitForTimeout(800); const k2 = await text();
+  ok(/Folgt aus B Außenwand Nord · 22 m²/.test(k1) && /^Außenwand Nord · /.test(k2) && /Wirkt auf Geplant: Außenwand Nord: /.test(k2), 'Karte: Die geplante Menge folgt aus der Wand im Plan, ein Klick führt hin, und dort steht, worauf sie wirkt · ' + k1.slice(0, 200) + ' | ' + k2.slice(0, 300));
+  await a.screenshot({ path: '/tmp/pruef/folgt.png' }); }
 // ein Haus mit ausgebautem Dachgeschoss: Giebel und Dach kommen aus dem Plan (dachhaus.ifc – zwei Dachflächen ohne Mengenangabe, 45°)
 v = v2; await a.getByRole('tab', { name: 'Bauteile', exact: true }).click();
 { const r2 = await bef([{ objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p.id, bereich: 'gebaeudemodell', name: 'Dach in Wissen', gueltig: false } },
