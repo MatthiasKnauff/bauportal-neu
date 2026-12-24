@@ -6,7 +6,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { Eingabefehler, pruefeWerte, type Wert, type Werte } from '../kern/modell';
 import { GIBT_ES, ZUSTAENDE, aussagenAusZeilen, belegeAusZeilen, geltung, type Aussage, type Stufe, type Zustand } from '../module/gebaeudewissen/aussagen';
-import { GW } from '../module/gebaeudewissen/generator';
+import { GW, moeglichLesen } from '../module/gebaeudewissen/generator';
 import { RAUMBUCH } from '../module/gebaeudemodell/raumbuch';
 import { beziehungenAlsAussagen, darstellung } from '../module/gebaeudewissen/darstellung';
 import { alsAussagen, istEingabe, werteVonFrueher } from '../module/gebaeudewissen/eingabe';
@@ -18,7 +18,7 @@ import { holen, merken } from './unterbau/speicher';
 import { Dialog } from './baukasten/dialog';
 import { Verlauf } from './baukasten/verlauf';
 import { FeldEingabe, anzeige } from './baukasten/feld';
-import { beiBelegstufe } from './baukasten/belegstufe';
+import { beiBelegstufe, beiOffen } from './baukasten/belegstufe';
 
 const modellVon = (name: string) => zustand()?.module.flatMap((m) => m.objekte).find((m) => m.name === name);
 
@@ -131,6 +131,9 @@ export function alleAussagen(objekt: string, id: string): Aussage[] {
   const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte })), belege = belegeAusZeilen(paare(lebende('beleg')));
   return [...aussagenAusZeilen(paare(aussagenAn(id)), belege), ...beziehungenAlsAussagen(m, paare(beziehungenVon(id)), belege)];
 }
+/** Ist der Wert noch offen, weil Angaben zum Gebäude fehlen? Der angenommene Aufbau der Wand – an ihm selbst und am Bauteil, das ihn hat. */
+const offenAn = (z: Zeile, feld: string) => moeglichLesen(feld === 'aufbau' ? sicht.aufbau?.[String(z.werte.aufbau ?? '')]?.werte.moeglich : feld === 'name' ? z.werte.moeglich : null);
+const prozent = (x: number) => `${Math.round(x * 100)} %`;
 /** Oben in der Karte eines Bausteins: die Eigenschaftskarte des Werts, der gerade gewählt ist. */
 export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
   const feld = () => { const g = gewaehlt(); return g && g.id === p.zeile.id ? modellVon(p.objekt)?.felder.find((f) => f.name === g.feld) : undefined; };
@@ -155,10 +158,16 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
       <div class="ek-kopf"><span class="still-text klein-text">{String(p.zeile.werte.name ?? '')} · {f.titel}</span>
         <button type="button" class="knopf klein" onClick={() => setGewaehlt(null)}>Schließen</button></div>
       <Show when={woher} fallback={<div class="ek-wert">{g().gilt ? text(g().gilt!) : 'offen'} <span class="marke-klein">{status()}</span></div>}>
-        <div class="ek-wert">{anzeige(f, p.zeile.werte[f.name] as never)}{einheit() ? ` ${einheit()}` : ''} <span class="marke-klein">errechnet</span></div>
+        <div class="ek-wert">{anzeige(f, p.zeile.werte[f.name] as never)}{einheit() ? ` ${einheit()}` : ''} <span class="marke-klein">{offenAn(p.zeile, f.name) ? 'offen' : 'errechnet'}</span></div>
         <Show when={schwach()} keyed>{(b) => { const st = String(b.werte.stufe ?? '') as Stufe; return <dl class="ek-liste">
           <dt>Belegstufe</dt><dd><span class={`belegstufe stufe-${st.toLowerCase()}`}>{st}</span> {STUFEN.find((s) => s.wert === st)?.titel.replace(/^. – /, '')}</dd>
           <dt>Schwächste Quelle</dt><dd>{String(b.werte.quelle ?? '')}</dd></dl>; }}</Show>
+        {/* offen: der gezeigte ist der wahrscheinlichste – mit Trefferchance, Spanne und dem, was es noch sein kann */}
+        <Show when={offenAn(p.zeile, f.name)} keyed>{(m) => <>
+          <dl class="ek-liste"><dt>Trefferchance</dt><dd>{prozent(m.wahl[0]![1])}</dd>
+            <Show when={m.dicke}>{(d) => <><dt>Spanne</dt><dd>Wandstärke {d()[0] === d()[1] ? '' : `${d()[0].toLocaleString('de-DE')} bis `}{d()[1].toLocaleString('de-DE')} cm</dd></>}</Show></dl>
+          <div class="ek-sonst"><b>Möglichkeiten</b><For each={m.wahl}>{([t, c]) => <div class="ek-zeile"><span>{t}</span><small>{prozent(c)}</small></div>}</For></div>
+        </>}</Show>
         <p class="still-text klein-text">Errechnet aus {woher} – geändert wird der Wert dort.</p></Show>
       <Show when={g().gilt} keyed>{(a) => <dl class="ek-liste">
         <dt>Belegstufe</dt><dd><span class={`belegstufe stufe-${a.stufe.toLowerCase()}`}>{a.stufe}</span> {STUFEN.find((s) => s.wert === a.stufe)?.titel.replace(/^. – /, '')}</dd>
@@ -271,6 +280,7 @@ function AltFenster(p: { projekt: string }) {
 
 export function gebaeudeeingabeStarten(): void {
   beiBelegstufe((z, feld) => eigenschaftZeigen(z.id, feld));
+  beiOffen((z, feld) => offenAn(z, feld)?.wahl[0]![1] ?? null);
   eingabeUebersetzen((vs: Vorlage[], titel: string) => {
     const zeile = (v: Vorlage) => sicht[v.objekt]?.[v.objektId];
     const treffer = vs.filter((v) => istEingabe(modellVon(v.objekt), v, zeile(v)));

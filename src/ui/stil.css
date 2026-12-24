@@ -4079,6 +4079,7 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .beleg-vorgabe .knopf { text-align: left; white-space: normal; }
 .beleg-vorgabe .belegstufe { margin-left: 0; }
 
+.wert-offen { color: var(--text-still); }   /* noch offen: der wahrscheinlichste Wert mit seiner Trefferchance */
 button.belegstufe { cursor: pointer; }
 button.belegstufe:hover { filter: brightness(1.15); }
 /* Eigenschaftskarte: was zu einem Wert gesagt ist */

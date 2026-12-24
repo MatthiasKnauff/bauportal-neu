@@ -1,6 +1,6 @@
 // Baustein „Belegstufe“: der Buchstabe A–D neben einem Wert, dessen Feld auf einen Beleg zeigt (Gebäudemodell: errechnet aus der geltenden
 // Aussage). Entscheidung von Matthias zum Entwurf, 23.12.2026: neben jedem Wert in der Liste. Beim Darüberfahren: Stufe im Wortlaut und Quelle.
-import { Show } from 'solid-js';
+import { Show, type JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
 import { sicht } from '../unterbau/abgleich';
 
@@ -22,4 +22,14 @@ export function Belegstufe(p: { zeile: Zeile; feld: string; beleg?: string }) {
     <button type="button" class={`belegstufe stufe-${stufe().toLowerCase()}`} aria-label={`Belegstufe ${stufe()} – was dazu gesagt ist`}
       title={`${stufe()} – ${STUFE_TEXT[stufe()]} · ${String(belegZeile()?.werte.quelle ?? '')}`} onClick={() => klick?.(p.zeile, p.feld)}>{stufe()}</button>
   </Show>;
+}
+
+/** Stellschraube: die Trefferchance (0–1) eines Werts, der noch offen ist – null, wenn er feststeht (Gebäudemodell: der angenommene Aufbau). */
+let chance: ((z: Zeile, feld: string) => number | null) | null = null;
+export const beiOffen = (f: typeof chance): void => { chance = f; };
+/** Ein Wert mit seiner Belegstufe; ist er noch offen, steht der wahrscheinlichste grau da, mit seiner Trefferchance (Entscheidung von
+ *  Matthias zum Entwurf, 23.12.2026). Spanne und Möglichkeiten zeigt die Karte, die ein Klick auf die Stufe öffnet. */
+export function WertMitBeleg(p: { zeile: Zeile; feld: string; children: JSX.Element }) {
+  const c = () => chance?.(p.zeile, p.feld) ?? null;
+  return <><span classList={{ 'wert-offen': c() !== null }} title={c() !== null ? 'Noch offen: der wahrscheinlichste Wert mit seiner Trefferchance' : undefined}>{p.children}<Show when={c() !== null}> · {Math.round(c()! * 100)} %</Show></span><Belegstufe zeile={p.zeile} feld={p.feld} /></>;
 }

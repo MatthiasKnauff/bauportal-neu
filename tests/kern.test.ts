@@ -5389,9 +5389,10 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     assert.deepEqual(m.aufbauten.map((a) => [a.kennung, a.name, a.gebaeude]), [['gw:wand:bestand', 'Außenwand im Bestand: Hohlblock 30 cm', g]]);
     assert.ok(waende.every((b) => b.aufbau === m.aufbauten[0]!.id && b.kostengruppe === kg['330']));   // die Kostengruppe im Bestand folgt Art und Lage (Regel des Gebäudemodells)
     assert.deepEqual(m.schichten.map((x) => [x.kennung, Number(x.dicke), x.baustoff, x.teile || null]), [['aussenputz', 2, null, null], ['trag', 30, stoffId.hb, null], ['innenputz', 1.5, null, null]]);
-    // im Protokoll: jede Zeile einmal angelegt, nichts geändert, nichts gelöscht – die Regel schlug achtmal an und lief einmal
+    // im Protokoll: jede Zeile einmal angelegt, nichts gelöscht – die Regel schlug achtmal an und lief einmal. Dazu je einmal der Beleg des Aufbaus: an den
+    // drei Wänden und an seiner Bezeichnung (ein Befehl trägt einen Beleg)
     const befehle = async (objekt: string, ver = v) => Object.fromEntries((await db.query(`select b.art, count(*)::int n from kern_befehl b join o_${objekt} o on o.id = b.objekt_id where b.objekt = $1 and b.herkunft = 'gebaeudewissen' and o.version = $2 group by b.art`, [objekt, ver])).rows.map((r) => [r.art, r.n]));
-    assert.deepEqual([await befehle('bauteil'), await befehle('aufbau'), await befehle('aufbau_schicht')], [{ anlegen: 4 }, { anlegen: 1 }, { anlegen: 3 }]);
+    assert.deepEqual([await befehle('bauteil'), await befehle('aufbau'), await befehle('aufbau_schicht')], [{ anlegen: 4, aendern: 3 }, { anlegen: 1, aendern: 1 }, { anlegen: 3 }]);
     // geführt ist jedes Feld, das der Generator geschrieben hat – auch ein leeres (das Dach hat im Bestand noch keinen Aufbau); die Kostengruppe im Bestand führt er nicht
     const dach = m.bauteile.find((b) => b.kennung === 'gw:dach:bestand')!;
     assert.deepEqual([dach.aufbau, woher(dach, 'aufbau'), woher(dach, 'menge'), woher(dach, 'kennung'), woher(dach, 'kostengruppe')], [null, 'gebaeudewissen', 'gebaeudewissen', 'gebaeudewissen', undefined]);
@@ -5486,8 +5487,11 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     assert.ok(g2 !== g && kopie.bauteile.every((b) => b.gebaeude === g2) && kopie.aufbauten.every((a) => a.gebaeude === g2));
     const hand2 = kopie.bauteile.find((b) => b.kennung === vonHand.kennung)!;
     assert.deepEqual([Number(hand2.menge), woher(hand2, 'menge'), woher(hand2, 'name')], [77, undefined, 'gebaeudewissen']);
-    // die Kopie legt die Zeilen an (ohne Herkunft) und setzt ihre Herkunft je Zeile mit einer Änderung – der Generator selbst hatte danach nichts zu tun
-    assert.deepEqual([await befehle('bauteil', v2), await befehle('aufbau', v2), await befehle('aufbau_schicht', v2)], [{ aendern: kopie.bauteile.length }, { aendern: kopie.aufbauten.length }, { aendern: kopie.schichten.length }]);
+    // die Kopie legt die Zeilen an (ohne Herkunft) und setzt ihre Herkunft je Zeile mit einer Änderung, dazu eine je Beleg (am Aufbau und an den Wänden,
+    // die ihn haben) – der Generator selbst hatte danach nichts zu tun
+    const aenderungen = (zeilen: Z[]) => zeilen.reduce((n, z) => n + 1 + new Set(Object.values(z._stand as Record<string, { beleg?: string }>).flatMap((x) => x.beleg ?? [])).size, 0);
+    assert.deepEqual([await befehle('bauteil', v2), await befehle('aufbau', v2), await befehle('aufbau_schicht', v2)], [{ aendern: aenderungen(kopie.bauteile) }, { aendern: aenderungen(kopie.aufbauten) }, { aendern: kopie.schichten.length }]);
+    assert.deepEqual([aenderungen(kopie.bauteile), aenderungen(kopie.aufbauten)], [kopie.bauteile.length + 6, kopie.aufbauten.length + 2]);
     // auch die Annahmen sind mitgewandert – mit denselben Belegen (die gehören zum Projekt, nicht zur Version); in der Kopie entsteht keine neu
     const kopiert = await annahmen(v2);
     assert.deepEqual([kopiert.length, [...new Set(kopiert.map((x) => x.beleg))].sort()], [an2.length, [...new Set(an2.map((x) => x.beleg))].sort()]);
@@ -5524,8 +5528,16 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
       const belegAn = (z: Z | undefined) => (z?._stand as Record<string, { beleg?: string }>)?.menge?.beleg ?? null;
       assert.deepEqual([belegAn(geplant[0]), belegAn(m.leistungen.find((l) => l.bauteil === geplant[0]!.id)), belegAn(m.bauteile.find((b) => /^gw:wand\..+:ziel$/.test(String(b.kennung))))], [beleg, beleg, null]);
       assert.deepEqual((await ersetzt()).filter((e) => e.nach === geplant[0]!.id).map((e) => [e.von, e.zustand, e.beleg]), [[pw, 'ziel', beleg]]);
+      // offener Aufbau: die Möglichkeiten stehen am Aufbau der Wand im Bestand, der schwächste Beleg seiner Eingänge an ihm und an den Bauteilen, die ihn haben
+      { const { moeglichLesen } = await import('../src/module/gebaeudewissen/generator');
+        const auf = m.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!, feldBeleg = (z: Z | undefined, f: string) => (z?._stand as Record<string, { beleg?: string }>)?.[f]?.beleg ?? null;
+        const moeglich = moeglichLesen(auf.moeglich), name = feldBeleg(auf, 'name'), wand = m.bauteile.find((b) => /^gw:wand\..+:bestand$/.test(String(b.kennung)));
+        assert.ok(name && feldBeleg(wand, 'aufbau') === name && (!moeglich || String(auf.name).endsWith(moeglich.wahl[0]![0]))); }
+      // eine Zeile von früher kennt ein neues Feld noch nicht (nie geschrieben): Der Generator füllt es beim nächsten Nachführen – was jemand geschrieben hat, bleibt
+      await alsBenutzer(db, SYSTEM, (c) => c.query("update o_aufbau set art = '', _stand = _stand - 'art' where version = $1 and kennung = 'gw:wand:bestand'", [v]));
       await tun(db, leitung, { objekt: 'bauteil', art: 'loeschen', objektId: pw });
       m = await gefuehrt();
+      assert.equal(m.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!.art, 'aussenwand');
       assert.deepEqual([m.bauteile.filter((b) => String(b.kennung).includes(':ziel:')).length, nach(/^gw:wand\..+:bestand$/).map((b) => b.kennung)], [0, bestandVorher]);
       assert.equal((await ersetzt()).filter((e) => e.von === pw).length, 0); }
 

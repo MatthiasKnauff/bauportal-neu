@@ -826,10 +826,32 @@ test('Dach und Dachgeschoss aus dem Plan (24.12.2026): geneigte Dachfläche, Gie
   const frei = (d: typeof mit) => d.offen.map((o) => o.name.split('.').at(-1));
   assert.ok(frei(ohne).includes('drempel_m') && !frei(mit).includes('drempel_m'), 'die Drempelhöhe ist keine offene Frage mehr');
   assert.ok(ohne.lv.schranke.some((x) => /dachneigung/.test(x)) && !mit.lv.schranke.some((x) => /dachneigung|drempel|laenge|hoehe/.test(x.replace(/haus_laenge/, ''))));
-  const soll = sollAus('H', mit.bauteile, stoffquelle(k), haus(plan).planTeile), von = (rx: RegExp) => soll.bauteile.filter((x) => rx.test(x.kennung)).map((x) => [x.kennung, x.werte.menge, x.ersetzt, x.belegMenge]);
+  const soll = sollAus('H', mit.bauteile, stoffquelle(k), haus(plan).planTeile), von = (rx: RegExp) => soll.bauteile.filter((x) => rx.test(x.kennung)).map((x) => [x.kennung, x.werte.menge, x.ersetzt, x.belege?.menge]);
   assert.deepEqual(von(/^gw:dach:/), [['gw:dach:ziel:d1', 62, 'd1', 'ifc'], ['gw:dach:ziel:d2', 58, 'd2', 'ifc']]);   // kein „Dach im Bestand“ daneben
   assert.deepEqual(soll.leistungen.filter((l) => l.werte.teil === 'dach').map((l) => [l.kennung, l.kg, l.bauteil]), [['gw:dach:herstellen:d1', '363', 'gw:dach:ziel:d1'], ['gw:dach:herstellen:d2', '363', 'gw:dach:ziel:d2'], ['gw:dach:fang', '392', null]]);
   assert.ok(Math.abs(kostenDerZeilen(soll, k, mit) - mit.wahrscheinlichste!.kosten.mittel) < mit.wahrscheinlichste!.kosten.mittel * 1e-4);
+});
+
+test('Offene Werte (Entscheidung 23.12.2026): Der Aufbau der Wand im Bestand trägt seine Möglichkeiten mit Trefferchance, die Spanne der Wandstärke und den schwächsten Beleg; steht alles fest, ist nichts offen', async () => {
+  const { moeglichLesen } = await import('../src/module/gebaeudewissen/generator');
+  const g = { wohnflaeche: 180, geschosszahl: 2, dach_oben: 'kalt', dachform: 'sattel', keller: 'gemauert', nutzung: 'efh' };
+  const zeilen: { id: string; werte: Werte }[] = [{ id: 'a1', werte: { gebaeude: 'H', eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', beleg: 'angabe' } }, { id: 'a2', werte: { gebaeude: 'H', eigenschaft: 'daemmung_cm', zahl: 16, zustand: 'ziel', beleg: 'wahl' } }];
+  const belege = belegeAusZeilen([{ id: 'angabe', werte: { stufe: 'B', quelle: 'Auskunft', methode: 'angabe' } }, { id: 'wahl', werte: { stufe: 'B', quelle: 'Entscheidung', methode: 'entscheidung' } }, { id: 'ort', werte: { stufe: 'A', quelle: 'Ortstermin', methode: 'gemessen' } }]);
+  const k = katalogGanz('1958–1968'), wand = k.bestand.wand;
+  annahmenSpeichern(g, 'H', zeilen, belege, wand);
+  const rech = () => { const h = hausAus(g, 'H', zeilen, belege, wand)!; return durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256); };
+  const d = rech(), b = d.bestand!, soll = sollAus('H', d.bauteile, stoffquelle(k), new Map(), b);
+  assert.ok(b.moeglich.length > 2 && Math.abs(b.moeglich.reduce((s, m) => s + m.gewicht, 0) - d.abgedeckt) < 0.02, `${b.moeglich.length} Möglichkeiten, zusammen ${b.moeglich.reduce((s, m) => s + m.gewicht, 0)}`);
+  assert.ok(new Set(b.moeglich.map((m) => m.text)).size === b.moeglich.length && b.dicke!.von < b.dicke!.bis);
+  const heute = soll.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!, m = moeglichLesen(heute.werte.moeglich)!;
+  assert.equal(heute.werte.name, `Außenwand im Bestand: ${m.wahl[0]![0]}`, 'die gezeigte Möglichkeit steht zuerst');
+  assert.equal(belege.get(b.beleg!)!.stufe, 'D');   // Baustoff und Dicke sind nur aus dem Katalog angenommen
+  assert.deepEqual([heute.belege!.name, soll.bauteile.find((x) => /:bestand$/.test(x.kennung) && x.aufbau)!.belege!.aufbau, belege.get(b.belegZiel!)!.stufe], [b.beleg, b.beleg, 'D']);
+  // jemand hat nachgesehen: eine Möglichkeit, nichts mehr offen – der Beleg ist der des Ortstermins, am geplanten Aufbau der schwächere der Entscheidung
+  for (const [eig, w] of Object.entries({ bauart: 'einschalig', wandbaustoff: 'Hohlblock', dicke_cm: 30, gedaemmt: 'nein' })) zeilen.push({ id: `o-${eig}`, werte: { gebaeude: 'H', eigenschaft: eig, ...(typeof w === 'number' ? { zahl: w } : { wort: w }), zustand: 'bestand', beleg: 'ort' } });
+  const fest = rech(), sollFest = sollAus('H', fest.bauteile, stoffquelle(k), new Map(), fest.bestand);
+  assert.deepEqual([fest.bestand!.moeglich.length, fest.bestand!.beleg, fest.bestand!.belegZiel], [1, 'ort', 'wahl']);
+  assert.equal(sollFest.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!.werte.moeglich, '');
 });
 
 test('Haus für die Rechnung: Elemente und Aussagen aus dem Gebäude, Katalog aus den Katalogdaten – dieselben Funktionen für Ansicht und Server', () => {

@@ -272,6 +272,7 @@ export const aufbau: ObjektModell = {
     { name: 'einheit', titel: 'Einheit der Vorlage', art: 'text', verborgen: true },   // Schlüssel wie beim Bauteil (m2, m, stk) – nicht gleichsetzen
     { name: 'teile', titel: 'immer enthaltene Positionen', art: 'text', verborgen: true, grenze: 4000 },   // vom Programm geführt (JSON aus dem Baukasten) – Vorlagen wie „Bad komplett“ brauchen bis ~500 Zeichen
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
+    { name: 'moeglich', titel: 'Möglichkeiten', art: 'text', verborgen: true, grenze: 4000 },   // vom Generator geführt: was der Aufbau noch sein kann (JSON, generator.ts)
     { name: 'kennung', titel: 'Kennung (Plan oder Schätzung)', art: 'text', verborgen: true },
     { name: 'ursprung', titel: 'Arbeitsstand im Wärmeschutz von', art: 'verweis', ziel: 'aufbau', verborgen: true },   // Kopie im Wärmeschutz (Version des Nachweises) – ↩ gibt sie ins Gebäudemodell zurück
     // aus den Angaben zum Gebäude geführte Aufbauten (22.12.2026): das Gebäude, zu dem der Aufbau gehört – daran und an der Kennung findet das Programm ihn wieder

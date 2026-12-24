@@ -8,10 +8,11 @@
 import { uWert, type Schicht, type Stoff } from '../waermeschutz/physik';
 import { optionText, standardWahl, type Teil as Position, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { rueckbauAus, vergleicheLagen, type Bauteilvergleich } from './vergleich';
-import { geltung, NUR_WENN, type Aussage, type Stufe, type Wert } from './aussagen';
+import { geltung, NUR_WENN, schwaechster, type Aussage, type Stufe, type Wert } from './aussagen';
 import { bestandEigenschaften, komma, wandUrsprung, type Bestandsbauart, type Wandlage } from './bestand';
 import { Netz, type Regel } from './netz';
 import { GEWERK } from './preisstreuung';
+import { wandText } from './generator';
 import { dach, trauflaenge, type Dachform } from './dach';
 import { alsOffen, bandAus, falte, loese, mittelwert, varianten, varianz, varianzNach, verdichte, type Band, type Moeglich, type OffeneEigenschaft, type Rueckfrage, type Variante, type Verteilung } from './varianten';
 export type { Wandlage } from './bestand';
@@ -315,6 +316,7 @@ export interface Durchstich {
   wege: (name: string, werte: Wert[]) => Weg[];
   /** Das wahrscheinlichste Gebäude als Bauteile – die Vorlage für das, was im Gebäudemodell steht (module/gebaeudewissen/generator.ts). */
   bauteile: Bauteilbild[];
+  bestand: Bestandswissen | null;            // was die Außenwand heute sein kann, solange Angaben offen sind
   herkunft: (ziel: string) => { aussagen: string[]; weg: { ziel: string; text: string; aus: string[] }[] };
   folgen: (aussage: string) => string[];
 }
@@ -322,13 +324,17 @@ export interface Durchstich {
 type Bereichsart = 'wand' | 'decke' | 'dach';
 /** Ein plausibler Zustand eines Bereichs, durchgerechnet. Die Teilelemente und der Schichtvergleich stehen nur am gewichtigsten Zustand –
  *  nur er wird als Gebäude gezeigt; für die Spannen zählen Kosten, Dauer, Fläche und U-Werte. */
-type Teil = { teile: Teilelement[]; kosten: { von: number; mittel: number; bis: number }; tage: number; flaeche: number; uBestand: number | null; uZiel: number | null; vergleich?: Bauteilvergleich; uAmtlich?: number;
+type Teil = { teile: Teilelement[]; kosten: { von: number; mittel: number; bis: number }; tage: number; flaeche: number; uBestand: number | null; uZiel: number | null; vergleich?: Bauteilvergleich; uAmtlich?: number; lagen?: Wandlage[] /* Außenwände: der Bestand Schicht für Schicht */;
   /** nur am gewichtigsten Zustand der Wände: die Schichten heute und danach, was davon zurückgebaut wird, und die Flächen je Wand */
   bild?: { lagen: Wandlage[]; ziel: Wandlage[]; rueckbau: Rueckbauschicht[]; waende: { element: string; flaeche: number; brutto: number }[] } };
 /** Rückbau einer Schicht des Bestands: welche Schicht, mit welcher Variante der Rückbau-Vorlage, und die Positionen je m² Bauteil. */
 export interface Rueckbauschicht { lage: string; text: string; variante: string; teile: Position[] }
 /** Ein Bauteil des wahrscheinlichsten Gebäudes, wie es ins Gebäudemodell geschrieben wird: Fläche, die Schichten heute und danach (soweit die
  *  Rechnung den Aufbau Schicht für Schicht führt – bisher bei den Außenwänden), der Rückbau und alles, was an ihm zu leisten ist. */
+/** Was die Wand heute sein kann, solange Angaben offen sind: die möglichen Aufbauten mit ihrer Wahrscheinlichkeit – der gezeigte (aus dem
+ *  gewichtigsten Gebäude) zuerst –, die Spanne der Wandstärke in cm und der schwächste Beleg der Aussagen, aus denen der gezeigte folgt
+ *  (`belegZiel`: dazu die Entscheidung über das Ziel – für den geplanten Aufbau, der den Bestand mit enthält). */
+export interface Bestandswissen { moeglich: { text: string; gewicht: number }[]; dicke: Band | null; beleg: string | null; belegZiel: string | null }
 export interface Bauteilbild { element: string; art: Element['art']; name: string; flaeche: number; brutto?: number; uBestand: number | null; uZiel: number | null;
   /** beim Dach: der gewählte Weg (von innen, von außen, keine) */
   verfahren?: Wert;
@@ -359,16 +365,18 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   // die Aussagen einmal nach Element und Eigenschaft geordnet – jede Eigenschaft sieht dann nur ihre eigenen durch
   const jeEigenschaft = new Map<string, Aussage[]>();
   for (const x of aussagen) { const s = `${x.element}\u0000${x.eigenschaft}`, liste = jeEigenschaft.get(s); if (liste) liste.push(x); else jeEigenschaft.set(s, [x]); }
+  /** je Name die Aussage, aus der ein Wert kommt (bei offenen: die Möglichkeit mit diesem Wert) – für den Beleg dessen, was daraus folgt */
+  const woraus = new Map<string, (w: Wert) => Aussage | undefined>();
   const nimm = (el: string, eig: string, zustand: 'bestand' | 'ziel', name: string) => {
     if (name in wahl) { fest[name] = wahl[name]!; return; }
     const dazu = jeEigenschaft.get(`${el}\u0000${eig}`) ?? [], g = geltung(dazu, el, eig, zustand);
     if (g.gilt) {
-      fest[name] = g.gilt.wert; stufen[name] = g.gilt.stufe;
+      const gilt = g.gilt; fest[name] = gilt.wert; stufen[name] = gilt.stufe; woraus.set(name, () => gilt);
       // nur bei benannten Dingen (Stein, Bauweise), nicht bei Maßen: Die Dicken des Katalogs sind übliche Maße, keine vollständige Liste
       const bedingt = typeof g.gilt.wert === 'string' ? dazu.filter((a) => a.wenn?.length === 1 && a.gewicht != null) : [];
       if (bedingt.some((a) => a.wert === g.gilt!.wert)) rueckschluss.push({ bezug: `${el}.${bedingt[0]!.wenn![0]!.eigenschaft}`,
         je: Object.fromEntries(bedingt.filter((a) => a.wert === g.gilt!.wert).map((a) => [String(a.wenn![0]!.wert), a.gewicht!])) });
-    } else if (g.offen === 'unbekannt') { offen.push(alsOffen(name, g.moeglich, (e) => `${el}.${e}`)); quellen[name] = g.moeglich[0]?.quelle ?? ''; }
+    } else if (g.offen === 'unbekannt') { woraus.set(name, (w) => g.moeglich.find((x) => x.wert === w)); offen.push(alsOffen(name, g.moeglich, (e) => `${el}.${e}`)); quellen[name] = g.moeglich[0]?.quelle ?? ''; }
     else if (g.offen === 'unentschieden') entscheidungen.push(alsOffen(name, g.moeglich));
     else {
       // was es nur unter einer Bedingung gibt, braucht keine Aussage, wenn feststeht, dass die Bedingung nicht zutrifft
@@ -376,7 +384,8 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
       if (nur && bezug !== undefined && bezug !== nur.wert) fest[name] = nur.sonst; else fehlt.push(name);
     }
   };
-  for (const e of [...(waende.length ? ['bauart', ...bestandEigenschaften(k.bestand.wand), 'gedaemmt', 'daemmung_cm'] : []), ...(decken.length ? EIGEN_OGD : []), ...(daecher.length ? EIGEN_STEILDACH : [])])
+  const wandBestandEig = waende.length ? ['bauart', ...bestandEigenschaften(k.bestand.wand), 'gedaemmt', 'daemmung_cm'] : [];   // woraus der Aufbau der Wand im Bestand folgt
+  for (const e of [...wandBestandEig, ...(decken.length ? EIGEN_OGD : []), ...(daecher.length ? EIGEN_STEILDACH : [])])
     nimm(huelle.id, e, 'bestand', `${huelle.id}.${e}`);
   if (waende.length) nimm(huelle.id, 'daemmung_cm', 'ziel', `${huelle.id}.ziel_daemmung_cm`);
   if (decken.length) nimm(huelle.id, 'ogd_daemmung_cm', 'ziel', `${huelle.id}.ziel_ogd_daemmung_cm`);
@@ -429,7 +438,8 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     const ub = netz.lies(bereich.u[0]), uz = netz.lies(bereich.u[1]), flaeche = netz.lies(bereich.flaeche), t = netz.lies(bereich.teile);
     if (typeof ub !== 'number' || typeof uz !== 'number' || typeof flaeche !== 'number' || !Array.isArray(t)) return null;
     const teile = t as Teilelement[];
-    return { teile, kosten: kostenVon(teile), tage: massnahme(teile, k).reduce((s, x) => s + x.tage, 0), flaeche, uBestand: ub, uZiel: uz };
+    const lagen = bereich.art === 'wand' ? (netz.lies(`${huelle.id}.lagen`) as Wandlage[] | undefined) : undefined;
+    return { teile, kosten: kostenVon(teile), tage: massnahme(teile, k).reduce((s, x) => s + x.tage, 0), flaeche, uBestand: ub, uZiel: uz, ...(lagen ? { lagen } : {}) };
   };
   /** Was nur am gewichtigsten Zustand gezeigt wird: bei den Wänden die Teilelemente je Wand, der Schichtvergleich und der amtliche Pauschalwert. */
   const einzeln = (bereich: (typeof bereiche)[number], v: Variante, eigen: OffeneEigenschaft[], t: Teil): void => {
@@ -582,6 +592,21 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
       ...(t.bild ? { bestand: t.bild.lagen, ziel: t.bild.ziel, rueckbau: t.bild.rueckbau } : {}), teile: t.teile.filter((x) => x.element === e.id) }; });
   }));
   let bilder: Bauteilbild[] | undefined;
+  const bestandswissen = (): Bestandswissen | null => {
+    const g = gruppen.find((x) => x.bereich.art === 'wand'), z0 = g?.zustaende[0];
+    if (!rechenbar || !g || !z0?.t.lagen) return null;
+    const je = new Map<string, number>(), dicken: Verteilung = [];
+    for (const { v, t } of g.zustaende) {
+      const text = wandText(t.lagen ?? []); je.set(text, (je.get(text) ?? 0) + v.gewicht);
+      dicken.push({ x: (t.lagen ?? []).reduce((s, l) => s + (l.d ?? 0), 0) * 100, g: v.gewicht });
+    }
+    const gezeigt = wandText(z0.t.lagen), rest = [...je].filter(([text]) => text !== gezeigt).sort((x, y) => y[1] - x[1]);
+    // die Aussagen, aus denen der gezeigte Aufbau folgt: festgestellte und angenommene – was es bei dieser Bauart nicht gibt, zählt nicht
+    const eingaenge = wandBestandEig.flatMap((e) => { const n = `${huelle.id}.${e}`, w = z0.v.werte[n] ?? fest[n]; return w === undefined || w === '' || w === 0 || !woraus.has(n) ? [] : [woraus.get(n)!(w)]; });
+    const ziel = `${huelle.id}.ziel_daemmung_cm`, mitZiel = [...eingaenge, woraus.get(ziel)?.(fest[ziel]!)];
+    const stufe = new Map(mitZiel.flatMap((a) => (a?.beleg ? [[a.beleg, a.stufe] as const] : []))), beleg = (von: (Aussage | undefined)[]) => schwaechster(von.map((a) => a?.beleg), (id) => stufe.get(id));
+    return { moeglich: [[gezeigt, je.get(gezeigt)!] as const, ...rest].map(([text, gewicht]) => ({ text, gewicht })), dicke: bandAus(dicken, g.zustaende.length, g.abgedeckt), beleg: beleg(eingaenge), belegZiel: beleg(mitZiel) };
+  };
 
   const positionen = new Map<string, { code: string; kurz: string; einheit: string; menge: number }>();
   for (const t of beste?.teile ?? []) { const p = positionen.get(t.preis.code) ?? { code: t.preis.code, kurz: t.preis.kurz, einheit: t.einheit, menge: 0 }; p.menge += t.menge; positionen.set(t.preis.code, p); }
@@ -601,6 +626,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     lv: { amBauteil: [...positionen.values()], ohneBauteil: k.bedingungen, verbindlich: !schranke.length, schranke },
     get rueckfragen() { return (fragen ??= fragenRechnen()); }, uAmtlich: (rechenbar ? gruppen.find((g) => g.bereich.art === 'wand')?.zustaende[0]?.t.uAmtlich : undefined) ?? null,
     get bauteile() { return (bilder ??= bauteilbilder()); },
+    get bestand() { return bestandswissen(); },
     wege, herkunft: (ziel) => netz.herkunft(ziel), folgen: (a) => netz.folgen(a),
   };
 }

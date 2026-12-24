@@ -7,7 +7,7 @@ import { abgleich, type Vorhanden } from '../kern/abgleich';
 import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { BIBLIOTHEK, aussagenAusZeilen, belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
-import { GW, sollAus } from '../module/gebaeudewissen/generator';
+import { GW, sollAus, type Belege } from '../module/gebaeudewissen/generator';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
 import { VARIANTEN, VORLAGE_RUECKBAU, VORLAGE_WDVS, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Katalogdaten } from '../module/gebaeudewissen/haus';
 import { PLANARTEN, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
@@ -44,8 +44,9 @@ export async function nachbarn(c: Pick<Verbindung, 'query'>, version: string): P
 // Ausschreibung rechnen auf diesen Bauteilen wie auf allen anderen – sie legen keine eigenen an.
 const GEFUEHRT = 'gebaeudewissen';
 type Zeile = Record<string, unknown>;
-/** Eine Zeile der Datenbank für den Abgleich: geführt ist ein Feld, solange es so dasteht, wie der Generator es geschrieben hat. */
-const vorhanden = (z: Zeile): Vorhanden => ({ id: String(z.id), werte: z as Werte, gefuehrt: (feld) => (z._stand as Record<string, { herkunft?: string }>)[feld]?.herkunft === GEFUEHRT });
+/** Eine Zeile der Datenbank für den Abgleich: geführt ist ein Feld, solange es so dasteht, wie der Generator es geschrieben hat – oder noch nie
+ *  jemand etwas hineingeschrieben hat (ein Feld, das es erst seit einem neueren Stand des Programms gibt). */
+const vorhanden = (z: Zeile): Vorhanden => ({ id: String(z.id), werte: z as Werte, gefuehrt: (feld) => { const st = (z._stand as Record<string, { herkunft?: string }>)[feld]; return !st || st.herkunft === GEFUEHRT; } });
 
 /** Was die Rechnung aus den Katalogen braucht, aus der Datenbank – gelesen mit denselben Funktionen wie in der Ansicht (haus.ts). Die
  *  Positionen kommen aus der Positionsdatenbank (Katalog „position“), aus der auch die Kostenberechnung die Preise der Aufbauten nimmt. */
@@ -127,7 +128,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     const haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bestandWand, huellen.length === 1 ? plan : undefined);   // bei mehreren Gebäuden in einer Version ist offen, zu welchem eine Wand gehört
     const d = haus && katalog ? durchstich(haus.elemente, haus.aussagen, katalog, {}, 'kosten', VARIANTEN) : null;
     if (!d?.wahrscheinlichste || !katalog) continue;   // lässt sich gerade nicht rechnen: Was da ist, bleibt stehen
-    const soll = sollAus(id, d.bauteile, { baustoffId: (kennung) => kataloge!.baustoffId.get(kennung) ?? null, lambda: (stoff) => katalog.stoffe[stoff]?.lambda ?? null }, haus!.planTeile);
+    const soll = sollAus(id, d.bauteile, { baustoffId: (kennung) => kataloge!.baustoffId.get(kennung) ?? null, lambda: (stoff) => katalog.stoffe[stoff]?.lambda ?? null }, haus!.planTeile, d.bestand);
 
     // Aufbauten mit ihren Schichten
     const a = abgleich(soll.aufbauten, istAufbauten.filter((x) => x.gebaeude === id).map(vorhanden)), aufbauId = new Map(a.ids);
@@ -151,14 +152,16 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     const leistungId = new Map(l.ids);
     for (const x of l.anlegen) { const neu = randomUUID(); leistungId.set(x.kennung, neu); befehle.push(anlegen('leistung', neu, h.projekt, { kennung: x.kennung, ...x.werte })); }
     for (const x of l.aendern) befehle.push(aendern('leistung', x.id, x.werte));
-    // die Belegstufe an der Menge, wo sie aus einem Bauteil mit Beleg kommt (Wand aus dem Plan). Eine geschätzte Fläche hat keinen Beleg
-    // (Punkt 45: Schätzmaße sind keine Aussagen) – dort steht keiner. Von Hand Geändertes bleibt unberührt.
-    const mitBeleg = (objekt: string, teile: { kennung: string; belegMenge?: string; werte: Werte }[], ids: Map<string, string>, ist: Zeile[], geaendert: { id: string; werte: Werte }[]) => {
-      for (const x of teile) { const id = ids.get(x.kennung)!, da = ist.find((z) => z.id === id);
-        if (da && !vorhanden(da).gefuehrt!('menge')) continue;
-        const neuerWert = geaendert.some((y) => y.id === id && 'menge' in y.werte);
-        befehle.push(...belegBefehle({ objekt, objektId: id, herkunft: GEFUEHRT }, x.werte, { menge: x.belegMenge ?? null }, () => (da && !neuerWert ? belegeJeFeld(da).menge ?? null : null))); } };
-    mitBeleg('bauteil', soll.bauteile, bauteilId, istBauteile, b.aendern); mitBeleg('leistung', soll.leistungen, leistungId, istLeistungen, l.aendern);
+    // die Belegstufe an den errechneten Werten: der schwächste Beleg ihrer Eingänge (Menge aus der Wand im Plan, Aufbau aus den Aussagen zur
+    // Bauart). Eine geschätzte Fläche hat keinen Beleg (Punkt 45: Schätzmaße sind keine Aussagen) – dort steht keiner. Von Hand Geändertes bleibt.
+    const mitBeleg = (objekt: string, felder: string[], teile: { kennung: string; belege?: Belege; werte: Werte }[], ids: Map<string, string>, ist: Zeile[], geaendert: { id: string; werte: Werte }[]) => {
+      for (const x of teile) { const id = ids.get(x.kennung)!, da = ist.find((z) => z.id === id), v = da ? vorhanden(da) : null, neu = geaendert.find((y) => y.id === id);
+        const meine = felder.filter((f) => !v || v.gefuehrt!(f)), jetzt = da ? belegeJeFeld(da) : {};
+        // ein eben geänderter Wert steht ohne Beleg da
+        befehle.push(...belegBefehle({ objekt, objektId: id, herkunft: GEFUEHRT }, x.werte, Object.fromEntries(meine.map((f) => [f, x.belege?.[f] ?? null])), (f) => (neu && f in neu.werte ? null : jetzt[f] ?? null))); } };
+    const mitAufbau = <T extends { aufbau: string | null; werte: Werte }>(teile: T[]) => teile.map((x) => ({ ...x, werte: { ...x.werte, aufbau: x.aufbau ? aufbauId.get(x.aufbau)! : null } }));
+    mitBeleg('aufbau', ['name'], soll.aufbauten, aufbauId, istAufbauten, a.aendern);
+    mitBeleg('bauteil', ['menge', 'aufbau'], mitAufbau(soll.bauteile), bauteilId, istBauteile, b.aendern); mitBeleg('leistung', ['menge'], soll.leistungen, leistungId, istLeistungen, l.aendern);
     for (const x of l.loeschen) befehle.push(loeschen('leistung', x));
     // „wird ersetzt durch“ (Plan-Dokument, Zustände: „Ändert es sich, steht das geplante neben dem Bestand und ist mit ihm über ‚wird ersetzt durch‘
     // verbunden“): je Bauteil, das im Bestand und geplant dasteht, eine Beziehung für den geplanten Zustand – mit dem Beleg der Aussage, aus
