@@ -89,7 +89,7 @@ export const untenReich: Record<'kellerdecke' | 'boden', VorlageDaten> = {
 export const vorlageKeller: VorlageDaten = { fest: [], schichten: [
   { name: 'Dämmung', optionen: [{ k: 'EPS 100', t: 'EPS WLS 035, 100 mm', teile: [['KD100', 1]], std: true }, { k: 'HWL', t: 'Holzwolle-Mehrschichtplatte', teile: [['KDHWL', 1]], std: true }] },
   { name: 'Untergrund', optionen: [{ k: '', t: '', teile: [], std: true }] }] };
-export const vorlageDaemmungAb: VorlageDaten = { fest: [], schichten: [{ name: 'Dämmung', optionen: [weg('EPS bis 16 cm', 'ADAE', ['daemmung'], 'eps', { bis: 16, std: true }), weg('alte Mineralwolle', 'AKMF', ['daemmung'], 'kmf_alt', { std: true })] }] };
+export const vorlageDaemmungAb: VorlageDaten = { fest: [], schichten: [{ name: 'Dämmung', optionen: [weg('EPS bis 16 cm', 'ADAE', ['daemmung'], 'eps', { bis: 16, std: true }), weg('alte Mineralwolle', 'AKMF', ['daemmung'], 'kmf_alt', { std: true, schadstoff: 'kmf' })] }] };
 // Heizungen: Wärmepumpe mit Rückbau und Abgleich, Fernwärme ohne eigenen Rückbau, Gas mit dem alten Kessel
 export const vorlagenHeizung: Record<string, VorlageDaten> = {
   wp_luft: { fest: [['HZFUELL', 300]], schichten: [

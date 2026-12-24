@@ -16,6 +16,7 @@ import { dach, type Dachform } from './dach';
 import { QUELLE_FAELLE, type Annahme, type Fall } from './faelle';
 import { BODENFLAECHE, DACHGESCHOSS_ANTEIL, DACHSCHRAEGE, FASSADE, GESCHOSSANTEIL, NACHBARN, QUELLE_FLAECHEN, flaechenAnnahmen, wohnhausFlaechen, type Nachbarschaft } from './flaechen';
 import { WERT } from './namen';
+import { schadstoffregelnAus, type Befunde, type Verdachtsregel } from './schadstoffe';
 import { STOFFE } from './stoffe';
 import { ANLAGEN, istAnlage, type Anlage } from './technik';
 import { BRUTTO, FLAECHE, IM_PLAN, type Element, type Katalog, type Preis } from './wand';
@@ -28,11 +29,11 @@ export const VORLAGE_WDVS = '335.01', VORLAGE_RUECKBAU = '394.07';   // „WDVS 
 // … die Fenster aus zwei weiteren: „Fenstertausch Bestand“ (je Stück) und „Fenster ausbauen“
 export const VORLAGE_FENSTER = '334.15', VORLAGE_FENSTERAUSBAU = '394.14';
 // … das Dach von innen aus „Dachausbau Schräge kompakt“: Dämmung zwischen den Sparren, Dampfbremse, Unterkonstruktion und Bekleidung in einer Position
-export const VORLAGE_DACHSCHRAEGE = '364.03';
+export const VORLAGE_DACHSCHRAEGE = '364.03', VORLAGE_DACHRUECKBAU = '394.06';   // „Rückbau Dachaufbau“: nur für die alte Dämmung, wenn ein Schadstoff darin nachgewiesen ist
 // … die Kellerdecke von unten aus „Kellerdeckendämmung“, eine vorhandene Dämmung geht nach „Dämmung ausbauen“
 export const VORLAGE_KELLERDECKE = '354.07', VORLAGE_DAEMMUNG_AB = '394.16';
 /** Alle Vorlagen, mit denen gerechnet wird – Ansicht und Server lesen genau diese. */
-export const VORLAGEN = [VORLAGE_WDVS, VORLAGE_RUECKBAU, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_DACHSCHRAEGE, VORLAGE_KELLERDECKE, VORLAGE_DAEMMUNG_AB, ...new Set(Object.values(ANLAGEN).flatMap((a) => Object.values(a.vorlagen)))];
+export const VORLAGEN = [VORLAGE_WDVS, VORLAGE_RUECKBAU, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_DACHSCHRAEGE, VORLAGE_DACHRUECKBAU, VORLAGE_KELLERDECKE, VORLAGE_DAEMMUNG_AB, ...new Set(Object.values(ANLAGEN).flatMap((a) => Object.values(a.vorlagen)))];
 // Dach, was nicht aus der Vorlage kommt: von innen der Rückbau der alten Bekleidung mit Dämmung; von außen Dachfang, Rückbau Deckung,
 // Aufsparrendämmung PIR 140 mm, Konterlattung, Lattung, Tonziegel – jeweils die Positionen „Bestand“ für mittlere Neigung
 export const DACH_INNEN = { rueckbau: '039.06.004.01003' };
@@ -49,7 +50,7 @@ export const VARIANTEN = 256;
 export type KatPos = Preis & { stunden: number; genauigkeit: string };
 export type Vorlagen = Katalog['vorlagen'];
 /** Die Bestandsaufbauten des Katalogs, wie sie dort stehen: Außenwände je Bauart, Fenster je Verglasung, Kellerdecke und Boden. */
-export interface Bestandsvorlagen { wand: Record<string, VorlageDaten>; fenster?: Record<string, VorlageDaten>; unten?: Record<string, VorlageDaten> }
+export interface Bestandsvorlagen { wand: Record<string, VorlageDaten>; fenster?: Record<string, VorlageDaten>; unten?: Record<string, VorlageDaten>; /** wann mit einem Schadstoff zu rechnen ist (ab Fassung 3) */ schadstoffe?: Verdachtsregel[] }
 /** Was aus den Katalogen gebraucht wird: Positionen nach Nummer, die Vorlagen des Baukastens, die Bestandsaufbauten, die Baustoffe nach Kennung. */
 export interface Katalogdaten { positionen: Map<string, KatPos>; vorlagen: Vorlagen | null; bestand: Bestandsvorlagen; baustoffe: Record<string, Stoff> }
 
@@ -88,20 +89,20 @@ export function positionenAus(eintraege: Iterable<Werte | undefined>, faktor: (w
 /** Die Vorlagen aus Einträgen des Katalogs „Bauteilvorlagen“ – die der Außenwand müssen da sein, ohne die der Fenster gibt es keine Fensterrechnung. `veraltet`: der Baukasten ist älter als Fassung 2. */
 export function vorlagenAus(eintraege: Werte[]): { vorlagen: Vorlagen | null; veraltet: boolean } {
   const lies = (code: string): VorlageDaten | null => { const w = eintraege.find((x) => x.code === code); return w ? vorlageLesen(w.aufbau) : null; };
-  const wdvs = lies(VORLAGE_WDVS), rueckbauFassade = lies(VORLAGE_RUECKBAU), fenstertausch = lies(VORLAGE_FENSTER), fensterausbau = lies(VORLAGE_FENSTERAUSBAU), dachschraege = lies(VORLAGE_DACHSCHRAEGE), kellerdecke = lies(VORLAGE_KELLERDECKE), daemmungRueckbau = lies(VORLAGE_DAEMMUNG_AB);
+  const wdvs = lies(VORLAGE_WDVS), rueckbauFassade = lies(VORLAGE_RUECKBAU), fenstertausch = lies(VORLAGE_FENSTER), fensterausbau = lies(VORLAGE_FENSTERAUSBAU), dachschraege = lies(VORLAGE_DACHSCHRAEGE), dachRueckbau = lies(VORLAGE_DACHRUECKBAU), kellerdecke = lies(VORLAGE_KELLERDECKE), daemmungRueckbau = lies(VORLAGE_DAEMMUNG_AB);
   // die Anlagen: was neu kommen kann, soweit der Baukasten die Vorlage hat
   const anlagen = Object.fromEntries((Object.keys(ANLAGEN) as Anlage[]).flatMap((a) => { const v = Object.entries(ANLAGEN[a].vorlagen).flatMap(([wert, code]) => { const x = lies(code); return x ? [[wert, x]] : []; }); return v.length ? [[a, Object.fromEntries(v)]] : []; })) as Partial<Record<Anlage, Record<string, VorlageDaten>>>;
-  return { vorlagen: wdvs && rueckbauFassade ? { wdvs, rueckbauFassade, ...(fenstertausch && fensterausbau ? { fenstertausch, fensterausbau } : {}), ...(dachschraege ? { dachschraege } : {}), ...(kellerdecke && daemmungRueckbau ? { kellerdecke, daemmungRueckbau } : {}), ...anlagen } : null, veraltet: baukastenVeraltet(rueckbauFassade ? { wdvs: wdvs ?? rueckbauFassade, rueckbauFassade } : null) };
+  return { vorlagen: wdvs && rueckbauFassade ? { wdvs, rueckbauFassade, ...(fenstertausch && fensterausbau ? { fenstertausch, fensterausbau } : {}), ...(dachschraege ? { dachschraege } : {}), ...(dachRueckbau ? { dachRueckbau } : {}), ...(kellerdecke && daemmungRueckbau ? { kellerdecke, daemmungRueckbau } : {}), ...anlagen } : null, veraltet: baukastenVeraltet(rueckbauFassade ? { wdvs: wdvs ?? rueckbauFassade, rueckbauFassade } : null) };
 }
 /** Die Bestandsaufbauten aus Einträgen des Katalogs „Bestandsaufbauten nach Baualter“ – das Feld „Bauart“ nennt bei der Außenwand die Bauart, beim Fenster die Verglasung. */
 export function bestandsaufbautenAus(eintraege: Werte[]): Bestandsvorlagen {
   const je = (bauteil: string): Record<string, VorlageDaten> => Object.fromEntries(eintraege.filter((w) => w.bauteil === bauteil && w.bauart).map((w) => [String(w.bauart), vorlageLesen(w.aufbau)]));
-  return { wand: je('Außenwand'), fenster: je('Fenster'), unten: { ...je('Kellerdecke'), ...je('Boden') } };
+  return { wand: je('Außenwand'), fenster: je('Fenster'), unten: { ...je('Kellerdecke'), ...je('Boden') }, schadstoffe: schadstoffregelnAus(eintraege) };
 }
 
 /** Der Katalog des Rechenkerns aus den Daten der Kataloge. null: Es fehlt etwas, ohne das sich nicht rechnen lässt (Vorlagen, Gerüst,
- *  Fensterbank, Bestandsaufbauten dieser Bauzeit oder die Baustoffe). */
-export function katalogAus(d: Katalogdaten, zeit: Bauzeit | null): Katalog | null {
+ *  Fensterbank, Bestandsaufbauten dieser Bauzeit oder die Baustoffe). `befunde`: was zu Schadstoffen festgestellt ist. */
+export function katalogAus(d: Katalogdaten, zeit: Bauzeit | null, befunde: Befunde = {}): Katalog | null {
   const q = d.positionen, vorlagen = d.vorlagen, geruest = q.get(GERUEST), schmal = q.get(BANK_SCHMAL), breit = q.get(BANK_BREIT), bestand = bestandFuer(d.bestand, zeit);
   if (!vorlagen || baukastenVeraltet(vorlagen) || !geruest || !schmal || !bestand || !Object.keys(d.baustoffe).length) return null;
   const jeTag = (stunden: number, anteil = 1) => (stunden > 0 ? (KOLONNE * STUNDEN_JE_TAG) / (stunden * anteil) : 0);
@@ -114,7 +115,7 @@ export function katalogAus(d: Katalogdaten, zeit: Bauzeit | null): Katalog | nul
   // Zeitansatz der ersten Position einer Schicht der Vorlage – der Rückhalt, falls die Positionen eines Schritts keinen eigenen haben
   const zeitVon = (v: VorlageDaten, schicht: RegExp) => q.get(v.schichten.find((x) => schicht.test(x.name))?.optionen.find((o) => o.teile.length)?.teile[0]?.[0] ?? '')?.stunden ?? 0;
   const innen = mitTag(DACH_INNEN), aussen = mitTag(DACH_AUSSEN);
-  return { stoffe: { ...STOFFE, ...d.baustoffe }, bestand, preis, vorlagen, ...(innen && aussen ? { dach: { innen, aussen: { cm: 14, ...aussen } } } : {}), deckendaemmung: (cm) => q.get(OGD[cm] ?? '') ?? null, geruest, fensterbank: (cm) => (cm > 14 && breit ? breit : schmal),
+  return { stoffe: { ...STOFFE, ...d.baustoffe }, bestand, schadstoffe: d.bestand.schadstoffe ?? [], befunde, preis, vorlagen, ...(innen && aussen ? { dach: { innen, aussen: { cm: 14, ...aussen } } } : {}), deckendaemmung: (cm) => q.get(OGD[cm] ?? '') ?? null, geruest, fensterbank: (cm) => (cm > 14 && breit ? breit : schmal),
     // Gerüst: zwei Drittel des Zeitansatzes für den Aufbau, ein Drittel für den Abbau (Annahme)
     leistungen: { geruestAuf: { schluessel: 'ga', name: 'Gerüst stellen', leistungswert: jeTag(geruest.stunden, 2 / 3) }, rueckbau: { schluessel: 'r', name: 'Altes WDVS zurückbauen', leistungswert: jeTag(zeitVon(vorlagen.rueckbauFassade, /fassade/i)) }, wdvs: { schluessel: 'w', name: 'Dämmung ansetzen, armieren, putzen', leistungswert: jeTag(zeitVon(vorlagen.wdvs, /dämm/i) || 0.88) },
       fensterbank: { schluessel: 'f', name: 'Fensterbänke setzen', leistungswert: jeTag(schmal.stunden) }, geruestAb: { schluessel: 'gb', name: 'Gerüst abbauen', leistungswert: jeTag(geruest.stunden, 1 / 3) },

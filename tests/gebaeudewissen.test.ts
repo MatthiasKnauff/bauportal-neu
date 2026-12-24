@@ -13,6 +13,7 @@ import { durchstich, merker, type Durchstich, type Element, type Katalog, type P
 import { bestandLesen, vorwissenBestand, wandUrsprung } from '../src/module/gebaeudewissen/bestand';
 import { STOFFE } from '../src/module/gebaeudewissen/stoffe';
 import { ausVorlage, vorlageLesen, type VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
+import type { Befunde, Verdachtsregel } from '../src/module/gebaeudewissen/schadstoffe';
 import { rueckbauAus } from '../src/module/gebaeudewissen/vergleich';
 import { sollAus, type Soll } from '../src/module/gebaeudewissen/generator';
 import { BANK_SCHMAL, GERUEST, VORLAGE_WDVS, annahmeWerte, annahmenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionsnummern, type Haus, type KatPos } from '../src/module/gebaeudewissen/haus';
@@ -917,7 +918,7 @@ test('Dachausbau (24.12.2026): Heute ist das Dach kalt, geplant ist das Dachgesc
 
 test('Untere Grenze der Hülle (24.12.2026): über dem unbeheizten Keller seine Decke, ohne Keller der Boden – mit amtlichem Pauschalwert; gedämmt wird von unten, eine alte Dämmung geht vorher', () => {
   const zeit = bauzeit('1949–1957')!, k0 = katalogGanz('1949–1957'), k: Katalog = { ...k0, bestand: { ...k0.bestand, unten: { kellerdecke: bestandLesen(untenReich.kellerdecke, zeit), boden: bestandLesen(untenReich.boden, zeit) } },
-    vorlagen: { ...k0.vorlagen, kellerdecke: vorlageKeller, daemmungRueckbau: vorlageDaemmungAb }, preis: (code) => (/^(KD|ADAE)/.test(code) ? PD(code, code === 'ADAE' ? 8 : 34) : k0.preis(code)) };
+    vorlagen: { ...k0.vorlagen, kellerdecke: vorlageKeller, daemmungRueckbau: vorlageDaemmungAb }, preis: (code) => (/^(KD|ADAE|AKMF)/.test(code) ? PD(code, code === 'ADAE' ? 8 : 34) : k0.preis(code)) };
   const g: Werte = { wohnflaeche: 180, geschosszahl: 2, keller: 'gemauert', nutzung: 'efh' }, a = (eigenschaft: string, w: string | number, zustand = 'bestand') => ({ id: `${eigenschaft}${zustand}`, werte: { gebaeude: 'H', eigenschaft, ...(typeof w === 'number' ? { zahl: w } : { wort: w }), zustand, beleg: 'b' } as Werte });
   const rech = (geb: Werte, ...mehr: { id: string; werte: Werte }[]) => { const belege = belegeAusZeilen([{ id: 'b', werte: { stufe: 'A', quelle: 'Ortstermin', methode: 'gemessen' } }]), zeilen = [a('baujahr', '1949–1957'), ...mehr]; annahmenSpeichern(geb, 'H', zeilen, belege, k.bestand);
     const h = hausAus(geb, 'H', zeilen, belege, k.bestand)!; assert.deepEqual(h.fehlend, []); return { h, d: durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256) }; };
@@ -938,6 +939,9 @@ test('Untere Grenze der Hülle (24.12.2026): über dem unbeheizten Keller seine 
   assert.deepEqual(soll.bauteile.filter((x) => /kellerdecke/.test(x.kennung)).map((x) => [x.kennung, x.werte.art, x.werte.lage, x.aufbau]), [['gw:kellerdecke:bestand', 'decke', 'innen', 'gw:kellerdecke:bestand'], ['gw:kellerdecke:ziel', 'decke', 'innen', 'gw:kellerdecke:ziel']]);
   assert.deepEqual(soll.leistungen.filter((x) => /kellerdecke/.test(x.kennung)).map((x) => [x.kennung, x.kg]), [['gw:kellerdecke:herstellen', '354'], ['gw:kellerdecke:rueckbau', '394']]);
   assert.deepEqual(soll.aufbauten.filter((x) => /kellerdecke/.test(x.kennung)).map((x) => [x.werte.name, x.werte.u_wert ?? null]), [['Kellerdecke im Bestand: Kappendecke · vorhandene Dämmung 4 cm', 0.55], ['Kellerdecke geplant: EPS WLS 035, 100 mm', 0.27], ['Kellerdecke: Dämmung ausbauen', null]]);
+  // Schadstoff: Aus der Bauzeit folgt nur der Verdacht (die Kosten bleiben) – ein Befund ändert den Rückbau, ein ausgeräumter nicht
+  const regeln: Verdachtsregel[] = [{ schadstoff: 'kmf', arten: ['daemmung'], material: 'mineralwolle', wird: 'kmf_alt', vor: 2001, regelVor: 1996, grund: 'G', quelle: 'Q' }], mit = (befunde: Befunde) => { const x = rech(g, ...neu, a('kd_gedaemmt', 'ja'), a('kd_daemmung_cm', 4)).h; return durchstich(x.elemente, x.aussagen, { ...k, schadstoffe: regeln, befunde }, {}, 'kosten', 256); };
+  assert.deepEqual([{}, { unten: { kmf: false } }, { wand: { kmf: true } }, { unten: { kmf: true } }].map((b) => codes(mit(b))[0]), ['ADAE', 'ADAE', 'ADAE', 'AKMF']);
   assert.ok(Math.abs(kostenDerZeilen(soll, k, alt) - alt.wahrscheinlichste!.kosten.mittel) < 1);
 });
 

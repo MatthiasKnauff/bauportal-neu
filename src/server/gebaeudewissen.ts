@@ -12,6 +12,7 @@ import { GENERATOR } from '../module/gebaeudewissen/gefuehrt';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
 import { VARIANTEN, VORLAGEN, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Katalogdaten } from '../module/gebaeudewissen/haus';
 import { PLANARTEN, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
+import { befundeAus } from '../module/gebaeudewissen/schadstoffe';
 import { geschossEbene } from '../module/gebaeudemodell/wohnflaeche';
 import { durchstich } from '../module/gebaeudewissen/wand';
 import { stoffAus } from '../module/waermeschutz/regeln';
@@ -114,7 +115,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const leben = new Set(huellen.map((h) => String(h.id)));
   for (const h of huellen) {
     const id = String(h.id), zeilen = [...jeGebaeude.get(id)!], eigen = eigeneZeilen(zeilen, belege);
-    const katalog = katalogAus(kataloge!.daten, gespeichertes(eigen).zeit ?? null), bibliotheken = katalog?.bestand ?? null;
+    const katalog = katalogAus(kataloge!.daten, gespeichertes(eigen).zeit ?? null, befundeAus(eigen)), bibliotheken = katalog?.bestand ?? null;
     // Die Annahmen aus den Bibliotheken stehen als Aussagen am Gebäude (Entscheidung 38): Was für das Gebäude gerade folgt und noch nicht
     // dasteht, kommt dazu – mit dem Beleg der Bibliothek. Nichts davon geht: Was nicht mehr folgt, bleibt daneben stehen und zählt nicht.
     for (const gr of annahmenAus(h.gebaeude as Werte, id, eigen, bibliotheken)) {

@@ -13,6 +13,8 @@ import { schraegenWahlen, vonInnen } from '../module/gebaeudewissen/dachbau';
 import { fensterWahlen } from '../module/gebaeudewissen/fenster';
 import { kellerWahlen } from '../module/gebaeudewissen/unten';
 import { ANLAGEN, anlagenWahlen, type Anlage } from '../module/gebaeudewissen/technik';
+import { BEFUNDTEILE, befundEigenschaft, befundeAus, verdachtAmHaus } from '../module/gebaeudewissen/schadstoffe';
+import { SCHADSTOFFE } from '../module/gebaeudewissen/schichtarten';
 import { BAUALTER, DACHGESCHOSS, KELLER, bauzeit, type Region } from '../module/gebaeudewissen/haeufigkeiten';
 import { BANK_SCHMAL, GERUEST, HAUSMASS, KOLONNE, LANDESMODELL, VARIANTEN, VORLAGEN, VORLAGE_DACHSCHRAEGE, VORLAGE_DAEMMUNG_AB, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_KELLERDECKE, VORLAGE_RUECKBAU, VORLAGE_WDVS, bestandFuer, bestandsaufbautenAus, angenommenFuer, eigeneZeilen, faelleAus, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Haus } from '../module/gebaeudewissen/haus';
 import { getroffen, prueffaelle, type Prueffall } from '../module/gebaeudewissen/pruefung';
@@ -133,7 +135,11 @@ export function Gebaeudewissen(p: Mitte) {
   // die Bestandsaufbauten, für die Bauzeit dieses Hauses gelesen: was damals üblich war, und der amtliche Pauschalwert dieser Zeit
   const bestand = createMemo((): Bestandsbibliothek | null => bestandFuer(preise()?.bestand, zeit() ?? null));
   // der Katalog des Rechenkerns und das Haus (Elemente und Aussagen) – dieselben Funktionen nutzt der Server, wenn er die Bauteile nachführt
-  const katalog = createMemo((): Katalog | null => { const x = preise(); return x && !x.veraltet ? katalogAus({ positionen: x.je, vorlagen: x.vorlagen, bestand: x.bestand, baustoffe: baustoffe() }, zeit() ?? null) : null; });
+  const katalogOhne = createMemo((): Katalog | null => { const x = preise(); return x && !x.veraltet ? katalogAus({ positionen: x.je, vorlagen: x.vorlagen, bestand: x.bestand, baustoffe: baustoffe() }, zeit() ?? null) : null; });
+  // dazu, was zu Schadstoffen festgestellt ist: Ein neuer Befund rechnet nur das Bauteil neu, an dem er hängt
+  const befunde = createMemo(() => befundeAus(gespeichert()), undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  const katalog = createMemo((): Katalog | null => { const k = katalogOhne(); return k && { ...k, befunde: befunde() }; });
+  const verdacht = createMemo(() => { const e = d(), k = katalog(), z = zeit(); return e && k && z ? verdachtAmHaus(k.schadstoffe ?? [], { wand: k.vorlagen.rueckbauFassade, dach: k.vorlagen.dachRueckbau, unten: k.vorlagen.daemmungRueckbau }, e.bauteile, z, befunde(), k.preis) : []; });
   // Außenwände, Fenster und Dachflächen, die als Bauteile dastehen (aus einem Plan): Mit ihren Maßen wird gerechnet – wie auf dem Server (bei genau einem Gebäude)
   const plan = createMemo(() => { const v = String(p.fest().version ?? '');
     if (!v || lebendeMit('gebaeude', 'version', v).length !== 1) return undefined;
@@ -387,6 +393,17 @@ export function Gebaeudewissen(p: Mitte) {
                 </Switch>
               </Show>
             </section>)}</For>
+          <Show when={verdacht().length}>
+            <section class="gw-kasten"><h4>Schadstoffe beim Rückbau <span class="still-text klein-text">steht neben den Kosten, nicht darin – bis ein Befund da ist</span></h4>
+              <For each={verdacht()}>{(x) => <>
+                <p class="gw-zeile"><b>{BEFUNDTEILE[x.teil]}: {SCHADSTOFFE[x.schadstoff]}</b> {x.befund === true ? 'nachgewiesen' : x.befund === false ? 'ausgeräumt' : x.regel ? 'war damals die Regel' : 'ist möglich'} <span class="still-text klein-text">in: {x.text}{x.falls ? `, falls sie aus ${WERT[x.falls] ?? x.falls} ist` : ''}. {x.grund}. Quelle: {x.quelle}</span>
+                  <Show when={x.befund !== false}><br /><span class="klein-text">{x.befund === null && x.analyse != null ? `Analyse rund ${euro0(x.analyse)}. ` : ''}{!x.mehr ? 'Für den Rückbau mit diesem Schadstoff hat der Baukasten keine Position – was er mehr kostet, ist offen.'
+                    : x.befund ? `Der Rückbau ist damit gerechnet: In den Kosten stecken dafür ${euro0(x.mehr.von)} bis ${euro0(x.mehr.bis)} mehr.` : `Bestätigt sie ihn, kostet der Rückbau ${euro0(x.mehr.von)} bis ${euro0(x.mehr.bis)} mehr.`}</span></Show></p>
+                <Wahl titel="Befund" werte={[['', 'offen'], ['ja', 'nachgewiesen'], ['nein', 'ausgeräumt']]} wert={x.befund === null ? '' : x.befund ? 'ja' : 'nein'}
+                  onWert={(w) => setze(befundEigenschaft(x.teil, x.schadstoff), w, { stufe: 'A', methode: 'gemessen', quelle: 'Probe mit Laborbefund', titel: `Befund ${SCHADSTOFFE[x.schadstoff]} setzen` })} />
+              </>}</For>
+              <p class="still-text klein-text">Aus dem Baujahr folgt nur der Verdacht; ob der Schadstoff da ist, sagt die Probe. Eine Häufigkeit dafür nennt keine der gelesenen Quellen, deshalb steht er nicht in der Spanne der Kosten. Geprüft wird nur, was an Außenwand, Dach und Kellerdecke zurückgebaut wird – nicht die Räume, die Technik und was sonst im Haus sein kann.</p>
+            </section></Show>
           <Show when={dachwege()}>{(wege) => (
             <section class="gw-kasten"><h4>Dach dämmen – die beiden Wege im Vergleich <span class="still-text klein-text">Mehrkosten gegenüber „Dach bleibt"</span></h4>
               <For each={wege()}>{(w) => <p class="gw-zeile"><b>{w.titel}</b>: rund {euro0(w.mehr)} <span class="klein-text">({euro0(w.von)} bis {euro0(w.bis)}) · U-Wert danach {spanne(w.u, (n) => zahl(n, 2))} W/m²K · {zahl(Math.ceil(w.tage))} Arbeitstage</span></p>}</For>

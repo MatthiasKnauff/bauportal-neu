@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
 import { bauzeit } from '../src/module/gebaeudewissen/haeufigkeiten';
-import { verdachtAn, verdachtKosten, type Verdachtsregel } from '../src/module/gebaeudewissen/schadstoffe';
+import { befundAn, befundeAus, schadstoffregelnAus, verdachtAmHaus, verdachtAn, verdachtKosten, type Verdachtsregel } from '../src/module/gebaeudewissen/schadstoffe';
 import type { Lage } from '../src/module/gebaeudewissen/vergleich';
 
 const regeln: Verdachtsregel[] = [
@@ -32,4 +32,23 @@ test('Verdacht kostet: die Analyse, und bei Befund der Rückbau mit der Variante
   const k = verdachtKosten(v!, preis); assert.equal(k.analyse, 2); assert.ok(Math.abs(k.mehr!.von - (0.8 * 45 - 27)) < 1e-9 && Math.abs(k.mehr!.bis - (1.2 * 45 - 27)) < 1e-9);
   // der Baukasten hat eine Analyse, aber keine Variante für den Rückbau mit Asbest: Der Mehrpreis bleibt offen, geraten wird nicht
   const [a] = verdachtAn(regeln, [putz], [lage('putz', 'innenputz')], bauzeit('1958–1968')!); assert.deepEqual([a!.mit, verdachtKosten(a!, preis)], [null, { analyse: 3, mehr: null }]);
+});
+test('Verdacht am Haus: nur, wo etwas zurückgebaut wird, je Bauteil und Schadstoff einmal, auf die ganze Fläche; der Befund steht dabei', () => {
+  const daemmung = lage('daemmung', 'wdvs_daemmung', { material: 'eps', d: 0.12 }), stein = lage('trag', 'mauerwerk'), zeit = bauzeit('1995–2001')!;
+  const wand = (flaeche: number, rueckbau: { lage: string }[]) => ({ art: 'aussenwand', flaeche, bestand: [daemmung, stein], ziel: [lage('daemmung', 'wdvs_daemmung', { material: 'eps', d: 0.2, text: 'neu' }), stein], rueckbau });
+  const haus = (bilder: ReturnType<typeof wand>[], befunde = {}) => verdachtAmHaus(regeln, { wand: fassade, dach: undefined, unten: undefined }, bilder, zeit, befunde, preis);
+  assert.deepEqual(haus([wand(100, [])]), []);
+  const [v, ...rest] = haus([wand(100, [{ lage: 'daemmung' }]), wand(50, [{ lage: 'daemmung' }])]);
+  assert.deepEqual([rest.length, v!.teil, v!.schadstoff, v!.flaeche, v!.analyse, v!.regel, v!.befund, Math.round(v!.mehr!.von), Math.round(v!.mehr!.bis)], [0, 'wand', 'hbcd', 150, 300, false, null, Math.round(150 * (0.8 * 45 - 27)), Math.round(150 * (1.2 * 45 - 27))]);
+  assert.equal(haus([wand(100, [{ lage: 'daemmung' }])], { wand: { hbcd: true } })[0]!.befund, true);
+  // woraus die Dämmung ist, weiß niemand: möglich, falls sie aus diesem Material ist – nie „die Regel“
+  assert.deepEqual(verdachtAn(regeln, [fassade], [lage('x', 'wdvs_daemmung', { d: 0.12 })], zeit).map((x) => [x.regel, x.falls]), [[false, 'eps']]);
+});
+test('Regeln kommen aus dem Katalog, Befunde aus den Aussagen am Gebäude – nur ein bestätigter ändert den Rückbau', () => {
+  const eintrag = { bauteil: 'Schadstoff', aufbau: JSON.stringify({ regeln: [regeln[0], { ...regeln[0], schadstoff: 'gibt_es_nicht' }] }) };
+  assert.deepEqual(schadstoffregelnAus([eintrag, { bauteil: 'Außenwand', aufbau: '{}' }, { bauteil: 'Schadstoff', aufbau: 'kaputt' }]), [regeln[0]]);
+  const b = befundeAus([{ werte: { eigenschaft: 'schadstoff_wand_hbcd', wort: 'ja', zustand: 'bestand' } }, { werte: { eigenschaft: 'schadstoff_dach_kmf', wort: 'nein', zustand: 'bestand' } }, { werte: { eigenschaft: 'baujahr', wort: '1970', zustand: 'bestand' } }]);
+  assert.deepEqual(b, { wand: { hbcd: true }, dach: { kmf: false } });
+  const l = lage('daemmung', 'wdvs_daemmung', { material: 'eps' });
+  assert.deepEqual([befundAn(regeln, b.wand)(l), befundAn(regeln, b.dach)(l), befundAn(regeln, undefined)(l), befundAn(regeln, b.wand)(lage('p', 'innenputz'))], [{ material: 'eps_hbcd', verdacht: ['hbcd'] }, { verdacht: [] }, { verdacht: [] }, { verdacht: [] }]);
 });

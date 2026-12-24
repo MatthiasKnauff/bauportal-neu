@@ -11,6 +11,8 @@ import { uWert, type Schicht } from '../waermeschutz/physik';
 import type { Wandlage } from './bestand';
 import { dach, trauflaenge, type Dachform } from './dach';
 import type { Regel } from './netz';
+import { befundAn } from './schadstoffe';
+import { rueckbauAus } from './vergleich';
 import { FLAECHE, type Katalog, type Preis, type Teilelement } from './wand';
 
 /** Ein Weg, die Dachschräge von innen auszubauen: eine Variante der Vorlage mit ihrer Dämmdicke. */
@@ -28,7 +30,7 @@ const DECKUNG = lage('deckung', 'Dachdeckung', 'vorhandene Deckung mit Lattung')
 
 /** Das Dach heute, von außen nach innen. Kalt: nur Deckung und Sparren. Ausgebaut: Bekleidung aus Gipskarton (angenommen), dahinter die Dämmung zwischen den Sparren – oder nur Luft. */
 export const dachBestand = (kalt: boolean, gedaemmt: boolean, cm: number): Wandlage[] => (kalt ? [DECKUNG] : [DECKUNG,
-  gedaemmt && cm > 0 ? lage('zwischen', 'Zwischen den Sparren', `alte Dämmung ${cm} cm`, { stoff: 'daemmung_alt', d: cm / 100, gefach: SPARREN })
+  gedaemmt && cm > 0 ? lage('zwischen', 'Zwischen den Sparren', `alte Dämmung ${cm} cm`, { stoff: 'daemmung_alt', d: cm / 100, gefach: SPARREN, art: 'zwischensparrendaemmung' })
     : lage('zwischen', 'Zwischen den Sparren', 'Luft, ungedämmt', { stoff: 'luft', d: 0.05, hohl: true }),
   lage('bekleidung', 'Bekleidung innen', 'Gipskarton (angenommen)', { stoff: 'gipskarton', d: 0.0125 })]);
 
@@ -44,7 +46,9 @@ export function dachweg(k: Katalog, bestand: Wandlage[], wie: string): Dachweg |
       lage('auf', 'Dämmung auf den Sparren', a.daemmung.kurz, { stoff: 'daemmung_auf', d: a.cm / 100, teile: eins(a.daemmung) }), ...bestand.filter((l) => l.id !== 'deckung')],
     rueckbau: [{ lage: 'deckung', text: DECKUNG.text, teile: eins(a.rueckbau) }], fang: true, seite: 'aussen' } : null;
   }
-  const v = k.vorlagen.dachschraege, w = vonInnen(v, wie), alt = bestand.find((l) => l.id === 'bekleidung');
+  const v = k.vorlagen.dachschraege, w = vonInnen(v, wie), alt = bestand.find((l) => l.id === 'bekleidung'), daemmung = bestand.find((l) => l.id === 'zwischen' && !l.hohl);
+  // ist in der alten Dämmung ein Schadstoff nachgewiesen, kommt ihr Ausbau nach der Rückbau-Vorlage dazu (die gewöhnliche Position fasst Bekleidung und Dämmung zusammen)
+  const befund = daemmung && befundAn(k.schadstoffe ?? [], k.befunde?.dach)(daemmung), r = befund?.verdacht.length && k.vorlagen.dachRueckbau ? rueckbauAus(k.vorlagen.dachRueckbau, { art: daemmung!.art!, ...(befund.material ? { material: befund.material } : {}), mass: Math.round((daemmung!.d ?? 0) * 1000) / 10 }, befund.verdacht) : null;
   if (!v || !w || (alt && !k.dach)) return null;
   const wahl = standardWahl(v), paket = v.schichten.find((s) => PAKET.test(s.name))!.optionen.find((o) => o.k === w.wert)!;
   // die übrigen Schichten der Vorlage in ihrer üblichen Variante (Untersparrendämmung: ohne; Oberfläche: verspachtelt und gestrichen)
@@ -53,7 +57,7 @@ export function dachweg(k: Katalog, bestand: Wandlage[], wie: string): Dachweg |
     lage('zwischen', 'Zwischen den Sparren', w.text, { stoff: 'daemmung_zwischen', d: w.cm / 100, gefach: SPARREN, teile: paket.teile }),
     lage('dampfbremse', 'Dampfbremse', 'feuchtevariabel, luftdicht angeschlossen', { teile: v.fest, schicht: false }),
     lage('bekleidung', 'Bekleidung innen', 'Gipsplatte 12,5 mm (in der Position der Dämmung enthalten)', { stoff: 'gipskarton', d: 0.0125 }), ...dazu],
-  rueckbau: alt ? [{ lage: 'bekleidung', text: 'Bekleidung innen mit Dämmung', teile: eins(k.dach!.innen.rueckbau) }] : [], fang: false, seite: 'innen' };
+  rueckbau: alt ? [{ lage: 'bekleidung', text: 'Bekleidung innen mit Dämmung', teile: eins(k.dach!.innen.rueckbau) }, ...(r ? [{ lage: 'zwischen', text: `alte Dämmung: ${r.variante}`, teile: r.teile.filter((t) => !r.gemeinsam.includes(t)) }] : [])] : [], fang: false, seite: 'innen' };
 }
 
 /** U-Wert eines Dachs aus seinen Schichten (DIN EN ISO 6946, Sparrenanteil berücksichtigt) – die belüftete Deckung zählt nicht. */

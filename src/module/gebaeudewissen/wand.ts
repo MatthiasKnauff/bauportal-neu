@@ -7,6 +7,7 @@
 // Reine Rechnung ohne Datenbank und ohne KI.
 import { uWert, type Schicht, type Stoff } from '../waermeschutz/physik';
 import { optionText, standardWahl, type Teil as Position, type VorlageDaten } from '../gebaeudemodell/baukasten';
+import { befundAn, type Befunde, type Befundteil, type Verdachtsregel } from './schadstoffe';
 import { rueckbauJeLage, vergleicheLagen, type Bauteilvergleich } from './vergleich';
 import { geltung, NUR_WENN, schwaechster, type Aussage, type Stufe, type Wert } from './aussagen';
 import { bestandEigenschaften, komma, wandUrsprung, type Bestandsbibliothek, type Wandlage } from './bestand';
@@ -36,9 +37,11 @@ export interface Katalog {
   stoffe: Record<string, Stoff>;
   preis: (code: string) => Preis | null;               // Position der Baudaten nach ihrer Nummer – null, wenn es sie dort nicht gibt
   /** Bauteilvorlagen des Katalogs: WDVS (Schichten Untergrund, Dämmung, Oberfläche, Brandschutz) und Rückbau WDVS/Fassade (Fassade, Entsorgung, Analytik) */
-  vorlagen: { wdvs: VorlageDaten; rueckbauFassade: VorlageDaten; /** „Fenstertausch Bestand“ und „Fenster ausbauen“ */ fenstertausch?: VorlageDaten; fensterausbau?: VorlageDaten; /** „Dachausbau Schräge kompakt“ */ dachschraege?: VorlageDaten; /** „Kellerdeckendämmung“ und „Dämmung ausbauen“ */ kellerdecke?: VorlageDaten; daemmungRueckbau?: VorlageDaten; } & /** je Anlage, was neu kommen kann (technik.ts) */ Partial<Record<Anlage, Record<string, VorlageDaten>>>;
+  vorlagen: { wdvs: VorlageDaten; rueckbauFassade: VorlageDaten; /** „Fenstertausch Bestand“ und „Fenster ausbauen“ */ fenstertausch?: VorlageDaten; fensterausbau?: VorlageDaten; /** „Dachausbau Schräge kompakt“ */ dachschraege?: VorlageDaten; /** „Kellerdeckendämmung“ und „Dämmung ausbauen“ */ kellerdecke?: VorlageDaten; daemmungRueckbau?: VorlageDaten; /** „Rückbau Dachaufbau“ – für die alte Dämmung zwischen den Sparren, wenn ein Schadstoff darin ist */ dachRueckbau?: VorlageDaten; } & /** je Anlage, was neu kommen kann (technik.ts) */ Partial<Record<Anlage, Record<string, VorlageDaten>>>;
   /** Wie gebaut wurde: je Bauart der Außenwand ihre Schichten aus dem Katalog „Bestandsaufbauten nach Baualter“, für die Bauzeit des Hauses gelesen (bestandLesen). */
   bestand: Bestandsbibliothek;
+  /** Wann in einer Schicht ein Schadstoff stecken kann, und was dazu festgestellt ist (schadstoffe.ts): Erst ein Befund ändert den Rückbau. */
+  schadstoffe?: Verdachtsregel[]; befunde?: Befunde;
   /** Meldet, was sich mit dem Katalog nicht rechnen lässt (eine Schicht ohne passende Rückbau-Variante) – der Durchstich sammelt es. */
   luecke?: (text: string) => void;
   geruest: Preis; fensterbank: (cm: number) => Preis;  // die Fensterbank hängt an der Dämmstärke (Ausladung)
@@ -138,7 +141,7 @@ function physik(k: Katalog, lagen: Wandlage[]): Schicht[] | null {
  *  im Katalog üblich). Was der Abbruch einer Schicht mit abdeckt – ein WDVS seinen Putz –, zählt nicht noch einmal. Schichten, für die
  *  die Vorlage nicht zuständig ist, bleiben ohne Rückbau. null: zuständig, aber keine Variante fasst Material oder Dicke. */
 function rueckbauWand(k: Katalog, weg: Wandlage[]): { lage: Wandlage; variante: string; teile: Position[] }[] | null {
-  const r = rueckbauJeLage([k.vorlagen.rueckbauFassade], weg);
+  const r = rueckbauJeLage([k.vorlagen.rueckbauFassade], weg, befundAn(k.schadstoffe ?? [], k.befunde?.wand));
   for (const l of r.ohneVariante) k.luecke?.(`Rückbau „${l.text}“: Der Katalog hat dafür keine Variante`);
   return r.ohneVariante.length ? null : r.teile;
 }
@@ -350,7 +353,8 @@ const GEMERKT: Record<Bereichsart, number> = { wand: 4, decke: 4, dach: 9, fenst
 
 /** Alles zusammen: Geltung je Eigenschaft bestimmen, offene Eigenschaften sammeln, die plausiblen Gebäude durchrechnen. */
 export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog, wahl: Record<string, Wert> = {}, zweck: 'kosten' | 'u' = 'kosten', grenze = 64, merk?: Merker): Durchstich {
-  if (merk && merk.katalog !== k) { merk.katalog = k; merk.bereiche.clear(); }
+  // ein anderer Katalog bringt eigene Preise mit – ein neuer Befund nicht: Er steht im Schlüssel der Bereiche, die er betrifft
+  if (merk && merk.katalog?.preis !== k.preis) { merk.katalog = k; merk.bereiche.clear(); }
   // was an Positionen gebraucht wird und in den Baudaten fehlt, wird mitgeschrieben – dann lässt sich sagen, woran die Rechnung hängt.
   // Gesammelt wird je Bereich: Was ein gemerkter Bereich gemeldet hat, gehört auch dann zum Ergebnis, wenn er nicht neu gerechnet wird.
   const allgemein = { ohnePreis: new Set<string>(), luecken: new Set<string>() }, nachNummer = k.preis;
@@ -501,7 +505,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     for (let i = 0; i < eigen.length; i++) for (const n of eigen[i]!.nach?.von ?? []) { const p = offen.find((o) => o.name === n); if (p && !eigen.includes(p)) eigen.push(p); }
     // Gemerkt? Der Schlüssel nennt alles, woran das Ergebnis des Bereichs hängt: seine Elemente, jeden festen Wert, auf den seine Ausgaben
     // zurückgehen, seine offenen Eigenschaften mit ihren Möglichkeiten (und die festen Bezüge, an denen diese hängen) und die Grenze.
-    const schluessel = merk ? JSON.stringify([bereich.art, grenze, huelle.id, bereich.elemente.map((e) => [e.id, e.art, !!e.kalt]),
+    const schluessel = merk ? JSON.stringify([bereich.art, k.befunde?.[bereich.art as Befundteil] ?? null, grenze, huelle.id, bereich.elemente.map((e) => [e.id, e.art, !!e.kalt]),
       [...blaetter].filter((n) => !offenNamen.has(n)).sort().map((n) => [n, gesetzt.get(n) ?? null]),
       eigen.map((o) => [o.name, o.moeglich, o.nach ?? null]), [...new Set(eigen.flatMap((o) => o.nach?.von ?? []))].map((n) => [n, fest[n] ?? null])]) : '';
     const gemerkt = merk?.bereiche.get(schluessel);
