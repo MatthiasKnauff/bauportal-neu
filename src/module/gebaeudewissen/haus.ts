@@ -19,7 +19,7 @@ import { WERT } from './namen';
 import { schadstoffregelnAus, type Befunde, type Verdachtsregel } from './schadstoffe';
 import { STOFFE } from './stoffe';
 import { ANLAGEN, istAnlage, type Anlage } from './technik';
-import { BRUTTO, FLAECHE, IM_PLAN, type Element, type Katalog, type Preis } from './wand';
+import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, type Element, type Katalog, type Preis } from './wand';
 import type { PlanTeil, Planmasse } from './plan';
 
 // Die Positionen der Baudaten, mit denen gerechnet wird (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit.
@@ -322,7 +322,8 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
     const f = w.plan?.fenster, fb = w.plan?.fensterBeleg;
     if (planTeile.has(w.id) && f != null && fb && belege.has(fb)) ausPlan.push(belegt(w.id, 'oeffnungen_m2', cm2(f), fb), belegt(w.id, 'fensterbank_m', runde(f / 1.3), fb, ': Fensterfläche ÷ 1,30 m Höhe'));
   }
-  if (geneigt || ausbau) flaecheAus('dach', plan?.dach, dachflaeche);
+  if (geneigt || ausbau) { flaecheAus('dach', plan?.dach, dachflaeche); const t = planTeile.get('dach');   // steht es über, wird mehr gedeckt als gedämmt
+    if (t?.some((x) => x.gedeckt)) { const beleg = schwaechster(t.map((x) => x.beleg), (id) => belege.get(id)?.stufe)!; ausPlan.push(belegt('dach', GEDECKT, cm2(t.reduce((m, x) => m + (x.gedeckt ?? x.flaeche), 0)), beleg)); } }
   // Maße des ganzen Hauses (3D-Gebäudemodell des Landes), wo kein Plan genauer ist: die Fassade verteilt auf die Geschosse wie die geschätzte, der Giebel
   // am Dachgeschoss, dazu Dachfläche, Decke und Boden. Die Schätzung steht auch hier daneben (überholt). Der Anteil der Fenster bleibt geschätzt.
   const flaechenBeleg = new Map<string, string>(), fensterteil = new Map<string, number>();

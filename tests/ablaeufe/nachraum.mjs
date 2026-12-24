@@ -38,7 +38,7 @@ await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await
 await a.getByRole('tab', { name: 'Nach Raum', exact: true }).click();
 const raum = a.getByRole('region', { name: 'Raum Bad' });
 await raum.waitFor();
-const zeilen = async () => (await raum.locator('tr.nr-zeile').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+const zeilen = async () => (await raum.locator('tr.nr-zeile').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').replace(' Schichten …', '').trim());
 // 1) geplant: neuer Boden, der bisherige entfällt, die Decke bleibt
 await a.getByRole('radio', { name: 'Geplant' }).click(); await a.waitForTimeout(300);
 { const t = await zeilen();
@@ -140,5 +140,24 @@ await a.getByRole('tab', { name: 'Vergleich', exact: true }).click(); await a.wa
   ok(/davor gibt es nichts zu vergleichen/.test(await a.locator('.nachraum').innerText()), '„Wie gebaut“: nichts zu vergleichen');
   await a.getByRole('radio', { name: 'Geplant' }).click();
   await a.screenshot({ path: 'vergleich.png' }); }
+// 7) „Schichten …“ (Entscheidung 24.12.2026): Im Bad 2 liegt schon heute, was geplant ist – alles bleibt; „erneuern“ an einer Schicht nimmt mit, was davor liegt
+await a.getByRole('tab', { name: 'Nach Raum', exact: true }).click(); await a.waitForTimeout(500);
+{ const o = await snap(), r = o.raum.find((x) => !x.geloescht && x.werte.name === 'Bad 2'), z = o.beziehung.find((x) => !x.geloescht && x.werte.von === r.id && x.werte.rolle === 'boden' && x.werte.zustand === 'ziel');
+  const { id: _i, ...w } = z.werte;
+  // sein Aufbau bekommt Schichten: Abdichtung, Estrich, Fliesen
+  await a.request.post(B + '/api/befehle', { data: { befehle: [['Abdichtung: Bitumenbahn', 0.4], ['Estrich: Zementestrich 50 mm', 5], ['Belag: Bodenfliese 60/60', 1]].map(([material, dicke], i) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'aufbau_schicht', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: w.projekt, version: w.version, aufbau: w.nach, reihe: i + 1, material, dicke, teile: JSON.stringify([['012.01.001.01001', 1]]) } })) } });
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'beziehung', art: 'anlegen', objektId: crypto.randomUUID(), werte: { ...w, zustand: 'bestand' } },
+    { id: crypto.randomUUID(), gesehen: 0, objekt: 'angabe', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: w.projekt, version: w.version, traeger: r.id, traeger_art: 'raum', eigenschaft: 'gibt_es', wort: 'ja', zustand: 'bestand', beleg: w.beleg } }] } }); await a.waitForTimeout(900);
+  const bad2 = a.getByRole('region', { name: 'Raum Bad 2' }); await bad2.getByRole('button', { name: 'Schichten: Boden' }).click();
+  const d = a.getByRole('dialog', { name: /Boden, Schicht für Schicht/ }), zeilen2 = async () => (await d.locator('tbody tr').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()), gewaehlt = () => d.locator('[role=radio][aria-checked=true]').allInnerTexts();
+  await d.locator('tbody tr').first().waitFor(); const vorher = await gewaehlt();
+  ok(vorher.length > 1 && vorher.every((x) => x === 'bleibt'), 'Schicht für Schicht: gleich geplant, alles bleibt · ' + (await zeilen2()).join(' | '));
+  await a.screenshot({ path: 'schichten.png' });
+  await d.getByRole('radio', { name: 'erneuern' }).first().click(); const nachher = await gewaehlt();
+  ok(nachher.filter((x) => x === 'erneuern').length >= 1 && (await d.innerText()).includes('erneuern'), 'erneuern: die Schicht und was davor liegt · ' + nachher.join(', '));
+  await a.screenshot({ path: 'schichten2.png' });
+  await d.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(1200);
+  const t = (await bad2.innerText()).replace(/\s+/g, ' '), g = (await snap()).angabe.filter((x) => !x.geloescht && x.werte.traeger === r.id && String(x.werte.eigenschaft).startsWith('schicht_boden:'));
+  ok(g.length === 1 && g[0].werte.wort === 'erneuern' && g[0].werte.zustand === 'ziel' && /Zurückbauen 3,9 m²/.test(t) && /Herstellen 3,9 m²/.test(t), 'gesagt als Aussage am Raum, Rückbau und Herstellen folgen · ' + t.slice(-220)); }
 ok(!(await a.getByText(/Nicht gespeichert/).count()) && fehler.length === 0, 'nichts abgelehnt, keine Fehler in der Seite' + (fehler.length ? ': ' + fehler[0] : ''));
 await br.close();

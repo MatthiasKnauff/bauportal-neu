@@ -332,7 +332,7 @@ export const bauteil: ObjektModell = {
     { name: 'hoehe', errechnet: true, titel: 'Höhe in m', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 100 },
     { name: 'dicke', errechnet: true, titel: 'Dicke in cm', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 100 },
     { name: 'flaeche_brutto', errechnet: true, titel: 'Fläche brutto in m² (mit Öffnungen)', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 120 },
-    { name: 'flaeche', errechnet: true, titel: 'Fläche netto in m²', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 120 },
+    { name: 'flaeche', errechnet: true, titel: 'Fläche netto in m²', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 120 },   // Wand: ohne Öffnungen; Dach: ohne Überstand (so viel ist zu dämmen – gedeckt wird die Menge)
     { name: 'volumen', errechnet: true, titel: 'Volumen in m³', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 110 },
     // Fenster und Türen (wie bisher in der Fenster- & Türliste): Brüstung und der Raum davor bzw. dahinter – aus dem Plan
     { name: 'bruestung', errechnet: true, titel: 'Brüstung in m', art: 'zahl', breite: 100, gruppe: 'Menge', spalte: true, wenn: { art: ['fenster'] } },

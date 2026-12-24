@@ -5393,6 +5393,10 @@ test('Bodenaufbau einer Wohnung (24.12.2026): Aus dem Vergleich von Bestand und 
     assert.equal(l('neu>k:herstellen').aufbau, k, 'ganz neu: die Leistung hat den geplanten Aufbau selbst');
     assert.deepEqual([schichten(l('t>k:herstellen')), schichten(l('t>k:rueckbau'))], [['[["PARKETT",1]]', '[["SOCKELEI",1]]'], ['[["RTEPPICH",1],["CONTAINER",0.02]]', null]]);
     assert.deepEqual([m.b.find((x) => x.id === l('t>k:rueckbau').bauteil)?.zustand, m.b.find((x) => x.id === l('t>k:herstellen').bauteil)?.zustand ?? '', String(l('t>k:rueckbau').raeume).split(',').sort(), l('neu>k:herstellen').raum], ['abbruch', '', [flur, bad].sort(), zimmer]);
+    // Im Flur soll auch der Estrich neu, obwohl er gleich geplant ist (Entscheidung 24.12.2026): gesagt am Raum – dort eine eigene Leistung, im Zimmer bleibt es, wie es war
+    { const neu = randomUUID(); await viele([{ objekt: 'angabe', objektId: neu, werte: { ...z, traeger: flur, traeger_art: 'raum', eigenschaft: 'schicht_boden:estrich', wort: 'erneuern', zustand: 'ziel', beleg: wahl } }]);
+      m = await lies(); assert.deepEqual(m.l.filter((x) => x.art === 'rueckbau').map((x) => [kurz(x), Number(x.menge), m.s.filter((y) => y.aufbau === x.aufbau).some((y) => /RESTRICH/.test(String(y.teile)))]).sort(), [['t>k:rueckbau', 12.5, false], ['t>k~estrich+:rueckbau', 8, true]]);
+      await tun(db, leitung, { objekt: 'angabe', art: 'loeschen', objektId: neu }); m = await lies(); assert.deepEqual(m.l.filter((x) => x.art === 'rueckbau').map((x) => [kurz(x), Number(x.menge)]), [['t>k:rueckbau', 20.5]]); }
     assert.equal((l('t>k:rueckbau')._stand as Record<string, { beleg?: string }>).menge?.beleg, plan, 'die Menge kommt aus den Flächen im Plan');
 
     // 1b) was abgebrochen wird: je Bauteil sein Rückbau als Leistung, gleiche Türen mit einem Aufbau – und in den Kosten zählt nur die Leistung, nicht das alte Bauteil

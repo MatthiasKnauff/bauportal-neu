@@ -132,9 +132,10 @@ def raumdatei(pfad: str, mit_raum: bool = False) -> None:
     f.write(pfad)
 
 
-def dachdatei(pfad: str) -> None:
+def dachdatei(pfad: str, umriss: bool = False) -> None:
     """Ein Haus mit Erdgeschoss und ausgebautem Dachgeschoss: je Geschoss eine Außenwand (90 und 32 m² als Mengenangabe) und ein Dach aus zwei Dachflächen ohne Mengenangabe, 10 m lang, je 4 m Grundmaß, 45° geneigt (lotrecht geschnitten): Es zählt die Fläche in
-    der Neigung, 10 × 4 × √2 = 56,57 m² je Seite – nicht die 40 m² von oben. Eine Öffnung von 1 × 1 m Grundmaß geht mit 1,41 m² ab."""
+    der Neigung, 10 × 4 × √2 = 56,57 m² je Seite – nicht die 40 m² von oben. Eine Öffnung von 1 × 1 m Grundmaß geht mit 1,41 m² ab. `umriss`: dazu vier Außenwände, die
+    9 × 7 m umschließen – das Dach steht ringsum 50 cm über."""
     f = ifcopenshell.api.run("project.create_file", version="IFC4")
     projekt = run("root.create_entity", f, ifc_class="IfcProject", name="Haus mit Dach")
     run("unit.assign_unit", f)
@@ -148,8 +149,9 @@ def dachdatei(pfad: str) -> None:
         run("aggregate.assign_object", f, products=[dg], relating_object=haus)
         w = run("root.create_entity", f, ifc_class="IfcWall", name=f"Außenwände {name}")
         run("spatial.assign_container", f, products=[w], relating_structure=dg)
-        run("geometry.assign_representation", f, product=w, representation=run("geometry.add_wall_representation", f, context=koerper, length=10.0, height=2.75, thickness=0.3))
+        run("geometry.assign_representation", f, product=w, representation=run("geometry.add_wall_representation", f, context=koerper, length=9.0 if umriss else 10.0, height=2.75, thickness=0.3))
         lage = numpy.eye(4); lage[2, 3] = hoehe / 1000
+        lage[:2, 3] = (0.5, 0.5) if umriss else (0.0, 0.0)
         run("geometry.edit_object_placement", f, product=w, matrix=lage)
         run("pset.edit_pset", f, pset=run("pset.add_pset", f, product=w, name="Pset_WallCommon"), properties={"IsExternal": True})
         run("pset.edit_qto", f, qto=run("pset.add_qto", f, product=w, name="Qto_WallBaseQuantities"), properties={"NetSideArea": flaeche})
@@ -169,6 +171,16 @@ def dachdatei(pfad: str) -> None:
             o = run("root.create_entity", f, ifc_class="IfcOpeningElement", name="Dachfenster")
             koerper_an(o, [(5000.0, 0.0), (6000.0, 0.0), (6000.0, 5000.0), (5000.0, 5000.0)], 1000.0)
             run("feature.add_feature", f, feature=o, element=e)
+    for x, y, laenge, gedreht in ((0.5, 0.5, 9.0, False), (0.5, 7.2, 9.0, False), (0.8, 0.5, 7.0, True), (9.5, 0.5, 7.0, True)) if umriss else ():
+        w = run("root.create_entity", f, ifc_class="IfcWall", name="Umriss")
+        run("spatial.assign_container", f, products=[w], relating_structure=dg)
+        run("geometry.assign_representation", f, product=w, representation=run("geometry.add_wall_representation", f, context=koerper, length=laenge, height=0.5, thickness=0.3))
+        lage = numpy.eye(4)
+        if gedreht:
+            lage[:2, :2] = ((0.0, -1.0), (1.0, 0.0))
+        lage[:2, 3] = (x, y)
+        run("geometry.edit_object_placement", f, product=w, matrix=lage)
+        run("pset.edit_pset", f, pset=run("pset.add_pset", f, product=w, name="Pset_WallCommon"), properties={"IsExternal": True})
     f.write(pfad)
 
 
@@ -180,6 +192,13 @@ def dach_pruefen() -> None:
         teile = {b["name"]: b for b in dienst.auswerten(pfad)["bauteile"]}
     sued, nord = teile["Dach Süd"], teile["Dach Nord"]
     assert sued["art"] == "dach" and abs(sued["menge"] - 40 * 2 ** 0.5) < 0.02 and abs(nord["menge"] - 39 * 2 ** 0.5) < 0.02, teile
+    assert "ohne_ueberstand" not in sued, "die Wände umschließen nichts – ohne Umriss des Hauses kein Überstand"
+    # vier Wände umschließen 9 × 7 m, das Dach steht ringsum 50 cm über: gedämmt wird je Seite 9 × 3,5 × √2, gedeckt die ganze Fläche
+    with tempfile.TemporaryDirectory() as ordner:
+        pfad = os.path.join(ordner, "dach.ifc")
+        dachdatei(pfad, umriss=True)
+        mit = {b["name"]: b for b in dienst.auswerten(pfad)["bauteile"]}
+    assert abs(mit["Dach Süd"]["menge"] - 40 * 2 ** 0.5) < 0.02 and abs(mit["Dach Süd"]["ohne_ueberstand"] - 9 * 3.5 * 2 ** 0.5) < 0.05, mit["Dach Süd"]
     assert [teile["Außenwände Dachgeschoss"][x] for x in ("art", "menge")] == ["aussenwand", 32.0], teile
 
 

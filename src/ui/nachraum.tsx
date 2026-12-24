@@ -7,10 +7,10 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
-import { TEIL_TITEL, flaechenVon, type Im } from '../module/gebaeudewissen/raumansicht';
+import { TEIL_TITEL, flaechenVon, raumTeile, type Im } from '../module/gebaeudewissen/raumansicht';
 import { raumleistungLesen } from '../module/gebaeudewissen/raumvergleich';
 import { TECHNIK_ARTEN } from '../module/gebaeudemodell/beipackzettel';
-import { mengeAus, raumFlaeche } from '../module/gebaeudemodell/raumbuch';
+import { mengeAus, raumFlaeche, wechselVon } from '../module/gebaeudemodell/raumbuch';
 import { LEISTUNGSARTEN } from '../module/gebaeudemodell/wissenmodell';
 import { schwaechster, type Stufe } from '../module/gebaeudewissen/aussagen';
 import type { Mitte } from './baukasten/anpassung';
@@ -18,6 +18,7 @@ import { Klappe } from './baukasten/baum';
 import { Belegstufe, belegVon } from './baukasten/belegstufe';
 import { alleAussagen, eigenschaftZeigen, gewaehlterZustand, imZustand } from './gebaeudeeingabe';
 import { RaumHinzu, WieAndererRaum } from './raumhinzu';
+import { SchichtFenster } from './schichtfenster';
 import { lebendeMit, sicht } from './unterbau/abgleich';
 
 /** Das Bauteil, dessen Karte rechts steht (statt der Karte des Raums) – gewählt in der Ansicht „Nach Raum“. */
@@ -48,11 +49,13 @@ export function NachRaum(p: Mitte) {
   createEffect(() => { const r = raeume().find((x) => x.id === p.gewaehlt()), hilfe = r ? undefined : 'Erst einen Raum anklicken';
     p.setKnoepfe([{ titel: 'Hinzufügen', zeichen: 'neu', gruppe: 'Neu', gesperrt: !r, hilfe: hilfe ?? `Boden, Wand, Decke, Stückteil oder Technik in „${String(r!.werte.name ?? '')}“`, tun: () => r && setFenster({ art: 'hinzu', raum: r.id }) },
       { titel: 'Wie ein anderer Raum …', zeichen: 'kopieren', gruppe: 'Neu', gesperrt: !r, hilfe: hilfe ?? 'Die Ausstattung eines schon erfassten Raums übernehmen', tun: () => r && setFenster({ art: 'wie', raum: r.id }) }]); });
+  const [schichten, setSchichten] = createSignal<{ raum: Zeile; teil: string; von: string; nach: string } | null>(null);
   const waehlen = (r: Zeile, bauteil: string | null, feld?: string) => { setRaumBauteil(bauteil); p.onWahl(r.id); if (feld) eigenschaftZeigen(r.id, feld); p.detailsZeigen?.(); };
 
   return <div class="nachraum">
     <Show when={fenster()} keyed>{(f) => { const r = sicht.raum?.[f.raum]; return !r ? undefined : f.art === 'hinzu'
       ? <RaumHinzu raum={r} onZu={() => setFenster(null)} onBauteil={(id) => { setRaumBauteil(id); p.onWahl(r.id); }} /> : <WieAndererRaum raum={r} onZu={() => setFenster(null)} />; }}</Show>
+    <Show when={schichten()} keyed>{(s) => <SchichtFenster {...s} onZu={() => setSchichten(null)} />}</Show>
     <Show when={raeume().length} fallback={<p class="still-text nr-leer">Noch keine Räume – über „Raum“ anlegen, aus einem Plan einlesen (IFC) oder in „Räume“ aus einer Wohnflächenberechnung.</p>}>
       <For each={raeume()}>{(r) => {
         const flaechen = createMemo(() => flaechenVon(alleAussagen('raum', r.id), r.id, gewaehlterZustand()));
@@ -84,12 +87,13 @@ export function NachRaum(p: Mitte) {
                 <thead><tr><th scope="col"><span>Was</span></th><th scope="col"><span>Im Zustand</span></th><th scope="col" class="zahl"><span>Menge</span></th><th scope="col"><span>Aufbau / Ausführung</span></th></tr></thead>
                 <Show when={flaechen().length}><tbody>
                   <tr class="nr-gruppe"><th colspan="4" scope="rowgroup">Flächen mit Aufbau <span class="still-text">· Schichten, raumseitig</span></th></tr>
-                  <For each={flaechen()}>{(f) => { const m = raumFlaeche(r.werte, f.teil), s = () => schwaechstesFeld(r, mengeAus(r.werte, f.teil)), a = sicht.aufbau?.[f.aufbau];
+                  <For each={flaechen()}>{(f) => { const w = f.im !== 'entfällt' && !['ursprung', 'bestand'].includes(gewaehlterZustand()) ? wechselVon(r.werte, raumTeile(alleAussagen('raum', r.id), r.id), f.teil) : null, m = raumFlaeche(r.werte, f.teil), s = () => schwaechstesFeld(r, mengeAus(r.werte, f.teil)), a = sicht.aufbau?.[f.aufbau];
                     return <tr class="nr-zeile" onClick={() => waehlen(r, null, f.teil)}>
                       <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); waehlen(r, null, f.teil); }}>{f.titel}</button></td>
                       <td><span class={imKlasse(f.im)}>{f.im}</span></td>
                       <td class="zahl">{m == null ? '' : `${mengeText(Math.round(m * 100) / 100)} m²`}<Show when={m != null && s()} keyed>{(x) => <Belegstufe zeile={r} feld={x.feld} beleg={x.beleg} />}</Show></td>
-                      <td>{String(a?.werte.name ?? '')}<Belegstufe zeile={r} feld={f.teil} beleg={f.beleg ?? ''} /></td>
+                      <td><div class="nr-aufbau"><span>{String(a?.werte.name ?? '')}<Belegstufe zeile={r} feld={f.teil} beleg={f.beleg ?? ''} /></span>
+                        <Show when={w?.von && w.nach ? { raum: r, teil: f.teil, von: w.von, nach: w.nach } : null}>{(x) => <button type="button" class="knopf klein nr-schichten" aria-label={`Schichten: ${f.titel}`} title="Was bleibt, was wird erneuert – Schicht für Schicht" onClick={(e) => { e.stopPropagation(); setSchichten(x()); }}>Schichten …</button>}</Show></div></td>
                     </tr>; }}</For>
                 </tbody></Show>
                 <Show when={stueck().length}><tbody>

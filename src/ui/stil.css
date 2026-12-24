@@ -4098,6 +4098,9 @@ button.belegstufe:hover { filter: brightness(1.15); }
 .nr-zeile { cursor: pointer; }
 .nr-zeile:hover td { background: var(--still-hell); }
 .nr-zeile.gewaehlt td { background: color-mix(in srgb, var(--akzent) 12%, var(--flaeche)); }
+.nr-aufbau { display: flex; align-items: center; gap: 8px; }
+.nr-aufbau > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nr-schichten { flex: none; }
 .nr-name { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; padding: 0; text-align: left; }
 .nr-nichts, .nr-leer { margin: 0; padding: calc(10 * var(--px)) calc(12 * var(--px)); }
 /* „Hinzufügen“ im Raum: Treffer nach Gruppe, darunter Menge, Zustand und Beleg */

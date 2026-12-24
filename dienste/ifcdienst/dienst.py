@@ -154,9 +154,22 @@ def _von_oben(v, dreiecke):
     return shapely.ops.unary_union([shapely.Polygon(v[t][:, :2]) for t in dreiecke])
 
 
-def _dachflaeche(k) -> float:
+def _hausumriss(waende: list, koerper: dict):
+    """Das Haus von oben: die Umrisse seiner Außenwände, das Innere ausgefüllt – kleine Fugen an den Ecken geschlossen. None ohne geschlossenen Umriss."""
+    import shapely
+    import shapely.ops
+    teile = [_von_oben(koerper[w][2], koerper[w][3]) for w in waende if w in koerper]
+    if not teile:
+        return None
+    g = shapely.ops.unary_union(teile).buffer(0.1, join_style="mitre")
+    ringe = [p for p in (g.geoms if hasattr(g, "geoms") else [g]) if p.interiors]   # nur, wo die Wände einen Raum umschließen
+    return shapely.ops.unary_union([shapely.Polygon(p.exterior) for p in ringe]).buffer(-0.1, join_style="mitre") if ringe else None
+
+
+def _dachflaeche(k, haus=None) -> float:
     """Fläche der Oberseite in der Dachneigung: je Dachrichtung der Umriss von oben, geteilt durch den Kosinus ihrer Neigung. Die größte
-    Richtung zuerst; was unter ihr liegt (eine zweite Lage, die Stirnseite am First), zählt nicht noch einmal."""
+    Richtung zuerst; was unter ihr liegt (eine zweite Lage, die Stirnseite am First), zählt nicht noch einmal. `haus`: nur, was über dem
+    Umriss des Hauses liegt – ohne Dachüberstand."""
     _, _, v, d = k
     je: dict = {}
     for t, n in zip(d, _normalen_aller(k)):
@@ -166,6 +179,8 @@ def _dachflaeche(k) -> float:
     summe, gedeckt = 0.0, None
     for umriss, kosinus in richtungen:
         frei = umriss if gedeckt is None else umriss.difference(gedeckt)
+        if haus is not None:
+            frei = frei.intersection(haus)
         summe += frei.area / kosinus
         gedeckt = umriss if gedeckt is None else gedeckt.union(umriss)
     return float(summe)
@@ -536,6 +551,7 @@ def auswerten(pfad: str) -> dict:
 
     bauteile, uebersprungen, gerechnet, lage_gerechnet = [], {}, 0, 0
     lage_von = {}   # Wand -> Lage, für Fenster und Türen in dieser Wand
+    dachteile, aussenwaende = [], []
     lose = []       # Bauteile ohne eigene Klasse (bei Allplan z. B. die Einzelteile von Fenstern und Türen)
     for e in f.by_type("IfcElement"):
         klasse = e.is_a()
@@ -602,6 +618,17 @@ def auswerten(pfad: str) -> dict:
         bauteile.append({"kennung": e.GlobalId, "art": art, "name": name(e, typname or klasse[3:]), "geschoss": ort.GlobalId if ort is not None and ort.is_a("IfcBuildingStorey") else None,
                          "lage": lage, "menge": menge, "einheit": mass, "abmessung": abmessung, "breite": breite, "hoehe": hoch, "schichten": _schichten(e, laenge), "gewerk": gewerk(e),
                          "tragend": _aus_psets(e, ("LoadBearing",)), "wand": None})
+        if art == "dach" and menge and e.id() in koerper:
+            dachteile.append((bauteile[-1], koerper[e.id()]))
+        elif art == "aussenwand":
+            aussenwaende.append(e.id())
+    # Dachflächen ohne Überstand (Entscheidung 24.12.2026: Deckung mit Überstand, Dämmung ohne): der Teil über dem Umriss der Außenwände
+    haus = _hausumriss(aussenwaende, koerper) if dachteile else None
+    for b, k in dachteile if haus is not None else []:
+        ganz = _dachflaeche(k)
+        anteil = _dachflaeche(k, haus) / ganz if ganz else 1.0
+        if anteil < 0.995:
+            b["ohne_ueberstand"] = round(b["menge"] * anteil, 2)
 
     # Fenster und Türen ohne eigene Klasse: Manche Programme (Allplan) schreiben nur die Öffnung in der Wand und die
     # Einzelteile (Rahmen, Flügel, Glas …) als lose Körper. Dann zählt die Öffnung als ein Fenster oder eine Tür;

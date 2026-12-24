@@ -84,8 +84,9 @@ export function rueckbauJeLage<L extends Lage & { d?: number }>(vorlagen: Vorlag
 
 export type Aenderung = 'bleibt' | 'neu' | 'ersetzt' | 'entfaellt' | 'erneuert';
 
-/** Von welcher Seite gearbeitet wird; ohne Angabe je geänderter Schicht die Seite mit weniger Schichten davor. `ohne`: Schichten, die der Bearbeiter vom Erneuern ausnimmt. */
-export interface Freilegen { seite?: 'aussen' | 'innen'; ohne?: string[] }
+/** Von welcher Seite gearbeitet wird; ohne Angabe je geänderter Schicht die Seite mit weniger Schichten davor. `ohne`: Schichten (Name oder Stelle), die der Bearbeiter vom Erneuern
+ *  ausnimmt; `erneuern`: Schichten (Stelle), die er erneuern lässt, obwohl sie gleich bleiben – auch sie öffnen, was davor liegt. */
+export interface Freilegen { seite?: 'aussen' | 'innen'; ohne?: string[]; erneuern?: string[] }
 
 export interface Schichtvergleich {
   id: string;
@@ -134,8 +135,10 @@ export function vergleicheLagen(bestand: Lage[], ziel: Lage[], freilegen: Freile
   }
   zeilen.push(...neue); bisAnker(null);
 
+  const gewollt = (l: Lage) => !!freilegen.erneuern?.includes(l.id);
   const schichten = zeilen.map(({ b, z }): Schichtvergleich => {
     const l = (z ?? b)!, kopf = { id: l.id, schicht: l.name };
+    if (b && z && gleich(b, z) && gewollt(l)) return { ...kopf, aenderung: 'erneuert', bestand: b.text, ziel: z.text, leisten: z.teile, rueckbau: weg(b) };
     if (b && z) return gleich(b, z) ? { ...kopf, aenderung: 'bleibt', bestand: b.text, ziel: z.text, leisten: [], rueckbau: null }
       : { ...kopf, aenderung: 'ersetzt', bestand: b.text, ziel: z.text, leisten: z.teile, rueckbau: weg(b) };
     return z ? { ...kopf, aenderung: 'neu', bestand: '', ziel: z.text, leisten: z.teile, rueckbau: null }
@@ -147,11 +150,11 @@ export function vergleicheLagen(bestand: Lage[], ziel: Lage[], freilegen: Freile
   const davor = (i: number, seite: 'aussen' | 'innen') => schichten.map((_, j) => j).filter((j) => (seite === 'aussen' ? j < i : j > i) && da(j));
   schichten.forEach((s, i) => {
     const l = (zeilen[i]!.z ?? zeilen[i]!.b)!;
-    if (s.aenderung === 'bleibt' || s.aenderung === 'erneuert' || !echt(l) || l.frei) return;
+    if (s.aenderung === 'bleibt' || (s.aenderung === 'erneuert' && !gewollt(l)) || !echt(l) || l.frei) return;
     const seite = freilegen.seite ?? (davor(i, 'aussen').length <= davor(i, 'innen').length ? 'aussen' : 'innen');
     for (const j of davor(i, seite)) {
       const z = zeilen[j]!.z!;
-      if (freilegen.ohne?.includes(z.name)) continue;
+      if (freilegen.ohne?.includes(z.name) || freilegen.ohne?.includes(z.id)) continue;
       schichten[j] = { ...schichten[j]!, aenderung: 'erneuert', leisten: z.teile, rueckbau: weg(z), wegen: s.schicht };
     }
   });

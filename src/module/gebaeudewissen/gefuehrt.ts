@@ -14,6 +14,8 @@ type Marken = { herkunft?: Record<string, string>; beleg?: Record<string, string
 /** Ist der Wert nur geschätzt oder angenommen – vom Programm geschrieben, ohne einen Beleg der Stufe A oder B? Wo nur belegte Maße zählen (Berechnungen zum
  *  Bauantrag), bleibt er weg. `stufe`: die Stufe eines Belegs. */
 export const nurGeschaetzt = (z: Marken, feld: string, stufe: (beleg: string) => unknown): boolean => [GENERATOR, 'geschaetzt'].includes(z.herkunft?.[feld] ?? '') && !['A', 'B'].includes(String(stufe(z.beleg?.[feld] ?? '') ?? ''));
+/** So heißt im Namen eines geführten Aufbaus, was niemand gesagt hat und wofür es keine Quelle gibt. */
+export const ANGENOMMEN = '(angenommen)';
 /** Ein Maß, das das Programm nach eigenen Richtwerten geschätzt hat: Es hat keine Quelle, also auch keinen Beleg – das ist Stufe D (Entscheidung von Matthias,
  *  24.12.2026). Angezeigt wird sie an Flächen und Höhen, gespeichert ist sie nicht (Punkt 45). */
 export const ohneQuelle = (z: Marken & { werte: Record<string, unknown> }, feld: string): boolean => z.herkunft?.[feld] === GENERATOR && !z.beleg?.[feld] && z.werte[feld] != null && z.werte[feld] !== ''

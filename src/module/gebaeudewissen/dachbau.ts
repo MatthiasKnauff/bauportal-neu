@@ -13,7 +13,7 @@ import { dach, trauflaenge, type Dachform } from './dach';
 import type { Regel } from './netz';
 import { befundAn } from './schadstoffe';
 import { rueckbauAus } from './vergleich';
-import { FLAECHE, type Katalog, type Preis, type Teilelement } from './wand';
+import { FLAECHE, GEDECKT, type Katalog, type Preis, type Teilelement } from './wand';
 
 /** Ein Weg, die Dachschräge von innen auszubauen: eine Variante der Vorlage mit ihrer Dämmdicke. */
 export interface Schraegenwahl { wert: string; text: string; cm: number }
@@ -66,24 +66,27 @@ export function dachU(k: Katalog, lagen: Wandlage[]): number | null {
   return schichten.length ? uWert({ typ: 'steildach', schichten }).u : null;
 }
 
-/** Die Regeln des Dachs. `kalt`: Heute ist der Dachraum unbeheizt – es gibt dann keinen U-Wert „heute“, die Grenze ist die oberste Geschossdecke. */
-export function dachRegeln(d: string, h: string, k: Katalog, gemessen = false, kalt = false): Regel<unknown>[] {
+/** Schichten, die auch den Dachüberstand decken – die übrigen (Dämmung, Bekleidung) gibt es nur über dem Haus. */
+export const MIT_UEBERSTAND: ReadonlySet<string> = new Set(['deckung', 'lattung', 'konterlattung']);
+/** Die Regeln des Dachs. `ueberstand`: Der Plan zeigt, wie weit es übersteht. `kalt`: Heute ist der Dachraum unbeheizt – es gibt dann keinen U-Wert „heute“, die Grenze ist die oberste Geschossdecke. */
+export function dachRegeln(d: string, h: string, k: Katalog, gemessen = false, kalt = false, ueberstand = false): Regel<unknown>[] {
   const n = (e: string) => `${d}.${e}`, hn = (e: string) => `${h}.${e}`, z = (x: unknown) => Number(x);
   const form = [n('haus_laenge'), n('haus_breite'), hn('dachform'), hn('dachneigung')], bau = kalt ? [] : [hn('dach_gedaemmt'), hn('dach_daemmung_cm')];
   return [
     gemessen ? { ziel: n('flaeche'), aus: [n(FLAECHE)], rechne: (v) => z(v[n(FLAECHE)]), text: 'Dachfläche, wie sie belegt ist' }
       : { ziel: n('flaeche'), aus: form, rechne: (v) => dach(String(v[form[2]!]) as Dachform, z(v[form[0]!]), z(v[form[1]!]), z(v[form[3]!])).dachflaeche, text: 'Dachfläche aus Hausmaßen, Dachform und Neigung' },
+    ueberstand ? { ziel: n('gedeckt'), aus: [n(GEDECKT)], rechne: (v) => z(v[n(GEDECKT)]), text: 'Dachfläche mit Überstand, wie der Plan sie zeigt' } : { ziel: n('gedeckt'), aus: [n('flaeche')], rechne: (v) => z(v[n('flaeche')]), text: 'der Überstand ist nicht bekannt – gedeckt wie gedämmt' },
     { ziel: n('traufe'), aus: form.slice(0, 3), rechne: (v) => trauflaenge(String(v[form[2]!]) as Dachform, z(v[form[0]!]), z(v[form[1]!])), text: 'Trauflänge aus Hausmaßen und Dachform' },
     { ziel: hn('dach_lagen'), aus: bau, rechne: (v) => dachBestand(kalt, v[bau[0]!] === 'ja', z(v[bau[1]!])), text: kalt ? 'kaltes Dach: Deckung und Sparren, keine Dämmung und keine Bekleidung' : 'das Dach im Bestand: Bekleidung aus Gipskarton, dahinter Dämmung oder Luft' },
     ...(kalt ? [] : [{ ziel: hn('dach_u_bestand'), aus: [hn('dach_lagen')], rechne: (v: Record<string, unknown>) => dachU(k, v[hn('dach_lagen')] as Wandlage[]), text: 'U-Wert des Dachs (DIN EN ISO 6946, Sparrenanteil berücksichtigt)' }]),
     { ziel: hn('dach_weg'), aus: [hn('dach_lagen'), hn('ziel_dach_verfahren')], rechne: (v) => dachweg(k, v[hn('dach_lagen')] as Wandlage[], String(v[hn('ziel_dach_verfahren')])), text: 'von innen: neue Dämmung zwischen den Sparren mit Bekleidung · von außen: Bestand + Dämmung auf den Sparren, neue Deckung' },
     { ziel: hn('dach_u_ziel'), aus: [hn('dach_weg')], rechne: (v) => dachU(k, (v[hn('dach_weg')] as Dachweg).ziel), text: 'U-Wert aus den geplanten Schichten' },
-    { ziel: n('teile'), aus: [n('flaeche'), n('traufe'), hn('dach_weg')], rechne: (v): Teilelement[] | null => {
-      const w = v[hn('dach_weg')] as Dachweg, f = z(v[n('flaeche')]), fest = [...Object.values(k.dach?.innen ?? {}), ...Object.values(k.dach?.aussen ?? {})].filter((x): x is Preis => typeof x === 'object');
-      const je = [...w.rueckbau.flatMap((r) => r.teile), ...(w.seite === 'innen' ? w.ziel : [...w.ziel].reverse()).flatMap((l) => l.teile)].map(([code, faktor]) => ({ faktor, preis: fest.find((p) => p.code === code) ?? k.preis(code) }));
+    { ziel: n('teile'), aus: [n('flaeche'), n('gedeckt'), n('traufe'), hn('dach_weg')], rechne: (v): Teilelement[] | null => {
+      const w = v[hn('dach_weg')] as Dachweg, f = (id: string) => z(v[n(MIT_UEBERSTAND.has(id) ? 'gedeckt' : 'flaeche')]), fest = [...Object.values(k.dach?.innen ?? {}), ...Object.values(k.dach?.aussen ?? {})].filter((x): x is Preis => typeof x === 'object');
+      const je = [...w.rueckbau.map((r) => ({ id: r.lage, teile: r.teile })), ...(w.seite === 'innen' ? w.ziel : [...w.ziel].reverse())].flatMap((l) => l.teile.map(([code, faktor]) => ({ id: l.id, code, faktor }))).map(({ id, code, faktor }) => ({ menge: f(id) * faktor, preis: fest.find((p) => p.code === code) ?? k.preis(code) }));
       if (je.some((x) => !x.preis)) return null;
       return [...(w.fang ? [{ element: d, art: 'fang' as const, menge: z(v[n('traufe')]), einheit: k.dach!.aussen.fang.einheit, preis: k.dach!.aussen.fang }] : []),
-        ...je.map((x): Teilelement => ({ element: d, art: 'dach', menge: f * x.faktor, einheit: x.preis!.einheit, preis: x.preis! }))];
-    }, text: 'Positionen der Schichten mal Dachfläche; der Dachfang nach Trauflänge' },
+        ...je.map((x): Teilelement => ({ element: d, art: 'dach', menge: x.menge, einheit: x.preis!.einheit, preis: x.preis! }))];
+    }, text: 'Positionen der Schichten mal Dachfläche (Deckung und Lattung mit Überstand); der Dachfang nach Trauflänge' },
   ];
 }

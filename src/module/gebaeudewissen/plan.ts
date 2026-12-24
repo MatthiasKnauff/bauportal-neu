@@ -12,10 +12,10 @@ import type { BelegDaten } from './aussagen';
 const ASSISTENT = 'assistent:';
 /** Ein Bauteil aus dem Plan, mit dem gerechnet wird: Außenwand, Fenster oder Dachfläche. `ort`: was das geplante Bauteil daneben von ihm übernimmt –
  *  Geschoss, beim Fenster auch Raum, Wand, Breite, Höhe und Brüstung: Getauscht wird das Fenster, die Öffnung bleibt. */
-export interface PlanTeil { id: string; name: string; /** Fläche netto in m² (ohne Öffnungen) */ flaeche: number; beleg: string | null; ort: Werte }
+export interface PlanTeil { id: string; name: string; /** Fläche netto in m² (ohne Öffnungen, beim Dach ohne Überstand) */ flaeche: number; /** beim Dach, wenn es übersteht: die ganze Fläche – so viel wird gedeckt */ gedeckt?: number; beleg: string | null; ort: Werte }
 /** Was der Plan zu einer Ebene (0 = Erdgeschoss) sagt. `fenster`: Fläche der Fenster in m² – null, wenn sie sich aus dem Plan nicht ergibt. */
 export interface PlanEbene { ebene: number; waende: PlanTeil[]; fenster: number | null; fensterBeleg: string | null; fensterTeile: PlanTeil[] }
-/** `dach`: die Dachflächen des Gebäudes (geneigte Fläche, wie der Plan sie zeigt – mit Überstand); leer, wenn der Plan keine vollständige zeigt.
+/** `dach`: die Dachflächen des Gebäudes (geneigte Fläche); leer, wenn der Plan keine vollständige zeigt.
  *  `decken`: Ein Plan des ganzen Gebäudes zeigt Decken – zu welchem Geschoss eine gehört (dem darunter oder dem darüber), sagt eine Datei nicht einheitlich. */
 export interface Planmasse { ebenen: Map<number, PlanEbene>; /** Ebenen, von denen nur ein Teil dasteht (die Wände einer Wohnung, eine Wand von Hand): Diese Wände zählen, der Rest bleibt geschätzt */ teile: Map<number, PlanEbene>; dach: PlanTeil[]; decken?: boolean }
 /** Arten von Bauteilen, die als Maße gelesen werden (Ansicht und Server fragen nur diese ab). */
@@ -77,7 +77,8 @@ export function planmasse(bauteile: PlanZeile[], geschosse: { id: string; werte:
   const teile = new Map<number, PlanEbene>();
   for (const [e, x] of [...aus]) if (unvollstaendig.has(e) || !vollstaendig.has(e)) { aus.delete(e); if (x.waende.every((w) => w.beleg)) teile.set(e, x); }
   // Dach: alle Dachflächen des Gebäudes, gleich an welchem Geschoss sie hängen – nur, wenn jede ihre Fläche hat
-  const flaechen = eigen.filter((x) => x.werte.art === 'dach').map(teil), dach = flaechen.filter((t) => t != null);
+  // … eine Fläche, die ganz außerhalb des Hauses liegt (Vordach), gehört nicht zur Hülle
+  const flaechen = eigen.filter((x) => x.werte.art === 'dach' && x.werte.flaeche !== 0).map((b) => { const t = teil(b), ganz = zahl(b.werte.menge); return t && ganz && ganz > t.flaeche + 0.01 && b.werte.einheit === 'm2' ? { ...t, gedeckt: ganz } : t; }), dach = flaechen.filter((t) => t != null);
   const decken = eigen.filter((x) => x.werte.art === 'decke').map(teil).some((t) => !!t && zeigt(t));
   return { ebenen: aus, teile, decken, dach: dach.length === flaechen.length && dach.some(zeigt) ? dach : [] };
 }

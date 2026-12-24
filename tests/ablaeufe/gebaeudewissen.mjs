@@ -71,7 +71,7 @@ await wahl('Fenster heute: Verglasung', 'Wärmeschutzglas (ab 1995)'); await wah
 ok(/Fenster heute 1,9 W/.test(t), 'Verglasung und Rahmen festgestellt: ein U-Wert');
 // nachgesehen: Kalksand-Lochstein, 24 cm – ein Gebäude, ein U-Wert
 await wahl('Wandbaustoff', 'Kalksand-Lochstein'); await wahl('Dicke des Mauerwerks', '24 cm'); t = await text();
-ok(Number((t.match(/(\d+) plausible/) ?? [])[1]) === 360 && /bleibt Mauerwerk Kalksand-Lochstein 24 cm/.test(t), 'Stein und Dicke festgestellt: offen sind nur noch die Technik (zehn Heizungen × drei Lüftungen × drei Solarthermien × zwei Photovoltaik) und ob der Keller beheizt ist (zwei Fälle)');
+ok(Number((t.match(/(\d+) plausible/) ?? [])[1]) === 1440 && /bleibt Mauerwerk Kalksand-Lochstein 24 cm/.test(t), 'Stein und Dicke festgestellt: offen sind nur noch die Technik (zehn Heizungen × drei Lüftungen × drei Solarthermien × zwei Photovoltaik) und der Keller (beheizt – oder unbeheizt mit sieben möglichen Decken) · ' + (t.match(/([\d.]+) plausible/) ?? [])[1]);
 ok(/U-Wert heute [\d,]+ W/.test(t), 'U-Wert heute jetzt ein Wert');
 await a.screenshot({ path: '/tmp/pruef/gebaeudewissen.png', fullPage: false });
 // gespeichert: als Angaben mit Beleg am Gebäude – nach dem Neuladen steht alles wieder da; Rückgängig nimmt die letzte Antwort zurück

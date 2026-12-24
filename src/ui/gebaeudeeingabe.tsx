@@ -6,7 +6,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { Eingabefehler, pruefeWerte, type Wert, type Werte } from '../kern/modell';
 import { GIBT_ES, ZUSTAENDE, aussagenAusZeilen, belegeAusZeilen, geltung, schwaechster, type Aussage, type Stufe, type Zustand } from '../module/gebaeudewissen/aussagen';
-import { ABBRUCH, GW, ohneQuelle } from '../module/gebaeudewissen/gefuehrt';
+import { ABBRUCH, ANGENOMMEN, GW, ohneQuelle } from '../module/gebaeudewissen/gefuehrt';
 import { moeglichLesen } from '../module/gebaeudewissen/generator';
 import { folgtAus, wirktAuf, type Bezug, type Modellsicht } from '../module/gebaeudewissen/abhaengig';
 import { raumTeile } from '../module/gebaeudewissen/raumansicht';
@@ -184,8 +184,8 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
         <Show when={schwach()} keyed>{(b) => { const st = String(b.werte.stufe ?? '') as Stufe; return <dl class="ek-liste">
           <dt>Belegstufe</dt><dd><span class={`belegstufe stufe-${st.toLowerCase()}`}>{st}</span> {STUFEN.find((s) => s.wert === st)?.titel.replace(/^. – /, '')}</dd>
           <dt>Schwächste Quelle</dt><dd>{String(b.werte.quelle ?? '')}</dd></dl>; }}</Show>
-        <Show when={!schwach() && ohneQuelle(p.zeile, f.name)}><dl class="ek-liste"><dt>Belegstufe</dt><dd><span class="belegstufe stufe-d">D</span> {STUFEN.find((s) => s.wert === 'D')?.titel.replace(/^. – /, '')}</dd>
-          <dt>Quelle</dt><dd>eigener Richtwert des Bauportals, ohne Quelle</dd></dl></Show>
+        <Show when={!schwach() && (ohneQuelle(p.zeile, f.name) || aufbauAngenommen(p.zeile, f.name))}><dl class="ek-liste"><dt>Belegstufe</dt><dd><span class="belegstufe stufe-d">D</span> {STUFEN.find((s) => s.wert === 'D')?.titel.replace(/^. – /, '')}</dd>
+          <dt>Quelle</dt><dd>{aufbauAngenommen(p.zeile, f.name) ? 'angenommen, ohne Quelle – am Bauteil eintragen, woraus es ist' : 'eigener Richtwert des Bauportals, ohne Quelle'}</dd></dl></Show>
         {/* offen: der gezeigte ist der wahrscheinlichste – mit Trefferchance, Spanne und dem, was es noch sein kann */}
         <Show when={offenAn(p.zeile, f.name)} keyed>{(m) => <>
           <dl class="ek-liste"><dt>Trefferchance</dt><dd>{prozent(m.wahl[0]![1])}</dd>
@@ -304,9 +304,11 @@ function AltFenster(p: { projekt: string }) {
   );
 }
 
+/** Der Aufbau einer Leistung, den das Programm ohne Quelle angenommen hat (die Innentür ohne Angabe): Stufe D. */
+const aufbauAngenommen = (z: Zeile, feld: string): boolean => feld === 'aufbau' && String(z.werte.kennung ?? '').startsWith(ABBRUCH) && !z.beleg?.aufbau && String(sicht.aufbau?.[String(z.werte.aufbau ?? '')]?.werte.name ?? '').includes(ANGENOMMEN);
 export function gebaeudeeingabeStarten(): void {
   beiBelegstufe((z, feld) => eigenschaftZeigen(z.id, feld));
-  beiOhneBeleg((z, feld) => (ohneQuelle(z, feld) ? 'D' : null));
+  beiOhneBeleg((z, feld) => (ohneQuelle(z, feld) || aufbauAngenommen(z, feld) ? 'D' : null));
   beiOffen((z, feld) => offenAn(z, feld)?.wahl[0]![1] ?? null);
   eingabeUebersetzen((vs: Vorlage[], titel: string) => {
     const zeile = (v: Vorlage) => sicht[v.objekt]?.[v.objektId];

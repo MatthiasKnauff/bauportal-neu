@@ -28,7 +28,7 @@ interface Gelesen {
   gebaeude: { kennung: string; name: string }[];
   geschosse: { kennung: string; name: string; ebene: number; hoehe: number | null; gebaeude: string | null }[];
   raeume: { kennung: string; nummer: string; name: string; nutzung: string; flaeche: number | null; hoehe: number | null; umfang?: number | null; geschoss: string | null; punkt?: [number, number] }[];
-  bauteile: { kennung: string; art: string; name: string; geschoss: string | null; lage: string; menge: number | null; einheit: string; abmessung: string; breite?: number | null; hoehe?: number | null; schichten?: Schicht[]; gewerk?: string; tragend?: boolean | null; wand?: string | null; bruestung?: number | null; raum?: string | null }[];
+  bauteile: { kennung: string; art: string; name: string; geschoss: string | null; lage: string; menge: number | null; einheit: string; abmessung: string; breite?: number | null; hoehe?: number | null; /** Dachfläche über dem Umriss der Außenwände, ohne Überstand – fehlt, wenn das Dach nicht übersteht */ ohne_ueberstand?: number; schichten?: Schicht[]; gewerk?: string; tragend?: boolean | null; wand?: string | null; bruestung?: number | null; raum?: string | null }[];
   uebersprungen: Record<string, number>;
   flaechen_aus_geometrie: number;
   lage_aus_geometrie?: number;
@@ -230,6 +230,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
         aufbau: (ab.von.has(b.kennung) && ort.aufbau!.get(ab.von.get(b.kennung)!)) || null,
         material: ohneDicke ? (b.schichten ?? []).map((s) => s.material).filter(Boolean).join(', ') : '',
         wand: (b.wand && ort.bauteil!.get(b.wand)) || null,
+        ...(b.art === 'dach' && b.ohne_ueberstand != null ? { flaeche: b.ohne_ueberstand } : {}),   // gedeckt wird die Menge, gedämmt nur, was über dem Haus liegt
         ...(b.art === 'fenster' || b.art === 'tuer' ? { laenge: b.breite ?? null, hoehe: b.hoehe ?? null, bruestung: b.bruestung ?? null, raum: (b.raum && ort.raum!.get(b.raum)) || null } : {}),
       }) };
     }));

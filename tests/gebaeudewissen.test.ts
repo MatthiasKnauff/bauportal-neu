@@ -860,6 +860,14 @@ test('Dach und Dachgeschoss aus dem Plan (24.12.2026): geneigte Dachfläche, Gie
   assert.deepEqual(von(/^gw:dach:/), [['gw:dach:ziel:d1', 62, 'd1', 'ifc'], ['gw:dach:ziel:d2', 58, 'd2', 'ifc']]);   // kein „Dach im Bestand“ daneben
   assert.deepEqual(soll.leistungen.filter((l) => l.werte.teil === 'dach').map((l) => [l.kennung, l.kg, l.bauteil]), [['gw:dach:herstellen:d1', '363', 'gw:dach:ziel:d1'], ['gw:dach:rueckbau:d1', '394', null], ['gw:dach:herstellen:d2', '363', 'gw:dach:ziel:d2'], ['gw:dach:rueckbau:d2', '394', null], ['gw:dach:fang', '392', null]]);
   assert.ok(Math.abs(kostenDerZeilen(soll, k, mit) - mit.wahrscheinlichste!.kosten.mittel) < mit.wahrscheinlichste!.kosten.mittel * 1e-4);
+  // steht das Dach über (Entscheidung 24.12.2026), wird gedämmt, was über dem Haus liegt, und gedeckt die ganze Fläche; ein Vordach gehört nicht zur Hülle
+  { const ueber = planmasse([...teile.map((x: { id: string; werte: Werte; beleg: { menge: string } }) => (x.werte.art === 'dach' ? { ...x, werte: { ...x.werte, flaeche: Number(x.werte.menge) - 12 }, beleg: { menge: 'ifc', flaeche: 'ifc' } } : x)), b('vordach', { art: 'dach', menge: 6, flaeche: 0 })], geschosse, new Set(['ifc'])), h = haus(ueber), d = rech(h);
+    assert.deepEqual(ueber.dach.map((x) => [x.flaeche, x.gedeckt]), [[50, 62], [46, 58]]); assert.deepEqual([dachbild(d).flaeche, dachbild(d).brutto], [96, 120]);
+    const je = (code: RegExp) => d.wahrscheinlichste!.teile.filter((t) => t.art === 'dach' && code.test(t.preis.kurz + t.preis.code)).map((t) => Math.round(t.menge));
+    assert.deepEqual([...new Set(je(/./))].sort((x, y) => x - y), [96, 120]);
+    const so = sollAus('H', d.bauteile, stoffquelle(k), h.planTeile); assert.deepEqual(so.bauteile.filter((x) => /^gw:dach:/.test(x.kennung)).map((x) => x.werte.menge), [50, 46]);
+    assert.match(String(so.leistungen.find((l) => l.kennung === 'gw:dach:herstellen:d1')!.werte.rechenweg), /50 m² ohne Überstand \(gedeckt werden 62 m²\)/);
+    assert.ok(Math.abs(kostenDerZeilen(so, k, d) - d.wahrscheinlichste!.kosten.mittel) < d.wahrscheinlichste!.kosten.mittel * 1e-4); assert.ok(d.kosten!.mitte < mit.kosten!.mitte); }
 });
 
 test('Maße aus dem 3D-Gebäudemodell des Landes (24.12.2026): Fassade, Giebel, Dach, Decke und Boden lösen die Schätzung aus der Wohnfläche ab – sie bleibt als überholt; ein Plan geht vor', async () => {

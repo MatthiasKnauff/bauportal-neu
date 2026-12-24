@@ -15,6 +15,7 @@ import { kellerWahlen } from '../module/gebaeudewissen/unten';
 import { ANLAGEN, anlagenWahlen, type Anlage } from '../module/gebaeudewissen/technik';
 import { BEFUNDTEILE, befundEigenschaft, befundeAus, verdachtAmHaus } from '../module/gebaeudewissen/schadstoffe';
 import { SCHADSTOFFE } from '../module/gebaeudewissen/schichtarten';
+import { RAUMHOEHE, anteilHoch } from '../module/gebaeudewissen/raumhoehe';
 import { BAUALTER, DACHGESCHOSS, KELLER, bauzeit, type Region } from '../module/gebaeudewissen/haeufigkeiten';
 import { BANK_SCHMAL, GERUEST, HAUSMASS, KOLONNE, LANDESMODELL, VARIANTEN, VORLAGEN, VORLAGE_DACHSCHRAEGE, VORLAGE_DAEMMUNG_AB, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_KELLERDECKE, VORLAGE_RUECKBAU, VORLAGE_WDVS, bestandFuer, bestandsaufbautenAus, angenommenFuer, eigeneZeilen, faelleAus, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Haus } from '../module/gebaeudewissen/haus';
 import { getroffen, prueffaelle, type Prueffall } from '../module/gebaeudewissen/pruefung';
@@ -139,7 +140,6 @@ export function Gebaeudewissen(p: Mitte) {
   // dazu, was zu Schadstoffen festgestellt ist: Ein neuer Befund rechnet nur das Bauteil neu, an dem er hängt
   const befunde = createMemo(() => befundeAus(gespeichert()), undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
   const katalog = createMemo((): Katalog | null => { const k = katalogOhne(); return k && { ...k, befunde: befunde() }; });
-  const verdacht = createMemo(() => { const e = d(), k = katalog(), z = zeit(); return e && k && z ? verdachtAmHaus(k.schadstoffe ?? [], { wand: k.vorlagen.rueckbauFassade, dach: k.vorlagen.dachRueckbau, unten: k.vorlagen.daemmungRueckbau }, e.bauteile, z, befunde(), k.preis) : []; });
   // Außenwände, Fenster und Dachflächen dieses Gebäudes, die als Bauteile dastehen (aus einem Plan): Mit ihren Maßen wird gerechnet – wie auf dem Server
   const planZeilen = createMemo(() => { const v = String(p.fest().version ?? '');
     return v && hid() ? planVon(lebendeMit('bauteil', 'version', v).filter((b) => PLANARTEN.includes(String(b.werte.art))), lebendeMit('geschoss', 'version', v), hid(), lebendeMit('gebaeude', 'version', v).length === 1) : { bauteile: [], geschosse: [] }; });
@@ -181,6 +181,16 @@ export function Gebaeudewissen(p: Mitte) {
   const rechnungen = createMemo(() => { const l = haeuser(), k = katalog(); if (!l.length || !k || l.some((x) => x.haus.fehlend.length)) return null;
     return l.map(({ fall, haus }) => ({ ...fall, d: durchstich(haus.elemente, haus.aussagen, k, {}, zweck(), VARIANTEN, merkJe(JSON.stringify(fall.wahl))) })); });
   const d = createMemo(() => { const l = rechnungen(); return l ? zusammenlegen(l, hid(), zweck()) : null; });
+  /** Dachausbau: Reicht die Höhe für Aufenthaltsräume? Ein Hinweis – die Rechnung läuft weiter. */
+  const raumhoehe = () => {
+    const regel = `Aufenthaltsräume im Dach brauchen auf mindestens der Hälfte ihrer Fläche ${zahl(RAUMHOEHE.hoehe, 2)} m lichte Höhe, Flächen bis ${zahl(RAUMHOEHE.ohne, 2)} m zählen nicht mit (${RAUMHOEHE.quelle}).`;
+    const neigung = Number(eigene('dachneigung')?.werte.zahl) || 0, drempel = eigene('drempel_m')?.werte.zahl, breite = Number(aussagen()?.aussagen.find((x) => x.element === 'dach' && x.eigenschaft === 'haus_breite')?.wert) || 0;
+    const fehlt = [...(neigung ? [] : ['Dachneigung']), ...(drempel == null ? ['Drempelhöhe'] : [])]; if (fehlt.length) return `${regel} Ob das hier reicht, hängt an ${fehlt.join(' und ')} – noch nicht festgestellt.`;
+    const n = anteilHoch(dachform() || 'sattel', breite, neigung, Number(drempel)); if (n == null) return `${regel} Bei dieser Dachform bitte am Schnitt prüfen.`;
+    return `${regel} Hier sind es nach Neigung, Drempel und geschätzter Hausbreite (${zahl(breite, 1)} m) rund ${zahl(n * 100)} % – ${n >= RAUMHOEHE.anteil ? 'das reicht voraussichtlich' : 'das reicht voraussichtlich nicht'}. Kehlbalken, neue Bekleidung und Fußboden gehen davon noch ab.`;
+  };
+  // womit beim Rückbau zu rechnen ist – am gezeigten Haus
+  const verdacht = createMemo(() => { const e = d(), k = katalog(), z = zeit(); return e && k && z ? verdachtAmHaus(k.schadstoffe ?? [], { wand: k.vorlagen.rueckbauFassade, dach: k.vorlagen.dachRueckbau, unten: k.vorlagen.daemmungRueckbau }, e.bauteile, z, befunde(), k.preis) : []; });
   // Entscheidung mit Alternativen: die beiden Wege fürs Dach nebeneinander – alles andere bleibt, wie es gerade gewählt ist.
   // Der Rechenkern stellt die Wege selbst nebeneinander und rechnet dafür nur das Dach.
   const dachwege = createMemo(() => {
@@ -366,6 +376,7 @@ export function Gebaeudewissen(p: Mitte) {
                   Gerüst und Fensterbänke rechnen noch mit festen Positionen.</p>
                 </Match>
                 <Match when={x.bauteil === 'Dach'}>
+                  <Show when={ausbau()}><p class="klein-text gw-zeile"><b>Raumhöhe</b>: {raumhoehe()}</p></Show>
                   <Show when={(e().bauteile.find((b) => b.art === 'dach')?.rueckbau ?? []).length}>
                     <p class="klein-text gw-zeile"><b>Rückbau</b>: {(e().bauteile.find((b) => b.art === 'dach')?.rueckbau ?? []).flatMap((r) => r.teile.map(([code]) => preise()?.je.get(code)?.kurz ?? code)).join(' · ')}</p></Show>
                   <p class="still-text klein-text"><Show when={vonInnen(preise()?.vorlagen?.dachschraege, dachWahl() || 'innen') && dachWahl() !== 'aussen'}>Dämmung, Dampfbremse, Unterkonstruktion und Bekleidung sind eine Position der Bauteilvorlage {VORLAGE_DACHSCHRAEGE} „Dachausbau Schräge kompakt“, dazu ihre Anschlüsse und der Anstrich. </Show>Gerechnet ist die ganze Dachfläche; der Sparrenanteil ist mit 12 % angenommen.

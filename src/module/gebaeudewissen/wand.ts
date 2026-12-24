@@ -60,6 +60,8 @@ const EIGEN_WAND = ['laenge', 'hoehe', 'oeffnungen_m2', 'fensterbank_m'];
 /** Eine Wand oder ein Dach aus dem Plan: Die Nettofläche steht fest (`flaeche_m2`, aus den Bauteilen des Gebäudemodells) – dann fragt die
  *  Rechnung nicht nach Länge, Höhe, Hausmaßen oder Drempel. Die geschätzte Fläche steht als `flaeche_m2` der Stufe C daneben (überholt). */
 export const FLAECHE = 'flaeche_m2';
+/** Dachfläche mit Überstand, wenn der Plan ihn zeigt: So viel wird gedeckt – gedämmt wird nur, was über dem Haus liegt. */
+export const GEDECKT = 'gedeckt_m2';
 const EIGEN_PLANWAND = [FLAECHE, 'oeffnungen_m2', 'fensterbank_m'];
 /** Eine Wand, deren Fläche mit Öffnungen feststeht (Fassade und Giebel aus dem 3D-Gebäudemodell des Landes) – was davon Fenster ist, bleibt geschätzt. */
 export const BRUTTO = 'brutto_m2';
@@ -408,7 +410,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   const dachBraucht = (e: string) => e === 'dachform' || (e === 'dachneigung' && daecher.some((d) => !gemessen(d.id)));
   for (const e of EIGEN_DACH) if (dachwand || (daecher.length && dachBraucht(e))) nimm(huelle.id, e, 'bestand', `${huelle.id}.${e}`);
   if (daecher.length) nimm(huelle.id, 'dach_verfahren', 'ziel', `${huelle.id}.ziel_dach_verfahren`);
-  for (const d of daecher) for (const e of gemessen(d.id) ? [FLAECHE, ...EIGEN_DECKE] : EIGEN_DECKE) nimm(d.id, e, 'bestand', `${d.id}.${e}`);
+  for (const d of daecher) for (const e of [...(gemessen(d.id) ? [FLAECHE] : []), ...(hat(d.id, GEDECKT) ? [GEDECKT] : []), ...EIGEN_DECKE]) nimm(d.id, e, 'bestand', `${d.id}.${e}`);
   for (const w of waende) for (const e of { [FLAECHE]: EIGEN_PLANWAND, [BRUTTO]: EIGEN_BRUTTOWAND, [GESCHOSSANTEIL]: EIGEN_FASSADE, '': w.art === 'dachwand' ? EIGEN_DACHWAND : EIGEN_WAND }[wandMass(w.id) ?? '']!.concat(hat(w.id, IM_PLAN) ? [IM_PLAN] : [])) nimm(w.id, e, 'bestand', `${w.id}.${e}`);
   // Rückschluss (Satz von Bayes): Steht der Stein fest, bleiben die Bauarten, bei denen es ihn gibt – gewichtet damit, wie üblich er dort ist
   for (const r of rueckschluss) {
@@ -429,7 +431,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   const gefragt = offen.filter((o) => !bestimmt(o));
 
   const netz = new Netz<unknown>([...(waende.length ? huelleRegeln(huelle.id, k, waende.filter((w) => w.art !== 'dachwand').map((w) => w.id), waende.filter((w) => w.art === 'dachwand').map((w) => w.id)) : []), ...waende.flatMap((w) => wandRegeln(w.id, huelle.id, k, w.art === 'dachwand', wandMass(w.id), nachbarn, hat(w.id, IM_PLAN))),
-    ...(fenster.length ? fensterRegeln(huelle.id, k, fenster) : []), ...decken.slice(0, 1).flatMap((d) => deckeRegeln(d.id, huelle.id, k, gemessen(d.id))), ...daecher.slice(0, 1).flatMap((d) => dachRegeln(d.id, huelle.id, k, gemessen(d.id), d.kalt)), ...unten.flatMap((e) => untenRegeln(e, huelle.id, k, gemessen(e.id))), ...anlagen.flatMap((e) => anlagenRegeln(e, huelle.id, k))]);
+    ...(fenster.length ? fensterRegeln(huelle.id, k, fenster) : []), ...decken.slice(0, 1).flatMap((d) => deckeRegeln(d.id, huelle.id, k, gemessen(d.id))), ...daecher.slice(0, 1).flatMap((d) => dachRegeln(d.id, huelle.id, k, gemessen(d.id), d.kalt, hat(d.id, GEDECKT))), ...unten.flatMap((e) => untenRegeln(e, huelle.id, k, gemessen(e.id))), ...anlagen.flatMap((e) => anlagenRegeln(e, huelle.id, k))]);
   for (const [n, w] of Object.entries(fest)) netz.setze(n, w);
   // Offene Entscheidungen streuen nicht: gerechnet wird mit der ersten Möglichkeit, bis gewählt ist (die Wahl kommt über `wahl`)
   for (const e of entscheidungen) netz.setze(e.name, e.moeglich[0]!.wert);
@@ -471,7 +473,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
       const lagen = netz.lies(`${huelle.id}.dach_lagen`) as Wandlage[] | undefined, w = netz.lies(`${huelle.id}.dach_weg`) as Dachweg | undefined;
       if (!lagen || !w) return;
       t.vergleich = vergleicheLagen(lagen, w.ziel, { seite: w.seite });
-      t.bild = { lagen, ziel: w.ziel, rueckbau: w.rueckbau.map((r) => ({ ...r, variante: '' })), waende: bereich.elemente.map((e) => ({ element: e.id, flaeche: t.flaeche, brutto: t.flaeche })) };
+      t.bild = { lagen, ziel: w.ziel, rueckbau: w.rueckbau.map((r) => ({ ...r, variante: '' })), waende: bereich.elemente.map((e) => ({ element: e.id, flaeche: t.flaeche, brutto: Number(netz.lies(`${e.id}.gedeckt`)) })) };
       return;
     }
     if (bereich.art === 'fenster') {

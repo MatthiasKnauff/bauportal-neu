@@ -22,6 +22,7 @@ import type { Haus } from './haus';
 import type { Bauteilbild, Bestandswissen, Durchstich, Eingang, Teilelement, Wandlage } from './wand';
 
 // Die Kennung der Zeilen, die aus den Angaben zum Gebäude geführt werden (gefuehrt.ts) – daran (und am Gebäude) erkennt der Abgleich seine Zeilen wieder.
+import { MIT_UEBERSTAND } from './dachbau';
 import { GW } from './gefuehrt';
 import { ANLAGEN, istAnlage } from './technik';
 export { GW };
@@ -91,12 +92,12 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   /** Die Teile eines Elements, an denen gearbeitet wird: das eine, das der Generator führt – oder die, die schon dastehen (aus einem Plan). */
   const teileVon = (b: Bauteilbild) => {
     const plan = planTeile.get(b.element);
-    return plan?.length ? plan.map((t) => ({ name: t.name || b.name, flaeche: t.flaeche, id: t.id, nr: [t.id], woher: ' aus dem Plan', ort: t.ort, mehr: { belege: (t.beleg ? { menge: t.beleg } : {}) as Belege } }))
+    return plan?.length ? plan.map((t) => ({ name: t.name || b.name, flaeche: t.flaeche, id: t.id, nr: [t.id], woher: ' aus dem Plan', ...(t.gedeckt ? { gedeckt: t.gedeckt } : {}), ort: t.ort, mehr: { belege: (t.beleg ? { menge: t.beleg } : {}) as Belege } }))
       : b.flaeche < 0.05 ? []   // der Rest eines Geschosses, das der Plan schon ganz zeigt
-      : [{ name: b.name, flaeche: b.flaeche, id: null, nr: [], woher: '', ort: {} as Werte, mehr: { belege: (flaechenBeleg.has(b.element) ? { menge: flaechenBeleg.get(b.element)! } : {}) as Belege } }];
+      : [{ name: b.name, flaeche: b.flaeche, id: null, nr: [], woher: '', gedeckt: undefined, ort: {} as Werte, mehr: { belege: (flaechenBeleg.has(b.element) ? { menge: flaechenBeleg.get(b.element)! } : {}) as Belege } }];
   };
   type Baustelle = ReturnType<typeof teileVon>[number];
-  const flaecheVon = (t: Baustelle) => `Fläche von „${t.name}“${t.woher}: ${de(t.flaeche)} m²`;
+  const flaecheVon = (t: Baustelle) => `Fläche von „${t.name}“${t.woher}: ${de(t.flaeche)} m²${t.gedeckt ? ` ohne Überstand (gedeckt werden ${de(t.gedeckt)} m²)` : ''}`;
   /** Das Bauteil im Bestand – nur, wenn es nicht schon dasteht. */
   const imBestand = (b: Bauteilbild, t: Baustelle, aufbau: string | null, werte: Werte, belege: Belege = {}, geht = false) => { if (!t.id) bauteile.push({ kennung: k(b.element, 'bestand'), aufbau, kg: null, belege: { ...t.mehr.belege, ...belege }, werte: { ...werte, menge: rund(t.flaeche), name: t.name, zustand: geht ? 'abbruch' : 'bestand', gebaeude } }); };
   /** Das geplante Bauteil neben dem im Bestand, und was an ihm herzustellen ist: die Positionen seines Aufbaus (sie stehen nur an den neuen Schichten), über seine Fläche. */
@@ -191,11 +192,13 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   // ---------- Dach: geplant seine Schichten von außen nach innen, mit Positionen an den neuen; was geht, ist Rückbau; der Dachfang ist Gerüst ----------
   for (const b of bilder.filter((x) => x.art === 'dach')) {
     const kopf = { art: 'dach', lage: 'aussen', einheit: 'm2' }, stellen = teileVon(b), danach = b.ziel ?? [], ab = b.rueckbau ?? [], innen = b.verfahren !== 'aussen', zwischen = danach.find((l) => l.id === 'zwischen');
+    // gedeckt wird auch der Überstand: Deckung und Lattung zählen je m² Dämmfläche entsprechend mehr
+    const mehr = b.flaeche > 0 && (b.brutto ?? 0) > b.flaeche + 0.01 ? b.brutto! / b.flaeche : 1, ueber = <L extends { teile: Position[] }>(id: string, l: L): L => (mehr > 1 && MIT_UEBERSTAND.has(id) ? { ...l, teile: l.teile.map(([c, f]) => [c, rund(f * mehr, 5)] as Position) } : l);
     for (const t of stellen) imBestand(b, t, null, kopf);
     if (danach.some((l) => l.teile.length)) {
       const name = b.kalt ? `Dachgeschoss ausbauen: Dachschräge dämmen und bekleiden${zwischen?.d ? `, ${de(zwischen.d * 100)} cm zwischen den Sparren` : ''}` : `Dach dämmen: ${innen ? 'von innen, zwischen den Sparren' : 'von außen, auf den Sparren'}`;
-      aufbau(k(b.element, 'ziel'), { name, art: 'dach', einheit: 'm2', folgt: folgtText(wissen.dach?.ausZiel) }, danach.map((l, i) => schichtZeile(l, i + 1, q, true)), { name: wissen.dach?.belegZiel ?? null });
-      if (ab.length) aufbau(k(b.element, 'rueckbau'), { name: 'Rückbau am Dach', art: 'dach', einheit: 'm2' }, ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text}`, i + 1, { teile: json(x.teile) })));
+      aufbau(k(b.element, 'ziel'), { name, art: 'dach', einheit: 'm2', folgt: folgtText(wissen.dach?.ausZiel) }, danach.map((l, i) => schichtZeile(ueber(l.id, l), i + 1, q, true)), { name: wissen.dach?.belegZiel ?? null });
+      if (ab.length) aufbau(k(b.element, 'rueckbau'), { name: 'Rückbau am Dach', art: 'dach', einheit: 'm2' }, ab.map((x) => ueber(x.lage, x)).map((x, i) => schicht(x.lage, `Rückbau: ${x.text}`, i + 1, { teile: json(x.teile) })));
       for (const t of stellen) {
         // von innen ist es eine Dachbekleidung (KG 364, wie die Vorlage), von außen ein Dachbelag (KG 363)
         geplant(b, t, k(b.element, 'ziel'), innen ? '364' : '363', stellen.length > 1 ? `${t.name}: ${name}` : name, 'dach', kopf, { aufbau: wissen.dach?.belegZiel ?? null });

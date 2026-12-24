@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { RAUMBUCH, raumart, raumbuchBauteile, raumFlaeche, vorschlag } from '../src/module/gebaeudemodell/raumbuch';
 import { abgleich } from '../src/kern/abgleich';
 import type { Werte } from '../src/kern/modell';
-import { raumleistungen, wechsel, type Vergleichsaufbau } from '../src/module/gebaeudewissen/raumvergleich';
+import { raumleistungLesen, raumleistungen, wechsel, type Vergleichsaufbau } from '../src/module/gebaeudewissen/raumvergleich';
 import { postenAus } from '../src/module/baukosten/rechnen';
 import { abbruchVon } from '../src/module/gebaeudewissen/abbruch';
 import { abbruchVorlagen, bodenFliese, bodenParkett, bodenTeppich, rueckbauRaum } from './wissendaten';
@@ -113,13 +113,33 @@ test('Bodenaufbau: Rückbau und Herstellen je Schicht (24.12.2026) – was gleic
   const c = wechsel('boden', alsAufbau('Fliese', [bahn, ...bodenFliese]), alsAufbau('Fliese auf ZE 50', [bahn, bodenFliese[0]!, bodenParkett[1]!, bodenFliese[2]!]), V);
   assert.deepEqual([je(c.herstellen!), je(c.rueckbau)], [['TSD×1', 'ZE50×1', 'FLIESE×1'], ['RESTRICH10×1', 'CONTAINER×0.02', 'RFLIESE×1']]);
   // der Raum geht: alles zurück · ohne Schichten: als Ganzes, ohne Position · der geplante Aufbau führt seinen Rückbau selbst mit: keiner dazu
-  assert.deepEqual([je(wechsel('boden', fliese, null, V).rueckbau), wechsel('boden', alsAufbau('alter Boden', []), parkett, V), wechsel('boden', fliese, alsAufbau('erneuern', [{ material: 'Rückbau: Bodenfliesen abschlagen', teile: '[["X",1]]' }, bodenParkett[2]!]), V).rueckbau],
-    [['RESTRICH10×1', 'CONTAINER×0.02', 'RFLIESE×1'], { herstellen: null, rueckbau: [{ stelle: 'ganz', text: 'Rückbau: alter Boden', teile: [] }] }, []]);
+  assert.deepEqual([je(wechsel('boden', fliese, null, V).rueckbau), ((x) => [x.herstellen, x.rueckbau])(wechsel('boden', alsAufbau('alter Boden', []), parkett, V)), wechsel('boden', fliese, alsAufbau('erneuern', [{ material: 'Rückbau: Bodenfliesen abschlagen', teile: '[["X",1]]' }, bodenParkett[2]!]), V).rueckbau],
+    [['RESTRICH10×1', 'CONTAINER×0.02', 'RFLIESE×1'], [null, [{ stelle: 'ganz', text: 'Rückbau: alter Boden', teile: [] }]], []]);
   // Wand: Der Anstrich hat keinen eigenen Rückbau; ändert sich der Putz darunter, wird er mit erneuert. Die Grundierung gehört zu dem, was darauf kommt
   const wand = (putz: string, farbe: string) => alsAufbau(putz, [{ material: 'Untergrund: Grundierung', teile: '[["GRUND",1]]' }, { material: `Putz: ${putz}`, teile: `[["${putz}",1]]` }, { material: `Oberfläche: ${farbe}`, teile: `[["${farbe}",1]]` }]);
   const w = wechsel('wand', wand('Gipsputz', 'Anstrich'), wand('Kalkputz', 'Anstrich'), V), f = wechsel('wand', wand('Gipsputz', 'Anstrich'), wand('Gipsputz', 'Silikatanstrich'), V);
   assert.deepEqual([w.herstellen, je(w.rueckbau), je(f.herstellen!), f.rueckbau], [null, ['RPUTZ×1', 'GIPS×0.018'], ['Silikatanstrich×1'], []]);
   assert.deepEqual(je(wechsel('wand', wand('Gipsputz', 'Raufaser, Anstrich'), wand('Gipsputz', 'Anstrich'), V).rueckbau), ['RTAPETE×1']);
+});
+
+test('Schichten einzeln gewählt (Entscheidung 24.12.2026): eine gleiche Schicht erneuern nimmt mit, was davor liegt; eine mitgenommene stehen lassen; Räume mit anderer Wahl sind eine eigene Leistung', () => {
+  const V = Object.values(rueckbauRaum), je = (x: { teile: [string, number][] }[] | null) => x?.flatMap((y) => y.teile.map(([c]) => c)) ?? null, stand = (x: ReturnType<typeof wechsel>) => x.schichten.map((s) => `${s.stelle} ${s.was}${s.wegen ? ` (${s.wegen})` : ''}${s.waehlbar ? '' : ' !'}`);
+  const teppich = alsAufbau('Teppich', bodenTeppich), parkett = alsAufbau('Parkett', bodenParkett), fliese = alsAufbau('Fliese', bodenFliese);
+  // Belagwechsel, der Estrich gleich: Er bleibt – bis jemand sagt, dass er erneuert wird; dann geht seine Dämmschicht mit
+  const ohne = wechsel('boden', teppich, parkett, V), mit = wechsel('boden', teppich, parkett, V, { estrich: 'erneuern' });
+  assert.deepEqual(stand(ohne), ['trittschalldaemmung bleibt', 'estrich bleibt', 'bodenbelag ersetzt !', 'sockelleiste ersetzt !']);
+  assert.deepEqual([stand(mit), mit.herstellen, je(mit.rueckbau)?.includes('RESTRICH10') || je(mit.rueckbau)?.some((c) => c.startsWith('RESTRICH'))], [['trittschalldaemmung erneuert (Estrich)', 'estrich erneuert', 'bodenbelag ersetzt !', 'sockelleiste ersetzt !'], null, true]);
+  // … und die Dämmschicht darunter trotzdem stehen lassen
+  const halb = wechsel('boden', teppich, parkett, V, { estrich: 'erneuern', trittschalldaemmung: 'bleibt' });
+  assert.deepEqual([stand(halb)[0], je(halb.herstellen)?.includes('TSD')], ['trittschalldaemmung bleibt', false]);
+  // derselbe Boden in beiden Zuständen, der Belag soll neu: nur er
+  const gleich = wechsel('boden', parkett, parkett, V, { bodenbelag: 'erneuern' }); assert.deepEqual([stand(gleich), je(gleich.herstellen), je(gleich.rueckbau)], [['trittschalldaemmung bleibt', 'estrich bleibt', 'bodenbelag erneuert', 'sockelleiste erneuert (Parkett)'], ['PARKETT', 'SOCKELEI'], ['RFLIESE', 'CONTAINER']]);
+  assert.ok(!stand(wechsel('boden', fliese, parkett, V)).some((x) => /bleibt/.test(x)));
+  // zwei Räume, gleicher Wechsel, in einem der Estrich neu: zwei Paare von Leistungen – die Kennung bleibt lesbar
+  const aufbauten: Record<string, Vergleichsaufbau> = { t: teppich, p: parkett }, raum = (id: string, von: string, nach: string, wahl?: Record<string, 'erneuern' | 'bleibt'>) => ({ id, werte: { nummer: id, flaeche: 10, zustand: 'bestand' }, teile: { boden: { bestand: von, ziel: nach, belege: { bestand: null, ziel: null } } }, ...(wahl ? { wahl: { boden: wahl } } : {}) });
+  const l = raumleistungen([raum('1', 't', 'p'), raum('2', 't', 'p', { estrich: 'erneuern' }), raum('3', 'p', 'p', { bodenbelag: 'erneuern' }), raum('4', 'p', 'p', { estrich: 'bleibt' })], (id) => aufbauten[id], V);
+  assert.deepEqual(l.filter((x) => x.art === 'rueckbau').map((x) => [x.kennung.replace(RAUMBUCH, ''), x.raeume, x.an.replace(RAUMBUCH, '')]), [['boden:p>p~bodenbelag+:rueckbau', ['3'], 'boden:p:bestand'], ['boden:t>p:rueckbau', ['1'], 'boden:t:abbruch'], ['boden:t>p~estrich+:rueckbau', ['2'], 'boden:t:abbruch']]);
+  assert.deepEqual(l.map((x) => raumleistungLesen(x.kennung)?.teil), l.map(() => 'boden')); assert.deepEqual(raumleistungLesen(l.find((x) => x.raeume[0] === '2')!.kennung), { teil: 'boden', von: 't', nach: 'p' });
 });
 
 test('Leistungen aus dem Raumvergleich: Räume mit demselben Wechsel sind eine Leistung; hat nur einer einen Bestand, steht das Herstellen für alle da; die Sammelzeile „Abbruch“ kostet nicht wie neu', () => {
@@ -154,4 +174,6 @@ test('Abbruch eines Bauteils (24.12.2026): Mauerwerk nach Dicke mit seinem Putz,
   assert.deepEqual([je({ art: 'innenwand', name: 'Wand', material: 'Mauerwerk', einheit: 'm2' }), je({ art: 'innenwand', name: 'Wand', material: 'Mauerwerk', dicke: 50, einheit: 'm2' })], [['Rückbau: Mauerwerk'], ['Rückbau: Mauerwerk']], 'ohne Dicke oder dicker als jede Variante: keine Position');
   assert.deepEqual([je({ art: 'decke', name: 'Decke', einheit: 'm2' }, s(['Stahlbeton C25/30', 18])), je({ art: 'decke', name: 'Decke', einheit: 'm3' }, s(['Stahlbeton C25/30', 18]))], [['ASTB×0.18+BETON×0.45'], ['ASTB×1+BETON×2.5']]);
   assert.deepEqual([je({ art: 'tuer', name: 'T1', lage: 'innen', einheit: 'stk' }), je({ art: 'tuer', name: 'T2', lage: 'aussen', einheit: 'stk' }), je({ art: 'fenster', name: 'F1', einheit: 'm2', menge: 12 }), je({ art: 'treppe', name: 'Treppe' })], [['ATUER×1'], ['AHAUS×1'], ['Rückbau: F1'], ['Rückbau: Treppe']]);
+  // eine Innentür ohne Angabe: Holztür mit Zarge, als Annahme gekennzeichnet; ist sie beschrieben, nicht
+  assert.deepEqual(([{ name: 'T1' }, { name: 'T1', material: 'Holztür, furniert' }, { name: 'T1', abmessung: 'Stahlzarge' }] as Werte[]).map((w: Werte) => /\(angenommen\)/.test(abbruchVon({ art: 'tuer', lage: 'innen', einheit: 'stk', ...w }, [], V)[0]!.text)), [true, false, false]);
 });

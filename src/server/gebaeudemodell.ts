@@ -15,8 +15,8 @@ import { RAUMBUCH, RAUMFLAECHEN, raumbuchBauteile, wechselVon } from '../module/
 import { teileLesen, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { ABBRUCH, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { VORLAGEN_ABBRUCH, abbruchVon } from '../module/gebaeudewissen/abbruch';
-import { VORLAGEN_RUECKBAU_RAUM, inFolge, raumleistungen, type Leistungsschicht } from '../module/gebaeudewissen/raumvergleich';
-import { GIBT_ES, belegeAusZeilen, schwaechster, type Stufe } from '../module/gebaeudewissen/aussagen';
+import { VORLAGEN_RUECKBAU_RAUM, inFolge, raumleistungen, schichtEigenschaftLesen, schichtwahlen, type Leistungsschicht } from '../module/gebaeudewissen/raumvergleich';
+import { GIBT_ES, aussagenAusZeilen, belegeAusZeilen, schwaechster, type Stufe } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen } from '../module/gebaeudewissen/darstellung';
 import { abgleich } from '../kern/abgleich';
 import { raumTeile } from '../module/gebaeudewissen/raumansicht';
@@ -41,7 +41,11 @@ export async function raumbuchNachfuehren(c: Pick<PoolClient, 'query'>, version:
   const belegIds = [...new Set(beziehungen.map((z) => z.beleg as string))];
   const belege = belegeAusZeilen(belegIds.length ? ((await c.query('with recursive k as (select * from o_beleg where id = any($1) and not geloescht union select b.* from o_beleg b join k on b.id = k.loest_ab where not b.geloescht) select * from k', [belegIds])).rows as (Werte & { id: string })[]).map((z) => ({ id: z.id, werte: z })) : []);
   const gesagt = beziehungenAlsAussagen(RAUM, beziehungen.map((z) => ({ id: z.id, werte: z })), belege);
-  const raeume = zeilen.map((z) => ({ id: z.id, werte: z as Werte, teile: raumTeile(gesagt, z.id), beleg: belegeJeFeld(z) }));
+  // je Schicht gesagt: erneuern oder stehen lassen – Aussagen am Raum für den geplanten Zustand
+  const zuSchichten = zeilen.length ? (await c.query("select * from o_angabe where version = $1 and traeger_art = 'raum' and zustand = 'ziel' and eigenschaft like 'schicht\\_%' and not geloescht", [version])).rows as (Werte & { id: string })[] : [];
+  const schichtBelege = belegeAusZeilen(zuSchichten.length ? ((await c.query('select * from o_beleg where id = any($1) and not geloescht', [[...new Set(zuSchichten.map((z) => z.beleg as string))]])).rows as (Werte & { id: string })[]).map((z) => ({ id: z.id, werte: z })) : []);
+  const schichtAussagen = aussagenAusZeilen(zuSchichten.map((z) => ({ id: z.id, werte: z })), schichtBelege);
+  const raeume = zeilen.map((z) => ({ id: z.id, werte: z as Werte, teile: raumTeile(gesagt, z.id), beleg: belegeJeFeld(z), wahl: schichtwahlen(schichtAussagen, z.id) }));
   const ids = [...new Set(raeume.flatMap((r) => RAUMFLAECHEN.flatMap((t) => [r.werte[t.teil], r.teile[t.teil]?.bestand, r.teile[t.teil]?.ziel]).filter(Boolean) as string[]))];
   const namen = new Map<string, string>(ids.length ? (await c.query('select id, name from o_aufbau where id = any($1)', [ids])).rows.map((z: Werte) => [String(z.id), String(z.name ?? '')]) : []);
   const vorhanden = (await c.query("select * from o_bauteil where version = $1 and not geloescht and kennung like $2", [version, RAUMBUCH + '%'])).rows.map((z: Werte) => ({ id: String(z.id), werte: z }));
@@ -109,7 +113,7 @@ async function raumleistungenNachfuehren(c: Pick<PoolClient, 'query'>, version: 
   type Z = Werte & { id: string };
   const lies = async (sql: string, werte: unknown[]) => (await c.query(sql, werte)).rows as Z[], alsZeile = (z: Z) => ({ id: String(z.id), werte: z as Werte });
   const wechsel = raeume.flatMap((r) => RAUMFLAECHEN.flatMap((t) => wechselVon(r.werte, r.teile, t.teil) ?? [])), kennungen = (w: typeof wechsel) => [...new Set(w.flatMap((x) => [x.von, x.nach]).filter((x): x is string => !!x))];
-  const ersetzt = kennungen(wechsel.filter((w) => w.von && w.von !== w.nach));
+  const ersetzt = [...new Set([...kennungen(wechsel.filter((w) => w.von && w.von !== w.nach)), ...raeume.flatMap((r) => Object.entries(r.wahl ?? {}).flatMap(([teil, w]) => (Object.values(w).includes('erneuern') ? r.teile[teil]?.bestand ?? [] : [])))])];
   if (!ersetzt.length) return leistungenNachfuehren(c, version, projekt, RAUMBUCH, []);
   // alle Aufbauten der Räume, nicht nur die, die sich ändern: Hat nur einer von mehreren Räumen mit demselben neuen Boden einen Bestand, steht das Herstellen für alle da
   const aufbauten = new Map((await lies('select id, name, teile from o_aufbau where id = any($1)', [kennungen(wechsel)])).map((z) => [z.id, z]));
@@ -196,6 +200,8 @@ export function gebaeudemodellRegelnAnmelden(): void {
       }
     },
   });
+  regelAnmelden('angabe', 'raumbuch', { amEnde: (_b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) };
+    return w.traeger_art === 'raum' && schichtEigenschaftLesen(String(w.eigenschaft ?? '')) && w.version ? raumbuchArbeit(w.version) : null; } });
   // Raumbuch: ändert sich an einem Raum, was die Bauteile aus dem Raumbuch bestimmt (oder der Name eines Aufbaus), werden sie nachgeführt
   regelAnmelden('raum', 'raumbuch', {
     async nach(c, b, vorher, werte) {

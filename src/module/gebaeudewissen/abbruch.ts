@@ -7,6 +7,7 @@ import type { VorlageDaten } from '../gebaeudemodell/baukasten';
 import type { Werte } from '../../kern/modell';
 import { raumlagen, type Leistungsschicht, type Raumlage, type Schichtzeile } from './raumvergleich';
 import type { Schichtart } from './schichtarten';
+import { ANGENOMMEN } from './gefuehrt';
 import { rueckbauJeLage } from './vergleich';
 
 /** Die Vorlagen dafür: Mauerwerk, Stahlbeton (je m³), Bodenaufbau, Putz, Wandbelag, Trockenbauwand, Unterdecke, Fenster, Tür, Dämmung, Holzbalkendecke. */
@@ -31,7 +32,11 @@ const stueckflaeche = (b: Werte): number | null => { const breite = zahl(b.laeng
 export function abbruchVon(b: Werte, schichten: Schichtzeile[], vorlagen: (VorlageDaten & { code: string })[]): Leistungsschicht[] {
   const art = String(b.art ?? ''), name = String(b.name ?? '').trim() || 'Bauteil', worte = [b.material, b.name, b.abmessung].map((x) => String(x ?? '')).join(' ');
   const ohne = (text: string, stelle = 'ganz'): Leistungsschicht => ({ stelle, text: `Rückbau: ${text}`, teile: [] });
-  if (art === 'tuer') return aus([{ id: 'tuer', name: 'Tür', text: 'Tür', teile: [], art: 'tuer', material: b.lage === 'aussen' ? 'aussentuer' : /stahlzarge/i.test(worte) ? 'stahlzarge' : 'holz' }], b, vorlagen);
+  if (art === 'tuer') {
+    // eine Innentür, zu der nichts gesagt ist, gilt als Holztür mit Zarge – als Annahme gekennzeichnet, ohne Quelle also Stufe D (Entscheidung von Matthias, 24.12.2026)
+    const stahl = /stahlzarge/i.test(worte), aussen = b.lage === 'aussen', gesagt = aussen || stahl || /holz|futter/i.test([worte, ...schichten.map((s) => s.werte.material)].join(' '));
+    return aus([{ id: 'tuer', name: 'Tür', text: gesagt ? 'Tür' : `Holztür mit Zarge ${ANGENOMMEN}`, teile: [], art: 'tuer', material: aussen ? 'aussentuer' : stahl ? 'stahlzarge' : 'holz' }], b, vorlagen);
+  }
   if (art === 'fenster') {
     // je Stück, nach Größe und Rahmen – beides muss bekannt sein: Eine Fläche in m² ist kein einzelnes Fenster
     const rahmen = RAHMEN.find(([rx]) => rx.test([worte, ...schichten.map((s) => s.werte.material)].join(' ')))?.[1], gross = stueckflaeche(b);
