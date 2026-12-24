@@ -26,11 +26,12 @@ import { darstellungRegelnAnmelden } from '../src/server/darstellung';
 import { rechteck } from '../src/module/gebaeudewissen/geometrie';
 import { aussagenAusZeilen, belegeAusZeilen, geltung } from '../src/module/gebaeudewissen/aussagen';
 import { bauzeit, haeufigkeitenAus } from '../src/module/gebaeudewissen/haeufigkeiten';
+import { BAUSTOFF } from '../src/module/gebaeudewissen/stoffe';
 import haeufig from './daten/baualtersklassen.json' with { type: 'json' };
-import { VARIANTEN, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_RUECKBAU, VORLAGE_WDVS, hausAus, katalogAus, positionenAus, positionsnummern } from '../src/module/gebaeudewissen/haus';
+import { DACH_AUSSEN, VARIANTEN, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_RUECKBAU, VORLAGE_WDVS, hausAus, katalogAus, positionenAus, positionsnummern } from '../src/module/gebaeudewissen/haus';
 import { durchstich } from '../src/module/gebaeudewissen/wand';
 import { modellZeilen, postenAus } from '../src/module/baukosten/rechnen';
-import { abbruchVorlagen, bodenParkett, bodenTeppich, fensterReich, reich, rueckbauRaum, stoff, vorlageFenster, vorlageFensterausbau, vorlageRueckbau, vorlageWdvs } from './wissendaten';
+import { KALKZEMENT, RECHENWERTE, abbruchVorlagen, bodenParkett, bodenTeppich, fensterReich, reich, rueckbauRaum, stoff, vorlageFenster, vorlageFensterausbau, vorlageRueckbau, vorlageWdvs } from './wissendaten';
 import { erinnerungsregelnAnmelden } from '../src/server/erinnerung';
 import { postfachregelnAnmelden } from '../src/server/postfach';
 import { kostengruppeNummer } from '../src/module/gebaeudemodell/beipackzettel';
@@ -687,7 +688,7 @@ test('Größenschätzung; ein Plan ersetzt, was der frühere Assistent geschätz
   assert.throws(() => pruefeWerte(gebaeudeModell, { massnahme: 'neubau,quatsch' }, false), Eingabefehler);
   // Die Rechnung: EFH, 2 Geschosse, Keller, ausgebautes Satteldach, 150 m² Wohnfläche
   const efh = { nutzung: 'efh', wohnflaeche: 150, geschosszahl: 2, keller: 'wu', dachform: 'sattel', dach_oben: 'ausgebaut', tragwerk: 'massiv', fassade: 'wdvs', fenster: 'holz' };
-  const s = schaetzen(efh);
+  const NEIGUNG = { sattel: 35, walm: 30, pult: 12 }, s = schaetzen(efh, NEIGUNG);
   assert.ok(!('fehlt' in s));
   assert.deepEqual(s.geschosse.map((g) => [g.name, g.ebene]), [['Keller', -1], ['Erdgeschoss', 0], ['1. Obergeschoss', 1], ['Dachgeschoss', 2]]);
   assert.equal(s.bgf, 274.1, '150 m² / 0,75 liegen in 2,7 Geschossen, der Keller kommt dazu');
@@ -696,17 +697,17 @@ test('Größenschätzung; ein Plan ersetzt, was der frühere Assistent geschätz
   assert.equal(teil('aussenwand:-1')!.name, 'Kellerwand Keller');
   assert.equal(teil('decke:2'), undefined, 'über dem ausgebauten Dach liegt keine Decke');
   assert.ok(teil('decke:1') && teil('dach:x') && teil('bodenplatte:-1') && !teil('fundament:-1'));
-  assert.ok('fehlt' in schaetzen({ nutzung: 'efh' }), 'ohne Fläche keine Schätzung');
+  assert.ok('fehlt' in schaetzen({ nutzung: 'efh' }, NEIGUNG), 'ohne Fläche keine Schätzung');
   // nur Grundfläche und Geschosszahl (24.12.2026; das Beispiel des Konzepts: zwei Geschosse, 120 m² Grundfläche): Jedes Geschoss ist so groß wie der Umriss
-  const grund = schaetzen({ nutzung: 'efh', grundflaeche: 120, geschosszahl: 2, keller: 'gemauert' });
+  const grund = schaetzen({ nutzung: 'efh', grundflaeche: 120, geschosszahl: 2, keller: 'gemauert' }, NEIGUNG);
   assert.ok(!('fehlt' in grund) && grund.bgf === 360 && grund.geschosse.every((x) => x.flaeche === 120) && !grund.annahmen.some((x) => /Wohn-/.test(x)));
   // Staffelgeschoss: zurückgesetzt mit eigenem Flachdach – eigene Ebene mit 70 % Fläche, darüber keine Decke, flaches Dach
-  const st = schaetzen({ ...efh, dachform: '', dach_oben: 'staffel' });
+  const st = schaetzen({ ...efh, dachform: '', dach_oben: 'staffel' }, NEIGUNG);
   assert.ok(!('fehlt' in st));
   assert.deepEqual(st.geschosse.map((g) => g.name), ['Keller', 'Erdgeschoss', '1. Obergeschoss', 'Staffelgeschoss']);
   assert.equal(st.geschosse[3]!.flaeche, Math.round(st.geschosse[1]!.flaeche * 0.7 * 10) / 10);
   assert.ok(!st.bauteile.find((b) => b.schluessel === 'decke:2') && st.bauteile.find((b) => b.schluessel === 'decke:1'));
-  const flach = schaetzen({ nutzung: 'buero', bgf: 900, geschosszahl: 3, dachform: 'flach' });
+  const flach = schaetzen({ nutzung: 'buero', bgf: 900, geschosszahl: 3, dachform: 'flach' }, NEIGUNG);
   assert.ok(!('fehlt' in flach) && flach.bauteile.filter((b) => b.art === 'decke').length === 2 && flach.bauteile.some((b) => b.art === 'fundament'));
 
   const { db, weg } = await frischeDb();
@@ -5523,8 +5524,8 @@ test('Ein neuer Katalog und ein neues Programm stoßen eine Neuberechnung an: wa
     await katalog('bauteilvorlage', [{ code: VORLAGE_WDVS, aufbau: JSON.stringify(vorlageWdvs) }, { code: VORLAGE_RUECKBAU, aufbau: JSON.stringify(vorlageRueckbau) }]);
     await katalog('haeufigkeit', HAEUFIG);
     await katalog('bestandsaufbau', aussen(2));
-    await katalog('position', positionsnummern({ wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau }).map((code, i): Werte => ({ code, kurz: `Position ${code}`, einheit: 'm2', ep_von: 8 + i, ep_mittel: 10 + i, ep_bis: 13 + i, stunden: 0.2, genauigkeit: 'A' })));
-    for (const [kennung, w] of Object.entries({ vz: stoff('Vollziegel', 0.81), hb: stoff('Hohlblock', 0.5), ks: stoff('Kalksand-Lochstein', 0.56), verblender: stoff('Verblender', 0.96) })) await tun(db, leitung, { objekt: 'baustoff', art: 'anlegen', werte: { ...w, kennung } });
+    await katalog('position', positionsnummern({ wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau }).map((code, i): Werte => ({ code, kurz: `Position ${code}`, grundtext: /^WDVS/.test(code) ? 'Dämmplatten aus EPS WLS 032' : code === DACH_AUSSEN.daemmung ? 'Aufsparrendämmung aus PIR, WLS 023' : '', einheit: 'm2', ep_von: 8 + i, ep_mittel: 10 + i, ep_bis: 13 + i, stunden: 0.2, genauigkeit: 'A' })));
+    for (const [kennung, w] of Object.entries({ vz: stoff('Vollziegel', 0.81), hb: stoff('Hohlblock', 0.5), ks: stoff('Kalksand-Lochstein', 0.56), verblender: stoff('Verblender', 0.96), ...RECHENWERTE })) await tun(db, leitung, { objekt: 'baustoff', art: 'anlegen', werte: { ...w, kennung } });
     const haus = async (name: string) => {
       const [p, v, g, beleg] = Array.from({ length: 4 }, () => randomUUID()) as [string, string, string, string], z = { projekt: p, version: v };
       await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name } }); await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Bestand' } });
@@ -5575,14 +5576,14 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     // Kataloge in der Art der echten (wie die Updates sie einspielen), mit erfundenen Preisen
     const vorlagen = { wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau, fenstertausch: vorlageFenster, fensterausbau: vorlageFensterausbau };
     const katalog = async (name: string, eintraege: Werte[]) => { for (const [i, w] of eintraege.entries()) await db.query("insert into kern_nachschlag (name, schluessel, reihe, pfad, werte, such) values ($1, $2, $3, '{}', $4, to_tsvector(''))", [name, String(w.code), i, JSON.stringify(w)]); };
-    const positionen = positionsnummern(vorlagen).map((code, i): Werte => ({ code, kurz: `Position ${code}`, einheit: 'm2', ep_von: 8 + i, ep_mittel: 10 + i, ep_bis: 13 + i, stunden: 0.2, genauigkeit: 'A' }));
+    const positionen = positionsnummern(vorlagen).map((code, i): Werte => ({ code, kurz: `Position ${code}`, grundtext: /^WDVS/.test(code) ? 'Dämmplatten aus EPS WLS 032' : code === DACH_AUSSEN.daemmung ? 'Aufsparrendämmung aus PIR, WLS 023' : '', einheit: 'm2', ep_von: 8 + i, ep_mittel: 10 + i, ep_bis: 13 + i, stunden: 0.2, genauigkeit: 'A' }));
     await katalog('bauteilvorlage', [{ code: VORLAGE_WDVS, aufbau: JSON.stringify(vorlageWdvs) }, { code: VORLAGE_RUECKBAU, aufbau: JSON.stringify(vorlageRueckbau) },
       { code: VORLAGE_FENSTER, aufbau: JSON.stringify(vorlageFenster) }, { code: VORLAGE_FENSTERAUSBAU, aufbau: JSON.stringify(vorlageFensterausbau) }]);
     await katalog('haeufigkeit', HAEUFIG);
     await katalog('bestandsaufbau', [...Object.entries(reich).map(([bauart, v], i) => ({ code: `B${i}`, bauteil: 'Außenwand', bauart, aufbau: JSON.stringify(v) })),
       ...Object.entries(fensterReich).map(([bauart, v], i) => ({ code: `F${i}`, bauteil: 'Fenster', bauart, aufbau: JSON.stringify(v) }))]);
     await katalog('position', positionen);
-    const stoffe: Record<string, Werte> = { vz: stoff('Vollziegel', 0.81), hb: stoff('Hohlblock', 0.5), ks: stoff('Kalksand-Lochstein', 0.56), verblender: stoff('Verblender', 0.96) }, stoffId: Record<string, string> = {};
+    const stoffe: Record<string, Werte> = { vz: stoff('Vollziegel', 0.81), hb: stoff('Hohlblock', 0.5), ks: stoff('Kalksand-Lochstein', 0.56), verblender: stoff('Verblender', 0.96), ...RECHENWERTE }, stoffId: Record<string, string> = {};
     for (const [kennung, w] of Object.entries(stoffe)) { stoffId[kennung] = randomUUID(); await tun(db, leitung, { objekt: 'baustoff', art: 'anlegen', objektId: stoffId[kennung], werte: { ...w, kennung } }); }
     const kg: Record<string, string> = {};
     for (const n of ['330', '334', '335', '353', '361', '363', '392', '394', '420']) { kg[n] = randomUUID(); await tun(db, leitung, { objekt: 'kostengruppe', art: 'anlegen', objektId: kg[n], werte: { nummer: n, name: 'KG ' + n } }); }
@@ -5622,7 +5623,7 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     assert.match(String(m.aufbauten.find((a) => a.kennung === 'gw:heizung:bestand')!.moeglich), /Ölkessel \(Zentralheizung\)/);
     const wandHeute = m.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!;
     assert.ok(waende.every((b) => b.aufbau === wandHeute.id && b.kostengruppe === kg['330']));   // die Kostengruppe im Bestand folgt Art und Lage (Regel des Gebäudemodells)
-    assert.deepEqual(m.schichten.filter((x) => x.aufbau === wandHeute.id).map((x) => [x.kennung, Number(x.dicke), x.baustoff, x.teile || null]), [['aussenputz', 2, null, null], ['trag', 30, stoffId.hb, null], ['innenputz', 1.5, null, null]]);
+    assert.deepEqual(m.schichten.filter((x) => x.aufbau === wandHeute.id).map((x) => [x.kennung, Number(x.dicke), x.baustoff, x.teile || null]), [['aussenputz', 2, stoffId[KALKZEMENT], null], ['trag', 30, stoffId.hb, null], ['innenputz', 1.5, stoffId[BAUSTOFF.innenputz], null]]);
     // im Protokoll: jede Zeile einmal angelegt, nichts gelöscht – die Regel schlug achtmal an und lief einmal. Dazu je einmal der Beleg des Aufbaus: an den
     // drei Wänden, den Fenstern darin, der Heizung und an ihren Bezeichnungen, und der Beleg der Fläche (Flächenschätzverfahren) an Wänden, Fenstern, Decken und Dach
     // (ein Befehl trägt einen Beleg)

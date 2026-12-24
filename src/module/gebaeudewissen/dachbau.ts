@@ -7,11 +7,11 @@
 // Dampfbremse und Bekleidung in einer Position, dazu Anschlüsse und Oberfläche). Was zu tun ist, ist der Unterschied der beiden Zustände.
 // Reine Rechnung ohne Datenbank und ohne KI.
 import { optionText, standardWahl, type Teil as Position, type VorlageDaten } from '../gebaeudemodell/baukasten';
-import { uWert, type Schicht } from '../waermeschutz/physik';
 import type { Wandlage } from './bestand';
 import { dach, trauflaenge, type Dachform } from './dach';
 import type { Regel } from './netz';
 import { befundAn } from './schadstoffe';
+import { BAUSTOFF, lambdaAus, schichtenU } from './stoffe';
 import { rueckbauAus } from './vergleich';
 import { FLAECHE, GEDECKT, type Katalog, type Preis, type Teilelement } from './wand';
 
@@ -23,16 +23,16 @@ export const schraegenWahlen = (v: VorlageDaten | undefined): Schraegenwahl[] =>
 /** Verfahren, ein Dach zu dämmen: „keine“, „aussen“, eine Variante der Vorlage – oder „innen“, das ist ihre erste. */
 export const vonInnen = (v: VorlageDaten | undefined, wie: unknown): Schraegenwahl | undefined => { const w = schraegenWahlen(v); return wie === 'innen' ? w[0] : w.find((x) => x.wert === wie); };
 
-/** Sparren: 8 cm breit im Achsmaß 66,7 cm – 12 % Holz in der Dämmebene (angenommen). Der Baustoff steht im Katalog „Baustoffe“. */
-const SPARREN = { stoff: 'bs-holz_nadel', breite: 8, abstand: 66.7 }, HOLZANTEIL = 0.12;
+/** Sparren: 8 cm breit im Achsmaß 66,7 cm – 12 % Holz in der Dämmebene (angenommen). */
+const SPARREN = { stoff: BAUSTOFF.holz, breite: 8, abstand: 66.7 };
 const lage = (id: string, name: string, text: string, mehr: Partial<Wandlage> = {}): Wandlage => ({ id, name, text, teile: [], schicht: true, ...mehr });
 const DECKUNG = lage('deckung', 'Dachdeckung', 'vorhandene Deckung mit Lattung');
 
 /** Das Dach heute, von außen nach innen. Kalt: nur Deckung und Sparren. Ausgebaut: Bekleidung aus Gipskarton (angenommen), dahinter die Dämmung zwischen den Sparren – oder nur Luft. */
 export const dachBestand = (kalt: boolean, gedaemmt: boolean, cm: number): Wandlage[] => (kalt ? [DECKUNG] : [DECKUNG,
-  gedaemmt && cm > 0 ? lage('zwischen', 'Zwischen den Sparren', `alte Dämmung ${cm} cm`, { stoff: 'daemmung_alt', d: cm / 100, gefach: SPARREN, art: 'zwischensparrendaemmung' })
-    : lage('zwischen', 'Zwischen den Sparren', 'Luft, ungedämmt', { stoff: 'luft', d: 0.05, hohl: true }),
-  lage('bekleidung', 'Bekleidung innen', 'Gipskarton (angenommen)', { stoff: 'gipskarton', d: 0.0125 })]);
+  gedaemmt && cm > 0 ? lage('zwischen', 'Zwischen den Sparren', `alte Dämmung ${cm} cm`, { stoff: BAUSTOFF.daemmungAlt, d: cm / 100, gefach: SPARREN, art: 'zwischensparrendaemmung' })
+    : lage('zwischen', 'Zwischen den Sparren', 'Luft, ungedämmt', { stoff: BAUSTOFF.luft, d: 0.05, hohl: true }),
+  lage('bekleidung', 'Bekleidung innen', 'Gipskarton (angenommen)', { stoff: BAUSTOFF.gipskarton, d: 0.0125 })]);
 
 /** Was aus dem Dach wird: seine Schichten danach, was zurückgebaut wird, und ob dafür ein Dachfanggerüst nötig ist. */
 export interface Dachweg { ziel: Wandlage[]; rueckbau: { lage: string; text: string; teile: Position[] }[]; fang: boolean; seite: 'innen' | 'aussen' }
@@ -41,9 +41,9 @@ export function dachweg(k: Katalog, bestand: Wandlage[], wie: string): Dachweg |
   if (wie === 'keine') return { ziel: bestand, rueckbau: [], fang: false, seite: 'innen' };
   const eins = (p: Preis): Position[] => [[p.code, 1]];
   if (wie === 'aussen') {
-    const a = k.dach?.aussen;
-    return a ? { ziel: [lage('deckung', 'Dachdeckung', a.eindeckung.kurz, { teile: eins(a.eindeckung) }), lage('lattung', 'Lattung', a.lattung.kurz, { teile: eins(a.lattung), schicht: false }), lage('konterlattung', 'Konterlattung', a.konterlattung.kurz, { teile: eins(a.konterlattung), schicht: false }),
-      lage('auf', 'Dämmung auf den Sparren', a.daemmung.kurz, { stoff: 'daemmung_auf', d: a.cm / 100, teile: eins(a.daemmung) }), ...bestand.filter((l) => l.id !== 'deckung')],
+    const a = k.dach?.aussen, lambda = a ? lambdaAus(k, [a.daemmung], a.daemmung.kurz) : null;
+    return a && lambda != null ? { ziel: [lage('deckung', 'Dachdeckung', a.eindeckung.kurz, { teile: eins(a.eindeckung) }), lage('lattung', 'Lattung', a.lattung.kurz, { teile: eins(a.lattung), schicht: false }), lage('konterlattung', 'Konterlattung', a.konterlattung.kurz, { teile: eins(a.konterlattung), schicht: false }),
+      lage('auf', 'Dämmung auf den Sparren', a.daemmung.kurz, { lambda, d: a.cm / 100, teile: eins(a.daemmung) }), ...bestand.filter((l) => l.id !== 'deckung')],
     rueckbau: [{ lage: 'deckung', text: DECKUNG.text, teile: eins(a.rueckbau) }], fang: true, seite: 'aussen' } : null;
   }
   const v = k.vorlagen.dachschraege, w = vonInnen(v, wie), alt = bestand.find((l) => l.id === 'bekleidung'), daemmung = bestand.find((l) => l.id === 'zwischen' && !l.hohl);
@@ -51,20 +51,19 @@ export function dachweg(k: Katalog, bestand: Wandlage[], wie: string): Dachweg |
   const befund = daemmung && befundAn(k.schadstoffe ?? [], k.befunde?.dach)(daemmung), r = befund?.verdacht.length && k.vorlagen.dachRueckbau ? rueckbauAus(k.vorlagen.dachRueckbau, { art: daemmung!.art!, ...(befund.material ? { material: befund.material } : {}), mass: Math.round((daemmung!.d ?? 0) * 1000) / 10 }, befund.verdacht) : null;
   if (!v || !w || (alt && !k.dach)) return null;
   const wahl = standardWahl(v), paket = v.schichten.find((s) => PAKET.test(s.name))!.optionen.find((o) => o.k === w.wert)!;
+  const lambda = lambdaAus(k, paket.teile.map(([code]) => k.preis(code)), w.text);
+  if (lambda == null) return null;
   // die übrigen Schichten der Vorlage in ihrer üblichen Variante (Untersparrendämmung: ohne; Oberfläche: verspachtelt und gestrichen)
   const dazu = v.schichten.flatMap((s, i): Wandlage[] => { const o = s.optionen[wahl[i] ?? 0]; return PAKET.test(s.name) || !o?.teile.length ? [] : [lage(`schraege:${s.name}`, s.name, optionText(o), { teile: o.teile, schicht: false })]; });
   return { ziel: [...bestand.filter((l) => l.id === 'deckung'),
-    lage('zwischen', 'Zwischen den Sparren', w.text, { stoff: 'daemmung_zwischen', d: w.cm / 100, gefach: SPARREN, teile: paket.teile }),
+    lage('zwischen', 'Zwischen den Sparren', w.text, { lambda, d: w.cm / 100, gefach: SPARREN, teile: paket.teile }),
     lage('dampfbremse', 'Dampfbremse', 'feuchtevariabel, luftdicht angeschlossen', { teile: v.fest, schicht: false }),
-    lage('bekleidung', 'Bekleidung innen', 'Gipsplatte 12,5 mm (in der Position der Dämmung enthalten)', { stoff: 'gipskarton', d: 0.0125 }), ...dazu],
+    lage('bekleidung', 'Bekleidung innen', 'Gipsplatte 12,5 mm (in der Position der Dämmung enthalten)', { stoff: BAUSTOFF.gipskarton, d: 0.0125 }), ...dazu],
   rueckbau: alt ? [{ lage: 'bekleidung', text: 'Bekleidung innen mit Dämmung', teile: eins(k.dach!.innen.rueckbau) }, ...(r ? [{ lage: 'zwischen', text: `alte Dämmung: ${r.variante}`, teile: r.teile.filter((t) => !r.gemeinsam.includes(t)) }] : [])] : [], fang: false, seite: 'innen' };
 }
 
-/** U-Wert eines Dachs aus seinen Schichten (DIN EN ISO 6946, Sparrenanteil berücksichtigt) – die belüftete Deckung zählt nicht. */
-export function dachU(k: Katalog, lagen: Wandlage[]): number | null {
-  const schichten = [...lagen].reverse().flatMap((l): Schicht[] => { const stoff = l.stoff ? k.stoffe[l.stoff] : undefined; return stoff && l.d ? [{ stoff, d: l.d, ...(l.gefach ? { gefach: { stoff: k.stoffe.holz!, anteil: HOLZANTEIL, flucht: true } } : {}) }] : []; });
-  return schichten.length ? uWert({ typ: 'steildach', schichten }).u : null;
-}
+/** U-Wert eines Dachs aus seinen Schichten (Sparrenanteil berücksichtigt) – die belüftete Deckung zählt nicht. */
+export const dachU = (k: Katalog, lagen: Wandlage[]): number | null => schichtenU(k, 'steildach', lagen);
 
 /** Schichten, die auch den Dachüberstand decken – die übrigen (Dämmung, Bekleidung) gibt es nur über dem Haus. */
 export const MIT_UEBERSTAND: ReadonlySet<string> = new Set(['deckung', 'lattung', 'konterlattung']);

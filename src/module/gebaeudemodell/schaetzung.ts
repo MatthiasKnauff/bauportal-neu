@@ -22,7 +22,6 @@ const ART: Record<string, { nutz: number; fenster: number; innenwand: number; ho
   handel: { nutz: 0.75, fenster: 0.3, innenwand: 0.4, hoehe: 3.2 }, garage: { nutz: 0.92, fenster: 0.02, innenwand: 0.05, hoehe: 2.4 },
   landwirtschaft: { nutz: 0.92, fenster: 0.05, innenwand: 0.05, hoehe: 4.5 }, sonder: { nutz: 0.7, fenster: 0.25, innenwand: 0.6, hoehe: 3 },
 };
-const NEIGUNG: Record<string, number> = { sattel: 35, walm: 30, pult: 12 };
 const DECKE = 0.35;        // Deckenaufbau zwischen Raumhöhe und Geschosshöhe in m
 export const DG_ANTEIL = 0.7;     // nutzbarer Anteil eines ausgebauten Dachgeschosses
 const STAFFEL_ANTEIL = 0.7; // Grundfläche eines Staffelgeschosses (zurückgesetzt) im Verhältnis zum Geschoss darunter
@@ -32,7 +31,7 @@ const rund = (x: number) => Math.round(x * 10) / 10;
 const zahl = (w: unknown) => (typeof w === 'number' && w > 0 ? w : null);
 export const KELLERHOEHE = rund(2.3 + DECKE);   // Geschosshöhe eines Kellers in m
 
-export function schaetzen(a: Werte): Schaetzung | { fehlt: string } {
+export function schaetzen(a: Werte, neigung: Record<string, number>): Schaetzung | { fehlt: string } {
   const annahmen: string[] = [];
   const art = String(a.nutzung ?? '');
   const k = ART[art] ?? ART.sonder!;
@@ -94,8 +93,8 @@ export function schaetzen(a: Werte): Schaetzung | { fehlt: string } {
   }
   if (!wohnung) {
     const dach = [titel('dachform', a.dachform), titel('dachdeckung', a.dachdeckung)].filter(Boolean).join(', ');
-    const grad = NEIGUNG[String(a.dachform)] ?? (flach ? 0 : 35);
-    if (!flach && !NEIGUNG[String(a.dachform)]) annahmen.push('Dachform offen – gerechnet als Satteldach mit 35°');
+    const grad = flach ? 0 : neigung[String(a.dachform)] ?? neigung.sattel ?? 0;
+    if (!flach && !neigung[String(a.dachform)]) annahmen.push(`Dachform offen – gerechnet als Satteldach mit ${grad}°`);
     dazu(null, 'dach', 'Dach', 'aussen', flach ? gr * 1.05 : (gr * 1.1) / Math.cos((grad * Math.PI) / 180), 'm2', dach);   // 5 % Attika bzw. 10 % Dachüberstand
     dazu(geschosse[0]!, 'bodenplatte', 'Bodenplatte', 'aussen', gr, 'm2', keller ? titel('keller', a.keller) : '');
     if (!keller) dazu(geschosse[0]!, 'fundament', 'Streifenfundamente', 'aussen', umfang * 0.5 * 0.8, 'm3', '');   // 50 cm breit, 80 cm tief (frostfrei)

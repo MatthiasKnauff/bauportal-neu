@@ -7,21 +7,23 @@ import { BAUALTER, bauzeit, beheizung, haeufigkeitenAus, regionAus, vorwissenAus
 import { Netz } from '../src/module/gebaeudewissen/netz';
 import { getroffen, prueffaelle } from '../src/module/gebaeudewissen/pruefung';
 import { alsOffen, band, loese, rueckfragen, varianten, varianz, type OffeneEigenschaft } from '../src/module/gebaeudewissen/varianten';
-import { GEWERK, streuungPosition } from '../src/module/gebaeudewissen/preisstreuung';
+import { preisstreuungAus, spanneAmMarkt } from '../src/module/gebaeudewissen/preisstreuung';
+import streuung from './daten/preisstreuung.json' with { type: 'json' };
 import { dach } from '../src/module/gebaeudewissen/dach';
 import { durchstich, merker, type Durchstich, type Element, type Katalog, type Preis } from '../src/module/gebaeudewissen/wand';
 import { bestandLesen, vorwissenBestand, wandUrsprung } from '../src/module/gebaeudewissen/bestand';
-import { STOFFE } from '../src/module/gebaeudewissen/stoffe';
+import { BAUSTOFF, waermeleitstufe } from '../src/module/gebaeudewissen/stoffe';
 import { ausVorlage, vorlageLesen, type VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
 import type { Befunde, Verdachtsregel } from '../src/module/gebaeudewissen/schadstoffe';
 import { rueckbauAus } from '../src/module/gebaeudewissen/vergleich';
 import { sollAus, type Soll } from '../src/module/gebaeudewissen/generator';
 import { BANK_SCHMAL, GERUEST, VORLAGE_WDVS, annahmeWerte, annahmenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionsnummern, type Haus, type KatPos } from '../src/module/gebaeudewissen/haus';
 import { ANLAGEN, istAnlage } from '../src/module/gebaeudewissen/technik';
-import { fensterReich, reich, stoff, untenReich, vorlageDaemmungAb, vorlagenAnlagen, vorlageFenster, vorlageFensterausbau, vorlageKeller, vorlageRueckbau, vorlageSchraege, vorlagenHeizung, vorlageWdvs } from './wissendaten';
+import { KALKZEMENT, RECHENWERTE, fensterReich, reich, stoff, untenReich, vorlageDaemmungAb, vorlagenAnlagen, vorlageFenster, vorlageFensterausbau, vorlageKeller, vorlageRueckbau, vorlageSchraege, vorlagenHeizung, vorlageWdvs } from './wissendaten';
 import haeufig from './daten/baualtersklassen.json' with { type: 'json' };
 
 /** Die Häufigkeiten aus dem Katalog „Baualtersklassen“ – dieselbe Datei wie im Katalog-Kanal. */
+const MARKT = preisstreuungAus(streuung.eintraege.map((e) => e.werte as unknown as Werte))!;
 const HK = haeufigkeitenAus(haeufig.eintraege.map((e) => e.werte as Werte));
 
 /** Der Rechenkern rechnet nur mit den Aussagen, die er bekommt. Was in der Bauzeit üblich war (Katalog „Bestandsaufbauten“), steht im
@@ -204,11 +206,13 @@ test('Rückfragen: mehr zu wissen macht die Streuung nie größer – auch wenn 
 });
 
 // Erfundene Katalogwerte für den Test (Stoffe mit üblichen Rechenwerten, Preise in der Art der Positionsdatenbank)
+/** Die Wärmeleitstufe, die der Wortlaut der erfundenen Positionen nennt: Dachschräge 035, Aufsparrendämmung 023. */
+const stufeVon = (code: string) => (/^S\d/.test(code) ? { lambda: 0.035 } : code === 'PIR' ? { lambda: 0.023 } : {});
 // Positionen nach Nummer: WDVS je Stärke, die Vorbereitung des Altputzes (nur im Mittel teurer – so bleiben die Summen wie vor dem
 // Umbau auf die Vorlagen), der Rückbau eines alten WDVS
 const position = (code: string): Preis | null => {
   const m = /^WDVS(\d+)$/.exec(code), cm = Number(m?.[1]);
-  if (m) return { code, kurz: `WDVS EPS 032, ${cm} cm`, einheit: 'm2', von: 80 + cm, mittel: 100 + 1.5 * cm, bis: 130 + 2 * cm };
+  if (m) return { code, kurz: `WDVS EPS 032, ${cm} cm`, lambda: 0.032, einheit: 'm2', von: 80 + cm, mittel: 100 + 1.5 * cm, bis: 130 + 2 * cm };
   return ({ ALT: { code: 'ALT', kurz: 'Altputz prüfen, ausbessern, grundieren', einheit: 'm2', von: 0, mittel: 14, bis: 0 }, RB: { code: 'RB', kurz: 'Rückbau WDVS', einheit: 'm2', von: 23, mittel: 30, bis: 40 } } as Record<string, Preis>)[code] ?? null;
 };
 // Bestandsaufbauten in der Art des Katalogs, hier ohne Varianten: je Bauart ein Mauerwerk in einer Dicke – so bleibt offen, was vorher offen war
@@ -222,7 +226,7 @@ const bestandEinfach = Object.fromEntries(Object.entries({ einschalig: massiv, z
 const katalog: Katalog = {
   bestand: { wand: bestandEinfach },
   stoffe: { innenputz: stoff('Innenputz', 0.7), mauerwerk: stoff('Mauerwerk', 0.68), luft: stoff('Luftschicht', null, { luft: true }), verblender: stoff('Verblender', 0.96),
-    daemmung_alt: stoff('Dämmung alt', 0.04), daemmung_neu: stoff('EPS 032', 0.032), aussenputz: stoff('Außenputz', 0.87) },
+    aussenputz: stoff('Außenputz', 0.87), ...RECHENWERTE }, markt: MARKT,
   preis: position, vorlagen: { wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau },
   geruest: { code: 'GER', kurz: 'Fassadengerüst', einheit: 'm2', von: 10, mittel: 12, bis: 14 },
   fensterbank: (cm) => (cm >= 18 ? { code: 'FB400', kurz: 'Fensterbank bis 400 mm', einheit: 'm', von: 100, mittel: 118, bis: 141 } : { code: 'FB300', kurz: 'Fensterbank bis 300 mm', einheit: 'm', von: 74, mittel: 87, bis: 104 }),
@@ -299,8 +303,7 @@ test('Durchstich: die Dämmstärke im Bestand ist nur offen, wenn die Wand gedä
 });
 
 test('Preisstreuung: die gemessene Verteilung ist vollständig, und mit ihr wird das Kostenband breiter als allein durch den offenen Bestand', () => {
-  assert.ok(Math.abs(GEWERK.reduce((s, [, a]) => s + a, 0) - 1) < 1e-9);
-  assert.deepEqual(streuungPosition(300), { von: 0.61, bis: 1.59 }); assert.deepEqual(streuungPosition(50000), { von: 0.8, bis: 1.19 });
+  assert.ok(Math.abs(MARKT.gewerk.reduce((s, [, a]) => s + a, 0) - 1) < 1e-9); assert.deepEqual([spanneAmMarkt(MARKT), MARKT.guenstigstes, preisstreuungAus([])], [[0.85, 1.2], 0.87, null]);
   const el = [{ id: 'h', art: 'huelle' as const, name: 'Hülle' }, { id: 'w', art: 'aussenwand' as const, teilVon: 'h', name: 'Wand' }];
   const fest = (id: string, e: string, eig: string, wert: string | number, zustand: 'bestand' | 'ziel' = 'bestand') => ({ id, element: e, eigenschaft: eig, wert, stufe: 'A' as const, quelle: 'Test', zustand });
   const d = rechne(el, [fest('l', 'w', 'laenge', 40), fest('ho', 'w', 'hoehe', 6), fest('o', 'w', 'oeffnungen_m2', 30), fest('f', 'w', 'fensterbank_m', 20), fest('d', 'h', 'dicke_cm', 30),
@@ -383,7 +386,7 @@ test('Durchstich mit Dachwand: die Drempelhöhe ist offen, verändert die Wandfl
 });
 
 test('Oberste Geschossdecke: was schon liegt, zählt mit – gedämmt oder nicht bewegt Kosten und U-Wert; ohne Wand kein Gerüst', () => {
-  const kat: Katalog = { ...katalog, stoffe: { ...katalog.stoffe, beton: stoff('Stahlbeton', 2.3), daemmung_decke: stoff('MW 035', 0.035) },
+  const kat: Katalog = { ...katalog,
     deckendaemmung: (cm) => ({ code: `OGD${cm}`, kurz: `Dämmung oberste Geschossdecke, ${cm} cm`, einheit: 'm2', von: 40 + cm, mittel: 50 + cm, bis: 70 + cm }),
     leistungen: { ...katalog.leistungen, deckendaemmung: { schluessel: 'd', name: 'Decke dämmen', leistungswert: 50 } } };
   const el: Element[] = [{ id: 'h', art: 'huelle', name: 'Hülle' }, { id: 'd', art: 'decke_oben', teilVon: 'h', name: 'Oberste Decke' }];
@@ -406,8 +409,8 @@ test('Oberste Geschossdecke: was schon liegt, zählt mit – gedämmt oder nicht
 });
 
 test('Ausgebautes Steildach: zwei Verfahren mit eigenen Positionen, Schritten und U-Werten – als Entscheidung zu vergleichen', () => {
-  const P = (code: string, mittel: number, jeTag: number, einheit = 'm2') => ({ code, kurz: code, einheit, von: mittel * 0.8, mittel, bis: mittel * 1.3, jeTag });
-  const kat: Katalog = { ...katalog, stoffe: { ...katalog.stoffe, gipskarton: stoff('Gipskarton', 0.25), holz: stoff('Holz', 0.13), daemmung_zwischen: stoff('MW 035', 0.035), daemmung_auf: stoff('PIR 023', 0.023) },
+  const P = (code: string, mittel: number, jeTag: number, einheit = 'm2') => ({ code, kurz: code, einheit, von: mittel * 0.8, mittel, bis: mittel * 1.3, jeTag, ...stufeVon(code) });
+  const kat: Katalog = { ...katalog,
     vorlagen: { ...katalog.vorlagen, dachschraege: vorlageSchraege }, preis: (code) => ({ S160: P('S160', 104, 20), S200: P('S200', 112, 19), SDICHT: P('SDICHT', 10, 120, 'm'), SANSTRICH: P('SANSTRICH', 8, 200) })[code] ?? katalog.preis(code),
     dach: { innen: { rueckbau: P('RBI', 20, 70) },
       aussen: { cm: 14, fang: P('FANG', 32, 50, 'm'), rueckbau: P('RBA', 36, 68), daemmung: P('PIR', 88, 46), konterlattung: P('KL', 7, 300), lattung: P('DL', 12.5, 170), eindeckung: P('ZIEGEL', 57, 47) } } };
@@ -483,7 +486,7 @@ const katalogFuer = (klasse: string): Katalog => ({ ...katalog, stoffe: { ...kat
 const haus = [{ id: 'h', art: 'huelle' as const, name: 'Hülle' }, { id: 'w', art: 'aussenwand' as const, teilVon: 'h', name: 'Wand' }];
 const belegt = (id: string, e: string, eig: string, wert: string | number, zustand: 'bestand' | 'ziel' = 'bestand') => ({ id, element: e, eigenschaft: eig, wert, stufe: 'A' as const, quelle: 'Test', zustand });
 const wandmasse = [belegt('l', 'w', 'laenge', 40), belegt('ho', 'w', 'hoehe', 6), belegt('o', 'w', 'oeffnungen_m2', 30), belegt('f', 'w', 'fensterbank_m', 20)];
-const uVon = (lambda: number, cm: number) => 1 / (0.13 + 0.04 + 0.02 / 0.87 + cm / 100 / lambda + 0.015 / 0.7);
+const uVon = (lambda: number, cm: number) => 1 / (0.13 + 0.04 + 0.02 / 1 + cm / 100 / lambda + 0.015 / 0.7);
 
 test('Baualter: die neun Klassen der amtlichen Datenaufnahme; eine Klasse ist eine Spanne mit einem Jahr mitten darin; frühere gröbere Angaben werden weiter gelesen', () => {
   assert.equal(BAUALTER.length, 9);
@@ -575,6 +578,19 @@ test('Durchstich mit Katalog: ein einschaliges Haus von 1958 bis 1968 – Stein 
   assert.ok(krumm.kosten!.mitte > 0 && krumm.rueckfragen.length === 2 && krumm.rueckfragen.every((r) => r.anteil === 0), JSON.stringify(krumm.rueckfragen.map((r) => r.anteil)));
 });
 
+test('Rechenwerte (Punkt 13): Der Dämmwert einer neuen Dämmung kommt aus dem Wortlaut ihrer Position, der einer vorhandenen aus dem Katalog – eingeblasen gilt der amtliche Wert für Einblasdämmung', async () => {
+  const { positionenAus } = await import('../src/module/gebaeudewissen/haus');
+  assert.deepEqual(['EPS WLS 035 weiß beschichtet, 100 mm', 'PIR, kaschiert, WLG 023', 'WLS 32', 'Mineralwolle, 160 mm', 'WLS 0351'].map(waermeleitstufe), [0.035, 0.023, 0.032, undefined, undefined]);
+  const pos = positionenAus([{ code: 'A', kurz: 'WDVS EPS 032, 16 cm', grundtext: 'Dämmplatten aus EPS (grau) WLS 032, Dicke 16 cm', ep_mittel: '123' }, { code: 'B', kurz: 'Dämmung begehbar, 160 mm', grundtext: 'aus Mineralwolle- bzw. Holzfaserplatten', ep_mittel: 60 }]);
+  assert.deepEqual([pos.get('A')!.lambda, 'lambda' in pos.get('B')!], [0.032, false]);
+  const k = katalogFuer('1958–1968'), grund = [...wandmasse, belegt('b', 'h', 'bauart', 'zweischalig'), belegt('g', 'h', 'gedaemmt', 'ja'), belegt('c', 'h', 'daemmung_cm', 6), belegt('z', 'h', 'daemmung_cm', 16, 'ziel')];
+  const mit = (lambda: number) => rechne(haus, grund, { ...k, stoffe: { ...k.stoffe, [BAUSTOFF.einblasdaemmungAlt]: stoff('Einblasdämmung', lambda) } }, {}, 'waerme').uBestand!.mitte;
+  assert.ok(Math.abs(1 / mit(0.05) - 1 / mit(0.04) - (0.06 / 0.05 - 0.06 / 0.04)) < 1e-6, 'die ausgeblasene Luftschicht rechnet mit der Einblasdämmung, nicht mit der gewöhnlichen');
+  // nennt die Position keine Wärmeleitstufe, wird nicht mit einer angenommenen gerechnet: Es steht als Lücke da
+  const ohne = rechne(haus, grund, { ...k, preis: (code) => { const p = k.preis(code); if (!p) return p; const { lambda: _weg, ...rest } = p; return rest; } });
+  assert.ok(ohne.kosten == null && ohne.luecken.some((l) => /WDVS, 16 cm.*keine Wärmeleitstufe/.test(l)), ohne.luecken.join('; '));
+});
+
 test('Durchstich mit Katalog: Fachwerk rechnet mit dem amtlichen Pauschalwert; was der Katalog für eine Bauart nicht kennt, wird als Lücke gemeldet', () => {
   const k = katalogFuer('bis 1918');
   const grund = [...wandmasse, belegt('g', 'h', 'gedaemmt', 'nein'), belegt('z', 'h', 'daemmung_cm', 16, 'ziel')];
@@ -582,7 +598,7 @@ test('Durchstich mit Katalog: Fachwerk rechnet mit dem amtlichen Pauschalwert; w
   assert.deepEqual(f.offen.map((o) => o.name), ['h.wandbaustoff']); assert.equal(f.varianten, 2);
   assert.ok(Math.abs(f.uBestand!.von - 1.5) < 1e-9 && Math.abs(f.uBestand!.bis - 2.0) < 1e-9, JSON.stringify(f.uBestand));
   const lehm = rechne(haus, [...grund, belegt('b', 'h', 'bauart', 'fachwerk'), belegt('s', 'h', 'wandbaustoff', 'Fachwerk mit Lehmausfachung')], k);
-  assert.ok(Math.abs(lehm.uZiel!.mitte - 1 / (1 / 1.5 + 0.16 / 0.032 + 0.01 / 0.87)) < 1e-9); assert.equal(lehm.uAmtlich, 1.5);
+  assert.ok(Math.abs(lehm.uZiel!.mitte - 1 / (1 / 1.5 + 0.16 / 0.032 + 0.01 / 0.7)) < 1e-9); assert.equal(lehm.uAmtlich, 1.5);
   // Bauart offen (Häufigkeiten der Erhebung): Holzbau, Platte und Sonstiges kennt dieser Katalog nicht – das fehlt sichtbar in der Spanne
   const offen = rechne(haus, [...grund, ...vorwissenAussenwand(HK, 'h', 1910, 'nord').filter((x) => x.eigenschaft === 'bauart')], k);
   assert.ok(Math.abs(offen.nichtRechenbar - (3.2 + 1.2 + 0.3) / 99.9) < 1e-9, String(offen.nichtRechenbar));   // die Anteile der Erhebung ergeben zusammen 99,9 % assert.ok(offen.luecken.some((l) => /holz/.test(l) && /Bestandsaufbauten/.test(l)));
@@ -604,18 +620,18 @@ test('Baukasten: Schichten des Bestands haben keine Positionen, nennen aber Dick
   assert.deepEqual(d.schichten[1]!.optionen[3], { k: 'Hohlblock 30', t: 'Hohlblock 30 cm', teile: [], std: undefined, w: 'Hohlblock', art: 'mauerwerk', stoff: 'hb', d: 30, jahre: [1949, 1978], u: [[0, 1.4], [1969, 1.0]], quelle: 'Test' });
   const { aufbau, schichten } = ausVorlage({ code: 'AW.1', einheit: 'm²' }, d, [0, 3, 0], (kennung) => `id-${kennung}`);
   assert.deepEqual(aufbau, { vorlage: 'AW.1', einheit: 'm2', teile: null });
-  assert.deepEqual(schichten, [{ material: 'Außenputz: Außenputz 2 cm', dicke: 2, baustoff: 'id-aussenputz', reihe: 1 }, { material: 'Mauerwerk: Hohlblock 30 cm', dicke: 30, baustoff: 'id-hb', reihe: 2 }, { material: 'Innenputz: Innenputz 1,5 cm', dicke: 1.5, baustoff: 'id-innenputz', reihe: 3 }]);
+  assert.deepEqual(schichten, [{ material: 'Außenputz: Außenputz 2 cm', dicke: 2, baustoff: `id-${KALKZEMENT}`, reihe: 1 }, { material: 'Mauerwerk: Hohlblock 30 cm', dicke: 30, baustoff: 'id-hb', reihe: 2 }, { material: 'Innenputz: Innenputz 1,5 cm', dicke: 1.5, baustoff: `id-${BAUSTOFF.innenputz}`, reihe: 3 }]);
   // wie bisher: eine Option ohne Positionen und ohne eigene Angaben („ohne …“) fällt weg
   assert.equal(ausVorlage({ code: 'X', einheit: 'm²' }, vorlageWdvs, [0, 0, 0]).schichten.length, 1);
 });
 
 test('Rechenwerte des Programms: Wand, Dach und oberste Decke finden jeden Stoff, den ihre Regeln selbst vergeben – gedämmt wie ungedämmt, für jedes Verfahren', () => {
-  // wie in der Ansicht: die festen Rechenwerte (STOFFE), dazu die Baustoffe, die die Bestandsaufbauten nennen. Ein Zugriff auf einen
+  // wie in der Ansicht: die Baustoffe des Katalogs – die die Rechnung selbst nennt und die der Bestandsaufbauten. Ein Zugriff auf einen
   // Stoff, den es nicht gibt, bricht hier ab – auch wenn sein Ergebnis gerade nicht gebraucht würde (am 22.12.2026 fehlte die Luftschicht
   // des ungedämmten Dachs, nachdem die Wand sie nicht mehr brauchte)
-  const stoffe: Record<string, ReturnType<typeof stoff>> = { vz: stoff('Vollziegel', 0.81), hb: stoff('Hohlblock', 0.5), ks: stoff('Kalksand-Lochstein', 0.56), verblender: stoff('Verblender', 0.96), ...STOFFE };
+  const stoffe: Record<string, ReturnType<typeof stoff>> = { vz: stoff('Vollziegel', 0.81), hb: stoff('Hohlblock', 0.5), ks: stoff('Kalksand-Lochstein', 0.56), verblender: stoff('Verblender', 0.96), innenputz: stoff('Kalkgipsputz', 0.7), aussenputz: stoff('Kalkzementputz', 1), luft: stoff('Luftschicht', null, { luft: true }), ...RECHENWERTE };
   const streng = new Proxy(stoffe, { get: (ziel, name) => { if (typeof name === 'string' && !(name in ziel)) throw new Error(`Rechenwert „${name}“ fehlt`); return ziel[name as string]; } });
-  const P = (code: string, mittel: number) => ({ code, kurz: code, einheit: 'm2', von: mittel * 0.8, mittel, bis: mittel * 1.3, jeTag: 40 });
+  const P = (code: string, mittel: number) => ({ code, kurz: code, einheit: 'm2', von: mittel * 0.8, mittel, bis: mittel * 1.3, jeTag: 40, ...stufeVon(code) });
   const k: Katalog = { ...katalogFuer('1958–1968'), stoffe: streng, deckendaemmung: (cm) => P(`OGD${cm}`, 40),
     vorlagen: { ...katalog.vorlagen, dachschraege: vorlageSchraege }, preis: (code) => (/^S(\d|DICHT|ANSTRICH)/.test(code) ? P(code, 50) : katalog.preis(code)),
     dach: { innen: { rueckbau: P('RBI', 20) }, aussen: { cm: 14, fang: P('FANG', 32), rueckbau: P('RBA', 36), daemmung: P('PIR', 88), konterlattung: P('KL', 7), lattung: P('DL', 12.5), eindeckung: P('ZIEGEL', 57) } },
@@ -635,8 +651,8 @@ test('Rechenwerte des Programms: Wand, Dach und oberste Decke finden jeden Stoff
 });
 
 // Ein ganzes Haus wie in der Ansicht: Geschosswände, Dachgeschoss, ausgebautes Dach, oberste Decke – alles am Bestand offen
-const PD = (code: string, mittel: number) => ({ code, kurz: code, einheit: 'm2', von: mittel * 0.8, mittel, bis: mittel * 1.3, jeTag: 40 });
-const katalogGanz = (klasse: string): Katalog => ({ ...katalogFuer(klasse), stoffe: { ...katalogFuer(klasse).stoffe, verblender: stoff('Verblender', 0.96), ...STOFFE }, deckendaemmung: (cm) => PD(`OGD${cm}`, 40),
+const PD = (code: string, mittel: number) => ({ code, kurz: code, einheit: 'm2', von: mittel * 0.8, mittel, bis: mittel * 1.3, jeTag: 40, ...stufeVon(code) });
+const katalogGanz = (klasse: string): Katalog => ({ ...katalogFuer(klasse), stoffe: { ...katalogFuer(klasse).stoffe, aussenputz: stoff('Kalkzementputz', 1) }, deckendaemmung: (cm) => PD(`OGD${cm}`, 40),
   vorlagen: { ...katalog.vorlagen, dachschraege: vorlageSchraege }, preis: (code) => (/^S(\d|DICHT|ANSTRICH)/.test(code) ? PD(code, 50) : katalog.preis(code)),
   dach: { innen: { rueckbau: PD('RBI', 20) }, aussen: { cm: 14, fang: PD('FANG', 32), rueckbau: PD('RBA', 36), daemmung: PD('PIR', 88), konterlattung: PD('KL', 7), lattung: PD('DL', 12.5), eindeckung: PD('ZIEGEL', 57) } },
   leistungen: { ...katalog.leistungen, deckendaemmung: { schluessel: 'd', name: 'Oberste Geschossdecke dämmen', leistungswert: 80 } } });
@@ -741,7 +757,7 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
   assert.equal(heute.werte.name, 'Außenwand im Bestand: Hohlblock 30 cm');
   assert.deepEqual(heute.schichten.map((x) => [x.kennung, x.werte.material, x.werte.dicke, x.werte.baustoff, x.werte.teile]),
     [['aussenputz', 'Außenputz: Außenputz 2 cm', 2, null, null], ['trag', 'Mauerwerk: Hohlblock 30 cm', 30, 'id-hb', null], ['innenputz', 'Innenputz: Innenputz 1,5 cm', 1.5, null, null]]);
-  assert.equal(heute.schichten[0]!.werte.lambda, k.stoffe.aussenputz!.lambda);   // der Putz ist ein Rechenwert des Programms, kein Baustoff aus dem Katalog
+  assert.equal(heute.schichten[0]!.werte.lambda, k.stoffe.aussenputz!.lambda);   // ein Baustoff, den der Katalog hier nicht mit Kennung führt: sein Rechenwert steht an der Schicht
   // danach: alle Schichten für den U-Wert – Positionen nur an den neuen
   const danach = soll.aufbauten[1]!;
   assert.deepEqual(danach.schichten.slice(-3).map((x) => [x.kennung, x.werte.teile]), [['aussenputz', null], ['trag', null], ['innenputz', null]]);
@@ -778,7 +794,7 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
   assert.ok(!mitRueckbau.bauteile.some((b) => b.werte.zustand === 'abbruch'));
   assert.ok(Math.abs(kostenDerZeilen(mitRueckbau, k, alt) - alt.wahrscheinlichste!.kosten.mittel) < alt.wahrscheinlichste!.kosten.mittel * 1e-4, `${kostenDerZeilen(mitRueckbau, k, alt)} statt ${alt.wahrscheinlichste!.kosten.mittel}`);
   // die alte Dämmung steht im Bestand als Schicht mit ihrem Rechenwert, im Ziel nicht mehr
-  assert.ok(mitRueckbau.aufbauten[0]!.schichten.some((x) => x.kennung === 'daemmung' && x.werte.dicke === 6 && x.werte.lambda === k.stoffe.daemmung_alt!.lambda));
+  assert.ok(mitRueckbau.aufbauten[0]!.schichten.some((x) => x.kennung === 'daemmung' && x.werte.dicke === 6 && x.werte.lambda === k.stoffe[BAUSTOFF.daemmungAlt]!.lambda));
   assert.ok(!mitRueckbau.aufbauten[1]!.schichten.some((x) => x.kennung === 'daemmung'));
 
   // nichts vor: nur der Bestand – keine Zeile, die etwas kostet
@@ -1125,7 +1141,7 @@ test('Haus für die Rechnung: Elemente und Aussagen aus dem Gebäude, Katalog au
   // der Katalog: ohne Gerüst-Position nichts; mit allem, was die Außenwand braucht, rechnet er – das Dach nur, wenn seine Positionen da sind
   const pos = (code: string): KatPos => ({ code, kurz: code, einheit: 'm2', von: 8, mittel: 10, bis: 12, stunden: 0.2, genauigkeit: 'A' });
   const vorlagen = { wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau }, zeit = bauzeit('1958–1968');
-  const daten = (codes: string[]) => ({ positionen: new Map(codes.map((c) => [c, pos(c)])), vorlagen, bestand: { wand: reich }, haeufigkeiten: HK, baustoffe: { vz: stoff('Vollziegel', 0.81) } });
+  const daten = (codes: string[]) => ({ positionen: new Map(codes.map((c) => [c, pos(c)])), vorlagen, bestand: { wand: reich }, haeufigkeiten: HK, baustoffe: { vz: stoff('Vollziegel', 0.81), ...RECHENWERTE } });
   assert.equal(katalogAus(daten([BANK_SCHMAL]), zeit), null);
   const kat = katalogAus(daten([GERUEST, BANK_SCHMAL]), zeit)!;
   assert.ok(kat.bestand.wand.einschalig && !kat.dach && kat.preis(GERUEST)!.jeTag === 24 / 0.2);

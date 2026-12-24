@@ -11,13 +11,14 @@ import { DG_ANTEIL, KELLERHOEHE, schaetzen } from '../gebaeudemodell/schaetzung'
 import type { Stoff } from '../waermeschutz/physik';
 import { BIBLIOTHEK, aussagenAusZeilen, geltung, schwaechster, sonstText, wennText, type Aussage, type BelegDaten, type Stufe, type Zustand } from './aussagen';
 import { bestandLesen, vorwissenBauteil, vorwissenBestand, type Bestandsbauart, type Bestandsbibliothek } from './bestand';
-import { bauzeit, beheizung, istStatistik, vorwissenAnlagen, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenHeizung, vorwissenKellerdecke, vorwissenNachbarn, vorwissenObersteDecke, type Bauzeit, type Haeufigkeiten, type Hausart, type Region } from './haeufigkeiten';
+import { bauzeit, beheizung, istStatistik, vorwissenAnlagen, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenHeizung, vorwissenKellerdecke, vorwissenNachbarn, vorwissenObersteDecke, dachneigungen, type Bauzeit, type Haeufigkeiten, type Hausart, type Region } from './haeufigkeiten';
 import { dach, type Dachform } from './dach';
 import { QUELLE_FAELLE, type Annahme, type Fall } from './faelle';
 import { BODENFLAECHE, DACHGESCHOSS_ANTEIL, DACHSCHRAEGE, FASSADE, GESCHOSSANTEIL, NACHBARN, QUELLE_FLAECHEN, flaechenAnnahmen, wohnhausFlaechen, type Nachbarschaft } from './flaechen';
 import { WERT } from './namen';
 import { schadstoffregelnAus, type Befunde, type Verdachtsregel } from './schadstoffe';
-import { STOFFE } from './stoffe';
+import type { Preisstreuung } from './preisstreuung';
+import { BAUSTOFF, waermeleitstufe } from './stoffe';
 import { ANLAGEN, istAnlage, type Anlage } from './technik';
 import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, type Element, type Katalog, type Preis } from './wand';
 import type { PlanTeil, Planmasse } from './plan';
@@ -40,8 +41,6 @@ export const VORLAGEN = [VORLAGE_WDVS, VORLAGE_RUECKBAU, VORLAGE_FENSTER, VORLAG
 export const DACH_INNEN = { rueckbau: '039.06.004.01003' };
 export const DACH_AUSSEN = { fang: '001.01.007.01001', rueckbau: '394.06.001', daemmung: '016.03.004.01003', konterlattung: '016.02.003.01003', lattung: '020.01.003.01002', eindeckung: '020.02.001.01020' };
 export const OGD: Record<number, string> = { 16: '016.03.006.01001', 24: '016.03.006.02001' };   // Dämmung oberste Geschossdecke begehbar, 160 / 240 mm
-/** Übliche Neigung je Dachform, solange niemand sie festgestellt hat. */
-export const NEIGUNG: Record<string, number> = { sattel: 35, walm: 30, pult: 12 };
 export const KOLONNE = 3, STUNDEN_JE_TAG = 8;   // Annahme für die Dauer: drei Leute, acht Stunden – der Zeitansatz (h je Einheit) kommt aus der Position
 /** So viele plausible Gebäude werden je Bereich höchstens durchgerechnet – in der Ansicht und am Server dieselbe Zahl: Beide führen dann
  *  dasselbe Gebäude als das wahrscheinlichste. */
@@ -53,7 +52,7 @@ export type Vorlagen = Katalog['vorlagen'];
 /** Die Bestandsaufbauten des Katalogs, wie sie dort stehen: Außenwände je Bauart, Fenster je Verglasung, Kellerdecke und Boden. */
 export interface Bestandsvorlagen { wand: Record<string, VorlageDaten>; fenster?: Record<string, VorlageDaten>; unten?: Record<string, VorlageDaten>; /** wann mit einem Schadstoff zu rechnen ist (ab Fassung 3) */ schadstoffe?: Verdachtsregel[] }
 /** Was aus den Katalogen gebraucht wird: Positionen nach Nummer, die Vorlagen des Baukastens, die Bestandsaufbauten, die Baustoffe nach Kennung. */
-export interface Katalogdaten { positionen: Map<string, KatPos>; vorlagen: Vorlagen | null; bestand: Bestandsvorlagen; baustoffe: Record<string, Stoff>; /** wie oft es was im Bestand gibt (Katalog „Baualtersklassen“) */ haeufigkeiten: Haeufigkeiten }
+export interface Katalogdaten { positionen: Map<string, KatPos>; vorlagen: Vorlagen | null; bestand: Bestandsvorlagen; baustoffe: Record<string, Stoff>; /** wie oft es was im Bestand gibt (Katalog „Baualtersklassen“) */ haeufigkeiten: Haeufigkeiten; /** wie weit Angebotspreise streuen – der Server braucht es nicht: Welches Gebäude das wahrscheinlichste ist, hängt an keinem Preis */ markt?: Preisstreuung | null }
 
 /** Alle Positionsnummern, die die Rechnung braucht – die festen und die, die die Vorlagen nennen. */
 export const positionsnummern = (vorlagen: Vorlagen | null): string[] => {
@@ -62,6 +61,8 @@ export const positionsnummern = (vorlagen: Vorlagen | null): string[] => {
 };
 /** Ab Fassung 2 des Bauteil-Baukastens sagt jede Rückbau-Variante, welche Schichten sie abdeckt – ohne das findet der Rückbau seine Variante nicht. */
 export const baukastenVeraltet = (vorlagen: Vorlagen | null): boolean => !!vorlagen && !vorlagen.rueckbauFassade.schichten.some((s) => s.optionen.some((o) => o.deckt));
+/** Ab Fassung 2 kennt der Katalog der Baustoffe alle Rechenwerte, die die Rechnung selbst nennt (auch die amtlichen für vorhandene Dämmung). */
+export const baustoffeVeraltet = (baustoffe: Record<string, Stoff>): boolean => Object.values(BAUSTOFF).some((k) => !baustoffe[k]);
 /** Die Bestandsaufbauten, für die Bauzeit des Hauses gelesen: was damals üblich war, und der amtliche Pauschalwert dieser Zeit. */
 export const bestandFuer = (roh: Bestandsvorlagen | undefined, zeit: Bauzeit | null): Bestandsbibliothek | null => {
   if (!zeit || !Object.keys(roh?.wand ?? {}).length) return null;
@@ -83,7 +84,7 @@ export function positionenAus(eintraege: Iterable<Werte | undefined>, faktor: (w
     if (!w || !(mittel > 0)) continue;
     const f = faktor(w);
     je.set(String(w.code), { code: String(w.code), kurz: String(w.kurz ?? ''), einheit: String(w.einheit ?? ''), von: (Number(w.ep_von) || mittel) * f, mittel: mittel * f, bis: (Number(w.ep_bis) || mittel) * f,
-      stunden: Number(w.stunden) || 0, genauigkeit: String(w.genauigkeit ?? '') });
+      stunden: Number(w.stunden) || 0, genauigkeit: String(w.genauigkeit ?? ''), ...((l) => (l ? { lambda: l } : {}))(waermeleitstufe(`${String(w.kurz ?? '')} ${String(w.grundtext ?? '')}`)) });
   }
   return je;
 }
@@ -105,7 +106,7 @@ export function bestandsaufbautenAus(eintraege: Werte[]): Bestandsvorlagen {
  *  Fensterbank, Bestandsaufbauten dieser Bauzeit, die Häufigkeiten oder die Baustoffe). `befunde`: was zu Schadstoffen festgestellt ist. */
 export function katalogAus(d: Katalogdaten, zeit: Bauzeit | null, befunde: Befunde = {}): Katalog | null {
   const q = d.positionen, vorlagen = d.vorlagen, geruest = q.get(GERUEST), schmal = q.get(BANK_SCHMAL), breit = q.get(BANK_BREIT), bestand = bestandFuer(d.bestand, zeit);
-  if (!vorlagen || baukastenVeraltet(vorlagen) || !geruest || !schmal || !bestand || !Object.keys(d.baustoffe).length || !d.haeufigkeiten.length) return null;
+  if (!vorlagen || baukastenVeraltet(vorlagen) || !geruest || !schmal || !bestand || baustoffeVeraltet(d.baustoffe) || !d.haeufigkeiten.length) return null;
   const jeTag = (stunden: number, anteil = 1) => (stunden > 0 ? (KOLONNE * STUNDEN_JE_TAG) / (stunden * anteil) : 0);
   const preis = (code: string): Preis | null => { const x = q.get(code); return x ? { ...x, jeTag: jeTag(x.stunden) || undefined } : null; };
   const mitTag = <T extends Record<string, string>>(codes: T): { [K in keyof T]: Preis } | null => {
@@ -116,7 +117,7 @@ export function katalogAus(d: Katalogdaten, zeit: Bauzeit | null, befunde: Befun
   // Zeitansatz der ersten Position einer Schicht der Vorlage – der Rückhalt, falls die Positionen eines Schritts keinen eigenen haben
   const zeitVon = (v: VorlageDaten, schicht: RegExp) => q.get(v.schichten.find((x) => schicht.test(x.name))?.optionen.find((o) => o.teile.length)?.teile[0]?.[0] ?? '')?.stunden ?? 0;
   const innen = mitTag(DACH_INNEN), aussen = mitTag(DACH_AUSSEN);
-  return { stoffe: { ...STOFFE, ...d.baustoffe }, bestand, schadstoffe: d.bestand.schadstoffe ?? [], befunde, preis, vorlagen, ...(innen && aussen ? { dach: { innen, aussen: { cm: 14, ...aussen } } } : {}), deckendaemmung: (cm) => q.get(OGD[cm] ?? '') ?? null, geruest, fensterbank: (cm) => (cm > 14 && breit ? breit : schmal),
+  return { stoffe: d.baustoffe, ...(d.markt ? { markt: d.markt } : {}), bestand, schadstoffe: d.bestand.schadstoffe ?? [], befunde, preis, vorlagen, ...(innen && aussen ? { dach: { innen, aussen: { cm: 14, ...aussen } } } : {}), deckendaemmung: (cm) => q.get(OGD[cm] ?? '') ?? null, geruest, fensterbank: (cm) => (cm > 14 && breit ? breit : schmal),
     // Gerüst: zwei Drittel des Zeitansatzes für den Aufbau, ein Drittel für den Abbau (Annahme)
     leistungen: { geruestAuf: { schluessel: 'ga', name: 'Gerüst stellen', leistungswert: jeTag(geruest.stunden, 2 / 3) }, rueckbau: { schluessel: 'r', name: 'Altes WDVS zurückbauen', leistungswert: jeTag(zeitVon(vorlagen.rueckbauFassade, /fassade/i)) }, wdvs: { schluessel: 'w', name: 'Dämmung ansetzen, armieren, putzen', leistungswert: jeTag(zeitVon(vorlagen.wdvs, /dämm/i) || 0.88) },
       fensterbank: { schluessel: 'f', name: 'Fensterbänke setzen', leistungswert: jeTag(schmal.stunden) }, geruestAb: { schluessel: 'gb', name: 'Gerüst abbauen', leistungswert: jeTag(geruest.stunden, 1 / 3) },
@@ -158,12 +159,13 @@ export const HAUSMASS = { grund: 'haus_grundflaeche_m2', fassade: 'haus_fassade_
 /** Was die Rechnung vom Gebäude vorab braucht: die Schätzung der Größe, je oberirdischem Geschoss eine Wand, das Dach, Bauzeit und Landesteil.
  *  `eigen`: die Aussagen, die jemand gesagt hat (ohne Annahmen); `fall`: was für einen von mehreren möglichen Fällen angenommen wird (faelleAus). null: Die
  *  Angaben zum Gebäude reichen für eine Schätzung nicht. */
-function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], plan?: Planmasse, fall: Annahme = {}) {
+function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigkeiten, plan?: Planmasse, fall: Annahme = {}) {
   const { eigene, wort, zeit, region } = gespeichertes(eigen);
   // was über dem obersten Geschoss liegt und welche Form das Dach hat: hier gesagt – sonst die Angabe am Gebäude
   const dachGesagt = wort('dach_oben') || String(g.dach_oben ?? ''), dachOben = dachGesagt || fall.dach_oben || '', form = wort('dachform') || String(g.dachform ?? '') || (!dachGesagt && fall.dach_oben ? 'sattel' : ''), steildach = ['sattel', 'walm', 'pult'].includes(form);
   // … und wie groß das Haus ist: Die Grundfläche kann auch hier gesagt sein (aus dem 3D-Gebäudemodell des Landes)
-  const s = schaetzen({ ...g, dach_oben: dachOben, dachform: form, grundflaeche: Number(eigene(HAUSMASS.grund)?.werte.zahl) || g.grundflaeche || null });
+  const ueblich = dachneigungen(h), grad = Object.fromEntries(Object.entries(ueblich).map(([f, x]) => [f, Number(x.wert)]));
+  const s = schaetzen({ ...g, dach_oben: dachOben, dachform: form, grundflaeche: Number(eigene(HAUSMASS.grund)?.werte.zahl) || g.grundflaeche || null }, grad);
   if ('fehlt' in s) return null;
   // was unter dem Erdgeschoss liegt: hier gesagt – sonst aus den Angaben zum Keller am Gebäude (ob er beheizt ist, sagt dort die Kellernutzung)
   const untenGesagt = g.nutzung === 'wohnung' ? '' : wort('unter_eg') || (g.keller === 'ohne' ? 'kein_keller' : ['wu', 'gemauert', 'fertig'].includes(String(g.keller)) ? ({ nutz: 'keller_kalt', wohn: 'keller_warm' }[String(g.kellernutzung)] ?? '') : ''), unten = untenGesagt || (g.nutzung === 'wohnung' ? '' : fall.unter_eg ?? '');
@@ -192,7 +194,7 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], plan?: Plan
   // – steht die Grundfläche fest, das Rechteck dieser Größe
   const geschaetzt = flaechen?.boden ?? Math.max(...s.geschosse.filter((x) => x.ebene >= 0).map((x) => x.flaeche)), grund = Number(eigene(HAUSMASS.grund)?.werte.zahl) || geschaetzt, hausBreite = Math.sqrt(grund / SEITEN), hausLaenge = hausBreite * SEITEN;
   // die Wand des neuen Dachgeschosses: Giebel und Drempel – Fenster darin sind nicht bekannt
-  if (ausbau) waende.push({ id: `wand.geschoss:${oberstes + 1}`, ebene: oberstes + 1, name: 'Dachgeschoss', hoehe: 0, netto: flaechen ? fassade * DACHGESCHOSS_ANTEIL : dach(form as Dachform, hausLaenge, hausBreite, NEIGUNG[form]!).giebel, fenster: 0, dach: true, anteil: flaechen && !dachMasse ? DACHGESCHOSS_ANTEIL : null, plan: plan?.ebenen.get(oberstes + 1) });
+  if (ausbau) waende.push({ id: `wand.geschoss:${oberstes + 1}`, ebene: oberstes + 1, name: 'Dachgeschoss', hoehe: 0, netto: flaechen ? fassade * DACHGESCHOSS_ANTEIL : dach(form as Dachform, hausLaenge, hausBreite, grad[form] ?? 0).giebel, fenster: 0, dach: true, anteil: flaechen && !dachMasse ? DACHGESCHOSS_ANTEIL : null, plan: plan?.ebenen.get(oberstes + 1) });
   // Zeigt ein Plan nur einen Teil eines Geschosses, sind das zwei Wände: die aus dem Plan mit ihren Maßen und der geschätzte Rest (Entscheidung vom 24.12.2026)
   const alleWaende = waende.flatMap((w) => { const t = plan?.teile.get(w.ebene); if (!t || w.plan) return [{ ...w, ganz: w.netto + w.fenster, imPlan: 0, imPlanBeleg: null as string | null }];
     const zeigt = t.waende.reduce((m, x) => m + x.flaeche, 0) + (t.fenster ?? 0);
@@ -209,7 +211,7 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], plan?: Plan
   // kaltes Dach: die oberste Geschossdecke ist die Grenze nach oben
   // das geneigte Dach: nach der festgestellten Neigung über der Grundfläche – sonst nach dem Flächenschätzverfahren, bei anderen Gebäuden nach den Richtwerten
   const neigung = Number(eigene('dachneigung')?.werte.zahl) || 0, dachflaeche = flaechen ? (neigung ? grund / Math.cos((neigung * Math.PI) / 180) : flaechen.schraege) : s.bauteile.filter((t) => t.art === 'dach').reduce((m, t) => m + t.menge, 0);
-  return { eigene, angenommen, geschaetzt, grund, dachOben, geschosse, oberstes, dachflaeche, neigung, flaechen, stufe, schaetz, nachbarn, jahr: zeit?.jahr, region, hausart, form, geneigt, kalt, ausbau, unten, waende: alleWaende, hausBreite, hausLaenge };
+  return { ueblich, grad, eigene, angenommen, geschaetzt, grund, dachOben, geschosse, oberstes, dachflaeche, neigung, flaechen, stufe, schaetz, nachbarn, jahr: zeit?.jahr, region, hausart, form, geneigt, kalt, ausbau, unten, waende: alleWaende, hausBreite, hausLaenge };
 }
 type Grundlagen = NonNullable<ReturnType<typeof grundlagen>>;
 
@@ -245,7 +247,7 @@ function annahmenJeTeil(l: Grundlagen, huelle: string, bibliothek: Bestandsbibli
     // Neigung und Drempelhöhe, solange niemand sie festgestellt hat – für die Drempelhöhe gibt es keine Statistik
     // (nur, wo die Rechnung sie braucht: Bei einem Wohngebäude folgen Dachfläche und Wand des Dachgeschosses aus dem Flächenschätzverfahren)
     dachform: (l.geneigt || l.ausbau) && !l.flaechen ? [
-      ...(eigene('dachneigung') ? [] : [{ id: `${huelle}.dachneigung`, element: huelle, eigenschaft: 'dachneigung', wert: NEIGUNG[l.form]!, stufe: 'D' as const, quelle: 'übliche Neigung dieser Dachform', zustand: 'bestand' as const }]),
+      ...(eigene('dachneigung') ? [] : [l.ueblich[l.form]].filter((x) => !!x).map((x) => ({ id: `${huelle}.dachneigung`, element: huelle, eigenschaft: 'dachneigung', wert: x.wert, stufe: x.stufe, quelle: x.quelle, zustand: 'bestand' as const }))),
       ...(eigene('drempel_m') || !jahr ? [] : vorwissenDrempel(h, huelle, jahr))] : [],
     // die Flächen des Hauses und wie viele Nachbarhäuser angrenzen (Wohngebäude)
     flaechen: l.flaechen ? flaechenAnnahmen(huelle, l.flaechen, l.stufe, l.schaetz) : [], nachbarn: l.flaechen && !l.nachbarn && l.hausart ? vorwissenNachbarn(h, huelle, l.hausart) : [],
@@ -269,7 +271,7 @@ function annahmenJeTeil(l: Grundlagen, huelle: string, bibliothek: Bestandsbibli
 export function annahmenAus(g: Werte, huelle: string, eigen: { id: string; werte: Werte }[], bibliothek: Bestandsbibliothek | null, h: Haeufigkeiten): Annahmen[] {
   // ist die Gestalt des Hauses offen, folgt für jeden möglichen Fall etwas – was in mehreren dasselbe ist, steht einmal da
   const je = new Map<string, Annahmen>();
-  for (const f of faelleAus(g, eigen, !!bibliothek?.unten, h)) { const l = grundlagen(g, eigen, undefined, f.wahl); for (const x of l ? gruppiert(Object.values(annahmenJeTeil(l, huelle, bibliothek, h)).flat(), h) : []) je.set(x.kennung, x); }
+  for (const f of faelleAus(g, eigen, !!bibliothek?.unten, h)) { const l = grundlagen(g, eigen, h, undefined, f.wahl); for (const x of l ? gruppiert(Object.values(annahmenJeTeil(l, huelle, bibliothek, h)).flat(), h) : []) je.set(x.kennung, x); }
   return [...je.values()];
 }
 /** Die möglichen Fälle, solange niemand gesagt hat, ob das Dachgeschoss ausgebaut ist oder was unter dem Erdgeschoss liegt – der häufigste zuerst. Nur für
@@ -303,7 +305,7 @@ export interface Haus { elemente: Element[]; geschosse: HausGeschoss[]; /** das 
  *  bleibt daneben stehen (überholt), damit sich später zeigt, wie gut sie war. `fall`: einer der möglichen Fälle, solange die Gestalt des Hauses
  *  offen ist (faelleAus) – ohne Angabe der häufigste: So steht das Haus im Gebäudemodell, die angenommenen Teile sind als „angenommen“ benannt. */
 export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>, bibliothek: Bestandsbibliothek | null, h: Haeufigkeiten, plan?: Planmasse, fall?: Annahme): Haus | null {
-  const eigen = eigeneZeilen(zeilen, belege), l = grundlagen(g, eigen, plan, fall ?? faelleAus(g, eigen, !!bibliothek?.unten, h)[0]!.wahl), dazu = (e: keyof Annahme) => (l?.angenommen[e] ? ' (angenommen)' : '');
+  const eigen = eigeneZeilen(zeilen, belege), l = grundlagen(g, eigen, h, plan, fall ?? faelleAus(g, eigen, !!bibliothek?.unten, h)[0]!.wahl), dazu = (e: keyof Annahme) => (l?.angenommen[e] ? ' (angenommen)' : '');
   if (!l) return null;
   const { eigene, waende, geneigt, kalt, ausbau, form, hausLaenge, hausBreite, dachflaeche, geschaetzt } = l;
   const a = (el: string, eig: string, wert: string | number, stufe: Stufe, quelle: string, zustand: 'bestand' | 'ziel' = 'bestand'): Aussage => ({ id: `${el}.${eig}.${quelle}`, element: el, eigenschaft: eig, wert, stufe, quelle, zustand });
@@ -369,8 +371,8 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   if (formelBeleg) for (const el of [...waende, ...fenster].map((x) => x.id)) if (!planTeile.has(el)) flaechenBeleg.set(el, formelBeleg);
   // das Dach über einem kalten Dachraum und das Flachdach: Es gibt sie, auch wenn (noch) nicht mit ihnen gerechnet wird – nur ihre Größe
   const flach = form === 'flach' || ['nichts', 'staffel'].includes(l.dachOben), dachBeleg = String(eigene(HAUSMASS.dach)?.werte.beleg ?? ''), dachMass = belege.has(dachBeleg) ? Number(eigene(HAUSMASS.dach)!.werte.zahl) : 0;
-  const dachHeute = g.nutzung === 'wohnung' || geneigt || ausbau || plan?.dach.length || !(flach || (kalt && NEIGUNG[form])) ? null
-    : { name: flach ? 'Flachdach' : 'Dach', flaeche: runde(dachMass || (flach ? l.grund : dach(form as Dachform, hausLaenge, hausBreite, Number(eigene('dachneigung')?.werte.zahl) || NEIGUNG[form]!).dachflaeche)), ...(dachMass ? { beleg: dachBeleg } : {}) };
+  const dachHeute = g.nutzung === 'wohnung' || geneigt || ausbau || plan?.dach.length || !(flach || (kalt && l.grad[form])) ? null
+    : { name: flach ? 'Flachdach' : 'Dach', flaeche: runde(dachMass || (flach ? l.grund : dach(form as Dachform, hausLaenge, hausBreite, Number(eigene('dachneigung')?.werte.zahl) || l.grad[form]!).dachflaeche)), ...(dachMass ? { beleg: dachBeleg } : {}) };
   // die Anlagen: je ein Element, sobald etwas über sie bekannt ist – aus der Erhebung oder gesagt. Einzelne Wohnungen haben keine eigene
   const anlagen = g.nutzung === 'wohnung' ? [] : (Object.keys(ANLAGEN) as Anlage[]).filter((x) => teil[x].length > 0 || !!eigene(x)), einheiten = Number(g.einheiten) || 0;
   const aussagen: Aussage[] = [

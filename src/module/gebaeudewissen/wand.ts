@@ -5,17 +5,18 @@
 // Die Außenwand rechnet über den Zustandsvergleich: Bestand und Ziel sind Schichtlisten, das Ziel nimmt seine neuen Schichten aus
 // der WDVS-Vorlage des Katalogs, der Rückbau eines alten WDVS aus der Rückbau-Vorlage – was zu leisten ist, ist der Unterschied.
 // Reine Rechnung ohne Datenbank und ohne KI.
-import { uWert, type Schicht, type Stoff } from '../waermeschutz/physik';
+import type { Stoff } from '../waermeschutz/physik';
 import { optionText, standardWahl, type Teil as Position, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { nachAbhaengigkeit } from './fragen';
 import { befundAn, type Befunde, type Befundteil, type Verdachtsregel } from './schadstoffe';
+import { BAUSTOFF, lambdaAus, schichtenU } from './stoffe';
 import { rueckbauJeLage, vergleicheLagen, type Bauteilvergleich } from './vergleich';
 import { geltung, NUR_WENN, schwaechster, type Aussage, type Stufe, type Wert } from './aussagen';
 import { bestandEigenschaften, komma, wandUrsprung, type Bestandsbibliothek, type Wandlage } from './bestand';
 import { fensterRegeln, type Fenstertausch } from './fenster';
 import { FASSADE, GESCHOSSANTEIL, NACHBARN, NACHBARSCHAFT, type Nachbarschaft } from './flaechen';
 import { Netz, type Regel } from './netz';
-import { GEWERK } from './preisstreuung';
+import type { Preisstreuung } from './preisstreuung';
 import { wandText } from './generator';
 import { dach, type Dachform } from './dach';
 import { dachRegeln, type Dachweg } from './dachbau';
@@ -25,17 +26,18 @@ import { alsOffen, bandAus, falte, loese, mittelwert, varianten, varianz, varian
 export type { Wandlage } from './bestand';
 
 export interface Element { id: string; art: 'huelle' | 'aussenwand' | 'dachwand' | 'decke_oben' | 'dach' | 'fenster' | 'kellerdecke' | 'boden' | Anlage; teilVon?: string; /** Photovoltaik: Das Haus hat ein Flachdach */ flachdach?: boolean; /** Fenster: die Wand, in der sie sitzen */ an?: string; /** das Geschoss, zu dem es gehört (0 = Erdgeschoss, −1 = Keller) */ ebene?: number; name: string; /** Dach: heute unbeheizt, das Dachgeschoss wird ausgebaut */ kalt?: boolean }   // dachwand: die Wand des Dachgeschosses – Giebel und Drempel aus der Dachgeometrie
-export interface Preis { code: string; kurz: string; einheit: string; von: number; mittel: number; bis: number; jeTag?: number /* Menge je Arbeitstag – für Positionen, die ihr eigener Arbeitsschritt sind */ }
-/** Steildach dämmen – was nicht aus einer Vorlage kommt (Stoffe dazu: gipskarton, holz, daemmung_zwischen, daemmung_auf); regelt dachbau.ts. */
+export interface Preis { code: string; kurz: string; einheit: string; /** Wärmeleitfähigkeit aus dem Wortlaut der Position („WLS 032“), W/(m·K) */ lambda?: number; von: number; mittel: number; bis: number; jeTag?: number /* Menge je Arbeitstag – für Positionen, die ihr eigener Arbeitsschritt sind */ }
+/** Steildach dämmen – was nicht aus einer Vorlage kommt; regelt dachbau.ts. */
 export interface DachKatalog {
   innen: { rueckbau: Preis };                                                                                            // von innen: die alte Bekleidung mit ihrer Dämmung geht, das Neue kommt aus der Vorlage „Dachausbau Schräge kompakt“
   aussen: { cm: number; fang: Preis; rueckbau: Preis; daemmung: Preis; konterlattung: Preis; lattung: Preis; eindeckung: Preis };   // auf den Sparren, von außen: Deckung ab, Dämmung, Lattung, neue Deckung
 }
 export interface Leistung { schluessel: string; name: string; leistungswert: number /* Menge je Arbeitstag */ }
 export interface Katalog {
-  /** Rechenwerte der Baustoffe: unter den Namen, die die Rechnung selbst vergibt (daemmung_alt, daemmung_neu, aussenputz …), und unter den
-   *  Kennungen des Katalogs „Baustoffe“, die die Bestandsaufbauten nennen. */
+  /** Rechenwerte der Baustoffe nach ihrer Kennung im Katalog „Baustoffe“ */
   stoffe: Record<string, Stoff>;
+  /** wie weit Angebotspreise streuen (Katalog „Streuung der Angebotspreise“); ohne ihn gibt es keine Spanne „am Markt“ */
+  markt?: Preisstreuung;
   preis: (code: string) => Preis | null;               // Position der Baudaten nach ihrer Nummer – null, wenn es sie dort nicht gibt
   /** Bauteilvorlagen des Katalogs: WDVS (Schichten Untergrund, Dämmung, Oberfläche, Brandschutz) und Rückbau WDVS/Fassade (Fassade, Entsorgung, Analytik) */
   vorlagen: { wdvs: VorlageDaten; rueckbauFassade: VorlageDaten; /** „Fenstertausch Bestand“ und „Fenster ausbauen“ */ fenstertausch?: VorlageDaten; fensterausbau?: VorlageDaten; /** „Dachausbau Schräge kompakt“ */ dachschraege?: VorlageDaten; /** „Kellerdeckendämmung“ und „Dämmung ausbauen“ */ kellerdecke?: VorlageDaten; daemmungRueckbau?: VorlageDaten; /** „Rückbau Dachaufbau“ – für die alte Dämmung zwischen den Sparren, wenn ein Schadstoff darin ist */ dachRueckbau?: VorlageDaten; } & /** je Anlage, was neu kommen kann (technik.ts) */ Partial<Record<Anlage, Record<string, VorlageDaten>>>;
@@ -94,13 +96,13 @@ export function wandBestand(ursprung: Wandlage[], bauart: Wert, gedaemmt: Wert, 
   if (bauart === 'zweischalig') return ursprung.map((l) => {
     if (!l.hohl) return l;
     const voll = Math.min(cm, (l.d ?? 0) * 100 || cm);
-    return lage(l.id, 'Kerndämmung', `Kerndämmung ${komma(voll)} cm, nachträglich eingeblasen`, 'daemmung_alt', voll / 100, { art: 'kerndaemmung' });
+    return lage(l.id, 'Kerndämmung', `Kerndämmung ${komma(voll)} cm, nachträglich eingeblasen`, BAUSTOFF.einblasdaemmungAlt, voll / 100, { art: 'kerndaemmung' });
   });
   // nur bei einschaligem Mauerwerk ist eine vorhandene Dämmung ein WDVS, das vor dem neuen geht – sonst liegt sie in der Konstruktion und bleibt.
   // Das Material eines vorhandenen WDVS ist nicht erhoben – angesetzt ist EPS, der im Bestand weitaus häufigste Dämmstoff
   if (bauart === 'einschalig') return [lage('wdvsputz', 'Oberfläche', 'Putz des vorhandenen WDVS', undefined, undefined, { art: 'wdvs_putz' }),
-    lage('daemmung', 'Wärmedämmung außen', `WDVS, Dämmung ${komma(cm)} cm`, 'daemmung_alt', cm / 100, { art: 'wdvs_daemmung', material: 'eps' }), ...ursprung];
-  const i = ursprung.findIndex((l) => l.id === 'trag'), vorh = lage('daemmung_vorh', 'Dämmung', `vorhandene Dämmung ${komma(cm)} cm`, 'daemmung_alt', cm / 100, { art: 'daemmung' });
+    lage('daemmung', 'Wärmedämmung außen', `WDVS, Dämmung ${komma(cm)} cm`, BAUSTOFF.daemmungAlt, cm / 100, { art: 'wdvs_daemmung', material: 'eps' }), ...ursprung];
+  const i = ursprung.findIndex((l) => l.id === 'trag'), vorh = lage('daemmung_vorh', 'Dämmung', `vorhandene Dämmung ${komma(cm)} cm`, BAUSTOFF.daemmungAlt, cm / 100, { art: 'daemmung' });
   return i < 0 ? [vorh, ...ursprung] : [...ursprung.slice(0, i), vorh, ...ursprung.slice(i)];
 }
 
@@ -117,27 +119,15 @@ export function wandZiel(k: Katalog, bestand: Wandlage[], bauart: Wert, cm: numb
     return ab[i]!;
   });
   if (wahl.some((w) => w < 0)) return null;
+  const daemmung = v.schichten.findIndex((s) => /dämm/i.test(s.name)), lambda = lambdaAus(k, v.schichten[daemmung]!.optionen[wahl[daemmung]!]!.teile.map(([code]) => k.preis(code)), `WDVS, ${cm} cm`);
+  if (lambda == null) return null;
   // von außen nach innen: Oberfläche, Dämmung, der Brandriegel in der Dämmebene, zuletzt was am Untergrund geschieht
   const rang = (name: string) => (/oberfl/i.test(name) ? 0 : /dämm/i.test(name) ? 1 : /brand/i.test(name) ? 2 : 3);
   const neu = v.schichten.map((s, i): Wandlage => {
     const o = s.optionen[wahl[i]!]!, r = rang(s.name);
-    return { id: `wdvs:${s.name}`, name: s.name, text: optionText(o), teile: o.teile, schicht: r < 2, ...(r === 1 ? { stoff: 'daemmung_neu', d: cm / 100 } : r === 0 ? { stoff: 'aussenputz', d: 0.01 } : {}) };
-  }).filter((l) => l.teile.length > 0 || l.stoff).sort((a, b) => rang(a.name) - rang(b.name));
+    return { id: `wdvs:${s.name}`, name: s.name, text: optionText(o), teile: o.teile, schicht: r < 2, ...(r === 1 ? { lambda, d: cm / 100 } : r === 0 ? { stoff: BAUSTOFF.oberputz, d: 0.01 } : {}) };
+  }).filter((l) => l.teile.length > 0 || l.d).sort((a, b) => rang(a.name) - rang(b.name));
   return [...neu, ...bestand.filter((l) => l.id !== 'daemmung' && l.id !== 'wdvsputz')];
-}
-
-/** Die Schichten für den U-Wert, von innen nach außen: was einen Stoff hat, mit dessen Rechenwert; was der Katalog nur mit dem amtlichen
- *  Pauschalwert führt, mit seinem Wärmedurchlasswiderstand. null: Ein Baustoff, den die Schichten nennen, fehlt im Katalog der Baustoffe. */
-function physik(k: Katalog, lagen: Wandlage[]): Schicht[] | null {
-  const aus: Schicht[] = [];
-  for (const l of [...lagen].reverse()) {
-    if (l.stoff) {
-      const stoff = k.stoffe[l.stoff];
-      if (!stoff) { k.luecke?.(`Baustoff „${l.stoff}“ (${l.text}) fehlt im Katalog der Baustoffe`); return null; }
-      aus.push({ stoff, d: l.d! });
-    } else if (l.r != null && l.d) aus.push({ stoff: { name: l.text, lambda: l.d / l.r, rho: 0, mu: 1, c: 1000 }, d: l.d });
-  }
-  return aus;
 }
 
 /** Rückbau der Schichten, die gehen: jede über ihre Schichtart mit der Variante der Rückbau-Vorlage (Abbruch, Entsorgung, Analytik wie
@@ -175,7 +165,7 @@ export function huelleRegeln(h: string, k: Katalog, waende: string[] = [], dachw
     return [summe(hn(`${ziel}_geschosse`), von(waende), `${text} – Geschosse`), summe(hn(`${ziel}_dach`), von(dachwaende), `${text} – Dachgeschoss`), summe(hn(ziel), [hn(`${ziel}_geschosse`), hn(`${ziel}_dach`)], text)];
   };
   const eigen = bestandEigenschaften(k.bestand.wand).map(hn), bau = [hn('bauart'), hn('gedaemmt'), hn('daemmung_cm')];
-  const u = (lagen: Wandlage[]) => { const s = physik(k, lagen); return s ? uWert({ typ: 'wand', schichten: s }).u : null; };
+  const u = (lagen: Wandlage[]) => schichtenU(k, 'wand', lagen);
   const lagen = (v: Record<string, unknown>) => v[hn('lagen')] as Wandlage[];
   return [
     { ziel: hn('lagen_ursprung'), aus: [bau[0]!, ...eigen], rechne: (v) => {
@@ -228,17 +218,18 @@ export const flaecheRegel = (d: string, gemessen: boolean): Regel<unknown> => (g
 export function deckeRegeln(d: string, h: string, k: Katalog, gemessen = false): Regel<unknown>[] {
   const n = (e: string) => `${d}.${e}`, hn = (e: string) => `${h}.${e}`, z = (x: unknown) => Number(x);
   const bau = [hn('ogd_gedaemmt'), hn('ogd_daemmung_cm')];
-  const schichten = (cmAlt: number, cmNeu: number): Schicht[] => [{ stoff: k.stoffe.innenputz!, d: 0.015 }, { stoff: k.stoffe.beton!, d: 0.16 },
-    ...(cmAlt > 0 ? [{ stoff: k.stoffe.daemmung_alt!, d: cmAlt / 100 }] : []), ...(cmNeu > 0 ? [{ stoff: k.stoffe.daemmung_decke!, d: cmNeu / 100 }] : [])];
+  // von oben nach unten; die Position „Dämmung oberste Geschossdecke“ nennt keine Wärmeleitstufe – angenommen ist Mineralwolle WLS 035
+  const lage = (id: string, text: string, stoff: string, cm: number): Wandlage[] => (cm > 0 ? [{ id, name: text, text, teile: [], schicht: true, stoff, d: cm / 100 }] : []);
+  const deckeU = (cmAlt: number, cmNeu: number) => schichtenU(k, 'ogd', [...lage('neu', 'neue Dämmung', BAUSTOFF.mineralwolle, cmNeu), ...lage('alt', 'vorhandene Dämmung', BAUSTOFF.daemmungAlt, cmAlt), ...lage('decke', 'Massivdecke', BAUSTOFF.stahlbeton, 16), ...lage('putz', 'Deckenputz', BAUSTOFF.innenputz, 1.5)]);
   const alt = (v: Record<string, unknown>) => (v[bau[0]!] === 'ja' ? z(v[bau[1]!]) : 0);
   return [
     flaecheRegel(d, gemessen),
-    { ziel: hn('ogd_u_bestand'), aus: bau, rechne: (v) => uWert({ typ: 'ogd', schichten: schichten(alt(v), 0) }).u, text: 'U-Wert der Decke gegen den kalten Dachraum (DIN EN ISO 6946)' },
+    { ziel: hn('ogd_u_bestand'), aus: bau, rechne: (v) => deckeU(alt(v), 0), text: 'U-Wert der Decke gegen den kalten Dachraum (DIN EN ISO 6946)' },
     { ziel: hn('ogd_zusatz_cm'), aus: [...bau, hn('ziel_ogd_daemmung_cm')], rechne: (v) => {
       const fehlt = z(v[hn('ziel_ogd_daemmung_cm')]) - alt(v);
       return fehlt > 0 ? (OGD_STAERKEN.find((cm) => cm >= fehlt) ?? OGD_STAERKEN.at(-1)!) : 0;
     }, text: 'Ziel-Dämmstärke − vorhandene Dämmung, aufgerundet auf die nächste Stärke des Katalogs' },
-    { ziel: hn('ogd_u_ziel'), aus: [...bau, hn('ogd_zusatz_cm')], rechne: (v) => uWert({ typ: 'ogd', schichten: schichten(alt(v), z(v[hn('ogd_zusatz_cm')])) }).u, text: 'Bestandsdecke + zusätzliche Dämmung' },
+    { ziel: hn('ogd_u_ziel'), aus: [...bau, hn('ogd_zusatz_cm')], rechne: (v) => deckeU(alt(v), z(v[hn('ogd_zusatz_cm')])), text: 'Bestandsdecke + zusätzliche Dämmung' },
     { ziel: n('teile'), aus: [n('flaeche'), hn('ogd_zusatz_cm')], rechne: (v): Teilelement[] => {
       const cm = z(v[hn('ogd_zusatz_cm')]), p = cm > 0 ? k.deckendaemmung?.(cm) : null;
       return p ? [{ element: d, art: 'decke', menge: z(v[n('flaeche')]), einheit: 'm2', preis: p }] : [];
@@ -557,14 +548,14 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     const uBand = (art: Bereichsart, f: (t: Teil) => number | null) => { const g = gs.find((x) => x.bereich.art === art); return g?.zustaende.length ? bandAus(uWerte(g, f), g.zustaende.length, g.abgedeckt) : null; };
     // Kosten mit der gemessenen Streuung der Angebote: die Summe mal jede Stützstelle der Preisverteilung
     const kostenMittel = spaet(() => (rechenbar ? summe((t) => t.kosten.mittel) : []));
-    const markt = () => kostenMittel().flatMap((p) => GEWERK.map(([faktor, anteil]) => ({ x: p.x * faktor, g: p.g * anteil }))), summen = (f: (t: Teil) => number) => spaet(() => (rechenbar ? summe(f) : []));
+    const markt = () => kostenMittel().flatMap((p) => (k.markt?.gewerk ?? []).map(([faktor, anteil]) => ({ x: p.x * faktor, g: p.g * anteil }))), summen = (f: (t: Teil) => number) => spaet(() => (rechenbar ? summe(f) : []));
     const roh: Rohwerte = { mittel: kostenMittel, markt, von: summen((t) => t.kosten.von), bis: summen((t) => t.kosten.bis), tage: summen((t) => t.tage), verlust: summen(verlust), u: (art, danach) => uWerte(gs.find((x) => x.bereich.art === art), (t) => (danach ? t.uZiel : t.uBestand)) };
     return { rechenbar, anzahl, abgedeckt, roh,
       uBestand: spaet(() => uBand('wand', (t) => t.uBestand)), uZiel: spaet(() => uBand('wand', (t) => t.uZiel)), uDeckeBestand: spaet(() => uBand('decke', (t) => t.uBestand)), uDeckeZiel: spaet(() => uBand('decke', (t) => t.uZiel)),
       uDachBestand: spaet(() => uBand('dach', (t) => t.uBestand)), uDachZiel: spaet(() => uBand('dach', (t) => t.uZiel)),
       uFensterBestand: spaet(() => uBand('fenster', (t) => t.uBestand)), uFensterZiel: spaet(() => uBand('fenster', (t) => t.uZiel)), uUntenBestand: spaet(() => uBand('unten', (t) => t.uBestand)), uUntenZiel: spaet(() => uBand('unten', (t) => t.uZiel)),
       kosten: spaet(() => (rechenbar ? bandAus(kostenMittel(), anzahl, abgedeckt) : null)),
-      kostenMarkt: spaet(() => (rechenbar ? bandAus(markt(), anzahl, abgedeckt) : null)),
+      kostenMarkt: spaet(() => (rechenbar && k.markt ? bandAus(markt(), anzahl, abgedeckt) : null)),
       kostenVon: spaet(() => b((t) => t.kosten.von)), kostenBis: spaet(() => b((t) => t.kosten.bis)), tage: spaet(() => b((t) => t.tage)) };
   };
   const spannen = spannenVon(gruppen), { rechenbar, anzahl, abgedeckt } = spannen;

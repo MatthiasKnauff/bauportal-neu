@@ -15,7 +15,7 @@ export const regionAus = (bundesland: string): Region => (NORD.includes(bundesla
 /** Eine Zahl des Katalogs: wie oft es diesen Wert eines Merkmals gibt, in % – für Häuser, auf die die Bedingungen zutreffen (leer: für alle). */
 export interface Haeufigkeit { merkmal: string; wert: string | number; anteil: number; von: number | null; bis: number | null; landesteil: string; hausart: string; /** das Werk, ohne Fundstelle */ werk: string; fundstelle: string; /** Werk mit Fundstelle: „IWU … (Tabelle 23)“ */ quelle: string; stufe: Stufe }
 export type Haeufigkeiten = Haeufigkeit[];
-const ZAHL = /_(cm|m)$/;   // Merkmale, deren Werte Maße sind
+const ZAHL = /_(cm|m)$|^dachneigung_/;   // Merkmale, deren Werte Maße sind
 /** Die Häufigkeiten aus den Einträgen des Katalogs „Baualtersklassen“. */
 export const haeufigkeitenAus = (eintraege: Werte[]): Haeufigkeiten => eintraege.filter((w) => w.merkmal && Number(w.anteil) >= 0).map((w) => ({ merkmal: String(w.merkmal), wert: ZAHL.test(String(w.merkmal)) ? Number(w.wert) : String(w.wert), anteil: Number(w.anteil),
   von: w.jahr_von == null ? null : Number(w.jahr_von), bis: w.jahr_bis == null ? null : Number(w.jahr_bis), landesteil: String(w.landesteil ?? ''), hausart: String(w.hausart ?? ''), werk: String(w.quelle ?? ''), fundstelle: String(w.fundstelle ?? ''), quelle: [String(w.quelle ?? ''), w.fundstelle && `(${String(w.fundstelle)})`].filter(Boolean).join(' '), stufe: (w.stufe === 'D' ? 'D' : 'C') as Stufe }));
@@ -101,5 +101,7 @@ export function vorwissenAnlagen(h: Haeufigkeiten, element: string, baujahr: num
 /** Drempelhöhe (Rohbau, in m) nach Bauepoche: Spannen einer Übersicht, keine Statistik (Stufe D). Im fertigen Zustand gehen durch den Fußbodenaufbau noch
  *  etwa 15 bis 20 cm ab; für die Wandfläche zählt das Rohbaumaß. */
 export const vorwissenDrempel = (h: Haeufigkeiten, element: string, baujahr: number): Aussage[] => verteilt(element, 'drempel_m', unter(h, 'drempel_m', { jahr: baujahr }));
+/** Übliche Neigung je Dachform (Satteldach, Walmdach, Pultdach), solange niemand sie festgestellt hat – keine Statistik. */
+export const dachneigungen = (h: Haeufigkeiten): Record<string, Haeufigkeit> => Object.fromEntries(h.filter((x) => x.merkmal.startsWith('dachneigung_')).map((x) => [x.merkmal.slice('dachneigung_'.length), x]));
 /** Vorwissen, wie viele Nachbarhäuser direkt angrenzen – danach richtet sich, wie viel Außenwand ein Haus hat. */
 export const vorwissenNachbarn = (h: Haeufigkeiten, element: string, hausart: Hausart): Aussage[] => verteilt(element, 'nachbarn', unter(h, 'nachbarn', { hausart }));

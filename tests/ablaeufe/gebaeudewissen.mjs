@@ -12,7 +12,7 @@ await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabe
 await a.locator('.st-raster').waitFor();
 // der Bauteil-Baukasten, die Baustoffe und die Bestandsaufbauten kommen wie die Positionsdatenbank über Verwaltung → Updates
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Verwaltung$/ }) }).click(); await a.getByRole('tab', { name: 'Updates', exact: true }).click();
-for (const katalog of ['Bauteil-Baukasten', 'Bestandsaufbauten nach Baualter', 'Baualtersklassen (Häufigkeiten im Bestand)', 'Baustoffe (Wärmeschutz)']) {
+for (const katalog of ['Bauteil-Baukasten', 'Bestandsaufbauten nach Baualter', 'Baualtersklassen (Häufigkeiten im Bestand)', 'Baustoffe (Wärmeschutz)', 'Streuung der Angebotspreise']) {
   const kasten = a.locator('.update-kasten').filter({ has: a.getByRole('heading', { name: katalog, exact: true }) });
   await kasten.getByRole('button', { name: 'Einspielen' }).click();
   const dlg = a.getByRole('dialog'); await dlg.getByRole('button', { name: 'Übernehmen' }).and(a.locator(':not([disabled])')).waitFor({ timeout: 120000 });

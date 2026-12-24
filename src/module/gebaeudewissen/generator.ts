@@ -50,7 +50,7 @@ const schicht = (kennung: string, material: string, reihe: number, mehr: Werte =
 /** Eine Schicht des Querschnitts als Zeile: Material, Dicke in cm, Baustoff aus dem Katalog – oder λ, wenn die Rechnung den Stoff selbst
  *  vergibt (alte Dämmung) oder der Katalog die Schicht nur mit ihrem Wärmedurchlasswiderstand führt (Fachwerk, Fertigteil). */
 function schichtZeile(l: Wandlage, reihe: number, q: Stoffquelle, mitPositionen: boolean): SollSchicht {
-  const bs = l.stoff ? q.baustoffId(l.stoff) : null, lambda = bs ? null : l.stoff ? q.lambda(l.stoff) : l.r && l.d ? l.d / l.r : null;
+  const bs = l.stoff ? q.baustoffId(l.stoff) : null, lambda = bs ? null : l.lambda != null ? l.lambda : l.stoff ? q.lambda(l.stoff) : l.r && l.d ? l.d / l.r : null;
   return schicht(l.id, `${l.name}: ${l.text}`, reihe, { dicke: l.d != null ? rund(l.d * 100, 1) : null, baustoff: bs, lambda: lambda != null ? rund(lambda, 3) : null, ...(l.gefach && q.baustoffId(l.gefach.stoff) ? { gefach_baustoff: q.baustoffId(l.gefach.stoff), gefach_breite: l.gefach.breite, gefach_abstand: l.gefach.abstand, gefach_flucht: true } : {}), teile: mitPositionen && l.teile.length ? json(l.teile) : null });
 }
 /** Positionen eines Bauteils (Decke) als Schichten eines Aufbaus: je Position eine Zeile, die Menge je Einheit des Bauteils. Dieselbe

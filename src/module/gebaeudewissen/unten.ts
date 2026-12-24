@@ -7,6 +7,7 @@ import { optionText, standardWahl, type Teil as Position, type VorlageDaten } fr
 import { komma, wandUrsprung, type Wandlage } from './bestand';
 import type { Regel } from './netz';
 import { befundAn } from './schadstoffe';
+import { BAUSTOFF, baustoffVon, waermeleitstufe } from './stoffe';
 import { rueckbauAus } from './vergleich';
 import { flaecheRegel, type Element, type Katalog, type Teilelement } from './wand';
 
@@ -14,11 +15,10 @@ import { flaecheRegel, type Element, type Katalog, type Teilelement } from './wa
 export interface Kellerwahl { wert: string; text: string; cm: number; lambda: number }
 const DAEMMUNG = /dämmung/i;
 export const kellerWahlen = (v: VorlageDaten | undefined): Kellerwahl[] => (v?.schichten.find((s) => DAEMMUNG.test(s.name))?.optionen ?? []).flatMap((o) => {
-  const t = optionText(o), l = /WL[SG] ?0?(\d{2})/.exec(t), d = /(\d+) mm/.exec(t); return l && d ? [{ wert: o.k, text: t, cm: Number(d[1]) / 10, lambda: Number(l[1]) / 1000 }] : []; });
+  const t = optionText(o), lambda = waermeleitstufe(t), d = /(\d+) mm/.exec(t); return lambda && d ? [{ wert: o.k, text: t, cm: Number(d[1]) / 10, lambda }] : []; });
 
 /** U-Wert eines Bauteils mit einer zusätzlichen Dämmschicht. */
 export const mitDaemmung = (u0: number, cm: number, lambda: number): number => (cm > 0 ? 1 / (1 / u0 + cm / 100 / lambda) : u0);
-const LAMBDA_ALT = 0.04;   // Bekanntmachung 3.3: ohne bekannten Rechenwert 0,04 W/(m·K) für Mineralfaser und Kunststoffschäume
 
 /** Was aus der Kellerdecke wird: ihre Schichten danach (von oben nach unten), der U-Wert, und was vorher zurückgebaut wird. */
 export interface Kellerweg { ziel: Wandlage[]; u: number; rueckbau: { lage: string; text: string; variante: string; teile: Position[] }[] }
@@ -46,9 +46,10 @@ export function untenRegeln(e: Element, h: string, k: Katalog, gemessen = false)
       const r = wandUrsprung(decke ? k.bestand.unten?.kellerdecke : k.bestand.unten?.boden, (x) => v[hn(x)] as string);
       if (typeof r === 'string' || r[0]?.uAmtlich == null) { k.luecke?.(`${e.name} – ${typeof r === 'string' ? r : 'kein Pauschalwert'}`); return null; }
       const cm = decke && v[bau[1]!] === 'ja' ? z(v[bau[2]!]) : 0;
-      return [{ ...r[0], name: e.name }, ...(cm > 0 ? [{ id: 'daemmung', name: 'Dämmung unter der Decke', text: `vorhandene Dämmung ${komma(cm)} cm`, teile: [], schicht: true, stoff: 'daemmung_alt', d: cm / 100, art: 'daemmung' as const }] : [])];
+      return [{ ...r[0], name: e.name }, ...(cm > 0 ? [{ id: 'daemmung', name: 'Dämmung unter der Decke', text: `vorhandene Dämmung ${komma(cm)} cm`, teile: [], schicht: true, stoff: BAUSTOFF.daemmungAlt, d: cm / 100, art: 'daemmung' as const }] : [])];
     }, text: decke ? 'die Kellerdecke im Bestand: Bauart aus dem Katalog der Bestandsaufbauten, dazu eine nachträgliche Dämmung' : 'der Boden gegen Erdreich aus dem Katalog der Bestandsaufbauten' },
-    { ziel: hn('unten_u_bestand'), aus: [hn('unten_lagen')], rechne: (v) => { const l = v[hn('unten_lagen')] as Wandlage[]; return mitDaemmung(l[0]!.uAmtlich!, (l[1]?.d ?? 0) * 100, LAMBDA_ALT); }, text: 'amtlicher Pauschalwert, mit nachträglicher Dämmung λ 0,04 (Bekanntmachung zur Datenaufnahme im Wohngebäudebestand, Tabelle 2 und 3.3)' },
+    { ziel: hn('unten_u_bestand'), aus: [hn('unten_lagen')], rechne: (v) => { const [decke, alt] = v[hn('unten_lagen')] as [Wandlage, Wandlage?], lambda = alt ? baustoffVon(k, alt.stoff!, alt.text)?.lambda : null;
+      return !alt ? decke.uAmtlich! : lambda ? mitDaemmung(decke.uAmtlich!, alt.d! * 100, lambda) : null; }, text: 'amtlicher Pauschalwert, mit nachträglicher Dämmung (Bekanntmachung zur Datenaufnahme im Wohngebäudebestand, Tabelle 2 und 3.3)' },
     { ziel: hn('unten_weg'), aus: decke ? [hn('unten_lagen'), hn('unten_u_bestand'), hn('ziel_kellerdecke_daemmung')] : [hn('unten_lagen'), hn('unten_u_bestand')],
       rechne: (v) => kellerweg(k, v[hn('unten_lagen')] as Wandlage[], z(v[hn('unten_u_bestand')]), decke ? String(v[hn('ziel_kellerdecke_daemmung')]) : 'keine'), text: 'neue Dämmung von unten aus der Vorlage „Kellerdeckendämmung“, eine vorhandene geht vorher' },
     { ziel: hn('unten_u_ziel'), aus: [hn('unten_weg')], rechne: (v) => (v[hn('unten_weg')] as Kellerweg).u, text: 'Pauschalwert der Decke mit der neuen Dämmung' },

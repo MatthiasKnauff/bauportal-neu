@@ -9,7 +9,7 @@ import { BEFUNDTEILE, befundEigenschaft } from '../../module/gebaeudewissen/scha
 import { SCHADSTOFFE } from '../../module/gebaeudewissen/schichtarten';
 import { KOLONNE, VORLAGE_DACHSCHRAEGE, VORLAGE_DAEMMUNG_AB, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_KELLERDECKE, VORLAGE_RUECKBAU, VORLAGE_WDVS } from '../../module/gebaeudewissen/haus';
 import { getroffen } from '../../module/gebaeudewissen/pruefung';
-import { GUENSTIGSTES, PREIS_QUELLE } from '../../module/gebaeudewissen/preisstreuung';
+import { spanneAmMarkt } from '../../module/gebaeudewissen/preisstreuung';
 
 import { BEFUND_BELEG, SchadstoffKasten, Verdachtzeile } from '../schadstoffe';
 import { EINHEIT, NAME, WERT, nameDer, wertText } from '../../module/gebaeudewissen/namen';
@@ -60,14 +60,15 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
               <div><span class="still-text klein-text">Kosten netto</span><b>{e().kostenMarkt ? `${euro0(e().kostenMarkt!.von)} bis ${euro0(e().kostenMarkt!.bis)}` : '–'}</b><span class="klein-text">mittel {euro0(e().kosten?.mitte)}</span></div>
               <div><span class="still-text klein-text">Dauer ({KOLONNE} Leute)</span><b>{spanne(e().tage, (n) => zahl(Math.ceil(n)))}</b><span class="klein-text">Arbeitstage</span></div>
             </div>
-            <Show when={e().kosten && e().kostenMarkt && e().kosten!.mitte > 0}>
+            <Show when={!preise()?.markt}><p class="gw-warn klein-text">Der Katalog „Streuung der Angebotspreise“ ist auf diesem Server nicht eingespielt (Verwaltung → Updates → Einspielen) – ohne ihn gibt es keine Spanne der Kosten.</p></Show>
+            <Show when={e().kosten && e().kostenMarkt && e().kosten!.mitte > 0 && preise()?.markt}>{(m) => <>
               <p class="klein-text gw-zeile"><b>Woher die Spanne kommt</b> (um den mittleren Wert {euro0(e().kosten!.mitte)}):</p>
               <p class="klein-text gw-zeile">Bestand offen: {e().kosten!.von === e().kosten!.bis ? 'nichts mehr' : `${euro0(e().kosten!.von)} bis ${euro0(e().kosten!.bis)}`}<br />
-                Preis am Markt: {euro0(e().kosten!.mitte * 0.85)} bis {euro0(e().kosten!.mitte * 1.2)} <span class="still-text">– so weit streuen die Summen eines Gewerks um das mittlere Angebot ({PREIS_QUELLE})</span><br />
+                Preis am Markt: {spanneAmMarkt(m()).map((f) => euro0(e().kosten!.mitte * f)).join(' bis ')} <span class="still-text">– so weit streuen die Summen eines Gewerks um das mittlere Angebot ({m().quelle})</span><br />
                 Menge: je 10 % Wandfläche rund {euro0(e().kosten!.mitte * 0.1)} <span class="still-text">{geschaetzt('aussenwand') || geschaetzt('dachwand') ? '– die Wandfläche ist geschätzt (Stufe C); wie weit sie streut, ist noch nicht bestimmt' : '– die Wandflächen kommen aus dem Plan'}</span></p>
               <p class="still-text klein-text">Die Spanne tief/hoch der Baudaten ist je Genauigkeitsklasse vergeben, keine gemessene Wahrscheinlichkeit – deshalb rechnet die Spanne oben mit den gemessenen Angeboten.
-                Ob der Katalogpreis selbst in der Mitte der Angebote liegt, ist noch nicht geprüft. Das günstigste Angebot lag im Mittel {zahl((1 - GUENSTIGSTES) * 100)} % unter dem mittleren.</p>
-            </Show>
+                Ob der Katalogpreis selbst in der Mitte der Angebote liegt, ist noch nicht geprüft.{m().guenstigstes ? ` Das günstigste Angebot lag im Mittel ${zahl((1 - m().guenstigstes!) * 100)} % unter dem mittleren.` : ''}</p>
+            </>}</Show>
           </section>
           <Show when={e().luecken.length}><p class="gw-warn klein-text">Nicht alle möglichen Gebäude ließen sich rechnen ({zahl(e().nichtRechenbar * 100, 1)} % fehlen in der Spanne): {e().luecken.join('; ')}.</p></Show>
           <Show when={e().ohnePreis.length}><p class="gw-warn klein-text">In der Positionsdatenbank fehlen Nummern, die diese Rechnung braucht: {e().ohnePreis.join(', ')} – damit lässt sich das Ergebnis nicht rechnen.</p></Show>
