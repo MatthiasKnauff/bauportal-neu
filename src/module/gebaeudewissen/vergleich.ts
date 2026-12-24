@@ -68,10 +68,12 @@ export function rueckbauAus(v: VorlageDaten, lage: Rueckbaulage, verdacht: strin
   return { teile, gemeinsam, deckt: ab.deckt!, variante: optionText(ab) };
 }
 
+/** Was zu den Schadstoffen einer Lage festgestellt ist (schadstoffe.ts, befundAn). */
+export type Befundfrage<L> = (l: L) => { material?: string; verdacht: string[] };
 /** Der Rückbau mehrerer Lagen eines Bauteils aus den Vorlagen, die dafür zuständig sind – was der Abbruch einer Lage mit abdeckt (der Estrich seine
  *  Dämmschicht), hat keinen eigenen. `ohneVariante`: Eine Vorlage ist zuständig, aber keine Variante fasst Material oder Dicke; `ohneVorlage`: Für
  *  diese Schichtart ist keine zuständig. `befund` (Stellschraube): der festgestellte Schadstoff einer Lage – dann zählt die Variante dafür (schadstoffe.ts). */
-export function rueckbauJeLage<L extends Lage & { d?: number }>(vorlagen: VorlageDaten[], weg: L[], befund?: (l: L) => { material?: string; verdacht: string[] }): { teile: { lage: L; variante: string; teile: Teil[]; deckt: string[] }[]; ohneVariante: L[]; ohneVorlage: L[] } {
+export function rueckbauJeLage<L extends Lage & { d?: number }>(vorlagen: VorlageDaten[], weg: L[], befund?: Befundfrage<L>): { teile: { lage: L; variante: string; teile: Teil[]; deckt: string[] }[]; ohneVariante: L[]; ohneVorlage: L[] } {
   const suche = (l: L): { v: VorlageDaten; r: Rueckbau | null } | undefined => { const b = befund?.(l), material = b?.material ?? l.material;
     if (l.art) for (const v of vorlagen) { const r = rueckbauAus(v, { art: l.art, ...(material ? { material } : {}), ...(l.d != null ? { mass: Math.round(l.d * 1000) / 10 } : {}) }, b?.verdacht); if (r !== undefined) return { v, r }; } return undefined; };
   const funde = weg.filter((l) => !l.hohl).map((l) => ({ l, f: suche(l) })), mit = new Set(funde.flatMap((x) => x.f?.r?.deckt.slice(1) ?? [])), eigen = funde.filter((x, i) => (!x.l.art || !mit.has(x.l.art))

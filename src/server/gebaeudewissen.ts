@@ -8,10 +8,10 @@ import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { BIBLIOTHEK, GIBT_ES, aussagenAusZeilen, belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
 import { GW, geometrie, sollAus, type Belege } from '../module/gebaeudewissen/generator';
-import { GENERATOR } from '../module/gebaeudewissen/gefuehrt';
+import { GENERATOR, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
 import { VARIANTEN, VORLAGEN, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Katalogdaten } from '../module/gebaeudewissen/haus';
-import { PLANARTEN, planVon, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
+import { PLANARTEN, planSchichten, planVon, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { befundeAus } from '../module/gebaeudewissen/schadstoffe';
 import { geschossEbene } from '../module/gebaeudemodell/wohnflaeche';
 import { istAnlage } from '../module/gebaeudewissen/technik';
@@ -104,7 +104,10 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   // Außenwände, Fenster und Dachflächen, die als Bauteile dastehen (Plan, Aufmaß, Hand): Mit ihren Maßen wird gerechnet, an sie hängt der Generator das Geplante
   const planZeilen = huellen.length ? await lies("select * from o_bauteil where version = $1 and not geloescht and art = any($3) and coalesce(kennung, '') not like $2", [version, GW + '%', PLANARTEN]) : [];
   const allein = huellen.length > 0 && Number((await lies('select count(*) as n from o_gebaeude where version = $1 and not geloescht', [version]))[0]!.n) === 1;
-  const planZu = (gebaeude: string) => planVon(planZeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: belegeJeFeld(z) })), alleGeschosse.map((z) => ({ id: String(z.id), werte: z as Werte })), gebaeude, allein);
+  // … mit den Schichten ihrer Aufbauten: Daraus folgt, soweit eindeutig, wie die Wand gebaut ist
+  const planAufbauten = [...new Set(planZeilen.flatMap((z) => (z.art === 'aussenwand' && z.aufbau ? [String(z.aufbau)] : [])))], schichtenJe = new Map<string, Zeile[]>();
+  if (planAufbauten.length) for (const x of await lies("select s.* from o_aufbau_schicht s join o_aufbau a on a.id = s.aufbau where s.aufbau = any($1) and not s.geloescht and coalesce(a.kennung, '') not like $2", [planAufbauten, GW + '%'])) { const l = schichtenJe.get(String(x.aufbau)); if (l) l.push(x); else schichtenJe.set(String(x.aufbau), [x]); }
+  const planZu = (gebaeude: string) => planVon(planZeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: belegeJeFeld(z), schichten: planSchichten((schichtenJe.get(String(z.aufbau ?? '')) ?? []).map((x) => ({ werte: x as Werte, beleg: belegeJeFeld(x) }))) })), alleGeschosse.map((z) => ({ id: String(z.id), werte: z as Werte })), gebaeude, allein);
   // … und welchen Aufbau sie haben: Zeigt der Plan keine Schichten, nimmt der Generator den für das Baujahr üblichen an (Entscheidung von Matthias, 24.12.2026)
   const istAufbauVon = await lies("select z.* from o_beziehung z join o_bauteil b on b.id = z.von where z.version = $1 and not z.geloescht and z.art = 'hat_aufbau' and z.von_art = 'bauteil' and b.art = any($2) and coalesce(b.kennung, '') not like $3", [version, PLANARTEN, GW + '%']);
   const kataloge = huellen.length ? await katalogdatenLesen(c) : null, kg = huellen.length ? await kostengruppen(c) : new Map<string, string>();
@@ -266,6 +269,8 @@ export function gebaeudewissenRegelnAnmelden(): void {
   // führt, stößt nichts an.
   regelAnmelden('bauteil', 'wissen', { amEnde: (_b, vorher, werte) => { const w = { ...vorher, ...werte };
     return PLANARTEN.includes(String(w.art ?? '')) && !String(w.kennung ?? '').startsWith(GW) ? nachfuehren(w.version) : null; } });
+  // … den Schichten ihrer Aufbauten: Was sie eindeutig sagen, beantwortet die Fragen nach Bauart, Baustoff und Dämmung
+  regelAnmelden('aufbau_schicht', 'wissen', { amEnde: (b, vorher, werte) => { const w = { ...vorher, ...werte }; return !istGefuehrt(String(w.kennung ?? '')) && b.herkunft !== GENERATOR && (b.art !== 'aendern' || ['material', 'dicke', 'reihe', 'aufbau'].some((k) => k in (b.werte ?? {}))) ? nachfuehren(w.version) : null; } });
   // … auf welcher Ebene sie stehen (und ob es das Geschoss schon gibt), und ob ihre Quelle das ganze Gebäude zeigt: Davon hängt ab, was sie ablösen
   regelAnmelden('geschoss', 'wissen', { amEnde: (b, vorher, werte) => ((b.art === 'loeschen' || b.art === 'wiederherstellen' || ['ebene', 'name', 'kennung', 'gebaeude'].some((k) => k in (b.werte ?? {}))) && !String(werte?.kennung ?? vorher?.kennung ?? '').startsWith(GW)
     ? nachfuehren(werte?.version ?? vorher?.version) : null) });

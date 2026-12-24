@@ -4,7 +4,7 @@ import { BAUALTER, DACHGESCHOSS, KELLER } from '../../module/gebaeudewissen/haeu
 import { HAUSMASS } from '../../module/gebaeudewissen/haus';
 
 import { Wahl } from '../fensterbau';
-import { NAME, WERT } from '../../module/gebaeudewissen/namen';
+import { NAME, WERT, wertText } from '../../module/gebaeudewissen/namen';
 import { NACHBARSCHAFT } from '../../module/gebaeudewissen/flaechen';
 import type { WissenRechnung } from './rechnung';
 
@@ -27,6 +27,7 @@ export function Angaben({ w }: { w: WissenRechnung }) {
                 <button type="button" class="knopf klein" onClick={() => setLandFenster(true)}>Neu holen …</button><button type="button" class="knopf klein" onClick={landEntfernen}>Entfernen</button>
               </Show></div></div>
           </Show>
+          <Show when={w.planSagt().length}><p class="still-text klein-text">Zur Außenwand sagt der Plan: {w.planSagt().map((x) => `${(NAME[x.eigenschaft] ?? x.eigenschaft).replace(/\?$/, '')} ${wertText(x.eigenschaft, x.wert)}`).join(', ')} ({w.planSagt()[0]!.quelle}). Eine Angabe hier gilt statt dessen, wenn ihr Beleg stärker ist.</p></Show>
           <Wahl titel="Bauart der Außenwand" werte={[['', 'unbekannt'], ['einschalig', 'einschalig'], ['zweischalig', 'zweischalig']]} wert={bauart()} onWert={vorOrt('bauart', 'Bauart der Außenwand setzen')} />
           <For each={(bestand()?.wand[bauart()] ?? []).filter((x) => x.eig)}>{(schicht) => {
             // was der Katalog für diese Bauart und Bauzeit kennt – und was hier schon festgestellt ist, auch wenn es nicht dazugehört

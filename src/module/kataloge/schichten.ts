@@ -62,7 +62,8 @@ export function familieVon(k: string): { name: string; dicke: number | null; mm:
 }
 /** Schlüssel der ersten Fassung („S-KS …“, 17 Zeichen) – beim Einlesen weiter gültig. */
 export const schichtSchluessel = (name: string) => `S-${strip(name.replace(/\s*\+\s*/g, '+').replace(/[^A-Za-z0-9ÄÖÜäöüß+]+/g, '-'), '-').slice(0, 15).replace(/-+$/, '')}`;
-const lesbar = (name: string) => SCH_ABK.reduce((t, [r, n]) => t.replace(r, n), name).replace(/\s+/g, ' ').trim();
+/** Ein Schichtmaterial mit ausgeschriebenen Abkürzungen: „Mauerwerk KS“ → „Mauerwerk Kalksandstein“. */
+export const lesbar = (name: string) => SCH_ABK.reduce((t, [r, n]) => t.replace(r, n), name).replace(/\s+/g, ' ').trim();
 /** Kurztext ohne Dicken und Mengen: „Innenputz Wand Gipsputz, 15 mm, Q2“ → „Innenputz Wand Gipsputz, Q2“. */
 export function schichtText(kurz: string): string {
   let t = kurz.replace(rx('(d\\s*=\\s*)?\\d+(?:[.,]\\d+)?\\s*(?:[×x/–-]\\s*\\d+(?:[.,]\\d+)?\\s*)?(mm|cm|m)\\b', 'g'), '');

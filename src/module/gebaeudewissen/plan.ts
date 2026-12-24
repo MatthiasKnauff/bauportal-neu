@@ -7,6 +7,7 @@ import type { Werte } from '../../kern/modell';
 import { geschossEbene } from '../gebaeudemodell/wohnflaeche';
 import { istGefuehrt } from './gefuehrt';
 import type { BelegDaten } from './aussagen';
+import type { PlanSchicht, PlanWand } from './planwand';
 
 /** Kennung der Zeilen, die der frühere Assistent geschätzt hat – sie sind selbst Schätzung und zählen nicht als Plan. */
 const ASSISTENT = 'assistent:';
@@ -17,10 +18,14 @@ export interface PlanTeil { id: string; name: string; /** Fläche netto in m² (
 export interface PlanEbene { ebene: number; waende: PlanTeil[]; fenster: number | null; fensterBeleg: string | null; fensterTeile: PlanTeil[] }
 /** `dach`: die Dachflächen des Gebäudes (geneigte Fläche); leer, wenn der Plan keine vollständige zeigt.
  *  `decken`: Ein Plan des ganzen Gebäudes zeigt Decken – zu welchem Geschoss eine gehört (dem darunter oder dem darüber), sagt eine Datei nicht einheitlich. */
-export interface Planmasse { ebenen: Map<number, PlanEbene>; /** Ebenen, von denen nur ein Teil dasteht (die Wände einer Wohnung, eine Wand von Hand): Diese Wände zählen, der Rest bleibt geschätzt */ teile: Map<number, PlanEbene>; dach: PlanTeil[]; decken?: boolean }
+export interface Planmasse { ebenen: Map<number, PlanEbene>; /** Ebenen, von denen nur ein Teil dasteht (die Wände einer Wohnung, eine Wand von Hand): Diese Wände zählen, der Rest bleibt geschätzt */ teile: Map<number, PlanEbene>; dach: PlanTeil[]; decken?: boolean;
+  /** die Außenwände des Bestands mit ihren Schichten – nur, wenn eine Quelle das ganze Gebäude zeigt; was daraus folgt, liest planwand.ts */ waende?: PlanWand[] }
 /** Arten von Bauteilen, die als Maße gelesen werden (Ansicht und Server fragen nur diese ab). */
 export const PLANARTEN = ['aussenwand', 'fenster', 'dach', 'decke'];
-export interface PlanZeile { id: string; werte: Werte; /** Beleg je Feld (Zeile.beleg) */ beleg?: Record<string, string> }
+export interface PlanZeile { id: string; werte: Werte; /** Beleg je Feld (Zeile.beleg) */ beleg?: Record<string, string>; /** die Schichten seines Aufbaus, von außen nach innen */ schichten?: PlanSchicht[] }
+/** Die Schichten eines Aufbaus als Zeilen (Objekt „aufbau_schicht“) → was der Plan über das Bauteil sagt. */
+export const planSchichten = (zeilen: { werte: Werte; beleg?: Record<string, string> }[]): PlanSchicht[] => [...zeilen].sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0))
+  .map((z) => ({ material: String(z.werte.material ?? ''), dicke: zahl(z.werte.dicke), beleg: z.beleg?.material ?? z.beleg?.dicke ?? null }));
 
 /** Die Bauteile und Geschosse eines Gebäudes: Zu welchem ein Bauteil gehört, sagt sein Geschoss (beim Einlesen eines Plans wird danach gefragt). Steht nur ein
  *  Gebäude in der Version, gehört ihm alles, auch was in keinem Geschoss steht. */
@@ -46,7 +51,7 @@ export const istPlanteil = (w: Werte): boolean => { const k = String(w.kennung ?
  *  Rest des Geschosses bleibt geschätzt (`teile`; Entscheidung von Matthias, 24.12.2026). */
 export function planmasse(bauteile: PlanZeile[], geschosse: { id: string; werte: Werte }[], ganze: Set<string>): Planmasse {
   const ebeneVon = new Map(geschosse.map((g) => [g.id, geschossEbene(g.werte)])), aus = new Map<number, PlanEbene>(), unvollstaendig = new Set<number>(), vollstaendig = new Set<number>();
-  const eigen = bauteile.filter((b) => istPlanteil(b.werte));
+  const eigen = bauteile.filter((b) => istPlanteil(b.werte)), waende: PlanWand[] = [];
   const ebene = (b: PlanZeile) => { const e = ebeneVon.get(String(b.werte.geschoss ?? '')); return e != null && e >= 0 ? e : null; };
   const eintrag = (e: number) => aus.get(e) ?? aus.set(e, { ebene: e, waende: [], fenster: null, fensterBeleg: null, fensterTeile: [] }).get(e)!;
   const ort = (b: PlanZeile, felder: string[]): Werte => Object.fromEntries(felder.map((f) => [f, b.werte[f] ?? null]));
@@ -58,6 +63,8 @@ export function planmasse(bauteile: PlanZeile[], geschosse: { id: string; werte:
   for (const b of eigen.filter((x) => x.werte.art === 'aussenwand')) {
     const e = ebene(b); if (e == null) continue;
     const t = teil(b);
+    // die Schichten: aus dem Aufbau, sonst das eine Material, das der Plan nennt
+    waende.push({ name: String(b.werte.name ?? ''), flaeche: t?.flaeche ?? 0, schichten: b.schichten?.length ? b.schichten : b.werte.material ? [{ material: String(b.werte.material), dicke: null, beleg: b.beleg?.material ?? null }] : [] });
     if (!t) { unvollstaendig.add(e); continue; }
     eintrag(e).waende.push(t);
     if (zeigt(t)) vollstaendig.add(e);
@@ -80,5 +87,5 @@ export function planmasse(bauteile: PlanZeile[], geschosse: { id: string; werte:
   // … eine Fläche, die ganz außerhalb des Hauses liegt (Vordach), gehört nicht zur Hülle
   const flaechen = eigen.filter((x) => x.werte.art === 'dach' && x.werte.flaeche !== 0).map((b) => { const t = teil(b), ganz = zahl(b.werte.menge); return t && ganz && ganz > t.flaeche + 0.01 && b.werte.einheit === 'm2' ? { ...t, gedeckt: ganz } : t; }), dach = flaechen.filter((t) => t != null);
   const decken = eigen.filter((x) => x.werte.art === 'decke').map(teil).some((t) => !!t && zeigt(t));
-  return { ebenen: aus, teile, decken, dach: dach.length === flaechen.length && dach.some(zeigt) ? dach : [] };
+  return { ebenen: aus, teile, decken, ...(aus.size ? { waende } : {}), dach: dach.length === flaechen.length && dach.some(zeigt) ? dach : [] };
 }

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
 import { bauzeit } from '../src/module/gebaeudewissen/haeufigkeiten';
-import { befundAn, befundeAus, schadstoffregelnAus, verdachtAmHaus, verdachtAn, verdachtKosten, type Verdachtsregel } from '../src/module/gebaeudewissen/schadstoffe';
+import { befundAmAufbau, befundAn, befundeAus, befundeJeTraeger, schadstoffregelnAus, verdachtAmHaus, verdachtAn, verdachtAnFlaechen, verdachtKosten, type Verdachtsregel } from '../src/module/gebaeudewissen/schadstoffe';
 import type { Lage } from '../src/module/gebaeudewissen/vergleich';
 
 const regeln: Verdachtsregel[] = [
@@ -51,4 +51,22 @@ test('Regeln kommen aus dem Katalog, Befunde aus den Aussagen am Gebäude – nu
   assert.deepEqual(b, { wand: { hbcd: true }, dach: { kmf: false } });
   const l = lage('daemmung', 'wdvs_daemmung', { material: 'eps' });
   assert.deepEqual([befundAn(regeln, b.wand)(l), befundAn(regeln, b.dach)(l), befundAn(regeln, undefined)(l), befundAn(regeln, b.wand)(lage('p', 'innenputz'))], [{ material: 'eps_hbcd', verdacht: ['hbcd'] }, { verdacht: [] }, { verdacht: [] }, { verdacht: [] }]);
+});
+test('Verdacht an Raumflächen: je heutigem Aufbau und Schadstoff einmal, auf seine ganze Menge; ein Befund wählt im Rückbau die Variante dafür', async () => {
+  const { raumlagen, raumleistungen } = await import('../src/module/gebaeudewissen/raumvergleich'), { abbruchVon } = await import('../src/module/gebaeudewissen/abbruch');
+  const s = (...l: [string, string][]) => l.map(([id, material], i) => ({ id, werte: { material, reihe: i + 1 } })), wolle: Verdachtsregel = { schadstoff: 'kmf', arten: ['daemmung'], material: 'mineralwolle', wird: 'kmf_alt', vor: 2001, regelVor: 1996, grund: 'Mineralwolle vor Juni 2000', quelle: 'TRGS 521' };
+  const o = (t: string, code: string, mehr: object) => ({ k: t, t, teile: [[code, 1] as [string, number]], ...mehr });
+  const ab: VorlageDaten & { code: string } = { code: '394.16', fest: [], schichten: [{ name: 'Dämmung', optionen: [o('Mineralwolle', 'MW', { deckt: ['daemmung'], material: 'mineralwolle', std: true }), o('alte Mineralwolle', 'KMF', { deckt: ['daemmung'], material: 'kmf_alt', schadstoff: 'kmf' })] }] };
+  const alt = { name: 'Holzboden auf Wolle', fest: [], schichten: s(['1', 'Mineralwolle 60 mm']) }, neu = { name: 'Holzfaser', fest: [], schichten: s(['2', 'Holzfaserplatte 60 mm']) }, preise: Record<string, number> = { MW: 5, KMF: 20 }, p = (c: string) => ({ von: preise[c]!, mittel: preise[c]!, bis: preise[c]! * 2 });
+  const zeit = bauzeit('1969–1978')!, lagen = raumlagen('boden', alt), flaeche = (menge: number) => ({ traeger: 'a1', art: 'aufbau' as const, titel: alt.name, menge, einheit: 'm2', lagen, zeit });
+  // zwei Räume, ein Aufbau: eine Zeile mit der Summe – möglich, nicht die Regel (die Dämmung kann später dazugekommen sein)
+  const [v, ...rest] = verdachtAnFlaechen([wolle], [ab], [flaeche(10), flaeche(4)], new Map(), p); assert.deepEqual([rest.length, v!.menge, v!.regel, v!.befund, v!.mehr], [0, 14, false, null, { von: 210, bis: 490 }]);
+  assert.deepEqual(verdachtAnFlaechen([wolle], [ab], [{ ...flaeche(10), zeit: { von: 2005, bis: 2005, jahr: 2005 } }], new Map(), p), []);
+  // der Befund hängt am Aufbau; die stärkere Aussage steht vorn
+  const befunde = befundeJeTraeger([{ werte: { traeger: 'a1', eigenschaft: befundAmAufbau('kmf'), wort: 'ja', zustand: 'bestand' } }, { werte: { traeger: 'a1', eigenschaft: befundAmAufbau('kmf'), wort: 'nein', zustand: 'bestand' } }, { werte: { traeger: 'a1', eigenschaft: 'schadstoff_wand_kmf', wort: 'ja', zustand: 'bestand' } }]);
+  assert.deepEqual([...befunde], [['a1', { kmf: true }]]); assert.equal(verdachtAnFlaechen([wolle], [ab], [flaeche(10)], befunde, p)[0]!.befund, true);
+  const raum = { id: 'r1', werte: { name: 'Flur', flaeche: 10, zustand: 'bestand' }, teile: { boden: { bestand: 'a1', ziel: 'a2' } } as never }, rueckbau = (befund?: Parameters<typeof raumleistungen>[4]) => raumleistungen([raum], (id) => ({ a1: alt, a2: neu })[id], [ab], [], befund).find((x) => x.art === 'rueckbau')!.schichten.flatMap((x) => x.teile.map(([c]) => c));
+  assert.deepEqual([rueckbau(), rueckbau((id) => befundAn([wolle], befunde.get(id)))], [['MW'], ['KMF']]);
+  // … auch am Bauteil, das abgebrochen wird
+  const decke = { art: 'decke', name: 'Decke', einheit: 'm2' }; assert.deepEqual([abbruchVon(decke, alt.schichten, [ab]), abbruchVon(decke, alt.schichten, [ab], befundAn([wolle], { kmf: true }))].map((x) => x.flatMap((y) => y.teile.map(([c]) => c))), [['MW'], ['KMF']]);
 });

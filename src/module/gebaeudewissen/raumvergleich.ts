@@ -7,7 +7,7 @@ import { teileLesen, type Teil, type VorlageDaten } from '../gebaeudemodell/bauk
 import { RAUMBUCH, RAUMFLAECHEN, mengeAus, raumFlaeche, wechselVon, type RaumTeile } from '../gebaeudemodell/raumbuch';
 import type { Werte } from '../../kern/modell';
 import { geltung, type Aussage } from './aussagen';
-import { rueckbauJeLage, vergleicheLagen, type Aenderung, type Lage } from './vergleich';
+import { rueckbauJeLage, vergleicheLagen, type Aenderung, type Befundfrage, type Lage } from './vergleich';
 import type { Schichtart } from './schichtarten';
 
 /** Vorlagen des Baukastens für den Rückbau an Raumflächen: Bodenaufbau, Putz, Wandbelag, Unterdecke, Dämmung. */
@@ -80,8 +80,8 @@ export interface Schichtstand { stelle: string; schicht: string; heute: string; 
 export interface Leistungsschicht { stelle: string; text: string; teile: Teil[] }
 export interface Wechsel { /** was herzustellen ist; null: der ganze geplante Aufbau */ herstellen: Leistungsschicht[] | null; rueckbau: Leistungsschicht[]; schichten: Schichtstand[] }
 /** Was aus dem Vergleich zweier Aufbauten einer Raumfläche zu tun ist. `nach` null: Die Fläche entfällt (der Raum geht), alles wird zurückgebaut.
- *  Gearbeitet wird von der Raumseite: Was vor einer geänderten Schicht liegt, muss mit weg und wieder neu. */
-export function wechsel(teil: string, von: Vergleichsaufbau, nach: Vergleichsaufbau | null, vorlagen: VorlageDaten[], wahl: Schichtwahl = {}): Wechsel {
+ *  Gearbeitet wird von der Raumseite: Was vor einer geänderten Schicht liegt, muss mit weg und wieder neu. `befund`: festgestellte Schadstoffe im alten Aufbau. */
+export function wechsel(teil: string, von: Vergleichsaufbau, nach: Vergleichsaufbau | null, vorlagen: VorlageDaten[], wahl: Schichtwahl = {}, befund?: Befundfrage<Lage>): Wechsel {
   const alt = raumlagen(teil, von), neu = nach ? raumlagen(teil, nach) : [], lage = (id: string) => neu.find((l) => l.id === id) ?? alt.find((l) => l.id === id)!;
   const gesagt = (was: 'erneuern' | 'bleibt') => Object.keys(wahl).filter((k) => wahl[k] === was);
   const v = vergleicheLagen(alt, neu, { seite: 'innen', ohne: gesagt('bleibt'), erneuern: gesagt('erneuern') }).schichten;
@@ -89,7 +89,7 @@ export function wechsel(teil: string, von: Vergleichsaufbau, nach: Vergleichsauf
   const darauf = (i: number) => v.slice(i + 1).find((s) => !lage(s.id).ohne);
   const bleibt = v.map((s, i) => { const d = lage(s.id).ohne ? darauf(i) : undefined; return (d ?? s).aenderung === 'bleibt'; });
   const geht = (i: number) => (bleibt[i] || v[i]!.aenderung === 'neu' ? [] : alt.filter((l) => l.id === v[i]!.id && !l.ohne));
-  const r = rueckbauJeLage(vorlagen, v.flatMap((_s, i) => geht(i))), deckt = new Set(r.teile.flatMap((x) => x.deckt));
+  const r = rueckbauJeLage(vorlagen, v.flatMap((_s, i) => geht(i)), befund), deckt = new Set(r.teile.flatMap((x) => x.deckt));
   // was der Abbruch mitnimmt, bleibt nicht liegen, auch wenn es gleich geplant ist: Der Estrich geht mit seiner Dämmschicht – sie kommt neu
   const eigener = !!nach && fuehrtRueckbau(nach);
   if (!eigener) v.forEach((s, i) => { const art = lage(s.id).art; if (bleibt[i] && art && deckt.has(art) && wahl[s.id] !== 'bleibt') bleibt[i] = false; });
@@ -129,8 +129,8 @@ export const inFolge = <M extends { id: string; werte: Werte }>(massnahmen: M[])
  *  ändert, gehört zu ihr – derselbe Wechsel im Bad (Badsanierung) und im Flur (keine Maßnahme) sind zwei Leistungen.
  *  Herstellen steht nur da, wo es einen Bestand gibt – sonst ist alles neu
  *  und die Sammelzeile des Raumbuchs trägt es wie bisher. Haben mehrere Räume denselben geplanten Aufbau, aber nur einer einen Bestand, steht
- *  das Herstellen für alle als Leistung da (die Sammelzeile ist dann nur der körperliche Teil). */
-export function raumleistungen(raeume: Raum[], aufbau: (id: string) => Vergleichsaufbau | undefined, vorlagen: VorlageDaten[], massnahmen: { id: string; werte: Werte }[] = []): Raumleistung[] {
+ *  das Herstellen für alle als Leistung da (die Sammelzeile ist dann nur der körperliche Teil). `befund`: was zu den Schadstoffen eines Aufbaus festgestellt ist. */
+export function raumleistungen(raeume: Raum[], aufbau: (id: string) => Vergleichsaufbau | undefined, vorlagen: VorlageDaten[], massnahmen: { id: string; werte: Werte }[] = [], befund?: (aufbau: string) => Befundfrage<Lage> | undefined): Raumleistung[] {
   type Gruppe = { teil: (typeof RAUMFLAECHEN)[number]; massnahme: string; von: string | null; nach: string | null; wahl: Schichtwahl; menge: number; fehlt: boolean; raeume: { id: string; text: string }[]; belege: (string | null)[] };
   const je = new Map<string, Gruppe>(), mitBestand = new Set<string>();
   for (const r of raeume) for (const t of RAUMFLAECHEN) {
@@ -146,7 +146,7 @@ export function raumleistungen(raeume: Raum[], aufbau: (id: string) => Vergleich
   }
   return [...je].sort(([a], [b]) => a.localeCompare(b)).flatMap(([k, g]): Raumleistung[] => {
     const von = g.von ? aufbau(g.von) : undefined, nach = g.nach ? aufbau(g.nach) : undefined;
-    const w: Wechsel = von ? wechsel(g.teil.teil, von, nach ?? null, vorlagen, g.wahl) : { herstellen: null, rueckbau: [], schichten: [] };
+    const w: Wechsel = von ? wechsel(g.teil.teil, von, nach ?? null, vorlagen, g.wahl, befund?.(g.von!)) : { herstellen: null, rueckbau: [], schichten: [] };
     const dort = g.raeume.sort((a, b) => a.text.localeCompare(b.text, 'de', { numeric: true }) || a.id.localeCompare(b.id));   // in fester Folge – sonst sähe derselbe Stand jedes Mal anders aus
     const kopf = { teil: g.teil.teil, menge: Math.round(g.menge * 100) / 100, rechenweg: dort.slice(0, 12).map((x) => x.text).join(' + ') + (dort.length > 12 ? ` und ${dort.length - 12} weitere Räume` : ''), raeume: dort.map((x) => x.id), belege: g.fehlt ? [null] : g.belege };
     return [

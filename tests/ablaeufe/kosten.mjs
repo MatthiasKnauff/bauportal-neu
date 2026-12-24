@@ -99,7 +99,7 @@ await a.locator('.platz-links').getByText('Mittelabfluss', { exact: true }).clic
 ok(/Bauzeitenplan/.test(await M.innerText()), 'Mittelabfluss: ' + (await M.innerText()).split('\n')[0].slice(0, 120));
 await a.screenshot({ path: '/tmp/pruef/kosten.png' });
 // Kosten aus Excel (wie bisher): erfundene alte Liste (.xls) → Vorschau mit Befunden, 441 → 444, als neue Kostenermittlung
-{ const { execFileSync } = await import('node:child_process'); execFileSync('npx', ['tsx', 'tests/xlsbau.ts', '/tmp/pruef/kosten-liste.xls'], { cwd: new URL('../..', import.meta.url).pathname });
+{ const { execFileSync } = await import('node:child_process'); execFileSync('npx', ['tsx', 'tests/xlsbau.ts', '/tmp/pruef/kosten-liste.xls'], { cwd: process.env.BP_REPO ?? new URL('../..', import.meta.url).pathname });
   const [fc] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Aus Excel …' }).click()]);
   await fc.setFiles('/tmp/pruef/kosten-liste.xls');
   const xd = a.getByRole('dialog', { name: 'Kostenberechnung aus Excel' }); await xd.waitFor();

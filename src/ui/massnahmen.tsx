@@ -14,6 +14,7 @@ import type { Mitte } from './baukasten/anpassung';
 import { Belegstufe } from './baukasten/belegstufe';
 import { setNeuAuftrag } from './baukasten/neuimfenster';
 import { RaumHinzu } from './raumhinzu';
+import { RaumSchadstoffe } from './schadstoffe';
 import { leistungsRaeume } from './nachraum';
 import { lebendeMit, sicht } from './unterbau/abgleich';
 import { aenderungen, type Posten } from './vergleich';
@@ -110,5 +111,6 @@ export function Massnahmen(p: Mitte) {
         </table>
       </section>
     </Show>
+    <RaumSchadstoffe version={String(p.fest().version ?? '')} />
   </div>;
 }

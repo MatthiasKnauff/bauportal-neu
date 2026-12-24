@@ -21,6 +21,7 @@ import { STOFFE } from './stoffe';
 import { ANLAGEN, istAnlage, type Anlage } from './technik';
 import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, type Element, type Katalog, type Preis } from './wand';
 import type { PlanTeil, Planmasse } from './plan';
+import { huelleLesen } from './planwand';
 
 // Die Positionen der Baudaten, mit denen gerechnet wird (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit.
 export const GERUEST = '001.01.001.02001', BANK_SCHMAL = '022.03.001.01001', BANK_BREIT = '022.03.001.02001';
@@ -282,7 +283,7 @@ export const angenommenFuer = (g: Werte, huelle: string, eigen: { id: string; we
 
 /** Ein Geschoss des Hauses, wie die Angaben es hergeben – der Generator führt es im Gebäudemodell, wo noch keines dieser Ebene steht. */
 export interface HausGeschoss { ebene: number; name: string; hoehe: number; flaeche: number; /** gibt es erst geplant */ neu?: boolean; /** woher die Fläche kommt, wenn sie belegt ist */ beleg?: string }
-export interface Haus { elemente: Element[]; geschosse: HausGeschoss[]; /** das Dach, wo es heute nicht zur Hülle gehört, die der Rechenkern rechnet (kaltes Dach, Flachdach) */ dachHeute: { flaeche: number; name: string; beleg?: string } | null; aussagen: Aussage[]; /** je Wand (und fürs Dach) des Rechenmodells die Bauteile aus dem Plan, mit denen gerechnet wird – der Generator hängt das Geplante an sie */ planTeile: Map<string, PlanTeil[]>; /** Dach, Decke und Boden, deren Fläche ohne Bauteile aus einem Plan belegt ist – mit dem Beleg */ flaechenBeleg: Map<string, string>; /** Belege von Annahmen, die für dieses Gebäude gelten und noch nicht gespeichert sind (Kennungen) – der Server führt sie nach */ fehlend: string[] }
+export interface Haus { elemente: Element[]; geschosse: HausGeschoss[]; /** das Dach, wo es heute nicht zur Hülle gehört, die der Rechenkern rechnet (kaltes Dach, Flachdach) */ dachHeute: { flaeche: number; name: string; beleg?: string } | null; aussagen: Aussage[]; /** je Wand (und fürs Dach) des Rechenmodells die Bauteile aus dem Plan, mit denen gerechnet wird – der Generator hängt das Geplante an sie */ planTeile: Map<string, PlanTeil[]>; /** Dach, Decke und Boden, deren Fläche ohne Bauteile aus einem Plan belegt ist – mit dem Beleg */ flaechenBeleg: Map<string, string>; /** Belege von Annahmen, die für dieses Gebäude gelten und noch nicht gespeichert sind (Kennungen) – der Server führt sie nach */ fehlend: string[]; /** was im Plan über die Schichten der Außenwände steht, im Wortlaut – für die Rückfragen, die er nicht eindeutig beantwortet */ wandImPlan: { text: string; waende: string[] }[] }
 /** Das Haus für die Rechnung: je oberirdischem Geschoss eine Außenwand, dazu – je nach Dach – die oberste Geschossdecke oder das ausgebaute
  *  Dach. Die Größe aus der Größenschätzung (Stufe C), dazu alles, was als Aussage am Gebäude gespeichert ist (`zeilen`, mit ihren
  *  Belegen): was jemand gesagt hat, und die Annahmen aus den Bibliotheken – von diesen nur die, die für das Gebäude gerade gelten
@@ -310,7 +311,7 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   // Maße aus dem Plan: die Summe der Außenwände einer Ebene und der Dachflächen als Fläche, die Fenster als Öffnungen – mit dem Beleg der
   // Bauteile, aus denen sie kommen (bei mehreren der schwächste). Die geschätzte Fläche steht als Stufe C daneben (überholt).
   const planTeile = new Map<string, PlanTeil[]>(), ausPlan: Aussage[] = [], cm2 = (n: number) => Math.round(n * 100) / 100;
-  const belegt = (el: string, eig: string, wert: number, beleg: string, dazu = ''): Aussage => ({ id: `${el}.${eig}.plan`, element: el, eigenschaft: eig, wert, stufe: belege.get(beleg)!.stufe, quelle: belege.get(beleg)!.quelle + dazu, zustand: 'bestand', beleg });
+  const belegt = (el: string, eig: string, wert: string | number, beleg: string, dazu = ''): Aussage => ({ id: `${el}.${eig}.plan`, element: el, eigenschaft: eig, wert, stufe: belege.get(beleg)!.stufe, quelle: belege.get(beleg)!.quelle + dazu, zustand: 'bestand', beleg });
   const flaecheAus = (el: string, teile: PlanTeil[] | undefined, geschaetzt: number) => {
     const beleg = teile?.length ? schwaechster(teile.map((x) => x.beleg), (id) => belege.get(id)?.stufe) : null; if (!beleg || !belege.has(beleg)) return;
     planTeile.set(el, teile!);
@@ -336,6 +337,9 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   for (const w of voll) mass(w.id, BRUTTO, HAUSMASS.fassade, w.ganz / summe, w.ganz);
   for (const w of waende) if (w.dach) mass(w.id, BRUTTO, HAUSMASS.giebel, 1, w.ganz);
   if (geneigt || ausbau) mass('dach', FLAECHE, HAUSMASS.dach, 1, dachflaeche);
+  // Bauart, Baustoff, Dicke und vorhandene Dämmung der Außenwand, soweit die Schichten im Plan sie eindeutig nennen (Entscheidung von Matthias, 24.12.2026)
+  const imPlan = plan?.waende && bibliothek ? huelleLesen(plan.waende, bibliothek.wand) : { werte: {}, belege: [], texte: [] }, wandBeleg = imPlan.belege.length ? schwaechster(imPlan.belege, (id) => belege.get(id)?.stufe) : null;
+  if (wandBeleg && belege.has(wandBeleg)) for (const [eig, wert] of Object.entries(imPlan.werte)) if (typeof wert !== 'boolean') ausPlan.push(belegt(huelle, eig, wert, wandBeleg));
   // die Fenster je Wand, in der sie sitzen – ihre Fläche ist die der Öffnungen; aus dem Plan steht jedes für sich da
   const fenster = bibliothek?.fenster ? waende.filter((w) => w.fenster > 0 || (planTeile.has(w.id) && (w.ganz > 0 || !!w.plan?.fenster))).map((w) => ({ w, id: w.id.replace(/^wand/, 'fenster') })) : [];
   for (const f of fenster) if (planTeile.has(f.w.id) && f.w.plan?.fenster != null && f.w.plan.fensterTeile.length) planTeile.set(f.id, f.w.plan.fensterTeile);
@@ -393,6 +397,6 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
       ...fenster.map(({ w, id }): Element => ({ id, art: 'fenster', teilVon: huelle, an: w.id, ebene: w.ebene, name: `Fenster ${w.name}` })),
       ...(kalt ? [{ id: 'decke_oben', art: 'decke_oben' as const, teilVon: huelle, ebene: l.oberstes, name: `Oberste Geschossdecke${dazu('dach_oben')}` }] : []),
       ...(geneigt || ausbau ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: `Dach${dazu('dach_oben')}`, ...(ausbau ? { kalt: true } : {}) }] : []), ...(untenEl ? [{ ...untenEl, name: `${untenEl.name}${dazu('unter_eg')}` }] : []), ...anlagen.map((x): Element => ({ id: x, art: x, teilVon: huelle, name: ANLAGEN[x].name, ...(x === 'photovoltaik' && flach ? { flachdach: true } : {}) }))],
-    geschosse: l.geschosse.map((x) => (x.beleg || !formelBeleg ? x : { ...x, beleg: formelBeleg })), dachHeute, aussagen, planTeile, flaechenBeleg, fehlend: [...fehlend],
+    geschosse: l.geschosse.map((x) => (x.beleg || !formelBeleg ? x : { ...x, beleg: formelBeleg })), dachHeute, aussagen, planTeile, flaechenBeleg, fehlend: [...fehlend], wandImPlan: imPlan.texte,
   };
 }

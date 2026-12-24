@@ -65,6 +65,17 @@ export const befundAn = (regeln: Verdachtsregel[], befund: Partial<Record<Schads
   return { ...(wird ? { material: wird } : {}), verdacht: r.map((x) => x.schadstoff) };
 };
 
+/** Boden, Wand und Decke der Räume und ein Bauteil, das abgebrochen wird: Dort hängt der Befund an dem Aufbau, den es heute hat (ohne Aufbau am Bauteil) –
+ *  eine Probe gilt für alle Flächen mit diesem Aufbau. */
+export const befundAmAufbau = (stoff: Schadstoff): string => `schadstoff_${stoff}`;
+/** Die Befunde je Träger; `zeilen` in der Folge ihrer Belegstufe: Die stärkere Aussage zählt. */
+export function befundeJeTraeger(zeilen: { werte: Werte }[]): Map<string, Partial<Record<Schadstoff, boolean>>> {
+  const aus = new Map<string, Partial<Record<Schadstoff, boolean>>>();
+  for (const { werte: w } of zeilen) { const stoff = String(w.eigenschaft).slice('schadstoff_'.length) as Schadstoff, t = String(w.traeger ?? ''); if (!t || !(stoff in SCHADSTOFFE) || w.zustand !== 'bestand' || (w.wort !== 'ja' && w.wort !== 'nein')) continue;
+    const x = aus.get(t) ?? aus.set(t, {}).get(t)!; x[stoff] ??= w.wort === 'ja'; }
+  return aus;
+}
+
 // ---------- Der Verdacht am ganzen Haus ----------
 /** Schichten, die auch später dazugekommen sein können: eine Dämmung. Für sie sagt das Baujahr nur, seit wann sie frühestens da ist. */
 const NACHTRAEGLICH: ReadonlySet<string> = new Set(['daemmung', 'daemmung_vorh', 'zwischen']);
@@ -86,4 +97,20 @@ export function verdachtAmHaus(regeln: Verdachtsregel[], vorlagen: Record<Befund
       return { ...x, teil, flaeche, analyse: k.analyse == null ? null : k.analyse * flaeche, mehr: k.mehr && { von: k.mehr.von * flaeche, bis: k.mehr.bis * flaeche }, befund: befunde[teil]?.[x.schadstoff] ?? null };
     });
   });
+}
+
+// ---------- Der Verdacht an Raumflächen und an Bauteilen, die abgebrochen werden ----------
+/** Woran zurückgebaut wird: der heutige Aufbau (oder das Bauteil ohne Aufbau), seine Schichten, die gehen, und wie viel davon. */
+export interface Rueckbauflaeche { traeger: string; art: 'aufbau' | 'bauteil'; titel: string; menge: number; einheit: string; lagen: (Lage & { d?: number })[]; zeit: Bauzeit }
+export interface Flaechenverdacht extends Omit<Hausverdacht, 'teil' | 'flaeche'> { traeger: string; art: 'aufbau' | 'bauteil'; titel: string; menge: number; einheit: string }
+/** Womit bei diesen Flächen zu rechnen ist – je Aufbau und Schadstoff einmal, auf seine ganze Menge. Belag, Putz und Bekleidung können später erneuert
+ *  worden sein: Aus dem Baujahr folgt hier nie die Regel, nur die Möglichkeit. */
+export function verdachtAnFlaechen(regeln: Verdachtsregel[], vorlagen: VorlageDaten[], flaechen: Rueckbauflaeche[], befunde: ReturnType<typeof befundeJeTraeger>, preis: Parameters<typeof verdachtKosten>[1]): Flaechenverdacht[] {
+  const je = new Map<string, Flaechenverdacht>();
+  for (const f of flaechen) for (const { lage, analyse, mit, ohne, ...x } of verdachtAn(regeln, vorlagen, f.lagen, f.zeit, new Set(f.lagen.map((l) => l.id)))) {
+    const k = `${f.traeger}|${x.schadstoff}`, da = je.get(k), kosten = verdachtKosten({ lage, analyse, mit, ohne, ...x }, preis), mal = (n: number | null | undefined, plus = 0) => (n == null ? null : n * f.menge + plus);
+    if (da?.text === x.text) { da.menge += f.menge; da.analyse = kosten.analyse == null ? null : mal(kosten.analyse, da.analyse ?? 0); da.mehr = kosten.mehr && { von: mal(kosten.mehr.von, da.mehr?.von)!, bis: mal(kosten.mehr.bis, da.mehr?.bis)! }; }
+    else if (!da) je.set(k, { ...x, traeger: f.traeger, art: f.art, titel: f.titel, menge: f.menge, einheit: f.einheit, analyse: mal(kosten.analyse), mehr: kosten.mehr && { von: mal(kosten.mehr.von)!, bis: mal(kosten.mehr.bis)! }, befund: befunde.get(f.traeger)?.[x.schadstoff] ?? null });
+  }
+  return [...je.values()];
 }

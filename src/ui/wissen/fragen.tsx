@@ -1,13 +1,16 @@
 // Assistent, Schritt 4 „Rückfragen“ (Konzept: „gezielte Rückfragen … nur dort, wo fehlende Informationen einen wesentlichen Einfluss auf das Ergebnis haben“):
 // immer die eine Frage, die gerade am meisten bringt, mit den möglichen Antworten, ihrer Häufigkeit und dem, was jede bedeutet. „Weiß ich nicht“ ist immer
 // eine Antwort. Welche Frage dran ist und wann Schluss ist, rechnet module/gebaeudewissen/fragen.ts. Eine Antwort ist eine Aussage mit dem Beleg, der als
-// „Woher weißt du das?“ gewählt ist.
+// „Woher weißt du das?“ gewählt ist. Steht im Plan etwas zur Wand, das die Frage nicht eindeutig beantwortet („Mauerwerk“), steht es im Wortlaut dabei; die KI
+// darf dazu eine der Antworten vorschlagen – geklickt wird sie von einem Menschen (Entscheidung von Matthias, 24.12.2026).
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { euro0 } from '../../kern/werttext';
 import type { Wert } from '../../module/gebaeudewissen/aussagen';
 import { GRENZE, massVon, rangliste, uebergangen, zuFragen, type Rangfrage } from '../../module/gebaeudewissen/fragen';
 import { EINHEIT, NAME, wertText } from '../../module/gebaeudewissen/namen';
+import { WAND_IM_PLAN } from '../../module/gebaeudewissen/planwand';
 import type { Durchstich, Zweck } from '../../module/gebaeudewissen/wand';
+import { kiAn, kiFragenJson } from '../baukasten/ki';
 import { belegWaehlen } from '../gebaeudeeingabe';
 import type { WissenRechnung } from './rechnung';
 
@@ -29,18 +32,32 @@ export function Rueckfragen({ w, e }: { w: WissenRechnung; e: () => Durchstich }
   const offen = createMemo(() => zuFragen(rang(), e().offen, uebersprungen())), jetzt = () => offen()[0];
   const weg = createMemo(() => uebergangen(e().offen, uebersprungen())), spaeter = createMemo(() => rang().filter((f) => weg().has(f.name) && f.anteil >= GRENZE)), wenig = createMemo(() => rang().filter((f) => f.anteil < GRENZE && !offen().includes(f)));
   const klaert = (f: Rangfrage) => f.je.filter((x) => x.anteil >= 0.005).map((x) => `${zahl(x.anteil * 100)} % der Unsicherheit ${MASS[x.mass].bei}`).join(' und ');
+  // was im Plan dazu steht – und was die KI daraus liest (nur ein Vorschlag: Er hebt eine Antwort hervor)
+  const imPlan = (f: Rangfrage) => (WAND_IM_PLAN.includes(f.eigenschaft) ? w.aussagen()?.wandImPlan ?? [] : []);
+  const [vorschlag, setVorschlag] = createSignal<{ frage: string; wert: Wert | null; text: string } | null>(null), [fragt, setFragt] = createSignal(false);
+  const deuten = async (f: Rangfrage) => {
+    setFragt(true);
+    const m = f.moeglich.slice(0, 10), j = await kiFragenJson<{ nr?: unknown; p?: unknown; grund?: unknown }>('material_deuten', [`Frage: ${FRAGE[f.eigenschaft] ?? NAME[f.eigenschaft] ?? f.eigenschaft}`, `Baujahr: ${w.baujahr()}`, 'Im Plan steht:', ...imPlan(f).map((x) => `- ${x.text}`), 'Mögliche Antworten:', ...m.map((x, i) => `${i + 1}: ${wertText(f.eigenschaft, x.wert)}`)].join('\n'), { projekt: projekt() });
+    setFragt(false); if (!j) return;
+    const x = m[Number(j.nr) - 1], grund = String(j.grund ?? '').slice(0, 200);
+    setVorschlag({ frage: f.name, wert: x?.wert ?? null, text: x ? `${wertText(f.eigenschaft, x.wert)} (${zahl(Math.min(1, Math.max(0, Number(j.p) || 0)) * 100)} %)${grund ? ` – ${grund}` : ''}` : `Dazu sagt der Plan nichts${grund ? ` – ${grund}` : ''}` });
+  };
+  const dazu = (f: Rangfrage) => { const v = vorschlag(); return v?.frage === f.name ? v : null; };
   const antworten = (f: Rangfrage, wert: Wert) => vorOrt(f.eigenschaft, `${NAME[f.eigenschaft] ?? f.eigenschaft} setzen`, typeof wert === 'number' ? EINHEIT[f.eigenschaft] ?? '' : undefined)(wert as string | number);
   const weissNicht = (f: Rangfrage) => setUebersprungen((s) => new Set([...s, f.name]));
   const zeile = (f: Rangfrage) => <p class="gw-zeile"><b>{NAME[f.eigenschaft] ?? f.eigenschaft}</b> <span class="klein-text">{klaert(f) ? `klärt ${klaert(f)}` : 'davon hängt ab, was danach gefragt wird'}</span></p>;
   // was jemand gesagt hat oder festgestellt ist – mit seinem Beleg, ohne die Annahmen der Bibliotheken
-  const gesagt = createMemo(() => gespeichert().filter((z) => z.werte.zustand === 'bestand').map((z) => { const b = belege().get(String(z.werte.beleg ?? '')), eig = String(z.werte.eigenschaft); return { eig, text: wertText(eig, (z.werte.zahl != null ? Number(z.werte.zahl) : String(z.werte.wort ?? ''))), stufe: b?.stufe ?? 'D', quelle: b?.quelle ?? '' }; }));
+  const gesagt = createMemo(() => gespeichert().filter((z) => z.werte.zustand === 'bestand').map((z) => { const b = belege().get(String(z.werte.beleg ?? '')), eig = String(z.werte.eigenschaft); return { eig, text: wertText(eig, (z.werte.zahl != null ? Number(z.werte.zahl) : String(z.werte.wort ?? ''))), stufe: b?.stufe ?? 'D', quelle: b?.quelle ?? '' }; }).concat(w.planSagt().map((x) => ({ eig: x.eigenschaft, text: wertText(x.eigenschaft, x.wert), stufe: x.stufe, quelle: x.quelle }))));
   return <>
     <Show when={jetzt()} keyed fallback={<section class="gw-kasten"><h4>Keine Rückfrage mehr, die sich lohnt</h4>
       <p class="still-text">{rang().some((f) => f.anteil > 0) || spaeter().length ? `Was noch offen ist, klärt jeweils weniger als ${zahl(GRENZE * 100)} % der Unsicherheit${spaeter().length ? ' – oder du weißt es nicht' : ''}.` : massVon(zwecke()).every((m) => m !== 'waerme') ? 'Noch ist nichts geplant – ohne Ziel kostet es nichts, und keine Angabe ändert etwas. Ein Ziel steht in Schritt 3.' : 'Alles, was für dieses Ergebnis zählt, ist gesagt.'} Genauer wird es jetzt am ehesten mit einem Plan: Er ersetzt die geschätzten Flächen.</p></section>}>{(f) =>
       <section class="gw-kasten as-frage" aria-label="Rückfrage">
         <p class="still-text klein-text as-frage-kopf">{offen().some((x) => x.anteil > f.anteil) ? 'Zuerst das – daran hängen die nächsten Fragen' : 'Bringt gerade am meisten'}{offen().length > 1 ? ` · danach noch ${offen().length - 1}` : ''}</p>
         <h4>{FRAGE[f.eigenschaft] ?? `${NAME[f.eigenschaft] ?? f.eigenschaft}?`}</h4>
-        <div class="as-antworten"><For each={f.moeglich.slice(0, 10)}>{(m) => <button type="button" class="as-antwort" onClick={() => antworten(f, m.wert)}>
+        <Show when={imPlan(f).length}><p class="gw-zeile klein-text as-im-plan">Im Plan steht: <For each={imPlan(f).slice(0, 3)}>{(x, i) => <>{i() ? '; ' : ''}<b>{x.text}</b> <span class="still-text">({x.waende.slice(0, 3).join(', ')}{x.waende.length > 3 ? ` und ${x.waende.length - 3} weitere` : ''})</span></>}</For>
+          {' '}<Show when={kiAn(projekt())}><button type="button" class="knopf klein" disabled={fragt()} onClick={() => void deuten(f)}>{fragt() ? 'Die KI liest …' : '✨ Was ist gemeint?'}</button></Show></p></Show>
+        <Show when={dazu(f)}>{(v) => <p class="gw-zeile klein-text" role="status">Vorschlag der KI: {v().text}{v().wert != null ? ' – gilt erst, wenn du die Antwort anklickst.' : ''}</p>}</Show>
+        <div class="as-antworten"><For each={f.moeglich.slice(0, 10)}>{(m) => <button type="button" class="as-antwort" classList={{ vorgeschlagen: dazu(f)?.wert === m.wert }} onClick={() => antworten(f, m.wert)}>
           <b>{wertText(f.eigenschaft, m.wert)}</b><span>{zahl(m.gewicht * 100)} %</span><small>{f.je.flatMap((x) => { const y = x.anteil >= 0.005 ? x.folgen.find((z) => z.wert === m.wert) : undefined; return y ? [`→ ${MASS[x.mass].folge(y.mittel)}`] : []; }).join(' · ')}</small></button>}</For>
           <button type="button" class="as-antwort still" onClick={() => weissNicht(f)}><b>weiß ich nicht</b><small>bleibt offen, gerechnet wird mit allen Möglichkeiten</small></button></div>
         <p class="gw-zeile klein-text">Woher weißt du das? <span class={`belegstufe stufe-${beleg().stufe.toLowerCase()}`}>{beleg().stufe}</span> {beleg().quelle} <button type="button" class="verweis-knopf" onClick={() => belegWaehlen(projekt())}>ändern</button></p>

@@ -15,6 +15,7 @@ import { RAUMBUCH, RAUMFLAECHEN, raumbuchBauteile, wechselVon } from '../module/
 import { teileLesen, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { ABBRUCH, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { VORLAGEN_ABBRUCH, abbruchVon } from '../module/gebaeudewissen/abbruch';
+import { befundAn, befundeJeTraeger, schadstoffregelnAus } from '../module/gebaeudewissen/schadstoffe';
 import { VORLAGEN_RUECKBAU_RAUM, inFolge, raumleistungen, schichtEigenschaftLesen, schichtwahlen, type Leistungsschicht } from '../module/gebaeudewissen/raumvergleich';
 import { GIBT_ES, aussagenAusZeilen, belegeAusZeilen, schwaechster, type Stufe } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen } from '../module/gebaeudewissen/darstellung';
@@ -107,6 +108,14 @@ async function leistungenNachfuehren(c: Pick<PoolClient, 'query'>, version: stri
 }
 const rueckbauVorlagen = async (c: Pick<PoolClient, 'query'>, codes: string[]) => (await c.query("select werte from kern_nachschlag where name = 'bauteilvorlage' and werte->>'code' = any($1::text[]) order by reihe", [codes])).rows.map((r: { werte: Werte }) => ({ ...vorlageLesen(r.werte.aufbau), code: String(r.werte.code) }));
 
+/** Festgestellte Schadstoffe an den heutigen Aufbauten (und an Bauteilen ohne Aufbau) einer Version: Der Rückbau nimmt dafür die Variante der Vorlage. */
+async function befundFragen(c: Pick<PoolClient, 'query'>, version: string): Promise<(traeger: string) => ReturnType<typeof befundAn> | undefined> {
+  const zeilen = (await c.query("select a.* from o_angabe a join o_beleg b on b.id = a.beleg where a.version = $1 and not a.geloescht and a.traeger_art in ('aufbau', 'bauteil') and a.eigenschaft like 'schadstoff\\_%' order by b.stufe, a.id", [version])).rows as Werte[];
+  if (!zeilen.length) return () => undefined;
+  const je = befundeJeTraeger(zeilen.map((werte) => ({ werte }))), regeln = schadstoffregelnAus((await c.query("select werte from kern_nachschlag where name = 'bestandsaufbau' and werte->>'bauteil' = 'Schadstoff'")).rows.map((r: { werte: Werte }) => r.werte));
+  return (traeger) => (je.has(traeger) ? befundAn(regeln, je.get(traeger)) : undefined);
+}
+
 /** Die Leistungen aus dem Vergleich von Bestand und Planung der Raumflächen (raumvergleich.ts): je Wechsel und Maßnahme eine zum Zurückbauen und eine
  *  zum Herstellen. */
 async function raumleistungenNachfuehren(c: Pick<PoolClient, 'query'>, version: string, projekt: string | null, raeume: Parameters<typeof raumleistungen>[0], zeileId: (kennung: string) => string | null, stufen: Map<string, Stufe>): ReturnType<typeof leistungenNachfuehren> {
@@ -119,7 +128,7 @@ async function raumleistungenNachfuehren(c: Pick<PoolClient, 'query'>, version: 
   const aufbauten = new Map((await lies('select id, name, teile from o_aufbau where id = any($1)', [kennungen(wechsel)])).map((z) => [z.id, z]));
   const schichten = await lies('select id, aufbau, material, dicke, reihe, teile from o_aufbau_schicht where aufbau = any($1) and not geloescht order by reihe, id', [ersetzt]);
   const massnahmen = inFolge((await lies("select * from o_massnahme where version = $1 and not geloescht and coalesce(nullif(nach, ''), 'ziel') = 'ziel'", [version])).map(alsZeile));
-  const soll = raumleistungen(raeume, (id) => { const a = aufbauten.get(id); return a && { name: String(a.name ?? ''), fest: teileLesen(a.teile), schichten: schichten.filter((s) => s.aufbau === id).map(alsZeile) }; }, await rueckbauVorlagen(c, VORLAGEN_RUECKBAU_RAUM), massnahmen);
+  const soll = raumleistungen(raeume, (id) => { const a = aufbauten.get(id); return a && { name: String(a.name ?? ''), fest: teileLesen(a.teile), schichten: schichten.filter((s) => s.aufbau === id).map(alsZeile) }; }, await rueckbauVorlagen(c, VORLAGEN_RUECKBAU_RAUM), massnahmen, await befundFragen(c, version));
   return leistungenNachfuehren(c, version, projekt, RAUMBUCH, soll.map((x) => ({ kennung: x.kennung, kg: x.kg, beleg: schwaechster(x.belege, (b) => stufen.get(b)), aufbau: x.ganz, ...(x.schichten.length ? { eigen: { kennung: x.kennung, name: x.name, einheit: 'm2', schichten: x.schichten } } : {}),
     werte: { name: x.name, art: x.art, menge: x.menge, einheit: 'm2', rechenweg: x.rechenweg, bauteil: zeileId(x.an), raeume: x.raeume.join(','), raum: x.raeume.length === 1 ? x.raeume[0]! : null } })));
 }
@@ -136,9 +145,9 @@ export async function abbruchNachfuehren(c: Pick<PoolClient, 'query'>, version: 
   const bauteile = alle.filter((b) => !ersetzt.has(b.id) && !/^39/.test(aufbauten.get(String(b.aufbau ?? '')) ?? ''));
   const projekt = (bauteile[0]?.projekt ?? null) as string | null;
   const schichten = bauteile.length ? await lies('select id, aufbau, material, dicke, reihe, teile from o_aufbau_schicht where aufbau = any($1) and not geloescht order by reihe, id', [bauteile.map((b) => b.aufbau).filter(Boolean)]) : [];
-  const vorlagen = bauteile.length ? await rueckbauVorlagen(c, VORLAGEN_ABBRUCH) : [];
+  const vorlagen = bauteile.length ? await rueckbauVorlagen(c, VORLAGEN_ABBRUCH) : [], befund = await befundFragen(c, version);
   const l = await leistungenNachfuehren(c, version, projekt, ABBRUCH, bauteile.map((b): SollLeistung => {
-    const eigen = abbruchVon(b, schichten.filter((s) => s.aufbau === b.aufbau).map((s) => ({ id: s.id, werte: s })), vorlagen), einheit = String(b.einheit || 'm2');
+    const eigen = abbruchVon(b, schichten.filter((s) => s.aufbau === b.aufbau).map((s) => ({ id: s.id, werte: s })), vorlagen, befund(String(b.aufbau || b.id))), einheit = String(b.einheit || 'm2');
     // derselbe Rückbau an mehreren Bauteilen (zehn gleiche Türen) ist ein Aufbau – im LV eine Position mit der Summe der Mengen
     const gleich = createHash('sha1').update(JSON.stringify([einheit, eigen])).digest('hex').slice(0, 16);
     return { kennung: ABBRUCH + b.id, kg: '394', beleg: belegeJeFeld(b).menge ?? null, aufbau: null, eigen: { kennung: ABBRUCH + gleich, name: eigen[0]?.text ?? 'Rückbau', einheit, schichten: eigen },
@@ -201,7 +210,10 @@ export function gebaeudemodellRegelnAnmelden(): void {
     },
   });
   regelAnmelden('angabe', 'raumbuch', { amEnde: (_b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) };
-    return w.traeger_art === 'raum' && schichtEigenschaftLesen(String(w.eigenschaft ?? '')) && w.version ? raumbuchArbeit(w.version) : null; } });
+    return ((w.traeger_art === 'raum' && schichtEigenschaftLesen(String(w.eigenschaft ?? ''))) || istBefund(w)) && w.version ? raumbuchArbeit(w.version) : null; } });
+  // … ein Befund zu einem Schadstoff ändert auch den Rückbau der Bauteile, die entfallen
+  const istBefund = (w: Record<string, unknown>) => (w.traeger_art === 'aufbau' || w.traeger_art === 'bauteil') && String(w.eigenschaft ?? '').startsWith('schadstoff_');
+  regelAnmelden('angabe', 'abbruch', { amEnde: (_b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) }; return istBefund(w) && w.version ? abbruchArbeit(w.version) : null; } });
   // Raumbuch: ändert sich an einem Raum, was die Bauteile aus dem Raumbuch bestimmt (oder der Name eines Aufbaus), werden sie nachgeführt
   regelAnmelden('raum', 'raumbuch', {
     async nach(c, b, vorher, werte) {

@@ -4062,7 +4062,7 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .as-frage h4 { font-size: calc(18 * var(--px)); } .as-frage-kopf { margin: 0 0 calc(4 * var(--px)); }
 .as-antworten { display: grid; gap: calc(6 * var(--px)); margin: calc(10 * var(--px)) 0; }
 .as-antwort { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 calc(10 * var(--px)); text-align: left; padding: calc(8 * var(--px)) calc(12 * var(--px)); border: 1px solid var(--wahl-rand); border-radius: var(--wahl-rund); background: var(--wahl-hg); color: var(--wahl-text); font: inherit; cursor: pointer; }
-.as-antwort:hover { border-color: var(--wahl-aktiv-rand); } .as-antwort small { grid-column: 1 / -1; color: var(--text-still); font-size: calc(12 * var(--px)); } .as-antwort.still { border-style: dashed; }
+.as-antwort:hover, .as-antwort.vorgeschlagen { border-color: var(--wahl-aktiv-rand); } .as-antwort.vorgeschlagen { border-width: 2px; } .as-antwort small { grid-column: 1 / -1; color: var(--text-still); font-size: calc(12 * var(--px)); } .as-antwort.still { border-style: dashed; }
 .as-weitere > summary { cursor: pointer; margin: calc(10 * var(--px)) 0; }
 .beleg-wahl { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
 .beleg-karte { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--rand); border-radius: 8px; background: var(--flaeche); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
@@ -4106,7 +4106,7 @@ button.belegstufe:hover { filter: brightness(1.15); }
 
 /* Gebäudemodell, Ansicht „Nach Raum“: je Raum ein Abschnitt mit Kopf (klappbar) und den Zeilen, die zu ihm gehören */
 .nachraum { padding: calc(8 * var(--px)); display: flex; flex-direction: column; gap: calc(10 * var(--px)); overflow: auto; height: 100%; }
-.nr-raum { border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--flaeche); overflow: hidden; }
+.nr-raum { flex: none; border: 1px solid var(--rand); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--flaeche); overflow: hidden; }
 .nr-raum.gewaehlt { border-color: var(--akzent); box-shadow: 0 0 0 1px var(--akzent); }
 .nr-kopf { display: flex; align-items: center; gap: calc(8 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); cursor: pointer; background: var(--still-hell); }
 .nr-raumname { border: 0; background: transparent; font: inherit; font-weight: 700; font-size: calc(15 * var(--px)); cursor: pointer; padding: 0; color: inherit; }

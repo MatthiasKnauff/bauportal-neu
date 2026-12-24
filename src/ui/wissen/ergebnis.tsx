@@ -11,7 +11,7 @@ import { KOLONNE, VORLAGE_DACHSCHRAEGE, VORLAGE_DAEMMUNG_AB, VORLAGE_FENSTER, VO
 import { getroffen } from '../../module/gebaeudewissen/pruefung';
 import { GUENSTIGSTES, PREIS_QUELLE } from '../../module/gebaeudewissen/preisstreuung';
 
-import { Wahl } from '../fensterbau';
+import { BEFUND_BELEG, SchadstoffKasten, Verdachtzeile } from '../schadstoffe';
 import { EINHEIT, NAME, WERT, nameDer, wertText } from '../../module/gebaeudewissen/namen';
 import { QUELLE_FLAECHEN } from '../../module/gebaeudewissen/flaechen';
 import type { Durchstich } from '../../module/gebaeudewissen/wand';
@@ -116,17 +116,8 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
                 </Switch>
               </Show>
             </section>)}</For>
-          <Show when={verdacht().length}>
-            <section class="gw-kasten"><h4>Schadstoffe beim Rückbau <span class="still-text klein-text">steht neben den Kosten, nicht darin – bis ein Befund da ist</span></h4>
-              <For each={verdacht()}>{(x) => <>
-                <p class="gw-zeile"><b>{BEFUNDTEILE[x.teil]}: {SCHADSTOFFE[x.schadstoff]}</b> {x.befund === true ? 'nachgewiesen' : x.befund === false ? 'ausgeräumt' : x.regel ? 'war damals die Regel' : 'ist möglich'} <span class="still-text klein-text">in: {x.text}{x.falls ? `, falls sie aus ${WERT[x.falls] ?? x.falls} ist` : ''}. {x.grund}. Quelle: {x.quelle}</span>
-                  <Show when={x.befund !== false}><br /><span class="klein-text">{x.befund === null && x.analyse != null ? `Analyse rund ${euro0(x.analyse)}. ` : ''}{!x.mehr ? 'Für den Rückbau mit diesem Schadstoff hat der Baukasten keine Position – was er mehr kostet, ist offen.'
-                    : x.befund ? `Der Rückbau ist damit gerechnet: In den Kosten stecken dafür ${euro0(x.mehr.von)} bis ${euro0(x.mehr.bis)} mehr.` : `Bestätigt sie ihn, kostet der Rückbau ${euro0(x.mehr.von)} bis ${euro0(x.mehr.bis)} mehr.`}</span></Show></p>
-                <Wahl titel="Befund" werte={[['', 'offen'], ['ja', 'nachgewiesen'], ['nein', 'ausgeräumt']]} wert={x.befund === null ? '' : x.befund ? 'ja' : 'nein'}
-                  onWert={(w) => setze(befundEigenschaft(x.teil, x.schadstoff), w, { stufe: 'A', methode: 'gemessen', quelle: 'Probe mit Laborbefund', titel: `Befund ${SCHADSTOFFE[x.schadstoff]} setzen` })} />
-              </>}</For>
-              <p class="still-text klein-text">Aus dem Baujahr folgt nur der Verdacht; ob der Schadstoff da ist, sagt die Probe. Eine Häufigkeit dafür nennt keine der gelesenen Quellen, deshalb steht er nicht in der Spanne der Kosten. Geprüft wird nur, was an Außenwand, Dach und Kellerdecke zurückgebaut wird – nicht die Räume, die Technik und was sonst im Haus sein kann.</p>
-            </section></Show>
+          <Show when={verdacht().length}><SchadstoffKasten geprueft="Geprüft wird nur, was an Außenwand, Dach und Kellerdecke zurückgebaut wird – was in den Räumen zurückgebaut wird, steht in „Maßnahmen“; die Technik und was sonst im Haus sein kann, prüft niemand."
+            zeilen={<For each={verdacht()}>{(x) => <Verdachtzeile titel={BEFUNDTEILE[x.teil]} x={x} onBefund={(w) => setze(befundEigenschaft(x.teil, x.schadstoff), w, { ...BEFUND_BELEG, titel: `Befund ${SCHADSTOFFE[x.schadstoff]} setzen` })} />}</For>} /></Show>
           <Show when={dachwege()}>{(wege) => (
             <section class="gw-kasten"><h4>Dach dämmen – die beiden Wege im Vergleich <span class="still-text klein-text">Mehrkosten gegenüber „Dach bleibt"</span></h4>
               <For each={wege()}>{(w) => <p class="gw-zeile"><b>{w.titel}</b>: rund {euro0(w.mehr)} <span class="klein-text">({euro0(w.von)} bis {euro0(w.bis)}) · U-Wert danach {spanne(w.u, (n) => zahl(n, 2))} W/m²K · {zahl(Math.ceil(w.tage))} Arbeitstage</span> {dachWahl() && (w.wie === 'aussen') === (dachWahl() === 'aussen') ? <b class="gw-gut klein-text">gewählt</b>
