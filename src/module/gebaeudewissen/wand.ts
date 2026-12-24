@@ -21,11 +21,12 @@ import { wandText } from './generator';
 import { dach, type Dachform } from './dach';
 import { dachRegeln, type Dachweg } from './dachbau';
 import { ANLAGEN, anlagenRegeln, istAnlage, type Anlage, type Heizweg } from './technik';
+import { neuEigenschaft, neuName, neuRegeln, type Neubaustueck, type Neuelement, type Neuvorlage } from './neubau';
 import { untenRegeln, type Kellerweg } from './unten';
 import { alsOffen, bandAus, falte, loese, mittelwert, varianten, varianz, varianzNach, verdichte, type Band, type Moeglich, type OffeneEigenschaft, type Rueckfrage, type Variante, type Verteilung } from './varianten';
 export type { Wandlage } from './bestand';
 
-export interface Element { id: string; art: 'huelle' | 'aussenwand' | 'dachwand' | 'decke_oben' | 'dach' | 'fenster' | 'kellerdecke' | 'boden' | Anlage; teilVon?: string; /** Photovoltaik: Das Haus hat ein Flachdach */ flachdach?: boolean; /** Fenster: die Wand, in der sie sitzen */ an?: string; /** das Geschoss, zu dem es gehört (0 = Erdgeschoss, −1 = Keller) */ ebene?: number; name: string; /** Dach: heute unbeheizt, das Dachgeschoss wird ausgebaut */ kalt?: boolean }   // dachwand: die Wand des Dachgeschosses – Giebel und Drempel aus der Dachgeometrie
+export interface Element { id: string; art: 'huelle' | 'aussenwand' | 'dachwand' | 'decke_oben' | 'dach' | 'fenster' | 'kellerdecke' | 'boden' | 'neu' | Anlage; teilVon?: string; /** Neubau: ein Teil des Hauses mit den Wegen, ihn zu bauen (neubau.ts) */ neu?: Neuelement; /** Photovoltaik: Das Haus hat ein Flachdach */ flachdach?: boolean; /** Fenster: die Wand, in der sie sitzen */ an?: string; /** das Geschoss, zu dem es gehört (0 = Erdgeschoss, −1 = Keller) */ ebene?: number; name: string; /** Dach: heute unbeheizt, das Dachgeschoss wird ausgebaut */ kalt?: boolean }   // dachwand: die Wand des Dachgeschosses – Giebel und Drempel aus der Dachgeometrie
 export interface Preis { code: string; kurz: string; einheit: string; /** Wärmeleitfähigkeit aus dem Wortlaut der Position („WLS 032“), W/(m·K) */ lambda?: number; von: number; mittel: number; bis: number; jeTag?: number /* Menge je Arbeitstag – für Positionen, die ihr eigener Arbeitsschritt sind */ }
 /** Steildach dämmen – was nicht aus einer Vorlage kommt; regelt dachbau.ts. */
 export interface DachKatalog {
@@ -40,7 +41,7 @@ export interface Katalog {
   markt?: Preisstreuung;
   preis: (code: string) => Preis | null;               // Position der Baudaten nach ihrer Nummer – null, wenn es sie dort nicht gibt
   /** Bauteilvorlagen des Katalogs: WDVS (Schichten Untergrund, Dämmung, Oberfläche, Brandschutz) und Rückbau WDVS/Fassade (Fassade, Entsorgung, Analytik) */
-  vorlagen: { wdvs: VorlageDaten; rueckbauFassade: VorlageDaten; /** „Fenstertausch Bestand“ und „Fenster ausbauen“ */ fenstertausch?: VorlageDaten; fensterausbau?: VorlageDaten; /** „Dachausbau Schräge kompakt“ */ dachschraege?: VorlageDaten; /** „Kellerdeckendämmung“ und „Dämmung ausbauen“ */ kellerdecke?: VorlageDaten; daemmungRueckbau?: VorlageDaten; /** „Rückbau Dachaufbau“ – für die alte Dämmung zwischen den Sparren, wenn ein Schadstoff darin ist */ dachRueckbau?: VorlageDaten; } & /** je Anlage, was neu kommen kann (technik.ts) */ Partial<Record<Anlage, Record<string, VorlageDaten>>>;
+  vorlagen: { wdvs: VorlageDaten; rueckbauFassade: VorlageDaten; /** die Vorlagen, aus denen ein Neubau entsteht, nach Nummer */ neubau?: Record<string, Neuvorlage>; /** „Fenstertausch Bestand“ und „Fenster ausbauen“ */ fenstertausch?: VorlageDaten; fensterausbau?: VorlageDaten; /** „Dachausbau Schräge kompakt“ */ dachschraege?: VorlageDaten; /** „Kellerdeckendämmung“ und „Dämmung ausbauen“ */ kellerdecke?: VorlageDaten; daemmungRueckbau?: VorlageDaten; /** „Rückbau Dachaufbau“ – für die alte Dämmung zwischen den Sparren, wenn ein Schadstoff darin ist */ dachRueckbau?: VorlageDaten; } & /** je Anlage, was neu kommen kann (technik.ts) */ Partial<Record<Anlage, Record<string, VorlageDaten>>>;
   /** Wie gebaut wurde: je Bauart der Außenwand ihre Schichten aus dem Katalog „Bestandsaufbauten nach Baualter“, für die Bauzeit des Hauses gelesen (bestandLesen). */
   bestand: Bestandsbibliothek;
   /** Wann in einer Schicht ein Schadstoff stecken kann, und was dazu festgestellt ist (schadstoffe.ts): Erst ein Befund ändert den Rückbau. */
@@ -53,7 +54,7 @@ export interface Katalog {
   leistungen: { geruestAuf: Leistung; rueckbau: Leistung; wdvs: Leistung; fensterbank: Leistung; geruestAb: Leistung; deckendaemmung?: Leistung };
   bedingungen: string[];                               // was an keinem Bauteil hängt (allgemeine und gewerkspezifische Bedingungen, Arbeiten nach Aufwand)
 }
-export interface Teilelement { element: string; art: 'rueckbau' | 'daemmung' | 'geruest' | 'fensterbank' | 'decke' | 'dach' | 'fenster' | 'keller' | Anlage | 'fang' /* Dachfanggerüst: Gerüst, keine Schicht des Dachs */; menge: number; einheit: string; preis: Preis; leit?: boolean /* ihre Menge ist die Menge des Arbeitsschritts */ }
+export interface Teilelement { element: string; art: 'rueckbau' | 'daemmung' | 'geruest' | 'fensterbank' | 'decke' | 'dach' | 'fenster' | 'keller' | 'neu' | Anlage | 'fang' /* Dachfanggerüst: Gerüst, keine Schicht des Dachs */; menge: number; einheit: string; preis: Preis; leit?: boolean /* ihre Menge ist die Menge des Arbeitsschritts */; /** Neubau: der Teil des Hauses – er ist der Arbeitsschritt */ schritt?: string }
 export interface Schritt { name: string; menge: number; tage: number }
 /** Eine Leistung je m² Wand: Position mit Preis und Menge je m² (Faktor der Vorlage). */
 interface JeM2 { art: 'daemmung' | 'rueckbau'; faktor: number; preis: Preis; leit?: boolean }
@@ -280,6 +281,8 @@ function massnahme(teile: Teilelement[], k: Katalog): Schritt[] {
     ...(dk > 0 && l.deckendaemmung ? [schritt(l.deckendaemmung, dk)] : []),
     ...(teile.some((t) => t.art === 'fenster') ? [{ name: 'Fenster tauschen', menge: summe('fenster'), tage: teile.filter((t) => t.art === 'fenster' && t.preis.jeTag).reduce((s, t) => s + t.menge / t.preis.jeTag!, 0) }] : []),
     ...(Object.keys(ANLAGEN) as Anlage[]).flatMap((a): Schritt[] => { const an = teile.filter((t) => t.art === a); return an.length ? [{ name: a === 'heizung' ? 'Heizung tauschen' : `${ANLAGEN[a].name} einbauen`, menge: 1, tage: an.reduce((s, t) => s + (t.preis.jeTag ? t.menge / t.preis.jeTag : 0), 0) }] : []; }),
+    // im Neubau ist jeder Teil des Hauses ein Schritt
+    ...[...new Set(teile.flatMap((t) => t.schritt ?? []))].map((name): Schritt => ({ name, menge: 1, tage: teile.reduce((s, t) => s + (t.schritt === name && t.preis.jeTag ? t.menge / t.preis.jeTag : 0), 0) })),
     // am Dach und an der Kellerdecke ist jede Position ihr eigener Schritt, in der Reihenfolge des Verfahrens
     ...teile.filter((t) => (t.art === 'dach' || t.art === 'fang' || t.art === 'keller') && t.preis.jeTag).map((t): Schritt => ({ name: t.preis.kurz, menge: t.menge, tage: t.menge / t.preis.jeTag! })),
   ];
@@ -321,12 +324,13 @@ export interface Durchstich {
   folgen: (aussage: string) => string[];
 }
 
-type Bereichsart = 'wand' | 'decke' | 'dach' | 'fenster' | 'unten' | Anlage;
+type Bereichsart = 'wand' | 'decke' | 'dach' | 'fenster' | 'unten' | 'neu' | Anlage;
 const jeAnlage = <T>(wert: (a: Anlage) => T): Record<Anlage, T> => Object.fromEntries((Object.keys(ANLAGEN) as Anlage[]).map((a) => [a, wert(a)])) as Record<Anlage, T>;
 /** Ein plausibler Zustand eines Bereichs, durchgerechnet. Die Teilelemente und der Schichtvergleich stehen nur am gewichtigsten Zustand –
  *  nur er wird als Gebäude gezeigt; für die Spannen zählen Kosten, Dauer, Fläche und U-Werte. */
 type Teil = { teile: Teilelement[]; kosten: { von: number; mittel: number; bis: number }; tage: number; flaeche: number; uBestand: number | null; uZiel: number | null; vergleich?: Bauteilvergleich; uAmtlich?: number; lagen?: Wandlage[] /* Außenwände: der Bestand Schicht für Schicht */;
   /** nur am gewichtigsten Zustand (Wände, Fenster, Dach): die Schichten heute und danach, was davon zurückgebaut wird, und die Flächen je Wand */
+  /** Neubau, nur am gewichtigsten Zustand: was der gewählte Weg baut */ stuecke?: Neubaustueck[];
   bild?: { lagen: Wandlage[]; ziel: Wandlage[]; rueckbau: Rueckbauschicht[]; waende: { element: string; flaeche: number; brutto: number }[] } };
 /** Rückbau einer Schicht des Bestands: welche Schicht, mit welcher Variante der Rückbau-Vorlage, und die Positionen je m² Bauteil. */
 export interface Rueckbauschicht { lage: string; text: string; variante: string; teile: Position[] }
@@ -340,16 +344,18 @@ export interface Eingang { eigenschaft: string; wert: Wert; beleg: string | null
 export interface Bauteilbild { element: string; art: Element['art']; name: string; flaeche: number; brutto?: number; uBestand: number | null; uZiel: number | null;
   /** beim Dach: der gewählte Weg (von innen, von außen, keine) – und ob es heute kalt ist (das Dachgeschoss wird ausgebaut) */
   verfahren?: Wert; kalt?: boolean;
+  /** Neubau: was der gezeigte Weg baut, welche Wege noch offen sind (keiner: entschieden, oder es gibt nur einen) und der Beleg der Aussage dazu */
+  neu?: { stuecke: Neubaustueck[]; offen: string[]; beleg: string | null; stufe?: Stufe };
   bestand?: Wandlage[]; ziel?: Wandlage[]; rueckbau?: Rueckbauschicht[]; teile: Teilelement[] }
 interface Gerechnet { zustaende: { v: Variante; t: Teil }[]; abgedeckt: number; ohne: number; ohnePreis: string[]; luecken: string[] }
 /** Merkt sich zwischen zwei Aufrufen des Durchstichs, was je Bereich (Außenwände, oberste Decke, Dach) gerechnet wurde. Ein Bereich wird nur
  *  neu gerechnet, wenn sich etwas geändert hat, woran er hängt: seine Elemente, die festen Werte und Entscheidungen, seine offenen
  *  Eigenschaften mit ihren Möglichkeiten – oder der Katalog. Eine Antwort zum Dach rechnet so nur das Dach neu (Grenze: 50 ms je Klick). */
 export interface Merker { katalog?: Katalog; bereiche: Map<string, { art: Bereichsart; r: Gerechnet }>; gerechnet: Record<Bereichsart, number> /* wie oft ein Bereich wirklich durchgerechnet wurde */ }
-export const merker = (): Merker => ({ bereiche: new Map(), gerechnet: { wand: 0, decke: 0, dach: 0, fenster: 0, unten: 0, ...jeAnlage(() => 0) } });
+export const merker = (): Merker => ({ bereiche: new Map(), gerechnet: { wand: 0, decke: 0, dach: 0, fenster: 0, unten: 0, neu: 0, ...jeAnlage(() => 0) } });
 /** Wie viele Stände je Bereich gemerkt bleiben: der jetzige und ein paar davor (Rückgängig, Hin und Her zwischen zwei Antworten); beim Dach
  *  dazu die Wege, die nebeneinander verglichen werden. */
-const GEMERKT: Record<Bereichsart, number> = { wand: 4, decke: 4, dach: 9, fenster: 4, unten: 4, ...jeAnlage(() => 4) };
+const GEMERKT: Record<Bereichsart, number> = { wand: 4, decke: 4, dach: 9, fenster: 4, unten: 4, neu: 80, ...jeAnlage(() => 4) };
 
 /** Alles zusammen: Geltung je Eigenschaft bestimmen, offene Eigenschaften sammeln, die plausiblen Gebäude durchrechnen. */
 export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog, wahl: Record<string, Wert> = {}, zweck: Zweck = 'kosten', grenze = 64, merk?: Merker): Durchstich {
@@ -360,7 +366,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   const allgemein = { ohnePreis: new Set<string>(), luecken: new Set<string>() }, nachNummer = k.preis;
   let sammler = allgemein;
   k = { ...k, preis: (code) => { const p = nachNummer(code); if (!p) sammler.ohnePreis.add(code); return p; }, luecke: (text) => { sammler.luecken.add(text); } };
-  const huelle = elemente.find((e) => e.art === 'huelle')!, waende = elemente.filter((e) => e.art === 'aussenwand' || e.art === 'dachwand'), decken = elemente.filter((e) => e.art === 'decke_oben'), daecher = elemente.filter((e) => e.art === 'dach'), unten = elemente.filter((e) => e.art === 'kellerdecke' || e.art === 'boden').slice(0, 1), kellerdecke = unten.some((e) => e.art === 'kellerdecke'), anlagen = elemente.filter((e): e is Element & { art: Anlage } => istAnlage(e.art));
+  const huelle = elemente.find((e) => e.art === 'huelle')!, waende = elemente.filter((e) => e.art === 'aussenwand' || e.art === 'dachwand'), decken = elemente.filter((e) => e.art === 'decke_oben'), daecher = elemente.filter((e) => e.art === 'dach'), unten = elemente.filter((e) => e.art === 'kellerdecke' || e.art === 'boden').slice(0, 1), kellerdecke = unten.some((e) => e.art === 'kellerdecke'), anlagen = elemente.filter((e): e is Element & { art: Anlage } => istAnlage(e.art)), neue = elemente.filter((e): e is Element & { neu: Neuelement } => !!e.neu);
   let offen: OffeneEigenschaft[] = [];
   const fest: Record<string, Wert> = {}, entscheidungen: OffeneEigenschaft[] = [], fehlt: string[] = [], stufen: Record<string, Stufe> = {}, quellen: Record<string, string> = {};
   /** Eine festgestellte Eigenschaft sagt etwas über die, an der ihre Möglichkeiten hängen: Bezug → Wert des Bezugs → Wahrscheinlichkeit des Festgestellten. */
@@ -396,6 +402,8 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   if (decken.length) nimm(huelle.id, 'ogd_daemmung_cm', 'ziel', `${huelle.id}.ziel_ogd_daemmung_cm`);
   if (kellerdecke) nimm(huelle.id, 'kellerdecke_daemmung', 'ziel', `${huelle.id}.ziel_kellerdecke_daemmung`);
   for (const e of anlagen) { for (const x of [e.art, `${e.art}_leistung`]) nimm(huelle.id, x, 'ziel', `${huelle.id}.ziel_${x}`); nimm(e.id, 'einheiten', 'bestand', `${e.id}.einheiten`); }
+  // Neubau: wie jeder Teil gebaut wird
+  for (const e of neue) nimm(huelle.id, neuEigenschaft(e.neu.teil.teil), 'ziel', neuName(huelle.id, e.neu.teil.teil));
   // Teile der Hülle, deren Fläche belegt ist (Plan, 3D-Gebäudemodell des Landes) – die Giebelwand braucht dann weder Dachform noch Drempel
   const hat = (id: string, e: string) => jeEigenschaft.has(`${id}\u0000${e}`), gemessen = (id: string) => hat(id, FLAECHE), wandMass = (id: string) => (gemessen(id) ? FLAECHE : hat(id, BRUTTO) ? BRUTTO : hat(id, GESCHOSSANTEIL) ? GESCHOSSANTEIL : null);
   for (const d of [...decken, ...unten]) for (const e of gemessen(d.id) ? [FLAECHE] : EIGEN_DECKE) nimm(d.id, e, 'bestand', `${d.id}.${e}`);
@@ -429,7 +437,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   const gefragt = offen.filter((o) => !bestimmt(o));
 
   const netz = new Netz<unknown>([...(waende.length ? huelleRegeln(huelle.id, k, waende.filter((w) => w.art !== 'dachwand').map((w) => w.id), waende.filter((w) => w.art === 'dachwand').map((w) => w.id)) : []), ...waende.flatMap((w) => wandRegeln(w.id, huelle.id, k, w.art === 'dachwand', wandMass(w.id), nachbarn, hat(w.id, IM_PLAN))),
-    ...(fenster.length ? fensterRegeln(huelle.id, k, fenster) : []), ...decken.slice(0, 1).flatMap((d) => deckeRegeln(d.id, huelle.id, k, gemessen(d.id))), ...daecher.slice(0, 1).flatMap((d) => dachRegeln(d.id, huelle.id, k, gemessen(d.id), d.kalt, hat(d.id, GEDECKT))), ...unten.flatMap((e) => untenRegeln(e, huelle.id, k, gemessen(e.id))), ...anlagen.flatMap((e) => anlagenRegeln(e, huelle.id, k))]);
+    ...(fenster.length ? fensterRegeln(huelle.id, k, fenster) : []), ...decken.slice(0, 1).flatMap((d) => deckeRegeln(d.id, huelle.id, k, gemessen(d.id))), ...daecher.slice(0, 1).flatMap((d) => dachRegeln(d.id, huelle.id, k, gemessen(d.id), d.kalt, hat(d.id, GEDECKT))), ...unten.flatMap((e) => untenRegeln(e, huelle.id, k, gemessen(e.id))), ...anlagen.flatMap((e) => anlagenRegeln(e, huelle.id, k)), ...neue.flatMap((e) => neuRegeln(e.id, e.neu, huelle.id, k))]);
   for (const [n, w] of Object.entries(fest)) netz.setze(n, w);
   // Offene Entscheidungen streuen nicht: gerechnet wird mit der ersten Möglichkeit, bis gewählt ist (die Wahl kommt über `wahl`)
   for (const e of entscheidungen) netz.setze(e.name, e.moeglich[0]!.wert);
@@ -446,19 +454,21 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     ...(fenster.length ? [{ art: 'fenster' as const, elemente: fenster, u: [`${huelle.id}.fenster_u_bestand`, `${huelle.id}.fenster_u_ziel`] as [string, string], flaeche: `${huelle.id}.fenster_m2`, teile: `${huelle.id}.fenster_teile` }] : []),
     ...unten.map((e) => ({ art: 'unten' as const, elemente: [e], u: [`${huelle.id}.unten_u_bestand`, `${huelle.id}.unten_u_ziel`] as [string, string], flaeche: `${e.id}.flaeche`, teile: `${e.id}.teile` })),
     ...anlagen.map((e) => ({ art: e.art, elemente: [e], u: [null, null] as [null, null], flaeche: `${e.id}.anzahl`, teile: `${e.id}.teile` })),
+    ...neue.map((e) => ({ art: 'neu' as const, elemente: [e], u: [null, null] as [null, null], flaeche: `${e.id}.anzahl`, teile: `${e.id}.teile` })),
   ];
   const offenNamen = new Set(offen.map((o) => o.name));
   const rechneBereich = (bereich: (typeof bereiche)[number]): Teil | null => {
     const ub = bereich.u[0] === null ? null : netz.lies(bereich.u[0]), uz = bereich.u[1] === null ? null : netz.lies(bereich.u[1]), flaeche = netz.lies(bereich.flaeche), t = netz.lies(bereich.teile);
     if ((typeof ub !== 'number' && bereich.u[0] !== null) || (typeof uz !== 'number' && bereich.u[1] !== null) || typeof flaeche !== 'number' || !Array.isArray(t)) return null;
     const teile = t as Teilelement[];
-    const lagen = bereich.art === 'decke' ? undefined : (netz.lies(`${huelle.id}.${bereich.art === 'wand' ? 'lagen' : `${bereich.art}_lagen`}`) as Wandlage[] | undefined);
+    const lagen = bereich.art === 'decke' || bereich.art === 'neu' ? undefined : (netz.lies(`${huelle.id}.${bereich.art === 'wand' ? 'lagen' : `${bereich.art}_lagen`}`) as Wandlage[] | undefined);
     return { teile, kosten: kostenVon(teile), tage: massnahme(teile, k).reduce((s, x) => s + x.tage, 0), flaeche, uBestand: ub as number | null, uZiel: uz as number | null, ...(lagen ? { lagen } : {}) };
   };
   /** Was nur am gewichtigsten Zustand gezeigt wird: bei den Wänden die Teilelemente je Wand, der Schichtvergleich und der amtliche Pauschalwert. */
   const einzeln = (bereich: (typeof bereiche)[number], v: Variante, eigen: OffeneEigenschaft[], t: Teil): void => {
     if (bereich.art === 'decke') return;
     for (const o of eigen) netz.setze(o.name, v.werte[o.name]);
+    if (bereich.art === 'neu') { t.stuecke = netz.lies(`${bereich.elemente[0]!.id}.weg`) as Neubaustueck[]; return; }
     if (bereich.art === 'unten' || istAnlage(bereich.art)) {
       const lagen = netz.lies(`${huelle.id}.${bereich.art}_lagen`) as Wandlage[] | undefined, w = netz.lies(`${huelle.id}.${bereich.art}_weg`) as Kellerweg | Heizweg | undefined;
       if (!lagen || !w) return;
@@ -505,7 +515,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     for (let i = 0; i < eigen.length; i++) for (const n of eigen[i]!.nach?.von ?? []) { const p = offen.find((o) => o.name === n); if (p && !eigen.includes(p)) eigen.push(p); }
     // Gemerkt? Der Schlüssel nennt alles, woran das Ergebnis des Bereichs hängt: seine Elemente, jeden festen Wert, auf den seine Ausgaben
     // zurückgehen, seine offenen Eigenschaften mit ihren Möglichkeiten (und die festen Bezüge, an denen diese hängen) und die Grenze.
-    const schluessel = merk ? JSON.stringify([bereich.art, k.befunde?.[bereich.art as Befundteil] ?? null, grenze, huelle.id, bereich.elemente.map((e) => [e.id, e.art, !!e.kalt]),
+    const schluessel = merk ? JSON.stringify([bereich.art, k.befunde?.[bereich.art as Befundteil] ?? null, grenze, huelle.id, bereich.elemente.map((e) => [e.id, e.art, !!e.kalt, e.neu?.schluessel ?? '']),
       [...blaetter].filter((n) => !offenNamen.has(n)).sort().map((n) => [n, gesetzt.get(n) ?? null]),
       eigen.map((o) => [o.name, o.moeglich, o.nach ?? null]), [...new Set(eigen.flatMap((o) => o.nach?.von ?? []))].map((n) => [n, fest[n] ?? null])]) : '';
     const gemerkt = merk?.bereiche.get(schluessel);
@@ -622,11 +632,13 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     const t = g.zustaende[0]!.t;
     const verfahren = g.bereich.art === 'dach' ? gesetzt.get(`${huelle.id}.ziel_dach_verfahren`) : undefined;
     if (g.bereich.art === 'decke') return g.bereich.elemente.map((e) => ({ element: e.id, art: e.art, name: e.name, flaeche: t.flaeche, uBestand: t.uBestand, uZiel: t.uZiel, teile: t.teile.filter((x) => x.element === e.id) }));
+    if (g.bereich.art === 'neu') { const e = g.bereich.elemente[0]!, n = e.neu!, name = neuName(huelle.id, n.teil.teil), w = g.zustaende[0]!.v.werte[name] ?? fest[name], frei = offen.some((o) => o.name === name), a = w === undefined ? undefined : woraus.get(name)?.(w);
+      return [{ element: e.id, art: e.art, name: e.name, flaeche: 1, uBestand: null, uZiel: null, neu: { stuecke: t.stuecke ?? [], offen: frei ? n.titel : [], beleg: a?.beleg ?? null, stufe: a?.stufe }, teile: t.teile }]; }
     return g.bereich.elemente.map((e) => { const w = t.bild?.waende.find((x) => x.element === e.id); return { element: e.id, art: e.art, name: e.name, flaeche: w?.flaeche ?? 0, ...(e.kalt ? { kalt: true } : {}), ...(verfahren !== undefined ? { verfahren } : {}), ...(w ? { brutto: w.brutto } : {}), uBestand: t.uBestand, uZiel: t.uZiel,
       ...(t.bild ? { bestand: t.bild.lagen, ziel: t.bild.ziel, rueckbau: t.bild.rueckbau } : {}), teile: t.teile.filter((x) => x.element === e.id) }; });
   }));
   let bilder: Bauteilbild[] | undefined;
-  const bestandswissen = (art: Exclude<Bereichsart, 'decke'>): Bestandswissen | null => {
+  const bestandswissen = (art: Exclude<Bereichsart, 'decke' | 'neu'>): Bestandswissen | null => {
     const g = gruppen.find((x) => x.bereich.art === art), z0 = g?.zustaende[0];
     if (!rechenbar || !g || !z0?.t.lagen) return null;
     const je = new Map<string, number>(), dicken: Verteilung = [], u: Verteilung = [];
@@ -648,7 +660,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   const positionen = new Map<string, { code: string; kurz: string; einheit: string; menge: number }>();
   for (const t of beste?.teile ?? []) { const p = positionen.get(t.preis.code) ?? { code: t.preis.code, kurz: t.preis.kurz, einheit: t.einheit, menge: 0 }; p.menge += t.menge; positionen.set(t.preis.code, p); }
   // der Rahmen der alten Fenster zählt erst, wenn sie ausgebaut werden (Entsorgung) – ebenso, womit bisher geheizt wird
-  const massgeblich = [...MASSGEBLICH, ...(fenster.length && gesetzt.get(`${huelle.id}.ziel_fenster`) !== 'keine' ? ['rahmen'] : []), ...anlagen.flatMap((e) => (gesetzt.get(`${huelle.id}.ziel_${e.art}`) !== 'keine' ? [e.art, `ziel_${e.art}_leistung`] : []))];
+  const massgeblich = [...MASSGEBLICH, ...(fenster.length && gesetzt.get(`${huelle.id}.ziel_fenster`) !== 'keine' ? ['rahmen'] : []), ...anlagen.flatMap((e) => (gesetzt.get(`${huelle.id}.ziel_${e.art}`) !== 'keine' ? [e.art, `ziel_${e.art}_leistung`] : [])), ...neue.map((e) => `ziel_${neuEigenschaft(e.neu.teil.teil)}`)];
   const schranke = [
     ...gefragt.filter((o) => massgeblich.some((m) => o.name.endsWith(`.${m}`))).map((o) => `${o.name} ist nur angenommen`),
     ...Object.entries(stufen).filter(([n, s]) => (s === 'C' || s === 'D') && massgeblich.some((m) => n.endsWith(`.${m}`))).map(([n]) => `${n} ist nicht belegt`),
@@ -660,7 +672,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     get uDachBestand() { return spannen.uDachBestand(); }, get uDachZiel() { return spannen.uDachZiel(); }, get uFensterBestand() { return spannen.uFensterBestand(); }, get uFensterZiel() { return spannen.uFensterZiel(); }, get uUntenBestand() { return spannen.uUntenBestand(); }, get uUntenZiel() { return spannen.uUntenZiel(); },
     get kosten() { return spannen.kosten(); }, get kostenMarkt() { return spannen.kostenMarkt(); }, get kostenVon() { return spannen.kostenVon(); }, get kostenBis() { return spannen.kostenBis(); }, get tage() { return spannen.tage(); },
     wahrscheinlichste: beste,
-    aenderungen: gruppen.flatMap((g) => { const v = g.zustaende[0]?.t.vergleich; return rechenbar && v ? [{ bauteil: { fenster: 'Fenster', dach: 'Dach', wand: 'Außenwand', decke: 'Oberste Geschossdecke', unten: g.bereich.elemente[0]!.name, ...jeAnlage((a) => ANLAGEN[a].name) }[g.bereich.art], vergleich: v }] : []; }),
+    aenderungen: gruppen.flatMap((g) => { const v = g.zustaende[0]?.t.vergleich; return rechenbar && v ? [{ bauteil: { fenster: 'Fenster', dach: 'Dach', wand: 'Außenwand', decke: 'Oberste Geschossdecke', unten: g.bereich.elemente[0]!.name, neu: g.bereich.elemente[0]!.name, ...jeAnlage((a) => ANLAGEN[a].name) }[g.bereich.art], vergleich: v }] : []; }),
     ohnePreis: [...new Set([...allgemein.ohnePreis, ...gruppen.flatMap((g) => g.ohnePreis)])], luecken: [...new Set([...allgemein.luecken, ...gruppen.flatMap((g) => g.luecken)])], nichtRechenbar: gruppen.reduce((s, g) => s + Math.max(0, g.ohne), 0),
     lv: { amBauteil: [...positionen.values()], ohneBauteil: k.bedingungen, verbindlich: !schranke.length, schranke },
     get rueckfragen() { return fragen(zweck); }, fragen, uAmtlich: (rechenbar ? gruppen.find((g) => g.bereich.art === 'wand')?.zustaende[0]?.t.uAmtlich : undefined) ?? null,

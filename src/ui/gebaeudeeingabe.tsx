@@ -188,9 +188,9 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
           <dt>Quelle</dt><dd>{aufbauAngenommen(p.zeile, f.name) ? 'angenommen, ohne Quelle – am Bauteil eintragen, woraus es ist' : 'eigener Richtwert des Bauportals, ohne Quelle'}</dd></dl></Show>
         {/* offen: der gezeigte ist der wahrscheinlichste – mit Trefferchance, Spanne und dem, was es noch sein kann */}
         <Show when={offenAn(p.zeile, f.name)} keyed>{(m) => <>
-          <dl class="ek-liste"><dt>Trefferchance</dt><dd>{prozent(m.wahl[0]![1])}</dd>
+          <dl class="ek-liste"><Show when={!m.entscheidung} fallback={<><dt>Stand</dt><dd>noch nicht entschieden – gezeigt wird der erste übliche Weg</dd></>}><dt>Trefferchance</dt><dd>{prozent(m.wahl[0]![1])}</dd></Show>
             <Show when={m.dicke ?? m.u}>{(d) => <><dt>Spanne</dt><dd>{m.dicke ? 'Wandstärke' : 'U-Wert'} {d()[0] === d()[1] ? '' : `${d()[0].toLocaleString('de-DE')} bis `}{d()[1].toLocaleString('de-DE')} {m.dicke ? 'cm' : 'W/(m²K)'}</dd></>}</Show></dl>
-          <div class="ek-sonst"><b>Möglichkeiten</b><For each={m.wahl}>{([t, c]) => <div class="ek-zeile"><span>{t}</span><small>{prozent(c)}</small></div>}</For></div>
+          <div class="ek-sonst"><b>{m.entscheidung ? 'Zur Wahl' : 'Möglichkeiten'}</b><For each={m.wahl}>{([t, c]) => <div class="ek-zeile"><span>{t}</span><Show when={!m.entscheidung}><small>{prozent(c)}</small></Show></div>}</For></div>
         </>}</Show>
         <p class="still-text klein-text">Errechnet aus {woher} – geändert wird der Wert dort.</p></Show>
       <Show when={g().gilt} keyed>{(a) => <dl class="ek-liste">
@@ -309,7 +309,7 @@ const aufbauAngenommen = (z: Zeile, feld: string): boolean => feld === 'aufbau' 
 export function gebaeudeeingabeStarten(): void {
   beiBelegstufe((z, feld) => eigenschaftZeigen(z.id, feld));
   beiOhneBeleg((z, feld) => (ohneQuelle(z, feld) || aufbauAngenommen(z, feld) ? 'D' : null));
-  beiOffen((z, feld) => offenAn(z, feld)?.wahl[0]![1] ?? null);
+  beiOffen((z, feld) => { const m = offenAn(z, feld); return m ? (m.entscheidung ? 'offen' : prozent(m.wahl[0]![1])) : null; });
   eingabeUebersetzen((vs: Vorlage[], titel: string) => {
     const zeile = (v: Vorlage) => sicht[v.objekt]?.[v.objektId];
     const treffer = vs.filter((v) => istEingabe(modellVon(v.objekt), v, zeile(v)));

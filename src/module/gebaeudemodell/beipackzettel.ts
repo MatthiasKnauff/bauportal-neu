@@ -64,6 +64,8 @@ export const gebaeude: ObjektModell = {
     ...zusammenhang,
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 240, gruppe: 'Gebäude' },
     { name: 'nutzung', titel: 'Gebäudeart', art: 'auswahl', kacheln: true, inListe: true, breite: 190, gruppe: 'Gebäude', optionen: NUTZUNGEN },
+    // Neubau: das Flächenprogramm des Assistenten (JSON: Nutzung, Zimmer, Anzahl, m² je Einheit) – daraus folgen Größe und Mengen des Hauses
+    { name: 'programm', titel: 'Flächenprogramm', art: 'text', grenze: 4000, verborgen: true },
     { name: 'massnahme', titel: 'Maßnahme (mehrere möglich)', art: 'mehrfach', inListe: true, breite: 190, gruppe: 'Gebäude', optionen: [
       { wert: 'neubau', titel: 'Neubau' }, { wert: 'anbau', titel: 'Anbau' }, { wert: 'aufstockung', titel: 'Aufstockung' }, { wert: 'umbau', titel: 'Umbau / Umnutzung' },
       { wert: 'wohnungssanierung', titel: 'Wohnungssanierung' }, { wert: 'kernsanierung', titel: 'Kernsanierung' }, { wert: 'energetisch', titel: 'Energetische Sanierung' },

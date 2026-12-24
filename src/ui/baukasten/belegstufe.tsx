@@ -31,14 +31,15 @@ export function Belegstufe(p: { zeile: Zeile; feld: string; beleg?: string; onKl
   </Show>;
 }
 
-/** Stellschraube: die Trefferchance (0–1) eines Werts, der noch offen ist – null, wenn er feststeht (Gebäudemodell: der angenommene Aufbau). */
-let chance: ((z: Zeile, feld: string) => number | null) | null = null;
+/** Stellschraube: was bei einem Wert steht, der noch offen ist – seine Trefferchance („45 %“) oder „offen“, wenn er noch zu entscheiden ist (Neubau) –, null, wenn er feststeht
+ *  (Gebäudemodell: der angenommene Aufbau). */
+let chance: ((z: Zeile, feld: string) => string | null) | null = null;
 export const beiOffen = (f: typeof chance): void => { chance = f; };
 /** Ein Wert mit seiner Belegstufe; ist er noch offen, steht der wahrscheinlichste grau da, mit seiner Trefferchance (Entscheidung von
  *  Matthias zum Entwurf, 23.12.2026). Spanne und Möglichkeiten zeigt die Karte, die ein Klick auf die Stufe öffnet. */
 export function WertMitBeleg(p: { zeile: Zeile; feld: string; children: JSX.Element }) {
   const c = () => chance?.(p.zeile, p.feld) ?? null;
   // ein langer Wert wird gekürzt, Trefferchance und Stufe bleiben stehen
-  return <span class="wert-beleg" classList={{ 'wert-offen': c() !== null }}><span class="wb-text" title={c() !== null ? 'Noch offen: der wahrscheinlichste Wert mit seiner Trefferchance' : undefined}>{p.children}</span>
-    <Show when={c() !== null}><span class="wb-chance">· {Math.round(c()! * 100)} %</span></Show><Belegstufe zeile={p.zeile} feld={p.feld} /></span>;
+  return <span class="wert-beleg" classList={{ 'wert-offen': c() !== null }}><span class="wb-text" title={c() === null ? undefined : c()!.endsWith('%') ? 'Noch offen: der wahrscheinlichste Wert mit seiner Trefferchance' : 'Noch nicht entschieden: gezeigt wird einer der üblichen Wege'}>{p.children}</span>
+    <Show when={c() !== null}><span class="wb-chance">· {c()}</span></Show><Belegstufe zeile={p.zeile} feld={p.feld} /></span>;
 }

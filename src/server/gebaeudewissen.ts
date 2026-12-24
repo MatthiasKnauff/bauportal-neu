@@ -11,8 +11,9 @@ import { GW, geometrie, sollAus, type Belege } from '../module/gebaeudewissen/ge
 import { GENERATOR, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
 import { haeufigkeitenAus } from '../module/gebaeudewissen/haeufigkeiten';
-import { VARIANTEN, VORLAGEN, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Katalogdaten } from '../module/gebaeudewissen/haus';
-import { PLANARTEN, planSchichten, planVon, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
+import { VARIANTEN, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, vorlagenNummern, type Katalogdaten } from '../module/gebaeudewissen/haus';
+import { istNeubau } from '../module/gebaeudewissen/neubau';
+import { PLANARTEN, eigeneArten, planSchichten, planVon, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { befundeAus } from '../module/gebaeudewissen/schadstoffe';
 import { geschossEbene } from '../module/gebaeudemodell/wohnflaeche';
 import { istAnlage } from '../module/gebaeudewissen/technik';
@@ -53,11 +54,12 @@ type Zeile = Record<string, unknown>;
 const vorhanden = (z: Zeile): Vorhanden => ({ id: String(z.id), werte: z as Werte, gefuehrt: (feld) => { const st = (z._stand as Record<string, { herkunft?: string }>)[feld]; return !st || st.herkunft === GENERATOR; } });
 
 /** Was die Rechnung aus den Katalogen braucht, aus der Datenbank – gelesen mit denselben Funktionen wie in der Ansicht (haus.ts). Die
- *  Positionen kommen aus der Positionsdatenbank (Katalog „position“), aus der auch die Kostenberechnung die Preise der Aufbauten nimmt. */
-export async function katalogdatenLesen(c: Pick<Verbindung, 'query'>): Promise<{ daten: Katalogdaten; baustoffId: Map<string, string> }> {
+ *  Positionen kommen aus der Positionsdatenbank (Katalog „position“), aus der auch die Kostenberechnung die Preise der Aufbauten nimmt.
+ *  `neubau`: dazu die Vorlagen, aus denen ein Neubau entsteht. */
+export async function katalogdatenLesen(c: Pick<Verbindung, 'query'>, neubau = false): Promise<{ daten: Katalogdaten; baustoffId: Map<string, string> }> {
   const eintraege = async (name: string, codes?: string[]) => (await c.query(`select werte from kern_nachschlag where name = $1${codes ? " and werte->>'code' = any($2::text[])" : ''} order by reihe`,
     codes ? [name, codes] : [name])).rows.map((r: { werte: Werte }) => r.werte);
-  const { vorlagen } = vorlagenAus(await eintraege('bauteilvorlage', VORLAGEN));
+  const { vorlagen } = vorlagenAus(await eintraege('bauteilvorlage', vorlagenNummern(neubau)), neubau);
   const bestand = bestandsaufbautenAus(await eintraege('bestandsaufbau'));
   const haeufigkeiten = haeufigkeitenAus(await eintraege('haeufigkeit'));
   const positionen = positionenAus(await eintraege('position', positionsnummern(vorlagen)));
@@ -78,14 +80,16 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const aussagen = await lies('select * from o_angabe where version = $1 and not geloescht and traeger is null', [version]);
   // ihre Belege – und die Belege, die das Programm im Projekt für die Bibliotheken führt (Annahmen, die es schon einmal geschrieben hat)
   // … und die der Bauteile aus dem Plan, mit deren Maßen gerechnet wird: alle Belege der Projekte (ein Beleg je Eingang – es sind wenige)
-  const belegZeilen = aussagen.length ? await lies('select * from o_beleg where not geloescht and (id = any($1) or projekt = any($2))',
-    [[...new Set(aussagen.map((z) => z.beleg))], [...new Set(aussagen.map((z) => z.projekt))]]) : [];
+  // ein Neubau hat Angaben, sobald sein Flächenprogramm dasteht – auch bevor etwas entschieden ist
+  const neubauten = (await lies("select id, projekt, to_jsonb(g) as gebaeude from o_gebaeude g where version = $1 and not geloescht and coalesce(programm, '') <> ''", [version])).filter((g) => istNeubau(g.gebaeude as Werte));
+  const belegZeilen = aussagen.length || neubauten.length ? await lies('select * from o_beleg where not geloescht and (id = any($1) or projekt = any($2))',
+    [[...new Set(aussagen.map((z) => z.beleg))], [...new Set([...aussagen, ...neubauten].map((z) => z.projekt))]]) : [];
   const belege = belegeAusZeilen(belegZeilen.map((z) => ({ id: String(z.id), werte: z as Werte })));
   const bibliothek = new Map(belegZeilen.filter((z) => String(z.kennung ?? '').startsWith(BIBLIOTHEK)).map((z) => [`${String(z.projekt)}|${String(z.kennung)}`, String(z.id)]));
   const jeGebaeude = new Map<string, { id: string; werte: Werte }[]>();
   for (const z of aussagen) { const g = String(z.gebaeude), l = jeGebaeude.get(g); if (l) l.push({ id: String(z.id), werte: z as Werte }); else jeGebaeude.set(g, [{ id: String(z.id), werte: z as Werte }]); }
   // „mit Angaben“: Jemand hat etwas zum Gebäude gesagt – die Annahmen, die das Programm selbst führt, zählen dafür nicht
-  const mitAngaben = [...jeGebaeude].filter(([, zeilen]) => eigeneZeilen(zeilen, belege).length).map(([g]) => g);
+  const mitAngaben = [...new Set([...[...jeGebaeude].filter(([, zeilen]) => eigeneZeilen(zeilen, belege).length).map(([g]) => g), ...neubauten.map((g) => String(g.id))])];
   const huellen = mitAngaben.length ? await lies('select id, projekt, to_jsonb(g) as gebaeude from o_gebaeude g where id = any($1) and version = $2 and not geloescht order by id', [mitAngaben, version]) : [];
   const istBauteile = await lies('select * from o_bauteil where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
   const istAufbauten = await lies('select * from o_aufbau where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
@@ -112,7 +116,9 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const planZu = (gebaeude: string) => planVon(planZeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: belegeJeFeld(z), schichten: planSchichten((schichtenJe.get(String(z.aufbau ?? '')) ?? []).map((x) => ({ werte: x as Werte, beleg: belegeJeFeld(x) }))) })), alleGeschosse.map((z) => ({ id: String(z.id), werte: z as Werte })), gebaeude, allein);
   // … und welchen Aufbau sie haben: Zeigt der Plan keine Schichten, nimmt der Generator den für das Baujahr üblichen an (Entscheidung von Matthias, 24.12.2026)
   const istAufbauVon = await lies("select z.* from o_beziehung z join o_bauteil b on b.id = z.von where z.version = $1 and not z.geloescht and z.art = 'hat_aufbau' and z.von_art = 'bauteil' and b.art = any($2) and coalesce(b.kennung, '') not like $3", [version, PLANARTEN, GW + '%']);
-  const kataloge = huellen.length ? await katalogdatenLesen(c) : null, kg = huellen.length ? await kostengruppen(c) : new Map<string, string>();
+  // … und welche Bauteilarten eines Neubaus schon als eigene Bauteile dastehen: Die stellt das Programm nicht noch einmal daneben
+  const eigene = neubauten.length ? (await lies("select id, art, zustand, geschoss from o_bauteil where version = $1 and not geloescht and coalesce(kennung, '') not like $2", [version, GW + '%'])).map((z) => ({ id: String(z.id), werte: z as Werte })) : [];
+  const kataloge = huellen.length ? await katalogdatenLesen(c, neubauten.length > 0) : null, kg = huellen.length ? await kostengruppen(c) : new Map<string, string>();
 
   const befehle: Befehl[] = [], zuletzt: Befehl[] = [];   // zuletzt: Aufbauten gehen erst, wenn kein Bauteil mehr auf sie zeigt
   const kopf = { herkunft: GENERATOR };
@@ -125,8 +131,8 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const vonGenerator = (z: Zeile, feld = 'wort') => ((z._stand ?? {}) as Record<string, { herkunft?: string }>)[feld]?.herkunft === GENERATOR;
   const leben = new Set(huellen.map((h) => String(h.id)));
   for (const h of huellen) {
-    const id = String(h.id), zeilen = [...jeGebaeude.get(id)!], eigen = eigeneZeilen(zeilen, belege);
-    const katalog = katalogAus(kataloge!.daten, gespeichertes(eigen).zeit ?? null, befundeAus(eigen)), bibliotheken = katalog?.bestand ?? null, haeufigkeiten = kataloge!.daten.haeufigkeiten;
+    const id = String(h.id), zeilen = [...jeGebaeude.get(id) ?? []], eigen = eigeneZeilen(zeilen, belege), neubau = istNeubau(h.gebaeude as Werte);
+    const katalog = katalogAus(kataloge!.daten, gespeichertes(eigen).zeit ?? null, befundeAus(eigen), neubau), bibliotheken = katalog?.bestand ?? null, haeufigkeiten = kataloge!.daten.haeufigkeiten;
     // Die Annahmen aus den Bibliotheken stehen als Aussagen am Gebäude (Entscheidung 38): Was für das Gebäude gerade folgt und noch nicht
     // dasteht, kommt dazu – mit dem Beleg der Bibliothek. Nichts davon geht: Was nicht mehr folgt, bleibt daneben stehen und zählt nicht.
     for (const gr of annahmenAus(h.gebaeude as Werte, id, eigen, bibliotheken, haeufigkeiten)) {
@@ -145,7 +151,8 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
         zeilen.push({ id: neu, werte });
       }
     }
-    const teil = planZu(id), planJetzt = teil.bauteile.length ? planmasse(teil.bauteile, teil.geschosse, zeigtGanzes(belege)) : undefined, haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bibliotheken, haeufigkeiten, planJetzt);
+    const teil = planZu(id), planJetzt = teil.bauteile.length ? planmasse(teil.bauteile, teil.geschosse, zeigtGanzes(belege)) : undefined, haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bibliotheken, haeufigkeiten, planJetzt, undefined,
+      neubau ? { vorlagen: kataloge!.daten.vorlagen?.neubau, arten: eigeneArten(eigene, alleGeschosse.map((z) => ({ id: String(z.id), werte: z as Werte })), id, allein) } : {});
     if (!haus) continue;
     // die Belegstufe an den errechneten Werten: der schwächste Beleg ihrer Eingänge (Menge aus der Wand im Plan, Aufbau aus den Aussagen zur
     // Bauart). Eine geschätzte Fläche hat keinen Beleg (Punkt 45: Schätzmaße sind keine Aussagen) – dort steht keiner. Von Hand Geändertes bleibt.
@@ -177,7 +184,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     // … und die geführten Bauteile stehen in ihrem Geschoss (die neben einem Bauteil aus dem Plan in dessen)
     const ebeneJe = new Map(haus.elemente.map((e) => [e.id, e.ebene]));
     for (const x of geometrie(id, haus, planJetzt?.decken)) { if (x.ebene != null) ebeneJe.set(`decke.${x.ebene}`, x.ebene); soll.bauteile.push(x); }
-    for (const x of soll.bauteile) { const e = ebeneJe.get(x.kennung.slice(GW.length).replace(/:(bestand|ziel)(:.*)?$/, '')); if (!('geschoss' in x.werte)) x.werte.geschoss = (e != null && geschossId.get(e)) || null; }
+    for (const x of soll.bauteile) { const e = x.ebene ?? ebeneJe.get(x.kennung.slice(GW.length).replace(/:(bestand|ziel)(:.*)?$/, '')); if (!('geschoss' in x.werte)) x.werte.geschoss = (e != null && geschossId.get(e)) || null; }
 
     // Aufbauten mit ihren Schichten
     const a = abgleich(soll.aufbauten, istAufbauten.filter((x) => x.gebaeude === id).map(vorhanden)), aufbauId = new Map(a.ids);
@@ -270,7 +277,10 @@ export function gebaeudewissenRegelnAnmelden(): void {
   // … und den Außenwänden, Fenstern und Dachflächen, die als Bauteile dastehen (aus einem Plan): Mit ihren Maßen wird gerechnet. Was das Programm selbst
   // führt, stößt nichts an.
   regelAnmelden('bauteil', 'wissen', { amEnde: (_b, vorher, werte) => { const w = { ...vorher, ...werte };
-    return PLANARTEN.includes(String(w.art ?? '')) && !String(w.kennung ?? '').startsWith(GW) ? nachfuehren(w.version) : null; } });
+    if (String(w.kennung ?? '').startsWith(GW) || !w.version) return null;
+    // … an einem Neubau zählt jede Art: Was als eigenes Bauteil dasteht, stellt das Programm nicht noch einmal daneben
+    return PLANARTEN.includes(String(w.art ?? '')) ? nachfuehren(w.version) : { schluessel: `gebaeudewissen:neubau:${String(w.version)}`, tun: async (c) =>
+      ((await c.query("select 1 from o_gebaeude where version = $1 and not geloescht and coalesce(programm, '') <> ''", [w.version])).rows.length ? bauteileNachfuehren(c, String(w.version)) : []) }; } });
   // … den Schichten ihrer Aufbauten: Was sie eindeutig sagen, beantwortet die Fragen nach Bauart, Baustoff und Dämmung
   regelAnmelden('aufbau_schicht', 'wissen', { amEnde: (b, vorher, werte) => { const w = { ...vorher, ...werte }; return !istGefuehrt(String(w.kennung ?? '')) && b.herkunft !== GENERATOR && (b.art !== 'aendern' || ['material', 'dicke', 'reihe', 'aufbau'].some((k) => k in (b.werte ?? {}))) ? nachfuehren(w.version) : null; } });
   // … auf welcher Ebene sie stehen (und ob es das Geschoss schon gibt), und ob ihre Quelle das ganze Gebäude zeigt: Davon hängt ab, was sie ablösen

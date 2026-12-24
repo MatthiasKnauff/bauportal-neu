@@ -9,7 +9,7 @@ import type { Durchstich, Rohwerte, Weg, Zweck } from './wand';
 export const QUELLE_FAELLE = 'IWU, Datenerhebung Wohngebäudebestand 2016 (Tabellen 26 und 30), eigene Zuordnung: teilweise beheizt zählt als ausgebaut, Dach und Keller als unabhängig';
 /** Was die Gestalt des Hauses ändert und noch niemand gesagt hat, für einen Fall angenommen; `gewicht`: wie häufig der Fall ist. */
 export type Annahme = Partial<Record<'dach_oben' | 'unter_eg', string>>;
-export interface Fall { wahl: Annahme; gewicht: number }
+export interface Fall { wahl: Annahme; gewicht: number; /** woher die Gewichte sind, wenn nicht aus der Erhebung (Neubau) */ quelle?: string }
 
 const auf = (v: Verteilung, gewicht: number): Verteilung => { const s = v.reduce((m, p) => m + p.g, 0); return s > 0 ? v.map((p) => ({ x: p.x, g: (p.g / s) * gewicht })) : []; };
 const einmal = <T>(l: T[]): T[] => [...new Set(l)];
@@ -31,7 +31,7 @@ export function zusammenlegen(faelle: (Fall & { d: Durchstich })[], huelle: stri
     // was die Fälle unterscheidet: Wie viel weniger streut es, wenn das bekannt wäre? Diese Fragen stehen vorn – an ihnen hängt, was es am Haus überhaupt gibt
     const gestalt = offenJe.map((e) => {
       const je = einmal(faelle.map((f) => f.wahl[e]!)).map((wert) => { const teil = faelle.filter((f) => f.wahl[e] === wert), v = teil.flatMap((f) => auf(mass(f.d.roh), f.gewicht)); return { wert: wert as Wert, gewicht: teil.reduce((s, f) => s + f.gewicht, 0) / ganz, v }; }).sort((x, y) => y.gewicht - x.gewicht);
-      return { name: `${huelle}.${e}`, quelle: QUELLE_FAELLE, moeglich: je.map(({ wert, gewicht }) => ({ wert, gewicht })), folgen: je.map(({ wert, v }) => ({ wert, mittel: mittelwert(v) })), ...kopf(varianzNach(je.map((x) => x.v))) };
+      return { name: `${huelle}.${e}`, quelle: faelle[0]!.quelle ?? QUELLE_FAELLE, moeglich: je.map(({ wert, gewicht }) => ({ wert, gewicht })), folgen: je.map(({ wert, v }) => ({ wert, mittel: mittelwert(v) })), ...kopf(varianzNach(je.map((x) => x.v))) };
     }).sort((x, y) => y.anteil - x.anteil);
     // die übrigen Fragen: ihr Beitrag in jedem Fall, in dem es sie gibt
     const innen = einmal(faelle.flatMap((f) => f.d.fragen(z).map((q) => q.name))).map((name) => {

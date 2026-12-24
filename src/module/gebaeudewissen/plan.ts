@@ -5,7 +5,7 @@
 // geschätzte Wand daneben, sondern rechnet mit ihnen. Reine Rechnung: läuft in der Ansicht und auf dem Server gleich.
 import type { Werte } from '../../kern/modell';
 import { geschossEbene } from '../gebaeudemodell/wohnflaeche';
-import { istGefuehrt } from './gefuehrt';
+import { GW, istGefuehrt } from './gefuehrt';
 import type { BelegDaten } from './aussagen';
 import type { PlanSchicht, PlanWand } from './planwand';
 
@@ -34,6 +34,11 @@ export function planVon<B extends PlanZeile, G extends { id: string; werte: Wert
   const eigene = geschosse.filter((g) => g.werte.gebaeude === gebaeude), ids = new Set(eigene.map((g) => g.id));
   return { bauteile: bauteile.filter((b) => ids.has(String(b.werte.geschoss ?? ''))), geschosse: eigene };
 }
+
+/** Welche Bauteilarten eines Neubaus schon als eigene Bauteile dastehen (aus einem Plan, von Hand, aus den Räumen) – ein Bauteil gibt es einmal: Der Generator
+ *  stellt keine geschätzten daneben. */
+export const eigeneArten = (bauteile: PlanZeile[], geschosse: { id: string; werte: Werte }[], gebaeude: string, allein: boolean): Set<string> =>
+  new Set(planVon(bauteile.filter((b) => !b.werte.zustand && !String(b.werte.kennung ?? '').startsWith(GW)), geschosse, gebaeude, allein).bauteile.map((b) => String(b.werte.art ?? '')));
 
 const zahl = (w: unknown): number | null => (typeof w === 'number' && Number.isFinite(w) && w > 0 ? w : null);
 /** Die Belege, die das ganze Gebäude zeigen – mit den älteren Ständen derselben Datei: Was der neue Stand unverändert lässt, steht am alten

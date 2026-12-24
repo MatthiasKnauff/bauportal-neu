@@ -22,6 +22,8 @@ const ART: Record<string, { nutz: number; fenster: number; innenwand: number; ho
   handel: { nutz: 0.75, fenster: 0.3, innenwand: 0.4, hoehe: 3.2 }, garage: { nutz: 0.92, fenster: 0.02, innenwand: 0.05, hoehe: 2.4 },
   landwirtschaft: { nutz: 0.92, fenster: 0.05, innenwand: 0.05, hoehe: 4.5 }, sonder: { nutz: 0.7, fenster: 0.25, innenwand: 0.6, hoehe: 3 },
 };
+/** Innenwandfläche je m² Geschossfläche einer Gebäudeart (eigener Richtwert, ohne Quelle). */
+export const innenwandJeFlaeche = (art: string): number => (ART[art] ?? ART.sonder!).innenwand;
 const DECKE = 0.35;        // Deckenaufbau zwischen Raumhöhe und Geschosshöhe in m
 export const DG_ANTEIL = 0.7;     // nutzbarer Anteil eines ausgebauten Dachgeschosses
 const STAFFEL_ANTEIL = 0.7; // Grundfläche eines Staffelgeschosses (zurückgesetzt) im Verhältnis zum Geschoss darunter

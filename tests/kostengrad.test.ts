@@ -14,6 +14,8 @@ test('Fertigstellungsgrad: Flächen, Baukörper, Bauteile, belegte Bauteile mit 
   // geschätzte Mengen genügen für die Berechnung („voraussichtliche Geometrie“), nicht für den Anschlag
   assert.deepEqual(gradVon('berechnung', leer, [z(20), z(30, null)], nein), { grad: 300, braucht: 300, reicht: true, fehlt: [] });
   assert.deepEqual(gradVon('anschlag', leer, [z(20), z(30, null)], nein), { grad: 300, braucht: 400, reicht: false, fehlt: ['1 Bauteil ohne Aufbau mit Positionen', '2 Mengen nur geschätzt (Belegstufe C, D oder ohne Beleg)'] });
+  // der Assistent schätzt aus der Wohnfläche – das ist noch keine Geometrie
+  assert.deepEqual(gradVon('berechnung', leer, [{ ...z(20), quelle: 'wissen' }], nein), { grad: 200, braucht: 300, reicht: false, fehlt: ['1 Menge nur aus Flächen geschätzt – ein Plan fehlt'] }); assert.equal(gradVon('berechnung', leer, [{ ...z(20), quelle: 'wissen' }], ja).grad, 400);
   assert.deepEqual(gradVon('anschlag', leer, [z(20)], ja), { grad: 400, braucht: 400, reicht: true, fehlt: [] });
   assert.deepEqual(gradVon('feststellung', leer, [z(20)], ja), { grad: 400, braucht: null, reicht: true, fehlt: [] });
 });

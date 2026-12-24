@@ -46,6 +46,7 @@ import { Knopfreihe } from './baukasten/knopfreihe';
 import { Haken } from './baukasten/haken';
 import { Belegstufe } from './baukasten/belegstufe';
 import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
+import { moeglichLesen } from '../module/gebaeudewissen/generator';
 import { eigenschaftZeigen } from './gebaeudeeingabe';
 
 const BAND = { gruen: ['im Ziel', 'gut'], gelb: ['am Rand des Ziels', 'warn'], rot: ['außerhalb des Ziels', 'gefahr'] } as const;
@@ -176,8 +177,11 @@ function Fertigstellung(p: { d: Daten }) {
     return gradVon(String(p.d.e().stufe), { bgf: haus.reduce((s, x) => s + bgfVon(x).m2, 0), nutzflaeche: haus.reduce((s, x) => s + (Number(x.werte.wohnflaeche) || 0), 0) }, p.d.ergebnis().zeilen,
       (z) => { const b = p.d.baustein(z)?.zeile.beleg?.menge; return ['A', 'B'].includes(String((b && sicht.beleg?.[b]?.werte.stufe) ?? '')); }); };
   const stufe = () => STUFEN.find((t) => t.wert === p.d.e().stufe)?.titel ?? '';
+  // Neubau im Assistenten: Aufbauten, die noch nicht entschieden sind – das Band oben kennt nur den gezeigten Weg
+  const offen = () => lebendeMit('aufbau', 'version', modellVersion(p.d.projekt())?.id).filter((x) => moeglichLesen(x.werte.moeglich)?.entscheidung).length;
   return <Show when={!p.d.excel()}><p class="kos-grad" title={GRAD_QUELLE}><b class={`kos-ampel ${g().reicht ? 'gut' : 'warn'}`}>{g().grad ? `FGK ${g().grad}` : 'FGK –'}</b> Mengen des Modells: {GRADE[g().grad]}
-    {g().braucht == null ? '' : g().reicht ? ` – reicht für die ${stufe()}` : ` – die ${stufe()} braucht FGK ${g().braucht}: ${g().fehlt.join(', ')}`}.</p></Show>;
+    {g().braucht == null ? '' : g().reicht ? ` – reicht für die ${stufe()}` : ` – die ${stufe()} braucht FGK ${g().braucht}: ${g().fehlt.join(', ')}`}.</p>
+    <Show when={offen()}><p class="kos-grad"><b class="kos-ampel warn">{offen()} {offen() === 1 ? 'Aufbau ist' : 'Aufbauten sind'} noch nicht entschieden.</b> Gerechnet ist der gezeigte Weg; die Spanne über alle steht im Assistenten. <button type="button" class="verweis-knopf" onClick={() => appOeffnen('gebaeudemodell', 'wissen')}>Entscheidungen öffnen</button></p></Show></Show>;
 }
 
 function Genauigkeit(p: { d: Daten }) {

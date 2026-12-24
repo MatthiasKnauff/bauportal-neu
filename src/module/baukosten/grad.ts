@@ -15,11 +15,14 @@ export interface Grad { grad: number; braucht: number | null; reicht: boolean; /
 /** `belegt`: Ist die Menge dieser Zeile gemessen, dokumentiert oder aus einem Plan (Belegstufe A oder B)? */
 export function gradVon(stufe: string, haus: { nutzflaeche: number; bgf: number }, zeilen: Kostenzeile[], belegt: (z: Kostenzeile) => boolean): Grad {
   const n = (l: unknown[], ein: string, viele: string) => (l.length ? [`${l.length} ${l.length === 1 ? ein : viele}`] : []);
-  const ohneMenge = zeilen.filter((z) => !(z.menge > 0)), ohneAufbau = zeilen.filter((z) => z.epModell == null), geschaetzt = zeilen.filter((z) => z.menge > 0 && !belegt(z));
+  const ohneMenge = zeilen.filter((z) => !(z.menge > 0)), ohneAufbau = zeilen.filter((z) => z.epModell == null), geschaetzt = zeilen.filter((z) => z.menge > 0 && !belegt(z)),
+    // „Bauteile mit ihrer voraussichtlichen Geometrie“ – eine Rechnung nur aus Flächen reicht für FGK 300 nicht (Bericht, S. 35–37): Was der Assistent aus der
+    // Wohn- oder Grundfläche schätzt, ist eine solche, bis ein Plan oder ein Aufmaß die Größe zeigt
+    ausFlaechen = geschaetzt.filter((z) => z.quelle === 'wissen');
   const luecken: Record<number, string[]> = {
     100: haus.nutzflaeche > 0 || haus.bgf > 0 || zeilen.length ? [] : ['Wohn- oder Nutzfläche'],
     200: haus.bgf > 0 || zeilen.length ? [] : ['Brutto-Grundfläche'],
-    300: zeilen.length ? n(ohneMenge, 'Bauteil ohne Menge', 'Bauteile ohne Menge') : ['Bauteile mit Menge'],
+    300: zeilen.length ? [...n(ohneMenge, 'Bauteil ohne Menge', 'Bauteile ohne Menge'), ...n(ausFlaechen, 'Menge nur aus Flächen geschätzt – ein Plan fehlt', 'Mengen nur aus Flächen geschätzt – ein Plan fehlt')] : ['Bauteile mit Menge'],
     400: [...n(ohneAufbau, 'Bauteil ohne Aufbau mit Positionen', 'Bauteile ohne Aufbau mit Positionen'), ...n(geschaetzt, 'Menge nur geschätzt (Belegstufe C, D oder ohne Beleg)', 'Mengen nur geschätzt (Belegstufe C, D oder ohne Beleg)')],
   };
   const stufen = [100, 200, 300, 400], erste = stufen.findIndex((g) => luecken[g]!.length), grad = erste < 0 ? 400 : erste === 0 ? 0 : stufen[erste - 1]!, braucht = BRAUCHT[stufe] ?? null;

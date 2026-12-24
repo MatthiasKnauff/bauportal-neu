@@ -671,7 +671,7 @@ const ganzesHaus = (waende: number, jahr: number): { el: Element[]; grund: Aussa
 const alles = (d: Durchstich) => JSON.stringify([d.kosten, d.kostenMarkt, d.kostenVon, d.kostenBis, d.tage, d.uBestand, d.uZiel, d.uDachBestand, d.uDachZiel, d.uDeckeBestand, d.uDeckeZiel, d.varianten, d.abgedeckt,
   d.luecken, d.ohnePreis, d.nichtRechenbar, d.lv, d.rueckfragen, d.wahrscheinlichste, d.aenderungen, d.uAmtlich, d.offen, d.entscheidungen, d.fehlt]);
 
-const KEINE_ANLAGEN = Object.fromEntries(Object.keys(ANLAGEN).map((a) => [a, 0]));
+const KEINE_ANLAGEN = { neu: 0, ...Object.fromEntries(Object.keys(ANLAGEN).map((a) => [a, 0])) };
 test('Merker: Was sich nicht geändert hat, wird nicht neu gerechnet – eine Antwort zum Dach rechnet nur das Dach, und das Ergebnis ist dasselbe wie ohne Merker', () => {
   const k = katalogGanz('1958–1968'), { el, grund } = ganzesHaus(2, 1963), m = merker(), ziel = belegt('z', 'h', 'daemmung_cm', 16, 'ziel');
   const lauf = (mehr: Aussage[], wahl: Record<string, string> = {}, mit = true) => rechne(el, [...grund, ...mehr], k, wahl, 'kosten', 256, mit ? m : undefined);

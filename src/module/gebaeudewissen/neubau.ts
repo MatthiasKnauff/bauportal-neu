@@ -1,0 +1,203 @@
+// Gebäudewissen – der Neubau im selben Assistenten (Entwurf „Neubau: derselbe Assistent, andere Fragen“, entschieden 24.12.2026; Konzept: „Neubau und Bestand
+// sollen dabei keine zwei getrennten Systeme sein“). Der Bestand ist leer, geplant ist das ganze Haus. Aus Gebäudeart, Flächenprogramm und Geschossen
+// folgt der Baukörper; was daraus gebaut wird, kommt aus den Vorlagen des Bauteil-Baukastens. Wo es mehrere übliche Wege gibt (Mauerwerk mit
+// WDVS, monolithisch, zweischalig, Holzrahmen …), ist der Weg nicht unbekannt, sondern noch nicht entschieden: Gerechnet wird mit allen, gezeigt wird der
+// erste – sichtbar als „noch nicht entschieden“ (Stufe D, N6). Hier steht, welche Teile es gibt, welche Vorlagen sie bauen und woher ihre Menge
+// kommt. Reine Rechnung ohne Datenbank und ohne KI.
+import { optionText, standardWahl, type Option, type VorlageDaten, type VorlageSchicht } from '../gebaeudemodell/baukasten';
+import type { Werte } from '../../kern/modell';
+import type { Aussage } from './aussagen';
+import type { Wandlage } from './bestand';
+import type { Regel } from './netz';
+import type { Katalog, Teilelement } from './wand';
+
+/** Eine Zeile des Flächenprogramms: was gebraucht wird, nicht wie es geschnitten ist. `zimmer`: bei Wohnungen, sonst 0. */
+export interface Programmzeile { was: string; zimmer: number; anzahl: number; flaeche: number /* m² je Einheit */ }
+export const programmLesen = (text: unknown): Programmzeile[] => { try { const l = JSON.parse(String(text || '[]')) as Programmzeile[]; return Array.isArray(l) ? l.filter((z) => z.anzahl > 0 && z.flaeche > 0) : []; } catch { return []; } };
+export const programmFlaeche = (l: Programmzeile[]): number => l.reduce((s, z) => s + z.anzahl * z.flaeche, 0);
+/** Ein Neubau, den der Assistent erzeugt hat: Er führt ein Flächenprogramm. Die Angabe „Neubau“ allein (aus früheren Projekten) genügt nicht –
+ *  dort stehen die Bauteile schon, aus dem Plan oder von Hand. */
+export const istNeubau = (g: Werte): boolean => (Array.isArray(g.massnahme) ? g.massnahme.map(String) : String(g.massnahme ?? '').split(',')).includes('neubau') && g.nutzung !== 'wohnung' && programmLesen(g.programm).length > 0;
+
+/** Der Baukörper: was die Mengen brauchen. */
+export interface Baukoerper {
+  hausart: 'efh' | 'mfh' | null; geschosse: { ebene: number; name: string; hoehe: number; flaeche: number }[]; waende: { ebene: number; name: string; netto: number; fenster: number }[];
+  /** ausgebautes Dachgeschoss, kaltes Dach über der obersten Decke, Flachdach */ dach: 'ausgebaut' | 'kalt' | 'flach'; dachflaeche: number; grund: number; laenge: number; breite: number; nutz: number; innenwandJeFlaeche: number;
+  programm: Programmzeile[]; baeder: number; /** die Flächen kommen aus dem Flächenschätzverfahren (mit Beleg) */ verfahren: boolean; /** Dach und Keller sind noch nicht entschieden */ offen: { dach: boolean; keller: boolean };
+}
+
+export type Bereich = 'Baustelle' | 'Rohbau' | 'Hülle' | 'Ausbau' | 'Technik';
+/** Eine Menge an einem Körper des Hauses (`koerper`: seine Kennung; null: eine Leistung, die an keinem Bauteil hängt – Baugrube, Gerüst, Reinigung). */
+export interface Menge { koerper: string | null; name: string; ebene: number | null; menge: number; text: string; /** folgt allein aus dem Flächenschätzverfahren – hat dessen Beleg */ formel?: boolean }
+/** Eine Vorlage des Baukastens über Mengen. `waehle`: je Schicht (Muster im Namen) die passende Option, wo es nicht die erste übliche ist – null: es gibt keine passende. */
+interface Vorlagenteil { v: string; m: Menge[]; waehle?: [schicht: RegExp, wahl: (s: VorlageSchicht) => Option | null][] }
+/** Ein Weg, einen Teil zu bauen; ohne eigenen Titel heißt er wie seine erste Vorlage. */
+export interface Neuweg { wert: string; titel?: string; teile: Vorlagenteil[] }
+export interface Neuteil { teil: string; name: string; bereich: Bereich; wege: Neuweg[] }
+/** Was für ein Bauteil ein Körper ist – nach dem Anfang seiner Kennung. */
+const KOERPER: Record<string, { art: string; lage: string; grenzt_an?: string; einheit: string }> = {
+  wand: { art: 'aussenwand', lage: 'aussen', grenzt_an: 'aussenluft', einheit: 'm2' }, kellerwand: { art: 'aussenwand', lage: 'aussen', grenzt_an: 'erdreich', einheit: 'm2' }, fenster: { art: 'fenster', lage: 'aussen', grenzt_an: 'aussenluft', einheit: 'm2' },
+  haustuer: { art: 'tuer', lage: 'aussen', grenzt_an: 'aussenluft', einheit: 'stk' }, dach: { art: 'dach', lage: 'aussen', grenzt_an: 'aussenluft', einheit: 'm2' }, dachrinne: { art: 'sonstiges', lage: 'aussen', einheit: 'm' },
+  platte: { art: 'bodenplatte', lage: 'aussen', grenzt_an: 'erdreich', einheit: 'm2' }, decke: { art: 'decke', lage: 'innen', einheit: 'm2' }, innenwand: { art: 'innenwand', lage: 'innen', einheit: 'm2' }, tuer: { art: 'tuer', lage: 'innen', einheit: 'stk' },
+  boden: { art: 'bodenbelag', lage: 'innen', einheit: 'm2' }, treppe: { art: 'treppe', lage: 'innen', einheit: 'stk' }, heizung: { art: 'heizung', lage: 'innen', einheit: 'stk' }, flaechenheizung: { art: 'heizung', lage: 'innen', einheit: 'm2' }, lueftung: { art: 'lueftung', lage: 'innen', einheit: 'stk' },
+  sanitaer: { art: 'sanitaer', lage: 'innen', einheit: 'stk' }, elektro: { art: 'elektro', lage: 'innen', einheit: 'stk' }, elektroflaeche: { art: 'elektro', lage: 'innen', einheit: 'm2' },
+};
+export const koerperArt = (koerper: string) => KOERPER[koerper.split('.')[0]!]!;
+
+// Eigene Richtwerte ohne Quelle – sie stehen am Rechenweg und in den Hinweisen zum Ergebnis
+const UEBERSTAND = 1.1, ARBEITSRAUM = 0.5, HEIZLAST = 45 /* W je m² Wohnfläche */, M2_JE_HEIZKOERPER = 15;
+/** … in Worten, für den Hinweis am Ergebnis. */
+export const RICHTWERTE = `Dachüberstand ${Math.round((UEBERSTAND - 1) * 100)} %, Arbeitsraum ${String(ARBEITSRAUM).replace('.', ',')} m, Heizlast ${HEIZLAST} W je m² Wohnfläche, ein Heizkörper je ${M2_JE_HEIZKOERPER} m², je Zimmer, Küche und Bad eine Innentür, ein Bad je Wohnung`;
+/** Was die Rechnung noch nicht kennt – es fehlt in den Kosten und steht am Ergebnis dabei. */
+const FEHLT = ['Außenanlagen (KG 500)', 'Baunebenkosten (KG 700)', 'Grund- und Fallleitungen', 'Sonnenschutz', 'Balkone und Terrassen', 'Beleuchtung', 'Aufzug'];
+export const fehltImNeubau = (wohnen: boolean): string[] => (wohnen ? FEHLT : [...FEHLT, 'Heizung, Lüftung, Sanitär und Elektro', 'Innentüren', 'abgehängte Decken und Trennwandsysteme']);
+
+const mit = (rx: RegExp) => (s: VorlageSchicht) => s.optionen.find((o) => rx.test(optionText(o))) ?? null;
+/** Die kleinste Option, deren Zahl (im Muster geklammert) reicht. */
+const ab = (rx: RegExp, wert: number) => (s: VorlageSchicht) => s.optionen.map((o) => ({ o, n: Number(rx.exec(optionText(o))?.[1]?.replace('.', '').replace(',', '.') ?? NaN) })).filter((x) => x.n >= wert).sort((x, y) => x.n - y.n)[0]?.o ?? null;
+const EINE = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }), ZWEI = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
+const de = (x: number, stellen: 1 | 2 = 1) => (stellen === 1 ? EINE : ZWEI).format(x);
+
+/** Die Teile eines Neubaus: wie sie heißen und wozu sie gehören. */
+export const NEUTEILE = {
+  baugrube: { name: 'Baugrube', bereich: 'Baustelle' },
+  geruest: { name: 'Gerüst', bereich: 'Baustelle' },
+  einrichtung: { name: 'Baustelleneinrichtung', bereich: 'Baustelle' },
+  reinigung: { name: 'Baureinigung', bereich: 'Baustelle' },
+  platte: { name: 'Bodenplatte', bereich: 'Rohbau' },
+  kellerwand: { name: 'Kellerwände', bereich: 'Rohbau' },
+  aussenwand: { name: 'Außenwand', bereich: 'Hülle' },
+  fenster: { name: 'Fenster', bereich: 'Hülle' },
+  haustuer: { name: 'Haustür', bereich: 'Hülle' },
+  innenwand: { name: 'Innenwände', bereich: 'Rohbau' },
+  decke: { name: 'Decken', bereich: 'Rohbau' },
+  flachdach: { name: 'Flachdach', bereich: 'Hülle' },
+  dachtragwerk: { name: 'Dachstuhl', bereich: 'Hülle' },
+  dachdeckung: { name: 'Dachdeckung', bereich: 'Hülle' },
+  dachrinne: { name: 'Dachentwässerung', bereich: 'Hülle' },
+  dachinnen: { name: 'Dach innen: Dämmung und Bekleidung', bereich: 'Hülle' },
+  oberste_decke: { name: 'Dämmung der obersten Decke', bereich: 'Hülle' },
+  treppe: { name: 'Treppe', bereich: 'Ausbau' },
+  kellerboden: { name: 'Kellerboden', bereich: 'Ausbau' },
+  kellerdecke: { name: 'Dämmung der Kellerdecke', bereich: 'Hülle' },
+  waermeverteilung: { name: 'Wärmeverteilung und Fußboden', bereich: 'Ausbau' },
+  boden: { name: 'Fußboden', bereich: 'Ausbau' },
+  innentuer: { name: 'Innentüren', bereich: 'Ausbau' },
+  heizung: { name: 'Wärmeerzeuger', bereich: 'Technik' },
+  lueftung: { name: 'Lüftung', bereich: 'Technik' },
+  sanitaer: { name: 'Sanitär', bereich: 'Technik' },
+  elektro: { name: 'Elektro', bereich: 'Technik' },
+} as const satisfies Record<string, { name: string; bereich: Bereich }>;
+const teil = (t: keyof typeof NEUTEILE) => ({ teil: t as string, ...NEUTEILE[t] });
+
+/** Die Teile eines Neubaus mit ihren Wegen und Mengen – je Baukörper andere (mit oder ohne Keller, geneigtes oder flaches Dach). */
+export function neuteile(b: Baukoerper): Neuteil[] {
+  const keller = b.geschosse.find((x) => x.ebene < 0), oben = b.geschosse.filter((x) => x.ebene >= 0), wohnen = b.hausart != null, wohnungen = b.programm.reduce((s, z) => s + z.anzahl, 0), jeWohnung = b.nutz / Math.max(1, wohnungen), bgf = b.geschosse.reduce((s, x) => s + x.flaeche, 0);
+  const umfang = 2 * (b.laenge + b.breite), fassade = b.waende.reduce((s, w) => s + w.netto + w.fenster, 0), hoehe = oben.reduce((s, x) => s + x.hoehe, 0), nutzAnteil = b.nutz / oben.reduce((s, x) => s + x.flaeche, 0);
+  const eins = (koerper: string | null, name: string, menge: number, text: string, ebene: number | null = null): Menge[] => (menge > 0 ? [{ koerper, name, ebene, menge, text }] : []);
+  /** … eine Menge, die allein aus dem Flächenschätzverfahren folgt */
+  const formel = (l: Menge[]): Menge[] => (b.verfahren ? l.map((x) => ({ ...x, formel: true })) : l);
+  // was es nur gibt, wenn Dach oder Keller so entschieden werden, wie gerade gezeigt
+  const od = b.offen.dach ? ' (noch nicht entschieden)' : '', ok = b.offen.keller ? ' (noch nicht entschieden)' : '';
+  const w = (v: string, m: Menge[], waehle?: Vorlagenteil['waehle']): Vorlagenteil => ({ v, m, ...(waehle ? { waehle } : {}) }), weg = (v: string, m: Menge[], ...dazu: Vorlagenteil[]): Neuweg => ({ wert: v, teile: [w(v, m), ...dazu] });
+  const wand = formel(b.waende.flatMap((x) => eins(`wand.${x.ebene}`, `Außenwand ${x.name}`, x.netto, `Außenwand ${x.name} ohne Fenster`, x.ebene))), fenster = formel(b.waende.flatMap((x) => eins(`fenster.${x.ebene}`, `Fenster ${x.name}`, x.fenster, `Fensterfläche ${x.name}`, x.ebene)));
+  const innen = b.geschosse.flatMap((x) => eins(`innenwand.${x.ebene}`, `Innenwände ${x.name}`, x.flaeche * b.innenwandJeFlaeche * (x.ebene < 0 ? 0.4 : 1), `${de(x.flaeche)} m² Geschossfläche × ${de(b.innenwandJeFlaeche * (x.ebene < 0 ? 0.4 : 1), 2)} (eigener Richtwert)`, x.ebene));
+  // eine Decke über jedem Geschoss, über dem noch eines liegt – unter einem kalten Dach auch über dem obersten
+  const decken = formel(b.geschosse.filter((x) => b.geschosse.some((y) => y.ebene === x.ebene + 1) || (b.dach === 'kalt' && x === b.geschosse.at(-1))).flatMap((x) => eins(`decke.${x.ebene}`, `Decke über ${x.name}${x.ebene < 0 ? ok : ''}`, x.flaeche, `Geschossfläche ${x.name}`, x.ebene)));
+  const boeden = (ebenen: (e: number) => boolean) => oben.filter((x) => ebenen(x.ebene)).flatMap((x) => eins(`boden.${x.ebene}`, `Fußboden ${x.name}`, x.flaeche * nutzAnteil, `Nutzfläche ${x.name}: ${de(x.flaeche)} m² × ${de(nutzAnteil, 2)}`, x.ebene));
+  const dach = eins('dach', `Dach${od}`, b.dachflaeche * UEBERSTAND, `Dachfläche ${de(b.dachflaeche)} m² mit 10 % Überstand`), dachInnen = formel(eins('dach', `Dach${od}`, b.dachflaeche, `Dachfläche ${de(b.dachflaeche)} m²`)), flach = formel(eins('dach', `Flachdach${od}`, b.grund, 'Grundfläche des Hauses'));
+  const kw = (b.nutz * HEIZLAST) / 1000, last = `${de(b.nutz)} m² × ${HEIZLAST} W = ${de(kw)} kW`, erzeuger = eins('heizung', 'Wärmeerzeuger', 1, `ein Gerät für ${last}`), je = (koerper: string, name: string, n: number, text = `${n} Wohnungen`) => eins(koerper, name, n, text);
+  const wohn = (koerper: string, name: string) => eins(koerper, name, b.nutz, `Wohnfläche ${de(b.nutz)} m²`), erdgeschoss = !keller, tueren = b.programm.reduce((s, z) => s + z.anzahl * (z.zimmer + 1), 0);
+  // der Fußboden hängt an der Wärmeverteilung: Heizestrich über der Fußbodenheizung oder gewöhnlicher Estrich; über der Bodenplatte kommt die Abdichtung dazu
+  const fussboden = (v: string, estrich: RegExp): Vorlagenteil[] => [w(v, boeden((e) => !(erdgeschoss && e === 0))), ...(erdgeschoss ? [w('324.01', boeden((e) => e === 0), [[/estrich/i, mit(estrich)]])] : [])];
+  const verteilung = (rx: RegExp) => w('422.03', wohn('flaechenheizung', 'Heizflächen und Verteilung'), [[/system/i, mit(rx)], [/brandschutz/i, mit(b.hausart === 'mfh' ? /MFH/ : /EFH/)]]);
+  const teile: Neuteil[] = [
+    { ...teil('baugrube'), wege: [weg(keller ? '311.02' : '311.06', eins(null, 'Baugrube', (b.laenge + 2 * ARBEITSRAUM) * (b.breite + 2 * ARBEITSRAUM), `(${de(b.laenge)} + 1,0) × (${de(b.breite)} + 1,0) m, Arbeitsraum 0,5 m ringsum`))] },
+    { ...teil('geruest'), wege: [weg(hoehe <= 8 ? '392.02' : '392.01', eins(null, 'Fassadengerüst', fassade, 'Außenwände mit Fenstern'))] },
+    ...(wohnen ? [{ ...teil('einrichtung'), wege: [{ wert: '391.07', teile: [w('391.07', eins(null, 'Baustelleneinrichtung', bgf, 'Brutto-Grundfläche'), [[/projekt/i, mit(b.hausart === 'mfh' ? /^MFH/ : /^EFH/)]])] }] }] : []),
+    { ...teil('reinigung'), wege: [weg('397.03', eins(null, 'Baureinigung', bgf, 'Brutto-Grundfläche'))] },
+    { ...teil('platte'), wege: [weg(keller ? '322.05' : '322.04', formel(eins('platte', 'Bodenplatte', b.grund, 'Grundfläche des Hauses', keller ? -1 : 0)))] },
+    ...(keller ? [{ ...teil('kellerwand'), wege: ['331.09', '331.10', '331.08'].map((v) => weg(v, eins('kellerwand', `Kellerwände${ok}`, umfang * keller.hoehe, `Umfang ${de(umfang)} m × ${de(keller.hoehe, 2)} m`, -1))) }] : []),
+    { ...teil('aussenwand'), wege: ['331.01', '331.02', '331.03', '331.07', ...(b.hausart === 'efh' ? [] : ['331.04'])].map((v) => weg(v, wand)) },
+    { ...teil('fenster'), wege: ['334.01', '334.02', '334.03'].map((v) => weg(v, fenster)) },
+    { ...teil('haustuer'), wege: [weg('334.10', eins('haustuer', 'Haustür', 1, 'eine je Haus', 0))] },
+    { ...teil('innenwand'), wege: ['341.01', '342.09', '342.01'].map((v) => weg(v, innen)) },
+    ...(decken.length ? [{ ...teil('decke'), wege: [['351.02', '354.01'], ['351.03', '354.01'], ['351.04', '354.08']].map(([v, unten]) => weg(v!, decken, w(unten!, decken))) }] : []),
+    ...(b.dach === 'flach' ? [{ ...teil('flachdach'), wege: [weg('361.04', flach, w('363.09', flach), w('364.04', flach)), weg('361.07', flach, w('363.10', flach)), weg('361.03', flach, w('363.15', flach), w('354.08', flach))] }]
+      : [{ ...teil('dachtragwerk'), wege: ['361.02', '361.01'].map((v) => weg(v, dach)) }, { ...teil('dachdeckung'), wege: ['363.01', '363.02', '363.03'].map((v) => weg(v, dach)) },
+        { ...teil('dachrinne'), wege: [weg('363.21', eins('dachrinne', 'Rinnen und Fallrohre', 2 * b.laenge, `zwei Traufen je ${de(b.laenge)} m`))] },
+        b.dach === 'ausgebaut' ? { ...teil('dachinnen'), wege: [weg('364.03', dachInnen)] }
+          : { ...teil('oberste_decke'), wege: [weg(OBERSTE_DECKE, eins(`decke.${b.geschosse.at(-1)!.ebene}`, `Decke über ${b.geschosse.at(-1)!.name}`, b.geschosse.at(-1)!.flaeche, 'Fläche des obersten Geschosses', b.geschosse.at(-1)!.ebene))] }]),
+    ...(b.geschosse.length > 1 ? [{ ...teil('treppe'), wege: ['351.07', '351.06'].map((v) => weg(v, eins('treppe', 'Treppe', b.geschosse.length - 1, `${b.geschosse.length} Geschosse, ein Lauf je Geschosswechsel`))) }] : []),
+    ...(keller ? [{ ...teil('kellerboden'), wege: [weg('324.03', eins('boden.-1', `Fußboden Keller${ok}`, keller.flaeche * nutzAnteil, 'Nutzfläche des Kellers', -1))] },
+      { ...teil('kellerdecke'), wege: [weg('354.07', eins('decke.-1', `Decke über ${keller.name}${ok}`, keller.flaeche, 'Fläche des Kellers', -1))] }] : []),
+    // Boden und Wärmeverteilung sind eine Entscheidung: Eine Fußbodenheizung liegt im Estrich
+    ...(wohnen ? [{ ...teil('waermeverteilung'), wege: [
+      { wert: 'fbh', titel: 'Fußbodenheizung im Heizestrich', teile: [...fussboden('353.05', /Heizestrich/), w('423.03', wohn('flaechenheizung', 'Heizflächen und Verteilung')), verteilung(/FBH/)] },
+      { wert: 'heizkoerper', titel: 'Heizkörper, gewöhnlicher Estrich', teile: [...fussboden('353.02', /^Zementestrich/), verteilung(/^Heizkörper-Zweirohrsystem MSV/)] }] }]
+      : [{ ...teil('boden'), wege: ['353.02', '353.01', '353.03', '353.04'].map((v): Neuweg => ({ wert: v, teile: fussboden(v, /^Zementestrich/) })) }]),
+    ...(wohnen ? [
+      { ...teil('innentuer'), wege: [weg('344.01', eins('tuer.zimmer', 'Zimmertüren', tueren, `je Zimmer und Küche eine: ${tueren}`), w('344.02', eins('tuer.bad', 'Badtüren', b.baeder, `je Bad eine: ${b.baeder}`)), ...(b.hausart === 'mfh' ? [w('344.05', eins('tuer.wohnung', 'Wohnungseingangstüren', wohnungen, `${wohnungen} Wohnungen`))] : []))] },
+      { ...teil('heizung'), wege: ([['421.01', /wärmepumpe/i, /([\d,]+) kW/], ['421.03', /sonden/i, /([\d,]+) kW/], ['421.07', /station/i, /([\d,]+) kW/], ['421.06', /kessel/i, /([\d,]+) kW/]] as const).map(([v, schicht, rx]): Neuweg => ({ wert: v, teile: [w(v, erzeuger, [[schicht, ab(rx, kw)]])] })) },
+      { ...teil('lueftung'), wege: [{ wert: '431.01', teile: [w('431.01', je('lueftung', 'Wohnungslüftung', wohnungen), [[/gerät/i, ab(/bis ca\. (\d+) m²/, jeWohnung)], [/brandschutz/i, mit(b.hausart === 'mfh' ? /MFH/ : /ohne/i)]])] }, { wert: 'fenster', titel: 'Fensterlüftung, keine Anlage', teile: [] }] },
+      { ...teil('sanitaer'), wege: [{ wert: 'sanitaer', titel: 'Bäder, Küchenanschlüsse, Hausanschluss', teile: [w('412.15', je('sanitaer.bad', 'Bäder', b.baeder, `${b.baeder} Bäder`), [[/fliesen/i, mit(/Wandfliesen 20 m²/)]]), w('412.13', je('sanitaer.kueche', 'Küchenanschlüsse', wohnungen)), w('412.02', je('sanitaer.anschluss', 'Hausanschluss Trinkwasser', 1, 'einer je Haus')), ...(b.hausart === 'mfh' ? [w('412.20', je('sanitaer.wohnung', 'Wohnungsanschlüsse Trinkwasser', wohnungen))] : [])] }] },
+      { ...teil('elektro'), wege: [{ wert: 'elektro', titel: 'Installation der Wohnungen, Zählerschrank, Rauchwarnmelder, Telekommunikation', teile: [w('444.01', wohn('elektroflaeche', 'Elektroinstallation'), [[/verteilung/i, ab(/bis (\d+) m²/, Math.min(130, jeWohnung))]]), w('444.06', je('elektro.zaehler', 'Zählerschrank', 1, 'einer je Haus'), [[/zählerschrank/i, ab(/(\d+) Zählerpl/, wohnungen + 1)]]),
+        w('456.01', je('elektro.melder', 'Rauchwarnmelder', wohnungen), [[/ausstattung/i, mit(jeWohnung <= 60 ? /^3 .*Einzel/ : jeWohnung <= 100 ? /^5 .*Einzel/ : /^7 .*Einzel/)]]), w('451.01', je('elektro.tk', 'Telekommunikationsanschluss', 1, 'einer je Haus')), ...(b.hausart === 'efh' ? [w('446.01', je('elektro.erdung', 'Erdung und Überspannungsschutz', 1, 'eine je Haus'))] : [])] }] },
+    ] : []),
+  ];
+  return teile.map((t) => ({ ...t, wege: t.wege.map((x) => ({ ...x, teile: x.teile.filter((y) => y.m.length > 0) })) }));
+}
+/** Die Dämmung der obersten Decke hat im Baukasten keine Vorlage – sie besteht aus den Positionen, mit denen auch der Bestand rechnet. */
+export const OBERSTE_DECKE = '353.OGD';
+export const obersteDecke = (positionen: Record<number, string>): Neuvorlage => ({ name: 'Dämmung oberste Geschossdecke, begehbar', einheit: 'm2', daten: { fest: [], schichten: [{ name: 'Dämmung', optionen: Object.entries(positionen).sort(([a], [b]) => Number(b) - Number(a)).map(([cm, code], i) => ({ k: `${cm} cm`, t: `Mineralwolle bzw. Holzfaser, ${cm} cm, Laufbereiche mit OSB`, teile: [[code, 1]] as [string, number][], ...(i ? {} : { std: true }) })) }] } });
+
+/** Eine Vorlage des Baukastens mit ihrem Namen – für die Wege des Neubaus. */
+export interface Neuvorlage { name: string; einheit: string; daten: VorlageDaten }
+/** Alle Vorlagen, die ein Neubau brauchen kann. */
+export const NEUBAU_VORLAGEN = ['311.02', '311.06', '392.01', '392.02', '391.07', '397.03', '322.04', '322.05', '324.01', '324.03', '331.01', '331.02', '331.03', '331.04', '331.07', '331.08', '331.09', '331.10', '334.01', '334.02', '334.03', '334.10', '341.01', '342.01', '342.09', '344.01', '344.02', '344.05', '351.02', '351.03', '351.04', '351.06', '351.07',
+  '353.01', '353.02', '353.03', '353.04', '353.05', '354.01', '354.07', '354.08', '361.01', '361.02', '361.03', '361.04', '361.07', '363.01', '363.02', '363.03', '363.09', '363.10', '363.15', '363.21', '364.03', '364.04', '412.02', '412.13', '412.15', '412.20', '421.01', '421.03', '421.06', '421.07', '422.03', '423.03', '431.01', '444.01', '444.06', '446.01', '451.01', '456.01'];
+
+/** Wie die Aussage zu einem Teil heißt: der gewählte Weg – und die gewählten Schichten einer Vorlage (die Kürzel ihrer Optionen als Liste). */
+export const neuEigenschaft = (teil: string) => `neu_${teil}`, schichtenEigenschaft = (vorlage: string) => `neu_schichten_${vorlage}`;
+/** Zu welcher Vorlage eine Aussage über gewählte Schichten gehört – null: Es ist keine. */
+export const schichtenVon = (eigenschaft: string): string | null => (eigenschaft.startsWith('neu_schichten_') ? eigenschaft.slice(14) : null);
+export const QUELLE_NEUBAU = 'Übliche Wege des Bauteil-Baukastens – noch nicht entschieden';
+/** Die Annahmen zum Neubau: je Teil seine üblichen Wege, bei mehreren jeder gleich (es gibt keine Statistik) – für den geplanten Zustand, Stufe D. */
+export const neubauAnnahmen = (huelle: string, teile: Neuteil[]): Aussage[] => teile.flatMap((t) => t.wege.map((w): Aussage => ({ id: `${huelle}.${neuEigenschaft(t.teil)}=${w.wert}`, element: huelle, eigenschaft: neuEigenschaft(t.teil), wert: w.wert, stufe: 'D', quelle: QUELLE_NEUBAU, zustand: 'ziel', gewicht: 1 / t.wege.length })));
+
+/** Was ein Weg baut, durchgerechnet: je Vorlage ihre Schichten mit Positionen und die Mengen, über die sie geht. */
+export interface Neubaustueck { vorlage: string; name: string; einheit: string; mengen: Menge[]; schichten: Wandlage[] }
+/** Die Schichten einer Vorlage: gewählt, nach dem Haus bestimmt (Größe des Geräts) oder die erste übliche Option. null: Keine Option passt – das wird gemeldet. */
+export function neuSchichten(k: Katalog, t: Vorlagenteil, gewaehlt: string[] | undefined): Wandlage[] | null {
+  const v = k.vorlagen.neubau?.[t.v]; if (!v) { k.luecke?.(`Vorlage ${t.v} fehlt im Baukasten`); return null; }
+  const standard = standardWahl(v.daten), aus: Wandlage[] = [];
+  for (const [i, s] of v.daten.schichten.entries()) {
+    const regel = t.waehle?.find(([rx]) => rx.test(s.name))?.[1], hand = gewaehlt?.[i] != null ? s.optionen.find((o) => o.k === gewaehlt[i]) : undefined, o = hand ?? (regel ? regel(s) : s.optionen[standard[i]!]);
+    if (!o) { k.luecke?.(`„${v.name}“, ${s.name}: Der Baukasten hat keine passende Größe`); return null; }
+    if (o.teile.length) aus.push({ id: `${t.v}:${s.name}`, name: s.name, text: optionText(o), teile: o.teile, schicht: true });
+  }
+  if (v.daten.fest.length) aus.push({ id: `${t.v}:Einbau`, name: 'Nebenleistungen', text: 'was die Vorlage immer enthält', teile: v.daten.fest, schicht: false });
+  return aus;
+}
+/** Ein Teil des Neubaus für den Rechenkern: seine Wege, wie sie heißen, und welche Schichten jemand anders gewählt hat. `schluessel`: woran sich das Ergebnis erkennen lässt (Merker). */
+export interface Neuelement { teil: Neuteil; schichten: Record<string, string[]>; titel: string[]; schluessel: string }
+export const wegTitel = (w: Neuweg, vorlagen: Record<string, Neuvorlage> | undefined): string => w.titel ?? vorlagen?.[w.wert]?.name ?? w.wert;
+export const neuelement = (teil: Neuteil, schichten: Record<string, string[]>, vorlagen: Record<string, Neuvorlage> | undefined): Neuelement => ({ teil, schichten, titel: teil.wege.map((w) => wegTitel(w, vorlagen)),
+  schluessel: JSON.stringify([teil.teil, teil.wege.map((w) => [w.wert, w.teile.map((t) => [t.v, t.m, schichten[t.v] ?? null])])]) });
+/** Wie der Rechenkern den gewählten Weg eines Teils nennt. */
+export const neuName = (huelle: string, teil: string): string => `${huelle}.ziel_${neuEigenschaft(teil)}`;
+
+/** Die Regeln eines Teils: der gewählte Weg mit seinen Vorlagen, daraus die Positionen über alle Mengen. */
+export function neuRegeln(id: string, e: Neuelement, huelle: string, k: Katalog): Regel<unknown>[] {
+  const { teil, schichten } = e, name = neuName(huelle, teil.teil);
+  return [
+    { ziel: `${id}.weg`, aus: [name], rechne: (v): Neubaustueck[] | null => {
+      const w = teil.wege.find((x) => x.wert === v[name]); if (!w) return null;
+      const l = w.teile.map((t) => { const s = neuSchichten(k, t, schichten[t.v]), n = k.vorlagen.neubau?.[t.v]; return s && n ? { vorlage: t.v, name: n.name, einheit: n.einheit, mengen: t.m, schichten: s } : null; });
+      return l.some((x) => !x) ? null : l as Neubaustueck[]; }, text: 'der gewählte Weg aus den Vorlagen des Bauteil-Baukastens' },
+    { ziel: `${id}.teile`, aus: [`${id}.weg`], rechne: (v): Teilelement[] | null => {
+      const je = (v[`${id}.weg`] as Neubaustueck[]).flatMap((x) => { const menge = x.mengen.reduce((s, m) => s + m.menge, 0); return x.schichten.flatMap((s) => s.teile).map(([code, f]) => ({ menge: menge * f, preis: k.preis(code) })); });
+      return je.some((x) => !x.preis) ? null : je.map((x): Teilelement => ({ element: id, art: 'neu', schritt: teil.name, menge: x.menge, einheit: x.preis!.einheit, preis: x.preis! })); }, text: 'Positionen der Schichten mal Menge' },
+    { ziel: `${id}.anzahl`, aus: [], rechne: () => 1, text: 'ein Teil des Hauses' },
+  ];
+}

@@ -1,6 +1,7 @@
 // Assistent, Schritt 1 „Gebäude anlegen“ (Konzept, Teil 2, Abschnitt 6: „Einfamilienhaus, Baujahr 1975, zwei Geschosse, 120 m² Grundfläche“): vier Angaben,
 // mehr nicht. Daraus schreibt der Generator am Server Geschosse und typische Bauteile. Wer einen Plan hat, liest ihn ein; die Maße vom Land lassen sich
-// ansehen und übernehmen. Ein Gebäude, das schon dasteht, wird hier mit denselben Feldern geändert.
+// ansehen und übernehmen. Ein Gebäude, das schon dasteht, wird hier mit denselben Feldern geändert. Ein Neubau (Entwurf „Neubau: derselbe Assistent, andere
+// Fragen“) hat statt Baujahr und Fläche sein Flächenprogramm (neubau.tsx).
 import { For, Show, createSignal } from 'solid-js';
 import type { Vorlage } from '../../kern/befehl';
 import type { Wert } from '../../kern/modell';
@@ -9,6 +10,7 @@ import { BAUALTER, bauzeit } from '../../module/gebaeudewissen/haeufigkeiten';
 import { ifcEinlesen } from '../uebernahme';
 import { ausfuehren, ausfuehrenMehrere } from '../unterbau/abgleich';
 import { darf, neueKennung } from '../unterbau/api';
+import { Flaechenprogramm, programmEingabe } from './neubau';
 import type { WissenRechnung } from './rechnung';
 
 const ARTEN = gebaeudemodell.objekte.find((m) => m.name === 'gebaeude')!.felder.find((f) => f.name === 'nutzung')!.optionen!.filter((o) => o.wert);
@@ -22,18 +24,29 @@ export function Anlegen({ w, projekt, version, onFertig }: { w: WissenRechnung; 
   const g = () => gebaeude()?.werte, feld = (name: string) => (g()?.[name] != null && g()?.[name] !== '' ? Number(g()![name]).toLocaleString('de-DE') : '');
   // ein genaues Jahr steht als Zahl da; „etwa“ meint die Baualtersklasse, in der es liegt
   const genau = () => /^\d+$/.test(baujahr()), k = bauzeit(baujahr());
-  const [art, setArt] = createSignal(String(g()?.nutzung ?? '') || 'efh'), [neubau, setNeubau] = createSignal(false), [etwa, setEtwa] = createSignal(!genau());
+  const [art, setArt] = createSignal(String(g()?.nutzung ?? '') || 'efh'), [neubau, setNeubau] = createSignal(w.neubau()), [etwa, setEtwa] = createSignal(!genau());
   const [jahr, setJahr] = createSignal(genau() ? baujahr() : k ? String(k.jahr) : ''), [geschosse, setGeschosse] = createSignal(feld('geschosszahl')), [grund, setGrund] = createSignal(feld('grundflaeche')), [wohn, setWohn] = createSignal(feld('wohnflaeche'));
   const [mitWohn, setMitWohn] = createSignal(!grund() && !!wohn());
+  // eine einzelne Wohnung wird nicht neu gebaut
+  const programm = programmEingabe(g, art), arten = () => (neubau() ? ARTEN.filter((o) => o.wert !== 'wohnung') : ARTEN), umNeubau = (ja: boolean) => { setNeubau(ja); if (ja && art() === 'wohnung') setArt('efh'); };
   // was noch fehlt, steht ab dem ersten Versuch da und verschwindet beim Ausfüllen
   const [versucht, setVersucht] = createSignal(false), gueltig = () => { const j = zahl(jahr()); return !!j && j >= 1000 && j <= 2100; };
-  const fehlt = () => [...(gueltig() ? [] : ['Baujahr']), ...(zahl(geschosse()) ? [] : ['Geschosse']), ...(zahl(mitWohn() ? wohn() : grund()) ? [] : [mitWohn() ? 'Wohnfläche' : 'Grundfläche'])];
+  const fehlt = () => (neubau() ? [...programm.fehlt(), ...(zahl(geschosse()) ? [] : ['Geschosse'])] : [...(gueltig() ? [] : ['Baujahr']), ...(zahl(geschosse()) ? [] : ['Geschosse']), ...(zahl(mitWohn() ? wohn() : grund()) ? [] : [mitWohn() ? 'Wohnfläche' : 'Grundfläche'])]);
   const fertig = () => {
     setVersucht(true); if (fehlt().length) return;
+    const unterscheidet = (da: Record<string, unknown>, werte: Record<string, Wert>) => Object.fromEntries(Object.entries(werte).filter(([name, x]) => (Array.isArray(da[name]) ? (da[name] as unknown[]).join(',') : da[name] ?? null) !== x));
+    if (neubau()) {
+      const werte: Record<string, Wert> = { nutzung: art(), geschosszahl: Math.round(zahl(geschosse())!), ...programm.werte() }, da = gebaeude();
+      if (da) { const neu = unterscheidet(da.werte, werte); if (Object.keys(neu).length) ausfuehren({ objekt: 'gebaeude', art: 'aendern', objektId: da.id, werte: neu }, 'Flächenprogramm ändern'); }
+      else { const id = neueKennung(); ausfuehren({ objekt: 'gebaeude', art: 'anlegen', objektId: id, werte: { projekt, version, name: w.gebaeudeDa().length ? `Gebäude ${w.gebaeudeDa().length + 1}` : 'Gebäude', ...werte } }, 'Neubau anlegen'); w.gebaeudeWaehlen(id); }
+      onFertig(); return;
+    }
     const j = zahl(jahr()), n = zahl(geschosse()), f = zahl(mitWohn() ? wohn() : grund());
-    const werte: Record<string, Wert> = { nutzung: art(), geschosszahl: Math.round(n!), ...(mitWohn() ? { wohnflaeche: f, grundflaeche: null } : { grundflaeche: f }) }, alter = etwa() ? klasseVon(Math.round(j!)) : Math.round(j!), da = gebaeude();
+    const werte: Record<string, Wert> = { nutzung: art(), geschosszahl: Math.round(n!), ...(w.neubau() ? { massnahme: '', programm: '' } : {}), ...(mitWohn() ? { wohnflaeche: f, grundflaeche: null } : { grundflaeche: f }) }, alter = etwa() ? klasseVon(Math.round(j!)) : Math.round(j!), da = gebaeude();
     if (da) {
-      const neu = Object.fromEntries(Object.entries(werte).filter(([name, x]) => (da.werte[name] ?? null) !== x)); if (Object.keys(neu).length) ausfuehren({ objekt: 'gebaeude', art: 'aendern', objektId: da.id, werte: neu }, 'Angaben zum Gebäude ändern');
+      const neu = unterscheidet(da.werte, werte); // wird aus dem Neubau doch ein Haus, das steht, gehen seine Entscheidungen mit
+      const hinfaellig = w.neubau() ? w.gespeichert().filter((z) => z.werte.zustand === 'ziel') : [];
+      if (Object.keys(neu).length) ausfuehrenMehrere([{ objekt: 'gebaeude', art: 'aendern', objektId: da.id, werte: neu }, ...hinfaellig.map((z): Vorlage => ({ objekt: 'angabe', art: 'loeschen', objektId: z.id }))], 'Angaben zum Gebäude ändern');
       if (baujahr() !== String(alter)) setze('baujahr', alter, { ...QUELLE, titel: 'Baujahr setzen', einheit: '' });
     } else {
       const id = neueKennung(), vorhanden = w.belegIm(projekt, QUELLE), beleg = vorhanden ?? neueKennung(), zus = { projekt, version };
@@ -44,27 +57,25 @@ export function Anlegen({ w, projekt, version, onFertig }: { w: WissenRechnung; 
     onFertig();
   };
   const eingabe = (titel: string, wert: () => string, setzen: (t: string) => void, dazu: string, breite = 90) => <label class="feld as-feld"><span>{titel}</span><input type="text" inputmode="decimal" style={{ width: `${breite}px` }} value={wert()} onInput={(e) => setzen(e.currentTarget.value)} /><small>{dazu}</small></label>;
-  return <section class="gw-kasten"><h4>Welches Haus?</h4>
+  return <section class="gw-kasten"><h4>{neubau() ? 'Was soll gebaut werden?' : 'Welches Haus?'}</h4>
     <div class="wahl-chips" role="radiogroup" aria-label="Bestand oder Neubau">
-      <button type="button" role="radio" aria-checked={!neubau()} classList={{ aktiv: !neubau() }} onClick={() => setNeubau(false)}>Bestand – das Haus steht</button>
-      <button type="button" role="radio" aria-checked={neubau()} classList={{ aktiv: neubau() }} onClick={() => setNeubau(true)}>Neubau – es wird geplant</button>
+      <button type="button" role="radio" aria-checked={!neubau()} classList={{ aktiv: !neubau() }} onClick={() => umNeubau(false)}>Bestand – das Haus steht</button>
+      <button type="button" role="radio" aria-checked={neubau()} classList={{ aktiv: neubau() }} onClick={() => umNeubau(true)}>Neubau – es wird geplant</button>
     </div>
-    <Show when={!neubau()} fallback={<p class="still-text gw-zeile">Der Neubau kommt als Nächstes in diesen Assistenten: Er rechnet dann mit den üblichen Varianten des Baukastens, sichtbar als „noch nicht entschieden“. Bis dahin: den Plan einlesen (IFC) oder das Gebäude in der Ansicht „Gebäude“ anlegen.</p>}>
-      <div class="fb-zeile"><span class="fb-titel">Gebäudeart</span><div class="wahl-chips" role="radiogroup" aria-label="Gebäudeart"><For each={ARTEN}>{(o) => <button type="button" role="radio" aria-checked={art() === o.wert} classList={{ aktiv: art() === o.wert }} onClick={() => setArt(o.wert)}>{o.titel}</button>}</For></div></div>
-      <div class="as-felder">
+    <div class="fb-zeile"><span class="fb-titel">Gebäudeart</span><div class="wahl-chips" role="radiogroup" aria-label="Gebäudeart"><For each={arten()}>{(o) => <button type="button" role="radio" aria-checked={art() === o.wert} classList={{ aktiv: art() === o.wert }} onClick={() => setArt(o.wert)}>{o.titel}</button>}</For></div></div>
+      <Show when={!neubau()} fallback={<><Flaechenprogramm e={programm} art={art} /><div class="as-felder">{eingabe('Volle Geschosse', geschosse, setGeschosse, 'ohne Dach und Keller')}</div></>}><div class="as-felder">
         <div class="feld as-feld"><span>Baujahr</span><div class="as-zusammen"><input type="text" inputmode="numeric" aria-label="Baujahr" style={{ width: '80px' }} value={jahr()} onInput={(e) => setJahr(e.currentTarget.value)} />
           <label class="as-haken"><input type="checkbox" checked={etwa()} onChange={(e) => setEtwa(e.currentTarget.checked)} /> etwa</label></div><small>{etwa() && zahl(jahr()) && zahl(jahr())! <= 2100 ? `gerechnet als ${klasseVon(Math.round(zahl(jahr())!))}` : 'das genaue Jahr'}</small></div>
         {eingabe('Volle Geschosse', geschosse, setGeschosse, 'ohne Dach und Keller')}
         <Show when={!mitWohn()} fallback={eingabe('Wohnfläche in m²', wohn, setWohn, 'des ganzen Hauses')}>{eingabe('Grundfläche in m²', grund, setGrund, 'je Geschoss, außen gemessen')}</Show>
         <button type="button" class="knopf klein as-wechsel" onClick={() => setMitWohn(!mitWohn())}>{mitWohn() ? 'lieber die Grundfläche angeben' : 'ich kenne nur die Wohnfläche'}</button>
-      </div>
+      </div></Show>
       <Show when={versucht() && fehlt().length}><p class="feld-fehler" role="alert">Bitte noch angeben: {fehlt().join(', ')}.</p></Show>
       <Show when={darf('bauteil', 'schreiben')}><div class="reihe as-knoepfe">
         <button type="button" class="knopf haupt" onClick={fertig}>{gebaeude() ? 'Übernehmen und weiter' : 'Haus erzeugen'}</button>
         <button type="button" class="knopf" onClick={() => ifcEinlesen(projekt, version)}>Plan einlesen (IFC) …</button>
-        <Show when={gebaeude()}><button type="button" class="knopf" onClick={() => setLandFenster(true)}>{landZeilen().length ? 'Maße vom Land neu holen …' : 'Maße vom Land holen …'}</button>
+        <Show when={gebaeude()}><Show when={!neubau()}><button type="button" class="knopf" onClick={() => setLandFenster(true)}>{landZeilen().length ? 'Maße vom Land neu holen …' : 'Maße vom Land holen …'}</button></Show>
           <button type="button" class="knopf" onClick={() => w.gebaeudeWaehlen('neu')}>Weiteres Gebäude …</button></Show></div></Show>
-      <p class="still-text klein-text">Mehr wird hier nicht gefragt: Dach, Keller, Wandaufbau, Dämmung und Fenster nimmt das Bauportal nach Baujahr und Gebäudeart an – mit Quelle und Trefferchance – und fragt später nur nach dem, was am Ergebnis viel ändert.</p>
-    </Show>
+      <p class="still-text klein-text">{neubau() ? 'Mehr wird hier nicht gefragt: Bauweise, Dach, Keller, Fenster und Heizung sind noch nicht entschieden. Bis dahin rechnet das Bauportal mit allen üblichen Wegen des Bauteil-Baukastens und legt dir zuerst vor, was am meisten ändert.' : 'Mehr wird hier nicht gefragt: Dach, Keller, Wandaufbau, Dämmung und Fenster nimmt das Bauportal nach Baujahr und Gebäudeart an – mit Quelle und Trefferchance – und fragt später nur nach dem, was am Ergebnis viel ändert.'}</p>
   </section>;
 }
