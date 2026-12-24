@@ -1,7 +1,7 @@
 // App Baukosten (wie bisher „Kosten aus Bauteilen“): Kostenermittlung anlegen, Übersicht mit Zuschlägen und Genauigkeit, Bauteile mit
 // Preis von Hand, DIN 276, Mittelabfluss. Läuft nach f2.mjs und baukasten.mjs (Gebäudemodell mit Aufbau aus dem Baukasten).
 import { chromium } from 'playwright';
-import { belegBeantworten } from './_beleg.mjs';
+import { belegBeantworten, belegJetzt } from './_beleg.mjs';
 const br = await chromium.launch(); const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage();
@@ -68,11 +68,18 @@ if (await offen.count()) {
   const ep = r.locator('td').nth(5).locator('input'); await ep.fill('12,5'); await ep.press('Tab'); await a.waitForTimeout(300);
   ok(!(await r.evaluate((e) => e.classList.contains('offen'))), 'offene Zeile bekommt einen Preis von Hand: ' + (await r.locator('td').last().innerText()));
 }
-const betrag = await zeile.locator('td').last().innerText(), mg = zeile.locator('td').nth(3).locator('input');
-await mg.fill('100'); await mg.press('Tab'); await a.waitForTimeout(300);
-ok((await zeile.locator('td').last().innerText()) !== betrag, `Menge von Hand: Betrag ${betrag} → ${await zeile.locator('td').last().innerText()}`);
-await mg.fill(''); await mg.press('Tab'); await a.waitForTimeout(300);
-ok((await zeile.locator('td').last().innerText()) === betrag, 'Menge geleert: wieder aus dem Gebäudemodell');
+// Die Menge ist eine Angabe am Bauteil (24.12.2026): Hier geändert, steht sie mit Beleg im Gebäudemodell – die Baukosten halten keine eigene
+const betrag = await zeile.locator('td').last().innerText(), mg = zeile.locator('td').nth(3).locator('input'), sch1 = await zeile.getAttribute('data-schluessel');
+const modellMenge = async () => { const o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte; const b = o.bauteil.find((x) => x.id === sch1); return { menge: b.werte.menge, beleg: o.beleg.find((x) => x.id === b.beleg?.menge)?.werte.quelle }; };
+const vorher = await modellMenge();
+await mg.fill('100'); await mg.press('Tab'); await belegJetzt(a); await a.waitForTimeout(600);
+ok((await zeile.locator('td').last().innerText()) !== betrag, `Menge geändert: Betrag ${betrag} → ${await zeile.locator('td').last().innerText()}`);
+{ const m = await modellMenge(); ok(m.menge === 100 && m.beleg === 'Prüfablauf', `im Gebäudemodell steht sie mit Beleg: ${vorher.menge} → ${m.menge} (${m.beleg})`); }
+ok(await zeile.locator('td').nth(3).locator('.belegstufe').innerText() === 'A', 'Belegstufe neben der Menge');
+ok(await M.locator('.kos-hinweis', { hasText: 'Das Gebäudemodell hat sich geändert' }).count() === 0, 'kein Hinweis „geändert“: Der festgehaltene Stand hat dieselbe Menge');
+await a.screenshot({ path: '/tmp/pruef/kosten-menge.png' });
+await a.getByRole('button', { name: /^Zurück/ }).first().click(); await a.waitForTimeout(600);
+ok((await zeile.locator('td').last().innerText()) === betrag && (await modellMenge()).menge === vorher.menge, 'Rückgängig: beides wie vorher');
 // Gruppen umschaltbar: nach Kostengruppe oder wie bisher nach Bereich
 await M.getByRole('radio', { name: 'nach Bereich' }).click(); await a.waitForTimeout(200);
 ok(/Rohbau|Öffnungen|Weitere/.test(await M.locator('.kos-gruppe').first().innerText()), 'Gruppen nach Bereich: ' + (await M.locator('.kos-gruppe td:first-child').allInnerTexts()).join(' · '));

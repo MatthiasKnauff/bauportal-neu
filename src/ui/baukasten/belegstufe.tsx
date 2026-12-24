@@ -20,13 +20,14 @@ export const beiOhneBeleg = (f: typeof ohne): void => { ohne = f; };
 /** Hat der Wert eine Stufe – aus einem Beleg oder ohne? */
 export const hatStufe = (z: Zeile, feld: string): boolean => !!z.beleg?.[feld] || !!ohne?.(z, feld);
 
-/** `beleg` (Stellschraube): die Kennung des Belegs, wenn der gezeigte Wert nicht der des Felds ist (z. B. der Wert eines anderen Zustands). */
-export function Belegstufe(p: { zeile: Zeile; feld: string; beleg?: string }) {
+/** `beleg` (Stellschraube): die Kennung des Belegs, wenn der gezeigte Wert nicht der des Felds ist (z. B. der Wert eines anderen Zustands). `onKlick`
+ *  (Stellschraube): wohin der Klick führt, wo es die Eigenschaftskarte nicht gibt (Baukosten: ins Gebäudemodell). */
+export function Belegstufe(p: { zeile: Zeile; feld: string; beleg?: string; onKlick?: () => void }) {
   const belegZeile = () => { if (p.beleg === undefined) return belegVon(p.zeile, p.feld); const b = sicht.beleg?.[p.beleg]; return b && !b.geloescht ? b : undefined; };
   const stufe = () => String(belegZeile()?.werte.stufe ?? (p.beleg === undefined ? ohne?.(p.zeile, p.feld) : null) ?? '');
   return <Show when={STUFE_TEXT[stufe()]}>
     <button type="button" class={`belegstufe stufe-${stufe().toLowerCase()}`} aria-label={`Belegstufe ${stufe()} – was dazu gesagt ist`}
-      title={`${stufe()} – ${STUFE_TEXT[stufe()]} · ${String(belegZeile()?.werte.quelle ?? 'eigener Richtwert, ohne Quelle')}`} onClick={() => klick?.(p.zeile, p.feld)}>{stufe()}</button>
+      title={`${stufe()} – ${STUFE_TEXT[stufe()]} · ${String(belegZeile()?.werte.quelle ?? 'eigener Richtwert, ohne Quelle')}`} onClick={() => (p.onKlick ? p.onKlick() : klick?.(p.zeile, p.feld))}>{stufe()}</button>
   </Show>;
 }
 

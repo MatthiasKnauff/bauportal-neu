@@ -10,7 +10,7 @@ import type { Plan } from '../bauzeitenplan/plan';
 import { planStandLesen } from '../dateien/planname';
 import { BAUVORLAGEN, nachFrist } from '../bauantrag/antrag';
 import { lvZahlenAus } from '../ava/zahlen';
-import { einstellungen, kostenzeilen, rechnen, standLesen, type Ansatz } from '../baukosten/rechnen';
+import { ansaetzeAus, einstellungen, kostenzeilen, rechnen, standLesen } from '../baukosten/rechnen';
 import { akteFrist } from '../personal/kostensatz';
 
 type Z = { id: string; werte: Werte };
@@ -78,8 +78,7 @@ export function budgetAus(d: Pick<OffenDaten, 'lebende'>, projekt: string | null
       .sort((a, b) => Number(b.werte.gueltig === true) - Number(a.werte.gueltig === true) || String(a.werte.name).localeCompare(String(b.werte.name), 'de'))[0];
     const ke = kv && d.lebende('kostenermittlung').find((k) => k.werte.version === kv.id), st = ke && standLesen(ke.werte.stand);
     if (!kv || !ke || !st) return [];
-    const an: Record<string, Ansatz> = Object.fromEntries(d.lebende('kostenansatz').filter((a) => a.werte.version === kv.id).map((a) => [String(a.werte.schluessel), { ep: a.werte.ep as number | null, menge: a.werte.menge as number | null }]));
-    const erg = rechnen(kostenzeilen(st, an), einstellungen(ke.werte));
+    const erg = rechnen(kostenzeilen(st, ansaetzeAus(d.lebende('kostenansatz').filter((a) => a.werte.version === kv.id))), einstellungen(ke.werte));
     const auftraege = lvs.filter((l) => l.werte.projekt === pr).reduce((s, l) => {
       const a = ang.get(l.id) ?? [], z = lvZahlenAus({ lv: l, positionen: pos.get(l.id) ?? [], angebote: a, preise: a.flatMap((x) => preis.get(x.id) ?? []), nachtraege: nach.get(l.id) ?? [], rechnungen: rech.get(l.id) ?? [], aufmass: auf.get(l.id) ?? [] });
       return s + (z.auftrag ? z.stand.aktuell : 0); }, 0);

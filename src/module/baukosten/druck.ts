@@ -4,16 +4,14 @@
 import type { DruckTabelle, Druckquelle, Hole } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { STUFEN } from './beipackzettel';
-import { ZIEL_QUELLE, einstellungen, kostenzeilen, rechnen, standLesen, type Ansatz, type Ergebnis } from './rechnen';
+import { ansaetzeAus, ZIEL_QUELLE, einstellungen, kostenzeilen, rechnen, standLesen, type Ergebnis } from './rechnen';
 import { euro0, prozentText as pz } from '../../kern/werttext';
 
 const zahl = (v: number, n = 2) => v.toLocaleString('de-DE', { maximumFractionDigits: n });
 
 /** Die Rechnung einer Kostenermittlung aus dem, was die Druckquelle geholt hat. */
 function ergebnis(hole: Hole, e: { id: string; werte: Werte }): Ergebnis {
-  const an: Record<string, Ansatz> = Object.fromEntries(hole('kostenansatz', 'version', String(e.werte.version ?? ''))
-    .map((x) => [String(x.werte.schluessel), { ep: x.werte.ep as number | null, menge: x.werte.menge as number | null }]));
-  return rechnen(kostenzeilen(standLesen(e.werte.stand) ?? [], an), einstellungen(e.werte));
+  return rechnen(kostenzeilen(standLesen(e.werte.stand) ?? [], ansaetzeAus(hole('kostenansatz', 'version', String(e.werte.version ?? '')))), einstellungen(e.werte));
 }
 const kgNamen = (hole: Hole) => new Map([...hole('kostengruppe', 'ebene', '1'), ...hole('kostengruppe', 'ebene', '2')].map((k) => [String(k.werte.nummer), String(k.werte.name ?? '')]));
 const braucht = [{ objekt: 'kostenansatz', feld: 'version', wert: 'version' }, { objekt: 'kostengruppe', feld: 'ebene', fest: '1' }, { objekt: 'kostengruppe', feld: 'ebene', fest: '2' }] as Druckquelle['braucht'];

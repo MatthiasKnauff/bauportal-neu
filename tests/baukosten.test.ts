@@ -17,10 +17,10 @@ const kgs = { k331: { id: 'k331', werte: { nummer: '331' } } };
 const pos = { P1: { ep_von: 80, ep_mittel: 100, ep_bis: 130 }, P3: { ep_von: 10, ep_mittel: 20, ep_bis: 30 } };
 
 test('Kostenzeilen wie bisher: je Bauteil Menge × Preis des Aufbaus (× Faktor), Spanne, KG, Element; Ansätze von Hand; ohne Aufbau offen', () => {
-  const z = kostenzeilen(modellZeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1.1), { b2: { ep: 50 }, b1: { menge: 120 } });
+  const z = kostenzeilen(modellZeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1.1), { b2: { ep: 50 } });
   assert.equal(z.length, 3);
-  assert.deepEqual([z[0]!.kg, z[0]!.aufbau, z[0]!.element, z[0]!.ep, z[0]!.epVon, z[0]!.epBis, z[0]!.menge, z[0]!.mengeModell, z[0]!.betrag, z[0]!.quelle, z[0]!.einheit],
-    ['331', 'AW Mauerwerk', '331.02', 132, 99, 176, 120, 100, 15840, 'ifc', 'm²']);
+  assert.deepEqual([z[0]!.kg, z[0]!.aufbau, z[0]!.element, z[0]!.ep, z[0]!.epVon, z[0]!.epBis, z[0]!.menge, z[0]!.betrag, z[0]!.quelle, z[0]!.einheit],
+    ['331', 'AW Mauerwerk', '331.02', 132, 99, 176, 100, 13200, 'ifc', 'm²']);
   assert.deepEqual([z[1]!.ep, z[1]!.handEp, z[1]!.betrag, z[1]!.quelle, z[1]!.kg], [50, true, 500, 'hand', '']);
   assert.deepEqual([z[2]!.ep, z[2]!.betrag, z[2]!.aufbau], [null, 0, '']);
   // ein Bauteil, das aus dem Gebäudewissen geführt wird (es zeigt auf sein Element): Seine Größe ist dort geschätzt – es zählt nicht als Aufmaß aus dem Plan
@@ -41,7 +41,7 @@ test('Summen: Unvorhergesehenes, Baunebenkosten in % oder fest, Umsatzsteuer, DI
 
 // Baustelleneinrichtung als Zuschlag (21.12.2026): 4 % von KG 300 + 400, mindestens 1.000 € – nur ohne Bauteil der KG 391 und nicht bei Excel-Listen
 test('Baustelleneinrichtung: Zuschlag in % mit Mindestbetrag, nur ohne eigenes Bauteil', () => {
-  const zeile = (kg: string, betrag: number, art = 'wand') => ({ schluessel: kg + betrag, art, kg, aufbau: '', element: '', name: '', einheit: 'psch', menge: 1, ep: betrag, epVon: null, epBis: null, quelle: 'hand' as const, mengeModell: 1, handMenge: false, epModell: betrag, handEp: false, betrag });
+  const zeile = (kg: string, betrag: number, art = 'wand') => ({ schluessel: kg + betrag, art, kg, aufbau: '', element: '', name: '', einheit: 'psch', menge: 1, ep: betrag, epVon: null, epBis: null, quelle: 'hand' as const, epModell: betrag, handEp: false, betrag });
   const e = einstellungen({});
   assert.deepEqual([e.be, e.be_min], [4, 1000]);
   const r = rechnen([zeile('353', 60000), zeile('444', 40000)], e);

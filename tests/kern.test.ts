@@ -3478,6 +3478,32 @@ test('Neustart mit vorhandenen Daten: das Schema anlegen schreibt nie in die Tab
   } finally { await weg(); }
 });
 
+test('Baukosten ohne eigene Menge (24.12.2026): Was von Hand dastand, bleibt im festgehaltenen Stand und in der Notiz der Version', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db);
+    const p = randomUUID(), g = randomUUID(), v = randomUUID(), b = randomUUID(), k = randomUUID(), a1 = randomUUID(), a2 = randomUUID();
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus' } });
+    await tun(db, admin, { objekt: 'version', art: 'anlegen', objektId: g, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Entwurf' } });
+    await tun(db, admin, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'baukosten', name: 'Schätzung', notiz: 'erster Wurf' } });
+    await tun(db, admin, { objekt: 'bauteil', art: 'anlegen', objektId: b, werte: { projekt: p, version: g, name: 'Außenwand EG', menge: 100, einheit: 'm2' } });
+    const stand = [{ schluessel: b, name: 'Außenwand EG', menge: 100 }, { schluessel: 'xl:1', name: 'Betrag', menge: 1 }];
+    await tun(db, admin, { objekt: 'kostenermittlung', art: 'anlegen', objektId: k, werte: { projekt: p, version: v, stand: JSON.stringify(stand) } });
+    await tun(db, admin, { objekt: 'kostenansatz', art: 'anlegen', objektId: a1, werte: { projekt: p, version: v, schluessel: b, ep: 50 } });
+    await tun(db, admin, { objekt: 'kostenansatz', art: 'anlegen', objektId: a2, werte: { projekt: p, version: v, schluessel: 'xl:1' } });
+    // so stand es vorher da: die Menge am Kostenansatz
+    await db.query(`begin; select set_config('bp.system', 'an', true); alter table o_kostenansatz add column menge double precision;
+      update o_kostenansatz set menge = 120.5 where id = '${a1}'; update o_kostenansatz set menge = 3 where id = '${a2}'; commit`);
+    await schemaAnlegen(db, register);
+    await schemaAnlegen(db, register);   // beim nächsten Start geschieht nichts mehr
+    const eine = async (sql: string, id: string) => (await db.query(sql, [id])).rows[0];
+    assert.deepEqual(JSON.parse((await eine('select stand from o_kostenermittlung where id = $1', k)).stand).map((z: { menge: number }) => z.menge), [120.5, 3]);
+    assert.equal((await eine('select notiz from o_version where id = $1', v)).notiz, 'erster Wurf\nMenge von Hand in den Baukosten (bis 24.12.2026): Außenwand EG 120,5 statt 100 m2');
+    assert.deepEqual([await eine('select ep, geloescht from o_kostenansatz where id = $1', a1), await eine('select ep, geloescht from o_kostenansatz where id = $1', a2)], [{ ep: 50, geloescht: false }, { ep: null, geloescht: true }]);
+    assert.equal((await eine('select menge from o_bauteil where id = $1', b)).menge, 100, 'das Gebäudemodell bleibt, wie es ist');
+  } finally { await weg(); }
+});
+
 test('Erledigt am (06.12.2026): beim Abhaken heute, ein mitgebrachtes Datum gilt; Erledigtes von früher ohne Datum bekommt es beim Start aus dem Protokoll', async () => {
   const { db, weg } = await frischeDb();
   try {
@@ -4921,11 +4947,11 @@ test('Umzug aus der alten Datenbank: Baukosten – Kostenermittlungen als Versio
     assert.deepEqual(o.version!.filter((x) => x.werte.bereich === 'baukosten').map((x) => x.werte.name).sort(), ['Kostenschätzung', 'Liste Kollegen']);
     const k1 = o.kostenermittlung!.find((x) => x.werte.stufe === 'schaetzung')!, k2 = o.kostenermittlung!.find((x) => x.werte.stufe === 'berechnung')!;
     const st = JSON.parse(String(k1.werte.stand));
-    assert.deepEqual(st.map((z: { schluessel: string; art: string; menge: number; ep: number }) => [z.schluessel, z.art, z.menge, z.ep]), [['alt:w1', 'aussenwand', 120, 95], ['alt:f1', 'fenster', 12, 800]]);
+    assert.deepEqual(st.map((z: { schluessel: string; art: string; menge: number; ep: number }) => [z.schluessel, z.art, z.menge, z.ep]), [['alt:w1', 'aussenwand', 120, 95], ['alt:f1', 'fenster', 14, 800]], 'eine Menge von Hand steht im festgehaltenen Stand');
     assert.deepEqual([k1.werte.risiko, k1.werte.nk, k1.werte.notiz, k2.werte.nk_fest], [5, 20, 'grob', 30000]);
     assert.equal(JSON.parse(String(k2.werte.excel)).war['xl:1'], '441', 'Excel: alte Kostengruppe „war …“');
-    const an = o.kostenansatz!.map((x) => [x.werte.schluessel, x.werte.ep, x.werte.menge]).sort();
-    assert.deepEqual(an, [['alt:f1', null, 14], ['alt:w1', 100, null], ['xl:1', 12500, null]]);
+    const an = o.kostenansatz!.map((x) => [x.werte.schluessel, x.werte.ep]).sort();
+    assert.deepEqual(an, [['alt:w1', 100], ['xl:1', 12500]]);
     { const l2 = (await alsBenutzer(db, admin, (c) => altBereichVon('baukosten')!.planen(lesen, c, register, db))).liste; assert.equal(l2.length, 0, 'noch einmal: nichts doppelt ' + JSON.stringify(l2)); }
   } finally { await weg(); }
 });

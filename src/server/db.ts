@@ -444,6 +444,24 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       alter table if exists o_gebaeude drop column if exists erweiterung, drop column if exists anbaukeller;
       do $$ begin if exists (select 1 from information_schema.tables where table_name = 'o_gebaeude') then
         update o_gebaeude set _stand = _stand - 'erweiterung' - 'anbaukeller' where _stand ?| array['erweiterung', 'anbaukeller']; end if; end $$`);
+    // Umstellung 24.12.2026: Die Baukosten halten keine eigene Menge mehr – sie ist eine Angabe am Bauteil. Was bisher in der Kostenermittlung von Hand
+    // stand, bleibt im festgehaltenen Stand; bei Bauteilen steht es außerdem in der Notiz der Version. Ins Gebäudemodell kommt es nicht: Dort braucht
+    // jede Angabe einen Beleg, und den hat dazu niemand genannt.
+    await c.query(`do $u$ begin
+      if exists (select 1 from information_schema.columns where table_name = 'o_kostenansatz' and column_name = 'menge') then
+        perform set_config('bp.system', 'an', true);
+        update o_version v set notiz = concat_ws(e'\\n', nullif(v.notiz, ''), 'Menge von Hand in den Baukosten (bis 24.12.2026): ' || x.text)
+          from (select a.version, string_agg(b.name || ' ' || replace(a.menge::text, '.', ',') || coalesce(' statt ' || replace(b.menge::text, '.', ','), '') || coalesce(' ' || nullif(b.einheit, ''), ''), '; ' order by b.name) as text
+            from o_kostenansatz a join o_bauteil b on b.id::text = a.schluessel where a.menge is not null and not a.geloescht group by a.version) x
+          where v.id = x.version;
+        update o_kostenermittlung k set stand = (select jsonb_agg(case when m.menge is null then z.zeile else jsonb_set(z.zeile, '{menge}', to_jsonb(m.menge)) end order by z.nr)::text
+            from jsonb_array_elements(k.stand::jsonb) with ordinality z(zeile, nr)
+            left join o_kostenansatz m on m.version = k.version and m.schluessel = z.zeile->>'schluessel' and m.menge is not null and not m.geloescht)
+          where k.stand like '[{%' and exists (select 1 from o_kostenansatz m where m.version = k.version and m.menge is not null and not m.geloescht);
+        update o_kostenansatz set geloescht = true where ep is null and not geloescht;
+        alter table o_kostenansatz drop column menge;
+        update o_kostenansatz set _stand = _stand - 'menge' where _stand ? 'menge';
+      end if; end $u$`);
     // Objekte, die es nicht mehr gibt (ENTFALLENE_OBJEKTE): Ihre Tabellen gehen und mit ihnen ihre Einträge im Protokoll – niemand könnte sie mehr lesen
     await c.query(`drop table if exists ${ENTFALLENE_OBJEKTE.map(tabelle).join(', ')}`);
     await c.query('delete from kern_befehl where objekt = any($1)', [ENTFALLENE_OBJEKTE]);

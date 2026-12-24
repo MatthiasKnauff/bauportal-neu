@@ -28,8 +28,8 @@ export function pruefText(projekt: string, ergebnis: Ergebnis, stufe: string): s
   return [`Stufe: ${stufe}`, ...geb, '', 'Kostenberechnung (je Bauteil):', ...zeilen, '', 'Summen (netto):', ...kg, `KG 300 ${z0(ergebnis.kg300)} € · KG 400 ${z0(ergebnis.kg400)} € · Bauwerk ${z0(ergebnis.bauwerk)} €`, '', 'Vergleichswerte:', ...vergleich].join('\n').slice(0, 24000);
 }
 
-/** Knopf und Befunde – gehört in die Übersicht der Baukosten; „Übernehmen“ setzt den Ansatz des Bauteils (Preis oder Menge). */
-export function KostenPruefung(p: { projekt: string; ergebnis: Ergebnis; stufe: string; schreiben: boolean; ansatz: (zeile: Kostenzeile, name: 'ep' | 'menge', w: Wert) => void }): JSX.Element {
+/** Knopf und Befunde – gehört in die Übersicht der Baukosten; „Übernehmen“ setzt den Preis der Zeile bzw. die Menge am Bauteil (mit Beleg, nur wo sie nicht errechnet ist). */
+export function KostenPruefung(p: { projekt: string; ergebnis: Ergebnis; stufe: string; schreiben: boolean; preis: (zeile: Kostenzeile, w: Wert) => void; menge: (zeile: Kostenzeile, w: Wert) => void; mengeAenderbar: (zeile: Kostenzeile) => boolean }): JSX.Element {
   const [ki, setKi] = createSignal<{ befunde: Befund[]; gesamt: string } | 'laeuft' | null>(null);
   const pruefen = async () => {
     setKi('laeuft');
@@ -39,8 +39,8 @@ export function KostenPruefung(p: { projekt: string; ergebnis: Ergebnis; stufe: 
   };
   const befunde = (k: { befunde: Befund[] }): KiBefund[] => k.befunde.map((b) => {
     const zeile = b.schluessel ? p.ergebnis.zeilen.find((x) => x.schluessel === b.schluessel) : undefined;
-    const tun = zeile && p.schreiben && b.art === 'preis' && b.ep != null ? { titel: `Preis ${z(b.ep)} € übernehmen`, tun: () => p.ansatz(zeile, 'ep', b.ep) }
-      : zeile && p.schreiben && b.art === 'menge' && b.menge != null ? { titel: `Menge ${z(b.menge)} ${zeile.einheit} übernehmen`, tun: () => p.ansatz(zeile, 'menge', b.menge) } : undefined;
+    const tun = zeile && p.schreiben && b.art === 'preis' && b.ep != null ? { titel: `Preis ${z(b.ep)} € übernehmen`, tun: () => p.preis(zeile, b.ep) }
+      : zeile && p.schreiben && b.art === 'menge' && b.menge != null && p.mengeAenderbar(zeile) ? { titel: `Menge ${z(b.menge)} ${zeile.einheit} übernehmen`, tun: () => p.menge(zeile, b.menge) } : undefined;
     return { kopf: zeile?.name, art: b.art, text: b.text, p: b.p, ...(tun ? { tun } : {}) };
   });
   return (

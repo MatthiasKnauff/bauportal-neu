@@ -34,8 +34,11 @@ export interface Basiszeile {
   schluessel: string; art: string; kg: string; aufbau: string; element: string; name: string; einheit: string; menge: number;
   ep: number | null; epVon: number | null; epBis: number | null; quelle: 'ifc' | 'hand' | 'wissen';
 }
-export interface Kostenzeile extends Basiszeile { mengeModell: number; handMenge: boolean; epModell: number | null; handEp: boolean; betrag: number }
-export interface Ansatz { ep?: number | null; menge?: number | null }
+export interface Kostenzeile extends Basiszeile { epModell: number | null; handEp: boolean; betrag: number }
+/** Was die Baukosten zu einer Zeile selbst halten: den Preis von Hand. Die Menge steht im Gebäudemodell, mit ihrem Beleg (Plan-Dokument, Punkt 4). */
+export interface Ansatz { ep?: number | null }
+/** Die Preise von Hand einer Kostenermittlung (Objekt „kostenansatz“), je Kostenzeile. */
+export const ansaetzeAus = (zeilen: { werte: Werte }[]): Record<string, Ansatz> => Object.fromEntries(zeilen.map((x) => [String(x.werte.schluessel), { ep: x.werte.ep as number | null }]));
 type E = { id: string; werte: Werte };
 const EINHEIT: Record<string, string> = { m2: 'm²', m: 'm', stk: 'St', m3: 'm³' };
 
@@ -68,10 +71,10 @@ export function postenAus<Z extends { id: string; werte: Werte }>(bauteile: Z[],
   const entfaellt = (b: Z) => b.werte.zustand === 'abbruch' && (zurueckgebaut.has(b.id) || String(b.werte.kennung ?? '').startsWith(RAUMBUCH));
   return [...bauteile.filter((b) => !hergestellt.has(b.id) && !entfaellt(b)), ...leistungen.filter((l) => l.werte.menge !== 0).map((l) => ({ ...l, werte: { ...l.werte, art: (l.werte.art === 'herstellen' && artVon.get(String(l.werte.bauteil))) || 'sonstiges', zustand: l.werte.art === 'rueckbau' ? 'abbruch' : '' } }))];
 }
-/** Kostenzeilen: Menge und Preis von Hand aus den Ansätzen (Schlüssel = Bauteil), Betrag = Menge × Preis. */
+/** Kostenzeilen: Preis von Hand aus den Ansätzen (Schlüssel = Bauteil), Betrag = Menge × Preis. */
 export const kostenzeilen = (basis: Basiszeile[], ansaetze: Record<string, Ansatz>): Kostenzeile[] => basis.map((z) => {
-  const a = ansaetze[z.schluessel] ?? {}, ep = zahlOderNull(a.ep) ?? z.ep, menge = zahlOderNull(a.menge) ?? z.menge;
-  return { ...z, ep, menge, epModell: z.ep, mengeModell: z.menge, handEp: zahlOderNull(a.ep) != null, handMenge: zahlOderNull(a.menge) != null, betrag: rund2(menge * (ep ?? 0)) };
+  const a = ansaetze[z.schluessel] ?? {}, ep = zahlOderNull(a.ep) ?? z.ep;
+  return { ...z, ep, epModell: z.ep, handEp: zahlOderNull(a.ep) != null, betrag: rund2(z.menge * (ep ?? 0)) };
 });
 
 /** Festgehaltener Stand einer Kostenermittlung (Feld „stand“) – null, solange keiner festgehalten ist. */

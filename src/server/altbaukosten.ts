@@ -30,23 +30,25 @@ altBereich({ id: 'baukosten', titel: 'Baukosten (Kostenermittlungen als Versione
     const d = jsonAus<Alt>(x.data, {}), P = jsonAus<Record<string, unknown>>(d.preise, {}), M = jsonAus<Record<string, unknown>>(d.mengen, {});
     versionen.push({ kennung: `altdb:kostenversion:${x.id}`, werte: { projekt, bereich: 'baukosten', name: textVon(x.name) || 'Kostenermittlung', notiz: '' } });   // welche gilt, regelt das Bauportal
     const version = () => a.ort.version!.get(`altdb:kostenversion:${x.id}`)!;
+    // eine Menge von Hand gehört zum festgehaltenen Stand (die Baukosten führen keine eigene, Plan-Dokument Punkt 4)
+    const mengeVonHand = (id: string): number | null => (id in M ? zahl(M[id]) : null);
     const stand: Basiszeile[] = (Array.isArray(d.bauteile) ? d.bauteile as Alt[] : []).filter((b) => b && b.id != null).map((b) => {
       const kg = textVon(b.kg);
       return { schluessel: `alt:${textVon(b.id)}`, art: artVon(kg), kg, aufbau: '', element: '', name: textVon(b.name) || 'Bauteil', einheit: textVon(b.einheit) || 'St',
-        menge: zahl(b.menge) ?? 0, ep: zahl(b.ep), epVon: zahl(b.ep_von), epBis: zahl(b.ep_bis), quelle: b.quelle === 'ifc' ? 'ifc' : 'hand' };
+        menge: mengeVonHand(textVon(b.id)) ?? zahl(b.menge) ?? 0, ep: zahl(b.ep), epVon: zahl(b.ep_von), epBis: zahl(b.ep_bis), quelle: b.quelle === 'ifc' ? 'ifc' : 'hand' };
     });
     const X = jsonAus<Alt>(d.excel, {}), XZ = Array.isArray(X.zeilen) ? X.zeilen as Alt[] : [];
-    for (const z of XZ) stand.push({ schluessel: textVon(z.id), art: 'excel', kg: textVon(z.kg), aufbau: '', element: '', einheit: 'psch', menge: 1, ep: zahl(z.betrag), epVon: null, epBis: null, quelle: 'hand',
+    for (const z of XZ) stand.push({ schluessel: textVon(z.id), art: 'excel', kg: textVon(z.kg), aufbau: '', element: '', einheit: 'psch', menge: mengeVonHand(textVon(z.id)) ?? 1, ep: zahl(z.betrag), epVon: null, epBis: null, quelle: 'hand',
       name: !textVon(z.name_alt) || textVon(z.name_alt) === textVon(z.name) ? textVon(z.name) : `${textVon(z.name_alt)} – ${textVon(z.name)}` });
     const excel = XZ.length ? JSON.stringify({ datei: textVon(X.datei), befunde: Array.isArray(X.befunde) ? X.befunde : [], liste: Array.isArray(X.liste) ? X.liste : [],
       namenAlt: jsonAus<Record<string, string>>(X.namen_alt, {}), war: Object.fromEntries(XZ.filter((z) => textVon(z.kg_alt) && z.kg_alt !== z.kg).map((z) => [textVon(z.id), textVon(z.kg_alt)])), gelesen: X.gelesen === true }) : '';
     const w: Werte = { projekt, stufe: stufen.has(textVon(x.stufe)) ? textVon(x.stufe) : 'schaetzung', risiko: zahl(d.risiko), nk: zahl(d.nk), nk_fest: zahl(d.nk_fest), mwst: zahl(d.mwst),
       rate: zahl(d.rate), notiz: textVon(d.notes), stand: stand.length ? JSON.stringify(stand) : '', excel };
     ermittlungen.push({ kennung: `altdb:kosten:${x.id}`, werte: () => ({ ...w, version: version() }) });
-    // Preise und Mengen von Hand: je Zeile ein Kostenansatz (Bauteile „alt:<id>“, Zeilen der Liste „xl:<n>“)
-    for (const id of new Set([...Object.keys(P), ...Object.keys(M)])) {
+    // Preise von Hand: je Zeile ein Kostenansatz (Bauteile „alt:<id>“, Zeilen der Liste „xl:<n>“)
+    for (const id of Object.keys(P)) {
       const schluessel = stand.find((z) => z.schluessel === `alt:${id}`)?.schluessel ?? (stand.some((z) => z.schluessel === id) ? id : null); if (!schluessel) continue;
-      ansaetze.push({ kennung: `altdb:kostenansatz:${x.id}:${id}`, werte: () => ({ projekt, version: version(), schluessel, ep: id in P ? zahl(P[id]) : null, menge: id in M ? zahl(M[id]) : null }) });
+      ansaetze.push({ kennung: `altdb:kostenansatz:${x.id}:${id}`, werte: () => ({ projekt, version: version(), schluessel, ep: zahl(P[id]) }) });
     }
   }
   await a.abgleichen('version', versionen, (k) => k.startsWith('altdb:kostenversion:'));

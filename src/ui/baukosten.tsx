@@ -4,10 +4,10 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { holen, merken } from './unterbau/speicher';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import type { Feld, Wert } from '../kern/modell';
+import { Eingabefehler, pruefeWerte, type Feld, type Wert } from '../kern/modell';
 import { heuteIso, datumText } from '../kern/datum';
 import { STUFEN } from '../module/baukosten/beipackzettel';
-import { ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, postenAus, rechnen, standGeaendert, standLesen, type Ansatz, type Basiszeile, type Einstellungen, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
+import { ansaetzeAus, ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, postenAus, rechnen, standGeaendert, standLesen, type Basiszeile, type Einstellungen, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
 import { teileLesen } from '../module/gebaeudemodell/baukasten';
 import { ausKostenliste, mitZuschlaegen, vergleichswerte } from '../module/baukosten/kennwerte';
 import { indexHeute, indexZu } from '../module/kataloge/umrechnung';
@@ -28,7 +28,7 @@ import { FeldEingabe } from './baukasten/feld';
 import { feldAendern } from './baukasten/detailkarte';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { neueVersionOeffnen } from './baukasten/versionen';
-import { appOeffnen } from './sprung';
+import { appOeffnen, springeZu } from './sprung';
 import { druckOeffnen } from './druck';
 import { KostenPruefung } from './kostenpruefung';
 import { freigeben } from './freigaben';
@@ -42,6 +42,9 @@ import { Befunde, excelEinlesen, kgName } from './kostenexcel';
 import { euro0, projektTitel, prozentText as pz } from '../kern/werttext';
 import { Knopfreihe } from './baukasten/knopfreihe';
 import { Haken } from './baukasten/haken';
+import { Belegstufe } from './baukasten/belegstufe';
+import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
+import { eigenschaftZeigen } from './gebaeudeeingabe';
 
 const BAND = { gruen: ['im Ziel', 'gut'], gelb: ['am Rand des Ziels', 'warn'], rot: ['außerhalb des Ziels', 'gefahr'] } as const;
 
@@ -84,8 +87,7 @@ export function datenVon(projekt: () => string, version: () => string) {
   // erst vergleichen, wenn die Preise der Positionen da sind (sonst sähe jedes Öffnen wie eine Änderung aus)
   const geaendert = () => { const st = stand(); return !!st && !excel() && modellJetzt_().fertig && standGeaendert(st, modellJetzt()); };
   const ergebnis = createMemo((): Ergebnis => {
-    const an: Record<string, Ansatz> = Object.fromEntries(ansaetze().map((x) => [String(x.werte.schluessel), { ep: x.werte.ep as number | null, menge: x.werte.menge as number | null }]));
-    return rechnen(kostenzeilen(stand() ?? modellJetzt(), an), e());
+    return rechnen(kostenzeilen(stand() ?? modellJetzt(), ansaetzeAus(ansaetze())), e());
   });
   /** Feld der Kostenermittlung eintragen – beim ersten Mal wird sie angelegt. */
   const eintragen = (name: string, w: Wert) => {
@@ -102,13 +104,25 @@ export function datenVon(projekt: () => string, version: () => string) {
     ausfuehrenMehrere([{ objekt: 'kostenermittlung', art: 'aendern', objektId: z.id, werte: { stand: JSON.stringify(modellJetzt()) } },
       ...ansaetze().filter((x) => !da.has(String(x.werte.schluessel))).map((x) => ({ objekt: 'kostenansatz', art: 'loeschen' as const, objektId: x.id }))], 'Bauteile aus dem Gebäudemodell übernehmen');
   };
-  /** Preis oder Menge einer Kostenzeile von Hand; leer nimmt wieder den Wert aus Modell bzw. Datenbank. */
-  const ansatz = (z: Kostenzeile, name: 'ep' | 'menge', w: Wert) => {
-    const da = ansaetze().find((x) => x.werte.schluessel === z.schluessel), titel = `${name === 'ep' ? 'Preis' : 'Menge'} „${z.name}“`;
-    if (!da) { if (w != null) ausfuehren({ objekt: 'kostenansatz', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), version: version(), schluessel: z.schluessel, [name]: w } }, titel); return; }
-    const rest = name === 'ep' ? da.werte.menge : da.werte.ep;
-    if (w == null && rest == null) ausfuehren({ objekt: 'kostenansatz', art: 'loeschen', objektId: da.id }, titel);
-    else ausfuehren({ objekt: 'kostenansatz', art: 'aendern', objektId: da.id, werte: { [name]: w } }, titel);
+  /** Preis einer Kostenzeile von Hand; leer nimmt wieder den aus der Positionsdatenbank. */
+  const preis = (z: Kostenzeile, w: Wert) => {
+    const da = ansaetze().find((x) => x.werte.schluessel === z.schluessel), titel = `Preis „${z.name}“`;
+    if (!da) { if (w != null) ausfuehren({ objekt: 'kostenansatz', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), version: version(), schluessel: z.schluessel, ep: w } }, titel); return; }
+    ausfuehren(w == null ? { objekt: 'kostenansatz', art: 'loeschen', objektId: da.id } : { objekt: 'kostenansatz', art: 'aendern', objektId: da.id, werte: { ep: w } }, titel);
+  };
+  /** Das Bauteil oder die Leistung des Gebäudemodells hinter einer Kostenzeile – keines: ein Betrag einer Excel-Liste oder eine Zeile aus der Übernahme. */
+  const baustein = (z: Kostenzeile): { objekt: 'bauteil' | 'leistung'; zeile: Zeile } | null => { for (const objekt of ['bauteil', 'leistung'] as const) { const x = sicht[objekt]?.[z.schluessel]; if (x && !x.geloescht) return { objekt, zeile: x }; } return null; };
+  /** Die Menge ist eine Angabe am Bauteil (Plan-Dokument, Punkt 4): Wer sie hier ändert, ändert sie im Gebäudemodell, mit seinem Beleg – und in der Zeile des
+   *  festgehaltenen Stands. Was das Programm errechnet, folgt dem Modell. Eine Zeile ohne Baustein hat ihre Menge nur im Stand (leer: ein Betrag der
+   *  Excel-Liste zählt einmal, sonst null). */
+  const mengeAenderbar = (z: Kostenzeile) => !istGefuehrt(baustein(z)?.zeile.werte.kennung);
+  const menge = (z: Kostenzeile, eingabe: Wert) => {
+    const b = baustein(z), k = ke(), st = stand(), titel = `Menge „${z.name}“`;
+    let w: number | null;
+    try { w = pruefeWerte(modell('bauteil'), { menge: eingabe }, false).menge as number | null; } catch (e) { if (e instanceof Eingabefehler) return hinweis(e.felder.menge!, { art: 'fehler' }); throw e; }
+    const neu = w ?? (b ? null : z.art === 'excel' ? 1 : 0);
+    const imStand = k && st && neu != null ? [{ objekt: 'kostenermittlung', art: 'aendern' as const, objektId: k.id, werte: { stand: JSON.stringify(st.map((x) => (x.schluessel === z.schluessel ? { ...x, menge: neu } : x))) } }] : [];
+    ausfuehrenMehrere([...(b ? [{ objekt: b.objekt, art: 'aendern' as const, objektId: b.zeile.id, werte: { menge: w } }] : []), ...imStand], titel);
   };
   /** Beträge der Excel-Liste ändern (wie bisher direkt in der Liste): Zeilen des Stands, ggf. die Hinweise; ein Ansatz entfernter Zeilen geht mit. */
   const excelAendern = (titel: string, zeilen: (z: Basiszeile[]) => Basiszeile[], meta?: (m: NonNullable<ReturnType<typeof excel>>) => NonNullable<ReturnType<typeof excel>>) => {
@@ -120,10 +134,13 @@ export function datenVon(projekt: () => string, version: () => string) {
   /** Vorschlag eines Befunds annehmen (441 → 444): die Beträge wandern, der Befund ist erledigt. */
   const vorschlag = (b: Befund) => excelAendern(`${b.kg} → ${b.nach}`, (zs) => zs.map((x) => (x.kg === b.kg ? { ...x, kg: b.nach! } : x)),
     (m) => ({ ...m, befunde: m.befunde.filter((x) => x.kg !== b.kg || x.art !== b.art) }));
-  return { projekt, version, ke, e, ergebnis, eintragen, ansatz, uebernehmen, geaendert, excel, excelAendern, vorschlag, schreiben: () => darf('kostenermittlung', 'schreiben') };
+  return { projekt, version, ke, e, ergebnis, eintragen, preis, baustein, mengeAenderbar, menge, uebernehmen, geaendert, excel, excelAendern, vorschlag, schreiben: () => darf('kostenermittlung', 'schreiben') };
 }
 type Daten = ReturnType<typeof daten>;
 const feld = (name: string) => modell('kostenermittlung').felder.find((f) => f.name === name)!;
+const MENGE: Feld = { name: 'menge', titel: 'Menge', art: 'zahl' };
+/** Zum Baustein im Gebäudemodell, mit der Eigenschaftskarte seiner Menge: was dazu gesagt ist und woraus sie folgt. */
+const mengeZeigen = (b: { objekt: string; zeile: Zeile }) => { eigenschaftZeigen(b.zeile.id, 'menge'); springeZu(b.objekt, b.zeile.id, { projekt: String(b.zeile.werte.projekt ?? ''), version: String(b.zeile.werte.version ?? ''), modul: 'gebaeudemodell', ansicht: b.objekt === 'bauteil' ? 'bauteile' : 'massnahmen' }); };
 const EXCEL_NAME: Feld = { name: 'name', titel: 'Bezeichnung', art: 'text' }, EXCEL_KG: Feld = { name: 'kg', titel: 'Kostengruppe', art: 'text' };
 
 /** Zahl der Kostenermittlung als Eingabe (Baustein Feld), grau die Vorgabe. */
@@ -219,7 +236,7 @@ function Uebersicht(p: Mitte) {
           <p class="still-text klein-text">{d.excel() ? `${d.ergebnis().zeilen.length} Beträge aus „${d.excel()!.datei}“` : `${d.ergebnis().zeilen.length} Bauteile aus dem Gebäudemodell`}{flaeche() ? ` · ${flaeche().toLocaleString('de-DE', { maximumFractionDigits: 2 })} m² Räume · ${Math.round(d.ergebnis().bauwerk / flaeche()).toLocaleString('de-DE')} €/m² Bauwerk` : ''}</p></section>
         <section class="kos-karte"><h3>Genauigkeit</h3><Genauigkeit d={d} /></section>
       </div>
-      <Show when={!d.excel()}><KostenPruefung projekt={d.projekt()} ergebnis={d.ergebnis()} stufe={STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? ''} schreiben={d.schreiben()} ansatz={d.ansatz} /></Show>
+      <Show when={!d.excel()}><KostenPruefung projekt={d.projekt()} ergebnis={d.ergebnis()} stufe={STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? ''} schreiben={d.schreiben()} preis={d.preis} menge={d.menge} mengeAenderbar={d.mengeAenderbar} /></Show>
     </div>
   );
 }
@@ -268,11 +285,12 @@ function Bauteile(p: Mitte) {
                   <td><FeldEingabe feld={EXCEL_KG} ohneBeschriftung gesperrt={!d.schreiben()} wert={z.kg} onWert={(w) => kgAendern(z, String(w ?? ''))} /></td>
                   <td><span class="still-text">Excel-Liste{d.excel()?.war[z.schluessel] ? ` · war ${d.excel()!.war[z.schluessel]}` : ''}</span>
                     <Show when={d.schreiben()}>{' '}<button type="button" class="knopf klein" title="Betrag entfernen" aria-label={`„${z.name}“ entfernen`} onClick={() => d.excelAendern('Betrag entfernt', (zs) => zs.filter((x) => x.schluessel !== z.schluessel))}>✕</button></Show></td></Show>
-                <td class="z"><FeldEingabe feld={fa('menge')} ohneBeschriftung gesperrt={!d.schreiben()} wert={z.handMenge ? z.menge : null}
-                  erbe={{ wert: z.mengeModell, von: z.art === 'excel' ? 'Excel-Liste' : 'Gebäudemodell' }} onWert={(w) => d.ansatz(z, 'menge', w)} /></td>
+                <td class="z"><span class="kos-menge" title={d.mengeAenderbar(z) ? undefined : 'Errechnet das Bauportal aus dem Gebäudemodell – ein Klick auf den Buchstaben zeigt, woraus'}>
+                  <FeldEingabe feld={MENGE} ohneBeschriftung gesperrt={!d.schreiben() || !d.mengeAenderbar(z)} wert={z.menge} onWert={(w) => d.menge(z, w)} />
+                  <Show when={d.baustein(z)}>{(b) => <Belegstufe zeile={b().zeile} feld="menge" onKlick={() => mengeZeigen(b())} />}</Show></span></td>
                 <td>{z.einheit}</td>
                 <td class="z"><FeldEingabe feld={fa('ep')} ohneBeschriftung gesperrt={!d.schreiben()} wert={z.handEp ? z.ep : null}
-                  erbe={{ wert: z.epModell, von: z.art === 'excel' ? 'Excel-Liste' : 'Positionsdatenbank' }} onWert={(w) => d.ansatz(z, 'ep', w)} /></td>
+                  erbe={{ wert: z.epModell, von: z.art === 'excel' ? 'Excel-Liste' : 'Positionsdatenbank' }} onWert={(w) => d.preis(z, w)} /></td>
                 <td class="z still-text">{z.epVon != null && z.epBis != null ? `${Math.round(z.epVon)}–${Math.round(z.epBis)}` : '–'}</td>
                 <td class="z">{z.ep == null ? <span class="still-text">offen</span> : euro0(z.betrag)}</td>
               </tr>}</For>
@@ -398,24 +416,22 @@ function Mittelabfluss(p: Mitte) {
 export function festerStand(projekt: string): { id: string; ergebnis: Ergebnis; e: Einstellungen } | null {
   const kv = kostenVersionen(projekt)[0], ke = kv && lebende('kostenermittlung').find((k) => k.werte.version === kv.id), st = ke && standLesen(ke.werte.stand);
   if (!kv || !ke || !st) return null;
-  const an: Record<string, Ansatz> = Object.fromEntries(lebendeMit('kostenansatz', 'version', kv.id).map((a) => [String(a.werte.schluessel), { ep: a.werte.ep as number | null, menge: a.werte.menge as number | null }]));
   const e = einstellungen(ke.werte);
-  return { id: ke.id, ergebnis: rechnen(kostenzeilen(st, an), e), e };
+  return { id: ke.id, ergebnis: rechnen(kostenzeilen(st, ansaetzeAus(lebendeMit('kostenansatz', 'version', kv.id))), e), e };
 }
 
 export const kostenVersionen = (projekt: string) => lebende('version').filter((v) => v.werte.projekt === projekt && v.werte.bereich === 'baukosten')
   .sort((a, b) => Number(b.werte.gueltig === true) - Number(a.werte.gueltig === true) || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
 
-/** „Aus der Kostenermittlung“ (Neues LV, wie bisher): ihre Bauteile mit den Mengen der Kostenermittlung (auch von Hand), nur die gewählten
+/** „Aus der Kostenermittlung“ (Neues LV, wie bisher): ihre Bauteile mit den Mengen des Gebäudemodells (Positionen folgen dem Modell, Plan-Dokument Punkt 6), nur die gewählten
  *  Kostengruppen – ins LV wie aus dem Gebäudemodell (Titel je Kostengruppe, Aufbau als Hinweis, Positionen der Schichten), dazu je Position
  *  ihr Mittelpreis auf heute als Schätzpreis. Dieselbe Quelle wie das Gebäudemodell: später gleicht das LV mit dem Modell ab. */
 export function kostenQuelle(d: ReturnType<typeof datenVon>, kgs: () => Set<string>, gliederung: () => LvGliederung = () => GLIEDERUNG_AB_WERK): LvQuelle & { alle: () => Set<string> } {
   const bauteile = () => {
-    const zeilen = new Map(d.ergebnis().zeilen.filter((z) => kgs().has(kg2(z.kg))).map((z) => [z.schluessel, z]));
-    return postenAus(lebende('bauteil'), lebende('leistung')).filter((b) => zeilen.has(b.id)).map((b) => ({ ...b, werte: { ...b.werte, menge: zeilen.get(b.id)!.menge } }));
+    const zeilen = new Set(d.ergebnis().zeilen.filter((z) => kgs().has(kg2(z.kg))).map((z) => z.schluessel));
+    return postenAus(lebende('bauteil'), lebende('leistung')).filter((b) => zeilen.has(b.id));
   };
-  // übermessen wie aus dem Gebäudemodell – eine Menge, die in der Kostenermittlung von Hand steht, gilt, wie sie ist
-  const oeffnungen = () => { const hand = new Set(d.ergebnis().zeilen.filter((z) => z.handMenge).map((z) => z.schluessel)); return modellOeffnungen(projektId() ?? '', bauteile().filter((b) => !hand.has(b.id))); };
+  const oeffnungen = () => modellOeffnungen(projektId() ?? '', bauteile());   // übermessen wie aus dem Gebäudemodell
   const codes = () => modellCodes(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'));
   const plan = () => bauteileInsLv(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'), sicht.kostengruppe ?? {}, positionenZu(codes()), (w) => katalogPreis(w, 'ep_mittel', projektId() || undefined), gliederung(), oeffnungen());
   return { id: MODELL, titel: 'der Kostenermittlung', teil: true, plan, bereit: () => positionenGeholt(codes()),

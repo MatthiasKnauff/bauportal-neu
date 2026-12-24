@@ -2802,6 +2802,8 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .kos-zahl { display: inline-block; width: calc(76 * var(--px)); vertical-align: middle; }
 .kos-summen td:nth-child(2) { white-space: nowrap; }
 .kos-zeilen td .feld input { text-align: right; }
+.kos-menge { display: flex; align-items: center; justify-content: flex-end; }
+.kos-menge .feld { flex: 1; min-width: 0; }
 .kos-zeilen td:nth-child(3), .kos-zeilen td:nth-child(5) { width: calc(110 * var(--px)); }
 .kos-gruppe td { font-weight: 600; background: var(--still-hell); }
 .kos-zeilen tr.offen td:last-child { color: var(--warn); }
