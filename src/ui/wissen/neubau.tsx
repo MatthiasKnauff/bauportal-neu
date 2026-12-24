@@ -8,6 +8,7 @@ import { optionText, standardWahl } from '../../module/gebaeudemodell/baukasten'
 import { STUFE, type Wert } from '../../module/gebaeudewissen/aussagen';
 import { QUELLE_FLAECHEN } from '../../module/gebaeudewissen/flaechen';
 import { GRENZE, massVon, rangliste, type Rangfrage } from '../../module/gebaeudewissen/fragen';
+import { innenwandKennwert } from '../../module/gebaeudewissen/haeufigkeiten';
 import { KOLONNE } from '../../module/gebaeudewissen/haus';
 import { NAME, WERT } from '../../module/gebaeudewissen/namen';
 import { NEUTEILE, RICHTWERTE, fehltImNeubau, neuEigenschaft, programmFlaeche, programmLesen, schichtenEigenschaft, type Bereich, type Neubaustueck, type Programmzeile } from '../../module/gebaeudewissen/neubau';
@@ -154,6 +155,6 @@ export function NeubauErgebnis({ w, e }: { w: WissenRechnung; e: () => Durchstic
         <tfoot><tr><td>Zusammen</td><td class="zahl"><b>{euro0(gerundet(summe()))}</b></td><td /></tr></tfoot></table>
       <p class="still-text klein-text">Die Kostenschätzung, die du abgibst, entsteht in der App Kosten – sie liest dieselben Leistungen aus dem Gebäudemodell. <button type="button" class="verweis-knopf" onClick={() => appOeffnen('baukosten')}>Kosten öffnen</button></p></section>
     <section class="gw-kasten"><h4>Was nicht enthalten ist</h4><p class="gw-zeile">{fehltImNeubau(wohnen()).join(' · ')}. Räume und Grundriss entstehen aus dem Flächenprogramm noch nicht.</p>
-      <p class="still-text klein-text">{wohnen() ? `Die Flächen folgen aus dem Flächenprogramm nach ${QUELLE_FLAECHEN} – aus bestehenden Häusern abgeleitet, Stufe C.` : 'Die Flächen folgen aus dem Flächenprogramm nach eigenen Richtwerten (Stufe D).'} Eigene Richtwerte ohne Quelle sind außerdem: Innenwände je m² Geschossfläche, {RICHTWERTE}. Wie weit das Haus davon abweicht, ist in der Spanne nicht enthalten – ein Entwurf (Plan einlesen) ersetzt die Schätzung. Baugrund, Statik, Brandschutz und Genehmigung prüft die Rechnung nicht.</p></section>
+      <p class="still-text klein-text">{wohnen() ? `Die Flächen folgen aus dem Flächenprogramm nach ${QUELLE_FLAECHEN} – aus bestehenden Häusern abgeleitet, Stufe C.` : 'Die Flächen folgen aus dem Flächenprogramm nach eigenen Richtwerten (Stufe D).'} Die Innenwände folgen aus einem Kennwert: {zahl(Number(innenwandKennwert(w.haeufigkeiten())?.wert), 2)} m² je m² Brutto-Grundfläche ({innenwandKennwert(w.haeufigkeiten())?.werk}) – die Streuung ist groß, im Einzelfall ist es halb oder anderthalbmal so viel. Eigene Richtwerte ohne Quelle: {RICHTWERTE}. Wie weit das Haus davon abweicht, ist in der Spanne nicht enthalten – ein Entwurf (Plan einlesen) ersetzt die Schätzung. Baugrund, Statik, Brandschutz und Genehmigung prüft die Rechnung nicht.</p></section>
   </>;
 }

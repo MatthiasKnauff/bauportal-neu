@@ -65,6 +65,8 @@ test('Neubau: die Kosten sind Menge mal Preis aus den Vorlagen, eine Entscheidun
   // Flächenschätzverfahren: 410 m² in 3 + 0,75 Geschossen → 109,33 m² je Geschoss, Fassade 0,66 · 109,33 + 50 = 122,16 m², Fenster 0,2 · 410 m², Boden 1,33 · 109,33 m²
   const wand = d.bauteile.find((b) => b.element === 'neu.aussenwand')!.neu!.stuecke[0]!, summe = wand.mengen.reduce((s, m) => s + m.menge, 0); assert.ok(Math.abs(summe - (122.16 * 3.75 - 82)) < 0.1, String(summe));
   assert.ok(Math.abs(d.bauteile.find((b) => b.element === 'neu.platte')!.neu!.stuecke[0]!.mengen[0]!.menge - 145.41) < 0.05);
+  // Innenwände: Kennwert 0,66 m² je m² Brutto-Grundfläche, 3,75 Geschosse zu 145,41 m²
+  { const m = d.bauteile.find((b) => b.element === 'neu.innenwand')!.neu!.stuecke[0]!.mengen; assert.ok(Math.abs(m.reduce((s, x) => s + x.menge, 0) - 0.66 * 145.41 * 3.75) < 0.3); assert.ok(m.every((x) => x.aus === 'innenwand')); }
   // ein teurer Weg der Außenwand: Die Folge ist genau der Mehrpreis mal Fläche
   const teuer = haus(mfh, fest, katalog({ 'P331.03': 101 })).d, f = teuer.rueckfragen.find((x) => x.name === 'H.ziel_neu_aussenwand')!, folge = (w: string) => f.folgen.find((x) => x.wert === w)!.mittel;
   assert.ok(Math.abs(folge('331.03') - folge('331.01') - 100 * summe) < 0.01); assert.equal(teuer.rueckfragen[0]!.name, 'H.ziel_neu_aussenwand', 'was am meisten ändert, steht vorn');

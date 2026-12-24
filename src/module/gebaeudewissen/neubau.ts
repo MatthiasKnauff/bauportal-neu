@@ -22,13 +22,13 @@ export const istNeubau = (g: Werte): boolean => (Array.isArray(g.massnahme) ? g.
 /** Der Baukörper: was die Mengen brauchen. */
 export interface Baukoerper {
   hausart: 'efh' | 'mfh' | null; geschosse: { ebene: number; name: string; hoehe: number; flaeche: number }[]; waende: { ebene: number; name: string; netto: number; fenster: number }[];
-  /** ausgebautes Dachgeschoss, kaltes Dach über der obersten Decke, Flachdach */ dach: 'ausgebaut' | 'kalt' | 'flach'; dachflaeche: number; grund: number; laenge: number; breite: number; nutz: number; innenwandJeFlaeche: number;
+  /** ausgebautes Dachgeschoss, kaltes Dach über der obersten Decke, Flachdach */ dach: 'ausgebaut' | 'kalt' | 'flach'; dachflaeche: number; grund: number; laenge: number; breite: number; nutz: number; /** m² Innenwand je m² Brutto-Grundfläche (Katalog „Baualtersklassen“) */ innenwandJeBgf: number;
   programm: Programmzeile[]; baeder: number; /** die Flächen kommen aus dem Flächenschätzverfahren (mit Beleg) */ verfahren: boolean; /** Dach und Keller sind noch nicht entschieden */ offen: { dach: boolean; keller: boolean };
 }
 
 export type Bereich = 'Baustelle' | 'Rohbau' | 'Hülle' | 'Ausbau' | 'Technik';
 /** Eine Menge an einem Körper des Hauses (`koerper`: seine Kennung; null: eine Leistung, die an keinem Bauteil hängt – Baugrube, Gerüst, Reinigung). */
-export interface Menge { koerper: string | null; name: string; ebene: number | null; menge: number; text: string; /** folgt allein aus dem Flächenschätzverfahren – hat dessen Beleg */ formel?: boolean }
+export interface Menge { koerper: string | null; name: string; ebene: number | null; menge: number; text: string; /** folgt allein aus dem Flächenschätzverfahren, bei Innenwänden dazu aus ihrem Kennwert – hat dessen Beleg */ aus?: 'flaechen' | 'innenwand' }
 /** Eine Vorlage des Baukastens über Mengen. `waehle`: je Schicht (Muster im Namen) die passende Option, wo es nicht die erste übliche ist – null: es gibt keine passende. */
 interface Vorlagenteil { v: string; m: Menge[]; waehle?: [schicht: RegExp, wahl: (s: VorlageSchicht) => Option | null][] }
 /** Ein Weg, einen Teil zu bauen; ohne eigenen Titel heißt er wie seine erste Vorlage. */
@@ -96,12 +96,12 @@ export function neuteile(b: Baukoerper): Neuteil[] {
   const umfang = 2 * (b.laenge + b.breite), fassade = b.waende.reduce((s, w) => s + w.netto + w.fenster, 0), hoehe = oben.reduce((s, x) => s + x.hoehe, 0), nutzAnteil = b.nutz / oben.reduce((s, x) => s + x.flaeche, 0);
   const eins = (koerper: string | null, name: string, menge: number, text: string, ebene: number | null = null): Menge[] => (menge > 0 ? [{ koerper, name, ebene, menge, text }] : []);
   /** … eine Menge, die allein aus dem Flächenschätzverfahren folgt */
-  const formel = (l: Menge[]): Menge[] => (b.verfahren ? l.map((x) => ({ ...x, formel: true })) : l);
+  const formel = (l: Menge[], aus: Menge['aus'] = 'flaechen'): Menge[] => (b.verfahren ? l.map((x) => ({ ...x, aus })) : l);
   // was es nur gibt, wenn Dach oder Keller so entschieden werden, wie gerade gezeigt
   const od = b.offen.dach ? ' (noch nicht entschieden)' : '', ok = b.offen.keller ? ' (noch nicht entschieden)' : '';
   const w = (v: string, m: Menge[], waehle?: Vorlagenteil['waehle']): Vorlagenteil => ({ v, m, ...(waehle ? { waehle } : {}) }), weg = (v: string, m: Menge[], ...dazu: Vorlagenteil[]): Neuweg => ({ wert: v, teile: [w(v, m), ...dazu] });
   const wand = formel(b.waende.flatMap((x) => eins(`wand.${x.ebene}`, `Außenwand ${x.name}`, x.netto, `Außenwand ${x.name} ohne Fenster`, x.ebene))), fenster = formel(b.waende.flatMap((x) => eins(`fenster.${x.ebene}`, `Fenster ${x.name}`, x.fenster, `Fensterfläche ${x.name}`, x.ebene)));
-  const innen = b.geschosse.flatMap((x) => eins(`innenwand.${x.ebene}`, `Innenwände ${x.name}`, x.flaeche * b.innenwandJeFlaeche * (x.ebene < 0 ? 0.4 : 1), `${de(x.flaeche)} m² Geschossfläche × ${de(b.innenwandJeFlaeche * (x.ebene < 0 ? 0.4 : 1), 2)} (eigener Richtwert)`, x.ebene));
+  const innen = formel(b.geschosse.flatMap((x) => eins(`innenwand.${x.ebene}`, `Innenwände ${x.name}`, x.flaeche * b.innenwandJeBgf, `${de(x.flaeche)} m² Geschossfläche × ${de(b.innenwandJeBgf, 2)} (Kennwert aus abgerechneten Gebäuden)`, x.ebene)), 'innenwand');
   // eine Decke über jedem Geschoss, über dem noch eines liegt – unter einem kalten Dach auch über dem obersten
   const decken = formel(b.geschosse.filter((x) => b.geschosse.some((y) => y.ebene === x.ebene + 1) || (b.dach === 'kalt' && x === b.geschosse.at(-1))).flatMap((x) => eins(`decke.${x.ebene}`, `Decke über ${x.name}${x.ebene < 0 ? ok : ''}`, x.flaeche, `Geschossfläche ${x.name}`, x.ebene)));
   const boeden = (ebenen: (e: number) => boolean) => oben.filter((x) => ebenen(x.ebene)).flatMap((x) => eins(`boden.${x.ebene}`, `Fußboden ${x.name}`, x.flaeche * nutzAnteil, `Nutzfläche ${x.name}: ${de(x.flaeche)} m² × ${de(nutzAnteil, 2)}`, x.ebene));

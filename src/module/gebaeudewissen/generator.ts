@@ -218,8 +218,8 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
 
   // ---------- Neubau: je Körper des Hauses ein Bauteil mit allen Schichten, und je Vorlage eine Leistung „herstellen“ mit ihren Positionen über seine Menge.
   // Was an keinem Körper hängt (Baugrube, Gerüst, Reinigung), ist nur eine Leistung. ----------
-  const neueTeile = bilder.flatMap((b) => (b.neu ? [{ b, n: b.neu }] : [])), koerper = new Map<string, { m: Menge; stuecke: { b: Bauteilbild; n: NonNullable<Bauteilbild['neu']>; s: Neubaustueck; m: Menge }[] }>(), formel = flaechenBeleg.get('formel') ?? null;
-  const einheit = (e: string) => ({ 'm²': 'm2', 'm³': 'm3', St: 'stk', psch: 'psch' }[e] ?? e), beleg = (m: Menge): Belege => ({ menge: m.formel ? formel : null });
+  const neueTeile = bilder.flatMap((b) => (b.neu ? [{ b, n: b.neu }] : [])), koerper = new Map<string, { m: Menge; stuecke: { b: Bauteilbild; n: NonNullable<Bauteilbild['neu']>; s: Neubaustueck; m: Menge }[] }>();
+  const einheit = (e: string) => ({ 'm²': 'm2', 'm³': 'm3', St: 'stk', psch: 'psch' }[e] ?? e), beleg = (m: Menge): Belege => ({ menge: (m.aus && flaechenBeleg.get(m.aus)) || null });
   for (const { b, n } of neueTeile) for (const s of n.stuecke) for (const m of s.mengen) if (m.koerper) { const da = koerper.get(m.koerper); if (da) da.stuecke.push({ b, n, s, m }); else koerper.set(m.koerper, { m, stuecke: [{ b, n, s, m }] }); }
   for (const s of new Map(neueTeile.flatMap(({ n }) => n.stuecke).map((x) => [x.vorlage, x])).values())
     aufbau(k('neu.vorlage', s.vorlage), { name: s.name, art: s.mengen[0]?.koerper ? koerperArt(s.mengen[0].koerper).art : 'sonstiges', einheit: einheit(s.einheit) }, s.schichten.map((l, i) => schicht(l.id, `${l.name}: ${l.text}`, i + 1, { teile: json(l.teile) })));
