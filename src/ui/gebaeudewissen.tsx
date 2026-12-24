@@ -17,14 +17,14 @@ import { Wahl } from './fensterbau';
 import { positionenGeholt, positionenZu } from './positionen';
 import { faktorVon } from './umrechnung';
 import { ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
-import { istPlanteil, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
+import { PLANARTEN, istPlanteil, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { rufOhneUhr } from './unterbau/api';
 import { vomServer } from './unterbau/vomserver';
 
 const STAERKEN = [0, 12, 14, 16, 18, 20, 24];
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
-const NAME: Record<string, string> = { dach_gedaemmt: 'Dach schon gedämmt?', dach_daemmung_cm: 'Dämmstärke im Dach (Bestand)', dach_verfahren: 'Dach dämmen', ogd_gedaemmt: 'Oberste Decke schon gedämmt?', ogd_daemmung_cm: 'Dämmstärke der obersten Decke im Bestand', baujahr: 'Baujahr', landesteil: 'Landesteil', bauart: 'Bauart der Außenwand', gedaemmt: 'Außenwand schon gedämmt?', daemmung_cm: 'Dämmstärke im Bestand', dicke_cm: 'Dicke des Mauerwerks', wandbaustoff: 'Wandbaustoff', zwischenraum: 'Zwischen den Schalen', dachform: 'Dachform', dachneigung: 'Dachneigung', drempel_m: 'Drempelhöhe', haus_laenge: 'Hauslänge (Traufseite)', haus_breite: 'Hausbreite (Giebelseite)', laenge: 'Länge (abgewickelt)', hoehe: 'Höhe', oeffnungen_m2: 'Öffnungen', fensterbank_m: 'Fensterbänke' };
-const EINHEIT: Record<string, string> = { dach_daemmung_cm: 'cm', ogd_daemmung_cm: 'cm', dachneigung: '°', drempel_m: 'm', haus_laenge: 'm', haus_breite: 'm', laenge: 'm', hoehe: 'm', oeffnungen_m2: 'm²', fensterbank_m: 'm', dicke_cm: 'cm', daemmung_cm: 'cm' };
+const NAME: Record<string, string> = { dach_gedaemmt: 'Dach schon gedämmt?', dach_daemmung_cm: 'Dämmstärke im Dach (Bestand)', dach_verfahren: 'Dach dämmen', ogd_gedaemmt: 'Oberste Decke schon gedämmt?', ogd_daemmung_cm: 'Dämmstärke der obersten Decke im Bestand', baujahr: 'Baujahr', landesteil: 'Landesteil', bauart: 'Bauart der Außenwand', gedaemmt: 'Außenwand schon gedämmt?', daemmung_cm: 'Dämmstärke im Bestand', dicke_cm: 'Dicke des Mauerwerks', wandbaustoff: 'Wandbaustoff', zwischenraum: 'Zwischen den Schalen', dachform: 'Dachform', dachneigung: 'Dachneigung', drempel_m: 'Drempelhöhe', haus_laenge: 'Hauslänge (Traufseite)', haus_breite: 'Hausbreite (Giebelseite)', flaeche_m2: 'Fläche (ohne Öffnungen)', laenge: 'Länge (abgewickelt)', hoehe: 'Höhe', oeffnungen_m2: 'Öffnungen', fensterbank_m: 'Fensterbänke' };
+const EINHEIT: Record<string, string> = { dach_daemmung_cm: 'cm', ogd_daemmung_cm: 'cm', dachneigung: '°', drempel_m: 'm', haus_laenge: 'm', haus_breite: 'm', laenge: 'm', hoehe: 'm', flaeche_m2: 'm²', oeffnungen_m2: 'm²', fensterbank_m: 'm', dicke_cm: 'cm', daemmung_cm: 'cm' };
 const WERT: Record<string, string> = { keine: 'nein', innen: 'von innen, zwischen den Sparren', aussen: 'von außen, auf den Sparren', sattel: 'Satteldach', walm: 'Walmdach', pult: 'Pultdach', nord: 'Nord (auch NRW)', sued: 'Süd', ost: 'Ost', einschalig: 'einschalig', zweischalig: 'zweischalig', fachwerk: 'Fachwerk', holz: 'Holzbau', platte: 'Platte / Betonfertigteile', sonst: 'Sonstiges', ja: 'ja', nein: 'nein' };
 
 // Der Bestand der Außenwand kommt aus dem Katalog „Bestandsaufbauten nach Baualter“ (je Bauart ein Eintrag), die Rechenwerte der
@@ -97,13 +97,16 @@ export function Gebaeudewissen(p: Mitte) {
   const bestand = createMemo((): Record<string, Bestandsbauart> | null => bestandFuer(preise()?.bestand ?? {}, zeit() ?? null));
   // der Katalog des Rechenkerns und das Haus (Elemente und Aussagen) – dieselben Funktionen nutzt der Server, wenn er die Bauteile nachführt
   const katalog = createMemo((): Katalog | null => { const x = preise(); return x && !x.veraltet ? katalogAus({ positionen: x.je, vorlagen: x.vorlagen, bestand: x.bestand, baustoffe: baustoffe() }, zeit() ?? null) : null; });
-  // Außenwände und Fenster, die als Bauteile dastehen (aus einem Plan): Mit ihren Maßen wird gerechnet – wie auf dem Server (bei genau einem Gebäude)
+  // Außenwände, Fenster und Dachflächen, die als Bauteile dastehen (aus einem Plan): Mit ihren Maßen wird gerechnet – wie auf dem Server (bei genau einem Gebäude)
   const plan = createMemo(() => { const v = String(p.fest().version ?? '');
     if (!v || lebendeMit('gebaeude', 'version', v).length !== 1) return undefined;
-    const teile = lebendeMit('bauteil', 'version', v).filter((b) => b.werte.art === 'aussenwand' || b.werte.art === 'fenster');
+    const teile = lebendeMit('bauteil', 'version', v).filter((b) => PLANARTEN.includes(String(b.werte.art)));
     return teile.length ? planmasse(teile.map((b) => ({ id: b.id, werte: b.werte, beleg: b.beleg })), lebendeMit('geschoss', 'version', v), zeigtGanzes(belege())) : undefined; });
   const aussagen = createMemo((): Haus | null => { const g = gebaeude(); return g ? hausAus(g.werte, hid(), amGebaeude(), belege(), bestand(), plan()) : null; });
-  const ausPlan = createMemo(() => [...(aussagen()?.planWaende.values() ?? [])].reduce((n, w) => n + w.length, 0));
+  const dachAusPlan = createMemo(() => aussagen()?.planTeile.get('dach')?.length ?? 0);
+  const ausPlan = createMemo(() => [...(aussagen()?.planTeile.values() ?? [])].reduce((n, w) => n + w.length, 0) - dachAusPlan());
+  // Teile der Hülle, deren Fläche noch aus den Hausmaßen folgt: Nur für sie zählen Drempel und Neigung
+  const geschaetzt = (art: string) => (aussagen()?.elemente ?? []).some((e) => e.art === art && !aussagen()!.planTeile.has(e.id));
   // Außenwände, die dastehen, mit denen aber nicht gerechnet wird – das steht am Ergebnis, sonst sähe es aus, als wirkte der Plan
   const ungenutzt = createMemo(() => lebendeMit('bauteil', 'version', String(p.fest().version ?? '')).filter((b) => b.werte.art === 'aussenwand' && istPlanteil(b.werte)).length - ausPlan());
   // Was zwischen zwei Klicks gleich bleibt, wird nicht neu gerechnet: Eine Antwort zum Dach lässt Wände und Decke stehen (Grenze: 50 ms je Klick)
@@ -153,9 +156,11 @@ export function Gebaeudewissen(p: Mitte) {
           <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'dach')}>
             <Wahl titel="Dach schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={wort('dach_gedaemmt')} onWert={vorOrt('dach_gedaemmt', 'Dämmung des Dachs setzen')} />
           </Show>
-          <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'dachwand')}>
+          <Show when={geschaetzt('dachwand')}>
             <Wahl titel="Drempelhöhe (Wand unter der Dachschräge)" werte={[['', 'unbekannt'], ...DREMPEL.map((m): [string, string] => [String(m), m ? `${zahl(m, 2)} m` : 'kein Drempel'])]} wert={eigene('drempel_m') ? String(Number(eigene('drempel_m')!.werte.zahl)) : ''}
               onWert={(w) => setze('drempel_m', w === '' ? '' : Number(w), { stufe: 'A', methode: 'gemessen', quelle: 'vor Ort festgestellt', titel: 'Drempelhöhe setzen', einheit: 'm' })} />
+          </Show>
+          <Show when={geschaetzt('dachwand') || geschaetzt('dach')}>
             <Wahl titel="Dachneigung" werte={[['', 'unbekannt'], ...[25, 30, 35, 40, 45, 50].map((n): [string, string] => [String(n), `${n}°`])]} wert={eigene('dachneigung') ? String(Number(eigene('dachneigung')!.werte.zahl)) : ''}
               onWert={(w) => setze('dachneigung', w === '' ? '' : Number(w), { stufe: 'A', methode: 'gemessen', quelle: 'vor Ort festgestellt', titel: 'Dachneigung setzen', einheit: '°' })} />
           </Show>
@@ -174,8 +179,10 @@ export function Gebaeudewissen(p: Mitte) {
         <Show when={d()} fallback={<p class="still-text">{!baujahr() ? 'Bitte zuerst das Baujahr wählen – daraus kommen die Häufigkeiten für Bauart und Dämmung.' : aussagen()?.fehlend.length && katalog() ? 'Die Annahmen aus den Bibliotheken (Häufigkeiten der Bauzeit, Bestandsaufbauten) werden am Gebäude nachgeführt …' : aussagen() ? (preiseKommen() || datenbankGefragt.loading ? 'Preise aus den Baudaten werden geholt …' : datenbankFehlt() ? 'Auf diesem Server ist die Positionsdatenbank nicht eingespielt (Verwaltung → Updates → Positionsdatenbank → Einspielen) – ohne sie rechnet der Versuch nicht.' : preise()?.veraltet ? 'Der Bauteil-Baukasten auf diesem Server ist älter als Fassung 2 – bitte neu einspielen (Verwaltung → Updates → Bauteil-Baukasten → Einspielen). Erst ab Fassung 2 sagt jede Rückbau-Variante, welche Schichten sie abdeckt.' : !preise()?.vorlagen ? `Auf diesem Server fehlen die Bauteilvorlagen ${VORLAGE_WDVS} (WDVS EPS) und ${VORLAGE_RUECKBAU} (Rückbau WDVS/Fassade) – ohne sie rechnet der Versuch die Außenwand nicht (Verwaltung → Updates).` : !Object.keys(preise()?.bestand ?? {}).length ? 'Auf diesem Server ist der Katalog „Bestandsaufbauten nach Baualter“ nicht eingespielt (Verwaltung → Updates → Bestandsaufbauten nach Baualter → Einspielen) – aus ihm kommt, wie die Außenwand gebaut ist.' : !zeit() ? 'Das gespeicherte Baujahr ist keine Baualtersklasse – bitte oben eine wählen.' : !Object.keys(baustoffe()).length ? 'Auf diesem Server ist der Katalog „Baustoffe (Wärmeschutz)“ nicht eingespielt (Verwaltung → Updates → Baustoffe (Wärmeschutz) → Einspielen) – aus ihm kommen die Rechenwerte der Schichten des Bestands.' : `In der Positionsdatenbank fehlen die Nummern ${preise()!.fehlen.join(', ')} – ohne Gerüst und Fensterbank rechnet der Versuch nicht.`) : 'Dem Gebäude fehlen Angaben zur Größe (Wohnfläche und Geschosse).'}</p>}>{(e) => (<>
           <section class="gw-kasten"><h4>Ergebnis <span class="still-text klein-text">{e().varianten} plausible Gebäude durchgerechnet{e().abgedeckt < 0.995 ? ` (decken ${zahl(e().abgedeckt * 100)} % ab)` : ''} · Spanne = 10 bis 90 %</span></h4>
             {/* Entscheidung von Matthias, 23.12.2026: Für geschätzte Maße gibt es noch keine belegte Zahl – das steht am Ergebnis, sonst wirkte die Spanne genauer, als sie ist */}
-            <p class="still-text klein-text gw-masshinweis"><Show when={ausPlan()} fallback="Die Flächen von Wand und Dach sind aus Wohnfläche und Geschossen geschätzt. Ihr Spielraum ist in den Spannen noch nicht enthalten – die wahre Spanne ist weiter.">
-              Gerechnet wird mit {ausPlan()} {ausPlan() === 1 ? 'Außenwand' : 'Außenwänden'} aus dem Gebäudemodell (Plan) – ihre Flächen lösen die Schätzung ab. Geschosse ohne Wände im Plan und das Dach bleiben geschätzt; deren Spielraum ist in den Spannen noch nicht enthalten.</Show>
+            <p class="still-text klein-text gw-masshinweis"><Show when={ausPlan() || dachAusPlan()} fallback="Die Flächen von Wand und Dach sind aus Wohnfläche und Geschossen geschätzt. Ihr Spielraum ist in den Spannen noch nicht enthalten – die wahre Spanne ist weiter.">
+              Gerechnet wird mit {[ausPlan() ? `${ausPlan()} ${ausPlan() === 1 ? 'Außenwand' : 'Außenwänden'}` : '', dachAusPlan() ? `${dachAusPlan()} ${dachAusPlan() === 1 ? 'Dachfläche (mit Überstand)' : 'Dachflächen (mit Überstand)'}` : ''].filter(Boolean).join(' und ')} aus dem Gebäudemodell (Plan) – ihre Flächen lösen die Schätzung ab.
+              <Show when={['aussenwand', 'dachwand', 'dach', 'decke_oben'].some(geschaetzt)}>{' '}Geschätzt {(() => { const g = [geschaetzt('aussenwand') || geschaetzt('dachwand') ? 'Geschosse ohne Wände im Plan' : '', geschaetzt('dach') ? 'das Dach' : '', geschaetzt('decke_oben') ? 'die oberste Geschossdecke' : ''].filter(Boolean);
+                return `${g.length > 1 || geschaetzt('aussenwand') || geschaetzt('dachwand') ? 'bleiben' : 'bleibt'} ${g.length > 1 ? `${g.slice(0, -1).join(', ')} und ${g.at(-1)}` : g[0]}`; })()}; ihr Spielraum ist in den Spannen noch nicht enthalten.</Show></Show>
               <Show when={ungenutzt() > 0}>{' '}{ungenutzt()} {ungenutzt() === 1 ? 'Außenwand' : 'Außenwände'} im Gebäudemodell {ungenutzt() === 1 ? 'zählt' : 'zählen'} hier nicht: Ein Geschoss löst die Schätzung erst ab, wenn ein Plan des ganzen Gebäudes seine Wände mit Fläche zeigt und es im Haus dieses Geschoss gibt.</Show></p>
             <div class="gw-zahlen">
               <div><span class="still-text klein-text">U-Wert heute</span><b>{spanne(e().uBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K{e().uAmtlich != null ? ` · amtlich pauschal ${zahl(e().uAmtlich!, 2)}` : ''}</span></div>
@@ -195,7 +202,7 @@ export function Gebaeudewissen(p: Mitte) {
               <p class="klein-text gw-zeile"><b>Woher die Spanne kommt</b> (um den mittleren Wert {euro0(e().kosten!.mitte)}):</p>
               <p class="klein-text gw-zeile">Bestand offen: {e().kosten!.von === e().kosten!.bis ? 'nichts mehr' : `${euro0(e().kosten!.von)} bis ${euro0(e().kosten!.bis)}`}<br />
                 Preis am Markt: {euro0(e().kosten!.mitte * 0.85)} bis {euro0(e().kosten!.mitte * 1.2)} <span class="still-text">– so weit streuen die Summen eines Gewerks um das mittlere Angebot ({PREIS_QUELLE})</span><br />
-                Menge: je 10 % Wandfläche rund {euro0(e().kosten!.mitte * 0.1)} <span class="still-text">– die Wandfläche ist geschätzt (Stufe C); wie weit sie streut, ist noch nicht bestimmt</span></p>
+                Menge: je 10 % Wandfläche rund {euro0(e().kosten!.mitte * 0.1)} <span class="still-text">{geschaetzt('aussenwand') || geschaetzt('dachwand') ? '– die Wandfläche ist geschätzt (Stufe C); wie weit sie streut, ist noch nicht bestimmt' : '– die Wandflächen kommen aus dem Plan'}</span></p>
               <p class="still-text klein-text">Die Spanne tief/hoch der Baudaten ist je Genauigkeitsklasse vergeben, keine gemessene Wahrscheinlichkeit – deshalb rechnet die Spanne oben mit den gemessenen Angeboten.
                 Ob der Katalogpreis selbst in der Mitte der Angebote liegt, ist noch nicht geprüft. Das günstigste Angebot lag im Mittel {zahl((1 - GUENSTIGSTES) * 100)} % unter dem mittleren.</p>
             </Show>

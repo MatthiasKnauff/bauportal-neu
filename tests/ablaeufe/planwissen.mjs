@@ -1,5 +1,5 @@
 // Ein eingelesener Plan wirkt in „Wissen (Versuch)“ (24.12.2026) – mit einer echten IFC-Datei über die Oberfläche: haus.ifc (EG und OG mit je
-// einer Außenwand, aus dienste/ifcdienst/test_dienst.py). Zeigt die Datei nur einen Teil, bleibt die Schätzung und das Ergebnis sagt das; zeigt sie
+// einer Außenwand) und dachhaus.ifc (mit Dachgeschoss und Dach), beide aus dienste/ifcdienst/test_dienst.py <Ordner>. Zeigt die Datei nur einen Teil, bleibt die Schätzung und das Ergebnis sagt das; zeigt sie
 // das ganze Gebäude, lösen ihre Wände die geschätzten ihres Geschosses ab. Läuft nach f2, positionen und gebaeudewissen (Kataloge eingespielt).
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -11,7 +11,7 @@ await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabe
 await a.locator('.st-raster').waitFor(); await belegVorgeben(a, B);
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const bef = async (befehle) => (await (await a.request.post(B + '/api/befehle', { data: { befehle: befehle.map((b) => ({ id: crypto.randomUUID(), gesehen: 0, ...b })) } })).json()).ergebnis;
-const p = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name)), v = crypto.randomUUID();
+const p = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name)), v2 = crypto.randomUUID(); let v = crypto.randomUUID();
 const r = await bef([{ objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p.id, bereich: 'gebaeudemodell', name: 'Plan in Wissen', gueltig: false } },
   { objekt: 'gebaeude', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: p.id, version: v, name: 'Mietshaus', nutzung: 'mfh', wohnflaeche: 240, geschosszahl: 3, keller: 'gemauert', dach_oben: 'kalt', dachform: 'sattel', tragwerk: 'massiv' } }]);
 ok(r.every((e) => !e.fehler), 'Version mit einem Haus aus drei Geschossen ' + (r.find((e) => e.fehler)?.fehler ?? ''));
@@ -26,9 +26,9 @@ const hinweis = async () => (await a.locator('.gw-masshinweis').innerText()).rep
 const teile = async () => { const o = await S(); return { b: o.bauteil.filter((x) => !x.geloescht && x.werte.version === v), z: o.beziehung.filter((x) => !x.geloescht && x.werte.version === v && x.werte.art === 'ersetzt'), g: o.geschoss.filter((x) => !x.geloescht && x.werte.version === v) }; };
 const bestand = (t) => t.b.filter((x) => /^gw:wand\..+:bestand$/.test(String(x.werte.kennung))).map((x) => x.werte.name).sort();
 ok(/sind aus Wohnfläche und Geschossen geschätzt/.test(await hinweis()) && bestand(await teile()).length === 3, 'ohne Plan: drei geschätzte Außenwände');
-const lies = async (umfang) => {
+const lies = async (umfang, datei = 'haus.ifc') => {
   await a.getByRole('tab', { name: 'Bauteile', exact: true }).click(); await a.waitForTimeout(500);
-  const [w] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC\) einlesen|IFC einlesen|Plan einlesen/ }).first().click()]); await w.setFiles(`${DATEIEN}/haus.ifc`);
+  const [w] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC\) einlesen|IFC einlesen|Plan einlesen/ }).first().click()]); await w.setFiles(`${DATEIEN}/${datei}`);
   await planFragen(a, { zustand: /Bestand heute/, umfang });
   const d = a.getByRole('dialog').last(), t = await d.getByRole('button', { name: 'Übernehmen' }).waitFor({ timeout: 30000 }).then(() => d.innerText());
   await d.getByRole('button', { name: 'Übernehmen' }).click(); await a.getByText(/ist ins Gebäudemodell übernommen/).first().waitFor({ timeout: 30000 }); await a.waitForTimeout(1200); await wissen(); return t.replace(/\s+/g, ' '); };
@@ -41,5 +41,20 @@ const vorschau = await lies(/Das ganze Gebäude/);
   ok(/neu ist nur die Angabe, was sie zeigt/.test(vorschau), 'dieselbe Datei als ganzes Gebäude: Die Vorschau sagt, dass nur diese Angabe neu ist');
   ok(/Gerechnet wird mit 2 Außenwänden aus dem Gebäudemodell \(Plan\)/.test(await hinweis()) && bestand(t).join() === 'Außenwand 2. Obergeschoss', 'jetzt rechnet „Wissen“ mit den zwei Wänden aus dem Plan; geschätzt bleibt nur das 2. Obergeschoss · ' + bestand(t).join());
   ok(plan.length === 2 && neu.length === 2 && neu.every((n) => t.z.some((z) => z.werte.nach === n.id && plan.some((w) => w.id === z.werte.von && w.werte.menge === n.werte.menge))), 'das Geplante hängt an den Wänden aus dem Plan, mit ihrer Fläche und „wird ersetzt durch“'); }
+// ein Haus mit ausgebautem Dachgeschoss: Giebel und Dach kommen aus dem Plan (dachhaus.ifc – zwei Dachflächen ohne Mengenangabe, 45°)
+v = v2; await a.getByRole('tab', { name: 'Bauteile', exact: true }).click();
+{ const r2 = await bef([{ objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p.id, bereich: 'gebaeudemodell', name: 'Dach in Wissen', gueltig: false } },
+    { objekt: 'gebaeude', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: p.id, version: v, name: 'Haus mit Dach', nutzung: 'efh', wohnflaeche: 160, geschosszahl: 1, keller: 'keiner', dach_oben: 'ausgebaut', dachform: 'sattel' } }]);
+  ok(r2.every((e) => !e.fehler), 'Version mit einem Haus mit ausgebautem Dachgeschoss ' + (r2.find((e) => e.fehler)?.fehler ?? '')); }
+await a.reload(); await a.locator('.platz-links .versionswahl .auswahlliste-knopf').waitFor(); await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Dach in Wissen/ }).click();
+await wissen(); await wahl('Baujahr', '1969–1978'); await wahl('Dach dämmen', /von außen/); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 });
+const drempel = () => a.locator('.gw .fb-zeile').filter({ hasText: /Drempelhöhe|Dachneigung/ }).count();
+ok(await drempel() === 2 && (await teile()).b.some((x) => x.werte.kennung === 'gw:dach:bestand'), 'ohne Plan: nach Drempel und Neigung wird gefragt, das Dach ist geschätzt');
+await lies(/Das ganze Gebäude/, 'dachhaus.ifc');
+{ const t = await teile(), dach = t.b.filter((x) => x.werte.art === 'dach' && !String(x.werte.kennung).startsWith('gw:')), neu = t.b.filter((x) => /^gw:dach:ziel:/.test(String(x.werte.kennung)));
+  ok(dach.map((x) => x.werte.menge).sort().join() === '55.16,56.57', 'die Dachflächen stehen mit ihrer geneigten Fläche da · ' + dach.map((x) => x.werte.menge).join());
+  ok(/Gerechnet wird mit 2 Außenwänden und 2 Dachflächen \(mit Überstand\) aus dem Gebäudemodell \(Plan\) – ihre Flächen lösen die Schätzung ab\.$/.test((await hinweis()).trim()), 'Wände, Giebel und Dach aus dem Plan – nichts bleibt geschätzt · ' + await hinweis());
+  ok(!bestand(t).length && !t.b.some((x) => x.werte.kennung === 'gw:dach:bestand') && await drempel() === 0, 'kein geschätztes Dach daneben, nach Drempel und Neigung wird nicht mehr gefragt');
+  ok(neu.length === 2 && neu.every((n) => t.z.some((z) => z.werte.nach === n.id && dach.some((d) => d.id === z.werte.von && d.werte.menge === n.werte.menge))), 'das geplante Dach hängt an den Dachflächen aus dem Plan'); }
 ok(!fehler.length, 'keine Fehler auf der Seite ' + fehler.join(' | '));
 await br.close();

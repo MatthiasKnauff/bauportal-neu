@@ -132,6 +132,57 @@ def raumdatei(pfad: str, mit_raum: bool = False) -> None:
     f.write(pfad)
 
 
+def dachdatei(pfad: str) -> None:
+    """Ein Haus mit Erdgeschoss und ausgebautem Dachgeschoss: je Geschoss eine Außenwand (90 und 32 m² als Mengenangabe) und ein Dach aus zwei Dachflächen ohne Mengenangabe, 10 m lang, je 4 m Grundmaß, 45° geneigt (lotrecht geschnitten): Es zählt die Fläche in
+    der Neigung, 10 × 4 × √2 = 56,57 m² je Seite – nicht die 40 m² von oben. Eine Öffnung von 1 × 1 m Grundmaß geht mit 1,41 m² ab."""
+    f = ifcopenshell.api.run("project.create_file", version="IFC4")
+    projekt = run("root.create_entity", f, ifc_class="IfcProject", name="Haus mit Dach")
+    run("unit.assign_unit", f)
+    modell = run("context.add_context", f, context_type="Model")
+    koerper = run("context.add_context", f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=modell)
+    haus = run("root.create_entity", f, ifc_class="IfcBuilding", name="Haus")
+    run("aggregate.assign_object", f, products=[haus], relating_object=projekt)
+    for name, hoehe, flaeche in (("Erdgeschoss", 0.0, 90.0), ("Dachgeschoss", 2850.0, 32.0)):
+        dg = run("root.create_entity", f, ifc_class="IfcBuildingStorey", name=name)
+        dg.Elevation = hoehe
+        run("aggregate.assign_object", f, products=[dg], relating_object=haus)
+        w = run("root.create_entity", f, ifc_class="IfcWall", name=f"Außenwände {name}")
+        run("spatial.assign_container", f, products=[w], relating_structure=dg)
+        run("geometry.assign_representation", f, product=w, representation=run("geometry.add_wall_representation", f, context=koerper, length=10.0, height=2.75, thickness=0.3))
+        lage = numpy.eye(4); lage[2, 3] = hoehe / 1000
+        run("geometry.edit_object_placement", f, product=w, matrix=lage)
+        run("pset.edit_pset", f, pset=run("pset.add_pset", f, product=w, name="Pset_WallCommon"), properties={"IsExternal": True})
+        run("pset.edit_qto", f, qto=run("pset.add_qto", f, product=w, name="Qto_WallBaseQuantities"), properties={"NetSideArea": flaeche})
+
+    def koerper_an(e, punkte, laenge):   # Querschnitt in der y-z-Ebene (mm), entlang x gezogen
+        profil = f.createIfcArbitraryClosedProfileDef("AREA", None, f.createIfcPolyline([f.createIfcCartesianPoint(p) for p in punkte + punkte[:1]]))
+        lage = f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, 0.0)), f.createIfcDirection((1.0, 0.0, 0.0)), f.createIfcDirection((0.0, 1.0, 0.0)))
+        zug = f.createIfcExtrudedAreaSolid(profil, lage, f.createIfcDirection((0.0, 0.0, 1.0)), laenge)
+        run("geometry.assign_representation", f, product=e, representation=f.createIfcShapeRepresentation(koerper, "Body", "SweptSolid", [zug]))
+        run("geometry.edit_object_placement", f, product=e, matrix=numpy.eye(4))
+
+    for name, punkte in (("Dach Süd", [(0.0, 0.0), (4000.0, 4000.0), (4000.0, 4200.0), (0.0, 200.0)]), ("Dach Nord", [(8000.0, 0.0), (8000.0, 200.0), (4000.0, 4200.0), (4000.0, 4000.0)])):
+        e = run("root.create_entity", f, ifc_class="IfcSlab", name=name, predefined_type="ROOF")
+        run("spatial.assign_container", f, products=[e], relating_structure=dg)
+        koerper_an(e, punkte, 10000.0)
+        if name == "Dach Nord":
+            o = run("root.create_entity", f, ifc_class="IfcOpeningElement", name="Dachfenster")
+            koerper_an(o, [(5000.0, 0.0), (6000.0, 0.0), (6000.0, 5000.0), (5000.0, 5000.0)], 1000.0)
+            run("feature.add_feature", f, feature=o, element=e)
+    f.write(pfad)
+
+
+def dach_pruefen() -> None:
+    """Die Dachfläche ohne Mengenangabe wird in der Neigung gemessen."""
+    with tempfile.TemporaryDirectory() as ordner:
+        pfad = os.path.join(ordner, "dach.ifc")
+        dachdatei(pfad)
+        teile = {b["name"]: b for b in dienst.auswerten(pfad)["bauteile"]}
+    sued, nord = teile["Dach Süd"], teile["Dach Nord"]
+    assert sued["art"] == "dach" and abs(sued["menge"] - 40 * 2 ** 0.5) < 0.02 and abs(nord["menge"] - 39 * 2 ** 0.5) < 0.02, teile
+    assert [teile["Außenwände Dachgeschoss"][x] for x in ("art", "menge")] == ["aussenwand", 32.0], teile
+
+
 def ebenen_pruefen() -> None:
     """Die Ebene kommt aus dem Namen, wo er sie eindeutig nennt (24.12.2026: eine Datei nur mit dem „2. OG“ galt als Erdgeschoss)."""
     aus = [dienst._ebene_aus_name(n) for n in ("EG", "Erdgeschoß", "2. OG", "OG 1", "3.Obergeschoss", "KG", "Keller", "2. UG", "1. Kellergeschoss", "Obergeschoss", "DG", "Ebene 3", "0. OG", "", None)]
@@ -145,6 +196,7 @@ def ebenen_pruefen() -> None:
 
 def main() -> None:
     ebenen_pruefen()
+    dach_pruefen()
     with tempfile.TemporaryDirectory() as ordner:
         pfad = f"{ordner}/test.ifc"
         testdatei(pfad)
@@ -152,6 +204,7 @@ def main() -> None:
             testdatei(f"{sys.argv[1]}/haus.ifc")
             testdatei(f"{sys.argv[1]}/haus-neuer-stand.ifc", og_wand_laenge=7.5, mit_tuer=False)
             raumdatei(f"{sys.argv[1]}/raeume.ifc")
+            dachdatei(f"{sys.argv[1]}/dachhaus.ifc")
             raumdatei(f"{sys.argv[1]}/raeume-teil.ifc", mit_raum=True)
         c = TestClient(dienst.app)
         assert c.post("/auswerten", content=open(pfad, "rb").read()).status_code == 403

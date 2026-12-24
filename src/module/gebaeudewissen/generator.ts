@@ -54,18 +54,29 @@ function positionsZeilen(teile: Teilelement[], menge: number): SollSchicht[] {
 const tragende = (lagen: Wandlage[]) => lagen.find((l) => l.id === 'trag') ?? lagen.find((l) => l.schicht && l.stoff) ?? lagen[0];
 
 /** Die Zeilen des Gebäudemodells für die Hülle: aus den Bauteilbildern des wahrscheinlichsten Gebäudes. `gebaeude`: Kennung des Gebäudes.
- *  `planWaende`: je Wand des Rechenmodells die Außenwände, die schon als Bauteile im Gebäudemodell stehen (aus einem Plan) – ein Bauteil gibt
+ *  `planTeile`: je Wand und fürs Dach des Rechenmodells die Bauteile, die schon im Gebäudemodell stehen (aus einem Plan) – ein Bauteil gibt
  *  es einmal: Für sie führt der Generator kein Bauteil im Bestand; das Geplante und der Rückbau hängen an ihnen. */
-export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle, planWaende: Map<string, { id: string; name: string; flaeche: number; beleg?: string | null }[]> = new Map()): Soll {
+export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle, planTeile: Map<string, { id: string; name: string; flaeche: number; beleg?: string | null }[]> = new Map()): Soll {
   const aufbauten: SollAufbau[] = [], bauteile: SollBauteil[] = [], leistungen: SollLeistung[] = [];
   const de = (x: number) => rund(x).toLocaleString('de-DE');
-  const leistung = (kennung: string, aufbau: string | null, kg: string | null, bauteil: string | null, werte: Werte, mehr: { belegMenge?: string } = {}) => leistungen.push({ kennung, aufbau, kg, bauteil, ...mehr, werte: { ...werte, gebaeude } });
-  /** Was an einem geplanten Bauteil herzustellen ist: die Positionen seines Aufbaus (sie stehen nur an den neuen Schichten), über seine Fläche. */
-  const herstellen = (kennung: string, aufbau: string, kg: string, bauteil: string, name: string, teil: string, flaeche: number, woher: string, mehr: { belegMenge?: string } = {}) =>
-    leistung(kennung, aufbau, kg, bauteil, { name: `${name} – herstellen`, art: 'herstellen', teil, menge: rund(flaeche), einheit: 'm2', rechenweg: `Fläche von „${woher}“: ${de(flaeche)} m²` }, mehr);
+  const leistung = (kennung: string, aufbau: string | null, kg: string | null, bauteil: string | null, werte: Werte, mehr: { belegMenge?: string; bauteilId?: string } = {}) => leistungen.push({ kennung, aufbau, kg, bauteil, ...mehr, werte: { ...werte, gebaeude } });
   // die Kennung gilt innerhalb des Gebäudes: „dach“ oder „wand.eg“ gibt es je Gebäude einmal – zu welchem die Zeile gehört, sagt ihr Feld „gebaeude“
   const k = (...teile: string[]) => `${GW}${teile.join(':')}`;
-  const bauteil = (kennung: string, aufbau: string | null, kg: string | null, werte: Werte) => bauteile.push({ kennung, aufbau, kg, werte: { ...werte, gebaeude } });
+  /** Die Teile eines Elements, an denen gearbeitet wird: das eine, das der Generator führt – oder die, die schon dastehen (aus einem Plan). */
+  const teileVon = (b: Bauteilbild) => {
+    const plan = planTeile.get(b.element);
+    return plan?.length ? plan.map((t) => ({ name: t.name || b.name, flaeche: t.flaeche, id: t.id, nr: [t.id], woher: ' aus dem Plan', mehr: t.beleg ? { belegMenge: t.beleg } : {} }))
+      : [{ name: b.name, flaeche: b.flaeche, id: null, nr: [], woher: '', mehr: {} }];
+  };
+  type Baustelle = ReturnType<typeof teileVon>[number];
+  const flaecheVon = (t: Baustelle) => `Fläche von „${t.name}“${t.woher}: ${de(t.flaeche)} m²`;
+  /** Das Bauteil im Bestand – nur, wenn es nicht schon dasteht. */
+  const imBestand = (b: Bauteilbild, t: Baustelle, aufbau: string | null, werte: Werte) => { if (!t.id) bauteile.push({ kennung: k(b.element, 'bestand'), aufbau, kg: null, werte: { ...werte, menge: rund(t.flaeche), name: t.name, zustand: 'bestand', gebaeude } }); };
+  /** Das geplante Bauteil neben dem im Bestand, und was an ihm herzustellen ist: die Positionen seines Aufbaus (sie stehen nur an den neuen Schichten), über seine Fläche. */
+  const geplant = (b: Bauteilbild, t: Baustelle, aufbau: string, kg: string, name: string, teil: string, werte: Werte) => {
+    bauteile.push({ kennung: k(b.element, 'ziel', ...t.nr), aufbau, kg: null, ...(t.id ? { ersetzt: t.id } : {}), ...t.mehr, werte: { ...werte, menge: rund(t.flaeche), name, zustand: '', gebaeude } });
+    leistung(k(b.element, 'herstellen', ...t.nr), aufbau, kg, k(b.element, 'ziel', ...t.nr), { name: `${name} – herstellen`, art: 'herstellen', teil, menge: rund(t.flaeche), einheit: 'm2', rechenweg: flaecheVon(t) }, t.mehr);
+  };
   const aufbau = (kennung: string, werte: Werte, schichten: SollSchicht[]) => aufbauten.push({ kennung, werte: { ...werte, gebaeude }, schichten });
 
   // ---------- Außenwände: die Schichten gelten für die ganze Hülle – ein Aufbau heute, einer danach, einer für den Rückbau ----------
@@ -78,22 +89,12 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     if (geaendert) aufbau(kZiel, { name: `Außenwand geplant: ${(neu.find((l) => l.stoff) ?? neu[0] ?? tragende(danach))?.text ?? ''}`.trim(), art: 'aussenwand', einheit: 'm2' }, danach.map((l, i) => schichtZeile(l, i + 1, q, true)));
     if (ab.length) aufbau(kRueckbau, { name: 'Rückbau an der Außenwand', art: 'aussenwand', einheit: 'm2' },
       ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text}${x.variante ? ` (${x.variante})` : ''}`, i + 1, { teile: json(x.teile) })));
-    for (const w of waende) {
-      const kopf = { art: 'aussenwand', lage: 'aussen', menge: rund(w.flaeche), einheit: 'm2' };
-      const neuName = (neu.find((l) => l.stoff) ?? neu[0])?.name ?? 'geplant', plan = planWaende.get(w.element);
-      if (plan?.length) {   // die Wände stehen schon da: das Geplante und der Rückbau je Wand aus dem Plan, mit ihrer Fläche
-        for (const pw of plan) {
-          const mitBeleg = pw.beleg ? { belegMenge: pw.beleg } : {};
-          if (geaendert) { bauteile.push({ kennung: k(w.element, 'ziel', pw.id), aufbau: kZiel, kg: null, ersetzt: pw.id, ...mitBeleg, werte: { ...kopf, menge: rund(pw.flaeche), name: `${pw.name || w.name}: ${neuName}`, zustand: '', gebaeude } });
-            herstellen(k(w.element, 'herstellen', pw.id), kZiel, '335', k(w.element, 'ziel', pw.id), `${pw.name || w.name}: ${neuName}`, 'aussenwand', pw.flaeche, pw.name || w.name, mitBeleg); }
-          if (ab.length) leistungen.push({ kennung: k(w.element, 'rueckbau', pw.id), aufbau: kRueckbau, kg: '394', bauteil: null, bauteilId: pw.id, ...mitBeleg,
-            werte: { name: `${pw.name || w.name}: Rückbau`, art: 'rueckbau', teil: 'aussenwand', menge: rund(pw.flaeche), einheit: 'm2', rechenweg: `Fläche von „${pw.name || w.name}“ aus dem Plan: ${de(pw.flaeche)} m²`, gebaeude } });
-        }
-        continue;
-      }
-      bauteil(k(w.element, 'bestand'), kBestand, null, { ...kopf, name: w.name, zustand: 'bestand' });
-      if (geaendert) { bauteil(k(w.element, 'ziel'), kZiel, null, { ...kopf, name: `${w.name}: ${neuName}`, zustand: '' }); herstellen(k(w.element, 'herstellen'), kZiel, '335', k(w.element, 'ziel'), `${w.name}: ${neuName}`, 'aussenwand', w.flaeche, w.name); }
-      if (ab.length) leistung(k(w.element, 'rueckbau'), kRueckbau, '394', k(w.element, 'bestand'), { name: `${w.name}: Rückbau`, art: 'rueckbau', teil: 'aussenwand', menge: rund(w.flaeche), einheit: 'm2', rechenweg: `Fläche von „${w.name}“: ${de(w.flaeche)} m²` });
+    const neuName = (neu.find((l) => l.stoff) ?? neu[0])?.name ?? 'geplant', kopf = { art: 'aussenwand', lage: 'aussen', einheit: 'm2' };
+    for (const w of waende) for (const t of teileVon(w)) {
+      imBestand(w, t, kBestand, kopf);
+      if (geaendert) geplant(w, t, kZiel, '335', `${t.name}: ${neuName}`, 'aussenwand', kopf);
+      if (ab.length) leistung(k(w.element, 'rueckbau', ...t.nr), kRueckbau, '394', t.id ? null : k(w.element, 'bestand'),
+        { name: `${t.name}: Rückbau`, art: 'rueckbau', teil: 'aussenwand', menge: rund(t.flaeche), einheit: 'm2', rechenweg: flaecheVon(t) }, { ...(t.id ? { bauteilId: t.id } : {}), ...t.mehr });
     }
     // Gerüst und Fensterbänke: über alle Wände zusammen, mit ihrer Position
     for (const [art, name, kg, einheit] of [['geruest', 'Fassadengerüst', '392', 'm2'], ['fensterbank', 'Fensterbänke außen', '334', 'm']] as const) {
@@ -107,20 +108,20 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
 
   // ---------- Dach und oberste Geschossdecke: das Bauteil im Bestand, und was an ihm geleistet wird mit seinen Positionen ----------
   for (const b of bilder.filter((x) => x.art === 'dach' || x.art === 'decke_oben')) {
-    const dach = b.art === 'dach', art = dach ? 'dach' : 'decke', kopf = { art, lage: dach ? 'aussen' : '', menge: rund(b.flaeche), einheit: 'm2' };
-    bauteil(k(b.element, 'bestand'), null, null, { ...kopf, name: b.name, zustand: 'bestand' });
+    const dach = b.art === 'dach', art = dach ? 'dach' : 'decke', kopf = { art, lage: dach ? 'aussen' : '', einheit: 'm2' }, stellen = teileVon(b);
+    for (const t of stellen) imBestand(b, t, null, kopf);
     // der Dachfang ist Gerüst (KG 392), keine Schicht des Dachs
     const fang = b.teile.filter((t) => t.art === 'fang'), teile = b.teile.filter((t) => t.art !== 'fang');
     if (teile.length) {
       const name = dach ? `Dach dämmen: ${b.verfahren === 'innen' ? 'von innen, zwischen den Sparren' : 'von außen, auf den Sparren'}` : `Oberste Geschossdecke dämmen: ${teile[0]!.preis.kurz}`;
       aufbau(k(b.element, 'ziel'), { name, art, einheit: 'm2' }, positionsZeilen(teile, b.flaeche));
-      bauteil(k(b.element, 'ziel'), k(b.element, 'ziel'), null, { ...kopf, name, zustand: '' });
-      herstellen(k(b.element, 'herstellen'), k(b.element, 'ziel'), dach ? '363' : '353', k(b.element, 'ziel'), name, 'dach', b.flaeche, b.name);
+      for (const t of stellen) geplant(b, t, k(b.element, 'ziel'), dach ? '363' : '353', stellen.length > 1 ? `${t.name}: ${name}` : name, 'dach', kopf);
     }
     if (fang.length) {
       const menge = fang.reduce((s, t) => s + t.menge, 0);
       aufbau(k(b.element, 'fang'), { name: fang[0]!.preis.kurz, art: 'sonstiges', einheit: 'm' }, [schicht(fang[0]!.preis.code, fang[0]!.preis.kurz, 1, { teile: json([[fang[0]!.preis.code, 1]]) })]);
-      leistung(k(b.element, 'fang'), k(b.element, 'fang'), '392', k(b.element, 'bestand'), { name: 'Dachfanggerüst', art: 'geruest', teil: 'dach', menge: rund(menge), einheit: 'm', rechenweg: `an „${b.name}“: ${fang.map((t) => de(t.menge)).join(' + ')} m` });
+      // seine Länge kommt aus den Hausmaßen: Steht das Dach aus dem Plan da, gehört er zu keiner einzelnen Dachfläche
+      leistung(k(b.element, 'fang'), k(b.element, 'fang'), '392', stellen[0]!.id ? null : k(b.element, 'bestand'), { name: 'Dachfanggerüst', art: 'geruest', teil: 'dach', menge: rund(menge), einheit: 'm', rechenweg: `an „${b.name}“: ${fang.map((t) => de(t.menge)).join(' + ')} m` });
     }
   }
   return { aufbauten, bauteile, leistungen };

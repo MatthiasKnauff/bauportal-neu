@@ -762,29 +762,29 @@ test('Plan wirkt im Gebäudewissen (Konzept, Ebene 1; 24.12.2026): Maße der Au�
   ];
   const plan = planmasse(teile, geschosse, new Set(['ifc']));
   // zeigt die Quelle nur einen Teil (die Wände einer Wohnung) oder ist es eine einzelne Wand von Hand, bleibt die Schätzung: nicht alle Wände des Geschosses
-  assert.equal(planmasse(teile, geschosse, new Set()).size, 0);
-  assert.equal(planmasse([b('h1', { art: 'aussenwand', geschoss: 'eg', flaeche: 12, zustand: 'bestand' }, { flaeche: 'hand' })], geschosse, new Set(['ifc'])).size, 0);
+  assert.equal(planmasse(teile, geschosse, new Set()).ebenen.size, 0);
+  assert.equal(planmasse([b('h1', { art: 'aussenwand', geschoss: 'eg', flaeche: 12, zustand: 'bestand' }, { flaeche: 'hand' })], geschosse, new Set(['ifc'])).ebenen.size, 0);
   // „das ganze Gebäude“ sagt der neueste Stand einer Datei – auch für das, was unverändert am älteren steht
   { const bel = belegeAusZeilen([{ id: 'alt', werte: { stufe: 'B', quelle: 'a.ifc', umfang: 'teil' } }, { id: 'neu', werte: { stufe: 'B', quelle: 'a2.ifc', umfang: 'ganz', loest_ab: 'alt' } }, { id: 'hand', werte: { stufe: 'A', quelle: 'Aufmaß' } },
       { id: 'x1', werte: { stufe: 'B', quelle: 'b.ifc', umfang: 'ganz' } }, { id: 'x2', werte: { stufe: 'B', quelle: 'b2.ifc', umfang: 'teil', loest_ab: 'x1' } }]);
     assert.deepEqual([...zeigtGanzes(bel)].sort(), ['alt', 'neu']); }
-  assert.deepEqual([...plan.keys()], [0]);
-  const eg = plan.get(0)!;
-  assert.deepEqual([eg.waende.map((w) => [w.id, w.flaeche, w.beleg]), eg.aussenwand, Math.round(eg.fenster! * 100) / 100, eg.fensterBeleg], [[['w1', 26, 'ifc'], ['w2', 30, 'ifc']], 56, 5.04, 'ifc']);
+  assert.deepEqual([[...plan.ebenen.keys()], plan.dach], [[0], []]);
+  const eg = plan.ebenen.get(0)!;
+  assert.deepEqual([eg.waende.map((w) => [w.id, w.flaeche, w.beleg]), Math.round(eg.fenster! * 100) / 100, eg.fensterBeleg], [[['w1', 26, 'ifc'], ['w2', 30, 'ifc']], 5.04, 'ifc']);
   // der schwächste Beleg der Eingänge; fehlt einem Eingang der Beleg, steht am Ergebnis keiner; bei gleicher Stufe der erste
   { const st = (id: string) => ({ a: 'A', b: 'B', b2: 'B', c: 'C' } as const)[id as 'a']; assert.deepEqual([schwaechster(['a', 'c', 'b'], st), schwaechster(['b2', 'b', 'a'], st), schwaechster(['a', null], st), schwaechster(['a', 'weg'], st), schwaechster([], st)], ['c', 'b2', null, null, null]); }
 
-  // im Haus für die Rechnung: Länge und Öffnungen des Erdgeschosses aus dem Plan (Stufe B) gelten; die Schätzung (C) steht als überholt daneben
+  // im Haus für die Rechnung: Fläche und Öffnungen des Erdgeschosses aus dem Plan (Stufe B) gelten; die Schätzung (C) steht als überholt daneben
   const g = { wohnflaeche: 180, geschosszahl: 2, dach_oben: 'kalt', dachform: 'sattel', nutzung: 'efh' };
   const zeilen: { id: string; werte: Werte }[] = [{ id: 'a1', werte: { gebaeude: 'H', eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', beleg: 'angabe' } }];
   const belege = belegeAusZeilen([{ id: 'angabe', werte: { stufe: 'B', quelle: 'Auskunft', methode: 'angabe' } }, { id: 'ifc', werte: { stufe: 'B', quelle: 'Bestand.ifc', methode: 'plan' } }]);
   const wand = katalogFuer('1958–1968').bestand.wand;
   const ohne = hausAus(g, 'H', zeilen, belege, wand)!, mit = hausAus(g, 'H', zeilen, belege, wand, plan)!;
-  const eid = mit.elemente.find((e) => e.art === 'aussenwand')!.id, hoehe = Number(geltung(mit.aussagen, eid, 'hoehe', 'bestand').gilt!.wert);
-  const gl = geltung(mit.aussagen, eid, 'laenge', 'bestand'), go = geltung(mit.aussagen, eid, 'oeffnungen_m2', 'bestand');
-  assert.deepEqual([gl.gilt!.stufe, gl.gilt!.quelle, gl.gilt!.beleg, gl.ueberholt.map((x) => x.stufe), go.gilt!.wert, go.gilt!.stufe], ['B', 'Bestand.ifc', 'ifc', ['C'], 5.04, 'B']);
-  assert.ok(Math.abs(Number(gl.gilt!.wert) * hoehe - 5.04 - 56) < 0.01, 'Länge × Höhe − Öffnungen = die Wandfläche aus dem Plan');
-  assert.deepEqual([[...ohne.planWaende.keys()], [...mit.planWaende.keys()], mit.planWaende.get(eid)!.map((w) => w.id)], [[], [eid], ['w1', 'w2']]);
+  const eid = mit.elemente.find((e) => e.art === 'aussenwand')!.id;
+  const gl = geltung(mit.aussagen, eid, 'flaeche_m2', 'bestand'), go = geltung(mit.aussagen, eid, 'oeffnungen_m2', 'bestand');
+  assert.deepEqual([gl.gilt!.wert, gl.gilt!.stufe, gl.gilt!.quelle, gl.gilt!.beleg, gl.ueberholt.map((x) => x.stufe), go.gilt!.wert, go.gilt!.stufe], [56, 'B', 'Bestand.ifc', 'ifc', ['C'], 5.04, 'B']);
+  assert.ok(!mit.aussagen.some((x) => x.element === eid && ['laenge', 'hoehe'].includes(x.eigenschaft)), 'nach Länge und Höhe fragt die Rechnung hier nicht mehr');
+  assert.deepEqual([[...ohne.planTeile.keys()], [...mit.planTeile.keys()], mit.planTeile.get(eid)!.map((w) => w.id)], [[], [eid], ['w1', 'w2']]);
   assert.equal(geltung(mit.aussagen, mit.elemente.filter((e) => e.art === 'aussenwand')[1]!.id, 'laenge', 'bestand').gilt!.stufe, 'C');   // das Obergeschoss bleibt geschätzt
 });
 
@@ -802,6 +802,34 @@ test('Generator mit Wänden aus dem Plan: kein eigenes Bestands-Bauteil – das 
   assert.ok(/^Außenwand Süd: /.test(String(von(/p1$/)[0]!.werte.name)) && !von(/^gw:w0:bestand$/).length && von(/^gw:w1:bestand$/).length === 1);   // die anderen Wände wie bisher
   assert.deepEqual(soll.leistungen.filter((l) => /^gw:w0:rueckbau/.test(l.kennung)).map((l) => [l.kennung, l.bauteilId, l.bauteil, l.werte.menge, l.kg]), [['gw:w0:rueckbau:p1', 'p1', null, 14, '394'], ['gw:w0:rueckbau:p2', 'p2', null, 9, '394']]);
   assert.equal(soll.bauteile.length, ohne.bauteile.length);   // statt Bestand + geplant: zweimal geplant
+});
+
+test('Dach und Dachgeschoss aus dem Plan (24.12.2026): geneigte Dachfläche, Giebel und Drempel lösen die Formel ab – nach Neigung und Drempel wird dann nicht mehr gefragt, das Geplante hängt an den Dachflächen', async () => {
+  const { planmasse } = await import('../src/module/gebaeudewissen/plan');
+  const b = (id: string, werte: Werte) => ({ id, werte: { zustand: 'bestand', einheit: 'm2', ...werte }, beleg: { menge: 'ifc' } });
+  const geschosse = [{ id: 'eg', werte: { ebene: 0 } }, { id: 'og', werte: { ebene: 1 } }, { id: 'dg', werte: { ebene: 2 } }];
+  const teile = [b('w1', { art: 'aussenwand', geschoss: 'eg', name: 'Wand EG', menge: 90 }), b('w2', { art: 'aussenwand', geschoss: 'og', name: 'Wand OG', menge: 88 }), b('w3', { art: 'aussenwand', geschoss: 'dg', name: 'Giebel und Drempel', menge: 45 }),
+    b('d1', { art: 'dach', geschoss: 'dg', name: 'Dach Süd', menge: 62 }), b('d2', { art: 'dach', name: 'Dach Nord', menge: 58 })];
+  const plan = planmasse(teile, geschosse, new Set(['ifc']));
+  assert.deepEqual(plan.dach.map((x) => [x.id, x.flaeche]), [['d1', 62], ['d2', 58]]);
+  assert.deepEqual([planmasse(teile, geschosse, new Set()).dach, planmasse([...teile, b('d3', { art: 'dach', menge: null })], geschosse, new Set(['ifc'])).dach], [[], []]);   // Teilplan; eine Dachfläche ohne Fläche
+  const g = { wohnflaeche: 180, geschosszahl: 2, dach_oben: 'ausgebaut', dachform: 'sattel', keller: 'gemauert', nutzung: 'efh' };
+  const zeilen: { id: string; werte: Werte }[] = [{ id: 'a1', werte: { gebaeude: 'H', eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', beleg: 'angabe' } },
+    { id: 'a2', werte: { gebaeude: 'H', eigenschaft: 'dach_verfahren', wort: 'aussen', zustand: 'ziel', beleg: 'angabe' } }];
+  const belege = belegeAusZeilen([{ id: 'angabe', werte: { stufe: 'B', quelle: 'Auskunft', methode: 'angabe' } }, { id: 'ifc', werte: { stufe: 'B', quelle: 'Bestand.ifc', methode: 'plan' } }]);
+  const k = katalogGanz('1958–1968'), wand = k.bestand.wand;
+  annahmenSpeichern(g, 'H', zeilen, belege, wand);
+  const haus = (p?: typeof plan) => hausAus(g, 'H', zeilen, belege, wand, p)!, rech = (h: ReturnType<typeof haus>) => durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256);
+  const ohne = rech(haus()), mit = rech(haus(plan)), dachbild = (d: typeof mit) => d.bauteile.find((x) => x.art === 'dach')!;
+  assert.equal(haus(plan).elemente.filter((e) => e.art === 'dachwand').length, 1);
+  assert.deepEqual([dachbild(mit).flaeche, mit.bauteile.find((x) => x.art === 'dachwand')!.flaeche], [120, 45]);
+  const frei = (d: typeof mit) => d.offen.map((o) => o.name.split('.').at(-1));
+  assert.ok(frei(ohne).includes('drempel_m') && !frei(mit).includes('drempel_m'), 'die Drempelhöhe ist keine offene Frage mehr');
+  assert.ok(ohne.lv.schranke.some((x) => /dachneigung/.test(x)) && !mit.lv.schranke.some((x) => /dachneigung|drempel|laenge|hoehe/.test(x.replace(/haus_laenge/, ''))));
+  const soll = sollAus('H', mit.bauteile, stoffquelle(k), haus(plan).planTeile), von = (rx: RegExp) => soll.bauteile.filter((x) => rx.test(x.kennung)).map((x) => [x.kennung, x.werte.menge, x.ersetzt, x.belegMenge]);
+  assert.deepEqual(von(/^gw:dach:/), [['gw:dach:ziel:d1', 62, 'd1', 'ifc'], ['gw:dach:ziel:d2', 58, 'd2', 'ifc']]);   // kein „Dach im Bestand“ daneben
+  assert.deepEqual(soll.leistungen.filter((l) => l.werte.teil === 'dach').map((l) => [l.kennung, l.kg, l.bauteil]), [['gw:dach:herstellen:d1', '363', 'gw:dach:ziel:d1'], ['gw:dach:herstellen:d2', '363', 'gw:dach:ziel:d2'], ['gw:dach:fang', '392', null]]);
+  assert.ok(Math.abs(kostenDerZeilen(soll, k, mit) - mit.wahrscheinlichste!.kosten.mittel) < mit.wahrscheinlichste!.kosten.mittel * 1e-4);
 });
 
 test('Haus für die Rechnung: Elemente und Aussagen aus dem Gebäude, Katalog aus den Katalogdaten – dieselben Funktionen für Ansicht und Server', () => {

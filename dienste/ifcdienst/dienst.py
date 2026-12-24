@@ -84,7 +84,7 @@ def _dreiecke(k) -> tuple:
 
 def _netto(e, menge: float | None, art: str, koerper: dict) -> float | None:
     """Fläche abzüglich der Öffnungen im Bauteil (Körper ohne ausgeschnittene Öffnungen): Wand – Breite × Höhe der Öffnung,
-    Decke/Dach/Bodenplatte – ihre Grundfläche."""
+    Decke/Bodenplatte – ihre Grundfläche, Dach – ihre Fläche in der Dachneigung."""
     if not menge:
         return menge
     ab = 0.0
@@ -101,6 +101,8 @@ def _netto(e, menge: float | None, art: str, koerper: dict) -> float | None:
         else:   # Decke/Dach: die Grundfläche der Öffnung selbst (Treppenlöcher sind oft nicht rechteckig), höchstens ihr Rechteck im Bauteil
             flaechen, n = _dreiecke(koerper[o.id()])[3:]
             ab += min(float(flaechen[n[:, 2] > 0.5].sum()), float(d[0] * d[1]))
+    if ab and art == "dach":   # von der Grundfläche auf die geneigte Fläche
+        ab *= menge / (_flaeche_aus_koerper(e, "decke", koerper) or menge)
     return round(max(0.0, menge - ab), 2) or None
 
 
@@ -123,7 +125,10 @@ _OHNE_AUSSCHNITT = _ohne_ausschnitt()
 
 
 def _flaeche_aus_geometrie(e, art: str) -> float | None:
-    """Fläche aus der Geometrie, wenn die Datei keine Mengen mitbringt. Wand: größte Seitenfläche, Decke/Dach: Grundfläche."""
+    """Fläche aus der Geometrie, wenn die Datei keine Mengen mitbringt. Wand: größte Seitenfläche, Decke: Grundfläche. Dach: nichts –
+    seine Neigung steckt oft erst in der Lage des Bauteils, und die kennt nur der Körper in Weltkoordinaten."""
+    if art == "dach":
+        return None
     try:
         import ifcopenshell.geom
         import ifcopenshell.util.shape as form
@@ -142,10 +147,34 @@ def _normalen_aller(k):
     return np.divide(kreuz, laenge[:, None], out=np.zeros_like(kreuz), where=laenge[:, None] > 1e-12)
 
 
+def _von_oben(v, dreiecke):
+    """Umriss der Dreiecke von oben gesehen – was übereinanderliegt, zählt einmal."""
+    import shapely
+    import shapely.ops
+    return shapely.ops.unary_union([shapely.Polygon(v[t][:, :2]) for t in dreiecke])
+
+
+def _dachflaeche(k) -> float:
+    """Fläche der Oberseite in der Dachneigung: je Dachrichtung der Umriss von oben, geteilt durch den Kosinus ihrer Neigung. Die größte
+    Richtung zuerst; was unter ihr liegt (eine zweite Lage, die Stirnseite am First), zählt nicht noch einmal."""
+    _, _, v, d = k
+    je: dict = {}
+    for t, n in zip(d, _normalen_aller(k)):
+        if n[2] > 0.01:
+            je.setdefault(tuple(np.round(n, 2)), []).append((t, n[2]))
+    richtungen = sorted(((_von_oben(v, [t for t, _ in teile]), teile[0][1]) for teile in je.values()), key=lambda x: -x[0].area)
+    summe, gedeckt = 0.0, None
+    for umriss, kosinus in richtungen:
+        frei = umriss if gedeckt is None else umriss.difference(gedeckt)
+        summe += frei.area / kosinus
+        gedeckt = umriss if gedeckt is None else gedeckt.union(umriss)
+    return float(summe)
+
+
 def _flaeche_aus_koerper(e, art: str, koerper: dict) -> float | None:
     """Wie _flaeche_aus_geometrie, aber aus dem schon berechneten Körper (Weltkoordinaten) – ohne die Geometrie ein zweites Mal
     zu rechnen (das kostete bei Plänen ohne Mengenangaben fast so viel wie das ganze Einlesen). Wand: Seitenfläche in Richtung
-    ihrer eigenen Y-Achse (eine Seite), sonst die Grundfläche von oben gesehen."""
+    ihrer eigenen Y-Achse (eine Seite), Dach: die Oberseite in ihrer Neigung, sonst die Grundfläche von oben gesehen."""
     k = koerper.get(e.id())
     if k is None:
         return _flaeche_aus_geometrie(e, art)
@@ -157,12 +186,11 @@ def _flaeche_aus_koerper(e, art: str, koerper: dict) -> float | None:
         y = np.array(lage.get_local_placement(e.ObjectPlacement))[:3, 1] if e.ObjectPlacement else np.array([0.0, 1.0, 0.0])
         y = y / (np.linalg.norm(y) or 1)
         f = float(flaechen[normalen @ y > 0.01].sum())   # wie get_side_area: sichtbar aus Y (Winkel unter 90°)
+    elif art == "dach":
+        f = _dachflaeche(k)
     else:
-        import shapely
-        import shapely.ops
-        _, _, v, d = k
-        oben = d[[i for i, n in enumerate(_normalen_aller(k)) if n[2] > 0.01]]
-        f = float(shapely.ops.unary_union([shapely.Polygon(v[t][:, :2]) for t in oben]).area) if len(oben) else 0.0   # wie get_footprint_area
+        oben = k[3][[i for i, n in enumerate(_normalen_aller(k)) if n[2] > 0.01]]
+        f = float(_von_oben(k[2], oben).area) if len(oben) else 0.0   # wie get_footprint_area
     return round(f, 2) if f > 0 else None
 
 

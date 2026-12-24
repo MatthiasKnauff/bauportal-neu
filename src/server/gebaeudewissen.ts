@@ -10,7 +10,7 @@ import { BIBLIOTHEK, aussagenAusZeilen, belegeAusZeilen } from '../module/gebaeu
 import { GW, sollAus } from '../module/gebaeudewissen/generator';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
 import { VARIANTEN, VORLAGE_RUECKBAU, VORLAGE_WDVS, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Katalogdaten } from '../module/gebaeudewissen/haus';
-import { planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
+import { PLANARTEN, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { durchstich } from '../module/gebaeudewissen/wand';
 import { stoffAus } from '../module/waermeschutz/regeln';
 import { belegBefehle, belegeJeFeld } from './darstellung';
@@ -88,8 +88,8 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const istLeistungen = await lies('select * from o_leistung where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
   if (!huellen.length && !istBauteile.length && !istAufbauten.length && !istLeistungen.length) return [];
   const istSchichten = istAufbauten.length ? await lies('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht', [istAufbauten.map((a) => a.id)]) : [];
-  // Außenwände und Fenster, die als Bauteile dastehen (Plan, Aufmaß, Hand): Mit ihren Maßen wird gerechnet, an sie hängt der Generator das Geplante
-  const planZeilen = huellen.length ? await lies("select * from o_bauteil where version = $1 and not geloescht and art in ('aussenwand', 'fenster') and coalesce(kennung, '') not like $2", [version, GW + '%']) : [];
+  // Außenwände, Fenster und Dachflächen, die als Bauteile dastehen (Plan, Aufmaß, Hand): Mit ihren Maßen wird gerechnet, an sie hängt der Generator das Geplante
+  const planZeilen = huellen.length ? await lies("select * from o_bauteil where version = $1 and not geloescht and art = any($3) and coalesce(kennung, '') not like $2", [version, GW + '%', PLANARTEN]) : [];
   const plan = planZeilen.length ? planmasse(planZeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: belegeJeFeld(z) })),
     (await lies('select id, ebene from o_geschoss where version = $1 and not geloescht', [version])).map((z) => ({ id: String(z.id), werte: z as Werte })), zeigtGanzes(belege)) : undefined;
   const kataloge = huellen.length ? await katalogdatenLesen(c) : null, kg = huellen.length ? await kostengruppen(c) : new Map<string, string>();
@@ -127,7 +127,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     const haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bestandWand, huellen.length === 1 ? plan : undefined);   // bei mehreren Gebäuden in einer Version ist offen, zu welchem eine Wand gehört
     const d = haus && katalog ? durchstich(haus.elemente, haus.aussagen, katalog, {}, 'kosten', VARIANTEN) : null;
     if (!d?.wahrscheinlichste || !katalog) continue;   // lässt sich gerade nicht rechnen: Was da ist, bleibt stehen
-    const soll = sollAus(id, d.bauteile, { baustoffId: (kennung) => kataloge!.baustoffId.get(kennung) ?? null, lambda: (stoff) => katalog.stoffe[stoff]?.lambda ?? null }, haus!.planWaende);
+    const soll = sollAus(id, d.bauteile, { baustoffId: (kennung) => kataloge!.baustoffId.get(kennung) ?? null, lambda: (stoff) => katalog.stoffe[stoff]?.lambda ?? null }, haus!.planTeile);
 
     // Aufbauten mit ihren Schichten
     const a = abgleich(soll.aufbauten, istAufbauten.filter((x) => x.gebaeude === id).map(vorhanden)), aufbauId = new Map(a.ids);
@@ -165,7 +165,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     // der die Änderung folgt (Entscheidung von Matthias, 23.12.2026): die jüngste Aussage zum geplanten Zustand, die diesen Teil betrifft
     const teilVon = (eigenschaft: string) => (eigenschaft.startsWith('dach') ? 'dach' : eigenschaft.startsWith('ogd') ? 'decke' : 'aussenwand');
     const ausloeser = (art: string) => eigen.filter((z) => z.werte.zustand === 'ziel' && teilVon(String(z.werte.eigenschaft)) === art).at(-1)?.werte.beleg as string | undefined;
-    // … von einem geführten Bauteil im Bestand (`…:bestand`) – oder von der Wand aus dem Plan, an die das Geplante tritt
+    // … von einem geführten Bauteil im Bestand (`…:bestand`) – oder von dem aus dem Plan, neben das das Geplante tritt
     const vonId = (x: (typeof soll.bauteile)[number]) => x.ersetzt ?? (x.kennung.endsWith(':ziel') ? bauteilId.get(x.kennung.replace(/:ziel$/, ':bestand')) : undefined);
     const sollErsetzt = soll.bauteile.flatMap((x) => { const von = vonId(x), beleg = ausloeser(String(x.werte.art)); return von && beleg ? [{ von, nach: bauteilId.get(x.kennung)!, beleg }] : []; });
     // alle Verbindungen zu geführten Bauteilen dieses Gebäudes – auch zu denen, die gleich gehen (ihre Verbindung geht mit)
@@ -193,10 +193,10 @@ export function gebaeudewissenRegelnAnmelden(): void {
   // die Bauteile folgen den Angaben (auch: gibt es noch welche?) und dem Gebäude (aus seinen Feldern kommt vorerst die Größe)
   regelAnmelden('angabe', 'bauteile', { amEnde: (_b, vorher, werte) => nachfuehren(werte?.version ?? vorher?.version) });
   regelAnmelden('gebaeude', 'bauteile', { amEnde: (_b, vorher, werte) => nachfuehren(werte?.version ?? vorher?.version) });
-  // … und den Außenwänden und Fenstern, die als Bauteile dastehen (aus einem Plan): Mit ihren Maßen wird gerechnet. Was das Programm selbst
+  // … und den Außenwänden, Fenstern und Dachflächen, die als Bauteile dastehen (aus einem Plan): Mit ihren Maßen wird gerechnet. Was das Programm selbst
   // führt, stößt nichts an.
   regelAnmelden('bauteil', 'wissen', { amEnde: (_b, vorher, werte) => { const w = { ...vorher, ...werte };
-    return ['aussenwand', 'fenster'].includes(String(w.art ?? '')) && !String(w.kennung ?? '').startsWith(GW) ? nachfuehren(w.version) : null; } });
+    return PLANARTEN.includes(String(w.art ?? '')) && !String(w.kennung ?? '').startsWith(GW) ? nachfuehren(w.version) : null; } });
   // … auf welcher Ebene sie stehen, und ob ihre Quelle das ganze Gebäude zeigt: Davon hängt ab, welche geschätzten Wände sie ablösen
   regelAnmelden('geschoss', 'wissen', { amEnde: (b, vorher, werte) => (b.art === 'loeschen' || 'ebene' in (b.werte ?? {}) ? nachfuehren(werte?.version ?? vorher?.version) : null) });
   regelAnmelden('beleg', 'wissen', { amEnde: (b) => (b.art === 'aendern' && ('umfang' in (b.werte ?? {}) || 'stufe' in (b.werte ?? {})) ? { schluessel: `gebaeudewissen:beleg:${b.objektId}`, tun: async (c) => {
