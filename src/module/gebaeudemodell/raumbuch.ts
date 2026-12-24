@@ -56,17 +56,24 @@ export type RaumTeile = Partial<Record<string, { bestand: string | null; ziel: s
 export interface RaumbuchZeile extends SollZeile { eingaenge: { menge: (string | null)[]; aufbau: (string | null)[] }; raeume: { id: string; menge: number | null }[] }
 const ZUSTAND_KENNUNG: Record<string, string> = { '': '', bestand: ':bestand', abbruch: ':abbruch' };
 
+/** Was sich an einer Raumfläche vom Bestand heute zum geplanten Zustand ändert: aus welchem Aufbau welcher wird (gleich: er bleibt; `von` null: neu;
+ *  `nach` null: die Fläche geht mit ihrem Raum). null: Zu dieser Fläche ist nichts gesagt. Der Raum selbst (Feld „Zustand“, errechnet aus
+ *  „gibt es“) zählt mit: Ein Raum, den es geplant nicht mehr gibt, verliert, was er im Bestand hat; ein neuer Raum (auch: einer, zu dem
+ *  „gibt es“ nicht gesagt ist) hat keinen Bestand, der entfallen könnte. */
+export function wechselVon(r: Werte, teile: RaumTeile | undefined, teil: string): { von: string | null; nach: string | null } | null {
+  const g = teile?.[teil], raum = String(r.zustand ?? '');
+  if (!g) return raum !== 'abbruch' && r[teil] ? { von: null, nach: String(r[teil]) } : null;
+  if (raum === 'abbruch') return g.bestand ? { von: g.bestand, nach: null } : null;
+  return !g.ziel ? null : { von: raum === '' ? null : g.bestand, nach: g.ziel };
+}
+
 /** Die Bauteile aus dem Raumbuch einer Version: je Teil, Aufbau und Zustand eine Zeile (Entscheidung von Matthias, 23.12.2026) – was bleibt,
  *  ist Bestand (kostet nichts); was geplant anders ist als im Bestand, ist neu, und der bisherige Aufbau ist Abbruch. aufbauName: Name des Aufbaus. */
 export function raumbuchBauteile(raeume: { id?: string; werte: Werte; teile?: RaumTeile; /** Beleg je Feld des Raums */ beleg?: Record<string, string> }[], aufbauName: (id: string) => string): RaumbuchZeile[] {
   const je = new Map<string, { teil: (typeof RAUMFLAECHEN)[number]; aufbau: string; zustand: string; menge: number; nummern: string[]; fehlt: number; belegMenge: (string | null)[]; belegAufbau: (string | null)[]; raeume: RaumbuchZeile['raeume'] }>();
   for (const r of raeume) for (const t of RAUMFLAECHEN) {
-    // der Raum selbst (Feld „Zustand“, errechnet aus „gibt es“): Einen Raum, den es geplant nicht mehr gibt, verliert alles, was er im Bestand
-    // hat; ein neuer Raum (auch: einer, zu dem „gibt es“ nicht gesagt ist) hat keinen Bestand, der entfallen könnte
-    const g = r.teile?.[t.teil], raum = String(r.werte.zustand ?? '');
-    const posten: [string, string][] = !g ? (raum !== 'abbruch' && r.werte[t.teil] ? [[String(r.werte[t.teil]), '']] : [])
-      : raum === 'abbruch' ? (g.bestand ? [[g.bestand, 'abbruch']] : [])
-      : !g.ziel ? [] : !g.bestand || raum === '' ? [[g.ziel, '']] : g.bestand === g.ziel ? [[g.bestand, 'bestand']] : [[g.ziel, ''], [g.bestand, 'abbruch']];
+    const g = r.teile?.[t.teil], w = wechselVon(r.werte, r.teile, t.teil);
+    const posten: [string, string][] = !w ? [] : w.von && w.von === w.nach ? [[w.von, 'bestand']] : [...(w.nach ? [[w.nach, ''] as [string, string]] : []), ...(w.von ? [[w.von, 'abbruch'] as [string, string]] : [])];
     for (const [a, zustand] of posten) {
       const k = `${RAUMBUCH}${t.teil}:${a}${ZUSTAND_KENNUNG[zustand]}`;
       const e = je.get(k) ?? { teil: t, aufbau: a, zustand, menge: 0, nummern: [], fehlt: 0, belegMenge: [], belegAufbau: [], raeume: [] };

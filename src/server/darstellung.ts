@@ -9,8 +9,7 @@ import { Eingabefehler, leerwert, type ObjektModell, type Werte } from '../kern/
 import { gebaeudemodell } from '../module/gebaeudemodell/beipackzettel';
 import { aussagenAusZeilen, belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen, darstellung } from '../module/gebaeudewissen/darstellung';
-import { GW } from '../module/gebaeudewissen/generator';
-import { RAUMBUCH } from '../module/gebaeudemodell/raumbuch';
+import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { tabelle, type Verbindung } from './db';
 import { regelAnmelden, type Nacharbeit } from './protokoll';
 
@@ -53,7 +52,7 @@ export async function darstellungNachfuehren(c: Pick<Verbindung, 'query'>, gegen
     const alle = [...aussagenAusZeilen(angaben.map((z) => ({ id: z.id, werte: z as Werte })), belege), ...beziehungenAlsAussagen(m, beziehungen.map((z) => ({ id: z.id, werte: z as Werte })), belege)];
     for (const z of zeilen) {
       // Zeilen, die das Programm aus anderem führt (aus den Aussagen zum Gebäude, aus dem Raumbuch), rechnen ihre Regeln – nicht diese
-      const kennung = String(z.kennung ?? ''); if (kennung.startsWith(GW) || kennung.startsWith(RAUMBUCH)) continue;
+      const kennung = String(z.kennung ?? ''); if (istGefuehrt(kennung)) continue;
       const soll = darstellung(m, z.id, alle), stand = (z._stand ?? {}) as Record<string, { herkunft?: string; beleg?: string }>;
       const jeBeleg = new Map<string, Werte>();   // ein Befehl trägt einen Beleg: je Beleg ein Befehl ('' = ohne)
       for (const f of m.felder) {

@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import { RAUMBUCH, raumart, raumbuchBauteile, raumFlaeche, vorschlag } from '../src/module/gebaeudemodell/raumbuch';
 import { abgleich } from '../src/kern/abgleich';
 import type { Werte } from '../src/kern/modell';
+import { raumleistungen, wechsel, type Vergleichsaufbau } from '../src/module/gebaeudewissen/raumvergleich';
+import { postenAus } from '../src/module/baukosten/rechnen';
+import { abbruchVon } from '../src/module/gebaeudewissen/abbruch';
+import { abbruchVorlagen, bodenFliese, bodenParkett, bodenTeppich, rueckbauRaum } from './wissendaten';
 import { imVieleck, ohneRaumLesen, punktLesen } from '../src/module/gebaeudemodell/grundriss';
 
 test('Raumart und Vorschlag aus dem Namen (wie bisher)', () => {
@@ -91,4 +95,63 @@ test('Raumbuch: je Sammelzeile die Belege ihrer Eingänge – daraus der schwäc
   assert.deepEqual(Object.fromEntries(soll.map((z) => [z.kennung.replace(RAUMBUCH, ''), [z.eingaenge.menge, z.eingaenge.aufbau]])), {
     'boden:alt:abbruch': [['aufmass'], ['aufmass']], 'boden:neu': [['aufmass', 'plan'], ['entwurf', 'entwurf']], 'boden:frueher': [[null], [null]],
     'wand:putz:bestand': [['aufmass', 'plan', 'foto'], ['foto']], 'decke:neu': [[null], ['entwurf']] });
+});
+
+const alsAufbau = (name: string, zeilen: Werte[]): Vergleichsaufbau => ({ name, fest: [], schichten: zeilen.map((werte, i) => ({ id: `${name}${i}`, werte: { ...werte, reihe: i + 1 } })) });
+test('Bodenaufbau: Rückbau und Herstellen je Schicht (24.12.2026) – was gleich bleibt, kostet nichts; was vor einer geänderten Schicht liegt, geht mit; was nicht erkannt wird, steht ohne Position da', () => {
+  const V = Object.values(rueckbauRaum), je = (x: { teile: [string, number][] }[]) => x.flatMap((y) => y.teile.map(([c, m]) => `${c}×${m}`));
+  const teppich = alsAufbau('Teppich', bodenTeppich), parkett = alsAufbau('Parkett', bodenParkett), fliese = alsAufbau('Fliese', bodenFliese);
+  // Belagwechsel auf demselben Estrich: der Estrich und seine Dämmung bleiben; der Container fällt für den ganzen Rückbau einmal an
+  const a = wechsel('boden', teppich, parkett, V);
+  assert.deepEqual([je(a.herstellen!), je(a.rueckbau), a.rueckbau.map((x) => x.stelle)], [['PARKETT×1', 'SOCKELEI×1'], ['RTEPPICH×1', 'CONTAINER×0.02'], ['bodenbelag', 'sockelleiste']]);
+  assert.deepEqual(a.rueckbau[1], { stelle: 'sockelleiste', text: 'Rückbau: Sockel Sockelleiste Kunststoff 60 mm', teile: [] });   // dafür hat dieser Katalog keine Variante
+  // anderer Estrich: Sein Abbruch nimmt die Dämmschicht mit, auch wenn sie gleich geplant ist – dann bleibt nichts, der ganze Aufbau ist neu
+  const b = wechsel('boden', fliese, parkett, V);
+  assert.deepEqual([b.herstellen, je(b.rueckbau)], [null, ['RESTRICH10×1', 'CONTAINER×0.02', 'RFLIESE×1']]);
+  // derselbe Belag auf neuem Estrich: „erneuert“ – er liegt davor, muss weg und wieder neu; die Bitumenbahn darunter bleibt
+  const bahn = { material: 'Abdichtung: Bitumenbahn', teile: '[["BAHN",1]]' };
+  const c = wechsel('boden', alsAufbau('Fliese', [bahn, ...bodenFliese]), alsAufbau('Fliese auf ZE 50', [bahn, bodenFliese[0]!, bodenParkett[1]!, bodenFliese[2]!]), V);
+  assert.deepEqual([je(c.herstellen!), je(c.rueckbau)], [['TSD×1', 'ZE50×1', 'FLIESE×1'], ['RESTRICH10×1', 'CONTAINER×0.02', 'RFLIESE×1']]);
+  // der Raum geht: alles zurück · ohne Schichten: als Ganzes, ohne Position · der geplante Aufbau führt seinen Rückbau selbst mit: keiner dazu
+  assert.deepEqual([je(wechsel('boden', fliese, null, V).rueckbau), wechsel('boden', alsAufbau('alter Boden', []), parkett, V), wechsel('boden', fliese, alsAufbau('erneuern', [{ material: 'Rückbau: Bodenfliesen abschlagen', teile: '[["X",1]]' }, bodenParkett[2]!]), V).rueckbau],
+    [['RESTRICH10×1', 'CONTAINER×0.02', 'RFLIESE×1'], { herstellen: null, rueckbau: [{ stelle: 'ganz', text: 'Rückbau: alter Boden', teile: [] }] }, []]);
+  // Wand: Der Anstrich hat keinen eigenen Rückbau; ändert sich der Putz darunter, wird er mit erneuert. Die Grundierung gehört zu dem, was darauf kommt
+  const wand = (putz: string, farbe: string) => alsAufbau(putz, [{ material: 'Untergrund: Grundierung', teile: '[["GRUND",1]]' }, { material: `Putz: ${putz}`, teile: `[["${putz}",1]]` }, { material: `Oberfläche: ${farbe}`, teile: `[["${farbe}",1]]` }]);
+  const w = wechsel('wand', wand('Gipsputz', 'Anstrich'), wand('Kalkputz', 'Anstrich'), V), f = wechsel('wand', wand('Gipsputz', 'Anstrich'), wand('Gipsputz', 'Silikatanstrich'), V);
+  assert.deepEqual([w.herstellen, je(w.rueckbau), je(f.herstellen!), f.rueckbau], [null, ['RPUTZ×1', 'GIPS×0.018'], ['Silikatanstrich×1'], []]);
+  assert.deepEqual(je(wechsel('wand', wand('Gipsputz', 'Raufaser, Anstrich'), wand('Gipsputz', 'Anstrich'), V).rueckbau), ['RTAPETE×1']);
+});
+
+test('Leistungen aus dem Raumvergleich: Räume mit demselben Wechsel sind eine Leistung; hat nur einer einen Bestand, steht das Herstellen für alle da; die Sammelzeile „Abbruch“ kostet nicht wie neu', () => {
+  const V = Object.values(rueckbauRaum), aufbauten: Record<string, Vergleichsaufbau> = { t: alsAufbau('Teppich', bodenTeppich), p: alsAufbau('Parkett', bodenParkett) };
+  const raum = (id: string, flaeche: number | null, bestand: string | null, ziel: string | null, zustand = 'bestand') => ({ id, werte: { nummer: id, flaeche, zustand }, teile: { boden: { bestand, ziel, belege: { bestand: null, ziel: null } } }, beleg: { flaeche: `b${id}` } });
+  const l = raumleistungen([raum('2', 8, 't', 'p'), raum('1', 12.5, 't', 'p'), raum('3', 10, null, 'p', ''), raum('4', 6, 'p', 'p'), raum('5', 4, 't', 't', 'abbruch')], (id) => aufbauten[id], V);
+  assert.deepEqual(l.map((x) => [x.kennung, x.art, x.kg, x.menge, x.an, x.ganz, x.raeume, x.rechenweg]), [
+    [`${RAUMBUCH}boden:neu>p:herstellen`, 'herstellen', '353', 10, `${RAUMBUCH}boden:p`, 'p', ['3'], '3 10 m²'],
+    [`${RAUMBUCH}boden:t>p:herstellen`, 'herstellen', '353', 20.5, `${RAUMBUCH}boden:p`, null, ['1', '2'], '1 12,5 m² + 2 8 m²'],
+    [`${RAUMBUCH}boden:t>p:rueckbau`, 'rueckbau', '394', 20.5, `${RAUMBUCH}boden:t:abbruch`, null, ['1', '2'], '1 12,5 m² + 2 8 m²'],
+    [`${RAUMBUCH}boden:t>weg:rueckbau`, 'rueckbau', '394', 4, `${RAUMBUCH}boden:t:abbruch`, null, ['5'], '5 4 m²'],
+  ]);
+  assert.deepEqual([l[1]!.belege.sort(), l[1]!.name, l[2]!.name], [['b1', 'b2'], 'Böden: Parkett – herstellen, ein Teil bleibt', 'Böden: Teppich – zurückbauen']);
+  // je Maßnahme getrennt: Raum 1 gehört über seine Wohnung zur ersten, Raum 2 zu keiner – die Leistungen folgen dem Bereich
+  const m = raumleistungen([raum('2', 8, 't', 'p'), { ...raum('1', 12.5, 't', 'p'), werte: { nummer: '1', flaeche: 12.5, zustand: 'bestand', zone: 'whg' } }], (id) => aufbauten[id], V, [{ id: 'm1', werte: { name: 'Wohnung 1', zonen: 'whg' } }, { id: 'm2', werte: { name: 'Zweite', raeume: '1' } }]);
+  assert.deepEqual(m.filter((x) => x.art === 'rueckbau').map((x) => [x.kennung.replace(RAUMBUCH, ''), x.menge, x.raeume]), [['boden:t>p:rueckbau', 8, ['2']], ['boden:t>p@m1:rueckbau', 12.5, ['1']]]);
+  // ohne Bestand (Neubau) keine Leistungen: Die Sammelzeile trägt den ganzen Aufbau wie bisher
+  assert.deepEqual(raumleistungen([raum('3', 10, null, 'p', '')], (id) => aufbauten[id], V), []);
+  // Kosten und LV: die Sammelzeilen zählen nicht noch einmal – weder die neue (steht als Leistung da) noch die entfallende
+  const z = (id: string, werte: Werte) => ({ id, werte });
+  const posten = postenAus([z('neu', { kennung: `${RAUMBUCH}boden:p`, zustand: '', art: 'bodenbelag' }), z('weg', { kennung: `${RAUMBUCH}boden:t:abbruch`, zustand: 'abbruch' }), z('frei', { kennung: `${RAUMBUCH}decke:d`, zustand: '' }), z('hand', { zustand: 'abbruch' })],
+    [z('l1', { art: 'herstellen', bauteil: 'neu', menge: 20.5 }), z('l2', { art: 'rueckbau', bauteil: 'weg', menge: 20.5 }), z('l3', { art: 'herstellen', bauteil: 'neu', menge: 0 })]);
+  assert.deepEqual(posten.map((x) => [x.id, x.werte.art ?? null]), [['frei', null], ['hand', null], ['l1', 'bodenbelag'], ['l2', 'sonstiges']]);
+});
+
+test('Abbruch eines Bauteils (24.12.2026): Mauerwerk nach Dicke mit seinem Putz, Stahlbeton nach Volumen, Tür, Fenster nur mit Größe und Rahmen – was fehlt oder unbekannt ist, steht ohne Position da', () => {
+  const V = Object.entries({ ...abbruchVorlagen, ...rueckbauRaum }).map(([code, v]) => ({ ...v, code }));
+  const s = (...m: [string, number | null][]) => m.map(([material, dicke], i) => ({ id: `s${i}`, werte: { material, dicke, reihe: i + 1 } }));
+  const je = (b: Werte, sch: ReturnType<typeof s> = []) => abbruchVon(b, sch, V).map((x) => (x.teile.length ? x.teile.map(([c, m]) => `${c}×${m}`).join('+') : x.text));
+  assert.deepEqual(je({ art: 'innenwand', name: 'Wand', material: 'Kalksandstein', dicke: 11.5, einheit: 'm2' }), ['AMW11×1']);
+  assert.deepEqual(je({ art: 'innenwand', name: 'Wand', einheit: 'm2' }, s(['Gipsputz', 1.5], ['Ziegel', 24], ['Gipsputz', 1.5])), ['AMW24×1'], 'der Abbruch nimmt den Putz mit');
+  assert.deepEqual([je({ art: 'innenwand', name: 'Wand', material: 'Mauerwerk', einheit: 'm2' }), je({ art: 'innenwand', name: 'Wand', material: 'Mauerwerk', dicke: 50, einheit: 'm2' })], [['Rückbau: Mauerwerk'], ['Rückbau: Mauerwerk']], 'ohne Dicke oder dicker als jede Variante: keine Position');
+  assert.deepEqual([je({ art: 'decke', name: 'Decke', einheit: 'm2' }, s(['Stahlbeton C25/30', 18])), je({ art: 'decke', name: 'Decke', einheit: 'm3' }, s(['Stahlbeton C25/30', 18]))], [['ASTB×0.18+BETON×0.45'], ['ASTB×1+BETON×2.5']]);
+  assert.deepEqual([je({ art: 'tuer', name: 'T1', lage: 'innen', einheit: 'stk' }), je({ art: 'tuer', name: 'T2', lage: 'aussen', einheit: 'stk' }), je({ art: 'fenster', name: 'F1', einheit: 'm2', menge: 12 }), je({ art: 'treppe', name: 'Treppe' })], [['ATUER×1'], ['AHAUS×1'], ['Rückbau: F1'], ['Rückbau: Treppe']]);
 });

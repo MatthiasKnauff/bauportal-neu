@@ -52,3 +52,24 @@ export const fensterReich: Record<string, VorlageDaten> = {
   mehrscheiben_alt: verglast(rahmen('Holz', [[0, 2.7]]), rahmen('Kunststoff', [[0, 3]]), rahmen('Metall', [[0, 4.3], [1984, 3.2]], [1979, 1994])),
   waermeschutz: verglast(rahmen('Holz', [[0, 1.6], [2002, 1.5]]), rahmen('Kunststoff', [[0, 1.9], [2002, 1.5]])),
 };
+
+// Rückbau an Raumflächen in der Art des Baukastens (Bodenaufbau, Putz, Wandbelag) und zwei Bodenaufbauten, die sich im Belag unterscheiden
+const weg = (k: string, code: string, deckt: string[], material: string, mehr = {}) => ({ k, t: k, teile: [[code, 1] as [string, number]], deckt, material, ...mehr });
+export const rueckbauRaum: Record<string, VorlageDaten> = {
+  '394.03': { fest: [], schichten: [
+    { name: 'Belag', optionen: [weg('Fliesenbelag', 'RFLIESE', ['bodenbelag'], 'fliesen', { std: true }), weg('Teppich, PVC', 'RTEPPICH', ['bodenbelag'], 'teppich_pvc')] },
+    { name: 'Estrich', optionen: [{ k: '', t: 'Estrich verbleibt', teile: [], std: true }, weg('Estrich bis 6 cm', 'RESTRICH6', ['estrich', 'trittschalldaemmung'], 'estrich', { bis: 6 }), weg('Estrich bis 10 cm', 'RESTRICH10', ['estrich', 'trittschalldaemmung'], 'estrich', { bis: 10 })] },
+    { name: 'Entsorgung', optionen: [{ k: 'Container', t: 'Container', teile: [['CONTAINER', 0.02]], std: true }] }] },
+  '394.10': { fest: [], schichten: [{ name: 'Putz', optionen: [weg('Innenputz', 'RPUTZ', ['innenputz'], 'putz_innen', { std: true })] }, { name: 'Entsorgung', optionen: [{ k: 'Bauschutt', t: 'Bauschutt', teile: [['BAUSCHUTT', 0.025]], std: true, material: 'putz_innen' }, { k: 'Gips', t: 'Gips', teile: [['GIPS', 0.018]], material: 'gipsputz' }] }] },
+  '394.11': { fest: [], schichten: [{ name: 'Belag', optionen: [weg('Tapete', 'RTAPETE', ['tapete'], 'tapete', { std: true }), weg('Wandfliesen', 'RWFLIESE', ['wandfliesen'], 'fliesen')] }] },
+};
+const zeile = (material: string, code: string | null, dicke?: number): Record<string, string | number | null> => ({ material, teile: code ? JSON.stringify([[code, 1]]) : null, dicke: dicke ?? null });
+export const bodenTeppich = [zeile('Dämmung: Trittschalldämmung EPS-T 30-2 mm', 'TSD', 3), zeile('Estrich: Zementestrich 50 mm', 'ZE50', 5), zeile('Belag: Teppichfliesen', 'TEPPICH'), zeile('Sockel: Sockelleiste Kunststoff 60 mm', 'SOCKEL')];
+export const bodenParkett = [zeile('Dämmung: Trittschalldämmung EPS-T 30-2 mm', 'TSD', 3), zeile('Estrich: Zementestrich 50 mm', 'ZE50', 5), zeile('Parkett: Fertigparkett Eiche', 'PARKETT'), zeile('Sockel: Sockelleiste Eiche 60 mm', 'SOCKELEI')];
+export const bodenFliese = [zeile('Dämmung: Trittschalldämmung EPS-T 30-2 mm', 'TSD', 3), zeile('Estrich: Zementestrich 80 mm', 'ZE80', 8), zeile('Fliesen: Bodenfliesen 30 × 30 cm', 'FLIESE')];
+// … und Abbruch ganzer Bauteile: Mauerwerk nach Dicke (nimmt den Putz mit), Stahlbeton je m³, Tür
+export const abbruchVorlagen: Record<string, VorlageDaten> = {
+  '394.01': { fest: [], schichten: [{ name: 'Wand', optionen: [weg('Mauerwerk bis 11,5 cm', 'AMW11', ['mauerwerk', 'innenputz'], 'mauerwerk', { bis: 11.5, std: true }), weg('Mauerwerk bis 24 cm', 'AMW24', ['mauerwerk', 'innenputz'], 'mauerwerk', { bis: 24 })] }] },
+  '394.02': { fest: [], schichten: [{ name: 'Bauteil', optionen: [weg('Stahlbeton bis 25 cm', 'ASTB', ['stahlbeton'], 'stahlbeton', { bis: 25, std: true })] }, { name: 'Entsorgung', optionen: [{ k: '', t: 'Beton 2,5 t', teile: [['BETON', 2.5]], std: true }] }] },
+  '394.15': { fest: [], schichten: [{ name: 'Tür', optionen: [weg('Innentür Holz', 'ATUER', ['tuer', 'zarge'], 'holz', { std: true }), weg('Außentür', 'AHAUS', ['tuer', 'zarge'], 'aussentuer')] }] },
+};

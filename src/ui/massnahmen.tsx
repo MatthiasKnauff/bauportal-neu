@@ -7,9 +7,11 @@ import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
 import { ZUSTAENDE, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { HUELLE_TEILE } from '../module/gebaeudemodell/wissenmodell';
+import { inFolge, raumImBereich } from '../module/gebaeudewissen/raumvergleich';
 import type { Mitte } from './baukasten/anpassung';
 import { Belegstufe } from './baukasten/belegstufe';
 import { setNeuAuftrag } from './baukasten/neuimfenster';
+import { leistungsRaeume } from './nachraum';
 import { lebendeMit, sicht } from './unterbau/abgleich';
 import { aenderungen, type Posten } from './vergleich';
 
@@ -19,13 +21,12 @@ const liste = (w: unknown): string[] => (Array.isArray(w) ? w.map(String) : type
 const teilVon = (art: string, lage: unknown): string => (art === 'aussenwand' || (art === 'fenster' && lage !== 'innen') ? 'aussenwand' : art === 'dach' || (art === 'decke' && lage !== 'innen') ? 'dach' : '');
 /** Gehört ein Posten zum Bereich der Maßnahme? Über seinen Raum, dessen Wohnung oder sein Geschoss – oder den Teil der Hülle. */
 export function imBereich(m: Zeile, x: { raumId: string; geschossId: string; teil?: string }): boolean {
-  const raum = x.raumId ? sicht.raum?.[x.raumId] : undefined, huelle = liste(m.werte.huelle);
-  return huelle.includes('gebaeude') || (!!x.teil && huelle.includes(x.teil)) || (!!x.raumId && liste(m.werte.raeume).includes(x.raumId)) || (!!raum?.werte.zone && liste(m.werte.zonen).includes(String(raum.werte.zone)))
-    || (!!x.geschossId && liste(m.werte.geschosse).includes(x.geschossId));
+  const huelle = liste(m.werte.huelle);
+  return huelle.includes('gebaeude') || (!!x.teil && huelle.includes(x.teil)) || (!!x.geschossId && liste(m.werte.geschosse).includes(x.geschossId)) || (!!x.raumId && raumImBereich(m.werte, { ...sicht.raum?.[x.raumId]?.werte, id: x.raumId }));
 }
 
 export function Massnahmen(p: Mitte) {
-  const massnahmen = createMemo(() => [...p.zeilen()].sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de', { numeric: true })));
+  const massnahmen = createMemo(() => inFolge(p.zeilen()));
   const nach = (m: Zeile) => (String(m.werte.nach ?? '') || 'ziel') as Zustand;
   // je Zielzustand einmal rechnen, dann nach Bereich aufteilen – eine Änderung gehört zur ersten Maßnahme, in deren Bereich sie liegt
   const teilung = createMemo(() => {
@@ -50,7 +51,7 @@ export function Massnahmen(p: Mitte) {
   const leistungZeile = (l: Zeile) => { const a = sicht.aufbau?.[String(l.werte.aufbau ?? '')], r = sicht.raum?.[String(l.werte.raum ?? '')], b = sicht.bauteil?.[String(l.werte.bauteil ?? '')];
     return <tr class="nr-zeile" classList={{ gewaehlt: p.gewaehlt() === l.id }} onClick={() => wahl(l.id)} title={String(l.werte.rechenweg ?? '')}>
       <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); wahl(l.id); }}>{String(l.werte.name ?? '')}</button></td>
-      <td>{r && !r.geloescht ? [r.werte.nummer, r.werte.name].filter(Boolean).join(' ') : b && !b.geloescht ? String(b.werte.name ?? '') : '–'}<Belegstufe zeile={l} feld="raum" /></td><td></td>
+      <td>{r && !r.geloescht ? [r.werte.nummer, r.werte.name].filter(Boolean).join(' ') : leistungsRaeume(l).length > 1 ? `${leistungsRaeume(l).length} Räume` : b && !b.geloescht ? String(b.werte.name ?? '') : '–'}<Belegstufe zeile={l} feld="raum" /></td><td></td>
       <td class="zahl">{l.werte.menge != null && l.werte.menge !== '' ? `${mengeText(l.werte.menge)} ${EINHEIT[String(l.werte.einheit ?? '')] ?? ''}` : ''}<Belegstufe zeile={l} feld="menge" /></td>
       <td>{a && !a.geloescht ? String(a.werte.name ?? '') : ''}<Belegstufe zeile={l} feld="aufbau" /></td></tr>; };
   // Leistungen ohne Maßnahme: was der Generator aus dem Vergleich der Zustände führt (Rückbau, Gerüst, Anschlüsse) – oder was von Hand noch keine hat
@@ -59,7 +60,8 @@ export function Massnahmen(p: Mitte) {
   const ohneMassnahme = createMemo(() => { const je = new Map<string, Zeile[]>(), frei: Zeile[] = [];
     for (const l of lebendeMit('leistung', 'version', p.fest().version).filter((x) => !x.werte.massnahme)) { const b = sicht.bauteil?.[String(l.werte.bauteil ?? '')];
       const ort = { raumId: String(l.werte.raum ?? b?.werte.raum ?? ''), geschossId: String(b?.werte.geschoss ?? ''), teil: String(l.werte.teil ?? '') || (b ? teilVon(String(b.werte.art ?? ''), b.werte.lage) : '') };
-      const m = massnahmen().find((k) => imBereich(k, ort));
+      // fällt sie in mehreren Räumen an, gehört sie zu der Maßnahme, in deren Bereich alle liegen
+      const raeume = leistungsRaeume(l), m = massnahmen().find((k) => (raeume.length ? raeume.every((id) => imBereich(k, { ...ort, raumId: id, geschossId: String(sicht.raum?.[id]?.werte.geschoss ?? '') })) : imBereich(k, ort)));
       if (m) (je.get(m.id) ?? je.set(m.id, []).get(m.id)!).push(l); else frei.push(l); }
     return { je, frei }; });
   const freieLeistungen = createMemo(() => [...ohneMassnahme().frei].sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de', { numeric: true })));

@@ -13,8 +13,7 @@ import { aufbautenAusPlan, type AusBaukasten, type Schicht } from './gebaeudemod
 import type { Werte } from '../kern/modell';
 import { codeAusText, kombis } from '../module/kataloge/allplan';
 import { ohneRaumLesen } from '../module/gebaeudemodell/grundriss';
-import { RAUMBUCH } from '../module/gebaeudemodell/raumbuch';
-import { GW } from '../module/gebaeudewissen/generator';
+import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { MIT_GIBT_ES, alsWert } from '../module/gebaeudewissen/eingabe';
 import { GIBT_ES } from '../module/gebaeudewissen/aussagen';
 import { alleCodes, ausVorlage, optionText, vorlageLesen } from '../module/gebaeudemodell/baukasten';
@@ -231,7 +230,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       const imPlan = new Set(d.bauteile.map((b) => b.kennung)), weg = new Set(liste.filter((b) => b.objekt === 'bauteil' && b.art === 'loeschen').map((b) => b.objektId));
       for (const x of vorher) {
         const k = String(x.kennung ?? '');
-        if (x.geloescht || x.zustand !== 'bestand' || imPlan.has(k) || weg.has(String(x.id)) || k.startsWith(GW) || k.startsWith(RAUMBUCH)) continue;
+        if (x.geloescht || x.zustand !== 'bestand' || imPlan.has(k) || weg.has(String(x.id)) || istGefuehrt(k)) continue;
         sagGibtEs('bauteil', String(x.id), 'nein'); abbruch++;
       }
     }

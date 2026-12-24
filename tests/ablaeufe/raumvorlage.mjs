@@ -51,5 +51,21 @@ await a.getByRole('tab', { name: 'Bauteile', exact: true }).click(); await a.wai
   await karte.locator('.ek-hin').filter({ hasText: 'Dusche A' }).click(); await a.waitForTimeout(900);
   const t2 = (await a.locator('.eigenschaftskarte').innerText()).replace(/\s+/g, ' ');
   ok(/^Dusche A · /.test(t2) && /Wirkt auf Raumbuch: Böden: Bodenbelag Nassraum · Feinsteinzeug/.test(t2), 'ein Klick führt zum Raum; dort steht, worauf seine Fläche wirkt · ' + t2.slice(0, 260)); }
+// Bodenaufbau (24.12.2026): In Dusche A liegt heute die übliche Fliese auf demselben Estrich. Der Vergleich Schicht für Schicht: Der Estrich bleibt, die Fliese geht
+// (Rückbau aus der Vorlage „Rückbau Bodenaufbau“), Abdichtung und neue Fliese kommen – als Leistungen am Raum; Dusche B hat denselben neuen Boden ohne Bestand
+{ let o = await snap(); const hier = (l) => l.filter((x) => !x.geloescht && x.werte.version === v), A = hier(o.raum).find((x) => x.werte.name === 'Dusche A'), C = hier(o.raum).find((x) => x.werte.name === 'Dusche C');
+  const r2 = await bef([neu('angabe', crypto.randomUUID(), { traeger: A.id, traeger_art: 'raum', eigenschaft: 'gibt_es', wort: 'ja', zustand: 'bestand', beleg }),
+    neu('beziehung', crypto.randomUUID(), { von: A.id, von_art: 'raum', art: 'hat_aufbau', nach: C.werte.boden, nach_art: 'aufbau', rolle: 'boden', zustand: 'bestand', beleg })], crypto.randomUUID());
+  await a.waitForTimeout(1200); o = await snap();
+  const l = hier(o.leistung), schichten = (x) => hier(o.aufbau_schicht).filter((y) => y.werte.aufbau === x?.werte.aufbau).sort((x1, x2) => x1.werte.reihe - x2.werte.reihe).map((y) => y.werte), rb = l.find((x) => x.werte.art === 'rueckbau'), her = l.filter((x) => x.werte.art === 'herstellen');
+  ok(r2.every((e) => !e.fehler) && l.length === 3 && rb?.werte.menge === 4 && her.map((x) => x.werte.menge).sort().join() === '4,5', 'drei Leistungen: Rückbau 4 m², Herstellen 4 m² (Dusche A) und 5 m² (Dusche B, ganz neu) · ' + l.map((x) => x.werte.name).join(' | ') + (r2.find((e) => e.fehler)?.fehler ?? ''));
+  const t1 = schichten(rb), t2 = schichten(her.find((x) => x.werte.menge === 4));
+  ok(t1.length === 1 && /^Rückbau: Bodenfliesen 30 × 30 cm.*Fliesenbelag mit Mörtelbett/.test(t1[0].material) && /084\.03\.002\.02001/.test(t1[0].teile), 'Rückbau nur der Fliese, mit ihrer Position · ' + t1.map((x) => x.material + ' ' + x.teile).join(' | '));
+  ok(t2.length === 2 && /^Abdichtung: /.test(t2[0].material) && /^Belag: Feinsteinzeug/.test(t2[1].material), 'Herstellen: Abdichtung und Belag, der Estrich bleibt · ' + t2.map((x) => x.material).join(' | '));
+  await a.getByRole('tab', { name: 'Nach Raum', exact: true }).click(); await a.waitForTimeout(800);
+  const reg = a.getByRole('region', { name: 'Raum Dusche A' }), t = (await reg.innerText()).replace(/\s+/g, ' ');
+  ok(/Leistungen · was dafür zu tun ist/i.test(t) && /Boden Zurückbauen 4 m² ?A Bodenbelag Nassraum /.test(t) && /Boden Herstellen 4 m² ?A Bodenbelag Nassraum · Feinsteinzeug/.test(t), '„Nach Raum“ zeigt die Leistungen des Raums · ' + t.slice(0, 420));
+  await reg.getByRole('button', { name: /zurückbauen/ }).click(); await a.waitForTimeout(500);
+  ok(/Rechenweg/.test(await a.locator('.platz-rechts').innerText()), 'ein Klick öffnet die Karte der Leistung'); await a.screenshot({ path: '/tmp/pruef/raumleistung.png' }); }
 ok(!(await a.getByText(/Nicht gespeichert/).count()) && fehler.length === 0, 'nichts abgelehnt, keine Fehler in der Seite' + (fehler.length ? ': ' + fehler[0] : ''));
 await br.close();

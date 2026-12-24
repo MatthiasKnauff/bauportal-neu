@@ -175,7 +175,9 @@ export const leistung: ObjektModell = {
     { name: 'kostengruppe', titel: 'Kostengruppe', art: 'verweis', ziel: 'kostengruppe', inListe: true, breite: 180, gruppe: 'Leistung' },
     // woher die Menge kommt (Plan-Dokument: „Menge mit Quelle und Rechenweg“)
     { name: 'bauteil', titel: 'Menge aus Bauteil', art: 'verweis', ziel: 'bauteil', gruppe: 'Herkunft der Menge' },
-    { name: 'rechenweg', titel: 'Rechenweg', art: 'text', gruppe: 'Herkunft der Menge' },
+    { name: 'rechenweg', titel: 'Rechenweg', art: 'text', gruppe: 'Herkunft der Menge', grenze: 1000 },
+    // dieselbe Arbeit in mehreren Räumen (Böden zurückbauen in Flur und Bad) ist eine Leistung: die Räume, aus denen ihre Menge kommt
+    { name: 'raeume', titel: 'Menge aus Räumen', art: 'mehrfach', ziel: 'raum', gruppe: 'Herkunft der Menge' },
     // an welchem Teil der Hülle die Leistung anfällt (Gerüst und Fensterbänke: Außenwände) – danach findet sie den Bereich einer Maßnahme
     { name: 'teil', titel: 'Teil der Hülle', art: 'auswahl', optionen: [{ wert: '', titel: '–' }, ...HUELLE_TEILE.filter((o) => o.wert !== 'gebaeude')], verborgen: true },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Leistung' },

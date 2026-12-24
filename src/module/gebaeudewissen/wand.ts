@@ -7,7 +7,7 @@
 // Reine Rechnung ohne Datenbank und ohne KI.
 import { uWert, type Schicht, type Stoff } from '../waermeschutz/physik';
 import { optionText, standardWahl, type Teil as Position, type VorlageDaten } from '../gebaeudemodell/baukasten';
-import { rueckbauAus, vergleicheLagen, type Bauteilvergleich } from './vergleich';
+import { rueckbauJeLage, vergleicheLagen, type Bauteilvergleich } from './vergleich';
 import { geltung, NUR_WENN, schwaechster, type Aussage, type Stufe, type Wert } from './aussagen';
 import { bestandEigenschaften, komma, wandUrsprung, type Bestandsbibliothek, type Wandlage } from './bestand';
 import { fensterRegeln, type Fenstertausch } from './fenster';
@@ -127,14 +127,12 @@ function physik(k: Katalog, lagen: Wandlage[]): Schicht[] | null {
 /** Rückbau der Schichten, die gehen: jede über ihre Schichtart mit der Variante der Rückbau-Vorlage (Abbruch, Entsorgung, Analytik wie
  *  im Katalog üblich). Was der Abbruch einer Schicht mit abdeckt – ein WDVS seinen Putz –, zählt nicht noch einmal. Schichten, für die
  *  die Vorlage nicht zuständig ist, bleiben ohne Rückbau. null: zuständig, aber keine Variante fasst Material oder Dicke. */
-function rueckbauJeLage(k: Katalog, weg: Wandlage[]): { lage: Wandlage; variante: string; teile: Position[] }[] | null {
-  const funde = weg.filter((l) => l.art && !l.hohl).map((l) => ({ l, r: rueckbauAus(k.vorlagen.rueckbauFassade, { art: l.art!, ...(l.material ? { material: l.material } : {}), ...(l.d != null ? { mass: Math.round(l.d * 1000) / 10 } : {}) }) }));
-  for (const f of funde) if (f.r === null) k.luecke?.(`Rückbau „${f.l.text}“: Der Katalog hat dafür keine Variante`);
-  if (funde.some((f) => f.r === null)) return null;
-  const mit = new Set(funde.flatMap((f) => f.r?.deckt.slice(1) ?? []));
-  return funde.filter((f) => f.r && !mit.has(f.l.art!)).map((f) => ({ lage: f.l, variante: f.r!.variante, teile: f.r!.teile }));
+function rueckbauWand(k: Katalog, weg: Wandlage[]): { lage: Wandlage; variante: string; teile: Position[] }[] | null {
+  const r = rueckbauJeLage([k.vorlagen.rueckbauFassade], weg);
+  for (const l of r.ohneVariante) k.luecke?.(`Rückbau „${l.text}“: Der Katalog hat dafür keine Variante`);
+  return r.ohneVariante.length ? null : r.teile;
 }
-const rueckbauDerLagen = (k: Katalog, weg: Wandlage[]): Position[] | null => rueckbauJeLage(k, weg)?.flatMap((x) => x.teile) ?? null;
+const rueckbauDerLagen = (k: Katalog, weg: Wandlage[]): Position[] | null => rueckbauWand(k, weg)?.flatMap((x) => x.teile) ?? null;
 /** Die Schichten des Bestands, die nach dem Vergleich nicht bleiben: Sie werden zurückgebaut. */
 const lagenDieGehen = (vgl: Bauteilvergleich, bestand: Wandlage[]): Wandlage[] => vgl.schichten.filter((x) => x.aenderung === 'entfaellt' || x.aenderung === 'ersetzt' || x.aenderung === 'erneuert').flatMap((x) => bestand.filter((l) => l.id === x.id));
 
@@ -466,7 +464,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     if (typeof amtlich === 'number') t.uAmtlich = amtlich;
     const lagen = netz.lies(`${huelle.id}.lagen`) as Wandlage[] | undefined, ziel = netz.lies(`${huelle.id}.lagen_ziel`) as Wandlage[] | undefined;
     if (!lagen || !ziel || !vergleich) return;
-    t.bild = { lagen, ziel, rueckbau: (vergleich.bauteil === 'bleibt' ? [] : rueckbauJeLage(k, lagenDieGehen(vergleich, lagen)) ?? []).map((x) => ({ lage: x.lage.id, text: x.lage.text, variante: x.variante, teile: x.teile })),
+    t.bild = { lagen, ziel, rueckbau: (vergleich.bauteil === 'bleibt' ? [] : rueckbauWand(k, lagenDieGehen(vergleich, lagen)) ?? []).map((x) => ({ lage: x.lage.id, text: x.lage.text, variante: x.variante, teile: x.teile })),
       waende: bereich.elemente.map((e) => ({ element: e.id, flaeche: Number(netz.lies(`${e.id}.flaeche`)), brutto: Number(netz.lies(`${e.id}.brutto`)) })) };
   };
   // was im Netz feststeht: die festgestellten Werte und – bis gewählt ist – die erste Möglichkeit jeder offenen Entscheidung

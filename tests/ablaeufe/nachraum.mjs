@@ -43,7 +43,7 @@ const zeilen = async () => (await raum.locator('tr.nr-zeile').allInnerTexts()).m
 await a.getByRole('radio', { name: 'Geplant' }).click(); await a.waitForTimeout(300);
 { const t = await zeilen();
   ok(/2\. OG · 4,8 m² · Höhe 2,6 m/.test(await raum.locator('.nr-kopf').innerText()), 'Kopf des Raums: Geschoss, Fläche, Höhe – ' + (await raum.locator('.nr-kopf').innerText()).replace(/\s+/g, ' '));
-  ok(t.length === 3 && /^Boden neu 4,8 m² ?A Fliese auf Abdichtung, Zementestrich ?A$/.test(t[0]) && /^Boden, bisher entfällt 4,8 m² ?A Fliese im Mörtelbett ?A$/.test(t[1]) && /^Decke bleibt 4,8 m² ?A Putz, Anstrich ?A$/.test(t[2]), 'Geplant: Boden neu, Boden bisher entfällt, Decke bleibt – mit Menge und Belegstufe · ' + t.join(' | ')); }
+  ok(t.length === 5 && /^Boden Herstellen 4,8 m² ?A Fliese auf Abdichtung, Zementestrich$/.test(t[3]) && /^Boden Zurückbauen 4,8 m² ?A Fliese im Mörtelbett$/.test(t[4]) && /^Boden neu 4,8 m² ?A Fliese auf Abdichtung, Zementestrich ?A$/.test(t[0]) && /^Boden, bisher entfällt 4,8 m² ?A Fliese im Mörtelbett ?A$/.test(t[1]) && /^Decke bleibt 4,8 m² ?A Putz, Anstrich ?A$/.test(t[2]), 'Geplant: Boden neu, Boden bisher entfällt, Decke bleibt – mit Menge und Belegstufe; darunter Herstellen und Zurückbauen · ' + t.join(' | ')); }
 // 1b) die Sammelzeilen des Raumbuchs kennen den Zustand (Entscheidung 23.12.2026): alter Boden = Abbruch, neuer Boden = neu, Decke = Bestand
 { const rb = (await snap()).bauteil.filter((x) => !x.geloescht && x.werte.version === v && String(x.werte.kennung ?? '').startsWith('raumbuch:')).map((x) => [x.werte.kennung, x.werte.zustand, x.werte.menge]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   ok(JSON.stringify(rb) === JSON.stringify([[`raumbuch:boden:${alt}:abbruch`, 'abbruch', 4.8], [`raumbuch:boden:${neu}`, '', 4.8], [`raumbuch:decke:${putz}:bestand`, 'bestand', 4.8]].sort((a, b) => String(a[0]).localeCompare(String(b[0])))),
@@ -107,7 +107,7 @@ await a.locator('.menueleiste').getByRole('button', { name: 'Hinzufügen', exact
   ok(/Böden, Decken, 1 Stückteil/.test(await f.innerText()), 'Vorschau: Böden, Decken, 1 Stückteil – ' + (await f.innerText()).replace(/\s+/g, ' ').slice(0, 200));
   await f.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(1500);
   const t = (await zwei.locator('tr.nr-zeile').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
-  ok(t.length === 3 && /^Boden neu 3,9 m² ?A Fliese auf Abdichtung, Zementestrich ?A$/.test(t[0]) && /^Decke /.test(t[1]) && /^Waschtisch komplett.* neu 1 St/.test(t[2]), 'Bad 2 wie Bad: neuer Boden, Decke, Waschtisch · ' + t.join(' | '));
+  ok(t.length === 4 && /^Boden Herstellen 3,9 m²/.test(t[3]) && /^Boden neu 3,9 m² ?A Fliese auf Abdichtung, Zementestrich ?A$/.test(t[0]) && /^Decke /.test(t[1]) && /^Waschtisch komplett.* neu 1 St/.test(t[2]), 'Bad 2 wie Bad: neuer Boden, Decke, Waschtisch · ' + t.join(' | '));
   const o = await snap(); ok(o.bauteil.filter((x) => !x.geloescht && /^Waschtisch komplett/.test(x.werte.name)).length === 2, 'der Waschtisch ist ein eigenes Bauteil im zweiten Bad'); }
 // 5) im Bestand gibt es den neuen Waschtisch nicht
 await a.getByRole('radio', { name: 'Bestand heute' }).click(); await a.waitForTimeout(300);

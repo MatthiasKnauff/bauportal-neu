@@ -5,7 +5,7 @@ import { technikArt } from '../gebaeudemodell/beipackzettel';
 import { RAUMFLAECHEN, RAUMTEILE, type RaumTeile } from '../gebaeudemodell/raumbuch';
 import { ERBT_VON, geltung, type Aussage, type Zustand } from './aussagen';
 
-const TEIL_TITEL: Record<string, string> = { boden: 'Boden', wand: 'Wände', wand_rest: 'Wände, übrige', decke: 'Decke' };
+export const TEIL_TITEL: Record<string, string> = { boden: 'Boden', wand: 'Wände', wand_rest: 'Wände, übrige', decke: 'Decke' };
 export type Im = 'bleibt' | 'neu' | 'entfällt';
 export interface Flaeche { teil: string; titel: string; im: Im; aufbau: string; beleg: string | undefined }
 

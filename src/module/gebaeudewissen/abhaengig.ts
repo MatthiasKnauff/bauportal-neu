@@ -3,8 +3,9 @@
 // Zeilen abgelesen, die ohnehin dastehen – Räume und Raumbuch, Bauteile und Leistungen, Aufbauten und Wärmeschutz –, mit denselben
 // Rechnungen, die sie führen. Hier steht keine zweite Liste von Abhängigkeiten. Reine Rechnung für die Eigenschaftskarte und die Tests.
 import type { Werte } from '../../kern/modell';
-import { RAUMBUCH, RAUMFLAECHEN, mengeAus, raumbuchBauteile, type RaumTeile } from '../gebaeudemodell/raumbuch';
-import { GW, folgtLesen } from './generator';
+import { RAUMBUCH, RAUMFLAECHEN, mengeAus, raumFlaeche, raumbuchBauteile, type RaumTeile } from '../gebaeudemodell/raumbuch';
+import { GW, istGefuehrt } from './gefuehrt';
+import { folgtLesen } from './generator';
 import { NAME, wertText } from './namen';
 
 export interface Teil { id: string; werte: Werte; beleg?: Record<string, string> }
@@ -30,6 +31,13 @@ export function folgtAus(objekt: string, z: Teil, feld: string, m: Modellsicht):
         : { text: raumName(r), belege: [g ? gilt ?? null : r?.beleg?.[teil] ?? null], ziel: { objekt: 'raum', id, feld: teil } };
     });
   }
+  // eine Leistung an Raumflächen: die Räume, aus denen ihre Menge kommt
+  if (objekt === 'leistung' && kennung.startsWith(RAUMBUCH) && feld === 'menge') { const teil = kennung.slice(RAUMBUCH.length).split(':')[0]!;
+    return String(z.werte.raeume ?? '').split(',').flatMap((id) => { const r = m.alle('raum').find((x) => x.id === id), f = r && raumFlaeche(r.werte, teil), felder = mengeAus(r?.werte ?? {}, teil);
+      return r ? [{ text: `${raumName(r)} · ${f == null ? 'Maß fehlt' : `${zahl(f)} m²`}`, belege: felder.map((x) => r.beleg?.[x] ?? null), ziel: { objekt: 'raum', id, feld: felder[0] } }] : []; }); }
+  // … am Bauteil: Rückbau und Herstellen haben seine Menge
+  if (objekt === 'leistung' && istGefuehrt(kennung) && feld === 'menge') { const b = m.alle('bauteil').find((x) => x.id === z.werte.bauteil);
+    return b ? [{ text: `${name(b)}${b.werte.menge != null ? ` · ${zahl(b.werte.menge)}` : ''}`, belege: [b.beleg?.menge ?? null], ziel: { objekt: 'bauteil', id: b.id, feld: 'menge' } }] : []; }
   const aufbau = objekt === 'aufbau' && (feld === 'name' || feld === 'u_wert') ? z : objekt === 'bauteil' && feld === 'aufbau' ? m.alle('aufbau').find((a) => a.id === z.werte.aufbau) : undefined;
   if (kennung.startsWith(GW) && aufbau) return folgtLesen(aufbau.werte.folgt).map((x) => ({ text: `${NAME[x.eigenschaft] ?? x.eigenschaft}: ${wertText(x.eigenschaft, x.wert)}`, belege: [x.beleg] }));
   if (objekt === 'bauteil' && kennung.startsWith(GW) && feld === 'menge') {
@@ -47,7 +55,9 @@ export function wirktAuf(objekt: string, z: Teil, feld: string, m: Modellsicht):
   if (objekt === 'raum') {
     // die Sammelzeilen, zu denen der Raum über dieses Feld beiträgt – gerechnet mit diesem einen Raum
     const zeilen = raumbuch(m, [z]).filter((x) => { const teil = x.kennung.slice(RAUMBUCH.length).split(':')[0]!; return feld === teil || mengeAus(z.werte, teil).includes(feld); });
-    return zeilen.flatMap((x) => { const b = m.alle('bauteil').find((y) => y.werte.kennung === x.kennung); return b ? [{ text: `Raumbuch: ${name(b)}`, ziel: { objekt: 'bauteil', id: b.id, feld: RAUMFLAECHEN.some((t) => t.teil === feld) ? 'aufbau' : 'menge' } }] : []; });
+    // … und was in diesem Raum zu tun ist: Rückbau und Herstellen rechnen mit denselben Maßen
+    const tun = zeilen.length ? m.alle('leistung').filter((l) => String(l.werte.kennung ?? '').startsWith(RAUMBUCH) && String(l.werte.raeume ?? '').split(',').includes(z.id) && zeilen.some((x) => x.kennung.split(':')[1] === String(l.werte.kennung).split(':')[1])) : [];
+    return [...zeilen.flatMap((x) => { const b = m.alle('bauteil').find((y) => y.werte.kennung === x.kennung); return b ? [{ text: `Raumbuch: ${name(b)}`, ziel: { objekt: 'bauteil', id: b.id, feld: RAUMFLAECHEN.some((t) => t.teil === feld) ? 'aufbau' : 'menge' } }] : []; }), ...tun.map((l) => ({ text: `Leistung: ${name(l)}` }))];
   }
   if (objekt === 'bauteil') {
     const leistungen = MASSE.includes(feld) ? m.alle('leistung').filter((l) => l.werte.bauteil === z.id) : [];

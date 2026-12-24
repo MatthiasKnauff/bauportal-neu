@@ -7,8 +7,7 @@
 import type { Vorlage, Zeile } from '../../kern/befehl';
 import type { Feld, ObjektModell, Wert, Werte } from '../../kern/modell';
 import { GIBT_ES, gibtEsFuer, type Zustand } from './aussagen';
-import { GW } from './generator';
-import { RAUMBUCH } from '../gebaeudemodell/raumbuch';
+import { istGefuehrt } from './gefuehrt';
 
 /** Was die Übersetzung vom Bestand wissen muss. */
 export interface Bestand {
@@ -35,7 +34,7 @@ export function istEingabe(m: ObjektModell | undefined, v: Vorlage, da: Zeile | 
   if (!m || v.herkunft || v.beleg || (v.art !== 'anlegen' && v.art !== 'aendern')) return false;
   if (!aussageFelder(m, v.werte).length && !(v.art === 'anlegen' && MIT_GIBT_ES.has(m.name) && !v.werte?.ursprung)) return false;
   const kennung = String((v.art === 'anlegen' ? v.werte?.kennung : da?.werte.kennung) ?? '');
-  return !kennung.startsWith(GW) && !kennung.startsWith(RAUMBUCH);
+  return !istGefuehrt(kennung);
 }
 const leer = (w: Wert | undefined) => w === null || w === undefined || w === '';
 /** Werte von früher (Altbestand, Entscheidung 43): die errechneten Felder eines Bausteins, in denen ein Wert von Hand steht, zu dem es noch
@@ -43,7 +42,7 @@ const leer = (w: Wert | undefined) => w === null || w === undefined || w === '';
  *  Zeilen, die das Programm führt, und Arbeitsstände im Wärmeschutz zählen nicht. */
 export function werteVonFrueher(m: ObjektModell, z: Zeile): Werte | null {
   const kennung = String(z.werte.kennung ?? '');
-  if (z.geloescht || kennung.startsWith(GW) || kennung.startsWith(RAUMBUCH) || z.werte.ursprung) return null;
+  if (z.geloescht || istGefuehrt(kennung) || z.werte.ursprung) return null;
   const aus: Werte = {};
   for (const f of m.felder) { const w = z.werte[f.name];
     // „gibt es“ ist zu einem Baustein von früher noch nicht gesagt: Das Feld „Zustand“ geht mit, auch leer (zählt als neu) – so wird es für den

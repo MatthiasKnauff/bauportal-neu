@@ -35,6 +35,8 @@ export interface Rueckbaulage { art: Schichtart; material?: string; mass?: numbe
 export interface Rueckbau {
   /** Abbruch, Entsorgung und Analyse – Positionen mit Menge je Einheit des Bauteils. */
   teile: Teil[];
+  /** … davon, was für den ganzen Rückbau nach dieser Vorlage einmal anfällt (der Container für den Bauschutt), gleich wie viele Schichten gehen. */
+  gemeinsam: Teil[];
   /** Schichtarten, die der Abbruch abdeckt – die Lage selbst zuerst; die übrigen brauchen keinen eigenen Rückbau. */
   deckt: string[];
   variante: string;
@@ -53,7 +55,7 @@ export function rueckbauAus(v: VorlageDaten, lage: Rueckbaulage, verdacht: strin
   const kennt = abbruch.some((o) => o.material === lage.material);
   const ab = abbruch.filter((o) => erlaubt(o) && fasst(o) && (!lage.material || !kennt || o.material === lage.material)).sort(kleinste)[0];
   if (!ab) return null;
-  const teile: Teil[] = [...v.fest, ...ab.teile];
+  const teile: Teil[] = [...v.fest, ...ab.teile], gemeinsam: Teil[] = [...v.fest];
   for (const s of v.schichten) {
     if (s.optionen.some((o) => o.deckt)) continue;   // Abbruch-Schichten: Es zählt nur die gewählte Variante
     const frei = s.optionen.filter((o) => erlaubt(o) && fasst(o));
@@ -61,8 +63,22 @@ export function rueckbauAus(v: VorlageDaten, lage: Rueckbaulage, verdacht: strin
       ?? frei.find((o) => !o.material && o.schadstoff) ?? frei.find((o) => !o.material && o.std) ?? frei.find((o) => !o.material);
     if (!wahl) return null;   // die Vorlage hat für dieses Material keine Entsorgung
     teile.push(...wahl.teile);
+    if (!wahl.material) gemeinsam.push(...wahl.teile);
   }
-  return { teile, deckt: ab.deckt!, variante: optionText(ab) };
+  return { teile, gemeinsam, deckt: ab.deckt!, variante: optionText(ab) };
+}
+
+/** Der Rückbau mehrerer Lagen eines Bauteils aus den Vorlagen, die dafür zuständig sind – was der Abbruch einer Lage mit abdeckt (der Estrich seine
+ *  Dämmschicht), hat keinen eigenen. `ohneVariante`: Eine Vorlage ist zuständig, aber keine Variante fasst Material oder Dicke; `ohneVorlage`: Für
+ *  diese Schichtart ist keine zuständig. */
+export function rueckbauJeLage<L extends Lage & { d?: number }>(vorlagen: VorlageDaten[], weg: L[]): { teile: { lage: L; variante: string; teile: Teil[]; deckt: string[] }[]; ohneVariante: L[]; ohneVorlage: L[] } {
+  const suche = (l: L): { v: VorlageDaten; r: Rueckbau | null } | undefined => { if (l.art) for (const v of vorlagen) { const r = rueckbauAus(v, { art: l.art, ...(l.material ? { material: l.material } : {}), ...(l.d != null ? { mass: Math.round(l.d * 1000) / 10 } : {}) }); if (r !== undefined) return { v, r }; } return undefined; };
+  const funde = weg.filter((l) => !l.hohl).map((l) => ({ l, f: suche(l) })), mit = new Set(funde.flatMap((x) => x.f?.r?.deckt.slice(1) ?? [])), eigen = funde.filter((x, i) => (!x.l.art || !mit.has(x.l.art))
+    && !funde.slice(0, i).some((y) => y.f?.r && y.f.v === x.f?.v && y.f.r.variante === x.f.r?.variante));   // zwei Lagen derselben Bekleidung (Schale und Platten) gehen in einem Arbeitsgang
+  const schon = new Set<VorlageDaten>();
+  const teile = eigen.flatMap(({ l, f }) => { if (!f?.r) return []; const zweite = schon.has(f.v); schon.add(f.v);
+    return [{ lage: l, variante: f.r.variante, teile: zweite ? f.r.teile.filter((t) => !f.r!.gemeinsam.includes(t)) : f.r.teile, deckt: f.r.deckt }]; });
+  return { teile, ohneVariante: eigen.filter((x) => x.f && !x.f.r).map((x) => x.l), ohneVorlage: eigen.filter((x) => !x.f).map((x) => x.l) };
 }
 
 export type Aenderung = 'bleibt' | 'neu' | 'ersetzt' | 'entfaellt' | 'erneuert';

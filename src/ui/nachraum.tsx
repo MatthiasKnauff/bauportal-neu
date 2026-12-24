@@ -7,9 +7,11 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
-import { flaechenVon, type Im } from '../module/gebaeudewissen/raumansicht';
+import { TEIL_TITEL, flaechenVon, type Im } from '../module/gebaeudewissen/raumansicht';
+import { raumleistungLesen } from '../module/gebaeudewissen/raumvergleich';
 import { TECHNIK_ARTEN } from '../module/gebaeudemodell/beipackzettel';
 import { mengeAus, raumFlaeche } from '../module/gebaeudemodell/raumbuch';
+import { LEISTUNGSARTEN } from '../module/gebaeudemodell/wissenmodell';
 import { schwaechster, type Stufe } from '../module/gebaeudewissen/aussagen';
 import type { Mitte } from './baukasten/anpassung';
 import { Klappe } from './baukasten/baum';
@@ -30,6 +32,9 @@ function schwaechstesFeld(raum: Zeile, felder: string[]): { feld: string; beleg:
   return beleg ? { feld: felder[ids.indexOf(beleg)]!, beleg } : null;
 }
 const imKlasse = (im: Im) => `im-zustand ${im === 'neu' ? 'neu' : im === 'entfällt' ? 'weg' : ''}`;
+
+/** Die Räume, in denen eine Leistung anfällt: der eine, zu dem sie gehört – oder alle, aus denen ihre Menge kommt. */
+export const leistungsRaeume = (l: Zeile): string[] => [...new Set([String(l.werte.raum ?? ''), ...String(l.werte.raeume ?? '').split(',')])].filter(Boolean);
 
 export function NachRaum(p: Mitte) {
   const [zu, setZu] = createSignal<Set<string>>(new Set());
@@ -54,6 +59,9 @@ export function NachRaum(p: Mitte) {
         const teile = createMemo(() => lebendeMit('bauteil', 'raum', r.id).filter((b) => imZustand(b.werte.zustand, gewaehlterZustand()) !== null)
           .sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de', { numeric: true })));
         const stueck = () => teile().filter((b) => !istTechnik(b)), technik = () => teile().filter(istTechnik);
+        // was in diesem Raum zu tun ist: von Hand eingetragen – oder aus dem Vergleich von Bestand und Planung; dieselbe Arbeit in mehreren Räumen ist eine Leistung
+        const leistungen = createMemo(() => (['ursprung', 'bestand'].includes(gewaehlterZustand()) ? [] : lebendeMit('leistung', 'version', p.fest().version).filter((l) => leistungsRaeume(l).includes(r.id)))
+          .sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de', { numeric: true })));
         const istZu = () => zu().has(r.id), gewaehlt = () => p.gewaehlt() === r.id;
         const kopf = () => [ortName(r), r.werte.flaeche != null && r.werte.flaeche !== '' ? `${mengeText(r.werte.flaeche)} m²` : '', r.werte.hoehe ? `Höhe ${mengeText(r.werte.hoehe)} m` : ''].filter(Boolean).join(' · ');
         const bauteilZeile = (b: Zeile) => { const im = imZustand(b.werte.zustand, gewaehlterZustand()), aufbau = sicht.aufbau?.[String(b.werte.aufbau ?? '')];
@@ -70,7 +78,7 @@ export function NachRaum(p: Mitte) {
             <span class="still-text">{kopf()}</span>
           </header>
           <Show when={!istZu()}>
-            <Show when={flaechen().length || teile().length} fallback={<p class="still-text nr-nichts">Zu diesem Raum ist im gewählten Zustand noch nichts gesagt.</p>}>
+            <Show when={flaechen().length || teile().length || leistungen().length} fallback={<p class="still-text nr-nichts">Zu diesem Raum ist im gewählten Zustand noch nichts gesagt.</p>}>
               <table class="tabelle nr-tabelle">
                 <colgroup><col /><col style={{ width: '120px' }} /><col style={{ width: '150px' }} /><col style={{ width: '42%' }} /></colgroup>
                 <thead><tr><th scope="col"><span>Was</span></th><th scope="col"><span>Im Zustand</span></th><th scope="col" class="zahl"><span>Menge</span></th><th scope="col"><span>Aufbau / Ausführung</span></th></tr></thead>
@@ -91,6 +99,18 @@ export function NachRaum(p: Mitte) {
                 <Show when={technik().length}><tbody>
                   <tr class="nr-gruppe"><th colspan="4" scope="rowgroup">Technik am Raum <span class="still-text">· Elektro, Sanitär, Heizung, Lüftung</span></th></tr>
                   <For each={technik()}>{bauteilZeile}</For>
+                </tbody></Show>
+                <Show when={leistungen().length}><tbody>
+                  <tr class="nr-gruppe"><th colspan="4" scope="rowgroup">Leistungen <span class="still-text">· was dafür zu tun ist</span></th></tr>
+                  <For each={leistungen()}>{(l) => { const n = leistungsRaeume(l).length, aus = raumleistungLesen(l.werte.kennung), name = (id: unknown) => { const a = sicht.aufbau?.[String(id ?? '')]; return a && !a.geloescht ? String(a.werte.name ?? '') : ''; };
+                    // aus dem Vergleich: „Boden“ und welcher Aufbau geht oder kommt – von Hand: ihr Name und ihre Position
+                    const was = aus ? TEIL_TITEL[aus.teil] ?? '' : String(l.werte.name ?? ''), womit = aus ? name(l.werte.art === 'rueckbau' ? aus.von : aus.nach) : name(l.werte.aufbau);
+                    return <tr class="nr-zeile" classList={{ gewaehlt: gewaehlt() && raumBauteil() === l.id }} onClick={() => waehlen(r, l.id)} title={[l.werte.name, l.werte.rechenweg].filter(Boolean).join('\n')}>
+                      <td><button type="button" class="nr-name" aria-label={String(l.werte.name ?? '')} onClick={(e) => { e.stopPropagation(); waehlen(r, l.id); }}>{was}</button></td>
+                      <td>{LEISTUNGSARTEN.find((o) => o.wert && o.wert === l.werte.art)?.titel ?? ''}</td>
+                      <td class="zahl">{l.werte.menge != null && l.werte.menge !== '' ? `${mengeText(l.werte.menge)} ${EINHEIT[String(l.werte.einheit ?? '')] ?? ''}` : ''}<Belegstufe zeile={l} feld="menge" /></td>
+                      <td>{womit}{n > 1 ? <span class="still-text"> · in {n} Räumen zusammen</span> : ''}</td>
+                    </tr>; }}</For>
                 </tbody></Show>
               </table>
             </Show>

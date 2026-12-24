@@ -3,7 +3,8 @@
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { aufbauPreis } from '../gebaeudemodell/baukasten';
-import { GW } from '../gebaeudewissen/generator';
+import { GW } from '../gebaeudewissen/gefuehrt';
+import { RAUMBUCH } from '../gebaeudemodell/raumbuch';
 import { rund2, jsonAus, zahlOderNull } from '../../kern/werttext';
 
 /** Ziel-Band je Stufe (± %, von – bis): OLG Hamm, Beschluss vom 17.09.2020 – 17 U 75/19 (Kostenschätzung 30–40 %, Kostenberechnung 20–25 %,
@@ -57,11 +58,15 @@ export function modellZeilen(bauteile: E[], aufbauten: Record<string, E | undefi
  *  in der Kosten und Ausschreibung rechnen: Menge, Einheit, Aufbau mit seinen Positionen, Kostengruppe, wie ein Bauteil. Nichts zählt doppelt: Ein Bauteil,
  *  dessen Herstellung als Leistung dasteht, kostet über diese Leistung (dort steht auch die Kostengruppe, Plan-Dokument Punkt 21) – das Bauteil selbst ist
  *  dann nur der körperliche Teil. „Herstellen“ hat die Art seines Bauteils: Ein neues Fenster zählt in den Kosten bei den Öffnungen und geht wie jedes
- *  Fenster über die Fensterliste ins LV (Entscheidung 07.12.2026), nicht noch einmal aus dem Modell. */
+ *  Fenster über die Fensterliste ins LV (Entscheidung 07.12.2026), nicht noch einmal aus dem Modell. Was entfällt (Bauteil im
+ *  Abbruch, Sammelzeile „Abbruch“ des Raumbuchs), trägt den Aufbau, wie er heute ist: Ihn abzureißen steht als Leistung da – sein eigener Preis wäre der des Neubaus.
+ *  Eine Leistung mit Menge 0 („nichts herzustellen“) kostet nichts und kommt nicht ins LV. */
 export function postenAus<Z extends { id: string; werte: Werte }>(bauteile: Z[], leistungen: Z[]): Z[] {
   const hergestellt = new Set(leistungen.filter((l) => l.werte.art === 'herstellen' && l.werte.bauteil).map((l) => String(l.werte.bauteil)));
   const artVon = new Map(bauteile.filter((b) => hergestellt.has(b.id)).map((b) => [b.id, b.werte.art]));
-  return [...bauteile.filter((b) => !hergestellt.has(b.id)), ...leistungen.map((l) => ({ ...l, werte: { ...l.werte, art: (l.werte.art === 'herstellen' && artVon.get(String(l.werte.bauteil))) || 'sonstiges', zustand: l.werte.art === 'rueckbau' ? 'abbruch' : '' } }))];
+  const zurueckgebaut = new Set(leistungen.filter((l) => l.werte.art === 'rueckbau' && l.werte.bauteil).map((l) => String(l.werte.bauteil)));
+  const entfaellt = (b: Z) => b.werte.zustand === 'abbruch' && (zurueckgebaut.has(b.id) || String(b.werte.kennung ?? '').startsWith(RAUMBUCH));
+  return [...bauteile.filter((b) => !hergestellt.has(b.id) && !entfaellt(b)), ...leistungen.filter((l) => l.werte.menge !== 0).map((l) => ({ ...l, werte: { ...l.werte, art: (l.werte.art === 'herstellen' && artVon.get(String(l.werte.bauteil))) || 'sonstiges', zustand: l.werte.art === 'rueckbau' ? 'abbruch' : '' } }))];
 }
 /** Kostenzeilen: Menge und Preis von Hand aus den Ansätzen (Schlüssel = Bauteil), Betrag = Menge × Preis. */
 export const kostenzeilen = (basis: Basiszeile[], ansaetze: Record<string, Ansatz>): Kostenzeile[] => basis.map((z) => {

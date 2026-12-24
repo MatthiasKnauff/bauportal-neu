@@ -9,9 +9,13 @@ import { tabelle } from './db';
 import { ERRECHNETE, belegBefehle, belegeJeFeld } from './darstellung';
 import { feldwert } from '../module/gebaeudewissen/darstellung';
 import { randomUUID } from 'node:crypto';
-import { Ablehnung, einmal, regelAnmelden } from './protokoll';
+import { Ablehnung, einmal, regelAnmelden, type Nacharbeit } from './protokoll';
 import type { Befehl } from '../kern/befehl';
-import { RAUMBUCH, RAUMFLAECHEN, raumbuchBauteile } from '../module/gebaeudemodell/raumbuch';
+import { RAUMBUCH, RAUMFLAECHEN, raumbuchBauteile, wechselVon } from '../module/gebaeudemodell/raumbuch';
+import { teileLesen, vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { ABBRUCH, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
+import { VORLAGEN_ABBRUCH, abbruchVon } from '../module/gebaeudewissen/abbruch';
+import { VORLAGEN_RUECKBAU_RAUM, inFolge, raumleistungen, type Leistungsschicht } from '../module/gebaeudewissen/raumvergleich';
 import { GIBT_ES, belegeAusZeilen, schwaechster, type Stufe } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen } from '../module/gebaeudewissen/darstellung';
 import { abgleich } from '../kern/abgleich';
@@ -49,18 +53,95 @@ export async function raumbuchNachfuehren(c: Pick<PoolClient, 'query'>, version:
   const stufen = new Map(alleIds.length ? (await c.query('select id, stufe from o_beleg where id = any($1) and not geloescht', [alleIds])).rows.map((z: Werte) => [String(z.id), z.stufe as Stufe]) : []);
   const neuId = new Map(anlegen.map((x) => [x.kennung, randomUUID()])), stand = new Map(vorhanden.map((z) => [z.id, belegeJeFeld(z.werte)]));
   const projekt = raeume[0]?.werte.projekt ?? vorhanden[0]?.werte.projekt ?? (await c.query('select projekt from o_version where id = $1', [version])).rows[0]?.projekt ?? null;
+  const zeileId = (kennung: string) => daIds.get(kennung) ?? neuId.get(kennung) ?? null;
+  const l = await raumleistungenNachfuehren(c, version as string, projekt as string | null, raeume, zeileId, stufen);
   return [
+    ...l.vorher,
     ...anlegen.map((x): Befehl => ({ ...kopf, id: randomUUID(), art: 'anlegen', objektId: neuId.get(x.kennung)!, werte: { projekt, version: version as string, kennung: x.kennung, ...x.werte } })),
     ...aendern.map((x): Befehl => ({ ...kopf, id: randomUUID(), art: 'aendern', objektId: x.id, werte: x.werte })),
-    ...soll.flatMap((x) => { const id = daIds.get(x.kennung) ?? neuId.get(x.kennung)!, geaendert = aendern.find((y) => y.id === id)?.werte ?? {};
+    ...soll.flatMap((x) => { const id = zeileId(x.kennung)!, geaendert = aendern.find((y) => y.id === id)?.werte ?? {};
       const an = (feld: 'menge' | 'aufbau') => schwaechster(x.eingaenge[feld], (b) => stufen.get(b));
       // ein geänderter Wert steht zunächst ohne Beleg da (der Befehl darüber trägt keinen)
       return belegBefehle({ ...kopf, objektId: id }, x.werte, { menge: an('menge'), aufbau: an('aufbau') }, (feld) => (feld in geaendert ? null : stand.get(id)?.[feld] ?? null)); }),
+    ...l.leistungen,
     ...loeschen.map((id): Befehl => ({ ...kopf, id: randomUUID(), art: 'loeschen', objektId: id })),
+    ...l.nachher,
   ];
 }
+/** Eine Leistung, wie sie im Gebäudemodell stehen soll: ihre Werte, der schwächste Beleg ihrer Menge, und – wenn sie einen eigenen Aufbau hat – die
+ *  Schichten mit den Positionen, die zu leisten sind (leer: dafür hat der Katalog keine). */
+interface SollLeistung { kennung: string; werte: Werte; beleg: string | null; kg: string; aufbau: string | null; eigen?: { kennung: string; name: string; einheit: string; schichten: Leistungsschicht[] } }
+/** Leistungen mit ihren Aufbauten nachführen (Kennung mit `praefix`). `vorher`: Aufbauten, die sie brauchen; `nachher`: Aufbauten, die niemand mehr braucht. */
+async function leistungenNachfuehren(c: Pick<PoolClient, 'query'>, version: string, projekt: string | null, praefix: string, soll: SollLeistung[]): Promise<{ vorher: Befehl[]; leistungen: Befehl[]; nachher: Befehl[] }> {
+  type Z = Werte & { id: string };
+  const lies = async (tab: string) => (await c.query(`select * from ${tab} where version = $1 and not geloescht and kennung like $2`, [version, praefix + '%'])).rows as Z[], alsZeile = (z: Z) => ({ id: String(z.id), werte: z as Werte });
+  const istLeistungen = await lies('o_leistung');
+  if (!soll.length && !istLeistungen.length) return { vorher: [], leistungen: [], nachher: [] };
+  const istAufbauten = await lies('o_aufbau'), istSchichten = istAufbauten.length ? (await c.query('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht', [istAufbauten.map((a) => a.id)])).rows as Z[] : [];
+  const kg = soll.length ? await kostengruppen(c) : new Map<string, string>();
+  const befehl = (objekt: string, art: Befehl['art'], objektId: string, werte?: Werte): Befehl => ({ objekt, herkunft: 'raumbuch', id: randomUUID(), art, objektId, ...(werte ? { werte } : {}) });
+  const vorher: Befehl[] = [], leistungen: Befehl[] = [], nachher: Befehl[] = [];
+  const eigene = [...new Map(soll.flatMap((x) => (x.eigen ? [[x.eigen.kennung, x.eigen] as const] : []))).values()];   // derselbe Rückbau an mehreren Bauteilen: ein Aufbau
+  const a = abgleich(eigene.map((x) => ({ kennung: x.kennung, werte: { name: x.name, art: 'sonstiges', einheit: x.einheit } as Werte })), istAufbauten.map(alsZeile)), aufbauId = new Map(a.ids);
+  for (const x of a.anlegen) { const id = randomUUID(); aufbauId.set(x.kennung, id); vorher.push(befehl('aufbau', 'anlegen', id, { projekt, version, kennung: x.kennung, ...x.werte })); }
+  for (const x of a.aendern) vorher.push(befehl('aufbau', 'aendern', x.id, x.werte));
+  for (const x of eigene) {
+    const id = aufbauId.get(x.kennung)!, s = abgleich(x.schichten.map((y, i) => ({ kennung: y.stelle, werte: { material: y.text.slice(0, 300), reihe: i + 1, teile: y.teile.length ? JSON.stringify(y.teile) : null } as Werte })), istSchichten.filter((z) => z.aufbau === id).map(alsZeile));
+    for (const y of s.anlegen) vorher.push(befehl('aufbau_schicht', 'anlegen', randomUUID(), { projekt, version, aufbau: id, kennung: y.kennung, ...y.werte }));
+    for (const y of s.aendern) vorher.push(befehl('aufbau_schicht', 'aendern', y.id, y.werte));
+    for (const y of s.loeschen) vorher.push(befehl('aufbau_schicht', 'loeschen', y));
+  }
+  const zeilen = soll.map((x) => ({ kennung: x.kennung, beleg: x.beleg, werte: { ...x.werte, aufbau: x.aufbau ?? (x.eigen ? aufbauId.get(x.eigen.kennung)! : null), kostengruppe: kg.get(x.kg) ?? null } as Werte }));
+  const l = abgleich(zeilen, istLeistungen.map(alsZeile)), leistungId = new Map(l.ids);
+  for (const x of l.anlegen) { const id = randomUUID(); leistungId.set(x.kennung, id); leistungen.push(befehl('leistung', 'anlegen', id, { projekt, version, kennung: x.kennung, ...x.werte })); }
+  for (const x of l.aendern) leistungen.push(befehl('leistung', 'aendern', x.id, x.werte));
+  for (const x of zeilen) { const id = leistungId.get(x.kennung)!, da = istLeistungen.find((z) => z.id === id), neu = l.aendern.find((y) => y.id === id)?.werte ?? {}, jetzt = da ? belegeJeFeld(da) : {};
+    leistungen.push(...belegBefehle({ objekt: 'leistung', herkunft: 'raumbuch', objektId: id }, x.werte, { menge: x.beleg }, (feld) => (feld in neu ? null : jetzt[feld] ?? null))); }
+  for (const id of l.loeschen) leistungen.push(befehl('leistung', 'loeschen', id));
+  for (const id of a.loeschen) nachher.push(...istSchichten.filter((z) => z.aufbau === id).map((z) => befehl('aufbau_schicht', 'loeschen', z.id)), befehl('aufbau', 'loeschen', id));
+  return { vorher, leistungen, nachher };
+}
+const rueckbauVorlagen = async (c: Pick<PoolClient, 'query'>, codes: string[]) => (await c.query("select werte from kern_nachschlag where name = 'bauteilvorlage' and werte->>'code' = any($1::text[]) order by reihe", [codes])).rows.map((r: { werte: Werte }) => ({ ...vorlageLesen(r.werte.aufbau), code: String(r.werte.code) }));
+
+/** Die Leistungen aus dem Vergleich von Bestand und Planung der Raumflächen (raumvergleich.ts): je Wechsel und Maßnahme eine zum Zurückbauen und eine
+ *  zum Herstellen. */
+async function raumleistungenNachfuehren(c: Pick<PoolClient, 'query'>, version: string, projekt: string | null, raeume: Parameters<typeof raumleistungen>[0], zeileId: (kennung: string) => string | null, stufen: Map<string, Stufe>): ReturnType<typeof leistungenNachfuehren> {
+  type Z = Werte & { id: string };
+  const lies = async (sql: string, werte: unknown[]) => (await c.query(sql, werte)).rows as Z[], alsZeile = (z: Z) => ({ id: String(z.id), werte: z as Werte });
+  const wechsel = raeume.flatMap((r) => RAUMFLAECHEN.flatMap((t) => wechselVon(r.werte, r.teile, t.teil) ?? [])), kennungen = (w: typeof wechsel) => [...new Set(w.flatMap((x) => [x.von, x.nach]).filter((x): x is string => !!x))];
+  const ersetzt = kennungen(wechsel.filter((w) => w.von && w.von !== w.nach));
+  if (!ersetzt.length) return leistungenNachfuehren(c, version, projekt, RAUMBUCH, []);
+  // alle Aufbauten der Räume, nicht nur die, die sich ändern: Hat nur einer von mehreren Räumen mit demselben neuen Boden einen Bestand, steht das Herstellen für alle da
+  const aufbauten = new Map((await lies('select id, name, teile from o_aufbau where id = any($1)', [kennungen(wechsel)])).map((z) => [z.id, z]));
+  const schichten = await lies('select id, aufbau, material, dicke, reihe, teile from o_aufbau_schicht where aufbau = any($1) and not geloescht order by reihe, id', [ersetzt]);
+  const massnahmen = inFolge((await lies("select * from o_massnahme where version = $1 and not geloescht and coalesce(nullif(nach, ''), 'ziel') = 'ziel'", [version])).map(alsZeile));
+  const soll = raumleistungen(raeume, (id) => { const a = aufbauten.get(id); return a && { name: String(a.name ?? ''), fest: teileLesen(a.teile), schichten: schichten.filter((s) => s.aufbau === id).map(alsZeile) }; }, await rueckbauVorlagen(c, VORLAGEN_RUECKBAU_RAUM), massnahmen);
+  return leistungenNachfuehren(c, version, projekt, RAUMBUCH, soll.map((x) => ({ kennung: x.kennung, kg: x.kg, beleg: schwaechster(x.belege, (b) => stufen.get(b)), aufbau: x.ganz, ...(x.schichten.length ? { eigen: { kennung: x.kennung, name: x.name, einheit: 'm2', schichten: x.schichten } } : {}),
+    werte: { name: x.name, art: x.art, menge: x.menge, einheit: 'm2', rechenweg: x.rechenweg, bauteil: zeileId(x.an), raeume: x.raeume.join(','), raum: x.raeume.length === 1 ? x.raeume[0]! : null } })));
+}
+/** Was abgebrochen wird, steht mit seinem Rückbau als Leistung da: je Bauteil, das entfällt und das nicht das Programm führt, eine – mit dem Bauteil, aus
+ *  dem die Menge kommt, und den Positionen aus den Rückbau-Vorlagen (abbruch.ts). Wer am Bauteil selbst einen Aufbau aus einer Rückbau-Vorlage gewählt
+ *  hat, hat gesagt, wie abgebrochen wird: Dann rechnet das Bauteil. */
+export async function abbruchNachfuehren(c: Pick<PoolClient, 'query'>, version: string): Promise<Befehl[]> {
+  type Z = Werte & { id: string };
+  const lies = async (sql: string, werte: unknown[]) => (await c.query(sql, werte)).rows as Z[];
+  const alle = (await lies("select * from o_bauteil where version = $1 and not geloescht and zustand = 'abbruch' order by id", [version])).filter((b) => !istGefuehrt(b.kennung));
+  const aufbauten = alle.length ? new Map((await lies('select id, vorlage from o_aufbau where id = any($1)', [alle.map((b) => b.aufbau).filter(Boolean)])).map((a) => [a.id, String(a.vorlage ?? '')])) : new Map<string, string>();
+  const bauteile = alle.filter((b) => !/^39/.test(aufbauten.get(String(b.aufbau ?? '')) ?? ''));
+  const projekt = (bauteile[0]?.projekt ?? null) as string | null;
+  const schichten = bauteile.length ? await lies('select id, aufbau, material, dicke, reihe, teile from o_aufbau_schicht where aufbau = any($1) and not geloescht order by reihe, id', [bauteile.map((b) => b.aufbau).filter(Boolean)]) : [];
+  const vorlagen = bauteile.length ? await rueckbauVorlagen(c, VORLAGEN_ABBRUCH) : [];
+  const l = await leistungenNachfuehren(c, version, projekt, ABBRUCH, bauteile.map((b): SollLeistung => {
+    const eigen = abbruchVon(b, schichten.filter((s) => s.aufbau === b.aufbau).map((s) => ({ id: s.id, werte: s })), vorlagen), einheit = String(b.einheit || 'm2');
+    // derselbe Rückbau an mehreren Bauteilen (zehn gleiche Türen) ist ein Aufbau – im LV eine Position mit der Summe der Mengen
+    const gleich = createHash('sha1').update(JSON.stringify([einheit, eigen])).digest('hex').slice(0, 16);
+    return { kennung: ABBRUCH + b.id, kg: '394', beleg: belegeJeFeld(b).menge ?? null, aufbau: null, eigen: { kennung: ABBRUCH + gleich, name: eigen[0]?.text ?? 'Rückbau', einheit, schichten: eigen },
+      werte: { name: `${String(b.name ?? 'Bauteil')} – zurückbauen`, art: 'rueckbau', menge: b.menge ?? null, einheit, rechenweg: `Menge von „${String(b.name ?? 'Bauteil')}“`, bauteil: b.id, raum: b.raum ?? null } };
+  }));
+  return [...l.vorher, ...l.leistungen, ...l.nachher];
+}
 const RAUM = gebaeudemodell.objekte.find((m) => m.name === 'raum')!;
-const RAUMBUCH_FELDER = ['boden', 'wand', 'wand_rest', 'decke', 'fliesen', 'flaeche', 'hoehe', 'umfang', 'nummer', 'name', 'zustand'];
+const RAUMBUCH_FELDER = ['boden', 'wand', 'wand_rest', 'decke', 'fliesen', 'flaeche', 'hoehe', 'umfang', 'nummer', 'name', 'zustand', 'geschoss', 'zone'];
 
 export function gebaeudemodellRegelnAnmelden(): void {
   // Beleg je Wert: Der Kern trägt nur die Kennung – hier steht, was sie bedeutet. Ein Beleg an einem Wert des Gebäudemodells muss ein Beleg
@@ -109,6 +190,8 @@ export function gebaeudemodellRegelnAnmelden(): void {
       }
     },
   });
+  /** Das Raumbuch einer Version nachführen – einmal, am Ende des Vorgangs. */
+  const nachfuehren = (version: unknown): Nacharbeit => ({ schluessel: 'raumbuch', gegenstand: [String(version)], tun: async (c, versionen) => (await Promise.all(versionen.map((v) => raumbuchNachfuehren(c, v)))).flat() });
   // Raumbuch: ändert sich an einem Raum, was die Bauteile aus dem Raumbuch bestimmt (oder der Name eines Aufbaus), werden sie nachgeführt
   regelAnmelden('raum', 'raumbuch', {
     async nach(c, b, vorher, werte) {
@@ -119,14 +202,26 @@ export function gebaeudemodellRegelnAnmelden(): void {
   // … und wenn an einem Raum gesagt wird, welchen Aufbau Boden, Wand oder Decke in einem Zustand haben (auch ohne dass sich sein Feld ändert:
   // ein Boden im Bestand neben dem geplanten) – einmal am Ende des Vorgangs
   regelAnmelden('beziehung', 'raumbuch', { amEnde: (_b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) };
-    return w.art === 'hat_aufbau' && w.von_art === 'raum' && w.version ? { schluessel: 'raumbuch', gegenstand: [String(w.version)], tun: async (c, versionen) => (await Promise.all(versionen.map((v) => raumbuchNachfuehren(c, v)))).flat() } : null; } });
+    return w.art === 'hat_aufbau' && w.von_art === 'raum' && w.version ? nachfuehren(w.version) : null; } });
   // … und wenn ein Beleg eine andere Stufe bekommt: Dann kann ein anderer der schwächste sein
   regelAnmelden('beleg', 'raumbuch', { amEnde: (b) => (b.art === 'aendern' && 'stufe' in (b.werte ?? {}) ? { schluessel: `raumbuch:beleg:${b.objektId}`, tun: async (c) => {
     const versionen = (await c.query("select distinct version from o_angabe where beleg = $1 and not geloescht and traeger_art = 'raum' union select distinct version from o_beziehung where beleg = $1 and not geloescht and von_art = 'raum'", [b.objektId])).rows as { version: string }[];
     return (await Promise.all(versionen.map((v) => raumbuchNachfuehren(c, v.version)))).flat(); } } : null) });
+  /** Der Rückbau der Bauteile, die entfallen – einmal, am Ende des Vorgangs, wenn an einem solchen Bauteil oder an seinen Schichten etwas anders ist. */
+  const abbruch = (version: unknown): Nacharbeit => ({ schluessel: 'abbruch', gegenstand: [String(version)], tun: async (c, versionen) => (await Promise.all(versionen.map((v) => abbruchNachfuehren(c, v)))).flat() });
+  regelAnmelden('bauteil', 'abbruch', { amEnde: (_b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) };
+    return w.version && (w.zustand === 'abbruch' || vorher?.zustand === 'abbruch') && !istGefuehrt(w.kennung) ? abbruch(w.version) : null; } });
+  regelAnmelden('aufbau_schicht', 'abbruch', { amEnde: (b, vorher, werte) => { const v = werte?.version ?? vorher?.version; return b.herkunft === 'raumbuch' || b.herkunft === 'gebaeudewissen' || !v ? null : abbruch(v); } });
+  // … wenn sich der Bereich einer Maßnahme ändert: Rückbau und Herstellen stehen je Maßnahme getrennt da
+  regelAnmelden('massnahme', 'raumbuch', { amEnde: (b, vorher, werte) => { const v = werte?.version ?? vorher?.version;
+    return !v || (b.art === 'aendern' && !['raeume', 'zonen', 'geschosse', 'huelle', 'nach', 'name'].some((k) => k in (b.werte ?? {}))) ? null : nachfuehren(v); } });
+  // … und wenn sich eine Schicht ändert: Was an einer Raumfläche zurückgebaut wird, folgt aus den Schichten des Aufbaus, der dort liegt
+  regelAnmelden('aufbau_schicht', 'raumbuch', { amEnde: (b, vorher, werte) => { const v = werte?.version ?? vorher?.version;
+    return b.herkunft === 'raumbuch' || b.herkunft === 'gebaeudewissen' || !v ? null : nachfuehren(v); } });
   regelAnmelden('aufbau', 'raumbuch', {
     async nach(c, b, vorher, werte) {
-      if (b.art === 'loeschen' || !werte || !('name' in werte)) return [];
+      // die Aufbauten, die das Raumbuch selbst führt, und ein neuer Aufbau (ihn hat noch kein Raum) stoßen nichts an
+      if (b.art !== 'aendern' || b.herkunft === 'raumbuch' || !werte || !('name' in werte)) return [];
       return raumbuchNachfuehren(c, werte.version ?? vorher?.version);
     },
   });

@@ -29,7 +29,7 @@ import { bauzeit } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { VARIANTEN, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_RUECKBAU, VORLAGE_WDVS, hausAus, katalogAus, positionenAus, positionsnummern } from '../src/module/gebaeudewissen/haus';
 import { durchstich } from '../src/module/gebaeudewissen/wand';
 import { modellZeilen, postenAus } from '../src/module/baukosten/rechnen';
-import { fensterReich, reich, stoff, vorlageFenster, vorlageFensterausbau, vorlageRueckbau, vorlageWdvs } from './wissendaten';
+import { abbruchVorlagen, bodenParkett, bodenTeppich, fensterReich, reich, rueckbauRaum, stoff, vorlageFenster, vorlageFensterausbau, vorlageRueckbau, vorlageWdvs } from './wissendaten';
 import { erinnerungsregelnAnmelden } from '../src/server/erinnerung';
 import { postfachregelnAnmelden } from '../src/server/postfach';
 import { kostengruppeNummer } from '../src/module/gebaeudemodell/beipackzettel';
@@ -5342,6 +5342,70 @@ test('Gebäudewissen: die Felder eines Bausteins werden aus den Aussagen und Bez
     // in der Kopie weiter: eine neue Aussage dort ändert nur dort
     await tun(db, leitung, { ...aussage('menge', 50, ort), werte: { ...aussage('menge', 50, ort).werte, version: v2, gebaeude: (await db.query('select id from o_gebaeude where version = $1', [v2])).rows[0].id, traeger: w2.id as string } });
     assert.deepEqual([(await db.query('select menge from o_bauteil where id = $1', [w2.id])).rows[0].menge, (await lies()).menge], [50, 42.5]);
+  } finally { await weg(); }
+});
+
+test('Bodenaufbau einer Wohnung (24.12.2026): Aus dem Vergleich von Bestand und Planung führt der Server Rückbau und Herstellen je Schicht als Leistungen nach – sie folgen Räumen, Aufbauten und Schichten und gehen, wenn sich nichts mehr ändert', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db);
+    for (const [code, v] of Object.entries({ ...rueckbauRaum, ...abbruchVorlagen })) await db.query("insert into kern_nachschlag (name, schluessel, reihe, pfad, werte, such) values ('bauteilvorlage', $1, 1, '{}', $2, to_tsvector(''))", [code, JSON.stringify({ code, aufbau: JSON.stringify(v) })]);
+    const kg: Record<string, string> = {}; for (const n of ['353', '394']) { kg[n] = randomUUID(); await tun(db, leitung, { objekt: 'kostengruppe', art: 'anlegen', objektId: kg[n], werte: { nummer: n, name: 'KG ' + n } }); }
+    const [p, v, g, eg, t, k, plan, wahl, flur, bad, zimmer] = Array.from({ length: 11 }, () => randomUUID()) as [string, string, string, string, string, string, string, string, string, string, string], z = { projekt: p, version: v };
+    const viele = (b: Partial<Befehl>[]) => vorgangAusfuehren(db, register, leitung, b.map((x) => ({ art: 'anlegen' as const, objektId: randomUUID(), ...x })).map(bef));
+    await viele([{ objekt: 'projekt', objektId: p, werte: { name: 'Wohnung' } }, { objekt: 'version', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Umbau' } }, { objekt: 'gebaeude', objektId: g, werte: { ...z, name: 'Haus' } },
+      { objekt: 'geschoss', objektId: eg, werte: { ...z, gebaeude: g, name: 'EG', ebene: 0 } }, { objekt: 'beleg', objektId: plan, werte: { projekt: p, quelle: 'Bestandsplan', methode: 'plan', stufe: 'B' } }, { objekt: 'beleg', objektId: wahl, werte: { projekt: p, quelle: 'Entwurf', methode: 'entscheidung', stufe: 'B' } },
+      { objekt: 'aufbau', objektId: t, werte: { ...z, name: 'Teppich auf Estrich' } }, { objekt: 'aufbau', objektId: k, werte: { ...z, name: 'Parkett auf Estrich' } },
+      ...bodenTeppich.map((w, i) => ({ objekt: 'aufbau_schicht', werte: { ...z, aufbau: t, reihe: i + 1, ...w } })), ...bodenParkett.map((w, i) => ({ objekt: 'aufbau_schicht', werte: { ...z, aufbau: k, reihe: i + 1, ...w } }))]);
+    const raum = (id: string, name: string, flaeche: number, da: boolean): Partial<Befehl>[] => [{ objekt: 'raum', objektId: id, werte: { ...z, geschoss: eg, name, flaeche }, beleg: plan },
+      ...(da ? [{ objekt: 'angabe', werte: { ...z, traeger: id, traeger_art: 'raum', eigenschaft: 'gibt_es', wort: 'ja', zustand: 'bestand', beleg: plan } }] : [])];
+    const boden = (r: string, aufbau: string, zustand: string, id = randomUUID()): Partial<Befehl> => ({ objekt: 'beziehung', objektId: id, werte: { ...z, von: r, von_art: 'raum', art: 'hat_aufbau', nach: aufbau, nach_art: 'aufbau', rolle: 'boden', zustand, beleg: zustand === 'bestand' ? plan : wahl } });
+    const geplant = randomUUID();
+    await viele([...raum(flur, 'Flur', 8, true), ...raum(bad, 'Zimmer 1', 12.5, true), ...raum(zimmer, 'Anbau', 10, false), boden(flur, t, 'bestand'), boden(bad, t, 'bestand'), boden(zimmer, k, 'ziel')]);
+    type Z = Record<string, unknown> & { id: string };
+    const lies = async () => ({ l: (await db.query("select * from o_leistung where version = $1 and not geloescht order by kennung", [v])).rows as Z[], a: (await db.query("select * from o_aufbau where version = $1 and not geloescht and kennung like 'raumbuch:%' order by kennung", [v])).rows as Z[],
+      s: (await db.query("select s.* from o_aufbau_schicht s join o_aufbau a on a.id = s.aufbau where a.version = $1 and a.kennung like 'raumbuch:%' and not s.geloescht order by a.kennung, s.reihe", [v])).rows as Z[], b: (await db.query("select * from o_bauteil where version = $1 and not geloescht and kennung like 'raumbuch:%' order by kennung", [v])).rows as Z[] });
+    // solange im Bestand liegt, was auch geplant ist (es erbt), ist nichts zu tun – der neue Anbau steht wie bisher in seiner Sammelzeile
+    assert.deepEqual([(await lies()).l.length, (await lies()).b.map((x) => x.zustand ?? '').sort()], [0, ['', 'bestand']]);
+
+    // 1) geplant: Parkett in Flur und Zimmer 1. Der Estrich bleibt – zurück geht der Teppich, neu kommen Parkett und Sockelleiste; der Anbau hat denselben Boden ganz neu
+    await viele([boden(flur, k, 'ziel', geplant), boden(bad, k, 'ziel')]);
+    let m = await lies();
+    const kurz = (x: Z) => String(x.kennung).replaceAll(t, 't').replaceAll(k, 'k').replace('raumbuch:boden:', '');
+    assert.deepEqual(m.l.map((x) => [kurz(x), x.art, Number(x.menge), x.rechenweg, x.kostengruppe]).sort(), [['neu>k:herstellen', 'herstellen', 10, 'Anbau 10 m²', kg['353']], ['t>k:herstellen', 'herstellen', 20.5, 'Flur 8 m² + Zimmer 1 12,5 m²', kg['353']], ['t>k:rueckbau', 'rueckbau', 20.5, 'Flur 8 m² + Zimmer 1 12,5 m²', kg['394']]]);
+    const l = (k2: string) => m.l.find((x) => kurz(x) === k2)!, schichten = (x: Z) => m.s.filter((y) => y.aufbau === x.aufbau).map((y) => y.teile || null);
+    assert.equal(l('neu>k:herstellen').aufbau, k, 'ganz neu: die Leistung hat den geplanten Aufbau selbst');
+    assert.deepEqual([schichten(l('t>k:herstellen')), schichten(l('t>k:rueckbau'))], [['[["PARKETT",1]]', '[["SOCKELEI",1]]'], ['[["RTEPPICH",1],["CONTAINER",0.02]]', null]]);
+    assert.deepEqual([m.b.find((x) => x.id === l('t>k:rueckbau').bauteil)?.zustand, m.b.find((x) => x.id === l('t>k:herstellen').bauteil)?.zustand ?? '', String(l('t>k:rueckbau').raeume).split(',').sort(), l('neu>k:herstellen').raum], ['abbruch', '', [flur, bad].sort(), zimmer]);
+    assert.equal((l('t>k:rueckbau')._stand as Record<string, { beleg?: string }>).menge?.beleg, plan, 'die Menge kommt aus den Flächen im Plan');
+
+    // 1b) was abgebrochen wird: je Bauteil sein Rückbau als Leistung, gleiche Türen mit einem Aufbau – und in den Kosten zählt nur die Leistung, nicht das alte Bauteil
+    { const [t1, t2, w] = [randomUUID(), randomUUID(), randomUUID()], weg2 = async () => (await db.query("select l.*, (select json_agg(s.teile order by s.reihe) from o_aufbau_schicht s where s.aufbau = l.aufbau and not s.geloescht) as positionen from o_leistung l where version = $1 and not geloescht and kennung like 'abbruch:%' order by name", [v])).rows as Z[];
+      await viele([{ objekt: 'bauteil', objektId: t1, beleg: plan, werte: { ...z, name: 'Tür 1', art: 'tuer', lage: 'innen', menge: 1, einheit: 'stk', zustand: 'abbruch' } }, { objekt: 'bauteil', objektId: t2, beleg: plan, werte: { ...z, name: 'Tür 2', art: 'tuer', lage: 'innen', menge: 1, einheit: 'stk', zustand: 'abbruch' } },
+        { objekt: 'bauteil', objektId: w, beleg: plan, werte: { ...z, name: 'Wand Flur', art: 'innenwand', material: 'Kalksandstein', dicke: 11.5, menge: 9, einheit: 'm2', zustand: 'abbruch' } }]);
+      let a = await weg2();
+      assert.deepEqual(a.map((x) => [x.name, x.art, Number(x.menge), x.einheit, x.bauteil, x.kostengruppe, x.positionen]), [['Tür 1 – zurückbauen', 'rueckbau', 1, 'stk', t1, kg['394'], ['[["ATUER",1]]']], ['Tür 2 – zurückbauen', 'rueckbau', 1, 'stk', t2, kg['394'], ['[["ATUER",1]]']], ['Wand Flur – zurückbauen', 'rueckbau', 9, 'm2', w, kg['394'], ['[["AMW11",1]]']]]);
+      assert.ok(a[0]!.aufbau === a[1]!.aufbau && a[0]!.aufbau !== a[2]!.aufbau);
+      // die Wand bleibt doch: ihr Rückbau geht · eine Tür wird gelöscht · die andere bekommt einen Aufbau aus einer Rückbau-Vorlage: Dann rechnet das Bauteil selbst
+      const eigen = randomUUID();
+      await viele([{ objekt: 'aufbau', objektId: eigen, werte: { ...z, name: 'Tür ausbauen', vorlage: '394.15' } }]);
+      await viele([{ objekt: 'bauteil', art: 'aendern', objektId: w, werte: { zustand: 'bestand' } }, { objekt: 'bauteil', art: 'loeschen', objektId: t1 }, { objekt: 'bauteil', art: 'aendern', objektId: t2, werte: { aufbau: eigen } }]);
+      a = await weg2(); assert.deepEqual([a.length, (await db.query("select count(*)::int n from o_aufbau where version = $1 and not geloescht and kennung like 'abbruch:%'", [v])).rows[0].n], [0, 0]); }
+
+    // 2) jemand stellt fest: Der Estrich ist 8 statt 5 cm dick – ein anderer als der geplante. Er geht mit seiner Dämmschicht; es bleibt nichts
+    const estrich = (await db.query("select id from o_aufbau_schicht where aufbau = $1 and material like 'Estrich%'", [t])).rows[0].id as string;
+    await tun(db, leitung, { objekt: 'aufbau_schicht', art: 'aendern', objektId: estrich, werte: { material: 'Estrich: Zementestrich 80 mm', dicke: 8 } });
+    m = await lies();
+    assert.deepEqual([l('t>k:herstellen').aufbau, schichten(l('t>k:rueckbau')).map((x) => JSON.parse(String(x ?? '[]')).map((y: [string, number]) => y[0]))], [k, [['RESTRICH10', 'CONTAINER'], ['RTEPPICH'], []]]);
+    assert.equal(m.a.length, 1, 'der Aufbau mit den einzelnen Positionen zum Herstellen ist weg');
+
+    // 3) der Flur behält doch den Teppich: Die Leistungen gelten nur noch für Zimmer 1 · 4) auch dort: nichts mehr zu tun, alles geht
+    await tun(db, leitung, { objekt: 'beziehung', art: 'loeschen', objektId: geplant });
+    m = await lies();
+    assert.deepEqual([Number(l('t>k:rueckbau').menge), l('t>k:rueckbau').raum], [12.5, bad]);
+    await tun(db, leitung, { objekt: 'beziehung', art: 'loeschen', objektId: (await db.query("select id from o_beziehung where von = $1 and zustand = 'ziel' and not geloescht and art = 'hat_aufbau'", [bad])).rows[0].id as string });
+    m = await lies();
+    assert.deepEqual([m.l.length, m.a.length, m.s.length, m.b.map((x) => x.zustand ?? '').sort()], [0, 0, 0, ['', 'bestand']]);
   } finally { await weg(); }
 });
 

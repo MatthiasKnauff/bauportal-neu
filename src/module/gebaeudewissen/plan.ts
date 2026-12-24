@@ -4,8 +4,7 @@
 // Gebäudemodell stehen – aus einem Plan, vom Aufmaß, von Hand –, sind die des Hauses: Ein Bauteil gibt es einmal. Der Generator stellt keine
 // geschätzte Wand daneben, sondern rechnet mit ihnen. Reine Rechnung: läuft in der Ansicht und auf dem Server gleich.
 import type { Werte } from '../../kern/modell';
-import { RAUMBUCH } from '../gebaeudemodell/raumbuch';
-import { GW } from './generator';
+import { istGefuehrt } from './gefuehrt';
 import type { BelegDaten } from './aussagen';
 
 /** Kennung der Zeilen, die der bisherige Assistent geschätzt hat – sie sind selbst Schätzung und zählen nicht als Plan. */
@@ -30,7 +29,7 @@ export function zeigtGanzes(belege: Map<string, BelegDaten>): Set<string> {
   return aus;
 }
 /** Eine Außenwand des Bestands, die als Bauteil dasteht: nicht vom Programm geführt, nicht vom Assistenten geschätzt. */
-export const istPlanteil = (w: Werte): boolean => { const k = String(w.kennung ?? ''); return !k.startsWith(GW) && !k.startsWith(RAUMBUCH) && !k.startsWith(ASSISTENT) && !!w.zustand; };   // Bestand oder Abbruch: beides gibt es heute
+export const istPlanteil = (w: Werte): boolean => { const k = String(w.kennung ?? ''); return !istGefuehrt(k) && !k.startsWith(ASSISTENT) && !!w.zustand; };   // Bestand oder Abbruch: beides gibt es heute
 /** Die Außenwände und Fenster des Bestands je Ebene und die Dachflächen – aus den Bauteilen einer Version, die nicht das Programm führt und nicht geschätzt sind.
  *  Eine Ebene zählt nur, wenn ihre Außenwände vollständig sind: Eine Quelle, die das ganze Gebäude zeigt (`ganze`), hat dort Wände – die Wände
  *  einer einzelnen Wohnung oder eine von Hand eingetragene Wand sind nicht alle Wände des Geschosses – und zu jeder steht eine Fläche da. */

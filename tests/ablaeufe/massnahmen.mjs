@@ -40,8 +40,10 @@ const text = async (l) => (await l.locator('tr.nr-zeile').allInnerTexts()).map((
 // 1) der Bereich teilt die Änderungen auf
 { const t = await text(m), frei = await text(a.getByRole('region', { name: 'Noch keiner Maßnahme zugeordnet' }));
   ok(/Bestand heute → Geplanter Zustand · Bereich: Bad/.test((await m.locator('.nr-kopf').innerText()).replace(/\s+/g, ' ')), 'Kopf: von → zu und Bereich – ' + (await m.locator('.nr-kopf').innerText()).replace(/\s+/g, ' '));
-  ok(t.length === 2 && t.every((x) => /2\. OG · Bad/.test(x)) && /neu 4,8 m²/.test(t.join('|')) && /entfällt 4,8 m²/.test(t.join('|')), 'Badsanierung: neuer Boden und der bisherige als „entfällt“, je 4,8 m² · ' + t.join(' | '));
-  ok(frei.length === 2 && frei.every((x) => /2\. OG · Flur/.test(x)), 'Noch keiner Maßnahme zugeordnet: die beiden Änderungen im Flur · ' + frei.join(' | ')); }
+  ok(t.length === 4 && t.filter((x) => /2\. OG · Bad/.test(x)).length === 2 && /neu 4,8 m²/.test(t.join('|')) && /entfällt 4,8 m²/.test(t.join('|')), 'Badsanierung: neuer Boden und der bisherige als „entfällt“, je 4,8 m² · ' + t.join(' | '));
+  // was dafür zu tun ist, steht je Maßnahme getrennt da (24.12.2026): im Bad bei der Badsanierung, im Flur bei keiner
+  ok(t.filter((x) => /(zurückbauen|herstellen).* Bad 4,8 m²/.test(x)).length === 2 && frei.filter((x) => /(zurückbauen|herstellen).* Flur 6 m²/.test(x)).length === 2, 'Rückbau und Herstellen getrennt nach Maßnahme · ' + [...t, ...frei].filter((x) => /zurückbauen|herstellen/.test(x)).join(' | '));
+  ok(frei.length === 4 && frei.filter((x) => /2\. OG · Flur/.test(x)).length === 2, 'Noch keiner Maßnahme zugeordnet: die beiden Änderungen im Flur · ' + frei.join(' | ')); }
 // 2) „Leistung“: Arbeit ohne Bauteil an der Maßnahme – entsteht mit Beziehung und Aussage
 await m.getByRole('button', { name: 'Badsanierung', exact: true }).click();
 await a.locator('.menueleiste').getByRole('button', { name: 'Leistung', exact: true }).click();
